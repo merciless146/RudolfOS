@@ -29,7 +29,10 @@ class Page:
                 if u.startswith('/api/'):
                     a = u[5:]
                     if a == 'events/wait': time.sleep(1.5); a = 'events'
-                    r = api(a, q) if api else None
+                    if getattr(api, 'full', None):   # (1.6.4, fsperm164_ci.py: the method and the body too, and a status of its own; None: as below)
+                        x = api.full(self.command, a, q, getattr(self, 'sent', b''))
+                        if x is not None: return self.send(x[0], json.dumps(x[1]))
+                    r = api(a, q) if callable(api) else None
                     return self.send(200, json.dumps(r if r is not None else base_api(a, q)))
                 f = os.path.normpath(os.path.join(WWW, u.lstrip('/')))
                 if f.startswith(os.path.normpath(WWW)) and os.path.isfile(f):
@@ -37,7 +40,7 @@ class Page:
                 self.send(404, 'not found', 'text/plain')
             def do_GET(self): self.route()
             def do_POST(self):
-                n = int(self.headers.get('content-length') or 0); body = self.rfile.read(n)
+                n = int(self.headers.get('content-length') or 0); body = self.rfile.read(n); self.sent = body   # (1.6.4: what was posted, for a test's api that takes it)
                 if self.path == '/result':
                     m = json.loads(body); P.res[m['k']] = m['v']
                     if m['k'] == 'pageerror': P.errors.append(m['v'])
