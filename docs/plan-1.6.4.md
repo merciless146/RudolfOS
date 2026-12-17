@@ -2497,8 +2497,14 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    either: the places item 2 never shows, the read only ones (/usr, /etc, /opt, Debian's, the apps' folders, another account's
    folder), the folders Rudolf OS sets up itself (the home, the shared folders). No set-user, set-group or sticky bit, never root
    or a device group. FAT, exFAT, NTFS and network shares: `"perms":false` and why. Tests `fsperm164_t.sh` 27/27,
-   `confine161_t.sh` 13h. **Left for the page (Freebuff):** Properties › Permissions. One file or folder at a time: "apply to
-   everything inside" is not built, nor asked for here.
+   `confine161_t.sh` 13h. One file or folder at a time: "apply to everything inside" is not built, nor asked for here.
+   **The page built (2026-12-17, track W, branch `fx164-page3-perms`, `desktop/fsperm64.js`):** Properties, of a file in C:\ and of one
+   on a drive, has the tabs General and Permissions; what rudolfd answers is what is shown, offered and said, on every engine; only
+   what changed is sent; its 403 `"prompt":"admin"` opens the desktop's administrator prompt and the same change goes again with that
+   name and password, kept nowhere. C:\'s files are asked for where the account's home has them (Drive C too); what is not on the disk
+   says so. Tests `fsperm164_t.js` in Chromium 35/35, the same steps on Lite (`fsperm164_ci.py` 27/27) and Native (34/34, drawn as
+   Chromium draws it). **Found, rudolfd's (track X):** `home/write` replaces a file with a new one of mode 0644, so a file of the home
+   saved again by a desktop app (Notepad) loses the permissions, owner and group given to it here; it should keep the old one's.
 4. **Live updates (Claude; the page Freebuff's).** A watch request (inotify, as the signed-in account's user) for the folders
    open in File Explorer and the desktop, so a file saved by a Linux app, Wine or a download appears at once, everywhere; limited
    (the open folders only, a cap on watches), stopped when the window closes.

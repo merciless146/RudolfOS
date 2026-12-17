@@ -178,6 +178,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"fs/list",
 	"fs/mkdir",
 	"fs/move",
+	"fs/perm",
 	"fs/read",
 	"fs/search",
 	"fs/tree",

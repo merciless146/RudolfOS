@@ -14,6 +14,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A file's permissions, in File Explorer (Part 20, item 3).** Properties has a second tab, Permissions: who owns a file or
+  folder, its group, what the owner, the group and everyone may do with it (read, write, run; a folder: read, write, open), and what
+  you may do. Your own files are changed at once; another's file, or giving one away, asks for an administrator's name and
+  password when Apply is pressed. A folder's change is that folder's alone. Where nothing can be changed it says why: a FAT,
+  exFAT or NTFS drive, a network share, the system's folders, a file with a second name, a Guest. The same in Chromium, Lite and
+  Native. Tests `fsperm164_t.js` 35/35, Lite 27/27, Native 34/34 (its pictures under 0.3 % from Chromium's).
 - **Phones and cameras by USB, in rudolfd (Part 20, item 6; File Explorer's sidebar uses it next).** A phone in "File transfer",
   a media player, a camera or an iPhone can be opened as a folder for the account signed in: its photos and files copied in and
   out by File Explorer, Linux apps and Wine alike, as on a USB stick. The phone asks "Allow access?" on its own screen, and
