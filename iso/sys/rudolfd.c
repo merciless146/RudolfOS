@@ -5296,6 +5296,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-fsuser.inc"    /* 1.6.4: File Explorer's requests as the account's own Linux user (plan-1.6.4 Part 20, item 2) */
 #include "rudolfd-trash.inc"     /* 1.6.4: a Trash for the home and every drive (plan-1.6.4 Part 20, item 5) */
 #include "rudolfd-fswatch.inc"   /* 1.6.4: the folders open in File Explorer watched (plan-1.6.4 Part 20, item 4) */
+#include "rudolfd-fsperm.inc"    /* 1.6.4: a file's permissions seen and changed (plan-1.6.4 Part 20, item 3) */
 #include "rudolfd-games.inc"     /* 1.6.4: Emu's game library in the account's own home (plan-1.6.4 Part 20, item 1) */
 #include "rudolfd-wineold.inc"   /* 1.6.2: the Windows programs from before 1.5.9, brought into the account (plan-1.6.2 Part 40) */
 #include "rudolfd-format.inc"    /* 1.6.3: Format a USB stick (plan-1.6.3 Part 16) */
@@ -5933,8 +5934,8 @@ static void api(struct req *r)
 		start_job("drive-copy", "/usr/lib/rudolf/drivecopy.sh " RUN "/drivecopy.list"); reply_ok(r->fd, "started"); return;
 	}
 	if (!strncmp(p, "fs/", 3)) {
-		/* (1.6.4 Part 20: fs/places is read with GET too, as its answer always was meant; item 5: fs/trash's GET only looks) */
-		if (strcmp(p + 3, "list") && strcmp(p + 3, "read") && strcmp(p + 3, "search") && strcmp(p + 3, "hash") && strcmp(p + 3, "places") && strcmp(p + 3, "trash") && strcmp(p + 3, "trash-list") && !post) { reply_err(r->fd, 400, "use POST"); return; }
+		/* (1.6.4 Part 20: fs/places is read with GET too, as its answer always was meant; item 5: fs/trash's GET only looks; item 3: fs/perm's too) */
+		if (strcmp(p + 3, "list") && strcmp(p + 3, "read") && strcmp(p + 3, "search") && strcmp(p + 3, "hash") && strcmp(p + 3, "places") && strcmp(p + 3, "trash") && strcmp(p + 3, "trash-list") && strcmp(p + 3, "perm") && !post) { reply_err(r->fd, 400, "use POST"); return; }
 		api_fs(r, p + 3); return;
 	}
 	if (!strcmp(p, "display")) {

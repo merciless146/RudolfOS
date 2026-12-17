@@ -487,7 +487,7 @@ static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 	if (!strcmp(op, "copy") || !strcmp(op, "move")) { ps[np++] = qparam(r->query, "from"); ps[np++] = qparam(r->query, "to"); }
 	else if (!strcmp(op, "watch")) { while (np < fsw_n && np < FSU_MAXP) { ps[np] = fsw_path[np]; np++; } }   /* (its folders are the body's) */
 	else ps[np++] = qparam(r->query, "path");
-	int ro = !strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "search") || !strcmp(op, "hash") || !strcmp(op, "tree") || !strcmp(op, "trash-list") || !strcmp(op, "watch");
+	int ro = !strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "search") || !strcmp(op, "hash") || !strcmp(op, "tree") || !strcmp(op, "trash-list") || !strcmp(op, "watch") || !strcmp(op, "perm");
 	/* another account's folder: an administrator's, read only, as that account's user */
 	char oth[80] = "";
 	for (int i = 0; i < np; i++) { char o[80]; fsu_other_of(ps[i], o, sizeof o); if (*o) { if (*oth && strcmp(oth, o)) { snprintf(why, wn, "one account's folder at a time"); return 403; } snprintf(oth, sizeof oth, "%s", o); } }
@@ -573,6 +573,7 @@ static void fsut_restore(struct req *r);
 static void fsut_empty(struct req *r);
 static const char *fsw_parse(struct req *r);   /* (item 4: rudolfd-fswatch.inc) */
 static void fsw_watch(struct req *r);
+static void fsp_req(struct req *r, int set);   /* (item 3: rudolfd-fsperm.inc) */
 static void api_fs(struct req *r, const char *op)
 {
 	if (!strcmp(op, "places")) { fsu_places(r); return; }
@@ -585,10 +586,12 @@ static void api_fs(struct req *r, const char *op)
 	}
 	int watch = !strcmp(op, "watch");
 	if (watch) { const char *w = strcmp(r->method, "POST") ? "use POST" : fsw_parse(r); if (w) { reply_err(r->fd, strcmp(r->method, "POST") ? 405 : 400, w); return; } }
-	char why[200] = ""; int st = fsu_setup(r, op, why, sizeof why);
+	int perm = !strcmp(op, "perm"), set = perm && !strcmp(r->method, "POST");
+	char why[200] = ""; int st = fsu_setup(r, set ? "perm=" : op, why, sizeof why);   /* (item 3: changed, so never another account's folder) */
 	if (st) { reply_err(r->fd, st, why); return; }
 	fsu_di_setup();   /* (as root, before the child: the places never shown by device and inode) */
 	if (watch) { fsw_watch(r); return; }   /* (item 4: stays open, so this process itself becomes the user: one a stream, not two) */
+	if (perm) { fsp_req(r, set); return; }   /* (item 3: as the user too; what needs an administrator handed back, one open file) */
 	pid_t c = fork();
 	if (c < 0) { reply_err(r->fd, 500, "could not start"); return; }
 	if (!c) {

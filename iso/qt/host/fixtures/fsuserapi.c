@@ -8,7 +8,7 @@
                           "EOF" when the stream ends; stopping this process closes the socket (the window closed). OUT.pid: the stream's
                           own process
    Run inside a private mount namespace (fsuser164_t.sh); FSU_ROOT is the accounts' folder, FSU_MAP the accounts' users,
-   FSU_DEBIAN Debian's root. */
+   FSU_DEBIAN Debian's root, FSU_LS the accounts' record (fs/perm's administrator prompt: fsperm164_t.sh). */
 #define main rudolfd_main
 #include "../../../sys/rudolfd.c"
 #undef main
@@ -48,6 +48,7 @@ int main(int argc, char **argv)
 	if ((v = getenv("FSU_ROOT"))) snprintf(home_root, sizeof home_root, "%s", v);
 	if ((v = getenv("FSU_MAP"))) { snprintf(au_map, sizeof au_map, "%s", v); au_on = 1; }
 	if ((v = getenv("FSU_DEBIAN"))) snprintf(fsu_debian, sizeof fsu_debian, "%s", v);
+	if ((v = getenv("FSU_LS"))) snprintf(desk_ls, sizeof desk_ls, "%s", v);
 	home_nobind = 1;
 	for (int i = 1; i < argc; i++) {
 		if (!strncmp(argv[i], "unlock ", 7)) {

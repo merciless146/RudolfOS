@@ -14,6 +14,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A file's permissions, in rudolfd (Part 20, item 3; File Explorer's Properties uses it next).** A new request, `fs/perm`, says
+  who owns a file or folder, its group, and what the owner, the group and everyone may do with it, and changes them: the
+  account's own files as its own Linux user, anything else only after an administrator's name and password, checked by rudolfd
+  each time and noted in System health. Root then changes the one file that was opened and checked, never a path. The places File
+  Explorer does not show stay out of reach with an administrator's password too, and the system's folders and another account's
+  stay read only. No set-user bit can be given, nor a file to root. A FAT, exFAT or NTFS drive and a network share are said to
+  have no permissions of their own. Test `fsperm164_t.sh` 27/27.
 - Security: **one place an administrator approved stays that one place** (a review of Part 1 item 5). In Chromium a script that
   had got into the page could rewrite the call stack the browser reports (`Error.prepareStackTrace`) and so pass its own HTML
   in at an approved place's kind of sink from anywhere; the page now fixes that as the browser's before any other code runs,

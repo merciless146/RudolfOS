@@ -112,10 +112,12 @@ const GAMES = "{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games/D
     await q("WA.body.querySelector('.xc').scrollTop=0");
     // the right of the list's rows is still a row: start in the empty Size column's gutter? no: the rows span the width. Start just below the header, at a row's left edge is a row too;
     // so the box starts on the list's own background by pressing with nothing under the pointer: the table is made narrow for this check
-    await q("WA.body.querySelector('.xc table').style.width='60%'");
+    // (as a rule of the page, not the table's own style: the list drawn again before the press, on a busy runner, made the table wide
+    // again, so the press was on a row: 1 selected, nothing scrolled)
+    await q("(()=>{const s=document.createElement('style');s.textContent='.xp25 .xc table{width:60%!important}';s.id='narrow164';document.head.appendChild(s)})()");
     const sx = bx.x + bx.w - 30, sy = r1.y; await p.mouse.move(sx, sy); await p.mouse.down(); await p.mouse.move(sx - 300, sy + 30, {steps: 5}); await p.mouse.move(sx - 300, bx.y + bx.h + 30, {steps: 5});
     await wait(1500); const st = await q("WA.body.querySelector('.xc').scrollTop"), n = (await sel('WA')).length; await p.mouse.up();
-    ok(`1. the list scrolls when the box reaches its edge, selecting as it goes (scrolled ${st} px, ${n} selected)`, st > 100 && n > 15, {st, n}) }
+    ok(`1. the list scrolls when the box reaches its edge, selecting as it goes (scrolled ${st} px, ${n} selected)`, st > 100 && n > 15, {st, n}); await q("document.getElementById('narrow164').remove()") }
   // keyboard unchanged: Ctrl+A, the arrows
   await q("WA.body.querySelector('.xc').focus()"); await p.keyboard.press('Control+a'); const all = (await sel('WA')).length; await p.keyboard.press('ArrowDown');
   ok('1. the keys as before: Ctrl+A selects all, an arrow one', all == 60 && (await sel('WA')).length == 1, all);

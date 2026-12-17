@@ -24,6 +24,7 @@ touch $D/apps-fixed $D/fidokey; echo wrong > $D/fidotouch
 python3 $HERE/fixtures/native_rd.py $PORT $D > $T/rd.log 2>&1 & RDP=$!
 Xvfb $DSP -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
 export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1
+python3 $HERE/fixtures/xkeys.py --hold $DSP   # (the test password's "ü" a key of its own: else xdotool binds it for that keypress only, and a busy runner lost it: "The user name or password is incorrect")
 trap 'kill $NP $RDP $XV 2>/dev/null; rm -rf $T' EXIT
 (cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state exec $BIN --size=1280x800 --draw=soft --base=http://127.0.0.1:$PORT > $T/native.log 2>&1) & NP=$!
 N=0; F=0
