@@ -5297,6 +5297,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-trash.inc"     /* 1.6.4: a Trash for the home and every drive (plan-1.6.4 Part 20, item 5) */
 #include "rudolfd-fswatch.inc"   /* 1.6.4: the folders open in File Explorer watched (plan-1.6.4 Part 20, item 4) */
 #include "rudolfd-fsperm.inc"    /* 1.6.4: a file's permissions seen and changed (plan-1.6.4 Part 20, item 3) */
+#include "rudolfd-phone.inc"     /* 1.6.4: phones and cameras by USB (plan-1.6.4 Part 20, item 6) */
 #include "rudolfd-games.inc"     /* 1.6.4: Emu's game library in the account's own home (plan-1.6.4 Part 20, item 1) */
 #include "rudolfd-wineold.inc"   /* 1.6.2: the Windows programs from before 1.5.9, brought into the account (plan-1.6.2 Part 40) */
 #include "rudolfd-format.inc"    /* 1.6.3: Format a USB stick (plan-1.6.3 Part 16) */
@@ -5706,6 +5707,8 @@ static void api(struct req *r)
 		reply_ok(r->fd, "ok"); return;
 	}
 	if (!strcmp(p, "disks")) { api_disks(r); return; }
+	if (!strcmp(p, "phones")) { api_phone(r, "", post); return; }   /* (1.6.4 Part 20, item 6: phones and cameras by USB) */
+	if (!strncmp(p, "phones/", 7)) { api_phone(r, p + 7, post); return; }
 	if (!strcmp(p, "drives/format") || !strcmp(p, "drives/format-info")) { api_format(r, p, post); return; }   /* (1.6.3 Part 16) */
 	/* 1.5.8: what a plugged-in Rudolf OS stick holds (mkstick.sh --info): its image, its systems, whether it can start */
 	if (!strcmp(p, "stick/info")) {

@@ -89,6 +89,7 @@ static const char *fsut_open(fsut_t *t, int how)
 	if (fstatfs(t->tfd, &fs)) return "this drive has no Trash: what is deleted is gone for good";
 	unsigned long m = (unsigned long)fs.f_type & 0xffffffffUL;
 	if (m == 0xFF534D42UL || m == 0xFE534D42UL || m == 0x6969UL || m == 0x517BUL || m == 0x01021997UL) return "a network share has no Trash: what is deleted is gone for good";   /* (cifs, smb2, nfs, smb, 9p) */
+	if (fsu_phone_fd(&fs, t->tfd)) return "a phone has no Trash: what is deleted is gone for good";   /* (item 6) */
 	if (how != FSUT_LOOK && (fs.f_flags & 1 /* ST_RDONLY */)) return "this drive is read only: nothing on it can be deleted";
 	char u[40]; snprintf(u, sizeof u, ".Trash-%u", (unsigned)fsu.uid);
 	const char *const HC[] = { ".local", "share", "Trash", NULL }, *const DC[] = { u, NULL }, *const *C = t->home ? HC : DC;

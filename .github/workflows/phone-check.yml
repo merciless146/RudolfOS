@@ -1,0 +1,40 @@
+# 1.6.4 (docs/plan-1.6.4.md Part 20, item 6): phones and cameras by USB (MTP, PTP). Checks only, nothing published.
+#   host:  rudolfd's phones requests, the drives helper, rudolf-phonefs confined on a real FUSE mount, with a stand-in phone in libmtp's
+#          place and libgphoto2's own folder camera (iso/qt/host/phone164_t.sh)
+#   qemu:  the newest release's own kernel in QEMU with QEMU's MTP device plugged in and out: the real libmtp, libusb and libgphoto2, what
+#          systools/addphone.sh puts in the base layer (iso/qt/host/phone164_q.py)
+name: Phones and cameras by USB
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/rudolf-phonefs.c', 'iso/sys/rudolf-phone.h', 'iso/sys/rudolf-drives-phone.inc', 'iso/sys/rudolfd-phone.inc', 'iso/sys/rudolf-drives.c',
+      'iso/sys/rudolf-confine.h', 'iso/sys/rudolfd-fsuser.inc', 'iso/systools/addphone.sh', 'iso/sys/root/usr/lib/rudolf/usbhold', 'iso/qt/host/phone164_t.sh',
+      'iso/qt/host/phone164_q.py', 'iso/qt/host/usbhold164_qemu.py', 'iso/qt/host/fixtures/mtpstub.c', 'iso/qt/host/fixtures/fxdriveapi.c', '.github/workflows/phone-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libmtp-dev libgphoto2-dev libfuse3-dev >/dev/null
+      - name: A phone and a camera, opened for the account signed in (root)
+        run: sudo env "PATH=$PATH" sh iso/qt/host/phone164_t.sh
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 busybox-static libmtp-dev libgphoto2-dev libfuse3-dev >/dev/null
+      - name: The newest release's kernel (vmlinuz only)
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          T=$(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq '[.[] | select(.tag_name | test("^r[0-9]+$")) | select([.assets[].name] | index("vmlinuz"))][0].tag_name')
+          echo "release $T"; gh release download "$T" -R "${{ github.repository }}" -p vmlinuz -D rel
+      - name: A phone plugged in and out, on the real kernel
+        run: sudo python3 iso/qt/host/phone164_q.py rel/vmlinuz
