@@ -2628,6 +2628,67 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    39/39, fsperm164_t.sh 27/27 with 17b, which the old code fails). Checked on the next beta: System health › Run the self-test, its
    `link-guards` line.
 
+### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
+**The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
+personalization and user comfort/preference features. Features already in settings that are focused on system tools or
+functionality will remain as part of the traditional settings."** The owner's answers (03:30 CST): the app is called
+**Personalize**; it takes the **look and feel**, the **desktop's sounds** and **pointer and touch comfort**; Accessibility stays
+in Settings; where a page moved, Settings keeps **a link** that opens Personalize on it, and Settings' search still finds what
+moved; planned first, then built by a Claude Code scheduled task. Nothing is changed in what a setting does or where it is kept
+(the same keys, the same account's storage, the same rudolfd requests): only which window shows it.
+
+**What moves to Personalize** (by today's Settings pages and their sections; the keys are `settings-disp.json`'s and
+`settings-index.json`'s):
+- **Background** (Display: Dynamic and Static Backgrounds, Appearance, Background style, Picture, Color 1 / Color 2).
+- **Lock and sign-in screen, its look** (Display: Background, Blur, Darken, Clock, Position, Account, the picture and name when
+  locked). Whether it asks for a password, and when it locks, stay in Settings › Accounts › Sign-in options.
+- **Text and icons** (Display: Font, Font size, Window text color, Icon text color, Icon size; Icons: Icon style, Icon colours,
+  Match icons to the wallpaper).
+- **Taskbar** (Display: Position, Windows, Group windows of the same app, Style, Buttons, Button colours, Match the theme colours,
+  Progress colour, Priority workspaces).
+- **Title bars** (Style, Colour).
+- **Colours and theme** (Window transitions, Menu transitions, Transition speed, Preview, Accent colour and what it is on,
+  LitePoint's light, colour the windows, Windows and menus, the dark theme).
+- **Night light** (warmer colours, the 8 PM to 7 AM schedule, Strength): a comfort setting.
+- **Screen saver, its look** (Style, Options, Show the time). Whether it is on, when it starts and whether it asks for the
+  password when it ends stay in Settings (they are the computer's lock).
+- **Sounds** (Volume: All desktop sounds and each event's sound, Startup chime to Screenshot). App volume, Output, Microphones
+  and Calls stay in Settings › Volume.
+- **Pointer and touch** (Accessibility's Pointer and cursor: size, colour, tip colour and theme mode, pointer style, loading
+  cursor, preview, pointer helpers; the whole Mouse and touchpad page: pointer speed, acceleration, touchpad, buttons and clicks,
+  opening items).
+
+**What stays in Settings:** Display's Screen (scaling, rotation, resolution, frame rate), Graphics, Tablet mode and Displays;
+every other page (Network, Bluetooth, Volume's devices, Keyboard, Devices, Accessibility, Privacy, Security, System health,
+Accounts, Storage, Apps, Notifications, Updates, Developer, About).
+
+**Items**
+1. **The app** on every engine (AGENTS.md: Native exactly as Chromium mode; Chromium the baseline; Lite follows the page):
+   "Personalize" in the Start menu beside Settings, its own icon (Rudolf's own style, drawn new), its own window and
+   sidebar (Background, Lock screen, Text and icons, Taskbar, Title bars, Colours and theme, Night light, Screen saver, Sounds,
+   Pointer and touch), built from the same row code as Settings (the page: settings25.js/settings31.js's rows moved, not
+   copied; Native: iso/sys/apps' pages split the same way into a second program or a second mode of the same one, as is
+   simpler to keep in step). A right-click on the desktop gets **Personalize** (as other desktops have it), opening Background.
+2. **Settings' links:** where a section moved, one row "<Section> is in Personalize ›" that opens Personalize on that section;
+   Display, Volume, Mouse and Accessibility keep what stays. Settings' search (setsearch59) finds moved items and opens
+   them in Personalize; Personalize has its own search over its own items. Deep links that open Settings on a moved row today
+   (the taskbar's menu, the desktop's menu, notifications, Blitzen's actions, `settings:` links) open Personalize instead.
+3. **Nothing lost:** the same keys and storage, so an account's choices are unchanged after the update; Guest and every
+   account the same; administrator-only rows keep their prompts (none of the moved rows needs one today: check).
+4. **Tests:** a page test (Playwright's Chromium, Lite's page) that every moved row is in Personalize and not in Settings,
+   every row that stays is still in Settings, each link opens the right section, search finds every moved row from both apps,
+   a setting changed in Personalize is the one Settings used to change (the same key, the same result on screen); the native
+   check (iso/qt/native, same_t.sh's harness: Personalize's pages against Chromium's, Settings' pages after the move against
+   Chromium's, under the existing limits, never a loosened limit, never a reference taken from Native or Lite);
+   settings-keep-check's lists updated; setsearch59_t.js --write.
+5. **The order:** 1 and 2 on the page first (one PR), then Native (one PR), then the deep links and the desktop's menu item
+   (one PR). Each PR leaves both apps working.
+
+**Choices left open, for the owner to overrule in the PRs:** Personalize's icon; whether the moved sections' rows in Settings
+are links (chosen) or hidden after a release; Night light in Personalize (chosen: comfort) rather than Display.
+
+**Status (2026-12-17): planned** (branch `plan164-personalize`). Built by a Claude Code scheduled task once this is merged.
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -2712,6 +2773,8 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 
 18. **Part 20** -- File Explorer's reach (the owner, 2026-12-13; Claude's scheduled track X): items 1 and 2 first (C:\ folded
    into the home, rudolfd acting as the account's user), then 5, 4 and 3, then the requests of 6, 7 and 8; Freebuff's pages after each.
+19. **Part 22** -- Personalize (the owner, 2026-12-17; a Claude Code scheduled task once the plan is merged): the page's app and
+   Settings' links first, then Native, then the deep links and the desktop's menu item.
 
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both
@@ -2745,6 +2808,8 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
     before, and the system report from any start without sound.
 13. **Part 20** -- C:\'s move on the Vivobook, This computer as an administrator and a standard account, the owner's phone and
     camera, a Bluetooth phone, a WebDAV or Nextcloud account, then Google Drive or OneDrive.
+14. **Part 22** -- Personalize on all three engines: each moved setting where it should be, an account's choices unchanged after
+    the update, Settings' links and search.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
