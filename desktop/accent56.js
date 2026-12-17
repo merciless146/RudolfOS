@@ -84,7 +84,7 @@ html.tbs-retro #bar #wsw button.on{background:var(--tbbt)!important}
 /* icons added to the desktop later (an app put on the desktop, a file) */
 {const D=document.getElementById('desk');if(D){let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(()=>{if(S.icac)try{acIcons()}catch(e){}},60)}).observe(D,{childList:true,subtree:true})}}
 /* Display Properties: 16 swatches instead of 8, and the two places */
-(function(){dispPanelS=__after(dispPanelS,function(c,W){const sw=c.querySelector('#dac');if(!sw)return;const box=sw.parentElement;
+(function(){psCol=__after(psCol,function(c,W){const sw=c.querySelector('#dac');if(!sw)return;const box=sw.parentElement;
  box.querySelectorAll('.swb').forEach(b=>b.remove());
  ACCENTS.forEach(([c2,n])=>{const b=document.createElement('button');b.className='swb';b.dataset.c=c2;b.style.background=c2;b.title=n;b.setAttribute('aria-label','Accent '+n);
   b.onclick=()=>{sw.value=c2;liveSet(c,'accent',c2)};box.appendChild(b)});
@@ -97,11 +97,11 @@ html.tbs-retro #bar #wsw button.on{background:var(--tbbt)!important}
   <div class='msg acmsg'>Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are).</div>`;
  box.after(lab);lab.after(d);
  const q=s=>d.querySelector(s),sync=()=>{q('#dtbacm').disabled=!q('#dtbac').checked;q('#dicacm').disabled=!q('#dicac').checked;
-  const m=q('.acmsg');if(m)m.dataset.emoji=S.icons==='emoji'?'1':'';if(q('#dicac').checked&&S.icons==='emoji')m.textContent='The desktop icons take the colour with Rudolf icons (Icons, below); Emoji keep their own colours.'};
+  const m=q('.acmsg');if(m)m.dataset.emoji=S.icons==='emoji'?'1':'';if(q('#dicac').checked&&S.icons==='emoji')m.textContent='The desktop icons take the colour with Rudolf icons (Text and icons › Icons); Emoji keep their own colours.'};
  q('#dtbac').onchange=e=>{liveSet(c,'tbac',e.target.checked);sync()};q('#dtbacm').onchange=e=>liveSet(c,'tbacm',e.target.value);
  q('#dicac').onchange=e=>{liveSet(c,'icac',e.target.checked);sync()};q('#dicacm').onchange=e=>liveSet(c,'icacm',e.target.value);
- sync();
- /* the taskbar's style, in the Taskbar group (settings31) */
- const tg=c.querySelector('.tbgrp');if(tg){const l2=document.createElement('label');l2.htmlFor='dtbs';l2.textContent='Style';const s2=document.createElement('select');s2.id='dtbs';
+ sync()},"accent56.js");})();
+/* the taskbar's style (Personalize › Taskbar) */
+(function(){psTb=__after(psTb,function(c,W){const tg=c.querySelector('.tbgrp');if(tg){const l2=document.createElement('label');l2.htmlFor='dtbs';l2.textContent='Style';const s2=document.createElement('select');s2.id='dtbs';
   s2.innerHTML=ttUi`${TB_STYLES.map(([k,n])=>optH(k,n,S.tbstyle||'standard'))}`;s2.onchange=e=>liveSet(c,'tbstyle',e.target.value);tg.append(l2,s2)}},"accent56.js");})();
 acApply();

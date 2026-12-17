@@ -280,7 +280,7 @@ function wsIcApply(){const D=$('#desk');if(!D)return;const s=wsShownMain();let c
 /* layIcons among the icons shown (an icon of another workspace keeps its place there) */
 (function(){const o=layIcons;layIcons=function(){const all=IC;if(!all||!all.length)return o.apply(this,arguments);const s=wsShownMain();try{IC=all.filter(d=>{const n=wsIcOf(d);return !n||n==s});return o.apply(this,arguments)}finally{IC=all}}})();
 /* ---- Display Properties › Taskbar: the priority workspaces' colour */
-(function(){dispPanelS=__after(dispPanelS,function(c,W){const tg=c.querySelector('.tbgrp');if(!tg||c.querySelector('#dwspri'))return;
+(function(){psTb=__after(psTb,function(c,W){const tg=c.querySelector('.tbgrp');if(!tg||c.querySelector('#dwspri'))return;
  const l=document.createElement('label');l.htmlFor='dwspri';l.textContent='Priority workspaces';const d=document.createElement('div');
  d.innerHTML=ttUi`<input type='color' id='dwspri' aria-label='Priority workspaces colour'>
   <div class='msg'>The colour of a workspace's button when it has priority (its menu: Set workspace priority…). Up to three workspaces have it.</div>`;

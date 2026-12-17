@@ -7,9 +7,10 @@ function regApp(k,o){APPS[k]=Object.assign({k},o);return APPS[k]}
  ['prompt','Rudolf Prompt','⬛',()=>prompt(),/^Rudolf Prompt/],['blocklua','BlockLua Builder','🧱',()=>blocklua(),/^BlockLua/],['calc','Calculator','🧮',()=>calc(),/^Calculator/],
  ['wordlite','WordLite','📄',()=>A.wordlite?A.wordlite():wordpad(),/^WordLite/],['wordpro','WordPro','📝',()=>wordpro(),/^WordPro/],['paint','Paint','🎨',()=>paint(),/^Paint/],
  ['boards','Board Games','♟️',()=>boards(),/^Board Games|^Checkers|^Chess/],['poker','Card Games','🃏',()=>poker(),/^Card Games/],['galaxy','WOS Galaxy Map','🌌',()=>galaxy(),/^WOS Galaxy Map/],
- ['media','Media Player','🎵',()=>media(),/^Media Player/],['trash','Trash','🗑️',()=>trash(),/^Trash/],['settings','Settings','⚙️',()=>settings(),/^Settings|^Display Properties/],
+ ['media','Media Player','🎵',()=>media(),/^Media Player/],['trash','Trash','🗑️',()=>trash(),/^Trash/],['settings','Settings','⚙️',()=>settings(),/^Settings|^Display Properties/],['personalize','Personalize','🖌️',()=>personalize(),/^Personalize/],
  ['gameboy','Emu','🦤',()=>typeof mmLaunch=='function'?mmLaunch('gb'):gbPlayer(),/^Emu|Emu$|Game Boy|GBA/],['flash','Flash Player','⚡',()=>typeof mmLaunch=='function'?mmLaunch('ruffle'):flashPlayer(),/Flash/],
  ['quake','Quake Engine','🔫',()=>quakeApp(),/^Quake Engine/],['gpulab','GPU Lab','🧊',()=>gpuLab(),/^GPU Lab/]].forEach(([k,n,i,f,re])=>regApp(k,{name:n,icon:i,open:f,re}));
+APPS.personalize.kw='personalise personalization wallpaper background theme dark accent colour font icons taskbar title bar night light screen saver sounds pointer cursor mouse touchpad';
 let LAUNCHING=null;
 function launch(k){const a=APPS[k];if(!a)return;LAUNCHING=k;try{return a.open()}catch(e){console.warn(e);notify('Could not open '+a.name,String(e.message||e),{kind:'error'})}finally{LAUNCHING=null}}
 const appOfTitle=t=>{for(const k in APPS){const a=APPS[k];if(a.re&&a.re.test(t))return k}return null};
@@ -225,7 +226,7 @@ const TRAYX={};function trayAdd(id,o){trayRemove(id);const b=document.createElem
 function trayRemove(id){if(TRAYX[id]){TRAYX[id].remove();delete TRAYX[id]}}
 /* ---------- session restore ---------- */
 const sessK=()=>'bd95sess:'+uid();
-window.__sessionSave=()=>{if(!USER)return;const list=[...new Set(wins.filter(o=>o.app&&!['settings','trash'].includes(o.app)).map(o=>o.app))].slice(0,8);svj(sessK(),list)};
+window.__sessionSave=()=>{if(!USER)return;const list=[...new Set(wins.filter(o=>o.app&&!['settings','personalize','trash'].includes(o.app)).map(o=>o.app))].slice(0,8);svj(sessK(),list)};
 window.__sessionRestore=()=>{pinDraw();try{NC=ld(NCK(),[]);ncUnread=0;ncBadge()}catch(e){}if(S.restore===false)return;const list=ld(sessK(),[]);if(!list.length)return;list.forEach((k,i)=>setTimeout(()=>{if(APPS[k]&&!wins.some(o=>o.app==k))launch(k)},150*i));notify('Welcome back','Your apps from last time were reopened.',{quiet:true,toast:3000})};
 setInterval(()=>{try{window.__sessionSave()}catch(e){}},20000);
 /* ---------- desktop files and folders (C:\USERS\<you>\DESKTOP) ---------- */

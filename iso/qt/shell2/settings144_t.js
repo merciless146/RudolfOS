@@ -41,6 +41,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     return p };
   const p = await open(), q = s => p.evaluate(s);
   const page = async k => { await q(`settings('${k}')`); await q(`SW.show('${k}',1)`); await wait(900); return q("document.querySelector('.sc').innerText") };
+  /* (1.6.4 Part 22) a page of Personalize, alone */
+  const pers = async k => { await q("wins.slice().forEach(w=>w.close())"); await q(`personalize('${k}')`); await wait(900); return q("PSW.body.querySelector('.sc').innerText") };
   const vis = id => q(`(()=>{const e=document.getElementById('${id}');return !!e&&!!e.offsetParent})()`);
   const keys = await q("Object.keys(SW?{}:{})");
   // every page opens
@@ -54,15 +56,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   let t = await page('acc');
   ok('2. Accessibility: natural scrolling and horizontal speed are gone', !(await q("!!document.getElementById('ans')||!!document.getElementById('ahs')")) && !/Horizontal speed|Natural scrolling/i.test(t));
   ok('...pointer speed, primary button, double-click, scroll speed and single click are not shown there', !(await vis('msens')) && !(await vis('mhand')) && !(await vis('mdbl')) && !(await vis('mscroll')) && !(await vis('msingle')));
-  ok('...cursor size and colour and the pointer helpers stay, under "Pointer and cursor"', await vis('csize') && await vis('ccol') && await vis('clocate') && /Pointer and cursor/i.test(t));
+  ok('...nor are cursor size and colour and the pointer helpers (Personalize\'s since 1.6.4), but a link to them', !(await vis('csize')) && !(await vis('ccol')) && !(await vis('clocate')) && await q("[...document.querySelectorAll('.sc .pslink')].map(b=>b.dataset.ps).join()=='ptr'"));
   ok('...Language is not there', !(await vis('alg')) && !/Language and region/i.test(t));
   const h4 = await q("[...document.querySelectorAll('.sc h4')].filter(h=>h.offsetParent).map(h=>h.textContent.trim())");
   ok('24. Vision, Hearing and Voice control groups (no "Hearing and speech", no "Hearing and voice")', ['Vision', 'Hearing', 'Voice control'].every(x => h4.includes(x)) && !h4.includes('Hearing and speech') && !h4.includes('Hearing and voice') && !h4.includes('Color vision'), h4);
   const grp = id => q(`(()=>{const e=document.getElementById('${id}');let r=e;while(r&&!(r.classList&&r.classList.contains('r2')))r=r.parentElement;const h=r&&r.previousElementSibling;return h&&h.textContent.trim()})()`);
   ok('...colour vision, text-to-speech and the screen reader in Vision; visual sound alerts, live captions and caption style in Hearing', await grp('acb') == 'Vision' && await grp('att') == 'Vision' && await grp('asr') == 'Vision' && await grp('avc') == 'Hearing' && await grp('alc') == 'Hearing' && await grp('acs') == 'Hearing' && await grp('avo') == 'Voice control', [await grp('acb'), await grp('att'), await grp('avc'), await grp('acs')]);
-  // mouse page
-  await page('mouse');
-  ok('18. Mouse and touchpad: primary button, double-click speed, scroll speed, single-click opening', await vis('mpb') && await vis('mpd') && await vis('mps') && await vis('mpo'));
+  // the mouse's page: a link, its settings in Personalize › Pointer and touch
+  await page('mouse'); ok('18. Settings › Mouse and touchpad: the link only', !(await vis('mpb')) && await q("[...document.querySelectorAll('.sc .pslink')].map(b=>b.dataset.ps).join()=='ptr'"));
+  t = await pers('ptr'); ok('18b. Personalize › Pointer and touch: cursor size and colour and the pointer helpers', await vis('csize') && await vis('ccol') && await vis('clocate') && /^Pointer and touch/i.test(t));
+  ok('18c. ...the mouse: primary button, double-click speed, scroll speed, single-click opening', await vis('mpb') && await vis('mpd') && await vis('mps') && await vis('mpo'));
   await q("(()=>{const e=document.getElementById('mpb');e.value='left';e.dispatchEvent(new Event('change'))})()");
   ok('...the primary button changes the same saved value (S.mhand, kept)', await q("S.mhand=='left'&&SC.mhand=='left'&&JSON.parse(localStorage.getItem('bd95set')).mhand=='left'&&document.documentElement.classList.contains('lefthand')"));
   await q("(()=>{const e=document.getElementById('mpb');e.value='right';e.dispatchEvent(new Event('change'))})()");
@@ -72,6 +75,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('17. one Pointer speed: rudolfd\'s pointer gets it', M.calls.some(c => /^pointer\?speed=2&/.test(c)), M.calls);
   ok('...and games that capture the mouse follow it (S.msens, qScale)', await q("S.msens==msensOf(2)&&Math.abs(ptrF()/2-1)<0.2"), await q("[S.msens,ptrF()]"));
   ok('...and it is kept (it was lost at the next start before 1.4.4)', await q("JSON.parse(localStorage.getItem('bd95set')).ptr.speed==2"));
+  await q("PSW.close()");
   // 19, 20: System
   t = await page('sys');
   ok('19. System Settings › Date, time and language: Language', /Date, time and language/i.test(t) && await vis('slg'));
@@ -94,8 +98,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // 23: For developers
   t = await page('disp');
   ok('23. Display Properties: no Cyberdeck test', !/Cyberdeck/i.test(t));
-  ok('25. one Taskbar group with its position and grouping', await q("(()=>{const h=[...document.querySelectorAll('.sc h4')].filter(h=>h.textContent.trim()=='Taskbar');return h.length==1&&h[0].nextElementSibling.querySelector('#tb')&&h[0].nextElementSibling.querySelector('#dtg')?1:0})()") == 1);
   ok('...and the brightness (part 2)', await vis('osd') || await q("!!document.querySelector('.briv')"));
+  await pers('tb'); ok('25. one Taskbar group with its position and grouping (Personalize › Taskbar since 1.6.4)', await q("(()=>{const g=[...document.querySelectorAll('.tbgrp')];return g.length==1&&g[0].querySelector('#tb')&&g[0].querySelector('#dtg')?1:0})()") == 1); await q("PSW.close()");
   t = await page('upd');
   ok('...Update and recovery: no "Update from a file"', !/Update from a file|Update the page/i.test(t));
   t = await page('dev');
@@ -105,7 +109,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('26. Storage: one Backup group, with when to use it', (t.match(/Backup/gi) || []).length >= 1 && /Back up everything/i.test(t));
   // 27
   t = await page('vol');
-  ok('27. Volume Controls: System volume, then the desktop sounds', /System volume/i.test(t) && /Desktop sounds/i.test(t) && !/Master volume/i.test(t));
+  ok('27. Volume Controls: System volume; the desktop sounds are Personalize\'s (1.6.4)', /System volume/i.test(t) && !/Startup chime/i.test(t) && !/Master volume/i.test(t));
+  t = await pers('snd'); ok('27b. ...with their volume and every event', /All desktop sounds/i.test(t) && /Startup chime/i.test(t) && /Screenshot/i.test(t)); await q("PSW.close()");
   // search
   const sr = async w => q(`startSearch(${JSON.stringify(w)}).filter(r=>r.g=='Settings').map(r=>r.t)`);
   ok('Settings search finds the moved controls on their new pages', (await sr('double-click')).some(x => /Mouse/.test(x)) && (await sr('language')).some(x => /^System/.test(x)) && (await sr('web search')).some(x => /^Oracle/.test(x)) && (await sr('desktop page')).some(x => /About/.test(x)), [await sr('double-click'), await sr('language'), await sr('web search')]);

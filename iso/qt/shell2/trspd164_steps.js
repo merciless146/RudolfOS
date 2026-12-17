@@ -16,7 +16,7 @@ window.__trspd164=async function(n1,p1,n2,p2){
  await login(n1,p1);S.rmotion=false;S.trs='lp';S.trm='lp';applySet();
  ok('1. the default is Fast: an account that never chose has it, and every length is the one it was (LP_MS)',S.trspd=='fast'&&DEFS.disp.trspd=='fast'&&DKEYS.includes('trspd')&&KINDS.every(k=>LP_MS[k]===WAS[k]&&lpMs(k)===LP_MS[k]),[S.trspd,KINDS.map(lpMs)]);
  /* 2. the row */
- settings('disp');await W(900);
+ personalize('colors');await W(900);
  const row=()=>{const s=document.querySelector('#dtrspd');if(!s)return null;const r=s.closest('.r2'),rows=[...r.parentElement.querySelectorAll('.r2')],i=rows.indexOf(r),lab=x=>x&&x.querySelector('label')?x.querySelector('label').textContent:'';
   return{lab:lab(r),before:lab(rows[i-1]),after:lab(rows[i+1]),o:[...s.options].map(o=>[o.value,o.textContent]),v:s.value,msg:document.getElementById(s.getAttribute('aria-describedby')).textContent,h:r.getBoundingClientRect().height,seen:r.getClientRects().length}};
  const r0=row();
@@ -25,7 +25,7 @@ window.__trspd164=async function(n1,p1,n2,p2){
  const lens={};for(const s of SPD){S.trspd=s;lens[s]={};for(const k of KINDS)lens[s][k]=lpMs(k)}
  ok('3. every one of the eleven kinds: LP_MS at Fast, LP_MS / 0.85 at Normal, LP_MS / 0.65 at Slow (a window opening: 240, 282, 369 ms)',SPD.every(s=>KINDS.every(k=>Math.abs(lens[s][k]-WAS[k]/F[s])<1e-9))&&SPD.map(s=>Math.round(lens[s].c2c)).join()=='240,282,369',lens);
  {const g=[undefined,null,'','quick','constructor',3].map(v=>{S.trspd=v;return lpMs('c2c')});S.trspd='fast';ok('4. anything else kept there is Fast',g.every(x=>x===240),g)}
- SW.close();await W(400);await calm();
+ PSW.close();await W(400);await calm();
  /* 5. real windows and menus, measured */
  const one=async(kind,back,go,undo)=>{for(let t=0;t<6;t++){await calm();L.length=0;await go();await W(30);await calm();const m=L.find(x=>x.k==kind&&x.back==back);if(undo){await undo();await calm()}await W(30);if(m&&m.b-m.a<=35)return m;if(t==5)return m||null}};
  const win=()=>wins.find(w=>w.app=='notepad');
@@ -43,14 +43,14 @@ window.__trspd164=async function(n1,p1,n2,p2){
   const bad=Object.keys(M).filter(k=>{const m=M[k],x=WAS[k.split(' ')[0]]/F[s];return!(m&&m.a<x&&m.b>=x&&m.b-m.a<=60)});
   ok((5+SPD.indexOf(s))+'. '+s+': a window opened, minimized, brought back, maximized, restored and closed, the start menu and a right-click menu each take their length, to the frame ('+Object.keys(M).map(k=>k+' '+Math.round(WAS[k.split(' ')[0]]/F[s])).join(', ')+' ms)',!bad.length,{bad,M})}
  /* 8. the preview's sequence, frame by frame */
- settings('disp');await W(900);await calm();
+ personalize('colors');await W(900);await calm();
  for(const s of SPD){const sel=document.querySelector('#dtrspd');sel.value=s;sel.onchange({target:sel});
   const T=[];const t0=trpvTick;trpvTick=function(){const r=t0();T.push([TRPV.on?TRPV.i:TRPV_SEQ.length,TRPV.el]);return r};
   document.getElementById('dtrpv').click();for(let i=0;i<400&&(!T.length||TRPV.on);i++)await W(25);trpvTick=t0;
   let sum=0;const ends=TRPV_SEQ.map(x=>sum+=x[0]=='wait'?x[1]:WAS[x[0]]/F[s]),bad=[];
   ends.forEach((e,i)=>{const a=T.filter(x=>x[0]<=i).pop(),b=T.find(x=>x[0]>i);if(!(a&&b&&a[1]<=e+1e-6&&b[1]>e))bad.push([i,e,a,b])});
   ok((8+SPD.indexOf(s))+'. the preview at '+s+': each of its '+TRPV_SEQ.length+' steps ends when the chosen lengths say ('+Math.round(sum)+' ms in all; the pauses between as they were)',S.trspd==s&&!bad.length&&T.length>20,bad.slice(0,3))}
- SW._ok=1;SW.close();await W(400);await calm();
+ PSW._ok=1;PSW.close();await W(400);await calm();
  /* 11. nothing is drawn when transitions are off, at any speed */
  const quiet=async()=>{const o=[];for(const s of SPD){S.trspd=s;await calm();const n=LPT.n;L.length=0;let most=0;const see=()=>{most=Math.max(most,LPT.runs.size)};
    launch('notepad');see();await W(40);see();const w=win(),cp=w.el.style.clipPath;w.el.querySelector('.tb .mn').click();see();w.focus();see();w.close();see();$('#start').click();await W(30);see();const mc=$('#menu').style.clipPath;$('#start').click();await W(30);see();
@@ -62,9 +62,9 @@ window.__trspd164=async function(n1,p1,n2,p2){
  ok('13. the battery saver: no transition at any of the three speeds',none(q3)&&!document.documentElement.classList.contains('rmotion'),q3);
  S.trspd='fast';SC=cln(S);persistS();
  /* 14. each account its own: chosen in Settings and applied */
- settings('disp');await W(900);{const sel=document.querySelector('#dtrspd');sel.value='slow';sel.dispatchEvent(new Event('change',{bubbles:true}));await W(400)}
- const ap=[...SW.el.querySelectorAll('.sfoot button')].find(b=>b.textContent.trim()=='Apply');ap&&ap.click();await W(900);{const y=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()=='Confirm'&&b.getClientRects().length);y&&y.click();await W(500)}
- const k1=ld('bd95set:'+uid(),{}).trspd;SW._ok=1;SW.close();await W(300);userLogout();
+ personalize('colors');await W(900);{const sel=document.querySelector('#dtrspd');sel.value='slow';sel.dispatchEvent(new Event('change',{bubbles:true}));await W(400)}
+ const ap=[...PSW.el.querySelectorAll('.sfoot button')].find(b=>b.textContent.trim()=='Apply');ap&&ap.click();await W(900);{const y=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()=='Confirm'&&b.getClientRects().length);y&&y.click();await W(500)}
+ const k1=ld('bd95set:'+uid(),{}).trspd;PSW._ok=1;PSW.close();await W(300);userLogout();
  {const b=ACCTS.find(x=>x.n==n2),o=Object.assign({},S);delete o.trspd;if(!b.id){b.id='uBea00001';saveUser()}localStorage.setItem('bd95set:'+b.id,JSON.stringify(o))}   /* (an account from before 1.6.4: its settings have no speed) */
  await login(n2,p2);const s2=S.trspd;userLogout();await login(n1,p1);const s1=S.trspd;
  ok('14. Slow chosen and applied is kept with the account; another account, its settings from before 1.6.4, has Fast; the first has Slow again',k1=='slow'&&s2=='fast'&&s1=='slow',[k1,s2,s1]);

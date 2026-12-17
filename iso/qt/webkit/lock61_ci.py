@@ -14,11 +14,9 @@ TEST = '<script>' + JS_HEAD + r'''
  addEventListener('load',async()=>{try{await until(()=>typeof ssRun=='function'&&typeof launch=='function'&&typeof lockScreen=='function',40000);
   try{svj('bd95setup',1)}catch(e){}const o=document.getElementById('oobe');o&&o.remove();const l=document.getElementById('login');if(l)l.style.display='none';
   wins.slice().forEach(w=>w.close());USER=USER||ACCTS[0];USER.r='admin';window.elevate=async()=>true;await post('up',!!USER);
-  launch('settings');await wait(800);
-  {const W=wins.find(w=>w.app=='settings');const b=[...W.body.querySelectorAll('*')].find(e=>e.children.length==0&&/^Display Properties$/.test(e.textContent.trim()));b&&b.click()}await wait(800);
+  personalize('lock');await wait(800);
   await post('section',!!document.querySelector('.lk58'));
-  {const d=document.querySelector('.lk58'),b=document.querySelector('#b1').parentElement,f=document.querySelector('#ff');
-   await post('grid',d.previousElementSibling===b&&!!(d.compareDocumentPosition(f)&Node.DOCUMENT_POSITION_FOLLOWING)&&getComputedStyle(d).display=='contents')}
+  await post('grid',getComputedStyle(document.querySelector('.lk58 > .r2')).display=='grid');
   {const d=document.querySelector('.lk58');const s=(id,v)=>{const e=d.querySelector(id);e.value=v;e.dispatchEvent(new Event('change'))};s('#lkbg','color');
    const c=d.querySelector('#lkcol');c.value='#aa0000';c.dispatchEvent(new Event('change'));const r=d.querySelector('#lkdim');r.value=0;r.dispatchEvent(new Event('input'));
    s('#lkck','small');s('#lkpos','bottom');const u=d.querySelector('#lkuser');u.checked=false;u.dispatchEvent(new Event('change'))}
@@ -60,7 +58,7 @@ while time.time() < end and not M['power']: time.sleep(0.2)
 ok = Checks()
 ok('0. the desktop is up in WebKit, signed in', RES.get('up') is True, RES.get('error') or RES)
 ok('1. Display Properties has a "Lock and sign-in screen" section', RES.get('section') is True, RES)
-ok('1b. ...with the background settings: after the colours, before the fonts, its rows in the same grid', RES.get('grid') is True, RES)
+ok('1b. ...its rows in the grid of the page (Personalize, Lock screen)', RES.get('grid') is True, RES)
 k = RES.get('kept') or {}
 ok('2. its choices are kept for the computer: colour, no darkening, small clock, bottom left, no account name', k.get('bg') == 'color' and k.get('color') == '#aa0000' and k.get('dim') == 0 and k.get('clock') == 'small' and k.get('pos') == 'bottom' and k.get('user') is False, k)
 lk = RES.get('lock') or {}

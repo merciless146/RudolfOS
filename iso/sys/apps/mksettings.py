@@ -32,6 +32,8 @@ out.append('typedef struct { const char *k, *icon, *name, *kw; } SetPage;')
 ssjs = rd('setsearch59.js'); km = re.search(r'const SS_KEYS=\{(.*?)\};', ssjs, re.S)
 if not km: die("setsearch59.js's SS_KEYS was not found")
 KW = dict(re.findall(r"(\w+):'([^']*)'", km.group(1)))
+# (1.6.4 Part 22: what Personalize took from four of the page's pages is still in the native Settings until its own PR: their words and rows as they were)
+BEFORE = json.load(open(os.path.join(HERE, 'settings-before-personalize.json'), encoding='utf-8')); KW.update(BEFORE['kw'])
 # (1.6.4: the words one setting is also found by, by its name: SS_TKEYS)
 tm = re.search(r'const SS_TKEYS=\{(.*?)\};', ssjs, re.S)
 if not tm: die("setsearch59.js's SS_TKEYS was not found")
@@ -43,7 +45,7 @@ for k, ic, n in SEC: out.append('\t{ %s, %s, %s, %s },' % (cstr(k), cstr(ic), cs
 out.append('};\n#define NPAGES %d' % len(SEC))
 
 # ---------------------------------------------------------------- Search in Settings' index
-IDX = json.load(open(os.path.join(DESK, 'settings-index.json'), encoding='utf-8'))
+IDX = json.load(open(os.path.join(DESK, 'settings-index.json'), encoding='utf-8')); IDX.update(BEFORE['index'])
 # (1.6.4: each row's page is its place in PAGES, not a pointer to the page's key: a pointer in a table costs 8 bytes and a
 # 24-byte relocation each, so the 390 rows' keys were 12 KB of Settings' 1 MB budget; docs/plan-1.6.4.md Part 12's row needed the room)
 out.append('typedef struct { unsigned char p, h; const char *t, *s; } SetIdx;   /* p: the page, PAGES[p]; h: a heading */')

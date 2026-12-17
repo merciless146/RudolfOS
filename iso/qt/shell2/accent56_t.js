@@ -24,7 +24,7 @@ const SHOT = process.argv[3];
   ok('3. Normal is the accent itself', await q("acVariant('#2563eb','normal')") == '#2563eb');
   ok('4. the writing on the bar: white on a dark colour, black on a light one', await q("acInk('#2563eb')") == '#ffffff' && await q("acInk('#ca8a04')") == '#000000');
   // Display Properties
-  await q("(()=>{settings('disp');return 1})()"); await wait(800);
+  await q("(()=>{personalize('colors');return 1})()"); await wait(800);
   const sw = await q("[...document.querySelectorAll('.swb')].map(b=>b.dataset.c)");
   ok('5. 16 accent colours, the 8 of before among them, none twice', sw.length == 16 && new Set(sw).size == 16 && ['#2563eb', '#16a34a', '#dc2626', '#9333ea', '#ea580c', '#0891b2', '#db2777', '#475569'].every(c => sw.includes(c)), sw);
   ok('6. two tick boxes, each with Normal / Negative / Complementary, off by default (their choice greyed out)', await q("(()=>{const t=document.querySelector('#dtbac'),i=document.querySelector('#dicac'),m=[...document.querySelector('#dtbacm').options].map(o=>o.textContent).join();return !t.checked&&!i.checked&&document.querySelector('#dtbacm').disabled&&document.querySelector('#dicacm').disabled&&m=='Normal,Negative,Complementary'})()"));
@@ -71,7 +71,7 @@ const SHOT = process.argv[3];
   const row = () => q("(()=>{const b=[...document.querySelectorAll('.swb')],i=document.querySelector('#dac'),t=b.map(x=>Math.round(x.getBoundingClientRect().top));return{one:new Set(t.concat([Math.round(i.getBoundingClientRect().top+i.offsetHeight/2-b[0].offsetHeight/2)])).size<=2&&new Set(t).size==1,w:Math.round(b[0].getBoundingClientRect().width),h:Math.round(b[0].getBoundingClientRect().height)}})()");
   let r = await row();
   ok('19. the 16 colours fit on one row at the window\'s usual size, round and at most a little smaller (22 px before)', r.one && r.w == r.h && r.w >= 18, r);
-  await q("(()=>{SW.el.style.width='640px';return 1})()"); await wait(200); r = await row();
+  await q("(()=>{PSW.el.style.width='640px';return 1})()"); await wait(200); r = await row();
   ok('20. ...and in a narrower window too, shrinking only as much as needed', r.one && r.w == r.h && r.w >= 14, r);
   // kept with the other display settings
   ok('18. the four settings are kept with the display settings', await q("['tbac','tbacm','icac','icacm'].every(k=>DKEYS.includes(k))"));

@@ -31,21 +31,24 @@ const MORE = {};
 const LOOKSET = {ofp: {m: 'strict', off: ['example.com', 'example.co.uk']}};
 let BR, GPU = '';
 // ---- the page's Settings (Chromium mode)
-async function signin(mode) {
+// (1.6.4 Part 22: BEFORE's pages are compared with the page as it was before Personalize (same_rd.py's /?before, settings_t.sh), since the native
+//  Settings keeps what moved until its own PR; every other page with today's)
+const BEFORE = ['disp', 'vol', 'mouse', 'acc'];
+async function signin(mode, before) {
   ST.state(D, Object.assign({restore: false}, MODES[mode], LOOKSET), MORE);
   const ctx = await BR.newContext({viewport: {width: 1280, height: 800}, deviceScaleFactor: 1, timezoneId: 'UTC'});
   await ctx.clock.install({time: new Date(NOW)});
   await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => /generate_204/.test(r.request().url()) ? r.fulfill({status: 204, body: ''}) : r.abort());
   const p = await ctx.newPage();
-  await p.goto(BASE + '/'); await p.waitForFunction(() => typeof userLogin == 'function' && document.getElementById('login') && getComputedStyle(document.getElementById('login')).display != 'none', null, {timeout: 60000});
+  await p.goto(BASE + (before ? '/?before' : '/')); await p.waitForFunction(() => typeof userLogin == 'function' && document.getElementById('login') && getComputedStyle(document.getElementById('login')).display != 'none', null, {timeout: 60000});
   await p.clock.runFor(1500); await p.focus('#lp'); await p.keyboard.type(PW); await p.keyboard.press('Enter');
   await p.waitForFunction(() => typeof USER != 'undefined' && USER && getComputedStyle(document.getElementById('login')).display == 'none', null, {timeout: 60000});
   for (let i = 0; i < 12; i++) { await p.clock.runFor(500); await wait(100) }
   return {ctx, p};
 }
 let SECLOG = null;
-async function pageShots(mode, pages) {
-  const {ctx, p} = await signin(mode); const out = {};
+async function pageShots(mode, pages, before) {
+  const {ctx, p} = await signin(mode, before); const out = {};
   try { const l = await p.evaluate(() => localStorage.getItem('bd95seclog')); SECLOG = l ? JSON.parse(l) : null } catch (e) {}
   for (const k of pages) {
     await p.evaluate(k => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings(k); SW.el.style.left = '120px'; SW.el.style.top = '60px' }, k);
@@ -97,7 +100,7 @@ async function natShots(mode, pages) {
 const MIDS = {disp: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6', 'mid7'], mob: ['mid2', 'mid3'], net: ['mid2', 'mid3', 'mid4', 'mid5'], web: ['mid2', 'mid3'], devs: ['mid2'], apps: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6', 'mid7'], stor: ['mid2', 'mid3', 'mid4', 'mid5'], priv: ['mid2'], sec: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6'], health: ['mid2', 'mid3', 'mid4'], usr: ['mid2']};
 const QUERIES = ['time zone', 'sound', 'date', 'wifi', 'dark', 'idle', 'about', 'desktop page', 'lang', 'xyzzy', 'transition speed', 'animation speed', 'slow animations'];
 async function pageSearch() {
-  const {ctx, p} = await signin('light');
+  const {ctx, p} = await signin('light', 1);
   await p.evaluate(() => { settings('sys') }); for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(150) }
   await p.evaluate(() => { SW.show('about', 1) }); for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(150) }
   const r = {}; for (const q of QUERIES) r[q] = await p.evaluate(q => ssMatch(ssAll(SW.SEC), q).map(e => e.k + '|' + e.t + '|' + e.p), q);
@@ -479,7 +482,7 @@ const DG = [{icstyle: 'rudolf', twstyle: 'standard', twacm: 'normal'}, {icstyle:
    stage is empty again when the short sequence (open, minimize, restore, close, the start menu, its close) has run */
 async function checkDispTrpv() {
   MODES.trpv = MODES.light;
-  const {ctx, p} = await signin('trpv');
+  const {ctx, p} = await signin('trpv', 1);
   await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
   for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) }
   await p.evaluate(() => document.querySelector('.trpvrow').scrollIntoView({block: 'center'})); await p.clock.runFor(300); await wait(400); await p.mouse.move(5, 5);
@@ -514,7 +517,7 @@ async function checkDispTrpv() {
    same with each chosen; the preview at the speed chosen; saved as the page saves it; and, in the native shell, followed at once and kept
    when applied */
 async function checkTrspd() {
-  MODES.trspd = MODES.light; const {ctx, p} = await signin('trspd'); delete MODES.trspd; const P = {};
+  MODES.trspd = MODES.light; const {ctx, p} = await signin('trspd', 1); delete MODES.trspd; const P = {};
   await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
   for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) }
   P.row = await p.evaluate(() => { const s = document.getElementById('dtrspd'), L = SSLIVE.disp.map(x => x[0]), i = L.indexOf('Transition speed'); return {near: L.slice(i - 2, i + 2), o: [...s.options].map(o => o.value), v: s.value} });
@@ -557,7 +560,7 @@ async function checkTrspd() {
 }
 async function checkDispPrev() {
   for (let i = 0; i < DG.length; i++) { const set = Object.assign({}, DG[i].dm == 'dark' ? MODES.dark : MODES.light, DG[i]), nm = `G${i + 1}`; if (process.env.SET_DG && !process.env.SET_DG.split(',').includes(String(i + 1))) continue;
-    MODES[nm] = set; const {ctx, p} = await signin(nm); const P = {};
+    MODES[nm] = set; const {ctx, p} = await signin(nm, 1); const P = {};
     await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
     for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5);
     for (const n of ['twprev', 'icprev']) { await p.evaluate(n => SW.body.querySelector('.' + n).scrollIntoView({block: 'center'}), n); await p.clock.runFor(300); await wait(400);
@@ -576,7 +579,7 @@ async function checkDispPrev() {
    the whole screen taken) */
 const sysBase = () => { try { return JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.base.json'))).data.bd95sys || '{}') } catch (e) { return {} } };
 async function pageDisp(set, more, F, f) {
-  const keep = Object.assign({}, MORE); Object.assign(MORE, more || {}); MODES._dg = set; const {ctx, p} = await signin('_dg'); delete MODES._dg;
+  const keep = Object.assign({}, MORE); Object.assign(MORE, more || {}); MODES._dg = set; const {ctx, p} = await signin('_dg', 1); delete MODES._dg;
   try {
     await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
     for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5); const r = await F(p); await wait(300); if (f) await p.screenshot({path: f}); return r;
@@ -1255,8 +1258,9 @@ if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {sta
     if (!only(mode) && !(ONLY || '').split(',').some(x => PAGES.includes(x))) continue;
     if (ONLY && !only(mode) && !['light', 'dark'].includes(mode)) continue;
     const pages = PAGES.filter(k => only(mode) || only(k));
-    const P = await pageShots(mode, pages), N = await natShots(mode, pages);
-    { const {ctx, p} = await signin(mode); for (const k of pages) { if (!N[k + '-mid']) continue;
+    const now = pages.filter(k => !BEFORE.includes(k)), old = pages.filter(k => BEFORE.includes(k));
+    const P = Object.assign({}, now.length ? await pageShots(mode, now) : {}, old.length ? await pageShots(mode, old, 1) : {}), N = await natShots(mode, pages);
+    for (const set of [now, old]) { if (!set.length) continue; const {ctx, p} = await signin(mode, set === old); for (const k of set) { if (!N[k + '-mid']) continue;
         await p.evaluate(k => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings(k); SW.el.style.left = '120px'; SW.el.style.top = '60px' }, k);
         for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5);
         for (const at of ['mid'].concat(MIDS[k] || [])) { if (!N[k + '-' + at]) continue;

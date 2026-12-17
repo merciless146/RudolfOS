@@ -21,7 +21,7 @@ const GEO = {
   const q = s => p.evaluate(s);
   await q("(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});wins.slice().forEach(w=>{w.__force=1;w.close()});USER=USER||ACCTS[0];USER.r='admin';return 1})()");
   // ---------- fonts ----------
-  await q("S.ff='Tahoma';settings('disp');1"); await wait(1500);
+  await q("S.ff='Tahoma';personalize('text');1"); await wait(1500);
   const opts = await q("[...document.querySelectorAll('#ff option')].map(o=>[o.value,o.textContent,o.selected])");
   ok('1. Display Properties offers 10 fonts, all fonts Rudolf OS has, named as they are', opts.length == 10 && !opts.some(o => /^(Tahoma|Verdana|Georgia|Trebuchet MS|Comic Sans MS|Lucida Console)$/.test(o[0])), opts);
   ok('2. a font saved by an older version (Tahoma) shows as its stand-in, DejaVu Sans (what it always looked like)', (opts.find(o => o[2]) || [])[0] == 'DejaVu Sans', opts.find(o => o[2]));

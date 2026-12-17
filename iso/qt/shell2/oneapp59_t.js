@@ -81,11 +81,12 @@ const URL0 = 'http://127.0.0.1:' + (+process.env.ONEAPP59_PORT || 8295) + '/';
   ok('18. ...with the native shell: neither (the shell shows them once); the page knows it is WebKit (its drop-downs drawn as Lite\'s)', !dl.ban && !dl.ask && dl.wk, dl); await p.close();
   M.devlink = null; M.engine = '';
   // Settings with a change not applied: closing asks, as its ✕ does; the window stays until answered
-  p = await open('#app=settings'); await p.waitForSelector('.win.oamain', {timeout: 20000});
-  await p.evaluate("SW.show('disp',1)"); await wait(800); await p.selectOption('#dtws', 'retro'); await wait(300);
+  p = await open('#app=personalize&page=title'); await p.waitForSelector('.win.oamain', {timeout: 20000}); await wait(800);
+  ok('5b. Personalize at a page (#app=personalize&page=title, 1.6.4 Part 22)', await p.evaluate("OA.main===PSW&&PSW.sec=='title'"));
+  await p.selectOption('#dtws', 'retro'); await wait(300);
   await p.evaluate('window.__oneAppClose()'); await wait(800);
   const asked = await p.evaluate(`({main:!!document.querySelector('.win.oamain'),closed:!!document.getElementById('oaclosed'),dlg:[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>b.textContent).join('|')})`);
-  ok('6. Settings with a change not applied: closing asks first; the app stays', asked.main && !asked.closed && /Keep editing/.test(asked.dlg), asked);
+  ok('6. Personalize with a change not applied: closing asks first; the app stays', asked.main && !asked.closed && /Keep editing/.test(asked.dlg), asked);
   await p.evaluate("[...document.querySelectorAll('button')].find(b=>b.offsetParent&&b.textContent=='Discard').click()"); await wait(1200);
   ok('6b. ...Discard: then it closes', await p.evaluate("!!document.getElementById('oaclosed')&&!document.querySelector('.win.oamain')"));
   await p.close();

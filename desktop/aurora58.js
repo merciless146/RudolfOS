@@ -78,7 +78,7 @@ function aurUpdate(){const want=aurWanted();
 (function(){themeApply=__after(themeApply,function(){try{if(AUR.on){AUR.col='';aurDraw()}}catch(e){}},"aurora58.js");})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AUR.on)aurDraw()});
 /* Display Properties: under the dynamic backgrounds' Appearance */
-(function(){dispPanelS=__after(dispPanelS,function(c,W){const m=c.querySelector('#dynm');if(!m)return;
+(function(){psBg=__after(psBg,function(c,W){const m=c.querySelector('#dynm');if(!m)return;
  const d=document.createElement('div');d.className='aurrow';
  d.innerHTML=ttUi`<div class='acrow'>${ckH('daur','At night, with Glacier Lake',!!S.aur)} <select id='daurm' aria-label='Northern lights colour'>${ACMODES.map(([k,n])=>optH(k,n,S.aurm||'normal'))}</select></div>
   <div class='msg'>The lights take the accent colour: Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel.</div>`;

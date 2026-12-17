@@ -36,7 +36,7 @@ const SHOT = process.argv[3];
   const h1 = await hue();
   ok('8. Normal: the lights are the accent colour (green)', hd(h1, accH) < 30, [h1, accH]);
   if (SHOT) await p.screenshot({path: SHOT + '/aurora-normal.png'});
-  await q("(()=>{settings('disp');return 1})()"); await wait(800);
+  await q("(()=>{personalize('bg');return 1})()"); await wait(800);
   ok('9. Display Properties: a tick box and Normal / Negative / Complementary', await q("(()=>{const c=document.querySelector('#daur'),m=document.querySelector('#daurm');return !!c&&c.checked&&[...m.options].map(o=>o.textContent).join()=='Normal,Negative,Complementary'})()"));
   await q("(()=>{const s=document.querySelector('#daurm');s.value='negative';s.onchange({target:s});return 1})()"); await wait(400);
   const negH = await q("icRgb2hsl(...icHex2rgb(acVariant('#16a34a','negative')))[0]"), h2 = await hue();

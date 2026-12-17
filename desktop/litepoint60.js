@@ -313,7 +313,7 @@ function trpvPlay(){const cv=document.getElementById('dtrpvc');if(!cv||TRPV.on)r
  cv.getContext('2d').clearRect(0,0,160,64);TRPV.on=true;TRPV.el=0;TRPV.last=null;TRPV.i=0;TRPV.kind='';TRPV.t=0;
  TRPV.raf=requestAnimationFrame(trpvTick)}
 /* ---------- Display Properties › Colours and theme: the transitions among the accent colour's places; their brightness ---------- */
-(function(){dispPanelS=__after(dispPanelS,function(c,W){const d=c.querySelector('.acplaces');if(!d)return;const m=d.querySelector('.acmsg');
+(function(){psCol=__after(psCol,function(c,W){const d=c.querySelector('.acplaces');if(!d)return;const m=d.querySelector('.acmsg');
  /* (1.6.3 Part 18, item 3) two choices: the suite for windows and the suite for menus (LitePoint, Fade, Zoom, Reveal, None) */
  const suites=[['lp','LitePoint'],['fade','Fade'],['zoom','Zoom'],['reveal','Reveal'],['none','None']];
  const tr=(lab,id,aria,k)=>{const r=document.createElement('div');r.className='r2';

@@ -133,7 +133,7 @@ function stUpdate(){let want=false,mode='light';try{want=S.dyn=='oasis'&&!!DYN.o
 (function(){applySet=__after(applySet,function(){try{stUpdate()}catch(e){}},"statue58.js");})();
 (function(){themeApply=__after(themeApply,function(){try{stUpdate()}catch(e){}},"statue58.js");})();
 /* Display Properties: which statue stands there now, and the colour rule for its glow */
-(function(){dispPanelS=__after(dispPanelS,function(c,W){const m=c.querySelector('.aurrow')||c.querySelector('#dynm');if(!m)return;
+(function(){psBg=__after(psBg,function(c,W){const m=c.querySelector('.aurrow')||c.querySelector('#dynm');if(!m)return;
  const lab=document.createElement('label');lab.textContent='Spirit Falls statue';const d=document.createElement('div');d.className='strow';
  d.innerHTML=ttUi`<div class='acrow'><span>Glow</span> <select id='dstm' aria-label='Statue glow colour'>${ACMODES.map(([k,n])=>optH(k,n,S.stm||'normal'))}</select></div><div class='msg stmsg'></div><div class='acrow'><span>Sky lanterns at night</span> <select id='dlnm' aria-label='Sky lanterns colour'>${ACMODES.map(([k,n])=>optH(k,n,S.lnm||'normal'))}</select></div>`;
  const say=()=>{d.querySelector('.stmsg').textContent=`The ${ST_NAMES[stAnimal()]} stands on the right bank. Each accent colour has its own statue: the twelve animals of the Chinese zodiac, a panda, an elephant, a leopard and a deer. Its carvings glow faintly in the accent colour, and at night paper lanterns rise into the sky in it: Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel.`};

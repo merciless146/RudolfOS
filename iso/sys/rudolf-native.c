@@ -724,7 +724,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 		if (!(f[0] && !strcmp(a->k, "explorer"))) LP_S2S_T = g_get_monotonic_time();   /* (Part 17: opened by another window) */
 		char u[1024] = "", pv[4] = "", sg[40] = ""; jsstr(v, "url", u, sizeof u); jsstr(v, "priv", pv, sizeof pv); jsstr(v, "signin", sg, sizeof sg); char *ex = open_extra(u, pv, sg);
 		if (!strcmp(x, "settings") && pg[0]) tb_settings(pg);
-		else if (!strcmp(x, "help") && pg[0] && id_ok(pg)) { char hx[96]; snprintf(hx, sizeof hx, "&page=%s", pg); app_open_ex("help", NULL, hx, 0); }   /* (Help at a topic: What's new, 1.6.0) */
+		else if ((!strcmp(x, "help") || !strcmp(x, "personalize")) && pg[0] && id_ok(pg)) { char hx[96]; snprintf(hx, sizeof hx, "&page=%s", pg); app_open_ex(x, NULL, hx, 0); }   /* (Help at a topic: What's new, 1.6.0) */
 		else if (x[0]) app_open_ex(x, f[0] ? f : NULL, ex, 0); g_free(ex); }   /* (Settings at a page: its own window there; Oracle at an address) */
 	else if (!strcmp(op, "mirror")) { jsstr(v, "id", x, sizeof x); if (id_ok(x)) { char l[100]; snprintf(l, sizeof l, "mirror %s\n", x); oracle_tell(l); } }   /* (the files an app's window saved: Oracle's pages take them) */
 	else if (!strcmp(op, "set")) { jsstr(v, "id", x, sizeof x); if (id_ok(x)) settings_changed(x, a); }   /* (a window saved its settings: the shell and the other windows at once) */
@@ -4265,7 +4265,7 @@ static void prev_end(void)
 }
 static void prev_msg(AppWin *a, JSCValue *v)
 {
-	if (!USER_ID[0] || strcmp(a->k, "settings")) return;
+	if (!USER_ID[0] || (strcmp(a->k, "settings") && strcmp(a->k, "personalize"))) return;   /* (1.6.4 Part 22: Personalize has the look now) */
 	JSCValue *sv = jsc_value_object_get_property(v, "s"); char *sj = sv && jsc_value_is_string(sv) ? jsc_value_to_string(sv) : NULL; if (sv) g_object_unref(sv);
 	JV *chk = sj && *sj ? jparse(sj) : NULL;
 	if (!chk) { g_free(sj); if (PREV_S && PREV_W == a->id) { char kp[4] = ""; jsstr(v, "keep", kp, sizeof kp); if (kp[0] == '1') { if (!PREV_KEEP) PREV_KEEP = g_timeout_add(3000, prev_keep_end, NULL); } else prev_end(); } return; }

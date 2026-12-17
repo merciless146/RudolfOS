@@ -22,12 +22,12 @@ const SHOT = process.argv[3], FIXT = JSON.parse(fs.readFileSync(FIX, 'utf8'));
   await q(`(async()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});
     ACCTS.length=0;ACCTS.push({n:'ann',h:await pwMake('a1'),r:'admin'});saveUser();USER=ACCTS[0];await userLogin(USER,'a1');S.icons='rudolf';S.accent='#2563eb';S.darkui=true;S.dm='light';applySet();return 1})()`);
   await wait(500);
-  await q("(()=>{settings('disp');return 1})()"); await wait(900);
+  await q("(()=>{personalize('colors');return 1})()"); await wait(900);
 
   // ---- off by default
   ok('1. off by default: S.wtint false, DEFS.disp.wtint false, and the setting is kept with the display settings', await q("S.wtint===false&&DEFS.disp.wtint===false&&DKEYS.includes('wtint')"));
   ok('2. off: no tint class, and a window is exactly today\'s (light: #fff, its body #f3f4f6)', !(await q("document.documentElement.classList.contains('wtint')")) && hex(await bg('.win')) == '#ffffff' && hex(await bg('.win .body')) == '#f3f4f6', [hex(await bg('.win')), hex(await bg('.win .body'))]);
-  ok('3. the setting is in the built page\'s index: the label and its section', (FIXT && await q("SETIDX.disp.some(e=>e[0]=='Colour the windows with the accent colour'&&e[1]=='Colours and theme')")));
+  ok('3. the setting is in the built page\'s index: the label and its section', (FIXT && await q("SETIDX.colors.some(e=>e[0]=='Colour the windows with the accent colour'&&e[1]=='')")));
 
   // ---- the function, against the page's own numbers (iso/qt/host/wtint163.json, which the C side is checked against too)
   const bad = await q(`(()=>{const A=Object.keys(${JSON.stringify(FIXT)}),bad=[];
@@ -49,9 +49,9 @@ const SHOT = process.argv[3], FIXT = JSON.parse(fs.readFileSync(FIX, 'utf8'));
   ok('6. the default accent in the dark theme is about today\'s navy (#0f172a)', await q("(()=>{const t=themeTint('#2563eb',true),r=icHex2rgb(t.base);return Math.abs(r[0]-15)<=10&&Math.abs(r[1]-23)<=10&&Math.abs(r[2]-42)<=10})()"), await q("themeTint('#2563eb',true).base"));
   ok('7. a grey accent gives a neutral tint, not a hue of its own', await q("(()=>{const r=icHex2rgb(themeTint('#808080',false).base);return r[0]==r[1]&&r[1]==r[2]})()"), await q("themeTint('#808080',false).base"));
 
-  // ---- Display Properties
-  ok('8. Display Properties has the tick box, worded as the plan has it, off, under Accent colour', await q(`(()=>{const k=document.querySelector('#dwtint');if(!k)return false;const l=k.closest('label'),ac=document.querySelector('.acplaces');return !k.checked&&l&&l.textContent.trim()=='Colour the windows with the accent colour'&&ac&&ac.compareDocumentPosition(k.closest('.wtrow'))&Node.DOCUMENT_POSITION_FOLLOWING})()`));
-  ok('9. ...which Search finds ("window colour", "tint", "theme")', await q(`(()=>{const L=ssAll(SW.SEC),f=q2=>ssMatch(L,q2).map(e=>e.t);const w=f('window colour');return w.includes('Colour the windows with the accent colour')&&f('tint').some(t=>/Display/.test(t))&&f('theme').length>0})()`));
+  // ---- Personalize › Colours and theme (Display Properties until 1.6.4)
+  ok('8. Colours and theme has the tick box, worded as the plan has it, off, under Accent colour', await q(`(()=>{const k=document.querySelector('#dwtint');if(!k)return false;const l=k.closest('label'),ac=document.querySelector('.acplaces');return !k.checked&&l&&l.textContent.trim()=='Colour the windows with the accent colour'&&ac&&ac.compareDocumentPosition(k.closest('.wtrow'))&Node.DOCUMENT_POSITION_FOLLOWING})()`));
+  ok('9. ...which Search finds ("window colour", "tint", "theme")', await q(`(()=>{const L=ssAll(PSW.SEC,'Personalize'),f=q2=>ssMatch(L,q2).map(e=>e.t);const w=f('window colour');return w.includes('Colour the windows with the accent colour')&&f('tint').some(t=>/Colours and theme/.test(t))&&f('theme').length>0})()`));
   ok('10. ...and the page\'s own colour function is the tint the box gives', await q("document.documentElement.style.length>=0&&typeof wtApply=='function'"));
 
   // ---- on: the windows take the colours

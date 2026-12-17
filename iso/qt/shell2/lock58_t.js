@@ -39,10 +39,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("(()=>{try{svj('bd95setup',1)}catch(e){}(()=>{const o=document.getElementById('oobe');o&&o.remove();const l=document.getElementById('login');if(l)l.style.display='none'})();wins.slice().forEach(w=>w.close());USER=USER||ACCTS[0];USER.r='admin';window.elevate=async()=>true;window.__locks=0;const L=lockScreen;return 1})()");
   ok('0. the desktop is up, signed in', await q("!!USER"));
   // Display Properties › Lock and sign-in screen
-  await q("launch('settings')"); await wait(600);
-  await q("(()=>{const W=wins.find(w=>w.app=='settings');const b=[...W.body.querySelectorAll('*')].find(e=>e.children.length==0&&/^Display Properties$/.test(e.textContent.trim()));b&&b.click()})()"); await wait(600);
-  ok('1. Display Properties has a "Lock and sign-in screen" section', await q("!!document.querySelector('.lk58')"));
-  ok('1b. ...with the background settings: right after the colours, before the fonts, its rows in the same grid', await q("(()=>{const d=document.querySelector('.lk58'),b=document.querySelector('#b1').parentElement,f=document.querySelector('#ff');return d.previousElementSibling===b&&!!(d.compareDocumentPosition(f)&Node.DOCUMENT_POSITION_FOLLOWING)&&getComputedStyle(d).display=='contents'})()"));
+  await q("personalize('lock')"); await wait(800);
+  ok('1. Personalize › Lock screen has the settings of the lock and sign-in screen', await q("!!document.querySelector('.lk58')"));
+  ok('1b. ...its rows in the page\'s own grid', await q("getComputedStyle(document.querySelector('.lk58 > .r2')).display=='grid'&&document.querySelectorAll('.lk58').length==1"));
   await q("(()=>{const d=document.querySelector('.lk58');const s=(id,v)=>{const e=d.querySelector(id);e.value=v;e.dispatchEvent(new Event('change'))};s('#lkbg','color');const c=d.querySelector('#lkcol');c.value='#aa0000';c.dispatchEvent(new Event('change'));const r=d.querySelector('#lkdim');r.value=0;r.dispatchEvent(new Event('input'));s('#lkck','small');s('#lkpos','bottom');const u=d.querySelector('#lkuser');u.checked=false;u.dispatchEvent(new Event('change'))})()");
   ok('2. ...its choices are kept for the computer', !!(await q("SYSC.lk")));
   const k = JSON.parse(await q("JSON.stringify(SYSC.lk)"));

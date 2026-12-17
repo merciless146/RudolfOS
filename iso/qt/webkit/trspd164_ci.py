@@ -14,7 +14,7 @@ TEST = '<script>' + JS_HEAD + STEPS + r''';
   ACCTS.length=0;ACCTS.push({n:'ann',h:await pwMake('a1'),r:'admin'});ACCTS.push({n:'bea',h:await pwMake('b1'),r:'user'});saveUser();
   await post('up',true);
   const r=await __trspd164('ann','a1','bea','b1');await post('checks',r.checks);
-  settings('disp');await wait(900);document.querySelector('#dtrspd').scrollIntoView({block:'center'});await wait(400);await post('row',true);await wait(1500);
+  personalize('colors');await wait(900);document.querySelector('#dtrspd').scrollIntoView({block:'center'});await wait(400);await post('row',true);await wait(1500);
   await post('done',true)}catch(e){post('error',String(e&&e.stack||e))}})})();</script>'''
 P = Page(TEST, 8798, None); RES = P.res; p = P.run(BIN)
 shots = {}; end = time.time() + 300

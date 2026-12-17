@@ -30,7 +30,7 @@ const CUES = [['startup', 'Classic chime'], ['startup', 'Soft bells'], ['login',
   }
   const legacyPlays = await q(`(async()=>{const L=SPRE.notify,j=L.findIndex(x=>x[0]=='Classic ding (legacy)');S.snd.notify.p=j;const c=new OfflineAudioContext(1,44100,44100);AC=c;sfx('notify',true);const b=await c.startRendering();AC=null;return Math.max(...b.getChannelData(0).map(Math.abs))})()`);
   ok('a legacy one plays as before (Classic ding (legacy))', legacyPlays > .05 && legacyPlays < 1, legacyPlays);
-  await q("settings('vol')"); await p.waitForTimeout(400);
+  await q("personalize('snd')"); await p.waitForTimeout(400);
   const opts = await q("[...document.querySelectorAll(\"select[data-k='startup'] option\")].map(o=>o.textContent)");
   ok('Settings › Sound lists them: ' + opts.join(', '), opts[0] == 'Classic chime' && opts.includes('Classic chime (legacy)') && opts.includes('Soft bells (legacy)'), opts);
   ok('no page error', !errs.length, errs);

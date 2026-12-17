@@ -1,52 +1,62 @@
 /* ===== V25 Settings: new pages (Keyboard, Privacy, Storage, Apps, Notifications, Update & recovery, About)
    and new sections in Display, Sound, Network, System, Accessibility and Users ===== */
 function settings(sec){if(SW&&wins.includes(SW)){SW.focus();SW.show(sec||SW.sec);return}
- LAUNCHING='settings';const W=SW=win('Settings','⚙️',860,640);LAUNCHING=null;W.app='settings';W.body.style.position='relative';
- W.body.innerHTML=ttUi`<div class='sg'><div class='sn' role='tablist' aria-label='Settings pages'></div><div class='sc' role='tabpanel'></div></div>`;
+ const SEC={disp:['🖥️','Display Properties',dispPanelS],vol:['🔊','Volume Controls',volPanelS],mm:['🎮','Multimedia Settings',mmPanelS],net:['📶','Network Settings',netPanelS],mob:['📱','Mobile network',mobPanelS],bt:['🔵','Bluetooth',btPanel],web:['🔐','Oracle',signinPanel],sys:['🕒','System Settings',sysPanelS],kbd:['⌨️','Keyboard',kbdPanel],mouse:['🖱️','Mouse and touchpad',mouseMoved],devs:['🔌','Devices',devPanel],acc:['♿','Accessibility',accPanelS],priv:['🔏','Privacy',privPanel],sec:['🛡️','Security Settings',secPanelS],health:['🩺','System health',healthPanel],usr:['👤','User Settings',usrPanelS],remote:['🖥️','Remote access',remotePanel],stor:['💾','Storage and backup',storPanel],apps:['🧩','Apps',appsPanel],notif:['🔔','Notifications',notifPanel],upd:['🔄','Update and recovery',updPanel],dev:['🧑‍💻','Developer',developerPanel],about:['ℹ️','About',aboutPanel]};
+ setWin({app:'settings',name:'Settings',icon:'⚙️',SEC,first:'disp',sec,set:W=>{SW=W}})}
+/* a window of pages with its sidebar, search and Apply: Settings, and Personalize (personalize64.js, 1.6.4 Part 22). o.set is given the window,
+   and null once it has closed */
+function setWin(o){const SEC=o.SEC;LAUNCHING=o.app;const W=win(o.name,o.icon,860,640);LAUNCHING=null;o.set(W);W.app=o.app;W.setName=o.name;W.body.style.position='relative';
+ W.body.innerHTML=ttUi`<div class='sg'><div class='sn' role='tablist' aria-label='${o.name} pages'></div><div class='sc' role='tabpanel'></div></div>`;
  const nav=W.body.querySelector('.sn');let box=W.body.querySelector('.sc');
- const SEC={disp:['🖥️','Display Properties',dispPanelS],vol:['🔊','Volume Controls',volPanelS],mm:['🎮','Multimedia Settings',mmPanelS],net:['📶','Network Settings',netPanelS],mob:['📱','Mobile network',mobPanelS],bt:['🔵','Bluetooth',btPanel],web:['🔐','Oracle',signinPanel],sys:['🕒','System Settings',sysPanelS],kbd:['⌨️','Keyboard',kbdPanel],mouse:['🖱️','Mouse and touchpad',mousePanel],devs:['🔌','Devices',devPanel],acc:['♿','Accessibility',accPanelS],priv:['🔏','Privacy',privPanel],sec:['🛡️','Security Settings',secPanelS],health:['🩺','System health',healthPanel],usr:['👤','User Settings',usrPanelS],remote:['🖥️','Remote access',remotePanel],stor:['💾','Storage and backup',storPanel],apps:['🧩','Apps',appsPanel],notif:['🔔','Notifications',notifPanel],upd:['🔄','Update and recovery',updPanel],dev:['🧑‍💻','Developer',developerPanel],about:['ℹ️','About',aboutPanel]};
  /* 1.5.8: each page gets a fresh box, so no page keeps listening once another is shown (Display Properties' input
     handler ran on the Power page and looked for its own controls: "Cannot read properties of null", 2026-11-12) */
- const go=(k)=>{W.sec=k;nav.querySelectorAll('div').forEach(d=>{d.classList.toggle('on',d.dataset.k==k);d.setAttribute('aria-selected',d.dataset.k==k)});{const nb=box.cloneNode(false);box.replaceWith(nb);box=nb}SEC[k][2](box,W);sfootLast(box);box.scrollTop=0;kbFix(box);
+ const go=(k)=>{W.sec=k;nav.querySelectorAll('div').forEach(d=>{d.classList.toggle('on',d.dataset.k==k);d.setAttribute('aria-selected',d.dataset.k==k)});{const nb=box.cloneNode(false);box.replaceWith(nb);box=nb}SEC[k][2](box,W);if(o.app=='settings')psLinksIn(k,box);sfootLast(box);box.scrollTop=0;kbFix(box);
   /* 1.5.9: Search in Settings learns what this page has (also once its parts that are read from the system are in) */
   if(typeof ssHarvest=='function'){const b=box;ssHarvest(k,b);setTimeout(()=>{if(b.isConnected)ssHarvest(k,b)},1500)}};
  W.rt=()=>{nav.querySelectorAll('div').forEach(d=>{d.textContent=SEC[d.dataset.k][0]+'  '+SEC[d.dataset.k][1]});trTree(W.el)};
  W.guard=(next)=>{const cur=W.sec;if(!cur||!secDirty(cur)||!box.isConnected)return next();
   if(CUST[cur])sdlg(W,'Unapplied changes','You have changes that are not applied yet.',[['Keep editing'],['Discard',()=>{secDiscard(cur);next()},1]]);
   else sdlg(W,'Unapplied changes','You have changes that are not applied yet.',[['Keep editing'],['Revert',()=>{secRevert(cur);next()}],['Apply',()=>{secCommit(cur);next()},1]])};
- W.show=(k,force)=>{if(!SEC[k])k='disp';if(force||!W.sec||k==W.sec){go(k);return}W.guard(()=>go(k))};
+ W.show=(k,force)=>{if(!SEC[k])k=o.first;if(force||!W.sec||k==W.sec){go(k);return}W.guard(()=>go(k))};
  for(const k in SEC){const d=document.createElement('div');d.dataset.k=k;d.setAttribute('role','tab');d.tabIndex=0;d.textContent=SEC[k][0]+'  '+SEC[k][1];d.onclick=()=>W.show(k);d.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();W.show(k)}if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();const n=e.key=='ArrowDown'?d.nextSibling:d.previousSibling;n&&n.focus()}};nav.appendChild(d)}
- W.onclose=()=>{if(W._ok){SW=null;return}const dl=Object.keys(SEC).filter(s=>secDirty(s));if(!dl.length){SW=null;return}
+ W.onclose=()=>{if(W._ok){o.set(null);return}const dl=Object.keys(SEC).filter(s=>secDirty(s));if(!dl.length){o.set(null);return}
   const cust=dl.some(s=>CUST[s]);
   sdlg(W,'Unapplied changes','You have changes that are not applied yet.',cust?[['Keep editing'],['Discard',()=>{dl.forEach(secDiscard);W._ok=1;W.close()},1]]:[['Keep editing'],['Discard',()=>{dl.forEach(secDiscard);W._ok=1;W.close()}],['Apply',()=>{dl.forEach(secCommit);W._ok=1;W.close()},1]]);return false};
  W.SEC=SEC;if(typeof ssAttach=='function')ssAttach(W);   /* 1.5.9: the search box at the top (setsearch59.js) */
- go(sec&&SEC[sec]?sec:'disp')}
+ go(o.sec&&SEC[o.sec]?o.sec:o.first);return W}
 /* 1.5.1: Apply/Revert (.sfoot, sticky at the bottom) stays the last thing on a page. Sections that modules add with
    appendChild (Secure Boot, Development link in Security Settings) landed below it, so the bar sat in the middle of
    the page with those sections under it, over an empty band. They are moved above it, also when added later. */
 function sfootLast(box){const fix=()=>{const f=box.querySelector(':scope > .sfoot');if(!f)return;let n=f.nextSibling;while(n){const x=n.nextSibling;box.insertBefore(n,f);n=x}};
  fix();if(box.__sfo)box.__sfo.disconnect();box.__sfo=new MutationObserver(fix);box.__sfo.observe(box,{childList:true})}
 /* helpers for building panels */
-function sp(c,html){const d=document.createElement('div');d.className='sp25';d.replaceChildren(...ttParse(String(html),'text/html').body.childNodes);const foot=c.querySelector(':scope > .sfoot');if(foot)c.insertBefore(d,foot);else c.appendChild(d);return d}
+function sp(c,html){const d=document.createElement('div');d.className='sp25';d.replaceChildren(...ttParse(String(html),'text/html').body.childNodes);const foot=c.querySelector(':scope > .pslinks')||c.querySelector(':scope > .sfoot');if(foot)c.insertBefore(d,foot);else c.appendChild(d);return d}
 const optH=(v,t,cur)=>ttUi`<option value='${v}'${String(cur)==String(v)?' selected':''}>${t}</option>`;
 const ckH=(id,label,on)=>ttUi`<label class='ck'><input type='checkbox' id='${id}'${on?' checked':''}> ${label}</label>`;
 function liveSet(c,k,v){S[k]=v;try{a11yApply()}catch(e){}c.dispatchEvent(new Event('input',{bubbles:true}))}
-/* ---------- Display additions ---------- */
-(function(){dispPanelS=__after(dispPanelS,function(c,W){const d=sp(c,`<h4 class='sh4'>Colours and theme</h4><div class='r2'><label>Accent colour</label><div><input type='color' id='dac' value='${S.accent||'#2563eb'}'> ${['#2563eb','#16a34a','#dc2626','#9333ea','#ea580c','#0891b2','#db2777','#475569'].map(c2=>`<button class='swb' data-c='${c2}' style='background:${c2}' aria-label='Accent ${c2}'></button>`).join('')}</div>
- <label>Windows and menus</label><div>${ckH('ddk','Use a dark theme when dark mode is on',S.darkui!==false)}</div>
- <label>Icons</label><select id='dic'>${optH('rudolf','Rudolf icons',S.icons)}${optH('emoji','Emoji',S.icons)}</select>
- <label for='dis'>Icon style</label><div><select id='dis'>${IC_STYLES.map(([k,n])=>optH(k,n,S.icstyle||'rudolf')).join('')}</select><div class='icprev' aria-hidden='true'></div></div>
- <label>Icon colours</label><div>${ckH('did','Match icons to the wallpaper',!!S.icdyn)}<div class='msg' id='didm'>Icons take the colour opposite the wallpaper’s main colour on the colour wheel, light on dark wallpapers and dark on light ones, and follow the dynamic wallpaper from day to night.</div></div>
- <label>Taskbar</label><div>${ckH('dtg','Group windows of the same app',S.tbgroup!==false)}</div></div>
- <h4 class='sh4'>Night light</h4><div class='r2'><label>Night light</label><div>${ckH('dnl','Warmer colours to reduce eye strain',!!S.nl)}<br>${ckH('dns','Only from 8 PM to 7 AM',!!S.nlsched)}</div><label for='dnv'>Strength</label><input type='range' id='dnv' min='10' max='100' value='${S.nlv||40}'></div>
- <h4 class='sh4'>Screen</h4><div class='r2'><label for='dsc'>Display scaling</label><select id='dsc'>${[75,90,100,110,125,150,175,200].map(v=>optH(v,v+'%'+(v==100?' (default)':''),S.scale||100)).join('')}</select><label for='drt'>Rotation</label><select id='drt'>${optH(0,'Normal',S.rot||0)}${optH(90,'90° (portrait)',S.rot)}${optH(180,'180°',S.rot)}${optH(270,'270° (portrait, flipped)',S.rot)}</select><label for='dres'>Resolution</label><div id='dresbox'></div><label for='dfps'>Frame rate</label><div id='dfpsbox'></div></div>`);
+/* ---------- Display additions: the screen (its look is Personalize's, below: 1.6.4 Part 22) ---------- */
+(function(){dispPanelS=__after(dispPanelS,function(c,W){const d=sp(c,`<h4 class='sh4'>Screen</h4><div class='r2'><label for='dsc'>Display scaling</label><select id='dsc'>${[75,90,100,110,125,150,175,200].map(v=>optH(v,v+'%'+(v==100?' (default)':''),S.scale||100)).join('')}</select><label for='drt'>Rotation</label><select id='drt'>${optH(0,'Normal',S.rot||0)}${optH(90,'90° (portrait)',S.rot)}${optH(180,'180°',S.rot)}${optH(270,'270° (portrait, flipped)',S.rot)}</select><label for='dres'>Resolution</label><div id='dresbox'></div><label for='dfps'>Frame rate</label><div id='dfpsbox'></div></div>`);
  const q=s=>d.querySelector(s);const set=(k,v)=>liveSet(c,k,v);
- q('#dac').oninput=e=>set('accent',e.target.value);d.querySelectorAll('.swb').forEach(b=>b.onclick=()=>{q('#dac').value=b.dataset.c;set('accent',b.dataset.c)});
- q('#ddk').onchange=e=>set('darkui',e.target.checked);q('#dic').onchange=e=>set('icons',e.target.value);const prev=()=>{const pv=q('.icprev');if(!pv)return;pv.style.background=document.documentElement.style.background||getComputedStyle(document.documentElement).background;pv.innerHTML=ttUi`${['folder','globe','word','music','gear','paint','calc','trash'].map(k=>ttUi`<img src='${icSvg(k)}' alt=''>`)}`;const m=q('#didm');if(m&&S.icdyn&&ICDYN)m.innerHTML=ttUi`Wallpaper colour <span class='icsw' style='background:${ICDYN.primary}'></span> → icons <span class='icsw' style='background:${icHsl2hex(ICDYN.h+180,70,ICDYN.dark?66:42)}'></span> (${ICDYN.dark?'dark':'light'} wallpaper).`};
- q('#dis').onchange=e=>{set('icstyle',e.target.value);icRefresh();setTimeout(prev,200)};q('#did').onchange=e=>{set('icdyn',e.target.checked);icRefresh();setTimeout(prev,300)};prev();if(S.icdyn&&!ICDYN)setTimeout(prev,400);q('#dtg').onchange=e=>{set('tbgroup',e.target.checked);tbRefresh()};
- q('#dnl').onchange=e=>set('nl',e.target.checked);q('#dns').onchange=e=>set('nlsched',e.target.checked);q('#dnv').oninput=e=>set('nlv',+e.target.value);
  q('#dsc').onchange=e=>set('scale',+e.target.value);q('#drt').onchange=e=>set('rot',+e.target.value);
  screenUi(q('#dresbox'),q('#dfpsbox'))},"settings25.js");})();
+/* Personalize › Colours and theme */
+(function(){psCol=__after(psCol,function(c,W){const d=sp(c,`<div class='r2'><label>Accent colour</label><div><input type='color' id='dac' value='${S.accent||'#2563eb'}'></div>
+ <label>Windows and menus</label><div>${ckH('ddk','Use a dark theme when dark mode is on',S.darkui!==false)}</div></div>`);
+ const q=s=>d.querySelector(s);q('#dac').oninput=e=>liveSet(c,'accent',e.target.value);q('#ddk').onchange=e=>liveSet(c,'darkui',e.target.checked)},"settings25.js");})();
+/* Personalize › Text and icons: the icons */
+(function(){psText=__after(psText,function(c,W){const d=sp(c,`<h4 class='sh4'>Icons</h4><div class='r2'><label>Icons</label><select id='dic'>${optH('rudolf','Rudolf icons',S.icons)}${optH('emoji','Emoji',S.icons)}</select>
+ <label for='dis'>Icon style</label><div><select id='dis'>${IC_STYLES.map(([k,n])=>optH(k,n,S.icstyle||'rudolf')).join('')}</select><div class='icprev' aria-hidden='true'></div></div>
+ <label>Icon colours</label><div>${ckH('did','Match icons to the wallpaper',!!S.icdyn)}<div class='msg' id='didm'>Icons take the colour opposite the wallpaper’s main colour on the colour wheel, light on dark wallpapers and dark on light ones, and follow the dynamic wallpaper from day to night.</div></div></div>`);
+ const q=s=>d.querySelector(s);const set=(k,v)=>liveSet(c,k,v);
+ q('#dic').onchange=e=>set('icons',e.target.value);const prev=()=>{const pv=q('.icprev');if(!pv)return;pv.style.background=document.documentElement.style.background||getComputedStyle(document.documentElement).background;pv.innerHTML=ttUi`${['folder','globe','word','music','gear','paint','calc','trash'].map(k=>ttUi`<img src='${icSvg(k)}' alt=''>`)}`;const m=q('#didm');if(m&&S.icdyn&&ICDYN)m.innerHTML=ttUi`Wallpaper colour <span class='icsw' style='background:${ICDYN.primary}'></span> → icons <span class='icsw' style='background:${icHsl2hex(ICDYN.h+180,70,ICDYN.dark?66:42)}'></span> (${ICDYN.dark?'dark':'light'} wallpaper).`};
+ q('#dis').onchange=e=>{set('icstyle',e.target.value);icRefresh();setTimeout(prev,200)};q('#did').onchange=e=>{set('icdyn',e.target.checked);icRefresh();setTimeout(prev,300)};prev();if(S.icdyn&&!ICDYN)setTimeout(prev,400)},"settings25.js");})();
+/* Personalize › Taskbar: the windows' buttons */
+(function(){psTb=__after(psTb,function(c,W){const tg=c.querySelector('.tbgrp'),l=document.createElement('label'),d=document.createElement('div');l.textContent='Windows';
+ d.innerHTML=ttUi`${ckH('dtg','Group windows of the same app',S.tbgroup!==false)}`;tg.append(l,d);
+ d.querySelector('#dtg').onchange=e=>{liveSet(c,'tbgroup',e.target.checked);tbRefresh()}},"settings25.js");})();
+/* Personalize › Night light */
+(function(){psNight=__after(psNight,function(c,W){const d=sp(c,`<div class='r2'><label>Night light</label><div>${ckH('dnl','Warmer colours to reduce eye strain',!!S.nl)}<br>${ckH('dns','Only from 8 PM to 7 AM',!!S.nlsched)}</div><label for='dnv'>Strength</label><input type='range' id='dnv' min='10' max='100' value='${S.nlv||40}'></div>`);
+ const q=s=>d.querySelector(s),set=(k,v)=>liveSet(c,k,v);q('#dnl').onchange=e=>set('nl',e.target.checked);q('#dns').onchange=e=>set('nlsched',e.target.checked);q('#dnv').oninput=e=>set('nlv',+e.target.value)},"settings25.js");})();
 /* ---------- Accessibility additions ---------- */
 (function(){accPanelS=__after(accPanelS,function(c,W){const d=sp(c,`<h4 class='sh4'>Vision</h4><div class='r2'>
  <label>Screen reader</label><div>${ckH('asr','Read the focused item, windows and notifications aloud (Ctrl+Alt+Z)',S.sr)}<div class='msg'>Tab and the arrow keys move; F6 jumps between the taskbar, desktop and the active window; Ctrl stops speech.</div></div>
