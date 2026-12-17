@@ -12,6 +12,9 @@ from urllib.parse import unquote as monunq
 PORT = int(sys.argv[1]); D = sys.argv[2]; HERE = os.path.dirname(os.path.abspath(__file__))
 WWW = os.path.join(HERE, '../../www'); TOK = 'tok160same'; LOCK = threading.Lock()
 ST = {'locked': False}
+sys.path.insert(0, os.path.join(HERE, '../host/fixtures'))
+from fsperm_rd import FsPerm
+FSPERM = FsPerm()
 FPT = {}   # (fp/verify's one-time answers given, DIR/fpok)
 FRESH = {}   # (1.6.4 Part 12: the one-time permissions given: grant -> the request it is for)
 def rd(n, d=None):
@@ -149,6 +152,11 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(404, 'not found', 'text/plain')
     def api(self, m, w, q, b):
         L = ls(); data = L['data']; s = session()
+        if w in ('fs/perm', 'test/fsperm') and rd('fsperm') is not None:   # (1.6.4 Part 20, item 3, DIR/fsperm: a file's permissions, answered as rudolfd-fsperm.inc does: fixtures/fsperm_rd.py)
+            c, o = FSPERM.handle(m, w, q, b); return self.j(o, c)
+        if w in ('fs/list', 'fs/tree') and rd('fsperm') is not None:   # (and the folder those files are in)
+            import urllib.parse; d = (urllib.parse.parse_qs(q).get('path') or [''])[0]; F = FSPERM.S['files']
+            return self.j({'ok': True, 'items': [{'name' if w == 'fs/list' else 'p': p[len(d) + 1:], 'dir': bool(f.get('dir')), 'size': 0 if f.get('dir') else 2048, 'mtime': 1.75e12} for p, f in sorted(F.items()) if p.startswith(d + '/') and '/' not in p[len(d) + 1:]]})
         if w == 'fw/guard' and rd('fwguard') is not None:   # (1.6.4 Part 13, item 3: the firmware guard's answer, DIR/fwguard, the test's)
             return self.send(200, rd('fwguard'))
         if w == 'fw/guard/check' and m == 'POST':   # (the update file in the body; DIR/fwcheck: the answer, DIR/fwcheck-body: what was sent)
