@@ -72,5 +72,6 @@ if(typeof RD!='undefined'&&RD){
  evOn(t=>{if(/^phone /m.test(t))heard()});
  addEventListener('rudolf-usb',()=>setTimeout(heard,300));
  (function(){const o=window.__afterLogin;window.__afterLogin=()=>{o&&o();setTimeout(()=>{if(phOn())phLoad()},1500)}})();
- (function(){const o=window.__lockDone;window.__lockDone=()=>{try{o&&o()}catch(e){}if(phOn())setTimeout(phLoad,800)}})();
+ /* (the unlock: usbhold64.js's, which __lockDone calls, is followed; __lockDone itself is left as usbhold64.js made it) */
+ if(typeof usbHoldUnlock=='function'){const _u=usbHoldUnlock;usbHoldUnlock=function(){const r=_u.apply(this,arguments);if(phOn())setTimeout(phLoad,800);return r}}
  if(typeof USER!='undefined'&&USER)setTimeout(()=>{if(phOn())phLoad()},1500)}
