@@ -5300,6 +5300,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-phone.inc"     /* 1.6.4: phones and cameras by USB (plan-1.6.4 Part 20, item 6) */
 static int bt_mac_ok(const char *m);   /* (api_bt's, below) */
 #include "rudolfd-btfiles.inc"   /* 1.6.4: files by Bluetooth, sent and received (plan-1.6.4 Part 20, item 7) */
+#include "rudolfd-cloud.inc"     /* 1.6.4: cloud storage, WebDAV and Nextcloud (plan-1.6.4 Part 20, item 8) */
 #include "rudolfd-games.inc"     /* 1.6.4: Emu's game library in the account's own home (plan-1.6.4 Part 20, item 1) */
 #include "rudolfd-wineold.inc"   /* 1.6.2: the Windows programs from before 1.5.9, brought into the account (plan-1.6.2 Part 40) */
 #include "rudolfd-format.inc"    /* 1.6.3: Format a USB stick (plan-1.6.3 Part 16) */
@@ -5714,6 +5715,8 @@ static void api(struct req *r)
 	}
 	if (!strcmp(p, "disks")) { api_disks(r); return; }
 	if (!strcmp(p, "phones")) { api_phone(r, "", post); return; }   /* (1.6.4 Part 20, item 6: phones and cameras by USB) */
+	if (!strcmp(p, "cloud")) { api_cloud(r, "", post); return; }   /* (1.6.4 Part 20, item 8: cloud storage) */
+	if (!strncmp(p, "cloud/", 6)) { api_cloud(r, p + 6, post); return; }
 	if (!strncmp(p, "phones/", 7)) { api_phone(r, p + 7, post); return; }
 	if (!strcmp(p, "drives/format") || !strcmp(p, "drives/format-info")) { api_format(r, p, post); return; }   /* (1.6.3 Part 16) */
 	/* 1.5.8: what a plugged-in Rudolf OS stick holds (mkstick.sh --info): its image, its systems, whether it can start */

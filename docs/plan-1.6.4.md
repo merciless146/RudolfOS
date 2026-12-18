@@ -2584,6 +2584,26 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    program); then Google Drive, OneDrive and Dropbox through rclone, a package of the Library downloaded only when an account
    adds such a cloud (signed, as every package). Mounted as the account's user, signed in through Oracle, the sign-ins in the
    account's keyring, never in a file.
+   **Status (2026-12-18): WebDAV and Nextcloud built** (track X, branch `fx164-item8-cloud`; `rudolfd-cloud.inc`,
+   `rudolf-drives-cloud.inc`, `rudolf-davfs.c`, `systools/addcloud.sh`): `GET cloud` (the account's clouds and their states, never a
+   password), `POST cloud/add?kind=webdav&url=` (the name and password in the body: tried first, then kept), `POST cloud/login?url=`
+   and `GET cloud/login?poll=` (Nextcloud's Login Flow v2: the page opens the sign-in address in Oracle; Nextcloud gives this
+   computer an app password of its own, which it can take back; rudolfd keeps the poll token, the page gets only a number),
+   `POST cloud/open?id=`, `cloud/close?id=`, `cloud/remove?id=` (the app password given back too); events `cloud {"a","id"}`. An
+   account's alone (Guest and nobody: 403). Its list is a file of its encrypted folder (`.config/rudolf/clouds`, read and written by a
+   child that became its user; no password in it), each password only in its keyring (rudolf-portal, key `cloud-ID`, ID made from the
+   account, kind, address and name, so a line changed in the file finds no password). An opened cloud is `/media/cloud-NAME`, a FUSE
+   mount for the account's user alone (no `allow_other`; nosuid, nodev, noexec), served by `rudolf-davfs`: no new program of anyone
+   else's (libcurl, the base layer's, does HTTPS), its own user (davfs, 957), no capabilities, Landlock (no file but the name
+   service's five; TCP only to the cloud's port and DNS's), seccomp (threads only, the internet's sockets only, no exec, no
+   executable memory), always on. HTTPS only (TLS 1.2 or newer), the certificate checked against the system's authorities, no
+   redirect, no proxy. Every name, size and date the server sends is read there alone (made harmless; another server's, a parent's,
+   a deeper or a zero-byte name never shown); a file is sent whole when closed (PUT), read in 4 MB pieces (Range). No Trash
+   (`fs/trash`: final), no permissions (`fs/perm`), `fs/watch` `"remote"`. Closed at a sign-out before the folder is locked and at any
+   other sign-in; a sign-in refused while open closes it with why "password". Weight: rudolf-davfs 72 KB (libfuse3 is phones'). Test
+   `cloud164_t.sh` 36/36 (fixtures/davserver.py: WebDAV and Nextcloud's sign-in over HTTPS on the runner). **Still to do in item 8:**
+   Google Drive, OneDrive and Dropbox through rclone from the Library (track X's next PR). **Left for the page:** File Explorer's
+   Cloud (add a WebDAV folder, sign in to a Nextcloud in Oracle, open, close, remove, why).
 9. **One sidebar (Freebuff; Claude reviews):** Home, Favourites, This computer, Drives, Phones, Network, Cloud, Trash, as other
    file managers have it; search across what is reachable; every chooser (1.6.3 Part 22) offering the same places. On all
    three engines (Chromium the baseline).
