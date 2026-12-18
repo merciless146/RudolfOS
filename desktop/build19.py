@@ -96,6 +96,7 @@ mods.append('format163.js')   # 1.6.3 (docs/plan-1.6.3.md Part 16): Format a USB
 mods.append('fsperm64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 20, item 3): Properties › Permissions (called by files25.js's two Properties windows; uses home56.js's and cfold64.js's paths, core25.js's elevate)
 mods.append('fswatch64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 20, item 4): live updates, the folders open in File Explorer and on the desktop watched (after files25.js, home56.js and fsperm64.js's permOfC, which it uses)
 mods.append('trash64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 20, item 5): a Trash for every drive: Delete on a drive to its Trash, the Trash window with every drive's (base_v24.html's trash() and files25.js's rDelete call it; after storage56.js and home56.js, which wrap trash())
+mods.append('phone64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 20, item 6): phones and cameras in File Explorer: the sidebar's Phones, opening, Close (files25.js's drawSide and drawRemote call it)
 mods.append('xpick63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 22, items 1-2): File Explorer as the one file chooser (after files25.js, filedlg59.js and linux26.js, which it answers for)
 changes=open(os.path.join(here,'../CHANGELOG.md')).read()   # "What's new" and the notice after an update
 # 1.5.9: Search in Settings: the pages' sections and settings (made by iso/qt/shell2/setsearch59_t.js --write)
