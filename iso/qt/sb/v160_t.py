@@ -57,7 +57,9 @@ if FIX:
     FD = os.path.join(W, 'fix'); shutil.copytree(FIX, FD)
     # (1.6.4: Settings is the native program rudolf-settings since 1.6.3 Part 3, started by the shell with the shell's own
     #  environment: RUDOLF_SET_STATE is given here too, so that program writes what it shows, what it took and where each part is)
-    open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval RUDOLF_SET_STATE=/tmp/setstate\nexec /tmp/fx/rudolf-native "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
+    #  (1.6.4 Part 22: Personalize is rudolf-settings started as rudolf-personalize, a link the release puts beside it; a release made before
+    #  that has none, so the shell is given the native apps from /tmp/fxa, links to the programs that run: the fix disk's Settings as both)
+    open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval RUDOLF_SET_STATE=/tmp/setstate RUDOLF_NATIVE_APPS_DIR=/tmp/fxa\nexec /tmp/fx/rudolf-native "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
     for n in ('rudolf-native', 'rudolf-settings', 'wincap'):
         if os.path.exists(f'{FD}/{n}'): os.chmod(f'{FD}/{n}', 0o755)
     # (the watcher: the shell's state lines that matter, with the time in centiseconds since the start, whenever they change)
@@ -169,7 +171,8 @@ try:
            "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; echo $WWW > /tmp/wwwpath; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
            "rm -f /tmp/teval /tmp/teval.out /tmp/vw.log /tmp/vw.stop /tmp/setstate /tmp/sw.log /tmp/sw.stop; mkfifo -m 666 /tmp/teval; "
            "mount --bind /tmp/fx/rn /usr/bin/rudolf-native; "
-           "[ -f /tmp/fx/rudolf-settings ] && mount --bind /tmp/fx/rudolf-settings /usr/bin/rudolf-settings; "   # (0e judges it, and stops the run when it is not this tree's: an echo here could not tell a failed mount from fix=main)
+           "[ -f /tmp/fx/rudolf-settings ] && mount --bind /tmp/fx/rudolf-settings /usr/bin/rudolf-settings; "
+           "mkdir -p /tmp/fxa; for n in settings personalize; do ln -sfn /usr/bin/rudolf-settings /tmp/fxa/rudolf-$n; done; ln -sfn /usr/bin/rudolf-taskmgr /tmp/fxa/rudolf-taskmgr; "   # (0e judges it, and stops the run when it is not this tree's: an echo here could not tell a failed mount from fix=main)
            "P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); echo before $P0; kill $P0; sleep 3; kill -9 $P0 2>/dev/null; sleep 1; ls -la /usr/bin/rudolf-native; for i in $(seq 1 90); do [ -s /tmp/nstate ] && break; sleep 2; done; head -3 /tmp/nstate; "
            "(setsid sh /tmp/fx/vw.sh </dev/null >/dev/null 2>&1 &); (setsid sh /tmp/fx/sw.sh </dev/null >/dev/null 2>&1 &); sleep 1; pgrep -f 'vw.sh|sw.sh'", 300)
     ok('0d. the native desktop started again with the tests\' views and the watchers', 'screen ' in o, o)
@@ -346,19 +349,19 @@ try:
         t1 = first(L, pred, t0 or 0) if t0 else None; TM['nat_file_' + what.split()[0]] = None if t1 is None else round(t1 - t0, 2)
         ok(f'N3c. Native: a file {what} on the desktop within 500 ms of the page being asked ({TM["nat_file_" + what.split()[0]]} s)', t1 is not None and t1 - t0 <= 0.5, (t0, t1))
     tev('notepad', "(()=>{window.__oneAppClose();return 1})()", 10); time.sleep(4)
-    # ---- 4: Display Properties' background, previewed
+    # ---- 4: Personalize's background, previewed (1.6.4 Part 22: the backgrounds are Personalize's, the same program by another name)
     # (1.6.3 Part 3: Settings is the native program's window on Native, as it is on Standard's page: the choice is made in that window
     #  -- its sidebar's Display page, its own backgrounds -- and its own state file says that it took the choice; the desktop's line is
     #  the shell's (wallpaper ... prev=1). The click's moment comes from the computer itself (fixtures/xclick.c), so the 300 ms limit
     #  is measured from the click, as on Standard)
     sh("rm -f /tmp/setstate /tmp/sw.log", 30, False)   # (its own state from this window: nothing of the one N1 closed)
     st = state(); h = hit(st, 'start \\S+')
-    if h: at(*h); time.sleep(1.5); g.q.type('settings'); time.sleep(1.5); g.q.key('ret')
-    time.sleep(12); b = srect('side-disp')
-    if b: at(*b)   # (Display Properties, as a click on the sidebar's row shows it)
+    if h: at(*h); time.sleep(1.5); g.q.type('personalize'); time.sleep(1.5); g.q.key('ret')
+    time.sleep(12); b = srect('side-bg')
+    if b: at(*b)   # (Background, as a click on the sidebar's row shows it)
     time.sleep(10); w0 = st_get(state(), 'wallpaper'); vm.shot('wall-0')
     b = srect('dyn-teal', 90)
-    if not b: out('the native Settings did not offer its backgrounds:', setstate()[-1200:])
+    if not b: out('the native Personalize did not offer its backgrounds:', setstate()[-1200:])
     n0 = len(swlog()); t0 = click_guest(*b) if b else None
     if t0 is not None:
         end = time.time() + 30
@@ -372,7 +375,7 @@ try:
             time.sleep(1)
     vm.shot('wall-teal')
     TM['nat_preview_s'] = None if t0 is None or t1 is None else round(t1 - t0, 2)
-    ok(f'N4a. Native: a background chosen in Display Properties on the desktop within 300 ms of the choice ({TM["nat_preview_s"]} s; Standard {TM.get("std_preview")} ms)', t1 is not None and t1 - t0 <= 0.3, (w0, t0, t1, st_get(state(), 'wallpaper')))
+    ok(f'N4a. Native: a background chosen in Personalize on the desktop within 300 ms of the choice ({TM["nat_preview_s"]} s; Standard {TM.get("std_preview")} ms)', t1 is not None and t1 - t0 <= 0.3, (w0, t0, t1, st_get(state(), 'wallpaper')))
     # (Revert: the native Settings' footer's own button, then its question's default (Revert), as a person does)
     rb = srect('revert', 30)
     if rb: at(*rb); time.sleep(2); g.q.key('ret')

@@ -12,7 +12,8 @@ CSPMETA = lambda page, extra=(): page   # (set by build19.py: csphash.meta)
 OA_OUT = ['wp25.js', 'mail25.js', 'wifi26.js', 'emusnes26.js', 'dlrm61.js', 'luau30.js', 'drivecopy60.js', 'hwcheck30.js', 'notey45.js',
           'weather47.js', 'setsearch59.js']
 # the apps whose windows take the apps' page (not those that are, or use, what it leaves out)
-OA_NOT = ['gameboy', 'wordpro', 'sheet', 'deck', 'settings', 'store', 'blitzen', 'blocklua', 'weather', 'taskmgr', 'browser']
+# (personalize, 1.6.4 Part 22: Settings' window and its search, setsearch59.js, as Settings; apppage161_t.sh reads this line as it is)
+OA_NOT = ['gameboy', 'wordpro', 'sheet', 'deck', 'settings', 'personalize', 'store', 'blitzen', 'blocklua', 'weather', 'taskmgr', 'browser']
 
 KW_RE = set('return typeof instanceof in of new delete void throw case do else yield await'.split())
 def toks(src):

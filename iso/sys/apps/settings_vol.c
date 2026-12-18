@@ -412,29 +412,52 @@ static void on_ec(int on, void *d)
 static void act(int what)
 {
 	if (what == 0) commit();
-	else if (what == 1) { memcpy(W_, C_, sizeof W_); KEEP = 1; set_show("vol"); p_footer_note("Changes reverted."); set_note("revert snd"); }
-	else { int mv = W_[0].vol; W_[0].on = 1; W_[0].vol = mv; for (int i = 0; i < NSNDCAT; i++) { W_[i + 1].on = 1; W_[i + 1].vol = SNDCAT[i].vol; W_[i + 1].p = 0; } commit(); KEEP = 1; set_show("vol"); }
+	else if (what == 1) { memcpy(W_, C_, sizeof W_); KEEP = 1; set_show("snd"); p_footer_note("Changes reverted."); set_note("revert snd"); }
+	else { int mv = W_[0].vol; W_[0].on = 1; W_[0].vol = mv; for (int i = 0; i < NSNDCAT; i++) { W_[i + 1].on = 1; W_[i + 1].vol = SNDCAT[i].vol; W_[i + 1].p = 0; } commit(); KEEP = 1; set_show("snd"); }
 }
 static void page_gone(GtkWidget *w, gpointer d) { (void)w; (void)d; prev_end(); SYS = NULL; RSMSG = NULL; CARD = NULL; MICS = NULL; EC = ECM = NULL; if (ROWS) { g_ptr_array_unref(ROWS); ROWS = NULL; } }
 
+/* (1.6.4, docs/plan-1.6.4.md Part 22: the desktop's sounds are Personalize › Sounds now, page_snd; Volume Controls keeps the computer's own
+   volume, each app's, the devices and calls, and a link to them) */
 void page_vol(void)
 {
 	if (!KEEP) load(); KEEP = 0; if (ROWS) g_ptr_array_unref(ROWS); ROWS = g_ptr_array_new();
 	p_h3("Volume Controls");
-	/* the system volume, when there is a sound server (osd31.js: shown once rudolfd answers), with "Use one style everywhere" in it */
+	/* the system volume, when there is a sound server (osd31.js: shown once rudolfd answers) */
 	{ RuiJ *j = rui_get("/api/volume"); int ok = sys_take(j); rui_jfree(j);
 		if (ok) { p_h4("System volume");
-			Cell *c = p_r2("Use one style everywhere"); const char **sv = g_new0(const char *, G_N_ELEMENTS(SNDSCH) + 2); sv[0] = "";
-			const char **sl = g_new0(const char *, G_N_ELEMENTS(SNDSCH) + 2); sl[0] = "Choose…"; for (guint k = 0; k < G_N_ELEMENTS(SNDSCH); k++) sv[k + 1] = sl[k + 1] = SNDSCH[k].name;
-			GtkWidget *rs = RSSEL = s_select(sv, sl, (int)G_N_ELEMENTS(SNDSCH) + 1, "", on_scheme, NULL); g_free(sv); g_free(sl);
-			double sp; s_lines("a a", 13, 400, 0, &sp); double a1; s_lines("aa", 13, 400, 0, &a1);
-			c_add(c, rs, 0, 0, 0); p_label_named("rsall", rs); RSMSG = c_text(c, "", 400); c_gap(RSMSG, sp - a1); p_label_named("rsallm", RSMSG);
 			SYS = vr_new(-1, 1, "Mute", 0); SYS->rng = s_range(0, 100, 1, SV, sys_rng, NULL); p_put(SYS->rng); p_label_named("sysmute", SYS->area); p_label_named("sysvol", SYS->rng);
 			SYS->on = SVM; if (SVM) snprintf(SYS->out, sizeof SYS->out, "%s", rui_tr("Muted")); else snprintf(SYS->out, sizeof SYS->out, "%d%%", SV);
 			p_custom(vr_lay_fn, SYS, 0, 6); p_custom_find("Mute", 0);
-			p_msg_m("The computer's own volume, the same as the volume keys: every app, game and Linux app. The desktop's sounds below are mixed into it.", 1, 10, 0);
-			p_h4("Desktop sounds");
+			p_msg_m("The computer's own volume, the same as the volume keys: every app, game and Linux app. The desktop's own sounds (Personalize › Sounds) are mixed into it.", 1, 10, 0);
 			if (!SV_POLL) SV_POLL = g_timeout_add_seconds(5, sys_poll, NULL); } }
+	/* settings25.js: App volume, Output; the microphones */
+	p_h4("App volume");
+	{ Acr *a = g_new0(Acr, 1); a->k = g_strdup("system"); a->name = g_strdup("system"); a->v = (int)round(mix_get("system") * 100); a->a = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(a->a), "acr", a, acr_free);
+		g_signal_connect(a->a, "draw", G_CALLBACK(acr_draw), a); a->rng = s_range(0, 100, 1, a->v, acr_set, a); p_put(a->a); p_put(a->rng); p_label_named("mix-system", a->rng); p_custom(acr_lay, a, 0, 0); }
+	p_h4("Output");
+	{ Cell *c = p_r2("Output device"); GtkWidget *s = sinks(); c_add(c, s, 0, 0, 1); p_label_named("sink", s); }
+	{ char *mics = NULL; Cell *c = p_r2("Sound card"); audio_fill(&CARD, &mics); c_add(c, CARD, 0, 0, 1); p_label_named("card", CARD);
+		p_h4("Microphones"); MICS = m12(mics, 10, 0); p_label_named("mics", MICS->a); g_free(mics); }
+	mic_box();
+	/* call59.js: Calls */
+	p_h4("Calls");
+	EC = p_check("Cancel echo for Linux apps", 0, on_ec, NULL); p_label_named("echo", EC);
+	ECM = p_msg(ECB, 0);
+	{ RuiJ *s = rui_get("/api/sound/echo"); if (s) ec_show(s); else gtk_widget_set_sensitive(EC, FALSE); rui_jfree(s); }
+	{ static const char *const K[1] = { "snd" }, *const N[1] = { "The desktop’s sounds are in Personalize" }; p_pslinks(K, N, 1); }
+	g_signal_connect(EC, "destroy", G_CALLBACK(page_gone), NULL);
+}
+/* Personalize › Sounds: "Use one style everywhere" (sndrs60.js), the master volume and each category, Apply */
+void page_snd(void)
+{
+	if (!KEEP) load(); KEEP = 0; if (ROWS) g_ptr_array_unref(ROWS); ROWS = g_ptr_array_new();
+	p_h3("Sounds");
+	{ Cell *c = p_r2("Use one style everywhere"); const char **sv = g_new0(const char *, G_N_ELEMENTS(SNDSCH) + 2); sv[0] = "";
+		const char **sl = g_new0(const char *, G_N_ELEMENTS(SNDSCH) + 2); sl[0] = "Choose…"; for (guint k = 0; k < G_N_ELEMENTS(SNDSCH); k++) sv[k + 1] = sl[k + 1] = SNDSCH[k].name;
+		GtkWidget *rs = RSSEL = s_select(sv, sl, (int)G_N_ELEMENTS(SNDSCH) + 1, "", on_scheme, NULL); g_free(sv); g_free(sl);
+		double sp; s_lines("a a", 13, 400, 0, &sp); double a1; s_lines("aa", 13, 400, 0, &a1);
+		c_add(c, rs, 0, 0, 0); p_label_named("rsall", rs); RSMSG = c_text(c, "", 400); c_gap(RSMSG, sp - a1); p_label_named("rsallm", RSMSG); }
 	/* the master volume and each category */
 	{ Vr *m = vr_new(-1, 0, "All desktop sounds", 1); m->on = W_[0].on; m->rng = s_range(0, 100, 1, W_[0].vol, on_vol, m); s_range_on_change(m->rng, on_vol_change); gtk_widget_set_sensitive(m->rng, m->on);
 		p_put(m->rng); snprintf(m->out, sizeof m->out, "%d%%", W_[0].vol); p_label_named("sndmaster", m->area); p_label_named("sndmastervol", m->rng);
@@ -450,20 +473,6 @@ void page_vol(void)
 		p_custom(vr_lay_fn, r, 0, 6); p_custom_find(SNDCAT[i].name, 0); }
 	{ char *t = g_strdup_printf(rui_tr("Pick a sound style for each of the %d sound categories, turn it on or off, and set its volume from 0%% to 100%%. “All desktop sounds” scales all of them, inside the system volume. Changes are previewed immediately; press Apply to keep them."), NSNDCAT);
 		p_msg(t, 1); g_free(t); }
-	/* settings25.js: App volume, Output; the microphones */
-	p_h4("App volume");
-	{ Acr *a = g_new0(Acr, 1); a->k = g_strdup("system"); a->name = g_strdup("system"); a->v = (int)round(mix_get("system") * 100); a->a = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(a->a), "acr", a, acr_free);
-		g_signal_connect(a->a, "draw", G_CALLBACK(acr_draw), a); a->rng = s_range(0, 100, 1, a->v, acr_set, a); p_put(a->a); p_put(a->rng); p_label_named("mix-system", a->rng); p_custom(acr_lay, a, 0, 0); }
-	p_h4("Output");
-	{ Cell *c = p_r2("Output device"); GtkWidget *s = sinks(); c_add(c, s, 0, 0, 1); p_label_named("sink", s); }
-	{ char *mics = NULL; Cell *c = p_r2("Sound card"); audio_fill(&CARD, &mics); c_add(c, CARD, 0, 0, 1); p_label_named("card", CARD);
-		p_h4("Microphones"); MICS = m12(mics, 10, 0); p_label_named("mics", MICS->a); g_free(mics); }
-	mic_box();
-	/* call59.js: Calls */
-	p_h4("Calls");
-	EC = p_check("Cancel echo for Linux apps", 0, on_ec, NULL); p_label_named("echo", EC);
-	ECM = p_msg(ECB, 0);
-	{ RuiJ *s = rui_get("/api/sound/echo"); if (s) ec_show(s); else gtk_widget_set_sensitive(EC, FALSE); rui_jfree(s); }
 	p_footer(dirty, act);
-	g_signal_connect(ROWS && ROWS->len ? ((Vr *)g_ptr_array_index(ROWS, 0))->area : EC, "destroy", G_CALLBACK(page_gone), NULL);
+	g_signal_connect(((Vr *)g_ptr_array_index(ROWS, 0))->area, "destroy", G_CALLBACK(page_gone), NULL);
 }

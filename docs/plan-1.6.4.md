@@ -2732,12 +2732,16 @@ Accounts, Storage, Apps, Notifications, Updates, Developer, About).
 are links (chosen) or hidden after a release; Night light in Personalize (chosen: comfort) rather than Display.
 
 **Status (2026-12-17): planned** (branch `plan164-personalize`, #1332, merged). Built by a Claude Code scheduled task (track Z). **The page's
-PR built** (branch `personalize164-page`: items 1 and 2 on Chromium and Lite, with item 4's page test `iso/qt/shell2/personalize64_t.js`):
-`desktop/personalize64.js` and the modules' rows on its pages, Settings' links and both searches, the icon. **Native next** (branch
-`personalize164-native`). Until then Native's Start menu opens Personalize as its page, its own Settings still has the moved rows, and they are
-checked against the last page that had them (`iso/sys/apps/settings-before-personalize.json` names it and holds their search rows): **Native's PR removes
-that file and what reads it** (mksettings.py, settings_t.sh, settings_t.js's BEFORE, same_rd.py's `/?before`). Then the deep links (the Start menu's
-own search of Settings' pages, SETPAGES, among them) and the desktop's menu item.
+PR merged** (#1337, branch `personalize164-page`: items 1 and 2 on Chromium and Lite, with item 4's page test `iso/qt/shell2/personalize64_t.js`):
+`desktop/personalize64.js` and the modules' rows on its pages, Settings' links and both searches, the icon. **Native's PR built** (branch
+`personalize164-native`): Personalize is rudolf-settings started as `rudolf-personalize` (a link the release puts beside it, so rudolfd knows and
+confines it as Settings), its ten pages from the same rows' code (settings_disp.c's look split into Background, Lock screen, Text and icons,
+Taskbar, Title bars, Colours and theme, Night light and Screen saver; settings_vol.c's sounds; settings_mouse.c's and settings_acc.c's pointer),
+each page's Apply, Revert and Reset on its own settings; Settings' links (`p_pslinks`) and its search opening Personalize ("open personalize
+PAGE"), Personalize's own search; the native shell starts it as a native app. `settings-before-personalize.json` and what read it are gone;
+settings_t.sh compares Personalize's pages and Settings' changed ones with Chromium's, its checklists follow the rows to their pages, and
+setkeep163_t.sh has Personalize's Apply. **Next: the deep links** (the Start menu's own search of Settings' pages, SETPAGES, among them) and the
+desktop's menu item (branch `personalize164-links`).
 
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
@@ -2824,7 +2828,7 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 18. **Part 20** -- File Explorer's reach (the owner, 2026-12-13; Claude's scheduled track X): items 1 and 2 first (C:\ folded
    into the home, rudolfd acting as the account's user), then 5, 4 and 3, then the requests of 6, 7 and 8; Freebuff's pages after each.
 19. **Part 22** -- Personalize (the owner, 2026-12-17; a Claude Code scheduled task once the plan is merged): the page's app and
-   Settings' links first, then Native, then the deep links and the desktop's menu item. **The page's built** (branch `personalize164-page`).
+   Settings' links first, then Native, then the deep links and the desktop's menu item. **The page's merged** (#1337); **Native's built** (branch `personalize164-native`).
 
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both

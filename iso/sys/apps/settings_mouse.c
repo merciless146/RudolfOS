@@ -73,11 +73,6 @@ static void grid(Row **rs, int n, double mt, double mb)
 {
 	for (int i = 0; i < n; i++) { p_custom(row_lay, rs[i], i ? 0 : mt, i < n - 1 ? 10 : mb); p_custom_find(rs[i]->label, 0); }
 }
-/* (a plain <h4>: 13px bold, 16px above, 6px under; found by Search as a heading) */
-static double h4_lay(void *d, double x, double y, double w) { p_place(d, x, y, w, s_lh(13, 700)); return s_lh(13, 700); }
-static gboolean h4_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; s_col(cr, "fg", 1); s_text(cr, d, 0, 0, 13, 700, 0, 0); return TRUE; }
-static void h4(const char *t) { GtkWidget *a = gtk_drawing_area_new(); char *tt = g_strdup(rui_tr(t)); g_object_set_data_full(G_OBJECT(a), "t", tt, g_free); g_signal_connect(a, "draw", G_CALLBACK(h4_draw), tt); p_put(a); p_custom(h4_lay, a, 16, 6); p_custom_find(t, 1); }
-
 /* ---- the outputs */
 static char *o_speed(void) { return g_strdup_printf("%.1f×", SPEED); }
 static char *o_accel(void) { return ACCEL == 1 ? g_strdup(rui_tr("off")) : g_strdup_printf("%.2f×", ACCEL); }
@@ -95,11 +90,12 @@ static void on_hand(const char *v, void *d) { (void)d; snprintf(HAND, sizeof HAN
 static void on_dbl(double v, void *d) { (void)d; DBL = v; char *j = num(v); sv("mdbl", j); g_free(j); redraw_rows(); }
 static void on_scroll(double v, void *d) { (void)d; SCROLL = v; char *j = num(v); sv("mscroll", j); g_free(j); redraw_rows(); }
 static void on_single(int on, void *d) { (void)d; SINGLE = on; sv("msingle", on ? "true" : "false"); }
-static void on_defaults(GtkButton *b, gpointer d)
+void mouse_defaults(void)
 {
-	(void)b; (void)d; SPEED = 1; ACCEL = 1; TAP = 1; NAT = 0; TYP = 1; ptr_save();
-	const char *K[4] = { "mhand", "mdbl", "mscroll", "msingle" }, *V[4] = { "\"right\"", "450", "5", "false" }; set_store(K, V, 4); set_note("persistS mouse defaults"); set_show("mouse");
+	SPEED = 1; ACCEL = 1; TAP = 1; NAT = 0; TYP = 1; ptr_save();
+	const char *K[4] = { "mhand", "mdbl", "mscroll", "msingle" }, *V[4] = { "\"right\"", "450", "5", "false" }; set_store(K, V, 4); set_note("persistS mouse defaults");
 }
+static void on_defaults(GtkButton *b, gpointer d) { (void)b; (void)d; mouse_defaults(); ptr_keep(); set_show_keep(set_page()); }   /* (the pointer's unapplied changes kept, as the page's) */
 /* (the page's .dbltest: a folder to double-click, its words as it opens and closes) */
 static int OPENED;
 static gboolean dbl_draw(GtkWidget *w, cairo_t *cr, gpointer d)
@@ -117,21 +113,28 @@ static double chk_lay(void *d, double x, double y, double w) { (void)w; p_place(
 static void chk(const char *name, const char *t, int on, void (*cb)(int, void *)) { GtkWidget *c = rui_check(t, on, cb, NULL); p_put(c); p_label_named(name, c); p_custom(chk_lay, c, 0, 0); p_custom_find(t, 0); }
 static double btn_lay(void *d, double x, double y, double w) { (void)w; p_place(d, x, y, 0, 0); return p_nat_h(d); }
 
+/* (1.6.4, docs/plan-1.6.4.md Part 22: the mouse and the touchpad are Personalize › Pointer and touch's: page_ps_ptr, settings_acc.c, puts these rows
+   first; Settings › Mouse and touchpad links to them) */
 void page_mouse(void)
 {
-	load(); if (ROWS) g_ptr_array_unref(ROWS); ROWS = g_ptr_array_new(); OPENED = 0;
 	p_h3("Mouse and touchpad");
+	static const char *const K[1] = { "ptr" }, *const N[1] = { "The mouse, the touchpad and the pointer are in Personalize" }; p_pslinks(K, N, 1);
+}
+void mouse_rows(void)
+{
+	load(); if (ROWS) g_ptr_array_unref(ROWS); ROWS = g_ptr_array_new(); OPENED = 0;
+	p_h4("Mouse");
 	{ GtkWidget *sp = s_range(0.3, 3, 0.1, SPEED, on_speed, NULL), *ac = s_range(1, 3, 0.25, ACCEL, on_accel, NULL); p_label_named("ptsp", sp); p_label_named("ptac", ac);
 		Row *rs[2] = { row(K_RANGE, "Pointer speed", sp, "Also used by games that capture the mouse (Quake, 3D programs).", o_speed), row(K_RANGE, "Acceleration (faster when you move quickly)", ac, NULL, o_accel) };
 		grid(rs, 2, 0, 10); }
-	h4("Touchpad");
+	p_h4("Touchpad");
 	{ RuiJ *dv = rui_get("/api/devices"), *in = rui_jprop(dv, "inputs"); GString *t = g_string_new(NULL); int n = 0;
 		if (rui_jtype(in) == 4) { for (int i = 0; i < rui_jlen(in); i++) { RuiJ *x = rui_jat(in, i); if (!g_strcmp0(rui_jstr(x, "kind"), "touchpad")) g_string_append_printf(t, "%s%s", n++ ? ", " : "Found: ", set_jstr(x, "name", "")); }
 			if (!n) g_string_assign(t, "No touchpad found on this computer. These settings apply when one is connected."); }
 		p_msg(t->str, 0); g_string_free(t, TRUE); rui_jfree(dv); }
 	chk("pttap", "Tap to click (two fingers: right click, three: middle click)", TAP, on_tap); chk("ptnat", "Natural scrolling (content follows your fingers)", NAT, on_nat); chk("pttyp", "Ignore the touchpad while typing", TYP, on_typ);
 	p_msg_m("Two fingers scroll up, down and sideways. On a clickpad, press with two fingers or in the bottom-right corner for a right click.", 0, 10, 13);
-	h4("Buttons and clicks");
+	p_h4("Buttons and clicks");
 	{ const char *hv[2] = { "right", "left" }, *hn[2] = { "Left button (right-handed)", "Right button (left-handed)" };
 		GtkWidget *hs = s_select(hv, hn, 2, HAND, on_hand, NULL), *dr = s_range(200, 900, 50, DBL, on_dbl, NULL), *sr = s_range(1, 10, 1, SCROLL, on_scroll, NULL), *ck = rui_check("Open files and folders with a single click", SINGLE, on_single, NULL);
 		p_label_named("mpb", hs); p_label_named("mpd", dr); p_label_named("mps", sr); p_label_named("mpo", ck);
