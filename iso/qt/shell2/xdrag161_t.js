@@ -227,7 +227,7 @@ const GAMES = "{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games/D
   await q("wins.at(-1).close()");
   const cprops = await q("(()=>{fileProps(downloadsPath().concat('X2.BIN'));const w=wins.at(-1);const t=w.body.textContent;w.close();return t})()");
   ok('4.4b C:\'s Properties opens with its name, size and buttons (it stopped at its first line before)', /X2\.BIN/.test(cprops) && /Location/.test(cprops) && /Close/.test(cprops), cprops);
-  m1 = await menu('WB', 'R:x2.bin', 'Delete'); await wait(200); await q("(()=>{const d=WB.body.querySelector('.dlg');[...d.querySelectorAll('button')].find(b=>b.textContent=='Delete').click();return 1})()"); await done();
+  m1 = await menu('WB', 'R:x2.bin', 'Delete'); await wait(200); await q("(()=>{const d=WB.body.querySelector('.dlg');[...d.querySelectorAll('button')].find(b=>b.textContent=='Delete for good').click();return 1})()"); await done();   /* (1.6.4 Part 20, item 5: a place without a Trash says Delete is final; this stand-in has none) */
   ok('4.5 a drive\'s Delete: asked first, then gone', m1 && !F.has('/home/rudolf/Games/DC/x2.bin'));
   /* ===== 5. a file kept on the disk (a large download): copied as a file of its own ===== */
   const acct = await q('dlAcct()'); put(`/home/rudolf/Downloads/.accounts/${acct}/BIG.ISO`, Buffer.alloc(700000, 9));
