@@ -184,6 +184,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolf-fmtcheck.h sys/rudolfd-format.inc) | sha25
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-netportal.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 24: networks that ask you to sign in first)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-discs.inc sys/rudolf-disc.h sys/rudolf-discread.c sys/rudolf-confine.h systools/adddiscread.sh sys/rudolf-dvdcss.c sys/rudolf-dvdcss.h) | sha256sum | cut -c1-16)   # (1.6.4 Part 18: DVD and CD drives)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-phone.inc sys/rudolf-phone.h sys/rudolf-drives-phone.inc sys/rudolf-phonefs.c systools/addphone.sh) | sha256sum | cut -c1-16)   # (1.6.4 Part 20, item 6: phones and cameras by USB)
+BSRC=$( (echo "$BSRC"; cat sys/rudolfd-btfiles.inc sys/rudolf-drives-obex.inc sys/rudolf-obex.c systools/addobex.sh) | sha256sum | cut -c1-16)   # (1.6.4 Part 20, item 7: files by Bluetooth)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-fsuser.inc sys/rudolfd-trash.inc sys/rudolfd-fswatch.inc sys/rudolfd-fsperm.inc sys/rudolfd-games.inc) | sha256sum | cut -c1-16)   # (1.6.4 Part 20: File Explorer's requests as the account's user, the drives' Trash, its folders watched, permissions, its game library)
 # (1.6.4 Part 4, step 2: rudolfd's own .inc files the list above had missed -- a change to one of them alone rebuilt nothing --
 #  and full-disk encryption's requests)
@@ -245,6 +246,8 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	gcc -O2 $HARD -o "$B/rudolf-discread" sys/rudolf-discread.c $(pkg-config --cflags --libs dvdnav dvdread libavformat libavcodec libavutil libswresample libavfilter) || { echo "the disc reader needs libdvdread's, libdvdnav's and FFmpeg's headers (apt-get install libdvdread-dev libdvdnav-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev)"; exit 1; }
 	# 1.6.4 (docs/plan-1.6.4.md Part 20, item 6): phones and cameras by USB, confined (put in the base layer by addphone.sh below)
 	gcc -O2 $HARD -s -o "$B/rudolf-phonefs" sys/rudolf-phonefs.c $(pkg-config --cflags --libs libmtp libgphoto2 fuse3) -ldl -lpthread || { echo "phones and cameras need libmtp's, libgphoto2's and libfuse3's headers (apt-get install libmtp-dev libgphoto2-dev libfuse3-dev)"; exit 1; }
+	# 1.6.4 (docs/plan-1.6.4.md Part 20, item 7): files by Bluetooth, between obexd and the drives helper (put in the base layer by addobex.sh below)
+	gcc -O2 $HARD -s -o "$B/rudolf-obex" sys/rudolf-obex.c $(pkg-config --cflags --libs dbus-1) || { echo "files by Bluetooth need libdbus's headers (apt-get install libdbus-1-dev)"; exit 1; }
 	# 1.6.4 (Part 18, item 6): "DVD playback (libdvdcss)"'s builder (no libdvdcss in the image: it builds it on the computer, when asked)
 	gcc -O2 $HARD -o "$B/rudolf-dvdcss" sys/rudolf-dvdcss.c -lcrypto || exit 1
 	gcc -O2 $HARD -o "$B/rudolf-sbguard" sys/rudolf-sbguard.c -lcrypto   # (1.6.4 Part 13, item 3: would a revocation stop the start? read-only; parses as nobody)
@@ -275,7 +278,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# base_v24.html as mkrootfs.sh checks it)
 	python3 systools/mkcursor.py --check sys/cursor24.h || exit 1
 	gcc -O2 $HARD -o "$B/rudolf-cursor" sys/rudolf-cursor.c $(pkg-config --cflags --libs cairo) -lm
-	python3 systools/hardcheck.py "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-sbguard" "$B/rudolf-discread" "$B/rudolf-dvdcss" "$B/rudolf-phonefs" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
+	python3 systools/hardcheck.py "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-sbguard" "$B/rudolf-discread" "$B/rudolf-dvdcss" "$B/rudolf-phonefs" "$B/rudolf-obex" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
 	for b in rudolf-display rudolfd rudolf-update rudolf-launch rudolf-memguard rudolf-shellfix rudolf-remote cdp-eval rudolf-debian rudolf-fscheck rudolf-gpt rudolf-gptadd rudolf-portal rudolf-webkey rudolf-apps rpk rudolf-ai rudolf-know rudolf-dev rudolf-print rudolf-shares rudolf-scan rudolf-duel rudolf-printq rudolf-devlink rudolf-cursor rudolf-rootd; do
 		for l in $(ldd "$B/$b" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || { echo "$b needs $l, which the base layer does not have"; exit 1; }; done
 		sudo install -m 0755 "$B/$b" "$W/broot/usr/bin/$b"
@@ -406,6 +409,9 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# 1.6.4 (docs/plan-1.6.4.md Part 20, item 6): phones and cameras by USB (MTP, PTP), and their program's user (phonefs, 955)
 	PHV=$(sudo sh systools/addphone.sh "$W/broot" "$B/rudolf-phonefs") || { echo "$PHV"; exit 1; }
 	echo "  Phones and cameras: $PHV"; echo "::notice title=Phones and cameras::$PHV added to the base layer"
+	# 1.6.4 (docs/plan-1.6.4.md Part 20, item 7): files by Bluetooth (obexd), and their program's user (obex, 956)
+	OBV=$(sudo sh systools/addobex.sh "$W/broot" "$B/rudolf-obex") || { echo "$OBV"; exit 1; }
+	echo "  Files by Bluetooth: $OBV"; echo "::notice title=Files by Bluetooth::$OBV added to the base layer"
 	# 1.6.1 (docs/plan-1.6.1.md Part 9): the print queue's user (952), in group lp for the USB printers' /dev/usb/lpN
 	grep -q '^print:' "$W/broot/etc/passwd" || echo "print:x:952:952:Printing (rudolf-printq):/nonexistent:/bin/false" | sudo tee -a "$W/broot/etc/passwd" >/dev/null
 	grep -q '^print:' "$W/broot/etc/group" || echo "print:x:952:" | sudo tee -a "$W/broot/etc/group" >/dev/null

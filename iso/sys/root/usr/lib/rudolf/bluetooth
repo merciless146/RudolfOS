@@ -111,6 +111,8 @@ start() {
 	[ -e $R/btagent.loop ] && kill -0 "$(cat $R/btagent.loop)" 2>/dev/null || (setsid sh -c "echo \$\$ > $R/btagent.loop; while [ ! -e $R/bluetooth-stop ]; do '$SELF' agent-run >>$R/btagent.log 2>&1; sleep 2; done" </dev/null >/dev/null 2>&1 &)
 	for i in $(seq 50); do T=3 bc show | grep -q 'Controller' && break; sleep 0.2; done
 	[ -f $OFF ] && T=5 bc power off >/dev/null || T=5 bc power on >/dev/null
+	# (1.6.4 Part 20, item 7: the program that receives files for the account signed in waits for this: rudolf-drives-obex.inc)
+	rm -f $R/bt-up; : > $R/bt-up
 	return 0
 }
 
@@ -223,7 +225,7 @@ boot)
 	[ -n "$(adapter)" ] || exit 0
 	start;;
 start) start;;
-stop) : > /run/rudolf/bluetooth-stop; T=5 bc power off >/dev/null; for p in bluetoothd bluealsa bluealsad; do kill $(pidof $p) 2>/dev/null; done; kill $(cat $R/btagent.loop 2>/dev/null) $(cat $R/btagent.pid 2>/dev/null) 2>/dev/null; rm -f /run/rudolf/bluetoothd.loop /run/rudolf/bluealsa.loop $R/btagent.loop $R/btagent.pid $ASK; exit 0;;
+stop) : > /run/rudolf/bluetooth-stop; rm -f $R/bt-up; T=5 bc power off >/dev/null; for p in bluetoothd bluealsa bluealsad; do kill $(pidof $p) 2>/dev/null; done; kill $(cat $R/btagent.loop 2>/dev/null) $(cat $R/btagent.pid 2>/dev/null) 2>/dev/null; rm -f /run/rudolf/bluetoothd.loop /run/rudolf/bluealsa.loop $R/btagent.loop $R/btagent.pid $ASK; exit 0;;
 on) rm -f $OFF; up bluetoothd || start; T=5 bc power on;;
 off) mkdir -p /persist/etc 2>/dev/null; : > $OFF; T=5 bc power off;;
 status) status;;
