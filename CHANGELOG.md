@@ -32,6 +32,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   once, and what another one changes when its window is used (clicked); so does any window when the computer already has
   as many watches as it allows. The same in Chromium, Lite and Native. Tests `fswatch164_t.js` 27/27, Lite 18/18, Native
   18/18 (its picture 0.47 % from Chromium's).
+- **Files by Bluetooth, in rudolfd (Part 20, item 7; File Explorer's Send to and the question use it next).** A paired phone or
+  computer can send you a file: "Accept photo.jpg from Ann's phone?" is asked first, and with a yes it is saved in your Downloads,
+  as your own file, never over another; with a no, or no answer within 45 seconds, nothing is kept. A device that is not paired is
+  refused without asking, nothing is received while the screen is locked, and each account can turn receiving off. Your own files
+  can be sent to a paired device, several in one go. BlueZ's obexd does the talking, as a user of its own in a file system of its
+  own that holds none of your files but the one on its way; no program of an account can reach it. 1.25 MB in the system; it runs
+  only while a paired device can send files. Tests `btfiles164_t.sh` 41/41, `btfiles164_q.py` 12/12 (real Bluetooth between two
+  virtual adapters on the release's kernel).
 - **A file's permissions, in File Explorer (Part 20, item 3).** Properties has a second tab, Permissions: who owns a file or
   folder, its group, what the owner, the group and everyone may do with it (read, write, run; a folder: read, write, open), and what
   you may do. Your own files are changed at once; another's file, or giving one away, asks for an administrator's name and

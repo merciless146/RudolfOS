@@ -344,6 +344,13 @@ if ls usr/lib/$MA/libxml2.so.* >/dev/null 2>&1 && pkg-config --exists libmtp lib
 	PHV=$(sh "$HERE/systools/addphone.sh" "$OUT" /tmp/rudolf-phonefs.$$) || { echo "mkrootfs: $PHV"; rm -f /tmp/rudolf-phonefs.$$; exit 1; }; rm -f /tmp/rudolf-phonefs.$$
 	echo "phones and cameras: $PHV"
 else echo "mkrootfs: no phones and cameras by USB in this build (apt-get install libmtp-dev libgphoto2-dev libfuse3-dev)"; fi
+# 1.6.4 (docs/plan-1.6.4.md Part 20, item 7): files by Bluetooth (obexd, what stands between it and the drives helper), and their user (obex,
+# 956). obexd's libical links ICU, which the base has only with WebKit's layer, as above
+if [ -x /usr/libexec/bluetooth/obexd ] && ls usr/lib/$MA/libicuuc.so.* >/dev/null 2>&1 && pkg-config --exists dbus-1 2>/dev/null; then
+	gcc -O2 $HARD -s -o /tmp/rudolf-obex.$$ "$SYS/rudolf-obex.c" $(pkg-config --cflags --libs dbus-1) || { echo "mkrootfs: rudolf-obex did not build"; exit 1; }
+	OBV=$(sh "$HERE/systools/addobex.sh" "$OUT" /tmp/rudolf-obex.$$) || { echo "mkrootfs: $OBV"; rm -f /tmp/rudolf-obex.$$; exit 1; }; rm -f /tmp/rudolf-obex.$$
+	echo "files by Bluetooth: $OBV"
+else echo "mkrootfs: no files by Bluetooth in this build (apt-get install bluez-obexd libdbus-1-dev)"; fi
 echo rudolf > etc/hostname
 printf '127.0.0.1 localhost rudolf\n::1 localhost\n' > etc/hosts
 printf 'hosts: files dns\npasswd: files\ngroup: files\n' > etc/nsswitch.conf

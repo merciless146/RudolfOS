@@ -67,6 +67,7 @@ DEPS = {  # what a script asks for -> the package that provides it (None: glibc'
  'pkg-config dvdread': 'libdvdread-dev',       # (1.6.4 Part 18, item 4: rudolf-discread)
  'pkg-config dvdnav': 'libdvdnav-dev',         # (1.6.4 Part 18 step 4: the reader's menus)
  'pkg-config libmtp': 'libmtp-dev', 'pkg-config libgphoto2': 'libgphoto2-dev', 'pkg-config fuse3': 'libfuse3-dev',   # (1.6.4 Part 20, item 6: rudolf-phonefs)
+ 'pkg-config dbus-1': 'libdbus-1-dev',   # (1.6.4 Part 20, item 7: rudolf-obex)
  'pkg-config libavformat': 'libavformat-dev',
  'pkg-config libavcodec': 'libavcodec-dev',
  'pkg-config libavutil': 'libavutil-dev',
