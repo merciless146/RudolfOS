@@ -17,8 +17,6 @@ from fsperm_rd import FsPerm
 FSPERM = FsPerm()
 from fswatch_rd import FsWatch
 from trash_rd import Trash
-from phone_rd import Phones
-PHONES = Phones()   # (1.6.4 Part 20, item 6, DIR/phone: phones and cameras by USB, answered as rudolfd-phone.inc does)
 TRASH = Trash()   # (1.6.4 Part 20, item 5, DIR/trash: the Trash of the home and of every drive, answered as rudolfd-trash.inc does)
 FSWATCH = FsWatch(os.path.join(D, 'dh'))   # (1.6.4 Part 20, item 4, DIR/fswatch: live updates, answered as rudolfd-fswatch.inc does)
 FPT = {}   # (fp/verify's one-time answers given, DIR/fpok)
@@ -158,11 +156,6 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(404, 'not found', 'text/plain')
     def api(self, m, w, q, b):
         L = ls(); data = L['data']; s = session()
-        if rd('phone') is not None and (w in ('phones', 'phones/open', 'phones/close', 'test/phone') or w in ('fs/list', 'fs/tree', 'fs/trash', 'fs/delete') and PHONES.top_of((__import__('urllib.parse').parse.parse_qs(q).get('path') or [''])[0])):   # (1.6.4 Part 20, item 6, DIR/phone: fixtures/phone_rd.py; test/phone's "event": a line of rudolfd's events, DIR/event)
-            if w == 'test/phone' and m == 'POST' and json.loads(b or b'{}').get('event'):
-                with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])
-                return self.j({'ok': True})
-            c, o = PHONES.test(m, b) if w == 'test/phone' else PHONES.handle(m, w, q, b); return self.j(o, c)
         if rd('trash') is not None and (w in ('fs/trash', 'fs/trash-list', 'fs/trash-restore', 'fs/trash-empty', 'test/trash') or w == 'disks' and TRASH.S['labels'] or w in ('fs/list', 'fs/tree', 'fs/delete') and TRASH.top_of((__import__('urllib.parse').parse.parse_qs(q).get('path') or [''])[0])):   # (1.6.4 Part 20, item 5, DIR/trash: fixtures/trash_rd.py)
             c, o = TRASH.test(m, b) if w == 'test/trash' else TRASH.handle(m, w, q, b); return self.j(o, c)
         if w in ('fs/watch', 'test/fswatch', 'fs/list') and rd('fswatch') is not None:   # (1.6.4 Part 20, item 4, DIR/fswatch: the stream, the test's changes, a drive's folders: fixtures/fswatch_rd.py)

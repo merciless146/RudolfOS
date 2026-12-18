@@ -24,7 +24,7 @@ const STEPS = String.raw`(function(){
  const dlgOf=W=>W.body.querySelector('.dlg'),ask=W=>until(()=>dlgOf(W)),txt=W=>(dlgOf(W)||{}).textContent||'';
  const press=(W,t)=>{const b=[...dlgOf(W).querySelectorAll('button')].find(b=>b.textContent==t);b.click();return!!b};
  const calls=async w=>(await T()).calls.filter(c=>c[1]==w);
- const del=async()=>{await until(()=>ready()&&X.body.querySelector('.xrb .rdl'));X.body.querySelector('.xrb .rdl').click()};
+ const del=async()=>{X.body.querySelector('.xrb .rdl').click()};
  const trw=async()=>{if(TW&&TW.el.isConnected)TW.close();TW=trash();await until(()=>trdMine()&&TW.body.querySelector('.tr-row'));await wait(100);return TW};
  const trows=()=>[...TW.body.querySelectorAll('.tl>.tr-row,.tl>.trh,.tl>.trnote')].map(r=>r.classList.contains('trh')?'#'+r.firstChild.textContent:r.classList.contains('trnote')?'!':r.querySelector('b').textContent+'@'+r.querySelector('i').textContent);
  const trow=n=>[...TW.body.querySelectorAll('.tl>.tr-row')].find(r=>r.querySelector('b').textContent==n);

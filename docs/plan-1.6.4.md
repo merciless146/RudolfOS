@@ -2575,18 +2575,6 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    Weight: 2.2 MB in the base layer (libmtp, libgphoto2, libexif; measured on r2026121615's), nothing running until one is opened. Tests
    `phone164_t.sh` 33/33 (a stand-in phone, libgphoto2's own folder camera), `phone164_q.py` 14/14 (QEMU's usb-mtp on the release's
    kernel, the real libraries). **Left for the page:** the sidebar's phones, "Allow on the phone", Close.
-   **The page built (2026-12-18, track W, branch `fx164-page6-phones`, `desktop/phone64.js`):** File Explorer's sidebar has Phones (GET
-   phones; files25.js's drawSide calls phSide; not in a chooser yet: item 9), each by its name, 📱 or 📷; a click: POST phones/open and its
-   folder shown at once ("Reading the phone…" while a folder is read); "allow": the sidebar and the window say to unlock it and choose
-   Allow (or Trust); the folder read again at rudolfd's phone event; "failed": its reason, a click tries again; ⏏ in the sidebar and
-   "⏏ Close (safe to remove)" in the pane: POST phones/close (409 said); a closed or unplugged phone takes its panes to the home, with why;
-   "write":false: the pane read only (made writable when rudolfd says it is ready and writable); at its top nothing is made; 403, 404, 409
-   and 423 said in rudolfd's words; locked: the sidebar says it opens after the unlock. Read at a sign-in, an unlock, rudolfd's usb and
-   phone events, never polled; on the native desktop the page that hears an event tells the others (a BroadcastChannel). Delete on a phone:
-   final, asked first (item 5's page, fs/trash). Tests `phone164_t.js` in Chromium 23/23 (an administrator, a standard account, nobody signed
-   in at rudolfd, rudolfd's event through events/wait, the web edition), the same steps on Lite (`phone164_ci.py` 18/18) and Native (18/18,
-   the window drawn as Chromium draws it: 0.46 %), against a stand-in (`fixtures/phone_rd.py`) whose words are checked against
-   rudolfd-phone.inc. Not run with a real phone or camera.
 7. **Bluetooth file transfer (Claude: obexd and its request; the page Freebuff's).** "Send to › Bluetooth device…" from File
    Explorer, and a file sent to the computer asked first ("Accept a file from Phone?"), then in Downloads.
    **Status (2026-12-17): the request built** (track X, branch `fx164-item7-bluetooth`; `rudolfd-btfiles.inc`, `rudolf-drives-obex.inc`,

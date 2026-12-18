@@ -123,7 +123,6 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
      })
    }).catch(()=>{})}
   if(PICK&&typeof xpickSide=='function')xpickSide(side,W);   /* (1.6.3 Part 22: only handable places, for a website or an app) */
-  if(RD&&!PICK&&typeof phSide=='function')phSide(sec,item,{pn,open:r=>openRemote(pn,r),say:(t,bad)=>{say(t,bad);W.__statHold=Date.now()+6000;const R=P().remote;if(R)W.__rHold={at:R.path,t:W.__statHold}}});   /* 1.6.4 (Part 20, item 6): Phones, the phones and cameras plugged in (phone64.js) */
   if(window.xNetSide)xNetSide(sec,item,pn,W.xNetApi);   /* 1.6.2 (Part 35): Network and the open shares (shares62.js) */
   if(window.showDirectoryPicker){sec('Folders on this device');item('📂','Import a folder…',false,()=>hostImport());item('💾','Export selection to a folder…',false,()=>hostExport())}}
  /* ---- panes ---- */
@@ -338,7 +337,7 @@ function wire(pn,el,r){const k=pkey(r.p);
  q('.fi').onchange=e=>{const fl=[...e.target.files];e.target.value='';uploadFiles(fl)};
  /* ---- drives (bootable build) ---- */
  function openRemote(pn,r){pn.back.push(pn.remote?{remote:pn.remote}:pn.path);pn.remote=r;pn.special=null;pn.sel=new Set();draw()}
- async function drawRemote(pn,box){box.innerHTML=ttUi`<div class='xempty'>Loading…</div>`;if(pn.remote.phone)box.firstChild.textContent='Reading the phone… a large folder can take a while.';try{const pre=pn.pre;pn.pre=null;const r=pre&&pre.items?pre:await rd('fs/list?path='+encodeURIComponent(pn.remote.path));   /* (pre: read by fswatch64.js's live update, drawn at once) */const items=r.items.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));box.replaceChildren();pn.rItems=items;
+ async function drawRemote(pn,box){box.innerHTML=ttUi`<div class='xempty'>Loading…</div>`;try{const pre=pn.pre;pn.pre=null;const r=pre&&pre.items?pre:await rd('fs/list?path='+encodeURIComponent(pn.remote.path));   /* (pre: read by fswatch64.js's live update, drawn at once) */const items=r.items.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));box.replaceChildren();pn.rItems=items;
    const bar=document.createElement('div');bar.className='xrb';bar.innerHTML=ttUi`<button class='rup'>⬆ Up</button><button class='rim'>⬇ Copy selected into Rudolf OS</button><button class='rpu'>⬆ Copy Rudolf OS clipboard here</button><button class='rmk'>📁 New folder</button><button class='rdl'>🗑 Delete</button><button class='rxc'>📋 Copy to another drive…</button><button class='rej'>⏏ Safely remove</button>`;box.appendChild(bar);
    const t=document.createElement('table');t.innerHTML=ttUi`<thead><tr><th>Name</th><th>Modified</th><th style="text-align:right">Size</th></tr></thead><tbody></tbody>`;const tb=t.querySelector('tbody');
    const ro=!!pn.remote.ro,here=pn.remote.path,cutHere=FC.op=='cut'&&FC.r&&FC.r.r&&FC.r.r.path==here?new Set(FC.r.items.map(i=>i.name)):null;
@@ -363,8 +362,7 @@ function wire(pn,el,r){const k=pkey(r.p);
    bar.querySelector('.rim').onclick=()=>remoteImport(pn,cur());bar.querySelector('.rxc').onclick=()=>{if(typeof driveCopyDlg=='function')driveCopyDlg(pn.remote,cur())};   /* (1.6.0: drivecopy60.js) */bar.querySelector('.rpu').onclick=()=>remoteUpload(pn);bar.querySelector('.rmk').onclick=()=>remoteMkdir(pn);
    bar.querySelector('.rdl').onclick=()=>rDelete(pn);
    bar.querySelector('.rej').onclick=async()=>{try{await rdPost('umount?dev='+pn.remote.dev);say('You can now remove the drive.');go(pn,homePath())}catch(e){say(e.message,true)}};
-   if(pn.remote.share&&window.xNetRemoteBar)xNetRemoteBar(pn,bar,W.xNetApi);
-   if(pn.remote.phone&&typeof phBar=='function')phBar(pn,bar,box,{say:(t,bad)=>{say(t,bad);W.__rHold={at:here,t:Date.now()+6000}}});   /* 1.6.4 (Part 20, item 6): a phone's Close, its top, why it is empty (phone64.js) */   /* 1.6.2 (Part 35): a share's Disconnect */
+   if(pn.remote.share&&window.xNetRemoteBar)xNetRemoteBar(pn,bar,W.xNetApi);   /* 1.6.2 (Part 35): a share's Disconnect */
    /* the list itself: a click on an empty spot clears the selection; dropped on (not on a folder): into this folder */
    box.onclick=e=>{if(box.__mq)return;if(!e.target.closest('tr[data-k],.xrb,thead')){pn.sel=new Set();rMark(pn,box)}};
    box.oncontextmenu=e=>{if(e.target.closest('tr[data-k]')||e.target.closest('.xrb'))return;e.preventDefault();pn.sel=new Set();rMark(pn,box);rCtx(e.clientX,e.clientY,false)};
@@ -462,7 +460,6 @@ function wire(pn,el,r){const k=pkey(r.p);
  let srT=0;q('.sr').oninput=e=>{clearTimeout(srT);srT=setTimeout(()=>{P().filt=e.target.value;draw();q('.sr').focus()},200)};q('.deep').onchange=e=>{P().deep=e.target.checked;draw()};q('.dty').onchange=e=>{P().dtype=e.target.value;draw()};q('.dmo').onchange=e=>{P().dmod=e.target.value;draw()};
  W.el.addEventListener('keydown',e=>{if(e.target.closest('.xc'))return;if((e.ctrlKey||e.metaKey)&&['t','w'].includes(e.key.toLowerCase())){e.preventDefault();keys(e,P())}});
  EXPL.add(draw);W.refresh=draw;W.openRemote=r=>openRemote(P(),r);
- W.__ph={tabs:()=>tabs,draw,home:()=>USER?homePath():['C:']};   /* (1.6.4 Part 20, item 6: a phone closed or gone takes its panes home, phone64.js) */
  if(window.fwWindow)fwWindow(W,{tabs:()=>tabs,ti:()=>ti,panes:()=>panesEl,draw,home:()=>USER?homePath():['C:']});   /* (1.6.4 Part 20, item 4: live updates, fswatch64.js) */
  /* (1.6.3 Part 16: Format… closes this window first when a drive it shows is formatted: a file open here would refuse the format) */
  (window.XFDEV||(window.XFDEV=new Map())).set(W,dev=>tabs.some(t=>t.panes.some(p=>p.remote&&(p.remote.dev==dev||(typeof stkDisk=='function'&&stkDisk(p.remote.dev)==dev)))));
