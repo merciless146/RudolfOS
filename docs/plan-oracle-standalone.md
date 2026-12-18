@@ -7,7 +7,7 @@ engine, the program's design, each of Oracle's features in turn, security and up
 licences, the name, where it lives, the order of work, tests, who builds it, and the decisions that are the owner's. It also
 plans the smaller first step offered beside it: Oracle's features as an extension for Chrome and Edge.
 
-Nothing here changes Rudolf OS's own Oracle. The standalone program is a third product beside Rudolf OS and WendigOS, and
+Nothing here changes Rudolf OS's or WendigOS's own Oracle (decided, below). The standalone program is a third product beside Rudolf OS and WendigOS, and
 only the owner can decide to make one (Stage 0).
 
 ## What Oracle is today, and why it is not one program
@@ -229,4 +229,12 @@ the program itself.
 
 ## Decided
 
-Nothing yet: every Stage 0 question is the owner's.
+- **Oracle on Rudolf OS and WendigOS stays as it is** (the owner, 2026-12-18, 06:11 CST: "Oracle on Rudolf OS and WendigOS will
+  continue to function as it currently does, while the standalone app version follows the standalone plan"). Both editions keep
+  their own Oracle: the desktop page's tabs in Rudolf's Chromium shell, Lite's WebKit tabs, Native's Chromium window, with
+  rudolfd's requests, Rudolf's firewall and Tor service, as their own plans (docs/plan-oracle.md, the 1.6.x plans, docs/plan-3.0.md)
+  say. The standalone program never replaces them and is never shipped in either edition's builds or update channels. It
+  only shares `desktop/`'s Oracle code: a change made for the standalone program must leave Rudolf OS's and WendigOS's Oracle
+  working exactly as before (their own Oracle tests run on every such change), and anything the standalone program needs
+  differently goes in its own adapter under `apps/oracle-standalone/`, never into the shared files' behaviour on Rudolf OS.
+- Every Stage 0 question is still the owner's.
