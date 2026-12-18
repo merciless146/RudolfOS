@@ -5298,6 +5298,8 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-fswatch.inc"   /* 1.6.4: the folders open in File Explorer watched (plan-1.6.4 Part 20, item 4) */
 #include "rudolfd-fsperm.inc"    /* 1.6.4: a file's permissions seen and changed (plan-1.6.4 Part 20, item 3) */
 #include "rudolfd-phone.inc"     /* 1.6.4: phones and cameras by USB (plan-1.6.4 Part 20, item 6) */
+static int bt_mac_ok(const char *m);   /* (api_bt's, below) */
+#include "rudolfd-btfiles.inc"   /* 1.6.4: files by Bluetooth, sent and received (plan-1.6.4 Part 20, item 7) */
 #include "rudolfd-games.inc"     /* 1.6.4: Emu's game library in the account's own home (plan-1.6.4 Part 20, item 1) */
 #include "rudolfd-wineold.inc"   /* 1.6.2: the Windows programs from before 1.5.9, brought into the account (plan-1.6.2 Part 40) */
 #include "rudolfd-format.inc"    /* 1.6.3: Format a USB stick (plan-1.6.3 Part 16) */
@@ -5445,6 +5447,7 @@ static void api_bt(struct req *r, const char *what, int post)
 	if (!strcmp(what, "power")) {
 		char *on = qparam(r->query, "on"); if (!on || (strcmp(on, "1") && strcmp(on, "0"))) { reply_err(r->fd, 400, "on=1 or on=0"); return; }
 		{ const char *av[] = { "devices", "bt", *on == '1' ? "on" : "off", NULL }; root_dev_run(av, *on == '1' ? "/usr/lib/rudolf/bluetooth on >/dev/null 2>&1" : "/usr/lib/rudolf/bluetooth off >/dev/null 2>&1"); }
+		btf_sync();   /* (1.6.4 Part 20, item 7: files are received only while it is on) */
 		{ const char *sav[] = { "devices", "bt", "status", NULL }; reply_out_json(r, root_dev_out(sav, 0, "/usr/lib/rudolf/bluetooth status 2>/dev/null"), "Bluetooth is not available"); }; return;
 	}
 	if (!strcmp(what, "visible")) {
@@ -5468,6 +5471,7 @@ static void api_bt(struct req *r, const char *what, int post)
 		int paired = d && de && strstr(d, "\"paired\":true") && strstr(d, "\"paired\":true") < de, conn = d && de && strstr(d, "\"connected\":true") && strstr(d, "\"connected\":true") < de;
 		int ok = !strcmp(what, "pair") ? paired : !strcmp(what, "connect") ? conn : !strcmp(what, "disconnect") ? !conn : !d;
 		char nm[80] = ""; if (d && de) { char *n = strstr(d, "\"name\":\""); if (n && n < de) { n += 8; size_t k = strcspn(n, "\""); snprintf(nm, sizeof nm, "%.*s", (int)(k < 79 ? k : 79), n); } }
+		if (!strcmp(what, "pair") || !strcmp(what, "remove")) btf_sync();   /* (1.6.4 Part 20, item 7) */
 		if (!strcmp(what, "pair") && ok) health_add("bluetooth", "a Bluetooth device was paired: %s", nm[0] ? nm : m);
 		if (!strcmp(what, "remove")) health_add("bluetooth", "a Bluetooth device was forgotten");
 		str s = {0}; sadd(&s, "{\"ok\":%s,\"message\":", ok ? "true" : "false"); sjson(&s, o ? o : ""); sadd(&s, ",\"error\":"); sjson(&s, ok ? "" : (o && *o ? o : "it did not work")); sadd(&s, ",\"status\":%s}", st && *st == '{' ? st : "null");
@@ -5649,6 +5653,8 @@ static void api(struct req *r)
 	if (!strcmp(p, "tb")) { api_tb(r, "", post); return; }
 	if (!strncmp(p, "tb/", 3)) { api_tb(r, p + 3, post); return; }
 	if (!strcmp(p, "bt")) { api_bt(r, "", post); return; }
+	if (!strcmp(p, "bt/files")) { api_btfiles(r, "", post); return; }   /* (1.6.4 Part 20, item 7: files by Bluetooth) */
+	if (!strncmp(p, "bt/files/", 9)) { api_btfiles(r, p + 9, post); return; }
 	if (!strncmp(p, "bt/", 3)) { api_bt(r, p + 3, post); return; }
 	if (!strcmp(p, "remote")) { api_remote(r, "", post); return; }
 	if (!strncmp(p, "remote/", 7)) { api_remote(r, p + 7, post); return; }

@@ -92,6 +92,7 @@ cmdf
 python3 $REPO/iso/qt/host/fixtures/native_rd.py 8080 $D > $T/rd.log 2>&1 & RDP=$!
 Xvfb $DSP -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
 export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1
+python3 $HERE/../host/fixtures/xkeys.py --hold $DSP   # (the test password's "ü" a key of its own, as in same_t.sh: else a busy runner loses it: "The user name or password is incorrect")
 w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; timeout 0.25 tail -f /dev/null; i=$((i+1)); done; return 1; }
 w8 'xdotool getmouselocation >/dev/null 2>&1' 40
 mkdir -p $T/run; chmod 700 $T/run; mkfifo $T/ev; : > $T/ev.out
