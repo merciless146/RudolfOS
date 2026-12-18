@@ -71,6 +71,10 @@ void p_footer_update(void);                           /* the footer's state agai
 void p_footer_note(const char *t);                    /* "✓ t" in the footer, then its state again */
 void p_relayout(void);                                /* (a block's size changed: laid out again) */
 void p_label_named(const char *name, GtkWidget *w);   /* a part named for the tests' state file */
+/* (1.6.4, docs/plan-1.6.4.md Part 22) Personalize: SET_PS this program is Personalize (started as rudolf-personalize); Settings' links to what
+   moved there (personalize64.js's psLinks: a row each, "NAME", opening Personalize at the page KEY) */
+extern int SET_PS;
+void p_pslinks(const char *const *keys, const char *const *names, int n);
 
 /* ---- controls the page has that librudolf-ui does not draw yet: the drop-down (select) and the date field */
 GtkWidget *s_select(const char *const *values, const char *const *labels, int n, const char *cur, void (*cb)(const char *v, void *d), void *d);
@@ -137,6 +141,12 @@ double s_z(void);
 void page_upd(void);
 void page_kbd(void);
 void page_mouse(void);
+void mouse_rows(void);                                /* (1.6.4 Part 22) the mouse's and the touchpad's rows (settings_mouse.c), on Personalize's page */
+void mouse_defaults(void);                            /* (their Restore defaults, kept at once) */
+void ptr_keep(void);                                  /* (settings_acc.c: the page built again keeps the pointer's working copy) */
+/* (1.6.4, docs/plan-1.6.4.md Part 22) Personalize's pages: settings_disp.c's look, settings_vol.c's sounds, settings_acc.c's pointer and touch */
+void page_ps_bg(void); void page_ps_lock(void); void page_ps_text(void); void page_ps_tb(void); void page_ps_title(void); void page_ps_colors(void);
+void page_ps_night(void); void page_ps_ssv(void); void page_snd(void); void page_ps_ptr(void);
 void page_disp(void);  /* settings_disp.c (1.6.3 PR 5: in progress) */
 void page_vol(void);   /* settings_vol.c */
 void page_mm(void);    /* settings_mm.c */

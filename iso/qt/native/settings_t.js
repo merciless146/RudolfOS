@@ -20,7 +20,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 900) : '')) };
 fs.mkdirSync(OUT, {recursive: true});
 const only = k => !ONLY || ONLY.split(',').includes(k);
-const PAGES = (process.env.SET_PAGES || 'sys,kbd,mouse,upd,about,vol,mm,acc,disp,bt,remote,mob,net,web,notif,devs,apps,stor,priv,sec,health,usr,dev').split(',');
+/* (Settings' pages; 1.6.4 Part 22: Personalize's, bg to ptr, too, SET_PAGES=ps: native-apps-check.yml's own job for them, the checklist's steps
+   on them in this one) */
+const PAGES = (process.env.SET_PAGES == 'ps' ? 'bg,lock,text,tb,title,colors,night,ssv,snd,ptr' : process.env.SET_PAGES || 'sys,kbd,mouse,upd,about,vol,mm,acc,disp,bt,remote,mob,net,web,notif,devs,apps,stor,priv,sec,health,usr,dev').split(',');
 const calls = () => { try { return fs.readFileSync(path.join(D, 'calls'), 'utf8') } catch (e) { return '' } };
 const env0 = () => { const e = Object.assign({}, process.env, {DISPLAY: DSP, RUI_BASE: BASE, LC_ALL: 'C.UTF-8', NO_AT_BRIDGE: '1', TZ: 'UTC'}); for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY']) delete e[k]; return e };
 const sh = c => cp.execSync(c, {env: env0()}).toString();
@@ -31,33 +33,40 @@ const MORE = {};
 const LOOKSET = {ofp: {m: 'strict', off: ['example.com', 'example.co.uk']}};
 let BR, GPU = '';
 // ---- the page's Settings (Chromium mode)
-// (1.6.4 Part 22: BEFORE's pages are compared with the page as it was before Personalize (same_rd.py's /?before, settings_t.sh), since the native
-//  Settings keeps what moved until its own PR; every other page with today's)
-const BEFORE = ['disp', 'vol', 'mouse', 'acc'];
-async function signin(mode, before) {
+// (1.6.4, docs/plan-1.6.4.md Part 22: Personalize's pages, personalize64.js's PS_SEC: the page's personalize(k) and PSW; the native one, the
+//  same program started as rudolf-personalize, a link to it, as the release has it)
+const PSK = ['bg', 'lock', 'text', 'tb', 'title', 'colors', 'night', 'ssv', 'snd', 'ptr'], isPs = k => PSK.includes(k);
+const BINP = path.join(path.dirname(path.resolve(D)), 'rudolf-personalize');
+try { fs.unlinkSync(BINP) } catch (e) {} fs.symlinkSync(path.resolve(BIN), BINP);
+/* (the page's window at a page of Settings or Personalize, at the place the native one is compared at: window.__W) */
+async function pgOpen(p, k) {
+  await p.evaluate(([k, ps]) => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); const O = ps ? SW : PSW; if (O && wins.includes(O)) { O._ok = 1; O.close() }   /* (the other app's window closed; this one's kept, shown at the page) */
+    (ps ? personalize : settings)(k); const W = window.__W = ps ? PSW : SW; W.el.style.left = '120px'; W.el.style.top = '60px' }, [k, isPs(k)]);
+}
+async function signin(mode) {
   ST.state(D, Object.assign({restore: false}, MODES[mode], LOOKSET), MORE);
   const ctx = await BR.newContext({viewport: {width: 1280, height: 800}, deviceScaleFactor: 1, timezoneId: 'UTC'});
   await ctx.clock.install({time: new Date(NOW)});
   await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => /generate_204/.test(r.request().url()) ? r.fulfill({status: 204, body: ''}) : r.abort());
   const p = await ctx.newPage();
-  await p.goto(BASE + (before ? '/?before' : '/')); await p.waitForFunction(() => typeof userLogin == 'function' && document.getElementById('login') && getComputedStyle(document.getElementById('login')).display != 'none', null, {timeout: 60000});
+  await p.goto(BASE + '/'); await p.waitForFunction(() => typeof userLogin == 'function' && document.getElementById('login') && getComputedStyle(document.getElementById('login')).display != 'none', null, {timeout: 60000});
   await p.clock.runFor(1500); await p.focus('#lp'); await p.keyboard.type(PW); await p.keyboard.press('Enter');
   await p.waitForFunction(() => typeof USER != 'undefined' && USER && getComputedStyle(document.getElementById('login')).display == 'none', null, {timeout: 60000});
   for (let i = 0; i < 12; i++) { await p.clock.runFor(500); await wait(100) }
   return {ctx, p};
 }
 let SECLOG = null;
-async function pageShots(mode, pages, before) {
-  const {ctx, p} = await signin(mode, before); const out = {};
+async function pageShots(mode, pages) {
+  const {ctx, p} = await signin(mode); const out = {};
   try { const l = await p.evaluate(() => localStorage.getItem('bd95seclog')); SECLOG = l ? JSON.parse(l) : null } catch (e) {}
   for (const k of pages) {
-    await p.evaluate(k => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings(k); SW.el.style.left = '120px'; SW.el.style.top = '60px' }, k);
+    await pgOpen(p, k);
     for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(200) }
     if (!GPU) GPU = await p.evaluate(() => { try { const g = document.createElement('canvas').getContext('webgl'), d = g && g.getExtension('WEBGL_debug_renderer_info'); return d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : g ? 'WebGL available' : 'none' } catch (e) { return '' } });
     await p.evaluate(() => document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove())); await p.mouse.move(5, 5); await wait(400);
-    const b = await p.evaluate(() => { const r = SW.body.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
+    const b = await p.evaluate(() => { const r = __W.body.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
     for (const at of ['top', 'end']) {
-      if (at == 'end') { await p.evaluate(() => { const c = SW.body.querySelector('.sc'); c.scrollTop = c.scrollHeight }); await wait(300) }
+      if (at == 'end') { await p.evaluate(() => { const c = __W.body.querySelector('.sc'); c.scrollTop = c.scrollHeight }); await wait(300) }
       const f = path.join(OUT, `${mode}-${k}-${at}.page.png`); await p.screenshot({path: f}); out[k + '-' + at] = {f, b};
     }
     out[k + '-harv'] = await p.evaluate(k => (typeof SSLIVE == 'object' && SSLIVE[k] || []).map(x => x.join('|')), k);
@@ -72,7 +81,7 @@ const lines = k => nst().split('\n').filter(x => x.startsWith(k + ' ')).map(x =>
 const rect = n => { const l = line('rect ' + n); return l ? l.split(' ').map(Number) : null };
 async function until(f, ms) { const t = Date.now(); while (Date.now() - t < (ms || 15000)) { if (await f()) return true; await wait(100) } return false }
 function natStart(page, extra) { try { fs.unlinkSync(SF) } catch (e) {} const e = Object.assign(env0(), {RUDOLF_SET_STATE: SF, RUDOLF_SET_NOW: NOWS, RUDOLF_SET_GPU: GPU, RUDOLF_SET_WWW: path.join(__dirname, '../../www')}, extra || {});
-  const q = NP = cp.spawn(BIN, page ? [page] : [], {env: e, stdio: ['ignore', 'pipe', 'pipe']}); q.log = ''; q.stdout.on('data', d => q.log += d); q.stderr.on('data', d => q.log += d) }
+  const q = NP = cp.spawn(isPs(page) ? BINP : BIN, page ? [page] : [], {env: e, stdio: ['ignore', 'pipe', 'pipe']}); q.log = ''; q.stdout.on('data', d => q.log += d); q.stderr.on('data', d => q.log += d) }
 function natStop() { if (NP) { NP.kill(); NP = null } }
 const xdo = a => sh('xdotool ' + a);
 const click = (r, btn) => { xdo(`mousemove ${Math.round(r[0] + r[2] / 2)} ${Math.round(r[1] + r[3] / 2)} click ${btn || 1}`) };
@@ -97,13 +106,18 @@ async function natShots(mode, pages) {
   return out;
 }
 // ---- Search in Settings: the same results for the same words (the page's ssMatch over its pages, with System and About harvested as shown)
-const MIDS = {disp: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6', 'mid7'], mob: ['mid2', 'mid3'], net: ['mid2', 'mid3', 'mid4', 'mid5'], web: ['mid2', 'mid3'], devs: ['mid2'], apps: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6', 'mid7'], stor: ['mid2', 'mid3', 'mid4', 'mid5'], priv: ['mid2'], sec: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6'], health: ['mid2', 'mid3', 'mid4'], usr: ['mid2']};
-const QUERIES = ['time zone', 'sound', 'date', 'wifi', 'dark', 'idle', 'about', 'desktop page', 'lang', 'xyzzy', 'transition speed', 'animation speed', 'slow animations'];
+const MIDS = {disp: ['mid2'], bg: ['mid2'], colors: ['mid2'], ptr: ['mid2'], mob: ['mid2', 'mid3'], net: ['mid2', 'mid3', 'mid4', 'mid5'], web: ['mid2', 'mid3'], devs: ['mid2'], apps: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6', 'mid7'], stor: ['mid2', 'mid3', 'mid4', 'mid5'], priv: ['mid2'], sec: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6'], health: ['mid2', 'mid3', 'mid4'], usr: ['mid2']};
+const QUERIES = ['time zone', 'sound', 'date', 'wifi', 'dark', 'idle', 'about', 'desktop page', 'lang', 'xyzzy', 'transition speed', 'animation speed', 'slow animations', 'wallpaper', 'cursor', 'taskbar position'];
+/* (1.6.4 Part 22: Personalize's own search, over its own pages only) */
+const PS_QUERIES = ['dark', 'sound', 'cursor', 'taskbar', 'lock', 'transition speed', 'wifi', 'xyzzy'];
 async function pageSearch() {
-  const {ctx, p} = await signin('light', 1);
+  const {ctx, p} = await signin('light');
   await p.evaluate(() => { settings('sys') }); for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(150) }
   await p.evaluate(() => { SW.show('about', 1) }); for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(150) }
   const r = {}; for (const q of QUERIES) r[q] = await p.evaluate(q => ssMatch(ssAll(SW.SEC), q).map(e => e.k + '|' + e.t + '|' + e.p), q);
+  await p.evaluate(() => { personalize('bg') }); for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(150) }
+  const rp = {}; for (const q of PS_QUERIES) rp[q] = await p.evaluate(q => ssMatch(ssAll(PSW.SEC, 'Personalize'), q).map(e => e.k + '|' + e.t + '|' + e.p), q);
+  await p.evaluate(() => { PSW._ok = 1; PSW.close() });
   /* (what the page saves for the checklist's steps: Clock analog, 24-hour, the date format, applied) */
   await p.evaluate(() => { SW.show('sys', 1) }); await p.clock.runFor(1000);
   await p.evaluate(() => { const c = SW.body.querySelector('.sc'); const ck = c.querySelector('#ck'); ck.value = 'analog'; ck.dispatchEvent(new Event('change', {bubbles: true}));
@@ -111,7 +125,7 @@ async function pageSearch() {
   await p.clock.runFor(1500); await wait(800);
   const ls = JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data; const saved = JSON.parse(ls['bd95set:' + ST.ACCT] || '{}');
   const rver = await p.evaluate(() => RVER);   /* (the version being built, as the page's About shows it: core25.js's RVER) */
-  await ctx.close(); return {r, saved, rver};
+  await ctx.close(); return {r, rp, saved, rver};
 }
 const stored = () => { const d = JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data; return {acct: JSON.parse(d['bd95set:' + ST.ACCT] || '{}'), all: JSON.parse(d.bd95set || '{}')} };
 // (the window's close box, as a window manager asks: WM_DELETE_WINDOW; there is no window manager under the test's Xvfb)
@@ -138,8 +152,18 @@ async function checklist(P) {
     ok(`4. Search in Settings: the same results in the same order as the page's for ${QUERIES.length} searches`, !bad.length, bad.map(([q, r]) => ({q, native: r.slice(0, 6), page: P.r[q].slice(0, 6)}))) }
   { click(rect('search')); xdo('key ctrl+a BackSpace'); xdo("type --delay 15 'time zone'"); await until(() => line('q') == 'time zone', 4000); await wait(400); xdo('key Down Return'); await until(() => line('hit') != '', 5000);
     ok('5. ...Enter opens the result: System, its Time zone row lit and its control focused', line('page') == 'sys' && line('hit') == 'Time zone' && line('focus') == 'tz', [line('page'), line('hit'), line('focus')]) }
+  /* (1.6.4 Part 22: what moved is found from Settings and opened in Personalize, at its page, as the page's ssOpen on the native desktop) */
+  { click(rect('search')); xdo('key ctrl+a BackSpace'); xdo("type --delay 15 'night light'"); await until(() => line('q') == 'night light', 4000); await wait(400); const r0 = lines('r')[0] || ''; xdo('key Return'); await until(() => /act open personalize night/.test(nst()), 4000);
+    ok('5b. ..."night light": Personalize › Night light first, and Enter asks for Personalize at that page (open personalize night); Settings stays at System', /^night\|Night light\|Personalize$/.test(r0) && /act open personalize night/.test(nst()) && line('page') == 'sys', [r0, lines('act').slice(-2), line('page')]) }
   { click(rect('search')); xdo("type --delay 15 'x'"); await until(() => +line('res') >= 0, 3000); xdo('key Escape'); await until(() => line('res') == '-1', 3000); const a = line('res') == '-1'; xdo('key Escape'); await until(() => line('q') == '', 3000);
     ok('6. ...Escape closes the list, then empties the box', a && line('q') == '') }
+  { natStop(); await wait(300); natStart('bg'); await until(() => rect('body') && line('page') == 'bg', 20000); await wait(1200); const got = [];
+    const sides = nst().split('\n').filter(x => x.startsWith('rect side-')).map(x => x.split(' ')[1].slice(5));
+    for (const q of PS_QUERIES) { click(rect('search')); xdo('key ctrl+a BackSpace'); xdo(`type --delay 15 '${q}'`); await until(() => line('q') == q, 4000); await wait(500); got.push([q, lines('r')]) }
+    const bad = got.filter(([q, r]) => JSON.stringify(r) != JSON.stringify(P.rp[q]));
+    ok(`4b. Personalize (rudolf-personalize): its own window, its ten pages in the sidebar (${sides.join(', ')}), and its own search: the same results in the same order as the page's Personalize for ${PS_QUERIES.length} searches`,
+      sides.join() == 'bg,lock,text,tb,title,colors,night,ssv,snd,ptr' && !bad.length, {sides, bad: bad.map(([q, r]) => ({q, native: r.slice(0, 6), page: P.rp[q].slice(0, 6)}))});
+    natStop(); await wait(300); natStart('sys'); await until(() => rect('body') && line('page') == 'sys', 20000); await wait(1200) }
   { click(rect('side-sys')); await until(() => line('page') == 'sys', 4000); await wait(500); focusWin(); xdo('key Up Up Return'); await until(() => line('page') == 'bt', 4000); ok('3. the keyboard: Up, Up and Enter in the sidebar show Bluetooth (native since 1.6.3 PR 6)', line('page') == 'bt' && line('native') == '1', [line('page'), line('focus'), line('sidefoc'), nst().split('\n').filter(x => /^act/.test(x)).join(' / '), NP && NP.log.slice(-300)]) }
   click(rect('side-sys')); await until(() => line('page') == 'sys', 4000); await wait(800);
   /* System: the working copy, Apply, Revert, Reset */
@@ -285,7 +309,7 @@ async function checkKbdMouse() {
     ok('K6. Change, E alone: "Use Ctrl, Alt or Super"; Esc cancels and saves nothing (the page\'s own Esc fixed in 1.6.2 to do the same)', refused && !/"run"/.test(LS()['bd95kb:uAnnA1b2']) && /act kbcap 0/.test(nst().split('\n').slice(-6).join('\n')), [LS()['bd95kb:uAnnA1b2'], nst().split('\n').filter(x => /^act kb/.test(x)).slice(-4)]) }
   { await scrollTo('kbr'); click(rect('kbr')); await until(() => LS()['bd95kb:uAnnA1b2'] == '{}', 4000); ok('K7. Reset all shortcuts: {}', LS()['bd95kb:uAnnA1b2'] == '{}') }
   natStop();
-  natStart('mouse'); await until(() => rect('body') && line('page') == 'mouse', 20000); await wait(1500);
+  natStart('ptr'); await until(() => rect('body') && line('page') == 'ptr', 20000); await wait(1500);   /* (1.6.4 Part 22: Personalize › Pointer and touch) */
   { mark = c0(); const r = rect('ptsp'); xdo(`mousemove ${Math.round(r[0] + r[2] * (8 + 204 * (1.5 - 0.3) / 2.7) / 220)} ${Math.round(r[1] + r[3] / 2)} click 1`); await until(() => /POST pointer/.test(since()), 4000); await wait(300);
     const st = SET(); ok('M1. Pointer speed 1.5: saved (ptr.speed 1.5, msens 6) and sent (pointer?speed=1.5&accel=1&tap=1&natural=0&typing=1)', st.ptr && st.ptr.speed == 1.5 && st.msens == 6 && /POST pointer\?speed=1\.5&accel=1&tap=1&natural=0&typing=1/.test(since()), [st, since().slice(-200)]) }
   { mark = c0(); click(rect('pttap')); await until(() => /tap=0/.test(since()), 4000); ok('M2. Tap to click off: pointer?…&tap=0, ptr.tap false', /POST pointer\?speed=1\.5&accel=1&tap=0/.test(since()) && SET().ptr.tap === false, since().slice(-200)) }
@@ -310,37 +334,48 @@ async function checkVolAccMm() {
     xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
   const confirm = async b => { click(rect(b)); await until(() => rect('dialog'), 3000); xdo('key Return'); await wait(900) };
   const notes = re => nst().split('\n').filter(x => re.test(x));
-  natStart('vol', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'vol', 20000); await wait(1500);
+  natStart('snd', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'snd', 20000); await wait(1500);   /* (1.6.4 Part 22: Personalize › Sounds) */
   { await scrollTo('sndv-startup'); { const r = rect('sndv-startup'); xdo(`mousemove ${Math.round(r[0] + 8 + .7 * (r[2] - 16))} ${Math.round(r[1] + r[3] / 2)} click 1`) } await wait(300); xdo('key Left'); xdo('key Left'); await until(() => line('dirty') == '1', 3000); await wait(400);
     const sf = notes(/^act sfx startup/); ok('V1. Startup chime\'s slider, two steps left: 68%, unapplied; let go, the sound tried at the working copy\'s volume (the shell: sfx startup 0.4760 0)', line('dirty') == '1' && sf.length && /sfx startup 0\.4760 0$/.test(sf[sf.length - 1]), sf) }
   { await pick('sndp-error', 2, 6); await until(() => /snd error p 2/.test(nst()), 3000); click(rect('sndt-click'));  await wait(400);
     ok('V2. Errors: Triple beep (p 2), heard at once even if off (forced); ▶ on Button clicks plays it (sfx click 0.2800 0)', /act sfx error 0\.4900 2/.test(nst()) && /act sfx click 0\.2800 0/.test(nst()), notes(/^act sfx/)) }
-  { mark = c0(); await scrollTo('sysmute'); const r = rect('sysmute'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => /volume\?muted=1/.test(since()), 3000);
-    click(rect('sysvol')); xdo('key Right'); await until(() => /volume\?set=/.test(since()), 3000);
-    ok('V3. System volume: Mute (volume?muted=1), then the slider (volume?set=N), at once, as osd31.js', /POST volume\?muted=1/.test(since()) && /POST volume\?set=\d+/.test(since()), since().slice(-300)) }
   { await scrollTo('rsall'); await pick('rsall', 3, 6); await until(() => /snd scheme Retro/.test(nst()), 3000);
     ok('V4. Use one style everywhere: Retro: "Retro for 18 of 18 categories. Press Apply to keep it." and the startup chime tried', /snd scheme Retro 18/.test(nst()) && /act sfx startup .* 3$/.test(notes(/^act sfx startup/).slice(-1)[0] || ''), notes(/scheme|sfx startup/)) }
   { await confirm('apply'); await until(() => SET().snd && SET().snd.startup, 4000); const s = SET().snd;
     ok('V5. Apply: snd saved as the page saves it (startup 68 % Retro boot, error Triple beep… p 2 by Retro: the scheme\'s Triple beep, click Typewriter)', s && s.startup.vol == 68 && s.startup.p == 3 && s.error.p == 2 && s.click.p == 2 && s.master.vol == 70 && s.logout.p == 1, s) }
   { await confirm('reset'); await until(() => SET().snd && SET().snd.startup.vol == 70, 4000); const s = SET().snd;
     ok('V6. Reset to defaults: every category on, its own volume, Classic (p 0), the master volume kept; saved at once', s.startup.vol == 70 && s.startup.p == 0 && s.click.vol == 40 && s.error.p == 0 && s.master.on === true && line('dirty') == '0', s) }
+  natStop();
+  natStart('vol', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'vol', 20000); await wait(1500);
+  { mark = c0(); await scrollTo('sysmute'); const r = rect('sysmute'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => /volume\?muted=1/.test(since()), 3000);
+    click(rect('sysvol')); xdo('key Right'); await until(() => /volume\?set=/.test(since()), 3000);
+    ok('V3. System volume: Mute (volume?muted=1), then the slider (volume?set=N), at once, as osd31.js', /POST volume\?muted=1/.test(since()) && /POST volume\?set=\d+/.test(since()), since().slice(-300)) }
   { mark = c0(); await scrollTo('card'); await pick('card', 1, 2); await until(() => /POST audio\?card=1/.test(since()), 3000);
     await scrollTo('mtsel'); await pick('mtsel', 1, 2); await until(() => /audio\/mic\?name=/.test(since()), 3000);
     await scrollTo('echo'); click(rect('echo')); await until(() => /sound\/echo\?on=1/.test(since()), 3000);
     ok('V7. Sound card 1 (audio?card=1), the headset microphone (audio/mic?name=…HiFi__Headset__source), echo cancelling on (sound/echo?on=1)', /POST audio\?card=1/.test(since()) && /POST audio\/mic\?name=alsa_input\.pci-0000_04_00\.6\.HiFi__Headset__source/.test(since()) && /POST sound\/echo\?on=1/.test(since()) && /Chosen: Headset Microphone \(for every app\)/.test(nst()), since()) }
   { await scrollTo('mix-system'); click(rect('mix-system')); xdo('key Home'); await until(() => /"system":0/.test(LS()['bd95mix:uAnnA1b2'] || ''), 3000);
     ok('V8. App volume: system at 0 %: bd95mix:ACCT {"system":0}, at once (mixSet)', LS()['bd95mix:uAnnA1b2'] == '{"system":0}', LS()['bd95mix:uAnnA1b2']) }
+  { await scrollTo('pslink-snd'); click(rect('pslink-snd')); await until(() => /act open personalize snd/.test(nst()), 3000);
+    ok('V9. Volume Controls\' link "The desktop’s sounds are in Personalize ›": Personalize asked for at its Sounds (the shell: open personalize snd); no sounds\' rows left here', /act open personalize snd/.test(nst()) && !rect('sndv-startup') && !rect('rsall'), lines('act').slice(-2)) }
   natStop();
   natStart('acc', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'acc', 20000); await wait(1500);
-  { await pick('csize', 3, 6); await scrollTo('rmotion'); click(rect('rmotion')); await scrollTo('slowk'); await pick('slowk', 2, 5); await until(() => line('dirty') == '1', 3000);
+  { await scrollTo('rmotion'); click(rect('rmotion')); await scrollTo('slowk'); await pick('slowk', 2, 5); await until(() => line('dirty') == '1', 3000);
     await confirm('apply'); await until(() => SET().slowk == 500, 4000); const s = SET();
-    ok('A1. Cursor size Large, Reduce motion, Slow keys 500 ms, Apply: csize 48, rmotion true, slowk 500 (bd95set:ACCT), "Settings applied."', s.csize === 48 && s.rmotion === true && s.slowk === 500 && /Settings applied/.test(line('foot')), s) }
+    ok('A1. Reduce motion, Slow keys 500 ms, Apply: rmotion true, slowk 500 (bd95set:ACCT), "Settings applied."; no pointer rows here (Personalize\'s)', s.rmotion === true && s.slowk === 500 && /Settings applied/.test(line('foot')) && !rect('csize'), s) }
   { mark = c0(); await scrollTo('atp'); click(rect('atp')); await until(() => /say\?/.test(since()), 3000); await scrollTo('tts-ja'); click(rect('tts-ja')); await until(() => (since().match(/say\?/g) || []).length > 1, 3000);
     const u8 = decodeURIComponent(since()); ok('A2. Speak a sample (say?lang=en-us&text=Hello!…), Japanese\'s ▶ (say?lang=ja, its sample in kana)', /POST say\?lang=en-us&text=Hello!/.test(u8) && /POST say\?lang=ja&text=こんにちは。これはおんせいよみあげのこえです。/.test(u8), u8.slice(-400)) }
   { await confirm('reset'); await until(() => SET().slowk === 0, 4000); const s = SET();
-    ok('A3. Reset to defaults: DEFS.acc kept at once (csize "system", rmotion false, slowk 0, lang "en"), "Defaults restored."', s.csize == 'system' && s.rmotion === false && s.slowk === 0 && s.lang == 'en' && /Defaults restored/.test(line('foot')), s) }
-  { const r = rect('mvgo'); await scrollTo('mvgo'); const m = rect('mvgo'); xdo(`mousemove ${m[0] + 160} ${m[1] + m[3] - 6} click 1`); await until(() => line('page') == 'mouse', 3000);
-    ok('A4. The link "Mouse and touchpad" opens that page', line('page') == 'mouse', nst().split('\n').filter(x => /^page|open mouse/.test(x))) }
+    ok('A3. Reset to defaults: Accessibility\'s DEFS.acc kept at once (rmotion false, slowk 0, lang "en"), "Defaults restored."; the pointer\'s kept (Personalize\'s)', s.rmotion === false && s.slowk === 0 && s.lang == 'en' && /Defaults restored/.test(line('foot')) && !('csize' in s), s) }
+  { await scrollTo('pslink-ptr'); click(rect('pslink-ptr')); await until(() => /act open personalize ptr/.test(nst()), 3000);
+    ok('A4. The link "The pointer’s size, colour, style and helpers are in Personalize ›" asks for Personalize at Pointer and touch', /act open personalize ptr/.test(nst()), lines('act').slice(-2)) }
+  natStop();
+  /* (1.6.4 Part 22: the pointer, Personalize › Pointer and touch, with its own Apply) */
+  natStart('ptr', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'ptr', 20000); await wait(1500);
+  { await scrollTo('csize'); await pick('csize', 3, 6); await until(() => line('dirty') == '1', 3000); await scrollTo('apply'); await confirm('apply'); await until(() => SET().csize === 48, 4000); const s = SET();
+    ok('A5. Personalize › Pointer and touch: Cursor size Large, Apply: csize 48 (bd95set:ACCT), the same key as Accessibility had; Accessibility\'s kept as they were', s.csize === 48 && s.slowk === 0 && line('dirty') == '0', s) }
+  { await scrollTo('csize'); await pick('csize', 4, 6); await until(() => line('dirty') == '1', 3000); await confirm('reset'); await until(() => SET().csize == 'system', 4000); const s = SET();
+    ok('A6. ...Reset to defaults: the pointer\'s ("system") and the mouse\'s (mhand right, mdbl 450) back, Accessibility\'s not touched, "Defaults restored."', s.csize == 'system' && s.mhand == 'right' && s.mdbl == 450 && s.slowk === 0 && /Defaults restored/.test(line('foot')), s) }
   natStop();
   natStart('mm', {RUDOLF_SET_NOSOUND: '1', RUDOLF_SET_RUFFLE: 'ok'}); await until(() => rect('body') && line('page') == 'mm', 20000); await wait(1500);
   { click(rect('inst-ruffle')); await until(() => line('dirty') == '1', 3000); await confirm('apply'); await until(() => /"ruffle":\{"inst":true/.test(LS().bd95mm || ''), 4000);
@@ -360,8 +395,8 @@ async function checkVolAccMm() {
 // ---- 1.6.3 Part 3, PR 4's known differences closed: Volume Controls' working copy heard at once (the window's _RUDOLF_PREV, read by the
 // native shell), the Output device's list (the sound server's outputs: a stand-in pactl), Accessibility's switches started when ticked
 // (Visual sound alerts' flash asked of the shell, the screen reader's words, live captions and voice control said unavailable at once)
-const xprev = () => {   /* (the Settings window's _RUDOLF_PREV, its whole settings object, or null) */
-  let ids = []; try { ids = sh('xdotool search --classname rudolf-settings || true').trim().split('\n').filter(Boolean) } catch (e) {}
+const xprev = () => {   /* (the Settings or Personalize window's _RUDOLF_PREV, its whole settings object, or null) */
+  let ids = []; try { ids = sh('xdotool search --classname rudolf-settings || true; xdotool search --classname rudolf-personalize || true').trim().split('\n').filter(Boolean) } catch (e) {}
   for (const id of ids) { try { const o = cp.execSync(`python3 -c "${XPROP_PY}" ${id}`, {env: env0()}).toString(); if (o) return JSON.parse(o) } catch (e) {} } return null };
 const XPROP_PY = "import ctypes,sys;X=ctypes.cdll.LoadLibrary('libX11.so.6');X.XOpenDisplay.restype=ctypes.c_void_p;X.XInternAtom.restype=ctypes.c_ulong;d=ctypes.c_void_p(X.XOpenDisplay(None));" +
   "a=X.XInternAtom(d,b'_RUDOLF_PREV',0);t,f,n,af,p=ctypes.c_ulong(),ctypes.c_int(),ctypes.c_ulong(),ctypes.c_ulong(),ctypes.c_void_p();" +
@@ -381,15 +416,16 @@ async function checkSoundGaps() {
   const fsh = cp.spawn('python3', [path.join(__dirname, 'fakeshell.py'), DSP, W, FL], {stdio: 'ignore'});
   try {
     await until(() => /ready/.test(FLG()), 5000);
-    natStart('vol', {RUDOLF_SET_NOSOUND: '1', PATH: bin + ':' + process.env.PATH}); await until(() => rect('body') && line('page') == 'vol', 20000); await wait(1500);
+    natStart('snd', {RUDOLF_SET_NOSOUND: '1', PATH: bin + ':' + process.env.PATH}); await until(() => rect('body') && line('page') == 'snd', 20000); await wait(1500);   /* (1.6.4 Part 22: Personalize › Sounds) */
     { await scrollTo('snd-click'); const r = rect('snd-click'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => { const p = xprev(); return p && p.snd && p.snd.click.on === false }, 4000); const p = xprev();
-      ok('SG1. Volume Controls: Button clicks unticked: the working copy given to the native shell at once (the window\'s _RUDOLF_PREV: the whole settings, snd.click off), nothing saved yet',
+      ok('SG1. Personalize › Sounds: Button clicks unticked: the working copy given to the native shell at once (the window\'s _RUDOLF_PREV: the whole settings, snd.click off), nothing saved yet',
         p && p.snd.click.on === false && p.snd.startup.on === true && p.dm == 'light' && !(SET().snd && SET().snd.click && SET().snd.click.on === false), [p && p.snd, SET().snd]) }
     { await confirm('revert'); await until(() => !xprev(), 4000);
       ok('SG2. ...Revert: the working copy is over (_RUDOLF_PREV deleted: the shell plays the saved sounds again)', !xprev() && /act preview end/.test(nst()), nst().split('\n').filter(x => /preview/.test(x))) }
     { await scrollTo('snd-click'); const r = rect('snd-click'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => xprev(), 4000); const had = !!xprev(); await until(() => line('dirty') == '1', 3000); await wait(2800);   /* (the footer's "Changes reverted." first: 2.5 s) */
       await confirm('apply'); await until(() => SET().snd && SET().snd.click.on === false, 4000); await until(() => !xprev(), 3000);
       ok('SG3. ...unticked again, then Apply: saved (snd.click.on false) and the working copy over (the shell reads the saved one)', had && (SET().snd || {}).click && SET().snd.click.on === false && !xprev(), [had, SET().snd, nst().split('\n').filter(x => /act|foot|dirty/.test(x)).slice(-12)]) }
+    natStop(); await wait(300); natStart('vol', {RUDOLF_SET_NOSOUND: '1', PATH: bin + ':' + process.env.PATH}); await until(() => rect('body') && line('page') == 'vol', 20000); await wait(1500);
     { await scrollTo('sink'); const n = /act sinks 2/.test(nst()); await pick('sink', 2, 3); await until(() => /^sink /m.test(FLG()), 3000);
       ok('SG4. Output device: System default and the sound server\'s two outputs (pactl list sinks: "Built-in Audio Analog Stereo", "USB Headset Analog Stereo"); the headset chosen: the shell asked to play the desktop\'s sounds there ("sink NAME")',
         n && /^sink alsa_output\.usb-Logitech_USB_Headset-00\.analog-stereo$/m.test(FLG()), [nst().split('\n').filter(x => /sinks/.test(x)), FLG()]) }
@@ -411,15 +447,16 @@ async function checkSoundGaps() {
    chosen is the shell's, the flash is drawn; closing Settings puts back the saved sounds */
 async function checkSoundShell() {
   const NAT = process.env.SET_NATIVE; if (!NAT) { console.log('SKIP SG9-SG12: no rudolf-native (SET_NATIVE)'); return }
-  ST.state(D, Object.assign({restore: false}, MODES.light), MORE); const apps = path.join(D, 'apps'); fs.mkdirSync(apps, {recursive: true}); try { fs.unlinkSync(path.join(apps, 'rudolf-settings')) } catch (e) {}
-  fs.symlinkSync(path.resolve(BIN), path.join(apps, 'rudolf-settings')); try { fs.unlinkSync(SF) } catch (e) {}
+  ST.state(D, Object.assign({restore: false}, MODES.light), MORE); const apps = path.join(D, 'apps'); fs.mkdirSync(apps, {recursive: true});
+  for (const n of ['rudolf-settings', 'rudolf-personalize']) { try { fs.unlinkSync(path.join(apps, n)) } catch (e) {} fs.symlinkSync(path.resolve(BIN), path.join(apps, n)) } try { fs.unlinkSync(SF) } catch (e) {}
   const NS = path.join(D, 'nstate'), nl = k => { try { return fs.readFileSync(NS, 'utf8').split('\n').filter(x => x.startsWith(k + ' ')) } catch (e) { return [] } };
   const snd = () => nl('snd')[0] || '', sv = () => snd().split(' ');
   const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 80; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
     xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(350) } await wait(300) };
   const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
     xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
-  const close = async () => { const id = sh('xdotool search --classname rudolf-settings || true').trim().split('\n').filter(Boolean); for (const w of id) { try { sh(`xdotool windowclose ${w}`) } catch (x) {} } await wait(1500) };
+  const wins = c => sh(`xdotool search --classname ${c} || true`).trim().split('\n').filter(Boolean);
+  const close = async () => { for (const c of ['rudolf-settings', 'rudolf-personalize']) for (const w of wins(c)) { try { sh(`xdotool windowclose ${w}`) } catch (x) {} } await wait(1500) };
   const open = async pg => { try { fs.unlinkSync(SF) } catch (x) {} xdo('key super+i'); await until(() => rect('body') && line('page'), 25000); await wait(1500);
     if (line('page') != pg) { click(rect('side-' + pg)); await until(() => line('page') == pg, 8000) } await wait(1200) };
   const e = Object.assign(env0(), {PATH: path.join(D, 'sndbin') + ':' + process.env.PATH, HOME: D, RUDOLF_NATIVE_STATE: NS, RUDOLF_NATIVE_APPS_DIR: apps, RUDOLF_SET_STATE: SF, RUDOLF_SET_NOSOUND: '1', LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'});
@@ -428,12 +465,15 @@ async function checkSoundShell() {
     await until(() => nl('signin').includes('signin 1'), 40000); await wait(1500); xdo(`type --delay 40 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return');
     await until(() => nl('user').includes('user Ann'), 30000); await wait(2500);
     await open('vol'); const s0 = sv();
-    { await scrollTo('snd-click'); const r = rect('snd-click'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => sv()[3] == '0' && /prevn=1/.test(snd()), 6000);
-      ok('SG9. The native shell: Button clicks unticked in Settings, not applied: the desktop\'s own sounds go without it at once (the shell\'s button clicks off, from _RUDOLF_PREV)', s0[3] == '1' && sv()[3] == '0', [s0.join(' '), snd(), line('page')]) }
     { await scrollTo('sink'); await pick('sink', 1, 3); await until(() => /sink=alsa_output\.pci-0000_00_1f\.3\.analog-stereo /.test(snd()), 5000);
-      ok('SG10. ...Output device "Built-in Audio Analog Stereo": the shell plays the desktop\'s sounds there (its sink, kept on the root for Settings)', /sink=alsa_output\.pci-0000_00_1f\.3\.analog-stereo /.test(snd()) && /alsa_output/.test(sh('xprop -root _RUDOLF_SINK || true')), snd()) }
+      ok('SG10. The native shell: Settings\' Output device "Built-in Audio Analog Stereo": the shell plays the desktop\'s sounds there (its sink, kept on the root for Settings)', /sink=alsa_output\.pci-0000_00_1f\.3\.analog-stereo /.test(snd()) && /alsa_output/.test(sh('xprop -root _RUDOLF_SINK || true')), snd()) }
+    /* (1.6.4 Part 22: the desktop's sounds are Personalize's: opened from Volume Controls' link, Settings then closed so only Personalize writes the state) */
+    { await scrollTo('pslink-snd'); click(rect('pslink-snd')); await until(() => wins('rudolf-personalize').length, 15000); for (const w of wins('rudolf-settings')) { try { sh(`xdotool windowclose ${w}`) } catch (x) {} }
+      await wait(1200); try { fs.unlinkSync(SF) } catch (x) {} await until(() => rect('body') && line('page') == 'snd', 15000); await wait(1200);
+      await scrollTo('snd-click'); const r = rect('snd-click'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => sv()[3] == '0' && /prevn=1/.test(snd()), 6000);
+      ok('SG9. ...Personalize opened from Volume Controls\' link at Sounds; Button clicks unticked, not applied: the desktop\'s own sounds go without it at once (the shell\'s button clicks off, from _RUDOLF_PREV)', s0[3] == '1' && sv()[3] == '0', [s0.join(' '), snd(), line('page')]) }
     { await close(); await until(() => sv()[3] == '1' && /prevn=0/.test(snd()), 8000);
-      ok('SG11. ...Settings closed without Apply: the saved sounds again (button clicks on); the output kept for the session', sv()[3] == '1' && /prevn=0/.test(snd()) && /sink=alsa_output/.test(snd()), snd()) }
+      ok('SG11. ...Personalize closed without Apply: the saved sounds again (button clicks on); the output kept for the session', sv()[3] == '1' && /prevn=0/.test(snd()) && /sink=alsa_output/.test(snd()), snd()) }
     { await open('acc'); await scrollTo('vc'); click(rect('vc')); await until(() => /vflash=1 vc=1 prevn=1/.test(snd()), 6000);
       ok('SG12. Accessibility\'s Visual sound alerts ticked: the shell flashes the screen with its caption at once, and takes vc from the working copy', /vflash=1 vc=1 prevn=1/.test(snd()), [snd(), line('page')]);
       await close() }
@@ -450,23 +490,31 @@ async function checkDisp() {
     xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
   const confirm = async b => { click(rect(b)); await until(() => rect('dialog'), 3000); xdo('key Return'); await wait(900) };
   cp.execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nImage.new("RGB", (3000, 1500), (200, 80, 40)).save(sys.argv[1])', path.join(D, 'wall.png')]);
-  natStart('disp', {RUDOLF_SET_NOSOUND: '1', RUDOLF_SET_PICK: path.join(D, 'wall.png')}); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
-  { click(rect('dyn-stag')); await until(() => line('dirty') == '1', 3000); await scrollTo('acsw'); const a = rect('acsw'); xdo(`mousemove ${Math.round(a[0] + 5 * 24.7 + 10)} ${Math.round(a[1] + 10)} click 1`); await wait(400);
-    await confirm('apply'); await until(() => SET().dyn == 'stag', 4000); const st = SET();
-    ok('D1. Moonlit Stag chosen and Green from the swatches, Apply: dyn "stag", accent "#16a34a" (bd95set:ACCT), as the page saves them', st.dyn == 'stag' && st.accent == '#16a34a', st) }
+  const go = async (k, e) => { natStop(); await wait(300); natStart(k, Object.assign({RUDOLF_SET_NOSOUND: '1'}, e || {})); await until(() => rect('body') && line('page') == k, 20000); await wait(1500) };
+  /* (1.6.4 Part 22: the background and the colours are Personalize's pages, each with its own Apply) */
+  await go('bg', {RUDOLF_SET_PICK: path.join(D, 'wall.png')});
+  { click(rect('dyn-stag')); await until(() => line('dirty') == '1', 3000); await confirm('apply'); await until(() => SET().dyn == 'stag', 4000); await go('colors');
+    await scrollTo('acsw'); const a = rect('acsw'); xdo(`mousemove ${Math.round(a[0] + 5 * 24.7 + 10)} ${Math.round(a[1] + 10)} click 1`); await wait(400);
+    await confirm('apply'); await until(() => SET().accent == '#16a34a', 4000); const st = SET();
+    ok('D1. Personalize: Moonlit Stag chosen (Background), Apply; Green from the swatches (Colours and theme), Apply: dyn "stag", accent "#16a34a" (bd95set:ACCT), as the page saves them', st.dyn == 'stag' && st.accent == '#16a34a', st) }
+  await go('bg', {RUDOLF_SET_PICK: path.join(D, 'wall.png')});
+  { mark = c0();
+    await scrollTo('wpc'); click(rect('wpc')); await until(() => /POST idbm\/put/.test(since()), 6000); await wait(500); await confirm('apply'); await until(() => SET().wpimg, 4000); const st = SET();
+    ok('D7. Picture, From this computer…: kept as the page keeps it (idbm/put of rudolfos/kv "wp:ID"), then Apply: wpimg ID, wpname "wall.png", dyn ""; bd95wpids:ACCT', /POST idbm\/put\?f=[0-9a-f]{16}/.test(since()) && st.wpimg && st.wpname == 'wall.png' && st.dyn === '' && (LS()['bd95wpids:uAnnA1b2'] || '').includes(st.wpimg), [st.wpimg, st.wpname, st.dyn, nst().split('\n').filter(x => /wpm|idbm|play|POST/.test(x)), since().slice(-300)]) }
+  await go('lock');
   { await scrollTo('lkck'); await pick('lkck', 1, 3); await until(() => (SYS().lk || {}).clock == 'small', 3000);
     ok('D2. Lock and sign-in screen\'s Clock: Small, kept at once for everyone (bd95sys.lk.clock), the rest of bd95sys kept', (SYS().lk || {}).clock == 'small' && SYS().lk.dim === 30, SYS()) }
+  await go('disp');
   { await scrollTo('ssmin'); await pick('ssmin', 0, 10); await until(() => SYS().ssmin === 1, 3000);
     ok('D3. Screen saver\'s Start after: 1 minute, kept at once (bd95sys.ssmin 1)', SYS().ssmin === 1, SYS()) }
   { await scrollTo('dtab'); await pick('dtab', 1, 3); await until(() => SET().tablet == 'on', 3000);
     ok('D4. Tablet mode On: kept at once (persistS: tablet "on"), not left to Apply', SET().tablet == 'on' && line('dirty') == '0', [SET().tablet, line('dirty')]) }
   { mark = c0(); await scrollTo('dres'); await pick('dres', 2, 5); await scrollTo('dsap'); click(rect('dsap')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => /POST screen\?/.test(since()), 4000);
     ok('D5. Resolution 1366×768, Apply, Change (confirmed): screen?res=1366x768&fps=60', /POST screen\?res=1366x768&fps=60/.test(since()), since()) }
-  { mark = c0();
-    await scrollTo('wpc'); click(rect('wpc')); await until(() => /POST idbm\/put/.test(since()), 6000); await wait(500); await confirm('apply'); await until(() => SET().wpimg, 4000); const st = SET();
-    ok('D7. Picture, From this computer…: kept as the page keeps it (idbm/put of rudolfos/kv "wp:ID"), then Apply: wpimg ID, wpname "wall.png", dyn ""; bd95wpids:ACCT', /POST idbm\/put\?f=[0-9a-f]{16}/.test(since()) && st.wpimg && st.wpname == 'wall.png' && st.dyn === '' && (LS()['bd95wpids:uAnnA1b2'] || '').includes(st.wpimg), [st.wpimg, st.wpname, st.dyn, nst().split('\n').filter(x => /wpm|idbm|play|POST/.test(x)), since().slice(-300)]) }
   { mark = c0(); await scrollTo('dgp'); await pick('dgp', 2, 4); await until(() => /POST display\?mode=full/.test(since()), 4000);
     ok('D6. Graphics card: Use it for games and the desktop (display?mode=full)', /POST display\?mode=full/.test(since()), since()) }
+  { const L = ['bg', 'lock', 'text', 'tb', 'title', 'colors', 'night', 'ssv'].filter(k => rect('pslink-' + k)); await scrollNat('pslink-tb'); click(rect('pslink-tb')); await until(() => /act open personalize tb/.test(nst()), 3000);
+    ok('D8. Display Properties\' links: a row for each section that moved (Background … The screen saver’s look), and "Taskbar is in Personalize ›" asks for Personalize at Taskbar', L.length == 8 && /act open personalize tb/.test(nst()) && !rect('dyn-stag') && !rect('lkck'), [L, lines('act').slice(-2)]) }
   natStop();
 }
 /* (1.6.3 Part 3, PR 5's known differences closed, native-settings-gaps): Display's previews drawn as the page draws them -- the icon style
@@ -482,8 +530,8 @@ const DG = [{icstyle: 'rudolf', twstyle: 'standard', twacm: 'normal'}, {icstyle:
    stage is empty again when the short sequence (open, minimize, restore, close, the start menu, its close) has run */
 async function checkDispTrpv() {
   MODES.trpv = MODES.light;
-  const {ctx, p} = await signin('trpv', 1);
-  await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
+  const {ctx, p} = await signin('trpv');
+  await pgOpen(p, 'colors');
   for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) }
   await p.evaluate(() => document.querySelector('.trpvrow').scrollIntoView({block: 'center'})); await p.clock.runFor(300); await wait(400); await p.mouse.move(5, 5);
   const box = await p.evaluate(() => { const r = document.getElementById('dtrpvc').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
@@ -497,7 +545,7 @@ async function checkDispTrpv() {
   await ctx.close(); delete MODES.trpv;
   const d2 = px(rest, end, box, box, path.join(OUT, 'trpv-page-end'));
   ok(`G1. the transitions' preview: Play draws into the stage on the page (up to ${most} of its 10,240 pixels inked while it runs), and it is empty again after ${(2.1).toFixed(1)} s (${d2.pct}% differ from the empty stage)`, most > 500 && d2.pct < 2, {box, most, at, left: d2.pct});
-  ST.state(D, MODES.light, MORE); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+  ST.state(D, MODES.light, MORE); natStart('colors'); await until(() => rect('body') && line('page') == 'colors', 20000); await wait(1500);
   try {
     const bd = rect('body');
     for (let k = 0; k < 120; k++) { const r = rect('dtrpvc'); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) }
@@ -517,10 +565,10 @@ async function checkDispTrpv() {
    same with each chosen; the preview at the speed chosen; saved as the page saves it; and, in the native shell, followed at once and kept
    when applied */
 async function checkTrspd() {
-  MODES.trspd = MODES.light; const {ctx, p} = await signin('trspd', 1); delete MODES.trspd; const P = {};
-  await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
+  MODES.trspd = MODES.light; const {ctx, p} = await signin('trspd'); delete MODES.trspd; const P = {};
+  await pgOpen(p, 'colors');
   for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) }
-  P.row = await p.evaluate(() => { const s = document.getElementById('dtrspd'), L = SSLIVE.disp.map(x => x[0]), i = L.indexOf('Transition speed'); return {near: L.slice(i - 2, i + 2), o: [...s.options].map(o => o.value), v: s.value} });
+  P.row = await p.evaluate(() => { const s = document.getElementById('dtrspd'), L = SSLIVE.colors.map(x => x[0]), i = L.indexOf('Transition speed'); return {near: L.slice(i - 2, i + 2), o: [...s.options].map(o => o.value), v: s.value} });
   await p.evaluate(() => document.querySelector('#dtrspd').scrollIntoView({block: 'center'})); await p.clock.runFor(300);
   for (const v of P.row.o) { await p.evaluate(v => { const s = document.getElementById('dtrspd'); s.value = v; s.dispatchEvent(new Event('change', {bubbles: true})) }, v); await p.clock.runFor(500); await wait(300); await p.mouse.move(5, 5);
     const f = path.join(OUT, `trspd-${v}.page.png`); await p.screenshot({path: f}); P[v] = {f, b: await p.evaluate(() => { const r = document.getElementById('dtrspd').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] })} }
@@ -529,9 +577,9 @@ async function checkTrspd() {
   const pick = async i => { click(rect('dtrspd')); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / 3;
     xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300); xdo('mousemove 5 5'); await wait(300) };
   const saved = () => JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95set:' + ST.ACCT] || '{}').trspd;
-  ST.state(D, MODES.light, MORE); natStart('disp', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+  ST.state(D, MODES.light, MORE); natStart('colors', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'colors', 20000); await wait(1500);
   try {
-    const L = lines('harv').filter(x => x.startsWith('disp|')).map(x => x.split('|')[1]), i = L.indexOf('Transition speed'), near = L.slice(i - 2, i + 2);
+    const L = lines('harv').filter(x => x.startsWith('colors|')).map(x => x.split('|')[1]), i = L.indexOf('Transition speed'), near = L.slice(i - 2, i + 2);
     ok('TS1. Transition speed: the row after Menu transitions and before Preview, as on the page, Fast chosen when nothing was', i > 1 && JSON.stringify(near) == JSON.stringify(P.row.near) && near.join() == 'Window transitions,Menu transitions,Transition speed,Preview' && line('sel dtrspd') == 'fast' && P.row.v == 'fast', {near, page: P.row, sel: line('sel dtrspd')});
     await scrollTo('dtrspd'); const got = [], pct = [];
     const play = async () => { await scrollTo('dtrpvc'); const r = rect('dtrpvc'), shot = n => { const f = path.join(OUT, `trspd-${n}.nat.png`); sh(`import -window root ${f}`); return f }; xdo('mousemove 5 5'); await wait(200); const a = shot('rest'), t = Date.now(); click(rect('dtrpv')); await wait(Math.max(0, 2430 - (Date.now() - t))); const b = shot('mid'); await wait(1500); const c = shot('end');
@@ -544,31 +592,34 @@ async function checkTrspd() {
   } finally { natStop(); await wait(300) }
   /* in the native shell */
   const NAT = process.env.SET_NATIVE; if (!NAT) { console.log('SKIP TS5-TS6: no rudolf-native (SET_NATIVE)'); return }
-  ST.state(D, Object.assign({restore: false}, MODES.light), MORE); const apps = path.join(D, 'apps'); fs.mkdirSync(apps, {recursive: true}); try { fs.unlinkSync(path.join(apps, 'rudolf-settings')) } catch (e) {} fs.symlinkSync(path.resolve(BIN), path.join(apps, 'rudolf-settings')); try { fs.unlinkSync(SF) } catch (e) {}
+  ST.state(D, Object.assign({restore: false}, MODES.light), MORE); const apps = path.join(D, 'apps'); fs.mkdirSync(apps, {recursive: true}); for (const n of ['rudolf-settings', 'rudolf-personalize']) { try { fs.unlinkSync(path.join(apps, n)) } catch (e) {} fs.symlinkSync(path.resolve(BIN), path.join(apps, n)) } try { fs.unlinkSync(SF) } catch (e) {}
   const NS = path.join(D, 'nstate'), nl = k => { try { return fs.readFileSync(NS, 'utf8').split('\n').filter(x => x.startsWith(k + ' ')) } catch (e) { return [] } }, ms = () => (nl('lpms')[0] || '').split(' ').slice(1, 3).join(' ');
   const e = Object.assign(env0(), {HOME: D, RUDOLF_NATIVE_STATE: NS, RUDOLF_NATIVE_APPS_DIR: apps, RUDOLF_SET_STATE: SF, RUDOLF_SET_NOSOUND: '1', LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'});
   const lg = fs.openSync(path.join(OUT, 'native-shell-trspd.log'), 'w'), sp = cp.spawn(NAT, ['--size=1280x800', '--draw=soft', '--base=' + BASE], {env: e, stdio: ['ignore', lg, lg], cwd: D});
-  const open = async () => { try { fs.unlinkSync(SF) } catch (x) {} xdo('key super+i'); await until(() => rect('body') && line('page'), 25000); await wait(1500); if (line('page') != 'disp') { click(rect('side-disp')); await until(() => line('page') == 'disp', 8000) } await wait(1200); await scrollTo('dtrspd') };
-  const close = async () => { for (const w of sh('xdotool search --classname rudolf-settings || true').trim().split('\n').filter(Boolean)) { try { sh(`xdotool windowclose ${w}`) } catch (x) {} } await wait(1500) };
+  /* (1.6.4 Part 22: Personalize opened as a person would from Settings: Super+I, Display Properties, its link "Colours and theme are in
+     Personalize ›"; the shell starts rudolf-personalize at Colours and theme; Settings then closed, so only Personalize writes the state) */
+  const wins = c => sh(`xdotool search --classname ${c} || true`).trim().split('\n').filter(Boolean);
+  const close = async () => { for (const c of ['rudolf-settings', 'rudolf-personalize']) for (const w of wins(c)) { try { sh(`xdotool windowclose ${w}`) } catch (x) {} } await wait(1500) };
+  const open = async () => { try { fs.unlinkSync(SF) } catch (x) {} xdo('key super+i'); await until(() => rect('body') && line('page'), 25000); await wait(1500); if (line('page') != 'disp') { click(rect('side-disp')); await until(() => line('page') == 'disp', 8000) } await wait(1200);
+    await scrollTo('pslink-colors'); click(rect('pslink-colors')); await until(() => wins('rudolf-personalize').length, 15000); for (const w of wins('rudolf-settings')) { try { sh(`xdotool windowclose ${w}`) } catch (x) {} }
+    await wait(1200); try { fs.unlinkSync(SF) } catch (x) {} await until(() => rect('body') && line('page') == 'colors', 15000); await wait(1200); await scrollTo('dtrspd') };
   try {
     await until(() => nl('signin').includes('signin 1'), 40000); await wait(1500); xdo(`type --delay 40 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return'); await until(() => nl('user').includes('user Ann'), 30000); await wait(2500);
     const a = ms(); await open(); await pick(2); await until(() => /^slow/.test(ms()), 5000); const b = ms(); await close(); await until(() => /^fast/.test(ms()), 8000); const c = ms();
-    ok('TS5. The native shell: Slow chosen, not applied: its transitions take it at once (c2c 369 ms); Settings closed without Apply: Fast again', a == 'fast c2c=240.000' && b == 'slow c2c=369.231' && c == a, [a, b, c]);
+    ok('TS5. The native shell: Personalize opened from Settings\' link; Slow chosen, not applied: its transitions take it at once (c2c 369 ms); Personalize closed without Apply: Fast again', a == 'fast c2c=240.000' && b == 'slow c2c=369.231' && c == a, [a, b, c]);
     await open(); await pick(1); click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => saved() == 'normal', 5000); await close(); await wait(6000);
-    ok('TS6. ...Normal applied: kept when Settings has closed (c2c 282 ms)', ms() == 'normal c2c=282.353' && saved() == 'normal', [ms(), saved()]);
+    ok('TS6. ...Normal applied: kept when Personalize has closed (c2c 282 ms)', ms() == 'normal c2c=282.353' && saved() == 'normal', [ms(), saved()]);
   } finally { sp.kill(); await wait(500) }
 }
 async function checkDispPrev() {
   for (let i = 0; i < DG.length; i++) { const set = Object.assign({}, DG[i].dm == 'dark' ? MODES.dark : MODES.light, DG[i]), nm = `G${i + 1}`; if (process.env.SET_DG && !process.env.SET_DG.split(',').includes(String(i + 1))) continue;
-    MODES[nm] = set; const {ctx, p} = await signin(nm, 1); const P = {};
-    await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
-    for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5);
-    for (const n of ['twprev', 'icprev']) { await p.evaluate(n => SW.body.querySelector('.' + n).scrollIntoView({block: 'center'}), n); await p.clock.runFor(300); await wait(400);
-      const f = path.join(OUT, `dg-${nm}-${n}.page.png`); await p.screenshot({path: f}); P[n] = {f, b: await p.evaluate(n => { const r = SW.body.querySelector('.' + n).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }, n)} }
+    MODES[nm] = set; const {ctx, p} = await signin(nm); const P = {}, PG = {twprev: 'title', icprev: 'text'};   /* (1.6.4 Part 22: Personalize's Title bars and Text and icons) */
+    for (const n of ['twprev', 'icprev']) { await pgOpen(p, PG[n]); for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5);
+      await p.evaluate(n => __W.body.querySelector('.' + n).scrollIntoView({block: 'center'}), n); await p.clock.runFor(300); await wait(400);
+      const f = path.join(OUT, `dg-${nm}-${n}.page.png`); await p.screenshot({path: f}); P[n] = {f, b: await p.evaluate(n => { const r = __W.body.querySelector('.' + n).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }, n)} }
     await ctx.close(); delete MODES[nm];
-    ST.state(D, set, MORE); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
     try {
-      for (const n of ['twprev', 'icprev']) { const bd = rect('body'); for (let k = 0; k < 120; k++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) }
+      for (const n of ['twprev', 'icprev']) { natStop(); await wait(300); ST.state(D, set, MORE); natStart(PG[n]); await until(() => rect('body') && line('page') == PG[n], 20000); await wait(1500); const bd = rect('body'); for (let k = 0; k < 120; k++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) }
         xdo('mousemove 5 5'); await wait(600); const f = path.join(OUT, `dg-${nm}-${n}.nat.png`); sh(`import -window root ${f}`);
         const d = px(P[n].f, f, P[n].b, rect(n), path.join(OUT, `dg-${nm}-${n}`));
         ok(`${nm}. ${n == 'twprev' ? `Title bars' preview, ${set.twstyle} in ${set.twacm}` : `Icon style preview's eight icons, ${set.icstyle}`}${set.icdyn ? ' (matched to the wallpaper' + (set.dyn ? ', ' + set.dyn : '') + ')' : ''}${set.dm == 'dark' ? ', dark' : ''}: ${d.pct}% of its pixels differ from the page's`, d.pct < LIMIT, {page: P[n].b, native: rect(n), box: d.box}) }
@@ -578,10 +629,10 @@ async function checkDispPrev() {
 /* (the same, for what covers the whole screen: the page's Settings opened at Display in the state SET (and MORE's storage), F(p) done on it,
    the whole screen taken) */
 const sysBase = () => { try { return JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.base.json'))).data.bd95sys || '{}') } catch (e) { return {} } };
-async function pageDisp(set, more, F, f) {
-  const keep = Object.assign({}, MORE); Object.assign(MORE, more || {}); MODES._dg = set; const {ctx, p} = await signin('_dg', 1); delete MODES._dg;
+async function pageDisp(set, more, F, f, k) {
+  const keep = Object.assign({}, MORE); Object.assign(MORE, more || {}); MODES._dg = set; const {ctx, p} = await signin('_dg'); delete MODES._dg;
   try {
-    await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
+    await pgOpen(p, k || 'disp');
     for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5); const r = await F(p); await wait(300); if (f) await p.screenshot({path: f}); return r;
   } finally { await ctx.close(); for (const k in MORE) delete MORE[k]; Object.assign(MORE, keep) }
 }
@@ -600,8 +651,8 @@ async function checkLockPrev() {
     pic = 'data:image/jpeg;base64,' + fs.readFileSync(f).toString('base64') }
   for (let i = 0; i < LKG.length; i++) { const G = LKG[i], nm = `L${i + 1}`, set = Object.assign({}, G.set.dm == 'dark' ? MODES.dark : MODES.light, G.set), more = {bd95sys: Object.assign(sysBase(), {lk: Object.assign({color: '#1e3a8a'}, G.lk)})};
     if (G.pic) more.bd95lkpic = pic;
-    const fp = path.join(OUT, `lk-${nm}.page.png`); await pageDisp(set, more, async p => { await p.evaluate(() => SW.body.querySelector('.lkprev').click()); await p.clock.runFor(400) }, fp);
-    ST.state(D, set, Object.assign({}, MORE, more)); natStart('disp', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+    const fp = path.join(OUT, `lk-${nm}.page.png`); await pageDisp(set, more, async p => { await p.evaluate(() => __W.body.querySelector('.lkprev').click()); await p.clock.runFor(400) }, fp, 'lock');
+    ST.state(D, set, Object.assign({}, MORE, more)); natStart('lock', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'lock', 20000); await wait(1500);
     try {
       await scrollNat('lkprev'); click(rect('lkprev')); await until(() => /lock preview \d+x\d+/.test(acts()), 4000); xdo('mousemove 1275 795'); await wait(1200); const fn = path.join(OUT, `lk-${nm}.nat.png`); sh(`import -window root ${fn}`);
       const d = px(fp, fn, [0, 0, 1280, 800], [0, 0, 1280, 800], path.join(OUT, `lk-${nm}`));
@@ -617,8 +668,8 @@ async function checkLockPrev() {
    the page's), and the pointer moving ends it */
 async function checkSaver() {
   const set = MODES.light, mean = f => JSON.parse(cp.execFileSync('python3', ['-c', 'import sys, json\nfrom PIL import Image, ImageStat\nprint(json.dumps(ImageStat.Stat(Image.open(sys.argv[1]).convert("RGB")).mean))', f]).toString());
-  const fp = path.join(OUT, 'ss-bubbles.page.png'); await pageDisp(set, {}, async p => { await p.evaluate(() => { const s = SW.body.querySelector('#ssst'); s.value = 'bubbles'; s.dispatchEvent(new Event('change')); SW.body.querySelector('.ssprev').click() }); for (let k = 0; k < 4; k++) { await p.clock.runFor(250); await wait(100) } }, fp);
-  ST.state(D, set, MORE); natStart('disp', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+  const fp = path.join(OUT, 'ss-bubbles.page.png'); await pageDisp(set, {}, async p => { await p.evaluate(() => { const s = __W.body.querySelector('#ssst'); s.value = 'bubbles'; s.dispatchEvent(new Event('change')); __W.body.querySelector('.ssprev').click() }); for (let k = 0; k < 4; k++) { await p.clock.runFor(250); await wait(100) } }, fp, 'ssv');
+  ST.state(D, set, MORE); natStart('ssv', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'ssv', 20000); await wait(1500);
   try {
     await scrollNat('sspc'); const r = rect('sspc'), a = path.join(OUT, 'ss-a.nat.png'), b = path.join(OUT, 'ss-b.nat.png'); sh(`import -window root -crop ${r[2]}x${r[3]}+${r[0]}+${r[1]} ${a}`); await wait(600); sh(`import -window root -crop ${r[2]}x${r[3]}+${r[0]}+${r[1]} ${b}`);
     const d = px(a, b, [0, 0, r[2], r[3]], [0, 0, r[2], r[3]], path.join(OUT, 'ss-move'));
@@ -641,8 +692,8 @@ async function checkMonitors() {
   const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark);
   fs.writeFileSync(fm, JSON.stringify(MON3));
   try {
-    const fp = path.join(OUT, 'mon-M1.page.png'); const pb = await pageDisp(set, {}, async p => { await p.evaluate(() => SW.body.querySelector('#dmons').scrollIntoView({block: 'center'})); await p.clock.runFor(300); await wait(400);
-      return p.evaluate(() => { const r = SW.body.querySelector('#dmons').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }) }, fp);
+    const fp = path.join(OUT, 'mon-M1.page.png'); const pb = await pageDisp(set, {}, async p => { await p.evaluate(() => __W.body.querySelector('#dmons').scrollIntoView({block: 'center'})); await p.clock.runFor(300); await wait(400);
+      return p.evaluate(() => { const r = __W.body.querySelector('#dmons').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }) }, fp);
     ST.state(D, set, MORE); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
     try {
       await scrollNat('dmonsave'); await scrollNat('dmons'); await wait(300); const fn = path.join(OUT, 'mon-M1.nat.png'); sh(`import -window root ${fn}`); const a = rect('dmons');
@@ -668,12 +719,12 @@ async function checkPick() {
   cp.execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nImage.new("RGB", (64, 36), (234, 88, 12)).save(sys.argv[1])\nImage.new("RGB", (8, 8)).save(sys.argv[2])', path.join(H, 'Pictures/sunset.png'), path.join(H, 'Pictures/.hidden.png')]);
   const pick = () => lines('act').filter(x => /^pick /.test(x)).pop() || '';
   try {
-    { ST.state(D, MODES.light, MORE); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+    { ST.state(D, MODES.light, MORE); natStart('bg'); await until(() => rect('body') && line('page') == 'bg', 20000); await wait(1500);
       try { await scrollNat('wpf'); click(rect('wpf')); const said = await until(() => /wpm Your files are in the desktop's own storage/.test(acts()), 3000);
         ok('P1. Choose from my files…, an account whose files are in the page\'s own storage: told so (only the desktop opens it), no window', said && !rect('pklist'), lines('act').slice(-2)) } finally { natStop(); await wait(300) } }
     fs.writeFileSync(path.join(D, 'diskhome'), '1');
     const base = JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data.bd95user), user = Object.assign({}, base, {accts: base.accts.map(a => a.id == 'uAnnA1b2' ? Object.assign({}, a, {disk: 1}) : a)});
-    ST.state(D, MODES.light, Object.assign({}, MORE, {bd95user: user})); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+    ST.state(D, MODES.light, Object.assign({}, MORE, {bd95user: user})); natStart('bg'); await until(() => rect('body') && line('page') == 'bg', 20000); await wait(1500);
     try {
       await scrollNat('wpf'); click(rect('wpf')); await until(() => rect('pklist') && /^pick /.test(pick()), 4000); await wait(500); const p0 = pick();
       click(rect('pkup')); await until(() => /^pick C:\\USERS\\ANN rows/.test(pick()), 3000); const p1 = pick();
@@ -1258,14 +1309,13 @@ if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {sta
     if (!only(mode) && !(ONLY || '').split(',').some(x => PAGES.includes(x))) continue;
     if (ONLY && !only(mode) && !['light', 'dark'].includes(mode)) continue;
     const pages = PAGES.filter(k => only(mode) || only(k));
-    const now = pages.filter(k => !BEFORE.includes(k)), old = pages.filter(k => BEFORE.includes(k));
-    const P = Object.assign({}, now.length ? await pageShots(mode, now) : {}, old.length ? await pageShots(mode, old, 1) : {}), N = await natShots(mode, pages);
-    for (const set of [now, old]) { if (!set.length) continue; const {ctx, p} = await signin(mode, set === old); for (const k of set) { if (!N[k + '-mid']) continue;
-        await p.evaluate(k => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings(k); SW.el.style.left = '120px'; SW.el.style.top = '60px' }, k);
+    const P = await pageShots(mode, pages), N = await natShots(mode, pages);
+    { const {ctx, p} = await signin(mode); for (const k of pages) { if (!N[k + '-mid']) continue;
+        await pgOpen(p, k);
         for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5);
         for (const at of ['mid'].concat(MIDS[k] || [])) { if (!N[k + '-' + at]) continue;
-          await p.evaluate(y => { SW.body.querySelector('.sc').scrollTop = y }, N[k + '-' + at].y); await wait(400);
-          const b = await p.evaluate(() => { const r = SW.body.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
+          await p.evaluate(y => { __W.body.querySelector('.sc').scrollTop = y }, N[k + '-' + at].y); await wait(400);
+          const b = await p.evaluate(() => { const r = __W.body.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
           const f = path.join(OUT, `${mode}-${k}-${at}.page.png`); await p.screenshot({path: f}); P[k + '-' + at] = {f, b} } } await ctx.close() }
     for (const k of pages) for (const at of ['top', 'mid'].concat(MIDS[k] || [], ['end'])) { const key = k + '-' + at;
       if (!P[key] || !N[key] || !N[key].b) { ok(`${mode} ${key}: drawn by both`, false); continue }

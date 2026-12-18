@@ -6204,8 +6204,9 @@ static void win_op(const char *id, const char *what)
    property _RUDOLF_ASK (one line): "wins" (Task Manager's Apps: the windows as the page's Task Manager is given them, written back
    into the window's property _RUDOLF_WINS), "winop FRAME focus|end" (Switch to, End task), "open APP" (an app opened as the start
    menu opens it); nothing else, and only from a native app's window. */
-static const char *const NATIVE_APPS[] = { "taskmgr", "settings", NULL };   /* (1.6.3 Part 3: the switch: the native desktop opens
-   rudolf-settings, at the page asked for, from every place that opens Settings) */
+static const char *const NATIVE_APPS[] = { "taskmgr", "settings", "personalize", NULL };   /* (1.6.3 Part 3: the switch: the native desktop opens
+   rudolf-settings, at the page asked for, from every place that opens Settings; 1.6.4 Part 22: Personalize, rudolf-personalize, the same program
+   by another name, which makes it Personalize) */
 static Atom A_RASK, A_RWINS;
 static void native_atoms(void) { if (!A_RASK) { A_RASK = XInternAtom(DPY, "_RUDOLF_ASK", False); A_RWINS = XInternAtom(DPY, "_RUDOLF_WINS", False); } }
 static int native_has(const char *k, char *bin, size_t n)
@@ -6229,7 +6230,7 @@ static int native_app_open(const char *k, const char *extra)
 	char bin[300]; if (!native_has(k, bin, sizeof bin)) return 0;
 	Client *c = native_find(k);
 	char page[20] = "";   /* (1.6.3 Part 3: the page asked for (&page=usr, &page=disp...): rudolf-settings' own argument) */
-	if (!strcmp(k, "settings") && extra) { const char *q = strstr(extra, "page="), *v = q ? q + 5 : NULL; size_t n = v ? strspn(v, "abcdefghijklmnopqrstuvwxyz0123456789") : 0; if (n > 0 && n < sizeof page) { memcpy(page, v, n); page[n] = 0; } }
+	if ((!strcmp(k, "settings") || !strcmp(k, "personalize")) && extra) { const char *q = strstr(extra, "page="), *v = q ? q + 5 : NULL; size_t n = v ? strspn(v, "abcdefghijklmnopqrstuvwxyz0123456789") : 0; if (n > 0 && n < sizeof page) { memcpy(page, v, n); page[n] = 0; } }
 	/* (one window, as the page's; 1.6.3 PR 8: a page asked for is shown in it, as the page's settings(sec) does: written into the window's
 	   _RUDOLF_PAGE, which rudolf-settings reads and deletes) */
 	if (c) { if (page[0]) { Atom a = XInternAtom(DPY, "_RUDOLF_PAGE", False); XChangeProperty(DPY, c->w, a, A_UTF8, 8, PropModeReplace, (const unsigned char *)page, (int)strlen(page)); }
@@ -6284,8 +6285,10 @@ static int native_open_page(const char *q)
 		char *e = g_uri_escape_string(u, NULL, FALSE), *ex = g_strdup_printf("&url=%s", e); app_open_ex("browser", NULL, ex, 0); g_free(e); g_free(ex); return 1; }
 	/* (Settings › Devices' Open: "explorer-drive DEV", the drive rudolfd lists as DEV in File Explorer, as the page's devOpenDrive) */
 	if (!strncmp(q, "explorer-drive ", 15) && strlen(q + 15) > 0 && strlen(q + 15) < 16 && strspn(q + 15, "abcdefghijklmnopqrstuvwxyz0123456789") == strlen(q + 15)) { char ex[40]; snprintf(ex, sizeof ex, "&drive=%s", q + 15); app_open_ex("explorer", NULL, ex, 0); return 1; }
-	char k[KN], pg[40]; if (sscanf(q, "%31s %39s", k, pg) != 2 || strcmp(k, "help") || strspn(pg, "abcdefghijklmnopqrstuvwxyz0123456789-") != strlen(pg)) return 0;
-	char ex[64]; snprintf(ex, sizeof ex, "&page=%s", pg); app_open_ex("help", NULL, ex, 0); return 1;
+	char k[KN], pg[40]; if (sscanf(q, "%31s %39s", k, pg) != 2 || (strcmp(k, "help") && strcmp(k, "settings") && strcmp(k, "personalize")) || strspn(pg, "abcdefghijklmnopqrstuvwxyz0123456789-") != strlen(pg)) return 0;
+	/* (1.6.4 Part 22: Settings' links and search open Personalize at a page, "personalize PAGE"; Personalize's link back, "settings PAGE") */
+	if (!strcmp(k, "settings")) { if (strlen(pg) < 16 && !strchr(pg, '-')) tb_settings(pg); return 1; }
+	char ex[64]; snprintf(ex, sizeof ex, "&page=%s", pg); app_open_ex(k, NULL, ex, 0); return 1;
 }
 /* (1.6.3 Part 3: Settings › Volume Controls' ▶, a style chosen, a volume let go) "sfx K V P": the sound K at volume V (0-1, the page's
    master x the category's, from Settings' own working copy) in its style P, as the page's sfx() plays it on Standard */
@@ -6308,7 +6311,7 @@ static void native_sink(const char *n)
    the saved settings again, as when that window closes (wm_unmanage) */
 static void native_prev(Client *c, XPropertyEvent *p)
 {
-	static Atom A; if (!A) A = XInternAtom(DPY, "_RUDOLF_PREV", False); if (p->atom != A || strcmp(c->nk, "settings") || !USER_ID[0]) return;
+	static Atom A; if (!A) A = XInternAtom(DPY, "_RUDOLF_PREV", False); if (p->atom != A || (strcmp(c->nk, "settings") && strcmp(c->nk, "personalize")) || !USER_ID[0]) return;   /* (1.6.4 Part 22: Personalize's look shown before Apply too) */
 	if (p->state == PropertyDelete) { if (PREV_NW == c->w) prev_end(); return; }
 	Atom type; int fmt; unsigned long n = 0, after; unsigned char *d = NULL; char *sj = NULL;
 	if (XGetWindowProperty(DPY, c->w, A, 0, 1 << 18, False, AnyPropertyType, &type, &fmt, &n, &after, &d) == Success && d) { if (fmt == 8 && !after) sj = g_strndup((char *)d, n); XFree(d); }

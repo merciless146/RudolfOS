@@ -2,11 +2,12 @@ name: Settings kept (1.6.3)
 # The owner's ThinkPad, 2026-12-04: the native Settings, unable to read the account's settings, saved its one change over all of them
 # (the desktop back to its defaults, the time zone UTC); fifteen of the Linux apps' requests, held while the desktop's hidden page could
 # not start, opened fifteen Oracle windows at once. iso/qt/native/setkeep163_t.sh (rudolf-settings against a stand-in rudolfd, Apply
-# pressed for real), iso/qt/host/portalold163_t.sh (rudolfd's portal/poll). Nothing is published.
+# pressed for real; 1.6.4 Part 22: and Personalize's, the same program as rudolf-personalize), iso/qt/host/portalold163_t.sh (rudolfd's
+# portal/poll). Nothing is published.
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/apps/settings.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c', 'iso/qt/native/setkeep163_t.sh', 'iso/qt/host/portalold163_t.sh',
+    paths: ['iso/sys/apps/settings.c', 'iso/sys/apps/settings_disp.c', 'iso/sys/apps/mksettings.py', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c', 'iso/qt/native/setkeep163_t.sh', 'iso/qt/host/portalold163_t.sh',
       'iso/qt/host/fixtures/portalold.c', 'iso/sys/rudolfd-desktop.inc', 'iso/qt/host/lsyncget163_t.sh', 'iso/qt/host/fixtures/lsyncget.c',
       '.github/workflows/settings-keep-check.yml']
 permissions: {contents: read}

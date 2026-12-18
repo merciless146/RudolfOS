@@ -5,6 +5,8 @@
  * controls, buttons, dialogs and administrator's prompts, the values saved as the page saves them (its settings in the page's
  * storage, bd95set:ACCT, through rudolfd's copy: lsync) and the same rudolfd requests, drawn in the page's look.
  *   rudolf-settings [PAGE]          (PAGE: disp, vol, ... about: the page it opens on, as the page's settings(PAGE))
+ *   rudolf-personalize [PAGE]       (1.6.4, docs/plan-1.6.4.md Part 22: the same program by that name, a link to it, is Personalize: PAGE bg,
+ *                                    lock, ... ptr, as the page's personalize(PAGE); its own window, sidebar and search)
  * Built with librudolf-ui (iso/sys/ui/build.sh WORK OUT settings: settings.c, settings_PAGE.c, mksettings.py's header from the page).
  * Pages done so far (one pull request each group): System (Date, time and language; Desktop engine; Idle windows), About. Until every
  * page is done the native desktop keeps opening the web Settings (docs/plan-1.6.2.md Part 39: never a window half native, half web);
@@ -30,6 +32,10 @@
 #pragma GCC diagnostic pop
 
 RuiWin *SW; char ACCT[80], ME[64], ROLE[16];
+/* (1.6.4, docs/plan-1.6.4.md Part 22) Personalize: this program started as rudolf-personalize (a link to it), its own window with its own pages
+   (PAGES' last NPSPAGES, personalize64.js's PS_SEC), drawn and kept by the same rows' code as Settings' were: PG0 the first of this window's
+   pages in PAGES, NPG how many */
+int SET_PS; static int PG0, NPG = NSETPAGES;
 extern int SET_UNREAD;   /* (1.6.3: set_stored) */
 static const SetLook *L_(void) { return &LOOK[RUI.dark ? 1 : 0]; }
 #define LK (L_())
@@ -122,7 +128,8 @@ int set_store(const char *const *keys, const char *const *vals, int n)
 {
 	/* (persistS: the whole settings object, the keys changed, under bd95set and bd95set:ACCT, as one part of rudolfd's copy) */
 	GString *s = set_merged(keys, vals, n);
-	if (SET_UNREAD) { set_note("store refused: the settings could not be read"); g_string_free(s, TRUE); return 0; }   /* (never all of them replaced by a few) */
+	if (SET_UNREAD) { set_note("store refused: the settings could not be read"); g_string_free(s, TRUE); p_footer_note("");   /* (said in the footer whichever page's Apply it was: 1.6.4) */
+		return 0; }   /* (never all of them replaced by a few) */
 	GString *b = g_string_new("{\"part\":1,\"set\":{\"bd95set\":\""); jesc(b, s->str); g_string_append(b, "\"");
 	if (ACCT[0]) { g_string_append(b, ",\"bd95set:"); jesc(b, ACCT); g_string_append(b, "\":\""); jesc(b, s->str); g_string_append(b, "\""); }
 	g_string_append(b, "}}"); int c = rui_post("/api/lsync", b->str, NULL, 0); set_note("store %d %s", c, s->str); g_string_free(b, TRUE); g_string_free(s, TRUE); return c;
@@ -307,6 +314,57 @@ void p_custom_find(const char *t, int h4) { Item *i = ITEMS && ITEMS->len ? g_pt
 /* (1.6.3) more rows of the last custom block that Search in Settings finds (its labels inside: User Settings' parental controls) */
 void p_custom_more(const char *t) { Item *i = ITEMS && ITEMS->len ? g_ptr_array_index(ITEMS, ITEMS->len - 1) : NULL; if (!i || i->k != I_CUSTOM || !t) return; if (!i->more) i->more = g_ptr_array_new_with_free_func(g_free); g_ptr_array_add(i->more, g_strdup(rui_tr(t))); }
 void p_put(GtkWidget *w) { gtk_fixed_put(GTK_FIXED(FX), w, 0, 0); gtk_widget_show_all(w); }
+/* (1.6.4, docs/plan-1.6.4.md Part 22) Settings' links to what moved to Personalize (personalize64.js's psLinks): one box (.pslinks: 18 px above,
+   6 below, at most 560 px, a 1 px border of --bd with 8 px corners) of a row each, "<section> is in Personalize ›", a button (9 px 12 px, the
+   icon in 22 px, 10 px apart, the chevron at 16 px and 60 %), a line between them; a row opens Personalize at that page (the shell's
+   "open personalize PAGE"), as a click on the page's does */
+typedef struct { GtkWidget *box, *row[10]; const char *k[10], *ic[10]; char *t[10]; int n, hov; } PsLinks;
+static double psl_rh(void) { return 9 + fmax(lh_of(RUI.fs, 400), lh_of(16, 400)) + 9; }
+static gboolean psl_box_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	(void)d; double W = gtk_widget_get_allocated_width(w) / Z(), H = gtk_widget_get_allocated_height(w) / Z(); cairo_save(cr); cairo_scale(cr, Z(), Z());
+	rui_color(cr, "bd", 1); cairo_set_line_width(cr, 1); rrect(cr, .5, .5, W - 1, H - 1, 7.5); cairo_stroke(cr); cairo_restore(cr); return TRUE;
+}
+static gboolean psl_row_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	PsLinks *L = d; int i = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "psl-i")); double W = gtk_widget_get_allocated_width(w) / Z(), H = gtk_widget_get_allocated_height(w) / Z(), top = i ? 1 : 0, rh = H - top, ch = rh - 18;
+	cairo_save(cr); cairo_scale(cr, Z(), Z());
+	if (top) { rui_color(cr, "bd", 1); cairo_rectangle(cr, 0, 0, W, 1); cairo_fill(cr); }
+	if (L->hov == i) { setc(cr, LK->selhov, 1); cairo_rectangle(cr, 0, top, W, rh); cairo_fill(cr); }
+	if (gtk_widget_has_visible_focus(w)) { rui_color(cr, "ac", 1); double fw = LK->focus_w[0]; cairo_set_line_width(cr, fw); cairo_rectangle(cr, 2 + fw / 2, top + 2 + fw / 2, W - 4 - fw, rh - 4 - fw); cairo_stroke(cr); }
+	cairo_restore(cr);
+	double iw; text_lines(L->ic[i], RUI.fs, 400, 0, 0, &iw); fgc(cr, 1);
+	text_draw(cr, L->ic[i], 12 + (22 - iw) / 2, top + 9 + (ch - lh_of(RUI.fs, 400)) / 2, RUI.fs, 400, 0, 0, lh_of(RUI.fs, 400));
+	double gw; text_lines("›", 16, 400, 0, 0, &gw); double tw = W - 24 - 22 - 10 - 10 - gw;
+	text_draw(cr, L->t[i], 12 + 22 + 10, top + 9 + (ch - lh_of(RUI.fs, 400)) / 2, RUI.fs, 400, tw, 0, lh_of(RUI.fs, 400));
+	fgc(cr, .6); text_draw(cr, "›", W - 12 - gw, top + 9 + (ch - lh_of(16, 400)) / 2, 16, 400, 0, 0, lh_of(16, 400));
+	return TRUE;
+}
+static void psl_go(PsLinks *L, int i) { char a[48]; snprintf(a, sizeof a, "open personalize %s", L->k[i]); rui_shell(SW, a); set_note("%s", a); }
+static gboolean psl_press(GtkWidget *w, GdkEventButton *e, gpointer d) { if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; gtk_widget_grab_focus(w); psl_go(d, GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "psl-i"))); return TRUE; }
+static gboolean psl_key(GtkWidget *w, GdkEventKey *e, gpointer d) { if (e->keyval != GDK_KEY_Return && e->keyval != GDK_KEY_KP_Enter && e->keyval != GDK_KEY_space) return FALSE; psl_go(d, GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "psl-i"))); return TRUE; }
+static gboolean psl_cross(GtkWidget *w, GdkEventCrossing *e, gpointer d) { PsLinks *L = d; int i = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "psl-i")); L->hov = e->type == GDK_ENTER_NOTIFY ? i : L->hov == i ? -1 : L->hov; for (int k = 0; k < L->n; k++) gtk_widget_queue_draw(L->row[k]); return FALSE; }
+static double psl_lay(void *d, double x, double y, double w)
+{
+	PsLinks *L = d; double W = fmin(w, 562), rh = psl_rh(), yy = 1;
+	for (int i = 0; i < L->n; i++) { double h = rh + (i ? 1 : 0); p_place(L->row[i], x + 1, y + yy, W - 2, h); yy += h; }
+	p_place(L->box, x, y, W, yy + 1); return yy + 1;
+}
+static void psl_free(gpointer p) { PsLinks *L = p; for (int i = 0; i < L->n; i++) g_free(L->t[i]); g_free(L); }
+void p_pslinks(const char *const *keys, const char *const *names, int n)
+{
+	PsLinks *L = g_new0(PsLinks, 1); L->n = MIN(n, 10); L->hov = -1;
+	L->box = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(L->box), "psl", L, psl_free); g_signal_connect(L->box, "draw", G_CALLBACK(psl_box_draw), L); p_put(L->box);
+	for (int i = 0; i < L->n; i++) { int pi = -1; for (int k = 0; k < NPSPAGES; k++) if (!strcmp(PAGES[NSETPAGES + k].k, keys[i])) pi = NSETPAGES + k;
+		L->k[i] = keys[i]; L->ic[i] = pi >= 0 ? PAGES[pi].icon : ""; L->t[i] = g_strdup(rui_tr(names[i]));
+		GtkWidget *r = L->row[i] = gtk_drawing_area_new(); g_object_set_data(G_OBJECT(r), "psl-i", GINT_TO_POINTER(i)); gtk_widget_set_can_focus(r, TRUE); gtk_widget_set_name(r, L->t[i]);
+		gtk_widget_add_events(r, GDK_BUTTON_PRESS_MASK | GDK_KEY_PRESS_MASK | GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK);
+		g_signal_connect(r, "draw", G_CALLBACK(psl_row_draw), L); g_signal_connect(r, "button-press-event", G_CALLBACK(psl_press), L); g_signal_connect(r, "key-press-event", G_CALLBACK(psl_key), L);
+		g_signal_connect(r, "enter-notify-event", G_CALLBACK(psl_cross), L); g_signal_connect(r, "leave-notify-event", G_CALLBACK(psl_cross), L); p_put(r);
+		char nm[32]; snprintf(nm, sizeof nm, "pslink-%s", keys[i]); p_label_named(nm, r); }
+	p_custom(psl_lay, L, 18, 6);
+}
+
 /* (1.6.3 Part 15: Developer for a standard account, dev63.js's: every button, field, check box and list on the page
    insensitive: shown, never used) */
 static void insens_one(GtkWidget *w, gpointer d)
@@ -466,10 +524,11 @@ static gboolean fnote_end(gpointer d) { (void)d; FNOTE = 0; p_footer_update(); r
 void p_footer_noreset(void) { if (FOOTB[2]) { gtk_widget_destroy(FOOTB[2]); FOOTB[2] = NULL; } }   /* (1.6.3: secFooter's noReset) */
 void p_footer_box(void) { p_custom(fbox_lay, NULL, 0, 0); }
 void p_footer_here(void) { FOOT_FLOW = 1; p_custom(fhere_lay, NULL, LK->sfoot_m[0], 0); }
+static int FOOT_REFUSED;   /* (the refusal said stays said: the page's changes were not kept) */
 void p_footer_update(void)
 {
 	if (!FOOT || FNOTE) return; int d = FDIRTY && FDIRTY();
-	char t[120]; snprintf(t, sizeof t, d ? "● %s" : "%s", d ? rui_tr("Unapplied changes") : ""); gtk_label_set_text(GTK_LABEL(FOOTST), t);
+	char t[120]; snprintf(t, sizeof t, d ? "● %s" : "%s", d ? rui_tr("Unapplied changes") : ""); if (!FOOT_REFUSED) gtk_label_set_text(GTK_LABEL(FOOTST), t);
 	GtkStyleContext *sc = gtk_widget_get_style_context(FOOTST); gtk_style_context_remove_class(sc, "ok");
 	gtk_widget_set_sensitive(FOOTB[0], d); gtk_widget_set_sensitive(FOOTB[1], d);
 	GtkStyleContext *a = gtk_widget_get_style_context(FOOTB[0]); if (d) gtk_style_context_add_class(a, "pri"); else gtk_style_context_remove_class(a, "pri");
@@ -479,7 +538,7 @@ void p_footer_note(const char *t)
 {
 	if (!FOOT) return; char b[200];
 	if (SET_UNREAD) { snprintf(b, sizeof b, "%s", rui_tr("Your settings could not be read, so nothing was saved: close Settings and open it again."));   /* (1.6.3: set_store refused) */
-		gtk_label_set_text(GTK_LABEL(FOOTST), b); set_note("footer refused %s", t); return; }
+		gtk_label_set_text(GTK_LABEL(FOOTST), b); FOOT_REFUSED = 1; set_note("footer refused %s", t); return; }
 	snprintf(b, sizeof b, "✓ %s", rui_tr(t)); gtk_label_set_text(GTK_LABEL(FOOTST), b); gtk_style_context_add_class(gtk_widget_get_style_context(FOOTST), "ok");
 	if (FNOTE) g_source_remove(FNOTE); FNOTE = g_timeout_add(2500, fnote_end, NULL); set_note("footer %s", t);
 }
@@ -663,22 +722,25 @@ void s_date_set(GtkWidget *w, int y, int m, int d) { Dt *t = g_object_get_data(G
 
 /* ================================================================== the pages, the sidebar (.sn) */
 typedef void (*PageFn)(void);
-static const struct { const char *k; PageFn fn; } NATIVE_PAGES[] = { { "disp", page_disp }, { "bt", page_bt }, { "devs", page_devs }, { "apps", page_apps }, { "stor", page_stor }, { "priv", page_priv }, { "sec", page_sec }, { "health", page_health }, { "usr", page_usr }, { "notif", page_notif }, { "web", page_web }, { "net", page_net }, { "mob", page_mob }, { "remote", page_remote }, { "vol", page_vol }, { "mm", page_mm }, { "sys", page_sys }, { "kbd", page_kbd }, { "mouse", page_mouse }, { "acc", page_acc }, { "upd", page_upd }, { "dev", page_dev }, { "about", page_about } };
+static const struct { const char *k; PageFn fn; } NATIVE_PAGES[] = { { "disp", page_disp }, { "bt", page_bt }, { "devs", page_devs }, { "apps", page_apps }, { "stor", page_stor }, { "priv", page_priv }, { "sec", page_sec }, { "health", page_health }, { "usr", page_usr }, { "notif", page_notif }, { "web", page_web }, { "net", page_net }, { "mob", page_mob }, { "remote", page_remote }, { "vol", page_vol }, { "mm", page_mm }, { "sys", page_sys }, { "kbd", page_kbd }, { "mouse", page_mouse }, { "acc", page_acc }, { "upd", page_upd }, { "dev", page_dev }, { "about", page_about },
+	/* (1.6.4 Part 22: Personalize's) */ { "bg", page_ps_bg }, { "lock", page_ps_lock }, { "text", page_ps_text }, { "tb", page_ps_tb }, { "title", page_ps_title }, { "colors", page_ps_colors }, { "night", page_ps_night }, { "ssv", page_ps_ssv }, { "snd", page_snd }, { "ptr", page_ps_ptr } };
 static PageFn page_fn(const char *k) { for (guint i = 0; i < G_N_ELEMENTS(NATIVE_PAGES); i++) if (!strcmp(NATIVE_PAGES[i].k, k)) return NATIVE_PAGES[i].fn; return NULL; }
-static int page_i(const char *k) { for (int i = 0; i < NPAGES; i++) if (!strcmp(PAGES[i].k, k)) return i; return -1; }
+static int page_i(const char *k) { for (int i = 0; i < NPG; i++) if (!strcmp(PAGES[PG0 + i].k, k)) return i; return -1; }   /* (its place in this window's sidebar) */
+#define PGS (PAGES + PG0)
 static int SIDE_HOV = -1, SIDE_FOC = -1;
 static double side_w(void) { return LK->sn_pad[3] + LK->sn_flex[0] + LK->sn_pad[1] + LK->sn_bd_w[0]; }
 static double side_ih(void) { return LK->sni_pad[0] + lh_of(RUI.fs, 400) + LK->sni_pad[2]; }
-static double side_h(void) { return LK->sn_pad[0] + NPAGES * (side_ih() + LK->sni_mb[0]) + LK->sn_pad[2]; }
-static void side_size(void) { if (SIDE) gtk_widget_set_size_request(SIDE, R(side_w()), R(side_h())); }
-static char *side_text(int i) { return g_strdup_printf("%s  %s", PAGES[i].icon, rui_tr(PAGES[i].name)); }
+static double side_h(void) { return LK->sn_pad[0] + NPG * (side_ih() + LK->sni_mb[0]) + LK->sn_pad[2]; }
+static int VIEWH;   /* (1.6.4 Part 22: .sg's height: the sidebar (.sn, a flex item stretched) as tall as it at least, Personalize's ten pages being shorter) */
+static void side_size(void) { if (SIDE) gtk_widget_set_size_request(SIDE, R(side_w()), MAX(R(side_h()), VIEWH)); }
+static char *side_text(int i) { return g_strdup_printf("%s  %s", PGS[i].icon, rui_tr(PGS[i].name)); }
 static gboolean side_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	(void)d; double W = side_w(), H = gtk_widget_get_allocated_height(w) / Z(), ih = side_ih();
 	cairo_save(cr); cairo_scale(cr, Z(), Z()); setc(cr, LK->sn_bg, 1); cairo_paint(cr);
 	setc(cr, LK->sn_bd, 1); cairo_rectangle(cr, W - LK->sn_bd_w[0], 0, LK->sn_bd_w[0], H); cairo_fill(cr); cairo_restore(cr);
 	int cur = page_i(CUR);
-	for (int i = 0; i < NPAGES; i++) { double x = LK->sn_pad[3], y = LK->sn_pad[0] + i * (ih + LK->sni_mb[0]), iw = LK->sn_flex[0];
+	for (int i = 0; i < NPG; i++) { double x = LK->sn_pad[3], y = LK->sn_pad[0] + i * (ih + LK->sni_mb[0]), iw = LK->sn_flex[0];
 		cairo_save(cr); cairo_scale(cr, Z(), Z());
 		if (i == cur) { rui_color(cr, "ac", 1); rrect(cr, x, y, iw, ih, LK->sni_r[0]); cairo_fill(cr); }
 		else if (i == SIDE_HOV) { setc(cr, LK->selhov, 1); rrect(cr, x, y, iw, ih, LK->sni_r[0]); cairo_fill(cr); }
@@ -688,7 +750,7 @@ static gboolean side_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 		char *t = side_text(i); cairo_save(cr); cairo_rectangle(cr, R(x), R(y), R(iw), R(ih)); cairo_clip(cr); text_draw(cr, t, x + LK->sni_pad[3], y + LK->sni_pad[0], RUI.fs, 400, 0, 0, lh_of(RUI.fs, 400)); cairo_restore(cr); g_free(t); }
 	return TRUE;
 }
-static int side_at(double y) { y = y / Z() - LK->sn_pad[0]; if (y < 0) return -1; double ih = side_ih() + LK->sni_mb[0]; int i = (int)(y / ih); return i < NPAGES && y - i * ih < side_ih() ? i : -1; }
+static int side_at(double y) { y = y / Z() - LK->sn_pad[0]; if (y < 0) return -1; double ih = side_ih() + LK->sni_mb[0]; int i = (int)(y / ih); return i < NPG && y - i * ih < side_ih() ? i : -1; }
 static gboolean side_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)d; int i = side_at(e->y); if (i != SIDE_HOV) { SIDE_HOV = i; gtk_widget_queue_draw(w); } return FALSE; }
 static gboolean side_leave(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)e; (void)d; if (SIDE_HOV != -1) { SIDE_HOV = -1; gtk_widget_queue_draw(w); } return FALSE; }
 static void show_guarded(const char *k);
@@ -696,19 +758,19 @@ static gboolean side_go(gpointer d) { show_guarded(d); return G_SOURCE_REMOVE; }
 /* (1.6.3 Part 3, PR 8: Settings opened at a page while this window is open: the shell writes the page into _RUDOLF_PAGE and raises the
    window; the page shown as a click on it in the sidebar shows it (unapplied changes asked about first), as the page's settings(sec)
    does with SW.show(sec). Only a page's own name) */
-static void page_ask(const char *v, void *d) { (void)d; int i = page_i(v); set_note("page ask %s", v); if (i >= 0 && strcmp(CUR, PAGES[i].k)) g_idle_add(side_go, (gpointer)PAGES[i].k); }   /* (the page changed after the event: not while GTK still handles it) */
-static gboolean side_press(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; int i = side_at(e->y); if (i < 0) return TRUE; SIDE_FOC = i; gtk_widget_grab_focus(w); g_idle_add(side_go, (gpointer)PAGES[i].k); return TRUE; }
+static void page_ask(const char *v, void *d) { (void)d; int i = page_i(v); set_note("page ask %s", v); if (i >= 0 && strcmp(CUR, PGS[i].k)) g_idle_add(side_go, (gpointer)PGS[i].k); }   /* (the page changed after the event: not while GTK still handles it) */
+static gboolean side_press(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; int i = side_at(e->y); if (i < 0) return TRUE; SIDE_FOC = i; gtk_widget_grab_focus(w); g_idle_add(side_go, (gpointer)PGS[i].k); return TRUE; }
 static gboolean side_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 {
 	(void)d; int k = e->keyval; if (SIDE_FOC < 0) SIDE_FOC = MAX(0, page_i(CUR));
-	if (k == GDK_KEY_Return || k == GDK_KEY_KP_Enter || k == GDK_KEY_space) { g_idle_add(side_go, (gpointer)PAGES[SIDE_FOC].k); return TRUE; }
-	if (k == GDK_KEY_Down && SIDE_FOC < NPAGES - 1) { SIDE_FOC++; gtk_widget_queue_draw(w); set_state_soon(); return TRUE; }
+	if (k == GDK_KEY_Return || k == GDK_KEY_KP_Enter || k == GDK_KEY_space) { g_idle_add(side_go, (gpointer)PGS[SIDE_FOC].k); return TRUE; }
+	if (k == GDK_KEY_Down && SIDE_FOC < NPG - 1) { SIDE_FOC++; gtk_widget_queue_draw(w); set_state_soon(); return TRUE; }
 	if (k == GDK_KEY_Up && SIDE_FOC > 0) { SIDE_FOC--; gtk_widget_queue_draw(w); set_state_soon(); return TRUE; }
 	return k == GDK_KEY_Down || k == GDK_KEY_Up;
 }
 
 /* ================================================================== Search in Settings (setsearch59.js) */
-typedef struct { const char *k; char *t, *s, *p; const char *ic, *kw; int h, page; } SE;
+typedef struct { const char *k; char *t, *s, *p; const char *ic, *kw; int h, page, app; } SE;   /* (app: a page of Personalize, found from Settings) */
 typedef struct { char *t, *s; int h; } Harv;
 static GPtrArray *LIVE[64];   /* (SSLIVE: what each native page showed, harvested as it was shown) */
 /* the words of a text: lower case, without accents; split at what is not a-z or 0-9, the parts joined too ("wi-fi": wi, fi, wifi) */
@@ -727,21 +789,27 @@ static GPtrArray *wlist(const char *s) { GPtrArray *o = g_ptr_array_new_with_fre
 static int any_starts(GPtrArray *a, const char *w) { for (guint i = 0; i < a->len; i++) if (g_str_has_prefix(g_ptr_array_index(a, i), w)) return 1; return 0; }
 static void se_free(gpointer p) { SE *e = p; g_free(e->t); g_free(e->s); g_free(e->p); g_free(e); }
 static const char *tkeys(const SE *e) { for (guint i = 0; !e->h && i < G_N_ELEMENTS(TKEYS); i++) if (!strcmp(e->t, TKEYS[i][0])) return TKEYS[i][1]; return ""; }   /* (1.6.4: SS_TKEYS) */
+/* every page, section and setting that can be found, with its place (ssAll): this window's own; Settings also finds what is in Personalize
+   (1.6.4 Part 22: its app, which ss_open opens there), as the page's ssAll(SEC, 'Settings') */
+static void ss_add(GPtrArray *L, int from, int n, const char *app, int other)
+{
+	for (int i = from; i < from + n; i++) { const char *k = PAGES[i].k, *pg = PAGES[i].name; GPtrArray *lv = i - PG0 >= 0 && i - PG0 < NPG ? LIVE[i - PG0] : NULL;
+		SE *e = g_new0(SE, 1); e->k = k; e->t = g_strdup(pg); e->ic = PAGES[i].icon; e->p = g_strdup(app); e->kw = PAGES[i].kw; e->page = 1; e->app = other; g_ptr_array_add(L, e);
+		if (lv) { for (guint q = 0; q < lv->len; q++) { Harv *h = g_ptr_array_index(lv, q); if (!strcmp(h->t, pg)) continue;
+				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(h->t); x->s = g_strdup(h->s); x->h = h->h; x->kw = tkeys(x); x->app = other; x->p = g_strdup_printf("%s › %s%s%s", app, pg, h->s[0] && !h->h ? " › " : "", h->s[0] && !h->h ? h->s : ""); g_ptr_array_add(L, x); } }
+		else for (int q = 0; q < NSETIDX; q++) { if (SETIDX[q].p != i || !strcmp(SETIDX[q].t, pg)) continue;
+				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(SETIDX[q].t); x->s = g_strdup(SETIDX[q].s); x->h = SETIDX[q].h; x->kw = tkeys(x); x->app = other; x->p = g_strdup_printf("%s › %s%s%s", app, pg, x->s[0] && !x->h ? " › " : "", x->s[0] && !x->h ? x->s : ""); g_ptr_array_add(L, x); }
+	}
+}
 static GPtrArray *ss_all(void)
 {
 	GPtrArray *L = g_ptr_array_new_with_free_func(se_free);
-	for (int i = 0; i < NPAGES; i++) { const char *k = PAGES[i].k, *pg = PAGES[i].name;
-		SE *e = g_new0(SE, 1); e->k = k; e->t = g_strdup(pg); e->ic = PAGES[i].icon; e->p = g_strdup("Settings"); e->kw = PAGES[i].kw; e->page = 1; g_ptr_array_add(L, e);
-		if (LIVE[i]) { for (guint q = 0; q < LIVE[i]->len; q++) { Harv *h = g_ptr_array_index(LIVE[i], q); if (!strcmp(h->t, pg)) continue;
-				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(h->t); x->s = g_strdup(h->s); x->h = h->h; x->kw = tkeys(x); x->p = g_strdup_printf("Settings › %s%s%s", pg, h->s[0] && !h->h ? " › " : "", h->s[0] && !h->h ? h->s : ""); g_ptr_array_add(L, x); } }
-		else for (int q = 0; q < NSETIDX; q++) { if (SETIDX[q].p != i || !strcmp(SETIDX[q].t, pg)) continue;
-				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(SETIDX[q].t); x->s = g_strdup(SETIDX[q].s); x->h = SETIDX[q].h; x->kw = tkeys(x); x->p = g_strdup_printf("Settings › %s%s%s", pg, x->s[0] && !x->h ? " › " : "", x->s[0] && !x->h ? x->s : ""); g_ptr_array_add(L, x); }
-	}
+	ss_add(L, PG0, NPG, SET_PS ? "Personalize" : "Settings", 0); if (!SET_PS) ss_add(L, NSETPAGES, NPSPAGES, "Personalize", 1);
 	return L;
 }
 typedef struct { double sc; long len; int i; SE *e; } Scored;
 static long u16len(const char *s) { long n = 0; for (const char *p = s; *p; p = g_utf8_next_char(p)) n += g_utf8_get_char(p) > 0xffff ? 2 : 1; return n; }
-static int sc_cmp(const void *a, const void *b) { const Scored *x = a, *y = b; if (x->sc != y->sc) return x->sc < y->sc ? -1 : 1; if (x->len != y->len) return x->len < y->len ? -1 : 1; return x->i - y->i; }
+static int sc_cmp(const void *a, const void *b) { const Scored *x = a, *y = b; if (x->sc != y->sc) return x->sc < y->sc ? -1 : 1; if (x->e->app != y->e->app) return x->e->app - y->e->app; if (x->len != y->len) return x->len < y->len ? -1 : 1; return x->i - y->i; }
 static GPtrArray *ALL, *RES;   /* (RES: SE* of ALL) */
 static void ss_match(const char *q)
 {
@@ -947,7 +1015,7 @@ static void scroll_to(double y, double h)
 static void page_build(void);
 static void show_now(const char *k)
 {
-	if (!k || page_i(k) < 0) k = "disp";
+	if (!k || page_i(k) < 0) k = PGS[0].k;
 	snprintf(CUR, sizeof CUR, "%s", k); page_build(); if (SIDE) gtk_widget_queue_draw(SIDE); set_note("show %s", k);
 }
 void set_show(const char *k) { show_now(k); }
@@ -969,6 +1037,8 @@ static void show_guarded(const char *k)
 }
 static void ss_open(SE *e)
 {
+	/* (1.6.4 Part 22: what moved to Personalize opens there, its own window at that page, as the page's ssOpen on the native desktop) */
+	if (e->app) { char a[48]; snprintf(a, sizeof a, "open personalize %s", e->k); rui_shell(SW, a); set_note("%s", a); return; }
 	show_guarded(e->k); if (strcmp(CUR, e->k)) return;   /* (asked first: the page stays) */
 	lay_all(); if (e->page) { gtk_adjustment_set_value(fx_adj(), 0); return; }
 	char *sec = g_strdup(""); Item *hit = NULL; CItem *hc = NULL;
@@ -990,12 +1060,12 @@ static void ss_open(SE *e)
 }
 static void page_todo(void)
 {
-	int i = page_i(CUR); p_h3(PAGES[i].name);
+	int i = page_i(CUR); p_h3(PGS[i].name);
 	p_msg("This page is not in the native Settings yet (docs/plan-1.6.2.md Part 39): the native desktop opens the web Settings until every page is.", 1);
 }
 static void page_build(void)
 {
-	HIT = NULL; HITC = NULL; FOOT_FLOW = 0; if (FOOT) { gtk_widget_destroy(FOOT); FOOT = NULL; } FOOTST = NULL; memset(FOOTB, 0, sizeof FOOTB);   /* (its label and buttons went with it: never read again) */ FDIRTY = NULL; FACT = NULL; if (NAMED) g_hash_table_remove_all(NAMED);
+	HIT = NULL; HITC = NULL; FOOT_FLOW = 0; FOOT_REFUSED = 0; if (FOOT) { gtk_widget_destroy(FOOT); FOOT = NULL; } FOOTST = NULL; memset(FOOTB, 0, sizeof FOOTB);   /* (its label and buttons went with it: never read again) */ FDIRTY = NULL; FACT = NULL; if (NAMED) g_hash_table_remove_all(NAMED);
 	if (FX) { GList *c = gtk_container_get_children(GTK_CONTAINER(FX)); for (GList *l = c; l; l = l->next) gtk_widget_destroy(l->data); g_list_free(c); }
 	if (ITEMS) g_ptr_array_unref(ITEMS); ITEMS = g_ptr_array_new_with_free_func(item_free); NEXT_NOCOL = CUR_HO = MAX_HO = 0;
 	PageFn f = page_fn(CUR); if (f) f(); else page_todo();
@@ -1016,7 +1086,7 @@ static void outer_alloc(GtkWidget *w, GdkRectangle *a, gpointer d)
 {
 	(void)d; (void)w; static int lh = -1, lw = -1; int h = a->height, wd = a->width; if (h == lh && wd == lw) return; lh = h; lw = wd;
 	/* (.sc as tall as .sg's view: max-height 100%; the sidebar may be taller, and .sg scrolls it) */
-	gtk_widget_set_size_request(AREA, -1, h);
+	gtk_widget_set_size_request(AREA, -1, h); VIEWH = h; side_size();
 }
 static void restyle(void *d) { (void)d; own_css(); side_size(); if (SIDE) gtk_widget_queue_draw(SIDE); p_relayout(); if (DDA) gtk_widget_queue_draw(DDA); }
 static gboolean on_delete(GtkWidget *w, GdkEvent *e, gpointer d);
@@ -1041,9 +1111,9 @@ static void state_more(GString *s)
 	g_string_append_printf(s, "q %s\nres %d\nrcur %d\n", gtk_entry_get_text(GTK_ENTRY(SQ)), RES && dd_open() ? (int)RES->len : -1, RCUR);
 	if (RES && dd_open()) for (guint i = 0; i < RES->len; i++) { SE *e = g_ptr_array_index(RES, i); g_string_append_printf(s, "r %s|%s|%s\n", e->k, e->t, e->p); }
 	{ int ox, oy, x, y; gdk_window_get_origin(gtk_widget_get_window(SW->win), &ox, &oy); gtk_widget_translate_coordinates(SIDE, SW->win, 0, 0, &x, &y);
-	  for (int i = 0; i < NPAGES; i++) g_string_append_printf(s, "rect side-%s %d %d %d %d\n", PAGES[i].k, ox + x + R(LK->sn_pad[3]), oy + y + R(LK->sn_pad[0] + i * (side_ih() + LK->sni_mb[0])), R(LK->sn_flex[0]), R(side_ih()));
+	  for (int i = 0; i < NPG; i++) g_string_append_printf(s, "rect side-%s %d %d %d %d\n", PGS[i].k, ox + x + R(LK->sn_pad[3]), oy + y + R(LK->sn_pad[0] + i * (side_ih() + LK->sni_mb[0])), R(LK->sn_flex[0]), R(side_ih()));
 	  if (DDA && dd_open() && RES) { gtk_widget_translate_coordinates(DDA, SW->win, 0, 0, &x, &y); for (guint i = 0; i < RES->len && i < 12; i++) g_string_append_printf(s, "rect res%u %d %d %d %d\n", i, ox + x, oy + y + R(i * row_h()), gtk_widget_get_allocated_width(DDA), R(row_h())); } }
-	for (int i = 0; i < NPAGES; i++) if (LIVE[i]) for (guint q = 0; q < LIVE[i]->len; q++) { Harv *h = g_ptr_array_index(LIVE[i], q); g_string_append_printf(s, "harv %s|%s|%s|%d\n", PAGES[i].k, h->t, h->s, h->h); }
+	for (int i = 0; i < NPG; i++) if (LIVE[i]) for (guint q = 0; q < LIVE[i]->len; q++) { Harv *h = g_ptr_array_index(LIVE[i], q); g_string_append_printf(s, "harv %s|%s|%s|%d\n", PGS[i].k, h->t, h->s, h->h); }
 	if (HIT) g_string_append_printf(s, "hit %s\n", HIT->k == I_R2 ? HIT->cell->label : HIT->text);
 	if (ITEMS && FX && gtk_widget_get_mapped(FX)) { int ox, oy, x, y; gdk_window_get_origin(gtk_widget_get_window(SW->win), &ox, &oy); gtk_widget_translate_coordinates(FX, SW->win, 0, 0, &x, &y);
 		for (guint k = 0; k < ITEMS->len; k++) { Item *i = g_ptr_array_index(ITEMS, k); if (i->k == I_R2) g_string_append_printf(s, "row %s|%d %d %d %d\n", i->cell->label, ox + x + R(i->x), oy + y + R(i->cell->y), R(i->w), R(i->cell->h)); } }
@@ -1052,15 +1122,17 @@ static void state_more(GString *s)
 static gboolean state_tick(gpointer d) { (void)d; set_state_soon(); return G_SOURCE_CONTINUE; }
 int main(int argc, char **argv)
 {
-	const char *start = argc > 1 && argv[1][0] != '-' ? argv[1] : "disp";
-	rui_init(&argc, &argv, "settings");
+	{ const char *b = strrchr(argv[0], '/'); SET_PS = !strcmp(b ? b + 1 : argv[0], "rudolf-personalize"); }   /* (1.6.4 Part 22: Personalize) */
+	if (SET_PS) { PG0 = NSETPAGES; NPG = NPSPAGES; }
+	const char *start = argc > 1 && argv[1][0] != '-' ? argv[1] : PAGES[PG0].k;
+	rui_init(&argc, &argv, SET_PS ? "personalize" : "settings");
 	{ RuiJ *s = rui_get("/api/desktop/session"); snprintf(ACCT, sizeof ACCT, "%s", set_jstr(s, "id", "")); snprintf(ME, sizeof ME, "%s", set_jstr(s, "n", "")); snprintf(ROLE, sizeof ROLE, "%s", set_jstr(s, "r", "")); rui_jfree(s); }
 	own_css();
 	/* the page's window: 860 x 640 with its title bar (34 px): its body 860 x 606; the native frame adds the title bar and edge */
-	SW = rui_window("settings", "Settings", 860, 606);
+	SW = rui_window(SET_PS ? "personalize" : "settings", SET_PS ? "Personalize" : "Settings", 860, 606);
 	/* the search bar (.ssbar) */
 	SBAR = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0); gtk_style_context_add_class(gtk_widget_get_style_context(SBAR), "set-ssbar");
-	{ GtkWidget *ov = gtk_overlay_new(); SQ = gtk_entry_new(); gtk_style_context_add_class(gtk_widget_get_style_context(SQ), "set-ssq"); gtk_entry_set_placeholder_text(GTK_ENTRY(SQ), rui_tr("Search settings"));
+	{ GtkWidget *ov = gtk_overlay_new(); SQ = gtk_entry_new(); gtk_style_context_add_class(gtk_widget_get_style_context(SQ), "set-ssq"); gtk_entry_set_placeholder_text(GTK_ENTRY(SQ), rui_tr(SET_PS ? "Search Personalize" : "Search settings"));
 	  pango_context_set_round_glyph_positions(gtk_widget_get_pango_context(SQ), FALSE); gtk_widget_set_name(SQ, "search");
 	  gtk_container_add(GTK_CONTAINER(ov), SQ); g_signal_connect_after(SQ, "draw", G_CALLBACK(ssi_draw), NULL);   /* (the magnifier drawn over the field's own drawing: it takes no clicks) */
 	  gtk_box_pack_start(GTK_BOX(SBAR), ov, FALSE, FALSE, 0);
@@ -1089,7 +1161,7 @@ int main(int argc, char **argv)
 	gtk_container_add(GTK_CONTAINER(DD), DDS); gtk_overlay_add_overlay(GTK_OVERLAY(SW->overlay), DD); gtk_widget_set_no_show_all(DD, TRUE);
 	g_signal_connect(SW->win, "delete-event", G_CALLBACK(on_delete), NULL); g_signal_connect(SW->win, "key-press-event", G_CALLBACK(win_key), NULL);
 	rui_on_settings(restyle, NULL);
-	snprintf(CUR, sizeof CUR, "%s", page_i(start) >= 0 ? start : "disp");
+	snprintf(CUR, sizeof CUR, "%s", page_i(start) >= 0 ? start : PAGES[PG0].k);
 	gtk_widget_show_all(SW->win); gtk_window_set_focus(GTK_WINDOW(SW->win), NULL); rui_shell_prop(SW, "_RUDOLF_PAGE", page_ask, NULL);
 	page_build(); set_state_soon();
 	if (getenv("RUDOLF_SET_STATE")) g_timeout_add(400, state_tick, NULL);   /* (the tests: what shows written again often, a menu closed included) */
