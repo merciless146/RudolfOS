@@ -24,6 +24,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A Trash for every drive (Part 20, item 5).** Delete on a USB stick, a memory card, the Windows partition or the Games
+  folder now moves what you chose to that drive's own Trash (the one other Linux desktops use, so a Linux app's file manager
+  sees the same), and Undo or Ctrl+Z puts it back. The Trash window lists every drive's items beside C:'s own, each under its
+  drive's name with the folder it came from; Restore, Delete forever (Ctrl+A selects everything) and Empty Trash work for all
+  of them, and the desktop's Trash is full while any drive's is. A network share, a phone, a read-only or full drive and the
+  Guest account have no Trash: Delete there says it is final, with the reason, and asks once. The same in Chromium, Lite and
+  Native. Tests `trash164_t.js` 27/27, Lite 22/22, Native 22/22 (its picture 0.097 % from Chromium's).
 - **File Explorer and the desktop show changes at once (Part 20, item 4).** A file a Linux app, Wine, a download or another
   window saves, renames or deletes appears, changes or goes in every File Explorer window showing its folder, and on the
   desktop, as soon as it happens, instead of when the window is next opened or 15 seconds later. A folder deleted, moved

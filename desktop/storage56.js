@@ -10,12 +10,12 @@ window.__storage56=1;
 /* sizes in the Trash: a file kept on the disk counts at its own size, not at the size of its reference */
 trSize=function(v){if(isDir(v))return Object.values(v).reduce((a,x)=>a+trSize(x),0);const s=sizeOf(v);return s>0?s:String(v).length};
 const trTotal=()=>TR.reduce((a,x)=>a+trSize(x.v),0);
-{const _b=trBadge;trBadge=function(){_b();const d=document.querySelector('.ic.tr');if(!d||!TR.length)return;
- const t=TR.length+(TR.length==1?' item':' items')+' in the Trash ('+fmtB(trTotal())+')';if(d.dataset.noted)d.dataset.t0=t;else d.title=t}}
+{const _b=trBadge;trBadge=function(){_b();const d=document.querySelector('.ic.tr'),n=trAllN();if(!d||!n)return;   /* (1.6.4 Part 20, item 5: with the drives' Trash, trash64.js) */
+ const t=n+(n==1?' item':' items')+' in the Trash ('+fmtB(trTotal()+trdBytes())+')';if(d.dataset.noted)d.dataset.t0=t;else d.title=t}}
 /* the Trash window's status line says the total too (TRW: the open Trash windows, redrawn on each change) */
 {const _t=trash;trash=A.trash=function(){const r=_t.apply(this,arguments);const W=wins.at(-1);const st=W&&W.body.querySelector('.st');
- if(st){const f=()=>{if(!TR.length)return;const base=st.textContent.split('  ·  ')[0].split(' · ').filter(x=>!/B$/.test(x)).join(' · ');
-  st.textContent=base+' · '+fmtB(trTotal())+'  ·  '+(trAutoDays()?'Items older than '+trAutoDays()+(trAutoDays()==1?' day':' days')+' are deleted for good.':'Items stay here until you delete them forever.')};
+ if(st){const f=()=>{if(!trAllN()||!/^\d+ item\(s\)/.test(st.textContent))return;   /* (the count's line only: a message said after an action is left as it is) */const base=st.textContent.split('  ·  ')[0].split(' · ').filter(x=>!/B$/.test(x)).join(' · ');
+  st.textContent=base+' · '+fmtB(trTotal()+trdBytes())+'  ·  '+(trAutoDays()?'Items older than '+trAutoDays()+(trAutoDays()==1?' day':' days')+' are deleted for good.':'Items stay here until you delete them forever.')};
   f();TRW.add(f);const sel=W.body.querySelector('.tl');if(sel)sel.addEventListener('click',()=>setTimeout(f,0));const oc=W.onclose;W.onclose=()=>{TRW.delete(f);oc&&oc()}}return r}}
 /* emptying old items */
 const trAutoK=()=>'bd95trauto:'+uid();

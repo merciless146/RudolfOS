@@ -2544,6 +2544,21 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    restored, only emptied. Tests `trash164_t.sh` 40/40, `confine161_t.sh` 13f, `fxdrive164_t.sh` 16b. **Left for the page
    (Freebuff):** Delete on a drive and in This computer, the Trash window with every drive's items beside C:\'s own (the page's
    record, unchanged), Restore, Empty, and the question where Delete is final.
+   **The page built (2026-12-18, track W, branch `fx164-page5-trash`, `desktop/trash64.js`):** Delete in a drive's, a share's, a phone's or
+   the Games folder's pane (files25.js's rDelete) asks rudolfd first (GET fs/trash): a Trash: "Move to the Trash?", then POST fs/trash
+   item by item, Undo (and Ctrl+Z) POST fs/trash-restore; none: "Delete … for good?" with rudolfd's reason, asked once, then fs/delete as
+   before; a read-only drive: its reason said, nothing asked; an item refused on the way (another drive mounted inside, the drive full):
+   asked about once after the others went. The Trash window (base_v24.html's trash() now opens trashWin) lists C:\'s record as before
+   and, under a heading each, every Trash of fs/trash-list (the home's "Your home folder", a drive's by GET disks' label), where each
+   item was, its size, a note for what a Linux app deleted from a place never shown (counted, emptied with the rest) and for a cut list;
+   Restore, Delete forever (one item: POST fs/trash-empty?trash=&name=), Ctrl+A, Empty Trash (C:\'s and POST fs/trash-empty); rudolfd's
+   refusals said in its status line. The desktop's Trash icon counts every Trash (trBadge, storage56.js's size). Read at sign-in, when a
+   drive comes or goes, after each change, and when another page of the native desktop changed it. C:\'s own Trash is unchanged. Tests
+   `trash164_t.js` in Chromium 27/27 (an administrator, a standard account, Guest's answers, the web edition), the same steps on Lite
+   (`trash164_ci.py` 22/22) and Native (22/22, the window drawn as Chromium draws it: 0.097 %), against a stand-in
+   (`fixtures/trash_rd.py`) whose words are checked against rudolfd-trash.inc. Not run against the real rudolfd, a stick or a share.
+   Also: a drive pane's line said after a change is kept 6 s against the live update's re-read (item 4's `fswatch164_t.js` step 5 was
+   26/27 now and then).
 6. **Phones and cameras by USB (Claude: rudolfd's request; the page Freebuff's).** MTP and PTP (libmtp, libgphoto2): a drive in
    the sidebar while plugged in, its photos and files copied in and out; the phone's "allow access" asked on the phone. Held
    while the screen is locked (Part 13).
