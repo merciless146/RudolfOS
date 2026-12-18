@@ -10,6 +10,9 @@
  *   drives drive-owner             1.6.4 (Part 20): the drives mounted again for whoever is signed in now (devplug owner)
  *   drives phone-open BBB-DDD | phone-close BBB-DDD | phone-owner   1.6.4 (Part 20, item 6): a phone's or camera's files (MTP, PTP)
  *                                  at /media/phone-NAME for the account signed in, and closed again (rudolf-drives-phone.inc)
+ *   drives cloud-open ID NAME | cloud-close ID | cloud-owner   1.6.4 (Part 20, item 8): a cloud (WebDAV, Nextcloud) at /media/cloud-NAME
+ *                                  for the account signed in (the address, name and password on standard input), closed again
+ *                                  (rudolf-drives-cloud.inc)
  *   drives bt-files [on|off] | bt-devices | bt-send MAC | bt-answer ID yes|no | bt-cancel ID   1.6.4 (Part 20, item 7): files by Bluetooth for
  *                                  the account signed in, taken from a paired device after its yes, or sent to one (rudolf-drives-obex.inc)
  *   drives info DISK               what Rudolf OS a stick has (mkstick.sh --info)
@@ -172,6 +175,7 @@ static int acct_ok(const char *a)
 }
 static void phone_close_old(int all);   /* (rudolf-drives-phone.inc) */
 static void bt_close_old(int all);      /* (rudolf-drives-obex.inc) */
+static void cloud_close_old(int all);   /* (rudolf-drives-cloud.inc) */
 /* the home-* actions: checked here, then drives-home (rudolfd's own functions) does them; standard input, output
    and error go on to it (the key, the answer) */
 static int home_action(const char *op, char **a, int n)
@@ -188,7 +192,7 @@ static int home_action(const char *op, char **a, int n)
 		if (want >= 2) { char *e; long u = strtol(us, &e, 10); if (!*us || *e || (u != 1000 && (!au || u != (long)au))) return refuse("an owner that is neither the desktop's user nor the account's", us); }
 	}
 	/* (1.6.4 Part 20, item 6: a phone's files on their way are held in the account's folder, whose key goes only once nothing is open) */
-	if (!strcmp(sub, "lock")) { phone_close_old(1); bt_close_old(1); }   /* (item 7: and a file by Bluetooth) */
+	if (!strcmp(sub, "lock")) { phone_close_old(1); bt_close_old(1); cloud_close_old(1); }   /* (item 7: and a file by Bluetooth; item 8: a cloud's) */
 	char path[PATH_MAX]; snprintf(path, sizeof path, "%s/drives-home", ROOTDIR);
 	char *argv[6] = { "drives-home", (char *)sub, NULL, NULL, NULL, NULL }; for (int i = 0; i < want; i++) argv[2 + i] = a[i];
 	char *env[] = { RR_PATH, NULL };
@@ -593,10 +597,11 @@ static int disc_read(char **a, int n)
 
 #include "rudolf-drives-phone.inc"   /* (1.6.4 Part 20, item 6) */
 #include "rudolf-drives-obex.inc"    /* (1.6.4 Part 20, item 7) */
+#include "rudolf-drives-cloud.inc"   /* (1.6.4 Part 20, item 8) */
 
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: drives mount|phone-open|phone-close|phone-owner|bt-files|bt-devices|bt-send|bt-answer|bt-cancel|mount-internal|drive-owner|umount|eject|disc-open|disc-read|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: drives mount|phone-open|phone-close|phone-owner|cloud-open|cloud-close|cloud-owner|bt-files|bt-devices|bt-send|bt-answer|bt-cancel|mount-internal|drive-owner|umount|eject|disc-open|disc-read|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
 	const char *op = argv[1];
 	/* --sha=HEX, wherever it is; the other arguments in order */
 	const char *sha = NULL; char *a[9]; int n = 0;
@@ -638,6 +643,7 @@ int main(int argc, char **argv)
 	if (!strcmp(op, "drive-owner")) {
 		if (sha || n) return refuse("arguments for the drives' owner", op);
 		phone_close_old(0);   /* (item 6: a phone opened for another sign-in) */
+		cloud_close_old(0);   /* (item 8: and a cloud) */
 		bt_sync();   /* (item 7: files by Bluetooth, for this sign-in) */
 		char *s[] = { "owner", NULL }; return run_script("devplug", s, NULL);
 	}
@@ -646,6 +652,9 @@ int main(int argc, char **argv)
 		return !strcmp(op, "phone-open") ? phone_open(a[0]) : phone_close(a[0], 0);
 	}
 	if (!strcmp(op, "phone-owner")) { if (sha || n) return refuse("arguments for the phones' owner", op); phone_close_old(0); return 0; }
+	if (!strcmp(op, "cloud-open")) { if (sha || n != 2) return refuse("the wrong arguments for a cloud", op); return cloud_open(a[0], a[1]); }   /* (1.6.4 Part 20, item 8) */
+	if (!strcmp(op, "cloud-close")) { if (sha || n != 1 || !cloud_id_ok(a[0])) return refuse("a cloud that is not one", n ? a[0] : ""); return cloud_close(a[0], 0); }
+	if (!strcmp(op, "cloud-owner")) { if (sha || n) return refuse("arguments for the clouds' owner", op); cloud_close_old(0); return 0; }
 	if (!strncmp(op, "bt-", 3)) { if (sha) return refuse("arguments for a file by Bluetooth", op); return bt_action(op, a, n); }   /* (1.6.4 Part 20, item 7) */
 	if (!strcmp(op, "disc-open")) { if (sha || n != 1) return refuse("arguments for a disc drive", op); return disc_open(a[0]); }   /* (1.6.4 Part 18) */
 	if (!strcmp(op, "disc-read")) { if (sha || n < 2 || n > 6) return refuse("arguments for a disc drive", op); return disc_read(a, n); }   /* (1.6.4 Part 18, item 4) */
