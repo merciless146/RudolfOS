@@ -269,6 +269,7 @@ function wire(pn,el,r){const k=pkey(r.p);
   else if(op.t=='copy'||op.t=='create')op.items.forEach(m=>{const d=dirOf(m.to);if(d)delete d[m.to.at(-1)]});
   else if(op.t=='brename')brUndo(op.items);else if(op.t=='rename'){const d=node(op.dir);if(d&&op.nv in d){const v=d[op.nv];delete d[op.nv];d[op.old]=v;favMoved([...op.dir,op.nv],[...op.dir,op.old])}}
   else if(op.t=='trash')op.ents.forEach(e=>{const i=TR.indexOf(e);if(i>=0)trRestore(i)});
+  else if(op.t=='rtrash'){trdUndo(op.ents).then(bad=>say(bad.length?'Not put back: '+bad.join('; '):'Undone.',!!bad.length));return}   /* (1.6.4 Part 20, item 5: a drive's items back from its Trash, trash64.js) */
   fsSave();EXPL.forEach(f=>f());say('Undone.')}
  function dlg(html,btns){const o=document.createElement('div');o.className='dlg';o.innerHTML=ttUi`<div>${ttDoc(html)}<div style="text-align:right;margin-top:12px"></div></div>`;const r=o.lastChild.lastChild;btns.forEach(([t,f,pri])=>{const b=document.createElement('button');b.textContent=t;b.style.marginLeft='6px';if(pri){b.style.background='var(--ac)';b.style.color='#fff'}b.onclick=()=>{o.remove();f&&f()};r.appendChild(b)});W.body.appendChild(o);r.lastChild.focus();return o}
  async function create(dirFlag){const pn=P();if(pn.special||pn.remote){if(pn.remote&&dirFlag)return remoteMkdir(pn);return}if(!await needWrite(pn.path))return;const d=node(pn.path),n=uniq(d,dirFlag?'NEW FOLDER':'NEW FILE.TXT');d[n]=dirFlag?{}:'';fsSave();undo.push({t:'create',items:[{to:[...pn.path,n]}]});pn.sel=new Set([pkey([...pn.path,n])]);EXPL.forEach(f=>f());startRename([...pn.path,n])}
@@ -370,7 +371,7 @@ function wire(pn,el,r){const k=pkey(r.p);
    box.ondrop=e=>{e.preventDefault();box.classList.remove('xdt');if(ro){FC.drag=FC.dragR=null;return say(pn.remote.label+' is read-only: nothing can be put there.',true)}
     if(e.dataTransfer.files&&e.dataTransfer.files.length&&!FC.drag&&!FC.dragR)return remoteUploadFiles(pn,[...e.dataTransfer.files]);rDrop(e,{s:'R',path:here,remote:pn.remote},pn)};
    box.onkeydown=e=>rKeys(e,pn);
-   if(pn.msg){say(pn.msg,pn.msgBad);pn.msg=null}else rStat(pn)}catch(e){box.replaceChildren();const d=document.createElement('div');d.className='xempty';d.textContent='Could not read the drive: '+e.message;box.appendChild(d)}}
+   if(pn.msg){say(pn.msg,pn.msgBad);pn.msg=null;W.__rHold={at:here,t:Date.now()+6000}}else if(!(W.__rHold&&W.__rHold.at==here&&Date.now()<W.__rHold.t))rStat(pn)}catch(e){   /* (a line just said is kept a moment: the folder read again meanwhile, a live update's, does not overwrite it) */box.replaceChildren();const d=document.createElement('div');d.className='xempty';d.textContent='Could not read the drive: '+e.message;box.appendChild(d)}}
  /* 1.6.1: a drive's pane, as C:'s: its selection, menu, keys, Delete, Properties */
  const rInfo=r=>({dev:r.dev,root:r.root,path:r.path,label:r.label,ro:!!r.ro});
  const rCur=pn=>(pn.rItems||[]).filter(i=>pn.sel.has('R:'+i.name)&&!i.bad);
@@ -393,13 +394,23 @@ function wire(pn,el,r){const k=pkey(r.p);
    :[['Paste',doPaste,!ro&&clip,{key:'Ctrl+V'}],['New folder',()=>remoteMkdir(pn),!ro],'-',['Refresh',()=>draw(),true,{key:'F5'}],['Properties',()=>rProps(pn,null),true]];
   cmenu(x,y,items,{title:onItem?(c.length>1?c.length+' items':(one||{}).name||''):pn.remote.label})}
  function rKeys(e,pn){if(e.target.tagName=='INPUT')return;const k=e.key,cm=e.ctrlKey||e.metaKey,items=(pn.rItems||[]).filter(i=>!i.bad);
-  if(cm&&k.toLowerCase()=='a'){pn.sel=new Set(items.map(i=>'R:'+i.name));rMark(pn)}else if(cm&&k.toLowerCase()=='c')doCopy();else if(cm&&k.toLowerCase()=='x')doCut();else if(cm&&k.toLowerCase()=='v')doPaste();
+  if(cm&&k.toLowerCase()=='a'){pn.sel=new Set(items.map(i=>'R:'+i.name));rMark(pn)}else if(cm&&k.toLowerCase()=='c')doCopy();else if(cm&&k.toLowerCase()=='x')doCut();else if(cm&&k.toLowerCase()=='v')doPaste();else if(cm&&k.toLowerCase()=='z')doUndo();   /* (1.6.4 Part 20, item 5: a Move to the Trash undone here too) */
   else if(k=='Delete')rDelete(pn);else if(k=='F5')draw();else if(k=='Enter'&&e.altKey){const c=rCur(pn);c.length==1&&rProps(pn,c[0])}else if(k=='Enter'){const c=rCur(pn);if(c.length==1){const tr=panesEl.querySelector(`tr[data-k="${CSS.escape('R:'+c[0].name)}"]`);tr&&tr.ondblclick()}}
   else if(k=='Backspace'){q('.up').click()}else if(k=='ArrowDown'||k=='ArrowUp'){const ns=items.map(i=>'R:'+i.name);if(!ns.length)return;let i=ns.indexOf([...pn.sel].pop());i=k=='ArrowDown'?Math.min(ns.length-1,i+1):Math.max(0,i<0?0:i-1);pn.sel=new Set([ns[i]]);pn.anchor=ns[i];rMark(pn);const el=panesEl.querySelector(`tr[data-k="${CSS.escape(ns[i])}"]`);el&&el.scrollIntoView({block:'nearest'})}
   else return;e.preventDefault()}
- /* Delete on a drive: asked first (a drive has no Trash); folders with everything in them */
+ /* Delete on a drive (1.6.4 Part 20, item 5): to its Trash, or the home's, as rudolfd says (trash64.js), with Undo; where there is none (a
+    network share, a phone, Guest...) Delete is final: said with rudolfd's reason and asked once, then deleted, folders with everything in them */
  function rDelete(pn){const c=rCur(pn);if(!c.length)return say('Select files on the drive first.',true);if(pn.remote.ro)return say(pn.remote.label+' is read-only.',true);
-  dlg(`Delete ${c.length==1?'“'+esc2(c[0].name)+'”':c.length+' items'} from ${esc2(pn.remote.label)}?<br><small>Files on a drive do not go to the Trash.</small>`,[['Cancel'],['Delete',async()=>{
+  const what=c.length==1?'“'+esc2(c[0].name)+'”':c.length+' items',R=pn.remote,here=R.path;
+  if(typeof trdAsk!='function')return rDeleteFinal(pn,c,'Files on a drive do not go to the Trash.');
+  const tell=t=>{say(t,true);W.__rHold={at:here,t:Date.now()+6000}};   /* (kept a moment: a redraw then does not overwrite it) */
+  trdAsk(here.replace(/\/$/,'')+'/'+c[0].name).then(a=>{if(pn.remote!==R)return;if(a.err)return tell(a.err);if(a.ro)return tell(a.why);if(!a.trash)return rDeleteFinal(pn,c,a.why);
+   dlg(`Move ${what} to the Trash?<br><small>You can restore it from the Trash, or press Undo.</small>`,[['Cancel'],['Move to Trash',async()=>{
+    const r=await trdPut(here,c);if(r.ents.length)undo.push({t:'rtrash',ents:r.ents});pn.sel=new Set();
+    const n=r.ents.length;pn.msg=r.bad.length?'Not moved to the Trash: '+r.bad.join('; '):`Moved ${n} item${n==1?'':'s'} to the Trash.`;pn.msgBad=!!r.bad.length;if(!n&&!r.bad.length)pn.msg=null;if(n)sfx('notify');xfChanged();
+    if(r.final.length)rDeleteFinal(pn,r.final,r.why)},1]])})}
+ function rDeleteFinal(pn,c,why){
+  dlg(`Delete ${c.length==1?'“'+esc2(c[0].name)+'”':c.length+' items'} from ${esc2(pn.remote.label)} for good?<br><small>${esc2(why)} This cannot be undone.</small>`,[['Cancel'],['Delete for good',async()=>{
    const j=xfJob('delete',c.length,{route:pn.remote.label});const bad=[];let n=0;j.N=c.length;
    for(const i of c){if(j.cancel)break;j.set(i.name,n++);try{await xfRDeleteTree(pn.remote.path+'/'+i.name,!!i.dir)}catch(e){bad.push(i.name+': '+e.message)}}
    const msg=bad.length?'Not deleted: '+bad.join('; '):`Deleted ${n} item${n==1?'':'s'} from ${pn.remote.label}.`;j.finish(!bad.length,msg,bad);pn.sel=new Set();pn.msg=msg;pn.msgBad=!!bad.length;xfChanged()},1]])}
