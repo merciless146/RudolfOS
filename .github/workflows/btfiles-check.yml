@@ -1,0 +1,43 @@
+# 1.6.4 (docs/plan-1.6.4.md Part 20, item 7): files by Bluetooth (obexd, rudolf-obex, the drives helper's keepers, rudolfd's bt/files). Checks only,
+# nothing published.
+#   host:  rudolfd's requests, the drives helper, rudolf-obex and Ubuntu's obexd confined as their own user, on a system bus with the release's
+#          policy; BlueZ and the phone stood in for (iso/qt/host/btfiles164_t.sh)
+#   qemu:  the newest release's own kernel and its own hci_vhci.ko, two virtual adapters paired with each other, the real bluetoothd and obexd: a
+#          push from a plain RFCOMM socket, and a file sent from one adapter to the other (iso/qt/host/btfiles164_q.py)
+name: Files by Bluetooth
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/rudolf-obex.c', 'iso/sys/rudolf-drives-obex.inc', 'iso/sys/rudolfd-btfiles.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-confine.h',
+      'iso/sys/rudolfd-fsuser.inc', 'iso/sys/root/etc/rudolf/dbus-system.conf', 'iso/sys/root/usr/lib/rudolf/bluetooth', 'iso/systools/addobex.sh',
+      'iso/qt/host/btfiles164_t.sh', 'iso/qt/host/btfiles164_q.py', 'iso/qt/host/fixtures/obexpeer.py', 'iso/qt/host/fixtures/btsock.c',
+      'iso/qt/host/fixtures/fxdriveapi.c', '.github/workflows/btfiles-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev bluez-obexd libdbus-1-dev python3-dbus python3-gi dbus >/dev/null
+      - name: Files received and sent, as each account (root)
+        run: sudo env "PATH=$PATH" sh iso/qt/host/btfiles164_t.sh
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 busybox-static squashfs-tools bluez bluez-obexd bluez-test-tools libdbus-1-dev >/dev/null
+      - name: The newest release's kernel and its virtual adapter's module
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          T=$(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq '[.[] | select(.tag_name | test("^r[0-9]+$")) | select([.assets[].name] | index("vmlinuz"))][0].tag_name')
+          echo "release $T"; gh release download "$T" -R "${{ github.repository }}" -p vmlinuz -p modules.sfs -D rel
+          unsquashfs -q -d rel/m rel/modules.sfs 'usr/lib/modules/*/kernel/drivers/bluetooth/hci_vhci.ko' && find rel/m -name hci_vhci.ko -exec cp {} rel/ \;
+      - name: Real Bluetooth between two virtual adapters, on the real kernel
+        run: sudo python3 iso/qt/host/btfiles164_q.py rel/vmlinuz rel/hci_vhci.ko

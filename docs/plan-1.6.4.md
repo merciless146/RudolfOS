@@ -2562,6 +2562,24 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    kernel, the real libraries). **Left for the page:** the sidebar's phones, "Allow on the phone", Close.
 7. **Bluetooth file transfer (Claude: obexd and its request; the page Freebuff's).** "Send to › Bluetooth device…" from File
    Explorer, and a file sent to the computer asked first ("Accept a file from Phone?"), then in Downloads.
+   **Status (2026-12-17): the request built** (track X, branch `fx164-item7-bluetooth`; `rudolfd-btfiles.inc`, `rudolf-drives-obex.inc`,
+   `rudolf-obex.c`, `systools/addobex.sh`): `GET bt/files` (this sign-in's transfers, the question waiting, why nothing is received),
+   `GET bt/files/devices` (the paired devices, which take files), `POST bt/files/send?mac=` (the files a line in the body, at most 32),
+   `bt/files/answer?id=&ok=1|0`, `bt/files/cancel?id=`, `bt/files/receive?on=1|0` (each account's, on until turned off); the events
+   `btfile {"id","dir","state"}`. Receiving only while an account is signed in (never Guest), it has not turned it off, Bluetooth is on, a
+   paired device sends files, and the screen is not locked (a file already coming is let finish); a device that is not paired is refused
+   without a question; each file asked about (45 s, then no; obexd itself would take it after a minute without an answer, so the
+   answer is always given first); a yes puts it in the account's Downloads, as its own file, under a free name, never over another.
+   Sending: the account's files only (File Explorer's places, opened by its own user), to a paired device that takes files, in one
+   connection, three at a time. obexd (BlueZ's, 640 KB, with libical: 1.25 MB in the base layer) runs as a user of its own (obex,
+   956) in a file system of its own (/usr read only, a staging folder in the encrypted home, the system bus's socket) with Landlock and a
+   list of system calls; its session bus is `rudolf-obex` itself, which no account's program reaches; the system bus lets that user
+   offer BlueZ its one service and nothing else. The sending obexd has no system bus at all. Tests `btfiles164_t.sh` 41/41,
+   `btfiles164_q.py` 12/12 (the release's kernel and its hci_vhci, two virtual adapters, real bluetoothd and obexd). **Left for the
+   page:** Send to › Bluetooth device…, the question, the transfers' list, Settings › Bluetooth's "Receive files".
+   **Found, not changed (for the owner):** the system bus (`dbus-system.conf`) has no `<allow user>` rule, so only root may connect to
+   it at all: the desktop's user, whom its comment names, cannot (the headphones' bluealsa inside PulseAudio, run as rudolf, may be the
+   one affected: to be checked on the owner's headphones).
 8. **Cloud storage (Claude: the request and the sign-ins; the pages Freebuff's).** WebDAV and Nextcloud first, built in (no new
    program); then Google Drive, OneDrive and Dropbox through rclone, a package of the Library downloaded only when an account
    adds such a cloud (signed, as every package). Mounted as the account's user, signed in through Oracle, the sign-ins in the
@@ -2659,6 +2677,13 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    its name, never as its user's number. **Status (2026-12-17): built** (branch `linkguard164`; linkguard164_t.sh 8/8, selftest_t.sh
    39/39, fsperm164_t.sh 27/27 with 17b, which the old code fails). Checked on the next beta: System health › Run the self-test, its
    `link-guards` line.
+5. **"b" on the Start button while a release is a beta (Claude; the owner, 2026-12-17: "Moving forward, the start button should
+   read as 'X.X.Xb' as compared to 'X.X.X' when it's a non-promoted beta build").** The Start button showed the page's own
+   `RVER` (1.6.3 on the 1.6.4 betas). Now it shows the running release's version (rudolfd's `sys/status`, `current.version`'s three
+   numbers) with "b" while that release is not a published stable one (`runningStable` false; while no stable list is kept yet,
+   the beta channel decides). Promotion copies the same release to stable, so the same system changes from "b" to none once
+   the computer has the stable list (its next update check). The native desktop takes the same text from the catalogue.
+   **Status (2026-12-17): built** (branch `betalabel164`; iso/qt/shell2/betalabel164_t.js 9/9).
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
