@@ -1,0 +1,24 @@
+name: The Start button's version, "b" on a beta (1.6.4, the owner, 2026-12-17)
+# The Start button shows the running release's own version (rudolfd's sys/status), with "b" after it while that release is not a
+# published stable one; the native desktop takes the same text from the page's catalogue (betalabel164_t.js).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/misc25.js', 'desktop/oneapp59.js', 'desktop/devmode59.js', 'iso/sys/rudolf-native.c',
+      'iso/qt/shell2/betalabel164_t.js', '.github/workflows/betalabel164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "betalabel164_t.js: X.X.X on a stable release, X.X.Xb on a beta; the native desktop given the same"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/betalabel164_t.js

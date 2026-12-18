@@ -24,6 +24,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **The Start button says when Rudolf OS is a beta** (the owner, 2026-12-17): it reads "Rudolf OS 1.6.4b" on a release that
+  has not been promoted to stable, and "Rudolf OS 1.6.4" once it is, on all three desktops. The number is the running release's
+  own (the 1.6.4 betas showed 1.6.3).
 - **A file's permissions, in File Explorer (Part 20, item 3).** Properties has a second tab, Permissions: who owns a file or
   folder, its group, what the owner, the group and everyone may do with it (read, write, run; a folder: read, write, open), and what
   you may do. Your own files are changed at once; another's file, or giving one away, asks for an administrator's name and
