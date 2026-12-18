@@ -24,6 +24,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Cloud storage, in rudolfd (Part 20, item 8; File Explorer's Cloud uses it next).** A WebDAV folder (a Nextcloud's, an
+  ownCloud's, a NAS box's, any server's) or a Nextcloud can be added to your account and opened as a folder, which File
+  Explorer, Linux apps and Wine use as they use a USB stick. A Nextcloud is signed in to in Oracle, on its own sign-in page: it
+  gives this computer a password of its own, which it can take back, and never sees your Nextcloud password. Passwords are kept
+  in your account's keyring, never in a file; HTTPS only, with a certificate the computer trusts. The program that talks to the
+  cloud runs as a user of its own, confined, and reaches nothing of yours but the one folder; it is closed when you sign out.
+  About 100 KB in the system (with the system's own libcurl). Google Drive, OneDrive and Dropbox, through rclone from the
+  Library, come next. Test `cloud164_t.sh` 36/36 (a WebDAV and Nextcloud stand-in over HTTPS).
 - **A Trash for every drive (Part 20, item 5).** Delete on a USB stick, a memory card, the Windows partition or the Games
   folder now moves what you chose to that drive's own Trash (the one other Linux desktops use, so a Linux app's file manager
   sees the same), and Undo or Ctrl+Z puts it back. The Trash window lists every drive's items beside C:'s own, each under its
