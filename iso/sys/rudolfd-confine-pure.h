@@ -84,6 +84,8 @@ static const char *const CONFINE_START[] = {
 	"bring/*",
 	"bt",
 	"bt/*",
+	"bt/files",
+	"bt/files/*",
 	"camera",
 	"clipboard",
 	"crashes",

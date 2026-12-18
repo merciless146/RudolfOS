@@ -27,6 +27,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
 - **The Start button says when Rudolf OS is a beta** (the owner, 2026-12-17): it reads "Rudolf OS 1.6.4b" on a release that
   has not been promoted to stable, and "Rudolf OS 1.6.4" once it is, on all three desktops. The number is the running release's
   own (the 1.6.4 betas showed 1.6.3).
+- **Files by Bluetooth, in rudolfd (Part 20, item 7; File Explorer's Send to and the question use it next).** A paired phone or
+  computer can send you a file: "Accept photo.jpg from Ann's phone?" is asked first, and with a yes it is saved in your Downloads,
+  as your own file, never over another; with a no, or no answer within 45 seconds, nothing is kept. A device that is not paired is
+  refused without asking, nothing is received while the screen is locked, and each account can turn receiving off. Your own files
+  can be sent to a paired device, several in one go. BlueZ's obexd does the talking, as a user of its own in a file system of its
+  own that holds none of your files but the one on its way; no program of an account can reach it. 1.25 MB in the system; it runs
+  only while a paired device can send files. Tests `btfiles164_t.sh` 41/41, `btfiles164_q.py` 12/12 (real Bluetooth between two
+  virtual adapters on the release's kernel).
 - **A file's permissions, in File Explorer (Part 20, item 3).** Properties has a second tab, Permissions: who owns a file or
   folder, its group, what the owner, the group and everyone may do with it (read, write, run; a folder: read, write, open), and what
   you may do. Your own files are changed at once; another's file, or giving one away, asks for an administrator's name and

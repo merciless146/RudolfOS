@@ -60,12 +60,12 @@ def initramfs(d, bb):
     return out
 
 class VM:
-    def __init__(self, kernel, initrd, d, ps2):
+    def __init__(self, kernel, initrd, d, ps2, mem=512):   # (mem: 1.6.4 Part 20 item 7's test, btfiles164_q.py, carries more)
         self.qmp_path = os.path.join(d, 'qmp.sock')
         img = os.path.join(d, 'stick.img')
         for x in (img, img + '2'):
             with open(x, 'wb') as f: f.truncate(8 << 20)
-        cmd = ['qemu-system-x86_64', '-machine', 'q35' + ('' if ps2 else ',i8042=off'), '-m', '512', '-smp', '1',
+        cmd = ['qemu-system-x86_64', '-machine', 'q35' + ('' if ps2 else ',i8042=off'), '-m', str(mem), '-smp', '1',
                '-display', 'none', '-serial', 'stdio', '-monitor', 'none', '-qmp', f'unix:{self.qmp_path},server=on,wait=off',
                '-kernel', kernel, '-initrd', initrd, '-append', 'console=ttyS0 quiet loglevel=0 rdinit=/init panic=-1',
                '-device', 'qemu-xhci,id=xhci', '-drive', f'if=none,id=stick,file={img},format=raw', '-drive', f'if=none,id=stick2,file={img}2,format=raw', '-no-reboot']
