@@ -8,6 +8,8 @@
 #   2. the settings could not be read (500): nothing saved, and the footer says so (not "Settings applied.")
 #   3. the value read is not an object (the page's storage damaged): the same
 #   4. the account has no settings yet (none under its key): the last settings (bd95set) taken, as the page does, and saved
+#   5, 6. (1.6.4, docs/plan-1.6.4.md Part 22) Personalize, the same program started as rudolf-personalize: Night light ticked and Apply
+#      pressed on its Night light page saves the account's settings back with it on, the rest kept; and saves nothing when they could not be read
 # Needs Xvfb, xdotool, python3, gcc and GTK 3's headers.   sh setkeep163_t.sh [RUDOLF-SETTINGS]   (port 8619, display :87)
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/setkeep163.XXXXXX); PORT=${SETKEEP_PORT:-8619}; DSP=${SETKEEP_DSP:-:87}; PIDS=""
 trap 'for p in $PIDS; do kill $p 2>/dev/null; done; [ -n "$KEEP" ] || rm -rf $T' EXIT
@@ -54,11 +56,12 @@ w8 'python3 -c "import socket;socket.create_connection((\"127.0.0.1\",$PORT),1)"
 export DISPLAY=$DSP RUI_BASE=http://127.0.0.1:$PORT LC_ALL=C.UTF-8 NO_AT_BRIDGE=1 TZ=UTC RUDOLF_SET_WWW=$HERE/../../www
 rect() { awk -v n="$1" '$1=="rect"&&$2==n{print int($3+$5/2), int($4+$6/2); exit}' $T/state 2>/dev/null; }
 click() { xy=$(rect "$1"); [ -n "$xy" ] && xdotool mousemove $xy click 1 && timeout 0.6 tail -f /dev/null; }
-run() {   # run MODE: System Settings opened, 24-hour ticked, Apply pressed
-	echo $1 > $T/mode; rm -f $T/posts $T/state $T/gets
-	RUDOLF_SET_STATE=$T/state $BIN sys > $T/set.log 2>&1 & S=$!; PIDS="$PIDS $S"
-	w8 '[ -n "$(rect h24)" ] && [ -n "$(rect apply)" ] && grep -q "^page sys" $T/state' 75; timeout 1 tail -f /dev/null
-	click h24; click apply; w8 "grep -q '^rect dialog' $T/state" 25; xdotool key Return; timeout 1.5 tail -f /dev/null   # (Apply asks first: Confirm, its default)
+ln -sfn "$(cd "$(dirname "$BIN")" && pwd)/$(basename "$BIN")" $T/rudolf-personalize   # (Personalize: the same program by that name, as the release links it)
+run() {   # run MODE [PROGRAM PAGE BOX]: System Settings opened, 24-hour ticked, Apply pressed (or PROGRAM at PAGE, BOX ticked)
+	echo $1 > $T/mode; rm -f $T/posts $T/state $T/gets; P=${2:-$BIN}; PG=${3:-sys}; BX=${4:-h24}
+	RUDOLF_SET_STATE=$T/state $P $PG > $T/set.log 2>&1 & S=$!; PIDS="$PIDS $S"
+	w8 '[ -n "$(rect $BX)" ] && [ -n "$(rect apply)" ] && grep -q "^page $PG" $T/state' 75; timeout 1 tail -f /dev/null
+	click $BX; click apply; w8 "grep -q '^rect dialog' $T/state" 25; xdotool key Return; timeout 1.5 tail -f /dev/null   # (Apply asks first: Confirm, its default)
 	FOOT=$(grep '^act footer' $T/state | tail -1); kill $S 2>/dev/null; wait $S 2>/dev/null
 	POST=$(cat $T/posts 2>/dev/null); }
 saved() { echo "$POST" | python3 -c 'import json,sys
@@ -74,4 +77,9 @@ ok "3. the value read is not an object (damaged): nothing saved, the footer says
 python3 -c "import json; json.dump({'bd95set': json.dumps({'bg':'#654321','tz':'Europe/Paris'})}, open('$T/ls.json','w'))"
 run ok; s=$(saved)
 ok "4. the account has no settings of its own yet: the last settings taken (as the page does) and saved with 24-hour on" "$(echo "$s" | python3 -c 'import json,sys; o=json.loads(sys.stdin.read()); print(1 if o.get("h24") is True and o.get("bg")=="#654321" and o.get("tz")=="Europe/Paris" else 0)' 2>&1)" "$s / $FOOT"
+python3 -c "import json,sys; json.dump({'bd95set:u1': sys.argv[1], 'bd95set': json.dumps({'bg':'#654321','tz':'Europe/Paris'})}, open('$T/ls.json','w'))" "$SET"
+run ok $T/rudolf-personalize night nl; s=$(saved)
+ok "5. Personalize (rudolf-personalize) › Night light: Apply saves the account's settings back with night light on, the rest kept (its background, picture, dark mode, time zone)" "$(echo "$s" | python3 -c 'import json,sys; o=json.loads(sys.stdin.read()); print(1 if o.get("nl") is True and o.get("bg")=="#123456" and o.get("wpname")=="Pagoda" and o.get("dm")=="dark" and o.get("tz")=="America/Chicago" else 0)' 2>/dev/null)" "$s / $FOOT"
+run fail $T/rudolf-personalize night nl
+ok "6. ...the settings could not be read (500): Personalize saves nothing, and its footer says so" "$([ -z "$POST" ] && echo "$FOOT" | grep -q 'refused' && grep -q 'could not be read (HTTP 500' $T/set.log && echo 1)" "posts: $POST / $FOOT / $(tail -3 $T/set.log)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

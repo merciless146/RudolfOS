@@ -32,30 +32,43 @@ out.append('typedef struct { const char *k, *icon, *name, *kw; } SetPage;')
 ssjs = rd('setsearch59.js'); km = re.search(r'const SS_KEYS=\{(.*?)\};', ssjs, re.S)
 if not km: die("setsearch59.js's SS_KEYS was not found")
 KW = dict(re.findall(r"(\w+):'([^']*)'", km.group(1)))
-# (1.6.4 Part 22: what Personalize took from four of the page's pages is still in the native Settings until its own PR: their words and rows as they were)
-BEFORE = json.load(open(os.path.join(HERE, 'settings-before-personalize.json'), encoding='utf-8')); KW.update(BEFORE['kw'])
 # (1.6.4: the words one setting is also found by, by its name: SS_TKEYS)
 tm = re.search(r'const SS_TKEYS=\{(.*?)\};', ssjs, re.S)
 if not tm: die("setsearch59.js's SS_TKEYS was not found")
 TKW = re.findall(r"'([^']*)':'([^']*)'", tm.group(1))
 if not TKW: die("setsearch59.js's SS_TKEYS was not read")
 out.append('static const char *const TKEYS[][2] = { %s };' % ', '.join('{ %s, %s }' % (cstr(t), cstr(w)) for t, w in TKW))
+# (1.6.4 Part 22: Personalize, the same program started as rudolf-personalize: its pages after Settings' in PAGES, from personalize64.js's
+# PS_SEC; NSETPAGES are Settings', NPSPAGES Personalize's; each page's own settings, the page's PSKEYS (base_v24.html), for its Apply)
+psjs = rd('personalize64.js'); pm = re.search(r'const PS_SEC=\(\)=>\(\{(.*?)\}\);', psjs, re.S)
+if not pm: die("personalize64.js's PS_SEC (Personalize's pages) was not found")
+PSEC = re.findall(r"(\w+):\['([^']*)','([^']*)',\w+\]", pm.group(1))
+if len(PSEC) < 10: die("personalize64.js's PS_SEC has %d pages: not read" % len(PSEC))
+if set(k for k, _, _ in PSEC) & set(k for k, _, _ in SEC): die('a page of Personalize has the key of a page of Settings')
 out.append('static const SetPage PAGES[] = {')
-for k, ic, n in SEC: out.append('\t{ %s, %s, %s, %s },' % (cstr(k), cstr(ic), cstr(n), cstr(KW.get(k, ''))))
-out.append('};\n#define NPAGES %d' % len(SEC))
+for k, ic, n in SEC + PSEC: out.append('\t{ %s, %s, %s, %s },' % (cstr(k), cstr(ic), cstr(n), cstr(KW.get(k, ''))))
+out.append('};\n#define NSETPAGES %d\n#define NPSPAGES %d' % (len(SEC), len(PSEC)))
+pk = re.search(r'const PSKEYS=\{(.*?)\},\s*PSMOUSE=\[([^\]]*)\]', mkui.html, re.S)
+if not pk: die("base_v24.html's PSKEYS (which page of Personalize has which setting) was not found")
+PSK = re.findall(r"(\w+):\[([^\]]*)\]", pk.group(1))
+if len(PSK) < 6: die("base_v24.html's PSKEYS was not read")
+out.append('static const char *const PSKEYS[][2] = {' + ','.join('{ %s, %s }' % (cstr(k), cstr(x)) for p, l in PSK for k in [p] for x in re.findall(r"'([^']*)'", l)) + '};   /* (a setting, its page in Personalize) */')
+out.append('static const char *const PSMOUSE[] = {' + ','.join(cstr(x) for x in re.findall(r"'([^']*)'", pk.group(2))) + '};   /* (the mouse\'s, kept at once: Personalize › Pointer and touch) */')
 
 # ---------------------------------------------------------------- Search in Settings' index
-IDX = json.load(open(os.path.join(DESK, 'settings-index.json'), encoding='utf-8')); IDX.update(BEFORE['index'])
+IDX = json.load(open(os.path.join(DESK, 'settings-index.json'), encoding='utf-8'))
 # (1.6.4: each row's page is its place in PAGES, not a pointer to the page's key: a pointer in a table costs 8 bytes and a
 # 24-byte relocation each, so the 390 rows' keys were 12 KB of Settings' 1 MB budget; docs/plan-1.6.4.md Part 12's row needed the room)
 out.append('typedef struct { unsigned char p, h; const char *t, *s; } SetIdx;   /* p: the page, PAGES[p]; h: a heading */')
 out.append('static const SetIdx SETIDX[] = {')
 nidx = 0
-for i, (k, _, _) in enumerate(SEC):
+for i, (k, _, _) in enumerate(SEC + PSEC):
     for row in IDX.get(k, []):
         out.append('\t{ %d, %d, %s, %s },' % (i, 1 if len(row) > 2 and row[2] else 0, cstr(row[0]), cstr(row[1] if len(row) > 1 else '')))
         nidx += 1
-if len(SEC) > 255: die('more than 255 pages: SetIdx.p is one byte')
+if len(SEC + PSEC) > 255: die('more than 255 pages: SetIdx.p is one byte')
+for k, _, _ in SEC + PSEC:
+    if k not in IDX: die('desktop/settings-index.json has no rows for the page %s: node iso/qt/shell2/setsearch59_t.js --write' % k)
 out.append('};\n#define NSETIDX %d' % nidx)
 
 # ---------------------------------------------------------------- the look of Settings' own parts

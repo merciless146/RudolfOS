@@ -32,6 +32,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   once, and what another one changes when its window is used (clicked); so does any window when the computer already has
   as many watches as it allows. The same in Chromium, Lite and Native. Tests `fswatch164_t.js` 27/27, Lite 18/18, Native
   18/18 (its picture 0.47 % from Chromium's).
+- **Personalize on the native desktop too.** Personalize opens as a window of its own there, as fast as Settings, with the
+  same ten pages, each drawn and kept as Chromium mode draws and keeps it; the native Settings has the links where the sections
+  were, and its search opens what moved in Personalize. It is the native Settings program started by another name, so nothing
+  new runs and it is confined as Settings is. Choosing a background, a colour or a sound there shows on the desktop before
+  Apply, as it did in Settings (docs/plan-1.6.4.md Part 22, Native's part).
+- **The Start button says when Rudolf OS is a beta** (the owner, 2026-12-17): it reads "Rudolf OS 1.6.4b" on a release that
+  has not been promoted to stable, and "Rudolf OS 1.6.4" once it is, on all three desktops. The number is the running release's
+  own (the 1.6.4 betas showed 1.6.3).
 - **Files by Bluetooth, in rudolfd (Part 20, item 7; File Explorer's Send to and the question use it next).** A paired phone or
   computer can send you a file: "Accept photo.jpg from Ann's phone?" is asked first, and with a yes it is saved in your Downloads,
   as your own file, never over another; with a no, or no answer within 45 seconds, nothing is kept. A device that is not paired is

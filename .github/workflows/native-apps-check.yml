@@ -110,6 +110,32 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: native-settings, retention-days: 7, path: out}
+  personalize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc libgtk-3-dev libwebkit2gtk-4.1-dev libxrandr-dev libxcomposite-dev libxi-dev xvfb x11-utils xdotool xclip imagemagick python3-pil fonts-dejavu-core fonts-liberation >/dev/null
+          # the emoji font Rudolf OS ships, not fonts-noto-color-emoji (its bitmap is scaled differently by each engine)
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: rudolf-settings built as the release builds it (hardened, no warning; its size)
+        run: |
+          cd iso && . systools/hardflags.sh && RUI_WERROR=1 sh sys/ui/build.sh $RUNNER_TEMP/ui $RUNNER_TEMP/rudolf-settings settings $HARD
+          python3 systools/hardcheck.py $RUNNER_TEMP/rudolf-settings && cp $RUNNER_TEMP/rudolf-settings $RUNNER_TEMP/s && strip $RUNNER_TEMP/s
+          # the release's own budget for it, here, so an over-budget build fails here (ci_release.sh step 12): 1.1 MB since 1.6.4
+          # (the owner, 2026-12-11: every page of Settings is in this one program; the other native apps keep 1 MB)
+          NAB=$(stat -c %s $RUNNER_TEMP/s)
+          [ "$NAB" -lt 1153433 ] || { echo "::error title=rudolf-settings is over its 1.1 MB budget::$((NAB / 1024)) KB stripped, over 1.1 MB (systools/ci_release.sh, docs/plan-1.6.4.md)"; exit 1; }
+          echo "::notice title=rudolf-settings::$((NAB / 1024)) KB stripped (budget 1.1 MB)"
+      - name: "settings_t.sh, Personalize (1.6.4 Part 22): each of its ten pages, rudolf-personalize, against the page's Personalize (light, dark, two other accents)"
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules SET_PAGES=ps SET_PORT=8693 SET_DSP=:93 sh iso/qt/native/settings_t.sh $PWD/out light,dark,light-green,dark-pink $RUNNER_TEMP/rudolf-settings
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: native-personalize, retention-days: 7, path: out}
   host:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

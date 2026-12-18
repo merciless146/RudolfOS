@@ -516,6 +516,9 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	done
 	[ -x "$W/broot/usr/bin/rudolf-taskmgr" ] || { echo "the native Task Manager (rudolf-taskmgr) is missing from the base layer"; exit 1; }
 	[ -x "$W/broot/usr/bin/rudolf-settings" ] || { echo "the native Settings (rudolf-settings) is missing from the base layer"; exit 1; }
+	# (1.6.4, docs/plan-1.6.4.md Part 22: Personalize is rudolf-settings started by another name, a link to it: the same program, so rudolfd
+	# knows it as it knows Settings, by its program, /proc/PID/exe, and confines it the same)
+	sudo ln -sfn rudolf-settings "$W/broot/usr/bin/rudolf-personalize" && [ -x "$W/broot/usr/bin/rudolf-personalize" ] || { echo "the native Personalize (rudolf-personalize, a link to rudolf-settings) is missing from the base layer"; exit 1; }
 	# 1.6.0 (plan Part 14): the keyring for Linux apps, gnome-keyring-daemon's secrets part (/usr/lib/rudolf/keyring starts
 	# it at sign-in, as the account's user), with what it needs that the base layer lacks, in a budget of its own, 3 MB.
 	# After WebKit, whose libraries it
