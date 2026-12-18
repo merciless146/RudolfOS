@@ -120,7 +120,7 @@ static void on_open(GtkButton *b, gpointer d)
 }
 static gboolean later(gpointer d) { (void)d; redraw(); return G_SOURCE_REMOVE; }
 static void on_eject(GtkButton *b, gpointer d) { gtk_widget_set_sensitive(GTK_WIDGET(b), FALSE); char p[64], m[300]; snprintf(p, sizeof p, "/api/eject?dev=%s", (char *)d); if (post(p, m, sizeof m) == 200) g_timeout_add(800, later, NULL); else { gtk_widget_set_sensitive(GTK_WIDGET(b), TRUE); set_notify("Eject", m, 1); } }
-static void on_mouse(GtkButton *b, gpointer d) { (void)b; (void)d; set_show("mouse"); }
+static void on_mouse(GtkButton *b, gpointer d) { (void)b; (void)d; rui_shell(SW, "open personalize ptr"); set_note("open personalize ptr"); }   /* (1.6.4 Part 22: the mouse and the touchpad are Personalize's, as devices26.js's) */
 static void on_ext(GtkButton *b, gpointer d) { (void)b; (void)d; set_show("upd"); }
 static void on_scan(GtkButton *b, gpointer d) { (void)b; (void)d; rui_shell(SW, "open scan"); set_note("open scan"); }
 static void on_refresh(GtkButton *b, gpointer d) { (void)b; (void)d; redraw(); }

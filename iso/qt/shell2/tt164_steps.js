@@ -14,6 +14,8 @@ async function __tt164(PDF){const wait=t=>new Promise(r=>setTimeout(r,t)),o={};
  await wait(300);o.reported=__ttv.splice(0).length;
  USER=USER||ACCTS[0];USER.r='admin';const closeAll=()=>{wins.slice().forEach(w=>{try{w.dirty=0;w.close()}catch(e){}});document.querySelectorAll('.rmodal,.ctx').forEach(x=>x.remove())};closeAll();
  o.pages=[];for(const s of SETPAGES){window.__ttAt='Settings '+s[0];try{settings(s[0])}catch(e){o.pages.push(s[0]+': '+e.message);continue}await wait(350);o.pages.push(s[0])}
+ /* (1.6.4 Part 22: Personalize's pages, the Start menu's PSPAGES, and Settings' Mouse page, which only links now and left SETPAGES) */
+ closeAll();for(const s of [...PSPAGES.map(x=>['ps',x[0]]),['set','mouse']]){window.__ttAt=(s[0]=='ps'?'Personalize ':'Settings ')+s[1];try{(s[0]=='ps'?personalize:settings)(s[1])}catch(e){o.pages.push(s.join(' ')+': '+e.message);continue}await wait(350);o.pages.push(s.join(' '))}
  closeAll();
  o.apps=[];for(const k of Object.keys(APPS)){if(/^(shutdown|restart|logout|lock|sleep)$/.test(k))continue;window.__ttAt='app '+k;try{launch(k)}catch(e){}await wait(450);o.apps.push(k);closeAll()}
  window.__ttAt='a document';{const d=document.createElement('div');document.body.appendChild(d);docShow(d,'<p onclick="x()">doc</p><script>1<\/script>');o.doc=d.innerHTML;d.remove()}

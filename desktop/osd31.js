@@ -47,7 +47,7 @@ function sysVolPop(){const old=document.querySelector('.svp');if(old){old.remove
  document.body.appendChild(p);sysVolUpd();flyPlace(p,B);
  const rg=p.querySelector('input[type=range]'),mu=p.querySelector('input[type=checkbox]');
  rg.oninput=()=>{SV.v=+rg.value;SV.m=false;sysVolUpd();sysVolSet({set:rg.value})};rg.onchange=()=>sfx('notify');
- mu.onchange=()=>sysVolSet({muted:mu.checked?1:0});p.querySelector('a').onclick=e=>{e.preventDefault();p.remove();settings('vol')};
+ mu.onchange=()=>sysVolSet({muted:mu.checked?1:0});p.querySelector('a').onclick=e=>{e.preventDefault();p.remove();personalize('snd')};   /* (1.6.4 Part 22: the desktop's sounds are Personalize's) */
  sysVolGet()}
 function sysVolStep(d){sysVolSet({step:d>0?'up':'down'})}
 /* Settings › Volume Controls: System volume above the desktop's own mix */

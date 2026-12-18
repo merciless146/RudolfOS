@@ -1032,8 +1032,8 @@ async function checkDevs() {
     ok('Dv3. The print queue: Letter.pdf\'s Cancel: print/cancel?id=12', /POST print\/cancel\?id=12/.test(since()), since()) }
   { await scrollTo('dvscan'); click(rect('dvscan')); await until(() => /open scan/.test(acts()), 3000);
     ok('Dv4. 📠 Open Scan: the Scan app asked of the shell', /open scan/.test(acts()), lines('act').slice(-3)) }
-  { const bd = rect('body'); xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300}`); for (let i = 0; i < 30; i++) xdo('click 4'); await wait(500); await scrollTo('dvmouse1'); click(rect('dvmouse1')); await until(() => line('page') == 'mouse', 3000);
-    ok('Dv5. The touchpad\'s Settings: Mouse and touchpad', line('page') == 'mouse', line('page')) }
+  { const bd = rect('body'); xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300}`); for (let i = 0; i < 30; i++) xdo('click 4'); await wait(500); await scrollTo('dvmouse1'); click(rect('dvmouse1')); await until(() => /act open personalize ptr/.test(nst()), 3000);
+    ok('Dv5. The touchpad\'s Settings: Personalize asked for at Pointer and touch (open personalize ptr; 1.6.4 Part 22), Settings left at Devices', /act open personalize ptr/.test(nst()) && line('page') == 'devs', [line('page'), lines('act').slice(-2)]) }
   // (1.6.4 Part 13, item 3) Start-up and Recovery, from GET fw/guard; the stand-in's answer is D/fwguard (same_rd.py)
   const fw = o => fs.writeFileSync(path.join(D, 'fwguard'), JSON.stringify(Object.assign({ok: true, uefi: true, secureboot: 'on', mok: true,
     firmware: {vendor: 'ASUS', version: '311', date: '01/01/2026', esrt: ''}, recovery: 'official',
