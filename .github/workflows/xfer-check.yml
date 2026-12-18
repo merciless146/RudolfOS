@@ -11,6 +11,8 @@
 #   webkit: the same in WebKitGTK (rudolf-webkit, the engine of Lite and Native) with real mouse input (iso/qt/webkit/xdrag61_ci.py)
 #   1.6.4 Part 20 item 3, Properties › Permissions (desktop/fsperm64.js): the same steps on the page (iso/qt/shell2/fsperm164_t.js), Lite
 #           (fsperm164_ci.py) and Native, drawn as Chromium draws it (iso/qt/native/fsperm164_t.js by same_t.sh)
+#   1.6.4 Part 20 item 4, live updates (desktop/fswatch64.js, the page's one fs/watch stream): the same steps on the page
+#           (iso/qt/shell2/fswatch164_t.js), Lite (fswatch164_ci.py) and Native, drawn as Chromium draws it (iso/qt/native/fswatch164_t.js)
 #   1.6.1 Part 28, File Explorer to the desktop: the page (iso/qt/shell2/explorer-desk161_t.js), Lite (xdrag61_ci.py), and the native
 #           desktop (rudolf-native, iso/qt/host/xdesk161_t.sh, compared with Standard's page: iso/qt/native/explorer-desk161_std.js)
 name: File Explorer transfers check
@@ -21,7 +23,8 @@ on:
     paths: ['desktop/files25.js', 'desktop/xfer61.js', 'desktop/oneapp59.js', 'desktop/dl27.js', 'desktop/drivecopy60.js', 'iso/sys/rudolfd.c', 'iso/www/index.html',
       'iso/qt/host/fsxfer161_t.sh', 'iso/qt/host/fixtures/fsxfer.c', 'iso/sys/rudolfd-fsuser.inc', 'iso/qt/host/fsuser164_t.sh', 'iso/qt/host/fixtures/fsuserapi.c', 'iso/sys/rudolfd-trash.inc', 'iso/qt/host/trash164_t.sh', 'iso/sys/rudolfd-fswatch.inc', 'iso/qt/host/fswatch164_t.sh', 'iso/sys/rudolfd-fsperm.inc', 'iso/qt/host/fsperm164_t.sh', 'iso/qt/host/fssearch_t.sh', 'iso/qt/host/fxdrive164_t.sh', 'iso/qt/host/fixtures/fxdriveapi.c', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/devplug', 'iso/qt/shell2/xdrag161_t.js', 'iso/qt/webkit/xdrag61_ci.py', '.github/workflows/xfer-check.yml',
       'desktop/deskxfer61.js', 'desktop/shell25.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/explorer-desk161_t.js', 'iso/qt/host/xdesk161_t.sh', 'iso/qt/native/explorer-desk161_std.js',
-      'desktop/fsperm64.js', 'iso/qt/shell2/fsperm164_steps.js', 'iso/qt/shell2/fsperm164_t.js', 'iso/qt/webkit/fsperm164_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/native/fsperm164_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/host/fixtures/fsperm_rd.py']
+      'desktop/fsperm64.js', 'iso/qt/shell2/fsperm164_steps.js', 'iso/qt/shell2/fsperm164_t.js', 'iso/qt/webkit/fsperm164_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/native/fsperm164_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/host/fixtures/fsperm_rd.py',
+      'desktop/fswatch64.js', 'desktop/home56.js', 'iso/qt/shell2/fswatch164_steps.js', 'iso/qt/shell2/fswatch164_t.js', 'iso/qt/webkit/fswatch164_ci.py', 'iso/qt/native/fswatch164_t.js', 'iso/qt/host/fixtures/fswatch_rd.py']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -62,6 +65,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: fsperm164-page, retention-days: 7, path: perm-pics, if-no-files-found: ignore}
+      - name: Live updates, Trusted Types enforced (1.6.4 Part 20, item 4)
+        if: always()
+        run: node iso/qt/shell2/fswatch164_t.js "" $PWD/watch-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: fswatch164-page, retention-days: 7, path: watch-pics, if-no-files-found: ignore}
       - name: File Explorer's earlier checks
         run: for t in files_t fe56_t drives60_t drivecopy60_t rename56_t deskicons_t deskmenu57_t lxdesk_t; do echo "== $t"; node iso/qt/shell2/$t.js | tail -3 || exit 1; done
   webkit:
@@ -84,6 +93,14 @@ jobs:
         run: |
           Xvfb :98 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
           mkdir -p perm-lite && cd perm-lite && DISPLAY=:98 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/fsperm164_ci.py ../rudolf-webkit
+      - name: Live updates on the Lite desktop, the steps Chromium takes (1.6.4 Part 20, item 4)
+        if: always()
+        run: |
+          Xvfb :97 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p watch-lite && cd watch-lite && DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/fswatch164_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: fswatch164-lite, retention-days: 7, path: watch-lite, if-no-files-found: ignore}
   native-perms:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -99,6 +116,21 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: fsperm164-native, retention-days: 7, path: out}
+  native-watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: Live updates on the native desktop, drawn as Chromium draws them (1.6.4 Part 20, item 4)
+        run: mkdir -p out/watch && NODE_PATH=$PWD/node_modules SAME_SCRIPT=fswatch164_t.js SAME_PORT=8754 SAME_DSP=:96 sh iso/qt/native/same_t.sh $PWD/out/watch
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: fswatch164-native, retention-days: 7, path: out}
   native:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

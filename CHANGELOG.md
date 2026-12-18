@@ -24,6 +24,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **File Explorer and the desktop show changes at once (Part 20, item 4).** A file a Linux app, Wine, a download or another
+  window saves, renames or deletes appears, changes or goes in every File Explorer window showing its folder, and on the
+  desktop, as soon as it happens, instead of when the window is next opened or 15 seconds later. A folder deleted, moved
+  or renamed while it is open takes the window up a level, which says why; a drive removed takes it to your home. The whole
+  desktop uses one watch, whatever the number of windows. A network share or a phone shows what this computer changes at
+  once, and what another one changes when its window is used (clicked); so does any window when the computer already has
+  as many watches as it allows. The same in Chromium, Lite and Native. Tests `fswatch164_t.js` 27/27, Lite 18/18, Native
+  18/18 (its picture 0.47 % from Chromium's).
 - **Personalize on the native desktop too.** Personalize opens as a window of its own there, as fast as Settings, with the
   same ten pages, each drawn and kept as Chromium mode draws and keeps it; the native Settings has the links where the sections
   were, and its search opens what moved in Personalize. It is the native Settings program started by another name, so nothing

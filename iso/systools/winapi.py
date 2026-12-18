@@ -221,7 +221,6 @@ ASKED_BY_NONE = {
     'fs/trash-list': "1.6.4 Part 20, item 5: what is in the Trash of the home and of every drive; the Trash window (Freebuff's page) asks for it next",
     'fs/trash-restore': "1.6.4 Part 20, item 5: an item put back; the Trash window (Freebuff's page) asks for it next",
     'fs/trash-empty': "1.6.4 Part 20, item 5: one item, one drive's Trash or all of it deleted for good; the Trash window (Freebuff's page) asks for it next",
-    'fs/watch': "1.6.4 Part 20, item 4: the open folders watched, a stream of what changed; File Explorer and the desktop (Freebuff's page, item 9) ask for it next",
     'phones': "1.6.4 Part 20, item 6: the phones and cameras plugged in by USB; File Explorer's sidebar (its page, next) asks for it",
     'phones/*': '(as phones/open and phones/close)',
     'phones/open': "1.6.4 Part 20, item 6: a phone's files opened for the account signed in; File Explorer's sidebar (its page, next) asks for it",

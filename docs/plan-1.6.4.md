@@ -2518,6 +2518,19 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    nothing else answers (measured on Chromium and WebKitGTK). A network share tells only this computer's own changes
    (`"remote":true`). Tests `fswatch164_t.sh` 28/28, `confine161_t.sh` 13g. **Left for the page (Freebuff):** one stream for all of
    a page's windows and its desktop, opened again when the folders change (the new one first), each changed folder read again.
+   **The page built (2026-12-17, track W, branch `fx164-page4-watch`, `desktop/fswatch64.js`):** one stream for each page: the desktop's
+   folder (the main page; on Native its hidden page, which tells the shell) and every File Explorer window's panes, the tab in view
+   first, at most 32; a folder of C:\ by where the home has it on the disk (permOfC), nothing of C:\ when it is not on the disk
+   (Guest's, the browser's storage); another account's folder (grant=) a stream of its own. A new set: the new stream first, the
+   old one closed after its "ready", every folder new to it read again. "changed": a drive's folder in view read again and drawn
+   only when it changed (no "Loading…", scroll, focus and the selection kept; held while a name is typed); a folder of the home:
+   home56.js's hdRefresh. "gone": up a level, said why; a drive's top or "unmounted": the home, "NAME is no longer there."; a
+   folder of C:\ gone from the home: the nearest one above it. "again", or no end line: asked again (a pause that doubles while it
+   fails, up to a minute). 429: this page's own old stream given up, then asked once more; still 429, or a share's or a phone's
+   folder ("remote"): read again when the window is used (clicked or focused, at most every 2 s). The home's 15-second reading
+   kept. Tests `fswatch164_t.js` in Chromium 27/27 (two windows, a standard account's desktop and Documents on the disk, Guest's
+   view, the web edition), the same steps on Lite (`fswatch164_ci.py` 18/18) and Native (18/18, the window drawn as Chromium
+   draws it: 0.47 %). Not run against the real rudolfd, QEMU or a real share or phone.
 5. **A Trash for every drive (Claude; the page Freebuff's).** As other desktops do (the freedesktop.org Trash): the home's
    `~/.local/share/Trash`, a drive's `.Trash-UID`; Delete moves there, the Trash lists every drive's, Restore puts a file back,
    Empty is final. A network share or a read-only drive has no Trash: Delete says it is final and asks first.
