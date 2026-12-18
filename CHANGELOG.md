@@ -29,6 +29,20 @@ Summary: Security hardening: every check run each week and before each beta, a p
   the volume's Desktop sounds…, the touchpad's and the mouse's Settings in Settings › Devices, Help's Accessibility page and the
   Start menu's search open Personalize at the page that has them now; the search shows Personalize's pages in a group of their
   own, and Settings' as before. The same in Chromium, Lite and Native (docs/plan-1.6.4.md Part 22, its third part).
+- **Phones and cameras in File Explorer (Part 20, item 6).** A phone or camera plugged in by USB shows in File Explorer's
+  sidebar under Phones. A click opens its files like a USB stick's; a phone that asks first says, in the window, to unlock it
+  and choose Allow (or Trust), and its files appear as soon as you do. ⏏ (or Close in the window) makes it safe to take
+  out. A camera that cannot be written to opens read only; deleting on a phone is final and asked first. Nothing opens while
+  the screen is locked. The same in Chromium, Lite and Native. Tests `phone164_t.js` 23/23, Lite 18/18, Native 18/18 (its
+  picture 0.46 % from Chromium's).
+- **Cloud storage, in rudolfd (Part 20, item 8; File Explorer's Cloud uses it next).** A WebDAV folder (a Nextcloud's, an
+  ownCloud's, a NAS box's, any server's) or a Nextcloud can be added to your account and opened as a folder, which File
+  Explorer, Linux apps and Wine use as they use a USB stick. A Nextcloud is signed in to in Oracle, on its own sign-in page: it
+  gives this computer a password of its own, which it can take back, and never sees your Nextcloud password. Passwords are kept
+  in your account's keyring, never in a file; HTTPS only, with a certificate the computer trusts. The program that talks to the
+  cloud runs as a user of its own, confined, and reaches nothing of yours but the one folder; it is closed when you sign out.
+  About 100 KB in the system (with the system's own libcurl). Google Drive, OneDrive and Dropbox, through rclone from the
+  Library, come next. Test `cloud164_t.sh` 36/36 (a WebDAV and Nextcloud stand-in over HTTPS).
 - **A Trash for every drive (Part 20, item 5).** Delete on a USB stick, a memory card, the Windows partition or the Games
   folder now moves what you chose to that drive's own Trash (the one other Linux desktops use, so a Linux app's file manager
   sees the same), and Undo or Ctrl+Z puts it back. The Trash window lists every drive's items beside C:'s own, each under its

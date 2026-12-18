@@ -15,6 +15,8 @@
 #           (iso/qt/shell2/fswatch164_t.js), Lite (fswatch164_ci.py) and Native, drawn as Chromium draws it (iso/qt/native/fswatch164_t.js)
 #   1.6.4 Part 20 item 5, a Trash for every drive (desktop/trash64.js: Delete on a drive, the Trash window): the same steps on the page
 #           (iso/qt/shell2/trash164_t.js), Lite (trash164_ci.py) and Native, drawn as Chromium draws it (iso/qt/native/trash164_t.js)
+#   1.6.4 Part 20 item 6, phones and cameras (desktop/phone64.js: the sidebar's Phones, opening, Close): the same steps on the page
+#           (iso/qt/shell2/phone164_t.js), Lite (phone164_ci.py) and Native, drawn as Chromium draws it (iso/qt/native/phone164_t.js)
 #   1.6.1 Part 28, File Explorer to the desktop: the page (iso/qt/shell2/explorer-desk161_t.js), Lite (xdrag61_ci.py), and the native
 #           desktop (rudolf-native, iso/qt/host/xdesk161_t.sh, compared with Standard's page: iso/qt/native/explorer-desk161_std.js)
 name: File Explorer transfers check
@@ -27,7 +29,8 @@ on:
       'desktop/deskxfer61.js', 'desktop/shell25.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/explorer-desk161_t.js', 'iso/qt/host/xdesk161_t.sh', 'iso/qt/native/explorer-desk161_std.js',
       'desktop/fsperm64.js', 'iso/qt/shell2/fsperm164_steps.js', 'iso/qt/shell2/fsperm164_t.js', 'iso/qt/webkit/fsperm164_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/native/fsperm164_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/host/fixtures/fsperm_rd.py',
       'desktop/fswatch64.js', 'desktop/home56.js', 'iso/qt/shell2/fswatch164_steps.js', 'iso/qt/shell2/fswatch164_t.js', 'iso/qt/webkit/fswatch164_ci.py', 'iso/qt/native/fswatch164_t.js', 'iso/qt/host/fixtures/fswatch_rd.py',
-      'desktop/trash64.js', 'desktop/storage56.js', 'desktop/base_v24.html', 'iso/qt/shell2/trash164_steps.js', 'iso/qt/shell2/trash164_t.js', 'iso/qt/webkit/trash164_ci.py', 'iso/qt/native/trash164_t.js', 'iso/qt/host/fixtures/trash_rd.py']
+      'desktop/trash64.js', 'desktop/storage56.js', 'desktop/base_v24.html', 'iso/qt/shell2/trash164_steps.js', 'iso/qt/shell2/trash164_t.js', 'iso/qt/webkit/trash164_ci.py', 'iso/qt/native/trash164_t.js', 'iso/qt/host/fixtures/trash_rd.py',
+      'desktop/phone64.js', 'iso/sys/rudolfd-phone.inc', 'iso/qt/shell2/phone164_steps.js', 'iso/qt/shell2/phone164_t.js', 'iso/qt/webkit/phone164_ci.py', 'iso/qt/native/phone164_t.js', 'iso/qt/host/fixtures/phone_rd.py']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -80,6 +83,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: trash164-page, retention-days: 7, path: trash-pics, if-no-files-found: ignore}
+      - name: Phones and cameras, Trusted Types enforced (1.6.4 Part 20, item 6)
+        if: always()
+        run: node iso/qt/shell2/phone164_t.js "" $PWD/phone-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: phone164-page, retention-days: 7, path: phone-pics, if-no-files-found: ignore}
       - name: File Explorer's earlier checks
         run: for t in files_t fe56_t drives60_t drivecopy60_t rename56_t deskicons_t deskmenu57_t lxdesk_t; do echo "== $t"; node iso/qt/shell2/$t.js | tail -3 || exit 1; done
   webkit:
@@ -118,6 +127,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: trash164-lite, retention-days: 7, path: trash-lite, if-no-files-found: ignore}
+      - name: Phones and cameras on the Lite desktop, the steps Chromium takes (1.6.4 Part 20, item 6)
+        if: always()
+        run: |
+          Xvfb :95 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p phone-lite && cd phone-lite && DISPLAY=:95 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/phone164_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: phone164-lite, retention-days: 7, path: phone-lite, if-no-files-found: ignore}
   native-perms:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -128,6 +145,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null   # (the OS's emoji font, as same_t.sh needs: both engines draw the same icons)
       - name: Properties › Permissions on the native desktop, drawn as Chromium draws it (1.6.4 Part 20, item 3)
         run: mkdir -p out/perm && NODE_PATH=$PWD/node_modules SAME_SCRIPT=fsperm164_t.js SAME_PORT=8748 SAME_DSP=:95 sh iso/qt/native/same_t.sh $PWD/out/perm
       - if: always()
@@ -143,6 +161,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null   # (the OS's emoji font, as same_t.sh needs: both engines draw the same icons)
       - name: Live updates on the native desktop, drawn as Chromium draws them (1.6.4 Part 20, item 4)
         run: mkdir -p out/watch && NODE_PATH=$PWD/node_modules SAME_SCRIPT=fswatch164_t.js SAME_PORT=8754 SAME_DSP=:96 sh iso/qt/native/same_t.sh $PWD/out/watch
       - if: always()
@@ -158,11 +177,28 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null   # (the OS's emoji font, as same_t.sh needs: both engines draw the same icons)
       - name: A Trash for every drive on the native desktop, drawn as Chromium draws it (1.6.4 Part 20, item 5)
         run: mkdir -p out/trash && NODE_PATH=$PWD/node_modules SAME_SCRIPT=trash164_t.js SAME_PORT=8758 SAME_DSP=:94 sh iso/qt/native/same_t.sh $PWD/out/trash
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: trash164-native, retention-days: 7, path: out}
+  native-phone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null   # (the OS's emoji font, as same_t.sh needs: both engines draw the same icons)
+      - name: Phones and cameras on the native desktop, drawn as Chromium draws them (1.6.4 Part 20, item 6)
+        run: mkdir -p out/phone && NODE_PATH=$PWD/node_modules SAME_SCRIPT=phone164_t.js SAME_PORT=8768 SAME_DSP=:93 sh iso/qt/native/same_t.sh $PWD/out/phone
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: phone164-native, retention-days: 7, path: out}
   native:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

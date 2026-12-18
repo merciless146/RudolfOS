@@ -2575,6 +2575,18 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    Weight: 2.2 MB in the base layer (libmtp, libgphoto2, libexif; measured on r2026121615's), nothing running until one is opened. Tests
    `phone164_t.sh` 33/33 (a stand-in phone, libgphoto2's own folder camera), `phone164_q.py` 14/14 (QEMU's usb-mtp on the release's
    kernel, the real libraries). **Left for the page:** the sidebar's phones, "Allow on the phone", Close.
+   **The page built (2026-12-18, track W, branch `fx164-page6-phones`, `desktop/phone64.js`):** File Explorer's sidebar has Phones (GET
+   phones; files25.js's drawSide calls phSide; not in a chooser yet: item 9), each by its name, 📱 or 📷; a click: POST phones/open and its
+   folder shown at once ("Reading the phone…" while a folder is read); "allow": the sidebar and the window say to unlock it and choose
+   Allow (or Trust); the folder read again at rudolfd's phone event; "failed": its reason, a click tries again; ⏏ in the sidebar and
+   "⏏ Close (safe to remove)" in the pane: POST phones/close (409 said); a closed or unplugged phone takes its panes to the home, with why;
+   "write":false: the pane read only (made writable when rudolfd says it is ready and writable); at its top nothing is made; 403, 404, 409
+   and 423 said in rudolfd's words; locked: the sidebar says it opens after the unlock. Read at a sign-in, an unlock, rudolfd's usb and
+   phone events, never polled; on the native desktop the page that hears an event tells the others (a BroadcastChannel). Delete on a phone:
+   final, asked first (item 5's page, fs/trash). Tests `phone164_t.js` in Chromium 23/23 (an administrator, a standard account, nobody signed
+   in at rudolfd, rudolfd's event through events/wait, the web edition), the same steps on Lite (`phone164_ci.py` 18/18) and Native (18/18,
+   the window drawn as Chromium draws it: 0.46 %), against a stand-in (`fixtures/phone_rd.py`) whose words are checked against
+   rudolfd-phone.inc. Not run with a real phone or camera.
 7. **Bluetooth file transfer (Claude: obexd and its request; the page Freebuff's).** "Send to › Bluetooth device…" from File
    Explorer, and a file sent to the computer asked first ("Accept a file from Phone?"), then in Downloads.
    **Status (2026-12-17): the request built** (track X, branch `fx164-item7-bluetooth`; `rudolfd-btfiles.inc`, `rudolf-drives-obex.inc`,
@@ -2599,6 +2611,26 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    program); then Google Drive, OneDrive and Dropbox through rclone, a package of the Library downloaded only when an account
    adds such a cloud (signed, as every package). Mounted as the account's user, signed in through Oracle, the sign-ins in the
    account's keyring, never in a file.
+   **Status (2026-12-18): WebDAV and Nextcloud built** (track X, branch `fx164-item8-cloud`; `rudolfd-cloud.inc`,
+   `rudolf-drives-cloud.inc`, `rudolf-davfs.c`, `systools/addcloud.sh`): `GET cloud` (the account's clouds and their states, never a
+   password), `POST cloud/add?kind=webdav&url=` (the name and password in the body: tried first, then kept), `POST cloud/login?url=`
+   and `GET cloud/login?poll=` (Nextcloud's Login Flow v2: the page opens the sign-in address in Oracle; Nextcloud gives this
+   computer an app password of its own, which it can take back; rudolfd keeps the poll token, the page gets only a number),
+   `POST cloud/open?id=`, `cloud/close?id=`, `cloud/remove?id=` (the app password given back too); events `cloud {"a","id"}`. An
+   account's alone (Guest and nobody: 403). Its list is a file of its encrypted folder (`.config/rudolf/clouds`, read and written by a
+   child that became its user; no password in it), each password only in its keyring (rudolf-portal, key `cloud-ID`, ID made from the
+   account, kind, address and name, so a line changed in the file finds no password). An opened cloud is `/media/cloud-NAME`, a FUSE
+   mount for the account's user alone (no `allow_other`; nosuid, nodev, noexec), served by `rudolf-davfs`: no new program of anyone
+   else's (libcurl, the base layer's, does HTTPS), its own user (davfs, 957), no capabilities, Landlock (no file but the name
+   service's five; TCP only to the cloud's port and DNS's), seccomp (threads only, the internet's sockets only, no exec, no
+   executable memory), always on. HTTPS only (TLS 1.2 or newer), the certificate checked against the system's authorities, no
+   redirect, no proxy. Every name, size and date the server sends is read there alone (made harmless; another server's, a parent's,
+   a deeper or a zero-byte name never shown); a file is sent whole when closed (PUT), read in 4 MB pieces (Range). No Trash
+   (`fs/trash`: final), no permissions (`fs/perm`), `fs/watch` `"remote"`. Closed at a sign-out before the folder is locked and at any
+   other sign-in; a sign-in refused while open closes it with why "password". Weight: rudolf-davfs 72 KB (libfuse3 is phones'). Test
+   `cloud164_t.sh` 36/36 (fixtures/davserver.py: WebDAV and Nextcloud's sign-in over HTTPS on the runner). **Still to do in item 8:**
+   Google Drive, OneDrive and Dropbox through rclone from the Library (track X's next PR). **Left for the page:** File Explorer's
+   Cloud (add a WebDAV folder, sign in to a Nextcloud in Oracle, open, close, remove, why).
 9. **One sidebar (Freebuff; Claude reviews):** Home, Favourites, This computer, Drives, Phones, Network, Cloud, Trash, as other
    file managers have it; search across what is reachable; every chooser (1.6.3 Part 22) offering the same places. On all
    three engines (Chromium the baseline).
