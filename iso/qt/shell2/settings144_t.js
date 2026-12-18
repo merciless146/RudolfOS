@@ -113,7 +113,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   t = await pers('snd'); ok('27b. ...with their volume and every event', /All desktop sounds/i.test(t) && /Startup chime/i.test(t) && /Screenshot/i.test(t)); await q("PSW.close()");
   // search
   const sr = async w => q(`startSearch(${JSON.stringify(w)}).filter(r=>r.g=='Settings').map(r=>r.t)`);
-  ok('Settings search finds the moved controls on their new pages', (await sr('double-click')).some(x => /Mouse/.test(x)) && (await sr('language')).some(x => /^System/.test(x)) && (await sr('web search')).some(x => /^Oracle/.test(x)) && (await sr('desktop page')).some(x => /About/.test(x)), [await sr('double-click'), await sr('language'), await sr('web search')]);
+  ok('Settings search finds the moved controls on their new pages (the mouse\'s in Personalize: 1.6.4 Part 22)', await q("startSearch('double-click').some(r=>r.g=='Personalize'&&/^Pointer and touch/.test(r.t))&&!startSearch('double-click').some(r=>r.g=='Settings')") && (await sr('language')).some(x => /^System/.test(x)) && (await sr('web search')).some(x => /^Oracle/.test(x)) && (await sr('desktop page')).some(x => /About/.test(x)), [await sr('double-click'), await sr('language'), await sr('web search')]);
   // 1.4.5: the desktop's right-click menu
   await q("wins.slice().forEach(w=>w.close())"); await wait(300);
   await q("deskMenu(700,300)"); await wait(400);

@@ -72,7 +72,7 @@ function devPanel(c) {
     /* (the page is drawn after Settings' search has looked at it: AutoPlay's rows are given to it again, so they can be found) */
     if (typeof discAutoSec == 'function' && typeof ssHarvest == 'function') try { ssHarvest('devs', box) } catch (e) {}
     if (typeof fwGuardLoad == 'function') fwGuardLoad(box);
-    box.querySelectorAll('[data-mouse]').forEach(b => b.onclick = () => { const W = c.closest('.win'); const n = W && W.querySelector(".sn div[data-k='mouse']"); n && n.click() });
+    box.querySelectorAll('[data-mouse]').forEach(b => b.onclick = () => personalize('ptr'));   /* (1.6.4 Part 22: the mouse and the touchpad are Personalize's) */
   };
   c.querySelector('.dvr').onclick = draw;
   const live = () => { if (!c.isConnected) { removeEventListener('rudolf-drive', live); removeEventListener('rudolf-usb', live); return } setTimeout(draw, 600) };

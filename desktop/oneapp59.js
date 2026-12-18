@@ -728,8 +728,8 @@ function oaPortalRun(){const opens=r=>r.kind=='openfile'||r.kind=='folder'||(r.k
 function oaSrchRun(){if(typeof startSearch!='function')return;window.__oaSrch=qq=>{let L=[];try{L=startSearch(String(qq||''))}catch(e){}
     return JSON.stringify({r:L.map(it=>{const o={g:String(it.g||''),t:String(it.t||''),i:String(it.i||''),sub:String(it.sub||'')};
      if(it.g=='Calculator'){o.a='copy';o.v=String(it.t).split(' = ').pop();return o}
-     const sv=[launch,settings,openPath];try{launch=k=>{o.a='app';o.k=String(k)};settings=k=>{o.a='set';o.k=typeof k=='string'?k:''};openPath=p=>{o.a='file';o.p=Array.isArray(p)?p.join('\\'):String(p)};it.f()}
-     catch(e){}finally{[launch,settings,openPath]=sv}return o})})};
+     const sv=[launch,settings,openPath,personalize];try{launch=k=>{o.a='app';o.k=String(k)};settings=k=>{o.a='set';o.k=typeof k=='string'?k:''};openPath=p=>{o.a='file';o.p=Array.isArray(p)?p.join('\\'):String(p)};personalize=k=>{o.a='ps';o.k=typeof k=='string'?k:''};it.f()}   /* (1.6.4 Part 22: ps, Personalize at a page) */
+     catch(e){}finally{[launch,settings,openPath,personalize]=sv}return o})})};
    oaAppsReady().then(()=>oaPost({op:'srch'}));}
 /* the shell's single actions (#app=do-pin, do-qs, do-short, do-nc, do-mute): done with q (the address's or __oaDo's), told with fin (oaFin
    closes the page; the hidden page's fin does not); true when handled */

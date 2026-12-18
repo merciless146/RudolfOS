@@ -2,12 +2,15 @@ name: Personalize (1.6.4 Part 22)
 # docs/plan-1.6.4.md Part 22: Personalize, the app that has the desktop's look, its sounds and the pointer, taken from Settings. personalize64_t.js:
 # every setting that moved on its page and not in Settings, every one that stays still there, the links, Search from both windows, the same keys,
 # Apply, Revert and Reset per page, a standard user and a Guest, Trusted Types, Chromium's page and Lite's; and the tests of the rows that moved and
-# of Settings' own pages. Nothing is published.
+# of Settings' own pages. The third PR's: the places that open Personalize (pslinks64_t.js: the desktop's Personalize, the taskbar's Taskbar
+# settings, the volume's Desktop sounds…, Settings › Devices, Help, the start menu's search) and Native's own (tbbeh_t.js, flybeh_t.js: the same
+# steps on Native against Chromium). Nothing is published.
 on:
   workflow_dispatch:
   pull_request:
     paths: ['desktop/personalize64.js', 'desktop/settings25.js', 'desktop/settings31.js', 'desktop/setsearch59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'desktop/saver31.js', 'desktop/lock58.js',
-      'desktop/titlebar59.js', 'desktop/tbbtn59.js', 'desktop/accent56.js', 'desktop/devices26.js', 'desktop/osd31.js', 'desktop/sndrs60.js', 'iso/qt/shell2/personalize64_t.js', '.github/workflows/personalize164-check.yml']
+      'desktop/titlebar59.js', 'desktop/tbbtn59.js', 'desktop/accent56.js', 'desktop/devices26.js', 'desktop/osd31.js', 'desktop/sndrs60.js', 'iso/qt/shell2/personalize64_t.js', '.github/workflows/personalize164-check.yml',
+      'desktop/shell25.js', 'desktop/apps25b.js', 'desktop/oneapp59.js', 'iso/qt/shell2/pslinks64_t.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/tbbeh_t.js', 'iso/qt/native/flybeh_t.js']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -24,6 +27,8 @@ jobs:
         run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
       - name: "personalize64_t.js: what moved, what stayed, the links, Search, the same keys, other accounts"
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/personalize64_t.js out
+      - name: "pslinks64_t.js: the places that open Personalize, and the start menu's search"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/pslinks64_t.js
       - name: Settings' pages and its search
         run: for t in settings144_t setsearch59_t sethooks61_t; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t.js || exit 1; done
       - name: The rows that moved, each module's own test
@@ -31,3 +36,26 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: personalize, retention-days: 7, path: out}
+  native-links:
+    # (the third PR) Native's desktop menu, taskbar menu, volume pop-up and start menu search open Personalize as Chromium's page does
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil python3-numpy gcc xvfb xdotool x11-utils imagemagick faketime libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page and rudolf-native
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+      - name: "tbbeh_t.js: the taskbar's and the desktop's menus and the start menu's search, Native against Chromium"
+        run: mkdir -p out/tb && NODE_PATH=$PWD/node_modules SAME_SCRIPT=tbbeh_t.js SAME_PORT=8766 SAME_DSP=:96 sh iso/qt/native/same_t.sh $PWD/out/tb "" $RUNNER_TEMP/rudolf-native
+      - name: "flybeh_t.js: the tray's pop-ups (Desktop sounds… opens Personalize), Native against Chromium"
+        if: always()
+        run: mkdir -p out/fly && NODE_PATH=$PWD/node_modules SAME_SCRIPT=flybeh_t.js SAME_PORT=8767 SAME_DSP=:97 sh iso/qt/native/same_t.sh $PWD/out/fly "" $RUNNER_TEMP/rudolf-native
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: personalize-native-links, retention-days: 7, path: out}

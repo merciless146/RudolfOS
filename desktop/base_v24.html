@@ -5047,7 +5047,7 @@ DESK.addEventListener('auxclick',e=>{if(e.button!==1)return;const bar=e.target.c
 $('#tasks').addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const b=e.target.closest('button');const W=b&&winOf(b);if(W)return winMenu(W,e.clientX,e.clientY);barMenu(e.clientX,e.clientY)});
 $('#tasks').addEventListener('auxclick',e=>{if(e.button!==1)return;const b=e.target.closest('button'),W=b&&winOf(b);if(W){e.preventDefault();W.close()}});
 function barMenu(x,y){cmenu(x,y,[['Show desktop',()=>wins.forEach(o=>{if(!o.min)o.el.querySelector('.mn').click()}),wins.length>0],['Restore all windows',()=>wins.forEach(o=>{if(o.min)o.focus()}),wins.some(o=>o.min)],['Cascade windows',()=>{let i=0;wins.filter(o=>!o.min).forEach(o=>{if(o.el.classList.contains('max'))maxToggle(o);o.el.style.left=20+i*28+'px';o.el.style.top=20+i*28+'px';o.focus();i++})},wins.length>0],'-',
-  ['Close all windows',()=>wins.slice().forEach(o=>o.close()),wins.length>0],'-',['Taskbar settings',()=>settings('disp')]],{title:'Taskbar'})}
+  ['Close all windows',()=>wins.slice().forEach(o=>o.close()),wins.length>0],'-',['Taskbar settings',()=>personalize('tb')]],{title:'Taskbar'})}
 $('#bar').addEventListener('contextmenu',e=>{if(e.defaultPrevented)return;if(e.target.closest('#tasks,#start,#vol,#net,#tray'))return;e.preventDefault();barMenu(e.clientX,e.clientY)});
 /* start button and start menu */
 $('#start').addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();$('#menu').style.display='none';

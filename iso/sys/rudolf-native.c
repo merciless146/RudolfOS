@@ -677,7 +677,7 @@ static void fget_jv(void *v, const char *k, char *o, size_t n);
 static void toast_addf(AppWin *from, const char *sid, FGet g, void *v);
 static void nt_notef(FGet g, void *v);
 static void toast_add(AppWin *from, JSCValue *v);
-static void tb_settings(const char *page);
+static void tb_settings(const char *page); static void tb_personalize(const char *page);
 static void nt_note(JSCValue *v);
 static void open_with(const char *file, const char *key);
 static void kbcap_msg(AppWin *a, int on);
@@ -3614,6 +3614,7 @@ static void srch_do(int i)
 	if (i < 0 || i >= NSRI) return; SItem it = SRI[i]; menu_hide(); MQ[0] = 0; NSRI = 0;
 	if (!strcmp(it.a, "app")) { for (GList *l = WINS; l; l = l->next) { AppWin *w = l->data; if (!w->hidden && !strcmp(w->k, it.arg)) { appwin_activate(w); return; } } app_open(it.arg, NULL); }
 	else if (!strcmp(it.a, "set")) { if (it.arg[0] && id_ok(it.arg)) tb_settings(it.arg); else sc_settings(); }
+	else if (!strcmp(it.a, "ps")) tb_personalize(it.arg);   /* (1.6.4 Part 22: Personalize's pages, oneapp59.js oaSrchRun's "ps") */
 	else if (!strcmp(it.a, "file") && it.arg[0]) app_open_ex("do-fs", it.arg, "&op=open", 2);   /* (the file with its app, as the page's openPath) */
 	else if (!strcmp(it.a, "copy")) gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), it.arg, -1);   /* (the sum's value copied, as the page's) */
 }
@@ -5380,6 +5381,7 @@ static void on_di_act(const char *a)
 	if (!strcmp(a, "arrange")) di_arrange();
 	else if (!strcmp(a, "refresh")) apps_load();
 	else if (!strncmp(a, "app:", 4)) app_open(a + 4, NULL);
+	else if (!strncmp(a, "ps:", 3)) tb_personalize(a + 3);
 	else if (!strcmp(a, "wgpick")) wg_picker();
 	else if (!strcmp(a, "open") && d) di_open(i);
 	else if (!strcmp(a, "rename") && d && d->fp[0]) rename_ask(d->fp, d->n, NULL);
@@ -5402,7 +5404,7 @@ static void di_menu(GdkEventButton *e, int icon)
 	static const CMI DESKM[] = { CM("New folder", "📁", "", "pageh:New folder"), CM("New text document", "📄", "", "pageh:New text document"), CM("Add a widget…", "🧩", "", "wgpick"), CMS,
 		CM("Paste", "", "Ctrl+V", "pageh:Paste"), CM("Arrange icons by name", "", "", "arrange"), CM("Desktop icons…", "🖥️", "", "page:Desktop icons…"), CM("Refresh", "", "F5", "refresh"), CMS,
 		CM("Open File Explorer", "", "", "app:explorer"), CM("Open Command Prompt", "", "", "app:prompt"), CM("Show all windows", "", "Super+Tab", "overview"), CM("Task Manager", "📊", "Ctrl+Shift+Esc", "app:taskmgr"), CMS,
-		CM("Open settings…", "", "", "app:settings") };
+		CM("Personalize", "", "", "ps:bg"), CM("Open settings…", "", "", "app:settings") };   /* (1.6.4 Part 22: Personalize, at Background, as shell25.js's) */
 	static const CMI FILEM[] = { CM("Open", "↗", "", "icon:Open"), CM("Open with…", "", "", "iconh:Open with…"), CMS, CM("Cut", "", "Ctrl+X", "iconh:Cut"), CM("Copy", "", "Ctrl+C", "iconh:Copy"),
 		CM("Paste into folder", "", "", "iconh:Paste into folder"), CMS, CM("Rename", "", "F2", "rename"), CM("Move to Trash", "", "Del", "iconh:Move to Trash"), CMS,
 		CM("Properties", "", "", "icon:Properties") };
@@ -6347,6 +6349,9 @@ static int app_running(const char *k) { for (GList *l = WINS; l; l = l->next) { 
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if ((c->ak[0] && !strcmp(c->ak, k)) || (c->nk[0] && !strcmp(c->nk, k))) return 1; } return 0; }   /* (and Oracle's Chromium's windows: 12.3c; a native app's: Part 39) */
 static void tb_page(const char *k, const char *extra, int hidden) { app_open_ex(k, NULL, extra, hidden); }
 static void tb_settings(const char *page) { char *e = qesc(page), ex[96]; snprintf(ex, sizeof ex, "&page=%s", e); g_free(e); tb_page("settings", ex, 0); }
+/* (1.6.4, docs/plan-1.6.4.md Part 22) Personalize at a page (personalize64.js PS_SEC's keys): the taskbar's Taskbar settings, the desktop's Personalize,
+   the volume's Desktop sounds…, the start menu's search, as the page's personalize(PAGE) */
+static void tb_personalize(const char *page) { char ex[64] = ""; if (page && page[0] && id_ok(page) && strlen(page) < 16) snprintf(ex, sizeof ex, "&page=%s", page); tb_page("personalize", ex[0] ? ex : NULL, 0); }
 static void tb_jump(const char *k, const char *label) { char *e = qesc(label), ex[300]; snprintf(ex, sizeof ex, "&jump=%s", e); g_free(e); tb_page(k, ex, 0); }
 static void tb_menu_show(const char *title, CMI *m, int n, int ring, const char *what);
 /* priority: a fourth asks which to take it from */
@@ -6528,7 +6533,7 @@ static void on_tb_act(const char *a)
 			c->x = desk_left() + (int)lround((20 + i * 28) * Z); c->y = work_top() + (int)lround((dy + 20 + i * 28) * Z); place(c); wm_focus(c); i++; }
 		g_list_free(L); }
 	else if (!strcmp(a, "closeall")) { GList *L = g_list_copy(CLIENTS); for (GList *l = L; l; l = l->next) { Client *c = l->data; if (g_list_find(CLIENTS, c) && tb_win(c)) { if (c->app) appwin_ask_close(c->app); else wm_close(c); } } g_list_free(L); }
-	else if (!strcmp(a, "tbset")) tb_settings("disp");
+	else if (!strcmp(a, "tbset")) tb_personalize("tb");   /* (1.6.4 Part 22: the taskbar's settings are Personalize's) */
 	else if (!strncmp(a, "set:", 4)) tb_settings(a + 4);
 	else if (!strncmp(a, "app:", 4)) app_open(a + 4, NULL);
 	else if (!strcmp(a, "run")) app_open("do-run", NULL);
@@ -7298,7 +7303,7 @@ static void fl_act(const char *k, int dbl)
 	else if (!strcmp(k, "open")) { fl_close(); app_open("calendar", NULL); return; }
 	else if (k[0] >= '0' && k[0] <= '9') { if (dbl) { char ex[40]; snprintf(ex, sizeof ex, "&day=%s", k); fl_close(); app_open_ex("calendar", NULL, ex, 0); } return; }
 	else if (!strcmp(k, "mute")) { char q[16]; snprintf(q, sizeof q, "muted=%d", !FLMUTE); fl_volume_set(q); }
-	else if (!strcmp(k, "sounds")) { fl_close(); tb_settings("vol"); return; }
+	else if (!strcmp(k, "sounds")) { fl_close(); tb_personalize("snd"); return; }   /* (1.6.4 Part 22) */
 	else if (!strcmp(k, "npo")) { fl_close(); tb_settings("net"); return; }   /* (the network's Network Settings…) */
 	else if (!strcmp(k, "npsg")) { fl_close(); portal_signin(); return; }   /* (1.6.3: the network's Sign in…) */
 	else if (!strcmp(k, "npck")) { net_check(); }   /* (1.6.4 Part 16: Check again) */

@@ -2753,8 +2753,12 @@ Taskbar, Title bars, Colours and theme, Night light and Screen saver; settings_v
 each page's Apply, Revert and Reset on its own settings; Settings' links (`p_pslinks`) and its search opening Personalize ("open personalize
 PAGE"), Personalize's own search; the native shell starts it as a native app. `settings-before-personalize.json` and what read it are gone;
 settings_t.sh compares Personalize's pages and Settings' changed ones with Chromium's, its checklists follow the rows to their pages, and
-setkeep163_t.sh has Personalize's Apply. **Next: the deep links** (the Start menu's own search of Settings' pages, SETPAGES, among them) and the
-desktop's menu item (branch `personalize164-links`).
+setkeep163_t.sh has Personalize's Apply (**merged**, #1342). **The deep links and the desktop's menu item built** (branch `personalize164-links`):
+the desktop's right-click Personalize (at Background), the taskbar's Taskbar settings (Taskbar), the volume's Desktop sounds… (Sounds), Settings ›
+Devices' Settings for a mouse or touchpad (Pointer and touch), Help › Accessibility's links, and the Start menu's search (`PSPAGES` beside
+`SETPAGES`, which no longer lists Display's look, the desktop's sounds or the Mouse page; the native shell's search given `ps`), on Chromium, Lite
+and Native (rudolf-native.c `tb_personalize`; rudolf-settings' Devices). No notification, Blitzen action or `settings:` link opened a page that
+moved: none needed changing. Tests: `iso/qt/shell2/pslinks64_t.js`, Native's `tbbeh_t.js` and `flybeh_t.js` against Chromium.
 
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
@@ -2841,7 +2845,7 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 18. **Part 20** -- File Explorer's reach (the owner, 2026-12-13; Claude's scheduled track X): items 1 and 2 first (C:\ folded
    into the home, rudolfd acting as the account's user), then 5, 4 and 3, then the requests of 6, 7 and 8; Freebuff's pages after each.
 19. **Part 22** -- Personalize (the owner, 2026-12-17; a Claude Code scheduled task once the plan is merged): the page's app and
-   Settings' links first, then Native, then the deep links and the desktop's menu item. **The page's merged** (#1337); **Native's built** (branch `personalize164-native`).
+   Settings' links first, then Native, then the deep links and the desktop's menu item. **The page's merged** (#1337); **Native's merged** (#1342); **the deep links built** (branch `personalize164-links`).
 
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both

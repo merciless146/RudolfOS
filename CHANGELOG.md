@@ -24,6 +24,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Personalize from the desktop's right-click menu, and from everywhere that used to open its settings in Settings.** A
+  right-click on the desktop has Personalize (it opens at Background), as other desktops have it. The taskbar's Taskbar settings,
+  the volume's Desktop sounds…, the touchpad's and the mouse's Settings in Settings › Devices, Help's Accessibility page and the
+  Start menu's search open Personalize at the page that has them now; the search shows Personalize's pages in a group of their
+  own, and Settings' as before. The same in Chromium, Lite and Native (docs/plan-1.6.4.md Part 22, its third part).
 - **File Explorer and the desktop show changes at once (Part 20, item 4).** A file a Linux app, Wine, a download or another
   window saves, renames or deletes appears, changes or goes in every File Explorer window showing its folder, and on the
   desktop, as soon as it happens, instead of when the window is next opened or 15 seconds later. A folder deleted, moved
