@@ -351,6 +351,12 @@ if [ -x /usr/libexec/bluetooth/obexd ] && ls usr/lib/$MA/libicuuc.so.* >/dev/nul
 	OBV=$(sh "$HERE/systools/addobex.sh" "$OUT" /tmp/rudolf-obex.$$) || { echo "mkrootfs: $OBV"; rm -f /tmp/rudolf-obex.$$; exit 1; }; rm -f /tmp/rudolf-obex.$$
 	echo "files by Bluetooth: $OBV"
 else echo "mkrootfs: no files by Bluetooth in this build (apt-get install bluez-obexd libdbus-1-dev)"; fi
+# 1.6.4 (docs/plan-1.6.4.md Part 20, item 8): cloud storage (WebDAV, Nextcloud: rudolf-davfs, with the base layer's libcurl), and its user (davfs, 957)
+if pkg-config --exists fuse3 2>/dev/null && ls usr/lib/$MA/libcurl.so.4* >/dev/null 2>&1; then
+	gcc -O2 $HARD -s -o /tmp/rudolf-davfs.$$ "$SYS/rudolf-davfs.c" $(pkg-config --cflags --libs fuse3) -ldl -lpthread || { echo "mkrootfs: rudolf-davfs did not build"; exit 1; }
+	CLV=$(sh "$HERE/systools/addcloud.sh" "$OUT" /tmp/rudolf-davfs.$$) || { echo "mkrootfs: $CLV"; rm -f /tmp/rudolf-davfs.$$; exit 1; }; rm -f /tmp/rudolf-davfs.$$
+	echo "cloud storage: $CLV"
+else echo "mkrootfs: no cloud storage in this build (apt-get install libfuse3-dev; libcurl comes with the base layer)"; fi
 echo rudolf > etc/hostname
 printf '127.0.0.1 localhost rudolf\n::1 localhost\n' > etc/hosts
 printf 'hosts: files dns\npasswd: files\ngroup: files\n' > etc/nsswitch.conf
