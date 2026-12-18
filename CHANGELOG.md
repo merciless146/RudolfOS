@@ -29,6 +29,12 @@ Summary: Security hardening: every check run each week and before each beta, a p
   the volume's Desktop sounds…, the touchpad's and the mouse's Settings in Settings › Devices, Help's Accessibility page and the
   Start menu's search open Personalize at the page that has them now; the search shows Personalize's pages in a group of their
   own, and Settings' as before. The same in Chromium, Lite and Native (docs/plan-1.6.4.md Part 22, its third part).
+- **Phones and cameras in File Explorer (Part 20, item 6).** A phone or camera plugged in by USB shows in File Explorer's
+  sidebar under Phones. A click opens its files like a USB stick's; a phone that asks first says, in the window, to unlock it
+  and choose Allow (or Trust), and its files appear as soon as you do. ⏏ (or Close in the window) makes it safe to take
+  out. A camera that cannot be written to opens read only; deleting on a phone is final and asked first. Nothing opens while
+  the screen is locked. The same in Chromium, Lite and Native. Tests `phone164_t.js` 23/23, Lite 18/18, Native 18/18 (its
+  picture 0.46 % from Chromium's).
 - **Cloud storage, in rudolfd (Part 20, item 8; File Explorer's Cloud uses it next).** A WebDAV folder (a Nextcloud's, an
   ownCloud's, a NAS box's, any server's) or a Nextcloud can be added to your account and opened as a folder, which File
   Explorer, Linux apps and Wine use as they use a USB stick. A Nextcloud is signed in to in Oracle, on its own sign-in page: it
