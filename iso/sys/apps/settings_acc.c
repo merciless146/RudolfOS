@@ -44,7 +44,12 @@ static const char *g(const char *k) { int i = ki(k); return i < 0 ? "null" : eff
 static int gb(const char *k) { return !strcmp(g(k), "true"); }
 static double gn(const char *k) { return g_ascii_strtod(g(k), NULL); }
 static char *gs(const char *k) { const char *j = g(k); char *w = g_strdup_printf("{\"x\":%s}", j); RuiJ *o = rui_jparse(w); g_free(w); char *r = g_strdup(set_jstr(o, "x", "")); rui_jfree(o); return r; }
-static int dirty(void) { for (int i = 0; i < NA; i++) if (strcmp(eff(W_, i), eff(C_, i))) return 1; return 0; }
+/* (1.6.4, docs/plan-1.6.4.md Part 22: the pointer's settings are Personalize › Pointer and touch's (PSKEYS' ptr), Apply, Revert and Reset to
+   defaults there acting on them; Accessibility's on the rest, but the mouse's, which that page keeps at once: the page's SECK and secDefs) */
+static int is_ptr(int i) { for (guint k = 0; k < G_N_ELEMENTS(PSKEYS); k++) if (!strcmp(PSKEYS[k][1], ACCDEF[i][0])) return !strcmp(PSKEYS[k][0], "ptr"); return 0; }
+static int is_mouse(int i) { for (guint k = 0; k < G_N_ELEMENTS(PSMOUSE); k++) if (!strcmp(PSMOUSE[k], ACCDEF[i][0])) return 1; return 0; }
+static int mine(int i) { return !strcmp(set_page(), "ptr") ? is_ptr(i) : !is_ptr(i) && !is_mouse(i); }
+static int dirty(void) { for (int i = 0; i < NA; i++) if (mine(i) && strcmp(eff(W_, i), eff(C_, i))) return 1; return 0; }
 /* (1.6.3 Part 3, PR 4) the working copy shown at once, as the page's liveSet and a11yApply do: the native shell takes it (the screen's colour,
    the magnifier, the keyboard, touch mode, the screen reader's switch) until Apply; Revert, leaving the page or closing Settings: the saved */
 static guint PREV_T;
@@ -61,9 +66,9 @@ static void sets(const char *k, const char *v) { char *e = set_jesc(v); set(k, g
 static void commit(int all)
 {
 	const char **K = g_new0(const char *, NA), **V = g_new0(const char *, NA); int n = 0;
-	for (int i = 0; i < NA; i++) { if (!all && !strcmp(eff(W_, i), eff(C_, i)) && C_[i]) continue; if (!all && !W_[i]) continue; K[n] = ACCDEF[i][0]; V[n] = eff(W_, i); n++; }
-	if (n) set_store(K, V, n); set_note("persistS acc %d", n); g_free(K); g_free(V);
-	for (int i = 0; i < NA; i++) { g_free(C_[i]); C_[i] = g_strdup(eff(W_, i)); if (!W_[i]) W_[i] = g_strdup(C_[i]); }
+	for (int i = 0; i < NA; i++) { if (!mine(i)) continue; if (!all && !strcmp(eff(W_, i), eff(C_, i)) && C_[i]) continue; if (!all && !W_[i]) continue; K[n] = ACCDEF[i][0]; V[n] = eff(W_, i); n++; }
+	if (n) set_store(K, V, n); set_note("persistS %s %d", set_page(), n); g_free(K); g_free(V);
+	for (int i = 0; i < NA; i++) if (mine(i)) { g_free(C_[i]); C_[i] = g_strdup(eff(W_, i)); if (!W_[i]) W_[i] = g_strdup(C_[i]); }
 	prev_end();
 }
 
@@ -126,23 +131,6 @@ static gboolean prev_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 }
 static gboolean curs_tick(gpointer d) { (void)d; if (!PREV) { CURS_T = 0; return G_SOURCE_REMOVE; } PREV_FR++; gtk_widget_queue_draw(PREV); return G_SOURCE_CONTINUE; }
 static void prev_size(void) { if (!PREV) return; double t = prev_px() + 6; gtk_widget_set_size_request(PREV, (int)lround((8 * (t + 6) - 6) * s_z()), (int)lround(t * s_z())); gtk_widget_queue_draw(PREV); p_relayout(); }
-
-/* ================================================================== the link to Mouse and touchpad (settings31.js .mvmoved) */
-static const char MV1[] = "Pointer speed, the primary button, double-click speed, scroll speed and single-click opening are in ", MV2[] = "Mouse and touchpad", MV3[] = ".";
-typedef struct { GtkWidget *a; double h; } Mv;
-static char *mv_markup(void)
-{
-	char *a = g_markup_escape_text(rui_tr(MV1), -1), *b = g_markup_escape_text(rui_tr(MV2), -1); char *r = g_strdup_printf("\x03%s<span foreground=\"%s\" underline=\"single\">%s</span>%s", a, RUI.dark ? "#9e9eff" : "#0000ee", b, MV3); g_free(a); g_free(b); return r;
-}
-static double mv_lay(void *d, double x, double y, double w) { Mv *m = d; char *t = mv_markup(); m->h = fmax(18, s_lines(t, 13, 400, w, NULL) * s_lh(13, 400)); g_free(t); p_place(m->a, x, y, w, m->h); return m->h; }
-static gboolean mv_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; char *t = mv_markup(); s_col(cr, "grey", 1); s_text(cr, t, 0, 0, 13, 400, gtk_widget_get_allocated_width(w) / s_z(), 0); g_free(t); return TRUE; }
-static gboolean mv_press(GtkWidget *w, GdkEventButton *e, gpointer d)
-{
-	(void)d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; char *t = mv_markup(); PangoLayout *l = s_layout(t, 13, 400, gtk_widget_get_allocated_width(w) / s_z()); g_free(t);
-	int idx, tr; double lh = s_lh(13, 400) * s_z(); int line = (int)(e->y / lh); PangoLayoutLine *ln = pango_layout_get_line_readonly(l, MIN(line, pango_layout_get_line_count(l) - 1));
-	gboolean in = pango_layout_line_x_to_index(ln, (int)(e->x * PANGO_SCALE), &idx, &tr); const char *txt = pango_layout_get_text(l); long a = g_utf8_strlen(rui_tr(MV1), -1), b = a + g_utf8_strlen(rui_tr(MV2), -1), at = g_utf8_pointer_to_offset(txt, txt + idx);
-	g_object_unref(l); if (in && at >= a && at < b) { set_note("open mouse"); set_show("mouse"); } return TRUE;
-}
 
 /* ================================================================== Caption style: Size, Text, Background, the preview (one line) */
 typedef struct { GtkWidget *fx, *sel, *fg, *bg, *txt, *bgd; double x[8]; } Cap;
@@ -251,8 +239,15 @@ static GtkWidget *ck(Cell *c, const char *k, const char *t) { GtkWidget *w = c_c
 static void act(int what)
 {
 	if (what == 0) { commit(0); p_footer_note("Settings applied."); }
-	else if (what == 1) { for (int i = 0; i < NA; i++) { g_free(W_[i]); W_[i] = C_[i] ? g_strdup(C_[i]) : NULL; } KEEP = 1; set_show("acc"); p_footer_note("Changes reverted."); }
-	else { for (int i = 0; i < NA; i++) { g_free(W_[i]); W_[i] = g_strdup(ACCDEF[i][1]); } commit(1); char *l = lang_now(); snprintf(RUI.lang, sizeof RUI.lang, "%s", l); g_free(l); KEEP = 1; set_show("acc"); p_footer_note("Defaults restored."); }
+	else if (what == 1) { for (int i = 0; i < NA; i++) if (mine(i)) { g_free(W_[i]); W_[i] = C_[i] ? g_strdup(C_[i]) : NULL; } KEEP = 1; set_show("acc"); p_footer_note("Changes reverted."); }
+	else { for (int i = 0; i < NA; i++) if (mine(i)) { g_free(W_[i]); W_[i] = g_strdup(ACCDEF[i][1]); } commit(1); char *l = lang_now(); snprintf(RUI.lang, sizeof RUI.lang, "%s", l); g_free(l); KEEP = 1; set_show("acc"); p_footer_note("Defaults restored."); }
+}
+/* (Personalize › Pointer and touch's: Apply keeps them, no word said; Reset to defaults puts back the mouse's too, as the page's psPtr) */
+static void act_ptr(int what)
+{
+	if (what == 0) commit(0);
+	else if (what == 1) { for (int i = 0; i < NA; i++) if (mine(i)) { g_free(W_[i]); W_[i] = C_[i] ? g_strdup(C_[i]) : NULL; } KEEP = 1; set_show("ptr"); p_footer_note("Changes reverted."); }
+	else { mouse_defaults(); load(); for (int i = 0; i < NA; i++) if (mine(i)) { g_free(W_[i]); W_[i] = g_strdup(ACCDEF[i][1]); } commit(1); KEEP = 1; set_show("ptr"); p_footer_note("Defaults restored."); }
 }
 static void gone(GtkWidget *w, gpointer d) { (void)w; (void)d; prev_end(); if (CURS_T) { g_source_remove(CURS_T); CURS_T = 0; } PREV = NULL; CAP.fx = NULL; TT.fx = NULL; }
 
@@ -260,27 +255,6 @@ void page_acc(void)
 {
 	if (!KEEP) load(); KEEP = 0;
 	p_h3("Accessibility");
-	/* the Mouse and pointer block, as settings31.js leaves it: Pointer and cursor */
-	p_h4("Pointer and cursor");
-	{ static const char *const sv[] = { "system", "24", "32", "48", "64", "96" }, *const sl[] = { "System default", "Normal (24 px)", "Medium (32 px)", "Large (48 px)", "Extra large (64 px)", "Huge (96 px)" };
-		Cell *c = p_r2("Cursor size"); c_add(c, sel("csize", sv, sl, 6), 0, 0, 1); p_r2_more(c); }
-	/* (1.6.4 Part 24: the coloured tip, the pointer style and the loading cursor, as the page's Mouse and pointer rows) */
-	{ static const char *const cv[] = { "black", "white", "yellow", "tip" }, *const cl[] = { "Black with white outline", "White with black outline", "High-contrast yellow", "White with a coloured tip" };
-		Cell *c = p_r2("Cursor color"); c_add(c, sel("ccol", cv, cl, 4), 0, 0, 1); p_r2_more(c); }
-	{ static const char *const v[] = { "red", "theme" }, *const l[] = { "Bright red (#ff2020)", "Theme colour" };
-		Cell *c = p_r2("Tip colour"); c_add(c, sel("ctip", v, l, 2), 0, 0, 1); p_r2_more(c); }
-	{ static const char *const v[] = { "normal", "negative", "comp" }, *const l[] = { "Normal", "Negative", "Complementary" };
-		Cell *c = p_r2("Tip's theme mode"); c_add(c, sel("ctipm", v, l, 3), 0, 0, 1); p_r2_more(c); }
-	{ static const char *const v[] = { "classic", "slim", "rounded", "outline" }, *const l[] = { "Classic", "Slim", "Rounded", "Outline" };
-		Cell *c = p_r2("Pointer style"); c_add(c, sel("cpst", v, l, 4), 0, 0, 1); p_r2_more(c); }
-	{ static const char *const v[] = { "hourglass", "ring", "dots", "prog" }, *const l[] = { "Hourglass", "Spinning ring", "Pulsing dots", "Arrow + small spinner" };
-		Cell *c = p_r2("Loading cursor"); c_add(c, sel("cwait", v, l, 4), 0, 0, 1); p_r2_more(c); }
-	{ Cell *c = p_r2("Preview"); PREV = gtk_drawing_area_new(); g_signal_connect(PREV, "draw", G_CALLBACK(prev_draw), NULL); g_signal_connect(PREV, "destroy", G_CALLBACK(gone), NULL); prev_size();
-		if (!CURS_T) CURS_T = g_timeout_add(67, curs_tick, NULL); c_add(c, PREV, 0, 0, 0); p_label_named("curprev", PREV); p_r2_more(c); }
-	{ Cell *c = p_r2("Pointer helpers"); p_r2_top(c, 4); ck(c, "clocate", "Show where the pointer is when I press Ctrl"); c_line(c, 6); ck(c, "chide", "Hide the pointer while I type"); c_line(c, 6);
-		ck(c, "cclick", "Highlight clicks (blue = primary, orange = secondary)"); }
-	{ Mv *m = g_new0(Mv, 1); m->a = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(m->a), "mv", m, g_free); gtk_widget_add_events(m->a, GDK_BUTTON_PRESS_MASK);
-		g_signal_connect(m->a, "draw", G_CALLBACK(mv_draw), m); g_signal_connect(m->a, "button-press-event", G_CALLBACK(mv_press), m); p_put(m->a); p_label_named("mvgo", m->a); p_custom(mv_lay, m, 10, 0); }
 	/* settings25.js's Vision, as settings31.js arranges it */
 	p_h4("Vision");
 	{ static const char *const v[] = { "none", "protan", "deutan", "tritan", "gray", "contrast" }, *const l[] = { "Off", "Protanopia (red-blind)", "Deuteranopia (green-blind)", "Tritanopia (blue-blind)", "Grayscale", "High contrast" };
@@ -324,5 +298,35 @@ void page_acc(void)
 	{ static const char *const v[] = { "0", "800", "1200", "1800", "2500" }, *const l[] = { "Off", "Click when the pointer rests 0.8 s", "Click when the pointer rests 1.2 s", "Click when the pointer rests 1.8 s", "Click when the pointer rests 2.5 s" };
 		Cell *c = p_r2("Dwell click"); c_add(c, sel("dwell", v, l, 5), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Touch"); ck(c, "touch", "Touch mode: larger buttons and the keyboard opens when you tap a text box"); }
+	{ static const char *const K[1] = { "ptr" }, *const N[1] = { "The pointer’s size, colour, style and helpers are in Personalize" }; p_pslinks(K, N, 1); }
+	if (CAP.fx) g_signal_connect(CAP.fx, "destroy", G_CALLBACK(gone), NULL);   /* (the page left: its working copy no longer shown, its timers ended) */
 	p_footer(dirty, act);
+}
+/* Personalize › Pointer and touch (1.6.4 Part 22, personalize64.js's psPtr): the mouse and the touchpad (settings_mouse.c, kept at once), then
+   the pointer's size, colour, style and helpers (base_v24.html's psCursor, Accessibility's until then) with Apply */
+void ptr_keep(void) { KEEP = 1; }   /* (the page built again with its working copy as it is: the mouse's Restore defaults) */
+void page_ps_ptr(void)
+{
+	if (!KEEP) load(); KEEP = 0;
+	p_h3("Pointer and touch");
+	mouse_rows();
+	p_h4("Pointer");
+	{ static const char *const sv[] = { "system", "24", "32", "48", "64", "96" }, *const sl[] = { "System default", "Normal (24 px)", "Medium (32 px)", "Large (48 px)", "Extra large (64 px)", "Huge (96 px)" };
+		Cell *c = p_r2("Cursor size"); c_add(c, sel("csize", sv, sl, 6), 0, 0, 1); p_r2_more(c); }
+	/* (1.6.4 Part 24: the coloured tip, the pointer style and the loading cursor, as the page's Mouse and pointer rows) */
+	{ static const char *const cv[] = { "black", "white", "yellow", "tip" }, *const cl[] = { "Black with white outline", "White with black outline", "High-contrast yellow", "White with a coloured tip" };
+		Cell *c = p_r2("Cursor color"); c_add(c, sel("ccol", cv, cl, 4), 0, 0, 1); p_r2_more(c); }
+	{ static const char *const v[] = { "red", "theme" }, *const l[] = { "Bright red (#ff2020)", "Theme colour" };
+		Cell *c = p_r2("Tip colour"); c_add(c, sel("ctip", v, l, 2), 0, 0, 1); p_r2_more(c); }
+	{ static const char *const v[] = { "normal", "negative", "comp" }, *const l[] = { "Normal", "Negative", "Complementary" };
+		Cell *c = p_r2("Tip's theme mode"); c_add(c, sel("ctipm", v, l, 3), 0, 0, 1); p_r2_more(c); }
+	{ static const char *const v[] = { "classic", "slim", "rounded", "outline" }, *const l[] = { "Classic", "Slim", "Rounded", "Outline" };
+		Cell *c = p_r2("Pointer style"); c_add(c, sel("cpst", v, l, 4), 0, 0, 1); p_r2_more(c); }
+	{ static const char *const v[] = { "hourglass", "ring", "dots", "prog" }, *const l[] = { "Hourglass", "Spinning ring", "Pulsing dots", "Arrow + small spinner" };
+		Cell *c = p_r2("Loading cursor"); c_add(c, sel("cwait", v, l, 4), 0, 0, 1); p_r2_more(c); }
+	{ Cell *c = p_r2("Preview"); PREV = gtk_drawing_area_new(); g_signal_connect(PREV, "draw", G_CALLBACK(prev_draw), NULL); g_signal_connect(PREV, "destroy", G_CALLBACK(gone), NULL); prev_size();
+		if (!CURS_T) CURS_T = g_timeout_add(67, curs_tick, NULL); c_add(c, PREV, 0, 0, 0); p_label_named("curprev", PREV); p_r2_more(c); }
+	{ Cell *c = p_r2("Pointer helpers"); p_r2_top(c, 4); ck(c, "clocate", "Show where the pointer is when I press Ctrl"); c_line(c, 6); ck(c, "chide", "Hide the pointer while I type"); c_line(c, 6);
+		ck(c, "cclick", "Highlight clicks (blue = primary, orange = secondary)"); }
+	p_footer(dirty, act_ptr);
 }

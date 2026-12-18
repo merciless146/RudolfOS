@@ -7,7 +7,9 @@
  * Done so far: the backgrounds (each one's thumbnail from the page's own a/NAME.jpg), Appearance, Background style, Color 1 / Color 2,
  * Font, Font size, Window and Icon text colour, Icon size; and (1.6.4) every choice shows on the desktop at once, before Apply, as the page's live S does. PR 5's known differences closed (native-settings-gaps): the lock screen's
  * Preview, the icon style preview's eight icons, the title bar styles' looks, the screen saver's moving preview and its Preview,
- * Displays' arrangement of two or three monitors, and Choose from my files… for an account whose files are on the disk. GPL-2.0-or-later.
+ * Displays' arrangement of two or three monitors, and Choose from my files… for an account whose files are on the disk. 1.6.4 (docs/plan-1.6.4.md
+ * Part 22): the look is Personalize's, its pages built here from the same rows (page_ps_*), each page's Apply on its own settings (PSKEYS);
+ * Display Properties keeps the screen, the graphics card, the screen saver's start, tablet mode and the displays. GPL-2.0-or-later.
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -41,7 +43,11 @@ static const char *eff(char **A, int i) { return A[i] ? A[i] : DKEYS[i][1]; }
 static const char *g(const char *k) { int i = ki(k); return i < 0 ? "null" : eff(W_, i); }
 static char *gs(const char *k) { const char *j = g(k); if (*j != '"') return g_strdup(j); char *w = g_strdup_printf("{\"x\":%s}", j); RuiJ *o = rui_jparse(w); g_free(w); char *r = g_strdup(set_jstr(o, "x", "")); rui_jfree(o); return r; }
 static double gn(const char *k) { return g_ascii_strtod(g(k), NULL); }
-static int dirty(void) { for (int i = 0; i < NK; i++) if (strcmp(eff(W_, i), eff(C_, i))) return 1; return 0; }
+/* (1.6.4 Part 22: which page has which setting, as the page's SECK: Personalize's pages each their own (PSKEYS), Display Properties the rest;
+   Apply, Revert and Reset to defaults act on the page's own) */
+static const char *pg_of(int i) { for (guint k = 0; k < G_N_ELEMENTS(PSKEYS); k++) if (!strcmp(PSKEYS[k][1], DKEYS[i][0])) return PSKEYS[k][0]; return "disp"; }
+static int mine(int i) { return !strcmp(pg_of(i), set_page()); }
+static int dirty(void) { for (int i = 0; i < NK; i++) if (mine(i) && strcmp(eff(W_, i), eff(C_, i))) return 1; return 0; }
 static GtkWidget *PV[2];   /* (the title bars' and the icons' previews: drawn again at each change, as the page's live S) */
 /* (1.6.4) Display Properties' choices on the desktop at once, before Apply, as the page's live S shows them: the whole working copy
    goes into the Settings window's _RUDOLF_PREV, which the native shell reads as it reads the page's preview (rudolf-native.c,
@@ -62,9 +68,9 @@ static void sets(const char *k, const char *v) { char *e = set_jesc(v); set(k, g
 static void commit(int all)
 {
 	const char **K = g_new0(const char *, NK), **V = g_new0(const char *, NK); int n = 0;
-	for (int i = 0; i < NK; i++) { if (!all && !strcmp(eff(W_, i), eff(C_, i))) continue; K[n] = DKEYS[i][0]; V[n] = eff(W_, i); n++; }
-	if (n) set_store(K, V, n); set_note("persistS disp %d", n); g_free(K); g_free(V);
-	for (int i = 0; i < NK; i++) { g_free(C_[i]); C_[i] = g_strdup(eff(W_, i)); if (!W_[i]) W_[i] = g_strdup(C_[i]); }
+	for (int i = 0; i < NK; i++) { if (!mine(i) || (!all && !strcmp(eff(W_, i), eff(C_, i)))) continue; K[n] = DKEYS[i][0]; V[n] = eff(W_, i); n++; }
+	if (n) set_store(K, V, n); set_note("persistS %s %d", set_page(), n); g_free(K); g_free(V);
+	for (int i = 0; i < NK; i++) if (mine(i)) { g_free(C_[i]); C_[i] = g_strdup(eff(W_, i)); if (!W_[i]) W_[i] = g_strdup(C_[i]); }
 	prev_end();   /* (applied: the saved settings are the desktop's, the same as the preview had them) */
 }
 
@@ -81,10 +87,12 @@ static gboolean th_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	if (on) { s_col(cr, "ac", .267); s_rrect(cr, -2, -2, W + 4, H + 4, 10); cairo_fill(cr); }
 	if (RUI.dark) s_col(cr, "bg2", 1); else cairo_set_source_rgb(cr, 1, 1, 1); s_rrect(cr, 0, 0, W, H, 8); cairo_fill(cr);
 	if (on && !RUI.dark) s_col(cr, "ac", 1); else s_col(cr, "bd", 1); cairo_set_line_width(cr, 2); s_rrect(cr, 1, 1, W - 2, H - 2, 7); cairo_stroke(cr);
-	/* (.dth: 111.8 x 79.8 from (5, 5), its picture 'cover' over its whole box, radius 5; the button's padding box, radius 6, clips its right side) */
-	double tx = 5, ty = 5, tw = W - 10 + 16, th = 79.8; cairo_save(cr); s_rrect(cr, 2, 2, W - 4, H - 4, 6); cairo_clip(cr); s_rrect(cr, tx, ty, tw, th, 5); cairo_clip(cr);
+	/* (.dth: from (5, 5), the button's content's width and 6 px of padding and 2 of border each side, its content 3:2 (aspect-ratio): W + 6 by
+	   (W - 10) * 2 / 3 + 16; its picture 'cover' over its padding box, drawn over its border box, radius 5; the button's padding box, radius 6,
+	   clips its right side) */
+	double tx = 5, ty = 5, tw = W - 10 + 16, th = (W - 10) * 2 / 3 + 16, px0 = tx + 2, py0 = ty + 2, pw = tw - 4, ph = th - 4; cairo_save(cr); s_rrect(cr, 2, 2, W - 4, H - 4, 6); cairo_clip(cr); s_rrect(cr, tx, ty, tw, th, 5); cairo_clip(cr);
 	cairo_set_source_rgb(cr, 0xe5 / 255.0, 0xe7 / 255.0, 0xeb / 255.0); cairo_paint(cr);
-	if (t->pb) { double iw = gdk_pixbuf_get_width(t->pb), ih = gdk_pixbuf_get_height(t->pb), sc = fmax(tw / iw, th / ih); cairo_translate(cr, tx + (tw - iw * sc) / 2, ty + (th - ih * sc) / 2); cairo_scale(cr, sc, sc); gdk_cairo_set_source_pixbuf(cr, t->pb, 0, 0); cairo_paint(cr); }
+	if (t->pb) { double iw = gdk_pixbuf_get_width(t->pb), ih = gdk_pixbuf_get_height(t->pb), sc = fmax(pw / iw, ph / ih); cairo_translate(cr, px0 + (pw - iw * sc) / 2, py0 + (ph - ih * sc) / 2); cairo_scale(cr, sc, sc); gdk_cairo_set_source_pixbuf(cr, t->pb, 0, 0); cairo_paint(cr); }
 	else { cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); double cw; s_lines("✕", 18, 400, 0, &cw); cairo_restore(cr); cairo_restore(cr); cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0);
 		s_text(cr, "✕", tx + (tw - cw) / 2, ty + (th - s_lh(18, 400)) / 2, 18, 400, 0, 0); goto name; }
 	cairo_restore(cr); cairo_restore(cr);
@@ -126,7 +134,7 @@ static GdkPixbuf *dyn_pic(void)
 }
 static double grid_lay(void *d, double x, double y, double w)
 {
-	int which = GPOINTER_TO_INT(d); double cw = (w - 3 * 8) / 4, h = 105.5; int n = 0;
+	int which = GPOINTER_TO_INT(d); double cw = (w - 3 * 8) / 4, h = (cw - 10) * 2 / 3 + 41.65; int n = 0;   /* (each button as tall as its .dth (3:2) and its name make it) */
 	for (guint i = 0; i < TH->len; i++) { Thumb *t = g_ptr_array_index(TH, i); int live = !*t->k || ({ int L = 0; for (guint j = 0; j < G_N_ELEMENTS(DYNS); j++) if (!strcmp(DYNS[j].k, t->k)) L = DYNS[j].live; L; });
 		if (live != !which) continue; p_place(t->a, x + (n % 4) * (cw + 8), y + (n / 4) * (h + 8), cw, h); n++; }
 	return n ? ((n + 3) / 4) * (h + 8) - 8 : 0;
@@ -534,7 +542,7 @@ static void lk_save(void)
 	set_ls_set("bd95sys", b->str); set_note("sysSave lk %s", b->str); g_string_free(b, TRUE); rui_jfree(o);
 }
 static void lk_set(int i, char *json) { if (!set_admin()) { g_free(json); return; } g_free(LKV[i]); LKV[i] = json; lk_save(); }
-static void on_lksel(const char *v, void *d) { int i = GPOINTER_TO_INT(d); char *e = set_jesc(v); lk_set(i, g_strdup_printf("\"%s\"", e)); g_free(e); if (i == 0) { KEEP = 1; set_show("disp"); } }
+static void on_lksel(const char *v, void *d) { int i = GPOINTER_TO_INT(d); char *e = set_jesc(v); lk_set(i, g_strdup_printf("\"%s\"", e)); g_free(e); if (i == 0) { KEEP = 1; set_show(set_page()); } }
 static void on_lkrng(double v, void *d) { int i = GPOINTER_TO_INT(d); char b[16]; snprintf(b, sizeof b, "%g", v); lk_set(i, g_strdup(b)); char t[24]; snprintf(t, sizeof t, i == 2 ? "%g px" : "%g %%", v); p_text_set(i == 2 ? LKBV : LKDV, t); }
 static void on_lkuser(int on, void *d) { (void)d; lk_set(6, g_strdup(on ? "true" : "false")); }
 static void lk_pick(GtkButton *b, gpointer d)
@@ -546,7 +554,7 @@ static void lk_pick(GtkButton *b, gpointer d)
 		else { int w = gdk_pixbuf_get_width(pb), h = gdk_pixbuf_get_height(pb); double sc = fmin(1, fmin(1920.0 / w, 1080.0 / h)); GdkPixbuf *s2 = gdk_pixbuf_scale_simple(pb, MAX(1, (int)lround(w * sc)), MAX(1, (int)lround(h * sc)), GDK_INTERP_BILINEAR);
 			gchar *buf = NULL; gsize n = 0; if (gdk_pixbuf_save_to_buffer(s2, &buf, &n, "jpeg", NULL, "quality", "85", NULL)) { char *b64 = g_base64_encode((guchar *)buf, n), *j = g_strdup_printf("\"data:image/jpeg;base64,%s\"", b64);
 				if (set_ls_set("bd95lkpic", j)) { lk_set(0, g_strdup("\"picture\"")); set_notify("Lock and sign-in screen", "Picture set.", 0); } else set_notify("Lock and sign-in screen", "The picture is too large to keep.", 1); g_free(j); g_free(b64); g_free(buf); }
-			g_object_unref(s2); g_object_unref(pb); KEEP = 1; set_show("disp"); } }
+			g_object_unref(s2); g_object_unref(pb); KEEP = 1; set_show(set_page()); } }
 	gtk_widget_destroy(dl);
 }
 static gboolean lkcol_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; double z = s_z(), W = gtk_widget_get_allocated_width(w) / z, H = gtk_widget_get_allocated_height(w) / z, r, gg, b; char *v = lks(1); cairo_save(cr); cairo_scale(cr, z, z);
@@ -615,15 +623,9 @@ static gboolean lkp_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 static GtkWidget *LKP;
 static gboolean lkp_input(GtkWidget *w, GdkEvent *e, gpointer d) { (void)d; if (e->type == GDK_MOTION_NOTIFY || e->type == GDK_SCROLL) return TRUE; set_note("lock preview closed"); gtk_widget_destroy(w); LKP = NULL; return TRUE; }
 static void lk_prev(GtkButton *b, gpointer d) { (void)b; (void)d; if (LKP) return; GdkRectangle r; LKP = ov_new(&r, G_CALLBACK(lkp_draw), G_CALLBACK(lkp_input)); set_note("lock preview %dx%d bg %s blur %s dim %s user %s", r.width, r.height, LKV[0], LKV[2], LKV[3], LKV[6]); }
-/* (the heading, as lock58.js's .sh4 in the grid: 14 px above it, 2 under, the grid's 10 px gap after it) */
-static double lkh_lay(void *d, double x, double y, double w) { p_place(d, x, y, w, s_lh(13, 700)); return s_lh(13, 700); }
-static gboolean lkh_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; (void)d; if (RUI.dark) s_col(cr, "msg", 1); else cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); char *u = g_utf8_strup(rui_tr("Lock and sign-in screen"), -1);
-	PangoLayout *l = s_layout(u, 13, 700, 0); PangoAttrList *al = pango_attr_list_new(); pango_attr_list_insert(al, pango_attr_letter_spacing_new((int)lround(.04 * 13 * s_z() * PANGO_SCALE))); pango_layout_set_attributes(l, al); pango_attr_list_unref(al);
-	double de, a = s_asc(13, 700, &de); cairo_move_to(cr, 0, round(a * s_z())); pango_cairo_show_layout_line(cr, pango_layout_get_line_readonly(l, 0)); g_object_unref(l); g_free(u); return TRUE; }
 static void rows_lock(void)
 {
 	lk_load(); int adm = set_admin(); char *bg = lks(0);
-	GtkWidget *h = gtk_drawing_area_new(); g_signal_connect(h, "draw", G_CALLBACK(lkh_draw), NULL); p_put(h); p_custom(lkh_lay, h, 24, 12); p_custom_find("Lock and sign-in screen", 1);
 	{ Cell *c = p_r2("Background"); c_add(c, lksel(0, "lkbg"), 0, 0, 0);
 		if (!strcmp(bg, "picture")) { GtkWidget *b = rui_button("Choose a picture…", 0); gtk_widget_set_sensitive(b, adm); g_signal_connect(b, "clicked", G_CALLBACK(lk_pick), NULL); c_add(c, b, wordw("a a") - wordw("aa"), 1, 0); p_label_named("lkpic", b); }
 		if (!strcmp(bg, "color")) { GtkWidget *a = gtk_drawing_area_new(); gtk_widget_add_events(a, GDK_BUTTON_PRESS_MASK); gtk_widget_set_size_request(a, (int)lround(50 * s_z()), (int)lround(27 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(lkcol_draw), NULL); g_signal_connect(a, "button-press-event", G_CALLBACK(lkcol_press), NULL); c_add(c, a, wordw("a a") - wordw("aa"), -1, 0); p_label_named("lkcol", a); }
@@ -634,7 +636,7 @@ static void rows_lock(void)
 	{ Cell *c = p_r2("Position"); c_add(c, lksel(5, "lkpos"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Account"); GtkWidget *k = c_check(c, "Show the account’s picture and name when locked", !strcmp(LKV[6], "true"), on_lkuser, NULL); gtk_widget_set_sensitive(k, adm); p_label_named("lkuser", k); p_r2_more(c); }
 	{ Cell *c = p_r2(""); GtkWidget *b = rui_button("Preview", 0); g_signal_connect(b, "clicked", G_CALLBACK(lk_prev), NULL); c_add(c, b, 0, 0, 0); p_label_named("lkprev", b); }
-	{ char *t = g_strdup_printf("%s%s", rui_tr("For everyone on this computer, on the lock screen and the sign-in page."), adm ? "" : rui_tr(" Only administrators can change it.")); p_msg_m(t, 0, 10, 16); g_free(t); }
+	{ char *t = g_strdup_printf("%s%s", rui_tr("For everyone on this computer, on the lock screen and the sign-in page."), adm ? "" : rui_tr(" Only administrators can change it.")); p_msg(t, 0); g_free(t); }
 	g_free(bg);
 }
 
@@ -648,7 +650,6 @@ static int tbp_listed(const char *v) { for (guint i = 0; i < G_N_ELEMENTS(DSELS)
 static void on_tbpc(const char *v, void *d) { (void)d; if (!strcmp(v, "custom")) { char *cur = gs("tbpcol"); if (*cur != '#') { g_free(cur); cur = g_strdup("#16a34a"); } sets("tbpcol", cur); g_free(cur); } else sets("tbpcol", v); KEEP = 1; p_relayout(); if (TBPCC) gtk_widget_set_visible(TBPCC, !strcmp(v, "custom")); }
 static void sec_taskbar(void)
 {
-	p_h4("Taskbar");
 	{ Cell *c = p_r2("Position"); c_add(c, dsel("tb", "tb"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Windows"); dck(c, "tbgroup", "Group windows of the same app"); p_r2_more(c); }
 	{ Cell *c = p_r2("Style"); c_add(c, dsel("dtbs", "tbstyle"), 0, 0, 1); p_r2_more(c); }
@@ -721,7 +722,6 @@ static gboolean twprev_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 }
 static void sec_titlebars(void)
 {
-	p_h4("Title bars");
 	{ Cell *c = p_r2("Style"); c_add(c, dsel("dtws", "twstyle"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Colour"); c_add(c, dsel("dtwm", "twacm"), 0, 0, 0);
 		c_msg(c, "The title bar of the window you are using takes the accent colour: Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel. The styles are the taskbar's.", 2);
@@ -865,7 +865,6 @@ static void trpv_play(GtkButton *b, gpointer d)
 }
 static void sec_colours(void)
 {
-	p_h4("Colours and theme");
 	{ Cell *c = p_r2("Window transitions"); char *cur = tr_cur("trs"); TRWS = dsel_cb("dtrs", cur, on_trs); g_free(cur); s_select_label(TRWS, 1, "Fade (not on the native desktop yet)"); s_select_label(TRWS, 2, "Zoom (not on the native desktop yet)");
 		c_add(c, TRWS, 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Menu transitions"); char *cur = tr_cur("trm"); TRMS = dsel_cb("dtrm", cur, on_trm); g_free(cur); s_select_label(TRMS, 1, "Fade (not on the native desktop yet)"); s_select_label(TRMS, 2, "Zoom (not on the native desktop yet)");
@@ -884,11 +883,16 @@ static void sec_colours(void)
 			char t[16]; snprintf(t, sizeof t, "%g%%", gn("lpbr")); LPV = c_text(c, t, 400); c_gap(LPV, 12); c_dy(LPV, 2.5); }
 		c_msg(c, "Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are). Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; Zoom grows it out of where it was opened and shrinks it back into its taskbar button; Reveal uncovers it from its middle outward and covers it back inward; None leaves a window or menu as it is. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).", 2); p_r2_more(c); }
 	{ Cell *c = p_r2("Colour the windows with the accent colour"); dck(c, "wtint", "Colour the windows with the accent colour"); c_msg(c, "The window colour is a pastel of the accent colour in the light theme and a deep tint in the dark one; the writing on windows stays as it is. High contrast turns it off. What a document, a spreadsheet, a picture or a website shows is never tinted.", 2); p_r2_more(c); }   /* (1.6.3 Part 36) */
-	{ Cell *c = p_r2("Windows and menus"); dck(c, "darkui", "Use a dark theme when dark mode is on"); p_r2_more(c); }
+	{ Cell *c = p_r2("Windows and menus"); dck(c, "darkui", "Use a dark theme when dark mode is on"); }
+	(void)icprev_lay; lp_sync();
+}
+/* (1.6.4 Part 22: Personalize › Text and icons' Icons, settings25.js's: the icons, their style and its preview, their colours) */
+static void sec_icons(void)
+{
+	p_h4("Icons");
 	{ Cell *c = p_r2("Icons"); c_add(c, dsel("dic", "icons"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Icon style"); c_add(c, dsel("dis", "icstyle"), 0, 0, 0); c_line(c, 6); GtkWidget *a = PV[1] = gtk_drawing_area_new(); g_signal_connect(a, "destroy", G_CALLBACK(gtk_widget_destroyed), &PV[1]); gtk_widget_set_size_request(a, -1, (int)lround(48 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(icprev_draw), NULL); c_add(c, a, 0, 0, 1); p_label_named("icprev", a); p_r2_more(c); }
 	{ Cell *c = p_r2("Icon colours"); dck(c, "icdyn", "Match icons to the wallpaper"); c_msg(c, "Icons take the colour opposite the wallpaper’s main colour on the colour wheel, light on dark wallpapers and dark on light ones, and follow the dynamic wallpaper from day to night.", 2); }
-	(void)icprev_lay; lp_sync();
 }
 
 
@@ -905,7 +909,6 @@ static char *sys_get(const char *key) { RuiJ *o = set_ls_get("bd95sys"), *v = ru
 static void on_nlv(double v, void *d) { (void)d; char b[16]; snprintf(b, sizeof b, "%g", v); set("nlv", g_strdup(b)); }
 static void sec_night(void)
 {
-	p_h4("Night light");
 	{ Cell *c = p_r2("Night light"); dck(c, "nl", "Warmer colours to reduce eye strain"); c_line(c, 15); dck(c, "nlsched", "Only from 8 PM to 7 AM"); p_r2_more(c); }
 	{ Cell *c = p_r2("Strength"); GtkWidget *r = s_range(10, 100, 1, gn("nlv"), on_nlv, NULL); c_add(c, r, 2, 2, 1); c_line(c, 2); p_label_named("dnv", r); }
 }
@@ -999,19 +1002,45 @@ static void ss_prev(GtkButton *b, gpointer d)
 	(void)b; (void)d; if (SVF.a) return; GdkRectangle r; GtkWidget *w = ov_new(&r, G_CALLBACK(ssf_draw), G_CALLBACK(ssf_input)); double k = fmin(1, 1280.0 / fmax(1, r.width / s_z()));
 	g_signal_connect(w, "destroy", G_CALLBACK(sv_gone), &SVF); sv_start(&SVF, w, ss_style(), (int)lround(r.width / s_z() * k), (int)lround(r.height / s_z() * k), sys_bool("sstime", 1));
 }
+/* (1.6.4 Part 22: Settings › Display Properties › Screen saver keeps whether it is on, when it starts and the password when it ends, the
+   computer's lock; its look is Personalize's: sec_ssv) */
 static void sec_saver(void)
 {
 	int adm = set_admin(); p_h4("Screen saver");
 	{ Cell *c = p_r2("Screen saver"); GtkWidget *k = c_check(c, "On", sys_bool("sson", 0), on_sson, (gpointer)"sson"); gtk_widget_set_sensitive(k, adm); p_label_named("sson", k); p_r2_more(c); }
 	{ Cell *c = p_r2("Start after"); char *v = sys_get("ssmin"); if (!v) v = g_strdup("10"); GtkWidget *s = dsel_cb("ssmin", v, on_ssmin); g_free(v);
 		gtk_widget_set_sensitive(s, adm); c_add(c, s, 0, 0, 1); p_r2_more(c); }
+	{ Cell *c = p_r2("Options"); GtkWidget *k2 = c_check(c, "Ask for the password when it ends", sys_bool("lockss", 1), on_sson, (gpointer)"lockss"); gtk_widget_set_sensitive(k2, adm); p_label_named("sslock", k2); }
+	{ char *t = g_strdup_printf("%s%s", rui_tr("Drawn by the processor, not the graphics card. It does not start while something plays full screen, a game holds the mouse or a video plays, or while you use a game or a Linux app."), adm ? "" : rui_tr(" Only administrators can change it.")); p_msg(t, 0); g_free(t); }
+}
+/* (Personalize › Screen saver: its look, and a link to where the rest is, saver31.js's .ssgo) */
+typedef struct { GtkWidget *a; char *t1, *t2, *t3; } SsGo;
+static char *ssgo_markup(SsGo *m)
+{
+	char *a = g_markup_escape_text(m->t1, -1), *b = g_markup_escape_text(m->t2, -1), *c = g_markup_escape_text(m->t3, -1); char *r = g_strdup_printf("\x03%s<span foreground=\"%s\" underline=\"single\">%s</span>%s", a, RUI.dark ? "#9e9eff" : "#0000ee", b, c); g_free(a); g_free(b); g_free(c); return r;
+}
+static double ssgo_lay(void *d, double x, double y, double w) { SsGo *m = d; char *t = ssgo_markup(m); double h = fmax(18, s_lines(t, 13, 400, w, NULL) * s_lh(13, 400)); g_free(t); p_place(m->a, x, y, w, h); return h; }
+static gboolean ssgo_draw(GtkWidget *w, cairo_t *cr, gpointer d) { char *t = ssgo_markup(d); s_col(cr, "msg", 1); s_text(cr, t, 0, 0, 13, 400, gtk_widget_get_allocated_width(w) / s_z(), 0); g_free(t); return TRUE; }
+static gboolean ssgo_press(GtkWidget *w, GdkEventButton *e, gpointer d)
+{
+	SsGo *m = d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; char *t = ssgo_markup(m); PangoLayout *l = s_layout(t, 13, 400, gtk_widget_get_allocated_width(w) / s_z()); g_free(t);
+	int idx, tr; double lh = s_lh(13, 400) * s_z(); int line = (int)(e->y / lh); PangoLayoutLine *ln = pango_layout_get_line_readonly(l, MIN(line, pango_layout_get_line_count(l) - 1));
+	gboolean in = pango_layout_line_x_to_index(ln, (int)(e->x * PANGO_SCALE), &idx, &tr); const char *txt = pango_layout_get_text(l); long a = g_utf8_strlen(m->t1, -1), b = a + g_utf8_strlen(m->t2, -1), at = g_utf8_pointer_to_offset(txt, txt + idx);
+	g_object_unref(l); if (in && at >= a && at < b) { rui_shell(SW, "open settings disp"); set_note("open settings disp"); } return TRUE;
+}
+static void ssgo_free(gpointer p) { SsGo *m = p; g_free(m->t1); g_free(m->t2); g_free(m->t3); g_free(m); }
+static void sec_ssv(void)
+{
+	int adm = set_admin();
 	{ Cell *c = p_r2("Style"); char *v = sys_get("ssstyle"), *cur = NULL; if (v) { char *w = g_strdup_printf("{\"x\":%s}", v); RuiJ *o = rui_jparse(w); cur = g_strdup(set_jstr(o, "x", "stars")); rui_jfree(o); g_free(w); } g_free(v);
 		GtkWidget *s = SSST = dsel_cb("ssst", cur ? cur : "stars", on_ssst); g_free(cur); gtk_widget_set_sensitive(s, adm); c_add(c, s, 0, 0, 0);
 		GtkWidget *b = rui_button("Preview", 0); g_signal_connect(b, "clicked", G_CALLBACK(ss_prev), NULL); c_add(c, b, wordw("a a") - wordw("aa"), 1, 0); p_label_named("ssprev", b);
 		c_line(c, 6); GtkWidget *a = gtk_drawing_area_new(); gtk_widget_set_size_request(a, (int)lround(240 * s_z()), (int)lround(135 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(sspc_draw), NULL); g_signal_connect(a, "destroy", G_CALLBACK(sv_gone), &SVP); SVP.a = a; c_add(c, a, 0, 0, 0); p_label_named("sspc", a); c_line(c, 3); p_r2_more(c); }
-	{ Cell *c = p_r2("Options"); GtkWidget *k1 = SSTM = c_check(c, "Show the time (except with Clock)", sys_bool("sstime", 1), on_sson, (gpointer)"sstime"); p_label_named("sstime", k1); c_line(c, 15); ss_again();
-		GtkWidget *k2 = c_check(c, "Ask for the password when it ends", sys_bool("lockss", 1), on_sson, (gpointer)"lockss"); gtk_widget_set_sensitive(k1, adm); gtk_widget_set_sensitive(k2, adm); }
-	{ char *t = g_strdup_printf("%s%s", rui_tr("Drawn by the processor, not the graphics card. It does not start while something plays full screen, a game holds the mouse or a video plays, or while you use a game or a Linux app."), adm ? "" : rui_tr(" Only administrators can change it.")); p_msg(t, 0); g_free(t); }
+	{ Cell *c = p_r2("Options"); GtkWidget *k1 = SSTM = c_check(c, "Show the time (except with Clock)", sys_bool("sstime", 1), on_sson, (gpointer)"sstime"); p_label_named("sstime", k1); ss_again(); gtk_widget_set_sensitive(k1, adm); }
+	{ SsGo *m = g_new0(SsGo, 1); m->t1 = g_strdup_printf("%s%s %s", rui_tr("For everyone on this computer."), adm ? "" : rui_tr(" Only administrators can change it."), rui_tr("Whether it is on, when it starts and the password when it ends are in"));
+	  char *t1 = m->t1; m->t1 = g_strdup_printf("%s ", t1); g_free(t1); m->t2 = g_strdup(rui_tr("Settings › Display Properties › Screen saver")); m->t3 = g_strdup(".");
+	  m->a = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(m->a), "ssgo", m, ssgo_free); gtk_widget_add_events(m->a, GDK_BUTTON_PRESS_MASK);
+	  g_signal_connect(m->a, "draw", G_CALLBACK(ssgo_draw), m); g_signal_connect(m->a, "button-press-event", G_CALLBACK(ssgo_press), m); p_put(m->a); p_label_named("ssgo", m->a); p_custom(ssgo_lay, m, 10, 0); }
 }
 
 /* ================================================================== Tablet mode (tablet58.js): S.tablet and SC.tablet kept at once (persistS) */
@@ -1186,17 +1215,30 @@ static void sec_displays(void)
 static void act(int what)
 {
 	if (what == 0) commit(0);
-	else if (what == 1) { for (int i = 0; i < NK; i++) { g_free(W_[i]); W_[i] = C_[i] ? g_strdup(C_[i]) : NULL; } KEEP = 1; prev_end(); set_show("disp"); p_footer_note("Changes reverted."); }   /* (the saved background again, before the page is drawn with it) */
-	else { for (int i = 0; i < NK; i++) { g_free(W_[i]); W_[i] = g_strdup(DKEYS[i][1]); } commit(1); KEEP = 1; set_show("disp"); }
+	else if (what == 1) { for (int i = 0; i < NK; i++) if (mine(i)) { g_free(W_[i]); W_[i] = C_[i] ? g_strdup(C_[i]) : NULL; } KEEP = 1; prev_end(); set_show(set_page()); p_footer_note("Changes reverted."); }   /* (the saved background again, before the page is drawn with it) */
+	else { for (int i = 0; i < NK; i++) if (mine(i)) { g_free(W_[i]); W_[i] = g_strdup(DKEYS[i][1]); } commit(1); KEEP = 1; set_show(set_page()); }
 }
 static GtkWidget *DMI;
 static GtkWidget *ISV;
 static void on_is(double v, void *d) { (void)d; char b[16]; snprintf(b, sizeof b, "%g", v); set("is", g_strdup(b)); char t[16]; snprintf(t, sizeof t, "%g%%", v); if (ISV) p_text_set(ISV, t); }
 
+/* the pages: Settings › Display Properties (the screen: its scaling, rotation and modes, the graphics card, the screen saver's start, tablet
+   mode, the displays), and since 1.6.4 (docs/plan-1.6.4.md Part 22) Personalize's pages of its look, each built by the same rows' code */
+static void begin(void) { if (!KEEP) load(); KEEP = 0; }
+static const char *const PSLK[] = { "bg", "lock", "text", "tb", "title", "colors", "night", "ssv" };
+static const char *const PSLN[] = { "Background is in Personalize", "The lock and sign-in screen’s look is in Personalize", "Text and icons are in Personalize", "Taskbar is in Personalize",
+	"Title bars are in Personalize", "Colours and theme are in Personalize", "Night light is in Personalize", "The screen saver’s look is in Personalize" };
 void page_disp(void)
 {
-	if (!KEEP) load(); KEEP = 0; if (TH) g_ptr_array_unref(TH); TH = g_ptr_array_new(); int light = light_now();
-	p_h3("Display Properties");
+	begin(); p_h3("Display Properties");
+	sec_screen(); sec_graphics(); sec_saver(); sec_tablet(); sec_displays();
+	p_pslinks(PSLK, PSLN, (int)G_N_ELEMENTS(PSLK));
+	p_footer(dirty, act);
+}
+void page_ps_bg(void)
+{
+	begin(); if (TH) g_ptr_array_unref(TH); TH = g_ptr_array_new(); int light = light_now();
+	p_h3("Background");
 	th_new("", "None", light); for (int o = 1; o <= (int)G_N_ELEMENTS(DYNS); o++) for (guint i = 0; i < G_N_ELEMENTS(DYNS); i++) if (DYNS[i].live == o) th_new(DYNS[i].k, DYNS[i].n, light);
 	for (guint i = 0; i < G_N_ELEMENTS(DYNS); i++) if (!DYNS[i].live) th_new(DYNS[i].k, DYNS[i].n, light);
 	row("Dynamic Backgrounds", grid_lay, GINT_TO_POINTER(0), 10);
@@ -1205,22 +1247,24 @@ void page_disp(void)
 	rows_ext();
 	{ Cell *c = p_r2("Background style"); c_add(c, dsel("bs", "bs"), 0, 0, 1); p_r2_more(c); }
 	row_pic();
-	{ Cell *c = p_r2("Color 1 / Color 2"); c_add(c, colour("b1", 50), 0, 0, 0); c_add(c, colour("b2", 50), 4.1, 0, 0); p_r2_more(c); }
-	rows_lock();
+	{ Cell *c = p_r2("Color 1 / Color 2"); c_add(c, colour("b1", 50), 0, 0, 0); c_add(c, colour("b2", 50), 4.1, 0, 0); }
+	p_footer(dirty, act);
+}
+void page_ps_lock(void) { begin(); p_h3("Lock and sign-in screen"); rows_lock(); }   /* (for everyone on the computer, kept at once: lock58.js) */
+void page_ps_text(void)
+{
+	begin(); p_h3("Text and icons");
 	{ Cell *c = p_r2("Font"); c_add(c, dsel("ff", "ff"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Font size"); c_add(c, dsel("fs", "fs"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Window text color"); c_add(c, colour("tx", 52), 0, 0, 0); p_r2_more(c); }
 	{ Cell *c = p_r2("Icon text color"); c_add(c, colour("ic", 52), 0, 0, 0); p_r2_more(c); }
 	{ Cell *c = p_r2("Icon size"); GtkWidget *r = s_range(100, 200, 5, gn("is"), on_is, NULL); gtk_widget_set_size_request(r, (int)lround(129 * s_z()), (int)lround(16 * s_z())); c_add(c, r, 2, 2, 0); p_label_named("is", r);
 		char t[16]; snprintf(t, sizeof t, "%g%%", gn("is")); ISV = c_text(c, t, 400); c_gap(ISV, 2 + wordw("a a") - wordw("aa")); c_dy(ISV, 6); }
-	sec_taskbar();
-	sec_titlebars();
-	sec_colours();
-	sec_night();
-	sec_screen();
-	sec_graphics();
-	sec_saver();
-	sec_tablet();
-	sec_displays();
+	sec_icons();
 	p_footer(dirty, act);
 }
+void page_ps_tb(void) { begin(); p_h3("Taskbar"); sec_taskbar(); p_footer(dirty, act); }
+void page_ps_title(void) { begin(); p_h3("Title bars"); sec_titlebars(); p_footer(dirty, act); }
+void page_ps_colors(void) { begin(); p_h3("Colours and theme"); sec_colours(); p_footer(dirty, act); }
+void page_ps_night(void) { begin(); p_h3("Night light"); sec_night(); p_footer(dirty, act); }
+void page_ps_ssv(void) { begin(); p_h3("Screen saver"); sec_ssv(); }   /* (for everyone on the computer, kept at once: saver31.js) */

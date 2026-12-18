@@ -10,8 +10,7 @@
 import http.server, json, os, re, sys, threading, time
 from urllib.parse import unquote as monunq
 PORT = int(sys.argv[1]); D = sys.argv[2]; HERE = os.path.dirname(os.path.abspath(__file__))
-WWW = os.path.join(HERE, '../../www'); BEFORE = os.environ.get('SAME_WWW_BEFORE', '')   # (1.6.4 Part 22: the page as it was before Personalize, at /?before: settings_t.sh)
-TOK = 'tok160same'; LOCK = threading.Lock()
+WWW = os.path.join(HERE, '../../www'); TOK = 'tok160same'; LOCK = threading.Lock()
 ST = {'locked': False}
 sys.path.insert(0, os.path.join(HERE, '../host/fixtures'))
 from fsperm_rd import FsPerm
@@ -126,7 +125,7 @@ class H(http.server.BaseHTTPRequestHandler):
                    % (L, TOK, self.engine()))   # (as rudolfd's serve_index since 1.6.3 Part 20 item 3b: data, never a script)
             if self.engine() == 'webkit':   # (litesame163_t.js: its steps' script in Lite's page, as Playwright's init script is in Chromium's)
                 inj += '<script>window.__LT_POLL=1;\n%s</script>' % open(os.path.join(HERE, '../webkit/litesame163_drv.js'), encoding='utf-8').read()
-            return self.send(200, open(os.path.join(BEFORE if BEFORE and q == 'before' else WWW, 'index.html'), encoding='utf-8').read().replace('<head>', '<head>' + inj, 1), 'text/html; charset=utf-8')
+            return self.send(200, open(os.path.join(WWW, 'index.html'), encoding='utf-8').read().replace('<head>', '<head>' + inj, 1), 'text/html; charset=utf-8')
         if u == '/__lt/cmd':   # (litesame163_t.js: the next step for Lite's page, DIR/ltcmd {"n":N,"op":..,"arg":..}, held up to 10 s)
             n0 = int((re.findall(r'n=(\d+)', q) or ['0'])[0]); t = time.time()
             while time.time() - t < 10:
@@ -147,8 +146,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if os.path.isfile(f):
                 return self.send(200, open(f, 'rb').read(), {'.webm': 'video/webm', '.mp4': 'video/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav'}.get(os.path.splitext(f)[1], 'application/octet-stream'))
         f = os.path.normpath(os.path.join(WWW, u.lstrip('/')))
-        if BEFORE and u.startswith('/a/') and not os.path.isfile(f): f = os.path.join(BEFORE, 'a', os.path.basename(u))
-        if (f.startswith(os.path.normpath(WWW)) or BEFORE and f.startswith(BEFORE)) and os.path.isfile(f):
+        if f.startswith(os.path.normpath(WWW)) and os.path.isfile(f):
             ct = {'.js': 'text/javascript', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm', '.svg': 'image/svg+xml'}.get(os.path.splitext(f)[1], 'application/octet-stream')
             return self.send(200, open(f, 'rb').read(), ct)
         self.send(404, 'not found', 'text/plain')
