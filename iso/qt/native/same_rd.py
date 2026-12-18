@@ -16,6 +16,8 @@ ST = {'locked': False}
 sys.path.insert(0, os.path.join(HERE, '../host/fixtures'))
 from fsperm_rd import FsPerm
 FSPERM = FsPerm()
+from fswatch_rd import FsWatch
+FSWATCH = FsWatch(os.path.join(D, 'dh'))   # (1.6.4 Part 20, item 4, DIR/fswatch: live updates, answered as rudolfd-fswatch.inc does)
 FPT = {}   # (fp/verify's one-time answers given, DIR/fpok)
 FRESH = {}   # (1.6.4 Part 12: the one-time permissions given: grant -> the request it is for)
 def rd(n, d=None):
@@ -154,6 +156,11 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(404, 'not found', 'text/plain')
     def api(self, m, w, q, b):
         L = ls(); data = L['data']; s = session()
+        if w in ('fs/watch', 'test/fswatch', 'fs/list') and rd('fswatch') is not None:   # (1.6.4 Part 20, item 4, DIR/fswatch: the stream, the test's changes, a drive's folders: fixtures/fswatch_rd.py)
+            if w == 'fs/watch' and m == 'POST': return FSWATCH.watch(self, q, b)
+            if w == 'test/fswatch': c, o = FSWATCH.test(m, b); return self.j(o, c)
+            import urllib.parse; d = (urllib.parse.parse_qs(q).get('path') or [''])[0]
+            if FSWATCH.disk(d) is None and FSWATCH.isdir(d): return self.j({'ok': True, 'items': FSWATCH.items(d)})
         if w in ('fs/perm', 'test/fsperm') and rd('fsperm') is not None:   # (1.6.4 Part 20, item 3, DIR/fsperm: a file's permissions, answered as rudolfd-fsperm.inc does: fixtures/fsperm_rd.py)
             c, o = FSPERM.handle(m, w, q, b); return self.j(o, c)
         if w in ('fs/list', 'fs/tree') and rd('fsperm') is not None:   # (and the folder those files are in)

@@ -31,6 +31,7 @@ class Page:
                     if a == 'events/wait': time.sleep(1.5); a = 'events'
                     if getattr(api, 'full', None):   # (1.6.4, fsperm164_ci.py: the method and the body too, and a status of its own; None: as below)
                         x = api.full(self.command, a, q, getattr(self, 'sent', b''))
+                        if x is not None and x[0] == 'stream': return x[1](self)   # (1.6.4, fswatch164_ci.py: an answer that stays open, written by the test's api)
                         if x is not None: return self.send(x[0], json.dumps(x[1]))
                     r = api(a, q) if callable(api) else None
                     return self.send(200, json.dumps(r if r is not None else base_api(a, q)))

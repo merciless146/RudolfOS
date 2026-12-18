@@ -167,13 +167,15 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   const f=document.activeElement;panesEl.replaceChildren();T().panes.forEach((pp,i)=>panesEl.appendChild(drawPane(pp,i)));updStat();if(f&&f.isConnected&&f!==document.body)f.focus()},50)}
  function rowsFor(pn){if(pn.special=='recent')return recentList().map(p=>({p,n:p.at(-1),v:node(p),sub:p.slice(0,-1).join('\\')}));
   if(pn.filt&&pn.deep)return deepSearch(pn).slice();const d=dirOfP(pn);return names(pn).map(n=>({p:[...pn.path,n],n,v:d[n]}))}
- function draw(){const tb=q('.xtabs');tb.replaceChildren();tabs.forEach((t,i)=>{const pn=t.panes[t.act];const b=document.createElement('div');b.className='xtab'+(i==ti?' on':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',i==ti);b.tabIndex=0;b.innerHTML=ttUi`<span></span><button aria-label="Close tab">✕</button>`;
+ function draw(){if(window.fwLostC)T().panes.forEach(fwLostC);const gm=!P().remote&&P().msg;if(gm){P().msg=null;W.__statHold=Date.now()+6000}   /* (1.6.4 Part 20, item 4: a folder of C:\ no longer there: the one above it, and why, fswatch64.js) */
+  const tb=q('.xtabs');tb.replaceChildren();tabs.forEach((t,i)=>{const pn=t.panes[t.act];const b=document.createElement('div');b.className='xtab'+(i==ti?' on':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',i==ti);b.tabIndex=0;b.innerHTML=ttUi`<span></span><button aria-label="Close tab">✕</button>`;
    b.querySelector('span').textContent=pn.remote?pn.remote.label:pn.special=='network'?'Network':pn.special=='recent'?'Recent':(pn.path.at(-1)||'C:');b.onclick=()=>{ti=i;draw()};b.onauxclick=e=>{if(e.button==1)closeTab(i)};b.querySelector('button').onclick=e=>{e.stopPropagation();closeTab(i)};tb.appendChild(b)});
   const nb=document.createElement('button');nb.className='xtnew';nb.textContent='+';nb.title='New tab (Ctrl+T)';nb.setAttribute('aria-label','New tab');nb.onclick=()=>newTab();tb.appendChild(nb);
   const pn=P();ad.value=pn.remote?(pn.remote.share?pn.remote.label+pn.remote.path.slice(pn.remote.root.length).replace(/\//g,'\\'):pn.remote.path):pn.special=='network'?'Network':pn.special=='recent'?'Recent files':pn.path.join('\\')+(pn.path.length==1?'\\':'');  W.setTitle(PICK?PICK.title:'File Explorer - '+ad.value);q('.sr').value=pn.filt;q('.deep').checked=pn.deep;q('.dty').value=pn.dtype||'';q('.dmo').value=pn.dmod||'';q('.dty').hidden=q('.dmo').hidden=!pn.deep;q('.vw').value=pn.view;sortSync(pn);q('.so').value=pn.sk;const sod=q('.sod');sod.textContent=pn.sd>0?'↑':'↓';sod.title=pn.sd>0?'Ascending (A to Z, oldest, smallest first): click for descending':'Descending (Z to A, newest, largest first): click for ascending';q('.so').disabled=sod.disabled=!!(pn.remote||pn.special);q('.pv').setAttribute('aria-pressed',preview);
   prevEl.style.display=preview?'':'none';drawSide();panesEl.replaceChildren();T().panes.forEach((pp,i)=>panesEl.appendChild(drawPane(pp,i)));panesEl.classList.toggle('split',T().panes.length>1);updPrev();updStat();
   /* (1.6.3 Part 22: the chooser's bar follows every draw -- its chosen names, and whether Open is offered) */
-  if(W.__xpk&&W.__xpk.sync)W.__xpk.sync()}
+  if(W.__xpk&&W.__xpk.sync)W.__xpk.sync();
+  if(gm)say(gm);if(window.fwKick)fwKick()}   /* (1.6.4 Part 20, item 4: why a folder of C:\ went up a level; the folders watched again, fswatch64.js) */
  function drawPane(pn,idx){const box=document.createElement('div');box.className='xc'+(T().panes.length>1&&idx==T().act?' act':'');box.tabIndex=0;box.setAttribute('role','grid');box.setAttribute('aria-label','Files');
   box.onfocus=()=>{if(T().act!=idx){T().act=idx;draw();panesEl.children[idx]&&panesEl.children[idx].focus()}};
   /* 1.6.1: pressed on an empty spot and dragged: the selection box (the mouse only; Ctrl or Shift adds to the selection) */
@@ -334,7 +336,7 @@ function wire(pn,el,r){const k=pkey(r.p);
  q('.fi').onchange=e=>{const fl=[...e.target.files];e.target.value='';uploadFiles(fl)};
  /* ---- drives (bootable build) ---- */
  function openRemote(pn,r){pn.back.push(pn.remote?{remote:pn.remote}:pn.path);pn.remote=r;pn.special=null;pn.sel=new Set();draw()}
- async function drawRemote(pn,box){box.innerHTML=ttUi`<div class='xempty'>Loading…</div>`;try{const r=await rd('fs/list?path='+encodeURIComponent(pn.remote.path));const items=r.items.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));box.replaceChildren();pn.rItems=items;
+ async function drawRemote(pn,box){box.innerHTML=ttUi`<div class='xempty'>Loading…</div>`;try{const pre=pn.pre;pn.pre=null;const r=pre&&pre.items?pre:await rd('fs/list?path='+encodeURIComponent(pn.remote.path));   /* (pre: read by fswatch64.js's live update, drawn at once) */const items=r.items.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));box.replaceChildren();pn.rItems=items;
    const bar=document.createElement('div');bar.className='xrb';bar.innerHTML=ttUi`<button class='rup'>⬆ Up</button><button class='rim'>⬇ Copy selected into Rudolf OS</button><button class='rpu'>⬆ Copy Rudolf OS clipboard here</button><button class='rmk'>📁 New folder</button><button class='rdl'>🗑 Delete</button><button class='rxc'>📋 Copy to another drive…</button><button class='rej'>⏏ Safely remove</button>`;box.appendChild(bar);
    const t=document.createElement('table');t.innerHTML=ttUi`<thead><tr><th>Name</th><th>Modified</th><th style="text-align:right">Size</th></tr></thead><tbody></tbody>`;const tb=t.querySelector('tbody');
    const ro=!!pn.remote.ro,here=pn.remote.path,cutHere=FC.op=='cut'&&FC.r&&FC.r.r&&FC.r.r.path==here?new Set(FC.r.items.map(i=>i.name)):null;
@@ -447,11 +449,12 @@ function wire(pn,el,r){const k=pkey(r.p);
  let srT=0;q('.sr').oninput=e=>{clearTimeout(srT);srT=setTimeout(()=>{P().filt=e.target.value;draw();q('.sr').focus()},200)};q('.deep').onchange=e=>{P().deep=e.target.checked;draw()};q('.dty').onchange=e=>{P().dtype=e.target.value;draw()};q('.dmo').onchange=e=>{P().dmod=e.target.value;draw()};
  W.el.addEventListener('keydown',e=>{if(e.target.closest('.xc'))return;if((e.ctrlKey||e.metaKey)&&['t','w'].includes(e.key.toLowerCase())){e.preventDefault();keys(e,P())}});
  EXPL.add(draw);W.refresh=draw;W.openRemote=r=>openRemote(P(),r);
+ if(window.fwWindow)fwWindow(W,{tabs:()=>tabs,ti:()=>ti,panes:()=>panesEl,draw,home:()=>USER?homePath():['C:']});   /* (1.6.4 Part 20, item 4: live updates, fswatch64.js) */
  /* (1.6.3 Part 16: Format… closes this window first when a drive it shows is formatted: a file open here would refuse the format) */
  (window.XFDEV||(window.XFDEV=new Map())).set(W,dev=>tabs.some(t=>t.panes.some(p=>p.remote&&(p.remote.dev==dev||(typeof stkDisk=='function'&&stkDisk(p.remote.dev)==dev)))));
  W.xNetApi={openRemote:r=>openRemote(P(),r),network:()=>{const pn=P();pn.back.push(pn.remote?{remote:pn.remote}:pn.special?{special:pn.special}:pn.path);pn.fwd=[];pn.special='network';pn.remote=null;pn.sel=new Set();draw()},say,redraw:()=>draw(),side:()=>drawSide(),home:()=>go(P(),USER?homePath():['C:'])};   /* 1.6.2 (Part 35) */   /* 1.5.6: an app's folder from its Properties */const onDrive=e=>{const v=e.detail||{};if(v.a!='add')tabs.forEach(t=>t.panes.forEach(pn=>{if(pn.remote&&pn.remote.dev==v.dev){pn.remote=null;pn.path=USER?homePath():['C:']}}));draw()};
  addEventListener('rudolf-drive',onDrive);
- W.onclose=()=>{EXPL.delete(draw);if(window.XFDEV)window.XFDEV.delete(W);removeEventListener('rudolf-drive',onDrive);if(W.__xpk&&!W.__xpk.done){W.__xpk.done=true;W.__xpk.res&&W.__xpk.res(null)}};
+ W.onclose=()=>{EXPL.delete(draw);if(window.fwKick)setTimeout(()=>fwKick(),0);if(window.XFDEV)window.XFDEV.delete(W);removeEventListener('rudolf-drive',onDrive);if(W.__xpk&&!W.__xpk.done){W.__xpk.done=true;W.__xpk.res&&W.__xpk.res(null)}};
  /* (1.6.3 Part 22: the chooser's bar, and what it needs of this window. Its own answers: choose, cancel, New folder, look) */
  if(PICK){W.__pick={go,pn:P,draw,create,selPaths,markSel,props:p=>fileProps(p),rows:()=>rowsFor(P())};
   if(typeof xpickMount=='function')xpickMount(W,PICK)}

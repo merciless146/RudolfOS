@@ -27,7 +27,7 @@ const STEPS = String.raw`(function(){
  const apply=async W=>{W.body.querySelector('.pma').click();await until(()=>document.querySelector('body>.rmodal .ep')||!/^(Saving|$)/.test(look(W).msg));return look(W)};
  const prompt=()=>document.querySelector('body>.rmodal .ep'),type=(i,t)=>{i.focus();i.setSelectionRange(0,i.value.length);i.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertText',data:t}));i.value=t;i.dispatchEvent(new InputEvent('input',{inputType:'insertText',data:t}))};
  const last=async()=>(await T()).calls.filter(c=>c[0]=='POST').at(-1);
- window.__perm164show=async n=>{const W=await open(n);await wait(200);const r=W.el.getBoundingClientRect();return[r.left,r.top,r.width,r.height].map(Math.round)};
+ window.__perm164show=async n=>{const W=await open(n);await until(()=>W.body.querySelector('.pmgrid input,.pmwhy'));await wait(200);const r=W.el.getBoundingClientRect();return[r.left,r.top,r.width,r.height].map(Math.round)};
  window.__perm164=async function(ME,PW,OTHER){const C=[],ok=(n,c,d)=>C.push([n,!!c,c?'':JSON.stringify(d===undefined?null:d).slice(0,700)]);
   await T({admin:[ME,PW]});await __perm164files(ME,OTHER);let W=await open('mine.txt'),s=look(W);
   {const t=[...W.body.querySelectorAll('[role=tab]')],g=W.body.querySelector('.appane');ok('1. Properties has the tabs General (as before: name, where, size, Close) and Permissions',t.map(x=>x.textContent).join()=='General,Permissions'&&t[1].getAttribute('aria-selected')=='true'&&/mine\.txt/.test(g.textContent)&&/Location/.test(g.textContent)&&/2(\.0)? KB/.test(g.textContent)&&/Close/.test(g.textContent)&&g.style.display=='none',g.textContent)}
