@@ -123,7 +123,7 @@ ok "7. added: tried first, then kept (its id, kind webdav, its name, the address
 f=$(as 1001 "cat $R/$A/.config/rudolf/clouds"); kr=$(cat $T/kr/1001/cloud-$ID 2>/dev/null)
 ok "8. the password is in Ann's keyring alone (cloud-ID, labelled), never in her list of clouds (her own file, 0600), rudolfd's files, the health log or an answer" \
 	"$([ "$kr" = pw-ann ] && hs "$(cat $T/kr/1001/cloud-$ID.label)" "Cloud My files (ann at localhost:$P1)" && hs "$f" "$ID	webdav	My files	$C/dav/ann/	$C/dav/ann/	ann" && [ "$(stat -c %a:%U $R/$A/.config/rudolf/clouds)" = 600:acct1001 ] \
-	&& ! grep -rqs pw-ann /run/rudolf $R/$A $T/health $T/err && ! hs "$o" pw-ann && echo 1)" "$f | $kr | $(ls -la $R/$A/.config/rudolf)"
+	&& ! grep -rqs pw-ann /run/rudolf $R/$A $T/health $T/err && ! hs "$o" pw-ann && echo 1)" "$f | $kr | found in: $(grep -rls pw-ann /run/rudolf $R/$A $T/health $T/err | tr "\n" " ") | $(grep -rhs -o ".\{0,80\}pw-ann.\{0,20\}" /run/rudolf $R/$A $T/health $T/err | head -3 | sed "s/pw-ann/<pw>/")"
 o=$(t "GET cloud"); sess $B; o2=$(t "GET cloud"); sess $A
 ok "9. GET cloud: Ann's cloud for Ann; Bob sees none of hers" "$(hs "$o" "\"id\":\"$ID\"" && hs "$o2" '"who":"account","clouds":[]' && echo 1)" "$o $o2"
 
