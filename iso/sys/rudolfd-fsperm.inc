@@ -62,6 +62,7 @@ static const char *fsp_fs(int fd, int *ro)
 	struct statfs s; *ro = 0; if (fstatfs(fd, &s)) return "this drive's permissions cannot be read";
 	*ro = (s.f_flags & 1 /* ST_RDONLY */) != 0;
 	if (fsu_phone_fd(&s, fd)) return "a phone tells nothing of its files' permissions: everything on it opens for the account it was opened for";   /* (item 6) */
+	if (fsu_cloud_fd(&s, fd)) return "a cloud keeps who may see its files on its own server: they are shared there, on its website";   /* (item 8) */
 	switch ((unsigned long)s.f_type & 0xffffffffUL) {
 	case 0xEF53UL: case 0x9123683EUL: case 0x58465342UL: case 0xF2F52010UL: case 0xCA451A4EUL: case 0x3153464AUL:   /* ext2-4, btrfs, xfs, f2fs, bcachefs, jfs */
 	case 0x482BUL: case 0x01021994UL: case 0x858458F6UL: case 0x794C7630UL: case 0x73717368UL: case 0xE0F5E1E2UL: return NULL;   /* HFS+, tmpfs, ramfs, overlay, squashfs, erofs */

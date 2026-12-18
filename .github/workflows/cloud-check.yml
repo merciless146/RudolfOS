@@ -1,0 +1,26 @@
+# 1.6.4 (docs/plan-1.6.4.md Part 20, item 8): cloud storage, WebDAV and Nextcloud. Checks only, nothing published.
+#   host:  rudolfd's cloud requests (adding, Nextcloud's sign-in through the browser, opening, closing, removing), the drives helper,
+#          rudolf-davfs confined on a real FUSE mount, talking HTTPS to a stand-in WebDAV and Nextcloud server on the runner
+#          (iso/qt/host/cloud164_t.sh, fixtures/davserver.py)
+name: Cloud storage
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/rudolf-davfs.c', 'iso/sys/rudolf-drives-cloud.inc', 'iso/sys/rudolfd-cloud.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-phone.inc',
+      'iso/sys/rudolf-confine.h', 'iso/sys/rudolfd-fsuser.inc', 'iso/sys/rudolfd-trash.inc', 'iso/sys/rudolfd-fsperm.inc', 'iso/sys/rudolfd-fswatch.inc',
+      'iso/sys/rudolf-portal.c', 'iso/systools/addcloud.sh', 'iso/qt/host/cloud164_t.sh', 'iso/qt/host/fixtures/davserver.py', 'iso/qt/host/fixtures/fxdriveapi.c',
+      '.github/workflows/cloud-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libfuse3-dev libcurl4t64 openssl >/dev/null
+      - name: A WebDAV folder and a Nextcloud, added, opened and removed for the account signed in (root)
+        run: sudo env "PATH=$PATH" sh iso/qt/host/cloud164_t.sh
