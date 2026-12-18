@@ -2664,6 +2664,13 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    its name, never as its user's number. **Status (2026-12-17): built** (branch `linkguard164`; linkguard164_t.sh 8/8, selftest_t.sh
    39/39, fsperm164_t.sh 27/27 with 17b, which the old code fails). Checked on the next beta: System health › Run the self-test, its
    `link-guards` line.
+5. **"b" on the Start button while a release is a beta (Claude; the owner, 2026-12-17: "Moving forward, the start button should
+   read as 'X.X.Xb' as compared to 'X.X.X' when it's a non-promoted beta build").** The Start button showed the page's own
+   `RVER` (1.6.3 on the 1.6.4 betas). Now it shows the running release's version (rudolfd's `sys/status`, `current.version`'s three
+   numbers) with "b" while that release is not a published stable one (`runningStable` false; while no stable list is kept yet,
+   the beta channel decides). Promotion copies the same release to stable, so the same system changes from "b" to none once
+   the computer has the stable list (its next update check). The native desktop takes the same text from the catalogue.
+   **Status (2026-12-17): built** (branch `betalabel164`; iso/qt/shell2/betalabel164_t.js 9/9).
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop

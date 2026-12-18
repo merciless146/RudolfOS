@@ -24,6 +24,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **The Start button says when Rudolf OS is a beta** (the owner, 2026-12-17): it reads "Rudolf OS 1.6.4b" on a release that
+  has not been promoted to stable, and "Rudolf OS 1.6.4" once it is, on all three desktops. The number is the running release's
+  own (the 1.6.4 betas showed 1.6.3).
 - **Files by Bluetooth, in rudolfd (Part 20, item 7; File Explorer's Send to and the question use it next).** A paired phone or
   computer can send you a file: "Accept photo.jpg from Ann's phone?" is asked first, and with a yes it is saved in your Downloads,
   as your own file, never over another; with a no, or no answer within 45 seconds, nothing is kept. A device that is not paired is

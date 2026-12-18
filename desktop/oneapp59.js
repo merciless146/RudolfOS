@@ -937,7 +937,7 @@ async function oaCatalog(){if(typeof RD=='undefined'||!RD||!USER)return;
   const sndp={};try{if(typeof SNDS=='object'&&typeof PAT=='object')for(const [k] of SNDS)sndp[k]=(typeof SPRE=='object'&&SPRE[k]?SPRE[k].map(x=>x[1]||PAT[k]):[PAT[k]]).map(p=>(p||[]).map(oaTone))}catch(e){}
   /* (1.6.1 Part 28) the places of icons just dropped or pasted (bd95place), which the shell takes over its own */
   const place=typeof dkPlaceFresh=='function'?dkPlaceFresh():null;
-  await rdPost('desktop/apps',JSON.stringify({apps,bg,fx,hide,icons,desk,dt,cells,place,menu,jumps,sndp,is:+S.is||100,ver:typeof RVER!='undefined'?String(RVER):'',acct:uid()}));OA_CSIG=sig
+  await rdPost('desktop/apps',JSON.stringify({apps,bg,fx,hide,icons,desk,dt,cells,place,menu,jumps,sndp,is:+S.is||100,ver:typeof rverShown=='function'?String(rverShown()):typeof RVER!='undefined'?String(RVER):'',acct:uid()}));OA_CSIG=sig
   /* (2026-11-17, the owner's Vivobook: icons minutes late on Native) the native log says when giving the catalogue took long on this computer */
   {const ms=Math.round(performance.now()-t0);if(ms>3000)console.warn('desktop/apps given after '+ms+' ms')}}catch(e){console.warn('desktop/apps',e)}}
 /* (N12) the statue changes with the accent colour, its glow's rule and light or dark: given again, and the native shell told */
@@ -989,7 +989,7 @@ const oaImgKey=k=>{let h=5381;for(const c of k)h=(h*33+c.codePointAt(0))>>>0;ret
 let OA_CSIG=null,OA_CT=0;
 function oaCatSig(){try{const a=Object.keys(APPS).filter(k=>APPS[k]&&APPS[k].name&&typeof APPS[k].open=='function').sort().map(k=>k+(APPS[k].menu===false?'=0':''));   /* (1.6.3: a launcher kept out of the menus is given again when that changes) */
  let df=null;try{const d=USER?deskFiles():null;df=d?Object.keys(d).sort().map(k=>(isDir(d[k])?'d:':'f:')+k):null}catch(e){}
- return JSON.stringify([a,USER?ld(DESKADD(),[]):0,USER?ld(DESKHIDE(),[]):0,USER?ld(HIDEK(),[]):0,Object.keys(OA_IMG).length,df])}catch(e){return ''}}
+ return JSON.stringify([a,USER?ld(DESKADD(),[]):0,USER?ld(DESKHIDE(),[]):0,USER?ld(HIDEK(),[]):0,Object.keys(OA_IMG).length,df,typeof rverShown=='function'?rverShown():''])}catch(e){return ''}}   /* (1.6.4: the version given again when it is known, "b" on a beta) */
 function oaCatPush(){if(!ONEAPP||!oaNative()||!USER||OA.done)return;clearTimeout(OA_CT);OA_CT=setTimeout(()=>{if((OA_CSIG===null&&!OA.main)||oaCatSig()===OA_CSIG)return;   /* (before the first one, at sign-in, that one has it; unless this page's window changed it) */oaCatalog().then(()=>oaPost({op:'cat'}))},150)}
 if(ONEAPP){for(const f of ['pkgRegister','lxRegister','nativeRegister','deskApply'])if(typeof window[f]=='function'){const o=window[f];window[f]=function(){const r=o.apply(this,arguments);try{oaCatPush()}catch(e){}return r}}
  /* (Desktop icons…: the apps rudolfd knows are in its list once this page has them, as on Standard: Ember Reach was missing until Restore) */
