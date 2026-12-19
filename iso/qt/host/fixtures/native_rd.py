@@ -10,6 +10,7 @@
 #   DIR/remote.json    remote access's state (remote: off when missing); an answer removes the question, End the session (1.6.3)
 #   DIR/btask.json     Bluetooth's pairing question (bt/ask: none when missing); an answer removes it (1.6.3)
 #   DIR/usbhold.json   a new keyboard's question (GET usb/hold's ask: none when missing); its answer removes it (1.6.4)
+#   DIR/btfiles        (when there) bt/files answered as rudolfd-btfiles.inc does (fixtures/btfiles_rd.py; POST test/btfiles sets it, 1.6.4)
 #   DIR/page.html      (when there) served as the page instead of the desktop page: a plain page for the window
 #                      manager's checks (a drop-down)
 #   DIR/iwa-id         (when there) the shell's ID, served as /iwa/id (Oracle in the shell: oracle_native_t.sh)
@@ -39,7 +40,7 @@
 #                      stats, net, info, memory/breakdown; proc/end, service/restart and memory/dropcache answered as done
 # Ann's password is in keys.json; a wrong one gets the page's message.   python3 native_rd.py PORT DIR
 import time, http.server, json, os, re, sys, threading
-PORT = int(sys.argv[1]); D = sys.argv[2]; WWW = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../www')
+PORT = int(sys.argv[1]); D = sys.argv[2]; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from btfiles_rd import BtFiles; BTF = BtFiles(os.path.join(D, 'dh')); WWW = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../www')
 TOK = 'tok59native'; ST = {'session': None, 'locked': False, 'gen': 1, 'mt': 0}
 LOCK = threading.Lock()
 def rd(n, d=None):
@@ -249,6 +250,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if not x or json.loads(x).get('dev') != dv: return self.err(409, 'that device was not asked about')
             os.unlink(os.path.join(D, 'usbhold.json')); return self.j({'ok': True, 'message': 'allowed' if w.endswith('allow') else 'not allowed'})
         if w.startswith('usb/hold/') and m == 'POST': return self.j({'ok': True})
+        # (1.6.4 Part 20, item 7, bfask164_t.sh) DIR/btfiles: files by Bluetooth answered as rudolfd-btfiles.inc does (fixtures/btfiles_rd.py), set by test/btfiles
+        if rd('btfiles') is not None and (w in ('bt/files', 'test/btfiles') or w.startswith('bt/files/')):
+            c, o = BTF.test(m, b) if w == 'test/btfiles' else BTF.handle(m, w, q, b); return self.j(o, c)
         if w == 'bt/ask':
             x = rd('btask.json'); return self.j({'ok': True, 'ask': json.loads(x) if x else None})
         if w == 'bt/answer' and m == 'POST':

@@ -29,6 +29,15 @@ Summary: Security hardening: every check run each week and before each beta, a p
   the volume's Desktop sounds…, the touchpad's and the mouse's Settings in Settings › Devices, Help's Accessibility page and the
   Start menu's search open Personalize at the page that has them now; the search shows Personalize's pages in a group of their
   own, and Settings' as before. The same in Chromium, Lite and Native (docs/plan-1.6.4.md Part 22, its third part).
+- **Files by Bluetooth in File Explorer, Settings and on the desktop (Part 20, item 7).** Right-click files in File Explorer
+  (in C:\ or on a drive) and choose Send to Bluetooth device…: pick a paired phone and Send; the Bluetooth transfers window
+  shows each file on its way ("Accept it on Pixel 8", then its progress), with Stop. A file a paired phone sends is asked
+  about first, at the bottom right ("Accept “photo.jpg” (2.0 KB) from Pixel 8?"); a yes puts it in Downloads, where it is
+  checked as a download is (the size limit, the file-type rules, the antivirus), and Open and Show in folder find it.
+  Settings › Bluetooth has Receive files from paired devices, says why nothing comes (Bluetooth off, no paired phone, the
+  screen locked, Guest), and opens the transfers window. The same in Chromium, Lite and Native (on Native the question is
+  the shell's own, above every window). Tests `btfiles164_t.js` 39/39, Lite 20/20, Native 21/21 (its picture 0.05 % from
+  Chromium's), the shell's question `bfask164_t.sh` 15/15.
 - **Phones and cameras in File Explorer (Part 20, item 6).** A phone or camera plugged in by USB shows in File Explorer's
   sidebar under Phones. A click opens its files like a USB stick's; a phone that asks first says, in the window, to unlock it
   and choose Allow (or Trust), and its files appear as soon as you do. ⏏ (or Close in the window) makes it safe to take
