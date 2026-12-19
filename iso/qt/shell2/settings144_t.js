@@ -22,6 +22,11 @@ const api = (a, q) => {
   if (a == 'events') return {ok: true, events: ''};
   if (a == 'disks') return {ok: true, disks: []};
   if (a == 'display') return {ok: true, setting: 'games', active: 'gpu', xorg: true};
+  if (a == 'bt') return {ok: true, adapter: 'hci0', running: true, powered: true, discovering: false, name: 'Rudolf OS', devices: [
+    {mac: 'DC:F0:90:56:8E:AE', name: 'REDMAGIC 9 Pro', icon: 'phone', paired: true, trusted: true, connected: false, audio: false, battery: null, rssi: null},
+    {mac: 'AA:BB:CC:DD:EE:01', name: 'Xbox Wireless Controller', icon: 'input-gaming', paired: true, trusted: true, connected: true, audio: false, battery: 12, rssi: null}]};
+  if (a == 'bt/connect') return {__status: 409, ok: false, error: 'Protocol not available'};
+  if (a == 'bt/files') return {__status: 404, ok: false, error: 'not in this test'};
   return {ok: true};
 };
 const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); const u = decodeURIComponent(u0);
@@ -31,12 +36,12 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/api/events/wait') await new Promise(r => setTimeout(r, 1500));
     if (u.startsWith('/api/')) { const j = api(u.slice(5) == 'events/wait' ? 'events' : u.slice(5), qs); s.writeHead(j.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(j)) }
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
-    s.writeHead(200, {'content-type': T[path.extname(f)] || 'application/octet-stream'}); fs.createReadStream(f).pipe(s) }) }).listen(8096, '127.0.0.1');
+    s.writeHead(200, {'content-type': T[path.extname(f)] || 'application/octet-stream'}); fs.createReadStream(f).pipe(s) }) }).listen(8600, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch({executablePath: process.argv[2] || undefined});
   const open = async () => { const p = await b.newPage(); p.on('pageerror', e => { M.errors.push(e.message); console.log('page error:', e.stack.slice(0, 400)) });
-    await p.goto('http://127.0.0.1:8096/'); await p.waitForFunction(() => typeof settings == 'function' && typeof launch == 'function', null, {timeout: 30000});
+    await p.goto('http://127.0.0.1:8600/'); await p.waitForFunction(() => typeof settings == 'function' && typeof launch == 'function', null, {timeout: 30000});
     await p.evaluate("(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});wins.slice().forEach(w=>w.close());USER=USER||ACCTS[0];USER.r='admin';window.elevate=async()=>true;return 1})()");
     return p };
   const p = await open(), q = s => p.evaluate(s);
@@ -111,6 +116,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   t = await page('vol');
   ok('27. Volume Controls: System volume; the desktop sounds are Personalize\'s (1.6.4)', /System volume/i.test(t) && !/Startup chime/i.test(t) && !/Master volume/i.test(t));
   t = await pers('snd'); ok('27b. ...with their volume and every event', /All desktop sounds/i.test(t) && /Startup chime/i.test(t) && /Screenshot/i.test(t)); await q("PSW.close()");
+  // 27c, 27d (1.6.4 Part 21, item 10): a phone over Bluetooth
+  t = await page('bt');
+  ok('27c. Bluetooth: a paired phone says what it is for (its sound here, files both ways)', /phone · not connected/.test(t) && /Play this phone's sound on this computer/.test(t) && /Send and receive files/.test(t), t.slice(0, 700));
+  await q("[...SW.body.querySelectorAll('.btm .acr')].find(r=>/REDMAGIC/.test(r.textContent)).querySelector('button').click()"); await wait(900);
+  const btm = await q("SW.body.querySelector('.btmsg').textContent");
+  ok('...a connection with nothing in common says so, with rudolfd\'s reason', /This device and Rudolf OS have no way of connecting in common\./.test(btm) && /Protocol not available/.test(btm), btm);
+  // 27d (1.6.4 review of #1360): only for a connect, and only for what means nothing in common (as Native's settings_bt.c)
+  const e1 = await q("btErrText({name:'REDMAGIC 9 Pro'},'Bluetooth is not available','connect')"), e2 = await q("btErrText({name:'REDMAGIC 9 Pro'},'Protocol not available','pair')"), e3 = await q("btErrText({name:'REDMAGIC 9 Pro'},'br-connection-profile-unavailable: profile not supported','connect')");
+  ok('27d. ...not for "Bluetooth is not available" nor for a pairing; a profile not supported on a connect does say it', /^REDMAGIC 9 Pro: Bluetooth is not available\. Make sure/.test(e1) && /^REDMAGIC 9 Pro: Protocol not available\. Make sure/.test(e2) && /^This device and Rudolf OS have no way of connecting in common\./.test(e3), [e1, e2, e3]);
   // search
   const sr = async w => q(`startSearch(${JSON.stringify(w)}).filter(r=>r.g=='Settings').map(r=>r.t)`);
   ok('Settings search finds the moved controls on their new pages (the mouse\'s in Personalize: 1.6.4 Part 22)', await q("startSearch('double-click').some(r=>r.g=='Personalize'&&/^Pointer and touch/.test(r.t))&&!startSearch('double-click').some(r=>r.g=='Settings')") && (await sr('language')).some(x => /^System/.test(x)) && (await sr('web search')).some(x => /^Oracle/.test(x)) && (await sr('desktop page')).some(x => /About/.test(x)), [await sr('double-click'), await sr('language'), await sr('web search')]);

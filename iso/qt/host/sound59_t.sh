@@ -4,7 +4,7 @@
 # for su, pactl (with modules, sinks, sources, streams and defaults kept in files) and bluetoothctl.
 # sh sound59_t.sh   (a few seconds)
 HERE=$(cd "$(dirname "$0")" && pwd); SND=$HERE/../../sys/root/usr/lib/rudolf/sound; BT=$HERE/../../sys/root/usr/lib/rudolf/bluetooth
-T=$(mktemp -d); trap 'kill $(cat $T/run/bt-callmode.pid 2>/dev/null) 2>/dev/null; rm -rf $T' EXIT
+T=$(mktemp -d); trap 'kill $(cat $T/run/bt-callmode.pid 2>/dev/null) $(cat $T/run/bt-phones.pid 2>/dev/null) 2>/dev/null; rm -rf $T' EXIT
 N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $3"; F=$((F+1)); fi; }
 has() { case "$1" in *"$2"*) echo 1;; *) echo 0;; esac; }
 B=$T/bin; mkdir -p $B $T/run $T/persist $T/xdg/pulse; export ST=$T/state; mkdir -p $ST

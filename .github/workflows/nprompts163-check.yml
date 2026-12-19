@@ -11,7 +11,7 @@ on:
     paths: ['iso/sys/rudolf-native.c', 'desktop/remote50.js', 'desktop/bt51.js', 'iso/sys/apps/settings_bt.c', 'iso/qt/host/nprompts163_t.sh',
       'iso/qt/host/fixtures/native_rd.py', 'iso/qt/shell2/remote50d_t.js', 'iso/qt/shell2/bt51_t.js', '.github/workflows/nprompts163-check.yml',
       'desktop/usbhold64.js', 'iso/qt/host/usbask164_t.sh', 'iso/qt/webkit/usbhold64_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/sys/rudolf-webkit.c',
-      'iso/qt/host/bfask164_t.sh', 'iso/qt/host/fixtures/btfiles_rd.py']
+      'iso/qt/host/bfask164_t.sh', 'iso/qt/host/fixtures/btfiles_rd.py', 'iso/sys/root/usr/lib/rudolf/bluetooth', 'iso/qt/host/btphone164_t.sh']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -42,6 +42,8 @@ jobs:
           gcc -O2 -Wall -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
           Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
           cd out && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/usbhold64_ci.py $RUNNER_TEMP/rudolf-webkit
+      - name: "btphone164_t.sh: bluealsa's profile flags and the phone's sound source and loopback (1.6.4 Part 21, item 10)"
+        run: sh iso/qt/host/btphone164_t.sh
       - name: "remote50d_t.js and bt51_t.js: the desktop page's own, unchanged"
         run: cd iso/qt/shell2 && NODE_PATH=$GITHUB_WORKSPACE/node_modules node remote50d_t.js && NODE_PATH=$GITHUB_WORKSPACE/node_modules node bt51_t.js
       - if: always()

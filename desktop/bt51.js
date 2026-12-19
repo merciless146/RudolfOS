@@ -7,7 +7,11 @@
 window.__bt51=1;
 let BT51=null;
 async function btStatus(){if(!RD)return null;try{return BT51=await rd('bt')}catch(e){return null}}
-const BT_KIND=d=>{const i=d.icon||'';return /input-gaming/.test(i)?['🎮','controller']:/input-keyboard/.test(i)?['⌨️','keyboard']:/input-mouse|input-tablet/.test(i)?['🖱️','mouse']:/audio-head|audio-card|audio-speaker/.test(i)||d.audio?['🎧','headphones or speaker']:/phone/.test(i)?['📱','phone']:/computer/.test(i)?['💻','computer']:['🔵','device']};
+const BT_KIND=d=>{const i=d.icon||'';return /input-gaming/.test(i)?['🎮','controller']:/input-keyboard/.test(i)?['⌨️','keyboard']:/input-mouse|input-tablet/.test(i)?['🖱️','mouse']:/phone/.test(i)?['📱','phone']:/audio-head|audio-card|audio-speaker/.test(i)||d.audio?['🎧','headphones or speaker']:/computer/.test(i)?['💻','computer']:['🔵','device']};
+/* (1.6.4 review of #1360) only what means nothing in common, never a bare "not available" ("Bluetooth is not available": the
+   adapter off); and for a connect only, as Native's settings_bt.c */
+const btNoCommon=e=>/protocol not available|profile .*not supported|no suitable/i.test(e||'');
+const btErrText=(d,msg,what)=>{msg=msg||'it did not work';return what=='connect'&&btNoCommon(msg)?`This device and Rudolf OS have no way of connecting in common. ${msg}`:`${btName(d)}: ${msg}. Make sure it is on, near the computer, and (to pair) in pairing mode.`};
 const btName=d=>d.name&&!/^([0-9A-F]{2}[-:]){5}[0-9A-F]{2}$/.test(d.name)?d.name:'Unnamed device';
 function btPanel(c,W){
  c.innerHTML=ttUi`<h3>Bluetooth</h3><p class='msg' style='margin:0 0 10px'>Controllers, keyboards, mice and headphones. To pair one, put it in pairing mode (usually by holding its pairing or Share/Sync button until its light flashes), then choose <b>Search for devices</b>.</p>
@@ -17,11 +21,11 @@ function btPanel(c,W){
  const q=s=>c.querySelector(s),cb=q('.bto'),st=q('.bts'),mine=q('.btm'),near=q('.bt51n'),say=(t,ok)=>{const m=q('.btmsg');m.textContent=t;m.className='msg btmsg '+(ok?'ok':'bad')};
  let busy=false;
  const row=(d,host,btns)=>{const k=BT_KIND(d),r=document.createElement('div');r.className='acr';r.style.cssText='display:flex;gap:8px;align-items:center;padding:4px 0';
-  r.innerHTML=ttUi`<span style='font-size:20px'>${k[0]}</span><span style='flex:1'><b></b><br><small style='color:#6b7280'></small></span>`;
+  r.innerHTML=ttUi`<span style='font-size:20px'>${k[0]}</span><span style='flex:1'><b></b><br><small style='color:#6b7280'></small>${k[1]=='phone'&&d.paired?ttUi`<br><small style='color:#6b7280'>Play this phone's sound on this computer</small><br><small style='color:#6b7280'>Send and receive files</small>`:''}</span>`;
   r.querySelector('b').textContent=btName(d);r.querySelector('small').textContent=[k[1],d.connected?'connected':d.paired?'not connected':'',d.battery!=null?'battery '+d.battery+'%':''].filter(Boolean).join(' · ');
   btns.forEach(([l,f,pri])=>{const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.onclick=async()=>{if(busy)return;busy=true;c.querySelectorAll('button').forEach(x=>x.disabled=true);try{await f()}finally{busy=false;draw()}};r.appendChild(b)});host.appendChild(r)};
  const act=async(what,d,okText)=>{say(what=='pair'?`Pairing with ${btName(d)}… keep it in pairing mode. A phone shows a code: check it matches the one shown here.`:'Working…',true);if(what=='pair')setTimeout(btAsk,1500);
-  try{const r=await rdPost(`bt/${what}?mac=${d.mac}`);say(okText,true);if(r.status)BT51=r.status}catch(e){say(`${btName(d)}: ${e.message||'it did not work'}. Make sure it is on, near the computer, and (to pair) in pairing mode.`)}};
+  try{const r=await rdPost(`bt/${what}?mac=${d.mac}`);say(okText,true);if(r.status)BT51=r.status}catch(e){say(btErrText(d,e.message,what),false)}};
  const draw=async(s)=>{s=s||await btStatus();if(!c.contains(cb))return;   /* another page was opened while waiting (1.5.6) */
   mine.replaceChildren();near.replaceChildren();
   if(!s){st.textContent='Bluetooth needs the installed Rudolf OS.';cb.disabled=true;q('.btf').disabled=true;q('.btv').disabled=true;return}

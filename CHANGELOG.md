@@ -28,6 +28,17 @@ Summary: Security hardening: every check run each week and before each beta, a p
   Chromium's own right-click menu is no longer let open, out of sight under the captured pointer, where it would take the
   keyboard until Esc (the owner's report of 2026-12-19: aiming in Flashpoint stopped the movement keys), as it already wasn't
   for a page in Oracle's tabs.
+- **A phone's sound over Bluetooth: fixes from Claude's review.** If the phone connected before sign-in, its fallback
+  player kept running once PulseAudio started, so the sound could fail or play twice; it now stops first. The phone's
+  watcher acts only when something changes, every 5 s, instead of running su and pactl every 2 s while a phone is
+  connected. "No way of connecting in common" now shows only for a connect that really has nothing in common, on both
+  the page and Native.
+- **A phone over Bluetooth (Part 21, item 10).** bluealsa takes the receiving role too (`-p a2dp-sink`) when it has it,
+  so a phone can send its sound: it plays through PulseAudio as a source of its own (`bt_phone_MAC`, listed under
+  Settings › Sound's microphones) and to the computer's output; without PulseAudio, `bluealsa-aplay` plays it to the
+  default ALSA output in its own restart loop. Settings › Bluetooth says what a paired phone is for (its sound here,
+  files both ways) and says when a device and Rudolf OS have no way of connecting in common, with the reason.
+  Headphones and speakers are unchanged.
 - **Cloud storage in File Explorer: WebDAV folders and Nextcloud (Part 20, item 8).** File Explorer's sidebar has Cloud: the
   account's clouds by name, and Add a cloud…. A Nextcloud is added by its server's address: its sign-in page opens in Oracle,
   where you sign in and grant access, and Nextcloud gives this computer a password of its own (yours is never given to Rudolf
