@@ -24,6 +24,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Cloud storage in File Explorer: WebDAV folders and Nextcloud (Part 20, item 8).** File Explorer's sidebar has Cloud: the
+  account's clouds by name, and Add a cloud…. A Nextcloud is added by its server's address: its sign-in page opens in Oracle,
+  where you sign in and grant access, and Nextcloud gives this computer a password of its own (yours is never given to Rudolf
+  OS); any other WebDAV folder (ownCloud, a NAS box) by its address, a user name and a password, tried first, then kept in the
+  account's keyring. A click on a cloud opens it at once ("Connecting to Home cloud…" until it answers); one that stops
+  answering says so and is tried again by itself; a password no longer right, a certificate no longer trusted or a folder
+  gone closes it and says why. ⏏ and the window's Close close it (a file in it still open is said); Remove… (asked first)
+  forgets it, its files staying on the server. Deleting in a cloud is final and asked first. Guest has no clouds. Nothing of a
+  cloud is kept in the page's storage. The same in Chromium, Lite and Native. Tests `cloud164_t.js` 28/28, Lite 22/22, Native
+  22/22 (its picture 0.51 % from Chromium's). Google Drive, OneDrive and Dropbox (rclone, from the Library) come later.
 - **Oracle's dark pages no longer draw video previews and pictures as negatives.** A preview frame or picture drawn with
   the shorthand background (YouTube's previews), and videos and pictures inside a web component, stayed inverted; both are
   turned back now. A page that switches on its own dark theme after it starts is left as it is. Lite does the same.

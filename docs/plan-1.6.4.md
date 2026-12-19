@@ -2661,6 +2661,27 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    `cloud164_t.sh` 36/36 (fixtures/davserver.py: WebDAV and Nextcloud's sign-in over HTTPS on the runner). **Still to do in item 8:**
    Google Drive, OneDrive and Dropbox through rclone from the Library (track X's next PR). **Left for the page:** File Explorer's
    Cloud (add a WebDAV folder, sign in to a Nextcloud in Oracle, open, close, remove, why).
+   **The page built for WebDAV and Nextcloud (2026-12-19, track W, branch `fx164-page8-cloud`, `desktop/cloud64.js`):** File
+   Explorer's sidebar has Cloud (GET cloud; files25.js's drawSide calls clSide; not in a chooser yet: item 9): each of the account's
+   clouds by its name (☁️; its kind, sign-in and server in its tooltip), and "Add a cloud…". A click: POST cloud/open and its folder
+   shown at once, "Connecting to NAME…" in place of its files until rudolfd says "ready" (read again at rudolfd's cloud event);
+   "offline": "NAME does not answer: Rudolf OS tries again by itself." in its place, the files again once it answers; "failed"
+   (password, certificate, denied, notfound, stopped): its panes go to the home with why (password: "remove it and add it
+   again"), the sidebar says it could not be opened, a click tries again. ⏏ in the sidebar and "⏏ Close" in the pane: POST
+   cloud/close (409 said); its right-click menu: Open, Close, Remove… (asked first: "Its files stay on SERVER. This computer
+   forgets its sign-in…"; POST cloud/remove). Read only until rudolfd says it is ready and writable. Add a cloud (a window):
+   Nextcloud (the server's address, "https://" added as rudolfd does; POST cloud/login, the sign-in address opened in Oracle; GET
+   cloud/login?poll= every 2 s while the page's window waits, "Waiting…"; 410: rudolfd's words and Start again) or WebDAV folder (its
+   address, a user name and a password: POST cloud/add with the two lines as its body; the password box cleared once added;
+   rudolfd's words for every refusal); "Shown as" optional (name=). Guest and nobody: the sidebar's Cloud has Add a cloud…,
+   greyed, which says rudolfd's words ("Guest keeps no clouds: sign in to an account."). No notification (the notifications'
+   list is kept in the page's storage, and nothing of a cloud is), nothing in the page's storage, no administrator prompt.
+   Delete in a cloud: final, asked first (item 5's page). Never polled otherwise; on the native desktop the page that hears an
+   event tells the others (a BroadcastChannel). Tests `cloud164_t.js` in Chromium 28/28 (an administrator, a standard account,
+   Guest's and nobody's view, rudolfd's event through events/wait, the web edition, pictures light and dark), the same steps on
+   Lite (`cloud164_ci.py` 22/22) and Native (22/22, the window at an open cloud drawn as Chromium draws it: 0.51 %), against a
+   stand-in (`fixtures/cloud_rd.py`) whose words are checked against rudolfd-cloud.inc. Not run with a real Nextcloud or NAS.
+   **Left for the page:** rclone's clouds, once track X's request is merged.
 9. **One sidebar (Freebuff; Claude reviews):** Home, Favourites, This computer, Drives, Phones, Network, Cloud, Trash, as other
    file managers have it; search across what is reachable; every chooser (1.6.3 Part 22) offering the same places. On all
    three engines (Chromium the baseline).
