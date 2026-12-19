@@ -37,6 +37,17 @@ for c, parts, what in CASES:
         except ValueError: res.append((p, False, o.stderr[-300:])); continue
         res.append((p, d['pct'] <= LIMIT, '%s %% differ (cmp-%s-%s.*.png)' % (d['pct'], c, p)))
     ok('%s: %s (%s)' % (c, what, ', '.join(p for p, _, _ in res)), all(g for _, g, _ in res), '; '.join('%s: %s' % (p, w) for p, g, w in res if not g))
+# 1.6.4 (plan Part 21, item 7) where the window is, a line of its own: Native's frame on the desktop, its whole title bar on the
+# screen, and Standard's window, put at Native's frame's place, where Native's is (the page never puts a window above the
+# desktop's top: a frame above it read only as "title 35 % differ" from 2026-12-06 to 12-19)
+for c, _, _ in CASES:
+    if ONLY and c not in ONLY: continue
+    a, b = os.path.join(OUT, 'std-%s.json' % c), os.path.join(OUT, 'nat-%s.json' % c)
+    if not (os.path.exists(a) and os.path.exists(b)): continue
+    wa, wb = json.load(open(a)).get('win'), json.load(open(b)).get('win')
+    if not wa or not wb: continue
+    ok('%s: the window on the desktop, at the same place on both' % c, wb[0] >= 0 and wb[1] >= 0 and abs(wa[0] - wb[0]) <= 1 and abs(wa[1] - wb[1]) <= 1,
+       'Standard at %d,%d, Native\'s frame at %d,%d' % (wa[0], wa[1], wb[0], wb[1]))
 # the title bar's words, case by case (Native's frame says what Standard's window says)
 ta, tb = os.path.join(OUT, 'std-titles.txt'), os.path.join(OUT, 'nat-titles.txt')
 if os.path.exists(ta) and os.path.exists(tb):

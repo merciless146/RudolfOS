@@ -2199,6 +2199,11 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 			if (r->value_mask & CWX) c->x = r->x + (c->clip ? c->il : 0) - BW - mon_ox(c); if (r->value_mask & CWY) c->y = r->y + (c->clip ? c->it : 0) - th_of(c) - mon_oy(c);
 			/* (a window making itself the screen's size is a game going full screen: as rudolf-display does) */
 			if (c->cw >= SW && c->ch >= SH) { wm_fullscreen(c, 1); return GDK_FILTER_REMOVE; }
+			/* 1.6.4 (plan Part 21, item 7; same_oracle_t red since 2026-12-06) the title bar is never put above the desktop's top, as
+			   the first placing (client_new) and the page's windows keep it: Oracle's Chromium, unframed since 1.6.3 Part 31, asks
+			   with static gravity (WM_NORMAL_HINTS win_gravity 10) for its page at y 20, and its frame went to 20 + 4 - 35 = -11,
+			   its title bar's top off the screen; with the 28 px strip it still drew before Part 31 the same request gave 17 */
+			if ((r->value_mask & CWY) && c->y < work_top()) c->y = work_top();
 			place(c); frame_draw(c);
 		} else tell_geom(c);
 		return GDK_FILTER_REMOVE; }
