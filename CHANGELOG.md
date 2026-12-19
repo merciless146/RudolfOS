@@ -5,6 +5,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **A download is in Downloads at once and stays there (accounts whose files are on the disk; all three desktops).** A file
+  Oracle downloaded could be saved in Downloads on the disk and yet missing from File Explorer's Downloads, with Oracle saying
+  "There is no file at file:///C:/USERS/.../DOWNLOADS/...": the home's 15-second re-read had read the disk while the download was
+  still being written there, took it for a file deleted on the disk and removed it from the desktop, and for a file kept on the
+  disk (over 1.5 MB) for good. A re-read now waits until nothing of the desktop's own is still being written, and if Downloads
+  on the disk ever has files the desktop's Downloads lost, they are taken from the disk again and System health says so once.
 - **Personalize: an app of its own for how the desktop looks, sounds and feels (Chromium and Lite).** It is in the Start menu
   beside Settings, with ten pages: Background, Lock screen, Text and icons, Taskbar, Title bars, Colours and theme, Night
   light, Screen saver, Sounds, and Pointer and touch. They are the settings Display Properties, Volume Controls, Mouse and

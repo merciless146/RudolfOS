@@ -127,9 +127,18 @@ function hdSyncFor(acct,home,old){const now=hdWalk(home,[],new Map());
   if(failed){HD.fails=(HD.fails||0)+1;if(HD.fails==1||HD.fails%20==0)notify('Some files were not saved',failed+' change(s) could not be written to the disk; they are tried again at the next save.',{kind:'error'});fsSave()}else HD.fails=0});
  return HD.chain}
 /* files other programs changed, made or deleted (a Linux app on the same folders) */
+/* (1.6.4 Part 21, item 9: the owner's test on r2026121907: a picture Oracle downloaded was in the account's Downloads on the disk,
+   File Explorer's Downloads was empty and Oracle's file:/// link said there was no file) the tree was read while a save of the page's
+   own was still on its way: a file just kept in Downloads was not in that tree, so this took it for one a Linux app had deleted and
+   removed it from the page; the save then landed and put it back in the snapshot, so no later re-read brought it back (dlview164_t.js).
+   A tree is used only if no save was queued while it was read: else it is read again (three times at most, then at the next re-read) */
+async function hdTreeSettled(gen){for(let k=0;k<3;k++){await HD.chain;const c0=HD.chain;const t=await rd('home/tree?'+hdQ());
+  if(gen!==HD.gen||!hdOn())return null;if(HD.chain===c0)return t}return null}
 async function hdRefresh(){if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen;
- try{await HD.chain;const t=await rd('home/tree?'+hdQ());if(gen!==HD.gen||!hdOn())return;
+ try{const t=await hdTreeSettled(gen);if(!t)return;
+  if(HD.rrg!==gen){HD.rrg=gen;HD.rr=0;HD.dlSaid=0}HD.rr++;
   const disk=new Map((t.items||[]).filter(i=>!i.p.split('/').some(x=>x.startsWith('.'))).map(i=>[i.p,i]));const now=hdWalk(HOME,[],new Map());let ch=0;
+  hdDlCheck(disk,now);
   for(const[r,i]of disk){const s=HD.snap.get(r);if(i.d){if(!s){const parts=hdParts(r);let o=HOME;for(const x of parts){if(!isDir(o[x]))o[x]={};o=o[x]}HD.snap.set(r,{d:1});ch++}continue}
    if(s&&s.ver===i.v)continue;const n=now.get(r);if(s&&n&&n.v!==s.v)continue;   /* changed here too: the next save decides */
    const parts=hdParts(r);let v;if(hdLarge(i))v=hdRef(r,i.s);else{try{v=hdValue(parts.at(-1),await hdRead(r))}catch(e){continue}}
@@ -139,6 +148,16 @@ async function hdRefresh(){if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen
   if(ch){try{EXPL.forEach(f=>f())}catch(e){}}
  }catch(e){}finally{HD.busy=0}}
 setInterval(()=>{if(hdOn()&&document.visibilityState!='hidden')hdRefresh()},15000);
+/* (Part 21, item 9, step 3) if it happens again: files in Downloads on the disk that the page's Downloads does not have, while the
+   snapshot says the page has them as they are (so no re-read would bring them back) and nothing of the page's is waiting to be
+   saved (a deletion not yet written is not this): taken from the disk again, and said once in System health with the counts and
+   which re-read since sign-in found it */
+function hdDlCheck(disk,now){if(typeof fsDirty!='undefined'&&fsDirty)return 0;const lost=[];let dn=0;
+ for(const[r,i]of disk){if(i.d||!r.startsWith('Downloads/'))continue;dn++;const s=HD.snap.get(r);if(s&&!s.d&&s.ver===i.v&&!now.has(r)){HD.snap.delete(r);lost.push(r)}}
+ if(lost.length&&HD.dlSaid!==HD.gen){HD.dlSaid=HD.gen;const pn=[...now.keys()].filter(r=>r.startsWith('Downloads/')&&!now.get(r).d).length;
+  try{hlNote('account',`Downloads on the disk had ${lost.length} file(s) the page's Downloads did not (the disk ${dn}, the page ${pn}) at re-read ${HD.rr} since sign-in; taken from the disk again: ${lost.slice(0,3).map(r=>r.split('/').pop()).join(', ')}${lost.length>3?'…':''}`)}catch(e){}
+  try{logEvt('sys',`Downloads: ${lost.length} file(s) on the disk were missing from the page's Downloads (re-read ${HD.rr}); taken from the disk again`)}catch(e){}}
+}
 /* sign-in: which accounts keep their files on the disk, and opening the folder */
 /* stage 3: an account from before 1.5.6 moves its home to the disk, once, in the background after signing in:
    1. its folder is opened (without the Linux binds yet);

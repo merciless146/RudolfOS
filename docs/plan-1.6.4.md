@@ -2938,6 +2938,17 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    3. *Say it if it happens again:* when Downloads on the disk has files the page's Downloads does not, once in System health
       (the counts, which re-read), so a third time is found from the log.
    **Who:** Claude (accounts and their files). **Owner's checklist:** download a picture in Oracle: it is in Downloads and opens.
+   **Status (2026-12-19): built** (branch `dl164-view`, the item 9 scheduled task). *Found:* the first way, in the re-read
+   itself, not in the bind's listing, the name's case or `C:\USERS\<name>`: `hdRefresh` read the tree while the download's own
+   save (`home/adopt` for a kept one, `home/write` for a small one) was still queued, took the new file for one deleted on the disk
+   and removed it from the page; for a kept file the adopt then landed and put it in the snapshot, so no later re-read brought it
+   back (the owner's result exactly, "There is no file at" included); a small one came back at the next re-read. Likelier since
+   Part 20 item 1, whose Drive C makes the home's tree longer to read. *Fixed* in `home56.js` (one place, so the same on Chromium,
+   Lite and Native's windows, which run the page): a tree is used only if no save was queued while it was read (read again, three
+   times at most). *Said:* `hdDlCheck`, a file in Downloads on the disk that the page lost while the snapshot says it has it (and
+   nothing waiting to be saved) is taken from the disk again, and System health says it once (the counts, which re-read since
+   sign-in). No rudolfd change. `dlview164_t.js` 18/18 (4 to 7 and 9 to 11 fail on main), cfold164 31/31, newfile63 8/8, dl155,
+   dlrel, dlstart, dlzip61, explorer-desk161, home56d, xdrag161, home56, home56m, home163, vault164 all pass.
 10. **A phone over Bluetooth (the owner, 2026-12-19: "Bluetooth doesn't connect", a REDMAGIC 9 Pro).** Over the link (000825,
    read-only): the adapter is up and the phone paired; bluetoothd: `a2dp-source profile connect failed ... Protocol not
    available`. Rudolf OS offers only to send its sound out (bluealsa `-p a2dp-source`, and the headset roles); a phone also
