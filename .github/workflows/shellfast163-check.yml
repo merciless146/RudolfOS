@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
   push:
     branches: ['shellfast163']
-    paths: ['iso/sys/root/usr/lib/rudolf/session', 'iso/sys/rudolf-display.c', 'iso/sys/rrcompat.h', 'iso/qt/host/shellfast163_t.sh', 'iso/qt/host/shellgone164_t.sh', '.github/workflows/shellfast163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+    paths: ['iso/sys/root/usr/lib/rudolf/session', 'iso/sys/rudolf-display.c', 'iso/sys/rrcompat.h', 'iso/qt/host/shellfast163_t.sh', 'iso/qt/host/shellgone164_t.sh', 'iso/qt/host/shellredo164_t.sh', 'iso/sys/rudolf-shellfix.c', '.github/workflows/shellfast163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['iso/sys/root/usr/lib/rudolf/session', 'iso/sys/rudolf-display.c', 'iso/sys/rrcompat.h', 'iso/qt/host/shellfast163_t.sh',
-      'iso/qt/host/shellgone164_t.sh', '.github/workflows/shellfast163-check.yml']
+      'iso/qt/host/shellgone164_t.sh', 'iso/qt/host/shellredo164_t.sh', 'iso/sys/rudolf-shellfix.c', '.github/workflows/shellfast163-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -26,7 +26,10 @@ jobs:
         run: sh iso/qt/host/shellfast163_t.sh
       - name: "shellgone164_t.sh (1.6.4): the note cleared only by the desktop's own window; a failure forgotten only once the shell answers"
         run: sh iso/qt/host/shellgone164_t.sh
+      - name: "shellredo164_t.sh (1.6.4): a shell Chromium cannot read is installed again once, else the desktop page at once"
+        run: sh iso/qt/host/shellredo164_t.sh
       - name: the session and rudolf-display parse and build
         run: |
           sh -n iso/sys/root/usr/lib/rudolf/session
           gcc -fsyntax-only -Wno-misleading-indentation -Werror=implicit-function-declaration iso/sys/rudolf-display.c
+          gcc -fsyntax-only -Wall -Wno-misleading-indentation -Werror iso/sys/rudolf-shellfix.c
