@@ -20,7 +20,8 @@
 import os, re, sys, glob
 TOP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 OUT = os.path.join(TOP, 'iso', 'sys', 'rudolfd-winapi.h')
-WRAP = {'rd': '', 'rdPost': '', 'fidoReq': '', 'fidoTouchReq': '', 'prJSON': '', 'lxApi': '', 'blzdApi': 'ai/dev/'}
+WRAP = {'rd': '', 'rdPost': '', 'fidoReq': '', 'fidoTouchReq': '', 'prJSON': '', 'lxApi': '', 'blzdApi': 'ai/dev/',
+        'btfReq': '', 'phReq': '', 'trdReq': ''}   # (1.6.4 Part 20: Bluetooth files, phones, the trash's requests)
 # the page's calls whose path is held in a variable: (where, what it can be)
 PAGE_DYNAMIC = {
     'events': 'desktop/core25.js (rd(wait?...))', 'events/wait': 'desktop/core25.js (rd(wait?...))',
@@ -35,12 +36,14 @@ PAGE_DYNAMIC = {
 
 def norm(p, more):
     """a path as the API sees it: up to the query; a prefix (ending in *) when the code goes on with a variable"""
-    q = p.split('?')[0]
+    q = p.split('?')[0]; var = False
     for cut in ('${', '%s', '%d', '%u', '%ld'):
-        if cut in q: q = q[:q.index(cut)]; more = True
+        if cut in q: q = q[:q.index(cut)]; var = True
     q = q.strip()
     if not q: return None
-    return q + '*' if more and '?' not in p else q
+    # (1.6.4 Part 11, item 3: a variable in the path itself makes a prefix even when a query follows -- `bt/${what}?mac=` was
+    #  read as the exact path "bt/", and the Vivobook's log in log mode showed the page's bt/connect refused by "on")
+    return q + '*' if var or (more and '?' not in p) else q
 
 def page_paths():
     found = {}
@@ -214,6 +217,8 @@ def is_request(p, exact=None, pre=None):
 # the requests no window of the desktop asks for, each with who does (the audit fails on one that is in neither, so a request
 # a window asks for in a way the readers above cannot see is found here, before "on" refuses it)
 ASKED_BY_NONE = {
+    'cloud': "1.6.4 Part 20, item 8: rudolfd's cloud folders (#1344); File Explorer's Cloud page is not built yet (track W, next)",
+    'cloud/*': '(as cloud)', 'cloud/add': '(as cloud)', 'cloud/close': '(as cloud)', 'cloud/login': '(as cloud)', 'cloud/open': '(as cloud)', 'cloud/remove': '(as cloud)',
     'fs/places': "1.6.4 Part 20, item 2: This computer's places for the account signed in; File Explorer's sidebar (Freebuff's page, item 9) asks for it next",
     'fs/open': "1.6.4 Part 20, item 2: another account's folder opened for one window (home/admit's one-time answer turned into that window's permission); File Explorer's page (Freebuff's) asks for it next",
     'fs/release': "1.6.4 Part 20, item 2: that window's permission ended when it closes (grant=); File Explorer's page (Freebuff's) asks for it next",
@@ -236,6 +241,9 @@ ASKED_BY_NONE = {
 # the places in the page whose path is a variable (or made in a way the reader above cannot follow), each reviewed: where the
 # path comes from, and that every value it can take is in WINAPI_PAGE (the audit fails on a new one, and on one that is gone)
 PAGE_VAR_SITES = {
+    ('btfiles64.js', "fetch('/api/'+p"): 'btfReq itself (WRAP: its callers\' bt/files/... strings are read)',
+    ('phone64.js', "fetch('/api/'+p"): 'phReq itself (WRAP: its callers\' phone/... strings are read)',
+    ('trash64.js', "fetch('/api/'+p"): 'trdReq itself (WRAP: its callers\' trash/... strings are read)',
     ('fde64.js', 'rd(test'): "fdeKeySteps' recovery-key check: its callers pass install/recovery-test?... (Install here, fde64.js; Install beside, beside63.js), in WINAPI_PAGE",
     ('core25.js', 'rd(p'): "rdPost's own body: rdPost(p, body) is read as rd's (WRAP)",
     ('core25.js', "rd(wait?'events/wait':'events'"): 'events, events/wait (PAGE_DYNAMIC)',

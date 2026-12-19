@@ -71,7 +71,14 @@ static int helper_confine(const char *name)
 	/* (1.6.1 Part 11: what HELPER_ALLOW lets this helper make taken out of the list) */
 	int deny[sizeof CF_HELPER_DENY / sizeof CF_HELPER_DENY[0]], n = 0;
 	for (int i = 0; CF_HELPER_DENY[i] >= 0; i++) { int ok = 0; for (int k = 0; HELPER_ALLOW[k].name; k++) if (HELPER_ALLOW[k].nr == CF_HELPER_DENY[i] && !strcmp(HELPER_ALLOW[k].name, name)) ok = 1; if (!ok) deny[n++] = CF_HELPER_DENY[i]; }
-	return cf_seccomp(deny, n, NULL, 0, 0, confine_m) && confine_m == CF_ON ? -1 : 0;
+	/* (1.6.4 Part 11, item 3: and the same in the 32-bit table, rudolf-rootd-confine.h CF_HELPER_DENY32; without it every
+	   32-bit call of a program the helper starts was refused) */
+	int *d32 = NULL, n32 = 0;
+#ifdef __x86_64__
+	int dd32[sizeof CF_HELPER_DENY32 / sizeof CF_HELPER_DENY32[0]]; d32 = dd32;
+	for (int i = 0; CF_HELPER_DENY32[i].nr32 >= 0; i++) { int ok = 0; for (int k = 0; HELPER_ALLOW[k].name; k++) if (HELPER_ALLOW[k].nr == CF_HELPER_DENY32[i].nr && !strcmp(HELPER_ALLOW[k].name, name)) ok = 1; if (!ok) dd32[n32++] = CF_HELPER_DENY32[i].nr32; }
+#endif
+	return cf_seccomp(deny, n, d32, n32, 0, confine_m) && confine_m == CF_ON ? -1 : 0;
 }
 static int helper_known(const char *n) { for (int i = 0; HELPERS[i]; i++) if (!strcmp(n, HELPERS[i])) return 1; return 0; }
 static void close_from(int lo)

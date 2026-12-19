@@ -1453,6 +1453,19 @@ only writes down what "on" would refuse. The rule here is the kernel's: **no fea
 3. **Every entry fixed, then on.** Each logged refusal is either a list that was too narrow (widened to exactly what the request
    needs) or a request doing something it should not (fixed in the request). Only when a whole beta cycle on the owner's
    computers and the QEMU check log nothing does the default become `on`, betas first, then stable.
+   **The Vivobook's log read (2026-12-19, devlink 000817–000818, read-only; log mode since 2026-12-10, r2026121816 now):**
+   - *rudolf-rootd's helpers, every 32-bit call:* their filter (`helper_confine`) had no 32-bit list, and `cf_bpf` answers every
+     32-bit call of such a filter with the refusal: Steam's `i386-linux-gnu-detect-lib` was logged for read, close, access, brk,
+     mmap2, openat and statx (12-12, 12-14). Fixed: `CF_HELPER_DENY32` (the same calls in the 32-bit table, `HELPER_ALLOW`
+     applied to them); `confine164_t.sh` runs a 32-bit program (no C library) from the helpers with "on": it runs, acct refused.
+   - *`openat2` (437) in rudolfd's narrow requests, 21 times, a minute after each start:* the downloads requests (`dl/*`) open by
+     descriptor with it since 1.6.3's security review, after the traces were taken. Added to `CONFINE_NARROW` with why.
+   - *the page's `bt/connect` (12-12):* `winapi.py` read `` `bt/${what}?mac=` `` as the exact path `bt/` (a variable before a
+     query was not made a prefix). Fixed in the reader: `bt/*`. Its audit is clean again (the cloud requests named until their
+     page is built; Bluetooth files', phones' and the trash's request helpers read as wrappers).
+   - *not the confinement's:* Roblox's own filter and a 2026-12-10 host test's probe (their own errno, `code=0x50000`); the
+     log now keeps only Rudolf's own filters' answers. *By design:* atop's `perf_event_open` (layer 1's deny list).
+   **Status: these built** (branch `confine164-entries`); the next beta's log, read the same way, decides `on`.
 4. **Never a dead end.** `rudolf.confine=off` and `/persist/etc/rudolf-confine` keep working (Recovery Mode can set it); a
    request refused under `on` says so in the health log and on the screen in a line ("this was blocked by rudolfd's
    confinement"), never failing silently.

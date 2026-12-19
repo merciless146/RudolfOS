@@ -24,6 +24,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **rudolfd's confinement: what the first beta's log found, fixed before it is turned on (Part 11, item 3).** Read from the
+  owner's computer: the root helpers' filter would have refused every 32-bit program they start (Steam's and Wine's, 32-bit
+  games), the downloads requests' safe way of opening files was missing from their list, and Bluetooth's pair, connect and
+  disconnect from the page were missing from its list. All three fixed; other programs' own filters no longer fill the log.
 - **New folder and New text document on the desktop's menu work again when the desktop loses track of its folder.** On the
   owner's computer both were greyed while the account's Desktop folder was on the disk with its files. The desktop now uses
   the account's own Desktop folder whenever C:\USERS doesn't lead to it, and System health says once what it found there.
