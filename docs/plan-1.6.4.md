@@ -2943,6 +2943,21 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    PCM); the watcher acting only on a change, every 5 s (no su and pactl every 2 s); "no way of connecting in common" only for
    a connect and only for `protocol not available`, `profile ... not supported` and `no suitable`, on the page as on Native.
    btphone164_t.sh 15/15 (13 and 14 fail on main), settings144_t.js 41/41.
+11. **The white screen after an update that brings a new shell (the owner, 2026-12-19: "I just updated to the new beta and I am
+   seeing a white screen for several minutes on startup"; "Build it").** Over the link (000826–000835, read-only): r2026121918's
+   first start was ready 111 s after start-up. rudolf-shellfix put the new shell in (the profile's copy the system's own, byte
+   for byte, in `Default/iwa/ffs23zgzgenvrpdt`) and Chromium's web-app records named it; then the desktop's Chromium, started
+   0.6 s later, wrote records naming the old copy's folder (`uhysn4usm7fchc2q`, removed by the uninstall) and could not read it
+   ("Failed to parse integrity block: FILE_ERROR_FAILED", "App is already installed"). The window stayed, so the session waited
+   its 90 s, then remembered the bundle as failed. The same fault as the ThinkPad's of 2026-12-05 and 12-14. Not reproduced
+   here (Chromium 158, with and without the shell's managed policy: 0 of 5 each), so the fix does not depend on its cause:
+   1. the session sees Chromium's own words in this start's log at the watchdog's next look (about 10 s): the shell is
+      installed again once per bundle and the browser started again with it; if it still cannot be read, or the reinstall
+      fails, the desktop page at once (remembered as before);
+   2. rudolf-shellfix ends only once Chromium has let the profile go (its SingletonLock gone, up to 10 s more).
+   **Status (2026-12-19): built** (branch `shell164-repair`; shellredo164_t.sh 17/17, shellfix58_t.sh 7/7 with Chromium 158).
+   **Owner's checklist:** the next beta with a new shell starts in seconds; if System health says the shell was installed
+   again, the desktop has Oracle's real tabs after it.
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
