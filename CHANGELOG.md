@@ -24,6 +24,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **rudolfd's confinement: what the first beta's log found, fixed before it is turned on (Part 11, item 3).** Read from the
+  owner's computer: the root helpers' filter would have refused every 32-bit program they start (Steam's and Wine's, 32-bit
+  games), the downloads requests' safe way of opening files was missing from their list, and Bluetooth's pair, connect and
+  disconnect from the page were missing from its list. All three fixed; other programs' own filters no longer fill the log.
 - **Oracle's window on the native desktop opens with its whole title bar on the screen.** Since 1.6.3's one-bar Oracle, its
   window opened 11 px above the top of the screen, cutting off the top of its title bar; a window's title bar is now never
   put above the desktop's top, as in Chromium.

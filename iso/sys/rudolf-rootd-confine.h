@@ -86,3 +86,24 @@ static const int CF_HELPER_DENY[] = {
 #undef D
 	-1
 };
+/* 1.6.4 (plan Part 11, item 3: the Vivobook's confine.log in log mode, 2026-12-12 to 12-14) the same list in the 32-bit table,
+   each with the call of CF_HELPER_DENY it stands for (so HELPER_ALLOW lets it through for the same helper). Without it the
+   helpers' filter had no 32-bit list, and cf_bpf answers every 32-bit call of such a filter with the refusal: in log mode
+   Steam's 32-bit library check (pressure-vessel's i386-linux-gnu-detect-lib) was logged for read, close, access, brk,
+   mmap2, openat and statx, and "on" would have refused every 32-bit program a helper starts (Steam's, Wine's, 32-bit games).
+   Numbers from the kernel's unistd_32.h (x86); 32-bit calls with no 64-bit twin here (vm86, vm86old, stime, the time64
+   ones) stand for the nearest. */
+#ifdef __x86_64__
+static const struct { int nr32, nr; } CF_HELPER_DENY32[] = {
+	{ 283, SYS_kexec_load }, { 357, SYS_bpf }, { 336, SYS_perf_event_open }, { 342, SYS_open_by_handle_at }, { 110, SYS_iopl },
+	{ 101, SYS_ioperm }, { 51, SYS_acct }, { 131, SYS_quotactl },
+#ifdef SYS_quotactl_fd
+	{ 443, SYS_quotactl_fd },
+#endif
+	{ 348, SYS_process_vm_writev }, { 347, SYS_process_vm_readv }, { 26, SYS_ptrace }, { 128, SYS_init_module },
+	{ 350, SYS_finit_module }, { 129, SYS_delete_module }, { 88, SYS_reboot }, { 79, SYS_settimeofday }, { 25, SYS_settimeofday },
+	{ 264, SYS_clock_settime }, { 404, SYS_clock_settime }, { 343, SYS_clock_adjtime }, { 405, SYS_clock_adjtime },
+	{ 124, SYS_adjtimex }, { 87, SYS_swapon }, { 115, SYS_swapoff }, { 86, SYS_uselib }, { 113, SYS_iopl }, { 166, SYS_iopl },
+	{ -1, -1 }
+};
+#endif

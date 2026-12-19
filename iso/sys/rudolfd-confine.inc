@@ -196,6 +196,11 @@ static void confine_tick(void)
 		if (!strstr(b, "type=1326")) continue;
 		const char *c = strstr(b, " comm=\""), *x = strstr(b, " syscall="), *a = strstr(b, " arch=");
 		if (!c || !x) continue;
+		/* 1.6.4 (Part 11, item 3: the Vivobook's confine.log) only what Rudolf's own filters decide: in log mode they answer
+		   SECCOMP_RET_LOG (code=0x7ffc0000), with "on" EPERM (0x50001). A program's own filter (a game's, Wine's, a test's probe)
+		   answering with its own errno (Roblox's 0x50000 there) is not the confinement's and was listed as if it were */
+		{ const char *cd = strstr(b, " code="); unsigned long cv = cd ? strtoul(cd + 6, NULL, 16) : 0;
+		  if (cv != (cf_mode == CF_ON ? 0x50001UL : 0x7ffc0000UL)) continue; }
 		char comm[24] = "", key[48]; if (sscanf(c + 7, "%23[^\"]", comm) != 1) continue;
 		for (char *q = comm; *q; q++) if (!isalnum((unsigned char)*q) && !strchr("-_.", *q)) *q = '?';
 		int nr = atoi(x + 9); unsigned arch = a ? (unsigned)strtoul(a + 6, NULL, 16) : 0;

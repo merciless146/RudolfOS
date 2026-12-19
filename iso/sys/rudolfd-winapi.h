@@ -72,7 +72,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"bring/scan",
 	"bring/unlock",
 	"bt",
-	"bt/",
+	"bt/*",
 	"bt/answer",
 	"bt/ask",
 	"bt/files",

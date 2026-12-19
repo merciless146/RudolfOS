@@ -36,8 +36,14 @@ printf '#!/bin/sh\nexit 0\n' > $T/ru; chmod 755 $T/ru
 gcc -O2 -w -DRU_BIN="\"$T/ru\"" -o $T/rudolfd $SYS/rudolfd.c -lz && gcc -O2 -w -DRR_TEST -o $T/rudolf-rootd $SYS/rudolf-rootd.c || { echo "FAIL build rudolfd"; exit 1; }
 # rudolf-rootd's helpers here answer as the real ones' shape (a JSON object), and write down which process asked
 mkdir -p $T/rh; chmod 755 $T/rh
+# (1.6.4 Part 11, item 3: and each runs a 32-bit program first, as Steam's and Wine's are started -- the Vivobook's log
+#  showed the helpers' filter had no 32-bit list, so "on" refused every 32-bit call: it must run, with acct still refused.
+#  A probe that cannot even exit (every 32-bit call refused) is stopped after 5 s. Built with no C library (gcc -m32 -nostdlib), so no 32-bit libraries are needed; without gcc's 32-bit support, skipped)
+printf '%s\n' 'static int sc(int n,int a,int b,int c){int r;__asm__ volatile("int $0x80":"=a"(r):"a"(n),"b"(a),"c"(b),"d"(c):"memory");return r;}' \
+	'void _start(void){int ok=sc(45,0,0,0)>0&&sc(33,(int)"/",0,0)==0;int ac=sc(51,0,0,0);sc(4,1,(int)(ok?"ok32 ":"BAD32 "),ok?5:6);sc(4,1,(int)(ac==-1?"acct-refused\n":"acct-allowed\n"),13);sc(1,ok?0:1,0,0);for(;;);}' > $T/p32.c
+gcc -m32 -nostdlib -static -fno-pie -no-pie -O1 -o $T/p32 $T/p32.c 2>/dev/null && chmod 755 $T/p32 || rm -f $T/p32
 for h in drives updates accounts power network devices procs logs screen sound vpn fprint fwupd; do
-	printf '#!/bin/sh\necho "{\\"ok\\":true,\\"helper\\":\\"%s\\",\\"slot\\":\\"a\\",\\"devices\\":[]}"\n' $h > $T/rh/$h; chmod 700 $T/rh/$h; done
+	printf '#!/bin/sh\n[ -x %s/p32 ] && timeout 5 %s/p32 > %s/p32.%s 2>&1\necho "{\\"ok\\":true,\\"helper\\":\\"%s\\",\\"slot\\":\\"a\\",\\"devices\\":[]}"\n' $T $T $T $h $h > $T/rh/$h; chmod 700 $T/rh/$h; done
 mkdir -p $T/cg; : > $T/cg/cgroup.procs
 start() { : > $T/rd.log; rm -f /persist/var/log/health.log /run/rudolf/health.log /run/rudolf/winapi-refused /persist/var/log/confine.log /run/rudolf/confine.log; env $1 RUDOLFD_DESKTOP_CG=$T/cg RUDOLFD_DESKTOP_UID=65534 RR_TEST_DIR=$T/rh $2 > $T/rd.log 2>&1 & RDP=$!
 	w8 'curl -s http://127.0.0.1:8080/favicon.png -o /dev/null' 60; TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1); }
@@ -103,9 +109,12 @@ d=$(diff $T/ans.off $T/ans.log)
 ok "...and the same with \"log\"" "$([ -z "$d" ] && echo 1)" "$d"
 start "RUDOLFD_CONFINE=log" "$T/rudolfd"; walk log2 pure; timeout 3 tail -f /dev/null; stop
 ok "...and with \"log\" none of them made anything \"on\" would refuse (confine.log has only rudolfd's start)" "$(! clog | grep -vq 'confinement log, Landlock ABI' && echo 1)" "$(clog | grep -v 'confinement log' | head -5)"
-for md in off on; do start "RUDOLFD_CONFINE=$md" "$T/rudolf-rootd $T/rudolfd"; walk r$md rootd; stop; done
+for md in off on; do rm -f $T/p32.*; start "RUDOLFD_CONFINE=$md" "$T/rudolf-rootd $T/rudolfd"; walk r$md rootd; stop; done
 d=$(diff $T/ans.roff $T/ans.ron)
 ok "4. through rudolf-rootd, every request narrow with it (CONFINE_ROOTD) answers the same on as off ($(grep -c . $T/ans.roff) asked)" "$([ -z "$d" ] && [ -s $T/ans.roff ] && echo 1)" "$d"
+if [ -x $T/p32 ]; then P32=$(cat $T/p32.* 2>/dev/null | sort | uniq -c | sed 's/^ *//')
+ok "...and a 32-bit program a helper starts runs with \"on\" (read, brk, access, write), with acct still refused ($(ls $T/p32.* 2>/dev/null | wc -l) helpers)" "$([ -n "$P32" ] && ! cat $T/p32.* | grep -qv '^ok32 acct-refused$' && echo 1)" "$(for f in $T/p32.*; do echo "${f##*.}: $(cat $f | tr -d '\n')"; done)"
+else echo "SKIP ...a 32-bit program a helper starts (no 32-bit support in gcc here)"; fi
 
 # ---- each window's own requests, as that window, with the switch on: none refused
 cp /usr/bin/python3 $T/rudolf-native; cp /usr/bin/python3 $T/rudolf-settings; chmod 755 $T/rudolf-native $T/rudolf-settings

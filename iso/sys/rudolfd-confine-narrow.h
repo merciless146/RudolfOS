@@ -250,6 +250,11 @@ static const int CONFINE_NARROW[] = {
 #ifdef SYS_open
 	SYS_open,   /* added: the C library's open on older builds */
 #endif
+#ifdef SYS_openat2
+	SYS_openat2,   /* added: (1.6.4 Part 11, item 3) the downloads requests (dl/*, narrow) open by descriptor with
+	                  RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS since 1.6.3's security review (rudolfd.c dl_openat2); the host tests'
+	                  traces predate it, and the Vivobook's log in log mode had it 21 times, a minute after each start */
+#endif
 #ifdef SYS_openat
 	SYS_openat,   /* traced (22 tests) */
 #endif
