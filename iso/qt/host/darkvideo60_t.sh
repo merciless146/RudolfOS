@@ -10,6 +10,8 @@ trap 'rm -rf "$W"' EXIT
 command -v ffmpeg >/dev/null || { echo "SKIP (no ffmpeg)"; exit 0; }
 node -e "require('playwright')" 2>/dev/null || { echo "SKIP (no playwright)"; exit 0; }
 ffmpeg -loglevel error -y -f lavfi -i "testsrc2=s=640x360:r=25:d=6" -c:v libvpx-vp9 -b:v 300k -pix_fmt yuv420p $W/v.webm || { echo "FAIL ffmpeg"; exit 1; }
+# (1.6.4: a frame of the same video as a picture, for a preview drawn with background: url())
+ffmpeg -loglevel error -y -ss 3.3 -i $W/v.webm -frames:v 1 $W/f.png || { echo "FAIL ffmpeg (frame)"; exit 1; }
 python3 -c "import zlib,struct
 def c(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
 open('$W/t.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',1,1,8,2,0,0,0))+c(b'IDAT',zlib.compress(b'\0\xc8\xc8\xc8'))+c(b'IEND',b''))"
@@ -20,6 +22,9 @@ FULL=$(sed -n 's/.*SETTING" = full ] && GLFLAGS="\(.*\)"$/\1/p' $SESS | sed 's/-
 # the two copies of the style (the shell's for real tabs, the desktop's for Oracle's own pages) are the same
 a=$(sed -n "s/^const DARK_CSS = '\(.*\)';$/\1/p" ${SHELLJS:-$HERE/../../shell/shell.js}); b=$(sed -n "s/^const WEB_DARK_CSS='\(.*\)';$/\1/p" $HERE/../../../desktop/web46.js)
 if [ -n "$a" ] && [ "$a" = "$b" ]; then echo "PASS the shell's and the desktop's dark-pages styles are the same"; else echo "FAIL the shell's and the desktop's dark-pages styles differ"; F=1; fi
+# (1.6.4) and Lite's (rudolf-webkit.c DARK_ON), which had neither the url() shorthand nor the rule that turns a picture back once
+c=$(sed -n "s/^\t\"s\.textContent='\(.*\)';\"$/\1/p" $HERE/../../sys/rudolf-webkit.c | sed 's/\\"/"/g')
+if [ -n "$c" ] && [ "$a" = "$c" ]; then echo "PASS Lite's dark-pages style is the shell's"; else echo "FAIL Lite's dark-pages style differs from the shell's"; F=1; fi
 for m in soft full; do
 	eval "fl=\$$(echo $m | tr a-z A-Z)"; echo "== display $m: $fl"
 	timeout 300 node $HERE/darkvideo60.js $W 8601 $fl || F=1

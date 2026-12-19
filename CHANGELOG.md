@@ -24,6 +24,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Oracle's dark pages no longer draw video previews and pictures as negatives.** A preview frame or picture drawn with
+  the shorthand background (YouTube's previews), and videos and pictures inside a web component, stayed inverted; both are
+  turned back now. A page that switches on its own dark theme after it starts is left as it is. Lite does the same.
 - **rudolfd's confinement: what the first beta's log found, fixed before it is turned on (Part 11, item 3).** Read from the
   owner's computer: the root helpers' filter would have refused every 32-bit program they start (Steam's and Wine's, 32-bit
   games), the downloads requests' safe way of opening files was missing from their list, and Bluetooth's pair, connect and

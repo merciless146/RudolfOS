@@ -419,12 +419,30 @@ const DLG = new Map(), PERM = new Map();
    Vivobook, 2026-11-15). And whether the page is dark already is read without the style: its white on <html> made a
    dark page whose colour is on <html> (not on <body>) look light. (iso/qt/host/darkvideo60_t.sh) */
 let DARK = false;
-const DARK_CSS = 'html{filter:invert(.9) hue-rotate(180deg)!important;background:#fff!important}img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important;backdrop-filter:none!important}:is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"]) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"]){filter:none!important}';
-const darkJS = on => `(()=>{const id='rudolf-dark';let s=document.getElementById(id);if(!${on}){if(s)s.remove();return}
+const DARK_CSS = 'html{filter:invert(.9) hue-rotate(180deg)!important;background:#fff!important}img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]{filter:invert(1) hue-rotate(180deg)!important;backdrop-filter:none!important}:is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]){filter:none!important}';
+const DARK_SHADOW_CSS = 'img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]{filter:invert(1) hue-rotate(180deg)!important;backdrop-filter:none!important}:is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]),:host-context(img) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]),:host-context(video) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]),:host-context(picture) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]),:host-context(canvas) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]),:host-context(iframe) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]),:host-context(embed) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]),:host-context(object) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]),:host-context([style*="background-image"]) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]),:host-context([style*="url("]) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="url("]){filter:none!important}';
+/* 1.6.4 (the owner, 2026-12-19: YouTube's video previews as negatives, and negative flashes as a video starts): what is turned
+   back is also an element whose own style draws a picture with the shorthand (background: url(...): a player's preview frames
+   and storyboard thumbnails), not only background-image; and the same inside a web component's open shadow roots, which the
+   page's style does not reach (a <video> or <img> there stayed inverted): each gets a sheet of its own (DARK_SHADOW_CSS), found
+   as the page builds them (a scan of what is added, at most once a second, and at load). Whether the page is dark already is
+   read again at load and 1.5 s later, so a page that turns its own dark theme on after it starts (as YouTube's does) is left as
+   it is rather than turned light. (iso/qt/host/darkvideo60_t.sh) */
+const darkJS = on => `(()=>{const id='rudolf-dark',G=window.__rudolfDark||(window.__rudolfDark={roots:new Set(),mo:null,t:[],sh:null});
+ const unshadow=()=>{if(G.mo){G.mo.disconnect();G.mo=null}G.t.forEach(clearTimeout);G.t=[];for(const r of G.roots){try{r.adoptedStyleSheets=r.adoptedStyleSheets.filter(x=>x!==G.sh)}catch(e){}}G.roots.clear()};
+ let s=document.getElementById(id);if(!${on}){if(s)s.remove();unshadow();return}
  if(!s){s=document.createElement('style');s.id=id;s.textContent=${JSON.stringify(DARK_CSS)};(document.head||document.documentElement).appendChild(s)}
- const chk=()=>{try{const L=c=>{const m=/rgba?\\(([^)]+)\\)/.exec(c||'');if(!m)return null;const v=m[1].split(',').map(Number);if(v.length>3&&v[3]<.5)return null;return(.2126*v[0]+.7152*v[1]+.0722*v[2])/255};
-  const sh=s.sheet;if(sh)sh.disabled=true;let l=document.body?L(getComputedStyle(document.body).backgroundColor):null;if(l==null)l=L(getComputedStyle(document.documentElement).backgroundColor);if(sh)sh.disabled=false;if(l!=null&&l<.4&&s.isConnected)s.remove()}catch(e){}};
- if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',chk,{once:true});else chk()})()`;
+ const adopt=n=>{try{const w=document.createTreeWalker(n,1);for(let e=w.currentNode;e;e=w.nextNode()){const r=e.shadowRoot;if(r&&!G.roots.has(r)){if(!G.sh){G.sh=new CSSStyleSheet();G.sh.replaceSync(${JSON.stringify(DARK_SHADOW_CSS)})}
+   r.adoptedStyleSheets=[...r.adoptedStyleSheets,G.sh];G.roots.add(r);adopt(r)}}}catch(e){}};
+ const watch=()=>{if(G.mo||!s.isConnected)return;adopt(document.documentElement);let q=[],tm=0;
+  G.mo=new MutationObserver(l=>{for(const m of l)for(const n of m.addedNodes)if(n.nodeType==1)q.push(n);if(!tm)tm=setTimeout(()=>{tm=0;const a=q;q=[];if(s.isConnected)a.forEach(n=>n.isConnected&&adopt(n))},1000)});
+  G.mo.observe(document.documentElement,{childList:true,subtree:true})};
+ const chk=()=>{try{if(!s.isConnected)return;const L=c=>{const m=/rgba?\\(([^)]+)\\)/.exec(c||'');if(!m)return null;const v=m[1].split(',').map(Number);if(v.length>3&&v[3]<.5)return null;return(.2126*v[0]+.7152*v[1]+.0722*v[2])/255};
+  const sh=s.sheet;if(sh)sh.disabled=true;let l=document.body?L(getComputedStyle(document.body).backgroundColor):null;if(l==null)l=L(getComputedStyle(document.documentElement).backgroundColor);if(sh)sh.disabled=false;
+  if(l!=null&&l<.4){s.remove();unshadow()}else watch()}catch(e){}};
+ const late=()=>{chk();G.t.push(setTimeout(()=>{chk();if(s.isConnected)adopt(document.documentElement)},1500))};
+ if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',chk,{once:true});else chk();
+ if(document.readyState!='complete')addEventListener('load',late,{once:true});else late()})()`;
 const darken = t => { if (DARK) t.f.executeScript({code: darkJS(true)}).catch(() => {}) };
 /* 1.6.1 (docs/plan-1.6.1.md Part 10): ad and tracker blocking (desktop/orablock61.js). The desktop sends the lists {on, b, tp, ex, off}
    (op block): whole domains blocked (b), blocked from other sites only (tp), never blocked (ex), and the sites the person turned it off
