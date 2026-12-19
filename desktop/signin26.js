@@ -81,7 +81,7 @@ function siShellText() {
   if (!st.id) return 'Checking…';
   if (st.on === false) return 'Off: websites in Oracle are shown the 1.1 way, and sites that need a sign-in open in the browser window.';
   if (st.active) return 'On: Oracle opens websites as real tabs.';
-  if (st.failed) return 'The real tabs did not start, so the desktop runs without them until Rudolf OS starts again.';
+  if (st.failed) return 'The real tabs did not start, so the desktop runs without them. Try them again below (if they fail again, the desktop starts without them at once).';
   if (!st.installed) return 'Being installed in the background…';
   if (!st.ready) return 'Getting your files ready for the move…';
   return 'Ready: starts with the desktop next time.';
@@ -92,7 +92,7 @@ function signinPanel(c) {
   const draw = () => {
     const mine = siUser();
     c.innerHTML = ttUi`<h3>Oracle sign-in</h3>
-<h4 class='sh4'>Real browser tabs</h4><div class='r2'><label>Oracle's tabs</label><div>${ckH('sishell', 'Open websites as real browser tabs (signing in works inside Oracle)', SI_SHELL.on !== false)}<div class='msg sishm'>${siShellText()}</div><div class='rmrow sishr' style='justify-content:flex-start' hidden><button class='sishgo'>Restart the desktop now</button></div></div></div>
+<h4 class='sh4'>Real browser tabs</h4><div class='r2'><label>Oracle's tabs</label><div>${ckH('sishell', 'Open websites as real browser tabs (signing in works inside Oracle)', SI_SHELL.on !== false)}<div class='msg sishm'>${siShellText()}</div><div class='rmrow sishr' style='justify-content:flex-start' hidden><button class='sishgo'>Restart the desktop now</button></div><div class='rmrow sishy' style='justify-content:flex-start' hidden><button class='sishtry'>Try real tabs again</button></div></div></div>
 ${typeof rtOn == 'function' && rtOn() ? ttUi`<p class='msg'>Oracle's tabs are real browser tabs now: signing in works inside Oracle, for every site. The settings below are used only when real tabs are off or cannot start.</p><details><summary>Without real tabs</summary>` : ''}<p class='msg'>Websites in Oracle are shown inside the desktop, where they cannot keep you signed in. Sites that need a sign-in open in a real browser window instead (🌐 in the taskbar switches between it and the desktop).</p>
 <div class='r2'><label>When a page asks for a password</label><div>${ckH('siask', 'Ask first (otherwise the site moves to the browser window by itself)', siAsk())}<div class='msg'>Sending a sign-in, or a “Sign in with Google / Microsoft / Apple…” button, always moves the site.</div></div></div>
 <h4 class='sh4'>Your sign-in sites</h4><div class='sil'>${mine.length ? mine.map(d => ttUi`<div style='display:flex;gap:8px;align-items:center;padding:3px 0'><span style='flex:1'>${d}</span><button data-rm='${d}' aria-label='Remove ${d}'>Remove</button></div>`) : ttUi`<div class='msg'>None yet. Choose “Always for this site” when Oracle asks, or add one here.</div>`}</div>
@@ -103,8 +103,14 @@ ${typeof rtOn == 'function' && rtOn() ? ttUi`<p class='msg'>Oracle's tabs are re
       try { await rdPost('shell?on=' + (ev.target.checked ? 1 : 0)); SI_SHELL.on = ev.target.checked; c.querySelector('.sishm').textContent = 'Saved: this takes effect when the desktop starts again.'; c.querySelector('.sishr').hidden = false }
       catch (e) { c.querySelector('.sishm').textContent = e.message }
     };
+    /* 1.6.4 (the owner, 2026-12-19: the ThinkPad's shell remembered as failed, and every beta since with the same one): turning the
+       real tabs on gives a shell that failed before one more try (rudolf-screen.c shell_retry); then the desktop starts again */
+    c.querySelector('.sishtry').onclick = async () => {
+      try { await rdPost('shell?on=1'); c.querySelector('.sishy').hidden = true; c.querySelector('.sishm').textContent = 'Saved: the real tabs are tried once more when the desktop starts again.'; c.querySelector('.sishr').hidden = false }
+      catch (e) { c.querySelector('.sishm').textContent = e.message }
+    };
     c.querySelector('.sishgo').onclick = () => { try { if (typeof fsFlush == 'function') fsFlush() } catch (e) {} setTimeout(() => rdPost('shell/switch').catch(() => {}), 500) };
-    if (RD) rd('shell').then(st => { Object.assign(SI_SHELL, st); const m = c.querySelector('.sishm'); if (m && !m.textContent.startsWith('Saved')) m.textContent = siShellText(); const b = c.querySelector('#sishell'); if (b) b.checked = st.on }).catch(() => {});
+    if (RD) rd('shell').then(st => { Object.assign(SI_SHELL, st); const m = c.querySelector('.sishm'); if (m && !m.textContent.startsWith('Saved')) m.textContent = siShellText(); const b = c.querySelector('#sishell'); if (b) b.checked = st.on; const y = c.querySelector('.sishy'); if (y && m && !m.textContent.startsWith('Saved')) y.hidden = !(st.failed && st.on && !st.active) }).catch(() => {});
     c.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { siRemove(b.dataset.rm); draw() });
     const add = () => { let v = c.querySelector('.sin').value.trim(); try { if (/^https?:/i.test(v)) v = new URL(v).hostname } catch (x) {} const d = siAdd(v.toLowerCase()); if (d) draw(); else c.querySelector('.sim').textContent = 'That is not a web address such as example.com.' };
     c.querySelector('.sia').onclick = add; c.querySelector('.sin').onkeydown = ev => { if (ev.key == 'Enter') add() };
