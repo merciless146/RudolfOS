@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -120,5 +121,11 @@ int main(int argc, char **argv)
 done:
 	send_msg("{\"id\":9,\"method\":\"Browser.close\",\"params\":{}}");
 	for (int i = 0; i < 100; i++) { if (waitpid(kid, NULL, WNOHANG) == kid) break; usleep(100000); if (i == 99) { kill(kid, SIGKILL); waitpid(kid, NULL, 0); } }
+	/* 1.6.4 (the owner's ThinkPad, 2026-12-19: the desktop's Chromium, started 0.6 s after this, read a record naming the removed
+	   copy): not done until Chromium has let the profile go -- its lock (SingletonLock, a link Chromium removes as it ends) gone,
+	   up to 10 s more -- so the desktop's Chromium never opens the profile while this one is still writing it */
+	{ char lk[4096]; struct stat ls; snprintf(lk, sizeof lk, "%s/SingletonLock", profile);
+	  for (int i = 0; i < 100 && !lstat(lk, &ls); i++) usleep(100000);
+	  if (!lstat(lk, &ls)) fprintf(stderr, "rudolf-shellfix: Chromium still holds %s after 10 s\n", lk); }
 	return ok ? 0 : 1;
 }

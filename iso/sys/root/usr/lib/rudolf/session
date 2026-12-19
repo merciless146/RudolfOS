@@ -405,6 +405,23 @@ webkey_start() {
 # puts the system's in (Chromium's DevTools over a pipe: removed and installed again; the shell's storage goes with
 # it: the desktop's data comes back from rudolfd's mirror, websites ask to sign in again). (1.5.9: before Native's
 # Oracle too, docs/plan-1.5.9.md 12.3c)
+# rudolf-shellfix: the system's shell put into the profile (the old copy uninstalled, the file installed), as the desktop user
+shell_reinstall() { su -s /bin/sh rudolf -c "exec env RUDOLF_PASSWORD_STORE=$PWSTORE /usr/bin/rudolf-shellfix /opt/chromium/chrome $PROFILE /usr/share/rudolf/www/iwa/shell.swbn $SHELLID" >>/run/rudolf/shellfix.log 2>&1; }
+# 1.6.4 (the owner's ThinkPad, 2026-12-19, beta r2026121918: 111 s to the sign-in): the shell's copy was put in (rudolf-shellfix,
+# the profile's main.swbn the system's own, byte for byte), but the desktop's Chromium, started 0.6 s later, read Chromium's record
+# of it naming the old copy's folder, which the uninstall had removed: "Failed to parse integrity block: FILE_ERROR_FAILED", then
+# "App is already installed", and the session waited its 90 s (the window stayed, so shell_window_gone did not see it). Chromium's
+# own words in this start's log (from LOGL0, the log's length when the browser started) are seen at the watchdog's next look
+# (about 10 s): the shell is installed again once per bundle (shell_redo_*, kept in /persist so a start that stops there does
+# not repeat it) and the browser started again with it; if it still cannot be read, the desktop page at once.
+shell_unreadable() { [ -n "$LOGL0" ] && tail -n +$((LOGL0 + 1)) $LOG 2>/dev/null | grep -q 'Failed to parse integrity block'; }
+shell_redo_tried() { [ -e /run/rudolf/shell-redo ] || { [ -s /persist/etc/rudolf-shell.redo ] && [ "$(cat /persist/etc/rudolf-shell.redo 2>/dev/null)" = "$(shell_sha)" ]; }; }
+shell_redo_mark() {
+	touch /run/rudolf/shell-redo
+	[ -e /run/rudolf/persistent ] && [ -d /persist/etc ] || return 0
+	printf '%s\n' "$(shell_sha)" > /persist/etc/rudolf-shell.redo.t && mv /persist/etc/rudolf-shell.redo.t /persist/etc/rudolf-shell.redo
+	return 0
+}
 shell_fix() {
 	if [ -n "$SHELLINST" ] && [ ! -e /run/rudolf/shellfix-done ]; then
 		touch /run/rudolf/shellfix-done; SAME=0; HAVE=0
@@ -422,7 +439,7 @@ shell_fix() {
 			WHY="the shell's copy has gone from the profile: putting it back"; shell_repair_mark; fi
 		if [ -n "$WHY" ]; then
 			echo "$(date) $WHY"
-			if su -s /bin/sh rudolf -c "exec env RUDOLF_PASSWORD_STORE=$PWSTORE /usr/bin/rudolf-shellfix /opt/chromium/chrome $PROFILE /usr/share/rudolf/www/iwa/shell.swbn $SHELLID" >>/run/rudolf/shellfix.log 2>&1; then
+			if shell_reinstall; then
 				echo "$(date) shell replaced"; echo "shell 1" >> /run/rudolf/events; shell_failed_same && shell_retry_mark   # (1.6.4: one more try, not forgotten)
 			else echo "$(date) the shell was not replaced (see /run/rudolf/shellfix.log)"; fi
 		fi
@@ -774,6 +791,7 @@ while :; do
 		VLOG="GST_DEBUG=*:2,downloadbuffer:1 GST_DEBUG_NO_COLOR=1 GST_DEBUG_FILE=+/run/rudolf/webkit-video.log"; : > /run/rudolf/webkit-video.log; chown rudolf /run/rudolf/webkit-video.log
 		[ $ENGINE = native ] && ORVL="--enable-logging=stderr --v=0 --vmodule=*/media/*=1"
 	fi
+	LOGL0=$(wc -l < $LOG 2>/dev/null)   # (1.6.4: what Chromium writes from here is this start's: shell_unreadable)
 	if [ $ENGINE = native ]; then
 		EXTRA0=$EXTRA; [ -n "$ORVL" ] && EXTRA="$EXTRA $ORVL"; oracle_chrome; EXTRA=$EXTRA0
 		su -s /bin/sh rudolf -c "exec env $VLOG $WKVA /usr/bin/rudolf-native --rudolf-kiosk --size=${SCW}x$SCH $WKSOFT --base=http://127.0.0.1:8080" >>/run/rudolf/native-desktop.log 2>&1 &
@@ -850,6 +868,17 @@ while :; do
 		if [ $ENGINE = chromium ] && [ $SHELLON = 0 ] && ! chrome_card_on && [ ! -e /run/rudolf/chromium-failed ] && [ $((NOW - START_T)) -gt 90 ] && [ ! -e /run/rudolf/heartbeat ] && { [ $DBUSY = 0 ] || [ $((NOW - START_T)) -gt 300 ]; }; then
 			chrome_give_up "no answer from it in $([ $DBUSY = 1 ] && echo '300 s, still busy starting' || echo '90 s')"
 			kill $B 2>/dev/null; pkill -f '[-]-rudolf-kiosk'; sleep 3; pkill -9 -f '[-]-rudolf-kiosk'; break
+		fi
+		# 1.6.4: Chromium could not read the shell's copy (shell_unreadable): installed again once, else the desktop page, at once
+		if [ $SHELLON = 1 ] && [ ! -e /run/rudolf/heartbeat ] && shell_unreadable; then
+			pkill -f '[-]-rudolf-kiosk'; for i in 1 2 3 4 5 6; do kill -0 $B 2>/dev/null || break; sleep 1; done; pkill -9 -f '[-]-rudolf-kiosk'
+			if ! shell_redo_tried; then shell_redo_mark
+				echo "$(date) Chromium could not read the shell's copy (its integrity block) - installing it again"
+				if shell_reinstall; then echo "$(date) shell installed again - starting the browser again with it"
+				else echo "$(date) the shell could not be installed again (see /run/rudolf/shellfix.log) - using the desktop page directly"; touch /run/rudolf/shell-failed; shell_remember; fi
+			else echo "$(date) Chromium could not read the shell's copy again - using the desktop page directly"; touch /run/rudolf/shell-failed; shell_remember; fi
+			rudolfd --health browser "the desktop's shell could not be read by Chromium at start-up, so it was installed again (or the desktop page was used)" >/dev/null 2>&1
+			break
 		fi
 		# the shell did not bring the desktop up: use the desktop page by itself from now on (until restart)
 		# 1.6.3 (Part 2): at once when its window has gone and no heartbeat came (rudolf-display's note), not after 90 s:

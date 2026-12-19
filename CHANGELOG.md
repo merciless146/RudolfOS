@@ -34,6 +34,11 @@ Summary: Security hardening: every check run each week and before each beta, a p
   root's processes; the filters' lists are unchanged. rudolfd's places that start an account's programs move to it in the
   next step; until then nothing starts through it, and confinement stays in "log". Host test `launchd164_t.sh` (30 checks,
   in the Confinement check).
+- **No more minutes of white screen when an update brings a new desktop shell.** On the owner's ThinkPad the first start
+  after an update showed white for about 100 s: Chromium could not read the shell it had just been given, and the desktop
+  waited 90 s before giving up and leaving the shell off until the next update. Now that is seen within about 10 s: the
+  shell is installed again once and the desktop starts with it; if it still cannot be read, the desktop starts without it
+  at once. The replacement also waits until Chromium has fully let go of its profile.
 - **A game's right-click on the Chromium desktop stays the game's.** While the shell holds the pointer for a desktop game,
   Chromium's own right-click menu is no longer let open, out of sight under the captured pointer, where it would take the
   keyboard until Esc (the owner's report of 2026-12-19: aiming in Flashpoint stopped the movement keys), as it already wasn't
