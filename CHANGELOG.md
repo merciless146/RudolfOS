@@ -30,6 +30,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **No more restart loop at the sign-in screen when the desktop shell failed before (Chromium desktop).** On the owner's ThinkPad
+  (beta r2026121921) "Real browser tabs are ready" came over the sign-in again and again: the shell that had failed that morning
+  came unchanged with the update, so the desktop rightly kept it off, but rudolfd told the page it had not failed, and the page
+  kept restarting the browser for it. rudolfd now gives the session's own answer (a failure remembered for this shell, with no
+  repair since), and System health shows the same; the page also restarts the browser for the shell by itself at most once in
+  10 minutes, whatever the cause. Host test `shellloop164_t.sh` (13 checks, in the shell check).
 - **rudolf-launchd: the accounts' programs can be started outside rudolfd's filters (Part 11, item 5, first step).** A small
   program (`iso/sys/rudolf-launchd.c`) that rudolf-rootd starts before rudolfd and before anything is confined, reached only by
   rudolfd's end of a socket pair (no socket in the file system, no port). It starts a program as an account's own Linux user

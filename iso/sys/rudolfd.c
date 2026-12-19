@@ -1777,6 +1777,24 @@ static void api_camera(struct req *r, int post)
 	str s = {0}; sadd(&s, "{\"ok\":true,\"on\":%s,\"devices\":%d,\"loaded\":%s}", access(RUN "/camera-off", F_OK) ? "true" : "false", n, loaded ? "true" : "false");
 	reply_json(r->fd, &s);
 }
+/* 1.6.4 (the owner's ThinkPad, 2026-12-19, beta r2026121921: "It is stuck in a loop", the sign-in screen and "Real browser
+   tabs are ready" over and over). The shell that failed at the morning's start came again unchanged with the next beta, so the
+   session kept to the desktop page (its shell_usable: the failure remembered for this bundle, /persist/etc/rudolf-shell.failed,
+   with no repair's retry for it), but this said "failed": false (only this start's note, /run/rudolf/shell-failed), so the page
+   asked for the shell again, the browser started again without it, and the page asked again. "failed" is now the session's own
+   answer: this start's note, or this bundle's failure remembered and no retry earned. (shellloop164_t.sh) */
+static int shell_failed_now(void)
+{
+	if (!access(RUN "/shell-failed", F_OK)) return 1;
+	char *sha = slurp(WWW "/iwa/shell.sha", NULL), *f = slurp(PERSIST "/etc/rudolf-shell.failed", NULL),
+		*rt = slurp(PERSIST "/etc/rudolf-shell.retry", NULL);
+	if (sha) sha[strcspn(sha, "\n")] = 0;
+	if (f) f[strcspn(f, "\n")] = 0;
+	if (rt) rt[strcspn(rt, "\n")] = 0;
+	int failed = sha && *sha && f && !strcmp(f, sha) && !(rt && !strcmp(rt, sha));
+	free(sha); free(f); free(rt);
+	return failed;
+}
 static void api_shell(struct req *r, const char *what, int post)
 {
 	char *id = slurp(WWW "/iwa/id", NULL); if (id) id[strcspn(id, "\n")] = 0;
@@ -1789,7 +1807,7 @@ static void api_shell(struct req *r, const char *what, int post)
 		str s = {0}; sadd(&s, "{\"ok\":true,\"id\":"); sjson(&s, id ? id : "");
 		sadd(&s, ",\"installed\":%s,\"ready\":%s,\"active\":%s,\"failed\":%s,\"on\":%s}", inst ? "true" : "false",
 			access(SHELL_READY, F_OK) ? "false" : "true", url && !strncmp(url, "isolated-app://", 15) ? "true" : "false",
-			access(RUN "/shell-failed", F_OK) ? "false" : "true", off && !strncmp(off, "off", 3) ? "false" : "true");
+			shell_failed_now() ? "true" : "false", off && !strncmp(off, "off", 3) ? "false" : "true");
 		free(url); free(off); free(id); reply_json(r->fd, &s); return;
 	}
 	free(id);
@@ -3131,7 +3149,7 @@ static void api_system(struct req *r)
 		int shell = url && strstr(url, "isolated-app://") != NULL; free(url);
 		sadd(&s, ",\"services\":{\"rudolfd\":true,\"display\":%s,\"sound\":%s,\"wifi\":%s,\"shell\":%s,\"shellFailed\":%s,\"webWindow\":%s,\"linuxApps\":%s,\"x\":%s}",
 			running("[r]udolf-display") ? "true" : "false", running("[p]ulseaudio") ? "true" : "false", running("[w]pa_supplicant") ? "true" : "false",
-			shell && running("[r]udolf-launch") ? "true" : "false", access(RUN "/shell-failed", F_OK) ? "false" : "true",
+			shell && running("[r]udolf-launch") ? "true" : "false", shell_failed_now() ? "true" : "false",
 			running("[c]lass=RudolfWeb") ? "true" : "false", running("[r]udolf-debian") ? "true" : "false", running("X[v]fb|X[o]rg") ? "true" : "false");
 	}
 	jtext(&s, "session", run_out("tail -25 " RUN "/session.log 2>/dev/null"));
