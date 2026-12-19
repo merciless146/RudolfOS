@@ -110,6 +110,13 @@ const txt = (a, rel) => { const x = (DISK.get(a) || new Map()).get(rel); return 
   d().set('Drive C/LINUX.TXT', {b: Buffer.from('from a Linux app'), v: ver()});
   await q("hdRefresh()"); await wait(300);
   ok('12. a file a Linux app saved in ~/Drive C is at C:\\LINUX.TXT', await q("fs['C:']['LINUX.TXT']=='from a Linux app'"));
+  // 1.6.4 (the owner's Vivobook, 2026-12-19: New folder and New text document greyed on the desktop's menu while the account's
+  // Desktop was on the disk): C:\USERS\<name> not leading to the account's home (here: an empty folder in its place, as Settings
+  // leaves an account it closes); the desktop still uses the home's own Desktop, both rows on, the new folder saved to the disk
+  HEALTH.length = 0;
+  const rows = await q("(async()=>{const keep=fs['C:'].USERS[uname()];fs['C:'].USERS[uname()]={};deskMenu(400,300);await new Promise(r=>setTimeout(r,200));const m=[...document.querySelectorAll('.ctx .cmi')].filter(e=>/^New (folder|text document)$/.test(e.querySelector('span').textContent)).map(e=>e.querySelector('span').textContent+(e.classList.contains('dis')?':off':':on'));document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));try{document.querySelector('.ctx')&&document.querySelector('.ctx').remove()}catch(e){}deskNew(1);await SETTLE();fs['C:'].USERS[uname()]=keep;return m.join('|')})()");
+  ok('12b. C:\\USERS\\<name> not leading to the home: the desktop\'s New folder and New text document still on, the new folder in the home\'s Desktop on the disk, and System health says what C:\\USERS\\<name> held',
+    rows == 'New folder:on|New text document:on' && d().has('Desktop/NEW FOLDER') && HEALTH.some(h => h.k == 'account' && /own Desktop folder: .*held an empty folder/.test(h.m)), {rows, disk: [...d().keys()].filter(k => k.startsWith('Desktop/')), health: HEALTH});
   ok('13. no page error so far', !errs.length, errs);
   await q('OUT()');
   ok('14. signed out: C:\\ is the shared record again (no NEW.TXT)', await q("!CF.on&&!('NEW.TXT' in fs['C:'])&&fs['C:']['README.TXT']=='Welcome to Rudolf OS!'&&FSSYSC===null"));
