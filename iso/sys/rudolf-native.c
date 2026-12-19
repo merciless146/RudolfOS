@@ -879,6 +879,13 @@ static void app_open(const char *k, const char *file) { app_open_ex(k, file, NUL
    it: Task Manager, the app for a desktop that is stuck, came as a blank cover, then as it was. Task Manager's page has a web process
    of its own, as Standard's Task Manager is not held back by another app's work; the other apps' pages stay together. */
 static int own_process(const char *k) { return k && !strcmp(k, "taskmgr"); }
+/* 1.6.4 (tbbeh_t.js step 9: the start button's Command Prompt opened a window of its own, app "prompt", where Standard's opens the
+   Terminal) the page's prompt() is termCmd(): a Command Prompt tab in the Terminal that is open, or a new Terminal window with
+   one. The same here: a Terminal window of this workspace, its page loaded, is given the tab (termCmd() in it) and brought to the
+   front; else a new Terminal window whose page opens with a Command Prompt tab (#app=terminal&cmd=1, oneapp59.js). Only the start
+   button's row: the page's other ways in (the desktop's Open Command Prompt, launch('prompt'), a .BAT) open its "prompt" app, as
+   Standard's launch('prompt') does, and stay app:prompt here. */
+static int prompt_open(void);
 static void app_open_ex(const char *k, const char *file, const char *extra, int hidden)
 {
 	if (!USER_ID[0] || LOCKED || !key_ok(k)) return;
@@ -1054,6 +1061,16 @@ static int WS_CL[WS_MAX + 1], WS_PRI[3], WS_NPRI, WS_H[3][12], WS_NH[3]; static 
 static void ws_reopen(int n); static void ws_hist(void); static void ws_restore(int n, int k); static void ws_susp_reset(void); static int WS_SUS[WS_MAX + 1];   /* (1.6.3 Part 29, item 5: suspended) */
 #define BARWS (NMON > 1 ? MON[MONK_CUR].ws : WSC)   /* (1.6.1 Part 1: the workspace this taskbar's monitor shows) */
 static int WSC = 1;   /* (the workspace shown: item 4) */
+static void wm_focus(Client *c); static void bar_redraw(void); static void state_write(void);
+static int prompt_open(void)
+{
+	for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; Client *c = WM_OK ? client_of_app(a) : NULL;
+		if (a->hidden || a->closing || a->rest || !a->view || strcmp(a->k, "terminal") || (c && c->ws != WSC)) continue;
+		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), "typeof termCmd=='function'&&termCmd()", -1, NULL, NULL, NULL, NULL, NULL);
+		if (c) wm_focus(c); else { gtk_widget_show(a->win); gtk_window_present(GTK_WINDOW(a->win)); ACTIVE = a; bar_redraw(); state_write(); }
+		return 1; }   /* (to the front, minimized or not: the page's W.focus(); never minimized as a taskbar button's second click is) */
+	app_open_ex("terminal", NULL, "&cmd=1", 0); return 1;
+}
 static void toast_text(const char *t, const char *b, int ms); static void fget_tt(void *v, const char *k, char *o, size_t n);
 static char TLOG[32][200]; static int TLOG_N;   /* (the last toasts, for the tests' view) */
 static int ws_of(Client *c); static void ws_apply(void); static gboolean ws_said(gpointer d);
@@ -6534,6 +6551,7 @@ static void on_tb_act(const char *a)
 			c->x = desk_left() + (int)lround((20 + i * 28) * Z); c->y = work_top() + (int)lround((dy + 20 + i * 28) * Z); place(c); wm_focus(c); i++; }
 		g_list_free(L); }
 	else if (!strcmp(a, "closeall")) { GList *L = g_list_copy(CLIENTS); for (GList *l = L; l; l = l->next) { Client *c = l->data; if (g_list_find(CLIENTS, c) && tb_win(c)) { if (c->app) appwin_ask_close(c->app); else wm_close(c); } } g_list_free(L); }
+	else if (!strcmp(a, "cmdprompt")) prompt_open();   /* (1.6.4: the start button's Command Prompt, the page's prompt(): prompt_open) */
 	else if (!strcmp(a, "tbset")) tb_personalize("tb");   /* (1.6.4 Part 22: the taskbar's settings are Personalize's) */
 	else if (!strncmp(a, "set:", 4)) tb_settings(a + 4);
 	else if (!strncmp(a, "app:", 4)) app_open(a + 4, NULL);
@@ -6665,7 +6683,7 @@ static void bar_menu(GdkEventButton *e, int h)
 {
 	TBM_X = e->x_root; TBM_Y = e->y_root; const char *k = h >= 0 ? HITS[h].kind : "", *arg = h >= 0 ? HITS[h].arg : "";
 	if (!USER_ID[0] || LOCKED) return;
-	if (!strcmp(k, "start")) { menu_hide(); CMI m[6] = { CM("File Explorer", "📁", "", "app:explorer"), CM("Command Prompt", "⬛", "", "app:prompt"), CM("Settings", "⚙️", "", "app:settings"), CM("Run…", "🏃", "", "run"), CMS,
+	if (!strcmp(k, "start")) { menu_hide(); CMI m[6] = { CM("File Explorer", "📁", "", "app:explorer"), CM("Command Prompt", "⬛", "", "cmdprompt"), CM("Settings", "⚙️", "", "app:settings"), CM("Run…", "🏃", "", "run"), CMS,
 			CM("Sign out / shut down…", "🔌", "", "off") }; tb_menu_show("Rudolf OS", m, 6, 0, "start"); return; }
 	if (!strcmp(k, "pin")) { const App *ap = app_find(arg); CMI m[12]; int n = 0; memset(m, 0, sizeof m); snprintf(TBM_K, sizeof TBM_K, "%s", arg);
 		m[n] = (CMI)CM("Open a new window", "", "", ""); snprintf(m[n++].act, sizeof m[0].act, "pnew:%s", arg);

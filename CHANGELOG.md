@@ -24,6 +24,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **The Start button's Command Prompt opens the Terminal on the native desktop, as in Chromium.** Right-clicking Start and
+  choosing Command Prompt opened a window of its own; it now opens a Command Prompt tab in the Terminal, in the Terminal that is
+  already open if there is one, brought to the front.
 - **Personalize from the desktop's right-click menu, and from everywhere that used to open its settings in Settings.** A
   right-click on the desktop has Personalize (it opens at Background), as other desktops have it. The taskbar's Taskbar settings,
   the volume's Desktop sounds…, the touchpad's and the mouse's Settings in Settings › Devices, Help's Accessibility page and the

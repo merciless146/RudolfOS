@@ -1,7 +1,7 @@
 // 1.6.0 (plan Part 12, item 3, "The rule": Native works as Standard): the taskbar's right-click menus used the same way on
 // both engines and each step's outcome compared: a window's menu (Maximize, Restore, Minimize, Always on top's tick), the
 // taskbar's (Restore all windows, Close all windows), a pinned app's (Unpin from taskbar, Oracle's New private tab), the
-// start button's (Command Prompt); (1.6.4 Part 22) the desktop's Personalize, the taskbar's Taskbar settings and the start menu's search
+// start button's (Command Prompt: the Terminal, twice one window; and the desktop's Open Command Prompt); (1.6.4 Part 22) the desktop's Personalize, the taskbar's Taskbar settings and the start menu's search
 // for "night light" opening Personalize, not Settings. Run by same_t.sh with SAME_SCRIPT=tbbeh_t.js.   node tbbeh_t.js RUDOLF-NATIVE DIR OUT PORT DISPLAY
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process');
 const [BIN, D, OUT, PORT, DSP] = process.argv.slice(2);
@@ -15,8 +15,9 @@ fs.mkdirSync(OUT, {recursive: true});
 const PINS = ['explorer', 'notepad', 'calc', 'settings', 'browser'], OUTS = {std: {}, nat: {}};
 // the steps, as [what, menu (bar, start, pin:K, win:K), the row's words]; after each the engine reports its windows and pins
 const STEPS = [['max', 'win:notepad', 'Maximize'], ['restore', 'win:notepad', 'Restore'], ['min', 'win:notepad', 'Minimize'], ['restoreall', 'bar', 'Restore all windows'],
-  ['top', 'win:notepad', 'Always on top'], ['tick', 'win:notepad', ''], ['unpin', 'pin:calc', 'Unpin from taskbar'], ['private', 'pin:browser', 'New private tab'], ['prompt', 'start', 'Command Prompt'], ['closeall', 'bar', 'Close all windows'],
-  ['deskps', 'desk', 'Personalize'], ['closeall2', 'bar', 'Close all windows'], ['tbset', 'bar', 'Taskbar settings'], ['closeall3', 'bar', 'Close all windows'], ['srchps', 'search:night light', 'Personalize'], ['closeall4', 'bar', 'Close all windows']];
+  ['top', 'win:notepad', 'Always on top'], ['tick', 'win:notepad', ''], ['unpin', 'pin:calc', 'Unpin from taskbar'], ['private', 'pin:browser', 'New private tab'], ['prompt', 'start', 'Command Prompt'], ['prompt2', 'start', 'Command Prompt'], ['closeall', 'bar', 'Close all windows'],
+  ['deskps', 'desk', 'Personalize'], ['closeall2', 'bar', 'Close all windows'], ['tbset', 'bar', 'Taskbar settings'], ['closeall3', 'bar', 'Close all windows'], ['srchps', 'search:night light', 'Personalize'], ['closeall4', 'bar', 'Close all windows'],
+  ['deskprompt', 'desk', 'Open Command Prompt'], ['closeall5', 'bar', 'Close all windows']];   /* (1.6.4: the Command Prompt a second time is a tab of the same Terminal, not a second window; the desktop's row opens it too) */
 const PS_STEPS = {deskps: 'bg', tbset: 'tb', srchps: 'night'};   /* (1.6.4 Part 22: the page Personalize opens at, on Standard) */
 async function standard() {
   ST.state(D, {}, {['bd95pins:' + ACCT]: PINS});
