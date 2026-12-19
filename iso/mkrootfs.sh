@@ -118,7 +118,7 @@ cp -L /usr/sbin/mke2fs usr/sbin/ && copy_deps /usr/sbin/mke2fs
 # 1.5.0: the firewall (nft) and file encryption on RUDOLFDATA (tune2fs -O encrypt)
 for b in /usr/sbin/nft /usr/sbin/tune2fs /usr/sbin/resize2fs /usr/sbin/e2fsck /usr/sbin/iw /usr/sbin/cryptsetup /usr/sbin/openvpn; do cp -L $b usr/sbin/ && copy_deps $b; done   # (1.5.9: iw, the Wi-Fi chip's bands; 1.6.2: cryptsetup, BitLocker read-only; openvpn, Part 33 step 3; 1.6.4 Part 5 item 2: e2fsck, shrink.sh)
 # 1.5.1: Bluetooth: BlueZ and bluez-alsa (headphones), as the release build does (systools/ci_release.sh)
-for x in $(for p in bluez bluez-alsa-utils libasound2-plugin-bluez; do dpkg -L $p; done 2>/dev/null | grep -E '/(bluetoothd|bluetoothctl|bluealsa|bluealsad)$|alsa-lib/libasound_module_(pcm|ctl)_bluealsa\.so$|alsa/alsa\.conf\.d/[^/]*bluealsa[^/]*\.conf$'); do
+for x in $(for p in bluez bluez-alsa-utils libasound2-plugin-bluez; do dpkg -L $p; done 2>/dev/null | grep -E '/(bluetoothd|bluetoothctl|bluealsa|bluealsad|bluealsa-aplay)$|alsa-lib/libasound_module_(pcm|ctl)_bluealsa\.so$|alsa/alsa\.conf\.d/[^/]*bluealsa[^/]*\.conf$'); do
 	[ -f "$x" ] || continue; mkdir -p ".$(dirname "$x")"; cp -L "$x" ".$x"; case "$x" in *.conf) ;; *) copy_deps "$x";; esac; done
 cp -a /etc/mke2fs.conf etc/ 2>/dev/null || true
 # 1.6.3 (docs/plan-1.6.3.md Part 16, Format a USB stick; format.sh): sfdisk, wipefs, partx, mkfs.fat, mkfs.exfat, mkntfs (as

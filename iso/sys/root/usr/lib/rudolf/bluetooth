@@ -8,7 +8,8 @@
 #   bluetooth visible           let phones and other computers find this one for 3 minutes (main.conf's DiscoverableTimeout)
 #   bluetooth pair MAC | connect MAC | disconnect MAC | remove MAC
 #   bluetooth audio             (after a connect or a disconnect) headphones as a PulseAudio output, or not; a
-#                               headset's microphone too (1.5.9)
+#                               headset's microphone too (1.5.9); a phone's sound as a PulseAudio source and
+#                               loopback (1.6.4, docs/plan-1.6.4.md Part 21 item 10)
 #   bluetooth answer yes|no     the answer to the pairing question in /run/rudolf/bt-ask (Settings asks it)
 #   bluetooth agent-run         (started by start) the pairing agent: one bluetoothctl that stays
 # Pairing: an agent that stays registered as BlueZ's default (KeyboardDisplay), so a pairing finishes and is kept
@@ -88,6 +89,14 @@ agent_run() {
 	kill $CP $RP 2>/dev/null; exec 3>&-; rm -f $ASK $R/btagent.pid $AGIN $AGOUT
 }
 
+# the profiles bluealsa is started with: headphones and headsets' microphones (1.5.9), and the receiving role a phone
+# needs (1.6.4, docs/plan-1.6.4.md Part 21 item 10), each only when this bluealsa's help lists it
+bt_profiles() {
+	BP="-p a2dp-source"; [ -n "$B" ] && $B --help 2>&1 | grep -q 'hfp-ag' && BP="$BP -p hfp-ag -p hsp-ag"
+	[ -n "$B" ] && $B --help 2>&1 | grep -q 'a2dp-sink' && BP="$BP -p a2dp-sink"
+	echo "$BP"
+}
+
 start() {
 	[ -x "$BD" ] || { echo "BlueZ is missing"; return 1; }
 	mkdir -p /run/dbus
@@ -103,7 +112,7 @@ start() {
 	[ -e /run/rudolf/bluetoothd.loop ] && kill -0 "$(cat /run/rudolf/bluetoothd.loop)" 2>/dev/null || (setsid sh -c "echo \$\$ > /run/rudolf/bluetoothd.loop; while [ ! -e /run/rudolf/bluetooth-stop ]; do $BD -n -f /etc/bluetooth/main.conf >>/run/rudolf/bluetooth.log 2>&1; sleep 2; done" </dev/null >/dev/null 2>&1 &)
 	B=$(command -v bluealsa || command -v bluealsad)
 	# 1.5.9: headsets' microphones too (Hands-Free and Headset, bluealsa's own), when this bluealsa has them
-	BP="-p a2dp-source"; [ -n "$B" ] && $B --help 2>&1 | grep -q 'hfp-ag' && BP="$BP -p hfp-ag -p hsp-ag"
+	BP=$(bt_profiles)
 	# headphones: bluealsa's ALSA device for PulseAudio
 	for c in /usr/share/alsa/alsa.conf.d/*bluealsa*.conf; do [ -f "$c" ] && mkdir -p /etc/alsa/conf.d && ln -sf "$c" /etc/alsa/conf.d/ 2>/dev/null; done
 	[ -n "$B" ] && ! { [ -e /run/rudolf/bluealsa.loop ] && kill -0 "$(cat /run/rudolf/bluealsa.loop)" 2>/dev/null; } && (setsid sh -c "echo \$\$ > /run/rudolf/bluealsa.loop; while [ ! -e /run/rudolf/bluetooth-stop ]; do $B $BP >>/run/rudolf/bluealsa.log 2>&1; sleep 2; done" </dev/null >/dev/null 2>&1 &)
@@ -153,18 +162,95 @@ status() {
 ASOCK=${RUDOLF_PULSE_SOCK:-/run/user/1000/pulse/native}
 asuser() { su -s /bin/sh rudolf -c "XDG_RUNTIME_DIR=/run/user/1000 PULSE_SERVER=unix:$ASOCK DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SYSTEM_BUS_ADDRESS $1"; }
 CALLPID=$R/bt-callmode.pid
+PHONEPID=$R/bt-phones.pid
+# 1.6.4 Part 21 item 10: a phone sends its sound to us (A2DP source -> our a2dp-sink role). is_phone: a phone (its
+# icon, or its gateway role), not headphones or a headset.
+is_phone() { echo "$1" | grep -qiE 'Icon: phone|UUID: (Handsfree Audio Gateway|Headset AG)'; }
+phones_of() {
+	for M in $(T=4 bc devices Connected 2>/dev/null | sed -n 's/^Device \([0-9A-F:]\{17\}\) .*/\1/p'); do
+		is_phone "$(T=4 bc info $M)" && echo $M
+	done
+}
+probe_pcms() {
+	PCMS=; APLAY=${RUDOLF_BLUEALSA_APLAY:-bluealsa-aplay}
+	command -v "$APLAY" >/dev/null 2>&1 && PCMS=$(timeout 3 "$APLAY" -L 2>/dev/null)
+}
+phone_ready() { echo "$PCMS" | grep -q "bluealsa:DEV=$1,PROFILE=a2dp"; }
+# bluealsa-aplay, when PulseAudio is not running: the phone's sound to ALSA's default output, in a restart loop
+aplay_start() {
+	A=${RUDOLF_BLUEALSA_APLAY:-bluealsa-aplay}
+	command -v "$A" >/dev/null 2>&1 || return 0
+	[ -e $R/bluealsa-aplay.loop ] && kill -0 "$(cat $R/bluealsa-aplay.loop 2>/dev/null)" 2>/dev/null && return 0
+	(setsid sh -c "echo \$\$ > $R/bluealsa-aplay.loop; while [ ! -e $R/bluetooth-stop ]; do $A --profile-a2dp >>$R/bluealsa.log 2>&1 & P=\$!; echo \$P > $R/bluealsa-aplay.pid; wait \$P; sleep 2; done" </dev/null >/dev/null 2>&1 &)
+}
+aplay_stop() {
+	[ -e $R/bluealsa-aplay.loop ] && kill "$(cat $R/bluealsa-aplay.loop 2>/dev/null)" 2>/dev/null
+	[ -e $R/bluealsa-aplay.pid ] && kill "$(cat $R/bluealsa-aplay.pid 2>/dev/null)" 2>/dev/null
+	rm -f $R/bluealsa-aplay.loop $R/bluealsa-aplay.pid
+}
+# the phone's sound through PulseAudio: a source of its own (bt_phone_MAC, Settings › Sound lists it) played to the
+# default output through module-loopback; removed when the phone goes away or stops sending sound
+phone_sync() {
+	MODS=$(asuser "pactl list short modules" 2>/dev/null)
+	echo "$MODS" | awk '/module-loopback/ && /source=bt_phone_/ {print $1, $0}' | while read id rest; do
+		n=$(echo "$rest" | sed -n 's/.*source=bt_phone_\([0-9A-F_]*\).*/\1/p'); m=$(echo $n | tr _ :); keep=0
+		for M in $PHONES; do [ "$M" = "$m" ] && phone_ready "$M" && keep=1; done
+		[ $keep = 1 ] || asuser "pactl unload-module $id" >/dev/null 2>&1
+	done
+	echo "$MODS" | awk '/module-alsa-source/ && /source_name=bt_phone_/ {print $1, $0}' | while read id rest; do
+		n=$(echo "$rest" | sed -n 's/.*source_name=bt_phone_\([0-9A-F_]*\).*/\1/p'); m=$(echo $n | tr _ :); keep=0
+		for M in $PHONES; do [ "$M" = "$m" ] && phone_ready "$M" && keep=1; done
+		[ $keep = 1 ] || asuser "pactl unload-module $id" >/dev/null 2>&1
+	done
+	for M in $PHONES; do
+		phone_ready "$M" || continue
+		n=$(echo $M | tr : _)
+		if ! echo "$MODS" | grep -q "source_name=bt_phone_$n "; then
+			NAME=$(T=4 bc info $M | sed -n 's/^\s*Alias: //p' | head -1 | tr -cd 'A-Za-z0-9 ._-')
+			asuser "pactl load-module module-alsa-source device=bluealsa:DEV=$M,PROFILE=a2dp source_name=bt_phone_$n tsched=0 \"source_properties='device.description=\\\\\"${NAME:-Phone}\\\\\"'\"" >/dev/null 2>&1 || continue
+		fi
+		if ! echo "$MODS" | grep -q "source=bt_phone_$n"; then
+			asuser "pactl load-module module-loopback source=bt_phone_$n" >/dev/null 2>&1 \
+				&& echo "$(date) phone sound: $M" >> $R/bluetooth.log
+		fi
+	done
+}
+phone_apply() {
+	# (one at a time: audio and the watcher may look together; a stale lock expires after 5 s)
+	i=0; while ! mkdir $R/bt-phones.lock 2>/dev/null; do i=$((i+1)); [ $i -gt 50 ] && break; sleep 0.1; done
+	if [ -S $ASOCK ]; then phone_sync; else
+		RDY=0; for M in $PHONES; do phone_ready "$M" && RDY=1; done
+		[ $RDY = 1 ] && aplay_start || aplay_stop
+	fi
+	rmdir $R/bt-phones.lock 2>/dev/null
+	return 0
+}
+phone_once() {
+	PHONES=$(phones_of); probe_pcms; phone_apply; [ -n "$PHONES" ]
+}
+phones() {
+	echo $$ > $PHONEPID
+	while phone_once; do sleep ${RUDOLF_BT_PHONEPOLL:-2}; done
+	rm -f $PHONEPID
+}
+phone_watch() {
+	[ -n "$PHONES" ] || return 0
+	[ -s $PHONEPID ] && kill -0 "$(cat $PHONEPID 2>/dev/null)" 2>/dev/null && return 0
+	(setsid "$SELF" phones </dev/null >/dev/null 2>&1 &)
+}
 audio() {
-	[ -S $ASOCK ] || return 0
-	CON=""; HF=""
+	CON=""; HF=""; PHONES=""
+	if [ -S $ASOCK ]; then
 	for M in $(T=4 bc devices Connected 2>/dev/null | sed -n 's/^Device \([0-9A-F:]\{17\}\) .*/\1/p'); do
 		I=$(T=4 bc info $M)
+		if is_phone "$I"; then PHONES="$PHONES $M"; continue; fi
 		echo "$I" | grep -qi 'Audio Sink' && CON="$CON $M"
 		# (a headset: "Handsfree" or "Headset", not a phone's "Handsfree Audio Gateway" or "Headset AG")
 		echo "$I" | grep -qE 'UUID: (Handsfree|Headset)[[:space:]]+\(' && HF="$HF $M"
 	done
 	MODS=$(asuser "pactl list short modules" 2>/dev/null)
 	# remove the outputs and microphones of devices no longer connected
-	echo "$MODS" | awk '/module-alsa-(sink|source)/ && /_name=bt_/ {print $1, $0}' | while read id rest; do
+	echo "$MODS" | awk '/module-alsa-(sink|source)/ && /_name=bt_/ && !/bt_phone_/ {print $1, $0}' | while read id rest; do
 		m=$(echo "$rest" | sed -n 's/.*_name=bt_[a-z_]*\([0-9A-F]\{2\}\(_[0-9A-F]\{2\}\)\{5\}\).*/\1/p' | tr _ :)
 		echo "$CON $HF" | grep -q "${m:-none}" || asuser "pactl unload-module $id" >/dev/null 2>&1
 	done
@@ -185,6 +271,12 @@ audio() {
 	if [ -n "$HF" ] && ! { [ -s $CALLPID ] && kill -0 "$(cat $CALLPID)" 2>/dev/null; }; then
 		(setsid "$SELF" callmode </dev/null >/dev/null 2>&1 &)
 	fi
+	else
+		PHONES=$(phones_of)
+	fi
+	probe_pcms
+	phone_apply
+	phone_watch
 	return 0
 }
 # one look: for each headset microphone, is an app recording from it (not counting PulseAudio's own monitoring)
@@ -225,7 +317,7 @@ boot)
 	[ -n "$(adapter)" ] || exit 0
 	start;;
 start) start;;
-stop) : > /run/rudolf/bluetooth-stop; rm -f $R/bt-up; T=5 bc power off >/dev/null; for p in bluetoothd bluealsa bluealsad; do kill $(pidof $p) 2>/dev/null; done; kill $(cat $R/btagent.loop 2>/dev/null) $(cat $R/btagent.pid 2>/dev/null) 2>/dev/null; rm -f /run/rudolf/bluetoothd.loop /run/rudolf/bluealsa.loop $R/btagent.loop $R/btagent.pid $ASK; exit 0;;
+stop) : > /run/rudolf/bluetooth-stop; rm -f $R/bt-up; T=5 bc power off >/dev/null; for p in bluetoothd bluealsa bluealsad bluealsa-aplay; do kill $(pidof $p) 2>/dev/null; done; aplay_stop; kill $(cat $R/btagent.loop 2>/dev/null) $(cat $R/btagent.pid 2>/dev/null) $(cat $PHONEPID 2>/dev/null) 2>/dev/null; rm -f /run/rudolf/bluetoothd.loop /run/rudolf/bluealsa.loop $R/btagent.loop $R/btagent.pid $PHONEPID $ASK; exit 0;;
 on) rm -f $OFF; up bluetoothd || start; T=5 bc power on;;
 off) mkdir -p /persist/etc 2>/dev/null; : > $OFF; T=5 bc power off;;
 status) status;;
@@ -253,6 +345,9 @@ connect) mac_ok "$2" || exit 2; T=20 bc connect $2 | tail -1; audio;;
 disconnect) mac_ok "$2" || exit 2; T=10 bc disconnect $2 | tail -1; audio;;
 remove) mac_ok "$2" || exit 2; T=10 bc remove $2 | tail -1; audio;;
 audio) audio;;
+profiles) B=$(command -v bluealsa || command -v bluealsad); bt_profiles;;
+phones) phones;;
+phones-once) phone_once;;
 callmode) callmode;;
 callmode-once) callmode_once;;
 answer) case "$2" in yes|no) answer $2;; *) exit 2;; esac;;

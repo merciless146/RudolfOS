@@ -24,6 +24,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A phone over Bluetooth (Part 21, item 10).** bluealsa takes the receiving role too (`-p a2dp-sink`) when it has it,
+  so a phone can send its sound: it plays through PulseAudio as a source of its own (`bt_phone_MAC`, listed under
+  Settings › Sound's microphones) and to the computer's output; without PulseAudio, `bluealsa-aplay` plays it to the
+  default ALSA output in its own restart loop. Settings › Bluetooth says what a paired phone is for (its sound here,
+  files both ways) and says when a device and Rudolf OS have no way of connecting in common, with the reason.
+  Headphones and speakers are unchanged.
 - **Cloud storage in File Explorer: WebDAV folders and Nextcloud (Part 20, item 8).** File Explorer's sidebar has Cloud: the
   account's clouds by name, and Add a cloud…. A Nextcloud is added by its server's address: its sign-in page opens in Oracle,
   where you sign in and grant access, and Nextcloud gives this computer a password of its own (yours is never given to Rudolf
