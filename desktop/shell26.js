@@ -142,8 +142,15 @@ async function shellOffer() {
      start is slower than that the shell never came until the next start. Keep asking, a few seconds apart and for a bounded
      time (the next start would offer it anyway); never before setup, as above. */
   if (!st.ready || !st.installed) { if ((shellOffer.n = (shellOffer.n || 0) + 1) < 20) setTimeout(shellOffer, 5000); return }
-  const quiet = performance.now() < 120000 && !(typeof wins != 'undefined' && wins.length);
-  const go = () => { try { if (typeof fsFlush == 'function') fsFlush() } catch (e) {} ; setTimeout(() => rdPost('shell/switch').catch(() => {}), 600) };
+  /* 1.6.4 (the owner's ThinkPad, 2026-12-19: "It is stuck in a loop", this notice over the sign-in again and again: rudolfd said
+     the shell had not failed while the session kept to the desktop page, rudolfd.c shell_failed_now). Whatever the cause, the page
+     starts the browser again by itself at most once in 10 minutes, and comes back to the desktop page after that without offering it
+     again (System health says why). */
+  let last = 0; try { last = +localStorage.getItem('bd95shsw') || 0 } catch (e) {}
+  const again = Date.now() - last < 600000 && Date.now() >= last;
+  const quiet = !again && performance.now() < 120000 && !(typeof wins != 'undefined' && wins.length);
+  const go = () => { try { localStorage.setItem('bd95shsw', String(Date.now())) } catch (e) {} try { if (typeof fsFlush == 'function') fsFlush() } catch (e) {} ; setTimeout(() => rdPost('shell/switch').catch(() => {}), 600) };
+  if (again) return;
   if (quiet) {
     const o = document.createElement('div'); o.className = 'rmodal'; o.style.zIndex = 2147483000;
     o.innerHTML = ttUi`<div class='rmbox' role='status'><h3 style='margin-top:0'>Real browser tabs are ready</h3><p>Rudolf OS is starting its browser again so websites in Oracle open as real tabs. This takes a few seconds and happens once.</p></div>`;
