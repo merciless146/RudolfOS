@@ -123,4 +123,17 @@ ok "11. no PulseAudio socket: bluealsa-aplay --profile-a2dp runs in its own rest
 : > "$ST/btcon"
 for i in $(seq 20); do [ ! -e "$T/run/bluealsa-aplay.loop" ] && [ ! -e "$T/run/bt-phones.pid" ] && break; sleep 0.2; done
 ok "12. the phone disconnects: the loop and its player end, and the watcher stops" "$([ ! -e "$T/run/bluealsa-aplay.loop" ] && [ ! -e "$T/run/bt-phones.pid" ] && echo 1)" "$(ls "$T/run")"
+# (1.6.4 review of #1360) PulseAudio comes up while the phone plays through bluealsa-aplay: the player goes, the source
+# and loopback come; and a phone left connected costs no pactl (no su) while nothing changes
+reset; rm -f "$T/no-pulse.sock"; echo "$PH" > "$ST/btcon"; phone_pcm > "$ST/pcms"
+sh "$BT" audio >/dev/null; sleep 0.5
+a1=$([ -e "$T/run/bluealsa-aplay.loop" ] && echo 1)
+python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$T/no-pulse.sock"
+for i in $(seq 25); do [ ! -e "$T/run/bluealsa-aplay.loop" ] && grep -q 'module-loopback' "$ST/mods" && break; sleep 0.2; done
+ok "13. PulseAudio comes up while bluealsa-aplay plays the phone: the player stops, the phone's source and loopback load" "$([ "$a1" = 1 ] && [ ! -e "$T/run/bluealsa-aplay.loop" ] && grep -q 'source_name=bt_phone_' "$ST/mods" && grep -q 'module-loopback' "$ST/mods" && echo 1)" "aplay before: $a1; $(ls "$T/run"); $(cat "$ST/mods")"
+sleep 0.5; c1=$(grep -c . "$ST/log"); sleep 1.2; c2=$(grep -c . "$ST/log")
+ok "14. ...the phone stays connected and nothing changes: no pactl (no su) in six looks" "$([ "$c1" = "$c2" ] && echo 1)" "pactl calls $c1 then $c2"
+: > "$ST/btcon"
+for i in $(seq 20); do [ ! -s "$ST/mods" ] && [ ! -e "$T/run/bt-phones.pid" ] && break; sleep 0.2; done
+ok "15. ...it disconnects: the change is seen, its source and loopback go, the watcher stops" "$([ ! -s "$ST/mods" ] && [ ! -e "$T/run/bt-phones.pid" ] && echo 1)" "$(cat "$ST/mods") $(ls "$T/run")"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
