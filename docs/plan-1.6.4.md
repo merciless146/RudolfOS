@@ -2807,7 +2807,16 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
       3 to 5, once the cause is known, can go to a free agent as a follow-up PR if the owner prefers. Nothing here needs the
       owner's computers; the owner's checklist gets one line: on Native, Oracle's window opens below the top of the screen with
       its whole title bar, and no second set of window buttons in its tab strip.
-   **Status (2026-12-19): planned**; nothing built yet.
+   **Status (2026-12-19): steps 1, 2 and 5 built** (branch `nat164-orasame`). Step 1: Oracle's Chromium asks once, with static
+   gravity (WM_NORMAL_HINTS `win_gravity` 10), for its page at (40, 20); Native's ConfigureRequest took it exactly (20 + 4 − 35
+   = −11) with no limit, where before Part 31 the 28 px strip made it 17. Step 2: a moved window's title bar is never above the
+   desktop's top (`work_top()`), as `client_new` and the page keep it. Step 5: `same_oracle.py` has a line a case for the
+   window's place (Native's frame on the desktop, Standard's at the same place). Here: 41/41 (27/33 before).
+   Step 3, found and left open: the shell's page is `display-mode: unframed` with no Window Controls Overlay
+   (`navigator.windowControlsOverlay.visible` false), and the page has only its tab strip at that spot
+   (`elementFromPoint`), so the faint ─ □ ✕ are Chromium's own, drawn above the page. They are within the check's limit and
+   need a look at Chromium's unframed mode (a switch or a policy for rudolf-launch to pass) before anything is changed.
+   Step 4 (`linkmenu` on GitHub's runner) is read from this PR's own run.
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop

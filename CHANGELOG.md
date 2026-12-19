@@ -24,6 +24,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Oracle's window on the native desktop opens with its whole title bar on the screen.** Since 1.6.3's one-bar Oracle, its
+  window opened 11 px above the top of the screen, cutting off the top of its title bar; a window's title bar is now never
+  put above the desktop's top, as in Chromium.
 - **The Start button's Command Prompt opens the Terminal on the native desktop, as in Chromium.** Right-clicking Start and
   choosing Command Prompt opened a window of its own; it now opens a Command Prompt tab in the Terminal, in the Terminal that is
   already open if there is one, brought to the front.
