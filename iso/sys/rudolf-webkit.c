@@ -174,9 +174,15 @@ static const char *PAGE_JS =
 	" mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['src','data','type','value']});setTimeout(()=>mo&&mo.disconnect(),60000)};"
 	"if(document.documentElement)watch();else addEventListener('DOMContentLoaded',watch)})()";
 static const char *DARK_ON = "(()=>{const id='rudolf-dark';let s=document.getElementById(id);if(!s){s=document.createElement('style');s.id=id;"
-	"s.textContent='html{filter:invert(.9) hue-rotate(180deg)!important;background:#fff!important}img,video,picture,canvas,iframe,embed,object,svg image,[style*=\"background-image\"]{filter:invert(1) hue-rotate(180deg)!important}';"
-	"(document.head||document.documentElement).appendChild(s)}try{const m=/rgba?\\(([^)]+)\\)/.exec(getComputedStyle(document.body||document.documentElement).backgroundColor||'');"
-	"if(m){const v=m[1].split(',').map(Number);if(!(v.length>3&&v[3]<.5)&&(.2126*v[0]+.7152*v[1]+.0722*v[2])/255<.4)s.remove()}}catch(e){}})()";
+	"s.textContent='html{filter:invert(.9) hue-rotate(180deg)!important;background:#fff!important}img,video,picture,canvas,iframe,embed,object,svg image,[style*=\"background-image\"],[style*=\"url(\"]{filter:invert(1) hue-rotate(180deg)!important;backdrop-filter:none!important}:is(img,video,picture,canvas,iframe,embed,object,svg image,[style*=\"background-image\"],[style*=\"url(\"]) :is(img,video,picture,canvas,iframe,embed,object,svg image,[style*=\"background-image\"],[style*=\"url(\"]){filter:none!important}';"
+	"(document.head||document.documentElement).appendChild(s)}"
+	/* (1.6.4: as the shell's darkJS -- read with the style off, so its own white on <html> is not taken for the page's; and again at
+	   load and 1.5 s later, for a page that turns its own dark theme on after it starts) */
+	"const L=c=>{const m=/rgba?\\(([^)]+)\\)/.exec(c||'');if(!m)return null;const v=m[1].split(',').map(Number);if(v.length>3&&v[3]<.5)return null;return(.2126*v[0]+.7152*v[1]+.0722*v[2])/255};"
+	"const chk=()=>{try{if(!s.isConnected)return;const sh=s.sheet;if(sh)sh.disabled=true;let l=document.body?L(getComputedStyle(document.body).backgroundColor):null;"
+	"if(l==null)l=L(getComputedStyle(document.documentElement).backgroundColor);if(sh)sh.disabled=false;if(l!=null&&l<.4)s.remove()}catch(e){}};"
+	"if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',chk,{once:true});else chk();"
+	"const late=()=>{chk();setTimeout(chk,1500)};if(document.readyState!='complete')addEventListener('load',late,{once:true});else late()})()";
 static const char *DARK_OFF = "(()=>{const s=document.getElementById('rudolf-dark');if(s)s.remove()})()";
 
 static void tabev(tab *t, const char *ev, const char *extra)

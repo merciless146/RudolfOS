@@ -2830,6 +2830,22 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    (`elementFromPoint`), so the faint ─ □ ✕ are Chromium's own, drawn above the page. They are within the check's limit and
    need a look at Chromium's unframed mode (a switch or a policy for rudolf-launch to pass) before anything is changed.
    Step 4 (`linkmenu` on GitHub's runner) is read from this PR's own run.
+8. **Oracle's dark pages: negative video previews (Claude; the owner, 2026-12-19: "Is it possible that 'dark pages' being turned
+   on in Oracle causes issues with YouTube showing negative color video previews and flashing as negative color video images
+   when first starting, alongside other general page issues and crashes? If so, write the necessary fixes.").** Dark pages
+   invert the page (`<html>`'s filter) and turn pictures back. Three ways a picture stayed inverted, each reproduced in
+   `darkvideo60.js` (main's script: −0.99, an exact negative), each fixed:
+   - a picture drawn with the shorthand (`background: url(...)`: a player's preview frames, storyboard thumbnails) was not
+     turned back (only `background-image` was): now `[style*="url("]` is too;
+   - a `<video>` or `<img>` in a web component's open shadow root, which the page's style does not reach: each such root gets
+     a sheet of its own (`DARK_SHADOW_CSS`, with `:host-context` so a picture is turned back once), found as the page builds them;
+   - a page that turns its own dark theme on after it starts (YouTube's) was judged at DOMContentLoaded only and stayed inverted:
+     judged again at load and 1.5 s later.
+   Lite's copy (rudolf-webkit.c) was older still: no `url()`, no rule turning a picture back once, and it read the page's colour
+   with its own white `<html>` in force; it has the shell's style and check now (the test compares the three copies).
+   *Crashes:* the development link (000821, read-only) found none since the last start (no kernel lines, no crash reports, memory
+   free); earlier ones were not kept, so they are not tied to dark pages. If they come again, the link reads them at once.
+   **Status (2026-12-19): built** (branch `oracle164-dark`; darkvideo60_t.sh 16/16 on both display settings, the three copies the same).
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop

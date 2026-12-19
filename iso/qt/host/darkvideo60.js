@@ -22,18 +22,25 @@ const CASES = {
   'canvas + backdrop-filter': '<canvas class=o style="backdrop-filter:blur(1px)"></canvas>',
   'svg + backdrop-filter': '<svg class=o style="backdrop-filter:blur(1px)"><image href="t.png" width=10 height=10 /></svg>',
   'video inside an inline background': 'WRAP',
+  /* 1.6.4 (the owner, 2026-12-19: YouTube's previews as negatives): a preview frame drawn with the shorthand (background: url()),
+     over the video's left half (the same frame: it must look as the video does); a video in a web component's shadow root */
+  'preview frame with background: url()': '<div class=o style="background:url(f.png) 0 0/200% 100% no-repeat"></div>',
+  'video in a shadow root': 'SHADOW',
 };
 const page = dark => `<!doctype html><html><head><style>body{margin:0;background:#fff}
 .p{position:relative;width:256px;height:144px;display:inline-block;margin:6px;background:#000;overflow:hidden}
 .p video{width:100%;height:100%;display:block}.o{position:absolute;left:0;top:0;width:50%;height:100%;display:block}
 </style></head><body>${Object.entries(CASES).map(([k, v], i) => v == 'WRAP'
   ? `<div class=p id=c${i}><div style="background-image:linear-gradient(#000,#000);width:100%;height:100%"><video src=v.webm muted preload=auto></video></div></div>`
-  : `<div class=p id=c${i}><video src=v.webm muted preload=auto></video>${v}</div>`).join('')}</body></html>`;
+  : v == 'SHADOW' ? `<div class=p id=c${i}><div class=sh style="width:100%;height:100%"></div></div>`
+  : `<div class=p id=c${i}><video src=v.webm muted preload=auto></video>${v}</div>`).join('')}
+<script>for(const h of document.querySelectorAll('.sh')){const r=h.attachShadow({mode:'open'});r.innerHTML='<style>video{width:100%;height:100%;display:block}</style><video src=v.webm muted preload=auto></video>'}</script></body></html>`;
 const T = {webm: 'video/webm', png: 'image/png', html: 'text/html'};
 const srv = http.createServer((q, r) => {
   const u = q.url.split('?')[0];
   if (u == '/p.html') { r.setHeader('content-type', 'text/html'); return r.end(page()) }
   if (u == '/darkpage.html') { r.setHeader('content-type', 'text/html'); return r.end('<!doctype html><html style="background:#111"><body style="margin:0;color:#ddd"><p>a dark page with a clear body</p></body></html>') }
+  if (u == '/latedark.html') { r.setHeader('content-type', 'text/html'); return r.end('<!doctype html><html><body style="margin:0;background:#fff"><p>a page whose own dark theme comes on after it starts</p><script>addEventListener("load",()=>setTimeout(()=>{document.body.style.background="#0f0f0f";document.body.style.color="#eee"},300))</script></body></html>') }
   if (u == '/lightpage.html') { r.setHeader('content-type', 'text/html'); return r.end('<!doctype html><html><body style="margin:0;background:#fff"><p>a light page</p></body></html>') }
   const f = path.join(DIR, path.basename(u)); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end() }
   r.setHeader('content-type', T[f.split('.').pop()] || 'application/octet-stream'); r.end(fs.readFileSync(f));
@@ -51,7 +58,7 @@ const corr = (a, b) => { const n = a.length, ma = a.reduce((s, x) => s + x, 0) /
     return boxes.map(([l, t, w, h]) => { const d = x.getImageData(l, t, w, h).data, o = []; for (let i = 0; i < d.length; i += 4 * 7) o.push(.2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]); return o });
   }, [buf.toString('base64'), boxes]);
   await p.goto(`http://127.0.0.1:${PORT}/p.html`);
-  await p.evaluate(async () => { for (const v of document.querySelectorAll('video')) { await new Promise(r => { if (v.readyState >= 2) r(); else v.addEventListener('loadeddata', r, {once: true}) }); v.currentTime = 3.3; await new Promise(r => v.addEventListener('seeked', r, {once: true})) } });
+  await p.evaluate(async () => { for (const v of [...document.querySelectorAll('video'), ...[...document.querySelectorAll('.sh')].map(h => h.shadowRoot.querySelector('video'))]) { await new Promise(r => { if (v.readyState >= 2) r(); else v.addEventListener('loadeddata', r, {once: true}) }); v.currentTime = 3.3; await new Promise(r => v.addEventListener('seeked', r, {once: true})) } });
   await p.waitForTimeout(300);
   const boxes = await p.evaluate(() => [...document.querySelectorAll('.p')].map(e => { const r = e.getBoundingClientRect(); return [[r.x + 4, r.y + 4, r.width / 2 - 8, r.height - 8], [r.x + r.width / 2 + 4, r.y + 4, r.width / 2 - 8, r.height - 8]] }));
   const flat = boxes.flat();
@@ -73,6 +80,9 @@ const corr = (a, b) => { const n = a.length, ma = a.reduce((s, x) => s + x, 0) /
     await p.goto(`http://127.0.0.1:${PORT}/${u}`); await p.evaluate(darkJS(true)); await p.waitForTimeout(200);
     ok(`${Object.keys(CASES).length + (want ? 3 : 2)}. ${n}`, (await p.evaluate(() => !!document.getElementById('rudolf-dark'))) === want);
   }
+  /* 1.6.4: a page that turns its own dark theme on after it starts (YouTube's) is left as it is once it has */
+  await p.goto(`http://127.0.0.1:${PORT}/latedark.html`); await p.evaluate(darkJS(true)); await p.waitForTimeout(2500);
+  ok(`${Object.keys(CASES).length + 4}. a page whose own dark theme comes on after it starts is left as it is`, !(await p.evaluate(() => !!document.getElementById('rudolf-dark'))));
   await b.close(); srv.close();
   console.log(`${P}/${P + F} passed`); process.exit(F ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e); process.exit(1) });
