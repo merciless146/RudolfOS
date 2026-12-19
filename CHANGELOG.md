@@ -24,6 +24,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A game's right-click on the Chromium desktop stays the game's.** While the shell holds the pointer for a desktop game,
+  Chromium's own right-click menu is no longer let open, out of sight under the captured pointer, where it would take the
+  keyboard until Esc (the owner's report of 2026-12-19: aiming in Flashpoint stopped the movement keys), as it already wasn't
+  for a page in Oracle's tabs.
 - **A phone's sound over Bluetooth: fixes from Claude's review.** If the phone connected before sign-in, its fallback
   player kept running once PulseAudio started, so the sound could fail or play twice; it now stops first. The phone's
   watcher acts only when something changes, every 5 s, instead of running su and pactl every 2 s while a phone is
