@@ -6,7 +6,8 @@
 # QEMU run the health log's confinement lines are read from the test drive (what "log" says "on" would refuse).
 # 1.6.4 Part 11, items 1 and 2: confine164_t.sh too (the lists' audit, every narrow request off, on and log), the host tests
 # compared off, on and log, and every QEMU run in "log" (the build's default from the first 1.6.4 beta) fails on anything it
-# writes down that "on" would refuse.
+# writes down that "on" would refuse. 1.6.4 Part 11, item 5: launchd164_t.sh (rudolf-launchd), and rudolf-launchd put in place
+# in QEMU with this tree's rudolf-rootd.
 # Run by a push that changes .github/confine-run.txt (serial=SERIAL picks a release; empty: the newest beta). Nothing is
 # published: the kernel is an artifact of this run only.
 name: Confinement check
@@ -33,6 +34,9 @@ jobs:
           sudo sh iso/qt/host/confine161_t.sh || exit 1
           # (1.6.4 Part 11, items 1 and 2: the lists' audit, every narrow request's own test off, on and log, the default "log")
           sudo sh iso/qt/host/confine164_t.sh || exit 1
+          # (1.6.4 Part 11, item 5: rudolf-launchd: its refusals, a test account's program outside rudolfd's filters, process_vm_readv
+          # through it and not the old way, exit status, pidfd, sign-out)
+          sudo sh iso/qt/host/launchd164_t.sh || exit 1
           # rudolfd's host tests with the switch off and on: the same answers either way (a test this machine cannot run
           # fails the same with both, and is said so; only a difference between the two fails the job)
           # (not users59_t.sh: it stops the processes of the accounts' Linux users, uid 1001 among them, which on GitHub's
@@ -123,9 +127,10 @@ jobs:
           . iso/systools/hardflags.sh; mkdir -p fix/root
           gcc -O2 $HARD -o fix/rudolfd iso/sys/rudolfd.c -Wl,-Bstatic -lz -Wl,-Bdynamic
           gcc -O2 $HARD -o fix/rudolf-rootd iso/sys/rudolf-rootd.c
+          gcc -O2 $HARD -o fix/rudolf-launchd iso/sys/rudolf-launchd.c   # (1.6.4 Part 11, item 5: fix161.sh puts it in place)
           for h in $(sed -n 's/.*HELPERS\[\] = { \(.*\), NULL };/\1/p' iso/sys/rudolf-rootd.c | tr -d '",'); do [ $h = fprint ] && continue; gcc -O2 $HARD -o fix/root/$h iso/sys/rudolf-$h.c -Wl,-Bstatic -lz -Wl,-Bdynamic; done   # (fprint needs libfprint: fprint-check.yml)
           gcc -O2 $HARD -o fix/root/drives-home iso/sys/rudolf-drives-home.c -Wl,-Bstatic -lz -Wl,-Bdynamic   # (Part 11, drives part 2: run by the drives helper only; zlib above for the helpers built from rudolfd.c)
-          python3 iso/systools/hardcheck.py fix/rudolfd fix/rudolf-rootd fix/root/*
+          python3 iso/systools/hardcheck.py fix/rudolfd fix/rudolf-rootd fix/rudolf-launchd fix/root/*
           echo '${{ matrix.r.confine }}' > fix/confine; ls -laR fix
           gcc -O2 -o rudolf-update iso/sys/rudolf-update.c -lcrypto -ldl
       - name: ${{ matrix.r.id }}

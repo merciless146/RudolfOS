@@ -1506,6 +1506,21 @@ only writes down what "on" would refuse. The rule here is the kernel's: **no fea
       The QEMU check starts a Flatpak app and a Linux app through it.
    6. *Then `on`.* A beta with the launcher, a game through Proton and Steam on the Vivobook, the log read again over the link
       (Part 11, item 3's way): clean, and the default becomes `on`, betas first.
+   **Status (track L, 2026-12-19): steps 1, 3's protocol, 4 and 5 built** (branch `launchd164-core`): `iso/sys/rudolf-launchd.c`
+   and `rudolf-launchd.h` (the messages, the account read from /etc/passwd and /etc/group, the refusals, the switch of user
+   shared with rudolfd's fallback), started by rudolf-rootd before rudolfd; rudolfd's client `rudolfd-launchd.inc`
+   (`ld_start`, `ld_wait`, `ld_kill` by pidfd, `ld_done`, `ld_end_account`; without the launcher rudolfd starts the program
+   itself with the same checks and says so in the health log); installed root's 0700 as `/usr/lib/rudolf/rudolf-launchd`;
+   `launchd164_t.sh` (30 checks) in the Confinement check. Nothing starts through it yet: step 2 is next.
+   *Found while building it:* `process_vm_readv` and `ptrace` are **not** in layer 1's `CONFINE_TREE_DENY`
+   (rudolfd-confine-tables.h has only `process_vm_writev`); they are in the root helpers' list (`CF_HELPER_DENY`,
+   rudolf-rootd-confine.h). The account's session (its D-Bus, the desktop portal, the keyring: `au_session_start`) is started
+   by drives-home **inside the drives helper's filter** (rudolfd-roothome.inc), and Steam's Flatpak very likely starts its
+   games and its web helper through the Flatpak portal that this session's D-Bus starts (item 3's 32-bit Steam lines came
+   from the helpers' filter too). So step 2 also moves `au_session_start`'s three programs (dbus-daemon, rudolf-portal, the
+   keyring) to the launcher: drives-home leaves them to rudolfd, which starts them through the launcher once the unlock has
+   answered. `launchd164_t.sh` checks both sides: through the launcher two of an account's programs read each other's
+   memory; inside the drives helper's filter (the old way) they cannot.
    **Who:** Claude (confinement, rudolfd's requests). **Owner's checklist:** Steam, a Proton game, a Linux app, the Terminal,
    an emulator: each starts and closes as before; Task Manager lists them; signing out ends them.
 - **Who:** Claude (rudolfd's requests and confinement). **Owner's checklist:** a week on a log-mode beta on the Vivobook and the

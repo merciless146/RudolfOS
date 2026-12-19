@@ -200,6 +200,7 @@ static char *run_out(const char *cmd)
 #include "origin.h"           /* 1.6.0 (plan Part 19): where this build comes from */
 #include "rudolf-secrets.h"   /* 1.6.1 (plan-1.6.1 Part 26): the secret detector of Blitzen's guards (rudolfd-guard.inc) */
 #include "rudolfd-root.inc"   /* 1.6.1 (plan Part 11): what needs root, through the root helpers */
+#include "rudolfd-launchd.inc"   /* 1.6.4 (plan Part 11, item 5): the accounts' programs through rudolf-launchd, outside rudolfd's filters */
 #include "rudolfd-boottime.inc"  /* 1.6.1: the time before the kernel (firmware, boot loader) (plan-1.6.1 Part 12) */
 /* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3d): the desktop page's strict policy, ENFORCED (Content-Security-Policy; its reports
    still go to csp/report): scripts only from this address (and blob: workers, and WebAssembly for Luau) and the page's own
@@ -6876,7 +6877,9 @@ int main(int argc, char **argv)
 	{ char *sb = slurp("/etc/rudolf/secureboot", NULL); secureboot = sb && sb[0] == '1'; free(sb); }
 	live = access(RUN "/persistent", F_OK) != 0;
 	root_init();   /* 1.6.1 (plan Part 11) */
+	ld_init();   /* 1.6.4 (plan Part 11, item 5: rudolf-launchd, before rudolfd confines itself) */
 	confine_boot();   /* 1.6.1 (plan Part 20): before rudolfd starts anything (rudolfd-confine.inc) */
+	ld_say(cf_mode != CF_OFF);   /* (1.6.4 Part 11, item 5: no launcher, said when the confinement is on or logs) */
 	dl_boot();
 	au_on = 1; au_start();   /* 1.5.9 (15.3): each account's Linux user, and the move of existing accounts' folders */
 	dl_home_boot();
