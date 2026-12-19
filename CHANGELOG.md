@@ -28,6 +28,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
   owner's computer: the root helpers' filter would have refused every 32-bit program they start (Steam's and Wine's, 32-bit
   games), the downloads requests' safe way of opening files was missing from their list, and Bluetooth's pair, connect and
   disconnect from the page were missing from its list. All three fixed; other programs' own filters no longer fill the log.
+- **New folder and New text document on the desktop's menu work again when the desktop loses track of its folder.** On the
+  owner's computer both were greyed while the account's Desktop folder was on the disk with its files. The desktop now uses
+  the account's own Desktop folder whenever C:\USERS doesn't lead to it, and System health says once what it found there.
 - **Oracle's window on the native desktop opens with its whole title bar on the screen.** Since 1.6.3's one-bar Oracle, its
   window opened 11 px above the top of the screen, cutting off the top of its title bar; a window's title bar is now never
   put above the desktop's top, as in Chromium.
