@@ -124,6 +124,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
    }).catch(()=>{})}
   if(PICK&&typeof xpickSide=='function')xpickSide(side,W);   /* (1.6.3 Part 22: only handable places, for a website or an app) */
   if(RD&&!PICK&&typeof phSide=='function')phSide(sec,item,{pn,open:r=>openRemote(pn,r),say:(t,bad)=>{say(t,bad);W.__statHold=Date.now()+6000;const R=P().remote;if(R)W.__rHold={at:R.path,t:W.__statHold}}});   /* 1.6.4 (Part 20, item 6): Phones, the phones and cameras plugged in (phone64.js) */
+  if(RD&&!PICK&&typeof clSide=='function')clSide(sec,item,{pn,body:W.body,open:r=>openRemote(pn,r),say:(t,bad)=>{say(t,bad);W.__statHold=Date.now()+6000;const R=P().remote;if(R)W.__rHold={at:R.path,t:W.__statHold}}});   /* 1.6.4 (Part 20, item 8): Cloud, the account's clouds and Add a cloud… (cloud64.js) */
   if(window.xNetSide)xNetSide(sec,item,pn,W.xNetApi);   /* 1.6.2 (Part 35): Network and the open shares (shares62.js) */
   if(window.showDirectoryPicker){sec('Folders on this device');item('📂','Import a folder…',false,()=>hostImport());item('💾','Export selection to a folder…',false,()=>hostExport())}}
  /* ---- panes ---- */
@@ -340,7 +341,7 @@ function wire(pn,el,r){const k=pkey(r.p);
  q('.fi').onchange=e=>{const fl=[...e.target.files];e.target.value='';uploadFiles(fl)};
  /* ---- drives (bootable build) ---- */
  function openRemote(pn,r){pn.back.push(pn.remote?{remote:pn.remote}:pn.path);pn.remote=r;pn.special=null;pn.sel=new Set();draw()}
- async function drawRemote(pn,box){box.innerHTML=ttUi`<div class='xempty'>Loading…</div>`;if(pn.remote.phone)box.firstChild.textContent='Reading the phone… a large folder can take a while.';try{const pre=pn.pre;pn.pre=null;const r=pre&&pre.items?pre:await rd('fs/list?path='+encodeURIComponent(pn.remote.path));   /* (pre: read by fswatch64.js's live update, drawn at once) */const items=r.items.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));box.replaceChildren();pn.rItems=items;
+ async function drawRemote(pn,box){box.innerHTML=ttUi`<div class='xempty'>Loading…</div>`;if(pn.remote.cloud&&typeof clHold=='function'&&clHold(pn,box)){if(pn.msg){say(pn.msg,pn.msgBad);pn.msg=null}else say(pn.remote.label);return}   /* 1.6.4 (Part 20, item 8): a cloud connecting or not answering says so (cloud64.js) */if(pn.remote.phone)box.firstChild.textContent='Reading the phone… a large folder can take a while.';try{const pre=pn.pre;pn.pre=null;const r=pre&&pre.items?pre:await rd('fs/list?path='+encodeURIComponent(pn.remote.path));   /* (pre: read by fswatch64.js's live update, drawn at once) */const items=r.items.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));box.replaceChildren();pn.rItems=items;
    const bar=document.createElement('div');bar.className='xrb';bar.innerHTML=ttUi`<button class='rup'>⬆ Up</button><button class='rim'>⬇ Copy selected into Rudolf OS</button><button class='rpu'>⬆ Copy Rudolf OS clipboard here</button><button class='rmk'>📁 New folder</button><button class='rdl'>🗑 Delete</button><button class='rxc'>📋 Copy to another drive…</button><button class='rej'>⏏ Safely remove</button>`;box.appendChild(bar);
    const t=document.createElement('table');t.innerHTML=ttUi`<thead><tr><th>Name</th><th>Modified</th><th style="text-align:right">Size</th></tr></thead><tbody></tbody>`;const tb=t.querySelector('tbody');
    const ro=!!pn.remote.ro,here=pn.remote.path,cutHere=FC.op=='cut'&&FC.r&&FC.r.r&&FC.r.r.path==here?new Set(FC.r.items.map(i=>i.name)):null;
@@ -366,6 +367,7 @@ function wire(pn,el,r){const k=pkey(r.p);
    bar.querySelector('.rdl').onclick=()=>rDelete(pn);
    bar.querySelector('.rej').onclick=async()=>{try{await rdPost('umount?dev='+pn.remote.dev);say('You can now remove the drive.');go(pn,homePath())}catch(e){say(e.message,true)}};
    if(pn.remote.share&&window.xNetRemoteBar)xNetRemoteBar(pn,bar,W.xNetApi);
+   if(pn.remote.cloud&&typeof clBar=='function')clBar(pn,bar,box,{say:(t,bad)=>{say(t,bad);W.__rHold={at:here,t:Date.now()+6000}}});   /* 1.6.4 (Part 20, item 8): a cloud's Close (cloud64.js) */
    if(pn.remote.phone&&typeof phBar=='function')phBar(pn,bar,box,{say:(t,bad)=>{say(t,bad);W.__rHold={at:here,t:Date.now()+6000}}});   /* 1.6.4 (Part 20, item 6): a phone's Close, its top, why it is empty (phone64.js) */   /* 1.6.2 (Part 35): a share's Disconnect */
    /* the list itself: a click on an empty spot clears the selection; dropped on (not on a folder): into this folder */
    box.onclick=e=>{if(box.__mq)return;if(!e.target.closest('tr[data-k],.xrb,thead')){pn.sel=new Set();rMark(pn,box)}};

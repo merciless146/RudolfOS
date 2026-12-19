@@ -19,7 +19,9 @@ from fswatch_rd import FsWatch
 from trash_rd import Trash
 from phone_rd import Phones
 from btfiles_rd import BtFiles
+from cloud_rd import Clouds
 PHONES = Phones()   # (1.6.4 Part 20, item 6, DIR/phone: phones and cameras by USB, answered as rudolfd-phone.inc does)
+CLOUDS = Clouds()   # (1.6.4 Part 20, item 8, DIR/cloud: the account's clouds, answered as rudolfd-cloud.inc does)
 TRASH = Trash()   # (1.6.4 Part 20, item 5, DIR/trash: the Trash of the home and of every drive, answered as rudolfd-trash.inc does)
 BTFILES = BtFiles(os.path.join(D, 'dh'))   # (1.6.4 Part 20, item 7, DIR/btfiles: files by Bluetooth, answered as rudolfd-btfiles.inc does)
 FSWATCH = FsWatch(os.path.join(D, 'dh'))   # (1.6.4 Part 20, item 4, DIR/fswatch: live updates, answered as rudolfd-fswatch.inc does)
@@ -160,6 +162,11 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(404, 'not found', 'text/plain')
     def api(self, m, w, q, b):
         L = ls(); data = L['data']; s = session()
+        if rd('cloud') is not None and (w == 'cloud' or w.startswith('cloud/') or w == 'test/cloud' or w in ('fs/list', 'fs/tree', 'fs/trash', 'fs/delete') and CLOUDS.top_of((__import__('urllib.parse').parse.parse_qs(q).get('path') or [''])[0])):   # (1.6.4 Part 20, item 8, DIR/cloud: fixtures/cloud_rd.py; test/cloud's "event": a line of rudolfd's events, DIR/event)
+            if w == 'test/cloud' and m == 'POST' and json.loads(b or b'{}').get('event'):
+                with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])
+                return self.j({'ok': True})
+            c, o = CLOUDS.test(m, b) if w == 'test/cloud' else CLOUDS.handle(m, w, q, b); return self.j(o, c)
         if rd('phone') is not None and (w in ('phones', 'phones/open', 'phones/close', 'test/phone') or w in ('fs/list', 'fs/tree', 'fs/trash', 'fs/delete') and PHONES.top_of((__import__('urllib.parse').parse.parse_qs(q).get('path') or [''])[0])):   # (1.6.4 Part 20, item 6, DIR/phone: fixtures/phone_rd.py; test/phone's "event": a line of rudolfd's events, DIR/event)
             if w == 'test/phone' and m == 'POST' and json.loads(b or b'{}').get('event'):
                 with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])

@@ -21,7 +21,7 @@ import os, re, sys, glob
 TOP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 OUT = os.path.join(TOP, 'iso', 'sys', 'rudolfd-winapi.h')
 WRAP = {'rd': '', 'rdPost': '', 'fidoReq': '', 'fidoTouchReq': '', 'prJSON': '', 'lxApi': '', 'blzdApi': 'ai/dev/',
-        'btfReq': '', 'phReq': '', 'trdReq': ''}   # (1.6.4 Part 20: Bluetooth files, phones, the trash's requests)
+        'btfReq': '', 'phReq': '', 'trdReq': '', 'clReq': ''}   # (1.6.4 Part 20: Bluetooth files, phones, the trash's requests, clouds)
 # the page's calls whose path is held in a variable: (where, what it can be)
 PAGE_DYNAMIC = {
     'events': 'desktop/core25.js (rd(wait?...))', 'events/wait': 'desktop/core25.js (rd(wait?...))',
@@ -217,8 +217,6 @@ def is_request(p, exact=None, pre=None):
 # the requests no window of the desktop asks for, each with who does (the audit fails on one that is in neither, so a request
 # a window asks for in a way the readers above cannot see is found here, before "on" refuses it)
 ASKED_BY_NONE = {
-    'cloud': "1.6.4 Part 20, item 8: rudolfd's cloud folders (#1344); File Explorer's Cloud page is not built yet (track W, next)",
-    'cloud/*': '(as cloud)', 'cloud/add': '(as cloud)', 'cloud/close': '(as cloud)', 'cloud/login': '(as cloud)', 'cloud/open': '(as cloud)', 'cloud/remove': '(as cloud)',
     'fs/places': "1.6.4 Part 20, item 2: This computer's places for the account signed in; File Explorer's sidebar (Freebuff's page, item 9) asks for it next",
     'fs/open': "1.6.4 Part 20, item 2: another account's folder opened for one window (home/admit's one-time answer turned into that window's permission); File Explorer's page (Freebuff's) asks for it next",
     'fs/release': "1.6.4 Part 20, item 2: that window's permission ended when it closes (grant=); File Explorer's page (Freebuff's) asks for it next",
@@ -243,6 +241,7 @@ ASKED_BY_NONE = {
 PAGE_VAR_SITES = {
     ('btfiles64.js', "fetch('/api/'+p"): 'btfReq itself (WRAP: its callers\' bt/files/... strings are read)',
     ('phone64.js', "fetch('/api/'+p"): 'phReq itself (WRAP: its callers\' phone/... strings are read)',
+    ('cloud64.js', "fetch('/api/'+p"): 'clReq itself (WRAP: its callers\' cloud/... strings are read)',
     ('trash64.js', "fetch('/api/'+p"): 'trdReq itself (WRAP: its callers\' trash/... strings are read)',
     ('fde64.js', 'rd(test'): "fdeKeySteps' recovery-key check: its callers pass install/recovery-test?... (Install here, fde64.js; Install beside, beside63.js), in WINAPI_PAGE",
     ('core25.js', 'rd(p'): "rdPost's own body: rdPost(p, body) is read as rd's (WRAP)",
