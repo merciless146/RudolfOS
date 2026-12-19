@@ -1469,6 +1469,45 @@ only writes down what "on" would refuse. The rule here is the kernel's: **no fea
 4. **Never a dead end.** `rudolf.confine=off` and `/persist/etc/rudolf-confine` keep working (Recovery Mode can set it); a
    request refused under `on` says so in the health log and on the screen in a line ("this was blocked by rudolfd's
    confinement"), never failing silently.
+5. **The account's programs started outside rudolfd's filters: rudolf-launchd (the owner, 2026-12-19: "Go with your
+   recommendation on the above fixes and write the plan").** The second log, read on r2026121907 (devlink 000822, read-only),
+   found what item 3's fixes did not: Proton's `wineserver` (the account's user, 1002) asking for `process_vm_readv` (310)
+   about 1,400 times as a game starts, and Steam's `steamwebhelper` for `ptrace` (101) once. Both calls are in layer 1's
+   `CONFINE_TREE_DENY` on purpose (a root process reading or steering another's memory), and the account's programs have them
+   refused only because they are rudolfd's descendants: each of the 23 places that starts one (`setsid su -s /bin/sh ACCOUNT
+   -c ...`: 13 in rudolfd-users.inc, 8 in rudolfd.c, 2 in rudolfd-drop.inc) runs inside rudolfd's filter, which a process can
+   never leave. With `on`, Proton's games would very likely stop. The list is not shortened (the owner's rule: security
+   already built is never weakened); instead the account's programs are started from a process that never had rudolfd's
+   filters.
+   1. *rudolf-launchd.* A small program (C, beside rudolf-rootd: `iso/sys/rudolf-launchd.c`) that rudolf-rootd starts, before
+      it starts rudolfd and before anything is confined, with one end of a socketpair; rudolfd gets the other end (as it gets
+      rudolf-rootd's), and that descriptor is the only way in (no path, no listening socket). It is root only to become the
+      account's user: it never runs anything as root.
+   2. *What it is asked.* `{uid, argv, env, cwd, kind}` and up to three descriptors (stdin, stdout, stderr: rudolfd's logs for
+      the job, as `su ... > log` has them now). It refuses: uid 0, any uid that is not an account's own Linux user (the
+      accounts' list, `acctNNNN` with a uid of 1000 or more, read by itself, not taken from rudolfd), an argv[0] that is not an
+      absolute path, and an env that sets `LD_PRELOAD`, `LD_LIBRARY_PATH` or `LD_AUDIT`. Then, in the child: the account's groups
+      (`getgrouplist`, never root's group), `setresgid`, `setresuid`, the check that root cannot be had back (as `gf_become`
+      does), `setsid`, the cwd, and `execve`. No shell between: rudolfd's 23 command lines become argv (the shell's `set -a; .
+      ENV` becomes env), each converted and tested on its own.
+   3. *What rudolfd keeps.* Each start answers with the child's pid and a pidfd (SCM_RIGHTS), and later its exit status (the
+      launcher waits for it; rudolfd is not its parent, so `waitpid` is replaced by these): `apps/running`, the workspace hold
+      (`wshold`: freezing by pid), Task Manager, the jobs' status (`lxJobWait`: `j.status`, `j.crashed`) and stopping an
+      account's programs at sign-out work as now (`pidfd_send_signal`). `--die-with-parent` for Flatpak keeps its meaning with
+      the launcher as the parent, and the launcher ends an account's programs when rudolfd says the account signed out.
+   4. *What the account's programs then are.* Exactly what the kernel lets the account's own user do, as on any Linux: no
+      capabilities, Yama's ptrace scope, lockdown, the fscrypt home. No seccomp of Rudolf OS's (`Seccomp: 0` in their
+      `/proc/PID/status`); Flatpak's and bwrap's own still apply. rudolfd, rudolf-rootd's helpers and the root programs keep
+      every layer as they are.
+   5. *Tests.* A host test (`launchd164_t.sh`): uid 0, a system user and a relative path refused, and `LD_PRELOAD` too; a program
+      started for a test account runs as that user with its groups and `Seccomp: 0`, while rudolfd's is 2; two such programs can
+      `process_vm_readv` each other (and with rudolfd's filter `on`, through the old way, cannot: the reason for this item);
+      the exit status and a signal by pidfd reach rudolfd; at sign-out they end. `confine164_t.sh` and `confine161_t.sh` unchanged.
+      The QEMU check starts a Flatpak app and a Linux app through it.
+   6. *Then `on`.* A beta with the launcher, a game through Proton and Steam on the Vivobook, the log read again over the link
+      (Part 11, item 3's way): clean, and the default becomes `on`, betas first.
+   **Who:** Claude (confinement, rudolfd's requests). **Owner's checklist:** Steam, a Proton game, a Linux app, the Terminal,
+   an emulator: each starts and closes as before; Task Manager lists them; signing out ends them.
 - **Who:** Claude (rudolfd's requests and confinement). **Owner's checklist:** a week on a log-mode beta on the Vivobook and the
   ThinkPad with Task Manager's health log checked; then the same on `on`.
 
@@ -2867,6 +2906,37 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    *Crashes:* the development link (000821, read-only) found none since the last start (no kernel lines, no crash reports, memory
    free); earlier ones were not kept, so they are not tied to dark pages. If they come again, the link reads them at once.
    **Status (2026-12-19): built** (branch `oracle164-dark`; darkvideo60_t.sh 16/16 on both display settings, the three copies the same).
+9. **A download kept on the disk that the page does not show (the owner's test, 2026-12-19: the file saved, Downloads empty,
+   Oracle "There is no file at file:///C:/USERS/JOHN/DOWNLOADS/...").** Over the link (000823, read-only, counts and the test
+   file's name only): the file is in the account's Downloads on the disk (`ANDERS-JILDEN-CYRMQA7A3WC-UNSPLASH.JPG`, 801 KB,
+   14:01:51 UTC; `/accounts/<id>/Downloads` is a bind of the downloads store, `/home/rudolf/Downloads`), nothing is in
+   `.incoming`, so rudolfd's `dl/file ... to=keep` did its part; the page's `C:\USERS\JOHN\DOWNLOADS` is empty. Not the
+   confinement's (log mode refuses nothing).
+   1. *Find it.* The keep adds a reference in the page's Downloads (`dl27.js`: `dlCDir()`, `d[n2]=dlMkRef(...)`, `fsSave()`);
+      the account's home on the disk is read again every 15 s (`home56.js`, `HD_TOP` has Downloads). Three ways it can end
+      empty, each tried in a browser test with a disk account (`cfold164_t.js`'s stand-in): the re-read replacing Downloads
+      with a listing that misses the bind's files (the store's own bind; `rudolfd-home.inc` notes that Downloads "stays as in
+      1.5.5 until stage 4"); the reference's name (as Oracle named it) against the disk's (upper case); and `C:\USERS\<name>`
+      not leading to the home (#1355's case: its System health line did not appear this time, so not that one now).
+   2. *Fix it* where it is, so that a kept download is in Downloads at once and after each re-read, and a link to it
+      (`file:///C:/USERS/...`) opens it in Oracle.
+   3. *Say it if it happens again:* when Downloads on the disk has files the page's Downloads does not, once in System health
+      (the counts, which re-read), so a third time is found from the log.
+   **Who:** Claude (accounts and their files). **Owner's checklist:** download a picture in Oracle: it is in Downloads and opens.
+10. **A phone over Bluetooth (the owner, 2026-12-19: "Bluetooth doesn't connect", a REDMAGIC 9 Pro).** Over the link (000825,
+   read-only): the adapter is up and the phone paired; bluetoothd: `a2dp-source profile connect failed ... Protocol not
+   available`. Rudolf OS offers only to send its sound out (bluealsa `-p a2dp-source`, and the headset roles); a phone also
+   sends its sound out, so there is nothing to connect. Headphones and speakers are not affected.
+   1. bluealsa also takes the receiving role (`-p a2dp-sink`, when this bluealsa has it, as `hfp-ag` is checked now), with the
+      phone's sound played through PulseAudio as a source of its own (Settings › Sound lists it), and the media keys
+      (AVRCP) as before.
+   2. Settings › Bluetooth says what a phone is for once paired (its sound here, files both ways: Part 20, item 7's Bluetooth
+      files), and a connection that finds nothing in common says so ("this device and Rudolf OS have no way of connecting in
+      common: ...") instead of only failing.
+   3. Test: the bluetooth script's profile line (a host test of the flags with and without `a2dp-sink` in bluealsa's help);
+      the page's wording in `settings144_t.js`.
+   **Who:** a free agent can build it from this; Claude reviews the bluealsa line. **Owner's checklist:** connect the phone, play
+   music on it, hear it from the laptop.
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
