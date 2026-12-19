@@ -2748,6 +2748,66 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    the beta channel decides). Promotion copies the same release to stable, so the same system changes from "b" to none once
    the computer has the stable list (its next update check). The native desktop takes the same text from the catalogue.
    **Status (2026-12-17): built** (branch `betalabel164`; iso/qt/shell2/betalabel164_t.js 9/9).
+6. **The Start button's Command Prompt on Native (Claude; the owner, 2026-12-18: "Write the fix for the command prompt").**
+   `tbbeh_t.js` step 9 (in the Personalize and menus checks) was red on main from before Part 22: Native's row opened app
+   `prompt` in a window of its own, where Chromium's `prompt()` (`termCmd`) opens a Command Prompt tab in the Terminal, in the
+   open one if there is one. Now rudolf-native.c `prompt_open()` does the same (the open Terminal of this workspace gets
+   `termCmd()` and comes to the front; else a new one, `#app=terminal&cmd=1`). Only the start button's row: Chromium's desktop
+   "Open Command Prompt" is `launch('prompt')`, which keeps the `prompt` app, and Native's stays so. **Status (2026-12-19):
+   built**, PR #1352 (branch `nat164-cmdprompt`; tbbeh_t.js 22/22 with two new steps, flybeh_t.js 23/23).
+7. **"Oracle on Native and Standard" red: the diagnosis and the fix (Claude's plan; the owner, 2026-12-18: "make the plan for
+   the 'Oracle same' diagnosis/fix").** The check (`.github/workflows/oracle-same-check.yml`, `iso/qt/native/same_oracle_t.sh`
+   then `same_oracle.py`) has been red on every run since **2026-12-06** (not 12-12, as the handoff had it): its last green run
+   was 2026-12-05 18:58 (branch `p34reveal163`), and the first red ones came with **Part 31 of 1.6.3, "Oracle's own Chromium
+   shows one bar"** (dacc869e: the shell's window unframed, `window-management` granted). A first repair the same day (Native's
+   cut of Chromium's window from 28 px to 4, `oracle_client`) cleared the sizes ("title 888x10", the page 24 px taller) but not
+   the check.
+
+   **What is known (2026-12-19, main 61716935, run here with Playwright's Chromium: 27/33; GitHub's both jobs 26/33).**
+   - Six cases fail the same way: `home`, `site`, `download`, `dark`, `light`, `accent`, each on `title` (30–39 % differ) and
+     `win` (15–19 %). Every part has the same size on both engines (title 34, tabs 28, toolbar 38, bookmarks 33, page 888×461,
+     status 21), and every part on Native is **11 px higher**: Native's frame is at **y = −11**, its top 11 px off the screen
+     (`nat-home.json`: title `[44,-10,888,34]`, win `[43,-11,890,631]`; Standard's `[44,1,…]`, `[43,0,…]`). Native's title bar
+     shows 23 px of its 34, the rest of each picture is the next part's top, and the bottom 11 px of the screen under the window
+     is the wallpaper. Standard's window is put at Native's frame's place by the test, but the page never lets a window above
+     the desktop's top, so it sits at y = 0.
+   - Native's own first placing (`client_new`, where `oracle_client` is called) keeps a new window at the desktop's top or below
+     (`if (c->y < ay) c->y = ay`). So the frame is moved **after** it is placed: most likely by Chromium's own ConfigureRequest
+     (an unframed window with `window-management` may move and size itself: its saved bounds, `moveTo`), taken without the same
+     limit. 11 px fits a request for the page's top at y = 19 less the frame's 34 less the 4 px cut, but that is to be measured,
+     not assumed.
+   - On Native, Oracle's tab strip also shows **Chromium's own thin ─ □ ✕** at its right end (the shell's or Chromium's own
+     buttons for an unframed window), which Standard's picture does not have. Whether this is a second difference or part of
+     the same one is the second thing to find.
+   - `linkmenu` (Oracle's menu on a link, `ctx` 6.37 %) fails on GitHub's runner and passes here: a third, separate one.
+
+   **The plan.**
+   1. *Where the −11 comes from (Claude: hard diagnosis).* Run `same_oracle_t.sh` with `SO60_ONLY=nat SO60_LOOKSONLY=1`
+      and Native's `RUDOLF_NATIVE_DEBUG`-style logging of every ConfigureRequest and every `place()` of an Oracle client (its
+      `x y w h` asked for, the frame's after): which request moves it, from which of Chromium's calls (the shell's
+      `moveTo/resizeTo`, Chromium restoring its last bounds, `window-management`'s placement). Then the same on 2026-12-05's
+      main (91ab50da) to confirm the move is new with Part 31.
+   2. *The fix, in Native only.* A ConfigureRequest from Oracle's Chromium is taken as the page's `win()` takes a move: the
+      frame kept on the desktop (`c->y >= ay`, and inside the screen sideways), as `client_new` already does for the first
+      placing; the request's position translated through the cut (`it`, `il`) once, not twice. If the request is Chromium
+      putting back bounds it saved while it still drew its own 28 px strip, the shell is not changed (Chromium mode's desktop is
+      the baseline and stays as it is); Native maps the request instead.
+   3. *The ─ □ ✕ in the tab strip.* Find whose they are (the shell's `.otabs` when `display-mode` is unframed, or Chromium's
+      Window Controls Overlay). They must not show inside Native's frame, which has Rudolf's own: hidden by Native's side (the
+      shell told it is framed by Native, as `oneapp59.js` tells the page; or the overlay turned off for Native's Oracle by
+      rudolf-launch), never by changing Chromium mode's Oracle.
+   4. *`linkmenu` on GitHub's runner only.* With the pictures from the check's artifact (the owner can download them, or a run
+      with `actions/upload-artifact` that this session can reach): a font or timing difference of the runner's, or the menu's
+      place on a window that is 11 px too high (then it goes with 1–2).
+   5. *Tests.* `same_oracle_t.sh` gains a check that Native's frame is inside the desktop after the window opens and after
+      Chromium's first resize (a line of its own, so a placing fault never again reads only as "title 35 % differ"). No limit is
+      loosened and no reference is re-taken from Native: Chromium is the baseline (the owner, 2026-12-01). The check is green
+      again on both jobs (Playwright's Chromium and the newest beta's) before the PR is merged; `onebar163_t.js` still 9/9.
+   6. *Who.* Steps 1 and 2 are Claude's (Native's window manager and Oracle's confinement-adjacent launch: hard diagnosis);
+      3 to 5, once the cause is known, can go to a free agent as a follow-up PR if the owner prefers. Nothing here needs the
+      owner's computers; the owner's checklist gets one line: on Native, Oracle's window opens below the top of the screen with
+      its whole title bar, and no second set of window buttons in its tab strip.
+   **Status (2026-12-19): planned**; nothing built yet.
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
