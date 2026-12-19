@@ -49,6 +49,21 @@ static void take(RuiJ *s)
 }
 static void say(const char *t, int ok) { g_free(SAY); SAY = g_strdup(t); SAY_OK = ok; set_note("btmsg %s", t); }
 
+/* ---- what a failed request says (the page's btErrText): a connect with nothing in common says so (1.6.4 Part 21 item 10) */
+static int bt_no_common(const char *e)
+{
+	char *l = g_ascii_strdown(e ? e : "", -1); int hit = 0;
+	static const char *const W[] = { "protocol not available", "not available", "not supported", "not implemented", "no suitable", NULL };
+	for (int i = 0; W[i]; i++) if (strstr(l, W[i])) { hit = 1; break; }
+	g_free(l); return hit;
+}
+static void bt_error(const char *what, const char *nm, const char *err, char *out, size_t n)
+{
+	if (!*err) err = "it did not work";
+	if (!strcmp(what, "connect") && bt_no_common(err)) snprintf(out, n, "%s %s", rui_tr("This device and Rudolf OS have no way of connecting in common."), err);
+	else snprintf(out, n, "%s: %s. Make sure it is on, near the computer, and (to pair) in pairing mode.", nm, err);
+}
+
 /* ---- the kind of a device (BT_KIND) and its name (btName) */
 static void kind(RuiJ *d, const char **ic, const char **k)
 {
@@ -56,8 +71,8 @@ static void kind(RuiJ *d, const char **ic, const char **k)
 	if (strstr(i, "input-gaming")) { *ic = "🎮"; *k = "controller"; }
 	else if (strstr(i, "input-keyboard")) { *ic = "⌨️"; *k = "keyboard"; }
 	else if (strstr(i, "input-mouse") || strstr(i, "input-tablet")) { *ic = "🖱️"; *k = "mouse"; }
-	else if (strstr(i, "audio-head") || strstr(i, "audio-card") || strstr(i, "audio-speaker") || rui_jbool(d, "audio")) { *ic = "🎧"; *k = "headphones or speaker"; }
 	else if (strstr(i, "phone")) { *ic = "📱"; *k = "phone"; }
+	else if (strstr(i, "audio-head") || strstr(i, "audio-card") || strstr(i, "audio-speaker") || rui_jbool(d, "audio")) { *ic = "🎧"; *k = "headphones or speaker"; }
 	else if (strstr(i, "computer")) { *ic = "💻"; *k = "computer"; }
 	else { *ic = "🔵"; *k = "device"; }
 }
@@ -74,7 +89,7 @@ static gboolean act_done(gpointer p)
 {
 	Act *a = p; BUSY = 0;
 	if (a->code == 200) say(a->ok, 1);
-	else { char b[600]; snprintf(b, sizeof b, "%s: %s. Make sure it is on, near the computer, and (to pair) in pairing mode.", a->nm, *a->err ? a->err : "it did not work"); say(b, 0); }
+	else { char b[600]; bt_error(a->what, a->nm, a->err, b, sizeof b); say(b, 0); }
 	/* (as the page: its draw() asks for the status again) */
 	{ RuiJ *s = bt_get(); rui_jfree(BT); BT = s; g_free(BTJ); BTJ = jtext(s); }
 	redraw(); g_free(a); return G_SOURCE_REMOVE;
@@ -110,10 +125,10 @@ static void on_btn(GtkButton *b, gpointer p)
 }
 
 /* ---- a device's row (the page's .acr, made a flex row: its icon 20px, its name in bold and what it is under it, its buttons) */
-typedef struct { GtkWidget *area, *b[2]; int nb; char *ic, *nm, *sub; } Row;
+typedef struct { GtkWidget *area, *b[2]; int nb; char *ic, *nm, *sub, *l1, *l2; } Row;
 static double row_lay(void *d, double x, double y, double w)
 {
-	Row *r = d; double bh = r->nb ? p_nat_h(r->b[0]) : 0, ch = 30, h = MAX(MAX(ch, 24), bh) + 8 + 1, bx = x + w;
+	Row *r = d; double bh = r->nb ? p_nat_h(r->b[0]) : 0, ch = 30 + (r->l1 ? 18 : 0) + (r->l2 ? 18 : 0), h = MAX(MAX(ch, 24), bh) + 8 + 1, bx = x + w;
 	for (int i = r->nb; i-- > 0;) { double bw = p_nat_w(r->b[i]); bx -= bw; p_place(r->b[i], bx, y + 4 + (h - 9 - bh) / 2, 0, 0); bx -= 8; }
 	p_place(r->area, x, y, w, h); return h;
 }
@@ -121,14 +136,17 @@ static gboolean row_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	Row *r = d; double z = s_z(), W = gtk_widget_get_allocated_width(w) / z, H = gtk_widget_get_allocated_height(w) / z, in = H - 9;
 	s_col(cr, "fg", 1); s_text(cr, r->ic, 0, 4 + (in - 24) / 2 + .5, 20, 400, 0, 24);
-	double ty = 4 + (in - 30) / 2; s_text(cr, r->nm, 33, ty, 13, 700, W - 33, s_lh(13, 700));
+	double bh = 30 + (r->l1 ? 18 : 0) + (r->l2 ? 18 : 0), ty = 4 + (in - bh) / 2; s_text(cr, r->nm, 33, ty, 13, 700, W - 33, s_lh(13, 700));
 	s_col(cr, "grey", 1); s_text(cr, r->sub, 33, ty + 17, 10.8333, 400, W - 33, s_lh(10.8333, 400));
+	if (r->l1) s_text(cr, r->l1, 33, ty + 34, 10.8333, 400, W - 33, s_lh(10.8333, 400));
+	if (r->l2) s_text(cr, r->l2, 33, ty + 52, 10.8333, 400, W - 33, s_lh(10.8333, 400));
 	cairo_save(cr); cairo_scale(cr, z, z); s_col(cr, "acr", 1); cairo_rectangle(cr, 0, H - 1, W, 1); cairo_fill(cr); cairo_restore(cr); return TRUE;
 }
-static void row_free(gpointer p) { Row *r = p; g_free(r->ic); g_free(r->nm); g_free(r->sub); g_free(r); }
+static void row_free(gpointer p) { Row *r = p; g_free(r->ic); g_free(r->nm); g_free(r->sub); g_free(r->l1); g_free(r->l2); g_free(r); }
 static void dev_row(RuiJ *d, int paired, int n)
 {
 	Row *r = g_new0(Row, 1); const char *ic, *k; kind(d, &ic, &k); r->ic = g_strdup(ic); r->nm = bt_name(d);
+	if (!strcmp(k, "phone") && rui_jbool(d, "paired")) { r->l1 = g_strdup(rui_tr("Play this phone's sound on this computer")); r->l2 = g_strdup(rui_tr("Send and receive files")); }
 	GString *s = g_string_new(rui_tr(k)); int con = rui_jbool(d, "connected");
 	if (con || rui_jbool(d, "paired")) g_string_append_printf(s, " · %s", rui_tr(con ? "connected" : "not connected"));
 	if (rui_jtype(rui_jprop(d, "battery")) == 2) g_string_append_printf(s, " · %s %g%%", rui_tr("battery"), rui_jnum(d, "battery", 0));

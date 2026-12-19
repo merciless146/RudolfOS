@@ -13,6 +13,7 @@ on:
   workflow_dispatch:
   push:
     paths: ['iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/hotkey',
+      'iso/sys/root/usr/lib/rudolf/bluetooth', 'iso/qt/host/btphone164_t.sh',
       'iso/qt/host/sound164_t.sh', 'iso/qt/host/sound164_q.py', 'iso/qt/host/soundplug_t.sh', '.github/workflows/sound-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -33,6 +34,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           sudo sh iso/qt/host/sound59_t.sh
+          sh iso/qt/host/btphone164_t.sh
           sudo sh iso/qt/host/codec58_t.sh
           sh iso/qt/host/hotkey_t.sh
           sh iso/qt/host/micuse59_t.sh

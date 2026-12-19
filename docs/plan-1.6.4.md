@@ -2937,6 +2937,8 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
       the page's wording in `settings144_t.js`.
    **Who:** a free agent can build it from this; Claude reviews the bluealsa line. **Owner's checklist:** connect the phone, play
    music on it, hear it from the laptop.
+   **Status (2026-12-19): built** (branch `bt164-phone`; `btphone164_t.sh` 12/12, `settings144_t.js` 40/40,
+   `bt51_t.js` 18/18, `sound59_t.sh` 29/29; native `settings_bt.c` builds with warnings as errors).
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop

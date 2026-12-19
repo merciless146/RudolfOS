@@ -10,7 +10,8 @@ on:
   pull_request:
     paths: ['desktop/personalize64.js', 'desktop/settings25.js', 'desktop/settings31.js', 'desktop/setsearch59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'desktop/saver31.js', 'desktop/lock58.js',
       'desktop/titlebar59.js', 'desktop/tbbtn59.js', 'desktop/accent56.js', 'desktop/devices26.js', 'desktop/osd31.js', 'desktop/sndrs60.js', 'iso/qt/shell2/personalize64_t.js', '.github/workflows/personalize164-check.yml',
-      'desktop/shell25.js', 'desktop/apps25b.js', 'desktop/oneapp59.js', 'iso/qt/shell2/pslinks64_t.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/tbbeh_t.js', 'iso/qt/native/flybeh_t.js']
+      'desktop/shell25.js', 'desktop/apps25b.js', 'desktop/oneapp59.js', 'iso/qt/shell2/pslinks64_t.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/tbbeh_t.js', 'iso/qt/native/flybeh_t.js',
+      'desktop/bt51.js', 'iso/qt/shell2/settings144_t.js']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
