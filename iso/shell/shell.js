@@ -93,6 +93,11 @@ document.addEventListener('mousemove', e => {
 document.addEventListener('mousedown', e => { if (captured) { e.preventDefault(); toDesk({rudolfShell: 'mb', b: e.button, down: true}) } });
 document.addEventListener('mouseup', e => { if (captured) toDesk({rudolfShell: 'mb', b: e.button, down: false}) });
 document.addEventListener('wheel', e => { if (captured) toDesk({rudolfShell: 'mw', dy: e.deltaY}) }, {passive: true});
+/* (1.6.4, the owner's report of 2026-12-19: in Flashpoint on the Chromium desktop, aiming with the right button stopped the
+   movement keys until Esc) A right-click while the pointer is captured for the desktop's game is the game's, as a tab's is below:
+   Chromium's own menu is never let open there, where out of sight under the captured pointer it would take the keyboard (the
+   arrows and letters) until Esc closed it. */
+document.addEventListener('contextmenu', e => { if (captured) e.preventDefault() });
 
 /* ===== a website's pointer capture in Oracle's tabs (1.6.4; the owner, 2026-12-11: GeForce NOW in Oracle on Native: its cursor moved
    only on a click; MDN's pointer lock demo: no capture at all). A page in a Controlled Frame cannot capture the pointer itself (the

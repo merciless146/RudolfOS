@@ -24,6 +24,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A game's right-click on the Chromium desktop stays the game's.** While the shell holds the pointer for a desktop game,
+  Chromium's own right-click menu is no longer let open, out of sight under the captured pointer, where it would take the
+  keyboard until Esc (the owner's report of 2026-12-19: aiming in Flashpoint stopped the movement keys), as it already wasn't
+  for a page in Oracle's tabs.
 - **Cloud storage in File Explorer: WebDAV folders and Nextcloud (Part 20, item 8).** File Explorer's sidebar has Cloud: the
   account's clouds by name, and Add a cloud…. A Nextcloud is added by its server's address: its sign-in page opens in Oracle,
   where you sign in and grant access, and Nextcloud gives this computer a password of its own (yours is never given to Rudolf
