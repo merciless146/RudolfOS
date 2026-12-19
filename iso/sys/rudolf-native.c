@@ -379,7 +379,7 @@ static GdkPixbuf *screen_copy(int x, int y, int w, int h)
 
 /* ------------------------------------------------------------------ the wallpaper */
 static cairo_surface_t *DESKC; static int DESKD;   /* (the desktop as drawn, and whether to draw it again) */
-static GtkWidget *DESK, *DESKAREA, *BAR, *BARAREA, *MENU, *SIGN, *DLBAN, *DLASK, *PWR, *RMBAR, *RMASK, *BTQW, *USBQW;   /* (RMBAR, RMASK, BTQW: remote access and Bluetooth, below; USBQW: a new keyboard's question, 1.6.4) */
+static GtkWidget *DESK, *DESKAREA, *BAR, *BARAREA, *MENU, *SIGN, *DLBAN, *DLASK, *PWR, *RMBAR, *RMASK, *BTQW, *USBQW, *BFQW;   /* (RMBAR, RMASK, BTQW: remote access and Bluetooth, below; USBQW: a new keyboard's question, 1.6.4) */
 /* (the tray's pop-ups: item 3, below) */
 static void fl_open(int kind); static void cal_events_load(JV *v); static void nt_load(JV *v);
 enum { FL_NONE, FL_CAL, FL_VOL, FL_QS, FL_NC, FL_NET, FL_BRI };   /* (the tray's pop-ups: the calendar, the volume, quick settings, the notifications' centre, the network; 1.6.0: the brightness, osd31.js briPop) */
@@ -1025,6 +1025,7 @@ static void wm_restack(void)
 	if (MENU && gtk_widget_get_visible(MENU)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(MENU)));
 	if (BTQW && gtk_widget_get_visible(BTQW)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(BTQW)));   /* (Bluetooth's question: above the windows, under the lock screen) */
 	if (USBQW && gtk_widget_get_visible(USBQW)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(USBQW)));   /* (a new keyboard's question: the same, 1.6.4) */
+	if (BFQW && gtk_widget_get_visible(BFQW)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(BFQW)));   /* (a file offered by Bluetooth: the same, 1.6.4 Part 20) */
 	if (SIGN && gtk_widget_get_visible(SIGN)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(SIGN)));
 	mon_restack(2);
 	if (PWR && gtk_widget_get_visible(PWR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(PWR)));
@@ -8010,9 +8011,11 @@ static void osd_bright(void)
 }
 static gint64 BRI_EV_T;   /* (the last brightness the keys reported: the backlight's own change is not shown twice) */
 static void usbq_event(const char *j);   /* (1.6.4 Part 13: below, with the new keyboard's question) */
+static int BFQ_WANT;   /* (1.6.4 Part 20, item 7: below, with the question about a file offered by Bluetooth) */
 static int ev_shell(const char *l)
 {
 	if (!strncmp(l, "usb {", 5)) usbq_event(l + 4);   /* (and the pages hear it too, as before) */
+	if (!strncmp(l, "btfile {", 8)) BFQ_WANT = 1;   /* (1.6.4 Part 20, item 7: a file offered by Bluetooth, asked by the shell; the pages hear it too) */
 	if (!strncmp(l, "power ", 6) && g_ascii_isdigit(l[6])) { if (!(PWR && gtk_widget_get_visible(PWR))) power_dialog(); return 1; }
 	if (!strcmp(l, "power shutdown")) { ev_all("power shutdown\n"); return 1; }
 	if (!strncmp(l, "osd volume ", 11)) { const char *v = l + 11; if (!strcmp(v, "none")) VOL = -1; else if (!strcmp(v, "muted")) MUTED = 1; else { VOL = atoi(v); MUTED = 0; } bar_redraw(); osd_volume(); return 1; }
@@ -9381,6 +9384,95 @@ static gboolean tick_usbq(gpointer d)
 	return G_SOURCE_CONTINUE;
 }
 
+/* ------------------------------------------------------------------ a file offered by Bluetooth (1.6.4, docs/plan-1.6.4.md Part 20, item 7's page)
+   rudolfd asks about each file a paired device sends (GET bt/files: a transfer "in" whose state is "asking"; 45 s, then it is no). The page
+   asks it in a box at the bottom right (btfiles64.js btfAsk), as Bluetooth's pairing question; on the native desktop the shell asks it, in
+   the same place and the same box, above every window and under the lock screen, without taking the keyboard's focus, and its app
+   windows never do: "Accept “NAME” (SIZE) from DEVICE?", Don't accept / Accept (POST bt/files/answer?id=&ok=0|1). It looks at bt/files
+   when rudolfd's btfile event comes (which the pages hear too: their transfers' window and notifications), after a sign-in or an unlock,
+   and every 3 s while the box is up (one answered elsewhere, or run out of time, takes its question with it). An answer rudolfd refuses
+   (409: too late; 423: locked) is said in the box, which an OK closes. The oldest question first; names as text, never markup. */
+static GtkWidget *BFQT, *BFQS, *BFQB; static char BFQ_ID[12], BFQ_SAID[200]; static int BFQ_UP, BFQ_N;
+static int bfq_id_ok(const char *s) { if (!s || strlen(s) != 8) return 0; for (; *s; s++) if (!g_ascii_isdigit(*s) && !(*s >= 'a' && *s <= 'f')) return 0; return 1; }
+static void bfq_hide(void) { if (BFQW) gtk_widget_hide(BFQW); BFQ_ID[0] = 0; BFQ_SAID[0] = 0; }
+static void bfq_btn(const char *label, const char *w, int pri);
+static void bfq_fit(void)
+{
+	int mw, w, mh, h; gtk_widget_get_preferred_width(BFQW, &mw, &w); gtk_widget_get_preferred_height_for_width(BFQW, w, &mh, &h);   /* (its wrapped lines' height at its width) */
+	gtk_window_resize(GTK_WINDOW(BFQW), w, h); gtk_window_move(GTK_WINDOW(BFQW), SW - w - (int)lround(16 * Z), SH - h - (int)lround(64 * Z));
+}
+static void bfq_answer(GtkButton *b, gpointer d)
+{
+	(void)b; const char *w = d;
+	if (!strcmp(w, "ok")) { bfq_hide(); BFQ_WANT = 1; state_write(); return; }   /* (what rudolfd said, read: closed) */
+	if (!bfq_id_ok(BFQ_ID)) { bfq_hide(); return; }
+	gtk_container_foreach(GTK_CONTAINER(BFQB), (GtkCallback)gtk_widget_set_sensitive, GINT_TO_POINTER(FALSE));
+	char q[96]; if (!strcmp(w, "yes")) snprintf(q, sizeof q, "/api/bt/files/answer?id=%s&ok=1", BFQ_ID); else snprintf(q, sizeof q, "/api/bt/files/answer?id=%s&ok=0", BFQ_ID);   /* (each request written out: winapi.py lists them) */
+	GByteArray *o = NULL; int c = http("POST", q, NULL, 0, &o);
+	if (c != 200) { JV *v = o ? jparse((char *)o->data) : NULL; char m[200] = ""; jstr(v, "error", m, sizeof m); jfree(v);
+		if (!m[0]) snprintf(m, sizeof m, "%s", c ? "it did not work" : "Rudolf OS\xe2\x80\x99s system service did not answer. Try again");
+		m[0] = g_ascii_toupper(m[0]); size_t n = strlen(m); if (n && !strchr(".!?", m[n - 1]) && n < sizeof m - 1) { m[n] = '.'; m[n + 1] = 0; }
+		snprintf(BFQ_SAID, sizeof BFQ_SAID, "%s", m); gtk_label_set_text(GTK_LABEL(BFQT), m); gtk_widget_hide(BFQS);
+		gtk_container_foreach(GTK_CONTAINER(BFQB), (GtkCallback)gtk_widget_destroy, NULL); bfq_btn("OK", "ok", 0); gtk_widget_show_all(BFQB); bfq_fit(); }
+	else { bfq_hide(); BFQ_WANT = 1; }
+	if (o) g_byte_array_free(o, TRUE);
+	state_write();
+}
+static void bfq_btn(const char *label, const char *w, int pri)
+{
+	GtkWidget *x = gtk_button_new_with_label(label); if (pri) gtk_style_context_add_class(gtk_widget_get_style_context(x), "rn-go");
+	gtk_widget_set_can_focus(x, FALSE);   /* (answered with the pointer: a key typed elsewhere never answers it) */
+	g_signal_connect(x, "clicked", G_CALLBACK(bfq_answer), (gpointer)w); gtk_box_pack_start(GTK_BOX(BFQB), x, FALSE, FALSE, 0);
+}
+static void bfq_place(GtkWidget *w, GdkRectangle *al, gpointer d)
+{
+	(void)al; (void)d; int ww, wh, x, y; gtk_window_get_size(GTK_WINDOW(w), &ww, &wh); gtk_window_get_position(GTK_WINDOW(w), &x, &y);
+	int nx = SW - ww - (int)lround(16 * Z), ny = SH - wh - (int)lround(64 * Z); if (x != nx || y != ny) { gtk_window_move(GTK_WINDOW(w), nx, ny); state_write(); }
+}
+static void bfq_show(const char *id, const char *name, double size, const char *dev)
+{
+	if (!BFQW) {
+		BFQW = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_title(GTK_WINDOW(BFQW), "A file by Bluetooth"); gtk_window_set_decorated(GTK_WINDOW(BFQW), FALSE);
+		gtk_window_set_keep_above(GTK_WINDOW(BFQW), TRUE); gtk_window_set_skip_taskbar_hint(GTK_WINDOW(BFQW), TRUE); gtk_window_set_focus_on_map(GTK_WINDOW(BFQW), FALSE);
+		gtk_window_set_type_hint(GTK_WINDOW(BFQW), GDK_WINDOW_TYPE_HINT_NOTIFICATION); gtk_style_context_add_class(gtk_widget_get_style_context(BFQW), "rn-bq");
+		GtkWidget *b = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6), *h = gtk_label_new("\xf0\x9f\x93\xa5 A file by Bluetooth"); gtk_container_add(GTK_CONTAINER(BFQW), b);
+		gtk_widget_set_margin_top(b, (int)lround(14 * Z)); gtk_widget_set_margin_bottom(b, (int)lround(14 * Z)); gtk_widget_set_margin_start(b, (int)lround(16 * Z)); gtk_widget_set_margin_end(b, (int)lround(16 * Z));
+		gtk_widget_set_size_request(b, (int)lround(340 * Z), -1);   /* (the page's .btf64q: 340 px of text at most, its padding round it, as Bluetooth's) */
+		gtk_style_context_add_class(gtk_widget_get_style_context(h), "rn-h3"); gtk_label_set_xalign(GTK_LABEL(h), 0); gtk_box_pack_start(GTK_BOX(b), h, FALSE, FALSE, 0);
+		BFQT = gtk_label_new(""); gtk_label_set_line_wrap(GTK_LABEL(BFQT), TRUE); gtk_label_set_max_width_chars(GTK_LABEL(BFQT), 38); gtk_label_set_xalign(GTK_LABEL(BFQT), 0); gtk_box_pack_start(GTK_BOX(b), BFQT, FALSE, FALSE, 0);
+		BFQS = gtk_label_new("It goes to Downloads. Choose Accept only if you are expecting it."); gtk_style_context_add_class(gtk_widget_get_style_context(BFQS), "rn-mut");
+		gtk_label_set_line_wrap(GTK_LABEL(BFQS), TRUE); gtk_label_set_max_width_chars(GTK_LABEL(BFQS), 44); gtk_label_set_xalign(GTK_LABEL(BFQS), 0); gtk_box_pack_start(GTK_BOX(b), BFQS, FALSE, FALSE, 4);
+		BFQB = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8); gtk_widget_set_halign(BFQB, GTK_ALIGN_END); gtk_box_pack_start(GTK_BOX(b), BFQB, FALSE, FALSE, 0);
+		g_signal_connect(BFQW, "delete-event", G_CALLBACK(gtk_true), NULL); g_signal_connect(BFQW, "size-allocate", G_CALLBACK(bfq_place), NULL);
+	}
+	gtk_container_foreach(GTK_CONTAINER(BFQB), (GtkCallback)gtk_widget_destroy, NULL); bfq_btn("Don\xe2\x80\x99t accept", "no", 0); bfq_btn("Accept", "yes", 1);
+	char sz[40], tx[600]; if (size >= 0) { GString *f = g_string_new(NULL); double v = size;   /* (as the page's fmtB) */
+		if (v < 1024) g_string_printf(f, "%.0f B", v); else if (v < 1048576) g_string_printf(f, "%.1f KB", v / 1024); else if (v < 1073741824) g_string_printf(f, "%.2f MB", v / 1048576); else g_string_printf(f, "%.1f GB", v / 1073741824);
+		snprintf(sz, sizeof sz, "%s", f->str); g_string_free(f, TRUE); } else snprintf(sz, sizeof sz, "size not said");
+	snprintf(tx, sizeof tx, "Accept \xe2\x80\x9c%.200s\xe2\x80\x9d (%s) from %.150s?", name[0] ? name : "a file", sz, dev[0] ? dev : "the device"); gtk_label_set_text(GTK_LABEL(BFQT), tx);   /* (text, never markup) */
+	snprintf(BFQ_ID, sizeof BFQ_ID, "%s", id); BFQ_SAID[0] = 0;
+	gtk_widget_show_all(BFQW); bfq_fit(); wm_restack();
+}
+static void bfq_check(void)
+{
+	if (BFQ_SAID[0]) return;   /* (what rudolfd said stays until OK) */
+	JV *v = jget("/api/bt/files"); JV *ts = jprop(v, "transfers"), *x = NULL;
+	for (int i = 0; ts && ts->t == 4 && i < ts->len; i++) { JV *t = jat(ts, i); char d[8] = "", st[16] = "", id[12] = ""; jstr(t, "dir", d, sizeof d); jstr(t, "state", st, sizeof st); jstr(t, "id", id, sizeof id);
+		if (!strcmp(d, "in") && !strcmp(st, "asking") && bfq_id_ok(id)) x = t; }   /* (the newest first: the last one asking is the oldest) */
+	if (x && !jbool(v, "locked")) { char id[12] = "", nm[256] = "", dv[200] = ""; jstr(x, "id", id, sizeof id); jstr(x, "name", nm, sizeof nm); jstr(x, "device", dv, sizeof dv); if (!dv[0]) jstr(x, "mac", dv, sizeof dv);
+		if (strcmp(id, BFQ_ID) || !BFQW || !gtk_widget_get_visible(BFQW)) bfq_show(id, nm, jnum(x, "size", -1), dv); }
+	else if (v && BFQ_ID[0]) bfq_hide();   /* (rudolfd not answering: the box kept as it is) */
+	jfree(v); state_write();
+}
+static gboolean tick_bfq(gpointer d)
+{
+	(void)d; int up = USER_ID[0] && !LOCKED;
+	if (!up) { BFQ_UP = 0; if (BFQ_ID[0] || BFQ_SAID[0]) { bfq_hide(); state_write(); } return G_SOURCE_CONTINUE; }   /* (asked once signed in, as the page's box under its sign-in screen) */
+	if (!BFQ_UP) { BFQ_UP = 1; BFQ_WANT = 1; }   /* (signed in, or unlocked: a question waiting is asked now) */
+	if (BFQ_WANT || (BFQ_ID[0] && ++BFQ_N % 3 == 0)) { BFQ_WANT = 0; bfq_check(); }
+	return G_SOURCE_CONTINUE;
+}
+
 /* ------------------------------------------------------------------ User Settings' Apply, handed over (1.6.3; Part 3, PR 8's known difference)
    The native Settings' User Settings checks its form as the page does, but the change itself (a new password, a new account, a role, an
    account removed) needs the page's own cryptography and stores. Until now its Apply opened the page's own User Settings, where it
@@ -10147,8 +10239,13 @@ static void state_write(void)
 			gtk_widget_translate_coordinates(bt, USBQW, al.width / 2, al.height / 2, &bx, &by); g_string_append_printf(s, "usbaskbtn %s %d %d\n", i ? "allow" : "deny", wx + bx, wy + by); }
 		g_list_free(k); }   /* (the buttons' middles on the screen, for the tests' clicks) */
 	g_string_append_printf(s, "usbask %s\nusbin %s\n", USBQW && gtk_widget_get_visible(USBQW) && USBQ_DEV[0] ? USBQ_DEV : "-", USBIN_LAST[0] ? USBIN_LAST : "-");   /* (a new keyboard's question; the line after an unlock: 1.6.4) */
-	{ GtkWidget *const B[3] = { RMBAR, BTQW, USBQW }; static const char *const BN[3] = { "rmbarbox", "btaskbox", "usbaskbox" };   /* (their places on the screen, for the tests' clicks) */
-	  for (int i = 0; i < 3; i++) if (B[i] && gtk_widget_get_visible(B[i])) { int x, y, w, h; gtk_window_get_position(GTK_WINDOW(B[i]), &x, &y); gtk_window_get_size(GTK_WINDOW(B[i]), &w, &h); g_string_append_printf(s, "%s %d %d %d %d\n", BN[i], x, y, w, h); } }
+	if (BFQW && gtk_widget_get_visible(BFQW) && BFQB) { int wx, wy; gtk_window_get_position(GTK_WINDOW(BFQW), &wx, &wy); GList *k = gtk_container_get_children(GTK_CONTAINER(BFQB));
+		for (GList *e = k; e; e = e->next) { GtkWidget *bt = e->data; GtkAllocation al; gtk_widget_get_allocation(bt, &al); int bx = 0, by = 0; const char *lb = gtk_button_get_label(GTK_BUTTON(bt));
+			gtk_widget_translate_coordinates(bt, BFQW, al.width / 2, al.height / 2, &bx, &by); g_string_append_printf(s, "bfaskbtn %s %d %d\n", !strcmp(lb, "Accept") ? "yes" : !strcmp(lb, "OK") ? "ok" : "no", wx + bx, wy + by); }
+		g_list_free(k); }   /* (1.6.4 Part 20, item 7: the buttons' middles on the screen, for the tests' clicks) */
+	g_string_append_printf(s, "bfask %s\nbfasktext %s\n", BFQW && gtk_widget_get_visible(BFQW) && (BFQ_ID[0] || BFQ_SAID[0]) ? (BFQ_SAID[0] ? "said" : BFQ_ID) : "-", BFQW && gtk_widget_get_visible(BFQW) && BFQT ? gtk_label_get_text(GTK_LABEL(BFQT)) : "-");
+	{ GtkWidget *const B[4] = { RMBAR, BTQW, USBQW, BFQW }; static const char *const BN[4] = { "rmbarbox", "btaskbox", "usbaskbox", "bfaskbox" };   /* (their places on the screen, for the tests' clicks) */
+	  for (int i = 0; i < 4; i++) if (B[i] && gtk_widget_get_visible(B[i])) { int x, y, w, h; gtk_window_get_position(GTK_WINDOW(B[i]), &x, &y); gtk_window_get_size(GTK_WINDOW(B[i]), &w, &h); g_string_append_printf(s, "%s %d %d %d %d\n", BN[i], x, y, w, h); } }
 	char tmp[600]; snprintf(tmp, sizeof tmp, "%s.tmp", STATEF); g_file_set_contents(tmp, s->str, s->len, NULL); rename(tmp, STATEF); g_string_free(s, TRUE);
 }
 
@@ -10418,6 +10515,7 @@ int main(int argc, char **argv)
 	tick_remote(NULL); g_timeout_add_seconds(2, tick_remote, NULL);   /* (as rmPoll: every 2 s while on; every 4 s while off) */
 	g_timeout_add_seconds(2, tick_btask, NULL);   /* (as the page's btAsk: every 2 s) */
 	http("POST", "/api/usb/hold/asker?on=1", NULL, 0, NULL); g_timeout_add_seconds(1, tick_usbq, NULL);   /* (1.6.4 Part 13: a new keyboard asked about) */
+	g_timeout_add_seconds(1, tick_bfq, NULL);   /* (1.6.4 Part 20, item 7: a file offered by Bluetooth asked about) */
 	tick_cell(NULL); g_timeout_add_seconds(5, tick_cell, NULL);   /* (1.6.0 Part 3: the cellular notices, as the page: every 5 s) */
 	/* (1.6.0) rudolfd's events: the native desktop is the one that hears them (the power key, the keys' indicator, Ctrl+Alt+Del);
 	   the brightness's button and the backlight watched (the firmware's own changes shown as the keys' are) */

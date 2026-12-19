@@ -2607,6 +2607,23 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    **Found, not changed (for the owner):** the system bus (`dbus-system.conf`) has no `<allow user>` rule, so only root may connect to
    it at all: the desktop's user, whom its comment names, cannot (the headphones' bluealsa inside PulseAudio, run as rudolf, may be the
    one affected: to be checked on the owner's headphones).
+   **The page built (2026-12-18, track W, branch `fx164-page7-bt`, `desktop/btfiles64.js`; the shell's question in `rudolf-native.c`,
+   bfq_*):** File Explorer's right-click menu has "Send to Bluetooth device…" (a flat item: the page's menus have no submenus) for files
+   of C:\ (sent from where the home has them on the disk, written there first; what is not on the disk said) and of a drive; folders left
+   out and said; a window of the paired devices that take files (none: "Pair a phone in Settings › Bluetooth"), Send (POST bt/files/send,
+   the paths a line), then the transfers' window ("Bluetooth transfers": this sign-in's, each with its state and progress, read about
+   once a second while one is under way and the window is open; Stop; Accept and Don't accept; Open and Show in folder; why nothing is
+   received). A file offered: "Accept “NAME” (SIZE) from DEVICE?" at the bottom right, by the page on Chromium and Lite, by the native
+   shell on Native (above every window, under the lock screen, focus not taken; GET bt/files at the btfile event, a sign-in, an unlock,
+   every 3 s while up); 409 and 423 said in rudolfd's words. A file received is checked as a download is (size limit, file-type rules
+   with the administrator's approval when set to ask, the antivirus on its first and last 4 MB through fs/read): what fails is deleted
+   (fs/delete) and said. Notifications for sent, received and failed, from the page that heard the event (a BroadcastChannel tells the
+   others). Settings › Bluetooth: "Receive files from paired devices" (bt/files/receive; Guest: nothing offered) and "Files sent and
+   received…". Never polled otherwise; nothing kept in the page's storage; no administrator prompt. Tests `btfiles164_t.js` in Chromium
+   39/39 (an administrator, a standard account, Guest's view, rudolfd's event through events/wait, the web edition), the same steps on Lite
+   (`btfiles164_ci.py` 20/20) and Native (21/21, the transfers' window drawn as Chromium draws it: 0.05 %), the shell's question
+   (`bfask164_t.sh` 15/15), against a stand-in (`fixtures/btfiles_rd.py`) whose words are checked against rudolfd-btfiles.inc. Not run
+   with a real phone.
 8. **Cloud storage (Claude: the request and the sign-ins; the pages Freebuff's).** WebDAV and Nextcloud first, built in (no new
    program); then Google Drive, OneDrive and Dropbox through rclone, a package of the Library downloaded only when an account
    adds such a cloud (signed, as every package). Mounted as the account's user, signed in through Oracle, the sign-ins in the

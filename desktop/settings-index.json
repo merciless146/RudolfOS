@@ -75,6 +75,8 @@
 [["Mobile network","",1]],"bt":
 [["Bluetooth",""],
 ["On",""],
+["Receive files",""],
+["Receive files from paired devices",""],
 ["My devices","",1],
 ["Other devices","",1]],"web":
 [["Real browser tabs","",1],

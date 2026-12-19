@@ -18,8 +18,10 @@ FSPERM = FsPerm()
 from fswatch_rd import FsWatch
 from trash_rd import Trash
 from phone_rd import Phones
+from btfiles_rd import BtFiles
 PHONES = Phones()   # (1.6.4 Part 20, item 6, DIR/phone: phones and cameras by USB, answered as rudolfd-phone.inc does)
 TRASH = Trash()   # (1.6.4 Part 20, item 5, DIR/trash: the Trash of the home and of every drive, answered as rudolfd-trash.inc does)
+BTFILES = BtFiles(os.path.join(D, 'dh'))   # (1.6.4 Part 20, item 7, DIR/btfiles: files by Bluetooth, answered as rudolfd-btfiles.inc does)
 FSWATCH = FsWatch(os.path.join(D, 'dh'))   # (1.6.4 Part 20, item 4, DIR/fswatch: live updates, answered as rudolfd-fswatch.inc does)
 FPT = {}   # (fp/verify's one-time answers given, DIR/fpok)
 FRESH = {}   # (1.6.4 Part 12: the one-time permissions given: grant -> the request it is for)
@@ -163,6 +165,16 @@ class H(http.server.BaseHTTPRequestHandler):
                 with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])
                 return self.j({'ok': True})
             c, o = PHONES.test(m, b) if w == 'test/phone' else PHONES.handle(m, w, q, b); return self.j(o, c)
+        if rd('btfiles') is not None and (w in ('bt/files', 'test/btfiles') or w.startswith('bt/files/') or w == 'bt' and rd('tm') is None or w in ('fs/read', 'fs/delete') and (__import__('urllib.parse').parse.parse_qs(q).get('path') or [''])[0].startswith('/persist/accounts/') or w in ('fs/list', 'fs/tree') and (__import__('urllib.parse').parse.parse_qs(q).get('path') or [''])[0].startswith('/media/btstick')):   # (1.6.4 Part 20, item 7, DIR/btfiles: fixtures/btfiles_rd.py)
+            if w == 'test/btfiles' and m == 'POST' and json.loads(b or b'{}').get('event'):
+                with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])
+                return self.j({'ok': True})
+            c, o = BTFILES.test(m, b) if w == 'test/btfiles' else BTFILES.handle(m, w, q, b)
+            if c == 'raw':   # (fs/read, as rudolfd's: the bytes, a Range answered with 206)
+                rg = self.headers.get('Range') or ''; import re as _re; mm = _re.match(r'bytes=(\d+)-(\d*)$', rg)
+                if mm: a0 = int(mm.group(1)); a1 = int(mm.group(2)) if mm.group(2) else len(o) - 1; return self.send(206, o[a0:a1 + 1], 'application/octet-stream')
+                return self.send(200, o, 'application/octet-stream')
+            return self.j(o, c)
         if rd('trash') is not None and (w in ('fs/trash', 'fs/trash-list', 'fs/trash-restore', 'fs/trash-empty', 'test/trash') or w == 'disks' and TRASH.S['labels'] or w in ('fs/list', 'fs/tree', 'fs/delete') and TRASH.top_of((__import__('urllib.parse').parse.parse_qs(q).get('path') or [''])[0])):   # (1.6.4 Part 20, item 5, DIR/trash: fixtures/trash_rd.py)
             c, o = TRASH.test(m, b) if w == 'test/trash' else TRASH.handle(m, w, q, b); return self.j(o, c)
         if w in ('fs/watch', 'test/fswatch', 'fs/list') and rd('fswatch') is not None:   # (1.6.4 Part 20, item 4, DIR/fswatch: the stream, the test's changes, a drive's folders: fixtures/fswatch_rd.py)
