@@ -122,6 +122,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("[...SW.body.querySelectorAll('.btm .acr')].find(r=>/REDMAGIC/.test(r.textContent)).querySelector('button').click()"); await wait(900);
   const btm = await q("SW.body.querySelector('.btmsg').textContent");
   ok('...a connection with nothing in common says so, with rudolfd\'s reason', /This device and Rudolf OS have no way of connecting in common\./.test(btm) && /Protocol not available/.test(btm), btm);
+  // 27d (1.6.4 review of #1360): only for a connect, and only for what means nothing in common (as Native's settings_bt.c)
+  const e1 = await q("btErrText({name:'REDMAGIC 9 Pro'},'Bluetooth is not available','connect')"), e2 = await q("btErrText({name:'REDMAGIC 9 Pro'},'Protocol not available','pair')"), e3 = await q("btErrText({name:'REDMAGIC 9 Pro'},'br-connection-profile-unavailable: profile not supported','connect')");
+  ok('27d. ...not for "Bluetooth is not available" nor for a pairing; a profile not supported on a connect does say it', /^REDMAGIC 9 Pro: Bluetooth is not available\. Make sure/.test(e1) && /^REDMAGIC 9 Pro: Protocol not available\. Make sure/.test(e2) && /^This device and Rudolf OS have no way of connecting in common\./.test(e3), [e1, e2, e3]);
   // search
   const sr = async w => q(`startSearch(${JSON.stringify(w)}).filter(r=>r.g=='Settings').map(r=>r.t)`);
   ok('Settings search finds the moved controls on their new pages (the mouse\'s in Personalize: 1.6.4 Part 22)', await q("startSearch('double-click').some(r=>r.g=='Personalize'&&/^Pointer and touch/.test(r.t))&&!startSearch('double-click').some(r=>r.g=='Settings')") && (await sr('language')).some(x => /^System/.test(x)) && (await sr('web search')).some(x => /^Oracle/.test(x)) && (await sr('desktop page')).some(x => /About/.test(x)), [await sr('double-click'), await sr('language'), await sr('web search')]);

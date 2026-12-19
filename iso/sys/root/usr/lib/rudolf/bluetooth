@@ -218,19 +218,28 @@ phone_sync() {
 phone_apply() {
 	# (one at a time: audio and the watcher may look together; a stale lock expires after 5 s)
 	i=0; while ! mkdir $R/bt-phones.lock 2>/dev/null; do i=$((i+1)); [ $i -gt 50 ] && break; sleep 0.1; done
-	if [ -S $ASOCK ]; then phone_sync; else
+	# (1.6.4 review of #1360: bluealsa-aplay, started while there was no PulseAudio, would keep the phone's capture PCM
+	#  open once PulseAudio is up, so its source failed or the sound played twice: it goes first)
+	if [ -S $ASOCK ]; then aplay_stop; phone_sync; else
 		RDY=0; for M in $PHONES; do phone_ready "$M" && RDY=1; done
 		[ $RDY = 1 ] && aplay_start || aplay_stop
 	fi
+	phone_seen > $R/bt-phones.last 2>/dev/null
 	rmdir $R/bt-phones.lock 2>/dev/null
 	return 0
 }
+# what one look found: PulseAudio up or not, the phones, their sound's PCMs (1.6.4 review of #1360: the watcher acts only
+# when this changes, so a phone connected for hours costs one bluetoothctl look every 5 s, not a su and pactl every 2 s)
+phone_seen() { echo "$([ -S $ASOCK ] && echo pulse)|$PHONES|$(echo "$PCMS" | grep -o 'bluealsa:DEV=[0-9A-F:]*,PROFILE=a2dp' | sort | tr '\n' ' ')"; }
 phone_once() {
-	PHONES=$(phones_of); probe_pcms; phone_apply; [ -n "$PHONES" ]
+	PHONES=$(phones_of); probe_pcms
+	[ "$(phone_seen)" = "$(cat $R/bt-phones.last 2>/dev/null)" ] || phone_apply
+	[ -n "$PHONES" ]
 }
 phones() {
 	echo $$ > $PHONEPID
-	while phone_once; do sleep ${RUDOLF_BT_PHONEPOLL:-2}; done
+	while phone_once; do sleep ${RUDOLF_BT_PHONEPOLL:-5}; done
+	rm -f $R/bt-phones.last
 	rm -f $PHONEPID
 }
 phone_watch() {
@@ -317,7 +326,7 @@ boot)
 	[ -n "$(adapter)" ] || exit 0
 	start;;
 start) start;;
-stop) : > /run/rudolf/bluetooth-stop; rm -f $R/bt-up; T=5 bc power off >/dev/null; for p in bluetoothd bluealsa bluealsad bluealsa-aplay; do kill $(pidof $p) 2>/dev/null; done; aplay_stop; kill $(cat $R/btagent.loop 2>/dev/null) $(cat $R/btagent.pid 2>/dev/null) $(cat $PHONEPID 2>/dev/null) 2>/dev/null; rm -f /run/rudolf/bluetoothd.loop /run/rudolf/bluealsa.loop $R/btagent.loop $R/btagent.pid $PHONEPID $ASK; exit 0;;
+stop) : > /run/rudolf/bluetooth-stop; rm -f $R/bt-up; T=5 bc power off >/dev/null; for p in bluetoothd bluealsa bluealsad bluealsa-aplay; do kill $(pidof $p) 2>/dev/null; done; aplay_stop; kill $(cat $R/btagent.loop 2>/dev/null) $(cat $R/btagent.pid 2>/dev/null) $(cat $PHONEPID 2>/dev/null) 2>/dev/null; rm -f /run/rudolf/bluetoothd.loop /run/rudolf/bluealsa.loop $R/btagent.loop $R/btagent.pid $PHONEPID $R/bt-phones.last $ASK; exit 0;;
 on) rm -f $OFF; up bluetoothd || start; T=5 bc power on;;
 off) mkdir -p /persist/etc 2>/dev/null; : > $OFF; T=5 bc power off;;
 status) status;;

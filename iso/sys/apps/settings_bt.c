@@ -53,8 +53,10 @@ static void say(const char *t, int ok) { g_free(SAY); SAY = g_strdup(t); SAY_OK 
 static int bt_no_common(const char *e)
 {
 	char *l = g_ascii_strdown(e ? e : "", -1); int hit = 0;
-	static const char *const W[] = { "protocol not available", "not available", "not supported", "not implemented", "no suitable", NULL };
+	/* (1.6.4 review of #1360: as the page's btNoCommon, never a bare "not available", which "Bluetooth is not available" has) */
+	static const char *const W[] = { "protocol not available", "no suitable", NULL };
 	for (int i = 0; W[i]; i++) if (strstr(l, W[i])) { hit = 1; break; }
+	{ const char *p = strstr(l, "profile "); if (p && strstr(p, "not supported")) hit = 1; }
 	g_free(l); return hit;
 }
 static void bt_error(const char *what, const char *nm, const char *err, char *out, size_t n)

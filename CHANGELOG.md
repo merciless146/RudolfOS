@@ -24,6 +24,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A phone's sound over Bluetooth: fixes from Claude's review.** If the phone connected before sign-in, its fallback
+  player kept running once PulseAudio started, so the sound could fail or play twice; it now stops first. The phone's
+  watcher acts only when something changes, every 5 s, instead of running su and pactl every 2 s while a phone is
+  connected. "No way of connecting in common" now shows only for a connect that really has nothing in common, on both
+  the page and Native.
 - **A phone over Bluetooth (Part 21, item 10).** bluealsa takes the receiving role too (`-p a2dp-sink`) when it has it,
   so a phone can send its sound: it plays through PulseAudio as a source of its own (`bt_phone_MAC`, listed under
   Settings › Sound's microphones) and to the computer's output; without PulseAudio, `bluealsa-aplay` plays it to the
