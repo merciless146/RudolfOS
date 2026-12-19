@@ -24,6 +24,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **rudolf-launchd: the accounts' programs can be started outside rudolfd's filters (Part 11, item 5, first step).** A small
+  program (`iso/sys/rudolf-launchd.c`) that rudolf-rootd starts before rudolfd and before anything is confined, reached only by
+  rudolfd's end of a socket pair (no socket in the file system, no port). It starts a program as an account's own Linux user
+  (read by itself from /etc/passwd and /etc/group: `acctUID`, 1000 or more, never root's group), with no shell, and refuses
+  uid 0, any other user, a relative path, and LD_PRELOAD, LD_LIBRARY_PATH or LD_AUDIT; rudolfd gets the program's pid and
+  pidfd and later its exit status, and can end an account's programs at sign-out. Its programs have none of Rudolf OS's
+  system-call filters (`Seccomp: 0`), so Proton's wineserver and Steam's web helper may make the calls the filters refuse
+  root's processes; the filters' lists are unchanged. rudolfd's places that start an account's programs move to it in the
+  next step; until then nothing starts through it, and confinement stays in "log". Host test `launchd164_t.sh` (30 checks,
+  in the Confinement check).
 - **No more minutes of white screen when an update brings a new desktop shell.** On the owner's ThinkPad the first start
   after an update showed white for about 100 s: Chromium could not read the shell it had just been given, and the desktop
   waited 90 s before giving up and leaving the shell off until the next update. Now that is seen within about 10 s: the

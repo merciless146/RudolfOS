@@ -140,6 +140,9 @@ gcc -O2 $HARD -o usr/bin/rudolf-remote "$SYS/rudolf-remote.c" -lssl -lcrypto -lX
 gcc -O2 $HARD -o usr/bin/rudolfd "$SYS/rudolfd.c" -Wl,-Bstatic -lz -Wl,-Bdynamic
 # 1.6.1 (docs/plan-1.6.1.md Part 11): rudolf-rootd and the root helpers it runs for rudolfd (root's only: 0700)
 gcc -O2 $HARD -o usr/bin/rudolf-rootd "$SYS/rudolf-rootd.c"
+# 1.6.4 (docs/plan-1.6.4.md Part 11, item 5): rudolf-launchd, which rudolf-rootd starts before rudolfd: the accounts' programs
+# started outside rudolfd's filters (root's only: 0700; mklayers.sh makes the layer with -all-root)
+mkdir -p usr/lib/rudolf && gcc -O2 $HARD -o usr/lib/rudolf/rudolf-launchd "$SYS/rudolf-launchd.c" && chmod 700 usr/lib/rudolf/rudolf-launchd
 mkdir -p usr/lib/rudolf/root && chmod 755 usr/lib/rudolf/root
 for h in drives updates accounts power network devices procs logs screen sound vpn; do gcc -O2 $HARD -o usr/lib/rudolf/root/$h "$SYS/rudolf-$h.c" -Wl,-Bstatic -lz -Wl,-Bdynamic && chmod 700 usr/lib/rudolf/root/$h; done   # (root's: mklayers.sh makes the layer with -all-root; zlib for the ones built from rudolfd.c)
 # (1.6.1 drives part 2: the accounts' folders and sessions, rudolfd's own functions run by the drives helper only)

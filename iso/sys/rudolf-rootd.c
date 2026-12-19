@@ -12,7 +12,11 @@
  * runs /usr/lib/rudolf/root/NAME with those arguments (never through a shell), with nothing of rudolfd's
  * environment, and answers with its exit status. Unknown helpers and malformed requests are refused (254) and said
  * in the health log (Security). rudolf-rootd ends, with rudolfd's exit status, when rudolfd and every process of it
- * that holds its end have ended.
+ * that holds its end have ended (and rudolf-launchd with them).
+ * 1.6.4 (docs/plan-1.6.4.md Part 11, item 5): before rudolfd, and before anything is confined, it starts rudolf-launchd
+ * (RL_PATH, when it is there) with one end of a socket pair of its own, and gives rudolfd the other (RUDOLF_LAUNCHD_FD):
+ * the accounts' programs are started there, outside rudolfd's and the helpers' filters (rudolf-launchd.c). Without it
+ * rudolfd starts them itself, as before, and says so.
  *
  * Why not a socket in the file system checked by SO_PEERCRED and /proc/PID/exe: once rudolfd runs as uid 1000
  * (Part 11's last step), any program of that user could start its own copy of /usr/bin/rudolfd with LD_PRELOAD, or
@@ -26,6 +30,7 @@
  */
 #define _GNU_SOURCE
 #include "rudolf-root.h"
+#include "rudolf-launchd.h"   /* (1.6.4 Part 11, item 5: RL_PATH) */
 #include "rudolf-confine.h"
 #include <errno.h>
 #include <poll.h>
@@ -153,14 +158,32 @@ int main(int argc, char **argv)
 	signal(SIGPIPE, SIG_IGN);
 	confine_m = cf_mode_read(RUDOLFD_CONFINE, rr_env("RR_TEST_CONFINE_FILE", "/persist/etc/rudolf-confine"));   /* (1.6.1 Part 20) */
 	int sv[2]; if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) { perror("rudolf-rootd: socketpair"); return 1; }
+	/* 1.6.4 (Part 11, item 5): rudolf-launchd, from this process (which no filter of Rudolf OS's is on: only each helper's own
+	   process gets one, helper_confine), with nothing of this process's environment; rudolfd gets the other end */
+	int lv[2] = { -1, -1 }; const char *lpath = rr_env("RR_TEST_LAUNCHD", RL_PATH);
+	if (!access(lpath, X_OK)) {
+		if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, lv)) { perror("rudolf-rootd: rudolf-launchd's socketpair"); lv[0] = lv[1] = -1; }
+		else {
+			pid_t lp = fork();
+			if (lp == 0) {
+				int f = fcntl(lv[1], F_DUPFD, 3); if (f < 0) _exit(127);
+				char v[16]; snprintf(v, sizeof v, "%d", f);
+				char *la[] = { (char *)lpath, v, prog_exe, NULL }, *le[] = { RR_PATH, NULL };
+				execve(lpath, la, le); perror("rudolf-rootd: rudolf-launchd"); _exit(127);
+			}
+			close(lv[1]); lv[1] = -1;
+			if (lp < 0) { perror("rudolf-rootd: fork rudolf-launchd"); close(lv[0]); lv[0] = -1; }
+		}
+	}
 	prog_pid = fork();
 	if (prog_pid < 0) { perror("rudolf-rootd: fork"); return 1; }
 	if (prog_pid == 0) {
 		int f = fcntl(sv[1], F_DUPFD, 3); close(sv[0]); close(sv[1]);
 		char v[16]; snprintf(v, sizeof v, "%d", f); setenv("RUDOLF_ROOTD_FD", v, 1);
+		if (lv[0] >= 0) { int g = fcntl(lv[0], F_DUPFD, 3); close(lv[0]); if (g >= 0) { snprintf(v, sizeof v, "%d", g); setenv("RUDOLF_LAUNCHD_FD", v, 1); } }
 		execv(argv[1], argv + 1); perror("rudolf-rootd: exec"); _exit(127);
 	}
-	close(sv[1]);
+	close(sv[1]); if (lv[0] >= 0) close(lv[0]);
 	struct sigaction sa = { .sa_handler = pass_on }; sigemptyset(&sa.sa_mask);
 	sigaction(SIGTERM, &sa, NULL); sigaction(SIGINT, &sa, NULL); sigaction(SIGHUP, &sa, NULL);
 	int prog_st = -1;
