@@ -30,6 +30,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Settings › Oracle: "Try real tabs again" (Chromium and Native).** When Oracle's real tabs failed to start, Rudolf OS
+  remembers that for that version of them and leaves them off until an update brings a new one; on the owner's ThinkPad every
+  beta since had the same one, so they stayed off. Now Settings says so and offers "Try real tabs again": the next start of the
+  desktop tries them once more (with the repair that installs them again if Chromium cannot read them), and if they fail again
+  the desktop starts without them at once. Turning the real tabs on does the same. Host test `shellloop164_t.sh` (22 checks).
 - **No more restart loop at the sign-in screen when the desktop shell failed before (Chromium desktop).** On the owner's ThinkPad
   (beta r2026121921) "Real browser tabs are ready" came over the sign-in again and again: the shell that had failed that morning
   came unchanged with the update, so the desktop rightly kept it off, but rudolfd told the page it had not failed, and the page

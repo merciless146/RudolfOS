@@ -5,7 +5,9 @@
 # the shell, the browser started again without it, and the page asked again.
 #   - rudolfd's "failed" (shell_failed_now, compiled from rudolfd.c) agrees with the session's own refusal (shell_usable's
 #     failure checks, from the session) in every case;
-#   - the page's move to the shell (shellOffer, from shell26.js) restarts the browser by itself at most once in 10 minutes.
+#   - the page's move to the shell (shellOffer, from shell26.js) restarts the browser by itself at most once in 10 minutes;
+#   - turning the real tabs on (the root helper's "screen shell on", rudolf-screen.c, built with -DRR_TEST) gives a shell that failed
+#     before one more try, which the session then takes (the owner, 2026-12-19: "Try real tabs again" in Settings, both engines).
 # No root needed; gcc and node.   sh shellloop164_t.sh
 HERE=$(cd "$(dirname "$0")" && pwd); ISO=$HERE/../..; SESSION=$ISO/sys/root/usr/lib/rudolf/session; RD=$ISO/sys/rudolfd.c
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; P=0; F=0
@@ -66,4 +68,19 @@ ok '10. the page moves to the shell once (the first start)' $([ "$(echo $o | cut
 ok '11. ...back on the desktop page 30 s later: no second restart (the loop)' $([ "$(echo $o | cut -d' ' -f2)" = 1 ]; echo $?) "$o"
 ok '12. ...10 minutes on it may try once more' $([ "$(echo $o | cut -d' ' -f3)" = 2 ]; echo $?) "$o"
 ok '13. ...and never while rudolfd says the shell failed' $([ "$(echo $o | cut -d' ' -f4)" = 2 ]; echo $?) "$o"
+# ---- "Try real tabs again": the root helper's screen shell on
+gcc -O2 -w -DRR_TEST -DRR_TEST_CONF="\"$W/rr.conf\"" -I$ISO/sys -o $W/screen $ISO/sys/rudolf-screen.c 2>$W/cc2
+ok '14. the root helper (rudolf-screen.c) builds for the test' $([ -x $W/screen ]; echo $?) "$(head -c 400 $W/cc2)"
+mkdir -p $W/etcx; on() { RR_TEST_RUN=$W/run RR_TEST_ETC=$W/etcx RR_TEST_PERSIST=$W/persist RR_TEST_IWA=$W/www/iwa RR_TEST_HEALTH=$W/health.log $W/screen shell "$1" </dev/null >/dev/null 2>&1; }
+fresh() { rm -f $W/persist/etc/rudolf-shell.retry $W/run/shell-failed; echo "$1" > $W/www/iwa/shell.sha; echo "$2" > $W/persist/etc/rudolf-shell.failed; }
+touch $W/run/persistent; fresh bx bx
+ok '15. the ThinkPad'"'"'s case: the session refuses the shell before' $([ "$(refused)" = 1 ]; echo $?)
+on on; ok '16. turning the real tabs on earns this bundle one more try (rudolf-shell.retry), and the setting is on' $([ "$(cat $W/persist/etc/rudolf-shell.retry 2>/dev/null)" = bx ] && grep -qx on $W/etcx/rudolf-shell; echo $?)
+ok '17. ...which the session takes at the desktop'"'"'s next start (shell_retry_ok), and rudolfd no longer says failed' $([ "$(refused)" = 0 ] && [ "$($W/t)" = 0 ]; echo $?)
+fresh bx bw; on on; ok '18. a failure remembered for another bundle: nothing written (that bundle is tried anyway)' $([ ! -e $W/persist/etc/rudolf-shell.retry ]; echo $?)
+fresh bx bx; on off; ok '19. turning them off: no retry' $([ ! -e $W/persist/etc/rudolf-shell.retry ]; echo $?)
+rm -f $W/run/persistent; fresh bx bx; on on; ok '20. running live (not installed): nothing written in /persist' $([ ! -e $W/persist/etc/rudolf-shell.retry ]; echo $?)
+touch $W/run/persistent; fresh 'b x;rm' 'b x;rm'; on on; ok '21. a shell.sha that is not one word: nothing written' $([ ! -e $W/persist/etc/rudolf-shell.retry ]; echo $?)
+ok '22. Settings offers "Try real tabs again" on both engines when the real tabs failed (signin26.js, settings_web.c)' \
+  $(grep -q "sishtry" "$ISO/../desktop/signin26.js" && grep -q "st.failed && st.on && !st.active" "$ISO/../desktop/signin26.js" && grep -q '"Try real tabs again"' "$ISO/sys/apps/settings_web.c"; echo $?)
 echo "$P passed, $F failed"; [ $F = 0 ]

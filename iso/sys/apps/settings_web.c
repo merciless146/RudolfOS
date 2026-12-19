@@ -79,7 +79,7 @@ static const char *shell_text(void)
 	if (SAVED_SHELL) return "Saved: this takes effect when the desktop starts again.";
 	RuiJ *s = SH; if (!s) return "Checking…"; if (!*set_jstr(s, "id", "")) return "Checking…";
 	RuiJ *on = rui_jprop(s, "on"); if (on && rui_jtype(on) == 1 && !rui_jval(on)) return "Off: websites in Oracle are shown the 1.1 way, and sites that need a sign-in open in the browser window.";
-	if (rui_jbool(s, "active")) return "On: Oracle opens websites as real tabs."; if (rui_jbool(s, "failed")) return "The real tabs did not start, so the desktop runs without them until Rudolf OS starts again.";
+	if (rui_jbool(s, "active")) return "On: Oracle opens websites as real tabs."; if (rui_jbool(s, "failed")) return "The real tabs did not start, so the desktop runs without them. Try them again below (if they fail again, the desktop starts without them at once).";
 	if (!rui_jbool(s, "installed")) return "Being installed in the background…"; if (!rui_jbool(s, "ready")) return "Getting your files ready for the move…"; return "Ready: starts with the desktop next time.";
 }
 static void on_shell(int on, void *d)
@@ -90,6 +90,14 @@ static void on_shell(int on, void *d)
 }
 static gboolean switch_now(gpointer d) { (void)d; char *out = NULL; rui_http("POST", "/api/shell/switch", NULL, 0, &out, NULL); g_free(out); set_note("POST /api/shell/switch"); return G_SOURCE_REMOVE; }
 static void on_restart(GtkButton *b, gpointer d) { (void)b; (void)d; g_timeout_add(500, switch_now, NULL); }
+/* 1.6.4 (signin26.js's "Try real tabs again"): turning the real tabs on gives a shell that failed before one more try
+   (rudolf-screen.c shell_retry); then "Restart the desktop now" */
+static void on_try(GtkButton *bt, gpointer d)
+{
+	(void)d; char *out = NULL; int c = rui_http("POST", "/api/shell?on=1", NULL, 0, &out, NULL); set_note("POST /api/shell?on=1 %d", c); g_free(out);
+	if (c == 200) { gtk_widget_set_visible(GTK_WIDGET(bt), FALSE); p_text_set(SHMW, rui_tr("Saved: the real tabs are tried once more when the desktop starts again.")); SAVED_SHELL = 1; }
+	else p_text_set(SHMW, rui_tr("rudolfd did not answer")); set_state_soon();
+}
 
 /* ---- the built-in list (<details>, not a .sp25 one: no border; its summary 400; the list a .msg of line-height 1.6) */
 static char *builtin_text(void)
@@ -337,7 +345,9 @@ void page_web(void)
 	p_h4("Real browser tabs");
 	{ Cell *c = p_r2("Oracle's tabs"); RuiJ *on = rui_jprop(SH, "on"); GtkWidget *ck = c_check(c, "Open websites as real browser tabs (signing in works inside Oracle)", SH ? (on && rui_jtype(on) == 1 && rui_jval(on)) : 1, on_shell, NULL); p_label_named("sishell", ck);
 		SHMW = c_msg(c, shell_text(), 0); p_label_named("sishm", SHMW);
-		const char *L[1] = { "Restart the desktop now" }; GCallback C[1] = { G_CALLBACK(on_restart) }; c_buttons(c, L, 1, C, NULL); }
+		const char *L[1] = { "Restart the desktop now" }; GCallback C[1] = { G_CALLBACK(on_restart) }; c_buttons(c, L, 1, C, NULL);
+		if (SH && rui_jbool(SH, "failed") && !rui_jbool(SH, "active") && !(on && rui_jtype(on) == 1 && !rui_jval(on))) {
+			const char *L2[1] = { "Try real tabs again" }; GCallback C2[1] = { G_CALLBACK(on_try) }; c_buttons(c, L2, 1, C2, NULL); } }
 	/* (signin26.js: on a desktop whose page has real tabs (rtOn(): the desktop in rudolfd's shell, which says so as "active"), the page's
 	   note and the settings for when they are off under <details> "Without real tabs", closed until opened) */
 	int rt = rui_jbool(SH, "active");

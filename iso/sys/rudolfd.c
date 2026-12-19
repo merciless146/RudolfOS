@@ -1795,6 +1795,15 @@ static int shell_failed_now(void)
 	free(sha); free(f); free(rt);
 	return failed;
 }
+/* (the same file the session's shell_retry_mark writes: this bundle's sha, for one more try) */
+static void shell_retry_earn(void)
+{
+	char *sha = slurp(WWW "/iwa/shell.sha", NULL); if (!sha) return;
+	sha[strcspn(sha, "\n")] = 0;
+	if (*sha) { mkdir(PERSIST "/etc", 0755); FILE *f = fopen(PERSIST "/etc/rudolf-shell.retry.t", "w");
+		if (f) { fprintf(f, "%s\n", sha); fclose(f); rename(PERSIST "/etc/rudolf-shell.retry.t", PERSIST "/etc/rudolf-shell.retry"); } }
+	free(sha);
+}
 static void api_shell(struct req *r, const char *what, int post)
 {
 	char *id = slurp(WWW "/iwa/id", NULL); if (id) id[strcspn(id, "\n")] = 0;
@@ -1818,8 +1827,13 @@ static void api_shell(struct req *r, const char *what, int post)
 		const char *av[] = { "screen", "shell", !strcmp(on, "0") ? "off" : "on", NULL };   /* (1.6.1 Part 11: rudolfd-rootscreen.inc) */
 		if (root_ui_run(av, 0, NULL) == -2) {
 		write_str("/etc/rudolf-shell", v);
-		if (!live) { mkdir(PERSIST "/etc", 0755); write_str(PERSIST "/etc/rudolf-shell", v); }
+		if (!live) { mkdir(PERSIST "/etc", 0755); write_str(PERSIST "/etc/rudolf-shell", v); if (!strcmp(on, "1") && shell_failed_now()) shell_retry_earn(); }
 		}
+		/* 1.6.4 (the owner, 2026-12-19: Oracle stayed without its real tabs on the ThinkPad, the shell remembered as failed with
+		   this bundle and every beta since carrying the same one): turning the real tabs on is also the person's way to try a
+		   shell that failed before once more, at the desktop's next start (the session's shell_retry_ok; a failure again is
+		   remembered again and the desktop page used at once). The root helper does it (rudolf-screen.c, screen shell on);
+		   rudolfd itself only where it does the helper's work (shell_retry_earn) */
 		if (!strcmp(on, "1")) unlink(RUN "/shell-failed");
 		reply_ok(r->fd, "saved"); return;
 	}

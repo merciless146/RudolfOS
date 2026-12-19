@@ -5,7 +5,8 @@
  *
  *   screen mode soft|games|full     the graphics path (/etc/rudolf-display; on an installed Rudolf OS also
  *                                   /persist/etc/rudolf-display), used from the next start
- *   screen shell on|off             the desktop's shell (/etc/rudolf-shell, and /persist/etc on an installed one)
+ *   screen shell on|off             the desktop's shell (/etc/rudolf-shell, and /persist/etc on an installed one); on also
+ *                                   earns a shell that failed before one more try (/persist/etc/rudolf-shell.retry)
  *   screen ctl status|keep|revert   /usr/lib/rudolf/screenctl ACTION (Settings › Display)
  *   screen ctl set RES FPS          /usr/lib/rudolf/screenctl set RES FPS (letters, digits and - _ . :, at most 12 and 4)
  *   screen keyboard LAYOUT [VARIANT]  setxkbmap -layout LAYOUT [-variant VARIANT] on display :0 (at most 16 and 24)
@@ -27,6 +28,7 @@
 #define RUNDIR  rr_env("RR_TEST_RUN", "/run/rudolf")
 #define ETC     rr_env("RR_TEST_ETC", "/etc")
 #define PERSIST rr_env("RR_TEST_PERSIST", "/persist")
+#define IWA     rr_env("RR_TEST_IWA", "/usr/share/rudolf/www/iwa")
 #ifdef RR_TEST
 #define CMD_DIRS rr_env("RR_TEST_BIN", "/nonexistent")
 #else
@@ -71,6 +73,27 @@ static int setting(const char *name, const char *v)
 	if (!access(pf, F_OK)) { char d[PATH_MAX]; snprintf(d, sizeof d, "%s/etc", PERSIST); mkdir(d, 0755); if (write_file(d, name, v)) {} }
 	return 0;
 }
+/* a small file's first line (at most 63 bytes), "" when there is none */
+static void first_line(const char *p, char *out, size_t on)
+{
+	out[0] = 0; int f = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW); if (f < 0) return;
+	ssize_t n = read(f, out, on - 1); close(f); if (n < 0) n = 0; out[n] = 0; out[strcspn(out, "\n")] = 0;
+}
+/* 1.6.4 (the owner, 2026-12-19: Oracle stayed without its real tabs on the ThinkPad, the shell remembered as failed with this
+   bundle, and every beta since carried the same one): turning the real tabs on gives a shell that failed before one more try at
+   the desktop's next start, as a repair does (the session's shell_retry_mark and shell_retry_ok: this bundle's sha in
+   rudolf-shell.retry). A failure then is remembered again and the desktop page used at once. Only on an installed Rudolf OS,
+   and only when the failure remembered is this very bundle's. */
+static void shell_retry(void)
+{
+	char pf[PATH_MAX], fa[PATH_MAX], sh[PATH_MAX], d[PATH_MAX], f[64], s[64];
+	snprintf(pf, sizeof pf, "%s/persistent", RUNDIR); if (access(pf, F_OK)) return;
+	snprintf(fa, sizeof fa, "%s/etc/rudolf-shell.failed", PERSIST); snprintf(sh, sizeof sh, "%s/shell.sha", IWA);
+	first_line(fa, f, sizeof f); first_line(sh, s, sizeof s);
+	if (!*s || strcmp(f, s) || !safe_word(s, 63)) return;
+	char v[72]; snprintf(v, sizeof v, "%s\n", s); snprintf(d, sizeof d, "%s/etc", PERSIST);
+	if (write_file(d, "rudolf-shell.retry", v)) {}
+}
 
 int main(int argc, char **argv)
 {
@@ -88,6 +111,7 @@ int main(int argc, char **argv)
 	}
 	if (!strcmp(op, "shell")) {
 		if (n != 1 || (strcmp(a[0], "on") && strcmp(a[0], "off"))) return refuse("a shell setting that is not on or off", n ? a[0] : "");
+		if (!strcmp(a[0], "on")) shell_retry();
 		return setting("rudolf-shell", strcmp(a[0], "on") ? "off\n" : "on\n");
 	}
 	if (!strcmp(op, "ctl")) {
