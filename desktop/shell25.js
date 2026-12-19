@@ -233,7 +233,16 @@ window.__sessionSave=()=>{if(!USER)return;const list=[...new Set(wins.filter(o=>
 window.__sessionRestore=()=>{pinDraw();try{NC=ld(NCK(),[]);ncUnread=0;ncBadge()}catch(e){}if(S.restore===false)return;const list=ld(sessK(),[]);if(!list.length)return;list.forEach((k,i)=>setTimeout(()=>{if(APPS[k]&&!wins.some(o=>o.app==k))launch(k)},150*i));notify('Welcome back','Your apps from last time were reopened.',{quiet:true,toast:3000})};
 setInterval(()=>{try{window.__sessionSave()}catch(e){}},20000);
 /* ---------- desktop files and folders (C:\USERS\<you>\DESKTOP) ---------- */
-function deskFiles(){const d=node(homePath('DESKTOP'));return isDir(d)?d:null}
+function deskFiles(){const d=node(homePath('DESKTOP'));if(isDir(d))return d;
+ /* 1.6.4 (the owner's Vivobook, 2026-12-19: New folder and New text document greyed on the desktop's menu, Chromium, while the
+    account's Desktop folder was on the disk with its files) the signed-in account's own home is HOME; when C:\USERS\<name> does
+    not lead to it, its Desktop is still HOME's. Used from there, and said once in System health with what C:\USERS\<name> held,
+    so the cause can be found; nothing in C:\USERS is changed (that name may be another account's, open in Settings). */
+ if(!USER||!isDir(HOME)||!isDir(HOME.DESKTOP))return null;
+ if(!deskFiles.said){deskFiles.said=1;let w='nothing';try{const C=fs['C:'],U=C&&C.USERS,x=isDir(U)?U[uname()]:undefined;
+   w=!isDir(C)?'no C:':!isDir(U)?'no C:\\USERS':x===undefined?'no folder of that name':!isDir(x)?'not a folder':!Object.keys(x).length?'an empty folder':'another folder ('+Object.keys(x).slice(0,6).join(', ')+')'}catch(e){w='unreadable'}
+  try{hlNote('account','the desktop used the account\'s own Desktop folder: C:\\USERS\\'+uname()+' held '+w+(typeof CF=='object'&&CF.on?' (its own C:)':''))}catch(e){}}
+ return HOME.DESKTOP}
 /* ===== Rudolf OS 1.6.3: Wine's shortcuts on the desktop =====
    Wine's installer puts a Linux launcher (X.desktop, Type=Application) and a Windows shortcut (X.lnk) into the account's
    Desktop folder, which is Debian's ~/Desktop (linux26.js LX_SHARED). They are files there, so the desktop drew them as
@@ -312,7 +321,7 @@ function renameDlg(p,o0){const cr=!!(o0&&o0.create),dir=cr&&isDir(node(p));const
  const ok=()=>{const nv=cr?newName(p.at(-1),i.value.trim().toUpperCase()):i.value.trim().toUpperCase(),d=dirOf(p);if(!validName(nv))return o.querySelector('.rmmsg').textContent='That name is not allowed.';if(nv!=p.at(-1)&&nv in d)return o.querySelector('.rmmsg').textContent='That name is already used.';const v=d[p.at(-1)];delete d[p.at(-1)];d[nv]=v;fsSave();o.remove();EXPL.forEach(f=>f());};
  o.querySelector('.ok').onclick=ok;o.querySelector('.c').onclick=()=>o.remove();i.onkeydown=e=>{e.stopPropagation();if(e.key=='Enter')ok();if(e.key=='Escape')o.remove()}}
 /* desktop menu with new items and widgets (replaces the V24 menu) */
-function deskNew(dirFlag){const d=deskFiles();if(!d)return;const n=uniq(d,dirFlag?'NEW FOLDER':'NEW TEXT DOCUMENT.TXT');d[n]=dirFlag?{}:'';fsSave();EXPL.forEach(f=>f());setTimeout(()=>renameDlg(homePath('DESKTOP').concat(n),{create:1}),50)}
+function deskNew(dirFlag){const d=deskFiles();if(!d)return;const n=uniq(d,dirFlag?'NEW FOLDER':'NEW TEXT DOCUMENT.TXT');d[n]=dirFlag?{}:'';fsSave();EXPL.forEach(f=>f());if(node(homePath('DESKTOP'))===d)setTimeout(()=>renameDlg(homePath('DESKTOP').concat(n),{create:1}),50)}   /* (the rename by its C:\\USERS path: only when that path leads to it, deskFiles) */
 /* 1.5.7: Ctrl+Alt+Del (rudolf-display, also with a game in front: the desktop comes forward) opens Task Manager */
 if(RD)evOn(t=>{if(/^taskmgr$/m.test(t))(window.__tmEvent||(()=>launch('taskmgr')))()});
 function deskMenu(x,y){
