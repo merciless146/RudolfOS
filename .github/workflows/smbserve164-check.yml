@@ -5,10 +5,10 @@ name: Sharing a folder - the share server (1.6.4 Part 23)
 on:
   workflow_dispatch:
   push:
-    branches: ['smbserve164']
-    paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', '.github/workflows/smbserve164-check.yml']
+    branches: ['smbserve164', 'smbserve164b']
+    paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', 'iso/sys/rudolfd-smb.inc', 'iso/qt/host/smbapi164_t.sh', 'iso/qt/host/fixtures/smbapi.c', 'iso/sys/root/usr/lib/rudolf/firewall', '.github/workflows/smbserve164-check.yml']
   pull_request:
-    paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', '.github/workflows/smbserve164-check.yml']
+    paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', 'iso/sys/rudolfd-smb.inc', 'iso/qt/host/smbapi164_t.sh', 'iso/qt/host/fixtures/smbapi.c', 'iso/sys/root/usr/lib/rudolf/firewall', '.github/workflows/smbserve164-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -26,3 +26,10 @@ jobs:
       - name: "mksamba.sh: what the base layer gets"
         run: |
           R=$(mktemp -d); o=$(sh iso/systools/mksamba.sh $R); echo "$o"; echo "::notice title=Samba in the base layer (alone, no base libraries)::$o"
+  requests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: "smbapi164_t.sh: rudolfd's share/... requests (approval each time, the password on stdin only, the network, the firewall, lock and sign-out)"
+        run: sudo sh iso/qt/host/smbapi164_t.sh

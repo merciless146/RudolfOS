@@ -5348,6 +5348,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-confine.inc"   /* 1.6.1: rudolfd confined (plan-1.6.1 Part 20) */
 #include "rudolfd-bring.inc"     /* 1.6.2: Bring your files, the installer's step (plan-1.6.2 Part 27) */
 #include "rudolfd-shares.inc"    /* 1.6.2: network shares in File Explorer (plan-1.6.2 Part 35) */
+#include "rudolfd-smb.inc"       /* 1.6.4: sharing a folder with other computers (plan-1.6.4 Part 23) */
 #include "rudolfd-fsuser.inc"    /* 1.6.4: File Explorer's requests as the account's own Linux user (plan-1.6.4 Part 20, item 2) */
 #include "rudolfd-trash.inc"     /* 1.6.4: a Trash for the home and every drive (plan-1.6.4 Part 20, item 5) */
 #include "rudolfd-fswatch.inc"   /* 1.6.4: the folders open in File Explorer watched (plan-1.6.4 Part 20, item 4) */
@@ -5985,6 +5986,8 @@ static void api(struct req *r)
 	if (!strncmp(p, "bring/", 6)) { api_bring(r, p + 6, post); return; }
 	/* 1.6.2 (plan-1.6.2 Part 35): network shares (rudolfd-shares.inc) */
 	if (!strncmp(p, "shares/", 7)) { shares_api(r, p + 7, post); return; }
+	/* 1.6.4 (plan-1.6.4 Part 23): sharing a folder with other computers (rudolfd-smb.inc) */
+	if (!strncmp(p, "share/", 6)) { smb_api(r, p + 6, post); return; }
 	if (!strcmp(p, "fs/xcopy")) {
 		if (!post || !r->body || r->blen > 65536) { reply_err(r->fd, 400, "use POST, with what to copy"); return; }
 		if (job_running()) { reply_err(r->fd, 409, "busy: another job is running, try again when it ends"); return; }
