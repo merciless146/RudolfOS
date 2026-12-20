@@ -1,0 +1,17 @@
+# Temporary: where a libva >= 2.23 comes from for Chromium's VA-API (1.6.4 Part 21, item 12). Removed before the PR.
+name: libva probe
+on: {push: {branches: [libva-probe]}}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: probe
+        run: |
+          set +e
+          sudo apt-get install -y -qq squashfs-tools jq >/dev/null
+          sudo apt-get install -y -qq patchelf libva2 libva-drm2 >/dev/null
+          cd iso && bash systools/chromium_fetch.sh snap /tmp/ch 2>&1 | grep -vE '^\s*$' | tail -12
+          ls -l /tmp/ch | grep -E 'libva|glibc'; cat /tmp/ch.version
+          L=$(ls /tmp/ch/glibc/ld-linux*); $L --library-path /tmp/ch/glibc:/tmp/ch --list /tmp/ch/libva.so.2; $L --library-path /tmp/ch/glibc:/tmp/ch --list /tmp/ch/libva-drm.so.2
+          strings -a /tmp/ch/libva.so.2 | grep -E '^GLIBC_2\.[0-9]+$' | sort -V | tail -1; strings -a /tmp/ch/libva.so.2 | grep -iE 'va_openDriver|__vaDriverInit' | head -3

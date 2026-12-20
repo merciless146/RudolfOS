@@ -11,6 +11,14 @@ SRC=${1:-snap}; OUT=$(realpath -m "$2"); rm -rf "$OUT"; mkdir -p "$OUT"
 # (1.5.9, plan Part 3: the build machine's architecture: amd64, or arm64 on GitHub's ARM64 runner; CHROMIUM_ARCH overrides)
 ARCH=${CHROMIUM_ARCH:-$(dpkg --print-architecture 2>/dev/null || echo amd64)}
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+# a snap from the store's stable channel for ARCH: store_snap NAME FILE (prints its version; 1 when there is none)
+store_snap() {
+	local J U; J=$(curl -fsSL --retry 4 --retry-delay 10 --retry-all-errors --connect-timeout 30 -H 'Snap-Device-Series: 16' "https://api.snapcraft.io/v2/snaps/info/$1?fields=download,version") || return 1
+	U=$(echo "$J" | jq -r '."channel-map"[] | select(.channel.name=="stable" and .channel.architecture==$a) | .download.url' --arg a "$ARCH" | head -1)
+	[ -n "$U" ] && [ "$U" != null ] || return 1
+	curl -fsSL --retry 6 --retry-delay 20 --retry-all-errors --connect-timeout 30 --max-time 900 -o "$2" "$U" || return 1
+	echo "$J" | jq -r '."channel-map"[] | select(.channel.name=="stable" and .channel.architecture==$a) | .version' --arg a "$ARCH" | head -1
+}
 case "$SRC" in
 snap)
 	# (1.5.8: retried; on 2026-11-12 the store's TLS handshake timed out once and the release fell back to Playwright)
@@ -62,6 +70,26 @@ snap)
 	case "$ARCH" in arm64) VM=aarch64-linux-gnu;; *) VM=x86_64-linux-gnu;; esac
 	unsquashfs -q -d "$W/va" "$W/c.snap" "usr/lib/$VM/libva.so.2*" "usr/lib/$VM/libva-drm.so.2*" "usr/lib/libva.so.2*" "usr/lib/libva-drm.so.2*" >/dev/null 2>&1 || true
 	vaver() { f=$(readlink -f "$1" 2>/dev/null); n=${f##*/libva.so.2.}; n=${n##*/libva-drm.so.2.}; n=${n%%.*}; case "$n" in ''|*[!0-9]*) echo 0;; *) echo "$n";; esac; }
+	# (2026-12-20, the ThinkPad on r2026122003 still said "Installed VAAPI version is too old ... installed version: 1.20"; both
+	# release builds said the snap had no libva: it carries none in its own files. It gets libva from its GPU
+	# content snap, the default provider of its gpu-2604 plug (mesa-2604: mesa-2604/usr/lib/x86_64-linux-gnu/libva.so.2.2300.0,
+	# built for the same core26 as chrome). When the snap has none, the two files come from that provider, from the store.
+	# Only libva.so.2 and libva-drm.so.2: the drivers stay the base layer's, as before.)
+	if ! ls "$W/va/usr/lib/$VM/libva.so.2" "$W/va/usr/lib/libva.so.2" >/dev/null 2>&1 && [ -d "$OUT/glibc" ]; then
+		unsquashfs -q -d "$W/vm" "$W/c.snap" meta/snap.yaml >/dev/null 2>&1 || true
+		GP=$(awk '/^plugs:/{p=1; next} p&&/^[^ ]/{p=0} p&&/^  gpu-[0-9]+:/{g=1; next} p&&/^  [^ ]/{g=0} g&&/default-provider:/{print $2; exit}' "$W/vm/meta/snap.yaml" 2>/dev/null)
+		case "$GP" in ''|*[!a-z0-9-]*) GP="";; esac
+		if [ -n "$GP" ] && GV=$(store_snap "$GP" "$W/g.snap"); then
+			LV=$(unsquashfs -d x -l "$W/g.snap" 2>/dev/null | sed -n 's#^x/##p' | grep -E "(^|/)usr/lib/$VM/libva(-drm)?\.so\.2(\.[0-9.]+)?$")
+			mkdir -p "$W/va/usr/lib/$VM"
+			[ -n "$LV" ] && { unsquashfs -q -d "$W/vg" "$W/g.snap" $LV >/dev/null 2>&1 || true; }
+			for l in libva.so.2 libva-drm.so.2; do
+				t=$(ls -d "$W/vg"/*/usr/lib/$VM/$l "$W/vg"/usr/lib/$VM/$l 2>/dev/null | head -1)
+				[ -n "$t" ] && [ -e "$t" ] && cp -L "$t" "$W/va/usr/lib/$VM/$l.$(vaver "$t").0"; done
+			for l in libva.so.2 libva-drm.so.2; do f=$(ls "$W/va/usr/lib/$VM/$l".*.0 2>/dev/null | head -1); [ -n "$f" ] && ln -sf "${f##*/}" "$W/va/usr/lib/$VM/$l"; done
+			echo "libva: the snap's GPU content snap $GP $GV: $(ls "$W/va/usr/lib/$VM" | tr '\n' ' ')" >&2
+		elif [ -n "$GP" ]; then echo "libva: the snap's GPU content snap $GP could not be fetched" >&2; fi
+	fi
 	SV=$(ls "$W/va/usr/lib/$VM/libva.so.2" "$W/va/usr/lib/libva.so.2" 2>/dev/null | head -1)
 	SD=$(ls "$W/va/usr/lib/$VM/libva-drm.so.2" "$W/va/usr/lib/libva-drm.so.2" 2>/dev/null | head -1)
 	if [ ! -d "$OUT/glibc" ]; then echo "libva: chrome runs on this machine's C library: the system's serves" >&2
