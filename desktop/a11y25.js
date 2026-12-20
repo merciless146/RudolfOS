@@ -206,7 +206,7 @@ const IC_BG={persona:['#8b5cf6','#1d4ed8'],folder:['#f59e0b','#d97706'],doc:['#6
 const EMO2IC={'🖌️':'persona','🖌':'persona','🗒️':'notepad','🗒':'notepad','📁':'folder','📂':'folder','📄':'doc','📃':'doc','📝':'word','🌐':'globe','🌙':'globe','⬛':'term','🧮':'calc','🎨':'paint','🎵':'music','⚙️':'gear','⚙':'gear','🗑️':'trash','🎮':'game','🦤':'emu','📥':'pkgs','⚡':'bolt','🧊':'cube','📊':'tasks','🖼️':'image','📕':'pdf','📸':'camera','📷':'camera','🧑‍💻':'code','📦':'box','🛍️':'bag','📅':'cal','⏰':'clock','📽️':'slides','👥':'people','⛅':'sun','😀':'smile','📜':'log','🎙️':'mic','🔤':'font','🛠️':'tools','❓':'help','🧱':'blocks','🃏':'cards','♟️':'chess','♟️':'chess','🌌':'galaxy','🔫':'quake','🖥️':'computer','🏠':'home','⬇️':'download','⭐':'star','💽':'drive','💽':'drive','ℹ️':'info','🔒':'lock','🌋':'quake','🗺️':'galaxy','🎞️':'image','💾':'drive'};
 const icCache={};
 /* icon art styles and wallpaper-matched ("dynamic") colours. 'rudolf' (rounded gradient tiles) is the default */
-const IC_STYLES=[['rudolf','Rudolf — rounded gradient tiles (default)'],['flat','Flat tiles'],['circle','Circles'],['outline','Outlines'],['glyph','Symbols only'],['glass','Glass'],['retro','Retro 3-D'],['sticker','Stickers']];
+const IC_STYLES=[['rudolf','Rudolf — rounded gradient tiles (default)'],['flat','Flat tiles'],['circle','Circles'],['outline','Outlines'],['glyph','Symbols only'],['glass','Glass'],['retro','Retro 3-D'],['sticker','Stickers'],['line','Line (wireframe)']];
 var ICDYN=null;
 function icHex2rgb(h){h=String(h||'').trim();const m=/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(h);if(!m)return null;let x=m[1];if(x.length==3)x=x.split('').map(c=>c+c).join('');return[0,2,4].map(i=>parseInt(x.substr(i,2),16))}
 function icRgb2hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;if(mx!=mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx==r?(g-b)/d+(g<b?6:0):mx==g?(b-r)/d+2:(r-g)/d+4;h*=60}return[h,s*100,l*100]}
@@ -226,6 +226,7 @@ function icSvg(k,ac){const st=S.icstyle||'rudolf',key=k+'|'+st+'|'+(ac?'ac'+ac:S
   case 'circle':body=`${grad}<circle cx='24' cy='24' r='22' fill='url(#g)'/>${sc(.84,24,24,G)}`;break;
   case 'outline':body=`<rect x='3.5' y='3.5' width='41' height='41' rx='11' fill='none' stroke='${c.a}' stroke-width='3'/>${sc(.86,24,24,icGlyph(k,c.a,'#fff'))}`;break;
   case 'glyph':body=sc(1.12,24,24,icGlyph(k,c.a,'#fff'));break;
+  case 'line':{const ln=(S.icdyn&&ICDYN)?c.a:'#fff',lp=(typeof IC_LINE=='object'&&(IC_LINE[k]||IC_LINE.doc))||'';body=`<g transform='translate(24 24) scale(1.6667) translate(-12 -12)' fill='none' stroke='${ln}' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'>${lp}</g>`;break}
   case 'glass':body=`<rect x='2.5' y='2.5' width='43' height='43' rx='12' fill='${c.a}' fill-opacity='.55' stroke='#fff' stroke-opacity='.75' stroke-width='1.5'/><path d='M4 16 Q24 4 44 16 V9 Q44 4 38 4 H10 Q4 4 4 9 Z' fill='#fff' opacity='.32'/>${G}`;break;
   case 'retro':body=`<rect x='3' y='3' width='42' height='42' fill='${c.a}'/><path d='M4.5 43.5 V4.5 H43.5' stroke='#fff' stroke-opacity='.8' stroke-width='3' fill='none'/><path d='M4.5 43.5 H43.5 V4.5' stroke='#000' stroke-opacity='.45' stroke-width='3' fill='none'/>${G}`;break;
   case 'sticker':body=`${grad}<g transform='rotate(-5 24 24)'><rect x='4' y='6' width='40' height='40' rx='10' fill='#000' opacity='.22'/><rect x='2' y='3' width='42' height='42' rx='10' fill='#fff'/><rect x='5' y='6' width='36' height='36' rx='8' fill='url(#g)'/>${sc(.78,23,24,G)}</g>`;break;
@@ -243,7 +244,7 @@ function icWallColour(){return new Promise(res=>{const S0=S,dynMode=window.__dyn
    for(let i=0;i<d.length;i+=4){const[h,s,l]=icRgb2hsl(d[i],d[i+1],d[i+2]);L+=l;n++;if(s<15||l<10||l>92)continue;const w=s*(1-Math.abs(l-50)/50),q=bk[Math.floor(h/30)%12];q.w+=w;q.r+=d[i]*w;q.g+=d[i+1]*w;q.b+=d[i+2]*w}
    const top=bk.reduce((p,c)=>c.w>p.w?c:p,bk[0]);fin(top.w>0?[top.r/top.w,top.g/top.w,top.b/top.w]:[d[0],d[1],d[2]],L/n)}catch(e){fromColours()}};
  im.onerror=fromColours;im.src=m[1]})}
-function icRedraw(){document.documentElement.classList.toggle('ics-bare',['glyph','outline'].includes(S.icstyle));document.documentElement.classList.toggle('icdyn-light',!!(S.icdyn&&ICDYN&&!ICDYN.dark));document.documentElement.classList.toggle('icdyn-dark',!!(S.icdyn&&ICDYN&&ICDYN.dark));
+function icRedraw(){document.documentElement.classList.toggle('ics-bare',['glyph','outline','line'].includes(S.icstyle));document.documentElement.classList.toggle('icdyn-light',!!(S.icdyn&&ICDYN&&!ICDYN.dark));document.documentElement.classList.toggle('icdyn-dark',!!(S.icdyn&&ICDYN&&ICDYN.dark));
  document.querySelectorAll('img.ico').forEach(i=>{const e=i.dataset.emo||'',k=EMO2IC[e]||EMO2IC[e.replace(/️/g,'')];if(k){const u=icSvg(k);if(i.getAttribute('src')!==u)i.src=u}})}
 let icRT=0;function icRefresh(){clearTimeout(icRT);icRT=setTimeout(()=>{if(!S.icdyn){ICDYN=null;icRedraw();return}icWallColour().then(d=>{ICDYN=d;icRedraw()})},80)}
 (function(){applySet=__after(applySet,function(){try{icRefresh()}catch(e){}},"a11y25.js");})();
