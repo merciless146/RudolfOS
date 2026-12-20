@@ -1,0 +1,34 @@
+# 1.6.4 Part 24 (docs/plan-1.6.4.md option 1; docs/plan-1.6.3.md Part 1, items 2, 3 and 6): WordPro's own .DOCX reader/writer,
+# old binary .DOC reader, .ODT reader, SpreadsheetPro's .ODS reader and PresentPro's .ODP reader (iso/qt/shell2/wordread164_t.js).
+# LibreOffice is installed on the runner only to make the plain source's fixtures and to read back the round-trip .DOCX; it is never
+# shipped or committed, and no file from the internet is committed. Publishes nothing.
+name: Word readers check
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/wpdocx64.js', 'desktop/build19.py', 'desktop/base_v24.html', 'desktop/wp25.js', 'desktop/spro45.js',
+      'desktop/ppro45.js', 'desktop/office45.js', 'desktop/files25.js', 'desktop/settings25.js', 'desktop/filedlg59.js',
+      'desktop/xpick63.js', 'desktop/apps25a.js', 'desktop/linux26.js', 'iso/qt/shell2/wordread164_t.js',
+      'iso/qt/shell2/wordread164_source.js', 'iso/qt/shell2/wordread164_fixtures.js', '.github/workflows/wordread164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: LibreOffice (fixtures and the round-trip text only)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libreoffice-writer libreoffice-calc libreoffice-impress fonts-dejavu-core >/dev/null
+      - name: Tools
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page built
+        run: cd desktop && python3 build19.py ../iso/www/index.html
+      - name: Fixtures from one plain source (LibreOffice --headless --convert-to)
+        run: node iso/qt/shell2/wordread164_fixtures.js "$RUNNER_TEMP/wordread164"
+      - name: .DOCX, old .DOC, .ODT, .ODS, .ODP, limits and no external fetches (wordread164_t.js)
+        run: WORDREAD164_FIX="$RUNNER_TEMP/wordread164" node iso/qt/shell2/wordread164_t.js

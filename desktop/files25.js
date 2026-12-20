@@ -3,13 +3,13 @@
 const OPENERS=[ /* key, label, icon, test(ext,value), open(path) */
  ['notepad','Notepad','🗒️',(e,v)=>typeof v=='string'&&!v.startsWith('data:'),p=>notepad(p)],
  ['code','Code Editor','🧑‍💻',(e,v)=>typeof v=='string'&&!v.startsWith('data:'),p=>launchWith('code',p)],
- ['wordpro','WordPro','📝',e=>e=='RDOC'||e=='DOC'||e=='DOCX'||e=='TXT'||e=='RTF',p=>wordpro(p)],   /* (1.6.3 Part 1: .RDOC and .DOCX too; WordPro tells what it opens by its bytes) */
+ ['wordpro','WordPro','📝',e=>e=='RDOC'||e=='DOC'||e=='DOCX'||e=='ODT'||e=='TXT'||e=='RTF',p=>wordpro(p)],   /* (1.6.3 Part 1: .RDOC and .DOCX too; 1.6.4 Part 24: .ODT and old .DOC; WordPro tells what it opens by its bytes) */
  ['paint','Paint','🎨',(e,v)=>/^data:image\/(png|jpe?g|gif|webp|bmp)/.test(v),p=>paint(p)],
  ['viewer','Image Viewer','🖼️',(e,v)=>/^data:image\//.test(v),p=>launchWith('viewer',p)],
  ['pdf','PDF Viewer','📕',(e,v)=>e=='PDF'||/^data:application\/pdf/.test(v),p=>launchWith('pdf',p)],
  ['media','Media Player','🎵',(e,v)=>/^data:(audio|video)\//.test(v),p=>media(p)],
- ['sheet','SpreadsheetPro','📊',e=>e=='CSV'||e=='TSV'||e=='RSHEET'||e=='XLSX'||e=='XLSM',p=>launchWith('sheet',p)],
- ['deck','PresentPro','📽️',e=>e=='RDECK'||e=='PPTX',p=>launchWith('deck',p)],
+ ['sheet','SpreadsheetPro','📊',e=>e=='CSV'||e=='TSV'||e=='RSHEET'||e=='XLSX'||e=='XLSM'||e=='ODS',p=>launchWith('sheet',p)],
+ ['deck','PresentPro','📽️',e=>e=='RDECK'||e=='PPTX'||e=='ODP',p=>launchWith('deck',p)],
  ['archive','Archive Manager','📦',e=>e=='ZIP'||e=='TAR',p=>launchWith('archive',p)],
  ['browser','Oracle Browser','\u{1F310}\uFE0F',e=>e=='HTM'||e=='HTML'||e=='SVG',p=>browser('file:///'+p.join('/'))],
  ['prompt','Rudolf Prompt (run)','⬛',e=>e=='LUA'||e=='BAT'||e=='WASM',null],
@@ -27,18 +27,15 @@ let openPathDefault=openPath;
 (function(){const o=openPath;openPathDefault=o;openPath=function(path){const v=node(path);if(v!=null&&!isDir(v)){const e=ext(path.at(-1));const d=ld(defK(),{})[e];const op=d&&OPENERS.find(x=>x[0]==d);if(op&&op[4]){try{recentAdd(path)}catch(x){}return op[4](path)}
   /* (1.6.4 Part 20, item 12) a document none of Rudolf OS's own apps reads: a Linux app that takes it (LibreOffice), else said */
   if(docNoReader(e,v))return docOpenElsewhere(path);
-  if(e=='PDF'||/^data:application\/pdf/.test(v))return launchWith('pdf',path);if(/^data:image\/(gif|jpe?g|webp|svg|bmp)/.test(v)&&APPS.viewer)return launchWith('viewer',path);if(e=='ZIP')return launchWith('archive',path);if(e=='CSV'||e=='RSHEET'||e=='XLSX'||e=='XLSM'||e=='TSV')return launchWith('sheet',path);if(e=='RDECK'||e=='PPTX')return launchWith('deck',path);if(e=='RDOC'||e=='DOC'||e=='DOCX')return wordpro(path);if(e=='WASM')return window.wasiRun&&wasiRun(path);if(e=='RAPP')return window.rappInstall&&rappInstall(path)}
+  if(e=='PDF'||/^data:application\/pdf/.test(v))return launchWith('pdf',path);if(/^data:image\/(gif|jpe?g|webp|svg|bmp)/.test(v)&&APPS.viewer)return launchWith('viewer',path);if(e=='ZIP')return launchWith('archive',path);if(e=='CSV'||e=='RSHEET'||e=='XLSX'||e=='XLSM'||e=='TSV'||e=='ODS')return launchWith('sheet',path);if(e=='RDECK'||e=='PPTX'||e=='ODP')return launchWith('deck',path);if(e=='RDOC'||e=='DOC'||e=='DOCX'||e=='ODT')return wordpro(path);if(e=='WASM')return window.wasiRun&&wasiRun(path);if(e=='RAPP')return window.rappInstall&&rappInstall(path)}
  return o.apply(this,arguments)}})();
-/* ---------- (1.6.4 Part 20, item 12: the HP desktop's report of 2026-12-19, "There is no PDF reader installed. No odt or doc/docx reader
-   either") the documents no app of Rudolf OS's own reads: OpenDocument's (.ODT, .ODS, .ODP), Excel's and PowerPoint's old binary ones (.XLS, .PPT),
-   and Word's (.DOC, .DOCX) while WordPro cannot read them (wp25.js WP_NOREAD; its bytes decide, never the name: WordPro's own .DOC opens there).
-   A Linux app whose launcher takes the type (LibreOffice from the App Store's Linux apps) opens it; with none, what to do is said, by name,
-   rather than Notepad showing the file's bytes. The PDF Viewer reads PDFs (apps25a.js). ---------- */
-const DOC_NOAPP={ODT:'an OpenDocument text',ODS:'an OpenDocument spreadsheet',ODP:'an OpenDocument presentation',XLS:'an Excel 97-2003 workbook',PPT:'a PowerPoint 97-2003 presentation',DOC:'a Word 97-2003 document',DOCX:'a Word document'};
-function docNoReader(e,v){if(typeof v!='string'||!DOC_NOAPP[e])return false;if(e!='DOC'&&e!='DOCX')return true;
- /* (Word's: only while WordPro cannot read it, and only when a Linux app can: otherwise WordPro says so itself, as it has since 1.6.3) */
- let k='';try{k=typeof wpKind=='function'?wpKind(v).k:''}catch(x){}const kk=k=='zip'?'docx':k;
- return (k=='doc97'||k=='zip')&&typeof WP_NOREAD=='object'&&!!WP_NOREAD[kk]&&docLxOpeners(e).length>0}
+/* ---------- (1.6.4 Part 20, item 12; updated by Part 24) the documents no app of Rudolf OS's own reads: Excel's and PowerPoint's old
+   binary ones (.XLS, .PPT). WordPro now reads .DOCX, old .DOC and .ODT, SpreadsheetPro reads .ODS and PresentPro reads .ODP, so those
+   are the default apps (openersFor/openPath below); "Open with LibreOffice" stays in OPENERS when LibreOffice is installed.
+   A Linux app whose launcher takes the type (LibreOffice from the App Store's Linux apps) opens what stays unread; with none, what to
+   do is said, by name, rather than Notepad showing the file's bytes. The PDF Viewer reads PDFs (apps25a.js). ---------- */
+const DOC_NOAPP={XLS:'an Excel 97-2003 workbook',PPT:'a PowerPoint 97-2003 presentation'};
+function docNoReader(e,v){if(typeof v!='string'||!DOC_NOAPP[e])return false;return true}
 const docLxOpeners=e=>OPENERS.filter(o=>String(o[0]).startsWith('lx:')&&(()=>{try{return o[3](e,'')}catch(x){return false}})());
 function docOpenElsewhere(path){const e=ext(path.at(-1)),lx=docLxOpeners(e);if(lx.length){try{recentAdd(path)}catch(x){}return lx[0][4](path)}
  const o=document.createElement('div');o.className='rmodal';
