@@ -51,7 +51,7 @@ const pick = (c, origin, anc) => { const W = win(origin, anc); return RF(W, Obje
   s1.fpCfg({m: 'std', off: ['example.com']}); const cs = s1.fpScript({part: 'a1'});
   ok('A12. the content script holds the setting with the key (its isolated world only)', cs.includes('"off":["example.com"]') && cs.includes('"d":"std"') && cs.includes('0123456789abcdef0123456789abcdef'), cs.slice(0, 200));
   const s2 = mk(true); s2.fpCfg({m: 'off', off: ['example.com']}); const ct = s2.fpScript({part: 'priv-tor1'});
-     ok("A13. a Tor window's content script never gets the site list or the window key (only its AV1 flags v and a)", ct.includes('{"m":"tor","v":0,"a":0}') && !ct.includes('example.com') && !ct.includes('"d":'), ct.slice(0, 220));
+     ok("A13. a Tor window's content script never gets the site list, the window key or the AV1 setting (only its mode)", ct.includes('{"m":"tor"}') && !ct.includes('example.com') && !ct.includes('"d":'), ct.slice(0, 220));
   // the content script run in a stand-in isolated world: an Off page is given nothing; another page gets {m, k} only
   const runCS = (origin) => { const els = []; const doc = {readyState: 'loading', scripts: [], documentElement: {appendChild(e) { els.push(e) }}, createElementNS() { const a = {}; return {setAttribute(k, v) { a[k] = v }, attrs: a, remove() {}, set textContent(v) { this.text = v }} }};
     const w = {document: doc, location: {ancestorOrigins: []}, origin, URL}; w.window = w; w.self = w; vm.runInNewContext(cs, w); return {els, flag: w.__rudolfFP} };
