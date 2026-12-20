@@ -236,7 +236,7 @@ function icWallColour(){return new Promise(res=>{const S0=S,dynMode=window.__dyn
  const fin=(rgb,lum)=>{const[h,s,l]=icRgb2hsl(...rgb);let hue=h;if(s<12){const ac=icHex2rgb(S0.accent||'#2563eb');hue=(ac?icRgb2hsl(...ac)[0]:220)+180}
   const dark=dynMode?dynMode=='dark':(lum!=null?lum:l)<50;res({h:hue,dark,primary:icHsl2hex(h,s,l),key:Math.round(hue/4)+(dark?'d':'l')})};
  const m=/url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(document.documentElement).backgroundImage||'');
- const fromColours=()=>{const a=icHex2rgb(S0.b1)||[0,128,128],b=icHex2rgb(S0.b2)||a,w=(S0.bs||'solid')=='solid'?0:.4;fin(a.map((v,i)=>v*(1-w)+b[i]*w))};
+ const fromColours=()=>{const a=icHex2rgb(S0.b1)||[52,99,149],b=icHex2rgb(S0.b2)||a,w=(S0.bs||'solid')=='solid'?0:.4;fin(a.map((v,i)=>v*(1-w)+b[i]*w))};
  if(!m)return fromColours();
  const im=new Image();im.onload=()=>{try{const N=32,cv=document.createElement('canvas');cv.width=cv.height=N;const x=cv.getContext('2d');x.drawImage(im,0,0,N,N);const d=x.getImageData(0,0,N,N).data;
    const bk=Array.from({length:12},()=>({w:0,r:0,g:0,b:0}));let L=0,n=0;

@@ -51,11 +51,11 @@ bx = r1.get('box') or [0, 0, 0, 0]
 c = px(shots.get('shot1', ''), int(bx[0] + 3), int(bx[1] + bx[3] / 2)) if bx[2] else None
 # The button's face as the page itself paints it (Chromium, the baseline, draws it rgb(30, 41, 59) in the default dark theme; the first
 # version of this case wanted a light face, which neither engine draws), read back from the screen: the face's own colour, not the
-# wallpaper's (0, 128, 128) and not the panel's behind it.
+# wallpaper's (52, 99, 149), #346395 and not the panel's behind it.
 rgb = lambda s: tuple(int(float(x)) for x in __import__('re').findall(r'[\d.]+', s or '')[:3])
 near = lambda a, b: bool(a) and len(b) == 3 and all(abs(x - y) <= 10 for x, y in zip(a, b))
 bg, pbg = rgb(r1.get('bg')), rgb(r1.get('pbg'))
-ok('2. ...Set a PIN… drawn on the screen, inside the window (the button\'s own face, not the desktop\'s wallpaper or the panel behind it)', bool(c) and bx[2] > 40 and bx[1] > 0 and bx[1] + bx[3] < 800 and near(c, bg) and not near(c, (0, 128, 128)) and not near(c, pbg), [c, bx, bg, pbg])
+ok('2. ...Set a PIN… drawn on the screen, inside the window (the button\'s own face, not the desktop\'s wallpaper or the panel behind it)', bool(c) and bx[2] > 40 and bx[1] > 0 and bx[1] + bx[3] < 800 and near(c, bg) and not near(c, (52, 99, 149)) and not near(c, pbg), [c, bx, bg, pbg])
 w = RES.get('w') or {}
 ok('3. Set a PIN… opens "Set a PIN": the PIN numeric, at most 12 digits', w.get('t') == 'Set a PIN' and w.get('num') == 'numeric' and w.get('max') == 12, w)
 ok('4. a PIN of 4 digits: "A PIN is 6 to 12 digits."', RES.get('short') == 'A PIN is 6 to 12 digits.', RES.get('short'))

@@ -34,6 +34,6 @@ m = RES.get('menu') or {}; bx = m.get('box') or [0, 0, 0, 0]; rw = m.get('row') 
 rgb = lambda s: tuple(int(float(x)) for x in re.findall(r'[\d.]+', s or '')[:3])
 c = px(shots.get('shot1', ''), int(bx[0] + bx[2] - 12), int(rw[1] + rw[3] / 2)) if bx[2] and rw[2] else None
 ok('the desktop icon\'s menu drawn with its Pin/Unpin row inside it, the menu\'s own face under the row (not the wallpaper)', bool(c) and m.get('label') in ('Pin to taskbar', 'Unpin from taskbar') and bx[1] <= rw[1] and rw[1] + rw[3] <= bx[1] + bx[3]
-   and all(abs(x - y) <= 12 for x, y in zip(c, rgb(m.get('bg')))) and c != (0, 128, 128), {'px': c, 'menu': m})
+   and all(abs(x - y) <= 12 for x, y in zip(c, rgb(m.get('bg')))) and c != (52, 99, 149), {'px': c, 'menu': m})
 ok('no page errors', not P.errors and 'error' not in RES, P.errors or RES.get('error'))
 P.stop(); sys.exit(ok.end())

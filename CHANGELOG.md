@@ -47,6 +47,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A first start's background is steel blue (#346395), no longer Windows 95's teal (#008080).** The owner chose it on
+  2026-12-20. It applies to every account that never picked a background, on all three desktops (the native desktop draws the
+  same default). A chosen colour, gradient or picture stays as it was, and Teal is still one of the choices.
 - **A Desktop launcher whose program is gone shows greyed out (all three desktops).** On the owner's ThinkPad the Desktop showed
   six "Rudolf OS" icons that started a test copy of Chromium long since deleted. A launcher that is not one of the Start menu's is
   now checked once (rudolf-debian looks in Debian's files and starts nothing): when its program is missing, the icon is drawn at
