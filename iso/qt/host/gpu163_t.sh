@@ -32,6 +32,7 @@ if command -v vulkaninfo >/dev/null; then
 	ok "4. the Vulkan loader opens the tree's own RADV and ANV, and both load (no device answers: the runner has no card)" "$(echo "$V" | grep -q "$R$ML/libvulkan_radeon.so" && echo "$V" | grep -q "$R$ML/libvulkan_intel.so" && ! echo "$V" | grep -i -E 'failed to (load|open)|cannot open shared|undefined symbol' >/dev/null && echo 1)" "$(echo "$V" | head -40)"
 else echo "SKIP 4: no vulkaninfo (apt-get install vulkan-tools)"; fi
 ok "5. hardware video decoding: Mesa's VA-API driver for AMD, and Intel's" "$([ -e $R$ML/dri/radeonsi_drv_video.so ] && { [ "$MA" != x86_64-linux-gnu ] || [ -e $R$ML/dri/iHD_drv_video.so ]; } && echo 1)" "$(ls $R$ML/dri 2>&1)"
+ok "5b. libpci.so.3, which Chromium's GPU process names the card with (without it VA-API opens no render node; 1.6.4 Part 21, item 12), and what it needs" "$([ -f $R$ML/libpci.so.3 ] && ! LD_LIBRARY_PATH=$R$ML ldd $R$ML/libpci.so.3 2>&1 | grep -q 'not found' && echo "$O" | grep -q 'the card.s name for Chromium: libpci.so.3' && echo 1)" "$(ls -l $R$ML/libpci* 2>&1)"
 new=$(find $R -type f | sort > $R.after; echo "$before" | comm -13 - $R.after; rm -f $R.after)
 odd=$(echo "$new" | grep -v -E '\.so(\.[0-9.]+)?$|/usr/share/vulkan/(icd|implicit_layer)\.d/[^/]+\.json$' | grep -v '\.here\.json$' || true)
 ok "6. only libraries and their JSON files are added: no program, nothing that starts by itself" "$([ -z "$odd" ] && echo 1)" "$odd"

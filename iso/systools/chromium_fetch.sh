@@ -53,6 +53,23 @@ snap)
 		echo "$BASE $(echo "$JB" | jq -r '."channel-map"[] | select(.channel.name=="stable" and .channel.architecture==$a) | .version' --arg a "$ARCH" | head -1): glibc $(strings -a "$OUT/glibc/libc.so.6" | sed -n 's/^GNU C Library .* version \([0-9.]*\).*/\1/p' | head -1)" > "$OUT.glibc"
 		cat "$OUT.glibc" >&2
 	fi
+	# 1.6.4 (docs/plan-1.6.4.md Part 21, item 12): VA-API's library. Chromium refuses a libva older than the one it was built
+	# with ("Installed VAAPI version is too old", vaapi_wrapper.cc), and the snap builds its own libva from source. When chrome
+	# runs on the snap's base's C library (above: its library path is then /opt/chromium/glibc:$ORIGIN, so it finds what is
+	# beside it first) and the snap's libva.so.2 and libva-drm.so.2 are newer than the build machine's (the base layer's,
+	# mkrootfs.sh), both are kept beside chrome; otherwise the system's serve, as before. Never one without the other.
+	# The drivers stay the base layer's (addgpu.sh): the session names their folder (LIBVA_DRIVERS_PATH).
+	case "$ARCH" in arm64) VM=aarch64-linux-gnu;; *) VM=x86_64-linux-gnu;; esac
+	unsquashfs -q -d "$W/va" "$W/c.snap" "usr/lib/$VM/libva.so.2*" "usr/lib/$VM/libva-drm.so.2*" "usr/lib/libva.so.2*" "usr/lib/libva-drm.so.2*" >/dev/null 2>&1 || true
+	vaver() { f=$(readlink -f "$1" 2>/dev/null); n=${f##*/libva.so.2.}; n=${n##*/libva-drm.so.2.}; n=${n%%.*}; case "$n" in ''|*[!0-9]*) echo 0;; *) echo "$n";; esac; }
+	SV=$(ls "$W/va/usr/lib/$VM/libva.so.2" "$W/va/usr/lib/libva.so.2" 2>/dev/null | head -1)
+	SD=$(ls "$W/va/usr/lib/$VM/libva-drm.so.2" "$W/va/usr/lib/libva-drm.so.2" 2>/dev/null | head -1)
+	if [ ! -d "$OUT/glibc" ]; then echo "libva: chrome runs on this machine's C library: the system's serves" >&2
+	elif [ -n "$SV" ] && [ -n "$SD" ]; then
+		S=$(vaver "$SV"); H=$(vaver "/usr/lib/$VM/libva.so.2")
+		if [ "$S" -gt "$H" ]; then cp -L "$SV" "$SD" "$OUT/"; echo "libva: the snap's ($S) is newer than this machine's ($H): kept with chrome" >&2
+		else echo "libva: the snap's ($S) is not newer than this machine's ($H): the system's serves" >&2; fi
+	else echo "libva: the snap carries none of its own: the system's serves" >&2; fi
 	# the setuid sandbox helper is not in the snap; Rudolf OS runs Chromium with the namespace sandbox
 	echo "${VER%%-*}" > "$OUT.version";;
 playwright)

@@ -83,7 +83,7 @@ if [ "$CHROME" != none ]; then
 		# 1.5.9: Chromium with its own C library (chromium_fetch.sh): its libraries listed by its own program loader,
 		# and its C library left where it is (never copied over the system's)
 		GL=$(ls opt/chromium/glibc/ld-linux*.so.* | head -1)
-		for f in opt/chromium/chrome opt/chromium/chrome_crashpad_handler opt/chromium/libEGL.so opt/chromium/libGLESv2.so opt/chromium/libvk_swiftshader.so; do
+		for f in opt/chromium/chrome opt/chromium/chrome_crashpad_handler opt/chromium/libEGL.so opt/chromium/libGLESv2.so opt/chromium/libvk_swiftshader.so opt/chromium/libva.so.2 opt/chromium/libva-drm.so.2; do   # (1.6.4: the snap's libva, when chromium_fetch.sh kept it)
 			[ -e "$f" ] || continue
 			"$GL" --library-path "$PWD/opt/chromium/glibc:$PWD/opt/chromium" --list "$f" 2>/dev/null | awk '/=>/ {print $3}' | grep -v '/opt/chromium/' | while read -r l; do
 				[ -n "$l" ] && [ -e "$l" ] || continue; d="$OUT/usr/lib/$MA/${l##*/}"; [ -e "$d" ] || cp -L "$l" "$d"; done
@@ -100,7 +100,16 @@ mkdir -p usr/lib/$MA/gdk-pixbuf-2.0
 cp -a /usr/lib/$MA/gdk-pixbuf-2.0/2.10.0 usr/lib/$MA/gdk-pixbuf-2.0/ 2>/dev/null || true
 for l in usr/lib/$MA/gdk-pixbuf-2.0/2.10.0/loaders/*.so; do [ -e "$l" ] && copy_deps "$l"; done
 # libraries Chromium dlopens for X11 (missing them makes the browser abort at start-up)
-for l in libX11-xcb.so.1 libxcb-randr.so.0 libxcb-xfixes.so.0 libxcb-present.so.0 libxcb-sync.so.1 libxcb-dri3.so.0 libxshmfence.so.1 libXxf86vm.so.1 libva.so.2 libva-drm.so.2 libxcb-shm.so.0 libxcb-render.so.0 libxcb-xkb.so.1 libxkbcommon-x11.so.0 libXss.so.1 libXinerama.so.1 libXcursor.so.1 libXrender.so.1; do
+# 1.6.4 (docs/plan-1.6.4.md Part 21, item 12; the owner's ThinkPad, 2026-12-20: VA-API "failed to find a suitable render
+# node", every video decoded by the processor): and libpci.so.3 (libpci3, pciutils' library: GPL-2.0-or-later, 80 KB),
+# which ANGLE opens to learn the graphics card's PCI vendor and device (gpu_info_util/SystemInfo_libpci.cpp). Without it
+# Chromium's GPU process knows the card as 0000:0000, and VA-API's pre-sandbox step, which opens only the render node of
+# the card that matches it (media/gpu/vaapi/vaapi_wrapper.cc, VADisplayStateSingleton::PreSandboxInitialization), opens
+# none: no hardware decoding on any computer. Ubuntu's own Chromium snap carries libpci3 for the same reason; the snap's
+# usr/lib is not taken (chromium_fetch.sh), so it comes from the build machine like the rest of this list.
+[ -e /usr/lib/$MA/libpci.so.3 ] || { apt-get install -y -qq libpci3 >/dev/null 2>&1 || true; }
+[ -e /usr/lib/$MA/libpci.so.3 ] || echo "mkrootfs: libpci.so.3 is missing (apt-get install libpci3): Chromium will not decode video on the graphics card"
+for l in libX11-xcb.so.1 libxcb-randr.so.0 libxcb-xfixes.so.0 libxcb-present.so.0 libxcb-sync.so.1 libxcb-dri3.so.0 libxshmfence.so.1 libXxf86vm.so.1 libva.so.2 libva-drm.so.2 libpci.so.3 libxcb-shm.so.0 libxcb-render.so.0 libxcb-xkb.so.1 libxkbcommon-x11.so.0 libXss.so.1 libXinerama.so.1 libXcursor.so.1 libXrender.so.1; do
 	f=/usr/lib/$MA/$l; [ -e "$f" ] || continue
 	[ -e "usr/lib/$MA/$l" ] || cp -L "$f" usr/lib/$MA/; copy_deps "$f"
 done

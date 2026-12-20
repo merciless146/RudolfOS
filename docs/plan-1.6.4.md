@@ -3048,6 +3048,47 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    **Owner's checklist:** the next beta with a new shell starts in seconds; if System health says the shell was installed
    again, the desktop has Oracle's real tabs after it.
 
+12. **Chromium decodes video on the graphics card (the owner, 2026-12-19 19:04 CST: the ThinkPad at 87-90 °C playing video; a
+   scheduled task's diagnosis, no devlink).** Seen (devlink 000840-000851, chrome://media-internals): the ThinkPad (Ryzen 7 PRO
+   4750U, Renoir 1002:1636, amdgpu; beta r2026121923, Chromium 159.0.8154.107 from the snap) drew on the card (ANGLE on EGL,
+   radeonsi) with the VA-API features on, but the GPU process logged "VADisplayStateSingleton::PreSandboxInitialization() hasn't
+   been called or that method failed to find a suitable render node", loaded libva and libva-drm but no VA driver, and every video
+   went to the processor (AV1 by dav1d, VP9 by FFmpeg). **The cause:** in Chromium 159 (media/gpu/vaapi/vaapi_wrapper.cc) the
+   pre-sandbox step walks the DRM devices (drmGetDevices2) and opens only the render node whose PCI vendor and device match the
+   GPU process's active card. That card comes from ANGLE's system info (gpu_info_util/SystemInfo_libpci.cpp), which reads the PCI
+   bus through `dlopen("libpci.so.3")`; Linux Chromium has no other way (the Vulkan fallback is ChromeOS's only). Rudolf OS had no
+   libpci (no pciutils; Ubuntu's snap stage-packages libpci3, but only its `usr/lib/chromium-browser` is taken), so the card was
+   0000:0000 and no node matched, on every computer and every card. Not the cause: the node's numbering (card1/renderD128 is found
+   by the walk, not by number), its permissions (udev gives every DRM node 0666), the account's user or groups, the sandbox (the
+   step runs before it), the features' names (both spellings are passed and the code path was reached), ANGLE's gl-egl.
+   **The fix** (branch `vaapi164`):
+   1. libpci.so.3 in the base layer: `addgpu.sh` (the release's path; installs libpci3, counted in its budget; 80 KB, with libudev
+      and libcap where a layer lacks them), `mkrootfs.sh` (the full build's list of libraries Chromium opens at run time), and
+      `layercheck.sh` refuses a base layer that carries a VA-API driver without libpci.so.3, libva.so.2 and libva-drm.so.2.
+   2. The next wall, not seen yet because the first stopped it: Chromium refuses a libva older than the one it was built with
+      ("Installed VAAPI version is too old"), and the snap builds its own libva. `chromium_fetch.sh` keeps the snap's libva.so.2
+      and libva-drm.so.2 beside chrome only when they are newer than the build machine's and chrome runs on the snap's C library
+      (its library path then finds them first); otherwise the system's serve. It takes effect with the next Chromium the release
+      fetches (an unchanged Chromium keeps its layer).
+   3. The session exports `LIBVA_DRIVERS_PATH` (the base layer's driver folder, addgpu.sh's) with the features, so whichever libva
+      Chromium opens finds the drivers; every Chromium and WebKit the session starts (through su, as the account's user) has it.
+   Nothing weakened: no `--no-sandbox` or `--disable-gpu-sandbox`, no forced render node (`--render-node-override`), the display
+   authorization and the per-account users as they were. Intel's cards stay off VA-API (Part 13 of 1.6.3: the Dell's UHD 620),
+   though iHD is in the image. **Native:** Oracle's Chromium on Native is the same Chromium and gets the same fix; Native's and
+   Lite's own WebKit decode through GStreamer's va plug-in (1.6.3 Part 11, #814), which finds the card through udev, not libpci:
+   not this cause, and not measured on the ThinkPad yet (checklist). Tests: `vaapi164_t.sh` 19/19 (the files, the layer check,
+   the environment, the switches, the render nodes' permissions, the libva choice, ANGLE's scan through libpci against sysfs),
+   `gpu163_t.sh` 8/8 with 5b (addgpu.sh packs libpci and what it needs), in gpu-check.yml.
+   **For the owner to decide (not built):** Renoir's video engine (VCN 2) has no AV1, and YouTube often picks AV1, which then stays
+   on the processor even with this fix. An "h264ify"-like choice (Oracle telling YouTube it cannot play AV1 where the card cannot
+   decode it, so YouTube sends VP9) would move most of YouTube onto the card on such computers; it changes what websites see
+   (Part 17's fingerprinting: the answer would differ by card), so it is the owner's choice: off, automatic by card, or a setting.
+   **Status (2026-12-20): built.** **Owner's checklist (the ThinkPad, after the next beta):** chrome://gpu shows GPU0
+   VENDOR=0x1002, DEVICE=0x1636 and "Video Decode: Hardware accelerated"; chrome://media-internals for a VP9 video
+   (YouTube's "Stats for nerds" codec vp09) shows kIsPlatformVideoDecoder true and VaapiVideoDecoder (or VDVideoDecoder); no
+   "Installed VAAPI version is too old" in the session log; the processor's temperature during 10 minutes of a 1080p VP9 video,
+   against the 87-90 °C before; Oracle on Native the same; Native's own WebKit (a local MP4) with the self-test's gpu line.
+
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
 personalization and user comfort/preference features. Features already in settings that are focused on system tools or
