@@ -57,6 +57,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 		await p.evaluate(() => { SHELL_PTR.move(7, -3); SHELL_PTR.button(0, true); SHELL_PTR.button(0, false); SHELL_PTR.wheel(-120) }); await wait(150);
 		const got = await g.evaluate(() => GOT.splice(0));
 		ok('4. the shell\'s movement, buttons and wheel reach the game\'s frame', JSON.stringify(got.map(m => [m.k, m.dx, m.dy, m.b, m.down, m.dy])) == JSON.stringify([['move', 7, -3, undefined, undefined, -3], ['button', undefined, undefined, 0, true, undefined], ['button', undefined, undefined, 0, false, undefined], ['wheel', undefined, -120, undefined, undefined, -120]]), got);
+		/* (the owner's readout of 2026-12-19) the keyboard taken from the game's frame, as a captured right-click took it: a
+		   button relayed gives it back */
+		await p.evaluate(() => { const b = document.createElement('input'); b.id = 'thief'; document.body.appendChild(b); b.focus() }); const lost = await p.evaluate(() => document.activeElement && document.activeElement.id);
+		await p.evaluate(() => { SHELL_PTR.button(2, true) }); await wait(150); const back = await p.evaluate(() => document.activeElement && document.activeElement.id);
+		await p.evaluate(() => { SHELL_PTR.button(2, false); document.getElementById('thief').remove() }); await g.evaluate(() => GOT.splice(0));
+		ok('4b. a button relayed while the keyboard is elsewhere gives it back to the game\'s frame', lost == 'thief' && back == 'gf', {lost, back});
 		const u = await g.evaluate(() => ask('unlock')); await wait(100);
 		const s2 = await p.evaluate(() => ({sent: SENT.filter(m => m && m.rudolfShell == 'unlock').length, lock: GAME_LOCK}));
 		const got2 = await g.evaluate(() => GOT.splice(0));

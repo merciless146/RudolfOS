@@ -2739,6 +2739,22 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
 9. **One sidebar (Freebuff; Claude reviews):** Home, Favourites, This computer, Drives, Phones, Network, Cloud, Trash, as other
    file managers have it; search across what is reachable; every chooser (1.6.3 Part 22) offering the same places. On all
    three engines (Chromium the baseline).
+   **Status (2026-12-20): built** (track W, in Freebuff's place at the owner's word; branch `fx164-page9-sidebar`, desktop/files25.js
+   drawSide): the eight sections always in that order, each made only when something is put in it (no favourites, no phone plugged
+   in: neither section, not an empty heading); the Trash a section of its own, last (it was under This computer); the disc drives
+   in Drives (they came after Network); "Folders on this device" (Chromium's own folder chooser, where there is one) stays after
+   the eight. Everywhere: after C: and the drives, the phones open ("ready"), the shares connected and the clouds ready, each
+   through rudolfd's fs/search as the drives are (3 folder levels, 2,000 entries); a closed phone or cloud is neither opened nor
+   searched; a result opens in that place's own pane (the phone's Close, the cloud's Close, the share's Disconnect). The choosers
+   (explorerPick) have the same sections, Phones and Cloud included (they had neither); for a website or a Linux app the phones,
+   the shares and the clouds are greyed with the drives' reason (none can be handed over yet); a file on such a place in any
+   chooser says "A file on a drive, a phone, a share or a cloud cannot be chosen here yet: copy it to your own folders first."
+   (it was opened in its app). No rudolfd change. Tests `side164_t.js` in Chromium 23/23 (an administrator, rudolfd's event
+   through events/wait, Guest's view as rudolfd answers Guest, a standard account, the web edition, pictures), the same steps on
+   Lite (`side164_ci.py` 18/18) and Native (18/18, the window with every section filled drawn as Chromium draws it: 0.81 %),
+   against a stand-in for all of the sidebar's requests at once (`fixtures/side_rd.py`, its words checked against rudolfd.c,
+   rudolfd-shares.inc and rudolfd-discs.inc; the phones' and clouds' from phone_rd.py and cloud_rd.py). **Left:** rclone's
+   clouds (item 8) join Cloud when their request and page are built.
 - **Dual boot and other drives (the owner, 2026-12-13, after asking how Part 20 meets Part 5):**
   - **An internal partition (Windows' on a dual-boot computer, another internal disk) opens after the administrator prompt**
     (as udisks has it on other desktops: Windows' user folders, other people's too, are on it); USB sticks, cards and network
