@@ -1372,8 +1372,11 @@ static void find_launcher(const char *id, char *p, size_t pn, desk *kp)
 	/* 1.6.3 (the owner's ThinkPad, 2026-12-05): a launcher of the account's own Desktop folder, shown there as its program and
 	   opened through here (never by its Exec= line run from the page). Its id is "d-" and the file's name in hex, as the
 	   person's own launchers' are "u-": only a .desktop directly in that folder, and one that runs as a program. */
-	else if (!strncmp(id, "d-", 2)) { char rel[700]; size_t rl;
-		if (unhexid(id, rel, sizeof rel)) die("bad app id");
+	else if (!strncmp(id, "d-", 2)) { char rel[700], uid[sizeof rel * 2 + 4]; size_t rl;
+		/* (1.6.4: unhexid takes "u-" ids only, so every "d-" one was refused as a bad app id and a Desktop launcher never
+		   opened: read as the "u-" id of the same hex) */
+		snprintf(uid, sizeof uid, "u-%s", id + 2);
+		if (unhexid(uid, rel, sizeof rel)) die("bad app id");
 		rl = strlen(rel);
 		if (strchr(rel, '/') || rl < 10 || strcmp(rel + rl - 8, ".desktop")) die("bad app id");
 		who(); snprintf(p, pn, "%s/Desktop/%s", out_home(), rel);
@@ -1442,6 +1445,53 @@ static int cmd_launch(const char *id, const char *file)
 	if (st && (t1.tv_sec - t0.tv_sec) <= LR_QUICK) for (int i = 0; i < 8; i++) { if (launch_alive(mark)) _exit(0); struct timespec z = { 0, 500000000 }; nanosleep(&z, NULL); }
 	launch_report(id, &k, WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st), (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) / 1e9, log);   /* (1.6.2 Part 40) */
 	_exit(0);
+}
+
+/* 1.6.4 (the owner's ThinkPad, 2026-12-19): whether a launcher's program is there. Six launchers on the account's Desktop
+   started a test copy of Chromium that was long gone; the desktop showed them as working programs. "check ID" says, for the
+   launcher ID names (find_launcher's ids: a Desktop file's "d-" one included), whether the program its Exec= line starts is
+   in Debian: "there", "missing", or "unknown" (Debian not set up, or a program on a drive, in /tmp or /run, which can
+   come and go). Read from outside, never by starting Debian: Debian's /home/rudolf is the account's folder (out_home()), the
+   rest is Debian's own tree; a bare name is looked for in Debian's own program folders. A link counts as there (lstat: an
+   absolute link inside Debian points into Debian's tree, not this one). Nothing is run and nothing is written. */
+static const char *prog_word(char *const *argv)
+{
+	if (!argv[0]) return NULL;
+	const char *b = strrchr(argv[0], '/'); b = b ? b + 1 : argv[0];
+	if (strcmp(b, "env")) return argv[0];
+	int i = 1;
+	for (; argv[i]; i++) {
+		if (!strncmp(argv[i], "--", 2)) { if (!strcmp(argv[i], "--unset")) i++; continue; }
+		if (argv[i][0] == '-' && argv[i][1]) { if (!strcmp(argv[i], "-u")) i++; continue; }
+		if (strchr(argv[i], '=')) continue;
+		break;
+	}
+	return argv[i];
+}
+static int prog_there(const char *w)
+{
+	char p[1300]; struct stat st;
+	if (!w || !*w || strstr(w, "..")) return -1;
+	if (w[0] == '/') {
+		static const char *const AWAY[] = { "/media/", "/mnt/", "/run/", "/tmp/", "/proc/", "/dev/", "/sys/", NULL };
+		for (int i = 0; AWAY[i]; i++) if (!strncmp(w, AWAY[i], strlen(AWAY[i]))) return -1;
+		if (!strncmp(w, "/home/rudolf/", 13)) snprintf(p, sizeof p, "%s/%s", out_home(), w + 13);
+		else snprintf(p, sizeof p, ROOT "%s", w);
+		return !lstat(p, &st);
+	}
+	if (strchr(w, '/')) return -1;
+	static const char *const D[] = { "/usr/local/bin", "/usr/bin", "/bin", "/usr/local/games", "/usr/games", "/usr/local/sbin", "/usr/sbin", "/sbin", NULL };
+	for (int i = 0; D[i]; i++) { snprintf(p, sizeof p, ROOT "%s/%s", D[i], w); if (!lstat(p, &st)) return 1; }
+	return 0;
+}
+static int cmd_check(const char *id)
+{
+	if (!installed()) { printf("unknown\n"); return 0; }
+	char p[900]; desk k; find_launcher(id, p, sizeof p, &k);
+	char *argv[64]; int field = 0, n = split_exec(&k, NULL, argv, &field);
+	int t = n ? prog_there(prog_word(argv)) : 0;
+	printf("%s\n", t < 0 ? "unknown" : t ? "there" : "missing");
+	return 0;
 }
 
 /* ------------------------------------------------------------------ 1.6.4 Part 9, item 6: Wine kept to its own folder
@@ -2017,7 +2067,7 @@ static int debs_sync(int with_main)
 #ifndef RUDOLF_DEBIAN_NO_MAIN   /* (a test builds run_only alone: iso/qt/host/blzrun161_t.sh) */
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: rudolf-debian status|setup|tools|passwd|start|stop|run|pty|apps|launch|update|remove\n"); return 1; }
+	if (argc < 2) { fprintf(stderr, "usage: rudolf-debian status|setup|tools|passwd|start|stop|run|pty|apps|launch|check|update|remove\n"); return 1; }
 	const char *c = argv[1];
 	if (getuid() != 0) die("run as root");
 	umask(022);
@@ -2063,6 +2113,7 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "pty")) { if (argc < 3) die("pty ID"); return cmd_pty(argv[2], argc > 3 && !strcmp(argv[3], "--root")); }
 	if (!strcmp(c, "apps")) return cmd_apps();
 	if (!strcmp(c, "launch")) { if (argc < 3) die("launch APP-ID [FILE]"); return cmd_launch(argv[2], argc > 3 ? argv[3] : NULL); }
+	if (!strcmp(c, "check")) { if (argc < 3) die("check APP-ID"); return cmd_check(argv[2]); }   /* 1.6.4: is its program there */
 	if (!strcmp(c, "runfile")) { if (argc < 4) die("runfile appimage|bin FILE"); return cmd_runfile(argv[2], argv[3]); }
 	if (!strcmp(c, "keepfile")) { if (argc < 4) die("keepfile FILE NAME"); return cmd_keepfile(argv[2], argv[3]); }
 	if (!strcmp(c, "devices")) return cmd_devices();

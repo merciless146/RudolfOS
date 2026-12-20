@@ -123,7 +123,7 @@ const site = mark => `<!doctype html><meta charset="utf-8"><title>Site ${mark}</
     '--no-first-run', '--no-default-browser-check'];
   if (process.getuid && process.getuid() == 0) args.push('--no-sandbox');   /* (a root test machine only: the runner is not root) */
   if (process.env.OFFSCREEN == '1') args.push('--window-position=-2400,-1400');   /* (a machine whose desktop is in use) */
-  const open = async () => chromium.launchPersistentContext(PROF, Object.assign({headless: process.env.HEADLESS == '1', viewport: {width: 1280, height: 800}, args}, CHROME ? {executablePath: CHROME} : {}));
+  const open = async () => chromium.launchPersistentContext(PROF, Object.assign({headless: process.env.HEADLESS == '1', viewport: {width: 1280, height: 800}, args, env: Object.assign({}, process.env, require('../host/fixtures/chromehome.js')(T))}, CHROME ? {executablePath: CHROME} : {}));
   let ctx = await open();
   const ver = ctx.browser() ? ctx.browser().version() : '';
   const iwaIn = async c => {

@@ -540,3 +540,5 @@ html.dark .ssbar{background:#1e293b}html.dark .ssq{background:#0f172a;border-col
 .xpk-end{justify-content:flex-end}
 .xpk-end .xpk-msg{margin-right:auto;border:0;background:none;color:#b91c1c;font-size:12px}
 .xpk-ok{min-width:84px}
+/* 1.6.4: a Desktop launcher whose program is gone (shell25.js deskGone): greyed out, as the native desktop draws it */
+#desk>.ic.fic.gone{opacity:.5}

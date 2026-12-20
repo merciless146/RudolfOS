@@ -4,14 +4,18 @@ name: Wine's shortcuts on the desktop (1.6.3)
 # show as their programs (the launcher's Name= and Icon=, the Start menu's own way of drawing and starting them) and stay files
 # for Rename, Delete, Copy and Move. iso/qt/shell2/winedesk163_t.js is the page's own checks (Chromium); iso/qt/native's is the
 # native desktop's, run under rudolf-native as the window manager. Fails on main: there is no launcher there.
+# 1.6.4 (the owner's ThinkPad, 2026-12-19): a launcher whose program is gone shows greyed out and opens nothing
+# (iso/qt/shell2/deskgone164_t.js, the native test's 7a-7b; rudolf-debian's check, iso/qt/host/debcheck164_t.sh), and a test's
+# Chromium never writes a launcher into the real home (iso/qt/host/chromehome164_t.sh).
 on:
   workflow_dispatch:
   push:
-    branches: ['winedesk163']
-    paths: ['desktop/shell25.js', 'desktop/deskquick63.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-debian.c', 'iso/qt/shell2/winedesk163_t.js', 'iso/qt/native/winedesk163_t.js', '.github/workflows/winedesk163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+    branches: ['winedesk163', 'deadlnk164']
+    paths: ['desktop/shell25.js', 'desktop/deskquick63.js', 'desktop/oneapp59.js', 'desktop/styles25.css', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/winedesk163_t.js', 'iso/qt/native/winedesk163_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/shell2/deskgone164_t.js', 'iso/qt/host/debcheck164_t.sh', 'iso/qt/host/chromehome164_t.sh', 'iso/qt/host/fixtures/chromehome.sh', 'iso/qt/host/fixtures/chromehome.js', '.github/workflows/winedesk163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
-    paths: ['desktop/shell25.js', 'desktop/deskquick63.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-debian.c',
-      'iso/qt/shell2/winedesk163_t.js', 'iso/qt/native/winedesk163_t.js', '.github/workflows/winedesk163-check.yml']
+    paths: ['desktop/shell25.js', 'desktop/deskquick63.js', 'desktop/oneapp59.js', 'desktop/styles25.css', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c',
+      'iso/qt/shell2/winedesk163_t.js', 'iso/qt/native/winedesk163_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/shell2/deskgone164_t.js', 'iso/qt/host/debcheck164_t.sh',
+      'iso/qt/host/chromehome164_t.sh', 'iso/qt/host/fixtures/chromehome.sh', 'iso/qt/host/fixtures/chromehome.js', '.github/workflows/winedesk163-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -30,6 +34,12 @@ jobs:
         run: cd desktop && python3 build19.py ../iso/www/index.html
       - name: "winedesk163_t.js: the launcher, the shortcut beside it, the shortcut of its own, the link"
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/winedesk163_t.js
+      - name: "deskgone164_t.js: a launcher whose program is gone, greyed out (1.6.4)"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/deskgone164_t.js
+      - name: "debcheck164_t.sh: rudolf-debian check, read from outside (1.6.4)"
+        run: sudo sh iso/qt/host/debcheck164_t.sh
+      - name: "chromehome164_t.sh: a test's Chromium never writes into the real home (1.6.4)"
+        run: sudo apt-get install -y -qq xvfb >/dev/null && sh iso/qt/host/chromehome164_t.sh "$(ls -d ~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome | tail -1)"
   native:
     runs-on: ubuntu-24.04
     timeout-minutes: 45

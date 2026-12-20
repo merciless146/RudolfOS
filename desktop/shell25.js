@@ -284,7 +284,26 @@ function deskOpenProg(p,fn){if(p.lnk){const ls=typeof lxLaunchers=='function'?lx
   if(!x||!r)return notify(p.name,'It is a Windows shortcut, and there is no Wine here to open it.',{kind:'error'});return lxRun(x,r)}
  if(p.x)return lxRun(p.x);
  lxApi('debian/launch?id=d-'+deskHex(fn)).catch(e=>notify(p.name,e.message,{kind:'error'}))}
-function openDeskIcon(el){const fn=el&&el.dataset.fn;if(!fn)return;const p=deskProg(fn);if(p)return deskOpenProg(p,fn);openPath(homePath('DESKTOP').concat(fn))}
+/* 1.6.4 (the owner's ThinkPad, 2026-12-19): a launcher whose program is gone. Six "Rudolf OS" launchers on the Desktop started a
+   test copy of Chromium that was long gone, and showed as working programs. A launcher that is not one of the Start menu's
+   (those are known to be there) is checked once (rudolfd's debian/check: rudolf-debian reads Debian's tree, starting nothing):
+   one whose program is missing shows greyed out (.gone, half its opacity, as the native desktop draws it too), "Program not
+   found" in its title; opening it says so in a notification whose action moves the launcher to the Trash. Asked again when the
+   file changes; an "unknown" answer (Debian not set up, or a program on a drive) leaves it as it was and is asked again after a
+   minute. */
+const DKCHK={};
+function deskGone(fn){const c=DKCHK[fn];return !!(c&&c.r=='missing'&&c.t===deskEntryText(fn))}
+function deskCheck(fn,el){const t=deskEntryText(fn),c=DKCHK[fn];if(typeof RD=='undefined'||!RD||t==null)return Promise.resolve();
+ if(c&&c.t===t&&(c.busy||(c.r&&c.r!='unknown')||Date.now()-c.at<60000))return c.p;
+ const o=DKCHK[fn]={t,r:c&&c.t===t?c.r:'',at:Date.now(),busy:1};
+ o.p=lxApi('debian/check?id=d-'+deskHex(fn)).then(j=>{o.r=(j&&j.message)||'unknown'},()=>{o.r='unknown'}).finally(()=>{o.busy=0;o.at=Date.now();
+  if(DKCHK[fn]===o&&el&&el.isConnected){const g=deskGone(fn);if(g!==el.classList.contains('gone'))deskSync()}});return o.p}
+function deskGoneSay(p,fn){const path=homePath('DESKTOP').concat(fn);
+ notify(p.name,'The program this shortcut starts is not on this computer anymore. Click here to move the shortcut to the Trash.',{kind:'error',action:()=>{if(trashPut([path]))EXPL.forEach(f=>f())}})}
+/* (a launcher outside the Start menu not checked yet -- the native desktop's hidden page, just opened -- is checked first) */
+async function openDeskIcon(el){const fn=el&&el.dataset.fn;if(!fn)return;const p=deskProg(fn);
+ if(p&&!p.lnk&&!p.x){const c=DKCHK[fn];if(!c||c.t!==deskEntryText(fn)||c.busy||!c.r)try{await deskCheck(fn,el)}catch(e){}if(deskGone(fn))return deskGoneSay(p,fn)}
+ if(p)return deskOpenProg(p,fn);openPath(homePath('DESKTOP').concat(fn))}
 function deskSync(){if(!USER)return;const d=deskFiles(),want=new Set(d?Object.keys(d):[]);
  [...want].forEach(n=>{if(deskPaired(n))want.delete(n)});
  [...DESK.querySelectorAll(':scope > .ic.fic')].forEach(el=>{if(!want.has(el.dataset.fn)){el.remove();IC=IC.filter(x=>x!==el);delete cells[el.dataset.n]}});
@@ -296,8 +315,10 @@ function deskSync(){if(!USER)return;const d=deskFiles(),want=new Set(d?Object.ke
   /* 1.6.3: a launcher or a shortcut shows as its program; every other file as before (its own name and picture) */
   const p=deskProg(n),b=el.querySelector('b');
   if(p){delete el.dataset.lx;if(p.x)el.dataset.lx=p.x.deb?'lx:deb-'+p.x.deb:'lx:'+p.x.desktop;if(!deskLxIcon(b,p.x,p.e))b.textContent='🖥️';
-   el.querySelector('span').textContent=p.name;el.title=p.name+' — '+(p.lnk?'Windows shortcut':'Program')}
-  else{b.textContent=fIcon(n,v);el.querySelector('span').textContent=n;el.title=n+' — '+fType(n,v)}});
+   el.querySelector('span').textContent=p.name;el.title=p.name+' — '+(p.lnk?'Windows shortcut':'Program')
+   /* (1.6.4: a launcher outside the Start menu whose program is gone: greyed out) */
+   if(!p.lnk&&!p.x){deskCheck(n,el);const g=deskGone(n);el.classList.toggle('gone',g);if(g)el.title=p.name+' — Program not found'}else el.classList.remove('gone')}
+  else{el.classList.remove('gone');b.textContent=fIcon(n,v);el.querySelector('span').textContent=n;el.title=n+' — '+fType(n,v)}});
  try{layIcons()}catch(e){}}
 function deskIconDrag(d){let sx,sy,ox,oy,mv=0,dn=0;d.addEventListener('pointerdown',e=>{if(e.button!==0)return;dn=1;mv=0;sx=e.clientX;sy=e.clientY;ox=d.offsetLeft;oy=d.offsetTop;d.setPointerCapture(e.pointerId)});
  d.addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;d.style.transition='none';d.style.zIndex=5;d.style.left=ox+dx+'px';d.style.top=oy+dy+'px'});

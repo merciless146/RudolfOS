@@ -2609,6 +2609,24 @@ static void api_debian(struct req *r, const char *what)
 		if (p < 0 || !WIFEXITED(st) || WEXITSTATUS(st)) { reply_err(r->fd, 500, "it could not be put in the Start menu"); return; }
 		reply_ok(r->fd, "kept"); return;
 	}
+	/* 1.6.4 (the owner's ThinkPad, 2026-12-19): whether a launcher's program is there (rudolf-debian check: read from
+	   outside, nothing started or written), so the desktop can show a launcher whose program is gone greyed out.
+	   The answer is one word: there, missing or unknown. */
+	if (!strcmp(what, "check")) {
+		const char *q1 = qparam(r->query, "id"); char idb[220] = ""; if (q1) snprintf(idb, sizeof idb, "%s", q1);
+		if (!*idb || strlen(idb) > 200 || strspn(idb, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-+") != strlen(idb)) { reply_err(r->fd, 400, "bad app"); return; }
+		int pf[2]; if (pipe2(pf, O_CLOEXEC)) { reply_err(r->fd, 500, "could not check"); return; }
+		char a0[] = "rudolf-debian", a1[] = "check"; char *argv[] = {a0, a1, idb, NULL};
+		pid_t p = fork();
+		if (!p) { int nul = open("/dev/null", O_RDWR); if (nul >= 0) { dup2(nul, 0); dup2(nul, 2); } dup2(pf[1], 1); execv(DEBIAN_BIN, argv); _exit(127); }
+		close(pf[1]); char out[32] = ""; size_t got = 0;
+		if (p > 0) { ssize_t k; while (got < sizeof out - 1 && (k = read(pf[0], out + got, sizeof out - 1 - got)) > 0) got += (size_t)k; }
+		close(pf[0]); out[got] = 0; int st = 1; if (p > 0) waitpid(p, &st, 0);
+		char *nl = strchr(out, '\n'); if (nl) *nl = 0;
+		if (p < 0 || !WIFEXITED(st) || WEXITSTATUS(st)) { reply_err(r->fd, 404, "no such app"); return; }
+		if (strcmp(out, "there") && strcmp(out, "missing") && strcmp(out, "unknown")) snprintf(out, sizeof out, "unknown");
+		reply_ok(r->fd, out); return;
+	}
 	if (!strcmp(what, "launch")) {
 		char idc[220] = "", filec[1100] = ""; const char *q1 = qparam(r->query, "id"); if (q1) snprintf(idc, sizeof idc, "%s", q1);
 		const char *q2 = qparam(r->query, "file"); if (q2) snprintf(filec, sizeof filec, "%s", q2);

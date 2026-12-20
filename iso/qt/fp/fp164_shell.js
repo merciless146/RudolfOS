@@ -39,7 +39,8 @@ addEventListener('message',e=>{const m=e.data;if(m&&m.rudolfShell=='log')fetch('
 const key = path.join(T, 'test.key');
 const id = cp.execFileSync('python3', [path.join(REPO, 'iso/systools/mkiwa.py'), 'key', key]).toString().trim().split(/\s/)[0];
 const swbn = path.join(T, 'shell.swbn'); cp.execFileSync('python3', [path.join(REPO, 'iso/systools/mkiwa.py'), 'build', app, swbn, key]);
-const env0 = Object.assign({}, process.env); for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'no_proxy', 'NO_PROXY']) delete env0[k];
+const env0 = Object.assign({}, process.env, require('../host/fixtures/chromehome.js')(T));   /* (1.6.4: Chromium's own home, never the real one's Desktop) */
+ for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'no_proxy', 'NO_PROXY']) delete env0[k];
 const has = r => fs.existsSync(path.join(OUT, r + '.json'));
 const site = (k, run, q) => [`http://127.0.0.${k == 'b' ? 2 : 1}:${PORT}/?post=${run}${q || ''}`, k, run, q || ''];   // (the address, and what makes it)
 const line_len = s => ('app=browser&tor=1&fp=' + s).length;

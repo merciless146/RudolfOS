@@ -58,7 +58,7 @@ setInterval(()=>{d[Math.floor(Math.random()*d.length)].s+='.'},1000);</script>`;
     '--disk-cache-size=67108864', '--no-first-run', '--no-default-browser-check'];
   if (!REAL) args.push(`--host-resolver-rules=MAP *.test 127.0.0.1`);
   if (process.getuid && process.getuid() == 0) args.push('--no-sandbox');   /* (a root test machine only: the runner is not root) */
-  const ctx = await chromium.launchPersistentContext(path.join(T, 'profile'), Object.assign({headless: false, viewport: {width: 1280, height: 800}, args}, CHROME ? {executablePath: CHROME} : {}));
+  const ctx = await chromium.launchPersistentContext(path.join(T, 'profile'), Object.assign({headless: false, viewport: {width: 1280, height: 800}, args, env: Object.assign({}, process.env, require('../host/fixtures/chromehome.js')(T))}, CHROME ? {executablePath: CHROME} : {}));
   const ver = ctx.browser() ? ctx.browser().version() : '';
   const first = ctx.pages()[0] || await ctx.newPage();
   let iwa; for (let i = 0; i < 20 && !iwa; i++) {
