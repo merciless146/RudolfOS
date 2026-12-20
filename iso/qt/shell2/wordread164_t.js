@@ -87,6 +87,30 @@ function synthOds() {
   const x = `<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3"><office:body><office:spreadsheet><table:table table:name="Budget"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell table:number-columns-spanned="2" office:value-type="string"><text:p>Budget</text:p></table:table-cell><table:covered-table-cell/></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>Category</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>Amount</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>Apples</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="12"><text:p>12</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>Pears</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="7"><text:p>7</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>Total</text:p></table:table-cell><table:table-cell table:formula="of:=SUM([.B3:.B4])" office:value-type="float" office:value="19"><text:p>19</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>`;
   return zip([['mimetype', 'application/vnd.oasis.opendocument.spreadsheet'], ['content.xml', x]]);
 }
+/* the same old .DOC with its WordDocument stream starting at sector 0 (a valid sector: only ENDOFCHAIN and FREESECT end a chain);
+   the FAT moved to a new last sector */
+function sector0Doc() {
+  const ss = 512, a = oleDoc(), b = Buffer.alloc(a.length + ss); a.copy(b);
+  const off = i => 512 + i * ss, fatAt = off(18);
+  b.copy(b, fatAt, off(0), off(0) + ss);   // the FAT to sector 18
+  a.copy(b, off(0), off(2), off(2) + ss);   // WordDocument's first sector to sector 0
+  b.fill(0, off(2), off(2) + ss);
+  const fat = (i, v) => b.writeUInt32LE(v >>> 0, fatAt + i * 4);
+  fat(0, 3); fat(2, 0xFFFFFFFF); fat(18, 0xFFFFFFFD);
+  b.writeUInt32LE(18, 76);   // the header's first FAT sector
+  b.writeUInt32LE(0, 1024 + 128 + 116);   // WordDocument (the directory's second entry) starts at 0
+  return b;
+}
+/* a sheet whose row is one cell of 5 repeated three times, then LibreOffice's empty filler; and one with 10,001 merges */
+function repeatOds() {
+  const x = `<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3"><office:body><office:spreadsheet><table:table table:name="R"><table:table-row><table:table-cell table:number-columns-repeated="3" office:value-type="float" office:value="5"><text:p>5</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="9"><text:p>9</text:p></table:table-cell><table:table-cell table:number-columns-repeated="1020"/></table:table-row><table:table-row table:number-rows-repeated="1048575"><table:table-cell table:number-columns-repeated="1024"/></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>`;
+  return zip([['mimetype', 'application/vnd.oasis.opendocument.spreadsheet'], ['content.xml', x]]);
+}
+function mergesOds(n) {
+  const row = '<table:table-row>' + '<table:table-cell table:number-columns-spanned="2" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell><table:covered-table-cell/>'.repeat(10) + '</table:table-row>';
+  const x = `<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3"><office:body><office:spreadsheet><table:table table:name="M">${row.repeat(Math.ceil(n / 10))}</table:table></office:spreadsheet></office:body></office:document-content>`;
+  return zip([['mimetype', 'application/vnd.oasis.opendocument.spreadsheet'], ['content.xml', x]]);
+}
 function synthOdp() {
   const x = `<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.3"><office:body><office:presentation><draw:page draw:name="Slide 1"><draw:frame presentation:class="title" svg:x="0.7in" svg:y="0.7in" svg:width="7in" svg:height="1in"><draw:text-box><text:p>Quarterly Report</text:p></draw:text-box></draw:frame><draw:frame svg:x="0.7in" svg:y="2in" svg:width="7in" svg:height="1.5in"><draw:text-box><text:p>First bullet</text:p><text:p>Second bullet</text:p></draw:text-box></draw:frame><draw:frame svg:x="6in" svg:y="4in" svg:width="1in" svg:height="0.75in" draw:name="Tiny picture"><draw:image xlink:href="Pictures/pixel.png"/></draw:frame><presentation:notes><text:p>Speaker note</text:p></presentation:notes></draw:page><draw:page draw:name="Slide 2"><draw:frame svg:x="0.7in" svg:y="0.7in" svg:width="7in" svg:height="1in"><draw:text-box><text:p>Second Slide</text:p></draw:text-box></draw:frame></draw:page></office:presentation></office:body></office:document-content>`;
   return zip([['mimetype', 'application/vnd.oasis.opendocument.presentation'], ['content.xml', x], ['Pictures/pixel.png', Buffer.from(S.PIXEL_PNG_BASE64, 'base64')]]);
@@ -195,6 +219,12 @@ function sofficeRoundTrip(dir, origDocx, roundDocx) {
   await q("document.querySelector('.xpk-yes').click()"); await wait(700);
   const docAfter = await q("node(['C:','DOCS','SOURCE.DOC'])"), oldSaved = await parseSavedDocx('SOURCE.DOCX');
   ok('4e. it writes SOURCE.DOCX with the old document\'s words, headings, lists, table, picture placeholder and bold, leaves SOURCE.DOC untouched', docAfter == docBefore && S.SOURCE_TEXT.every(t => oldSaved.html.replace(/<[^>]*>/g, ' ').includes(t)) && /<h1>.*Quarterly Report.*<\/h1>/.test(oldSaved.html) && /<h2>.*Details.*<\/h2>/.test(oldSaved.html) && /<ul>.*First bullet.*Second bullet/.test(oldSaved.html) && /<ol>.*First number.*Second number/.test(oldSaved.html) && /<table/.test(oldSaved.html) && /old Word picture/.test(oldSaved.html) && /<b>bold<\/b>/.test(oldSaved.html), {untouched: docAfter == docBefore, html: oldSaved.html.slice(0, 300)});
+  // 4f-4g (Claude's fixes): sector 0 is a sector; the old .DOC text limit
+  await closeWins(); await put('SECTOR0.DOC', sector0Doc());
+  ok('4f. an old .DOC whose WordDocument stream starts at sector 0 opens with all its words', await openWord('SECTOR0.DOC', 'Quarterly Report') && await q("(()=>{const w=wins.find(w=>w.X&&w.el.isConnected);return !!w&&/Quarterly Report/.test(w.X.ed.textContent)&&/Second number/.test(w.X.ed.textContent)})()"));
+  await closeWins(); await q('WPR_LIMITS.text=200');
+  const big = await q("wprDocRead(offBytes(node(['C:','DOCS','SOURCE.DOC']))).then(()=>'opened',e=>e.message)"); await q('WPR_LIMITS.text=20000000');
+  ok('4g. an old .DOC over the text limit (20 million characters; 200 for this check) is refused in one line', /too large to open \(more than 20 million characters\)\. Nothing was opened\./.test(big), big);
   // 5. .ODS in SpreadsheetPro (default app)
   await closeWins(); await q("openPath(['C:','DOCS','SOURCE.ODS'])"); const so = await until(p, `(()=>{const w=wins.find(w=>w.sp&&w.el.isConnected&&w.sp.file&&w.sp.file.at(-1)=='SOURCE.ODS');if(!w)return null;const sp=w.sp,sh=sp.book.sheets[0];return{app:w.app,sheets:sp.book.sheets.map(s=>s.name),A1:sp.text('A1'),A2:sp.text('A2'),B2:sp.text('B2'),A3:sp.text('A3'),B3:sp.value('B3'),A4:sp.text('A4'),B4:sp.value('B4'),A5:sp.text('A5'),B5:sp.value('B5'),B5f:sp.cell('B5')&&sp.cell('B5').f,merges:sh.merges,rendered:sh.el&&sh.el.textContent.includes('Apples')}})()`, 10000);
   ok('5a. .ODS opens in SpreadsheetPro by default: sheet Budget, values, formula =SUM(B3:B4) = 19, merged cells', so && so.app == 'sheet' && so.sheets.join() == 'Budget' && so.A1 == 'Budget' && so.A2 == 'Category' && so.B2 == 'Amount' && so.A3 == 'Apples' && so.B3 == 12 && so.A4 == 'Pears' && so.B4 == 7 && so.A5 == 'Total' && so.B5 == 19 && /SUM\(B3:B4\)/i.test(so.B5f || '') && so.merges.some(m => m.r0 == 0 && m.c0 == 0 && m.c1 == 1), so);
@@ -209,6 +239,13 @@ function sofficeRoundTrip(dir, origDocx, roundDocx) {
   const dlg5d = await q(`(()=>{const nm=document.querySelector('.rmbox .n');return nm?nm.value:''})()`);
   ok('5d. Save for an .ODP redirects to a new .PPTX name (SOURCE.PPTX), never back over the .ODP', dlg5d == 'SOURCE.PPTX', dlg5d);
   await q("(()=>{const c=document.querySelector('.rmbox .c');if(c)c.click();document.querySelectorAll('.rmodal').forEach(x=>x.remove());return 1})()");
+  await put('REPEAT.ODS', repeatOds()); await put('MERGES.ODS', mergesOds(10001));
+  const rp = await q("wprOdsRead(offBytes(node(['C:','DOCS','REPEAT.ODS']))).then(b=>{const v=[...b.sheets[0].cells.values()];return{fives:v.filter(c=>c.v===5).length,nine:v.filter(c=>c.v===9).length,n:v.length}},e=>({err:e.message}))");
+  ok('5e. .ODS: a cell repeated three times is three cells (then the 9 in the fourth column); LibreOffice\'s empty filler adds nothing', rp && rp.fives == 3 && rp.nine == 1 && rp.n == 4, rp);
+  const mg = await q("wprOdsRead(offBytes(node(['C:','DOCS','MERGES.ODS']))).then(()=>'opened',e=>e.message)");
+  ok('5f. .ODS with more than 10,000 merged cells: refused in one line', /more than 10,000 merged cells\. Nothing was opened\./.test(mg), mg);
+  const shd = await q("wprDocxWrite('<p><span style=\"background-color:#3366cc\">blue</span></p>',null).then(async z=>{const zz=await JSZip.loadAsync(z instanceof Blob||z instanceof Uint8Array||z instanceof ArrayBuffer?z:await z.generateAsync({type:'uint8array'}));return zz.file('word/document.xml').async('string')})");
+  ok('5g. a text background colour is saved as that colour\'s shading, not a yellow highlight', /<w:shd w:val="clear" w:color="auto" w:fill="3366CC"\/>/.test(shd || '') && !/w:highlight/.test(shd || ''), (shd || '').slice(0, 300));
   // 6. default apps and LibreOffice kept as an "Open with" choice
   const op = await q(`(()=>{const g=e=>openersFor(['C:','DOCS','X.'+e]).map(o=>o[0]);return{odt:g('ODT'),ods:g('ODS'),odp:g('ODP')}})()`);
   ok('6a. File Explorer openers: .ODT -> WordPro, .ODS -> SpreadsheetPro, .ODP -> PresentPro are the defaults', op.odt[0] == 'wordpro' && op.ods[0] == 'sheet' && op.odp[0] == 'deck' && op.odt.includes('wordpro') && op.ods.includes('sheet') && op.odp.includes('deck'), op);
