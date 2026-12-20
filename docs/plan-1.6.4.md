@@ -1797,7 +1797,7 @@ because a check runs only when its own files change.
    on the owner: turning on private vulnerability reporting, and the timescales.
 - The outside penetration test is 1.6.5's (`docs/plan-1.6.5.md`).
 
-### Part 15. A compositor for the native desktop, on X11 (the owner, 2026-12-06)
+### Part 15. A compositor for the native desktop, on X11 (the owner, 2026-12-06) -- ITEM 1 BUILT; ITEMS 2 TO 6 MOVED TO 1.6.5 (the owner, 2026-12-20)
 **The owner:** "Write the X11 compositor as part of the 1.6.4 plan, and shelve the Wayfire choice to be considered for 3.0."
 Rudolf OS stays on X11 (AGENTS.md: Wayland is WendigOS's). Today the native desktop has no compositor: each window draws
 straight to the screen. So Native cannot draw see-through pictures, and it falls short of Chromium in four places:
@@ -1892,6 +1892,9 @@ should appear and function exactly as it does in Chromium mode."
   leaving X11, which is WendigOS's road, and rebuilding Native as Wayfire's C++ plugins. Shelved to 3.0's Wayland
   decision (`docs/plan-3.0.md`, Wayland, W0). picom (a separate X11 compositor) was also weighed: its animations are its
   own, not the page's, and it would be a second program over Native's windows, so the compositor goes inside rudolf-native.
+
+**The owner's decision (2026-12-20, 10:16 CST): "Go, in 1.6.5".** Item 1 (the measure and its prototype, #1198, #1200) stays here as
+built. Items 2 to 6 are go, and are 1.6.5's Part 11 (`docs/plan-1.6.5.md`), written there from this part as it stands.
 
 ### Part 16. "Connected, no internet" (the owner, 2026-12-07)
 On 2026-12-07 the ThinkPad joined the owner's phone hotspot (an address, a default route and DNS from the phone) and the
@@ -3018,6 +3021,10 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    (`elementFromPoint`), so the faint ─ □ ✕ are Chromium's own, drawn above the page. They are within the check's limit and
    need a look at Chromium's unframed mode (a switch or a policy for rudolf-launch to pass) before anything is changed.
    Step 4 (`linkmenu` on GitHub's runner) is read from this PR's own run.
+   **Step 3 in 1.6.4 (the owner, 2026-12-20: "Fix in 1.6.4").** Claude's: find which of Chromium's switches or policies keeps
+   an unframed app's own ─ □ ✕ from being drawn (or gives the page a Window Controls Overlay it can cover), and pass it from
+   rudolf-launch for Oracle only; Native's frame keeps its own buttons. Checked by `same_oracle.py` (none of Chromium's buttons in
+   the tab strip, measured, not only within the limit) and on Chromium mode, where Oracle is unchanged.
 8. **Oracle's dark pages: negative video previews (Claude; the owner, 2026-12-19: "Is it possible that 'dark pages' being turned
    on in Oracle causes issues with YouTube showing negative color video previews and flashing as negative color video images
    when first starting, alongside other general page issues and crashes? If so, write the necessary fixes.").** Dark pages
@@ -3144,6 +3151,14 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    on the processor even with this fix. An "h264ify"-like choice (Oracle telling YouTube it cannot play AV1 where the card cannot
    decode it, so YouTube sends VP9) would move most of YouTube onto the card on such computers; it changes what websites see
    (Part 17's fingerprinting: the answer would differ by card), so it is the owner's choice: off, automatic by card, or a setting.
+   **The owner's choice (2026-12-20): a setting, off by default.** Oracle › Settings › "Prefer video formats the graphics card can
+   play" (off). When on, and only on a card whose decoders (Chromium's own `chrome://gpu` list, read once) have no AV1, Oracle's
+   pages are told AV1 cannot be played (`MediaSource.isTypeSupported`, `HTMLMediaElement.canPlayType` and
+   `navigator.mediaCapabilities.decodingInfo` answer no for `av01`), so YouTube sends VP9 or H.264. Off, nothing is changed. With
+   Part 17's fingerprinting protection on, the answer is the same on every card where it is on (the setting itself is the only
+   thing a site could learn). Who: a free agent (Freebuff), Claude reviewing the fingerprinting side. Tests: a page test with a
+   stand-in card (with and without AV1), the three answers, off changes nothing; the owner's checklist: a YouTube video with Stats
+   for nerds shows `vp09` and `kIsPlatformVideoDecoder: true` with it on, `av01` with it off.
    **Status (2026-12-20): built; follow-up PR #1379 (an unchanged Chromium's layer gets the snap's newer libva).** **Owner's checklist (the ThinkPad, after the next beta):** chrome://gpu shows GPU0
    VENDOR=0x1002, DEVICE=0x1636 and "Video Decode: Hardware accelerated"; chrome://media-internals for a VP9 video
    (YouTube's "Stats for nerds" codec vp09) shows kIsPlatformVideoDecoder true and VaapiVideoDecoder (or VDVideoDecoder); no
@@ -3225,7 +3240,7 @@ Devices' Settings for a mouse or touchpad (Pointer and touch), Help › Accessib
 and Native (rudolf-native.c `tb_personalize`; rudolf-settings' Devices). No notification, Blitzen action or `settings:` link opened a page that
 moved: none needed changing. Tests: `iso/qt/shell2/pslinks64_t.js`, Native's `tbbeh_t.js` and `flybeh_t.js` against Chromium.
 
-### Part 23. Sharing a folder with other computers on the network (an SMB server) -- WAITING ON THE OWNER'S DECISION (the HP desktop's report, 2026-12-19)
+### Part 23. Sharing a folder with other computers on the network (an SMB server) -- DECIDED, IN 1.6.4 (the owner, 2026-12-20; the HP desktop's report, 2026-12-19)
 The owner's father, on the HP desktop (1.6.3), tried the other way round from Part 20 item 11: serving files FROM Rudolf OS to
 another computer's Samba client. Rudolf OS cannot: it has an SMB client (Part 20, `rudolfd-shares.inc`, the kernel's CIFS) but no
 SMB server, and nothing listens for one. **Nothing of this part is built until the owner decides**: it opens a network service on
@@ -3279,9 +3294,24 @@ as the network's own isolation (a café's Wi-Fi). The image grows.
 6. Who may share: administrators only, or every account with an administrator's approval each time?
 7. WendigOS too, or Rudolf OS only?
 
-**Status (2026-12-19): planned only; waiting on the owner's decision.** Nothing built.
+**The owner's answers (2026-12-20, 10:16-10:30 CST):**
+1. Build it: **yes, in 1.6.4.**
+2. **Samba (`smbd`)**, after a side-by-side of the two: a bug in it stays in one confined program run as one account; ksmbd's
+   would be the kernel's (its CVE-2022-47939, 2022, rated 10: code in the kernel from the network with no password).
+3. Guest access: **allowed, read-only only, chosen per folder** (off unless chosen). A guest share is never writable, and the
+   folder's Sharing tab says plainly that anyone on the network can read it.
+4. Read-and-write: **read-only by default, writing a choice per folder** (never for a guest share).
+5. When sharing stops: **a drop-down in Settings** (Settings › Network › Sharing: "Stop sharing when the screen locks" or "Stop
+   sharing when the account signs out"), **default: on sign-out only**. Locking with "when the screen locks" stops the server at
+   once and starts it again at unlock.
+6. Who may share: **every account, with an administrator's approval each time** (Part 12's fresh confirmation).
+7. **Both editions** (Rudolf OS and WendigOS; WendigOS's build switch carries it as everything else of `main`).
+**Status (2026-12-20): decided; to build in 1.6.4.** Claude builds items 1 to 7 and 9 (the server, rudolfd's requests, the
+confinement, the firewall, accounts and passwords: the security-critical side); item 8's pages (File Explorer's Sharing tab, the
+Settings drop-down, Help) may go to Freebuff after Claude's requests are merged, with Claude's review. The image's growth is
+measured in the PR.
 
-### Part 24. Reading Word, OpenDocument and the old Office files -- WAITING ON THE OWNER'S DECISION (the HP desktop's report, 2026-12-19)
+### Part 24. Reading Word, OpenDocument and the old Office files -- DECIDED: WORDPRO'S OWN READERS, IN 1.6.4 (the owner, 2026-12-20)
 "No odt or doc/docx reader either." Part 20 item 12 let these files in (they were blocked) and points to LibreOffice from the App
 Store's Linux apps, but **Rudolf OS itself reads none of .DOC, .DOCX, .ODT** (WordPro says so), nor .ODS, .ODP, .XLS or .PPT
 (SpreadsheetPro and PresentPro read .XLSX and .PPTX). 1.6.3's Part 1 planned WordPro's own readers (items 2 and 3: .DOCX read
@@ -3303,9 +3333,25 @@ Nothing new is installed until the owner chooses. The options:
 - **Questions for the owner:** which of 1 to 3 (1 and 2 together is possible); for 1, in 1.6.4 or 1.6.5; the formats first (Word's
   .DOCX and .DOC, then OpenDocument?); whether WordPro may write .ODT too.
 
-**Status (2026-12-19): waiting on the owner's decision.** Nothing installed, nothing built beyond Part 20 item 12.
+**The owner's answers (2026-12-20): option 1, WordPro's own readers, in 1.6.4** (no new software; LibreOffice stays installable
+from the App Store as now, not suggested more and not put in the Library; AbiWord not taken). The order, as proposed: .DOCX read and
+written, then the old .DOC read only, then .ODT read (and .ODS in SpreadsheetPro, .ODP in PresentPro). Writing .ODT was not asked:
+WordPro reads it and saves as .DOCX, and writing .ODT is a question for later. Who: a free agent (Freebuff), long, well-defined
+building with 1.6.3 Part 1 as its model; Claude reviews every parser (untrusted files: sizes, depths, ZIP bombs, external
+references and every place that makes HTML from a file, through Trusted Types). Tests: CI round-trips against LibreOffice
+(converted with it on GitHub's runner only, never shipped), the limits' refusals, all three engines.
+**Status (2026-12-20): decided; to build in 1.6.4.**
 
 ## The order
+**What is left of 1.6.4 (the owner's decisions of 2026-12-20; everything else in this plan is built).** In order, security first:
+1. **Part 23, sharing a folder (Samba)**: Claude, items 1 to 7 and 9; then item 8's pages (Freebuff, Claude reviewing).
+2. **Part 21 item 7, step 3**: Claude, Chromium's own window buttons kept out of Oracle's tab strip on Native.
+3. **Part 24, WordPro's readers**: Freebuff, .DOCX, then .DOC, then OpenDocument; Claude reviewing the parsers.
+4. **Part 21 item 12's setting** ("Prefer video formats the graphics card can play", off): Freebuff; Claude reviewing.
+5. A beta with all of them, then the owner's checklists (tonight's PRs #1372-#1386 and these) on the ThinkPad and the HP desktop,
+   then the owner's word to promote 1.6.4 to stable.
+Moved to 1.6.5: Part 15's items 2 to 6 (1.6.5's Part 11). Already 1.6.5's: full measured boot and the outside penetration test.
+
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
 priority in the same fashion."** So the plan runs in two stages. **Stage A** is everything an agent can build and test alone, in
