@@ -9,6 +9,11 @@
 #   Hardware video decoding (VA-API; libva itself is already in the base layer, mkrootfs.sh)
 #     usr/lib/MA/dri/radeonsi_drv_video.so and r600_, nouveau_, virtio_gpu_ (mesa-va-drivers: one driver, hard-linked)
 #     usr/lib/MA/dri/iHD_drv_video.so      (intel-media-va-driver: Intel Broadwell and newer; MIT)
+#   The graphics card's name for Chromium (1.6.4, docs/plan-1.6.4.md Part 21, item 12)
+#     usr/lib/MA/libpci.so.3               (libpci3, pciutils' library; GPL-2.0-or-later, 80 KB): ANGLE opens it to read
+#                                          the card's PCI vendor and device; without it Chromium's GPU process knows the card
+#                                          as 0000:0000 and VA-API opens no render node (vaapi_wrapper.cc: only the active
+#                                          card's), so no video was ever decoded on the card. Ubuntu's snap carries it too.
 # Nothing here is loaded until a program asks for Vulkan or for a video decoder, and then only the driver for the card the
 # computer has: a driver for hardware that is not there is never used. Prints what it added, piece by piece and in all;
 # fails, named, when a piece is missing or the whole is over its budget (96 MB; about 30 MB compressed in the image).
@@ -21,7 +26,7 @@ ROOT=$1; [ -d "$ROOT" ] || { echo "usage: addgpu.sh ROOT"; exit 2; }
 MA=$(gcc -print-multiarch 2>/dev/null || true); [ -n "$MA" ] || MA=x86_64-linux-gnu
 ML=/usr/lib/$MA
 BUDGET=$((96 * 1024 * 1024))
-PKGS="mesa-vulkan-drivers mesa-va-drivers"
+PKGS="mesa-vulkan-drivers mesa-va-drivers libpci3"
 [ "$MA" = x86_64-linux-gnu ] && PKGS="$PKGS intel-media-va-driver"
 have() { dpkg -s "$1" >/dev/null 2>&1; }
 need=""; for p in $PKGS; do have "$p" || need="$need $p"; done
@@ -87,5 +92,8 @@ for n in radeonsi r600 nouveau virtio_gpu iHD; do
 	echo "addgpu: video decoding: ${n}_drv_video.so, $((r / 1024)) KB"
 done
 TOTAL=$((TOTAL + VB)); echo "addgpu: video decoding: $((VB / 1024)) KB in all"
+# (1.6.4 Part 21, item 12) libpci.so.3, which Chromium's ANGLE opens by that name (dlopen) to know which card is drawing
+PL=$ML/libpci.so.3; [ -e "$PL" ] || { echo "addgpu: $PL is missing (apt-get install libpci3)"; exit 1; }
+r=$(add_lib "$PL" "$ML/"); TOTAL=$((TOTAL + r)); echo "addgpu: the card's name for Chromium: libpci.so.3, $((r / 1024)) KB"
 [ $TOTAL -lt $BUDGET ] || { echo "addgpu: the graphics drivers add $((TOTAL / 1024)) KB to the base layer: over their $((BUDGET / 1048576)) MB budget (docs/plan-1.6.3.md Part 11)"; exit 1; }
 echo "addgpu: $((TOTAL / 1024)) KB added (the libraries they needed among them), of a $((BUDGET / 1048576)) MB budget"

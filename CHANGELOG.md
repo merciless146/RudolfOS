@@ -38,6 +38,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Videos are decoded on the graphics card in Chromium (VA-API), so the computer runs cooler.** On the owner's ThinkPad
+  (Ryzen 7 PRO 4750U, Radeon) every video was decoded by the processor, which reached 87-90 °C: Chromium never opened the card's
+  video engine ("failed to find a suitable render node"). Its GPU process names the graphics card through libpci, which Rudolf OS
+  did not have, so the card was "0000:0000" and VA-API matched no render node, on every computer. libpci.so.3 (pciutils' library,
+  80 KB) is now in the base layer, and the release's layer check asks for it. Where Ubuntu's Chromium brings a newer libva than the
+  system's, it is kept with Chromium, and the drivers' folder is given to libva, so Chromium does not refuse it as "too old".
+  VP9, H.264 and HEVC are decoded on the card where it has them (with Settings › Display › Graphics card drawing on the card);
+  AV1 stays on the processor on cards without AV1 decoding, such as this Radeon.
 - **YouTube no longer stops every video after about a minute; the system keeps your time zone (all three desktops).** On the
   owner's ThinkPad YouTube showed "Something went wrong" partway into nearly every video, in Oracle and in a plain Chromium window
   alike: its servers refused the stream ("ump.spsrejectfailure") because this Chromium failed YouTube's bot check. Rudolf OS
