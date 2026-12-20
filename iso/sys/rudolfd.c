@@ -6440,6 +6440,7 @@ static void api(struct req *r)
 		if (rename(tp, desk_ls)) { if (lf >= 0) close(lf); reply_err(r->fd, 500, "could not save"); return; }
 		if (lf >= 0) close(lf);
 		au_sync();   /* 1.5.9 (15.3): a Linux user for each account, made and removed with it */
+		tz_follow();   /* (1.6.4: the clock's time zone is the system's: rudolfd-desktop.inc) */
 		if (hold) { fresh_acct_reply(r, hg, fname, fwhy); return; }
 		reply_ok(r->fd, "saved"); return;
 	}
@@ -6937,6 +6938,7 @@ int main(int argc, char **argv)
 		if (root_have("power")) { pid_t pp = fork(); if (pp == 0) { const char *av[] = { "power", "apply", NULL }; int nul = root_null(); if (root_call(av, nul, nul, nul) < 0 && system("/usr/lib/rudolf/power apply >/dev/null 2>&1") != 0) {} _exit(0); } }   /* (1.6.1 Part 11) */
 		else if (system("/usr/lib/rudolf/power apply >/dev/null 2>&1 &") != 0) {}
 	}
+	tz_follow();   /* 1.6.4: the clock's time zone, the system's (rudolfd-desktop.inc) */
 	vpn_boot();   /* 1.6.2 (plan-1.6.2 Part 33): an "Always on" VPN */
 	int s = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0), one = 1;
 	setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);

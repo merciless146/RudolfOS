@@ -710,6 +710,29 @@ static void dlast_acct(dls *l, char *out, size_t n)
 	free(list);
 }
 
+/* 1.6.4 (the owner's ThinkPad, 2026-12-19: YouTube stopped every video after about a minute, its servers refusing this Chromium's
+   bot check, "ump.spsrejectfailure"; the system had no time zone, so every Chromium ran on UTC; a Chromium told America/Chicago played
+   on): the clock's own time zone (Settings › Time and date: S.tz, the account signed in last's, else the last settings') is the
+   system's too, through the power helper (rudolf-power.c: power timezone ZONE, which checks the name against the zone list and keeps
+   it for the next start). Asked for at rudolfd's start and after each save of the desktop's storage copy, only when it changed; an
+   account without a time zone of its own changes nothing. */
+static char tz_applied[72];
+static void tz_follow(void)
+{
+	dls l; dls_open(&l); if (!l.data) return;
+	char a[80], k[160]; dlast_acct(&l, a, sizeof a); char *set = NULL;
+	if (a[0]) { snprintf(k, sizeof k, "bd95set:%s", a); set = dls_get(&l, k); }
+	if (!set) set = dls_get(&l, "bd95set");
+	char *z = set ? dj_str(dj_get(set, "tz")) : NULL;
+	if (z && *z && strlen(z) < sizeof tz_applied && strcmp(z, tz_applied) && root_have("power")) {
+		const char *av[] = { "power", "timezone", z, NULL }; char out[128] = "";
+		int st = root_power(av, out, sizeof out);
+		if (st == 0) snprintf(tz_applied, sizeof tz_applied, "%s", z);
+		else if (st != -2) { fprintf(stderr, "rudolfd: the time zone %s was not set (%d)\n", z, st); snprintf(tz_applied, sizeof tz_applied, "%s", z); }   /* (once a zone: not again at every save) */
+	}
+	free(z); free(set); dls_close(&l);
+}
+
 /* the account's settings key: bd95set:ID (signed in) or bd95set (the last settings, before) */
 static void api_desktop_settings(struct req *r)
 {
@@ -1074,7 +1097,7 @@ static void lsync_merge(struct req *r)
 	int bad = f < 0 || write(f, o.b, o.n) != (ssize_t)o.n || fsync(f); if (f >= 0) close(f);
 	if (bad || rename(tp, desk_ls)) { unlink(tp); free(o.b); if (lf >= 0) close(lf); reply_err(r->fd, 500, "could not save"); return; }
 	free(o.b); if (lf >= 0) close(lf);
-	au_sync();
+	au_sync(); tz_follow();
 	if (cur) cur_theme_later();
 	if (hold) { fresh_acct_reply(r, ng, fname, fwhy); return; }
 	str a = {0}; sadd(&a, "{\"ok\":true,\"message\":\"saved\",\"gen\":%.0f}", ng); reply_json(r->fd, &a);

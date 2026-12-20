@@ -1,0 +1,26 @@
+name: The system's time zone (1.6.4)
+# The owner's ThinkPad, 2026-12-19: YouTube stopped nearly every video after about a minute ("ump.spsrejectfailure"): its servers
+# refused the bot check of a Chromium that ran on UTC, because Rudolf OS never set the system's time zone. The clock's zone is now
+# the system's: the power helper's "power timezone ZONE" (checked against the zone list), rudolfd's tz_follow and rudolf-init.
+# tz164_t.sh builds the helper with -DRR_TEST and runs rudolfd's function with stand-ins; no root needed.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/rudolf-power.c', 'iso/sys/rudolf-root.h', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd.c', 'iso/sys/root/sbin/rudolf-init',
+      'iso/qt/host/tz164_t.sh', '.github/workflows/tz164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: "tz164_t.sh: power timezone (the zone list only), rudolfd follows the clock's zone, rudolf-init puts it back"
+        run: sh iso/qt/host/tz164_t.sh
+      - name: the helper and rudolfd build
+        run: |
+          gcc -fsyntax-only -Wall -Wno-format-truncation -Iiso/sys iso/sys/rudolf-power.c
+          gcc -fsyntax-only -w iso/sys/rudolfd.c

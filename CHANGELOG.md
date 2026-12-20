@@ -38,6 +38,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **YouTube no longer stops every video after about a minute; the system keeps your time zone (all three desktops).** On the
+  owner's ThinkPad YouTube showed "Something went wrong" partway into nearly every video, in Oracle and in a plain Chromium window
+  alike: its servers refused the stream ("ump.spsrejectfailure") because this Chromium failed YouTube's bot check. Rudolf OS
+  never told the system its time zone (the taskbar's clock converted by itself), so every browser ran on UTC from a home network,
+  the mark of a server's browser; a Chromium told the right time zone played on. The time zone you choose for the clock is now the
+  system's too, kept across restarts: Chromium, Lite, Native, Linux apps and games all have your local time, and alarms and Night
+  light's hours, which went by UTC, follow your clock. Tor windows still use UTC on purpose. Host test `tz164_t.sh` (22 checks).
 - **Network shares in File Explorer: the sign-in box, a folder dragged, a share's address with a folder (all three desktops;
   found on the HP desktop with a Samba share on a Linux Mint computer).** The share's sign-in box drew its password box as wide
   as the screen, over "Connect as a guest", and the network menu's code could take it for its own panel: it shared that menu's
