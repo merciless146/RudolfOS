@@ -57,9 +57,10 @@ self.RUDOLF_FP = function rudolfFp(G, c, NAT0) {
     c = m === 'off' ? (v && !a ? {m, k, v, a} : {m, v, a}) : {m, k, rtc: c.rtc, v, a}; if (!G) return c }
   if (!G || !c || !c.m) return c;
   const M = c.m, TOR = M === 'tor', BLANK = TOR || M === 'strict', K = String(c.k || 'tor');
-  const V = c.v ? 1 : 0, A = c.a ? 1 : 0;
+  /* (a Tor window never takes the setting: every Tor window gives the browser's own answers, whatever the account chose) */
+  const V = c.v && !TOR ? 1 : 0, A = c.a ? 1 : 0;
   /* (1.6.4 Part 21, item 12) with the setting off nothing changes; with it on, AV1 is said not to play when the card has no
-     AV1 decoder, and also when any protection is on (std, strict, tor), so with protection on every computer gives the same
+     AV1 decoder, and also when protection is on (std, strict), so with protection on every computer gives the same
      answer, whatever the card: a site learns only that this setting is on */
   const AV1 = V && (!A || M !== 'off');
   if (M === 'off' && !AV1) return c;
@@ -95,13 +96,21 @@ self.RUDOLF_FP = function rudolfFp(G, c, NAT0) {
     const arg = (a) => { if (!a.length || typeof a[0] == 'string') return a; const s = asStr(a[0]); if (s === null) return a;
       const b = a.slice(); b[0] = s; return b };
     const MS = G.MediaSource;
-    if (MS) wrapM(MS, 'isTypeSupported', function (a, o) { a = arg(a); return isAv1(a[0]) ? false : o.apply(this, a) });
-    wrapM(P('HTMLMediaElement'), 'canPlayType', function (a, o) { a = arg(a); return isAv1(a[0]) ? '' : o.apply(this, a) });
+    /* (the browser is always asked first, so its own checks stay: a call on something that is not a media element still throws
+       "Illegal invocation", and a configuration the browser refuses is still refused; only an AV1 answer is then changed) */
+    if (MS) wrapM(MS, 'isTypeSupported', function (a, o) { a = arg(a); const r = o.apply(this, a); return isAv1(a[0]) ? false : r });
+    wrapM(P('HTMLMediaElement'), 'canPlayType', function (a, o) { a = arg(a); const r = o.apply(this, a); return isAv1(a[0]) ? '' : r });
     wrapM(P('MediaCapabilities'), 'decodingInfo', function (a, o) {
-      const cfg = a[0];
-      if (cfg && cfg.video && isAv1(cfg.video.contentType))
-        return Promise.resolve({powerEfficient: false, smooth: false, supported: false, keySystemAccess: null});
-      return o.apply(this, a) });
+      const p = o.apply(this, a), cfg = a[0]; let av = false;
+      try { av = !!(cfg && cfg.video && isAv1(cfg.video.contentType)) } catch (e) { av = false }
+      return av ? p.then(() => ({powerEfficient: false, smooth: false, supported: false, keySystemAccess: null})) : p });
+    /* WebCodecs gives the same answer (else a site compares the two; with hardwareAcceleration "prefer-hardware" it would also
+       tell the card's own AV1 decoder): the browser's answer, its keys in its order, with supported false */
+    const VD = G.VideoDecoder;
+    if (VD) wrapM(VD, 'isConfigSupported', function (a, o) {
+      const p = o.apply(this, a), cfg = a[0]; let av = false;
+      try { av = !!(cfg && typeof cfg.codec != 'symbol' && /^av01\b/i.test(String(cfg.codec))) } catch (e) { av = false }
+      return av ? p.then((r) => { const x = {}; for (const k of Object.keys(r)) x[k] = k === 'supported' ? false : r[k]; return x }) : p });
   }
   if (M === 'off') {
     /* (AV1 on and no AV1 decoder: protection is off, but a new same-origin frame reached before its own script still gets
