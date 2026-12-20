@@ -636,6 +636,33 @@ static int fc_handle(const char *msg)
 static struct { char target[64], session[80]; int attach_id; } in_w[INW];
 static struct { char target[64], session[80]; int attach_id, eval_id; } in_c[INC];
 static char in_nonce[40], in_win[64], in_used[8][40]; static int in_list_id, in_nc, in_open_id, in_tor, in_nused; static long long in_at;
+/* (1.6.4, docs/plan-1.6.4.md Part 21, item 12) the decoders Chromium's GPU information lists (chrome://gpu's "Video
+   Acceleration Information"), asked once at start (SystemInfo.getInfo): whether any is AV1. Kept for this run; given to each
+   shell window by its rudolfGpu binding, asked for by the shell's fp.js script (iso/shell/shell.js). */
+static int gpu_id, gpu_known, gpu_av1;
+static int gpu_json_has_av1(const char *msg)
+{
+	const char *p = strstr(msg, "\"videoDecoding\""); if (!p) return 0;
+	p = strchr(p, '['); if (!p) return 0;
+	const char *e = strchr(p, ']'); if (!e) return 0;
+	for (const char *q = p; q < e; q++) if (e - q >= 9 && !strncmp(q, "\"profile\"", 9)) {
+		const char *v = q + 9; while (v < e && (*v == ' ' || *v == '\t' || *v == '\n' || *v == '\r')) v++;
+		if (v >= e || *v != ':') continue;
+		v++;
+		while (v < e && (*v == ' ' || *v == '\t' || *v == '\n' || *v == '\r')) v++;
+		if (v >= e || *v != '"') continue;
+		v++;
+		if (e - v >= 3 && (v[0] == 'a' || v[0] == 'A') && (v[1] == 'v' || v[1] == 'V') && v[2] == '1') return 1;
+	}
+	return 0;
+}
+static void gpu_push(const char *sid)
+{
+	if (!sid || !sid[0] || !gpu_known) return;
+	char e[96], p[256]; snprintf(e, sizeof e, "window.__rudolfGpu&&window.__rudolfGpu(%d);0", gpu_av1 ? 1 : 0);
+	snprintf(p, sizeof p, "{\"expression\":\"%.90s\"}", e);
+	int q; send_session(sid, "Runtime.evaluate", p, &q);
+}
 static int in_is_shell(const char *url) { size_t n = strlen(shell_url); return n && !strncmp(url, shell_url, n); }
 static void in_done(const char *why)
 {
@@ -650,6 +677,12 @@ static int in_handle(const char *msg)
 {
 	char t[64], ty[32], url[512];
 	int ev = strstr(msg, "\"method\"") != NULL; long id = ev ? 0 : num_field(msg, "id");
+	if (id > 0 && id == gpu_id) { gpu_id = 0;
+		if (strstr(msg, "\"error\":{")) { if (debug) fprintf(stderr, "launch: GPU information: %.200s\n", msg); return 1; }
+		gpu_known = 1; gpu_av1 = gpu_json_has_av1(msg);
+		if (debug) fprintf(stderr, "launch: GPU AV1 decoder: %s\n", gpu_av1 ? "yes" : "no");
+		for (int i = 0; i < INW; i++) if (in_w[i].session[0]) gpu_push(in_w[i].session);
+		return 1; }
 	if (ev && (strstr(msg, "\"method\":\"Target.targetCreated\"") || strstr(msg, "\"method\":\"Target.targetInfoChanged\""))) {
 		field(msg, "type", ty, sizeof ty); field(msg, "url", url, sizeof url); field(msg, "targetId", t, sizeof t);
 		if (t[0] && (!strcmp(ty, "app") || !strcmp(ty, "page")) && in_is_shell(url)) {
@@ -657,7 +690,7 @@ static int in_handle(const char *msg)
 			if (k < 0 && f >= 0) { snprintf(in_w[f].target, sizeof in_w[f].target, "%s", t); in_w[f].session[0] = 0;
 				char p[128]; snprintf(p, sizeof p, "{\"targetId\":\"%s\",\"flatten\":true}", t); in_w[f].attach_id = next_id; send_cmd("Target.attachToTarget", p); }
 			/* (given again as the window's page changes: a binding given before the shell's own page had committed was not there) */
-			else if (k >= 0 && in_w[k].session[0]) { int q; send_session(in_w[k].session, "Runtime.addBinding", "{\"name\":\"rudolfInspect\"}", &q); } }
+			else if (k >= 0 && in_w[k].session[0]) { int q; send_session(in_w[k].session, "Runtime.addBinding", "{\"name\":\"rudolfInspect\"}", &q); send_session(in_w[k].session, "Runtime.addBinding", "{\"name\":\"rudolfGpu\"}", &q); } }
 		return 0;   /* (the others see it too) */
 	}
 	if (ev && strstr(msg, "\"method\":\"Target.targetDestroyed\"")) { field(msg, "targetId", t, sizeof t);
@@ -665,7 +698,7 @@ static int in_handle(const char *msg)
 		return 0; }
 	if (id > 0) {
 		for (int i = 0; i < INW; i++) if (in_w[i].attach_id == id) { in_w[i].attach_id = 0; field(msg, "sessionId", in_w[i].session, sizeof in_w[i].session);
-			if (in_w[i].session[0]) { int q; send_session(in_w[i].session, "Runtime.addBinding", "{\"name\":\"rudolfInspect\"}", &q); }
+			if (in_w[i].session[0]) { int q; send_session(in_w[i].session, "Runtime.addBinding", "{\"name\":\"rudolfInspect\"}", &q); send_session(in_w[i].session, "Runtime.addBinding", "{\"name\":\"rudolfGpu\"}", &q); gpu_push(in_w[i].session); }
 			if (debug) fprintf(stderr, "launch: Inspect: shell window %s attached (%s)\n", in_w[i].target, in_w[i].session);
 			return 1; }
 		if (id == in_list_id) { in_list_id = 0;
@@ -691,6 +724,11 @@ static int in_handle(const char *msg)
 				return 1; }
 		}
 		return 0;
+	}
+	if (ev && strstr(msg, "\"method\":\"Runtime.bindingCalled\"") && strstr(msg, "\"name\":\"rudolfGpu\"")) {
+		char sid[80]; field(msg, "sessionId", sid, sizeof sid);
+		for (int i = 0; i < INW; i++) if (sid[0] && in_w[i].session[0] && !strcmp(in_w[i].session, sid)) { gpu_push(sid); break; }
+		return 1;
 	}
 	if (ev && strstr(msg, "\"method\":\"Runtime.bindingCalled\"") && strstr(msg, "\"name\":\"rudolfInspect\"")) {
 		char sid[80], w[48]; field(msg, "sessionId", sid, sizeof sid); field(msg, "payload", w, sizeof w);
@@ -1077,6 +1115,7 @@ int main(int argc, char **argv)
 	signal(SIGTERM, tp_sig); signal(SIGINT, tp_sig); atexit(fc_cleanup);   /* (1.6.3 Part 22: both ways; tp_sig removes Oracle's file only when it has one) */
 	if (oracle) { ready = 1;   /* (no starting page to wait for: Chromium answers the first window when it can, retried) */
 		send_cmd("Browser.setDownloadBehavior", "{\"behavior\":\"default\",\"eventsEnabled\":true}"); }   /* (where the policy says; told of each one) */
+	gpu_id = next_id; send_cmd("SystemInfo.getInfo", NULL);   /* (1.6.4 Part 21, item 12: read the card's decoders once) */
 	static char cbuf[4096]; size_t cl = 0;
 	for (;;) {
 		struct pollfd pfs[2] = {{from_chrome, POLLIN, 0}, {cfd, POLLIN, 0}};

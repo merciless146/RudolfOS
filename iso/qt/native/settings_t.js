@@ -29,8 +29,9 @@ const sh = c => cp.execSync(c, {env: env0()}).toString();
 const px = (a, b, ra, rb, out) => JSON.parse(cp.execSync(`python3 ${path.join(__dirname, 'pxdiff.py')} ${a} ${b} ${ra.join(',')} ${rb.join(',')} ${TOL} ${out} 1`, {env: Object.assign({}, process.env, {PXDIFF_MAP: '1', PXDIFF_AA: '1'})}).toString());
 const MODES = {light: {dm: 'light', darkui: true, accent: '#2563eb'}, dark: {dm: 'dark', darkui: true, accent: '#2563eb'}, 'light-green': {dm: 'light', darkui: true, accent: '#16a34a'}, 'dark-pink': {dm: 'dark', darkui: true, accent: '#db2777'}};
 const MORE = {};
-// (the pages compared with what only a saved setting shows: Oracle › Fingerprinting's sites set to Off, each with Remove; 1.6.4 Part 17)
-const LOOKSET = {ofp: {m: 'strict', off: ['example.com', 'example.co.uk']}};
+// (the pages compared with what only a saved setting shows: Oracle › Fingerprinting's sites set to Off, each with Remove; 1.6.4 Part 17;
+//  Part 21, item 12: the preferred video formats switch on)
+const LOOKSET = {ofp: {m: 'strict', off: ['example.com', 'example.co.uk']}, oav1: true};
 let BR, GPU = '';
 // ---- the page's Settings (Chromium mode)
 // (1.6.4, docs/plan-1.6.4.md Part 22: Personalize's pages, personalize64.js's PS_SEC: the page's personalize(k) and PSW; the native one, the
@@ -1004,6 +1005,23 @@ async function checkFp() {
     ok('P4. Off, then Standard (the default): each kept at once', (SET().ofp || {}).m == 'std', SET().ofp) }
   natStop();
 }
+// ---- Oracle › Video (1.6.4 Part 21, item 12: oravideo164.js oraAv1Panel; S.oav1 kept at once as oraAv1Save keeps it)
+async function checkAv1() {
+  ST.state(D, Object.assign({}, MODES.light, {oav1: false}), MORE); const acts = () => lines('act').join('\n');
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 60; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 480) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 480 ? 5 : 4}`); await wait(200) } await wait(300) };
+  natStart('web'); await until(() => rect('body') && line('page') == 'web', 20000); await wait(1500);
+  ok('V1. Video: Prefer video formats the graphics card can play, off by default', rect('oav1') && SET().oav1 === false, [rect('oav1'), SET().oav1]);
+  { const log0 = (JSON.parse(LS().bd95seclog || '{}').sys || []).length; await scrollTo('oav1'); click(rect('oav1')); await until(() => SET().oav1 === true, 3000);
+    await until(() => /ask setsaved/.test(acts()), 3000); const log = (JSON.parse(LS().bd95seclog || '{}').sys || []).slice(log0).map(e => e.m);
+    ok('V2. On: kept at once (oav1 true), the native shell told (setsaved), "Ann turned on preferring video formats the graphics card can play" in the security log',
+      SET().oav1 === true && /ask setsaved/.test(acts()) && log.includes('Ann turned on preferring video formats the graphics card can play'), [SET().oav1, log.slice(-1), acts().slice(-300)]) }
+  { const log0 = (JSON.parse(LS().bd95seclog || '{}').sys || []).length; await scrollTo('oav1'); click(rect('oav1')); await until(() => SET().oav1 === false, 3000);
+    const log = (JSON.parse(LS().bd95seclog || '{}').sys || []).slice(log0).map(e => e.m);
+    ok('V3. Off again: kept at once (oav1 false), "Ann turned off preferring video formats the graphics card can play" in the security log', SET().oav1 === false && log.includes('Ann turned off preferring video formats the graphics card can play'), [SET().oav1, log.slice(-1)]) }
+  natStop();
+}
 // ---- Notifications (settings25.js notifPanel)
 async function checkNotif() {
   ST.state(D, MODES.light, MORE); const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
@@ -1349,6 +1367,7 @@ if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {sta
   if (only('checklist') || only('web-checklist')) await checkWeb();
   if (only('checklist') || only('web-checklist') || only('webrt-checklist')) await checkWebRt();
   if (only('checklist') || only('web-checklist') || only('fp-checklist')) await checkFp();
+  if (only('checklist') || only('web-checklist') || only('fp-checklist') || only('av1-checklist')) await checkAv1();
   if (only('checklist') || only('notif-checklist')) await checkNotif();
   if (only('checklist') || only('devs-checklist')) await checkDevs();
   if (only('checklist') || only('apps-checklist')) await checkApps();

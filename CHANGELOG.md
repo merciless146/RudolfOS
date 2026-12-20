@@ -5,6 +5,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Oracle: Prefer video formats the graphics card can play (Chromium desktop and Native's Oracle windows).** Off by
+  default in Settings › Oracle › Video. When on and the graphics card has no AV1 decoder (read once from Chromium's GPU
+  information), Oracle's pages are told AV1 cannot be played: MediaSource.isTypeSupported and
+  HTMLMediaElement.prototype.canPlayType say no for av01 types, and navigator.mediaCapabilities.decodingInfo says not
+  supported (smooth and powerEfficient false), so sites such as YouTube send VP9 or H.264, which the card decodes. With
+  fingerprinting protection on (Standard, Strict or a Tor window) the AV1 answer is no on every computer where the setting
+  is on, whatever the card, so a site learns only that the setting is on; with the setting off nothing changes. Settings ›
+  Oracle › Video and Native Settings draw the same switch and help line. Lite's Oracle tabs do not use the setting yet;
+  tests `av1pref164_t.js` and `av1shell164_t.js`.
 - **The account's session programs start outside rudolfd's filters (Part 11, item 5, second step, first part).** The
   account's own D-Bus, the desktop portal and the keyring, which drives-home started inside the drives helper's system-call
   filter, are now started by rudolfd through rudolf-launchd once the sign-in has answered, so they and what the bus starts

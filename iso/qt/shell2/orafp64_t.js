@@ -22,9 +22,9 @@ const pick = (c, origin, anc) => { const W = win(origin, anc); return RF(W, Obje
 {
   const K = 'key1|persist:web-a1';
   const r1 = pick({m: 'std', K, d: 'strict'}, 'https://www.example.com');
-  ok('A1. the setting Strict: the page gets m strict and its site\'s key, nothing else', r1.m == 'strict' && /^[0-9a-f]{32}$/.test(r1.k) && Object.keys(r1).sort().join() == 'k,m,rtc', r1);
+     ok('A1. the setting Strict: the page gets m strict and its site\'s key, nothing else (only the AV1 flags v and a besides)', r1.m == 'strict' && /^[0-9a-f]{32}$/.test(r1.k) && r1.v === 0 && r1.a === 0 && Object.keys(r1).sort().join() == 'a,k,m,rtc,v', r1);
   const r2 = pick({m: 'std', K, off: ['example.com']}, 'https://maps.example.com'), r3 = pick({m: 'std', K, off: ['example.com']}, 'https://www.other.org');
-  ok('A2. a site set to Off: off there (a sub-domain too), with no key; another site Standard', r2.m == 'off' && !('k' in r2) && Object.keys(r2).join() == 'm' && r3.m == 'std' && /^[0-9a-f]{32}$/.test(r3.k), [r2, r3]);
+     ok('A2. a site set to Off: off there (a sub-domain too), with no key; another site Standard', r2.m == 'off' && !('k' in r2) && Object.keys(r2).sort().join() == 'a,m,v' && r3.m == 'std' && /^[0-9a-f]{32}$/.test(r3.k), [r2, r3]);
   const r4 = pick({m: 'std', K, off: ['example.com']}, 'https://tracker.net', ['https://news.example.com']);
   ok('A3. a frame of another site inside a page of a site set to Off: Off (the top frame\'s site decides)', r4.m == 'off', r4);
   ok('A4. the setting Off: every site off', pick({m: 'std', K, d: 'off'}, 'https://a.example').m == 'off' && pick({m: 'std', K, d: 'std', off: []}, 'https://a.example').m == 'std');
@@ -43,7 +43,7 @@ const pick = (c, origin, anc) => { const W = win(origin, anc); return RF(W, Obje
   const src = fs.readFileSync(path.join(ROOT, 'iso/shell/shell.js'), 'utf8');
   const take = re => { const m = re.exec(src); if (!m) throw new Error('shell.js: ' + re); return m[0] };
   const code = take(/^FP\.cfg = [^\n]*\n/m) + take(/^const fpCfg = [\s\S]*?\} \};\n/m) + take(/^const fpScript = t => \{\n[\s\S]*?\n\};\n/m);
-  const mk = tor => { const s = {RUDOLF_FP: RF, FP: {key: '0123456789abcdef0123456789abcdef'}, FP_TOR: tor, FP_MAIN: 'MAIN', FP_TT: 'rudolffp', partName: p => 'persist:web-' + p};
+  const mk = tor => { const s = {RUDOLF_FP: RF, FP: {key: '0123456789abcdef0123456789abcdef', gpuAv1: 0}, FP_TOR: tor, FP_MAIN: 'MAIN', FP_TT: 'rudolffp', partName: p => 'persist:web-' + p};
     vm.runInNewContext(code + ';this.fpCfg=fpCfg;this.fpScript=fpScript', s); return s };
   const s1 = mk(false); s1.fpCfg({m: 'strict', off: ['Example.COM', 'bad name', '"><script>', 'x.org', 'x.org']});
   ok('A10. shell.js op fp: the setting checked (the mode, the names: lower case, [a-z0-9.-] only, once each)', s1.FP.cfg.d == 'strict' && JSON.stringify(s1.FP.cfg.off) == '["example.com","x.org"]', s1.FP.cfg);
@@ -51,14 +51,14 @@ const pick = (c, origin, anc) => { const W = win(origin, anc); return RF(W, Obje
   s1.fpCfg({m: 'std', off: ['example.com']}); const cs = s1.fpScript({part: 'a1'});
   ok('A12. the content script holds the setting with the key (its isolated world only)', cs.includes('"off":["example.com"]') && cs.includes('"d":"std"') && cs.includes('0123456789abcdef0123456789abcdef'), cs.slice(0, 200));
   const s2 = mk(true); s2.fpCfg({m: 'off', off: ['example.com']}); const ct = s2.fpScript({part: 'priv-tor1'});
-  ok("A13. a Tor window's content script never gets the setting", ct.includes('{"m":"tor"}') && !ct.includes('example.com') && !ct.includes('"d":'), ct.slice(0, 200));
+     ok("A13. a Tor window's content script never gets the site list or the window key (only its AV1 flags v and a)", ct.includes('{"m":"tor","v":0,"a":0}') && !ct.includes('example.com') && !ct.includes('"d":'), ct.slice(0, 220));
   // the content script run in a stand-in isolated world: an Off page is given nothing; another page gets {m, k} only
   const runCS = (origin) => { const els = []; const doc = {readyState: 'loading', scripts: [], documentElement: {appendChild(e) { els.push(e) }}, createElementNS() { const a = {}; return {setAttribute(k, v) { a[k] = v }, attrs: a, remove() {}, set textContent(v) { this.text = v }} }};
     const w = {document: doc, location: {ancestorOrigins: []}, origin, URL}; w.window = w; w.self = w; vm.runInNewContext(cs, w); return {els, flag: w.__rudolfFP} };
   const off = runCS('https://www.example.com'), on = runCS('https://other.org');
   ok('A14. a page of a site set to Off: the page\'s script without settings (data-c null: no protection, no key; 1.6.4: it carries rudolfPlk, the pointer capture, for every page); the shell does not take it for late (__rudolfFP 1)', off.els.length == 1 && off.els[0].attrs['data-c'] === 'null' && off.flag === 1, off);
   const dc = on.els[0] && JSON.parse(on.els[0].attrs['data-c']);
-  ok('A15. another page: the one script, its data-c only {m, k} (no setting, no window key)', on.els.length == 1 && dc && Object.keys(dc).filter(k => dc[k] !== undefined).sort().join() == 'k,m' && dc.m == 'std' && !JSON.stringify(dc).includes('0123456789abcdef0123456789abcdef'), dc);
+     ok('A15. another page: the one script, its data-c only {m, k, v, a} (no setting, no window key)', on.els.length == 1 && dc && Object.keys(dc).filter(k => dc[k] !== undefined).sort().join() == 'a,k,m,v' && dc.m == 'std' && dc.v === 0 && dc.a === 0 && !JSON.stringify(dc).includes('0123456789abcdef0123456789abcdef'), dc);
 }
 // ---- B. the desktop
 const api = a => a == 'events' ? {ok: true, events: ''} : a == 'info' ? {ok: true, backlight: false, live: 0, boot: 'uefi', kernel: 'test'} : {ok: true};
