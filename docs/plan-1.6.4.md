@@ -2739,6 +2739,22 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
 9. **One sidebar (Freebuff; Claude reviews):** Home, Favourites, This computer, Drives, Phones, Network, Cloud, Trash, as other
    file managers have it; search across what is reachable; every chooser (1.6.3 Part 22) offering the same places. On all
    three engines (Chromium the baseline).
+   **Status (2026-12-20): built** (track W, in Freebuff's place at the owner's word; branch `fx164-page9-sidebar`, desktop/files25.js
+   drawSide): the eight sections always in that order, each made only when something is put in it (no favourites, no phone plugged
+   in: neither section, not an empty heading); the Trash a section of its own, last (it was under This computer); the disc drives
+   in Drives (they came after Network); "Folders on this device" (Chromium's own folder chooser, where there is one) stays after
+   the eight. Everywhere: after C: and the drives, the phones open ("ready"), the shares connected and the clouds ready, each
+   through rudolfd's fs/search as the drives are (3 folder levels, 2,000 entries); a closed phone or cloud is neither opened nor
+   searched; a result opens in that place's own pane (the phone's Close, the cloud's Close, the share's Disconnect). The choosers
+   (explorerPick) have the same sections, Phones and Cloud included (they had neither); for a website or a Linux app the phones,
+   the shares and the clouds are greyed with the drives' reason (none can be handed over yet); a file on such a place in any
+   chooser says "A file on a drive, a phone, a share or a cloud cannot be chosen here yet: copy it to your own folders first."
+   (it was opened in its app). No rudolfd change. Tests `side164_t.js` in Chromium 23/23 (an administrator, rudolfd's event
+   through events/wait, Guest's view as rudolfd answers Guest, a standard account, the web edition, pictures), the same steps on
+   Lite (`side164_ci.py` 18/18) and Native (18/18, the window with every section filled drawn as Chromium draws it: 0.81 %),
+   against a stand-in for all of the sidebar's requests at once (`fixtures/side_rd.py`, its words checked against rudolfd.c,
+   rudolfd-shares.inc and rudolfd-discs.inc; the phones' and clouds' from phone_rd.py and cloud_rd.py). **Left:** rclone's
+   clouds (item 8) join Cloud when their request and page are built.
 - **Dual boot and other drives (the owner, 2026-12-13, after asking how Part 20 meets Part 5):**
   - **An internal partition (Windows' on a dual-boot computer, another internal disk) opens after the administrator prompt**
     (as udisks has it on other desktops: Windows' user folders, other people's too, are on it); USB sticks, cards and network
@@ -2762,6 +2778,27 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    chooser on Rudolf OS: the folder's handle works through rudolfd's fs/list, fs/read, fs/write (in 8 MB pieces) and fs/mkdir,
    confined as item 2 says; names with "/", "." or ".." refused; Native keeps the shell's dialog (oneapp59.js). The policy stays.
    **Status (2026-12-14): built** (branch `dirpick164`; iso/qt/shell2/dirpick164_t.js 20/20).
+11. **A network share on the HP desktop (Claude; the owner's father's report, 2026-12-19, on 1.6.3, release 2026120709).** He made a
+   Samba share on a Linux Mint computer (`\\DADDIO-MINT.local\John's Stuff\Documents`: an apostrophe and spaces), connected to it from
+   File Explorer and dragged a folder into Rudolf OS. Three faults; the HP draws with the native desktop (as #1157's report did).
+   - **The sign-in box** "doesn't paint correctly and is hard to operate": its password box's class was `np`, the network flyout's.
+     Base's `.np{position:fixed;…}` made it a box as wide as the screen, below its label, over "Connect as a guest", on all three
+     engines; and the flyout's code (`document.querySelector('.np')`, netUpd, net31Pop, vpn62) took it for its own panel. Its controls
+     have names of their own (`nsa-…`). Found by typing his address on Native (`.np`: fixed, 1920 px wide) and in Chromium (1426 px).
+   - **A folder dragged did nothing.** Found: on Native the transfer's window (xfer61.js xfJob, which says why a transfer failed)
+     was placed by `#desk`'s size, which there is the screen's, not the window's page: at 1920×1080 it stood at (1508, 790) in a
+     900×526 page, never seen. Now in the page's own corner. Not found: why his folder failed. Copying and moving a folder from a share
+     (names with apostrophes and spaces) works with rudolfd's own fs/ code on a mount of its own and on Native and Chromium with a
+     stand-in share; `iso/qt/host/share164_t.sh` asks the same of a real Samba share through the kernel's SMB client on GitHub's
+     runner (shares-check.yml). The reason his transfer gives, now that it is seen, decides any follow-up.
+   - **The white area with a stepped edge** was not reproduced (Xvfb, software and Mesa's drawing, 1920×1080 and 1366×768). Found on
+     the way and fixed: WebKit left a text selection across the rows a drag went over, its edge stepping from row to row (Chromium
+     starts none): the items are not text to select now (prefixed for WebKit). Whether that was his white area waits on the HP.
+   - Also: the folder after the share in a typed address (`\Documents`) was dropped; the share now opens there (a name that is not
+     there: its top, said).
+   Tests: iso/qt/native/share164_t.js (Native, real keys and mouse, a stand-in share over a real folder: fixtures/share_rd.py; 9/9,
+   on main 4 of 8), iso/qt/shell2/share164_t.js (Chromium; 6/6, on main 1 of 6), iso/qt/host/share164_t.sh (rudolfd's fs/ on a
+   real share; here on a mount of its own, 6/6). **Owner's checklist (the HP):** see the PR.
 - **Tests:** each account's view (administrator, standard, Guest) of the real file system with rudolfd acting as that user: what is
   shown, refused and prompted; secrets never listed, by any path, link or `..`; an internal NTFS partition image (a stand-in for
   Windows') asking for the administrator, mounted for the account and saved to, a dirty one read only with its reason, its Trash; C:\'s move (stopped halfway and started again,

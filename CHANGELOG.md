@@ -5,6 +5,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **File Explorer has one sidebar, in the order other file managers keep (all three desktops).** Home, Favourites, This
+  computer, Drives, Phones, Network, Cloud and Trash, always in that order: the Trash is a section of its own at the end
+  (every drive's Trash), a DVD or CD drive is under Drives (it came after Network before), and a section with nothing in it is
+  not shown (no favourites, no phone plugged in). "Everywhere" now also looks on the phones and cameras that are open, the
+  network shares connected and the clouds that are ready, and a result there opens in that place's own folder. File Explorer's
+  file choosers show the same sidebar, phones and clouds included; for a website or a Linux app those places are greyed with the
+  reason, as the drives are, and a file on one of them in a chooser says it cannot be chosen yet. (docs/plan-1.6.4.md Part 20,
+  item 9)
 - **A download is in Downloads at once and stays there (accounts whose files are on the disk; all three desktops).** A file
   Oracle downloaded could be saved in Downloads on the disk and yet missing from File Explorer's Downloads, with Oracle saying
   "There is no file at file:///C:/USERS/.../DOWNLOADS/...": the home's 15-second re-read had read the disk while the download was
@@ -37,6 +45,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   the mark of a server's browser; a Chromium told the right time zone played on. The time zone you choose for the clock is now the
   system's too, kept across restarts: Chromium, Lite, Native, Linux apps and games all have your local time, and alarms and Night
   light's hours, which went by UTC, follow your clock. Tor windows still use UTC on purpose. Host test `tz164_t.sh` (22 checks).
+- **Network shares in File Explorer: the sign-in box, a folder dragged, a share's address with a folder (all three desktops;
+  found on the HP desktop with a Samba share on a Linux Mint computer).** The share's sign-in box drew its password box as wide
+  as the screen, over "Connect as a guest", and the network menu's code could take it for its own panel: it shared that menu's
+  name. Now it has its own and the box draws and works as the others do. On the native desktop the window that shows a copy or
+  move (and why one failed) was put outside File Explorer's window, so a folder that could not be copied seemed to do nothing:
+  it now shows in File Explorer's corner. Dragging no longer leaves the rows' names selected (on Lite and the native desktop).
+  An address such as \\server\share\Documents now opens that folder of the share.
 - **Settings › Oracle: "Try real tabs again" (Chromium and Native).** When Oracle's real tabs failed to start, Rudolf OS
   remembers that for that version of them and leaves them off until an update brings a new one; on the owner's ThinkPad every
   beta since had the same one, so they stayed off. Now Settings says so and offers "Try real tabs again": the next start of the
@@ -67,6 +82,10 @@ Summary: Security hardening: every check run each week and before each beta, a p
   Chromium's own right-click menu is no longer let open, out of sight under the captured pointer, where it would take the
   keyboard until Esc (the owner's report of 2026-12-19: aiming in Flashpoint stopped the movement keys), as it already wasn't
   for a page in Oracle's tabs.
+- **A game keeps the keyboard when a mouse button is pressed on the Chromium desktop.** While the shell holds the pointer
+  for a desktop game, a button press (aiming with the right button in Flashpoint) took the keyboard from the game's window,
+  so the movement keys did nothing until Esc (found with Flashpoint's input readout, the owner, 2026-12-19). Each button
+  passed to the game now gives the keyboard back to it.
 - **A phone's sound over Bluetooth: fixes from Claude's review.** If the phone connected before sign-in, its fallback
   player kept running once PulseAudio started, so the sound could fail or play twice; it now stops first. The phone's
   watcher acts only when something changes, every 5 s, instead of running su and pactl every 2 s while a phone is

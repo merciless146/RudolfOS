@@ -90,7 +90,7 @@ document.addEventListener('mousemove', e => {
   lockSum = [lockSum[0] + dx, lockSum[1] + dy];
   toDesk({rudolfShell: 'mm', dx, dy});
 });
-document.addEventListener('mousedown', e => { if (captured) { e.preventDefault(); toDesk({rudolfShell: 'mb', b: e.button, down: true}) } });
+document.addEventListener('mousedown', e => { if (captured) { e.preventDefault(); if (document.activeElement !== desk) desk.focus(); toDesk({rudolfShell: 'mb', b: e.button, down: true}) } });   /* (1.6.4: the keyboard kept on the desktop, whose game has it: games58.js) */
 document.addEventListener('mouseup', e => { if (captured) toDesk({rudolfShell: 'mb', b: e.button, down: false}) });
 document.addEventListener('wheel', e => { if (captured) toDesk({rudolfShell: 'mw', dy: e.deltaY}) }, {passive: true});
 /* (1.6.4, the owner's report of 2026-12-19: in Flashpoint on the Chromium desktop, aiming with the right button stopped the

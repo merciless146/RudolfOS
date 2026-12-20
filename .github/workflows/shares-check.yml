@@ -17,7 +17,8 @@ on:
     paths: ['.github/shares62-run.txt', '.github/workflows/shares-check.yml']
   pull_request:
     paths: ['iso/sys/rudolf-shares.c', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolfd-shares.inc', 'iso/qt/host/shares62_t.sh', 'iso/sys/root/usr/lib/rudolf/firewall',
-      'desktop/shares62.js', 'desktop/files25.js', 'iso/qt/shell2/shares62_t.js', '.github/workflows/shares-check.yml']
+      'desktop/shares62.js', 'desktop/files25.js', 'iso/qt/shell2/shares62_t.js', '.github/workflows/shares-check.yml',
+      'desktop/xfer61.js', 'iso/qt/host/share164_t.sh', 'iso/qt/host/fixtures/fsuserapi.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolfd-fsuser.inc', 'iso/qt/shell2/share164_t.js']
 permissions: {contents: read, actions: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -62,6 +63,9 @@ jobs:
           sudo modprobe cifs || { sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null && sudo modprobe cifs; } || echo "no cifs module on this runner"
       - name: shares62_t.sh
         run: sudo sh iso/qt/host/shares62_t.sh | tee shares62_t.txt; echo "::notice title=Network shares (host)::$(tail -1 shares62_t.txt)"; grep -q '^FAIL' shares62_t.txt && exit 1 || true
+      - name: share164_t.sh (1.6.4 Part 20 item 11, the HP desktop's report, rudolfd's fs/ for a folder on a real share, \\DADDIO-MINT.local\John's Stuff)
+        if: always()
+        run: sudo sh iso/qt/host/share164_t.sh | tee share164_t.txt; echo "::notice title=A folder on a share (host)::$(tail -1 share164_t.txt)"; grep -q '^NOTE. no Samba' share164_t.txt && echo "::warning title=share164_t.sh::ran on a mount of its own, not a share"; grep -q '^FAIL' share164_t.txt && exit 1 || true
   page:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -71,6 +75,9 @@ jobs:
         run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium webkit >/dev/null
       - name: File Explorer's Network (Standard in Chromium, Native's app window in WebKit, compared)
         run: node iso/qt/shell2/shares62_t.js | tee shares62_js.txt; echo "::notice title=Network shares (page)::$(tail -1 shares62_js.txt)"; tail -1 shares62_js.txt | grep -q '^\([0-9]*\)/\1 passed$'
+      - name: The sign-in box, an address with a folder, a folder dragged from a share (1.6.4 Part 20, item 11)
+        if: always()
+        run: node iso/qt/shell2/share164_t.js
   qemu:
     if: github.event_name != 'pull_request'
     needs: module
