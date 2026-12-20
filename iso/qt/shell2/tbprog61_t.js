@@ -1,5 +1,5 @@
 // 1.6.1 (docs/plan-1.6.1.md Part 25): progress on a minimized window's taskbar button (tbprog61.js). The fill follows a percentage,
-// creeps for 'busy' (grows, stays under 90 %, completes when the work ends), is shown only while the window is minimized, goes when
+// creeps for 'busy' (grows, stays under 90 %, completes when the work ends), is shown whether or not the window is minimized (1.6.4), goes when
 // the work ends; its colour (Green, a preset, the accent colour, any colour) from Display Properties › Taskbar › Progress colour; the
 // title stays readable in every taskbar and button style, dark and light, high contrast, at the bottom, top, left and right; a
 // <progress> or [role=progressbar] inside a minimized window is found by itself; an Oracle window loading; the sources' hooks (a
@@ -37,17 +37,17 @@ const URL0 = 'http://127.0.0.1:8600/';
   const fill = w => q(`(()=>{const b=${w}.tb,f=b.querySelector(':scope > .tbpf');if(!f)return null;const r=b.getBoundingClientRect(),x=f.getBoundingClientRect(),cs=getComputedStyle(f),bs=getComputedStyle(b),bw=parseFloat(bs.borderLeftWidth)||0,bt=parseFloat(bs.borderTopWidth)||0;
     return {frac:x.width/(r.width-2*bw-6),dl:x.left-r.left-bw,dt:x.top-r.top-bt,db:r.bottom-bt-x.bottom,bg:cs.backgroundColor,op:+cs.opacity,z:cs.zIndex,iso:bs.isolation,pos:bs.position,txt:b.textContent}})()`);
   const minimize = w => q(`${w}.el.querySelector('.mn').click()`);
-  // 1. a percentage, while the window is shown: nothing; minimized: the fill at 40 %, 3 px inside
-  await q('winProgress(TW,40)'); await wait(300);
-  ok('1. a window at work but shown: no fill on its button', (await fill('TW')) == null);
+  // 1. a percentage, while the window is shown: the fill (1.6.4, the owner: shown or minimized); minimized: the fill at 40 %, 3 px inside
+  await q('winProgress(TW,40)'); await wait(600);
+  { const f0 = await fill('TW'); ok('1. a window at work and shown: its button fills (40 %) all the same (1.6.4)', f0 && Math.abs(f0.frac - .4) < .01, f0) }
   await minimize('TW'); await wait(600); let f = await fill('TW');
   ok('2. minimized: its button fills to 40 %, 3 px inside its edge, behind its picture and title', f && Math.abs(f.frac - .4) < .01 && Math.abs(f.dl - 3) < .6 && Math.abs(f.dt - 3) < .6 && Math.abs(f.db - 3) < .6 && f.z == '-1' && f.iso == 'isolate' && /Notepad/.test(f.txt), f);
   ok('3. green by default (#16a34a), half see-through', f && f.bg == 'color(srgb 0.0862745 0.639216 0.290196 / 0.5)' || f && /rgba\(22, 163, 74, 0\.5\)/.test(f.bg), f && f.bg);
   await q('winProgress(TW,75)'); await wait(700); f = await fill('TW');
   ok('4. the width tracks the percentage (75 %)', f && Math.abs(f.frac - .75) < .01, f);
-  // 5. restored: hidden; minimized again: the current state
-  await q('TW.focus()'); await wait(500);
-  ok('5. restoring the window hides the fill', (await fill('TW')) == null);
+  // 5. restored: still shown (1.6.4); minimized again: the current state
+  await q('TW.focus()'); await wait(500); f = await fill('TW');
+  ok('5. restoring the window keeps the fill (75 %, 1.6.4)', f && Math.abs(f.frac - .75) < .01, f);
   await q('winProgress(TW,60)'); await minimize('TW'); await wait(700); f = await fill('TW');
   ok('6. minimizing again shows where the work is now (60 %)', f && Math.abs(f.frac - .6) < .01, f);
   // 7. done: to 100 %, fades, gone
@@ -55,6 +55,10 @@ const URL0 = 'http://127.0.0.1:8600/';
   ok('7. the work done: the fill completes (100 %)', f && f.frac > .99, f);
   await wait(900);
   ok('8. ...then fades and is gone', (await fill('TW')) == null);
+  // 8b. (1.6.4) work ending on a window shown: completes and fades there too
+  await q('TW.focus()'); await q('winProgress(TW,50)'); await wait(600); await q('winProgress(TW,null)'); await wait(380); { const fe = await fill('TW');
+  ok('8b. the work done on a window shown: completes (100 %) there too, then goes', fe && fe.frac > .99 && (await wait(900), (await fill('TW')) == null), fe) }
+  await minimize('TW');
   // 9. busy: the creeping fill
   await minimize('TW2'); await q("winProgress(TW2,'busy')"); await wait(1000); const b1 = await fill('TW2'); await wait(2000); const b2 = await fill('TW2');
   const exp = t => .9 * (1 - Math.exp(-t / 6));
@@ -83,8 +87,8 @@ const URL0 = 'http://127.0.0.1:8600/';
   await q('TW3.oLoading=()=>false'); await wait(2600);
   ok('19. ...gone when it has loaded', (await fill('TW3')) == null);
   await q(`(()=>{TW3.body.innerHTML=ttUi\`<progress max='100' value='45'></progress>\`;return 1})()`); await wait(1300);
-  await q('TW3.focus()'); await wait(1300);
-  ok('20. found by itself only while minimized (the window shown: none)', (await fill('TW3')) == null && !(await q("TBP.m.has(TW3)&&'auto' in TBP.m.get(TW3).src")));
+  await q('TW3.focus()'); await wait(1300); f = await fill('TW3');
+  ok('20. found by itself in a window shown too (45 %, 1.6.4)', f && Math.abs(f.frac - .45) < .01 && await q("TBP.m.has(TW3)&&TBP.m.get(TW3).src.auto==45"), f);
   await q("TW3.body.replaceChildren()");
   // 21-24: the colour setting
   await q("personalize('tb')"); await wait(1200);

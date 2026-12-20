@@ -9,7 +9,7 @@
 # portal and app (its own bus): never listed, its note left alone; forged notes (no portal running, another program's pid, not
 # 0600, a link, other characters, a number over 100); StartupWMClass from Flatpak's exported desktop file; a portal started
 # again clears its user's old notes. Then, with the stand-in app at 42 %: Standard's page (lxprog62_t.js, Playwright: its
-# window's button fills) and the native desktop (rudolf-native on Xvfb, a stand-in window: its button fills while minimized,
+# window's button fills) and the native desktop (rudolf-native on Xvfb, a stand-in window: its button fills, shown or minimized (1.6.4),
 # by the same rule), and Standard's fill against Native's (the same fraction, the same colour). Needs root (a private /run/rudolf,
 # two test users), gcc, GLib, dbus-daemon; the page part Playwright; the native part Xvfb, xdotool, ImageMagick, WebKitGTK.
 #   sh lxprog162_t.sh            (LXP_NO_PAGE=1, LXP_NO_NATIVE=1 leave those parts out)
@@ -168,13 +168,17 @@ if [ -z "$LXP_NO_NATIVE" ] && command -v Xvfb >/dev/null && command -v xdotool >
 	fillw() { import -window root $T/shot.png 2>/dev/null; set -- $(grep "^hit win $1 " $D/state | head -1 | cut -d' ' -f4-7)
 		convert $T/shot.png -crop "$(( $3 - 6 ))x1+$(( $1 + 3 ))+$(( $2 + $4 / 2 ))" txt:- 2>/dev/null | python3 -c "
 import sys
-xs = []
+# (1.6.4: any button, the pressed one in the accent colour too) the button's own colour from its unfilled right end; the fill's
+# colour over it is half the fill's green (#16a34a) and half that; the fill's width is that colour's run on the row
+px = []
 for l in sys.stdin.read().splitlines()[1:]:
-    h = l.split('#')[1][:6]; r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
-    if g > r + 40 and g > b + 25: xs.append(int(l.split(',')[0]))
+    h = l.split('#')[1][:6]; px.append((int(l.split(',')[0]), tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))))
+if not px: print(0, $3); sys.exit()
+bg = px[-3][1]; e = tuple((g + c) / 2 for g, c in zip((22, 163, 74), bg))
+xs = [x for x, c in px if sum(abs(a - b) for a, b in zip(c, e)) < 30 and sum(abs(a - b) for a, b in zip(c, bg)) > 40]
 print(max(xs) - min(xs) + 1 if xs else 0, $3)"; }
-	f0=$(fillw $W1)
-	ok "19. Native: the window shown (not minimized): no fill drawn, though its app is at 42 % (rudolfd asked; kept for when it is minimized)" "$([ "${f0%% *}" = 0 ] && grep -q '"v":42' $D/lxprog.log && grep -q "^hit win $W1 " $D/state && echo 1)" "$f0 $(grep "$W1" $D/state) $(tail -c 300 $D/lxprog.log)"
+	w8 "grep -q '^clientprog $W1 1 42' $D/state" 40; timeout 1 tail -f /dev/null; f0=$(fillw $W1)
+	ok "19. Native: the window shown (not minimized): its button's fill drawn all the same (1.6.4, the owner: shown or minimized), its app at 42 %" "$([ "${f0%% *}" -gt 20 ] 2>/dev/null && grep -q '"v":42' $D/lxprog.log && grep -q "^hit win $W1 " $D/state && echo 1)" "$f0 $(grep "$W1" $D/state) $(tail -c 300 $D/lxprog.log)"
 	xdotool windowminimize $W1 2>/dev/null; w8 "grep -q '^client $W1 .* min=1 ' $D/state" 20
 	for k in 1 2 3; do grep -q "^client $W1 .* min=1 " $D/state && break; set -- $(grep "^hit win $W1 " $D/state | head -1 | cut -d' ' -f4-7)   # (its taskbar button: in front, then minimized)
 		xdotool mousemove $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 )) click 1; w8 "grep -q '^client $W1 .* min=1 ' $D/state" 15; done
@@ -187,7 +191,7 @@ print(max(xs) - min(xs) + 1 if xs else 0, $3)"; }
 		ok "22. Standard and Native the same: the fill 42 % of its button on both (Standard $SF, Native ${NF:-none})" "$(python3 -c "import sys;sys.exit(0 if abs($SF-.42)<.015 and abs(${NF:-9}-.42)<.03 else 1)" && echo 1)" "std $SF, native $f1"
 	fi
 	set -- $(grep "^hit win $W1 " $D/state | head -1 | cut -d' ' -f4-7); xdotool mousemove $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 )) click 1; w8 "grep -q '^client $W1 .* min=0 ' $D/state" 40; timeout 1 tail -f /dev/null
-	f2=$(fillw $W1); ok "23. Native: restored (its button pressed): no fill drawn (only while minimized)" "$(grep -q "^client $W1 .* min=0 " $D/state && [ "${f2%% *}" = 0 ] && echo 1)" "$f2 $(grep "$W1" $D/state)"
+	f2=$(fillw $W1); ok "23. Native: restored (its button pressed): the fill still drawn (1.6.4: shown or minimized)" "$(grep -q "^client $W1 .* min=0 " $D/state && [ "${f2%% *}" -gt 20 ] 2>/dev/null && echo 1)" "$f2 $(grep "$W1" $D/state)"
 	say 9 "u $U1 - 0"; w8 "! grep -q '^clientprog $W1 ' $D/state" 40
 	rm -f $T/fn; mkfifo $T/fn; $T/bin/lxwin firefox Navigator "Downloads - Firefox" < $T/fn > $T/fn.out & echo $! > $T/kill.fnw; timeout 600 tail -f /dev/null > $T/fn & echo $! > $T/kill.fnh
 	w8 "grep -q '^id' $T/fn.out 2>/dev/null" 50; WN=$(sed -n 's/^id 0x//p' $T/fn.out); w8 "grep -q '^client $WN ' $D/state" 80

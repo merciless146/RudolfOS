@@ -1,15 +1,18 @@
-/* ===== Rudolf OS 1.6.1 (docs/plan-1.6.1.md Part 25; the owner, 2026-11-21): progress on a minimized window's taskbar button =====
+/* ===== Rudolf OS 1.6.1 (docs/plan-1.6.1.md Part 25; the owner, 2026-11-21): progress on a window's taskbar button =====
+   1.6.4 (the owner, 2026-12-19: "Modify the taskbar window script for loading bars in minimized windows so that the loading bar shows
+   regardless of if it's minimized or not"): the fill is on the button of every window at work, shown or minimized; it follows the
+   work, completes and fades when the work ends, as before. (Native's shell draws the same: rudolf-native.c tbp_*.)
    "When a window is minimized but has a task ongoing (downloads, page-loading, request sending, etc) can it's taskbar button show an
    inset loading feature that fills the button as if it were a loading bar from the left edge to the right edge? This loading feature
    is green by default but can be set to other colors." For work with no real percentage the owner chose a creeping fill.
    - winProgress(W, v[, src]): v a number 0-100 (a real percentage), 'busy' (no percentage: the fill creeps towards 90 % and completes
      when the work ends) or null (done). src names what reports it ('app' when left out), so several things can report on one window:
      a percentage wins over 'busy', several percentages are averaged.
-   - Found by itself while a window is minimized: a <progress> or [role=progressbar] inside its body (with aria-valuenow, or a value:
+   - Found by itself (any window, 1.6.4; minimized ones only before): a <progress> or [role=progressbar] inside its body (with aria-valuenow, or a value:
      that percentage; without: 'busy'; one at 100 % is finished), and an Oracle window loading a page (W.oLoading).
    - The fill: 3 px inside the button's edge, rounded, behind the picture and the title (which stay as they are), half see-through
-     (more opaque with high contrast), in every taskbar button style, at the bottom, top, left or right. Only while the window is
-     minimized: restoring it hides it, minimizing again shows where the work is now. When the work ends: to 100 %, then it fades.
+     (more opaque with high contrast), in every taskbar button style, at the bottom, top, left or right. Shown or minimized (1.6.4;
+     only while minimized before). When the work ends: to 100 %, then it fades.
    - Its colour: Display Properties › Taskbar › Progress colour (S.tbpcol): Green (the default), Blue, Orange, Purple, Red, the accent
      colour or any colour.
    - The native desktop (the owner's rule: as on Standard): each app's window is a page of its own, whose taskbar is rudolf-native's;
@@ -47,8 +50,8 @@ function tbpScan(W){const b=W&&W.body;if(!b||!b.querySelectorAll)return null;let
  return null}
 const tbpNative=()=>typeof ONEAPP!='undefined'&&!!ONEAPP&&typeof oaPost=='function';
 function tbpAuto(){const ws=typeof wins!='undefined'?wins:[];
- /* (on the native desktop the shell minimizes the page's window, so its page looks every time: the shell draws it only while minimized) */
- const nat=tbpNative();ws.forEach(W=>{if(nat||W.min)winProgress(W,tbpScan(W),'auto');else winProgress(W,null,'auto')})}
+ /* (1.6.4: every window, shown or minimized: the fill is on its button either way) */
+ ws.forEach(W=>winProgress(W,tbpScan(W),'auto'))}
 /* ---- the window a piece of work belongs to: the one in front when it was asked for (a click or a key in the last 15 s), else none */
 addEventListener('pointerdown',()=>{TBP.inp=Date.now()},true);addEventListener('keydown',()=>{TBP.inp=Date.now()},true);
 function tbpOwner(){if(Date.now()-TBP.inp>15000)return null;const ws=typeof wins!='undefined'?wins:[];
@@ -57,7 +60,7 @@ function tbpOwner(){if(Date.now()-TBP.inp>15000)return null;const ws=typeof wins
 /* ---- drawn: the fill inside the button (a span the button's own text may replace: put back) */
 function tbpBtnState(b){const ws=typeof wins!='undefined'?wins:[],o=ws.find(x=>x.tb===b);if(!o)return null;
  const reps=b.classList.contains('grp')&&o.app?ws.filter(x=>x.app==o.app&&x.ws==o.ws):[o];
- for(const x of reps){if(!x.min)continue;const s=tbpState(x);if(s)return s}return null}
+ for(const x of reps){const s=tbpState(x);if(s)return s}return null}   /* (1.6.4: shown or minimized) */
 function tbpPaint(b,s){let f=b.querySelector(':scope > .tbpf');
  if(!s){if(f)f.remove();b.classList.remove('tbpon');return}
  if(!f){f=document.createElement('span');f.className='tbpf';f.setAttribute('aria-hidden','true');b.prepend(f)}
@@ -70,8 +73,8 @@ function tbpTell(){if(!tbpNative())return;const ws=typeof wins!='undefined'?wins
  const now=Date.now();if(v&&TBP.sent&&v!='busy'&&TBP.sent!='busy'&&now-TBP.sentAt<250){clearTimeout(TBP.sendT);TBP.sendT=setTimeout(tbpTell,260);return}
  TBP.sent=v;TBP.sentAt=now;oaPost({op:'prog',v})}
 function tbpTick(){clearTimeout(TBP.t);TBP.t=0;
- /* (finished on a window not minimized, or closed: nothing to show) */
- for(const [W,st] of [...TBP.m]){if(!W.el||!W.el.isConnected||!Object.keys(st.src).length&&!W.min)TBP.m.delete(W)}
+ /* (closed: nothing to show; 1.6.4: finished on a window shown completes and fades there too, tbpState) */
+ for(const [W,st] of [...TBP.m]){if(!W.el||!W.el.isConnected)TBP.m.delete(W)}
  let live=0;try{live=tbpDraw()}catch(e){}try{tbpTell()}catch(e){}if(TBP.m.size)TBP.t=setTimeout(tbpTick,live?100:400)}
 function tbpKick(){clearTimeout(TBP.t);TBP.t=setTimeout(tbpTick,0)}
 setInterval(()=>{try{tbpAuto()}catch(e){}},1000);
@@ -91,7 +94,7 @@ themeApply=__after(themeApply,function(){tbpApply()},'tbprog61.js');
  const cur=String(S.tbpcol||'green'),custom=!TBP_COLS.some(x=>x[0]==cur)&&cur!='accent';
  const l=document.createElement('label');l.htmlFor='dtbpc';l.textContent='Progress colour';
  const d=document.createElement('div');d.innerHTML=ttUi`<div class='tbprow'><select id='dtbpc'>${TBP_COLS.map(([k,n])=>optH(k,k=='green'?n+' (as it comes)':n,custom?'':cur))}${optH('accent','The accent colour',cur)}${optH('custom','Any colour…',custom?'custom':'')}</select> <input type='color' id='dtbpcc' aria-label='The colour'></div>
-  <div class='msg'>The fill on a minimized window's taskbar button while it is doing something (a download, a page loading, a copy, an installation).</div>`;
+  <div class='msg'>The fill on a window's taskbar button while it is doing something (a download, a page loading, a copy, an installation), shown or minimized.</div>`;
  tg.append(l,d);const s=d.querySelector('#dtbpc'),cc=d.querySelector('#dtbpcc');cc.value=custom?cur.toLowerCase():tbpColour();
  const sync=()=>{cc.hidden=s.value!='custom'};
  s.onchange=()=>{if(s.value=='custom'){cc.hidden=false;liveSet(c,'tbpcol',cc.value)}else{liveSet(c,'tbpcol',s.value);cc.value=tbpColour()}sync();tbpApply()};

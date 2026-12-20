@@ -38,6 +38,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Taskbar progress shows whether or not a window is minimized (all three desktops).** A window's work in progress (a download,
+  a page loading, a copy, an installation, a Linux app's download) fills its taskbar button while the window is shown as well,
+  not only once it is minimized; when the work ends the fill completes and fades as before.
+- **Oracle tells you about a download in its own window.** When a download starts, a notice in the bottom-right of the Oracle
+  window it started in shows the file's name and its own progress bar: how much has arrived, of how much, the speed and the time
+  left, or a moving bar while the size is unknown or the file is being checked. Clicking it goes to Oracle's Downloads page (the
+  tab already showing it, or a new one); Close (✕) closes it until the next download. When the download ends it says
+  "Downloaded" (or why it stopped) for a few seconds, then goes. Browser test `oradl64_t.js` (22 checks).
 - **A long copy shows that it is working; "Send a copy to…"; Word and OpenDocument files no longer blocked (all three desktops;
   the HP desktop's second report).** Copying a big folder from a network share showed nothing for a long time. On the native
   desktop its progress window had been drawn outside File Explorer's window (fixed in the change before); now, while a folder is
