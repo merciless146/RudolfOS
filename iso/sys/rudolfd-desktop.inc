@@ -38,7 +38,8 @@
 static int dfido_native(struct req *r, const char *a, const char *id, const uint8_t pk[32], uint8_t *fk, int *fl);   /* 1.6.1: rudolfd-fido.inc */
 static int dfido_unlock(struct req *r, const char *a, const char *id, const char *pw);
 static int dfido_count(const char *id);
-static void usbhold_lock(void); static char *usbhold_unlock(void);   /* 1.6.4 (plan Part 13): rudolfd-usbhold.inc */
+static void usbhold_lock(void); static char *usbhold_unlock(void); static void smb_lock(void); static void smb_unlock(void);   /* (1.6.4 Part 23: rudolfd-smb.inc) */
+   /* 1.6.4 (plan Part 13): rudolfd-usbhold.inc */
 static void rk_native_fk(const char *acct, const uint8_t pk[32], uint8_t *fk, int *fl);   /* 1.6.4: rudolfd-rekey.inc */
 static char desk_ls[256] = LSFILE, desk_dir[256] = "/home/rudolf", desk_run[256] = RUN;
 static int desk_uid = 1000;
@@ -874,7 +875,7 @@ static int api_desktop(struct req *r, const char *w, int post)
 		if (!post) { reply_err(r->fd, 405, "POST"); return 1; }
 		dsess s; char lp[300]; dpath(lp, sizeof lp, "native-locked");
 		if (!dsess_read(&s)) { reply_err(r->fd, 404, "no native session"); return 1; }
-		explicit_bzero(&s, sizeof s); write_str(lp, "1"); usbhold_lock(); reply_ok(r->fd, "locked"); return 1;   /* (1.6.4 Part 13: new USB devices wait) */
+		explicit_bzero(&s, sizeof s); write_str(lp, "1"); usbhold_lock(); smb_lock(); reply_ok(r->fd, "locked"); return 1;   /* (1.6.4 Part 13: new USB devices wait) */
 	}
 	/* 1.6.0: the page's second step (Standard): {"id","step"} a right code's step (kept; refused when used already) or -1
 	   (a wrong one, counted); either way refused while the account must wait */
@@ -910,7 +911,7 @@ static int api_desktop(struct req *r, const char *w, int post)
 			dfree_secret(pw); free(list); dls_close(&l);
 		}
 		if (!okk) { dfail_note(0); health_add("signin", "wrong password at the lock screen for the account %.100s (native)", s.n); explicit_bzero(&s, sizeof s); reply_err(r->fd, 403, "The password is incorrect."); return 1; }
-		dfail_note(1); fp_password_used(s.id); explicit_bzero(&s, sizeof s); unlink(lp); free(usbhold_unlock()); reply_ok(r->fd, "unlocked"); return 1;
+		dfail_note(1); fp_password_used(s.id); explicit_bzero(&s, sizeof s); unlink(lp); free(usbhold_unlock()); smb_unlock(); reply_ok(r->fd, "unlocked"); return 1;
 	}
 	/* (1.6.0 Part 22 item 5) GET desktop/owenc?acct=ID: {"on": true|false|null (unset), "open": the folders open now, "web"};
 	   POST {"acct","on":true} | {"acct","on":false,"p":PASSWORD}: turning it off asks for the account's own password, and is

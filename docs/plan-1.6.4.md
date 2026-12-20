@@ -3306,6 +3306,34 @@ as the network's own isolation (a café's Wi-Fi). The image grows.
    once and starts it again at unlock.
 6. Who may share: **every account, with an administrator's approval each time** (Part 12's fresh confirmation).
 7. **Both editions** (Rudolf OS and WendigOS; WendigOS's build switch carries it as everything else of `main`).
+**Step 1 built (2026-12-20, Claude, branch `smbserve164`):** item 1 (the server) and item 3 (as the account's own user):
+`iso/sys/rudolf-smb.c`, the root helper "smb" (start, stop, status, passwd, check), smbd's settings written from checked lines
+(SMB 3 only; signing and encryption required on every share with a password, and on the whole server when there is no guest
+share; guest shares read-only, `guest only`, unencrypted: a guest has no session key; `force user` the account; hidden names
+vetoed; links never followed; NetBIOS, printers, user shares off; one network only), smbd confined (setuid, setgid,
+net_bind_service, dac_read_search; no_new_privs; Landlock: its folders and the shared ones); `iso/systools/mksamba.sh`
+(smbd, pdbedit, smbstatus, Samba's libraries and gensec's krb5: about 80 MB with nothing of the base layer, less against it:
+measured by the release); `rudolf-smb` (953) in the image's users. Tested by `iso/qt/host/smbserve164_t.sh` (17 checks with a
+real smbclient). Next: rudolfd's requests and the firewall (items 2, 4 to 7), then File Explorer and Settings (item 8).
+**Step 2 built (2026-12-20, Claude, branch `smbserve164b`):** items 2, 4 to 7: `iso/sys/rudolfd-smb.inc`, the requests
+`share/served`, `share/serve` (lines `name`, `password`, `share NAME<TAB>FOLDER<TAB>RW<TAB>GUEST`; folders relative to the home,
+no `..`, no hidden names, no Samba variables), `share/unserve`, `share/password` and `share/stopon?v=lock|signout`; `share/serve`
+and `share/password` asked of an administrator every time (Part 12's list, FR_ALWAYS, whatever the switch says); the share
+password only ever on the helper's standard input. The network is the default route's, never a VPN, a phone's data or the
+hotspot; the firewall's new `smb` chain lets that interface's private addresses (and IPv6 link-local and ULA) reach port 445 and
+nothing else, opened with the server and closed with it (`network firewall smb on IF|off`). The stop: sign-out always; with
+"when the screen locks", the lock stops it and the unlock starts the same list again. `listeners` knows smbd's port. Tested by
+`iso/qt/host/smbapi164_t.sh` (19 checks, through api() itself). Still to do: a "public network" mark (item 5 says never on a
+public network: today a VPN, phone data and the hotspot are refused, but any other network is taken as home), advertising
+the computer (mDNS, WS-Discovery) while it shares, then item 8's pages.
+**Step 3 built (2026-12-20, Claude, branch `smbserve164c`; the owner: "Ask on first share"):** item 5's public network. A network
+is known by netplug's name for it (the Wi-Fi's name, or the adapter) and its gateway's hardware address together, so another
+network of the same Wi-Fi name is another network; marks kept in `/persist/etc/rudolf-netprofile`. A network never marked is
+asked about in share/serve's own approval (409 `"ask":"network"`; the body's `network private` answers, kept); one marked
+public never shares. `share/network` (GET; POST `v=private` with an administrator's approval each time, `v=public` and
+`v=forget` free, both stopping sharing on it at once). Every 10 s while sharing (smb_tick): another network, a VPN or a mark
+taken away stops it. smbapi164_t.sh 31 checks. Left: advertising (mDNS, WS-Discovery) while sharing; item 8's pages (they
+show the ask as a question in the approval, and the mark in Settings' network page).
 **Status (2026-12-20): decided; to build in 1.6.4.** Claude builds items 1 to 7 and 9 (the server, rudolfd's requests, the
 confinement, the firewall, accounts and passwords: the security-critical side); item 8's pages (File Explorer's Sharing tab, the
 Settings drop-down, Help) may go to Freebuff after Claude's requests are merged, with Claude's review. The image's growth is

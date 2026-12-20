@@ -378,6 +378,10 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# machine's libsane1 and sane-airscan; every library they need must be in the base layer already (it is, on Ubuntu 24.04)
 	SNO=$(sudo sh systools/mkscan.sh "$W/broot") || { echo "$SNO"; exit 1; }
 	echo "  Scanning: $SNO"; echo "::notice title=Scanning::$SNO added to the base layer"
+	# 1.6.4 (docs/plan-1.6.4.md Part 23; the owner, 2026-12-20: "Samba"): sharing a folder with other computers: smbd, pdbedit and
+	# smbstatus with Samba's libraries (systools/mksamba.sh), from the build machine's samba package; run only while a folder is shared
+	SMB=$(sudo sh systools/mksamba.sh "$W/broot") || { echo "$SMB"; exit 1; }
+	echo "  Sharing (Samba): $SMB"; echo "::notice title=Sharing (Samba)::$SMB added to the base layer"
 	# 1.5.9 (plan Part 1): ModemManager (read only in 1.5.9: /usr/lib/rudolf/modem) with libqmi, libmbim and libqrtr,
 	# its plug-ins and the operators' database (mobile-broadband-provider-info, for 1.6.0's APNs). Its udev rules too:
 	# with no udev, ModemManager applies them itself (/usr/lib/rudolf/modem runs it with --test-no-udev).

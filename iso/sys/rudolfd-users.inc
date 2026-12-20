@@ -295,6 +295,7 @@ static void au_steam_quit(unsigned uid)
 	if (n) health_add("account", "Steam did not quit within 15 s at sign-out: ended with the account's other programs");
 }
 static void shares_stop_uid(unsigned uid);   /* rudolfd-shares.inc (1.6.2 Part 35) */
+static void smb_stop_uid(unsigned uid);   /* rudolfd-smb.inc (1.6.4 Part 23) */
 /* au_keep (rudolfd-home.inc): the same account bound again (rudolfd started again in its session): its programs go on */
 static void au_session_stop(const char *id)
 {
@@ -302,6 +303,7 @@ static void au_session_stop(const char *id)
 	unsigned uid = au_uid(id); if (!uid) { unlink(AU_ENV); return; }
 	au_steam_quit(uid);   /* (1.6.2 Part 14: while its session is there to run it in) */
 	shares_stop_uid(uid);   /* (1.6.2 Part 35: its network shares closed first) */
+	smb_stop_uid(uid);   /* (1.6.4 Part 23: and what it shared, stopped) */
 	unlink(AU_ENV);
 	{ char c[200]; snprintf(c, sizeof c, "rm -rf " RUN "/cursor " RUN "/cursor.size"); if (run(c)) {} }   /* (1.6.4 Part 24: the desktop's copy of its cursor theme) */
 	char xn[32]; au_name(uid, xn, sizeof xn); au_xaccess(xn, 0);
