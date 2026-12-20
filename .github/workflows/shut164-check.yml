@@ -1,0 +1,35 @@
+name: The shutting-down screen on Native (1.6.4)
+# The owner's ThinkPad, 2026-12-20: on Native the shut-down chime played but no shutting-down or restarting screen showed, as it
+# does in Chromium. rudolf-native.c now draws the page's screen (lock58.js shutScreen); iso/qt/native/shut164_t.js compares it with
+# Chromium's (the baseline) for Shut down and Restart. Fails on main: Native puts up no screen there.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['shutscr164']
+    paths: ['iso/sys/rudolf-native.c', 'desktop/lock58.js', 'desktop/core25.js', 'iso/qt/native/shut164_t.js', '.github/workflows/shut164-check.yml']
+  pull_request:
+    paths: ['iso/sys/rudolf-native.c', 'desktop/lock58.js', 'desktop/core25.js', 'iso/qt/native/shut164_t.js', '.github/workflows/shut164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page and rudolf-native
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+      - name: "shut164_t.js: Shut down and Restart, against Chromium's screen"
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules SAME_SCRIPT=shut164_t.js SAME_PORT=8747 SAME_DSP=:94 sh iso/qt/native/same_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-native
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: shut164, retention-days: 7, path: out}

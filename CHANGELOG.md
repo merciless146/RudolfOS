@@ -47,6 +47,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Native shows the shutting-down and restarting screen.** On the owner's ThinkPad, Native played the shut-down chime but
+  showed no "Shutting down…" or "Restarting…" screen as Chromium does. The native desktop now draws the same screen as soon as
+  Shut down or Restart is chosen: the dark blue background, Rudolf's logo, the title, what is being done ("Saving your files…",
+  then "Closing apps and turning off…") and the moving dots. The chime plays under it, and the screen goes away again only if
+  the computer refuses to turn off (a job that must not be cut off). shut164_t.js compares it with Chromium's for both.
 - **A new icon style, Line (wireframe): thin white line icons (Tabler Icons, MIT).** Settings › Personalize › Text and
   icons › Icon style has a new choice, Line (wireframe): generic thin white outline icons from Tabler Icons' outline set
   (3.60.0; its MIT licence is in `libs/tabler-icons/LICENSE`), with no tile behind them and the desktop's usual drop
