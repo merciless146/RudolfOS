@@ -100,6 +100,8 @@
 ["Standard (the default)","Fingerprinting"],
 ["Strict","Fingerprinting"],
 ["Off","Fingerprinting"],
+["Video","",1],
+["Prefer video formats the graphics card can play","Video"],
 ["Memory","",1],
 ["Free tabs you have not looked at for","Memory"],
 ["Extensions","",1],

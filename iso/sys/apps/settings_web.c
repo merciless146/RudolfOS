@@ -4,7 +4,7 @@
  * shell?on=, shell/switch), When a page asks for a password (siAsk), Your sign-in sites (webSites, siAdd and siRemove), the built-in
  * sites (web25.js's WEB_SITES, SI_BANKS), the Web search and Downloads rows and their footer (settings_net.c's, one working copy with
  * Network Settings), Keep my websites encrypted with my account (desktop/owenc, its password asked to turn it off), and Free tabs you
- * have not looked at for (oraFree), Fingerprinting (1.6.4: orafpui64.js, S.ofp), and Extensions (extwin63.js: the Chromium window opened from Oracle, rudolfd oracle/ext and
+ * have not looked at for (oraFree), Fingerprinting (1.6.4: orafpui64.js, S.ofp), Video formats (1.6.4 Part 21, item 12: oravideo164.js, S.oav1), and Extensions (extwin63.js: the Chromium window opened from Oracle, rudolfd oracle/ext and
  * oracle/extwin). All of them kept as the page keeps them (persistS, bd95net, rudolfd). GPL-2.0-or-later.
  */
 #define _GNU_SOURCE
@@ -277,6 +277,26 @@ static void fp_part(RuiJ *st)
 	g_ptr_array_unref(l);
 }
 
+/* ---- Video (oravideo164.js: oav1, kept at once) */
+static void av1_keep(int on)
+{
+	keep("oav1", on ? "true" : "false");
+	rui_shell(SW, "setsaved"); set_note("ask setsaved");
+}
+static void on_av1(int on, void *d)
+{
+	(void)d; av1_keep(on);
+	char *ln = g_strdup_printf("%s %s preferring video formats the graphics card can play", *ME ? ME : "Someone", on ? "turned on" : "turned off");
+	set_log_evt("sys", ln); g_free(ln); set_show_keep("web");
+}
+static void av1_part(RuiJ *st)
+{
+	p_h4("Video");
+	RuiJ *on = rui_jprop(st, "oav1"); int v = on && rui_jtype(on) == 1 && rui_jval(on);
+	p_label_named("oav1", p_check("Prefer video formats the graphics card can play", v, on_av1, NULL));
+	p_msg("Off: nothing changes. On: if the graphics card cannot decode AV1, Oracle's pages say AV1 cannot be played, so sites send VP9 or H.264. With fingerprinting protection on, Oracle says the same on every computer, whatever the card, so a site learns only that this setting is on. Pages loaded again use the change.", 0);
+}
+
 /* ---- Memory (orasleep63.js: oraFree, kept at once) */
 static void on_free(const char *v, void *d)
 {
@@ -379,6 +399,7 @@ void page_web(void)
 	if (set_admin()) { p_footer(net_dirty, net_foot); p_footer_here(); }
 	owe_part();
 	fp_part(st);   /* (1.6.4 Part 17, item 6: orafpui64.js's section, after Website data and before Memory, as the page adds them) */
+	av1_part(st);   /* (1.6.4 Part 21, item 12: oravideo164.js's section, after Fingerprinting and before Memory, as the page adds them) */
 	p_h4("Memory");
 	{ RuiJ *f = rui_jprop(st, "oraFree"); int v = f && rui_jtype(f) == 2 ? (int)rui_jval(f) : 30; if (v != 15 && v != 30 && v != 60 && v != 120 && v != 0) v = 30; char cur[8]; snprintf(cur, sizeof cur, "%d", v);
 		const char *vv[5] = { "15", "30", "60", "120", "0" }, *ll[5] = { "15 minutes", "30 minutes", "1 hour", "2 hours", "Never" };

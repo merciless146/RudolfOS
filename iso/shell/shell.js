@@ -568,21 +568,32 @@ function rudolfPlk(N, SO) {
    through the shell (see rudolfPlk), run whatever the protection's mode: Off gives the script with no settings (data-c null), and
    then only rudolfPlk's own functions are made to say "[native code]" (the protection, when on, does it for them with its own). */
 const FP_MAIN = typeof RUDOLF_FP == 'function' ? `(function(){const N=new WeakMap();try{(${rudolfPlk})(N)}catch(e){}const s=document.currentScript;let c=null;if(s){try{c=JSON.parse(s.getAttribute('data-c'))}catch(e){}s.removeAttribute('data-c')}if(c)(${RUDOLF_FP})(self,c,N);else try{const P=Function.prototype,T=P.toString,w={toString(){const n=N.get(this);return n!==undefined?n:T.call(this)}}.toString;N.set(w,'function toString() { [native code] }');Object.defineProperty(P,'toString',{value:w,writable:true,enumerable:false,configurable:true})}catch(e){}})()` : '';
-const FP = {key: '', hash: '', n: 0};
+const FP = {key: '', hash: '', n: 0, av1: 0, gpuAv1: 0};
 /* (a page that requires Trusted Types refuses a script's text that is not one: the content script makes FP_MAIN one with a policy of
    this name, which a page's own list of allowed policies, where it has one, is given; no page can make a policy of that name first) */
 const FP_TT = 'rudolffp';
+/* (1.6.4 Part 21, item 12) whether this computer's graphics card decodes AV1: Chromium's GPU information (the decoders
+   chrome://gpu lists under "Video Acceleration Information"), read once by rudolf-launch and given to each shell window by its
+   rudolfGpu binding. Kept for this shell's session. Each tab's fp script gets v (the setting) and a (this answer). */
+FP.gpuReady = new Promise(res => {
+  let done = false;
+  const fin = (v, late) => { if (!done) { done = true; FP.gpuAv1 = v ? 1 : 0; res() } else if (late) FP.gpuAv1 = v ? 1 : 0 };
+  window.__rudolfGpu = v => fin(v == 1 || v === true, true);
+  if (typeof rudolfGpu == 'function') { try { rudolfGpu() } catch (e) { fin(0) } setTimeout(() => fin(0), 2000) } else fin(0);
+});
 FP.ready = (async () => {
   if (!FP_MAIN) { note('fingerprinting protection: fp.js is missing'); return }
   try { const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(FP_MAIN))); FP.hash = "'sha256-" + btoa(String.fromCharCode(...d)) + "'" } catch (e) { note('fingerprinting protection:', String(e)) }
-  if (FP_TOR) return;
-  const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
-  FP.key = await new Promise(res => {
-    let bc = null; try { bc = new BroadcastChannel('rudolf-fp') } catch (e) { return res(rand()) }
-    let mine = ''; FP.bc = bc;
-    bc.onmessage = e => { const m = e.data || {}; if (m.q && mine) bc.postMessage({k: mine}); else if (typeof m.k == 'string' && /^[0-9a-f]{32}$/.test(m.k) && !mine) { mine = m.k; res(mine) } };
-    bc.postMessage({q: 1}); setTimeout(() => { if (!mine) { mine = rand(); res(mine) } }, 150);
-  });
+  if (!FP_TOR) {
+    const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
+    FP.key = await new Promise(res => {
+      let bc = null; try { bc = new BroadcastChannel('rudolf-fp') } catch (e) { return res(rand()) }
+      let mine = ''; FP.bc = bc;
+      bc.onmessage = e => { const m = e.data || {}; if (m.q && mine) bc.postMessage({k: mine}); else if (typeof m.k == 'string' && /^[0-9a-f]{32}$/.test(m.k) && !mine) { mine = m.k; res(mine) } };
+      bc.postMessage({q: 1}); setTimeout(() => { if (!mine) { mine = rand(); res(mine) } }, 150);
+    });
+  }
+  await FP.gpuReady;
 })();
 /* (item 5) the account's setting, from the desktop (op fp {cfg: {m, off}}: Settings › Oracle › Fingerprinting and the site menu's
    switch, desktop/orafp64.js): m the mode for every site (std, strict or off), off the sites set to Off. It goes only into the tab's
@@ -592,9 +603,14 @@ FP.ready = (async () => {
 FP.cfg = {d: 'std', off: []};
 const fpCfg = c => { c = c && typeof c == 'object' ? c : {};
   FP.cfg = {d: ['std', 'strict', 'off'].includes(c.m) ? c.m : 'std', off: [...new Set([].concat(c.off || []).map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x)))].slice(0, 2000)} };
+/* (1.6.4 Part 21, item 12) the account's "Prefer video formats the graphics card can play" setting, from the desktop (op av1
+   {cfg: {on}}, desktop/oravideo164.js): with fingerprinting protection off and this on, fp.js still runs to give the AV1
+   answers when the card has no AV1 decoder; otherwise off changes nothing. A change reaches a tab's next page. */
+const fpAv1 = c => { FP.av1 = !!(c && c.on) };
 const fpScript = t => {
-  const c = FP_TOR ? {m: 'tor'} : {m: 'std', K: FP.key + '|' + partName(t.part), d: FP.cfg.d, off: FP.cfg.off};
-  return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=document.readyState=='loading'&&!document.scripts.length?1:2;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});const off=c.m==='off';if(off)window.__rudolfFP=1;const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',off?'null':JSON.stringify(c));
+  const v = FP.av1 ? 1 : 0, a = FP.gpuAv1 ? 1 : 0;
+  const c = FP_TOR ? {m: 'tor', v, a} : {m: 'std', K: FP.key + '|' + partName(t.part), d: FP.cfg.d, off: FP.cfg.off, v, a};
+  return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=document.readyState=='loading'&&!document.scripts.length?1:2;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});const hide=c.m==='off'&&!(c.v&&!c.a);if(hide)window.__rudolfFP=1;const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',hide?'null':JSON.stringify(c));
 let t=${JSON.stringify(FP_MAIN)};try{if(self.trustedTypes)t=trustedTypes.createPolicy(${JSON.stringify(FP_TT)},{createScript:x=>x}).createScript(t)}catch(e){}
 s.textContent=t;(d.documentElement||d).appendChild(s);s.remove()}catch(e){}})()`;
 };
@@ -842,6 +858,7 @@ function onTab(m) {
   if (m.op == 'block') { const c = m.cfg || {}, set = l => new Set([].concat(l || []).map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x)));
     BLOCK = {on: !!c.on, b: set(c.b), tp: set(c.tp), ex: set(c.ex), off: set(c.off)}; return }   // (1.6.1: ad and tracker blocking)
   if (m.op == 'fp') { fpCfg(m.cfg); return }   // (1.6.4 Part 17, item 5: the fingerprinting protection's setting)
+  if (m.op == 'av1') { fpAv1(m.cfg); return }   // (1.6.4 Part 21, item 12: prefer video formats the graphics card can play)
   if (m.op == 'fw') { const r = m.rules || {}; FW = {on: !!r.on, mode: String(r.mode || 'open'), block: [].concat(r.block || []).map(String), trust: [].concat(r.trust || []).map(String)}; return }
   if (m.op == 'dialog') { const d = DLG.get(m.did); DLG.delete(m.did); if (d) try { m.ok ? d.ok(String(m.text == null ? '' : m.text)) : d.cancel() } catch (e) {} return }
   /* (1.6.1: blurred first: after a click into a tab the shell still had the desktop as its focused element while the keyboard was the

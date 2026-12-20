@@ -14,7 +14,7 @@
 name: Fingerprint check
 on:
   push:
-    paths: ['iso/qt/fp/**', 'iso/shell/**', 'iso/sys/rudolf-webkit.c', 'iso/sys/rudolf-fp.h', 'iso/sys/rudolf-launch.c', 'iso/systools/mkiwa.py', 'iso/systools/mkfph.py', 'iso/sys/root/usr/lib/rudolf/session', 'desktop/orafp64.js', 'iso/qt/shell2/orafp64_t.js', 'desktop/orafpui64.js', 'iso/qt/shell2/fp164set_t.js', '.github/workflows/fingerprint-check.yml']
+    paths: ['iso/qt/fp/**', 'iso/shell/**', 'iso/sys/rudolf-webkit.c', 'iso/sys/rudolf-fp.h', 'iso/sys/rudolf-launch.c', 'iso/systools/mkiwa.py', 'iso/systools/mkfph.py', 'iso/sys/root/usr/lib/rudolf/session', 'desktop/orafp64.js', 'iso/qt/shell2/orafp64_t.js', 'desktop/orafpui64.js', 'iso/qt/shell2/fp164set_t.js', 'desktop/oravideo164.js', 'iso/qt/shell2/av1pref164_t.js', 'iso/sys/apps/settings_web.c', '.github/workflows/fingerprint-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
@@ -40,6 +40,8 @@ jobs:
         run: node iso/qt/shell2/orafp64_t.js "$CHROME"
       - name: Its switch in the site menu and Settings › Oracle › Fingerprinting (item 5's menu, item 6; orafpui64.js)
         run: node iso/qt/shell2/fp164set_t.js "$CHROME"
+      - name: Prefer video formats the graphics card can play (Part 21, item 12; fp.js, shell.js, oravideo164.js)
+        run: node iso/qt/shell2/av1pref164_t.js "$CHROME"
       - name: WebRTC gives no address of this computer's (item 2; a network namespace of its own)
         run: sudo env PATH="$PATH" CHROME="$CHROME" sh iso/qt/fp/fp164_rtc_t.sh
       - uses: actions/upload-artifact@v4
