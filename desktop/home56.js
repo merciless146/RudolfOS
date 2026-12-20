@@ -49,7 +49,15 @@ async function hdWriteBytes(q,rel,b,base){const w=(x,body)=>rd('home/write?'+q+'
  for(let i=0;i+HD_PIECE<b.length;i+=HD_PIECE)await w('&part=1',b.subarray(i,i+HD_PIECE));
  return await w('&final=1'+(base?'&base='+encodeURIComponent(base):''),b.subarray(Math.floor((b.length-1)/HD_PIECE)*HD_PIECE))}
 /* the home from the disk's tree: folders, small files loaded, large ones as references; versions into the snapshot */
-async function hdLoadTree(acct,adm){acct=acct||HD.acct;const t=await rd('home/tree?acct='+encodeURIComponent(acct)+(adm?'&t='+encodeURIComponent(adm):''));const obj={},snap=new Map();
+/* 1.6.4 (the owner's ThinkPad, 2026-12-19: downloads "saved to Downloads" never in File Explorer or Oracle, nor Documents, Games or
+   the Desktop's files): rudolfd's walk stops at 200,000 entries, and a project folder of 225,165 files came before them. rudolfd now
+   walks the desktop's own folders first and, asked with nodot=1, leaves out what starts with a dot (dropped here anyway); a listing
+   cut short ("more") is never taken for files deleted (hdRefresh), and System health says once that the home is too large to show
+   in full (hdTooBig). */
+function hdTooBig(acct){if(HD.bigSaid===acct)return;HD.bigSaid=acct;
+ try{hlNote('account','This account\'s folder has more than 200,000 files and folders, so File Explorer shows only part of the largest folders in it (the desktop\'s own folders, Downloads among them, are always shown). Nothing is deleted.')}catch(e){}
+ try{logEvt('sys','Home folder: more than 200,000 items; the listing is cut short (the desktop\'s own folders shown first)')}catch(e){}}
+async function hdLoadTree(acct,adm){acct=acct||HD.acct;const t=await rd('home/tree?acct='+encodeURIComponent(acct)+'&nodot=1'+(adm?'&t='+encodeURIComponent(adm):''));const obj={},snap=new Map();if(t.more)hdTooBig(acct);
  const items=(t.items||[]).filter(i=>!i.p.split('/').some(x=>x.startsWith('.')));
  items.sort((a,b)=>a.p.length-b.p.length);
  const put=(parts,v)=>{let o=obj;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v};
@@ -132,7 +140,7 @@ function hdSyncFor(acct,home,old){const now=hdWalk(home,[],new Map());
    own was still on its way: a file just kept in Downloads was not in that tree, so this took it for one a Linux app had deleted and
    removed it from the page; the save then landed and put it back in the snapshot, so no later re-read brought it back (dlview164_t.js).
    A tree is used only if no save was queued while it was read: else it is read again (three times at most, then at the next re-read) */
-async function hdTreeSettled(gen){for(let k=0;k<3;k++){await HD.chain;const c0=HD.chain;const t=await rd('home/tree?'+hdQ());
+async function hdTreeSettled(gen){for(let k=0;k<3;k++){await HD.chain;const c0=HD.chain;const t=await rd('home/tree?'+hdQ()+'&nodot=1');
   if(gen!==HD.gen||!hdOn())return null;if(HD.chain===c0)return t}return null}
 async function hdRefresh(){if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen;
  try{const t=await hdTreeSettled(gen);if(!t)return;
@@ -143,7 +151,9 @@ async function hdRefresh(){if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen
    if(s&&s.ver===i.v)continue;const n=now.get(r);if(s&&n&&n.v!==s.v)continue;   /* changed here too: the next save decides */
    const parts=hdParts(r);let v;if(hdLarge(i))v=hdRef(r,i.s);else{try{v=hdValue(parts.at(-1),await hdRead(r))}catch(e){continue}}
    let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v;HD.snap.set(r,{v,ver:i.v});ch++}
-  for(const[r,s]of[...HD.snap]){if(disk.has(r))continue;const n=now.get(r);if(!n)continue;if(!s.d&&n.v!==s.v)continue;
+  /* (1.6.4: a listing cut short says nothing about what it left out: nothing is taken for deleted) */
+  if(t.more)hdTooBig(HD.acct);
+  if(!t.more)for(const[r,s]of[...HD.snap]){if(disk.has(r))continue;const n=now.get(r);if(!n)continue;if(!s.d&&n.v!==s.v)continue;
    const parts=hdParts(r);let o=HOME;for(const x of parts.slice(0,-1)){o=o&&o[x]}if(o&&isDir(o)){delete o[parts.at(-1)];ch++}[...HD.snap.keys()].forEach(k=>{if(k===r||k.startsWith(r+'/'))HD.snap.delete(k)})}
   if(ch){try{EXPL.forEach(f=>f())}catch(e){}}
  }catch(e){}finally{HD.busy=0}}

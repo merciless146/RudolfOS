@@ -24,6 +24,7 @@
  *   POST home/copy?acct=ID&from=P&to=Q
  *   POST home/delete?acct=ID&path=P[&recover=WHY]   (for good; with recover, kept in .Recovered for 7 days: 1.5.7)
  *   GET  home/recovered?acct=ID        POST home/restore?acct=ID&id=X   POST home/forget?acct=ID&id=X   (1.5.7)
+ *   (1.6.4) GET home/tree?...&nodot=1: names that start with a dot left out (the page's own walks); the desktop's folders first
  *   POST home/adopt?acct=ID&from=D&to=P[&keep=1]   a large download (stage 2) moved from Downloads into the folder; keep=1
  *                                      (1.6.4 Part 20, item 1: C:\'s move into the home) copies it and leaves it where it was, since
  *                                      C:\'s shared record may still name it for the accounts that have not moved yet
@@ -343,22 +344,42 @@ static void home_entry_json(str *s, int *n, const char *rel, const struct stat *
 		(long long)st->st_mtim.tv_sec * 1000 + st->st_mtim.tv_nsec / 1000000, v);
 }
 /* everything below dfd (rel: its path), depth first; at most lim entries; skips links and special files */
-static int home_walk_json(int dfd, const char *rel, str *s, int *n, int lim, int deep)
+/* 1.6.4 (the owner's ThinkPad, 2026-12-19: downloads "saved to Downloads" never showed in File Explorer or Oracle, nor Documents,
+   Games or the Desktop's files): the walk stops at its limit (200,000), and on that computer a project folder of 225,165 files
+   came before them in the directory's order (Pictures, .local, Freebuff-local, ... Documents, Games, Desktop, Downloads: 367,504 in
+   all), so they were never listed; the page's re-read then dropped each new download from view. Now the desktop's own folders are
+   walked first (HOME_FIRST), and with nodot (the page's own walks: it discards every name that starts with a dot) hidden names
+   are left out below the folder asked for. The page treats "more" as a listing cut short, never as files deleted (home56.js). */
+#ifndef HOME_TREE_LIM
+#define HOME_TREE_LIM 200000   /* (a test may give another: homeapi_t.sh) */
+#endif
+static const char *const HOME_FIRST[] = { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Games", NULL };
+static int home_walk_one(int dfd, const char *rel, const char *name, str *s, int *n, int lim, int deep, int nodot);
+static int home_walk_json2(int dfd, const char *rel, str *s, int *n, int lim, int deep, int nodot)
 {
+	int over = 0;
+	if (!*rel) for (int i = 0; HOME_FIRST[i] && !over; i++) over = home_walk_one(dfd, rel, HOME_FIRST[i], s, n, lim, deep, nodot);
+	if (over) return over;
 	int fd2 = dup(dfd); DIR *d = fd2 < 0 ? NULL : fdopendir(fd2); if (!d) { if (fd2 >= 0) close(fd2); return 0; }
-	struct dirent *de; int over = 0;
+	struct dirent *de;
 	while ((de = readdir(d))) {
 		if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
-		if (*n >= lim) { over = 1; break; }
-		struct stat st; if (fstatat(dfd, de->d_name, &st, AT_SYMLINK_NOFOLLOW)) continue;
-		if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) continue;
-		size_t L = strlen(rel) + strlen(de->d_name) + 2; char *p = malloc(L); if (!p) break;
-		snprintf(p, L, "%s%s%s", rel, *rel ? "/" : "", de->d_name);
-		home_entry_json(s, n, p, &st);
-		if (deep && S_ISDIR(st.st_mode)) { int c = openat(dfd, de->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (c >= 0) { over |= home_walk_json(c, p, s, n, lim, deep); close(c); } }
-		free(p); if (over) break;
+		if (!*rel) { int first = 0; for (int i = 0; HOME_FIRST[i]; i++) if (!strcmp(de->d_name, HOME_FIRST[i])) first = 1; if (first) continue; }   /* (walked already) */
+		if ((over = home_walk_one(dfd, rel, de->d_name, s, n, lim, deep, nodot))) break;
 	}
 	closedir(d); return over;
+}
+static int home_walk_one(int dfd, const char *rel, const char *name, str *s, int *n, int lim, int deep, int nodot)
+{
+	if (nodot && name[0] == '.') return 0;
+	if (*n >= lim) return 1;
+	struct stat st; if (fstatat(dfd, name, &st, AT_SYMLINK_NOFOLLOW)) return 0;
+	if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) return 0;
+	size_t L = strlen(rel) + strlen(name) + 2; char *p = malloc(L); if (!p) return 1;
+	snprintf(p, L, "%s%s%s", rel, *rel ? "/" : "", name);
+	home_entry_json(s, n, p, &st); int over = 0;
+	if (deep && S_ISDIR(st.st_mode)) { int c = openat(dfd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (c >= 0) { over = home_walk_json2(c, p, s, n, lim, deep, nodot); close(c); } }
+	free(p); return over;
 }
 /* ---- removing and copying (inside the account's folder; links are removed, never followed) ---- */
 static int home_rm_at(int dfd, const char *name)
@@ -676,7 +697,8 @@ static void api_home(struct req *r, const char *what, int post)
 		int d = home_open_dir(root, p1); close(root);
 		if (d < 0) { reply_err(r->fd, 404, "no such folder"); return; }
 		str s = {0}; int n = 0; sadd(&s, "{\"ok\":true,\"items\":[");
-		int over = home_walk_json(d, p1, &s, &n, 200000, !strcmp(what, "tree")); close(d);
+		const char *nd = qparam(r->query, "nodot");   /* (1.6.4: the page's own walks: names that start with a dot left out) */
+		int over = home_walk_json2(d, p1, &s, &n, HOME_TREE_LIM, !strcmp(what, "tree"), nd && !strcmp(nd, "1")); close(d);
 		sadd(&s, "],\"more\":%s}", over ? "true" : "false"); reply_json(r->fd, &s); return;
 	}
 	if (!strcmp(what, "stat") || !strcmp(what, "read")) {

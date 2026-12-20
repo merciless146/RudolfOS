@@ -38,6 +38,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Downloads, Documents, Games and the Desktop show again in an account with a very large folder (accounts whose files are on
+  the disk; all three desktops).** On the owner's ThinkPad every download said "Saved to Downloads" but never appeared in File
+  Explorer or Oracle, and Documents, Games and the Desktop's files were missing too, though all of them were on the disk. Rudolf
+  OS lists an account's folder up to 200,000 files and folders, and a project folder of 225,165 files came first, so the rest were
+  never listed. The desktop's own folders are now listed first, hidden folders (.cache, .config, .wine and the like) are left out
+  of the desktop's listing, and a listing cut short never makes the desktop drop files from view: System health says once that the
+  folder is too large to show in full. Nothing had been deleted: the missing files come back by themselves after the update.
 - **Taskbar progress shows whether or not a window is minimized (all three desktops).** A window's work in progress (a download,
   a page loading, a copy, an installation, a Linux app's download) fills its taskbar button while the window is shown as well,
   not only once it is minimized; when the work ends the fill completes and fades as before.
