@@ -42,6 +42,8 @@ int main(int argc, char **argv)
 	if ((v = getenv("SMB_STOPON"))) snprintf(smb_stopon_file, sizeof smb_stopon_file, "%s", v);
 	if ((v = getenv("SMB_ARP"))) snprintf(smb_arp, sizeof smb_arp, "%s", v);
 	if ((v = getenv("SMB_PROF"))) snprintf(smb_prof_file, sizeof smb_prof_file, "%s", v);
+	if ((v = getenv("SMB_HOSTF"))) snprintf(smb_host_file, sizeof smb_host_file, "%s", v);
+	if ((v = getenv("SMB_MID"))) snprintf(smb_mid_file, sizeof smb_mid_file, "%s", v);
 	live = access(RUN "/persistent", F_OK) != 0;
 	home_nobind = 1; home_uid = 1000;
 	for (int i = 3; i < argc; i++) { one(argv[i]); fflush(stdout); }

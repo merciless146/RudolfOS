@@ -38,10 +38,11 @@ printf 'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tW
 arp() { printf 'IP address       HW type     Flags       HW address            Mask     Device\n192.168.40.1     0x1         0x2         %s     *        eth0\n' "$1" > $T/arp; }
 arp AA:BB:CC:DD:EE:01
 echo '{"ok":true,"connected":true,"if":"eth0","kind":"wifi","key":"wifi:Hearth","name":"Hearth","metered":false}' > $T/netstate
+echo 0123456789abcdef0123456789abcdef > $T/machine-id
 N=0; F=0
 ok() { N=$((N+1)); case "$2" in *[!1]*|'') r=0;; *) r=1;; esac; if [ $r = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 600)"; F=$((F+1)); fi; }
 has() { case "$1" in *"$2"*) echo 1;; *) echo 0;; esac; }
-t() { FSU_MAP=$T/map SMB_ROUTE=${ROUTE:-$T/route} SMB_ARP=$T/arp SMB_PROF=$T/netprofile SMB_STOPON=$T/stopon $T/t $T/home $T/ls.json "$@" 2>>$T/err; }
+t() { FSU_MAP=$T/map SMB_ROUTE=${ROUTE:-$T/route} SMB_ARP=$T/arp SMB_PROF=$T/netprofile SMB_HOSTF=$T/computer-name SMB_MID=$T/machine-id SMB_STOPON=$T/stopon $T/t $T/home $T/ls.json "$@" 2>>$T/err; }
 grant() { node -e "process.stdout.write(JSON.stringify({n:'Ann',p:process.argv[1]}))" "$APW" > $T/gb; t "POST fresh/grant?for=$1 <$T/gb" | sed -n 's/.*"grant":"\([0-9a-f]*\)".*/\1/p'; }
 TAB=$(printf '\t')
 printf 'name ann\nshare Docs%sDocuments%s0%s0\n' "$TAB" "$TAB" "$TAB" > $T/b0
@@ -104,5 +105,14 @@ G=$(grant share/network); o2=$(t "POST share/network?v=private !$G")
 ok "26. ...also with Settings' switch off; with one: private" "$(has "$o" '403')$(has "$o2" '"profile":"private"')" "$o | $o2"
 o=$(t "POST share/network?v=forget"); o2=$(t "POST share/network?v=home"); ok "27. forget: asked about again; only private, public or forget" "$(has "$o" '"profile":""')$(has "$o2" '400')$(! grep -q Hearth $T/netprofile && echo 1)" "$o | $o2"
 o=$(ROUTE=$T/route-vpn t "POST share/network?v=public"); ok "28. a VPN is not a network to mark" "$(has "$o" '409')" "$o"
+HX=$(python3 -c "
+h=2166136261
+for c in b'0123456789abcdef0123456789abcdef': h=((h^c)*16777619)&0xffffffff
+print('Rudolf-%04X'%((h>>16)^(h&0xffff)))")
+: > $T/smb.in; G=$(grant share/serve); o=$(t "POST share/serve <$T/b1 !$G")
+ok "29. the computer's name for the helper (and the finder): Rudolf- and four hex digits from the machine id's hash, never the id" "$(grep -qx "host $HX" $T/smb.in && echo 1)$(has "$o" "\"computer\":\"$HX\"")$(! grep -q 0123456789abcdef $T/smb.in && echo 1)" "$(head -3 $T/smb.in) $o"
+echo 'Ann-Laptop' > $T/computer-name; t "POST share/unserve" >/dev/null; : > $T/smb.in; G=$(grant share/serve); t "POST share/serve <$T/b1 !$G" >/dev/null
+echo 'bad name!' > $T/computer-name; o=$(t "GET share/served")
+ok "30. a name in Settings' file is used (Ann-Laptop); one that is not a computer name is not (the hash's again)" "$(grep -qx 'host Ann-Laptop' $T/smb.in && echo 1)$(has "$o" "\"computer\":\"$HX\"")" "$(head -3 $T/smb.in) $o"
 umount /persist 2>/dev/null; rm -rf $T
 echo "$((N-F))/$N passed"; [ $F = 0 ]

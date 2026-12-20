@@ -68,6 +68,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Sharing a folder, step 4: other computers find this one (1.6.4 Part 23).** While folders are shared, the computer now
+  shows up by itself: in a Mac's or Linux computer's network list (multicast DNS: `_smb._tcp`) and in Windows' Network (WS-
+  Discovery). It answers only on the private network sharing was allowed on, only computers with local addresses, and stops
+  (saying goodbye) the moment sharing stops. Its name is "Rudolf-" and four characters made from this computer's own id (so two
+  Rudolf OS computers never share a name), or the name chosen in Settings; when another computer already has the name, the next
+  free one (Rudolf-1234-2, ...) is used. The small program that answers (rudolf-smbad) runs as the share user with no
+  privileges, cannot open a single file, and checks every packet's size and contents before reading it.
 - **Oracle's "Prefer video formats the graphics card can play", reviewed (1.6.4 Part 21, item 12).** A Tor window no longer
   takes this setting: every Tor window gives the browser's own video answers, so the setting never splits Tor windows into two
   groups a site could tell apart. With the setting on, WebCodecs (`VideoDecoder.isConfigSupported`) gives the same "no AV1"

@@ -91,6 +91,10 @@ smb_rules() {
 	echo 'add rule inet rudolf smb iifname @cellular return'
 	printf 'add rule inet rudolf smb iifname "%s" ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } tcp dport 445 accept\n' "$1"
 	printf 'add rule inet rudolf smb iifname "%s" ip6 saddr { fe80::/10, fc00::/7 } tcp dport 445 accept\n' "$1"
+	# (1.6.4 Part 23: being found while sharing, rudolf-smbad: multicast DNS's and WS-Discovery's questions, and WS-Discovery's
+	# metadata on 5357; IPv4 only, as rudolf-smbad answers)
+	printf 'add rule inet rudolf smb iifname "%s" ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } udp dport { 5353, 3702 } accept\n' "$1"
+	printf 'add rule inet rudolf smb iifname "%s" ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } tcp dport 5357 accept\n' "$1"
 }
 duel_rules() {
 	echo "flush chain inet rudolf duel"
