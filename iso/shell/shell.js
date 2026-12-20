@@ -614,7 +614,7 @@ const fpCfg = c => { c = c && typeof c == 'object' ? c : {};
 const fpAv1 = c => { FP.av1 = !!(c && c.on) };
 const fpScript = t => {
   const v = FP.av1 ? 1 : 0, a = FP.gpuAv1 === 0 ? 0 : 1;
-  const c = FP_TOR ? {m: 'tor', v, a} : {m: 'std', K: FP.key + '|' + partName(t.part), d: FP.cfg.d, off: FP.cfg.off, v, a};
+  const c = FP_TOR ? {m: 'tor'} : {m: 'std', K: FP.key + '|' + partName(t.part), d: FP.cfg.d, off: FP.cfg.off, v, a};
   return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=document.readyState=='loading'&&!document.scripts.length?1:2;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});const hide=c.m==='off'&&!(c.v&&!c.a);if(hide)window.__rudolfFP=1;const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',hide?'null':JSON.stringify(c));
 let t=${JSON.stringify(FP_MAIN)};try{if(self.trustedTypes)t=trustedTypes.createPolicy(${JSON.stringify(FP_TT)},{createScript:x=>x}).createScript(t)}catch(e){}
 s.textContent=t;(d.documentElement||d).appendChild(s);s.remove()}catch(e){}})()`;

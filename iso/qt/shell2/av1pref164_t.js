@@ -33,8 +33,15 @@ window.readAv1 = async () => {
   values.av1obj = {ms: MediaSource.isTypeSupported(so), cp: document.createElement('video').canPlayType(so), d: dobj.supported};
   const sv = new String(T.vp9), dvobj = await navigator.mediaCapabilities.decodingInfo(mk(sv));
   values.vp9obj = {ms: MediaSource.isTypeSupported(sv), cp: document.createElement('video').canPlayType(sv), d: dvobj.supported};
+  /* (the browser's own checks kept: a call on a plain object, and a configuration without its type) */
+  try { HTMLMediaElement.prototype.canPlayType.call({}, T.av1); values.brand = 'no error' } catch (e) { values.brand = e.constructor.name + ': ' + e.message }
+  try { await navigator.mediaCapabilities.decodingInfo({video: {contentType: T.av1, width: 1, height: 1, bitrate: 1, framerate: 1}}); values.bad = 'resolved' } catch (e) { values.bad = e.constructor.name }
+  /* WebCodecs, the same question */
+  values.wc = {};
+  if (typeof VideoDecoder == 'function') for (const [k, codec] of [['av1', 'av01.0.04M.08'], ['vp9', 'vp09.00.10.08']]) {
+    const r = await VideoDecoder.isConfigSupported({codec, codedWidth: 1280, codedHeight: 720}); values.wc[k] = {supported: r.supported, keys: Object.keys(r).join(','), codec: r.config && r.config.codec} }
   const look = {};
-  for (const [n, P, name] of [['ms', MediaSource, 'isTypeSupported'], ['cp', HTMLMediaElement.prototype, 'canPlayType'], ['d', MediaCapabilities.prototype, 'decodingInfo']]) {
+  for (const [n, P, name] of [['ms', MediaSource, 'isTypeSupported'], ['cp', HTMLMediaElement.prototype, 'canPlayType'], ['d', MediaCapabilities.prototype, 'decodingInfo'], ['wc', VideoDecoder, 'isConfigSupported']]) {
     const f = P[name], d = Object.getOwnPropertyDescriptor(P, name), T = Function.prototype.toString;
     look[n] = {s: f.toString(), ts: T.call(f), name: f.name, len: f.length, nameLen: Object.getOwnPropertyDescriptor(f, 'name').value, lenLen: Object.getOwnPropertyDescriptor(f, 'length').value,
       writable: d.writable, enumerable: d.enumerable, configurable: d.configurable, keys: Object.keys(d).join(','), own: Object.prototype.hasOwnProperty.call(P, name),
@@ -80,8 +87,8 @@ const J = x => JSON.stringify(x);
     return {out, child, errs};
   };
   const base = (await run(null)).out;
-  ok('F0. the browser itself plays av01, vp09 and avc1 here (the baseline); the result shape and coercion are native',
-    base.values.av1.ms === true && base.values.vp9.ms === true && base.values.avc1.ms === true && base.values.av1.d.supported === true
+  ok('F0. the browser itself plays av01, vp09 and avc1 here (the baseline); the result shape and coercion are native; its own checks throw and refuse',
+    /^TypeError: Illegal invocation/.test(base.values.brand) && base.values.bad === 'TypeError' && base.values.wc.av1 && base.values.wc.av1.supported === true && base.values.av1.ms === true && base.values.vp9.ms === true && base.values.avc1.ms === true && base.values.av1.d.supported === true
       && base.values.av1.keys === 'powerEfficient,smooth,supported,keySystemAccess' && base.values.av1.ks === null && base.values.av1obj.ms === true && base.values.vp9obj.ms === true, base.values);
   const offCfg = (d, v, a) => ({m: 'std', K: 'testkey|av1', d, off: [], v, a});
   const untouched = (r, label, child, mark = true) => {
@@ -94,7 +101,9 @@ const J = x => JSON.stringify(x);
     const okv = v.av1.ms === false && v.av1.cp === '' && v.av1.d.supported === false && v.av1.d.smooth === false && v.av1.d.powerEfficient === false
       && v.av1.keys === 'powerEfficient,smooth,supported,keySystemAccess' && v.av1.ks === null
       && v.av1obj.ms === false && v.av1obj.cp === '' && v.av1obj.d === false && J(v.vp9obj) == J(base.values.vp9obj)
-      && J(v.vp9) == J(base.values.vp9) && J(v.avc1) == J(base.values.avc1);
+      && J(v.vp9) == J(base.values.vp9) && J(v.avc1) == J(base.values.avc1)
+      && v.brand === base.values.brand && v.bad === base.values.bad
+      && v.wc.av1 && v.wc.av1.supported === false && v.wc.av1.keys === base.values.wc.av1.keys && v.wc.av1.codec === base.values.wc.av1.codec && J(v.wc.vp9) == J(base.values.wc.vp9);
     const look = J(r.out.look) == J(base.look) && (!mark || r.out.markThrows === true) && r.out.blank && r.out.blank.ms === false && r.out.blank.cp === '';
     const cv = child && child.values;
     const okc = !child || (cv.av1.ms === false && cv.av1.cp === '' && cv.av1.d.supported === false && cv.av1.d.smooth === false && cv.av1.d.powerEfficient === false
@@ -118,8 +127,8 @@ const J = x => JSON.stringify(x);
     overridden(r, `F4. on, protection ${d == 'std' ? 'Standard' : 'Strict'}, card ${a ? 'with' : 'without'} AV1: av01 no, the same whatever the card; vp09/avc1 untouched; native look`, false);
   }
   // F5. Tor window
-  { const r = await run({m: 'tor', v: 1, a: 0}); overridden(r, 'F5a. Tor window, setting on, card without AV1: av01 no, native look, iframe too', r.child, false); }
-  { const r = await run({m: 'tor', v: 1, a: 1}); overridden(r, 'F5b. Tor window, setting on, card with AV1: av01 no too (uniform), native look', false, false); }
+  { const r = await run({m: 'tor', v: 1, a: 0}); untouched(r, 'F5a. Tor window, setting on, card without AV1: the browser\'s own answers (a Tor window never takes the setting, so it never splits Tor windows in two)', r.child, false); }
+  { const r = await run({m: 'tor', v: 1, a: 1}); untouched(r, 'F5b. Tor window, setting on, card with AV1: the browser\'s own answers too', false, false); }
   { const r = await run({m: 'tor', v: 0, a: 0}); untouched(r, 'F5c. Tor window, setting off: all three answers untouched', r.child, false); }
 
   // S. Settings > Oracle > Video (built desktop page, stand-in WebKit shell)
