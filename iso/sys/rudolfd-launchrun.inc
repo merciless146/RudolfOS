@@ -9,7 +9,16 @@
  *                       sign-out's, where what is left is ended with the account's programs). Its exit status, or -1
  *   ld_run_out(...)     the same with its output (and its errors with err_too) read back, as popen did (let run past ms)
  *   ld_privfds_close()  in a child of rudolfd's that becomes another user: its descriptors to rudolf-launchd and
- *                       rudolf-rootd closed, so that the child cannot ask either (track L's review of #1366) */
+ *                       rudolf-rootd closed, so that the child cannot ask either (track L's review of #1366)
+ * (step 2's second part: rudolfd.c's places)
+ *   ld_acct_uid(name)   the uid of a user name when it is an account's own Linux user (acctUID, that uid in the users' list:
+ *                       through the launcher), 0 otherwise (the desktop's own user, rudolf, with nobody signed in: the
+ *                       launcher refuses it, so its programs are started as before)
+ *   ld_spawn(uid, kind, argv, envfile, extra, log)   what `setsid su ACCOUNT -c 'set -a; . ENVFILE; set +a; X=..; exec
+ *                       ARGV...' </dev/null >>LOG 2>&1 &` did: started and let run (its own session: its pid is its process
+ *                       group's), extra's NAME=VALUE entries after the file's; its pid, or -1
+ *   ld_kill_group(p, sig)   a signal to the program's whole process group (as kill(-pid) did), only while its pidfd says the
+ *                       program itself still runs (so the group is still its own), and to the program by its pidfd */
 #include <poll.h>
 /* in a child of rudolfd's that is to become another user (or run another's code): rudolf-launchd's and rudolf-rootd's
    descriptors closed. Both are close-on-exec, so a program the child execs never has them; this is for a child that runs
@@ -100,4 +109,29 @@ LD_FN char *ld_run_out(unsigned uid, const char *kind, const char *const argv[],
 	close(po[0]);
 	int st = ld_reap(&p, 2000, 0); if (status) *status = st;
 	return s.b;
+}
+
+/* ---- 1.6.4 (Part 11, item 5, step 2, second part): rudolfd.c's places */
+LD_FN unsigned ld_acct_uid(const char *name)
+{
+	unsigned long u; if (!name || strncmp(name, "acct", 4) || !rl_digits(name + 4, &u) || u < RL_UID_MIN) return 0;
+	struct passwd *pw = getpwnam(name); return pw && pw->pw_uid == (uid_t)u && pw->pw_uid ? (unsigned)u : 0;
+}
+LD_FN pid_t ld_spawn(unsigned uid, const char *kind, const char *const argv[], const char *envfile, const char *const extra[], const char *log)
+{
+	int in = ld_nul(0), out = log ? open(log, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW | O_CLOEXEC, 0644) : ld_nul(1);
+	if (out < 0 && log) out = ld_nul(1);
+	if (in < 0 || out < 0) { if (in >= 0) close(in); if (out >= 0) close(out); return -1; }
+	ld_env e; ld_env_build(&e, envfile);
+	for (int i = 0; extra && extra[i]; i++) ld_env_set(&e, extra[i]);
+	ld_proc p; char why[300]; int r = ld_start(uid, kind, argv, (const char *const *)e.v, "/", in, out, out, &p, why, sizeof why);
+	ld_env_free(&e); close(in); close(out);
+	if (r) { fprintf(stderr, "rudolfd: %s (an account's program) was not started: %s\n", kind, why); return -1; }
+	pid_t pid = p.pid; ld_done(&p); return pid;
+}
+LD_FN int ld_kill_group(ld_proc *p, int sig)
+{
+	int alive = p->pidfd >= 0 ? !syscall(SYS_pidfd_send_signal, p->pidfd, 0, NULL, 0) : p->pid > 0 && p->ch < 0 && !kill(p->pid, 0);
+	if (alive && p->pid > 0) kill(-p->pid, sig);
+	return ld_kill(p, sig);
 }

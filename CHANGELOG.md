@@ -5,6 +5,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Linux apps, emulators, Steam's games and packages start outside rudolfd's filters (Part 11, item 5, second step,
+  second part).** For a signed-in account, App Store's and the Start menu's Linux apps, the full-screen apps and Emu's
+  emulators (with the emulator's set-up first), a package's program (rpk run and the page's pkg/exec), the game library's
+  folders and its import job are started through rudolf-launchd as the account's own user, with no shell between (each
+  `su ... -c '...'` line became a program and its environment) and with none of rudolfd's system-call filters, so Proton's
+  wineserver and Steam's web helper may do what Linux lets any program of the user's do. The full-screen app's pid,
+  native/stop's end of its process group, the import's job status and the exit status of a package's program work as
+  before (the launcher tells rudolfd how a program ended). With nobody signed in the desktop's own user starts them as
+  before, as do the desktop's own three (the clipboard, the sign-in window, Print to PDF), which are not an account's.
+  The filters' lists are unchanged; confinement stays in "log". Host test `launchd164_t.sh` (52 checks).
 - **WordPro reads Word and OpenDocument documents itself (Part 24).** WordPro opens .DOCX and saves it as .DOCX, and opens the old binary .DOC and .ODT read-only (an .ODT is saved as .DOCX, as its Save dialog says); SpreadsheetPro opens .ODS and PresentPro opens .ODP. No new software is added (the page's JSZip writes .DOCX); WordPro, SpreadsheetPro and PresentPro are the default apps for the formats they read, and "Open with LibreOffice" stays when LibreOffice is installed. Every reader checks limits (file size, unpacked total, part size and count, nesting depth, paragraphs, runs, styles, images, sheets, cells, slides, shapes) and old .DOC sector chains for loops; ZIP bombs, deep XML and looping files are refused with a one-line message and nothing is opened. Linked images, OLE objects and fields such as INCLUDEPICTURE are never fetched, macros are never run or written back, and pictures show only from real PNG/JPEG/GIF/BMP/WEBP bytes in blob: URLs. Tests `wordread164_t.js` and workflow `wordread164-check.yml` (fixtures made by LibreOffice on the runner). An old .DOC is limited to 20 million characters of text and a spreadsheet to 10,000 merged cells, so a crafted file cannot freeze the desktop; old .DOC files whose text starts at the file's first sector open; a spreadsheet cell LibreOffice saved as repeated shows in every column it covers; and a text background colour is saved as that colour rather than as yellow highlighting.
 
 - **Oracle: Prefer video formats the graphics card can play (Chromium desktop and Native's Oracle windows).** Off by
