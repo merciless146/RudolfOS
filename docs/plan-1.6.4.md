@@ -3120,6 +3120,12 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    supported version: 1.23 installed version: 1.20". `ci_release.sh` now checks an unchanged Chromium's kept layer
    (`chromium_libva_changed`) and repacks it with the same Chromium plus the snap's newer libva when either file is missing
    or different; the start test runs again. `vaapi164_t.sh` checks 20-22.
+   **Follow-up 2 (2026-12-20, Claude):** #1379 alone changes nothing: both release builds said "libva: the snap carries none of
+   its own". A probe of the snap (run 50586322456) found it has no libva; it plugs `gpu-2604` with default provider `mesa-2604`,
+   which has `mesa-2604/usr/lib/x86_64-linux-gnu/libva.so.2.2300.0` and `libva-drm.so.2.2300.0`. `chromium_fetch.sh` now takes
+   those two from that provider (from the store) when the snap has none and chrome runs on the snap's C library; the existing
+   newer-than-the-system's rule still decides. Checked on GitHub's runner (run 50586623990): kept 2.23, both load with the
+   bundled glibc 2.43 and the system's libdrm. `vaapi164_t.sh` checks 17b-17g.
    **For the owner to decide (not built):** Renoir's video engine (VCN 2) has no AV1, and YouTube often picks AV1, which then stays
    on the processor even with this fix. An "h264ify"-like choice (Oracle telling YouTube it cannot play AV1 where the card cannot
    decode it, so YouTube sends VP9) would move most of YouTube onto the card on such computers; it changes what websites see

@@ -73,6 +73,26 @@ if command -v mksquashfs >/dev/null; then
 	o=$(run 0); ok "15. ...but not when chrome runs on this machine's C library" "$([ -z "$o" ] && echo 1)" "[$o] $(cat $W/cf.err)"
 	snap 2000; o=$(run 1); ok "16. the snap's not newer: the system's serves" "$([ -z "$o" ] && echo 1)" "[$o] $(cat $W/cf.err)"
 	snap ""; o=$(run 1); ok "17. the snap has none: the system's serves" "$([ -z "$o" ] && grep -q 'carries none' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	# the snap carries no libva of its own (the real one since core26): its GPU content snap's (mesa-2604), from the store
+	{ echo 'store_snap() { [ "$1" = mesa-2604 ] && [ -s "$W/g.stand" ] && cp "$W/g.stand" "$2" && echo 26.0.3-snap278; }'; cat $W/cf.sh; } > $W/cfg.sh
+	gsnap() {   # $1: the provider's libva version, or "" for a provider without one; $2: the plug's provider name
+		rm -rf $W/sn $W/gp $W/g.stand; mkdir -p $W/sn/meta $W/sn/usr/lib/chromium-browser $W/gp/mesa-2604/usr/lib/x86_64-linux-gnu $W/gp/mesa-2604/usr/lib/i386-linux-gnu/dri
+		printf 'name: chromium\nbase: core26\napps:\n  chromium:\n    plugs:\n    - opengl\nplugs:\n  gtk-3-themes:\n    interface: content\n    default-provider: gtk-common-themes\n  gpu-2604:\n    interface: content\n    target: $SNAP/gpu-2604\n    default-provider: %s\n  desktop:\n    mount-host-font-cache: false\n' "$2" > $W/sn/meta/snap.yaml
+		mksquashfs $W/sn $W/c.snap -quiet -no-progress -noappend >/dev/null 2>&1
+		D=$W/gp/mesa-2604/usr/lib/x86_64-linux-gnu
+		[ -n "$1" ] && { printf 'va%s' "$1" > $D/libva.so.2.$1.0; printf 'drm%s' "$1" > $D/libva-drm.so.2.$1.0; ln -s libva.so.2.$1.0 $D/libva.so.2; ln -s libva-drm.so.2.$1.0 $D/libva-drm.so.2
+			: > $D/libva-x11.so.2.$1.0; : > $W/gp/mesa-2604/usr/lib/i386-linux-gnu/libva.so.2.$1.0; : > $D/../x86_64-linux-gnu/libgallium.so; }
+		mksquashfs $W/gp $W/g.stand -quiet -no-progress -noappend >/dev/null 2>&1; }
+	grun() { rm -rf $W/out $W/va $W/vm $W/vg $W/g.snap; mkdir -p $W/out; [ "$1" = 1 ] && mkdir -p $W/out/glibc
+		W=$W OUT=$W/out ARCH=amd64 bash -c ". $W/cfg.sh" 2>$W/cf.err; ls $W/out | grep libva | tr '\n' ' '; }
+	gsnap 2300 mesa-2604; o=$(grun 1)
+	ok "17b. the snap has no libva but its gpu-2604 plug's provider (mesa-2604) has 2.23: its libva.so.2 and libva-drm.so.2 kept beside chrome, real files, nothing else" \
+		"$([ "$o" = "libva-drm.so.2 libva.so.2 " ] && [ ! -L $W/out/libva.so.2 ] && [ "$(cat $W/out/libva.so.2)" = va2300 ] && [ "$(cat $W/out/libva-drm.so.2)" = drm2300 ] && grep -q 'GPU content snap mesa-2604 26.0.3-snap278' $W/cf.err && grep -q 'the snap.s (2300) is newer than this machine.s (2000)' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	o=$(grun 0); ok "17c. ...not when chrome runs on this machine's C library (the provider is not even fetched)" "$([ -z "$o" ] && ! grep -q 'GPU content snap' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	gsnap 2000 mesa-2604; o=$(grun 1); ok "17d. ...a provider's libva not newer than the system's: the system's serves" "$([ -z "$o" ] && grep -q 'is not newer' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	gsnap "" mesa-2604; o=$(grun 1); ok "17e. ...a provider without libva: the system's serves" "$([ -z "$o" ] && grep -q 'carries none' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	gsnap 2300 'mesa-2604;x'; o=$(grun 1); ok "17f. ...a provider name that is not a plain snap name is never fetched" "$([ -z "$o" ] && ! grep -q 'GPU content snap' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	gsnap 2300 other-gpu; o=$(grun 1); ok "17g. ...a provider the store does not have: said, and the system's serves" "$([ -z "$o" ] && grep -q 'could not be fetched' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
 	ok "18. mkrootfs.sh lists what the kept libva needs (chrome's own program loader), so the base layer has it" "$(grep -q 'opt/chromium/libvk_swiftshader.so opt/chromium/libva.so.2 opt/chromium/libva-drm.so.2; do' $M && echo 1)"
 else echo "SKIP 14-18: no squashfs-tools here"; fi
 

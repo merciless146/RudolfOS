@@ -66,6 +66,12 @@ Summary: Security hardening: every check run each week and before each beta, a p
   which then opens them from File Explorer. The PDF Viewer is found by searching "reader" too. Tests `hpcopy164_t.js` (Chromium
   and Native) and `hpdocs164_t.js`. Sharing a folder with other computers and a built-in Word reader wait on the owner's decision
   (docs/plan-1.6.4.md Parts 23 and 24).
+- **Videos are decoded on the graphics card at last: Chromium gets the libva it needs from the snap's GPU companion.** The
+  ThinkPad on r2026122003 still said "Installed VAAPI version is too old (min 1.23, installed 1.20)": the release builds said
+  the Chromium snap carries no libva of its own, so nothing newer was kept beside chrome. The snap gets libva from its GPU
+  content snap (mesa-2604, the default provider of its gpu-2604 plug), and the release now takes libva.so.2 and libva-drm.so.2
+  (2.23) from there, for the same C library chrome already runs on. The drivers stay Rudolf OS's own. With the item below, the
+  next release refreshes Chromium 159's layer with them.
 - **The newer libva reaches an unchanged Chromium too (VA-API, 1.6.4 Part 21, item 12).** On beta r2026122003 the ThinkPad
   kept Chromium 159's layer from the release before the libva step, so it still loaded the system's older libva and logged
   "Installed VAAPI version is too old. min supported version: 1.23 installed version: 1.20". A release now refreshes an
