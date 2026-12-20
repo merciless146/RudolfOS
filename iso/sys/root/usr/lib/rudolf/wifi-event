@@ -60,6 +60,40 @@ session_unignore() { [ -n "$1" ] && grep -q "^$1 " $SI 2>/dev/null || return 0
 	KO=$(awk -v h="$H" '$1==h{print $2}' "$OFF" 2>/dev/null | tr '\n' ' ')
 	W set_network "$1" bssid_ignore "${KO% }" >/dev/null 2>&1
 	grep -v "^$1 " $SI > $SI.n; mv $SI.n $SI; echo "$(date) wifi: network $1: every radio allowed again (off the network)" >> $R/wifi.log; }
+# 1.6.4 (docs/plan-1.6.4.md Part 16, item 5; the owner's ThinkPad, 2026-12-20: three times in a minute the kernel said
+# "deauthenticating ... by local choice (Reason: 3=DEAUTH_LEAVING)", this computer's own choice, and nothing said whose):
+# each time the Wi-Fi leaves its network, one line in wifi.log and the health log names it: the kernel's own words for
+# it (who left: this computer, "by local choice", or the router), what in Rudolf OS asked for it in the 30 s before
+# (wifi.sh's and the hotspot's RUN/wifi-asked-IF) or that nothing did, and what else was seen then: the adapter down,
+# its radio switched off (rfkill), wpa_supplicant setting the access point aside (on its ignore list: a join or its key
+# exchange that did not finish in time), and the adapter's driver's last messages. At most 30 health lines a start.
+# Test hooks: WIFI_EVENT_HEALTH (the health log's command), WIFI_EVENT_SYS (a stand-in /sys).
+SYSD=${WIFI_EVENT_SYS:-/sys}
+left() {
+	K=$(dmesg 2>/dev/null | grep -E "$IF: (deauthenticating from|disassociating from|deauthenticated from|disassociated from|disconnect from AP|Connection to AP .* lost)" | tail -1)
+	KS=$(echo "$K" | sed -n 's/^\[ *\([0-9.]*\)\].*/\1/p'); KT=${KS%%.*}; K=$(echo "$K" | sed 's/^\[[^]]*\] *//')
+	# (the kernel's line already named for an earlier drop is not this one's: a join that failed says nothing there)
+	[ -n "$KS" ] && [ "$(cat $R/wifi-left-k-$IF 2>/dev/null)" = "$KS" ] && { K=; KT=; }; [ -n "$KS" ] && echo "$KS" > $R/wifi-left-k-$IF
+	BY="nothing in Rudolf OS asked for it in the 30 s before (so wpa_supplicant, the driver or the kernel chose)"
+	A=$(cat $R/wifi-asked-$IF 2>/dev/null); AT=${A%% *}
+	case "$AT" in ''|*[!0-9]*) ;; *) [ $(( $(date +%s) - AT )) -le 30 ] && BY="asked by Rudolf OS: ${A#* }";; esac
+	X=
+	ip link show "$IF" 2>/dev/null | grep -q '<[^>]*UP' || X="$X; the adapter was down"
+	for r in "$SYSD"/class/rfkill/*; do [ "$(cat $r/type 2>/dev/null)" = wlan ] || continue
+		[ "$(cat $r/soft 2>/dev/null)" = 1 ] && X="$X; its radio was switched off (rfkill, by software)"
+		[ "$(cat $r/hard 2>/dev/null)" = 1 ] && X="$X; its radio was switched off (rfkill, by a switch)"; done
+	AP=$(echo "$K" | grep -Eio '([0-9a-f]{2}:){5}[0-9a-f]{2}' | head -1)
+	[ -n "$AP" ] && W bssid_ignore 2>/dev/null | grep -qi "$AP" && X="$X; wpa_supplicant set $AP aside (on its ignore list: a join or its key exchange did not finish in time)"
+	DRV=$(basename "$(readlink "$SYSD/class/net/$IF/device/driver" 2>/dev/null)" 2>/dev/null)
+	if [ -n "$DRV" ] && [ -n "$KT" ]; then
+		DL=$(dmesg 2>/dev/null | grep -F "$DRV" | awk -v t="$KT" '{s=$0; sub(/^\[ */,"",s); sub(/\..*/,"",s); if (s+0 >= t-20 && s+0 <= t+1) {sub(/^\[[^]]*\] */,""); print}}' | tail -2 | tr '\n' ' ' | cut -c1-300)
+		[ -n "$DL" ] && X="$X; its driver ($DRV) said: $DL"
+	fi
+	M="the Wi-Fi left its network (${K:-the kernel said nothing about it}); $BY$X"
+	echo "$(date) wifi: $IF: $M" >> $R/wifi.log
+	C=$(cat $R/wifi-left-count 2>/dev/null); C=$(( ${C:-0} + 1 )); echo $C > $R/wifi-left-count
+	[ $C -le 30 ] && ${WIFI_EVENT_HEALTH:-rudolfd --health} network "$(echo "$M" | cut -c1-600)" >/dev/null 2>&1
+}
 stop() { [ -f $P ] && kill "$(cat $P)" 2>/dev/null; rm -f $P; }
 running() { [ -f $P ] && kill -0 "$(cat $P)" 2>/dev/null; }
 case "$2" in
@@ -77,6 +111,7 @@ CONNECTED)
 DISCONNECTED)
 	# switching adapters (wifi.sh: "now"): at once
 	if [ "$3" = now ]; then rm -f $D $N; stop; ip addr flush dev "$IF" 2>/dev/null; echo "wifi disconnected" >> $R/events; exit 0; fi
+	left
 	# the address goes only if the Wi-Fi is still off the network GRACE seconds later
 	T="$(date +%s).$$"; echo $T > $D
 	ID=$(cat $N 2>/dev/null)

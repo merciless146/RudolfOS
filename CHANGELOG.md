@@ -38,6 +38,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **The Wi-Fi says why it left its network, and nothing starts its service twice (all three desktops).** The owner's ThinkPad
+  left its home Wi-Fi three times in a minute, each time by its own choice ("by local choice" in the kernel's words), and nothing
+  said what had asked. Rudolf OS's Wi-Fi script started a second copy of the Wi-Fi service (wpa_supplicant) whenever the one
+  running was slow to answer, and two on one adapter throw each other off the network: now a busy one is waited for and never
+  doubled. Every disconnect, join, reconnect or restart that Rudolf OS asks for is written in `/run/rudolf/wifi.log` with what
+  asked (you through the desktop or Settings, start-up, the hotspot), and each time the Wi-Fi leaves its network a line there and
+  in System health names it: the kernel's words, what asked or that nothing in Rudolf OS did, the adapter or its radio switched
+  off, the access point set aside by the Wi-Fi service, the Wi-Fi driver's messages. And an Ethernet port no longer gets two
+  address requests (udhcpc) at start-up. Host test `wifileave164_t.sh` (24 checks). Plan 1.6.4 Part 16, item 5.
 - **YouTube no longer stops every video after about a minute; the system keeps your time zone (all three desktops).** On the
   owner's ThinkPad YouTube showed "Something went wrong" partway into nearly every video, in Oracle and in a plain Chromium window
   alike: its servers refused the stream ("ump.spsrejectfailure") because this Chromium failed YouTube's bot check. Rudolf OS
