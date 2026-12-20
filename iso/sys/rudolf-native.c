@@ -3457,6 +3457,55 @@ static void css_apply(void)
 	gtk_css_provider_load_from_data(CSS, c, -1, NULL); g_free(c);
 }
 static void signin_show(int lock);
+/* 1.6.4 (the owner's ThinkPad, 2026-12-20: "The shut-down sound plays when turning off or restarting the PC in Native but the
+   shut-down/restarting screen doesn't display as it does in Chromium"): the shutting-down screen, as the page draws it (lock58.js
+   shutScreen): the whole screen radial-gradient(circle at 50% 40%, #16213d, #04060c 75%), and in a column centred both ways with
+   14 px between them the sign-in screen's logo (112 px, opacity .95), "Shutting down…" or "Restarting…" (24px), what is being done
+   (14px, opacity .75, at least 1.2em high: core25.js's "Saving your files…", then "Closing apps and turning off…" or "…and
+   restarting…") and the dots ("•••".slice(0, i % 4) every 350 ms, 22px, 6 px apart, opacity .8), in #e2e8f0, Tahoma; no pointer.
+   Shown before the chime, drawn while it plays (the main loop runs), and taken away again only if the power request is refused. */
+#ifndef LOGINF
+#define LOGINF "Tahoma, Arial, sans-serif"   /* (the sign-in screen's font, defined again below for it) */
+#endif
+static GtkWidget *SHWIN; static int SH_REB, SH_DOTS; static char SH_MSG[80]; static guint SH_T;
+static gboolean shut_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	(void)w; (void)d; cairo_scale(cr, Z, Z); double W = SW / Z, H = (SH - TOPRES) / Z; cairo_translate(cr, 0, TOPRES / Z);
+	double cxp = W * .5, cyp = H * .4, r = hypot(fmax(cxp, W - cxp), fmax(cyp, H - cyp));   /* (circle, farthest-corner) */
+	cairo_pattern_t *g = cairo_pattern_create_radial(cxp, cyp, 0, cxp, cyp, r);
+	cairo_pattern_add_color_stop_rgb(g, 0, 0x16 / 255., 0x21 / 255., 0x3d / 255.); cairo_pattern_add_color_stop_rgb(g, .75, 0x04 / 255., 0x06 / 255., 0x0c / 255.);
+	cairo_pattern_add_color_stop_rgb(g, 1, 0x04 / 255., 0x06 / 255., 0x0c / 255.);
+	cairo_set_source(cr, g); cairo_paint(cr); cairo_pattern_destroy(g);
+	const char *t = SH_REB ? "Restarting…" : "Shutting down…"; RGBA fg = cx("#e2e8f0", 1);
+	double d24, a24 = css_ascent(cr, LOGINF, 400, 24, &d24), d14, a14 = css_ascent(cr, LOGINF, 400, 14, &d14), d22, a22 = css_ascent(cr, LOGINF, 400, 22, &d22);
+	double h24 = a24 + d24, h14 = fmax(a14 + d14, 14 * 1.2), h22 = a22 + d22, img = 112, gap = 14;
+	int n = ((SH_DOTS % 4) + 4) % 4;   /* (the dots' line is empty, and so no height at all, as the page's empty div: the column moves as Chromium's does) */
+	double tot = img + h24 + h14 + (n ? h22 + gap : 0) + 2 * gap, y = (H - tot) / 2;
+	GdkPixbuf *lg = LOGO84 ? LOGO84 : LOGO;
+	if (lg) { cairo_push_group(cr); pix_at(cr, lg, (W - img) / 2, y, img, 0); cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .95); }
+	y += img + gap; css_text(cr, t, LOGINF, 400, 24, (W - css_width(cr, t, LOGINF, 400, 24)) / 2, y, h24, fg, 0);
+	y += h24 + gap; if (SH_MSG[0]) css_text(cr, SH_MSG, LOGINF, 400, 14, (W - css_width(cr, SH_MSG, LOGINF, 400, 14)) / 2, y + (h14 - (a14 + d14)) / 2, a14 + d14, cx("#e2e8f0", .75), 0);
+	y += h14 + gap;
+	if (n) {   /* (letter-spacing 6px: after each dot, the last's too, all centred) */
+		double dw = css_width(cr, "•", LOGINF, 400, 22), tw = n * (dw + 6), x = (W - tw) / 2;
+		for (int i = 0; i < n; i++) css_text(cr, "•", LOGINF, 400, 22, x + i * (dw + 6), y, h22, cx("#e2e8f0", .8), 0); }
+	return TRUE;
+}
+static gboolean shut_tick(gpointer d) { (void)d; SH_DOTS++; if (SHWIN) gtk_widget_queue_draw(SHWIN); state_write(); return G_SOURCE_CONTINUE; }
+static void shut_say(const char *m) { snprintf(SH_MSG, sizeof SH_MSG, "%s", m); if (SHWIN) gtk_widget_queue_draw(SHWIN); state_write(); }
+static void shut_show(int reb)
+{
+	SH_REB = reb; SH_DOTS = -1;   /* (the page's first tick shows none: slice(0, 0)) */
+	if (!SHWIN) { SHWIN = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(SHWIN), "Shutting down"); GtkWidget *a = gtk_drawing_area_new();
+		gtk_container_add(GTK_CONTAINER(SHWIN), a); g_signal_connect(a, "draw", G_CALLBACK(shut_draw), NULL); }
+	gtk_window_move(GTK_WINDOW(SHWIN), 0, 0); gtk_window_resize(GTK_WINDOW(SHWIN), SW, SH); gtk_widget_show_all(SHWIN);
+	GdkWindow *gw = gtk_widget_get_window(SHWIN); if (gw) { GdkCursor *c = gdk_cursor_new_for_display(gdk_display_get_default(), GDK_BLANK_CURSOR); gdk_window_set_cursor(gw, c); g_object_unref(c); gdk_window_raise(gw); }
+	if (!SH_T) SH_T = g_timeout_add(350, shut_tick, NULL);
+	shut_say("Saving your files…");
+}
+static void shut_gone(void) { if (SH_T) { g_source_remove(SH_T); SH_T = 0; } if (SHWIN) gtk_widget_hide(SHWIN); SH_MSG[0] = 0; state_write(); }
+/* the main loop kept running for ms milliseconds (the screen drawn, its dots moving) */
+static void shut_wait(double ms) { gint64 until = g_get_monotonic_time() + (gint64)(ms * 1000); while (g_get_monotonic_time() < until) { if (!g_main_context_iteration(NULL, FALSE)) g_usleep(10000); } }
 static void power(const char *what)
 {
 	menu_hide();
@@ -3477,8 +3526,13 @@ static void power(const char *what)
 		http("POST", "/api/desktop/logout", NULL, 0, NULL); USER_ID[0] = 0; signin_show(0); return;
 	}
 	/* (the shut-down chime first, as the page's: up to 3 s, report 2) */
-	if (!strcmp(what, "shutdown") || !strcmp(what, "reboot") || !strcmp(what, "poweroff") || !strcmp(what, "restart")) { double l = snd_play("shutdown"); if (l > 0) g_usleep((gulong)(fmin(3, l + .15) * 1e6)); }
-	char p[80]; snprintf(p, sizeof p, "/api/power?action=%s", what); http("POST", p, NULL, 0, NULL);
+	/* (1.6.4: the shutting-down screen at once, as the page's, then the chime played to its end while it shows) */
+	int down = !strcmp(what, "shutdown") || !strcmp(what, "reboot") || !strcmp(what, "poweroff") || !strcmp(what, "restart");
+	if (down) { int reb = !strcmp(what, "reboot") || !strcmp(what, "restart"); shut_show(reb); shut_wait(60);
+		double l = snd_play("shutdown"); shut_wait(150); shut_say(reb ? "Closing apps and restarting…" : "Closing apps and turning off…");
+		if (l > 0) shut_wait(fmax(0, fmin(3, l + .15) * 1000 - 150)); }
+	char p[80]; snprintf(p, sizeof p, "/api/power?action=%s", what);
+	if (http("POST", p, NULL, 0, NULL) != 200 && down) shut_gone();   /* (refused: rudolfd's busy job, as the page's screen goes) */
 }
 /* (1.6.0 Part 12, "The rule") the start menu as the page draws it (base_v24.html #menu, styles25.css): a white panel
    (dark with the dark theme) 244 px wide at the bottom left, 2 px above the taskbar, as tall as its list (at most the
@@ -3967,7 +4021,9 @@ static void sign_clock_texts(char *t, size_t tn, char *d, size_t dn)
 	char *s = g_date_time_format(n, "%A, %B %-d"); snprintf(d, dn, "%s", s ? s : ""); g_free(s);
 	g_date_time_unref(n); g_date_time_unref(n0); g_time_zone_unref(tz);
 }
+#ifndef LOGINF
 #define LOGINF "Tahoma, Arial, sans-serif"
+#endif
 /* a focus ring: CSS's outline, 2 px, OFF px outside the box */
 static void focus_ring(cairo_t *cr, double x, double y, double w, double h, double r, double off, RGBA c)
 {
@@ -10169,6 +10225,7 @@ static void state_write(void)
 	g_string_append_printf(s, "wallpaper %s|%s|%s|%s|%d|%s prev=%d\n", S.dyn[0] ? S.dyn : "-", S.bs, S.b1, S.b2, S.wpimg, S.wpfit, PREV_S ? 1 : 0);   /* (what the desktop is drawn with; prev: Settings' choices previewed, not applied) */
 	g_string_append_printf(s, "screen %d %d\nuser %s\nlocked %d\nsignin %d\nmenu %d\nbar %d %d %d %d %d\nclock %s|%s\n", SW, SH, USER_ID[0] ? USER_N : "-", LOCKED,
 		SIGN && gtk_widget_get_visible(SIGN), MENU && gtk_widget_get_visible(MENU), BAR && gtk_widget_get_visible(BAR), bx, by, bar_w(), bar_h(), CLOCK_T, CLOCK_D);
+	if (SHWIN && gtk_widget_get_visible(SHWIN)) g_string_append_printf(s, "shutscreen %s|%s|%d\n", SH_REB ? "Restarting…" : "Shutting down…", SH_MSG, ((SH_DOTS % 4) + 4) % 4);   /* (1.6.4) */
 	g_string_append_printf(s, "xdrop %d %s %u\n", XD_N, XD_LAST, g_queue_get_length(&XD_Q) + !!XD_CUR);   /* (1.6.1 Part 13: drops finished, the last one's end, waiting) */
 	g_string_append_printf(s, "ws %d\n", WSC); ws_state(s);
 	g_string_append_printf(s, "snd %d %d %d %d sink=%s vflash=%d vc=%d prevn=%d\n", SND_MON, SND_MV, SND_ON[3], SND_V[3], SND_SINK[0] ? SND_SINK : "-", VF_N, S.vc, PREV_NW ? 1 : 0);   /* (1.6.3 Part 3, PR 4: the desktop's sounds as played now: the master, button clicks') */   /* (item 4: the workspace shown) */
