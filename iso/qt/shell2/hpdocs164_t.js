@@ -125,23 +125,23 @@ const MB = s => { const m = /([\d.,]+)\s*(B|KB|MB|GB)/.exec(s || ''); return m ?
   const iD = await imp('Letter.docx'), iO = await imp('Minutes.odt'), iX = await imp('Budget.xlsx'), iE = await imp('setup.exe');
   ok('3. the .DOCX, the .ODT and the .XLSX come in from the share (they were "not recognized" and blocked); the .EXE is still blocked', /LETTER\.DOCX/.test(iD[1]) && /MINUTES\.ODT/.test(iO[1]) && /BUDGET\.XLSX/.test(iX[1]) && !/SETUP\.EXE/.test(iE[1]) && /can run programs/.test(iE[0]), [iD, iO, iX, iE]);
   await p.evaluate(`(()=>{const d=node(downloadsPath());Object.keys(d).forEach(k=>delete d[k]);fsSave();return 1})()`);   /* (each opened afresh below, under its own name) */
-  // 4. the .DOCX: WordPro says it cannot read it yet, and that LibreOffice does
-  await dbl('Letter.docx'); const wd = await until(p, `(()=>{const t=document.body.innerText;return /LETTER\\.DOCX is a Word document \\(\\.DOCX\\)\\. WordPro cannot read Word documents yet[^]*LibreOffice reads it: App Store › Linux apps\\./.test(t)?wins.filter(w=>w.el.isConnected).map(w=>w.app).join():null})()`, 8000);
-  ok('4. the .DOCX opens WordPro, which says it cannot read Word documents yet, and that LibreOffice does', wd && /wordpro/.test(wd), [wd, await winsNow()]);
+  // 4. the .DOCX (1.6.4 Part 24): WordPro reads it now and shows its text
+  await dbl('Letter.docx'); const wd = await until(p, `(()=>{const w=wins.find(w=>w.app=='wordpro'&&w.el.isConnected&&/LETTER\\.DOCX/.test(w.el.textContent));return w&&w.el.textContent.includes('Hello DOCX')?'wordpro':null})()`, 8000);
+  ok('4. the .DOCX opens in WordPro and shows its text', wd == 'wordpro', [wd, await winsNow()]);
   await closeOthers();
-  // 5. the .ODT, with no app for it
-  await dbl('Minutes.odt'); const no = await until(p, `(()=>{const o=document.querySelector('.rmodal [aria-label="No app opens this file"]');return o?{t:o.innerText,ae:document.activeElement.textContent,notepad:wins.some(w=>w.app=='notepad'&&w.el.isConnected)}:null})()`, 8000);
-  if (no) await p.click('.rmodal .dng'); const st = await until(p, `(()=>{const w=wins.find(w=>w.app=='store'&&w.el.isConnected);const b=w&&w.body.querySelector(".tmtabs button[data-t='linux']");return b&&b.classList.contains('on')?'linux':null})()`, 6000);
-  ok('5. the .ODT: no app of Rudolf OS\'s own reads it: said by name (not Notepad showing its bytes); "Get LibreOffice…" opens the App Store\'s Linux apps', no && /No app on this computer opens “MINUTES\.ODT”/.test(no.t) && /OpenDocument text \(\.ODT\)/.test(no.t) && /LibreOffice reads it/.test(no.t) && !no.notepad && no.ae == 'Close' && st == 'linux', [no, st]);
+  // 5. the .ODT (1.6.4 Part 24): WordPro reads it now; no "No app" dialog and the Store is not opened
+  await dbl('Minutes.odt'); const w5 = await until(p, `(()=>{const w=wins.find(w=>w.app=='wordpro'&&w.el.isConnected&&/MINUTES\\.ODT/.test(w.el.textContent));return w?{t:w.el.textContent.slice(0,80),no:!!document.querySelector('.rmodal [aria-label="No app opens this file"]'),store:wins.some(w=>w.app=='store'&&w.el.isConnected)}:null})()`, 8000);
+  ok('5. the .ODT opens in WordPro by default (not "No app opens this file", no App Store needed)', w5 && !w5.no && !w5.store, [w5, await winsNow()]);
   await closeOthers();
-  // 6. LibreOffice from the App Store (its launcher stands in): it opens them
-  await p.evaluate(`(()=>{LX.inst=[{id:'org.libreoffice.LibreOffice',name:'LibreOffice',launchers:[{desktop:'org.libreoffice.LibreOffice.writer',name:'LibreOffice Writer',icon:'',mime:'application/vnd.oasis.opendocument.text;application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;',wmclass:'',cats:''}]}];lxOpeners();window.LXOPENED=[];lxOpenFile=(x,p)=>{LXOPENED.push(x.desktop+' '+p.at(-1))};
-    const d=node(downloadsPath());d['MINE.DOC']='<!--wp:{}-->\\n<p>my letter</p>';fsSave();return 1})()`);
+  // 6. with LibreOffice installed, WordPro stays the default for .ODT/.DOCX/.DOC, and "Open with LibreOffice" is still offered
+  await p.evaluate(`(()=>{LX.inst=[{id:'org.libreoffice.LibreOffice',name:'LibreOffice',launchers:[{desktop:'org.libreoffice.LibreOffice.writer',name:'LibreOffice Writer',icon:'',mime:'application/vnd.oasis.opendocument.text;application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;',wmclass:'',cats:''}]}];lxOpeners();window.LXOPENED=[];lxOpenFile=(x,p)=>{LXOPENED.push(x.desktop+' '+p.at(-1))};return 1})()`);
+  const ops6 = await p.evaluate(`['DOC','DOCX','ODT'].map(e=>openersFor([...downloadsPath(),'X.'+e]).map(o=>o[0]))`);
   await p.evaluate(`(()=>{const d=node(downloadsPath());Object.keys(d).forEach(k=>delete d[k]);fsSave();return 1})()`);
-  await dbl('Minutes.odt'); await wait(1500); await dbl('Letter.docx'); await wait(1500); await dbl('Old.doc'); await wait(1500);
+  await dbl('Minutes.odt'); const w6a = await until(p, `wins.some(w=>w.app=='wordpro'&&w.el.isConnected&&/MINUTES\\.ODT/.test(w.el.textContent))`, 8000); await closeOthers();
+  await dbl('Letter.docx'); const w6b = await until(p, `wins.some(w=>w.app=='wordpro'&&w.el.isConnected&&/LETTER\\.DOCX/.test(w.el.textContent))`, 8000); await closeOthers();
+  await dbl('Old.doc'); const w6c = await until(p, `(()=>{const t=[...document.querySelectorAll('.wp-dlg')].map(d=>d.textContent).join(' ');return t?t:null})()`, 8000);
   const lo = await p.evaluate(`JSON.stringify(LXOPENED)`); await closeOthers();
-  await p.evaluate(`(()=>{const d=node(downloadsPath());d['MINE.DOC']='<!--wp:{}-->\\n<p>my letter</p>';fsSave();openPath([...downloadsPath(),'MINE.DOC']);return 1})()`); const mine = await until(p, `wins.some(w=>w.app=='wordpro'&&w.el.isConnected&&/MINE\\.DOC/.test(w.el.querySelector('.t').textContent))`, 6000);
-  ok('6. with LibreOffice (a Linux app whose launcher takes them), the .ODT, the .DOCX and the old .DOC open in it; WordPro\'s own .DOC still opens in WordPro', lo == JSON.stringify(['org.libreoffice.LibreOffice.writer MINUTES.ODT', 'org.libreoffice.LibreOffice.writer LETTER.DOCX', 'org.libreoffice.LibreOffice.writer OLD.DOC']) && mine, [lo, mine, await winsNow()]);
+  ok('6. with LibreOffice installed: .ODT, .DOCX and .DOC open in WordPro (the default), "Open with LibreOffice" is still offered, and LibreOffice is not called', ops6.every(a => a[0] == 'wordpro' && a.some(x => x.startsWith('lx:org.libreoffice'))) && w6a && w6b && /This Word document is damaged/.test(w6c || '') && lo == '[]', [ops6, w6a, w6b, w6c, lo]);
   ok('no page error', !errs.length, errs);
   await b.close(); srv.close(); fs.rmSync(REAL, {recursive: true, force: true}); const n = R.filter(Boolean).length; console.log(`${n}/${R.length} passed`); process.exit(n == R.length ? 0 : 1);
 })().catch(e => { console.error(e); fs.rmSync(REAL, {recursive: true, force: true}); process.exit(1) });
