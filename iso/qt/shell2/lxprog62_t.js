@@ -1,6 +1,6 @@
 // 1.6.2 (docs/plan-1.6.2.md Part 25b): Linux apps' progress on their taskbar buttons on Standard (lxprog62.js). rudolfd's
 // portal/progress (the signed-in account's apps' desktop file IDs, StartupWMClass, a percentage) fills the Linux app's button
-// with Rudolf's own fill (tbprog61.js: the same place, colour and setting), only while its window is not the one shown; done:
+// with Rudolf's own fill (tbprog61.js: the same place, colour and setting), whether or not its window is the one shown (1.6.4); done:
 // to 100 %, then gone; never the creeping fill; the app's windows found by class, instance, the ID's last part or StartupWMClass;
 // another app's, an unknown app's and malformed entries ignored; nothing it is given becomes HTML; Rudolf's own fills unchanged.
 // A stand-in rudolfd (ports 8600+). With LXP_API (lxprog162_t.sh: fixtures/lxprogapi.c's command line, the real portal and a
@@ -69,7 +69,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('6. the width follows the app (80 %)', f && Math.abs(f.frac - .8) < .01, f);
   // 7. shown: hidden; back to the desktop: where it is now
   await q("lxpBtn('1e00001').click()"); await wait(2200);
-  ok('7. its window shown (as a restored window): no fill', (await lx('1e00001')) == null && await q("LX.mode=='win 1e00001'"), await lx('1e00001'));
+  { const f7 = await lx('1e00001'); ok('7. its window shown (as a restored window): the fill all the same (1.6.4, the owner: shown or minimized)', f7 && f7.frac > .3 && await q("LX.mode=='win 1e00001'"), f7) }
   M.prog = {ok: true, apps: [{id: 'org.example.Fetch', wmclass: '', v: 60}]}; await q("lxpBtn('1e00001').click()"); await wait(2200); f = await lx('1e00001');
   ok('8. back to the desktop (minimized again): where the work is now (60 %)', f && Math.abs(f.frac - .6) < .01, f);
   // 9. done: to 100 %, fades, gone

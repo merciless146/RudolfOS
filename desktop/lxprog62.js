@@ -3,8 +3,8 @@
    signal on the account's own session bus. The account's own rudolf-portal hears it and leaves a note for the desktop; rudolfd's
    portal/progress passes on only the signed-in account's apps' desktop file IDs, their StartupWMClass and a whole percentage
    (rudolfd-lxprog.inc). Here each Linux app's taskbar button (linux26.js lxTaskbar, .lxtb) gets the same fill as Rudolf's own
-   windows (tbprog61.js: tbpState, tbpPaint, the Progress colour), while its window is not the one shown (Standard shows one app
-   window at a time: the others are minimized); a percentage only, never the creeping fill (that is for Rudolf's own work with no
+   windows (tbprog61.js: tbpState, tbpPaint, the Progress colour), shown or not (1.6.4, the owner: the fill whether or not the window
+   is minimized); a percentage only, never the creeping fill (that is for Rudolf's own work with no
    percentage). The app's windows: those whose class or instance (WM_CLASS) is the ID, the ID's last part (of more than 2 letters)
    or its StartupWMClass, ignoring case: rudolf-native.c lxp_match finds them by the same rule. A window's own progress (the XApp
    hint _NET_WM_XAPP_PROGRESS, 1-100, which Firefox sets on X11 rather than sending the signal: rudolf-display reads it, rudolfd's
@@ -30,7 +30,7 @@ function lxpSet(apps,own){own=own||new Map();LX.wins.filter(w=>!w.web).forEach(w
 async function lxpPoll(){if(typeof ONEAPP!='undefined'&&ONEAPP)return;if(!LX.wins.some(w=>!w.web)&&!LXP.w.size)return;
  let j;try{j=await lxApi('portal/progress')}catch(e){return}lxpSet(lxpApps(j),lxpWins(j))}
 /* drawn with Rudolf's own windows' fills (tbprog61.js tbpDraw leaves the Linux apps' buttons to this) */
-{const o=tbpDraw;tbpDraw=function(){let live=o.apply(this,arguments);try{lxpSync();for(const W of LXP.w.values()){const s=W.min?tbpState(W):null;if(s&&(s.end||s.v==null))live=1;tbpPaint(W.tb,s)}}catch(e){}return live}}
+{const o=tbpDraw;tbpDraw=function(){let live=o.apply(this,arguments);try{lxpSync();for(const W of LXP.w.values()){const s=tbpState(W);if(s&&(s.end||s.v==null))live=1;tbpPaint(W.tb,s)}}catch(e){}return live}}
 /* shown or put back (the taskbar redrawn from rudolfd's list): at once */
 lxTaskbar=__after(lxTaskbar,function(){if(LXP.w.size){lxpSync();tbpKick()}},'lxprog62.js');
 if(typeof RD!='undefined'&&RD)setInterval(lxpPoll,1000);

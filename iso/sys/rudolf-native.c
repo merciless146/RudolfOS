@@ -684,7 +684,7 @@ static void kbcap_msg(AppWin *a, int on);
 static void hfs_msg(AppWin *a, JSCValue *v);   /* (folders on this device: test finding N7) */
 static void ctx_msg(AppWin *a, JSCValue *v);
 static int FC_N;   /* (1.6.1 Part 28: what File Explorer's clipboard holds, as the pages say: op "fc") */
-static void tbp_app(AppWin *a, const char *v);   /* (1.6.1 Part 25: a window's work in progress, for its minimized taskbar button) */   /* (an app's right-click menu, over the screen: test finding N21) */
+static void tbp_app(AppWin *a, const char *v);   /* (1.6.1 Part 25: a window's work in progress, for its taskbar button) */   /* (an app's right-click menu, over the screen: test finding N21) */
 /* (1.5.9, 12.3c) Oracle's Chromium and the WebKit windows: the files one (rudolfd's mirror), the indicator of the keys the native
    desktop's, Oracle's new windows at an address or private */
 static GPid OR_PID; static int OR_RUN; static char OR_CTL[300]; static const char *TOR_CTL_P;   /* (Part 16: the Tor windows' rudolf-launch FIFO, once it runs) */
@@ -748,7 +748,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 	else if (!strcmp(op, "wins")) wins_ask(a);   /* (Task Manager: every window, as Standard's one page has them) */
 	else if (!strcmp(op, "winop")) { jsstr(v, "id", x, sizeof x); jsstr(v, "do", f, sizeof f); win_op(x, f); }
 	else if (!strcmp(op, "modal")) { jsstr(v, "on", x, sizeof x); appwin_modal(a, x[0] == '1'); }   /* (a page's dialog: over the whole screen, as Standard's) */
-	else if (!strcmp(op, "prog")) { jsstr(v, "v", x, sizeof x); tbp_app(a, x); }   /* (1.6.1 Part 25: its work in progress, for its minimized taskbar button) */
+	else if (!strcmp(op, "prog")) { jsstr(v, "v", x, sizeof x); tbp_app(a, x); }   /* (1.6.1 Part 25: its work in progress, for its taskbar button) */
 	else if (!strcmp(op, "pwr")) { jsstr(v, "a", x, sizeof x); if (!strcmp(x, "reboot") || !strcmp(x, "poweroff") || !strcmp(x, "logout")) power(x); }   /* (1.6.0: Restart into Windows, once the page has asked the firmware; 1.6.4 Part 8: signed out once a new file key is made, rekey64.js rkSignOut) */
 	else if (!strcmp(op, "size") && !a->sized) { a->sized = 1; ev_flush(a);
 		/* (a page doing something for the shell (#app=do-NAME) that made an app's window is that app's window now: the taskbar's
@@ -2829,8 +2829,8 @@ static gboolean tbp_tick(gpointer d)
 {
 	(void)d; gint64 now = g_get_monotonic_time(); int any = 0, draw = 0;
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (!c->pg) continue;
-		if (c->pg == 3 && (!c->min || tbp_frac(c, now, NULL) < 0)) { c->pg = 0; draw |= c->min; state_write(); continue; }   /* (ended: gone; restored meanwhile: at once, as the page's) */
-		any = 1; if (c->min) draw = 1; }
+		if (c->pg == 3 && tbp_frac(c, now, NULL) < 0) { c->pg = 0; draw = 1; state_write(); continue; }   /* (ended: gone, after its fade) */
+		any = 1; draw = 1; }   /* (1.6.4, the owner: the fill shown or minimized, as the page's tbprog61.js) */
 	if (draw) bar_redraw();
 	if (!any) { TBP_T = 0; return G_SOURCE_REMOVE; }
 	return G_SOURCE_CONTINUE;
@@ -2844,13 +2844,13 @@ static void tbp_set(Client *c, const char *v)
 		c->pgf = (was == 1 || was == 2) && cur >= 0 ? cur : t; c->pgt = t; c->pgch = now; c->pg = 1; }
 	else { if (c->pg != 1 && c->pg != 2) return; c->pgf = cur >= 0 ? cur : 0; c->pgend = now; c->pg = 3; }
 	if (!TBP_T) TBP_T = g_timeout_add(100, tbp_tick, NULL);
-	if (c->min) bar_redraw(); if (was != c->pg) state_write();
+	bar_redraw(); if (was != c->pg) state_write();   /* (1.6.4: shown or minimized) */
 }
 static void tbp_app(AppWin *a, const char *v) { Client *c = WM_OK ? client_of_app(a) : NULL; if (c) tbp_set(c, v); }
 /* the fill in a window's button (x, y, w, h: the button; b: its box, for its border) */
 static void tbp_paint(cairo_t *cr, Client *c, double x, double y, double w, double h, const Box *b)
 {
-	if (!c || !c->min || !c->pg) return; double al; double f = tbp_frac(c, g_get_monotonic_time(), &al); if (f < 0 || al <= 0) return;
+	if (!c || !c->pg) return; double al; double f = tbp_frac(c, g_get_monotonic_time(), &al); if (f < 0 || al <= 0) return;   /* (1.6.4: shown or minimized) */
 	snap(&x, &y, &w, &h);   /* (the button where box_paint puts it: whole pixels, as Chromium places the page's) */
 	double iw = (w - 2 * b->bw - 6) * fmin(100, f) / 100, ih = h - 2 * b->bw - 6; if (iw <= 0 || ih <= 0) return;
 	cairo_save(cr); rrect(cr, x + b->bw + 3, y + b->bw + 3, iw, ih, 3); src(cr, tbp_colour(), (S.hc ? .65 : .5) * al); cairo_fill(cr); cairo_restore(cr);
@@ -2996,7 +2996,7 @@ static void bar_paint(cairo_t *cr, double W, double H, int top)
 		char wid[24]; snprintf(wid, sizeof wid, "%lx", c ? (unsigned long)c->w : (unsigned long)(uintptr_t)a);
 		double wx = tasks_x + j * (tw + 3), y = mid - 17; Box b = tb_box(act ? TB_TASKON : TB_TASK, HV("win", wid), PR("win", wid));
 		box_paint(cr, wx, y, tw, 34, &b); hit_add(wx, y, tw, 34, "win", wid);
-		tbp_paint(cr, c, wx, y, tw, 34, &b);   /* (1.6.1 Part 25: its work in progress, while minimized) */
+		tbp_paint(cr, c, wx, y, tw, 34, &b);   /* (1.6.1 Part 25: its work in progress; 1.6.4: shown or minimized) */
 		if (c && c->w == LP_LITW && LP_LITA > 0) { cairo_save(cr); cairo_set_source_rgba(cr, LP_CORE.r, LP_CORE.g, LP_CORE.b, .55 * LP_LITA); cairo_rectangle(cr, wx, y, tw, 34); cairo_fill(cr); cairo_restore(cr); }   /* (Part 17: lit as the point lands) */
 		/* the line: the picture (vertical-align -4px) and the title, centred in the button's content (34 less 1 px above and below) */
 		double d, A = css_ascent(cr, UIFAM, act ? 600 : 400, 13, &d), lt = fmin(-A, -14), lb = fmax(d, 4), base = y + b.bw + 1 + (32 - 2 * b.bw - (lb - lt)) / 2 - lt;
@@ -8996,7 +8996,7 @@ static int gm61_hold(const char *kind) { if (!GM61_ON || !strcmp(kind, "error"))
    (lxprog62.js): rudolfd's portal/progress lists the signed-in account's apps showing progress (their desktop file ID, its
    StartupWMClass when Flatpak exports one, a whole percentage: rudolfd-lxprog.inc); each Linux app's window (no page of
    Rudolf's, not Oracle's) whose class or instance (WM_CLASS) is the ID, the ID's last part (of more than 2 letters) or its
-   StartupWMClass, ignoring case, gets the same fill as Rudolf's own windows (tbp_set: only while minimized; a percentage,
+   StartupWMClass, ignoring case, gets the same fill as Rudolf's own windows (tbp_set: shown or minimized, 1.6.4; a percentage,
    never the creeping fill; done: to 100 %, then it fades). A window's own progress (the XApp hint _NET_WM_XAPP_PROGRESS, which
    Firefox sets on X11) comes first, on that window alone. Asked once a second, only while there is such a window. */
 static GHashTable *LXP_ON;   /* (the windows whose fill is their app's progress) */

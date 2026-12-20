@@ -12,7 +12,7 @@ on:
     paths: ['iso/sys/rudolf-portal.c', 'iso/sys/rudolfd-lxprog.inc', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-display.c',
       'desktop/lxprog62.js', 'desktop/tbprog61.js', 'desktop/linux26.js', 'iso/qt/host/lxprog162_t.sh', 'iso/qt/host/fixtures/lpsend.c',
       'iso/qt/host/fixtures/lxprogapi.c', 'iso/qt/host/fixtures/lxwin.c', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/shell2/lxprog62_t.js',
-      'iso/qt/shell2/tbprog61_t.js', 'iso/qt/host/lxenv162_t.sh', 'iso/sys/root/usr/lib/rudolf/appprogress', 'iso/sys/rudolf-apps.c',
+      'iso/qt/shell2/tbprog61_t.js', 'desktop/oradl64.js', 'iso/qt/shell2/oradl64_t.js', 'iso/qt/host/lxenv162_t.sh', 'iso/sys/root/usr/lib/rudolf/appprogress', 'iso/sys/rudolf-apps.c',
       '.github/workflows/lxprog-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -51,5 +51,7 @@ jobs:
         run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: Linux apps' progress in the page
         run: node iso/qt/shell2/lxprog62_t.js
-      - name: Rudolf's own taskbar progress as before (1.6.1 Part 25)
+      - name: Rudolf's own taskbar progress (1.6.1 Part 25; 1.6.4, shown or minimized)
         run: node iso/qt/shell2/tbprog61_t.js
+      - name: "Oracle's download notice (1.6.4): its window's bottom-right, its own bar, click to about:downloads, Close"
+        run: node iso/qt/shell2/oradl64_t.js

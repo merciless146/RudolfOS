@@ -260,6 +260,7 @@ for (const st of ['wire', 'mono', 'candy', 'retro']) CASES.push({n: 'prog-40-' +
 CASES.push({n: 'prog-40-dark-blue', set: {dm: 'dark', darkui: true, tbpcol: 'blue'}, more: PINST, app: 'notepad', js: PJS(40), tbmenu: 'Minimize', after: 1000, parts: ['tbw']});
 CASES.push({n: 'prog-40-accent', set: {dm: 'light', tbpcol: 'accent', accent: '#9333ea'}, more: PINST, app: 'notepad', js: PJS(40), tbmenu: 'Minimize', after: 1000, parts: ['tbw']});
 CASES.push({n: 'prog-ended', set: {dm: 'light'}, more: PINST, app: 'notepad', js: PJS(40) + '; setTimeout(() => winProgress(W, null), 3000)', tbmenu: 'Minimize', after: 4000, parts: ['bar']});   /* (done: gone) */
+CASES.push({n: 'prog-40-shown', set: {dm: 'light'}, more: PINST, app: 'notepad', js: PJS(40), after: 1000, parts: ['bar', 'tbw']});   /* (1.6.4, the owner: the fill whether or not the window is minimized) */
 CASES.push({n: 'prog-40-left-custom', set: {dm: 'light', tb: 'left', tbpcol: '#c026d3'}, more: PINST, app: 'notepad', js: PJS(40), tbmenu: 'Minimize', after: 1000, parts: ['bar', 'tbw']});
 const only = ONLY ? ONLY.split(',') : null;
 // ---- Standard: the page in Chromium
