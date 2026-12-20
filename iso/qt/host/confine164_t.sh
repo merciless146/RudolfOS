@@ -63,7 +63,8 @@ SUB = {'download/*': 'download/x.txt', 'oracle/saved/*': 'oracle/saved/list', 'p
        'fp/*': 'fp/status', 'fw/*': 'fw/list', 'fresh/*': 'fresh/switch', 'tt/*': 'tt/places',   # (1.6.4 Part 1, item 5)
        'phones/*': 'phones/open?dev=001-250',   # (1.6.4 Part 20, item 6: no such phone: refused each time)
        'discs/*': 'discs/toc?dev=sr0',   # (1.6.4 Part 18: the helper here hands no drive over: 409 each time)
-       'crypt/*': 'crypt/status'}   # (1.6.4 Part 4: read-only; the helper here answers with no drive)
+       'crypt/*': 'crypt/status',   # (1.6.4 Part 4: read-only; the helper here answers with no drive)
+       'share/*': 'share/served'}   # (1.6.4 Part 23: read-only; nobody signed in here: refused each time)
 POST = {'clientlog': 'cf164 from a narrow request', 'memory/iam': '{"pid":1}', 'desktop/engine': '', 'apps/run': '{}', 'wine/decline': '{}',
         'native/run': '{}', 'events': '{"e":"cf164"}', 'heartbeat': '', 'speedtest': '', 'check': '',
         'fresh/*': ''}   # (1.6.4 Part 12: POST fresh/switch is the switch off, refused without an administrator's permission: nothing changes)

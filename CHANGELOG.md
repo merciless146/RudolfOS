@@ -47,6 +47,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Sharing a folder with other computers, step 2: the requests and the firewall (1.6.4 Part 23).** rudolfd can now start
+  and stop sharing for the signed-in account, its folders named relative to its home (hidden folders, `..` and Samba's own
+  variables refused). Starting to share and setting the share password are asked of an administrator every time, whatever
+  Settings' "Ask again" switch says, and the password goes to the helper only on its standard input. Sharing happens only on
+  the network of the default route, never over a VPN, a phone's data or the computer's own hotspot. The firewall opens port
+  445 on that network to private addresses only while sharing, and closes it when sharing stops. Sharing always stops at
+  sign-out; with "Stop sharing when the screen locks" chosen, locking stops it and unlocking starts the same folders again.
 - **Sharing a folder with other computers, step 1: the share server (1.6.4 Part 23; the owner's decisions of 2026-12-20).**
   Samba's smbd joins the system, started only while a folder is shared, by a new root helper (rudolf-smb) and never as a
   service of its own. It speaks SMB 3 only, with signing and encryption required on every share that has a password (a guest
