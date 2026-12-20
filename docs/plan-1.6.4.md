@@ -2799,6 +2799,42 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    Tests: iso/qt/native/share164_t.js (Native, real keys and mouse, a stand-in share over a real folder: fixtures/share_rd.py; 9/9,
    on main 4 of 8), iso/qt/shell2/share164_t.js (Chromium; 6/6, on main 1 of 6), iso/qt/host/share164_t.sh (rudolfd's fs/ on a
    real share; here on a mount of its own, 6/6). **Owner's checklist (the HP):** see the PR.
+12. **The HP desktop's second report (Claude; the owner's father, relayed 2026-12-19 18:25 and 18:38 CST, on 1.6.3).** Four points:
+   - **Item 11's bug 2, corrected.** "You can copy a folder but it takes a long time with no progress bar or indication that it's being
+     copied": the folder DID copy. Item 11's change (the transfer window placed in the page's own corner on Native; it stood outside
+     the 900×526 page, at the screen's corner) is right and is the main fix: on Native the window that shows the progress was there
+     all along, never seen. Item 11 read it as a folder that failed; it was a folder that copied unseen. What was still missing, now
+     built (desktop/xfer61.js): while a folder is counted (one fs/tree, which takes a while over a network) the window's count shows
+     the seconds going by ("Counting… 7 s"); a large file (over 8 MB) copied from one drive or share to another is read and written
+     in pieces through fs/read and fs/write, as a file from C: already is, so its bytes are counted as they come and Cancel stops it
+     mid-file (rudolfd's fs/copy answered only once the whole file was there, and could not be stopped); what a stopped or failed
+     write left (NAME.rudolf-tmp) is taken away. The window already had the file, "n of N", the bytes of the whole, the bar, the time
+     left, Cancel and a clear end (it closes itself after a success; after a failure or a stop it stays, with what failed). No
+     rudolfd request changed.
+   - **"Share…"** (File Explorer's right-click) is the Web Share API: it sends a copy of the selected files to an app, the desktop, a
+     download or an e-mail. It read as sharing on the network. Now **"Send a copy to…"**, and for folders, greyed,
+     **"Send a copy to… (files only, not folders)"**, on all three engines (Native's menu is drawn from the page's rows). Help's
+     File Explorer page says the same. Serving a folder to other computers is Part 23, the owner's decision.
+   - **"No odt or doc/docx reader":** found: .DOCX, .ODT, .ODS, .ODP, .XLSX, .PPTX, .XLS, .PPT, .RTF and Rudolf's own .RDOC, .RSHEET
+     and .RDECK were not in the file-type policy's recognized list (base_v24.html RECOG), so every one copied in from a share, a drive
+     or an upload was **blocked** ("Rudolf OS does not recognize .DOCX files"): no app, LibreOffice included, could ever be given one.
+     They are documents and are recognized now; programs and installers stay blocked (HIGHRISK and the antivirus unchanged). Also
+     found: an old Word 97-2003 .DOC (an OLE file) was kept as text read from its bytes (.DOC is in TEXTE for WordPro's old HTML
+     .DOC), which spoiled it on the way in; a file of a text type whose first 4 KB hold a NUL is kept as bytes now (the share, ZIP,
+     a drop, Import a folder). Rudolf OS's own apps still read none of .DOC (Word's), .DOCX or .ODT: WordPro says so for Word's
+     (now adding that LibreOffice reads them); an .ODT, .ODS, .ODP, .XLS or .PPT gets a box that says so by name, with "Get
+     LibreOffice…" (the App Store's Linux apps), instead of Notepad showing its bytes; with a Linux app whose launcher takes the type
+     (LibreOffice from Flathub), File Explorer opens them with it. A built-in reader is Part 24, the owner's decision.
+   - **"There is no PDF reader installed": not reproduced.** The PDF Viewer (pdf.js 4.10.38, in 1.6.3 too) opens a PDF from a
+     share, its page drawn, on Chromium and on Native (tests below). Its Start menu entry is found by "reader" now too. What he saw
+     (a photo) decides any follow-up.
+   Tests: iso/qt/shell2/hpcopy164_t.js (Chromium, a stand-in share read at 2.5 MB/s, its folder counted for 3 s; 8/8, on main 5 of
+   8), iso/qt/shell2/hpdocs164_t.js (Chromium: the menu's item, the PDF, the documents let in, WordPro's message, the .ODT's box,
+   LibreOffice opening them; 7/7, on main 2 of 7), iso/qt/native/hpcopy164_t.js (Native, real keys and mouse, the same slow share
+   through fixtures/share_rd.py's new rate and tree_ms; 9/9). Lite runs the same page in the same WebKitGTK as Native.
+   **Owner's checklist (the HP):** copy a large folder from the share: the window shows the count's seconds, then each file, the
+   bytes and the time left; Cancel stops it; right-click a file and a folder (Send a copy to…); double-click a .DOCX, an .ODT and a
+   .PDF on the share (a photo of what each shows); after LibreOffice from the App Store › Linux apps, the same .DOCX and .ODT.
 - **Tests:** each account's view (administrator, standard, Guest) of the real file system with rudolfd acting as that user: what is
   shown, refused and prompted; secrets never listed, by any path, link or `..`; an internal NTFS partition image (a stand-in for
   Windows') asking for the administrator, mounted for the account and saved to, a dirty one read only with its reason, its Trash; C:\'s move (stopped halfway and started again,
@@ -3097,6 +3133,86 @@ Devices' Settings for a mouse or touchpad (Pointer and touch), Help › Accessib
 and Native (rudolf-native.c `tb_personalize`; rudolf-settings' Devices). No notification, Blitzen action or `settings:` link opened a page that
 moved: none needed changing. Tests: `iso/qt/shell2/pslinks64_t.js`, Native's `tbbeh_t.js` and `flybeh_t.js` against Chromium.
 
+### Part 23. Sharing a folder with other computers on the network (an SMB server) -- WAITING ON THE OWNER'S DECISION (the HP desktop's report, 2026-12-19)
+The owner's father, on the HP desktop (1.6.3), tried the other way round from Part 20 item 11: serving files FROM Rudolf OS to
+another computer's Samba client. Rudolf OS cannot: it has an SMB client (Part 20, `rudolfd-shares.inc`, the kernel's CIFS) but no
+SMB server, and nothing listens for one. **Nothing of this part is built until the owner decides**: it opens a network service on
+the computer and touches accounts, passwords, the firewall, the encrypted homes and rudolfd's confinement, none of which may be
+weakened (AGENTS.md). Claude is the agent for all of it (accounts and their files, rudolfd's requests and confinement,
+administrator prompts); a Freebuff page only after Claude's requests are merged, with Claude's review.
+
+**What it would take (items, in order):**
+1. **The server.** Samba's `smbd` (GPL-3.0; its size with its libraries measured in the image in the PR, not guessed) or a smaller SMB2/3 server (ksmbd, the kernel's own, GPL-2.0, with `ksmbd-tools` in user space: smaller,
+   in the kernel since 5.15, but a kernel module that listens on the network: Secure Boot's module signing covers it, and the
+   kernel's lockdown stays). Off by default, started only while at least one folder is shared, stopped when the last one is
+   unshared or the account signs out. SMB 3 only (SMB 1 never; signing required; encryption required by default). No printers,
+   no home shares, no guest unless the owner chooses it (question 3).
+2. **What can be shared, and by whom.** One folder at a time, chosen in File Explorer (Properties › Sharing, and a "Share on the
+   network…" item for folders only, separate from Send a copy to…), from the signed-in account's own home only; never C:\'s
+   system folders, another account's folder, `/persist`, the Downloads' hidden folders or anything `fsu_never` refuses. An
+   administrator's name and password to share at all (Part 12's fresh confirmation), the account's own to choose each folder.
+   Read-only by default; read-and-write a choice per folder.
+3. **Whose files, and as whom.** The server reads and writes as the sharing account's own Linux user (Part 20 item 2's per-account
+   users), never root: a client can reach nothing that account could not. Files it writes belong to that account.
+4. **Signing in from the other computer.** Its own share password, set when sharing (not the account's Rudolf OS password, which
+   opens the account's key and must never be handed to a network service); kept hashed (Samba's NT hash is MD4: the PR says so
+   and the owner decides; ksmbd the same). A client's failed sign-ins limited and logged in System health; the list of who is
+   connected in File Explorer's Sharing tab, with Disconnect.
+5. **The firewall.** TCP 445 opened only while a folder is shared and only to the local network (the same subnet, as the network
+   shares' WS-Discovery window is), never on a public Wi-Fi network (a network marked public in Settings never gets it); closed again
+   the moment sharing stops. NetBIOS (137-139) never. Being found: mDNS/DNS-SD (`_smb._tcp`) and WS-Discovery, only while sharing.
+6. **Encrypted homes.** The account's home is fscrypt-encrypted with a key that exists only while the account is signed in: a
+   shared folder is reachable only while its account is signed in and unlocked; at sign-out or lock (question 5) the server stops
+   and the key is wiped as now, never kept for the server. Oracle's encrypted folders and the vault are never shareable.
+7. **rudolfd.** New requests (`share/serve`, `share/unserve`, `share/served`), each with the administrator's or the account's prompt
+   as above, in `confinepure`/`winapi` lists; the server started by rudolfd in a confinement of its own (Landlock: the shared
+   folder and the server's own state only; seccomp; no new privileges), never inside rudolfd's own process.
+8. **All three desktops' File Explorer.** The page (Chromium and Lite) and Native exactly as Chromium: the Sharing tab, the item, the
+   folder's mark when shared, the tray's note "Sharing 1 folder on the network" with Stop. Help explains it.
+9. **Tests:** a host test with a real Samba client (`smbclient`) on GitHub's runner against the server as built: a read-only
+   share refuses writes; another account's files and `..` unreachable; a wrong password refused and limited; the port closed when
+   not sharing and on a public network; sign-out stops it and leaves the home locked; the confinement's refusals; all three engines.
+   Owner's checklist: the HP shares a folder and the owner's Mint computer opens it, then the reverse of item 11.
+
+**Risks:** a listening network service is a new way in (a server bug is reachable by anyone on the same network); SMB's password
+hashing is weak (MD4); an always-on share would keep an encrypted home's key in use; the firewall's "local network" is only as good
+as the network's own isolation (a café's Wi-Fi). The image grows.
+
+**Questions for the owner:**
+1. Build it at all, and in 1.6.4, 1.6.5, or later?
+2. Samba (`smbd`, larger, the usual choice) or the kernel's ksmbd (smaller, a module that listens)?
+3. Guest access (no password) ever, for read-only shares on a home network? (Proposed: no.)
+4. Read-and-write shares at all, or read-only only at first?
+5. Does a locked screen stop sharing, or only a sign-out? (Proposed: sign-out only; a locked screen keeps the key, as today.)
+6. Who may share: administrators only, or every account with an administrator's approval each time?
+7. WendigOS too, or Rudolf OS only?
+
+**Status (2026-12-19): planned only; waiting on the owner's decision.** Nothing built.
+
+### Part 24. Reading Word, OpenDocument and the old Office files -- WAITING ON THE OWNER'S DECISION (the HP desktop's report, 2026-12-19)
+"No odt or doc/docx reader either." Part 20 item 12 let these files in (they were blocked) and points to LibreOffice from the App
+Store's Linux apps, but **Rudolf OS itself reads none of .DOC, .DOCX, .ODT** (WordPro says so), nor .ODS, .ODP, .XLS or .PPT
+(SpreadsheetPro and PresentPro read .XLSX and .PPTX). 1.6.3's Part 1 planned WordPro's own readers (items 2 and 3: .DOCX read
+and written, the old .DOC read; item 6: OpenDocument, "if it needs a new library, the owner is asked first"); none was built.
+Nothing new is installed until the owner chooses. The options:
+1. **WordPro's own readers, as 1.6.3 Part 1 planned** (no new software: JSZip 3.10.1, MIT, is already in the page): .DOCX read and
+   written, the old .DOC read only, then .ODT (and .ODS/.ODP in SpreadsheetPro and PresentPro). Small (tens of KB of the page), on
+   all three engines at once (the page; Native's WordPro is not in NATIVE_APPS yet and opens the page's), checked against
+   LibreOffice in CI only. Formatting is partial: what a reader keeps is listed from the CI runs. Long, well-defined building: a free
+   agent's, Claude reviewing the parsers (untrusted files: every limit and escape of 1.6.3 Part 1).
+2. **LibreOffice from Flathub, offered** (MPL-2.0; its download with its runtime is several hundred MB: measured in the PR): already
+   possible (App Store › Linux apps), and File Explorer now opens these files with it once installed. The choice is whether to
+   suggest it more (a first-run hint, the box's button, already there) or to put it in the Library as Rudolf's own package. It runs
+   as a Linux app: on Lite and Native in its own window, as other Linux apps do.
+3. **A smaller app** (AbiWord, GPL-2.0: .DOC, .DOCX, .ODT, .RTF; or a document viewer only): smaller than LibreOffice, fewer formats
+   and less exact; the same Linux-app route.
+- **The PDF Viewer** (pdf.js 4.10.38, Apache-2.0) is already built in and works (Part 20 item 12); nothing to choose for PDFs unless
+  the HP's photo shows otherwise.
+- **Questions for the owner:** which of 1 to 3 (1 and 2 together is possible); for 1, in 1.6.4 or 1.6.5; the formats first (Word's
+  .DOCX and .DOC, then OpenDocument?); whether WordPro may write .ODT too.
+
+**Status (2026-12-19): waiting on the owner's decision.** Nothing installed, nothing built beyond Part 20 item 12.
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -3218,6 +3334,8 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
     camera, a Bluetooth phone, a WebDAV or Nextcloud account, then Google Drive or OneDrive.
 14. **Part 22** -- Personalize on all three engines: each moved setting where it should be, an account's choices unchanged after
     the update, Settings' links and search.
+15. **Parts 23 and 24** -- the owner's decisions first (serving a folder over SMB: whether, which server, the questions in Part 23;
+    reading Word and OpenDocument files: which of Part 24's options); nothing of either is built before them.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and

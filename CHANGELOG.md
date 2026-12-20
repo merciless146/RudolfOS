@@ -38,6 +38,19 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A long copy shows that it is working; "Send a copy to…"; Word and OpenDocument files no longer blocked (all three desktops;
+  the HP desktop's second report).** Copying a big folder from a network share showed nothing for a long time. On the native
+  desktop its progress window had been drawn outside File Explorer's window (fixed in the change before); now, while a folder is
+  still being counted, its window also counts the seconds, and a large file copied from one drive or share to another shows its
+  bytes as they arrive and stops mid-file when you press Cancel (it could not be stopped before), leaving nothing half-copied
+  behind. File Explorer's "Share…" read as sharing a folder on the network, which Rudolf OS does not do: it is "Send a copy to…"
+  now, and for a folder it is greyed with the reason "(files only, not folders)". Word (.DOCX, .DOC), OpenDocument (.ODT, .ODS,
+  .ODP), Excel and PowerPoint files and Rudolf's own office files copied in from a share, a drive or an upload were blocked as "not
+  recognized"; they come in now (programs stay blocked), and an old Word .DOC is no longer spoiled on the way in. Rudolf OS's own
+  apps cannot read Word or OpenDocument files yet: opening one says so and offers LibreOffice from the App Store's Linux apps,
+  which then opens them from File Explorer. The PDF Viewer is found by searching "reader" too. Tests `hpcopy164_t.js` (Chromium
+  and Native) and `hpdocs164_t.js`. Sharing a folder with other computers and a built-in Word reader wait on the owner's decision
+  (docs/plan-1.6.4.md Parts 23 and 24).
 - **YouTube no longer stops every video after about a minute; the system keeps your time zone (all three desktops).** On the
   owner's ThinkPad YouTube showed "Something went wrong" partway into nearly every video, in Oracle and in a plain Chromium window
   alike: its servers refused the stream ("ump.spsrejectfailure") because this Chromium failed YouTube's bot check. Rudolf OS

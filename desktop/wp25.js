@@ -149,7 +149,7 @@ function wpKind(v){if(typeof v!='string')return{k:'other',t:''};const h=wpHead(v
  return{k:/<[a-z][\s\S]*>/i.test(t)?'html':'text',t}}
 async function wpZipKind(v){try{const z=await JSZip.loadAsync(offBytes(v));return z.file('word/document.xml')?'docx':'zip'}catch(e){return'zip'}}
 /* what WordPro says when it cannot open a file yet (item 1: .DOCX and the old .DOC are read from items 2 and 3 on) */
-const WP_NOREAD={docx:n=>`${n} is a Word document (.DOCX). WordPro cannot read Word documents yet: that comes in a later update. Nothing was opened.`,
- doc97:n=>`${n} is in the older Word format (Word 97-2003 .DOC). WordPro cannot read that format yet: that comes in a later update. Nothing was opened.`,
+const WP_NOREAD={docx:n=>`${n} is a Word document (.DOCX). WordPro cannot read Word documents yet: that comes in a later update. Nothing was opened. LibreOffice reads it: App Store › Linux apps.`,
+ doc97:n=>`${n} is in the older Word format (Word 97-2003 .DOC). WordPro cannot read that format yet: that comes in a later update. Nothing was opened. LibreOffice reads it: App Store › Linux apps.`,
  zip:n=>`${n} is a ZIP archive, not a document. Nothing was opened.`,other:n=>`${n} is not a document WordPro can open. Nothing was opened.`};
 async function wpNoRead(v,k,name){if(k=='zip')k=await wpZipKind(v);return(WP_NOREAD[k]||WP_NOREAD.other)(name||'This file')}

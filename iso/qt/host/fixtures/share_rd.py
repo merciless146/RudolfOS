@@ -7,6 +7,9 @@
 #   fs/delete and fs/move (another drive: 409, as rename's EXDEV) under the share's folder SP.
 # The real requests have their own host tests: shares62_t.sh (the mount, against Samba) and share164_t.sh (fs/ on a mount of its own).
 # POST test/share {"user","pass"} sets the account and password the share takes; GET test/share gives back "calls" and what was asked.
+# (1.6.4 Part 20, item 12) POST test/share {"rate": BYTES, "tree_ms": MS}: the share read slowly -- fs/read gives RATE bytes every 100 ms
+# (same_rd.py streams them: ('slow', bytes, rate)), fs/tree answers after MS -- as a large folder over the network; 0: at once. fs/write
+# takes pieces (part=OFFSET, final=1, mtime=) into NAME.rudolf-tmp as rudolfd's does.
 import hashlib, json, os, shutil, threading, time
 from urllib.parse import parse_qs
 LOCK = threading.RLock()
@@ -15,7 +18,7 @@ SRV, SHARE = 'DADDIO-MINT.local', "John's Stuff"
 def q1(q, k):
     v = parse_qs(q, keep_blank_values=True).get(k); return v[0] if v else None
 class Share:
-    def __init__(s, real): s.real = real; s.calls = []; s.open = False; s.user = 'john'; s.pw = 'share-pw'; s.bodies = []
+    def __init__(s, real): s.real = real; s.calls = []; s.open = False; s.user = 'john'; s.pw = 'share-pw'; s.bodies = []; s.rate = 0; s.tree_ms = 0
     def mine(s, p): return bool(p) and (p == SP or p.startswith(SP + '/')) and '/..' not in p and '/.' not in p[len(SP):]
     def path(s, p): return s.real + p[len(SP):]
     def test(s, m, b):
@@ -24,6 +27,8 @@ class Share:
             with LOCK:
                 for k in ('user', 'pass'):
                     if k in o: setattr(s, 'user' if k == 'user' else 'pw', o[k])
+                for k in ('rate', 'tree_ms'):
+                    if k in o: setattr(s, k, int(o[k]))
                 if o.get('reset'): s.calls = []; s.open = False; s.bodies = []
             return 200, {'ok': True}
         with LOCK: return 200, {'ok': True, 'calls': s.calls, 'open': s.open, 'bodies': len(s.bodies)}
@@ -62,15 +67,25 @@ class Share:
             if not os.path.isdir(f): return 404, {'ok': False, 'error': 'no such folder'}
             return 200, {'ok': True, 'items': [s.item(os.path.join(f, n), n) for n in sorted(os.listdir(f)) if not n.startswith('.')]}
         if w == 'fs/tree':
+            if s.tree_ms: time.sleep(s.tree_ms / 1000)
             out = []
             for dp, dn, fn in os.walk(f):
                 dn[:] = sorted(x for x in dn if not x.startswith('.'))
                 for n in dn + sorted(x for x in fn if not x.startswith('.')): out.append(s.item(os.path.join(dp, n), os.path.relpath(os.path.join(dp, n), f), 'p'))
             return 200, {'ok': True, 'items': out}
-        if w == 'fs/read': return ('raw', open(f, 'rb').read()) if os.path.isfile(f) else (404, {'ok': False, 'error': 'not found'})
+        if w == 'fs/read':
+            if not os.path.isfile(f): return 404, {'ok': False, 'error': 'not found'}
+            return ('slow', (open(f, 'rb').read(), s.rate)) if s.rate else ('raw', open(f, 'rb').read())
         if w == 'fs/hash': return (200, {'ok': True, 'sha256': hashlib.sha256(open(f, 'rb').read()).hexdigest()}) if os.path.isfile(f) else (404, {'ok': False, 'error': 'not found'})
         if w == 'fs/mkdir': os.makedirs(f, exist_ok=True); return 200, {'ok': True, 'message': 'created'}
-        if w == 'fs/write': open(f, 'wb').write(b or b''); return 200, {'ok': True, 'message': 'saved', 'size': len(b or b'')}
+        if w == 'fs/write':
+            t, pt, fin, mt = f + '.rudolf-tmp', q1(q, 'part'), q1(q, 'final') == '1', int(q1(q, 'mtime') or 0); off = int(pt or 0)
+            if pt and off and (not os.path.isfile(t) or os.path.getsize(t) != off): return 409, {'ok': False, 'error': 'a piece is missing: start again'}
+            open(t, 'ab' if pt and off else 'wb').write(b or b'')
+            if pt and not fin: return 200, {'ok': True, 'message': 'piece', 'size': off + len(b or b'')}
+            os.replace(t, f)
+            if mt > 0: os.utime(f, (mt / 1000, mt / 1000))
+            return 200, {'ok': True, 'message': 'saved', 'size': os.path.getsize(f)}
         if w == 'fs/delete':
             if p == SP: return 403, {'ok': False, 'error': 'that place itself cannot be deleted'}
             if not os.path.lexists(f): return 404, {'ok': False, 'error': 'not found'}

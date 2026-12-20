@@ -25,8 +25,29 @@ function openWith(path,always){const list=openersFor(path);const o=document.crea
  if(always)o.querySelector('.alw').checked=true;o.querySelector('.c').onclick=()=>o.remove();document.body.appendChild(o);l.querySelector('button').focus()}
 let openPathDefault=openPath;
 (function(){const o=openPath;openPathDefault=o;openPath=function(path){const v=node(path);if(v!=null&&!isDir(v)){const e=ext(path.at(-1));const d=ld(defK(),{})[e];const op=d&&OPENERS.find(x=>x[0]==d);if(op&&op[4]){try{recentAdd(path)}catch(x){}return op[4](path)}
+  /* (1.6.4 Part 20, item 12) a document none of Rudolf OS's own apps reads: a Linux app that takes it (LibreOffice), else said */
+  if(docNoReader(e,v))return docOpenElsewhere(path);
   if(e=='PDF'||/^data:application\/pdf/.test(v))return launchWith('pdf',path);if(/^data:image\/(gif|jpe?g|webp|svg|bmp)/.test(v)&&APPS.viewer)return launchWith('viewer',path);if(e=='ZIP')return launchWith('archive',path);if(e=='CSV'||e=='RSHEET'||e=='XLSX'||e=='XLSM'||e=='TSV')return launchWith('sheet',path);if(e=='RDECK'||e=='PPTX')return launchWith('deck',path);if(e=='RDOC'||e=='DOC'||e=='DOCX')return wordpro(path);if(e=='WASM')return window.wasiRun&&wasiRun(path);if(e=='RAPP')return window.rappInstall&&rappInstall(path)}
  return o.apply(this,arguments)}})();
+/* ---------- (1.6.4 Part 20, item 12: the HP desktop's report of 2026-12-19, "There is no PDF reader installed. No odt or doc/docx reader
+   either") the documents no app of Rudolf OS's own reads: OpenDocument's (.ODT, .ODS, .ODP), Excel's and PowerPoint's old binary ones (.XLS, .PPT),
+   and Word's (.DOC, .DOCX) while WordPro cannot read them (wp25.js WP_NOREAD; its bytes decide, never the name: WordPro's own .DOC opens there).
+   A Linux app whose launcher takes the type (LibreOffice from the App Store's Linux apps) opens it; with none, what to do is said, by name,
+   rather than Notepad showing the file's bytes. The PDF Viewer reads PDFs (apps25a.js). ---------- */
+const DOC_NOAPP={ODT:'an OpenDocument text',ODS:'an OpenDocument spreadsheet',ODP:'an OpenDocument presentation',XLS:'an Excel 97-2003 workbook',PPT:'a PowerPoint 97-2003 presentation',DOC:'a Word 97-2003 document',DOCX:'a Word document'};
+function docNoReader(e,v){if(typeof v!='string'||!DOC_NOAPP[e])return false;if(e!='DOC'&&e!='DOCX')return true;
+ /* (Word's: only while WordPro cannot read it, and only when a Linux app can: otherwise WordPro says so itself, as it has since 1.6.3) */
+ let k='';try{k=typeof wpKind=='function'?wpKind(v).k:''}catch(x){}const kk=k=='zip'?'docx':k;
+ return (k=='doc97'||k=='zip')&&typeof WP_NOREAD=='object'&&!!WP_NOREAD[kk]&&docLxOpeners(e).length>0}
+const docLxOpeners=e=>OPENERS.filter(o=>String(o[0]).startsWith('lx:')&&(()=>{try{return o[3](e,'')}catch(x){return false}})());
+function docOpenElsewhere(path){const e=ext(path.at(-1)),lx=docLxOpeners(e);if(lx.length){try{recentAdd(path)}catch(x){}return lx[0][4](path)}
+ const o=document.createElement('div');o.className='rmodal';
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='No app opens this file'><h3>No app on this computer opens “<span class='dnn'></span>”</h3><p class='dnw' style='margin:6px 0'></p><p class='dnh' style='margin:6px 0;color:#6b7280'></p><div class='rmrow'><button class='dng'>Get LibreOffice…</button><button class='c'>Close</button></div></div>`;
+ o.querySelector('.dnn').textContent=path.at(-1);o.querySelector('.dnw').textContent=`It is ${DOC_NOAPP[e]||'a document'} (.${e}), and none of Rudolf OS's own apps reads that format yet. The file itself is kept as it is.`;
+ const can=typeof lxStoreOpen=='function'&&typeof RD!='undefined'&&!!RD;
+ o.querySelector('.dnh').textContent=can?'LibreOffice reads it (and Word, Excel and PowerPoint files too). It is in the App Store, under Linux apps: once it is installed, File Explorer opens these files with it.':'LibreOffice, on a computer that has it, reads it.';
+ const g=o.querySelector('.dng');if(!can)g.remove();else g.onclick=()=>{o.remove();lxStoreOpen('org.libreoffice.LibreOffice')};
+ o.querySelector('.c').onclick=()=>o.remove();o.onkeydown=ev=>{if(ev.key=='Escape')o.remove()};document.body.appendChild(o);o.querySelector('.c').focus();return o}
 /* ---------- properties ---------- */
 function folderStats(v){let files=0,dirs=0,bytes=0;const w=n=>{for(const k in n){if(isDir(n[k])){dirs++;w(n[k])}else{files++;bytes+=Math.max(0,sizeOf(n[k]))}}};w(v);return{files,dirs,bytes}}
 function fileProps(path){const v=node(path);if(v==null)return;const W=win('Properties','ℹ️',RD?460:380,RD?440:360);const m=fileMeta(path)||{};const isD=isDir(v);const st=isD?folderStats(v):null;const prot=isProt(path)||!fsCanWrite(path);
@@ -43,6 +64,11 @@ function fileProps(path){const v=node(path);if(v==null)return;const W=win('Prope
 /* ---------- ZIP helpers ---------- */
 const MIMEX={PNG:'image/png',JPG:'image/jpeg',JPEG:'image/jpeg',GIF:'image/gif',WEBP:'image/webp',SVG:'image/svg+xml',BMP:'image/bmp',MP3:'audio/mpeg',OGG:'audio/ogg',WAV:'audio/wav',MP4:'video/mp4',WEBM:'video/webm',PDF:'application/pdf',ZIP:'application/zip',WASM:'application/wasm',TTF:'font/ttf',OTF:'font/otf',WOFF:'font/woff',WOFF2:'font/woff2'};
 const TEXTE=/^(TXT|LUA|MD|CSV|JSON|HTML?|CSS|JS|BAT|CFG|INI|XML|LOG|RSHEET|RDECK|SVG|DOC)$/;
+/* (1.6.4 Part 20, item 12: the HP desktop's report of 2026-12-19) a file of a text type that is not text -- Word 97-2003's .DOC above all, an OLE
+   compound file under the name WordPro's own .DOC once had -- was kept as text read from its bytes, which changed them (every byte that is not
+   UTF-8 became U+FFFD): the document was spoiled on the way in, from a share, a drive, a ZIP or a drop, and nothing could open it afterwards.
+   A NUL in its first 4 KB means bytes: kept as they are (a data: URL) */
+async function xNotBin(b){try{return !new Uint8Array(await b.slice(0,4096).arrayBuffer()).includes(0)}catch(e){return true}}
 async function vfsToZip(paths){const z=new JSZip();const add=(p,v,pre)=>{if(isDir(v)){const f=z.folder(pre+p.at(-1));for(const k in v)add([...p,k],v[k],pre+p.at(-1)+'/')}else if(typeof v=='string'&&v.startsWith('rudolfdisk:')){}else{if(typeof v=='string'&&v.startsWith('data:'))z.file(pre+p.at(-1),dataToBlob(v));else z.file(pre+p.at(-1),String(v))}};paths.forEach(p=>add(p,node(p),''));return z.generateAsync({type:'blob',compression:'DEFLATE'})}
 async function blobToDataURL(b){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
 /* (1.6.3 Part 26, item 2) the names it changed, [in the ZIP, on C:], kept in zipToVfs.changed for the message: a cut, a character a
@@ -51,7 +77,7 @@ async function zipToVfs(zipData,dest){const z=await JSZip.loadAsync(typeof zipDa
  for(const name of Object.keys(z.files)){const f=z.files[name];const raw=name.split('/').filter(Boolean),parts=raw.map(x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60));if(!parts.length)continue;let d=dest;for(const p of parts.slice(0,-1)){if(!isDir(d[p]))d[p]={};d=d[p]}
   let last=parts.at(-1);if(f.dir){if(!isDir(d[last]))d[last]={};continue}const e=ext(last);
   if(last in d)last=uniq(d,last);if(last!==raw.at(-1).toUpperCase())ch.push([raw.at(-1),last]);
-  if(TEXTE.test(e)&&e!='SVG')d[last]=await f.async('string');else{const b=await f.async('blob');d[last]=await blobToDataURL(new Blob([b],{type:MIMEX[e]||'application/octet-stream'}))}n++}
+  {const b=await f.async('blob');d[last]=TEXTE.test(e)&&e!='SVG'&&await xNotBin(b)?await b.text():await blobToDataURL(new Blob([b],{type:MIMEX[e]||'application/octet-stream'}))}n++}
  fsSave();return n}
 /* ---------- the File Explorer window ---------- */
 /* 1.5.6: the order of each folder is remembered, for each account (bd95xsort:<id>: path -> [key, direction]); a folder
@@ -316,13 +342,15 @@ function wire(pn,el,r){const k=pkey(r.p);
   if(typeof dlzToDisk=='function'&&await dlzToDisk(p))return dlZipExtract(p);
   say('Extracting…');try{const d=node(p.slice(0,-1));const nm=uniq(d,p.at(-1).replace(/\.ZIP$/i,''));d[nm]={};const n=await zipToVfs(node(p),d[nm]);undo.push({t:'create',items:[{to:[...p.slice(0,-1),nm]}]});EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.${typeof dlzSaid=='function'?dlzSaid(zipToVfs.changed||[]):''}`)}catch(e){say('This ZIP file could not be read.',true)}}
  async function doDown(){const s=selPaths();if(!s.length)return say('Select a file to download.',true);if(s.length==1&&!isDir(node(s[0])))return saveOut(s[0].at(-1),node(s[0]));const b=await vfsToZip(s);saveOut((s.length==1?s[0].at(-1):'files')+'.zip',b)}
- async function doShare(){const s=selPaths().filter(p=>!isDir(node(p)));if(!s.length)return say('Select a file to share.',true);const files=s.map(p=>new File([dataToBlob(node(p))],p.at(-1).toLowerCase()));
+ async function doShare(){const s=selPaths().filter(p=>!isDir(node(p)));if(!s.length)return say('Send a copy to… sends files, not folders: select a file (or Compress to ZIP a folder first).',true);const files=s.map(p=>new File([dataToBlob(node(p))],p.at(-1).toLowerCase()));
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:s[0].at(-1)});return}}catch(e){if(e.name=='AbortError')return}
-  cmenu(innerWidth/2-100,innerHeight/3,[['Copy to my Desktop',()=>{const d=node(homePath('DESKTOP'));s.forEach(p=>d[uniq(d,p.at(-1))]=clone(node(p)));fsSave();EXPL.forEach(f=>f());say('Copied to the Desktop.')}],['Download / save to this device',()=>doDown()],['Send by e-mail…',()=>{const t=s.map(p=>mlText(node(p))).filter(Boolean).join('\n\n');emailCompose({subject:s.map(p=>p.at(-1)).join(', ').slice(0,120),body:t,files:s.map(p=>[p.at(-1),node(p)])})}],['Open with…',()=>openWith(s[0])]],{title:'Share'})}
+  cmenu(innerWidth/2-100,innerHeight/3,[['Copy to my Desktop',()=>{const d=node(homePath('DESKTOP'));s.forEach(p=>d[uniq(d,p.at(-1))]=clone(node(p)));fsSave();EXPL.forEach(f=>f());say('Copied to the Desktop.')}],['Download / save to this device',()=>doDown()],['Send by e-mail…',()=>{const t=s.map(p=>mlText(node(p))).filter(Boolean).join('\n\n');emailCompose({subject:s.map(p=>p.at(-1)).join(', ').slice(0,120),body:t,files:s.map(p=>[p.at(-1),node(p)])})}],['Open with…',()=>openWith(s[0])]],{title:'Send a copy to'})}
  function doDeskCopy(){const s=selPaths(),d=node(homePath('DESKTOP'));if(!s.length||!isDir(d))return;s.forEach(p=>d[uniq(d,p.at(-1))]=clone(node(p)));fsSave();EXPL.forEach(f=>f());say(s.length==1?`Copied ${s[0].at(-1)} to the desktop.`:`Copied ${s.length} items to the desktop.`)}
  function ctx(x,y,onItem){if(PICK)return xpickCtx(x,y,W);fcTake();if(P().remote)return rCtx(x,y,onItem);const s=selPaths(),one=s.length==1?s[0]:null,v=one&&node(one),isFile=one&&!isDir(v),pn=P();
   const items=onItem?[['Open',()=>openIt(pn,one),!!one,{icon:'↗',key:'Enter'}],['Open with…',()=>openWith(one),!!isFile],['Open in new tab',()=>newTab(one),!!(one&&isDir(v))],['Edit in Notepad',()=>notepad(one),!!(isFile&&typeof v=='string'&&!v.startsWith('data:'))],'-',['Cut',doCut,true,{key:'Ctrl+X'}],['Copy',doCopy,true,{key:'Ctrl+C'}],['Paste',doPaste,!!FC.op,{key:'Ctrl+V'}],'-',[s.length>1?'Rename '+s.length+' items…':'Rename',doRename,s.length>0,{key:'F2'}],['Move to Trash',doDelete,true,{key:'Del'}],'-',
-   ['Compress to ZIP',doZip],['Extract here',()=>doUnzip(one),!!(isFile&&ext(one.at(-1))=='ZIP')],['Download',doDown],['Share…',doShare,s.some(p=>!isDir(node(p)))],
+   ['Compress to ZIP',doZip],['Extract here',()=>doUnzip(one),!!(isFile&&ext(one.at(-1))=='ZIP')],['Download',doDown],/* (1.6.4 Part 20, item 12: the HP desktop's report of 2026-12-19: "Share…" read as sharing on the network, which Rudolf OS does not do.
+     It sends a copy of the selected files to an app, the desktop, a download or an e-mail; a folder is not sent: the label says both) */
+   s.some(p=>!isDir(node(p)))?['Send a copy to…',doShare,true,{icon:'📤'}]:['Send a copy to… (files only, not folders)',doShare,false,{icon:'📤'}],
    /* 1.6.4 Part 20, item 7: files by Bluetooth (btfiles64.js) */
    typeof btfSendItem=='function'?btfSendItem(s.filter(p=>!isDir(node(p))).map(p=>({c:p})),s.length):null,
    /* 1.5.5: a copy on the desktop (files and folders on the desktop live in the Desktop folder) */
@@ -472,7 +500,7 @@ function wire(pn,el,r){const k=pkey(r.p);
  async function remoteMkdir(pn){const n='New folder '+new Date().toLocaleTimeString().replace(/:/g,'.');try{await rdPost('fs/mkdir?path='+encodeURIComponent(pn.remote.path+'/'+n));draw()}catch(e){say(e.message,true)}}
  /* ---- folders on this device (File System Access API) ---- */
  async function hostImport(){const pn=P();if(pn.special||pn.remote||!await needWrite(pn.path))return;try{const h=await showDirectoryPicker();const dest=node(pn.path);const nm=uniq(dest,h.name.toUpperCase().slice(0,60));dest[nm]={};let n=0;
-   const walk=async(dh,d)=>{for await(const [name,e] of dh.entries()){const N=name.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60);if(e.kind=='directory'){d[N]={};await walk(e,d[N])}else{const f=await e.getFile();if(f.size>64*1048576)continue;const E=ext(N);d[N]=TEXTE.test(E)&&E!='SVG'?await f.text():await blobToDataURL(f);n++}}};
+   const walk=async(dh,d)=>{for await(const [name,e] of dh.entries()){const N=name.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60);if(e.kind=='directory'){d[N]={};await walk(e,d[N])}else{const f=await e.getFile();if(f.size>64*1048576)continue;const E=ext(N);d[N]=TEXTE.test(E)&&E!='SVG'&&await xNotBin(f)?await f.text():await blobToDataURL(f);n++}}};
    say('Importing…');await walk(h,dest[nm]);fsSave();EXPL.forEach(f=>f());say(`Imported ${n} file(s) into ${nm}.`)}catch(e){if(e.name!='AbortError')say(window.showDirectoryPicker&&showDirectoryPicker.rf&&e.message||'Folder access is not allowed here.',true)}}   /* (1.6.4: picker26.js's stand-in says why) */
  async function hostExport(){const s=selPaths();if(!s.length)return say('Select what to export first.',true);try{const h=await showDirectoryPicker({mode:'readwrite'});let n=0;
    const put=async(dh,p,v)=>{if(isDir(v)){const sub=await dh.getDirectoryHandle(p.at(-1),{create:true});for(const k in v)await put(sub,[...p,k],v[k])}else{const fh=await dh.getFileHandle(p.at(-1).toLowerCase(),{create:true});const w=await fh.createWritable();await w.write(dataToBlob(v));await w.close();n++}};
