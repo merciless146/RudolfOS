@@ -19,6 +19,10 @@
  *   power dropcache           clean cached files dropped (/proc/sys/vm/drop_caches 1)
  *   power priority on|off     /usr/lib/rudolf/desktop-priority on|off (Task Manager)
  *   power clock-set MS        the clock set to MS milliseconds since 1970, then the hardware clock (hwclock -w -u)
+ *   power timezone ZONE       the system's time zone (1.6.4): ZONE an IANA name that the shipped zone list has
+ *                             (/usr/share/zoneinfo/ZONE, a file there, never a path out of it); /etc/localtime a link to
+ *                             it and /etc/timezone its name, and on an installed Rudolf OS /persist/etc/rudolf-timezone
+ *                             (rudolf-init puts it back at the next start). "unchanged" when it already is
  *   power clock-sync          the clock from the internet (BusyBox ntpd: pool.ntp.org, else time.google.com), then
  *                             the hardware clock; "ok EPOCH" or "fail EPOCH" in /run/rudolf/time-sync, as before
  *
@@ -39,6 +43,9 @@
 #define PROCFS rr_env("RR_TEST_PROC", "/proc")
 #define LIB    rr_env("RR_TEST_LIB", "/usr/lib/rudolf")
 #define RUNDIR rr_env("RR_TEST_RUN", "/run/rudolf")
+#define ETCDIR rr_env("RR_TEST_ETC", "/etc")
+#define PERSISTDIR rr_env("RR_TEST_PERSIST", "/persist")
+#define ZONEDIR rr_env("RR_TEST_ZONEINFO", "/usr/share/zoneinfo")
 /* where the system's commands this helper runs are looked for (never the caller's PATH) */
 #ifdef RR_TEST
 /* (host tests: only in RR_TEST_BIN, where stand-ins answer for them: a host test must never run the real umount -a -r) */
@@ -108,6 +115,49 @@ static int backlight_dir(char *out, size_t n)
 	if (d) closedir(d);
 	return ok;
 }
+/* 1.6.4 (the owner's ThinkPad, 2026-12-19: YouTube stopped every video after about a minute, "ump.spsrejectfailure": its servers
+   refused this Chromium's bot check. Rudolf OS never told the system its time zone, so every Chromium ran on UTC from a US home
+   network, the mark of a server's browser; a Chromium told America/Chicago played on. The clock's own setting, S.tz, is now the
+   system's too: rudolfd asks for it here.) A zone is a name in the shipped list: letters, digits and - _ + / only, parts that do
+   not start with a dot, at most 64, and a regular file in ZONEDIR (no link out of it). */
+static int zone_ok(const char *z, char *file, size_t fn)
+{
+	size_t n = z ? strlen(z) : 0;
+	if (!n || n > 64 || strspn(z, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_+/") != n) return 0;
+	if (z[0] == '/' || z[n - 1] == '/' || strstr(z, "//")) return 0;
+	for (const char *c = z; c; c = strchr(c, '/')) { if (*c == '/') c++; if (*c == '.' || *c == '-') return 0; }
+	if (!strncmp(z, "posix/", 6) || !strncmp(z, "right/", 6)) return 0;
+	snprintf(file, fn, "%s/%s", ZONEDIR, z);
+	struct stat st; if (lstat(file, &st) || !S_ISREG(st.st_mode)) return 0;
+	char rz[PATH_MAX], rf[PATH_MAX]; if (!realpath(ZONEDIR, rz) || !realpath(file, rf)) return 0;
+	size_t rl = strlen(rz); if (strncmp(rf, rz, rl) || rf[rl] != '/') return 0;
+	char hd[5] = {0}; int f = open(file, O_RDONLY | O_CLOEXEC | O_NOFOLLOW); if (f < 0) return 0;
+	ssize_t r = read(f, hd, 4); close(f); return r == 4 && !memcmp(hd, "TZif", 4);
+}
+/* a small file written whole (a new file renamed over the old one) */
+static int put_file(const char *dir, const char *name, const char *v)
+{
+	char p[PATH_MAX], t[PATH_MAX]; snprintf(p, sizeof p, "%s/%s", dir, name); snprintf(t, sizeof t, "%s/.%s.new", dir, name);
+	unlink(t); int f = open(t, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0644); if (f < 0) return -1;
+	ssize_t w = write(f, v, strlen(v)); int ok = w == (ssize_t)strlen(v) && !fsync(f); close(f);
+	if (!ok || rename(t, p)) { unlink(t); return -1; }
+	return 0;
+}
+static int set_timezone(const char *z)
+{
+	char file[PATH_MAX]; if (!zone_ok(z, file, sizeof file)) return refuse("a time zone that is not in the zone list", z ? z : "");
+	char lt[PATH_MAX], cur[PATH_MAX]; snprintf(lt, sizeof lt, "%s/localtime", ETCDIR);
+	ssize_t cl = readlink(lt, cur, sizeof cur - 1); int same = cl > 0 && (size_t)cl < sizeof cur && (cur[cl] = 0, !strcmp(cur, file));
+	if (!same) {
+		char t[PATH_MAX]; snprintf(t, sizeof t, "%s/.localtime.new", ETCDIR); unlink(t);
+		if (symlink(file, t) || rename(t, lt)) { unlink(t); fprintf(stderr, "the time zone could not be set: %s\n", strerror(errno)); return 1; }
+	}
+	char v[80]; snprintf(v, sizeof v, "%s\n", z);
+	if (put_file(ETCDIR, "timezone", v)) {}
+	char pf[PATH_MAX]; snprintf(pf, sizeof pf, "%s/persistent", RUNDIR);
+	if (!access(pf, F_OK)) { char d[PATH_MAX]; snprintf(d, sizeof d, "%s/etc", PERSISTDIR); mkdir(d, 0755); if (put_file(d, "rudolf-timezone", v)) {} }
+	printf("%s\n", same ? "unchanged" : "set"); return 0;
+}
 static void time_note(int ok)
 {
 	char p[PATH_MAX], v[64]; snprintf(p, sizeof p, "%s/time-sync", RUNDIR); snprintf(v, sizeof v, "%s %lld\n", ok ? "ok" : "fail", (long long)time(NULL));
@@ -116,7 +166,7 @@ static void time_note(int ok)
 
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: power off|reboot|wakealarm|sleep|status|set|apply|brightness-step|backlight|dropcache|priority|clock-set|clock-sync ...\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: power off|reboot|wakealarm|sleep|status|set|apply|brightness-step|backlight|dropcache|priority|clock-set|timezone|clock-sync ...\n"); return 2; }
 	const char *op = argv[1]; int n = argc - 2; char **a = argv + 2;
 	if (!strcmp(op, "off") || !strcmp(op, "reboot")) {
 		if (n > 1 || (n == 1 && !word_ok(a[0], 200, "abcdefghijklmnopqrstuvwxyz0123456789=,"))) return refuse("a shutdown's times that are not ones", n ? a[0] : "");
@@ -186,6 +236,10 @@ int main(int argc, char **argv)
 		if (settimeofday(&tv, NULL)) return 1;
 #endif
 		char *s[] = { "hwclock", "-w", "-u", NULL }; run_prog(s, -2, -2); return 0;
+	}
+	if (!strcmp(op, "timezone")) {
+		if (n != 1) return refuse("a time zone request that is not one zone", n ? a[1] : "");
+		return set_timezone(a[0]);
 	}
 	if (!strcmp(op, "clock-sync")) {
 		if (n) return refuse("arguments for clock-sync", a[0]);
