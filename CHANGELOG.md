@@ -68,6 +68,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Oracle's "Prefer video formats the graphics card can play", reviewed (1.6.4 Part 21, item 12).** A Tor window no longer
+  takes this setting: every Tor window gives the browser's own video answers, so the setting never splits Tor windows into two
+  groups a site could tell apart. With the setting on, WebCodecs (`VideoDecoder.isConfigSupported`) gives the same "no AV1"
+  answer as the other three questions, so a site cannot compare them or use WebCodecs to learn whether the graphics card
+  decodes AV1. Each changed answer now asks the browser first, so the browser's own errors for a wrong call or a wrong
+  configuration still come exactly as they would without the setting.
 - **Sharing a folder, step 3: private and public networks (1.6.4 Part 23).** Folders are never shared on a public network. The
   first time a folder is shared on a network, the administrator's approval also asks whether it is a private network (home or
   work); the answer is kept for that network. A network is recognised by its Wi-Fi name together with its router, so a café's
