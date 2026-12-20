@@ -299,3 +299,17 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
   pairing from a Debian tool with the prompt, a web server on port 80.
 - **Who:** Claude for items 1 to 6 (rudolfd's requests, the devices, the ID map, the kernel's options); Freebuff for item 7, the help
   pages and Task Manager's list of services, with Claude's review.
+
+### Part 11. A compositor for the native desktop, on X11 (from 1.6.4's Part 15, items 2 to 6; the owner, 2026-12-20: "Go, in 1.6.5")
+1.6.4's Part 15 item 1 measured it (the prototype `compproto.c`; Xvfb and QEMU: the screen identical with it, 15.6 MB with seven
+windows and 46 MB with five maximized at 1920x1080, inside the 60 MB budget; scrolling about 6 more points of a processor for the
+X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 15 has them in full:
+1. **The compositor in rudolf-native**: every top-level window redirected, the root painted only where something changed, once
+   per refresh; OpenGL (EGL, texture-from-pixmap) on known-good Mesa drivers, XRender through cairo otherwise or under
+   `RUDOLF_NO_GL`.
+2. **What it unlocks, matched to Chromium's pictures**: Fade and Zoom for windows and menus from the page's own numbers, shadows,
+   no tearing.
+3. **Games and full screen never pay for it**: a full-screen window is left unredirected.
+4. **Never a dead end**: Settings › Display › "Use the desktop's compositor" (on by default), and off by itself if it fails.
+5. **Lite and Chromium mode unchanged.**
+Who: Claude (Native's window manager), tests against Chromium's pictures as Part 15 lists them.
