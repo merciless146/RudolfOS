@@ -275,6 +275,7 @@ static int gf_late_cb(int d, const char *n, const char *rel, const struct stat *
 static int gf_become(unsigned uid, pid_t parent)
 {
 	if (!uid) return -1;
+	ld_privfds_close();   /* (1.6.4 Part 11, item 5: nothing of rudolf-launchd's or rudolf-rootd's in the account's child) */
 	if (geteuid() == 0) {
 		char nm[32]; gid_t g[FSU_MAXG]; int ng = FSU_MAXG, k = 0; struct passwd *pw = getpwuid(uid); gid_t gid = pw ? pw->pw_gid : (gid_t)uid;
 		snprintf(nm, sizeof nm, "%s", pw ? pw->pw_name : ""); if (!gid) return -1;

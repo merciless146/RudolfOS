@@ -88,6 +88,7 @@ static void duel_become(uid_t u, gid_t g, const char *home, int out)
 	setsid();
 	int nul = open("/dev/null", O_RDWR | O_CLOEXEC); dup2(nul >= 0 ? nul : 0, 0); dup2(out >= 0 ? out : nul, 1); dup2(nul >= 0 ? nul : 2, 2);
 	for (int fd = 3; fd < 1024; fd++) close(fd);
+	ld_privfds_close();   /* (1.6.4 Part 11, item 5: the child cannot ask rudolf-launchd or rudolf-rootd) */
 	if (setgroups(0, NULL) || setgid(g) || setuid(u) || !getuid() || !geteuid()) _exit(126);
 	prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
 	if (chdir(home)) { if (chdir("/tmp")) {} }

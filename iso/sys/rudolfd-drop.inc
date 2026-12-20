@@ -96,6 +96,7 @@ static int drop_open(int root, const char *rel, unsigned uid, int *err, const ch
 	pid_t c = fork(); if (c < 0) { *err = errno; close(sv[0]); close(sv[1]); return -1; }
 	if (!c) {
 		close(sv[0]);
+		ld_privfds_close();   /* (1.6.4 Part 11, item 5: the child cannot ask rudolf-launchd or rudolf-rootd) */
 		if (uid && (setgroups(0, NULL) || setgid(uid) || setuid(uid) || !getuid())) { drop_send(sv[1], -1, EPERM); _exit(0); }
 		if (portal) {   /* (the portal's own answer: the path of the real file) */
 			char b[4100]; ssize_t n = lgetxattr(portal, "user.document-portal.host-path", b, sizeof b - 1);

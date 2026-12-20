@@ -547,6 +547,7 @@ static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 static int fsu_become(void)
 {
 	if (!fsu.uid || !fsu.gid) return -1;   /* (never root) */
+	ld_privfds_close();   /* (1.6.4 Part 11, item 5: nothing of rudolf-launchd's or rudolf-rootd's in the account's child) */
 	if (geteuid() != 0) return geteuid() == fsu.uid ? (umask(002), 0) : -1;   /* (rudolfd running as that user already) */
 	if (setgroups((size_t)fsu.ng, fsu.g) || setresgid(fsu.gid, fsu.gid, fsu.gid) || setresuid(fsu.uid, fsu.uid, fsu.uid)) return -1;
 	if (!getuid() || !geteuid() || !getgid() || getuid() != fsu.uid) return -1;

@@ -38,6 +38,7 @@ static char *dev_run(const char *const *argv, const char *in, size_t inl, int se
 	pid_t p = fork(); if (p < 0) { close(pi[0]); close(pi[1]); close(po[0]); close(po[1]); close(pe[0]); close(pe[1]); return NULL; }
 	if (!p) { dup2(pi[0], 0); dup2(po[1], 1); dup2(pe[1], 2); for (int fd = 3; fd < 256; fd++) close(fd);
 		setpgid(0, 0);
+		ld_privfds_close();   /* (1.6.4 Part 11, item 5: the child cannot ask rudolf-launchd or rudolf-rootd) */
 		if (drop && (setgroups(0, NULL) || setgid(65534) || setuid(65534))) _exit(126);
 		execv(argv[0], (char *const *)argv); _exit(127); }
 	close(pi[0]); close(po[1]); close(pe[1]);

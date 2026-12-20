@@ -1521,6 +1521,20 @@ only writes down what "on" would refuse. The rule here is the kernel's: **no fea
    keyring) to the launcher: drives-home leaves them to rudolfd, which starts them through the launcher once the unlock has
    answered. `launchd164_t.sh` checks both sides: through the launcher two of an account's programs read each other's
    memory; inside the drives helper's filter (the old way) they cannot.
+   **Status (track L, 2026-12-20): step 2's first part built** (branch `launchd164-users`): rudolfd-users.inc's places and the
+   accounts helper's two (Steam's quit at sign-out, the cursor theme and Flatpak's cursor setting, the session's D-Bus,
+   portal and keyring, Saved passwords for apps' list and forget) are argv and an environment (`rudolfd-launchrun.inc`:
+   `ld_run`, `ld_run_out`; the session's file read as `set -a; . FILE` did, never expanded), no shell. drives-home no longer
+   starts the D-Bus, portal and keyring: rudolfd does, through the launcher, once the unlock or bind has answered
+   (`au_session_progs`); Steam is asked to quit through it before a sign-out, and what it started for an account is ended
+   once drives-home has ended that session (the end by uid stays). Where there is no launcher (the root helpers themselves,
+   rudolfd's `--cursor-theme` child, the host tests' old setups) the program is started by the process itself, as before.
+   The review of #1366: the launcher keeps CAP_SETUID, CAP_SETGID and CAP_KILL, and CAP_SYS_PTRACE permitted, effective
+   only while it reads a request's sender's /proc/PID/exe (the bounding set left whole, for set-user-ID programs);
+   rudolfd's 12 children that become another user close the launcher's and rudolf-rootd's descriptors first
+   (`ld_privfds_close`). `launchd164_t.sh` 42 checks (8: rudolfd's own code through the launcher, the session's programs
+   with `Seccomp: 0` while rudolfd's is 2). Next: rudolfd.c's 8 places (apps/run, Flatpak, rpk run, the games' import, the
+   web window...) and their pids (apps/running, wshold, jobs), then step 6.
    **Who:** Claude (confinement, rudolfd's requests). **Owner's checklist:** Steam, a Proton game, a Linux app, the Terminal,
    an emulator: each starts and closes as before; Task Manager lists them; signing out ends them.
 - **Who:** Claude (rudolfd's requests and confinement). **Owner's checklist:** a week on a log-mode beta on the Vivobook and the

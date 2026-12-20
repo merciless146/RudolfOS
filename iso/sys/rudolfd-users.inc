@@ -264,6 +264,12 @@ static int au_xaccess(const char *user, int allow)
 #ifndef AU_KEYRING
 #define AU_KEYRING "/usr/lib/rudolf/keyring"
 #endif
+#ifndef AU_DBUS
+#define AU_DBUS "/usr/bin/dbus-daemon"   /* (1.6.4 Part 11, item 5: host tests choose stand-ins for the session's programs) */
+#endif
+#ifndef AU_PORTAL_PROG
+#define AU_PORTAL_PROG "/usr/bin/rudolf-portal"
+#endif
 #ifndef AU_KEYRING_DAEMON
 #define AU_KEYRING_DAEMON "/usr/bin/gnome-keyring-daemon"
 #endif
@@ -272,7 +278,7 @@ static int au_xaccess(const char *user, int allow)
    to 15 s; whatever is left of it then goes with the rest (au_kill_user: TERM, then KILL) */
 #include "rudolf-steamquit.h"
 #ifndef AU_FLATPAK
-#define AU_FLATPAK "flatpak"
+#define AU_FLATPAK "/usr/bin/flatpak"   /* (1.6.4 Part 11, item 5: a program the launcher starts is named by its absolute path) */
 #endif
 #ifndef AU_PROC
 #define AU_PROC "/proc"
@@ -280,10 +286,11 @@ static int au_xaccess(const char *user, int allow)
 static void au_steam_quit(unsigned uid)
 {
 	int these[512], n = sq_pids(AU_PROC, uid, these, 512, NULL); if (!n) return; if (n > 512) n = 512;
-	char nm[32], c[700]; au_name(uid, nm, sizeof nm);
 	mkdir(RUN "/apps", 0755);   /* (its log beside the one apps/run keeps) */
-	snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec timeout 10 " AU_FLATPAK " run --command=steam " SQ_APP " -shutdown' </dev/null >>" RUN "/apps/" SQ_APP ".log 2>&1", nm);
-	run(c);
+	/* (1.6.4 Part 11, item 5: through rudolf-launchd, no shell; was su ... -c 'exec timeout 10 flatpak run ...': ld_run's 10 s,
+	   past which it is let run, as this is a narrow request's (home/lock): the account's programs are ended next) */
+	const char *av[] = { AU_FLATPAK, "run", "--command=steam", SQ_APP, "-shutdown", NULL };
+	ld_run(uid, "steam-quit", av, AU_ENV, RUN "/apps/" SQ_APP ".log", 10000, 0);
 	for (int i = 0; i < 150 && (n = sq_left(AU_PROC, uid, these, n)); i++) usleep(100000);
 	if (n) health_add("account", "Steam did not quit within 15 s at sign-out: ended with the account's other programs");
 }
@@ -300,6 +307,10 @@ static void au_session_stop(const char *id)
 	char xn[32]; au_name(uid, xn, sizeof xn); au_xaccess(xn, 0);
 	int left = au_kill_user(uid);
 	if (left) health_add("account", "%d programs of the account %.80s did not stop at sign-out", left, id);
+	/* (1.6.4 Part 11, item 5: and what rudolf-launchd started for it, their sessions: set-user-ID programs in them too; the
+	   end by uid above stays, for Steam's and the apps' processes that left their session. In drives-home there is no
+	   launcher: rudolfd asks it after the lock, root_home_lock) */
+	if (!root_home_here) ld_end_account(uid, SIGTERM);
 	char nm[32], h[300], rd[300]; au_name(uid, nm, sizeof nm); snprintf(h, sizeof h, "%s/%s", au_homes, nm); snprintf(rd, sizeof rd, "%s/%u", au_runuser, uid);
 	if (!home_nobind) umount2(h, MNT_DETACH);
 	char c[400]; snprintf(c, sizeof c, "rm -rf '%s'", rd); run(c);
@@ -342,7 +353,6 @@ static void au_env_cursor(int on, int size)
 static void au_cursor_theme(const char *id)
 {
 	unsigned uid = au_uid(id); if (!uid || home_nobind) { au_env_cursor(0, 0); return; }
-	char nm[32]; au_name(uid, nm, sizeof nm);
 	char style[16] = "classic", wait[16] = "hourglass", col[8] = "black", tip[8] = "red", mode[10] = "normal", size[8] = "system", accent[8] = "#000000";
 	if (access(AU_CURSOR, X_OK)) return;   /* (a root without the writer: today's cursors) */
 	dls l;
@@ -375,9 +385,10 @@ static void au_cursor_theme(const char *id)
 	   holding this one is root's, so this one cannot be swapped for a link either) */
 	snprintf(c, sizeof c, "rm -rf " RUN "/cursor " RUN "/cursor.size && mkdir -p " RUN "/cursor/" AU_CURSOR_THEME " && chown %u:%u " RUN "/cursor/" AU_CURSOR_THEME, uid, uid);
 	if (run(c)) health_add("account", "the desktop's cursor folder could not be made for the account %.80s", id);
-	snprintf(c, sizeof c, "su -s /bin/sh %s -c 'umask 022; set -a; . " AU_ENV "; set +a; exec " AU_CURSOR " write --out " RUN "/cursor/" AU_CURSOR_THEME " --style %s --wait %s --col %s --tip %s --mode %s --accent %s --size %s' </dev/null >>" RUN "/cursor.log 2>&1",
-		nm, style, wait, col, tip, mode, accent, size);
-	if (run(c)) health_add("account", "the cursor theme could not be written for the account %.80s", id);
+	{	/* (1.6.4 Part 11, item 5: as the account's user through rudolf-launchd, no shell; umask 022 as before: the launcher's) */
+		const char *av[] = { AU_CURSOR, "write", "--out", RUN "/cursor/" AU_CURSOR_THEME, "--style", style, "--wait", wait, "--col", col, "--tip", tip, "--mode", mode, "--accent", accent, "--size", size, NULL };
+		if (ld_run(uid, "cursor", av, AU_ENV, RUN "/cursor.log", 120000, 1)) health_add("account", "the cursor theme could not be written for the account %.80s", id);
+	}
 	/* (the desktop's own copy is the account's files: readable by the user that runs the desktop through the writer's own
 	   umask 022 above, never through root: a root "chmod -R" over a folder the account owns would make world-readable any
 	   file the account hard-links into it, rudolfd's own files on /run among them -- Claude's review, 2026-12-06) */
@@ -392,12 +403,13 @@ static void au_cursor_theme(const char *id)
 	/* (1.6.4 Part 24: its own Flatpak apps get the theme folder and Xcursor's names for it, as the account's own setting
 	   (--user, run as the account): no one else's apps, and gone again with all of the settings the system's) */
 	if (!access("/usr/bin/flatpak", F_OK)) {
-		char f[800];
-		if (custom) snprintf(f, sizeof f, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec /usr/bin/flatpak override --user --filesystem=xdg-data/icons/" AU_CURSOR_THEME ":ro --env=XCURSOR_THEME=" AU_CURSOR_THEME " --env=XCURSOR_SIZE=%d' </dev/null >/dev/null 2>&1", nm, atoi(size) ? atoi(size) : 24);
-		else snprintf(f, sizeof f, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec /usr/bin/flatpak override --user --nofilesystem=xdg-data/icons/" AU_CURSOR_THEME " --unset-env=XCURSOR_THEME --unset-env=XCURSOR_SIZE' </dev/null >/dev/null 2>&1", nm);
-		if (run(f)) {}
+		char xs[40]; snprintf(xs, sizeof xs, "--env=XCURSOR_SIZE=%d", atoi(size) ? atoi(size) : 24);
+		const char *on[] = { "/usr/bin/flatpak", "override", "--user", "--filesystem=xdg-data/icons/" AU_CURSOR_THEME ":ro", "--env=XCURSOR_THEME=" AU_CURSOR_THEME, xs, NULL };
+		const char *off[] = { "/usr/bin/flatpak", "override", "--user", "--nofilesystem=xdg-data/icons/" AU_CURSOR_THEME, "--unset-env=XCURSOR_THEME", "--unset-env=XCURSOR_SIZE", NULL };
+		if (ld_run(uid, "flatpak-override", custom ? on : off, AU_ENV, NULL, 120000, 1)) {}
 	}
 }
+static void au_session_progs(const char *id);
 static int au_session_start(const char *id)
 {
 	unsigned uid = au_uid(id); if (!uid) return 0;
@@ -415,39 +427,84 @@ static int au_session_start(const char *id)
 	   keep their sign-ins in the Secret Service only for desktops they know, else in a plain file) */
 	int kr = !home_nobind && !access(AU_KEYRING_DAEMON, X_OK) && !access(AU_KEYRING, X_OK);
 	sadd(&e, "DISPLAY=:0\nHOME=%s\nUSER=%s\nLOGNAME=%s\nXDG_RUNTIME_DIR=%s\nXDG_CURRENT_DESKTOP=%s\nPULSE_SERVER=unix:" RUN "/pulse/native\n", h, nm, nm, rd, kr ? "Rudolf:GNOME" : "Rudolf");
-	/* its own session D-Bus, and the desktop portal on it (file dialogs, links, notifications) */
-	if (!home_nobind && !access("/usr/bin/dbus-daemon", X_OK)) {
-		/* (2026-11-17, the owner's Vivobook: Discord showed no window) with the session's settings: what the bus starts on demand
-		   gets the bus's own environment, and su gave it none, so Flatpak's portal ran with no XDG_RUNTIME_DIR, looked for the
-		   running apps in the wrong folder and refused every app's request to start its own processes ("Could not find
-		   requesting pid": Discord's, Electron's through zypak), which then waited for ever */
-		char ex[700]; size_t k = 0; ex[0] = 0;
-		for (const char *p = e.b; p && *p && k + 2 < sizeof ex; p++) ex[k++] = *p == '\n' ? ' ' : *p;
-		ex[k] = 0;
-		char c[1400]; snprintf(c, sizeof c, "su -s /bin/sh %s -c 'export %s; exec dbus-daemon --session --fork --nopidfile --address=unix:path=%s/bus' >/dev/null 2>&1", nm, ex, rd);
-		if (!run(c)) sadd(&e, "DBUS_SESSION_BUS_ADDRESS=unix:path=%s/bus\n", rd);
-	}
 	char t[300]; snprintf(t, sizeof t, "%s.tmp", AU_ENV); int f = open(t, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	if (f >= 0) { if (write(f, e.b, e.n) < 0) {} close(f); rename(t, AU_ENV); }
-	int bus = strstr(e.b, "DBUS_SESSION_BUS_ADDRESS") != NULL; free(e.b);
+	free(e.b);
 	au_xaccess(nm, 1);   /* (its programs may use the display: the Linux apps' windows) */
 	au_cursor_theme(id);   /* (1.6.4 Part 24: its cursor theme, for its programs and for the desktop) */
-	if (!home_nobind && bus && !access("/usr/bin/rudolf-portal", X_OK)) {
+	/* (1.6.4 Part 11, item 5: its D-Bus, portal and keyring through rudolf-launchd, outside every filter of Rudolf OS's: in
+	   drives-home, which has no launcher and runs inside the drives helper's filter, rudolfd starts them once the unlock
+	   has answered, root_home_unlock and root_home_bind) */
+	if (!root_home_here) au_session_progs(id);
+	return 0;
+}
+/* 1.6.4 (Part 11, item 5): the account's session's own programs: its D-Bus, the desktop portal on it, its keyring. Started by
+   rudolfd through rudolf-launchd, so that they and what they start (the Flatpak portal, the apps it starts for Steam, Discord
+   and the rest) carry no filter of Rudolf OS's: Steam's Flatpak very likely starts its games and its web helper through the
+   portal this bus starts. Only for the account signed in now (the session's file has its home) and only once a session: the
+   file has the bus's address once it is started (a sign-in again with the session kept, au_keep, finds it there). */
+static void au_session_progs(const char *id)
+{
+	unsigned uid = au_uid(id); if (!uid || home_nobind) return;
+	char nm[32], h[300], rd[300]; au_name(uid, nm, sizeof nm); snprintf(h, sizeof h, "%s/%s", au_homes, nm); snprintf(rd, sizeof rd, "%s/%u", au_runuser, uid);
+	char *ev = slurp(AU_ENV, NULL); if (!ev) return;
+	char want[340]; snprintf(want, sizeof want, "\nHOME=%s\n", h);
+	int mine = strstr(ev, want) != NULL, bus = strstr(ev, "\nDBUS_SESSION_BUS_ADDRESS=") != NULL;
+	if (!mine || bus) { free(ev); return; }
+	/* its own session D-Bus, and the desktop portal on it (file dialogs, links, notifications) */
+	if (!access(AU_DBUS, X_OK)) {
+		/* (2026-11-17, the owner's Vivobook: Discord showed no window) with the session's settings: what the bus starts on demand
+		   gets the bus's own environment, so it is started with the session's file (Flatpak's portal ran with no
+		   XDG_RUNTIME_DIR, looked for the running apps in the wrong folder and refused every app's request to start its own
+		   processes: "Could not find requesting pid", Discord's, Electron's through zypak, which then waited for ever) */
+		char ad[340]; snprintf(ad, sizeof ad, "--address=unix:path=%s/bus", rd);
+		const char *av[] = { AU_DBUS, "--session", "--fork", "--nopidfile", ad, NULL };
+		if (!ld_run(uid, "session-bus", av, AU_ENV, NULL, 30000, 0)) {
+			str n = {0}; sadd(&n, "%sDBUS_SESSION_BUS_ADDRESS=unix:path=%s/bus\n", ev, rd);
+			char t[300]; snprintf(t, sizeof t, "%s.tmp", AU_ENV); int f = open(t, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+			if (f >= 0) { bus = write(f, n.b, n.n) == (ssize_t)n.n; close(f); if (!bus || rename(t, AU_ENV)) { unlink(t); bus = 0; } }
+			free(n.b);
+		}
+	}
+	free(ev);
+	if (!bus) return;
+	if (!access(AU_PORTAL_PROG, X_OK)) {
 		/* 1.6.0: its portal leaves its questions for the desktop beside the desktop user's: the folders take every user's
 		   files (sticky and not listable; each request is its owner's only, 0600; rudolfd answers each to the user whose
 		   portal asked). They were the desktop user's alone, so the account's requests were lost: Debian's xdg-open
 		   (Claude's "Continue with Google"), its Flatpak apps' links and file dialogs did nothing. */
 		mkdir(RUN "/portal", 0755); mkdir(RUN "/portal/req", 01733); mkdir(RUN "/portal/resp", 01733);
 		if (chmod(RUN "/portal/req", 01733) || chmod(RUN "/portal/resp", 01733)) health_add("account", "the portal's folders could not be opened to the account's programs (%s)", strerror(errno));
-		char c[600]; snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec setsid /usr/bin/rudolf-portal' </dev/null >>" RUN "/portal-%u.log 2>&1 &", nm, uid);
-		run(c);
+		char lg[200]; snprintf(lg, sizeof lg, RUN "/portal-%u.log", uid);
+		const char *av[] = { AU_PORTAL_PROG, NULL };
+		ld_run(uid, "portal", av, AU_ENV, lg, 0, 0);
 	}
-	/* 1.6.0 (Part 14): the keyring for its Linux apps (the Secret Service), as its user, in its own folder */
-	if (kr && bus) {
-		char c[600]; snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec setsid " AU_KEYRING " start' </dev/null >>" RUN "/keyring-%u.log 2>&1 &", nm, uid);
-		run(c);
+	/* 1.6.0 (Part 14): the keyring for its Linux apps (the Secret Service), as its user, in its own folder (the desktop is
+	   named GNOME's too then: au_session_start's kr) */
+	if (!access(AU_KEYRING_DAEMON, X_OK) && !access(AU_KEYRING, X_OK)) {
+		char lg[200]; snprintf(lg, sizeof lg, RUN "/keyring-%u.log", uid);
+		const char *av[] = { AU_KEYRING, "start", NULL };
+		ld_run(uid, "keyring", av, AU_ENV, lg, 0, 0);
 	}
-	return 0;
+}
+/* (1.6.4 Part 11, item 5) rudolfd's side of what drives-home does to a session (rudolfd-roothome.inc): the account signed in
+   before (into was, "" for none); Steam asked to quit through the launcher before a sign-out (drives-home's own ask then finds
+   it gone); and, once drives-home has ended that session (another sign-in, or the lock), what rudolf-launchd started for the
+   account ended too, their sessions: drives-home ended the account's programs by uid already (au_session_stop) */
+static void au_session_was(char *was, size_t n)
+{
+	char *cur = slurp(HOME_SESSION, NULL); if (cur) trim(cur);
+	snprintf(was, n, "%s", cur && home_acct_ok(cur) ? cur : ""); free(cur);
+}
+static void au_session_quit(const char *was)
+{
+	unsigned uid = *was ? au_uid(was) : 0; if (uid && !home_nobind) au_steam_quit(uid);
+}
+static void au_session_gone(const char *was)
+{
+	if (!*was) return;
+	char now[80]; au_session_was(now, sizeof now); if (!strcmp(now, was)) return;
+	unsigned uid = au_uid(was); if (uid) ld_end_account(uid, SIGTERM);
 }
 /* who runs a Linux app now: the signed-in account's user and its session's environment, else the desktop's */
 static void au_app_user(char *user, size_t un, char *env, size_t en)
@@ -471,15 +528,22 @@ static int au_keyring_id_ok(const char *id)
 	for (const char *c = id; *c; c++) if (!isalnum((unsigned char)*c) && !strchr("_./:-", *c)) return 0;
 	return !strncmp(id, "app:", 4) || !strncmp(id, "/org/freedesktop/secrets/collection/", 36);
 }
+/* (1.6.4 Part 11, item 5) rudolf-portal --keyring-list, or --keyring-forget ID (checked: au_keyring_id_ok), as the account's
+   user AU (acctUID, au_app_user's) in its session (AE): through rudolf-launchd, no shell (the id was the shell's $0). Its
+   output (the forget's errors with it, the list's not), as the command line's was. Also the accounts helper's (rudolf-accounts.c) */
+static char *au_keyring_run(const char *au, const char *ae, const char *forget)
+{
+	unsigned long u = 0; if (strncmp(au, "acct", 4) || !rl_digits(au + 4, &u) || u < AU_FIRST || u > AU_LAST) return strdup("");
+	const char *ls[] = { AU_PORTAL, "--keyring-list", NULL }, *fg[] = { AU_PORTAL, "--keyring-forget", forget, NULL };
+	return ld_run_out((unsigned)u, forget ? "keyring-forget" : "keyring-list", forget ? fg : ls, ae, forget != NULL, 60000, NULL);
+}
 static void api_keyring(struct req *r, const char *what, int post)
 {
 	char au[32], ae[160]; au_app_user(au, sizeof au, ae, sizeof ae);
 	if (!strcmp(au, "rudolf")) { if (post) reply_err(r->fd, 409, "no account is signed in"); else { str s = {0}; sadd(&s, "{\"ok\":true,\"signedIn\":false,\"keyring\":false,\"items\":[]}"); reply_json(r->fd, &s); } return; }
-	char c[700];
 	if (!post && !strcmp(what, "list")) {
-		snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . %s; set +a; exec " AU_PORTAL " --keyring-list' 2>/dev/null", au, ae);
 		const char *ka[] = { "accounts", "keyring-list", NULL };
-		char *o = root_have("accounts") ? root_out(ka, 0) : run_out(c); trim(o);   /* (1.6.1 Part 11: the accounts helper, as the account's user) */
+		char *o = root_have("accounts") ? root_out(ka, 0) : au_keyring_run(au, ae, NULL); trim(o);   /* (1.6.1 Part 11: the accounts helper, as the account's user) */
 		static const char OK[] = "{\"ok\":true,";
 		if (strncmp(o, OK, sizeof OK - 1) || o[strlen(o) - 1] != '}') { free(o); reply_err(r->fd, 500, "the keyring could not be read"); return; }
 		str s = {0}; sadd(&s, "{\"ok\":true,\"signedIn\":true,%s", o + sizeof OK - 1); free(o); reply_json(r->fd, &s); return;
@@ -487,9 +551,8 @@ static void api_keyring(struct req *r, const char *what, int post)
 	if (post && !strcmp(what, "forget")) {
 		const char *id = qparam(r->query, "id");
 		if (!au_keyring_id_ok(id)) { reply_err(r->fd, 400, "id: one of the list's"); return; }
-		snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . %s; set +a; exec " AU_PORTAL " --keyring-forget \"$0\"' '%s' 2>&1", au, ae, id);
 		const char *ka[] = { "accounts", "keyring-forget", id, NULL };
-		char *o = root_have("accounts") ? root_out(ka, 0) : run_out(c); trim(o); int ok = !strncmp(o, "{\"ok\":true", 10);   /* (1.6.1 Part 11) */
+		char *o = root_have("accounts") ? root_out(ka, 0) : au_keyring_run(au, ae, id); trim(o); int ok = !strncmp(o, "{\"ok\":true", 10);   /* (1.6.1 Part 11) */
 		if (!ok) { reply_err(r->fd, 500, *o ? o : "it could not be removed"); free(o); return; }
 		free(o); health_add("account", "a saved password for apps was removed (Settings › Privacy)"); reply_ok(r->fd, "removed"); return;
 	}

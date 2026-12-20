@@ -5,6 +5,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **The account's session programs start outside rudolfd's filters (Part 11, item 5, second step, first part).** The
+  account's own D-Bus, the desktop portal and the keyring, which drives-home started inside the drives helper's system-call
+  filter, are now started by rudolfd through rudolf-launchd once the sign-in has answered, so they and what the bus starts
+  on demand (Flatpak's portal, which starts Steam's games and web helper and Electron apps' processes) carry no filter of
+  Rudolf OS's. Steam's quit at sign-out, the cursor theme, Flatpak's cursor setting and Settings › Privacy's saved
+  passwords for apps run as the account's user without a shell (each `su ... -c '...'` line became a program and its
+  environment). rudolf-launchd keeps only the capabilities it uses, and rudolfd's children that become another user close
+  their way to it and to rudolf-rootd first. The filters' lists are unchanged; confinement stays in "log". Host test
+  `launchd164_t.sh` (42 checks).
 - **File Explorer has one sidebar, in the order other file managers keep (all three desktops).** Home, Favourites, This
   computer, Drives, Phones, Network, Cloud and Trash, always in that order: the Trash is a section of its own at the end
   (every drive's Trash), a DVD or CD drive is under Drives (it came after Network before), and a section with nothing in it is

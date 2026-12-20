@@ -95,12 +95,50 @@ ok "...a signal by its pidfd ends it, and its status says so (143)" "$(echo "$o"
 o=$(rd signout 51001 51002 $K)
 ok "...signing an account out ends its programs (2, each 143) and no other account's" "$(echo "$o" | grep -qx 'ended 2' && echo "$o" | grep -qx 'statuses 143 143' && echo "$o" | grep -qx 'other still running: yes' && echo 1)" "$o"
 ok "...and the launcher has ended with rudolfd and its programs" "$([ -z "$(leftover)" ] && echo 1)" "$(leftover)"
+o=$(rd caps 51001 $K); BND=$(sed -n 's/^CapBnd:[[:space:]]*//p' /proc/self/status)
+ok "5b. (the review of #1366) the launcher, still root, keeps only CAP_SETUID, CAP_SETGID and CAP_KILL, and CAP_SYS_PTRACE permitted for its check of a request's sender; no inheritable or ambient ones; the bounding set left whole (a set-user-ID program the account runs gets what it gets on any Linux)" "$(echo "$o" | grep -qx 'launcher CapEff=00000000000000e0' && echo "$o" | grep -qx 'launcher CapPrm=00000000000800e0' && echo "$o" | grep -qx 'launcher CapInh=0000000000000000' && echo "$o" | grep -qx 'launcher CapAmb=0000000000000000' && echo "$o" | grep -qx "launcher CapBnd=$BND" && echo "$o" | grep -q '^launcher Uid=0 0 0 0' && echo 1)" "$o"
 
 # ---- 6. without the launcher
 o=$(LD=$T/nothing-here rd run 51001 $K status)
 ok "6. without rudolf-launchd rudolfd starts the program itself, as the account's user, with its filters (Seccomp 2), and says so in the health log" "$(echo "$o" | grep -qx 'launcher=no' && echo "$o" | grep -qx 'uid=51001,51001 gid=51001,51001' && echo "$o" | grep -qx 'Seccomp=2' && echo "$o" | grep -q '^health security: rudolf-launchd is not running' && echo "$o" | grep -qx 'status 0' && echo 1)" "$o"
 o=$(LD=$T/nothing-here rd raw 0 $K)
 ok "...with the same refusals (uid 0)" "$(echo "$o" | grep -q '^refused: uid 0' && echo 1)" "$o"
+
+# ---- 8. step 2: rudolfd's own command lines through the launcher (rudolfd-launchrun.inc's ld_run and ld_run_out, rudolfd-users.inc's
+# au_session_progs), in launchrun: rudolfd.c itself (main renamed), started by rudolf-rootd with layer 1 "on", in a mount namespace of
+# its own with /run a fresh tmpfs (the session's file is /run/rudolf/acct-session.env); the session's programs are stand-ins
+mkdir -p $T/out; chmod 1777 $T/out
+SL=$T/out/s.log
+printf '#!/bin/sh\n{ echo "bus $(id -u) $(sed -n "s/^Seccomp:[[:space:]]*//p" /proc/self/status) $(cat /proc/$PPID/comm) $*"; echo "busenv XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR HOME=$HOME USER=$USER"; } >> %s\nexit 0\n' $SL > $T/fbus
+printf '#!/bin/sh\necho "$1 $(id -u) $(sed -n "s/^Seccomp:[[:space:]]*//p" /proc/self/status) $(cat /proc/$PPID/comm) $2 ${DBUS_SESSION_BUS_ADDRESS:+bus}" >> %s\nexec sleep 300\n' $SL > $T/fsess
+printf '#!/bin/sh\nexec %s/fsess keyring "$@"\n' $T > $T/fkr; printf '#!/bin/sh\nexec %s/fsess portal "$@"\n' $T > $T/fportal
+chmod 755 $T/fbus $T/fsess $T/fkr $T/fportal
+gcc -O1 -w -DRR_TEST -I$SYS -DAU_DBUS="\"$T/fbus\"" -DAU_KEYRING="\"$T/fkr\"" -DAU_KEYRING_DAEMON="\"$T/fkr\"" -DAU_PORTAL_PROG="\"$T/fportal\"" -o $T/launchrun $HERE/fixtures/launchrun.c -lz 2> $T/b2.err
+ok "8. rudolfd built with its command lines through the launcher (launchrun: rudolfd.c, main renamed)" "$([ $? = 0 ] && echo 1)" "$(cat $T/b2.err)"
+printf 'uTestAa01 51001 moved\n' > $T/map; mkdir -p $T/homes $T/ru/51001
+printf 'DISPLAY=:0\nHOME=%s/homes/acct51001\nUSER=acct51001\nLOGNAME=acct51001\nXDG_RUNTIME_DIR=%s/ru/51001\nXDG_CURRENT_DESKTOP=Rudolf:GNOME\nPULSE_SERVER=unix:/run/rudolf/pulse/native\n' $T $T > $T/senv
+printf '#!/bin/sh\nmount -t tmpfs none /run && mkdir -p /run/rudolf || exit 1\n[ "$SENV" ] && cp "$SENV" /run/rudolf/acct-session.env\nexec "$@"\n' > $T/inns; chmod 755 $T/inns
+rs() { : > $T/health.log; : > $SL; chmod 666 $SL; env RR_TEST_LAUNCHD=${LD:-$T/rudolf-launchd} RR_TEST_PASSWD=$T/passwd RR_TEST_GROUP=$T/group LP_CONFINE=on SENV=$SENV timeout -k 5 60 unshare -m $T/inns $T/rudolf-rootd $T/launchrun "$@" 2>&1; }
+printf 'HOME=/hh\nXFOO=a b'"'"'c$x `id`\nLD_PRELOAD=/x.so\nbad line\nUSER=root\n' > $T/envf; chmod 644 $T/envf; : > $T/out/run.log; chmod 666 $T/out/run.log
+o=$(rs run 51001 $T/envf $T/out/run.log 5000 $K env HOME XFOO LD_PRELOAD USER PATH RUDOLF_LAUNCHD_FD); l=$(cat $T/out/run.log)
+ok "8a. ld_run (su ACCOUNT -c 'set -a; . FILE; set +a; exec ...' >>LOG without a shell): the program's exit status, its output appended to the log; the file's values as written (never expanded), its HOME; USER the account's; the loader's LD_* and rudolfd's descriptors not handed on; rudolfd's PATH" "$(echo "$o" | grep -qx 'rudolfd seccomp=2' && echo "$o" | grep -qx 'status 0' && echo "$l" | grep -qx 'HOME=/hh' && echo "$l" | grep -qxF 'XFOO=a b'"'"'c$x `id`' && echo "$l" | grep -qx 'LD_PRELOAD=-' && echo "$l" | grep -qx 'USER=acct51001' && echo "$l" | grep -qx 'RUDOLF_LAUNCHD_FD=-' && echo "$l" | grep -q '^PATH=/' && echo 1)" "$o | $l"
+o=$(rs run 51001 - - 5000 $K exit 7); o2=$(rs run 51001 - - 600 $K hold); o3=$(rs run 0 - - 5000 $K exit 0)
+ok "...an exit status as the shell's (7); past its time ended, TERM then KILL, as timeout did (124); uid 0 not started (-1)" "$(echo "$o" | grep -qx 'status 7' && echo "$o2" | grep -qx 'status 124' && echo "$o3" | grep -qx 'status -1' && echo 1)" "$o | $o2 | $o3"
+o=$(rs out 51001 - 0 5000 $K say OUT ERR); o2=$(rs out 51001 - 1 5000 $K say OUT ERR)
+ok "8b. ld_run_out (popen of su's command line): its output read back, its errors only when asked (2>&1)" "$(echo "$o" | grep -qx 'out\[OUT' && ! echo "$o" | grep -q ERR && echo "$o2" | grep -qx 'out\[OUT' && echo "$o2" | grep -qx 'ERR' && echo "$o2" | grep -qx 'status 0' && echo 1)" "$o | $o2"
+o=$(SENV=$T/senv rs session uTestAa01 $T/map $T/homes $T/ru); s8=$(cat $SL)
+ok "8c. the account's session's D-Bus started through the launcher with the session's file (its XDG_RUNTIME_DIR, HOME, USER), as the account's user, Seccomp 0 while rudolfd's is 2; its address added to the file once (not started twice)" "$(echo "$o" | grep -qx 'rudolfd seccomp=2' && echo "$s8" | grep -qx "bus 51001 0 rudolf-launchd --session --fork --nopidfile --address=unix:path=$T/ru/51001/bus" && [ "$(grep -c '^bus ' $SL)" = 1 ] && echo "$s8" | grep -qx "busenv XDG_RUNTIME_DIR=$T/ru/51001 HOME=$T/homes/acct51001 USER=acct51001" && [ "$(echo "$o" | grep -c "DBUS_SESSION_BUS_ADDRESS=unix:path=$T/ru/51001/bus")" = 1 ] && echo 1)" "$o | $s8"
+ok "...its portal and keyring too, with the bus (Seccomp 0, the launcher's children); at sign-out the launcher ends them (2)" "$(echo "$s8" | grep -qx 'portal 51001 0 rudolf-launchd  bus' && echo "$s8" | grep -qx 'keyring 51001 0 rudolf-launchd start bus' && echo "$o" | grep -qx 'ended 2' && [ -z "$(leftover)" ] && echo 1)" "$o | $s8 | $(leftover)"
+o=$(SENV=$T/senv LD=$T/nothing-here rs session uTestAa01 $T/map $T/homes $T/ru); s8=$(cat $SL); pkill -u 51001 -f "^sleep 300" 2>/dev/null
+ok "...without the launcher rudolfd starts them itself, as before (with its filters: Seccomp 2)" "$(echo "$s8" | grep -qx "bus 51001 2 launchrun --session --fork --nopidfile --address=unix:path=$T/ru/51001/bus" && echo "$s8" | grep -qx 'keyring 51001 2 launchrun start bus' && echo 1)" "$o | $s8"
+printf 'DISPLAY=:0\nHOME=/elsewhere\n' > $T/senv2; o=$(SENV=$T/senv2 rs session uTestAa01 $T/map $T/homes $T/ru)
+ok "...nothing for an account that is not the one signed in (the session's file is another's)" "$([ ! -s $SL ] && ! echo "$o" | grep -q DBUS && echo 1)" "$o | $(cat $SL)"
+o=$(grep -c 'su -s /bin/sh' $SYS/rudolfd-users.inc $SYS/rudolf-accounts.c | sed 's/.*://' | tr '\n' ' ')
+ok "8d. rudolfd-users.inc's and the accounts helper's su command lines are all gone (step 2's first part)" "$([ "$o" = '0 0 ' ] && echo 1)" "$o"
+o=$(sed -n '/^static int au_session_start/,/^}/p' $SYS/rudolfd-users.inc)
+ok "...and drives-home (the drives helper's filter) starts none of the session's programs: rudolfd does, through the launcher, once the unlock has answered" "$(echo "$o" | grep -q 'if (!root_home_here) au_session_progs(id);' && ! echo "$o" | grep -q 'AU_DBUS\|{ AU_KEYRING\|AU_PORTAL_PROG' && grep -q 'if (!st) au_session_progs(acct);' $SYS/rudolfd-roothome.inc && grep -q 'if (!st) { au_session_progs(acct); return 0; }' $SYS/rudolfd-roothome.inc && echo 1)" ""
+o=$(for f in $SYS/rudolfd.c $SYS/rudolfd-*.inc; do grep -n 'setuid(\|setresuid(' $f | grep -v 'getuid\|!setresuid(0\|!setuid(0' | while IFS=: read n rest; do sed -n "$((n-12)),$((n))p" $f | grep -q 'ld_privfds_close();' || echo "$(basename $f):$n"; done; done)
+ok "8e. (the review of #1366) every child of rudolfd's that becomes another user closes its descriptors to the launcher and to rudolf-rootd first" "$([ -z "$o" ] && echo 1)" "$o"
 
 # ---- 7. where it is wired
 o=$(grep -A3 '^	root_init();' $SYS/rudolfd.c)

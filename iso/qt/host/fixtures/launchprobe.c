@@ -10,6 +10,7 @@
  *   launchprobe signal UID KID               a KID that holds, sent SIGTERM by its pidfd: its status (143)
  *   launchprobe signout UID OTHER KID        two KIDs for UID, one for OTHER; UID's ended (as at sign-out): how many, their
  *                                            statuses, and whether OTHER's still runs
+ *   launchprobe caps UID KID                 a KID that holds: its parent's (the launcher's) capabilities, then ended
  *   launchprobe foreign COPY UID KID         a copy of this program at COPY (another file) asks with this one's descriptor
  * Every line on stdout. */
 #define _GNU_SOURCE
@@ -121,6 +122,18 @@ int main(int argc, char **argv)
 		printf("statuses %d %d\n", ld_wait(&a, 20000), ld_wait(&b, 20000));
 		printf("other still running: %s\n", ld_wait(&x, 300) == -1 ? "yes" : "no");
 		ld_kill(&x, SIGKILL); ld_wait(&x, 20000); ld_done(&a); ld_done(&b); ld_done(&x); return 0;
+	}
+	if (!strcmp(c, "caps") && argc >= 4) {   /* (track L's review of #1366: the launcher's own capabilities cut) */
+		const char *ha[] = { argv[3], "hold", NULL }; ld_proc h; int pp[2]; if (pipe2(pp, O_CLOEXEC)) return 1;
+		if (go((unsigned)atoi(argv[2]), ha, NULL, pp[1], &h)) return 0;
+		close(pp[1]); char b[64]; struct pollfd pf = { pp[0], POLLIN, 0 }; if (poll(&pf, 1, 10000) > 0 && read(pp[0], b, sizeof b) > 0) {}
+		char p[64], l[300]; int par = 0; snprintf(p, sizeof p, "/proc/%d/status", (int)h.pid);
+		FILE *f = fopen(p, "r"); while (f && fgets(l, sizeof l, f)) if (!strncmp(l, "PPid:", 5)) par = atoi(l + 5);
+		if (f) fclose(f);
+		snprintf(p, sizeof p, "/proc/%d/status", par); f = fopen(p, "r");
+		while (f && fgets(l, sizeof l, f)) if (!strncmp(l, "Cap", 3) || !strncmp(l, "Uid:", 4)) { char *v = strchr(l, ':'); *v++ = 0; while (*v == ' ' || *v == '\t') v++; v[strcspn(v, "\n")] = 0; for (char *t = v; *t; t++) if (*t == '\t') *t = ' '; printf("launcher %s=%s\n", l, v); }
+		if (f) fclose(f);
+		ld_kill(&h, SIGKILL); ld_wait(&h, 20000); ld_done(&h); return 0;
 	}
 	if (!strcmp(c, "foreign") && argc >= 5) {
 		if (ld_fd < 0) { printf("no launcher\n"); return 0; }

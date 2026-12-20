@@ -201,6 +201,7 @@ static char *run_out(const char *cmd)
 #include "rudolf-secrets.h"   /* 1.6.1 (plan-1.6.1 Part 26): the secret detector of Blitzen's guards (rudolfd-guard.inc) */
 #include "rudolfd-root.inc"   /* 1.6.1 (plan Part 11): what needs root, through the root helpers */
 #include "rudolfd-launchd.inc"   /* 1.6.4 (plan Part 11, item 5): the accounts' programs through rudolf-launchd, outside rudolfd's filters */
+#include "rudolfd-launchrun.inc"   /* 1.6.4 (plan Part 11, item 5, step 2): rudolfd's command lines as an account through it */
 #include "rudolfd-boottime.inc"  /* 1.6.1: the time before the kernel (firmware, boot loader) (plan-1.6.1 Part 12) */
 /* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3d): the desktop page's strict policy, ENFORCED (Content-Security-Policy; its reports
    still go to csp/report): scripts only from this address (and blob: workers, and WebAssembly for Luau) and the page's own
@@ -1221,6 +1222,7 @@ static void ext_drop(int keep)
 	for (int fd = 3; fd < 1024; fd++) if (fd != keep) close(fd);
 	struct passwd *nw = getpwnam("nobody");
 	uid_t u = nw ? nw->pw_uid : 65534; gid_t g = nw ? nw->pw_gid : 65534;
+	ld_privfds_close();   /* (1.6.4 Part 11, item 5: the child cannot ask rudolf-launchd or rudolf-rootd) */
 	if (setgroups(0, NULL) || setgid(g) || setuid(u)) _exit(126);   /* cannot drop: serve nothing at all */
 }
 static void reap(void) { pid_t p; while ((p = waitpid(-1, NULL, WNOHANG)) > 0) ext_kids_gone(p); }
@@ -2054,6 +2056,7 @@ static int torwin_start(void)
 		pid_t g = fork();
 		if (g == 0) {
 			FILE *cg = fopen("/sys/fs/cgroup/desktop/cgroup.procs", "w"); if (cg) { fprintf(cg, "%d\n", (int)getpid()); fclose(cg); }   /* (the desktop's memory group: 15.1) */
+			ld_privfds_close();   /* (1.6.4 Part 11, item 5: the child cannot ask rudolf-launchd or rudolf-rootd) */
 			if (initgroups(pw->pw_name, pw->pw_gid) || setgid(pw->pw_gid) || setuid(pw->pw_uid)) _exit(126);
 			clearenv(); setenv("HOME", pw->pw_dir, 1); setenv("USER", pw->pw_name, 1); setenv("PATH", "/usr/bin:/bin", 1); setenv("FONTCONFIG_FILE", "/etc/fonts/fonts.conf", 1);
 			setenv("GOOGLE_API_KEY", "no", 1); setenv("GOOGLE_DEFAULT_CLIENT_ID", "no", 1); setenv("GOOGLE_DEFAULT_CLIENT_SECRET", "no", 1);
@@ -2929,6 +2932,7 @@ static void api_pkg_exec(struct req *r)
 	if (!pid) {
 		setsid(); dup2(in[0], 0); dup2(out[1], 1); dup2(er[1], 2);
 		for (int fd = 3; fd < 256; fd++) close(fd);
+		ld_privfds_close();   /* (1.6.4 Part 11, item 5: the child cannot ask rudolf-launchd or rudolf-rootd) */
 		if (setgroups(0, NULL) || setgid(xg) || setuid(xu)) _exit(126);
 		if (chdir(ah)) { if (chdir("/tmp")) {} }
 		clearenv(); setenv("HOME", ah, 1); setenv("USER", au, 1); setenv("LANG", "C.UTF-8", 1); setenv("PATH", "/usr/bin:/bin", 1);

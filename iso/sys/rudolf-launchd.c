@@ -35,6 +35,8 @@
 #include <sys/signalfd.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <sys/prctl.h>
+#include <linux/capability.h>
 #ifndef SYS_pidfd_open
 #define SYS_pidfd_open 434
 #endif
@@ -44,6 +46,24 @@ static struct { pid_t pid; unsigned uid; int ch; } kid[RL_MAXKIDS];
 static int nkid;
 static char prog_exe[PATH_MAX];
 
+/* 1.6.4 (track L's review of #1366, 2026-12-19): its own capabilities only what it does: CAP_SETUID and CAP_SETGID (the
+   child's switch to the account's user), CAP_KILL (sign-out: an account's sessions, set-user-ID programs in them too),
+   and CAP_SYS_PTRACE, permitted but effective only while it reads a request's peer's /proc/PID/exe (the kernel lets a
+   process with fewer capabilities than rudolfd read that only with it). Nothing else of root's: no CAP_DAC_OVERRIDE, no
+   CAP_SYS_ADMIN, no CAP_NET_*. The bounding set is left as it is, so that the accounts' programs are what they are on any
+   Linux: a set-user-ID program they run (fusermount3 for Flatpak's documents, bwrap where it is one) gets what it
+   always got. The child's change of user (rl_become) clears every capability it had: none reach the program. */
+static const int KEEP[] = { CAP_SETUID, CAP_SETGID, CAP_KILL, CAP_SYS_PTRACE };
+static int caps_set(int ptrace_on)
+{
+	struct __user_cap_header_struct h = { _LINUX_CAPABILITY_VERSION_3, 0 };
+	struct __user_cap_data_struct d[2]; memset(d, 0, sizeof d);
+	for (size_t i = 0; i < sizeof KEEP / sizeof *KEEP; i++) {
+		int c = KEEP[i]; d[c / 32].permitted |= 1u << (c % 32);
+		if (c != CAP_SYS_PTRACE || ptrace_on) d[c / 32].effective |= 1u << (c % 32);
+	}
+	return syscall(SYS_capset, &h, d) ? -1 : 0;
+}
 static void close_except(int lo, int keep)
 {
 	DIR *d = opendir("/proc/self/fd"); struct dirent *e; int me = d ? dirfd(d) : -1;
@@ -72,7 +92,11 @@ static int peer_ok(int ch, char *why, size_t wn)
 	unsigned want = (unsigned)atoi(rr_env("RR_TEST_UID", "1000"));
 	if (uc.uid != 0 && uc.uid != want) { snprintf(why, wn, "a request from uid %u", (unsigned)uc.uid); return 0; }
 	char p[64], e[PATH_MAX]; snprintf(p, sizeof p, "/proc/%d/exe", (int)uc.pid);
-	ssize_t k = readlink(p, e, sizeof e - 1); if (k < 0) { snprintf(why, wn, "a request from a process that is gone (%d)", (int)uc.pid); return 0; }
+	if (caps_set(1)) { snprintf(why, wn, "its capabilities could not be set (%s)", strerror(errno)); return 0; }
+	ssize_t k = readlink(p, e, sizeof e - 1); int ke = errno;
+	if (caps_set(0)) { rr_health("security", "rudolf-launchd could not drop CAP_SYS_PTRACE again: it ends"); _exit(2); }
+	errno = ke;
+	if (k < 0) { snprintf(why, wn, "a request from a process that is gone (%d)", (int)uc.pid); return 0; }
 	e[k] = 0;
 	if (strcmp(e, prog_exe)) { snprintf(why, wn, "a request from %.200s, not %.200s", e, prog_exe); return 0; }
 	return 1;
@@ -186,6 +210,9 @@ int main(int argc, char **argv)
 	if (fcntl(s, F_SETFD, FD_CLOEXEC)) { perror("rudolf-launchd: its socket"); return 2; }
 	if (geteuid() != 0) { fprintf(stderr, "rudolf-launchd: not root\n"); return 2; }
 	close_except(3, s);
+	/* (no ambient capabilities to hand on, and its own cut to KEEP's: refused to run without that) */
+	prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0);
+	if (caps_set(0)) { rr_health("security", "rudolf-launchd could not drop its capabilities (%s): not started", strerror(errno)); fprintf(stderr, "rudolf-launchd: capset: %s\n", strerror(errno)); return 2; }
 	signal(SIGPIPE, SIG_IGN);
 	/* (no filter of Rudolf OS's may be on this process, or every program it starts carries it: said, should one ever be) */
 	{ FILE *f = fopen("/proc/self/status", "re"); char l[200]; int sc = 0;

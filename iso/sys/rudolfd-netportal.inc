@@ -217,6 +217,7 @@ static void np_start(void)
 		close(p[0]);
 		for (int fd = 3; fd < 1024; fd++) if (fd != p[1]) close(fd);
 		struct passwd *nw = getpwnam("nobody"); uid_t u = nw ? nw->pw_uid : 65534; gid_t g = nw ? nw->pw_gid : 65534;
+		ld_privfds_close();   /* (1.6.4 Part 11, item 5: the child cannot ask rudolf-launchd or rudolf-rootd) */
 		if (geteuid() == 0 && (setgroups(0, NULL) || setgid(g) || setuid(u))) _exit(126);   /* (never as root) */
 		np_child(p[1]);
 	}
