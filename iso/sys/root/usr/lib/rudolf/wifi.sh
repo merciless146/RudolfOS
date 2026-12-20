@@ -38,6 +38,35 @@ CMD=$1; IF=$2
 case "$CMD" in country) [ -n "$3" ] || { CC=$2; IF=; } ;; esac
 [ -n "$IF" ] || IF=$(firstif)
 W() { wpa_cli -p $CTRL -i "$IF" "$@"; }
+# 1.6.4 (docs/plan-1.6.4.md Part 16, item 5; the owner's ThinkPad, 2026-12-20: it left its Wi-Fi three times in a minute
+# "by local choice", and nothing said what had asked): every action of Rudolf OS's that can take the Wi-Fi off its
+# network, join it again or start its service again is said in /run/rudolf/wifi.log with what asked for it (the person
+# through the desktop or Settings, start-up, the hotspot...), and kept in /run/rudolf/wifi-asked-IF, where wifi-event
+# names it when the Wi-Fi leaves its network. RUDOLF_WIFI_ASKER: what asked, when the caller says it (the hotspot, start-up).
+asker() {
+	[ -n "$RUDOLF_WIFI_ASKER" ] && { echo "$RUDOLF_WIFI_ASKER"; return; }
+	p=$PPID; c=
+	for i in 1 2 3 4 5 6; do
+		[ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null || break
+		n=$(cat /proc/$p/comm 2>/dev/null) || break; c="$c${c:+ < }$n"
+		case "$n" in rudolfd|rudolf-rootd|rudolf-init|hotspot|wifi-event) break;; esac
+		p=$(sed -n 's/^PPid:[[:space:]]*//p' /proc/$p/status 2>/dev/null)
+	done
+	case "$c" in *rudolfd*|*rudolf-rootd*) echo "the desktop or Settings (a request to rudolfd: $c)";; "") echo "start-up";; *) echo "$c";; esac
+}
+said() { A=$(asker); echo "$(date) wifi: $IF: $1 (asked by $A)" >> /run/rudolf/wifi.log
+	echo "$(date +%s) $1 (asked by $A)" > /run/rudolf/wifi-asked-$IF 2>/dev/null; }
+# 1.6.4 (the same): wpa_supplicant running for this adapter (its pid file, or a process of that name started for it).
+# A second one is never started beside it: two on one adapter take turns throwing each other off the network ("by
+# local choice"), and one that is busy for a moment (a driver call that takes seconds) is not one that has stopped.
+wpa_alive() {
+	p=$(cat /run/rudolf/wpa-$IF.pid 2>/dev/null)
+	[ -n "$p" ] && kill -0 "$p" 2>/dev/null && [ "$(cat /proc/$p/comm 2>/dev/null)" = wpa_supplicant ] && return 0
+	for d in /proc/[0-9]*; do
+		[ "$(cat $d/comm 2>/dev/null)" = wpa_supplicant ] || continue
+		tr '\0' '\n' < $d/cmdline 2>/dev/null | grep -qxF -- "$IF" && tr '\0' '\n' < $d/cmdline 2>/dev/null | grep -qxF -- "$CONF" && return 0
+	done; return 1
+}
 need() {
 	[ -x "${RUDOLF_TEST_PATH:-/usr/sbin}/wpa_supplicant" ] || { echo "Wi-Fi tools are not part of this build."; exit 2; }
 	[ -n "$IF" ] && [ -e "$NET/$IF/wireless" ] || { echo "No Wi-Fi adapter was found."; exit 3; }
@@ -58,15 +87,26 @@ start() {
 	# 1.5.6: and their PCIe link power saving (ASPM), a known cause of dropped connections on the RTL8821CE (the
 	# Vivobook's) and its relatives; /etc/modules/rtw88_pci sets it when the driver loads, this for one already loaded
 	[ -w /sys/module/rtw88_pci/parameters/disable_aspm ] && echo Y > /sys/module/rtw88_pci/parameters/disable_aspm 2>/dev/null
-	ip link set "$IF" up 2>/dev/null
+	# (1.6.4: said when the adapter was down: taking it up is a start of its own)
+	ip link show "$IF" 2>/dev/null | grep -q '<[^>]*UP' || { ip link set "$IF" up 2>/dev/null; said "the adapter was down: taken up"; }
 	if ! W ping 2>/dev/null | grep -q PONG; then
-		rm -f /run/rudolf/wifi-ignore-$IF /run/rudolf/wifi-bands-$IF   # a new wpa_supplicant: nothing left out, the bands set again
-		wpa_supplicant -B -s -i "$IF" -c "$CONF" -D nl80211 -P /run/rudolf/wpa-$IF.pid >/dev/null 2>&1
-		for i in 1 2 3 4 5 6 7 8 9 10; do W ping 2>/dev/null | grep -q PONG && break; sleep 0.3; done
+		if wpa_alive; then
+			# 1.6.4: running but not answering (busy): waited for, up to 8 s, never a second one started beside it
+			for i in $(seq 16); do sleep 0.5; W ping 2>/dev/null | grep -q PONG && break; done
+			W ping 2>/dev/null | grep -q PONG || { said "the Wi-Fi service (wpa_supplicant) is running but did not answer for 8 s: left as it is, not started again"; echo "The Wi-Fi service is busy and did not answer: try again in a moment."; exit 4; }
+		else
+			said "the Wi-Fi service (wpa_supplicant) was not running: started"
+			rm -f /run/rudolf/wifi-ignore-$IF /run/rudolf/wifi-bands-$IF   # a new wpa_supplicant: nothing left out, the bands set again
+			wpa_supplicant -B -s -i "$IF" -c "$CONF" -D nl80211 -P /run/rudolf/wpa-$IF.pid >/dev/null 2>&1
+			for i in 1 2 3 4 5 6 7 8 9 10; do W ping 2>/dev/null | grep -q PONG && break; sleep 0.3; done
+		fi
 	fi
-	# address by DHCP whenever a network is joined
-	[ -f /run/rudolf/wpa-ev-$IF.pid ] && kill -0 "$(cat /run/rudolf/wpa-ev-$IF.pid)" 2>/dev/null || \
+	# address by DHCP whenever a network is joined (1.6.4: its listener started again is said: it stops when wpa_supplicant
+	# does not answer its own check, so that is a sign the service was stuck for a while; on the ThinkPad it had)
+	if ! { [ -f /run/rudolf/wpa-ev-$IF.pid ] && kill -0 "$(cat /run/rudolf/wpa-ev-$IF.pid)" 2>/dev/null; }; then
+		[ -f /run/rudolf/wpa-ev-$IF.pid ] && echo "$(date) wifi: $IF: the Wi-Fi's event listener (wpa_cli) had stopped: started again" >> /run/rudolf/wifi.log
 		W -a /usr/lib/rudolf/wifi-event -B -P /run/rudolf/wpa-ev-$IF.pid >/dev/null 2>&1
+	fi
 	W ping 2>/dev/null | grep -q PONG || { echo "The Wi-Fi service did not start."; exit 4; }
 	apply_bands
 	bgscan_all
@@ -75,6 +115,7 @@ start() {
 	for o in $(wlans); do
 		[ "$o" = "$IF" ] && continue
 		wpa_cli -p $CTRL -i "$o" ping 2>/dev/null | grep -q PONG || continue
+		said "$o stopped (one Wi-Fi adapter at a time)"
 		wpa_cli -p $CTRL -i "$o" terminate >/dev/null 2>&1
 		/usr/lib/rudolf/wifi-event "$o" DISCONNECTED now >/dev/null 2>&1
 		ip link set "$o" down 2>/dev/null
@@ -133,7 +174,7 @@ boot)
 	for i in $(seq 40); do IF=$(firstif); [ -n "$IF" ] && break; sleep 0.5; done
 	# a chosen USB adapter can show up a few seconds after the built-in one
 	if [ -s "$SEL" ] && [ -z "$(saved_if)" ]; then for i in $(seq 20); do [ -n "$(saved_if)" ] && { IF=$(saved_if); break; }; sleep 0.5; done; fi
-	[ -n "$IF" ] && start >/dev/null 2>&1; exit 0 ;;
+	export RUDOLF_WIFI_ASKER=${RUDOLF_WIFI_ASKER:-start-up}; [ -n "$IF" ] && start >/dev/null 2>&1; exit 0 ;;
 status)
 	if [ ! -x "${RUDOLF_TEST_PATH:-/usr/sbin}/wpa_supplicant" ]; then echo "tools=no"; exit 0; fi
 	[ -n "$IF" ] && [ -e "$NET/$IF/wireless" ] || { echo "adapter="; exit 0; }
@@ -160,6 +201,7 @@ connect)
 	OLD=$(ids_for "$SSID")
 	if [ "$SEC" = saved ]; then
 		ID=$(echo $OLD | awk '{print $1}'); [ -n "$ID" ] || { echo "$SSID is not saved."; exit 1; }
+		said "join the saved network $ID (select_network: leaves the network in use if it is another)"
 		W select_network "$ID" >/dev/null
 		for i in $(seq 120); do sleep 0.5; [ "$(W status | sed -n 's/^wpa_state=//p')" = COMPLETED ] && break; done
 		W enable_network all >/dev/null
@@ -179,6 +221,7 @@ connect)
 	esac
 	case "$SEC" in hidden*) W set_network "$ID" scan_ssid 1 >/dev/null ;; esac
 	PSK=
+	said "join a new network as $ID (select_network: leaves the network in use)"
 	W select_network "$ID" >/dev/null
 	# up to 60 seconds: the first join after the Wi-Fi service starts scans every channel first, and WPA3 (SAE) is
 	# slow on small processors (1.2.5: 20 seconds was not always enough, and a join still under way was abandoned)
@@ -192,7 +235,7 @@ connect)
 		W list_networks | awk -F'\t' -v id="$ID" '$1==id' | grep -q TEMP-DISABLED && { WRONG=1; break; }
 	done
 	if [ -z "$OK" ]; then
-		W remove_network "$ID" >/dev/null; W enable_network all >/dev/null; W reassociate >/dev/null
+		said "the new network did not join: back to the saved ones (reassociate)"; W remove_network "$ID" >/dev/null; W enable_network all >/dev/null; W reassociate >/dev/null
 		if [ -n "$WRONG" ]; then echo "Could not join $SSID: the password is wrong."; else echo "Could not join $SSID (out of range, or the password is wrong)."; fi
 		exit 1
 	fi
@@ -205,20 +248,21 @@ connect)
 forget)
 	start
 	SSID=$(sed -n 1p "$3"); rm -f "$3"; N=0
-	for o in $(ids_for "$SSID"); do W remove_network "$o" >/dev/null; N=$((N+1)); done
+	for o in $(ids_for "$SSID"); do said "forget network $o (remove_network: leaves it if it is in use)"; W remove_network "$o" >/dev/null; N=$((N+1)); done
 	save_cfg
 	[ $N -gt 0 ] && echo "Forgot $SSID" || { echo "$SSID is not saved."; exit 1; } ;;
 adapter)
 	[ -n "$2" ] && [ -e "$NET/$2/wireless" ] || { echo "No such Wi-Fi adapter."; exit 1; }
 	M=$(mac_of "$IF"); [ -n "$M" ] || { echo "No such Wi-Fi adapter."; exit 1; }
 	umask 077; mkdir -p "$(dirname "$SEL")"; echo "$M" > "$SEL"
-	start; W enable_network all >/dev/null; W reconnect >/dev/null
+	start; said "this adapter chosen for Wi-Fi: reconnect"; W enable_network all >/dev/null; W reconnect >/dev/null
 	echo "Using $(name_of "$IF") for Wi-Fi" ;;
-disconnect) start; W disconnect >/dev/null; echo "Disconnected" ;;
-reconnect) start; W enable_network all >/dev/null; W reconnect >/dev/null; echo "Reconnecting" ;;
+disconnect) start; said "disconnect"; W disconnect >/dev/null; echo "Disconnected" ;;
+reconnect) start; said "reconnect (joins only when off the network)"; W enable_network all >/dev/null; W reconnect >/dev/null; echo "Reconnecting" ;;
 country)
 	start; CC=${CC:-$3}
 	case "$CC" in [A-Z][A-Z]|00) ;; *) echo "Use a two-letter country code."; exit 1;; esac
+	said "country set to $CC (the channels the adapter may use change)"
 	W set country "$CC" >/dev/null && save_cfg && echo "Country set to $CC" ;;
 # 1.5.9: the radios of the network in use (one router often has a 2.4 GHz and a 5 GHz radio, sometimes 6 GHz, under
 # one name), and turning one off or on for this computer. Off: kept in OFF (the network's name as wpa_supplicant shows
@@ -257,7 +301,7 @@ radio)
 	SI=/run/rudolf/wifi-ignore-$IF; { grep -v "^$NID " $SI 2>/dev/null; for b in $L; do echo "$NID $b"; done; } > $SI.n; mv $SI.n $SI
 	echo "$(date) wifi: network $NID: radio $B turned $4 by hand" >> /run/rudolf/wifi.log
 	# the radio in use turned off: move to another of the network's
-	[ "$4" = off ] && [ "$(echo "$CUR" | tr A-F a-f)" = "$(echo "$B" | tr A-F a-f)" ] && W reassociate >/dev/null
+	[ "$4" = off ] && [ "$(echo "$CUR" | tr A-F a-f)" = "$(echo "$B" | tr A-F a-f)" ] && { said "radio $B in use turned off: reassociate"; W reassociate >/dev/null; }
 	[ "$4" = off ] && echo "Radio $B turned off for this network" || echo "Radio $B turned on for this network" ;;
 bands)
 	start; printf 'adapter=%s\t%s\t%s\t%s\n' "$IF" "$(mac_of "$IF")" "$(bus_of "$IF")" "$(name_of "$IF")"
@@ -276,7 +320,7 @@ $BD"
 	rm -f /run/rudolf/wifi-bands-$IF; apply_bands; W bss_flush 0 >/dev/null
 	echo "$(date) wifi: this computer's $BD GHz radio turned $4 by an administrator" >> /run/rudolf/wifi.log
 	CF=$(W status | sed -n 's/^freq=//p')
-	if [ "$4" = off ] && [ -n "$CF" ] && [ "$(band_of "$CF")" = "$BD" ]; then W reassociate >/dev/null; echo "This computer's $BD GHz radio turned off; moving to a radio of the network on $(echo $LEFT | sed 's/ / or /g') GHz"
-	else W reconnect >/dev/null; echo "This computer's $BD GHz radio turned $4"; fi ;;
+	if [ "$4" = off ] && [ -n "$CF" ] && [ "$(band_of "$CF")" = "$BD" ]; then said "this computer's $BD GHz radio turned off while in use: reassociate"; W reassociate >/dev/null; echo "This computer's $BD GHz radio turned off; moving to a radio of the network on $(echo $LEFT | sed 's/ / or /g') GHz"
+	else said "this computer's $BD GHz radio turned $4: reconnect (joins only when off the network)"; W reconnect >/dev/null; echo "This computer's $BD GHz radio turned $4"; fi ;;
 *) echo "usage: wifi.sh boot|status|scan|connect|forget|disconnect|reconnect|country|adapter|radios|radio|bands|band"; exit 1 ;;
 esac

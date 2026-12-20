@@ -18,6 +18,10 @@
 #   gstreamer-1.0-va/libgstva.so                      hardware video decoding (1.6.3 Part 11): GStreamer's va plug-in, in a
 #                                                     folder of its own that the session adds only on Settings' "full",
 #                                                     and never in gstreamer-1.0/, where every WebKit would load it
+#   usr/lib/MA/libpci.so.3                         in a layer that carries a VA-API driver (addgpu.sh's): Chromium's GPU
+#                                                     process learns the card from it, and without it VA-API opens no render
+#                                                     node (1.6.4, docs/plan-1.6.4.md Part 21, item 12); libva.so.2 and
+#                                                     libva-drm.so.2 with it
 #   and no usr/bin/pipewire-pulse                     PulseAudio stays the sound server (the owner's choice, 2026-11-27)
 #   sh layercheck.sh BASE.SFS
 # Prints PASS with the sizes, or FAIL naming what is missing; exits 1 then, 2 when the image cannot be read.
@@ -46,6 +50,11 @@ if [ -n "$WK" ]; then
 	done
 	any '/usr/lib/[^/]+/gstreamer-1\.0-va/libgstva\.so' "gstreamer-1.0-va/libgstva.so (Native's hardware video decoding, docs/plan-1.6.3.md Part 11)"
 	grep -qE ' squashfs-root/usr/lib/[^/]+/gstreamer-1\.0/libgstva\.so$' "$L" && bad="$bad gstreamer-1.0/libgstva.so out of the plug-in folder (there every WebKit decodes on the card, whatever Settings say)"
+fi
+# (1.6.4 Part 21, item 12: asked of a layer that carries a VA-API driver, as every release's base layer does since 1.6.3 Part 11)
+if grep -qE ' squashfs-root/usr/lib/[^/]+/dri/[^/]+_drv_video\.so$' "$L"; then
+	any '/usr/lib/[^/]+/libpci\.so\.3' "libpci.so.3 (Chromium's GPU process names the card from it: without it no video is decoded on the card)"
+	any '/usr/lib/[^/]+/libva\.so\.2' "libva.so.2 (VA-API)"; any '/usr/lib/[^/]+/libva-drm\.so\.2' "libva-drm.so.2 (VA-API on a render node)"
 fi
 if grep -qE ' squashfs-root/usr/bin/pipewire-pulse$' "$L"; then bad="$bad pipewire-pulse (PulseAudio must stay the sound server)"; fi
 if [ -n "$bad" ]; then

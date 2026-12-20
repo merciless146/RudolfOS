@@ -51,6 +51,23 @@ Summary: Security hardening: every check run each week and before each beta, a p
   which then opens them from File Explorer. The PDF Viewer is found by searching "reader" too. Tests `hpcopy164_t.js` (Chromium
   and Native) and `hpdocs164_t.js`. Sharing a folder with other computers and a built-in Word reader wait on the owner's decision
   (docs/plan-1.6.4.md Parts 23 and 24).
+- **Videos are decoded on the graphics card in Chromium (VA-API), so the computer runs cooler.** On the owner's ThinkPad
+  (Ryzen 7 PRO 4750U, Radeon) every video was decoded by the processor, which reached 87-90 °C: Chromium never opened the card's
+  video engine ("failed to find a suitable render node"). Its GPU process names the graphics card through libpci, which Rudolf OS
+  did not have, so the card was "0000:0000" and VA-API matched no render node, on every computer. libpci.so.3 (pciutils' library,
+  80 KB) is now in the base layer, and the release's layer check asks for it. Where Ubuntu's Chromium brings a newer libva than the
+  system's, it is kept with Chromium, and the drivers' folder is given to libva, so Chromium does not refuse it as "too old".
+  VP9, H.264 and HEVC are decoded on the card where it has them (with Settings › Display › Graphics card drawing on the card);
+  AV1 stays on the processor on cards without AV1 decoding, such as this Radeon.
+- **The Wi-Fi says why it left its network, and nothing starts its service twice (all three desktops).** The owner's ThinkPad
+  left its home Wi-Fi three times in a minute, each time by its own choice ("by local choice" in the kernel's words), and nothing
+  said what had asked. Rudolf OS's Wi-Fi script started a second copy of the Wi-Fi service (wpa_supplicant) whenever the one
+  running was slow to answer, and two on one adapter throw each other off the network: now a busy one is waited for and never
+  doubled. Every disconnect, join, reconnect or restart that Rudolf OS asks for is written in `/run/rudolf/wifi.log` with what
+  asked (you through the desktop or Settings, start-up, the hotspot), and each time the Wi-Fi leaves its network a line there and
+  in System health names it: the kernel's words, what asked or that nothing in Rudolf OS did, the adapter or its radio switched
+  off, the access point set aside by the Wi-Fi service, the Wi-Fi driver's messages. And an Ethernet port no longer gets two
+  address requests (udhcpc) at start-up. Host test `wifileave164_t.sh` (24 checks). Plan 1.6.4 Part 16, item 5.
 - **YouTube no longer stops every video after about a minute; the system keeps your time zone (all three desktops).** On the
   owner's ThinkPad YouTube showed "Something went wrong" partway into nearly every video, in Oracle and in a plain Chromium window
   alike: its servers refused the stream ("ump.spsrejectfailure") because this Chromium failed YouTube's bot check. Rudolf OS
