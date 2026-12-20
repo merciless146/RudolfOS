@@ -47,6 +47,7 @@ def build(out, run, persist):
     c.append('#include <grp.h>')
     c.append('#define DEV_BIN (getenv("DEV_BIN"))')
     c.append('static size_t dev_len;')
+    c.append('static void ld_privfds_close(void) {}')   # (1.6.4 Part 11, item 5: rudolfd-launchrun.inc's; no launcher or rudolf-rootd here)
     c.append(dr)
     c.append('#include "%s"' % os.path.join(SYS, 'rudolfd-guard.inc'))
     for n in ('dev_name_ok', 'dev_conf', 'dev_keyring', 'dev_token', 'dev_secretish', 'dev_waiting', 'dev_reply', 'api_ai_dev'): c.append(fn(DEV, n))
