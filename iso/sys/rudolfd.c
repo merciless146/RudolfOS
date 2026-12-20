@@ -6991,6 +6991,7 @@ int main(int argc, char **argv)
 		confine_tick();   /* 1.6.1 (plan Part 20) */
 		vpn_tick();   /* 1.6.2 (plan-1.6.2 Part 33) */
 		netportal_tick();   /* 1.6.3 (plan-1.6.3 Part 24) */
+		smb_tick();   /* 1.6.4 (Part 23: sharing stops when the computer leaves the network it was allowed on) */
 		if (poll(pf, sx >= 0 ? 2 : 1, 1000) <= 0) continue;
 		if (sx >= 0 && pf[1].revents) {
 			int c2 = accept4(sx, NULL, NULL, SOCK_CLOEXEC);

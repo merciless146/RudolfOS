@@ -3,7 +3,8 @@
 # through api() itself (fixtures/smbapi.c), with stand-in root helpers "smb" and "network" that write down what they are given:
 # an administrator's approval each time (whatever Settings' switch says), the share password only on the helper's standard input,
 # the account's own folders as its home's paths, the default route's network only (never a VPN's), the firewall opened and closed
-# with the server, the drop-down's stop at the lock (and start again at unlock) or at sign-out only, and sign-out stopping it.
+# with the server, the network marked private (asked on first share; the gateway's address with the Wi-Fi's name; a public one
+# never shares; leaving it stops sharing), the drop-down's stop at the lock (and start again at unlock) or at sign-out only, and sign-out stopping it.
 # Accounts: Ann an administrator (1001), Bob a standard account (1002). Needs root (a private mount namespace) and node.
 #   sh smbapi164_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
@@ -23,7 +24,7 @@ passwd) [ \${#in} -ge 8 ] || exit 2; : > $T/pw; echo '{"password":true}';;
 check) [ -f $T/pw ] && echo '{"password":true}' || echo '{"password":false}';;
 esac
 EOF
-printf '#!/bin/sh\necho "$*" >> %s/network.log\n' $T > $T/root/network; chmod 755 $T/root/smb $T/root/network
+printf '#!/bin/sh\nif [ "$1" = metered-state ]; then cat %s/netstate; exit 0; fi\necho "$*" >> %s/network.log\n' $T $T > $T/root/network; chmod 755 $T/root/smb $T/root/network
 gcc -O1 -w -DRD_ROOT_DIR="\"$T/root\"" -o $T/t $HERE/fixtures/smbapi.c -lz 2>$T/cc || { tail -5 $T/cc; echo "FAIL build"; exit 1; }
 mount --make-rprivate / 2>/dev/null
 mount -t tmpfs none /run; mkdir -p /run/rudolf /persist; mount -t tmpfs none /persist; mkdir -p /persist/var/log /persist/etc; touch /run/rudolf/persistent
@@ -33,13 +34,18 @@ A=$(k Ann id); APW=$(k Ann pw); printf '%s 1001\n%s 1002\n' "$A" "$(k Bob id)" >
 # the network: the default route on eth0 (as a home network), or on tun0 (a VPN)
 printf 'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\neth0\t00000000\t0128A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n' > $T/route
 printf 'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\ntun0\t00000000\t00000000\t0001\t0\t0\t0\t00000000\t0\t0\t0\n' > $T/route-vpn
+# its gateway (192.168.40.1) and what netplug says of it: the home Wi-Fi "Hearth"
+arp() { printf 'IP address       HW type     Flags       HW address            Mask     Device\n192.168.40.1     0x1         0x2         %s     *        eth0\n' "$1" > $T/arp; }
+arp AA:BB:CC:DD:EE:01
+echo '{"ok":true,"connected":true,"if":"eth0","kind":"wifi","key":"wifi:Hearth","name":"Hearth","metered":false}' > $T/netstate
 N=0; F=0
 ok() { N=$((N+1)); case "$2" in *[!1]*|'') r=0;; *) r=1;; esac; if [ $r = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 600)"; F=$((F+1)); fi; }
 has() { case "$1" in *"$2"*) echo 1;; *) echo 0;; esac; }
-t() { FSU_MAP=$T/map SMB_ROUTE=${ROUTE:-$T/route} SMB_STOPON=$T/stopon $T/t $T/home $T/ls.json "$@" 2>>$T/err; }
+t() { FSU_MAP=$T/map SMB_ROUTE=${ROUTE:-$T/route} SMB_ARP=$T/arp SMB_PROF=$T/netprofile SMB_STOPON=$T/stopon $T/t $T/home $T/ls.json "$@" 2>>$T/err; }
 grant() { node -e "process.stdout.write(JSON.stringify({n:'Ann',p:process.argv[1]}))" "$APW" > $T/gb; t "POST fresh/grant?for=$1 <$T/gb" | sed -n 's/.*"grant":"\([0-9a-f]*\)".*/\1/p'; }
 TAB=$(printf '\t')
-printf 'name ann\nshare Docs%sDocuments%s0%s0\n' "$TAB" "$TAB" "$TAB" > $T/b1
+printf 'name ann\nshare Docs%sDocuments%s0%s0\n' "$TAB" "$TAB" "$TAB" > $T/b0
+printf 'name ann\nnetwork private\nshare Docs%sDocuments%s0%s0\n' "$TAB" "$TAB" "$TAB" > $T/b1
 printf 'name ann\npassword Corr3ct horse!\nshare Docs%sDocuments%s0%s0\nshare Pics%sPictures/2026%s1%s0\nshare Open%sMusic%s1%s1\n' "$TAB" "$TAB" "$TAB" "$TAB" "$TAB" "$TAB" "$TAB" "$TAB" "$TAB" > $T/b2
 : > $T/e
 
@@ -53,7 +59,11 @@ for bad in 'share Up\t../Bob\t0\t0' 'share Hid\t.ssh\t0\t0' 'share Abs\t/etc\t0\
   printf "name ann\n%b\n" "$bad" > $T/bb; G=$(grant share/serve); o=$(t "POST share/serve <$T/bb !$G"); [ "$(has "$o" '400')" = 1 ] || { echo "  (accepted: $bad: $o)"; BADOK=0; }
 done
 ok "4. refused (400) with approval: .. out of the home, a hidden folder, an absolute path, a Samba variable, RW not 0/1, an unknown line" "${BADOK:-1}$([ ! -s $T/smb.log ] && echo 1)" "$(cat $T/smb.log 2>/dev/null)"
+G=$(grant share/serve); o=$(t "POST share/serve <$T/b0 !$G")
+ok "5a. a network never marked (the owner: ask on first share): 409, asked by name, nothing started, nothing kept" "$(has "$o" '409')$(has "$o" '"ask":"network"')$(has "$o" '"network":"Hearth"')$([ ! -s $T/smb.log ] && echo 1)$([ ! -e $T/netprofile ] && echo 1)" "$o"
+o=$(t "GET share/network"); ok "5b. share/network: the network, not marked" "$(has "$o" '"name":"Hearth"')$(has "$o" '"profile":""')$(has "$o" '"connected":true')" "$o"
 G=$(grant share/serve); o=$(t "POST share/serve <$T/b1 !$G")
+ok "5c. ...answered private in the approval: kept (the Wi-Fi's name and its gateway's address together)" "$(grep -qx "private${TAB}wifi:Hearth|gw:aa:bb:cc:dd:ee:01" $T/netprofile && echo 1)" "$(cat $T/netprofile 2>/dev/null)"
 ok "5. a share with a password, no share password set yet: 409, asked for first; the server not started" "$(has "$o" '409')$(has "$o" 'share password first')$(! grep -q '^start' $T/smb.log && echo 1)" "$o"
 : > $T/smb.log; : > $T/smb.in
 G=$(grant share/serve); o=$(t "POST share/serve <$T/b2 !$G")
@@ -79,5 +89,20 @@ printf 'Short' > $T/p1; printf 'Another g00d one\nx' > $T/p2; printf 'Another g0
 G=$(grant share/password); o1=$(t "POST share/password <$T/p1 !$G"); G=$(grant share/password); o2=$(t "POST share/password <$T/p2 !$G"); o3=$(t "POST share/password <$T/p3")
 : > $T/smb.in; G=$(grant share/password); o4=$(t "POST share/password <$T/p3 !$G")
 ok "19. share/password: too short and two lines refused; without approval 403; with it, to the helper's standard input" "$(has "$o1" '400')$(has "$o2" '400')$(has "$o3" '403')$(has "$o4" '200')$(grep -q 'Another g00d one' $T/smb.in && echo 1)" "$o1 | $o2 | $o3 | $o4"
+G=$(grant share/serve); t "POST share/serve <$T/b2 !$G" >/dev/null; : > $T/smb.log; : > $T/network.log
+o=$(t TICK; t "GET share/served"); ok "20. the 10-second check, on the same network: sharing goes on" "$(has "$o" '"running":true')$(! grep -q stop $T/smb.log && echo 1)$(has "$o" '"network":"Hearth"')" "$o"
+arp AA:BB:CC:DD:EE:99; t TICK >/dev/null; o=$(t "GET share/served")
+ok "21. a Wi-Fi of the same name with another gateway (a café's 'Hearth'): sharing stopped at the check, the firewall closed" "$(grep -q '^stop acct1001$' $T/smb.log && echo 1)$(grep -q '^firewall smb off$' $T/network.log && echo 1)$(has "$o" '"shares":[]')$(grep -q 'left the network it was allowed on' /persist/var/log/health.log && echo 1)" "$o"
+G=$(grant share/serve); o=$(t "POST share/serve <$T/b2 !$G"); ok "22. ...and that network is asked about again (not the home's mark)" "$(has "$o" '"ask":"network"')" "$o"
+arp AA:BB:CC:DD:EE:01; G=$(grant share/serve); t "POST share/serve <$T/b2 !$G" >/dev/null; : > $T/smb.log
+o=$(t "POST share/network?v=public"); o2=$(t "GET share/served")
+ok "23. marked public (no approval needed): sharing on it stops at once" "$(has "$o" '"profile":"public"')$(grep -q '^stop acct1001$' $T/smb.log && echo 1)$(has "$o2" '"shares":[]')" "$o $o2"
+G=$(grant share/serve); o=$(t "POST share/serve <$T/b1 !$G"); ok "24. a network marked public never shares, even with an approval answering private" "$(has "$o" '409')$(has "$o" '"public":true')$(grep -q "^public${TAB}" $T/netprofile && echo 1)" "$o"
+o=$(t "POST share/network?v=private"); ok "25. marking it private: an administrator's approval each time (403 without)" "$(has "$o" '403')$(has "$o" '"fresh":"share/network"')" "$o"
+echo off > /persist/etc/rudolf-fresh; o=$(t "POST share/network?v=private"); rm -f /persist/etc/rudolf-fresh
+G=$(grant share/network); o2=$(t "POST share/network?v=private !$G")
+ok "26. ...also with Settings' switch off; with one: private" "$(has "$o" '403')$(has "$o2" '"profile":"private"')" "$o | $o2"
+o=$(t "POST share/network?v=forget"); o2=$(t "POST share/network?v=home"); ok "27. forget: asked about again; only private, public or forget" "$(has "$o" '"profile":""')$(has "$o2" '400')$(! grep -q Hearth $T/netprofile && echo 1)" "$o | $o2"
+o=$(ROUTE=$T/route-vpn t "POST share/network?v=public"); ok "28. a VPN is not a network to mark" "$(has "$o" '409')" "$o"
 umount /persist 2>/dev/null; rm -rf $T
 echo "$((N-F))/$N passed"; [ $F = 0 ]

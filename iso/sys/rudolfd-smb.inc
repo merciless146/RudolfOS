@@ -17,6 +17,17 @@
  *                                   (fresh "share/password")
  *   GET  share/stopon               {"stopon":"signout"|"lock"}: Settings' drop-down (the owner: default sign-out)
  *   POST share/stopon?v=signout|lock
+ *   GET  share/network              {"ok":true,"connected":B,"iface","name","profile":"private"|"public"|""}: the network sharing
+ *                                   would use, and how it is marked (Part 23 item 5; the owner, 2026-12-20: "Ask on first share")
+ *   POST share/network?v=private    marked private: an administrator's approval each time (fresh "share/network")
+ *   POST share/network?v=public|forget   marked public, or the mark forgotten: needs nothing (both only take sharing away); sharing
+ *                                   on that network stops at once
+ * A network is known by what netplug calls it (the Wi-Fi's name, or the adapter) and its gateway's hardware address together, so
+ * a café's Wi-Fi with a home network's name is another network. Kept in PERSIST/etc/rudolf-netprofile ("private<TAB>KEY" or
+ * "public<TAB>KEY"). A network marked public never shares; one never marked is asked about in share/serve's own approval: its
+ * body says "network private" (or "network public", kept, and refused) and without that line the answer is 409 with
+ * "ask":"network" and the network's name. While sharing, every 10 s (smb_tick): if the default route is no longer the network
+ * that was approved (another Wi-Fi, a VPN, unplugged) or it was marked public, sharing stops.
  * When sharing stops: always at sign-out (au_session_stop: smb_stop_uid); at the screen's lock too when the drop-down says
  * "lock" (smb_lock: stopped, the list kept, "paused"), and started again at unlock with the same list (smb_unlock: the
  * administrator approved it for this session). The share password and the list are the account's; the password never leaves
@@ -30,7 +41,11 @@
 #ifndef SMB_STOPON
 #define SMB_STOPON PERSIST "/etc/rudolf-share-stop"
 #endif
-static char smb_stopon_file[300] = SMB_STOPON, smb_route[300] = "/proc/net/route";   /* (host tests change them) */
+#ifndef SMB_NETPROFILE
+#define SMB_NETPROFILE PERSIST "/etc/rudolf-netprofile"
+#endif
+static char smb_stopon_file[300] = SMB_STOPON, smb_route[300] = "/proc/net/route", smb_arp[300] = "/proc/net/arp", smb_prof_file[300] = SMB_NETPROFILE;   /* (host tests change them) */
+static unsigned long smb_gw;   /* (the default route's gateway, as smb_iface last found it) */
 static int smb_stop_on_lock(void) { char *t = slurp(smb_stopon_file, NULL); int l = t && !strncmp(t, "lock", 4); free(t); return l; }
 
 /* the helper, with INPUT on its standard input and its standard output back (NULL: it could not run); *rc its exit status */
@@ -58,6 +73,7 @@ static int smb_iface(char *ifc, size_t n, char *addr, size_t an)
 	while (fgets(line, sizeof line, f)) {
 		if (sscanf(line, "%31s %lx %lx %x %*d %*d %*d %lx", nm, &dst, &gw, &flags, &mask) != 5) continue;
 		if (dst || mask || !(flags & 1)) continue;   /* (the default route, up) */
+		smb_gw = gw;
 		if (!strncmp(nm, "tun", 3) || !strncmp(nm, "wg", 2) || !strncmp(nm, "ppp", 3) || !strncmp(nm, "wwan", 4) || !strncmp(nm, "lo", 2)) { best = -2; continue; }
 		snprintf(ifc, n, "%s", nm); best = 1; break;
 	}
@@ -74,6 +90,59 @@ static void smb_fw(const char *ifc)
 {
 	if (ifc && *ifc) { const char *a[] = { "network", "firewall", "smb", "on", ifc, NULL }; root_run(a); }
 	else { const char *a[] = { "network", "firewall", "smb", "off", NULL }; root_run(a); }
+}
+/* a JSON string field of netplug's (its values carry no quotes or backslashes: netplug's clean) */
+static void smb_jstr(const char *o, const char *k, char *v, size_t n)
+{
+	v[0] = 0; if (!o) return; char pat[40]; snprintf(pat, sizeof pat, "\"%s\":\"", k);
+	const char *p = strstr(o, pat); if (!p) return; p += strlen(pat); size_t L = strcspn(p, "\""); if (L >= n) L = n - 1; memcpy(v, p, L); v[L] = 0;
+}
+/* the network IFC is on: netplug's key for it and its gateway's hardware address (from the ARP table), and its name for the
+   page. -1: it cannot be told (no gateway address known yet) */
+static int smb_net(const char *ifc, char *key, size_t kn, char *name, size_t nn)
+{
+	key[0] = 0; name[0] = 0; if (!ifc || !*ifc || !smb_gw) return -1;
+	char gws[20]; unsigned long g = smb_gw; snprintf(gws, sizeof gws, "%lu.%lu.%lu.%lu", g & 255, (g >> 8) & 255, (g >> 16) & 255, (g >> 24) & 255);
+	char mac[24] = ""; FILE *f = fopen(smb_arp, "r");
+	if (f) {
+		char line[256], ip[48], hw[48], dev[32]; unsigned fl;
+		if (fgets(line, sizeof line, f)) {
+			while (fgets(line, sizeof line, f))
+				if (sscanf(line, "%47s %*s %x %47s %*s %31s", ip, &fl, hw, dev) == 4 && !strcmp(ip, gws) && !strcmp(dev, ifc) && (fl & 2) && strcmp(hw, "00:00:00:00:00:00")) { snprintf(mac, sizeof mac, "%s", hw); break; }
+		}
+		fclose(f);
+	}
+	if (!mac[0]) return -1;
+	const char *av[] = { "network", "metered-state", NULL }; char *o = root_out(av, 0);   /* (root_out: a child that only asks rudolf-rootd, so the share requests stay in the narrow confinement) */
+	char nk[80] = "", nif[20] = ""; smb_jstr(o, "key", nk, sizeof nk); smb_jstr(o, "if", nif, sizeof nif); smb_jstr(o, "name", name, nn); free(o);
+	if (strcmp(nif, ifc)) { snprintf(nk, sizeof nk, "if:%s", ifc); name[0] = 0; }
+	for (char *c = mac; *c; c++) *c = (char)tolower((unsigned char)*c);
+	snprintf(key, kn, "%s|gw:%s", nk, mac);
+	for (char *c = key; *c; c++) if ((unsigned char)*c < 0x20) *c = '?';
+	if (!name[0]) snprintf(name, nn, "%s", ifc);
+	return 0;
+}
+/* how KEY is marked: 'p' private, 'u' public, 0 never */
+static int smb_prof(const char *key)
+{
+	char *t = slurp(smb_prof_file, NULL); int m = 0; if (!t) return 0;
+	for (char *sv = NULL, *l = strtok_r(t, "\n", &sv); l; l = strtok_r(NULL, "\n", &sv)) {
+		char *tab = strchr(l, '\t'); if (!tab || strcmp(tab + 1, key)) continue;
+		*tab = 0; m = !strcmp(l, "private") ? 'p' : !strcmp(l, "public") ? 'u' : 0;
+	}
+	free(t); return m;
+}
+/* KEY marked M ('p', 'u', or 0 to forget it); the file's other networks kept */
+static int smb_prof_set(const char *key, int m)
+{
+	char *t = slurp(smb_prof_file, NULL); str s = {0}; sadd(&s, "%s", ""); int n = 0;
+	for (char *sv = NULL, *l = t ? strtok_r(t, "\n", &sv) : NULL; l; l = strtok_r(NULL, "\n", &sv)) {
+		char *tab = strchr(l, '\t'); if (!tab || !strcmp(tab + 1, key) || ++n > 200) continue;
+		sadd(&s, "%s\n", l);
+	}
+	free(t);
+	if (m) sadd(&s, "%s\t%s\n", m == 'p' ? "private" : "public", key);
+	int rc = write_str(smb_prof_file, s.b); free(s.b); return rc;
 }
 /* a folder of the account's, as the page names it (relative to its home): plain names only */
 static int smb_rel_ok(const char *rel)
@@ -93,18 +162,19 @@ static void smb_reply(struct req *r, unsigned uid, const char *acct)
 	str s = {0}; sadd(&s, "{\"ok\":true,\"running\":%s,\"paused\":%s,\"password\":%s,\"stopon\":\"%s\",\"shares\":[", running ? "true" : "false", paused ? "true" : "false",
 		pw && strstr(pw, "\"password\":true") ? "true" : "false", smb_stop_on_lock() ? "lock" : "signout");
 	free(st); free(pw);
-	char user[40] = "", ifc[20] = "", addr[64] = ""; int n = 0;
+	char user[40] = "", ifc[20] = "", addr[64] = "", netname[80] = ""; int n = 0;
 	for (char *sv = NULL, *l = t ? strtok_r(t, "\n", &sv) : NULL; l; l = strtok_r(NULL, "\n", &sv)) {
 		if (!strncmp(l, "name ", 5)) snprintf(user, sizeof user, "%s", l + 5);
 		else if (!strncmp(l, "iface ", 6)) snprintf(ifc, sizeof ifc, "%s", l + 6);
 		else if (!strncmp(l, "addr ", 5)) snprintf(addr, sizeof addr, "%s", l + 5);
+		else if (!strncmp(l, "netname ", 8)) snprintf(netname, sizeof netname, "%s", l + 8);
 		else if (!strncmp(l, "rel ", 4)) {
 			char *f[4] = {0}; int k = 0; for (char *q = l + 4, *sv2 = NULL, *y = strtok_r(q, "\t", &sv2); y && k < 4; y = strtok_r(NULL, "\t", &sv2)) f[k++] = y;
 			if (k == 4) { sadd(&s, "%s{\"name\":", n++ ? "," : ""); sjson(&s, f[0]); sadd(&s, ",\"path\":"); sjson(&s, f[1]); sadd(&s, ",\"rw\":%s,\"guest\":%s}", f[2][0] == '1' ? "true" : "false", f[3][0] == '1' ? "true" : "false"); }
 		}
 	}
 	free(t);
-	sadd(&s, "],\"user\":"); sjson(&s, user); sadd(&s, ",\"iface\":"); sjson(&s, ifc); sadd(&s, ",\"addr\":"); sjson(&s, addr); sadd(&s, "}");
+	sadd(&s, "],\"user\":"); sjson(&s, user); sadd(&s, ",\"iface\":"); sjson(&s, ifc); sadd(&s, ",\"addr\":"); sjson(&s, addr); sadd(&s, ",\"network\":"); sjson(&s, netname); sadd(&s, "}");
 	reply_json(r->fd, &s);
 }
 
@@ -113,6 +183,10 @@ static int smb_start_from(const char *sess, const char *acct, char *ifc, size_t 
 {
 	int w = smb_iface(ifc, ifn, addr, an);
 	if (w) { snprintf(why, wn, "%s", w == -2 ? "This computer reaches the network through a VPN or a mobile connection: sharing is only on a home network." : w == -3 ? "Sharing is not offered on the hotspot this computer makes." : "This computer is not connected to a network."); return -1; }
+	/* the network approved (the session's "net" line) is still the one in use, and still marked private */
+	char key[200], nm[80], want[220];
+	if (smb_net(ifc, key, sizeof key, nm, sizeof nm) || (snprintf(want, sizeof want, "\nnet %s\n", key), !strstr(sess, want)) || smb_prof(key) != 'p') {
+		snprintf(why, wn, "%s", "This computer is no longer on the network sharing was allowed on, or that network is not marked private."); return -1; }
 	str in = {0}; sadd(&in, "iface %s\n", ifc);
 	char *t = strdup(sess); if (!t) return -1;
 	for (char *sv = NULL, *l = strtok_r(t, "\n", &sv); l; l = strtok_r(NULL, "\n", &sv)) {
@@ -178,6 +252,24 @@ static void smb_api(struct req *r, const char *what, int post)
 		}
 		str s = {0}; sadd(&s, "{\"ok\":true,\"stopon\":\"%s\"}", smb_stop_on_lock() ? "lock" : "signout"); reply_json(r->fd, &s); return;
 	}
+	if (!strcmp(what, "network")) {
+		char ifc[20], addr[64], key[200] = "", nm[80] = ""; int w = smb_iface(ifc, sizeof ifc, addr, sizeof addr), known = !w && !smb_net(ifc, key, sizeof key, nm, sizeof nm);
+		if (post) {
+			const char *v = qparam(r->query, "v"); int m = !v ? -1 : !strcmp(v, "private") ? 'p' : !strcmp(v, "public") ? 'u' : !strcmp(v, "forget") ? 0 : -1;
+			if (m < 0) { reply_err(r->fd, 400, "private, public or forget"); return; }
+			if (!known) { reply_err(r->fd, 409, w == -2 ? "a VPN or a mobile connection is never a private network" : w == -3 ? "the hotspot this computer makes is not a network to mark" : "this computer cannot tell which network it is on"); return; }
+			if (smb_prof_set(key, m)) { reply_err(r->fd, 500, "the network's mark could not be kept"); return; }
+			if (m == 'p') health_add("network", "the network %s marked private (allowed by %s)", nm, fresh_who[0] ? fresh_who : "an administrator");
+			else health_add("network", "the network %s %s", nm, m == 'u' ? "marked public" : "forgotten (asked about again)");
+			if (m != 'p') {   /* sharing on it stops at once */
+				char sp[200]; smb_sess_path(uid, sp, sizeof sp); char *t = slurp(sp, NULL);
+				if (t) { char want[220]; snprintf(want, sizeof want, "\nnet %s\n", key); if (strstr(t, want)) { smb_stop(acct, uid, 0); health_add("network", "sharing stopped: its network is no longer marked private"); } free(t); }
+			}
+		}
+		int p = known ? smb_prof(key) : 0;
+		str s = {0}; sadd(&s, "{\"ok\":true,\"connected\":%s,\"iface\":", known ? "true" : "false"); sjson(&s, known ? ifc : ""); sadd(&s, ",\"name\":"); sjson(&s, nm);
+		sadd(&s, ",\"profile\":\"%s\"}", p == 'p' ? "private" : p == 'u' ? "public" : ""); reply_json(r->fd, &s); return;
+	}
 	if (!post) { reply_err(r->fd, 400, "use POST"); return; }
 	if (!strcmp(what, "unserve")) { smb_stop(acct, uid, 0); health_add("network", "sharing stopped"); smb_reply(r, uid, acct); return; }
 	if (!strcmp(what, "password")) {
@@ -190,9 +282,11 @@ static void smb_api(struct req *r, const char *what, int post)
 	if (!strcmp(what, "serve")) {
 		if (!r->body || !r->blen || r->blen > 32768 || memchr(r->body, 0, r->blen)) { reply_err(r->fd, 400, "what to share?"); return; }
 		char *b = strndup(r->body, r->blen); if (!b) { reply_err(r->fd, 500, "memory"); return; }
-		str sess = {0}; sadd(&sess, "%s", ""); char pw[130] = ""; int shares = 0, guestonly = 1, named = 0;
+		str sess = {0}; sadd(&sess, "\n"); char pw[130] = ""; int shares = 0, guestonly = 1, named = 0, answer = 0;
 		for (char *sv = NULL, *l = strtok_r(b, "\n", &sv); l; l = strtok_r(NULL, "\n", &sv)) {
 			if (!strncmp(l, "name ", 5) && strlen(l + 5) <= 32) { sadd(&sess, "%s\n", l); named = 1; }
+			else if (!strcmp(l, "network private")) answer = 'p';
+			else if (!strcmp(l, "network public")) answer = 'u';
 			else if (!strncmp(l, "password ", 9) && strlen(l + 9) >= 8 && strlen(l + 9) <= 127) snprintf(pw, sizeof pw, "%s\n", l + 9);
 			else if (!strncmp(l, "share ", 6)) {
 				char *f[4] = {0}; int k = 0; char *q = l + 6; f[k++] = q; while (k < 4 && (q = strchr(q, '\t'))) { *q++ = 0; f[k++] = q; }
@@ -203,10 +297,27 @@ static void smb_api(struct req *r, const char *what, int post)
 		}
 		free(b);
 		if (!named || !shares || shares > 16) { free(sess.b); explicit_bzero(pw, sizeof pw); reply_err(r->fd, 400, "a name and 1 to 16 folders are needed"); return; }
+		/* the network (item 5): marked private, or answered so in this approval; never one marked public */
+		char ifc[20], addr[64], why[200], key[200], netname[80];
+		int w = smb_iface(ifc, sizeof ifc, addr, sizeof addr);
+		if (w) { free(sess.b); explicit_bzero(pw, sizeof pw); reply_err(r->fd, 409, w == -2 ? "This computer reaches the network through a VPN or a mobile connection: sharing is only on a home network." : w == -3 ? "Sharing is not offered on the hotspot this computer makes." : "This computer is not connected to a network."); return; }
+		if (smb_net(ifc, key, sizeof key, netname, sizeof netname)) { free(sess.b); explicit_bzero(pw, sizeof pw); reply_err(r->fd, 409, "This computer could not yet tell which network it is on: try again in a moment."); return; }
+		int prof = smb_prof(key);
+		if (!prof && answer) { if (smb_prof_set(key, answer)) { free(sess.b); explicit_bzero(pw, sizeof pw); reply_err(r->fd, 500, "the network's mark could not be kept"); return; }
+			health_add("network", "the network %s marked %s (allowed by %s)", netname, answer == 'p' ? "private" : "public", fresh_who[0] ? fresh_who : "an administrator"); prof = answer; }
+		if (!prof) {
+			free(sess.b); explicit_bzero(pw, sizeof pw);
+			str e = {0}; sadd(&e, "{\"ok\":false,\"ask\":\"network\",\"network\":"); sjson(&e, netname);
+			sadd(&e, ",\"error\":\"Is this a private network (your home or work), where the other computers are ones you trust? Sharing is never on a public network.\"}");
+			reply(r->fd, 409, "application/json", e.b, e.n, NULL); free(e.b); return;
+		}
+		if (prof != 'p') { free(sess.b); explicit_bzero(pw, sizeof pw); str e = {0}; sadd(&e, "{\"ok\":false,\"public\":true,\"network\":"); sjson(&e, netname);
+			sadd(&e, ",\"error\":\"This network is marked public: folders are never shared on it. Mark it private in Settings if it is your home or work network.\"}");
+			reply(r->fd, 409, "application/json", e.b, e.n, NULL); free(e.b); return; }
+		sadd(&sess, "net %s\nnetname %s\n", key, netname);
 		int rc;
 		if (pw[0]) { char *o = smb_helper("passwd", acct, pw, &rc); explicit_bzero(pw, sizeof pw); free(o); if (rc) { free(sess.b); reply_err(r->fd, 400, "that share password cannot be used (8 to 127 characters)"); return; } }
 		if (!guestonly) { char *o = smb_helper("check", acct, NULL, &rc); int has = o && strstr(o, "\"password\":true"); free(o); if (!has) { free(sess.b); reply_err(r->fd, 409, "set a share password first: the other computer signs in with it"); return; } }
-		char ifc[20], addr[64], why[200];
 		if (smb_start_from(sess.b, acct, ifc, sizeof ifc, addr, sizeof addr, why, sizeof why)) { free(sess.b); smb_stop(acct, uid, 0); reply_err(r->fd, 409, why); return; }
 		sadd(&sess, "iface %s\naddr %s\n", ifc, addr);
 		char sp[200]; smb_sess_path(uid, sp, sizeof sp); mkdir(RUN, 0755);
@@ -215,4 +326,18 @@ static void smb_api(struct req *r, const char *what, int post)
 		smb_reply(r, uid, acct); return;
 	}
 	reply_err(r->fd, 404, "no such request");
+}
+/* every 10 s while sharing: the network approved still the one in use (another Wi-Fi, a VPN, a cable unplugged, or marked public
+   since: sharing stops) */
+static void smb_tick(void)
+{
+	static time_t last; time_t now = time(NULL); if (now - last < 10) return; last = now;
+	char acct0[80]; unsigned uid = shares_cur(acct0, sizeof acct0); if (!*acct0) return;
+	char sp[200]; smb_sess_path(uid, sp, sizeof sp); char *t = slurp(sp, NULL); if (!t) return;
+	if (!strstr(t, "\npaused 1")) {
+		char ifc[20], addr[64], key[200], nm[80], want[220]; int ok = !smb_iface(ifc, sizeof ifc, addr, sizeof addr) && !smb_net(ifc, key, sizeof key, nm, sizeof nm);
+		if (ok) { snprintf(want, sizeof want, "\nnet %s\n", key); ok = strstr(t, want) && smb_prof(key) == 'p'; }
+		if (!ok) { char acct[32]; au_name(uid, acct, sizeof acct); smb_stop(acct, uid, 0); health_add("network", "sharing stopped: this computer left the network it was allowed on"); }
+	}
+	free(t);
 }

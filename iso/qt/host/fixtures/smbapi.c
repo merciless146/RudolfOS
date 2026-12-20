@@ -3,8 +3,9 @@
    (smbapi164_t.sh).
      smbapi ROOT LSFILE "METHOD what?query[ <body-file][ !GRANT]"...   each request's status line and body, one per line
    what: share/... through api() itself (the fresh gate included); "LOCK" and "UNLOCK" run what desktop/lock and desktop/unlock
-   run for sharing; "SIGNOUT UID" what a sign-out runs. Env: FSU_MAP the accounts' users, SMB_ROUTE a stand-in /proc/net/route,
-   SMB_STOPON the setting's file. Run as root in a private mount namespace. */
+   run for sharing; "TICK" the 10-second check of the network; "SIGNOUT UID" what a sign-out runs. Env: FSU_MAP the accounts' users, SMB_ROUTE a stand-in /proc/net/route,
+   SMB_STOPON the setting's file, SMB_ARP a stand-in /proc/net/arp,
+   SMB_PROF the networks' marks. Run as root in a private mount namespace. */
 #define main rudolfd_main
 #include "../../../sys/rudolfd.c"
 #undef main
@@ -12,6 +13,7 @@ static void one(const char *spec)
 {
 	if (!strcmp(spec, "LOCK")) { smb_lock(); puts("LOCK"); return; }
 	if (!strcmp(spec, "UNLOCK")) { smb_unlock(); puts("UNLOCK"); return; }
+	if (!strcmp(spec, "TICK")) { smb_tick(); puts("TICK"); return; }
 	if (!strncmp(spec, "SIGNOUT ", 8)) { smb_stop_uid((unsigned)atoi(spec + 8)); puts("SIGNOUT"); return; }
 	struct req r; memset(&r, 0, sizeof r);
 	char sp[8192]; snprintf(sp, sizeof sp, "%s", spec);
@@ -38,6 +40,8 @@ int main(int argc, char **argv)
 	const char *v = getenv("FSU_MAP"); if (v) { snprintf(au_map, sizeof au_map, "%s", v); au_on = 1; }
 	if ((v = getenv("SMB_ROUTE"))) snprintf(smb_route, sizeof smb_route, "%s", v);
 	if ((v = getenv("SMB_STOPON"))) snprintf(smb_stopon_file, sizeof smb_stopon_file, "%s", v);
+	if ((v = getenv("SMB_ARP"))) snprintf(smb_arp, sizeof smb_arp, "%s", v);
+	if ((v = getenv("SMB_PROF"))) snprintf(smb_prof_file, sizeof smb_prof_file, "%s", v);
 	live = access(RUN "/persistent", F_OK) != 0;
 	home_nobind = 1; home_uid = 1000;
 	for (int i = 3; i < argc; i++) { one(argv[i]); fflush(stdout); }
