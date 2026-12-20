@@ -29,11 +29,11 @@ function zip(files, opt) {
 function zipBomb() { return zip(Array.from({length: 5}, (_, i) => ['part' + i + '.txt', 'x']), {claimUsz: 45 * 1024 * 1024}) }
 function tooDeep() { const x = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + '<w:p>'.repeat(120) + 'deep' + '</w:p>'.repeat(120) + '</w:body></w:document>'; return zip([['[Content_Types].xml', '<Types/>'], ['word/document.xml', x]]) }
 function tooManyParts() { return zip(Array.from({length: 2001}, (_, i) => ['p' + i + '.txt', ''])) }
+function badStoredSize() { return zip([['[Content_Types].xml', '<Types/>'], ['word/document.xml', '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>']], {claimUsz: 12345}) }
 function loopOle() { const b = Buffer.alloc(1536), h = b.subarray(0, 512); Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]).copy(h); h.writeUInt16LE(0x3E, 24); h.writeUInt16LE(3, 26); h.writeUInt16LE(0xFFFE, 28); h.writeUInt16LE(9, 30); h.writeUInt16LE(6, 32); h.writeUInt32LE(1, 44); h.writeUInt32LE(1, 48); h.writeUInt32LE(4096, 56); h.writeUInt32LE(0xFFFFFFFE, 60); h.writeUInt32LE(0, 64); h.writeUInt32LE(0xFFFFFFFE, 68); h.writeUInt32LE(0, 72);
   for (let i = 1; i < 109; i++) h.writeUInt32LE(0xFFFFFFFF, 76 + i * 4); h.writeUInt32LE(0, 76); b.writeUInt32LE(0xFFFFFFFD, 512); b.writeUInt32LE(1, 516); return b }
-/* a small OLE compound file with one compressed text piece and one bold run (word/document.xml + 1Table) */
+/* a small OLE compound file with one compressed text piece, bold run, headings, lists, a table and a picture (1Table) */
 function oleDoc() {
-  const text = 'Quarterly Report\rIntro bold and italic and underlined and struck and coloured.\rDetails\rFirst bullet\rSecond bullet\rFirst number\rSecond number\rItem\tAmount\rApples\t12\rPears\t7\rBefore picture\rAfter picture\rExample link\r';
   const ss = 512, b = Buffer.alloc(512 + 18 * ss), h = b.subarray(0, 512);
   Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]).copy(h); h.writeUInt16LE(0x3E, 24); h.writeUInt16LE(3, 26); h.writeUInt16LE(0xFFFE, 28); h.writeUInt16LE(9, 30); h.writeUInt16LE(6, 32); h.writeUInt32LE(1, 44); h.writeUInt32LE(1, 48); h.writeUInt32LE(4096, 56); h.writeUInt32LE(0xFFFFFFFE, 60); h.writeUInt32LE(0, 64); h.writeUInt32LE(0xFFFFFFFE, 68); h.writeUInt32LE(0, 72);
   for (let i = 1; i < 109; i++) h.writeUInt32LE(0xFFFFFFFF, 76 + i * 4); h.writeUInt32LE(0, 76);
@@ -44,6 +44,12 @@ function oleDoc() {
   const dir = 1024; const names = [['Root Entry', 5, 0xFFFFFFFE, 0], ['WordDocument', 2, 2, 4096], ['1Table', 2, 10, 4096]];
   names.forEach(([nm, ty, st, sz], i) => { const o = dir + i * 128; for (let k = 0; k < nm.length; k++) b.writeUInt16LE(nm.charCodeAt(k), o + k * 2); b.writeUInt16LE((nm.length + 1) * 2, o + 64); b[o + 66] = ty; b[o + 67] = 1; b.writeUInt32LE(0xFFFFFFFF, o + 68); b.writeUInt32LE(0xFFFFFFFF, o + 72); b.writeUInt32LE(0xFFFFFFFF, o + 76); b.writeUInt32LE(st, o + 116); b.writeUInt32LE(sz, o + 120) });
   const wd = 1536, tb = 5632, textOff = 1024;
+  const P = [], add = (text, o) => P.push(Object.assign({text}, o || {}));
+  add('Quarterly Report', {h: 1}); add('Intro bold and italic and underlined and struck and coloured.'); add('Details', {h: 2});
+  add('First bullet', {list: 1}); add('Second bullet', {list: 1}); add('First number', {list: 2}); add('Second number', {list: 2});
+  for (const row of [['Item', 'Amount'], ['Apples', '12'], ['Pears', '7']]) { for (const c of row) add(c, {cell: 1}); add('', {row: 1}) }
+  add('Before picture'); add('\x01'); add('After picture'); add('Example link');
+  let text = ''; for (const p of P) { p.cp = text.length; text += p.text + (p.cell || p.row ? '\x07' : '\r'); p.fc0 = textOff + p.cp; p.fc1 = textOff + text.length }
   b.writeUInt16LE(0xA5EC, wd); b.writeUInt16LE(0x00C1, wd + 2); b.writeUInt16LE(0x0200, wd + 10); b.writeUInt32LE(text.length, wd + 76);
   Buffer.from(text, 'latin1').copy(b, wd + textOff);
   const cp0 = text.indexOf('bold'), fc0 = textOff + cp0, fc1 = fc0 + 4, po = wd + 2048;
@@ -51,6 +57,26 @@ function oleDoc() {
   b.writeUInt32LE(0, wd + 250); b.writeUInt32LE(12, wd + 254); b.writeUInt32LE(128, wd + 418); b.writeUInt32LE(21, wd + 422);
   b.writeUInt32LE(0, tb); b.writeUInt32LE(0x7FFFFFFF, tb + 4); b.writeUInt32LE(4, tb + 8);
   b[tb + 128] = 2; b.writeUInt32LE(16, tb + 129); b.writeUInt32LE(0, tb + 133); b.writeUInt32LE(text.length, tb + 137); b.writeUInt16LE(0, tb + 141); b.writeUInt32LE((0x40000000 | (textOff * 2)) >>> 0, tb + 143); b.writeUInt16LE(0, tb + 147);
+  /* stylesheet: Normal, Heading 1 and Heading 2 */
+  const stsh = Buffer.alloc(512); stsh.writeUInt16LE(18, 0); stsh.writeUInt16LE(3, 2); stsh.writeUInt16LE(10, 4);
+  let sp = 20; const mkStd = (sti, base, name) => { const nb = Buffer.from(name, 'utf16le'), std = Buffer.alloc(10 + 4 + nb.length); std.writeUInt16LE(sti, 0); std.writeUInt16LE(((base & 0xFFF) << 4) | 1, 2); std.writeUInt16LE(name.length, 10); nb.copy(std, 12); stsh.writeUInt16LE(std.length, sp); sp += 2; std.copy(stsh, sp); sp += std.length };
+  mkStd(0, 0xFFF, 'Normal'); mkStd(1, 0xFFF, 'Heading 1'); mkStd(2, 0xFFF, 'Heading 2');
+  stsh.copy(b, tb + 256, 0, sp); b.writeUInt32LE(256, wd + 162); b.writeUInt32LE(sp, wd + 166);
+  /* two simple lists: bullet and decimal */
+  const lvl = (nfc, tmpl) => { const nb = Buffer.from(tmpl, 'utf16le'), x = Buffer.alloc(28 + 2 + nb.length); x.writeInt32LE(1, 0); x[4] = nfc; x.writeUInt16LE(tmpl.length, 28); nb.copy(x, 30); return x };
+  const lv1 = lvl(23, '\u2022'), lv2 = lvl(0, '\u0000.'), lst = Buffer.alloc(2 + 56 + lv1.length + lv2.length); lst.writeUInt16LE(2, 0);
+  for (const [i, lsid] of [[0, 1], [1, 2]]) { const o = 2 + i * 28; lst.writeUInt32LE(lsid, o); for (let k = 0; k < 9; k++) lst.writeUInt16LE(0xFFF, o + 8 + k * 2); lst[o + 26] = 1 }
+  lv1.copy(lst, 58); lv2.copy(lst, 58 + lv1.length); lst.copy(b, tb + 768); b.writeUInt32LE(768, wd + 738); b.writeUInt32LE(58, wd + 742);
+  const lfo = Buffer.alloc(4 + 32 + 8); lfo.writeUInt32LE(2, 0); for (let i = 0; i < 2; i++) lfo.writeUInt32LE(i + 1, 4 + i * 16); lfo.copy(b, tb + 1024); b.writeUInt32LE(1024, wd + 746); b.writeUInt32LE(lfo.length, wd + 750);
+  /* paragraph FKPs: all paragraphs in one 512-byte page at WordDocument offset 2560 */
+  const n = P.length, papo = wd + 2560, rgbx = (n + 1) * 4; if (rgbx + n * 13 > 505) throw new Error('fixture PAPX FKP overflow');
+  P.forEach((p, i) => b.writeUInt32LE(p.fc0, papo + i * 4)); b.writeUInt32LE(P[n - 1].fc1, papo + n * 4); b[papo + 511] = n;
+  let dp = rgbx + n * 13; if (dp & 1) dp++;
+  P.forEach((p, i) => { let grp = Buffer.alloc(0); if (p.list) grp = Buffer.from([0x0B, 0x46, p.list & 255, (p.list >> 8) & 255, 0x0A, 0x26, 0]); else if (p.row) grp = Buffer.from([0x17, 0x24, 1]); const istd = p.h || 0; if (!grp.length && !istd) return;
+    const body = Buffer.concat([Buffer.from([istd & 255, (istd >> 8) & 255]), grp]);
+    const rec = body.length % 2 ? Buffer.concat([Buffer.from([(body.length + 1) / 2]), body]) : Buffer.concat([Buffer.from([0, body.length / 2]), body]);
+    if (dp + rec.length > 510) throw new Error('fixture PAPX page overflow'); b[papo + rgbx + i * 13] = dp / 2; rec.copy(b, papo + dp); dp += rec.length });
+  b.writeUInt32LE(512, wd + 258); b.writeUInt32LE(12, wd + 262); b.writeUInt32LE(0, tb + 512); b.writeUInt32LE(0x7FFFFFFF, tb + 516); b.writeUInt32LE(5, tb + 520);
   return b;
 }
 function synthOdt() {
@@ -112,15 +138,18 @@ function sofficeRoundTrip(dir, origDocx, roundDocx) {
   const closeD = () => q(`(()=>{[...${D}].forEach(d=>{const c=[...d.querySelectorAll('button')].find(b=>/OK|Close/i.test(b.textContent));c?c.click():d.remove()});[...document.querySelectorAll('.rmodal')].forEach(x=>x.remove());return 1})()`);
   const closeWins = () => q(`(()=>{wins.slice().forEach(w=>{if(w.__force===undefined)w.__force=1;try{w.close()}catch(e){}});document.querySelectorAll('.wp-dlg').forEach(d=>d.remove());document.querySelectorAll('.rmodal').forEach(x=>x.remove());return 1})()`);
   const openWord = async (name, expectText) => { await closeWins(); await q(`wordpro(['C:','DOCS',${JSON.stringify(name)}])`); let okw = await until(p, `(()=>{const w=${WP};if(!w)return 0;const X=w.X;return X.path&&X.path.at(-1)==${JSON.stringify(name)}&&X.ed.textContent.includes(${JSON.stringify(expectText)})?1:0})()`, 12000); return okw };
-  const wordUI = () => q(`(()=>{const X=${WP}.X,ed=X.ed;const T=s=>[...ed.querySelectorAll(s)].map(e=>e.textContent.trim());return{path:X.path&&X.path.slice(),html:ed.innerHTML,text:ed.textContent,h1:T('h1'),h2:T('h2'),ul:T('ul>li'),ol:T('ol>li'),td:T('td,th'),imgs:[...ed.querySelectorAll('img')].map(i=>({src:i.getAttribute('src'),ok:i.complete&&i.naturalWidth>0})),b:T('b'),i:T('i'),u:T('u'),s:T('s'),links:[...ed.querySelectorAll('a')].map(a=>[a.textContent.trim(),a.getAttribute('href')]),dlg:[...${D}].map(d=>d.textContent).join(' | '),title:${WP}.el.querySelector('.t')?${WP}.el.querySelector('.t').textContent:''}})()`);
+  const wordUI = () => q(`(()=>{const X=${WP}.X,ed=X.ed;const T=s=>[...ed.querySelectorAll(s)].map(e=>e.textContent.trim());return{path:X.path&&X.path.slice(),html:ed.innerHTML,text:ed.textContent,h1:T('h1'),h2:T('h2'),ul:T('ul>li'),ol:T('ol>li'),td:T('td,th'),imgs:[...ed.querySelectorAll('img')].map(i=>({src:i.getAttribute('src'),ok:i.complete&&i.naturalWidth>0})),placeholders:[...ed.querySelectorAll('.wp-imgph')].map(e=>e.textContent.trim()),b:T('b'),i:T('i'),u:T('u'),s:T('s'),links:[...ed.querySelectorAll('a')].map(a=>[a.textContent.trim(),a.getAttribute('href')]),dlg:[...${D}].map(d=>d.textContent).join(' | '),title:${WP}.el.querySelector('.t')?${WP}.el.querySelector('.t').textContent:''}})()`);
   const hasAllText = (txt) => S.SOURCE_TEXT.every(t => txt.includes(t));
   const featureCheck = (ui, label, old) => {
-    if (old) return ok(label + ': the old .DOC keeps its text and its bold word (headings, list and table layout are dropped; plan 1.6.3 item 3)', hasAllText(ui.text) && ui.b.includes('bold') && !ui.imgs.length, {text: ui.text.slice(0, 300), b: ui.b});
-    const im = ui.imgs.length == 1 && /^blob:/.test(ui.imgs[0].src);
-    const fmt = ui.b.includes('bold') && ui.i.includes('italic') && ui.u.includes('underlined') && ui.s.includes('struck') && /c00000|192,\s*0,\s*0/i.test(ui.html) && /16pt/i.test(ui.html);
     const heads = ui.h1.some(x => x.includes('Quarterly Report')) && ui.h2.some(x => x.includes('Details'));
     const lists = ui.ul.includes('First bullet') && ui.ul.includes('Second bullet') && ui.ol.includes('First number') && ui.ol.includes('Second number');
     const tbl = S.SOURCE_TABLE.flat().every(x => ui.td.includes(x));
+    if (old) {
+      const im = ui.placeholders.length == S.SOURCE_IMAGES && ui.placeholders.every(x => /Picture/.test(x)) && !ui.imgs.length;
+      return ok(label + ': text, headings, list items, table cells, image count (placeholder) and bold match the source', hasAllText(ui.text) && heads && lists && tbl && im && ui.b.includes('bold') && !ui.imgs.length, {text: ui.text.slice(0, 300), b: ui.b, ph: ui.placeholders, h1: ui.h1, h2: ui.h2, ul: ui.ul, ol: ui.ol, td: ui.td});
+    }
+    const im = ui.imgs.length == 1 && /^blob:/.test(ui.imgs[0].src);
+    const fmt = ui.b.includes('bold') && ui.i.includes('italic') && ui.u.includes('underlined') && ui.s.includes('struck') && /c00000|192,\s*0,\s*0/i.test(ui.html) && /16pt/i.test(ui.html);
     const link = ui.links.some(([t, h]) => t == 'Example link' && h == 'https://example.com/report');
     return ok(label + ': text, headings, list items, table cells, image (blob:), bold/italic/underline/strike, colour, size, hyperlink match the source', hasAllText(ui.text) && heads && lists && tbl && im && fmt && link && !ui.dlg, ui);
   };
@@ -161,9 +190,11 @@ function sofficeRoundTrip(dir, origDocx, roundDocx) {
   await closeD(); await q(`${WP}.X.doSave()`); await wait(500);
   const dlg4 = await q(`(()=>{const n=document.querySelector('.xpk .xpk-note');const nm=document.querySelector('.xpk .xpk-nm');return{note:n?n.textContent:'',name:nm?nm.value:''}})()`);
   ok('4d. Save for the old .DOC says it does not write the old format, default SOURCE.DOCX', /old Word \.DOC format/.test(dlg4.note) && dlg4.name == 'SOURCE.DOCX', dlg4);
-  await q("document.querySelector('.xpk .xpk-ok').click()"); await wait(700);
+  await q("document.querySelector('.xpk .xpk-ok').click()"); await wait(300);
+  ok('4d2. saving over an existing SOURCE.DOCX asks to replace it first', await q("!!document.querySelector('.xpk-yes')"));
+  await q("document.querySelector('.xpk-yes').click()"); await wait(700);
   const docAfter = await q("node(['C:','DOCS','SOURCE.DOC'])"), oldSaved = await parseSavedDocx('SOURCE.DOCX');
-  ok('4e. it writes SOURCE.DOCX with the old document\'s words and bold, leaves SOURCE.DOC untouched', docAfter == docBefore && S.SOURCE_TEXT.every(t => oldSaved.html.replace(/<[^>]*>/g, ' ').includes(t)) && /<b>bold<\/b>/.test(oldSaved.html), {untouched: docAfter == docBefore, html: oldSaved.html.slice(0, 300)});
+  ok('4e. it writes SOURCE.DOCX with the old document\'s words, headings, lists, table, picture placeholder and bold, leaves SOURCE.DOC untouched', docAfter == docBefore && S.SOURCE_TEXT.every(t => oldSaved.html.replace(/<[^>]*>/g, ' ').includes(t)) && /<h1>.*Quarterly Report.*<\/h1>/.test(oldSaved.html) && /<h2>.*Details.*<\/h2>/.test(oldSaved.html) && /<ul>.*First bullet.*Second bullet/.test(oldSaved.html) && /<ol>.*First number.*Second number/.test(oldSaved.html) && /<table/.test(oldSaved.html) && /old Word picture/.test(oldSaved.html) && /<b>bold<\/b>/.test(oldSaved.html), {untouched: docAfter == docBefore, html: oldSaved.html.slice(0, 300)});
   // 5. .ODS in SpreadsheetPro (default app)
   await closeWins(); await q("openPath(['C:','DOCS','SOURCE.ODS'])"); const so = await until(p, `(()=>{const w=wins.find(w=>w.sp&&w.el.isConnected&&w.sp.file&&w.sp.file.at(-1)=='SOURCE.ODS');if(!w)return null;const sp=w.sp,sh=sp.book.sheets[0];return{app:w.app,sheets:sp.book.sheets.map(s=>s.name),A1:sp.text('A1'),A2:sp.text('A2'),B2:sp.text('B2'),A3:sp.text('A3'),B3:sp.value('B3'),A4:sp.text('A4'),B4:sp.value('B4'),A5:sp.text('A5'),B5:sp.value('B5'),B5f:sp.cell('B5')&&sp.cell('B5').f,merges:sh.merges,rendered:sh.el&&sh.el.textContent.includes('Apples')}})()`, 10000);
   ok('5a. .ODS opens in SpreadsheetPro by default: sheet Budget, values, formula =SUM(B3:B4) = 19, merged cells', so && so.app == 'sheet' && so.sheets.join() == 'Budget' && so.A1 == 'Budget' && so.A2 == 'Category' && so.B2 == 'Amount' && so.A3 == 'Apples' && so.B3 == 12 && so.A4 == 'Pears' && so.B4 == 7 && so.A5 == 'Total' && so.B5 == 19 && /SUM\(B3:B4\)/i.test(so.B5f || '') && so.merges.some(m => m.r0 == 0 && m.c0 == 0 && m.c1 == 1), so);
@@ -202,6 +233,7 @@ function sofficeRoundTrip(dir, origDocx, roundDocx) {
   await limit('DEEP.DOCX', tooDeep(), /nested too deeply/, '8b. too deep (120 nested elements): refused, "nested too deeply", nothing opened');
   await limit('PARTS.DOCX', tooManyParts(), /more than 2,000 parts/, '8c. too many parts (2001): refused, "more than 2,000 parts", nothing opened');
   await limit('LOOP.DOC', loopOle(), /looping sector chain/, '8d. .DOC with a looping OLE sector chain: refused, "looping sector chain", nothing opened');
+  await limit('SIZE.DOCX', badStoredSize(), /ZIP file is damaged/, '8e. stored ZIP part whose real size differs from its header: refused as damaged, nothing opened');
   // 9. Trusted Types and page errors
   await wait(400);
   const ttv = await q('window.__ttv');
