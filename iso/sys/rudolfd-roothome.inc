@@ -43,14 +43,22 @@ static int root_home_ask(const char *const argv[], const char *in, size_t inl, c
 	return st;
 }
 static int root_home_http(int st) { return st >= 100 && st <= 252 ? st + 300 : st == 2 ? 400 : 500; }
+/* 1.6.4 (Part 11, item 5: rudolfd-users.inc) the account's session's programs through rudolf-launchd, which drives-home cannot
+   reach: its D-Bus, portal and keyring once drives-home has started the session; Steam asked to quit before a sign-out, and
+   what the launcher started for an account ended once drives-home has ended its session */
+static void au_session_progs(const char *id);
+static void au_session_was(char *was, size_t n);
+static void au_session_quit(const char *was);
+static void au_session_gone(const char *was);
 static int root_home_unlock(const char *acct, const unsigned char *key, int session, int uid, char *err, size_t en, int *made)
 {
 	char hx[129], us[16], o[200]; for (int i = 0; i < 64; i++) sprintf(hx + 2 * i, "%02x", key[i]);
 	snprintf(us, sizeof us, "%d", uid);
 	const char *av[] = { "drives", "home-unlock", acct, session ? "1" : "0", us, NULL };
+	char was[80]; au_session_was(was, sizeof was);
 	int st = root_home_ask(av, hx, 128, o, sizeof o); explicit_bzero(hx, sizeof hx);
 	if (made) *made = 0;
-	if (session) dl_store_state();
+	if (session) { dl_store_state(); au_session_gone(was); if (!st) au_session_progs(acct); }
 	if (!st) { if (made) *made = !strcmp(o, "made"); return 0; }
 	snprintf(err, en, "%s", st == 2 ? "bad account" : *o && st >= 100 && st <= 252 ? o : "the account's folder could not be opened (the drives helper did not run)");
 	return root_home_http(st);
@@ -58,8 +66,9 @@ static int root_home_unlock(const char *acct, const unsigned char *key, int sess
 static int root_home_lock(const char *acct, int *busy)
 {
 	const char *av[] = { "drives", "home-lock", acct, NULL }; char o[300];
+	char was[80]; au_session_was(was, sizeof was); if (!strcmp(was, acct)) au_session_quit(was);
 	int st = root_home_ask(av, NULL, 0, o, sizeof o);
-	dl_store_state();
+	dl_store_state(); au_session_gone(was);
 	if (busy) *busy = !st && !strcmp(o, "busy");
 	return st ? root_home_http(st) : 0;
 }
@@ -67,9 +76,10 @@ static int root_home_bind(const char *acct, int uid, char *err, size_t en)
 {
 	char us[16], o[200]; snprintf(us, sizeof us, "%d", uid);
 	const char *av[] = { "drives", "home-bind", acct, us, NULL };
+	char was[80]; au_session_was(was, sizeof was);
 	int st = root_home_ask(av, NULL, 0, o, sizeof o);
-	dl_store_state();
-	if (!st) return 0;
+	dl_store_state(); au_session_gone(was);
+	if (!st) { au_session_progs(acct); return 0; }
 	snprintf(err, en, "%s", *o && st >= 100 && st <= 252 ? o : "the account's folders could not be shared with Linux apps (the drives helper did not run)");
 	return -1;
 }

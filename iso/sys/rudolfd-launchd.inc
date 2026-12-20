@@ -14,7 +14,8 @@
  *   ld_kill(&p, sig)    a signal to it by its pidfd (never to a pid that may since be another's); 0, or -1
  *   ld_done(&p)         its descriptors closed (it runs on; its exit status is no longer told)
  *   ld_end_account(uid, sig)   at sign-out: every program the launcher started for that account (their sessions) sent
- *                       SIGTERM or SIGKILL; how many, or -1 (no launcher: the sign-out's own way stays) */
+ *                       SIGTERM or SIGKILL; how many, or -1 (no launcher: the sign-out's own way stays)
+ * (rudolfd-launchrun.inc: rudolfd's command lines through these, and ld_privfds_close) */
 #include "rudolf-launchd.h"
 #include <sys/syscall.h>
 #ifndef SYS_pidfd_open
@@ -25,7 +26,7 @@
 #endif
 static void health_add(const char *kind, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static int ld_fd = -1;
-#define LD_FN static __attribute__((unused))   /* (rudolfd's places move to them one by one: Part 11, item 5, step 2) */
+#define LD_FN static __attribute__((unused))   /* (the root helpers built from rudolfd.c use only some) */
 typedef struct { pid_t pid; int pidfd, ch; } ld_proc;   /* ch: the launcher's pair (the exit status comes there); -1: rudolfd's own child */
 static void ld_init(void)
 {
@@ -35,7 +36,8 @@ static void ld_init(void)
 	fprintf(stderr, "rudolfd: the accounts' programs %s\n", ld_fd >= 0 ? "through rudolf-launchd (outside rudolfd's filters)" : "started by rudolfd itself (no rudolf-launchd)");
 }
 /* rudolfd's main, once its confinement is set (filtered: its mode is not "off"): without the launcher, said in the health log */
-static int ld_filtered = 1;
+static int ld_filtered;   /* (set by rudolfd's main only: in the root helpers built from rudolfd.c and in rudolfd's own children
+                              started with an option, as --cursor-theme, a program started without the launcher is by design) */
 static void ld_say(int filtered)
 {
 	ld_filtered = filtered;
@@ -145,3 +147,4 @@ LD_FN int ld_end_account(unsigned uid, int sig)
 	close(sp[0]);
 	return r == (ssize_t)sizeof a && !memcmp(a.magic, RL_END, 4) && !a.st ? a.pid : -1;
 }
+

@@ -167,6 +167,7 @@ static int exw_open(const char *acct, int priv, const char *url, char *why, size
 		mkdir("/etc/chromium", 0755); mkdir("/etc/chromium/policies", 0755); mkdir(exw_mad, 0755);
 		if (unshare(CLONE_NEWNS) || mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL) || mount(exw_pol, exw_mad, NULL, MS_BIND, NULL)
 			|| mount(NULL, exw_mad, NULL, MS_BIND | MS_REMOUNT | MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC, NULL)) { fprintf(stderr, "extwin: the policy could not be mounted: %s\n", strerror(errno)); _exit(125); }
+		ld_privfds_close();   /* (1.6.4 Part 11, item 5: the child cannot ask rudolf-launchd or rudolf-rootd) */
 		if (initgroups(pw->pw_name, pw->pw_gid) || setgid(pw->pw_gid) || setuid(pw->pw_uid) || !getuid()) _exit(126);
 		clearenv(); setenv("HOME", pw->pw_dir, 1); setenv("USER", pw->pw_name, 1); setenv("PATH", "/usr/bin:/bin", 1); setenv("FONTCONFIG_FILE", "/etc/fonts/fonts.conf", 1);
 		setenv("GOOGLE_API_KEY", "no", 1); setenv("GOOGLE_DEFAULT_CLIENT_ID", "no", 1); setenv("GOOGLE_DEFAULT_CLIENT_SECRET", "no", 1);

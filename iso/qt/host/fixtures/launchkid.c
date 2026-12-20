@@ -4,7 +4,9 @@
  *   launchkid hold          lets any process of its user read its memory (as Wine's processes let wineserver:
  *                           PR_SET_PTRACER, for Yama's ptrace scope 1), prints the address of a known string, and waits
  *   launchkid read PID ADDR process_vm_readv of PID's string at ADDR: "read ok" (0), or "read refused: ERRNO" (3)
- *   launchkid exit N        exits with N */
+ *   launchkid exit N        exits with N
+ *   launchkid env NAME...   each NAME=its value, or NAME=- (step 2: the environment rudolfd's ld_run gives)
+ *   launchkid say OUT ERR   OUT on its standard output, ERR on its standard error */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <stdio.h>
@@ -51,5 +53,7 @@ int main(int argc, char **argv)
 		printf("read refused: %s\n", n < 0 ? strerror(errno) : "a short read"); return 3;
 	}
 	if (argc >= 3 && !strcmp(argv[1], "exit")) return atoi(argv[2]);
-	fprintf(stderr, "usage: launchkid status|hold|read PID ADDR|exit N\n"); return 2;
+	if (argc >= 2 && !strcmp(argv[1], "env")) { for (int i = 2; i < argc; i++) printf("%s=%s\n", argv[i], getenv(argv[i]) ? getenv(argv[i]) : "-"); return 0; }
+	if (argc >= 4 && !strcmp(argv[1], "say")) { printf("%s\n", argv[2]); fflush(stdout); fprintf(stderr, "%s\n", argv[3]); return 0; }
+	fprintf(stderr, "usage: launchkid status|hold|read PID ADDR|exit N|env NAME...|say OUT ERR\n"); return 2;
 }

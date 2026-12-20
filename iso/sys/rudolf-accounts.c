@@ -77,11 +77,10 @@ int main(int argc, char **argv)
 		if (forget && !au_keyring_id_ok(argv[2])) return refuse("a saved password's id that is not one");
 		char au[32], ae[160]; au_app_user(au, sizeof au, ae, sizeof ae);
 		if (!strcmp(au, "rudolf")) return 109;   /* (nobody signed in: 409, as rudolfd answers before asking) */
-		/* (as api_keyring's commands: the id is checked above, so it is quoted as before) */
-		char c[700];
-		if (!forget) snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . %s; set +a; exec " AU_PORTAL " --keyring-list' 2>/dev/null", au, ae);
-		else snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . %s; set +a; exec " AU_PORTAL " --keyring-forget \"$0\"' '%s' 2>&1", au, ae, argv[2]);
-		char *o = run_out(c); size_t L = strlen(o); if (write(res_fd, o, L) < 0) {} free(o); return 0;
+		/* (as api_keyring's: rudolf-portal as the account's user, its argv with no shell, 1.6.4 Part 11 item 5: au_keyring_run.
+		   Here, in the helper, it is started by this process itself, inside the accounts helper's filter, as before: it reads
+		   and removes the keyring's items over the session's D-Bus, nothing that needs more) */
+		char *o = au_keyring_run(au, ae, forget ? argv[2] : NULL); size_t L = strlen(o); if (write(res_fd, o, L) < 0) {} free(o); return 0;
 	}
 	fprintf(stderr, "usage: accounts sync | start | keyring-list | keyring-forget ID\n");
 	return refuse("an unknown action");
