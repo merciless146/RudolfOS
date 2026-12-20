@@ -13,7 +13,7 @@ const {chromium} = require('playwright'); const http = require('http'), fs = req
 const WWW = path.join(__dirname, '../../../iso/www');
 const PORT = +process.env.DLVIEW164_PORT || 8691;
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 700) : '')) };
-const DISK = new Map(), KEYS = new Map(), OPEN = new Set(), CALLS = [], HEALTH = [], DLF = new Map(); let VN = 1, SLOW = null, SLOWTREE = 0;
+const DISK = new Map(), KEYS = new Map(), OPEN = new Set(), CALLS = [], HEALTH = [], DLF = new Map(); let VN = 1, SLOW = null, SLOWTREE = 0, TREECUT = '';
 const DL = '/home/rudolf/Downloads';
 const ver = () => 'v' + (VN++);
 const mk = a => { if (!DISK.has(a)) { const m = new Map(); ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', '.Trash', '.rudolf'].forEach(x => m.set(x, {d: 1})); DISK.set(a, m) } return DISK.get(a) };
@@ -47,7 +47,9 @@ function api(method, a, q, body) { const p = new URLSearchParams(q || ''); CALLS
   if (!OPEN.has(acct)) return [423, {ok: false, error: 'the account\'s folder is locked'}];
   const rel = p.get('path') || '';
   if (a == 'home/tree' || a == 'home/list') { const items = [...m].filter(([k]) => !rel || k.startsWith(rel + '/')).filter(([k]) => a == 'home/tree' || !k.slice(rel ? rel.length + 1 : 0).includes('/'));
-    return [200, {ok: true, items: items.map(([k, x]) => x.d ? {p: k, d: 1, s: 0, m: 0, v: 'd'} : {p: k, d: 0, s: x.b.length, m: 0, v: x.v}), more: false}] }
+    /* (1.6.4: TREECUT, a listing cut short at its limit as rudolfd's is: what is under it left out, more: true) */
+    const cut = TREECUT && a == 'home/tree' ? items.filter(([k]) => !k.startsWith(TREECUT)) : items;
+    return [200, {ok: true, items: cut.map(([k, x]) => x.d ? {p: k, d: 1, s: 0, m: 0, v: 'd'} : {p: k, d: 0, s: x.b.length, m: 0, v: x.v}), more: cut.length < items.length}] }
   if (a == 'home/read') { const x = m.get(rel); return x && !x.d ? [200, x.b] : [404, {ok: false, error: 'not found'}] }
   if (a == 'home/stat') { const x = m.get(rel); return x ? [200, {ok: true, item: {p: rel, d: x.d ? 1 : 0}}] : [404, {ok: false, error: 'not found'}] }
   if (a == 'home/link') return m.has(rel) ? [200, {ok: true, url: '/dlf/00'}] : [404, {ok: false, error: 'not found'}];
@@ -150,6 +152,14 @@ const jpeg = n => { const b = Buffer.alloc(n, 0x41); b[0] = 0xff; b[1] = 0xd8; b
   await q(`(async()=>{const D=node(downloadsPath());const pr=hdRefresh();for(let i=0;i<6;i++){await new Promise(r=>setTimeout(r,120));D['NOTE'+i+'.TXT']='n'+i;fsSave();fsFlush()}await pr;return 1})()`); SLOWTREE = 0; await q('SETTLE()'); await q('hdRefresh()'); await wait(400);
   const notes = await q(`Object.keys(node(downloadsPath())).filter(k=>/^NOTE/.test(k)).length`);
   ok('14. a re-read during a run of saves reads the tree again (at most three times) and loses none of them', notes == 6 && [0, 1, 2, 3, 4, 5].every(i => d().has('Downloads/NOTE' + i + '.TXT')) && CALLS.slice(n0).filter(c => /home\/tree/.test(c)).length >= 2, {notes, disk: [...d().keys()].filter(k => /NOTE/.test(k)), trees: CALLS.slice(n0).filter(c => /home\/tree/.test(c)).length});
+  // 1.6.4 (the owner's ThinkPad, 2026-12-19): rudolfd's walk cut short at its limit (more: true) before Downloads: nothing taken away
+  { const n1 = CALLS.length; await q('hdRefresh()'); await wait(400); const tr = CALLS.slice(n1).filter(c => /home\/tree/.test(c));
+    ok('14b. the page\'s re-read asks rudolfd to leave out hidden names (nodot=1)', tr.length > 0 && tr.every(c => /nodot=1/.test(c)), tr) }
+  const before = (await q('DLS_()')).slice().sort(); const h0 = HEALTH.length;
+  TREECUT = 'Downloads/'; await q('hdRefresh()'); await wait(500); await q('hdRefresh()'); await wait(500); await q('SETTLE()'); TREECUT = '';
+  const after = (await q('DLS_()')).slice().sort();
+  ok('14c. a listing cut short (more: true) without Downloads\' files: none taken away from the page\'s Downloads, none deleted on the disk', JSON.stringify(before) == JSON.stringify(after) && before.length > 0 && before.every(n => [...d().keys()].some(k => k.toUpperCase() == ('Downloads/' + n).toUpperCase())), {before, after, disk: [...d().keys()].filter(k => k.startsWith('Downloads/'))});
+  ok('14d. ...said once in System health: the folder is too large to show in full, nothing deleted', HEALTH.slice(h0).filter(h => /more than 200,000/.test(h.m)).length == 1, HEALTH.slice(h0));
   ok('15. no page error', !errs.length, errs);
   // the native desktop: Oracle's window is a page of its own (oneapp59.js: only it takes downloads in), File Explorer's another
   await q('(()=>{userLogout();USER=null;return 1})()'); await wait(400);

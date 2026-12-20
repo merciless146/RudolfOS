@@ -13,6 +13,8 @@ mount -t tmpfs none /run; mkdir -p /run/rudolf
 # as rudolfd does on the system: the same answers and the same files, check for check
 RDIR=; [ "$HAT_VIA" = helper ] && { RDIR="-DRD_ROOT_DIR=\"$T/root\""; mkdir -p $T/root; echo "(through the drives helper and drives-home)"; }
 gcc -O1 -w $RDIR -o $T/t $HERE/fixtures/homeapi.c -lz 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
+# (1.6.4: also with a home listing limit of 40, for checks 30-34; built here, before the binds cover /home)
+gcc -O1 -w $RDIR -DHOME_TREE_LIM=40 -o $T/t40 $HERE/fixtures/homeapi.c -lz >$T/cc40 2>&1 || { echo "FAIL build (limit 40): $(head -c 600 $T/cc40)"; exit 1; }
 truncate -s 96M $T/img; mkfs.ext4 -q -F -O encrypt $T/img; mkdir $T/m; mount -o loop $T/img $T/m || { echo "SKIP: no loop device"; exit 0; }
 R=$T/m/accounts; N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $3"; F=$((F+1)); fi; }
@@ -192,6 +194,20 @@ o=$(t "POST home/restore?acct=u-boss&id=../x" "POST home/restore?acct=u-boss&id=
 ok "27i. bad ids, Recovered itself and missing items are refused" "$(echo "$o" | sed -n 1p | grep -q ' 400 ' && echo "$o" | sed -n 2p | grep -q ' 400 ' && echo "$o" | sed -n 3p | grep -q ' 400 ' && echo "$o" | sed -n 4p | grep -q ' 404 ' && [ -d $R/u-boss/.Recovered ] && echo 1)" "$o"
 o=$(t "POST home/write?acct=u-boss&path=Documents/gone.txt <$T/a" "POST home/delete?acct=u-boss&path=Documents/gone.txt")
 ok "27j. a delete without recover (the person's own) is for good" "$([ ! -e $R/u-boss/Documents/gone.txt ] && ! grep -rqs 'gone.txt' $R/u-boss/.Recovered && echo 1)" "$o"
+# 1.6.4 (the owner's ThinkPad, 2026-12-19: Downloads, Documents, Games and the Desktop never listed: a project folder of 225,165 files
+# came first and the walk stopped at its limit). Built again with a limit of 40: a folder of 60 files alone passes it.
+t40() { $T/t40 $R "$@"; }
+U=$R/u-boss; mkdir -p "$U/AAA Project" "$U/.cache" "$U/Downloads" "$U/Games" "$U/Desktop"
+for i in $(seq 1 60); do : > "$U/AAA Project/f$i"; done; for i in 1 2 3 4 5; do : > "$U/.cache/c$i"; done
+printf 'pic' > "$U/Downloads/AURORA.JPG"; printf 'deb' > "$U/Downloads/FREEBUFF.DEB"; printf 'g' > "$U/Games/game.bin"; printf 'l' > "$U/Desktop/note.txt"
+o=$(t40 "GET home/tree?acct=u-boss&nodot=1")
+ok "30. a folder larger than the limit: the desktop's own folders are listed all the same (Downloads, Games, Desktop: walked first)" "$([ "$(has "$o" '"Downloads/AURORA.JPG"')" = 1 ] && [ "$(has "$o" '"Downloads/FREEBUFF.DEB"')" = 1 ] && [ "$(has "$o" '"Games/game.bin"')" = 1 ] && [ "$(has "$o" '"Desktop/note.txt"')" = 1 ] && echo 1)" "$(echo "$o" | head -c 900)"
+ok "31. ...and the listing says it was cut short (more: true)" "$(has "$o" '"more":true')" "$(echo "$o" | tail -c 200)"
+ok "32. nodot=1: nothing whose name starts with a dot (.cache, .Trash, .rudolf)" "$([ "$(has "$o" '".cache')" = 0 ] && [ "$(has "$o" '".Trash')" = 0 ] && [ "$(has "$o" '"p":".rudolf')" = 0 ] && echo 1)" "$(echo "$o" | head -c 600)"
+o=$(t "GET home/tree?acct=u-boss")
+ok "33. without nodot (other callers): hidden names listed as before, nothing cut short under the usual limit" "$([ "$(has "$o" '".cache/c1"')" = 1 ] && [ "$(has "$o" '"more":false')" = 1 ] && [ "$(has "$o" '"Downloads/AURORA.JPG"')" = 1 ] && echo 1)" "$(echo "$o" | head -c 600)"
+o=$(t "GET home/tree?acct=u-boss&path=AAA%20Project&nodot=1"); ok "34. a sub-folder asked for: its own files, none of the desktop's folders mixed in" "$([ "$(has "$o" '"AAA Project/f60"')" = 1 ] && [ "$(has "$o" '"Downloads/')" = 0 ] && echo 1)" "$(echo "$o" | head -c 400)"
+rm -rf "$U/AAA Project" "$U/.cache" "$U/Downloads/AURORA.JPG" "$U/Downloads/FREEBUFF.DEB" "$U/Games/game.bin" "$U/Desktop/note.txt"
 o=$(BIND=1 t "POST home/lock?acct=u-boss")
 if [ "$HAT_VIA" = helper ]; then
 	# (1.6.1: the checks above went through the helper: with a drives helper that only fails, the unlock fails)
