@@ -47,6 +47,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Sharing a folder with other computers, step 1: the share server (1.6.4 Part 23; the owner's decisions of 2026-12-20).**
+  Samba's smbd joins the system, started only while a folder is shared, by a new root helper (rudolf-smb) and never as a
+  service of its own. It speaks SMB 3 only, with signing and encryption required on every share that has a password (a guest
+  share, which the owner allowed per folder, is read-only and has neither, since a guest has no key to sign with). Files are
+  read and written as the account's own Linux user, from that account's own folders only. Hidden folders and links are never
+  reached. The other computer signs in with a share password of its own, never the account's. smbd keeps four capabilities
+  and is held by Landlock to its own folders and the shared ones. File Explorer's Sharing tab, the requests, the firewall
+  and the stop-on-lock setting follow in the next steps.
 - **Native shows the shutting-down and restarting screen.** On the owner's ThinkPad, Native played the shut-down chime but
   showed no "Shutting down…" or "Restarting…" screen as Chromium does. The native desktop now draws the same screen as soon as
   Shut down or Restart is chosen: the dark blue background, Rudolf's logo, the title, what is being done ("Saving your files…",

@@ -3306,6 +3306,15 @@ as the network's own isolation (a café's Wi-Fi). The image grows.
    once and starts it again at unlock.
 6. Who may share: **every account, with an administrator's approval each time** (Part 12's fresh confirmation).
 7. **Both editions** (Rudolf OS and WendigOS; WendigOS's build switch carries it as everything else of `main`).
+**Step 1 built (2026-12-20, Claude, branch `smbserve164`):** item 1 (the server) and item 3 (as the account's own user):
+`iso/sys/rudolf-smb.c`, the root helper "smb" (start, stop, status, passwd, check), smbd's settings written from checked lines
+(SMB 3 only; signing and encryption required on every share with a password, and on the whole server when there is no guest
+share; guest shares read-only, `guest only`, unencrypted: a guest has no session key; `force user` the account; hidden names
+vetoed; links never followed; NetBIOS, printers, user shares off; one network only), smbd confined (setuid, setgid,
+net_bind_service, dac_read_search; no_new_privs; Landlock: its folders and the shared ones); `iso/systools/mksamba.sh`
+(smbd, pdbedit, smbstatus, Samba's libraries and gensec's krb5: about 80 MB with nothing of the base layer, less against it:
+measured by the release); `rudolf-smb` (953) in the image's users. Tested by `iso/qt/host/smbserve164_t.sh` (17 checks with a
+real smbclient). Next: rudolfd's requests and the firewall (items 2, 4 to 7), then File Explorer and Settings (item 8).
 **Status (2026-12-20): decided; to build in 1.6.4.** Claude builds items 1 to 7 and 9 (the server, rudolfd's requests, the
 confinement, the firewall, accounts and passwords: the security-critical side); item 8's pages (File Explorer's Sharing tab, the
 Settings drop-down, Help) may go to Freebuff after Claude's requests are merged, with Claude's review. The image's growth is

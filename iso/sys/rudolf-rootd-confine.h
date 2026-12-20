@@ -55,6 +55,10 @@ static const struct { const char *name; uint64_t keep; } HELPER_CAPS[] = {
 	/* the firmware list (1.6.3 Part 32): fwupdtool's get-devices and get-updates, read-only; the helper drops even this before
 	   it runs fwupdtool (rudolf-fwupd.c), which reads root's device nodes as their owner, and writes only its own folder */
 	{ "fwupd", CB(CAP_DAC_READ_SEARCH) },
+	/* sharing a folder (1.6.4 Part 23): the helper checks the account's folders (its 0700 home: dac_read_search) and starts
+	   Samba's smbd, which acts as the account (setuid, setgid) and listens on port 445 (net_bind_service); smbd keeps these four
+	   and nothing else (rudolf-smb.c), with Landlock on its own folders and the shared ones */
+	{ "smb", CB(CAP_DAC_READ_SEARCH) | CB(CAP_SETUID) | CB(CAP_SETGID) | CB(CAP_NET_BIND_SERVICE) },
 	{ NULL, 0 }
 };
 /* the system calls of CF_HELPER_DENY a helper may still make, by name: the power helper restarts and sets the clock */
