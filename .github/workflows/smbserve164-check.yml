@@ -1,0 +1,28 @@
+name: Sharing a folder - the share server (1.6.4 Part 23)
+# docs/plan-1.6.4.md Part 23 (the owner's decisions of 2026-12-20): rudolf-smb, the root helper that starts Samba's smbd confined
+# for the signed-in account's shared folders, against Samba's own smbclient (iso/qt/host/smbserve164_t.sh); and the base layer's
+# Samba (iso/systools/mksamba.sh), its size in the summary.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['smbserve164']
+    paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', '.github/workflows/smbserve164-check.yml']
+  pull_request:
+    paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', '.github/workflows/smbserve164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Samba and its client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq samba smbclient gcc >/dev/null && sudo systemctl stop smbd nmbd samba-ad-dc 2>/dev/null; true
+      - name: "smbserve164_t.sh: the helper against smbclient (SMB 3, encryption, read-only, guests, the account's folders only, confined)"
+        run: sudo sh iso/qt/host/smbserve164_t.sh
+      - name: "mksamba.sh: what the base layer gets"
+        run: |
+          R=$(mktemp -d); o=$(sh iso/systools/mksamba.sh $R); echo "$o"; echo "::notice title=Samba in the base layer (alone, no base libraries)::$o"

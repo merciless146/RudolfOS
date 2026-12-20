@@ -166,6 +166,10 @@ gcc -O2 $HARD -o usr/lib/rudolf/root/fprint "$SYS/rudolf-fprint.c" $(pkg-config 
 copy_deps usr/lib/rudolf/root/fprint
 # 1.6.3 (docs/plan-1.6.3.md Part 32): the firmware list's helper, read-only (fwupdtool's get-devices and get-updates)
 gcc -O2 $HARD -o usr/lib/rudolf/root/fwupd "$SYS/rudolf-fwupd.c" && chmod 700 usr/lib/rudolf/root/fwupd
+# 1.6.4 (docs/plan-1.6.4.md Part 23): sharing a folder with other computers: the share server's helper, and Samba's smbd,
+# pdbedit and smbstatus with their libraries (systools/mksamba.sh)
+gcc -O2 $HARD -o usr/lib/rudolf/root/smb "$SYS/rudolf-smb.c" && chmod 700 usr/lib/rudolf/root/smb
+SMV=$(sh "$HERE/systools/mksamba.sh" "$OUT" 2>&1) && echo "samba: $SMV" || echo "mkrootfs: no share server ($SMV; apt-get install samba)"
 gcc -O2 $HARD -o usr/bin/rpk "$SYS/rpk.c" -lcrypto
 gcc -O2 $HARD -o usr/bin/rudolf-update "$SYS/rudolf-update.c" -lcrypto -ldl
 gcc -O2 $HARD -o usr/bin/rudolf-print "$SYS/rudolf-print.c" -ldl
@@ -315,6 +319,7 @@ messagebus:x:100:102::/nonexistent:/bin/false
 ai:x:950:950:Blitzen model engine:/persist/ai/cache:/bin/false
 tor:x:951:951:Tor (Oracle's Tor windows):/run/rudolf/tor:/bin/false
 print:x:952:952:Printing (rudolf-printq):/nonexistent:/bin/false
+rudolf-smb:x:953:953:Sharing (Samba's passdb only; no login):/nonexistent:/bin/false
 nobody:x:65534:65534:nobody:/:/bin/false
 E
 cat > etc/group <<'E'
@@ -338,6 +343,7 @@ ai:x:950:
 tor:x:951:
 print:x:952:
 nogroup:x:65534:
+rudolf-smb:x:953:
 E
 echo 'root:*:19000:0:99999:7:::' > etc/shadow; echo 'rudolf:*:19000:0:99999:7:::' >> etc/shadow; chmod 600 etc/shadow
 # 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader, libdvdread and libdvdnav (step 4: the menus), and its user (discread, 953). It
