@@ -27,7 +27,7 @@ printf '#!/bin/sh\necho "wpa_cli $*" >> $ST/log\n' > $B/wpa_cli
 printf '#!/bin/sh\necho "firewall $*" >> $ST/log\n' > $T/fw; printf '#!/bin/sh\necho "wifi.sh $*" >> $ST/log\n' > $T/ws
 chmod +x $B/* $T/fw $T/ws
 NET=$T/net; mkdir -p $NET/wlan0/wireless $NET/wlan0/phy80211 $NET/usb0; echo phy0 > $NET/wlan0/phy80211/name
-export RUDOLF_TEST_PATH=$B RUDOLF_WIFI_NET=$NET RUDOLF_HOTSPOT_RUN=$T/run RUDOLF_HOTSPOT_SAVED=$T/saved RUDOLF_HOTSPOT_LOG=$T/hlog RUDOLF_FIREWALL=$T/fw RUDOLF_WIFISH=$T/ws RUDOLF_IPFWD=$T/fwd
+export RUDOLF_WIFI_LOG=$T/wifilog RUDOLF_TEST_PATH=$B RUDOLF_WIFI_NET=$NET RUDOLF_HOTSPOT_RUN=$T/run RUDOLF_HOTSPOT_SAVED=$T/saved RUDOLF_HOTSPOT_LOG=$T/hlog RUDOLF_FIREWALL=$T/fw RUDOLF_WIFISH=$T/ws RUDOLF_IPFWD=$T/fwd
 J() { sh $H status | python3 -c "import json,sys;d=json.load(sys.stdin);print(d$1)"; }
 echo "default via 10.0.0.1 dev wlan0" > $T/route
 ok "1. connected by Wi-Fi with a chip that cannot do both: it says so (connect by cable or a phone instead)" $([ "$(J "['canAP']")" = True ] && [ "$(J "['both']")" = False ] && J "['why']" | grep -q "cannot share the Wi-Fi it is connected to" && echo 1 || echo 0)

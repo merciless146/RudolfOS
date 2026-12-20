@@ -43,7 +43,7 @@ stop() {
 	nft delete table ip rudolf_hotspot 2>/dev/null; $FW hotspot off >/dev/null 2>&1
 	if [ -n "$IF" ]; then ip addr flush dev "$IF" 2>/dev/null; [ "$(cat $R/made 2>/dev/null)" = 1 ] && iw dev "$IF" del 2>/dev/null; fi
 	# the Wi-Fi given back to the computer's own use when it was the access point itself
-	[ "$(cat $R/made 2>/dev/null)" = 0 ] && $WS reconnect >/dev/null 2>&1
+	[ "$(cat $R/made 2>/dev/null)" = 0 ] && RUDOLF_WIFI_ASKER="the hotspot (turned off)" $WS reconnect >/dev/null 2>&1
 	rm -f $R/hostapd.pid $R/dnsmasq.pid $R/if $R/made $R/ssid $R/band $R/uplink $R/hostapd.conf
 	echo "$(date) hotspot off" >> $LOG; echo "The hotspot is off."
 }
@@ -59,7 +59,11 @@ start() {
 	if [ "$U" = "$W" ]; then   # both at once: a second interface, on the connection's own channel
 		IF=ap0; iw dev "$W" interface add $IF type __ap || { echo "The access point could not be made."; return 1; }; echo 1 > $R/made
 		F=$(iw dev "$W" link 2>/dev/null | sed -n 's/.*freq: \([0-9]*\).*/\1/p'); [ -n "$F" ] && { [ "$F" -ge 4900 ] && BAND=5 || BAND=2.4; }
-	else IF=$W; echo 0 > $R/made; wpa_cli -p /run/rudolf/wpa -i "$W" terminate >/dev/null 2>&1; sleep 1; fi
+	else IF=$W; echo 0 > $R/made
+		# (1.6.4: said in the Wi-Fi's own log too, as wifi.sh says what asked for each disconnect)
+		WL=${RUDOLF_WIFI_LOG:-/run/rudolf/wifi.log}
+		{ echo "$(date) wifi: $W: its service stopped (asked by the hotspot: the Wi-Fi becomes the access point)" >> "$WL"; echo "$(date +%s) its service stopped (asked by the hotspot)" > "${WL%/*}/wifi-asked-$W"; } 2>/dev/null
+		wpa_cli -p /run/rudolf/wpa -i "$W" terminate >/dev/null 2>&1; sleep 1; fi
 	if [ "$BAND" = 5 ]; then MODE=a; CH=36; [ -n "$F" ] && CH=$(( (F - 5000) / 5 )); else MODE=g; CH=6; [ -n "$F" ] && [ "$F" -lt 4900 ] && CH=$(( (F - 2407) / 5 )); fi
 	umask 077
 	cat > $R/hostapd.conf <<E
