@@ -7,8 +7,9 @@
 # none. What can be checked without the card: the files (libpci in the base layer, from both the release's path and the full
 # build's; the release's layer check asks for it), the environment (LIBVA_DRIVERS_PATH: the base layer's driver folder, only
 # with the features), the switches (the sandbox never weakened, the features' names), the device permissions (render nodes
-# readable and writable by the account), libva kept with Chromium only when the snap's is newer, and ANGLE's scan itself
-# through libpci where this machine has it.   sh vaapi164_t.sh
+# readable and writable by the account), libva kept with Chromium only when the snap's is newer, an unchanged Chromium's
+# kept layer refreshed when the snap's newer libva differs from it, and ANGLE's scan itself through libpci where this
+# machine has it.   sh vaapi164_t.sh
 HERE=$(cd "$(dirname "$0")" && pwd); ISO=$HERE/../..; SE=$ISO/sys/root/usr/lib/rudolf/session
 N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1${3:+ - $(echo "$3" | head -c 1200)}"; F=$((F+1)); fi; }
 W=$(mktemp -d); trap 'rm -rf $W' EXIT
@@ -72,8 +73,53 @@ if command -v mksquashfs >/dev/null; then
 	o=$(run 0); ok "15. ...but not when chrome runs on this machine's C library" "$([ -z "$o" ] && echo 1)" "[$o] $(cat $W/cf.err)"
 	snap 2000; o=$(run 1); ok "16. the snap's not newer: the system's serves" "$([ -z "$o" ] && echo 1)" "[$o] $(cat $W/cf.err)"
 	snap ""; o=$(run 1); ok "17. the snap has none: the system's serves" "$([ -z "$o" ] && grep -q 'carries none' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	# the snap carries no libva of its own (the real one since core26): its GPU content snap's (mesa-2604), from the store
+	{ echo 'store_snap() { [ "$1" = mesa-2604 ] && [ -s "$W/g.stand" ] && cp "$W/g.stand" "$2" && echo 26.0.3-snap278; }'; cat $W/cf.sh; } > $W/cfg.sh
+	gsnap() {   # $1: the provider's libva version, or "" for a provider without one; $2: the plug's provider name
+		rm -rf $W/sn $W/gp $W/g.stand; mkdir -p $W/sn/meta $W/sn/usr/lib/chromium-browser $W/gp/mesa-2604/usr/lib/x86_64-linux-gnu $W/gp/mesa-2604/usr/lib/i386-linux-gnu/dri
+		printf 'name: chromium\nbase: core26\napps:\n  chromium:\n    plugs:\n    - opengl\nplugs:\n  gtk-3-themes:\n    interface: content\n    default-provider: gtk-common-themes\n  gpu-2604:\n    interface: content\n    target: $SNAP/gpu-2604\n    default-provider: %s\n  desktop:\n    mount-host-font-cache: false\n' "$2" > $W/sn/meta/snap.yaml
+		mksquashfs $W/sn $W/c.snap -quiet -no-progress -noappend >/dev/null 2>&1
+		D=$W/gp/mesa-2604/usr/lib/x86_64-linux-gnu
+		[ -n "$1" ] && { printf 'va%s' "$1" > $D/libva.so.2.$1.0; printf 'drm%s' "$1" > $D/libva-drm.so.2.$1.0; ln -s libva.so.2.$1.0 $D/libva.so.2; ln -s libva-drm.so.2.$1.0 $D/libva-drm.so.2
+			: > $D/libva-x11.so.2.$1.0; : > $W/gp/mesa-2604/usr/lib/i386-linux-gnu/libva.so.2.$1.0; : > $D/../x86_64-linux-gnu/libgallium.so; }
+		mksquashfs $W/gp $W/g.stand -quiet -no-progress -noappend >/dev/null 2>&1; }
+	grun() { rm -rf $W/out $W/va $W/vm $W/vg $W/g.snap; mkdir -p $W/out; [ "$1" = 1 ] && mkdir -p $W/out/glibc
+		W=$W OUT=$W/out ARCH=amd64 bash -c ". $W/cfg.sh" 2>$W/cf.err; ls $W/out | grep libva | tr '\n' ' '; }
+	gsnap 2300 mesa-2604; o=$(grun 1)
+	ok "17b. the snap has no libva but its gpu-2604 plug's provider (mesa-2604) has 2.23: its libva.so.2 and libva-drm.so.2 kept beside chrome, real files, nothing else" \
+		"$([ "$o" = "libva-drm.so.2 libva.so.2 " ] && [ ! -L $W/out/libva.so.2 ] && [ "$(cat $W/out/libva.so.2)" = va2300 ] && [ "$(cat $W/out/libva-drm.so.2)" = drm2300 ] && grep -q 'GPU content snap mesa-2604 26.0.3-snap278' $W/cf.err && grep -q 'the snap.s (2300) is newer than this machine.s (2000)' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	o=$(grun 0); ok "17c. ...not when chrome runs on this machine's C library (the provider is not even fetched)" "$([ -z "$o" ] && ! grep -q 'GPU content snap' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	gsnap 2000 mesa-2604; o=$(grun 1); ok "17d. ...a provider's libva not newer than the system's: the system's serves" "$([ -z "$o" ] && grep -q 'is not newer' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	gsnap "" mesa-2604; o=$(grun 1); ok "17e. ...a provider without libva: the system's serves" "$([ -z "$o" ] && grep -q 'carries none' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	gsnap 2300 'mesa-2604;x'; o=$(grun 1); ok "17f. ...a provider name that is not a plain snap name is never fetched" "$([ -z "$o" ] && ! grep -q 'GPU content snap' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
+	gsnap 2300 other-gpu; o=$(grun 1); ok "17g. ...a provider the store does not have: said, and the system's serves" "$([ -z "$o" ] && grep -q 'could not be fetched' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
 	ok "18. mkrootfs.sh lists what the kept libva needs (chrome's own program loader), so the base layer has it" "$(grep -q 'opt/chromium/libvk_swiftshader.so opt/chromium/libva.so.2 opt/chromium/libva-drm.so.2; do' $M && echo 1)"
 else echo "SKIP 14-18: no squashfs-tools here"; fi
+
+# ---- an unchanged Chromium's kept layer is refreshed when chromium_fetch.sh brought the snap's newer libva
+# (follow-up of 2026-12-20: r2026122003 kept Chromium 159's layer from before this step, so it still loaded the system's
+# libva 2.20 and logged "Installed VAAPI version is too old. min supported version: 1.23 installed version: 1.20")
+ok "20. ci_release.sh checks an unchanged Chromium's kept layer for the snap's newer libva before keeping it" \
+	"$(grep -Fq 'if [ "$NV" = "$CH" ]; then' $C && grep -Fq 'chromium_libva_changed "$W/new/chromium.sfs" "$W/chrome" || { echo "Chromium $NV unchanged"; return 0; }' $C && ! grep -Fq '[ "$NV" = "$CH" ] && { echo "Chromium $NV unchanged"; return 0; }' $C && echo 1)"
+if command -v mksquashfs >/dev/null && command -v unsquashfs >/dev/null; then
+	awk '/^chromium_libva_changed\(\) \{/{f=1} f{print} f&&/^\}/{exit}' "$C" > $W/libva_fn.sh
+	mkdir -p $W/lc/opt/chromium $W/newc $W/newd $W/newnone
+	printf chrome > $W/lc/opt/chromium/chrome
+	printf v1 > $W/newc/libva.so.2; printf d1 > $W/newc/libva-drm.so.2
+	mksquashfs $W/lc $W/l0.sfs -quiet -no-progress -noappend >/dev/null 2>&1
+	printf v1 > $W/lc/opt/chromium/libva.so.2; printf d1 > $W/lc/opt/chromium/libva-drm.so.2
+	mksquashfs $W/lc $W/l1.sfs -quiet -no-progress -noappend >/dev/null 2>&1
+	rm $W/lc/opt/chromium/libva-drm.so.2
+	mksquashfs $W/lc $W/l2.sfs -quiet -no-progress -noappend >/dev/null 2>&1
+	printf v1 > $W/newd/libva.so.2; printf d2 > $W/newd/libva-drm.so.2
+	chk() { sh -c ". $W/libva_fn.sh; chromium_libva_changed \"\$1\" \"\$2\" && echo changed || echo same" _ "$1" "$2"; }
+	m=$(chk $W/l0.sfs $W/newc); s=$(chk $W/l1.sfs $W/newc); m1=$(chk $W/l2.sfs $W/newc); d=$(chk $W/l1.sfs $W/newd); n=$(chk $W/l1.sfs $W/newnone)
+	ok "21. ...the layer is refreshed when either snap libva file is missing or different, and kept when both are already there" \
+		"$([ "$m" = changed ] && [ "$s" = same ] && [ "$m1" = changed ] && [ "$d" = changed ] && [ "$n" = same ] && echo 1)" \
+		"missing=$m same=$s one-missing=$m1 different=$d no-snap-libva=$n"
+else echo "SKIP 21: no squashfs-tools here (apt-get install squashfs-tools)"; fi
+ok "22. ...the release notes name the unchanged Chromium's newer libva, and the start test and new-version note stay" \
+	"$(grep -Fq 'NOTES+=("Chromium $NV (with newer libva)")' $C && grep -Fq 'NOTES+=("Chromium $NV")' $C && grep -Fq 'did not start inside Rudolf OS' $C && echo 1)"
 
 # ---- ANGLE's own scan through libpci (gpu_info_util/SystemInfo_libpci.cpp), where this machine has libpci and its headers:
 # each display-class PCI device with its vendor and device, as sysfs has them (on a machine with no display device: none)

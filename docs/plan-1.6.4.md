@@ -3112,14 +3112,25 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    authorization and the per-account users as they were. Intel's cards stay off VA-API (Part 13 of 1.6.3: the Dell's UHD 620),
    though iHD is in the image. **Native:** Oracle's Chromium on Native is the same Chromium and gets the same fix; Native's and
    Lite's own WebKit decode through GStreamer's va plug-in (1.6.3 Part 11, #814), which finds the card through udev, not libpci:
-   not this cause, and not measured on the ThinkPad yet (checklist). Tests: `vaapi164_t.sh` 19/19 (the files, the layer check,
-   the environment, the switches, the render nodes' permissions, the libva choice, ANGLE's scan through libpci against sysfs),
-   `gpu163_t.sh` 8/8 with 5b (addgpu.sh packs libpci and what it needs), in gpu-check.yml.
+   not this cause, and not measured on the ThinkPad yet (checklist). Tests: `vaapi164_t.sh` 22/22 (the files, the layer check,
+   the environment, the switches, the render nodes' permissions, the libva choice, the unchanged layer's refresh, ANGLE's
+   scan through libpci against sysfs), `gpu163_t.sh` 8/8 with 5b (addgpu.sh packs libpci and what it needs), in gpu-check.yml.
+   **Follow-up (2026-12-20, the ThinkPad on r2026122003, devlink 000871-000878; PR #1379):** the beta kept Chromium 159's
+   layer from before step 2, so it still loaded the system libva 2.20 and logged "Installed VAAPI version is too old. min
+   supported version: 1.23 installed version: 1.20". `ci_release.sh` now checks an unchanged Chromium's kept layer
+   (`chromium_libva_changed`) and repacks it with the same Chromium plus the snap's newer libva when either file is missing
+   or different; the start test runs again. `vaapi164_t.sh` checks 20-22.
+   **Follow-up 2 (2026-12-20, Claude):** #1379 alone changes nothing: both release builds said "libva: the snap carries none of
+   its own". A probe of the snap (run 50586322456) found it has no libva; it plugs `gpu-2604` with default provider `mesa-2604`,
+   which has `mesa-2604/usr/lib/x86_64-linux-gnu/libva.so.2.2300.0` and `libva-drm.so.2.2300.0`. `chromium_fetch.sh` now takes
+   those two from that provider (from the store) when the snap has none and chrome runs on the snap's C library; the existing
+   newer-than-the-system's rule still decides. Checked on GitHub's runner (run 50586623990): kept 2.23, both load with the
+   bundled glibc 2.43 and the system's libdrm. `vaapi164_t.sh` checks 17b-17g.
    **For the owner to decide (not built):** Renoir's video engine (VCN 2) has no AV1, and YouTube often picks AV1, which then stays
    on the processor even with this fix. An "h264ify"-like choice (Oracle telling YouTube it cannot play AV1 where the card cannot
    decode it, so YouTube sends VP9) would move most of YouTube onto the card on such computers; it changes what websites see
    (Part 17's fingerprinting: the answer would differ by card), so it is the owner's choice: off, automatic by card, or a setting.
-   **Status (2026-12-20): built.** **Owner's checklist (the ThinkPad, after the next beta):** chrome://gpu shows GPU0
+   **Status (2026-12-20): built; follow-up PR #1379 (an unchanged Chromium's layer gets the snap's newer libva).** **Owner's checklist (the ThinkPad, after the next beta):** chrome://gpu shows GPU0
    VENDOR=0x1002, DEVICE=0x1636 and "Video Decode: Hardware accelerated"; chrome://media-internals for a VP9 video
    (YouTube's "Stats for nerds" codec vp09) shows kIsPlatformVideoDecoder true and VaapiVideoDecoder (or VDVideoDecoder); no
    "Installed VAAPI version is too old" in the session log; the processor's temperature during 10 minutes of a 1080p VP9 video,
