@@ -7,8 +7,9 @@
 # none. What can be checked without the card: the files (libpci in the base layer, from both the release's path and the full
 # build's; the release's layer check asks for it), the environment (LIBVA_DRIVERS_PATH: the base layer's driver folder, only
 # with the features), the switches (the sandbox never weakened, the features' names), the device permissions (render nodes
-# readable and writable by the account), libva kept with Chromium only when the snap's is newer, and ANGLE's scan itself
-# through libpci where this machine has it.   sh vaapi164_t.sh
+# readable and writable by the account), libva kept with Chromium only when the snap's is newer, an unchanged Chromium's
+# kept layer refreshed when the snap's newer libva differs from it, and ANGLE's scan itself through libpci where this
+# machine has it.   sh vaapi164_t.sh
 HERE=$(cd "$(dirname "$0")" && pwd); ISO=$HERE/../..; SE=$ISO/sys/root/usr/lib/rudolf/session
 N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1${3:+ - $(echo "$3" | head -c 1200)}"; F=$((F+1)); fi; }
 W=$(mktemp -d); trap 'rm -rf $W' EXIT
@@ -74,6 +75,31 @@ if command -v mksquashfs >/dev/null; then
 	snap ""; o=$(run 1); ok "17. the snap has none: the system's serves" "$([ -z "$o" ] && grep -q 'carries none' $W/cf.err && echo 1)" "[$o] $(cat $W/cf.err)"
 	ok "18. mkrootfs.sh lists what the kept libva needs (chrome's own program loader), so the base layer has it" "$(grep -q 'opt/chromium/libvk_swiftshader.so opt/chromium/libva.so.2 opt/chromium/libva-drm.so.2; do' $M && echo 1)"
 else echo "SKIP 14-18: no squashfs-tools here"; fi
+
+# ---- an unchanged Chromium's kept layer is refreshed when chromium_fetch.sh brought the snap's newer libva
+# (follow-up of 2026-12-20: r2026122003 kept Chromium 159's layer from before this step, so it still loaded the system's
+# libva 2.20 and logged "Installed VAAPI version is too old. min supported version: 1.23 installed version: 1.20")
+ok "20. ci_release.sh checks an unchanged Chromium's kept layer for the snap's newer libva before keeping it" \
+	"$(grep -Fq 'if [ "$NV" = "$CH" ]; then' $C && grep -Fq 'chromium_libva_changed "$W/new/chromium.sfs" "$W/chrome" || { echo "Chromium $NV unchanged"; return 0; }' $C && ! grep -Fq '[ "$NV" = "$CH" ] && { echo "Chromium $NV unchanged"; return 0; }' $C && echo 1)"
+if command -v mksquashfs >/dev/null && command -v unsquashfs >/dev/null; then
+	awk '/^chromium_libva_changed\(\) \{/{f=1} f{print} f&&/^\}/{exit}' "$C" > $W/libva_fn.sh
+	mkdir -p $W/lc/opt/chromium $W/newc $W/newd $W/newnone
+	printf chrome > $W/lc/opt/chromium/chrome
+	printf v1 > $W/newc/libva.so.2; printf d1 > $W/newc/libva-drm.so.2
+	mksquashfs $W/lc $W/l0.sfs -quiet -no-progress -noappend >/dev/null 2>&1
+	printf v1 > $W/lc/opt/chromium/libva.so.2; printf d1 > $W/lc/opt/chromium/libva-drm.so.2
+	mksquashfs $W/lc $W/l1.sfs -quiet -no-progress -noappend >/dev/null 2>&1
+	rm $W/lc/opt/chromium/libva-drm.so.2
+	mksquashfs $W/lc $W/l2.sfs -quiet -no-progress -noappend >/dev/null 2>&1
+	printf v1 > $W/newd/libva.so.2; printf d2 > $W/newd/libva-drm.so.2
+	chk() { sh -c ". $W/libva_fn.sh; chromium_libva_changed \"\$1\" \"\$2\" && echo changed || echo same" _ "$1" "$2"; }
+	m=$(chk $W/l0.sfs $W/newc); s=$(chk $W/l1.sfs $W/newc); m1=$(chk $W/l2.sfs $W/newc); d=$(chk $W/l1.sfs $W/newd); n=$(chk $W/l1.sfs $W/newnone)
+	ok "21. ...the layer is refreshed when either snap libva file is missing or different, and kept when both are already there" \
+		"$([ "$m" = changed ] && [ "$s" = same ] && [ "$m1" = changed ] && [ "$d" = changed ] && [ "$n" = same ] && echo 1)" \
+		"missing=$m same=$s one-missing=$m1 different=$d no-snap-libva=$n"
+else echo "SKIP 21: no squashfs-tools here (apt-get install squashfs-tools)"; fi
+ok "22. ...the release notes name the unchanged Chromium's newer libva, and the start test and new-version note stay" \
+	"$(grep -Fq 'NOTES+=("Chromium $NV (with newer libva)")' $C && grep -Fq 'NOTES+=("Chromium $NV")' $C && grep -Fq 'did not start inside Rudolf OS' $C && echo 1)"
 
 # ---- ANGLE's own scan through libpci (gpu_info_util/SystemInfo_libpci.cpp), where this machine has libpci and its headers:
 # each display-class PCI device with its vendor and device, as sysfs has them (on a machine with no display device: none)

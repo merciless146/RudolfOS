@@ -41,9 +41,24 @@ NOTES=(); CH=$(pv chromium); KV=$(pv kernel); KCFG=""
 for f in vmlinuz base.sfs chromium.sfs desktop.sfs modules.sfs; do cp "$PREV/$f" "$W/new/$f"; done
 
 # ---- Chromium
+# 1.6.4 (docs/plan-1.6.4.md Part 21, item 12, follow-up from the ThinkPad on r2026122003): chromium_fetch.sh keeps the snap's
+# newer libva.so.2 and libva-drm.so.2 beside chrome when chrome runs on the snap's bundled C library. An unchanged Chromium's
+# layer kept from an earlier release predates that step, so it still loaded the system's older libva ("Installed VAAPI version
+# is too old"). Says whether the kept layer lacks either file or has a different one than the fetched snap brought.
+chromium_libva_changed() {   # $1: kept chromium.sfs; $2: fetched chromium tree
+	[ -e "$2/libva.so.2" ] && [ -e "$2/libva-drm.so.2" ] || return 1
+	for l in libva.so.2 libva-drm.so.2; do
+		unsquashfs -cat "$1" "opt/chromium/$l" 2>/dev/null | cmp -s - "$2/$l" || return 0
+	done
+	return 1
+}
 try_chromium() {
 	systools/chromium_fetch.sh "$1" "$W/chrome" || return 1
-	NV=$(cat "$W/chrome.version"); [ "$NV" = "$CH" ] && { echo "Chromium $NV unchanged"; return 0; }
+	NV=$(cat "$W/chrome.version")
+	if [ "$NV" = "$CH" ]; then
+		chromium_libva_changed "$W/new/chromium.sfs" "$W/chrome" || { echo "Chromium $NV unchanged"; return 0; }
+		echo "Chromium $NV unchanged; its layer gets the snap's newer libva"
+	fi
 	# never a lower version: Chromium does not open a profile written by a newer one (1.5.8 shipped Chrome for
 	# Testing 158 from the fallback; the snap's Chromium replaces it only once it is 158 or newer)
 	[ "$(printf '%s\n%s\n' "$NV" "$CH" | sort -V | tail -1)" = "$NV" ] || { echo "Chromium $NV from $1 is older than the release's $CH: kept $CH"; NOTES+=("Chromium $CH kept (the $1 has $NV, older)"); return 0; }
@@ -62,7 +77,9 @@ try_chromium() {
 	sudo umount "$W/root/proc" "$W/root/dev"; sudo rm -rf "$W/root"
 	[ "$OK" -ge 1 ] || { echo "Chromium $NV from $1 did not start inside Rudolf OS"; return 1; }
 	case "$BR" in Chromium\ *) ;; *) [ "$1" = playwright ] || { echo "the browser from $1 says \"$BR\", not Chromium"; return 1; };; esac
-	$MK "$W/cs" "$W/new/chromium.sfs" $SQ; CH=$NV; NOTES+=("Chromium $NV"); return 0
+	$MK "$W/cs" "$W/new/chromium.sfs" $SQ
+	if [ "$NV" = "$CH" ]; then NOTES+=("Chromium $NV (with newer libva)"); else NOTES+=("Chromium $NV"); fi
+	CH=$NV; return 0
 }
 # CHROMIUM_FROM=none skips Chromium (local test builds)
 # (1.5.9: no fallback to another kind of Chromium: when the snap cannot be had, the previous release's chromium.sfs
