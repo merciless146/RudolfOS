@@ -93,7 +93,11 @@ async function gameLock(at){
  const wel=at.f.closest('.win'),W=wel&&typeof wins!='undefined'&&wins.find(o=>o.el===wel);if(W&&!wel.classList.contains('act'))W.focus();
  if(GAME_LOCK&&GAME_LOCK.f===at.f&&SHELL_PTR===GAME_LOCK.h)return {ok:true};
  if(GAME_LOCK)gameLockEnd();
- const f=at.f,h={move:(dx,dy)=>gamePost(f,{op:'mouse',k:'move',dx,dy}),button:(b,d)=>gamePost(f,{op:'mouse',k:'button',b,down:!!d}),
+ /* (the owner's readout of 2026-12-19: in Flashpoint, a right-click while captured took the keyboard from the game's frame,
+    "window blur", and the movement keys reached nothing until Esc) each button relayed gives the keyboard back to the game's
+    frame, now and again once the click's own default has run */
+ const refocus=()=>{try{if(GAME_LOCK&&GAME_LOCK.f===f&&document.activeElement!==f)f.focus()}catch(e){}};
+ const f=at.f,h={move:(dx,dy)=>gamePost(f,{op:'mouse',k:'move',dx,dy}),button:(b,d)=>{gamePost(f,{op:'mouse',k:'button',b,down:!!d});refocus();setTimeout(refocus,0);setTimeout(refocus,60)},
   wheel:dy=>gamePost(f,{op:'mouse',k:'wheel',dy}),change:l=>{if(!l&&GAME_LOCK&&GAME_LOCK.h===h){GAME_LOCK=null;gamePost(f,{op:'lockchange',locked:false})}}};
  GAME_LOCK={f,h};
  const ok=await shellLock(h);
