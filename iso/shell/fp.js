@@ -22,6 +22,11 @@
          d and off choose m for the top frame's site and go no further: the page never sees them. A Tor window ('tor') ignores both.
      k   the site's key itself (a worker's copy, a frame's own)
      rtc 1: no address of this computer in WebRTC's candidates (Lite; Chromium's own policy does it there, item 2)
+     v   1: the account's "Prefer video formats the graphics card can play" setting is on (1.6.4 Part 21, item 12)
+     a   1: this computer's graphics card decodes AV1 (read once from Chromium's GPU information); 0: it does not
+   (with v and no a, or with v and any protection on (std, strict, tor), the page is told AV1 cannot be played: with
+   protection on the answer is the same on every computer, whatever the card, so a site learns only that the setting
+   is on; with v off nothing changes. See the AV1 block below.)
    What it cannot reach is written in the plan (Part 17, item 3): workers started from a site's own file (or, on a page that
    requires Trusted Types, from a trusted address), shared and service workers, a new same-origin frame's window reached through frames[i] before its own script ran, a WebGL function taken from its
    interface before the page's first WebGL context and before the page was first idle, and what CSS alone measures. */
@@ -43,13 +48,21 @@ self.RUDOLF_FP = function rudolfFp(G, c, NAT0) {
     if (!o || o === 'null') return 'null'; try { return siteOf(new URL(o).hostname.toLowerCase()) } catch (e) { return 'null' } };
   /* (item 5) the account's setting, given with the window's key (never to the page): d the mode for every site (std, strict or
      off), off the sites set to Off (registrable domains); worked out here for the top frame's site, so the page gets only {m, k}:
-     Off is nothing at all (no key either), and a Tor window's mode is never changed by it */
+     Off is nothing at all (no key either; only with the AV1 setting on and no AV1 decoder does it get the site's private
+     key, for the native-look marker, which the page never sees), and a Tor window's mode is never changed by it */
   if (c && c.K) { const W = G || self, ts = topSite(W); let m = c.m;
     if (m !== 'tor') { const off = Array.isArray(c.off) && c.off.some((x) => siteOf(String(x).toLowerCase()) === ts);
       m = off || c.d === 'off' ? 'off' : c.d === 'strict' ? 'strict' : m }
-    c = m === 'off' ? {m} : {m, k: hex(H(c.K + '|' + ts)) + hex(H(ts + '|' + c.K)), rtc: c.rtc}; if (!G) return c }
-  if (!G || !c || !c.m || c.m === 'off') return c;
+    const v = c.v ? 1 : 0, a = c.a ? 1 : 0, k = hex(H(c.K + '|' + ts)) + hex(H(ts + '|' + c.K));
+    c = m === 'off' ? (v && !a ? {m, k, v, a} : {m, v, a}) : {m, k, rtc: c.rtc, v, a}; if (!G) return c }
+  if (!G || !c || !c.m) return c;
   const M = c.m, TOR = M === 'tor', BLANK = TOR || M === 'strict', K = String(c.k || 'tor');
+  const V = c.v ? 1 : 0, A = c.a ? 1 : 0;
+  /* (1.6.4 Part 21, item 12) with the setting off nothing changes; with it on, AV1 is said not to play when the card has no
+     AV1 decoder, and also when any protection is on (std, strict, tor), so with protection on every computer gives the same
+     answer, whatever the card: a site learns only that this setting is on */
+  const AV1 = V && (!A || M !== 'off');
+  if (M === 'off' && !AV1) return c;
   /* a generator for one purpose: the same numbers for the same site, purpose and input */
   const rng = (tag) => { let s = H(K + '|' + tag)[0]; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) } };
@@ -71,6 +84,35 @@ self.RUDOLF_FP = function rudolfFp(G, c, NAT0) {
     const w = gd({get [name]() { return f.call(this, o) }}, name).get; mask(w, 'get ' + name);
     dp(P, name, {get: w, set: d.set, enumerable: d.enumerable, configurable: d.configurable}); return o };
   const P = (n) => G[n] && G[n].prototype;
+
+  /* ---- (1.6.4 Part 21, item 12) AV1: with AV1 on, the three answers say no for any type whose codecs name av01 (vp09 and
+     avc1 are left as the browser gives them); the wrappers keep their native look through mask and wrapM above */
+  if (AV1) {
+    /* DOMString conversion, as the browser does it (a new String(...) or another object is converted); an object whose
+       conversion throws is left to the browser, which throws the same error */
+    const asStr = (t) => { if (typeof t == 'symbol') return null; try { return String(t) } catch (e) { return null } };
+    const isAv1 = (t) => { const s = asStr(t); return s !== null && /\bav01\b/i.test(s) };
+    const arg = (a) => { if (!a.length || typeof a[0] == 'string') return a; const s = asStr(a[0]); if (s === null) return a;
+      const b = a.slice(); b[0] = s; return b };
+    const MS = G.MediaSource;
+    if (MS) wrapM(MS, 'isTypeSupported', function (a, o) { a = arg(a); return isAv1(a[0]) ? false : o.apply(this, a) });
+    wrapM(P('HTMLMediaElement'), 'canPlayType', function (a, o) { a = arg(a); return isAv1(a[0]) ? '' : o.apply(this, a) });
+    wrapM(P('MediaCapabilities'), 'decodingInfo', function (a, o) {
+      const cfg = a[0];
+      if (cfg && cfg.video && isAv1(cfg.video.contentType))
+        return Promise.resolve({powerEfficient: false, smooth: false, supported: false, keySystemAccess: null});
+      return o.apply(this, a) });
+  }
+  if (M === 'off') {
+    /* (AV1 on and no AV1 decoder: protection is off, but a new same-origin frame reached before its own script still gets
+       the AV1 answers; no other protection is added here) */
+    const DONE = new WeakSet(); DONE.add(G);
+    const sub = (w) => { try { if (!w || DONE.has(w)) return; void w.document; DONE.add(w); rudolfFp(w, {m: M, k: K, v: V, a: A}, NAT) } catch (e) {} };
+    for (const n of ['HTMLIFrameElement', 'HTMLFrameElement', 'HTMLObjectElement']) { const FP = P(n);
+      wrapG(FP, 'contentWindow', function (o) { const w = o.call(this); sub(w); return w });
+      wrapG(FP, 'contentDocument', function (o) { const d = o.call(this); if (d) sub(d.defaultView); return d }) }
+    return c;
+  }
 
   /* ---- canvas: a few pixels' lowest bits, where the picture has something (a blank canvas stays blank), chosen from the
      picture itself and the site's key: the same picture gives the same answer, a known picture tells nothing of another */
@@ -220,7 +262,7 @@ self.RUDOLF_FP = function rudolfFp(G, c, NAT0) {
     wrapM(U, 'revokeObjectURL', function (a, o) { BLOBS.delete(String(a[0])); return o.apply(this, a) }) }
   for (const n of ['Worker']) { const OW = G[n]; if (typeof OW != 'function' || NAT.has(OW) || !BL || !mkURL) continue;
     const RW = {[n]: function (...a) { if (!new.target) return OW.apply(this, a); let made = null;
-      try { const b = BLOBS.get(String(a[0])); if (b && !(G.TrustedScriptURL && a[0] instanceof G.TrustedScriptURL)) made = mkURL(new BL(['(' + (SRC = SRC || FTS.call(rudolfFp)) + ')(self,' + JSON.stringify({m: M, k: K, rtc: c.rtc}) + ');\n', b], {type: 'text/javascript'})) } catch (e) { made = null }
+      try { const b = BLOBS.get(String(a[0])); if (b && !(G.TrustedScriptURL && a[0] instanceof G.TrustedScriptURL)) made = mkURL(new BL(['(' + (SRC = SRC || FTS.call(rudolfFp)) + ')(self,' + JSON.stringify({m: M, k: K, rtc: c.rtc, v: V, a: A}) + ');\n', b], {type: 'text/javascript'})) } catch (e) { made = null }
       if (!made) return Reflect.construct(OW, a, new.target);
       try { return Reflect.construct(OW, [made].concat(a.slice(1)), new.target) } finally { try { rvURL(made) } catch (e) {} } }}[n];
     RW.prototype = OW.prototype; dp(RW, 'length', {value: OW.length}); mask(RW, n);
@@ -229,7 +271,7 @@ self.RUDOLF_FP = function rudolfFp(G, c, NAT0) {
 
   /* ---- a same-origin frame's window, reached from here before its own script ran (a new about:blank frame): the same */
   const DONE = new WeakSet(); DONE.add(G);
-  const sub = (w) => { try { if (!w || DONE.has(w)) return; void w.document; DONE.add(w); rudolfFp(w, {m: M, k: K, rtc: c.rtc}, NAT) } catch (e) {} };
+  const sub = (w) => { try { if (!w || DONE.has(w)) return; void w.document; DONE.add(w); rudolfFp(w, {m: M, k: K, rtc: c.rtc, v: V, a: A}, NAT) } catch (e) {} };
   for (const n of ['HTMLIFrameElement', 'HTMLFrameElement', 'HTMLObjectElement']) { const FP = P(n);
     wrapG(FP, 'contentWindow', function (o) { const w = o.call(this); sub(w); return w });
     wrapG(FP, 'contentDocument', function (o) { const d = o.call(this); if (d) sub(d.defaultView); return d }) }

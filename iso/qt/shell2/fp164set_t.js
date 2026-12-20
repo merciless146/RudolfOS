@@ -36,7 +36,7 @@ const prep = "(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=
   ok('S1. Settings › Oracle has Fingerprinting: Standard (the default), Strict, Off, Standard chosen, a line under each, its sites "None"',
     await q(`(()=>{const x=${SETW};if(!x)return 0;const L=[...x.querySelectorAll('label')].map(l=>l.textContent.trim()).join('|');return x.querySelector('h4').textContent=='Fingerprinting'&&L=='Standard (the default)|Strict|Off'&&x.querySelector('.ofpm-std').checked&&x.querySelectorAll('div.msg').length>=5&&/None/.test(x.querySelector('.ofpl').textContent)})()`), await q(`(${SETW}||{}).textContent`));
   const order = await q("[...SW.body.querySelectorAll('h4')].map(h=>h.textContent).join('|')");
-  ok('S1b. ...after Website data (when shown) and before Memory, as native Settings has it', /Fingerprinting\|Memory/.test(order), order);
+  ok('S1b. ...after Website data (when shown), before Video (Part 21, item 12) and Memory, as native Settings has it', /Fingerprinting\|Video\|Memory/.test(order), order);
   let n0 = await q('__out.length'); const log0 = await q("((JSON.parse(localStorage.getItem('bd95seclog')||'{}').sys)||[]).length");
   const pickMode = async k => { await p.click(`.ofpbox .ofpm-${k}`); await p.waitForTimeout(150) };
   await pickMode('strict'); let sent = await fpSent(n0);

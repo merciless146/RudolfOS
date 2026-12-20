@@ -22,13 +22,21 @@
 	"    if (!o || o === 'null') return 'null'; try { return siteOf(new URL(o).hostname.toLowerCase()) } catch (e) { return 'null' } };\n" \
 	"  /* (item 5) the account's setting, given with the window's key (never to the page): d the mode for every site (std, strict or\n" \
 	"     off), off the sites set to Off (registrable domains); worked out here for the top frame's site, so the page gets only {m, k}:\n" \
-	"     Off is nothing at all (no key either), and a Tor window's mode is never changed by it */\n" \
+	"     Off is nothing at all (no key either; only with the AV1 setting on and no AV1 decoder does it get the site's private\n" \
+	"     key, for the native-look marker, which the page never sees), and a Tor window's mode is never changed by it */\n" \
 	"  if (c && c.K) { const W = G || self, ts = topSite(W); let m = c.m;\n" \
 	"    if (m !== 'tor') { const off = Array.isArray(c.off) && c.off.some((x) => siteOf(String(x).toLowerCase()) === ts);\n" \
 	"      m = off || c.d === 'off' ? 'off' : c.d === 'strict' ? 'strict' : m }\n" \
-	"    c = m === 'off' ? {m} : {m, k: hex(H(c.K + '|' + ts)) + hex(H(ts + '|' + c.K)), rtc: c.rtc}; if (!G) return c }\n" \
-	"  if (!G || !c || !c.m || c.m === 'off') return c;\n" \
+	"    const v = c.v ? 1 : 0, a = c.a ? 1 : 0, k = hex(H(c.K + '|' + ts)) + hex(H(ts + '|' + c.K));\n" \
+	"    c = m === 'off' ? (v && !a ? {m, k, v, a} : {m, v, a}) : {m, k, rtc: c.rtc, v, a}; if (!G) return c }\n" \
+	"  if (!G || !c || !c.m) return c;\n" \
 	"  const M = c.m, TOR = M === 'tor', BLANK = TOR || M === 'strict', K = String(c.k || 'tor');\n" \
+	"  const V = c.v ? 1 : 0, A = c.a ? 1 : 0;\n" \
+	"  /* (1.6.4 Part 21, item 12) with the setting off nothing changes; with it on, AV1 is said not to play when the card has no\n" \
+	"     AV1 decoder, and also when any protection is on (std, strict, tor), so with protection on every computer gives the same\n" \
+	"     answer, whatever the card: a site learns only that this setting is on */\n" \
+	"  const AV1 = V && (!A || M !== 'off');\n" \
+	"  if (M === 'off' && !AV1) return c;\n" \
 	"  /* a generator for one purpose: the same numbers for the same site, purpose and input */\n" \
 	"  const rng = (tag) => { let s = H(K + '|' + tag)[0]; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1);\n" \
 	"    t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) } };\n" \
@@ -50,6 +58,35 @@
 	"    const w = gd({get [name]() { return f.call(this, o) }}, name).get; mask(w, 'get ' + name);\n" \
 	"    dp(P, name, {get: w, set: d.set, enumerable: d.enumerable, configurable: d.configurable}); return o };\n" \
 	"  const P = (n) => G[n] && G[n].prototype;\n" \
+	"\n" \
+	"  /* ---- (1.6.4 Part 21, item 12) AV1: with AV1 on, the three answers say no for any type whose codecs name av01 (vp09 and\n" \
+	"     avc1 are left as the browser gives them); the wrappers keep their native look through mask and wrapM above */\n" \
+	"  if (AV1) {\n" \
+	"    /* DOMString conversion, as the browser does it (a new String(...) or another object is converted); an object whose\n" \
+	"       conversion throws is left to the browser, which throws the same error */\n" \
+	"    const asStr = (t) => { if (typeof t == 'symbol') return null; try { return String(t) } catch (e) { return null } };\n" \
+	"    const isAv1 = (t) => { const s = asStr(t); return s !== null && /\\bav01\\b/i.test(s) };\n" \
+	"    const arg = (a) => { if (!a.length || typeof a[0] == 'string') return a; const s = asStr(a[0]); if (s === null) return a;\n" \
+	"      const b = a.slice(); b[0] = s; return b };\n" \
+	"    const MS = G.MediaSource;\n" \
+	"    if (MS) wrapM(MS, 'isTypeSupported', function (a, o) { a = arg(a); return isAv1(a[0]) ? false : o.apply(this, a) });\n" \
+	"    wrapM(P('HTMLMediaElement'), 'canPlayType', function (a, o) { a = arg(a); return isAv1(a[0]) ? '' : o.apply(this, a) });\n" \
+	"    wrapM(P('MediaCapabilities'), 'decodingInfo', function (a, o) {\n" \
+	"      const cfg = a[0];\n" \
+	"      if (cfg && cfg.video && isAv1(cfg.video.contentType))\n" \
+	"        return Promise.resolve({powerEfficient: false, smooth: false, supported: false, keySystemAccess: null});\n" \
+	"      return o.apply(this, a) });\n" \
+	"  }\n" \
+	"  if (M === 'off') {\n" \
+	"    /* (AV1 on and no AV1 decoder: protection is off, but a new same-origin frame reached before its own script still gets\n" \
+	"       the AV1 answers; no other protection is added here) */\n" \
+	"    const DONE = new WeakSet(); DONE.add(G);\n" \
+	"    const sub = (w) => { try { if (!w || DONE.has(w)) return; void w.document; DONE.add(w); rudolfFp(w, {m: M, k: K, v: V, a: A}, NAT) } catch (e) {} };\n" \
+	"    for (const n of ['HTMLIFrameElement', 'HTMLFrameElement', 'HTMLObjectElement']) { const FP = P(n);\n" \
+	"      wrapG(FP, 'contentWindow', function (o) { const w = o.call(this); sub(w); return w });\n" \
+	"      wrapG(FP, 'contentDocument', function (o) { const d = o.call(this); if (d) sub(d.defaultView); return d }) }\n" \
+	"    return c;\n" \
+	"  }\n" \
 	"\n" \
 	"  /* ---- canvas: a few pixels' lowest bits, where the picture has something (a blank canvas stays blank), chosen from the\n" \
 	"     picture itself and the site's key: the same picture gives the same answer, a known picture tells nothing of another */\n" \
@@ -199,7 +236,7 @@
 	"    wrapM(U, 'revokeObjectURL', function (a, o) { BLOBS.delete(String(a[0])); return o.apply(this, a) }) }\n" \
 	"  for (const n of ['Worker']) { const OW = G[n]; if (typeof OW != 'function' || NAT.has(OW) || !BL || !mkURL) continue;\n" \
 	"    const RW = {[n]: function (...a) { if (!new.target) return OW.apply(this, a); let made = null;\n" \
-	"      try { const b = BLOBS.get(String(a[0])); if (b && !(G.TrustedScriptURL && a[0] instanceof G.TrustedScriptURL)) made = mkURL(new BL(['(' + (SRC = SRC || FTS.call(rudolfFp)) + ')(self,' + JSON.stringify({m: M, k: K, rtc: c.rtc}) + ');\\n', b], {type: 'text/javascript'})) } catch (e) { made = null }\n" \
+	"      try { const b = BLOBS.get(String(a[0])); if (b && !(G.TrustedScriptURL && a[0] instanceof G.TrustedScriptURL)) made = mkURL(new BL(['(' + (SRC = SRC || FTS.call(rudolfFp)) + ')(self,' + JSON.stringify({m: M, k: K, rtc: c.rtc, v: V, a: A}) + ');\\n', b], {type: 'text/javascript'})) } catch (e) { made = null }\n" \
 	"      if (!made) return Reflect.construct(OW, a, new.target);\n" \
 	"      try { return Reflect.construct(OW, [made].concat(a.slice(1)), new.target) } finally { try { rvURL(made) } catch (e) {} } }}[n];\n" \
 	"    RW.prototype = OW.prototype; dp(RW, 'length', {value: OW.length}); mask(RW, n);\n" \
@@ -208,7 +245,7 @@
 	"\n" \
 	"  /* ---- a same-origin frame's window, reached from here before its own script ran (a new about:blank frame): the same */\n" \
 	"  const DONE = new WeakSet(); DONE.add(G);\n" \
-	"  const sub = (w) => { try { if (!w || DONE.has(w)) return; void w.document; DONE.add(w); rudolfFp(w, {m: M, k: K, rtc: c.rtc}, NAT) } catch (e) {} };\n" \
+	"  const sub = (w) => { try { if (!w || DONE.has(w)) return; void w.document; DONE.add(w); rudolfFp(w, {m: M, k: K, rtc: c.rtc, v: V, a: A}, NAT) } catch (e) {} };\n" \
 	"  for (const n of ['HTMLIFrameElement', 'HTMLFrameElement', 'HTMLObjectElement']) { const FP = P(n);\n" \
 	"    wrapG(FP, 'contentWindow', function (o) { const w = o.call(this); sub(w); return w });\n" \
 	"    wrapG(FP, 'contentDocument', function (o) { const d = o.call(this); if (d) sub(d.defaultView); return d }) }\n" \
