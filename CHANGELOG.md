@@ -5,6 +5,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Linux apps, emulators, Steam's games and packages start outside rudolfd's filters (Part 11, item 5, second step,
+  second part).** For a signed-in account, App Store's and the Start menu's Linux apps, the full-screen apps and Emu's
+  emulators (with the emulator's set-up first), a package's program (rpk run and the page's pkg/exec), the game library's
+  folders and its import job are started through rudolf-launchd as the account's own user, with no shell between (each
+  `su ... -c '...'` line became a program and its environment) and with none of rudolfd's system-call filters, so Proton's
+  wineserver and Steam's web helper may do what Linux lets any program of the user's do. The full-screen app's pid,
+  native/stop's end of its process group, the import's job status and the exit status of a package's program work as
+  before (the launcher tells rudolfd how a program ended). With nobody signed in the desktop's own user starts them as
+  before, as do the desktop's own three (the clipboard, the sign-in window, Print to PDF), which are not an account's.
+  The filters' lists are unchanged; confinement stays in "log". Host test `launchd164_t.sh` (52 checks).
 - **Oracle: Prefer video formats the graphics card can play (Chromium desktop and Native's Oracle windows).** Off by
   default in Settings › Oracle › Video. When on and the graphics card has no AV1 decoder (read once from Chromium's GPU
   information), Oracle's pages are told AV1 cannot be played: MediaSource.isTypeSupported and

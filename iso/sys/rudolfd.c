@@ -1207,6 +1207,34 @@ static void start_job(const char *name, const char *cmd)
 	fclose(f);
 	run("setsid sh " RUN "/job.sh </dev/null >/dev/null 2>&1 &");
 }
+/* 1.6.4 (Part 11, item 5, step 2): a job that is an account's program (start_job's `su ACCOUNT -c '...'`), through rudolf-launchd,
+   outside rudolfd's filters and with no shell: the same files (job.name, job.log, job.status: lxJobWait's status and crashed
+   read them as before), written by a child of rudolfd's of its own that waits for the program (the launcher tells it the exit
+   status; rudolfd is not the program's parent) and holds only the launcher's descriptor and the log. argv's first is an
+   absolute path; extra: NAME=VALUE entries after rudolfd's environment. */
+static void start_job_as(const char *name, unsigned uid, const char *const argv[], const char *const extra[])
+{
+	unlink(RUN "/job.status"); unlink(RUN "/job.log");
+	write_str(RUN "/job.name", name);
+	root_kmark();
+	pid_t w = fork();
+	if (w < 0) { write_str(RUN "/job.status", "253\n"); return; }
+	if (w) return;   /* (the watcher is not waited for: it is reaped as the request's other children are) */
+	setsid(); signal(SIGCHLD, SIG_DFL);
+	if (root_fd >= 0) { close(root_fd); root_fd = -1; }
+	for (int f = 3; f < 1024; f++) if (f != ld_fd) close(f);
+	int lg = open(RUN "/job.log", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0644), in = ld_nul(0), st = RR_NOSTART;
+	if (lg >= 0 && in >= 0) {
+		ld_env e; ld_env_build(&e, NULL);
+		for (int i = 0; extra && extra[i]; i++) ld_env_set(&e, extra[i]);
+		ld_proc p; char why[300];
+		if (!ld_start(uid, name, argv, (const char *const *)e.v, "/", in, lg, lg, &p, why, sizeof why)) st = ld_reap(&p, -1, 0);
+		else dprintf(lg, "It could not be started: %s\n", why);
+		ld_env_free(&e);
+	}
+	char b[16]; snprintf(b, sizeof b, "%d\n", st); write_str(RUN "/job.status", b);
+	_exit(0);
+}
 /* 1.6.3 (Part 7, step 2): the update address's own children. The port has no token, so every local process can send it
    bytes, and the process that reads them must hold nothing: after accept, the child closes every descriptor the daemon has
    but the connection and drops to an unprivileged user (the three files it serves are world-readable), and no more than
@@ -1634,6 +1662,15 @@ static void api_apps(struct req *r, const char *what)
 		/* 1.5.9 (15.3): as the signed-in account's own Linux user, with its session (else the desktop's, as before) */
 		{ char au[32], ae[160]; au_app_user(au, sizeof au, ae, sizeof ae);
 		  if (*argf) { struct passwd *pw = getpwnam(au); if (pw && chown(argf, pw->pw_uid, pw->pw_gid)) {} }
+		  /* 1.6.4 (Part 11, item 5, step 2): an account's through rudolf-launchd, outside rudolfd's filters, with no shell (argv
+		     and the session's file as the environment); the desktop's own user's (nobody signed in) as before */
+		  unsigned lu = ld_acct_uid(au);
+		  if (lu) {
+			char lg[300]; snprintf(lg, sizeof lg, RUN "/apps/%s.log", id);
+			const char *av[] = { "/usr/bin/rudolf-apps", "launch", desk, *argf ? argf : NULL, NULL };
+			if (ld_spawn(lu, "app", av, ae, NULL, lg) < 0) { reply_err(r->fd, 500, "the app could not be started"); return; }
+			reply_ok(r->fd, "started"); return;
+		  }
 		  snprintf(cmd, sizeof cmd, "setsid su -s /bin/sh %s -c 'set -a; . %s; set +a; exec /usr/bin/rudolf-apps launch %s %s' </dev/null >>" RUN "/apps/%s.log 2>&1 &",
 			au, ae, desk, argf, id); }
 		run(cmd); reply_ok(r->fd, "started"); return;
@@ -2303,24 +2340,39 @@ static void api_native(struct req *r, const char *what)
 	if (!strcmp(what, "run")) {
 		/* started as the desktop user with the session's display and buses; rudolf-display shows it full screen */
 		/* (1.6.1) an emulator with a game from Emu's library: file=PATH */
-		char *game = qparam(r->query, "file"); char what2[800]; int game_run = game && *game;
+		char *game = qparam(r->query, "file"); char what2[800]; int game_run = game && *game; const char *ga = NULL;
 		if (game_run) {
-			const char *ga = native_game_args(id);
+			ga = native_game_args(id);
 			/* (1.6.2) qparam's value is one of its own buffers, never freed: 1.6.1 freed it, and rudolfd ended
 			   ("free(): invalid pointer") on every N64 or Dreamcast game started (emunat162_t.py) */
 			if (!ga || !native_game_ok(game)) { reply_err(r->fd, 400, "that game cannot be opened (it must be in the game library)"); return; }
 			snprintf(what2, sizeof what2, "%s \"%s\"", ga, game);
 		} else snprintf(what2, sizeof what2, "%s", id);
-		{ char au[32], ae[160]; au_app_user(au, sizeof au, ae, sizeof ae);   /* 1.5.9 (15.3) */
-		  /* (1.6.2) an emulator is set up first, as the player (emu-native-setup: Rosalie's Mupen GUI's controller); and
-		     the sandbox ends with su (--die-with-parent): su puts the app in a session of its own, so native/stop's
-		     signals reached su and Flatpak's first bwrap only, and the app itself (bwrap's second process) ran on */
-		  snprintf(cmd, sizeof cmd, "setsid su -s /bin/sh %s -c 'set -a; . %s; set +a; %s%s%sexec flatpak run --die-with-parent %s' "
-			"</dev/null >>" RUN "/native.log 2>&1 & echo $! > " RUN "/native.pid", au, ae, game_run ? "/usr/lib/rudolf/emu-native-setup " : "", game_run ? id : "", game_run ? "; " : "", what2); }
+		char au[32], ae[160]; au_app_user(au, sizeof au, ae, sizeof ae);   /* 1.5.9 (15.3) */
+		/* (1.6.2) an emulator is set up first, as the player (emu-native-setup: Rosalie's Mupen GUI's controller); and
+		   the sandbox ends with su (--die-with-parent): su puts the app in a session of its own, so native/stop's
+		   signals reached su and Flatpak's first bwrap only, and the app itself (bwrap's second process) ran on */
+		snprintf(cmd, sizeof cmd, "setsid su -s /bin/sh %s -c 'set -a; . %s; set +a; %s%s%sexec flatpak run --die-with-parent %s' "
+			"</dev/null >>" RUN "/native.log 2>&1 & echo $! > " RUN "/native.pid", au, ae, game_run ? "/usr/lib/rudolf/emu-native-setup " : "", game_run ? id : "", game_run ? "; " : "", what2);
 		if (native_pid()) { write_str(RUN "/wm", "game"); reply_ok(r->fd, "already running"); return; }
 		{ char chk[160]; snprintf(chk, sizeof chk, "flatpak info --system %s >/dev/null 2>&1", id);
 		  if (run(chk)) { reply_err(r->fd, 404, "this app is not installed"); return; } }
-		run(cmd);
+		/* 1.6.4 (Part 11, item 5, step 2): an account's through rudolf-launchd, outside rudolfd's filters (Proton's wineserver,
+		   an emulator), no shell: the set-up first (waited for, as the shell's `;` did), then Flatpak in a session of its own
+		   (the launcher's setsid: its pid is its group's, which native/stop signals), its pid in native.pid as $! was. The
+		   desktop's own user (nobody signed in) as before. */
+		unsigned lu = ld_acct_uid(au);
+		if (lu) {
+			if (game_run) { const char *sv[] = { "/usr/lib/rudolf/emu-native-setup", id, NULL }; ld_run(lu, "emu-setup", sv, ae, RUN "/native.log", 20000, 1); }
+			char wb[800]; snprintf(wb, sizeof wb, "%s", game_run ? ga : id);
+			const char *av[24]; int n = 0; av[n++] = "/usr/bin/flatpak"; av[n++] = "run"; av[n++] = "--die-with-parent";
+			for (char *sp = NULL, *t = strtok_r(wb, " ", &sp); t && n < 21; t = strtok_r(NULL, " ", &sp)) av[n++] = t;   /* (native_game_args' words: no quotes in them) */
+			if (game_run) av[n++] = game;   /* (one argument, as "%s" was: native_game_ok lets no quote, $, backquote or backslash in it) */
+			av[n] = NULL;
+			pid_t pid = ld_spawn(lu, "native", av, ae, NULL, RUN "/native.log");
+			if (pid <= 0) { reply_err(r->fd, 500, "the app could not be started"); return; }
+			char pb[24]; snprintf(pb, sizeof pb, "%d\n", (int)pid); write_str(RUN "/native.pid", pb);
+		} else run(cmd);
 		write_str(RUN "/wm", "game");
 		reply_ok(r->fd, "started");
 		return;
@@ -2368,7 +2420,15 @@ static void api_games(struct req *r, const char *what)
 	if (!strcmp(what, "info")) {
 		static const char DIRS[] = "cd /home/rudolf/Games && mkdir -p GB SNES/Saves SNES/States DS/Saves DS/States DC N64 MD/Saves MD/States PS1/Saves PS1/States PS1/BIOS";   /* (1.6.1: Dreamcast, N64, Genesis, PlayStation) */
 		char c[400]; if (!mine) { mkdir("/home/rudolf", 0755); mkdir("/home/rudolf/Games", 02775); gf_fix_shared(); }
-		else { snprintf(c, sizeof c, "su -s /bin/sh %s -c 'umask 022; %s'", own, DIRS); run(c); }
+		else {
+			unsigned lu = ld_acct_uid(own);
+			if (lu) {   /* (1.6.4 Part 11, item 5, step 2: through rudolf-launchd, no shell: `cd` is its working folder, umask 022 its) */
+				static const char *const MK[] = { "/bin/mkdir", "-p", "GB", "SNES/Saves", "SNES/States", "DS/Saves", "DS/States", "DC", "N64", "MD/Saves", "MD/States", "PS1/Saves", "PS1/States", "PS1/BIOS", NULL };
+				ld_env e; ld_env_build(&e, NULL); int in = ld_nul(0), out = ld_nul(1); ld_proc p; char why[300];
+				if (in >= 0 && out >= 0 && !ld_start(lu, "games-dirs", MK, (const char *const *)e.v, "/home/rudolf/Games", in, out, out, &p, why, sizeof why)) ld_reap(&p, 30000, 1);
+				ld_env_free(&e); if (in >= 0) close(in); if (out >= 0) close(out);
+			} else { snprintf(c, sizeof c, "su -s /bin/sh %s -c 'umask 022; %s'", own, DIRS); run(c); }
+		}
 		char *u = run_out("du -sk /home/rudolf/Games 2>/dev/null | cut -f1"); trim(u);
 		struct statvfs v; long long fr = statvfs("/home/rudolf/Games", &v) ? 0 : (long long)v.f_bavail * v.f_frsize;
 		str s = {0}; sadd(&s, "{\"ok\":true,\"used\":%lld,\"free\":%lld,\"persistent\":%s,\"own\":%s", atoll(u) * 1024, fr, access(RUN "/persistent", F_OK) ? "false" : "true", mine ? "true" : "false");
@@ -2387,8 +2447,15 @@ static void api_games(struct req *r, const char *what)
 		if (f < 0 || write(f, r->body, r->blen) != (ssize_t)r->blen) { if (f >= 0) close(f); reply_err(r->fd, 500, "could not write the request"); return; }
 		if (mine) {   /* (1.6.4 Part 20: as the account's user, so nothing in its folder leads root anywhere, and a sign-out ends it) */
 			struct passwd *pw = getpwnam(own); if (!pw || fchown(f, pw->pw_uid, pw->pw_gid)) { close(f); reply_err(r->fd, 500, "could not write the request"); return; }
-			char c[300]; snprintf(c, sizeof c, "su -s /bin/sh %s -c 'umask 022; GAMES_TMP=/home/rudolf/Games/.unzip exec /usr/lib/rudolf/games-import.sh " RUN "/games.list'", own);
-			close(f); start_job("games-import", c);
+			close(f);
+			unsigned lu = ld_acct_uid(own);
+			if (lu) {   /* (1.6.4 Part 11, item 5, step 2: through rudolf-launchd, no shell) */
+				static const char *const AV[] = { "/usr/lib/rudolf/games-import.sh", RUN "/games.list", NULL }, *const EX[] = { "GAMES_TMP=/home/rudolf/Games/.unzip", NULL };
+				start_job_as("games-import", lu, AV, EX);
+			} else {
+				char c[300]; snprintf(c, sizeof c, "su -s /bin/sh %s -c 'umask 022; GAMES_TMP=/home/rudolf/Games/.unzip exec /usr/lib/rudolf/games-import.sh " RUN "/games.list'", own);
+				start_job("games-import", c);
+			}
 		} else { close(f); start_job("games-import", "/usr/lib/rudolf/games-import.sh " RUN "/games.list"); }
 		reply_ok(r->fd, "started"); return;
 	}
@@ -2912,22 +2979,37 @@ static void api_ai(struct req *r, const char *what)
 }
 /* runs "rpk run NAME ARGS..." as the desktop user with the request body as its input (1.5.9, 15.3: as the signed-in
    account's own Linux user while there is one) */
+#ifndef RPK_BIN
+#define RPK_BIN "/usr/bin/rpk"   /* (pkg/exec, pkg/run, pkg/key and pkg/source; the host tests qt/host/admincheck163_t.sh and launchd164_t.sh give a stand-in) */
+#endif
 static void api_pkg_exec(struct req *r)
 {
 	char nm[48], args[2048];
 	char *q = qparam(r->query, "name"); if (!q || !pkg_names_ok(q) || strchr(q, ',') || strlen(q) > 40) { reply_err(r->fd, 400, "bad package name"); return; }
 	snprintf(nm, sizeof nm, "%s", q);
 	q = qparam(r->query, "args"); snprintf(args, sizeof args, "%s", q ? q : "");
-	char *argv[66]; int n = 0; argv[n++] = "/usr/bin/rpk"; argv[n++] = "run"; argv[n++] = nm;
+	char *argv[66]; int n = 0; argv[n++] = RPK_BIN; argv[n++] = "run"; argv[n++] = nm;
 	if (*args) for (char *t = args, *e; t && n < 64; t = e) { e = strchr(t, '\x1f'); if (e) *e++ = 0; argv[n++] = t; }
 	argv[n] = NULL;
 	char au[32], ae[160], ah[300] = "/home/rudolf"; au_app_user(au, sizeof au, ae, sizeof ae);
 	struct passwd *apw = strcmp(au, "rudolf") ? getpwnam(au) : NULL; uid_t xu = apw ? apw->pw_uid : 1000; gid_t xg = apw ? apw->pw_gid : 1000;
 	if (apw) snprintf(ah, sizeof ah, "%s", apw->pw_dir); else snprintf(au, sizeof au, "rudolf");
 	int in[2], out[2], er[2];
-	if (pipe(in) || pipe(out) || pipe(er)) { reply_err(r->fd, 500, "cannot start"); return; }
+	if (pipe2(in, O_CLOEXEC) || pipe2(out, O_CLOEXEC) || pipe2(er, O_CLOEXEC)) { reply_err(r->fd, 500, "cannot start"); return; }
 	signal(SIGCHLD, SIG_DFL);
-	pid_t pid = fork();
+	/* 1.6.4 (Part 11, item 5, step 2): an account's through rudolf-launchd, outside rudolfd's filters: the same environment (the
+	   launcher sets HOME, USER and LOGNAME from the account), its home as its folder (else /tmp), its exit status from the
+	   launcher (rudolfd is not its parent) and its end by its pidfd and its group's; the desktop's own user's as before */
+	unsigned lu = apw ? ld_acct_uid(au) : 0; ld_proc lp; ld_proc_clear(&lp);
+	pid_t pid;
+	if (lu) {
+		static const char *const EV[] = { "LANG=C.UTF-8", "PATH=/usr/bin:/bin", NULL };
+		struct stat hs; const char *cwd = !stat(ah, &hs) && S_ISDIR(hs.st_mode) ? ah : "/tmp"; char why[300];
+		if (ld_start(lu, "rpk-exec", (const char *const *)argv, EV, cwd, in[0], out[1], er[1], &lp, why, sizeof why)) {
+			close(in[0]); close(in[1]); close(out[0]); close(out[1]); close(er[0]); close(er[1]);
+			reply_err(r->fd, 500, "cannot start"); return; }
+		pid = lp.pid;
+	} else pid = fork();
 	if (pid < 0) { reply_err(r->fd, 500, "cannot start"); return; }
 	if (!pid) {
 		setsid(); dup2(in[0], 0); dup2(out[1], 1); dup2(er[1], 2);
@@ -2948,7 +3030,7 @@ static void api_pkg_exec(struct req *r)
 		if (fin >= 0) { pf[k].fd = fin; pf[k].events = POLLOUT; k++; }
 		if (fo >= 0) { pf[k].fd = fo; pf[k].events = POLLIN; k++; }
 		if (fe >= 0) { pf[k].fd = fe; pf[k].events = POLLIN; k++; }
-		if (time(NULL) > until) { kill(-pid, SIGKILL); killed = 1; break; }
+		if (time(NULL) > until) { if (lu) ld_kill_group(&lp, SIGKILL); else kill(-pid, SIGKILL); killed = 1; break; }
 		if (poll(pf, k, 1000) < 0 && errno != EINTR) break;
 		for (int i = 0; i < k; i++) {
 			if (!pf[i].revents) continue;
@@ -2956,7 +3038,7 @@ static void api_pkg_exec(struct req *r)
 			else if (pf[i].fd == fo) {
 				if (on + 65536 > ocap && ocap < (8u << 20)) { ocap *= 2; ob = realloc(ob, ocap); }
 				ssize_t g = on + 65536 <= ocap ? read(fo, ob + on, 65536) : -2;
-				if (g > 0) on += g; else if (g == -2) { kill(-pid, SIGKILL); killed = 2; close(fo); fo = -1; } else if (g == 0 || errno != EAGAIN) { close(fo); fo = -1; }
+				if (g > 0) on += g; else if (g == -2) { if (lu) ld_kill_group(&lp, SIGKILL); else kill(-pid, SIGKILL); killed = 2; close(fo); fo = -1; } else if (g == 0 || errno != EAGAIN) { close(fo); fo = -1; }
 			} else {
 				char tmp[4096]; ssize_t g = read(fe, tmp, sizeof tmp);
 				if (g > 0) { size_t c = en + g < ecap - 1 ? (size_t)g : ecap - 1 - en; memcpy(eb + en, tmp, c); en += c; } else if (g == 0 || errno != EAGAIN) { close(fe); fe = -1; }
@@ -2964,9 +3046,11 @@ static void api_pkg_exec(struct req *r)
 		}
 	}
 	if (fin >= 0) close(fin); if (fo >= 0) close(fo); if (fe >= 0) close(fe);
-	int st = 0; waitpid(pid, &st, 0);
+	int st = 0, code;
+	if (lu) { int x = ld_wait(&lp, killed ? 5000 : -1); ld_done(&lp); code = killed || x < 0 || x == RR_NOSTART ? -1 : x; }   /* (as the shell gives it: 128+N for signal N) */
+	else { waitpid(pid, &st, 0); code = WIFEXITED(st) ? WEXITSTATUS(st) : -1; }
 	str s = {0}; eb[en] = 0;
-	sadd(&s, "{\"ok\":true,\"code\":%d,\"stopped\":", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+	sadd(&s, "{\"ok\":true,\"code\":%d,\"stopped\":", code);
 	sjson(&s, killed == 1 ? "it ran for more than 30 seconds" : killed == 2 ? "its output passed 8 MB" : "");
 	sadd(&s, ",\"err\":"); sjson(&s, (char *)eb); sadd(&s, ",\"out64\":\""); b64(&s, ob, on); sadd(&s, "\"}");
 	free(ob); free(eb);
@@ -2976,9 +3060,6 @@ static int desk_admin_check(const char *n, const char *pw, char *why, size_t wn)
 static char *dbody_field(struct req *r, const char *k);
 static void dfree_secret(char *p);
 static void health_add(const char *kind, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
-#ifndef RPK_BIN
-#define RPK_BIN "/usr/bin/rpk"   /* (pkg/key and pkg/source; the host test qt/host/admincheck163_t.sh gives a stand-in) */
-#endif
 static void api_pkg(struct req *r, const char *what)
 {
 	if (access(RPK_BIN, X_OK)) { reply_err(r->fd, 404, "this Rudolf OS has no package manager"); return; }
@@ -2988,6 +3069,16 @@ static void api_pkg(struct req *r, const char *what)
 		q = qparam(r->query, "name"); if (!q || !pkg_names_ok(q) || strchr(q, ',')) { reply_err(r->fd, 400, "bad package name"); return; }
 		if (native_pid()) { write_str(RUN "/wm", "game"); reply_err(r->fd, 409, "another full-screen app is running"); return; }
 		{ char au[32], ae[160]; au_app_user(au, sizeof au, ae, sizeof ae);   /* 1.5.9 (15.3): as the account's own user */
+		  /* 1.6.4 (Part 11, item 5, step 2): an account's through rudolf-launchd, outside rudolfd's filters, no shell; its pid in
+		     native.pid as $! was (the launcher's setsid: its group's, which native/stop signals); the desktop's own user as before */
+		  unsigned lu = ld_acct_uid(au);
+		  if (lu) {
+			const char *av[] = { RPK_BIN, "run", q, NULL };
+			pid_t pid = ld_spawn(lu, "rpk-run", av, ae, NULL, RUN "/native.log");
+			if (pid <= 0) { reply_err(r->fd, 500, "the program could not be started"); return; }
+			char pb[24]; snprintf(pb, sizeof pb, "%d\n", (int)pid); write_str(RUN "/native.pid", pb);
+			write_str(RUN "/wm", "game"); reply_ok(r->fd, "started"); return;
+		  }
 		  snprintf(cmd, sizeof cmd, "setsid su -s /bin/sh %s -c 'set -a; . %s; set +a; exec /usr/bin/rpk run %s' "
 			"</dev/null >>" RUN "/native.log 2>&1 & echo $! > " RUN "/native.pid", au, ae, q); }
 		run(cmd); write_str(RUN "/wm", "game"); reply_ok(r->fd, "started"); return;

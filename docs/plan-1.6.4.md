@@ -1535,6 +1535,20 @@ only writes down what "on" would refuse. The rule here is the kernel's: **no fea
    (`ld_privfds_close`). `launchd164_t.sh` 42 checks (8: rudolfd's own code through the launcher, the session's programs
    with `Seccomp: 0` while rudolfd's is 2). Next: rudolfd.c's 8 places (apps/run, Flatpak, rpk run, the games' import, the
    web window...) and their pids (apps/running, wshold, jobs), then step 6.
+   **Status (track L, 2026-12-20): step 2's second part built** (branch `launchd164-callers`): rudolfd.c's places for an
+   account go through the launcher with no shell (`rudolfd-launchrun.inc`: `ld_acct_uid`, `ld_spawn`, `ld_kill_group`;
+   rudolfd.c: `start_job_as`): apps/run, native/run (emu-native-setup waited for first, then Flatpak; its pid in
+   `native.pid`, its process group the one native/stop signals), pkg/run, pkg/exec (rudolfd's own fork before; its exit
+   status now from the launcher), games/info's folders and the games' import job (`job.name`, `job.log`, `job.status` as
+   before, written by a child of rudolfd's that waits on the launcher's answer). Task Manager (apps/running), the workspace
+   hold and sign-out need no change: rudolf-memguard finds the apps by their user in /proc, and the launcher ends an
+   account's programs at sign-out (`ld_end_account`) besides the end by uid. Not through the launcher, by design: the
+   desktop's own user (`rudolf`, uid 1000, with nobody signed in; the launcher refuses any user that is not an account's),
+   so the clipboard read, the sign-in window and Print to PDF, which run as the desktop's user, keep their `su` lines, and
+   each account place keeps its old line for that user only. rudolfd-drop.inc's two were never programs (rudolfd's own
+   code in a child that becomes the account's user to open a file: `ld_privfds_close` since the first part).
+   `launchd164_t.sh` 52 checks (9: each helper, and rudolfd's own api_pkg for a test account, Seccomp 0 while rudolfd's is
+   2). Next: step 6 (a beta with the launcher; its confinement log read over the link in a conversation with the owner).
    **Who:** Claude (confinement, rudolfd's requests). **Owner's checklist:** Steam, a Proton game, a Linux app, the Terminal,
    an emulator: each starts and closes as before; Task Manager lists them; signing out ends them.
 - **Who:** Claude (rudolfd's requests and confinement). **Owner's checklist:** a week on a log-mode beta on the Vivobook and the
