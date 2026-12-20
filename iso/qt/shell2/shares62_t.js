@@ -60,7 +60,7 @@ const VIEW = `(()=>{const W=[...document.querySelectorAll('.win')].find(w=>w.que
    sizes:[...b.querySelectorAll('.xnc,.xna,.xngo,.xnrf')].map(r),addr:b.querySelector('.ad').value,stat:b.querySelector('.stat').textContent,
    rows:[...b.querySelectorAll('tr[data-k]')].map(e=>e.textContent),bar:[...b.querySelectorAll('.xrb button')].filter(x=>x.offsetParent).map(x=>x.textContent),
    html:[...b.querySelectorAll('.xnc')].map(e=>e.innerHTML).join('')}})()`;
-const DLG = `(()=>{const o=[...document.querySelectorAll('.rmodal')].pop();if(!o)return null;return {t:o.querySelector('h3').textContent,w:(o.querySelector('.nw')||{}).textContent||'',btn:[...o.querySelectorAll('.owb')].map(b=>b.textContent),html:o.innerHTML}})()`;
+const DLG = `(()=>{const o=[...document.querySelectorAll('.rmodal')].pop();if(!o)return null;return {t:o.querySelector('h3').textContent,w:(o.querySelector('.nsa-w')||{}).textContent||'',btn:[...o.querySelectorAll('.owb')].map(b=>b.textContent),html:o.innerHTML}})()`;
 async function flow(pg, tag) {
   reset(); const view = () => pg.evaluate(VIEW);
   await until(pg, `!!(document.querySelector('.xp25'))`, 15000);
@@ -72,8 +72,8 @@ async function flow(pg, tag) {
   ok(`${tag} 2. the Network view: an address box, the computers and NAS boxes found (shares/found), a Windows computer's name with "<b>" in it shown as text`, v && v.cards.length == 2 && /Nas62NAS or computer · 192\.168\.62\.2/.test(v.cards[0]) && /WIN<b>62Windows computer · 192\.168\.62\.5 · HOME62/.test(v.cards[1]) && /WIN&lt;b&gt;62/.test(v.html) && v.addr == 'Network' && M.calls.includes('GET shares/found'), v);
   // a NAS box: signing in (a wrong password, then the right one), its shares
   await pg.evaluate(`document.querySelector('.xnc').click()`); let d = await until(pg, DLG);
-  ok(`${tag} 3. a NAS box clicked: the sign-in box (name, password, guest, remember, More options: domain and SMB 2.1)`, d && /Connect to \\\\nas62\.local/.test(d.t) && /class="np" type="password"/.test(d.html) && /nk/.test(d.html) && /n21/.test(d.html), d);
-  const fill = (u, p, keep) => pg.evaluate(`(()=>{const o=[...document.querySelectorAll('.rmodal')].pop();o.querySelector('.nu').value=${JSON.stringify(u)};o.querySelector('.np').value=${JSON.stringify(p)};o.querySelector('.nk').checked=${!!keep};o.querySelector('.o').click()})()`);
+  ok(`${tag} 3. a NAS box clicked: the sign-in box (name, password, guest, remember, More options: domain and SMB 2.1)`, d && /Connect to \\\\nas62\.local/.test(d.t) && /class="nsa-p" type="password"/.test(d.html) && /nsa-k/.test(d.html) && /nsa-21/.test(d.html), d);
+  const fill = (u, p, keep) => pg.evaluate(`(()=>{const o=[...document.querySelectorAll('.rmodal')].pop();o.querySelector('.nsa-u').value=${JSON.stringify(u)};o.querySelector('.nsa-p').value=${JSON.stringify(p)};o.querySelector('.nsa-k').checked=${!!keep};o.querySelector('.nsa-o').click()})()`);
   await fill('ann', 'wrong'); d = await until(pg, `(()=>{const d=${DLG};return d&&d.w?d:null})()`);
   ok(`${tag} 4. a wrong password: said in the box, which asks again`, d && /not right/.test(d.w), d);
   await fill('ann', PW, true); d = await until(pg, `(()=>{const d=${DLG};return d&&d.btn.length?d:null})()`);
@@ -118,11 +118,11 @@ async function flow(pg, tag) {
   await pg.evaluate(`(()=>{const a=[...document.querySelectorAll('.xp25 .ad')].pop();a.value='smb://old62/old';a.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))})()`);
   d = await until(pg, DLG);
   ok(`${tag} 16. smb://old62/old typed in the address bar: the sign-in box for \\\\old62\\old`, d && /\\\\old62\\old/.test(d.t), d);
-  await pg.evaluate(`(()=>{const o=[...document.querySelectorAll('.rmodal')].pop();o.querySelector('.ng').checked=true;o.querySelector('.ng').dispatchEvent(new Event('change'));o.querySelector('.o').click()})()`);
+  await pg.evaluate(`(()=>{const o=[...document.querySelectorAll('.rmodal')].pop();o.querySelector('.nsa-g').checked=true;o.querySelector('.nsa-g').dispatchEvent(new Event('change'));o.querySelector('.nsa-o').click()})()`);
   v = await until(pg, `(()=>{const v=${VIEW};return v&&/SMB 1/.test(v.stat)?v:null})()`);
   ok(`${tag} 17. ...as a guest: the server speaks only SMB 1, said plainly in the status line`, v && /old62 speaks only SMB 1, which is old and unsafe/.test(v.stat), v && v.stat);
   await pg.evaluate(`(()=>{const a=[...document.querySelectorAll('.xp25 .ad')].pop();a.value='\\\\\\\\WIN62\\\\Users';a.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))})()`);
-  d = await until(pg, DLG); await pg.evaluate(`[...document.querySelectorAll('.rmodal')].pop().querySelector('.c').click()`);
+  d = await until(pg, DLG); await pg.evaluate(`[...document.querySelectorAll('.rmodal')].pop().querySelector('.nsa-c').click()`);
   ok(`${tag} 18. \\\\WIN62\\Users typed: the sign-in box for it (Cancel: nothing asked)`, d && /\\\\WIN62\\Users/.test(d.t) && !M.calls.some(c => /WIN62/.test(c)), d);
   await pg.evaluate(`[...document.querySelectorAll('.xsi')].find(e=>e.textContent.trim()=='🌐Network').click()`);
   return await until(pg, `(()=>{const v=${VIEW};return v&&v.cards.length>=3?v:null})()`);

@@ -20,26 +20,29 @@ async function netRd(p,body){if(!RD)throw new Error('Network shares need the ins
  if(!j.ok){const e=new Error(j.error||('HTTP '+r.status));e.why=j.why||'';e.status=r.status;throw e}return j}
 const netEnc=encodeURIComponent;
 const netLabel=r=>'\\\\'+r.server+'\\'+r.share;
-/* \\server\share, \\server, smb://server/share, smb://server (a user: smb://user@server/share) */
-function netParse(v){v=String(v||'').trim();let m=v.match(/^\\\\([^\\\/]+)(?:\\([^\\\/]+))?(?:[\\\/].*)?$/)||v.match(/^smb:\/\/(?:([^@\/]+)@)?([^\/]+)(?:\/([^\/]+))?(?:\/.*)?$/i);if(!m)return null;
- if(/^smb:/i.test(v))return{user:m[1]?decodeURIComponent(m[1]):'',server:m[2],share:m[3]?decodeURIComponent(m[3]):''};return{server:m[1],share:m[2]||'',user:''}}
+/* \\server\share, \\server, smb://server/share, smb://server (a user: smb://user@server/share); a folder in the share after it
+   (\\server\share\Documents, smb://server/share/Documents: the HP desktop's report of 2026-12-19, 1.6.4 Part 20 item 11): sub, its names */
+function netParse(v){v=String(v||'').trim();let m=v.match(/^\\\\([^\\\/]+)(?:\\([^\\\/]+))?(?:[\\\/](.*))?$/)||v.match(/^smb:\/\/(?:([^@\/]+)@)?([^\/]+)(?:\/([^\/]+))?(?:\/(.*))?$/i);if(!m)return null;
+ const smb=/^smb:/i.test(v),rest=String((smb?m[4]:m[3])||'').split(/[\\\/]+/).map(x=>{try{return smb?decodeURIComponent(x):x}catch(e){return x}}).filter(x=>x!=='');
+ if(rest.some(x=>x=='.'||x=='..'||x.startsWith('.')))return null;   /* (no way out of the share, nothing hidden: rudolfd refuses those too) */
+ if(smb)return{user:m[1]?decodeURIComponent(m[1]):'',server:m[2],share:m[3]?decodeURIComponent(m[3]):'',sub:rest};return{server:m[1],share:m[2]||'',user:'',sub:rest}}
 const netQ=r=>'server='+netEnc(r.server)+(r.ip?'&ip='+netEnc(r.ip):'')+(r.ver=='2.1'?'&ver=2.1':'')+(r.guest?'&guest=1':'');
 async function netOpenList(){try{const j=await netRd('shares/open');NET.open=j.shares||[]}catch(e){NET.open=[]}return NET.open}
 async function netFind(force){if(NET.looking)return NET.looking;if(NET.found&&!force&&Date.now()-NET.t<60000)return NET.found;
  NET.looking=netRd('shares/found').then(j=>{NET.found=j.servers||[];NET.t=Date.now();return NET.found},e=>{NET.found=[];throw e}).finally(()=>{NET.looking=null});return NET.looking}
 /* the sign-in box: resolves {user,pass,dom,guest,keep,ver} or null; the password box emptied when it closes */
 function netAsk(r,why){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Connect to a share' style='min-width:360px'><h3>Connect to <span class='nl'></span></h3><div class='nw' style='color:#b91c1c;margin:0 0 8px' role='alert'></div>
-<label style='display:block;margin:6px 0'>Name <input class='nu' autocomplete='username' style='width:100%'></label><label style='display:block;margin:6px 0'>Password <input class='np' type='password' autocomplete='current-password' style='width:100%'></label>
-<label class='ck'><input type='checkbox' class='ng'> Connect as a guest (no name or password)</label><br><label class='ck'><input type='checkbox' class='nk'> Remember the password (in your keyring)</label>
-<details style='margin:8px 0'><summary>More options</summary><label style='display:block;margin:6px 0'>Domain or workgroup <input class='nd' style='width:100%' placeholder='(usually empty)'></label><label class='ck'><input type='checkbox' class='n21'> Use SMB 2.1 (for an older server; SMB 3 is used otherwise)</label></details>
-<div class='rmrow'><button class='c'>Cancel</button> <button class='o'>Connect</button></div></div>`;
- const q=s=>o.querySelector(s),u=q('.nu'),p=q('.np'),g=q('.ng');q('.nl').textContent=r.share?netLabel(r):'\\\\'+r.server;q('.nw').textContent=why||'';
- u.value=r.user||'';g.checked=!!r.guest;q('.nd').value=r.dom||'';q('.n21').checked=r.ver=='2.1';
- const sync=()=>{u.disabled=p.disabled=q('.nk').disabled=g.checked};g.onchange=sync;sync();
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Connect to a share' style='min-width:360px'><h3>Connect to <span class='nsa-l'></span></h3><div class='nsa-w' style='color:#b91c1c;margin:0 0 8px' role='alert'></div>
+<label style='display:block;margin:6px 0'>Name <input class='nsa-u' autocomplete='username' style='width:100%'></label><label style='display:block;margin:6px 0'>Password <input class='nsa-p' type='password' autocomplete='current-password' style='width:100%'></label>
+<label class='ck'><input type='checkbox' class='nsa-g'> Connect as a guest (no name or password)</label><br><label class='ck'><input type='checkbox' class='nsa-k'> Remember the password (in your keyring)</label>
+<details style='margin:8px 0'><summary>More options</summary><label style='display:block;margin:6px 0'>Domain or workgroup <input class='nsa-d' style='width:100%' placeholder='(usually empty)'></label><label class='ck'><input type='checkbox' class='nsa-21'> Use SMB 2.1 (for an older server; SMB 3 is used otherwise)</label></details>
+<div class='rmrow'><button class='nsa-c'>Cancel</button> <button class='nsa-o'>Connect</button></div></div>`;
+ const q=s=>o.querySelector(s),u=q('.nsa-u'),p=q('.nsa-p'),g=q('.nsa-g');q('.nsa-l').textContent=r.share?netLabel(r):'\\\\'+r.server;q('.nsa-w').textContent=why||'';
+ u.value=r.user||'';g.checked=!!r.guest;q('.nsa-d').value=r.dom||'';q('.nsa-21').checked=r.ver=='2.1';
+ const sync=()=>{u.disabled=p.disabled=q('.nsa-k').disabled=g.checked};g.onchange=sync;sync();
  const done=v=>{const pw=p.value;p.value='';o.remove();res(v?Object.assign(v,{pass:pw}):null)};
- q('.c').onclick=()=>done(null);q('.o').onclick=()=>{if(!g.checked&&!u.value.trim()){q('.nw').textContent='Type a name, or connect as a guest.';u.focus();return}done({user:u.value.trim(),guest:g.checked,keep:q('.nk').checked,dom:q('.nd').value.trim(),ver:q('.n21').checked?'2.1':'3'})};
- o.onkeydown=e=>{if(e.key=='Escape')done(null);if(e.key=='Enter'&&e.target.tagName=='INPUT'&&e.target.type!='checkbox')q('.o').click()};
+ q('.nsa-c').onclick=()=>done(null);q('.nsa-o').onclick=()=>{if(!g.checked&&!u.value.trim()){q('.nsa-w').textContent='Type a name, or connect as a guest.';u.focus();return}done({user:u.value.trim(),guest:g.checked,keep:q('.nsa-k').checked,dom:q('.nsa-d').value.trim(),ver:q('.nsa-21').checked?'2.1':'3'})};
+ o.onkeydown=e=>{if(e.key=='Escape')done(null);if(e.key=='Enter'&&e.target.tagName=='INPUT'&&e.target.type!='checkbox')q('.nsa-o').click()};
  document.body.appendChild(o);(u.value&&!g.checked?p:u).focus()})}
 const netBody=(a)=>(a.guest?'':a.user)+'\n'+(a.guest?'':a.pass||'')+'\n'+(a.dom||'')+'\n';
 /* a share opened (asking for the password when none is kept, or the kept one no longer works); its folder shown */
@@ -53,8 +56,11 @@ async function netOpen(api,r,a){r=Object.assign({ver:'3'},r);
   api.say('Connecting to '+netLabel(r)+'…');
   try{const j=await netRd('shares/open?'+netQ(r)+'&share='+netEnc(r.share)+(a.pass?'&keep='+(a.keep?1:0):''),netBody(a));a.pass='';
    netRecentAdd(Object.assign({},r,{ip:j.ip||r.ip}));
-   const rem={dev:'share:'+j.id,root:j.path,path:j.path,label:netLabel(r),share:{id:j.id,server:r.server,share:r.share,encrypted:!!j.encrypted}};
-   api.openRemote(rem);api.say('Connected to '+netLabel(r)+(j.encrypted?' (encrypted).':'.'));netOpenList().then(()=>api.side?api.side():api.redraw());return rem}   /* (the places only: the share's pane is not loaded again) */
+   /* (a folder named after the share in the address: opened there when it is one; else the share's top, said) */
+   let at=j.path,miss='';if(r.sub&&r.sub.length){const sp=j.path+'/'+r.sub.join('/');try{await netRd('fs/list?path='+netEnc(sp));at=sp}catch(e){miss=r.sub.join('\\')}}
+   const rem={dev:'share:'+j.id,root:j.path,path:at,label:netLabel(r),share:{id:j.id,server:r.server,share:r.share,encrypted:!!j.encrypted}};
+   const said='Connected to '+netLabel(r)+(j.encrypted?' (encrypted).':'.')+(miss?' It has no folder '+miss+': its top is shown.':'');
+   api.openRemote(rem,{t:said,bad:!!miss});api.say(said,!!miss);netOpenList().then(()=>api.side?api.side():api.redraw());return rem}   /* (the places only: the share's pane is not loaded again) */
   catch(e){a.pass='';const why=e.why;
    if(why=='password'&&!r.guest){a=await netAsk(r,e.message);continue}
    if(why=='smb21'&&r.ver!='2.1'){a=await netAsk(Object.assign({},r,{ver:'2.1'}),e.message);continue}
@@ -70,11 +76,11 @@ async function netServer(api,s,box){const r={server:s.name&&!/^\d+\.\d+\.\d+\.\d
   catch(e){if(e.why=='password'||e.why=='smb21'){a.pass='';a=await netAsk(Object.assign({},r,{ver:e.why=='smb21'?'2.1':r.ver}),e.message);if(!a)return;continue}a.pass='';api.say(e.message,true);return}}}
 /* the list of a server's shares: one clicked is opened with the same sign-in (its password used once more, then dropped) */
 function netPick(api,r,shares,a){const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Shared folders'><h3>Shared folders on <span></span></h3><div class='nsl' style='display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto'></div><div class='rmrow'><button class='c'>Cancel</button></div></div>`;
- o.querySelector('h3 span').textContent=r.server;const l=o.querySelector('.nsl');
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Shared folders'><h3>Shared folders on <span></span></h3><div class='nsa-sl' style='display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto'></div><div class='rmrow'><button class='nsa-c'>Cancel</button></div></div>`;
+ o.querySelector('h3 span').textContent=r.server;const l=o.querySelector('.nsa-sl');
  const close=()=>{a.pass='';o.remove()};
  shares.forEach(s=>{const b=document.createElement('button');b.className='owb';b.textContent='📁  '+s.name+(s.remark?' — '+s.remark:'');b.onclick=()=>{o.remove();const pw=a.pass;a.pass='';netOpen(api,Object.assign({},r,{share:s.name}),Object.assign({},a,{pass:pw}))};l.appendChild(b)});
- o.querySelector('.c').onclick=close;o.onkeydown=e=>{if(e.key=='Escape')close()};document.body.appendChild(o);const f=l.querySelector('button');f&&f.focus()}
+ o.querySelector('.nsa-c').onclick=close;o.onkeydown=e=>{if(e.key=='Escape')close()};document.body.appendChild(o);const f=l.querySelector('button');f&&f.focus()}
 async function netClose(api,rem){try{await netRd('shares/close?id='+netEnc(rem.share.id),'');api.say('Disconnected from '+rem.label+'.');await netOpenList();
   try{dispatchEvent(new CustomEvent('rudolf-drive',{detail:{a:'remove',dev:rem.dev}}))}catch(e){}}catch(e){api.say(e.message,true)}}
 /* ---- File Explorer's hooks */

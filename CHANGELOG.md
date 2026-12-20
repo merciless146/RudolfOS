@@ -30,6 +30,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Network shares in File Explorer: the sign-in box, a folder dragged, a share's address with a folder (all three desktops;
+  found on the HP desktop with a Samba share on a Linux Mint computer).** The share's sign-in box drew its password box as wide
+  as the screen, over "Connect as a guest", and the network menu's code could take it for its own panel: it shared that menu's
+  name. Now it has its own and the box draws and works as the others do. On the native desktop the window that shows a copy or
+  move (and why one failed) was put outside File Explorer's window, so a folder that could not be copied seemed to do nothing:
+  it now shows in File Explorer's corner. Dragging no longer leaves the rows' names selected (on Lite and the native desktop).
+  An address such as \\server\share\Documents now opens that folder of the share.
 - **Settings › Oracle: "Try real tabs again" (Chromium and Native).** When Oracle's real tabs failed to start, Rudolf OS
   remembers that for that version of them and leaves them off until an update brings a new one; on the owner's ThinkPad every
   beta since had the same one, so they stayed off. Now Settings says so and offers "Try real tabs again": the next start of the
