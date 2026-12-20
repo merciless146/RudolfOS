@@ -96,6 +96,7 @@ python3 $HERE/../host/fixtures/xkeys.py --hold $DSP   # (the test password's "ü
 w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; timeout 0.25 tail -f /dev/null; i=$((i+1)); done; return 1; }
 w8 'xdotool getmouselocation >/dev/null 2>&1' 40
 mkdir -p $T/run; chmod 700 $T/run; mkfifo $T/ev; : > $T/ev.out
+# (1.6.4, chromehome164_t.sh: Oracle's Chromium is started by rudolf-native with HOME=$D, the test's own folder, never the real home: as fixtures/chromehome.sh would give it)
 (cd $D && RUDOLF_NATIVE_TEST_EVAL=$T/ev HOME=$D XDG_RUNTIME_DIR=$T/run RUDOLF_NATIVE_STATE=$D/state RUDOLF_ORACLE_CMD=$T/oracle-chrome RUDOLF_LAUNCH=$T/rudolf-launch exec $T/rudolf-native --size=1280x800 --draw=soft --base=http://127.0.0.1:8080 > $T/native.log 2>&1) & NP=$!
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }

@@ -39,7 +39,7 @@ const PAGES = {'/big': '<title>Big</title>Big page' + hold(150), '/one': '<title
   const key = path.join(T, 'test.key'), swbn = path.join(T, 'app.swbn');
   const id = cp.execFileSync('python3', [path.join(REPO, 'iso/systools/mkiwa.py'), 'key', key]).toString().trim().split(/\s/)[0];
   cp.execFileSync('python3', [path.join(REPO, 'iso/systools/mkiwa.py'), 'build', app, swbn, key]);
-  const env = Object.assign({}, process.env, {RUDOLF_TABMEM_DIR: T}, process.env.DBG ? {RUDOLF_LAUNCH_DEBUG: "1"} : {}); for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY']) delete env[k];
+  const env = Object.assign({}, process.env, require('../host/fixtures/chromehome.js')(T), {RUDOLF_TABMEM_DIR: T}, process.env.DBG ? {RUDOLF_LAUNCH_DEBUG: "1"} : {}); for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY']) delete env[k];
   const chromeArgs = prof => [CHROME, '--user-data-dir=' + path.join(T, prof), '--password-store=basic', '--enable-features=IsolatedWebApps,IsolatedWebAppDevMode',
     '--install-isolated-web-app-from-file=' + swbn, '--no-first-run', '--no-default-browser-check', `--host-resolver-rules=MAP *.test 127.0.0.1`]
     .concat(process.getuid && process.getuid() == 0 || !/\/snap\//.test(CHROME) ? ['--no-sandbox'] : []);

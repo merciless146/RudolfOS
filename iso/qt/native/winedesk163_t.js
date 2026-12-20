@@ -42,11 +42,12 @@ async function main() {
   await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return');
   await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await until(() => has('Task Manager'), 30000); await wait(6000);
   // the Desktop folder: Wine's two files for one program, one Windows shortcut of its own, and a .desktop that is a link
-  const hex = Buffer.from('Game.desktop', 'utf8').toString('hex');
+  const hex = Buffer.from('Game.desktop', 'utf8').toString('hex'), ghex = Buffer.from('Gone.desktop', 'utf8').toString('hex');
+  fs.writeFileSync(path.join(D, 'deb-gone'), 'd-' + ghex + '\n');   /* (1.6.4: native_rd.py answers debian/check "missing" for it) */
   const made = await neval('do-svc', "(()=>{const hp=homePath('DESKTOP');let o=fs;hp.forEach(x=>{if(!o[x])o[x]={};o=o[x]});" +
     "o['Game.desktop']='[Desktop Entry]\\nType=Application\\nName=Game\\nExec=wine C:\\\\\\\\GAMES\\\\\\\\Game.exe\\nTerminal=false\\n';" +
     "o['Game.lnk']='data:application/x-ms-shortcut;base64,AAAA';o['Other.lnk']='data:application/x-ms-shortcut;base64,BBBB';" +
-    "o['Plain.desktop']='[Desktop Entry]\\nType=Link\\nName=Plain\\nURL=https://example.com\\n';fsSave();EXPL.forEach(f=>f());return JSON.stringify(Object.keys(deskFiles()).sort())})()");
+    "o['Plain.desktop']='[Desktop Entry]\\nType=Link\\nName=Plain\\nURL=https://example.com\\n';o['Gone.desktop']='[Desktop Entry]\\nType=Application\\nName=GoneApp\\nExec=/home/rudolf/.cache/ms-playwright/chrome\\n';fsSave();EXPL.forEach(f=>f());return JSON.stringify(Object.keys(deskFiles()).sort())})()");
   ok('0. the files are in the account\'s Desktop folder (the launcher, the shortcut beside it, the shortcut of its own, the link)', /Game\.desktop/.test(made || '') && /Game\.lnk/.test(made || '') && /Other\.lnk/.test(made || ''), made);
   const shown = await until(() => has('Game') && has('Other') && has('Plain.desktop'), 30000);
   ok("1. the launcher shows as its program: its Name= (\"Game\"), not the file's name", shown && icon('Game') && icon('Game').kind == 'file', {icons: icons().map(i => i.n + ':' + i.kind)});
@@ -58,6 +59,12 @@ async function main() {
   const launched = await until(() => calls().includes('d-' + hex), 15000);
   ok("5. a double-click on it starts the program through rudolf-debian, by the launcher's file (a \"d-\" id, the file's name in hex)", launched, calls().split('\n').filter(x => /launch|run/.test(x)).slice(-4));
   ok('6. ...and its Exec= line was never run from the page', !/Game\.exe|GAMES/i.test(calls()), calls().split('\n').filter(x => /Game|GAMES/i.test(x)).slice(0, 3));
+  // 1.6.4: a launcher whose program is gone is drawn greyed out (the page's .gone, sent as gone), and a double-click starts nothing
+  const greyed = await until(() => has('GoneApp') && nlines('dicgone').some(l => l === 'dicgone GoneApp'), 30000);
+  ok('7a. (1.6.4) a launcher whose program is missing is drawn greyed out (dicgone), the others not', greyed && !nlines('dicgone').some(l => /Game|Other|Plain/.test(l)), {icons: icons().map(i => i.n), gone: nlines('dicgone')});
+  const gg = at('GoneApp'); if (gg) xdo('mousemove ' + Math.round(gg[0]) + ' ' + Math.round(gg[1]) + ' click --repeat 2 --delay 90 1');
+  await wait(4000);
+  ok('7b. (1.6.4) ...a double-click on it starts nothing (no debian/launch of its "d-" id)', !!gg && !calls().includes('launch?id=d-' + ghex), calls().split('\n').filter(x => /launch/.test(x)).slice(-3));
   // 2. both stay files: Move to Trash on the shortcut takes the file itself away
   const o = at('Other'); const went = await rightRow(o, 'Move to Trash') && await until(() => !has('Other'), 15000);
   const gone = await neval('do-svc', "(()=>JSON.stringify({o:!deskFiles()['Other.lnk'],files:Object.keys(deskFiles()).sort(),g:/^\\[Desktop Entry\\]/.test(deskFiles()['Game.desktop']),l:!!deskFiles()['Game.lnk']}))()");

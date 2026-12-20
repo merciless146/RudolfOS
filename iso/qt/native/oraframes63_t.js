@@ -47,7 +47,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const args = ['--password-store=basic', '--enable-features=IsolatedWebApps,IsolatedWebAppDevMode', '--install-isolated-web-app-from-file=' + swbn,
     '--disable-extensions-except=' + ext, '--load-extension=' + ext];
   if (process.getuid && process.getuid() == 0) args.push('--no-sandbox');   /* (a root test machine only: the runner is not root) */
-  const ctx = await chromium.launchPersistentContext(path.join(T, 'profile'), Object.assign({headless: false, args}, CHROME ? {executablePath: CHROME} : {}));
+  const ctx = await chromium.launchPersistentContext(path.join(T, 'profile'), Object.assign({headless: false, args, env: Object.assign({}, process.env, require('../host/fixtures/chromehome.js')(T))}, CHROME ? {executablePath: CHROME} : {}));
   const ver = ctx.browser() ? ctx.browser().version() : '';
   const internals = await ctx.newPage(); await internals.goto('chrome://password-manager-internals');
   const pmLines = async () => (await internals.evaluate(() => document.body.innerText)).split('\n').filter(l => l.includes('127.0.0.1:' + PORT)).length;

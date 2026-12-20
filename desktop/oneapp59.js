@@ -912,7 +912,7 @@ async function oaCatalog(){if(typeof RD=='undefined'||!RD||!USER)return;
    if(d.classList.contains('fic')){const im=d.querySelector('img.ico'),e=im?im.dataset.emo||'':((d.querySelector('b')||{}).textContent||'').trim(),fn=d.dataset.fn,v=(deskFiles()||{})[fn];
     const k=typeof EMO2IC=='object'?EMO2IC[e]||EMO2IC[e.replace(/\uFE0F/g,'')]:'';if(k&&!icons[k]&&S.icons!=='emoji')try{icons[k]=await oaPng(icSvg(k),48)}catch(x){}
     const la=d.dataset.lx||'',ik=la&&APPS[la]?await own(la):'';
-    desk.push({n:(d.querySelector('span')||{}).textContent||fn,k:'',kind:isDir(v)?'dir':'file',ic:ik||(k&&icons[k]?k:''),icon:e,cell:'file:'+fn,fp:homePath('DESKTOP').concat(fn).join('\\')});continue}
+    desk.push({n:(d.querySelector('span')||{}).textContent||fn,k:'',kind:isDir(v)?'dir':'file',ic:ik||(k&&icons[k]?k:''),icon:e,cell:'file:'+fn,fp:homePath('DESKTOP').concat(fn).join('\\'),gone:d.classList.contains('gone')?1:0});continue}
    const T=icTarget(d),im=d.querySelector('img.ico'),e=im?im.dataset.emo||'':((d.querySelector('b')||{}).textContent||'').trim();
    const k=typeof EMO2IC=='object'?EMO2IC[e]||EMO2IC[e.replace(/\uFE0F/g,'')]:'';if(k&&!icons[k]&&S.icons!=='emoji')try{icons[k]=await oaPng(icSvg(k),48)}catch(x){}
    const ik=T.k&&APPS[T.k]?await own(T.k):'';

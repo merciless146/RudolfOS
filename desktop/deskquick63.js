@@ -19,7 +19,7 @@ async function oaDeskQuick(){if(!ONEAPP||typeof oaNative!='function'||!oaNative(
   /* (1.6.3: a launcher or a shortcut shows as its program, as the page draws it: its name, and the Start menu's own picture of it when it has one) */
   if(d.classList.contains('fic')){const fn=d.dataset.fn,v=(deskFiles()||{})[fn],la=d.dataset.lx||'',nm=(d.querySelector('span')||{}).textContent||fn;
    const own=la&&APPS[la]&&typeof APPS[la].img=='function'&&typeof oaImgKey=='function'?oaImgKey(la):'';
-   desk.push({n:nm,k:'',kind:isDir(v)?'dir':'file',ic:own||key(e),icon:e,cell:'file:'+fn,fp:homePath('DESKTOP').concat(fn).join('\\')});continue}
+   desk.push({n:nm,k:'',kind:isDir(v)?'dir':'file',ic:own||key(e),icon:e,cell:'file:'+fn,fp:homePath('DESKTOP').concat(fn).join('\\'),gone:d.classList.contains('gone')?1:0});continue}
   const T=icTarget(d),k=T.k&&APPS[T.k]?T.k:'',own=k&&typeof APPS[k].img=='function'&&typeof oaImgKey=='function'?oaImgKey(k):'';
   desk.push({n:T.name,k,kind:d.classList.contains('tr')?'trash':T.kind,full:d.classList.contains('full')?1:0,own:d.classList.contains('dapp')?1:0,ic:own||key(e),icon:e,cell:d.dataset.n||T.name})}}catch(e){console.warn('desk at once',e);return}
  let cells={};try{cells=JSON.parse(localStorage.getItem(typeof cellKey=='function'?cellKey():'bd95cells')||'{}')}catch(e){}

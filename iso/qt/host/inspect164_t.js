@@ -79,7 +79,7 @@ const FLAGS = ['--no-first-run', '--no-default-browser-check', '--noerrdialogs',
 async function session(mode) {
   console.log(`--- ${mode}`);
   n = 0; res = []; cmds = []; caps = null;
-  const prof = fs.mkdtempSync(path.join(T, 'prof-')), env = Object.assign({}, process.env, {RUDOLF_FC_DESK: 'http://127.0.0.1:' + PORT, RUDOLF_TABMEM_DIR: T, RUDOLF_PORTAL_DIR: T});
+  const prof = fs.mkdtempSync(path.join(T, 'prof-')), env = Object.assign({}, process.env, require('./fixtures/chromehome.js')(T), {RUDOLF_FC_DESK: 'http://127.0.0.1:' + PORT, RUDOLF_TABMEM_DIR: T, RUDOLF_PORTAL_DIR: T});
   for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'no_proxy', 'NO_PROXY']) delete env[k];
   const extra = mode == 'tor' ? ['--proxy-server=socks5://127.0.0.1:9050', '--proxy-bypass-list=127.0.0.1'] : [];
   let p, ctl = '';

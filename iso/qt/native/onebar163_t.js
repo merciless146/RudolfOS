@@ -35,7 +35,8 @@ function bundle(name, edit) {
 const KEY = path.join(T, 'test.key');
 const ID = cp.execFileSync('python3', [MKIWA, 'key', KEY]).toString().trim().split(/\s/)[0];
 const NOW = bundle('now', () => {}), BEFORE = bundle('before', m => { delete m.display_override });
-const env = Object.assign({}, process.env); for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY']) delete env[k];
+const env = Object.assign({}, process.env, require('../host/fixtures/chromehome.js')(T));   /* (1.6.4: Chromium's own home, never the real one's Desktop) */
+ for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY']) delete env[k];
 const SITE = PORT + 3; const srv = http.createServer((q, s) => { s.writeHead(200, {'Content-Type': 'text/html'}); s.end('<!doctype html><title>Site</title>a website') }).listen(SITE, '127.0.0.1');
 function chromeArgs(prof, swbn, port) {
   const p = path.join(T, prof); fs.mkdirSync(path.join(p, 'Default'), {recursive: true});

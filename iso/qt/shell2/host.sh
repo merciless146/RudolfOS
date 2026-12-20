@@ -54,7 +54,8 @@ sleep 1
 EXT=$WORK/ext; rm -rf $EXT; mkdir -p $EXT; cp -a $REPO/iso/sys/root/usr/lib/rudolf/frames $REPO/iso/sys/root/usr/lib/rudolf/ruffle-ext $EXT/
 # as the session: the policy, and the install from the file in developer mode (Chromium 155 and later; see the
 # session). The installed shell is only replaced when its version changes: start from a fresh profile after editing it
-setsid $WORK/rudolf-launch $ID $CHROME --no-sandbox --rudolf-kiosk --class=RudolfDesktop --kiosk --start-fullscreen --window-position=0,0 --window-size=1280,800 \
+. $HERE/../host/fixtures/chromehome.sh; chrome_home $WORK   # (1.6.4: the test's Chromium in a home of its own, never the real one's Desktop)
+setsid env $CHENV $WORK/rudolf-launch $ID $CHROME --no-sandbox --rudolf-kiosk --class=RudolfDesktop --kiosk --start-fullscreen --window-position=0,0 --window-size=1280,800 \
 	--user-data-dir=$PROF --no-first-run --no-default-browser-check --noerrdialogs --disable-infobars --password-store=basic \
 	--no-proxy-server --remote-debugging-port=9333 --load-extension=$EXT/ruffle-ext \
 	--enable-features=SharedArrayBuffer,IsolatedWebApps,IsolatedWebAppDevMode --install-isolated-web-app-from-file=$WWW/iwa/shell.swbn \

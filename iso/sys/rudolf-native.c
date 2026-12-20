@@ -4900,7 +4900,7 @@ static void xd_init(GtkWidget *area)
    the nearest free cell (kept by rudolfd for the shell: desktop/cells, the page's places used until then); the
    icon's menu (Open) and the desktop's (Arrange icons by name, Refresh, Display Properties, File Explorer, Task Manager,
    Settings). Files on the desktop and dropping files come with item 1's second part. */
-typedef struct { char n[80], k[KN], kind[12], ic[24], icon[48], cell[96], fp[512]; int c, r, sel, full, own; } DIcon;   /* (own: a shortcut of the account's own, the page's .dapp) */
+typedef struct { char n[80], k[KN], kind[12], ic[24], icon[48], cell[96], fp[512]; int c, r, sel, full, own, gone; } DIcon;   /* (own: a shortcut of the account's own, the page's .dapp; gone: a launcher whose program is gone, .gone) */
 static struct { int i, on, moved; double sx, sy, dx, dy; } DID = { -1, 0, 0, 0, 0, 0, 0 };   /* (an icon being dragged, DX DY from its place) */   /* (fp: a file's or folder's path, cell: the page's key for its place) */
 static DIcon DI[96]; static int NDI; static char DI_ACCT[80]; static int DI_IS = 100;
 static char DI_MENU[8] = "-";   /* (the menu last opened, for the tests) */
@@ -5021,7 +5021,7 @@ static void di_load(JV *cat)
 	JV *a = jprop(cat, "desk");
 	for (int i = 0; i < 96; i++) { JV *o = jat(a, i); if (!o) break; DIcon *d = &DI[NDI]; memset(d, 0, sizeof *d);
 		jstr(o, "n", d->n, sizeof d->n); jstr(o, "k", d->k, sizeof d->k); jstr(o, "kind", d->kind, sizeof d->kind); jstr(o, "ic", d->ic, sizeof d->ic); jstr(o, "icon", d->icon, sizeof d->icon);
-		jstr(o, "fp", d->fp, sizeof d->fp); jstr(o, "cell", d->cell, sizeof d->cell); if (!d->cell[0]) g_strlcpy(d->cell, d->n, sizeof d->cell); d->full = jbool(o, "full"); d->own = jbool(o, "own");
+		jstr(o, "fp", d->fp, sizeof d->fp); jstr(o, "cell", d->cell, sizeof d->cell); if (!d->cell[0]) g_strlcpy(d->cell, d->n, sizeof d->cell); d->full = jbool(o, "full"); d->own = jbool(o, "own"); d->gone = jbool(o, "gone");
 		for (int j = 0; j < nw; j++) if (!strcmp(was[j], d->cell)) d->sel = 1;
 		if (d->n[0]) NDI++; }
 	if (DI_CELLS) g_hash_table_destroy(DI_CELLS); DI_CELLS = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
@@ -5081,6 +5081,7 @@ static void di_draw(cairo_t *cr)
 		if (di_off(i)) continue;   /* (1.6.3 Part 29: another workspace's icon) */
 		DIcon *d = &DI[i]; int sx, sy; di_xy(d, &sx, &sy); if (drag && i == DID.i) { sx += (int)lround(DID.dx); sy += (int)lround(DID.dy); } double X = sx / Z, Y = sy / Z;
 		cairo_save(cr); cairo_scale(cr, Z, Z);
+		if (d->gone) cairo_push_group(cr);   /* (1.6.4: a launcher whose program is gone, #desk>.ic.fic.gone: the whole icon at opacity .5) */
 		/* the picture and its drop shadow (0 2px 3px rgba(0,0,0,.35)) */
 		GdkPixbuf *p = d->ic[0] && ICONS ? g_hash_table_lookup(ICONS, d->ic) : NULL; double ix = round(X + (bw - pic) / 2), iy = round(Y + (imtop - ltop));
 		if (p) {
@@ -5115,6 +5116,7 @@ static void di_draw(cairo_t *cr)
 				pango_cairo_show_layout_line(c2, L); }
 			if (!pass) { cairo_destroy(mc); a8_blur(m, 1 * Z); cairo_save(cr); cairo_scale(cr, 1 / Z, 1 / Z); cairo_set_source_rgba(cr, 0, 0, 0, .6); cairo_mask_surface(cr, m, (X - 6) * Z, (ty - 6 + 1) * Z); cairo_restore(cr); cairo_surface_destroy(m); } }
 		g_object_unref(pl);
+		if (d->gone) { cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .5); }
 		cairo_restore(cr);
 	}
 }
@@ -10230,7 +10232,7 @@ static void state_write(void)
 	g_string_append_printf(s, "wm %d\nicons %u %s\n", WM_OK, ICONS ? g_hash_table_size(ICONS) : 0, VER[0] ? VER : "-");
 	if (WSIC) { GHashTableIter it; gpointer k, v; g_hash_table_iter_init(&it, WSIC); while (g_hash_table_iter_next(&it, &k, &v)) if (wsic_n(k)) g_string_append_printf(s, "diws %d %s\n", GPOINTER_TO_INT(v), (char *)k); }   /* (1.6.3 Part 29: the icons' workspaces) */
 	for (int i = 0; di_shown() && i < NDI; i++) if (!di_off(i) && WSIC && g_hash_table_size(WSIC)) g_string_append_printf(s, "dicell %d %d %s\n", DI[i].c, DI[i].r, DI[i].cell);   /* (1.6.3 Part 29: the icons shown, by the page's key, while some are a workspace's) */
-	for (int i = 0; di_shown() && i < NDI; i++) { if (di_off(i)) continue; int x, y; di_xy(&DI[i], &x, &y); g_string_append_printf(s, "dicon %d %d %d %d %d %d %s|%s|%s\n", DI[i].c, DI[i].r, x, y, di_w(), DI[i].sel, DI[i].k, DI[i].kind, DI[i].n); g_string_append_printf(s, "dicpic %d %s\n", DI[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, DI[i].ic) ? 1 : DI[i].icon[0] ? 2 : 0, DI[i].n);   /* (its picture: 1 the page's, 2 its emoji, 0 none: blank) */ if (strchr(DI[i].k, ':')) g_string_append_printf(s, "diconic %s %s %d\n", DI[i].k, DI[i].ic[0] ? DI[i].ic : "-", DI[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, DI[i].ic) ? 1 : 0); }
+	for (int i = 0; di_shown() && i < NDI; i++) { if (di_off(i)) continue; int x, y; di_xy(&DI[i], &x, &y); g_string_append_printf(s, "dicon %d %d %d %d %d %d %s|%s|%s\n", DI[i].c, DI[i].r, x, y, di_w(), DI[i].sel, DI[i].k, DI[i].kind, DI[i].n); if (DI[i].gone) g_string_append_printf(s, "dicgone %s\n", DI[i].n);   /* (1.6.4: drawn greyed out) */ g_string_append_printf(s, "dicpic %d %s\n", DI[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, DI[i].ic) ? 1 : DI[i].icon[0] ? 2 : 0, DI[i].n);   /* (its picture: 1 the page's, 2 its emoji, 0 none: blank) */ if (strchr(DI[i].k, ':')) g_string_append_printf(s, "diconic %s %s %d\n", DI[i].k, DI[i].ic[0] ? DI[i].ic : "-", DI[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, DI[i].ic) ? 1 : 0); }
 	g_string_append_printf(s, "dmenu %s\n", DI_MENU);
 	g_string_append_printf(s, "deskxfer %d %d %s\n", FC_N, DXD_N, DXD_LAST);   /* (1.6.1 Part 28: the clipboard's items, Explorer drops on the desktop, the last one's target) */
 	/* (item 2) the widgets on the screen: widget N TYPE X Y W H (the screen's pixels) PAGE-X PAGE-Y|TEXT; the note typed in; the weather */

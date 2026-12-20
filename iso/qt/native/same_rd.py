@@ -469,6 +469,10 @@ class H(http.server.BaseHTTPRequestHandler):
                     elif k == 'step': ST['vol'] = max(0, min(100, ST.get('vol', 70) + (5 if v == 'up' else -5))); ST['muted'] = False
             return self.j({'ok': True, 'volume': ST.get('vol', 70), 'muted': ST.get('muted', False)})
         # (item 8) Linux's and Blitzen's state for the Phone screen's and Blitzen's windows (DIR/deb, DIR/ai: JSON, as the test sets them)
+        # (1.6.4, winedesk163_t.js 7a-7b: a Desktop launcher's program -- "missing" for the "d-" ids in DIR/deb-gone, one a line)
+        if w == 'debian/check':
+            import urllib.parse; i = urllib.parse.parse_qs(q).get('id', [''])[0]
+            return self.j({'ok': True, 'message': 'missing' if i in (rd('deb-gone') or b'').decode().split() else 'unknown'})
         if w == 'debian/status': return self.j(dict({'ok': True}, **json.loads(rd('deb', b'{}') or b'{}')))
         if w == 'ai/status': return self.j(dict({'ok': True}, **json.loads(rd('ai', b'{}') or b'{}')))
         if w in ('mobile/status', 'mobile/connect'):   # (1.6.0 Part 3: DIR/mobile, "connected" or "registered": a modem with its SIM unlocked)

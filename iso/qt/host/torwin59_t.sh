@@ -18,6 +18,7 @@ command -v Xvfb >/dev/null && command -v ip >/dev/null || { echo "SKIP: needs Xv
 CHROME=${CHROME:-$(ls -d /opt/pw-browsers/chromium-*/chrome-linux*/chrome 2>/dev/null | tail -1)}
 [ -x "$CHROME" ] || { echo "SKIP: no Chromium (CHROME)"; exit 0; }
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/../../.." && pwd); T=$(mktemp -d /tmp/torwin.XXXXXX); DSP=${TW59_DSP:-:88}
+. $REPO/iso/qt/host/fixtures/chromehome.sh; chrome_home $T   # (1.6.4: the test's Chromium in a home of its own, never the real one's Desktop)
 ip link set lo up
 ip link add ra59 type veth peer name rb59 2>/dev/null && ip addr add 10.59.0.1/24 dev ra59 && ip link set ra59 up && ip link set rb59 up && ip route add default via 10.59.0.2
 mount --make-rprivate / 2>/dev/null; mount -t tmpfs none /run && mkdir -p /run/rudolf || { echo "FAIL /run"; exit 1; }
@@ -38,7 +39,7 @@ python3 $HERE/fixtures/socks59.py 9050 8333 $T/socks.log & XP=$!; : > $T/socks.l
 # the session's own tor_chrome, with this test's paths (and --no-sandbox as root, a DevTools port)
 sed -n '/^tor_chrome() {/,/^}/p' $REPO/iso/sys/root/usr/lib/rudolf/session | sed "s#/opt/chromium/chrome#$CHROME#g; s#/usr/bin/rudolf-launch#$T/rudolf-launch#g" > $T/torfn.sh
 mkdir -p $T/ruf; printf '{"manifest_version":3,"name":"stand-in","version":"1"}' > $T/ruf/manifest.json
-( SHELLID=$ID SHELLINST="--install-isolated-web-app-from-file=$T/shell.swbn" SHELLFEAT=",IsolatedWebAppDevMode" GLFLAGS="--disable-gpu" RUF=$T/ruf; . $T/torfn.sh; tor_chrome )
+( export $CHENV; SHELLID=$ID SHELLINST="--install-isolated-web-app-from-file=$T/shell.swbn" SHELLFEAT=",IsolatedWebAppDevMode" GLFLAGS="--disable-gpu" RUF=$T/ruf; . $T/torfn.sh; tor_chrome )
 [ -s /run/rudolf/tor-chrome ] || { echo "FAIL the session's tor_chrome wrote nothing"; exit 1; }
 printf '%s\n' --no-sandbox --remote-debugging-port=9337 >> /run/rudolf/tor-chrome
 echo "DISPLAY=$DSP XDG_RUNTIME_DIR=$T/xrun" > /run/rudolf/session.env; mkdir -p $T/xrun; chmod 700 $T/xrun

@@ -38,6 +38,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A Desktop launcher whose program is gone shows greyed out (all three desktops).** On the owner's ThinkPad the Desktop showed
+  six "Rudolf OS" icons that started a test copy of Chromium long since deleted. A launcher that is not one of the Start menu's is
+  now checked once (rudolf-debian looks in Debian's files and starts nothing): when its program is missing, the icon is drawn at
+  half strength with "Program not found", and opening it says so with a click to move the shortcut to the Trash. The check also
+  found that no Desktop launcher could ever be opened: rudolf-debian refused every Desktop launcher's id as a bad app id. That is
+  fixed too.
+- **Tests no longer leave launchers on the real Desktop.** A test's Chromium that installs Rudolf OS's shell from its file writes
+  a "Rudolf OS" launcher into its home; run on the laptop, tests left six of them on the account's Desktop. Every such test now
+  gives its Chromium a home of its own under the test's folder (iso/qt/host/fixtures/chromehome.sh and .js), checked by
+  chromehome164_t.sh.
 - **Downloads, Documents, Games and the Desktop show again in an account with a very large folder (accounts whose files are on
   the disk; all three desktops).** On the owner's ThinkPad every download said "Saved to Downloads" but never appeared in File
   Explorer or Oracle, and Documents, Games and the Desktop's files were missing too, though all of them were on the disk. Rudolf
