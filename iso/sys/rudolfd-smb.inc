@@ -104,11 +104,61 @@ static int smb_iface(char *ifc, size_t n, char *addr, size_t an)
 	if (!getifaddrs(&ia)) { for (struct ifaddrs *x = ia; x; x = x->ifa_next) if (x->ifa_addr && x->ifa_addr->sa_family == AF_INET && !strcmp(x->ifa_name, ifc)) { inet_ntop(AF_INET, &((struct sockaddr_in *)x->ifa_addr)->sin_addr, addr, (socklen_t)an); break; } freeifaddrs(ia); }
 	return 0;
 }
-static void smb_fw(const char *ifc)
+/* ---- "only these computers" (the owner, 2026-12-20): for each network (its key, as smb_net), "any" computer on it (the
+   default) or only the hardware addresses listed. PERSIST/etc/rudolf-share-allow: "only<TAB>KEY" and "mac<TAB>KEY<TAB>MAC<TAB>LABEL"
+   lines. The firewall's smb chain lets in only those addresses (rudolf-network's firewall smb on IF MAC,...|none). */
+#ifndef SMB_ALLOW
+#define SMB_ALLOW PERSIST "/etc/rudolf-share-allow"
+#endif
+#define SMB_ALLOW_MAX 32
+static char smb_allow_file[300] = SMB_ALLOW;
+static int smb_mac_ok(const char *m)
 {
-	if (ifc && *ifc) { const char *a[] = { "network", "firewall", "smb", "on", ifc, NULL }; root_run(a); }
-	else { const char *a[] = { "network", "firewall", "smb", "off", NULL }; root_run(a); }
+	if (strlen(m) != 17) return 0;
+	for (int i = 0; i < 17; i++) { char c = m[i]; if (i % 3 == 2 ? c != ':' : !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return 0; }
+	return strcmp(m, "00:00:00:00:00:00") && strcmp(m, "ff:ff:ff:ff:ff:ff") && !(strtol(m, NULL, 16) & 1);   /* (one computer's: not a group address) */
 }
+/* KEY's setting: 1 only the listed (their addresses in o as a,b,c, or "none"), 0 any computer */
+static int smb_allow_of(const char *key, char *o, size_t n)
+{
+	o[0] = 0; char *t = slurp(smb_allow_file, NULL); if (!t) return 0;
+	int only = 0; size_t used = 0;
+	for (char *sv = NULL, *l = strtok_r(t, "\n", &sv); l; l = strtok_r(NULL, "\n", &sv)) {
+		if (!strncmp(l, "only\t", 5) && !strcmp(l + 5, key)) only = 1;
+		else if (!strncmp(l, "mac\t", 4)) {
+			char *k = l + 4, *m = strchr(k, '\t'); if (!m) continue; *m++ = 0; char *e = strchr(m, '\t'); if (e) *e = 0;
+			if (strcmp(k, key) || !smb_mac_ok(m) || used + 19 > n) continue;
+			used += (size_t)snprintf(o + used, n - used, "%s%s", used ? "," : "", m);
+		}
+	}
+	free(t); if (only && !o[0]) snprintf(o, n, "none");
+	return only;
+}
+/* the file again: KEY's mode set (mode -1: kept), MAC added with LABEL or removed; the other networks' lines kept */
+static int smb_allow_set(const char *key, int mode, const char *add, const char *label, const char *del)
+{
+	char *t = slurp(smb_allow_file, NULL); str s = {0}; sadd(&s, "%s", ""); int only = 0, n = 0, lines = 0;
+	for (char *sv = NULL, *l = t ? strtok_r(t, "\n", &sv) : NULL; l; l = strtok_r(NULL, "\n", &sv)) {
+		if (++lines > 2000) break;
+		if (!strncmp(l, "only\t", 5)) { if (!strcmp(l + 5, key)) { only = 1; continue; } sadd(&s, "%s\n", l); continue; }
+		if (strncmp(l, "mac\t", 4)) continue;
+		char c[600]; snprintf(c, sizeof c, "%s", l + 4); char *m = strchr(c, '\t'); if (!m) continue; *m++ = 0; char *e = strchr(m, '\t'); if (e) *e = 0;
+		if (!strcmp(c, key)) { if ((add && !strcmp(m, add)) || (del && !strcmp(m, del))) continue; n++; }
+		sadd(&s, "%s\n", l);
+	}
+	free(t);
+	if (add) { if (n >= SMB_ALLOW_MAX) { free(s.b); return -2; } sadd(&s, "mac\t%s\t%s\t%s\n", key, add, label ? label : ""); }
+	if (mode == 1 || (mode < 0 && only)) sadd(&s, "only\t%s\n", key);
+	int rc = write_str(smb_allow_file, s.b); free(s.b); return rc;
+}
+static void smb_fw_key(const char *ifc, const char *key)
+{
+	if (!ifc || !*ifc) { const char *a[] = { "network", "firewall", "smb", "off", NULL }; root_run(a); return; }
+	char macs[SMB_ALLOW_MAX * 18 + 8];
+	if (key && smb_allow_of(key, macs, sizeof macs)) { const char *a[] = { "network", "firewall", "smb", "on", ifc, macs, NULL }; root_run(a); }
+	else { const char *a[] = { "network", "firewall", "smb", "on", ifc, NULL }; root_run(a); }
+}
+static void smb_fw(const char *ifc) { smb_fw_key(ifc, NULL); }
 /* a JSON string field of netplug's (its values carry no quotes or backslashes: netplug's clean) */
 static void smb_jstr(const char *o, const char *k, char *v, size_t n)
 {
@@ -219,7 +269,7 @@ static int smb_start_from(const char *sess, const char *acct, char *ifc, size_t 
 	/* (the account's folder: /home/ACCT; the helper checks each path is inside it) */
 	int rc; char *o = smb_helper("start", acct, in.b, &rc); free(in.b);
 	if (rc) { snprintf(why, wn, "%s", rc == 2 ? "A shared folder is not one of this account's own (or its name is not allowed)." : "The share server did not start."); free(o); return -1; }
-	free(o); smb_fw(ifc); return 0;
+	free(o); smb_fw_key(ifc, key); return 0;
 }
 
 static void smb_stop(const char *acct, unsigned uid, int keep_list)
@@ -270,6 +320,58 @@ static void smb_api(struct req *r, const char *what, int post)
 			if (write_str(smb_stopon_file, v)) { reply_err(r->fd, 500, "the setting could not be kept"); return; }
 		}
 		str s = {0}; sadd(&s, "{\"ok\":true,\"stopon\":\"%s\"}", smb_stop_on_lock() ? "lock" : "signout"); reply_json(r->fd, &s); return;
+	}
+	/* "only these computers": GET share/allow; POST share/allow/only, /any, /add (body "MAC<TAB>LABEL"), /remove?mac=MAC. Any and
+	   add let more computers in: an administrator's approval each time (rudolfd-fresh.inc, FR_ALWAYS); only and remove let fewer:
+	   free. A change while sharing on that network reaches the firewall at once. */
+	if (!strcmp(what, "allow") || !strncmp(what, "allow/", 6)) {
+		char ifc[20], addr[64], key[200] = "", nm[80] = ""; int w = smb_iface(ifc, sizeof ifc, addr, sizeof addr), known = !w && !smb_net(ifc, key, sizeof key, nm, sizeof nm);
+		if (!known) { reply_err(r->fd, 409, "this computer is not on a network it can tell: the list is a network's own"); return; }
+		const char *op = what[5] == '/' ? what + 6 : "";
+		if (*op && !post) { reply_err(r->fd, 400, "use POST"); return; }
+		int rc = 0;
+		if (!strcmp(op, "only")) rc = smb_allow_set(key, 1, NULL, NULL, NULL);
+		else if (!strcmp(op, "any")) rc = smb_allow_set(key, 0, NULL, NULL, NULL);
+		else if (!strcmp(op, "add")) {
+			char b[200] = ""; if (r->body && r->blen < sizeof b) { memcpy(b, r->body, r->blen); b[r->blen] = 0; }
+			char *lab = strchr(b, '\t'); if (lab) *lab++ = 0; else lab = "";
+			for (char *c = b; *c; c++) if (*c >= 'A' && *c <= 'F') *c += 32;
+			int lok = strlen(lab) <= 40; for (const unsigned char *c = (const unsigned char *)lab; *c; c++) if (*c < 0x20 || *c == 0x7f) lok = 0;
+			if (!smb_mac_ok(b) || !lok) { reply_err(r->fd, 400, "a computer's hardware address (aa:bb:cc:dd:ee:ff) and a name of 40 characters at most"); return; }
+			rc = smb_allow_set(key, -1, b, lab, NULL);
+			if (rc == -2) { reply_err(r->fd, 409, "at most 32 computers on one network's list"); return; }
+			if (!rc) health_add("network", "sharing: the computer %s allowed on %s (allowed by %s)", b, nm, fresh_who[0] ? fresh_who : "an administrator");
+		} else if (!strcmp(op, "remove")) {
+			const char *m = qparam(r->query, "mac"); char mm[20] = ""; if (m && strlen(m) < sizeof mm) { snprintf(mm, sizeof mm, "%s", m); for (char *c = mm; *c; c++) if (*c >= 'A' && *c <= 'F') *c += 32; }
+			if (!smb_mac_ok(mm)) { reply_err(r->fd, 400, "a computer's hardware address"); return; }
+			rc = smb_allow_set(key, -1, NULL, NULL, mm);
+		} else if (*op) { reply_err(r->fd, 404, "no such request"); return; }
+		if (rc) { reply_err(r->fd, 500, "the list could not be kept"); return; }
+		if (!strcmp(op, "any")) health_add("network", "sharing: any computer on %s may connect again (allowed by %s)", nm, fresh_who[0] ? fresh_who : "an administrator");
+		/* (sharing on this network now: the firewall at once) */
+		if (*op) { char sp[200]; smb_sess_path(uid, sp, sizeof sp); char *t = slurp(sp, NULL);
+			if (t) { char want[220]; snprintf(want, sizeof want, "\nnet %s\n", key); if (strstr(t, want) && !strstr(t, "\npaused 1")) smb_fw_key(ifc, key); free(t); } }
+		/* the reply: the setting, the list, and the computers this one has seen on the network lately (its ARP table) */
+		char macs[SMB_ALLOW_MAX * 18 + 8]; int only = smb_allow_of(key, macs, sizeof macs);
+		str s = {0}; sadd(&s, "{\"ok\":true,\"network\":"); sjson(&s, nm); sadd(&s, ",\"mode\":\"%s\",\"computers\":[", only ? "only" : "any");
+		{ char *t = slurp(smb_allow_file, NULL); int f = 1;
+		  for (char *sv = NULL, *l = t ? strtok_r(t, "\n", &sv) : NULL; l; l = strtok_r(NULL, "\n", &sv)) {
+			if (strncmp(l, "mac\t", 4)) continue;
+			char *k = l + 4, *m = strchr(k, '\t'); if (!m) continue; *m++ = 0; char *lb = strchr(m, '\t'); if (lb) *lb++ = 0; else lb = "";
+			if (strcmp(k, key) || !smb_mac_ok(m)) continue;
+			sadd(&s, "%s{\"mac\":\"%s\",\"label\":", f ? "" : ",", m); sjson(&s, lb); sadd(&s, "}"); f = 0;
+		  } free(t); }
+		sadd(&s, "],\"seen\":[");
+		{ FILE *f = fopen(smb_arp, "r"); int first = 1, cnt = 0; char line[256];
+		  if (f && fgets(line, sizeof line, f)) while (fgets(line, sizeof line, f) && cnt < 64) {
+			char ip[48], hw[48], dev[32]; unsigned fl;
+			if (sscanf(line, "%47s %*s %x %47s %*s %31s", ip, &fl, hw, dev) != 4 || !(fl & 2) || strcmp(dev, ifc)) continue;
+			for (char *c = hw; *c; c++) *c = (char)tolower((unsigned char)*c);
+			if (!smb_mac_ok(hw)) continue;
+			sadd(&s, "%s{\"mac\":\"%s\",\"ip\":", first ? "" : ",", hw); sjson(&s, ip); sadd(&s, "}"); first = 0; cnt++;
+		  }
+		  if (f) fclose(f); }
+		sadd(&s, "]}"); reply_json(r->fd, &s); return;
 	}
 	if (!strcmp(what, "network")) {
 		char ifc[20], addr[64], key[200] = "", nm[80] = ""; int w = smb_iface(ifc, sizeof ifc, addr, sizeof addr), known = !w && !smb_net(ifc, key, sizeof key, nm, sizeof nm);

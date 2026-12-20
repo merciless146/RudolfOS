@@ -5,10 +5,10 @@ name: Sharing a folder - the share server (1.6.4 Part 23)
 on:
   workflow_dispatch:
   push:
-    branches: ['smbserve164', 'smbserve164b', 'smbad164']
-    paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-smbad.c', 'iso/qt/host/smbad164_t.sh', 'iso/qt/host/fixtures/smbad_client.py', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', 'iso/sys/rudolfd-smb.inc', 'iso/qt/host/smbapi164_t.sh', 'iso/qt/host/fixtures/smbapi.c', 'iso/sys/root/usr/lib/rudolf/firewall', '.github/workflows/smbserve164-check.yml']
+    branches: ['smbserve164', 'smbserve164b', 'smbad164', 'smballow164']
+    paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-smbad.c', 'iso/qt/host/smbfw164_t.sh', 'iso/sys/rudolf-network.c', 'iso/qt/host/smbad164_t.sh', 'iso/qt/host/fixtures/smbad_client.py', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', 'iso/sys/rudolfd-smb.inc', 'iso/qt/host/smbapi164_t.sh', 'iso/qt/host/fixtures/smbapi.c', 'iso/sys/root/usr/lib/rudolf/firewall', '.github/workflows/smbserve164-check.yml']
   pull_request:
-    paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-smbad.c', 'iso/qt/host/smbad164_t.sh', 'iso/qt/host/fixtures/smbad_client.py', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', 'iso/sys/rudolfd-smb.inc', 'iso/qt/host/smbapi164_t.sh', 'iso/qt/host/fixtures/smbapi.c', 'iso/sys/root/usr/lib/rudolf/firewall', '.github/workflows/smbserve164-check.yml']
+    paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-smbad.c', 'iso/qt/host/smbfw164_t.sh', 'iso/sys/rudolf-network.c', 'iso/qt/host/smbad164_t.sh', 'iso/qt/host/fixtures/smbad_client.py', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', 'iso/sys/rudolfd-smb.inc', 'iso/qt/host/smbapi164_t.sh', 'iso/qt/host/fixtures/smbapi.c', 'iso/sys/root/usr/lib/rudolf/firewall', '.github/workflows/smbserve164-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -40,3 +40,11 @@ jobs:
       - uses: actions/checkout@v5
       - name: "smbad164_t.sh: rudolf-smbad against another computer on a veth pair (multicast DNS, WS-Discovery, the metadata; hostile packets; confined)"
         run: sudo sh iso/qt/host/smbad164_t.sh
+  firewall:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get install -y nftables
+      - name: "smbfw164_t.sh: the sharing firewall with real connections (any computer, only these computers, none, off)"
+        run: sudo sh iso/qt/host/smbfw164_t.sh
