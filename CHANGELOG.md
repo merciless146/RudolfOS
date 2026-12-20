@@ -68,6 +68,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Sharing a folder: the computer's name (1.6.4 Part 23).** The name other computers see while folders are shared can be
+  changed (an administrator's; 1 to 15 letters, digits and hyphens), or set back to the default Rudolf-XXXX. Sharing that is on
+  starts again at once under the new name.
 - **Sharing a folder: only these computers (1.6.4 Part 23).** Besides "any computer on this network", sharing can now be
   limited to chosen computers. Each network keeps its own list; a computer is added from the ones this computer has seen on the
   network, by its hardware address and a name. The firewall then lets in only those computers, also for being found. Adding a
