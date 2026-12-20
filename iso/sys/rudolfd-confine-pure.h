@@ -60,6 +60,7 @@ static const char *const CONFINE_ROOTD[] = {
 	"phones",
 	"phones/*",
 	"rollback",
+	"share/*",
 	"speedtest",
 	"stick/info",
 	"sys/status",
