@@ -73,6 +73,7 @@ function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='sav
  bar.innerHTML=ttUi`<div class='xpk-r'><span class='xpk-what' role='status'></span>${save?ttUi`<label class='xpk-l xpk-nl'>Name<input class='xpk-nm' spellcheck='false' autocomplete='off'></label>`:''}<label class='xpk-l xpk-tl'>Type<select class='xpk-ty'></select></label></div>
  <div class='xpk-r xpk-end'>${save?ttUi`<button class='xpk-new' title='New folder here'>📁 New folder</button>`:''}<button class='xpk-c'>Cancel</button><button class='pri xpk-ok'></button></div>`;
  const stat=W.body.querySelector('.stat');W.body.insertBefore(bar,stat);
+ if(o.note){const nt=document.createElement('div');nt.className='xpk-note msg';nt.style.cssText='padding:4px 8px;color:#374151;font-size:12px';nt.textContent=String(o.note);bar.prepend(nt)}
  const q=s=>bar.querySelector(s),ty=q('.xpk-ty'),nm=q('.xpk-nm'),ok=q('.xpk-ok'),what=q('.xpk-what');
  const setMsg=t=>{what.textContent=t||'';what.classList.remove('bad')};
  types.concat([['All files',['*']]]).forEach((t,i)=>{const op=document.createElement('option');op.value=i;op.textContent=t[0];ty.appendChild(op)});
@@ -190,4 +191,4 @@ function xpickNativeOpen(){if(!xpickNative()||ONEAPP.k!='explorer')return false;
  return true}
 /* explorerPick: the answer is the chosen page paths, or null */
 function explorerPick(o){o=o||{};if(xpickNativeAsker())return xpickNativeAsk(o);const mode=o.mode=='save'?'save':'open',start=xpickStart(o),types=xpickTypes(o);
- return new Promise(res=>explorer(start,{pick:true,mode,multiple:!!o.multiple&&mode!='save',folder:!!o.folder&&mode!='save',types,name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,pickId:o.pick!=null?String(o.pick):null,resolve:res}))}
+ return new Promise(res=>explorer(start,{pick:true,mode,multiple:!!o.multiple&&mode!='save',folder:!!o.folder&&mode!='save',types,name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,note:o.note,pickId:o.pick!=null?String(o.pick):null,resolve:res}))}

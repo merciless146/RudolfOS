@@ -147,9 +147,10 @@ function wpKind(v){if(typeof v!='string')return{k:'other',t:''};const h=wpHead(v
  let t=v;if(v.startsWith('data:')){const by=typeof offBytes=='function'?offBytes(v):null;if(!by||by.subarray(0,4096).includes(0))return{k:'other',t:''};t=new TextDecoder().decode(by)}
  t=t.replace(/^\uFEFF/,'');if(/^\s*<!--wp:/.test(t))return{k:'rdoc',t:t.replace(/^\s+/,'')};
  return{k:/<[a-z][\s\S]*>/i.test(t)?'html':'text',t}}
-async function wpZipKind(v){try{const z=await JSZip.loadAsync(offBytes(v));return z.file('word/document.xml')?'docx':'zip'}catch(e){return'zip'}}
-/* what WordPro says when it cannot open a file yet (item 1: .DOCX and the old .DOC are read from items 2 and 3 on) */
-const WP_NOREAD={docx:n=>`${n} is a Word document (.DOCX). WordPro cannot read Word documents yet: that comes in a later update. Nothing was opened. LibreOffice reads it: App Store › Linux apps.`,
- doc97:n=>`${n} is in the older Word format (Word 97-2003 .DOC). WordPro cannot read that format yet: that comes in a later update. Nothing was opened. LibreOffice reads it: App Store › Linux apps.`,
- zip:n=>`${n} is a ZIP archive, not a document. Nothing was opened.`,other:n=>`${n} is not a document WordPro can open. Nothing was opened.`};
-async function wpNoRead(v,k,name){if(k=='zip')k=await wpZipKind(v);return(WP_NOREAD[k]||WP_NOREAD.other)(name||'This file')}
+async function wpZipKind(v){try{return await wprZipKind(offBytes(v))}catch(e){return'zip'}}
+/* what WordPro says when it cannot open a file: a plain ZIP, another Office format's OpenDocument file, or anything else */
+const WP_NOREAD={zip:n=>`${n} is a ZIP archive, not a document. Nothing was opened.`,
+ ods:n=>`${n} is an OpenDocument spreadsheet (.ODS). Open it in SpreadsheetPro. Nothing was opened.`,
+ odp:n=>`${n} is an OpenDocument presentation (.ODP). Open it in PresentPro. Nothing was opened.`,
+ other:n=>`${n} is not a document WordPro can open. Nothing was opened.`};
+async function wpNoRead(v,k,name){if(k=='zip'){try{k=await wpZipKind(v)}catch(e){k='zip'}}return(WP_NOREAD[k]||WP_NOREAD.other)(name||'This file')}

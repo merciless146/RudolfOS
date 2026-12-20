@@ -14,11 +14,11 @@ function fileDlgStart(start){let c=Array.isArray(start)&&start.length?start.slic
    WordPro's Link to a file… all ask it through this, unchanged. */
 function fileDlg(o){o=o||{};const save=o.mode=='save';
  const types=(o.types||[]).filter(t=>!(t[1]&&t[1].length==1&&t[1][0]=='*'));
- return explorerPick({mode:save?'save':'open',types,name:o.name,start:o.start,who:o.who||'Rudolf OS',title:o.title||(save?'Save as':'Open')}).then(r=>r&&r.length?r[0]:null)}
+ return explorerPick({mode:save?'save':'open',types,name:o.name,start:o.start,who:o.who||'Rudolf OS',title:o.title||(save?'Save as':'Open'),note:o.note}).then(r=>r&&r.length?r[0]:null)}
 /* the types each editor offers */
 const FD_TEXT=[['Text',['TXT']],['Markdown',['MD']],['Web page',['HTM','HTML']],['Lua program',['LUA']],['CSV table',['CSV']],['JSON',['JSON']],['Batch file',['BAT']]];
 /* 1.6.3 Part 1 (Files: Word compatibility, item 1): WordPro's Save types, in this order; WordLite writes HTML alone, so it keeps
    its own three; WordPro's Open shows every document it reads (a .DOC it saved before among them) first, then the four */
 const FD_DOC=[['WordPro document',['RDOC']],['Word document',['DOCX']],['Web page',['HTM','HTML']],['Text',['TXT']]];
-const FD_DOC_OPEN=[['Documents',['RDOC','DOC','DOCX','HTM','HTML','TXT']]].concat(FD_DOC);
+const FD_DOC_OPEN=[['Documents',['RDOC','DOCX','DOC','ODT','HTM','HTML','TXT']]].concat(FD_DOC);
 const FD_LITE=[['Rich document',['DOC']],['Web page',['HTM','HTML']],['Text (no formatting)',['TXT']]];
