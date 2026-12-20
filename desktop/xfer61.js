@@ -23,7 +23,10 @@ function xfJob(kind,n,opt){opt=opt||{};const j={kind,n,cancel:false,end:false,i:
  j.title=`${word} ${n} item${n==1?'':'s'}`;
  j.show=()=>{if(j.W||typeof win!='function')return;const W=j.W=win(j.title,'📦',400,236);W.app='xfer';W.xfer=j;
   /* at the bottom right of the screen (the desktop, or this window's page on the native desktop), several stacked upwards */
-  try{const zf=parseFloat(document.documentElement.style.zoom)||1,dk=document.getElementById('desk'),bw=(dk&&dk.clientWidth)||innerWidth/zf,bh=(dk&&dk.clientHeight)||innerHeight/zf,
+  /* (1.6.4 Part 20, item 11, the HP desktop's report of 2026-12-19: on the native desktop #desk is the screen's size, not this window's
+     page, so the window was put outside the page and never seen: a folder dragged from a share that could not be copied "did nothing".
+     There it is this page's own corner) */
+  try{const zf=parseFloat(document.documentElement.style.zoom)||1,dk=typeof ONEAPP!='undefined'&&ONEAPP?null:document.getElementById('desk'),bw=(dk&&dk.clientWidth)||innerWidth/zf,bh=(dk&&dk.clientHeight)||innerHeight/zf,
    k=wins.filter(o=>o.xfer&&o!==W&&o.el.isConnected).length;W.el.style.left=Math.max(0,bw-412)+'px';W.el.style.top=Math.max(0,bh-248-k*244)+'px'}catch(e){}
   W.body.classList.add('xfw');W.body.style.cssText='padding:12px 14px;font-size:13px;display:flex;flex-direction:column;gap:5px;background:var(--wbg,#fff)';
   W.body.innerHTML=ttUi`<b class='xft' role='status' aria-live='polite'></b><div class='xfr' style='color:#6b7280;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'></div><div class='xfn' style='white-space:nowrap;overflow:hidden;text-overflow:ellipsis'></div><progress class='xfbar' max='1000' value='0' style='width:100%'></progress><div style='display:flex;gap:8px'><span class='xfc'></span><span class='xfb' style='flex:1;text-align:center'></span><span class='xfe'></span></div><pre class='xfd' hidden style='margin:0;max-height:90px;overflow:auto;white-space:pre-wrap;font:11px monospace'></pre><div style='text-align:right;margin-top:auto'><button class='xfx'>Cancel</button></div>`;
