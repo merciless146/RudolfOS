@@ -218,6 +218,7 @@ def is_request(p, exact=None, pre=None):
 # a window asks for in a way the readers above cannot see is found here, before "on" refuses it)
 ASKED_BY_NONE = {
     'share/*': "1.6.4 Part 23, step 2: the prefix of sharing's requests (share/served, serve, unserve, password, stopon); item 8's pages ask for them next",
+    'share/network': "1.6.4 Part 23: the network's private or public mark; Settings' network page and the Sharing tab (item 8) ask for it next",
     'share/served': "1.6.4 Part 23, step 2: sharing a folder; File Explorer's Sharing tab and Settings' drop-down (item 8, the next step) ask for it",
     'share/serve': "1.6.4 Part 23, step 2: sharing a folder; File Explorer's Sharing tab and Settings' drop-down (item 8, the next step) ask for it",
     'share/unserve': "1.6.4 Part 23, step 2: sharing a folder; File Explorer's Sharing tab and Settings' drop-down (item 8, the next step) ask for it",

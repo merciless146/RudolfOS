@@ -67,7 +67,7 @@ enum { FR_ADMIN = 1, FR_OWN = 2, FR_ALWAYS = 3 };   /* (FR_ALWAYS: an administra
 /* when the request counts (as its own code decides what it does with the same query): always; only with on starting with 1 (what
    turns it on: sys/beta, devlink/allow and devlink/change read "on" so); only without on=0 exactly (sys/developer: anything else is
    "on"); only without on starting with 1 (this part's own switch: anything else is "off") */
-enum { FQ_ALL, FQ_ON1, FQ_NOT_ON0, FQ_NOT_ON1, FQ_NEVER };   /* (FQ_NEVER: a permission for the accounts' record, not a request) */
+enum { FQ_ALL, FQ_ON1, FQ_NOT_ON0, FQ_NOT_ON1, FQ_NEVER, FQ_V_PRIVATE };   /* (FQ_NEVER: a permission for the accounts' record, not a request; FQ_V_PRIVATE: only with v=private exactly, 1.6.4 Part 23) */
 typedef struct fresh_ent { const char *name; int when, who; const char *what; } fresh_ent;
 static const fresh_ent FRESH_LIST[] = {
 	/* disks and installing */
@@ -98,6 +98,7 @@ static const fresh_ent FRESH_LIST[] = {
 	   whatever Settings' switch says) */
 	{ "share/serve", FQ_ALL, FR_ALWAYS, "Share folders with other computers on the network" },
 	{ "share/password", FQ_ALL, FR_ALWAYS, "Set the password other computers use to open shared folders" },
+	{ "share/network", FQ_V_PRIVATE, FR_ALWAYS, "Mark this network as private, so folders can be shared on it" },
 	/* system extensions (1.6.4 Part 2: they carry the administrator's password, checked here as their own code checks it) */
 	{ "sysext/install", FQ_ALL, FR_ADMIN, "Install a system extension" },
 	{ "sysext/remove", FQ_ALL, FR_ADMIN, "Remove a system extension" },
@@ -149,6 +150,7 @@ static const fresh_ent *fresh_entry(struct req *r, const char *p)
 	if (e->when == FQ_ON1 && !(on && *on == '1')) return NULL;
 	if (e->when == FQ_NOT_ON0 && on && !strcmp(on, "0")) return NULL;
 	if (e->when == FQ_NOT_ON1 && on && *on == '1') return NULL;
+	if (e->when == FQ_V_PRIVATE) { const char *v = qparam(r->query, "v"); if (!v || strcmp(v, "private")) return NULL; }
 	return e;
 }
 static long fresh_now(void) { struct timespec t; clock_gettime(CLOCK_BOOTTIME, &t); return (long)t.tv_sec; }

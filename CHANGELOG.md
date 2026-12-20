@@ -47,6 +47,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Sharing a folder, step 3: private and public networks (1.6.4 Part 23).** Folders are never shared on a public network. The
+  first time a folder is shared on a network, the administrator's approval also asks whether it is a private network (home or
+  work); the answer is kept for that network. A network is recognised by its Wi-Fi name together with its router, so a café's
+  Wi-Fi with the same name as yours is asked about afresh. Marking a network public (or forgetting it) stops sharing on it at
+  once; marking it private needs an administrator. If the computer moves to another network, joins a VPN or is unplugged while
+  sharing, sharing stops within ten seconds.
 - **Sharing a folder with other computers, step 2: the requests and the firewall (1.6.4 Part 23).** rudolfd can now start
   and stop sharing for the signed-in account, its folders named relative to its home (hidden folders, `..` and Samba's own
   variables refused). Starting to share and setting the share password are asked of an administrator every time, whatever

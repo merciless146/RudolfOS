@@ -3326,6 +3326,14 @@ nothing else, opened with the server and closed with it (`network firewall smb o
 `iso/qt/host/smbapi164_t.sh` (19 checks, through api() itself). Still to do: a "public network" mark (item 5 says never on a
 public network: today a VPN, phone data and the hotspot are refused, but any other network is taken as home), advertising
 the computer (mDNS, WS-Discovery) while it shares, then item 8's pages.
+**Step 3 built (2026-12-20, Claude, branch `smbserve164c`; the owner: "Ask on first share"):** item 5's public network. A network
+is known by netplug's name for it (the Wi-Fi's name, or the adapter) and its gateway's hardware address together, so another
+network of the same Wi-Fi name is another network; marks kept in `/persist/etc/rudolf-netprofile`. A network never marked is
+asked about in share/serve's own approval (409 `"ask":"network"`; the body's `network private` answers, kept); one marked
+public never shares. `share/network` (GET; POST `v=private` with an administrator's approval each time, `v=public` and
+`v=forget` free, both stopping sharing on it at once). Every 10 s while sharing (smb_tick): another network, a VPN or a mark
+taken away stops it. smbapi164_t.sh 31 checks. Left: advertising (mDNS, WS-Discovery) while sharing; item 8's pages (they
+show the ask as a question in the approval, and the mark in Settings' network page).
 **Status (2026-12-20): decided; to build in 1.6.4.** Claude builds items 1 to 7 and 9 (the server, rudolfd's requests, the
 confinement, the firewall, accounts and passwords: the security-critical side); item 8's pages (File Explorer's Sharing tab, the
 Settings drop-down, Help) may go to Freebuff after Claude's requests are merged, with Claude's review. The image's growth is
