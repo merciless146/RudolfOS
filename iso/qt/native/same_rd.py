@@ -161,7 +161,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self.send(200, open(f, 'rb').read(), {'.webm': 'video/webm', '.mp4': 'video/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav'}.get(os.path.splitext(f)[1], 'application/octet-stream'))
         f = os.path.normpath(os.path.join(WWW, u.lstrip('/')))
         if f.startswith(os.path.normpath(WWW)) and os.path.isfile(f):
-            ct = {'.js': 'text/javascript', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm', '.svg': 'image/svg+xml'}.get(os.path.splitext(f)[1], 'application/octet-stream')
+            ct = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm', '.svg': 'image/svg+xml'}.get(os.path.splitext(f)[1], 'application/octet-stream')
             return self.send(200, open(f, 'rb').read(), ct)
         self.send(404, 'not found', 'text/plain')
     def api(self, m, w, q, b):
@@ -169,6 +169,13 @@ class H(http.server.BaseHTTPRequestHandler):
         if rd('share') is not None and (w.startswith('shares/') or w == 'test/share' or w.startswith('fs/') and any(SHARE.mine((__import__('urllib.parse').parse.parse_qs(q).get(k) or [''])[0]) for k in ('path', 'from'))):   # (1.6.4 Part 20, item 11, DIR/share: fixtures/share_rd.py)
             c, o = SHARE.test(m, b) if w == 'test/share' else SHARE.handle(m, w, q, b)
             if c == 'raw': return self.send(200, o, 'application/octet-stream')
+            if c == 'slow':   # (1.6.4 Part 20, item 12: read slowly, RATE bytes every 100 ms, as over a network; stops when the page stops reading)
+                bs, rate = o
+                try:
+                    self.send_response(200); self.send_header('content-type', 'application/octet-stream'); self.send_header('content-length', str(len(bs))); self.end_headers()
+                    for i in range(0, len(bs), rate): self.wfile.write(bs[i:i + rate]); self.wfile.flush(); time.sleep(0.1)
+                except Exception: pass
+                return
             return self.j(o, c)
         if rd('side') is not None:   # (1.6.4 Part 20, item 9, DIR/side: fixtures/side_rd.py; test/side's "event": a line of rudolfd's events, DIR/event)
             if w == 'test/side' and m == 'POST' and json.loads(b or b'{}').get('event'):

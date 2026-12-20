@@ -34,7 +34,11 @@ function xfJob(kind,n,opt){opt=opt||{};const j={kind,n,cancel:false,end:false,i:
   W.body.querySelector('.xfx').onclick=()=>{if(j.end)return W.close();j.cancel=true;try{j.ac.abort()}catch(e){}W.body.querySelector('.xfx').disabled=true;W.body.querySelector('.xfn').textContent='Stopping…';j.onCancel&&j.onCancel()};
   W.onclose=()=>{clearInterval(j.ti);if(!j.end){j.cancel=true;try{j.ac.abort()}catch(e){}}};j.ti=setInterval(()=>{if(j.end||!W.el.isConnected)clearInterval(j.ti);else j.draw()},500);j.draw()};
  let dt=0;j.draw=()=>{const W=j.W;if(!W||!W.el.isConnected)return;const q=s=>W.body.querySelector(s);
-  if(!j.end){q('.xfn').textContent=j.cancel?'Stopping…':j.name;q('.xfc').textContent=j.N?`${Math.min(j.i+1,j.N).toLocaleString()} of ${j.N.toLocaleString()}`:'Counting…';
+  /* (1.6.4 Part 20, item 12: the HP desktop's report of 2026-12-19, a folder from a network share copied "a long time with no progress bar or
+     indication that it's being copied") while a folder is still being counted -- one request that can take a while on a share -- the seconds
+     go by, so the window is seen to be working before the first file */
+  const el0=(Date.now()-j.t0)/1000;
+  if(!j.end){q('.xfn').textContent=j.cancel?'Stopping…':j.name;q('.xfc').textContent=j.N?`${Math.min(j.i+1,j.N).toLocaleString()} of ${j.N.toLocaleString()}`:'Counting…'+(el0>=2?' '+Math.floor(el0)+' s':'');
    q('.xfb').textContent=j.total?`${xfB(j.bytes)} of ${xfB(j.total)}`:'';q('.xfbar').value=j.total?Math.round(j.bytes/j.total*1000):j.N?Math.round(j.i/j.N*1000):0;
    const el=(Date.now()-j.t0)/1000;q('.xfe').textContent=el>1.5&&j.bytes>0&&j.total>j.bytes?xfLeft((j.total-j.bytes)/(j.bytes/el)):''}};
  j.set=(name,i,N)=>{if(name!=null)j.name=name;if(i!=null)j.i=i;if(N!=null)j.N=N;const t=Date.now();if(t-dt>80){dt=t;j.draw()}};
@@ -66,13 +70,16 @@ async function xfFetch(url,j,onBytes){const r=await fetch(url,{headers:RD&&RD.to
  if(!r.body||!r.body.getReader){const b=await r.blob();onBytes(b.size);return b}
  const rd2=r.body.getReader(),parts=[];let type=r.headers.get('content-type')||'';for(;;){const {done,value}=await rd2.read();if(done)break;parts.push(value);onBytes(value.length)}return new Blob(parts,{type})}
 /* a file written onto a drive: in one go up to 8 MB, else in pieces (fs/write part=, final=1) */
-async function xfRWrite(path,src,size,mtime,j,onBytes){const q='fs/write?path='+encodeURIComponent(path)+(mtime>0?'&mtime='+Math.round(mtime):'');
+async function xfRWrite(path,src,size,mtime,j,onBytes,tok){const q='fs/write?path='+encodeURIComponent(path)+(mtime>0?'&mtime='+Math.round(mtime):'');
  if(src instanceof Uint8Array&&src.length<=XF_PIECE){const r=await rd(q,{method:'POST',body:src});onBytes(src.length);return r.size!=null?r.size:src.length}
  let off=0,last=null;const put=async(b,fin)=>{if(j.cancel)throw new Error('stopped');last=await rd(q+'&part='+off+(fin?'&final=1':''),{method:'POST',body:b});off+=b.length;onBytes(b.length)};
+ /* (1.6.4 Part 20, item 12) what a stopped or failed write left of its pieces (rudolfd's NAME.rudolf-tmp) is taken away again */
+ try{
  if(src instanceof Uint8Array){for(let i=0;i<src.length||i==0;i+=XF_PIECE){const b=src.subarray(i,i+XF_PIECE);await put(b,i+XF_PIECE>=src.length);if(!src.length)break}}
- else{/* a stream (a file kept on the disk, read through its /dlf/ link) */const r=await fetch(src,{signal:j.ac.signal});if(!r.ok)throw new Error('the file kept on the disk could not be read ('+r.status+')');
+ else{/* a stream (a file kept on the disk, read through its /dlf/ link; or, tok, a file of a drive or share read through rudolfd) */const r=await fetch(src,{signal:j.ac.signal,headers:tok&&RD&&RD.token?{'X-Rudolf-Token':RD.token}:{}});if(!r.ok)throw new Error('the file kept on the disk could not be read ('+r.status+')');
   const rr=r.body.getReader();let buf=[],bl=0;for(;;){const {done,value}=await rr.read();if(value){buf.push(value);bl+=value.length}
    if(bl>=XF_PIECE||done){const b=new Uint8Array(bl);let o=0;buf.forEach(x=>{b.set(x,o);o+=x.length});buf=[];bl=0;await put(b,done)}if(done)break}}
+ }catch(e){if(off>0)try{await rdPost('fs/delete?path='+encodeURIComponent(path+'.rudolf-tmp'))}catch(x){}throw e}
  return last&&last.size!=null?last.size:off}
 async function xfRDeleteTree(path,isDir){if(isDir){let t=null;try{t=await rd('fs/tree?path='+encodeURIComponent(path),{method:'POST'})}catch(e){}
   const it=(t&&t.items)||[];for(const f of it.filter(x=>!x.dir))await rdPost('fs/delete?path='+encodeURIComponent(xfRJoin(path,f.p)));
@@ -150,13 +157,19 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};const say=cx.say||(()=>{}),mov
       if(blob.size!==f.size)throw new Error('it arrived incomplete ('+xfB(blob.size)+' of '+xfB(f.size)+')');
       if(kindMove){const h=await xfRHash(f.src);if(h){const mine=await xfSha(await blob.arrayBuffer());if(mine&&mine!==h)throw new Error('it arrived changed (its SHA-256 differs)')}}
       let par=it.cdir;for(const x of f.parts.slice(0,-1))par=par[x];const nm=f.parts.length?uniq(par,f.parts.at(-1)):it.top;const e=ext(nm);
-      const val=TEXTE.test(e)&&e!='SVG'&&blob.size<4*1048576?await blob.text():await blobToDataURL(new Blob([blob],{type:MIMEX[e]||blob.type||'application/octet-stream'}));
+      const val=TEXTE.test(e)&&e!='SVG'&&blob.size<4*1048576&&await xNotBin(blob)?await blob.text():await blobToDataURL(new Blob([blob],{type:MIMEX[e]||blob.type||'application/octet-stream'}));
       if(window.__sys&&typeof secIngress=='function'){const g=secIngress(nm,val,'upload');if(!g.ok)throw new Error(g.msg)}
       if(window.__mm&&typeof mmIngress=='function'){const mi=await mmIngress(nm,val);if(mi)throw new Error(mi)}
       par[nm]=val;if(!it.dir){made.push({s:'C',p:[...dest.p,nm]});res.out.push([...dest.p,nm])}
       if(f.mtime>0&&typeof META=='object'){const P=[...dest.p,...(it.dir?[it.top,...f.parts.slice(0,-1),nm]:[nm])];META['/'+P.join('/')]={c:Date.now(),m:f.mtime,o:typeof uname=='function'?uname():''}}}
      else{const to=xfRJoin(dest.path,[it.top,...f.parts].join('/'));
-      if(s.s=='R'){/* drive to drive: rudolfd copies it */const r=await rdPost('fs/copy?from='+encodeURIComponent(f.src)+'&to='+encodeURIComponent(to));if(!it.dir)made.push({s:'R',path:to});else made.push({s:'R',path:to});
+      if(s.s=='R'&&f.size>XF_PIECE){/* (1.6.4 Part 20, item 12) drive to drive, a large file (from a network share, say): read and written in
+        pieces through rudolfd's fs/read and fs/write, as a file from C: is, so its bytes are counted as they go and Cancel stops it mid-file;
+        rudolfd's own fs/copy answers only once the whole file is copied */
+       made.push({s:'R',path:to});const sz=await xfRWrite(to,'/api/fs/read?path='+encodeURIComponent(f.src),f.size,f.mtime,j,onB,true);
+       if(sz!==f.size)throw new Error('it arrived incomplete ('+xfB(sz)+' of '+xfB(f.size)+')');
+       if(kindMove){const [a,b]=await Promise.all([xfRHash(f.src),xfRHash(to)]);if(a&&b&&a!==b)throw new Error('it arrived changed (its SHA-256 differs)')}}
+      else if(s.s=='R'){/* drive to drive: rudolfd copies it */const r=await rdPost('fs/copy?from='+encodeURIComponent(f.src)+'&to='+encodeURIComponent(to));if(!it.dir)made.push({s:'R',path:to});else made.push({s:'R',path:to});
        if(r.size!=null&&r.size!==f.size)throw new Error('it arrived incomplete');
        if(kindMove){const [a,b]=await Promise.all([xfRHash(f.src),xfRHash(to)]);if(a&&b&&a!==b)throw new Error('it arrived changed (its SHA-256 differs)')}onB(f.size)}
       else{/* from C: */let bytes=await xfCBytes(f.v),sz;
