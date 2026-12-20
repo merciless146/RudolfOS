@@ -60,14 +60,31 @@ name() { # a USB adapter's maker and product, for "USB modem: MiFi 7730L"
 	u=$(readlink -f "$SYS/class/net/$1/device" 2>/dev/null); while [ -n "$u" ] && [ "$u" != / ]; do
 		[ -f "$u/product" ] && { p=$(clean < "$u/product"); [ -n "$p" ] && { echo "$p"; return; }; }; u=${u%/*}; done; }
 event() { [ -d "$RUN" ] && echo "dev $1" >> "$RUN/events"; }
+# 1.6.4 (docs/plan-1.6.4.md Part 16, item 5; the owner's ThinkPad, 2026-12-20: two udhcpc for each of its Ethernet ports,
+# with no cable in either): one udhcpc an adapter. At start-up both "netplug boot" and udev's "add" for the same adapter
+# (rudolf-init's udevadm trigger) came here, at the same moment, and each started one, sharing one pid file. Now the
+# second waits for the first (a lock of the adapter's own, not passed on to udhcpc) and leaves the one it started.
+dhcp_running() {
+	p=$(cat "$RUN/udhcpc/$1.pid" 2>/dev/null)
+	[ -n "$p" ] && kill -0 "$p" 2>/dev/null && [ "$(cat /proc/$p/comm 2>/dev/null)" = udhcpc ] && return 0
+	for d in /proc/[0-9]*; do [ "$(cat $d/comm 2>/dev/null)" = udhcpc ] || continue
+		tr '\0' '\n' < $d/cmdline 2>/dev/null | grep -qxF -- "$RUN/udhcpc/$1.pid" && return 0; done; return 1
+}
 dhcp_up() {
 	[ -n "$RUDOLF_NOUP" ] && { echo "$1" >> "$RUN/up.log"; return; }
-	ip link set "$1" up
-	udhcpc -b -i "$1" -O 43 -p "$RUN/udhcpc/$1.pid" -s /usr/lib/rudolf/udhcpc.sh >/dev/null 2>&1
+	(
+		flock 9 2>/dev/null
+		dhcp_running "$1" && exit 0
+		ip link set "$1" up
+		udhcpc -b -i "$1" -O 43 -p "$RUN/udhcpc/$1.pid" -s /usr/lib/rudolf/udhcpc.sh >/dev/null 2>&1 9>&-
+	) 9>"$RUN/udhcpc/$1.lock"
 }
 dhcp_down() {
 	p=$(cat "$RUN/udhcpc/$1.pid" 2>/dev/null); [ -n "$p" ] && kill "$p" 2>/dev/null
-	rm -f "$RUN/udhcpc/$1.pid" "$RUN/metered/$1" "$RUN/netcount/$1"
+	# (1.6.4: and any other started for it, as two were before)
+	for d in /proc/[0-9]*; do [ "$(cat $d/comm 2>/dev/null)" = udhcpc ] || continue
+		tr '\0' '\n' < $d/cmdline 2>/dev/null | grep -qxF -- "$RUN/udhcpc/$1.pid" && kill "${d#/proc/}" 2>/dev/null; done
+	rm -f "$RUN/udhcpc/$1.pid" "$RUN/udhcpc/$1.lock" "$RUN/metered/$1" "$RUN/netcount/$1"
 	[ -n "$RUDOLF_NOUP" ] && echo "-$1" >> "$RUN/up.log"
 }
 wired() { [ "$1" != lo ] && [ ! -e "$SYS/class/net/$1/wireless" ] && [ -e "$SYS/class/net/$1/device" ]; }
