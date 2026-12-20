@@ -211,7 +211,7 @@ function wsWinCopy(o){const c=o.el.cloneNode(true);c.removeAttribute('id');c.que
  c.querySelectorAll('.rsz').forEach(x=>x.remove());return c}
 function wsPrevFill(n){if(!WSP)return;const d=wsDeskSize(n),PW=200,s=PW/Math.max(1,d.w),PH=Math.round(d.h*s);const el=WSP.el,pic=el.querySelector('.wspvp');
  pic.style.width=PW+'px';pic.style.height=PH+'px';const inner=document.createElement('div');inner.className='wspvi';
- inner.style.cssText=`width:${d.w}px;height:${d.h}px;transform:scale(${s});transform-origin:0 0;position:relative;overflow:hidden;background:${document.body.style.background||'#008080'}`;
+ inner.style.cssText=`width:${d.w}px;height:${d.h}px;transform:scale(${s});transform-origin:0 0;position:relative;overflow:hidden;background:${document.body.style.background||'#346395'}`;
  if(!wsIsOpen(n)){const t=document.createElement('div');t.className='wspvn';t.textContent='Closed';inner.appendChild(t)}
  else{const L=wins.filter(o=>o.ws==n&&!o.min&&o.el&&o.el.isConnected);const z=o=>+getComputedStyle(o.el).zIndex||0;L.sort((a,b)=>z(a)-z(b)||MRU.indexOf(b)-MRU.indexOf(a));
   L.slice(-10).forEach(o=>{try{inner.appendChild(wsWinCopy(o))}catch(e){}});if(!L.length){const t=document.createElement('div');t.className='wspvn';t.textContent='No windows';inner.appendChild(t)}}

@@ -421,7 +421,7 @@ static int is_dark(void)
 }
 static void pattern_bg(cairo_t *cr, int w, int h)
 {
-	RGB a = hexc(S.b1, "#008080"), c = hexc(S.b2, "#000080"); const char *bs = S.bs;
+	RGB a = hexc(S.b1, "#346395"), c = hexc(S.b2, "#000080"); const char *bs = S.bs;
 	if (!strcmp(bs, "gradient") || !strcmp(bs, "vertical")) {
 		cairo_pattern_t *g = !strcmp(bs, "vertical") ? cairo_pattern_create_linear(0, 0, 0, h) : cairo_pattern_create_linear(0, 0, w, h);
 		cairo_pattern_add_color_stop_rgb(g, 0, a.r, a.g, a.b); cairo_pattern_add_color_stop_rgb(g, 1, c.r, c.g, c.b);
@@ -4258,7 +4258,7 @@ static void settings_load(void)
 	n.tbac = jbool(s, "tbac"); n.tbbac = jbool(s, "tbbac"); n.h24 = jbool(s, "h24"); n.doff = jnum(s, "doff", 0); n.lat = jnum(s, "lat", NAN);
 	{ JV *ir = jprop(s, "idlerest"); n.idlerest = ir && ir->t == 1 ? (ir->n ? 1 : 0) : -1; } n.idlemin = (int)jnum(s, "idlemin", 0); if (n.idlemin < 1 || n.idlemin > 240) n.idlemin = 0;
 	n.fs = (int)jnum(s, "fs", 13); jstr(s, "tx", n.tx, sizeof n.tx); jstr(s, "cb", n.cb, sizeof n.cb);   /* (the title bars' writing: the page's body font size and colour) */
-	if (!n.bs[0]) snprintf(n.bs, sizeof n.bs, "solid"); if (!n.b1[0]) snprintf(n.b1, sizeof n.b1, "#008080"); if (!n.b2[0]) snprintf(n.b2, sizeof n.b2, "#000080");
+	if (!n.bs[0]) snprintf(n.bs, sizeof n.bs, "solid"); if (!n.b1[0]) snprintf(n.b1, sizeof n.b1, "#346395");   /* (1.6.4: the page's default, steel blue, no longer teal) */ if (!n.b2[0]) snprintf(n.b2, sizeof n.b2, "#000080");
 	if (!n.tb[0]) snprintf(n.tb, sizeof n.tb, "bottom"); if (!n.wpfit[0]) snprintf(n.wpfit, sizeof n.wpfit, "fill"); if (!n.dm[0]) snprintf(n.dm, sizeof n.dm, "auto");
 	if (!n.trs[0]) snprintf(n.trs, sizeof n.trs, "lp"); if (!n.trm[0]) snprintf(n.trm, sizeof n.trm, "lp");
 	jstr(v, "acct", n.acct, sizeof n.acct); jstr(v, "wpacct", n.wpacct, sizeof n.wpacct); n.gen = jnum(v, "gen", 0); n.notes = (int)jnum(v, "notes", 0); n.wallpaper = jbool(v, "wallpaper");
