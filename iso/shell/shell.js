@@ -568,18 +568,22 @@ function rudolfPlk(N, SO) {
    through the shell (see rudolfPlk), run whatever the protection's mode: Off gives the script with no settings (data-c null), and
    then only rudolfPlk's own functions are made to say "[native code]" (the protection, when on, does it for them with its own). */
 const FP_MAIN = typeof RUDOLF_FP == 'function' ? `(function(){const N=new WeakMap();try{(${rudolfPlk})(N)}catch(e){}const s=document.currentScript;let c=null;if(s){try{c=JSON.parse(s.getAttribute('data-c'))}catch(e){}s.removeAttribute('data-c')}if(c)(${RUDOLF_FP})(self,c,N);else try{const P=Function.prototype,T=P.toString,w={toString(){const n=N.get(this);return n!==undefined?n:T.call(this)}}.toString;N.set(w,'function toString() { [native code] }');Object.defineProperty(P,'toString',{value:w,writable:true,enumerable:false,configurable:true})}catch(e){}})()` : '';
-const FP = {key: '', hash: '', n: 0, av1: 0, gpuAv1: 0};
+const FP = {key: '', hash: '', n: 0, av1: 0, gpuAv1: null};
 /* (a page that requires Trusted Types refuses a script's text that is not one: the content script makes FP_MAIN one with a policy of
    this name, which a page's own list of allowed policies, where it has one, is given; no page can make a policy of that name first) */
 const FP_TT = 'rudolffp';
 /* (1.6.4 Part 21, item 12) whether this computer's graphics card decodes AV1: Chromium's GPU information (the decoders
    chrome://gpu lists under "Video Acceleration Information"), read once by rudolf-launch and given to each shell window by its
    rudolfGpu binding. Kept for this shell's session. Each tab's fp script gets v (the setting) and a (this answer). */
+/* (null until an answer comes: an unknown answer must not claim the card has no AV1 decoder, so the AV1 setting does nothing
+   when protection is off until the answer is known; with protection on fp.js still gives the uniform answer) */
+FP.gpuAv1 = null;
+FP.gpuAsk = () => { if (FP.gpuAv1 !== null) return; if (typeof rudolfGpu == 'function') { try { rudolfGpu('1') } catch (e) {} } };
 FP.gpuReady = new Promise(res => {
   let done = false;
-  const fin = (v, late) => { if (!done) { done = true; FP.gpuAv1 = v ? 1 : 0; res() } else if (late) FP.gpuAv1 = v ? 1 : 0 };
-  window.__rudolfGpu = v => fin(v == 1 || v === true, true);
-  if (typeof rudolfGpu == 'function') { try { rudolfGpu() } catch (e) { fin(0) } setTimeout(() => fin(0), 2000) } else fin(0);
+  const fin = v => { FP.gpuAv1 = v == 1 || v === true ? 1 : 0; if (!done) { done = true; res() } };
+  window.__rudolfGpu = v => fin(v);
+  FP.gpuAsk();
 });
 FP.ready = (async () => {
   if (!FP_MAIN) { note('fingerprinting protection: fp.js is missing'); return }
@@ -593,7 +597,8 @@ FP.ready = (async () => {
       bc.postMessage({q: 1}); setTimeout(() => { if (!mine) { mine = rand(); res(mine) } }, 150);
     });
   }
-  await FP.gpuReady;
+  FP.gpuAsk();
+  await Promise.race([FP.gpuReady, new Promise(res => setTimeout(res, 3000))]);
 })();
 /* (item 5) the account's setting, from the desktop (op fp {cfg: {m, off}}: Settings › Oracle › Fingerprinting and the site menu's
    switch, desktop/orafp64.js): m the mode for every site (std, strict or off), off the sites set to Off. It goes only into the tab's
@@ -608,7 +613,7 @@ const fpCfg = c => { c = c && typeof c == 'object' ? c : {};
    answers when the card has no AV1 decoder; otherwise off changes nothing. A change reaches a tab's next page. */
 const fpAv1 = c => { FP.av1 = !!(c && c.on) };
 const fpScript = t => {
-  const v = FP.av1 ? 1 : 0, a = FP.gpuAv1 ? 1 : 0;
+  const v = FP.av1 ? 1 : 0, a = FP.gpuAv1 === 0 ? 0 : 1;
   const c = FP_TOR ? {m: 'tor', v, a} : {m: 'std', K: FP.key + '|' + partName(t.part), d: FP.cfg.d, off: FP.cfg.off, v, a};
   return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=document.readyState=='loading'&&!document.scripts.length?1:2;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});const hide=c.m==='off'&&!(c.v&&!c.a);if(hide)window.__rudolfFP=1;const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',hide?'null':JSON.stringify(c));
 let t=${JSON.stringify(FP_MAIN)};try{if(self.trustedTypes)t=trustedTypes.createPolicy(${JSON.stringify(FP_TT)},{createScript:x=>x}).createScript(t)}catch(e){}
@@ -665,7 +670,8 @@ function makeTab(tid, part) {
      came after its start: Chromium gives a document scripts that arrive once it has begun at its end instead, after its own; the
      content script says so (__rudolfFP 2: the document no longer loading, or already with scripts of its own). */
   const fpReg = () => { const nm = 'fp' + (++FP.n), old = t.fpn; t.fpn = nm;
-    return FP.ready.then(() => f.addContentScripts([{name: nm, urlPatterns: ['http://*/*', 'https://*/*'], js: {code: fpScript(t)}, runAt: 'document-start', allFrames: true, matchAboutBlank: true}]))
+    const gpu = () => FP.gpuAv1 !== null ? Promise.resolve() : (FP.gpuAsk(), Promise.race([FP.gpuReady, new Promise(res => setTimeout(res, 500))]));
+    return FP.ready.then(gpu).then(() => f.addContentScripts([{name: nm, urlPatterns: ['http://*/*', 'https://*/*'], js: {code: fpScript(t)}, runAt: 'document-start', allFrames: true, matchAboutBlank: true}]))
       .then(() => { if (old) f.removeContentScripts([old]).catch(() => {}) }).catch(e => note('fingerprinting protection:', String(e))) };
   if (FP_MAIN) {
     t.ready = fpReg(); t.fpReg = fpReg;

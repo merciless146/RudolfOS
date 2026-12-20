@@ -48,12 +48,13 @@ self.RUDOLF_FP = function rudolfFp(G, c, NAT0) {
     if (!o || o === 'null') return 'null'; try { return siteOf(new URL(o).hostname.toLowerCase()) } catch (e) { return 'null' } };
   /* (item 5) the account's setting, given with the window's key (never to the page): d the mode for every site (std, strict or
      off), off the sites set to Off (registrable domains); worked out here for the top frame's site, so the page gets only {m, k}:
-     Off is nothing at all (no key either), and a Tor window's mode is never changed by it */
+     Off is nothing at all (no key either; only with the AV1 setting on and no AV1 decoder does it get the site's private
+     key, for the native-look marker, which the page never sees), and a Tor window's mode is never changed by it */
   if (c && c.K) { const W = G || self, ts = topSite(W); let m = c.m;
     if (m !== 'tor') { const off = Array.isArray(c.off) && c.off.some((x) => siteOf(String(x).toLowerCase()) === ts);
       m = off || c.d === 'off' ? 'off' : c.d === 'strict' ? 'strict' : m }
-    const v = c.v ? 1 : 0, a = c.a ? 1 : 0;
-    c = m === 'off' ? {m, v, a} : {m, k: hex(H(c.K + '|' + ts)) + hex(H(ts + '|' + c.K)), rtc: c.rtc, v, a}; if (!G) return c }
+    const v = c.v ? 1 : 0, a = c.a ? 1 : 0, k = hex(H(c.K + '|' + ts)) + hex(H(ts + '|' + c.K));
+    c = m === 'off' ? (v && !a ? {m, k, v, a} : {m, v, a}) : {m, k, rtc: c.rtc, v, a}; if (!G) return c }
   if (!G || !c || !c.m) return c;
   const M = c.m, TOR = M === 'tor', BLANK = TOR || M === 'strict', K = String(c.k || 'tor');
   const V = c.v ? 1 : 0, A = c.a ? 1 : 0;
@@ -87,16 +88,31 @@ self.RUDOLF_FP = function rudolfFp(G, c, NAT0) {
   /* ---- (1.6.4 Part 21, item 12) AV1: with AV1 on, the three answers say no for any type whose codecs name av01 (vp09 and
      avc1 are left as the browser gives them); the wrappers keep their native look through mask and wrapM above */
   if (AV1) {
-    const isAv1 = (t) => typeof t === 'string' && /\bav01\b/i.test(t);
+    /* DOMString conversion, as the browser does it (a new String(...) or another object is converted); an object whose
+       conversion throws is left to the browser, which throws the same error */
+    const asStr = (t) => { if (typeof t == 'symbol') return null; try { return String(t) } catch (e) { return null } };
+    const isAv1 = (t) => { const s = asStr(t); return s !== null && /\bav01\b/i.test(s) };
+    const arg = (a) => { if (!a.length || typeof a[0] == 'string') return a; const s = asStr(a[0]); if (s === null) return a;
+      const b = a.slice(); b[0] = s; return b };
     const MS = G.MediaSource;
-    if (MS) wrapM(MS, 'isTypeSupported', function (a, o) { return isAv1(a[0]) ? false : o.apply(this, a) });
-    wrapM(P('HTMLMediaElement'), 'canPlayType', function (a, o) { return isAv1(a[0]) ? '' : o.apply(this, a) });
+    if (MS) wrapM(MS, 'isTypeSupported', function (a, o) { a = arg(a); return isAv1(a[0]) ? false : o.apply(this, a) });
+    wrapM(P('HTMLMediaElement'), 'canPlayType', function (a, o) { a = arg(a); return isAv1(a[0]) ? '' : o.apply(this, a) });
     wrapM(P('MediaCapabilities'), 'decodingInfo', function (a, o) {
       const cfg = a[0];
-      if (cfg && cfg.video && isAv1(cfg.video.contentType)) return Promise.resolve({supported: false, smooth: false, powerEfficient: false});
+      if (cfg && cfg.video && isAv1(cfg.video.contentType))
+        return Promise.resolve({powerEfficient: false, smooth: false, supported: false, keySystemAccess: null});
       return o.apply(this, a) });
   }
-  if (M === 'off') return c;
+  if (M === 'off') {
+    /* (AV1 on and no AV1 decoder: protection is off, but a new same-origin frame reached before its own script still gets
+       the AV1 answers; no other protection is added here) */
+    const DONE = new WeakSet(); DONE.add(G);
+    const sub = (w) => { try { if (!w || DONE.has(w)) return; void w.document; DONE.add(w); rudolfFp(w, {m: M, k: K, v: V, a: A}, NAT) } catch (e) {} };
+    for (const n of ['HTMLIFrameElement', 'HTMLFrameElement', 'HTMLObjectElement']) { const FP = P(n);
+      wrapG(FP, 'contentWindow', function (o) { const w = o.call(this); sub(w); return w });
+      wrapG(FP, 'contentDocument', function (o) { const d = o.call(this); if (d) sub(d.defaultView); return d }) }
+    return c;
+  }
 
   /* ---- canvas: a few pixels' lowest bits, where the picture has something (a blank canvas stays blank), chosen from the
      picture itself and the site's key: the same picture gives the same answer, a known picture tells nothing of another */

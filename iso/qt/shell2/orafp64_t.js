@@ -43,7 +43,7 @@ const pick = (c, origin, anc) => { const W = win(origin, anc); return RF(W, Obje
   const src = fs.readFileSync(path.join(ROOT, 'iso/shell/shell.js'), 'utf8');
   const take = re => { const m = re.exec(src); if (!m) throw new Error('shell.js: ' + re); return m[0] };
   const code = take(/^FP\.cfg = [^\n]*\n/m) + take(/^const fpCfg = [\s\S]*?\} \};\n/m) + take(/^const fpScript = t => \{\n[\s\S]*?\n\};\n/m);
-  const mk = tor => { const s = {RUDOLF_FP: RF, FP: {key: '0123456789abcdef0123456789abcdef'}, FP_TOR: tor, FP_MAIN: 'MAIN', FP_TT: 'rudolffp', partName: p => 'persist:web-' + p};
+  const mk = tor => { const s = {RUDOLF_FP: RF, FP: {key: '0123456789abcdef0123456789abcdef', gpuAv1: 0}, FP_TOR: tor, FP_MAIN: 'MAIN', FP_TT: 'rudolffp', partName: p => 'persist:web-' + p};
     vm.runInNewContext(code + ';this.fpCfg=fpCfg;this.fpScript=fpScript', s); return s };
   const s1 = mk(false); s1.fpCfg({m: 'strict', off: ['Example.COM', 'bad name', '"><script>', 'x.org', 'x.org']});
   ok('A10. shell.js op fp: the setting checked (the mode, the names: lower case, [a-z0-9.-] only, once each)', s1.FP.cfg.d == 'strict' && JSON.stringify(s1.FP.cfg.off) == '["example.com","x.org"]', s1.FP.cfg);

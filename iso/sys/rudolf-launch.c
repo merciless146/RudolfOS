@@ -645,8 +645,13 @@ static int gpu_json_has_av1(const char *msg)
 	const char *p = strstr(msg, "\"videoDecoding\""); if (!p) return 0;
 	p = strchr(p, '['); if (!p) return 0;
 	const char *e = strchr(p, ']'); if (!e) return 0;
-	for (const char *q = p; q + 11 <= e; q++) if (!strncmp(q, "\"profile\":\"", 11)) {
-		const char *v = q + 11;
+	for (const char *q = p; q < e; q++) if (e - q >= 9 && !strncmp(q, "\"profile\"", 9)) {
+		const char *v = q + 9; while (v < e && (*v == ' ' || *v == '\t' || *v == '\n' || *v == '\r')) v++;
+		if (v >= e || *v != ':') continue;
+		v++;
+		while (v < e && (*v == ' ' || *v == '\t' || *v == '\n' || *v == '\r')) v++;
+		if (v >= e || *v != '"') continue;
+		v++;
 		if (e - v >= 3 && (v[0] == 'a' || v[0] == 'A') && (v[1] == 'v' || v[1] == 'V') && v[2] == '1') return 1;
 	}
 	return 0;
@@ -672,7 +677,9 @@ static int in_handle(const char *msg)
 {
 	char t[64], ty[32], url[512];
 	int ev = strstr(msg, "\"method\"") != NULL; long id = ev ? 0 : num_field(msg, "id");
-	if (id > 0 && id == gpu_id) { gpu_id = 0; gpu_known = 1; gpu_av1 = gpu_json_has_av1(msg);
+	if (id > 0 && id == gpu_id) { gpu_id = 0;
+		if (strstr(msg, "\"error\":{")) { if (debug) fprintf(stderr, "launch: GPU information: %.200s\n", msg); return 1; }
+		gpu_known = 1; gpu_av1 = gpu_json_has_av1(msg);
 		if (debug) fprintf(stderr, "launch: GPU AV1 decoder: %s\n", gpu_av1 ? "yes" : "no");
 		for (int i = 0; i < INW; i++) if (in_w[i].session[0]) gpu_push(in_w[i].session);
 		return 1; }

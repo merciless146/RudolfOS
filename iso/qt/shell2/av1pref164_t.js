@@ -4,7 +4,8 @@
 //   F1.  setting off, both cards: the three answers are untouched (and look native); with fingerprinting protection on too.
 //   F2.  setting on, card without AV1, protection off: MediaSource.isTypeSupported, HTMLMediaElement.prototype.canPlayType
 //        and navigator.mediaCapabilities.decodingInfo say no for av01; vp09 and avc1 are untouched; toString and descriptors
-//        look native; the iframe gets the same.
+//        look native; DOMString coercion (new String) is covered; the result has the browser's shape (keySystemAccess null);
+//        the iframe and a new about:blank frame get the same; the old public marker is not installed.
 //   F3.  setting on, card with AV1, protection off: untouched.
 //   F4.  setting on with fingerprinting protection on (Standard and Strict), both cards: av01 said no on both cards, the
 //        same answer whatever the card; vp09/avc1 untouched; toString and descriptors look native.
@@ -21,11 +22,17 @@ const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 
 const READ = `<script>
 window.readAv1 = async () => {
   const T = { av1: 'video/mp4; codecs="av01.0.05M.08"', vp9: 'video/mp4; codecs="vp09.00.10.08"', avc1: 'video/mp4; codecs="avc1.42E01E"' };
+  const mk = t => ({type: 'file', video: {contentType: t, width: 1280, height: 720, bitrate: 2000000, framerate: 30}});
   const values = {};
   for (const [k, t] of Object.entries(T)) {
-    const d = await navigator.mediaCapabilities.decodingInfo({type: 'file', video: {contentType: t, width: 1280, height: 720, bitrate: 2000000, framerate: 30}});
-    values[k] = {ms: MediaSource.isTypeSupported(t), cp: document.createElement('video').canPlayType(t), d: {supported: d.supported, smooth: d.smooth, powerEfficient: d.powerEfficient}};
+    const d = await navigator.mediaCapabilities.decodingInfo(mk(t));
+    values[k] = {ms: MediaSource.isTypeSupported(t), cp: document.createElement('video').canPlayType(t), d: {supported: d.supported, smooth: d.smooth, powerEfficient: d.powerEfficient},
+      keys: Object.keys(d).join(','), ks: d.keySystemAccess === null ? null : typeof d.keySystemAccess};
   }
+  const so = new String(T.av1), dobj = await navigator.mediaCapabilities.decodingInfo(mk(so));
+  values.av1obj = {ms: MediaSource.isTypeSupported(so), cp: document.createElement('video').canPlayType(so), d: dobj.supported};
+  const sv = new String(T.vp9), dvobj = await navigator.mediaCapabilities.decodingInfo(mk(sv));
+  values.vp9obj = {ms: MediaSource.isTypeSupported(sv), cp: document.createElement('video').canPlayType(sv), d: dvobj.supported};
   const look = {};
   for (const [n, P, name] of [['ms', MediaSource, 'isTypeSupported'], ['cp', HTMLMediaElement.prototype, 'canPlayType'], ['d', MediaCapabilities.prototype, 'decodingInfo']]) {
     const f = P[name], d = Object.getOwnPropertyDescriptor(P, name), T = Function.prototype.toString;
@@ -34,7 +41,15 @@ window.readAv1 = async () => {
       proto: Object.getPrototypeOf(f) === Function.prototype, tag: Object.prototype.toString.call(f), ft: T.toString(), ftName: T.name, ftLen: T.length};
   }
   look.ft = {s: Function.prototype.toString.toString(), ts: Function.prototype.toString.call(Function.prototype.toString), name: Function.prototype.toString.name, len: Function.prototype.toString.length};
-  return {values, look};
+  const H = (s) => { s = String(s); let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < s.length; i++) { const x = s.charCodeAt(i); a = Math.imul(a ^ x, 2654435761); b = Math.imul(b ^ x, 1597334677) }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return [a >>> 0, b >>> 0] };
+  const hex = (p) => p.map((x) => x.toString(16).padStart(8, '0')).join('');
+  let markThrows = false; try { Function.prototype.toString.call(Symbol.for('rfp' + hex(H('tor|mark')))); } catch (e) { markThrows = true; }
+  let blank = null; try { const f = document.createElement('iframe'); f.style.display = 'none'; document.body.appendChild(f);
+    const w = f.contentWindow; if (w) blank = {ms: w.MediaSource.isTypeSupported(T.av1), cp: w.document.createElement('video').canPlayType(T.av1)}; f.remove(); } catch (e) { blank = null; }
+  return {values, look, markThrows, blank};
 };
 </script>`;
 const PAGE = `<!doctype html><meta charset="utf-8"><title>av1 pref</title><iframe id="f" src="/frame.html"></iframe>${READ}`;
@@ -65,18 +80,29 @@ const J = x => JSON.stringify(x);
     return {out, child, errs};
   };
   const base = (await run(null)).out;
-  ok('F0. the browser itself plays av01, vp09 and avc1 here (the baseline)', base.values.av1.ms === true && base.values.vp9.ms === true && base.values.avc1.ms === true && base.values.av1.d.supported === true, base.values);
+  ok('F0. the browser itself plays av01, vp09 and avc1 here (the baseline); the result shape and coercion are native',
+    base.values.av1.ms === true && base.values.vp9.ms === true && base.values.avc1.ms === true && base.values.av1.d.supported === true
+      && base.values.av1.keys === 'powerEfficient,smooth,supported,keySystemAccess' && base.values.av1.ks === null && base.values.av1obj.ms === true && base.values.vp9obj.ms === true, base.values);
   const offCfg = (d, v, a) => ({m: 'std', K: 'testkey|av1', d, off: [], v, a});
-  const untouched = (r, label, child) => {
-    const same = J(r.out.values) == J(base.values) && J(r.out.look) == J(base.look);
-    const sameChild = !child || J(child.values) == J(base.values) && J(child.look) == J(base.look);
+  const untouched = (r, label, child, mark = true) => {
+    const same = J(r.out.values) == J(base.values) && J(r.out.look) == J(base.look) && (!mark || r.out.markThrows === true) && J(r.out.blank) == J(base.blank);
+    const sameChild = !child || (J(child.values) == J(base.values) && J(child.look) == J(base.look) && (!mark || child.markThrows === true) && J(child.blank) == J(base.blank));
     ok(label, same && sameChild && !r.errs.length, {top: r.out.values, child: child && child.values, look: r.out.look, errs: r.errs});
   };
-  const overridden = (r, label, child) => {
-    const v = r.out.values, okv = v.av1.ms === false && v.av1.cp === '' && v.av1.d.supported === false && v.av1.d.smooth === false && v.av1.d.powerEfficient === false && J(v.vp9) == J(base.values.vp9) && J(v.avc1) == J(base.values.avc1);
-    const look = J(r.out.look) == J(base.look);
-    const cv = child && child.values, okc = !child || cv.av1.ms === false && cv.av1.cp === '' && cv.av1.d.supported === false && cv.av1.d.smooth === false && cv.av1.d.powerEfficient === false && J(cv.vp9) == J(base.values.vp9) && J(cv.avc1) == J(base.values.avc1) && J(child.look) == J(base.look);
-    ok(label, okv && look && okc && !r.errs.length, {top: v, child: cv, look: r.out.look, baseLook: base.look, errs: r.errs});
+  const overridden = (r, label, child, mark = true) => {
+    const v = r.out.values;
+    const okv = v.av1.ms === false && v.av1.cp === '' && v.av1.d.supported === false && v.av1.d.smooth === false && v.av1.d.powerEfficient === false
+      && v.av1.keys === 'powerEfficient,smooth,supported,keySystemAccess' && v.av1.ks === null
+      && v.av1obj.ms === false && v.av1obj.cp === '' && v.av1obj.d === false && J(v.vp9obj) == J(base.values.vp9obj)
+      && J(v.vp9) == J(base.values.vp9) && J(v.avc1) == J(base.values.avc1);
+    const look = J(r.out.look) == J(base.look) && (!mark || r.out.markThrows === true) && r.out.blank && r.out.blank.ms === false && r.out.blank.cp === '';
+    const cv = child && child.values;
+    const okc = !child || (cv.av1.ms === false && cv.av1.cp === '' && cv.av1.d.supported === false && cv.av1.d.smooth === false && cv.av1.d.powerEfficient === false
+      && cv.av1.keys === 'powerEfficient,smooth,supported,keySystemAccess' && cv.av1.ks === null
+      && cv.av1obj.ms === false && cv.av1obj.cp === '' && cv.av1obj.d === false && J(cv.vp9obj) == J(base.values.vp9obj)
+      && J(cv.vp9) == J(base.values.vp9) && J(cv.avc1) == J(base.values.avc1) && J(child.look) == J(base.look)
+      && (!mark || child.markThrows === true) && child.blank && child.blank.ms === false && child.blank.cp === '');
+    ok(label, okv && look && okc && !r.errs.length, {top: v, child: cv, look: r.out.look, baseLook: base.look, markThrows: r.out.markThrows, blank: r.out.blank, errs: r.errs});
   };
   // F1. off: untouched, both cards and with fingerprinting protection on
   { const r = await run(offCfg('off', 0, 0)); untouched(r, 'F1a. off, card without AV1 (protection off): all three answers untouched, native look, iframe too', r.child); }
@@ -92,9 +118,9 @@ const J = x => JSON.stringify(x);
     overridden(r, `F4. on, protection ${d == 'std' ? 'Standard' : 'Strict'}, card ${a ? 'with' : 'without'} AV1: av01 no, the same whatever the card; vp09/avc1 untouched; native look`, false);
   }
   // F5. Tor window
-  { const r = await run({m: 'tor', v: 1, a: 0}); overridden(r, 'F5a. Tor window, setting on, card without AV1: av01 no, native look, iframe too', r.child); }
-  { const r = await run({m: 'tor', v: 1, a: 1}); overridden(r, 'F5b. Tor window, setting on, card with AV1: av01 no too (uniform), native look', false); }
-  { const r = await run({m: 'tor', v: 0, a: 0}); untouched(r, 'F5c. Tor window, setting off: all three answers untouched', r.child); }
+  { const r = await run({m: 'tor', v: 1, a: 0}); overridden(r, 'F5a. Tor window, setting on, card without AV1: av01 no, native look, iframe too', r.child, false); }
+  { const r = await run({m: 'tor', v: 1, a: 1}); overridden(r, 'F5b. Tor window, setting on, card with AV1: av01 no too (uniform), native look', false, false); }
+  { const r = await run({m: 'tor', v: 0, a: 0}); untouched(r, 'F5c. Tor window, setting off: all three answers untouched', r.child, false); }
 
   // S. Settings > Oracle > Video (built desktop page, stand-in WebKit shell)
   const ctx = await b.newContext({viewport: {width: 1280, height: 800}});
