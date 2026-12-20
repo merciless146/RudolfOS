@@ -84,9 +84,24 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   if(PICK&&PICK.outside&&typeof xpickAllowed=='function'&&!pn.remote){const g=xpickAllowed(p,false);if(!g.ok){say(g.why,true);return false}}
   if(rec!==false&&(pn.remote||pn.special||pkey(p)!=pkey(pn.path))){pn.back.push(pn.remote?{remote:pn.remote}:pn.special?{special:pn.special}:pn.path);pn.fwd=[]}pn.path=p.slice();pn.remote=null;pn.special=null;pn.sel=new Set();pn.anchor=null;pn.filt='';draw();return true}
  /* ---- sidebar ---- */
- function drawSide(){side.replaceChildren();const sec=t=>{const h=document.createElement('div');h.className='xsh';h.textContent=t;side.appendChild(h)};
-  const item=(icon,label,on,act,drop)=>{const d=document.createElement('div');d.className='xsi'+(on?' on':'');d.tabIndex=0;d.setAttribute('role','link');d.innerHTML=ttUi`<i></i><span></span>`;d.querySelector('i').textContent=icon;d.querySelector('span').textContent=label;d.dataset.lab=label;d.onclick=()=>{if(d.dataset.no)return;act()};d.onkeydown=e=>{if(e.key=='Enter'&&!d.dataset.no)act()};
-   if(drop){d.ondragover=e=>{if(!xDragOk(e))return;e.preventDefault();xDropFx(e);d.classList.add('dt')};d.ondragleave=()=>d.classList.remove('dt');d.ondrop=e=>{e.preventDefault();d.classList.remove('dt');drop(e)}}side.appendChild(d);return d};
+ /* 1.6.4 (Part 20, item 9): the places open besides C: and the drives, each as its pane opens it (phone64.js, shares62.js, cloud64.js) */
+ function xReach(){const o=[];
+  if(typeof PH=='object'&&typeof phOn=='function'&&phOn()&&PH.who===USER.id)for(const p of PH.list)if(p.state=='ready'&&p.path)o.push(phRemote(p));
+  if(typeof NET=='object')for(const x of NET.open||[])if(x&&x.path){const lab='\\\\'+x.server+'\\'+x.share;o.push({dev:'share:'+x.id,root:x.path,path:x.path,label:lab,share:{id:x.id,server:x.server,share:x.share,encrypted:x.encrypted}})}
+  if(typeof CL=='object'&&typeof clMine=='function'&&clMine())for(const c of CL.list)if(c.state=='ready'&&c.path)o.push(clRemote(c));
+  return o}
+ const XREACH_PICK='A file on a drive, a phone, a share or a cloud cannot be chosen here yet: copy it to your own folders first.';
+ /* 1.6.4 (docs/plan-1.6.4.md Part 20, item 9): one sidebar, its sections always in this order, as other file managers have it: Home,
+    Favourites, This computer, Drives, Phones, Network, Cloud, Trash. A section is made only when something is put in it (a section
+    with nothing in it is not shown: no favourites, no phone plugged in, the web edition's places). sec(t) makes the section t in its
+    place, or goes back to it; item() puts a row in the section last named, or in the box it is given (the drives and discs, which
+    come later). A chooser (1.6.3 Part 22) has the same sections. */
+ const XSIDE=['Home','Favourites','This computer','Drives','Phones','Network','Cloud','Trash'];
+ function drawSide(){side.replaceChildren();const G={};let cur=side;
+  const sec=t=>{if(!G[t]){const g=document.createElement('div');g.className='xsg';g.dataset.sec=t;const h=document.createElement('div');h.className='xsh';h.textContent=t;g.appendChild(h);
+    const i=XSIDE.indexOf(t),next=i<0?null:[...side.children].find(c=>{const j=XSIDE.indexOf(c.dataset.sec);return j<0||j>i});side.insertBefore(g,next||null);G[t]=g}cur=G[t]};
+  const item=(icon,label,on,act,drop,to)=>{const d=document.createElement('div');d.className='xsi'+(on?' on':'');d.tabIndex=0;d.setAttribute('role','link');d.innerHTML=ttUi`<i></i><span></span>`;d.querySelector('i').textContent=icon;d.querySelector('span').textContent=label;d.dataset.lab=label;d.onclick=()=>{if(d.dataset.no)return;act()};d.onkeydown=e=>{if(e.key=='Enter'&&!d.dataset.no)act()};
+   if(drop){d.ondragover=e=>{if(!xDragOk(e))return;e.preventDefault();xDropFx(e);d.classList.add('dt')};d.ondragleave=()=>d.classList.remove('dt');d.ondrop=e=>{e.preventDefault();d.classList.remove('dt');drop(e)}}(to||cur).appendChild(d);return d};
   const pn=P();const at=p=>!pn.remote&&!pn.special&&pkey(pn.path)==pkey(p);
   if(USER){sec('Home');item('🏠',USER.n,at(homePath()),()=>go(pn,homePath()));[['🖥️','Desktop','DESKTOP'],['📄','Documents','DOCUMENTS'],['🖼️','Pictures','PICTURES'],['🎵','Music','MUSIC'],['🎬','Videos','VIDEOS'],['⬇️','Downloads','DOWNLOADS']].forEach(([i,l,s])=>{const p=s=='DOWNLOADS'?downloadsPath():homePath(s);if(isDir(node(p)))item(i,l,at(p),()=>go(pn,p),e=>dropTo(p,xCopy(e)))});
    item('🕘','Recent',pn.special=='recent',()=>{pn.back.push(pn.path);pn.special='recent';pn.remote=null;draw()});const fv=favAll();if(fv.length){sec('Favourites');fv.forEach(f=>{const p=f.p;
@@ -94,25 +109,25 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
     const d=f.dir?item('⭐',p.at(-1),at(p),()=>go(pn,p),e=>dropTo(p,xCopy(e))):item(f.ok?fIcon(p.at(-1),node(p)):'⭐',p.at(-1),false,()=>{if(f.ok)openPath(p);else say('“'+p.at(-1)+'” is not there any more: it was deleted or moved outside File Explorer.',true)});
     d.title=p.join('\\')+(f.ok?'':' (not there any more)');if(!f.ok){d.classList.add('xgone');d.style.opacity='.5'}
     d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[f.ok?['Open',()=>f.dir?go(pn,p):openPath(p),true,{icon:'↗'}]:null,f.ok&&!f.dir?['Open file location',()=>{go(pn,p.slice(0,-1));pn.sel=new Set([pkey(p)]);draw()},true,{icon:'📂'}]:null,['Remove from favourites',()=>favToggle(p),true,{icon:'☆'}]],{title:p.at(-1)})}})}}
-  sec('This computer');item('💽','Rudolf OS (C:)',at(['C:']),()=>go(pn,['C:']),e=>dropTo(['C:'],xCopy(e)));item('📦','Programs',at(['C:','PROGRAMS']),()=>go(pn,['C:','PROGRAMS']));item('🗑️','Trash',false,()=>trash(),e=>{const it=FC.drag||[];FC.drag=null;if(it.length){trashPut(it);EXPL.forEach(f=>f())}});
-  if(RD){sec('Drives');const box=document.createElement('div');side.appendChild(box);item('🎮','Games (Emu library)',pn.remote&&pn.remote.dev=='games',()=>openRemote(pn,{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games',label:'Games'}));rd('disks').then(r=>{r.disks.forEach(dk=>{/* (1.6.0, the Vivobook 2026-11-17: as devplug does, only the disk Rudolf OS runs from is left out, a partition of it in use outside /media; another Rudolf OS stick shows, its start-up parts not, its RUDOLFDATA read-only) */if(/^dm-/.test(dk.name)||dk.partitions.some(x=>x.mount&&!/^\/media\//.test(x.mount)))return;dk.partitions.filter(x=>x.fs&&!/^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$/.test(x.fs)&&x.label!='RUDOLF EFI'&&!/^RUDOLF_BOOT/.test(x.label||'')).forEach(pt=>{const lab=(pt.label=='RUDOLFDATA'?'Rudolf OS data (another Rudolf OS, read-only)':(pt.label||pt.name))+' ('+fmtB(pt.bytes)+')';const d=item(dk.removable?'🔌':'💽',lab,pn.remote&&pn.remote.dev==pt.name,async()=>{try{if(!pt.mount){await rdPost('mount?dev='+pt.name);pt.mount='/media/'+pt.name}openRemote(pn,{dev:pt.name,root:pt.mount,path:pt.mount,label:lab})}catch(e){say(e.message,true)}});if(dk.model)d.title=dk.model;
+  sec('This computer');item('💽','Rudolf OS (C:)',at(['C:']),()=>go(pn,['C:']),e=>dropTo(['C:'],xCopy(e)));item('📦','Programs',at(['C:','PROGRAMS']),()=>go(pn,['C:','PROGRAMS']));
+  if(RD){sec('Drives');const box=document.createElement('div'),dbox=document.createElement('div');G.Drives.appendChild(box);item('🎮','Games (Emu library)',pn.remote&&pn.remote.dev=='games',()=>openRemote(pn,{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games',label:'Games'}));rd('disks').then(r=>{r.disks.forEach(dk=>{/* (1.6.0, the Vivobook 2026-11-17: as devplug does, only the disk Rudolf OS runs from is left out, a partition of it in use outside /media; another Rudolf OS stick shows, its start-up parts not, its RUDOLFDATA read-only) */if(/^dm-/.test(dk.name)||dk.partitions.some(x=>x.mount&&!/^\/media\//.test(x.mount)))return;dk.partitions.filter(x=>x.fs&&!/^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$/.test(x.fs)&&x.label!='RUDOLF EFI'&&!/^RUDOLF_BOOT/.test(x.label||'')).forEach(pt=>{const lab=(pt.label=='RUDOLFDATA'?'Rudolf OS data (another Rudolf OS, read-only)':(pt.label||pt.name))+' ('+fmtB(pt.bytes)+')';const d=item(dk.removable?'🔌':'💽',lab,pn.remote&&pn.remote.dev==pt.name,async()=>{try{if(!pt.mount){await rdPost('mount?dev='+pt.name);pt.mount='/media/'+pt.name}openRemote(pn,{dev:pt.name,root:pt.mount,path:pt.mount,label:lab})}catch(e){say(e.message,true)}},null,box);if(dk.model)d.title=dk.model;
      if(dk.removable&&pt.mount){const ej=document.createElement('button');ej.className='xej';ej.textContent='⏏';ej.title='Eject '+(pt.label||pt.name)+' (safe to remove)';ej.setAttribute('aria-label',ej.title);ej.style.cssText='margin-left:auto;border:0;background:none;cursor:pointer;padding:0 4px';ej.onclick=async e=>{e.stopPropagation();try{await rdPost('eject?dev='+dk.name);say((pt.label||pt.name)+' can be removed now.')}catch(er){say(er.message,true)}};d.style.display='flex';d.appendChild(ej)}
      /* (1.6.3 Part 16: Format… on a USB stick or memory card, beside Open; the Guest session is not offered it) */
      if(dk.removable&&typeof fmtDlg=='function'&&!fmtGuest())d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',d.onclick,true,{icon:'📂'}],['Format…',()=>fmtDlg(dk.name,{label:pt.label||pt.name,disk:dk}),true,{icon:'🧹'}]],{title:pt.label||pt.name})};
      if(PICK)d.dataset.drv=pt.name;   /* (1.6.3 Part 22: a chooser greys the drives too, until one can be handed over) */
-     box.appendChild(d)})})}).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W)}).catch(()=>{})
+     box.appendChild(d)})})}).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W)}).catch(()=>{});G.Drives.appendChild(dbox)
    /* 1.6.4 (docs/plan-1.6.4.md Part 18, item 2): the DVD and CD drives, the disc in each by its name and kind, and ⏏ Eject (a
       button and the menu). A disc with files opens read-only, as a USB stick's pane does; with no disc, the Media Player's Disc
       view says what can be played. rudolfd's reason is shown when no drive is seen at all (the HP desktop's report). */
    const discWord=k=>({'dvd-video':'DVD-Video',audio:'audio CD',data:'data disc',blank:'blank disc',unknown:'a disc Rudolf OS cannot read'})[k]||'';
    rd('discs').then(j=>{const drs=(j.drives||[]).filter(x=>/^sr\d{1,2}$/.test(String(x.dev||'')));
-     if(!drs.length){if(j.why){const w=document.createElement('div');w.className='xwhy';w.textContent=j.why;side.appendChild(w)}return}
+     if(!drs.length){if(j.why){const w=document.createElement('div');w.className='xwhy';w.textContent=j.why;dbox.appendChild(w)}return}
      drs.forEach(dr=>{const k=String(dr.kind||'none'),w=discWord(k),files=(k=='data'||k=='dvd-video')&&!!dr.path;
       const lab=k=='none'?'Disc drive ('+dr.dev+')':(dr.label?dr.label+' — ':'')+w+' ('+dr.dev+')';
       const act=()=>{if(files)openRemote(pn,{dev:dr.dev,root:dr.path,path:dr.path,label:lab,ro:true});
         else if(typeof mediaDisc=='function')mediaDisc(dr.dev);
         else say(k=='none'?'There is no disc in '+dr.dev+'.':'“'+(dr.label||dr.dev)+'” has no files to open here.',true)};
-      const d=item('💿',lab,pn.remote&&pn.remote.dev==dr.dev,act);
+      const d=item('💿',lab,pn.remote&&pn.remote.dev==dr.dev,act,null,dbox);if(PICK)d.dataset.drv=dr.dev;
       d.title=(dr.model||'Disc drive')+(dr.usb?' (USB)':'')+(dr.boot?' — the disc Rudolf OS started from':k=='none'?' — no disc in it':'');
       if(dr.boot)return;   /* (the disc Rudolf OS started from is never ejected: devplug refuses it) */
       const ej=document.createElement('button');ej.className='xej';ej.textContent='⏏';ej.title='Eject the disc from '+(dr.model||dr.dev);ej.setAttribute('aria-label',ej.title);ej.style.cssText='margin-left:auto;border:0;background:none;cursor:pointer;padding:0 4px';
@@ -121,12 +136,15 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
       d.style.display='flex';d.appendChild(ej);
       d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',act,true,{icon:'📂'}],['Eject',eject,true,{icon:'⏏'}]],{title:lab})}
      })
-   }).catch(()=>{})}
-  if(PICK&&typeof xpickSide=='function')xpickSide(side,W);   /* (1.6.3 Part 22: only handable places, for a website or an app) */
-  if(RD&&!PICK&&typeof phSide=='function')phSide(sec,item,{pn,open:r=>openRemote(pn,r),say:(t,bad)=>{say(t,bad);W.__statHold=Date.now()+6000;const R=P().remote;if(R)W.__rHold={at:R.path,t:W.__statHold}}});   /* 1.6.4 (Part 20, item 6): Phones, the phones and cameras plugged in (phone64.js) */
-  if(RD&&!PICK&&typeof clSide=='function')clSide(sec,item,{pn,body:W.body,open:r=>openRemote(pn,r),say:(t,bad)=>{say(t,bad);W.__statHold=Date.now()+6000;const R=P().remote;if(R)W.__rHold={at:R.path,t:W.__statHold}}});   /* 1.6.4 (Part 20, item 8): Cloud, the account's clouds and Add a cloud… (cloud64.js) */
+   }).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W)}).catch(()=>{})}
+  if(RD&&typeof phSide=='function')phSide(sec,item,{pn,open:r=>openRemote(pn,r),say:(t,bad)=>{say(t,bad);W.__statHold=Date.now()+6000;const R=P().remote;if(R)W.__rHold={at:R.path,t:W.__statHold}}});   /* 1.6.4 (Part 20, item 6): Phones, the phones and cameras plugged in (phone64.js) */
+  if(RD&&typeof clSide=='function')clSide(sec,item,{pn,body:W.body,open:r=>openRemote(pn,r),say:(t,bad)=>{say(t,bad);W.__statHold=Date.now()+6000;const R=P().remote;if(R)W.__rHold={at:R.path,t:W.__statHold}}});   /* 1.6.4 (Part 20, item 8): Cloud, the account's clouds and Add a cloud… (cloud64.js) */
   if(window.xNetSide)xNetSide(sec,item,pn,W.xNetApi);   /* 1.6.2 (Part 35): Network and the open shares (shares62.js) */
-  if(window.showDirectoryPicker){sec('Folders on this device');item('📂','Import a folder…',false,()=>hostImport());item('💾','Export selection to a folder…',false,()=>hostExport())}}
+  sec('Trash');item('🗑️','Trash',false,()=>trash(),e=>{const it=FC.drag||[];FC.drag=null;if(it.length){trashPut(it);EXPL.forEach(f=>f())}});   /* (1.6.4 Part 20, item 9: the Trash, every drive's, its own section, last) */
+  if(window.showDirectoryPicker){sec('Folders on this device');item('📂','Import a folder…',false,()=>hostImport());item('💾','Export selection to a folder…',false,()=>hostExport())}
+  for(const [t,g] of Object.entries(G))if(t!='Drives'&&!g.querySelector('.xsi,.xwhy'))g.remove();   /* (the drives come later; Games is always there) */
+  /* (a chooser: the phones, the shares and the clouds, as the drives, are greyed for a website or an app: none can be handed over yet) */
+  if(PICK){for(const t of ['Phones','Network','Cloud'])if(G[t])G[t].querySelectorAll('.xsi').forEach(d=>{if(!d.dataset.drv)d.dataset.drv=t});if(typeof xpickSide=='function')xpickSide(side,W)}}
  /* ---- panes ---- */
  function names(pn){const d=dirOfP(pn)||{};let k=Object.keys(d);if(d===fs['C:']&&typeof FSSYSC!='undefined'&&FSSYSC&&isDir(d.USERS)&&!k.includes('USERS'))k.push('USERS');   /* (1.6.4 Part 20: an account's own C:\ still shows C:\USERS, cfold64.js) */
  if(pn.filt&&!pn.deep)k=k.filter(n=>n.toLowerCase().includes(pn.filt.toLowerCase()));
@@ -157,6 +175,13 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
      if(j.truncated)ds.drives.push(lab);
      for(const it of j.items||[]){const nm=it.p.split('/').pop();if(!pass(null,it.dir?{}:'',it.mtime,nm))continue;
       if(!add({p:['\u2301'+pt.name,...it.p.split('/')],n:nm,v:it.dir?{}:'',sub:lab+' › '+(it.p.split('/').slice(0,-1).join('\\')||'(top)'),drive:{dev:pt.name,root:pt.mount,label:lab,rel:it.p,dir:it.dir},size:it.size,mtime:it.mtime}))break}}}}
+  /* 1.6.4 (Part 20, item 9): then every other place that is open: the phones and cameras open, the shares connected, the clouds
+     ready (each through rudolfd's fs/search, as the drives: 3 folder levels, 2,000 entries); one that is closed is not opened for it */
+  if(go&&RD&&ds.st=='run')for(const r of xReach()){if(ds.st!='run'||pn.ds!==ds)break;let j=null;
+   try{j=await rd('fs/search?path='+encodeURIComponent(r.root)+'&q='+encodeURIComponent(pn.filt))}catch(e){continue}
+   if(j.truncated)ds.drives.push(r.label);
+   for(const it of j.items||[]){const nm=it.p.split('/').pop();if(!pass(null,it.dir?{}:'',it.mtime,nm))continue;
+    if(!add({p:['\u2301'+r.dev,...it.p.split('/')],n:nm,v:it.dir?{}:'',sub:r.label+' › '+(it.p.split('/').slice(0,-1).join('\\')||'(top)'),drive:{dev:r.dev,root:r.root,label:r.label,rel:it.p,dir:it.dir,rem:r},size:it.size,mtime:it.mtime}))break}}
   if(ds.st=='run')ds.st='done';if(pn.ds===ds)redrawSearch()}
  /* the filters: type (by extension) and when it was last changed */
  const XTYPES={doc:/^(TXT|DOC|DOCX|ODT|PDF|RTF|MD|CSV|XLSX?|ODS|PPTX?|ODP|RSHEET|RDECK|HTML?|EPUB|JSON|XML)$/,pic:/^(PNG|JPE?G|GIF|WEBP|BMP|SVG|HEIC|TIFF?|ICO|AVIF)$/,music:/^(MP3|OGG|WAV|FLAC|M4A|AAC|OPUS|MIDI?)$/,
@@ -232,7 +257,7 @@ function lnkWire(c,l){c.tabIndex=0;c.setAttribute('role','gridcell');
   typeof deskPinItem=='function'?deskPinItem(deskAppOf(l.el)):null],{title:l.name})}}
 function wire(pn,el,r){const k=pkey(r.p);
   /* 1.5.6: a result on a plugged-in drive opens its folder on the drive (the drive's own view opens its files) */
-  if(r.drive){const d=r.drive,dir=d.dir?d.rel:d.rel.split('/').slice(0,-1).join('/'),to=()=>openRemote(pn,{dev:d.dev,root:d.root,path:d.root+(dir?'/'+dir:''),label:d.label});
+  if(r.drive){const d=r.drive,dir=d.dir?d.rel:d.rel.split('/').slice(0,-1).join('/'),to=()=>openRemote(pn,Object.assign({},d.rem||{dev:d.dev,root:d.root,label:d.label},{path:d.root+(dir?'/'+dir:'')}));
    el.onclick=e=>{e.stopPropagation();pn.sel=new Set([k]);pn.anchor=k;markSel()};el.ondblclick=e=>{e.stopPropagation();to()};el.draggable=false;
    el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[[d.dir?'Open':'Open its folder on the drive',to,true,{icon:'📂'}]],{title:r.n})};return}
   el.onclick=e=>{e.stopPropagation();const all=rowsFor(pn).map(x=>pkey(x.p));if(e.shiftKey&&pn.anchor&&all.includes(pn.anchor)){const a=all.indexOf(pn.anchor),b=all.indexOf(k);pn.sel=new Set(all.slice(Math.min(a,b),Math.max(a,b)+1))}else if(e.ctrlKey||e.metaKey){pn.sel.has(k)?pn.sel.delete(k):pn.sel.add(k);pn.anchor=k}else{pn.sel=new Set([k]);pn.anchor=k}markSel()};
@@ -358,7 +383,7 @@ function wire(pn,el,r){const k=pkey(r.p);
     if(it.dir&&!it.bad&&!ro){tr.dataset.dir=1;const to={s:'R',path:here+'/'+it.name,remote:pn.remote};
      tr.ondragover=e=>{if(!xDragOk(e)||(FC.dragR&&FC.dragR.r&&FC.dragR.r.path==here&&FC.dragR.items.some(i=>i.name==it.name)))return;e.preventDefault();xDropFx(e);tr.classList.add('dt');box.classList.remove('xdt')};
      tr.ondragleave=()=>tr.classList.remove('dt');tr.ondrop=e=>{e.preventDefault();e.stopPropagation();tr.classList.remove('dt');rDrop(e,to,pn)}}
-    tr.ondblclick=async()=>{if(it.bad){say(tr.title,true);return}if(it.dir){pn.remote=Object.assign({},pn.remote,{path:pn.remote.path+'/'+it.name});pn.sel=new Set();draw()}else{if(window.emuOpenReal&&/\.(sfc|smc|nds|z64|n64|v64|gdi|cdi|chd|md|gen|smd|cue|pbp)$/i.test(it.name)){emuOpenReal(pn.remote.path+'/'+it.name);return}const p=await remoteImport(pn,[it]);p[0]&&openPath(p[0])}};tb.appendChild(tr)});box.appendChild(t);
+    tr.ondblclick=async()=>{if(it.bad){say(tr.title,true);return}if(it.dir){pn.remote=Object.assign({},pn.remote,{path:pn.remote.path+'/'+it.name});pn.sel=new Set();draw()}else{if(PICK){say(XREACH_PICK,true);return}if(window.emuOpenReal&&/\.(sfc|smc|nds|z64|n64|v64|gdi|cdi|chd|md|gen|smd|cue|pbp)$/i.test(it.name)){emuOpenReal(pn.remote.path+'/'+it.name);return}const p=await remoteImport(pn,[it]);p[0]&&openPath(p[0])}};tb.appendChild(tr)});box.appendChild(t);
    if(!items.length){const e=document.createElement('div');e.className='xempty';e.textContent='This folder is empty.';box.appendChild(e)}
    const cur=()=>rCur(pn);
    bar.querySelector('.rup').onclick=()=>{if(pn.remote.path==pn.remote.root)return;pn.remote.path=pn.remote.path.replace(/\/[^/]+$/,'');draw()};
