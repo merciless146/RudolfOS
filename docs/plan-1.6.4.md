@@ -3348,6 +3348,18 @@ public never shares. `share/network` (GET; POST `v=private` with an administrato
 `v=forget` free, both stopping sharing on it at once). Every 10 s while sharing (smb_tick): another network, a VPN or a mark
 taken away stops it. smbapi164_t.sh 31 checks. Left: advertising (mDNS, WS-Discovery) while sharing; item 8's pages (they
 show the ask as a question in the approval, and the mark in Settings' network page).
+**Step 4 built (2026-12-20, Claude, branch `smbad164`):** being found (item 5). `iso/sys/rudolf-smbad.c`, started by the smb helper
+beside smbd as the share user (setgroups/setgid/setuid, no new privileges) and ended with SIGTERM before smbd (it says goodbye):
+multicast DNS (HOST.local A, `_smb._tcp` PTR/SRV/TXT, `_services._dns-sd._udp`; three probes, a taken name becomes HOST-2 to
+HOST-9; multicast answers at most once a second each, one-shot queriers answered by unicast) and WS-Discovery (Hello, Bye,
+ProbeMatches, ResolveMatches; the metadata on TCP 5357: `HOST/Workgroup:WORKGROUP`), IPv4 only, only on the approved interface
+and from private addresses. Once bound: no capabilities, Landlock with no file access and no TCP bind or connect, a system-call
+allow-list (Settings' mode). The computer's name: `/persist/etc/rudolf-computer-name` (Settings' sharing page, item 8, writes
+it) or `Rudolf-XXXX` from a hash of the machine id; Samba's `netbios name` the same; `share/served` says it as `computer`. The
+firewall's smb chain also lets in UDP 5353 and 3702 and TCP 5357 from private addresses on that interface while sharing.
+Tests: `smbad164_t.sh` (20 checks, the real daemon against another network namespace on a veth pair, its filter on),
+`smbserve164_t.sh` 22 (the helper starts and ends it), `smbapi164_t.sh` 33. Left: item 8's pages (with the computer name field);
+IPv6 for being found (Windows and macOS find over IPv4 too).
 **Status (2026-12-20): decided; to build in 1.6.4.** Claude builds items 1 to 7 and 9 (the server, rudolfd's requests, the
 confinement, the firewall, accounts and passwords: the security-critical side); item 8's pages (File Explorer's Sharing tab, the
 Settings drop-down, Help) may go to Freebuff after Claude's requests are merged, with Claude's review. The image's growth is

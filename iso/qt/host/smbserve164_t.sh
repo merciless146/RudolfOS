@@ -20,6 +20,24 @@ echo pic > $H/acct1102/Pictures/p.jpg; echo other > $H/acct1103/Documents/o.txt;
 ln -s $W/outside $H/acct1102/Documents/link; ln -s $H/acct1102/Pictures $H/acct1102/PicLink
 chown -R 1102:1102 $H/acct1102; chown -R 1103:1103 $H/acct1103; chmod 700 $H/acct1102 $H/acct1103
 ND=$W/net; mkdir -p $ND/lo
+# a stand-in for rudolf-smbad (1.6.4 Part 23: the finder the helper starts beside smbd; smbad164_t.sh tests the real one on a veth
+# pair): it writes down its arguments, user, capabilities and no-new-privileges, waits for SIGTERM and writes "bye"
+mkdir -p $W/ad; chmod 777 $W/ad
+cat > $W/ad.c <<'CEOF'
+#include <signal.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+static volatile sig_atomic_t q; static void t(int s) { (void)s; q = 1; }
+int main(int c, char **v) {
+	signal(SIGTERM, t); char p[300], e[256]; ssize_t k = readlink("/proc/self/exe", e, sizeof e - 1); e[k > 0 ? k : 0] = 0; char *sl = strrchr(e, '/'); if (sl) *sl = 0;
+	snprintf(p, sizeof p, "%s/ad/out", e);   /* (beside the stand-in: the helper gives it no environment of the test's) */
+	FILE *s = fopen("/proc/self/status", "r"), *o = fopen(p, "w"); char l[256];
+	fprintf(o, "args %s %s %d\nuid %d\n", c > 1 ? v[1] : "", c > 2 ? v[2] : "", c, (int)getuid());
+	while (s && fgets(l, sizeof l, s)) if (!strncmp(l, "CapEff", 6) || !strncmp(l, "NoNewPrivs", 10)) fputs(l, o);
+	fclose(o); while (!q) pause(); o = fopen(p, "a"); fputs("bye\n", o); fclose(o); return 0; }
+CEOF
+gcc -O2 -o $W/smbad-stub $W/ad.c && chmod 755 $W/smbad-stub
 PORT=$((4450 + $$ % 400))
 cat > $W/env <<EOF
 RR_TEST_SMB_RUN=$W/run
@@ -29,6 +47,7 @@ RR_TEST_SMB_PORT=$PORT
 RR_TEST_SMB_USER=rudolf-smbt
 RR_TEST_SMB_NETDIR=$ND
 RR_TEST_SMB_CONFINE=${SMB_CONFINE:-on}
+RR_TEST_SMBAD=$W/smbad-stub
 EOF
 run() { env $(cat $W/env) "$W/smb" "$@"; }
 cl() { smbclient -s /dev/null -p $PORT "//127.0.0.1/$1" -m "${M:-SMB3}" "$2" -c "$3" 2>&1; }
@@ -61,6 +80,9 @@ ok "3. the share password: refused under 8 characters; kept from standard input 
 o=$(printf 'name john\niface lo\nshare Docs%s%s/acct1102/Documents%s0%s0\nshare Pictures%s%s/acct1102/Pictures%s1%s0\nshare Music%s%s/acct1102/Music%s1%s1\n' "$T" "$H" "$T" "$T" "$T" "$H" "$T" "$T" "$T" "$H" "$T" "$T" | run start acct1102 2>&1); rs=$?
 ok "4. started: three shares (one read-only, one read-and-write, one guest)" "$([ $rs = 0 ] && echo "$o" | grep -q '"running":true' && echo 1)" "$rs $o"
 pid=$(run status acct1102 | sed -n 's/.*"pid":\([0-9]*\).*/\1/p')
+ad=$(cat $W/ad/out 2>/dev/null); adp=$(cat $W/run/acct1102.d/pid/smbad.pid 2>/dev/null)
+ok "4b. the finder (rudolf-smbad) started beside it: its network and the computer's name (Rudolf, none given), as the share user, no capabilities, no new privileges; found:true" "$(echo "$o" | grep -q '"found":true' && echo "$ad" | grep -q '^args lo Rudolf 3$' && echo "$ad" | grep -q "^uid $(id -u rudolf-smbt)$" && echo "$ad" | grep -q 'CapEff:.0000000000000000' && echo "$ad" | grep -q 'NoNewPrivs:.1' && kill -0 "$adp" 2>/dev/null && echo 1)" "$o / $ad"
+ok "4c. Samba is told the same name (netbios name = Rudolf)" "$(grep -q '^  netbios name = Rudolf$' $W/run/acct1102.conf && echo 1)" "$(grep netbios $W/run/acct1102.conf)"
 a=$(cl Docs -Ujohn%'Corr3ct horse!' 'ls')
 ok "5. the other computer signs in with the name and the share password and sees the folder; hidden names are not shown" "$(echo "$a" | grep -q 'a.txt' && echo "$a" | grep -q 'sub' && ! echo "$a" | grep -q '.hidden' && echo 1)" "$a"
 a=$(cl Docs -Ujohn%'Corr3ct horse!' 'get .hidden /dev/null; get ../Pictures/p.jpg /dev/null; get ../../acct1103/Documents/o.txt /dev/null; get link/o.txt /dev/null')
@@ -88,8 +110,14 @@ else echo "SKIP 14: this kernel has no Landlock"; fi
 grep -qE 'server min protocol = SMB3' $W/run/acct1102.conf && [ "$(grep -c 'server smb encrypt = required' $W/run/acct1102.conf)" = 2 ] && grep -q 'server smb encrypt = off' $W/run/acct1102.conf && grep -q 'disable netbios = yes' $W/run/acct1102.conf && grep -q 'interfaces = lo' $W/run/acct1102.conf && conf=1 || conf=0
 ok "15. its settings: SMB 3, encryption required on both shares with a password (off only on the guest share), no NetBIOS, the one network only" "$conf" "$(head -12 $W/run/acct1102.conf)"
 o=$(run stop acct1102); st=$(run status acct1102)
+ok "16b. stop ends the finder first (SIGTERM: its goodbyes), its pid file gone" "$(grep -q '^bye$' $W/ad/out && ! kill -0 "$adp" 2>/dev/null && [ ! -e $W/run/acct1102.d/pid/smbad.pid ] && echo 1)" "$(cat $W/ad/out)"
 ok "16. stop: the server ends, its settings are taken away, nothing listens" "$(! kill -0 $pid 2>/dev/null && [ ! -e $W/run/acct1102.conf ] && echo "$st" | grep -q '"running":false' && ! cl Docs -Ujohn%'Corr3ct horse!' 'ls' | grep -q 'a.txt' && echo 1)" "$st"
 # without a guest share, signing and encryption are required by the whole server: a client that will not encrypt is refused
+o=$(printf 'name john\nhost Ann-Laptop\niface lo\nshare Docs%s%s/acct1102/Documents%s0%s0\n' "$T" "$H" "$T" "$T" | run start acct1102 2>&1)
+ok "17a. a computer name given (host Ann-Laptop): the finder and Samba both have it" "$(grep -q '^args lo Ann-Laptop 3$' $W/ad/out && grep -q '^  netbios name = Ann-Laptop$' $W/run/acct1102.conf && echo 1)" "$(cat $W/ad/out)"
+o2=$(printf 'name john\nhost bad_name;x\niface lo\nshare Docs%s%s/acct1102/Documents%s0%s0\n' "$T" "$H" "$T" "$T" | run start acct1102 2>&1); r=$?
+o3=$(printf 'name john\nhost Sixteen-Letters1\niface lo\nshare Docs%s%s/acct1102/Documents%s0%s0\n' "$T" "$H" "$T" "$T" | run start acct1102 2>&1); r3=$?
+ok "17b. a computer name with other characters, or longer than 15: refused" "$([ $r = 2 ] && [ $r3 = 2 ] && echo "$o2" | grep -q 'not a computer name' && echo 1)" "$r $o2 / $r3 $o3"
 o=$(printf 'name john\niface lo\nshare Docs%s%s/acct1102/Documents%s0%s0\n' "$T" "$H" "$T" "$T" | run start acct1102 2>&1)
 e=$(enc Docs -Ujohn%'Corr3ct horse!')
 ok "17. with no guest share: a client that offers only to sign is still encrypted by the server (smbstatus: $e)" "$(echo "$e" | grep -q '^AES' && echo 1)" "$e"

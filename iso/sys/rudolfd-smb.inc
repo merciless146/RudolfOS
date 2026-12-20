@@ -41,6 +41,24 @@
 #ifndef SMB_STOPON
 #define SMB_STOPON PERSIST "/etc/rudolf-share-stop"
 #endif
+/* the computer's name on the network while it shares (rudolf-smbad's HOST.local and WS-Discovery's, Samba's NetBIOS name): the
+   one in this file when there is one (1 to 15 letters, digits and inner hyphens: Settings' sharing page writes it), else
+   "Rudolf-" and four hex digits from a hash of the machine id (never the id itself), so that two Rudolf OS computers on one
+   network are two names */
+#ifndef SMB_HOSTFILE
+#define SMB_HOSTFILE PERSIST "/etc/rudolf-computer-name"
+#endif
+static char smb_host_file[300] = SMB_HOSTFILE, smb_mid_file[300] = "/etc/machine-id";
+static void smb_host(char *o, size_t n)
+{
+	char *t = slurp(smb_host_file, NULL);
+	if (t) { t[strcspn(t, "\r\n")] = 0; size_t L = strlen(t);
+		if (L && L <= 15 && strspn(t, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-") == L && t[0] != '-' && t[L - 1] != '-') { snprintf(o, n, "%s", t); free(t); return; }
+		free(t); }
+	uint32_t h = 2166136261u; char *m = slurp(smb_mid_file, NULL);
+	for (const char *c = m ? m : ""; *c && *c != '\n'; c++) h = (h ^ (unsigned char)*c) * 16777619u;
+	free(m); snprintf(o, n, "Rudolf-%04X", (unsigned)((h >> 16) ^ (h & 0xffff)));
+}
 #ifndef SMB_NETPROFILE
 #define SMB_NETPROFILE PERSIST "/etc/rudolf-netprofile"
 #endif
@@ -174,7 +192,7 @@ static void smb_reply(struct req *r, unsigned uid, const char *acct)
 		}
 	}
 	free(t);
-	sadd(&s, "],\"user\":"); sjson(&s, user); sadd(&s, ",\"iface\":"); sjson(&s, ifc); sadd(&s, ",\"addr\":"); sjson(&s, addr); sadd(&s, ",\"network\":"); sjson(&s, netname); sadd(&s, "}");
+	sadd(&s, "],\"user\":"); sjson(&s, user); sadd(&s, ",\"iface\":"); sjson(&s, ifc); sadd(&s, ",\"addr\":"); sjson(&s, addr); sadd(&s, ",\"network\":"); sjson(&s, netname); { char hn[20]; smb_host(hn, sizeof hn); sadd(&s, ",\"computer\":"); sjson(&s, hn); } sadd(&s, "}");
 	reply_json(r->fd, &s);
 }
 
@@ -187,7 +205,8 @@ static int smb_start_from(const char *sess, const char *acct, char *ifc, size_t 
 	char key[200], nm[80], want[220];
 	if (smb_net(ifc, key, sizeof key, nm, sizeof nm) || (snprintf(want, sizeof want, "\nnet %s\n", key), !strstr(sess, want)) || smb_prof(key) != 'p') {
 		snprintf(why, wn, "%s", "This computer is no longer on the network sharing was allowed on, or that network is not marked private."); return -1; }
-	str in = {0}; sadd(&in, "iface %s\n", ifc);
+	char hn[20]; smb_host(hn, sizeof hn);
+	str in = {0}; sadd(&in, "iface %s\nhost %s\n", ifc, hn);
 	char *t = strdup(sess); if (!t) return -1;
 	for (char *sv = NULL, *l = strtok_r(t, "\n", &sv); l; l = strtok_r(NULL, "\n", &sv)) {
 		if (!strncmp(l, "name ", 5)) sadd(&in, "%s\n", l);

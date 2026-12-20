@@ -169,6 +169,8 @@ gcc -O2 $HARD -o usr/lib/rudolf/root/fwupd "$SYS/rudolf-fwupd.c" && chmod 700 us
 # 1.6.4 (docs/plan-1.6.4.md Part 23): sharing a folder with other computers: the share server's helper, and Samba's smbd,
 # pdbedit and smbstatus with their libraries (systools/mksamba.sh)
 gcc -O2 $HARD -o usr/lib/rudolf/root/smb "$SYS/rudolf-smb.c" && chmod 700 usr/lib/rudolf/root/smb
+# (and the finder the helper starts beside smbd as the share user: multicast DNS and WS-Discovery while sharing)
+gcc -O2 $HARD -o usr/lib/rudolf/rudolf-smbad "$SYS/rudolf-smbad.c" && chmod 755 usr/lib/rudolf/rudolf-smbad
 SMV=$(sh "$HERE/systools/mksamba.sh" "$OUT" 2>&1) && echo "samba: $SMV" || echo "mkrootfs: no share server ($SMV; apt-get install samba)"
 gcc -O2 $HARD -o usr/bin/rpk "$SYS/rpk.c" -lcrypto
 gcc -O2 $HARD -o usr/bin/rudolf-update "$SYS/rudolf-update.c" -lcrypto -ldl

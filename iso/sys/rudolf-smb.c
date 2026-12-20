@@ -58,6 +58,7 @@ static const char *pdb_bin(void) { return rr_env("RR_TEST_PDBEDIT", "/usr/bin/pd
 static const char *port(void) { return rr_env("RR_TEST_SMB_PORT", "445"); }
 static const char *smb_user(void) { return rr_env("RR_TEST_SMB_USER", "rudolf-smb"); }   /* (the Linux user Samba's passdb names: no login, no home) */
 static const char *confine_mode(void) { return rr_env("RR_TEST_SMB_CONFINE", ""); }
+static const char *smbad_bin(void) { return rr_env("RR_TEST_SMBAD", "/usr/lib/rudolf/rudolf-smbad"); }   /* (1.6.4 Part 23: being found on the network) */
 
 static void die(int code, const char *m) { fprintf(stderr, "%s\n", m); exit(code); }
 
@@ -83,6 +84,13 @@ static int iface_ok(const char *i)
 	char p[300]; snprintf(p, sizeof p, "%s/%s", rr_env("RR_TEST_SMB_NETDIR", "/sys/class/net"), i);
 	return !access(p, F_OK);
 }
+/* the computer's name on the network (mDNS's HOST.local, WS-Discovery's, Samba's NetBIOS-length limit): 1 to 15 letters, digits
+   and inner hyphens */
+static int host_ok(const char *h)
+{
+	size_t L = strlen(h);
+	return L && L <= 15 && strspn(h, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-") == L && h[0] != '-' && h[L - 1] != '-';
+}
 static int sharename_ok(const char *n)
 {
 	size_t L = strlen(n); if (L < 1 || L > 40 || n[0] == ' ' || n[L - 1] == ' ') return 0;
@@ -104,7 +112,7 @@ static int path_ok(const char *p, const char *home, uid_t uid)
 }
 
 struct share { char n[48], p[920]; int rw, guest; };
-struct conf { char acct[16], name[40], iface[20], home[300]; uid_t uid; gid_t gid; struct share s[SMB_MAXSHARES]; int ns; };
+struct conf { char acct[16], name[40], iface[20], home[300], host[16]; uid_t uid; gid_t gid; struct share s[SMB_MAXSHARES]; int ns; };
 
 static void acct_load(struct conf *c, const char *acct)
 {
@@ -134,6 +142,7 @@ static int write_conf(const struct conf *c, int serve)
 	fprintf(o, "  server role = standalone server\n  server min protocol = SMB3\n  server signing = %s\n  server smb encrypt = %s\n", guest ? "default" : "mandatory", guest ? "if_required" : "required");
 	fprintf(o, "  ntlm auth = ntlmv2-only\n  lanman auth = no\n  disable netbios = yes\n  smb ports = %s\n", port());
 	if (serve) fprintf(o, "  interfaces = %s\n  bind interfaces only = yes\n", c->iface);
+	if (serve && c->host[0]) fprintf(o, "  netbios name = %s\n", c->host);   /* (the name other computers are shown: rudolf-smbad's too) */
 	else fprintf(o, "  interfaces = 127.0.0.1\n  bind interfaces only = yes\n");
 	fprintf(o, "  load printers = no\n  printing = bsd\n  printcap name = /dev/null\n  disable spoolss = yes\n  usershare max shares = 0\n");
 	fprintf(o, "  passdb backend = tdbsam:%s/passdb.tdb\n  private dir = %s\n  username map = %s\n", keep, keep, map);
@@ -188,8 +197,53 @@ static pid_t pid_of(const char *acct)
 	return strcmp(x, want) ? 0 : (pid_t)v;
 }
 
+/* the finder (rudolf-smbad) the helper started for ACCT, still running: its pid, else 0 */
+static pid_t smbad_pid(const char *acct)
+{
+	char d[400], p[460]; paths(acct, ".d", d, sizeof d); snprintf(p, sizeof p, "%s/pid/smbad.pid", d);
+	FILE *f = fopen(p, "r"); if (!f) return 0; long v = 0; if (fscanf(f, "%ld", &v) != 1) v = 0; fclose(f);
+	if (v <= 1) return 0;
+	char e[64], x[PATH_MAX]; snprintf(e, sizeof e, "/proc/%ld/exe", v); ssize_t k = readlink(e, x, sizeof x - 1); if (k <= 0) return 0; x[k] = 0;
+	char want[PATH_MAX]; if (!realpath(smbad_bin(), want)) snprintf(want, sizeof want, "%s", smbad_bin());
+	return strcmp(x, want) ? 0 : (pid_t)v;
+}
+static void smbad_stop(const char *acct)
+{
+	pid_t p = smbad_pid(acct);
+	if (p > 0) {   /* (SIGTERM: it says goodbye, mDNS and WS-Discovery, then exits) */
+		char pp[64]; snprintf(pp, sizeof pp, "/proc/%d", (int)p); kill(p, SIGTERM);
+		for (int i = 0; i < 30 && !access(pp, F_OK); i++) usleep(100000);
+		if (!access(pp, F_OK)) kill(p, SIGKILL);
+	}
+	char d[400], f[460]; paths(acct, ".d", d, sizeof d); snprintf(f, sizeof f, "%s/pid/smbad.pid", d); unlink(f);
+}
+/* the finder started beside smbd: as the share user (no capabilities, no new privileges), its own session; it confines itself
+   further once its sockets are bound (rudolf-smbad.c). Not finding it, or its failing, does not stop the sharing. */
+static void smbad_start(const struct conf *c)
+{
+	if (access(smbad_bin(), X_OK)) return;
+	struct passwd *pw = getpwnam(smb_user()); if (!pw || !pw->pw_uid) return;
+	uid_t u = pw->pw_uid; gid_t g = pw->pw_gid;
+	char d[400], pf[460]; paths(c->acct, ".d", d, sizeof d); snprintf(pf, sizeof pf, "%s/pid/smbad.pid", d);
+	pid_t a = fork(); if (a < 0) return;
+	if (!a) {
+		setsid(); pid_t b = fork();
+		if (b) { if (b > 0) { FILE *o = fopen(pf, "w"); if (o) { fprintf(o, "%d\n", (int)b); fclose(o); } } _exit(b < 0); }
+		int nul = open("/dev/null", O_RDWR | O_CLOEXEC); if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); }
+		char lg[460]; snprintf(lg, sizeof lg, "%s/log/smbad.log", d); int l = open(lg, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW | O_CLOEXEC, 0600); if (l >= 0) dup2(l, 2);
+		for (int fd = 3; fd < 256; fd++) close(fd);
+		if (setgroups(0, NULL) || setgid(g) || setuid(u) || !setuid(0)) _exit(126);
+		prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+		char *argv[] = { (char *)smbad_bin(), (char *)c->iface, (char *)c->host, NULL }, *env[] = { RR_PATH, "LANG=C.UTF-8", NULL, NULL };
+		const char *cm = confine_mode(); char ce[80]; if (*cm) { snprintf(ce, sizeof ce, "RUDOLF_SMBAD_CONFINE=%s", cm); env[2] = ce; }
+		execve(smbad_bin(), argv, env); _exit(127);
+	}
+	int st = 0; while (waitpid(a, &st, 0) < 0 && errno == EINTR) {}
+}
+
 static void stop(const char *acct)
 {
+	smbad_stop(acct);
 	pid_t p = pid_of(acct);
 	if (p > 0) {
 		/* (smbd takes its pid file away as it begins to stop: it is waited for by its process, not its file) */
@@ -207,6 +261,7 @@ static int start(struct conf *c)
 	while (fgets(line, sizeof line, stdin)) {
 		size_t L = strlen(line); if (L && line[L - 1] == '\n') line[--L] = 0; else if (L == sizeof line - 1) die(2, "a line too long");
 		if (!strncmp(line, "name ", 5)) { if (!name_ok(line + 5)) die(2, "not a name for signing in"); snprintf(c->name, sizeof c->name, "%s", line + 5); named = 1; }
+		else if (!strncmp(line, "host ", 5)) { if (!host_ok(line + 5)) die(2, "not a computer name"); snprintf(c->host, sizeof c->host, "%s", line + 5); }
 		else if (!strncmp(line, "iface ", 6)) { if (!iface_ok(line + 6)) die(2, "no such network"); snprintf(c->iface, sizeof c->iface, "%s", line + 6); }
 		else if (!strncmp(line, "share ", 6)) {
 			if (c->ns >= SMB_MAXSHARES) die(2, "too many shared folders");
@@ -223,6 +278,7 @@ static int start(struct conf *c)
 		else if (L) die(2, "not a line this helper knows");
 	}
 	if (!named || !c->iface[0] || !c->ns) die(2, "a name, a network and a share are needed");
+	if (!c->host[0]) snprintf(c->host, sizeof c->host, "Rudolf");
 	stop(c->acct);
 	if (write_conf(c, 1)) die(1, "the server's settings could not be written");
 	char f[460]; paths(c->acct, ".conf", f, sizeof f);
@@ -236,7 +292,7 @@ static int start(struct conf *c)
 		execve(smbd_bin(), argv, env); _exit(127);
 	}
 	int st = 0; while (waitpid(a, &st, 0) < 0 && errno == EINTR) {}
-	for (int i = 0; i < 100; i++) { if (pid_of(c->acct) > 0) { usleep(200000); if (pid_of(c->acct) > 0) { printf("{\"running\":true,\"pid\":%d,\"shares\":%d}\n", (int)pid_of(c->acct), c->ns); return 0; } } usleep(100000); }
+	for (int i = 0; i < 100; i++) { if (pid_of(c->acct) > 0) { usleep(200000); if (pid_of(c->acct) > 0) { smbad_start(c); for (int k = 0; k < 20 && smbad_pid(c->acct) <= 0; k++) usleep(50000); printf("{\"running\":true,\"pid\":%d,\"shares\":%d,\"found\":%s}\n", (int)pid_of(c->acct), c->ns, smbad_pid(c->acct) > 0 ? "true" : "false"); return 0; } } usleep(100000); }
 	stop(c->acct); die(1, "the share server did not start");
 	return 1;
 }
