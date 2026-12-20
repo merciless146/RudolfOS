@@ -68,6 +68,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Sharing a folder: only these computers (1.6.4 Part 23).** Besides "any computer on this network", sharing can now be
+  limited to chosen computers. Each network keeps its own list; a computer is added from the ones this computer has seen on the
+  network, by its hardware address and a name. The firewall then lets in only those computers, also for being found. Adding a
+  computer, or going back to any computer, needs an administrator each time; taking one off, or limiting to the list, does not.
+  (A phone that changes its hardware address from time to time has to be added again when it does.)
 - **Sharing a folder, step 4: other computers find this one (1.6.4 Part 23).** While folders are shared, the computer now
   shows up by itself: in a Mac's or Linux computer's network list (multicast DNS: `_smb._tcp`) and in Windows' Network (WS-
   Discovery). It answers only on the private network sharing was allowed on, only computers with local addresses, and stops

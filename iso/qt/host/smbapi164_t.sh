@@ -35,7 +35,7 @@ A=$(k Ann id); APW=$(k Ann pw); printf '%s 1001\n%s 1002\n' "$A" "$(k Bob id)" >
 printf 'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\neth0\t00000000\t0128A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n' > $T/route
 printf 'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\ntun0\t00000000\t00000000\t0001\t0\t0\t0\t00000000\t0\t0\t0\n' > $T/route-vpn
 # its gateway (192.168.40.1) and what netplug says of it: the home Wi-Fi "Hearth"
-arp() { printf 'IP address       HW type     Flags       HW address            Mask     Device\n192.168.40.1     0x1         0x2         %s     *        eth0\n' "$1" > $T/arp; }
+arp() { printf 'IP address       HW type     Flags       HW address            Mask     Device\n192.168.40.1     0x1         0x2         %s     *        eth0\n192.168.40.23    0x1         0x2         02:11:22:33:44:55     *        eth0\n192.168.40.24    0x1         0x0         00:00:00:00:00:00     *        eth0\n' "$1" > $T/arp; }
 arp AA:BB:CC:DD:EE:01
 echo '{"ok":true,"connected":true,"if":"eth0","kind":"wifi","key":"wifi:Hearth","name":"Hearth","metered":false}' > $T/netstate
 echo 0123456789abcdef0123456789abcdef > $T/machine-id
@@ -114,5 +114,24 @@ ok "29. the computer's name for the helper (and the finder): Rudolf- and four he
 echo 'Ann-Laptop' > $T/computer-name; t "POST share/unserve" >/dev/null; : > $T/smb.in; G=$(grant share/serve); t "POST share/serve <$T/b1 !$G" >/dev/null
 echo 'bad name!' > $T/computer-name; o=$(t "GET share/served")
 ok "30. a name in Settings' file is used (Ann-Laptop); one that is not a computer name is not (the hash's again)" "$(grep -qx 'host Ann-Laptop' $T/smb.in && echo 1)$(has "$o" "\"computer\":\"$HX\"")" "$(head -3 $T/smb.in) $o"
+# "only these computers" (the owner, 2026-12-20); sharing is on (30) on Hearth
+o=$(t "GET share/allow"); ok "31. share/allow: any computer by default, none listed, the computers seen on this network (a complete ARP entry only)" "$(has "$o" '"mode":"any"')$(has "$o" '"computers":[]')$(has "$o" '"mac":"02:11:22:33:44:55","ip":"192.168.40.23"')$(! has "$o" '00:00:00:00:00:00' | grep -q 1 && echo 1)" "$o"
+: > $T/network.log; o=$(t "POST share/allow/only")
+ok "32. only these computers (fewer computers: no approval): the firewall at once, nobody yet (none)" "$(has "$o" '"mode":"only"')$(grep -qx 'firewall smb on eth0 none' $T/network.log && echo 1)" "$o $(cat $T/network.log)"
+printf '02:11:22:33:44:55\tAnn'"'"'s phone' > $T/a1; o=$(t "POST share/allow/add <$T/a1")
+ok "33. adding a computer (more computers): an administrator's approval each time (403 without)" "$(has "$o" '403')$(has "$o" '"fresh":"share/allow/add"')" "$o"
+: > $T/network.log; G=$(grant share/allow/add); o=$(t "POST share/allow/add <$T/a1 !$G")
+ok "34. ...with it: listed with its name, the firewall lets that address in" "$(has "$o" '"mac":"02:11:22:33:44:55","label":"Ann'"'"'s phone"')$(grep -qx 'firewall smb on eth0 02:11:22:33:44:55' $T/network.log && echo 1)$(grep -q 'computer 02:11:22:33:44:55 allowed on Hearth (allowed by Ann)' /persist/var/log/health.log && echo 1)" "$o $(cat $T/network.log)"
+for b in 'not-a-mac' '01:00:5e:00:00:fb' 'ff:ff:ff:ff:ff:ff' "02:11:22:33:44:66\t$(printf 'x%.0s' $(seq 1 41))" "02:11:22:33:44:66\tbad$(printf '\001')"; do printf "$b" > $T/ab; G=$(grant share/allow/add); o=$(t "POST share/allow/add <$T/ab !$G"); has "$o" '400' | grep -q 1 || BADA="$BADA [$b: $o]"; done
+ok "35. refused (400): not an address, a group address, broadcast, a name over 40 characters, a control character in it" "$([ -z "$BADA" ] && echo 1)" "$BADA"
+printf '02:AA:BB:CC:DD:EE\tDesk PC' > $T/a2; G=$(grant share/allow/add); t "POST share/allow/add <$T/a2 !$G" >/dev/null
+: > $T/network.log; o=$(t "POST share/allow/remove?mac=02:11:22:33:44:55")
+ok "36. remove (fewer: no approval): the list and the firewall at once; an address given in capitals is kept in small letters" "$(has "$o" '"mac":"02:aa:bb:cc:dd:ee"')$(! has "$o" '02:11:22:33:44:55' | grep -q 1 && echo 1)$(grep -qx 'firewall smb on eth0 02:aa:bb:cc:dd:ee' $T/network.log && echo 1)" "$o $(cat $T/network.log)"
+o=$(t "POST share/allow/any"); : > $T/network.log; G=$(grant share/allow/any); o2=$(t "POST share/allow/any !$G")
+ok "37. back to any computer (more): approval each time; with it, the firewall without a list, the list kept for later" "$(has "$o" '403')$(has "$o2" '"mode":"any"')$(has "$o2" '02:aa:bb:cc:dd:ee')$(grep -qx 'firewall smb on eth0' $T/network.log && echo 1)" "$o | $o2 | $(cat $T/network.log)"
+t "POST share/allow/only" >/dev/null; t LOCK >/dev/null; echo lock > $T/stopon; : > $T/network.log; t "POST share/stopon?v=lock" >/dev/null; t LOCK >/dev/null; t UNLOCK >/dev/null
+ok "38. started again (unlock): the list applied with it" "$(grep -qx 'firewall smb on eth0 02:aa:bb:cc:dd:ee' $T/network.log && echo 1)" "$(cat $T/network.log)"
+arp AA:BB:CC:DD:EE:77; o=$(t "GET share/allow")
+ok "39. another network (another gateway): its own setting, any computer, nothing listed" "$(has "$o" '"mode":"any"')$(has "$o" '"computers":[]')" "$o"
 umount /persist 2>/dev/null; rm -rf $T
 echo "$((N-F))/$N passed"; [ $F = 0 ]

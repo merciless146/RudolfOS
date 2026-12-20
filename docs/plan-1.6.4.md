@@ -3360,6 +3360,15 @@ firewall's smb chain also lets in UDP 5353 and 3702 and TCP 5357 from private ad
 Tests: `smbad164_t.sh` (20 checks, the real daemon against another network namespace on a veth pair, its filter on),
 `smbserve164_t.sh` 22 (the helper starts and ends it), `smbapi164_t.sh` 33. Left: item 8's pages (with the computer name field);
 IPv6 for being found (Windows and macOS find over IPv4 too).
+**Step 5 built (2026-12-20, Claude, branch `smballow164`; the owner: "Yes, add it to the available options"):** only these
+computers. Per network (its key), `any` (the default) or only the listed hardware addresses (at most 32, each with a name of 40
+characters at most; `/persist/etc/rudolf-share-allow`). Requests: `GET share/allow` (the mode, the list, and the computers in the
+ARP table on that interface as `seen`), `POST share/allow/only`, `/remove?mac=` (free: fewer computers), `/add` (body
+`MAC<TAB>NAME`) and `/any` (an administrator each time, FR_ALWAYS: more computers). A change while sharing reaches the firewall at
+once; a start or an unlock applies the list. The firewall: `firewall smb on IF MAC,...|none` puts `ether saddr { ... }` on every
+smb rule (445, 5353, 3702, 5357); `none` lets nothing in. Tests: `smbfw164_t.sh` (10, real connections on a veth pair, a malformed
+list refused), `smbapi164_t.sh` 42. Item 8's pages show it: a choice "Any computer on this network / Only these computers", the
+list, and "Add" from the computers seen.
 **Status (2026-12-20): decided; to build in 1.6.4.** Claude builds items 1 to 7 and 9 (the server, rudolfd's requests, the
 confinement, the firewall, accounts and passwords: the security-critical side); item 8's pages (File Explorer's Sharing tab, the
 Settings drop-down, Help) may go to Freebuff after Claude's requests are merged, with Claude's review. The image's growth is

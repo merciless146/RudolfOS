@@ -220,6 +220,9 @@ int main(int argc, char **argv)
 		/* (1.6.4 Part 23: the share server's port 445, on one interface, from the local network only) */
 		if (n == 2 && !strcmp(a[0], "smb") && !strcmp(a[1], "off")) { char *s[] = { "smb", "off", NULL }; return exec_lib("firewall", s); }
 		if (n == 3 && !strcmp(a[0], "smb") && !strcmp(a[1], "on") && *a[2] && strlen(a[2]) <= 15 && chars_ok(a[2], 15, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")) { char *s[] = { "smb", "on", a[2], NULL }; return exec_lib("firewall", s); }
+		/* (1.6.4 Part 23: "only these computers": the hardware addresses allowed, a,b,c, or none; the firewall checks each) */
+		if (n == 4 && !strcmp(a[0], "smb") && !strcmp(a[1], "on") && *a[2] && strlen(a[2]) <= 15 && chars_ok(a[2], 15, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+		    && *a[3] && strlen(a[3]) <= 32 * 18 && chars_ok(a[3], 32 * 18, "0123456789abcdefnoe:,")) { char *s[] = { "smb", "on", a[2], a[3], NULL }; return exec_lib("firewall", s); }
 		return refuse("a firewall action that is not one", n ? a[0] : "");
 	}
 	if (!strcmp(op, "usbscan")) {

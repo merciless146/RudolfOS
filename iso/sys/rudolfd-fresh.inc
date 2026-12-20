@@ -99,6 +99,8 @@ static const fresh_ent FRESH_LIST[] = {
 	{ "share/serve", FQ_ALL, FR_ALWAYS, "Share folders with other computers on the network" },
 	{ "share/password", FQ_ALL, FR_ALWAYS, "Set the password other computers use to open shared folders" },
 	{ "share/network", FQ_V_PRIVATE, FR_ALWAYS, "Mark this network as private, so folders can be shared on it" },
+	{ "share/allow/add", FQ_ALL, FR_ALWAYS, "Let another computer open this computer's shared folders" },
+	{ "share/allow/any", FQ_ALL, FR_ALWAYS, "Let any computer on this network open the shared folders" },
 	/* system extensions (1.6.4 Part 2: they carry the administrator's password, checked here as their own code checks it) */
 	{ "sysext/install", FQ_ALL, FR_ADMIN, "Install a system extension" },
 	{ "sysext/remove", FQ_ALL, FR_ADMIN, "Remove a system extension" },
