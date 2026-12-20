@@ -5,6 +5,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **File Explorer has one sidebar, in the order other file managers keep (all three desktops).** Home, Favourites, This
+  computer, Drives, Phones, Network, Cloud and Trash, always in that order: the Trash is a section of its own at the end
+  (every drive's Trash), a DVD or CD drive is under Drives (it came after Network before), and a section with nothing in it is
+  not shown (no favourites, no phone plugged in). "Everywhere" now also looks on the phones and cameras that are open, the
+  network shares connected and the clouds that are ready, and a result there opens in that place's own folder. File Explorer's
+  file choosers show the same sidebar, phones and clouds included; for a website or a Linux app those places are greyed with the
+  reason, as the drives are, and a file on one of them in a chooser says it cannot be chosen yet. (docs/plan-1.6.4.md Part 20,
+  item 9)
 - **A download is in Downloads at once and stays there (accounts whose files are on the disk; all three desktops).** A file
   Oracle downloaded could be saved in Downloads on the disk and yet missing from File Explorer's Downloads, with Oracle saying
   "There is no file at file:///C:/USERS/.../DOWNLOADS/...": the home's 15-second re-read had read the disk while the download was
