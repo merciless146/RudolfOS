@@ -1,0 +1,62 @@
+name: Line (wireframe) icon style (1.6.4)
+# The new icon style (Settings > Personalize > Text and icons > Icon style > Line (wireframe)):
+# iso/qt/shell2/icline164_t.js checks the page (the choice, the desktop's, Start menu's and taskbar's
+# icons, every IC_G key and EMO2IC value, the existing styles unchanged from main, back to Rudolf,
+# Dynamic icon colours, no page errors); iso/qt/native/same_t.js's icons-line case checks that Native
+# draws the same desktop icons as Chromium (within SAME_LIMIT, 2 %; Chromium is the baseline).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['icline164']
+    paths: ['desktop/a11y25.js', 'desktop/icline64.js', 'desktop/build19.py', 'desktop/settings25.js', 'desktop/styles25.css',
+      'desktop/oneapp59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'iso/systools/mkicline.py',
+      'libs/tabler-icons/LICENSE', 'iso/qt/shell2/icline164_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_rd.py',
+      'iso/sys/rudolf-native.c', 'libs/twemoji/**', '.github/workflows/icline164-check.yml']
+  pull_request:
+    paths: ['desktop/a11y25.js', 'desktop/icline64.js', 'desktop/build19.py', 'desktop/settings25.js', 'desktop/styles25.css',
+      'desktop/oneapp59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'iso/systools/mkicline.py',
+      'libs/tabler-icons/LICENSE', 'iso/qt/shell2/icline164_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_rd.py',
+      'iso/sys/rudolf-native.c', 'libs/twemoji/**', '.github/workflows/icline164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html
+      - name: "icline164_t.js: the Line (wireframe) icon style on the page"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/icline164_t.js
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil python3-numpy gcc xvfb xdotool x11-utils imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+      - name: The page and rudolf-native
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+      - name: "same_t.js icons-line: Native's desktop icons against Chromium's"
+        run: |
+          mkdir -p out
+          NODE_PATH=$PWD/node_modules SAME_SCRIPT=same_t.js SAME_PORT=8774 SAME_DSP=:174 sh iso/qt/native/same_t.sh $PWD/out icons-line $RUNNER_TEMP/rudolf-native > result.txt 2>&1; r=$?
+          cat result.txt
+          grep -qE '^[0-9]+/[0-9]+ passed' result.txt || r=1   # (a test that only said SKIP did not pass)
+          exit $r
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: icline164, retention-days: 7, path: "out\nresult.txt"}

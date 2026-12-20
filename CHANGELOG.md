@@ -52,6 +52,11 @@ Summary: Security hardening: every check run each week and before each beta, a p
   Shut down or Restart is chosen: the dark blue background, Rudolf's logo, the title, what is being done ("Saving your files…",
   then "Closing apps and turning off…") and the moving dots. The chime plays under it, and the screen goes away again only if
   the computer refuses to turn off (a job that must not be cut off). shut164_t.js compares it with Chromium's for both.
+- **A new icon style, Line (wireframe): thin white line icons (Tabler Icons, MIT).** Settings › Personalize › Text and
+  icons › Icon style has a new choice, Line (wireframe): generic thin white outline icons from Tabler Icons' outline set
+  (3.60.0; its MIT licence is in `libs/tabler-icons/LICENSE`), with no tile behind them and the desktop's usual drop
+  shadow, on all three desktops. The existing styles and the Rudolf default are unchanged; Dynamic icon colours colours
+  the lines as it colours Symbols only. Tests: `iso/qt/shell2/icline164_t.js`, `same_t.js` (icons-line).
 - **A first start's background is steel blue (#346395), no longer Windows 95's teal (#008080).** The owner chose it on
   2026-12-20. It applies to every account that never picked a background, on all three desktops (the native desktop draws the
   same default). A chosen colour, gradient or picture stays as it was, and Teal is still one of the choices.
