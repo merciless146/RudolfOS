@@ -472,8 +472,13 @@ if(ONEAPP)addEventListener('rudolf-shell',()=>{if(OA_SHT)shellSend({rudolfShell:
 const oaHex=h=>h&&/^([0-9a-f]{2})+$/i.test(h)?Uint8Array.from(h.match(/../g),x=>parseInt(x,16)):null;
 if(ONEAPP){
  document.documentElement.classList.add('oneapp');
+ /* (1.6.4 Part 21, item 7, step 4: html.oneapp:not(.oawk) .ctx) Oracle's window on the native desktop (Rudolf's Chromium, not WebKit): its
+    right-click menus a layer of their own, as Chromium mode's are (there the menu overlaps the desktop's other layers); drawn into the
+    page's own layer instead, their text took subpixel (LCD) smoothing where Chromium mode's is grey, on fonts that ask for it (GitHub's
+    runner: same_oracle's linkmenu 6.37 %) */
  {const st=document.createElement('style');st.textContent=`html.oneapp #bar,html.oneapp #menu,html.oneapp #desk>.ic,html.oneapp .wdg,html.oneapp #widgets{display:none!important}
 html.oneapp,html.oneapp body{background:#e5e7eb!important}
+html.oneapp:not(.oawk) .ctx{will-change:opacity}
 html.oneapp .win.oamain{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;border-radius:0!important;border:0!important;box-shadow:none!important;display:flex!important;animation:none!important;transform:none!important;transition:none!important}
 html.oneapp .win.oamain>.tb{display:none!important}html.oneapp .win.oamain>.body{border-radius:0!important}
 #oaclosed{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#e5e7eb;color:#111827;font:16px system-ui,sans-serif}

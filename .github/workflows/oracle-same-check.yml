@@ -57,19 +57,3 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: 'oracle-same-${{ matrix.chrome }}', retention-days: 7, path: out}
-      - if: always()
-        name: TEMPORARY (Part 21 item 7 step 4) the linkmenu pictures, into the log
-        run: |
-          fc-match sans-serif; fc-match system-ui; fc-match monospace
-          echo "HOME=$HOME XDG_CONFIG_HOME=$XDG_CONFIG_HOME XDG_DATA_HOME=$XDG_DATA_HOME LANG=$LANG LC_ALL=$LC_ALL GDK_SCALE=$GDK_SCALE XDG_CURRENT_DESKTOP=$XDG_CURRENT_DESKTOP"
-          ls -la ~/.config ~/.config/fontconfig ~/.config/gtk-3.0 2>&1 | head -30; ls /etc/fonts/conf.d | tr '\n' ' '; echo
-          fc-match -v 'DejaVu Sans' | grep -E 'hint|antialias|rgba|lcdfilter|autohint|embolden'; locale -a | head
-          cd out && python3 -c "
-          import io,base64,json;from PIL import Image
-          for e in ('std','nat'):
-            r=json.load(open(e+'-linkmenu.json'))['ctx'];I=Image.open(e+'-linkmenu.png').convert('RGB').crop((r[0]-4,r[1]-4,r[0]+r[2]+4,r[1]+r[3]+4))
-            b=io.BytesIO();I.save(b,'PNG');print('=== '+e+'-ctx',r);print(base64.b64encode(b.getvalue()).decode())
-          import glob
-          for f in sorted(glob.glob('cmp-linkmenu-ctx.diff.png')):
-            b=io.BytesIO();Image.open(f).convert('RGB').save(b,'PNG');print('=== '+f);print(base64.b64encode(b.getvalue()).decode())
-          " || true
