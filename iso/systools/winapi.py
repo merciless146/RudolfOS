@@ -217,16 +217,6 @@ def is_request(p, exact=None, pre=None):
 # the requests no window of the desktop asks for, each with who does (the audit fails on one that is in neither, so a request
 # a window asks for in a way the readers above cannot see is found here, before "on" refuses it)
 ASKED_BY_NONE = {
-    'share/*': "1.6.4 Part 23, step 2: the prefix of sharing's requests (share/served, serve, unserve, password, stopon); item 8's pages ask for them next",
-    'share/allow/': "1.6.4 Part 23: only these computers' changes (only, any, add, remove; the owner, 2026-12-20): Settings' sharing page (item 8) asks for them next",
-    'share/computer': "1.6.4 Part 23: the computer's name on the network; Settings' sharing page (item 8) asks for it next",
-    'share/allow': "1.6.4 Part 23: only these computers (the owner, 2026-12-20); Settings' sharing page (item 8) asks for it next",
-    'share/network': "1.6.4 Part 23: the network's private or public mark; Settings' network page and the Sharing tab (item 8) ask for it next",
-    'share/served': "1.6.4 Part 23, step 2: sharing a folder; File Explorer's Sharing tab and Settings' drop-down (item 8, the next step) ask for it",
-    'share/serve': "1.6.4 Part 23, step 2: sharing a folder; File Explorer's Sharing tab and Settings' drop-down (item 8, the next step) ask for it",
-    'share/unserve': "1.6.4 Part 23, step 2: sharing a folder; File Explorer's Sharing tab and Settings' drop-down (item 8, the next step) ask for it",
-    'share/password': "1.6.4 Part 23, step 2: sharing a folder; File Explorer's Sharing tab and Settings' drop-down (item 8, the next step) ask for it",
-    'share/stopon': "1.6.4 Part 23, step 2: sharing a folder; File Explorer's Sharing tab and Settings' drop-down (item 8, the next step) ask for it",
     'fs/places': "1.6.4 Part 20, item 2: This computer's places for the account signed in; File Explorer's sidebar (Freebuff's page, item 9) asks for it next",
     'fs/open': "1.6.4 Part 20, item 2: another account's folder opened for one window (home/admit's one-time answer turned into that window's permission); File Explorer's page (Freebuff's) asks for it next",
     'fs/release': "1.6.4 Part 20, item 2: that window's permission ended when it closes (grant=); File Explorer's page (Freebuff's) asks for it next",
@@ -249,6 +239,7 @@ ASKED_BY_NONE = {
 # the places in the page whose path is a variable (or made in a way the reader above cannot follow), each reviewed: where the
 # path comes from, and that every value it can take is in WINAPI_PAGE (the audit fails on a new one, and on one that is gone)
 PAGE_VAR_SITES = {
+    ('share164.js', "fetch('/api/'+path"): "share164.js's shReq164: share/* only (served, serve, unserve, password, stopon, network, computer, allow...; 1.6.4 Part 23, item 8)",
     ('home56.js', "rd(base+(split?'&part=first':''"): "home/tree (the account's own folder, its first part: 1.6.4, the owner's Vivobook, 6 s a window)",
     ('home56.js', "rd(r.base+'&part=rest'"): "home/tree (the rest of the account's own folder, after the page shows)",
     ('wpdocx64.js', "rd(wprKid(mp"): "the .ODT reader's own local rd (the master page's header and footer text, 1.6.4 Part 24), not the page's rd: no request",

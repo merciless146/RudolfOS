@@ -50,6 +50,7 @@ on:
       'desktop/cloud64.js', 'iso/sys/rudolfd-cloud.inc', 'iso/qt/shell2/cloud164_steps.js', 'iso/qt/shell2/cloud164_t.js', 'iso/qt/webkit/cloud164_ci.py', 'iso/qt/native/cloud164_t.js', 'iso/qt/host/fixtures/cloud_rd.py',
       'desktop/xpick63.js', 'desktop/shares62.js', 'iso/qt/shell2/side164_steps.js', 'iso/qt/shell2/side164_t.js', 'iso/qt/webkit/side164_ci.py', 'iso/qt/native/side164_t.js', 'iso/qt/host/fixtures/side_rd.py',
       'desktop/styles25.css', 'iso/qt/shell2/share164_t.js', 'iso/qt/native/share164_t.js', 'iso/qt/host/fixtures/share_rd.py',
+      'desktop/share164.js', 'desktop/styles25.css', 'iso/sys/apps/settings_net.c', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/sharepages164_steps.js', 'iso/qt/shell2/sharepages164_t.js', 'iso/qt/webkit/sharepages164_ci.py', 'iso/qt/native/sharepages164_t.js', 'iso/qt/host/fixtures/smbui_rd.py', 'iso/qt/native/same_rd.py',
       'desktop/wp25.js', 'desktop/a11y25.js', 'desktop/apps25a.js', 'desktop/linux26.js', 'iso/qt/shell2/hpcopy164_t.js', 'iso/qt/shell2/hpdocs164_t.js', 'iso/qt/native/hpcopy164_t.js']
 permissions: {contents: read}
 concurrency:
@@ -127,6 +128,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: side164-page, retention-days: 7, path: side-pics, if-no-files-found: ignore}
+      - name: Sharing a folder's pages, Trusted Types enforced (1.6.4 Part 23, item 8)
+        if: always()
+        run: node iso/qt/shell2/sharepages164_t.js "" $PWD/sharepages-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: sharepages164-page, retention-days: 7, path: sharepages-pics, if-no-files-found: ignore}
       - name: A network share's sign-in box and a folder dragged from it (1.6.4 Part 20, item 11)
         if: always()
         run: node iso/qt/shell2/share164_t.js
@@ -206,6 +213,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: side164-lite, retention-days: 7, path: side-lite, if-no-files-found: ignore}
+      - name: Sharing a folder's pages on the Lite desktop, the steps Chromium takes (1.6.4 Part 23, item 8)
+        if: always()
+        run: |
+          Xvfb :91 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p sharepages-lite && cd sharepages-lite && DISPLAY=:91 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/sharepages164_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: sharepages164-lite, retention-days: 7, path: sharepages-lite, if-no-files-found: ignore}
   native-perms:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -302,6 +317,22 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: cloud164-native, retention-days: 7, path: out}
+  native-sharepages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null   # (the OS's emoji font, as same_t.sh needs: both engines draw the same icons)
+      - name: Sharing a folder's pages on the native desktop, the tray note and Settings › Network › Sharing (1.6.4 Part 23, item 8)
+        run: mkdir -p out/sharepages && NODE_PATH=$PWD/node_modules SAME_SCRIPT=sharepages164_t.js SAME_PORT=8790 SAME_DSP=:91 sh iso/qt/native/same_t.sh $PWD/out/sharepages
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: sharepages164-native, retention-days: 7, path: out}
   native-side:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

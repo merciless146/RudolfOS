@@ -37,11 +37,14 @@ function permWho(w,group){const n=w[group?'group':'user'],a=permAcct(w.account);
 /* W's contents become the tab General, beside Permissions. o: {path, why, dir, name, grant} */
 function permTabs(W,o){const gen=document.createElement('div'),pane=document.createElement('div'),tabs=document.createElement('div');
  gen.append(...W.body.childNodes);gen.className='appane';pane.className='appane pmpane';tabs.className='aptabs';tabs.setAttribute('role','tablist');
- W.body.style.cssText='';W.body.classList.add('apw');W.body.append(tabs,gen,pane);let read=false;
- const show=n=>{[[0,gen],[1,pane]].forEach(([i,p])=>{const on=i==n,b=tabs.children[i];p.style.display=on?'':'none';b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1});
-  if(n&&!read){read=true;permPane(W,pane,o)}};
- ['General','Permissions'].forEach((t,i)=>{const b=document.createElement('button'),p=i?pane:gen;b.textContent=t;b.setAttribute('role','tab');p.setAttribute('role','tabpanel');p.setAttribute('aria-label',t);b.onclick=()=>show(i);
-  b.onkeydown=e=>{if(e.key=='ArrowLeft'||e.key=='ArrowRight'){e.preventDefault();show(1-i);tabs.children[1-i].focus()}};tabs.appendChild(b)});
+ /* 1.6.4 Part 23 item 8: a folder inside the account's own home also gets Sharing (desktop/share164.js) */
+ const sh=(typeof share164Eligible=='function'&&share164Eligible(o.fpath))?document.createElement('div'):null;if(sh)sh.className='appane pmpane';
+ const PS=sh?[gen,pane,sh]:[gen,pane],TS=sh?['General','Permissions','Sharing']:['General','Permissions'];
+ W.body.style.cssText='';W.body.classList.add('apw');W.body.append(tabs,...PS);let read=false,readSh=false;
+ const show=n=>{PS.forEach((p,i)=>{const on=i==n,b=tabs.children[i];p.style.display=on?'':'none';b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1});
+  if(n==1&&!read){read=true;permPane(W,pane,o)}if(n==2&&!readSh&&sh){readSh=true;share164Pane(W,sh,o)}};
+ TS.forEach((t,i)=>{const b=document.createElement('button'),p=PS[i];b.textContent=t;b.setAttribute('role','tab');p.setAttribute('role','tabpanel');p.setAttribute('aria-label',t);b.onclick=()=>show(i);
+  b.onkeydown=e=>{if(e.key=='ArrowLeft'||e.key=='ArrowRight'){e.preventDefault();const j=(i+(e.key=='ArrowRight'?1:TS.length-1))%TS.length;show(j);tabs.children[j].focus()}};tabs.appendChild(b)});
  show(0)}
 async function permPane(W,pane,o){const live=()=>W.el.isConnected;let j=null,busy=false;
  const foot=(...b)=>{const f=document.createElement('div');f.className='pmbtns';b.forEach(([t,c,fn])=>{const x=document.createElement('button');x.textContent=t;x.className=c;x.onclick=fn;f.appendChild(x)});return f};

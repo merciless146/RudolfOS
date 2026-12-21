@@ -203,6 +203,12 @@ html.dark .pt,html.dark .pp{background:var(--bg2);border-color:var(--bd)}
 .win .apw .aptabs button{background:none!important;box-shadow:none!important;border:none!important;border-bottom:2px solid transparent;border-radius:0;padding:6px 12px;color:inherit;font:inherit;cursor:pointer}
 .win .apw .aptabs button{border-bottom:2px solid transparent!important;opacity:.8}.win .apw .aptabs button.on{border-bottom-color:var(--ac,#2563eb)!important;font-weight:600;opacity:1}
 .appane{flex:1;overflow:auto;padding:12px 14px;min-height:0}
+/* 1.6.4 Part 23 item 8: sharing a folder */
+.shmk{display:inline-block;font-size:10px;line-height:1.1;margin-left:3px;padding:0 3px;border-radius:4px;background:#2563eb;color:#fff;vertical-align:middle;font-weight:700}
+.shpane{max-width:620px}.shpane .r2{grid-template-columns:130px minmax(0,1fr)}.shpane .shstat{margin:0 0 8px;font-weight:600}.shpane .shfields{border:1px solid var(--bd);border-radius:8px;padding:10px;margin-top:6px}.shpane .shfields>label.ck{display:flex;gap:6px;align-items:center;margin:6px 0}
+.shpwrow,.shcrow{display:flex;gap:4px;align-items:center}.shpwrow input,.shcrow input{flex:1;min-width:0;box-sizing:border-box}.shwarn{color:#b45309;font-size:12px;margin:4px 0}.shwarn:empty{display:none}.shmsg,.shsetmsg{font-size:12px;margin:6px 0}.shmsg.bad,.shsetmsg.bad{color:#b91c1c}
+.shpause{color:#b45309;font-weight:600;margin:4px 0}.shfl{margin:6px 0}.shfi{border-top:1px solid var(--bd);padding:5px 0}.shunc{font-family:ui-monospace,Consolas,monospace;font-size:12px}.shstopt{display:block;margin-top:6px}
+.shlist{margin:0}.shcrow span{flex:1}.shaddcol{display:flex;flex-direction:column;gap:6px;min-width:0}.shaddrow{gap:8px;justify-content:flex-start;margin-top:0}.shaddrow input{min-width:70px;flex:1}.shnets{display:flex;gap:8px;align-items:center;min-width:0}.shnets .rmrow{gap:4px;margin-top:0}.shsetmsg:empty{display:none}
 .aphead{display:flex;gap:12px;align-items:center}.apsub{color:var(--mut)}
 .apic{display:flex;align-items:center;justify-content:center;line-height:1;flex:none}
 .apsep{border:none;border-top:1px solid var(--bd,#d1d5db);margin:10px 0}
