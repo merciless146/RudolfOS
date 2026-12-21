@@ -16,7 +16,9 @@ if [ ! -x "$CHROME" ] || ! command -v Xvfb >/dev/null; then echo "SKIP 2-3: no C
 W=$(mktemp -d); DSP=${CH164_DSP:-:96}; trap 'kill $XP 2>/dev/null; rm -rf "$W"' EXIT
 cp -a "$REPO/iso/shell" "$W/app"; python3 "$REPO/iso/systools/mkiwa.py" key "$W/k" >/dev/null && python3 "$REPO/iso/systools/mkiwa.py" build "$W/app" "$W/s.swbn" "$W/k" >/dev/null || { echo "FAIL the shell's bundle"; exit 1; }
 Xvfb $DSP -screen 0 1024x768x24 -nolisten tcp >/dev/null 2>&1 & XP=$!; timeout 2 tail -f /dev/null
-NS=; [ "$(id -u)" = 0 ] && NS=--no-sandbox
+# (always without its sandbox, as Playwright starts every Chromium: on Ubuntu 23.10 and later (GitHub's runner) an unprivileged
+#  Chromium has none -- "No usable sandbox!" -- and stops; this one only installs a local bundle on about:blank)
+NS=--no-sandbox
 # (a Chromium started cold, the first of the two on GitHub's runner, took longer than a fixed 25 s to install the shell, so the
 #  control below saw no launcher; each run now waits until a launcher appears under WHERE, up to 90 s, then is stopped for good)
 run() { WHERE=$1; NM=$2; shift 2; DISPLAY=$DSP timeout -k 5 100 "$@" $NS --user-data-dir=$W/prof-$NM --no-first-run --enable-features=IsolatedWebApps,IsolatedWebAppDevMode --install-isolated-web-app-from-file=$W/s.swbn about:blank >$W/chrome-$NM.log 2>&1 & RP=$!
