@@ -57,6 +57,11 @@ jobs:
           cat result.txt
           grep -qE '^[0-9]+/[0-9]+ passed' result.txt || r=1   # (a test that only said SKIP did not pass)
           exit $r
+      - if: always()   # TEMPORARY (cifix164 diagnosis): fontconfig's defaults, and the comparison again with GTK told subpixel
+        run: |
+          fc-match -v sans | grep -E "rgba|antialias|hintstyle|lcdfilter|hinting" || true
+          mkdir -p ${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0 && printf '[Settings]\ngtk-xft-antialias=1\ngtk-xft-rgba=rgb\ngtk-xft-hinting=1\ngtk-xft-hintstyle=hintslight\n' > ${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/settings.ini
+          mkdir -p out2 && NODE_PATH=$PWD/node_modules SAME_SCRIPT=same_t.js SAME_PORT=8775 SAME_DSP=:175 sh iso/qt/native/same_t.sh $PWD/out2 icons-line $RUNNER_TEMP/rudolf-native 2>&1 | tail -3 || true
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: icline164, retention-days: 7, path: "out\nresult.txt"}
