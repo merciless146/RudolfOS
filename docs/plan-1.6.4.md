@@ -1549,6 +1549,13 @@ only writes down what "on" would refuse. The rule here is the kernel's: **no fea
    code in a child that becomes the account's user to open a file: `ld_privfds_close` since the first part).
    `launchd164_t.sh` 52 checks (9: each helper, and rudolfd's own api_pkg for a test account, Seccomp 0 while rudolfd's is
    2). Next: step 6 (a beta with the launcher; its confinement log read over the link in a conversation with the owner).
+   **Status (track L, 2026-12-21): steps 1 to 5 in main** (#1366, #1382, #1383, #1396). Confinement stays `log`. **`on` waits
+   for the owner:** the next beta built from main with the launcher, a game through Proton and Steam on the Vivobook, and its
+   confinement log read over the development link in a conversation with the owner (step 6, Part 11 item 3's way); only a
+   clean log opens `on`, and track G (item 3) switches it, betas first. No scheduled task switches it. Still open for that
+   read: the Terminal (rudolf-debian) and Wine's programs are started by rudolfd as root and drop to the user themselves, so
+   they are still under rudolfd's filters (the launcher refuses root); if their lines show in the log, they are the next
+   place to move. Track L's scheduled task is finished and can be turned off.
    **Who:** Claude (confinement, rudolfd's requests). **Owner's checklist:** Steam, a Proton game, a Linux app, the Terminal,
    an emulator: each starts and closes as before; Task Manager lists them; signing out ends them.
 - **Who:** Claude (rudolfd's requests and confinement). **Owner's checklist:** a week on a log-mode beta on the Vivobook and the
