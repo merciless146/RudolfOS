@@ -3487,6 +3487,45 @@ same gap (a theme changed and another app opened at once; a setting changed just
   stays. Change the wallpaper in Personalize and open Oracle at once: the new wallpaper stays after a restart. "Add files" in ChatGPT
   still opens the chooser. Add an account as an administrator and open a window at once: the account is listed within a few seconds.
 
+### Part 26. The NES in Emu (the owner, 2026-12-21)
+The owner, 2026-12-21, after a ZIP of an NES game was refused with "no Game Boy, SNES, DS, N64, Dreamcast, Genesis or PlayStation
+game inside": "Add NES support". Emu plays seven systems; the NES is not one of them, so `games-import.sh` finds no file it knows in
+the ZIP (a `.nes` is skipped) and says so in words that do not tell why. AGENTS.md's content rules hold throughout: no game, BIOS
+or key in the repository, the Library or a test; no help finding games; the tests use made-up programs, as `emulr61_t.js` does.
+
+**Items:**
+1. **The core.** An NES libretro core built to WebAssembly by `iso/systools/mkemu.sh`, run by Emu's existing libretro frontend
+   (`iso/sys/emu/lr_api.c`) as the Genesis's ClownMDEmu is: **FCEUmm** (`github.com/libretro/libretro-fceumm`, GPL-2.0+, plain C,
+   builds as one unit as ClownMDEmu does, the common mappers and battery saves), at a pinned commit written in `mkemu.sh`'s
+   header with the others. Its alternatives, for the PR to note if FCEUmm will not build: Nestopia UE (GPL-2.0+, C++, more exact,
+   larger) and QuickNES (LGPL-2.1+, fastest, fewer mappers). Published in the Library's `rudolf-emu` package with the other cores,
+   its source in `emu-src.tar.xz` (GPL), its size measured in the PR.
+2. **Emu.** `EMU_SYS.nes` (`name:'NES'`, `dir:'NES'`, `re:/\.nes$/i`, the core, the pixel format the core asks for, through
+   `lr_api.c` as now); a **NES** tab in the library between Game Boy / GBA and Super Nintendo; the game's name from its file name
+   (an iNES file has no title); its buttons in `EMU_LAY` (the d-pad, A, B, Start, Select; keys X and Z for A and B, as the SNES's;
+   the gamepad's Nintendo positions; the on-screen pad; the Controls window), and the RetroPad bits for them. Battery memory
+   (the core's save RAM) goes to `NES/Saves`, save states to `NES/States`, as the Genesis's.
+3. **Adding games.** `games-import.sh`: `.nes` files to `NES/` (alone and in a ZIP), `NES/Saves` and `NES/States` made with the
+   others; the folder lists wherever Emu's systems are named (`emu26.js` and the library's folder code: the PR lists each). A
+   Famicom Disk System file (`.fds`) is skipped with its own reason ("a Famicom Disk System game: Emu does not play these"), as it
+   needs a BIOS Rudolf OS does not supply.
+4. **The message when nothing is added.** A ZIP with no game Emu plays says what it found, when that is a known console's file:
+   "an NES game (.nes)" before this part, then for the others Emu still does not play (`.sms`, `.gg`, `.pce`, `.a26`, `.lnx`,
+   `.ws`, `.ngp`: "a Master System game: Emu does not play these"). Names and extensions only; nothing is read from the game.
+5. **Tests** (`emu-check.yml`):
+   - `emulr61_t.js`, a NES case: a made-up iNES program (a few dozen bytes of 6502: the PPU's palette set red, rendering on, a
+     tone on the APU's pulse channel, the colour changed while A is held) plays from the library: the screen red, sound
+     produced, A changes the colour by the keyboard, the gamepad and the on-screen pad; its battery memory written to
+     `NES/Saves` and read back at the next start (the header's battery flag on); a save state written and loaded.
+   - `gamesimport_t.sh`: a `.nes` added alone and from a ZIP, an `.fds` skipped with its reason, a ZIP of a `.sms` skipped as
+     "a Master System game".
+   - The core's build in `mkemu.sh` is checked by the workflow that builds the cores.
+- **Who:** Freebuff (the core's build, Emu's system, the tests: long, well-defined building with the Genesis as its model).
+  Claude reviews `games-import.sh` (it runs as the account's user, or root for the shared library) and anything of rudolfd's.
+- **Owner's checklist:** an NES game of the owner's own, added from a USB stick or Downloads, on the Vivobook or the Dell, on
+  Native and Chromium mode: it plays with sound; the keyboard, a gamepad and the on-screen pad; a battery save kept after closing
+  it; a save state; a ZIP of it added too.
+
 ## The order
 **What is left of 1.6.4 (the owner's decisions of 2026-12-20; everything else in this plan is built).** In order, security first:
 1. **Part 23, sharing a folder (Samba)**: Claude, items 1 to 7 and 9; then item 8's pages (Freebuff, Claude reviewing).
@@ -3587,6 +3626,9 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
    `main`, then items 1 to 6 together in one PR. **Built** (branch `lsmarks164`: `lsrace164_t.js` checks 1, 2 and 4 failed on `main`,
    6/6 with the marks; `fresh164acct_t.js` check 11, `lsyncget163_t.sh` checks 5 and 6).
 
+21. **Part 26** -- the NES in Emu (the owner, 2026-12-21; Freebuff, Claude reviewing): the core (item 1) first, then items 2 to 4
+   with the tests (item 5) in one PR.
+
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both
    stages): Part 1, item 5 (the admin override of what Trusted Types refuses); turning on GitHub's private vulnerability
@@ -3624,6 +3666,7 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 15. **Parts 23 and 24** -- the owner's decisions first (serving a folder over SMB: whether, which server, the questions in Part 23;
     reading Word and OpenDocument files: which of Part 24's options); nothing of either is built before them.
 16. **Part 25** -- its checklist on the Vivobook (Native), once it is in a beta.
+17. **Part 26** -- the NES checklist with a game of the owner's own, once a beta and the Library's package have the core.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
