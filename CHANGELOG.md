@@ -5,6 +5,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Sharing folders on the network (Part 23, item 8).** File Explorer's Properties has a Sharing tab for a folder inside the account's home (not the home itself, hidden folders or drives): a share name, "Other computers can change files" and a guest sharing switch (read-only, with a plain warning), a separate sign-in name and password (8-127 characters, never stored or logged), and "Start sharing" with an administrator's approval each time; sharing never starts by itself at sign-in. Shared folders carry a small mark; the tray shows "Sharing N folder(s) on the network", the computer name, each \\ADDR\NAME, Stop and "Paused while the screen is locked". Settings › Network › Sharing has when sharing stops, the network's Private/Public/Forget, the computer name and who may connect. Help has "Sharing a folder". Web, Lite and Native have the same pages; tests `sharepages164_t.js` and `sharepages164_ci.py`.
 - **Linux apps, emulators, Steam's games and packages start outside rudolfd's filters (Part 11, item 5, second step,
   second part).** For a signed-in account, App Store's and the Start menu's Linux apps, the full-screen apps and Emu's
   emulators (with the emulator's set-up first), a package's program (rpk run and the page's pkg/exec), the game library's

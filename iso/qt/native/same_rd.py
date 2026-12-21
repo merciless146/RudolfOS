@@ -21,6 +21,7 @@ from phone_rd import Phones
 from btfiles_rd import BtFiles
 from cloud_rd import Clouds
 from share_rd import Share, SP as SHARE_SP
+from smbui_rd import SharePages
 from side_rd import Places
 PHONES = Phones()   # (1.6.4 Part 20, item 6, DIR/phone: phones and cameras by USB, answered as rudolfd-phone.inc does)
 SIDE = Places()   # (1.6.4 Part 20, item 9, DIR/side: every place File Explorer's sidebar shows at once: fixtures/side_rd.py)
@@ -28,6 +29,7 @@ CLOUDS = Clouds()   # (1.6.4 Part 20, item 8, DIR/cloud: the account's clouds, a
 TRASH = Trash()   # (1.6.4 Part 20, item 5, DIR/trash: the Trash of the home and of every drive, answered as rudolfd-trash.inc does)
 BTFILES = BtFiles(os.path.join(D, 'dh'))   # (1.6.4 Part 20, item 7, DIR/btfiles: files by Bluetooth, answered as rudolfd-btfiles.inc does)
 SHARE = Share(os.path.join(D, 'share-real'))   # (1.6.4 Part 20, item 11, DIR/share: a network share over a real folder, as rudolfd-shares.inc and fs/ answer)
+SMBUI = SharePages()   # (1.6.4 Part 23, item 8, DIR/smbui: sharing a folder's pages, answered as rudolfd-smb.inc does)
 FSWATCH = FsWatch(os.path.join(D, 'dh'))   # (1.6.4 Part 20, item 4, DIR/fswatch: live updates, answered as rudolfd-fswatch.inc does)
 FPT = {}   # (fp/verify's one-time answers given, DIR/fpok)
 FRESH = {}   # (1.6.4 Part 12: the one-time permissions given: grant -> the request it is for)
@@ -177,6 +179,16 @@ class H(http.server.BaseHTTPRequestHandler):
                 except Exception: pass
                 return
             return self.j(o, c)
+        if rd('smbui') is not None and (w.startswith('share/') or w == 'test/sharepages'):   # (1.6.4 Part 23 item 8, DIR/smbui: fixtures/smbui_rd.py; fresh grants by name as rudolfd-fresh.inc does)
+            if w != 'test/sharepages' and m != 'GET':
+                need = None
+                if w in ('share/serve', 'share/password', 'share/allow/add', 'share/allow/any', 'share/computer'): need = w
+                elif w == 'share/network' and re.search(r'(?:^|&)v=private(?:&|$)', q): need = 'share/network'
+                if need:
+                    g = self.headers.get('X-Rudolf-Fresh'); was = FRESH.pop(g, None) if g else None
+                    if was != need: return self.j({'ok': False, 'error': 'An administrator must allow this first.', 'fresh': need, 'why': 'Allow sharing a folder on the network'}, 403)
+            c, o = SMBUI.test(m, b) if w == 'test/sharepages' else SMBUI.handle(m, w, q, b)
+            if c is not None: return self.j(o, c)
         if rd('side') is not None:   # (1.6.4 Part 20, item 9, DIR/side: fixtures/side_rd.py; test/side's "event": a line of rudolfd's events, DIR/event)
             if w == 'test/side' and m == 'POST' and json.loads(b or b'{}').get('event'):
                 with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])

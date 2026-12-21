@@ -1041,6 +1041,116 @@ static void noinet_part(void)
 	const char *L[1] = { NPCK ? "Checking…" : "Check again" }; GCallback C[1] = { G_CALLBACK(on_npck) }; gtk_widget_set_sensitive(p_buttons(L, 1, C, NULL), !NPCK);
 }
 
+
+/* ================================================================== Sharing (share164.js shareSec164; 1.6.4 Part 23, item 8)
+   The page's Settings › Network › Sharing: stopon, the network's mark, the computer's name, who may connect, the list and Add from
+   the computers seen. Each row and action is the page's; an administrator's one-time permission is asked where the page's shReq164
+   asks for one (share/network?v=private, share/computer, share/allow/any, share/allow/add). */
+typedef struct { char mac[40], label[90]; } SComp;
+typedef struct { char mac[40], label[120]; } SSeen;
+static SComp SHR_COMP[32]; static SSeen SHR_SEEN[32]; static int SHR_NCOMP, SHR_NSEEN, SHR_ALLOW_OK;
+static char SHR_MODE[8] = "any", SHR_MSG[300], SHR_ADD_MAC[40];
+static int SHR_MSG_BAD;
+static GtkWidget *SHR_ENTRY, *SHR_ADD_NAME;
+static void shr_say(const char *t, int bad) { snprintf(SHR_MSG, sizeof SHR_MSG, "%s", t ? t : ""); SHR_MSG_BAD = bad; }
+static int shr_host_ok(const char *s) { size_t n = strlen(s); if (n < 1 || n > 15) return 0; if (s[0] == '-' || s[n - 1] == '-') return 0;
+	for (size_t i = 0; i < n; i++) if (!g_ascii_isalnum(s[i]) && s[i] != '-') return 0; return 1; }
+static int shr_label_ok(const char *s) { size_t n = strlen(s); if (n > 40) return 0; for (size_t i = 0; i < n; i++) { unsigned char c = (unsigned char)s[i]; if (c < 0x20 || c == 0x7f) return 0; } return 1; }
+typedef struct { char path[80]; char *body, *okmsg; } SAct;
+static void sact_free(SAct *a) { if (!a) return; g_free(a->body); g_free(a->okmsg); g_free(a); }
+static void sact_done(int ok, void *d)
+{
+	SAct *a = d; char m[240] = ""; int c = ok ? post(a->path, a->body, m, sizeof m) : 0;
+	if (c == 200) { shr_say(a->okmsg && a->okmsg[0] ? a->okmsg : m, 0); set_notify("Sharing", a->okmsg && a->okmsg[0] ? a->okmsg : m, 0); }
+	else if (ok) { shr_say(m[0] ? m : "The change could not be saved.", 1); set_notify("Sharing", m[0] ? m : "The change could not be saved.", 1); }
+	sact_free(a); redraw();
+}
+static void sact_go(const char *path, const char *body, const char *okmsg, const char *fresh)
+{
+	SAct *a = g_new0(SAct, 1); snprintf(a->path, sizeof a->path, "%s", path); a->body = g_strdup(body); a->okmsg = g_strdup(okmsg);
+	if (fresh) { set_note("elevate share %s", fresh); rui_elevate_for(SW, "Allow sharing a folder on the network", fresh, sact_done, a); }
+	else sact_done(1, a);
+}
+static void on_shstopon(const char *v, void *d) { (void)d; if (!v) return; int lock = !strcmp(v, "lock"); shr_say("", 0);
+	char p[64]; snprintf(p, sizeof p, "/api/share/stopon?v=%s", lock ? "lock" : "signout");
+	sact_go(p, NULL, lock ? "Sharing stops when the screen locks." : "Sharing stops when you sign out.", NULL); }
+static void on_shpriv(GtkButton *b, gpointer d) { (void)b; (void)d; shr_say("", 0); sact_go("/api/share/network?v=private", NULL, "This network is marked private.", "share/network"); }
+static void on_shpub(GtkButton *b, gpointer d) { (void)b; (void)d; shr_say("", 0); sact_go("/api/share/network?v=public", NULL, "This network is marked public. Sharing on it stops.", NULL); }
+static void on_shforget(GtkButton *b, gpointer d) { (void)b; (void)d; shr_say("", 0); sact_go("/api/share/network?v=forget", NULL, "The network’s mark was forgotten: you will be asked about it when you share.", NULL); }
+static void on_shcdef(GtkButton *b, gpointer d) { (void)b; (void)d; shr_say("", 0); sact_go("/api/share/computer", "", "Using the default computer name.", "share/computer"); }
+static void on_shcsave(GtkButton *b, gpointer d) { (void)b; (void)d; const char *v = SHR_ENTRY ? gtk_entry_get_text(GTK_ENTRY(SHR_ENTRY)) : ""; char *t = g_strdup(v ? v : ""); g_strstrip(t); shr_say("", 0);
+	if (!t[0]) { g_free(t); sact_go("/api/share/computer", "", "Using the default computer name.", "share/computer"); return; }
+	if (!shr_host_ok(t)) { g_free(t); shr_say("A computer name is 1 to 15 letters, digits and inner hyphens, not starting or ending with a hyphen.", 1); redraw(); return; }
+	sact_go("/api/share/computer", t, "Computer name saved.", "share/computer"); g_free(t); }
+static void on_shmode(const char *v, void *d) { (void)d; int only = v && !strcmp(v, "only"); shr_say("", 0);
+	if (only) sact_go("/api/share/allow/only", NULL, "Only the computers in the list may connect.", NULL);
+	else sact_go("/api/share/allow/any", NULL, "Any computer on this network may connect.", "share/allow/any"); }
+static void on_shremove(GtkButton *b, gpointer d) { (void)b; (void)d; const char *mac = g_object_get_data(G_OBJECT(b), "mac"); if (!mac) return; char p[120]; snprintf(p, sizeof p, "/api/share/allow/remove?mac=%s", mac); shr_say("", 0); sact_go(p, NULL, "The computer was removed.", NULL); }
+static void on_shaddsel(const char *v, void *d) { (void)d; snprintf(SHR_ADD_MAC, sizeof SHR_ADD_MAC, "%s", v ? v : ""); }
+static void on_shadd(GtkButton *b, gpointer d) { (void)b; (void)d; const char *nm = SHR_ADD_NAME ? gtk_entry_get_text(GTK_ENTRY(SHR_ADD_NAME)) : ""; shr_say("", 0);
+	if (!shr_label_ok(nm)) { shr_say("A computer name is 40 characters at most, with no control characters.", 1); redraw(); return; }
+	if (!SHR_ADD_MAC[0]) { shr_say("Choose a computer seen on this network.", 1); redraw(); return; }
+	char *body = g_strdup_printf("%s\t%s", SHR_ADD_MAC, nm); sact_go("/api/share/allow/add", body, "The computer was added.", "share/allow/add"); g_free(body); }
+static void share_part(void)
+{
+	p_h4("Sharing");
+	/* stopon */
+	{ RuiJ *j = rui_get("/api/share/stopon"); const char *so = "signout";
+	  if (j && !rui_jbool(j, "error")) { const char *v = set_jstr(j, "stopon", "signout"); if (!strcmp(v, "lock")) so = "lock"; }
+	  else if (j) shr_say(set_jstr(j, "error", "That setting could not be read."), 1);
+	  static const char *const SV[] = { "signout", "lock" }, *const SL[] = { "I sign out", "the screen locks" };
+	  Cell *c = p_r2("Stop sharing when"); GtkWidget *sel = s_select(SV, SL, 2, so, on_shstopon, NULL); c_add(c, sel, 0, 0, 0); p_label_named("shstopon", sel); rui_jfree(j); }
+	/* this network */
+	{ RuiJ *j = rui_get("/api/share/network"); char t[220] = "—"; int can = 0;
+	  if (j && !rui_jbool(j, "error")) { if (rui_jbool(j, "connected")) { const char *nm = set_jstr(j, "name", ""), *ifc = set_jstr(j, "iface", ""), *pf = set_jstr(j, "profile", "");
+			  snprintf(t, sizeof t, "%s · %s", nm[0] ? nm : ifc[0] ? ifc : "Connected", !strcmp(pf, "private") ? "Private" : !strcmp(pf, "public") ? "Public" : "Not marked yet"); can = 1; }
+		  else snprintf(t, sizeof t, "Not connected"); }
+	  else if (j) shr_say(set_jstr(j, "error", "This network could not be read."), 1);
+	  Cell *c = p_r2("This network"); c_text(c, t, 400);
+	  GtkWidget *priv = rui_button("Private", 0), *pub = rui_button("Public", 0), *forget = rui_button("Forget", 0);
+	  g_signal_connect(priv, "clicked", G_CALLBACK(on_shpriv), NULL); g_signal_connect(pub, "clicked", G_CALLBACK(on_shpub), NULL); g_signal_connect(forget, "clicked", G_CALLBACK(on_shforget), NULL);
+	  gtk_widget_set_sensitive(priv, can); gtk_widget_set_sensitive(pub, can); gtk_widget_set_sensitive(forget, can);
+	  c_add(c, priv, 8, 0, 0); c_add(c, pub, 4, 0, 0); c_add(c, forget, 4, 0, 0);
+	  p_label_named("shpriv", priv); p_label_named("shpub", pub); p_label_named("shforget", forget); rui_jfree(j); }
+	/* computer name */
+	{ RuiJ *j = rui_get("/api/share/computer"); char cur[64] = "", def[64] = "Rudolf-XXXX", ph[100];
+	  if (j && !rui_jbool(j, "error")) { const char *cn = set_jstr(j, "computer", ""); if (cn[0]) snprintf(def, sizeof def, "%s", cn); if (rui_jbool(j, "chosen")) snprintf(cur, sizeof cur, "%s", cn); }
+	  else if (j) shr_say(set_jstr(j, "error", "The computer name could not be read."), 1);
+	  snprintf(ph, sizeof ph, "Default (%s)", def);
+	  Cell *c = p_r2("Computer name"); SHR_ENTRY = rui_entry(ph); gtk_entry_set_max_length(GTK_ENTRY(SHR_ENTRY), 15); gtk_entry_set_text(GTK_ENTRY(SHR_ENTRY), cur);
+	  c_add(c, SHR_ENTRY, 0, 0, 2); p_label_named("shcomp", SHR_ENTRY);
+	  GtkWidget *cd = rui_button("Default", 0), *cs = rui_button("Save", 0); g_signal_connect(cd, "clicked", G_CALLBACK(on_shcdef), NULL); g_signal_connect(cs, "clicked", G_CALLBACK(on_shcsave), NULL);
+	  c_add(c, cd, 8, 0, 0); c_add(c, cs, 4, 0, 0); p_label_named("shcompdef", cd); p_label_named("shcompsave", cs); rui_jfree(j); }
+	/* who may connect and the list */
+	SHR_NCOMP = SHR_NSEEN = 0; SHR_ALLOW_OK = 0; SHR_ADD_MAC[0] = 0;
+	{ RuiJ *j = rui_get("/api/share/allow"); int ok = j && rui_jbool(j, "ok") && !rui_jbool(j, "error");
+	  if (ok) { SHR_ALLOW_OK = 1; snprintf(SHR_MODE, sizeof SHR_MODE, "%s", !strcmp(set_jstr(j, "mode", "any"), "only") ? "only" : "any");
+		  RuiJ *cs = rui_jprop(j, "computers");
+		  for (int i = 0; i < rui_jlen(cs) && SHR_NCOMP < 32; i++) { RuiJ *o = rui_jat(cs, i); if (!o) continue; SComp *x = &SHR_COMP[SHR_NCOMP++]; snprintf(x->mac, sizeof x->mac, "%s", set_jstr(o, "mac", "")); snprintf(x->label, sizeof x->label, "%s", set_jstr(o, "label", "")); }
+		  RuiJ *se = rui_jprop(j, "seen");
+		  for (int i = 0; i < rui_jlen(se) && SHR_NSEEN < 32; i++) { RuiJ *o = rui_jat(se, i); if (!o) continue; const char *mac = set_jstr(o, "mac", ""); int has = 0; for (int k = 0; k < SHR_NCOMP; k++) if (!strcmp(SHR_COMP[k].mac, mac)) has = 1;
+			  if (has) continue; SSeen *x = &SHR_SEEN[SHR_NSEEN++]; snprintf(x->mac, sizeof x->mac, "%s", mac); const char *ip = set_jstr(o, "ip", ""), *lb = set_jstr(o, "label", "");
+			  snprintf(x->label, sizeof x->label, "%s — %s", ip[0] ? ip : lb[0] ? lb : mac, mac); } }
+	  else if (j) shr_say(set_jstr(j, "error", "The list of computers could not be read."), 1);
+	  static const char *const SV[] = { "any", "only" }, *const SL[] = { "Any computer on this network", "Only these computers" };
+	  Cell *c = p_r2("Who may connect"); GtkWidget *sel = s_select(SV, SL, 2, SHR_MODE, on_shmode, NULL); gtk_widget_set_sensitive(sel, SHR_ALLOW_OK);
+	  c_add(c, sel, 0, 0, 0); p_label_named("shmode", sel); rui_jfree(j); }
+	if (SHR_ALLOW_OK) {
+		if (!SHR_NCOMP) p_msg("No computers are listed yet.", 0);
+		for (int i = 0; i < SHR_NCOMP; i++) { Cell *c = p_r2(i == 0 ? "Allowed computers" : ""); char t[200]; snprintf(t, sizeof t, "%s — %s", SHR_COMP[i].label[0] ? SHR_COMP[i].label : "(no name)", SHR_COMP[i].mac);
+			c_text(c, t, 400); GtkWidget *b = rui_button("Remove", 0); g_object_set_data_full(G_OBJECT(b), "mac", g_strdup(SHR_COMP[i].mac), g_free); g_signal_connect(b, "clicked", G_CALLBACK(on_shremove), NULL);
+			c_add(c, b, 8, 0, 0); char rn[24]; snprintf(rn, sizeof rn, "shrm%d", i); p_label_named(rn, b); }
+		if (SHR_NSEEN) {
+			static const char *SMAC[32], *SLB[32]; for (int i = 0; i < SHR_NSEEN; i++) { SMAC[i] = SHR_SEEN[i].mac; SLB[i] = SHR_SEEN[i].label; }
+			Cell *c = p_r2("Add a computer"); snprintf(SHR_ADD_MAC, sizeof SHR_ADD_MAC, "%s", SMAC[0]);
+			GtkWidget *sel = s_select(SMAC, SLB, SHR_NSEEN, SMAC[0], on_shaddsel, NULL); c_add(c, sel, 0, 0, 1); p_label_named("shaddsel", sel);
+			c_line(c, 6); SHR_ADD_NAME = rui_entry("Name"); gtk_entry_set_max_length(GTK_ENTRY(SHR_ADD_NAME), 40); c_add(c, SHR_ADD_NAME, 0, 0, 2); p_label_named("shaddname", SHR_ADD_NAME);
+			GtkWidget *ab = rui_button("Add", 0); g_signal_connect(ab, "clicked", G_CALLBACK(on_shadd), NULL); c_add(c, ab, 8, 0, 0); p_label_named("shaddb", ab);
+		} else p_msg(SHR_NCOMP ? "Every computer seen on this network is already listed." : "No computers have been seen on this network yet.", 0);
+	}
+	if (SHR_MSG[0]) p_msg(SHR_MSG, SHR_MSG_BAD ? 4 : 0);
+}
+
 void page_net(void)
 {
 	/* (1.6.3: rudolfd's answers asked for off the window's thread, the page drawn from what has come, drawn again as each comes in: a Wi-Fi
@@ -1083,6 +1193,7 @@ void page_net(void)
 	modems_part();
 	hotspot_part();
 	vpn_part();
+	share_part();
 	if (set_admin()) p_footer(net_dirty, net_foot);
 	{ GtkWidget *w = gtk_drawing_area_new(); gtk_widget_set_no_show_all(w, TRUE); p_put(w); if (ALIVE) g_object_remove_weak_pointer(G_OBJECT(ALIVE), (gpointer *)&ALIVE); ALIVE = w; g_object_add_weak_pointer(G_OBJECT(w), (gpointer *)&ALIVE); }
 	set_note("net %d %u", nwl, NETS ? NETS->len : 0);

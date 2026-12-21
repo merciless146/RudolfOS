@@ -126,6 +126,9 @@ static int NET_PORTAL; static char NET_PURL[1024];   /* 1.6.3 (Part 24): the net
 static int NET_NOINET; static char NET_WHY[12], NET_TIP[240]; static gint64 NET_CK;   /* 1.6.4 (Part 16, noinet64.js): no internet on the network in use (rudolfd's "none" and its reason), the icon's tooltip, Check again's start (µs) */
 static void wx_draw(void); static void fl_redraw_net(void); static const char *net_why_line(void);
 static int NET_RSSI = 1, NET_UP = -1, NET_WIFI, VOL = -1, MUTED, BAT = -1, CHARGING, MIC_N = 0, MIC_MUTED;   /* (MIC_N: apps using a microphone, call59.js) */ static char NET_DESC[200];   /* (net31.js net31Desc of the network used) */
+/* (1.6.4 Part 23, item 8: sharing folders on the network, share164.js; the tray's note and its pop-up) */
+typedef struct { char name[64], path[200]; int rw, guest; } ShrItem;
+static int SHR_N, SHR_RUN, SHR_PAUSED; static char SHR_ADDR[80], SHR_COMP[80]; static ShrItem SHR_ITEMS[16]; static double SHRB[4];
 
 /* where windows go: below the development link's banner, beside the taskbar */
 /* (1.6.0 Part 12, item 3's last part) the taskbar at the left or the right (body.left/.right #bar: a column as wide as its
@@ -382,7 +385,7 @@ static cairo_surface_t *DESKC; static int DESKD;   /* (the desktop as drawn, and
 static GtkWidget *DESK, *DESKAREA, *BAR, *BARAREA, *MENU, *SIGN, *DLBAN, *DLASK, *PWR, *RMBAR, *RMASK, *BTQW, *USBQW, *BFQW;   /* (RMBAR, RMASK, BTQW: remote access and Bluetooth, below; USBQW: a new keyboard's question, 1.6.4) */
 /* (the tray's pop-ups: item 3, below) */
 static void fl_open(int kind); static void cal_events_load(JV *v); static void nt_load(JV *v);
-enum { FL_NONE, FL_CAL, FL_VOL, FL_QS, FL_NC, FL_NET, FL_BRI };   /* (the tray's pop-ups: the calendar, the volume, quick settings, the notifications' centre, the network; 1.6.0: the brightness, osd31.js briPop) */
+enum { FL_NONE, FL_CAL, FL_VOL, FL_QS, FL_NC, FL_NET, FL_BRI, FL_SHR };   /* (the tray's pop-ups: the calendar, the volume, quick settings, the notifications' centre, the network; 1.6.0: the brightness; 1.6.4 Part 23: sharing) */
 static double NETB[4];   /* (as drawn: the network's button, for its pop-up's place) */
 static int nt_unread(void);
 static double QSBB[4], NCBB[4], CLKBB[4]; static void fl_place_over(const double *B, int top);   /* (1.6.2, tbside62.js: on a taskbar at the left or the right, quick settings', the notifications' and the clock's buttons as drawn, for their pop-ups' places) */
@@ -2970,6 +2973,10 @@ static void bar_paint(cairo_t *cr, double W, double H, int top)
 	/* (the apps' tray buttons before quick settings, .tapp: "In a call", 🎙️, or 🔇 with the microphone muted: call59.js) */
 	if (MIC_N > 0 && !MONK_CUR) { Box b = tb_box(TB_QSB, HV("call", ""), PR("call", "")); const char *ic = MIC_MUTED ? "🔇" : "🎙️"; double tw = css_width(cr, ic, UIFAM, 400, 15), w = fmax(30, 12 + tw + 2 * b.bw), y = mid - 15;
 		rx -= w; box_paint(cr, rx, y, w, 30, &b); hit_add(rx, y, w, 30, "call", NULL); css_text(cr, ic, UIFAM, 400, 15, rx + (w - tw) / 2, y + b.bw, 30 - 2 * b.bw, cx(MIC_MUTED ? "#b91c1c" : "#16a34a", 1), 0); rx -= 4; ri++; }
+	/* (1.6.4 Part 23, item 8, share164.js shareTrayUpdate164): "Sharing N folder(s) on the network" as the tray's ⇄ button */
+	if ((SHR_N > 0 || SHR_PAUSED || SHR_RUN) && SHR_N > 0 && !MONK_CUR) { Box b = tb_box(TB_QSB, HV("share", ""), PR("share", "")); double tw = css_width(cr, "⇄", UIFAM, 400, 15), w = fmax(30, 12 + tw + 2 * b.bw), y = mid - 15;
+		rx -= w; box_paint(cr, rx, y, w, 30, &b); hit_add(rx, y, w, 30, "share", NULL); SHRB[0] = rx; SHRB[1] = y; SHRB[2] = w; SHRB[3] = 30;
+		css_text(cr, "⇄", UIFAM, 400, 15, rx + (w - tw) / 2, y + b.bw, 30 - 2 * b.bw, SHR_PAUSED ? cx("#b45309", 1) : b.fg, 0); rx -= 4; ri++; }
 	/* (1.6.0) the on-screen keyboard's ⌨ while its switch is on (#vkt: 14 px, 0 4px, no background), and the brightness (#bri: as the
 	   sound's button, with the brightness's picture) when the screen has a backlight (osd31.js) */
 	if (S.vk && !MONK_CUR) { Box b = tb_box(TB_QSB, HV("vkt", ""), PR("vkt", "")); b.bg = CLEAR; b.bw = 0; b.nsh = 0; double tw = css_width(cr, "⌨", UIFAM, 400, 14), w = tw + 8, h = fl_lh(cr, 400, 14) + 2, y = mid - h / 2;
@@ -3075,6 +3082,9 @@ static void bar_paint_v(cairo_t *cr, double W, double H)
 		by -= 4; }
 	if (MIC_N > 0 && !MONK_CUR) { Box b = tb_box(TB_QSB, HV("call", ""), PR("call", "")); const char *ic = MIC_MUTED ? "🔇" : "🎙️"; double tw = css_width(cr, ic, UIFAM, 400, 15); by -= 30;
 		box_paint(cr, x, by, cw, 30, &b); hit_add(x, by, cw, 30, "call", NULL); css_text(cr, ic, UIFAM, 400, 15, x + (cw - tw) / 2, by + b.bw, 30 - 2 * b.bw, cx(MIC_MUTED ? "#b91c1c" : "#16a34a", 1), 0); by -= 4; }
+	if (SHR_N > 0 && !MONK_CUR) { Box b = tb_box(TB_QSB, HV("share", ""), PR("share", "")); double tw = css_width(cr, "⇄", UIFAM, 400, 15); by -= 30;
+		box_paint(cr, x, by, cw, 30, &b); hit_add(x, by, cw, 30, "share", NULL); SHRB[0] = x; SHRB[1] = by; SHRB[2] = cw; SHRB[3] = 30;
+		css_text(cr, "⇄", UIFAM, 400, 15, x + (cw - tw) / 2, by + b.bw, 30 - 2 * b.bw, SHR_PAUSED ? cx("#b45309", 1) : b.fg, 0); by -= 4; }
 	if (S.vk && !MONK_CUR) { Box b = tb_box(TB_QSB, HV("vkt", ""), PR("vkt", "")); double tw = css_width(cr, "⌨", UIFAM, 400, 14), h = fl_lh(cr, 400, 14) + 2; by -= h;
 		hit_add(x, by, cw, h, "vkt", NULL); VKTB[0] = x; VKTB[1] = by; VKTB[2] = cw; VKTB[3] = h; css_text(cr, "⌨", UIFAM, 400, 14, x + (cw - tw) / 2, by + 1, h - 2, b.fg, 0); by -= 4; }
 	if (BRI_HAS && !MONK_CUR) { Box b = tb_box(TB_NET, 0, PR("bri", "")); by -= 26; box_paint(cr, x, by, cw, 26, &b); hit_add(x, by, cw, 26, "bri", NULL); BRIB[0] = x; BRIB[1] = by; BRIB[2] = cw; BRIB[3] = 26;
@@ -3152,6 +3162,7 @@ static void bar_click(int h)
 	else if (!strcmp(t->kind, "vol")) fl_open(2);   /* (the volume's pop-up) */
 	else if (!strcmp(t->kind, "net")) fl_open(FL_NET);   /* (the network's pop-up, net31.js net31Pop) */
 	else if (!strcmp(t->kind, "bri")) fl_open(FL_BRI);   /* (1.6.0: the brightness's pop-up, briPop) */
+	else if (!strcmp(t->kind, "share")) fl_open(FL_SHR);   /* (1.6.4 Part 23, item 8: sharing on the network) */
 	else if (!strcmp(t->kind, "vkt")) { VK_SHOWN = !VK_SHOWN; vk_sync(); state_write(); }   /* (1.6.0: the on-screen keyboard shown or hidden, vkt.onclick) */
 	else if (!strcmp(t->kind, "call")) { char p[40]; snprintf(p, sizeof p, "/api/mic?muted=%d", !MIC_MUTED); GByteArray *b = NULL; JV *v = NULL;   /* (call59Toggle: the microphone muted for everything, or not) */
 		if (http("POST", p, NULL, 0, &b) == 200 && b) v = jparse((char *)b->data); if (b) g_byte_array_free(b, TRUE);
@@ -4395,6 +4406,18 @@ static void apps_load(void)
 	 jfree(v);
 	WALL_KEY[0] = 0; wall_make(); bar_redraw(); if (MAREA) gtk_widget_queue_draw(MAREA);
 }
+/* 1.6.4 (Part 23, item 8, share164.js shareSetLive164): GET share/served, what the tray's note shows; never starts sharing */
+static void shr_load(void)
+{
+	SHR_N = 0; SHR_RUN = SHR_PAUSED = 0; SHR_ADDR[0] = SHR_COMP[0] = 0;
+	JV *v = jget("/api/share/served");
+	if (v) { SHR_RUN = jbool(v, "running"); SHR_PAUSED = jbool(v, "paused"); jstr(v, "addr", SHR_ADDR, sizeof SHR_ADDR); jstr(v, "computer", SHR_COMP, sizeof SHR_COMP);
+		JV *sh = jprop(v, "shares");
+		for (int i = 0; sh && i < 16; i++) { JV *o = jat(sh, i); if (!o) continue; char nm[64] = ""; jstr(o, "name", nm, sizeof nm); if (!nm[0]) continue;
+			ShrItem *x = &SHR_ITEMS[SHR_N++]; memset(x, 0, sizeof *x); snprintf(x->name, sizeof x->name, "%s", nm); jstr(o, "path", x->path, sizeof x->path); x->rw = jbool(o, "rw"); x->guest = jbool(o, "guest"); } }
+	jfree(v);
+}
+
 static void tray_load(void)
 {
 	/* the network as the page picks it (net31.js net31Pick): the real adapters, the one with the default route and an
@@ -4439,6 +4462,7 @@ static void tray_load(void)
 	if (b && b->t == 5) { char st[24] = ""; jstr(b, "status", st, sizeof st); double c = jnum(b, "capacity", -1);
 		if (c >= 0 && c <= 100) { BAT = (int)c; CHARGING = !strcmp(st, "Charging") || (jbool(v, "ac") && strcmp(st, "Discharging")); } }
 	jfree(v);
+	shr_load();
 	bar_redraw();
 }
 static gboolean tick_settings(gpointer d)
@@ -7193,6 +7217,30 @@ static void nc_rr(cairo_t *cr, double x, double y, double w, double h, double rx
 	cairo_save(cr); cairo_translate(cr, x + rxl, y + ryl); cairo_scale(cr, rxl, ryl); cairo_arc(cr, 0, 0, 1, M_PI, 3 * M_PI / 2); cairo_restore(cr);
 	cairo_close_path(cr);
 }
+/* 1.6.4 (Part 23, item 8, share164.js shareFlyout164): the sharing note: "Sharing N folder(s) on the network", the computer's name,
+   "Paused while the screen is locked" when paused, each \\ADDR\NAME with its path and whether others may change or read it, and Stop */
+static void fl_shr(cairo_t *cr, int draw, int dark, int top)
+{
+	double l12 = fl_lh(cr, 400, 12), l13 = fl_lh(cr, 400, 13), bh = 2 + 6 + l12; char hd[96];
+	if (SHR_N == 1) snprintf(hd, sizeof hd, "Sharing 1 folder on the network"); else snprintf(hd, sizeof hd, "Sharing %d folders on the network", SHR_N);
+	double ch = l13 + (SHR_COMP[0] ? 2 + l12 : 0) + (SHR_PAUSED ? 4 + l12 : 0);
+	for (int i = 0; i < SHR_N; i++) ch += 6 + l12 + l12;
+	FLW = 330 + 24 + 2; FLH = 1 + 10 + ch + 6 + bh + 10 + 1; fl_place_over(SHRB, top);
+	if (!draw) return;
+	Box b; memset(&b, 0, sizeof b); b.bg = cx("#ffffff", 1); b.bw = 1; b.bc = cx(dark ? "#334155" : "#d1d5db", 1); b.rad = 10; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0); box_paint(cr, FLX, FLY, FLW, FLH, &b);
+	RGBA ink = cx("#111111", 1), mut = cx("#6b7280", 1); double x = FLX + 13, y = FLY + 11;
+	css_text(cr, hd, UIFAM, 700, 13, x, y, l13, ink, 330); y += l13;
+	if (SHR_COMP[0]) { char t[140]; snprintf(t, sizeof t, "Computer name: %s", SHR_COMP); css_text(cr, t, UIFAM, 400, 12, x, y + 2, l12, mut, 330); y += l12 + 2; }
+	if (SHR_PAUSED) { css_text(cr, "Paused while the screen is locked", UIFAM, 700, 12, x, y + 4, l12, cx("#b45309", 1), 330); y += l12 + 4; }
+	for (int i = 0; i < SHR_N; i++) { ShrItem *it = &SHR_ITEMS[i]; y += 6;
+		if (i) { double lx = x, ly = y - 3, lw = 330, lh = 1; snap(&lx, &ly, &lw, &lh); cairo_rectangle(cr, lx, ly, lw, fmax(1, lh)); srca(cr, cx(dark ? "#334155" : "#d1d5db", 1)); cairo_fill(cr); }
+		char u[180], sub[300]; snprintf(u, sizeof u, "\\\\%s\\%s", SHR_ADDR[0] ? SHR_ADDR : "?", it->name);
+		snprintf(sub, sizeof sub, "%s%s", it->path, it->guest ? " · Anyone, read only" : it->rw ? " · Can change files" : " · Read only");
+		css_text(cr, u, "monospace", 400, 12, x, y, l12, ink, 330); y += l12;
+		css_text(cr, sub, UIFAM, 400, 12, x, y, l12, mut, 330); y += l12; }
+	y += 6; { double tw = css_width(cr, "Stop", UIFAM, 400, 12) + 22; fl_button_px(cr, "Stop", 12, x, y, tw, bh, fl_hov("shrstop"), dark); fl_btn("shrstop", x, y, tw, bh); }
+}
+
 /* the box's size and place, and (DRAW) its drawing */
 static void fl_layout(cairo_t *cr, int draw)
 {
@@ -7243,6 +7291,7 @@ static void fl_layout(cairo_t *cr, int draw)
 		return;
 	}
 	if (FLK == FL_NET) { fl_net(cr, draw, dark, top); return; }
+	if (FLK == FL_SHR) { fl_shr(cr, draw, dark, top); return; }
 	if (FLK == FL_QS) { qs_layout(cr, draw, dark, vw, vh, top); return; }
 	if (FLK == FL_NC) { nc_layout(cr, draw, dark, vw, vh, top); return; }
 	if (FLK == FL_BRI) {   /* (1.6.0) the brightness (.vp .bvp: Brightness, its range from 5 to 100 % and the level) */
@@ -7380,6 +7429,7 @@ static void qs_toggle(int i)
 }
 static void fl_act(const char *k, int dbl)
 {
+	if (!strcmp(k, "shrstop")) { http("POST", "/api/share/unserve", NULL, 0, NULL); shr_load(); fl_close(); bar_redraw(); return; }   /* (1.6.4 Part 23: Stop in the sharing note) */
 	if (!strcmp(k, "prev")) { if (--FL_M < 1) { FL_M = 12; FL_Y--; } }
 	else if (!strcmp(k, "next")) { if (++FL_M > 12) { FL_M = 1; FL_Y++; } }
 	else if (!strcmp(k, "open")) { fl_close(); app_open("calendar", NULL); return; }
@@ -7475,6 +7525,7 @@ static void fl_open(int kind)
 		g_signal_connect(FLWIN, "scroll-event", G_CALLBACK(fl_scroll), NULL);
 		g_signal_connect(FLAREA, "draw", G_CALLBACK(fl_draw), NULL); g_signal_connect(FLWIN, "button-press-event", G_CALLBACK(fl_press), NULL);
 		g_signal_connect(FLWIN, "button-release-event", G_CALLBACK(fl_release), NULL); g_signal_connect(FLWIN, "motion-notify-event", G_CALLBACK(fl_motion), NULL); }
+	if (kind == FL_SHR) shr_load();   /* (1.6.4 Part 23: sharing, as it is now) */
 	if (kind == FL_QS) { air_read(); mob_read(); }   /* (1.6.0 Parts 2 and 3: Airplane mode and Mobile data, as they are now) */
 	FLK = kind; FLHOV = FLPRESS = -1; FLSCROLL = 0;
 	if (kind == FL_CAL) { GDateTime *n = fl_now(); FL_Y = g_date_time_get_year(n); FL_M = g_date_time_get_month(n); g_date_time_unref(n); }
@@ -10306,8 +10357,15 @@ static void state_write(void)
 	for (int i = 0; DGK && i < NDGB; i++) g_string_append_printf(s, "dgbtn %d %d %d\n", i, (int)lround((DGB[i].x + DGB[i].w / 2) * Z), (int)lround((DGB[i].y + DGB[i].h / 2) * Z));
 	if (MENU && gtk_widget_get_visible(MENU)) g_string_append_printf(s, "mscroll %d %d\n", (int)lround(MSCROLL), (int)lround(fmax(0, MCONT + 14 - MBH)));   /* (the list's scroll and its most: smscroll164_t.js) */
 	if (MENU && gtk_widget_get_visible(MENU)) g_string_append_printf(s, "mbox %d %d %d %d\n", (int)lround(MBX * Z), (int)lround(MBY * Z), (int)lround(MBW * Z), (int)lround(MBH * Z));   /* (the start menu's box, for the tests) */
+	g_string_append_printf(s, "share %d %d %d %s %s\n", SHR_N, SHR_RUN, SHR_PAUSED, SHR_ADDR, SHR_COMP);
+	for (int i = 0; i < SHR_N; i++) g_string_append_printf(s, "shareitem %s|%s|%d|%d\n", SHR_ITEMS[i].name, SHR_ITEMS[i].path, SHR_ITEMS[i].rw, SHR_ITEMS[i].guest);
+	{ char hd[96]; if (SHR_N == 1) snprintf(hd, sizeof hd, "Sharing 1 folder on the network"); else snprintf(hd, sizeof hd, "Sharing %d folders on the network", SHR_N);
+	  g_string_append_printf(s, "shrtxt %s|%s", hd, SHR_PAUSED ? "Paused while the screen is locked" : "-");
+	  if (SHR_COMP[0]) g_string_append_printf(s, "|Computer name: %s", SHR_COMP);
+	  for (int i = 0; i < SHR_N; i++) g_string_append_printf(s, "|\\\\%s\\%s", SHR_ADDR[0] ? SHR_ADDR : "?", SHR_ITEMS[i].name);
+	  g_string_append_c(s, '\n'); }
 	if (NET_NOINET) g_string_append_printf(s, "noinet %s %s%s\n", NET_WHY, NET_TIP, net_checking() ? " (checking)" : "");   /* (1.6.4 Part 16: no internet, the reason, the icon's tooltip) */
-	if (FLK) { g_string_append_printf(s, "fly %s %d %d %d %d %d-%02d %d %d\n", FLK == FL_CAL ? "cal" : FLK == FL_VOL ? "vol" : FLK == FL_NET ? "net" : FLK == FL_QS ? "qs" : FLK == FL_BRI ? "bri" : "nc", (int)lround(FLX * Z), (int)lround(FLY * Z), (int)lround(FLW * Z), (int)lround(FLH * Z), FL_Y, FL_M, FLVOL, FLMUTE);
+	if (FLK) { g_string_append_printf(s, "fly %s %d %d %d %d %d-%02d %d %d\n", FLK == FL_CAL ? "cal" : FLK == FL_VOL ? "vol" : FLK == FL_NET ? "net" : FLK == FL_QS ? "qs" : FLK == FL_BRI ? "bri" : FLK == FL_SHR ? "share" : "nc", (int)lround(FLX * Z), (int)lround(FLY * Z), (int)lround(FLW * Z), (int)lround(FLH * Z), FL_Y, FL_M, FLVOL, FLMUTE);
 		if (FLK == FL_QS) { g_string_append(s, "flyqs"); for (int i = 0; i < QSN; i++) if (qs_get(i)) g_string_append_printf(s, " %s", QSL[i]); g_string_append_c(s, '\n'); }
 		if (FLK == FL_NC) { g_string_append_printf(s, "flync %d %d", NNT, S.dnd); for (int i = 0; i < NNT; i++) g_string_append_printf(s, "|%s", NT[i].t); g_string_append_c(s, '\n'); }
 		for (int i = 0; i < NFLB; i++) g_string_append_printf(s, "flybtn %s %d %d\n", FLBK[i], (int)lround((FLB[i].x + FLB[i].w / 2) * Z), (int)lround((FLB[i].y + FLB[i].h / 2) * Z)); }
