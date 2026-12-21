@@ -11,11 +11,11 @@ const STEPS = String.raw`(function(){
  const until=async(f,ms)=>{const t=Date.now();while(Date.now()-t<(ms||9000)){let r=null;try{r=await f()}catch(e){}if(r)return r;await wait(40)}return null};
  const type=(i,t)=>{i.focus();i.value=t;i.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:t}));i.dispatchEvent(new Event('change',{bubbles:true}))};
  const C=[],ok=(n,c,d)=>C.push([n,!!c,c?'':JSON.stringify(d===undefined?null:d).slice(0,1000)]);
- let AUTO_PW='',APPROVED=[],ASKED=[],ANSWERS=[];
+ let AUTO_PW='',APPROVED=[],ASKED=[],ANSWERS=[],NOTE=[];
  const watcher=setInterval(()=>{
   const ms=[...document.querySelectorAll('body>.rmodal')];
   const q=ms.find(m=>m.querySelector('.shyes')&&!m.__seen);
-  if(q){q.__seen=1;ASKED.push(q.querySelector('.shq').textContent);const a=ANSWERS.shift()||'yes';(a=='yes'?q.querySelector('.shyes'):q.querySelector('.shno')).click();return}
+  if(q){q.__seen=1;ASKED.push(q.querySelector('.shq').textContent);NOTE.push((q.querySelector('.shq').nextElementSibling||{}).textContent||'');const a=ANSWERS.shift()||'yes';(a=='yes'?q.querySelector('.shyes'):q.querySelector('.shno')).click();return}
   const p=ms.find(m=>m.querySelector('.ep')&&m.querySelector('.ey')&&!m.__seen);
   if(p&&AUTO_PW){p.__seen=1;APPROVED.push(p.querySelector('.rmr').textContent);type(p.querySelector('.ep'),AUTO_PW);p.querySelector('.ey').click()}
  },25);
@@ -51,6 +51,12 @@ const STEPS = String.raw`(function(){
    await shut();W=await openProps(homeFolder('note.txt'));const tf=tabsOf(W);
    await shut();W=await openProps(homeFolder('ShareMe'));const te=tabsOf(W);
    ok('2. Sharing tab only for an eligible folder: not the home, a drive, a hidden folder or a file',te=='General,Permissions,Sharing'&&th=='General,Permissions'&&td=='General,Permissions'&&thi=='General,Permissions'&&tf=='General,Permissions',[th,td,thi,tf,te]);
+   /* (Claude's review of #1402) a folder whose name holds a tab or a line break would split share/serve's lines: never offered */
+   {const H=HOME(),bad=['Evil\tDocuments\t1\t1','Evil\nshare X\tDocuments\t1\t1','Ctl\u0001x','Pct%d','Q"q'];bad.forEach(n=>{const o=node(H);if(isDir(o))o[n]={}});
+    const rels=bad.map(n=>shareRel164(H.concat([n]))),elig=bad.map(n=>share164Eligible(H.concat([n])));
+    const nest=(()=>{const o=node(H);o['Ok']={'bad\nname':{}};return shareRel164(H.concat(['Ok','bad\nname']))})();
+    bad.forEach(n=>{const o=node(H);delete o[n]});delete node(H)['Ok'];
+    ok('2b. a folder named with a tab, a line break, a control character, % or " (also deeper down) is never offered for sharing',rels.every(r=>r==='')&&elig.every(e=>!e)&&nest==='',{rels,elig,nest})}
    W=await openShare(homeFolder('ShareMe'));let b=box(W);
    const labels=[...b.querySelectorAll('label')].map(l=>l.textContent.trim());
    ok('3. Sharing tab: the controls and words, off by default; share name and sign-in name filled in; password is a password field',labels.includes('Share this folder on the network')&&labels.includes('Share name')&&labels.includes('Sign-in name')&&labels.includes('Share password')&&labels.includes('Other computers can change files')&&labels.includes('Anyone on the network can read it, without a password')&&b.querySelector('.shstart').textContent=='Start sharing'&&!b.querySelector('.shon').checked&&!b.querySelector('.shrw').checked&&!b.querySelector('.shguest').checked&&b.querySelector('#shpw').type=='password'&&b.querySelector('#shname').value=='ShareMe'&&b.querySelector('#shsign').value=='ann'&&!wins.some(w=>w.__spPrompt),[labels]);
@@ -106,6 +112,7 @@ const STEPS = String.raw`(function(){
    const pub=await until(()=>/marked public/.test((box(W).querySelector('.shmsg')||{}).textContent||''));
    calls=await T();ss=await starts();
    const pubbtn=box(W).querySelector('.shgoset');
+   ok('12b. the question says what No does (marks it public, until Settings), and that Escape decides nothing',/No marks it public/.test(NOTE[NOTE.length-1]||'')&&/Escape decides nothing/.test(NOTE[NOTE.length-1]||''),NOTE);
    ok('12. No to the network question sends network public; a public network is refused with its words and a link to Settings › Network › Sharing',!!pub&&ss.length==2&&(ss[1].lines||[]).includes('network public')&&calls.profile=='public'&&!calls.running&&/marked public/.test(box(W).querySelector('.shmsg').textContent)&&pubbtn&&pubbtn.textContent=='Settings › Network › Sharing',{calls:calls.profile,ss,pubbtn:pubbtn&&pubbtn.textContent,msg:box(W).querySelector('.shmsg').textContent});
    pubbtn.click();await until(()=>wins.some(w=>w.app=='settings'&&/Network Settings/.test(w.sec||'')));
    const openedNet=wins.some(w=>w.app=='settings');wins.filter(w=>w.app=='settings').forEach(w=>w.close());

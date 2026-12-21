@@ -5,7 +5,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
-- **Sharing folders on the network (Part 23, item 8).** File Explorer's Properties has a Sharing tab for a folder inside the account's home (not the home itself, hidden folders or drives): a share name, "Other computers can change files" and a guest sharing switch (read-only, with a plain warning), a separate sign-in name and password (8-127 characters, never stored or logged), and "Start sharing" with an administrator's approval each time; sharing never starts by itself at sign-in. Shared folders carry a small mark; the tray shows "Sharing N folder(s) on the network", the computer name, each \\ADDR\NAME, Stop and "Paused while the screen is locked". Settings › Network › Sharing has when sharing stops, the network's Private/Public/Forget, the computer name and who may connect. Help has "Sharing a folder". Web, Lite and Native have the same pages; tests `sharepages164_t.js` and `sharepages164_ci.py`.
+- **Sharing folders on the network (Part 23, item 8).** File Explorer's Properties has a Sharing tab for a folder inside the account's home (not the home itself, hidden folders or drives): a share name, "Other computers can change files" and a guest sharing switch (read-only, with a plain warning), a separate sign-in name and password (8-127 characters, never stored or logged), and "Start sharing" with an administrator's approval each time; sharing never starts by itself at sign-in. Shared folders carry a small mark; the tray shows "Sharing N folder(s) on the network", the computer name, each \\ADDR\NAME, Stop and "Paused while the screen is locked". Settings › Network › Sharing has when sharing stops, the network's Private/Public/Forget, the computer name and who may connect. Help has "Sharing a folder". Web, Lite and Native have the same pages; tests `sharepages164_t.js` and `sharepages164_ci.py`. A folder whose name holds a tab, a line break or another control character is never offered for sharing (such a name could have added a share of its own); the network question says that No marks the network public until it is changed in Settings; and on the native desktop the windows no longer each ask for the sharing state every few seconds.
 - **Linux apps, emulators, Steam's games and packages start outside rudolfd's filters (Part 11, item 5, second step,
   second part).** For a signed-in account, App Store's and the Start menu's Linux apps, the full-screen apps and Emu's
   emulators (with the emulator's set-up first), a package's program (rpk run and the page's pkg/exec), the game library's
@@ -69,6 +69,20 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **File Explorer and the other windows open sooner when the account's folder holds very many files.** Each window of the native
+  desktop (and the desktop itself at sign-in) used to read the whole account's folder before it showed; with a project folder of
+  over 200,000 files that took about 6 seconds a window. Now the desktop's own folders (Desktop, Documents, Downloads, Music,
+  Pictures, Videos, Games) and the files at the top are read first and the window shows; every other folder is added a moment
+  later, without anything being written. rudolfd also keeps the reading of those other folders for 30 seconds, so windows opened
+  one after another do not each read them again (a change made through the desktop throws it away at once; the copy is kept only
+  in memory, and goes when the folder is locked). Searching "everywhere" right after a window opens may miss those other
+  folders until they have come.
+- **A website's "Add files" on the native desktop opens the chooser again, not a plain File Explorer.** On the native desktop
+  the file chooser is a window of its own, and on a computer with many files that window took several seconds to start; it
+  then missed the question it was opened for and became an ordinary File Explorer (6 seconds later still), where a
+  double-click opened the file instead of choosing it. The chooser now reads its question the moment it starts and waits for
+  it if needed; a chooser window is a chooser or nothing (if its question never comes it closes by itself and the website is
+  told it was cancelled).
 - **Sharing a folder: the computer's name (1.6.4 Part 23).** The name other computers see while folders are shared can be
   changed (an administrator's; 1 to 15 letters, digits and hyphens), or set back to the default Rudolf-XXXX. Sharing that is on
   starts again at once under the new name.

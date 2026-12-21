@@ -15,6 +15,10 @@ function shareRel164(path){try{
  const h=homePath();if(path.length<=h.length)return '';
  for(let i=0;i<h.length;i++)if(String(path[i]).toUpperCase()!=String(h[i]).toUpperCase())return '';
  const rest=path.slice(h.length).map(String);if(!rest.length||rest.some(x=>!x||x[0]=='.'))return '';
+ /* (Claude's review of #1402: a name with a tab, a line break or another control character -- Linux allows them, an archive can
+    make them -- would split share/serve's lines and add a share of its own: such a folder is not offered; nor \ % " which
+    rudolfd refuses anyway, nor a path rudolfd would not take: over 400 characters) */
+ if(rest.some(x=>/[\u0000-\u001f\u007f\\%"]/.test(x))||rest.join('/').length>400)return '';
  if(typeof isDir=='function'&&typeof node=='function'&&!isDir(node(path)))return '';
  return rest.join('/');
 }catch(e){return ''}}
@@ -25,7 +29,10 @@ function shareList164(){
  return shareSaved164().shares;
 }
 function shareOfPath164(path){const r=shareNorm164(shareRel164(path));if(!r)return null;return shareList164().find(s=>shareNorm164(s.path)==r)||null}
-function shareMark164(path){return !!shareOfPath164(path)}
+function shareMark164(path){
+ /* (a window of the native desktop: its list asked for again when File Explorer draws, at most every 15 s) */
+ if(SHARE164.tick&&Date.now()-(SHARE164.at||0)>15000){SHARE164.at=Date.now();setTimeout(()=>{SHARE164.tick().then(()=>{if(SHARE164.drawn!==JSON.stringify(shareList164())){SHARE164.drawn=JSON.stringify(shareList164());shareRefreshExplorers164()}}).catch(()=>{})},0)}
+ return !!shareOfPath164(path)}
 function shareBadge164(){const s=document.createElement('span');s.className='shmk';s.textContent='⇄';s.title='Shared on the network';s.setAttribute('aria-label','Shared on the network');return s}
 
 /* ---------- rudolfd's share/* requests: the reply's JSON even when it is not ok (409 asks, public, errors) ---------- */
@@ -117,6 +124,8 @@ function shAskNetwork164(netname){return new Promise(res=>{
  const o=document.createElement('div');o.className='rmodal';
  o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Network'><h3>Sharing on this network</h3><p class='shq'></p><div class='rmrow'><button class='shyes pri'>Yes</button><button class='shno'>No</button></div></div>`;
  o.querySelector('.shq').textContent='Is '+netname+' a private network (your home or work), where the other computers are ones you trust?';
+ /* (Claude's review of #1402: No marks the network public, kept until it is changed in Settings: said, so nobody answers No meaning "not now") */
+ {const n=document.createElement('p');n.className='msg';n.textContent='No marks it public: folders are then never shared on it until you mark it private in Settings › Network › Sharing. Escape decides nothing.';o.querySelector('.shq').after(n)}
  let done=false;const fin=v=>{if(done)return;done=true;document.removeEventListener('keydown',key);o.remove();res(v)};
  const key=e=>{if(e.key=='Escape'){e.preventDefault();fin(null)}};
  o.querySelector('.shyes').onclick=()=>fin('private');o.querySelector('.shno').onclick=()=>fin('public');
@@ -325,6 +334,10 @@ async function share164Pane(W,pane,o){
   try{const u=typeof USER!=='undefined'&&USER?uid():'';if(!u)return;if(u!=lastUser){lastUser=u;SHARE164.live=null;SHARE164.trayKey=''}await shareSync164()}
   catch(e){}
  };
- setTimeout(tick,60);setInterval(tick,3000);
+ /* (Claude's review of #1402) only the desktop's own page asks every few seconds (its tray shows the note); on the native desktop
+    each window is a page of its own and the shell's tray asks for itself (rudolf-native.c shr_load), so a window asks once as it
+    starts and when File Explorer draws (shareMark164's list kept 15 s), never on a timer of its own */
+ const oneWin=typeof ONEAPP!='undefined'&&!!ONEAPP;
+ setTimeout(tick,60);if(!oneWin)setInterval(tick,5000);else SHARE164.tick=tick;
  if(typeof window!='undefined')window.addEventListener('rudolf:signin',()=>setTimeout(tick,100));
 })();

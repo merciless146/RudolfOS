@@ -97,7 +97,7 @@ SECRETS = ['correct horse battery', 'PublicPass123', 'NewPass12345']
 log2 = RES.get('log') or ''
 calls = json.dumps(SP.calls)
 urls = '\n'.join(URLS)
-ok('the steps ran to the end (their 26 checks, as in Chromium)', len(RES.get('checks') or []) == 26, RES.get('error') or len(RES.get('checks') or []))
+ok('the steps ran to the end (their 28 checks, as in Chromium)', len(RES.get('checks') or []) == 28, RES.get('error') or len(RES.get('checks') or []))
 for n, c, d in RES.get('checks') or []: ok(n, c, d)
 ok('the share passwords are never in a URL, the stand-in\'s request log, the page or storage', not any(x in urls or x in calls or x in log2 for x in SECRETS), [x for x in SECRETS if x in urls or x in calls or x in log2])
 b = RES.get('box') or {}

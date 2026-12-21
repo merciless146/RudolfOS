@@ -33,7 +33,7 @@ const SECRETS = ['correct horse battery', 'PublicPass123', 'NewPass12345'];
     await p.evaluate(STEPS);
     const r = await p.evaluate(`__sp164('Ann',${JSON.stringify(KEYS.Ann.pw)})`);
     for (const [n, c, d] of r.checks) ok(n, c, d);
-    ok('27. the steps ran to their end (their 26 checks)', r.checks.length == 26, r.checks.length);
+    ok('27. the steps ran to their end (their 28 checks)', r.checks.length == 28, r.checks.length);
     ok('28. Trusted Types is enforced on this page', await p.evaluate("(()=>{try{document.createElement('div').innerHTML='<b>x</b>';return false}catch(e){return /TrustedHTML/.test(e.message)}})()"));
     const st = await (await fetch(BASE + '/api/test/sharepages', {headers: {'X-Rudolf-Token': 'tok160same'}})).json();
     const allreq = reqs.join('\n') + '\n' + cons.join('\n') + '\n' + JSON.stringify(st.calls) + '\n' + await p.evaluate("JSON.stringify(Object.entries(localStorage))+' '+location.href");

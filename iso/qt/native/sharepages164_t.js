@@ -42,6 +42,9 @@ async function native() {
   await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return'); await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await wait(4000);
   for (let i = 0; i < 3 && !client(); i++) { const h = nhit('pin explorer'); if (h) xdo('mousemove ' + h.join(' ') + ' click 1'); await until(client, 20000) }
   ok('Native: File Explorer opens in a window of its own', !!client(), nlines('client')); await until(async () => /true/.test(await ev("String(typeof share164Pane=='function'&&!!(OA.main&&OA.main.app=='explorer'))")), 20000); await wait(2500);
+  /* (Claude's review of #1402) a window's page asks for the sharing state as it starts and when File Explorer draws, never on a timer
+     of its own (on Native every window is a page; the shell's tray asks for itself) */
+  ok('Native: a window\'s page has no sharing timer of its own (it asks when File Explorer draws)', await ev("String(typeof SHARE164.tick=='function')") == 'true', await ev("String(typeof SHARE164.tick)"));
   /* File Explorer › Properties › Sharing, the same tab and words, and its picture */
   await T({reset: true, connected: true, network: 'HomeNet', profile: 'private', computer: 'Rudolf-A1B2'});
   await ev(STEPS); const b = await evp("__sp164show('ShareMe')", 60000);
