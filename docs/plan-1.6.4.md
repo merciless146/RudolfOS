@@ -3671,6 +3671,8 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 5. **Parts 4 and 5 on hardware** -- the first install and first boot measured on the Vivobook; the owner's checklist on the Asus
    desktop or the Dell with Windows (installed beside, grown, encrypted beside); then Part 5, item 2 (shrinking, from Recovery,
    with the owner present, as AGENTS.md has Recovery tested).
+   **The whole test, step by step, for the next beta: [docs/dualboot-hardware-test.md](dualboot-hardware-test.md)** (the Dell or
+   the Asus with Windows; its section F, the Windows partition opened with the administrator's prompt, waits for track DP's PR).
 6. **Part 2** -- a real signed extension installed from a file, removed, and the next start.
 7. **Parts 6, 9 and 10** -- their checklists (Part 9: Starport GE's titles with Rudolf's Wine; Part 10: the ⋮ and its
     switch kept): Ctrl+U and Inspect; Debian set up on the Dell with the defaults; the theme's
