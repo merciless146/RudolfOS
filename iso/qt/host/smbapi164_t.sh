@@ -133,5 +133,14 @@ t "POST share/allow/only" >/dev/null; t LOCK >/dev/null; echo lock > $T/stopon; 
 ok "38. started again (unlock): the list applied with it" "$(grep -qx 'firewall smb on eth0 02:aa:bb:cc:dd:ee' $T/network.log && echo 1)" "$(cat $T/network.log)"
 arp AA:BB:CC:DD:EE:77; o=$(t "GET share/allow")
 ok "39. another network (another gateway): its own setting, any computer, nothing listed" "$(has "$o" '"mode":"any"')$(has "$o" '"computers":[]')" "$o"
+# the computer's name (Settings' sharing page); sharing is on (38) on Hearth
+rm -f $T/computer-name; o=$(t "GET share/computer"); ok "40. share/computer: the default (Rudolf-XXXX from the machine id's hash), not chosen" "$(has "$o" "\"computer\":\"$HX\"")$(has "$o" '"chosen":false')" "$o"
+printf 'Den-PC' > $T/cn; o=$(t "POST share/computer <$T/cn"); ok "41. changing it: an administrator's (403 without)" "$(has "$o" '403')$(has "$o" '"fresh":"share/computer"')$([ ! -e $T/computer-name ] && echo 1)" "$o"
+: > $T/smb.in; : > $T/smb.log; G=$(grant share/computer); o=$(t "POST share/computer <$T/cn !$G")
+ok "42. ...with one: kept, chosen, and sharing started again under it (the helper given host Den-PC)" "$(has "$o" '"computer":"Den-PC","chosen":true')$(grep -qx 'Den-PC' $T/computer-name && echo 1)$(grep -qx 'host Den-PC' $T/smb.in && echo 1)$(grep -q '^start acct1001$' $T/smb.log && echo 1)" "$o $(head -2 $T/smb.in)"
+for b in '-Den' 'Den PC' 'Sixteen-Letters1' 'Dën'; do printf '%s' "$b" > $T/cb; G=$(grant share/computer); o=$(t "POST share/computer <$T/cb !$G"); has "$o" '400' | grep -q 1 || BADC="$BADC [$b: $o]"; done
+ok "43. refused (400): a leading hyphen, a space, 16 characters, a letter outside a-z" "$([ -z "$BADC" ] && grep -qx 'Den-PC' $T/computer-name && echo 1)" "$BADC"
+: > $T/cn0; G=$(grant share/computer); o=$(t "POST share/computer <$T/cn0 !$G")
+ok "44. an empty name: back to the default" "$(has "$o" "\"computer\":\"$HX\",\"chosen\":false")$([ ! -e $T/computer-name ] && echo 1)" "$o"
 umount /persist 2>/dev/null; rm -rf $T
 echo "$((N-F))/$N passed"; [ $F = 0 ]

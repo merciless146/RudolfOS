@@ -3369,6 +3369,9 @@ once; a start or an unlock applies the list. The firewall: `firewall smb on IF M
 smb rule (445, 5353, 3702, 5357); `none` lets nothing in. Tests: `smbfw164_t.sh` (10, real connections on a veth pair, a malformed
 list refused), `smbapi164_t.sh` 42. Item 8's pages show it: a choice "Any computer on this network / Only these computers", the
 list, and "Add" from the computers seen.
+**Step 6 built (2026-12-20, Claude, branch `smbname164`):** the computer's name for item 8's page: `GET share/computer`
+(`{"computer","chosen":B}`), `POST share/computer` (the name as the body, or empty for the default), an administrator's (FR_ADMIN);
+sharing that is on starts again under it. smbapi164_t.sh 47. Every request item 8's pages need is now in rudolfd.
 **Status (2026-12-20): decided; to build in 1.6.4.** Claude builds items 1 to 7 and 9 (the server, rudolfd's requests, the
 confinement, the firewall, accounts and passwords: the security-critical side); item 8's pages (File Explorer's Sharing tab, the
 Settings drop-down, Help) may go to Freebuff after Claude's requests are merged, with Claude's review. The image's growth is

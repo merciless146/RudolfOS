@@ -321,6 +321,26 @@ static void smb_api(struct req *r, const char *what, int post)
 		}
 		str s = {0}; sadd(&s, "{\"ok\":true,\"stopon\":\"%s\"}", smb_stop_on_lock() ? "lock" : "signout"); reply_json(r->fd, &s); return;
 	}
+	/* the computer's name on the network (Settings' sharing page, item 8): GET share/computer {"computer","chosen":B}; POST
+	   share/computer with the name as the body (1 to 15 letters, digits, inner hyphens), or an empty body for the default
+	   (Rudolf-XXXX): an administrator's (fresh "share/computer"; it is the whole computer's). Sharing now starts again with it. */
+	if (!strcmp(what, "computer")) {
+		if (post) {
+			char b[32] = ""; if (r->body && r->blen < sizeof b) { memcpy(b, r->body, r->blen); b[r->blen] = 0; } else if (r->blen) { reply_err(r->fd, 400, "a computer name is 15 characters at most"); return; }
+			b[strcspn(b, "\r\n")] = 0; size_t L = strlen(b);
+			if (L && (L > 15 || strspn(b, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-") != L || b[0] == '-' || b[L - 1] == '-')) {
+				reply_err(r->fd, 400, "a computer name is 1 to 15 letters, digits and hyphens (not first or last)"); return; }
+			if (L ? write_str(smb_host_file, b) : (unlink(smb_host_file) && errno != ENOENT)) { reply_err(r->fd, 500, "the name could not be kept"); return; }
+			char hn[20]; smb_host(hn, sizeof hn); health_add("network", "the computer's name on the network: %s (allowed by %s)", hn, fresh_who[0] ? fresh_who : "an administrator");
+			/* (sharing now: started again, so that Samba and the finder say the new name) */
+			char sp[200]; smb_sess_path(uid, sp, sizeof sp); char *t = slurp(sp, NULL);
+			if (t && strstr(t, "\nnet ") && !strstr(t, "\npaused 1")) { char ifc[20], addr[64], why[200];
+				if (smb_start_from(t, acct, ifc, sizeof ifc, addr, sizeof addr, why, sizeof why)) { health_add("network", "sharing did not start again with the new name: %s", why); smb_stop(acct, uid, 0); } }
+			free(t);
+		}
+		char hn[20]; smb_host(hn, sizeof hn); char *f = slurp(smb_host_file, NULL); int chosen = f && !strncmp(f, hn, strlen(hn)); free(f);
+		str s = {0}; sadd(&s, "{\"ok\":true,\"computer\":"); sjson(&s, hn); sadd(&s, ",\"chosen\":%s}", chosen ? "true" : "false"); reply_json(r->fd, &s); return;
+	}
 	/* "only these computers": GET share/allow; POST share/allow/only, /any, /add (body "MAC<TAB>LABEL"), /remove?mac=MAC. Any and
 	   add let more computers in: an administrator's approval each time (rudolfd-fresh.inc, FR_ALWAYS); only and remove let fewer:
 	   free. A change while sharing on that network reaches the firewall at once. */
