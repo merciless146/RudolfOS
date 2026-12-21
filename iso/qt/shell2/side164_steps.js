@@ -30,10 +30,10 @@ const STEPS = String.raw`(function(){
  const stat=()=>X.body.querySelector('.stat').textContent,ad=()=>X.body.querySelector('.ad').value;
  const calls=async w=>(await T()).calls.filter(c=>c[1]==w);
  const exp=async()=>{if(X&&X.el.isConnected)return X;X=typeof OA=='object'&&OA.main&&OA.main.app=='explorer'?OA.main:explorer(homePath());await reload();await until(()=>grp('Phones')&&grp('Cloud')&&rowsOf('Drives').length>=3);return X};
- const search=async q=>{X.xNetApi.home();await wait(150);const d=X.body.querySelector('.deep');if(!d.checked){d.checked=true;d.onchange({target:d})}const s=X.body.querySelector('.sr');s.value=q;s.oninput({target:s});
+ const search=async q=>{X.xNetApi.home();await until(()=>{const rw=[...X.body.querySelectorAll('.xc tr[data-k]')];return rw.length&&!rw.every(r=>(r.dataset.n||'').toLowerCase().includes(q.toLowerCase()))},5000);await wait(150);   /* (the home view first: an earlier search's results, still drawn, would satisfy the wait below at once) */const d=X.body.querySelector('.deep');if(!d.checked){d.checked=true;d.onchange({target:d})}const s=X.body.querySelector('.sr');s.value=q;s.oninput({target:s});
   return until(()=>{const b=X.body.querySelector('.xsrch');const rw=[...X.body.querySelectorAll('.xc tr[data-k]')];return b&&!/Looking|Searching|Stop/.test(b.textContent)&&rw.length>=5&&rw.every(r=>(r.dataset.n||'').toLowerCase().includes(q.toLowerCase()))},15000)};   /* (results only: the home view's own folders, also 5 and more, satisfied it before the search began on GitHub's slower runner) */
  const res=()=>[...X.body.querySelectorAll('.xc tr[data-k]')].map(r=>({n:r.dataset.n,sub:((r.querySelector('small')||{}).textContent||'').trim()}));
- const dbl=n=>{const r=[...X.body.querySelectorAll('.xc tr[data-k]')].find(r=>r.dataset.n==n);r.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));return!!r};
+ const dbl=n=>{const r=[...X.body.querySelectorAll('.xc tr[data-k]')].find(r=>r.dataset.n==n);if(!r)throw new Error('no row '+n+' among ['+[...X.body.querySelectorAll('.xc tr[data-k]')].map(r=>r.dataset.n).join(',')+'] at '+X.body.querySelector('.ad').value+' ('+X.body.querySelector('.stat').textContent+')');r.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));return!!r};
  window.__sd164win=()=>X;
  window.__sd164show=async()=>{try{cmenuClose()}catch(e){}await __sd164files();const k=homePath('DOCUMENTS');if(!isFav(k))favToggle(k);await exp();await reload();X.xNetApi.home();
   await until(()=>grp('Phones')&&rowsOf('Drives').length>=3&&rowsOf('Network').length>=2);await wait(400);const r=X.el.getBoundingClientRect();return[r.left,r.top,r.width,r.height].map(Math.round)};
@@ -67,14 +67,14 @@ const STEPS = String.raw`(function(){
   const xh=heads().filter(x=>ORDER.includes(x));
   ok('12. a chooser has the same sidebar: the same sections in the same order, Phones and Cloud included, nothing greyed for the page',K&&kh.slice(0,xh.length).join()==xh.join()&&xh.join()==ORDER.filter(x=>x!='Favourites').join()&&!kno.length&&rowsOf('Phones',K).join('|')=='Pixel 8|Canon EOS',{kh,kno});
   K.body.querySelector('.xsi[data-phone="001-005"]').click();await until(()=>K.body.querySelector('.ad').value==PX&&K.body.querySelector('.xc tr[data-k="R:notes.txt"]'));
-  K.body.querySelector('.xc tr[data-k="R:notes.txt"]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));await wait(300);
-  const ks=K.body.querySelector('.stat').textContent;
+  K.body.querySelector('.xc tr[data-k="R:notes.txt"]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+  const ks=await until(()=>{const t=K.body.querySelector('.stat').textContent;return /cannot be chosen here yet/.test(t)&&t},5000)||K.body.querySelector('.stat').textContent;   /* (a fixed 300 ms was too short on GitHub's slower runner, Lite)*/
   ok('12b. ...a file on the phone in a chooser: said it cannot be chosen yet, nothing chosen or opened',ks=='A file on a drive, a phone, a share or a cloud cannot be chosen here yet: copy it to your own folders first.'&&K.el.isConnected,ks);
   K.body.querySelector('.xpk-c').click();
   explorerPick({mode:'open',who:'A website',outside:true});const O=await until(()=>wins.find(w=>w!==X&&w.el.isConnected&&w.body.querySelector('.xpk')&&w.body.querySelector('.xsg[data-sec="Cloud"] .xsi[data-no]')&&w.body.querySelector('.xsg[data-sec="Phones"] .xsi[data-no]')));
   const g=t=>O?[...O.body.querySelectorAll('.xsg[data-sec="'+t+'"] .xsi')].map(d=>!!d.dataset.no&&/A drive cannot be handed over yet/.test(d.title)):[];
   ok('13. a website\'s chooser: the phones, the shares and the clouds greyed with the reason, as the drives; the account\'s own folders not',O&&[...g('Phones'),...g('Network'),...g('Cloud'),...g('Drives')].every(Boolean)&&!O.body.querySelector('.xsi[data-lab="Documents"]').dataset.no,{p:g('Phones'),n:g('Network'),c:g('Cloud')});
   if(O)O.body.querySelector('.xpk-c').click();
- }catch(e){ok('the steps ran',0,String(e&&e.stack||e))}return{checks:C}};
+ }catch(e){ok('the steps ran',0,String(e)+' | '+String(e&&e.stack||''))}return{checks:C}};
 })();`;
 module.exports = {STEPS};
