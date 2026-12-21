@@ -3,7 +3,8 @@
 // prompt) and the storage copy sends it with the changed record; a record rudolfd held is asked about once and sent again, or, not
 // allowed, put back; the sign-in's move from the older password hash takes the account's own permission. Both ways the copy is sent:
 // the whole storage (Chromium, Lite) and the keys changed (the native desktop). A stand-in rudolfd that holds a changed record
-// without a permission for the accounts, as rudolfd-fresh.inc does (rudolfd's own checks: iso/qt/host/fresh164_t.sh).
+// without a permission for the accounts, as rudolfd-fresh.inc does (rudolfd's own checks: iso/qt/host/fresh164_t.sh). (1.6.4 Part 25: check 11,
+// the marks of changes not yet sent never keep an accounts' record.)
 //   node fresh164acct_t.js [CHROME]
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const WWW = path.join(__dirname, '../../../iso/www'), PORT = 8667;
@@ -95,6 +96,15 @@ async function run(b, engine, tag) {
   SW = false; log.length = 0; r = await apply({op: 'sesame', cn: 'Off', cp1: 'o', cp2: 'o'}); await sent(/^lsync record/);
   ok(`${tag} 9. Ask again off: no permission asked for, the record kept as sent`, r.ok && log.join('|') == 'lsync record with nothing (off)', [r, log]); SW = true;
   ok(`${tag} 10. ${engine == 'native' ? 'only the keys changed sent (the native desktop)' : 'the whole storage sent'}, and no page errors`, errs.length == 0 && !log.includes('lsync part on chromium?') && (engine == 'native' ? PARTS > 5 : PARTS == 0), [errs, PARTS]);
+  // 11. (1.6.4 Part 25) the marks of changes not yet sent never keep an accounts' record: none is left after a hold (7), and a window that
+  //     starts from a copy ahead takes the copy's record even when the record is marked, while another marked key keeps its own value
+  const m7 = await q("localStorage.getItem('__rudolf_ls_d:bd95user')");
+  await q("(()=>{__rudolfLsQuiet('bd95user',JSON.stringify({accts:[{n:'Rogue',h:'x',r:'admin',id:'uR'}]}));__rudolfLsQuiet('bd95note','mine');localStorage.setItem('__rudolf_ls_d:bd95user','t1');localStorage.setItem('__rudolf_ls_d:bd95note','t2');return 1})()");
+  LS0 = {gen: 999999, data: {bd95user: REC, bd95setup: '1', bd95note: 'copy'}};
+  const p2 = await ctx.newPage(); await p2.goto(`http://127.0.0.1:${PORT}/`); await p2.waitForFunction(() => window.__rudolfLsAgain, null, {timeout: 30000});
+  const r11 = await p2.evaluate("JSON.stringify({u:localStorage.getItem('bd95user'),n:localStorage.getItem('bd95note'),mu:localStorage.getItem('__rudolf_ls_d:bd95user')})");
+  const v11 = JSON.parse(r11);
+  ok(`${tag} 11. a mark never keeps an accounts' record: none left after a hold, and a start from a copy ahead takes the copy's record (another marked key keeping its own)`, m7 == null && v11.u == REC && v11.n == 'mine' && v11.mu == null, [m7, r11.slice(0, 300)]);
   await ctx.close();
 }
 (async () => {

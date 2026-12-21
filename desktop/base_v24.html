@@ -19,7 +19,34 @@
  addEventListener('error',function(e){s('error: '+e.message+' @'+(e.filename||'').split('/').pop()+':'+e.lineno+':'+e.colno)});
  addEventListener('unhandledrejection',function(e){var r=e.reason;s('promise: '+(r&&r.stack||r))});window.__rdlog=s})();
  if(window.__rudolfLsFlush)return;
-(function(){var G='__rudolf_ls_gen',S=localStorage,P=Storage.prototype,si=P.setItem,ri=P.removeItem,cl=P.clear,t=0,NAT=window.RUDOLFD&&RUDOLFD.engine=='native',dk={},dall=0,LU,LA;try{var e=document.getElementById('rudolf-ls'),L=e&&JSON.parse(e.textContent);if(L&&L.data&&L.gen>(+S.getItem(G)||0)){var ks=[];for(var i=0;i<S.length;i++)ks.push(S.key(i));ks.forEach(function(k){if(k!=G&&!(k in L.data))ri.call(S,k)});for(var k in L.data)si.call(S,k,L.data[k]);si.call(S,G,String(L.gen))}}catch(x){}LU=LA=S.getItem('bd95user');function hd(j){if(j&&j.held&&window.__rudolfLsHeld)__rudolfLsHeld(j)}function push(){t=0;try{var g=(+S.getItem(G)||0)+1;si.call(S,G,String(g));var cu=S.getItem('bd95user'),inc=!NAT||dall||('bd95user' in dk),hh={'X-Rudolf-Token':RUDOLFD.token},fg=cu!==LU&&window.__rudolfLsGrant?__rudolfLsGrant():'';if(fg)hh['X-Rudolf-Fresh']=fg;LU=cu;if(NAT&&!dall){var st={},dl=[];for(var k in dk){var v=S.getItem(k);if(v===null)dl.push(k);else st[k]=v}dk={};return fetch('/api/lsync',{method:'POST',headers:hh,body:JSON.stringify({gen:g,part:1,set:st,del:dl})}).then(function(r){return r.json()}).then(function(j){if(j&&j.gen>(+S.getItem(G)||0)&&!j.held)si.call(S,G,String(j.gen));if(j&&j.ok&&!j.held&&inc)LA=cu;hd(j)}).catch(function(){})}var d={};for(var i=0;i<S.length;i++){var k=S.key(i);if(k!=G)d[k]=S.getItem(k)}dk={};dall=0;return fetch('/api/lsync',{method:'POST',headers:hh,body:JSON.stringify({gen:g,data:d})}).then(function(r){return r.json()}).then(function(j){if(j&&j.ok&&!j.held)LA=cu;hd(j)}).catch(function(){})}catch(x){return Promise.resolve()}}function sch(o){if(o===S&&!t)t=setTimeout(push,1500)}P.setItem=function(k,v){si.call(this,k,v);if(k!=G&&this===S){dk[k]=1;sch(this)}};P.removeItem=function(k){ri.call(this,k);if(this===S){dk[k]=1;sch(this)}};P.clear=function(){cl.call(this);if(this===S){dall=1;sch(this)}};window.__rudolfLsFlush=function(){if(t)clearTimeout(t);return push()};window.__rudolfLsQuiet=function(k,v){si.call(S,k,v)};window.__rudolfLsUndo=function(){if(LA==null)ri.call(S,'bd95user');else si.call(S,'bd95user',LA);LU=LA;return LA};window.__rudolfLsAgain=function(){LU=null;dk.bd95user=1;if(t)clearTimeout(t);return push()};addEventListener('pagehide',function(){if(t){clearTimeout(t);push()}})})();
+/* the page's storage, copied to rudolfd (POST /api/lsync). 1.6.4 (docs/plan-1.6.4.md Part 25): each change not yet sent has a mark
+   in the storage itself (__rudolf_ls_d:KEY, its value a token unique to that write; * for clear()), which every window of the
+   account sees: a window that starts from a copy ahead of the storage keeps the marked keys instead of taking the copy's, and sends
+   them; a send covers every window's marks and clears a mark only when its token is still the one it sent. The accounts' record
+   (bd95user) is always the copy's at a start: rudolfd holds back what an administrator did not allow (rudolfd-fresh.inc). */
+(function(){var G='__rudolf_ls_gen',M='__rudolf_ls_d:',S=localStorage,P=Storage.prototype,si=P.setItem,ri=P.removeItem,cl=P.clear,t=0,NAT=window.RUDOLFD&&RUDOLFD.engine=='native',LU,LA;
+function own(k){return String(k).indexOf('__rudolf_ls_')==0}
+function tok(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function mark(k){try{si.call(S,M+k,tok())}catch(x){}}
+function marks(){var m={},n=0;for(var i=0;i<S.length;i++){var k=S.key(i);if(k&&k.indexOf(M)==0){m[k.slice(M.length)]=S.getItem(k);n++}}m.__n=n;return m}
+function unmark(m,all){for(var k in m)if(k!='__n'&&(all||S.getItem(M+k)===m[k]))ri.call(S,M+k)}
+var go=0;try{var e=document.getElementById('rudolf-ls'),L=e&&JSON.parse(e.textContent);if(L&&L.data&&L.gen>(+S.getItem(G)||0)){var mk=marks(),every=!!mk['*'],ks=[];
+ var keep=function(k){return k!='bd95user'&&(every||Object.prototype.hasOwnProperty.call(mk,k))};
+ for(var i=0;i<S.length;i++)ks.push(S.key(i));ks.forEach(function(k){if(!own(k)&&!(k in L.data)&&!keep(k))ri.call(S,k)});
+ for(var k in L.data)if(!own(k)&&!keep(k))si.call(S,k,L.data[k]);
+ if(mk.bd95user!=null)ri.call(S,M+'bd95user');si.call(S,G,String(L.gen))}}catch(x){}
+try{go=marks().__n>0}catch(x){}
+LU=LA=S.getItem('bd95user');function hd(j){if(j&&j.held&&window.__rudolfLsHeld)__rudolfLsHeld(j)}
+function push(){t=0;try{var g=(+S.getItem(G)||0)+1;si.call(S,G,String(g));var mk=marks(),every=!!mk['*'],cu=S.getItem('bd95user'),inc=!NAT||every||mk.bd95user!=null,hh={'X-Rudolf-Token':RUDOLFD.token},fg=cu!==LU&&window.__rudolfLsGrant?__rudolfLsGrant():'';if(fg)hh['X-Rudolf-Fresh']=fg;LU=cu;
+ var done=function(j){if(j&&j.ok)unmark(mk,false);if(j&&j.held)ri.call(S,M+'bd95user');if(j&&j.ok&&!j.held&&inc)LA=cu;hd(j)};
+ if(NAT&&!every){var st={},dl=[];for(var k in mk){if(k=='__n'||own(k))continue;var v=S.getItem(k);if(v===null)dl.push(k);else st[k]=v}
+  return fetch('/api/lsync',{method:'POST',headers:hh,body:JSON.stringify({gen:g,part:1,set:st,del:dl})}).then(function(r){return r.json()}).then(function(j){if(j&&j.gen>(+S.getItem(G)||0)&&!j.held)si.call(S,G,String(j.gen));done(j)}).catch(function(){})}
+ var d={};for(var i=0;i<S.length;i++){var k=S.key(i);if(!own(k))d[k]=S.getItem(k)}
+ return fetch('/api/lsync',{method:'POST',headers:hh,body:JSON.stringify({gen:g,data:d})}).then(function(r){return r.json()}).then(done).catch(function(){})}catch(x){return Promise.resolve()}}
+function sch(o){if(o===S&&!t)t=setTimeout(push,1500)}
+P.setItem=function(k,v){si.call(this,k,v);if(this===S&&!own(k)){mark(k);sch(this)}};P.removeItem=function(k){ri.call(this,k);if(this===S&&!own(k)){mark(k);sch(this)}};P.clear=function(){cl.call(this);if(this===S){mark('*');sch(this)}};
+window.__rudolfLsFlush=function(){if(t)clearTimeout(t);return push()};window.__rudolfLsQuiet=function(k,v){si.call(S,k,v)};window.__rudolfLsUndo=function(){ri.call(S,M+'bd95user');if(LA==null)ri.call(S,'bd95user');else si.call(S,'bd95user',LA);LU=LA;return LA};window.__rudolfLsAgain=function(){LU=null;mark('bd95user');if(t)clearTimeout(t);return push()};addEventListener('pagehide',function(){if(t){clearTimeout(t);push()}});
+if(go)t=setTimeout(push,200)})();
 })();</script>
 <script>/* (1.6.0, the owner's Vivobook report 1) an app's own window (#app=NAME: oneapp59.js, the native desktop's windows): from its first paint
    without the desktop around the app and without the sign-in screen, which oneapp59.js shows only when the window really needs a

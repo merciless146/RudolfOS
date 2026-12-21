@@ -1076,10 +1076,21 @@ static void cur_theme_later(void)
 	char c[700]; snprintf(c, sizeof c, "setsid '%s' --cursor-theme '%s' </dev/null >>" RUN "/cursor.log 2>&1 &", exe, id);
 	if (run(c)) {} free(id);
 }
+/* 1.6.4 (docs/plan-1.6.4.md Part 25): the page's own keys (__rudolf_ls_gen, and the marks __rudolf_ls_d:KEY of changes not yet sent)
+   live in each window's storage only, never in the copy: a part that names one is refused */
+#define DLS_OWN "\"__rudolf_ls_"
+static void dls_ownk(const char *k, size_t kl, const char *v, size_t vl, void *d) { (void)v; (void)vl; if (kl >= sizeof DLS_OWN - 1 && !memcmp(k, DLS_OWN, sizeof DLS_OWN - 1)) *(int *)d = 1; }
+static int dls_has_own(const char *set, const char *del)
+{
+	int f = 0; dj_members(set, dls_ownk, &f);
+	for (int i = 0; del && !f; i++) { const char *e = dj_at(del, i); if (!e) break; e = dj_ws(e); if (!strncmp(e, DLS_OWN, sizeof DLS_OWN - 1)) f = 1; }
+	return f;
+}
 static void lsync_merge(struct req *r)
 {
 	const char *set = dj_get(r->body, "set"), *del = dj_get(r->body, "del");
 	if (!set || *dj_ws(set) != '{' || !dj_end(set, 0) || (del && (*dj_ws(del) != '[' || !dj_end(del, 0)))) { reply_err(r->fd, 400, "bad data"); return; }
+	if (dls_has_own(set, del)) { reply_err(r->fd, 400, "the page's own keys are not kept in the copy"); return; }
 	char lk[300]; snprintf(lk, sizeof lk, "%s.lock", desk_ls); int lf = open(lk, O_RDWR | O_CREAT | O_CLOEXEC, 0600); if (lf >= 0) flock(lf, LOCK_EX);
 	char *old = slurp(desk_ls, NULL); const char *od = old ? dj_get(old, "data") : NULL;
 	int cur = 0;

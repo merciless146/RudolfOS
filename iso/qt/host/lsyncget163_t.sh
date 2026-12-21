@@ -7,6 +7,8 @@
 #   2. a key that is not there: null, 200 (the native Settings then takes the last settings, as the page does)
 #   3. the accounts' record (bd95user: password hashes, sealed keys) and the password vault: refused (403), as desktop/accounts gives no hash
 #   4. lsync without a key: 400 ("key"), never the whole copy
+#   5. (1.6.4 Part 25) a part setting or deleting one of the page's own keys (__rudolf_ls_*): refused, the copy unchanged
+#   6. ...a value that only mentions them: kept
 # Needs root (unshare), gcc.   sh lsyncget163_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 [ -z "$LSG163_INNER" ] && exec env LSG163_INNER=1 unshare -m --propagation private sh "$0" "$@"
@@ -23,4 +25,11 @@ a=$($T/t GET 'key=bd95user'); b=$($T/t GET 'key=bd95vault')
 ok "3. the accounts' record and the password vault: refused (403), no hash given" "$(echo "$a" | grep -q '^HTTP/1.[01] 403' && echo "$b" | grep -q '^HTTP/1.[01] 403' && ! echo "$a$b" | grep -q 'p2\$' && echo 1)" "$a / $b"
 o=$($T/t GET '' )
 ok "4. lsync without a key: 400 (key), not the copy" "$(echo "$o" | grep -q '^HTTP/1.[01] 400' && echo 1)" "$o"
+# 1.6.4 (docs/plan-1.6.4.md Part 25): the page's own keys (__rudolf_ls_gen, the marks __rudolf_ls_d:KEY of changes not yet sent) are never
+# kept in the copy: a part naming one, set or deleted, is refused, and the copy is unchanged; a value that only mentions them is kept
+c0=$(cat /home/rudolf/.rudolf-ls.json)
+a=$($T/t POST '' '{"gen":8,"part":1,"set":{"__rudolf_ls_d:bd95note":"t1","bd95note":"x"},"del":[]}'); b=$($T/t POST '' '{"gen":8,"part":1,"set":{},"del":["__rudolf_ls_gen"]}')
+ok "5. a part setting or deleting one of the page's own keys: refused (400), the copy unchanged" "$(echo "$a" | grep -q '^HTTP/1.[01] 400' && echo "$b" | grep -q '^HTTP/1.[01] 400' && [ "$(cat /home/rudolf/.rudolf-ls.json)" = "$c0" ] && echo 1)" "$a / $b"
+o=$($T/t POST '' '{"gen":8,"part":1,"set":{"bd95note":"about __rudolf_ls_d: marks"},"del":[]}')
+ok "6. a part whose value only mentions them: kept (200)" "$(echo "$o" | grep -q '^HTTP/1.[01] 200' && grep -q 'about __rudolf_ls_d: marks' /home/rudolf/.rudolf-ls.json && ! grep -q '"__rudolf_ls_' /home/rudolf/.rudolf-ls.json && echo 1)" "$o"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
