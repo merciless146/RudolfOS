@@ -3415,6 +3415,78 @@ references and every place that makes HTML from a file, through Trusted Types). 
 (converted with it on GitHub's runner only, never shipped), the limits' refusals, all three engines.
 **Status (2026-12-20): decided; to build in 1.6.4.**
 
+### Part 25. Nothing written in a window is lost when another window starts (the owner, 2026-12-21)
+The owner, 2026-12-21, after #1406: "Yes. Write the plan to address it." On Native, every window is a page of its own, and all of
+them share the account's storage (`localStorage`, one origin). rudolfd keeps a copy of it (`/home/rudolf/.rudolf-ls.json`, sent
+by `POST /api/lsync`), and every new window's page starts from that copy (`base_v24.html`'s first script): **when the copy's number
+(`gen`) is ahead of the storage's own, the page takes every value of the copy and removes every key the copy lacks.** A page sends
+its changes 1.5 s after the last one. So a key written in the 1.5 s before another window opens is removed by the new window
+as it starts: the value is lost if it was new, or the old value comes back if it was changed or deleted. Nothing records the loss.
+
+**What makes the copy ahead.** On the Vivobook the copy's number moved from 87945 to 87954 in a few minutes (devlink 000888–000890).
+That happens because more than one program writes the copy: every page's send, the native Settings and Task Manager (`settings.c`,
+`taskmgr.c`, which `POST lsync` directly), rudolf-native's title bar (`rudolf-native.c`), and rudolfd itself when it holds back
+an unapproved change to the accounts' record (`rudolfd-fresh.inc`: "numbered past the page's, so its next start takes the copy's
+record back"). Those reasons are correct and stay: the copy must win for what *they* wrote. It must not win over what a window wrote
+a moment ago and has not sent yet.
+
+**Found by:** r2026122104 on the Vivobook: the chooser's question was dropped this way, so every "Add files" closed by itself.
+#1406 sends that one question first. This part fixes the cause for every key, so no other setting, draft or note can be lost in the
+same gap (a theme changed and another app opened at once; a setting changed just before a window opens).
+
+**Items:**
+1. **A mark for each unsent change, kept in the storage itself.** Today a page remembers its unsent keys in memory (`dk` in
+   `base_v24.html`), which no other window can see. Instead, each `setItem`, `removeItem` and `clear` on the account's storage
+   also writes a mark `__rudolf_ls_d:KEY` (`*` for `clear`) whose value is a token unique to that write (time and a random part).
+   One mark per key, never a shared list, so two windows writing at the same moment cannot overwrite each other's marks.
+   `__rudolfLsQuiet` (a value taken from the copy, already in it) writes no mark.
+2. **A window that starts keeps what is marked.** When the copy is ahead, the page still takes the copy, except for marked keys:
+   a marked key keeps its own value, or stays deleted, and the marks and the number key are never removed. Then, if any mark is
+   there, the page sends at once instead of waiting 1.5 s. The one exception is **the accounts' record (`bd95user`)**: the copy's
+   always wins at a start, marked or not, and its mark is dropped. rudolfd's copy is the authority for the accounts (it holds back
+   what an administrator did not allow), and that must not be weakened. A new account, made a moment before a window opens,
+   appears there once the send lands, a second or two later, through the existing `storage` event.
+3. **A send covers every mark, and clears only what it sent.** A send (the 1.5 s timer, `__rudolfLsFlush`, `pagehide`) reads
+   every mark in the storage, its own window's and others', and sends those keys' current values or deletions (the `part` form
+   rudolfd already merges, `lsync_merge`). Once rudolfd answers `ok`, each mark is removed only if its token is still the one read
+   before the send: a key written again during the send keeps its mark and goes in the next one. When rudolfd holds a change back
+   (`held`), the `bd95user` mark is dropped and `__rudolfLsHeld` runs as today; the other keys of that send are cleared as sent.
+   Two windows sending the same mark both send the same value, which is harmless.
+4. **A window that closed or crashed before sending.** Its marks are still in the storage, so the next window to start sends them
+   (item 2), and the shell's hidden pages send them within 1.5 s as now. Nothing waits for that window to come back.
+5. **Chromium and Lite.** Their desktop is one page, which sends the whole storage (`data`) rather than parts. They get the same
+   marks and the same rule at a start, so the page's own unsent keys survive a newer copy there too (after switching engines,
+   say), and the whole-storage send never includes the marks. Oracle's windows in Chromium only read the copy (`GET lsync?key=`)
+   and are unchanged.
+6. **rudolfd.** No change to its requests: `lsync`'s `part` form already does what item 3 needs. `lsync_merge` refuses keys
+   starting with `__rudolf_ls_` in `set` and `del` (400), so a mark can never be stored in the copy or given by `GET lsync`. If a
+   request does change, `confinepure.py --update` and `winapi.py --update` are run, as AGENTS.md asks.
+7. **What stays as it is.** When two writers change the same key within the same 1.5 s (a page and the native Settings, say),
+   the one whose value reaches rudolfd last wins, as today. Per-key times in the copy would settle that too, but they need a new
+   copy format for a case nobody has met; they are left out unless it is seen. #1406's send before the chooser opens stays: it
+   makes the chooser start faster, and does no harm.
+8. **Tests.**
+   - **Native, real rudolf-native on WebKitGTK** (`iso/qt/native/lsrace164_t.js`, run by `same_t.sh`; a workflow of its own):
+     1. One window sets a key and at once opens another, with the copy ahead: the new window sees the value, and the copy has it
+        within 2 s.
+     2. The same for a changed key and for a deleted one: the old value does not come back.
+     3. The native Settings changes a key while no window has it marked: the next window takes the Settings' value, as today.
+     4. A window killed before it sent: the next window to start sends its marked key.
+     5. Two windows writing different keys at the same moment: both keys reach the copy.
+     6. A change to the accounts' record an administrator did not allow: still put back in the page and in the copy, asked about
+        once, and never kept by a mark.
+     7. A mark sent as a key to `lsync`: refused.
+   - **Before the fix:** checks 1, 2 and 4 must fail on `main` before the change is made (shown in the PR), so the test is known to
+     catch the loss.
+   - **Already there, run again:** `xpicknative164_t.js`, `oneapp59_t.js`, `fresh164acct_t.js`, `storgo163_t.js`, `fsrace164_t.js`,
+     `setkeep163_t.sh`, `lsyncget163_t.sh`, `settings_t.js`, `taskmgr_t.js`, and Chromium's and Lite's `sharepages164` and
+     `same` comparisons (the page's start must look the same).
+- **Who:** Claude (the accounts' record and its holds, and rudolfd's `lsync`, are security-critical: AGENTS.md). Nothing for
+  Freebuff.
+- **Owner's checklist (Native, on the Vivobook):** change the theme in Settings and open File Explorer at once: the new theme
+  stays. Change the wallpaper in Personalize and open Oracle at once: the new wallpaper stays after a restart. "Add files" in ChatGPT
+  still opens the chooser. Add an account as an administrator and open a window at once: the account is listed within a few seconds.
+
 ## The order
 **What is left of 1.6.4 (the owner's decisions of 2026-12-20; everything else in this plan is built).** In order, security first:
 1. **Part 23, sharing a folder (Samba)**: Claude, items 1 to 7 and 9; then item 8's pages (Freebuff, Claude reviewing).
@@ -3511,6 +3583,9 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 19. **Part 22** -- Personalize (the owner, 2026-12-17; a Claude Code scheduled task once the plan is merged): the page's app and
    Settings' links first, then Native, then the deep links and the desktop's menu item. **The page's merged** (#1337); **Native's merged** (#1342); **the deep links built** (branch `personalize164-links`).
 
+20. **Part 25** -- nothing lost when another window starts (the owner, 2026-12-21; Claude): the Native test first, shown failing on
+   `main`, then items 1 to 6 together in one PR.
+
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both
    stages): Part 1, item 5 (the admin override of what Trusted Types refuses); turning on GitHub's private vulnerability
@@ -3547,6 +3622,7 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
     the update, Settings' links and search.
 15. **Parts 23 and 24** -- the owner's decisions first (serving a folder over SMB: whether, which server, the questions in Part 23;
     reading Word and OpenDocument files: which of Part 24's options); nothing of either is built before them.
+16. **Part 25** -- its checklist on the Vivobook (Native), once it is in a beta.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
