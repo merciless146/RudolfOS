@@ -68,6 +68,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **File Explorer and the other windows open sooner when the account's folder holds very many files.** Each window of the native
+  desktop (and the desktop itself at sign-in) used to read the whole account's folder before it showed; with a project folder of
+  over 200,000 files that took about 6 seconds a window. Now the desktop's own folders (Desktop, Documents, Downloads, Music,
+  Pictures, Videos, Games) and the files at the top are read first and the window shows; every other folder is added a moment
+  later, without anything being written. rudolfd also keeps the reading of those other folders for 30 seconds, so windows opened
+  one after another do not each read them again (a change made through the desktop throws it away at once; the copy is kept only
+  in memory, and goes when the folder is locked). Searching "everywhere" right after a window opens may miss those other
+  folders until they have come.
 - **A website's "Add files" on the native desktop opens the chooser again, not a plain File Explorer.** On the native desktop
   the file chooser is a window of its own, and on a computer with many files that window took several seconds to start; it
   then missed the question it was opened for and became an ordinary File Explorer (6 seconds later still), where a

@@ -57,7 +57,12 @@ async function hdWriteBytes(q,rel,b,base){const w=(x,body)=>rd('home/write?'+q+'
 function hdTooBig(acct){if(HD.bigSaid===acct)return;HD.bigSaid=acct;
  try{hlNote('account','This account\'s folder has more than 200,000 files and folders, so File Explorer shows only part of the largest folders in it (the desktop\'s own folders, Downloads among them, are always shown). Nothing is deleted.')}catch(e){}
  try{logEvt('sys','Home folder: more than 200,000 items; the listing is cut short (the desktop\'s own folders shown first)')}catch(e){}}
-async function hdLoadTree(acct,adm){acct=acct||HD.acct;const t=await rd('home/tree?acct='+encodeURIComponent(acct)+'&nodot=1'+(adm?'&t='+encodeURIComponent(adm):''));const obj={},snap=new Map();if(t.more)hdTooBig(acct);
+/* 1.6.4 (the owner's Vivobook, 2026-12-20: every File Explorer window took 6 s to open on the native desktop, where each window is a
+   page that reads the account's folder before it shows, and that folder held a project folder of 238,334 files): the desktop's own
+   folders and the files at the top first (part=first), the page shows; every other folder after (part=rest, hdLoadRest), added in
+   one go when it comes. An administrator's one-time answer (adm) is good for one request: that tree comes whole, as before. */
+async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acct='+encodeURIComponent(acct)+'&nodot=1'+(adm?'&t='+encodeURIComponent(adm):''),split=!adm;
+ const t=await rd(base+(split?'&part=first':''));const obj={},snap=new Map();if(t.more)hdTooBig(acct);
  const items=(t.items||[]).filter(i=>!i.p.split('/').some(x=>x.startsWith('.')));
  items.sort((a,b)=>a.p.length-b.p.length);
  const put=(parts,v)=>{let o=obj;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v};
@@ -73,7 +78,20 @@ async function hdLoadTree(acct,adm){acct=acct||HD.acct;const t=await rd('home/tr
   put(parts,v);snap.set(i.p,{v,ver:i.v})}};
  await Promise.all([work(),work(),work(),work()]);
  HOMESUB.forEach(s=>{if(!isDir(obj[s]))obj[s]={}});
- return {obj,snap}}
+ return {obj,snap,rest:split?{acct,base}:null}}
+/* the rest of the account's folder, once the page shows: what it lists that the tree has not got goes into the tree and the snapshot
+   together, in one go (so hdSync never sees a difference, and no folder is ever half there to be renamed or copied), as references
+   read from the disk when opened; a folder the page made meanwhile with the same name gets what was in it on the disk; nothing the
+   page has is replaced; a folder deleted meanwhile is not brought back. Then the open windows draw again. */
+async function hdLoadRest(r,gen){let t;try{t=await rd(r.base+'&part=rest')}catch(e){console.warn('home (the rest of the folder)',e);return}
+ if(HD.gen!==gen||!HOME||HD.acct!==r.acct)return;if(t.more)hdTooBig(r.acct);
+ const home=HOME,snap=HD.snap,items=(t.items||[]).filter(i=>!i.p.split('/').some(x=>x.startsWith('.'))).sort((a,b)=>a.p.length-b.p.length);let n=0;
+ for(const i of items){if(snap.has(i.p))continue;const parts=hdParts(i.p),nm=parts.at(-1);let o=home,ok=true;
+  for(const x of parts.slice(0,-1)){if(!isDir(o[x])){ok=false;break}o=o[x]}
+  if(!ok)continue;
+  if(i.d){if(!isDir(o[nm])){if(o[nm]!==undefined)continue;o[nm]={}}snap.set(i.p,{d:1})}
+  else{if(o[nm]!==undefined)continue;const v=hdRef(i.p,i.s,r.acct);o[nm]=v;snap.set(i.p,{v,ver:i.v})}n++}
+ if(n)try{EXPL.forEach(f=>f())}catch(e){}}
 /* everything in the home now: rel → value (folders: {d:1}) */
 function hdWalk(o,parts,out){for(const k in o){const v=o[k],p=parts.concat(k),rel=hdRel(p);if(isDir(v)){out.set(rel,{d:1,o:v});hdWalk(v,p,out)}else if(typeof v=='string')out.set(rel,{v,o,k})}return out}
 /* write what changed since the snapshot (the comparison is made now; the writes follow in order) */
@@ -238,6 +256,7 @@ async function hdMove(a){const acct=uid(),q='acct='+encodeURIComponent(acct),hom
  if(made&&await kvGet('home:'+uid())){HD.acct=null;a.disk=0;saveUser();const r=await _hl.apply(this,arguments);
   if(HOME&&!HOMELOCKED)setTimeout(()=>{if(USER===a&&!HD.moving){HD.moving=1;hdMove(a).finally(()=>{HD.moving=0})}},1500);return r}
  HD.snap=loaded.snap;HOME=loaded.obj;fs['C:'].USERS[uname()]=HOME;
+ if(loaded.rest){const g=HD.gen;setTimeout(()=>hdLoadRest(loaded.rest,g),30)}   /* (1.6.4: every other folder, after the page shows) */
  setTimeout(hdTrashSweep,5000);hdBinds();
  /* a new account's folder: the welcome file, as a home in C: had */
  if(![...HD.snap.values()].some(x=>!x.d))HOME.DOCUMENTS['WELCOME.TXT']=defaultHome().DOCUMENTS['WELCOME.TXT'];

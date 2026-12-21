@@ -312,8 +312,10 @@ static int home_unlock(const char *acct, const unsigned char *key, int session, 
 	if (session && owenc_get(acct) != 1) owm_unseal(acct);   /* (1.6.3 Part 5: the setting off, its partition is the clear profile's again) */
 	return 0;
 }
+static void home_tc_drop(const char *acct);   /* (1.6.4: the kept walk of the folder goes with its lock, below) */
 static int home_lock(const char *acct, int *busy)
 {
+	home_tc_drop(acct);
 	fp_signed_out(acct);   /* (1.6.3 Part 2: no finger until the password again) */
 	if (root_home_fwd()) return root_home_lock(acct, busy);   /* (1.6.1 Part 11) */
 	if (!home_acct_ok(acct)) return 400;
@@ -354,17 +356,23 @@ static void home_entry_json(str *s, int *n, const char *rel, const struct stat *
 #define HOME_TREE_LIM 200000   /* (a test may give another: homeapi_t.sh) */
 #endif
 static const char *const HOME_FIRST[] = { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Games", NULL };
+/* 1.6.4 (the owner's Vivobook, 2026-12-20: every File Explorer window took 6 s to open on the native desktop, where each window is a
+   page that reads the account's folder before it shows; that folder held 238,334 files in one project folder). part=first: the
+   desktop's own folders (HOME_FIRST), whole, and the files at the top; part=rest: every other folder at the top, whole. The page
+   shows after the first and adds the rest when it comes (home56.js hdLoadTree, hdLoadRest). Only at the top (no path). */
+static int home_part;   /* (0 all, 1 first, 2 rest: set for one walk by the tree request) */
 static int home_walk_one(int dfd, const char *rel, const char *name, str *s, int *n, int lim, int deep, int nodot);
 static int home_walk_json2(int dfd, const char *rel, str *s, int *n, int lim, int deep, int nodot)
 {
 	int over = 0;
-	if (!*rel) for (int i = 0; HOME_FIRST[i] && !over; i++) over = home_walk_one(dfd, rel, HOME_FIRST[i], s, n, lim, deep, nodot);
+	if (!*rel && home_part != 2) for (int i = 0; HOME_FIRST[i] && !over; i++) over = home_walk_one(dfd, rel, HOME_FIRST[i], s, n, lim, deep, nodot);
 	if (over) return over;
 	int fd2 = dup(dfd); DIR *d = fd2 < 0 ? NULL : fdopendir(fd2); if (!d) { if (fd2 >= 0) close(fd2); return 0; }
 	struct dirent *de;
 	while ((de = readdir(d))) {
 		if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
-		if (!*rel) { int first = 0; for (int i = 0; HOME_FIRST[i]; i++) if (!strcmp(de->d_name, HOME_FIRST[i])) first = 1; if (first) continue; }   /* (walked already) */
+		if (!*rel) { int first = 0; for (int i = 0; HOME_FIRST[i]; i++) if (!strcmp(de->d_name, HOME_FIRST[i])) first = 1; if (first) continue;   /* (walked already) */
+			if (home_part) { struct stat ps; if (fstatat(dfd, de->d_name, &ps, AT_SYMLINK_NOFOLLOW)) continue; if (home_part == 1 ? S_ISDIR(ps.st_mode) : !S_ISDIR(ps.st_mode)) continue; } }
 		if ((over = home_walk_one(dfd, rel, de->d_name, s, n, lim, deep, nodot))) break;
 	}
 	closedir(d); return over;
@@ -622,6 +630,38 @@ static void home_admit(struct req *r, const char *acct)
 
 static void rk_api(struct req *r, const char *acct, const char *sub, int post);   /* (1.6.4 Part 8, item 2: rudolfd-rekey.inc) */
 static void rk_reply_replaced(struct req *r, const char *acct, const char *err);
+/* 1.6.4 (the same report): the rest of the account's folder (part=rest), kept for 30 s, so the windows opened one after another do
+   not each walk a project folder of 200,000 files again. Kept only in RUN (memory), root's alone (0600); never the desktop's own
+   folders (always read afresh: Downloads changes under the page); any change rudolfd makes in the folder (home's requests other
+   than reading) and the folder's lock throw it away; what another program changed there shows at most 30 s late, as on a page
+   opened 30 s before. */
+#define HOME_TC RUN "/home-tree"
+#ifndef HOME_TC_LIFE
+#define HOME_TC_LIFE 30
+#endif
+static void home_tc_path(const char *acct, const char *k, char *o, size_t n) { snprintf(o, n, HOME_TC "/%s.%s", acct, k); }
+static void home_tc_drop(const char *acct) { char f[300]; home_tc_path(acct, "rest", f, sizeof f); unlink(f); home_tc_path(acct, "gen", f, sizeof f); unlink(f); }
+static void home_tc_changed(const char *acct)
+{
+	mkdir(HOME_TC, 0700); char f[300]; home_tc_path(acct, "rest", f, sizeof f); unlink(f);
+	home_tc_path(acct, "gen", f, sizeof f); int fd = open(f, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600); if (fd >= 0) close(fd);
+}
+/* the kept walk, when it is younger than HOME_TC_LIFE and than the last change (its JSON, malloc'd), else NULL */
+static char *home_tc_get(const char *acct, size_t *len)
+{
+	char f[300], g[300]; home_tc_path(acct, "rest", f, sizeof f); home_tc_path(acct, "gen", g, sizeof g);
+	struct stat a, b; if (lstat(f, &a) || !S_ISREG(a.st_mode) || a.st_uid != geteuid()) return NULL;
+	struct timespec now; clock_gettime(CLOCK_REALTIME, &now);
+	if (now.tv_sec - a.st_mtim.tv_sec >= HOME_TC_LIFE || now.tv_sec < a.st_mtim.tv_sec) { unlink(f); return NULL; }
+	if (!lstat(g, &b) && (b.st_mtim.tv_sec > a.st_mtim.tv_sec || (b.st_mtim.tv_sec == a.st_mtim.tv_sec && b.st_mtim.tv_nsec >= a.st_mtim.tv_nsec))) return NULL;
+	size_t n = 0; char *t = slurp(f, &n); if (t && len) *len = n; return t;
+}
+static void home_tc_put(const char *acct, const char *json, size_t n)
+{
+	mkdir(HOME_TC, 0700); char f[300], t[320]; home_tc_path(acct, "rest", f, sizeof f); snprintf(t, sizeof t, "%s.%d", f, (int)getpid());
+	int fd = open(t, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600); if (fd < 0) return;
+	int ok = write(fd, json, n) == (ssize_t)n; close(fd); if (ok) rename(t, f); else unlink(t);
+}
 static void api_home(struct req *r, const char *what, int post)
 {
 	if (!*what && !post) {
@@ -694,13 +734,22 @@ static void api_home(struct req *r, const char *what, int post)
 	{ const char *a = qparam(r->query, "path"); snprintf(p1, sizeof p1, "%s", a ? a : ""); }
 	if (!home_rel_ok(p1)) { close(root); reply_err(r->fd, 400, "bad path"); return; }
 	if (!strcmp(what, "tree") || !strcmp(what, "list")) {
+		const char *nd = qparam(r->query, "nodot");   /* (1.6.4: the page's own walks: names that start with a dot left out) */
+		const char *pa = qparam(r->query, "part"); int part = !pa ? 0 : !strcmp(pa, "first") ? 1 : !strcmp(pa, "rest") ? 2 : -1;
+		if (part < 0 || (part && (*p1 || strcmp(what, "tree")))) { close(root); reply_err(r->fd, 400, "part is first or rest, of the whole folder's tree"); return; }
+		int nodot = nd && !strcmp(nd, "1");
+		/* (the rest, kept: the page's own walk, nodot) */
+		if (part == 2 && nodot) { size_t L = 0; char *t = home_tc_get(acct, &L); if (t) { close(root); str s = { .b = t, .n = L, .cap = L + 1 }; reply_json(r->fd, &s); return; } }
 		int d = home_open_dir(root, p1); close(root);
 		if (d < 0) { reply_err(r->fd, 404, "no such folder"); return; }
 		str s = {0}; int n = 0; sadd(&s, "{\"ok\":true,\"items\":[");
-		const char *nd = qparam(r->query, "nodot");   /* (1.6.4: the page's own walks: names that start with a dot left out) */
-		int over = home_walk_json2(d, p1, &s, &n, HOME_TREE_LIM, !strcmp(what, "tree"), nd && !strcmp(nd, "1")); close(d);
-		sadd(&s, "],\"more\":%s}", over ? "true" : "false"); reply_json(r->fd, &s); return;
+		home_part = part; int over = home_walk_json2(d, p1, &s, &n, HOME_TREE_LIM, !strcmp(what, "tree"), nodot); home_part = 0; close(d);
+		sadd(&s, "],\"more\":%s}", over ? "true" : "false");
+		if (part == 2 && nodot && s.b) home_tc_put(acct, s.b, s.n);
+		reply_json(r->fd, &s); return;
 	}
+	/* (anything else asked of the folder may change it: the kept walk goes) */
+	if (strcmp(what, "stat") && strcmp(what, "read") && strcmp(what, "link")) home_tc_changed(acct);
 	if (!strcmp(what, "stat") || !strcmp(what, "read")) {
 		if (!*p1) { close(root); reply_err(r->fd, 400, "no file"); return; }
 		char last[256]; int pf = home_parent(root, p1, last, sizeof last, 0); close(root);

@@ -249,6 +249,8 @@ ASKED_BY_NONE = {
 # the places in the page whose path is a variable (or made in a way the reader above cannot follow), each reviewed: where the
 # path comes from, and that every value it can take is in WINAPI_PAGE (the audit fails on a new one, and on one that is gone)
 PAGE_VAR_SITES = {
+    ('home56.js', "rd(base+(split?'&part=first':''"): "home/tree (the account's own folder, its first part: 1.6.4, the owner's Vivobook, 6 s a window)",
+    ('home56.js', "rd(r.base+'&part=rest'"): "home/tree (the rest of the account's own folder, after the page shows)",
     ('wpdocx64.js', "rd(wprKid(mp"): "the .ODT reader's own local rd (the master page's header and footer text, 1.6.4 Part 24), not the page's rd: no request",
     ('btfiles64.js', "fetch('/api/'+p"): 'btfReq itself (WRAP: its callers\' bt/files/... strings are read)',
     ('phone64.js', "fetch('/api/'+p"): 'phReq itself (WRAP: its callers\' phone/... strings are read)',

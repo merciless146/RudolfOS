@@ -15,6 +15,8 @@ RDIR=; [ "$HAT_VIA" = helper ] && { RDIR="-DRD_ROOT_DIR=\"$T/root\""; mkdir -p $
 gcc -O1 -w $RDIR -o $T/t $HERE/fixtures/homeapi.c -lz 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
 # (1.6.4: also with a home listing limit of 40, for checks 30-34; built here, before the binds cover /home)
 gcc -O1 -w $RDIR -DHOME_TREE_LIM=40 -o $T/t40 $HERE/fixtures/homeapi.c -lz >$T/cc40 2>&1 || { echo "FAIL build (limit 40): $(head -c 600 $T/cc40)"; exit 1; }
+# (1.6.4: the kept rest of the tree lasting 2 s, for check 40)
+gcc -O1 -w $RDIR -DHOME_TC_LIFE=2 -o $T/t2 $HERE/fixtures/homeapi.c -lz >$T/cc2 2>&1 || { echo "FAIL build (life 2): $(head -c 600 $T/cc2)"; exit 1; }
 truncate -s 96M $T/img; mkfs.ext4 -q -F -O encrypt $T/img; mkdir $T/m; mount -o loop $T/img $T/m || { echo "SKIP: no loop device"; exit 0; }
 R=$T/m/accounts; N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $3"; F=$((F+1)); fi; }
@@ -207,8 +209,28 @@ ok "32. nodot=1: nothing whose name starts with a dot (.cache, .Trash, .rudolf)"
 o=$(t "GET home/tree?acct=u-boss")
 ok "33. without nodot (other callers): hidden names listed as before, nothing cut short under the usual limit" "$([ "$(has "$o" '".cache/c1"')" = 1 ] && [ "$(has "$o" '"more":false')" = 1 ] && [ "$(has "$o" '"Downloads/AURORA.JPG"')" = 1 ] && echo 1)" "$(echo "$o" | head -c 600)"
 o=$(t "GET home/tree?acct=u-boss&path=AAA%20Project&nodot=1"); ok "34. a sub-folder asked for: its own files, none of the desktop's folders mixed in" "$([ "$(has "$o" '"AAA Project/f60"')" = 1 ] && [ "$(has "$o" '"Downloads/')" = 0 ] && echo 1)" "$(echo "$o" | head -c 400)"
+# 1.6.4 (the owner's Vivobook, 2026-12-20: each File Explorer window took 6 s on the native desktop, reading a folder of 238,334 files
+# first): part=first (the desktop's own folders and the files at the top) and part=rest (every other folder), the rest kept 30 s
+printf 'top' > "$U/top.txt"; mkdir -p "$U/Zed"; printf 'z' > "$U/Zed/z1"
+PL() { echo "$1" | tail -1 | sed 's/^[^|]*|//' | python3 -c 'import json,sys;print("\n".join(sorted(i["p"] for i in json.load(sys.stdin)["items"])))' 2>/dev/null; }
+JQ() { echo "$1" | tail -1 | sed 's/^[^|]*|//' | python3 -c "import json,sys; j=json.load(sys.stdin); P=set(i['p'] for i in j['items']); print(1 if ($2) else 0)" 2>/dev/null; }
+of=$(t "GET home/tree?acct=u-boss&nodot=1&part=first"); orr=$(t "GET home/tree?acct=u-boss&nodot=1&part=rest"); oa=$(t "GET home/tree?acct=u-boss&nodot=1")
+ok "35. part=first: the desktop's own folders whole and the files at the top; no other folder" "$(JQ "$of" "'Downloads/FREEBUFF.DEB' in P and 'Desktop/note.txt' in P and 'top.txt' in P and 'Zed' not in P and 'AAA Project' not in P and not any(p.startswith('AAA Project/') for p in P)")" "$(echo "$of" | head -c 500)"
+ok "36. part=rest: every other folder whole; none of the first's" "$(JQ "$orr" "'Zed/z1' in P and 'AAA Project/f60' in P and 'Zed' in P and 'top.txt' not in P and not any(p.split('/')[0] in ('Desktop','Documents','Downloads','Music','Pictures','Videos','Games') for p in P)")" "$(echo "$orr" | head -c 500)"
+a=$(PL "$of"); b=$(PL "$orr"); c=$(PL "$oa")
+ok "37. the two together are the whole tree, nothing twice" "$([ -n "$c" ] && [ "$(printf '%s\n%s\n' "$a" "$b" | sort)" = "$(printf '%s\n' "$c" | sort)" ] && [ -z "$(printf '%s\n%s\n' "$a" "$b" | sort | uniq -d)" ] && echo 1)" "first $(echo "$a" | wc -l), rest $(echo "$b" | wc -l), all $(echo "$c" | wc -l)"
+: > "$U/Zed/z2"; o=$(t "GET home/tree?acct=u-boss&nodot=1&part=rest")
+ok "38. the rest is kept (root's alone, in RUN); a file another program made since is not seen within its 30 s" "$([ -f /run/rudolf/home-tree/u-boss.rest ] && [ "$(stat -c %a /run/rudolf/home-tree/u-boss.rest)" = 600 ] && [ "$(JQ "$o" "'Zed/z2' not in P and 'Zed/z1' in P")" = 1 ] && echo 1)" "$(ls -la /run/rudolf/home-tree 2>&1)"
+o=$(t "POST home/mkdir?acct=u-boss&path=Zed/sub" "GET home/tree?acct=u-boss&nodot=1&part=rest")
+ok "39. a change through rudolfd (a folder made) throws it away: the next rest is read afresh (z2 and sub seen)" "$(JQ "$o" "'Zed/z2' in P and 'Zed/sub' in P")" "$(echo "$o" | head -c 400)"
+: > "$U/Zed/z3"; $T/t2 $R "GET home/tree?acct=u-boss&nodot=1&part=rest" >/dev/null; : > "$U/Zed/z4"; timeout 3 tail -f /dev/null; o=$($T/t2 $R "GET home/tree?acct=u-boss&nodot=1&part=rest")
+ok "40. ...and it lasts its time only (built with 2 s: read afresh after)" "$(JQ "$o" "'Zed/z4' in P")" "$(echo "$o" | head -c 300)"
+o=$(t "GET home/tree?acct=u-boss&part=bogus" "GET home/tree?acct=u-boss&nodot=1&part=rest&path=Zed" "GET home/list?acct=u-boss&part=first")
+ok "41. part is first or rest, of the whole folder's tree only (400 otherwise)" "$([ "$(echo "$o" | grep -c ' 400 ')" = 3 ] && echo 1)" "$o"
+rm -rf "$U/Zed" "$U/top.txt"
 rm -rf "$U/AAA Project" "$U/.cache" "$U/Downloads/AURORA.JPG" "$U/Downloads/FREEBUFF.DEB" "$U/Games/game.bin" "$U/Desktop/note.txt"
 o=$(BIND=1 t "POST home/lock?acct=u-boss")
+ok "42. the folder's lock throws the kept rest away (no file names left in RUN)" "$([ ! -e /run/rudolf/home-tree/u-boss.rest ] && echo 1)" "$(ls -la /run/rudolf/home-tree 2>&1)"
 if [ "$HAT_VIA" = helper ]; then
 	# (1.6.1: the checks above went through the helper: with a drives helper that only fails, the unlock fails)
 	mv $T/root/drives $T/root/drives.real; printf '#!/bin/sh\necho "the stand-in helper"\nexit 200\n' > $T/root/drives; chmod 700 $T/root/drives
