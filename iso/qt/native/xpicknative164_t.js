@@ -9,6 +9,7 @@
 //   4. the question never comes: the window closes by itself within about 6 s, answers "cancelled" (so nothing waits for ever),
 //      is never a plain File Explorer, and says why in the log
 //   5. Enter on a picture in the chooser chooses it: the asker gets that picture's path, and the window closes
+//   6. rudolfd's copy of the storage is newer than the pages' own (r2026122104 on the Vivobook): still the chooser, and its answer arrives
 // Run by same_t.sh: SAME_SCRIPT=xpicknative164_t.js SAME_PORT=8762 SAME_DSP=:92 sh same_t.sh OUT
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process');
 const [BIN, D, OUT, PORT, DSP] = process.argv.slice(2);
@@ -77,6 +78,16 @@ async function native() {
   let seen = false; plain = false; for (let i = 0; i < 40; i++) { await wait(500); const e = exs(); if (e.length) { seen = true; if (await neval('explorer', STATE) == 'plain') plain = true } else if (seen) break }
   const gone = Date.now() - t2, ans = await neval('paint', "localStorage.getItem('bd95xpicka:nevernever1')"), logl = fs.readFileSync(path.join(OUT, 'native.log'), 'utf8');
   ok('4. its question never comes: closes by itself (within 12 s), answers cancelled, never a plain File Explorer, says why in the log', !plain && !exs().length && gone < 12000 && /"v":null/.test(ans || '') && /xpick: the chooser nevernever1 closed without opening: its question never came/.test(logl), {plain, gone, ans});
+  // 6. rudolfd's copy of the storage is newer than the pages' own (the owner's Vivobook, 2026-12-21, r2026122104: every chooser
+  //    closed itself, "its question never came"): a page that starts takes the copy and drops what the copy lacks, so the question,
+  //    written a moment before and not yet sent (lsync waits 1.5 s), was dropped by the chooser's own page as it began
+  await closeChooser();
+  { const f = path.join(D, 'ls.json'), L = JSON.parse(fs.readFileSync(f, 'utf8')); L.gen = (+L.gen || 0) + 1000; fs.writeFileSync(f, JSON.stringify(L)) }
+  r = await ask('newer.test', 'do-portal');
+  const pic6 = await neval('explorer', "(()=>{const W=wins.find(w=>w.app=='explorer');const p=homePath('PICTURES'),n='a.png';return xpickEnter(W,[...p,n])?JSON.stringify([...p,n]):'no'})()");
+  await until(() => !exs().length, 8000); await until(async () => (await neval('do-portal', 'window.__pk')) != 'wait', 4000); const got6 = await neval('do-portal', 'window.__pk');
+  const dbg6 = await neval('do-portal', "JSON.stringify(Object.keys(localStorage).filter(k=>/xpick/.test(k)).map(k=>k+'='+localStorage.getItem(k).slice(0,60)).concat(['gen='+localStorage.getItem('__rudolf_ls_gen')]))");
+  ok('6. rudolfd\'s copy of the storage newer than the pages\': still the chooser, and the picture chosen reaches the asker', r.st == 'pick' && /newer\.test/.test(r.title || '') && pic6 && pic6 != 'no' && got6 == JSON.stringify([JSON.parse(pic6)]), {r, pic6, got6, dbg6});
   NP.kill(); NP = null;
 }
 (async () => { try { await native() } catch (e) { ok('Native did the steps', 0, e.stack); if (NP) NP.kill() }
