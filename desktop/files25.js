@@ -1,8 +1,11 @@
 /* ===== V25 File Explorer: places sidebar, tabs, split view, thumbnails, preview pane, search in contents,
    undo, properties, Open with / default apps, ZIP, disks and USB drives, folders on this computer ===== */
+/* (1.6.4) a file kept on the disk (a "rudolfdisk:" reference) is text for the editors only when it is small enough to be read in first
+   (home56.js hdFill); a large one is never handed to them: it opens read-only (dl27.js) */
+const txtOk=v=>typeof v=='string'&&!v.startsWith('data:')&&!(typeof isDlRef=='function'&&isDlRef(v)&&!(typeof hdSmallRef=='function'&&hdSmallRef(v)!=null));
 const OPENERS=[ /* key, label, icon, test(ext,value), open(path) */
- ['notepad','Notepad','🗒️',(e,v)=>typeof v=='string'&&!v.startsWith('data:'),p=>notepad(p)],
- ['code','Code Editor','🧑‍💻',(e,v)=>typeof v=='string'&&!v.startsWith('data:'),p=>launchWith('code',p)],
+ ['notepad','Notepad','🗒️',(e,v)=>txtOk(v),p=>notepad(p)],
+ ['code','Code Editor','🧑‍💻',(e,v)=>txtOk(v),p=>launchWith('code',p)],
  ['wordpro','WordPro','📝',e=>e=='RDOC'||e=='DOC'||e=='DOCX'||e=='ODT'||e=='TXT'||e=='RTF',p=>wordpro(p)],   /* (1.6.3 Part 1: .RDOC and .DOCX too; 1.6.4 Part 24: .ODT and old .DOC; WordPro tells what it opens by its bytes) */
  ['paint','Paint','🎨',(e,v)=>/^data:image\/(png|jpe?g|gif|webp|bmp)/.test(v),p=>paint(p)],
  ['viewer','Image Viewer','🖼️',(e,v)=>/^data:image\//.test(v),p=>launchWith('viewer',p)],

@@ -30,7 +30,11 @@ function docTabs(W,o){
  const show=k=>{keep();T.i=k;const t=cur();o.set(t.content);o.status('');draw()};
  const add=(p,content)=>{keep();T.tabs.push({p,content,saved:content});T.i=T.tabs.length-1;o.set(content);o.status('');draw()};
  const newTab=()=>add(null,'');
- const open=p=>{if(!p)return;const k=T.tabs.findIndex(t=>t.p&&t.p.join('\\')==p.join('\\'));if(k>=0){show(k);return}const n=node(p);if(typeof n!='string')return o.status('That file cannot be opened here.');
+ const open=p=>{if(!p)return;const k=T.tabs.findIndex(t=>t.p&&t.p.join('\\')==p.join('\\'));if(k>=0){show(k);return}let n=node(p);if(typeof n!='string')return o.status('That file cannot be opened here.');
+  /* (1.6.4: the HP desktop's index.html) a file kept on the disk: a small one read in first (home56.js hdFill), a large one never shown as
+     its reference (Saving would have written that line over the file) */
+  if(typeof isDlRef=='function'&&isDlRef(n)){if(typeof hdSmallRef=='function'&&hdSmallRef(n)!=null){o.status('Opening…');hdFill(p).then(ok=>{const m=node(p);if(ok||typeof m=='string'&&!isDlRef(m))open(p);else o.status('That file could not be read from the disk.')});return}
+   return o.status('That file is too large to edit here: open it from File Explorer to read it.')}
   const t=cur();if(t&&!t.p&&!dirty(t)&&t.content===''){keep();t.p=p;t.content=t.saved=n;o.set(n);o.status('');draw();return}add(p,n)};
  const write=(t,p)=>{const d=dirOf(p);if(!isDir(d)){o.status('That folder no longer exists.');return false}d[p.at(-1)]=t.content;try{save()}catch(e){}t.p=p;t.saved=t.content;
   try{typeof sfx=='function'&&sfx('notify')}catch(e){}try{EXPL.forEach(f=>f())}catch(e){}o.status('Saved '+p.join('\\'));draw();return true};
