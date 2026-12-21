@@ -53,7 +53,7 @@ jobs:
       - name: "same_t.js icons-line: Native's desktop icons against Chromium's"
         run: |
           mkdir -p out
-          NODE_PATH=$PWD/node_modules SAME_SCRIPT=same_t.js SAME_PORT=8774 SAME_DSP=:174 sh iso/qt/native/same_t.sh $PWD/out icons-line $RUNNER_TEMP/rudolf-native > result.txt 2>&1; r=$?
+          NODE_PATH=$PWD/node_modules SAME_SCRIPT=same_t.js SAME_PORT=8774 SAME_DSP=:174 sh iso/qt/native/same_t.sh $PWD/out icons-line $RUNNER_TEMP/rudolf-native > result.txt 2>&1 && r=0 || r=$?   # (bash -e: a failure must still reach the cat below)
           cat result.txt
           grep -qE '^[0-9]+/[0-9]+ passed' result.txt || r=1   # (a test that only said SKIP did not pass)
           exit $r

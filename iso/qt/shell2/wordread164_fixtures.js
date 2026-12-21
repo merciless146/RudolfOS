@@ -7,7 +7,9 @@ const S = require('./wordread164_source.js');
 const dir = path.resolve(process.argv[2] || path.join(require('os').tmpdir(), 'wordread164-fixtures'));
 fs.mkdirSync(dir, {recursive: true});
 fs.writeFileSync(path.join(dir, 'pixel.png'), Buffer.from(S.PIXEL_PNG_BASE64, 'base64'));
-fs.writeFileSync(path.join(dir, 'source.html'), S.SOURCE_HTML);
+/* (the picture given inline: opened as a Writer document, <img src="pixel.png"> became a link to an outside file, which the readers
+   rightly show as "not fetched"; a data: picture is embedded, as a picture in a real document is) */
+fs.writeFileSync(path.join(dir, 'source.html'), S.SOURCE_HTML.replace('src="pixel.png"', 'src="data:image/png;base64,' + S.PIXEL_PNG_BASE64 + '"'));
 fs.writeFileSync(path.join(dir, 'source.fods'), S.SOURCE_FODS);
 fs.writeFileSync(path.join(dir, 'source.fodp'), S.SOURCE_FODP);
 const bin = process.env.SOFFICE || process.env.LIBREOFFICE || 'soffice';
@@ -15,7 +17,10 @@ const profile = 'file://' + path.join(dir, 'lo-profile').replace(/\\/g, '/');
 function convert(file, target) {
   const out = path.join(dir, 'out-' + target.replace(/[^a-z0-9]/gi, '_'));
   fs.mkdirSync(out, {recursive: true});
-  execFileSync(bin, ['--headless', '--nologo', '--nodefault', '--nofirststartwizard', '-env:UserInstallation=' + profile, '--convert-to', target, '--outdir', out, path.join(dir, file)], {cwd: dir, stdio: 'inherit', timeout: 120000});
+  /* (an .html opens in Writer/Web, which has no Word or ODF text export -- "no export filter" on GitHub's runner and here: opened as a
+     Writer document instead) */
+  const inf = /\.html$/.test(file) ? ['--infilter=HTML (StarWriter)'] : [];
+  execFileSync(bin, ['--headless', '--nologo', '--nodefault', '--nofirststartwizard', '-env:UserInstallation=' + profile, ...inf, '--convert-to', target, '--outdir', out, path.join(dir, file)], {cwd: dir, stdio: 'inherit', timeout: 120000});
   return out;
 }
 function take(out, ext, name) {

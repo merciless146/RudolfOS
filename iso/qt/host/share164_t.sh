@@ -59,6 +59,8 @@ fi
 T=$SH164_T; W=/mnt
 mount --make-rprivate /; mount -t tmpfs -o mode=0711 none $W
 gcc -O1 -w -o $W/t $HERE/fixtures/fsuserapi.c -lz 2>$W/cc || { cat $W/cc; echo "FAIL build rudolfd's fs/ (fsuserapi.c)"; exit 1; }
+# (built before /run, /home and /media are covered below: on GitHub's runner the sources are under /home/runner and vanish with it)
+if [ "$SH164_SMB" = 1 ]; then gcc -O2 -w -DRR_TEST -DRR_TEST_CONF="\"$W/rr.conf\"" -o $W/drives $SYS/rudolf-drives.c 2>$W/cc || { cat $W/cc; echo "FAIL build the drives helper"; exit 1; }; fi
 mount -t tmpfs none /run; mkdir -p /run/rudolf; mount -t tmpfs none /home; mount -t tmpfs none /media
 cp /etc/passwd $W/passwd; cp /etc/group $W/group
 grep -q '^rudolf:' $W/passwd || echo 'rudolf:x:1000:1000::/home/rudolf:/bin/sh' >> $W/passwd
@@ -72,7 +74,6 @@ echo uAdm1 > /run/rudolf/home-session
 ID=0123456789abcdef; SP=/run/rudolf/shares/2001/$ID
 if [ "$SH164_SMB" = 1 ]; then
 	printf 'RR_TEST_RUN=/run/rudolf\nRR_TEST_AUMAP=%s/map\nRR_TEST_HEALTH=%s/health.log\nRR_TEST_DIR=%s/root\nRR_TEST_SHARES=/run/rudolf/shares\n' $W $W $W > $W/rr.conf; mkdir -p $W/root
-	gcc -O2 -w -DRR_TEST -DRR_TEST_CONF="\"$W/rr.conf\"" -o $W/drives $SYS/rudolf-drives.c || { echo "FAIL build the drives helper"; exit 1; }
 	o=$(printf '%s\n%s\n\n' "$SH164_U" "$SH164_PW" | $W/drives share-mount 2001 $ID 192.168.164.2 DADDIO-MINT.local "John's Stuff" 3 0 2>&1)
 	ok "1. \\\\DADDIO-MINT.local\\John's Stuff opened as Rudolf OS opens a share (the drives helper's share-mount, SMB 3, the kernel's SMB client), for the account's user" "$(echo "$o" | grep -q '^mounted' && awk -v p=$SP '$2==p' /proc/mounts | grep -q ' cifs ' && [ "$(stat -c %u $SP)" = 2001 ] && echo 1)" "$o $(awk -v p=$SP '$2==p' /proc/mounts)"
 else
