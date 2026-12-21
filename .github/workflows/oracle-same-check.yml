@@ -61,6 +61,9 @@ jobs:
         name: TEMPORARY (Part 21 item 7 step 4) the linkmenu pictures, into the log
         run: |
           fc-match sans-serif; fc-match system-ui; fc-match monospace
+          echo "HOME=$HOME XDG_CONFIG_HOME=$XDG_CONFIG_HOME XDG_DATA_HOME=$XDG_DATA_HOME LANG=$LANG LC_ALL=$LC_ALL GDK_SCALE=$GDK_SCALE XDG_CURRENT_DESKTOP=$XDG_CURRENT_DESKTOP"
+          ls -la ~/.config ~/.config/fontconfig ~/.config/gtk-3.0 2>&1 | head -30; ls /etc/fonts/conf.d | tr '\n' ' '; echo
+          fc-match -v 'DejaVu Sans' | grep -E 'hint|antialias|rgba|lcdfilter|autohint|embolden'; locale -a | head
           cd out && python3 -c "
           import io,base64,json;from PIL import Image
           for e in ('std','nat'):
