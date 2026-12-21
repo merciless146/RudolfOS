@@ -68,6 +68,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A website's "Add files" on the native desktop opens the chooser again, not a plain File Explorer.** On the native desktop
+  the file chooser is a window of its own, and on a computer with many files that window took several seconds to start; it
+  then missed the question it was opened for and became an ordinary File Explorer (6 seconds later still), where a
+  double-click opened the file instead of choosing it. The chooser now reads its question the moment it starts and waits for
+  it if needed; a chooser window is a chooser or nothing (if its question never comes it closes by itself and the website is
+  told it was cancelled).
 - **Sharing a folder: the computer's name (1.6.4 Part 23).** The name other computers see while folders are shared can be
   changed (an administrator's; 1 to 15 letters, digits and hyphens), or set back to the default Rudolf-XXXX. Sharing that is on
   starts again at once under the new name.

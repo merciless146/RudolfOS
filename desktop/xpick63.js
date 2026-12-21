@@ -169,15 +169,34 @@ function xpickNativeAsk(o){return new Promise(res=>{const id=Math.random().toStr
   if(rq==null)end(null);   /* (the request is gone: withdrawn, or the chooser closed without answering) */
   else if(a)end(a.v==null?null:a.v)},150);
  try{oaPost({op:'open',app:'explorer',file:'@pick:'+id})}catch(e){end(null)}})}
-function xpickNativeOpen(){if(!xpickNative()||ONEAPP.k!='explorer')return false;
- const m=/^@pick:([a-z0-9]{6,40})$/i.exec(String(ONEAPP.file||'').trim());if(!m)return false;
- let q=null;try{q=JSON.parse(localStorage.getItem(XPK_NQ(m[1])))}catch(e){}
- if(!q||!q.o)return false;
+/* 1.6.4 (the owner's Vivobook, 2026-12-20: ChatGPT's "Add files" opened a plain File Explorer some 15 s later, whose double-click
+   opened the file instead of choosing it). The chooser's window is a page of its own, which starts its app only once the
+   account's folders are read -- seconds on a home of 200,000 files -- and it found no question then, so oneapp59.js opened an
+   ordinary File Explorer after waiting 6 s for a folder called "@pick:...". Now the question is read as this page starts (and
+   waited for, up to 15 s, if it is not there yet); a window opened for a question is a chooser or nothing, never an ordinary
+   File Explorer: with no question it answers "cancelled", says why in the log, and closes. */
+function xpickNativeId(){try{if(!xpickNative()||ONEAPP.k!='explorer')return null;const m=/^@pick:([a-z0-9]{6,40})$/i.exec(String(ONEAPP.file||'').trim());return m?m[1]:null}catch(e){return null}}
+const XPK_T0=Date.now();let XPK_EARLY=null,XPK_LATE=0;
+(()=>{const id=xpickNativeId();if(!id)return;
+ const rd=()=>{if(XPK_EARLY)return true;try{const q=JSON.parse(localStorage.getItem(XPK_NQ(id)));if(q&&q.o){XPK_EARLY=q;if(Date.now()-XPK_T0>50)XPK_LATE=Date.now()-XPK_T0;return true}}catch(e){}return false};
+ if(rd())return;addEventListener('storage',e=>{if(e.key==XPK_NQ(id))rd()});
+ const iv=setInterval(()=>{if(rd()||Date.now()-XPK_T0>15000)clearInterval(iv)},100)})();
+function xpickNativeGiveUp(id,why){console.warn('xpick: the chooser '+id+' closed without opening: '+why+' ('+(Date.now()-XPK_T0)+' ms after its page began)');
+ try{localStorage.setItem(XPK_NA(id),JSON.stringify({v:null,at:Date.now()}))}catch(e){}
+ setTimeout(()=>{try{oaPost({op:'close'})}catch(e){try{window.close()}catch(x){}}},80)}
+function xpickNativeOpen(){const id=xpickNativeId();if(!id)return false;
+ let q=XPK_EARLY;if(!q){try{q=JSON.parse(localStorage.getItem(XPK_NQ(id)))}catch(e){}}
+ if(!q||!q.o){   /* (not come yet: waited for, then given up) */
+  (async()=>{for(let i=0;i<50&&!XPK_EARLY;i++)await new Promise(r=>setTimeout(r,100));
+   if(XPK_EARLY)xpickNativeOpen1(id,XPK_EARLY);else xpickNativeGiveUp(id,'its question never came')})();return true}
+ if(XPK_LATE)console.warn('xpick: the chooser '+id+'\'s question came '+XPK_LATE+' ms after its page began');
+ xpickNativeOpen1(id,q);return true}
+function xpickNativeOpen1(id,q){const m=[null,id];
  const o=q.o;let W=null,done=false;
  const answer=v=>{if(done)return;done=true;try{localStorage.setItem(XPK_NA(m[1]),JSON.stringify({v:v==null?null:v,at:Date.now()}))}catch(e){}
   setTimeout(()=>{try{oaPost({op:'close'})}catch(e){try{window.close()}catch(x){}}},80)};
  W=explorer(xpickStart(o),{pick:true,mode:o.mode=='save'?'save':'open',multiple:!!o.multiple&&o.mode!='save',folder:!!o.folder&&o.mode!='save',types:xpickTypes(o),name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,pickId:o.pick!=null?String(o.pick):null,resolve:answer});
- if(!W)return false;
+ if(!W){xpickNativeGiveUp(id,'File Explorer did not open');return}
  /* (the window fills the window it was given) */
  setTimeout(()=>{try{W.el.style.cssText='left:0;top:0;width:'+innerWidth+'px;height:'+innerHeight+'px;z-index:1'}catch(e){}},60);
  /* (Escape anywhere in this window cancels: it holds only the chooser) */
@@ -187,8 +206,7 @@ function xpickNativeOpen(){if(!xpickNative()||ONEAPP.k!='explorer')return false;
  addEventListener('pagehide',()=>{if(done)return;done=true;try{localStorage.setItem(XPK_NA(m[1]),JSON.stringify({v:null,at:Date.now()}))}catch(e){}});
  /* (its app went away, or the request was withdrawn: the request key is gone) */
  const iv=setInterval(()=>{if(done)return clearInterval(iv);let still=null;try{still=localStorage.getItem(XPK_NQ(m[1]))}catch(e){still='1'}
-  if(!still){clearInterval(iv);if(W.__xpk&&!W.__xpk.done)W.__xpk.finish(null)}},600);
- return true}
+  if(!still){clearInterval(iv);if(W.__xpk&&!W.__xpk.done){console.warn('xpick: the chooser '+id+' closed: its question was withdrawn ('+(Date.now()-XPK_T0)+' ms after its page began)');W.__xpk.finish(null)}}},600)}
 /* explorerPick: the answer is the chosen page paths, or null */
 function explorerPick(o){o=o||{};if(xpickNativeAsker())return xpickNativeAsk(o);const mode=o.mode=='save'?'save':'open',start=xpickStart(o),types=xpickTypes(o);
  return new Promise(res=>explorer(start,{pick:true,mode,multiple:!!o.multiple&&mode!='save',folder:!!o.folder&&mode!='save',types,name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,note:o.note,pickId:o.pick!=null?String(o.pick):null,resolve:res}))}

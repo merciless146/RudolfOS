@@ -1,0 +1,32 @@
+name: The file chooser on the native desktop (1.6.4, the owner's Vivobook, 2026-12-20)
+# Paint asks "Save changes to NAME?" before closing its window or New when the picture changed, on Chromium mode's page
+# and on Native (iso/qt/native/xpicknative164_t.js).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['xpicknative164']
+    paths: ['desktop/xpick63.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/xpicknative164_t.js', '.github/workflows/xpicknative164-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+  pull_request:
+    paths: ['desktop/xpick63.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/xpicknative164_t.js', '.github/workflows/xpicknative164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "xpicknative164_t.js: the chooser's own window on Native (asked, late, never)"
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xpicknative164_t.js SAME_PORT=8762 SAME_DSP=:92 sh iso/qt/native/same_t.sh $PWD/out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xpicknative164, retention-days: 7, path: out}
