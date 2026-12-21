@@ -2,3 +2,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
 #desk { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
 #starting { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #cbd5e1; font: 15px system-ui, sans-serif; }
 .tab { position: fixed; left: 0; top: 0; width: 0; height: 0; border: 0; background: #fff; display: block; visibility: hidden; }
+/* 1.6.4 (docs/plan-1.6.4.md Part 21, item 7, step 3): an Oracle window on the native desktop (the shell at #app=..., html.oa) in
+   Chromium's unframed mode. Chromium 159 still draws its own ─ □ ✕ over the top right of an unframed window (Linux's frame view
+   lays its caption buttons out whenever its frame is custom, and an unframed app's frame always is), where they showed in Oracle's
+   tab strip under Rudolf's frame's own. The desktop page starts 28 px down (the caption buttons' row: 26 px of the client at
+   Chromium 159, measured), and the native desktop cuts those 28 px away with Chromium's 4 px edge (rudolf-native's oracle_client),
+   so only Rudolf's buttons show. Chromium mode's desktop (the shell full screen, no #app) is unchanged; a window made full screen
+   (a website's full screen) has no caption buttons and no band. */
+@media (display-mode: unframed) { html.oa #desk { top: 28px; height: calc(100% - 28px); } }

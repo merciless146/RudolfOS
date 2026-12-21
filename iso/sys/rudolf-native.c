@@ -1674,8 +1674,12 @@ static void oracle_client(Client *c, XWindowAttributes *wa)
 	   same_oracle_t on 2026-12-06 (after Part 31) read Standard's page 896x469 and Native's 888x461 inside frames of one size and
 	   with every other part's height equal (title 34, tabs 28, toolbar 38, bookmarks 33), the 8 px each way Chromium keeps inside
 	   its window around the page. Cut, the page is the frame's client and the two engines' pictures line up part for part.
-	   RUDOLF_ORACLE_INSET still sets another cut (tests, or a Chromium that keeps its strip). */
-	const char *in = getenv("RUDOLF_ORACLE_INSET"); int t = 4, l = 4, r = 4, b = 4; if (in) sscanf(in, "%d %d %d %d", &t, &l, &r, &b);
+	   RUDOLF_ORACLE_INSET still sets another cut (tests, or a Chromium that keeps its strip).
+	   (1.6.4 Part 21, item 7, step 3) and 28 px more above: Chromium 159 still draws its own ─ □ ✕ at the top right of an unframed
+	   window (its Linux frame lays them out whenever the frame is custom, and an unframed app's always is), so they showed faintly
+	   in Oracle's tab strip beside Rudolf's own. The shell, opened at #app=... in unframed mode, starts the desktop page 28 px down
+	   (iso/shell/shell.css: the buttons' row, 26 px of the client, measured), and that band is cut here with the 4 px edge. */
+	const char *in = getenv("RUDOLF_ORACLE_INSET"); int t = 4 + 28, l = 4, r = 4, b = 4; if (in) sscanf(in, "%d %d %d %d", &t, &l, &r, &b);
 	c->it = t; c->il = l; c->ir = r; c->ib = b; c->cw = wa->width - l - r; c->ch = wa->height - t - b; if (c->cw < 100) c->cw = 100; if (c->ch < 100) c->ch = 100;
 	oracle_keys(c->w);
 	oracle_busy(0);
