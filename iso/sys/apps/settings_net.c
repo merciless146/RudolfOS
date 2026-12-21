@@ -1190,10 +1190,12 @@ void page_net(void)
 	p_msg("Connections here are profiles that control whether Rudolf OS may use the network. Actual connectivity is provided by the device you are using; the OS cannot join real Wi‑Fi networks itself.", 1);
 	{ GtkWidget *w = gtk_drawing_area_new(); gtk_widget_add_events(w, GDK_BUTTON_PRESS_MASK); g_signal_connect(w, "draw", G_CALLBACK(lnk_draw), NULL); g_signal_connect(w, "button-press-event", G_CALLBACK(lnk_press), NULL); p_put(w); p_label_named("nsmoved", w); p_custom(lnk_lay, w, 10, 0); }
 	metered_part();
+	/* (1.6.4 Part 23 item 8: where the page has it -- share164.js draws Sharing at once, and the modems, Share this connection and VPN
+	   sections come after it as their answers come in; Chromium is the baseline) */
+	share_part();
 	modems_part();
 	hotspot_part();
 	vpn_part();
-	share_part();
 	if (set_admin()) p_footer(net_dirty, net_foot);
 	{ GtkWidget *w = gtk_drawing_area_new(); gtk_widget_set_no_show_all(w, TRUE); p_put(w); if (ALIVE) g_object_remove_weak_pointer(G_OBJECT(ALIVE), (gpointer *)&ALIVE); ALIVE = w; g_object_add_weak_pointer(G_OBJECT(w), (gpointer *)&ALIVE); }
 	set_note("net %d %u", nwl, NETS ? NETS->len : 0);

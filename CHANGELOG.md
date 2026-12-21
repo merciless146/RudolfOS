@@ -69,6 +69,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Native Settings › Network: the Sharing section is where the page has it, after Metered connection (it was at the end, after VPN).
 - File Explorer: a small file kept on the disk (an account with more files than the sign-in reads, or one a Linux app made) opened in
   Notepad, or another editor, showed `rudolfdisk:{…}` instead of its text, and saving there would have written that over the file (the HP
   desktop's `index.html`). It is now read from the disk before any app opens it; a large file is never offered to the editors.
