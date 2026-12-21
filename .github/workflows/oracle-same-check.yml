@@ -58,12 +58,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: 'oracle-same-${{ matrix.chrome }}', retention-days: 7, path: out}
       - if: always()
-        name: TEMPORARY (Part 21 item 7 step 4) the linkmenu pictures, small, into the log
+        name: TEMPORARY (Part 21 item 7 step 4) the linkmenu pictures, into the log
         run: |
-          cd out && for f in std-linkmenu.png nat-linkmenu.png cmp-linkmenu-ctx.std.png cmp-linkmenu-ctx.nat.png cmp-linkmenu-ctx.diff.png; do [ -f $f ] || continue
-            echo "=== $f $(python3 -c "from PIL import Image;print(Image.open('$f').size)")"; cat ${f%.png}.json 2>/dev/null; echo
-            python3 -c "
-          import sys,io,base64;from PIL import Image
-          I=Image.open('$f').convert('RGB')
-          if I.size[0]>900: I=I.resize((I.size[0]//2,I.size[1]//2))
-          b=io.BytesIO();I.save(b,'JPEG',quality=80);print(base64.b64encode(b.getvalue()).decode())"; done
+          fc-match sans-serif; fc-match system-ui; fc-match monospace
+          cd out && python3 -c "
+          import io,base64,json;from PIL import Image
+          for e in ('std','nat'):
+            r=json.load(open(e+'-linkmenu.json'))['ctx'];I=Image.open(e+'-linkmenu.png').convert('RGB').crop((r[0]-4,r[1]-4,r[0]+r[2]+4,r[1]+r[3]+4))
+            b=io.BytesIO();I.save(b,'PNG');print('=== '+e+'-ctx',r);print(base64.b64encode(b.getvalue()).decode())
+          import glob
+          for f in sorted(glob.glob('cmp-linkmenu-ctx.diff.png')):
+            b=io.BytesIO();Image.open(f).convert('RGB').save(b,'PNG');print('=== '+f);print(base64.b64encode(b.getvalue()).decode())
+          " || true
