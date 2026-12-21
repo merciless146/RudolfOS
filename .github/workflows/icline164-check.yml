@@ -57,8 +57,6 @@ jobs:
           cat result.txt
           grep -qE '^[0-9]+/[0-9]+ passed' result.txt || r=1   # (a test that only said SKIP did not pass)
           exit $r
-      - if: always()   # TEMPORARY (cifix164 diagnosis): the pictures into the log
-        run: for f in out/icons-line.icons.std.png out/icons-line.icons.nat.png; do echo "B64BEGIN $f"; base64 -w0 $f; echo; echo B64END; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: icline164, retention-days: 7, path: "out\nresult.txt"}
