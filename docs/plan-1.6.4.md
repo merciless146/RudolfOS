@@ -3526,6 +3526,33 @@ or key in the repository, the Library or a test; no help finding games; the test
   Native and Chromium mode: it plays with sound; the keyboard, a gamepad and the on-screen pad; a battery save kept after closing
   it; a save state; a ZIP of it added too.
 
+### Part 27. Native's text drawn as Chromium draws it: subpixel smoothing (the owner, 2026-12-21)
+Found while repairing the checks (PR #1413): on GitHub's runner, which is the Ubuntu 24.04 that Rudolf OS's release is built on
+and whose WebKitGTK Native uses, every Native-against-Chromium picture with much text differs by just over the 2 % limit (Line icon
+style 4.49 %, File Explorer's sidebar 2.48 %, its cloud 2.06 %; its watch and Trash pass just under). Up close the only difference
+is the text's smoothing: Chromium draws it with **subpixel (coloured) smoothing**, as the system's fontconfig asks (`fc-match -v
+sans`: `rgba: 1`, `hintstyle: 1`, `lcdfilter: 1`); Native's WebKitGTK draws it in **grayscale**. Telling GTK the same
+(`gtk-xft-rgba=rgb` in its settings.ini) changed nothing, so WebKitGTK chooses its text's smoothing some other way. On the
+development machine (WebKitGTK 2.52) both draw grayscale and the pictures pass, so the difference shows on Rudolf OS's own build.
+AGENTS.md: Native must look exactly as Chromium does; Chromium is the baseline and is never changed to match; no limit loosened.
+
+**Items:**
+1. **Find how this WebKitGTK picks text smoothing.** The version Rudolf OS ships (the release's `libwebkit2gtk-4.1` from Ubuntu
+   24.04, read from the release log), its source for that version: Cairo or Skia, the font options it reads (the GdkScreen's,
+   `WebKitSettings`, the web process's own fontconfig reading, an environment variable), and whether the web process is told the
+   options or reads them itself. Written into this part.
+2. **Native follows the system's setting** the way that finding shows (rudolf-native.c: the screen's font options from
+   fontconfig's defaults for the default pattern, or the setting WebKitGTK reads), so Native's text is smoothed as Chromium's is
+   on the same system: subpixel where fontconfig says subpixel, grayscale where it says none. Lite (rudolf-webkit.c) the same.
+   Nothing changed in Chromium, in the pictures' references or in any limit.
+3. **Tests.** The failing comparisons pass on GitHub's runner with their limits as they are: `same_t.js icons-line` (the Line
+   icon style check), the transfers check's native-side, native-cloud, native-watch and native-trash; a check that Native's text
+   on a page reads subpixel on a system that asks for it and grayscale on one that does not (two fontconfig files, as the
+   comparison's own). The weekly full comparison (`same-weekly.yml`) run on the branch.
+- **Who:** Claude (Native's drawing; a scheduled task).
+- **Owner's checklist:** on Native (Vivobook, Dell), text in File Explorer and Settings looks as sharp as in Chromium mode, with
+  the same faint colour at the letters' edges when looked at closely.
+
 ## The order
 **What is left of 1.6.4 (the owner's decisions of 2026-12-20; everything else in this plan is built).** In order, security first:
 1. **Part 23, sharing a folder (Samba)**: Claude, items 1 to 7 and 9; then item 8's pages (Freebuff, Claude reviewing).
@@ -3626,8 +3653,10 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
    `main`, then items 1 to 6 together in one PR. **Built** (branch `lsmarks164`: `lsrace164_t.js` checks 1, 2 and 4 failed on `main`,
    6/6 with the marks; `fresh164acct_t.js` check 11, `lsyncget163_t.sh` checks 5 and 6).
 
-21. **Part 26** -- the NES in Emu (the owner, 2026-12-21; Freebuff, Claude reviewing): the core (item 1) first, then items 2 to 4
+21. **Part 26** -- the NES in Emu (the owner, 2026-12-21; Claude's scheduled task, track N, at the owner's word of 2026-12-21 16:08 CST): the core (item 1) first, then items 2 to 4
    with the tests (item 5) in one PR.
+
+22. **Part 27** -- Native's text smoothed as Chromium's (the owner, 2026-12-21; Claude, track N): item 1 first, then 2 and 3 in one PR.
 
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both
@@ -3667,6 +3696,7 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
     reading Word and OpenDocument files: which of Part 24's options); nothing of either is built before them.
 16. **Part 25** -- its checklist on the Vivobook (Native), once it is in a beta.
 17. **Part 26** -- the NES checklist with a game of the owner's own, once a beta and the Library's package have the core.
+18. **Part 27** -- the text's look on Native, once in a beta.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
