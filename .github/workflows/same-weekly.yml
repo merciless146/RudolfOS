@@ -63,7 +63,7 @@ jobs:
         env: {SAME_SCRIPT: '${{ matrix.script }}', SAME_SHARD: '${{ matrix.shard }}', DESK_DISK: '${{ matrix.disk }}', DESK_SLOW: '${{ matrix.slow }}'}
         run: |
           mkdir -p out
-          NODE_PATH=$PWD/node_modules SAME_PORT=8770 SAME_DSP=:170 sh iso/qt/native/same_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-native > result.txt 2>&1; r=$?
+          NODE_PATH=$PWD/node_modules SAME_PORT=8770 SAME_DSP=:170 sh iso/qt/native/same_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-native > result.txt 2>&1 && r=0 || r=$?   # (bash -e: a failure must still reach the cat below)
           cat result.txt
           grep -qE '^[0-9]+/[0-9]+ passed' result.txt || r=1   # (a test that only said SKIP did not pass)
           {
