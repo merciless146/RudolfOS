@@ -396,6 +396,8 @@ out.append('static const char *const MOBMODE[][2] = {' + ','.join('{ %s, %s }' %
 # out), linux26.js's LX_MIME and LX_MIME_ALIAS (the Linux apps that open each kind), links60.js's LK_NO, phonecalls59.js's PHONE59
 def jstest(src, e, v):
     t = src.strip()
+    # (1.6.4, files25.js txtOk: text for the editors, a small file kept on the disk too; the values tried here are never such files)
+    t = t.replace('txtOk(v)', "(typeof v=='string'&&!v.startsWith('data:'))")
     t = re.sub(r"typeof v=='string'", 'isinstance(v, str)', t)
     RX = []; t = re.sub(r"/((?:[^/\\]|\\.)+)/\.test\((\w)\)", lambda m: (RX.append(m.group(1).replace('\\/', '/')), 'bool(re.search(RX[%d], %s))' % (len(RX) - 1, m.group(2)))[1], t)
     t = re.sub(r"(\w)\.startsWith\(('[^']*')\)", r'\1.startswith(\2)', t)
