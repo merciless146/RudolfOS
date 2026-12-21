@@ -69,6 +69,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The release now builds the sharing helper and the finder (rudolf-smb, rudolf-smbad) into the base layer, and rebuilds it when
+  their sources change: the 1.6.4 Part 23 PRs added them to mkrootfs.sh only, and the release's own check stopped it.
 - **File Explorer and the other windows open sooner when the account's folder holds very many files.** Each window of the native
   desktop (and the desktop itself at sign-in) used to read the whole account's folder before it showed; with a project folder of
   over 200,000 files that took about 6 seconds a window. Now the desktop's own folders (Desktop, Documents, Downloads, Music,
