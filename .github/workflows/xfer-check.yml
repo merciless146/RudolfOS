@@ -365,8 +365,6 @@ jobs:
       - name: ...and drawn by the graphics path (Mesa's), as the HP draws
         if: always()
         run: mkdir -p out/share-gpu && SH_DRAW=gpu NODE_PATH=$PWD/node_modules SAME_SCRIPT=share164_t.js SAME_PORT=8788 SAME_DSP=:88 sh iso/qt/native/same_t.sh $PWD/out/share-gpu
-      - if: always()   # TEMPORARY (cifix164 diagnosis): the pictures after the drags into the log
-        run: for f in out/share/7-refused.png out/share-gpu/7-refused.png; do [ -f $f ] || continue; convert $f -resize 50% -quality 70 /tmp/x.jpg; echo "B64BEGIN $f"; base64 -w0 /tmp/x.jpg; echo; echo B64END; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: share164-native, retention-days: 7, path: out}

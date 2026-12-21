@@ -31,7 +31,7 @@ const STEPS = String.raw`(function(){
  const calls=async w=>(await T()).calls.filter(c=>c[1]==w);
  const exp=async()=>{if(X&&X.el.isConnected)return X;X=typeof OA=='object'&&OA.main&&OA.main.app=='explorer'?OA.main:explorer(homePath());await reload();await until(()=>grp('Phones')&&grp('Cloud')&&rowsOf('Drives').length>=3);return X};
  const search=async q=>{X.xNetApi.home();await wait(150);const d=X.body.querySelector('.deep');if(!d.checked){d.checked=true;d.onchange({target:d})}const s=X.body.querySelector('.sr');s.value=q;s.oninput({target:s});
-  return until(()=>{const b=X.body.querySelector('.xsrch');return b&&!/Looking|Searching|Stop/.test(b.textContent)&&X.body.querySelectorAll('.xc tr[data-k]').length>=5},15000)};
+  return until(()=>{const b=X.body.querySelector('.xsrch');const rw=[...X.body.querySelectorAll('.xc tr[data-k]')];return b&&!/Looking|Searching|Stop/.test(b.textContent)&&rw.length>=5&&rw.every(r=>(r.dataset.n||'').toLowerCase().includes(q.toLowerCase()))},15000)};   /* (results only: the home view's own folders, also 5 and more, satisfied it before the search began on GitHub's slower runner) */
  const res=()=>[...X.body.querySelectorAll('.xc tr[data-k]')].map(r=>({n:r.dataset.n,sub:((r.querySelector('small')||{}).textContent||'').trim()}));
  const dbl=n=>{const r=[...X.body.querySelectorAll('.xc tr[data-k]')].find(r=>r.dataset.n==n);r.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));return!!r};
  window.__sd164win=()=>X;
