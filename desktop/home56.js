@@ -343,3 +343,22 @@ function recPanel(W){if(!W||!W.body||W.body.querySelector('.recp'))return;const 
 {const _tr=trash;trash=function(){const r=_tr.apply(this,arguments);try{recPanel(wins.filter(w=>w.body&&w.body.querySelector('.tl')&&w.body.querySelector('.em')).at(-1))}catch(e){}return r};A.trash=trash}
 function recAsk(msg){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';o.innerHTML=ttUi`<div class='rmbox' role='alertdialog'><p></p><div class='rmrow'><button class='no'>Cancel</button><button class='ok pri'>Delete now</button></div></div>`;
  o.querySelector('p').textContent=msg;const done=v=>{o.remove();res(v)};o.querySelector('.no').onclick=()=>done(false);o.querySelector('.ok').onclick=()=>done(true);document.body.appendChild(o);o.querySelector('.no').focus()})}
+
+/* 1.6.4 (the owner's father, the HP desktop, 2026-12-21: Notepad showed a 49-byte index.html as `rudolfdisk:{"p":…,"s":49,…}`, and a
+   Save there would have written that line over the page). A small file past the first HD_EAGER read at sign-in -- or one a Linux app
+   made since -- is kept as a reference like a large one; the editors were handed the reference as if it were the file's text. Now a
+   small reference in the account's folder is read from the disk and put in its place (the snapshot too, at the version it had, so
+   nothing is written back and the 15 s re-read leaves it) before any app opens it: File Explorer's Open, Open with and default apps,
+   launchWith, and the editors' own Open (doctabs59.js). Large files stay references and open read-only as before (dl27.js dlOpen). */
+function hdSmallRef(v){const r=typeof v=='string'&&hdOn()?hdRefRel(v):null;if(r==null)return null;const i=dlRefInfo(v);return i&&!hdLarge({p:r,s:+i.s||0})?r:null}
+const HD_FILLING=new Map();
+function hdFill(path){const v=node(path),r=hdSmallRef(v);if(r==null)return Promise.resolve(false);const key=HD.acct+'|'+r;
+ if(HD_FILLING.has(key))return HD_FILLING.get(key);
+ const acct=HD.acct,gen=HD.gen,p=(async()=>{let val;try{val=hdValue(path.at(-1),await hdRead(r,acct))}catch(e){return false}
+  if(HD.gen!==gen||HD.acct!==acct)return false;const d=dirOf(path);if(!isDir(d)||d[path.at(-1)]!==v)return false;   /* (moved or changed meanwhile: left alone) */
+  d[path.at(-1)]=val;const s=HD.snap.get(r);HD.snap.set(r,{v:val,ver:s?s.ver:undefined});return true})().finally(()=>HD_FILLING.delete(key));
+ HD_FILLING.set(key,p);return p}
+const hdFillThen=(path,f)=>{try{if(path&&hdSmallRef(node(path))!=null)return hdFill(path).then(()=>f())}catch(e){}return f()};
+{const _op=openPath;openPath=function(path){const a=arguments,t=this;return hdFillThen(path,()=>_op.apply(t,a))}}
+{const _lw=launchWith;launchWith=function(k,p){const a=arguments,t=this;return hdFillThen(p,()=>_lw.apply(t,a))}}
+OPENERS.forEach(o=>{if(typeof o[4]=='function'){const f=o[4];o[4]=p=>hdFillThen(p,()=>f(p))}});
