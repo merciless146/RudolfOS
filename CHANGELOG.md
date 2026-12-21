@@ -69,6 +69,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Native: nothing written in a window is lost when another window starts (plan Part 25). A window's page started from rudolfd's copy of
+  the storage and, when that copy was newer, removed what another window had written in the 1.5 s before it was sent; each unsent change
+  now has a mark in the storage itself, kept at a start and cleared once sent. The accounts' record is still always the copy's, and
+  rudolfd refuses the marks.
 - Native: "Add files" in a website (ChatGPT's, in Oracle) opened a chooser that closed itself again (r2026122104 on the Vivobook):
   the chooser's window starts from rudolfd's copy of the storage, and dropped the question asked a moment before it reached the copy.
   The question is now sent to the copy before the window opens.

@@ -254,6 +254,8 @@ class H(http.server.BaseHTTPRequestHandler):
             if m == 'POST':
                 o = json.loads(b); g = max(int(o.get('gen') or 0), int(L.get('gen') or 0) + 1)
                 # (1.6.0: a native page's part, its changed keys put into the copy, as rudolfd-desktop.inc lsync_merge does)
+                if o.get('part') and any(str(k).startswith('__rudolf_ls_') for k in list(o.get('set') or {}) + list(o.get('del') or [])):
+                    return self.send(400, json.dumps({'ok': False, 'error': "the page's own keys are not kept in the copy"}), 'application/json')   # (as rudolfd's lsync_merge, 1.6.4 Part 25)
                 if o.get('part'):
                     d = dict(L.get('data') or {})
                     for k in o.get('del') or []: d.pop(k, None)

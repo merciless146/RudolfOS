@@ -3584,7 +3584,8 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
    Settings' links first, then Native, then the deep links and the desktop's menu item. **The page's merged** (#1337); **Native's merged** (#1342); **the deep links built** (branch `personalize164-links`).
 
 20. **Part 25** -- nothing lost when another window starts (the owner, 2026-12-21; Claude): the Native test first, shown failing on
-   `main`, then items 1 to 6 together in one PR.
+   `main`, then items 1 to 6 together in one PR. **Built** (branch `lsmarks164`: `lsrace164_t.js` checks 1, 2 and 4 failed on `main`,
+   6/6 with the marks; `fresh164acct_t.js` check 11, `lsyncget163_t.sh` checks 5 and 6).
 
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both
