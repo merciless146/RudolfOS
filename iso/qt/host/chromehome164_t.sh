@@ -25,9 +25,10 @@ run() { WHERE=$1; shift; DISPLAY=$DSP timeout -k 5 100 "$@" $NS --user-data-dir=
 # the "real" home, with a Desktop as the account's has
 R=$W/real; mkdir -p $R/Desktop
 # without the throwaway home: the launcher lands in the home (what happened on the laptop)
-# (without the runner's own XDG_CONFIG_HOME and the like, which GitHub sets for every step: with them the launchers went to the runner's
-#  real home rather than this one, so the control saw none)
-run $R env -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_DESKTOP_DIR -u XDG_DATA_DIRS HOME=$R XDG_DATA_HOME=$R/.local/share "$CHROME"
+# (the home laid out as a desktop session's is, its variables pointing into it, as chromehome.sh does for the test's own: with only
+#  HOME and XDG_DATA_HOME, GitHub's runner wrote the launchers elsewhere, so the control saw none)
+mkdir -p $R/.local/share $R/.config $R/.cache
+run $R env HOME=$R XDG_DATA_HOME=$R/.local/share XDG_CONFIG_HOME=$R/.config XDG_CACHE_HOME=$R/.cache XDG_DESKTOP_DIR=$R/Desktop "$CHROME"
 before=$(find $R -name 'chrome-*' | wc -l)
 rm -rf $R; mkdir -p $R/Desktop
 # with it: in the test's own folder, nothing in the real one
