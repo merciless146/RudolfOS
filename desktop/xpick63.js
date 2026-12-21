@@ -168,7 +168,11 @@ function xpickNativeAsk(o){return new Promise(res=>{const id=Math.random().toStr
  const iv=setInterval(()=>{let a=null,rq='1';try{a=JSON.parse(localStorage.getItem(XPK_NA(id)));rq=localStorage.getItem(XPK_NQ(id))}catch(e){}
   if(rq==null)end(null);   /* (the request is gone: withdrawn, or the chooser closed without answering) */
   else if(a)end(a.v==null?null:a.v)},150);
- try{oaPost({op:'open',app:'explorer',file:'@pick:'+id})}catch(e){end(null)}})}
+ /* 1.6.4 (the owner's Vivobook, 2026-12-21, r2026122104: every chooser closed itself, "its question never came"): a window's page
+    starts from rudolfd's copy of the storage and, when that copy is newer than the pages' own, drops what it lacks -- the question,
+    written a moment before and not sent yet (lsync waits 1.5 s). So it is sent first (at most 3 s), and the window opened after */
+ Promise.race([Promise.resolve(window.__rudolfLsFlush&&window.__rudolfLsFlush()).catch(()=>{}),new Promise(r=>setTimeout(r,3000))]).then(()=>{
+  if(done)return;try{oaPost({op:'open',app:'explorer',file:'@pick:'+id})}catch(e){end(null)}})})}
 /* 1.6.4 (the owner's Vivobook, 2026-12-20: ChatGPT's "Add files" opened a plain File Explorer some 15 s later, whose double-click
    opened the file instead of choosing it). The chooser's window is a page of its own, which starts its app only once the
    account's folders are read -- seconds on a home of 200,000 files -- and it found no question then, so oneapp59.js opened an

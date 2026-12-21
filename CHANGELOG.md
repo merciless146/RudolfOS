@@ -69,6 +69,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Native: "Add files" in a website (ChatGPT's, in Oracle) opened a chooser that closed itself again (r2026122104 on the Vivobook):
+  the chooser's window starts from rudolfd's copy of the storage, and dropped the question asked a moment before it reached the copy.
+  The question is now sent to the copy before the window opens.
 - The release now builds the sharing helper and the finder (rudolf-smb, rudolf-smbad) into the base layer, and rebuilds it when
   their sources change: the 1.6.4 Part 23 PRs added them to mkrootfs.sh only, and the release's own check stopped it.
 - **File Explorer and the other windows open sooner when the account's folder holds very many files.** Each window of the native
