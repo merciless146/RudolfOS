@@ -75,6 +75,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Developers: `docs/dualboot-hardware-test.md`, the owner's real-hardware test of Rudolf OS beside Windows (install beside,
+  switching, Windows untouched, larger, the Windows partition opened, smaller from Recovery, encrypted), for the next beta.
 - Native Settings › Network: the Sharing section is where the page has it, after Metered connection (it was at the end, after VPN).
 - File Explorer: a small file kept on the disk (an account with more files than the sign-in reads, or one a Linux app made) opened in
   Notepad, or another editor, showed `rudolfdisk:{…}` instead of its text, and saving there would have written that over the file (the HP

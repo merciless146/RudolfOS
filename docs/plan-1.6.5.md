@@ -313,3 +313,59 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
 4. **Never a dead end**: Settings › Display › "Use the desktop's compositor" (on by default), and off by itself if it fails.
 5. **Lite and Chromium mode unchanged.**
 Who: Claude (Native's window manager), tests against Chromium's pictures as Part 15 lists them.
+
+### Part 12. Dasher: Rudolf OS's own email app (the owner, 2026-12-21)
+The owner, 2026-12-21: "Would an E-mail service for Rudolf be possible?", then, of the two kinds offered (an app for one's own
+email, or a mail server on the computer): "We will go with option 1", and of the names offered: "Dasher is the best option."
+**Dasher** reads and sends the person's own email from the accounts they already have (Gmail, Outlook.com, an internet provider's,
+any IMAP/SMTP account), as Thunderbird does. It is not a mail server: running one at home was advised against (most providers
+block port 25, home addresses are refused as spam, a domain and an always-on computer are needed). Until Dasher is built, webmail
+in Oracle and Thunderbird from Flathub (Linux apps) already work. The name: Blitzen's fellow reindeer; a quick look (2026-12-21)
+found no email software under it (the "DASHER" marks found were cancelled, or an IT services company's, or office supplies');
+to be looked at properly before a release that carries it.
+
+**Items:**
+1. **The mail helper.** A page cannot speak IMAP or SMTP, so a small helper does (`rudolf-mail`), started for the signed-in
+   account as its own Linux user (through rudolf-launchd, 1.6.4 Part 11 item 5), confined (Landlock: the account's mail folder
+   and nothing else of the disk; seccomp's allow-list; network out only, to the account's configured servers' ports), reached
+   only through rudolfd's requests (`mail/*`: accounts, folders, list, fetch, send, move, delete, search), which keep rudolfd's
+   token, peer check and confinement. TLS always (IMAPS 993 or STARTTLS on 143; SMTP submission 465 or 587), certificates
+   checked against the system's store, never "accept anyway" without the person's explicit choice per server and a warning.
+   A C or Rust library chosen in the first PR from what Debian carries (libetpan, or a small IMAP client of Rudolf's own over
+   OpenSSL), with its licence and size named.
+2. **Signing in.** OAuth 2.0 for Gmail and Outlook.com when Rudolf OS has its own registered client (Google's verification for
+   mail scopes is the owner's step: what it needs is written down for the owner first); until then, and for every other
+   provider, the server's own sign-in with an app password (the account page saying where each provider makes one). Every
+   sign-in and token in the account's keyring (as the cloud drives' are, 1.6.4 Part 20 item 8), never in a file or the page's
+   storage. A provider's settings found from the address (Thunderbird's autoconfig database, shipped with Dasher, and the
+   provider's own autoconfig), else typed in.
+3. **The mail itself, private.** Messages cached in the account's encrypted home (fscrypt), in Maildir, as the helper's files; a
+   mail account belongs to one Rudolf account only; Guest has none. Deleting a mail account deletes its cache and its keyring
+   entries.
+4. **Reading safely.** A message's HTML shown in a sandboxed frame with no scripts, no forms and no plugins (CSP `default-src
+   'none'`; styles and inline images only); **remote pictures not loaded** until the person allows them for that message or
+   sender (tracking pixels); links shown with their real address and opened in Oracle only when clicked; plain text offered for
+   every message. Trusted Types as the desktop has it (1.6.4 Part 1): the message never reaches the desktop's own page. Mail that
+   fails the sender's SPF/DKIM/DMARC checks (as the server's Authentication-Results says) marked, and known phishing patterns
+   (a link's text naming another address) warned of.
+5. **Attachments.** Opened or saved only through the same path as Oracle's downloads: the antivirus scan, the quarantine, the
+   size limits and the "this came from the internet" mark; never run from the mail.
+6. **Writing.** A plain editor with simple formatting (WordPro's own pieces where they fit), attachments from File Explorer's
+   chooser, replies and forwards quoting as usual, drafts kept on the server's Drafts folder, the sent copy in Sent. The
+   desktop's `mailto:` links open Dasher.
+7. **The app.** Accounts and folders on the left, the list, the message; search in the cached mail and on the server;
+   notifications of new mail (IMAP IDLE while signed in; nothing while the screen is locked shows a message's contents); the
+   same on all three engines (Native exactly as Chromium; Lite follows the page); its icon original (an envelope with a
+   reindeer's antler or a sleigh's runner, no known character, no trademarked logo).
+8. **Tests.** A local IMAP/SMTP server in the tests (Dovecot and Postfix, or a Python stand-in on ports 8600 and up with TLS and a
+   test CA): adding an account, fetching, sending, folders, IDLE; a hostile message set (scripts, remote pictures, forms, a
+   lookalike link, an oversized attachment, a malformed MIME tree, a header injection in a reply) each shown safely; the helper's
+   confinement (it cannot read outside its folder, nor reach a host it was not given); sign-ins never on disk outside the
+   keyring; the three engines' pictures against Chromium's.
+- **Who:** Claude (the helper, its confinement, rudolfd's requests, sign-ins and the keyring, the reader's sandbox: security
+  -critical); the app's pages may go to a free agent after the requests are merged, reviewed by Claude.
+- **Order:** item 1 with item 8's server first (a request that fetches and sends from the test server), then 2 and 3, then 4
+  and 5 (before any real account is added in a beta), then 6 and 7.
+- **Owner's checklist:** add a Gmail account (with an app password until OAuth), an Outlook.com account and the internet
+  provider's; read, reply, send with an attachment; a newsletter's pictures stay hidden until allowed; a mail with an attachment
+  opens it through the download check; sign out and back in: the mail is there and no password was asked for again.
