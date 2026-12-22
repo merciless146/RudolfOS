@@ -4,7 +4,8 @@
 # emulators, Flathub's Rosalie's Mupen GUI and Flycast; 1.6.1 qt/shell2/emulr61_t.js: Genesis and PlayStation, the
 # libretro cores from rudolfos-library's Emu package playing made-up programs; 1.6.2: qt/host/emunatrun162_t.sh, rudolfd's
 # native/run with a game and a stand-in flatpak, and qt/host/emunatsetup162_t.sh, the controller it sets up for Rosalie's
-# Mupen GUI). Made-up files only, no games.
+# Mupen GUI). 1.6.4 (Part 26): the job "cores" builds the NES core (FCEUmm) with iso/systools/mkemu.sh nes and plays a
+# made-up program with it (qt/emu/nescore164_t.js). Made-up files only, no games.
 name: Emu check
 on:
   workflow_dispatch:
@@ -12,7 +13,7 @@ on:
   pull_request:
     paths: ['desktop/emu26.js', 'desktop/files25.js', 'iso/www/index.html', 'iso/sys/root/usr/lib/rudolf/games-import.sh',
       'iso/qt/host/gamesimport_t.sh', 'iso/sys/rudolfd-games.inc', 'iso/sys/rudolfd-home.inc', 'iso/qt/host/gamesfold164_t.sh', 'iso/qt/host/fixtures/gamesapi.c', 'iso/qt/emu/**', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/emu-native-setup', 'iso/qt/host/emunatsetup162_t.sh',
-      'iso/qt/host/emunatrun162_t.sh', 'iso/qt/shell2/emugb_t.js', 'iso/qt/shell2/emunative61_t.js', 'iso/qt/shell2/emuopen61_t.js', 'desktop/picker26.js', 'iso/qt/shell2/emulr61_t.js', 'desktop/styles25.css',
+      'iso/qt/host/emunatrun162_t.sh', 'iso/qt/shell2/emugb_t.js', 'iso/qt/shell2/emunative61_t.js', 'iso/qt/shell2/emuopen61_t.js', 'desktop/picker26.js', 'iso/qt/shell2/emulr61_t.js', 'desktop/styles25.css', 'iso/systools/mkemu.sh', 'iso/sys/emu/**',
       '.github/workflows/emu-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -51,3 +52,24 @@ jobs:
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/merciless146/rudolfos-library /tmp/lib
           git -C /tmp/lib sparse-checkout set apps/rudolf-emu/www
           node iso/qt/shell2/emulr61_t.js /tmp/lib/apps/rudolf-emu/www
+  cores:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Sources (FCEUmm at mkemu.sh's commit, wasi-sysroot 22)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq clang-18 lld-18 >/dev/null
+          c=$(sed -n 's/.*libretro-fceumm (1\.6\.4, \([0-9a-f]*\);.*/\1/p' iso/systools/mkemu.sh); [ -n "$c" ]
+          mkdir -p iso/src/wasi && git clone -q https://github.com/libretro/libretro-fceumm iso/src/libretro-fceumm && git -C iso/src/libretro-fceumm checkout -q "$c"
+          for f in wasi-sysroot-22.0.tar.gz libclang_rt.builtins-wasm32-wasi-22.0.tar.gz; do
+            curl -sSLf https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-22/$f | tar -xz -C iso/src/wasi; done
+          sudo mkdir -p "$(clang-18 -print-resource-dir)/lib/wasi" && sudo cp iso/src/wasi/lib/wasi/libclang_rt.builtins-wasm32.a "$(clang-18 -print-resource-dir)/lib/wasi/"
+      - name: The NES core built (mkemu.sh nes)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" && ln -s "$(command -v clang-18)" "$RUNNER_TEMP/bin/clang" && ln -s "$(command -v wasm-ld-18)" "$RUNNER_TEMP/bin/wasm-ld"
+          PATH="$RUNNER_TEMP/bin:$PATH" bash iso/systools/mkemu.sh nes
+      - name: A made-up program played by it (nescore164_t.js)
+        run: node iso/qt/emu/nescore164_t.js iso/src/emu-out/fceumm.wasm
