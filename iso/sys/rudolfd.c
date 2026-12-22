@@ -5414,6 +5414,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-rekey.inc"     /* 1.6.4: a new file key for the signed-in account (plan-1.6.4 Part 8, item 2) */
 #include "rudolfd-fresh.inc"     /* 1.6.4: a fresh confirmation for the requests that reach the system (plan-1.6.4 Part 12) */
 #include "rudolfd-usbhold.inc"   /* 1.6.4: USB devices held while locked, a new keyboard asked about (plan-1.6.4 Part 13) */
+#include "rudolfd-pads.inc"      /* 1.6.4: game controllers: the list, their player lights (plan-1.6.4 Part 28, item 1d) */
 #include "rudolfd-fw.inc"        /* 1.6.3: device firmware, seen and not touched (plan-1.6.3 Part 32) */
 #include "rudolfd-fwguard.inc"   /* 1.6.4: firmware updates kept from breaking Recovery (plan-1.6.4 Part 13, item 3) */
 #include "rudolfd-peer.inc"      /* 1.5.9: only the desktop gets the page and the API (plan Part 15.1) */
@@ -5811,6 +5812,7 @@ static void api(struct req *r)
 	if (!strcmp(p, "firewall")) { api_firewall(r, post); return; }
 	if (!strcmp(p, "usb/hold")) { api_usbhold(r, "", post); return; }   /* (1.6.4 Part 13) */
 	if (!strncmp(p, "usb/hold/", 9)) { api_usbhold(r, p + 9, post); return; }
+	if (!strncmp(p, "pads/", 5)) { api_pads(r, p + 5, post); return; }   /* (1.6.4 Part 28, item 1d) */
 	if (!strcmp(p, "tb")) { api_tb(r, "", post); return; }
 	if (!strncmp(p, "tb/", 3)) { api_tb(r, p + 3, post); return; }
 	if (!strcmp(p, "bt")) { api_bt(r, "", post); return; }

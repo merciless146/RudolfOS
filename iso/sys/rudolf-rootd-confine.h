@@ -29,7 +29,8 @@ static const struct { const char *name; uint64_t keep; } HELPER_CAPS[] = {
 	   adapter's sockets, CAP_NET_BIND_SERVICE), rfkill under /sys, the pairings in /persist/bluetooth (root's 0700:
 	   CAP_DAC_OVERRIDE, CAP_DAC_READ_SEARCH, CAP_FOWNER, CAP_CHOWN), the old ones stopped (CAP_KILL), headphones set up in
 	   PulseAudio as the desktop's user and D-Bus's own user (CAP_SETUID, CAP_SETGID); a Thunderbolt device's
-	   "authorized" under /sys (root's file); no CAP_SYS_ADMIN, so no mount and no_new_privs */
+	   "authorized" under /sys (root's file); (1.6.4 Part 28, item 1d) a game controller's player lights under
+	   /sys/class/leds (root's files); no CAP_SYS_ADMIN, so no mount and no_new_privs */
 	{ "devices", CB(CAP_NET_ADMIN) | CB(CAP_NET_RAW) | CB(CAP_NET_BIND_SERVICE) | CB(CAP_DAC_OVERRIDE) | CB(CAP_DAC_READ_SEARCH)
 	  | CB(CAP_FOWNER) | CB(CAP_CHOWN) | CB(CAP_KILL) | CB(CAP_SETUID) | CB(CAP_SETGID) },
 	/* Task Manager's End process and End process tree (1.6.1 Part 11): signals to any user's processes, nothing else */

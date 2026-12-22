@@ -150,6 +150,7 @@ static const char *const CONFINE_START[] = {
 	"oracle/inpage",
 	"oracle/pw/*",
 	"orawin/*",
+	"pads/*",
 	"pkg/*",
 	"pkg/status",
 	"power",

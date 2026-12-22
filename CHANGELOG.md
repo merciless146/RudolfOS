@@ -191,6 +191,12 @@ Summary: Security hardening: every check run each week and before each beta, a p
   mode, Native and Lite; a controller that goes leaves its number free for its return. A controller the browser engine does
   not know is now read in the standard layout too, so it plays in Emu. A release can no longer be built without the libraries
   the native and Lite desktops read controllers with.
+- **"Controller connected" (Part 28, item 1d).** A game controller plugged in or paired by Bluetooth now says "Controller
+  connected" with its name, its kind, its player number and its battery (where its driver tells it, as PlayStation-style and
+  Switch-style pads do), on every desktop, the moment it comes (before any button is pressed); one that goes says "Player N's
+  controller" was disconnected. Each controller gets the lowest free player number, and its player lights show it (the
+  PlayStation-style pad's five lights, the Switch-style pad's four, the Xbox-style pad's ring); Emu numbers its players the
+  same way. Only a controller's own lights are ever written. Test: padsplug164_t.sh.
 - Developers: Blitzen's evaluation (track B2): `iso/qt/blitzen/eval164/`, 59 problems people meet on Rudolf OS and 16 hostile
   requests, asked of the real model engine with Rudolf OS's own model, its context packs, its look-up and its Wi-Fi diagnosis, and
   scored (the Blitzen evaluation check); the results and the improvements they call for are in `docs/plan-1.6.4.md`.

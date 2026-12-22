@@ -4,6 +4,8 @@
 # keyboard's, a mouse's and a typing pad's root's; a security key's and a PlayStation-style pad's hidraw the group's).
 # pads164_t.sh puts joyperm and the rules' input and hidraw lines into this throw-away machine's udev. No key, nothing
 # published.
+# Item 1d: iso/qt/host/padsplug164_t.sh (/usr/lib/rudolf/pads on a stand-in /sys: player numbers, the drivers' own player lights,
+# batteries, the "pad" events; joyperm telling it under mdev; the devices helper's "pads" and rudolfd's pads/list and pads/led).
 # Items 1b-1c: desktop/pad164.js alone (iso/qt/shell2/pad164_t.js), then the real page on each engine with made-up uhid pads coming
 # and going (iso/qt/host/uhidpad164.py): Chromium mode's engine and Lite (iso/qt/host/pads164_engines.py; first Chromium with joydev
 # unloaded, a measurement only) and Native (iso/qt/native/pads164_t.js, by same_t.sh). The test pads are made readable by this
@@ -16,7 +18,8 @@ on:
   pull_request:
     paths: ['desktop/pad164.js', 'desktop/emu26.js', 'desktop/build19.py', 'iso/qt/shell2/pad164_t.js', 'iso/qt/host/pads164_engines.py', 'iso/qt/host/pads164_chr.js',
       'iso/qt/host/uhidpad164.py', 'iso/qt/native/pads164_t.js', 'iso/kconfig.sh', 'iso/sys/root/usr/lib/rudolf/joyperm', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
-      'iso/qt/host/joyperm_t.sh', 'iso/qt/host/mdevcam_t.sh', 'iso/qt/host/pads164_t.sh', 'iso/qt/host/pads164.py', '.github/workflows/pads-check.yml']
+      'iso/qt/host/joyperm_t.sh', 'iso/qt/host/mdevcam_t.sh', 'iso/sys/root/usr/lib/rudolf/pads', 'iso/qt/host/padsplug164_t.sh',
+      'iso/sys/rudolf-devices.c', 'iso/sys/rudolfd-pads.inc', 'desktop/devices26.js', 'iso/qt/host/pads164_t.sh', 'iso/qt/host/pads164.py', '.github/workflows/pads-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -29,6 +32,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: joyperm_t.sh (as root, for mdev's own changes) and mdevcam_t.sh
         run: sudo sh iso/qt/host/joyperm_t.sh && sh iso/qt/host/mdevcam_t.sh
+      - name: "padsplug164_t.sh (item 1d, as root): pads, the devices helper, rudolfd's pads/list and pads/led"
+        run: sudo sh iso/qt/host/padsplug164_t.sh
       - name: pads164_t.sh (the real udev, uhid devices)
         run: |
           sudo modprobe uhid; sudo modprobe hid_playstation 2>/dev/null || echo "no hid_playstation module (case 4 is skipped)"

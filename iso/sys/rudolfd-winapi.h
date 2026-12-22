@@ -318,6 +318,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"orawin/open*",
 	"orawin/session",
 	"origin",
+	"pads/list",
 	"phones",
 	"phones/close",
 	"phones/open",

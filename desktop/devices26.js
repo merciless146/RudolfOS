@@ -37,8 +37,13 @@ function devEvent(v) {
     dispatchEvent(new CustomEvent('rudolf-disc', {detail: v}));
   } else if (v.t == 'usb') {
     const ic = DEV_ICON[v.kind] || '🔌';
-    if (v.a == 'add') notify(ic + ' ' + v.kind + ' connected', v.name + (v.driver ? '' : ' — Rudolf OS has no driver for this device yet, so it may not work.'), {app: 'Devices', kind: v.driver ? 'info' : 'warn', snd: 'usbin'});
-    else notify(ic + ' ' + v.kind + ' disconnected', v.name, {app: 'Devices', quiet: true, toast: 3000, snd: 'usbout'});
+    /* 1.6.4 (Part 28, item 1d): a controller says "Controller connected" itself, with its player (pad164.js); a USB device that may be
+       one waits a moment for that, and says nothing if it came (padSaid: the same maker's number) */
+    const say = () => { if (pad && typeof padSaid == 'function' && padSaid(v.id)) return;
+      if (v.a == 'add') notify(ic + ' ' + v.kind + ' connected', v.name + (v.driver ? '' : ' — Rudolf OS has no driver for this device yet, so it may not work.'), {app: 'Devices', kind: v.driver ? 'info' : 'warn', snd: 'usbin'});
+      else notify(ic + ' ' + v.kind + ' disconnected', v.name, {app: 'Devices', quiet: true, toast: 3000, snd: 'usbout'}) };
+    const pad = v.kind == 'Game controller' || v.kind == 'Input device';
+    if (pad) setTimeout(say, 2500); else say();
     dispatchEvent(new CustomEvent('rudolf-usb', {detail: v}));
   }
 }

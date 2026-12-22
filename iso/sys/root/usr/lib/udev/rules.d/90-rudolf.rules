@@ -25,6 +25,10 @@ KERNEL=="fb0", GROUP="44", MODE="0660"
 SUBSYSTEM=="input", GROUP="0", MODE="0640"
 SUBSYSTEM=="input", KERNEL=="event[0-9]*|js[0-9]*", ACTION!="remove", IMPORT{program}="/usr/lib/rudolf/joyperm udev %k"
 SUBSYSTEM=="input", KERNEL=="event[0-9]*|js[0-9]*", ENV{RUDOLF_PAD}=="1", GROUP="1000", MODE="0660"
+# 1.6.4 (Part 28, item 1d): a controller that comes gets its player number and lights, and the desktop says "Controller
+# connected" (pads, after the node is readable: in the background); one that goes (pads finds its own record, or does nothing)
+SUBSYSTEM=="input", KERNEL=="event[0-9]*", ACTION=="add", ENV{RUDOLF_PAD}=="1", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/pads plug"
+SUBSYSTEM=="input", KERNEL=="event[0-9]*", ACTION=="remove", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/pads plug"
 # raw HID devices (hidraw): root's, except a controller's (Chromium drives Switch-style and PlayStation-style pads through
 # it, Steam Input reads them) and a FIDO security key's (Chromium's WebAuthn, Debian's programs), which are the devices'
 # group's (1000): joyperm decides, by the device's own input devices, its maker's numbers and its report descriptor
