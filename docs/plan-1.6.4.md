@@ -3720,8 +3720,9 @@ AGENTS.md: Native must look exactly as Chromium does; Chromium is the baseline a
   transfers check's native-side, native-cloud, native-watch, native-trash and its other native jobs green (run 51159085010; its
   `page` job's One sidebar steps are red on other branches too, a Chromium-only test, not text). The weekly full comparison run on
   the branch (run 51159089739) is red as main's weekly is (same_t.js shards 49/86, 83/90, 80/86, 72/83; vivo160_t, noremote162_t):
-  title bars 87-99 % (the accent colour's), the notification centre 13-15 % and the toast not drawn (both as on main before #1435),
-  none of them a text-smoothing difference; they are not this part's. Nothing changed in Chromium, a reference or a limit.
+  the largest are title bars 87-99 % (whole bars), the notification centre 13-15 % and the toast not drawn (both as on main before
+  #1435). Main's weekly logs do not print its counts, so the smaller ones (menus 2.0-2.8 %, quick settings 6.6 %) are not yet compared
+  with main's: the next Monday's weekly on main, with this merged, says which remain. Nothing changed in Chromium, a reference or a limit.
 
 ### Part 28. Game controllers: recognized everywhere, set up in Settings, and up to four players in Emu (the owner, 2026-12-21)
 The owner, 2026-12-21 (22:13 CST): "start a scheduled task to add gamepad/controller recognition and support for Rudolf. Make the
