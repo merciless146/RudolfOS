@@ -137,6 +137,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Quake Engine on Native and Lite: Esc only gives the mouse back.** It opened the game's menu too, so after the next click the arrow
+  keys moved the menu and not the player, as if the keyboard were dead; now as in Chromium mode, a second Esc opens the menu. And
+  what adding files or a mod says stays 6 seconds while a game runs (the status line was written over it at once).
 - **Quake Engine adds a mod folder as a game of its own (track Q).** Add data put the files chosen into the game chosen in the
   Game list (Quake's own ID1 at first), all in one place, so a mod could not be added from its folder: its PAK0.PAK took the place
   of the game's own (LibreQuake's) and its MAPS and other folders were lost. A new 🗂 Add mod folder button takes a whole folder,

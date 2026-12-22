@@ -5,7 +5,7 @@
 # side is desktop/pad164.js's padList and padRead, read every 0.3 s:
 #   1. two pads plugged in before the page: listed, with their kinds and names (Chromium's "(STANDARD GAMEPAD Vendor: …)" gone);
 #   2. two more plugged in while it runs (hot-plug): four listed, players 1 to 4, each kind right;
-#   3. each pad's first button read as the standard layout's bottom button (an unknown pad's too, through padRead's guess);
+#   3. each pad's bottom button read as the standard layout's bottom button (an unknown pad's too, through padRead's guess);
 #   4. the PlayStation-style pad pulled out: gone, the others keep their players (a gap);
 #   5. plugged back: its player again.
 # chromium-nojoydev: the first step only, with joydev unloaded: whether Chromium sees a pad without /dev/input/js* (why kconfig.sh
@@ -64,7 +64,7 @@ try:
        four and sorted(x['p'] for x in pads()) == [1, 2, 3, 4] and all(by(PADS[k][2]) and by(PADS[k][2])['k'] == PADS[k][3] for k in PADS), pads())
     pl = {x['n']: x['p'] for x in pads()}
     b0 = until(lambda: set(PADS[k][2] for k in PADS) <= set((RES.get('pads') or {}).get('b0') or []), 15)
-    ok(ENG + ': 3. each pad\'s first button read as the standard bottom button, 17 buttons each (the unknown HID pad through the guess too)',
+    ok(ENG + ': 3. each pad\'s bottom button read as the standard bottom button, 17 buttons each (the unknown HID pad through the guess too)',
        b0 and all(x['nb'] >= 17 for x in pads()), [RES.get('pads', {}).get('b0'), [(x['n'], x['s'], x['nb']) for x in pads()]])
     print('mappings: ' + json.dumps([(x['n'], 'standard' if x['s'] else 'none', x['id']) for x in pads()]), flush=True)
     unplug('P')
