@@ -16,7 +16,9 @@ const SS_KEYS={mob:'cellular mobile data SIM card PIN PUK APN operator carrier r
  bg:'wallpaper picture desktop dynamic',lock:'sign-in login password screen wallpaper picture clock blur',text:'fonts icons size colour',tb:'taskbar start bar buttons workspaces position',title:'window titlebar',
  colors:'theme dark mode accent colours tint transitions animation fade litepoint zoom reveal none',night:'blue light warmer eye strain comfort',ssv:'screensaver idle preview',snd:'desktop sounds audio chime',ptr:'mouse touchpad pointer cursor scrolling'};
 /* (1.6.4) the other words one setting is found by, by its name: "animation speed" leads to the setting itself, not only its page */
-const SS_TKEYS={'Transition speed':'animation animations slow slower normal fast faster'};
+const SS_TKEYS={'Transition speed':'animation animations slow slower normal fast faster',
+ /* (1.6.4: the kinds of icons, Rudolf icons, Line icons and Emoji, found by the heading of their section) */
+ 'Icons':'Rudolf icons Line icons wireframe outline Emoji'};
 const SSLIVE={};
 /* the settings a page shows: its section headings and the labels of its settings, each with the section it is in */
 function ssClean(el){const c=el.cloneNode(true);c.querySelectorAll('select,option,textarea,button,input,.msg,small,kbd,script,style').forEach(x=>x.remove());
@@ -32,7 +34,7 @@ function ssHarvest(k,box){if(!box)return[];const out=[],seen=new Set();let sec='
    ssOpen opens there); Personalize finds its own */
 function ssAll(SEC,app){const L=[];const idx=typeof SETIDX=='object'&&SETIDX?SETIDX:{};app=app||'Settings';
  const add=(SEC,n,o)=>{for(const k in SEC){const pg=SEC[k][1];L.push({k,t:pg,ic:SEC[k][0],p:n,kw:SS_KEYS[k]||'',page:1,app:o});
-  for(const [t,s,h] of (SSLIVE[k]||idx[k]||[]))if(t!=pg)L.push({k,t,s,h:!!h,p:n+' › '+pg+(s&&!h?' › '+s:''),kw:!h&&SS_TKEYS[t]||'',app:o})}};
+  for(const [t,s,h] of (SSLIVE[k]||idx[k]||[]))if(t!=pg)L.push({k,t,s,h:!!h,p:n+' › '+pg+(s&&!h?' › '+s:''),kw:SS_TKEYS[t]||'',app:o})}};
  add(SEC,app,'');if(app=='Settings'&&typeof PS_SEC=='function')add(PS_SEC(),'Personalize','personalize');
  return L}
 /* the words of a text, lower case and without accents; "Wi-Fi" is also "wifi", "self-test" also "selftest" */

@@ -5,11 +5,23 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Quake Engine's game fills a maximized window and the full screen (track Q).** The game's picture could shrink with its window
+  but never grow: a maximized window or the ⛶ full screen showed it at 640 × 480 in the middle of a black screen. It is now as
+  large as the window or the screen allows, its 4:3 shape kept (the GPU filter's picture too). Checked on all three engines
+  (quake164-check.yml: maximized, made smaller, full screen and out again).
+
+- **A ZIP bomb is not unpacked in the page (track A2, item 2).** A ZIP under 1.5 MB was unpacked in the page with no limit: one of
+  153 KB filled C: with 150 MB and the page's memory past 600 MB, and a 1.5 MB one would have stopped the whole desktop on Chromium
+  mode. Now File Explorer's Extract here and Archive Manager's Extract read what the ZIP says it unpacks to first: over 64 MB it goes
+  to the disk and is extracted there (the free space checked), or, with no disk, is refused with nothing written; and a ZIP whose
+  files hold more than it says stops as soon as one does, with nothing kept. An empty file in a ZIP counts as 0 bytes. Test:
+  zipbomb164_t.js.
 - **Windows beside Rudolf OS on the same disk opens too (Part 20, "Windows on Rudolf OS's own disk").** On a computer with
   Windows and Rudolf OS on one disk (Install beside), Windows' partition is listed under This computer with the 🛡️ shield and opens
   after an administrator's password, as a drive inside the computer does: read only when Windows was not shut down fully, for that
   sign-in only. Nothing else of that disk is ever offered or opened: Rudolf OS's own partitions, the EFI system partition, Microsoft
-  Reserved and Windows Recovery stay refused, and the disk itself has no Format or Eject.
+  Reserved and Windows Recovery stay refused, and the disk itself has no Format or Eject. Another Linux system's partition there
+  opens read only, with nothing in it changed (its journal is not played back either).
 - **Quake Engine captures the mouse on Lite and Native, and again after Esc (track Q).** On the Lite desktop a click on the game's
   screen asked rudolf-webkit, which stands in for Chromium's shell but captures nothing, so the mouse was never captured; the page
   now captures it itself there. And once Esc had let the mouse go, the window still said "mouse captured" and a click never
@@ -108,6 +120,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Line icons are a kind of icons of their own, beside Rudolf icons and Emoji.** Personalize › Text and icons › Icons now
+  offers Rudolf icons, Line icons and Emoji side by side; Line (wireframe) is no longer one of Rudolf icons' styles. Icon style
+  lists Rudolf icons' own styles and shows, with its preview, only when Rudolf icons are chosen. Line icons draw exactly what the
+  Line (wireframe) style drew (the same pictures, colours and wallpaper-matched colours), on Chromium, Lite and Native. An
+  account that had chosen Line (wireframe) has Line icons after its next sign-in, its pictures unchanged; one with Emoji keeps
+  Emoji. Search in Settings and in Personalize finds "Line icons". Tests: `iso/qt/shell2/ickinds164_t.js`, `icline164_t.js`,
+  `settings_t.js` (ickinds), `same_t.js` (icons-line).
 - **Emu plays NES games (Part 26).** Emu has a **NES** tab between Game Boy / GBA and Super Nintendo: `.nes` games added with
   "Add games…" (alone or in a ZIP) or opened from Files play with sound, on the keyboard (X is A, Z is B, Enter Start, Right Shift
   Select), a gamepad (Nintendo positions), the on-screen pad and the Controls window; a game's name is its file's, and a game

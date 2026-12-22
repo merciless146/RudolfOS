@@ -7,7 +7,7 @@ on:
   push:
     paths: ['iso/sys/root/usr/lib/rudolf/dlzip.sh', 'iso/sys/rudolfd-dlzip.inc', 'iso/sys/rudolfd.c', 'desktop/dlzip61.js', 'desktop/dl27.js', 'desktop/bring62.js', 'desktop/base_v24.html', 'iso/qt/shell2/avlabel163_t.js',
       'desktop/files25.js', 'iso/www/index.html', 'iso/qt/host/dlzip161_t.sh', 'iso/qt/host/dlzip161api_t.sh', 'iso/qt/host/dlzip164_t.sh', 'iso/qt/host/fixtures/dlzipapi.c',
-      'iso/qt/shell2/dlzip61_t.js', 'iso/qt/shell2/zipnames163_t.js', 'iso/qt/shell2/zipref164_t.js', 'desktop/apps25a.js', 'desktop/xfer61.js', 'iso/qt/shell2/guestsess163_t.js', 'desktop/core25.js', 'iso/qt/host/acctiso163_t.sh', 'iso/qt/host/images163_t.sh', 'iso/sys/rudolfd-home.inc', 'iso/sys/rudolf-debian.c', 'iso/qt/host/debfiles_t.sh', 'iso/qt/host/fixtures/debfiles.c', 'iso/sys/rudolfd-desktop.inc',
+      'iso/qt/shell2/dlzip61_t.js', 'iso/qt/shell2/zipnames163_t.js', 'iso/qt/shell2/zipref164_t.js', 'iso/qt/shell2/zipbomb164_t.js', 'desktop/apps25a.js', 'desktop/xfer61.js', 'iso/qt/shell2/guestsess163_t.js', 'desktop/core25.js', 'iso/qt/host/acctiso163_t.sh', 'iso/qt/host/images163_t.sh', 'iso/sys/rudolfd-home.inc', 'iso/sys/rudolf-debian.c', 'iso/qt/host/debfiles_t.sh', 'iso/qt/host/fixtures/debfiles.c', 'iso/sys/rudolfd-desktop.inc',
       'iso/sys/rudolfd-fido.inc', 'iso/sys/rudolfd-fprint.inc', 'iso/sys/rudolfd-bring.inc', '.github/workflows/dlzip-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -64,6 +64,8 @@ jobs:
         run: node iso/qt/shell2/zipnames163_t.js
       - name: Files kept on the disk go into a ZIP with their own bytes (1.6.4, track A2 item 1)
         run: node iso/qt/shell2/zipref164_t.js
+      - name: A ZIP bomb is not unpacked in the page (1.6.4, track A2 item 2)
+        run: node iso/qt/shell2/zipbomb164_t.js
       - name: Guest's sign-in and sign-out tell rudolfd (1.6.3 security review)
         run: node iso/qt/shell2/guestsess163_t.js
       - name: Downloads as before (accounts, the downloads page)

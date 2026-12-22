@@ -49,23 +49,23 @@ IMG=$T/disk.img; truncate -s 320M $IMG
 sgdisk -n1:0:+34M -t1:EF00 -c1:"EFI system partition" -n2:0:+16M -t2:0C01 -c2:"Microsoft reserved partition" \
 	-n3:0:+64M -t3:0700 -c3:"Basic data partition" -n4:0:+32M -t4:2700 -c4:"Basic data partition" \
 	-n5:0:+34M -t5:EF00 -c5:RUDOLFBOOT -n6:0:+8M -t6:8300 -c6:RUDOLFMEDIA -n7:0:+48M -t7:8300 -c7:RUDOLFDATA \
-	-n8:0:+16M -t8:0700 -c8:"Tools" -A8:set:0 $IMG >/dev/null || { echo "FAIL sgdisk"; exit 1; }
+	-n8:0:+16M -t8:0700 -c8:"Tools" -A8:set:0 -n9:0:+16M -t9:8300 -c9:"Mint" $IMG >/dev/null || { echo "FAIL sgdisk"; exit 1; }
 LD=$(losetup -f --show $IMG) || skip "no loop device"; LOOPS=$LD
 pstart() { sgdisk -i$1 $IMG | sed -n 's/^First sector: \([0-9]*\).*/\1/p'; }
 pend() { sgdisk -i$1 $IMG | sed -n 's/^Last sector: \([0-9]*\).*/\1/p'; }
-for i in 1 2 3 4 5 6 7 8; do a=$(pstart $i); b=$(pend $i)
+for i in 1 2 3 4 5 6 7 8 9; do a=$(pstart $i); b=$(pend $i)
 	l=$(losetup -f --show -o $((a * 512)) --sizelimit $(((b - a + 1) * 512)) $IMG) || skip "not enough loop devices"
 	LOOPS="$LOOPS $l"; echo "sda$i $l" >> $T/loops; echo $((b - a + 1)) > $T/size$i; done
 lp() { awk -v n="$1" '$1==n {print $2}' $T/loops; }
 mkfs.vfat -F 32 -n SYSTEM $(lp sda1) >/dev/null 2>&1 && mkntfs -Q -F -L Windows $(lp sda3) >/dev/null 2>&1 && mkntfs -Q -F -L Recovery $(lp sda4) >/dev/null 2>&1 &&
-	mkfs.vfat -F 32 -n RUDOLFBOOT $(lp sda5) >/dev/null 2>&1 && mkfs.ext4 -q -L RUDOLFDATA $(lp sda7) && mkntfs -Q -F -L Tools $(lp sda8) >/dev/null 2>&1 || { echo "FAIL the file systems"; exit 1; }
+	mkfs.vfat -F 32 -n RUDOLFBOOT $(lp sda5) >/dev/null 2>&1 && mkfs.ext4 -q -L RUDOLFDATA $(lp sda7) && mkntfs -Q -F -L Tools $(lp sda8) >/dev/null 2>&1 && mkfs.ext4 -q -L Mint $(lp sda9) || { echo "FAIL the file systems"; exit 1; }
 mkdir -p $T/iso; echo x > $T/iso/x; genisoimage -quiet -V RUDOLF -o $T/m.iso $T/iso 2>/dev/null && dd if=$T/m.iso of=$(lp sda6) bs=1M conv=fsync 2>/dev/null || { echo "FAIL RUDOLFMEDIA"; exit 1; }
 RGUID=$(sgdisk -i7 $IMG | sed -n 's/^Partition unique GUID: //p')
 
 # ---- a stand-in /sys naming that disk sda (inside the computer, on a SATA port), each partition with its number
 S=$T/sys; mkdir -p $S/class/block $S/block $S/devices/pci0000:00/ata1/sda
 mkdir -p $S/block/sda; echo 0 > $S/block/sda/removable; ln -s ../../devices/pci0000:00/ata1/sda $S/block/sda/device; ln -s ../../block/sda $S/class/block/sda
-for i in 1 2 3 4 5 6 7 8; do mkdir -p $S/block/sda/sda$i/holders; echo $i > $S/block/sda/sda$i/partition; cp $T/size$i $S/block/sda/sda$i/size; ln -s ../../block/sda/sda$i $S/class/block/sda$i; done
+for i in 1 2 3 4 5 6 7 8 9; do mkdir -p $S/block/sda/sda$i/holders; echo $i > $S/block/sda/sda$i/partition; cp $T/size$i $S/block/sda/sda$i/size; ln -s ../../block/sda/sda$i $S/class/block/sda$i; done
 mkdir -p $T/bin $T/lib $T/root $T/etc
 gcc -O2 -Wall -Werror -o $T/rudolf-gpt $SYSD/rudolf-gpt.c 2>$T/cc || { tail -5 $T/cc; echo "FAIL build (rudolf-gpt)"; exit 1; }
 # (devplug's blkid and rudolf-gpt, on the loop devices: /dev/sdaN is that partition's, /dev/sda the disk's)
@@ -120,8 +120,8 @@ others() { for p in $OTHERS; do o=$(t "POST mount?dev=$p <$T/b"); case "$o" in *
 
 # ---- what the disk is
 o=$($T/rudolf-gpt part $LD 4); ok "0. the disk as Install beside leaves it, read by rudolf-gpt part: Windows Recovery's kind and type, an OEM partition's attribute bit 0" "$(has "$o" ' winrecovery ')$(has "$o" 'DE94BBA4-06D1-4D40-A16A-BFD50179D6AC')$(has "$($T/rudolf-gpt part $LD 8)" '0000000000000001')$(has "$($T/rudolf-gpt part $LD 3)" ' windows Basic_data_partition EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 ')" "$o"
-o=$($T/lib/devplug own-parts); ok "1. devplug own-parts: sda is Rudolf OS's own disk, and of it only Windows' partition (sda3) would open" "$([ "$o" = "$(printf 'disk sda\npart sda3')" ] && echo 1 || echo 0)" "$o"
-o=$(t OWN "PART sda3" "PART sda1" "PART sda7"); ok "2. rudolfd's GET disks: the disk is \"system\", sda3 \"opens\" and is internal; the EFI system partition and RUDOLFDATA do not open" "$(echo "$o" | sed -n 1p | grep -qx 'OWN disk:sda part:sda3' && echo 1 || echo 0)$(echo "$o" | sed -n 2p | grep -q '"internal":true,"opens":true' && echo 1 || echo 0)$(hasnt "$(echo "$o" | sed -n 3,4p)" opens)" "$o"
+o=$($T/lib/devplug own-parts); ok "1. devplug own-parts: sda is Rudolf OS's own disk, and of it only Windows' partition (sda3) and another Linux system's (sda9) would open" "$([ "$o" = "$(printf 'disk sda\npart sda3\npart sda9')" ] && echo 1 || echo 0)" "$o"
+o=$(t OWN "PART sda3" "PART sda1" "PART sda7"); ok "2. rudolfd's GET disks: the disk is \"system\", sda3 \"opens\" and is internal; the EFI system partition and RUDOLFDATA do not open" "$(echo "$o" | sed -n 1p | grep -qx 'OWN disk:sda part:sda3 part:sda9' && echo 1 || echo 0)$(echo "$o" | sed -n 2p | grep -q '"internal":true,"opens":true' && echo 1 || echo 0)$(hasnt "$(echo "$o" | sed -n 3,4p)" opens)" "$o"
 ok "3. ...and GET disks says it of the disk itself (rudolfd.c api_disks: \"system\":true from the helper's own-parts)" "$SRC3"
 
 # ---- nobody, Guest
@@ -141,7 +141,7 @@ body Ann "$APW"; o=$(t "POST mount?dev=sda3 <$T/b"); m=$(mlog)
 ok "12. Ann (an administrator) answers the prompt: Windows' partition mounted for Bob alone (uid and gid 1002, umask 0077), read and write" "$(has "$o" ' 200 ')$(has "$m" 'mount sda3 rw,nosuid,nodev,noexec,uid=1002,gid=1002,umask=0077')" "$o $m"
 ok "13. ...recorded as internal, for Bob's user and this sign-in; the security log says who allowed it" "$(has "$(rec sda3)" '"internal":true,"owner":1002,"sess":"')$(grep -q "sda3 inside this computer was opened for the account $B, with the administrator Ann" $H && echo 1 || echo 0)" "$(rec sda3)"
 o=$(others); o2=$($T/lib/devplug own-parts)
-ok "14. with Windows' partition open under /media, the disk is still Rudolf OS's own: every other partition still refused, own-parts unchanged" "$([ -z "$o" ] && echo 1 || echo 0)$(has "$o2" 'disk sda')$([ "$(echo "$o2" | grep -c '^part ')" = 1 ] && echo 1 || echo 0)" "$o | $o2"
+ok "14. with Windows' partition open under /media, the disk is still Rudolf OS's own: every other partition still refused, own-parts unchanged" "$([ -z "$o" ] && echo 1 || echo 0)$(has "$o2" 'disk sda')$([ "$(echo "$o2" | grep -c '^part ')" = 2 ] && echo 1 || echo 0)" "$o | $o2"
 mkdir -p /media/sda3/Users/Win; echo private > /media/sda3/Users/Win/letter.txt; chown -R 1002:1002 /media/sda3/Users; chmod -R go-rwx /media/sda3/Users
 o=$(t "GET fs/list?path=/media/sda3/Users/Win" "GET fs/read?path=/media/sda3/Users/Win/letter.txt")
 ok "15. ...Bob's File Explorer lists and reads it" "$(echo "$o" | sed -n 1p | grep -q 'letter.txt' && echo 1 || echo 0)$(echo "$o" | sed -n 2p | grep -q private && echo 1 || echo 0)" "$o"
@@ -157,6 +157,17 @@ echo sda3 > $T/rwfail; o=$(t "POST mount?dev=sda3 <$T/b"); m=$(mlog)
 ok "18. Windows not shut down fully (Fast Startup): Ann opens it with her own password, read only" "$(has "$o" ' 200 ')$(has "$m" 'mount sda3 ro,nosuid,nodev,noexec,uid=1001,gid=1001,umask=0077')$(has "$(rec sda3)" '"readonly":true')" "$o $m"
 o=$(t "PART sda3"); ok "19. ...and says why (turn off Fast Startup in Windows to save here)" "$(has "$o" '"why":"Windows did not shut down fully')$(has "$o" '"mine":true')$(has "$o" '"opens":true')" "$o"
 : > $T/rwfail
+# ---- another Linux system's partition (ext4) beside them: read only, its journal not played back (the owner, 2026-12-22)
+o=$(t "POST mount?dev=sda9"); ok "19a. another Linux system's partition: the administrator prompt first, nothing mounted" "$(has "$o" ' 403 ')$(has "$o" '"prompt":"admin"')$([ -z "$(mlog)" ] && echo 1 || echo 0)" "$o"
+o=$(t "POST mount?dev=sda9 <$T/b"); m=$(mlog); o2=$(t "PART sda9")
+ok "19b. ...after it, mounted read only with noload, never tried for writing; GET disks says read only and why" "$(has "$o" ' 200 ')$([ "$m" = "mount sda9 ro,nosuid,nodev,noexec,noload" ] && echo 1 || echo 0)$(has "$o2" '"readonly":true')$(has "$o2" '"why":"this partition belongs to another Linux system')" "$o $m $o2"
+t "POST umount?dev=sda9" >/dev/null 2>&1; $T/root/drives umount sda9 2>/dev/null; rm -f /run/rudolf/drives/sda9; grep -v '^/dev/sda9 ' $T/mounts > $T/m9; cp $T/m9 $T/mounts; rmdir /media/sda9 2>/dev/null; : > $T/mountlog
+# (what those options do, with the kernel's own ext4: a journal left unplayed, as by a system asleep, is not written)
+J=$T/j.img; truncate -s 16M $J; mkfs.ext4 -q -L Mint $J; debugfs -w -R "feature needs_recovery" $J >/dev/null 2>&1; mkdir -p $T/jm; h1=$(sha256sum < $J)
+if JL=$(losetup -f --show $J 2>/dev/null) && LOOPS="$LOOPS $JL" && /bin/mount -t ext4 -o ro,nosuid,nodev,noexec,noload $JL $T/jm 2>/dev/null; then
+	/bin/umount $T/jm; sync; h2=$(sha256sum < $J); /bin/mount -t ext4 -o ro,nosuid,nodev,noexec $JL $T/jm 2>/dev/null && /bin/umount $T/jm; sync; h3=$(sha256sum < $J)
+	ok "19c. a real ext4 with an unplayed journal: not one byte changed with noload (\"ro\" alone does change it)" "$([ "$h1" = "$h2" ] && echo 1 || echo 0)$([ "$h1" != "$h3" ] && echo 1 || echo 0)" "$h1 $h2 $h3"
+else [ -n "$OWN_REQUIRE" ] && ok "19c. ext4 mounted here" 0; echo "SKIP 19c: ext4 cannot be mounted here"; fi
 sess ""; t SYNC >/dev/null; m=$(mlog)
 ok "20. Ann signs out: Windows' partition closed (unmounted, its record gone)" "$(has "$m" 'umount /media/sda3')$([ ! -e /run/rudolf/drives/sda3 ] && echo 1 || echo 0)" "$m"
 rm -rf /media/sda3
@@ -202,9 +213,9 @@ if command -v cryptsetup >/dev/null; then
 		mkdir -p $S/block/dm-0/dm $S/block/sda/sda7/holders/dm-0; echo rudolfdata > $S/block/dm-0/dm/name
 		echo '/dev/mapper/rudolfdata /persist ext4 rw 0 0' > $T/mounts; echo /dev/mapper/rudolfdata > $T/etc/persist; echo /dev/sda7 > $T/etc/persist-raw
 		o=$($T/lib/devplug own-parts); sess $B; body Ann "$APW"; o2=$(others)
-		ok "33. encrypted (LUKS2 RUDOLFDATA, /persist its mapping): the disk is still Rudolf OS's own, only Windows' partition would open; RUDOLFDATA and the rest refused" "$([ "$o" = "$(printf 'disk sda\npart sda3')" ] && echo 1 || echo 0)$([ -z "$o2" ] && echo 1 || echo 0)" "$o | $o2"
+		ok "33. encrypted (LUKS2 RUDOLFDATA, /persist its mapping): the disk is still Rudolf OS's own, only Windows' partition and the other Linux system's would open; RUDOLFDATA and the rest refused" "$([ "$o" = "$(printf 'disk sda\npart sda3\npart sda9')" ] && echo 1 || echo 0)$([ -z "$o2" ] && echo 1 || echo 0)" "$o | $o2"
 		rm -f $T/etc/persist $T/etc/persist-raw; o=$($T/lib/devplug own-parts)
-		ok "34. ...known by its mapping alone (no record in /etc/rudolf): the same" "$([ "$o" = "$(printf 'disk sda\npart sda3')" ] && echo 1 || echo 0)" "$o"
+		ok "34. ...known by its mapping alone (no record in /etc/rudolf): the same" "$([ "$o" = "$(printf 'disk sda\npart sda3\npart sda9')" ] && echo 1 || echo 0)" "$o"
 		o=$(t "POST mount?dev=sda3 <$T/b"); m=$(mlog); o2=$(t "POST mount?dev=sda7 <$T/b")
 		ok "35. ...Windows' partition opens after the prompt for Bob; RUDOLFDATA (LUKS) refused" "$(has "$o" ' 200 ')$(has "$m" 'mount sda3 rw,nosuid,nodev,noexec,uid=1002,gid=1002,umask=0077')$(has "$o2" "$OWN")" "$o $m | $o2"
 		sess ""; t SYNC >/dev/null; mlog >/dev/null

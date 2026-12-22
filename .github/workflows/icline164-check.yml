@@ -4,18 +4,20 @@ name: Line (wireframe) icon style (1.6.4)
 # icons, every IC_G key and EMO2IC value, the existing styles unchanged from main, back to Rudolf,
 # Dynamic icon colours, no page errors); iso/qt/native/same_t.js's icons-line case checks that Native
 # draws the same desktop icons as Chromium (within SAME_LIMIT, 2 %; Chromium is the baseline).
+# (1.6.4, the owner 2026-12-21: Line icons are a kind of icons of their own, Icons > Line icons, S.icons 'line', no longer an Icon
+# style: both tests choose them there; ickinds164_t.js checks the three kinds, the move of the old style at sign-in and Search)
 on:
   workflow_dispatch:
   push:
     branches: ['icline164']
-    paths: ['desktop/a11y25.js', 'desktop/icline64.js', 'desktop/build19.py', 'desktop/settings25.js', 'desktop/styles25.css',
+    paths: ['desktop/a11y25.js', 'desktop/core25.js', 'desktop/setsearch59.js', 'desktop/icline64.js', 'desktop/build19.py', 'desktop/settings25.js', 'desktop/styles25.css',
       'desktop/oneapp59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'iso/systools/mkicline.py',
-      'libs/tabler-icons/LICENSE', 'iso/qt/shell2/icline164_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_rd.py',
+      'libs/tabler-icons/LICENSE', 'iso/qt/shell2/icline164_t.js', 'iso/qt/shell2/ickinds164_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_rd.py',
       'iso/sys/rudolf-native.c', 'libs/twemoji/**', '.github/workflows/icline164-check.yml']
   pull_request:
-    paths: ['desktop/a11y25.js', 'desktop/icline64.js', 'desktop/build19.py', 'desktop/settings25.js', 'desktop/styles25.css',
+    paths: ['desktop/a11y25.js', 'desktop/core25.js', 'desktop/setsearch59.js', 'desktop/icline64.js', 'desktop/build19.py', 'desktop/settings25.js', 'desktop/styles25.css',
       'desktop/oneapp59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'iso/systools/mkicline.py',
-      'libs/tabler-icons/LICENSE', 'iso/qt/shell2/icline164_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_rd.py',
+      'libs/tabler-icons/LICENSE', 'iso/qt/shell2/icline164_t.js', 'iso/qt/shell2/ickinds164_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_rd.py',
       'iso/sys/rudolf-native.c', 'libs/twemoji/**', '.github/workflows/icline164-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -35,6 +37,8 @@ jobs:
         run: cd desktop && python3 build19.py ../iso/www/index.html
       - name: "icline164_t.js: the Line (wireframe) icon style on the page"
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/icline164_t.js
+      - name: "ickinds164_t.js: Rudolf icons, Line icons and Emoji side by side; the Line style from before moved at sign-in; Search"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/ickinds164_t.js
   native:
     runs-on: ubuntu-24.04
     timeout-minutes: 45

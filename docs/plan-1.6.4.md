@@ -2872,6 +2872,11 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
     6. Its file system NTFS, exFAT, FAT or ext4 (those devplug opens for internal drives), and nothing blkid says of it naming
        Rudolf OS (RUDOLFDATA, RUDOLF_BOOT, RUDOLF EFI, RUDOLFBOOT, RUDOLFMEDIA's image): a label only ever refuses, never opens.
     7. The partition's own folder, /media/NAME, is never a link.
+    8. **Another Linux system's partition (ext4) opens read only** (the owner, 2026-12-22: "Another linux system's partition should
+       open read-only"): mounted `ro,noload`, never tried for writing. `ro` alone still plays ext4's journal back, which writes to
+       the partition and would damage a system asleep on it. The banner says why; Copy to another drive and Bring your files (the
+       page's and native Settings') do not offer it as a target. On another disk inside the computer ext4 opens as before.
+       **Built** (branch `dp164-linuxro`; owndisk164_t.sh 19a to 19c, drvopen164 24b and 25, settings_t.js U15c).
     Checked again at each mount (devplug `mount-internal`, under its lock); what the list says opens nothing. rudolfd's GET disks
     says `"system":true` on Rudolf OS's own disk and `"opens":true` on each partition of it devplug would open (the drives helper's
     `own-parts`); POST mount of any other partition of that disk is refused (403, devplug's words) before an administrator is
@@ -3263,6 +3268,21 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    (YouTube's "Stats for nerds" codec vp09) shows kIsPlatformVideoDecoder true and VaapiVideoDecoder (or VDVideoDecoder); no
    "Installed VAAPI version is too old" in the session log; the processor's temperature during 10 minutes of a 1080p VP9 video,
    against the 87-90 °C before; Oracle on Native the same; Native's own WebKit (a local MP4) with the self-test's gpu line.
+13. **Line icons, a kind of their own (track IL; the owner, 2026-12-21 23:15 CST: "Line/wireframe icons need to be set as a
+   separate category next to Rudolf and Emoji icons, not as a sub-option of Rudolf icons. They're stylistically different.")**
+   #1385 had added Line (wireframe) as the ninth of Rudolf icons' styles (S.icstyle 'line'). Now **Personalize › Text and icons ›
+   Icons: Rudolf icons, Line icons, Emoji** (S.icons 'rudolf' | 'line' | 'emoji'; a11y25.js `IC_KINDS`); Icon style lists Rudolf
+   icons' eight styles and shows, with its preview, only with Rudolf icons. Everything that draws icons reads the kind through
+   `icStyleNow()` (icSvg, the bare desktop's shadow; the desktop, Start menu, taskbar, File Explorer and the native apps' pictures
+   all come from icSvg), so Line icons draw exactly what the style drew. **The move:** at sign-in (core25.js), an account with
+   S.icstyle 'line' gets S.icons 'line' (Emoji stays Emoji) and its style back to 'rudolf', kept at once (`icKindMig`, once).
+   Native's Personalize (settings_disp.c) shows the same three kinds and builds the page again without Icon style when they are
+   not Rudolf icons; its title bars' preview draws Line icons' ⚙️ and 📝 from icline64.js's paths (mksettings.py `ICL`), as the
+   page's does. Search finds "line icons" (setsearch59.js `SS_TKEYS` for the Icons heading, in both). **Status (2026-12-22):
+   built** (branch `icons164-kinds`; ickinds164_t.js 13/13, icline164_t.js 11/11 in Chromium; settings_t.js ickinds 7/7 (the rows, the pictures, choosing on Native) and the
+   title bars' preview with Line icons against Chromium; same_t.js icons-line moved to `icons: 'line'`, its limit unchanged, its
+   red Part 27's text smoothing). Waiting: the owner's merge and checklist (Personalize › Icons on Chromium, Lite and Native;
+   an account that had Line before still has it after the update).
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
@@ -4150,6 +4170,17 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    written; over 64 MB it goes the disk path (`dlzToDisk`, which already checks the space), and while inflating the real bytes are
    counted, stopping (nothing kept) past the declared size. **Test:** `zipbomb164_t.js`: 150 MB from 153 KB sent to the disk path, a
    ZIP whose directory lies stopped with nothing written, the heap under a bound. S. Security-sensitive: reviewed by a fresh session.
+   **Status:** built (fx164-a2-zipbomb): files25.js `zipUnpackTotal` (the directory's sizes; one unreadable counts as too large) and
+   `zipCapBytes` (each file inflated through JSZip's stream, counted, paused and dropped past its declared size); `zipToVfs` unpacks
+   into a folder of its own and puts it in place only when every file is read; File Explorer's Extract here takes away the folder it
+   began, and over 64 MB sends the ZIP to the disk (`dlzToDisk(path, true)`: under 1.5 MB too) or says it cannot; Archive Manager's
+   Extract the same (its window closed, the disk's window opened and Extract all run there), with nothing in place until every file
+   is read. `zipbomb164_t.js` 20/20 (12 fail on main, whose page crashed), in the ZIP on the disk check. **Not this track's, noted:**
+   three other in-page readers of ZIPs have no such limit: Settings' Restore a backup (core25.js, `rudolf-backup.json`), and the
+   Office apps' .pptx and .xlsx readers (pprof45.js `ppFromPptx`, sprof45.js `spFromXlsx`; the Word reader, wpdocx64.js, already
+   stops at 50 MB a part). `zipCapBytes` is there for them.
+   **After the review of #1432:** a ZIP with one empty file in it was refused as "an unknown size" (JSZip gives an empty file no
+   size); it counts as 0 bytes now, 23/23. Also without a limit, and not this track's: the APK reader (apk58.js).
 3. **The TAR reader writes `..` and `.` as folders, links as files, and cuts long names (security).** `tarEntries` (apps25a.js)
    takes every header as it is: `../up.txt` became a folder named `..` in C:, `./x` a folder `.`, a symbolic link an empty file
    `LINK`, a pax header a file `././@PaxHeader`, and a 120-letter name its first 100 letters (its type lost). C: cannot hold `.` or
