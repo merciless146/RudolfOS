@@ -3602,7 +3602,16 @@ or key in the repository, the Library or a test; no help finding games; the test
   (224 KB xz); it reads a game only by its path or by libretro's extended game info, so `lr_api.c` answers
   `RETRO_ENVIRONMENT_GET_GAME_INFO_EXT` for a game from memory, under the name `lr_name` gives (FCEUmm tells PAL by "(E)" in it);
   the picture is 256 x 224 in RGB565 (the core cuts the 8 hidden lines top and bottom). `qt/emu/nescore164_t.js` (emu-check.yml's
-  `cores` job) plays the made-up `qt/emu/nesrom.js`. The core is in the Library's `rudolf-emu` 1.2.0 (its own PR). Next: items 2 to 5.
+  `cores` job) plays the made-up `qt/emu/nesrom.js`. The core is in the Library's `rudolf-emu` 1.2.0 (its own PR). Items 2 to 5
+  built (track N, branch `emu164-nes`): `EMU_SYS.nes` (core `fceumm`, any pixel format, `lr.name`: emu26.js gives the core the
+  game's file name before the game), the NES tab, `EMU_LAY.nes` (X/Z/Enter/Right Shift; pad 1/0/9/8; RetroPad bits 8/0/3/2), the
+  on-screen pad (`.eab2`), the Controls window; the folder lists: `games-import.sh` (NES/Saves, NES/States), rudolfd's
+  `games/info` (both of its `mkdir` lists) and `rudolfd-games.inc`'s shared library; `.nes` also in Files' double-click,
+  Open a file…, Add games' list, the App properties' extensions. `games-import.sh`: `.nes` to NES/ (alone, in a ZIP; the same
+  game under another name skipped as before); `.fds` and `.sms` `.gg` `.pce` `.a26` `.lnx` `.ws`/`.wsc` `.ngp`/`.ngc` skipped
+  as "a … game: Emu does not play these", a ZIP of them as "no game Emu plays inside, only a … game (.ext)" (names only).
+  Tests: `emulr61_t.js` N1-N12, 1b, 21b (38/38 here with the Library main's `fceumm.wasm`), `gamesimport_t.sh` 76/76 (Info-ZIP
+  and BusyBox; dash, bash, busybox sh), `gamesfold164_t.sh` 28/28 both ways. Waiting: the owner's merge and checklist.
 - **Who:** Claude Code's track N (the owner, 2026-12-21: moved from Freebuff). Before that: Freebuff (the core's build, Emu's system, the tests: long, well-defined building with the Genesis as its model).
   Claude reviews `games-import.sh` (it runs as the account's user, or root for the shared library) and anything of rudolfd's.
 - **Owner's checklist:** an NES game of the owner's own, added from a USB stick or Downloads, on the Vivobook or the Dell, on
@@ -3706,6 +3715,15 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      receivers' hidraw stay root's. Nothing given while the screen is locked that Part 13 holds; Guest's session gets the same
      as any account's, and loses it at sign-out as now (group 1000 is the signed-in session's). **Security-sensitive: a fresh
      Claude session reviews the PR before the merge.**
+     **Status (2026-12-22): built** (branch `pad164-perm`, track C2). One decision everywhere, `joyperm`'s (udev asks it
+     with `IMPORT{program}` while it gives the node its owner; mdev runs it; the self-test reads it), rather than udev's
+     `ID_INPUT_JOYSTICK` beside it, so udev, mdev and the self-test cannot disagree; it now also refuses a device that is
+     a whole keyboard (input_id's own test), so a pad that types is not readable through its controller half. hidraw:
+     root's (0600), group 1000's for a pad (one of its input devices a controller, none a keyboard; or a known
+     PlayStation-style, Switch-style or Steam-style pad's vendor:product over USB or Bluetooth, since those drivers make
+     hidraw first) or a FIDO key (descriptor's first item usage page 0xF1D0, or udev's `ID_FIDO_TOKEN`). Tests:
+     `joyperm_t.sh` (stand-in devices), `pads164_t.sh` (the real udev on GitHub's runner, uhid devices, a listener on
+     udev's netlink group stat()ing each node the moment it is announced), `udev60_t.sh` updated; `pads-check.yml`.
    - **b. The engines.** Chromium mode as now; Native and Lite through WebKitGTK's own libmanette (no bridge needed): the
      ISO's base layer checked to carry `libmanette-0.2.so.0`, libevdev and libgudev (`addwebkit.sh` copies what WebKit links; a
      check in `ci_release.sh` that fails without them), and udev's hwdb and `input_id` there (Rudolf OS has udev since 1.6.0).

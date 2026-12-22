@@ -1,5 +1,5 @@
 #!/bin/sh
-# 1.5.2: Emu's "Add games" (/usr/lib/rudolf/games-import.sh) takes Game Boy, Color and Advance games too, and reads
+# 1.5.2: Emu's "Add games" (/usr/lib/rudolf/games-import.sh) takes Game Boy, Color and Advance games too (1.6.4: and NES), and reads
 # whole names from ZIP files (a ZIP with spaces in the game's name was skipped as "no SNES or DS game inside").
 # Runs with Info-ZIP's unzip and with BusyBox's. Made-up files only, no games. sh gamesimport_t.sh
 SH=${SH:-sh}; HERE=$(cd "$(dirname "$0")" && pwd); P=$HERE/../../sys/root/usr/lib/rudolf/games-import.sh
@@ -27,6 +27,11 @@ printf 'FILE "pz.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n' > 
 head -c 2500 /dev/urandom > $S/pz/pz.bin; (cd $S/pz && zip -q $S/zipped-ps.zip "Zipped PS.cue" pz.bin)
 chd() { { printf 'MComprHD\000\000\000\174\000\000\000\005'; head -c 32 /dev/zero; printf '\000\000\000\000\000\000\000\200'; head -c 72 /dev/zero; printf "$2"; head -c 3000 /dev/urandom; } > "$1"; }
 chd $S/gd.chd CHGD; chd $S/cd.chd CHT2; head -c 3000 /dev/urandom > $S/e.pbp; head -c 4096 /dev/urandom > $S/SCPH5501.BIN
+# (1.6.4) made-up NES, Famicom Disk System, Master System and Game Gear files (random bytes: only their names are read)
+mkdir -p $S/nz $S/fz $S/sz; head -c 24592 /dev/urandom > "$S/Made Up NES (U).nes"; cp "$S/Made Up NES (U).nes" "$S/MADE UP NES (U).NES"
+head -c 9000 /dev/urandom > "$S/nz/In A Zip.nes"; (cd $S/nz && zip -q $S/zipped-nes.zip "In A Zip.nes")
+head -c 6000 /dev/urandom > $S/disk.fds; head -c 6000 /dev/urandom > "$S/fz/Side A.FDS"; (cd $S/fz && zip -q $S/fds.zip "Side A.FDS")
+head -c 5000 /dev/urandom > "$S/sz/Made Up Master.sms"; printf 'read me' > $S/sz/readme.txt; (cd $S/sz && zip -q $S/sms.zip readme.txt "Made Up Master.sms"); head -c 3000 /dev/urandom > $S/x.GG
 ln -s "$(command -v busybox)" $T/bb/unzip
 for U in infozip busybox; do
 	export GAMES_DIR=$T/g-$U GAMES_TMP=$T/tmp-$U GAMES_TEST_SRC=$S; [ $U = busybox ] && export GAMES_TEST_PATH=$T/bb || unset GAMES_TEST_PATH
@@ -37,8 +42,8 @@ for U in infozip busybox; do
 	ok "$U: a Game Boy Advance game goes to GB" $([ -f $GAMES_DIR/GB/a.gba ] && echo 1 || echo 0) "$o"
 	ok "$U: a Game Boy game goes to GB" $([ -f $GAMES_DIR/GB/c.gb ] && echo 1 || echo 0) "$o"
 	ok "$U: a SNES game still goes to SNES" $([ -f $GAMES_DIR/SNES/b.SFC ] && echo 1 || echo 0) "$o"
-	ok "$U: a text file is skipped" $(has "$o" "skip notes.txt: not a Game Boy, SNES, DS, N64, Dreamcast, Genesis or PlayStation game") "$o"
-	ok "$U: a ZIP without a game is skipped" $(has "$o" "skip text.zip: no Game Boy, SNES, DS, N64, Dreamcast, Genesis or PlayStation game inside") "$o"
+	ok "$U: a text file is skipped" $(has "$o" "skip notes.txt: not a Game Boy, NES, SNES, DS, N64, Dreamcast, Genesis or PlayStation game") "$o"
+	ok "$U: a ZIP without a game is skipped" $(has "$o" "skip text.zip: no Game Boy, NES, SNES, DS, N64, Dreamcast, Genesis or PlayStation game inside") "$o"
 	ok "$U: a file outside the allowed places is refused" $(has "$o" "skip passwd: not an allowed place") "$o"
 	ok "$U: the count" $(has "$o" "done 4 added, 2 skipped") "$o"
 	ok "$U: the unpacking folder is cleaned up" $([ ! -e $GAMES_TMP ] && echo 1 || echo 0)
@@ -61,6 +66,18 @@ for U in infozip busybox; do
 	ok "$U: a .pbp goes to PS1, a BIOS file to PS1/BIOS" $([ -f $GAMES_DIR/PS1/e.pbp ] && [ -f $GAMES_DIR/PS1/BIOS/SCPH5501.BIN ] && echo 1 || echo 0) "$o"
 	ok "$U: the count" $(has "$o" "done 9 added, 1 skipped") "$o"
 	ok "$U: saves and states folders for Genesis and PlayStation" $([ -d $GAMES_DIR/MD/Saves ] && [ -d $GAMES_DIR/PS1/States ] && echo 1 || echo 0)
+	# (1.6.4 Part 26) NES games, alone and in a ZIP; a Famicom Disk System game and other consoles' games skipped, saying whose
+	printf '%s\n' "$S/Made Up NES (U).nes" $S/zipped-nes.zip $S/disk.fds $S/fds.zip $S/sms.zip $S/x.GG "$S/MADE UP NES (U).NES" > $T/list; o=$($SH $P $T/list 2>&1)
+	ok "$U: (1.6.4) a NES game goes to NES, as it is" $(cmp -s "$GAMES_DIR/NES/Made Up NES (U).nes" "$S/Made Up NES (U).nes" && echo 1 || echo 0) "$o"
+	ok "$U: ...and one from a ZIP" $(cmp -s "$GAMES_DIR/NES/In A Zip.nes" "$S/nz/In A Zip.nes" && echo 1 || echo 0) "$o"
+	ok "$U: ...its saves and states folders" $([ -d $GAMES_DIR/NES/Saves ] && [ -d $GAMES_DIR/NES/States ] && echo 1 || echo 0)
+	ok "$U: a Famicom Disk System game is skipped with its reason" $(has "$o" "skip disk.fds: a Famicom Disk System game: Emu does not play these") "$o"
+	ok "$U: ...and a ZIP of one says what it holds" $(has "$o" "skip fds.zip: no game Emu plays inside, only a Famicom Disk System game (.fds): Emu does not play these") "$o"
+	ok "$U: a ZIP of a Master System game is skipped as \"a Master System game\"" $(has "$o" "skip sms.zip: no game Emu plays inside, only a Master System game (.sms): Emu does not play these") "$o"
+	ok "$U: a Game Gear game alone too" $(has "$o" "skip x.GG: a Game Gear game: Emu does not play these") "$o"
+	ok "$U: the same NES game under another name is not added twice" $(has "$o" "skip MADE UP NES (U).NES: same game as Made Up NES (U).nes") "$o"
+	ok "$U: nothing of them outside NES" $([ -z "$(find $GAMES_DIR -name '*.fds' -o -name '*.sms' -o -name '*.GG')" ] && echo 1 || echo 0) "$(find $GAMES_DIR -type f)"
+	ok "$U: the count" $(has "$o" "done 2 added, 5 skipped") "$o"
 done
 # (1.6.2) Rudolf's own N64 and Dreamcast test games (iso/qt/emu/: what emunat162_t.py plays): the three byte orders,
 # a .gdi whose tracks are .iso and .raw files, a DiscJuggler .cdi and, with chdman, a .chd made from the .gdi
