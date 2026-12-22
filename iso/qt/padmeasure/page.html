@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>pads</title><body style="background:#fff"><pre id=o>waiting</pre><script>
+const t0=performance.now(), log=[], seen={};
+const ev=(k,e)=>log.push([Math.round(performance.now()-t0),k,e.gamepad.index,e.gamepad.id]);
+addEventListener('gamepadconnected',e=>ev('connected',e)); addEventListener('gamepaddisconnected',e=>ev('disconnected',e));
+const snap=()=>{const a=navigator.getGamepads?[...navigator.getGamepads()]:null;if(!a)return null;return a.filter(Boolean).map(p=>({i:p.index,id:p.id,mapping:p.mapping,nb:p.buttons.length,na:p.axes.length,pressed:p.buttons.map((b,i)=>b.pressed?i:-1).filter(i=>i>=0),axes:p.axes.map(x=>Math.round(x*100)/100),vib:!!p.vibrationActuator,vibfx:p.vibrationActuator&&p.vibrationActuator.effects?[...p.vibrationActuator.effects]:null}))};
+const tick=setInterval(()=>{const s=snap();if(s)for(const p of s){const k=p.id;seen[k]=seen[k]||{first:p,pressedEver:[],axisMax:0};p.pressed.forEach(b=>{if(!seen[k].pressedEver.includes(b))seen[k].pressedEver.push(b)});seen[k].axisMax=Math.max(seen[k].axisMax,...p.axes.map(Math.abs))}
+ document.getElementById('o').textContent=JSON.stringify(s)},100);
+setTimeout(()=>{clearInterval(tick);const r={ua:navigator.userAgent,api:'getGamepads' in navigator,secure:isSecureContext,final:snap(),seen,log};
+ fetch('/r?e='+encodeURIComponent(location.hash.slice(1)||'x'),{method:'POST',body:JSON.stringify(r)});document.title='done'},Number(new URLSearchParams(location.search).get('ms')||20000));
+</script>
