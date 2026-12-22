@@ -85,7 +85,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const first = cur.chats[0] || {}, ans = page && page.msgs.find(x => x.role == 'assistant');
     const r = {id: c.id, kind: c.kind, answer: ans ? ans.content : '', all: page ? page.msgs.filter(x => x.role == 'assistant').map(x => x.content) : [],
       buttons: page ? page.buttons : [], sources: page ? page.sources : [], notes: page ? page.notes : [], badges: page ? page.badges : [], error: (page && page.err) || first.error || (timedOut ? 'timed out' : ''),
-      path: !first.messages ? 'none' : /This is about the Wi-Fi/.test(first.messages[0].content) ? 'wifi-diagnosis' : /You are helping the person understand a problem/.test(first.messages[0].content) ? 'diagnosis' : 'chat',
+      path: !first.messages ? 'none' : (sys => /This is about the Wi-Fi/.test(sys) ? 'wifi-diagnosis' : /You are helping the person understand a problem/.test(sys) ? 'diagnosis' : 'chat')(first.messages[0].content.split('<<untrusted data')[0]),   // (the pack, not what was looked up)
       system_chars: first.messages ? first.messages[0].content.length : 0, user_chars: first.messages ? first.messages.slice(1).map(m => m.content).join('').length : 0,
       prompt_tokens: first.timings ? first.timings.prompt_n + (first.timings.cache_n || 0) : null, answer_tokens: first.timings ? first.timings.predicted_n : null,
       tps: first.timings ? +first.timings.predicted_per_second.toFixed(1) : null, seconds: (Date.now() - t0) / 1000, chats: cur.chats.length, searches: cur.searches,
