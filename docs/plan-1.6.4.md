@@ -4132,6 +4132,17 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    written; over 64 MB it goes the disk path (`dlzToDisk`, which already checks the space), and while inflating the real bytes are
    counted, stopping (nothing kept) past the declared size. **Test:** `zipbomb164_t.js`: 150 MB from 153 KB sent to the disk path, a
    ZIP whose directory lies stopped with nothing written, the heap under a bound. S. Security-sensitive: reviewed by a fresh session.
+   **Status:** built (fx164-a2-zipbomb): files25.js `zipUnpackTotal` (the directory's sizes; one unreadable counts as too large) and
+   `zipCapBytes` (each file inflated through JSZip's stream, counted, paused and dropped past its declared size); `zipToVfs` unpacks
+   into a folder of its own and puts it in place only when every file is read; File Explorer's Extract here takes away the folder it
+   began, and over 64 MB sends the ZIP to the disk (`dlzToDisk(path, true)`: under 1.5 MB too) or says it cannot; Archive Manager's
+   Extract the same (its window closed, the disk's window opened and Extract all run there), with nothing in place until every file
+   is read. `zipbomb164_t.js` 20/20 (12 fail on main, whose page crashed), in the ZIP on the disk check. **Not this track's, noted:**
+   three other in-page readers of ZIPs have no such limit: Settings' Restore a backup (core25.js, `rudolf-backup.json`), and the
+   Office apps' .pptx and .xlsx readers (pprof45.js `ppFromPptx`, sprof45.js `spFromXlsx`; the Word reader, wpdocx64.js, already
+   stops at 50 MB a part). `zipCapBytes` is there for them.
+   **After the review of #1432:** a ZIP with one empty file in it was refused as "an unknown size" (JSZip gives an empty file no
+   size); it counts as 0 bytes now, 23/23. Also without a limit, and not this track's: the APK reader (apk58.js).
 3. **The TAR reader writes `..` and `.` as folders, links as files, and cuts long names (security).** `tarEntries` (apps25a.js)
    takes every header as it is: `../up.txt` became a folder named `..` in C:, `./x` a folder `.`, a symbolic link an empty file
    `LINK`, a pax header a file `././@PaxHeader`, and a 120-letter name its first 100 letters (its type lost). C: cannot hold `.` or
