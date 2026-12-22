@@ -206,7 +206,16 @@ const IC_BG={persona:['#8b5cf6','#1d4ed8'],folder:['#f59e0b','#d97706'],doc:['#6
 const EMO2IC={'🖌️':'persona','🖌':'persona','🗒️':'notepad','🗒':'notepad','📁':'folder','📂':'folder','📄':'doc','📃':'doc','📝':'word','🌐':'globe','🌙':'globe','⬛':'term','🧮':'calc','🎨':'paint','🎵':'music','⚙️':'gear','⚙':'gear','🗑️':'trash','🎮':'game','🦤':'emu','📥':'pkgs','⚡':'bolt','🧊':'cube','📊':'tasks','🖼️':'image','📕':'pdf','📸':'camera','📷':'camera','🧑‍💻':'code','📦':'box','🛍️':'bag','📅':'cal','⏰':'clock','📽️':'slides','👥':'people','⛅':'sun','😀':'smile','📜':'log','🎙️':'mic','🔤':'font','🛠️':'tools','❓':'help','🧱':'blocks','🃏':'cards','♟️':'chess','♟️':'chess','🌌':'galaxy','🔫':'quake','🖥️':'computer','🏠':'home','⬇️':'download','⭐':'star','💽':'drive','💽':'drive','ℹ️':'info','🔒':'lock','🌋':'quake','🗺️':'galaxy','🎞️':'image','💾':'drive'};
 const icCache={};
 /* icon art styles and wallpaper-matched ("dynamic") colours. 'rudolf' (rounded gradient tiles) is the default */
-const IC_STYLES=[['rudolf','Rudolf — rounded gradient tiles (default)'],['flat','Flat tiles'],['circle','Circles'],['outline','Outlines'],['glyph','Symbols only'],['glass','Glass'],['retro','Retro 3-D'],['sticker','Stickers'],['line','Line (wireframe)']];
+const IC_STYLES=[['rudolf','Rudolf — rounded gradient tiles (default)'],['flat','Flat tiles'],['circle','Circles'],['outline','Outlines'],['glyph','Symbols only'],['glass','Glass'],['retro','Retro 3-D'],['sticker','Stickers']];
+/* 1.6.4 (the owner, 2026-12-21: "Line/wireframe icons need to be set as a separate category next to Rudolf and Emoji icons, not as a
+   sub-option of Rudolf icons. They're stylistically different"): the kinds of icons, S.icons. Line icons are the Tabler outline set
+   (icline64.js), drawn as the Line (wireframe) style drew them; IC_STYLES are Rudolf icons' own styles only */
+const IC_KINDS=[['rudolf','Rudolf icons'],['line','Line icons'],['emoji','Emoji']];
+/* (the style the icons are drawn in now: Line icons, else Rudolf icons' style. An account's settings from before, S.icstyle 'line',
+   are Line icons until icKindMig has moved them at sign-in) */
+function icStyleNow(){return S.icons==='line'||(S.icstyle==='line'&&S.icons!=='emoji')?'line':S.icstyle&&S.icstyle!=='line'&&IC_STYLES.some(x=>x[0]==S.icstyle)?S.icstyle:'rudolf'}
+/* (once, at sign-in: the Line (wireframe) style chosen before is Line icons, Rudolf icons' style back to its default; Emoji stays Emoji) */
+function icKindMig(o){if(!o||o.icstyle!=='line')return false;if(o.icons!=='emoji')o.icons='line';o.icstyle='rudolf';return true}
 var ICDYN=null;
 function icHex2rgb(h){h=String(h||'').trim();const m=/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(h);if(!m)return null;let x=m[1];if(x.length==3)x=x.split('').map(c=>c+c).join('');return[0,2,4].map(i=>parseInt(x.substr(i,2),16))}
 function icRgb2hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;if(mx!=mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx==r?(g-b)/d+(g<b?6:0):mx==g?(b-r)/d+2:(r-g)/d+4;h*=60}return[h,s*100,l*100]}
@@ -219,7 +228,7 @@ function icColors(k,ac){let[a,b]=IC_BG[k]||['#64748b','#334155'],g='#fff',det=nu
   if(ICDYN.dark){a=icHsl2hex(h,72,72);b=icHsl2hex(h,66,58);g=icHsl2hex(h,60,13);det='#fff'}else{a=icHsl2hex(h,70,46);b=icHsl2hex(h,74,31)}}
  return{a,b,g,det}}
 function icGlyph(k,g,det){let s=IC_G[k]||'';if(g.toLowerCase()!='#fff'){s=s.replace(/#fff\b/gi,'@G@');if(det)s=s.replace(/#(334155|64748b|0f172a|1f2937)\b/gi,det);s=s.replace(/@G@/g,g)}return s}
-function icSvg(k,ac){const st=S.icstyle||'rudolf',key=k+'|'+st+'|'+(ac?'ac'+ac:S.icdyn&&ICDYN?ICDYN.key:'');if(icCache[key])return icCache[key];
+function icSvg(k,ac){const st=icStyleNow(),key=k+'|'+st+'|'+(ac?'ac'+ac:S.icdyn&&ICDYN?ICDYN.key:'');if(icCache[key])return icCache[key];
  const c=icColors(k,ac),G=icGlyph(k,c.g,c.det),grad=`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='${c.a}'/><stop offset='1' stop-color='${c.b}'/></linearGradient></defs>`,sc=(z,cx,cy,inner)=>`<g transform='translate(${cx} ${cy}) scale(${z}) translate(-24 -24)'>${inner}</g>`;
  let body;switch(st){
   case 'flat':body=`<rect x='2' y='2' width='44' height='44' rx='9' fill='${c.a}'/>${G}`;break;
@@ -244,7 +253,7 @@ function icWallColour(){return new Promise(res=>{const S0=S,dynMode=window.__dyn
    for(let i=0;i<d.length;i+=4){const[h,s,l]=icRgb2hsl(d[i],d[i+1],d[i+2]);L+=l;n++;if(s<15||l<10||l>92)continue;const w=s*(1-Math.abs(l-50)/50),q=bk[Math.floor(h/30)%12];q.w+=w;q.r+=d[i]*w;q.g+=d[i+1]*w;q.b+=d[i+2]*w}
    const top=bk.reduce((p,c)=>c.w>p.w?c:p,bk[0]);fin(top.w>0?[top.r/top.w,top.g/top.w,top.b/top.w]:[d[0],d[1],d[2]],L/n)}catch(e){fromColours()}};
  im.onerror=fromColours;im.src=m[1]})}
-function icRedraw(){document.documentElement.classList.toggle('ics-bare',['glyph','outline','line'].includes(S.icstyle));document.documentElement.classList.toggle('icdyn-light',!!(S.icdyn&&ICDYN&&!ICDYN.dark));document.documentElement.classList.toggle('icdyn-dark',!!(S.icdyn&&ICDYN&&ICDYN.dark));
+function icRedraw(){document.documentElement.classList.toggle('ics-bare',['glyph','outline','line'].includes(icStyleNow()));document.documentElement.classList.toggle('icdyn-light',!!(S.icdyn&&ICDYN&&!ICDYN.dark));document.documentElement.classList.toggle('icdyn-dark',!!(S.icdyn&&ICDYN&&ICDYN.dark));
  document.querySelectorAll('img.ico').forEach(i=>{const e=i.dataset.emo||'',k=EMO2IC[e]||EMO2IC[e.replace(/️/g,'')];if(k){const u=icSvg(k);if(i.getAttribute('src')!==u)i.src=u}})}
 let icRT=0;function icRefresh(){clearTimeout(icRT);icRT=setTimeout(()=>{if(!S.icdyn){ICDYN=null;icRedraw();return}icWallColour().then(d=>{ICDYN=d;icRedraw()})},80)}
 (function(){applySet=__after(applySet,function(){try{icRefresh()}catch(e){}},"a11y25.js");})();

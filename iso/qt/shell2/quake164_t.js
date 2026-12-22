@@ -3,7 +3,8 @@
 // plainly; the download, file by file); Play, drawn and going on; the mouse captured by a click, the game's menu with Esc, a new
 // game, sound, the keyboard and the mouse; the mouse let go and captured again by the next click (it could not: with no GPU
 // canvas, null == gcv held when it was let go, so the status said "captured" for ever and a click never asked again); a saved
-// game written and loaded; closed, signed out and in again (kept in the home, nothing downloaded again); a second account;
+// game written and loaded; the window maximized, made smaller and full screen (the game as large as each allows, 4:3: it stayed
+// 640x480 in the middle); closed, signed out and in again (kept in the home, nothing downloaded again); a second account;
 // Import ZIP of a release's layout; Add data. Lite and Native take the steps of quake164_steps.js (iso/qt/webkit/quake164_ci.py,
 // iso/qt/native/quake164_t.js). The desktop page with a stand-in rudolfd answering as the real one does (rpk's status, the
 // install job, the account's home on a disk in memory, the installed package served at /pkg/rudolf-quake/www/ from the Library's
@@ -135,7 +136,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const sav = await q("(()=>{const v=node(QROOT).ID1['QUAKE164.SAV'];return typeof v=='string'?v.slice(0,40):String(v)})()");
   await q("QAPP.Q.cmd('map start')"); await wait(2500); await q("QAPP.Q.cmd('load quake164')"); await wait(2500); const s12 = await S();
   ok('13. a saved game is written to C:\\PROGRAMS\\QUAKE\\ID1 and loads again', /^5\n/.test(sav) && s12.server == 1 && s12.health == 100 && /\nload|loading/i.test(await q('QAPP.W.log')), {sav, s12});
-  // (the window resized and full screen: the next snag of track Q; their steps come with its fix)
+  // the window maximized, made smaller and full screen: the picture as large as the screen allows, 4:3 (it stayed 640x480 in the
+  // middle of a maximized window or a full screen: the canvas could shrink, max-width/max-height 100%, but never grow)
+  const b13 = await box(); await q("QAPP.W.el.querySelector('.mx').click()"); await wait(800); const m13 = await box(), s13 = await S();
+  ok('13a. the window maximized: the game grows with it (4:3, as large as the screen allows) and goes on', fills(m13) && m13.cw > b13.cw + 200 && !s13.dead && await q('QAPP.W.running()'), {b13, m13});
+  await q("QAPP.W.el.querySelector('.mx').click()"); await wait(300); await q("QAPP.W.el.style.width='480px';QAPP.W.el.style.height='420px'"); await wait(800); const r13 = await box();
+  ok('13b. the window made smaller: the game shrinks with it, whole, 4:3', fills(r13) && r13.cw < b13.cw && r13.cw <= r13.sw && r13.ch <= r13.sh, r13);
+  await q("QAPP.W.el.style.width='720px';QAPP.W.el.style.height='560px'"); await wait(300);
+  await p.click('.qfs'); await wait(1200); const f13 = await box(), vw = await q('[innerWidth,innerHeight]');
+  ok('13c. full screen (⛶): the game fills the screen (4:3, as large as it allows)', f13.fs && fills(f13) && f13.sw >= vw[0] - 8 && f13.sh >= vw[1] - 8, {f13, vw});
+  await q('document.exitFullscreen()'); await wait(800); const e13 = await box();
+  ok('13d. out of full screen: back in the window, the game fitting it', !e13.fs && fills(e13) && Math.abs(e13.cw - b13.cw) <= 8, {e13, b13});
   ok('14. still running after all that', (await S()).dead === false && await q('QAPP.W.running()'));
   // closed, signed out, in again: the data is there, not downloaded again
   await q("QAPP.W.close()"); await wait(300);

@@ -52,7 +52,7 @@ CASES.push({n: 'title-negative', set: {twacm: 'negative'}, act: 'notepad', parts
 CASES.push({n: 'lock', set: {}, act: 'lock', parts: ['screen', 'signbox']});
 /* (item 1's second part) files in the Desktop folder, the desktop's and a file's menus, Rename and Open with */
 CASES.push({n: 'desk-files', set: {}, files: 1, parts: ['icons']});
-CASES.push({n: 'icons-line', set: {icstyle: 'line'}, parts: ['icons']});   /* (1.6.4: the Line (wireframe) icon style, Tabler Icons) */
+CASES.push({n: 'icons-line', set: {icons: 'line'}, parts: ['icons']});   /* (1.6.4: Line icons, Tabler Icons: a kind of icons of their own since the owner's 2026-12-21) */
 CASES.push({n: 'desk-menu', set: {}, files: 1, act: 'deskmenu', parts: ['ctx']});
 CASES.push({n: 'file-menu', set: {}, files: 1, act: 'filemenu', parts: ['ctx']});
 CASES.push({n: 'file-rename', set: {}, files: 1, act: 'rename', parts: ['dlg']});

@@ -11,11 +11,23 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   "No sound from the speakers", with a "Restart to bring sound back" button that restarts as the Power menu's Restart does (open
   documents with unsaved changes are asked about first). Nothing restarts without the click; graphics cards' HDMI sound and the
   check after sleep are left out. Notifications can now have a button of their own, on all three desktops.
+- **Quake Engine's game fills a maximized window and the full screen (track Q).** The game's picture could shrink with its window
+  but never grow: a maximized window or the ⛶ full screen showed it at 640 × 480 in the middle of a black screen. It is now as
+  large as the window or the screen allows, its 4:3 shape kept (the GPU filter's picture too). Checked on all three engines
+  (quake164-check.yml: maximized, made smaller, full screen and out again).
+
+- **A ZIP bomb is not unpacked in the page (track A2, item 2).** A ZIP under 1.5 MB was unpacked in the page with no limit: one of
+  153 KB filled C: with 150 MB and the page's memory past 600 MB, and a 1.5 MB one would have stopped the whole desktop on Chromium
+  mode. Now File Explorer's Extract here and Archive Manager's Extract read what the ZIP says it unpacks to first: over 64 MB it goes
+  to the disk and is extracted there (the free space checked), or, with no disk, is refused with nothing written; and a ZIP whose
+  files hold more than it says stops as soon as one does, with nothing kept. An empty file in a ZIP counts as 0 bytes. Test:
+  zipbomb164_t.js.
 - **Windows beside Rudolf OS on the same disk opens too (Part 20, "Windows on Rudolf OS's own disk").** On a computer with
   Windows and Rudolf OS on one disk (Install beside), Windows' partition is listed under This computer with the 🛡️ shield and opens
   after an administrator's password, as a drive inside the computer does: read only when Windows was not shut down fully, for that
   sign-in only. Nothing else of that disk is ever offered or opened: Rudolf OS's own partitions, the EFI system partition, Microsoft
-  Reserved and Windows Recovery stay refused, and the disk itself has no Format or Eject.
+  Reserved and Windows Recovery stay refused, and the disk itself has no Format or Eject. Another Linux system's partition there
+  opens read only, with nothing in it changed (its journal is not played back either).
 - **Quake Engine captures the mouse on Lite and Native, and again after Esc (track Q).** On the Lite desktop a click on the game's
   screen asked rudolf-webkit, which stands in for Chromium's shell but captures nothing, so the mouse was never captured; the page
   now captures it itself there. And once Esc had let the mouse go, the window still said "mouse captured" and a click never
@@ -114,6 +126,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Line icons are a kind of icons of their own, beside Rudolf icons and Emoji.** Personalize › Text and icons › Icons now
+  offers Rudolf icons, Line icons and Emoji side by side; Line (wireframe) is no longer one of Rudolf icons' styles. Icon style
+  lists Rudolf icons' own styles and shows, with its preview, only when Rudolf icons are chosen. Line icons draw exactly what the
+  Line (wireframe) style drew (the same pictures, colours and wallpaper-matched colours), on Chromium, Lite and Native. An
+  account that had chosen Line (wireframe) has Line icons after its next sign-in, its pictures unchanged; one with Emoji keeps
+  Emoji. Search in Settings and in Personalize finds "Line icons". Tests: `iso/qt/shell2/ickinds164_t.js`, `icline164_t.js`,
+  `settings_t.js` (ickinds), `same_t.js` (icons-line).
 - **Emu plays NES games (Part 26).** Emu has a **NES** tab between Game Boy / GBA and Super Nintendo: `.nes` games added with
   "Add games…" (alone or in a ZIP) or opened from Files play with sound, on the keyboard (X is A, Z is B, Enter Start, Right Shift
   Select), a gamepad (Nintendo positions), the on-screen pad and the Controls window; a game's name is its file's, and a game
@@ -140,6 +159,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
   menu is at most three quarters of the screen's height and scrolls, as there, stays above the taskbar, and grows as networks
   are found. Tests: the menu at 1920x1080 and 1366x768 (and scaled 125 %) against the Chromium desktop's, scrolled to its end,
   and its buttons (`.github/workflows/netmenu164-check.yml`).
+- Developers: rudolf-native builds without a warning again where the runner's compiler checks overlapping copies
+  (`-D_FORTIFY_SOURCE=3`'s `-Wrestrict`: the network menu's Wi-Fi part copied names within itself with `snprintf`), which the
+  checks that refuse a warning (the Tor window's keys, Native's own prompts) caught after #1427.
 - Developers: `docs/dualboot-hardware-test.md`, the owner's real-hardware test of Rudolf OS beside Windows (install beside,
   switching, Windows untouched, larger, the Windows partition opened, smaller from Recovery, encrypted), for the next beta.
 - Native Settings › Network: the Sharing section is where the page has it, after Metered connection (it was at the end, after VPN).

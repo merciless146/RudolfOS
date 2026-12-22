@@ -211,12 +211,12 @@ const dlzIs=path=>Array.isArray(path)&&isDlRef(node(path))&&ext(path.at(-1))=='Z
    freed; then it is listed and extracted on the disk like any other (20,000 entries, the progress window, Cancel, the antivirus, no
    size limit). A smaller one stays the page's, read as before; so does any one when rudolfd is not there or refuses. Says true when
    the ZIP is now on the disk. */
-async function dlzToDisk(path){
+async function dlzToDisk(path,big){
  if(!Array.isArray(path)||ext(path.at(-1))!='ZIP'||typeof RD=='undefined'||!RD||!USER)return false;
  const par=path.slice(0,-1),d=node(par),nm=path.at(-1),v=d&&d[nm];
  if(!isDir(d)||typeof v!='string'||!v.startsWith('data:')||!fsCanWrite(par))return false;
  let b;try{b=dataToBlob(v)}catch(e){return false}
- if(b.size<=DL_SMALL)return false;
+ if(b.size<=DL_SMALL&&!big)return false;   /* (1.6.4, track A2 item 2: big, one that unpacks to more than the page may hold) */
  let r;try{r=await rdPost('dl/put?acct='+encodeURIComponent(dlAcct())+'&name='+encodeURIComponent(nm.toLowerCase()),b)}catch(e){console.warn('dl/put',e);return false}
  if(!r||typeof r.path!='string')return false;
  if(node(par)!==d||d[nm]!==v)return false;   /* (changed meanwhile: the disk's copy is left for dlAdopt, the page's stays) */

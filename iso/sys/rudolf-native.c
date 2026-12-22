@@ -7324,7 +7324,7 @@ static gboolean wf_done(gpointer p)
 	if (j->gen != WF.gen || !WF.on) goto out;
 	if (j->kind == WFJ_STATUS && j->code == 200) {
 		WF.nsv = 0; WF.wpa[0] = WF.ssid[0] = WF.ip[0] = WF.speed[0] = 0; WF.rssi = -70; wf_lines(raw, wf_st_line); WF.got = 1;
-		if (!WF.cc[0] && WF.country[0]) snprintf(WF.cc, sizeof WF.cc, "%s", WF.country);
+		if (!WF.cc[0] && WF.country[0]) g_strlcpy(WF.cc, WF.country, sizeof WF.cc);
 		wf_radios(); if (!WF.first) { WF.first = 1; wf_scan(0); }   /* (refresh().then(()=>scan(false))) */
 	}
 	else if (j->kind == WFJ_SCAN) {
@@ -7986,7 +7986,7 @@ static int wf_act(const char *k)
 		WF.open[0] = 0; WF.hid = 0; WF.err[0] = 0; explicit_bzero(WF.pw, sizeof WF.pw);
 		if (kd == 'e') { snprintf(t, sizeof t, "%s needs a school or company sign-in (802.1X), which Rudolf OS does not support yet.", n->n); wf_note("Wi-Fi", t, "error", 0); }
 		else if (kd == 'w') { snprintf(t, sizeof t, "%s uses WEP, an old encryption that is no longer safe and is not supported. Switch the router to WPA2 or WPA3.", n->n); wf_note("Wi-Fi", t, "error", 0); }
-		else if (kd == 'p' && !wf_saved(n->n)) { snprintf(WF.open, sizeof WF.open, "%s", n->n); WF.show = 0; WF.foc = 1; }
+		else if (kd == 'p' && !wf_saved(n->n)) { g_strlcpy(WF.open, n->n, sizeof WF.open); WF.show = 0; WF.foc = 1; }
 		else { char nn[100]; snprintf(nn, sizeof nn, "%s", n->n); wf_connect(nn, "", wf_saved(nn) ? 's' : kd, 0); } }
 	else if (!strcmp(k, "wf-hid")) { WF.open[0] = 0; WF.hid = 1; WF.hn[0] = 0; explicit_bzero(WF.pw, sizeof WF.pw); WF.kind = 0; WF.show = 0; WF.err[0] = 0; WF.foc = 2; }
 	else if (!strcmp(k, "wf-pw")) WF.foc = 1;
@@ -8007,10 +8007,10 @@ static int wf_act(const char *k)
 		char *f = qesc(WF.ifn), *b = qesc(WF.bd[i].b), ex[200]; snprintf(ex, sizeof ex, "&op=band&if=%s&band=%s&on=%d", f, b, !WF.bd[i].on); g_free(f); g_free(b); fl_close(); app_open_ex("do-wifi", NULL, ex, 0); return 2; }
 	else if (!strcmp(k, "wf-why")) { fl_close(); app_open_ex("do-wifi", NULL, "&op=why", 0); return 2; }
 	else if (!strncmp(k, "wf-met:", 7)) { int i = atoi(k + 7); if (i < 0 || i >= WF.nsv) return 1; const char *n = WF.sv[i].ssid; int on = !wf_metered(n);
-		if (on && WF.nmet < 16) snprintf(WF.met[WF.nmet++], sizeof WF.met[0], "%s", n); else if (!on) { for (int j = 0; j < WF.nmet; j++) if (!strcmp(WF.met[j], n)) { memmove(&WF.met[j], &WF.met[j + 1], (WF.nmet - j - 1) * sizeof WF.met[0]); WF.nmet--; break; } }
+		if (on && WF.nmet < 16) g_strlcpy(WF.met[WF.nmet++], n, sizeof WF.met[0]); else if (!on) { for (int j = 0; j < WF.nmet; j++) if (!strcmp(WF.met[j], n)) { memmove(&WF.met[j], &WF.met[j + 1], (WF.nmet - j - 1) * sizeof WF.met[0]); WF.nmet--; break; } }
 		e = qesc(n); char ex[360]; snprintf(ex, sizeof ex, "&op=metered&on=%d&ssid=%s", on, e); app_open_ex("do-wifi", NULL, ex, 1); }   /* (appSetMetered, in the page's storage: the hidden page does it) */
 	else if (!strncmp(k, "wf-fg:", 6)) { int i = atoi(k + 6); if (i < 0 || i >= WF.nsv) return 1;
-		if (strcmp(WF.sure, WF.sv[i].ssid)) { snprintf(WF.sure, sizeof WF.sure, "%s", WF.sv[i].ssid); if (WF.sure_t) g_source_remove(WF.sure_t); WF.sure_t = g_timeout_add(4000, wf_sure_end, NULL); }
+		if (strcmp(WF.sure, WF.sv[i].ssid)) { g_strlcpy(WF.sure, WF.sv[i].ssid, sizeof WF.sure); if (WF.sure_t) g_source_remove(WF.sure_t); WF.sure_t = g_timeout_add(4000, wf_sure_end, NULL); }
 		else { WF.sure[0] = 0; if (WF.sure_t) { g_source_remove(WF.sure_t); WF.sure_t = 0; } wf_post("/api/wifi/forget?if=%s", NULL, WF.sv[i].ssid, 5); } }
 	else if (!strcmp(k, "wf-ccs")) { char c[8]; snprintf(c, sizeof c, "%s", WF.cc); g_strstrip(c); for (char *q = c; *q; q++) *q = g_ascii_toupper(*q);
 		if (strlen(c) != 2 || !g_ascii_isupper(c[0]) || !g_ascii_isupper(c[1])) wf_note("Wi-Fi", "Type a two-letter country code, like US or DE.", "error", 0);
