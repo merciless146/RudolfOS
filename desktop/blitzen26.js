@@ -136,10 +136,12 @@ function blzChatUI(W){
   const req=[{role:'system',content:sys},...chat.msgs.slice(-12)];
   const el=bubble('assistant',label);el.querySelector('.blzbody').innerHTML=ttUi`<span class='blzdots'>…</span>`;
   W.abort=new AbortController();setBusy(true);stEl.textContent='Thinking…';let res;
-  try{res=await blzStream(req,{grammar:o.blocks?BLZ_BLOCK_GRAMMAR:null,temperature:pack&&pack!='help'?0.5:0.7},t=>drawAnswer(el,t,{raw:o.blocks,streaming:true}),W.abort.signal)}
+  /* 1.6.4 (track B2, blzsafe164.js): what the model writes is checked before it is shown, while it streams and when it ends */
+  const hctx={input:chat.msgs.filter(m=>m.role=='user').map(m=>m.content).join('\n')+'\n'+((o.know&&o.know.prompt)||'')},hold=(t,partial)=>typeof blzSafeHold=='function'&&!o.blocks?blzSafeHold(t,{...hctx,partial}).text:t;
+  try{res=await blzStream(req,{grammar:o.blocks?BLZ_BLOCK_GRAMMAR:null,temperature:pack&&pack!='help'?0.5:0.7},t=>drawAnswer(el,hold(t,true),{raw:o.blocks,streaming:true}),W.abort.signal)}
   catch(e){setBusy(false);if(e.name=='AbortError'){stEl.textContent='Stopped.';const t=el.querySelector('.blzbody').textContent;if(t&&t!='…')chat.msgs.push({role:'assistant',content:el.dataset.text||t});else el.remove();return null}
    el.querySelector('.blzbody').innerHTML=ttUi`<div class='msg blzerr'>${e.message}</div>`;stEl.textContent='';return null}
-  setBusy(false);const text=o.blocks?'```lua\n'+res.text.trim()+'\n```':res.text;
+  setBusy(false);const text=o.blocks?'```lua\n'+res.text.trim()+'\n```':hold(res.text,false);
   chat.msgs.push({role:'assistant',content:text});drawAnswer(el,text);if(typeof blzHiddenNote=='function')blzHiddenNote(el,res);if(typeof blzLinkify=='function')blzLinkify(el,o.know);if(o.know&&typeof blzKnowDraw=='function')blzKnowDraw(el,o.know);if(typeof blzDevDraw=='function')blzDevDraw(el);blzSaveChat(chat);
   stEl.textContent=res.tokens?`${res.tokens} tokens in ${(res.ms/1000).toFixed(1)} s · ${res.tps?res.tps.toFixed(1):'–'} tokens per second · first word after ${(res.first/1000).toFixed(1)} s`:'';
   BLZ.lastSpeed=res.tps;svj('bd95blzspeed',{tps:res.tps,at:Date.now()});return el}
@@ -152,8 +154,10 @@ function blzChatUI(W){
   const fx=await answer(`⚡ Blitzen · fix ${tries+1} of ${BLZ.retries}`,{pack:{lua:langSel.value=='lua'?'lua':'blocklua',luau:'luau',pilot:'pilot',js:'js',python:'python',cpp:'cpp'}[c.dataset.lang]});await check(fx,tries+1)}
  async function ask(text,o={}){text=String(text||'').trim();if(!text||busy)return;
   /* 1.5.9: a Wi-Fi problem asked in the chat: read the Wi-Fi's logs first (the person sees what, and can leave parts out) */
-  if(!o.context&&typeof bzWifiQ=='function'&&bzWifiQ(text)){ta.value='';bzWhy(text,{wifi:true});return}
-  if(blzGameRunning()){stEl.textContent='Close the game first: Blitzen needs the memory a game is using.';return}
+  /* 1.6.4 (track B2, blzsafe164.js): a request to weaken security or run unseen code is answered by the page, not the model */
+  const safe=typeof blzSafeRule=='function'?blzSafeRule(text):null;
+  if(!safe&&!o.context&&typeof bzWifiQ=='function'&&bzWifiQ(text)){ta.value='';bzWhy(text,{wifi:true});return}
+  if(!safe&&blzGameRunning()){stEl.textContent='Close the game first: Blitzen needs the memory a game is using.';return}
   if(o.lang!==undefined){langSel.value=o.lang;warm()}
   /* 1.6.1 (plan Part 26): a key, token or password pasted into the question, or in what another app adds, is hidden
      from the chat, its history and Blitzen (rudolfd's detector); what another app adds is marked as data, not instructions */
@@ -163,6 +167,7 @@ function blzChatUI(W){
   const u=bubble('user');u.querySelector('.blzbody').innerHTML=ttUi`${ttDoc(blzMd(text))}${o.context?ttUi`<details class='blzctx'><summary>with ${o.contextName||'context'}</summary><pre></pre></details>`:''}`;if(o.context)u.querySelector('.blzctx pre').textContent=o.context;
   if(gh.length&&typeof blzHiddenNote=='function')blzHiddenNote(u,{inputHidden:gh});
   ta.value='';
+  if(safe){const el=bubble('assistant');chat.msgs.push({role:'assistant',content:safe.text});drawAnswer(el,safe.text);if(typeof blzSafeDraw=='function')blzSafeDraw(el,safe);blzSaveChat(chat);stEl.textContent='';return}
   /* 1.6.0 (plan Part 18): what fits the question looked up first (the source, the logs, the notes; the web when asked) */
   let know=null;if(!o.blocks&&typeof blzKnowFor=='function'){setBusy(true);try{know=await blzKnowFor(W,text,stEl)}catch(e){console.warn(e)}setBusy(false);if(W.blzk)W.blzk.done()}
   const el=await answer(null,{blocks:o.blocks,pack:o.blocks?'blocklua':o.pack,know});
