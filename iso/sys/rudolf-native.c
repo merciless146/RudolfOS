@@ -2562,11 +2562,14 @@ static PangoLayout *css_layout(cairo_t *cr, const char *t, const char *fam, int 
 	pango_font_description_set_absolute_size(fd, px * PANGO_SCALE); pango_layout_set_font_description(pl, fd); pango_font_description_free(fd);
 	pango_layout_set_text(pl, t, -1); return pl;
 }
+/* (track M) 1 while the network's pop-up is drawn: its writing's metrics as Chromium takes them under the page's zoom (display scaling):
+   the font's at its size on the screen, in whole pixels of the screen, so a 12 px line at 125 % is 18 of them (14.4 px), not 17.5 */
+static int CSS_ZFIT;
 /* the font's ascent and descent as CSS takes them (whole pixels) */
 static void css_metrics(PangoLayout *pl, double *asc, double *desc)
 {
-	PangoContext *pc = pango_layout_get_context(pl); PangoFontMetrics *m = pango_context_get_metrics(pc, pango_layout_get_font_description(pl), NULL);
-	*asc = round(pango_font_metrics_get_ascent(m) / (double)PANGO_SCALE); *desc = round(pango_font_metrics_get_descent(m) / (double)PANGO_SCALE); pango_font_metrics_unref(m);
+	PangoContext *pc = pango_layout_get_context(pl); PangoFontMetrics *m = pango_context_get_metrics(pc, pango_layout_get_font_description(pl), NULL); double za = CSS_ZFIT ? Z : 1;
+	*asc = round(pango_font_metrics_get_ascent(m) / (double)PANGO_SCALE * za) / za; *desc = round(pango_font_metrics_get_descent(m) / (double)PANGO_SCALE * za) / za; pango_font_metrics_unref(m);
 }
 static double css_width(cairo_t *cr, const char *t, const char *fam, int wt, double px)
 {
@@ -2579,7 +2582,7 @@ static double css_text(cairo_t *cr, const char *t, const char *fam, int wt, doub
 	PangoLayout *pl = css_layout(cr, t, fam, wt, px); double a, d; css_metrics(pl, &a, &d); if (lh <= 0) lh = a + d;
 	if (max > 0) { pango_layout_set_width(pl, (int)(max * PANGO_SCALE)); pango_layout_set_ellipsize(pl, PANGO_ELLIPSIZE_END); }
 	PangoRectangle lr; pango_layout_get_extents(pl, NULL, &lr);
-	double base = top + floor((lh - (a + d)) / 2) + a, b = pango_layout_get_baseline(pl) / (double)PANGO_SCALE;   /* (Blink: the half-leading floored) */
+	double za = CSS_ZFIT ? Z : 1, base = top + floor((lh - (a + d)) * za / 2) / za + a, b = pango_layout_get_baseline(pl) / (double)PANGO_SCALE;   /* (Blink: the half-leading floored; track M: in the screen's pixels) */
 	{ double bx = x, by = base; cairo_user_to_device(cr, &bx, &by); by = round(by); cairo_device_to_user(cr, &bx, &by); base = by; }   /* (the baseline on a whole pixel of the screen, as Chromium's: with the display scaling too) */
 	srca(cr, c); cairo_move_to(cr, x, base - b); pango_cairo_show_layout(cr, pl); g_object_unref(pl); return lr.width / (double)PANGO_SCALE;
 }
@@ -6813,14 +6816,14 @@ typedef struct { char d[12], t[12], title[160]; } CalEv;
 static CalEv CALEV[64]; static int NCALEV;
 static GtkWidget *FLWIN, *FLAREA; static GdkPixbuf *FLBG; static int FLK, FLWX, FLWY, FLHOV = -1, FLPRESS = -1, FL_Y, FL_M, FLVOL = -1, FLMUTE, FLDRAG;
 static double FLX, FLY, FLW, FLH;   /* the box (the page's units, on the screen) */
-static DRect FLB[48]; static char FLBK[48][16]; static int NFLB;   /* (what can be clicked: kind and place) */
+static DRect FLB[160]; static char FLBK[160][24]; static int NFLB;   /* (track M: the Wi-Fi part's rows and fields too) */   /* (what can be clicked: kind and place) */
 static void cal_events_load(JV *v)
 {
 	NCALEV = 0; JV *a = jprop(v, "cal");
 	for (int i = 0; a && a->t == 4 && i < a->len && NCALEV < 64; i++) { JV *o = jat(a, i); if (!o || o->t != 5) continue; CalEv *e = &CALEV[NCALEV++]; memset(e, 0, sizeof *e);
 		jstr(o, "d", e->d, sizeof e->d); jstr(o, "t", e->t, sizeof e->t); jstr(o, "title", e->title, sizeof e->title); }
 }
-static void fl_btn(const char *k, double x, double y, double w, double h) { if (NFLB < 48) { FLB[NFLB] = (DRect){ x, y, w, h }; snprintf(FLBK[NFLB], sizeof FLBK[0], "%s", k); NFLB++; } }
+static void fl_btn(const char *k, double x, double y, double w, double h) { if (NFLB < 160) { FLB[NFLB] = (DRect){ x, y, w, h }; snprintf(FLBK[NFLB], sizeof FLBK[0], "%s", k); NFLB++; } }
 static int fl_at(double px, double py) { double x = (px + FLWX) / Z, y = (py + FLWY) / Z; for (int i = NFLB - 1; i >= 0; i--) if (x >= FLB[i].x && x < FLB[i].x + FLB[i].w && y >= FLB[i].y && y < FLB[i].y + FLB[i].h) return i; return -1; }
 /* a page button (base_v24.html button: white, 1 px #d1d5db, 4 px corners, 3 px 10 px; hovered #eaf0ff and #a9bff5; the dark theme's flyout's #1e293b) */
 static void fl_button(cairo_t *cr, const char *t, double x, double y, double w, double h, int hv, int dark)
@@ -7156,52 +7159,563 @@ static void net_check(void)
 	if (net_checking()) return; NET_CK = g_get_monotonic_time();
 	http("POST", "/api/net/portal?check=1", NULL, 0, NULL); fl_redraw_net(); g_timeout_add_seconds(2, net_check_tick, GINT_TO_POINTER(1));
 }
-/* the network (.np: 330 px of content, 10 px 12 px around it, 12 px type) */
-static void fl_net(cairo_t *cr, int draw, int dark, int top)
+/* ---- 1.6.4 (track M; the owner, 2026-12-21: "the network connection taskbar settings menu being not fully displayed on Native,
+   compared to Chromium") the network pop-up's Wi-Fi part. On Standard net31Pop fills .npwf with wifi26.js wifiPanel whenever the
+   computer has a Wi-Fi adapter and the Wi-Fi tools (rudolfd's net: wifiTools, every laptop): the network in use (.wfcur), the
+   networks in range (.wfl, each with its Connect), Join a hidden network…, Radios of this network, This computer's Wi-Fi radios,
+   Why does the Wi-Fi drop?, Saved networks (Metered, Forget) and Country; the pop-up at most 75 % of the screen's height, scrolling
+   (.np31: max-height:75vh;overflow:auto), kept next to the taskbar as it grows (net31.js place). Here that part was never drawn
+   (fl_net's "empty Wi-Fi part"): on every computer with Wi-Fi the pop-up stopped after the adapters' rows, and the tests' stand-in
+   rudolfd never said wifiTools, so same_t.sh compared only that. Now drawn as the page lays it out (base_v24.html .acr: a grid of
+   1fr 110px 90px with 8 px gaps, which wins over .wfrow's flex; styles25.css .wfcur, .wfhd, .wfb, .wfpw, .wfbd, .wfrad; .msg: 13 px
+   with 10 px above), asking rudolfd what the page asks (wifi/status, wifi/scan, wifi/bands, wifi/radios; connect, disconnect,
+   reconnect, forget, radio, country) away from the main loop, and leaving to the page what it keeps or asks itself
+   (#app=do-wifi, oneapp59.js: Metered, its storage; This computer's Wi-Fi radios, the administrator's password; Why, Blitzen) */
+typedef struct { char n[100], f[96]; int s, fr; } WfNet;
+typedef struct { char ssid[100], flags[48]; } WfSaved;
+typedef struct { char bssid[24], st[32]; int f, s; } WfRadio;
+static struct {
+	int on, gen, got, first, busy, scan, again, rad, radgot, adv, menu, hid, foc, show, kind, bdgot, nsv, nn, nbd, nrd, nmet, sure_n, dummy;
+	char ifn[32], wpa[24], ssid[100], ip[64], speed[16], country[8], open[100], scanmsg[200], sure[100], bdname[140], bdcur[8], err[120];
+	char radmsg[200], radbands[40], radoff[40], radssid[100];
+	int rssi; WfSaved sv[16]; WfNet nets[24]; struct { char b[8]; int on; } bd[4]; WfRadio rd[8]; char met[16][100];
+	char pw[72], hn[100], cc[8];   /* (the forms' fields: the password, a hidden network's name, the country) */
+	guint tick, sure_t;
+} WF;
+/* (a connection asked for goes on when the pop-up closes, as the page's connect() does: its notification at the end) */
+static struct { int on, n, gen; char name[100]; guint t; } WFC;
+static void fl_redraw_net(void);
+static void wf_note(const char *t, const char *b, const char *kind, int quiet)
 {
-	double l12 = fl_lh(cr, 400, 12), l13 = fl_lh(cr, 400, 13), l11 = fl_lh(cr, 400, 11); const NetIf *wl = NULL; for (int i = 0; i < NNIF && !wl; i++) if (NIF[i].wireless) wl = &NIF[i];
+	char at[40]; snprintf(at, sizeof at, "%.0f", g_get_real_time() / 1000.0); const char *f[4] = {t, b, kind, at};
+	if (!quiet) nt_notef(fget_note4, (void *)f); toast_addf(NULL, NULL, fget_note4, (void *)f);   /* (notify; quiet: a toast only, as shell25.js) */
+}
+/* (wfDecode: wpa_cli's escapes, \xNN, \\, \", \e, \n, \r, \t) */
+static void wf_dec(const char *s, char *o, size_t n)
+{
+	size_t k = 0; for (const char *p = s; *p && k + 1 < n; p++) { if (*p != '\\' || !p[1]) { o[k++] = *p; continue; } p++;
+		if (*p == 'x' && g_ascii_isxdigit(p[1]) && g_ascii_isxdigit(p[2])) { o[k++] = (char)(g_ascii_xdigit_value(p[1]) * 16 + g_ascii_xdigit_value(p[2])); p += 2; }
+		else o[k++] = *p == 'n' ? 10 : *p == 'r' ? 13 : *p == 't' ? 9 : *p == 'e' ? 27 : *p; }
+	o[k] = 0; if (!g_utf8_validate(o, -1, NULL)) { char *v = g_utf8_make_valid(o, -1); snprintf(o, n, "%s", v); g_free(v); }
+}
+static int wf_kind(const char *f) { return strstr(f, "EAP") ? 'e' : strstr(f, "OWE") && !strstr(f, "PSK") && !strstr(f, "SAE") ? 'o' : strstr(f, "PSK") || strstr(f, "SAE") ? 'p' : strstr(f, "WEP") ? 'w' : 'n'; }
+static int wf_saved(const char *n) { for (int i = 0; i < WF.nsv; i++) if (!strcmp(WF.sv[i].ssid, n)) return 1; return 0; }
+static int wf_cur(const char *n) { return WF.ssid[0] && !strcmp(n, WF.ssid) && !strcmp(WF.wpa, "COMPLETED"); }
+static int wf_metered(const char *n) { for (int i = 0; i < WF.nmet; i++) if (!strcmp(WF.met[i], n)) return 1; return 0; }
+static int wf_bars(int dbm) { return dbm >= -55 ? 4 : dbm >= -67 ? 3 : dbm >= -75 ? 2 : 1; }
+/* rudolfd asked away from the main loop; the answer handled there, unless the pop-up was closed or opened again meanwhile */
+enum { WFJ_STATUS, WFJ_SCAN, WFJ_BANDS, WFJ_RADIOS, WFJ_MET, WFJ_POST, WFJ_CONNECT, WFJ_JOB };
+typedef struct { int kind, gen, quiet, then; char path[240], name[100], band[12]; char *body; int code; GByteArray *b; } WfJob;
+static gboolean wf_done(gpointer p);
+static gpointer wf_thread(gpointer p)
+{
+	WfJob *j = p; int post = j->body || j->kind == WFJ_SCAN || j->kind == WFJ_POST || j->kind == WFJ_CONNECT;
+	j->code = http(post ? "POST" : "GET", j->path, j->body, j->body ? strlen(j->body) : 0, &j->b); g_idle_add(wf_done, j); return NULL;
+}
+/* (each request written out whole, "/api/wifi/status?if=%s": rudolfd lets the native shell ask only for what its source names, read by
+   iso/systools/winapi.py into rudolfd-winapi.h; FMT's first %s the adapter, its second A) */
+static WfJob *wf_job(int kind, const char *fmt, const char *a)
+{
+	WfJob *j = g_new0(WfJob, 1); j->kind = kind; j->gen = WF.gen; char *e = qesc(WF.ifn), *ea = a ? qesc(a) : NULL;
+	snprintf(j->path, sizeof j->path, fmt, e, ea ? ea : ""); g_free(e); g_free(ea); return j;
+}
+static void wf_go(WfJob *j) { g_thread_unref(g_thread_new("wifi", wf_thread, j)); }
+static void wf_status(void) { if (WF.on) wf_go(wf_job(WFJ_STATUS, "/api/wifi/status?if=%s", NULL)); }
+static void wf_scan(int quiet) { if (!WF.on) return; if (!quiet) { WF.scan = 0; fl_redraw_net(); } WfJob *j = wf_job(WFJ_SCAN, "/api/wifi/scan?if=%s", NULL); j->quiet = quiet; wf_go(j); }
+static void wf_radios(void) { if (WF.on && WF.rad) wf_go(wf_job(WFJ_RADIOS, "/api/wifi/radios?if=%s", NULL)); }
+static gboolean wf_scan_later(gpointer d) { if (GPOINTER_TO_INT(d) == WF.gen && WF.on) wf_scan(1); return G_SOURCE_REMOVE; }
+static gboolean wf_status_later(gpointer d) { if (GPOINTER_TO_INT(d) == WF.gen && WF.on) wf_status(); return G_SOURCE_REMOVE; }
+static gboolean wf_radios_later(gpointer d) { if (GPOINTER_TO_INT(d) == WF.gen && WF.on) wf_radios(); return G_SOURCE_REMOVE; }
+static gboolean wf_tick(gpointer d)   /* (every 5 s, as wifiPanel's; the adapters every 10 s, as net31.js's poll refills the pop-up) */
+{
+	(void)d; if (!WF.on) { WF.tick = 0; return G_SOURCE_REMOVE; } if (!WF.busy) wf_status();
+	static int n; if (++n % 2 == 0 && FLK == FL_NET) { net_read(); vpn_read(); fl_redraw_net(); } return G_SOURCE_CONTINUE;
+}
+/* a change asked for (rdPost): THEN what follows, as the page's: 1 the status again, 2 the status in 3 s, 3 the networks in 1.5 s,
+   4 the radios again (in 4 s when the one in use was turned off, else 0.3 s) */
+static void wf_post(const char *fmt, const char *a, const char *body, int then)
+{
+	WfJob *j = wf_job(WFJ_POST, fmt, a); j->body = body ? g_strdup(body) : NULL; j->then = then; wf_go(j);
+}
+static void wf_connect(const char *ssid, const char *pw, int kind, int hidden)
+{
+	if (WFC.on) return; WF.busy = 1; WF.open[0] = 0; WF.foc = 0; WF.hid = 0; WFC.on = 1; WFC.n = 0; WFC.gen = WF.gen; snprintf(WFC.name, sizeof WFC.name, "%s", ssid);
+	const char *sec = kind == 's' ? "saved" : kind == 'p' ? (hidden ? "hidden-psk" : "psk") : kind == 'o' ? (hidden ? "hidden-owe" : "owe") : (hidden ? "hidden-open" : "open");
+	GString *b = g_string_new(ssid); g_string_append_c(b, '\n'); g_string_append(b, pw ? pw : ""); g_string_append_c(b, '\n'); g_string_append(b, sec);
+	WfJob *j = wf_job(WFJ_CONNECT, "/api/wifi/connect?if=%s", NULL); j->body = g_string_free(b, FALSE); snprintf(j->name, sizeof j->name, "%s", ssid); wf_go(j);
+	explicit_bzero(WF.pw, sizeof WF.pw); fl_redraw_net();
+}
+static void wf_conn_end(void)   /* (busy=false; await refresh(); scan(true)) */
+{
+	WFC.on = 0; if (WFC.t) { g_source_remove(WFC.t); WFC.t = 0; } if (WFC.gen != WF.gen || !WF.on) return; WF.busy = 0; wf_status(); wf_scan(1); fl_redraw_net();
+}
+static gboolean wf_job_tick(gpointer d) { (void)d; WFC.t = 0; if (!WFC.on) return G_SOURCE_REMOVE; wf_go(wf_job(WFJ_JOB, "/api/job", NULL)); return G_SOURCE_REMOVE; }
+static void wf_lines(const char *raw, void (*f)(const char *k, char *v)) { char **L = g_strsplit(raw ? raw : "", "\n", -1); for (int i = 0; L[i]; i++) { char *eq = strchr(L[i], '='); if (!eq) continue; *eq = 0; f(L[i], eq + 1); } g_strfreev(L); }
+static void wf_st_line(const char *k, char *v)
+{
+	if (!strcmp(k, "saved")) { if (WF.nsv >= 16) return; char **p = g_strsplit(v, "\t", -1); int n = g_strv_length(p); wf_dec(n > 1 ? p[1] : "", WF.sv[WF.nsv].ssid, sizeof WF.sv[0].ssid);
+		snprintf(WF.sv[WF.nsv].flags, sizeof WF.sv[0].flags, "%s", n > 3 ? p[3] : ""); WF.nsv++; g_strfreev(p); }
+	else if (!strcmp(k, "wpa_state")) snprintf(WF.wpa, sizeof WF.wpa, "%s", v);
+	else if (!strcmp(k, "ssid")) wf_dec(v, WF.ssid, sizeof WF.ssid);
+	else if (!strcmp(k, "ip_address")) snprintf(WF.ip, sizeof WF.ip, "%s", v);
+	else if (!strcmp(k, "RSSI")) WF.rssi = atoi(v);
+	else if (!strcmp(k, "LINKSPEED")) snprintf(WF.speed, sizeof WF.speed, "%s", v);
+	else if (!strcmp(k, "country")) snprintf(WF.country, sizeof WF.country, "%s", v);
+}
+static void wf_bd_line(const char *k, char *v)
+{
+	char **p = g_strsplit(v, "\t", -1); int n = g_strv_length(p);
+	if (!strcmp(k, "band") && WF.nbd < 4) { snprintf(WF.bd[WF.nbd].b, sizeof WF.bd[0].b, "%s", p[0] ? p[0] : ""); WF.bd[WF.nbd++].on = !(n > 1 && !strcmp(p[1], "off")); }
+	else if (!strcmp(k, "adapter")) { const char *bus = n > 2 ? p[2] : "", *nm = n > 3 ? p[3] : "";   /* (wfAdapterName({bus, name, driver}): both p[3]) */
+		if (!strcmp(bus, "usb")) snprintf(WF.bdname, sizeof WF.bdname, "USB: %s", nm); else snprintf(WF.bdname, sizeof WF.bdname, "Built-in%s%s%s", nm[0] ? " (" : "", nm, nm[0] ? ")" : ""); }
+	else if (!strcmp(k, "freq")) { int f = atoi(v); snprintf(WF.bdcur, sizeof WF.bdcur, "%s", f >= 5925 ? "6" : f >= 4900 ? "5" : f ? "2.4" : ""); }
+	g_strfreev(p);
+}
+static void wf_rad_line(const char *k, char *v)
+{
+	if (!strcmp(k, "radio")) { if (WF.nrd >= 8) return; char **p = g_strsplit(v, "\t", -1); int n = g_strv_length(p); WfRadio *r = &WF.rd[WF.nrd++];
+		snprintf(r->bssid, sizeof r->bssid, "%s", p[0] ? p[0] : ""); r->f = n > 1 ? atoi(p[1]) : 0; r->s = n > 2 ? atoi(p[2]) : 0; snprintf(r->st, sizeof r->st, "%s", n > 3 ? p[3] : ""); g_strfreev(p); }
+	else { char *t = g_strstrip(v); if (!strcmp(k, "ssid")) snprintf(WF.radssid, sizeof WF.radssid, "%s", t); else if (!strcmp(k, "bands")) snprintf(WF.radbands, sizeof WF.radbands, "%s", t); else if (!strcmp(k, "bandsoff")) snprintf(WF.radoff, sizeof WF.radoff, "%s", t); }
+}
+static int wf_net_cmp(const void *a, const void *b)
+{
+	const WfNet *x = a, *y = b; int c = wf_cur(y->n) - wf_cur(x->n); if (c) return c; c = wf_saved(y->n) - wf_saved(x->n); if (c) return c; return y->s - x->s;
+}
+static int wf_rad_cmp(const void *a, const void *b) { return ((const WfRadio *)a)->f - ((const WfRadio *)b)->f; }
+static gboolean wf_done(gpointer p)
+{
+	WfJob *j = p; JV *v = j->b && j->b->len ? jparse((char *)j->b->data) : NULL; JV *rv = jprop(v, "raw"); const char *raw = rv && rv->t == 3 ? rv->s : "";
+	char msg[300] = ""; jstr(v, j->code == 200 ? "message" : "error", msg, sizeof msg);
+	if (j->kind == WFJ_JOB) {   /* (a connection: the job's end, or 100 s; the status every third second meanwhile) */
+		if (WFC.on) { int run = jbool(v, "running"); char nm[16] = ""; jstr(v, "name", nm, sizeof nm);
+			if (j->code == 200 && !run && !strcmp(nm, "wifi")) { char lg[4000] = "", *last = lg; jstr(v, "log", lg, sizeof lg); g_strstrip(lg); char *nl = strrchr(lg, '\n'); if (nl) last = nl + 1;
+				char d[200]; snprintf(d, sizeof d, "Connected to %s", WFC.name);
+				if ((int)jnum(v, "status", 1) == 0) wf_note("Wi-Fi", last[0] ? last : d, "info", 0); else wf_note("Wi-Fi", last[0] ? last : "Could not connect", "error", 0); wf_conn_end(); }
+			else if (++WFC.n >= 100) wf_conn_end();
+			else { if (WFC.n % 3 == 2 && WFC.gen == WF.gen && WF.on) wf_status(); WFC.t = g_timeout_add(1000, wf_job_tick, NULL); } }
+		goto out; }
+	if (j->kind == WFJ_CONNECT) {
+		if (j->code == 200) { char t[160]; snprintf(t, sizeof t, "Connecting to %s…", j->name); wf_note("Wi-Fi", t, "info", 1); WFC.n = 0; WFC.t = g_timeout_add(1000, wf_job_tick, NULL); }
+		else { wf_note("Wi-Fi", msg[0] ? msg : "It did not work.", "error", 0); wf_conn_end(); }
+		goto out; }
+	if (j->kind == WFJ_POST) {
+		if (j->code != 200) { wf_note("Wi-Fi", msg[0] ? msg : "It did not work.", "error", 0); if (j->then == 4) { WF.radgot = 0; wf_radios(); } goto out; }
+		if (j->then == 4) { char t[160]; snprintf(t, sizeof t, "%s radio: turned %s%s", j->band, strstr(j->path, "&on=on") ? "on" : "off", j->name[0] ? "; moving to another radio of this network" : ""); wf_note("Wi-Fi", t, "info", 0);
+			g_timeout_add(j->name[0] ? 4000 : 300, wf_radios_later, GINT_TO_POINTER(WF.gen)); goto out; }
+		if (j->then == 1 || j->then == 5) { if (j->then == 5) wf_note("Wi-Fi", msg, "info", 0); if (j->gen == WF.gen) wf_status(); }
+		else if (j->then == 2) g_timeout_add(3000, wf_status_later, GINT_TO_POINTER(WF.gen));
+		else if (j->then == 3) { wf_note("Wi-Fi", msg, "info", 0); g_timeout_add(1500, wf_scan_later, GINT_TO_POINTER(WF.gen)); }
+		goto out; }
+	if (j->gen != WF.gen || !WF.on) goto out;
+	if (j->kind == WFJ_STATUS && j->code == 200) {
+		WF.nsv = 0; WF.wpa[0] = WF.ssid[0] = WF.ip[0] = WF.speed[0] = 0; WF.rssi = -70; wf_lines(raw, wf_st_line); WF.got = 1;
+		if (!WF.cc[0] && WF.country[0]) snprintf(WF.cc, sizeof WF.cc, "%s", WF.country);
+		wf_radios(); if (!WF.first) { WF.first = 1; wf_scan(0); }   /* (refresh().then(()=>scan(false))) */
+	}
+	else if (j->kind == WFJ_SCAN) {
+		if (j->code != 200) { WF.scan = 2; snprintf(WF.scanmsg, sizeof WF.scanmsg, "%s", msg[0] ? msg : "It did not work."); }
+		else { WF.nn = 0; char **L = g_strsplit(raw, "\n", -1);
+			for (int i = 1; L[0] && L[i]; i++) { char **x = g_strsplit(L[i], "\t", -1); if (g_strv_length(x) >= 5 && x[4][0]) { char n[100]; wf_dec(x[4], n, sizeof n); int s = atoi(x[2]), k = -1;
+					for (int m = 0; m < WF.nn; m++) if (!strcmp(WF.nets[m].n, n)) k = m;
+					if (k < 0 && WF.nn < 24) { k = WF.nn++; WF.nets[k].s = -1000; snprintf(WF.nets[k].n, sizeof WF.nets[0].n, "%s", n); }
+					if (k >= 0 && s > WF.nets[k].s) { WF.nets[k].s = s; WF.nets[k].fr = atoi(x[1]); snprintf(WF.nets[k].f, sizeof WF.nets[0].f, "%s", x[3]); } }
+				g_strfreev(x); }
+			g_strfreev(L); qsort(WF.nets, WF.nn, sizeof WF.nets[0], wf_net_cmp);
+			if (!WF.nn) { WF.scan = 3; if (!WF.again) { WF.again = 1; g_timeout_add(4000, wf_scan_later, GINT_TO_POINTER(WF.gen)); } } else { WF.again = 0; WF.scan = 1; } } }
+	else if (j->kind == WFJ_BANDS) { WF.nbd = 0; WF.bdname[0] = WF.bdcur[0] = 0; if (j->code == 200) { wf_lines(raw, wf_bd_line); WF.bdgot = 1; } else WF.bdgot = -1; }
+	else if (j->kind == WFJ_RADIOS) { WF.nrd = 0; WF.radssid[0] = WF.radbands[0] = WF.radoff[0] = WF.radmsg[0] = 0;
+		if (j->code == 200) wf_lines(raw, wf_rad_line); else snprintf(WF.radmsg, sizeof WF.radmsg, "%s", msg[0] ? msg : "It did not work.");
+		qsort(WF.rd, WF.nrd, sizeof WF.rd[0], wf_rad_cmp); WF.radgot = 1; }
+	else if (j->kind == WFJ_MET) { WF.nmet = 0; JV *s = jprop(v, "v"); JV *l = s && s->t == 3 ? jparse(s->s) : NULL;
+		for (int i = 0; l && l->t == 4 && i < l->len && WF.nmet < 16; i++) if (l->v[i]->t == 3) snprintf(WF.met[WF.nmet++], sizeof WF.met[0], "%s", l->v[i]->s); jfree(l); }
+	fl_redraw_net();
+out:
+	jfree(v); if (j->b) g_byte_array_free(j->b, TRUE); if (j->body) { explicit_bzero(j->body, strlen(j->body)); g_free(j->body); } g_free(j); return G_SOURCE_REMOVE;
+}
+/* the pop-up opened: the Wi-Fi part as wifiPanel starts it (its status, then the networks; the radios' list; Metered) */
+static void wf_open(void)
+{
+	const NetIf *wl = NULL; for (int i = 0; i < NNIF && !wl; i++) if (NIF[i].wireless) wl = &NIF[i];
+	int gen = WF.gen + 1; memset(&WF, 0, sizeof WF); WF.gen = gen; WF.rssi = -70; if (!wl || !NWTOOLS) return;
+	WF.on = 1; snprintf(WF.ifn, sizeof WF.ifn, "%s", wl->name);
+	wf_status(); wf_go(wf_job(WFJ_BANDS, "/api/wifi/bands?if=%s", NULL));
+	if (id_ok(USER_ID)) wf_go(wf_job(WFJ_MET, "/api/lsync?key=bd95metered", NULL));   /* (appMetered: in the storage rudolfd keeps for the page) */
+	WF.tick = g_timeout_add(5000, wf_tick, NULL);
+}
+static void wf_close(void) { if (WF.tick) g_source_remove(WF.tick); if (WF.sure_t) g_source_remove(WF.sure_t); explicit_bzero(WF.pw, sizeof WF.pw); int g = WF.gen + 1; memset(&WF, 0, sizeof WF); WF.gen = g; }
+/* ---- the Wi-Fi part drawn: what can be clicked only where the pop-up shows it (WFY0..WFY1, the part not scrolled away) */
+static double WFY0 = -1e9, WFY1 = 1e9;
+/* (scaled, as Chromium under the page's zoom: a 1 px border is a whole pixel of the screen, Chromium's scrollbar 15 of them) */
+static double wf_b1(void) { return CSS_ZFIT ? fmax(1, floor(Z + 1e-9)) / Z : 1; }
+static double wf_b2(void) { return CSS_ZFIT ? fmax(1, floor(2 * Z + 1e-9)) / Z : 2; }
+static double wf_sbw(void) { return CSS_ZFIT ? 15 / Z : 15; }
+static double wf_h22(cairo_t *cr) { return fl_lh(cr, 400, 12) + 6 + 2 * wf_b1(); }   /* (a page button: 3 px above and below its line) */
+static void wf_hit(const char *k, double x, double y, double w, double h) { double y0 = fmax(y, WFY0), y1 = fmin(y + h, WFY1); if (y1 > y0) fl_btn(k, x, y0, w, y1 - y0); }
+static int wf_hov(const char *k) { return FLHOV >= 0 && !strcmp(FLBK[FLHOV], k); }
+static int wf_wrap(cairo_t *cr, const char *t, int wt, double px, double w, char (*out)[320], int max);
+/* a page button in the pop-up (.np button: white, 1 px var(--bd), 4 px corners, 12 px writing; hovered #eaf0ff and #a9bff5;
+   :disabled at 45 %; .pri, Forget's "Tap again": #2563eb, white writing), its words centred and broken as a button breaks them */
+static void wf_button(cairo_t *cr, int draw, int dark, const char *t, double x, double y, double w, double h, const char *key, int dis, int pri)
+{
+	if (draw) { int hv = !dis && key && wf_hov(key); Box k; memset(&k, 0, sizeof k); k.rad = 4; k.bw = wf_b1();
+		k.bg = cx(pri ? "#2563eb" : hv ? "#eaf0ff" : "#ffffff", 1); k.bc = cx(pri ? "#2563eb" : hv ? "#a9bff5" : dark ? "#334155" : "#d1d5db", 1);
+		if (dis) cairo_push_group(cr);
+		box_paint(cr, x, y, w, h, &k); char L[4][320]; double l12 = fl_lh(cr, 400, 12); int n = wf_wrap(cr, t, 400, 12, w - 2 * wf_b1() - (h >= 36 ? 28 : 20) + .5, L, 4);
+		for (int i = 0; i < n; i++) { double tw = css_width(cr, L[i], UIFAM, 400, 12); css_text(cr, L[i], UIFAM, 400, 12, x + (w - tw) / 2, y + (h - n * l12) / 2 + i * l12, l12, cx(pri ? "#ffffff" : "#000000", 1), 0); }
+		if (dis) { cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .45); } }
+	if (key && !dis) wf_hit(key, x, y, w, h);
+}
+static double wf_bw(cairo_t *cr, const char *t, int big) { return css_width(cr, t, UIFAM, 400, 12) + (big ? 28 : 20) + 2 * wf_b1(); }   /* (padding 0 14px, or the page's 3px 10px) */
+/* lines of writing as white-space: normal breaks them here: between words (runs of spaces as one), a word wider than the line on
+   a line of its own (Pango would break after a "/" too: "WPA2/WPA3", which Chromium keeps whole) */
+static int wf_wrap(cairo_t *cr, const char *t, int wt, double px, double w, char (*out)[320], int max)
+{
+	char **W = g_strsplit(t, " ", -1); int n = 0; out[0][0] = 0;
+	for (int i = 0; W[i]; i++) { if (!W[i][0]) continue; char tr[640];
+		if (!out[n][0]) { snprintf(out[n], 320, "%s", W[i]); continue; }
+		snprintf(tr, sizeof tr, "%s %s", out[n], W[i]);
+		if (css_width(cr, tr, UIFAM, wt, px) <= w + .01) g_strlcpy(out[n], tr, 320); else if (n + 1 < max) { n++; snprintf(out[n], 320, "%s", W[i]); } }
+	g_strfreev(W); return n + 1;
+}
+/* lines of writing (white-space: normal), their height; drawn when DRAW */
+static double wf_para(cairo_t *cr, int draw, const char *t, int wt, double px, double x, double y, double w, double lh, RGBA c)
+{
+	char L[12][320]; int n = wf_wrap(cr, t, wt, px, w, L, 12);
+	if (draw) for (int i = 0; i < n; i++) css_text(cr, L[i], UIFAM, wt, px, x, y + i * lh, lh, c, 0);
+	return n * lh;
+}
+/* .msg (13 px, at least 18 px high; html.dark .msg #94a3b8): its height */
+static double wf_msg(cairo_t *cr, int draw, int dark, const char *t, double x, double y, double w, double px, RGBA *c)
+{
+	double lh = fl_lh(cr, 400, px); return fmax(18, wf_para(cr, draw, t, 400, px, x, y, w, lh, c ? *c : cx(dark ? "#94a3b8" : "#111111", 1)));
+}
+/* .wfb: four bars, 4 px wide, 2 px apart, 6 to 18 px high from the bottom, those of the signal #2563eb, the others var(--bd) */
+static void wf_bars_draw(cairo_t *cr, double x, double y, int dbm, int dark)
+{
+	int n = wf_bars(dbm); for (int i = 1; i <= 4; i++) { double h = i * 4 + 2; Box b; memset(&b, 0, sizeof b); b.rad = 1; b.bg = cx(i <= n ? "#2563eb" : dark ? "#334155" : "#d1d5db", 1); box_paint(cr, x + (i - 1) * 6, y + 18 - h, 4, h, &b); }
+}
+/* a checkbox as Chromium draws one, 13 px (dis: at Chromium's disabled grey) */
+static void wf_check(cairo_t *cr, double x, double y, int on, int dis)
+{
+	Box c; memset(&c, 0, sizeof c); c.bw = 1; c.rad = 2;
+	c.bg = cx(on ? (dis ? "#767676" : "#0075ff") : "#ffffff", dis && !on ? .5 : 1); c.bc = cx(on ? (dis ? "#767676" : "#0075ff") : "#767676", dis ? .5 : 1); box_paint(cr, x, y, 13, 13, &c);
+	if (on) { cairo_move_to(cr, x + 3, y + 6.5); cairo_line_to(cr, x + 5.5, y + 9); cairo_line_to(cr, x + 10, y + 4); cairo_set_source_rgb(cr, 1, 1, 1); cairo_set_line_width(cr, 1.8); cairo_stroke(cr); }
+}
+/* a rounded box's border of other widths on each side (CSS: the outer edge's corners less the widths, the inner one's), in C;
+   the left side in its own colour LC (split at the line from the outer corner to the inner one) */
+static void wf_rr4(cairo_t *cr, double x, double y, double w, double h, const double *r)   /* (r: tl x, y, tr x, y, br x, y, bl x, y) */
+{
+	cairo_new_sub_path(cr);
+	cairo_save(cr); cairo_translate(cr, x + w - r[2], y + r[3]); cairo_scale(cr, fmax(r[2], .001), fmax(r[3], .001)); cairo_arc(cr, 0, 0, 1, -M_PI / 2, 0); cairo_restore(cr);
+	cairo_save(cr); cairo_translate(cr, x + w - r[4], y + h - r[5]); cairo_scale(cr, fmax(r[4], .001), fmax(r[5], .001)); cairo_arc(cr, 0, 0, 1, 0, M_PI / 2); cairo_restore(cr);
+	cairo_save(cr); cairo_translate(cr, x + r[6], y + h - r[7]); cairo_scale(cr, fmax(r[6], .001), fmax(r[7], .001)); cairo_arc(cr, 0, 0, 1, M_PI / 2, M_PI); cairo_restore(cr);
+	cairo_save(cr); cairo_translate(cr, x + r[0], y + r[1]); cairo_scale(cr, fmax(r[0], .001), fmax(r[1], .001)); cairo_arc(cr, 0, 0, 1, M_PI, 3 * M_PI / 2); cairo_restore(cr);
+	cairo_close_path(cr);
+}
+static void wf_border(cairo_t *cr, double x, double y, double w, double h, double rad, double bt, double br, double bb, double bl, RGBA c, RGBA lc)
+{
+	double sx = x, sy = y, sw = w, sh = h; snap(&sx, &sy, &sw, &sh); double R[8] = {rad, rad, rad, rad, rad, rad, rad, rad};
+	double I[8] = {fmax(0, rad - bl), fmax(0, rad - bt), fmax(0, rad - br), fmax(0, rad - bt), fmax(0, rad - br), fmax(0, rad - bb), fmax(0, rad - bl), fmax(0, rad - bb)};
+	cairo_save(cr); wf_rr4(cr, sx, sy, sw, sh, R); wf_rr4(cr, sx + bl, sy + bt, sw - bl - br, sh - bt - bb, I); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); cairo_clip(cr);
+	srca(cr, c); cairo_paint(cr);
+	if (bl > 0 && (lc.r != c.r || lc.g != c.g || lc.b != c.b || lc.a != c.a)) { cairo_move_to(cr, sx - 1, sy - 1); cairo_line_to(cr, sx + bl, sy + bt); cairo_line_to(cr, sx + bl, sy + sh - bb); cairo_line_to(cr, sx - 1, sy + sh + 1); cairo_close_path(cr); srca(cr, lc); cairo_fill(cr); }
+	cairo_restore(cr);
+}
+/* a text field: the page's (base_v24.html input:not([type]): 1 px var(--bd), 4 px corners, 3px 6px, white) or Chromium's own (a
+   password: 1 px #767676, 2 px corners, 1px 2px inside a 2 px edge); its words or its placeholder (#757575), the caret and
+   Chromium's focus ring when it has the keyboard */
+static void wf_field(cairo_t *cr, int draw, double x, double y, double w, double h, const char *val, const char *ph, double px, int own, int foc, int secret, int upper, const char *key, int dark)
+{
+	if (draw) { Box b; memset(&b, 0, sizeof b); b.bw = own ? wf_b2() / 2 : wf_b1(); b.bg = cx("#ffffff", 1);
+		if (own) { b.rad = 2; b.bc = cx("#767676", 1); } else { b.rad = 4; b.bc = cx(dark ? "#334155" : "#d1d5db", 1); }
+		box_paint(cr, x, y, w, h, &b);
+		if (foc) { cairo_save(cr); rrect(cr, x - 1, y - 1, w + 2, h + 2, b.rad + 1); rrect(cr, x + 1, y + 1, w - 2, h - 2, fmax(0, b.rad - 1)); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); srca(cr, cx("#1a73e8", 1)); cairo_fill(cr); cairo_restore(cr); }
+		char shown[300] = ""; if (secret) { size_t k = 0; for (const char *p = val; *p && k + 4 < sizeof shown; p = g_utf8_next_char(p)) { memcpy(shown + k, "•", 3); k += 3; } shown[k] = 0; }
+		else if (upper) { char *u = g_utf8_strup(val, -1); snprintf(shown, sizeof shown, "%s", u); g_free(u); } else snprintf(shown, sizeof shown, "%s", val);
+		double pl = own ? 3 : 7, lh = fl_lh(cr, 400, px), ty = y + (h - lh) / 2;
+		cairo_save(cr); cairo_rectangle(cr, x + 1, y + 1, w - 2, h - 2); cairo_clip(cr);
+		double tw = shown[0] ? css_text(cr, shown, UIFAM, 400, px, x + pl, ty, lh, cx("#111111", 1), 0) : (ph && ph[0] ? (css_text(cr, ph, UIFAM, 400, px, x + pl, ty, lh, cx("#757575", 1), 0), 0) : 0);
+		if (foc) { srca(cr, cx("#000000", 1)); cairo_rectangle(cr, round(x + pl + tw), ty, 1, lh); cairo_fill(cr); }
+		cairo_restore(cr); }
+	if (key) wf_hit(key, x, y, w, h);
+}
+/* a <summary>: Chromium's disclosure marker, which it lays out as writing ("▸ ", open "▾ ") in the summary's own font, and its words */
+static double wf_summary(cairo_t *cr, int draw, const char *t, int wt, int open, double x, double y, const char *key)
+{
+	double l12 = fl_lh(cr, wt, 12), zd = CSS_ZFIT ? Z : 1; const char *mk = open ? "▾ " : "▸ "; double tx = x + (ceil(css_width(cr, mk, UIFAM, wt, 12) * zd) + 2) / zd;   /* (its box 2 pixels wider than the writing, as measured) */
+	if (draw) { css_text(cr, mk, UIFAM, wt, 12, x, y, l12, cx("#111111", 1), 0); css_text(cr, t, UIFAM, wt, 12, tx, y, l12, cx("#111111", 1), 0); }
+	wf_hit(key, x, y, tx - x + css_width(cr, t, UIFAM, wt, 12), l12); return l12;
+}
+/* the page's .wfpw: a network's password (or a hidden network's name, password and kind), its message, Connect and Cancel */
+static double wf_form(cairo_t *cr, int draw, int dark, double x, double y, double W, int hidden)
+{
+	RGBA bd = cx(dark ? "#334155" : "#d1d5db", 1); double B = wf_b1(), bx = x + 32, bw = W - 32, ix = bx + B + 10, iw = bw - 20 - 2 * B, cy = y + B + 10, l15 = fl_lh(cr, 400, 15), hh = 36 + 6 + 2 * B, fh = 36 + 2 + 2 * wf_b2();
+	int psk = !hidden || WF.kind == 0;
+	if (hidden) { wf_field(cr, draw, ix, cy, iw, hh, WF.hn, "Network name", 15, 0, WF.foc == 2, 0, 0, "wf-hn", dark); cy += hh + 6; }
+	(void)l15;
+	/* .wfpr: the password (flex 1, at least 180 px) and Show on one line, the kind (a hidden network's) on the next one when it does not fit */
+	double sw = 4 + 13 + 3 + css_width(cr, " Show", UIFAM, 400, 12), selw = css_width(cr, "WPA2/WPA3 password", UIFAM, 400, 15) + 12 + 2 + 24, lineh = 0, lx = ix;
+	if (psk) { double pw = fmax(180, iw - sw - 10); wf_field(cr, draw, ix, cy, pw, fh, WF.pw, "Password", 15, 1, WF.foc == 1, !WF.show, 0, "wf-pw", dark);
+		double ly = cy + (fh - 19) / 2; if (draw) { wf_check(cr, ix + pw + 10 + 4, ly + 3, WF.show, 0); double a, d; a = css_ascent(cr, UIFAM, 400, 12, &d); css_text(cr, " Show", UIFAM, 400, 12, ix + pw + 10 + 20, ly + 3 + 13 - a, a + d, cx("#111111", 1), 0); }
+		wf_hit("wf-show", ix + pw + 10, ly, sw, 19); lineh = fh; lx = ix + pw + 10 + sw + 10; }
+	if (hidden) { if (lineh && lx + selw > ix + iw) { cy += lineh + 10; lx = ix; lineh = 0; }
+		double sy = cy + (lineh > hh ? (lineh - hh) / 2 : 0);
+		if (draw) { Box b; memset(&b, 0, sizeof b); b.bw = B; b.rad = 4; b.bg = cx("#ffffff", 1); b.bc = bd; box_paint(cr, lx, sy, selw, hh, &b);
+			const char *t = WF.kind ? "No password" : "WPA2/WPA3 password"; double l = fl_lh(cr, 400, 15); css_text(cr, t, UIFAM, 400, 15, lx + 7, sy + (hh - l) / 2, l, cx("#111111", 1), 0);
+			double ax = lx + selw - 15, ay = sy + hh / 2; cairo_move_to(cr, ax - 4, ay - 2); cairo_line_to(cr, ax, ay + 2); cairo_line_to(cr, ax + 4, ay - 2); srca(cr, cx("#111111", 1)); cairo_set_line_width(cr, 1.5); cairo_stroke(cr); }
+		wf_hit("wf-kind", lx, sy, selw, hh); lineh = fmax(lineh, hh); }
+	cy += lineh;
+	RGBA red = cx("#dc2626", 1); cy += 10; cy += wf_msg(cr, draw, dark, WF.err, ix, cy, iw, 13, &red);
+	cy += 14; double cw = wf_bw(cr, "Connect", 1), xw = wf_bw(cr, "Cancel", 1);
+	wf_button(cr, draw, dark, "Connect", ix, cy, cw, 36, "wf-go", 0, 0); wf_button(cr, draw, dark, "Cancel", ix + cw + 8, cy, xw, 36, "wf-x", 0, 0); cy += 36;
+	double h = cy + 10 + B - y; if (draw) wf_border(cr, bx, y, bw, h, 8, B, B, B, B, bd, bd); return h;
+}
+static const char *wf_kind_words(const WfNet *n, char *o, size_t sz)
+{
+	int k = wf_kind(n->f); const char *a = k == 'p' ? (strstr(n->f, "SAE") ? (strstr(n->f, "PSK") ? "🔒 WPA2/WPA3" : "🔒 WPA3") : "🔒 WPA2") : k == 'e' ? "🔒 Enterprise" : k == 'w' ? "⚠️ WEP" : k == 'o' ? "Enhanced open" : "Open";
+	snprintf(o, sz, "%s%s%s", a, n->fr >= 5900 ? " · 6 GHz" : n->fr >= 4900 ? " · 5 GHz" : " · 2.4 GHz", wf_saved(n->n) && !wf_cur(n->n) ? " · Saved" : ""); return o;
+}
+/* a row of .acr (a grid 1fr 110px 90px, 8 px gaps, 4px 0 padding, a 1 px #eef0f3 line under it; .wfrow: at least 44 px, 8 px corners) */
+static void wf_row_box(cairo_t *cr, double x, double y, double W, double h, int cur)
+{
+	if (cur) { Box b; memset(&b, 0, sizeof b); b.rad = 8; b.bg = ca(hexc("#16a34a", NULL), .08); box_paint(cr, x, y, W, h, &b); }
+	wf_border(cr, x, y, W, h, 8, 0, 0, wf_b1(), 0, cx("#eef0f3", 1), cx("#eef0f3", 1));
+}
+/* the radios' words (<b>2.4 GHz</b> · channel 6 <span class=msg>· In use · BSSID</span>) broken in 110 px: their height */
+static double wf_rad_words(cairo_t *cr, int draw, int dark, const WfRadio *r, double x, double y)
+{
+	const char *band = r->f >= 5925 ? "6 GHz" : r->f >= 4900 ? "5 GHz" : "2.4 GHz"; int ch = r->f >= 5925 ? (int)lround((r->f - 5950) / 5.0) : r->f >= 4900 ? (int)lround((r->f - 5000) / 5.0) : r->f == 2484 ? 14 : (int)lround((r->f - 2407) / 5.0);
+	char st[120]; if (!strcmp(r->st, "inuse")) snprintf(st, sizeof st, "In use"); else if (!strcmp(r->st, "off")) snprintf(st, sizeof st, "Turned off");
+	else if (!strcmp(r->st, "bandoff")) snprintf(st, sizeof st, "This computer's %s radio is off", band);
+	else if (!strncmp(r->st, "failed:", 7)) { GDateTime *t = g_date_time_new_from_unix_local(atoll(r->st + 7)); char *f = t ? g_date_time_format(t, "%-l:%M %p") : g_strdup("?"); snprintf(st, sizeof st, "Didn't answer: left out until %s", f); g_free(f); if (t) g_date_time_unref(t); }
+	else snprintf(st, sizeof st, "Available");
+	char *t = g_strdup_printf("%s · channel %d · %s · %s", band, ch, st, r->bssid); int bl = (int)strlen(band), ml = bl + (int)strlen(" · channel ") + snprintf(NULL, 0, "%d", ch) + 1;
+	PangoLayout *pl = css_layout(cr, t, UIFAM, 400, 12); PangoAttrList *al = pango_attr_list_new(); PangoAttribute *a = pango_attr_weight_new(700); a->start_index = 0; a->end_index = bl; pango_attr_list_insert(al, a);
+	pango_layout_set_attributes(pl, al); pango_attr_list_unref(al); pango_layout_set_width(pl, 110 * PANGO_SCALE); pango_layout_set_wrap(pl, PANGO_WRAP_WORD);
+	double l12 = fl_lh(cr, 400, 12); int n = pango_layout_get_line_count(pl);
+	if (draw) { double a0, d0; css_metrics(pl, &a0, &d0); RGBA ink = cx("#111111", 1), mut = cx(dark ? "#94a3b8" : "#111111", 1);
+		for (int i = 0; i < n; i++) { PangoLayoutLine *ln = pango_layout_get_line_readonly(pl, i); double base = round(y + i * l12 + floor((l12 - (a0 + d0)) / 2) + a0);
+			/* (the .msg part in its own colour: drawn twice, clipped at its start) */
+			PangoRectangle r0; int xm; pango_layout_line_index_to_x(ln, ml, 0, &xm); (void)r0; double sx = x + (ml >= ln->start_index && ml <= ln->start_index + ln->length ? xm / (double)PANGO_SCALE : ml < ln->start_index ? 0 : 1000);
+			cairo_save(cr); cairo_rectangle(cr, x - 2, base - 30, sx - x + 2, 60); cairo_clip(cr); srca(cr, ink); cairo_move_to(cr, x, base); pango_cairo_show_layout_line(cr, ln); cairo_restore(cr);
+			cairo_save(cr); cairo_rectangle(cr, sx, base - 30, 1000, 60); cairo_clip(cr); srca(cr, mut); cairo_move_to(cr, x, base); pango_cairo_show_layout_line(cr, ln); cairo_restore(cr); } }
+	g_object_unref(pl); g_free(t); return n * l12;
+}
+/* the radios' part (Radios of this network, opened) */
+static double wf_radios_draw(cairo_t *cr, int draw, int dark, double x, double y, double W, double *pm)
+{
+	double y0 = y; char h[300];
+	if (!WF.radgot) { y += 10; y += wf_msg(cr, draw, dark, "Connect to a network to see its radios.", x, y, W, 13, NULL); *pm = 0; return y - y0; }
+	if (WF.radmsg[0]) { y += 10; y += wf_msg(cr, draw, dark, WF.radmsg, x, y, W, 13, NULL); *pm = 0; return y - y0; }
+	{ GString *s = g_string_new("This computer's Wi-Fi: "); char **b = g_strsplit(WF.radbands, " ", -1); int n = 0;
+		for (int i = 0; b[i]; i++) if (b[i][0]) { g_string_append_printf(s, "%s%s GHz", n++ ? ", " : "", b[i]); }
+		if (!n) g_string_append(s, "its bands are not known"); g_strfreev(b);
+		b = g_strsplit(WF.radoff, " ", -1); n = 0; for (int i = 0; b[i]; i++) if (b[i][0]) { g_string_append_printf(s, "%s%s GHz", n++ ? ", " : " (", b[i]); } if (n) g_string_append(s, " turned off by an administrator)"); g_strfreev(b);
+		g_string_append_c(s, '.'); snprintf(h, sizeof h, "%s", s->str); g_string_free(s, TRUE); }
+	y += 10; y += wf_msg(cr, draw, dark, h, x, y, W, 13, NULL); *pm = 0;
+	if (!WF.radssid[0]) { y += 10; y += wf_msg(cr, draw, dark, "Connect to a network to see its radios.", x, y, W, 13, NULL); return y - y0; }
+	if (!WF.nrd) { y += 10; y += wf_msg(cr, draw, dark, "No radios found yet: press Refresh above to look again.", x, y, W, 13, NULL); return y - y0; }
+	double c1 = W - 110 - 90 - 16, x2 = x + c1 + 8, x3 = x2 + 118; int on = 0;
+	for (int i = 0; i < WF.nrd; i++) { const WfRadio *r = &WF.rd[i]; int fail = !strncmp(r->st, "failed:", 7), boff = !strcmp(r->st, "bandoff"), ck = strcmp(r->st, "off") && !fail && !boff; if (strcmp(r->st, "off")) on++;
+		double wh = wf_rad_words(cr, 0, dark, r, x2, 0), ch = fmax(44, fmax(wh, 19)), rh = ch + 8 + wf_b1(), ct = y + 4;
+		if (draw) { wf_row_box(cr, x, y, W, rh, 0); wf_bars_draw(cr, x, ct + (ch - 18) / 2, r->s, dark); wf_rad_words(cr, 1, dark, r, x2, ct + (ch - wh) / 2);
+			double ly = ct + (ch - 19) / 2; wf_check(cr, x3 + 4, ly + 3, ck, boff); double a, d; a = css_ascent(cr, UIFAM, 400, 12, &d);
+			css_text(cr, " Use", UIFAM, 400, 12, x3 + 20, ly + 3 + 13 - a, a + d, cx("#111111", 1), 0); }
+		char k[24]; snprintf(k, sizeof k, "wf-rad:%d", i); if (!boff) wf_hit(k, x3, ct + (ch - 19) / 2, 90, 19); y += rh; }
+	if (on <= 1 && WF.nrd > 1) { y += 10; y += wf_msg(cr, draw, dark, "Only one radio of this network is left on: if it fails, this computer cannot reach the network until you turn another on.", x, y, W, 13, NULL); }
+	return y - y0;
+}
+static int wf_admin(void) { return !strcmp(USER_R, "admin"); }
+/* the note under This computer's Wi-Fi radios (bdShow's) */
+static void wf_bd_note(char *o, size_t n)
+{
+	o[0] = 0; if (WF.bdgot != 1 || !WF.nbd) return; GString *s = g_string_new(NULL); int off = 0; for (int i = 0; i < WF.nbd; i++) if (!WF.bd[i].on) { g_string_append_printf(s, "%s%s GHz", off++ ? ", " : "", WF.bd[i].b); }
+	snprintf(o, n, "%s%s%s%s%s", WF.bdname[0] ? WF.bdname : "", WF.bdname[0] ? ": " : "", off ? s->str : "",
+		off ? (off > 1 ? " turned off by an administrator; Rudolf OS does not turn them back on by itself." : " turned off by an administrator; Rudolf OS does not turn it back on by itself.") : "every radio is on.",
+		wf_admin() ? "" : " Only an administrator can change this."); g_string_free(s, TRUE);
+}
+static double WF_MENU[4];   /* (the radios' menu, when open: where, in the page's units) */
+/* the Wi-Fi part (.npwf) at (x, y), W wide: its height; PM: the bottom margin of its last box, which goes on past it */
+static double wf_layout(cairo_t *cr, int draw, int dark, double x, double y, double W, double *pm)
+{
+	RGBA ink = cx("#111111", 1), bd = cx(dark ? "#334155" : "#d1d5db", 1); double y0 = y, l12 = fl_lh(cr, 400, 12), l13 = fl_lh(cr, 400, 13), lb15 = fl_lh(cr, 700, 15), m = 0; (void)l13;
+	WF_MENU[2] = 0;
+	/* .wfcur: the network in use, or Not connected / Connecting… */
+	{ int on = WF.got && !strcmp(WF.wpa, "COMPLETED"), ing = WF.busy && (strstr(WF.wpa, "ASSOC") || strstr(WF.wpa, "AUTH") || strstr(WF.wpa, "HANDSHAKE") || strstr(WF.wpa, "SCANNING"));
+		double B = wf_b1(), ix = x + 16, iw = W - 28 - B, ch = 0;
+		if (WF.got) { const char *bt = on ? "Disconnect" : WF.nsv ? "Reconnect" : NULL; double bw = bt ? wf_bw(cr, bt, 1) : 0, lw = on ? 22 : css_width(cr, "📶", UIFAM, 400, 22), lh22 = fl_lh(cr, 400, 22);
+			double dw = iw - lw - 12 - (bt ? bw + 12 : 0); char t[200]; const char *b = on ? WF.ssid : ing ? "Connecting…" : "Not connected";
+			if (on) snprintf(t, sizeof t, "%s%s%s%s", WF.ip[0] ? "Connected · " : "Connected · getting an address…", WF.ip, WF.speed[0] ? " · " : "", WF.speed[0] ? WF.speed : ""); else snprintf(t, sizeof t, "%s", WF.nsv ? "Saved networks are joined automatically when they are in range." : "Choose a network below.");
+			if (on && WF.speed[0]) { size_t L = strlen(t); snprintf(t + L, sizeof t - L, " Mbit/s"); }
+			double bh = fmax(1, wf_para(cr, 0, b, 700, 15, 0, 0, dw, lb15, ink) / lb15) * lb15, mh = wf_msg(cr, 0, dark, t, 0, 0, dw, 13, NULL), dh = bh + 10 + mh;
+			ch = fmax(fmax(on ? 18 : lh22, dh), bt ? 36 : 0); double cy = y + B + 10;
+			if (draw) { if (on) wf_bars_draw(cr, ix, cy + (ch - 18) / 2, WF.rssi, dark); else css_text(cr, "📶", UIFAM, 400, 22, ix, cy + (ch - lh22) / 2, lh22, ink, 0);
+				double dx = ix + lw + 12, dy = cy + (ch - dh) / 2; wf_para(cr, 1, b, 700, 15, dx, dy, dw, lb15, ink); wf_msg(cr, 1, dark, t, dx, dy + bh + 10, dw, 13, NULL); }
+			if (bt) wf_button(cr, draw, dark, bt, ix + iw - bw, cy + (ch - 36) / 2, bw, 36, on ? "wf-dis" : "wf-rc", 0, 0); }
+		double h = 2 * B + 20 + ch; if (draw) wf_border(cr, x, y, W, h, 10, B, B, B, 4, bd, cx(on ? "#16a34a" : "#94a3b8", 1)); y += h; m = 10; }
+	/* .wfhd: Networks in range, ↻ Refresh */
+	y += fmax(m, 6); { double bw = wf_bw(cr, "↻ Refresh", 0), h22 = wf_h22(cr); if (draw) css_text(cr, "Networks in range", UIFAM, 700, 12, x, y + (h22 - l12) / 2, l12, ink, 0); wf_button(cr, draw, dark, "↻ Refresh", x + W - bw, y, bw, h22, "wf-re", 0, 0); y += h22; m = 6; }
+	/* .wfl: the networks, or what is happening */
+	if (WF.scan != 1) { const char *t = WF.scan == 0 ? "Looking for networks…" : WF.scan == 2 ? WF.scanmsg : "No networks found. Check that the router is on and nearby, then press Refresh.";
+		y += fmax(m, 10); y += wf_msg(cr, draw, dark, t, x, y, W, 13, NULL); m = 0; }
+	else { y += m; m = 0; double c1 = W - 110 - 90 - 16, x2 = x + c1 + 8, x3 = x2 + 118;
+		for (int i = 0; i < WF.nn; i++) { const WfNet *n = &WF.nets[i]; int cur = wf_cur(n->n); char kw[160]; wf_kind_words(n, kw, sizeof kw);
+			double mh = wf_msg(cr, 0, dark, kw, 0, 0, 90, 13, NULL), r1 = fmax(fmax(18, l12), mh + 10), ch = fmax(44, r1 + 8 + 36), rh = ch + 8 + wf_b1(), ct = y + 4;
+			y += m; m = 0; ct = y + 4;
+			if (draw) { wf_row_box(cr, x, y, W, rh, cur); wf_bars_draw(cr, x, ct + (r1 - 18) / 2, n->s, dark);
+				css_text(cr, n->n, UIFAM, 600, 12, x2, ct + (r1 - l12) / 2, l12, ink, 110); wf_msg(cr, 1, dark, kw, x3, ct + (r1 - mh - 10) / 2 + 10, 90, 13, NULL); }
+			char k[16]; snprintf(k, sizeof k, "wf-n:%d", i); wf_button(cr, draw, dark, cur ? "Connected" : "Connect", x, ct + r1 + 8, c1, 36, k, cur || WF.busy, 0); y += rh;
+			if (WF.open[0] && !strcmp(WF.open, n->n) && !WF.hid) { y += 4; y += wf_form(cr, draw, dark, x, y, W, 0); m = 10; } } }
+	/* Join a hidden network… (and its form after it) */
+	y += fmax(m, 14); { double bw = wf_bw(cr, "Join a hidden network…", 0); wf_button(cr, draw, dark, "Join a hidden network…", x, y, bw, wf_h22(cr), "wf-hid", 0, 0); y += wf_h22(cr); m = 0; }
+	if (WF.hid) { y += 4; y += wf_form(cr, draw, dark, x, y, W, 1); m = 10; }
+	/* Radios of this network */
+	y += fmax(m, 6); y += wf_summary(cr, draw, "Radios of this network", 600, WF.rad, x, y, "wf-rad"); m = 6;
+	if (WF.rad) { double pm2 = 0; y += wf_radios_draw(cr, draw, dark, x, y, W, &pm2); m = fmax(6, pm2); }
+	/* This computer's Wi-Fi radios ▾ and its note */
+	y += fmax(m, 6); { const char *t = "📡 This computer's Wi-Fi radios ▾"; double bw = wf_bw(cr, t, 1); wf_button(cr, draw, dark, t, x, y, bw, 36, "wf-bd", 0, 0);
+		if (WF.menu) { WF_MENU[0] = x; WF_MENU[1] = y + 36 + 4; WF_MENU[2] = 300; WF_MENU[3] = 12 + 2 * wf_b1() + (WF.bdgot == 1 && WF.nbd ? WF.nbd * 40 : 18 + 10 + 16); }
+		y += 36 + 10; char nt[400]; wf_bd_note(nt, sizeof nt); y += fmax(18, nt[0] ? wf_para(cr, draw, nt, 400, 12, x, y, W, l12, cx(dark ? "#94a3b8" : "#111111", 1)) : 0); m = 6; }
+	/* ⚡ Why does the Wi-Fi drop? (bzCan: the installed Rudolf OS, which Native always is) */
+	y += fmax(m, 14); { const char *t = "⚡\uFE0E Why does the Wi-Fi drop?"; double bw = wf_bw(cr, t, 0); wf_button(cr, draw, dark, t, x, y, bw, wf_h22(cr), "wf-why", 0, 0); y += wf_h22(cr); m = 0; }   /* (⚡ as text, as Chromium draws it: VS15) */
+	/* SAVED NETWORKS (.sh4: 13 px bold, upper case, .04em apart, #6b7280) */
+	y += fmax(m, 16); { double lb = fl_lh(cr, 700, 13);
+		if (draw) { PangoLayout *pl = css_layout(cr, "SAVED NETWORKS", UIFAM, 700, 13); PangoAttrList *al = pango_attr_list_new(); pango_attr_list_insert(al, pango_attr_letter_spacing_new((int)(.52 * PANGO_SCALE)));
+			pango_layout_set_attributes(pl, al); pango_attr_list_unref(al); double a, d; css_metrics(pl, &a, &d); double base = round(y + a), b = pango_layout_get_baseline(pl) / (double)PANGO_SCALE;
+			srca(cr, cx(dark ? "#94a3b8" : "#6b7280", 1)); cairo_move_to(cr, x, base - b); pango_cairo_show_layout(cr, pl); g_object_unref(pl); }
+		y += lb; m = 8; }
+	if (WF.got) {
+		if (!WF.nsv) { y += fmax(m, 10); y += wf_msg(cr, draw, dark, "No saved networks yet.", x, y, W, 13, NULL); m = 0; }
+		else { y += m; m = 0; double c1 = W - 110 - 90 - 16, x2 = x + c1 + 8, x3 = x2 + 118;
+			for (int i = 0; i < WF.nsv; i++) { const WfSaved *s = &WF.sv[i]; char t[160]; snprintf(t, sizeof t, "%s%s", s->ssid, strstr(s->flags, "CURRENT") ? " ✓ connected" : "");
+				double sh = wf_para(cr, 0, t, 400, 12, 0, 0, c1, l12, ink), ch = fmax(fmax(44, sh), 36), rh = ch + 8 + wf_b1(), ct = y + 4; int sure = WF.sure[0] && !strcmp(WF.sure, s->ssid);
+				const char *ft = sure ? "Tap again to forget" : "Forget";
+				if (draw) { wf_row_box(cr, x, y, W, rh, 0); wf_para(cr, 1, t, 400, 12, x, ct + (ch - sh) / 2, c1, l12, ink);
+					double ly = ct + (ch - 19) / 2; wf_check(cr, x2 + 4, ly + 3, wf_metered(s->ssid), 0); css_text(cr, "Metered", UIFAM, 400, 12, x2 + 4 + 13 + 3 + 8, ly, 16.2, ink, 0); }
+				char k[24]; snprintf(k, sizeof k, "wf-met:%d", i); wf_hit(k, x2, ct + (ch - 19) / 2, 104, 19);
+				snprintf(k, sizeof k, "wf-fg:%d", i); wf_button(cr, draw, dark, ft, x3, ct + (ch - 36) / 2, 90, 36, k, 0, sure); y += rh; } } }
+	/* Country */
+	y += fmax(m, 10); y += wf_summary(cr, draw, "Country", 400, WF.adv, x, y, "wf-adv"); m = 0;
+	if (WF.adv) { y += 10; y += wf_msg(cr, draw, dark, "Which channels and transmit power your Wi-Fi may use depend on the country. Set yours if some networks do not show up.", x, y, W, 13, NULL);
+				double h23 = fl_lh(cr, 400, 13.3333) + 6 + 2 * wf_b1(); wf_field(cr, draw, x + 140, y, 80, h23, WF.cc, "e.g. US, GB, DE", 13.3333, 0, WF.foc == 3, 0, 1, "wf-cc", dark);
+		if (draw) css_text(cr, "Country code", UIFAM, 400, 12, x, y + (h23 - l12) / 2, l12, ink, 0);
+		y += h23 + 10; wf_button(cr, draw, dark, "Set", x, y, 130, wf_h22(cr), "wf-ccs", 0, 0); y += wf_h22(cr); m = 10; }
+	*pm = m; return y - y0;
+}
+/* the radios' menu (.wfbdm: 300 px, var(--bg) with a 1 px edge, 10 px corners, a shadow, 6 px inside; each radio a 40 px row with ✓
+   when on, "in use" by the one in use; greyed for someone who is not an administrator), over the rest */
+static void wf_menu_draw(cairo_t *cr, int draw, int dark)
+{
+	if (!WF.menu || WF_MENU[2] <= 0) return; double x = WF_MENU[0], y = WF_MENU[1], w = WF_MENU[2], h = WF_MENU[3];
+	if (draw) { Box b; memset(&b, 0, sizeof b); b.bg = cx("#ffffff", 1); b.bw = wf_b1(); b.bc = cx(dark ? "#334155" : "#d1d5db", 1); b.rad = 10; shd_add(&b, 0, 8, 24, cx("#000000", .18), 0); box_paint(cr, x, y, w, h, &b); }
+	if (WF.bdgot != 1 || !WF.nbd) { if (draw) wf_msg(cr, 1, dark, "This computer's Wi-Fi radios are not known yet.", x + 1 + 6 + 8, y + 1 + 6 + 8 + 10, w - 2 - 12 - 16, 13, NULL); return; }
+	int adm = wf_admin(); double l12 = fl_lh(cr, 400, 12);
+	for (int i = 0; i < WF.nbd; i++) { double ix = x + 7, iy = y + 7 + i * 40, iw = w - 14; char k[16]; snprintf(k, sizeof k, "wf-bdi:%d", i);
+		if (draw) { if (adm) cairo_push_group(cr);
+			if (adm && wf_hov(k)) { Box b; memset(&b, 0, sizeof b); b.rad = 8; b.bg = ca(hexc("#2563eb", NULL), .1); box_paint(cr, ix, iy, iw, 40, &b); }
+			if (!adm) cairo_push_group(cr);
+			if (WF.bd[i].on) { double cw = css_width(cr, "✓", UIFAM, 700, 12); css_text(cr, "✓", UIFAM, 700, 12, ix + 10 + (18 - cw) / 2, iy + (40 - l12) / 2, l12, cx("#16a34a", 1), 0); }
+			char t[40]; snprintf(t, sizeof t, "%s GHz radio", WF.bd[i].b); css_text(cr, t, UIFAM, 400, 12, ix + 10 + 18 + 8, iy + (40 - l12) / 2, l12, cx("#000000", 1), 0);
+			if (WF.bdcur[0] && !strcmp(WF.bdcur, WF.bd[i].b)) { double l13 = fl_lh(cr, 400, 13), tw = css_width(cr, "in use", UIFAM, 400, 13); css_text(cr, "in use", UIFAM, 400, 13, ix + iw - 10 - tw, iy + (40 - 28) / 2 + 10, l13, cx(dark ? "#94a3b8" : "#000000", 1), 0); }
+			cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, adm ? 1 : .75); }
+		if (adm) wf_hit(k, ix, iy, iw, 40); }
+}
+/* the network (.np: 330 px of content, 10 px 12 px around it, 12 px type; with the Wi-Fi part (track M) at most 75 % of the screen's
+   height, scrolling inside it with Chromium's classic scrollbar, which takes 15 px of the content's width, as .np31's overflow:auto) */
+static int NET_SB, NET_SBDRAG; static double NET_SBY, NET_SBS;   /* (the pop-up scrolls: its scrollbar shown; dragged) */
+static double NET_CH, NET_VIS;   /* (its content's height with its padding, and the part shown) */
+static double fl_net_top(cairo_t *cr, int draw, int dark, double x, double y, double CW, int noi, int nw, char (*wl2)[320])
+{
+	double l12 = fl_lh(cr, 400, 12), l11 = fl_lh(cr, 400, 11), y0 = y; RGBA ink = cx("#111111", 1); (void)dark;
+	if (draw) css_text(cr, "Network", UIFAM, 700, 12, x, y, l12, ink, 0); y += l12 + 2;
+	{ char st[200]; snprintf(st, sizeof st, "%s", NCUR >= 0 ? (noi ? "Connected, no internet" : NET_PORTAL ? "Connected — this network asks you to sign in" : "Connected") : "Not connected");   /* (1.6.3: netportal63.js np63Fill; 1.6.4: noinet64.js) */
+		for (int i = 0; i < NVPN; i++) if (VPNR[i].on) { size_t L = strlen(st); snprintf(st + L, sizeof st - L, " · VPN: %s", VPNR[i].name); break; }   /* (vpnRows: the header says so) */
+		if (draw) css_text(cr, st, UIFAM, 400, 12, x, y, l12, cx("#4b5563", 1), CW); } y += l12 + 6;
+	if (nw) { y -= 2; if (draw) for (int i = 0; i < nw; i++) css_text(cr, wl2[i], UIFAM, 400, 12, x, y + i * l12, l12, cx("#4b5563", 1), 0); y += nw * l12 + 6; }
+	if (!NNIF) { if (draw) css_text(cr, "No network adapter was found.", UIFAM, 400, 12, x, y, l12, cx("#6b7280", 1), 0); y += l12; }
+	for (int i = 0; i < NNIF; i++) { const NetIf *f = &NIF[i]; int on = i == NCUR; char key[16]; snprintf(key, sizeof key, "row:%d", i); double rh = 10 + l12;
+		if (draw) { RGBA bg = on ? ca(accent(), 1) : fl_hov(key) ? ca(accent(), .18) : (RGBA){0, 0, 0, 0};
+			if (bg.a > 0) { Box r; memset(&r, 0, sizeof r); r.bg = bg; r.rad = 6; box_paint(cr, x, y, CW, rh, &r); }
+			RGBA c1 = on ? cx("#ffffff", 1) : ink, c2 = on ? cx("#ffffff", 1) : cx("#15803d", 1);
+			char nm2[200]; if (f->cellular) snprintf(nm2, sizeof nm2, "Mobile data%s%s", f->cell[0] ? " · " : "", f->cell); else if (f->wireless) { if (f->ssid[0] && f->ip[0]) snprintf(nm2, sizeof nm2, "Wi-Fi · %s", f->ssid); else snprintf(nm2, sizeof nm2, "Wi-Fi"); } else snprintf(nm2, sizeof nm2, "Ethernet (%s)", f->name);
+			const char *st = f->cellular && !on ? "In reserve" : f->cellular ? "Connected" : f->ip[0] ? "Connected" : !strcmp(f->state, "up") ? "No address" : f->wireless ? "Not connected" : "No cable";
+			const char *ic = f->wireless || f->cellular ? "📶" : "🔌"; double iw = css_width(cr, ic, UIFAM, 400, 12), sw = css_width(cr, st, UIFAM, 400, 11);
+			css_text(cr, ic, UIFAM, 400, 12, x + 6, y + 5, l12, c1, 0);
+			double bx = x + 6 + iw + 8, bw = CW - 12 - iw - 8 - 8 - sw; css_text(cr, nm2, UIFAM, 600, 12, bx, y + 5, l12, c1, bw);
+			css_text(cr, st, UIFAM, 400, 11, x + CW - 6 - sw, y + 5 + (l12 - l11) / 2, l11, c2, 0); }
+		wf_hit(key, x, y, CW, rh); y += rh; }
+	for (int i = 0; i < NVPN; i++) { const VpnRow *v = &VPNR[i]; int on = v->on; char key[16]; snprintf(key, sizeof key, "vpn:%d", i); double rh = 10 + l12;   /* (1.6.2 Part 33: vpn62.js vpnRows) */
+		if (draw) { RGBA bg = on ? ca(accent(), 1) : fl_hov(key) ? ca(accent(), .18) : (RGBA){0, 0, 0, 0};
+			if (bg.a > 0) { Box r; memset(&r, 0, sizeof r); r.bg = bg; r.rad = 6; box_paint(cr, x, y, CW, rh, &r); }
+			RGBA c1 = on ? cx("#ffffff", 1) : ink, c2 = on ? cx("#ffffff", 1) : cx("#15803d", 1);
+			char nm2[200]; snprintf(nm2, sizeof nm2, "VPN · %s", v->name); const char *st = vpn_state(v);
+			const char *ic = "🔒"; double iw = css_width(cr, ic, UIFAM, 400, 12), sw = css_width(cr, st, UIFAM, 400, 11);
+			css_text(cr, ic, UIFAM, 400, 12, x + 6, y + 5, l12, c1, 0);
+			double bx = x + 6 + iw + 8, bw = CW - 12 - iw - 8 - 8 - sw; css_text(cr, nm2, UIFAM, 600, 12, bx, y + 5, l12, c1, bw);
+			css_text(cr, st, UIFAM, 400, 11, x + CW - 6 - sw, y + 5 + (l12 - l11) / 2, l11, c2, 0); }
+		wf_hit(key, x, y, CW, rh); y += rh; }
+	return y - y0;
+}
+static void fl_net_buttons(cairo_t *cr, int draw, int dark, double x, double y, double CW, int noi, double bh)
+{
+	double tw = wf_bw(cr, "Network Settings…", 0); wf_button(cr, draw, dark, "Network Settings…", x + CW - tw, y, tw, bh, "npo", 0, 0);
+	if (NET_PORTAL && NCUR >= 0) { double sw = wf_bw(cr, "Sign in…", 0), sx = x + CW - tw - 6 - sw; wf_button(cr, draw, dark, "Sign in…", sx, y, sw, bh, "npsg", 0, 0); }   /* (1.6.3: Sign in…, before Network Settings…) */
+	else if (noi) { int ck = net_checking(); const char *l = ck ? "Checking…" : "Check again"; double sw = wf_bw(cr, l, 0), sx = x + CW - tw - 6 - sw;   /* (1.6.4: Check again, before Network Settings…) */
+		wf_button(cr, draw, dark, l, sx, y, sw, bh, ck ? NULL : "npck", 0, 0); if (draw && ck) { cairo_save(cr); cairo_rectangle(cr, sx, y, sw, bh); cairo_set_source_rgba(cr, 1, 1, 1, .5); cairo_fill(cr); cairo_restore(cr); } }
+}
+/* the pop-up's scrollbar (Chromium's classic one, as the start menu's: menu_sb_draw), inside its edge at the right */
+static void net_sb_geom(double *ty, double *th, double *track) { double B = wf_b1(), w = wf_sbw(), h = FLH - 2 * B; *track = h - 2 * w; *th = fmax(17 * w / 15, *track * NET_VIS / NET_CH); double mx = fmax(1, NET_CH - NET_VIS); *ty = FLY + B + w + (*track - *th) * fmin(1, FLSCROLL / mx); }
+static void fl_net1(cairo_t *cr, int draw, int dark, int top)
+{
+	double l12 = fl_lh(cr, 400, 12), l13 = fl_lh(cr, 400, 13); const NetIf *wl = NULL; for (int i = 0; i < NNIF && !wl; i++) if (NIF[i].wireless) wl = &NIF[i];
 	char msg[200] = ""; if (wl && !NWTOOLS) snprintf(msg, sizeof msg, "This system has no Wi-Fi tools; update Rudolf OS or use a network cable.");
 	char ml[6][320]; int nm = msg[0] ? css_wrap(cr, msg, UIFAM, 400, 13, 330, ml, 6) : 0; double mh = nm ? fmax(18, nm * l13) : 0;
 	/* 1.6.4 (Part 16, noinet64.js np64Fill): no internet: the reason's line under "Connected, no internet" (.npw: 12 px, margin -2px 0 6px) */
-	int noi = NET_NOINET && NCUR >= 0; char wl2[4][320]; int nw = noi ? css_wrap(cr, net_why_line(), UIFAM, 400, 12, 330, wl2, 4) : 0; double wh = nw ? -2 + nw * l12 + 6 : 0;
-	double rows = (NNIF ? NNIF * (10 + l12) : l12) + NVPN * (10 + l12), bh = 2 + 6 + l12;   /* (1.6.2 Part 33: the VPNs' rows after the adapters) */
-	/* (placed as the page places it: by flyPlace before the Wi-Fi's part is filled in, so it grows downwards from there) */
-	FLW = 330 + 24 + 2; FLH = 1 + 10 + l12 + 2 + l12 + 6 + wh + rows + 8 + bh + 10 + 1; fl_place_over(NETB, top); FLH += nm ? 10 + mh : 0;   /* (an empty Wi-Fi part: its margin and the buttons' one as one) */
-	if (!draw) return;
-	Box b; memset(&b, 0, sizeof b); b.bg = cx("#ffffff", 1); b.bw = 1; b.bc = cx(dark ? "#334155" : "#d1d5db", 1); b.rad = 10; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0); box_paint(cr, FLX, FLY, FLW, FLH, &b);
-	RGBA ink = cx("#111111", 1); double x = FLX + 13, y = FLY + 11;
-	css_text(cr, "Network", UIFAM, 700, 12, x, y, l12, ink, 0); y += l12 + 2;
-	{ char st[200]; snprintf(st, sizeof st, "%s", NCUR >= 0 ? (noi ? "Connected, no internet" : NET_PORTAL ? "Connected — this network asks you to sign in" : "Connected") : "Not connected");   /* (1.6.3: netportal63.js np63Fill; 1.6.4: noinet64.js) */
-		for (int i = 0; i < NVPN; i++) if (VPNR[i].on) { size_t L = strlen(st); snprintf(st + L, sizeof st - L, " · VPN: %s", VPNR[i].name); break; }   /* (vpnRows: the header says so) */
-		css_text(cr, st, UIFAM, 400, 12, x, y, l12, cx("#4b5563", 1), 330); } y += l12 + 6;
-	if (nw) { y -= 2; for (int i = 0; i < nw; i++) css_text(cr, wl2[i], UIFAM, 400, 12, x, y + i * l12, l12, cx("#4b5563", 1), 0); y += nw * l12 + 6; }
-	if (!NNIF) { css_text(cr, "No network adapter was found.", UIFAM, 400, 12, x, y, l12, cx("#6b7280", 1), 0); y += l12; }
-	for (int i = 0; i < NNIF; i++) { const NetIf *f = &NIF[i]; int on = i == NCUR; char key[16]; snprintf(key, sizeof key, "row:%d", i); double rh = 10 + l12;
-		RGBA bg = on ? ca(accent(), 1) : fl_hov(key) ? ca(accent(), .18) : (RGBA){0, 0, 0, 0};
-		if (bg.a > 0) { Box r; memset(&r, 0, sizeof r); r.bg = bg; r.rad = 6; box_paint(cr, x, y, 330, rh, &r); }
-		RGBA c1 = on ? cx("#ffffff", 1) : ink, c2 = on ? cx("#ffffff", 1) : cx("#15803d", 1);
-		char nm2[200]; if (f->cellular) snprintf(nm2, sizeof nm2, "Mobile data%s%s", f->cell[0] ? " · " : "", f->cell); else if (f->wireless) { if (f->ssid[0] && f->ip[0]) snprintf(nm2, sizeof nm2, "Wi-Fi · %s", f->ssid); else snprintf(nm2, sizeof nm2, "Wi-Fi"); } else snprintf(nm2, sizeof nm2, "Ethernet (%s)", f->name);
-		const char *st = f->cellular && !on ? "In reserve" : f->cellular ? "Connected" : f->ip[0] ? "Connected" : !strcmp(f->state, "up") ? "No address" : f->wireless ? "Not connected" : "No cable";
-		const char *ic = f->wireless || f->cellular ? "📶" : "🔌"; double iw = css_width(cr, ic, UIFAM, 400, 12), sw = css_width(cr, st, UIFAM, 400, 11);
-		css_text(cr, ic, UIFAM, 400, 12, x + 6, y + 5, l12, c1, 0);
-		double bx = x + 6 + iw + 8, bw = 330 - 12 - iw - 8 - 8 - sw; css_text(cr, nm2, UIFAM, 600, 12, bx, y + 5, l12, c1, bw);
-		css_text(cr, st, UIFAM, 400, 11, x + 330 - 6 - sw, y + 5 + (l12 - l11) / 2, l11, c2, 0); fl_btn(key, x, y, 330, rh); y += rh; }
-	for (int i = 0; i < NVPN; i++) { const VpnRow *v = &VPNR[i]; int on = v->on; char key[16]; snprintf(key, sizeof key, "vpn:%d", i); double rh = 10 + l12;   /* (1.6.2 Part 33: vpn62.js vpnRows) */
-		RGBA bg = on ? ca(accent(), 1) : fl_hov(key) ? ca(accent(), .18) : (RGBA){0, 0, 0, 0};
-		if (bg.a > 0) { Box r; memset(&r, 0, sizeof r); r.bg = bg; r.rad = 6; box_paint(cr, x, y, 330, rh, &r); }
-		RGBA c1 = on ? cx("#ffffff", 1) : ink, c2 = on ? cx("#ffffff", 1) : cx("#15803d", 1);
-		char nm2[200]; snprintf(nm2, sizeof nm2, "VPN · %s", v->name); const char *st = vpn_state(v);
-		const char *ic = "🔒"; double iw = css_width(cr, ic, UIFAM, 400, 12), sw = css_width(cr, st, UIFAM, 400, 11);
-		css_text(cr, ic, UIFAM, 400, 12, x + 6, y + 5, l12, c1, 0);
-		double bx = x + 6 + iw + 8, bw = 330 - 12 - iw - 8 - 8 - sw; css_text(cr, nm2, UIFAM, 600, 12, bx, y + 5, l12, c1, bw);
-		css_text(cr, st, UIFAM, 400, 11, x + 330 - 6 - sw, y + 5 + (l12 - l11) / 2, l11, c2, 0); fl_btn(key, x, y, 330, rh); y += rh; }
-	if (nm) { RGBA mc = dark ? cx("#94a3b8", 1) : ink;   /* (the page's .msg: html.dark .msg's grey, else the pop-up's own ink) */
-		y += 10; for (int i = 0; i < nm; i++) css_text(cr, ml[i], UIFAM, 400, 13, x, y + i * l13, l13, mc, 0); y += mh; }
-	y += 8; { double tw = css_width(cr, "Network Settings…", UIFAM, 400, 12) + 22; fl_button_px(cr, "Network Settings…", 12, x + 330 - tw, y, tw, bh, fl_hov("npo"), 0); fl_btn("npo", x + 330 - tw, y, tw, bh);
-		if (NET_PORTAL && NCUR >= 0) { double sw = css_width(cr, "Sign in…", UIFAM, 400, 12) + 22, sx = x + 330 - tw - 6 - sw; fl_button_px(cr, "Sign in…", 12, sx, y, sw, bh, fl_hov("npsg"), 0); fl_btn("npsg", sx, y, sw, bh); }
-		else if (noi) { int ck = net_checking(); const char *l = ck ? "Checking…" : "Check again"; double sw = css_width(cr, l, UIFAM, 400, 12) + 22, sx = x + 330 - tw - 6 - sw;   /* (1.6.4: Check again, before Network Settings…) */
-			fl_button_px(cr, l, 12, sx, y, sw, bh, !ck && fl_hov("npck"), 0); if (ck) { cairo_save(cr); cairo_rectangle(cr, sx, y, sw, bh); cairo_set_source_rgba(cr, 1, 1, 1, .5); cairo_fill(cr); cairo_restore(cr); } else fl_btn("npck", sx, y, sw, bh); } }   /* (1.6.3: Sign in…, before Network Settings…) */
+	int noi = NET_NOINET && NCUR >= 0; double B = wf_b1(), bh = 2 * B + 6 + l12;
+	WFY0 = -1e9; WFY1 = 1e9;
+	if (!WF.on) {
+		char wl2[4][320]; int nw = noi ? css_wrap(cr, net_why_line(), UIFAM, 400, 12, 330, wl2, 4) : 0;
+		double th = fl_net_top(cr, 0, dark, 0, 0, 330, noi, nw, wl2);
+		/* (placed as the page places it: by flyPlace before the Wi-Fi's part is filled in, so it grows downwards from there) */
+		FLW = 330 + 24 + 2 * B; FLH = B + 10 + th + 8 + bh + 10 + B; fl_place_over(NETB, top); FLH += nm ? 10 + mh : 0;   /* (an empty Wi-Fi part: its margin and the buttons' one as one) */
+		NET_SB = 0; if (!draw) return;
+		Box b; memset(&b, 0, sizeof b); b.bg = cx("#ffffff", 1); b.bw = B; b.bc = cx(dark ? "#334155" : "#d1d5db", 1); b.rad = 10; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0); box_paint(cr, FLX, FLY, FLW, FLH, &b);
+		double x = FLX + B + 12, y = FLY + B + 10; y += fl_net_top(cr, 1, dark, x, y, 330, noi, nw, wl2);
+		if (nm) { RGBA mc = dark ? cx("#94a3b8", 1) : cx("#111111", 1);   /* (the page's .msg: html.dark .msg's grey, else the pop-up's own ink) */
+			y += 10; for (int i = 0; i < nm; i++) css_text(cr, ml[i], UIFAM, 400, 13, x, y + i * l13, l13, mc, 0); y += mh; }
+		fl_net_buttons(cr, 1, dark, x, y + 8, 330, noi, bh); return;
+	}
+	/* (track M) with the Wi-Fi part: as wide as the content allows (330 px, 315 when it scrolls), at most 75 % of the screen's height */
+	double vw = SW / Z, vh = SH / Z, maxc = floor(vh * .75), CW = 330, th = 0, wh = 0, pm = 0, ch = 0; char wl2[4][320]; int nw = 0;
+	for (int pass = 0; pass < 2; pass++) { nw = noi ? css_wrap(cr, net_why_line(), UIFAM, 400, 12, CW, wl2, 4) : 0;
+		WFY0 = -1e9; WFY1 = 1e9; th = fl_net_top(cr, 0, dark, 0, 0, CW, noi, nw, wl2); wh = wf_layout(cr, 0, dark, 0, 0, CW, &pm); ch = th + 8 + wh + fmax(8, pm) + bh;
+		double mb = WF.menu && WF_MENU[2] > 0 ? th + 8 + WF_MENU[1] + WF_MENU[3] : 0;   /* (the radios' menu, absolutely placed, scrolls with the rest and makes it longer) */
+		NET_CH = fmax(ch, mb) + 20; if (fmax(ch, mb) <= maxc || pass) break; CW = 330 - wf_sbw(); }
+	NET_SB = NET_CH - 20 > fmin(ch, maxc) + .5; NET_VIS = fmin(ch, maxc) + 20;
+	FLW = 330 + 24 + 2 * B; FLH = NET_VIS + 2 * B;
+	/* (net31Pop: flyPlace, then its ResizeObserver: next to the taskbar as it grows, 6 px from it; beside a bar at a side, as high as it goes) */
+	fl_place_over(NETB, top); { double by = bar_y() / Z, bb = (bar_y() + bar_h()) / Z; FLY = top && !tb_side() ? bb + 6 : by - FLH - 6; FLY = fmax(4, fmin(vh - FLH - 4, FLY)); } (void)vw;
+	if (Z != 1) { FLX = round(FLX * Z) / Z; FLY = round(FLY * Z) / Z; }   /* (scaled: the box on whole pixels of the screen, its content laid out from there, as Chromium's) */
+	double maxs = fmax(0, NET_CH - NET_VIS); if (FLSCROLL > maxs) FLSCROLL = maxs; if (FLSCROLL < 0) FLSCROLL = 0;
+	WFY0 = FLY + B; WFY1 = FLY + FLH - B; NFLB = 0;
+	double x = FLX + B + 12, y = FLY + B + 10 - FLSCROLL;
+	if (draw) { Box b; memset(&b, 0, sizeof b); b.bg = cx("#ffffff", 1); b.bw = B; b.bc = cx(dark ? "#334155" : "#d1d5db", 1); b.rad = 10; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0); box_paint(cr, FLX, FLY, FLW, FLH, &b);
+		cairo_save(cr); rrect(cr, FLX + B, FLY + B, FLW - 2 * B, FLH - 2 * B, 10 - B); cairo_clip(cr); }
+	y += fl_net_top(cr, draw, dark, x, y, CW, noi, nw, wl2); y += 8;
+	double wy = y; y += wf_layout(cr, draw, dark, x, y, CW, &pm); y += fmax(8, pm);
+	fl_net_buttons(cr, draw, dark, x, y, CW, noi, bh);
+	if (WF.menu && WF_MENU[2] > 0) { (void)wy; wf_menu_draw(cr, draw, dark); }
+	if (draw) { cairo_restore(cr);
+		if (NET_SB) { double w = wf_sbw(), k = w / 15, sx = FLX + FLW - B - w, ty, tbh, track, t0 = FLY + B, t1 = FLY + FLH - B; net_sb_geom(&ty, &tbh, &track);
+			cairo_save(cr);   /* (Chromium's: #fcfcfc, a #8b8b8b thumb and arrows, over the box's rounded corners, not clipped by them; 15 pixels of the screen) */
+			srca(cr, cx("#fcfcfc", 1)); cairo_rectangle(cr, sx, t0, w, t1 - t0); cairo_fill(cr);
+			srca(cr, cx("#8b8b8b", 1)); rrect(cr, sx + 3 * k, ty, 9 * k, tbh, 4.5 * k); cairo_fill(cr);
+			cairo_move_to(cr, sx + 3 * k, t0 + 11 * k); cairo_line_to(cr, sx + 12 * k, t0 + 11 * k); cairo_line_to(cr, sx + 7.5 * k, t0 + 6 * k); cairo_close_path(cr); cairo_fill(cr);
+			cairo_move_to(cr, sx + 3 * k, t1 - 11 * k); cairo_line_to(cr, sx + 12 * k, t1 - 11 * k); cairo_line_to(cr, sx + 7.5 * k, t1 - 6 * k); cairo_close_path(cr); cairo_fill(cr);
+			cairo_restore(cr); } }
+	if (NET_SB) fl_btn("wf-sb", FLX + FLW - B - wf_sbw(), FLY + B, wf_sbw(), FLH - 2 * B);
 }
+static void fl_net(cairo_t *cr, int draw, int dark, int top) { CSS_ZFIT = 1; fl_net1(cr, draw, dark, top); CSS_ZFIT = 0; }
 /* 1.6.3 (Part 24, netportal63.js np63Signin): the network's sign-in window: Oracle's window at the page the network sent the check to
    (else Firefox's own, which such a network sends to its own), with a part of its own, new each time (in memory, given nothing) */
 static void portal_signin(void)
@@ -7369,7 +7883,7 @@ static int fl_bar_press(GdkEventButton *e, int h)
 static void fl_close(void)
 {
 	if (FLWIN && gtk_widget_get_visible(FLWIN)) { gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default())); gtk_widget_hide(FLWIN); pop_gone(FLBG, FLWX, FLWY); }
-	FL_GRAB = 0; if (FLBG) { g_object_unref(FLBG); FLBG = NULL; } FLK = FL_NONE; FLHOV = FLPRESS = -1; FLDRAG = 0; state_write();
+	FL_GRAB = 0; if (FLBG) { g_object_unref(FLBG); FLBG = NULL; } FLK = FL_NONE; FLHOV = FLPRESS = -1; FLDRAG = 0; NET_SBDRAG = 0; wf_close(); FLSCROLL = 0; state_write();
 }
 static void fl_redraw_net(void) { if (FLK == FL_NET && FLAREA) fl_resize(); state_write(); }   /* (1.6.4 Part 16: the network's pop-up again, its reason's line and Check again) */
 static void fl_volume_set(const char *q) { char p[80]; snprintf(p, sizeof p, "/api/volume?%s", q); JV *v = NULL; GByteArray *b; if (http("POST", p, NULL, 0, &b) == 200 && b) { v = jparse((char *)b->data); }
@@ -7431,8 +7945,70 @@ static void qs_toggle(int i)
 	if (i == 4) { MAG_SAVED = on; if (on && S.magz > 0) MAGZ = S.magz; mag_set(on); }   /* (the magnifier now; its keys only zoom) */
 	a11y_apply(); if (WM_OK && (i == 0 || i == 5)) frames_redraw(); state_write();   /* (1.6.0: at once, for the whole screen: its colour, the magnifier, the keyboard, touch mode's sizes) */
 }
+static void fl_redraw_net(void);
+/* (track M) what the Wi-Fi part's buttons do: wifiPanel's own (the page's onclick for each), rudolfd asked away from the main loop */
+static void wf_go_form(void)
+{
+	int hid = WF.hid; char s[100]; snprintf(s, sizeof s, "%s", hid ? g_strstrip(WF.hn) : WF.open); int kk = 'p';
+	if (hid) kk = WF.kind ? 'n' : 'p'; else for (int i = 0; i < WF.nn; i++) if (!strcmp(WF.nets[i].n, WF.open)) kk = wf_kind(WF.nets[i].f);
+	long pl = g_utf8_strlen(WF.pw, -1);
+	if (!s[0]) { snprintf(WF.err, sizeof WF.err, "Type the network name."); return; }
+	if (kk == 'p' && (pl < 8 || pl > 63)) { snprintf(WF.err, sizeof WF.err, "A Wi-Fi password has 8 to 63 characters."); return; }
+	if (strpbrk(s, "\n\r") || strpbrk(WF.pw, "\n\r")) { snprintf(WF.err, sizeof WF.err, "Line breaks cannot be used."); return; }
+	char pw[72]; snprintf(pw, sizeof pw, "%s", kk == 'p' ? WF.pw : ""); wf_connect(s, pw, kk, hid); explicit_bzero(pw, sizeof pw);
+}
+static gboolean wf_sure_end(gpointer d) { (void)d; WF.sure_t = 0; WF.sure[0] = 0; fl_redraw_net(); return G_SOURCE_REMOVE; }
+static int wf_act(const char *k)
+{
+	if (strncmp(k, "wf-", 3)) { WF.menu = 0; WF.foc = 0; return 0; }
+	if (strcmp(k, "wf-bd") && strncmp(k, "wf-bdi:", 7)) WF.menu = 0;   /* (a click elsewhere closes the radios' menu) */
+	if (strcmp(k, "wf-pw") && strcmp(k, "wf-hn") && strcmp(k, "wf-cc") && strcmp(k, "wf-show") && strcmp(k, "wf-kind")) WF.foc = 0;
+	char *e = NULL;
+	if (!strcmp(k, "wf-dis")) wf_post("/api/wifi/disconnect?if=%s", NULL, NULL, 1);
+	else if (!strcmp(k, "wf-rc")) wf_post("/api/wifi/reconnect?if=%s", NULL, NULL, 2);
+	else if (!strcmp(k, "wf-re")) wf_scan(0);
+	else if (!strncmp(k, "wf-n:", 5)) { int i = atoi(k + 5); if (i < 0 || i >= WF.nn || WF.busy) return 1; const WfNet *n = &WF.nets[i]; int kd = wf_kind(n->f); char t[300];
+		WF.open[0] = 0; WF.hid = 0; WF.err[0] = 0; explicit_bzero(WF.pw, sizeof WF.pw);
+		if (kd == 'e') { snprintf(t, sizeof t, "%s needs a school or company sign-in (802.1X), which Rudolf OS does not support yet.", n->n); wf_note("Wi-Fi", t, "error", 0); }
+		else if (kd == 'w') { snprintf(t, sizeof t, "%s uses WEP, an old encryption that is no longer safe and is not supported. Switch the router to WPA2 or WPA3.", n->n); wf_note("Wi-Fi", t, "error", 0); }
+		else if (kd == 'p' && !wf_saved(n->n)) { snprintf(WF.open, sizeof WF.open, "%s", n->n); WF.show = 0; WF.foc = 1; }
+		else { char nn[100]; snprintf(nn, sizeof nn, "%s", n->n); wf_connect(nn, "", wf_saved(nn) ? 's' : kd, 0); } }
+	else if (!strcmp(k, "wf-hid")) { WF.open[0] = 0; WF.hid = 1; WF.hn[0] = 0; explicit_bzero(WF.pw, sizeof WF.pw); WF.kind = 0; WF.show = 0; WF.err[0] = 0; WF.foc = 2; }
+	else if (!strcmp(k, "wf-pw")) WF.foc = 1;
+	else if (!strcmp(k, "wf-hn")) WF.foc = 2;
+	else if (!strcmp(k, "wf-cc")) WF.foc = 3;
+	else if (!strcmp(k, "wf-show")) WF.show = !WF.show;
+	else if (!strcmp(k, "wf-kind")) WF.kind = !WF.kind;
+	else if (!strcmp(k, "wf-go")) wf_go_form();
+	else if (!strcmp(k, "wf-x")) { WF.open[0] = 0; WF.hid = 0; WF.foc = 0; explicit_bzero(WF.pw, sizeof WF.pw); }
+	else if (!strcmp(k, "wf-rad")) { WF.rad = !WF.rad; wf_radios(); }
+	else if (!strcmp(k, "wf-adv")) WF.adv = !WF.adv;
+	else if (!strcmp(k, "wf-bd")) { WF.menu = !WF.menu; if (WF.menu) wf_go(wf_job(WFJ_BANDS, "/api/wifi/bands?if=%s", NULL)); }
+	else if (!strncmp(k, "wf-bdi:", 7)) { int i = atoi(k + 7), n = 0; if (i < 0 || i >= WF.nbd) return 1; WF.menu = 0;
+		if (!wf_admin()) { wf_note("Wi-Fi", "Only an administrator can change which Wi-Fi radios this computer uses.", "error", 0); return 1; }
+		for (int j = 0; j < WF.nbd; j++) n += WF.bd[j].on;
+		if (WF.bd[i].on && n <= 1) { wf_note("Wi-Fi", "One of this computer's Wi-Fi radios has to stay on. To stop using Wi-Fi, turn Wi-Fi off.", "error", 0); return 1; }
+		/* (the administrator's password is the page's: its own window asks, then rudolfd; the pop-up gives the screen to its dialog) */
+		char *f = qesc(WF.ifn), *b = qesc(WF.bd[i].b), ex[200]; snprintf(ex, sizeof ex, "&op=band&if=%s&band=%s&on=%d", f, b, !WF.bd[i].on); g_free(f); g_free(b); fl_close(); app_open_ex("do-wifi", NULL, ex, 0); return 2; }
+	else if (!strcmp(k, "wf-why")) { fl_close(); app_open_ex("do-wifi", NULL, "&op=why", 0); return 2; }
+	else if (!strncmp(k, "wf-met:", 7)) { int i = atoi(k + 7); if (i < 0 || i >= WF.nsv) return 1; const char *n = WF.sv[i].ssid; int on = !wf_metered(n);
+		if (on && WF.nmet < 16) snprintf(WF.met[WF.nmet++], sizeof WF.met[0], "%s", n); else if (!on) { for (int j = 0; j < WF.nmet; j++) if (!strcmp(WF.met[j], n)) { memmove(&WF.met[j], &WF.met[j + 1], (WF.nmet - j - 1) * sizeof WF.met[0]); WF.nmet--; break; } }
+		e = qesc(n); char ex[360]; snprintf(ex, sizeof ex, "&op=metered&on=%d&ssid=%s", on, e); app_open_ex("do-wifi", NULL, ex, 1); }   /* (appSetMetered, in the page's storage: the hidden page does it) */
+	else if (!strncmp(k, "wf-fg:", 6)) { int i = atoi(k + 6); if (i < 0 || i >= WF.nsv) return 1;
+		if (strcmp(WF.sure, WF.sv[i].ssid)) { snprintf(WF.sure, sizeof WF.sure, "%s", WF.sv[i].ssid); if (WF.sure_t) g_source_remove(WF.sure_t); WF.sure_t = g_timeout_add(4000, wf_sure_end, NULL); }
+		else { WF.sure[0] = 0; if (WF.sure_t) { g_source_remove(WF.sure_t); WF.sure_t = 0; } wf_post("/api/wifi/forget?if=%s", NULL, WF.sv[i].ssid, 5); } }
+	else if (!strcmp(k, "wf-ccs")) { char c[8]; snprintf(c, sizeof c, "%s", WF.cc); g_strstrip(c); for (char *q = c; *q; q++) *q = g_ascii_toupper(*q);
+		if (strlen(c) != 2 || !g_ascii_isupper(c[0]) || !g_ascii_isupper(c[1])) wf_note("Wi-Fi", "Type a two-letter country code, like US or DE.", "error", 0);
+		else wf_post("/api/wifi/country?if=%s&cc=%s", c, NULL, 3); }
+	else if (!strncmp(k, "wf-rad:", 7)) { int i = atoi(k + 7); if (i < 0 || i >= WF.nrd) return 1; WfRadio *r = &WF.rd[i]; int fail = !strncmp(r->st, "failed:", 7), on = !(strcmp(r->st, "off") && !fail);
+		WfJob *j = wf_job(WFJ_POST, on ? "/api/wifi/radio?if=%s&on=on&bssid=%s" : "/api/wifi/radio?if=%s&on=off&bssid=%s", r->bssid); j->then = 4;
+		snprintf(j->band, sizeof j->band, "%s", r->f >= 5925 ? "6 GHz" : r->f >= 4900 ? "5 GHz" : "2.4 GHz"); if (!strcmp(r->st, "inuse") && !on) snprintf(j->name, sizeof j->name, "1");
+		snprintf(r->st, sizeof r->st, "%s", on ? "" : "off"); wf_go(j); }
+	g_free(e); return 1;
+}
 static void fl_act(const char *k, int dbl)
 {
+	if (FLK == FL_NET) { int r = wf_act(k); if (r == 2) return; if (r) { fl_redraw_net(); return; } }
 	if (!strcmp(k, "shrstop")) { http("POST", "/api/share/unserve", NULL, 0, NULL); shr_load(); fl_close(); bar_redraw(); return; }   /* (1.6.4 Part 23: Stop in the sharing note) */
 	if (!strcmp(k, "prev")) { if (--FL_M < 1) { FL_M = 12; FL_Y--; } }
 	else if (!strcmp(k, "next")) { if (++FL_M > 12) { FL_M = 1; FL_Y++; } }
@@ -7463,8 +8039,25 @@ static void fl_act(const char *k, int dbl)
 static void fl_resize(void);
 static gboolean fl_scroll(GtkWidget *w, GdkEventScroll *e, gpointer d)
 {
-	(void)w; (void)d; if (FLK != FL_NC) return TRUE; double dy = e->direction == GDK_SCROLL_UP ? -1 : e->direction == GDK_SCROLL_DOWN ? 1 : 0; if (e->direction == GDK_SCROLL_SMOOTH) dy = e->delta_y;
-	FLSCROLL += dy * 53; gtk_widget_queue_draw(FLAREA); return TRUE;   /* (Chromium's wheel step at 100 %) */
+	(void)w; (void)d; if (FLK != FL_NC && !(FLK == FL_NET && NET_SB)) return TRUE; double dy = e->direction == GDK_SCROLL_UP ? -1 : e->direction == GDK_SCROLL_DOWN ? 1 : 0; if (e->direction == GDK_SCROLL_SMOOTH) dy = e->delta_y;
+	FLSCROLL += dy * 53; FLHOV = -1; if (FLK == FL_NET) fl_resize(); else gtk_widget_queue_draw(FLAREA); return TRUE;   /* (Chromium's wheel step at 100 %; track M: the network's pop-up too, its buttons' places with it) */
+}
+/* (track M) the keyboard, which the pop-up's grab gives it: typed into the Wi-Fi part's field that has it (the password, a hidden
+   network's name, the country: at most 2 letters); Enter connects (the form's keydown), Escape cancels the form */
+static gboolean fl_key(GtkWidget *w, GdkEventKey *e, gpointer d)
+{
+	(void)w; (void)d; if (FLK != FL_NET || !WF.on) return FALSE;
+	int inform = WF.open[0] || WF.hid;
+	if (e->keyval == GDK_KEY_Escape && inform) { wf_act("wf-x"); fl_redraw_net(); return TRUE; }
+	if ((e->keyval == GDK_KEY_Return || e->keyval == GDK_KEY_KP_Enter) && inform && (WF.foc == 1 || WF.foc == 2)) { wf_go_form(); fl_redraw_net(); return TRUE; }
+	char *t = WF.foc == 1 ? WF.pw : WF.foc == 2 ? WF.hn : WF.foc == 3 ? WF.cc : NULL; size_t cap = WF.foc == 1 ? sizeof WF.pw : WF.foc == 2 ? sizeof WF.hn : 3;
+	if (!t) return FALSE;
+	if (e->keyval == GDK_KEY_BackSpace) { size_t n = strlen(t); if (n) { const char *p = g_utf8_find_prev_char(t, t + n); t[p ? p - t : 0] = 0; } fl_redraw_net(); return TRUE; }
+	if (e->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK)) return FALSE;
+	gunichar u = gdk_keyval_to_unicode(e->keyval); if (!u || g_unichar_iscntrl(u)) return FALSE;
+	char s[8]; int n = g_unichar_to_utf8(u, s); size_t l = strlen(t);
+	if (WF.foc == 3 && g_utf8_strlen(t, -1) >= 2) return TRUE;   /* (maxlength=2) */
+	if (l + n < cap) { memcpy(t + l, s, n); t[l + n] = 0; } fl_redraw_net(); return TRUE;
 }
 static gboolean fl_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 {
@@ -7478,27 +8071,34 @@ static gboolean fl_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 		if (BAR && rx >= 0 && rx < bar_w() && ry >= 0 && ry < bar_h() && e->button == 1) { int h = hit_at(rx, ry); int date = h >= 0 && !strcmp(HITS[h].kind, "clock") && rx / Z >= CLKD[0] && rx / Z < CLKD[1];
 			if (h >= 0 && (date || !((kind == FL_CAL && !strcmp(HITS[h].kind, "clock")) || (kind == FL_VOL && !strcmp(HITS[h].kind, "vol")) || (kind == FL_NET && !strcmp(HITS[h].kind, "net")) || (kind == FL_QS && !strcmp(HITS[h].kind, "qs")) || (kind == FL_NC && !strcmp(HITS[h].kind, "notes")) || (kind == FL_BRI && !strcmp(HITS[h].kind, "bri"))))) bar_click(h); }   /* (at once: the button's release does not come to the taskbar after the grab) */
 		return TRUE; }
-	int i = fl_at(e->x, e->y); if (e->button != 1 || i < 0) return TRUE;
+	int i = fl_at(e->x, e->y); if (FLK == FL_NET && e->type == GDK_BUTTON_PRESS && i < 0 && (WF.foc || WF.menu)) { WF.foc = 0; WF.menu = 0; fl_redraw_net(); }   /* (track M: a click on nothing: the field loses the keyboard, the radios' menu closes) */
+	if (e->button != 1 || i < 0) return TRUE;
 	if (e->type == GDK_2BUTTON_PRESS) { fl_act(FLBK[i], 1); return TRUE; }
 	if (e->type != GDK_BUTTON_PRESS) return TRUE;
 	if (!strcmp(FLBK[i], "range")) { FLDRAG = 1; fl_range(e->x); return TRUE; }
+	if (!strcmp(FLBK[i], "wf-sb")) { double y = (e->y + FLWY) / Z, ty, th, track; net_sb_geom(&ty, &th, &track);   /* (track M: the scrollbar, as menu_sb_press) */
+		if (y < FLY + wf_b1() + wf_sbw()) FLSCROLL -= 40; else if (y > FLY + FLH - wf_b1() - wf_sbw()) FLSCROLL += 40; else if (y >= ty && y < ty + th) { NET_SBDRAG = 1; NET_SBY = y; NET_SBS = FLSCROLL; }
+		else FLSCROLL += (y < ty ? -1 : 1) * NET_VIS * .875; fl_resize(); return TRUE; }
 	FLPRESS = i; return TRUE;
 }
 static gboolean fl_release(GtkWidget *w, GdkEventButton *e, gpointer d)
 {
 	(void)w; (void)d; if (FLDRAG) { FLDRAG = 0; if (FLK == FL_VOL) snd_play("notify"); return TRUE; }   /* (the volume's range changed: osd31.js rg.onchange) */
+	if (NET_SBDRAG) { NET_SBDRAG = 0; return TRUE; }
 	int i = fl_at(e->x, e->y), p = FLPRESS; FLPRESS = -1;
 	if (i >= 0 && i == p) { char k[16]; snprintf(k, sizeof k, "%s", FLBK[i]);
 		/* (2026-11-16) the pop-ups' buttons sound, as Standard's: ◀ ▶, Open Calendar, the tiles, Lock, Settings, Power, Clear all, a ✕, Why,
 		   Network Settings; not a day, Mute's or Do not disturb's box, or the Desktop sounds link */
 		if (!strcmp(k, "prev") || !strcmp(k, "next") || !strcmp(k, "open") || !strncmp(k, "qs:", 3) || !strcmp(k, "lock") || !strcmp(k, "settings") || !strcmp(k, "power")
-			|| !strcmp(k, "clear") || !strncmp(k, "nx:", 3) || !strncmp(k, "why:", 4) || !strcmp(k, "npo") || !strcmp(k, "npsg")) snd_click();
+			|| !strcmp(k, "clear") || !strncmp(k, "nx:", 3) || !strncmp(k, "why:", 4) || !strcmp(k, "npo") || !strcmp(k, "npsg")
+			|| (!strncmp(k, "wf-", 3) && strcmp(k, "wf-pw") && strcmp(k, "wf-hn") && strcmp(k, "wf-cc") && strcmp(k, "wf-show") && strncmp(k, "wf-met:", 7) && strncmp(k, "wf-rad", 6) && strcmp(k, "wf-adv"))) snd_click();
 		fl_act(k, 0); if (FLK) fl_resize(); }
 	return TRUE;
 }
 static gboolean fl_motion(GtkWidget *w, GdkEventMotion *e, gpointer d)
 {
 	(void)w; (void)d; if (FLDRAG) { fl_range(e->x); return TRUE; }
+	if (NET_SBDRAG && FLK == FL_NET) { double ty, th, track; net_sb_geom(&ty, &th, &track); double y = (e->y + FLWY) / Z; FLSCROLL = NET_SBS + (y - NET_SBY) * fmax(1, NET_CH - NET_VIS) / fmax(1, track - th); fl_resize(); return TRUE; }
 	int h = fl_at(e->x, e->y); if (h >= 0 && (!strcmp(FLBK[h], "range") || !strncmp(FLBK[h], "qs:", 3) || !strcmp(FLBK[h], "dnd") || !strcmp(FLBK[h], "nmute") || !strncmp(FLBK[h], "nx:", 3) || (FLBK[h][0] >= '0' && FLBK[h][0] <= '9'))) h = -1;
 	if (h != FLHOV) { FLHOV = h; gtk_widget_queue_draw(FLAREA); }
 	GdkWindow *g = gtk_widget_get_window(FLWIN); if (g) { static GdkCursor *ptr; if (!ptr) ptr = gdk_cursor_new_from_name(gdk_display_get_default(), "pointer"); int k = fl_at(e->x, e->y); gdk_window_set_cursor(g, k >= 0 && !strcmp(FLBK[k], "sounds") ? ptr : NULL); }
@@ -7528,12 +8128,13 @@ static void fl_open(int kind)
 		gtk_widget_add_events(FLWIN, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK); gtk_container_add(GTK_CONTAINER(FLWIN), FLAREA);
 		g_signal_connect(FLWIN, "scroll-event", G_CALLBACK(fl_scroll), NULL);
 		g_signal_connect(FLAREA, "draw", G_CALLBACK(fl_draw), NULL); g_signal_connect(FLWIN, "button-press-event", G_CALLBACK(fl_press), NULL);
-		g_signal_connect(FLWIN, "button-release-event", G_CALLBACK(fl_release), NULL); g_signal_connect(FLWIN, "motion-notify-event", G_CALLBACK(fl_motion), NULL); }
+		g_signal_connect(FLWIN, "button-release-event", G_CALLBACK(fl_release), NULL); g_signal_connect(FLWIN, "motion-notify-event", G_CALLBACK(fl_motion), NULL);
+		gtk_widget_add_events(FLWIN, GDK_KEY_PRESS_MASK); g_signal_connect(FLWIN, "key-press-event", G_CALLBACK(fl_key), NULL); }
 	if (kind == FL_SHR) shr_load();   /* (1.6.4 Part 23: sharing, as it is now) */
 	if (kind == FL_QS) { air_read(); mob_read(); }   /* (1.6.0 Parts 2 and 3: Airplane mode and Mobile data, as they are now) */
 	FLK = kind; FLHOV = FLPRESS = -1; FLSCROLL = 0;
 	if (kind == FL_CAL) { GDateTime *n = fl_now(); FL_Y = g_date_time_get_year(n); FL_M = g_date_time_get_month(n); g_date_time_unref(n); }
-	else if (kind == FL_NET) { net_read(); vpn_read(); }
+	else if (kind == FL_NET) { net_read(); vpn_read(); wf_open(); }   /* (track M: and its Wi-Fi part, as wifiPanel starts) */
 	else if (kind == FL_BRI) bri_load();
 	else { JV *v = jget("/api/volume"); if (v && jbool(v, "ok")) { FLVOL = VOL = (int)jnum(v, "volume", -1); FLMUTE = MUTED = jbool(v, "muted"); } else { FLVOL = VOL; FLMUTE = MUTED; } jfree(v); }
 	if (kind == FL_NC) { for (int i = 0; i < NNT; i++) NT_SEEN = fmax(NT_SEEN, NT[i].at); bar_redraw(); }   /* (ncToggle: what is in the centre is seen) */
@@ -8241,7 +8842,7 @@ static void bg_tick(void)
 /* a single action for the hidden page: K, the rest of its address and its file as its own page (#app=K) would have had them, run there
    (oneapp59.js __oaDo, which tells the shell when it is done, op "done", as that page did); a page of its own when the hidden page is
    not ready yet or did not take it */
-static const char *const BG_DO[] = {"do-qs", "do-nc", "do-pin", "do-mute", "do-desk", "do-fs", "do-short", "do-stor", "do-ws", "do-smenu", NULL};   /* (1.6.4: do-smenu, the start menu item's rows) */
+static const char *const BG_DO[] = {"do-qs", "do-nc", "do-pin", "do-mute", "do-desk", "do-fs", "do-short", "do-stor", "do-ws", "do-smenu", "do-wifi", NULL};   /* (1.6.4: do-smenu, the start menu item's rows; track M: do-wifi, Metered) */   /* (1.6.4: do-smenu, the start menu item's rows) */
 typedef struct { char k[KN]; char *file, *extra; } BgJob;
 static int BG_NOROUTE;
 static void bg_done(GObject *src, GAsyncResult *res, gpointer d)
@@ -10372,7 +10973,9 @@ static void state_write(void)
 	if (FLK) { g_string_append_printf(s, "fly %s %d %d %d %d %d-%02d %d %d\n", FLK == FL_CAL ? "cal" : FLK == FL_VOL ? "vol" : FLK == FL_NET ? "net" : FLK == FL_QS ? "qs" : FLK == FL_BRI ? "bri" : FLK == FL_SHR ? "share" : "nc", (int)lround(FLX * Z), (int)lround(FLY * Z), (int)lround(FLW * Z), (int)lround(FLH * Z), FL_Y, FL_M, FLVOL, FLMUTE);
 		if (FLK == FL_QS) { g_string_append(s, "flyqs"); for (int i = 0; i < QSN; i++) if (qs_get(i)) g_string_append_printf(s, " %s", QSL[i]); g_string_append_c(s, '\n'); }
 		if (FLK == FL_NC) { g_string_append_printf(s, "flync %d %d", NNT, S.dnd); for (int i = 0; i < NNT; i++) g_string_append_printf(s, "|%s", NT[i].t); g_string_append_c(s, '\n'); }
-		for (int i = 0; i < NFLB; i++) g_string_append_printf(s, "flybtn %s %d %d\n", FLBK[i], (int)lround((FLB[i].x + FLB[i].w / 2) * Z), (int)lround((FLB[i].y + FLB[i].h / 2) * Z)); }
+		for (int i = 0; i < NFLB; i++) g_string_append_printf(s, "flybtn %s %d %d\n", FLBK[i], (int)lround((FLB[i].x + FLB[i].w / 2) * Z), (int)lround((FLB[i].y + FLB[i].h / 2) * Z));
+		/* (track M: the network pop-up's Wi-Fi part: its content's height, the part shown and how far it is scrolled, in the page's units; what it has read) */
+		if (FLK == FL_NET) g_string_append_printf(s, "netfly %d %d %d %d wifi=%d got=%d scan=%d nets=%d saved=%d bands=%d met=%d\n", (int)lround(NET_CH), (int)lround(NET_VIS), (int)lround(FLSCROLL), NET_SB, WF.on, WF.got, WF.scan, WF.nn, WF.nsv, WF.bdgot, WF.nmet); }
 	else g_string_append(s, "fly -\n");
 	g_string_append_printf(s, "oracle %d %d\ntor %d %d\n", OR_RUN, (int)OR_PID, TOR_RUN, (int)TOR_PID);   /* (12.3c: Oracle's Chromium running, rudolf-launch's process) */
 	g_string_append_printf(s, "devlink %d %d\ndlask %s\n", DL_ON && DLBAN && gtk_widget_get_visible(DLBAN), TOPRES, DLASK && gtk_widget_get_visible(DLASK) ? DL_PEND : "-");

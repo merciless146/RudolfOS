@@ -26,6 +26,7 @@
       case 'settings': settings(a); return 1;
       case 'start': q('#start').click(); return 1;
       case 'netpop': net31Pop(); return 1;   /* (1.6.4 Part 16: the network's pop-up) */
+      case 'flyend': { const n = q('.np31'); if (n) n.scrollTop = n.scrollHeight; return n ? n.scrollTop : -1 }   /* (1.6.4, track M: the network pop-up scrolled to its end) */
       case 'lock': (typeof lockScreen == 'function' ? lockScreen : showLogin)(); return 1;
       case 'ask': docAsk('1 document has changes that are not saved. Close anyway?', 'Close', 'Keep open'); return 1;
       case 'save': fileDlg({mode: 'save', name: 'NOTES.TXT'}); return 1;

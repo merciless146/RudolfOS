@@ -653,6 +653,15 @@ html.oavk #vkb{display:block!important;visibility:visible!important;position:fix
    setTimeout(tell,50);setTimeout(tell,800);return}
   /* (1.6.0) the power dialog's "Restart into Windows" (boot30.js): the administrator's password, the firmware asked to start Windows once,
      then the shell restarts the computer */
+  /* (1.6.4, track M) the native network pop-up's Wi-Fi part: This computer's Wi-Fi radios (wifi26.js bdSet: an administrator's password
+     each time, then rudolfd; #app=do-wifi&op=band&if=IF&band=B&on=0|1) and Why does the Wi-Fi drop? (Blitzen, #app=do-wifi&op=why) */
+  if(da0=='wifi'&&(q.get('op')=='band'||q.get('op')=='why')){OA.want=1;const done=()=>setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},q.get('op')=='why'?15000:0);
+   if(q.get('op')=='why'){try{if(typeof bzWhy=='function')bzWhy('The Wi-Fi keeps dropping or disconnecting',{wifi:true});else notify('Blitzen is not available','Blitzen needs the installed Rudolf OS.')}catch(e){console.warn(e)}done();return}
+   (async()=>{const b=q.get('band')||'',on=q.get('on')=='1',f=q.get('if')||'',qs=f?'?if='+encodeURIComponent(f):'';
+    try{if(!/^(2\.4|5|6)$/.test(b))throw new Error('No such radio.');if(!(typeof isAdmin=='function'&&isAdmin())){notify('Wi-Fi','Only an administrator can change which Wi-Fi radios this computer uses.',{kind:'error'})}
+     else{window.__elevTrust=0;if(await elevate((on?'Turn on':'Turn off')+" this computer's "+b+' GHz Wi-Fi radio'+(on?'':': this computer will not use '+b+' GHz networks or radios until an administrator turns it on again'))){
+      const m=await rdPost('wifi/band'+qs+(qs?'&':'?')+'band='+encodeURIComponent(b)+'&on='+(on?'on':'off'));notify('Wi-Fi',m.message);typeof logEvt=='function'&&logEvt('sys',`${USER?USER.n:'?'}: ${m.message}`)}}}
+    catch(e){try{notify('Wi-Fi',e.message,{kind:'error'})}catch(x){}}oaFin({})})();return}
   if(da0=='pwr'&&(q.get('op')=='windows'||q.get('op')=='next')){OA.want=1;(async()=>{const n=q.get('n')||'',t=q.get('t')||'Windows',wn=q.get('op')=='windows';
     /* (1.6.3 Part 12: any other system too, through bootmenu/next, with the page's own words: boot30.js bootName) */
     const nm=wn&&/^Windows Boot Manager$/i.test(t)?'Windows':typeof bootName=='function'?bootName({kind:wn?'windows':'other',title:t}):t;
@@ -740,7 +749,7 @@ function oaSrchRun(){if(typeof startSearch!='function')return;window.__oaSrch=qq
    oaAppsReady().then(()=>oaPost({op:'srch'}));}
 /* the shell's single actions (#app=do-pin, do-qs, do-short, do-nc, do-mute): done with q (the address's or __oaDo's), told with fin (oaFin
    closes the page; the hidden page's fin does not); true when handled */
-function oaAct(da,q,fin,bg){if(!/^(pin|qs|short|nc|mute|ws)$/.test(da))return false;oaAct1(da,q,fin,bg);return true}
+function oaAct(da,q,fin,bg){if(!/^(pin|qs|short|nc|mute|ws|wifi)$/.test(da)||(da=='wifi'&&q.get('op')!='metered'))return false;oaAct1(da,q,fin,bg);return true}
 function oaAct1(da,q,fin,bg){
   /* (1.6.3 Part 29) the native taskbar's workspace buttons kept for the account, as ws163.js keeps them (#app=do-ws&v={n,closed,pri}) */
   if(da=='ws'){try{if(q.has('v')){const v=JSON.parse(q.get('v')||'{}'),n=Math.max(WS_MIN,Math.min(WS_MAX,+v.n||WS_MIN)),ok=a=>[...new Set((Array.isArray(a)?a:[]).map(Number).filter(i=>i>=1&&i<=n))];
@@ -748,6 +757,9 @@ function oaAct1(da,q,fin,bg){
    /* (1.6.3 Part 29 step 1c: the icons' workspaces, &ic={"KEY":N}, as ws163.js keeps them: bd163wsic) */
    if(q.has('ic')&&USER){const v=JSON.parse(q.get('ic')||'{}'),o={};if(v&&typeof v=='object'&&!Array.isArray(v))Object.keys(v).slice(0,256).forEach(k=>{const n=+v[k];if(k&&k.length<96&&Number.isInteger(n)&&n>=1&&n<=WS_MAX)o[k]=n});svj(wsIcK(),o);WSX.u=undefined}}catch(e){}fin({});return true}
   if(da=='pin'){try{pinSet(q.get('k')||'',q.get('on')=='1')}catch(e){}fin({});return true}
+  /* (1.6.4, track M) the native network pop-up's Wi-Fi part: a saved network's Metered, kept as wifi26.js keeps it (appSetMetered: the
+     page's storage; #app=do-wifi&op=metered&ssid=NAME&on=0|1) */
+  if(da=='wifi'){try{const n=q.get('ssid')||'';if(n&&n.length<=96&&typeof appSetMetered=='function')appSetMetered(n,q.get('on')=='1')}catch(e){console.warn(e)}fin({});return true}
   /* (1.6.0 Part 12, item 3) quick settings' switches and the notifications' centre as the native shell draws them: the page's own
      panels made unseen and the same button pressed (#app=do-qs&item=WORDS; #app=do-nc&op=clear|dnd&on=0|1|mute&on=0|1|dismiss&i=N|why&i=N) */
   /* (1.6.0) on=0|1: the switch as the shell shows it now, so a page that had not heard of a change yet does not undo it; the screen

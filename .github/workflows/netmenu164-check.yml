@@ -1,0 +1,97 @@
+# 1.6.4 (track M; the owner, 2026-12-21: "the network connection taskbar settings menu being not fully displayed on Native, compared
+# to Chromium"). Checks only, nothing published.
+#   native: the taskbar's network pop-up with its Wi-Fi part (wifi26.js wifiPanel: the network in use, the networks in range, Join a
+#           hidden network, the radios, Saved networks, Country), drawn by both engines and compared (qt/native/same_t.sh): at its
+#           top and scrolled to its end, in the longest states (Wi-Fi and a cable, mobile data in reserve, a VPN, no internet), dark,
+#           at the top, at 1920x1080 and 1366x768 and scaled 125 %; as long as Chromium's, as high, scrolling only where it scrolls,
+#           on the screen above the taskbar (netfit); and what its buttons do, rudolfd's requests as the page's (wfact)
+#   lite:   Lite's own (the page's) pop-up against Chromium's: qt/webkit/litesame163_t.sh netwifi-fly (webkit-check.yml runs it too)
+# Chromium is the baseline: a difference is fixed in Native or Lite, never by the limit. Both engines here draw text in grey
+# (fontconfig's rgba none, as webkit-check.yml's Lite comparison does): the subpixel smoothing Ubuntu's fontconfig asks for is
+# Native's Part 27 (track N), not this pop-up's size, place and content.
+# Run by a pull request that changes these files, or by a push that changes .github/netmenu-run.txt.
+name: Network menu check
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/netmenu-run.txt']
+  pull_request:
+    paths: ['iso/sys/rudolf-native.c', 'desktop/wifi26.js', 'desktop/net31.js', 'desktop/vpn62.js', 'desktop/noinet64.js', 'desktop/netportal63.js',
+      'desktop/oneapp59.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_t.sh', 'iso/qt/native/same_rd.py', 'iso/qt/native/pxdiff.py',
+      'iso/qt/webkit/litesame163_t.js', 'iso/qt/webkit/litesame163_drv.js', 'iso/sys/rudolf-webkit.c', '.github/workflows/netmenu164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ['1920x1080', '1366x768']
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool imagemagick python3-pil libwebkit2gtk-4.1-dev libxtst-dev libxrandr-dev libxfixes-dev fonts-dejavu-core faketime >/dev/null
+          # the emoji font Rudolf OS ships (no Debian package for it), system-wide so Native's HOME=D sees it too
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+          # text in grey for both engines (see above: the smoothing is Part 27's)
+          sudo tee /etc/fonts/local.conf >/dev/null <<'FC'
+          <?xml version="1.0"?>
+          <fontconfig>
+            <match target="font"><edit name="rgba" mode="assign"><const>none</const></edit>
+              <edit name="lcdfilter" mode="assign"><const>lcdnone</const></edit></match>
+          </fontconfig>
+          FC
+          sudo fc-cache -f >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: "The network pop-up with its Wi-Fi part, Native drawn as Chromium (same_t.sh, ${{ matrix.size }})"
+        run: |
+          S=${{ matrix.size }}; mkdir -p out
+          L=fly-net,fly-net-vpn,fly-net-wifi,fly-net-wifi-end,fly-net-wifi-long,fly-net-wifi-long-end,fly-net-wifi-noinet,fly-net-wifi-dark,fly-net-wifi-top,fly-net-wifi-act
+          NODE_PATH=$PWD/node_modules SAME_W=${S%x*} SAME_H=${S#*x} SAME_PORT=8671 SAME_DSP=:97 sh iso/qt/native/same_t.sh $PWD/out $L
+      - name: "Scaled 125 % (the taskbar at the left: see same_t.js fly-net-wifi-off-125)"
+        if: always() && matrix.size == '1920x1080'
+        run: mkdir -p out125 && NODE_PATH=$PWD/node_modules SAME_PORT=8672 SAME_DSP=:98 sh iso/qt/native/same_t.sh $PWD/out125 fly-net-wifi-off-125
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'netmenu-native-${{ matrix.size }}', retention-days: 7, path: 'out*'}
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool imagemagick python3-pil libwebkit2gtk-4.1-dev faketime fonts-dejavu-core fonts-liberation fonts-freefont-ttf fonts-noto-color-emoji >/dev/null
+          sudo mkdir -p /etc/gtk-3.0 && printf '[Settings]\ngtk-font-name=DejaVu Sans 10\n' | sudo tee /etc/gtk-3.0/settings.ini >/dev/null
+          # (as webkit-check.yml's Lite comparison: text in grey, the page's three families pinned to the release's DejaVu Sans for both engines)
+          sudo tee /etc/fonts/local.conf >/dev/null <<'FC'
+          <?xml version="1.0"?>
+          <fontconfig>
+            <match target="font"><edit name="antialias" mode="assign"><bool>true</bool></edit>
+              <edit name="hinting" mode="assign"><bool>true</bool></edit>
+              <edit name="hintstyle" mode="assign"><const>hintslight</const></edit>
+              <edit name="rgba" mode="assign"><const>none</const></edit>
+              <edit name="lcdfilter" mode="assign"><const>lcdnone</const></edit></match>
+            <match target="pattern"><test qual="any" name="family"><string>Tahoma</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>DejaVu Sans</string></edit></match>
+            <match target="pattern"><test qual="any" name="family"><string>MS Sans Serif</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>DejaVu Sans</string></edit></match>
+            <match target="pattern"><test qual="any" name="family"><string>Arial</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>DejaVu Sans</string></edit></match>
+            <alias binding="strong"><family>sans-serif</family><prefer><family>DejaVu Sans</family></prefer></alias>
+          </fontconfig>
+          FC
+          sudo fc-cache -f >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: "Lite's network pop-up with its Wi-Fi part against Chromium's (litesame163_t.sh netwifi-fly)"
+        run: mkdir -p lite && NODE_PATH=$PWD/node_modules LITE_PORT=8673 LITE_DSP=:99 sh iso/qt/webkit/litesame163_t.sh $PWD/lite netwifi-fly
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: netmenu-lite, retention-days: 7, path: lite}
