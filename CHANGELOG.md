@@ -108,6 +108,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A controller plugged in while the desktop runs is seen at once, and only controllers' raw devices are open to
+  accounts (Part 28, game controllers, item 1a).** A game controller's device is now given to the signed-in account at the
+  moment it appears, so the native and Lite desktops (and a page's games) see a controller plugged in while they run, where
+  before they could miss it until the desktop restarted. Raw HID devices (hidraw) are now root's unless they belong to a
+  game controller (by its own buttons, or a PlayStation-style, Switch-style or Steam-style pad's maker's numbers, whose
+  drivers make the raw device first) or a FIDO security key: a keyboard's, a mouse's or a wireless receiver's can no longer
+  be read by an account. A device that both types and has gamepad buttons is no longer treated as a controller.
 - **The network menu on the native desktop shows all of itself, as on the Chromium desktop.** On the native desktop the
   taskbar's network menu stopped after the list of adapters on every computer with Wi-Fi: the Wi-Fi part the Chromium desktop
   shows under them (the network in use with Disconnect, the networks in range with Connect and a password box, Join a hidden

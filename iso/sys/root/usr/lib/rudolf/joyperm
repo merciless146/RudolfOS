@@ -1,26 +1,82 @@
 #!/bin/sh
 # Rudolf OS 1.5.4: a game controller (joystick, gamepad, wheel) is readable by the desktop user, so games and Steam
-# Input see it; keyboards, mice and touchpads stay root's only. mdev runs this for each /dev/input/eventN (MDEV,
-# ACTION). A controller is a device with a joystick or gamepad button (BTN_JOYSTICK to BTN_THUMBR, 0x120-0x13f) or
-# an extra trigger (BTN_TRIGGER_HAPPY, 0x2c0-0x2e7), as udev's input_id decides. GPL-2.0-or-later.
-#   joyperm            (from mdev)
-#   joyperm check N    is input device eventN a controller? (exit 0 if it is)
+# Input see it; keyboards, mice and touchpads stay root's only. A controller is a device with a joystick or gamepad
+# button (BTN_JOYSTICK to BTN_THUMBR, 0x120-0x13f) or an extra trigger (BTN_TRIGGER_HAPPY, 0x2c0-0x2e7), as udev's
+# input_id decides, and (1.6.4) not also a whole keyboard (ESC, the digits and Q to D: input_id's own test), so a
+# device that types cannot be read by an account through its controller half. GPL-2.0-or-later.
+# 1.6.4 (docs/plan-1.6.4.md Part 28, item 1a): udev asks this itself, as it gives the node its owner (IMPORT{program}),
+# so a controller is readable before udev tells anyone it came (the Gamepad API of Chromium and of WebKitGTK's
+# libmanette looks once, at that moment); and a raw HID device (hidraw) is the desktop user's only when it is a
+# controller's or a FIDO security key's, never a keyboard's, a mouse's or a receiver's.
+#   joyperm               (from mdev: MDEV=input/eventN or hidrawN, ACTION) sets the owner and mode itself
+#   joyperm udev NAME     (from udev, IMPORT{program}) prints RUDOLF_PAD=1 for a controller's eventN/jsN, and
+#                         RUDOLF_HIDRAW=pad or =fido for a controller's or security key's hidrawN; nothing otherwise
+#   joyperm check N       is input device eventN a controller? (exit 0 if it is; the self-test uses it)
+#   joyperm hidraw N      what is hidrawN? prints pad, fido or nothing (exit 0 for pad or fido)
 # test hook (iso/qt/host/joyperm_t.sh): RUDOLF_TEST_SYS, RUDOLF_TEST_DEV
 SYS=${RUDOLF_TEST_SYS:-/sys}; DEV=${RUDOLF_TEST_DEV:-/dev}
-iscontroller() {
+# $1: an input device's key bitmap file. Exit 0 for a controller that is not also a keyboard.
+padkeys() {
 	# the key bitmap: 64-bit words in hex, the highest first ("3ff000000000000 0 0 0 0" and the like)
 	# word 4 holds bits 256-319, and its upper half 288-319 (0x120-0x13f); word 11 holds 704-767, and its lower
-	# 40 bits 704-743 (0x2c0-0x2e7)
+	# 40 bits 704-743 (0x2c0-0x2e7); word 0's lower 32 bits with bits 1-31 all set (hex ...fffffffe or ...ffffffff)
+	# are a whole keyboard's (KEY_ESC to KEY_D), as input_id's test_key says
 	awk '
 	function word(i,   w) { w = (NF - i >= 1) ? $(NF - i) : "0"; while (length(w) < 16) w = "0" w; return w }
 	function nz(s) { return s ~ /[1-9a-fA-F]/ }
-	{ if (nz(substr(word(4), 1, 8)) || nz(substr(word(11), 7, 10))) found = 1 }
-	END { exit !found }' "$SYS/class/input/$1/device/capabilities/key" 2>/dev/null
+	{ if (nz(substr(word(4), 1, 8)) || nz(substr(word(11), 7, 10))) found = 1
+	  if (tolower(substr(word(0), 9, 8)) ~ /^fffffff[ef]$/) kbd = 1 }
+	END { exit !(found && !kbd) }' "$1" 2>/dev/null
+}
+# $1: a key bitmap file. Exit 0 for a whole keyboard's.
+iskbd() { awk '{ w = $NF; while (length(w) < 16) w = "0" w; exit !(tolower(substr(w, 9, 8)) ~ /^fffffff[ef]$/) }' "$1" 2>/dev/null; }
+iscontroller() { padkeys "$SYS/class/input/$1/device/capabilities/key"; }
+# Controllers whose own drivers make their input devices after their hidraw node (hid-playstation, hid-nintendo and
+# hid-steam start the raw device first, and talk to the pad through it before they describe its buttons), and which
+# Chromium drives itself through hidraw: their makers' numbers (vendor:product), USB and Bluetooth alike
+KNOWN="054c:0268 054c:05c4 054c:09cc 054c:0ba0 054c:0ce6 054c:0df2 \
+057e:2006 057e:2007 057e:2009 057e:200e 057e:2017 057e:2019 057e:201a 057e:201e \
+28de:1102 28de:1106 28de:1142 28de:1205"
+# $1: hidrawN. Prints pad or fido; exit 0 for either.
+hidkind() {
+	h=$SYS/class/hidraw/$1/device
+	[ -d "$h" ] || return 1
+	# a FIDO security key: its report descriptor's first item is the usage page 0xF1D0 (06 D0 F1), as the FIDO
+	# specification asks and udev's fido_id reads (its ID_FIDO_TOKEN counts too, when udev runs this)
+	if [ "$ID_FIDO_TOKEN" = 1 ] || [ "$(od -An -tx1 -N3 "$h/report_descriptor" 2>/dev/null | tr -d ' \n')" = 06d0f1 ]; then echo fido; return 0; fi
+	# its input devices, if its driver made them already: one keyboard among them and it is no controller's
+	pad=; for k in "$h"/input/input*/capabilities/key; do [ -f "$k" ] || continue
+		if padkeys "$k"; then pad=1; elif iskbd "$k"; then return 1; fi
+	done
+	[ -n "$pad" ] && { echo pad; return 0; }
+	id=$(sed -n 's/^HID_ID=\(....\):\(........\):\(........\)$/\1 \2 \3/p' "$h/uevent" 2>/dev/null)
+	[ -n "$id" ] || return 1
+	set -- $id
+	case "$1" in 0003|0005) ;; *) return 1;; esac   # USB or Bluetooth only (not a virtual device of another bus)
+	vp=$(echo "${2#????}:${3#????}" | tr 'A-F' 'a-f')
+	for k in $KNOWN; do [ "$k" = "$vp" ] && { echo pad; return 0; }; done
+	return 1
 }
 case "$1" in
 check) iscontroller "$2"; exit;;
+hidraw) hidkind "$2"; exit;;
+udev)
+	case "$2" in
+	event[0-9]*|js[0-9]*) iscontroller "$2" && echo RUDOLF_PAD=1;;
+	hidraw[0-9]*) k=$(hidkind "$2") && echo "RUDOLF_HIDRAW=$k";;
+	esac
+	exit 0;;
 esac
-[ "$ACTION" = remove ] && exit 0
-n=${MDEV##*/}; case "$n" in event[0-9]*) ;; *) exit 0;; esac
-iscontroller "$n" || exit 0
-chgrp 1000 "$DEV/input/$n" && chmod 660 "$DEV/input/$n"
+n=${MDEV##*/}
+case "$n" in
+event[0-9]*|js[0-9]*)
+	[ "$ACTION" = remove ] && exit 0
+	iscontroller "$n" || exit 0
+	chgrp 1000 "$DEV/input/$n" && chmod 660 "$DEV/input/$n";;
+hidraw[0-9]*)
+	# mdev.conf made it root's (0600); a controller's or a security key's is the desktop user's; then Debian's /dev
+	# gets it, as mdev's own line for hidraw did before
+	if [ "$ACTION" != remove ] && hidkind "$n" >/dev/null; then chgrp 1000 "$DEV/$n" && chmod 660 "$DEV/$n"; fi
+	[ -x /usr/bin/rudolf-debian ] && [ -z "$RUDOLF_TEST_SYS" ] && /usr/bin/rudolf-debian devices;;
+esac
+exit 0

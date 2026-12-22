@@ -3706,6 +3706,15 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      receivers' hidraw stay root's. Nothing given while the screen is locked that Part 13 holds; Guest's session gets the same
      as any account's, and loses it at sign-out as now (group 1000 is the signed-in session's). **Security-sensitive: a fresh
      Claude session reviews the PR before the merge.**
+     **Status (2026-12-22): built** (branch `pad164-perm`, track C2). One decision everywhere, `joyperm`'s (udev asks it
+     with `IMPORT{program}` while it gives the node its owner; mdev runs it; the self-test reads it), rather than udev's
+     `ID_INPUT_JOYSTICK` beside it, so udev, mdev and the self-test cannot disagree; it now also refuses a device that is
+     a whole keyboard (input_id's own test), so a pad that types is not readable through its controller half. hidraw:
+     root's (0600), group 1000's for a pad (one of its input devices a controller, none a keyboard; or a known
+     PlayStation-style, Switch-style or Steam-style pad's vendor:product over USB or Bluetooth, since those drivers make
+     hidraw first) or a FIDO key (descriptor's first item usage page 0xF1D0, or udev's `ID_FIDO_TOKEN`). Tests:
+     `joyperm_t.sh` (stand-in devices), `pads164_t.sh` (the real udev on GitHub's runner, uhid devices, a listener on
+     udev's netlink group stat()ing each node the moment it is announced), `udev60_t.sh` updated; `pads-check.yml`.
    - **b. The engines.** Chromium mode as now; Native and Lite through WebKitGTK's own libmanette (no bridge needed): the
      ISO's base layer checked to carry `libmanette-0.2.so.0`, libevdev and libgudev (`addwebkit.sh` copies what WebKit links; a
      check in `ci_release.sh` that fails without them), and udev's hwdb and `input_id` there (Rudolf OS has udev since 1.6.0).
