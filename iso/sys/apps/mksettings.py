@@ -372,6 +372,16 @@ out.append('static const char *const STOF[][2] = {' + ','.join('{ %s, %s }' % (c
 for k, v in dsp['SELECTS'].items(): out.append('static const char *const DSEL_%s[][2] = {' % k + ','.join('{ %s, %s }' % (cstr(a), cstr(b)) for a, b in v) + '};')
 out.append('typedef struct { const char *id; const char *const (*o)[2]; int n; } SetDSel;')
 out.append('static const SetDSel DSELS[] = {' + ','.join('{ %s, DSEL_%s, %d }' % (cstr(k), k, len(v)) for k, v in dsp['SELECTS'].items()) + '};')
+# (1.6.4) Line icons (a11y25.js's IC_KINDS 'line'): the Tabler outline paths of the preview's eight (ICG's order: settings_disp.c), from
+# desktop/icline64.js (mkicline.py's), each icon's paths one path's data
+icl = rd('icline64.js'); ICLK = ['folder', 'globe', 'word', 'music', 'gear', 'paint', 'calc', 'trash']; icld = []
+for k in ICLK:
+    m = re.search(r'\n ' + k + r': "([^"]*)"', icl)
+    if not m: die("icline64.js has no Line icon for " + k)
+    ds = re.findall(r"<path d='([^']*)'", m.group(1))
+    if not ds or re.sub(r"<path d='[^']*' />|\s", '', m.group(1)): die("icline64.js's " + k + ' is not paths only')
+    icld.append(' '.join(ds))
+out.append('static const char *const ICL[8] = {' + ','.join(cstr(d) for d in icld) + '};')
 wpf = jsconst(rd('wallpaper31.js'), 'WP_FITS', 'wallpaper31.js')
 out.append('static const char *const WPFITS[][2] = {' + ','.join('{ %s, %s }' % (cstr(a), cstr(b)) for a, b in wpf) + '};')
 out.append('typedef struct { const char *k, *n, *tl, *td, *l, *d; int live; } SetDyn;')   # (l, d: its pictures, 1.6.3)
