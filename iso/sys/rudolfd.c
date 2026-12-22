@@ -2420,12 +2420,12 @@ static void api_games(struct req *r, const char *what)
 	char own[32]; int mine = gf_mine(own, sizeof own);
 	if (mine < 0) { reply_err(r->fd, 409, "your Games folder could not be opened as the game library: is something else in your home called Games?"); return; }
 	if (!strcmp(what, "info")) {
-		static const char DIRS[] = "cd /home/rudolf/Games && mkdir -p GB SNES/Saves SNES/States DS/Saves DS/States DC N64 MD/Saves MD/States PS1/Saves PS1/States PS1/BIOS";   /* (1.6.1: Dreamcast, N64, Genesis, PlayStation) */
+		static const char DIRS[] = "cd /home/rudolf/Games && mkdir -p GB NES/Saves NES/States SNES/Saves SNES/States DS/Saves DS/States DC N64 MD/Saves MD/States PS1/Saves PS1/States PS1/BIOS";   /* (1.6.1: Dreamcast, N64, Genesis, PlayStation; 1.6.4: NES) */
 		char c[400]; if (!mine) { mkdir("/home/rudolf", 0755); mkdir("/home/rudolf/Games", 02775); gf_fix_shared(); }
 		else {
 			unsigned lu = ld_acct_uid(own);
 			if (lu) {   /* (1.6.4 Part 11, item 5, step 2: through rudolf-launchd, no shell: `cd` is its working folder, umask 022 its) */
-				static const char *const MK[] = { "/bin/mkdir", "-p", "GB", "SNES/Saves", "SNES/States", "DS/Saves", "DS/States", "DC", "N64", "MD/Saves", "MD/States", "PS1/Saves", "PS1/States", "PS1/BIOS", NULL };
+				static const char *const MK[] = { "/bin/mkdir", "-p", "GB", "NES/Saves", "NES/States", "SNES/Saves", "SNES/States", "DS/Saves", "DS/States", "DC", "N64", "MD/Saves", "MD/States", "PS1/Saves", "PS1/States", "PS1/BIOS", NULL };
 				ld_env e; ld_env_build(&e, NULL); int in = ld_nul(0), out = ld_nul(1); ld_proc p; char why[300];
 				if (in >= 0 && out >= 0 && !ld_start(lu, "games-dirs", MK, (const char *const *)e.v, "/home/rudolf/Games", in, out, out, &p, why, sizeof why)) ld_reap(&p, 30000, 1);
 				ld_env_free(&e); if (in >= 0) close(in); if (out >= 0) close(out);
