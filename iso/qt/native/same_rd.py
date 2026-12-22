@@ -23,6 +23,8 @@ from cloud_rd import Clouds
 from share_rd import Share, SP as SHARE_SP
 from smbui_rd import SharePages
 from side_rd import Places
+from drives_rd import Drives
+DRIVES = Drives()   # (1.6.4 Part 20, track DP, DIR/drives: opening a drive inside this computer, answered as rudolfd's mount and disks: fixtures/drives_rd.py)
 PHONES = Phones()   # (1.6.4 Part 20, item 6, DIR/phone: phones and cameras by USB, answered as rudolfd-phone.inc does)
 SIDE = Places()   # (1.6.4 Part 20, item 9, DIR/side: every place File Explorer's sidebar shows at once: fixtures/side_rd.py)
 CLOUDS = Clouds()   # (1.6.4 Part 20, item 8, DIR/cloud: the account's clouds, answered as rudolfd-cloud.inc does)
@@ -189,6 +191,12 @@ class H(http.server.BaseHTTPRequestHandler):
                     if was != need: return self.j({'ok': False, 'error': 'An administrator must allow this first.', 'fresh': need, 'why': 'Allow sharing a folder on the network'}, 403)
             c, o = SMBUI.test(m, b) if w == 'test/sharepages' else SMBUI.handle(m, w, q, b)
             if c is not None: return self.j(o, c)
+        if rd('drives') is not None:   # (1.6.4 Part 20, track DP, DIR/drives: fixtures/drives_rd.py; test/drives's "event": a line of rudolfd's events, DIR/event)
+            if w == 'test/drives' and m == 'POST' and json.loads(b or b'{}').get('event'):
+                with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])
+                return self.j({'ok': True})
+            r = DRIVES.test(m, b) if w == 'test/drives' else DRIVES.handle(m, w, q, b)
+            if r: return self.j(r[1], r[0])
         if rd('side') is not None:   # (1.6.4 Part 20, item 9, DIR/side: fixtures/side_rd.py; test/side's "event": a line of rudolfd's events, DIR/event)
             if w == 'test/side' and m == 'POST' and json.loads(b or b'{}').get('event'):
                 with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])

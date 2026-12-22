@@ -2615,6 +2615,19 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    and mounts FAT, exFAT and NTFS drives again for whoever is signed in (umask 0022); `fsu_media_deny` keeps every other
    sign-in's requests off it, by path and by device and inode. Windows not shut down fully: read only, and `GET disks` says why.
    Test `fxdrive164_t.sh` 35/35. Item 2 is done.
+   **The page's side built (2026-12-22, track DP, branch `dp164-drives`, `desktop/drvmount64.js`):** one helper, `drvOpen`, opens a
+   drive for every caller of `mount?dev=` (File Explorer and its choosers, picker26.js, emu26.js, drivecopy60.js, bring62.js, stick30.js;
+   the native Settings' Bring your files in settings_bring.c): on 403 `"prompt":"admin"` the existing administrator prompt
+   (`elevate(…,{cred:1})`, titled "Open NAME — an administrator's password is needed"), then the request again with `{"n","p"}` in its
+   body, the answer dropped after it is sent; rudolfd's refusal asks again; 429 said plainly; Guest never asked; the stick's look for
+   backups never asks. File Explorer lists the drives inside the computer under This computer with a 🛡️; a read-only one opens with a
+   banner saying why (Fast Startup: start Windows and choose Shut down, or turn it off); one open for another sign-in is greyed and
+   says so; devplug's "remove" at a sign-out takes its panes home and says so (no "eject next time" notice). Deleting there goes to the
+   drive's own Trash (item 5's). Tests: iso/qt/shell2/drvopen164_t.js (Chromium, 29), drvopen164_ci.py (Lite, 26),
+   iso/qt/native/drvopen164_t.js (Native, the same 22 steps and the window against Chromium's picture), settings_t.js U15b; stand-in
+   iso/qt/host/fixtures/drives_rd.py; xfer-check.yml. **Not yet:** on a computer installed beside Windows on one disk, devplug's
+   `system_disk` refuses every partition of the disk Rudolf OS runs from, and File Explorer leaves that disk out, so Windows' partition
+   there is neither listed nor opened (the owner's decision asked, 2026-12-22).
 3. **Permissions (Claude; the page Freebuff's).** Properties › Permissions: the owner, the group, read/write/run for each,
    changed when the account may (its own files), and otherwise after an administrator prompt; never on the places item 2
    never shows.

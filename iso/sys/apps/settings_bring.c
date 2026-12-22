@@ -203,7 +203,9 @@ static RuiJ *targets(const char *disk)
 		for (int k = 0; k < rui_jlen(pa); k++) { RuiJ *pt = rui_jat(pa, k); const char *fs = set_jstr(pt, "fs", ""), *lb = set_jstr(pt, "label", ""), *nm = set_jstr(pt, "name", "");
 			if (!*fs || g_regex_match_simple("^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$", fs, 0, 0) || !strcmp(lb, "RUDOLFDATA") || !strcmp(lb, "RUDOLF EFI") || g_str_has_prefix(lb, "RUDOLF_BOOT") || g_str_has_prefix(nm, disk)) continue;
 			char *bb = dcb(rui_jnum(pt, "bytes", 0)), *l = g_strdup_printf("%s (%s%s%s)", *lb ? lb : nm, bb, rui_jstr(dk, "model") ? ", " : "", set_jstr(dk, "model", "")), *el = jesc(l), *en = jesc(nm), *ef = jesc(fs), *em = jesc(set_jstr(pt, "mount", ""));
-			g_string_append_printf(o, "%s{\"dev\":\"%s\",\"mount\":\"%s\",\"fs\":\"%s\",\"removable\":%s,\"label\":\"%s\"}", n++ ? "," : "", en, em, ef, rui_jbool(dk, "removable") ? "true" : "false", el); g_free(bb); g_free(l); g_free(el); g_free(en); g_free(ef); g_free(em); } }
+			/* (the choice as the page's bring62.js words it: 🔌 or 💽, and 🛡️ for a drive inside this computer still closed: 1.6.4 Part 20, track DP) */
+			char *op = g_strdup_printf("%s %s%s", rui_jbool(dk, "removable") ? "🔌" : "💽", l, rui_jbool(pt, "internal") && !*set_jstr(pt, "mount", "") ? " 🛡️" : ""), *eo = jesc(op);
+			g_string_append_printf(o, "%s{\"dev\":\"%s\",\"mount\":\"%s\",\"fs\":\"%s\",\"removable\":%s,\"label\":\"%s\",\"opt\":\"%s\"}", n++ ? "," : "", en, em, ef, rui_jbool(dk, "removable") ? "true" : "false", el, eo); g_free(op); g_free(eo); g_free(bb); g_free(l); g_free(el); g_free(en); g_free(ef); g_free(em); } }
 	g_string_append(o, "]}"); RuiJ *x = rui_jparse(o->str); g_string_free(o, TRUE); rui_jfree(r); return x;
 }
 static gboolean bs_job(gpointer d)
@@ -283,7 +285,7 @@ static void bs_draw(int keep)
 	if (b->mode == 0) { GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8); gtk_box_pack_start(GTK_BOX(row), rui_label("Copy onto"), FALSE, FALSE, 0);
 		rui_jfree(b->T); b->T = targets(b->disk); RuiJ *tl = rui_jprop(b->T, "x"); const char *v[16], *l[16]; char vs[16][8]; int n = 0;
 		if (!rui_jlen(tl)) { v[n] = ""; l[n] = "No USB drive: plug one in, then choose Look for drives"; n++; }
-		for (int i = 0; i < rui_jlen(tl) && n < 16; i++) { snprintf(vs[n], 8, "%d", i); v[n] = vs[n]; l[n] = rui_jstr(rui_jat(tl, i), "label"); n++; }
+		for (int i = 0; i < rui_jlen(tl) && n < 16; i++) { snprintf(vs[n], 8, "%d", i); v[n] = vs[n]; l[n] = rui_jstr(rui_jat(tl, i), "opt"); n++; }
 		b->tgt = s_select(v, l, n, n ? v[0] : "", bs_target, NULL); s_select_width(b->tgt, 300); gtk_box_pack_start(GTK_BOX(row), b->tgt, FALSE, FALSE, 0); p_label_named("bsto", b->tgt);
 		GtkWidget *rl = rui_button("Look for drives", 0); g_signal_connect(rl, "clicked", G_CALLBACK(bs_relook), NULL); gtk_box_pack_start(GTK_BOX(row), rl, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(b->list), row, FALSE, FALSE, 0); }
 	else b->tgt = NULL;
@@ -303,6 +305,26 @@ static void bs_sum(void)
 	set_state_soon();
 }
 static gboolean bar2_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; double z = s_z(), W = gtk_widget_get_allocated_width(w) / z, H = gtk_widget_get_allocated_height(w) / z; cairo_save(cr); cairo_scale(cr, z, z); cairo_set_source_rgba(cr, .5, .5, .5, .25); s_rrect(cr, 0, 0, W, H, H / 2); cairo_fill(cr); s_col(cr, "ac", 1); s_rrect(cr, 0, 0, W * (BS ? fmin(1, BS->barv / 1000) : 0), H, H / 2); cairo_fill(cr); cairo_restore(cr); return TRUE; }
+/* 1.6.4 (Part 20, track DP): POST, and whether rudolfd asks for an administrator ("prompt":"admin": a drive inside this computer) */
+static int post_p(const char *path, const char *body, char *msg, size_t n, int *ask)
+{
+	char *out = NULL; int c = rui_http("POST", path, body, body ? strlen(body) : 0, &out, NULL); RuiJ *j = out ? rui_jparse(out) : NULL;
+	if (msg) snprintf(msg, n, "%s", set_jstr(j, c == 200 ? "message" : "error", c ? "" : "rudolfd did not answer")); if (ask) *ask = !g_strcmp0(set_jstr(j, "prompt", ""), "admin");
+	set_note("POST %s %d", path, c); rui_jfree(j); g_free(out); return c;
+}
+static char *BS_DEV; static GString *BS_IDS;   /* (the drive and the folders, while the administrator is asked) */
+static void bs_copy_to(char *mount, GString *ids);
+static void bs_fail(const char *m) { Bs *b = BS; bs_msg(m); if (!b) return; b->busy = 0; gtk_widget_set_sensitive(b->list, TRUE); bs_sum(); }
+/* the administrator's answer: the drive opened with it, the password gone as soon as it is sent */
+static void bs_cred(const char *n, const char *p, void *d)
+{
+	(void)d; GString *ids = BS_IDS; char *dev = BS_DEV; BS_IDS = NULL; BS_DEV = NULL; if (!ids || !dev) { if (ids) g_string_free(ids, TRUE); g_free(dev); return; }
+	if (!n || !BS) { g_string_free(ids, TRUE); bs_fail("The drive was not opened: an administrator did not allow it."); g_free(dev); return; }
+	char *a = jesc(n), *pw = jesc(p), *body = g_strdup_printf("{\"n\":\"%s\",\"p\":\"%s\"}", a, pw), *e = qe(dev), path[200], m[300]; explicit_bzero(pw, strlen(pw)); g_free(pw); g_free(a);
+	snprintf(path, sizeof path, "/api/mount?dev=%s", e); g_free(e); int c = post_p(path, body, m, sizeof m, NULL); explicit_bzero(body, strlen(body)); g_free(body);
+	if (c != 200) { g_string_free(ids, TRUE); g_free(dev); bs_fail(c == 429 ? "Not opened: too many wrong passwords. Wait a while, then try again." : m); return; }
+	bs_copy_to(g_strdup_printf("/media/%s", dev), ids); g_free(dev);
+}
 static void bs_copy(void)
 {
 	Bs *b = BS; RuiJ *t = b->tgt ? rui_jat(rui_jprop(b->T, "x"), atoi(s_select_get(b->tgt))) : NULL; if (!t) return; GString *ids = g_string_new(NULL);
@@ -310,8 +332,18 @@ static void bs_copy(void)
 	if (!ids->len) { g_string_free(ids, TRUE); return; }
 	b->busy = 1; gtk_widget_set_sensitive(b->go, FALSE); gtk_widget_set_sensitive(b->list, FALSE); gtk_widget_set_visible(b->bar, TRUE); gtk_widget_set_visible(b->pt, TRUE); gtk_widget_set_visible(b->log, TRUE); gtk_button_set_label(GTK_BUTTON(b->cancel), rui_tr("Stop"));
 	char m[300]; const char *mt = rui_jstr(t, "mount"); char *mount = NULL;
-	if (!mt || !*mt) { char *e = qe(rui_jstr(t, "dev")), p[200]; snprintf(p, sizeof p, "/api/mount?dev=%s", e); g_free(e); if (post(p, NULL, m, sizeof m) != 200) { bs_msg(m); b->busy = 0; gtk_widget_set_sensitive(b->list, TRUE); bs_sum(); g_string_free(ids, TRUE); return; } mount = g_strdup_printf("/media/%s", rui_jstr(t, "dev")); }
+	if (!mt || !*mt) { char *e = qe(rui_jstr(t, "dev")), p[200]; snprintf(p, sizeof p, "/api/mount?dev=%s", e); g_free(e); int ask = 0, c = post_p(p, NULL, m, sizeof m, &ask);
+		/* (1.6.4 Part 20, track DP: a drive inside this computer opens after the administrator prompt, as the page's drvmount64.js: asked
+		   here, the copy goes on in bs_cred; Guest is never asked, rudolfd says so) */
+		if (c == 403 && ask) { g_free(BS_DEV); BS_DEV = g_strdup(rui_jstr(t, "dev")); if (BS_IDS) g_string_free(BS_IDS, TRUE); BS_IDS = ids; char *r = g_strdup_printf("Open %s — an administrator’s password is needed", set_jstr(t, "label", "the drive")); set_note("elevate %s", r); rui_elevate_cred(SW, r, bs_cred, NULL); g_free(r); return; }
+		if (c != 200) { bs_fail(c == 429 ? "Not opened: too many wrong passwords. Wait a while, then try again." : m); g_string_free(ids, TRUE); return; } mount = g_strdup_printf("/media/%s", rui_jstr(t, "dev")); }
 	else mount = g_strdup(mt);
+	bs_copy_to(mount, ids);
+}
+/* (the drive is open: the copy) */
+static void bs_copy_to(char *mount, GString *ids)
+{
+	Bs *b = BS; char m[300]; if (!b) { g_free(mount); g_string_free(ids, TRUE); return; }
 	bs_msg("Copying… leave the drive plugged in. Nothing is erased until every file is copied and checked.");
 	char *body = g_strdup_printf("%s continue=%d\n%s/" BR_TOP "/%s\n%s", b->disk, b->cont, mount, b->name, ids->str); g_free(mount); g_string_free(ids, TRUE);
 	if (post("/api/bring/copy", body, m, sizeof m) != 200) { g_free(body); bs_msg(m); b->busy = 0; gtk_widget_set_sensitive(b->list, TRUE); bs_draw(1); return; } g_free(body);

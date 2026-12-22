@@ -23,6 +23,10 @@
 #   1.6.4 Part 20 item 8, cloud storage (desktop/cloud64.js: the sidebar's Cloud, Add a cloud…, opening, Close, Remove): the same steps
 #           on the page (iso/qt/shell2/cloud164_t.js), Lite (cloud164_ci.py) and Native, drawn as Chromium draws it
 #           (iso/qt/native/cloud164_t.js); rudolfd's cloud requests themselves: cloud-check.yml
+#   1.6.4 Part 20, "Dual boot and other drives" (track DP, desktop/drvmount64.js): a drive inside the computer opened after the administrator
+#           prompt from every place that opens drives (File Explorer and its choosers, Rudolf's picker, Emu, Copy to another drive, Bring your
+#           files, the stick's backups): the same steps on the page (iso/qt/shell2/drvopen164_t.js), Lite (drvopen164_ci.py) and Native, drawn as
+#           Chromium draws it (iso/qt/native/drvopen164_t.js); the native Settings' Bring your files: settings_t.js U15b (native-apps-check.yml)
 #   1.6.4 Part 20, item 9, one sidebar (desktop/files25.js drawSide: Home, Favourites, This computer, Drives, Phones, Network, Cloud,
 #           Trash; Everywhere across what is open; the choosers the same): the same steps on the page (iso/qt/shell2/side164_t.js), Lite
 #           (side164_ci.py) and Native, drawn as Chromium draws it (iso/qt/native/side164_t.js)
@@ -51,7 +55,8 @@ on:
       'desktop/xpick63.js', 'desktop/shares62.js', 'iso/qt/shell2/side164_steps.js', 'iso/qt/shell2/side164_t.js', 'iso/qt/webkit/side164_ci.py', 'iso/qt/native/side164_t.js', 'iso/qt/host/fixtures/side_rd.py',
       'desktop/styles25.css', 'iso/qt/shell2/share164_t.js', 'iso/qt/native/share164_t.js', 'iso/qt/host/fixtures/share_rd.py',
       'desktop/share164.js', 'desktop/styles25.css', 'iso/sys/apps/settings_net.c', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/sharepages164_steps.js', 'iso/qt/shell2/sharepages164_t.js', 'iso/qt/webkit/sharepages164_ci.py', 'iso/qt/native/sharepages164_t.js', 'iso/qt/host/fixtures/smbui_rd.py', 'iso/qt/native/same_rd.py',
-      'desktop/wp25.js', 'desktop/a11y25.js', 'desktop/apps25a.js', 'desktop/linux26.js', 'iso/qt/shell2/hpcopy164_t.js', 'iso/qt/shell2/hpdocs164_t.js', 'iso/qt/native/hpcopy164_t.js']
+      'desktop/wp25.js', 'desktop/a11y25.js', 'desktop/apps25a.js', 'desktop/linux26.js', 'iso/qt/shell2/hpcopy164_t.js', 'iso/qt/shell2/hpdocs164_t.js', 'iso/qt/native/hpcopy164_t.js',
+      'desktop/drvmount64.js', 'desktop/picker26.js', 'desktop/emu26.js', 'desktop/bring62.js', 'desktop/stick30.js', 'desktop/devices26.js', 'iso/qt/shell2/drvopen164_steps.js', 'iso/qt/shell2/drvopen164_t.js', 'iso/qt/webkit/drvopen164_ci.py', 'iso/qt/native/drvopen164_t.js', 'iso/qt/host/fixtures/drives_rd.py']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -122,6 +127,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: cloud164-page, retention-days: 7, path: cloud-pics, if-no-files-found: ignore}
+      - name: A drive inside the computer after the administrator prompt, from every place that opens drives; Trusted Types enforced (1.6.4 Part 20, dual boot, track DP)
+        if: always()
+        run: node iso/qt/shell2/drvopen164_t.js "" $PWD/drvopen-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: drvopen164-page, retention-days: 7, path: drvopen-pics, if-no-files-found: ignore}
       - name: One sidebar, Trusted Types enforced (1.6.4 Part 20, item 9)
         if: always()
         run: node iso/qt/shell2/side164_t.js "" $PWD/side-pics
@@ -213,6 +224,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: side164-lite, retention-days: 7, path: side-lite, if-no-files-found: ignore}
+      - name: A drive inside the computer after the administrator prompt on the Lite desktop, the steps Chromium takes (1.6.4 Part 20, dual boot, track DP)
+        if: always()
+        run: |
+          Xvfb :90 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p drvopen-lite && cd drvopen-lite && DISPLAY=:90 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/drvopen164_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: drvopen164-lite, retention-days: 7, path: drvopen-lite, if-no-files-found: ignore}
       - name: Sharing a folder's pages on the Lite desktop, the steps Chromium takes (1.6.4 Part 23, item 8)
         if: always()
         run: |
@@ -349,6 +368,22 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: side164-native, retention-days: 7, path: out}
+  native-drives:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null   # (the OS's emoji font, as same_t.sh needs: both engines draw the same icons)
+      - name: A drive inside the computer after the administrator prompt on the native desktop, drawn as Chromium draws it (1.6.4 Part 20, dual boot, track DP)
+        run: mkdir -p out/drives && NODE_PATH=$PWD/node_modules SAME_SCRIPT=drvopen164_t.js SAME_PORT=8805 SAME_DSP=:90 sh iso/qt/native/same_t.sh $PWD/out/drives
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: drvopen164-native, retention-days: 7, path: out}
   native-share:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

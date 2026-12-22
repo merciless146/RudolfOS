@@ -5,6 +5,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Windows' partition on a dual-boot computer opens from File Explorer after an administrator's password (Part 20, dual boot).**
+  Drives inside the computer are listed under This computer with a 🛡️ shield. Opening one asks for an administrator's password,
+  titled with the drive's name. The password goes to rudolfd once, in the request, and is not kept. Too many wrong tries are said
+  plainly. A drive opened read only because Windows was not shut down fully says why and what to do about it. A drive open for
+  another sign-in says so. The Guest session is never offered the prompt. A sign-out closes the drive's windows and says so.
+  The same prompt now comes in File Explorer's choosers, Rudolf's file picker, Emu's Add games, Copy to another drive, Bring your
+  files (also in the native Settings) and the stick's backups. Before, each of these showed rudolfd's refusal as an error.
 - **A game keeps its keys wherever the keyboard goes (Flashpoint: aiming no longer stops the movement keys).** In Flashpoint
   on the Chromium desktop, aiming could still take the keyboard from the game, and W A S D did nothing until Esc. The game
   no longer depends on holding the keyboard: while a game has the mouse captured, or has asked for its keys (a battle, a

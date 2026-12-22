@@ -29,6 +29,7 @@ function devEvent(v) {
     const name = devDriveName(v), sd = /^mmcblk/.test(v.dev);
     if (v.a == 'add') notify((sd ? '💾 ' : '🔌 ') + name + ' is connected', (v.bytes ? fmtB(v.bytes) + ' · ' : '') + (v.readonly ? 'read only · ' : '') + 'click to open it in File Explorer', {app: 'Devices', snd: 'usbin', action: () => devOpenDrive(v)});
     else if (v.a == 'eject') notify('⏏ ' + name + ' can be removed', 'It is safe to unplug it now.', {app: 'Devices', toast: 4000});
+    else if (v.a == 'remove' && v.internal) {}   /* (1.6.4 Part 20, track DP: a drive inside this computer closed at a sign-out or another sign-in, devplug's owner: nothing was unplugged; File Explorer says it) */
     else notify(name + ' was removed', 'Next time, use ⏏ Eject in File Explorer first so no file is left half-written.', {app: 'Devices', quiet: true, toast: 6000, snd: 'usbout'});
     dispatchEvent(new CustomEvent('rudolf-drive', {detail: v}));
   } else if (v.t == 'disc') {
