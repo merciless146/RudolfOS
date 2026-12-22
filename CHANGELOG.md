@@ -108,6 +108,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Line icons are a kind of icons of their own, beside Rudolf icons and Emoji.** Personalize › Text and icons › Icons now
+  offers Rudolf icons, Line icons and Emoji side by side; Line (wireframe) is no longer one of Rudolf icons' styles. Icon style
+  lists Rudolf icons' own styles and shows, with its preview, only when Rudolf icons are chosen. Line icons draw exactly what the
+  Line (wireframe) style drew (the same pictures, colours and wallpaper-matched colours), on Chromium, Lite and Native. An
+  account that had chosen Line (wireframe) has Line icons after its next sign-in, its pictures unchanged; one with Emoji keeps
+  Emoji. Search in Settings and in Personalize finds "Line icons". Tests: `iso/qt/shell2/ickinds164_t.js`, `icline164_t.js`,
+  `settings_t.js` (ickinds), `same_t.js` (icons-line).
 - **The network menu on the native desktop shows all of itself, as on the Chromium desktop.** On the native desktop the
   taskbar's network menu stopped after the list of adapters on every computer with Wi-Fi: the Wi-Fi part the Chromium desktop
   shows under them (the network in use with Disconnect, the networks in range with Connect and a password box, Join a hidden
