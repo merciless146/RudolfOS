@@ -3617,7 +3617,16 @@ or key in the repository, the Library or a test; no help finding games; the test
   (224 KB xz); it reads a game only by its path or by libretro's extended game info, so `lr_api.c` answers
   `RETRO_ENVIRONMENT_GET_GAME_INFO_EXT` for a game from memory, under the name `lr_name` gives (FCEUmm tells PAL by "(E)" in it);
   the picture is 256 x 224 in RGB565 (the core cuts the 8 hidden lines top and bottom). `qt/emu/nescore164_t.js` (emu-check.yml's
-  `cores` job) plays the made-up `qt/emu/nesrom.js`. The core is in the Library's `rudolf-emu` 1.2.0 (its own PR). Next: items 2 to 5.
+  `cores` job) plays the made-up `qt/emu/nesrom.js`. The core is in the Library's `rudolf-emu` 1.2.0 (its own PR). Items 2 to 5
+  built (track N, branch `emu164-nes`): `EMU_SYS.nes` (core `fceumm`, any pixel format, `lr.name`: emu26.js gives the core the
+  game's file name before the game), the NES tab, `EMU_LAY.nes` (X/Z/Enter/Right Shift; pad 1/0/9/8; RetroPad bits 8/0/3/2), the
+  on-screen pad (`.eab2`), the Controls window; the folder lists: `games-import.sh` (NES/Saves, NES/States), rudolfd's
+  `games/info` (both of its `mkdir` lists) and `rudolfd-games.inc`'s shared library; `.nes` also in Files' double-click,
+  Open a file…, Add games' list, the App properties' extensions. `games-import.sh`: `.nes` to NES/ (alone, in a ZIP; the same
+  game under another name skipped as before); `.fds` and `.sms` `.gg` `.pce` `.a26` `.lnx` `.ws`/`.wsc` `.ngp`/`.ngc` skipped
+  as "a … game: Emu does not play these", a ZIP of them as "no game Emu plays inside, only a … game (.ext)" (names only).
+  Tests: `emulr61_t.js` N1-N12, 1b, 21b (38/38 here with the Library main's `fceumm.wasm`), `gamesimport_t.sh` 76/76 (Info-ZIP
+  and BusyBox; dash, bash, busybox sh), `gamesfold164_t.sh` 28/28 both ways. Waiting: the owner's merge and checklist.
 - **Who:** Claude Code's track N (the owner, 2026-12-21: moved from Freebuff). Before that: Freebuff (the core's build, Emu's system, the tests: long, well-defined building with the Genesis as its model).
   Claude reviews `games-import.sh` (it runs as the account's user, or root for the shared library) and anything of rudolfd's.
 - **Owner's checklist:** an NES game of the owner's own, added from a USB stick or Downloads, on the Vivobook or the Dell, on
