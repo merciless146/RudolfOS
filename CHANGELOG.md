@@ -5,6 +5,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Quake Engine captures the mouse on Lite and Native, and again after Esc (track Q).** On the Lite desktop a click on the game's
+  screen asked rudolf-webkit, which stands in for Chromium's shell but captures nothing, so the mouse was never captured; the page
+  now captures it itself there. And once Esc had let the mouse go, the window still said "mouse captured" and a click never
+  captured it again (Native, and Chromium outside the shell): with no GPU screen filter, "no captured element" was taken for the
+  filter's absent canvas. Checked on all three engines with the Library's real LibreQuake package (quake164-check.yml).
 - **A ZIP keeps the files kept on the disk (track A2, item 1).** File Explorer's Compress and Download, and Archive Manager's
   New archive, left a file kept on the disk (a download or a home file over 1.5 MB) out of the ZIP without a word, and Add a file
   wrote its reference's text in its place. Now its own bytes go in, read with the progress window and Cancel. Over 256 MB in all,

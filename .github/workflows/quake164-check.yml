@@ -1,0 +1,63 @@
+name: Quake Engine check (1.6.4, track Q)
+# Quake Engine gets its free game data (LibreQuake, the Library's rudolf-quake package, its real files from rudolfos-library) and plays
+# it, on each desktop engine, with a stand-in rudolfd: Chromium mode (iso/qt/shell2/quake164_t.js, the baseline: every step a person
+# takes), Lite (iso/qt/webkit/quake164_ci.py, the real rudolf-webkit) and Native (iso/qt/native/quake164_t.js, the real rudolf-native,
+# by same_t.sh), the steps the page takes shared (iso/qt/shell2/quake164_steps.js). Nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['quake164*']
+  pull_request:
+    paths: ['desktop/base_v24.html', 'desktop/lib52.js', 'iso/qt/shell2/quake164_t.js', 'iso/qt/shell2/quake164_steps.js', 'iso/qt/webkit/quake164_ci.py',
+      'iso/qt/webkit/wkpage.py', 'iso/qt/native/quake164_t.js', 'iso/qt/native/same_rd.py', '.github/workflows/quake164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: {repository: merciless146/rudolfos-library, path: library, sparse-checkout: apps/rudolf-quake}
+      - name: Playwright
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "quake164_t.js: Chromium mode, every step"
+        run: QUAKE164_LIB=$PWD/library/apps/rudolf-quake/www xvfb-run -a node iso/qt/shell2/quake164_t.js
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: {repository: merciless146/rudolfos-library, path: library, sparse-checkout: apps/rudolf-quake}
+      - name: WebKitGTK, Xvfb, xdotool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 glib-networking xvfb xdotool imagemagick fonts-dejavu-core >/dev/null
+      - name: The page, and rudolf-webkit
+        run: |
+          (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
+          gcc -O2 -Wall -Wno-deprecated-declarations -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+      - name: "quake164_ci.py: Lite (the real rudolf-webkit)"
+        run: |
+          Xvfb :98 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p q-lite && cd q-lite && QUAKE164_LIB=$GITHUB_WORKSPACE/library/apps/rudolf-quake/www DISPLAY=:98 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/quake164_ci.py ../rudolf-webkit
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: {repository: merciless146/rudolfos-library, path: library, sparse-checkout: apps/rudolf-quake}
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "quake164_t.js: Native (the real rudolf-native, by same_t.sh)"
+        run: mkdir -p out && QUAKE164_LIB=$PWD/library/apps/rudolf-quake/www NODE_PATH=$PWD/node_modules SAME_SCRIPT=quake164_t.js SAME_PORT=8643 SAME_DSP=:91 sh iso/qt/native/same_t.sh $PWD/out

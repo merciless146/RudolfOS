@@ -35,6 +35,9 @@ class Page:
                         if x is not None: return self.send(x[0], json.dumps(x[1]))
                     r = api(a, q) if callable(api) else None
                     return self.send(200, json.dumps(r if r is not None else base_api(a, q)))
+                if getattr(api, 'serve', None):   # (1.6.4, quake164_ci.py: other files the test serves, an installed package's at /pkg/; None: as below)
+                    x = api.serve(u)
+                    if x is not None: return self.send(*x)
                 f = os.path.normpath(os.path.join(WWW, u.lstrip('/')))
                 if f.startswith(os.path.normpath(WWW)) and os.path.isfile(f):
                     return self.send(200, open(f, 'rb').read(), CT.get(os.path.splitext(f)[1], 'application/octet-stream'))
