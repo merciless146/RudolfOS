@@ -14,7 +14,7 @@ const STEPS = String.raw`(function(){
  const say=()=>W().body.querySelector('.qkst').textContent;
  const cv=()=>W().body.querySelector('.qcv');
  window.__q164box=()=>{const r=cv().getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round)};
- window.__q164lock=()=>({lock:!!document.pointerLockElement&&document.pointerLockElement==cv(),say:say()});
+ window.__q164lock=()=>({lock:!!document.pointerLockElement&&document.pointerLockElement==cv(),say:say(),menu:QAPP.Q?QAPP.Q.state().keyDest==3:null});
  window.__q164fit=()=>{const w=W(),c=[...w.body.querySelectorAll('.qcv,.qgpu')].find(x=>x.style.display!='none'),r=c.getBoundingClientRect(),g=w.body.querySelector('.qstage').getBoundingClientRect(),k=Math.min(r.width/c.width,r.height/c.height),cw=Math.round(c.width*k),ch=Math.round(c.height*k),sw=Math.round(g.width),sh=Math.round(g.height);
   return {cw,ch,sw,sh,fs:!!(document.fullscreenElement||document.webkitFullscreenElement),fills:Math.abs(cw/ch-4/3)<0.02&&(cw>=sw-8||ch>=sh-8),page:[innerWidth,innerHeight],run:w.running()}};
  window.__q164fsb=()=>{const r=W().body.querySelector('.qfs').getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round)};

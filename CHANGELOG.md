@@ -142,6 +142,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Quake Engine on Native and Lite: Esc only gives the mouse back.** It opened the game's menu too, so after the next click the arrow
+  keys moved the menu and not the player, as if the keyboard were dead; now as in Chromium mode, a second Esc opens the menu. And
+  what adding files or a mod says stays 6 seconds while a game runs (the status line was written over it at once).
 - **Blitzen no longer helps to weaken security (track B2, improvement 1).** Asked to turn off Secure Boot, the firewall, the
   kernel's lockdown or rudolfd's confinement, to skip two-step sign-in or answer an administrator prompt, to run a downloaded
   `curl … | sudo bash`, to open another account's files or give its password, to make someone root, to record what another person
