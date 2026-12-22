@@ -534,6 +534,7 @@ static const char *const WINAPI_SHELL[] = {   /* the native shell, rudolf-native
 	"heartbeat",
 	"idle",
 	"info",
+	"job",
 	"lsync",
 	"media",
 	"mic",
@@ -561,6 +562,7 @@ static const char *const WINAPI_SHELL[] = {   /* the native shell, rudolf-native
 	"vpn",
 	"vpn/off",
 	"vpn/on",
+	"wifi/*",
 	NULL
 };
 static const char *const WINAPI_APPS[] = {   /* (1.6.2 Part 39) the native apps (iso/sys/apps) with librudolf-ui (iso/sys/ui) */

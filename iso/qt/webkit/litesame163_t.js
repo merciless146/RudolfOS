@@ -29,6 +29,9 @@ for (const k of PAGES) { CASES.push({n: 'set-' + k, steps: [['settings', k]], pa
 /* 1.6.4 (plan-1.6.4 Part 16): LITE_NOINET=REASON: rudolfd says connected, no internet (DIR/net's "portal": "none" with that reason): the
    icon's amber mark, the network pop-up with the reason and Check again, Settings › Network's line (noinet64.js) */
 const NOINET = process.env.LITE_NOINET ? {ok: true, gateway: '192.168.43.1', dns: '192.168.43.1', wifiTools: false, interfaces: [{name: 'wlan0', ip: '192.168.43.7/24', state: 'up', wireless: true, virtual: false, default: true, ssid: 'Phone', rssi: -55, rx: 0, tx: 0}], portal: {state: 'none', url: '', since: 1, network: 'wlan0 192.168.43.7', why: process.env.LITE_NOINET}} : null;
+/* 1.6.4 (track M): LITE_WIFI=1 adds the network pop-up with its Wi-Fi part (settings_rd.json's Wi-Fi: the network in use, the networks in range,
+   the saved ones), as long as the page makes it: at most 75 % of the screen's height and scrolled (net31Pop, wifi26.js wifiPanel) */
+if (process.env.LITE_WIFI && !NOINET) CASES.push({n: 'wifi-fly', steps: [['netpop']], parts: ['fly']});
 if (NOINET) CASES.push({n: 'noinet-bar', steps: [], parts: ['bar']}, {n: 'noinet-fly', steps: [['netpop']], parts: ['fly']}, {n: 'noinet-set', steps: [['settings', 'net']], parts: ['win']});
 CASES.push({n: 'lock', steps: [['lock']], parts: ['screen']});   /* (last: the page stays locked; its box comes at a key or click) */
 const only = c => !ONLY || ONLY.split(',').some(o => c.n == o || c.n.startsWith(o + '-'));

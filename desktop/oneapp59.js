@@ -740,7 +740,7 @@ function oaSrchRun(){if(typeof startSearch!='function')return;window.__oaSrch=qq
    oaAppsReady().then(()=>oaPost({op:'srch'}));}
 /* the shell's single actions (#app=do-pin, do-qs, do-short, do-nc, do-mute): done with q (the address's or __oaDo's), told with fin (oaFin
    closes the page; the hidden page's fin does not); true when handled */
-function oaAct(da,q,fin,bg){if(!/^(pin|qs|short|nc|mute|ws)$/.test(da))return false;oaAct1(da,q,fin,bg);return true}
+function oaAct(da,q,fin,bg){if(!/^(pin|qs|short|nc|mute|ws|net)$/.test(da))return false;oaAct1(da,q,fin,bg);return true}
 function oaAct1(da,q,fin,bg){
   /* (1.6.3 Part 29) the native taskbar's workspace buttons kept for the account, as ws163.js keeps them (#app=do-ws&v={n,closed,pri}) */
   if(da=='ws'){try{if(q.has('v')){const v=JSON.parse(q.get('v')||'{}'),n=Math.max(WS_MIN,Math.min(WS_MAX,+v.n||WS_MIN)),ok=a=>[...new Set((Array.isArray(a)?a:[]).map(Number).filter(i=>i>=1&&i<=n))];
@@ -771,6 +771,10 @@ function oaAct1(da,q,fin,bg){
     else if(op=='dismiss'||op=='why'){const it=p.querySelectorAll('.nitem')[+q.get('i')||0],b=it&&it.querySelector(op=='why'?'.bzwhy':'.nx');if(op=='why')OA.want=1;if(b)b.click()}
     p.remove()}catch(e){console.warn(e)}
    if(op=='why'){setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}if(op=='dnd'||op=='mute')oaQsTold();fin({});return true}
+  /* (1.6.4, track M) the native network menu's Wi-Fi part: its ⚡ Why does the Wi-Fi drop? asks Blitzen as the page's own button does (wifi26.js
+     .wfwhy: bzWhy), in this page made a window, as the centre's ⚡ Why? (#app=do-net&op=why) */
+  if(da=='net'){if(q.get('op')=='why'&&typeof bzWhy=='function'){OA.want=1;try{bzWhy('The Wi-Fi keeps dropping or disconnecting',{wifi:true})}catch(e){console.warn(e)}
+    setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}fin({});return}
   if(da=='mute'){try{const m=S.snd&&S.snd.master;if(m){m.on=!m.on;trayVol()}}catch(e){}setTimeout(()=>fin({}),400);return}}
 /* (1.6.0 Part 12, item 1's second part) the native desktop's menus do what the page's do: #app=do-desk&on=ICON&item=WORDS
    gives the page's own menu for that desktop icon (its name, or a file's name; none: the desktop's) and chooses the item

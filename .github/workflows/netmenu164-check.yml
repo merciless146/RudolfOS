@@ -1,0 +1,62 @@
+name: Network menu on Native (1.6.4, track M)
+# The owner, 2026-12-21: the taskbar's network menu "not fully displayed on Native, compared to Chromium". Native drew none of the menu's
+# Wi-Fi part (the network in use, the networks in range, the radios, the saved networks, Country): netmenu164_t.js opens the menu in its
+# longest states on Chromium mode's page and on Native, at 1366x768 and 1920x1080, scaled 100 % and 125 %, and compares its place, its
+# size, every part of it and its picture (scrolled to the top and to its end), and the menu growing while open; Lite's (WebKit's) menu
+# against Chromium's too (litesame163_t.js, LITE_WIFI=1).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['netmenu164-*']
+    paths: ['desktop/net31.js', 'desktop/wifi26.js', 'desktop/osd31.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-webkit.c', 'iso/qt/native/netmenu164_t.js',
+      'iso/qt/native/same_rd.py', 'iso/qt/native/same_t.sh', 'iso/qt/webkit/litesame163_t.js', '.github/workflows/netmenu164-check.yml']
+  pull_request:
+    paths: ['desktop/net31.js', 'desktop/wifi26.js', 'desktop/osd31.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-webkit.c', 'iso/qt/native/netmenu164_t.js',
+      'iso/qt/native/same_rd.py', 'iso/qt/native/same_t.sh', 'iso/qt/webkit/litesame163_t.js', '.github/workflows/netmenu164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ['1366x768', '1920x1080']
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core faketime >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "netmenu164_t.js: Chromium mode and Native, ${{ matrix.size }}"
+        run: |
+          W=${{ matrix.size }}; mkdir -p out
+          NODE_PATH=$PWD/node_modules SAME_W=${W%x*} SAME_H=${W#*x} SAME_SCRIPT=netmenu164_t.js SAME_PORT=8660 SAME_DSP=:96 sh iso/qt/native/same_t.sh $PWD/out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'netmenu-${{ matrix.size }}', retention-days: 7, path: out}
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core faketime >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "litesame163_t.js: the network menu with its Wi-Fi part, Lite against Chromium"
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules LITE_WIFI=1 LITE_PORT=8662 LITE_DSP=:97 sh iso/qt/webkit/litesame163_t.sh $PWD/out wifi-fly
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: netmenu-lite, retention-days: 7, path: out}

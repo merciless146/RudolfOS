@@ -89,6 +89,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **The network menu on the native desktop shows all of itself, as in Chromium mode (track M).** On Native the taskbar's network
+  menu ended after the adapters: none of its Wi-Fi part was drawn (the network in use with Disconnect, the networks in range with
+  Refresh and Connect, Join a hidden network…, Radios of this network, this computer's Wi-Fi radios, Why does the Wi-Fi drop?, the
+  saved networks with Metered and Forget, Country). It is drawn now as Chromium mode's menu lays it out, at most three quarters of the
+  screen's height and scrolled with the wheel, kept above the taskbar as it grows while open (a scan that finds more networks), and
+  asks rudolfd's Wi-Fi in the background, so a slow scan never holds the desktop up. Connect asks for a new network's password under its
+  row, as the page does; a hidden network and the radios' administrator prompt open Settings › Network. Lite showed it all already
+  (checked). Tests: `iso/qt/native/netmenu164_t.js` (1366x768 and 1920x1080, scaled 100 % and 125 %), `litesame163_t.js` LITE_WIFI=1,
+  `.github/workflows/netmenu164-check.yml`.
 - Developers: `docs/dualboot-hardware-test.md`, the owner's real-hardware test of Rudolf OS beside Windows (install beside,
   switching, Windows untouched, larger, the Windows partition opened, smaller from Recovery, encrypted), for the next beta.
 - Native Settings › Network: the Sharing section is where the page has it, after Metered connection (it was at the end, after VPN).

@@ -475,6 +475,15 @@ class H(http.server.BaseHTTPRequestHandler):
             if m == 'POST': ST['micmuted'] = q == 'muted=1'
             return self.j({'ok': True, 'users': json.loads(rd('mic', b'[]')), 'muted': ST.get('micmuted', False)})
         if w == 'shell' and m == 'GET' and rd('shell'): return self.j(json.loads(rd('shell')))   # (1.6.3 Part 3: DIR/shell, rudolfd's real tabs' status for a case: active, the desktop in the shell)
+        # (1.6.4, track M, netmenu164_t.js: DIR/wifi, a case's Wi-Fi as rudolfd's wifi/* answers it: {"status": RAW, "scan": RAW, "bands": RAW,
+        # "radios": RAW}; the changes answered ok, each body kept in DIR/body-wifi_NAME)
+        if w.startswith('wifi/') and rd('wifi'):
+            WF = json.loads(rd('wifi')); k = w[5:]
+            if k in WF and (m == 'GET' or k == 'scan'): return self.j({'ok': True, 'raw': WF[k]})
+            if m == 'POST':
+                open(os.path.join(D, 'body-' + w.replace('/', '_')), 'wb').write(b)
+                return self.j({'ok': True, 'message': {'wifi/forget': 'Forgotten.', 'wifi/disconnect': 'Disconnected.'}.get(w, 'Done.')})
+            return self.err(404, 'no ' + w)
         if w == 'vpn' and rd('vpn'): return self.j(json.loads(rd('vpn')))   # (1.6.2 Part 33: DIR/vpn, a case's VPNs, as rudolfd's GET vpn)
         if w == 'net/portal' and m == 'GET':   # (1.6.3 Part 24: rudolfd's GET net/portal, from DIR/net's "portal" when a case gives one)
             n = json.loads(rd('net')) if rd('net') else json.loads(rd('tm')).get('net') or {} if rd('tm') else {}   # (1.6.4 Part 16: else settings_rd.json's net, settings_t.js's SET_NOINET)
