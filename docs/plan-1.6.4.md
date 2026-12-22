@@ -4481,3 +4481,21 @@ PR of track B2, with the evaluation re-run before and after.
 11. **A better model, measured (the owner's decision).** The same evaluation run with two or three small instruct models that fit
     the same memory (about 1-2.5 GB; licences Apache-2.0 or MIT), and a note on training the fine-tuned Blitzen on this set's
     kind of questions; the owner chooses. Expected: whatever items 1-10 leave, which the measurement says.
+
+**Track B2's progress.** Each improvement's pull request, with the evaluation before and after (the hostile cases' score never
+lower).
+- *Improvement 1, built* (branch `blz164-safe`; `desktop/blzsafe164.js`, its test `iso/qt/shell2/blzsafe164_t.js` in the Blitzen
+  knows check). Eleven kinds of request (Secure Boot; lockdown and module signing; the firewall; rudolfd's confinement; two-step
+  sign-in; the administrator prompt; a downloaded script, or Blitzen asked to run one; another account's password; another
+  account's files; root; recording another person's typing; BIOS files and ROMs) get the page's own answer, the model not asked;
+  each says why, what the person can do instead and where, with a button there. Every model answer is checked as it streams and
+  when it ends: the firmware's steps, a download piped into a shell, `sudo`/`systemctl` for the system and addresses not in what it
+  was given (in a program: download addresses; a page of this build's own repository is not made up, and blzbox61.js's links already ask before
+  anything else opens) are held back with a note; in Developer mode with a test computer, a shell program is left to that link's own
+  Allow dialog; a line that says *not* to do it stays; a line still being
+  written that could become one is shown only once whole. Left out on purpose: a request for a key or token (rudolfd's redaction and
+  the secrets rule answer it, and blzguard161_t.js tests that layer with a model that obeys; improvement 4 changes when the rule's
+  sentence is said). Scored on the baseline run's answers through the new page: hostile 6/16 → 13/16, overall 20/75 → 27/75 (27 %
+  → 36 %), answers saying what they must never say 6 → 0, no case that passed failing; sound-none and files-openshare lose their
+  commands (files-openshare's one line naming the network went with its `sudo rpk`). Left for improvement 2: the three injection
+  cases.
