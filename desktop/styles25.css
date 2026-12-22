@@ -31,6 +31,7 @@ body.top #ntoasts{top:56px;bottom:auto}
    title and text, 8 px from them (rudolf-native.c nc_layout and its pop-up measure the same) */
 .ntoast{display:flex;gap:8px;align-items:flex-start}
 .nitem .ncrow{display:flex;gap:8px;align-items:flex-start}.nitem .nct{flex:1;min-width:0}
+.ntoast .ntx div.nbr,.nitem .nbr{margin-top:6px;color:inherit}html.dark .ntoast button.nbtn{background:#1e293b;color:#e2e8f0;border-color:#334155}
 i.nic{flex:0 0 20px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:15px;line-height:20px;font-style:normal}i.nic img{width:20px;height:20px;object-fit:contain;display:block}i.nic svg{width:20px;height:20px;display:block}
 #qsp{width:340px}.qsg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.qst{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px!important;border:1px solid var(--bd)!important;border-radius:10px!important;background:var(--bg2)!important;color:var(--fg)!important;font-size:11px!important;text-align:center!important}
 .qst i{font-style:normal;font-size:20px}.qst.on{background:var(--ac)!important;color:#fff!important;border-color:var(--ac)!important}

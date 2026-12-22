@@ -5773,6 +5773,17 @@ static void api_shrink(struct req *r, const char *p, int post)
 	free(o); reply_json(r->fd, &js);
 }
 #include "rudolfd-fde.inc"   /* (1.6.4 Part 4, step 2: full-disk encryption's requests) */
+/* 1.6.4 (docs/plan-1.6.4.md Part 19, item 6): the sound chip did not answer at this start and no reset reached it (usr/lib/rudolf/sound
+   codec-check's marker, holding the start's boot_id): every events answer says so ("sound":"nochip ID"), so a desktop that starts
+   later, the native desktop's service page, or an account signing in second still offers "Restart to bring sound back" once per start
+   (sndchip164.js). Only hex digits and dashes from the file. */
+static void ev_nochip(str *s)
+{
+	char b[64] = ""; FILE *f = fopen(RUN "/sound-nochip", "r"); if (!f) return;
+	if (!fgets(b, sizeof b, f)) b[0] = 0; fclose(f); b[strcspn(b, "\n")] = 0;
+	for (const char *c = b; *c; c++) if (!isxdigit((unsigned char)*c) && *c != '-') return;
+	if (strlen(b) >= 8 && strlen(b) <= 40) sadd(s, ",\"sound\":\"nochip %s\"", b);
+}
 static void api(struct req *r)
 {
 	const char *p = r->path + 5;   /* after /api/ */
@@ -5979,7 +5990,7 @@ static void api(struct req *r)
 	   (or it took the power key's event and drew the dialog in its own window minutes later) and is told to stop asking */
 	if ((!strcmp(p, "events/wait") || !strcmp(p, "events")) && !access(RUN "/wm-native", F_OK) && !qparam(r->query, "shell")) {
 		if (!strcmp(p, "events/wait")) sleep(20);
-		str s = {0}; sadd(&s, "{\"ok\":true,\"events\":\"\",\"native\":true}"); reply_json(r->fd, &s); return;
+		str s = {0}; sadd(&s, "{\"ok\":true,\"events\":\"\",\"native\":true"); ev_nochip(&s); sadd(&s, "}"); reply_json(r->fd, &s); return;
 	}
 	if (!strcmp(p, "events/wait")) {
 		struct stat st;
@@ -5989,7 +6000,7 @@ static void api(struct req *r)
 	if (!strcmp(p, "events")) {
 		char *ev = slurp(RUN "/events", NULL);
 		unlink(RUN "/events");
-		str s = {0}; sadd(&s, "{\"ok\":true,\"events\":"); sjson(&s, ev ? ev : ""); sadd(&s, "}");
+		str s = {0}; sadd(&s, "{\"ok\":true,\"events\":"); sjson(&s, ev ? ev : ""); ev_nochip(&s); sadd(&s, "}");
 		free(ev); reply_json(r->fd, &s); return;
 	}
 	if (!strcmp(p, "log")) { char *l = root_dmesg(0, "tail -200", "dmesg | tail -200");   /* (1.6.1 Part 11) */ str s = {0}; sadd(&s, "{\"ok\":true,\"log\":"); sjson(&s, l); sadd(&s, "}"); free(l); reply_json(r->fd, &s); return; }

@@ -108,9 +108,9 @@ async function natShots(mode, pages) {
 }
 // ---- Search in Settings: the same results for the same words (the page's ssMatch over its pages, with System and About harvested as shown)
 const MIDS = {disp: ['mid2'], bg: ['mid2'], colors: ['mid2'], ptr: ['mid2'], mob: ['mid2', 'mid3'], net: ['mid2', 'mid3', 'mid4', 'mid5'], web: ['mid2', 'mid3'], devs: ['mid2'], apps: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6', 'mid7'], stor: ['mid2', 'mid3', 'mid4', 'mid5'], priv: ['mid2'], sec: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6'], health: ['mid2', 'mid3', 'mid4'], usr: ['mid2']};
-const QUERIES = ['time zone', 'sound', 'date', 'wifi', 'dark', 'idle', 'about', 'desktop page', 'lang', 'xyzzy', 'transition speed', 'animation speed', 'slow animations', 'wallpaper', 'cursor', 'taskbar position'];
+const QUERIES = ['time zone', 'sound', 'date', 'wifi', 'dark', 'idle', 'about', 'desktop page', 'lang', 'xyzzy', 'transition speed', 'animation speed', 'slow animations', 'wallpaper', 'cursor', 'taskbar position', 'line icons'];   /* (line icons: 1.6.4, the kinds of icons, found by their heading) */
 /* (1.6.4 Part 22: Personalize's own search, over its own pages only) */
-const PS_QUERIES = ['dark', 'sound', 'cursor', 'taskbar', 'lock', 'transition speed', 'wifi', 'xyzzy'];
+const PS_QUERIES = ['dark', 'sound', 'cursor', 'taskbar', 'lock', 'transition speed', 'wifi', 'xyzzy', 'line icons'];
 async function pageSearch() {
   const {ctx, p} = await signin('light');
   await p.evaluate(() => { settings('sys') }); for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(150) }
@@ -280,7 +280,7 @@ async function checkUpd() {
     const T = JSON.parse(JSON.stringify(SETD)); T['bring/result'] = {ok: true, found: true, total: 1048576, systems: [{name: 'Windows 11', part: 'nvme0n1p3', state: 'off', people: [{id: 'p1', name: 'Ann', bytes: 1048576, folders: [{k: 'Documents', bytes: 1048576, files: 3}]}]}], locked: []};
     T.disks.disks = T.disks.disks.filter(k => k.name != 'sdb'); T.disks.disks.push({name: 'nvme1n1', model: 'Second disk', bytes: 512e9, removable: false, partitions: [{name: 'nvme1n1p1', fs: 'exfat', label: 'SPARE', mount: '', bytes: 512e9}]});
     /* (1.6.4 Part 20, track DO) and a third disk that is Rudolf OS's own ("system"), Windows beside it: of it only the partition devplug would open ("opens") */
-    T.disks.disks.push({name: 'nvme2n1', model: 'Own disk', bytes: 256e9, removable: false, system: true, partitions: [{name: 'nvme2n1p1', fs: 'vfat', label: 'SYSTEM', mount: '', bytes: 1e8}, {name: 'nvme2n1p3', fs: 'ntfs', label: 'Windows', mount: '', bytes: 128e9, opens: true}, {name: 'nvme2n1p4', fs: 'ntfs', label: 'Recovery', mount: '', bytes: 7e8}, {name: 'nvme2n1p5', fs: 'vfat', label: 'RUDOLFBOOT', mount: '', bytes: 2e8}, {name: 'nvme2n1p7', fs: 'ext4', label: 'RUDOLFDATA', mount: '/persist', bytes: 6e10}]}); T.job = {ok: true, running: false, status: 0, log: 'PROGRESS 3 3 1048576 1048576\nCopied 3 files.\n'};
+    T.disks.disks.push({name: 'nvme2n1', model: 'Own disk', bytes: 256e9, removable: false, system: true, partitions: [{name: 'nvme2n1p1', fs: 'vfat', label: 'SYSTEM', mount: '', bytes: 1e8}, {name: 'nvme2n1p3', fs: 'ntfs', label: 'Windows', mount: '', bytes: 128e9, opens: true}, {name: 'nvme2n1p4', fs: 'ntfs', label: 'Recovery', mount: '', bytes: 7e8}, {name: 'nvme2n1p5', fs: 'vfat', label: 'RUDOLFBOOT', mount: '', bytes: 2e8}, {name: 'nvme2n1p7', fs: 'ext4', label: 'RUDOLFDATA', mount: '/persist', bytes: 6e10}, {name: 'nvme2n1p8', fs: 'ext4', label: 'Mint', mount: '', bytes: 3e10, opens: true}]}); T.job = {ok: true, running: false, status: 0, log: 'PROGRESS 3 3 1048576 1048576\nCopied 3 files.\n'};
     fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(T)); fs.writeFileSync(path.join(D, 'drives'), '1');
     const TD = async o => (await (await fetch(BASE + '/api/test/drives', o ? {method: 'POST', headers: {'X-Rudolf-Token': 'tok160same'}, body: JSON.stringify(o)} : {headers: {'X-Rudolf-Token': 'tok160same'}})).json());
     await TD({reset: true, disks: T.disks.disks, internal: ['nvme1n1p1'], admin: ['Ann', PW]}); mark = c0(); await wait(800);
@@ -291,8 +291,8 @@ async function checkUpd() {
     ok('U15b. ...kept on a drive inside this computer: rudolfd asks for an administrator (403 "prompt"), the native prompt asks, the drive opened with the name and password in the body only, then bring/copy onto it',
       !!asked && mt.length == 2 && mt[0][3] == '' && JSON.parse(mt[1][3]).n == 'Ann' && JSON.parse(mt[1][3]).p == '***' && /POST bring\/copy/.test(c) && !c.includes(PW), [mt, c.slice(-400), nst().split('\n').filter(x => /^act|^note|^rect bs/.test(x)).slice(-8)]);
     const tg = (nst().split('\n').filter(x => /^act bringstep targets/.test(x)).pop() || '').replace(/^act bringstep targets ?/, '').split(' ').filter(Boolean);
-    ok('U15c. ...the drives offered (track DO): of Rudolf OS\'s own disk ("system") only Windows\' partition ("opens"), never its EFI system partition, Windows Recovery, RUDOLFBOOT or RUDOLFDATA; never the disk being installed onto',
-      tg.includes('nvme1n1p1') && tg.includes('nvme2n1p3') && !tg.some(x => /^nvme2n1p[1457]$|^nvme0n1/.test(x)), [tg, nst().split('\n').filter(x => /targets/.test(x)).slice(-3)]);
+    ok('U15c. ...the drives offered (track DO): of Rudolf OS\'s own disk ("system") only Windows\' partition ("opens"), never its EFI system partition, Windows Recovery, RUDOLFBOOT or RUDOLFDATA, nor another Linux system\'s (it opens read only); never the disk being installed onto',
+      tg.includes('nvme1n1p1') && tg.includes('nvme2n1p3') && !tg.some(x => /^nvme2n1p[14578]$|^nvme0n1/.test(x)), [tg, nst().split('\n').filter(x => /targets/.test(x)).slice(-3)]);
     const g2 = rect('bsgo'); if (g2) { xdo(`mousemove ${g2[0] + 10} ${g2[1] + 8} click 1`); await until(() => /ask Erase nvme0n1/.test(nst()), 4000); await wait(300); xdo('key Escape') }
     for (let i = 0; i < 4 && rect('dialog'); i++) { const d = rect('dialog'); xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo('key Escape'); await wait(700) }
     fs.unlinkSync(path.join(D, 'drives')); fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(SETD)) }
@@ -549,7 +549,40 @@ const DG = [{icstyle: 'rudolf', twstyle: 'standard', twacm: 'normal'}, {icstyle:
   {icstyle: 'outline', twstyle: 'candy', twacm: 'normal'}, {icstyle: 'glyph', twstyle: 'retro', twacm: 'negative'}, {icstyle: 'glass', twstyle: 'standard', twacm: 'comp'},
   {icstyle: 'retro', twstyle: 'wire', twacm: 'normal'}, {icstyle: 'sticker', twstyle: 'candy', twacm: 'comp', accent: '#fde047'},
   {dm: 'dark', icstyle: 'rudolf', twstyle: 'retro', twacm: 'normal', icdyn: true}, {dm: 'dark', icstyle: 'flat', twstyle: 'mono', twacm: 'negative', icdyn: true, dyn: 'stag'},
-  {dm: 'dark', icstyle: 'circle', twstyle: 'wire', twacm: 'comp', icdyn: true, bs: 'gradient', b1: '#f5f5dc', b2: '#fde68a'}];
+  {dm: 'dark', icstyle: 'circle', twstyle: 'wire', twacm: 'comp', icdyn: true, bs: 'gradient', b1: '#f5f5dc', b2: '#fde68a'},
+  /* (1.6.4, the owner 2026-12-21: Line icons, a kind of their own: the title bars' preview draws their ⚙️ and 📝; Icon style and its
+     preview are not shown with them) */
+  {icons: 'line', twstyle: 'standard', twacm: 'normal', parts: ['twprev']}, {dm: 'dark', icons: 'line', twstyle: 'candy', twacm: 'comp', icdyn: true, parts: ['twprev']}];
+/* (1.6.4, the owner 2026-12-21: "Line/wireframe icons need to be set as a separate category next to Rudolf and Emoji icons") Personalize ›
+   Text and icons with Line icons and with Emoji: the native page against the page's (pxdiff, under 2 %, as every page), and its rows,
+   in their order, the page's (Search's harvest: Icons, then Icon colours; Icon style and its preview only with Rudolf icons, which
+   the light mode's own comparison of this page shows) */
+async function checkIcKinds() {
+  for (const [nm, icons] of [['icons-line', 'line'], ['icons-emoji', 'emoji']]) {
+    MODES[nm] = Object.assign({}, MODES.light, {icons, icstyle: 'rudolf'});
+    try {
+      const P = await pageShots(nm, ['text']), N = await natShots(nm, ['text']);
+      for (const at of ['top', 'end']) { const key = 'text-' + at;
+        if (!P[key] || !N[key] || !N[key].b) { ok(`${nm} ${key}: drawn by both`, false); continue }
+        const d = px(P[key].f, N[key].f, P[key].b, N[key].b, path.join(OUT, `${nm}-${key}`));
+        ok(`${nm} text (${at}): ${d.pct}% of the window's pixels differ (page ${P[key].b.slice(2).join('x')}, native ${N[key].b.slice(2).join('x')})`, d.pct < LIMIT, {box: d.box, map: d.map}) }
+      const a = P['text-harv'] || [], b = N['text-harv'] || [], ic = a.filter(x => /\|Icons$|^Icons\|/.test(x));
+      ok(`${nm}: Text and icons' rows on the native page are the page's, in its order; Icons then Icon colours, no Icon style`, JSON.stringify(a) == JSON.stringify(b) && !a.some(x => x.startsWith('Icon style|')) && a.indexOf('Icons||1') >= 0 && a.indexOf('Icons||1') < a.indexOf('Icon colours|Icons'), {page: a, native: b, ic});
+    } finally { delete MODES[nm] }
+  }
+  /* (the kind chosen on the native page: Icon style goes and comes back as the page's does, the working copy kept; Apply keeps it) */
+  ST.state(D, MODES.light, MORE); const SET = () => { try { return JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95set:' + ST.ACCT] || '{}') } catch (e) { return {} } };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  try {
+    natStart('text'); await until(() => rect('body') && line('page') == 'text', 20000); await wait(1500); await scrollNat('dic');
+    const a = !!rect('dis') && !!rect('icprev'); await pick('dic', 1, 3); await until(() => !rect('dis'), 4000); await wait(600);
+    const b = !rect('dis') && !rect('icprev') && !!rect('dic') && line('dirty') == '1'; await pick('dic', 0, 3); await until(() => rect('dis'), 4000); await wait(600);
+    const c = !!rect('dis') && !!rect('icprev'); await scrollNat('dic'); await pick('dic', 1, 3); await until(() => !rect('dis'), 4000); await wait(600);
+    click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => SET().icons == 'line', 5000);
+    ok('IK1. Native: Icons › Line icons hides Icon style and its preview at once, Rudolf icons shows them again, and Apply keeps Line icons (icons line, the style left as it was)', a && b && c && SET().icons == 'line' && (SET().icstyle || 'rudolf') == 'rudolf', {a, b, c, set: [SET().icons, SET().icstyle]});
+  } finally { natStop(); await wait(300) }
+}
 /* (1.6.3 Part 18, item 3) the transitions' own preview in the panel: Play draws into its stage on both sides, and the
    stage is empty again when the short sequence (open, minimize, restore, close, the start menu, its close) has run */
 async function checkDispTrpv() {
@@ -638,15 +671,15 @@ async function checkTrspd() {
 async function checkDispPrev() {
   for (let i = 0; i < DG.length; i++) { const set = Object.assign({}, DG[i].dm == 'dark' ? MODES.dark : MODES.light, DG[i]), nm = `G${i + 1}`; if (process.env.SET_DG && !process.env.SET_DG.split(',').includes(String(i + 1))) continue;
     MODES[nm] = set; const {ctx, p} = await signin(nm); const P = {}, PG = {twprev: 'title', icprev: 'text'};   /* (1.6.4 Part 22: Personalize's Title bars and Text and icons) */
-    for (const n of ['twprev', 'icprev']) { await pgOpen(p, PG[n]); for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5);
+    for (const n of DG[i].parts || ['twprev', 'icprev']) { await pgOpen(p, PG[n]); for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5);
       await p.evaluate(n => __W.body.querySelector('.' + n).scrollIntoView({block: 'center'}), n); await p.clock.runFor(300); await wait(400);
       const f = path.join(OUT, `dg-${nm}-${n}.page.png`); await p.screenshot({path: f}); P[n] = {f, b: await p.evaluate(n => { const r = __W.body.querySelector('.' + n).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }, n)} }
     await ctx.close(); delete MODES[nm];
     try {
-      for (const n of ['twprev', 'icprev']) { natStop(); await wait(300); ST.state(D, set, MORE); natStart(PG[n]); await until(() => rect('body') && line('page') == PG[n], 20000); await wait(1500); const bd = rect('body'); for (let k = 0; k < 120; k++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) }
+      for (const n of DG[i].parts || ['twprev', 'icprev']) { natStop(); await wait(300); ST.state(D, set, MORE); natStart(PG[n]); await until(() => rect('body') && line('page') == PG[n], 20000); await wait(1500); const bd = rect('body'); for (let k = 0; k < 120; k++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) }
         xdo('mousemove 5 5'); await wait(600); const f = path.join(OUT, `dg-${nm}-${n}.nat.png`); sh(`import -window root ${f}`);
         const d = px(P[n].f, f, P[n].b, rect(n), path.join(OUT, `dg-${nm}-${n}`));
-        ok(`${nm}. ${n == 'twprev' ? `Title bars' preview, ${set.twstyle} in ${set.twacm}` : `Icon style preview's eight icons, ${set.icstyle}`}${set.icdyn ? ' (matched to the wallpaper' + (set.dyn ? ', ' + set.dyn : '') + ')' : ''}${set.dm == 'dark' ? ', dark' : ''}: ${d.pct}% of its pixels differ from the page's`, d.pct < LIMIT, {page: P[n].b, native: rect(n), box: d.box}) }
+        ok(`${nm}. ${n == 'twprev' ? `Title bars' preview, ${set.twstyle} in ${set.twacm}${set.icons == 'line' ? ', Line icons' : ''}` : `Icon style preview's eight icons, ${set.icstyle}`}${set.icdyn ? ' (matched to the wallpaper' + (set.dyn ? ', ' + set.dyn : '') + ')' : ''}${set.dm == 'dark' ? ', dark' : ''}: ${d.pct}% of its pixels differ from the page's`, d.pct < LIMIT, {page: P[n].b, native: rect(n), box: d.box}) }
     } finally { natStop(); await wait(300) }
   }
 }
@@ -1371,6 +1404,7 @@ if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {sta
   if (only('checklist') || only('vam-checklist')) await checkVolAccMm();
   if (only('checklist') || only('disp-checklist')) await checkDisp();
   if (only('checklist') || only('dispgaps-checklist') || only('dispprev-checklist')) await checkDispPrev();
+  if (only('checklist') || only('ickinds-checklist')) await checkIcKinds();
   if (only('checklist') || only('disp-checklist') || only('dispprev-checklist') || only('trpv-checklist')) await checkDispTrpv();
   if (only('checklist') || only('disp-checklist') || only('trspd-checklist')) await checkTrspd();
   if (only('checklist') || only('dispgaps-checklist') || only('lockprev-checklist')) await checkLockPrev();

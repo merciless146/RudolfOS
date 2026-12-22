@@ -449,7 +449,15 @@ codec-check)
 		if ls -d $PCI/$a/sound/card* >/dev/null 2>&1; then echo "sound: the chip at $a did not answer at start-up; reset, it works now"
 			rudolfd --health hardware "the sound chip did not answer at start-up; it was reset and works now" >/dev/null 2>&1
 		else echo "sound: the chip at $a still does not answer"
-			rudolfd --health hardware "the sound chip did not answer at start-up: shut the computer down fully (not Restart), wait 10 seconds and turn it on" >/dev/null 2>&1; fi
+			rudolfd --health hardware "the sound chip did not answer at start-up: restart the computer; if there is still no sound, shut it down fully, wait 10 seconds and turn it on" >/dev/null 2>&1
+			# 1.6.4 (docs/plan-1.6.4.md Part 19, item 6; the owner, 2026-12-22: "one-click button"): the desktop is told, and offers
+			# "Restart to bring sound back" (sndchip164.js). On the ThinkPad T14 Gen 1 AMD no software reset reaches the chip after a
+			# start from fully off, and a restart brings it back. Not for a graphics card's HDMI or DisplayPort sound (function 1 beside
+			# a display controller at function 0: never a speaker chip). The marker holds this start's boot_id: rudolfd's events answer
+			# carries it, so a desktop that starts later, or a second account signing in, still hears it once per start.
+			case $a in *.1) case "$(cat $PCI/${a%.1}.0/class 2>/dev/null)" in 0x03*) echo "sound: $a is a graphics card's HDMI or DisplayPort sound: nothing to restart for"; continue;; esac;; esac
+			R=${RUDOLF_TEST_RUN:-/run/rudolf}; B=$(tr -dc '0-9a-f-' < ${RUDOLF_TEST_BOOTID:-/proc/sys/kernel/random/boot_id} 2>/dev/null | cut -c1-40)
+			if [ -n "$B" ] && [ ! -s $R/sound-nochip ]; then echo "$B" > $R/sound-nochip; chmod 644 $R/sound-nochip; echo "sound nochip $B" >> $R/events; fi; fi
 	done;;
 *) echo "usage: sound start|restart|default N|status|hotplug|codec-check|check [start|resume]"; exit 2;;
 esac

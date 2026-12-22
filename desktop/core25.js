@@ -58,13 +58,14 @@ window.__rudolfLsHeld=async j=>{if(LSHELD)return;LSHELD=true;
 /* events from rudolfd: the power button, drives, (1.4.4) the volume and brightness keys, the charger, Wi-Fi. events/wait
    answers as soon as there is something (up to 25 s); without it (an older rudolfd), every 2.5 s as before
    (1.6.0) On the native desktop the shell hears them and gives a page what is the page's (oneapp59.js __oaEv): a page asking
-   is told so (native) and stops. */
+   is told so (native) and stops.
+   (1.6.4 Part 19, item 6) every answer may also say the sound chip did not answer at this start ("sound": sndchip164.js). */
 const EVH=[];function evOn(f){EVH.push(f)}
 function evDispatch(t){t=t||'';if(/^power \d/m.test(t))A.off&&A.off();if(typeof devEvents=='function')devEvents(t);for(const f of EVH){try{f(t)}catch(x){console.warn(x)}}}
 if(RD){const hb=()=>rdPost('heartbeat').catch(()=>{});hb();setInterval(hb,8000);
  (async()=>{let wait=true;const nap=ms=>new Promise(r=>setTimeout(r,ms));
   if(RD.engine=='native'&&/(^|[#&])app=/.test(String(location.hash||'')))return;   /* (an app's window on the native desktop: the shell hears them) */
-  for(;;){try{const t0=Date.now(),e=await rd(wait?'events/wait':'events');if(e.native)break;evDispatch(e.events);if(!wait||!e.events&&Date.now()-t0<500)await nap(wait?1000:2500)}catch(x){if(wait&&/unknown API|404/i.test(x.message||''))wait=false;await nap(2500)}}})()}
+  for(;;){try{const t0=Date.now(),e=await rd(wait?'events/wait':'events');if(e.sound&&typeof sndChipSeen=='function')sndChipSeen(e.sound);if(e.native)break;evDispatch(e.events);if(!wait||!e.events&&Date.now()-t0<500)await nap(wait?1000:2500)}catch(x){if(wait&&/unknown API|404/i.test(x.message||''))wait=false;await nap(2500)}}})()}
 /* ---------- notifications used by every V25 module (the shell adds a centre on top) ---------- */
 function notify(title,body,opt){opt=opt||{};try{if(window.__notifCentre)return __notifCentre.add(title,body,opt)}catch(e){}
  const d=document.createElement('div');d.className='rtoast';d.textContent=title+(body?' — '+body:'');document.body.appendChild(d);setTimeout(()=>d.remove(),4000)}
@@ -207,7 +208,8 @@ async function userLogin(a,pw,keys){await FSREADY;   /* (1.5.9, plan Part 12: ke
   else if(a.fk){try{FKRAW=await acDec(PKEY,a.fk);KEY=await acFkKey(FKRAW)}catch(e){FKRAW=null}}}
  USER=a;
  /* settings */
- const us=ld('bd95set:'+uid(),null);if(us){if(us.trspd===undefined)S.trspd='fast';for(const k in us)S[k]=us[k];SC=cln(S)}else persistS();   /* (trspd, 1.6.4: an account that never chose a transition speed has Fast, not the last account's; litepoint60.js) */
+ const us=ld('bd95set:'+uid(),null);if(us){if(us.trspd===undefined)S.trspd='fast';for(const k in us)S[k]=us[k];const icm=typeof icKindMig=='function'&&icKindMig(S);SC=cln(S);if(icm)persistS()}else persistS();   /* (trspd, 1.6.4: an account that never chose a transition speed has Fast, not the last account's; litepoint60.js. icKindMig, 1.6.4:
+    the Line (wireframe) style chosen before is Line icons, kept at once: a11y25.js) */
  try{applySet()}catch(e){}try{a11yApply()}catch(e){}
  /* trash */
  let t=a.r=='guest'?[]:await kvGet('trash:'+uid());if(!Array.isArray(t)){t=a.r=='admin'&&!ld('bd95trash:migrated',0)?TR:[];try{localStorage.setItem('bd95trash:migrated','1');localStorage.removeItem('bd95trash')}catch(e){}}
