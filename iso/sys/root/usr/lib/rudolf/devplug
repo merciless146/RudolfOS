@@ -150,11 +150,15 @@ is_live() { [ ! -e $RUN/persistent ]; }
 # internal: an internal partition, opened after the administrator prompt for that account alone (umask 0077: its files that
 # account's only); a USB drive or card, the account's and readable by the others (umask 0022, as a Linux user's own files).
 # MOUNT_WHY: said when a drive asked for read and write could only be opened read only
+# frozen (in ro's place; the owner, 2026-12-22: "Another linux system's partition should open read-only"): another Linux system's ext4
+# partition on Rudolf OS's own disk: read only, and its journal not played back either (noload: ext4 mounted "ro" alone still
+# writes it, which would damage a system that is asleep on the disk), never tried for writing
 mount_part() {
 	local p=$1 mp=$MEDIA/$1 fs t ro=$2 own=${3:-$(drive_owner)} um=0022
 	[ "$4" = internal ] && um=0077
 	case "$own" in ""|*[!0-9]*) return 1;; esac
 	MOUNT_WHY=
+	local frozen=; [ "$ro" = frozen ] && { frozen=1; ro=ro; }
 	grep -q "^/dev/$p " $MOUNTS && return 0
 	fs=$(blkid /dev/$p 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
 	[ -n "$fs" ] || return 1
@@ -172,7 +176,9 @@ mount_part() {
 	#  Linux owners of its own -- FAT, exFAT, NTFS -- is mounted for that account's user and group (and mounted again for the
 	#  next account: devplug owner); ext4 and the others keep their own owners)
 	local o=; case $fs in vfat|msdos|exfat|ntfs|ntfs3) o=,uid=$own,gid=$own,umask=$um;; esac
+	if [ -n "$frozen" ]; then [ "$fs" = ext4 ] || { rmdir $mp 2>/dev/null; return 1; }; o=,noload; fi
 	if [ "$ro" = ro ]; then mount $t -o ro,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }
+		[ -n "$frozen" ] && MOUNT_WHY="this partition belongs to another Linux system on this computer: its files can be opened and copied from here, and nothing in it is changed"
 	else mount $t -o rw,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || { mount $t -o ro,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null &&
 		case $fs in ntfs|ntfs3) MOUNT_WHY="Windows did not shut down fully: turn off Fast Startup in Windows to save here";;
 		*) MOUNT_WHY="the drive could only be opened read only";; esac; } || { rmdir $mp; return 1; }; fi
@@ -642,7 +648,10 @@ mount-internal)
 	is_disc $p && { echo "a disc drive opens as it is" >&2; exit 2; }
 	plug_lock $p
 	# (1.6.4 Part 20, track DO: on Rudolf OS's own disk, only what own_part_ok allows: Windows' beside it; always internal)
-	if system_disk $(disk_of $p); then own_part_ok $p || { echo "this is Rudolf OS's own disk" >&2; exit 1; }; fi
+	# (the owner, 2026-12-22: another Linux system's there, ext4, is read only: frozen, mount_part)
+	lin=
+	if system_disk $(disk_of $p); then own_part_ok $p || { echo "this is Rudolf OS's own disk" >&2; exit 1; }
+		blkid /dev/$p 2>/dev/null | grep -q ' TYPE="ext4"' && lin=frozen; fi
 	k=$(rudolf_part $p); [ "$k" = boot ] && { echo "the start-up files of another Rudolf OS are not opened" >&2; exit 1; }
 	in=internal; removable $(disk_of $p) && in=
 	if grep -q "^/dev/$p " $MOUNTS; then
@@ -650,7 +659,7 @@ mount-internal)
 		[ -f $RUN/drives/$p ] && grep -q "\"owner\":$u," $RUN/drives/$p && { [ -z "$in" ] || grep -q "\"sess\":\"$(session_mark)\"" $RUN/drives/$p; } && exit 0
 		echo "the drive is open for someone else: close it there first" >&2; exit 1
 	fi
-	if [ "$k" = data ]; then mount_part $p ro $u $in || { echo "could not mount $p" >&2; exit 1; }; else mount_part $p "" $u $in || { echo "could not mount $p" >&2; exit 1; }; fi
+	if [ "$k" = data ]; then mount_part $p ro $u $in || { echo "could not mount $p" >&2; exit 1; }; else mount_part $p "$lin" $u $in || { echo "could not mount $p" >&2; exit 1; }; fi
 	j=$(drive_json $p $in $u); [ "$k" = data ] && j=$(echo "$j" | sed 's/"label":"[^"]*"/"label":"Rudolf OS data (another Rudolf OS, read-only)"/'); echo "$j" > $RUN/drives/$p; exit 0;;
 owner)
 	# (1.6.4 Part 20: rudolfd, through the drives helper, at a sign-in, a sign-out, Guest's start and its own start) each FAT,

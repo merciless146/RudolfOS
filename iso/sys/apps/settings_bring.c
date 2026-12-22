@@ -204,7 +204,7 @@ static RuiJ *targets(const char *disk)
 		int own = rui_jbool(dk, "system");
 		if (!own) { for (int k = 0; k < rui_jlen(pa); k++) { const char *mt = rui_jstr(rui_jat(pa, k), "mount"); if (mt && *mt && !g_str_has_prefix(mt, "/media/")) skip = 1; } if (skip) continue; }
 		for (int k = 0; k < rui_jlen(pa); k++) { RuiJ *pt = rui_jat(pa, k); const char *fs = set_jstr(pt, "fs", ""), *lb = set_jstr(pt, "label", ""), *nm = set_jstr(pt, "name", "");
-			if (own && !rui_jbool(pt, "opens")) continue;
+			if (own && (!rui_jbool(pt, "opens") || !strcmp(fs, "ext4"))) continue;   /* (another Linux system's, ext4, opens read only there: no copy onto it) */
 			if (!*fs || g_regex_match_simple("^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$", fs, 0, 0) || !strcmp(lb, "RUDOLFDATA") || !strcmp(lb, "RUDOLF EFI") || g_str_has_prefix(lb, "RUDOLF_BOOT") || g_str_has_prefix(nm, disk)) continue;
 			char *bb = dcb(rui_jnum(pt, "bytes", 0)), *l = g_strdup_printf("%s (%s%s%s)", *lb ? lb : nm, bb, rui_jstr(dk, "model") ? ", " : "", set_jstr(dk, "model", "")), *el = jesc(l), *en = jesc(nm), *ef = jesc(fs), *em = jesc(set_jstr(pt, "mount", ""));
 			/* (the choice as the page's bring62.js words it: 🔌 or 💽, and 🛡️ for a drive inside this computer still closed: 1.6.4 Part 20, track DP) */

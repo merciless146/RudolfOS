@@ -2872,6 +2872,11 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
     6. Its file system NTFS, exFAT, FAT or ext4 (those devplug opens for internal drives), and nothing blkid says of it naming
        Rudolf OS (RUDOLFDATA, RUDOLF_BOOT, RUDOLF EFI, RUDOLFBOOT, RUDOLFMEDIA's image): a label only ever refuses, never opens.
     7. The partition's own folder, /media/NAME, is never a link.
+    8. **Another Linux system's partition (ext4) opens read only** (the owner, 2026-12-22: "Another linux system's partition should
+       open read-only"): mounted `ro,noload`, never tried for writing. `ro` alone still plays ext4's journal back, which writes to
+       the partition and would damage a system asleep on it. The banner says why; Copy to another drive and Bring your files (the
+       page's and native Settings') do not offer it as a target. On another disk inside the computer ext4 opens as before.
+       **Built** (branch `dp164-linuxro`; owndisk164_t.sh 19a to 19c, drvopen164 24b and 25, settings_t.js U15c).
     Checked again at each mount (devplug `mount-internal`, under its lock); what the list says opens nothing. rudolfd's GET disks
     says `"system":true` on Rudolf OS's own disk and `"opens":true` on each partition of it devplug would open (the drives helper's
     `own-parts`); POST mount of any other partition of that disk is refused (403, devplug's words) before an administrator is
