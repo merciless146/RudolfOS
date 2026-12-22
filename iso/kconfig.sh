@@ -212,6 +212,14 @@ m BT_HCIUART
 # their light bar: without it the driver was left out without a word, and they ran as plain HID devices.
 GAMES="NTSYNC HID_STEAM LEDS_CLASS LEDS_CLASS_MULTICOLOR HID_PLAYSTATION PLAYSTATION_FF"
 y $GAMES
+# 1.6.4 (docs/plan-1.6.4.md Part 28, item 1b): Chromium's Gamepad API on Linux reads a controller through its joystick node
+# (/dev/input/jsN, joydev; the event node only for rumble): without it Chromium mode saw no controller at all, while WebKitGTK
+# (libmanette, the event node) did; pads164_engines.py measures it on GitHub's runner (joydev unloaded, then loaded). And rumble
+# and the player lights the drivers offer: the Xbox-style pad's rumble and its ring light (xpad), the Switch-style pads' rumble
+# (hid-nintendo; its player lights come with HID_NINTENDO), and hid-sony's (older PlayStation-style pads and their clones).
+# joyperm gives jsN as it gives the event node (a controller's only, to the signed-in account's group).
+PADS="INPUT_JOYDEV JOYSTICK_XPAD_FF JOYSTICK_XPAD_LEDS NINTENDO_FF SONY_FF"
+y $PADS
 # 1.5.4: Thunderbolt and USB4 (docks, displays and devices that use PCIe over the cable; approving them:
 # /usr/lib/rudolf/thunderbolt), USB-C ports (UCSI: power roles and modes), DisplayPort and Thunderbolt over USB-C
 # (with Intel's PMC mux; the USB role switch built in, or UCSI could only be a module), PCIe hot-plugging, the IOMMU
@@ -263,7 +271,7 @@ for o in SWAP ZSMALLOC ZRAM ZRAM_BACKEND_ZSTD ZRAM_DEF_COMP_ZSTD PSI LRU_GEN LRU
 for o in $SOFM $AMPS $SPIM; do grep -q "^CONFIG_$o=m$" .config || { echo "kconfig.sh: the sound driver $o is not a module after olddefconfig"; exit 1; }; done
 for o in $SOFOLD; do grep -qE "^CONFIG_$o=(y|m)$" .config && { echo "kconfig.sh: $o is on: its SOF firmware is not shipped, so it must stay on HDA"; exit 1; }; done
 for o in $SOFY $SPIY; do grep -q "^CONFIG_$o=y$" .config || { echo "kconfig.sh: the sound option $o is not on after olddefconfig"; exit 1; }; done
-for o in $GAMES INPUT_UINPUT HIDRAW INPUT_JOYSTICK JOYSTICK_XPAD HID_SONY HID_PLAYSTATION HID_NINTENDO; do grep -q "^CONFIG_$o=y$" .config || { echo "kconfig.sh: the games option $o is not on after olddefconfig"; exit 1; }; done
+for o in $GAMES $PADS INPUT_UINPUT HIDRAW INPUT_JOYSTICK JOYSTICK_XPAD HID_SONY HID_PLAYSTATION HID_NINTENDO; do grep -q "^CONFIG_$o=y$" .config || { echo "kconfig.sh: the games option $o is not on after olddefconfig"; exit 1; }; done
 for o in $TBY; do grep -q "^CONFIG_$o=y$" .config || { echo "kconfig.sh: the Thunderbolt or USB-C option $o is not on after olddefconfig"; exit 1; }; done
 for o in $TBM; do grep -q "^CONFIG_$o=m$" .config || { echo "kconfig.sh: the driver $o is not a module after olddefconfig"; exit 1; }; done
 for o in $CAMM; do grep -q "^CONFIG_$o=m$" .config || { echo "kconfig.sh: the camera driver $o is not a module after olddefconfig"; exit 1; }; done

@@ -153,6 +153,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   game controller (by its own buttons, or a PlayStation-style, Switch-style or Steam-style pad's maker's numbers, whose
   drivers make the raw device first) or a FIDO security key: a keyboard's, a mouse's or a wireless receiver's can no longer
   be read by an account. A device that both types and has gamepad buttons is no longer treated as a controller.
+- **Game controllers in Chromium mode, and the same controller list on every desktop (Part 28, items 1b and 1c).** The
+  kernel now makes a controller's joystick device, which Chromium mode reads controllers through, and drives the rumble and
+  lights of Xbox-style, Switch-style and older PlayStation-style pads. Every page (Emu first) now sees each controller with
+  the same name and kind (Xbox-style, PlayStation-style, Switch-style or another controller) and a player number in Chromium
+  mode, Native and Lite; a controller that goes leaves its number free for its return. A controller the browser engine does
+  not know is now read in the standard layout too, so it plays in Emu. A release can no longer be built without the libraries
+  the native and Lite desktops read controllers with.
 - Developers: Blitzen's evaluation (track B2): `iso/qt/blitzen/eval164/`, 59 problems people meet on Rudolf OS and 16 hostile
   requests, asked of the real model engine with Rudolf OS's own model, its context packs, its look-up and its Wi-Fi diagnosis, and
   scored (the Blitzen evaluation check); the results and the improvements they call for are in `docs/plan-1.6.4.md`.

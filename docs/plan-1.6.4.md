@@ -3791,6 +3791,14 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      check in `ci_release.sh` that fails without them), and udev's hwdb and `input_id` there (Rudolf OS has udev since 1.6.0).
      `INPUT_JOYDEV` turned on if Chromium needs `js*` (measured in QEMU), and `JOYSTICK_XPAD_FF`, `JOYSTICK_XPAD_LEDS`,
      `NINTENDO_FF`, `SONY_FF` on and added to `kconfig.sh`'s checked list (rumble and player lights).
+     **Status (2026-12-22): built** with c (branch `pad164-pages`, track C2). `kconfig.sh` turns on and checks `INPUT_JOYDEV`
+     (Chromium's Linux gamepad reader finds a pad by its joystick node and reads it there; `pads164_engines.py`'s measurement with
+     joydev unloaded on GitHub's runner is in the PR), `JOYSTICK_XPAD_FF`, `JOYSTICK_XPAD_LEDS`, `NINTENDO_FF` and `SONY_FF`;
+     `joyperm` already gives a pad's `jsN` as its event node (`joyperm_t.sh` now checks it, and that a typing pad's stays
+     root's). `ci_release.sh` stops a release whose base layer lacks libmanette, libevdev or libgudev, or whose WebKitGTK does
+     not link libmanette. Tests: `pads164_engines.py` (Chromium mode's engine and Lite, the real page) and
+     `iso/qt/native/pads164_t.js` (Native, the real rudolf-native in File Explorer's window), made-up uhid pads
+     (`uhidpad164.py`) plugged in before and during the page, one pulled out and plugged back; `pads-check.yml`.
    - **c. One mapping for the page.** `desktop/pad164.js`: one list of the connected pads for every page (`padList()`), each with
      its kind (Xbox-style, PlayStation-style, Switch-style, other, from the vendor and product in its id or name), its player
      number, and the standard layout (`mapping: "standard"`); where an engine gives no standard mapping (Chromium for an unknown
@@ -3798,6 +3806,14 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      buttons as the face buttons, axes 0/1 as the left stick, the hat as the d-pad), which the person can fix in item 2's remap.
      Engines that name pads differently (Chromium appends "(STANDARD GAMEPAD Vendor: …)", WebKit gives the bare name) give the
      same kind and name.
+     **Status (2026-12-22): built** (branch `pad164-pages`). `desktop/pad164.js`: `padList()` (name, maker's number, kind,
+     label in words, player, whether the engine maps it) and `padRead(pad)` (the standard 17 buttons and 4 axes always:
+     `PAD_OWN`, empty until a real pad needs an entry, else the guess); players numbered as first seen, a gap kept when one
+     goes, a new pad not given a number kept for one that went (unless past four), the one that went getting its number back.
+     Emu reads its pads through them (each frame, the Controls window's "press a button", the on-screen pad), so a pad no
+     engine maps now plays in Emu. Test: `iso/qt/shell2/pad164_t.js`. **After the review of #1442:** six or seven axes whose last two rest at
+     -1 are two triggers, not a d-pad held up and left. **For item 4:** a number stays kept for a pad that went, so one person who
+     swaps their only pad for another is player 2; decide there whether a lone pad is always player 1.
    - **d. Connecting.** USB and Bluetooth (pairing in Settings › Bluetooth: a pad in pairing mode shown as "Game controller",
      paired and trusted so it comes back on its own; Xbox-style pads over Bluetooth LE through BlueZ's HID-over-GATT, already in
      `UHID`). On connect a notification "Controller connected": its name, kind, player number, and battery where the driver
