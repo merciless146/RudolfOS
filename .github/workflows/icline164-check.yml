@@ -13,12 +13,14 @@ on:
     paths: ['desktop/a11y25.js', 'desktop/core25.js', 'desktop/setsearch59.js', 'desktop/icline64.js', 'desktop/build19.py', 'desktop/settings25.js', 'desktop/styles25.css',
       'desktop/oneapp59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'iso/systools/mkicline.py',
       'libs/tabler-icons/LICENSE', 'iso/qt/shell2/icline164_t.js', 'iso/qt/shell2/ickinds164_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_rd.py',
-      'iso/sys/rudolf-native.c', 'libs/twemoji/**', '.github/workflows/icline164-check.yml']
+      'iso/sys/rudolf-native.c', 'iso/sys/rudolf-webkit.c', 'iso/sys/fcrgba.h', 'iso/qt/native/textaa164.c', 'iso/qt/native/textaa164_t.sh',
+      'libs/twemoji/**', '.github/workflows/icline164-check.yml']
   pull_request:
     paths: ['desktop/a11y25.js', 'desktop/core25.js', 'desktop/setsearch59.js', 'desktop/icline64.js', 'desktop/build19.py', 'desktop/settings25.js', 'desktop/styles25.css',
       'desktop/oneapp59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'iso/systools/mkicline.py',
       'libs/tabler-icons/LICENSE', 'iso/qt/shell2/icline164_t.js', 'iso/qt/shell2/ickinds164_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_rd.py',
-      'iso/sys/rudolf-native.c', 'libs/twemoji/**', '.github/workflows/icline164-check.yml']
+      'iso/sys/rudolf-native.c', 'iso/sys/rudolf-webkit.c', 'iso/sys/fcrgba.h', 'iso/qt/native/textaa164.c', 'iso/qt/native/textaa164_t.sh',
+      'libs/twemoji/**', '.github/workflows/icline164-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -54,6 +56,8 @@ jobs:
         run: |
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
           gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+      - name: "textaa164_t.sh: Native's and Lite's text smoothed as fontconfig asks, subpixel or grey (1.6.4 Part 27)"
+        run: NODE_PATH=$PWD/node_modules sh iso/qt/native/textaa164_t.sh $PWD/out/textaa
       - name: "same_t.js icons-line: Native's desktop icons against Chromium's"
         run: |
           mkdir -p out

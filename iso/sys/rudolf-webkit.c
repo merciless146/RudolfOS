@@ -32,6 +32,7 @@
 #include <unistd.h>
 #include <sys/random.h>
 #include "rudolf-fp.h"
+#include "fcrgba.h"     /* (1.6.4 Part 27: the text's smoothing as fontconfig asks, subpixel or grey, as Chromium's) */
 
 static const char *url = "http://127.0.0.1:8080/";
 static GtkWidget *win, *overlay, *desk;
@@ -1279,10 +1280,11 @@ int main(int argc, char **argv)
 	}
 	g_set_prgname("RudolfDesktop"); gdk_set_program_class("RudolfDesktop");
 	gtk_init(&argc, &argv);
-	/* (1.6.3, litesame163_t.sh: Lite drawn as Chromium, as rudolf-native's windows are) the page's text as Chromium draws it: grey
-	   anti-aliasing, slight hinting; without XSETTINGS GTK gives WebKit full hinting, its letters wider than Chromium's. And the
+	/* (1.6.3, litesame163_t.sh: Lite drawn as Chromium, as rudolf-native's windows are) the page's text as Chromium draws it:
+	   slight hinting; without XSETTINGS GTK gives WebKit full hinting, its letters wider than Chromium's; (1.6.4 Part 27) smoothed
+	   as fontconfig asks, subpixel or grey, as Chromium's (fcrgba.h). And the
 	   dates and times in Chromium's locale when the system has none (en-US: a time field "07:00 AM", not the C locale's "07:00") */
-	if (!getenv("RUDOLF_WEBKIT_GTKHINT")) g_object_set(gtk_settings_get_default(), "gtk-xft-antialias", 1, "gtk-xft-hinting", 1, "gtk-xft-hintstyle", "hintslight", "gtk-xft-rgba", "none", NULL);
+	if (!getenv("RUDOLF_WEBKIT_GTKHINT")) g_object_set(gtk_settings_get_default(), "gtk-xft-antialias", 1, "gtk-xft-hinting", 1, "gtk-xft-hintstyle", "hintslight", "gtk-xft-rgba", fc_rgba(), NULL);
 	{ const char *l = getenv("LC_ALL"); if (!l || !*l) l = getenv("LC_TIME"); if (!l || !*l) l = getenv("LANG");
 	  if (!l || !*l || !strcmp(l, "C") || !strncmp(l, "C.", 2) || !strcmp(l, "POSIX")) { g_unsetenv("LC_ALL"); g_unsetenv("LC_TIME"); g_setenv("LANG", "en_US.UTF-8", TRUE); } }
 	TABS = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, tab_free);

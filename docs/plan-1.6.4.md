@@ -3680,6 +3680,32 @@ AGENTS.md: Native must look exactly as Chromium does; Chromium is the baseline a
 - **Who:** Claude (Native's drawing; a scheduled task).
 - **Owner's checklist:** on Native (Vivobook, Dell), text in File Explorer and Settings looks as sharp as in Chromium mode, with
   the same faint colour at the letters' edges when looked at closely.
+- **Item 1's finding (2026-12-22, track N, read on the release's WebKitGTK 2.52.6 from Ubuntu 24.04, `libwebkit2gtk-4.1`).**
+  - **WebKitGTK does not read fontconfig's `rgba`.** Its text's smoothing (Skia) follows GTK's `gtk-xft-rgba` alone, which the UI
+    process hands to its web processes with the other xft settings: with `rgb` the text has coloured edges, with `none` (or no
+    XSETTINGS at all) it is grey, whatever fontconfig says. Measured: a WebKitGTK view on an opaque page, fontconfig asking for
+    rgb, grey with GTK's default and coloured with `gtk-xft-rgba=rgb`.
+  - **Native and Lite set `none` themselves.** `rudolf-native.c` (1.6.0 Part 12, item 8) and `rudolf-webkit.c` (1.6.3) set GTK's
+    xft settings at start-up to grey smoothing and slight hinting, so a `settings.ini` saying rgb (this part's first try) was
+    overwritten: that, not WebKitGTK, is why "telling GTK the same changed nothing".
+  - **WebKit draws subpixel text only in an opaque layer.** Text in a composited layer that is not opaque (`will-change`,
+    a 3D transform, `position: fixed` without a background of its own, opacity under 1) is grey even with rgb, as Chromium's
+    rule for LCD text is (an opaque layer, no transform). Native's desktop page puts its desktop icons and most of its windows'
+    text in such layers: with the setting fixed, Native's whole screen in `same_t.js icons-line` (fontconfig asking for rgb) came
+    out the same, pixel for pixel, as before. So item 2 alone does not make the failing comparisons pass.
+  - **On Rudolf OS itself** (`/etc/fonts/conf.d/12-unhinted-grayscale.conf`: `rgba none`, `lcdfilter lcdnone`; read on the
+    ThinkPad, 2026-12-22) fontconfig asks for grey: Chromium and Native both draw grey there, and the failing comparisons'
+    2-4.5 % come from the runner's Ubuntu fontconfig (`10-sub-pixel-rgb.conf`), which Rudolf OS's image does not keep.
+- **Status (2026-12-22, track N, PR nat164-textaa):** item 1 written above. Item 2 built: `iso/sys/fcrgba.h` asks fontconfig (its
+  pattern and font rules, `FcFontMatch` for sans-serif, as Chromium's query) and `rudolf-native.c` and `rudolf-webkit.c` give GTK
+  that answer instead of `none` (grey on Rudolf OS, as before; subpixel where fontconfig says rgb, in WebKit's opaque layers).
+  The shell's own Pango text (`css_layout`) stays grey. Item 3: `iso/qt/native/textaa164_t.sh` (in the Line icon style check):
+  subpixel under a fontconfig asking for rgb, grey under one asking for none, on an opaque page; the non-opaque layer's grey and
+  Chromium's own smoothing printed for the record. **Waiting on the owner's choice** for the comparisons still red on the runner
+  (`icons-line`, transfers native-side and native-cloud): (a) run them under Rudolf OS's own fontconfig (grey for both engines,
+  as `webkit-check.yml` and `netmenu164-check.yml` already do; the comparisons take Chromium's pictures live, no stored reference
+  is re-taken, no limit changed), or (b) keep subpixel on the runner and change how Native's page puts its text in layers (a
+  larger piece of work; the page is shared with Chromium, which must not change).
 
 ### Part 28. Game controllers: recognized everywhere, set up in Settings, and up to four players in Emu (the owner, 2026-12-21)
 The owner, 2026-12-21 (22:13 CST): "start a scheduled task to add gamepad/controller recognition and support for Rudolf. Make the
