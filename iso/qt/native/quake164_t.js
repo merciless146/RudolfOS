@@ -52,13 +52,16 @@ async function native() {
   ok('Native: a click on the game\'s screen captures the mouse, and says so', l1 && l1.lock && /mouse captured/.test(l1.say), {l1, b, c});
   xdo('key Escape'); const l2 = await lock();
   ok('Native: Esc lets it go, and the status says so (it said "captured" for ever)', l2 && !l2.lock && /click the screen to capture the mouse/.test(l2.say), l2);
+  ok('Native: ...and that Esc is not the game\'s too: its menu stays closed, as in Chromium (it opened, so the keys then moved the menu, not the player)', l2 && l2.menu === false, l2);
   if (at) xdo('mousemove ' + at.join(' ') + ' click 1'); const l3 = await lock();
   ok('Native: ...and the next click captures it again (it could not)', l3 && l3.lock && /mouse captured/.test(l3.say), l3);
   const p1 = await evp('__q164pix()'); xdo('keydown Left'); await wait(800); xdo('keyup Left'); await wait(400); const p2 = await evp('__q164pix()');
   ok('Native: the keyboard turns the player (the picture changes)', p1 && p2 && p1.h != p2.h, [p1, p2]);
+  xdo('key Escape'); await wait(900); xdo('key Escape'); const l4 = await lock();
+  ok('Native: with the mouse free, Esc is the game\'s: its menu opens', l4 && !l4.lock && l4.menu === true, l4); xdo('key Escape'); await wait(600);
   /* the window maximized (a double-click on its title bar), then full screen (a click on ⛶) and out by Esc: the game as large as
      the window or the screen allows, 4:3 (it stayed 640x480 in the middle) */
-  xdo('key Escape'); await wait(1200); const f0 = await evp('__q164fit()'), c0 = client();
+  const f0 = await evp('__q164fit()'), c0 = client();
   if (c0) xdo('mousemove ' + (c0.x + Math.round(c0.w / 2) - 120) + ' ' + (c0.y + 18) + ' click --repeat 2 --delay 120 1');
   await until(() => { const c = client(); return c && c0 && c.w > c0.w + 300 }, 8000); await wait(1500); const f1 = await evp('__q164fit()'), c1 = client();
   ok('Native: the window maximized: the game grows with it (4:3, as large as the window allows) and goes on', f1 && f1.fills && f0 && f1.cw > f0.cw + 200 && f1.run, {f0, f1, c0, c1});
