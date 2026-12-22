@@ -28,7 +28,11 @@ TEST = '<script>' + HEAD + r'''
  post('pads',{t:Date.now(),l,b0:Object.keys(b0)})},300)})();</script>'''
 procs = {}
 def plug(k):
-    v, p, n, _ = PADS[k]; procs[k] = subprocess.Popen(['sudo', 'python3', os.path.join(HERE, 'uhidpad164.py'), v, p, n], stdout=subprocess.DEVNULL); time.sleep(1.2)
+    # (Chromium knows a PlayStation-style pad on the plain HID driver, as this one is, by its maker's own order: square, cross, circle,
+    #  triangle, so its bottom button is the second; libmanette reads the kernel's codes, where the first is the bottom one. A real one
+    #  has hid-playstation, which gives both the bottom button: the owner's checklist)
+    v, p, n, _ = PADS[k]; b = '2' if k == 'P' and ENG.startswith('chromium') else '1'
+    procs[k] = subprocess.Popen(['sudo', 'python3', os.path.join(HERE, 'uhidpad164.py'), v, p, n, b], stdout=subprocess.DEVNULL); time.sleep(1.2)
 def unplug(k):
     p = procs.pop(k); subprocess.run(['sudo', 'kill', '-TERM', str(p.pid)]); p.wait(10)   # (sudo's own process, which this test started, passes it on)
 P = Page(TEST, 8610 if ENG.startswith('chromium') else 8611); RES = P.res; ok = Checks(); ch = None

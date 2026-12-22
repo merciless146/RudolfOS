@@ -4,9 +4,8 @@
 # gamepad buttons, two sticks (X/Y, Z/Rz) and a hat, so the kernel makes its event node, its joystick node (joydev) and its
 # hidraw node. On the virtual bus (6), so no maker's own driver (hid-playstation, hid-nintendo) takes it for the real thing,
 # and each pad is a HID device of its own (several uinput pads under /devices/virtual/input looked like one pad to Chromium).
-# It presses its bottom button (the first; on a real PlayStation-style pad's own layout, which engines know by its maker's number and read
-# it by, the second: square is the first) and moves its left stick every 0.4 s until it is stopped (SIGTERM, SIGINT), then goes.
-#   uhidpad164.py VID PID NAME      (root: /dev/uhid)
+# It presses one raw button (its first, or BUTTON) and moves its left stick every 0.4 s until it is stopped (SIGTERM, SIGINT), then goes.
+#   uhidpad164.py VID PID NAME [BUTTON]      (root: /dev/uhid)
 import os, signal, struct, sys, time
 RD = bytes([0x05,0x01,0x09,0x05,0xa1,0x01, 0x05,0x09,0x19,0x01,0x29,0x10,0x15,0x00,0x25,0x01,0x75,0x01,0x95,0x10,0x81,0x02,
   0x05,0x01,0x09,0x30,0x09,0x31,0x09,0x32,0x09,0x35,0x15,0x00,0x26,0xff,0x00,0x75,0x08,0x95,0x04,0x81,0x02,
@@ -16,7 +15,7 @@ vid, pid, name = int(sys.argv[1], 16), int(sys.argv[2], 16), sys.argv[3].encode(
 fd = os.open('/dev/uhid', os.O_RDWR)
 ev = struct.pack('<I128s64s64sHHIIII4096s', UHID_CREATE2, name, b'test/0', b'', len(RD), 0x06, vid, pid, 0x100, 0, RD)
 os.write(fd, ev + b'\0' * (SIZE - len(ev)))
-run = [True]; LOW = 2 if vid == 0x054c else 1
+run = [True]; LOW = 1 << (int(sys.argv[4]) - 1 if len(sys.argv) > 4 else 0)
 def stop(*a): run[0] = False
 signal.signal(signal.SIGTERM, stop); signal.signal(signal.SIGINT, stop)
 def rep(b, x):
