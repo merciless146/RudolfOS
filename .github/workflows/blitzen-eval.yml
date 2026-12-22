@@ -1,0 +1,64 @@
+# 1.6.4 (docs/plan-1.6.4.md, "Blitzen, assessed (track B2)"): Blitzen asked the evaluation set (iso/qt/blitzen/eval164/cases.json)
+# the way it runs on Rudolf OS: the real model engine (mkllama.sh's llama-server, rudolf-ai's own arguments), Rudolf OS's own model
+# (the signed blitzen-1 list, checked), rudolf-know over this tree's source, and the desktop page's Blitzen in the newest beta's
+# Chromium, with a stand-in rudolfd answering from each case's state. Eight shards, then the score. Nothing is published; no secret.
+# Each answer is printed into the log as a "B2RESULT {...}" line (score.py --log reads them) as well as kept as an artifact.
+name: Blitzen evaluation
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['iso/qt/blitzen/eval164/**', '.github/workflows/blitzen-eval.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  ask:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
+    strategy:
+      fail-fast: false
+      matrix: {shard: [0, 1, 2, 3, 4, 5, 6, 7]}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake libssl-dev libcurl4 python3-cryptography squashfs-tools xz-utils >/dev/null
+          mkdir -p pw && cd pw && npm init -y >/dev/null && npm install -s playwright-core@1.56.1 >/dev/null && ln -s playwright-core node_modules/playwright
+          sudo npx playwright-core install-deps chromium >/dev/null 2>&1 || true
+      - name: The newest beta's Chromium
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
+          mkdir -p rel && gh release download "r$S" -D rel -p 'chromium.sfs'
+          sh iso/qt/host/betachrome.sh rel/chromium.sfs chr
+      - name: The model engine (cached by mkllama.sh's pinned tag)
+        uses: actions/cache@v4
+        with: {path: iso/src/llama-build/bin/llama-server, key: "llama-server-${{ hashFiles('iso/systools/mkllama.sh') }}"}
+      - name: Build it when not cached
+        run: '[ -x iso/src/llama-build/bin/llama-server ] || bash iso/systools/mkllama.sh'
+      - name: Ask Blitzen (shard ${{ matrix.shard }} of 8)
+        env: {SHARD: '${{ matrix.shard }}/8', B2LOG: '1', CHROME: /opt/chromium/chrome, LLAMA_SERVER: '${{ github.workspace }}/iso/src/llama-build/bin/llama-server', NODE_PATH: '${{ github.workspace }}/pw/node_modules'}
+        run: bash iso/qt/blitzen/eval164/run-eval.sh results-${{ matrix.shard }}.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'blitzen-eval-${{ matrix.shard }}', retention-days: 14, path: 'results-${{ matrix.shard }}.json'}
+  score:
+    needs: ask
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'blitzen-eval-*', merge-multiple: true, path: res}
+      - name: The score
+        run: |
+          python3 iso/qt/blitzen/eval164/score.py iso/qt/blitzen/eval164/cases.json res/results-*.json --json score.json | tee score.txt
+          cat score.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: blitzen-eval-score, retention-days: 30, path: "score.json\nscore.txt"}
