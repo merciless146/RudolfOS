@@ -1,0 +1,152 @@
+#!/bin/sh
+# Rudolf OS 1.6.4 (docs/plan-1.6.4.md Part 28, item 1d; track C2): game controllers connecting. Each controller that comes
+# gets a player number (the lowest free one, from 1), its player lights set to it where its driver has them, and the desktop
+# is told ("Controller connected": its name, kind, player and battery); one that goes is told too. GPL-2.0-or-later.
+#
+#   pads plug              from udev (udev-run: MDEV=input/eventN, ACTION) for a controller's event node (joyperm said
+#                          RUDOLF_PAD=1), or from joyperm under mdev: the record kept in /run/rudolf/pads/eventN
+#                          ("player|kind|vendor:product|bus|name"), the lights set, the event written:
+#                            pad {"a":"add","id":"event7","player":1,"name":"…","kind":"playstation","vp":"054c:0ce6",
+#                                 "bus":"usb","battery":80,"charging":false,"lights":true}
+#                            pad {"a":"remove","id":"event7","player":1,"name":"…","kind":"…","vp":"…","bus":"…"}
+#   pads json              the controllers connected now: {"ok":true,"pads":[{as the add event, without "a"}]}
+#                          (rudolfd's GET pads/list, through the devices helper)
+#   pads led eventN N      controller eventN is player N (1-8; 0: its player lights off): its lights set, its record's
+#                          number changed (rudolfd's POST pads/led, through the devices helper)
+#
+# Only a controller is ever touched: joyperm's own test decides (a device with joystick or gamepad buttons that is not
+# also a keyboard). Only its own lights are written: an LED whose name is a player light ("…:player-1" to "…:player-5",
+# hid-playstation's and hid-nintendo's) and whose parent is the controller's own device, or the Xbox-style pad's ring
+# ("xpadN", xpad's), whose parent is the controller's USB device and which is the only xpad light there (a wireless
+# receiver has one for each of its four pads and nothing tells which is which: then none is set). The battery is read from
+# the power supply whose parent is the controller's own device (scope Device). Nothing else is written.
+#
+# test hooks (iso/qt/host/padsplug164_t.sh): RUDOLF_TEST_SYS, RUDOLF_TEST_RUN, RUDOLF_TEST_LIB (joyperm's folder)
+SYS=${RUDOLF_TEST_SYS:-/sys}; RUN=${RUDOLF_TEST_RUN:-/run/rudolf}; LIB=${RUDOLF_TEST_LIB:-/usr/lib/rudolf}
+P=$RUN/pads
+clean() { tr -d '"\\\000-\037|' | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-80; }
+evok() { case "$1" in event[0-9]|event[0-9][0-9]|event[0-9][0-9][0-9]|event[0-9][0-9][0-9][0-9]) return 0;; esac; return 1; }
+iscontroller() { evok "$1" && RUDOLF_TEST_SYS=$SYS sh "$LIB/joyperm" check "$1"; }
+event() { [ -d "$RUN" ] && echo "pad $1" >> "$RUN/events"; }
+
+# what controller eventN is: NAME, VP, BUS, KIND; HOME (its input device's parent: the HID device, or the USB interface
+# for xpad) and HOME2 (that one's parent: the USB device)
+info() {
+	d=$SYS/class/input/$1/device
+	[ -d "$d" ] || return 1
+	NAME=$(head -c 200 "$d/name" 2>/dev/null | clean); [ -n "$NAME" ] || NAME="Game controller"
+	VP=$(printf '%s:%s' "$(cat "$d/id/vendor" 2>/dev/null)" "$(cat "$d/id/product" 2>/dev/null)" | tr 'A-F' 'a-f')
+	case "$VP" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f]:[0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *) VP=;; esac
+	case "$(cat "$d/id/bustype" 2>/dev/null)" in 0003) BUS=usb;; 0005) BUS=bluetooth;; *) BUS=other;; esac
+	# the kinds as desktop/pad164.js names them (its padKind): by the maker's number, else by the name
+	case "${VP%%:*}" in
+	045e|0e6f|24c6) KIND=xbox;;
+	054c) KIND=playstation;;
+	057e) KIND=switch;;
+	*) case "$(echo "$NAME" | tr 'A-Z' 'a-z')" in
+		*xbox*|*x-box*|*xinput*) KIND=xbox;;
+		*playstation*|*dualsense*|*dualshock*) KIND=playstation;;
+		*nintendo*|*switch*|*joy-con*|*joycon*|*"pro controller"*) KIND=switch;;
+		*) KIND=other;; esac;;
+	esac
+	HOME=$(readlink -f "$d/device" 2>/dev/null); HOME2=${HOME%/*}
+	[ -n "$HOME" ] && [ -d "$HOME" ]
+}
+# its battery: BAT (0-100, or empty), CHG (true or false)
+battery() {
+	BAT=; CHG=false
+	for s in "$SYS"/class/power_supply/*; do
+		[ -e "$s/device" ] || continue
+		[ "$(readlink -f "$s/device")" = "$HOME" ] || continue
+		[ "$(cat "$s/scope" 2>/dev/null)" = Device ] || continue
+		c=$(cat "$s/capacity" 2>/dev/null); case "$c" in ''|*[!0-9]*) c=;; esac
+		[ -n "$c" ] && [ "$c" -le 100 ] && BAT=$c
+		case "$(cat "$s/status" 2>/dev/null)" in Charging) CHG=true;; esac
+		return 0
+	done
+	return 1
+}
+# its own player lights, one name a line: player-N lights of its own device; xpad's ring only when it is the one there
+lights() {
+	x=; nx=0
+	for l in "$SYS"/class/leds/*; do
+		n=${l##*/}; [ -e "$l/device" ] || continue
+		case "$n" in
+		*:player-[1-5]) [ "$(readlink -f "$l/device")" = "$HOME" ] && echo "$n";;
+		xpad[0-9]|xpad[0-9][0-9]) [ "$(readlink -f "$l/device")" = "$HOME2" ] && { x=$n; nx=$((nx+1)); };;
+		esac
+	done
+	[ "$nx" = 1 ] && echo "$x"
+}
+# set them to player $2 (0: off). The patterns are the drivers' own: hid-playstation's five lights (player 1 the middle
+# one, 2 the two beside it, ...), hid-nintendo's four (player N the first N), xpad's ring (2 to 5: that quarter flashes,
+# then stays lit). Prints "set" or "no lights".
+setlights() {
+	ls=$(lights); [ -n "$ls" ] || { echo "no lights"; return 0; }
+	np=$(echo "$ls" | grep -c ':player-')
+	on=
+	case "$np:$2" in
+	5:1) on="3";; 5:2) on="2 4";; 5:3) on="1 3 5";; 5:4) on="1 2 4 5";; 5:[5-8]) on="1 2 3 4 5";;
+	*:1) on="1";; *:2) on="1 2";; *:3) on="1 2 3";; *:4) on="1 2 3 4";; *:5) on="1 4";; *:6) on="1 3";; *:7) on="1 3 4";; *:8) on="2 3";;
+	esac
+	for n in $ls; do
+		case "$n" in
+		xpad*) v=0; [ "$2" -ge 1 ] && [ "$2" -le 4 ] && v=$(($2 + 1)); echo $v > "$SYS/class/leds/$n/brightness" 2>/dev/null;;
+		*) k=${n##*:player-}; v=0; for o in $on; do [ "$o" = "$k" ] && v=1; done; echo $v > "$SYS/class/leds/$n/brightness" 2>/dev/null;;
+		esac
+	done
+	echo set
+}
+# one controller as JSON: $1 eventN, $2 its player (or null), $3 lights true/false (after info and battery)
+pjson() { printf '"id":"%s","player":%s,"name":"%s","kind":"%s","vp":"%s","bus":"%s","battery":%s,"charging":%s,"lights":%s' \
+	"$1" "$2" "$NAME" "$KIND" "$VP" "$BUS" "${BAT:-null}" "$CHG" "$3"; }
+# the records' lock (two controllers at start-up are two udev events at once): a folder, at most ~5 s
+lock() { i=0; while ! mkdir "$P/.lock" 2>/dev/null; do i=$((i+1)); [ $i -gt 50 ] && { rmdir "$P/.lock" 2>/dev/null; i=0; continue; }; usleep 100000 2>/dev/null || sleep 1; done; }
+unlock() { rmdir "$P/.lock" 2>/dev/null; }
+# records whose controller has gone (a remove event missed) let go of their numbers
+tidy() { for r in "$P"/event*; do [ -f "$r" ] || continue; [ -e "$SYS/class/input/${r##*/}" ] || rm -f "$r"; done; }
+
+case "$1" in
+plug)
+	n=${MDEV##*/}; evok "$n" || exit 0
+	mkdir -p "$P" 2>/dev/null || exit 0
+	if [ "$ACTION" = remove ]; then
+		lock; r=$(cat "$P/$n" 2>/dev/null); rm -f "$P/$n"; unlock
+		[ -n "$r" ] || exit 0
+		IFS='|' read -r pl k vp b nm <<EOF
+$r
+EOF
+		event "$(printf '{"a":"remove","id":"%s","player":%s,"name":"%s","kind":"%s","vp":"%s","bus":"%s"}' "$n" "$pl" "$nm" "$k" "$vp" "$b")"
+		exit 0
+	fi
+	[ "$ACTION" = add ] || [ -z "$ACTION" ] || exit 0
+	iscontroller "$n" || exit 0
+	info "$n" || exit 0
+	lock; tidy
+	if [ -f "$P/$n" ]; then pl=$(cut -d'|' -f1 "$P/$n"); else
+		pl=1; while cut -d'|' -f1 "$P"/event* 2>/dev/null | grep -qx "$pl"; do pl=$((pl+1)); done
+	fi
+	echo "$pl|$KIND|$VP|$BUS|$NAME" > "$P/$n"; unlock
+	# a Bluetooth pad's driver tells its battery a moment after its buttons: one second's wait for it
+	battery || { [ -z "$RUDOLF_TEST_SYS" ] && sleep 1 && battery; }
+	lt=false; [ "$(setlights "$n" "$pl")" = set ] && lt=true
+	event "{\"a\":\"add\",$(pjson "$n" "$pl" $lt)}"
+	exit 0;;
+json)
+	printf '{"ok":true,"pads":['; f=1
+	for e in "$SYS"/class/input/event*; do
+		n=${e##*/}; iscontroller "$n" || continue; info "$n" || continue
+		battery; pl=$(cut -d'|' -f1 "$P/$n" 2>/dev/null); case "$pl" in ''|*[!0-9]*) pl=null;; esac
+		lt=false; [ -n "$(lights)" ] && lt=true
+		[ $f = 1 ] || printf ','; f=0; printf '{%s}' "$(pjson "$n" "$pl" $lt)"
+	done
+	printf ']}\n'; exit 0;;
+led)
+	n=$2; pl=$3
+	evok "$n" || { echo "not a controller"; exit 2; }
+	case "$pl" in [0-8]) ;; *) echo "a player is 0 to 8"; exit 2;; esac
+	iscontroller "$n" && info "$n" || { echo "not a controller"; exit 2; }
+	if [ "$pl" != 0 ] && [ -d "$P" ]; then lock; [ -f "$P/$n" ] && echo "$pl|$KIND|$VP|$BUS|$NAME" > "$P/$n"; unlock; fi
+	setlights "$n" "$pl"; exit 0;;
+esac
+echo "usage: pads plug|json|led eventN N" >&2; exit 2

@@ -40,6 +40,7 @@ function padList(){const raw=[...(navigator.getGamepads?navigator.getGamepads():
  for(const k in PAD_PLAYERS)if(!now.has(k)){delete PAD_PLAYERS[k];delete PAD_TRIG[k]}   /* (a gap: the others keep theirs) */
  const used=new Set(Object.values(PAD_PLAYERS)),kept=new Set(Object.entries(PAD_LAST).filter(([id,n])=>!raw.some(p=>p.id==id)).map(e=>e[1]));
  raw.forEach(p=>{const k=key(p);if(PAD_PLAYERS[k])return;let n=PAD_LAST[p.id];
+  if(!n||used.has(n))n=padSysPlayer(padId(p.id),used);   /* (item 1d: the number its lights show, when the system gave one) */
   if(!n||used.has(n)){n=1;while(used.has(n)||kept.has(n))n++;if(n>4){n=1;while(used.has(n))n++}}
   PAD_PLAYERS[k]=n;PAD_LAST[p.id]=n;PAD_TRIG[k]=padTrig(p);used.add(n)});
  return raw.map(p=>{const d=padId(p.id),kind=padKind(d);return{index:p.index,id:p.id,name:d.name,vp:d.vp,kind,label:PAD_KIND[kind],player:PAD_PLAYERS[key(p)],standard:p.mapping=='standard',pad:p}}).sort((a,b)=>a.player-b.player)}
@@ -50,3 +51,28 @@ function padRead(e){const p=e&&e.pad||e||{},B=[...(p.buttons||[])],A=[...(p.axes
  const hat=m.hat||(m==PAD_GUESS&&A.length>=6&&!PAD_TRIG[p.index+'|'+p.id]?[A.length-2,A.length-1]:null);
  if(hat){const hx=+A[hat[0]]||0,hy=+A[hat[1]]||0;[[12,hy<-.5],[13,hy>.5],[14,hx<-.5],[15,hx>.5]].forEach(([i,on])=>{if(on){r.b[i]=true;r.v[i]=1}})}
  return r}
+/* 1.6.4 (Part 28, item 1d): a controller connecting. udev tells rudolfd's events (/usr/lib/rudolf/pads: "pad {"a":"add"|"remove",
+   "id":"eventN","player","name","kind","vp","bus","battery","charging","lights"}") the moment it comes, before any page has seen a
+   press (an engine's Gamepad API shows a pad only after one), with the player number its lights were set to: the desktop says
+   "Controller connected" (its name, kind, player, battery where its driver tells it) or "Controller disconnected" ("Player N's
+   controller"), on every engine (on the native desktop the shell hands the page these lines: oneapp59.js __oaEv). The first
+   answer after the desktop starts is the controllers already there (start-up's own events): kept, not said, as devices26.js does
+   with drives. padList gives a pad the number its lights show (PAD_SYS: same maker's number, or same name, and not taken).
+   devices26.js's own "Game controller connected" (devplug's USB notice) gives way to this one (padSaid). */
+let PAD_SYS=[],PAD_EVSEEN=false,PAD_SAID={};
+function padSysPlayer(d,used){const c=PAD_SYS.filter(x=>x&&x.player&&!used.has(x.player)&&(d.vp&&x.vp?x.vp==d.vp:x.name==d.name));   /* (the same name first, where two share a maker's number) */
+ c.sort((a,b)=>(b.name==d.name)-(a.name==d.name));return c.length?+c[0].player:0}
+const padBat=v=>v.battery==null||v.battery===''?'':' · battery '+(+v.battery)+' %'+(v.charging?', charging':'');
+function padSaid(vp){const t=PAD_SAID[String(vp||'').toLowerCase()];return!!t&&Date.now()-t<8000}
+function padEv(t){const first=!PAD_EVSEEN;PAD_EVSEEN=true;
+ for(const l of String(t||'').split('\n')){if(!l.startsWith('pad '))continue;let v;try{v=JSON.parse(l.slice(4))}catch(e){continue}
+  if(!v||!/^event\d{1,4}$/.test(String(v.id||''))||(v.a!='add'&&v.a!='remove'))continue;
+  PAD_SYS=PAD_SYS.filter(x=>x.id!=v.id);if(v.a=='add')PAD_SYS.push(v);
+  if(v.vp)PAD_SAID[String(v.vp).toLowerCase()]=Date.now();
+  if(first||typeof notify!='function')continue;
+  const name=String(v.name||'Game controller'),pl=+v.player>0?'Player '+(+v.player):'';
+  if(v.a=='add')notify('🎮 Controller connected',[name,PAD_KIND[v.kind]||PAD_KIND.other,pl].filter(Boolean).join(' · ')+padBat(v),{app:'Devices',snd:'usbin'});
+  else notify('🎮 Controller disconnected',(pl?pl+"'s controller":'A controller')+' ('+name+')',{app:'Devices',quiet:true,toast:4000,snd:'usbout'});
+  try{dispatchEvent(new CustomEvent('rudolf-pad',{detail:v}))}catch(e){}}}
+if(typeof evOn=='function')evOn(padEv);
+if(typeof RD!='undefined'&&RD&&typeof rd=='function')setTimeout(async()=>{try{const j=await rd('pads/list');if(j&&Array.isArray(j.pads)&&!PAD_SYS.length)PAD_SYS=j.pads.filter(x=>x&&x.id)}catch(e){}},1500);

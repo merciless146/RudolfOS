@@ -6,6 +6,9 @@
 // C. padRead: a standard pad as it is; a pad no engine maps: the first twelve buttons in order, the first four axes as the sticks,
 //    its last two axes (of six or more) as the d-pad; a pad with Rudolf OS's own mapping (PAD_OWN) by it.
 // D. Emu reads its pads through padList and padRead (and so a pad no engine maps plays), and its on-screen pad hides for any pad.
+// E. (item 1d) the system's "pad" events: "Controller connected" (name, kind, player, battery) and "Controller disconnected"
+//    ("Player N's controller"), none for the first answer (controllers already there at start-up); a pad gets the number its lights
+//    show; devplug's own USB notice gives way (padSaid).
 //   node pad164_t.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const SRC = fs.readFileSync(path.join(__dirname, '../../../desktop/pad164.js'), 'utf8');
@@ -71,4 +74,30 @@ const EMU = fs.readFileSync(path.join(__dirname, '../../../desktop/emu26.js'), '
 ok('D. Emu reads its pads through padList and padRead (each frame, the Controls window\'s "press a button", the on-screen pad)', (EMU.match(/padList\(\)/g) || []).length >= 3 && (EMU.match(/padRead\(/g) || []).length >= 2 && !/navigator\.getGamepads/.test(EMU));
 const B = fs.readFileSync(path.join(__dirname, '../../../desktop/build19.py'), 'utf8');
 ok('D. the page has pad164.js before Emu', /mods\.insert\(mods\.index\('emusnes26\.js'\),'pad164\.js'\)/.test(B));
+// ---- E
+{
+  let H = null, P2 = [], asked = [];
+  const NOTES = [], sb2 = {navigator: {getGamepads: () => P2}, evOn: f => { H = f }, notify: (t, b, o) => NOTES.push([t, b, o || {}]),
+    dispatchEvent: () => {}, CustomEvent: function () {}, RD: {}, rd: async p => { asked.push(p); return {ok: true, pads: [{id: 'event4', player: 1, name: 'Already here (test)', vp: '1209:0c2a'}]} }, setTimeout: f => f()};
+  vm.createContext(sb2); vm.runInContext(SRC + '\nthis.T={padList,padSaid};', sb2);
+  ok('E. the page listens to rudolfd\'s events and asks pads/list once', typeof H == 'function' && asked.join() == 'pads/list');
+  const ev = o => 'pad ' + JSON.stringify(o);
+  const ps = {a: 'add', id: 'event7', player: 2, name: 'PlayStation-style pad (test)', kind: 'playstation', vp: '054c:0ce6', bus: 'usb', battery: 80, charging: true, lights: true};
+  H(ev(Object.assign({}, ps, {id: 'event3', player: 3, name: 'At start-up (test)'})) + '\ndev {"a":"add","t":"usb"}');
+  ok('E. the first answer (controllers already there at start-up): nothing said', NOTES.length == 0, NOTES);
+  H('osd volume 40\n' + ev(ps));
+  ok('E. "Controller connected": name, kind in words, player, battery and charging', NOTES.length == 1 && NOTES[0][0] == '🎮 Controller connected' && NOTES[0][1] == 'PlayStation-style pad (test) · PlayStation-style controller · Player 2 · battery 80 %, charging', NOTES);
+  H(ev({a: 'add', id: 'event8', player: 1, name: 'Xbox-style pad (test)', kind: 'xbox', vp: '045e:028e', bus: 'usb', battery: null, charging: false, lights: true}));
+  ok('E. no battery told: none said', NOTES[1] && NOTES[1][1] == 'Xbox-style pad (test) · Xbox-style controller · Player 1', NOTES[1]);
+  H(ev({a: 'remove', id: 'event8', player: 1, name: 'Xbox-style pad (test)', kind: 'xbox', vp: '045e:028e', bus: 'usb'}));
+  ok('E. "Controller disconnected": "Player 1\'s controller", quietly', NOTES[2] && NOTES[2][0] == '🎮 Controller disconnected' && NOTES[2][1] == "Player 1's controller (Xbox-style pad (test))" && NOTES[2][2].quiet === true, NOTES[2]);
+  H('pad {"a":"add","id":"../x","player":1}\npad not json\n' + ev({a: 'change', id: 'event9'}));
+  ok('E. lines that are not a pad\'s add or remove: nothing', NOTES.length == 3, NOTES);
+  ok('E. padSaid: the maker\'s number of a pad just told (devplug\'s USB notice gives way), not another', sb2.T.padSaid('054C:0CE6') && !sb2.T.padSaid('046d:c52b'));
+  P2 = [pad(0, 'Generic gamepad (test)'), pad(1, 'PlayStation-style pad (test) (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)')];
+  const L = sb2.T.padList().map(e => e.name + ' ' + e.player).join(', ');
+  ok('E. the page\'s player numbers follow the lights: the PlayStation-style pad is 2 (its event), the other the lowest free (1)', L == 'Generic gamepad (test) 1, PlayStation-style pad (test) 2', L);
+  const D = fs.readFileSync(path.join(__dirname, '../../../desktop/devices26.js'), 'utf8');
+  ok('E. devices26.js: a USB "Game controller" or "Input device" waits for padSaid before its own notice', /padSaid\(v\.id\)/.test(D) && /v\.kind == 'Game controller' \|\| v\.kind == 'Input device'/.test(D));
+}
 console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);

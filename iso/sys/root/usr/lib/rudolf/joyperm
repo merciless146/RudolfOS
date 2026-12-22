@@ -15,6 +15,9 @@
 #   joyperm hidraw N      what is hidrawN? prints pad, fido or nothing (exit 0 for pad or fido)
 # test hook (iso/qt/host/joyperm_t.sh): RUDOLF_TEST_SYS, RUDOLF_TEST_DEV
 SYS=${RUDOLF_TEST_SYS:-/sys}; DEV=${RUDOLF_TEST_DEV:-/dev}
+# (1.6.4 Part 28, item 1d) under mdev, a controller's event node coming or going is also told to pads (its player number, its
+# lights, "Controller connected"), in the background; udev's rule runs pads itself. RUDOLF_TEST_PADS: the tests' stand-in
+PADS=${RUDOLF_TEST_PADS:-/usr/lib/rudolf/pads}
 # $1: an input device's key bitmap file. Exit 0 for a controller that is not also a keyboard.
 padkeys() {
 	# the key bitmap: 64-bit words in hex, the highest first ("3ff000000000000 0 0 0 0" and the like)
@@ -70,9 +73,10 @@ esac
 n=${MDEV##*/}
 case "$n" in
 event[0-9]*|js[0-9]*)
-	[ "$ACTION" = remove ] && exit 0
+	if [ "$ACTION" = remove ]; then case "$n" in event*) [ -x "$PADS" ] && MDEV=input/$n ACTION=remove "$PADS" plug </dev/null >/dev/null 2>&1;; esac; exit 0; fi
 	iscontroller "$n" || exit 0
-	chgrp 1000 "$DEV/input/$n" && chmod 660 "$DEV/input/$n";;
+	chgrp 1000 "$DEV/input/$n" && chmod 660 "$DEV/input/$n"
+	case "$n" in event*) [ -x "$PADS" ] && (MDEV=input/$n ACTION=add "$PADS" plug </dev/null >/dev/null 2>&1 &);; esac;;
 hidraw[0-9]*)
 	# mdev.conf made it root's (0600); a controller's or a security key's is the desktop user's; then Debian's /dev
 	# gets it, as mdev's own line for hidraw did before
