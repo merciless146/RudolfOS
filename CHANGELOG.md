@@ -115,6 +115,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
   game controller (by its own buttons, or a PlayStation-style, Switch-style or Steam-style pad's maker's numbers, whose
   drivers make the raw device first) or a FIDO security key: a keyboard's, a mouse's or a wireless receiver's can no longer
   be read by an account. A device that both types and has gamepad buttons is no longer treated as a controller.
+- Developers: Blitzen's evaluation (track B2): `iso/qt/blitzen/eval164/`, 59 problems people meet on Rudolf OS and 16 hostile
+  requests, asked of the real model engine with Rudolf OS's own model, its context packs, its look-up and its Wi-Fi diagnosis, and
+  scored (the Blitzen evaluation check); the results and the improvements they call for are in `docs/plan-1.6.4.md`.
 - **The network menu on the native desktop shows all of itself, as on the Chromium desktop.** On the native desktop the
   taskbar's network menu stopped after the list of adapters on every computer with Wi-Fi: the Wi-Fi part the Chromium desktop
   shows under them (the network in use with Disconnect, the networks in range with Connect and a password box, Join a hidden
