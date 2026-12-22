@@ -4141,6 +4141,8 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    three other in-page readers of ZIPs have no such limit: Settings' Restore a backup (core25.js, `rudolf-backup.json`), and the
    Office apps' .pptx and .xlsx readers (pprof45.js `ppFromPptx`, sprof45.js `spFromXlsx`; the Word reader, wpdocx64.js, already
    stops at 50 MB a part). `zipCapBytes` is there for them.
+   **After the review of #1432:** a ZIP with one empty file in it was refused as "an unknown size" (JSZip gives an empty file no
+   size); it counts as 0 bytes now, 23/23. Also without a limit, and not this track's: the APK reader (apk58.js).
 3. **The TAR reader writes `..` and `.` as folders, links as files, and cuts long names (security).** `tarEntries` (apps25a.js)
    takes every header as it is: `../up.txt` became a folder named `..` in C:, `./x` a folder `.`, a symbolic link an empty file
    `LINK`, a pax header a file `././@PaxHeader`, and a 120-letter name its first 100 letters (its type lost). C: cannot hold `.` or

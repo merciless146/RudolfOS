@@ -117,7 +117,9 @@ async function blobToDataURL(b){return new Promise(r=>{const fr=new FileReader()
    dlzToDisk, which checks the free space and tests the archive as it unpacks it; without the disk it is refused). Each file is then
    inflated counting its real bytes, and stops (nothing kept) as soon as it holds more than its directory said: a directory that lies. */
 const ZIP_UNPACK_MAX=64*1048576;
-const zipDeclared=f=>{const n=f&&f._data&&f._data.uncompressedSize;return typeof n=='number'&&Number.isFinite(n)&&n>=0?n:-1};
+/* (an empty file has no size there: JSZip keeps one its directory says holds 0 bytes as a promise of nothing, never as packed bytes. It counts
+   as 0, and zipCapBytes still counts what comes out of it; before the review of #1432 one empty file had the whole ZIP refused) */
+const zipDeclared=f=>{const d=f&&f._data;if(d&&typeof d.then=='function')return 0;const n=d&&d.uncompressedSize;return typeof n=='number'&&Number.isFinite(n)&&n>=0?n:-1};
 function zipUnpackTotal(files){let t=0;for(const f of files){if(!f||f.dir)continue;const n=zipDeclared(f);if(n<0)return Infinity;t+=n}return t}
 function zipBomb(msg,big){const e=new Error(msg);e.bomb=true;if(big!=null)e.big=big;return e}
 const zipTooMuch=t=>`This ZIP unpacks to ${Number.isFinite(t)?fmtB(t):'an unknown size'}, more than ${fmtB(ZIP_UNPACK_MAX)}: that is unpacked on the disk, which is not available here. Nothing was extracted.`;

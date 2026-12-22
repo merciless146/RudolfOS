@@ -32,6 +32,9 @@ const LIAR = mkZip([['ok.txt', Buffer.from('fine')], ['small.bin', Buffer.alloc(
 const FINE = mkZip([['docs/a.txt', Buffer.from('aaaa')], ['b.txt', Buffer.from('bb')], ['pic.bin', Buffer.alloc(3 * MB, 7)]]);
 const EDGE = mkZip([['exact.bin', Buffer.alloc(64 * MB - 10)], ['x.txt', Buffer.from('0123456789')]]);  // exactly the limit: in the page
 
+const EMPTY = mkZip([['a.txt', Buffer.from('aaa')], ['empty.txt', Buffer.alloc(0)]]);                      // an empty file among them
+const LIAR0 = mkZip([['ok.txt', Buffer.from('fine')], ['none.bin', Buffer.alloc(40 * MB), 0]]);          // says 0 bytes, holds 40 MB
+
 const DISK = new Map(), CALLS = [];
 const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); const u = decodeURIComponent(u0); const body = [];
   q.on('data', c => body.push(c)); q.on('end', () => {
@@ -108,6 +111,16 @@ const heap = q => q(`performance.memory?performance.memory.usedJSHeapSize:0`);
   ok('13. Archive Manager on a good one: extracted as before', /^Extracted 3 file\(s\) to FINE\./.test(s) && r && r.k.join() == 'B.TXT,DOCS,PIC.BIN' && r.a == 'aaaa', {s, r});
   await q(`window.gc&&gc();1`); const h2 = await heap(q);
   ok('14. the heap after all of it is still small (under 96 MB more than at the start)', !h0 || h2 - h0 < 96 * MB, {h0, h2});
+  // (the review of #1432) an empty file has no size JSZip gives: it is 0 bytes, not "unknown", which had the whole ZIP refused
+  await put('EMPTY.ZIP', EMPTY); await put('LIAR0.ZIP', LIAR0);
+  r = await q(`(async()=>{const D=node(__dir),o={};for(const [k,z] of [['e','EMPTY.ZIP'],['l','LIAR0.ZIP']]){const t={};try{o[k]=await zipToVfs(D[z],t)}catch(e){o[k]=e.message}o[k+'k']=Object.keys(t).sort().join()}
+    const f={'ONE.TXT':'1','BLANK.TXT':''};D.F0=f;const t={};try{o.own=await zipToVfs(await vfsToZip([[...__dir,'F0']]),t)}catch(e){o.own=e.message}delete D.F0;return o})()`);
+  ok('14b. a ZIP with an empty file in it: extracted, the empty file too; so is one Rudolf OS made itself', r.e === 2 && r.ek == 'A.TXT,EMPTY.TXT' && r.own === 2, r);
+  const lz = await q(`(async()=>{const t={};try{await zipToVfs(node(__dir)['LIAR0.ZIP'],t);return String(t['NONE.BIN']||'').length}catch(e){return 0}})()`);
+  ok('14c. a directory that says 0 bytes for a file of 40 MB: the 40 MB never kept (an empty file at most)', lz < 100, {r, lz});
+  await q(`wins.slice().forEach(W=>{try{W.close()}catch(e){}});archiveApp([...__dir,'EMPTY.ZIP']);1`); await wait(1000);
+  await q(`wins.filter(w=>w.app=='archive').at(-1).body.querySelector('.ex').click();1`); await wait(1500); s = await astat(q);
+  ok('14d. Archive Manager on the one with an empty file: extracted', /^Extracted 2 file\(s\) to EMPTY\./.test(s), {s});
   ok('15. no page errors (the page alone)', !errs.length, errs);
   await p.context().close();
 

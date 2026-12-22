@@ -9,7 +9,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   153 KB filled C: with 150 MB and the page's memory past 600 MB, and a 1.5 MB one would have stopped the whole desktop on Chromium
   mode. Now File Explorer's Extract here and Archive Manager's Extract read what the ZIP says it unpacks to first: over 64 MB it goes
   to the disk and is extracted there (the free space checked), or, with no disk, is refused with nothing written; and a ZIP whose
-  files hold more than it says stops as soon as one does, with nothing kept. Test: zipbomb164_t.js.
+  files hold more than it says stops as soon as one does, with nothing kept. An empty file in a ZIP counts as 0 bytes. Test:
+  zipbomb164_t.js.
 - **Windows beside Rudolf OS on the same disk opens too (Part 20, "Windows on Rudolf OS's own disk").** On a computer with
   Windows and Rudolf OS on one disk (Install beside), Windows' partition is listed under This computer with the 🛡️ shield and opens
   after an administrator's password, as a drive inside the computer does: read only when Windows was not shut down fully, for that
