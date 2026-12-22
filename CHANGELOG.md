@@ -5,6 +5,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **A game keeps its keys wherever the keyboard goes (Flashpoint: aiming no longer stops the movement keys).** In Flashpoint
+  on the Chromium desktop, aiming could still take the keyboard from the game, and W A S D did nothing until Esc. The game
+  no longer depends on holding the keyboard: while a game has the mouse captured, or has asked for its keys (a battle, a
+  flight), a key that lands on the desktop or the shell instead is sent on to the game, and the keyboard is given back.
+  Only while the game's window is the active one, never from a text box, another window or a prompt, and never while the
+  computer is locked. System health notes, once a session, where the keyboard had gone. Also fixed: a locked computer now
+  ends a game's mouse capture and pauses it (the check read a variable that was never set).
 - **Oracle on the native desktop has one set of window buttons (Part 21, item 7, step 3).** Chromium still drew its own faint
   ─ □ ✕ at the right end of Oracle's (and a Tor window's) tab strip, beside Rudolf's title bar's own. The desktop page now starts
   below the row where Chromium draws them, and the native desktop cuts that row away. Chromium mode is unchanged.

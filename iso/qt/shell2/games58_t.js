@@ -114,9 +114,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 	ok('9. the window minimised: the game is paused by the desktop', pz.p && pz.why.includes('desktop'), pz);
 	await p.evaluate(() => { const W = wins.find(w => w.body.querySelector('iframe')); W.focus() }); await wait(1600);
 	ok('10. ...restored: the desktop resumes it', await g2.evaluate(() => !RG.pauseReasons.includes('desktop')));
-	await p.evaluate(() => Object.defineProperty(window, 'LOCKED', {get: () => true, configurable: true})); await wait(1600);
+	await p.evaluate(() => { LOCKED = true }); await wait(1600);
 	ok('11. the computer locked: paused', await g2.evaluate(() => RG.paused && RG.pauseReasons.includes('desktop')));
-	await p.evaluate(() => Object.defineProperty(window, 'LOCKED', {get: () => false, configurable: true})); await wait(1600);
+	await p.evaluate(() => { LOCKED = false }); await wait(1600);
 	/* the Start menu does not list it twice once installed */
 	await p.evaluate(() => pkgStatus(true)); await wait(300);
 	const twice = await p.evaluate(() => ({apps: Object.keys(APPS).filter(k => /faultlines/.test(k)), menu: [...document.querySelectorAll('#menu ul li')].filter(l => /Fault Lines/.test(l.textContent)).length}));

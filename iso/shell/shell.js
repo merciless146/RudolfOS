@@ -10,7 +10,8 @@
      desktop -> shell  {rudolfShell: 'ping', id}  ->  {rudolfShell: 'pong', id}
                        {rudolfShell: 'lock', id}  ->  {rudolfShell: 'locked', id, ok}   pointer capture for games: the
                        pointer cannot be captured inside the desktop's frame, so the shell captures it on the frame
-                       and sends {rudolfShell: 'mm', dx, dy}, {'mb', b, down}, {'mw', dy}; {'lockchange', locked}
+                       and sends {rudolfShell: 'mm', dx, dy}, {'mb', b, down}, {'mw', dy}; {'lockchange', locked};
+                       (1.6.4) a key that reaches the shell itself while captured: {'mk', down, code, key, ...}
                        {rudolfShell: 'unlock'}
                        {rudolfShell: 'oa', op: 'title', t} | {rudolfShell: 'oa', op: 'close'}   (1.5.9) Oracle's own window
                        on the native desktop (opened at #app=browser&...): the window's title, and closing it with the app
@@ -97,6 +98,16 @@ document.addEventListener('mousemove', e => {
 document.addEventListener('mousedown', e => { if (captured) { e.preventDefault(); if (document.activeElement !== desk) desk.focus(); toDesk({rudolfShell: 'mb', b: e.button, down: true}) } });   /* (1.6.4: the keyboard kept on the desktop, whose game has it: games58.js) */
 document.addEventListener('mouseup', e => { if (captured) toDesk({rudolfShell: 'mb', b: e.button, down: false}) });
 document.addEventListener('wheel', e => { if (captured) toDesk({rudolfShell: 'mw', dy: e.deltaY}) }, {passive: true});
+/* (1.6.4, the owner's third report of 2026-12-21: aiming in Flashpoint stopped the movement keys again) While the pointer is
+   captured for the desktop's game, a key that reaches the shell's own document (the keyboard on neither the desktop nor a
+   tab) is the game's: it is sent to the desktop ({rudolfShell: 'mk', down, code, key, repeat, c, s, a, m}), which sends it on
+   to the game (games58.js), and the keyboard goes back to the desktop. Never a key Chromium made (untrusted). */
+const capKey = e => {
+  if (!captured || !e.isTrusted || document.activeElement === desk || (document.activeElement && document.activeElement.tagName === 'CONTROLLEDFRAME')) return;
+  toDesk({rudolfShell: 'mk', down: e.type === 'keydown', code: e.code, key: e.key, repeat: e.repeat, c: e.ctrlKey, s: e.shiftKey, a: e.altKey, m: e.metaKey});
+  desk.focus();
+};
+addEventListener('keydown', capKey, true); addEventListener('keyup', capKey, true);
 /* (1.6.4, the owner's report of 2026-12-19: in Flashpoint on the Chromium desktop, aiming with the right button stopped the
    movement keys until Esc) A right-click while the pointer is captured for the desktop's game is the game's, as a tab's is below:
    Chromium's own menu is never let open there, where out of sight under the captured pointer it would take the keyboard (the
