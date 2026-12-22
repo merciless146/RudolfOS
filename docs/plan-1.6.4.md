@@ -3912,7 +3912,9 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    page can hold (a total over 256 MB) it stops before writing anything and names the files, and the message says which were too
    large; *Add a file…* the same. **Test:** `iso/qt/shell2/zipref164_t.js` (Chromium; the page's code, so Lite and Native through the
    File Explorer transfers check's jobs): a folder with a reference compressed, downloaded and made a new archive, each ZIP read
-   back byte for byte; a reference too large said and nothing written. S-M. **Status:** next (track A2's first PR).
+   back byte for byte; a reference too large said and nothing written. S-M. **Status:** built (track A2's first PR, fx164-a2-zipref): every file's
+   bytes through `zipBytesOf` (files25.js; games kept in the browser's storage too), a missing file also stops it; `zipref164_t.js`
+   14/14 (7 fail on main's code), in the ZIP on the disk check.
 2. **A ZIP bomb under 1.5 MB fills the page (security: the desktop itself on Chromium mode).** An archive up to 1.5 MB is unpacked in
    the page (`zipToVfs`, Archive Manager's `extract`) with no limit on what it unpacks to: 153 KB gave 150 MB in C: and a heap of
    670 MB; 1.5 MB of the same is over a gigabyte, and the page (on Chromium mode, the whole desktop) dies. The disk path checks the
