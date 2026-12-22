@@ -26,7 +26,7 @@ function appInfo(k){const A=APPS[k]||{},K=appKind(k),o={k,A,K};
 const APPEXT={notepad:['.txt','any text file'],code:['.js','.lua','.py','.html','.css','.json','.md','.txt'],wordpro:['.doc','.txt','.rtf'],wordlite:['.txt'],
  paint:['.png','.jpg','.gif','.webp','.bmp'],viewer:['.png','.jpg','.gif','.webp','.svg','.bmp'],pdf:['.pdf'],media:['.mp3','.ogg','.wav','.flac','.m4a','.mp4','.webm','.mkv','.mov'],
  sheet:['.csv','.tsv','.xlsx','.xlsm','.rsheet'],deck:['.pptx','.rdeck'],archive:['.zip','.tar'],browser:['.html','.htm','.svg'],prompt:['.lua','.bat','.wasm'],
- fonts:['.ttf','.otf','.woff','.woff2'],gameboy:['.gb','.gbc','.gba','.sfc','.smc','.nds'],flash:['.swf'],blocklua:['.lua'],store:['.rpk']};
+ fonts:['.ttf','.otf','.woff','.woff2'],gameboy:['.gb','.gbc','.gba','.nes','.sfc','.smc','.nds'],flash:['.swf'],blocklua:['.lua'],store:['.rpk']};
 function appExts(I){const x=I.x||{},m=(x.mime||'').split(';').filter(Boolean);if(!m.length)return APPEXT[I.k]||[];
  const inv={};Object.entries(typeof LX_MIME=='object'?LX_MIME:{}).forEach(([e,t])=>{(inv[t]=inv[t]||[]).push('.'+e)});
  Object.entries(typeof LX_MIME_ALIAS=='object'?LX_MIME_ALIAS:{}).forEach(([t,al])=>al.forEach(a=>{if(inv[t])inv[a]=inv[t]}));

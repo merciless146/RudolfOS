@@ -108,6 +108,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Emu plays NES games (Part 26).** Emu has a **NES** tab between Game Boy / GBA and Super Nintendo: `.nes` games added with
+  "Add games…" (alone or in a ZIP) or opened from Files play with sound, on the keyboard (X is A, Z is B, Enter Start, Right Shift
+  Select), a gamepad (Nintendo positions), the on-screen pad and the Controls window; a game's name is its file's, and a game
+  with "(E)" in its name plays at PAL's speed. Battery saves go to NES/Saves, save states to NES/States. Emu's NES player is
+  FCEUmm (GPL-2.0+), in the Rudolf OS Library's Emu package 1.2.0. A Famicom Disk System game (`.fds`) is skipped, saying so
+  ("Emu does not play these"; it needs a BIOS Rudolf OS does not supply), and when nothing is added from a ZIP of another
+  console's games (Master System, Game Gear, PC Engine, Atari 2600, Lynx, WonderSwan, Neo Geo Pocket) the message says
+  which console's game it found, from the files' names alone.
 - **The network menu on the native desktop shows all of itself, as on the Chromium desktop.** On the native desktop the
   taskbar's network menu stopped after the list of adapters on every computer with Wi-Fi: the Wi-Fi part the Chromium desktop
   shows under them (the network in use with Disconnect, the networks in range with Connect and a password box, Join a hidden
