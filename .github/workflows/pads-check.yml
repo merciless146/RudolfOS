@@ -1,0 +1,28 @@
+# docs/plan-1.6.4.md Part 28 (game controllers, track C2), item 1a: who may open a controller. joyperm_t.sh (its decisions
+# on stand-in devices: event nodes and hidraw, udev's and mdev's ways) and pads164_t.sh (the real udev and the kernel's
+# HID drivers, made-up uhid devices: a pad's nodes readable by the devices' group the moment udev announces them; a
+# keyboard's, a mouse's and a typing pad's root's; a security key's and a PlayStation-style pad's hidraw the group's).
+# pads164_t.sh puts joyperm and the rules' input and hidraw lines into this throw-away machine's udev. No key, nothing
+# published.
+name: Controllers
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/root/usr/lib/rudolf/joyperm', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
+      'iso/qt/host/joyperm_t.sh', 'iso/qt/host/mdevcam_t.sh', 'iso/qt/host/pads164_t.sh', 'iso/qt/host/pads164.py', '.github/workflows/pads-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: joyperm_t.sh (as root, for mdev's own changes) and mdevcam_t.sh
+        run: sudo sh iso/qt/host/joyperm_t.sh && sh iso/qt/host/mdevcam_t.sh
+      - name: pads164_t.sh (the real udev, uhid devices)
+        run: |
+          sudo modprobe uhid; sudo modprobe hid_playstation 2>/dev/null || echo "no hid_playstation module (case 4 is skipped)"
+          sudo env RUDOLF_PADS_HOST=1 sh iso/qt/host/pads164_t.sh
