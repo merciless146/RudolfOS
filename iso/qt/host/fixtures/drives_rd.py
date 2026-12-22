@@ -7,6 +7,8 @@
 #   "Wrong password.", 429 "Too many failed attempts. Please wait %d seconds and try again." after three wrong ones); Guest 403 without
 #   "prompt" ("Guest cannot open a drive inside this computer"); POST umount?dev=X; GET fs/list in an open drive.
 #   Copy to another drive's fs/xcopy and job, Bring your files' bring/* and the stick's fs/write are answered ok, their bodies kept.
+# (1.6.4 Part 20, track DO) a disk with "system" (Rudolf OS's own): a partition of it without "opens" is refused before any prompt
+# with devplug's words, as rudolfd-fsuser.inc's fsu_mount_internal refuses it.
 # The test sets what there is (POST test/drives, JSON laid over what it has): "disks" (as GET disks, without "mount"), "internal" [dev],
 # "readonly" {dev: why}, "admin" [name, password], "who" ("account" or "guest"), "files" {dev: [{name, dir, size, mtime}]}, "reset".
 # GET test/drives gives it back with "calls": [method, request, query, body] (a password in a body is kept as "***" and its presence).
@@ -15,10 +17,11 @@ from urllib.parse import parse_qs
 LOCK = threading.RLock()
 NEED = "a drive inside this computer (Windows', or another disk) opens after the administrator prompt"
 GUEST = 'Guest cannot open a drive inside this computer'
+OWN = "this is Rudolf OS's own disk"   # (1.6.4 Part 20, track DO: devplug's words, as rudolfd-fsuser.inc says them before any prompt)
 WRONG = 'Wrong password.'
 WAIT = 'Too many failed attempts. Please wait %d seconds and try again.'
 # (the words of rudolfd's answers this stand-in gives; the tests check each is still in the file it names)
-WORDS = {'rudolfd-fsuser.inc': [NEED, GUEST, '"prompt\\":\\"admin\\",\\"internal\\":true}', '",\\"internal\\":%s"', '",\\"readonly\\":%s"', '",\\"why\\":"', '",\\"mine\\":%s"'],
+WORDS = {'rudolfd-fsuser.inc': [NEED, GUEST, OWN, '",\\"opens\\":true"', '"prompt\\":\\"admin\\",\\"internal\\":true}', '",\\"internal\\":%s"', '",\\"readonly\\":%s"', '",\\"why\\":"', '",\\"mine\\":%s"'],
          'rudolfd-desktop.inc': [WRONG, 'Too many failed attempts. Please wait %d seconds and try again.'], 'rudolfd.c': ['"bad device"']}
 def q1(q, k):
     v = parse_qs(q, keep_blank_values=True).get(k); return v[0] if v else None
@@ -77,6 +80,7 @@ class Drives:
                 k, p = s.part(dev)
                 if not p: return 500, {'ok': False, 'error': 'could not mount this partition' if w == 'mount' else 'could not unmount (files in use?)'}
                 if w == 'umount': s.mounted.pop(dev, None); return 200, {'ok': True, 'message': 'safe to remove'}
+                if k.get('system') and not p.get('opens'): return 403, {'ok': False, 'error': OWN}   # (track DO: the rest of Rudolf OS's own disk)
                 if dev in s.S['internal']:
                     if s.S['who'] == 'guest': return 403, {'ok': False, 'error': GUEST}
                     n, pw = (o.get('n'), o.get('p')) if isinstance(o, dict) else (None, None)

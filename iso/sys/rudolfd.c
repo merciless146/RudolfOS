@@ -836,6 +836,7 @@ static void api_net(struct req *r)
 #define NATIVE_OFFER 0
 #endif
 static void fsu_disk_part_json(str *s, const char *dev);   /* (1.6.4 Part 20: rudolfd-fsuser.inc) */
+static void fsu_own_load(void); static int fsu_own_is_disk(const char *d);   /* (track DO: rudolfd-fsuser.inc) */
 static void api_disks(struct req *r)
 {
 	/* (1.6.0: not the system's own device-mapper devices either, dm-N: its checked layers and encrypted folder, which the
@@ -850,6 +851,7 @@ static void api_disks(struct req *r)
 		"ps=$(cat $p/size); mp=$(awk -v d=/dev/$pn '$1==d{print $2; exit}' /proc/mounts); "
 		"fs=$(blkid /dev/$pn 2>/dev/null | sed -n 's/.*TYPE=\"\\([^\"]*\\)\".*/\\1/p'); "
 		"lb=$(blkid /dev/$pn 2>/dev/null | sed -n 's/.* LABEL=\"\\([^\"]*\\)\".*/\\1/p'); echo \"P|$pn|$ps|$fs|$lb|$mp\"; done; done");
+	fsu_own_load();   /* (1.6.4 Part 20, track DO: Rudolf OS's own disk, "system", and what of it opens, "opens") */
 	str s = {0};
 	sadd(&s, "{\"ok\":true,\"disks\":[");
 	int fd = 1, fp = 1;
@@ -863,7 +865,7 @@ static void api_disks(struct req *r)
 		if (f[0] && !strcmp(f[0], "D") && k >= 4) {
 			if (!fd) sadd(&s, "]}");
 			sadd(&s, "%s{\"name\":", fd ? "" : ","); sjson(&s, f[1]);
-			sadd(&s, ",\"bytes\":%lld,\"removable\":%s,\"model\":", atoll(f[2]) * 512, f[3][0] == '1' ? "true" : "false");
+			sadd(&s, ",\"bytes\":%lld,\"removable\":%s,%s\"model\":", atoll(f[2]) * 512, f[3][0] == '1' ? "true" : "false", fsu_own_is_disk(f[1]) ? "\"system\":true," : "");
 			sjson(&s, k > 4 ? f[4] : "");
 			sadd(&s, ",\"partitions\":[");
 			fd = 0; fp = 1;

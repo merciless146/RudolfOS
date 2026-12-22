@@ -7,6 +7,8 @@
  *   drives eject DEV               every partition of the drive unmounted, the drive let go (devplug eject)
  *   drives mount-internal DEV      1.6.4 (Part 20): an internal partition mounted for the account signed in (its user found here),
  *                                  after rudolfd checked the administrator's answer (devplug mount-internal)
+ *   drives own-parts               1.6.4 (Part 20, track DO): Rudolf OS's own disk and the partitions of it mount-internal would
+ *                                  open, Windows' beside it (devplug own-parts), for GET disks
  *   drives drive-owner             1.6.4 (Part 20): the drives mounted again for whoever is signed in now (devplug owner)
  *   drives phone-open BBB-DDD | phone-close BBB-DDD | phone-owner   1.6.4 (Part 20, item 6): a phone's or camera's files (MTP, PTP)
  *                                  at /media/phone-NAME for the account signed in, and closed again (rudolf-drives-phone.inc)
@@ -601,7 +603,7 @@ static int disc_read(char **a, int n)
 
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: drives mount|phone-open|phone-close|phone-owner|cloud-open|cloud-close|cloud-owner|bt-files|bt-devices|bt-send|bt-answer|bt-cancel|mount-internal|drive-owner|umount|eject|disc-open|disc-read|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: drives mount|phone-open|phone-close|phone-owner|cloud-open|cloud-close|cloud-owner|bt-files|bt-devices|bt-send|bt-answer|bt-cancel|mount-internal|own-parts|drive-owner|umount|eject|disc-open|disc-read|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
 	const char *op = argv[1];
 	/* --sha=HEX, wherever it is; the other arguments in order */
 	const char *sha = NULL; char *a[9]; int n = 0;
@@ -639,6 +641,13 @@ int main(int argc, char **argv)
 		int ret = 0; unsigned au = acct_uid(id, &ret); if (ret && !au) return refuse("an internal drive for a removed account", id);
 		char us[16]; snprintf(us, sizeof us, "%u", au ? au : 1000u);
 		char *s[] = { "mount-internal", a[0], us, NULL }; return run_script("devplug", s, NULL);
+	}
+	/* 1.6.4 (docs/plan-1.6.4.md Part 20, "Windows on Rudolf OS's own disk"; track DO): own-parts, for rudolfd's GET disks: Rudolf
+	   OS's own disk and the partitions of it that mount-internal would open (devplug own-parts: Windows' beside it); it opens
+	   nothing, and mount-internal checks again */
+	if (!strcmp(op, "own-parts")) {
+		if (sha || n) return refuse("arguments for Rudolf OS's own disk", op);
+		char *s[] = { "own-parts", NULL }; return run_script("devplug", s, NULL);
 	}
 	if (!strcmp(op, "drive-owner")) {
 		if (sha || n) return refuse("arguments for the drives' owner", op);

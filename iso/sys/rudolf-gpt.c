@@ -5,6 +5,11 @@
  *   rudolf-gpt esp DISK N               the FAT file system of partition N (an EFI system partition): its room, and the
  *                                       folders in its \EFI\ (each system's own); partition N found through a checked table
  *   rudolf-gpt fat FILE                 a FAT image (Rudolf OS's own start-up files, efi/efiboot.img): its room and every file
+ *   rudolf-gpt part DISK N              1.6.4 (docs/plan-1.6.4.md Part 20, "Windows on Rudolf OS's own disk"; devplug's own_part_ok):
+ *                                       partition N alone, through the checked table, with what a list leaves out (after
+ *                                       the disk line):
+ *                                       "part N FIRST LAST KIND NAME TYPE_GUID UNIQUE_GUID ATTRIBUTES" (ATTRIBUTES: the entry's
+ *                                       64 attribute bits, 16 hex digits); not a GPT drive, a bad table or no partition N: exit 1
  *
  * DISK is a block device or a drive's image. Nothing is ever written: every file is opened O_RDONLY, and this program has no
  * code that writes to one. Nothing is mounted. Each fact is one line:
@@ -107,7 +112,7 @@ static void name_txt(const unsigned char *u, int units, char *o, int spaces)   /
 	if (spaces) for (int i = 0; i < k; i++) if (o[i] == ' ') o[i] = '_';
 }
 
-struct pt { uint64_t a, b; uint32_t n; char kind[16]; };
+struct pt { uint64_t a, b, attr; uint32_t n; char kind[16], tg[40], ug[40], name[40]; };
 static struct pt parts[1024]; static int nparts; static uint64_t g_fu, g_lu; static uint32_t g_hc, g_pc;
 static int cmp(const void *x, const void *y) { const struct pt *p = x, *q = y; return p->a < q->a ? -1 : p->a > q->a; }
 
@@ -163,6 +168,7 @@ static int gpt_read(int print)
 		if (a < fu || z2 > lu || a > z2) { char w[96]; snprintf(w, sizeof w, "partition %u lies outside the drive's usable space", i + 1); bad(w); return -1; }
 		char g[40], n[40]; guid_txt(e, g); name_txt(e + 56, 36, n, 1);
 		struct pt *p = &parts[nparts++]; p->a = a; p->b = z2; p->n = i + 1; snprintf(p->kind, sizeof p->kind, "%s", kind(g, a));
+		snprintf(p->tg, sizeof p->tg, "%s", g); guid_txt(e + 16, p->ug); p->attr = le64(e + 48); snprintf(p->name, sizeof p->name, "%s", n);
 		snprintf(lines[nl++], sizeof lines[0], "part %u %llu %llu %s %s", i + 1, (unsigned long long)a, (unsigned long long)z2, p->kind, n);
 	}
 	free(t); free(t2);
@@ -310,10 +316,24 @@ static int cmd_fat(void)
 	return dir_each(ftype == 32 ? rootclus : 0, print_files, &w) ? 1 : 0;
 }
 
+/* (1.6.4 Part 20, track DO) one partition, as devplug decides whether a partition of Rudolf OS's own disk may be opened: its kind
+   and name as list says them, its type and unique GUIDs, its attribute bits (bit 0: the platform needs it, as an OEM's recovery) */
+static int cmd_part(uint32_t n)
+{
+	int r = gpt_read(0); if (r > 0) return bad("the drive has no GPT"); if (r) return 1;
+	for (int i = 0; i < nparts; i++) if (parts[i].n == n) {
+		struct pt *p = &parts[i];
+		printf("part %u %llu %llu %s %s %s %s %016llx\n", p->n, (unsigned long long)p->a, (unsigned long long)p->b, p->kind, p->name, p->tg, p->ug, (unsigned long long)p->attr);
+		return 0;
+	}
+	return bad("there is no such partition");
+}
+
 int main(int argc, char **argv)
 {
 	if (argc >= 3 && !strcmp(argv[1], "list")) { if (open_disk(argv[2])) return 1; return cmd_list(argc > 3 ? strtoull(argv[3], NULL, 10) : 16384); }
 	if (argc == 4 && !strcmp(argv[1], "esp")) { char *e; unsigned long n = strtoul(argv[3], &e, 10); if (*e || !n || n > 1024) return 2; if (open_disk(argv[2])) return 1; return cmd_esp((uint32_t)n); }
 	if (argc == 3 && !strcmp(argv[1], "fat")) { if (open_disk(argv[2])) return 1; return cmd_fat(); }
-	fprintf(stderr, "usage: rudolf-gpt list DISK [MIN_MIB] | esp DISK N | fat FILE\n"); return 2;
+	if (argc == 4 && !strcmp(argv[1], "part")) { char *e; unsigned long n = strtoul(argv[3], &e, 10); if (*e || !n || n > 1024) return 2; if (open_disk(argv[2])) return 1; return cmd_part((uint32_t)n); }
+	fprintf(stderr, "usage: rudolf-gpt list DISK [MIN_MIB] | esp DISK N | fat FILE | part DISK N\n"); return 2;
 }

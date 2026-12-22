@@ -141,8 +141,9 @@ function rfPick(input, opt) {
   };
   places.forEach(addPlace);
   rd('disks').then(r => (r.disks || []).forEach(dk => {
-    if (dk.partitions.some(x => x.label == 'RUDOLFDATA' || x.fs == 'iso9660')) return;   // Rudolf OS's own disk
-    dk.partitions.filter(x => x.fs && x.fs != 'swap').forEach(pt => addPlace([(dk.removable ? '🔌 ' : '💽 ') + (pt.label || pt.name), pt.mount || '', pt.name, pt]));
+    const own = typeof drvParts == 'function' ? drvParts(dk) : null;   // (1.6.4 Part 20, track DO: of Rudolf OS's own disk only Windows' beside it)
+    if (own === null && dk.partitions.some(x => x.label == 'RUDOLFDATA' || x.fs == 'iso9660')) return;   // Rudolf OS's own disk
+    (own || dk.partitions).filter(x => x.fs && x.fs != 'swap').forEach(pt => addPlace([(dk.removable ? '🔌 ' : '💽 ') + (pt.label || pt.name), pt.mount || '', pt.name, pt]));
   })).catch(() => {});
   q('.rfup').onclick = () => { const top = /^\/home\/rudolf\/[^/]+$|^\/media\/[^/]+$/.test(cur); if (cur && !top) show(cur.replace(/\/[^/]+$/, '')) };
   q('.rfall').onchange = draw;

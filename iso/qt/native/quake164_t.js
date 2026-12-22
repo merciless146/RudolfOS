@@ -1,0 +1,64 @@
+// 1.6.4, track Q: Quake Engine on the native desktop as in Chromium mode (iso/qt/shell2/quake164_t.js, the baseline): its window from the
+// Start menu, then in that window (a page of its own there) the steps of iso/qt/shell2/quake164_steps.js: Get free game data from the
+// Library's rudolf-quake package (same_rd.py's stand-in: rpk's status, the install job, the package's real files at /pkg/rudolf-quake/www/,
+// DIR/quake), Play and the first level drawn; then a person's clicks and keys (xdotool): a click on the game's screen captures the mouse,
+// Esc lets it go and the status says so, the next click captures it again (it could not: null == the absent GPU canvas), the keyboard
+// turns the player.
+// Run by same_t.sh:   SAME_SCRIPT=quake164_t.js SAME_PORT=8643 SAME_DSP=:91 sh same_t.sh OUT   (QUAKE164_LIB: the package's files; else
+// ../rudolfos-library/apps/rudolf-quake/www beside this repository)
+const fs = require('fs'), path = require('path'), cp = require('child_process');
+const [BIN, D, OUT, PORT, DSP] = process.argv.slice(2);
+const W = 1920, H = 1080, BASE = 'http://127.0.0.1:' + PORT;
+const LIBQ = process.env.QUAKE164_LIB || path.join(__dirname, '../../../../rudolfos-library/apps/rudolf-quake/www');
+const PW = JSON.parse(fs.readFileSync(path.join(D, 'keys.json'))).Ann.pw, ST = require('./same_state.js'), {STEPS} = require('../shell2/quake164_steps.js');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const env0 = Object.assign({}, process.env, {DISPLAY: DSP, LC_ALL: 'C.UTF-8'}), xdo = a => cp.execSync('xdotool ' + a, {env: env0}).toString();
+const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + JSON.stringify(d).slice(0, 900) : '')) };
+fs.mkdirSync(OUT, {recursive: true}); fs.writeFileSync(path.join(D, 'quake'), LIBQ); try { fs.unlinkSync(path.join(D, 'quake-inst')) } catch (e) {}
+let NP = null; const TEV = path.join(D, 'teval');
+const nlines = k => { try { return fs.readFileSync(path.join(D, 'state'), 'utf8').split('\n').filter(x => x.startsWith(k + ' ')) } catch (e) { return [] } };
+const nst = k => { const l = nlines(k)[0]; return l ? l.slice(k.length + 1) : null };
+const nhit = k => { const l = nlines('hit').find(x => x.startsWith('hit ' + k + ' ')); if (!l) return null; const a = l.split(' ').slice(3).map(Number); return [a[0] + a[2] / 2, a[1] + a[3] / 2].map(Math.round) };
+const mrow = k => { const l = nlines('mrow').find(x => x.split(' ')[1] == k); if (!l) return null; const a = l.split(' ').slice(2).map(Number); return [a[0] + 40, a[1] + a[3] / 2].map(Math.round) };
+async function until(f, ms) { const t = Date.now(); while (Date.now() - t < (ms || 20000)) { const r = await f(); if (r) return r; await wait(200) } return null }
+async function ev(js, ms) { const o = TEV + '.out', got = () => { try { return fs.readFileSync(o, 'utf8').split('\n').filter(x => x.startsWith('quake ')) } catch (e) { return [] } }, n0 = got().length;
+  const fd = fs.openSync(TEV, fs.constants.O_RDWR); fs.writeSync(fd, 'quake ' + js.replace(/\n/g, ' ') + '\n'); fs.closeSync(fd); await until(() => got().length > n0, ms || 10000); const r = got()[n0]; return r == null ? null : r.slice(6) }
+/* (what a promise gives: kept in the page, then read) */
+async function evp(js, ms) { await ev('(()=>{window.__r=null;(async()=>{try{window.__r=JSON.stringify(await ' + js + ')}catch(e){window.__r=JSON.stringify({err:String(e)+" "+String(e&&e.stack)})}if(window.__r==null)window.__r="1"})();return 1})()'); let r = null; await until(async () => { const x = await ev('window.__r'); if (x && x != 'null') r = x; return r }, ms || 60000); return r ? JSON.parse(r) : null }
+const client = () => { const l = nlines('client').find(x => / app=quake /.test(x)); if (!l) return null; const a = l.split(' '); return {x: +a[3], y: +a[4], w: +a[5], h: +a[6]} };
+async function menuRow(k) { if (nst('menu') != '1') { const h = nhit('start -'); if (h) xdo('mousemove ' + h.join(' ') + ' click 1') } await until(() => nst('menu') == '1' && nlines('mrow').length > 5, 6000);
+  const r0 = (nlines('mrow')[0] || 'mrow x 0 0 0 0').split(' ').slice(2).map(Number); for (let i = 0; i < 40 && !mrow(k); i++) { xdo('mousemove ' + (r0[0] + 60) + ' ' + (r0[1] + 100) + ' click 5'); await wait(150) } return mrow(k) }
+async function native() {
+  ST.state(D, {}, {}); try { fs.unlinkSync(path.join(D, 'session')) } catch (e) {} cp.execSync('mkfifo ' + TEV);
+  const env = Object.assign({}, env0, {HOME: D, RUDOLF_NATIVE_STATE: path.join(D, 'state'), RUDOLF_NATIVE_TEST_EVAL: TEV, LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'}), lg = fs.openSync(path.join(OUT, 'native.log'), 'a');
+  NP = cp.spawn(BIN, ['--size=' + W + 'x' + H, '--draw=soft', '--base=' + BASE], {env, stdio: ['ignore', lg, lg], cwd: D});
+  await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return'); await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await wait(4000);
+  for (let i = 0; i < 3 && !client(); i++) { const q = await menuRow('quake'); if (q) xdo('mousemove ' + q.join(' ') + ' click 1'); await until(client, 20000); if (nst('menu') == '1') xdo('key Escape') }
+  ok('Native: Quake Engine opens from the Start menu in a window of its own', !!client(), {client: nlines('client'), mrow: nlines('mrow').slice(0, 3)});
+  await until(async () => /true/.test(await ev("String(typeof quakeApp=='function'&&!!(QAPP.W&&wins.includes(QAPP.W)))")), 30000); await wait(2000);
+  await ev(STEPS);
+  const t1 = await ev("QAPP.W.body.innerText.replace(/\\s+/g,' ')");
+  ok('Native: with no data it says so, and Get free game data is there', /No game data yet/.test(t1 || '') && /Get free game data/.test(t1 || ''), t1);
+  const f = await evp('__q164free()', 300000);
+  ok('Native: Get free game data asks first, rpk installs the Library package, progress then Installed', f && /Rudolf OS Library/.test(f.asked || '') && fs.existsSync(path.join(D, 'quake-inst')) && f.says.some(s => /Downloading free game data/.test(s)) && /Installed LibreQuake demo data/.test(f.says.at(-1)), f);
+  ok('Native: the manifest\'s files are in C:\\PROGRAMS\\QUAKE\\ID1, Play on', f && JSON.stringify(f.files) == JSON.stringify(['LIBREQUAKE-COPYING.TXT', 'LIBREQUAKE-CREDITS.TXT', 'PAK0.PAK', 'PAK1.PAK', 'PAK2.PAK']) && f.play, f);
+  const g = await evp('__q164play()', 90000);
+  ok('Native: Play: the engine starts, the first level loads and is drawn (not blank), at a playable speed', g && g.start && g.level && g.level.health > 0 && g.nz > g.n / 3 && g.fps >= 15, g);
+  /* a person's clicks and keys, on the game's screen (the page starts 1 and 35 pixels into the window's frame) */
+  const b = await evp('__q164box()'), c = client(); const at = b && c ? [c.x + 1 + b[0] + Math.round(b[2] / 2), c.y + 35 + b[1] + Math.round(b[3] / 2)] : null;
+  const lock = async () => { await wait(1500); return evp('__q164lock()') };
+  if (at) xdo('mousemove ' + at.join(' ') + ' click 1'); const l1 = await lock();
+  ok('Native: a click on the game\'s screen captures the mouse, and says so', l1 && l1.lock && /mouse captured/.test(l1.say), {l1, b, c});
+  xdo('key Escape'); const l2 = await lock();
+  ok('Native: Esc lets it go, and the status says so (it said "captured" for ever)', l2 && !l2.lock && /click the screen to capture the mouse/.test(l2.say), l2);
+  if (at) xdo('mousemove ' + at.join(' ') + ' click 1'); const l3 = await lock();
+  ok('Native: ...and the next click captures it again (it could not)', l3 && l3.lock && /mouse captured/.test(l3.say), l3);
+  const p1 = await evp('__q164pix()'); xdo('keydown Left'); await wait(800); xdo('keyup Left'); await wait(400); const p2 = await evp('__q164pix()');
+  ok('Native: the keyboard turns the player (the picture changes)', p1 && p2 && p1.h != p2.h, [p1, p2]);
+  cp.execSync('import -window root ' + path.join(OUT, 'quake.nat-full.png'), {env: env0});
+  xdo('key Escape'); NP.kill();
+}
+(async () => {
+  try { await native() } catch (e) { ok('Native did the steps', 0, e.stack); if (NP) NP.kill() }
+  console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);
+})();

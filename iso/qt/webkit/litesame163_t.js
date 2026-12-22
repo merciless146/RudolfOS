@@ -30,6 +30,9 @@ for (const k of PAGES) { CASES.push({n: 'set-' + k, steps: [['settings', k]], pa
    icon's amber mark, the network pop-up with the reason and Check again, Settings › Network's line (noinet64.js) */
 const NOINET = process.env.LITE_NOINET ? {ok: true, gateway: '192.168.43.1', dns: '192.168.43.1', wifiTools: false, interfaces: [{name: 'wlan0', ip: '192.168.43.7/24', state: 'up', wireless: true, virtual: false, default: true, ssid: 'Phone', rssi: -55, rx: 0, tx: 0}], portal: {state: 'none', url: '', since: 1, network: 'wlan0 192.168.43.7', why: process.env.LITE_NOINET}} : null;
 if (NOINET) CASES.push({n: 'noinet-bar', steps: [], parts: ['bar']}, {n: 'noinet-fly', steps: [['netpop']], parts: ['fly']}, {n: 'noinet-set', steps: [['settings', 'net']], parts: ['win']});
+/* 1.6.4 (track M, the owner 2026-12-21: the network pop-up cut off on Native): Lite's own, the page's, with its Wi-Fi part (settings_rd.json:
+   Wi-Fi tools, two saved networks, five in range), at its top and scrolled to its end */
+CASES.push({n: 'netwifi-fly', steps: [['netpop']], parts: ['fly']}, {n: 'netwifi-fly-end', steps: [['netpop'], ['flyend']], parts: ['fly']});
 CASES.push({n: 'lock', steps: [['lock']], parts: ['screen']});   /* (last: the page stays locked; its box comes at a key or click) */
 const only = c => !ONLY || ONLY.split(',').some(o => c.n == o || c.n.startsWith(o + '-'));
 // ---- Chromium (the reference)
