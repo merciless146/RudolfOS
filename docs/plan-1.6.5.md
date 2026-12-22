@@ -369,3 +369,27 @@ to be looked at properly before a release that carries it.
 - **Owner's checklist:** add a Gmail account (with an app password until OAuth), an Outlook.com account and the internet
   provider's; read, reply, send with an attachment; a newsletter's pictures stay hidden until allowed; a mail with an attachment
   opens it through the download check; sign out and back in: the mail is there and no password was asked for again.
+
+### Part 13. Subpixel (coloured) text on the native desktop (the owner, 2026-12-22: "Put B on the roadmap for 1.6.5")
+From 1.6.4's Part 27, whose finding this starts from. Rudolf OS smooths text in grey on every desktop, so nothing is wrong today:
+Chromium and Native match on a real computer. But where fontconfig asks for subpixel smoothing (GitHub's runner does), Chromium
+follows it and Native does so only in part: its web engine draws subpixel text only in an opaque layer, and the desktop icons'
+names and most windows' text are in layers that are not opaque. 1.6.4 made Native ask fontconfig (`iso/sys/fcrgba.h`) and runs the
+comparisons under Rudolf OS's own grey setting. This part makes Native able to follow a subpixel setting everywhere Chromium does.
+1. **Measure first.** Which layers hold Native's text and why each one is a layer (a transform, `will-change`, a fixed position,
+   opacity), beside what Chromium does with the same page; what making each opaque, or no layer, costs in frame time, memory and
+   input lag (Part 6's measurements). Written into this part with a list of what can change and what cannot.
+2. **The owner's decision, from item 1's numbers:** go or no-go, and whether Rudolf OS then offers "Text smoothing" (grey, as
+   now, or subpixel) in Settings. Without that choice nobody sees a difference, because Rudolf OS's own setting is grey.
+3. **The layers.** The changes item 1 found sound, for Native only: the page is shared with Chromium, whose drawing does not change
+   by a pixel. Text over see-through parts (blur, the wallpaper under icons' names) stays grey where Chromium's does.
+4. **The shell's own text** (Pango, `css_layout`: the taskbar, menus, notifications), grey today, follows the same setting where
+   Chromium's does.
+5. **Tests.** The comparisons of 1.6.4's Part 27 (`icons-line`; the transfers check's native-side, native-cloud, native-watch and
+   native-trash) run twice, under a grey and under a subpixel fontconfig, Chromium's pictures taken live each time, the limits as
+   they are; `textaa164_t.sh`'s non-opaque case checked instead of only printed; frame time and memory no worse than before.
+- **Depends on:** Part 11 (the compositor), if it goes first: it changes how Native's windows are layered, so item 1 is measured
+  after it.
+- **Who:** Claude (Native's drawing). Lite follows the page; its text is checked too.
+- **Owner's checklist:** on Native (Vivobook, Dell), text in File Explorer, Settings and under the desktop's icons, with each
+  setting, beside Chromium mode; windows move and open as smoothly as before.
