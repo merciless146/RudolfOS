@@ -7364,11 +7364,13 @@ static void wf_summary(cairo_t *cr, int draw, const char *t, int wt, int open, d
 	else { cairo_move_to(cr, x + .2, cym - 3.6); cairo_line_to(cr, x + 7.3, cym); cairo_line_to(cr, x + .2, cym + 3.6); }
 	cairo_close_path(cr); srca(cr, ink); cairo_fill(cr); wf_btn(k, x, y, 330, l12);
 }
-/* an input (Chromium's: 1 px var(--bd) border, 4 px corners, 1 px 2 px of padding; the placeholder #757575; a caret where typed) */
-static void wf_input(cairo_t *cr, int draw, const char *val, const char *ph, int pass, int focus, double px, double x, double y, double w, double h, int dark, const char *k)
+/* an input: the page's (.r2: 1 px var(--bd) border, 4 px corners) or, DEF, Chromium's own (a 2 px border drawn as 1 px #767676 at its outer
+   edge, 2 px corners); 1 px 2 px of padding; the placeholder #757575; focused, the page's 2 px #2563eb ring 2 px outside; a caret where typed */
+static void wf_input(cairo_t *cr, int draw, const char *val, const char *ph, int pass, int focus, double px, double x, double y, double w, double h, int dark, const char *k, int def)
 {
-	if (!draw) return; Box b; memset(&b, 0, sizeof b); b.rad = 4; b.bw = WB1; b.bg = cx("#ffffff", 1); b.bc = cx(dark ? "#334155" : "#d1d5db", 1); box_paint(cr, x, y, w, h, &b);
-	if (focus) { Box o; memset(&o, 0, sizeof o); o.rad = 5; o.bw = 2; o.bc = cx("#101010", 1); box_paint(cr, x - 1, y - 1, w + 2, h + 2, &o); }
+	if (!draw) return; Box b; memset(&b, 0, sizeof b); b.rad = def ? 2 : 4; b.bw = WB1; b.bg = cx("#ffffff", 1); b.bc = def ? cx("#767676", 1) : cx(dark ? "#334155" : "#d1d5db", 1); box_paint(cr, x, y, w, h, &b);
+	if (focus) { Box o; memset(&o, 0, sizeof o); o.rad = def ? 0 : 6; o.bw = 2; o.bc = cx("#2563eb", 1); box_paint(cr, x - 4, y - 4, w + 8, h + 8, &o); }
+	double bx = def ? 2 : 1; x += bx - 1; w -= 2 * (bx - 1);
 	char sh[320] = ""; if (pass && val[0]) { int n = g_utf8_strlen(val, -1); for (int i = 0; i < n && i < 80; i++) strcat(sh, "•"); } else snprintf(sh, sizeof sh, "%s", val);
 	double a, d; a = css_ascent(cr, UIFAM, 400, px, &d); double ty = y + (h - (a + d)) / 2; cairo_save(cr); cairo_rectangle(cr, x + 3, y + 1, w - 6, h - 2); cairo_clip(cr);
 	double tw = sh[0] ? css_text(cr, sh, UIFAM, 400, px, x + 3, ty, a + d, cx("#111111", 1), 0) : (css_text(cr, ph, UIFAM, 400, px, x + 3, ty, a + d, cx("#757575", 1), 0), 0);
@@ -7378,12 +7380,12 @@ static void wf_input(cairo_t *cr, int draw, const char *val, const char *ph, int
 static double wf_pwform(cairo_t *cr, int draw, int dark, double x, double y, double l12, double l13, RGBA ink, RGBA msgc)
 {
 	double fx = x + 32, fw = 298, ix = fx + WB1 + 10, iw = fw - 20 - 2 * WB1, sw = 4 + 13 + 3 + css_width(cr, " Show", UIFAM, 400, 12), pw = iw - 10 - sw;
-	char e[8][320]; int ne = WF.pwerr[0] ? wf_wrap(cr, WF.pwerr, UIFAM, 400, 13, iw, e, 8) : 0; double eh = fmax(14, ne * l13), h = 2 * WB1 + 20 + 36 + 10 + eh + 14 + 36;
+	char e[8][320]; int ne = WF.pwerr[0] ? wf_wrap(cr, WF.pwerr, UIFAM, 400, 13, iw, e, 8) : 0; double eh = fmax(18, ne * l13), h = 2 * WB1 + 20 + 42 + 10 + eh + 14 + 36;   /* (the input 36 px inside its 2 px border and 1 px padding: 42) */
 	if (draw) { Box b; memset(&b, 0, sizeof b); b.rad = 8; b.bw = WB1; b.bc = cx(dark ? "#334155" : "#d1d5db", 1); box_paint(cr, fx, y, fw, h, &b); }
-	double yy = y + WB1 + 10; wf_input(cr, draw, WF.pw, "Password", !WF.pwshow, WF.focus == 1, 15, ix, yy, pw, 36, dark, "wfp");
-	{ double lx = ix + pw + 10; double a, d; a = css_ascent(cr, UIFAM, 400, 12, &d); double ly = yy + (36 - 19) / 2; wf_check(cr, draw, lx, ly, WF.pwshow, 0);
+	double yy = y + WB1 + 10; wf_input(cr, draw, WF.pw, "Password", !WF.pwshow, WF.focus == 1, 15, ix, yy, pw, 42, dark, "wfp", 1);
+	{ double lx = ix + pw + 10; double a, d; a = css_ascent(cr, UIFAM, 400, 12, &d); double ly = yy + (42 - 19) / 2; wf_check(cr, draw, lx, ly, WF.pwshow, 0);
 		if (draw) css_text(cr, " Show", UIFAM, 400, 12, lx + 20, ly + 16 - a, a + d, ink, 0); fl_rec("Show"); wf_btn("wfsh", lx, ly, sw, 19); }
-	yy += 36 + 10; if (draw) for (int i = 0; i < ne; i++) css_text(cr, e[i], UIFAM, 400, 13, ix, yy + i * l13, l13, cx("#dc2626", 1), 0); if (ne) fl_rec(WF.pwerr); yy += eh + 14;
+	yy += 42 + 10; if (draw) for (int i = 0; i < ne; i++) css_text(cr, e[i], UIFAM, 400, 13, ix, yy + i * l13, l13, cx("#dc2626", 1), 0); if (ne) fl_rec(WF.pwerr); yy += eh + 14;
 	double gw = wf_bw(cr, "Connect", 14), xw = wf_bw(cr, "Cancel", 14); wf_button(cr, draw, "Connect", "wfgo", ix, yy, gw, 36, dark, 0, 0); wf_button(cr, draw, "Cancel", "wfx", ix + gw + 8, yy, xw, 36, dark, 0, 0);
 	(void)msgc; (void)l12; return h;
 }
@@ -7479,7 +7481,7 @@ static double wf_part(cairo_t *cr, int draw, int dark, double x, double y0, doub
 	y += 10; wf_summary(cr, draw, "Country", 400, WF.advopen, x, y, l12, ink, "wfadv"); y += l12; *mb = 0;
 	if (WF.advopen) { y += 10; int n = wf_para(cr, draw, "Which channels and transmit power your Wi-Fi may use depend on the country. Set yours if some networks do not show up.", 400, 13, x, y, 330, l13, msgc); y += fmax(18, n * l13);
 		wf_txt(cr, draw, "Country code", 400, 12, x, y + (23 - l12) / 2, l12, ink, 0); char up[8]; snprintf(up, sizeof up, "%s", WF.cc); for (char *p = up; *p; p++) *p = g_ascii_toupper(*p);
-		wf_input(cr, draw, up, "E.G. US, GB, DE", 0, WF.focus == 2, 40 / 3.0, x + 140, y, 80, 23, dark, "wfcc");
+		wf_input(cr, draw, up, "E.G. US, GB, DE", 0, WF.focus == 2, 40 / 3.0, x + 140, y, 80, 23, dark, "wfcc", 0);
 		wf_button(cr, draw, "Set", "wfccs", x, y + 33, 130, WBH, dark, 0, 0); y += 33 + WBH; *mb = 10; }
 	return y - y0;
 }

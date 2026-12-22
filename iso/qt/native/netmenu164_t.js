@@ -33,6 +33,8 @@ const CASES = [
   {n: 'all', net: {ok: true, wifiTools: true, interfaces: [WLAN, Object.assign({}, ETH, {state: 'up', ip: '192.168.2.9/24', speed: 1000}), CELL], portal: {state: 'none', url: '', since: 1, network: 'wlan0 192.168.1.5', why: 'refused'}}, wifi: WIFI, vpn: VPNS},
   {n: 'notools', net: {ok: true, interfaces: [WLAN, ETH, CELL]}, vpn: VPNS, scales: [100]},   /* (at 125 % its only difference left is how the letters are drawn
      zoomed, 2.02 %: track N's, Part 27) */
+  /* (Connect on a new network: its password asked under its row, typed, and the network joined with it, on both) */
+  {n: 'join', net: {ok: true, wifiTools: true, interfaces: [WLAN, ETH]}, wifi: WIFI, join: 'Flat 3', joinAt: 2, scales: [100]},
   /* (the menu re-sized while open: no network found at first, then Refresh finds them; at 100 % its pictures, at both its place and size) */
   {n: 'grow', net: {ok: true, wifiTools: true, interfaces: [WLAN, ETH]}, wifi: Object.assign({}, WIFI, {scan: 'bssid / frequency / signal level / flags / ssid'}), grow: WIFI}
 ];
@@ -68,11 +70,20 @@ async function stdCase(BR, c, sc, scrollEnd) {
     walk(e, 0); return L.join('\n') }));
   const f = path.join(OUT, c.n + '-' + W + 'x' + H + '-' + sc + '.full.std.png'); await p.screenshot({path: f});
   let fe = null; if (m.sh > m.ch + 1) { await p.evaluate(() => { const e = document.querySelector('.np'); e.scrollTop = e.scrollHeight }); await wait(300); fe = f.replace('.full.std.png', '.end.full.std.png'); await p.screenshot({path: fe}) }
+  let jn = null; if (c.join) { try { fs.unlinkSync(path.join(D, 'body-wifi_connect')) } catch (e) {}
+    await p.evaluate(() => { document.querySelector('.np').scrollTop = 0 }); await wait(200);
+    const b = await p.evaluate(n => { const r = [...document.querySelectorAll('.np .wfl .wfrow')].find(x => x.querySelector('.wfnm').textContent == n); const q = r.querySelector('button').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2] }, c.join);
+    await p.mouse.click(b[0], b[1]); await p.clock.runFor(200); await wait(300); await p.mouse.move(300, 300); await wait(200);
+    if (process.env.NETMENU_DUMP) fs.writeFileSync(path.join(OUT, c.n + '-' + sc + '.form.dump.txt'), await p.evaluate(() => { const e = document.querySelector('.np'), o = e.getBoundingClientRect();
+      return [...document.querySelectorAll('.wfpw, .wfpw *')].map(k => { const b = k.getBoundingClientRect(), cs = getComputedStyle(k); return k.tagName + '.' + k.className + ' ' + [b.left - o.left, b.top - o.top, b.width, b.height].map(v => v.toFixed(1)).join(',') + ' pad=' + cs.padding + ' bd=' + cs.border + ' r=' + cs.borderRadius + ' fs=' + cs.fontSize + ' ol=' + cs.outline + ' oo=' + cs.outlineOffset + ' bg=' + cs.backgroundColor }).join('\n') }));
+    const fj = path.join(OUT, c.n + '-' + W + 'x' + H + '-' + sc + '.form.full.std.png'); await p.screenshot({path: fj});
+    await p.keyboard.type('correcthorse'); await p.keyboard.press('Enter'); await p.clock.runFor(300); await wait(800);
+    jn = {f: fj, body: (() => { try { return fs.readFileSync(path.join(D, 'body-wifi_connect'), 'utf8') } catch (e) { return null } })()} }
   let g = null; if (c.grow) {   /* (Refresh finds the networks: the menu grows, kept above the taskbar) */
     fs.writeFileSync(path.join(D, 'wifi'), JSON.stringify(c.grow)); await p.evaluate(() => { const e = document.querySelector('.np'); e.scrollTop = 0; e.querySelector('.wfre').click() });
     for (let i = 0; i < 4; i++) { await p.clock.runFor(300); await wait(200) } await p.waitForFunction(() => document.querySelectorAll('.np .wfl .wfrow').length > 0, null, {timeout: 15000}); await p.clock.runFor(300); await wait(300);
     g = await p.evaluate(() => { const r = document.querySelector('.np').getBoundingClientRect(); return {r: [r.left, r.top, r.width, r.height].map(Math.round), words: [...document.querySelectorAll('.np .wfnm')].map(e => e.textContent)} }) }
-  await ctx.close(); return {f, fe, m, errs, placed, g};
+  await ctx.close(); return {f, fe, m, errs, placed, g, jn};
 }
 // ---- Native
 let NP = null;
@@ -100,11 +111,19 @@ async function natCase(c, sc) {
   const sv = nst('flyscroll'), f = path.join(OUT, c.n + '-' + W + 'x' + H + '-' + sc + '.full.nat.png'); cp.execSync('import -window root ' + f, {env: env0});
   let fe = null; if (sv && +sv.split(' ')[1] > 0) { const s = nhit('fly -') || [r[0] + r[2] / 2, r[1] + r[3] / 2]; xdo('mousemove ' + Math.round(r[0] + r[2] / 2) + ' ' + Math.round(r[1] + r[3] / 2)); for (let i = 0; i < 40; i++) xdo('click 5'); await wait(800);
     fe = f.replace('.full.nat.png', '.end.full.nat.png'); cp.execSync('import -window root ' + fe, {env: env0}) }
+  let jn = null; if (c.join) { try { fs.unlinkSync(path.join(D, 'body-wifi_connect')) } catch (e) {}
+    xdo('mousemove ' + Math.round(r[0] + r[2] / 2) + ' ' + Math.round(r[1] + r[3] / 2)); for (let i = 0; i < 40; i++) xdo('click 4'); await wait(600);
+    const b = nlines('flybtn').filter(l => /^flybtn wfc:/.test(l)).map(l => l.split(' '));
+    /* (the row's own Connect: the networks in the order drawn, Flat 3 the third) */ const at = b.find(a => a[1] == 'wfc:' + c.joinAt);
+    if (at) xdo('mousemove ' + at[2] + ' ' + at[3] + ' click 1'); await wait(800); xdo('mousemove 300 300'); await wait(500);
+    const fj = path.join(OUT, c.n + '-' + W + 'x' + H + '-' + sc + '.form.full.nat.png'); cp.execSync('import -window root ' + fj, {env: env0});
+    xdo('type --delay 40 correcthorse'); xdo('key Return'); await wait(1500);
+    jn = {f: fj, r: (nst('fly') || '').split(' ').slice(1, 5).map(Number), body: (() => { try { return fs.readFileSync(path.join(D, 'body-wifi_connect'), 'utf8') } catch (e) { return null } })()} }
   let g = null; if (c.grow) { fs.writeFileSync(path.join(D, 'wifi'), JSON.stringify(c.grow)); xdo('mousemove ' + Math.round(r[0] + r[2] / 2) + ' ' + Math.round(r[1] + r[3] / 2)); for (let i = 0; i < 40; i++) xdo('click 4'); await wait(500);
     const b = nlines('flybtn').find(l => l.split(' ')[1] == 'wfre'); if (b) { const a = b.split(' '); xdo('mousemove ' + a[2] + ' ' + a[3] + ' click 1') }
     await until(() => +((nst('flywifi') || '').split(' ')[4]) > 0, 15000); await wait(1200);
     g = {r: (nst('fly') || '').split(' ').slice(1, 5).map(Number), words: nlines('flytext').map(l => l.split(' ').slice(2).join(' '))} }
-  return {f, fe, m: {r, words, scroll: sv}, g};
+  return {f, fe, m: {r, words, scroll: sv}, g, jn};
 }
 /* (scaled, the letters of a zoomed font are drawn by each engine at its own sub-pixel places: how they are drawn is track N's, Part 27; the
    menu's parts are compared with a pixel's give, pxdiff.py's SHIFT, as WebKit's pages are against Chromium's) */
@@ -129,6 +148,10 @@ function cmp(a, b, ra, rb, out, sh) { return JSON.parse(cp.execSync(['python3', 
     { const ns = !!(n.m.scroll && +n.m.scroll.split(' ')[1] > 0), ss = s.m.sh > s.m.ch + 1, past = s.placed && (s.placed[0] + s.placed[2] > W || s.placed[1] + s.placed[3] > H);
       ok(k + 'scrolled only where Chromium scrolls' + (past ? ", or where Chromium's own menu goes past the screen's edge" : ''), ns == ss || (past && ns && !ss), {std: [s.m.sh, s.m.ch], nat: n.m.scroll}) }
     const d = cmp(s.f, n.f, s.m.r, n.m.r.length == 4 ? n.m.r : s.m.r, path.join(OUT, c.n + '-' + W + 'x' + H + '-' + sc), sc != 100 ? 1 : 0); ok(k + "the menu's picture (" + d.pct + ' % differ)', d.pct <= LIMIT, d);
+    if (c.join) { const want = c.join + '\ncorrecthorse\npsk';
+      ok(k + 'Connect on ' + c.join + ', its password typed: Chromium joins it with that password', s.jn && s.jn.body == want, s.jn && s.jn.body);
+      ok(k + 'Connect on ' + c.join + ', its password typed: Native joins it with that password', n.jn && n.jn.body == want, n.jn && n.jn.body);
+      if (s.jn && n.jn) { const d = cmp(s.jn.f, n.jn.f, s.m.r, n.m.r, path.join(OUT, c.n + '-' + W + 'x' + H + '-' + sc + '.form')); ok(k + "the password's form under its row, the picture (" + d.pct + ' % differ)', d.pct <= LIMIT, d) } }
     if (c.grow) { const a = s.g, b = n.g, k2 = k + 'Refresh found the networks: ';
       const most = s.m.sh > s.m.ch + 1;   /* (already at its most, 75 % of the screen, it stays so and scrolls further) */
       ok(k2 + "Chromium's menu " + (most ? 'kept at its most' : 'grew') + ' (' + s.m.r[3] + ' to ' + (a && a.r[3]) + ' px), above the taskbar', a && (most ? a.r[3] == s.m.r[3] : a.r[3] > s.m.r[3] + 100) && (s.placed || above(a.r)), {before: s.m.r, after: a && a.r});
