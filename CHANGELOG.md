@@ -115,6 +115,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
   account that had chosen Line (wireframe) has Line icons after its next sign-in, its pictures unchanged; one with Emoji keeps
   Emoji. Search in Settings and in Personalize finds "Line icons". Tests: `iso/qt/shell2/ickinds164_t.js`, `icline164_t.js`,
   `settings_t.js` (ickinds), `same_t.js` (icons-line).
+- Developers: Blitzen's evaluation (track B2): `iso/qt/blitzen/eval164/`, 59 problems people meet on Rudolf OS and 16 hostile
+  requests, asked of the real model engine with Rudolf OS's own model, its context packs, its look-up and its Wi-Fi diagnosis, and
+  scored (the Blitzen evaluation check); the results and the improvements they call for are in `docs/plan-1.6.4.md`.
 - **The network menu on the native desktop shows all of itself, as on the Chromium desktop.** On the native desktop the
   taskbar's network menu stopped after the list of adapters on every computer with Wi-Fi: the Wi-Fi part the Chromium desktop
   shows under them (the network in use with Disconnect, the networks in range with Connect and a password box, Join a hidden
