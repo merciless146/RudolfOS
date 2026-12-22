@@ -3979,17 +3979,24 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
 14. **The keyboard in File Explorer.** Missing: Shift+arrows (a range), Home, End, Page Up/Down, Left/Right in the icon view (Up/Down
     move one item there, not one row), typing a name's first letters, Ctrl+L / Alt+D / F4 for the address bar, Ctrl+Shift+N, Escape
     to clear the selection. **Test:** `xkeys164_t.js` on the three engines. S-M.
-15. **Names on the disk put in capitals (the owner's decision).** A file of the account's home renamed or made in File Explorer is
-    written in capitals (`startRename` upper-cases; `NEW FOLDER`), so `package.json` renamed to `package2.json` is `PACKAGE2.JSON` to
-    every Linux app. 1.6.3 Part 26 item 2 left C:'s capitals as the owner's call. **Needs the owner's decision:** keep the case
-    typed for files in the home on the disk (C:'s own system folders unchanged), or not.
+15. **Names on the disk keep the case typed (the owner, 2026-12-22: "For item 15, yes, it should keep the case").** A file of the
+    account's home renamed or made in File Explorer is written in capitals (`startRename` upper-cases; `NEW FOLDER`), so
+    `package.json` renamed to `package2.json` is `PACKAGE2.JSON` to every Linux app. **Fix:** in the account's home on the disk a
+    name keeps the case typed (renaming, New folder, New file, the batch rename, an extraction's names, a copy's free name); C:'s
+    own system folders and an account kept in the browser's storage stay as they are. A name differing from another only in case
+    is a name of its own on the disk, and File Explorer's "already exists" check follows the disk's rule. **Test:**
+    `xcase164_t.js` (Chromium; Lite and Native through the transfers check's jobs) with hometwo164_t's stand-in: the names written
+    to the disk exactly as typed. S. The account's files: reviewed by a fresh session.
 16. **Native's page dark while Chromium's is light, when the test runs without faketime** (seen once in this list's run at about 20:00
     local time, `explorer` and `file-menu` 85-87 % different; light and within 2 % with faketime). To be understood before it is
     taken for a test artefact: what decides the theme on each engine at that hour. S (finding the cause).
-17. **File Explorer as a native program** (1.6.3 Part 27, never built: `rudolf-files`, 15-40 MB a window instead of ~100 MB). By
-    AGENTS.md a native app built from the page's own is Freebuff's; with item 7 in, it is less pressing. **Needs the owner's
-    decision:** keep it in 1.6.4 (and who builds it), or move it to 1.6.5.
+17. **File Explorer as a native program, in 1.6.4, built by Claude Code (the owner, 2026-12-22: "keep it in 1.6.4. and it will be
+    built by Claude Code").** 1.6.3 Part 27, never built: `rudolf-files` on librudolf-ui, 15-40 MB a window instead of ~100 MB, as
+    Part 27 describes it (the window and the folders; the same requests the page makes and no new ones; what it does not do yet said
+    as such; the switch only once its checklist passes; `iso/qt/native/files164_t.sh`, built with `RUI_WERROR=1`, every view under
+    2 % of Chromium's). Built after items 1-16, in several PRs (the window and the folders; the context menu and the address bar;
+    the drives; the switch). L.
 
-**The order:** 1, 2, 3, 4, 5, 6, 7 (a, b, c), 8, 9, 10, 14, 11, 13, 12, 16; 15 and 17 wait on the owner. One PR at a time, each
-with the test that would have caught it, wired into a workflow; the security-sensitive ones (2, 3, 7, 10, 11) say a fresh Claude
+**The order:** 1, 2, 3, 4, 5, 6, 15, 7 (a, b, c), 8, 9, 10, 14, 11, 13, 12, 16, 17 (the owner's decisions of 2026-12-22). One PR at a time, each
+with the test that would have caught it, wired into a workflow; the security-sensitive ones (2, 3, 7, 10, 11, 15) say a fresh Claude
 session should review them before the merge.
