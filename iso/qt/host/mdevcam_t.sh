@@ -13,8 +13,11 @@ first() {   # the first plain rule (no $ENV= / @ / - prefix tricks) that matches
 for d in video0 video1 video10 media0 v4l-subdev3; do
 	r=$(first $d); ok "$d: group 1000, 660" "$([ "${r#* }" = "0:1000 660" ] && echo 1)" "$r"
 done
+# (1.6.4 Part 28: hidraw through joyperm, which decides its owner and then runs rudolf-debian devices itself)
+grep -q '^	\[ -x /usr/bin/rudolf-debian \] && \[ -z "$RUDOLF_TEST_SYS" \] && /usr/bin/rudolf-debian devices;;$' $HERE/../../sys/root/usr/lib/rudolf/joyperm
+ok "joyperm places a hidraw node in Debian (rudolf-debian devices), as mdev's own hidraw line did" "$([ $? = 0 ] && echo 1)"
 for d in video0 hidraw2 uinput; do
-	p=$(first $d | cut -d' ' -f1); ok "$d: placed in Debian when it comes or goes (rudolf-debian devices)" "$(grep -v '^#' "$C" | grep -F "$p " | grep -q '\*/usr/bin/rudolf-debian devices$' && echo 1)" "$p"
+	p=$(first $d | cut -d' ' -f1); ok "$d: placed in Debian when it comes or goes (rudolf-debian devices)" "$(grep -v '^#' "$C" | grep -F "$p " | grep -Eq '\*/usr/(bin/rudolf-debian devices|lib/rudolf/joyperm)$' && echo 1)" "$p"
 done
 r=$(first videox); ok "not a camera name (videox): no camera rule" "$([ -z "$r" ] && echo 1)" "$r"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
