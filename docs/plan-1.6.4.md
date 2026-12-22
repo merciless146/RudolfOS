@@ -3561,7 +3561,12 @@ or key in the repository, the Library or a test; no help finding games; the test
    - `gamesimport_t.sh`: a `.nes` added alone and from a ZIP, an `.fds` skipped with its reason, a ZIP of a `.sms` skipped as
      "a Master System game".
    - The core's build in `mkemu.sh` is checked by the workflow that builds the cores.
-- **Who:** Freebuff (the core's build, Emu's system, the tests: long, well-defined building with the Genesis as its model).
+- **Status (2026-12-22):** item 1 built (track N, branch `emu164-nescore`): FCEUmm `fb919fb` by `mkemu.sh nes`, 1,707,559 bytes
+  (224 KB xz); it reads a game only by its path or by libretro's extended game info, so `lr_api.c` answers
+  `RETRO_ENVIRONMENT_GET_GAME_INFO_EXT` for a game from memory, under the name `lr_name` gives (FCEUmm tells PAL by "(E)" in it);
+  the picture is 256 x 224 in RGB565 (the core cuts the 8 hidden lines top and bottom). `qt/emu/nescore164_t.js` (emu-check.yml's
+  `cores` job) plays the made-up `qt/emu/nesrom.js`. The core is in the Library's `rudolf-emu` 1.2.0 (its own PR). Next: items 2 to 5.
+- **Who:** Claude Code's track N (the owner, 2026-12-21: moved from Freebuff). Before that: Freebuff (the core's build, Emu's system, the tests: long, well-defined building with the Genesis as its model).
   Claude reviews `games-import.sh` (it runs as the account's user, or root for the shared library) and anything of rudolfd's.
 - **Owner's checklist:** an NES game of the owner's own, added from a USB stick or Downloads, on the Vivobook or the Dell, on
   Native and Chromium mode: it plays with sound; the keyboard, a gamepad and the on-screen pad; a battery save kept after closing
