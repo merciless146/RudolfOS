@@ -307,11 +307,13 @@ if(ONEAPP){addEventListener('storage',e=>{try{if(!USER||e.key!='bd95set:'+uid()|
  {const _ul=userLogin;userLogin=async function(){const r=await _ul.apply(this,arguments);oaSnap();return r}}}
 /* (1.6.0 Part 12, item 3) a notification's pop-up is the native shell's: shown in the screen's corner as on Standard, not in this window
    (its click: the notification's own action, run here, __oaToastAct) */
-if(ONEAPP&&window.__notifCentre){const NA=window.__notifCentre.add,ACTS={};window.__oaToastAct=id=>{const f=ACTS[id];delete ACTS[id];if(f)try{f()}catch(e){console.warn(e)}};
+/* (1.6.4 Part 19, item 6: its own button, opt.button, drawn by the shell below the text, bl its words; its click handed back here, __oaToastBtn) */
+if(ONEAPP&&window.__notifCentre){const NA=window.__notifCentre.add,ACTS={},BTNS={};window.__oaToastAct=id=>{const f=ACTS[id];delete ACTS[id];delete BTNS[id];if(f)try{f()}catch(e){console.warn(e)}};
+ window.__oaToastBtn=id=>{const f=BTNS[id];delete BTNS[id];delete ACTS[id];if(f)try{f()}catch(e){console.warn(e)}};
  window.__notifCentre.add=function(title,body,opt){const H=document.getElementById('ntoasts'),k=H?H.children.length:0,n=NA.apply(this,arguments);
-  try{if(oaOut()&&!(opt&&opt.quiet))oaPost({op:'note',t:n.t,b:n.b,k:n.k,at:String(n.at),wl:n.wl||''})}catch(e){}   /* (in the centre at once, and counted on its button) */
-  try{const h=document.getElementById('ntoasts');if(oaOut()&&h&&h.children.length>k){const d=h.lastElementChild;d.remove();const id=String(n.id);if(n.act)ACTS[id]=n.act;
-   oaPost({op:'toast',t:n.t,b:n.b,k:n.k,id,ms:String((opt&&opt.toast)||5000),why:d.querySelector('.bzwhy')?'1':'0',act:n.act?'1':'0',wl:n.wl||'',app:n.app||'',ic:n.ic||''})}}catch(e){console.warn(e)}return n}}
+  try{if(oaOut()&&!(opt&&opt.quiet))oaPost({op:'note',t:n.t,b:n.b,k:n.k,at:String(n.at),wl:n.wl||'',bl:n.bid&&n.bl||''})}catch(e){}   /* (in the centre at once, and counted on its button) */
+  try{const h=document.getElementById('ntoasts');if(oaOut()&&h&&h.children.length>k){const d=h.lastElementChild;d.remove();const id=String(n.id);if(n.act)ACTS[id]=n.act;const bf=typeof ncBtnAct=='function'&&n.bl?ncBtnAct(n):null;if(bf)BTNS[id]=bf;
+   oaPost({op:'toast',t:n.t,b:n.b,k:n.k,id,ms:String((opt&&opt.toast)||5000),why:d.querySelector('.bzwhy')?'1':'0',act:n.act?'1':'0',wl:n.wl||'',bl:bf?n.bl:'',app:n.app||'',ic:n.ic||''})}}catch(e){console.warn(e)}return n}}
 /* (an app's own window is not the desktop: its icons' grid is the screen's, not the window's, or every window opened, or a page never
    shown, as do-desk's, would squeeze the desktop's places into its own size and keep them) */
 if(ONEAPP&&typeof gridInfo=='function'){const _gi=gridInfo;gridInfo=function(){const g=_gi();try{const q=ONEAPP.q,zf=parseFloat(document.documentElement.style.zoom)||1,top=document.body.classList.contains('top'),
@@ -761,7 +763,7 @@ function oaAct1(da,q,fin,bg){
      page's storage; #app=do-wifi&op=metered&ssid=NAME&on=0|1) */
   if(da=='wifi'){try{const n=q.get('ssid')||'';if(n&&n.length<=96&&typeof appSetMetered=='function')appSetMetered(n,q.get('on')=='1')}catch(e){console.warn(e)}fin({});return true}
   /* (1.6.0 Part 12, item 3) quick settings' switches and the notifications' centre as the native shell draws them: the page's own
-     panels made unseen and the same button pressed (#app=do-qs&item=WORDS; #app=do-nc&op=clear|dnd&on=0|1|mute&on=0|1|dismiss&i=N|why&i=N) */
+     panels made unseen and the same button pressed (#app=do-qs&item=WORDS; #app=do-nc&op=clear|dnd&on=0|1|mute&on=0|1|dismiss&i=N|why&i=N|btn&i=N: 1.6.4, the item's own button) */
   /* (1.6.0) on=0|1: the switch as the shell shows it now, so a page that had not heard of a change yet does not undo it; the screen
      reader's "Screen reader on" said before the page closes (srSpeak: the voices', or rudolfd's say) */
   if(da=='qs'){let sr=0;try{qsToggle();const it=q.get('item'),on=q.get('on'),b=[...document.querySelectorAll('#qsp .qst')].find(x=>(x.querySelector('span')||{}).textContent==it);
@@ -780,7 +782,7 @@ function oaAct1(da,q,fin,bg){
     if(op=='clear')p.querySelector('.clr').click();
     else if(op=='dnd'){const c=p.querySelector('.dnd');if(c.checked!=(q.get('on')=='1')){c.checked=q.get('on')=='1';c.dispatchEvent(new Event('change'))}}
     else if(op=='mute'){const c=p.querySelector('.nmute');if(c&&c.checked!=(q.get('on')=='1')){c.checked=q.get('on')=='1';c.dispatchEvent(new Event('change'))}}
-    else if(op=='dismiss'||op=='why'){const it=p.querySelectorAll('.nitem')[+q.get('i')||0],b=it&&it.querySelector(op=='why'?'.bzwhy':'.nx');if(op=='why')OA.want=1;if(b)b.click()}
+    else if(op=='dismiss'||op=='why'||op=='btn'){const it=p.querySelectorAll('.nitem')[+q.get('i')||0],b=it&&it.querySelector(op=='why'?'.bzwhy':op=='btn'?'.nbtn':'.nx');if(op=='why')OA.want=1;if(b)b.click()}
     p.remove()}catch(e){console.warn(e)}
    if(op=='why'){setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}if(op=='dnd'||op=='mute')oaQsTold();fin({});return true}
   if(da=='mute'){try{const m=S.snd&&S.snd.master;if(m){m.on=!m.on;trayVol()}}catch(e){}setTimeout(()=>fin({}),400);return}}

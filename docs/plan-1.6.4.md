@@ -2526,6 +2526,22 @@ is fixed.
 5. **The owner's checklist (hardware, Stage B):** cold boots on the HP desktop, the Dell, the ThinkPad and the Vivobook: sound
    works each time; the start-up time as before (Settings › System health › Last starts); the system report from any start
    without sound (its "Sound" section says what the start and the checks did).
+6. **"Restart to bring sound back" (Claude, track SB; the owner, 2026-12-22: "one-click button").** On the ThinkPad T14 Gen 1 AMD
+   the speakers' HD Audio chip (0000:07:00.6) often does not answer after a start from fully off, and no software reset reaches it
+   (the development link, 2026-12-22: unbind and bind, D3hot, PCI remove and rescan, the ACP neighbour kept awake or released); a
+   Restart brings it back. Instead of an automatic restart: `codec-check`, when the chip still does not answer after its reset (not
+   for a graphics card's HDMI sound at function 1 beside a display controller, never from the check after a wake), appends `sound
+   nochip BOOTID` to `/run/rudolf/events` and keeps `/run/rudolf/sound-nochip` (the start's boot_id), which every answer of
+   rudolfd's `events` carries (`"sound":"nochip ID"`), so a desktop that starts later, the native desktop's service page, or a
+   second account still hears it. The page (`sndchip164.js`): once per start and per account, an error notification from Settings,
+   "No sound from the speakers" / "The sound chip did not start with the computer. A restart usually brings it back.", with the
+   button "Restart to bring sound back": the Power dialog's own Restart (unsaved work asked about as there; on Native the shell's
+   Power Restart). Notifications get their own button generally (`opt.button = {label, action, id}`: in the pop-up and, with an id,
+   in the centre; Native draws both and hands the click back). The System health line stays. Settings shows no sound state today
+   (nothing reads `sound-state`), so the notification alone. Tests: `codec58_t.sh` 9-15, `sndchip164_t.js` (Chromium),
+   `sndchip164_ci.py` (Lite), `same_t.js` toast-btn and fly-nc-btn (Native against Chromium); `sndchip164-check.yml`.
+   **Built** (branch `sound164-nochip`, waiting on the owner's merge and the ThinkPad's check: started from fully off without sound,
+   the notification appears, its button restarts, sound works after).
 - **Not this part:** a new rudolfd request (none is needed: the check runs as root from the session and `sound`), PipeWire as
   the sound server, WendigOS's sound (3.0's).
 
