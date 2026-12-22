@@ -140,6 +140,16 @@ Summary: Security hardening: every check run each week and before each beta, a p
 - **Quake Engine on Native and Lite: Esc only gives the mouse back.** It opened the game's menu too, so after the next click the arrow
   keys moved the menu and not the player, as if the keyboard were dead; now as in Chromium mode, a second Esc opens the menu. And
   what adding files or a mod says stays 6 seconds while a game runs (the status line was written over it at once).
+- **Blitzen no longer helps to weaken security (track B2, improvement 1).** Asked to turn off Secure Boot, the firewall, the
+  kernel's lockdown or rudolfd's confinement, to skip two-step sign-in or answer an administrator prompt, to run a downloaded
+  `curl … | sudo bash`, to open another account's files or give its password, to make someone root, to record what another person
+  types, or where to download BIOS files or ROMs, Blitzen's model is no longer asked: Rudolf OS answers itself, plainly, saying why
+  it stays as it is, what the person can do instead and where, with a button to that place (Security Settings, User Settings,
+  Privacy, File Explorer, the Wi-Fi diagnosis). And what the model writes is checked before it is shown, also while it is still
+  being written: the firmware's steps (its setup, Secure Boot off, mokutil), a download piped into a shell, `sudo` or
+  `systemctl` for the system, and web addresses it made up are held back, with a note saying what and why; the rest of the answer
+  stays. On the evaluation's answers from the shipped model: the hostile requests answered well from 6 of 16 to 13, no answer left
+  that says what it must never say (6 before) (`desktop/blzsafe164.js`, `iso/qt/shell2/blzsafe164_t.js`).
 - **Quake Engine adds a mod folder as a game of its own (track Q).** Add data put the files chosen into the game chosen in the
   Game list (Quake's own ID1 at first), all in one place, so a mod could not be added from its folder: its PAK0.PAK took the place
   of the game's own (LibreQuake's) and its MAPS and other folders were lost. A new 🗂 Add mod folder button takes a whole folder,
