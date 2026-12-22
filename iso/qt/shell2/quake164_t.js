@@ -5,13 +5,14 @@
 // canvas, null == gcv held when it was let go, so the status said "captured" for ever and a click never asked again); a saved
 // game written and loaded; the window maximized, made smaller and full screen (the game as large as each allows, 4:3: it stayed
 // 640x480 in the middle); closed, signed out and in again (kept in the home, nothing downloaded again); a second account;
-// Import ZIP of a release's layout; Add data. Lite and Native take the steps of quake164_steps.js (iso/qt/webkit/quake164_ci.py,
+// Import ZIP of a release's layout; Add data; 🗂 Add mod folder (the folder chooser, the mod kept as a game of its own: Add data put a
+// mod's files flat into ID1, its PAK0.PAK over LibreQuake's) and the mod played. Lite and Native take the steps of quake164_steps.js (iso/qt/webkit/quake164_ci.py,
 // iso/qt/native/quake164_t.js). The desktop page with a stand-in rudolfd answering as the real one does (rpk's status, the
 // install job, the account's home on a disk in memory, the installed package served at /pkg/rudolf-quake/www/ from the Library's
 // real files).
 //   node quake164_t.js [CHROME]   (build iso/www first; the Library's files are read from a rudolfos-library checkout next to
 //   this repository, ../rudolfos-library/apps/rudolf-quake/www, or QUAKE164_LIB)
-const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
+const {chromium} = require('playwright'); const {STEPS} = require('./quake164_steps.js'); const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../../..'), WWW = path.join(ROOT, 'iso/www');
 const LIBQ = process.env.QUAKE164_LIB || path.join(ROOT, '../rudolfos-library/apps/rudolf-quake/www');
 const PORT = +process.env.QUAKE164_PORT || 8641;
@@ -22,6 +23,7 @@ const M = {inst: {}, calls: [], job: {running: false, status: 0, log: ''}, fail:
 const status = () => ({ok: true, persistent: true, sources: [{loc: LIB, type: 'web', ok: true, library: true, count: 1, serial: 202612200000, checked: Math.floor(Date.now() / 1000)}],
   installed: Object.values(M.inst), available: Object.values(AV).map(a => ({...a, installed: M.inst[a.name] ? M.inst[a.name].version : null}))});
 // the account's home (rudolfd's home/*), a disk in memory
+const FSH = new Map();   // the computer's files: path -> bytes
 const DISK = new Map(), KEYS = new Map(), OPEN = new Set(); let VN = 1; const ver = () => 'v' + (VN++);
 const mk = a => { if (!DISK.has(a)) { const m = new Map(); ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', '.Trash', '.rudolf'].forEach(x => m.set(x, {d: 1})); DISK.set(a, m) } return DISK.get(a) };
 const parents = (m, rel) => { const p = rel.split('/'); for (let i = 1; i < p.length; i++) { const k = p.slice(0, i).join('/'); if (!m.has(k)) m.set(k, {d: 1}) } };
@@ -39,6 +41,12 @@ function api(method, a, q, body) { const p = new URLSearchParams(q || ''); M.cal
     if (KEYS.has(acct) && KEYS.get(acct) != k) return [403, {ok: false, error: 'wrong key'}]; KEYS.set(acct, k); mk(acct); OPEN.add(acct); return [200, {ok: true}] }
   if (a == 'home/lock') { OPEN.delete(acct); return [200, {ok: true}] }
   if (a == 'dl/incoming' || a == 'dl/quarantine' || a == 'dl/home') return [200, {ok: true, items: []}];
+  // the computer's own folders (rudolfd's fs/list and fs/read, as the account's user): a mod's folder in Downloads, for picker26.js's folder chooser
+  if (a == 'fs/list') { const d = p.get('path'), pre = d.replace(/\/$/, '') + '/', seen = new Map();
+    if (!/^\/home\/rudolf\/[A-Za-z]/.test(d)) return [404, {ok: false, error: 'no such folder'}];
+    for (const [k, b] of FSH) if (k.startsWith(pre)) { const r = k.slice(pre.length).split('/'); if (!seen.has(r[0])) seen.set(r[0], r.length > 1 ? {name: r[0], dir: true, size: 0, mtime: 0} : {name: r[0], dir: false, size: b.length, mtime: 1766300000000}) }
+    return [200, {ok: true, items: [...seen.values()]}] }
+  if (a == 'fs/read') { const b = FSH.get(p.get('path')); M.calls.push('read ' + p.get('path')); return b ? [200, b] : [404, {ok: false, error: 'no such file'}] }
   if (!a.startsWith('home/')) return [200, {ok: true}];
   if (!OPEN.has(acct)) return [423, {ok: false, error: 'the account\'s folder is locked'}];
   const rel = p.get('path') || '';
@@ -175,7 +183,23 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluate(() => { const s = QAPP.W.body.querySelector('.qg'); s.value = 'id1'; s.dispatchEvent(new Event('change')) });
   await p.setInputFiles('.qf', [{name: 'e9m9.bsp', mimeType: 'application/octet-stream', buffer: Buffer.from([29, 0, 0, 0, 1, 2, 3])}]); await wait(800);
   ok('19. Add data: a map added goes into ID1\\MAPS and is said', await q("!!(node(QROOT).ID1.MAPS||{})['E9M9.BSP']") && /1 file\(s\) added/.test(await say()), await say());
-  ok('20. no page error', !errs.length, errs);
+  // Add mod folder: a mod's folder (made up from LibreQuake's start map: its own PAK0.PAK holding maps/q164.bsp, a loose MAPS\Q164B.BSP,
+  // a README and a program that is not game data) chosen in the system's folder chooser, kept as a game of its own and played. Add data
+  // put the files chosen into the game chosen (ID1) and flat: the mod's PAK0.PAK took the place of LibreQuake's, its MAPS folder lost.
+  await p.evaluate(STEPS); const mf = await q('__q164modfiles()');
+  const MOD = '/home/rudolf/Downloads/LQMOD'; FSH.set(MOD + '/PAK0.PAK', Buffer.from(mf.pak, 'base64')); FSH.set(MOD + '/MAPS/Q164B.BSP', Buffer.from(mf.bsp, 'base64'));
+  FSH.set(MOD + '/README.TXT', Buffer.from('LQMOD: a made-up test mod\n')); FSH.set(MOD + '/SETUP.EXE', Buffer.from([77, 90, 0, 0])); FSH.set('/home/rudolf/Downloads/notes.txt', Buffer.from('x'));
+  await q("QAPP.W.say('')"); await p.click('.qmod'); await p.waitForSelector('.rfpick .pkr', {timeout: 8000}).catch(() => {});
+  const rows = await q("[...document.querySelectorAll('.rfpick .pkr')].map(r=>r.textContent.trim())");
+  await p.click('.rfpick .pkr >> text=LQMOD'); await p.click('.rfpick .rfok'); const t20 = Date.now(); while (Date.now() - t20 < 30000 && !/^Added|no Quake|too /.test(await say())) await wait(150);
+  const m20 = await q('__q164modstate()');
+  ok('20. 🗂 Add mod folder: the folder chooser lists folders only; the mod is kept as C:\\PROGRAMS\\QUAKE\\LQMOD, its folders in place, chosen in the Game list, said', JSON.stringify(rows) == JSON.stringify(['📁 LQMOD']) &&
+    JSON.stringify(m20.mod) == JSON.stringify(['MAPS', 'PAK0.PAK', 'README.TXT']) && m20.maps.includes('Q164B.BSP') && m20.games.includes('lqmod') && m20.chosen == 'lqmod' && /Added 3 file\(s\) as the mod LQMOD/.test(m20.say), {rows, m20});
+  ok('21. ...LibreQuake\'s own PAK0.PAK untouched, and a program in the folder is not read', m20.pak0 == mf.pak0 && m20.modpak == Buffer.from(mf.pak, 'base64').length && !M.calls.some(c => /SETUP\.EXE/.test(c)), {m20, pak0: mf.pak0});
+  const g22 = await q('__q164modplay()');
+  ok('22. Play with the mod: -game lqmod, its map in its own PAK0.PAK and its loose map in MAPS\\ both load and draw', g22.start && g22.game == 'lqmod' && g22.q164.ok && g22.q164b.ok && g22.q164.nz > g22.q164.n / 3 && g22.alive, g22);
+  await q("(()=>{const s=QAPP.W.body.querySelector('.qg');s.value='id1';s.dispatchEvent(new Event('change'));return 1})()");
+  ok('23. no page error', !errs.length, errs);
   await b.close(); srv.close();
   const pass = R.filter(Boolean).length; console.log(`${pass}/${R.length} passed`); process.exit(pass == R.length ? 0 : 1)
 })().catch(e => { console.error(e); process.exit(1) });

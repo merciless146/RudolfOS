@@ -3,7 +3,8 @@
 // Library's rudolf-quake package (same_rd.py's stand-in: rpk's status, the install job, the package's real files at /pkg/rudolf-quake/www/,
 // DIR/quake), Play and the first level drawn; then a person's clicks and keys (xdotool): a click on the game's screen captures the mouse,
 // Esc lets it go and the status says so, the next click captures it again (it could not: null == the absent GPU canvas), the keyboard
-// turns the player; the window maximized (the game as large as it allows, 4:3), full screen (⛶) and out by Esc.
+// turns the player; the window maximized (the game as large as it allows, 4:3), full screen (⛶) and out by Esc; 🗂 Add mod folder (a
+// made-up mod kept as a game of its own) and the mod played.
 // Run by same_t.sh:   SAME_SCRIPT=quake164_t.js SAME_PORT=8643 SAME_DSP=:91 sh same_t.sh OUT   (QUAKE164_LIB: the package's files; else
 // ../rudolfos-library/apps/rudolf-quake/www beside this repository)
 const fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -68,6 +69,11 @@ async function native() {
   xdo('key Escape'); await wait(2000); const f3 = await evp('__q164fit()');
   ok('Native: Esc leaves full screen: the game fits the window again, and goes on', f3 && !f3.fs && f3.fills && f1 && Math.abs(f3.cw - f1.cw) <= 8 && f3.run, f3);
   cp.execSync('import -window root ' + path.join(OUT, 'quake.nat-full.png'), {env: env0});
+  /* 🗂 Add mod folder: a made-up mod (LibreQuake's start map in a PAK0.PAK of its own and loose in MAPS) kept as a game of its own, and played */
+  const mf = await evp('__q164modfiles()', 60000), ma = await evp('__q164modadd()', 60000), ms = await evp('__q164modstate()', 30000);
+  ok('Native: 🗂 Add mod folder: the mod kept as C:\\PROGRAMS\\QUAKE\\LQMOD, its folders in place, chosen in the Game list; LibreQuake\'s PAK0.PAK untouched', ms && mf && JSON.stringify(ms.mod) == JSON.stringify(['MAPS', 'PAK0.PAK', 'README.TXT']) && ms.maps.includes('Q164B.BSP') && ms.chosen == 'lqmod' && ms.pak0 == mf.pak0 && /Added 3 file\(s\) as the mod LQMOD/.test(ms.say), {ma, ms, pak0: mf && mf.pak0});
+  const mp = await evp('__q164modplay()', 120000);
+  ok('Native: Play with the mod: its map in its own PAK0.PAK and its loose map in MAPS\\ both load and draw', mp && mp.start && mp.game == 'lqmod' && mp.q164.ok && mp.q164b.ok && mp.q164.nz > mp.q164.n / 3, mp);
   xdo('key Escape'); NP.kill();
 }
 (async () => {

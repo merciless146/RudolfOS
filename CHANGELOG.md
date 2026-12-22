@@ -137,6 +137,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Quake Engine adds a mod folder as a game of its own (track Q).** Add data put the files chosen into the game chosen in the
+  Game list (Quake's own ID1 at first), all in one place, so a mod could not be added from its folder: its PAK0.PAK took the place
+  of the game's own (LibreQuake's) and its MAPS and other folders were lost. A new 🗂 Add mod folder button takes a whole folder,
+  chosen in the system's folder chooser, and keeps it as C:\PROGRAMS\QUAKE\<MOD> with its folders in place; the mod is then
+  chosen in the Game list and played with its own files (a folder holding several game folders adds each). Programs and other
+  files that are not game data are not read. Checked on all three engines with a made-up mod built from LibreQuake's start map
+  (quake164-check.yml).
 - **Line icons are a kind of icons of their own, beside Rudolf icons and Emoji.** Personalize › Text and icons › Icons now
   offers Rudolf icons, Line icons and Emoji side by side; Line (wireframe) is no longer one of Rudolf icons' styles. Icon style
   lists Rudolf icons' own styles and shows, with its preview, only when Rudolf icons are chosen. Line icons draw exactly what the

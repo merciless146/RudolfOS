@@ -4864,6 +4864,36 @@ async function qImportZip(u,say){if(typeof JSZip=='undefined')throw new Error('T
   let d=root;for(const s of rel.slice(0,-1)){const key=Object.keys(d).find(k=>k.toLowerCase()==s.toLowerCase())||s.toUpperCase();if(!isDir(d[key]))d[key]={};d=d[key]}
   await qStoreFile(d,nm,data);n++;if(say&&n%25==0)say('Importing… '+n+' files')}
  fsSave();EXPL.forEach(x=>x());return{n,skipped}}
+/* 1.6.4 (track Q): a mod or add-on folder added as it is, a game folder of its own (C:\PROGRAMS\QUAKE\<MOD>, in the Game list,
+   played with -game <mod>), its PAK files, PROGS.DAT and folders (MAPS\, SOUND\ ...) kept in their places. Add data put the files
+   chosen into the game chosen (ID1 at first) and flat, so a mod's PAK0.PAK took the place of the game's own and its maps were lost:
+   a mod folder could not be added. A folder holding game folders (a release: ID1\ and a mod beside it) adds each of them. */
+const QMOD_MAX=512*1048576,QMOD_FILES=5000;
+const qModFile=n=>QFILE.test(n)||/\.(TXT|MD|OGG|MP3|PNG|TGA|PCX|JPG)$/i.test(n);
+async function qFolderEntries(h){/* a folder's handle (showDirectoryPicker: picker26.js's or the native shell's on Rudolf OS) -> [{rel, file}] */
+ const out=[];let total=0;
+ const walk=async(dh,rel)=>{if(rel.length>8)return;for await(const [name,e] of dh.entries()){
+  if(e.kind=='directory'){await walk(e,rel.concat(name));continue}if(!qModFile(name))continue;
+  if(out.length>=QMOD_FILES)throw new Error('This folder has too many files ('+QMOD_FILES+' at most).');
+  const f=await e.getFile();total+=f.size;if(total>QMOD_MAX)throw new Error('This folder is too large (512 MB at most).');out.push({rel:rel.concat(name),file:f})}};
+ await walk(h,[]);return out}
+function qFolderFiles(fl){/* the same from an <input webkitdirectory> (a browser without showDirectoryPicker): the folder's name first in each path */
+ const out=[];let total=0,name='';for(const f of fl){const segs=String(f.webkitRelativePath||f.name).split('/').filter(Boolean);name=name||(segs.length>1?segs[0]:'');
+  if(!qModFile(segs.at(-1)))continue;if(out.length>=QMOD_FILES)throw new Error('This folder has too many files ('+QMOD_FILES+' at most).');
+  total+=f.size;if(total>QMOD_MAX)throw new Error('This folder is too large (512 MB at most).');out.push({rel:segs.slice(segs.length>1?1:0),file:f})}
+ return{name,ents:out}}
+function qModName(n){const s=String(n||'').toUpperCase().replace(/[^A-Z0-9_-]/g,'_').replace(/^[_-]+|_+$/g,'').slice(0,32);return s||'MOD'}
+async function qAddMod(name,ents,say){
+ const T={};let n=0,skipped=0;
+ for(const {rel,file} of ents){const nm=String(rel.at(-1)).toUpperCase();if(file.size>256*1048576){skipped++;continue}
+  const u=new Uint8Array(await file.arrayBuffer()),bad=qAvBlock(nm,u);if(bad){skipped++;logEvt('av','Blocked '+nm+' in a Quake mod folder: '+bad);continue}
+  let d=T;for(const s of rel.slice(0,-1)){const k=String(s).toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60);if(!isDir(d[k]))d[k]={};d=d[k]}
+  await qStoreFile(d,nm,u);n++;if(say&&n%25==0)say('Adding… '+n+' files')}
+ const games=qHasData(T)?[[qModName(name),T]]:Object.keys(T).filter(k=>qHasData(T[k])).map(k=>[qModName(k),T[k]]);
+ if(!games.length)throw new Error('There is no Quake game data in '+name+': a mod folder holds PAK files, PROGS.DAT, or a MAPS, PROGS or GFX folder.');
+ const root=qDir(),merge=(to,from)=>{for(const k in from){if(isDir(from[k])){if(!isDir(to[k]))to[k]={};merge(to[k],from[k])}else to[k]=from[k]}};
+ for(const [g,t] of games){const gk=Object.keys(root).find(k=>k.toUpperCase()==g)||g;if(!isDir(root[gk]))root[gk]={};merge(root[gk],t)}
+ fsSave();EXPL.forEach(x=>x());return{n,skipped,games:games.map(([g])=>g.toLowerCase())}}
 /* free demo data published next to the page (LibreQuake subset, BSD licence) */
 async function qGunzip(u){if(typeof DecompressionStream!='function')throw new Error('This browser cannot unpack the free game data (it lacks DecompressionStream). Use Import ZIP instead.');
  const ds=new DecompressionStream('gzip');const out=new Response(new Blob([u]).stream().pipeThrough(ds));return new Uint8Array(await out.arrayBuffer())}
@@ -4886,7 +4916,7 @@ function qSupport(){if(QSUP!==null)return QSUP;if(typeof WebAssembly!='object')r
 function quakeApp(opt){opt=opt||{};qEnsure();
  if(QAPP.W&&wins.includes(QAPP.W)){QAPP.W.focus();if(opt.args!==undefined&&QAPP.Q&&QAPP.Q.alive())QAPP.Q.cmd(opt.args.replace(/^\+/,'').replace(/ \+/g,'\n'));else if(opt.autostart)QAPP.W.play(opt.args||'');return QAPP.W}
  const W=win('Quake Engine','🔫',720,560);QAPP.W=W;W.body.style.cssText='display:flex;flex-direction:column;gap:6px;padding:6px;background:var(--bg2)';
- W.body.innerHTML=ttUi`<div class='qtb' style='display:flex;gap:6px;flex-wrap:wrap;align-items:center'><button class='qp'>▶ Play</button><select class='qg' title='Game or mod folder'></select><button class='qadd' title='Add PAK or other game files'>➕ Add data</button><button class='qzip' title='Import a ZIP with Quake or LibreQuake data'>📦 Import ZIP</button><button class='qfree' title='Download the free LibreQuake demo data'>⬇ Get free game data</button><button class='qdir'>📁 Folder</button><button class='qopt'>⚙ Options</button><button class='qfs' title='Full screen'>⛶</button><input type='file' class='qf' multiple style='display:none'><input type='file' class='qzf' accept='.zip' style='display:none'></div>
+ W.body.innerHTML=ttUi`<div class='qtb' style='display:flex;gap:6px;flex-wrap:wrap;align-items:center'><button class='qp'>▶ Play</button><select class='qg' title='Game or mod folder'></select><button class='qadd' title='Add PAK or other game files'>➕ Add data</button><button class='qmod' title='Add a mod or add-on folder, kept as a game of its own'>🗂 Add mod folder</button><button class='qzip' title='Import a ZIP with Quake or LibreQuake data'>📦 Import ZIP</button><button class='qfree' title='Download the free LibreQuake demo data'>⬇ Get free game data</button><button class='qdir'>📁 Folder</button><button class='qopt'>⚙ Options</button><button class='qfs' title='Full screen'>⛶</button><input type='file' class='qf' multiple style='display:none'><input type='file' class='qzf' accept='.zip' style='display:none'><input type='file' class='qmf' multiple style='display:none'></div>
  <div class='qstage' style='flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000;border:2px inset var(--bd);position:relative;overflow:hidden'><canvas class='qcv' tabindex='0' style='image-rendering:pixelated;max-width:100%;max-height:100%;display:none;outline:none'></canvas><div class='qinfo' style='color:#e5e7eb;max-width:520px;padding:16px;font-size:13px;line-height:1.5'></div></div>
  <div class='qkst msg' style='margin:0;min-height:18px;font-size:12px'></div>`;
  const q=s=>W.body.querySelector(s),cv=q('.qcv'),ctx=cv.getContext('2d'),info=q('.qinfo'),stage=q('.qstage');
@@ -4894,7 +4924,7 @@ function quakeApp(opt){opt=opt||{};qEnsure();
  const fillGames=()=>{const gs=qGames(),sel=q('.qg');sel.replaceChildren();(gs.length?gs:['id1']).forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent=g=='id1'?'Quake (ID1)':g.toUpperCase();sel.appendChild(o)});sel.value=gs.includes(QC.game)?QC.game:(gs[0]||'id1');
   const has=gs.length>0;q('.qp').disabled=!has;
   if(!running)info.innerHTML=ttUi`${has?ttUi`<b>Ready.</b> Press <b>Play</b>.<br><br>Click the game screen to capture the mouse (Esc releases it). WASD or arrow keys move, mouse aims, left button fires, Space jumps, Esc opens the menu, \` opens the console.`
-   :ttUi`<b>No game data yet.</b><br><br>The Quake engine is built in, but the game files are not. Choose one:<br>• <b>⬇ Get free game data</b> — LibreQuake, a free open-source replacement (demo levels).<br>• <b>📦 Import ZIP</b> — a LibreQuake release or a Quake mod.<br>• <b>➕ Add data</b> — PAK0.PAK / PAK1.PAK from your own copy of Quake (shareware or full).<br><br>Files are kept in C:\\PROGRAMS\\QUAKE.`}`};
+   :ttUi`<b>No game data yet.</b><br><br>The Quake engine is built in, but the game files are not. Choose one:<br>• <b>⬇ Get free game data</b> — LibreQuake, a free open-source replacement (demo levels).<br>• <b>📦 Import ZIP</b> — a LibreQuake release or a Quake mod.<br>• <b>➕ Add data</b> — PAK0.PAK / PAK1.PAK from your own copy of Quake (shareware or full).<br>• <b>🗂 Add mod folder</b> — a mod or add-on's folder, kept as a game of its own.<br><br>Files are kept in C:\\PROGRAMS\\QUAKE.`}`};
  let Q=null,raf=0,running=false,last=0,ac=null,gain=null,nextT=0,img=null,rgba=null,gcv=null,G=null,locked=false,fps=0,fc=0,ft=0;
  const vol=()=>!QC.snd?0:(QC.vol/100)*(S.snd&&S.snd.master?(S.snd.master.on?S.snd.master.vol/100:0):1);
  const ensureAudio=()=>{if(ac||!QC.snd)return;try{const AC=window.AudioContext||window.webkitAudioContext;ac=new AC();gain=ac.createGain();gain.gain.value=vol();gain.connect(ac.destination)}catch(e){ac=null}};
@@ -4931,6 +4961,15 @@ function quakeApp(opt){opt=opt||{};qEnsure();
  q('.qg').onchange=e=>{QC.game=e.target.value;qSave()};
  q('.qadd').onclick=()=>q('.qf').click();q('.qzip').onclick=()=>q('.qzf').click();
  q('.qf').onchange=async e=>{const fl=[...e.target.files];e.target.value='';if(!fl.length)return;W.say('Adding '+fl.length+' file(s)…');const n=await qAddFiles(fl,q('.qg').value||'id1',W.say);if(n)W.say(n+' file(s) added to C:\\PROGRAMS\\QUAKE\\'+(q('.qg').value||'id1').toUpperCase()+'.');fillGames()};
+ /* 1.6.4 (track Q): 🗂 Add mod folder (qAddMod above): the folder chosen in the system's folder chooser, the mod then chosen in the Game list */
+ const addMod=async(name,list)=>{const b=q('.qmod');b.disabled=true;try{W.say('Adding the folder '+name+'…');const r=await qAddMod(name,await list(),W.say);fillGames();const g=r.games[0];q('.qg').value=g;QC.game=g;qSave();
+   W.say('Added '+r.n+' file(s)'+(r.skipped?' ('+r.skipped+' skipped)':'')+' as '+r.games.map(x=>x=='id1'?'Quake (ID1)':'the mod '+x.toUpperCase()).join(', ')+' in C:\\PROGRAMS\\QUAKE. '+(g=='id1'?'':'It is chosen in the Game list: ')+(running?'press Stop, then Play.':'press Play.'))}
+  catch(x){W.say(x.message||String(x),true);sfx('error')}b.disabled=false};
+ q('.qmf').webkitdirectory=true;
+ q('.qmod').onclick=async()=>{if(!window.showDirectoryPicker)return q('.qmf').click();let h;
+  try{h=await showDirectoryPicker()}catch(e){if(e.name!='AbortError'){W.say(showDirectoryPicker.rf&&e.message||'Folder access is not allowed here.',true);sfx('error')}return}
+  addMod(h.name,()=>qFolderEntries(h))};
+ q('.qmf').onchange=e=>{const fl=[...e.target.files];e.target.value='';if(!fl.length)return;let r;try{r=qFolderFiles(fl)}catch(x){W.say(x.message,true);return}addMod(r.name||'MOD',async()=>r.ents)};
  q('.qzf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{W.say('Reading '+f.name+'…');const r=await qImportZip(new Uint8Array(await f.arrayBuffer()),W.say);W.say('Imported '+r.n+' file(s)'+(r.skipped?' ('+r.skipped+' skipped)':'')+'.');fillGames()}catch(x){W.say(x.message||String(x),true);sfx('error')}};
  q('.qfree').onclick=async()=>{const b=q('.qfree');b.disabled=true;try{const m=await qGetFree(W.say);W.say('Installed '+m.title+'. Press Play.');fillGames()}catch(x){W.say(x.message||String(x),true)}b.disabled=false};
  q('.qdir').onclick=()=>explorer(QROOT.slice());
