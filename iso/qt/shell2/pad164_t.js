@@ -60,6 +60,12 @@ PAD_OWN['1234:5678'] = {b: [1, 0, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11, null, null, nu
 const go = padRead({vp: '1234:5678', pad: pad(0, 'Own (Vendor: 1234 Product: 5678)', {mapping: '', buttons: btn(13, [1, 12]), axes: [0, 0, 0.5, -0.5, 1, -1]})});
 ok('C. a pad in PAD_OWN by its own table (raw 1 is A at the bottom, 12 Home; right stick swapped; hat right and up)', go.b[0] && !go.b[1] && go.b[16] && JSON.stringify(go.ax) == '[0,0,-0.5,0.5]' && go.b[15] && go.b[12], go);
 delete PAD_OWN['1234:5678'];
+// (the review of #1442) six axes that are two sticks and two analogue triggers: the triggers rest at -1, which is no d-pad held up and left
+const six = (id, ax) => pad(0, id, {mapping: '', buttons: btn(12, []), axes: ax}), dp = () => [12, 13, 14, 15].filter(i => padRead(padList()[0]).b[i]).join();
+PADS = [six('Trigger pad (test)', [0, 0, 0, 0, -1, -1])]; let t1 = dp(); PADS = [six('Trigger pad (test)', [0, 0, 0, 0, 1, -1])]; let t2 = dp(); PADS = [six('Trigger pad (test)', [0, 0, 0, 0, 0, -1])];
+ok('C. two triggers at rest where the d-pad is guessed: no direction held, at rest or as they are pulled', t1 == '' && t2 == '' && dp() == '', [t1, t2, dp()]);
+PADS = []; padList(); PADS = [six('Hat pad (test)', [0, 0, 0, 0, 0, -1])]; t1 = dp(); PADS = [six('Hat pad (test)', [0, 0, 0, 0, -1, -1])]; t2 = dp(); PADS = [six('Hat pad (test)', [0, 0, 0, 0, 0, 0])];
+ok('C. a real d-pad there, first seen as Up is held: up, then up and left, then nothing', t1 == '12' && t2 == '12,14' && dp() == '', [t1, t2, dp()]);
 // ---- D
 const EMU = fs.readFileSync(path.join(__dirname, '../../../desktop/emu26.js'), 'utf8');
 ok('D. Emu reads its pads through padList and padRead (each frame, the Controls window\'s "press a button", the on-screen pad)', (EMU.match(/padList\(\)/g) || []).length >= 3 && (EMU.match(/padRead\(/g) || []).length >= 2 && !/navigator\.getGamepads/.test(EMU));

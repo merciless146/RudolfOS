@@ -3785,7 +3785,9 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      `PAD_OWN`, empty until a real pad needs an entry, else the guess); players numbered as first seen, a gap kept when one
      goes, a new pad not given a number kept for one that went (unless past four), the one that went getting its number back.
      Emu reads its pads through them (each frame, the Controls window's "press a button", the on-screen pad), so a pad no
-     engine maps now plays in Emu. Test: `iso/qt/shell2/pad164_t.js`.
+     engine maps now plays in Emu. Test: `iso/qt/shell2/pad164_t.js`. **After the review of #1442:** six or seven axes whose last two rest at
+     -1 are two triggers, not a d-pad held up and left. **For item 4:** a number stays kept for a pad that went, so one person who
+     swaps their only pad for another is player 2; decide there whether a lone pad is always player 1.
    - **d. Connecting.** USB and Bluetooth (pairing in Settings › Bluetooth: a pad in pairing mode shown as "Game controller",
      paired and trusted so it comes back on its own; Xbox-style pads over Bluetooth LE through BlueZ's HID-over-GATT, already in
      `UHID`). On connect a notification "Controller connected": its name, kind, player number, and battery where the driver

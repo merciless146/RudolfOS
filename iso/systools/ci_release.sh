@@ -535,7 +535,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# copies them as WebKit links them; a build machine whose WebKitGTK was built without them would ship desktops that see no
 	# controller, so the release stops instead
 	for l in libmanette-0.2.so.0 libevdev.so.2 libgudev-1.0.so.0; do
-		ls "$W/broot/usr/lib/$MA/$l" "$W/broot/lib/$MA/$l" >/dev/null 2>&1 || { echo "the base layer has no $l: Native and Lite would see no game controller (WebKitGTK without its Gamepad API?)"; exit 1; }
+		[ -e "$W/broot/usr/lib/$MA/$l" ] || [ -e "$W/broot/lib/$MA/$l" ] || { echo "the base layer has no $l: Native and Lite would see no game controller (WebKitGTK without its Gamepad API?)"; exit 1; }
 	done
 	ldd "/usr/lib/$MA/libwebkit2gtk-4.1.so.0" | grep -q libmanette || { echo "this WebKitGTK does not link libmanette: Native and Lite would have no Gamepad API"; exit 1; }
 	# 1.6.2 (docs/plan-1.6.2.md Part 39): librudolf-ui, linked into each native app (sys/ui; its theme and translations made from the
