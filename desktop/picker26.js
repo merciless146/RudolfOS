@@ -129,18 +129,20 @@ function rfPick(input, opt) {
   };
   // places: the shared folders, then every drive (mounted when chosen)
   const places = [['⬇️ Downloads', '/home/rudolf/Downloads'], ['📄 Documents', '/home/rudolf/Documents'], ['🖼️ Pictures', '/home/rudolf/Pictures']];
-  const addPlace = ([label, path, dev]) => {
+  const addPlace = ([label, path, dev, pt]) => {
     const b = document.createElement('button'); b.textContent = label;
+    /* (1.6.4 Part 20, track DP: a drive inside this computer opens after the administrator prompt: drvmount64.js) */
     b.onclick = async () => {
-      if (!path && dev) { try { await rdPost('mount?dev=' + dev); path = '/media/' + dev } catch (e) { q('.rfmsg').textContent = e.message; return } }
+      if (dev) { try { path = await drvOpen(pt || {name: dev, mount: path}, {title: label.replace(/^\S+ /, '')}) } catch (e) { q('.rfmsg').textContent = e.message; return } }
       show(path);
     };
+    if (pt) drvMark(b, pt);
     q('.rfplaces').appendChild(b);
   };
   places.forEach(addPlace);
   rd('disks').then(r => (r.disks || []).forEach(dk => {
     if (dk.partitions.some(x => x.label == 'RUDOLFDATA' || x.fs == 'iso9660')) return;   // Rudolf OS's own disk
-    dk.partitions.filter(x => x.fs && x.fs != 'swap').forEach(pt => addPlace([(dk.removable ? '🔌 ' : '💽 ') + (pt.label || pt.name), pt.mount || '', pt.name]));
+    dk.partitions.filter(x => x.fs && x.fs != 'swap').forEach(pt => addPlace([(dk.removable ? '🔌 ' : '💽 ') + (pt.label || pt.name), pt.mount || '', pt.name, pt]));
   })).catch(() => {});
   q('.rfup').onclick = () => { const top = /^\/home\/rudolf\/[^/]+$|^\/media\/[^/]+$/.test(cur); if (cur && !top) show(cur.replace(/\/[^/]+$/, '')) };
   q('.rfall').onchange = draw;

@@ -273,6 +273,24 @@ async function checkUpd() {
       keep && /POST bring\/scan\?disk=nvme0n1/.test(c) && /GET bring\/result\?disk=nvme0n1/.test(c) && /POST mount\?dev=sdb1/.test(c) && /POST bring\/copy/.test(c) && /POST install\?disk=nvme0n1&confirm=nvme0n1/.test(c) && !/bring\/decide/.test(c),
       [c.slice(-500), keep, nst().split('\n').filter(x => /^act|^rect bs/.test(x)).slice(-10)]);
     await until(() => /ask Rudolf OS is installed/.test(nst()), 4000); const d = rect('dialog'); if (d) { xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo('key Escape') } fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(SETD)) }
+  /* (1.6.4 Part 20, track DP) the same, kept on a drive inside this computer (another internal disk): rudolfd answers mount?dev= with 403
+     "prompt":"admin" (iso/qt/host/fixtures/drives_rd.py, DIR/drives), the administrator's prompt asks (rui_elevate_cred), the drive is
+     opened with the name and password in the body, then the copy; the password in no address */
+  { await wait(1500); for (let i = 0; i < 4 && rect('dialog'); i++) { const d = rect('dialog'); xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo('key Escape'); await wait(700) }
+    const T = JSON.parse(JSON.stringify(SETD)); T['bring/result'] = {ok: true, found: true, total: 1048576, systems: [{name: 'Windows 11', part: 'nvme0n1p3', state: 'off', people: [{id: 'p1', name: 'Ann', bytes: 1048576, folders: [{k: 'Documents', bytes: 1048576, files: 3}]}]}], locked: []};
+    T.disks.disks = T.disks.disks.filter(k => k.name != 'sdb'); T.disks.disks.push({name: 'nvme1n1', model: 'Second disk', bytes: 512e9, removable: false, partitions: [{name: 'nvme1n1p1', fs: 'exfat', label: 'SPARE', mount: '', bytes: 512e9}]}); T.job = {ok: true, running: false, status: 0, log: 'PROGRESS 3 3 1048576 1048576\nCopied 3 files.\n'};
+    fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(T)); fs.writeFileSync(path.join(D, 'drives'), '1');
+    const TD = async o => (await (await fetch(BASE + '/api/test/drives', o ? {method: 'POST', headers: {'X-Rudolf-Token': 'tok160same'}, body: JSON.stringify(o)} : {headers: {'X-Rudolf-Token': 'tok160same'}})).json());
+    await TD({reset: true, disks: T.disks.disks, internal: ['nvme1n1p1'], admin: ['Ann', PW]}); mark = c0(); await wait(800);
+    await scrollTo('install0'); click(rect('install0')); await until(() => rect('dialog'), 3000); pw(); await until(() => rect('bsgo') && /bringstep .* has another system/.test(nst()), 6000); await wait(500);
+    await wait(1500); sh(`import -window root ${path.join(OUT, 'bringstep-internal.png')}`); const g = rect('bsgo'); xdo(`mousemove ${g[0] + 10} ${g[1] + 8} click 1`); const asked = await until(() => /elevate|Open SPARE/.test(nst()) && rect('dialog'), 6000); await wait(500);
+    if (asked) sh(`import -window root ${path.join(OUT, 'bringstep-internal-prompt.png')}`); pw(); await until(() => /Copied and checked/.test(nst()), 8000); await wait(400);
+    const mt = (await TD()).calls.filter(c => c[1] == 'mount'), c = since();
+    ok('U15b. ...kept on a drive inside this computer: rudolfd asks for an administrator (403 "prompt"), the native prompt asks, the drive opened with the name and password in the body only, then bring/copy onto it',
+      !!asked && mt.length == 2 && mt[0][3] == '' && JSON.parse(mt[1][3]).n == 'Ann' && JSON.parse(mt[1][3]).p == '***' && /POST bring\/copy/.test(c) && !c.includes(PW), [mt, c.slice(-400), nst().split('\n').filter(x => /^act|^note|^rect bs/.test(x)).slice(-8)]);
+    const g2 = rect('bsgo'); if (g2) { xdo(`mousemove ${g2[0] + 10} ${g2[1] + 8} click 1`); await until(() => /ask Erase nvme0n1/.test(nst()), 4000); await wait(300); xdo('key Escape') }
+    for (let i = 0; i < 4 && rect('dialog'); i++) { const d = rect('dialog'); xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo('key Escape'); await wait(700) }
+    fs.unlinkSync(path.join(D, 'drives')); fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(SETD)) }
   /* (1.6.4 Part 4, items 1 and 3) Encrypt the whole disk ticked: Install here… opens the page's own window (fde64.js fdeInstall) in a page of one
      action, which asks for the passphrase, the administrator and the rest; nothing asked or sent here */
   { await wait(1500); for (let i = 0; i < 4 && rect('dialog'); i++) { const d = rect('dialog'); xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo('key Escape'); await wait(700) }   /* (U15's last question, if it came late) */

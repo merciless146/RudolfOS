@@ -5,6 +5,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Windows' partition on a dual-boot computer opens from File Explorer after an administrator's password (Part 20, dual boot).**
+  Drives inside the computer are listed under This computer with a 🛡️ shield. Opening one asks for an administrator's password,
+  titled with the drive's name. The password goes to rudolfd once, in the request, and is not kept. Too many wrong tries are said
+  plainly. A drive opened read only because Windows was not shut down fully says why and what to do about it. A drive open for
+  another sign-in says so. The Guest session is never offered the prompt. A sign-out closes the drive's windows and says so.
+  The same prompt now comes in File Explorer's choosers, Rudolf's file picker, Emu's Add games, Copy to another drive, Bring your
+  files (also in the native Settings) and the stick's backups. Before, each of these showed rudolfd's refusal as an error.
 - **Oracle on the native desktop has one set of window buttons (Part 21, item 7, step 3).** Chromium still drew its own faint
   ─ □ ✕ at the right end of Oracle's (and a Tor window's) tab strip, beside Rudolf's title bar's own. The desktop page now starts
   below the row where Chromium draws them, and the native desktop cuts that row away. Chromium mode is unchanged.

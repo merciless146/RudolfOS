@@ -8,8 +8,8 @@ const dcB=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':b>=1e6?Math.round(b/1e6)+' MB':Math
 /* the drives it can copy onto: partitions with a file system, not the one copied from, not a Rudolf OS stick's own parts */
 async function dcTargets(srcDev){let r;try{r=await rd('disks')}catch(e){return[]}const out=[];
  (r.disks||[]).forEach(dk=>{if(/^dm-/.test(dk.name)||dk.partitions.some(x=>x.mount&&!/^\/media\//.test(x.mount)))return;
-  dk.partitions.forEach(pt=>{if(!pt.fs||/^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$/.test(pt.fs)||pt.label=='RUDOLFDATA'||pt.label=='RUDOLF EFI'||/^RUDOLF_BOOT/.test(pt.label||'')||pt.name==srcDev)return;
-   out.push({dev:pt.name,mount:pt.mount,fs:pt.fs,bytes:pt.bytes,removable:dk.removable,label:(pt.label||pt.name)+' ('+dcB(pt.bytes||0)+(dk.model?', '+dk.model:'')+')'})})});
+  dk.partitions.forEach(pt=>{if(!pt.fs||/^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$/.test(pt.fs)||pt.label=='RUDOLFDATA'||pt.label=='RUDOLF EFI'||/^RUDOLF_BOOT/.test(pt.label||'')||pt.name==srcDev||pt.readonly&&pt.mount)return;   /* (1.6.4 Part 20, track DP: a drive opened read only takes no copy) */
+   out.push({dev:pt.name,mount:pt.mount,fs:pt.fs,bytes:pt.bytes,removable:dk.removable,internal:!!pt.internal,mine:pt.mine,readonly:!!pt.readonly,label:(pt.label||pt.name)+' ('+dcB(pt.bytes||0)+(dk.model?', '+dk.model:'')+')'})})});
  return out.sort((a,b)=>(b.removable?1:0)-(a.removable?1:0))}
 async function driveCopyDlg(remote,items){
  if(!remote||remote.ro)return;
@@ -31,11 +31,11 @@ async function driveCopyDlg(remote,items){
  if(DC_LAST.key==key&&DC_LAST.full)q('.dccl').hidden=false;
  const tg=await dcTargets(remote.dev),sel=q('.dcto');
  if(!tg.length){sel.innerHTML=ttUi`<option value=''>No other drive: plug in a USB stick or drive</option>`;q('.dcm').textContent='Plug in the drive to copy onto, then choose Copy to another drive again.';return}
- sel.innerHTML=ttUi`${tg.map((t,i)=>ttUi`<option value='${i}'>${t.removable?'🔌':'💽'} ${t.label}</option>`)}`;q('.dcgo').disabled=false;
+ sel.innerHTML=ttUi`${tg.map((t,i)=>ttUi`<option value='${i}'>${t.removable?'🔌':'💽'} ${t.label}${t.internal&&!t.mount?' 🛡️':''}</option>`)}`;q('.dcgo').disabled=false;
  const note=()=>{const t=tg[+sel.value];q('.dcm').textContent=t&&t.fs=='vfat'?'This drive is FAT32: files over 4 GB (long videos, say) cannot go on it and are listed at the end. An exFAT or NTFS drive takes them.':''};sel.onchange=note;note();
  q('.dcgo').onclick=async()=>{const t=tg[+sel.value],nm=q('.dcn').value.trim().replace(/[\/\\:*?"<>|]/g,'_').replace(/^\.+/,'');if(!t||!nm)return;
   busy=true;q('.dcgo').disabled=true;q('.dcx').disabled=true;sel.disabled=true;q('.dcn').disabled=true;q('.dcp').disabled=true;q('.dcc').disabled=true;
-  try{if(!t.mount){await rdPost('mount?dev='+t.dev);t.mount='/media/'+t.dev}
+  try{t.mount=await drvOpen({name:t.dev,mount:t.mount,internal:t.internal,mine:t.mine},{title:t.label});   /* (1.6.4 Part 20, track DP: a drive inside this computer after the administrator prompt) */
    const cont=!q('.dccl').hidden&&q('.dcc').checked;
    await rd('fs/xcopy',{method:'POST',body:`personal=${q('.dcp').checked?1:0} continue=${cont?1:0}\n${t.mount}/${nm}\n${src.join('\n')}\n`})}
   catch(e){busy=false;q('.dcm').textContent=e.message;q('.dcgo').disabled=false;q('.dcx').disabled=false;sel.disabled=false;q('.dcn').disabled=false;q('.dcp').disabled=false;q('.dcc').disabled=false;return}

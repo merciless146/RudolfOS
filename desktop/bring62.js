@@ -83,7 +83,7 @@ async function bringStep(k){if(!RD||!k||!k.name)return true;const disk=k.name;
    const nt=brEl('p','msg brnt');ch.appendChild(nt);
    name=name||`Old computer ${new Date().toISOString().slice(0,16).replace('T',' ').replace(':','.')}`;
    brTargets(disk).then(t=>{const s=q('.brto');if(!s)return;s.textContent='';BR.tg=t;if(!t.length){const op=brEl('option','','No USB drive: plug one in, then choose Look for drives');op.value='';s.appendChild(op)}
-    t.forEach((x,i)=>{const op=brEl('option','',(x.removable?'🔌 ':'💽 ')+x.label);op.value=i;s.appendChild(op)});sum()});
+    t.forEach((x,i)=>{const op=brEl('option','',(x.removable?'🔌 ':'💽 ')+x.label+(x.internal&&!x.mount?' 🛡️':''));op.value=i;s.appendChild(op)});sum()});
    const rl=brEl('button','brrl','Look for drives');rl.onclick=()=>draw();tg.appendChild(rl);
    const la=brEl('button','brla','Look again');la.onclick=look;ch.appendChild(la);
    sum()}
@@ -102,7 +102,7 @@ async function bringStep(k){if(!RD||!k||!k.name)return true;const disk=k.name;
    let j;
    /* (Stop before the copy has started, while the drive is opened or the request is on its way: rudolfd has nothing to cancel yet, so it is
       remembered here: the copy not started, or cancelled as soon as it is) */
-   try{if(!t.mount){await rdPost('mount?dev='+encodeURIComponent(t.dev));t.mount='/media/'+t.dev}
+   try{t.mount=await drvOpen({name:t.dev,mount:t.mount,internal:t.internal,mine:t.mine},{title:t.label});   /* (1.6.4 Part 20, track DP: a drive inside this computer after the administrator prompt) */
     if(stop)throw Object.assign(new Error('Cancelled: no file was copied.'),{stopped:1});
     msg('Copying… leave the drive plugged in. Nothing is erased until every file is copied and checked.');
     await rd('bring/copy',{method:'POST',body:`${disk} continue=${cont?1:0}\n${t.mount}/${BR_TOP}/${name}\n`+s.map(x=>x.id+'\t'+x.k).join('\n')+'\n'});
