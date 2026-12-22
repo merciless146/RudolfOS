@@ -11,6 +11,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   to the disk and is extracted there (the free space checked), or, with no disk, is refused with nothing written; and a ZIP whose
   files hold more than it says stops as soon as one does, with nothing kept. An empty file in a ZIP counts as 0 bytes. Test:
   zipbomb164_t.js.
+- **Quake Engine's game fills a maximized window and the full screen (track Q).** The game's picture could shrink with its window
+  but never grow: a maximized window or the ⛶ full screen showed it at 640 × 480 in the middle of a black screen. It is now as
+  large as the window or the screen allows, its 4:3 shape kept (the GPU filter's picture too). Checked on all three engines
+  (quake164-check.yml: maximized, made smaller, full screen and out again).
+
 - **Windows beside Rudolf OS on the same disk opens too (Part 20, "Windows on Rudolf OS's own disk").** On a computer with
   Windows and Rudolf OS on one disk (Install beside), Windows' partition is listed under This computer with the 🛡️ shield and opens
   after an administrator's password, as a drive inside the computer does: read only when Windows was not shut down fully, for that

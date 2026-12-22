@@ -3,7 +3,7 @@
 // Library's rudolf-quake package (same_rd.py's stand-in: rpk's status, the install job, the package's real files at /pkg/rudolf-quake/www/,
 // DIR/quake), Play and the first level drawn; then a person's clicks and keys (xdotool): a click on the game's screen captures the mouse,
 // Esc lets it go and the status says so, the next click captures it again (it could not: null == the absent GPU canvas), the keyboard
-// turns the player.
+// turns the player; the window maximized (the game as large as it allows, 4:3), full screen (⛶) and out by Esc.
 // Run by same_t.sh:   SAME_SCRIPT=quake164_t.js SAME_PORT=8643 SAME_DSP=:91 sh same_t.sh OUT   (QUAKE164_LIB: the package's files; else
 // ../rudolfos-library/apps/rudolf-quake/www beside this repository)
 const fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -55,6 +55,18 @@ async function native() {
   ok('Native: ...and the next click captures it again (it could not)', l3 && l3.lock && /mouse captured/.test(l3.say), l3);
   const p1 = await evp('__q164pix()'); xdo('keydown Left'); await wait(800); xdo('keyup Left'); await wait(400); const p2 = await evp('__q164pix()');
   ok('Native: the keyboard turns the player (the picture changes)', p1 && p2 && p1.h != p2.h, [p1, p2]);
+  /* the window maximized (a double-click on its title bar), then full screen (a click on ⛶) and out by Esc: the game as large as
+     the window or the screen allows, 4:3 (it stayed 640x480 in the middle) */
+  xdo('key Escape'); await wait(1200); const f0 = await evp('__q164fit()'), c0 = client();
+  if (c0) xdo('mousemove ' + (c0.x + Math.round(c0.w / 2) - 120) + ' ' + (c0.y + 18) + ' click --repeat 2 --delay 120 1');
+  await until(() => { const c = client(); return c && c0 && c.w > c0.w + 300 }, 8000); await wait(1500); const f1 = await evp('__q164fit()'), c1 = client();
+  ok('Native: the window maximized: the game grows with it (4:3, as large as the window allows) and goes on', f1 && f1.fills && f0 && f1.cw > f0.cw + 200 && f1.run, {f0, f1, c0, c1});
+  const fb = await evp('__q164fsb()'); if (fb && c1) xdo('mousemove ' + (c1.x + 1 + fb[0] + Math.round(fb[2] / 2)) + ' ' + (c1.y + 35 + fb[1] + Math.round(fb[3] / 2)) + ' click 1');
+  await wait(2500); const f2 = await evp('__q164fit()');
+  cp.execSync('import -window root ' + path.join(OUT, 'quake.nat-fs.png'), {env: env0});
+  ok('Native: full screen (a click on ⛶): the game fills the screen, 4:3, as large as it allows', f2 && f2.fs && f2.fills && f2.page[0] >= W - 8 && f2.sw >= f2.page[0] - 8 && f1 && f2.cw > f1.cw, {f2, fb, c1});
+  xdo('key Escape'); await wait(2000); const f3 = await evp('__q164fit()');
+  ok('Native: Esc leaves full screen: the game fits the window again, and goes on', f3 && !f3.fs && f3.fills && f1 && Math.abs(f3.cw - f1.cw) <= 8 && f3.run, f3);
   cp.execSync('import -window root ' + path.join(OUT, 'quake.nat-full.png'), {env: env0});
   xdo('key Escape'); NP.kill();
 }

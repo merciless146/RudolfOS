@@ -4902,8 +4902,10 @@ function quakeApp(opt){opt=opt||{};qEnsure();
  const draw=()=>{const st=Q.state();if(!rgba||rgba.length!=st.w*st.h*4){rgba=new Uint8ClampedArray(st.w*st.h*4);img=new ImageData(rgba,st.w,st.h);cv.width=st.w;cv.height=st.h}
   Q.render(rgba);const m=QC.filter;
   if(m&&m!='none'&&window.__gl&&RGL.caps().ok){if(!gcv){gcv=document.createElement('canvas');gcv.className='qgpu';gcv.style.cssText='max-width:100%;max-height:100%';stage.appendChild(gcv);try{G=RGL.screen(gcv)}catch(e){G=null}}
-   if(G&&!G.lost){if(gcv.width!=st.w*2){gcv.width=st.w*2;gcv.height=st.h*2}gcv.style.display='';cv.style.display='none';G.draw(new Uint8Array(rgba.buffer),st.w,st.h,m,true);W.gpu=m;return}}
-  if(gcv)gcv.style.display='none';cv.style.display='';W.gpu='';ctx.putImageData(img,0,0)};
+   if(G&&!G.lost){if(gcv.width!=st.w*2){gcv.width=st.w*2;gcv.height=st.h*2}gcv.style.display='';cv.style.display='none';fit(gcv,st);G.draw(new Uint8Array(rgba.buffer),st.w,st.h,m,true);W.gpu=m;return}}
+  if(gcv)gcv.style.display='none';cv.style.display='';fit(cv,st);W.gpu='';ctx.putImageData(img,0,0)};
+ /* the picture as large as the game's screen allows, its shape kept (1.6.4: max-width/max-height alone let it shrink but never grow, so a maximized window or full screen showed 640x480 in the middle) */
+ const fit=(el,st)=>{const k=Math.min(stage.clientWidth/st.w,stage.clientHeight/st.h);if(!(k>0))return;const w=Math.max(1,Math.floor(st.w*k)),h=Math.max(1,Math.floor(st.h*k));if(el.__fw!=w||el.__fh!=h){el.__fw=w;el.__fh=h;el.style.width=w+'px';el.style.height=h+'px'}};
  const loop=t=>{raf=requestAnimationFrame(loop);if(!running||!Q)return;if(!wins.includes(W))return stop();
   const dt=last?Math.min(0.25,(t-last)/1000):0.016;last=t;if(!Q.alive()){stop(Q.state().error);return}
   Q.frame();if(!Q.alive()){stop(Q.state().error);return}feed(dt);draw();fc++;if(t-ft>1000){fps=Math.round(fc*1000/(t-ft));fc=0;ft=t;W.fps=fps;stat()}};

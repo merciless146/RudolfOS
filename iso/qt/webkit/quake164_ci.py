@@ -2,7 +2,8 @@
 # iso/qt/shell2/quake164_t.js takes in Chromium, the baseline (the page's side is iso/qt/shell2/quake164_steps.js's): Get free game
 # data from the Library's rudolf-quake package (a stand-in rudolfd: rpk's status, the install job, the package's real files at
 # /pkg/rudolf-quake/www/), Play and the first level drawn, the keyboard, and the mouse captured by a click on the game's screen, let
-# go by Esc and captured again by the next click (xdotool: a person's clicks and keys).
+# go by Esc and captured again by the next click (xdotool: a person's clicks and keys); the game as large as the maximized window
+# allows, then full screen (a click on its button) and out again by Esc.
 #   python3 quake164_ci.py ./rudolf-webkit   (QUAKE164_LIB: the package's files; else ../rudolfos-library/apps/rudolf-quake/www beside
 #   this repository)
 import json, os, re, sys, time, subprocess, urllib.parse
@@ -45,6 +46,7 @@ TEST = '<script>' + JS_HEAD + r'''
   const ask=async k=>{await post('need',k);const t=Date.now();while(Date.now()-t<15000){const r=await (await fetch('/api/test/done?k='+k)).json();if(r.done)break;await wait(200)}await wait(1500)};
   for(const k of ['click1','esc','click2']){await ask(k);await post(k,__q164lock())}
   await post('pix',__q164pix());await ask('keys');await post('pix2',__q164pix());
+  await post('fit',__q164fit());await ask('esc2');await post('fsb',__q164fsb());await ask('fs');await post('fitfs',__q164fit());await ask('unfs');await post('fitout',__q164fit());
   await post('done',true)}catch(e){post('error',String(e&&e.stack||e))}})})();
 function __q164def(){''' + STEPS + '''}</script>'''
 DONE = set()
@@ -60,7 +62,9 @@ while time.time() < end and 'done' not in RES and 'error' not in RES and p.poll(
     if k and k not in DONE and 'box' in RES:
         x, y, w, h = RES['box']; cx, cy = x + w // 2, y + h // 2
         if k in ('click1', 'click2'): xdo('mousemove', str(cx), str(cy)); time.sleep(0.2); xdo('click', '1')
-        elif k == 'esc': xdo('key', 'Escape')
+        elif k in ('esc', 'esc2', 'unfs'): xdo('key', 'Escape')
+        elif k == 'fs':
+            fx, fy, fw, fh = RES['fsb']; xdo('mousemove', str(fx + fw // 2), str(fy + fh // 2)); time.sleep(0.2); xdo('click', '1'); time.sleep(1)
         elif k == 'keys': xdo('mousemove', str(cx), str(cy)); xdo('click', '1'); time.sleep(0.5); xdo('keydown', 'Left'); time.sleep(0.8); xdo('keyup', 'Left'); time.sleep(0.5)
         DONE.add(k)
     time.sleep(0.2)
@@ -76,5 +80,9 @@ ok('a click on the game\'s screen captures the mouse, and says so', c1.get('lock
 ok('Esc lets it go, and the status says so (it said "captured" for ever)', e.get('lock') is False and 'click the screen to capture the mouse' in e.get('say', ''), e)
 ok('...and the next click captures it again (it could not)', c2.get('lock') is True and 'mouse captured' in c2.get('say', ''), c2)
 ok('the keyboard turns the player (the picture changes)', (RES.get('pix') or {}).get('h') not in (None, (RES.get('pix2') or {}).get('h')), [RES.get('pix'), RES.get('pix2')])
+fm, ff, fo = RES.get('fit') or {}, RES.get('fitfs') or {}, RES.get('fitout') or {}
+ok('the window maximized: the game grows with it (4:3, as large as the screen allows; it stayed 640x480 in the middle)', fm.get('fills') is True and fm.get('cw', 0) > 700 and fm.get('run') is True, fm)
+ok('full screen (a click on its button): the game fills the screen, 4:3, as large as it allows', ff.get('fs') is True and ff.get('fills') is True and ff.get('sw', 0) >= (ff.get('page') or [9999])[0] - 8 and ff.get('cw', 0) > fm.get('cw', 0), ff)
+ok('Esc leaves full screen: the game fits the window again, and goes on', fo.get('fs') is False and fo.get('fills') is True and abs(fo.get('cw', 0) - fm.get('cw', 0)) <= 8 and fo.get('run') is True, fo)
 ok('no page errors', not P.errors and 'error' not in RES, P.errors or RES.get('error'))
 P.stop(); sys.exit(ok.end())
