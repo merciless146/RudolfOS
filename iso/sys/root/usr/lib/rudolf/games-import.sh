@@ -7,22 +7,30 @@
 # disc when it says it is a GD-ROM, a PlayStation one otherwise; a .bin is a Genesis game when it says SEGA where its
 # header is (a disc's track otherwise, which comes with its .cue); BIOS files (scph*.bin) go in PS1/BIOS;
 # skipping games that are already there. Run by rudolfd as a background job.   GPL-2.0-or-later.
+# 1.6.4 (docs/plan-1.6.4.md Part 26): NES games (.nes) go in NES/; a Famicom Disk System game (.fds, it needs a BIOS) and the
+# games of consoles Emu does not play are skipped saying which console's they are, by their names alone (a ZIP of them too).
 # 1.6.4 (docs/plan-1.6.4.md Part 20, item 1): the library is the signed-in account's own ~/Games (bound there by rudolfd), and this
 # runs as the account's user, so what it writes is the account's; as root only for the shared library (an account not moved yet).
 #   games-import.sh LIST-FILE      (one source path per line, from /media/... or the shared folders)
 export PATH=${GAMES_TEST_PATH:+$GAMES_TEST_PATH:}/usr/sbin:/usr/bin:/sbin:/bin
 # test hooks (iso/qt/host/gamesimport_t.sh): GAMES_DIR, GAMES_TMP, GAMES_TEST_SRC (one more allowed place), GAMES_TEST_PATH
 G=${GAMES_DIR:-/home/rudolf/Games}; L=$1
-for s in GB SNES DS MD PS1; do mkdir -p $G/$s/Saves $G/$s/States; done; mkdir -p $G/N64 $G/DC $G/PS1/BIOS
+for s in GB NES SNES DS MD PS1; do mkdir -p $G/$s/Saves $G/$s/States; done; mkdir -p $G/N64 $G/DC $G/PS1/BIOS
 # (the shared library's owner, only as root; a file already the desktop user's keeps its change time: rudolfd-games.inc)
 own() { [ "$(id -u)" = 0 ] || return 0; chown -R 1000:1000 "$1"; }
 [ "$(id -u)" != 0 ] || find $G ! -user 1000 ! -type l -exec chown -h 1000:1000 {} + 2>/dev/null
 N=$(grep -c . "$L"); i=0; added=0; skipped=0; T=${GAMES_TMP:-/run/rudolf/games-unzip}
 sys_of() {   # name, file
-	case "$(echo "$1" | tr A-Z a-z)" in *.gb|*.gbc|*.gba) echo GB;; *.sfc|*.smc) echo SNES;; *.nds) echo DS;; *.z64|*.n64|*.v64) echo N64;; *.cdi) echo DC;;
+	case "$(echo "$1" | tr A-Z a-z)" in *.gb|*.gbc|*.gba) echo GB;; *.nes) echo NES;; *.sfc|*.smc) echo SNES;; *.nds) echo DS;; *.z64|*.n64|*.v64) echo N64;; *.cdi) echo DC;;
 	*.md|*.gen|*.smd) echo MD;; *.pbp) echo PS1;; scph*.bin|psxonpsp*.bin) echo PS1/BIOS;;
 	*.bin) [ "$(dd if="$2" bs=1 skip=256 count=4 2>/dev/null)" = SEGA ] && echo MD;;
 	*.chd) chd_kind "$2";; esac; }
+# (1.6.4) a known console's game Emu does not play, by its name only: which console's it is
+other_of() {
+	case "$(printf '%s' "$1" | tr A-Z a-z)" in *.fds) echo "a Famicom Disk System game";; *.sms) echo "a Master System game";;
+	*.gg) echo "a Game Gear game";; *.pce) echo "a PC Engine game";; *.a26) echo "an Atari 2600 game";; *.lnx) echo "an Atari Lynx game";;
+	*.ws|*.wsc) echo "a WonderSwan game";; *.ngp|*.ngc) echo "a Neo Geo Pocket game";; esac; }
+WHAT="Game Boy, NES, SNES, DS, N64, Dreamcast, Genesis or PlayStation game"
 # (1.6.1) a CHD's first metadata entry: CHGD for a Dreamcast GD-ROM; CHT2, CHTR, CHCD for a CD. The metadata's place is
 # 8 bytes (big-endian) at 0x30 in version 5, at 0x24 in versions 3 and 4
 chd_kind() {
@@ -51,7 +59,8 @@ EOF
 }
 place() {   # file, name
 	case "$(echo "$2" | tr A-Z a-z)" in *.gdi|*.cue) place_gdi "$1" "$2"; return;; esac
-	S=$(sys_of "$2" "$1"); [ -n "$S" ] || { case "$(echo "$2" | tr A-Z a-z)" in *.bin) echo "skip $2: a disc's track (add its .cue)";; *) echo "skip $2: not a Game Boy, SNES, DS, N64, Dreamcast, Genesis or PlayStation game";; esac; skipped=$((skipped+1)); return; }
+	S=$(sys_of "$2" "$1"); [ -n "$S" ] || { o=$(other_of "$2"); case "$(echo "$2" | tr A-Z a-z)" in *.bin) echo "skip $2: a disc's track (add its .cue)";;
+		*) if [ -n "$o" ]; then echo "skip $2: $o: Emu does not play these"; else echo "skip $2: not a $WHAT"; fi;; esac; skipped=$((skipped+1)); return; }
 	D=$G/$S/$2; SZ=$(stat -c %s "$1")
 	if [ -f "$D" ] && [ "$(stat -c %s "$D")" = "$SZ" ]; then echo "skip $2: already in the library"; skipped=$((skipped+1)); return; fi
 	SUM=$(sha256sum "$1" | cut -d' ' -f1)
@@ -69,8 +78,15 @@ while IFS= read -r src || [ -n "$src" ]; do
 	*.zip)
 		rm -rf $T; mkdir -p $T
 		# 1.5.2: the whole name (names with spaces were cut at the first space), and Game Boy games too
-		inner=$(unzip -l "$src" 2>/dev/null | awk 'NR>3 && $1 ~ /^[0-9]+$/ && NF>=4 {sub(/^ *[0-9]+ +[^ ]+ +[^ ]+ +/, ""); print}' | grep -iE '\.(gb|gbc|gba|sfc|smc|nds|z64|n64|v64|cdi|chd|gdi|md|gen|smd|bin|cue|pbp)$')
-		[ -n "$inner" ] || { rm -rf $T; echo "skip $n: no Game Boy, SNES, DS, N64, Dreamcast, Genesis or PlayStation game inside"; skipped=$((skipped+1)); continue; }
+		names=$(unzip -l "$src" 2>/dev/null | awk 'NR>3 && $1 ~ /^[0-9]+$/ && NF>=4 {sub(/^ *[0-9]+ +[^ ]+ +[^ ]+ +/, ""); print}')
+		inner=$(printf '%s\n' "$names" | grep -iE '\.(gb|gbc|gba|nes|sfc|smc|nds|z64|n64|v64|cdi|chd|gdi|md|gen|smd|bin|cue|pbp)$')
+		# (1.6.4) nothing Emu plays: which known console's game is inside, if one is (its name and extension only)
+		if [ -z "$inner" ]; then o=""; e=""
+			while IFS= read -r f; do o=$(other_of "$f"); [ -n "$o" ] && { e=$(printf '%s' "${f##*.}" | tr A-Z a-z); break; }; done <<EOF
+$names
+EOF
+			rm -rf $T; if [ -n "$o" ]; then echo "skip $n: no game Emu plays inside, only $o (.$e): Emu does not play these"; else echo "skip $n: no $WHAT inside"; fi
+			skipped=$((skipped+1)); continue; fi
 		# (1.6.1) a .gdi (1.6.1: or .cue) set: everything in the ZIP, for its tracks, which are then not games of their own
 		set=""; if echo "$inner" | grep -qiE '\.(gdi|cue)$'; then set=1; unzip -o -j "$src" -d $T >/dev/null 2>&1
 		else echo "$inner" | while IFS= read -r f; do unzip -o -j "$src" "$f" -d $T >/dev/null 2>&1; done; fi
