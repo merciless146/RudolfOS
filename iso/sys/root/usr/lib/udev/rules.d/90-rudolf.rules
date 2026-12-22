@@ -18,12 +18,23 @@ SUBSYSTEM=="sound", KERNEL=="controlC[0-9]*", ACTION!="bind|unbind", RUN+="/usr/
 # graphics: everyone may draw (the desktop, games, Linux apps); the framebuffer, the video group
 SUBSYSTEM=="drm", KERNEL=="card[0-9]*|renderD[0-9]*", GROUP="44", MODE="0666"
 KERNEL=="fb0", GROUP="44", MODE="0660"
-# input: root's only (rudolf-display reads them), except game controllers, which joyperm gives the desktop user (1.5.4)
+# input: root's only (rudolf-display reads them), except game controllers, which joyperm gives the desktop user (1.5.4).
+# 1.6.4 (docs/plan-1.6.4.md Part 28, item 1a): joyperm is asked here, while udev gives the node its owner, not run
+# afterwards in the background: a page's Gamepad API (Chromium's, WebKitGTK's libmanette) opens a controller once, when
+# udev tells it the controller came, and a node made readable a moment later was missed until the desktop restarted
 SUBSYSTEM=="input", GROUP="0", MODE="0640"
-SUBSYSTEM=="input", KERNEL=="event[0-9]*", ACTION!="bind|unbind", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/joyperm"
-# controllers' raw devices, Steam Input's virtual controllers (uinput), Proton's NT synchronization: the devices' group
-# (1000), placed in Debian as they come (rudolf-debian devices)
-KERNEL=="hidraw[0-9]*", GROUP="1000", MODE="0660", RUN+="/usr/lib/rudolf/udev-run /usr/bin/rudolf-debian devices"
+SUBSYSTEM=="input", KERNEL=="event[0-9]*|js[0-9]*", ACTION!="remove", IMPORT{program}="/usr/lib/rudolf/joyperm udev %k"
+SUBSYSTEM=="input", KERNEL=="event[0-9]*|js[0-9]*", ENV{RUDOLF_PAD}=="1", GROUP="1000", MODE="0660"
+# raw HID devices (hidraw): root's, except a controller's (Chromium drives Switch-style and PlayStation-style pads through
+# it, Steam Input reads them) and a FIDO security key's (Chromium's WebAuthn, Debian's programs), which are the devices'
+# group's (1000): joyperm decides, by the device's own input devices, its maker's numbers and its report descriptor
+# (1.6.4 Part 28, item 1a: before, every hidraw node was group 1000's, keyboards', mice's and receivers' too)
+KERNEL=="hidraw[0-9]*", GROUP="0", MODE="0600"
+KERNEL=="hidraw[0-9]*", ACTION!="remove", IMPORT{program}="/usr/lib/rudolf/joyperm udev %k"
+KERNEL=="hidraw[0-9]*", ENV{RUDOLF_HIDRAW}=="pad|fido", GROUP="1000", MODE="0660"
+# placed in Debian as they come (rudolf-debian devices); Steam Input's virtual controllers (uinput), Proton's NT
+# synchronization: the devices' group (1000)
+KERNEL=="hidraw[0-9]*", RUN+="/usr/lib/rudolf/udev-run /usr/bin/rudolf-debian devices"
 KERNEL=="uinput", GROUP="1000", MODE="0660", RUN+="/usr/lib/rudolf/udev-run /usr/bin/rudolf-debian devices"
 KERNEL=="ntsync", GROUP="1000", MODE="0660"
 # cameras (V4L2) and their media controllers: the devices' group, placed in Debian (1.5.6, 1.5.7)

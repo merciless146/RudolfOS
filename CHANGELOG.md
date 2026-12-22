@@ -116,6 +116,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   ("Emu does not play these"; it needs a BIOS Rudolf OS does not supply), and when nothing is added from a ZIP of another
   console's games (Master System, Game Gear, PC Engine, Atari 2600, Lynx, WonderSwan, Neo Geo Pocket) the message says
   which console's game it found, from the files' names alone.
+- **A controller plugged in while the desktop runs is seen at once, and only controllers' raw devices are open to
+  accounts (Part 28, game controllers, item 1a).** A game controller's device is now given to the signed-in account at the
+  moment it appears, so the native and Lite desktops (and a page's games) see a controller plugged in while they run, where
+  before they could miss it until the desktop restarted. Raw HID devices (hidraw) are now root's unless they belong to a
+  game controller (by its own buttons, or a PlayStation-style, Switch-style or Steam-style pad's maker's numbers, whose
+  drivers make the raw device first) or a FIDO security key: a keyboard's, a mouse's or a wireless receiver's can no longer
+  be read by an account. A device that both types and has gamepad buttons is no longer treated as a controller.
 - Developers: Blitzen's evaluation (track B2): `iso/qt/blitzen/eval164/`, 59 problems people meet on Rudolf OS and 16 hostile
   requests, asked of the real model engine with Rudolf OS's own model, its context packs, its look-up and its Wi-Fi diagnosis, and
   scored (the Blitzen evaluation check); the results and the improvements they call for are in `docs/plan-1.6.4.md`.

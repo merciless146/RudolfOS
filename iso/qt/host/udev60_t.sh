@@ -35,11 +35,11 @@ ok "...a network adapter: MDEV is its interface (as mdev gave netplug)" "$(grep 
 env -i PATH=$PATH DEVNAME=/dev/x sh $SYS/usr/lib/rudolf/udev-run /nonexistent; r=$?
 ok "...a program that is not there: nothing, and udev is not told of a failure" "$([ $r = 0 ] && echo 1)"
 # every script mdev ran, udev runs too
-miss=; for s in $(grep -o '\*/usr/[^ ]*' $SYS/etc/mdev.conf | sed 's/^\*//' | sort -u); do grep -q "udev-run $s" $RULES || miss="$miss $s"; done
-ok "4. every script /etc/mdev.conf runs has a udev rule running it" "$([ -z "$miss" ] && echo 1)" "missing:$miss"
+miss=; for s in $(grep -o '\*/usr/[^ ]*' $SYS/etc/mdev.conf | sed 's/^\*//' | sort -u); do grep -q "udev-run $s" $RULES || grep -q "IMPORT{program}=\"$s " $RULES || miss="$miss $s"; done
+ok "4. every script /etc/mdev.conf runs has a udev rule running it (joyperm asked at once, 1.6.4 Part 28)" "$([ -z "$miss" ] && echo 1)" "missing:$miss"
 bad=; for s in $(grep -o 'udev-run [^ "]*' $RULES | sed 's/^udev-run //' | sort -u); do [ -x $SYS$s ] || [ "$s" = /usr/bin/rudolf-debian ] || bad="$bad $s"; done
 ok "...each of them there and runnable (rudolf-debian is built)" "$([ -z "$bad" ] && echo 1)" "$bad"
-ok "...owners as numbers (no group name that might be missing), modes as mdev gave them" "$(! grep -E 'GROUP="[a-z]' $RULES >/dev/null && grep -q 'SUBSYSTEM=="input", GROUP="0", MODE="0640"' $RULES && grep -q 'KERNEL=="hidraw\[0-9\]\*", GROUP="1000", MODE="0660"' $RULES && grep -q 'SUBSYSTEM=="drm", KERNEL=="card\[0-9\]\*|renderD\[0-9\]\*", GROUP="44", MODE="0666"' $RULES && echo 1)"
+ok "...owners as numbers (no group name that might be missing), modes as mdev gave them" "$(! grep -E 'GROUP="[a-z]' $RULES >/dev/null && grep -q 'SUBSYSTEM=="input", GROUP="0", MODE="0640"' $RULES && grep -q 'KERNEL=="hidraw\[0-9\]\*", GROUP="0", MODE="0600"' $RULES && grep -q 'ENV{RUDOLF_HIDRAW}=="pad|fido", GROUP="1000", MODE="0660"' $RULES && grep -q 'SUBSYSTEM=="drm", KERNEL=="card\[0-9\]\*|renderD\[0-9\]\*", GROUP="44", MODE="0666"' $RULES && echo 1)"
 # drivers for devices that come later (2026-11-17, the Vivobook Go on 2026111713: the AMD audio processor's driver adds
 # its microphones' devices after start-up's pass, and udev's own "kmod load" cannot read busybox's module list): udev
 # loads by modalias as mdev's line did, with the same modprobe, on add only
@@ -70,7 +70,7 @@ if command -v udevadm >/dev/null; then
 		ok "...udevadm test on a network interface: netplug run through udev-run" "$(echo "$o" | grep -q 'udev-run /usr/lib/rudolf/netplug' && echo 1)" "$(echo "$o" | tail -20)"; fi
 	ev=$(ls -d /sys/class/input/event* 2>/dev/null | head -1)
 	if [ -n "$ev" ]; then o=$(udevadm test --action=add $ev 2>&1)
-		ok "...on an input device: root's, 0640, joyperm run" "$(echo "$o" | grep -q 'udev-run /usr/lib/rudolf/joyperm' && echo 1)" "$(echo "$o" | tail -20)"; fi
+		ok "...on an input device: joyperm asked (1.6.4: at once, IMPORT{program})" "$(echo "$o" | grep -q '/usr/lib/rudolf/joyperm udev event' && echo 1)" "$(echo "$o" | tail -20)"; fi
 	md=$(ls -d /sys/bus/platform/devices/* /sys/bus/pci/devices/* 2>/dev/null | while read -r d; do [ -s "$d/modalias" ] && { echo "$d"; break; }; done)
 	if [ -n "$md" ]; then o=$(udevadm test --action=add "$md" 2>&1)
 		ok "...on a device with a modalias: modprobe -b with it" "$(echo "$o" | grep -q "/sbin/modprobe -b $(cat $md/modalias)" && echo 1)" "$(echo "$o" | tail -20)"; fi
