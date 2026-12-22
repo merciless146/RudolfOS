@@ -199,9 +199,9 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
     Button 10 (the left stick's click) fast-forwards when the console does not use it */
  const LAY=emuLay(g.sys),dz=v=>Math.abs(v)<.15?0:Math.max(-32767,Math.min(32767,Math.round(v*32767)));
  const pollPads=()=>{pads=new Set();axes=[0,0,0,0];const used=new Set(ctl.btn.map(b=>ctl.pad[b]));
-  for(const p of (navigator.getGamepads?navigator.getGamepads():[])){if(!p)continue;ctl.btn.forEach(b=>{const i=ctl.pad[b];if(p.buttons[i]&&p.buttons[i].pressed)pads.add(b)});
-   const ax=p.axes||[];if(LAY.sticks){for(let i=0;i<4;i++)if(dz(ax[i]||0))axes[i]=dz(ax[i])}else{if(ax[0]<-.5)pads.add('Left');if(ax[0]>.5)pads.add('Right');if(ax[1]<-.5)pads.add('Up');if(ax[1]>.5)pads.add('Down')}
-   if(!used.has(10)&&p.buttons[10]&&p.buttons[10].pressed)ff=true;if(p.buttons[16]&&p.buttons[16].pressed&&!W._gm){W._gm=1;menu()}else if(!(p.buttons[16]&&p.buttons[16].pressed))W._gm=0}
+  for(const e of padList()){const s=padRead(e);ctl.btn.forEach(b=>{if(s.b[ctl.pad[b]])pads.add(b)});   /* (1.6.4, Part 28 item 1c: every pad in the standard layout, mapped or not) */
+   const ax=s.ax;if(LAY.sticks){for(let i=0;i<4;i++)if(dz(ax[i]||0))axes[i]=dz(ax[i])}else{if(ax[0]<-.5)pads.add('Left');if(ax[0]>.5)pads.add('Right');if(ax[1]<-.5)pads.add('Up');if(ax[1]>.5)pads.add('Down')}
+   if(!used.has(10)&&s.b[10])ff=true;if(s.b[16]&&!W._gm){W._gm=1;menu()}else if(!s.b[16])W._gm=0}
   if(pads.size)q('.emupad').hidden=true};
  let lastBits=0;
  const stickKeys=()=>{if(!LAY.stick)return;if(held.has('SLeft'))axes[0]=-32767;if(held.has('SRight'))axes[0]=32767;if(held.has('SUp'))axes[1]=-32767;if(held.has('SDown'))axes[1]=32767};
@@ -273,7 +273,7 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  W.emuApi={x,disc,axes:()=>axes,bits:()=>lastBits,step,draw,setBl,menu,saveState,loadState,slot:v=>{q('.eslot').value=v},touch:v=>{touch=v},hold:(b,v)=>{v?held.add(b):held.delete(b)},layout:v=>{q('.elay').value=v;q('.elay').onchange()},paused:()=>paused,frames:()=>frames,store:st,lowerRect,canvas:cv};
  if(ld('bd95emubl',false))setBl(true);
  size();draw();cv.focus();raf=requestAnimationFrame(loop);
- if('ontouchstart' in window&&!(navigator.getGamepads&&[...navigator.getGamepads()].some(Boolean)))showPad();
+ if('ontouchstart' in window&&!padList().length)showPad();
  return W}
 /* 1.6.1: the on-screen buttons of each console */
 function emuPadHtml(sys){const dp=ttUi`<div class='edp'><b data-b='Up'>▲</b><b data-b='Left'>◀</b><b data-b='Right'>▶</b><b data-b='Down'>▼</b></div>`;
@@ -483,7 +483,7 @@ function emuControls(sys,changed){const W=win('Emu controls — '+EMU_SYS[sys].n
   W.body.querySelector('.ecdef').onclick=()=>{svj(emuCtlK(sys),{});c=emuCtl(sys);draw();changed&&changed()}};
  const store=()=>{const d={keys:{},pad:{}};all.forEach(b=>{if(c.keys[b]!=KD[b])d.keys[b]=c.keys[b];if(b in L.pad&&c.pad[b]!=L.pad[b])d.pad[b]=c.pad[b]});svj(emuCtlK(sys),d);changed&&changed()};
  const padWait=()=>{const t0=Date.now();const iv=setInterval(()=>{if(!wait||!wait.p||!W.el.isConnected||Date.now()-t0>10000){clearInterval(iv);if(wait&&wait.p){wait=null;draw()}return}
-  for(const p of navigator.getGamepads?navigator.getGamepads():[]){if(!p)continue;const i=p.buttons.findIndex(b=>b.pressed);if(i>=0){c.pad[wait.p]=i;wait=null;clearInterval(iv);store();draw();return}}},50)};
+  for(const e of padList()){const i=padRead(e).b.findIndex(Boolean);if(i>=0){c.pad[wait.p]=i;wait=null;clearInterval(iv);store();draw();return}}},50)};
  W.body.addEventListener('keydown',e=>{e.stopPropagation();if(!wait||!wait.k)return;e.preventDefault();if(e.code!='Escape'){all.forEach(b=>{if(c.keys[b]==e.code)c.keys[b]=c.keys[wait.k]});c.keys[wait.k]=e.code;store()}wait=null;draw()});
  draw();return W}
 /* ---------- Emu's launchers open the library; .sfc/.smc/.nds files open here ---------- */

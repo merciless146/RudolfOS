@@ -530,6 +530,14 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	gcc -O2 $HARD -Wno-deprecated-declarations -o "$B/rudolf-native" sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm || { echo "rudolf-native did not build"; exit 1; }
 	python3 systools/hardcheck.py "$B/rudolf-webkit" "$B/rudolf-native" || { echo "rudolf-webkit or rudolf-native was built without the hardening flags (plan 15.5)"; exit 1; }
 	systools/addwebkit.sh "$W/broot" "$B/rudolf-webkit" "$B/rudolf-native"
+	# 1.6.4 (docs/plan-1.6.4.md Part 28, item 1b): the Gamepad API of Native and Lite is WebKitGTK's own, through libmanette (which
+	# reads controllers with libevdev and finds them, and their coming and going, through libgudev and udev's hwdb): addwebkit.sh
+	# copies them as WebKit links them; a build machine whose WebKitGTK was built without them would ship desktops that see no
+	# controller, so the release stops instead
+	for l in libmanette-0.2.so.0 libevdev.so.2 libgudev-1.0.so.0; do
+		ls "$W/broot/usr/lib/$MA/$l" "$W/broot/lib/$MA/$l" >/dev/null 2>&1 || { echo "the base layer has no $l: Native and Lite would see no game controller (WebKitGTK without its Gamepad API?)"; exit 1; }
+	done
+	ldd "/usr/lib/$MA/libwebkit2gtk-4.1.so.0" | grep -q libmanette || { echo "this WebKitGTK does not link libmanette: Native and Lite would have no Gamepad API"; exit 1; }
 	# 1.6.2 (docs/plan-1.6.2.md Part 39): librudolf-ui, linked into each native app (sys/ui; its theme and translations made from the
 	# page by sys/ui/mkui.py, with rudolf-native's own JSON reader and accent colour rules): built hardened, with its sample window
 	# (the test's: not shipped) as the program that proves it; what it adds to each app said, in a budget of 512 KB

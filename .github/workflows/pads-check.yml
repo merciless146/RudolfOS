@@ -4,11 +4,18 @@
 # keyboard's, a mouse's and a typing pad's root's; a security key's and a PlayStation-style pad's hidraw the group's).
 # pads164_t.sh puts joyperm and the rules' input and hidraw lines into this throw-away machine's udev. No key, nothing
 # published.
+# Items 1b-1c: desktop/pad164.js alone (iso/qt/shell2/pad164_t.js), then the real page on each engine with made-up uhid pads coming
+# and going (iso/qt/host/uhidpad164.py): Chromium mode's engine and Lite (iso/qt/host/pads164_engines.py; first Chromium with joydev
+# unloaded, a measurement only) and Native (iso/qt/native/pads164_t.js, by same_t.sh). The test pads are made readable by this
+# runner's own udev rule (their names end in "(test)"; their hidraw is on the virtual bus).
 name: Controllers
 on:
   workflow_dispatch:
+  push:
+    branches: ['pad164*']
   pull_request:
-    paths: ['iso/sys/root/usr/lib/rudolf/joyperm', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
+    paths: ['desktop/pad164.js', 'desktop/emu26.js', 'desktop/build19.py', 'iso/qt/shell2/pad164_t.js', 'iso/qt/host/pads164_engines.py', 'iso/qt/host/pads164_chr.js',
+      'iso/qt/host/uhidpad164.py', 'iso/qt/native/pads164_t.js', 'iso/kconfig.sh', 'iso/sys/root/usr/lib/rudolf/joyperm', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
       'iso/qt/host/joyperm_t.sh', 'iso/qt/host/mdevcam_t.sh', 'iso/qt/host/pads164_t.sh', 'iso/qt/host/pads164.py', '.github/workflows/pads-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -26,3 +33,54 @@ jobs:
         run: |
           sudo modprobe uhid; sudo modprobe hid_playstation 2>/dev/null || echo "no hid_playstation module (case 4 is skipped)"
           sudo env RUDOLF_PADS_HOST=1 sh iso/qt/host/pads164_t.sh
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: pad164_t.js (desktop/pad164.js alone)
+        run: node iso/qt/shell2/pad164_t.js
+  engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools, the page, rudolf-webkit, the test pads' udev rule
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 glib-networking xvfb >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
+          gcc -O2 -Wall -Wno-deprecated-declarations -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+          sudo modprobe uhid; sudo modprobe joydev
+          printf '%s\n' 'SUBSYSTEM=="input", ATTRS{name}=="*(test)", MODE="0666"' 'KERNEL=="hidraw*", KERNELS=="0006:*", MODE="0666"' | sudo tee /etc/udev/rules.d/99-testpads.rules
+          sudo udevadm control --reload
+      - name: "Chromium without joydev (a measurement: why INPUT_JOYDEV is on)"
+        run: |
+          Xvfb :95 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          DISPLAY=:95 NODE_PATH=$PWD/node_modules python3 iso/qt/host/pads164_engines.py chromium-nojoydev
+      - name: "pads164_engines.py: Chromium mode's engine"
+        run: DISPLAY=:95 NODE_PATH=$PWD/node_modules python3 iso/qt/host/pads164_engines.py chromium
+      - name: "pads164_engines.py: Lite (the real rudolf-webkit)"
+        run: DISPLAY=:95 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/host/pads164_engines.py lite $PWD/rudolf-webkit
+      - name: Chromium's log
+        if: failure()
+        run: cat chr.log 2>/dev/null | tail -40; ls -l /dev/input /dev/hidraw* 2>/dev/null
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools, the page, the test pads' udev rule
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
+          sudo modprobe uhid; sudo modprobe joydev
+          printf '%s\n' 'SUBSYSTEM=="input", ATTRS{name}=="*(test)", MODE="0666"' 'KERNEL=="hidraw*", KERNELS=="0006:*", MODE="0666"' | sudo tee /etc/udev/rules.d/99-testpads.rules
+          sudo udevadm control --reload
+      - name: "pads164_t.js: Native (the real rudolf-native, by same_t.sh)"
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules SAME_SCRIPT=pads164_t.js SAME_PORT=8612 SAME_DSP=:94 sh iso/qt/native/same_t.sh $PWD/out
+      - name: Native's log
+        if: failure()
+        run: tail -60 out/native.log 2>/dev/null

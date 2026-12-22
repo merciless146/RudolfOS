@@ -65,4 +65,12 @@ ok "mdev.conf: hidraw root's (0600) and joyperm run for it; no hidraw line gives
 R=$HERE/../../sys/root/usr/lib/udev/rules.d/90-rudolf.rules
 ok "90-rudolf.rules: joyperm asked at once (IMPORT{program}), never in the background; hidraw root's unless joyperm says pad or fido" "$(grep -q 'IMPORT{program}="/usr/lib/rudolf/joyperm udev %k"' $R && ! grep -q 'udev-run /usr/lib/rudolf/joyperm' $R && grep -q '^KERNEL=="hidraw\[0-9\]\*", GROUP="0", MODE="0600"$' $R && grep -q 'ENV{RUDOLF_HIDRAW}=="pad|fido", GROUP="1000", MODE="0660"' $R && [ "$(grep -c 'hidraw.*GROUP="1000"' $R)" = 1 ] && echo 1)"
 ok "mdev.conf runs it for event devices, before the rule for other input devices" "$(awk '/joyperm/{a=NR} /^input\/\.\* /{b=NR} END{print (a && b && a<b)?1:0}' $HERE/../../sys/root/etc/mdev.conf)"
+# 1.6.4 (docs/plan-1.6.4.md Part 28, item 1b): joydev is on (Chromium reads a pad through /dev/input/jsN): a pad's jsN is given as
+# its event node is, a keyboard-gamepad's is not (jsN/device is the same input device as eventN/device)
+dev js0 "7cdb000000000000 0 0 0 0"; dev js1 "7cdb000000000000 0 0 0 fffffffffffffffe"
+ok "udev: a controller's joystick node (js0): RUDOLF_PAD=1; the keyboard-gamepad's (js1): nothing" "$([ "$(sh $J udev js0)" = RUDOLF_PAD=1 ] && [ -z "$(sh $J udev js1)" ] && echo 1)" "$(sh $J udev js0)/$(sh $J udev js1)"
+id -u | grep -qx 0 && {
+	MDEV=input/js0 ACTION=add sh $J; MDEV=input/js1 ACTION=add sh $J
+	ok "mdev: the controller's js0 is the desktop user's (1000, 660), the keyboard-gamepad's js1 stays root's (640)" "$([ "$(stat -c %g:%a $T/dev/input/js0)/$(stat -c %g:%a $T/dev/input/js1)" = 1000:660/0:640 ] && echo 1)" "$(stat -c %g:%a $T/dev/input/js0)/$(stat -c %g:%a $T/dev/input/js1)"
+}
 echo "$((N-F))/$N passed"; [ $F = 0 ]
