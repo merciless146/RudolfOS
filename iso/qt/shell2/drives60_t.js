@@ -36,7 +36,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   ok('5. the system\'s device-mapper devices (dm-N) are never drives', !side.some(t => /^dm-/.test(t)), side);
   ok('6. rudolfd leaves dm-N out of its list too', /case \$n in loop\*\|ram\*\|zram\*\|dm-\*\) continue;;/.test(fs.readFileSync(path.join(ROOT, 'iso/sys/rudolfd.c'), 'utf8')));
   const dp = fs.readFileSync(path.join(ROOT, 'iso/sys/root/usr/lib/rudolf/devplug'), 'utf8'), m = dp.slice(dp.indexOf('\nmount)'), dp.indexOf('\neject)'));
-  ok('7. devplug mount (a click there): never the system disk, never start-up parts, RUDOLFDATA read-only and named so', /system_disk \$\(disk_of \$p\) && \{/.test(m) && /\[ "\$k" = boot \] && \{/.test(m) && /mount_part \$p ro/.test(m) && /another Rudolf OS, read-only/.test(m), m);
+  ok('7. devplug mount (a click there): never the system disk (1.6.4 track DO: of it only Windows\' beside it, own_part_ok, and that after the administrator prompt, status 3), never start-up parts, RUDOLFDATA read-only and named so', /if system_disk \$\(disk_of \$p\); then own_part_ok \$p && \{ echo "[^"]*administrator prompt" >&2; exit 3; \}; echo "this is Rudolf OS's own disk" >&2; exit 1; fi/.test(m) && /\[ "\$k" = boot \] && \{/.test(m) && /mount_part \$p ro/.test(m) && /another Rudolf OS, read-only/.test(m), m);
   ok('no page errors', !errs.length, errs);
   await b.close(); srv.close(); const n = R.filter(Boolean).length; console.log(n + '/' + R.length + ' passed'); process.exit(n == R.length ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });

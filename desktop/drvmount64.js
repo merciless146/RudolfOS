@@ -6,6 +6,14 @@
    sign-in). Every caller of mount?dev= opens a drive here: File Explorer's sidebar, Rudolf's picker, Emu's places, Copy to another
    drive, Bring your files, the USB stick's backups. The password is only ever in the request's body: never in an address, the log,
    the page's storage, or kept after the request (elevate's answer is dropped as soon as it is sent). ===== */
+/* 1.6.4 (Part 20, "Windows on Rudolf OS's own disk"; track DO): the partitions of a disk (as GET disks has it) that the places
+   list. Rudolf OS's own disk (rudolfd's "system"): only those devplug would open ("opens": Windows' beside it, Install beside's
+   dual boot), each a drive inside this computer (the shield; an administrator's password), never the rest of it (its start-up
+   partitions, RUDOLFDATA, the EFI system partition, MSR, Windows Recovery) and never the disk itself (no Format, no Eject); null:
+   another disk, for the caller's own rules. An older rudolfd (no "system"): its own disk, a partition of it in use outside /media,
+   left out as before */
+function drvParts(dk){if(!dk)return[];if(dk.system)return(dk.partitions||[]).filter(p=>p&&p.opens===true&&p.fs&&p.name);
+ if(/^dm-/.test(dk.name||'')||(dk.partitions||[]).some(x=>x.mount&&!/^\/media\//.test(x.mount)))return[];return null}
 const drvGuest=()=>!(typeof USER=='object'&&USER)||USER.r=='guest';
 /* the drive's name as the places show it: its label, else the partition's name */
 const drvName=pt=>(pt&&(pt.label||pt.name))||'the drive';
@@ -43,7 +51,7 @@ async function drvOpen(pt,opt){opt=opt||{};if(!RD)throw new Error('This needs th
  if(!r.j.ok)throw new Error(drvSay(r.j.error));
  pt.mount='/media/'+dev;if(pt.internal)pt.mine=true;
  /* (read only and why come from devplug's record of the drive, made as it was mounted: asked again) */
- try{const d=await rd('disks');for(const k of d.disks||[])for(const x of k.partitions||[])if(x.name==dev){['readonly','why','mine','internal'].forEach(f=>{if(f in x)pt[f]=x[f]});if(x.mount)pt.mount=x.mount}}catch(e){}
+ try{const d=await rd('disks');for(const k of d.disks||[])for(const x of k.partitions||[])if(x.name==dev){['readonly','why','mine','internal','opens'].forEach(f=>{if(f in x)pt[f]=x[f]});if(x.mount)pt.mount=x.mount}}catch(e){}
  return pt.mount}
 /* the shield on a drive's row (a prompt will come), or the reason it cannot be opened here */
 function drvMark(el,pt){const s=drvState(pt);if(!s)return el;el.dataset.drvstate=s;el.title=DRV_TIP[s];

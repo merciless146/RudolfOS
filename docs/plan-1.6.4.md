@@ -2848,6 +2848,43 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
   - Unchanged: Part 5's install beside, grow, shrink and encrypt beside (RUDOLFDATA and the start-up files); C:\'s move stays inside
     RUDOLFDATA (renames: no space needed), inside the encrypted partition when it is one; BitLocker partitions are never mounted
     (Bring your files opens them, read only, with the recovery key).
+  - **Windows on Rudolf OS's own disk (track DO; the owner, 2026-12-21 22:13 CST, after #1420's review: "Yes, set it up").**
+    Before: devplug's `system_disk` refused every partition of the disk Rudolf OS runs from, and the page left that whole disk out,
+    so on a computer with Windows and Rudolf OS on one disk (the usual dual boot, and what Install beside makes) Windows' partition
+    was neither listed nor opened. Now such a partition opens exactly as #1307's internal partitions do: the administrator prompt,
+    read only when Windows was not shut down fully, for the account signed in and that sign-in only, closed at the sign-out.
+    **A security choice, for the owner to overrule.** The rules, checked by devplug itself (`own_part_ok`), from the kernel's, the
+    disk's own table's (`rudolf-gpt part`, both copies checked) and blkid's own data, never from anything the page sends; one not
+    met, the partition is refused with today's words ("this is Rudolf OS's own disk"):
+    1. An installed system (the live one, started from a stick, as before: its own disk refused), on a disk inside the computer
+       (Rudolf OS on a USB drive or card: its disk as before).
+    2. A partition, never the whole disk: nothing that writes to the partition table, no Format, no Eject on that disk.
+    3. Not in use: not mounted anywhere but its own folder under /media; not held by the device mapper (an open LUKS volume, Rudolf
+       OS's encrypted RUDOLFDATA included; LVM; RAID); not swap; not a loop device's file, nor the partition holding one (the
+       running system's image, its update slots).
+    4. Not RUDOLFDATA: not the partition `/etc/rudolf/persist` or `persist-raw` names, not the one whose GPT GUID Install beside
+       recorded (`/persist/etc/rudolfdata.guid`).
+    5. In a GPT both of whose copies check: a Microsoft basic data (EBD0A0A2-…) or Linux file system (0FC63DAF-…) partition. Never
+       the EFI system partition (C12A7328-F81F-11D2-BA4B-00A0C93EC93B; RUDOLFBOOT is one), Microsoft Reserved
+       (E3C9E316-0B5C-4DB8-817D-F92DF00215AE), Windows Recovery (DE94BBA4-06D1-4D40-A16A-BFD50179D6AC), swap, BitLocker or any
+       other kind; not one the platform needs (attribute bit 0: an OEM's recovery or tools); its GPT name not Rudolf OS's (any name
+       with RUDOLF in it: RUDOLFBOOT, RUDOLFMEDIA, RUDOLFDATA). An MBR disk, or a table that does not check: nothing of it opens.
+    6. Its file system NTFS, exFAT, FAT or ext4 (those devplug opens for internal drives), and nothing blkid says of it naming
+       Rudolf OS (RUDOLFDATA, RUDOLF_BOOT, RUDOLF EFI, RUDOLFBOOT, RUDOLFMEDIA's image): a label only ever refuses, never opens.
+    7. The partition's own folder, /media/NAME, is never a link.
+    Checked again at each mount (devplug `mount-internal`, under its lock); what the list says opens nothing. rudolfd's GET disks
+    says `"system":true` on Rudolf OS's own disk and `"opens":true` on each partition of it devplug would open (the drives helper's
+    `own-parts`); POST mount of any other partition of that disk is refused (403, devplug's words) before an administrator is
+    asked. Also fixed on the way: `system_disk` said "not Rudolf OS's own" once any partition of that disk was open under /media
+    (it needed none of them there), and did not know an encrypted RUDOLFDATA's disk by its mapping; it now does both. The page
+    (`desktop/drvmount64.js` `drvParts`, all three engines): of Rudolf OS's own disk only those partitions, under This computer with
+    the shield, never Format or Eject; the chooser, Rudolf's picker, Emu's places, Copy to another drive and Bring your files the
+    same through `drvOpen` (Bring your files never as a target on the disk it brings from); native Settings' Bring your files the
+    same (`settings_bring.c`). An older rudolfd without `"system"`: its own disk left out, as before.
+    Tests: `iso/qt/host/owndisk164_t.sh` (a real GPT disk laid out as Install beside leaves it, on loop devices: ESP, MSR, Windows,
+    Windows Recovery, RUDOLFBOOT, RUDOLFMEDIA, RUDOLFDATA plain and LUKS2, an OEM partition), `iso/qt/shell2/drvopen164_t.js` and its
+    Lite and Native runs extended with a single-disk layout. **Owner's checklist:** docs/dualboot-hardware-test.md section F on the
+    Dell installed beside Windows on one disk.
 10. **"Folders on this device" on Chromium and Lite (Claude; the owner's report, 2026-12-14).** File Explorer's Import a folder…
    and Export selection to a folder… asked the browser's folder chooser (`showDirectoryPicker`), which the policy
    `AllowFileSelectionDialogs: false` refuses on Chromium (the owner's photo: "Access to local files on your machine is disabled by

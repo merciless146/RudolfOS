@@ -4,6 +4,7 @@
 #           rudolfd.c (iso/qt/host/fsxfer161_t.sh); 1.6.4 Part 20 item 2, the requests done as each account's own user
 #           (administrator, standard, Guest, nobody; the places never shown; a locked folder: iso/qt/host/fsuser164_t.sh, fssearch_t.sh);
 #           a drive inside the computer after the administrator prompt, drives mounted for the account signed in (fxdrive164_t.sh);
+#           Windows beside Rudolf OS on one disk (track DO: a real GPT disk on loop devices, as Install beside leaves it: owndisk164_t.sh);
 #           the Trash of the home and of each drive, ext4, FAT and NTFS (1.6.4 Part 20 item 5: trash164_t.sh); the open folders
 #           watched as the account's user (1.6.4 Part 20 item 4: fswatch164_t.sh); a file's permissions (item 3: fsperm164_t.sh)
 #   page:   the page in Playwright's Chromium with a stand-in rudolfd (iso/qt/shell2/xdrag161_t.js, and File Explorer's earlier
@@ -56,6 +57,7 @@ on:
       'desktop/styles25.css', 'iso/qt/shell2/share164_t.js', 'iso/qt/native/share164_t.js', 'iso/qt/host/fixtures/share_rd.py',
       'desktop/share164.js', 'desktop/styles25.css', 'iso/sys/apps/settings_net.c', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/sharepages164_steps.js', 'iso/qt/shell2/sharepages164_t.js', 'iso/qt/webkit/sharepages164_ci.py', 'iso/qt/native/sharepages164_t.js', 'iso/qt/host/fixtures/smbui_rd.py', 'iso/qt/native/same_rd.py',
       'desktop/wp25.js', 'desktop/a11y25.js', 'desktop/apps25a.js', 'desktop/linux26.js', 'iso/qt/shell2/hpcopy164_t.js', 'iso/qt/shell2/hpdocs164_t.js', 'iso/qt/native/hpcopy164_t.js',
+      'iso/qt/host/owndisk164_t.sh', 'iso/sys/rudolf-gpt.c', 'iso/sys/rudolf-drives.c', 'iso/qt/shell2/drives60_t.js',
       'desktop/drvmount64.js', 'desktop/picker26.js', 'desktop/emu26.js', 'desktop/bring62.js', 'desktop/stick30.js', 'desktop/devices26.js', 'iso/qt/shell2/drvopen164_steps.js', 'iso/qt/shell2/drvopen164_t.js', 'iso/qt/webkit/drvopen164_ci.py', 'iso/qt/native/drvopen164_t.js', 'iso/qt/host/fixtures/drives_rd.py']
 permissions: {contents: read}
 concurrency:
@@ -77,6 +79,10 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ntfs-3g dosfstools libglib2.0-bin >/dev/null
           sudo sh iso/qt/host/trash164_t.sh
+      - name: Windows beside Rudolf OS on one disk opened after the administrator prompt, the rest of that disk refused (1.6.4 Part 20, track DO)
+        run: |
+          sudo apt-get install -y -qq gdisk genisoimage cryptsetup-bin >/dev/null
+          sudo env PATH="$PATH" OWN_REQUIRE=1 sh iso/qt/host/owndisk164_t.sh
       - name: the open folders watched, as the account's user (1.6.4 Part 20, item 4)
         run: sudo sh iso/qt/host/fswatch164_t.sh
       - name: a file's permissions, as the account's user or after the administrator prompt (1.6.4 Part 20, item 3)

@@ -27,6 +27,10 @@
 #                            none is seen (the disk controllers' ports and what answered on them)
 #   devplug release DISK     unmount what this script mounted from a disk (under /media), before the disk is written
 #                            (1.2.6). While /run/rudolf/busy/DISK exists, nothing on that disk is mounted.
+#   devplug own-parts        1.6.4 (docs/plan-1.6.4.md Part 20, "Windows on Rudolf OS's own disk"; track DO): Rudolf OS's own
+#                            disk ("disk NAME") and each partition of it mount-internal would open ("part NAME"): Windows'
+#                            beside it (Install beside), never Rudolf OS's own partitions, the EFI system partition, MSR or
+#                            Windows' recovery (own_part_ok). For rudolfd's GET disks; the mount itself checks again
 RUN=/run/rudolf
 # test hooks (iso/qt/host/devunsup_t.sh): RUDOLF_SYS (a stand-in /sys), RUDOLF_RUN
 SYS=${RUDOLF_SYS:-/sys}; [ -n "$RUDOLF_RUN" ] && RUN=$RUDOLF_RUN
@@ -53,9 +57,23 @@ removable() {
 # the disk Rudolf OS runs from: a partition of it in use outside /media (its system, its RUDOLFDATA). 2026-11-14:
 # before, any disk with a RUDOLFDATA or an ISO 9660 partition counted, so another Rudolf OS stick (an older one, plugged
 # in) never showed in the File Explorer at all (found on the Vivobook with a 1.4.1 stick)
-MOUNTS=${RUDOLF_MOUNTS:-/proc/mounts}; MEDIA=${RUDOLF_MEDIA:-/media}
+# 1.6.4 (Part 20, track DO): a partition of it mounted anywhere but under /media is enough (before: and none of it under /media,
+# which a partition of the own disk opened in File Explorer would have undone); also a partition of it held by the device mapper
+# whose volume is in use (an encrypted RUDOLFDATA: /persist is its mapping), and the disk of RUDOLFDATA as recorded at start-up
+# (/etc/rudolf/persist, persist-raw)
+MOUNTS=${RUDOLF_MOUNTS:-/proc/mounts}; MEDIA=${RUDOLF_MEDIA:-/media}; SWAPS=${RUDOLF_SWAPS:-/proc/swaps}; ETC=${RUDOLF_ETC:-/etc/rudolf}
+# (a mount table's line is one of DISK's: the disk itself or one of its partitions, never sdaa's for sda)
+in_use_outside() { awk -v d="/dev/$1" -v m="$MEDIA/" 'index($1,d)==1 && substr($1,length(d)+1) ~ /^(p?[0-9]+)?$/ && index($2,m)!=1 {f=1} END {exit !f}' $MOUNTS; }
 system_disk() {
-	grep -q "^/dev/$1" $MOUNTS && ! grep -q "^/dev/$1[^ ]* $MEDIA/" $MOUNTS && return 0
+	in_use_outside $1 && return 0
+	local h hn nm v
+	for v in $ETC/persist $ETC/persist-raw; do v=$(cat $v 2>/dev/null); case "$v" in /dev/[a-z]*) [ "$(disk_of ${v#/dev/})" = "$1" ] && return 0;; esac; done
+	for h in $SYS/block/$1/$1*/holders/*; do
+		[ -e "$h" ] || continue; hn=${h##*/}; nm=$(cat $SYS/block/$hn/dm/name 2>/dev/null)
+		awk -v a="/dev/$hn" -v b="/dev/mapper/$nm" -v n="$nm" -v m="$MEDIA/" '($1==a || (n!="" && $1==b)) && index($2,m)!=1 {f=1} END {exit !f}' $MOUNTS && return 0
+		grep -q "^/dev/$hn[[:space:]]" $SWAPS 2>/dev/null && return 0
+		[ -n "$nm" ] && grep -q "^/dev/mapper/$nm[[:space:]]" $SWAPS 2>/dev/null && return 0
+	done
 	# (its start-up image: the loop device's file on one of its partitions)
 	[ -n "$RUDOLF_SYS" ] || for l in /sys/block/loop*/loop/backing_file; do [ -f "$l" ] || continue; f=$(cat "$l"); m=$(df -P "$f" 2>/dev/null | awk 'NR==2{print $1}'); case "$m" in /dev/$1*) return 0;; esac; done
 	return 1
@@ -64,6 +82,49 @@ system_disk() {
 rudolf_part() {
 	local b; b=$(blkid /dev/$1 2>/dev/null)
 	case "$b" in *TYPE=\"iso9660\"*|*LABEL=\"RUDOLF\ EFI\"*|*LABEL=\"RUDOLF_BOOT*) echo boot;; *LABEL=\"RUDOLFDATA\"*) echo data;; esac
+}
+
+# 1.6.4 (docs/plan-1.6.4.md Part 20, "Windows on Rudolf OS's own disk"; track DO; the owner, 2026-12-21): a partition of the disk
+# Rudolf OS runs from that may be opened as another internal partition is (the administrator prompt, for one sign-in): Windows'
+# beside it, as Install beside leaves it. Every one of these, from the kernel's, the disk's own table's and blkid's own data,
+# never from anything the page sends; one not met, refused ("this is Rudolf OS's own disk", as before):
+#  - an installed system (not the live one) on a disk inside the computer (Rudolf OS on a USB drive or card: its disk as before);
+#  - a partition (never the whole disk), not mounted anywhere but its own /media folder, not held by the device mapper (an open
+#    LUKS volume -- Rudolf OS's encrypted RUDOLFDATA --, LVM, RAID), not swap, not a loop device's file or the file it is on;
+#  - not RUDOLFDATA as recorded (/etc/rudolf/persist, persist-raw; its GPT GUID in /persist/etc/rudolfdata.guid);
+#  - in a GPT whose both copies check (rudolf-gpt part): a basic data or a Linux file system partition, never the EFI system
+#    partition, Microsoft Reserved, Windows Recovery, swap, BitLocker or another kind; not needed by the platform (attribute bit 0,
+#    an OEM's recovery); its GPT name not Rudolf OS's (RUDOLFBOOT, RUDOLFMEDIA, RUDOLFDATA: any name with RUDOLF in it);
+#  - its file system NTFS, exFAT, FAT or ext4, and nothing in what blkid says of it naming Rudolf OS (RUDOLFDATA, RUDOLF_BOOT,
+#    RUDOLF EFI, RUDOLFBOOT: a label only ever refuses, never opens)
+GPT=${RUDOLF_GPT:-rudolf-gpt}; GUIDREC=${RUDOLF_GUIDREC:-/persist/etc/rudolfdata.guid}
+own_part_ok() {
+	local p=$1 d n l v b fs h
+	d=$(disk_of $p)
+	is_live && return 1
+	removable $d && return 1
+	[ "$p" != "$d" ] && [ -e $SYS/class/block/$p/partition ] || return 1
+	n=$(cat $SYS/class/block/$p/partition 2>/dev/null); case "$n" in ""|*[!0-9]*) return 1;; esac
+	awk -v d="/dev/$p" -v m="$MEDIA/$p" '$1==d && $2!=m {f=1} END {exit !f}' $MOUNTS && return 1
+	for h in $SYS/class/block/$p/holders/*; do [ -e "$h" ] && return 1; done
+	grep -q "^/dev/$p[[:space:]]" $SWAPS 2>/dev/null && return 1
+	for l in $SYS/block/loop*/loop/backing_file; do [ -f "$l" ] || continue; v=$(cat "$l"); [ "$v" = /dev/$p ] && return 1
+		[ -n "$RUDOLF_SYS" ] || case "$(df -P "$v" 2>/dev/null | awk 'NR==2{print $1}')" in /dev/$p) return 1;; esac; done
+	for v in $ETC/persist $ETC/persist-raw; do [ "$(cat $v 2>/dev/null)" = /dev/$p ] && return 1; done
+	l=$($GPT part /dev/$d $n 2>/dev/null) || return 1
+	l=$(echo "$l" | grep '^part '); [ "$(echo "$l" | wc -l)" = 1 ] || return 1
+	set -- $l
+	[ $# = 9 ] && [ "$1" = part ] && [ "$2" = "$n" ] || return 1
+	case $5 in windows|fat|data|linux) ;; *) return 1;; esac
+	case $7 in EBD0A0A2-B9E5-4433-87C0-68B6B72699C7|0FC63DAF-8483-4772-8E79-3D69D8477DE4) ;; *) return 1;; esac
+	case $9 in *[13579bdfBDF]) return 1;; esac
+	case "$(echo "$6" | tr a-z A-Z)" in *RUDOLF*) return 1;; esac
+	v=$(tr -dc '0-9A-Fa-f-' < $GUIDREC 2>/dev/null | tr a-f A-F); [ -n "$v" ] && [ "$v" = "$8" ] && return 1
+	b=$(blkid /dev/$p 2>/dev/null) || return 1
+	fs=$(echo "$b" | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
+	case "$fs" in ntfs|exfat|vfat|ext4) ;; *) return 1;; esac
+	case "$(echo "$b" | tr a-z A-Z)" in *RUDOLF*) return 1;; esac
+	return 0
 }
 
 # 1.6.4 (docs/plan-1.6.4.md Part 20, "Dual boot and other drives"): whom a drive with no Linux owners of its own (FAT, exFAT,
@@ -98,6 +159,7 @@ mount_part() {
 	fs=$(blkid /dev/$p 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
 	[ -n "$fs" ] || return 1
 	case $fs in swap|crypto_LUKS|LVM2_member|linux_raid_member|BitLocker) return 1;; esac
+	[ -L $mp ] && return 1   # (1.6.4, track DO: its folder never a link to somewhere else)
 	# (1.6.3: mounted as the kind blkid read, not by BusyBox's mount trying each kind the kernel knows in turn: each wrong
 	#  kind opened the partition for a moment, and a second mount of it at the same time -- the device manager's event and
 	#  Format's own, an exFAT stick just made -- found it held, "Can't open blockdev", and gave up or fell back to read-only.
@@ -559,7 +621,9 @@ mount)
 	p=$2; case "$p" in ""|*[!a-z0-9]*) echo "bad device" >&2; exit 2;; esac
 	if is_disc $p; then disc_add $p; [ -f $RUN/drives/$p ] || { echo "no disc with files is in the drive" >&2; exit 1; }; exit 0; fi
 	plug_lock $p
-	system_disk $(disk_of $p) && { echo "this is Rudolf OS's own disk" >&2; exit 1; }
+	# (1.6.4 Part 20, track DO: Windows' partition on Rudolf OS's own disk, as own_part_ok allows, opens after the administrator prompt,
+	#  as another internal partition does; the rest of that disk, never)
+	if system_disk $(disk_of $p); then own_part_ok $p && { echo "an internal drive: it opens after the administrator prompt" >&2; exit 3; }; echo "this is Rudolf OS's own disk" >&2; exit 1; fi
 	k=$(rudolf_part $p); [ "$k" = boot ] && { echo "the start-up files of another Rudolf OS are not opened" >&2; exit 1; }
 	# (1.6.4 Part 20: an internal partition -- Windows' on a dual-boot computer, another internal disk -- opens only after the
 	#  administrator prompt, which rudolfd asks, and then with mount-internal, below, for the account signed in. On the live
@@ -577,7 +641,8 @@ mount-internal)
 	case "$u" in ""|*[!0-9]*) echo "bad owner" >&2; exit 2;; esac; [ "$u" -ge 1000 ] && [ "$u" -le 59999 ] || { echo "bad owner" >&2; exit 2; }
 	is_disc $p && { echo "a disc drive opens as it is" >&2; exit 2; }
 	plug_lock $p
-	system_disk $(disk_of $p) && { echo "this is Rudolf OS's own disk" >&2; exit 1; }
+	# (1.6.4 Part 20, track DO: on Rudolf OS's own disk, only what own_part_ok allows: Windows' beside it; always internal)
+	if system_disk $(disk_of $p); then own_part_ok $p || { echo "this is Rudolf OS's own disk" >&2; exit 1; }; fi
 	k=$(rudolf_part $p); [ "$k" = boot ] && { echo "the start-up files of another Rudolf OS are not opened" >&2; exit 1; }
 	in=internal; removable $(disk_of $p) && in=
 	if grep -q "^/dev/$p " $MOUNTS; then
@@ -622,6 +687,16 @@ eject)
 	for m in $(grep "^/dev/$d" /proc/mounts | awk '{print $2}'); do umount "$m" 2>/dev/null || { echo "a file on the drive is still open" >&2; exit 1; }; rmdir "$m" 2>/dev/null; done
 	for j in $RUN/drives/$d*; do [ -f "$j" ] || continue; p=${j##*/}; event "{\"a\":\"eject\",$(cut -c2- $j)"; rm -f "$j"; done
 	[ -w /sys/block/$d/device/delete ] && echo 1 > /sys/block/$d/device/delete
+	exit 0;;
+own-parts)
+	# (1.6.4 Part 20, track DO: rudolfd's GET disks, through the drives helper) Rudolf OS's own disk, and the partitions of it that
+	# mount-internal would open; nothing on the live system. What it says opens nothing: mount-internal checks again
+	for b in $SYS/block/*; do
+		d=${b##*/}; case "$d" in loop*|ram*|zram*|dm-*|sr*|""|*[!a-z0-9]*) continue;; esac
+		system_disk $d || continue
+		echo "disk $d"
+		for q in $b/$d*; do [ -e "$q/partition" ] || continue; p=${q##*/}; case "$p" in *[!a-z0-9]*) continue;; esac; own_part_ok $p && echo "part $p"; done
+	done
 	exit 0;;
 release)
 	# no refusal of Rudolf OS disks here (1.2.7): an older Rudolf OS stick is one, and this only ever unmounts what

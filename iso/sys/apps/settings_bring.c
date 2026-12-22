@@ -199,14 +199,20 @@ static RuiJ *targets(const char *disk)
 	RuiJ *r = rui_get("/api/disks"), *dl = rui_jprop(r, "disks"); GString *o = g_string_new("{\"x\":["); int n = 0, pass;
 	for (pass = 0; pass < 2; pass++) for (int i = 0; i < rui_jlen(dl); i++) { RuiJ *dk = rui_jat(dl, i), *pa = rui_jprop(dk, "partitions"); const char *dn = set_jstr(dk, "name", ""); int skip = g_str_has_prefix(dn, "dm-");
 		if (rui_jbool(dk, "removable") != (pass == 0)) continue;   /* (removable ones first) */
-		for (int k = 0; k < rui_jlen(pa); k++) { const char *mt = rui_jstr(rui_jat(pa, k), "mount"); if (mt && *mt && !g_str_has_prefix(mt, "/media/")) skip = 1; } if (skip) continue;
+		/* (1.6.4 Part 20, track DO: of Rudolf OS's own disk, rudolfd's "system", only what devplug would open, Windows' beside it:
+		    "opens"; as drvmount64.js drvParts) */
+		int own = rui_jbool(dk, "system");
+		if (!own) { for (int k = 0; k < rui_jlen(pa); k++) { const char *mt = rui_jstr(rui_jat(pa, k), "mount"); if (mt && *mt && !g_str_has_prefix(mt, "/media/")) skip = 1; } if (skip) continue; }
 		for (int k = 0; k < rui_jlen(pa); k++) { RuiJ *pt = rui_jat(pa, k); const char *fs = set_jstr(pt, "fs", ""), *lb = set_jstr(pt, "label", ""), *nm = set_jstr(pt, "name", "");
+			if (own && !rui_jbool(pt, "opens")) continue;
 			if (!*fs || g_regex_match_simple("^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$", fs, 0, 0) || !strcmp(lb, "RUDOLFDATA") || !strcmp(lb, "RUDOLF EFI") || g_str_has_prefix(lb, "RUDOLF_BOOT") || g_str_has_prefix(nm, disk)) continue;
 			char *bb = dcb(rui_jnum(pt, "bytes", 0)), *l = g_strdup_printf("%s (%s%s%s)", *lb ? lb : nm, bb, rui_jstr(dk, "model") ? ", " : "", set_jstr(dk, "model", "")), *el = jesc(l), *en = jesc(nm), *ef = jesc(fs), *em = jesc(set_jstr(pt, "mount", ""));
 			/* (the choice as the page's bring62.js words it: 🔌 or 💽, and 🛡️ for a drive inside this computer still closed: 1.6.4 Part 20, track DP) */
 			char *op = g_strdup_printf("%s %s%s", rui_jbool(dk, "removable") ? "🔌" : "💽", l, rui_jbool(pt, "internal") && !*set_jstr(pt, "mount", "") ? " 🛡️" : ""), *eo = jesc(op);
 			g_string_append_printf(o, "%s{\"dev\":\"%s\",\"mount\":\"%s\",\"fs\":\"%s\",\"removable\":%s,\"label\":\"%s\",\"opt\":\"%s\"}", n++ ? "," : "", en, em, ef, rui_jbool(dk, "removable") ? "true" : "false", el, eo); g_free(op); g_free(eo); g_free(bb); g_free(l); g_free(el); g_free(en); g_free(ef); g_free(em); } }
-	g_string_append(o, "]}"); RuiJ *x = rui_jparse(o->str); g_string_free(o, TRUE); rui_jfree(r); return x;
+	g_string_append(o, "]}"); RuiJ *x = rui_jparse(o->str); g_string_free(o, TRUE); rui_jfree(r);
+	{ GString *t = g_string_new(""); RuiJ *xl = rui_jprop(x, "x"); for (int i = 0; i < rui_jlen(xl); i++) g_string_append_printf(t, " %s", set_jstr(rui_jat(xl, i), "dev", "")); set_note("bringstep targets%s", t->str); g_string_free(t, TRUE); }   /* (track DO: settings_t.js U15c) */
+	return x;
 }
 static gboolean bs_job(gpointer d)
 {

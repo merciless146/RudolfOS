@@ -2,7 +2,8 @@
    an account signed in, compiled from rudolfd.c itself (main renamed), with RD_ROOT_DIR (the root helpers: the real drives helper,
    built for the test) and FSU_SYS (a stand-in /sys) given at build time (fxdrive164_t.sh).
      fxdriveapi ROOT LSFILE "METHOD what?query[ <body-file]"...   each request's status line and body, one per line
-   what: mount, umount, fs/..., phones..., bt/files..., cloud...; "PART DEV" prints fsu_disk_part_json's fields; "SYNC" runs fsu_drive_owner_sync (a sign-in's).
+   what: mount, umount, fs/..., phones..., bt/files..., cloud...; "PART DEV" prints fsu_disk_part_json's fields; "SYNC" runs fsu_drive_owner_sync (a sign-in's);
+   "OWN" (track DO, owndisk164_t.sh) what GET disks has of Rudolf OS's own disk (fsu_own_load: "disk:NAME", "part:NAME" it would open).
    ROOT is the accounts' folder, LSFILE the page's accounts (fixtures/deskls.js), FSU_MAP the accounts' users. Run as root in a
    private mount namespace. */
 #define main rudolfd_main
@@ -13,9 +14,11 @@ static void one(const char *spec)
 	struct req r; memset(&r, 0, sizeof r);
 	char sp[8192]; snprintf(sp, sizeof sp, "%s", spec);
 	char *body = strstr(sp, " <"); if (body) { *body = 0; body += 2; }
-	char *sp2 = strchr(sp, ' '); if (!sp2) { if (!strcmp(sp, "SYNC")) { fsu_drive_owner_sync(); puts("SYNC"); } return; }
+	char *sp2 = strchr(sp, ' '); if (!sp2) { if (!strcmp(sp, "SYNC")) { fsu_drive_owner_sync(); puts("SYNC"); }
+		if (!strcmp(sp, "OWN")) { fsu_own_load(); printf("OWN"); for (int i = 0; i < fsu_own_nd; i++) printf(" disk:%s", fsu_own_disk[i]); for (int i = 0; i < fsu_own_np; i++) printf(" part:%s", fsu_own_part[i]); puts(""); }
+		return; }
 	*sp2 = 0; snprintf(r.method, sizeof r.method, "%s", sp);
-	if (!strcmp(r.method, "PART")) { str s = {0}; sadd(&s, "%s", ""); fsu_disk_part_json(&s, sp2 + 1); printf("PART {%s}\n", s.b && s.b[0] == ',' ? s.b + 1 : ""); free(s.b); return; }
+	if (!strcmp(r.method, "PART")) { fsu_own_load(); str s = {0}; sadd(&s, "%s", ""); fsu_disk_part_json(&s, sp2 + 1); printf("PART {%s}\n", s.b && s.b[0] == ',' ? s.b + 1 : ""); free(s.b); return; }
 	char *q = strchr(sp2 + 1, '?'); if (q) { *q = 0; snprintf(r.query, sizeof r.query, "%s", q + 1); }
 	snprintf(r.path, sizeof r.path, "%s", sp2 + 1);
 	if (body) { FILE *f = fopen(body, "rb"); if (f) { r.body = malloc(1 << 20); r.blen = fread(r.body, 1, (1 << 20) - 1, f); r.body[r.blen] = 0; fclose(f); } }
