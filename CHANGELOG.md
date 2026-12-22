@@ -111,6 +111,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
   menu is at most three quarters of the screen's height and scrolls, as there, stays above the taskbar, and grows as networks
   are found. Tests: the menu at 1920x1080 and 1366x768 (and scaled 125 %) against the Chromium desktop's, scrolled to its end,
   and its buttons (`.github/workflows/netmenu164-check.yml`).
+- Developers: rudolf-native builds without a warning again where the runner's compiler checks overlapping copies
+  (`-D_FORTIFY_SOURCE=3`'s `-Wrestrict`: the network menu's Wi-Fi part copied names within itself with `snprintf`), which the
+  checks that refuse a warning (the Tor window's keys, Native's own prompts) caught after #1427.
 - Developers: `docs/dualboot-hardware-test.md`, the owner's real-hardware test of Rudolf OS beside Windows (install beside,
   switching, Windows untouched, larger, the Windows partition opened, smaller from Recovery, encrypted), for the next beta.
 - Native Settings › Network: the Sharing section is where the page has it, after Metered connection (it was at the end, after VPN).
