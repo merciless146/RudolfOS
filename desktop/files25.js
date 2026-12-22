@@ -69,7 +69,47 @@ const TEXTE=/^(TXT|LUA|MD|CSV|JSON|HTML?|CSS|JS|BAT|CFG|INI|XML|LOG|RSHEET|RDECK
    UTF-8 became U+FFFD): the document was spoiled on the way in, from a share, a drive, a ZIP or a drop, and nothing could open it afterwards.
    A NUL in its first 4 KB means bytes: kept as they are (a data: URL) */
 async function xNotBin(b){try{return !new Uint8Array(await b.slice(0,4096).arrayBuffer()).includes(0)}catch(e){return true}}
-async function vfsToZip(paths){const z=new JSZip();const add=(p,v,pre)=>{if(isDir(v)){const f=z.folder(pre+p.at(-1));for(const k in v)add([...p,k],v[k],pre+p.at(-1)+'/')}else if(typeof v=='string'&&v.startsWith('rudolfdisk:')){}else{if(typeof v=='string'&&v.startsWith('data:'))z.file(pre+p.at(-1),dataToBlob(v));else z.file(pre+p.at(-1),String(v))}};paths.forEach(p=>add(p,node(p),''));return z.generateAsync({type:'blob',compression:'DEFLATE'})}
+/* (1.6.4, track A2 item 1: the list in docs/plan-1.6.4.md) a file kept on the disk -- a "rudolfdisk:" reference: a download or a home
+   file over 1.5 MB -- was left out of the ZIP without a word (Compress, Download, Archive Manager's New archive: a folder of BIG.ISO and
+   SMALL.TXT became a ZIP of SMALL.TXT only), and Archive Manager's Add a file wrote the reference's text under the file's name; a game
+   kept in the browser's storage (rudolfrom:) went in as its text too. Now every file's own bytes go in: a reference read through its
+   /dlf/ link (as the viewers open it), a game from the storage, with the progress window and Cancel while files on the disk are read.
+   Past what the page can hold (256 MB in all, as C: takes in: xfer61.js XF_C_MAX) it stops before anything is read or written and
+   names the largest files; a file that cannot be read stops it too (never a ZIP with a file missing). */
+const ZIP_PAGE_MAX=256*1048576;
+const zipIsRef=v=>typeof isDlRef=='function'&&isDlRef(v);
+const zipIsStub=v=>typeof isStub=='function'&&isStub(v);
+function zipSizeOf(v){if(zipIsRef(v)){const i=dlRefInfo(v);return i?+i.s||0:0}if(typeof v!='string')return 0;
+ if(v.startsWith('data:')){const c=v.indexOf(',');return Math.floor((v.length-c-1)*3/4)}return v.length}
+function zipStopped(){const e=new Error('stopped: nothing was written.');e.stopped=true;return e}
+/* one file's bytes for a ZIP (a Blob, or text); j: the progress window's job (its Cancel, its byte count) */
+async function zipBytesOf(v,name,j){
+ if(zipIsRef(v)){let u;try{u=await dlLink(v)}catch(e){throw new Error(name+' (kept on the disk) could not be read: '+(e.message||e))}
+  let r;try{r=await fetch(u,j?{signal:j.ac.signal}:{})}catch(e){if(j&&j.cancel)throw zipStopped();throw new Error(name+' (kept on the disk) could not be read.')}
+  if(!r.ok)throw new Error(name+' (kept on the disk) could not be read ('+r.status+(r.status==404?': it is not there any more':'')+').');
+  if(!r.body||!r.body.getReader){const b=await r.blob();if(j)j.bytes+=b.size;return b}
+  const rr=r.body.getReader(),parts=[];try{for(;;){if(j&&j.cancel)throw zipStopped();const {done,value}=await rr.read();if(done)break;parts.push(value);if(j){j.bytes+=value.length;j.set()}}}
+  catch(e){if(e.stopped||j&&j.cancel)throw zipStopped();throw new Error(name+' (kept on the disk) could not be read.')}
+  return new Blob(parts)}
+ if(zipIsStub(v))return new Blob([await mmBytes(v)]);
+ if(typeof v=='string'&&v.startsWith('data:'))return dataToBlob(v);
+ return String(v)}
+/* too large for the page: the message, naming the largest files */
+function zipTooBig(files,total){const by=files.slice().sort((a,b)=>b.size-a.size),big=by.filter((f,i)=>!i||f.size>=1048576).slice(0,4);
+ const e=new Error('these files come to '+fmtB(total)+', more than the '+fmtB(ZIP_PAGE_MAX)+' a ZIP made here can hold. The largest: '+big.map(f=>f.name+' ('+fmtB(f.size)+')').join(', ')+'. Nothing was written.');
+ e.tooBig=big.map(f=>f.name);return e}
+async function vfsToZip(paths){const z=new JSZip(),files=[];
+ const add=(p,v,pre)=>{if(isDir(v)){z.folder(pre+p.at(-1));for(const k in v)add([...p,k],v[k],pre+p.at(-1)+'/')}else files.push({zp:pre+p.at(-1),name:p.at(-1),v,size:zipSizeOf(v)})};
+ paths.forEach(p=>add(p,node(p),''));
+ const total=files.reduce((s,f)=>s+f.size,0);if(total>ZIP_PAGE_MAX)throw zipTooBig(files,total);
+ const slow=files.filter(f=>zipIsRef(f.v)||zipIsStub(f.v));
+ const j=slow.length&&typeof xfJob=='function'?xfJob('zip',paths.length):null;
+ try{if(j){j.N=files.length;j.total=slow.reduce((s,f)=>s+f.size,0)}
+  for(let i=0;i<files.length;i++){const f=files[i];if(j){if(j.cancel)throw zipStopped();j.set(f.name,i)}z.file(f.zp,await zipBytesOf(f.v,f.name,j))}
+  if(j){if(j.cancel)throw zipStopped();j.set('Packing…',files.length-1)}
+  const b=await z.generateAsync({type:'blob',compression:'DEFLATE'});
+  if(j){if(j.cancel)throw zipStopped();j.finish(true)}return b}
+ catch(e){if(j)j.finish(false,e.stopped?'Stopped: nothing was written':'Not compressed',e.stopped?null:[e.message]);throw e}}
 async function blobToDataURL(b){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
 /* (1.6.3 Part 26, item 2) the names it changed, [in the ZIP, on C:], kept in zipToVfs.changed for the message: a cut, a character a
    name on C: cannot hold, or a free name for a second file whose name differs only in case (it overwrote the first before) */
@@ -137,12 +177,16 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
     d.title=p.join('\\')+(f.ok?'':' (not there any more)');if(!f.ok){d.classList.add('xgone');d.style.opacity='.5'}
     d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[f.ok?['Open',()=>f.dir?go(pn,p):openPath(p),true,{icon:'↗'}]:null,f.ok&&!f.dir?['Open file location',()=>{go(pn,p.slice(0,-1));pn.sel=new Set([pkey(p)]);draw()},true,{icon:'📂'}]:null,['Remove from favourites',()=>favToggle(p),true,{icon:'☆'}]],{title:p.at(-1)})}})}}
   sec('This computer');item('💽','Rudolf OS (C:)',at(['C:']),()=>go(pn,['C:']),e=>dropTo(['C:'],xCopy(e)));item('📦','Programs',at(['C:','PROGRAMS']),()=>go(pn,['C:','PROGRAMS']));
-  if(RD){sec('Drives');const box=document.createElement('div'),dbox=document.createElement('div');G.Drives.appendChild(box);item('🎮','Games (Emu library)',pn.remote&&pn.remote.dev=='games',()=>openRemote(pn,{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games',label:'Games'}));rd('disks').then(r=>{r.disks.forEach(dk=>{/* (1.6.0, the Vivobook 2026-11-17: as devplug does, only the disk Rudolf OS runs from is left out, a partition of it in use outside /media; another Rudolf OS stick shows, its start-up parts not, its RUDOLFDATA read-only) */if(/^dm-/.test(dk.name)||dk.partitions.some(x=>x.mount&&!/^\/media\//.test(x.mount)))return;dk.partitions.filter(x=>x.fs&&!/^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$/.test(x.fs)&&x.label!='RUDOLF EFI'&&!/^RUDOLF_BOOT/.test(x.label||'')).forEach(pt=>{const lab=(pt.label=='RUDOLFDATA'?'Rudolf OS data (another Rudolf OS, read-only)':(pt.label||pt.name))+' ('+fmtB(pt.bytes)+')';const d=item(dk.removable?'🔌':'💽',lab,pn.remote&&pn.remote.dev==pt.name,async()=>{try{if(!pt.mount){await rdPost('mount?dev='+pt.name);pt.mount='/media/'+pt.name}openRemote(pn,{dev:pt.name,root:pt.mount,path:pt.mount,label:lab})}catch(e){say(e.message,true)}},null,box);if(dk.model)d.title=dk.model;
+  if(RD){const ibox=document.createElement('div');G['This computer'].appendChild(ibox);   /* (1.6.4 Part 20, track DP: the drives inside this computer, Windows' included, below C: with a shield: drvmount64.js) */
+  sec('Drives');const box=document.createElement('div'),dbox=document.createElement('div');G.Drives.appendChild(box);item('🎮','Games (Emu library)',pn.remote&&pn.remote.dev=='games',()=>openRemote(pn,{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games',label:'Games'}));rd('disks').then(r=>{r.disks.forEach(dk=>{/* (1.6.0, the Vivobook 2026-11-17: as devplug does, only the disk Rudolf OS runs from is left out, a partition of it in use outside /media; another Rudolf OS stick shows, its start-up parts not, its RUDOLFDATA read-only) */if(/^dm-/.test(dk.name)||dk.partitions.some(x=>x.mount&&!/^\/media\//.test(x.mount)))return;dk.partitions.filter(x=>x.fs&&!/^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$/.test(x.fs)&&x.label!='RUDOLF EFI'&&!/^RUDOLF_BOOT/.test(x.label||'')).forEach(pt=>{const lab=(pt.label=='RUDOLFDATA'?'Rudolf OS data (another Rudolf OS, read-only)':(pt.label||pt.name))+' ('+fmtB(pt.bytes)+')';const inside=!!pt.internal&&!dk.removable,st=typeof drvState=='function'?drvState(pt):'';
+     const d=item(dk.removable?'🔌':'💽',lab+(st=='other'?' — open for another sign-in':''),pn.remote&&pn.remote.dev==pt.name,async()=>{try{const m=typeof drvOpen=='function'?await drvOpen(pt,{title:lab}):(pt.mount||(await rdPost('mount?dev='+pt.name),pt.mount='/media/'+pt.name));
+       openRemote(pn,{dev:pt.name,root:m,path:m,label:lab,internal:inside,ro:!!pt.readonly,why:pt.readonly&&typeof drvWhy=='function'?drvWhy(pt):''})}catch(e){say(e.message,!e.cancelled);W.__statHold=Date.now()+6000}},null,inside?ibox:box);if(dk.model)d.title=dk.model;
+     if(st&&typeof drvMark=='function')drvMark(d,pt);   /* (1.6.4 Part 20, track DP: 🛡️ a prompt will come; open for another sign-in; Guest never asked) */
      if(dk.removable&&pt.mount){const ej=document.createElement('button');ej.className='xej';ej.textContent='⏏';ej.title='Eject '+(pt.label||pt.name)+' (safe to remove)';ej.setAttribute('aria-label',ej.title);ej.style.cssText='margin-left:auto;border:0;background:none;cursor:pointer;padding:0 4px';ej.onclick=async e=>{e.stopPropagation();try{await rdPost('eject?dev='+dk.name);say((pt.label||pt.name)+' can be removed now.')}catch(er){say(er.message,true)}};d.style.display='flex';d.appendChild(ej)}
      /* (1.6.3 Part 16: Format… on a USB stick or memory card, beside Open; the Guest session is not offered it) */
      if(dk.removable&&typeof fmtDlg=='function'&&!fmtGuest())d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',d.onclick,true,{icon:'📂'}],['Format…',()=>fmtDlg(dk.name,{label:pt.label||pt.name,disk:dk}),true,{icon:'🧹'}]],{title:pt.label||pt.name})};
      if(PICK)d.dataset.drv=pt.name;   /* (1.6.3 Part 22: a chooser greys the drives too, until one can be handed over) */
-     box.appendChild(d)})})}).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W)}).catch(()=>{});G.Drives.appendChild(dbox)
+     (inside?ibox:box).appendChild(d)})})}).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W)}).catch(()=>{});G.Drives.appendChild(dbox)
    /* 1.6.4 (docs/plan-1.6.4.md Part 18, item 2): the DVD and CD drives, the disc in each by its name and kind, and ⏏ Eject (a
       button and the menu). A disc with files opens read-only, as a USB stick's pane does; with no disc, the Media Player's Disc
       view says what can be played. rudolfd's reason is shown when no drive is seen at all (the HP desktop's report). */
@@ -335,14 +379,14 @@ function wire(pn,el,r){const k=pkey(r.p);
  const doRename=async()=>{const s=selPaths();if(!s.length)return say('Select something to rename.',true);if(s.length==1)return startRename(s[0]);
   if(s.some(p=>isProt(p)||!fsCanWrite(p)))return say('System items cannot be renamed.',true);
   brWindow(s,d=>{if(!d.length)return;undo.push({t:'brename',items:d});P().sel=new Set();EXPL.forEach(f=>f());sfx('notify');say(d.length+' item(s) renamed. Undo (Ctrl+Z) puts the names back.')})};
- async function doZip(){const s=selPaths();if(!s.length)return say('Select files or folders to compress.',true);const pn=P();if(!await needWrite(pn.path))return;say('Compressing…');try{const b=await vfsToZip(s);const d=node(pn.path);const nm=uniq(d,(s.length==1?s[0].at(-1).replace(/\.[^.]*$/,''):'ARCHIVE')+'.ZIP');d[nm]=await blobToDataURL(new Blob([b],{type:'application/zip'}));fsSave();undo.push({t:'create',items:[{to:[...pn.path,nm]}]});EXPL.forEach(f=>f());say('Created '+nm+' ('+fmtB(b.size)+').')}catch(e){say('Could not compress: '+e.message,true)}}
+ async function doZip(){const s=selPaths();if(!s.length)return say('Select files or folders to compress.',true);const pn=P();if(!await needWrite(pn.path))return;say('Compressing…');try{const b=await vfsToZip(s);const d=node(pn.path);const nm=uniq(d,(s.length==1?s[0].at(-1).replace(/\.[^.]*$/,''):'ARCHIVE')+'.ZIP');d[nm]=await blobToDataURL(new Blob([b],{type:'application/zip'}));fsSave();undo.push({t:'create',items:[{to:[...pn.path,nm]}]});EXPL.forEach(f=>f());say('Created '+nm+' ('+fmtB(b.size)+').')}catch(e){say(e.stopped?'Compressing stopped: nothing was written.':'Could not compress: '+e.message,true)}}
  async function doUnzip(p){const pn=P();if(!await needWrite(pn.path))return;
   /* 1.6.1: a ZIP kept on the disk (larger than 1.5 MB, in Downloads): unpacked there, with a progress window (dlzip61.js) */
   if(typeof dlZipExtract=='function'&&isDlRef(node(p)))return dlZipExtract(p);
   /* 1.6.3 (plan Part 10, item 1): a ZIP in the page larger than 1.5 MB goes to the disk first, then the same (dlzip61.js dlzToDisk) */
   if(typeof dlzToDisk=='function'&&await dlzToDisk(p))return dlZipExtract(p);
   say('Extracting…');try{const d=node(p.slice(0,-1));const nm=uniq(d,p.at(-1).replace(/\.ZIP$/i,''));d[nm]={};const n=await zipToVfs(node(p),d[nm]);undo.push({t:'create',items:[{to:[...p.slice(0,-1),nm]}]});EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.${typeof dlzSaid=='function'?dlzSaid(zipToVfs.changed||[]):''}`)}catch(e){say('This ZIP file could not be read.',true)}}
- async function doDown(){const s=selPaths();if(!s.length)return say('Select a file to download.',true);if(s.length==1&&!isDir(node(s[0])))return saveOut(s[0].at(-1),node(s[0]));const b=await vfsToZip(s);saveOut((s.length==1?s[0].at(-1):'files')+'.zip',b)}
+ async function doDown(){const s=selPaths();if(!s.length)return say('Select a file to download.',true);if(s.length==1&&!isDir(node(s[0])))return saveOut(s[0].at(-1),node(s[0]));let b;try{b=await vfsToZip(s)}catch(e){return say(e.stopped?'Stopped: nothing was downloaded.':'Could not make the ZIP to download: '+e.message,true)}saveOut((s.length==1?s[0].at(-1):'files')+'.zip',b)}
  async function doShare(){const s=selPaths().filter(p=>!isDir(node(p)));if(!s.length)return say('Send a copy to… sends files, not folders: select a file (or Compress to ZIP a folder first).',true);const files=s.map(p=>new File([dataToBlob(node(p))],p.at(-1).toLowerCase()));
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:s[0].at(-1)});return}}catch(e){if(e.name=='AbortError')return}
   cmenu(innerWidth/2-100,innerHeight/3,[['Copy to my Desktop',()=>{const d=node(homePath('DESKTOP'));s.forEach(p=>d[uniq(d,p.at(-1))]=clone(node(p)));fsSave();EXPL.forEach(f=>f());say('Copied to the Desktop.')}],['Download / save to this device',()=>doDown()],['Send by e-mail…',()=>{const t=s.map(p=>mlText(node(p))).filter(Boolean).join('\n\n');emailCompose({subject:s.map(p=>p.at(-1)).join(', ').slice(0,120),body:t,files:s.map(p=>[p.at(-1),node(p)])})}],['Open with…',()=>openWith(s[0])]],{title:'Send a copy to'})}
@@ -417,9 +461,13 @@ function wire(pn,el,r){const k=pkey(r.p);
    const cur=()=>rCur(pn);
    bar.querySelector('.rup').onclick=()=>{if(pn.remote.path==pn.remote.root)return;pn.remote.path=pn.remote.path.replace(/\/[^/]+$/,'');draw()};
    if(pn.remote.ro)['.rpu','.rmk','.rdl','.rxc','.rej'].forEach(c=>{const x=bar.querySelector(c);if(x)x.style.display='none'});   /* an app's folder: to look at only */
+   /* (1.6.4 Part 20, track DP: a drive opened read only says why above its files, and can still be copied from and closed; a drive
+      inside this computer is closed, not removed) */
+   if(pn.remote.why){bar.after(typeof drvBanner=='function'?drvBanner(pn.remote.why):document.createTextNode(pn.remote.why));['.rxc','.rej'].forEach(c=>{const x=bar.querySelector(c);if(x)x.style.display=''})}
+   if(pn.remote.internal)bar.querySelector('.rej').textContent='⏏ Close';
    bar.querySelector('.rim').onclick=()=>remoteImport(pn,cur());bar.querySelector('.rxc').onclick=()=>{if(typeof driveCopyDlg=='function')driveCopyDlg(pn.remote,cur())};   /* (1.6.0: drivecopy60.js) */bar.querySelector('.rpu').onclick=()=>remoteUpload(pn);bar.querySelector('.rmk').onclick=()=>remoteMkdir(pn);
    bar.querySelector('.rdl').onclick=()=>rDelete(pn);
-   bar.querySelector('.rej').onclick=async()=>{try{await rdPost('umount?dev='+pn.remote.dev);say('You can now remove the drive.');go(pn,homePath())}catch(e){say(e.message,true)}};
+   bar.querySelector('.rej').onclick=async()=>{try{await rdPost('umount?dev='+pn.remote.dev);pn.msg=pn.remote.internal?'“'+pn.remote.label+'” is closed.':'You can now remove the drive.';go(pn,homePath())}catch(e){say(e.message,true)}};
    if(pn.remote.share&&window.xNetRemoteBar)xNetRemoteBar(pn,bar,W.xNetApi);
    if(pn.remote.cloud&&typeof clBar=='function')clBar(pn,bar,box,{say:(t,bad)=>{say(t,bad);W.__rHold={at:here,t:Date.now()+6000}}});   /* 1.6.4 (Part 20, item 8): a cloud's Close (cloud64.js) */
    if(pn.remote.phone&&typeof phBar=='function')phBar(pn,bar,box,{say:(t,bad)=>{say(t,bad);W.__rHold={at:here,t:Date.now()+6000}}});   /* 1.6.4 (Part 20, item 6): a phone's Close, its top, why it is empty (phone64.js) */   /* 1.6.2 (Part 35): a share's Disconnect */
@@ -525,7 +573,8 @@ function wire(pn,el,r){const k=pkey(r.p);
  if(window.fwWindow)fwWindow(W,{tabs:()=>tabs,ti:()=>ti,panes:()=>panesEl,draw,home:()=>USER?homePath():['C:']});   /* (1.6.4 Part 20, item 4: live updates, fswatch64.js) */
  /* (1.6.3 Part 16: Format… closes this window first when a drive it shows is formatted: a file open here would refuse the format) */
  (window.XFDEV||(window.XFDEV=new Map())).set(W,dev=>tabs.some(t=>t.panes.some(p=>p.remote&&(p.remote.dev==dev||(typeof stkDisk=='function'&&stkDisk(p.remote.dev)==dev)))));
- W.xNetApi={openRemote:(r,m)=>{const pn=P();if(m){pn.msg=m.t;pn.msgBad=!!m.bad}openRemote(pn,r)},network:()=>{const pn=P();pn.back.push(pn.remote?{remote:pn.remote}:pn.special?{special:pn.special}:pn.path);pn.fwd=[];pn.special='network';pn.remote=null;pn.sel=new Set();draw()},say,redraw:()=>draw(),side:()=>drawSide(),home:()=>go(P(),USER?homePath():['C:'])};   /* 1.6.2 (Part 35) */   /* 1.5.6: an app's folder from its Properties */const onDrive=e=>{const v=e.detail||{};if(v.a!='add')tabs.forEach(t=>t.panes.forEach(pn=>{if(pn.remote&&pn.remote.dev==v.dev){pn.remote=null;pn.path=USER?homePath():['C:']}}));draw()};
+ W.xNetApi={openRemote:(r,m)=>{const pn=P();if(m){pn.msg=m.t;pn.msgBad=!!m.bad}openRemote(pn,r)},network:()=>{const pn=P();pn.back.push(pn.remote?{remote:pn.remote}:pn.special?{special:pn.special}:pn.path);pn.fwd=[];pn.special='network';pn.remote=null;pn.sel=new Set();draw()},say,redraw:()=>draw(),side:()=>drawSide(),home:()=>go(P(),USER?homePath():['C:'])};   /* 1.6.2 (Part 35) */   /* 1.5.6: an app's folder from its Properties */const onDrive=e=>{const v=e.detail||{};if(v.a!='add')tabs.forEach(t=>t.panes.forEach(pn=>{if(pn.remote&&pn.remote.dev==v.dev){pn.remote=null;pn.path=USER?homePath():['C:'];
+   if(v.a=='remove'&&v.internal)pn.msg='“'+(v.label||v.dev)+'” was closed (a sign-out or another sign-in): it opens again after an administrator’s password.'}}));draw()};   /* (1.6.4 Part 20, track DP: devplug's "remove" for a drive inside this computer, said in its panes) */
  addEventListener('rudolf-drive',onDrive);
  W.onclose=()=>{EXPL.delete(draw);if(window.fwKick)setTimeout(()=>fwKick(),0);if(window.XFDEV)window.XFDEV.delete(W);removeEventListener('rudolf-drive',onDrive);if(W.__xpk&&!W.__xpk.done){W.__xpk.done=true;W.__xpk.res&&W.__xpk.res(null)}};
  /* (1.6.3 Part 22: the chooser's bar, and what it needs of this window. Its own answers: choose, cancel, New folder, look) */

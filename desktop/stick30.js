@@ -109,7 +109,8 @@ function stkProgress(box,okEl){const bar=box.querySelector('progress'),t=box.que
 function stkOpenMake(){settings('upd');let n=0;const go=()=>{const h=document.querySelector('.stk30 h4');if(h){h.scrollIntoView({block:'start'});return}if(++n<40)setTimeout(go,150)};setTimeout(go,150)}
 if(typeof updPanel=='function'){updPanel=__after(updPanel,function(c){try{stkSection(c,'make')}catch(e){}},"stick30.js");}
 /* mount (unless already mounted), write the backup and its checksum, unmount again if we mounted it */
-async function stkMount(part){if(part.mount)return{path:part.mount,mine:false};await rdPost('mount?dev='+part.name);return{path:'/media/'+part.name,mine:true}}
+/* (1.6.4 Part 20, track DP: through drvmount64.js; a look for backups (ask false) never asks for an administrator) */
+async function stkMount(part,ask){if(part.mount&&!(part.internal&&part.mine===false))return{path:part.mount,mine:false};return{path:await drvOpen(part,{ask:ask!==false}),mine:true}}
 async function stkUnmount(part,m){if(m&&m.mine)try{await rdPost('umount?dev='+part.name)}catch(e){}}
 async function stkSha(blob){const h=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
 async function stkBackupTo(part,say){const blob=await backupBlob();if(blob.size>500e6)throw new Error('the backup is larger than 500 MB; use “Back up everything…” and copy the file');
@@ -122,7 +123,7 @@ async function stkBackupTo(part,say){const blob=await backupBlob();if(blob.size>
  finally{await stkUnmount(part,m)}return name}
 /* backups on plugged-in drives: [{part, disk, name, path, sum}] (mounting what is needed; unmounted again after) */
 async function stkFindBackups(){if(!RD)return[];let info={},disks=[];try{info=await rd('info');disks=(await rd('disks')).disks||[]}catch(e){return[]}const out=[];
- for(const {disk,part} of stkBackupParts(disks,info)){let m;try{m=await stkMount(part)}catch(e){continue}
+ for(const {disk,part} of stkBackupParts(disks,info)){let m;try{m=await stkMount(part,false)}catch(e){continue}
   try{const l=await rd('fs/list?path='+encodeURIComponent(m.path+'/'+STK.BDIR));(l.items||[]).filter(x=>!x.dir&&/^rudolf-backup-.*\.zip$/i.test(x.name)).forEach(x=>out.push({disk,part,name:x.name,size:x.size,mtime:x.mtime,path:m.path+'/'+STK.BDIR+'/'+x.name,m}))}catch(e){}
   if(!out.some(o=>o.part===part))await stkUnmount(part,m)}
  return out.sort((a,b)=>b.mtime-a.mtime)}

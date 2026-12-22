@@ -2615,6 +2615,19 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    and mounts FAT, exFAT and NTFS drives again for whoever is signed in (umask 0022); `fsu_media_deny` keeps every other
    sign-in's requests off it, by path and by device and inode. Windows not shut down fully: read only, and `GET disks` says why.
    Test `fxdrive164_t.sh` 35/35. Item 2 is done.
+   **The page's side built (2026-12-22, track DP, branch `dp164-drives`, `desktop/drvmount64.js`):** one helper, `drvOpen`, opens a
+   drive for every caller of `mount?dev=` (File Explorer and its choosers, picker26.js, emu26.js, drivecopy60.js, bring62.js, stick30.js;
+   the native Settings' Bring your files in settings_bring.c): on 403 `"prompt":"admin"` the existing administrator prompt
+   (`elevate(…,{cred:1})`, titled "Open NAME — an administrator's password is needed"), then the request again with `{"n","p"}` in its
+   body, the answer dropped after it is sent; rudolfd's refusal asks again; 429 said plainly; Guest never asked; the stick's look for
+   backups never asks. File Explorer lists the drives inside the computer under This computer with a 🛡️; a read-only one opens with a
+   banner saying why (Fast Startup: start Windows and choose Shut down, or turn it off); one open for another sign-in is greyed and
+   says so; devplug's "remove" at a sign-out takes its panes home and says so (no "eject next time" notice). Deleting there goes to the
+   drive's own Trash (item 5's). Tests: iso/qt/shell2/drvopen164_t.js (Chromium, 29), drvopen164_ci.py (Lite, 26),
+   iso/qt/native/drvopen164_t.js (Native, the same 22 steps and the window against Chromium's picture), settings_t.js U15b; stand-in
+   iso/qt/host/fixtures/drives_rd.py; xfer-check.yml. **Not yet:** on a computer installed beside Windows on one disk, devplug's
+   `system_disk` refuses every partition of the disk Rudolf OS runs from, and File Explorer leaves that disk out, so Windows' partition
+   there is neither listed nor opened (the owner's decision asked, 2026-12-22).
 3. **Permissions (Claude; the page Freebuff's).** Properties › Permissions: the owner, the group, read/write/run for each,
    changed when the account may (its own files), and otherwise after an administrator prompt; never on the places item 2
    never shows.
@@ -3548,7 +3561,12 @@ or key in the repository, the Library or a test; no help finding games; the test
    - `gamesimport_t.sh`: a `.nes` added alone and from a ZIP, an `.fds` skipped with its reason, a ZIP of a `.sms` skipped as
      "a Master System game".
    - The core's build in `mkemu.sh` is checked by the workflow that builds the cores.
-- **Who:** Freebuff (the core's build, Emu's system, the tests: long, well-defined building with the Genesis as its model).
+- **Status (2026-12-22):** item 1 built (track N, branch `emu164-nescore`): FCEUmm `fb919fb` by `mkemu.sh nes`, 1,707,559 bytes
+  (224 KB xz); it reads a game only by its path or by libretro's extended game info, so `lr_api.c` answers
+  `RETRO_ENVIRONMENT_GET_GAME_INFO_EXT` for a game from memory, under the name `lr_name` gives (FCEUmm tells PAL by "(E)" in it);
+  the picture is 256 x 224 in RGB565 (the core cuts the 8 hidden lines top and bottom). `qt/emu/nescore164_t.js` (emu-check.yml's
+  `cores` job) plays the made-up `qt/emu/nesrom.js`. The core is in the Library's `rudolf-emu` 1.2.0 (its own PR). Next: items 2 to 5.
+- **Who:** Claude Code's track N (the owner, 2026-12-21: moved from Freebuff). Before that: Freebuff (the core's build, Emu's system, the tests: long, well-defined building with the Genesis as its model).
   Claude reviews `games-import.sh` (it runs as the account's user, or root for the shared library) and anything of rudolfd's.
 - **Owner's checklist:** an NES game of the owner's own, added from a USB stick or Downloads, on the Vivobook or the Dell, on
   Native and Chromium mode: it plays with sound; the keyboard, a gamepad and the on-screen pad; a battery save kept after closing
@@ -3581,13 +3599,181 @@ AGENTS.md: Native must look exactly as Chromium does; Chromium is the baseline a
 - **Owner's checklist:** on Native (Vivobook, Dell), text in File Explorer and Settings looks as sharp as in Chromium mode, with
   the same faint colour at the letters' edges when looked at closely.
 
+### Part 28. Game controllers: recognized everywhere, set up in Settings, and up to four players in Emu (the owner, 2026-12-21)
+The owner, 2026-12-21 (22:13 CST): "start a scheduled task to add gamepad/controller recognition and support for Rudolf. Make the
+necessary additions to Emu so that controllers can be used for emulated games." Claude's scheduled track C2
+(trig_017XSVhZbdnzMJ4HNT1hRb5X): this part first, in a docs-only PR, then one item (or one piece of a large item) a PR. **Not this
+track's:** Emu's NES (Part 26, track N): its `EMU_SYS.nes` and buttons are built there, and this part builds on them once merged.
+AGENTS.md's content rules hold throughout: no game, ROM, BIOS or key anywhere; Emu's tests use made-up test programs only;
+controller kinds are named in words ("Xbox-style", "PlayStation-style", "Switch-style"), with Rudolf OS's own plain button glyphs
+(letters and shapes drawn by us), never a maker's logo.
+
+**What exists (read 2026-12-22, main 76f0a967).**
+- The kernel (`iso/kconfig.sh`): `INPUT_JOYSTICK`, `JOYSTICK_XPAD` (Xbox-style, USB), `HID_MICROSOFT`, `HID_SONY` and
+  `HID_PLAYSTATION` with `PLAYSTATION_FF` and the multicolour LEDs (PlayStation-style), `HID_NINTENDO` (Switch-style), `HID_STEAM`,
+  `INPUT_UINPUT`, `HIDRAW`, `UHID` and `BT_HIDP` (Bluetooth), all built in and checked. Not named: `INPUT_JOYDEV` (`/dev/input/js*`),
+  `JOYSTICK_XPAD_FF` and `JOYSTICK_XPAD_LEDS` (the Xbox-style pad's rumble and ring light), `NINTENDO_FF`, `SONY_FF`: whatever
+  `x86_64_defconfig` leaves them at.
+- Who may open a controller: udev's `90-rudolf.rules` (mdev's `mdev.conf` the same) leaves every input device root's (0640), then
+  runs `joyperm` through `udev-run`, **in the background**, which gives a device with joystick or gamepad buttons to group 1000
+  (0660); `hidraw*` and `uinput` go to group 1000 at once, **every** hidraw device (keyboards', mice's and receivers' too, which
+  `rudolf-debian devices` also binds into Debian). Group 1000 is the desktop's user's and, inside Debian's user namespace, every
+  signed-in account's (`rudolf-debian.c`). `rudolf-display.c` (~line 353) tells a gamepad from other input devices (kind 7), so
+  a controller's presses keep the screen awake, and Settings › Devices lists it as "controller" (`devices26.js`); Settings ›
+  Bluetooth shows a paired pad with 🎮 (`bt51.js`, BlueZ's `input-gaming` icon). The lock screen holds new USB devices
+  (Part 13: `usbhold64.js`), controllers included. Steam, Proton, Flatpak's emulators (RMG, Flycast) and Debian's programs read the
+  raw devices (`rudolf-debian` binds `/dev/input`, `hidraw*`, `uinput`, udev's database read-only).
+- Pages: Emu (`desktop/emu26.js`) reads `navigator.getGamepads()` every frame and merges **every** pad into player 1, with one
+  mapping per console (`ctl.pad`, standard-layout button numbers; `EMU_LAY`), the Controls window's "press a button" remap, button
+  10 (left stick click) fast-forward when the console does not use it, button 16 (Home/Guide) opening Emu's menu, and the on-screen
+  pad on touch screens when no pad is connected. The libretro frontend (`iso/sys/emu/lr_api.c`) has **two** ports
+  (`lr_input(port, …)`, analog sticks on both), no rumble interface; the SNES (LakeSNES) and DS (DeSmuME) have their own calls.
+  The Library's games run in `pkgbox59.js`'s frame with the `gamepad` permission when granted; cloud games (`game51.js`) get pads
+  through Oracle's Chromium.
+
+**What was measured (2026-12-22, GitHub's ubuntu-24.04 runner, the release's own WebKitGTK 2.52.6 with libmanette 0.2.7;
+temporary workflow on branch `pad164-measure`, runs 50974077190, 50974794847 and 50975462441).** Virtual controllers through `uinput`
+(python-evdev): an Xbox-style pad (045e:028e), a PlayStation-style pad (054c:0ce6), a Switch-style pad (057e:2009), a generic USB
+pad (0079:0006), and a generic HID pad through `uhid` (1209:0c2a, which `hid-generic` binds as a real USB pad is bound); a sixth
+pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamepads()` on 127.0.0.1:8600.
+- **WebKitGTK has the Gamepad API** (Ubuntu builds it with `ENABLE_GAMEPAD`; `libwebkit2gtk-4.1.so.0` links libmanette, libgudev
+  and libevdev). A bare WebKitGTK view and **Lite (a real `rudolf-webkit`)** listed all five pads, every one with
+  `mapping: "standard"`, 17 buttons and 4 axes, presses and stick movement read; the pad plugged in mid-run connected and
+  disconnected with its events. **Native** (`rudolf-native`, same library) was built and started, but the test page is not what Native loads
+  as its desktop, so it reported nothing: item 1's tests measure Native through `iso/qt/native/same_t.sh`'s harness. As WebKit's
+  gamepads are read in the UI process through libmanette, Native is expected to behave as Lite.
+- **But a pad plugged in after the page started was missed** when its device became readable only after udev's "add" event
+  (the first run: the test made it readable 0.3 s later, as `joyperm`, run in the background by `udev-run`, does on Rudolf OS).
+  libmanette tries to open the device once, at the event, and never again. With the permission given by the udev rule itself
+  (the second run), it was seen. So on Rudolf OS today a controller plugged in while Native or Lite runs can stay invisible
+  until the desktop restarts: item 1 fixes the permission's timing.
+- **Chromium (Playwright's 161), one pad at a time**: the Xbox-style, the PlayStation-style and the generic USB pad each listed with
+  `mapping: "standard"`, presses and sticks read. **The Switch-style pad never appeared**: Chromium drives Nintendo's pads itself,
+  through their hidraw node, which a uinput pad has not (a real one has, and Rudolf OS gives hidraw to group 1000, so the owner's
+  checklist settles it). **The generic HID pad (uhid) listed with `mapping: ""`**: Chromium maps only pads it knows, where
+  WebKitGTK (libmanette's SDL mappings and guess) called it standard. **With several uinput pads at once** the Xbox-style and
+  PlayStation-style pads connected and disconnected within 4 ms and the generic one left when another came: uinput pads all sit
+  under `/devices/virtual/input`, with no USB parent to tell them apart, so the tests use `uhid` pads (each its own HID device)
+  where several are present.
+- No engine offered `vibrationActuator` for these pads (uinput pads without force feedback); rumble is measured with a
+  force-feedback pad in item 1's tests.
+
+**Items:**
+1. **Recognition on every engine.**
+   - **a. Readable at once, and only what should be.** A controller's event node (and `js*`) becomes group 1000's in udev's own
+     rule (`ENV{ID_INPUT_JOYSTICK}=="1"`, from udev's builtin `input_id`), before udev tells listeners, so Chromium's and
+     libmanette's first look succeeds; `joyperm` stays for mdev (the installer's medium) and as a check. **hidraw narrowed**: a
+     hidraw node is group 1000's only when its HID device is a controller (its input devices are joysticks, or a known pad's
+     vendor and product, for Chromium's own Switch-style and PlayStation-style drivers, which talk to the pad through hidraw) or
+     a FIDO security key (usage page 0xF1D0, which Chromium's WebAuthn and Debian's programs need); keyboards', mice's and
+     receivers' hidraw stay root's. Nothing given while the screen is locked that Part 13 holds; Guest's session gets the same
+     as any account's, and loses it at sign-out as now (group 1000 is the signed-in session's). **Security-sensitive: a fresh
+     Claude session reviews the PR before the merge.**
+   - **b. The engines.** Chromium mode as now; Native and Lite through WebKitGTK's own libmanette (no bridge needed): the
+     ISO's base layer checked to carry `libmanette-0.2.so.0`, libevdev and libgudev (`addwebkit.sh` copies what WebKit links; a
+     check in `ci_release.sh` that fails without them), and udev's hwdb and `input_id` there (Rudolf OS has udev since 1.6.0).
+     `INPUT_JOYDEV` turned on if Chromium needs `js*` (measured in QEMU), and `JOYSTICK_XPAD_FF`, `JOYSTICK_XPAD_LEDS`,
+     `NINTENDO_FF`, `SONY_FF` on and added to `kconfig.sh`'s checked list (rumble and player lights).
+   - **c. One mapping for the page.** `desktop/pad164.js`: one list of the connected pads for every page (`padList()`), each with
+     its kind (Xbox-style, PlayStation-style, Switch-style, other, from the vendor and product in its id or name), its player
+     number, and the standard layout (`mapping: "standard"`); where an engine gives no standard mapping (Chromium for an unknown
+     HID pad), a small table of Rudolf OS's own (vendor:product to the standard buttons) and a sensible guess (the first four
+     buttons as the face buttons, axes 0/1 as the left stick, the hat as the d-pad), which the person can fix in item 2's remap.
+     Engines that name pads differently (Chromium appends "(STANDARD GAMEPAD Vendor: …)", WebKit gives the bare name) give the
+     same kind and name.
+   - **d. Connecting.** USB and Bluetooth (pairing in Settings › Bluetooth: a pad in pairing mode shown as "Game controller",
+     paired and trusted so it comes back on its own; Xbox-style pads over Bluetooth LE through BlueZ's HID-over-GATT, already in
+     `UHID`). On connect a notification "Controller connected": its name, kind, player number, and battery where the driver
+     reports it (`/sys/class/power_supply/*` of hid-playstation, hid-nintendo, hid-steam, xpad's wireless receiver: read through
+     a new read-only rudolfd request, `pads/list`, which returns only controllers' names, kinds, battery and LEDs);
+     "Controller disconnected" likewise (with "Player 1's controller" when a game is open). Several at once: players numbered
+     in the order connected, a gap kept when one goes (the player LEDs set to the number where the driver offers them:
+     hid-playstation's and hid-nintendo's `player-N` LEDs, xpad's ring; through `pads/led`, which writes only a controller's
+     own LED files).
+   - **Tests:** a host test (`iso/qt/host/pads164_t.sh`, uinput and uhid, root on the runner): the udev rule gives a pad's nodes
+     before the event reaches a listener; a keyboard's and a mouse's hidraw stay root's, a pad's and a FIDO key's are group
+     1000's; `pads/list` and `pads/led` refuse anything not a controller (a keyboard's LED, a path outside `/sys/class/leds`).
+     The engines (`pads164_t.js`, ports 8600-8603): uinput and uhid pads of each kind plugged in before and **during** the page,
+     on Chromium, Lite (`rudolf-webkit`) and Native (`rudolf-native`): each listed, standard-mapped, buttons and sticks read, the
+     notification shown with the right player numbers, a pulled pad's notification. A workflow, `pads-check.yml`.
+2. **Settings › Devices › Controllers.** A section of its own (and in Settings' search): each controller with its kind, name,
+   connection (USB or Bluetooth), battery and player number; **Test**: every button, both sticks and both triggers drawn live
+   in Rudolf OS's own plain pad picture (generic shapes), and a rumble button where the pad has it; **dead zone** (a slider,
+   default 15 %) and **stick calibration** (move the sticks round, then let go: the centre and the edges kept); **button
+   remapping** per controller (by its vendor, product and name), saved per account in its settings; **Nintendo layout** (A/B
+   and X/Y swapped for Switch-style pads, on by default for them, off for others) as an option per controller. Pages that use
+   `pad164.js` get the account's dead zone, calibration and mapping; Emu's own per-console mapping (item 4) is applied on top.
+   Native's Settings (rudolf-native's own Settings pages, where it draws them) shows the same section. **Tests:**
+   `padset164_t.js` (Chromium, ports 8604-8605): the list, the live test with a uinput pad (a press lights its button), the
+   dead zone applied, a remap saved and read back after a reload; Native compared with Chromium's pictures (`same_t.js`, a
+   `controllers` case, under the 2 % limit); `setsearch59_t.js --write`.
+3. **The desktop by controller.** Off by default (Settings › Devices › Controllers › "Use a controller on the desktop"); when
+   on: the Home/Guide button opens Start; the d-pad and left stick move between Start's tiles, a window's buttons and the
+   taskbar (focus moved as Tab and the arrow keys move it, drawn with the keyboard's focus ring); A presses, B goes back or
+   closes a menu, the shoulders switch windows (as Alt+Tab), Start+Select opens the on-screen keyboard (`keys56.js`/
+   `tablet58.js`) at a text field. A game or Emu that is in front keeps every button: nothing of the desktop's acts while a
+   window that reads gamepads has focus. Never on the lock or sign-in screen (the password is typed, not picked). **The
+   owner's choice:** whether this is in 1.6.4 or moves to 1.6.5 (this plan builds it last). **Tests:** `paddesk164_t.js`
+   (Chromium, Native): Start opened, a tile reached and opened, Alt+Tab's switch, the on-screen keyboard typing into a field;
+   nothing happens while the setting is off, or while Emu is in front, or on the lock screen.
+4. **Emu.**
+   - **a. Up to four players.** Each controller is a player (player numbers from item 1), chosen in the Controls window
+     (a "Player" column: which controller is player 1 to 4, or the keyboard); the libretro frontend (`lr_api.c`) gets four
+     ports (`lr_input(port, …)` 0-3, `lr_device` for each), so cores that read players 3 and 4 (a multitap) get them; LakeSNES's
+     and DeSmuME's players 1-2 (the DS has one). Keyboard is player 1 unless a controller is chosen for it.
+   - **b. The standard mapping by default** for every console (A/B/X/Y in their positions, the shoulders, the triggers as L2/R2,
+     the d-pad and the left stick, Start/Select; `EMU_LAY`'s pads made from `pad164.js`'s standard layout, so a pad with no
+     standard mapping is fixed once, in Settings); **per-console** (as now) and **per-game** remapping (a game's own mapping
+     saved beside its save, "Use for this game only" in the Controls window).
+   - **c. Analog sticks** wherever the core reads `RETRO_DEVICE_ANALOG` (the PlayStation's DualShock now; others as their
+     cores ask), with the account's dead zone; the left stick as the d-pad elsewhere, as now.
+   - **d. Rumble** where the core asks: `RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE` in `lr_api.c`, its strength passed to the page
+     (`lr_rumble(port)`), played with the Gamepad API's `vibrationActuator.playEffect('dual-rumble', …)` on that player's pad;
+     a switch in the Controls window ("Rumble"), on by default. Where an engine has no `vibrationActuator`, nothing (said in the
+     Controls window).
+   - **e. The menu by controller.** Home/Guide, or **Select+Start held together** for pads without one, opens Emu's menu,
+     paused; the menu is used with the d-pad and A/B: save state, load state, the slot, fast forward (on/off), rewind if this
+     part's measurement finds the cores can (a ring of states, a few seconds; otherwise left out and said), Controls,
+     quit. Fast forward on the left stick's click stays where the console does not use it.
+   - **f. Hot-plug.** A controller that connects mid-game takes the next free player; when **player 1's** controller is lost
+     the game pauses with "Player 1's controller was disconnected: reconnect it, or press a key to go on with the keyboard";
+     a returning controller (same id) gets its player back and the game goes on. Other players' loss is a notification only.
+   - **g. The on-screen pad** hidden while any controller is connected (now it hides only after a press), shown again when the
+     last one goes (touch screens).
+   - **h. Native and Lite** exactly as Chromium mode: the same tests run on all three.
+   - **Tests:** `emupads164_t.js` (Chromium, Lite, Native; ports 8606-8609) with a made-up test program (as `emulr61_t.js`'s: a
+     few bytes that show which buttons each port holds as colours, and ask for rumble): four uinput pads drive ports 0-3; the
+     Controls window's player choice; a per-game mapping; the left stick's analog values; rumble asked and played
+     (`vibrationActuator` mocked where the engine has none); Home and Select+Start open the menu and the d-pad works it (save
+     state, load state, quit); player 1's pad pulled pauses with the message, plugged back resumes; the on-screen pad hidden
+     with a pad connected on a touch screen. In `emu-check.yml`.
+5. **Games outside Emu.** Steam, Proton, Flatpak's emulators and Debian's programs keep getting the raw devices
+   (`rudolf-debian devices`, udev's database) exactly as now: item 1's narrower hidraw keeps every controller's and security
+   key's node (Steam Input reads them), checked by `debfiles_t.sh` and a case in `pads164_t.sh` (a uinput pad and a uhid pad
+   visible inside Debian's namespace; a keyboard's hidraw not). The Library's games (Rifthelm, Flashpoint, in `pkgbox59.js`'s
+   frame with the gamepad permission) use the same Gamepad API and may use `pad164.js`'s list through their frame only as the
+   standard Gamepad API gives it (no new request reaches the frame); the Library's own changes are in rudolfos-library,
+   Track F's to make.
+
+- **The order of building:** item 1 (a, then b-d; a is security-sensitive and goes first), then item 4 (a-c, then d-h), then
+  item 2, item 5's checks, and item 3 last.
+- **Who:** Claude (track C2), all items: item 1 changes who may open devices and adds rudolfd requests; the rest follows it.
+- **Owner's checklist:** on the Vivobook or the Dell, with an Xbox-style, a PlayStation-style and a Switch-style controller, each
+  by USB and by Bluetooth: "Controller connected" with its name and battery; the player light; Settings › Devices ›
+  Controllers' test page (every button, the sticks, rumble); Emu with two players (two controllers, a two-player game of the
+  owner's own); Home opens Emu's menu; pulling player 1's cable pauses the game; the same on Native and in Chromium mode;
+  Steam's own controller settings still see the pads.
+
 ## The order
 **What is left of 1.6.4 (the owner's decisions of 2026-12-20; everything else in this plan is built).** In order, security first:
 1. **Part 23, sharing a folder (Samba)**: Claude, items 1 to 7 and 9; then item 8's pages (Freebuff, Claude reviewing).
 2. **Part 21 item 7, step 3**: Claude, Chromium's own window buttons kept out of Oracle's tab strip on Native.
 3. **Part 24, WordPro's readers**: Freebuff, .DOCX, then .DOC, then OpenDocument; Claude reviewing the parsers.
 4. **Part 21 item 12's setting** ("Prefer video formats the graphics card can play", off): Freebuff; Claude reviewing.
-5. A beta with all of them, then the owner's checklists (tonight's PRs #1372-#1386 and these) on the ThinkPad and the HP desktop,
+5. **Part 28, game controllers** (track C2, the owner 2026-12-21): Claude, item 1 first (who may open a controller: security-sensitive,
+   reviewed by a fresh Claude session), then Emu (item 4), Settings (item 2), the outside games' checks (item 5), the desktop by
+   controller (item 3) last, or in 1.6.5 at the owner's word. Its checklist joins the beta's.
+6. A beta with all of them, then the owner's checklists (tonight's PRs #1372-#1386 and these) on the ThinkPad and the HP desktop,
    then the owner's word to promote 1.6.4 to stable.
 Moved to 1.6.5: Part 15's items 2 to 6 (1.6.5's Part 11). Already 1.6.5's: full measured boot and the outside penetration test.
 
@@ -3899,7 +4085,9 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    page can hold (a total over 256 MB) it stops before writing anything and names the files, and the message says which were too
    large; *Add a file…* the same. **Test:** `iso/qt/shell2/zipref164_t.js` (Chromium; the page's code, so Lite and Native through the
    File Explorer transfers check's jobs): a folder with a reference compressed, downloaded and made a new archive, each ZIP read
-   back byte for byte; a reference too large said and nothing written. S-M. **Status:** next (track A2's first PR).
+   back byte for byte; a reference too large said and nothing written. S-M. **Status:** built (track A2's first PR, fx164-a2-zipref): every file's
+   bytes through `zipBytesOf` (files25.js; games kept in the browser's storage too), a missing file also stops it; `zipref164_t.js`
+   14/14 (7 fail on main's code), in the ZIP on the disk check.
 2. **A ZIP bomb under 1.5 MB fills the page (security: the desktop itself on Chromium mode).** An archive up to 1.5 MB is unpacked in
    the page (`zipToVfs`, Archive Manager's `extract`) with no limit on what it unpacks to: 153 KB gave 150 MB in C: and a heap of
    670 MB; 1.5 MB of the same is over a gigabyte, and the page (on Chromium mode, the whole desktop) dies. The disk path checks the
@@ -3966,17 +4154,24 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
 14. **The keyboard in File Explorer.** Missing: Shift+arrows (a range), Home, End, Page Up/Down, Left/Right in the icon view (Up/Down
     move one item there, not one row), typing a name's first letters, Ctrl+L / Alt+D / F4 for the address bar, Ctrl+Shift+N, Escape
     to clear the selection. **Test:** `xkeys164_t.js` on the three engines. S-M.
-15. **Names on the disk put in capitals (the owner's decision).** A file of the account's home renamed or made in File Explorer is
-    written in capitals (`startRename` upper-cases; `NEW FOLDER`), so `package.json` renamed to `package2.json` is `PACKAGE2.JSON` to
-    every Linux app. 1.6.3 Part 26 item 2 left C:'s capitals as the owner's call. **Needs the owner's decision:** keep the case
-    typed for files in the home on the disk (C:'s own system folders unchanged), or not.
+15. **Names on the disk keep the case typed (the owner, 2026-12-22: "For item 15, yes, it should keep the case").** A file of the
+    account's home renamed or made in File Explorer is written in capitals (`startRename` upper-cases; `NEW FOLDER`), so
+    `package.json` renamed to `package2.json` is `PACKAGE2.JSON` to every Linux app. **Fix:** in the account's home on the disk a
+    name keeps the case typed (renaming, New folder, New file, the batch rename, an extraction's names, a copy's free name); C:'s
+    own system folders and an account kept in the browser's storage stay as they are. A name differing from another only in case
+    is a name of its own on the disk, and File Explorer's "already exists" check follows the disk's rule. **Test:**
+    `xcase164_t.js` (Chromium; Lite and Native through the transfers check's jobs) with hometwo164_t's stand-in: the names written
+    to the disk exactly as typed. S. The account's files: reviewed by a fresh session.
 16. **Native's page dark while Chromium's is light, when the test runs without faketime** (seen once in this list's run at about 20:00
     local time, `explorer` and `file-menu` 85-87 % different; light and within 2 % with faketime). To be understood before it is
     taken for a test artefact: what decides the theme on each engine at that hour. S (finding the cause).
-17. **File Explorer as a native program** (1.6.3 Part 27, never built: `rudolf-files`, 15-40 MB a window instead of ~100 MB). By
-    AGENTS.md a native app built from the page's own is Freebuff's; with item 7 in, it is less pressing. **Needs the owner's
-    decision:** keep it in 1.6.4 (and who builds it), or move it to 1.6.5.
+17. **File Explorer as a native program, in 1.6.4, built by Claude Code (the owner, 2026-12-22: "keep it in 1.6.4. and it will be
+    built by Claude Code").** 1.6.3 Part 27, never built: `rudolf-files` on librudolf-ui, 15-40 MB a window instead of ~100 MB, as
+    Part 27 describes it (the window and the folders; the same requests the page makes and no new ones; what it does not do yet said
+    as such; the switch only once its checklist passes; `iso/qt/native/files164_t.sh`, built with `RUI_WERROR=1`, every view under
+    2 % of Chromium's). Built after items 1-16, in several PRs (the window and the folders; the context menu and the address bar;
+    the drives; the switch). L.
 
-**The order:** 1, 2, 3, 4, 5, 6, 7 (a, b, c), 8, 9, 10, 14, 11, 13, 12, 16; 15 and 17 wait on the owner. One PR at a time, each
-with the test that would have caught it, wired into a workflow; the security-sensitive ones (2, 3, 7, 10, 11) say a fresh Claude
+**The order:** 1, 2, 3, 4, 5, 6, 15, 7 (a, b, c), 8, 9, 10, 14, 11, 13, 12, 16, 17 (the owner's decisions of 2026-12-22). One PR at a time, each
+with the test that would have caught it, wired into a workflow; the security-sensitive ones (2, 3, 7, 10, 11, 15) say a fresh Claude
 session should review them before the merge.
