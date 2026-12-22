@@ -14,6 +14,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 - **Native's and Lite's text smoothed as the system asks (Part 27, items 1-2).** Native and Lite told WebKit to smooth text in grey
   always; they now ask fontconfig, as Chromium does: grey on Rudolf OS (its own setting, so nothing changes there), coloured
   (subpixel) edges on a system whose fontconfig asks for them. Test: `iso/qt/native/textaa164_t.sh`.
+- **The Native-against-Chromium comparisons draw text as Rudolf OS does (Part 27, item 3, the owner's choice (a)).** GitHub's runner's
+  Ubuntu asks for coloured (subpixel) text, which Chromium follows and Native's page layers draw grey; Rudolf OS's own fontconfig
+  asks for grey, unhinted text. The Line icon style check, every native job of the File Explorer transfers check and the weekly full
+  comparison now run under that setting (`iso/qt/native/12-unhinted-grayscale.conf`, put in place by `fontgrey.sh`), for both
+  engines. Chromium's pictures are still taken live; no limit and no reference changed. Coloured text on Native: 1.6.5 Part 13.
 
 - **No sound from the speakers after a start from fully off: a button to restart (Part 19, item 6).** On some laptops (the ThinkPad
   T14 Gen 1 AMD) the speakers' sound chip does not answer after the computer starts from fully off, and nothing short of a restart

@@ -55,6 +55,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-pil python3-numpy gcc xvfb xdotool x11-utils imagemagick ffmpeg faketime libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sh iso/qt/native/fontgrey.sh   # (1.6.4 Part 27, the owner's choice (a)) text drawn grey and unhinted, as Rudolf OS's own fontconfig asks, for both engines
       - name: The page and rudolf-native
         run: |
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
