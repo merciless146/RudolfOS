@@ -19,7 +19,7 @@ const xfB=b=>typeof fmtB=='function'?fmtB(b):b+' B';
 const xfLeft=s=>s<60?'About '+Math.max(1,Math.round(s))+' s left':s<3600?'About '+Math.round(s/60)+' min left':'About '+(s/3600).toFixed(1)+' hours left';
 /* ---------- the progress window ---------- */
 function xfJob(kind,n,opt){opt=opt||{};const j={kind,n,cancel:false,end:false,i:0,N:0,bytes:0,total:0,name:'',t0:Date.now(),W:null,ac:new AbortController(),onCancel:null};
- const word=kind=='move'?'Moving':kind=='delete'?'Deleting':'Copying';
+ const word=kind=='move'?'Moving':kind=='delete'?'Deleting':kind=='zip'?'Compressing':'Copying';   /* (zip: files25.js vfsToZip, track A2 item 1) */
  j.title=`${word} ${n} item${n==1?'':'s'}`;
  j.show=()=>{if(j.W||typeof win!='function')return;const W=j.W=win(j.title,'📦',400,236);W.app='xfer';W.xfer=j;
   /* at the bottom right of the screen (the desktop, or this window's page on the native desktop), several stacked upwards */
@@ -45,7 +45,7 @@ function xfJob(kind,n,opt){opt=opt||{};const j={kind,n,cancel:false,end:false,i:
  j.finish=(ok,msg,details)=>{j.end=true;clearTimeout(j.tm);clearInterval(j.ti);if(!j.W){if(ok)return;j.show()}const W=j.W;if(!W||!W.el.isConnected)return;const q=s=>W.body.querySelector(s);
   q('.xft').textContent=msg||j.title;q('.xfn').textContent='';q('.xfe').textContent='';if(ok){q('.xfbar').value=1000;q('.xfc').textContent=j.N?`${j.N.toLocaleString()} of ${j.N.toLocaleString()}`:'';q('.xfb').textContent=j.total?xfB(j.total):''}
   if(details&&details.length){const d=q('.xfd');d.hidden=false;d.textContent=details.join('\n')}
-  const x=q('.xfx');x.disabled=false;x.textContent='Close';W.setTitle(ok?j.title.replace(/^\w+/,w=>({Moving:'Moved',Copying:'Copied',Deleting:'Deleted'})[w]||w):'Not done: '+j.title.toLowerCase());
+  const x=q('.xfx');x.disabled=false;x.textContent='Close';W.setTitle(ok?j.title.replace(/^\w+/,w=>({Moving:'Moved',Copying:'Copied',Deleting:'Deleted',Compressing:'Compressed'})[w]||w):'Not done: '+j.title.toLowerCase());
   if(ok)setTimeout(()=>{if(W.el.isConnected)W.close()},1500)};
  if(opt.now)j.show();else j.tm=setTimeout(()=>{if(!j.end)j.show()},500);
  return j}

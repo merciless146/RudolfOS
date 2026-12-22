@@ -10,6 +10,20 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   after an administrator's password, as a drive inside the computer does: read only when Windows was not shut down fully, for that
   sign-in only. Nothing else of that disk is ever offered or opened: Rudolf OS's own partitions, the EFI system partition, Microsoft
   Reserved and Windows Recovery stay refused, and the disk itself has no Format or Eject.
+- **Quake Engine captures the mouse on Lite and Native, and again after Esc (track Q).** On the Lite desktop a click on the game's
+  screen asked rudolf-webkit, which stands in for Chromium's shell but captures nothing, so the mouse was never captured; the page
+  now captures it itself there. And once Esc had let the mouse go, the window still said "mouse captured" and a click never
+  captured it again (Native, and Chromium outside the shell): with no GPU screen filter, "no captured element" was taken for the
+  filter's absent canvas. Checked on all three engines with the Library's real LibreQuake package (quake164-check.yml).
+- **A ZIP keeps the files kept on the disk (track A2, item 1).** File Explorer's Compress and Download, and Archive Manager's
+  New archive, left a file kept on the disk (a download or a home file over 1.5 MB) out of the ZIP without a word, and Add a file
+  wrote its reference's text in its place. Now its own bytes go in, read with the progress window and Cancel. Over 256 MB in all,
+  or a file that cannot be read, stops with nothing written and the file named. Test: zipref164_t.js.
+- **Emu has an NES core (Part 26, item 1).** FCEUmm, the libretro NES emulator, built to WebAssembly with Emu's own libretro
+  frontend (1.7 MB; 224 KB compressed), for the Library's Emu package (rudolf-emu 1.2.0). Emu's library and Add games learn the
+  NES in the next step; until then nothing changes on the desktop. The frontend can now give a core its game from memory with the
+  game's file name, which the NES core reads to tell a European game (50 frames a second) from an American or Japanese one.
+
 - **Windows' partition on a dual-boot computer opens from File Explorer after an administrator's password (Part 20, dual boot).**
   Drives inside the computer are listed under This computer with a 🛡️ shield. Opening one asks for an administrator's password,
   titled with the drive's name. The password goes to rudolfd once, in the request, and is not kept. Too many wrong tries are said
@@ -94,6 +108,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **The network menu on the native desktop shows all of itself, as on the Chromium desktop.** On the native desktop the
+  taskbar's network menu stopped after the list of adapters on every computer with Wi-Fi: the Wi-Fi part the Chromium desktop
+  shows under them (the network in use with Disconnect, the networks in range with Connect and a password box, Join a hidden
+  network, Radios of this network, This computer's Wi-Fi radios, Why does the Wi-Fi drop?, Saved networks with Metered and
+  Forget, Country) was never drawn there. It is now drawn as the Chromium desktop lays it out and does what it does there; the
+  menu is at most three quarters of the screen's height and scrolls, as there, stays above the taskbar, and grows as networks
+  are found. Tests: the menu at 1920x1080 and 1366x768 (and scaled 125 %) against the Chromium desktop's, scrolled to its end,
+  and its buttons (`.github/workflows/netmenu164-check.yml`).
 - Developers: `docs/dualboot-hardware-test.md`, the owner's real-hardware test of Rudolf OS beside Windows (install beside,
   switching, Windows untouched, larger, the Windows partition opened, smaller from Recovery, encrypted), for the next beta.
 - Native Settings › Network: the Sharing section is where the page has it, after Metered connection (it was at the end, after VPN).
