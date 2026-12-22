@@ -5,6 +5,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Quake Engine captures the mouse on Lite and Native, and again after Esc (track Q).** On the Lite desktop a click on the game's
+  screen asked rudolf-webkit, which stands in for Chromium's shell but captures nothing, so the mouse was never captured; the page
+  now captures it itself there. And once Esc had let the mouse go, the window still said "mouse captured" and a click never
+  captured it again (Native, and Chromium outside the shell): with no GPU screen filter, "no captured element" was taken for the
+  filter's absent canvas. Checked on all three engines with the Library's real LibreQuake package (quake164-check.yml).
 - **Windows' partition on a dual-boot computer opens from File Explorer after an administrator's password (Part 20, dual boot).**
   Drives inside the computer are listed under This computer with a 🛡️ shield. Opening one asks for an administrator's password,
   titled with the drive's name. The password goes to rudolfd once, in the request, and is not kept. Too many wrong tries are said
