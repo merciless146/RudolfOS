@@ -1,6 +1,7 @@
 /* ===== Emu: Super Nintendo (LakeSnes, MIT) and Nintendo DS (DeSmuME, GPL-2.0+); 1.6.1: Nintendo 64 and Dreamcast
    (native Linux apps: Rosalie's Mupen GUI, Flycast); 1.6.1: Genesis / Mega Drive (ClownMDEmu, AGPL-3.0+) and PlayStation
-   (PCSX-ReARMed, GPL-2.0+), libretro cores as WebAssembly with Emu's frontend (sys/emu/lr_api.c) =====
+   (PCSX-ReARMed, GPL-2.0+), libretro cores as WebAssembly with Emu's frontend (sys/emu/lr_api.c); 1.6.4 (Part 26): the NES
+   (FCEUmm, GPL-2.0+), the same way =====
    The cores are WebAssembly (built by systools/mkemu.sh). 1.5.2: on Rudolf OS they come from the rudolf-emu package
    of the Rudolf OS Library (/pkg/rudolf-emu/www, lib52.js), downloaded when a DS game is first played; the SNES core is
    also inlined, so SNES games play without it. Games live in the game library /home/rudolf/Games/<GB|SNES|DS> (rudolfd fs/*, games/*;
@@ -21,10 +22,13 @@ const EMU_SYS={
   how:'Tab opens Flycast’s menu (controllers, saves, Exit). Most games start without the Dreamcast’s BIOS files; Flycast’s settings say where they go, for the rest.'},
  /* 1.6.1: libretro cores (lr: the frontend's pixel formats, core options, the controller). The Genesis takes the game
     from memory; a PlayStation disc is read from the library as the core asks for it (emuDiscFs). Saves: the Genesis
-    cartridge's battery memory, the PlayStation's memory card 1 */
+    cartridge's battery memory, the PlayStation's memory card 1 (1.6.4: the NES's battery memory) */
  md:{name:'Sega Genesis / Mega Drive',short:'Genesis',dir:'MD',re:/\.(md|gen|smd|bin)$/i,core:'clownmd',ic:'🔷',lr:{fmt:1}},
  ps1:{name:'PlayStation',short:'PlayStation',dir:'PS1',re:/\.(cue|chd|pbp)$/i,core:'pcsx',ic:'💿',
-  lr:{fmt:7,disc:true,dev:0x205,opts:['pcsx_rearmed_memcard2=none','pcsx_rearmed_show_bios_bootlogo=disabled']}}};
+  lr:{fmt:7,disc:true,dev:0x205,opts:['pcsx_rearmed_memcard2=none','pcsx_rearmed_show_bios_bootlogo=disabled']}},
+ /* 1.6.4 (Part 26): the NES, from memory; the core is told the game's file name first (lr_name: it plays a game with "(E)"
+    in its name at PAL's speed). An iNES file has no title: the game's name is its file's */
+ nes:{name:'NES',short:'NES',dir:'NES',re:/\.nes$/i,core:'fceumm',ic:'🟥',lr:{fmt:7,name:true}}};
 const emuNat=sys=>!!(EMU_SYS[sys]&&EMU_SYS[sys].native);
 const EMU_BTN=['Up','Down','Left','Right','A','B','X','Y','L','R','Start','Select'];
 const EMU_KEYS={Up:'ArrowUp',Down:'ArrowDown',Left:'ArrowLeft',Right:'ArrowRight',A:'KeyX',B:'KeyZ',X:'KeyS',Y:'KeyA',L:'KeyQ',R:'KeyW',Start:'Enter',Select:'ShiftRight'};
@@ -46,7 +50,12 @@ const EMU_LAY={
   pad:Object.assign({Cross:0,Circle:1,Square:2,Triangle:3,L1:4,R1:5,L2:6,R2:7,L3:10,R3:11,Start:9,Select:8},EMU_DIRP),
   bit:Object.assign({Cross:0,Circle:8,Square:1,Triangle:9,L1:10,R1:11,L2:12,R2:13,L3:14,R3:15,Start:3,Select:2},EMU_DIRB),
   /* the left stick from the keyboard (full tilt), for games that need it */
-  stick:{SUp:'KeyI',SDown:'KeyK',SLeft:'KeyJ',SRight:'KeyL'},sticks:true}};
+  stick:{SUp:'KeyI',SDown:'KeyK',SLeft:'KeyJ',SRight:'KeyL'},sticks:true},
+ /* 1.6.4: the NES's pad: X and Z are A and B (as the SNES's), the gamepad's right and bottom buttons (Nintendo positions) */
+ nes:{btn:['Up','Down','Left','Right','A','B','Start','Select'],
+  keys:Object.assign({A:'KeyX',B:'KeyZ',Start:'Enter',Select:'ShiftRight'},EMU_DIR),
+  pad:Object.assign({A:1,B:0,Start:9,Select:8},EMU_DIRP),
+  bit:Object.assign({A:8,B:0,Start:3,Select:2},EMU_DIRB)}};
 const emuLay=s=>EMU_LAY[s]||{btn:EMU_BTN,keys:EMU_KEYS,pad:EMU_PAD};
 const EMU_BNAME={Cross:'✕ Cross',Circle:'○ Circle',Square:'□ Square',Triangle:'△ Triangle',SUp:'Left stick up',SDown:'Left stick down',SLeft:'Left stick left',SRight:'Left stick right'};
 const emuCtlK=s=>'bd95emuctl:'+s;
@@ -149,7 +158,8 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  const put=(b,p)=>new Uint8Array(x.memory.buffer,p,b.length).set(b);
  if(lr){x.lr_formats(lr.fmt);for(const o of lr.opts||[]){const b=new TextEncoder().encode(o);put(b,x.lr_alloc(b.length));x.lr_option(b.length)}x.lr_init();
   if(disc){const b=new TextEncoder().encode('/game/'+g.real.split('/').pop());put(b,x.lr_alloc(b.length));try{ok=x.lr_load(b.length,1)}catch(e){ok=0;g.err='This disc could not be started: '+e.message}}
-  else{const r=g.sys=='md'?emuMdRom(rom):rom;put(r,x.lr_alloc(r.length));ok=x.lr_load(r.length,0)}
+  else{if(lr.name){const b=new TextEncoder().encode(g.name.split('/').pop());if(b.length&&b.length<256){put(b,x.lr_alloc(b.length));x.lr_name(b.length)}}
+   const r=g.sys=='md'?emuMdRom(rom):rom;put(r,x.lr_alloc(r.length));ok=x.lr_load(r.length,0)}
   if(ok){if(lr.dev)x.lr_device(0,lr.dev);const n=x.lr_save_size();if(n&&sav&&sav.length)put(sav.subarray(0,n),x.lr_save_ptr())}
   else if(!g.err)g.err=disc?'This does not look like a '+sy.name+' disc (or a file it names is missing beside it).':'This does not look like a '+sy.name+' game.'}
  else if(g.sys=='snes'){const p=x.ls_alloc(rom.length);new Uint8Array(x.memory.buffer,p,rom.length).set(rom);ok=x.ls_load(rom.length);
@@ -267,6 +277,7 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  return W}
 /* 1.6.1: the on-screen buttons of each console */
 function emuPadHtml(sys){const dp=ttUi`<div class='edp'><b data-b='Up'>▲</b><b data-b='Left'>◀</b><b data-b='Right'>▶</b><b data-b='Down'>▼</b></div>`;
+ if(sys=='nes')return ttUi`<div class='epl'>${dp}</div><div class='epm'><b data-b='Select'>SELECT</b><b data-b='Start'>START</b></div><div class='epr'><div class='eab2'><b data-b='B'>B</b><b data-b='A'>A</b></div></div>`;
  if(sys=='md')return ttUi`<div class='epl'>${dp}</div><div class='epm'><b data-b='Mode'>MODE</b><b data-b='Start'>START</b></div>
   <div class='epr'><div class='eab6'><b data-b='X'>X</b><b data-b='Y'>Y</b><b data-b='Z'>Z</b><b data-b='A'>A</b><b data-b='B'>B</b><b data-b='C'>C</b></div></div>`;
  if(sys=='ps1')return ttUi`<div class='epl'><div class='eshd'><b data-b='L2'>L2</b><b data-b='L1'>L1</b></div>${dp}</div><div class='epm'><b data-b='Select'>SELECT</b><b data-b='Start'>START</b></div>
@@ -298,7 +309,7 @@ async function emuRange(path,a,b){const r=await fetch('/api/fs/read?path='+encod
 function emuMdTitle(b){const at=(o,t)=>String.fromCharCode(...b.subarray(o,o+t.length))==t;if(!at(0x100,'SEGA')&&!at(0x101,'SEGA'))return '';
  const nm=o=>String.fromCharCode(...b.subarray(o,o+48)).replace(/[^\x20-\x7e]/g,' ').replace(/\s+/g,' ').trim();const t=nm(0x150)||nm(0x120);
  return t&&t==t.toUpperCase()?t.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):t}
-async function emuInfo(sys,path,size){if(sys=='md'){const b=await emuRange(path,0,Math.min(size,0x200)-1);return {title:emuMdTitle(b)}}
+async function emuInfo(sys,path,size){if(sys=='nes')return {title:''};if(sys=='md'){const b=await emuRange(path,0,Math.min(size,0x200)-1);return {title:emuMdTitle(b)}}
  if(sys=='snes'){const b=await emuRange(path,0,Math.min(size,0x10200)-1);return {title:emuSnesTitle(b,size)}}
  const h=await emuRange(path,0,0x1FF);const bo=h[0x68]|h[0x69]<<8|h[0x6A]<<16|h[0x6B]<<24;let ban=null;if(bo&&bo+0x840<=size)try{ban=await emuRange(path,bo,bo+0x83F)}catch(e){}return emuDsInfo(h,ban)}
 /* ---------- the library ---------- */
@@ -313,10 +324,10 @@ async function emuScan(){const cache=ld(emuLibK,{}),out=[];
    if(!it.dir&&EMU_SYS[sys].re.test(it.name)&&!set.test(it.name)){const path=dir+'/'+it.name;out.push({sys,path,real:path,name:it.name,size:it.size,title:nice(it.name),icon:''});continue}
    if(it.dir&&sys!='n64'&&!/^(Saves|States|BIOS)$/.test(it.name)){let sub=[];try{sub=(await rd('fs/list?path='+encodeURIComponent(dir+'/'+it.name))).items}catch(e){}
     const gdi=sub.find(x=>!x.dir&&set.test(x.name));if(gdi){const path=dir+'/'+it.name+'/'+gdi.name;out.push({sys,path,real:path,name:gdi.name,size:sub.reduce((t,x)=>t+(x.dir?0:x.size||0),0),title:nice(it.name),icon:''})}}}}
- for(const sys of ['snes','ds','md']){const dir=EMU_GAMES+'/'+EMU_SYS[sys].dir;let items=[];try{items=(await rd('fs/list?path='+encodeURIComponent(dir))).items}catch(e){}
+ for(const sys of ['nes','snes','ds','md']){const dir=EMU_GAMES+'/'+EMU_SYS[sys].dir;let items=[];try{items=(await rd('fs/list?path='+encodeURIComponent(dir))).items}catch(e){}
   for(const it of items){if(it.dir||!EMU_SYS[sys].re.test(it.name))continue;const path=dir+'/'+it.name;let c=cache[path];
    if(!c||c.size!=it.size||c.mtime!=it.mtime){c={size:it.size,mtime:it.mtime,title:'',icon:''};try{Object.assign(c,await emuInfo(sys,path,it.size))}catch(e){}cache[path]=c}
-   out.push({sys,path,name:it.name,size:it.size,title:c.title||it.name.replace(/\.[^.]+$/,''),icon:c.icon||''})}}
+   out.push({sys,path,name:it.name,size:it.size,title:c.title||(sys=='nes'?nice(it.name):it.name.replace(/\.[^.]+$/,'')),icon:c.icon||''})}}
  /* 1.5.2: Game Boy games added to the library play in the Game Boy player (base_v24.html gbPlayer) */
  {const dir=EMU_GAMES+'/GB';let items=[];try{items=(await rd('fs/list?path='+encodeURIComponent(dir))).items}catch(e){}
   for(const it of items)if(!it.dir&&EMU_GB_RE.test(it.name)){const path=dir+'/'+it.name;out.push({sys:'gb',path,real:path,name:it.name,size:it.size,title:it.name.replace(/\.[^.]+$/,'').replace(/_/g,' ').replace(/ {2,}/g,' ').trim(),icon:''})}}
@@ -325,7 +336,7 @@ const EMU_GB_RE=/\.(gb|gbc|gba)$/i;
 async function emuReadReal(path){const r=await fetch('/api/fs/read?path='+encodeURIComponent(path),{headers:{'X-Rudolf-Token':RD.token}});if(!r.ok)throw new Error('could not read the game (HTTP '+r.status+')');return new Uint8Array(await r.arrayBuffer())}
 /* 1.6.1: which console a game is for, by its name (and, for a .chd or a .bin, where it is in the library) */
 function emuSysOf(p){const l=p.toLowerCase(),top=p.startsWith(EMU_GAMES+'/')?p.slice(EMU_GAMES.length+1).split('/')[0]:'';
- if(/\.nds$/.test(l))return 'ds';if(/\.(z64|n64|v64)$/.test(l))return 'n64';if(/\.(gdi|cdi)$/.test(l))return 'dc';if(/\.(md|gen|smd)$/.test(l))return 'md';if(/\.(cue|pbp)$/.test(l))return 'ps1';
+ if(/\.nds$/.test(l))return 'ds';if(/\.nes$/.test(l))return 'nes';if(/\.(z64|n64|v64)$/.test(l))return 'n64';if(/\.(gdi|cdi)$/.test(l))return 'dc';if(/\.(md|gen|smd)$/.test(l))return 'md';if(/\.(cue|pbp)$/.test(l))return 'ps1';
  if(/\.chd$/.test(l))return top=='PS1'?'ps1':'dc';if(/\.bin$/.test(l))return top=='PS1'?'ps1':'md';return 'snes'}
 async function emuOpenReal(path){const sys=emuSysOf(path),name=path.split('/').pop();
  if(emuNat(sys))return emuNative({sys,path,real:path,name,title:name.replace(/\.[^.]+$/,'')});
@@ -343,7 +354,7 @@ const EMU_REAL_RE='\\.(zip|chd|cdi|gdi|cue|pbp|z64|n64|v64|7z)$';
 async function emuOpenPaths(paths){const p=paths[0],name=p.split('/').pop(),guest=USER&&USER.r=='guest';
  if(paths.every(x=>x.startsWith(EMU_GAMES+'/')))return emuOpenReal(p);
  if(/\.7z$/i.test(name)){notify('Emu',name+' is a 7-Zip file, which Emu cannot unpack. Unpack it first (or use a ZIP), then add the game.',{kind:'error'});return}
- if(paths.length==1&&/\.(gb|gbc|gba|sfc|smc|nds|md|gen|smd)$/i.test(name))return emuOpenReal(p);
+ if(paths.length==1&&/\.(gb|gbc|gba|nes|sfc|smc|nds|md|gen|smd)$/i.test(name))return emuOpenReal(p);
  if(guest){notify('Emu','Discs and ZIP files play from the game library, which the Guest account cannot add to. Sign in to your own account.',{kind:'error'});return}
  if(!paths.every(x=>/^\/(home\/rudolf\/(Downloads|Documents)|media)\//.test(x))){notify('Emu','Games are added from Downloads, Documents or a USB drive. Copy '+name+' to Downloads first.',{kind:'error'});return}
  if(!await emuAsk('Add to the game library?',ttUi`<p>${paths.length>1?paths.length+' files':name} ${paths.length>1?'are':'is'} added to Emu's game library${/\.zip$/i.test(name)?' (the ZIP is unpacked)':''}, then ${paths.length>1?'they play':'it plays'} from there. The original stays where it is.</p>`,'Add'))return;
@@ -356,7 +367,7 @@ async function emuOpenPaths(paths){const p=paths[0],name=p.split('/').pop(),gues
  note.textContent=/^done /.test(last)?(added.length?'Added: '+last.slice(5)+'.':'Nothing was added: '+(res[0]||last.slice(5))):'Adding stopped: '+last;
  try{EMU_LIBW&&wins.includes(EMU_LIBW)&&EMU_LIBW.refresh()}catch(e){}
  if(added.length==1){const a=added[0],full=EMU_GAMES+'/'+a;setTimeout(()=>{try{W.close()}catch(e){}emuOpenReal(full)},900)}}
-async function emuPickFile(){const ps=await explorerPick({mode:'open',types:[['Game files',['SFC','SMC','NDS','GB','GBC','GBA','MD','GEN','SMD','BIN','ZIP','CHD','CDI','GDI','CUE','PBP','Z64','N64','V64']]],who:'Emu'});if(!ps)return;
+async function emuPickFile(){const ps=await explorerPick({mode:'open',types:[['Game files',['NES','SFC','SMC','NDS','GB','GBC','GBA','MD','GEN','SMD','BIN','ZIP','CHD','CDI','GDI','CUE','PBP','Z64','N64','V64']]],who:'Emu'});if(!ps)return;
  const p=ps[0],name=p.at(-1);
  /* (1.6.1: a ZIP, a disc image or a large file is added by its place on the disk, not read into the page) */
  if(/\.(zip|chd|cdi|gdi|cue|pbp|z64|n64|v64|7z)$/i.test(name)){await lxSync().catch(()=>{});const reals=ps.map(x=>lxRealPath(x)).filter(Boolean);
@@ -373,7 +384,7 @@ function emuMoveText(i){const m=i&&i.move;if(!m)return i&&i.own?' · in your hom
 async function emuLibrary(){if(EMU_LIBW&&wins.includes(EMU_LIBW)){EMU_LIBW.focus();EMU_LIBW.refresh();return EMU_LIBW}
  const W=win('Emu — Game library','🦤',760,560);EMU_LIBW=W;W.body.classList.add('emulib');
  const guest=!USER||USER.r=='guest';
- W.body.innerHTML=ttUi`<div class='elhead'><div class='eltabs' role='tablist'>${[['all','All'],['recent','Recently played'],['fav','★ Favourites'],['gb','Game Boy / GBA'],['snes','Super Nintendo'],['ds','Nintendo DS'],['n64','Nintendo 64'],['md','Genesis'],['ps1','PlayStation'],['dc','Dreamcast']].map(([k,t])=>ttUi`<button data-t='${k}' role='tab'>${t}</button>`)}</div>
+ W.body.innerHTML=ttUi`<div class='elhead'><div class='eltabs' role='tablist'>${[['all','All'],['recent','Recently played'],['fav','★ Favourites'],['gb','Game Boy / GBA'],['nes','NES'],['snes','Super Nintendo'],['ds','Nintendo DS'],['n64','Nintendo 64'],['md','Genesis'],['ps1','PlayStation'],['dc','Dreamcast']].map(([k,t])=>ttUi`<button data-t='${k}' role='tab'>${t}</button>`)}</div>
   <div class='elbar'><input class='elq' placeholder='Search games' aria-label='Search games'><span style='flex:1'></span>${RD&&!guest?ttUi`<button class='eladd'>＋ Add games…</button>`:''}<button class='elopen'>📂 Open a file…</button></div></div>
   <div class='elgrid'></div><div class='msg elfoot'></div>`;
  const q=s=>W.body.querySelector(s),grid=q('.elgrid');let tab=ld('bd95emutab','all'),games=[];
@@ -384,7 +395,7 @@ async function emuLibrary(){if(EMU_LIBW&&wins.includes(EMU_LIBW)){EMU_LIBW.focus
   if(tab=='recent')l=rec.map(r=>l.find(g=>emuKey(g)==r.k||g.path==r.k)).filter(Boolean);else if(tab=='fav')l=l.filter(g=>fav.includes(g.path));else if(tab!='all')l=l.filter(g=>g.sys==tab);
   if(f)l=l.filter(g=>(g.title+' '+g.name).toLowerCase().includes(f));
   grid.replaceChildren();
-  if(!l.length){grid.innerHTML=ttUi`<div class='msg elempty'>${tab=='recent'?'Games you play show up here.':tab=='fav'?'Press and hold a game (or right-click) to make it a favourite.':(RD?'No games here yet. '+(guest?'':'Use “Add games…” to copy your Game Boy, SNES, DS, Nintendo 64, Genesis, PlayStation and Dreamcast games from a USB stick or Downloads.'):'In this browser, open a SNES or Genesis game with “Open a file…”. The other consoles need Rudolf OS itself.')}</div>`;return}
+  if(!l.length){grid.innerHTML=ttUi`<div class='msg elempty'>${tab=='recent'?'Games you play show up here.':tab=='fav'?'Press and hold a game (or right-click) to make it a favourite.':(RD?'No games here yet. '+(guest?'':'Use “Add games…” to copy your Game Boy, NES, SNES, DS, Nintendo 64, Genesis, PlayStation and Dreamcast games from a USB stick or Downloads.'):'In this browser, open a NES, SNES or Genesis game with “Open a file…”. The other consoles need Rudolf OS itself.')}</div>`;return}
   l.forEach(g=>{const t=document.createElement('button');t.className='eltile';const last=rec.find(r=>r.k==emuKey(g)||r.k==g.path);
    t.innerHTML=ttUi`<span class='elic'>${g.icon?ttUi`<img src='${g.icon}' alt=''>`:g.sys=='gb'?'🟩':EMU_SYS[g.sys].ic}</span><b></b><small></small>`;t.querySelector('b').textContent=g.title;
    t.querySelector('small').textContent=(g.sys=='gb'?'Game Boy':EMU_SYS[g.sys].short)+(g.size?' · '+fmtB(g.size):'')+(last?' · '+new Date(last.t).toLocaleDateString():'')+(fav.includes(g.path)?' · ★':'');t.title=g.name;
@@ -416,7 +427,7 @@ async function emuAddGames(done){const W=win('Add games to the library','🦤',6
  const show=async p=>{cur=p;sel=new Set();q('.eapath').textContent=p;const L=q('.ealist');L.innerHTML=ttUi`<div class='msg'>Reading…</div>`;let it=[];try{it=(await rd('fs/list?path='+encodeURIComponent(p))).items}catch(e){L.innerHTML=ttUi`<div class='msg'>${e.message}</div>`;return}
   it.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));L.replaceChildren();
   if(p!='/home/rudolf/Downloads'&&p!='/home/rudolf/Documents'&&p.split('/').length>3){const up=document.createElement('div');up.className='earow';up.textContent='⬆️ ..';up.onclick=()=>show(p.replace(/\/[^/]+$/,''));L.appendChild(up)}
-  const ok=it.filter(i=>i.dir||/\.(gb|gbc|gba|sfc|smc|nds|z64|n64|v64|gdi|cdi|chd|md|gen|smd|bin|cue|pbp|zip)$/i.test(i.name));if(!ok.length){const m=document.createElement('div');m.className='msg';m.textContent=`No Game Boy (.gb, .gbc, .gba), SNES (.sfc, .smc), DS (.nds), Nintendo 64 (.z64, .n64, .v64), Genesis (.md, .gen, .smd, .bin), PlayStation (.cue with its tracks, .chd, .pbp; BIOS files scph*.bin), Dreamcast (.gdi with its tracks, .cdi, .chd) or ZIP files here.`;L.append(m)}
+  const ok=it.filter(i=>i.dir||/\.(gb|gbc|gba|nes|sfc|smc|nds|z64|n64|v64|gdi|cdi|chd|md|gen|smd|bin|cue|pbp|zip)$/i.test(i.name));if(!ok.length){const m=document.createElement('div');m.className='msg';m.textContent=`No Game Boy (.gb, .gbc, .gba), NES (.nes), SNES (.sfc, .smc), DS (.nds), Nintendo 64 (.z64, .n64, .v64), Genesis (.md, .gen, .smd, .bin), PlayStation (.cue with its tracks, .chd, .pbp; BIOS files scph*.bin), Dreamcast (.gdi with its tracks, .cdi, .chd) or ZIP files here.`;L.append(m)}
   ok.forEach(i=>{const r=document.createElement('label');r.className='earow';if(i.dir){r.textContent='📁 '+i.name;r.onclick=()=>show(p+'/'+i.name)}else{r.innerHTML=ttUi`<input type='checkbox'> <span></span><small></small>`;r.querySelector('span').textContent=i.name;r.querySelector('small').textContent=fmtB(i.size);
    r.querySelector('input').onchange=e=>{e.target.checked?sel.add(p+'/'+i.name):sel.delete(p+'/'+i.name);q('.eago').disabled=!sel.size}}L.appendChild(r)});q('.eago').disabled=true};
  q('.eaall').onclick=()=>{W.body.querySelectorAll('.ealist input').forEach(c=>{if(!c.checked){c.checked=true;c.onchange({target:c})}})};
@@ -458,7 +469,7 @@ async function emuNative(g){const sy=EMU_SYS[g.sys],title=g.title||g.name.replac
 function emuControls(sys,changed){const W=win('Emu controls — '+EMU_SYS[sys].name,'🎮',520,560);W.body.classList.add('emuctlw');
  let c=emuCtl(sys),wait=null;const L=emuLay(sys),KD=Object.assign({},L.keys,L.stick||{}),all=c.btn.concat(Object.keys(L.stick||{}));
  const kn=k=>({ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',ShiftRight:'Right Shift',ShiftLeft:'Left Shift',Enter:'Enter',Space:'Space'})[k]||k.replace(/^Key|^Digit/,'');
- const draw=()=>{W.body.innerHTML=ttUi`<p class='msg'>Click a key or pad button, then press the one you want. Gamepads use the standard layout${sys=='snes'||sys=='ds'?' (Nintendo positions)':''}${L.sticks?'':'; the left stick also moves'}. Tab fast-forwards, Alt+Enter switches borderless mode, Esc opens the menu in borderless mode.</p>
+ const draw=()=>{W.body.innerHTML=ttUi`<p class='msg'>Click a key or pad button, then press the one you want. Gamepads use the standard layout${sys=='snes'||sys=='ds'||sys=='nes'?' (Nintendo positions)':''}${L.sticks?'':'; the left stick also moves'}. Tab fast-forwards, Alt+Enter switches borderless mode, Esc opens the menu in borderless mode.</p>
   ${L.sticks?ttUi`<p class='msg'>The gamepad’s sticks are the DualShock’s sticks (games that use them switch it to analog by themselves).</p>`:''}
   <table class='tmt ectab'><thead><tr><th>Button</th><th>Keyboard</th><th>Gamepad</th></tr></thead><tbody>${c.btn.map(b=>ttUi`<tr><td>${EMU_BNAME[b]||b}</td><td><button data-k='${b}'>${kn(c.keys[b])}</button></td><td><button data-p='${b}'>Button ${c.pad[b]}</button></td></tr>`)}
   ${Object.keys(L.stick||{}).map(b=>ttUi`<tr><td>${EMU_BNAME[b]}</td><td><button data-k='${b}'>${kn(c.keys[b])}</button></td><td class='msg'>the left stick</td></tr>`)}</tbody></table>
@@ -477,5 +488,5 @@ function emuControls(sys,changed){const W=win('Emu controls — '+EMU_SYS[sys].n
  draw();return W}
 /* ---------- Emu's launchers open the library; .sfc/.smc/.nds files open here ---------- */
 if(typeof MMLN!='undefined'&&MMLN.gb)MMLN.gb.fn=()=>emuLibrary();
-if(APPS.gameboy){APPS.gameboy.open=()=>emuLibrary();APPS.gameboy.kw=(APPS.gameboy.kw||'')+' snes super nintendo ds nintendo ds emulator games library genesis mega drive sega playstation ps1 psx'}
+if(APPS.gameboy){APPS.gameboy.open=()=>emuLibrary();APPS.gameboy.kw=(APPS.gameboy.kw||'')+' nes famicom snes super nintendo ds nintendo ds emulator games library genesis mega drive sega playstation ps1 psx'}
 window.emuOpenReal=emuOpenReal;window.emuOpenDrive=emuOpenDrive;
