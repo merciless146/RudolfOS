@@ -94,6 +94,10 @@ CASES.push({n: 'fly-net-cell', set: {}, rd: {net: {ok: true, interfaces: [{name:
 CASES.push({n: 'fly-qs-on', set: {dnd: true, sr: true}, fly: 'qs', parts: ['fly']});   /* (switches the shell does not show otherwise: Night light's tint, Touch mode's sizes are later items') */
 CASES.push({n: 'fly-qs-dark', set: {dm: 'dark', darkui: true}, fly: 'qs', parts: ['fly']});
 CASES.push({n: 'fly-nc', set: {}, more: NOTES, fly: 'notes', parts: ['fly']});
+/* (1.6.4 Part 19, item 6: with a notification's own button; here, before the pop-ups' cases: Native keeps a notification it was just told of
+   in the centre for 15 s, so after them theirs would be in this picture too) */
+CASES.push({n: 'fly-nc-btn', set: {}, more: NOTESBTN, fly: 'notes', parts: ['fly']});
+CASES.push({n: 'fly-nc-btn-dark', set: {dm: 'dark', darkui: true}, more: NOTESBTN, fly: 'notes', parts: ['fly']});
 CASES.push({n: 'fly-nc-empty', set: {}, fly: 'notes', parts: ['fly']});
 CASES.push({n: 'fly-net', set: {}, fly: 'net', parts: ['fly']});   /* (the network's pop-up: item 3's last part) */
 /* 1.6.3 (plan-1.6.3 Part 24): a network that asks you to sign in first: the icon's blue mark, the pop-up's words and its Sign in… (netportal63.js,
@@ -152,8 +156,6 @@ CASES.push({n: 'toast-top', set: {tb: 'top'}, act: 'notepad', ev: ['memory close
    from the case before does not hold it back) */
 CASES.push({n: 'toast-btn', set: {}, act: 'notepad', ev: ['sound nochip c0ffee00-1234-4abc-8def-0123456789ab'], parts: ['toast']});
 CASES.push({n: 'toast-btn-dark', set: {dm: 'dark', darkui: true}, act: 'notepad', ev: ['sound nochip c0ffee02-1234-4abc-8def-0123456789ab'], parts: ['toast']});
-CASES.push({n: 'fly-nc-btn', set: {}, more: NOTESBTN, fly: 'notes', parts: ['fly']});
-CASES.push({n: 'fly-nc-btn-dark', set: {dm: 'dark', darkui: true}, more: NOTESBTN, fly: 'notes', parts: ['fly']});
 CASES.push({n: 'call', set: {}, mic: ['Oracle'], parts: ['bar']});
 CASES.push({n: 'call-muted', set: {}, mic: ['Oracle'], micmuted: 1, parts: ['bar']});
 CASES.push({n: 'tbm-bar-win', set: {}, more: PINS2, act: 'notepad', rc: 'bar', parts: ['ctx']});

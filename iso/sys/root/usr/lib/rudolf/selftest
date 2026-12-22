@@ -197,7 +197,7 @@ fi
 DM=$( { [ -n "$ST_DMESG" ] && cat "$ST_DMESG" || dmesg; } 2>/dev/null)
 bad=""; for a in $(echo "$DM" | sed -n 's/.*snd_hda_intel \([0-9a-f:.]*\): no codecs initialized.*/\1/p' | sort -u); do
 	ls -d "$SYS/bus/pci/devices/$a/sound/card"* >/dev/null 2>&1 || bad="$bad $a"; done
-if [ -n "$bad" ]; then fail sound-chip "the sound chip did not answer at start-up ($(echo $bad)): shut the computer down fully (not Restart), wait 10 seconds and turn it on"
+if [ -n "$bad" ]; then fail sound-chip "the sound chip did not answer at start-up ($(echo $bad)): restart the computer; if there is still no sound, shut it down fully, wait 10 seconds and turn it on"
 elif echo "$DM" | grep -q 'no codecs initialized'; then pass sound-chip "it did not answer at start-up, and was reset"
 elif [ -d "$SYS/class/sound" ] || [ -n "$ST_DMESG" ]; then pass sound-chip "every sound chip answered at start-up"
 else skip sound-chip "no sound cards"; fi
