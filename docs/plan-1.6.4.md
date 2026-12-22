@@ -3561,7 +3561,12 @@ or key in the repository, the Library or a test; no help finding games; the test
    - `gamesimport_t.sh`: a `.nes` added alone and from a ZIP, an `.fds` skipped with its reason, a ZIP of a `.sms` skipped as
      "a Master System game".
    - The core's build in `mkemu.sh` is checked by the workflow that builds the cores.
-- **Who:** Freebuff (the core's build, Emu's system, the tests: long, well-defined building with the Genesis as its model).
+- **Status (2026-12-22):** item 1 built (track N, branch `emu164-nescore`): FCEUmm `fb919fb` by `mkemu.sh nes`, 1,707,559 bytes
+  (224 KB xz); it reads a game only by its path or by libretro's extended game info, so `lr_api.c` answers
+  `RETRO_ENVIRONMENT_GET_GAME_INFO_EXT` for a game from memory, under the name `lr_name` gives (FCEUmm tells PAL by "(E)" in it);
+  the picture is 256 x 224 in RGB565 (the core cuts the 8 hidden lines top and bottom). `qt/emu/nescore164_t.js` (emu-check.yml's
+  `cores` job) plays the made-up `qt/emu/nesrom.js`. The core is in the Library's `rudolf-emu` 1.2.0 (its own PR). Next: items 2 to 5.
+- **Who:** Claude Code's track N (the owner, 2026-12-21: moved from Freebuff). Before that: Freebuff (the core's build, Emu's system, the tests: long, well-defined building with the Genesis as its model).
   Claude reviews `games-import.sh` (it runs as the account's user, or root for the shared library) and anything of rudolfd's.
 - **Owner's checklist:** an NES game of the owner's own, added from a USB stick or Downloads, on the Vivobook or the Dell, on
   Native and Chromium mode: it plays with sound; the keyboard, a gamepad and the on-screen pad; a battery save kept after closing
@@ -4080,7 +4085,9 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    page can hold (a total over 256 MB) it stops before writing anything and names the files, and the message says which were too
    large; *Add a file…* the same. **Test:** `iso/qt/shell2/zipref164_t.js` (Chromium; the page's code, so Lite and Native through the
    File Explorer transfers check's jobs): a folder with a reference compressed, downloaded and made a new archive, each ZIP read
-   back byte for byte; a reference too large said and nothing written. S-M. **Status:** next (track A2's first PR).
+   back byte for byte; a reference too large said and nothing written. S-M. **Status:** built (track A2's first PR, fx164-a2-zipref): every file's
+   bytes through `zipBytesOf` (files25.js; games kept in the browser's storage too), a missing file also stops it; `zipref164_t.js`
+   14/14 (7 fail on main's code), in the ZIP on the disk check.
 2. **A ZIP bomb under 1.5 MB fills the page (security: the desktop itself on Chromium mode).** An archive up to 1.5 MB is unpacked in
    the page (`zipToVfs`, Archive Manager's `extract`) with no limit on what it unpacks to: 153 KB gave 150 MB in C: and a heap of
    670 MB; 1.5 MB of the same is over a gigabyte, and the page (on Chromium mode, the whole desktop) dies. The disk path checks the

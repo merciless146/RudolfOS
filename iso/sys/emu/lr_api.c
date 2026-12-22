@@ -1,5 +1,5 @@
 /* Rudolf OS: a small libretro frontend for Emu (WebAssembly), linked into a libretro core (1.6.1: ClownMDEmu for the
-   Mega Drive / Genesis, PCSX-ReARMed for the PlayStation). It runs the core frame by frame for emu26.js: the picture as
+   Mega Drive / Genesis, PCSX-ReARMed for the PlayStation; 1.6.4 FCEUmm for the NES). It runs the core frame by frame for emu26.js: the picture as
    RGBA (any of libretro's pixel formats), the sound as 16-bit stereo at the core's rate, the RetroPad (16 buttons and
    two analog sticks) and saves/states through one buffer. Games too big for memory (CDs) are files the core opens by
    their path: the WebAssembly host's WASI calls read them from the game library in pieces (emu26.js).
@@ -29,6 +29,12 @@ static char sysdir[] = "/bios", savdir[] = "/saves";
 static int loaded, rot, geom_changed;
 static char opts[64][2][96]; static int nopts;        /* core options: key, value (the first offered, or one set from JS) */
 static char log_line[512]; static uint32_t raw0;
+/* 1.6.4: a game given from memory also by libretro's extended game info (FCEUmm reads its game only that way or by a path),
+   under its own file name when emu26.js gives one (lr_name: FCEUmm tells a European game by "(E)" or "(Europe)" in it) */
+static char gpath[600] = "/game/game.bin"; static int from_mem;
+#ifdef RETRO_ENVIRONMENT_GET_GAME_INFO_EXT
+static struct retro_game_info_ext gext; static char gname[300], gext_s[16];
+#endif
 EX(lr_raw0) uint32_t lr_raw0(void) { return raw0; }   /* (tests: the middle pixel as the core gave it) */
 
 EX(lr_alloc) uint8_t *lr_alloc(int n) { free(buf); buf = malloc(n > 0 ? n : 1); bufn = n; return buf; }
@@ -84,6 +90,15 @@ static bool env(unsigned cmd, void *d) {
 	case RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE: case RETRO_ENVIRONMENT_SET_AUDIO_BUFFER_STATUS_CALLBACK: case RETRO_ENVIRONMENT_SET_MINIMUM_AUDIO_LATENCY:
 	case RETRO_ENVIRONMENT_SET_FASTFORWARDING_OVERRIDE: case RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS: case RETRO_ENVIRONMENT_SET_VARIABLE:
 		return true;
+#ifdef RETRO_ENVIRONMENT_GET_GAME_INFO_EXT
+	case RETRO_ENVIRONMENT_GET_GAME_INFO_EXT: {   /* only for a game from memory (a game read by its path has none) */
+		if (!from_mem) return false;
+		const char *b = strrchr(gpath, '/') + 1, *dot = strrchr(b, '.');
+		snprintf(gname, sizeof gname, "%.*s", dot ? (int)(dot - b) : (int)strlen(b), b); snprintf(gext_s, sizeof gext_s, "%s", dot ? dot + 1 : "");
+		for (char *c = gext_s; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
+		memset(&gext, 0, sizeof gext); gext.full_path = gpath; gext.dir = "/game"; gext.name = gname; gext.ext = gext_s; gext.data = buf; gext.size = bufn;
+		*(const struct retro_game_info_ext **)d = &gext; return true; }
+#endif
 	case RETRO_ENVIRONMENT_GET_MESSAGE_INTERFACE_VERSION: *(unsigned *)d = 0; return true;
 	case RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION: *(unsigned *)d = 0; return true;
 	case RETRO_ENVIRONMENT_GET_INPUT_MAX_USERS: *(unsigned *)d = 2; return true;
@@ -121,12 +136,18 @@ EX(lr_init) void lr_init(void) {
 	retro_set_input_poll(poll_); retro_set_input_state(state); retro_init();
 }
 EX(lr_need_path) int lr_need_path(void) { struct retro_system_info si; memset(&si, 0, sizeof si); retro_get_system_info(&si); return si.need_fullpath; }
+/* the file name of the game lr_load will be given from memory (in buf, before the game is: "Name (E).nes"; no folders) */
+EX(lr_name) void lr_name(int n) {
+	char t[256]; if (n <= 0 || n >= (int)sizeof t || !buf) return; memcpy(t, buf, n); t[n] = 0;
+	if (strchr(t, '/') || !strcmp(t, ".") || !strcmp(t, "..")) return;
+	snprintf(gpath, sizeof gpath, "/game/%s", t);
+}
 EX(lr_load) int lr_load(int len, int bypath) {
 	struct retro_game_info gi; memset(&gi, 0, sizeof gi);
-	char path[600] = "/game/game.bin";
+	char path[600]; snprintf(path, sizeof path, "%s", gpath);
 	if (bypath) { if (len <= 0 || len >= (int)sizeof path) return 0; memcpy(path, buf, len); path[len] = 0; }
-	else { gi.data = buf; gi.size = len; }
-	gi.path = path;
+	else { gi.data = buf; gi.size = len; bufn = len; }
+	gi.path = path; from_mem = !bypath;
 	if (!retro_load_game(&gi)) return 0;
 	retro_get_system_av_info(&av); loaded = 1;
 	retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD); retro_set_controller_port_device(1, RETRO_DEVICE_JOYPAD);

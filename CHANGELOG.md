@@ -5,6 +5,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **A ZIP keeps the files kept on the disk (track A2, item 1).** File Explorer's Compress and Download, and Archive Manager's
+  New archive, left a file kept on the disk (a download or a home file over 1.5 MB) out of the ZIP without a word, and Add a file
+  wrote its reference's text in its place. Now its own bytes go in, read with the progress window and Cancel. Over 256 MB in all,
+  or a file that cannot be read, stops with nothing written and the file named. Test: zipref164_t.js.
+- **Emu has an NES core (Part 26, item 1).** FCEUmm, the libretro NES emulator, built to WebAssembly with Emu's own libretro
+  frontend (1.7 MB; 224 KB compressed), for the Library's Emu package (rudolf-emu 1.2.0). Emu's library and Add games learn the
+  NES in the next step; until then nothing changes on the desktop. The frontend can now give a core its game from memory with the
+  game's file name, which the NES core reads to tell a European game (50 frames a second) from an American or Japanese one.
+
 - **Windows' partition on a dual-boot computer opens from File Explorer after an administrator's password (Part 20, dual boot).**
   Drives inside the computer are listed under This computer with a 🛡️ shield. Opening one asks for an administrator's password,
   titled with the drive's name. The password goes to rudolfd once, in the request, and is not kept. Too many wrong tries are said
