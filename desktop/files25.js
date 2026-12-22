@@ -111,14 +111,40 @@ async function vfsToZip(paths){const z=new JSZip(),files=[];
   if(j){if(j.cancel)throw zipStopped();j.finish(true)}return b}
  catch(e){if(j)j.finish(false,e.stopped?'Stopped: nothing was written':'Not compressed',e.stopped?null:[e.message]);throw e}}
 async function blobToDataURL(b){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
+/* (1.6.4, track A2 item 2) a ZIP bomb: a ZIP of 153 KB unpacked to 150 MB in the page (1.5 MB of it to more than a gigabyte, and on
+   Chromium mode the page is the whole desktop). What a ZIP says it unpacks to is read from its directory before anything is
+   inflated: past ZIP_UNPACK_MAX it is not unpacked in the page (File Explorer and Archive Manager send it to the disk, dlzip61.js
+   dlzToDisk, which checks the free space and tests the archive as it unpacks it; without the disk it is refused). Each file is then
+   inflated counting its real bytes, and stops (nothing kept) as soon as it holds more than its directory said: a directory that lies. */
+const ZIP_UNPACK_MAX=64*1048576;
+/* (an empty file has no size there: JSZip keeps one its directory says holds 0 bytes as a promise of nothing, never as packed bytes. It counts
+   as 0, and zipCapBytes still counts what comes out of it; before the review of #1432 one empty file had the whole ZIP refused) */
+const zipDeclared=f=>{const d=f&&f._data;if(d&&typeof d.then=='function')return 0;const n=d&&d.uncompressedSize;return typeof n=='number'&&Number.isFinite(n)&&n>=0?n:-1};
+function zipUnpackTotal(files){let t=0;for(const f of files){if(!f||f.dir)continue;const n=zipDeclared(f);if(n<0)return Infinity;t+=n}return t}
+function zipBomb(msg,big){const e=new Error(msg);e.bomb=true;if(big!=null)e.big=big;return e}
+const zipTooMuch=t=>`This ZIP unpacks to ${Number.isFinite(t)?fmtB(t):'an unknown size'}, more than ${fmtB(ZIP_UNPACK_MAX)}: that is unpacked on the disk, which is not available here. Nothing was extracted.`;
+/* one file's bytes, never more than its directory says it holds */
+function zipCapBytes(f){const lim=zipDeclared(f);return new Promise((res,rej)=>{
+ if(lim<0)return rej(zipBomb(`${f.name}: its size cannot be read. Nothing was extracted.`));
+ const out=[];let n=0,done=false,h;
+ const stop=e=>{if(done)return;done=true;out.length=0;try{h&&h.pause()}catch(x){}rej(e)};
+ try{h=f.internalStream('uint8array')}catch(e){return rej(e)}
+ h.on('data',c=>{if(done)return;n+=c.length;if(n>lim)return stop(zipBomb(`${f.name} holds more than this ZIP says it does (${fmtB(lim)}): the archive is damaged or made to fill the disk. Nothing was extracted.`));out.push(c)})
+  .on('error',e=>stop(e))
+  .on('end',()=>{if(done)return;done=true;const b=new Uint8Array(n);let o=0;for(const x of out){b.set(x,o);o+=x.length}res(b)});
+ h.resume()})}
 /* (1.6.3 Part 26, item 2) the names it changed, [in the ZIP, on C:], kept in zipToVfs.changed for the message: a cut, a character a
-   name on C: cannot hold, or a free name for a second file whose name differs only in case (it overwrote the first before) */
+   name on C: cannot hold, or a free name for a second file whose name differs only in case (it overwrote the first before).
+   (1.6.4, track A2 item 2) dest is a new folder: nothing is put in it until every file is read (a ZIP that stops leaves it empty);
+   past ZIP_UNPACK_MAX it throws before inflating anything, the error's .big the size the ZIP says. */
 async function zipToVfs(zipData,dest){const z=await JSZip.loadAsync(typeof zipData=='string'?dataToBlob(zipData):zipData);let n=0;const ch=zipToVfs.changed=[];
- for(const name of Object.keys(z.files)){const f=z.files[name];const raw=name.split('/').filter(Boolean),parts=raw.map(x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60));if(!parts.length)continue;let d=dest;for(const p of parts.slice(0,-1)){if(!isDir(d[p]))d[p]={};d=d[p]}
+ const all=Object.values(z.files),tot=zipUnpackTotal(all);if(tot>ZIP_UNPACK_MAX)throw zipBomb(zipTooMuch(tot),tot);
+ const stage={};
+ for(const name of Object.keys(z.files)){const f=z.files[name];const raw=name.split('/').filter(Boolean),parts=raw.map(x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60));if(!parts.length)continue;let d=stage;for(const p of parts.slice(0,-1)){if(!isDir(d[p]))d[p]={};d=d[p]}
   let last=parts.at(-1);if(f.dir){if(!isDir(d[last]))d[last]={};continue}const e=ext(last);
   if(last in d)last=uniq(d,last);if(last!==raw.at(-1).toUpperCase())ch.push([raw.at(-1),last]);
-  {const b=await f.async('blob');d[last]=TEXTE.test(e)&&e!='SVG'&&await xNotBin(b)?await b.text():await blobToDataURL(new Blob([b],{type:MIMEX[e]||'application/octet-stream'}))}n++}
- fsSave();return n}
+  {const b=new Blob([await zipCapBytes(f)]);d[last]=TEXTE.test(e)&&e!='SVG'&&await xNotBin(b)?await b.text():await blobToDataURL(new Blob([b],{type:MIMEX[e]||'application/octet-stream'}))}n++}
+ Object.assign(dest,stage);fsSave();return n}
 /* ---------- the File Explorer window ---------- */
 /* 1.5.6: the order of each folder is remembered, for each account (bd95xsort:<id>: path -> [key, direction]); a folder
    never sorted takes the account's default (bd95xsortdef:<id>, View › "Use this order for all folders"), and Downloads
@@ -386,7 +412,13 @@ function wire(pn,el,r){const k=pkey(r.p);
   if(typeof dlZipExtract=='function'&&isDlRef(node(p)))return dlZipExtract(p);
   /* 1.6.3 (plan Part 10, item 1): a ZIP in the page larger than 1.5 MB goes to the disk first, then the same (dlzip61.js dlzToDisk) */
   if(typeof dlzToDisk=='function'&&await dlzToDisk(p))return dlZipExtract(p);
-  say('Extracting…');try{const d=node(p.slice(0,-1));const nm=uniq(d,p.at(-1).replace(/\.ZIP$/i,''));d[nm]={};const n=await zipToVfs(node(p),d[nm]);undo.push({t:'create',items:[{to:[...p.slice(0,-1),nm]}]});EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.${typeof dlzSaid=='function'?dlzSaid(zipToVfs.changed||[]):''}`)}catch(e){say('This ZIP file could not be read.',true)}}
+  /* (1.6.4, track A2 item 2) one that unpacks to more than ZIP_UNPACK_MAX goes to the disk too (or is refused); one whose files hold
+     more than it says stops with nothing kept, its folder taken away again */
+  say('Extracting…');const d=node(p.slice(0,-1));const nm=uniq(d,p.at(-1).replace(/\.ZIP$/i,''));d[nm]={};
+  try{const n=await zipToVfs(node(p),d[nm]);undo.push({t:'create',items:[{to:[...p.slice(0,-1),nm]}]});EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.${typeof dlzSaid=='function'?dlzSaid(zipToVfs.changed||[]):''}`)}
+  catch(e){if(isDir(d[nm])&&!Object.keys(d[nm]).length){delete d[nm];fsSave()}EXPL.forEach(f=>f());
+   if(e.big!=null&&typeof dlzToDisk=='function'&&await dlzToDisk(p,true))return dlZipExtract(p);
+   say(e.bomb?e.message:'This ZIP file could not be read.',true)}}
  async function doDown(){const s=selPaths();if(!s.length)return say('Select a file to download.',true);if(s.length==1&&!isDir(node(s[0])))return saveOut(s[0].at(-1),node(s[0]));let b;try{b=await vfsToZip(s)}catch(e){return say(e.stopped?'Stopped: nothing was downloaded.':'Could not make the ZIP to download: '+e.message,true)}saveOut((s.length==1?s[0].at(-1):'files')+'.zip',b)}
  async function doShare(){const s=selPaths().filter(p=>!isDir(node(p)));if(!s.length)return say('Send a copy to… sends files, not folders: select a file (or Compress to ZIP a folder first).',true);const files=s.map(p=>new File([dataToBlob(node(p))],p.at(-1).toLowerCase()));
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:s[0].at(-1)});return}}catch(e){if(e.name=='AbortError')return}
@@ -457,7 +489,7 @@ function wire(pn,el,r){const k=pkey(r.p);
     if(it.dir&&!it.bad&&!ro){tr.dataset.dir=1;const to={s:'R',path:here+'/'+it.name,remote:pn.remote};
      tr.ondragover=e=>{if(!xDragOk(e)||(FC.dragR&&FC.dragR.r&&FC.dragR.r.path==here&&FC.dragR.items.some(i=>i.name==it.name)))return;e.preventDefault();xDropFx(e);tr.classList.add('dt');box.classList.remove('xdt')};
      tr.ondragleave=()=>tr.classList.remove('dt');tr.ondrop=e=>{e.preventDefault();e.stopPropagation();tr.classList.remove('dt');rDrop(e,to,pn)}}
-    tr.ondblclick=async()=>{if(it.bad){say(tr.title,true);return}if(it.dir){pn.remote=Object.assign({},pn.remote,{path:pn.remote.path+'/'+it.name});pn.sel=new Set();draw()}else{if(PICK){say(XREACH_PICK,true);return}if(window.emuOpenReal&&/\.(sfc|smc|nds|z64|n64|v64|gdi|cdi|chd|md|gen|smd|cue|pbp)$/i.test(it.name)){emuOpenReal(pn.remote.path+'/'+it.name);return}const p=await remoteImport(pn,[it]);p[0]&&openPath(p[0])}};tb.appendChild(tr)});box.appendChild(t);
+    tr.ondblclick=async()=>{if(it.bad){say(tr.title,true);return}if(it.dir){pn.remote=Object.assign({},pn.remote,{path:pn.remote.path+'/'+it.name});pn.sel=new Set();draw()}else{if(PICK){say(XREACH_PICK,true);return}if(window.emuOpenReal&&/\.(nes|sfc|smc|nds|z64|n64|v64|gdi|cdi|chd|md|gen|smd|cue|pbp)$/i.test(it.name)){emuOpenReal(pn.remote.path+'/'+it.name);return}const p=await remoteImport(pn,[it]);p[0]&&openPath(p[0])}};tb.appendChild(tr)});box.appendChild(t);
    if(!items.length){const e=document.createElement('div');e.className='xempty';e.textContent='This folder is empty.';box.appendChild(e)}
    const cur=()=>rCur(pn);
    bar.querySelector('.rup').onclick=()=>{if(pn.remote.path==pn.remote.root)return;pn.remote.path=pn.remote.path.replace(/\/[^/]+$/,'');draw()};

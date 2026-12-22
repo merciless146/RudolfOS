@@ -73,7 +73,7 @@ ok "10. ...System health: how many files, and one kept beside" "$(hl | grep "lib
 # ---- the library from then on: her own
 echo sav2 > $T/b
 o=$(t "GET games/info" "POST fs/write?path=/home/rudolf/Games/SNES/Saves/new.sav <$T/b" "GET fs/list?path=/home/rudolf/Games/DS")
-ok "11. games/info says it is her own, with the consoles' folders made as her user; a save through the old path is in her home" "$(hs "$o" '"own":true' && ! hs "$o" '"move"' && [ "$(stat -c %u $A/MD/Saves)" = 41001 ] && [ "$(cat $A/SNES/Saves/new.sav)" = sav2 ] && [ ! -e $S/SNES/Saves/new.sav ] && hs "$o" 'large.nds' && echo 1)" "$o"
+ok "11. games/info says it is her own, with the consoles' folders made as her user; a save through the old path is in her home" "$(hs "$o" '"own":true' && ! hs "$o" '"move"' && [ "$(stat -c %u $A/MD/Saves)" = 41001 ] && [ "$(stat -c %u $A/NES/States)" = 41001 ] && [ "$(cat $A/SNES/Saves/new.sav)" = sav2 ] && [ ! -e $S/SNES/Saves/new.sav ] && hs "$o" 'large.nds' && echo 1)" "$o"
 mkdir -p /media/sdb1; head -c 5000 /dev/urandom > /media/sdb1/stick.sfc; head -c 4000 /dev/urandom > "$T/in zip.gbc"; (cd $T && zip -q /media/sdb1/pack.zip "in zip.gbc"); chmod 755 /media/sdb1; chmod 644 /media/sdb1/*
 ln -s /etc $A/N64.evil; rm -rf $A/GB; ln -s /etc $A/GB; chown -h 41001:41001 $A/GB   # (a link where games are written: root would follow it)
 printf '/media/sdb1/stick.sfc\n/media/sdb1/pack.zip\n' > $T/games; o=$(t "POST games/import <$T/games"); i=0; while [ ! -e /run/rudolf/job.status ] && [ $i -lt 60 ]; do nap 0.2; i=$((i+1)); done
@@ -96,7 +96,7 @@ t "POST home/lock?acct=uAnn1" >/dev/null
 
 # ---- nobody and Guest: the shared library, as before
 : > /run/rudolf/guest-session; rm -rf $S/N64 $S/MD; ln -s /etc $S/N64; sed 's/^rudolf:x:1000:/rudolf:x:41777:/' /etc/passwd > $T/pw2; cp /etc/passwd $T/pw1; cat $T/pw2 > /etc/passwd   # (GitHub's runner: a user rudolf of another number)
-o=$(t "GET games/info"); ok "19. Guest: the shared library (not an account's), its missing folders made, the desktop user's and its group's, nothing through a link there" "$(hs "$o" '"own":false' && [ "$(stat -c %u:%g:%a $S/MD/Saves)" = 1000:1000:2775 ] && [ -L $S/N64 ] && [ ! -e /etc/x ] && echo 1)" "$o $(ls -la $S $S/MD)"; cat $T/pw1 > /etc/passwd; rm $S/N64; rm -f /run/rudolf/guest-session
+o=$(t "GET games/info"); ok "19. Guest: the shared library (not an account's), its missing folders made, the desktop user's and its group's, nothing through a link there" "$(hs "$o" '"own":false' && [ "$(stat -c %u:%g:%a $S/MD/Saves)" = 1000:1000:2775 ] && [ -d $S/NES/Saves ] && [ -L $S/N64 ] && [ ! -e /etc/x ] && echo 1)" "$o $(ls -la $S $S/MD)"; cat $T/pw1 > /etc/passwd; rm $S/N64; rm -f /run/rudolf/guest-session
 nap 4.5; o=$(in_ uAnn1 1; t WAIT "POST home/lock?acct=uAnn1")
 ok "20. Bob has not moved yet: the shared library is not deleted, however long after Ann" "$([ -f $S/DS/large.nds ] && echo 1)" "$(find $S -type f)"
 
