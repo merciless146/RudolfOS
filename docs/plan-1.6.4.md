@@ -3711,6 +3711,17 @@ AGENTS.md: Native must look exactly as Chromium does; Chromium is the baseline a
   alone) run with Rudolf OS's own `12-unhinted-grayscale.conf`, read by Chromium and Native alike. Chromium's pictures are still
   taken live in the same run; no limit is changed and no reference re-taken. `textaa164_t.sh` keeps its own two fontconfig files.
   (b) is `docs/plan-1.6.5.md` Part 13.
+- **Status (2026-12-22, track N, PR nat164-textgrey): (a) built; item 3 done on GitHub's runner.** `iso/qt/native/12-unhinted-grayscale.conf`
+  (the settings of the image's own file: antialias, no hinting, rgba none, lcdnone; no script in this repository writes it, it most
+  likely came in with `/etc/fonts` from the machine a base layer was built on, as `mkrootfs.sh` copies `/etc/fonts` whole) is put in
+  `/etc/fonts/conf.d` by `iso/qt/native/fontgrey.sh`, which fails if fontconfig still asks for subpixel: in the Line icon style check
+  (after `textaa164_t.sh`, which keeps its own two files), in every native job of the File Explorer transfers check and in
+  `same-weekly.yml`. Measured on the branch (run 51159080402): `icons-line` **1.00 %** (was 4.49 %; limit 2 %, unchanged); the
+  transfers check's native-side, native-cloud, native-watch, native-trash and its other native jobs green (run 51159085010; its
+  `page` job's One sidebar steps are red on other branches too, a Chromium-only test, not text). The weekly full comparison run on
+  the branch (run 51159089739) is red as main's weekly is (same_t.js shards 49/86, 83/90, 80/86, 72/83; vivo160_t, noremote162_t):
+  title bars 87-99 % (the accent colour's), the notification centre 13-15 % and the toast not drawn (both as on main before #1435),
+  none of them a text-smoothing difference; they are not this part's. Nothing changed in Chromium, a reference or a limit.
 
 ### Part 28. Game controllers: recognized everywhere, set up in Settings, and up to four players in Emu (the owner, 2026-12-21)
 The owner, 2026-12-21 (22:13 CST): "start a scheduled task to add gamepad/controller recognition and support for Rudolf. Make the
