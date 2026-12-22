@@ -85,6 +85,7 @@ CASES.push({n: 'fly-vol', set: {}, fly: 'vol', parts: ['fly']});
    and Settings', in the centre and, below, in a pop-up) */
 const NOTES = {['bd95notif:' + ACCT]: [{id: 1, t: 'Download finished', b: 'report.pdf is in Downloads', k: 'info', app: 'quake', at: Date.parse('2026-11-14T09:40:00Z')},
   {id: 2, t: 'Update failed', b: 'Could not reach the update server', k: 'error', app: 'settings', at: Date.parse('2026-11-14T08:40:00Z')}]};
+const NOTESBTN = {['bd95notif:' + ACCT]: [{id: 3, t: 'No sound from the speakers', b: 'The sound chip did not start with the computer. A restart usually brings it back.', k: 'error', app: 'settings', bl: 'Restart to bring sound back', bid: 'sndrestart', at: Date.parse('2026-11-14T09:50:00Z')}].concat(NOTES['bd95notif:' + ACCT])};   /* (1.6.4 Part 19, item 6) */
 CASES.push({n: 'fly-qs', set: {}, fly: 'qs', parts: ['fly']});
 /* (1.6.0 Part 5) mobile data in use: the network icon's bars (signal 74 %: three), and the network pop-up's rows (mobile data in reserve behind Wi-Fi) */
 const CELLNET = {ok: true, interfaces: [{name: 'wwan0', state: 'unknown', ip: '10.64.12.34/30', wireless: false, virtual: false, default: true, cellular: true, carrier: 'T-Mobile', tech: 'LTE', signal: 74}]};
@@ -146,6 +147,13 @@ CASES.push({n: 'toast-app', set: {}, act: 'settings', ev: ['memory closed Paint 
 CASES.push({n: 'toast-two', set: {}, act: 'notepad', ev: ['memory closed Paint 300', 'memory closed Calculator 2048'], parts: ['toast', 'bar']});
 CASES.push({n: 'toast-dark', set: {dm: 'dark', darkui: true}, act: 'notepad', ev: ['memory closed Paint 300'], parts: ['toast']});
 CASES.push({n: 'toast-top', set: {tb: 'top'}, act: 'notepad', ev: ['memory closed Paint 300'], parts: ['toast']});
+/* (1.6.4 Part 19, item 6: a notification's own button, shell25.js opt.button: the sound chip that did not start, "Restart to bring sound
+   back" below the text, no ⚡ Why?; light, dark, and in the centre, kept by its id; each case its own start's ID, so a page's storage
+   from the case before does not hold it back) */
+CASES.push({n: 'toast-btn', set: {}, act: 'notepad', ev: ['sound nochip c0ffee00-1234-4abc-8def-0123456789ab'], parts: ['toast']});
+CASES.push({n: 'toast-btn-dark', set: {dm: 'dark', darkui: true}, act: 'notepad', ev: ['sound nochip c0ffee02-1234-4abc-8def-0123456789ab'], parts: ['toast']});
+CASES.push({n: 'fly-nc-btn', set: {}, more: NOTESBTN, fly: 'notes', parts: ['fly']});
+CASES.push({n: 'fly-nc-btn-dark', set: {dm: 'dark', darkui: true}, more: NOTESBTN, fly: 'notes', parts: ['fly']});
 CASES.push({n: 'call', set: {}, mic: ['Oracle'], parts: ['bar']});
 CASES.push({n: 'call-muted', set: {}, mic: ['Oracle'], micmuted: 1, parts: ['bar']});
 CASES.push({n: 'tbm-bar-win', set: {}, more: PINS2, act: 'notepad', rc: 'bar', parts: ['ctx']});

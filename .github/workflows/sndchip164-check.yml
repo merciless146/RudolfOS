@@ -1,0 +1,93 @@
+# 1.6.4 (docs/plan-1.6.4.md Part 19, item 6; track SB; the owner, 2026-12-22: "one-click button"): the ThinkPad's sound chip that did
+# not start, and a notification's own button. Checks only, nothing published.
+#   host:   usr/lib/rudolf/sound codec-check writes "sound nochip BOOTID" and its marker only when the chip still does not answer
+#           (iso/qt/host/codec58_t.sh, cases 9-15), and the sound's start as before (sound164_t.sh)
+#   page:   Chromium, a stand-in rudolfd answering events as the real one does: the notification, its button, the Power dialog's
+#           Restart once and never without the click, once per start and account, unsaved work asked about; the generic button
+#           (iso/qt/shell2/sndchip164_t.js)
+#   lite:   the same on the Lite desktop, rudolf-webkit (iso/qt/webkit/sndchip164_ci.py)
+#   native: the toast with its button and the centre's item, drawn by Native and compared with Chromium's picture (qt/native/same_t.sh:
+#           toast-btn, toast-btn-dark, fly-nc-btn, fly-nc-btn-dark, and the existing toast and fly-nc beside them), under the existing
+#           limit. Chromium is the baseline: a difference is fixed in Native or Lite, never by the limit.
+name: Sound chip restart check
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/sndchip164.js', 'desktop/shell25.js', 'desktop/oneapp59.js', 'desktop/core25.js', 'desktop/styles25.css',
+      'iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c', 'iso/qt/host/codec58_t.sh',
+      'iso/qt/shell2/sndchip164_t.js', 'iso/qt/webkit/sndchip164_ci.py', 'iso/qt/native/same_t.js', '.github/workflows/sndchip164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: codec-check's event and marker (codec58_t.sh)
+        run: sh iso/qt/host/codec58_t.sh
+      - name: The sound's start and checks, as before (sound164_t.sh, root)
+        if: always()
+        run: sudo sh iso/qt/host/sound164_t.sh
+      - name: rudolfd builds with its events answers
+        if: always()
+        run: cd iso && gcc -O2 -Wall -Werror=implicit-function-declaration -o /tmp/rudolfd sys/rudolfd.c -Wl,-Bstatic -lz -Wl,-Bdynamic
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Tools
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page (sndchip164_t.js, port 8719)
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd .. && NODE_PATH=$PWD/node_modules node iso/qt/shell2/sndchip164_t.js
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick python3-pil libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+      - name: Build rudolf-webkit and the page
+        run: |
+          gcc -O2 -Wall -Wno-deprecated-declarations -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: The Lite desktop (sndchip164_ci.py, port 8721)
+        run: |
+          Xvfb :96 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p snd-lite && cd snd-lite && DISPLAY=:96 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/sndchip164_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: sndchip164-lite, retention-days: 7, path: snd-lite, if-no-files-found: ignore}
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool imagemagick python3-pil libwebkit2gtk-4.1-dev libxtst-dev libxrandr-dev libxfixes-dev fonts-dejavu-core faketime >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+          sudo tee /etc/fonts/local.conf >/dev/null <<'FC'
+          <?xml version="1.0"?>
+          <fontconfig>
+            <match target="font"><edit name="rgba" mode="assign"><const>none</const></edit>
+              <edit name="lcdfilter" mode="assign"><const>lcdnone</const></edit></match>
+          </fontconfig>
+          FC
+          sudo fc-cache -f >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "The toast with its button and the centre's item, Native drawn as Chromium (same_t.sh)"
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules SAME_PORT=8722 SAME_DSP=:95 sh iso/qt/native/same_t.sh $PWD/out toast,toast-btn,toast-btn-dark,fly-nc,fly-nc-btn,fly-nc-btn-dark
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: sndchip164-native, retention-days: 7, path: out}

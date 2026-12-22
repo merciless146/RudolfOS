@@ -16,6 +16,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   large as the window or the screen allows, its 4:3 shape kept (the GPU filter's picture too). Checked on all three engines
   (quake164-check.yml: maximized, made smaller, full screen and out again).
 
+- **No sound from the speakers after a start from fully off: a button to restart (Part 19, item 6).** On some laptops (the ThinkPad
+  T14 Gen 1 AMD) the speakers' sound chip does not answer after the computer starts from fully off, and nothing short of a restart
+  wakes it. When the chip still does not answer after Rudolf OS's own reset, the desktop now says so once per start and per account:
+  "No sound from the speakers", with a "Restart to bring sound back" button that restarts as the Power menu's Restart does (open
+  documents with unsaved changes are asked about first). Nothing restarts without the click; graphics cards' HDMI sound and the
+  check after sleep are left out. Notifications can now have a button of their own, on all three desktops.
 - **Windows beside Rudolf OS on the same disk opens too (Part 20, "Windows on Rudolf OS's own disk").** On a computer with
   Windows and Rudolf OS on one disk (Install beside), Windows' partition is listed under This computer with the 🛡️ shield and opens
   after an administrator's password, as a drive inside the computer does: read only when Windows was not shut down fully, for that

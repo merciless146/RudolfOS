@@ -6838,7 +6838,7 @@ static double fl_lh(cairo_t *cr, int wt, double px) { double d, a = css_ascent(c
    Settings and Power) and the notifications' centre (#ncp: Do not disturb, Clear all, each notification with its time,
    its ✕ and, for a failure, Blitzen's ⚡ Why?). A switch, Do not disturb, ✕ and Clear all are the page's own: done by a
    page unseen (#app=do-qs&item=WORDS, #app=do-nc&op=...), shown at once here and read back from rudolfd after. */
-typedef struct { char t[160], b[300], k[12], wl[24], ap[80], ic[24]; double at; } Note;   /* (ap, ic: 1.6.3, the app that sent it and its icon's name, as the page's n.app/n.ic) */   /* (wl, 1.6.1: its Blitzen button's own words, "Ask Blitzen"; "": ⚡ Why? for a failure) */
+typedef struct { char t[160], b[300], k[12], wl[24], ap[80], ic[24], bl[48]; double at; } Note;   /* (bl, 1.6.4 Part 19 item 6: its own button's words, shell25.js opt.button with an id: below the text, done by #app=do-nc&op=btn) */   /* (ap, ic: 1.6.3, the app that sent it and its icon's name, as the page's n.app/n.ic) */   /* (wl, 1.6.1: its Blitzen button's own words, "Ask Blitzen"; "": ⚡ Why? for a failure) */
 static Note NT[60]; static int NNT;
 /* (dismissed or cleared here: an answer of rudolfd's from before the page's own storage had them gone does not bring them back,
    for 15 s; told by a page (op "note") and not in rudolfd's answer yet: kept in the list 15 s) */
@@ -6852,7 +6852,7 @@ static void nt_load(JV *v)
 	NNT = 0; JV *a = jprop(v, "notif"); gint64 now = g_get_monotonic_time();
 	{ int k = 0; for (int i = 0; i < NNTX; i++) if (now - NTX[i].when < 15000000) NTX[k++] = NTX[i]; NNTX = k; }
 	for (int i = 0; a && a->t == 4 && i < a->len && NNT < 60; i++) { JV *o = jat(a, i); if (!o || o->t != 5) continue; Note *n = &NT[NNT++]; memset(n, 0, sizeof *n);
-		jstr(o, "t", n->t, sizeof n->t); jstr(o, "b", n->b, sizeof n->b); jstr(o, "k", n->k, sizeof n->k); jstr(o, "wl", n->wl, sizeof n->wl); jstr(o, "app", n->ap, sizeof n->ap); jstr(o, "ic", n->ic, sizeof n->ic); n->at = jnum(o, "at", 0);
+		jstr(o, "t", n->t, sizeof n->t); jstr(o, "b", n->b, sizeof n->b); jstr(o, "k", n->k, sizeof n->k); jstr(o, "wl", n->wl, sizeof n->wl); jstr(o, "bl", n->bl, sizeof n->bl); jstr(o, "app", n->ap, sizeof n->ap); jstr(o, "ic", n->ic, sizeof n->ic); n->at = jnum(o, "at", 0);
 		int gone = NT_CLRT && now - NT_CLRT < 15000000 && n->at <= NT_CLR; for (int j = 0; j < NNTX && !gone; j++) gone = NTX[j].at == n->at && !strcmp(NTX[j].t, n->t);
 		if (gone) NNT--; }
 	{ int k = 0; for (int i = 0; i < NNTP; i++) { int there = 0; for (int j = 0; j < NNT && !there; j++) there = NT[j].at == NTP[i].at && !strcmp(NT[j].t, NTP[i].t);
@@ -6887,7 +6887,7 @@ static void nt_note(JSCValue *v) { nt_notef(fget_js, v); }
 static void nt_notef(FGet g, void *v)
 {
 	if (NNT == 60) NNT--; memmove(&NT[1], &NT[0], NNT * sizeof NT[0]); NNT++; Note *n = &NT[0]; memset(n, 0, sizeof *n); char at[40] = "";
-	g(v, "t", n->t, sizeof n->t); g(v, "b", n->b, sizeof n->b); g(v, "k", n->k, sizeof n->k); g(v, "wl", n->wl, sizeof n->wl); g(v, "app", n->ap, sizeof n->ap); g(v, "ic", n->ic, sizeof n->ic); g(v, "at", at, sizeof at); n->at = g_ascii_strtod(at, NULL);
+	g(v, "t", n->t, sizeof n->t); g(v, "b", n->b, sizeof n->b); g(v, "k", n->k, sizeof n->k); g(v, "wl", n->wl, sizeof n->wl); g(v, "bl", n->bl, sizeof n->bl); g(v, "app", n->ap, sizeof n->ap); g(v, "ic", n->ic, sizeof n->ic); g(v, "at", at, sizeof at); n->at = g_ascii_strtod(at, NULL);
 	if (NNTP == 8) { memmove(&NTP[0], &NTP[1], 7 * sizeof NTP[0]); memmove(&NTPT[0], &NTPT[1], 7 * sizeof NTPT[0]); NNTP--; } NTP[NNTP] = *n; NTPT[NNTP++] = g_get_monotonic_time();
 	bar_redraw(); if (FLK == FL_NC && FLAREA) fl_resize();
 }
@@ -6895,6 +6895,7 @@ static void nt_notef(FGet g, void *v)
 static int nt_why(const Note *n)
 {
 	if (n->wl[0]) return 1;   /* (1.6.1: a notification with its own Blitzen button) */
+	if (n->bl[0]) return 0;   /* (1.6.4: one with its own button has no ⚡ Why?, shell25.js) */
 	if (!strcmp(n->k, "error") || !strcmp(n->k, "Error") || !strcmp(n->k, "Warning")) return 1;
 	char t[480]; snprintf(t, sizeof t, "%s %s", n->t, n->b);
 	return g_regex_match_simple("could ?n[o']t|cannot|can't|failed|failure|error|not found|refused|denied|crash|stopped|timed out|timeout|no answer|did not|went wrong|not respond|white screen|restarted", t, G_REGEX_CASELESS, 0);
@@ -6980,6 +6981,15 @@ static double nc_check(cairo_t *cr, const char *t, int on, const char *key, doub
 	if (on) { cairo_move_to(cr, lx + 7, cby + 6.5); cairo_line_to(cr, lx + 9.5, cby + 9); cairo_line_to(cr, lx + 14, cby + 4); cairo_set_source_rgb(cr, 1, 1, 1); cairo_set_line_width(cr, 1.8); cairo_stroke(cr); }
 	css_text(cr, t, UIFAM, 400, 13, lx + 24, y + (bh - l13) / 2, l13, fg, 0); fl_btn(key, lx, y + (bh - 19) / 2, lw, 19); return lx;
 }
+static int css_wrap(cairo_t *cr, const char *t, const char *fam, int wt, double px, double w, char (*out)[320], int max);
+/* (1.6.4 Part 19, item 6) an item's text as .nitem .nb wraps it (12 px, as wide as the item's text column): its lines, at most 8; one with
+   ⚡ Why? keeps its one line with the button after it, as before */
+static int nc_blines(cairo_t *cr, const Note *n, double W, char (*bl)[320])
+{
+	int err = !strcmp(n->k, "error"); double iw = W - (err ? 4 : 1) - 1 - 16 - 28;
+	if (nt_why(n) || !n->b[0]) { if (bl) snprintf(bl[0], 320, "%s", n->b); return 1; }
+	char tmp[8][320]; int k = css_wrap(cr, n->b, UIFAM, 400, 12, iw, bl ? bl : tmp, 8); return k > 0 ? k : 1;
+}
 static void nc_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int top)
 {
 	RGBA fg = cx(dark ? "#e2e8f0" : "#111827", 1), mut = cx(dark ? "#94a3b8" : "#6b7280", 1), bd = cx(dark ? "#334155" : "#d1d5db", 1);
@@ -6991,7 +7001,7 @@ static void nc_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int
 	double W = fmax(340, css_width(cr, "Notifications", UIFAM, 700, 13) + 4 * 6 + (24 + css_width(cr, " Mute", UIFAM, 400, 13))
 		+ (24 + css_width(cr, " Do not disturb", UIFAM, 400, 13)) + css_width(cr, "Clear all", UIFAM, 400, 13) + 22);
 	double ih[60], list = 0;
-	for (int i = 0; i < NNT; i++) { ih[i] = 2 + 16 + lb + 2 + (nt_why(&NT[i]) ? fmax(l12, 2 + fl_lh(cr, 400, 11)) : l12); list += ih[i] + 6; }
+	for (int i = 0; i < NNT; i++) { ih[i] = 2 + 16 + lb + 2 + (nt_why(&NT[i]) ? fmax(l12, 2 + fl_lh(cr, 400, 11)) : nc_blines(cr, &NT[i], W, NULL) * l12) + (NT[i].bl[0] ? 6 + l13 + 8 : 0); list += ih[i] + 6; }   /* (1.6.4: the text on as many lines as it wraps to; its own button's row, .nbr: 6 px above, a 13 px button) */
 	if (!NNT) list = 28 + l13;
 	double ch = bh + 8 + list; FLW = W + 22; FLH = fmin(ch + 22, vh * .7); FLX = vw - 8 - FLW; FLY = top ? 52 + TOPRES / Z : vh - 52 - FLH;
 	if (tb_side()) fl_place_over(NCBB, top);   /* (1.6.2, tbside62.js) */
@@ -7023,10 +7033,15 @@ static void nc_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int
 		(void)base; css_text(cr, tm, UIFAM, 400, sm, tx, iy + (lb - (as + ds)) / 2, as + ds, fg, 0);
 		css_text(cr, "✕", UIFAM, 400, 13, xx + 4, iy, lb, cx(dark ? "#e2e8f0" : "#000000", 1), 0); { char k[16]; snprintf(k, sizeof k, "nx:%d", i); fl_btn(k, xx, iy, xw, lb); }
 		double by = iy + lb + 2; int why = nt_why(n); double bl = why ? fmax(l12, 2 + fl_lh(cr, 400, 11)) : l12;
-		double tw = css_text(cr, n->b, UIFAM, 400, 12, ix, by + floor((bl - l12) / 2), l12, mut, why ? iw - (n->wl[0] ? 100 : 70) : iw);
+		double tw = 0; int nbl = 1;
+		if (why) tw = css_text(cr, n->b, UIFAM, 400, 12, ix, by + floor((bl - l12) / 2), l12, mut, iw - (n->wl[0] ? 100 : 70));
+		else { char bls[8][320]; nbl = nc_blines(cr, n, W, bls); for (int k = 0; k < nbl; k++) css_text(cr, bls[k], UIFAM, 400, 12, ix, by + k * l12, l12, mut, iw); bl = nbl * l12; }
 		char wlb[48]; snprintf(wlb, sizeof wlb, "⚡\uFE0E %s", n->wl[0] ? n->wl : "Why?");
 		if (why) { double ww = css_width(cr, wlb, UIFAM, 400, 11) + 14, wx = ix + tw + 6; Box w; memset(&w, 0, sizeof w); w.bg = cx(dark ? "#1e293b" : "#ffffff", 1); w.bw = 1; w.bc = bd; w.rad = 4;
 			box_paint(cr, wx, by, ww, bl, &w); css_text(cr, wlb, UIFAM, 400, 11, wx + 7, by + 1, bl - 2, cx(dark ? "#e2e8f0" : "#000000", 1), 0); char k[16]; snprintf(k, sizeof k, "why:%d", i); fl_btn(k, wx, by, ww, bl); }
+		/* (1.6.4 Part 19, item 6: its own button below the text, .nitem .nbr: a button as Clear all, done by the page's #app=do-nc&op=btn) */
+		if (n->bl[0]) { char k[16]; snprintf(k, sizeof k, "nb:%d", i); double bw = css_width(cr, n->bl, UIFAM, 400, 13) + 22, bby = by + bl + 6;
+			fl_button(cr, n->bl, ix, bby, bw, l13 + 8, FLHOV >= 0 && !strcmp(FLBK[FLHOV], k), dark); fl_btn(k, ix, bby, bw, l13 + 8); }
 		y += h + 6; }
 	cairo_restore(cr);
 }
@@ -8034,6 +8049,7 @@ static void fl_act(const char *k, int dbl)
 		for (int j = 0; j < NNTP; j++) if (NTP[j].at == NT[i].at && !strcmp(NTP[j].t, NT[i].t)) { memmove(&NTP[j], &NTP[j + 1], (NNTP - j - 1) * sizeof NTP[0]); memmove(&NTPT[j], &NTPT[j + 1], (NNTP - j - 1) * sizeof NTPT[0]); NNTP--; break; }
 		memmove(&NT[i], &NT[i + 1], (NNT - i - 1) * sizeof NT[0]); NNT--; app_open_ex("do-nc", NULL, ex, 1); bar_redraw(); }
 	else if (!strncmp(k, "why:", 4)) { int i = atoi(k + 4); char ex[40]; snprintf(ex, sizeof ex, "&op=why&i=%d", i); fl_close(); app_open_ex("do-nc", NULL, ex, 0); return; }
+	else if (!strncmp(k, "nb:", 3)) { int i = atoi(k + 3); if (i < 0 || i >= NNT) return; char ex[40]; snprintf(ex, sizeof ex, "&op=btn&i=%d", i); fl_close(); app_open_ex("do-nc", NULL, ex, 0); return; }   /* (1.6.4: its own button, done by the page) */
 	if (FLAREA) gtk_widget_queue_draw(FLAREA); state_write();
 }
 static void fl_resize(void);
@@ -8090,7 +8106,7 @@ static gboolean fl_release(GtkWidget *w, GdkEventButton *e, gpointer d)
 		/* (2026-11-16) the pop-ups' buttons sound, as Standard's: ◀ ▶, Open Calendar, the tiles, Lock, Settings, Power, Clear all, a ✕, Why,
 		   Network Settings; not a day, Mute's or Do not disturb's box, or the Desktop sounds link */
 		if (!strcmp(k, "prev") || !strcmp(k, "next") || !strcmp(k, "open") || !strncmp(k, "qs:", 3) || !strcmp(k, "lock") || !strcmp(k, "settings") || !strcmp(k, "power")
-			|| !strcmp(k, "clear") || !strncmp(k, "nx:", 3) || !strncmp(k, "why:", 4) || !strcmp(k, "npo") || !strcmp(k, "npsg")
+			|| !strcmp(k, "clear") || !strncmp(k, "nx:", 3) || !strncmp(k, "why:", 4) || !strncmp(k, "nb:", 3) || !strcmp(k, "npo") || !strcmp(k, "npsg")
 			|| (!strncmp(k, "wf-", 3) && strcmp(k, "wf-pw") && strcmp(k, "wf-hn") && strcmp(k, "wf-cc") && strcmp(k, "wf-show") && strncmp(k, "wf-met:", 7) && strncmp(k, "wf-rad", 6) && strcmp(k, "wf-adv"))) snd_click();
 		fl_act(k, 0); if (FLK) fl_resize(); }
 	return TRUE;
@@ -8222,10 +8238,10 @@ static void comp_release(GPtrArray *held) { for (guint k = 0; k < held->len; k++
    App windows' pages send theirs here (oneapp59.js, op "toast") rather than drawing them in their own window. A click
    does what the page's does: the notification's own action in its page, else the notifications' centre; ⚡ Why? asks
    Blitzen (as the centre's ⚡ Why?). Drawn in a window of its own over a copy of what is behind, as the pop-ups. */
-typedef struct { char t[200], b[600], k[12], nid[40], sid[80], wl[24], ap[80], ic[24]; int why, act, win; gint64 born, ms; double h; } Toast;   /* (sid: Oracle's page in Chromium that sent it, 12.3c) */
+typedef struct { char t[200], b[600], k[12], nid[40], sid[80], wl[24], ap[80], ic[24], bl[48]; int why, act, win; gint64 born, ms; double h; } Toast;   /* (bl, 1.6.4: its own button's words) */   /* (sid: Oracle's page in Chromium that sent it, 12.3c) */
 static Toast TST[8]; static int NTST; static GtkWidget *TWIN, *TAREA; static GdkPixbuf *TBG; static int TWX, TWY, TWW, TWH; static guint TTICK;
 static GPtrArray *THELD; static guint TLIVE;   /* (the windows behind redirected for their pictures; the timer drawing them again) */
-static double TSX[8], TSY[8], TWHY[8][4];   /* (each one's place as drawn, the page's units on the screen; its ⚡ Why?) */
+static double TSX[8], TSY[8], TWHY[8][4], TBTN[8][4];   /* (TBTN, 1.6.4: its own button, as drawn) */   /* (each one's place as drawn, the page's units on the screen; its ⚡ Why?) */
 /* (a CSS cubic-bezier timing function at T) */
 static double bezier(double x1, double y1, double x2, double y2, double t)
 {
@@ -8242,7 +8258,8 @@ static double toast_lay(cairo_t *cr, const Toast *t, char (*tl)[320], int *ntl, 
 	   the taller of the icon and the text) */
 	double th;
 	*ntl = css_wrap(cr, t->t, UIFAM, 700, 13, 292, tl, 4); *nbl = t->b[0] ? css_wrap(cr, t->b, UIFAM, 400, 13, 292, bl, 8) : 0;
-	th = *ntl * l13 + 2 + *nbl * l13 /* the body (an empty one still has its 2px margin) */ + (t->why ? fmax(l13, l11 + 3) : 0);
+	th = *ntl * l13 + 2 + *nbl * l13 /* the body (an empty one still has its 2px margin) */ + (t->why ? fmax(l13, l11 + 3) : 0)
+		+ (t->bl[0] ? 6 + l13 + 8 : 0);   /* (1.6.4 Part 19, item 6: its own button, .ntx .nbr: 6 px above, a 13 px button below the text) */
 	return 1 + 10 + fmax(20, th) + 10 + 1;
 }
 /* its state now: how far in (0 to 1), how far out (0 to 1); 0 when gone */
@@ -8275,6 +8292,8 @@ static void toast_paint(cairo_t *cr)
 			if (dark) { k.bg = cx("#1e293b", 1); k.bc = cx("#334155", 1); } else { k.bg = cx("#ffffff", 1); k.bc = cx("#d1d5db", 1); }
 			box_paint(cr, wx, wy, ww, l11 + 2, &k); css_text(cr, wlb, UIFAM, 400, 11, wx + 7, wy + 1, l11, cx(dark ? "#e2e8f0" : "#000000", 1), 0);
 			TWHY[i][0] = wx; TWHY[i][1] = wy; TWHY[i][2] = ww; TWHY[i][3] = l11 + 2; }
+		if (t->bl[0]) { double bw = css_width(cr, t->bl, UIFAM, 400, 13) + 22, by = ty + 6; fl_button(cr, t->bl, tx, by, bw, l13 + 8, 0, dark);
+			TBTN[i][0] = tx; TBTN[i][1] = by; TBTN[i][2] = bw; TBTN[i][3] = l13 + 8; }
 		cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, a); }
 }
 static gboolean toast_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
@@ -9641,7 +9660,9 @@ static void clip_init(void) { g_signal_connect(gtk_clipboard_get(GDK_SELECTION_C
 static int toast_hit(double rx, double ry, int *why)
 {
 	double x = rx / Z, y = ry / Z; *why = 0;
-	for (int i = 0; i < NTST; i++) if (x >= TSX[i] && x < TSX[i] + 349 && y >= TSY[i] && y < TSY[i] + TST[i].h) { if (TST[i].why && x >= TWHY[i][0] && x < TWHY[i][0] + TWHY[i][2] && y >= TWHY[i][1] && y < TWHY[i][1] + TWHY[i][3]) *why = 1; return i; }
+	for (int i = 0; i < NTST; i++) if (x >= TSX[i] && x < TSX[i] + 349 && y >= TSY[i] && y < TSY[i] + TST[i].h) { if (TST[i].why && x >= TWHY[i][0] && x < TWHY[i][0] + TWHY[i][2] && y >= TWHY[i][1] && y < TWHY[i][1] + TWHY[i][3]) *why = 1;
+		if (TST[i].bl[0] && x >= TBTN[i][0] && x < TBTN[i][0] + TBTN[i][2] && y >= TBTN[i][1] && y < TBTN[i][1] + TBTN[i][3]) *why = 2;   /* (1.6.4: its own button) */
+		return i; }
 	return -1;
 }
 static gboolean toast_press(GtkWidget *w, GdkEventButton *e, gpointer d)
@@ -9649,6 +9670,12 @@ static gboolean toast_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 	(void)w; (void)d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return TRUE; int why, i = toast_hit(e->x_root, e->y_root, &why); if (i < 0) return TRUE;
 	Toast t = TST[i]; memmove(&TST[i], &TST[i + 1], (NTST - i - 1) * sizeof TST[0]); NTST--; toast_place();   /* (d.remove()) */
 	/* (⚡ Why?: Blitzen asked about it, as the centre's own (#app=do-nc&op=why&i=N); not kept yet: the centre) */
+	/* (1.6.4 Part 19, item 6: its own button: its action in the page that sent it, __oaToastBtn, not the pop-up's own click; that page gone: the
+	   centre's same button, #app=do-nc&op=btn&i=N) */
+	if (why == 2) { for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; if (a->id == t.win && a->view && !a->closing) { char js[120]; snprintf(js, sizeof js, "window.__oaToastBtn&&__oaToastBtn('%s')", t.nid);
+				webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), js, -1, NULL, NULL, NULL, NULL, NULL); return TRUE; } }
+		int k = -1; for (int j = 0; j < NNT && k < 0; j++) if (!strcmp(NT[j].t, t.t) && NT[j].bl[0]) k = j; if (k >= 0) { char ex[40]; snprintf(ex, sizeof ex, "&op=btn&i=%d", k); app_open_ex("do-nc", NULL, ex, 0); }
+		return TRUE; }
 	if (why) { int k = -1; for (int j = 0; j < NNT && k < 0; j++) if (!strcmp(NT[j].t, t.t)) k = j; if (k >= 0) { char ex[40]; snprintf(ex, sizeof ex, "&op=why&i=%d", k); app_open_ex("do-nc", NULL, ex, 0); return TRUE; } }
 	if (t.act && t.sid[0]) { oracle_act(t.sid, t.nid); return TRUE; }   /* (Oracle's page in Chromium: its own action, through rudolf-launch) */
 	if (t.act) { for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; if (a->id == t.win && a->view) { char js[120]; snprintf(js, sizeof js, "window.__oaToastAct&&__oaToastAct('%s')", t.nid);
@@ -9762,7 +9789,7 @@ static void toast_addf(AppWin *from, const char *sid, FGet g, void *v)
 	if (!USER_ID[0]) return; if (NTST == 8) { memmove(&TST[0], &TST[1], 7 * sizeof TST[0]); NTST--; }
 	Toast *t = &TST[NTST++]; memset(t, 0, sizeof *t); char x[32] = "";
 	g(v, "t", t->t, sizeof t->t); g(v, "b", t->b, sizeof t->b); g(v, "k", t->k, sizeof t->k); g(v, "id", t->nid, sizeof t->nid);
-	g(v, "ms", x, sizeof x); t->ms = atoi(x) > 0 ? atoi(x) : 5000; g(v, "why", x, sizeof x); t->why = !strcmp(x, "true") || !strcmp(x, "1"); g(v, "act", x, sizeof x); t->act = !strcmp(x, "true") || !strcmp(x, "1"); g(v, "wl", t->wl, sizeof t->wl); g(v, "app", t->ap, sizeof t->ap); g(v, "ic", t->ic, sizeof t->ic);
+	g(v, "ms", x, sizeof x); t->ms = atoi(x) > 0 ? atoi(x) : 5000; g(v, "why", x, sizeof x); t->why = !strcmp(x, "true") || !strcmp(x, "1"); g(v, "act", x, sizeof x); t->act = !strcmp(x, "true") || !strcmp(x, "1"); g(v, "wl", t->wl, sizeof t->wl); g(v, "bl", t->bl, sizeof t->bl); g(v, "app", t->ap, sizeof t->ap); g(v, "ic", t->ic, sizeof t->ic);
 	if (sid) snprintf(t->sid, sizeof t->sid, "%s", sid);
 	if (!t->k[0]) snprintf(t->k, sizeof t->k, "info"); t->win = from ? from->id : 0; t->born = g_get_monotonic_time();
 	if (STATEF) { TLOG_N++; snprintf(TLOG[TLOG_N % 32], sizeof TLOG[0], "%s|%s", from ? from->k : "-", t->t); }   /* (the tests count them, item 12: only with RUDOLF_NATIVE_STATE) */
