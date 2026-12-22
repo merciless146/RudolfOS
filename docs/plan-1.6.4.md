@@ -3284,6 +3284,21 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    (YouTube's "Stats for nerds" codec vp09) shows kIsPlatformVideoDecoder true and VaapiVideoDecoder (or VDVideoDecoder); no
    "Installed VAAPI version is too old" in the session log; the processor's temperature during 10 minutes of a 1080p VP9 video,
    against the 87-90 °C before; Oracle on Native the same; Native's own WebKit (a local MP4) with the self-test's gpu line.
+13. **Line icons, a kind of their own (track IL; the owner, 2026-12-21 23:15 CST: "Line/wireframe icons need to be set as a
+   separate category next to Rudolf and Emoji icons, not as a sub-option of Rudolf icons. They're stylistically different.")**
+   #1385 had added Line (wireframe) as the ninth of Rudolf icons' styles (S.icstyle 'line'). Now **Personalize › Text and icons ›
+   Icons: Rudolf icons, Line icons, Emoji** (S.icons 'rudolf' | 'line' | 'emoji'; a11y25.js `IC_KINDS`); Icon style lists Rudolf
+   icons' eight styles and shows, with its preview, only with Rudolf icons. Everything that draws icons reads the kind through
+   `icStyleNow()` (icSvg, the bare desktop's shadow; the desktop, Start menu, taskbar, File Explorer and the native apps' pictures
+   all come from icSvg), so Line icons draw exactly what the style drew. **The move:** at sign-in (core25.js), an account with
+   S.icstyle 'line' gets S.icons 'line' (Emoji stays Emoji) and its style back to 'rudolf', kept at once (`icKindMig`, once).
+   Native's Personalize (settings_disp.c) shows the same three kinds and builds the page again without Icon style when they are
+   not Rudolf icons; its title bars' preview draws Line icons' ⚙️ and 📝 from icline64.js's paths (mksettings.py `ICL`), as the
+   page's does. Search finds "line icons" (setsearch59.js `SS_TKEYS` for the Icons heading, in both). **Status (2026-12-22):
+   built** (branch `icons164-kinds`; ickinds164_t.js 13/13, icline164_t.js 11/11 in Chromium; settings_t.js ickinds 7/7 (the rows, the pictures, choosing on Native) and the
+   title bars' preview with Line icons against Chromium; same_t.js icons-line moved to `icons: 'line'`, its limit unchanged, its
+   red Part 27's text smoothing). Waiting: the owner's merge and checklist (Personalize › Icons on Chromium, Lite and Native;
+   an account that had Line before still has it after the update).
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop

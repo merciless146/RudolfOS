@@ -788,7 +788,7 @@ static void words(const char *s, GPtrArray *o)
 static GPtrArray *wlist(const char *s) { GPtrArray *o = g_ptr_array_new_with_free_func(g_free); words(s ? s : "", o); return o; }
 static int any_starts(GPtrArray *a, const char *w) { for (guint i = 0; i < a->len; i++) if (g_str_has_prefix(g_ptr_array_index(a, i), w)) return 1; return 0; }
 static void se_free(gpointer p) { SE *e = p; g_free(e->t); g_free(e->s); g_free(e->p); g_free(e); }
-static const char *tkeys(const SE *e) { for (guint i = 0; !e->h && i < G_N_ELEMENTS(TKEYS); i++) if (!strcmp(e->t, TKEYS[i][0])) return TKEYS[i][1]; return ""; }   /* (1.6.4: SS_TKEYS) */
+static const char *tkeys(const SE *e) { for (guint i = 0; i < G_N_ELEMENTS(TKEYS); i++) if (!strcmp(e->t, TKEYS[i][0])) return TKEYS[i][1]; return ""; }   /* (1.6.4: SS_TKEYS, a heading's too) */
 /* every page, section and setting that can be found, with its place (ssAll): this window's own; Settings also finds what is in Personalize
    (1.6.4 Part 22: its app, which ss_open opens there), as the page's ssAll(SEC, 'Settings') */
 static void ss_add(GPtrArray *L, int from, int n, const char *app, int other)

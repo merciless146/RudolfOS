@@ -272,6 +272,16 @@ static void icol(int k, unsigned *a, unsigned *b, unsigned *g, unsigned *det)
 	double oh, s, l; hsl(*a, &oh, &s, &l); int dk = ICDH >= 1000; double h = fmod(ICDH, 1000) + 180 + (oh / 360 - .5) * 48;
 	if (dk) { *a = hslu(h, 72, 72); *b = hslu(h, 66, 58); *g = hslu(h, 60, 13); *det = 0xffffff; } else { *a = hslu(h, 70, 46); *b = hslu(h, 74, 31); }
 }
+/* (1.6.4) the kind of icons, a11y25.js's icStyleNow: 0 Rudolf icons, 1 Line icons (an account's Line (wireframe) style from before
+   too, until the page has moved it), 2 Emoji */
+static int ic_kind(void)
+{
+	char *k = gs("icons"), *st = gs("icstyle"); int r = !strcmp(k, "emoji") ? 2 : !strcmp(k, "line") || !strcmp(st, "line") ? 1 : 0; g_free(k); g_free(st); return r;
+}
+#define IC_LINE_ST 8   /* (icon()'s style for Line icons: icSvg's 'line', the Tabler outline set's paths, ICL) */
+static int ic_style_now(void) { return ic_kind() == 1 ? IC_LINE_ST : dsi("dis", "icstyle"); }
+/* (Rudolf icons chosen, the page's kind(): S.icons neither line nor emoji; Icon style and its preview are theirs) */
+static int ic_rudolf(void) { char *k = gs("icons"); int r = strcmp(k, "line") && strcmp(k, "emoji"); g_free(k); return r; }
 /* icon k (ICG's) at (x, y), sz px, in style st (IC_STYLES' place) */
 static void icon(cairo_t *cr, int k, double x, double y, double sz, int st)
 {
@@ -287,6 +297,10 @@ static void icon(cairo_t *cr, int k, double x, double y, double sz, int st)
 		for (int i = 0; i < 2; i++) { svgp(cr, i ? "M4.5 43.5 H43.5 V4.5" : "M4.5 43.5 V4.5 H43.5"); cu(cr, i ? 0 : 0xffffff, i ? .45 : .8); cairo_stroke(cr); } break;
 	case 7: cairo_translate(cr, 24, 24); cairo_rotate(cr, -5 * M_PI / 180); cairo_translate(cr, -24, -24); s_rrect(cr, 4, 6, 40, 40, 10); cu(cr, 0, .22); cairo_fill(cr);
 		s_rrect(cr, 2, 3, 42, 42, 10); cu(cr, 0xffffff, 1); cairo_fill(cr); s_rrect(cr, 5, 6, 36, 36, 8); fillg(cr, a, b, 6, 42); sc(cr, .78, 23, 24); break;
+	case IC_LINE_ST:   /* (icSvg's: no tile; the lines white, or the wallpaper-matched colour; 1.75 wide on the 24 px grid, round) */
+		cairo_translate(cr, 24, 24); cairo_scale(cr, 1.6667, 1.6667); cairo_translate(cr, -12, -12); cairo_new_path(cr); svgp(cr, ICL[k]);
+		cu(cr, ICDH < 0 ? 0xffffff : a, 1); cairo_set_line_width(cr, 1.75); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND); cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND); cairo_stroke(cr);
+		cairo_restore(cr); return;
 	default: s_rrect(cr, 2, 2, 44, 44, 11); fillg(cr, a, b, 2, 46);
 	}
 	glyph(cr, k, g, det); cairo_restore(cr);
@@ -685,7 +699,7 @@ static void icdyn_now(void)
 static void bar_path(cairo_t *cr, double y, double r) { cairo_new_path(cr); cairo_move_to(cr, 1, y + 35); cairo_arc(cr, 1 + r, y + 1 + r, r, M_PI, 1.5 * M_PI); cairo_arc(cr, 319 - r, y + 1 + r, r, 1.5 * M_PI, 2 * M_PI); cairo_line_to(cr, 319, y + 35); cairo_close_path(cr); }
 static gboolean twprev_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
-	(void)w; (void)d; double z = s_z(), h, sa, l; int dk = RUI.dark, st = dsi("dtws", "twstyle"), m = dsi("dtwm", "twacm"), on = st || m, ics = dsi("dis", "icstyle"), emo = !strcmp(g("icons"), "\"emoji\"");
+	(void)w; (void)d; double z = s_z(), h, sa, l; int dk = RUI.dark, st = dsi("dtws", "twstyle"), m = dsi("dtwm", "twacm"), on = st || m, ics = ic_style_now(), emo = ic_kind() == 2;
 	char *acs = gs("accent"); unsigned ac = hu(acs), base = acv(ac, m), wbg = dk ? 0x0f172a : 0xffffff, pfg; g_free(acs); hsl(base, &h, &sa, &l); if (st == 2) { base = hslu(0, 0, l); hsl(base, &h, &sa, &l); }
 	{ double v[4]; s_col(cr, "fg", 1); cairo_pattern_get_rgba(cairo_get_source(cr), v, v + 1, v + 2, v + 3); pfg = (unsigned)lround(v[0] * 255) << 16 | (unsigned)lround(v[1] * 255) << 8 | (unsigned)lround(v[2] * 255); }
 	unsigned fg = ink(base), bt = hslu(h, sa, l + (l > 50 ? -10 : 10)), hi = hslu(h, sa, l + fmin(30, 96 - l)), lo = hslu(h, sa, l - fmin(30, l - 6)); double R = on && st == 4 ? 0 : 8; icdyn_now();
@@ -766,7 +780,7 @@ static char *tr_cur(const char *k) { char *v = gs(k); return strcmp(v, "lp") && 
 static void on_acck(int on, void *d) { const char *k = d; set(k, g_strdup(on ? "true" : "false")); int i = !strcmp(k, "tbac") ? 0 : !strcmp(k, "icac") ? 1 : 2; if (ACSEL[i]) gtk_widget_set_sensitive(ACSEL[i], on); if (i == 2) lp_sync(); }
 /* (.icprev: the desktop's background, 8 px around the eight 32 px icons, 6 px apart) */
 static gboolean icprev_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; double z = s_z(), W = gtk_widget_get_allocated_width(w) / z;
-	cairo_save(cr); cairo_scale(cr, z, z); s_rrect(cr, 0, 0, W, 48, 8); cairo_clip(cr); desk_bg(cr, W, 48, 0); icdyn_now(); int st = dsi("dis", "icstyle");
+	cairo_save(cr); cairo_scale(cr, z, z); s_rrect(cr, 0, 0, W, 48, 8); cairo_clip(cr); desk_bg(cr, W, 48, 0); icdyn_now(); int st = ic_style_now();
 	for (int i = 0; i < 8; i++) icon(cr, i, 8 + i * 38, 8, 32, st); cairo_restore(cr); return TRUE; }
 static double icprev_lay(void *d, double x, double y, double w) { p_place(d, x, y, w, 48); return 48; }
 /* (1.6.3 Part 18, item 3) the panel's preview of the suites: the page's trpvDraw (desktop/litepoint60.js), a small window
@@ -886,12 +900,16 @@ static void sec_colours(void)
 	{ Cell *c = p_r2("Windows and menus"); dck(c, "darkui", "Use a dark theme when dark mode is on"); }
 	(void)icprev_lay; lp_sync();
 }
+/* (1.6.4, the owner 2026-12-21: Rudolf icons, Line icons and Emoji side by side, a11y25.js's IC_KINDS; Icon style and its preview
+   shown only with Rudolf icons: the page built again when the kind changes, the working copy kept) */
+static gboolean ic_again(gpointer d) { (void)d; char k[16]; snprintf(k, sizeof k, "%s", set_page()); KEEP = 1; set_show_keep(k); return G_SOURCE_REMOVE; }
+static void on_dic(const char *v, void *d) { (void)d; int was = ic_rudolf(); sets("icons", v); if (ic_rudolf() != was) g_idle_add(ic_again, NULL); }
 /* (1.6.4 Part 22: Personalize › Text and icons' Icons, settings25.js's: the icons, their style and its preview, their colours) */
 static void sec_icons(void)
 {
 	p_h4("Icons");
-	{ Cell *c = p_r2("Icons"); c_add(c, dsel("dic", "icons"), 0, 0, 1); p_r2_more(c); }
-	{ Cell *c = p_r2("Icon style"); c_add(c, dsel("dis", "icstyle"), 0, 0, 0); c_line(c, 6); GtkWidget *a = PV[1] = gtk_drawing_area_new(); g_signal_connect(a, "destroy", G_CALLBACK(gtk_widget_destroyed), &PV[1]); gtk_widget_set_size_request(a, -1, (int)lround(48 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(icprev_draw), NULL); c_add(c, a, 0, 0, 1); p_label_named("icprev", a); p_r2_more(c); }
+	{ Cell *c = p_r2("Icons"); char *cur = gs("icons"); c_add(c, dsel_cb("dic", *cur ? cur : "rudolf", on_dic), 0, 0, 1); g_free(cur); p_r2_more(c); }
+	if (ic_rudolf()) { Cell *c = p_r2("Icon style"); c_add(c, dsel("dis", "icstyle"), 0, 0, 0); c_line(c, 6); GtkWidget *a = PV[1] = gtk_drawing_area_new(); g_signal_connect(a, "destroy", G_CALLBACK(gtk_widget_destroyed), &PV[1]); gtk_widget_set_size_request(a, -1, (int)lround(48 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(icprev_draw), NULL); c_add(c, a, 0, 0, 1); p_label_named("icprev", a); p_r2_more(c); }   /* (1.6.4: Rudolf icons' own, as the page's kind()) */
 	{ Cell *c = p_r2("Icon colours"); dck(c, "icdyn", "Match icons to the wallpaper"); c_msg(c, "Icons take the colour opposite the wallpaper’s main colour on the colour wheel, light on dark wallpapers and dark on light ones, and follow the dynamic wallpaper from day to night.", 2); }
 }
 
