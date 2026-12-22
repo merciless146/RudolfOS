@@ -1,5 +1,5 @@
 /*
- * devices - the root helper for Bluetooth, Thunderbolt and (1.6.4) USB devices held while locked (Rudolf OS 1.6.1, docs/plan-1.6.1.md Part 11):
+ * devices - the root helper for Bluetooth, Thunderbolt, (1.6.4) USB devices held while locked and game controllers' lights (Rudolf OS 1.6.1, docs/plan-1.6.1.md Part 11):
  * /usr/lib/rudolf/root/devices, run by rudolf-rootd for rudolfd (or by rudolfd itself while it is root and was not
  * started by rudolf-rootd).
  *
@@ -16,6 +16,11 @@
  *   devices usb asker on|off              the desktop can (or no longer can) ask about a new keyboard
  *   devices usb allow|deny DEV            the answer about a new keyboard (DEV: the kernel's name, 1-2 or 3-1.4)
  *   devices usb forget ID                 a kept keyboard (VID:PID:SERIAL) no longer let in by itself
+ *   devices pads json                     /usr/lib/rudolf/pads json (1.6.4 Part 28, item 1d: the game controllers connected,
+ *                                         their player numbers, batteries and whether they have player lights)
+ *   devices pads led EVENT N              /usr/lib/rudolf/pads led: controller EVENT (eventN, the input device's node) is
+ *                                         player N (0 to 8, 0: lights off); pads writes only that controller's own player
+ *                                         lights, and nothing for a device that is not a controller
  *   devices scanusb allow|done UID        /usr/lib/rudolf/scanusb allow|done UID (1.6.2 Part 34: the USB scanners SANE's
  *                                         drivers know given to that user while it scans, then given back; 1000-59999)
  *
@@ -74,11 +79,17 @@ static int usbid_ok(const char *a)
 	for (const char *c = a; *c; c++) if (!isalnum((unsigned char)*c) && !strchr(":._-", *c)) return 0;
 	return 1;
 }
+/* (1.6.4 Part 28, item 1d) an input device's event node's name: event and 1 to 4 digits */
+static int padev_ok(const char *a)
+{
+	if (!a || strncmp(a, "event", 5)) return 0;
+	size_t n = strlen(a + 5); return n >= 1 && n <= 4 && strspn(a + 5, "0123456789") == n;
+}
 static int one_of(const char *s, const char *const set[]) { for (int i = 0; set[i]; i++) if (!strcmp(s, set[i])) return 1; return 0; }
 
 int main(int argc, char **argv)
 {
-	if (argc < 3) { fprintf(stderr, "usage: devices bt|tb|usb|scanusb ACTION ...\n"); return 2; }
+	if (argc < 3) { fprintf(stderr, "usage: devices bt|tb|usb|pads|scanusb ACTION ...\n"); return 2; }
 	const char *area = argv[1], *w = argv[2]; int n = argc - 3; char **a = argv + 3;
 	if (!strcmp(area, "bt")) {
 		static const char *const plain[] = { "status", "on", "off", "visible", NULL }, *const dev[] = { "pair", "connect", "disconnect", "remove", NULL };
@@ -111,6 +122,14 @@ int main(int argc, char **argv)
 		if (!strcmp(w, "allow") || !strcmp(w, "deny")) { if (n != 1 || !usbdev_ok(a[0])) return refuse("a USB device that is not one", n ? a[0] : ""); char *s[] = { (char *)w, a[0], NULL }; return exec_lib("usbhold", s); }
 		if (!strcmp(w, "forget")) { if (n != 1 || !usbid_ok(a[0])) return refuse("a kept keyboard that is not one", n ? a[0] : ""); char *s[] = { "forget", a[0], NULL }; return exec_lib("usbhold", s); }
 		return refuse("an unknown USB action", w);
+	}
+	if (!strcmp(area, "pads")) {   /* (1.6.4 Part 28, item 1d) */
+		if (!strcmp(w, "json")) { if (n) return refuse("arguments for a controllers request", a[0]); char *s[] = { "json", NULL }; return exec_lib("pads", s); }
+		if (!strcmp(w, "led")) {
+			if (n != 2 || !padev_ok(a[0]) || strlen(a[1]) != 1 || a[1][0] < '0' || a[1][0] > '8') return refuse("a controller's lights that are not one's", n ? a[0] : "");
+			char *s[] = { "led", a[0], a[1], NULL }; return exec_lib("pads", s);
+		}
+		return refuse("an unknown controllers action", w);
 	}
 	if (!strcmp(area, "scanusb")) {
 		if ((!strcmp(w, "allow") || !strcmp(w, "done")) && n == 1 && *a[0] && strlen(a[0]) <= 5 && strspn(a[0], "0123456789") == strlen(a[0]) && atoi(a[0]) >= 1000 && atoi(a[0]) <= 59999) { char *s[] = { (char *)w, a[0], NULL }; return exec_lib("scanusb", s); }

@@ -3840,6 +3840,27 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      in the order connected, a gap kept when one goes (the player LEDs set to the number where the driver offers them:
      hid-playstation's and hid-nintendo's `player-N` LEDs, xpad's ring; through `pads/led`, which writes only a controller's
      own LED files).
+     **Status (2026-12-22): built** (branch `pad164-connect`, track C2). `/usr/lib/rudolf/pads`: udev runs it (udev-run, in the
+     background) for a controller's event node coming (joyperm's `RUDOLF_PAD`) and for any event node going; under mdev, joyperm
+     runs it. It keeps a record per controller (`/run/rudolf/pads/eventN`), gives the lowest free player number (a missed
+     removal's number is freed when its device is gone), sets the player lights as the drivers themselves show a number
+     (hid-playstation's five: player 1 the middle one, 2 the two beside it, 3 the middle and outer ones, 4 all but the middle;
+     hid-nintendo's four: the first N; xpad's ring: N+1, that quarter flashing then lit), reads the battery of the power supply
+     whose parent is the controller's own device (scope Device; waiting one second for a Bluetooth pad's), and writes the
+     events `pad {"a":"add"|"remove","id":"eventN","player",…}`. Lights written: only `…:player-1` to `…:player-5` whose parent
+     is the controller's own device, and `xpadN` only when it is the one xpad light on the controller's USB device (a wireless
+     receiver's four rings cannot be told apart: none is set, "lights":false). The devices helper's `pads json` and
+     `pads led eventN N` (event and 1-4 digits; 0-8), rudolfd's `GET pads/list` and `POST pads/led?dev=eventN&player=N` (no page
+     calls `pads/led` yet: item 4a's Controls window will, so the window filter lists only `pads/list` for now). The page
+     (`pad164.js`): "Controller connected" (name · kind · Player N · battery N %, charging) and "Controller disconnected"
+     ("Player N's controller (name)"), not for the first events answer (start-up's own, as `devices26.js` does with drives);
+     `padList` gives a pad the number its lights show (the system pad with the same maker's number, the same name first, or
+     the same name); devplug's own USB "Game controller connected" (or "Input device") waits 2.5 s and gives way to it.
+     **Not built here:** "Player 1's controller" with a game open is item 4f's (the pause message); Bluetooth pairing as a "Game
+     controller" is Settings › Bluetooth's own (`bt51.js` already shows a paired pad with 🎮): its pairing-mode label is item 2's.
+     Tests: `iso/qt/host/padsplug164_t.sh` (54 cases: stand-in /sys, the devices helper, rudolfd's api()), `pad164_t.js` part E;
+     in `pads-check.yml`. **Security-sensitive** (a root helper's new writes, rudolfd's requests): a fresh Claude session reviews
+     the PR before the merge.
    - **Tests:** a host test (`iso/qt/host/pads164_t.sh`, uinput and uhid, root on the runner): the udev rule gives a pad's nodes
      before the event reaches a listener; a keyboard's and a mouse's hidraw stay root's, a pad's and a FIDO key's are group
      1000's; `pads/list` and `pads/led` refuse anything not a controller (a keyboard's LED, a path outside `/sys/class/leds`).
