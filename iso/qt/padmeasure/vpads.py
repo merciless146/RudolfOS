@@ -23,17 +23,18 @@ def openup():   # the runner's user reads them (these test nodes only)
         if open(d).read().strip().endswith('(test)'):
             n = '/dev/input/' + d.split('/')[4]; os.chmod(n, 0o666)
             for js in glob.glob(os.path.dirname(d) + '/js*'): os.chmod('/dev/input/' + os.path.basename(js), 0o666)
-pads = [mk(k) for k in KINDS]; time.sleep(0.5); openup()
+SEL = [int(x) for x in os.environ.get('PADS', '0,1,2,3').split(',')]
+pads = [mk(KINDS[n]) for n in SEL]; time.sleep(0.5); openup()
 print("made", [p.device.path for p in pads], flush=True)
 T = float(sys.argv[1]) if len(sys.argv) > 1 else 30; t0 = time.time(); extra = None; i = 0
 while time.time() - t0 < T:
     el = time.time() - t0
-    if extra is None and 8 < el < 14: extra = UInput(KINDS[0][5], name="Hot-plugged pad (test)", vendor=0x045e, product=0x028e, version=0x114, bustype=e.BUS_USB); time.sleep(0.3); openup(); print("hot-plug add", flush=True)
+    if extra is None and not os.environ.get('NOHOT') and 8 < el < 14: extra = UInput(KINDS[0][5], name="Hot-plugged pad (test)", vendor=0x045e, product=0x028e, version=0x114, bustype=e.BUS_USB); time.sleep(0.3); openup(); print("hot-plug add", flush=True)
     if extra is not None and el >= 14 and extra is not False: extra.close(); extra = False; print("hot-plug remove", flush=True)
     v = 1 if i % 2 == 0 else 0
     for n, p in enumerate(pads):
-        b = e.BTN_TRIGGER if n == 3 else e.BTN_SOUTH
-        p.write(e.EV_KEY, b, v); p.write(e.EV_ABS, e.ABS_X, 255 if (n == 3 and v) else (128 if n == 3 else (20000 if v else 0))); p.syn()
+        b = e.BTN_TRIGGER if SEL[n] == 3 else e.BTN_SOUTH
+        p.write(e.EV_KEY, b, v); p.write(e.EV_ABS, e.ABS_X, 255 if (SEL[n] == 3 and v) else (128 if SEL[n] == 3 else (20000 if v else 0))); p.syn()
     if extra: extra.write(e.EV_KEY, e.BTN_EAST, v); extra.syn()
     i += 1; time.sleep(0.4)
 for p in pads: p.close()

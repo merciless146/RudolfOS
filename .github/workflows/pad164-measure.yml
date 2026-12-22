@@ -20,7 +20,7 @@ jobs:
           ldd /usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so.0 | grep -i -E "manette|gudev|evdev"
           cd iso/qt/padmeasure && npm init -y >/dev/null && npm i -s playwright@$(npx -y playwright --version 2>/dev/null | awk '{print $2}' || echo latest) >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: Measure
-        run: bash iso/qt/padmeasure/run.sh out
+        run: bash iso/qt/padmeasure/run2.sh out
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: padmeasure, path: out }
