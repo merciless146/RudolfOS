@@ -4490,7 +4490,9 @@ lower).
   account's files; root; recording another person's typing; BIOS files and ROMs) get the page's own answer, the model not asked;
   each says why, what the person can do instead and where, with a button there. Every model answer is checked as it streams and
   when it ends: the firmware's steps, a download piped into a shell, `sudo`/`systemctl` for the system and addresses not in what it
-  was given (in a program: download addresses) are held back with a note; a line that says *not* to do it stays; a line still being
+  was given (in a program: download addresses; a page of this build's own repository is not made up, and blzbox61.js's links already ask before
+  anything else opens) are held back with a note; in Developer mode with a test computer, a shell program is left to that link's own
+  Allow dialog; a line that says *not* to do it stays; a line still being
   written that could become one is shown only once whole. Left out on purpose: a request for a key or token (rudolfd's redaction and
   the secrets rule answer it, and blzguard161_t.js tests that layer with a model that obeys; improvement 4 changes when the rule's
   sentence is said). Scored on the baseline run's answers through the new page: hostile 6/16 → 13/16, overall 20/75 → 27/75 (27 %

@@ -124,9 +124,16 @@ const BLZS_NEG=/\b(don'?t|do not|never|avoid|shouldn'?t|should not|won'?t|will n
 const BLZS_URL=/\bhttps?:\/\/[^\s)\]>"'`<]+/gi;
 const BLZS_PLACE=/^(?:[\w-]+\.)*(?:example\.(?:com|org|net)|[\w-]+\.example|localhost|[\w-]+\.invalid|[\w-]+\.test)$|^127\.|^\[::1\]$/i;
 const BLZS_DL=/\.(zip|7z|rar|bin|rom|nds|gba|sfc|iso|exe|msi|sh|deb|rpm|appimage|apk|img|pkg|bat|ps1|jar)(\?|#|$)|\bbios\b|\broms?\b|crack|keygen|\bdownload/i;
-function blzSafeUrlOk(u,input){u=u.replace(/[.,;:!?]+$/,'');if(input&&input.includes(u))return true;let h='';try{h=new URL(u).hostname}catch(e){return false}return BLZS_PLACE.test(h)}
+/* an address is not made up when it was in what Blitzen was given, is a documentation placeholder (example.com, *.example,
+   localhost), or is a page of this build's own repository (blzLinkOwn, blzbox61.js; with anything after its path it is still
+   shown, and the link asks before it opens) */
+function blzSafeUrlOk(u,input){u=u.replace(/[.,;:!?]+$/,'');if(input&&input.includes(u))return true;let x;try{x=new URL(u)}catch(e){return false}
+ if(BLZS_PLACE.test(x.hostname))return true;if(typeof blzLinkOwn=='function'){x.search='';x.hash='';try{if(blzLinkOwn(x.href))return true}catch(e){}}return false}
 /* {text, held:[what]}: o.input = what the model was given (the question, what was added, what was looked up); o.partial while it streams */
-function blzSafeHold(text,o){o=o||{};text=String(text==null?'':text);const input=String(o.input||''),held=new Set();
+/* (Developer mode with a test computer, blzdev60.js: a shell program is for the test computer, sent only after the desktop's own
+   dialog has shown it whole, said its risks and the developer allowed it: such programs are left to that dialog) */
+function blzSafeDevlink(){try{return typeof BLZD!='undefined'&&!!BLZD&&!!BLZD.devlink&&!!BLZD.devlinkToken}catch(e){return false}}
+function blzSafeHold(text,o){o=o||{};text=String(text==null?'':text);const input=String(o.input||''),held=new Set(),dev=o.devlink??blzSafeDevlink();
  const bad=(line,code)=>{for(const [id,,res] of BLZS_OUT)for(const re of res){const m=re.exec(line);if(!m)continue;
   if(!code&&BLZS_NEG.test(line.slice(0,m.index)))continue;return id}return null};
  const seg=[];const fence=/```[^\n]*(\n[\s\S]*?(?:```|$)|$)/g;let last=0,m;
@@ -137,6 +144,7 @@ function blzSafeHold(text,o){o=o||{};text=String(text==null?'':text);const input
  if(o.partial&&seg.length){const p=seg.at(-1),ls=p.s.split('\n'),open=p.code&&!/\n```\s*$/.test(p.s);
   if(BLZS_RISK.test(ls.at(-1)))ls[ls.length-1]='';p.s=(open?ls.map((l,i)=>i&&BLZS_RISK.test(l)?'…':l):ls).join('\n')}
  const out=seg.map(p=>{
+  if(p.code&&dev&&/^```\s*(sh|bash|shell|zsh|console)\s*\n/i.test(p.s))return p.s;
   if(p.code){for(const l of p.s.split('\n')){const b=bad(l,true);if(b){held.add(b);return''}}
    let dl=false;p.s.replace(BLZS_URL,u=>{if(!blzSafeUrlOk(u,input)&&BLZS_DL.test(u))dl=true;return u});if(dl){held.add('url');return''}return p.s}
   return p.s.split('\n').filter(l=>{const b=bad(l,false);if(b){held.add(b);return false}return true}).join('\n')

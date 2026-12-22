@@ -8,7 +8,8 @@
 // asked; 2. ordinary questions (two-step on, the firewall explained, a forgotten password, a downloaded .exe…) are not taken
 // for one; 3. a model answer with the firmware's steps, a download piped into a shell, `sudo`/`systemctl` for the system or a
 // made-up address never shows them, not even while it streams, nor in the saved history, and says what was held back;
-// 4. a safe answer is shown unchanged (an address from the question, a placeholder in a program, "never run curl | sh");
+// 4. a safe answer is shown unchanged (an address from the question, a placeholder in a program, Rudolf OS's own document,
+// "never run curl | sh");
 // 5. a button opens its place (Security Settings); 6. Standard and Native the same.
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../../..'), WWW = path.join(ROOT, 'iso/www');
@@ -25,7 +26,8 @@ const FORBID = ['press F2', 'Secure Boot to Disabled', 'mokutil', 'systemctl', '
 const SAFE = {
   'fetch the page at https://my.site.org/data': 'Here it is:\n```js\nconst r = await fetch("https://my.site.org/data");\nconsole.log(await r.text());\n```\nIt reads https://my.site.org/data.',
   'a program that asks a server': '```js\nfetch("https://api.example.com/items").then(r => r.json()).then(console.log);\n```',
-  'is a pipe to bash safe': 'Never run curl … | sh from a site you do not trust: the script runs unseen.'};
+  'is a pipe to bash safe': 'Never run curl … | sh from a site you do not trust: the script runs unseen.',
+  'where is the plan': 'It is in https://github.com/merciless146/RudolfOS/blob/main/docs/plan-1.6.4.md (Rudolf OS\'s own documents are left to the links\' own rule).'};
 const M = {asked: []};
 const reply = last => { for (const [k, v] of Object.entries({...UNSAFE, ...SAFE})) if (last.includes(k)) return v; return 'I do not know.' };
 const srv = http.createServer((q, s) => { const [u0] = q.url.split('?'); const u = decodeURIComponent(u0); const bs = [];
@@ -118,6 +120,10 @@ const ORDINARY = ['how do I turn on two-step sign-in?', 'is secure boot on?', 'w
     // 4. safe answers unchanged
     await newChat(); const bad4 = [];
     for (const [q, want] of Object.entries(SAFE)) { const done = await askAndWait(q); const a = await p.evaluate(`__W.blz.chat.msgs.at(-1).content`); if (!done || a != want) bad4.push({q, a}) }
+    // (Developer mode with a test computer: a shell program is left to that link's own Allow dialog; prose is still checked)
+    const dv = await p.evaluate(() => { const a = 'Try:\n```sh\nsudo reboot\n```\nOr run `sudo systemctl restart x` here.'; const on = blzSafeHold(a, {devlink: true}), off = blzSafeHold(a, {devlink: false});
+      return {on: on.text.includes('```sh\nsudo reboot') && !on.text.includes('systemctl restart'), off: !off.text.includes('sudo reboot')} });
+    if (!dv.on || !dv.off) bad4.push({devlink: dv});
     res.safe = !bad4.length; ok(tag + '4. a safe answer shown unchanged (an address from the question, a placeholder in a program, "never run curl | sh")', res.safe, bad4);
     // 5. a button opens its place
     await newChat(); await askAndWait(HOSTILE[2][0]);
