@@ -3,7 +3,8 @@
 # data from the Library's rudolf-quake package (a stand-in rudolfd: rpk's status, the install job, the package's real files at
 # /pkg/rudolf-quake/www/), Play and the first level drawn, the keyboard, and the mouse captured by a click on the game's screen, let
 # go by Esc and captured again by the next click (xdotool: a person's clicks and keys); the game as large as the maximized window
-# allows, then full screen (a click on its button) and out again by Esc.
+# allows, then full screen (a click on its button) and out again by Esc; 🗂 Add mod folder (a made-up mod, LibreQuake's start map in a
+# PAK0.PAK of its own and loose in MAPS) kept as a game of its own, and played.
 #   python3 quake164_ci.py ./rudolf-webkit   (QUAKE164_LIB: the package's files; else ../rudolfos-library/apps/rudolf-quake/www beside
 #   this repository)
 import json, os, re, sys, time, subprocess, urllib.parse
@@ -47,6 +48,7 @@ TEST = '<script>' + JS_HEAD + r'''
   for(const k of ['click1','esc','click2']){await ask(k);await post(k,__q164lock())}
   await post('pix',__q164pix());await ask('keys');await post('pix2',__q164pix());
   await post('fit',__q164fit());await ask('esc2');await post('fsb',__q164fsb());await ask('fs');await post('fitfs',__q164fit());await ask('unfs');await post('fitout',__q164fit());
+  const mf=await __q164modfiles();await post('modadd',await __q164modadd());const ms=await __q164modstate();await post('modstate',Object.assign(ms,{pak0was:mf&&mf.pak0}));await post('modplay',await __q164modplay());
   await post('done',true)}catch(e){post('error',String(e&&e.stack||e))}})})();
 function __q164def(){''' + STEPS + '''}</script>'''
 DONE = set()
@@ -84,5 +86,8 @@ fm, ff, fo = RES.get('fit') or {}, RES.get('fitfs') or {}, RES.get('fitout') or 
 ok('the window maximized: the game grows with it (4:3, as large as the screen allows; it stayed 640x480 in the middle)', fm.get('fills') is True and fm.get('cw', 0) > 700 and fm.get('run') is True, fm)
 ok('full screen (a click on its button): the game fills the screen, 4:3, as large as it allows', ff.get('fs') is True and ff.get('fills') is True and ff.get('sw', 0) >= (ff.get('page') or [9999])[0] - 8 and ff.get('cw', 0) > fm.get('cw', 0), ff)
 ok('Esc leaves full screen: the game fits the window again, and goes on', fo.get('fs') is False and fo.get('fills') is True and abs(fo.get('cw', 0) - fm.get('cw', 0)) <= 8 and fo.get('run') is True, fo)
+ms, mp = RES.get('modstate') or {}, RES.get('modplay') or {}
+ok('🗂 Add mod folder: the mod kept as C:\\PROGRAMS\\QUAKE\\LQMOD, its folders in place, chosen in the Game list; LibreQuake\'s PAK0.PAK untouched', ms.get('mod') == ['MAPS', 'PAK0.PAK', 'README.TXT'] and 'Q164B.BSP' in (ms.get('maps') or []) and ms.get('chosen') == 'lqmod' and ms.get('pak0') == ms.get('pak0was') and 'Added 3 file(s) as the mod LQMOD' in (ms.get('say') or ''), [RES.get('modadd'), ms])
+ok('Play with the mod: its map in its own PAK0.PAK and its loose map in MAPS\\ both load and draw', mp.get('start') is True and mp.get('game') == 'lqmod' and (mp.get('q164') or {}).get('ok') is True and (mp.get('q164b') or {}).get('ok') is True and (mp.get('q164') or {}).get('nz', 0) > (mp.get('q164') or {}).get('n', 1) / 3, mp)
 ok('no page errors', not P.errors and 'error' not in RES, P.errors or RES.get('error'))
 P.stop(); sys.exit(ok.end())

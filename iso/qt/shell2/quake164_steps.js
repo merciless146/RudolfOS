@@ -28,5 +28,22 @@ const STEPS = String.raw`(function(){
   const s0=await until(()=>w.running()&&QAPP.Q&&QAPP.Q.state().frames>60&&QAPP.Q.state(),30000);
   QAPP.Q.cmd('map start');const s1=await until(()=>{const s=QAPP.Q.state();return s.server==1&&s.cls==2&&s.health>0&&s},30000);await wait(1500);
   const p=__q164pix();return {start:s0,level:s1&&{map:QAPP.Q.mapname(),health:s1.health},fps:w.fps,nz:p.nz,n:p.n,frames:QAPP.Q.state().frames}};
+ const pakRead=u=>{const v=new DataView(u.buffer,u.byteOffset,u.byteLength),o=v.getInt32(4,true),l=v.getInt32(8,true),out={};for(let i=o;i<o+l;i+=64){let n='';for(let k=0;k<56&&u[i+k];k++)n+=String.fromCharCode(u[i+k]);out[n]=u.subarray(v.getInt32(i+56,true),v.getInt32(i+56,true)+v.getInt32(i+60,true))}return out};
+ const pakMake=fl=>{let size=12;fl.forEach(([,b])=>size+=b.length);const u=new Uint8Array(size+64*fl.length),v=new DataView(u.buffer);u.set([80,65,67,75]);let o=12;
+  fl.forEach(([n,b],i)=>{u.set(b,o);const e=size+64*i;for(let k=0;k<n.length;k++)u[e+k]=n.charCodeAt(k);v.setInt32(e+56,o,true);v.setInt32(e+60,b.length,true);o+=b.length});v.setInt32(4,size,true);v.setInt32(8,64*fl.length,true);return u};
+ const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+ window.__q164modfiles=async()=>{const id=node(QROOT).ID1;let bsp=null;for(const k of ['PAK0.PAK','PAK1.PAK','PAK2.PAK'])if(!bsp&&id[k]){const m=pakRead(await qBytes(id[k]));bsp=m['maps/start.bsp']||null}
+  if(!bsp)return null;const pak=pakMake([['maps/q164.bsp',bsp]]);window.__q164mf={'PAK0.PAK':pak,'MAPS/Q164B.BSP':bsp,'README.TXT':new TextEncoder().encode('LQMOD: a made-up test mod (LibreQuake start map, BSD-3-Clause)\n'),'SETUP.EXE':new Uint8Array([77,90,0,0])};
+  return {pak:b64(pak),bsp:b64(bsp),pak0:(await qBytes(id['PAK0.PAK'])).length}};
+ const dirH=(name,tree)=>{const h={kind:'directory',name,async *entries(){for(const k in tree)yield [k,tree[k] instanceof Uint8Array?{kind:'file',name:k,async getFile(){return new File([tree[k]],k)}}:dirH(k,tree[k])]}};h[Symbol.asyncIterator]=h.entries;return h};
+ window.__q164modadd=async()=>{const w=W(),f=window.__q164mf,tree={'PAK0.PAK':f['PAK0.PAK'],'MAPS':{'Q164B.BSP':f['MAPS/Q164B.BSP']},'README.TXT':f['README.TXT'],'SETUP.EXE':f['SETUP.EXE']};
+  const sdp=window.showDirectoryPicker;window.showDirectoryPicker=async()=>dirH('lqmod',tree);w.say('');try{w.body.querySelector('.qmod').click();await until(()=>/^Added|no Quake|too /.test(say()),30000)}finally{window.showDirectoryPicker=sdp}return say()};
+ window.__q164modstate=async()=>{const w=W(),r=node(QROOT),m=r.LQMOD||{};return {say:say(),games:qGames(),chosen:w.body.querySelector('.qg').value,mod:Object.keys(m).sort(),maps:Object.keys(m.MAPS||{}),pak0:(await qBytes(r.ID1['PAK0.PAK'])).length,modpak:m['PAK0.PAK']?(await qBytes(m['PAK0.PAK'])).length:0}};
+ window.__q164modplay=async()=>{const w=W();if(w.running())w.stop();await wait(300);w.body.querySelector('.qp').click();
+  const s0=await until(()=>w.running()&&QAPP.Q&&QAPP.Q.state().frames>30&&QAPP.Q.state(),30000);const r={start:!!s0,game:QC.game};
+  for(const m of ['q164','q164b']){QAPP.Q.cmd('disconnect');await until(()=>QAPP.Q.state().server==0,10000);w.log='';QAPP.Q.cmd('map '+m);
+   const s=await until(()=>{const s=QAPP.Q.state();return s.server==1&&s.cls==2&&s.health>0&&s},30000);await wait(800);const p=__q164pix(),lg=String(w.log||'');
+   r[m]={title:QAPP.Q.mapname(),ok:!!s&&!/Couldn't spawn|not found|can't find maps/i.test(lg),nz:p.nz,n:p.n,log:lg.split('\n').filter(l=>/map|spawn|find/i.test(l)).slice(0,4)}}
+  r.alive=w.running();w.stop();return r};
 })()`;
 module.exports = {STEPS};
