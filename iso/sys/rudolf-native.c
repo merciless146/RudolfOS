@@ -7171,7 +7171,7 @@ typedef struct { char ssid[96], flags[64]; } WfSaved;
 typedef struct { char n[96], f[96]; int s, fr; } WfNet;
 typedef struct { char b[24], st[40]; int f, s; } WfRad;
 static struct {
-	int on, busy, scanned, again, bdok, radopen, advopen, radgot, radok, focus, pwshow, ccset, gen, njob;
+	int on, busy, scanned, again, scanq, bdok, radopen, advopen, radgot, radok, focus, pwshow, ccset, gen, njob;
 	char ifn[32], state[32], ssid[96], ip[64], rssi[16], speed[16], country[8], listmsg[300], bdname[96], open[96], pw[80], pwerr[120], cc[8], forget[96], radmsg[300];
 	char radbands[64], radoff[64], radssid[96]; WfSaved sv[16]; int nsv; WfNet nets[32]; int nnet; WfRad rad[12]; int nrad; char bdb[3][4]; int bdon[3], nbd; char bdcur[4];
 	int metn; char met[16][96]; guint tick, jobt, fgt;
@@ -7273,6 +7273,7 @@ static void wf_scan(int quiet) { if (!quiet) { WF.scanned = 0; snprintf(WF.listm
 static void wf_radios(void) { if (WF.radopen) wf_req("radios", "GET", "radios", NULL, NULL, 0, NULL); }
 static void wf_redraw(void) { if (FLK == FL_NET && FLAREA) fl_resize(); else state_write(); }
 static gboolean wf_job_tick(gpointer d); static gboolean wf_forget_off(gpointer d);
+static gboolean wf_refresh_once(gpointer d) { if (GPOINTER_TO_INT(d) == WF.gen && FLK == FL_NET && WF.on) wf_refresh(); return G_SOURCE_REMOVE; }
 static gboolean wf_scan_again(gpointer d) { if (GPOINTER_TO_INT(d) == WF.gen && FLK == FL_NET && WF.on) wf_scan(1); return G_SOURCE_REMOVE; }
 static gboolean wf_tick(gpointer d) { (void)d; if (FLK != FL_NET || !WF.on) { WF.tick = 0; return G_SOURCE_REMOVE; } if (!WF.busy) wf_refresh(); return G_SOURCE_CONTINUE; }   /* (every 5 s, as the page's) */
 static gboolean wf_done(gpointer p)
@@ -7281,21 +7282,22 @@ static gboolean wf_done(gpointer p)
 	jstr(v, "raw", raw, sizeof raw); jstr(v, r->code == 200 ? "message" : "error", msg, sizeof msg); if (r->code != 200 && !msg[0]) snprintf(msg, sizeof msg, "%s", r->code ? "It did not work." : "Rudolf OS's service did not answer.");
 	int cur = r->gen == WF.gen && FLK == FL_NET && WF.on;
 	if (!strcmp(w, "connect")) {   /* (the job's end, then a fresh status and a quiet scan) */
-		if (cur && r->code != 200) { wf_note(msg, 1); WF.busy = 0; wf_refresh(); wf_scan(1); } else if (cur) { char m[160]; snprintf(m, sizeof m, "Connecting to %s…", r->arg); wf_note(m, 0); WF.njob = 0; WF.jobt = g_timeout_add(1000, wf_job_tick, GINT_TO_POINTER(WF.gen)); }
+		if (cur && r->code != 200) { wf_note(msg, 1); WF.busy = 0; WF.scanq = 2; wf_refresh(); } else if (cur) { char m[160]; snprintf(m, sizeof m, "Connecting to %s…", r->arg); wf_note(m, 0); WF.njob = 0; WF.jobt = g_timeout_add(1000, wf_job_tick, GINT_TO_POINTER(WF.gen)); }
 		else WF.busy = 0; }
 	else if (!strcmp(w, "job")) { if (cur) { int run = jbool(v, "running"); char nm[16] = ""; jstr(v, "name", nm, sizeof nm);
 			if ((!run && !strcmp(nm, "wifi")) || ++WF.njob >= 100) { char lg[4096] = ""; jstr(v, "log", lg, sizeof lg); g_strstrip(lg); char *ls = strrchr(lg, '\n'); const char *last = ls ? ls + 1 : lg; int st = (int)jnum(v, "status", 1);
 				char m[300]; if (st == 0) snprintf(m, sizeof m, "%s", *last ? last : "Connected"); else snprintf(m, sizeof m, "%s", *last ? last : "Could not connect"); if (st == 0 && !*last) snprintf(m, sizeof m, "Connected to %s", r->arg);
-				wf_note(m, st != 0); WF.busy = 0; wf_refresh(); wf_scan(1); }
+				wf_note(m, st != 0); WF.busy = 0; WF.scanq = 2; wf_refresh(); }
 			else { if (WF.njob % 3 == 2) wf_refresh(); WF.jobt = g_timeout_add(1000, wf_job_tick, GINT_TO_POINTER(WF.gen)); } } }
-	else if (cur && !strcmp(w, "status") && r->code == 200) { wf_status_take(raw); wf_radios(); }
+	else if (cur && !strcmp(w, "status")) { if (r->code == 200) { wf_status_take(raw); wf_radios(); }
+		if (WF.scanq) { int q = WF.scanq == 2; WF.scanq = 0; wf_scan(q); } }   /* (refresh().then(scan): the scan's order needs the saved networks and the one in use) */
 	else if (cur && !strcmp(w, "scan")) { if (r->code == 200) { wf_scan_take(raw); if (!WF.nnet && !WF.again) { WF.again = 1; g_timeout_add(4000, wf_scan_again, GINT_TO_POINTER(WF.gen)); } else if (WF.nnet) WF.again = 0; } else { WF.scanned = 0; snprintf(WF.listmsg, sizeof WF.listmsg, "%s", msg); } }
 	else if (cur && !strcmp(w, "bands")) { if (r->code == 200) wf_bands_take(raw); else WF.bdok = 0; }
 	else if (cur && !strcmp(w, "radios")) wf_radios_take(r->code == 200 ? raw : msg, r->code == 200);
 	else if (cur && (!strcmp(w, "disconnect") || !strcmp(w, "forget") || !strcmp(w, "radio") || !strcmp(w, "country"))) {
 		if (r->code != 200) wf_note(msg, 1); else if (!strcmp(w, "forget") || !strcmp(w, "country")) wf_note(msg, 0); else if (!strcmp(w, "radio")) wf_note(r->arg, 0);
 		wf_refresh(); if (!strcmp(w, "radio")) wf_radios(); if (!strcmp(w, "country") && r->code == 200) wf_scan(0); }
-	else if (cur && !strcmp(w, "reconnect")) { if (r->code != 200) wf_note(msg, 1); else g_timeout_add(3000, (GSourceFunc)wf_tick, NULL); }
+	else if (cur && !strcmp(w, "reconnect")) { if (r->code != 200) wf_note(msg, 1); else g_timeout_add(3000, wf_refresh_once, GINT_TO_POINTER(WF.gen)); }
 	jfree(v); if (r->b) g_byte_array_free(r->b, TRUE); g_free(r->body); g_free(r);
 	if (cur) wf_redraw(); return G_SOURCE_REMOVE;
 }
@@ -7305,7 +7307,7 @@ static void wf_start(const char *ifn)
 {
 	int g = WF.gen + 1; if (WF.tick) g_source_remove(WF.tick); if (WF.jobt) g_source_remove(WF.jobt); if (WF.fgt) g_source_remove(WF.fgt); memset(&WF, 0, sizeof WF); WF.gen = g; WF.on = 1; snprintf(WF.ifn, sizeof WF.ifn, "%s", ifn);
 	snprintf(WF.listmsg, sizeof WF.listmsg, "Looking for networks…"); wf_met_load();
-	wf_refresh(); wf_scan(0); wf_req("bands", "GET", "bands", NULL, NULL, 0, NULL); WF.tick = g_timeout_add_seconds(5, wf_tick, NULL);
+	wf_refresh(); WF.scanq = 1; wf_req("bands", "GET", "bands", NULL, NULL, 0, NULL); WF.tick = g_timeout_add_seconds(5, wf_tick, NULL);
 }
 static void wf_stop(void) { WF.gen++; if (WF.fgt) { g_source_remove(WF.fgt); WF.fgt = 0; } WF.on = 0; if (WF.tick) { g_source_remove(WF.tick); WF.tick = 0; } if (WF.jobt) { g_source_remove(WF.jobt); WF.jobt = 0; } WF.busy = 0; }
 static void wf_connect(const char *ssid, const char *pw, char kind, int saved)
