@@ -57,6 +57,7 @@
 #include "litepoint.h"   /* (1.6.0 Part 17: the window transitions' scenes, the page's litepoint60.js in C) */
 #include "rsynth.h"     /* (1.6.0: the Rudolf sounds' renderer, the page's sndrs60.js rsRender in C) */
 #include "capfix.h"     /* (1.6.3.261129: a sample rate for the microphone, without which MediaRecorder records nothing) */
+#include "fcrgba.h"     /* (1.6.4 Part 27: the text's smoothing as fontconfig asks, subpixel or grey, as Chromium's) */
 
 /* (1.6.3 Part 18) the transition suites' table, as the page's TR_SCENE; later steps append entries in the page's order */
 enum { TR_LP, TR_REVEAL, TR_SUITES };
@@ -11234,9 +11235,10 @@ int main(int argc, char **argv)
 		setenv("XCURSOR_PATH", b, 1);
 	}
 	gtk_init(&argc, &argv);
-	/* (1.6.0 Part 12, item 8) the apps' text as Chromium draws it: grey anti-aliasing, slight hinting (the shell's own Pango
-	   text is drawn so already); without XSETTINGS, GTK would give WebKit full hinting, its letters wider than Chromium's */
-	if (!getenv("RUDOLF_NATIVE_GTKHINT")) g_object_set(gtk_settings_get_default(), "gtk-xft-antialias", 1, "gtk-xft-hinting", 1, "gtk-xft-hintstyle", "hintslight", "gtk-xft-rgba", "none", NULL);
+	/* (1.6.0 Part 12, item 8) the apps' text as Chromium draws it: slight hinting; without XSETTINGS, GTK would give WebKit full
+	   hinting, its letters wider than Chromium's. (1.6.4 Part 27) Its smoothing as fontconfig asks, as Chromium's: subpixel where
+	   it says rgb (Ubuntu's own), grey where it says none (Rudolf OS's own); WebKitGTK reads only gtk-xft-rgba for it (fcrgba.h) */
+	if (!getenv("RUDOLF_NATIVE_GTKHINT")) g_object_set(gtk_settings_get_default(), "gtk-xft-antialias", 1, "gtk-xft-hinting", 1, "gtk-xft-hintstyle", "hintslight", "gtk-xft-rgba", fc_rgba(), NULL);
 	/* (test finding N9) the apps' dates and times in Chromium's locale when the system has none: Chromium then uses en-US (a time
 	   field "07:00 AM"), WebKit the C locale ("07:00", no AM or PM). Set for WebKit's own processes, after GTK has set this one's */
 	{ const char *l = getenv("LC_ALL"); if (!l || !*l) l = getenv("LC_TIME"); if (!l || !*l) l = getenv("LANG");

@@ -5,6 +5,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Native's and Lite's text smoothed as the system asks (Part 27, items 1-2).** Native and Lite told WebKit to smooth text in grey
+  always; they now ask fontconfig, as Chromium does: grey on Rudolf OS (its own setting, so nothing changes there), coloured
+  (subpixel) edges on a system whose fontconfig asks for them. Test: `iso/qt/native/textaa164_t.sh`.
+
 - **No sound from the speakers after a start from fully off: a button to restart (Part 19, item 6).** On some laptops (the ThinkPad
   T14 Gen 1 AMD) the speakers' sound chip does not answer after the computer starts from fully off, and nothing short of a restart
   wakes it. When the chip still does not answer after Rudolf OS's own reset, the desktop now says so once per start and per account:
