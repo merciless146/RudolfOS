@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+# A generic HID gamepad through uhid (hid-generic binds it: an evdev node and a hidraw node, as a real USB pad has):
+# 16 buttons, X/Y/Z/Rz as 8-bit axes, a hat. Presses button 1 and moves X in a loop.   uhidpad.py SECONDS [VID PID NAME]
+import os, struct, sys, time
+RD = bytes([0x05,0x01,0x09,0x05,0xa1,0x01, 0x05,0x09,0x19,0x01,0x29,0x10,0x15,0x00,0x25,0x01,0x75,0x01,0x95,0x10,0x81,0x02,
+  0x05,0x01,0x09,0x30,0x09,0x31,0x09,0x32,0x09,0x35,0x15,0x00,0x26,0xff,0x00,0x75,0x08,0x95,0x04,0x81,0x02,
+  0x09,0x39,0x15,0x00,0x25,0x07,0x35,0x00,0x46,0x3b,0x01,0x65,0x14,0x75,0x04,0x95,0x01,0x81,0x42,0x75,0x04,0x95,0x01,0x81,0x03,0xc0])
+T = float(sys.argv[1]); vid = int(sys.argv[2], 16) if len(sys.argv) > 2 else 0x1209; pid = int(sys.argv[3], 16) if len(sys.argv) > 3 else 0x0c2a
+name = (sys.argv[4] if len(sys.argv) > 4 else "HID gamepad (test)").encode()
+fd = os.open('/dev/uhid', os.O_RDWR)
+ev = struct.pack('<I128s64s64sHHIIII4096s', 11, name, b'test/0', b'', len(RD), 0x03, vid, pid, 0x100, 0, RD)
+os.write(fd, ev + b'\0' * (4380 - len(ev)))
+def rep(b, x): r = struct.pack('<HBBBBB', b, x, 128, 128, 128, 0x08); e2 = struct.pack('<IH', 12, len(r)) + r; os.write(fd, e2 + b'\0' * (4380 - len(e2)))
+t0 = time.time(); i = 0; print("uhid pad made", flush=True)
+while time.time() - t0 < T: rep(1 if i % 2 == 0 else 0, 255 if i % 2 == 0 else 128); i += 1; time.sleep(0.4)
+os.write(fd, struct.pack('<I', 1) + b'\0' * 4376); os.close(fd)
