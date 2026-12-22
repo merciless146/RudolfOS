@@ -5,6 +5,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Oracle on the native desktop has one set of window buttons (Part 21, item 7, step 3).** Chromium still drew its own faint
+  ─ □ ✕ at the right end of Oracle's (and a Tor window's) tab strip, beside Rudolf's title bar's own. The desktop page now starts
+  below the row where Chromium draws them, and the native desktop cuts that row away. Chromium mode is unchanged.
+- **Oracle's right-click menu on the native desktop drawn as in Chromium mode (Part 21, item 7, step 4).** On computers whose
+  fonts ask for subpixel smoothing, the menu's words were smoothed in colour on Native and in grey in Chromium mode: the menu is
+  now a layer of its own there too, and a leftover transparent layer the menus' measuring left over Native's app windows is gone.
 - **Sharing folders on the network (Part 23, item 8).** File Explorer's Properties has a Sharing tab for a folder inside the account's home (not the home itself, hidden folders or drives): a share name, "Other computers can change files" and a guest sharing switch (read-only, with a plain warning), a separate sign-in name and password (8-127 characters, never stored or logged), and "Start sharing" with an administrator's approval each time; sharing never starts by itself at sign-in. Shared folders carry a small mark; the tray shows "Sharing N folder(s) on the network", the computer name, each \\ADDR\NAME, Stop and "Paused while the screen is locked". Settings › Network › Sharing has when sharing stops, the network's Private/Public/Forget, the computer name and who may connect. Help has "Sharing a folder". Web, Lite and Native have the same pages; tests `sharepages164_t.js` and `sharepages164_ci.py`. A folder whose name holds a tab, a line break or another control character is never offered for sharing (such a name could have added a share of its own); the network question says that No marks the network public until it is changed in Settings; and on the native desktop the windows no longer each ask for the sharing state every few seconds.
 - **Linux apps, emulators, Steam's games and packages start outside rudolfd's filters (Part 11, item 5, second step,
   second part).** For a signed-in account, App Store's and the Start menu's Linux apps, the full-screen apps and Emu's

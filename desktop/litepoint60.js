@@ -357,7 +357,11 @@ function lpClipBox(el,B,R){if(!R){el.style.clipPath='';return}if(R.w<=.5||R.h<=.
  const p=v=>lpC(v,0,1)*100+'%';el.style.clipPath=`inset(${p((R.y-B.y)/B.h)} ${p((B.x+B.w-R.x-R.w)/B.w)} ${p((B.y+B.h-R.y-R.h)/B.h)} ${p((R.x-B.x)/B.w)})`}
 /* the taskbar's side: 0 bottom, 1 top, 2 left, 3 right */
 const lpDir=()=>{const b=document.body.classList;return b.contains('top')?1:b.contains('left')?2:b.contains('right')?3:0};
-function lpPageRun(kind,el,G,o={}){if(lpOff())return null;const suite=lpSuite(kind);
+/* (1.6.4 Part 21, item 7, step 4) an app's window on the native desktop (one-app mode: lpOff) measured its menu on the page's layer
+   (lpMid, lpPageBox) and kept that full-page canvas over the page for good: a layer Chromium mode does not have, under which Oracle's
+   right-click menu was drawn with LCD text where Chromium mode's is grey (same_oracle's linkmenu, 6.37 % on GitHub's runner, whose
+   fonts ask for subpixel text). Taken away as a run with no transition does. (Chromium mode's own path is unchanged.) */
+function lpPageRun(kind,el,G,o={}){if(lpOff()){if(typeof ONEAPP!='undefined'&&ONEAPP&&LPT.pv&&![...LPT.runs].some(R=>R.page))LPT.pv.remove();return null}const suite=lpSuite(kind);
  if(suite==TR_NONE){if(LPT.pv&&![...LPT.runs].some(R=>R.page))LPT.pv.remove();return null}   /* (measuring it made the layer) */
  const R=Object.assign({kind,el,G,t0:performance.now(),page:1,suite},o);
  for(const x of[...LPT.runs])if(x.page&&(el?x.el===el:x.kind==kind))lpEnd(x);

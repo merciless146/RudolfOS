@@ -14,7 +14,8 @@
         clipboard-read still asked (nothing else widens); a website in the shell's tab is not given window-management;
         the manifest's permissions policy and rudolf-launch's grants are exactly the known ones
      3. Chromium mode's desktop (rudolf-launch without --oracle, --kiosk --start-fullscreen): the shell in full screen, the same
-        size as with the shell before this change (its manifest without display_override)
+        size as with the shell before this change (its manifest without display_override), the desktop page at its top
+     (1.6.4 Part 21, item 7, step 3: in 1, the desktop page 28 px down, under the row where Chromium draws its own window buttons)
      node onebar163_t.js      (needs a display: xvfb-run -a -s "-screen 0 1280x800x24"; python3 with cryptography; gcc) */
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), cp = require('child_process');
 const REPO = path.resolve(__dirname, '../../..'), PORT = +process.env.ONEBAR_PORT || 8636;
@@ -58,7 +59,7 @@ async function measure(t) {
   for (let i = 0; i < 50 && same < 6; i++) { await wait(400); const v = ((await c('Runtime.evaluate', {expression: SIZES, returnByValue: true})).result || {}).result; const s = v && v.value; if (s && s == last) same++; else { same = 0; last = s } }
   const r = await c('Runtime.evaluate', {awaitPromise: true, returnByValue: true, expression: `(async()=>{const q=async n=>{try{return (await navigator.permissions.query({name:n})).state}catch(e){return 'error:'+e.name}};
     const o={}; for (const n of ['window-management','pointer-lock','camera','microphone','geolocation','notifications','clipboard-read']) o[n]=await q(n);
-    return JSON.stringify({url:location.href,sizes:${SIZES},fullscreen:matchMedia('(display-mode: fullscreen)').matches,standalone:matchMedia('(display-mode: standalone)').matches,perms:o})})()`});
+    return JSON.stringify({url:location.href,sizes:${SIZES},deskTop:(()=>{const d=document.getElementById('desk');return d?Math.round(d.getBoundingClientRect().top):null})(),fullscreen:matchMedia('(display-mode: fullscreen)').matches,standalone:matchMedia('(display-mode: standalone)').matches,perms:o})})()`});
   c.close(); const v = r.result && r.result.result && r.result.result.value; return v ? Object.assign(JSON.parse(v), {sizes: JSON.parse(JSON.parse(v).sizes)}) : {error: r};
 }
 const isShell = t => t.url.startsWith(`isolated-app://${ID}/`) && (t.type == 'page' || t.type == 'app');   /* (Chromium names an app's window "app" or "page") */
@@ -79,6 +80,9 @@ function stop(p) { return new Promise(r => { if (p.exitCode != null) return r();
   const m = st ? await measure(st) : {error: 'no window of the shell', err: err.slice(-600)};
   const s = m.sizes || {}, dh = s.oh - s.ih, dw = s.ow - s.iw;
   ok(st && s.ow > 0 && dh == dw && dh < 20, `1. an Oracle window has no Chromium strip above the page: window ${s.ow}x${s.oh}, page ${s.iw}x${s.ih} (the frame's border alone, ${dw} px across and ${dh} px down)`, m);
+  /* (1.6.4 Part 21, item 7, step 3) Chromium still draws its own ─ □ ✕ over the unframed window's top right: the desktop page starts
+     28 px down there, the band the native desktop cuts away with Chromium's edge (rudolf-native's oracle_client) */
+  ok(m.deskTop === 28, `1. ...and the desktop page starts 28 px down in it, under the row of Chromium's own window buttons (${m.deskTop})`, m);
   ok(m.perms && m.perms['window-management'] == 'granted' && m.perms['pointer-lock'] == 'granted', "2. the shell's origin has window-management and pointer-lock", m.perms);
   ok(m.perms && ['camera', 'microphone', 'geolocation', 'notifications', 'clipboard-read'].every(n => m.perms[n] == 'prompt'), '2. ...and its other permissions are still asked, as before', m.perms);
   /* a website's page in the same Chromium: not given window-management */
@@ -99,6 +103,7 @@ function stop(p) { return new Promise(r => { if (p.exitCode != null) return r();
   }
   const now = await desktop('desk-now', NOW, PORT + 1), before = await desktop('desk-before', BEFORE, PORT + 2);
   ok(now.fullscreen && before.fullscreen, "3. Chromium mode's desktop: the shell in full screen, as before", {now, before});
+  ok(now.deskTop === 0 && before.deskTop === 0, `3. ...the desktop page at its top, as before (${now.deskTop})`, {now: now.deskTop, before: before.deskTop});
   ok(now.sizes && before.sizes && JSON.stringify(now.sizes) == JSON.stringify(before.sizes), `3. ...the same size as before this change (${now.sizes && now.sizes.iw}x${now.sizes && now.sizes.ih})`, {now: now.sizes, before: before.sizes});
   srv.close(); try { fs.rmSync(T, {recursive: true, force: true}) } catch (e) {}
   console.log(`${passes}/${passes + fails} passed`); process.exit(fails ? 1 : 0);

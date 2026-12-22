@@ -48,6 +48,21 @@ for c, _, _ in CASES:
     if not wa or not wb: continue
     ok('%s: the window on the desktop, at the same place on both' % c, wb[0] >= 0 and wb[1] >= 0 and abs(wa[0] - wb[0]) <= 1 and abs(wa[1] - wb[1]) <= 1,
        'Standard at %d,%d, Native\'s frame at %d,%d' % (wa[0], wa[1], wb[0], wb[1]))
+# 1.6.4 (plan Part 21, item 7, step 3) the tab strip's right end, a line of its own and measured: none of Chromium's own window
+# buttons there (Chromium 159 draws its ─ □ ✕ over an unframed window's top right: 2.1 % of this end differed, which
+# the tabs' 2 % over the whole strip let pass from 2026-12-06 to 12-21). Native's end against Standard's, at most ENDMAX % differing.
+ENDMAX = 0.25
+for c, parts, _ in CASES:
+    if (ONLY and c not in ONLY) or 'tabs' not in parts: continue
+    a, b = os.path.join(OUT, 'std-%s' % c), os.path.join(OUT, 'nat-%s' % c)
+    if not (os.path.exists(a + '.json') and os.path.exists(b + '.json')): continue
+    ta, tb = json.load(open(a + '.json')).get('tabs'), json.load(open(b + '.json')).get('tabs')
+    if not ta or not tb: continue
+    ea, eb = [ta[0] + ta[2] - 140, ta[1], 140, ta[3]], [tb[0] + tb[2] - 140, tb[1], 140, tb[3]]
+    o = subprocess.run([sys.executable, os.path.join(HERE, 'pxdiff.py'), a + '.png', b + '.png', ','.join(map(str, ea)), ','.join(map(str, eb)), str(TOL), os.path.join(OUT, 'cmp-%s-tabsend' % c)], capture_output=True, text=True)
+    try: d = json.loads(o.stdout)
+    except ValueError: ok('%s: no second set of window buttons in the tab strip' % c, False, o.stderr[-300:]); continue
+    ok('%s: no second set of window buttons in the tab strip' % c, d['pct'] <= ENDMAX, '%s %% of its right end differ (cmp-%s-tabsend.*.png)' % (d['pct'], c))
 # the title bar's words, case by case (Native's frame says what Standard's window says)
 ta, tb = os.path.join(OUT, 'std-titles.txt'), os.path.join(OUT, 'nat-titles.txt')
 if os.path.exists(ta) and os.path.exists(tb):

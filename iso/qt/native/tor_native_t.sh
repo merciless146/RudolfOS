@@ -138,9 +138,12 @@ pageoff() { _ID=$1
 }
 keyson() { evt "$PGT" '(()=>{const o=[...OA.main.body.querySelectorAll(".otab")].find(t=>/Keys 59/.test(t.textContent));o&&o.click();return !!o})()' one >/dev/null; timeout 0.5 tail -f /dev/null
   set -- $(grep "^client .* app=browser" $D/state | head -1); pageoff 0x$2
-  o=$(evt "$PGT" '(()=>{let b=null;for(const[,t]of RT)if(t.shown()&&(!b||t.z()>=b.z()))b=t;if(!b)return"";const r=b.el.getBoundingClientRect(),w=Math.round(r.width),h=Math.round(r.height);return Math.round(r.left)+" "+Math.round(r.top)+" "+(w>=200?(w%200>>1):0)+" "+(h>=100?(h%100>>1):0)})()' one | tr -d '"')
-  # (1.6.4 Part 17, item 4: a Tor window's page is letterboxed in steps of 200 x 100, in the middle of its tab: the click inside it)
-  set -- $OX $OY $o; xdotool mousemove $(($1 + $3 + ${5:-0} + 60)) $(($2 + $4 + ${6:-0} + 30)) click 1; timeout 0.5 tail -f /dev/null; }
+  # (1.6.4 Part 17, item 4: a Tor window's page is letterboxed in steps of 200 x 100, in the middle of its tab: the click inside it.
+  #  Part 21, item 7: where the shell put the website's frame, read from the shell itself (its place in the shell's window, and the
+  #  shell's window's edge), not worked out again from the desktop page's numbers: their rounding put the click 49 px off once the
+  #  desktop page started 28 px down in it)
+  o=$(evt "isolated-app://" '(()=>{const f=[...document.querySelectorAll(".tab")].filter(f=>f.style.visibility=="visible").sort((a,b)=>(+a.style.zIndex||0)-(+b.style.zIndex||0)).pop();if(!f)return"";const r=f.getBoundingClientRect();return Math.round(r.left)+" "+Math.round(r.top)+" "+Math.max(0,(outerWidth-innerWidth)>>1)})()' one | tr -d '"')
+  set -- $_X $_Y $o; xdotool mousemove $(($1 + ${5:-0} + ${3:-0} + 60)) $(($2 + ${5:-0} + ${4:-0} + 30)) click 1; timeout 0.5 tail -f /dev/null; }
 keyson; n0=$(ntab); xdotool type --delay 40 wtnq; timeout 0.5 tail -f /dev/null
 o=$(evt http://keys59.test/ 'document.getElementById("i").value' one)
 ok "8. keys typed in a website in the Tor window reach the site as they are (w, t, n, q)" "$([ "$o" = '"wtnq"' ] && [ "$(ntab)" = $n0 ] && echo 1)" "$o tabs $n0 $(ntab) | $(grep '^client' $D/state)"

@@ -29,6 +29,10 @@ const DESK_SRC = DESK_URL + DESK_HASH;
 const INSPECT_NO = /(^#|&)(tor|enc)=1(&|$)/.test(DESK_HASH);
 const CAPS = INSPECT_NO ? ['tabs', 'dark'] : ['tabs', 'dark', 'inspect'];
 const desk = document.getElementById('desk');
+/* 1.6.4 (Part 21, item 7, step 3): an Oracle window on the native desktop: the desktop page 28 px down in Chromium's unframed mode
+   (shell.css), the row where Chromium still draws its own window buttons, which the native desktop cuts away; tabs placed with it */
+if (DESK_HASH) document.documentElement.classList.add('oa');
+const deskTop = () => { try { return Math.round(desk.getBoundingClientRect().top) } catch (e) { return 0 } };
 const starting = document.getElementById('starting');
 
 const toDesk = m => { try { desk.contentWindow.postMessage(m, DESK_ORIGIN) } catch (e) {} };
@@ -710,13 +714,13 @@ function tabsReset() { for (const t of TABS.values()) { plkLeave(t); t.f.remove(
 /* where a tab is shown: a fixed box over Oracle's window, with the parts the desktop covers cut away */
 function place(t, r, vis, zi) {
   const s = t.f.style;
-  t.r = r; t.vis = vis;
+  t.r = r; t.vis = vis; if (zi === undefined) zi = t.zi; else t.zi = zi;   /* (its place in the stack kept when placed again) */
   if (t.pfs) return;
   if (!r || r[2] < 1 || r[3] < 1 || (vis && !vis.length)) { s.visibility = 'hidden'; s.clipPath = ''; plkLeave(t); return }
   /* (1.6.4 Part 17, item 4) a Tor window's page is letterboxed: its size in steps of 200 x 100, in the middle of the window */
   if (FP_TOR) { const w = r[2] >= 200 ? r[2] - r[2] % 200 : r[2], h = r[3] >= 100 ? r[3] - r[3] % 100 : r[3], dx = (r[2] - w) >> 1, dy = (r[3] - h) >> 1;
     r = [r[0] + dx, r[1] + dy, w, h]; if (vis) vis = vis.map(([x, y, vw, vh]) => [x - dx, y - dy, vw, vh]) }
-  s.left = r[0] + 'px'; s.top = r[1] + 'px'; s.width = r[2] + 'px'; s.height = r[3] + 'px';
+  s.left = r[0] + 'px'; s.top = (r[1] + deskTop()) + 'px'; s.width = r[2] + 'px'; s.height = r[3] + 'px';
   s.zIndex = String(10 + (zi | 0));
   s.clipPath = vis ? `path('${vis.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('')}')` : '';
   s.visibility = 'visible';
@@ -728,6 +732,8 @@ function place(t, r, vis, zi) {
    (Before, pages had a stand-in put into them, which a site with Trusted Types, such as YouTube, refuses.)
    While a tab is fullscreen the shell does not move or cut it; afterwards it goes back over Oracle's window. */
 let FS_TAB = null;
+/* (Part 21, item 7: the band above the desktop page comes and goes with the window's display mode: the tabs placed again) */
+try { matchMedia('(display-mode: unframed)').addEventListener('change', () => { for (const t of TABS.values()) if (t.r) place(t, t.r, t.vis) }) } catch (e) {}
 document.addEventListener('fullscreenchange', () => {
   const el = document.fullscreenElement;
   const t = el ? [...TABS.values()].find(x => x.f === el) || null : null;

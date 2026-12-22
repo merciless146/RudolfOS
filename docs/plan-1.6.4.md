@@ -3046,6 +3046,34 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    an unframed app's own ─ □ ✕ from being drawn (or gives the page a Window Controls Overlay it can cover), and pass it from
    rudolf-launch for Oracle only; Native's frame keeps its own buttons. Checked by `same_oracle.py` (none of Chromium's buttons in
    the tab strip, measured, not only within the limit) and on Chromium mode, where Oracle is unchanged.
+   **Status (2026-12-21): step 3 built** (branch `nat164-orabtn`, Claude's track N). Found: no switch or policy hides them.
+   Chromium 159's Linux frame (`OpaqueBrowserFrameView`) lays its caption buttons out whenever its frame is custom
+   (`GetShowWindowTitleBar`: not full screen, not Unity's maximized windows), and an unframed app's frame always is
+   (`BrowserNativeWidgetAuraLinux::ShouldRequestCustomFrame`: an app using unframed mode gets a custom frame, whatever the profile's
+   `custom_chrome_frame` says; tried, no change); unframed mode only moves the client area up to the 4 px edge, so the buttons
+   (their row 26 px of the client, the hover circles 22) are drawn over the page's top right. With the desktop page hidden
+   (magenta) they stayed: Chromium's, not the page's. The fix is Native's side only: the shell, opened at `#app=...` (Native's
+   Oracle and Tor windows only) and in `display-mode: unframed`, starts the desktop page 28 px down (`shell.css`, `html.oa`) and
+   places website tabs with it (`place`, again when the display mode changes); `rudolf-native`'s `oracle_client` cuts 32 px
+   above (28 and Chromium's 4 px edge) where it cut 4. Chromium mode (the shell full screen, no `#app`) is unchanged
+   (`onebar163_t.js` 3: the desktop page at its top, the same size), and a window in full screen has no buttons and no band.
+   Tests: `same_oracle.py` has a line a case for the tab strip's right end (140 px: Native's against Standard's at most 0.25 %
+   differing; on main 2.117 %, here 0); `onebar163_t.js` 11/11 (the desktop page 28 px down in an Oracle window, 0 in Chromium
+   mode); `same_oracle_t.sh` 46/46 here and 45/46 on GitHub's both jobs before step 4 (only `linkmenu`); `tor_native_t.sh` 21/21
+   (its click into the website now reads the frame's place from the shell: the desktop page's rounded numbers put it 49 px off);
+   `orafind61`, `oraclosed61`, `orareader61`, `orablock61` pass; `oracle_native_t.sh` fails here as on main (4p, 6b: this
+   container's). Owner's checklist: on Native, Oracle's and a Tor window's tab strip end with no ─ □ ✕ of their own; the
+   tabs, a website's full screen and its exit as before.
+   **Step 4 built (2026-12-21, the same branch).** The pictures, read from the check's log (a temporary step on the branch printed
+   them, since removed): the same menu at the same place, every word smoothed differently: Native's with subpixel (LCD) colour,
+   Standard's grey. The runner's fontconfig asks for subpixel text (`10-sub-pixel-rgb`, slight hinting); this container's for
+   none, which is why it passed here. Reproduced here with the runner's fontconfig list (6.37 % exactly). Chromium gives LCD text
+   only to a layer it can draw opaquely: on Standard the menu is a layer of its own (it overlaps the desktop's other layers:
+   compositing reason "Overlap"), so grey; in Native's one-app page it was drawn into `#desk`'s layer, so LCD. Two Native-only
+   changes: `oneapp59.js` gives the menus a layer of their own in Oracle's window on Native (`html.oneapp:not(.oawk) .ctx`,
+   `will-change: opacity`; WebKit's windows untouched), and `litepoint60.js`'s `lpPageRun` takes away the full-page canvas
+   (`#lppv`) that measuring a menu made and that one-app mode (no transitions) then left over the page for good, a layer Chromium
+   mode does not have. With the runner's fonts: 46/46 (linkmenu 6.37 % before); with this container's: 46/46.
 8. **Oracle's dark pages: negative video previews (Claude; the owner, 2026-12-19: "Is it possible that 'dark pages' being turned
    on in Oracle causes issues with YouTube showing negative color video previews and flashing as negative color video images
    when first starting, alongside other general page issues and crashes? If so, write the necessary fixes.").** Dark pages
