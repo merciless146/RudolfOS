@@ -8,13 +8,14 @@
 //   node gamelock164_t.js [CHROME]   (build iso/www/index.html first; port 8853)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../../..'), WWW = path.join(ROOT, 'iso/www'), KIT = path.join(process.env.RUDOLFOS_LIBRARY || path.join(ROOT, '../rudolfos-library'), 'lib/gamekit/gamekit.js');
+const KIT171 = fs.existsSync(KIT) && /RG\.wantKeys = /.test(fs.readFileSync(KIT, 'utf8'));
 const KIT17 = fs.existsSync(KIT) && (/version: '(\d+)\.(\d+)/.exec(fs.readFileSync(KIT, 'utf8')) || []).slice(1).map(Number).reduce((a, n, i) => a + n * (i ? 1 : 100), 0) >= 107;
 const PORT = 8853;
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 400) : '')) };
 /* the game's page: the kit's messages as RG sends them; what the desktop sends kept in GOT. Nine seconds after it loads (the
    desktop page's own activation from the test's calls long gone) it asks once with no click: EARLY. A press asks too. */
 const GAME = `<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%}</style><body><script>window.R={};window.GOT=[];let id=0;
-addEventListener('message',e=>{if(e.source!==parent||!e.data||e.data.rudolfGame!==1)return;if(e.data.op==='reply')R[e.data.id]=e.data;else if(e.data.op=='mouse'||e.data.op=='lockchange')GOT.push(e.data)});
+addEventListener('message',e=>{if(e.source!==parent||!e.data||e.data.rudolfGame!==1)return;if(e.data.op==='reply')R[e.data.id]=e.data;else if(e.data.op=='mouse'||e.data.op=='lockchange'||e.data.op=='key')GOT.push(e.data)});
 window.ask=(op,o)=>new Promise(res=>{const i=++id;parent.postMessage(Object.assign({rudolfGame:1,op,id:i,game:'flashpoint'},o||{}),'*');const t=setInterval(()=>{if(R[i]){clearInterval(t);res(R[i])}},20);setTimeout(()=>{clearInterval(t);res(R[i]||null)},4000)});
 window.PRESS=null;document.addEventListener('mousedown',e=>{if(e.isTrusted&&window.RAW!==false)PRESS=ask('lock')});
 setTimeout(()=>{window.EARLY=ask('lock')},9000);
@@ -101,6 +102,34 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 			const k = await g.evaluate(() => ({v: RG.version, ev: KEV.slice(), el: document.pointerLockElement}));
 			ok('11. through the game kit 1.7.0: requestPointerLock in a click captures the mouse, the shell\'s movement arrives as mousemove, Esc ends it', JSON.stringify(k.ev) == '[["ch",true],["mm",11,4],["ch",false]]' && k.el === null, k);
 		} else console.log('SKIP 11. the game kit 1.7.0 (rudolfos-library) is not next to this repository');
+		/* ---- (the owner's third report, 2026-12-21) a game's keys sent on, wherever the keyboard went ---- */
+		const KD = async () => { await p.keyboard.down('KeyW'); await wait(60); await p.keyboard.up('KeyW'); await wait(120) };
+		const keysGot = () => g.evaluate(() => GOT.splice(0).filter(m => m.op == 'key').map(m => (m.down ? 'd' : 'u') + m.code));
+		const active = () => p.evaluate(() => { const a = document.activeElement; return a ? a.id || a.tagName : null });
+		await p.evaluate(() => { GW.focus(); document.activeElement && document.activeElement.blur() }); await g.evaluate(() => { GOT.splice(0); parent.postMessage({rudolfGame: 1, op: 'keys', on: true, game: 'flashpoint'}, '*') }); await wait(150);
+		const a14 = await active(); await KD(); const k14 = await keysGot(), b14 = await active();
+		ok('14. a game that asked for its keys: a key pressed while the keyboard is on the desktop page is sent on to it, and the keyboard goes back to its frame', a14 == 'BODY' && k14.join() == 'dKeyW' && b14 == 'gf', {a14, k14, b14});
+		/* never from a text box, another window, or while locked */
+		await p.evaluate(() => { const b = document.createElement('input'); b.id = 'thief'; document.body.appendChild(b); b.focus() }); await KD(); const k15a = await keysGot(); await p.evaluate(() => document.getElementById('thief').remove());
+		await p.evaluate(() => { OW.focus(); document.activeElement && document.activeElement.blur() }); await KD(); const k15b = await keysGot();
+		await p.evaluate(() => { GW.focus(); document.activeElement && document.activeElement.blur(); LOCKED = true }); await KD(); const k15c = await keysGot(); await p.evaluate(() => { LOCKED = false });
+		ok('15. never while the keyboard is in a text box, while another window is the active one, or while the computer is locked', k15a.length == 0 && k15b.length == 0 && k15c.length == 0, {k15a, k15b, k15c});
+		/* the game no longer wants them */
+		await g.evaluate(() => parent.postMessage({rudolfGame: 1, op: 'keys', on: false, game: 'flashpoint'}, '*')); await wait(150); await p.evaluate(() => { document.activeElement && document.activeElement.blur() }); await KD(); const k16 = await keysGot();
+		ok('16. told the game no longer wants its keys: none are sent', k16.length == 0, k16);
+		/* the mouse captured for the game: its keys are sent on without asking, the shell's own too */
+		await g.evaluate(() => { window.RAW = true; window.PRESS = null }); await p.mouse.click(box.x + 100, box.y + 100); await g.waitForFunction(() => window.PRESS); await g.evaluate(() => PRESS); await wait(100);
+		await p.evaluate(() => { document.activeElement && document.activeElement.blur() }); await g.evaluate(() => GOT.splice(0)); await KD(); const k17a = await keysGot();
+		await p.evaluate(() => { document.activeElement && document.activeElement.blur(); SHELL_PTR.key({down: true, code: 'KeyA', key: 'a'}); SHELL_PTR.key({down: false, code: 'KeyA', key: 'a'}) }); await wait(150); const k17b = await keysGot(), b17 = await active();
+		ok('17. while the mouse is captured for the game: a key on the desktop page, and one the shell sends on (mk), both reach it; the keyboard goes back to its frame', k17a.join() == 'dKeyW' && k17b.join() == 'dKeyA,uKeyA' && b17 == 'gf', {k17a, k17b, b17});
+		await g.evaluate(() => ask('unlock')); await wait(100);
+		if (KIT171) {
+			/* the game kit 1.7.1: RG.wantKeys asks, and a key sent on is a keydown in the game's own document */
+			await g.evaluate(() => { window.KK = []; addEventListener('keydown', e => KK.push([e.code, e.isTrusted, !!e.relayed])); RG.wantKeys(true) }); await wait(150);
+			await p.evaluate(() => { GW.focus(); document.activeElement && document.activeElement.blur() }); await p.keyboard.down('KeyD'); await wait(150); await p.keyboard.up('KeyD'); await wait(100);
+			const k18 = await g.evaluate(() => { const k = KK.slice(); RG.wantKeys(false); return k });
+			ok('18. through the game kit 1.7.1: RG.wantKeys(true), then a key on the desktop page is a keydown in the game (marked as sent on)', JSON.stringify(k18) == '[["KeyD",false,true]]', k18);
+		} else console.log('SKIP 18. the game kit 1.7.1 (rudolfos-library) is not next to this repository');
 		/* outside the shell (the Native desktop's page, or a browser): no lock */
 		await p.evaluate(() => { SHELL = null });
 		const h12 = await g.evaluate(() => ask('hello')); const r12 = await g.evaluate(() => ask('lock'));

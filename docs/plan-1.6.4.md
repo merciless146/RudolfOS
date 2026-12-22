@@ -3883,3 +3883,113 @@ script the shell adds to every page (`iso/shell/shell.js`, its `contextmenu` lis
   Tor item.
 - **Owner's checklist:** right-click a link on YouTube and on a news site, on Native and Chromium mode: copy it, open it in a
   new tab, a private window and a Tor window.
+
+### Archive Manager and File Explorer: fixes and refinements (track A2)
+The owner, 2026-12-21 (17:06 CST): "Set up another task to work on the 'archive manager' and 'file explorer' apps to do the
+necessary fixes and refinements that still need to be made." Claude's scheduled track A2 (trig_01Pzds31FnCQUHkk2n6SFNKY): this list
+first, then one item a PR, in this order. **Not this track's:** File Explorer's reach (Part 20: tracks X and W), the missing download
+(Part 21 item 9), Native's text smoothing (Part 27) and Oracle's buttons (Part 21 item 7: track N).
+
+**How the list was made (2026-12-22, main a69b546e):** the apps' own checks all pass in Chromium (dlzip61_t 43/43, zipnames163_t 5/5,
+files_t 8/8, xpick63_t 41/41, home163_t 8/8, hometwo164_t 7/7, explorer-desk161_t 42/42, dirpick164_t 20/20); then the apps were
+used as a person would in the page (Playwright's Chromium, a stand-in rudolfd, ports 8611-8615) with made-up archives (a ZIP with
+`..`, `./`, `__proto__`, backslashes, accents, spaces, a 70-letter name and two names differing only in case; a TAR with `..`, a link,
+a 120-letter name; an encrypted ZIP; TAR.GZ, .TGZ, TAR.XZ, and the first bytes of a 7Z and a RAR; 150 MB of zeros packed in 153 KB),
+and with hometwo164_t's stand-in holding a project folder of 238,334 files (the owner's Freebuff-local) and a folder of 20,000.
+Native: `iso/qt/native/same_t.sh` with a real rudolf-native (WebKitGTK 2.52) for `explorer`, `file-menu`, `file-rename`,
+`file-openwith` and `desk-files`: all within 2 % of Chromium's pictures (0.06-1.03 %) with faketime, as the workflows run it
+(without faketime the Native side drew the page dark at 20:00 local time while Chromium drew it light: a test set-up difference,
+noted under item 16). Lite: the File Explorer transfers check's webkit job (a real rudolf-webkit) is green on main's last run
+(50931763540); its native-side and native-cloud reds are Part 27's. Sizes: S a day or less, M two to three, L more.
+
+1. **Files kept on the disk are left out of a ZIP without a word, or written into it as their reference (data loss).** File
+   Explorer's *Compress* and *Download* (several items), and Archive Manager's *New archive from files…*, go through `vfsToZip`
+   (files25.js), which skips every `rudolfdisk:` reference (a file over 1.5 MB, a download): a folder holding `BIG.ISO` and `SMALL.TXT`
+   became a ZIP of `SMALL.TXT` only, and a new archive of `BIG.ISO` alone an empty ZIP ("0 file(s)"). Archive Manager's *Add a file…*
+   (apps25a.js) writes `String(v)`, so the ZIP held the text `rudolfdisk:{"p":"/home/rudolf/Downloads/big.iso",…}` under the file's
+   name. Someone who compresses a folder to keep or send it, and deletes the original, loses the files. **Fix:** every reference's
+   bytes read through its `/dlf/` link (as the viewers open them) into the ZIP, with the progress window and Cancel; past what the
+   page can hold (a total over 256 MB) it stops before writing anything and names the files, and the message says which were too
+   large; *Add a file…* the same. **Test:** `iso/qt/shell2/zipref164_t.js` (Chromium; the page's code, so Lite and Native through the
+   File Explorer transfers check's jobs): a folder with a reference compressed, downloaded and made a new archive, each ZIP read
+   back byte for byte; a reference too large said and nothing written. S-M. **Status:** next (track A2's first PR).
+2. **A ZIP bomb under 1.5 MB fills the page (security: the desktop itself on Chromium mode).** An archive up to 1.5 MB is unpacked in
+   the page (`zipToVfs`, Archive Manager's `extract`) with no limit on what it unpacks to: 153 KB gave 150 MB in C: and a heap of
+   670 MB; 1.5 MB of the same is over a gigabyte, and the page (on Chromium mode, the whole desktop) dies. The disk path checks the
+   free space first; the page does not. **Fix:** the declared unpacked total read from the ZIP's directory before anything is
+   written; over 64 MB it goes the disk path (`dlzToDisk`, which already checks the space), and while inflating the real bytes are
+   counted, stopping (nothing kept) past the declared size. **Test:** `zipbomb164_t.js`: 150 MB from 153 KB sent to the disk path, a
+   ZIP whose directory lies stopped with nothing written, the heap under a bound. S. Security-sensitive: reviewed by a fresh session.
+3. **The TAR reader writes `..` and `.` as folders, links as files, and cuts long names (security).** `tarEntries` (apps25a.js)
+   takes every header as it is: `../up.txt` became a folder named `..` in C:, `./x` a folder `.`, a symbolic link an empty file
+   `LINK`, a pax header a file `././@PaxHeader`, and a 120-letter name its first 100 letters (its type lost). C: cannot hold `.` or
+   `..` (`validName`), and on an account whose files are on the disk rudolfd refuses such a path (`home_rel_ok`), so nothing leaves
+   the folder, but the page keeps a folder it can never save. **Fix:** as `dlzip.sh` does for a ZIP: `..` or an absolute name
+   refuses the whole archive, with the reason; links and special files left out and counted; pax `path` and GNU `L` long names read;
+   a header whose checksum fails ends the reading as damaged. **Test:** `tarsafe164_t.js` with made-up TARs. S. Security-sensitive.
+4. **Archive Manager's own Extract loses a file whose name differs from another only in case, and Add replaces without asking (data
+   loss).** Archive Manager has its own copy of the extraction (apps25a.js), older than `zipToVfs`'s fix of 1.6.3 Part 26 item 2:
+   `Readme.txt` and `README.TXT` became one `README.TXT` holding the second, and nothing says which names changed. *Add a file…*
+   puts a file over one of the same name in the ZIP silently. **Fix:** the window extracts through `zipToVfs` (the free name, the
+   "names were changed" line) and asks before replacing (Replace, Keep both, Cancel, as the disk path's `dlzAsk`). **Test:** in
+   `zipnames163_t.js`. S.
+5. **Undo deletes outright what Extract here, Compress, Copy or New folder made, even after it was changed (data loss).**
+   `doUndo` (files25.js) deletes a `create` or `copy` item for good, not to the Trash, whatever happened to it since: a folder
+   extracted, then filled by another window or a Linux app, is gone with a Ctrl+Z. **Fix:** Undo of these puts the item in the Trash
+   (said so: "Moved to the Trash: …"), and asks first when it changed since it was made. **Test:** `xundo164_t.js`. S.
+6. **A name cut to 60 letters loses its extension.** C:'s 60-letter rule (`zipToVfs`, Archive Manager) cuts the end:
+   `xxxx…(70).txt` became a typeless `XXXX…` that opens in nothing. **Fix:** the cut keeps the extension (`NAME~1.TXT`-style: the
+   start, then `.TXT`), said in the changed-names line. **Test:** in `zipnames163_t.js`. S.
+7. **File Explorer with a very large home: read folders as they are opened (the owner's suggestion of 2026-12-21).** #1401 shows
+   the desktop's own folders first, but the page still loads the whole home and keeps it: with 238,334 files (the stand-in, this
+   container; the Vivobook is slower) each page holds 159 MB, **every save takes 0.7 s with the page frozen 0.57 s**, and **every
+   15 s re-read 0.8 s, frozen 0.57 s**, in every page (on Native, every window); rudolfd walks the whole home for each; and a home
+   over 200,000 items is cut (`HOME_TREE_LIM`), so the rest is never shown (System health says so). **Fix, in three PRs:** (a) the
+   home's folders outside the desktop's own read when a window opens them, through rudolfd's existing `home/list` (no new request),
+   kept as "not read yet" in C: so a save never takes an unread folder for deleted, and search, Recent and the chooser read what
+   they need; (b) the save compares only the folders read; (c) the 15 s re-read only of the folders read, and none while a folder
+   is watched (`fs/watch`, Part 20 item 4, as it is). **Test:** `homelazy164_t.js` (the 238,334-file stand-in: first view, a save,
+   a re-read, each under 100 ms frozen; a folder past 200,000 shown; nothing deleted on the disk by any of them) and homeapi_t's
+   cases for `home/list` as the account's user. L. Security-sensitive (the account's files): reviewed by a fresh session.
+8. **A folder of 20,000 items: 4.7 s to show, 1.8 s frozen.** `draw` (files25.js) makes a row for every item (20,002 in the page);
+   every arrow key sorts the whole folder again (`rowsFor`). **Fix:** the rows drawn as they come into view (the details and icon
+   views), the sort kept until the folder or the order changes. **Test:** `xbig164_t.js` (Chromium, Lite, Native: first rows under
+   500 ms, scrolling to the end, a selection kept across the scroll). M.
+9. **Archives other than ZIP open as bytes in Notepad.** A `.TAR` opens in Notepad, though Archive Manager's Open and its
+   Properties list it (`openPath` sends only ZIP to it); `.TAR.GZ`, `.TGZ`, `.GZ`, `.TAR.XZ`, `.BZ2`, `.ZST`, `.7Z` and `.RAR` open
+   in Notepad too. **Fix:** every archive type to Archive Manager; TAR.GZ, TGZ and GZ read in the page (the browser's own
+   `DecompressionStream('gzip')`, no new software), under item 2's limit; for TAR.XZ, 7Z and RAR a plain sentence ("Rudolf OS cannot
+   open .7z archives yet. A Linux app such as 7-Zip can: App Store › Linux apps") and the Linux app offered when one is installed.
+   (1.6.3 Part 26 item 5's formats.) **Test:** `arcformats164_t.js`. M.
+10. **An encrypted ZIP is "could not be read", or fails only when extracted.** In the page: "This archive could not be read."; on
+    the disk path the list looks whole and Extract ends with "it may be damaged, protected by a password, or…". **Fix:** the
+    encrypted flag read from the ZIP (both paths) and said at once: "This ZIP is protected by a password"; then a password field,
+    sent to `dlzip.sh` in its request file, never on a command line (1.6.3 Part 26 item 5). **Test:** `dlzip164_t.sh` (host, real
+    unzip) and `dlzip61_t.js`. S (said) + M (the password). Security-sensitive (rudolfd's request file).
+11. **One window for every archive, and one file out of a big one.** Archive Manager is two windows by where the file is: in the page
+    (up to 1.5 MB: Extract all, Extract selected, Add, New) and on the disk (Extract here, Extract to…): neither offers what the other
+    does, and a big archive can only be extracted whole (1.6.3 Part 26 item 3: `dl/zip` an entry's bytes and a range for a preview,
+    `dl/unzip` a list of names). **Fix:** one window with both rows of buttons, Extract selected and a preview on the disk path. L.
+    Security-sensitive (rudolfd's requests).
+12. **Install from the archive** (1.6.3 Part 26 item 4: an archive holding a `.RAPP`, `.DEB`, `.EXE`, `.MSI`, `.AppImage`, `.run`,
+    `install.sh` named above the list with *Install…*, handed to what exists, with its prompts). M.
+13. **The archive window's small things** (1.6.3 Part 26 item 7): folders shown as a tree, not as flat paths (`sub/two.txt`); sort and
+    a filter; Select all/none; the ticked count and size; Extract selected off until something is ticked; Enter extracts; several
+    files and a folder added at once; Remove; packed and unpacked totals in the title; a new archive from several files. M.
+14. **The keyboard in File Explorer.** Missing: Shift+arrows (a range), Home, End, Page Up/Down, Left/Right in the icon view (Up/Down
+    move one item there, not one row), typing a name's first letters, Ctrl+L / Alt+D / F4 for the address bar, Ctrl+Shift+N, Escape
+    to clear the selection. **Test:** `xkeys164_t.js` on the three engines. S-M.
+15. **Names on the disk put in capitals (the owner's decision).** A file of the account's home renamed or made in File Explorer is
+    written in capitals (`startRename` upper-cases; `NEW FOLDER`), so `package.json` renamed to `package2.json` is `PACKAGE2.JSON` to
+    every Linux app. 1.6.3 Part 26 item 2 left C:'s capitals as the owner's call. **Needs the owner's decision:** keep the case
+    typed for files in the home on the disk (C:'s own system folders unchanged), or not.
+16. **Native's page dark while Chromium's is light, when the test runs without faketime** (seen once in this list's run at about 20:00
+    local time, `explorer` and `file-menu` 85-87 % different; light and within 2 % with faketime). To be understood before it is
+    taken for a test artefact: what decides the theme on each engine at that hour. S (finding the cause).
+17. **File Explorer as a native program** (1.6.3 Part 27, never built: `rudolf-files`, 15-40 MB a window instead of ~100 MB). By
+    AGENTS.md a native app built from the page's own is Freebuff's; with item 7 in, it is less pressing. **Needs the owner's
+    decision:** keep it in 1.6.4 (and who builds it), or move it to 1.6.5.
+
+**The order:** 1, 2, 3, 4, 5, 6, 7 (a, b, c), 8, 9, 10, 14, 11, 13, 12, 16; 15 and 17 wait on the owner. One PR at a time, each
+with the test that would have caught it, wired into a workflow; the security-sensitive ones (2, 3, 7, 10, 11) say a fresh Claude
+session should review them before the merge.
