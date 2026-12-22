@@ -7,8 +7,9 @@ const DC_LAST={key:'',full:false};
 const dcB=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':b>=1e6?Math.round(b/1e6)+' MB':Math.round(b/1e3)+' KB';
 /* the drives it can copy onto: partitions with a file system, not the one copied from, not a Rudolf OS stick's own parts */
 async function dcTargets(srcDev){let r;try{r=await rd('disks')}catch(e){return[]}const out=[];
- (r.disks||[]).forEach(dk=>{if(/^dm-/.test(dk.name)||dk.partitions.some(x=>x.mount&&!/^\/media\//.test(x.mount)))return;
-  dk.partitions.forEach(pt=>{if(!pt.fs||/^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$/.test(pt.fs)||pt.label=='RUDOLFDATA'||pt.label=='RUDOLF EFI'||/^RUDOLF_BOOT/.test(pt.label||'')||pt.name==srcDev||pt.readonly&&pt.mount)return;   /* (1.6.4 Part 20, track DP: a drive opened read only takes no copy) */
+ (r.disks||[]).forEach(dk=>{const own=typeof drvParts=='function'?drvParts(dk):null;   /* (1.6.4 Part 20, track DO: of Rudolf OS's own disk only Windows' beside it) */
+  if(own===null&&(/^dm-/.test(dk.name)||dk.partitions.some(x=>x.mount&&!/^\/media\//.test(x.mount))))return;
+  (own||dk.partitions).forEach(pt=>{if(!pt.fs||/^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$/.test(pt.fs)||pt.label=='RUDOLFDATA'||pt.label=='RUDOLF EFI'||/^RUDOLF_BOOT/.test(pt.label||'')||pt.name==srcDev||pt.readonly&&pt.mount)return;   /* (1.6.4 Part 20, track DP: a drive opened read only takes no copy) */
    out.push({dev:pt.name,mount:pt.mount,fs:pt.fs,bytes:pt.bytes,removable:dk.removable,internal:!!pt.internal,mine:pt.mine,readonly:!!pt.readonly,label:(pt.label||pt.name)+' ('+dcB(pt.bytes||0)+(dk.model?', '+dk.model:'')+')'})})});
  return out.sort((a,b)=>(b.removable?1:0)-(a.removable?1:0))}
 async function driveCopyDlg(remote,items){

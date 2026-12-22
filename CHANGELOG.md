@@ -5,6 +5,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Windows beside Rudolf OS on the same disk opens too (Part 20, "Windows on Rudolf OS's own disk").** On a computer with
+  Windows and Rudolf OS on one disk (Install beside), Windows' partition is listed under This computer with the 🛡️ shield and opens
+  after an administrator's password, as a drive inside the computer does: read only when Windows was not shut down fully, for that
+  sign-in only. Nothing else of that disk is ever offered or opened: Rudolf OS's own partitions, the EFI system partition, Microsoft
+  Reserved and Windows Recovery stay refused, and the disk itself has no Format or Eject.
 - **Windows' partition on a dual-boot computer opens from File Explorer after an administrator's password (Part 20, dual boot).**
   Drives inside the computer are listed under This computer with a 🛡️ shield. Opening one asks for an administrator's password,
   titled with the drive's name. The password goes to rudolfd once, in the request, and is not kept. Too many wrong tries are said

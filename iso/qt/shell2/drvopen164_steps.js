@@ -4,9 +4,11 @@
 // rudolfd's disks and mount (iso/qt/host/fixtures/drives_rd.py). rudolfd's events are handed to the page's own dispatcher (evDispatch).
 // A module: STEPS is the page's code, as a string.
 //   await __dp164(ADMIN, PASSWORD) -> {checks: [[name, ok, detail]...]}  (DP_N checks)
+//   (23 to 28, track DO: Windows and Rudolf OS on one disk, Install beside's dual boot: of Rudolf OS's own disk, rudolfd's "system",
+//    only the partition devplug would open, "opens", in every place; the rest refused with devplug's words, never asked)
 //   await __dp164show(ADMIN, PASSWORD) -> File Explorer with the drives inside the computer and a read-only one open: its box, for a picture
 // (no // comments in the page's code: Native's test gives it as one line)
-const DP_N = 22;
+const DP_N = 28;
 const STEPS = String.raw`(function(){
  const wait=ms=>new Promise(r=>setTimeout(r,ms)),W3='nvme0n1p3',W4='nvme0n1p4',SP='nvme1n1p1',ST='sdb1';
  const FAST='Windows did not shut down fully: turn off Fast Startup in Windows to save here';
@@ -17,6 +19,13 @@ const STEPS = String.raw`(function(){
    {name:'sdb',removable:true,model:'Test stick',bytes:8589934592,partitions:[{name:ST,fs:'vfat',label:'STICK',bytes:8589934592}]}],
   internal:[W3,W4,SP],readonly:{[W4]:FAST},admin:[n,pw],who:'account',
   files:{[W3]:[{name:'Users',dir:true,size:0,mtime:1.75e12},{name:'pagefile.sys',dir:false,size:4096,mtime:1.75e12}],[W4]:[{name:'Backup',dir:true,size:0,mtime:1.75e12}],[ST]:[{name:'photo.jpg',dir:false,size:2048,mtime:1.75e12}],[SP]:[{name:'Games',dir:true,size:0,mtime:1.75e12}]}});
+ const O1='nvme0n1p1',O3='nvme0n1p3',OWNW="this is Rudolf OS's own disk";
+ window.__dp164one=(n,pw,legacy)=>T({reset:true,disks:[{name:'nvme0n1',removable:false,model:'Laptop disk',bytes:256060514304,...(legacy?{}:{system:true}),partitions:[{name:O1,fs:'vfat',label:'SYSTEM',bytes:104857600},{name:'nvme0n1p2',fs:'',label:'',bytes:16777216},
+    {name:O3,fs:'ntfs',label:'Windows',bytes:128849018880,...(legacy?{}:{opens:true})},{name:'nvme0n1p4',fs:'ntfs',label:'Recovery',bytes:734003200},{name:'nvme0n1p5',fs:'vfat',label:'RUDOLFBOOT',bytes:268435456},
+    {name:'nvme0n1p6',fs:'iso9660',label:'RUDOLF',bytes:4294967296},{name:'nvme0n1p7',fs:'ext4',label:'RUDOLFDATA',bytes:64424509440,mount:'/persist'}]},
+   {name:'sdb',removable:true,model:'Test stick',bytes:8589934592,partitions:[{name:ST,fs:'vfat',label:'STICK',bytes:8589934592}]}],
+  internal:[O1,'nvme0n1p2',O3,'nvme0n1p4','nvme0n1p5','nvme0n1p6','nvme0n1p7'],readonly:{},admin:[n,pw],who:'account',files:{[O3]:[{name:'Users',dir:true,size:0,mtime:1.75e12}],[ST]:[{name:'photo.jpg',dir:false,size:2048,mtime:1.75e12}]}});
+ const OTHER=/^(SYSTEM|Recovery|RUDOLFBOOT|RUDOLF|RUDOLFDATA|nvme0n1p2) \(|Rudolf OS data/;
  let X=null;
  const grp=t=>X.body.querySelector('.xside .xsg[data-sec="'+t+'"]');
  const rowsOf=t=>{const g=grp(t);return g?[...g.querySelectorAll('.xsi')]:[]};
@@ -102,6 +111,25 @@ const STEPS = String.raw`(function(){
   ok('21. the stick\'s look for backups never asks: an internal drive left closed, no prompt',/opens after an administrator’s password/.test(s1)&&!pr()&&(await mounts()).length==m+1&&(await mounts()).at(-1)[3]=='',{s1,p:!!pr()});
   const sp=stkMount({name:SP,internal:true,mount:''});await answer(N,PW);const sm=await sp.catch(e=>({err:e.message}));
   ok('22. the stick\'s backup onto a drive chosen: the prompt, then the drive',sm&&sm.path=='/media/'+SP&&sm.mine===true,sm);
+  await __dp164one(N,PW);home();X.xNetApi.side();await until(()=>row('Windows')&&row('STICK'));await wait(300);
+  const tc1=rowsOf('This computer').map(d=>d.dataset.lab+'|'+(d.dataset.drvstate||'')+'|'+!!d.querySelector('.drvshield')),dr1=rowsOf('Drives').map(d=>d.dataset.lab);
+  const wr=row('Windows');let fm=false;if(wr){wr.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:40,clientY:40}));await wait(150);fm=[...document.querySelectorAll('.ctx')].some(c=>/Format/.test(c.textContent));try{cmenuClose()}catch(e){}document.querySelectorAll('.ctx').forEach(c=>c.remove())}
+  ok('23. Windows and Rudolf OS on one disk (rudolfd\'s "system"): This computer lists Windows\' partition with the shield, and nothing else of that disk (its EFI system partition, MSR, Windows Recovery, RUDOLFBOOT, RUDOLFMEDIA, RUDOLFDATA) anywhere; no Eject, no Format on it',
+   tc1.length==3&&/^Windows \(.+\)\|ask\|true$/.test(tc1[2])&&!tc1.concat(dr1).some(x=>OTHER.test(x))&&dr1.some(x=>/^STICK /.test(x))&&!!wr&&!wr.querySelector('.xej')&&!fm,{tc1,dr1,fm});
+  await tap('Windows');await answer(N,PW);await until(()=>ad()=='/media/'+O3&&X.body.querySelector('.xc tr[data-k="R:Users"]'));m=await mounts();
+  ok('24. ...Windows\' partition opens after the administrator prompt, its files shown; the pane\'s button closes it (no eject)',ad()=='/media/'+O3&&m.at(-1)[2]=='dev='+O3&&JSON.parse(m.at(-1)[3]).n==N&&X.body.querySelector('.xrb .rej').textContent=='⏏ Close',{ad:ad(),m:m.slice(-2)});
+  X.body.querySelector('.xrb .rej').click();await until(()=>/is closed/.test(stat()));
+  const dt=(await dcTargets(ST)).map(t=>t.dev),bt1=(await brTargets('nvme0n1')).map(t=>t.dev);
+  ok('25. Copy to another drive offers Windows\' partition of that disk and nothing else of it; Bring your files from that disk never offers it as a target',dt.length==1&&dt[0]==O3&&!bt1.some(d=>/^nvme0n1/.test(d)),{dt,bt1});
+  const nl2=(await T()).calls.length;const rfj=document.createElement('input');rfj.type='file';rfPick(rfj,{});await until(()=>[...document.querySelectorAll('.rfpick .rfplaces button')].some(x=>/Windows/.test(x.textContent)));
+  const pp=[...document.querySelectorAll('.rfpick .rfplaces button')].map(x=>x.textContent);const pk2=document.querySelector('.rfpick');if(pk2)pk2.querySelector('.rfcancel').click();
+  const EW2=await emuAddGames(()=>{});await until(()=>[...EW2.body.querySelectorAll('.eaplaces button')].some(x=>/Windows/.test(x.textContent)));const ep=[...EW2.body.querySelectorAll('.eaplaces button')].map(x=>x.textContent);EW2.close();
+  const one=a=>a.filter(x=>/Windows/.test(x)).length==1&&!a.some(x=>/(SYSTEM|Recovery|RUDOLFBOOT|RUDOLFDATA|RUDOLF\b)/.test(x));
+  ok('26. Rudolf\'s picker and Emu\'s places: Windows\' partition of that disk, nothing else of it',one(pp)&&one(ep)&&(await T()).calls.length>=nl2,{pp,ep});
+  let ow='';m=(await mounts()).length;try{await drvOpen({name:O1,internal:true,mount:''},{title:'SYSTEM'})}catch(e){ow=e.message}
+  ok('27. the EFI system partition of that disk asked for all the same (as a crafted page would): refused with devplug\'s words, no prompt',ow==drvSay(OWNW)&&!pr()&&(await mounts()).length==m+1,{ow,p:!!pr()});
+  await __dp164one(N,PW,1);X.xNetApi.side();await until(()=>row('STICK')&&!row('Windows'));await wait(300);const tl=rowsOf('This computer').concat(rowsOf('Drives')).map(d=>d.dataset.lab);
+  ok('28. an older rudolfd (no "system", "opens"): Rudolf OS\'s own disk left out whole, as before',!tl.some(x=>/^Windows \(|^SYSTEM|^Recovery|^RUDOLF/.test(x))&&tl.some(x=>/^STICK /.test(x))&&drvParts({name:'nvme0n1',partitions:[{name:O3,fs:'ntfs'},{name:'nvme0n1p7',mount:'/persist'}]}).length==0,tl);
  }catch(e){ok('the steps ran',0,String(e)+' | '+String(e&&e.stack||''))}return{checks:C}};
 })();`;
 module.exports = {STEPS, DP_N};

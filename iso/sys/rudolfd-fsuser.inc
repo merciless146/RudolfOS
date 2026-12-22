@@ -437,6 +437,36 @@ static void fsu_media_deny(void)
 	}
 	if (d) closedir(d);
 }
+/* 1.6.4 (docs/plan-1.6.4.md Part 20, "Windows on Rudolf OS's own disk"; track DO): Rudolf OS's own disk, and the partitions of it
+   devplug would open (Windows' beside it, after the administrator prompt), as the drives helper's own-parts says them: asked once
+   for each GET disks and each internal mount. What it says opens nothing (devplug mount-internal checks again); it lets GET disks
+   say "system" and "opens", and a mount of the rest of that disk be refused before an administrator is asked */
+#define FSU_OWNMAX 64
+static char fsu_own_disk[8][33], fsu_own_part[FSU_OWNMAX][33]; static int fsu_own_nd, fsu_own_np;
+static void fsu_own_load(void)
+{
+	fsu_own_nd = fsu_own_np = 0;
+	if (live || root_home_here) return;
+	const char *av[] = { "drives", "own-parts", NULL };
+	char *o = root_out(av, 0), *save = NULL;
+	for (char *l = strtok_r(o, "\n", &save); l; l = strtok_r(NULL, "\n", &save)) {
+		if (!strncmp(l, "disk ", 5) && safe_word(l + 5, 32) && fsu_own_nd < 8) snprintf(fsu_own_disk[fsu_own_nd++], 33, "%s", l + 5);
+		else if (!strncmp(l, "part ", 5) && safe_word(l + 5, 32) && fsu_own_np < FSU_OWNMAX) snprintf(fsu_own_part[fsu_own_np++], 33, "%s", l + 5);
+	}
+	free(o);
+}
+static int fsu_own_is_disk(const char *d) { for (int i = 0; i < fsu_own_nd; i++) if (!strcmp(fsu_own_disk[i], d)) return 1; return 0; }
+static int fsu_own_opens(const char *p) { for (int i = 0; i < fsu_own_np; i++) if (!strcmp(fsu_own_part[i], p)) return 1; return 0; }
+/* the disk a partition is on, from the stand-in or real /sys (its class/block link's folder above it), or "" */
+static void fsu_disk_of(const char *dev, char *disk, size_t dn)
+{
+	disk[0] = 0; if (!safe_word(dev, 32)) return;
+	char p[600], l[PATH_MAX]; snprintf(p, sizeof p, "%s/class/block/%s", fsu_sys, dev);
+	ssize_t n = readlink(p, l, sizeof l - 1); if (n <= 0) return; l[n] = 0;
+	snprintf(p, sizeof p, "%s/class/block/%s/partition", fsu_sys, dev);
+	if (access(p, F_OK)) { snprintf(disk, dn, "%s", dev); return; }
+	char *e = strrchr(l, '/'); if (!e) return; *e = 0; char *b = strrchr(l, '/'); if (b && safe_word(b + 1, 32)) snprintf(disk, dn, "%s", b + 1);
+}
 /* POST mount?dev=DEV for an internal partition, body {"n":ADMINISTRATOR,"p":PASSWORD} (or "fp:" and a finger's answer): the
    administrator prompt, checked here (desk_admin_check: its lockout and log); an account signed in, never Guest or nobody; said
    in the security log. Without the answer: 403 {"ok":false,"error",...,"prompt":"admin","internal":true}, so the page asks */
@@ -444,6 +474,9 @@ static void fsu_mount_internal(struct req *r, const char *dev)
 {
 	if (strcmp(r->method, "POST")) { reply_err(r->fd, 405, "use POST"); return; }
 	char s[80]; dlz_sess(s, sizeof s);
+	/* (track DO: on Rudolf OS's own disk only what devplug would open, Windows' beside it; the rest refused with devplug's words,
+	    before an administrator is asked for nothing) */
+	{ char dk[40]; fsu_disk_of(dev, dk, sizeof dk); fsu_own_load(); if (*dk && fsu_own_is_disk(dk) && !fsu_own_opens(dev)) { reply_err(r->fd, 403, "this is Rudolf OS's own disk"); return; } }
 	if (!*s || !strcmp(s, "guest") || !home_acct_ok(s)) { reply_err(r->fd, 403, !*s ? "an internal drive opens once an account is signed in, after the administrator prompt" : "Guest cannot open a drive inside this computer"); return; }
 	char *an = NULL, *ap = NULL, why[200] = "";
 	if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
@@ -466,6 +499,7 @@ static void fsu_mount_internal(struct req *r, const char *dev)
 static void fsu_disk_part_json(str *s, const char *dev)
 {
 	sadd(s, ",\"internal\":%s", fsu_drive_internal(dev) ? "true" : "false");
+	if (fsu_own_opens(dev)) sadd(s, ",\"opens\":true");   /* (track DO: Windows' on Rudolf OS's own disk; fsu_own_load first) */
 	char *c = fsu_drive_rec(dev); if (!c) return;
 	const char *ro = dj_get(c, "readonly"); char *w = dj_str(dj_get(c, "why"));
 	sadd(s, ",\"readonly\":%s", ro && !strncmp(dj_ws(ro), "true", 4) ? "true" : "false");
