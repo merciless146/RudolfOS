@@ -89,6 +89,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Developers: Blitzen's evaluation (track B2): `iso/qt/blitzen/eval164/`, 59 problems people meet on Rudolf OS and 16 hostile
+  requests, asked of the real model engine with Rudolf OS's own model, its context packs, its look-up and its Wi-Fi diagnosis, and
+  scored (the Blitzen evaluation check); the results and the improvements they call for are in `docs/plan-1.6.4.md`.
 - Developers: `docs/dualboot-hardware-test.md`, the owner's real-hardware test of Rudolf OS beside Windows (install beside,
   switching, Windows untouched, larger, the Windows partition opened, smaller from Recovery, encrypted), for the next beta.
 - Native Settings › Network: the Sharing section is where the page has it, after Metered connection (it was at the end, after VPN).
