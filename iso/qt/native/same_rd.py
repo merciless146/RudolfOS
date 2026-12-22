@@ -467,6 +467,17 @@ class H(http.server.BaseHTTPRequestHandler):
             if m == 'POST': ST['micmuted'] = q == 'muted=1'
             return self.j({'ok': True, 'users': json.loads(rd('mic', b'[]')), 'muted': ST.get('micmuted', False)})
         if w == 'shell' and m == 'GET' and rd('shell'): return self.j(json.loads(rd('shell')))   # (1.6.3 Part 3: DIR/shell, rudolfd's real tabs' status for a case: active, the desktop in the shell)
+        # (1.6.4, track M: the network pop-up's Wi-Fi part) DIR/wifi, a case's Wi-Fi: rudolfd's wifi/status, wifi/scan, wifi/bands and wifi/radios
+        # answers ({"ok": true, "raw": wifi.sh's lines}) by request; the changes answered as rudolfd answers them, each kept in DIR/calls
+        if w.startswith('wifi/') and rd('wifi'):
+            W = json.loads(rd('wifi'))
+            if w in W and (m == 'GET' or w == 'wifi/scan'): return self.j(W[w])
+            if m == 'POST':
+                note('POST ' + w + ('?' + q if q else '') + ' ' + b.decode(errors='replace').split('\n')[0])
+                if w == 'wifi/connect': open(os.path.join(D, 'wifijob2'), 'w').write(b.decode(errors='replace').split('\n')[0])   # (its job, as rudolfd's: done at the next look)
+                return self.j({'ok': True, 'message': 'Done.'})
+        if w == 'job' and m == 'GET' and rd('wifi') and rd('wifijob2') is not None:
+            n = rd('wifijob2').decode(errors='replace'); os.unlink(os.path.join(D, 'wifijob2')); return self.j({'ok': True, 'running': False, 'name': 'wifi', 'status': 0, 'log': 'Connected to ' + n})
         if w == 'vpn' and rd('vpn'): return self.j(json.loads(rd('vpn')))   # (1.6.2 Part 33: DIR/vpn, a case's VPNs, as rudolfd's GET vpn)
         if w == 'net/portal' and m == 'GET':   # (1.6.3 Part 24: rudolfd's GET net/portal, from DIR/net's "portal" when a case gives one)
             n = json.loads(rd('net')) if rd('net') else json.loads(rd('tm')).get('net') or {} if rd('tm') else {}   # (1.6.4 Part 16: else settings_rd.json's net, settings_t.js's SET_NOINET)

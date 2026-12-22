@@ -112,6 +112,31 @@ const VPNS = {ok: true, wireguard: true, active: 'v00000001', me: {name: 'Ann', 
   {id: 'v00000001', name: 'Home', type: 'wireguard', policy: 'everyone', on: true, state: 'connected', by: 'Ann', mayOn: true, mayOff: true, why: ''},
   {id: 'v00000002', name: 'Work office', type: 'wireguard', policy: 'admins', on: false, state: 'off', by: '', mayOn: true, mayOff: true, why: ''}]};
 CASES.push({n: 'fly-net-vpn', set: {}, rd: {vpn: VPNS}, fly: 'net', parts: ['fly']});
+/* 1.6.4 (track M, the owner 2026-12-21: the network pop-up "not fully displayed on Native, compared to Chromium"): with Wi-Fi tools there
+   (every computer with Wi-Fi), the page's pop-up holds the Wi-Fi part (wifi26.js wifiPanel: the network in use, the networks in range,
+   Join a hidden network, the radios, Saved networks, Country) under the adapters; the longest states: Wi-Fi and a cable, a VPN,
+   mobile data in reserve, no internet */
+const WIFINET = {ok: true, gateway: '192.168.1.1', dns: '192.168.1.1', wifiTools: true, interfaces: [{name: 'wlan0', ip: '192.168.1.5/24', state: 'up', wireless: true, virtual: false, default: true, ssid: 'Home', rssi: -55, internet: true},
+  {name: 'enp2s0', ip: '', state: 'down', wireless: false, virtual: false, default: false}]};
+const WIFI = {'wifi/status': {"ok": true, "raw": "wpa_state=COMPLETED\nssid=Home\nip_address=192.168.1.5\nRSSI=-55\nLINKSPEED=433\ncountry=DE\nadapter=wlan0\nsaved=0\tHome\tany\t[CURRENT]\nsaved=1\tCafe Guest\tany\t\nwlan=wlan0\t3c:a9:f4:00:11:22\tpci\tiwlwifi\tIntel Wi-Fi 6 AX201"},
+  'wifi/scan': {"ok": true, "raw": "bssid / frequency / signal level / flags / ssid\n3c:a9:f4:aa:00:01\t5180\t-55\t[WPA2-PSK-CCMP][ESS]\tHome\n3c:a9:f4:aa:00:02\t2437\t-62\t[WPA2-PSK-CCMP][ESS]\tHome\n10:20:30:40:50:60\t2412\t-71\t[ESS]\tCafe Guest\n10:20:30:40:50:61\t5500\t-80\t[WPA2-PSK+SAE-CCMP][ESS]\tNeighbour 5G\n10:20:30:40:50:62\t2462\t-84\t[WPA2-EAP-CCMP][ESS]\tOffice"},
+  'wifi/bands': {ok: true, raw: 'adapter=wlan0\t3c:a9:f4:00:11:22\tpci\tIntel Wi-Fi 6 AX201\nband=2.4\ton\nband=5\ton\nfreq=5180'},
+  'wifi/radios': {ok: true, raw: 'ssid=Home\nbands=2.4 5\nradio=3c:a9:f4:aa:00:01\t5180\t-55\tinuse\nradio=3c:a9:f4:aa:00:02\t2437\t-62\t'}};
+CASES.push({n: 'fly-net-wifi', set: {}, rd: {net: WIFINET, wifi: WIFI}, fly: 'net', parts: ['fly', 'netfit']});
+CASES.push({n: 'fly-net-wifi-end', set: {}, rd: {net: WIFINET, wifi: WIFI}, fly: 'net', flyscroll: 1, parts: ['fly', 'netfit']});   /* (scrolled to its end: Saved networks, Country, Network Settings…) */
+const WIFILONG = Object.assign({}, WIFINET, {interfaces: WIFINET.interfaces.concat([Object.assign({}, CELLNET.interfaces[0], {default: false})])});
+CASES.push({n: 'fly-net-wifi-long', set: {}, rd: {net: WIFILONG, wifi: WIFI, vpn: VPNS}, fly: 'net', parts: ['fly', 'netfit']});
+CASES.push({n: 'fly-net-wifi-long-end', set: {}, rd: {net: WIFILONG, wifi: WIFI, vpn: VPNS}, fly: 'net', flyscroll: 1, parts: ['fly', 'netfit']});
+CASES.push({n: 'fly-net-wifi-act', set: {}, rd: {net: WIFINET, wifi: WIFI}, fly: 'net', wfact: 1, parts: ['wfact']});   /* (Native only: what the part does) */
+CASES.push({n: 'fly-net-wifi-noinet', set: {}, rd: {net: Object.assign({}, NOINET, {wifiTools: true}), wifi: WIFI}, fly: 'net', parts: ['fly', 'netfit']});
+CASES.push({n: 'fly-net-wifi-dark', set: {dm: 'dark', darkui: true}, rd: {net: WIFINET, wifi: WIFI}, fly: 'net', parts: ['fly', 'netfit']});
+CASES.push({n: 'fly-net-wifi-top', set: {tb: 'top'}, rd: {net: WIFINET, wifi: WIFI}, fly: 'net', parts: ['fly', 'netfit']});
+/* (not connected, nothing in range, nothing saved: short enough to need no scrolling at 125 %, with the taskbar at the left, where
+   the page's own pop-up stays on the screen when scaled: at the bottom its flyPlace mixes the zoomed and unzoomed units and puts it
+   off the screen's right edge, over the taskbar, a finding of the page's for the owner) */
+const WIFIOFF = {ok: true, wifiTools: true, interfaces: [{name: 'wlan0', ip: '', state: 'up', wireless: true, virtual: false, default: false}, {name: 'enp2s0', ip: '192.168.1.20/24', state: 'up', wireless: false, virtual: false, default: true, speed: 1000}]};
+const WIFINONE = Object.assign({}, WIFI, {'wifi/status': {ok: true, raw: 'wpa_state=DISCONNECTED\ncountry=DE\nadapter=wlan0\nwlan=wlan0\t3c:a9:f4:00:11:22\tpci\tiwlwifi\tIntel Wi-Fi 6 AX201'}, 'wifi/scan': {ok: true, raw: 'bssid / frequency / signal level / flags / ssid'}});
+CASES.push({n: 'fly-net-wifi-off-125', set: {scale: 125, tb: 'left'}, rd: {net: WIFIOFF, wifi: WIFINONE}, fly: 'net', ownplace: 1, parts: ['fly']});
 CASES.push({n: 'fly-net-vpn-off', set: {dm: 'dark', darkui: true}, rd: {vpn: Object.assign({}, VPNS, {active: null, vpns: [Object.assign({}, VPNS.vpns[0], {on: false, state: 'off', by: ''})]})}, fly: 'net', parts: ['fly']});
 /* (item 3) the notifications' pop-ups (a page's notifications: rudolfd's "memory closed" events, apps57.js; one, two, the dark theme, the
    taskbar at the top) and the call's 🎙️ (an app using the microphone, muted or not) */
@@ -267,7 +292,7 @@ const only = ONLY ? ONLY.split(',') : null;
 // ---- Standard: the page in Chromium
 let BR;
 const micSet = c => { fs.writeFileSync(path.join(D, 'mic'), JSON.stringify(c.mic || [])); if (c.mic) cp.execSync(`curl -s --noproxy '*' -X POST -H 'X-Rudolf-Token: tok160same' '${BASE}/api/mic?muted=${c.micmuted ? 1 : 0}'`) };
-const rdSet = c => { for (const k of ['deb', 'ai', 'net', 'engine', 'vpn', 'wxfail']) { const f = path.join(D, k); if (c.rd && c.rd[k]) fs.writeFileSync(f, JSON.stringify(c.rd[k])); else try { fs.unlinkSync(f) } catch (e) {} } };
+const rdSet = c => { for (const k of ['deb', 'ai', 'net', 'engine', 'vpn', 'wxfail', 'wifi']) { const f = path.join(D, k); if (c.rd && c.rd[k]) fs.writeFileSync(f, JSON.stringify(c.rd[k])); else try { fs.unlinkSync(f) } catch (e) {} } };
 async function stdCase(c) {
   fs.writeFileSync(path.join(D, 'std-on'), '');   /* (rudolfd's events Standard's while its case runs: same_rd.py, the native shell's events thread since #410) */
   XTRA.std = {}; XTRA.nat = {};
@@ -342,6 +367,9 @@ async function stdCase(c) {
     if (c.rd && c.rd.net && c.rd.net.portal) { await p.evaluate(() => np63Poll()); await p.evaluate(() => net31Poll()); await p.clock.runFor(100); await wait(200) }   /* (1.6.3: the page's first look at net/portal, as its start's) */
     if (c.fly == 'net' && c.rd && c.rd.vpn) { await p.evaluate(() => net31Poll()); await p.waitForFunction(() => typeof VPN62 == 'object' && !!VPN62.s && !!VPN62.s.vpns, null, {timeout: 10000}) }
     if (c.fly) { await p.click({clock: '#tray', vol: '#vol', net: '#net', qs: '#qsb', notes: '#ncb'}[c.fly]); await p.clock.runFor(400); await wait(300);
+      if (c.fly == 'net' && c.rd && c.rd.wifi) { await p.waitForFunction(() => !/Looking for networks/.test(document.querySelector('.np .wfl').textContent) && document.querySelector('.np .wfsv').children.length > 0 && document.querySelector('.np .wfbdn').textContent, null, {timeout: 15000}); await p.clock.runFor(400); await wait(300);
+        if (c.flyscroll) { await p.evaluate(() => { const n = document.querySelector('.np'); n.scrollTop = n.scrollHeight }); await p.clock.runFor(200); await wait(300) }
+        XTRA.std.np = await p.evaluate(() => { const n = document.querySelector('.np'), r = n.getBoundingClientRect(), b = document.getElementById('bar').getBoundingClientRect(); return {sh: n.scrollHeight, ch: n.clientHeight, st: Math.round(n.scrollTop), top: Math.round(r.top), bottom: Math.round(r.bottom), bt: Math.round(b.top), bb: Math.round(b.bottom), sb: n.scrollHeight > n.clientHeight} }) }   /* (track M: its Wi-Fi part filled in: the scan, the saved networks, the radios' note) */
       if (c.next) { await p.click('#calp .cn'); await p.clock.runFor(300); await wait(200) } await p.mouse.move(300, 300) }
   }
   rects.screen = [0, 0, W, H]; rects.wallpaper = [0, 0, W, H];
@@ -475,6 +503,28 @@ async function natCase(c, s) {
   if (c.act == 'rename' || c.act == 'openwith') { const q = fileAt(); if (q) xdo('mousemove ' + q.join(' ') + ' click 3'); await until(() => nlines('cmenu').length, 5000);
     cmClick(c.act == 'rename' ? 'Rename' : 'Open with…'); await until(() => (nst('dialog') || '').startsWith(c.act == 'rename' ? 'rename' : 'openwith'), 20000); xdo('mousemove ' + W / 2 + ' ' + (H - 100)); await wait(700) }
   if (c.fly) { const q = nhit(c.fly + ' -'); if (q) xdo('mousemove ' + q.map(Math.round).join(' ') + ' click 1'); await until(() => (nst('fly') || '-') != '-', 8000); await wait(500);
+    /* (track M: the network pop-up's Wi-Fi part read and drawn; scrolled to its end by the wheel when the case says so) */
+    if (c.fly == 'net' && c.rd && c.rd.wifi) { await until(() => / got=1 scan=[123] nets=\d+ saved=\d+ bands=1 /.test(nst('netfly') || ''), 15000); await wait(400);
+      if (c.flyscroll) { const f = (nst('fly') || '').split(' '); xdo('mousemove ' + Math.round(+f[1] + +f[3] / 2) + ' ' + Math.round(+f[2] + +f[4] / 2));
+        for (let i = 0; i < 60; i++) { const n = (nst('netfly') || '').split(' '); if (+n[2] >= +n[0] - +n[1]) break; xdo('click 5'); await wait(60) } await wait(400) }
+      /* (wfact: what its buttons do, as the page's: rudolfd's requests in DIR/calls; a field typed into; scrolled to what is out of sight) */
+      if (c.wfact) { const calls = () => { try { return fs.readFileSync(path.join(D, 'calls'), 'utf8') } catch (e) { return '' } };
+        const btn = k => { const l = nlines('flybtn').find(x => x.startsWith('flybtn ' + k + ' ')); return l ? l.split(' ').slice(2).map(Number) : null };
+        const f0 = (nst('fly') || '').split(' '), mid = Math.round(+f0[1] + +f0[3] / 2) + ' ' + Math.round(+f0[2] + +f0[4] / 2);
+        const vis = async k => { for (let i = 0; i < 30 && !btn(k); i++) { xdo('mousemove ' + mid + ' click 5'); await wait(80) } return btn(k) };
+        const click = async k => { const q = await vis(k); if (!q) return false; xdo('mousemove ' + q[0] + ' ' + q[1] + ' click 1'); await wait(700); return true };
+        const saw = (re, t) => until(() => re.test(calls()), t || 5000), A = {};
+        A.connect = await click('wf-n:1') && await saw(/POST wifi\/connect\?if=wlan0 Cafe Guest/); await wait(2500);
+        A.form = await click('wf-n:2') && !!btn('wf-pw') && !/Neighbour/.test(calls());
+        xdo('type --delay 40 hunter22pw'); xdo('key Return'); A.psk = await saw(/POST wifi\/connect\?if=wlan0 Neighbour 5G/); await wait(2500);
+        A.disconnect = await click('wf-dis') && await saw(/POST wifi\/disconnect\?if=wlan0/);
+        A.radio = await click('wf-rad') && await click('wf-rad:0') && await saw(/POST wifi\/radio\?if=wlan0&on=off&bssid=3c%3Aa9%3Af4%3Aaa%3A00%3A02/);
+        const met = () => { try { return cp.execSync(`curl -s --noproxy '*' -H 'X-Rudolf-Token: tok160same' '${BASE}/api/lsync?key=bd95metered'`).toString() } catch (e) { return '' } };
+        A.metered = await click('wf-met:0') && await until(() => /Home/.test(met()), 20000);   /* (Metered: the page's own storage, by the shell's hidden page) */
+        A.forget = await click('wf-fg:1') && !/POST wifi\/forget/.test(calls()) && await click('wf-fg:1') && await saw(/POST wifi\/forget\?if=wlan0 Cafe Guest/);
+        A.country = await click('wf-adv') && await click('wf-cc'); xdo('key BackSpace BackSpace'); xdo('type --delay 40 fr'); A.country = A.country && await click('wf-ccs') && await saw(/POST wifi\/country\?if=wlan0&cc=FR/);
+        XTRA.nat.wfact = A }
+      const n = (nst('netfly') || '').split(' '), f = (nst('fly') || '').split(' '); XTRA.nat.np = {ch: +n[0], vis: +n[1], st: +n[2], sb: n[3] == '1', top: +f[2], bottom: +f[2] + +f[4], x: +f[1]} }
     if (c.next) { const l = nlines('flybtn').find(x => x.startsWith('flybtn next ')); if (l) { const a = l.split(' '); xdo('mousemove ' + a[2] + ' ' + a[3] + ' click 1') } await wait(700) }
     xdo('mousemove 300 300'); await wait(500) }
   const read = c.read ? await neval(c.app, 'String((() => { try { return ' + c.read + ' } catch (e) { return "ERROR " + e.message } })())') : null;
@@ -504,7 +554,7 @@ async function natCase(c, s) {
     if (l) { const a = l.split(' '); xdo('mousemove ' + (+a[3] + +a[5] + 2 - 9 - 12) + ' ' + (+a[4] + 7 + 11) + ' click 1') }
     await until(() => !/^client .* app=notepad/m.test(fs.readFileSync(path.join(D, 'state'), 'utf8')), 10000); await wait(800) }
   if (c.act == 'lock') { xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return'); await until(() => nst('locked') == '0', 8000); await wait(800) }
-  return {f, client: cl, clienti: cli, read};
+  return {f, client: cl, clienti: cli, read, np: XTRA.nat.np};
 }
 // ---- the comparison
 /* (the share of a screenshot in testsrc2's colour bars: the video's picture, not a black screen) */
@@ -540,6 +590,12 @@ function cmp(name, a, b, ra, rb, shift) {
         const a = mv('std'), b = mv('nat'); ok(c.n + ' moving: ' + a + ' % of Standard\'s screen and ' + b + ' % of Native\'s change in ' + c.moving / 1000 + ' s (at least 0.25 % on both)', a >= .25 && b >= .25, {a, b}); continue }
       if (part == 'picture') { const f = x => +cp.execFileSync('python3', ['-c', PICPY, x]).toString(), a = f(s.f), b = f(n.f);
         ok(c.n + ' picture: ' + a + ' % of Standard\'s screen and ' + b + ' % of Native\'s show the video (at least 60 %)', a >= 60 && b >= 60 && Math.abs(a - b) <= 10, {a, b}); continue }
+      /* (track M) the network pop-up as long as Chromium's (its content with its padding, scrollHeight), as high (its client height
+         and edge), scrolling only where Chromium's does, and on the screen above the taskbar (below it at the top) */
+      if (part == 'wfact') { const a = XTRA.nat.wfact || {}; ok(c.n + ': the Wi-Fi part\'s buttons do what the page\'s do (rudolfd asked: connect to a saved network, a password typed and Enter, Disconnect, a radio turned off, Forget pressed twice, a country set, Metered kept in the page\'s storage)', a.connect && a.form && a.psk && a.disconnect && a.radio && a.forget && a.country && a.metered, a); continue }
+      if (part == 'netfit') { const a = XTRA.std.np || {}, b = XTRA.nat.np || {}, Zs = (c.set && c.set.scale || 100) / 100, bt = H - Math.round(46 * Zs);
+        ok(c.n + ': the network pop-up\'s content ' + b.ch + ' px on Native, ' + a.sh + ' on Standard; shown ' + b.vis + ' and ' + a.ch + '; scrolls ' + b.sb + ' and ' + a.sb + '; scrolled ' + b.st + ' and ' + a.st + '; Native\'s from ' + b.top + ' to ' + b.bottom + ' (the taskbar from ' + bt + ')',
+          Math.abs(b.ch - a.sh) <= 2 && Math.abs(b.vis - a.ch) <= 2 && b.sb === a.sb && Math.abs(b.st - a.st) <= 2 && b.top >= 0 && (c.set && c.set.tb == 'top' ? b.top >= Math.round(46 * Zs) : b.bottom <= bt), XTRA); continue }
       if (part == 'frames') { let a = {}, b = {}; try { a = JSON.parse(XTRA.std.readx) } catch (e) {} try { b = JSON.parse(XTRA.nat.readx) } catch (e) {}
         ok(c.n + ': frame callbacks ' + a.cb + ' on Standard and ' + b.cb + ' on Native (at least 60 each); frames counted at the end ' + a.end + ' and ' + b.end + ' (within 10)', a.cb >= 60 && b.cb >= 60 && a.end > 0 && Math.abs(a.end - b.end) <= 10, XTRA); continue }
       if (part == 'wopen') { const w = XTRA.nat.wopen || {}; const d = w.r ? cmp(c.n + '.wopen', path.join(OUT, 'wopen.mid.png'), path.join(OUT, 'wopen.end.png'), w.r, w.r, 0) : {pct: 0};
@@ -547,6 +603,9 @@ function cmp(name, a, b, ra, rb, shift) {
       let ra = s.rects[part], rb = null;
       if ((part == 'title' || part == 'win') && n.client && ra) rb = [n.client[0], n.client[1], ra[2], ra[3]];
       if (part == 'titlei' && n.clienti && ra) rb = [n.clienti[0], n.clienti[1], ra[2], ra[3]];   /* (each engine's own window; the frame's border and title bar above the app) */
+      /* (track M, ownplace: each engine's pop-up where it is: scaled 125 %, the page's flyPlace takes the button's zoomed place as unzoomed and
+         puts its pop-up 25 % further out, off the screen at the bottom; Native's is where the page means it, so their drawings are compared) */
+      if (part == 'fly' && c.ownplace && n.np && ra) rb = [n.np.x, n.np.top, ra[2], ra[3]];
       if (!ra) { ok(c.n + ' ' + part + ': Standard has it', 0, s.rects); continue }
       const r = cmp(c.n + '.' + part, s.f, n.f, ra, rb, part == 'win' ? 1 : 0);   /* (a whole window: its page drawn by WebKit, a pixel's match one pixel away allowed) */
       rows.push([c.n, part, r.pct]);
