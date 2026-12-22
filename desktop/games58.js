@@ -13,6 +13,8 @@
        lanHost {v} / lanFind / lanStop           1.6.2: the LAN game relay for two-player games (duel62.js)
        lock / unlock                             1.6.4: the mouse captured for the game (below): only on the Chromium
                                                  desktop, whose shell holds the capture (the hello says lock: true there)
+       keys {on}                                 1.6.4: the game wants its keys wherever the keyboard is (a battle, a
+                                                 flight): sent on as {op:'key'} while its window is the active one (below)
      and the desktop sends pause / resume (the window minimised or on another workspace, the computer locked, the
      screen saver on) and settings (the theme or Reduce motion changed).
    ===== */
@@ -72,6 +74,7 @@ addEventListener('message',async e=>{const m=e.data;if(!m||m.rudolfGame!==1||typ
  if(/^lan(Host|Find|Stop)$/.test(m.op)&&typeof gameLanOp=='function')return gameLanOp(m,at,reply);
  if(m.op=='lock')return reply(await gameLock(at));
  if(m.op=='unlock'){if(GAME_LOCK&&GAME_LOCK.f===at.f)gameUnlock();return reply({ok:true})}
+ if(m.op=='keys'){if(m.on)GAME_KEYS=at.f;else if(GAME_KEYS===at.f)GAME_KEYS=null;return}
  reply({ok:false,error:'unknown op'})});
 /* ---------- the mouse captured for a game (1.6.4; the owner, 2026-12-15: Rifthelm's mouse flight did not hide the pointer, and
    Flashpoint's battles never held the mouse, on the Chromium desktop). The desktop runs in a frame of the shell, which alone may
@@ -81,6 +84,9 @@ addEventListener('message',async e=>{const m=e.data;if(!m||m.rudolfGame!==1||typ
    kit stands in for requestPointerLock and makes the events (gamekit.js). Only on the Chromium desktop (the hello says so); only
    while a person's click or key is fresh, for a game whose window is shown (and is made the active one); Esc (Chromium's), the
    window hidden, minimised or closed, the computer locked, or another capture (Quake's) ends it, and the game is told. ===== */
+/* (LOCKED is the page's own variable, core25.js, not a property of window: window.LOCKED was never true, so a locked computer
+   never ended a game's capture or pause by it) */
+const gameLocked=()=>!!(typeof LOCKED!='undefined'&&LOCKED);
 let GAME_LOCK=null;   /* {f, h}: the frame the shell captures the pointer for, and the handlers given to shellLock */
 const gameCanLock=()=>!!(typeof SHELL!='undefined'&&SHELL&&typeof shellLock=='function');
 const gamePost=(f,o)=>{try{f.contentWindow.postMessage(Object.assign({rudolfGame:1},o),'*')}catch(e){}};
@@ -88,7 +94,7 @@ function gameShown(f,act){if(!f.isConnected||!f.offsetParent||f.clientWidth<2)re
 async function gameLock(at){
  if(!gameCanLock())return {ok:false,error:'not here'};
  const act=navigator.userActivation;if(act&&!act.isActive)return {ok:false,error:'no click'};
- if(document.hidden||window.LOCKED||(typeof SAVER!='undefined'&&SAVER)||!gameShown(at.f))return {ok:false,error:'not shown'};
+ if(document.hidden||gameLocked()||(typeof SAVER!='undefined'&&SAVER)||!gameShown(at.f))return {ok:false,error:'not shown'};
  /* (a click inside a frame doesn't reach the window's own pointerdown: the game's window is made the active one here) */
  const wel=at.f.closest('.win'),W=wel&&typeof wins!='undefined'&&wins.find(o=>o.el===wel);if(W&&!wel.classList.contains('act'))W.focus();
  if(GAME_LOCK&&GAME_LOCK.f===at.f&&SHELL_PTR===GAME_LOCK.h)return {ok:true};
@@ -98,21 +104,51 @@ async function gameLock(at){
     frame, now and again once the click's own default has run */
  const refocus=()=>{try{if(GAME_LOCK&&GAME_LOCK.f===f&&document.activeElement!==f)f.focus()}catch(e){}};
  const f=at.f,h={move:(dx,dy)=>gamePost(f,{op:'mouse',k:'move',dx,dy}),button:(b,d)=>{gamePost(f,{op:'mouse',k:'button',b,down:!!d});refocus();setTimeout(refocus,0);setTimeout(refocus,60)},
-  wheel:dy=>gamePost(f,{op:'mouse',k:'wheel',dy}),change:l=>{if(!l&&GAME_LOCK&&GAME_LOCK.h===h){GAME_LOCK=null;gamePost(f,{op:'lockchange',locked:false})}}};
+  wheel:dy=>gamePost(f,{op:'mouse',k:'wheel',dy}),
+  /* (a key that reached the shell's own document while it holds the pointer for this game: sent on as the desktop's own are) */
+  key:d=>{if(GAME_LOCK&&GAME_LOCK.f===f&&!document.hidden&&!gameLocked()&&!(typeof SAVER!='undefined'&&SAVER)&&gameShown(f,true))gameKeySend(f,Object.assign({shell:true},d))},change:l=>{if(!l&&GAME_LOCK&&GAME_LOCK.h===h){GAME_LOCK=null;gamePost(f,{op:'lockchange',locked:false})}}};
  GAME_LOCK={f,h};
  const ok=await shellLock(h);
  if(!ok&&GAME_LOCK&&GAME_LOCK.h===h)GAME_LOCK=null;
  return ok?{ok:true}:{ok:false,error:'refused'}}
+/* ---------- a game's keys sent on (1.6.4; the owner's third report, 2026-12-21: aiming in Flashpoint stopped the movement keys
+   again, after the right-click menu was cancelled and each relayed button gave the keyboard back). Whatever takes the keyboard
+   from a game's frame, the game no longer depends on having it: while a game holds the captured mouse, or has asked for its keys
+   ("keys", the kit's RG.wantKeys: a battle, a flight), a key that reaches the desktop's own document instead is sent on to that
+   game's frame ({op:'key', down, code, key, repeat, c, s, a, m}; the kit makes the key event there), and the keyboard is given
+   back to the frame. Only what the game would have had anyway:
+   - its window is shown and the active one, the computer not locked, no screen saver;
+   - the keyboard is on the page itself or inside the game's own window: never while it is in a text box, another window, a
+     menu, a prompt (an administrator's password) or another frame;
+   - only keys a person pressed (trusted).
+   A key goes to one document only, so the game never has it twice. The first time in a session it is noted in System health
+   with where the keyboard was, so the cause can be read later. ===== */
+let GAME_KEYS=null,GAME_KEYS_NOTED=false;   /* the frame that asked for its keys */
+function gameKeyTo(){const f=GAME_LOCK?GAME_LOCK.f:GAME_KEYS;if(!f||!f.isConnected)return null;
+ if(document.hidden||gameLocked()||(typeof SAVER!='undefined'&&SAVER)||!gameShown(f,true))return null;
+ const a=document.activeElement;if(a===f)return null;
+ if(a&&a!==document.body&&a!==document.documentElement){const w=f.closest('.win');
+  if(!w||!w.contains(a)||a.isContentEditable||/^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(a.tagName))return null}
+ return f}
+function gameKeySend(f,d){const code=String(d.code||'').slice(0,32);if(!code)return;
+ gamePost(f,{op:'key',down:!!d.down,code,key:String(d.key||'').slice(0,32),repeat:!!d.repeat,c:!!d.c,s:!!d.s,a:!!d.a,m:!!d.m});
+ if(!GAME_KEYS_NOTED){GAME_KEYS_NOTED=true;const a=document.activeElement;
+  try{hlNote('gamekeys','a game\'s keys were sent on to it: the keyboard was '+(d.shell?'on the shell':'on '+(a&&a!==document.body?(a.tagName+(a.id?'#'+a.id:'')+(a.className&&typeof a.className=='string'?'.'+a.className.split(' ')[0]:'')):'the desktop page'))+', not in the game\'s frame')}catch(e){}}
+ try{if(document.activeElement!==f)f.focus()}catch(e){}}
+function gameKeyRelay(e){if(!e.isTrusted)return;const f=gameKeyTo();if(!f)return;
+ gameKeySend(f,{down:e.type=='keydown',code:e.code,key:e.key,repeat:e.repeat,c:e.ctrlKey,s:e.shiftKey,a:e.altKey,m:e.metaKey})}
+addEventListener('keydown',gameKeyRelay,true);addEventListener('keyup',gameKeyRelay,true);
+setInterval(()=>{if(GAME_KEYS&&!GAME_KEYS.isConnected)GAME_KEYS=null},2000);
 /* the game no longer has it: told so (the shell's capture is left to whoever holds it now) */
 function gameLockEnd(){const g=GAME_LOCK;GAME_LOCK=null;if(g)gamePost(g.f,{op:'lockchange',locked:false})}
 function gameUnlock(){const g=GAME_LOCK;if(!g)return;if(SHELL_PTR===g.h)shellUnlock();gameLockEnd()}
 /* once a tenth of a second: the window hidden or no longer active, or another capture took over (Quake's) */
 setInterval(()=>{const g=GAME_LOCK;if(!g)return;
  if(typeof SHELL_PTR!='undefined'&&SHELL_PTR!==g.h)return gameLockEnd();
- if(document.hidden||window.LOCKED||(typeof SAVER!='undefined'&&SAVER)||!gameShown(g.f,true))gameUnlock()},100);
+ if(document.hidden||gameLocked()||(typeof SAVER!='undefined'&&SAVER)||!gameShown(g.f,true))gameUnlock()},100);
 
 /* pausing: once a second, each game frame's window seen or not */
-function gameTick(){if(!GAME_FRAMES.size)return;const all=!!(document.hidden||window.LOCKED||(typeof SAVER!='undefined'&&SAVER));
+function gameTick(){if(!GAME_FRAMES.size)return;const all=!!(document.hidden||gameLocked()||(typeof SAVER!='undefined'&&SAVER));
  for(const[f,st]of GAME_FRAMES){if(!f.isConnected){GAME_FRAMES.delete(f);continue}
   const hide=all||!f.offsetParent||f.clientWidth<2;
   if(hide!=st.paused){st.paused=hide;try{f.contentWindow.postMessage({rudolfGame:1,op:hide?'pause':'resume'},'*')}catch(e){}}}}

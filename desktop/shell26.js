@@ -103,6 +103,7 @@ addEventListener('message', e => {
   if (m.rudolfShell == 'mm') SHELL_PTR.move && SHELL_PTR.move(m.dx | 0, m.dy | 0);
   else if (m.rudolfShell == 'mb') SHELL_PTR.button && SHELL_PTR.button(m.b | 0, !!m.down);
   else if (m.rudolfShell == 'mw') SHELL_PTR.wheel && SHELL_PTR.wheel(+m.dy || 0);
+  else if (m.rudolfShell == 'mk') SHELL_PTR.key && typeof m.code == 'string' && SHELL_PTR.key({down: !!m.down, code: m.code, key: typeof m.key == 'string' ? m.key : '', repeat: !!m.repeat, c: !!m.c, s: !!m.s, a: !!m.a, m: !!m.m});   /* (1.6.4: a game's keys, games58.js) */
   else if (m.rudolfShell == 'lockchange') { SHELL_PTR.change && SHELL_PTR.change(!!m.locked); if (!m.locked) SHELL_PTR = null }
 });
 
