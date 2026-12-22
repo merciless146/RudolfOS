@@ -155,12 +155,45 @@ function codeEditor(path){const W=appWin('code','Code Editor','🧑‍💻',820,
  W.onclose=()=>{};if(path)add(path);else add(null);setTimeout(()=>ta.focus(),40);return W}
 /* ===================== Archive Manager ===================== */
 regApp('archive',{name:'Archive Manager',icon:'📦',kw:'zip tar archive compress extract',open:()=>archiveApp(),openFile:p=>archiveApp(p),re:/^Archive Manager/});
-function tarEntries(u8){const out=[];let o=0;const str=(a,b)=>new TextDecoder().decode(u8.subarray(a,b)).replace(/\0.*$/s,'');while(o+512<=u8.length){const name=str(o,o+100);if(!name)break;const size=parseInt(str(o+124,o+136).trim()||'0',8);const type=String.fromCharCode(u8[o+156]||48);const pre=str(o+345,o+500);out.push({name:(pre?pre+'/':'')+name,size,dir:type=='5',data:u8.subarray(o+512,o+512+size)});o+=512+Math.ceil(size/512)*512}return out}
+/* (1.6.4, track A2 item 3) the TAR reader, as dlzip.sh reads a ZIP: an entry with `..` or an absolute name (also as Windows writes
+   them: `\`, `C:`) refuses the whole archive, it was made to write elsewhere; links, devices and pipes are left out and counted
+   (the list's .skipped); a pax header's `path` and `size` and GNU's `L` long names are read, ustar's prefix only in a ustar header
+   (GNU's keeps times there); a header whose checksum fails, a size that is not a number, a file or a header running past the end
+   stops the reading as damaged: nothing is listed, nothing extracted. Leading `./` and `.` parts are dropped from a name. It was:
+   `../up.txt` a folder `..` in C:, `./x` a folder `.`, a link an empty file, a pax header a file `././@PaxHeader`, a 120-letter
+   name its first 100 letters. */
+function tarErr(m){const e=new Error(m);e.tar=true;return e}
+function tarEntries(u8){const out=[];out.skipped=0;let o=0,pax=null,longName=null;const td=new TextDecoder();
+ const str=(a,b)=>td.decode(u8.subarray(a,b)).replace(/\0.*$/s,'');
+ const bad=at=>tarErr('This TAR archive is damaged (at byte '+at+'), so it is not opened.');
+ const num=(a,n)=>{if(u8[a]==0x80){let v=0;for(let i=1;i<n;i++)v=v*256+u8[a+i];return v}if(u8[a]&0x80)return NaN;const s=str(a,a+n).trim();return !s?0:/^[0-7]+$/.test(s)?parseInt(s,8):NaN};
+ const paxOf=d=>{const r={};let i=0;while(i<d.length){let j=i;while(j<d.length&&d[j]!=32)j++;const n=+td.decode(d.subarray(i,j));if(!Number.isInteger(n)||n<=j-i||i+n>d.length)return null;
+   const rec=td.decode(d.subarray(j+1,i+n-1)),k=rec.indexOf('=');if(k>0)r[rec.slice(0,k)]=rec.slice(k+1);i+=n}return r};
+ while(o+512<=u8.length){const h=u8.subarray(o,o+512);if(h.every(x=>!x))break;
+  let s=0,ss=0;for(let i=0;i<512;i++){const c=i>=148&&i<156?32:h[i];s+=c;ss+=c>127?c-256:c}const ck=num(o+148,8);if(ck!==s&&ck!==ss)throw bad(o);
+  const type=String.fromCharCode(h[156]||48);let size=num(o+124,12);
+  if(pax&&!'xgLK'.includes(type)&&pax.size!=null){if(!/^\d+$/.test(pax.size))throw bad(o);size=+pax.size}
+  if(!Number.isFinite(size)||size<0||o+512+size>u8.length)throw bad(o);
+  const data=u8.subarray(o+512,o+512+size),next=o+512+Math.ceil(size/512)*512;
+  if(type=='x'){if(size>1048576||!(pax=paxOf(data)))throw bad(o);o=next;continue}
+  if(type=='g'||type=='K'||type=='V'){o=next;continue}
+  if(type=='L'){if(size>65536)throw bad(o);longName=td.decode(data).replace(/\0.*$/s,'');o=next;continue}
+  const ustar=td.decode(h.subarray(257,263))=='ustar\0',pre=ustar?str(o+345,o+500):'';
+  const name=longName!=null?longName:pax&&pax.path!=null?pax.path:(pre?pre+'/':'')+str(o,o+100);pax=null;longName=null;o=next;
+  if(/^[\/\\]|^[A-Za-z]:/.test(name)||name.split(/[\/\\]/).includes('..'))throw tarErr('This TAR has an entry that points outside it ('+name+'), so it is not opened.');
+  const parts=name.split('/').filter(x=>x&&x!='.');if(!parts.length)continue;
+  const dir=type=='5'||'07\0'.includes(type)&&/\/$/.test(name)&&!size;
+  if(!dir&&!'07\0'.includes(type)){out.skipped++;continue}
+  out.push({name:parts.join('/'),size:dir?0:size,dir,data:dir?u8.subarray(0,0):data})}
+ if(pax||longName!=null)throw bad(o);return out}
 function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,440);let entries=[],zip=null,cur=path;
  W.body.style.cssText='display:flex;flex-direction:column';W.body.innerHTML=ttUi`<div class='xb'><button class='op'>Open…</button><button class='nw'>New archive from files…</button><button class='ex'>Extract all</button><button class='es'>Extract selected</button><button class='ad'>Add a file…</button></div><div class='al' style='flex:1;overflow:auto;background:var(--wbg,#fff)'></div><div class='stat'></div>`;
  const q=s=>W.body.querySelector(s),list=q('.al'),stat=q('.stat');
- async function open(p){cur=p;const v=node(p),b=dataToBlob(v);stat.textContent='Reading…';try{if(ext(p.at(-1))=='TAR'){const u=new Uint8Array(await b.arrayBuffer());entries=tarEntries(u).map(e=>({name:e.name,size:e.size,dir:e.dir,get:async()=>new Blob([e.data])}));zip=null}
-   else{zip=await JSZip.loadAsync(b);entries=Object.values(zip.files).map(f=>({name:f.name,size:f._data&&f._data.uncompressedSize||0,csize:f._data&&f._data.compressedSize||0,dir:f.dir,zf:f,get:async()=>new Blob([await zipCapBytes(f)])}))}W.setTitle('Archive Manager - '+p.at(-1));draw();stat.textContent=`${entries.filter(e=>!e.dir).length} file(s) in ${p.at(-1)}`}catch(e){stat.textContent='This archive could not be read.'}}
+ async function open(p){cur=p;const v=node(p);let b=dataToBlob(v),skip=0;stat.textContent='Reading…';try{if(ext(p.at(-1))=='TAR'){
+   /* (track A2 item 3) a TAR kept on the disk is read through its link (it was its reference's text), up to what the page may unpack */
+   if(zipIsRef(v)){if(zipSizeOf(v)>ZIP_UNPACK_MAX){entries=[];draw();return stat.textContent=p.at(-1)+' is '+fmtB(zipSizeOf(v))+', more than the '+fmtB(ZIP_UNPACK_MAX)+' Archive Manager can open here.'}b=await zipBytesOf(v,p.at(-1))}
+   const u=new Uint8Array(await b.arrayBuffer()),te=tarEntries(u);skip=te.skipped;entries=te.map(e=>({name:e.name,size:e.size,dir:e.dir,get:async()=>new Blob([e.data])}));zip=null}
+   else{zip=await JSZip.loadAsync(b);entries=Object.values(zip.files).map(f=>({name:f.name,size:f._data&&f._data.uncompressedSize||0,csize:f._data&&f._data.compressedSize||0,dir:f.dir,zf:f,get:async()=>new Blob([await zipCapBytes(f)])}))}W.setTitle('Archive Manager - '+p.at(-1));draw();stat.textContent=`${entries.filter(e=>!e.dir).length} file(s) in ${p.at(-1)}`+(skip?`; ${skip} link(s) and special file(s) left out: they are not extracted.`:'')}catch(e){entries=[];zip=null;draw();stat.textContent=e.tar?e.message:'This archive could not be read.'}}
  function draw(){const t=document.createElement('table');t.innerHTML=ttUi`<thead><tr><th></th><th>Name</th><th style="text-align:right">Size</th><th style="text-align:right">Packed</th></tr></thead><tbody></tbody>`;const tb=t.querySelector('tbody');
   entries.forEach((e,i)=>{const r=tb.insertRow();r.innerHTML=ttUi`<td><input type='checkbox' data-i='${i}' aria-label='Select'></td><td></td><td style='text-align:right'>${e.dir?'':fmtB(e.size)}</td><td style='text-align:right'>${e.csize?fmtB(e.csize):''}</td>`;r.children[1].textContent=(e.dir?'📁 ':'📄 ')+e.name});list.replaceChildren();list.appendChild(t)}
  /* (1.6.4, track A2 item 2) a ZIP bomb: what the files chosen unpack to, read from the ZIP's directory first; past what the page may
@@ -168,11 +201,13 @@ function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,
     refused when there is no disk; each file is inflated counting its real bytes (zipCapBytes). Nothing is put in the new folder
     until every file is read: one that stops leaves nothing behind. */
  async function extract(sel){if(!cur)return;const parent=cur.slice(0,-1);if(!fsCanWrite(parent)||isProt(parent)&&!await elevate('Extract into '+parent.join('\\')))return;
-  const chosen=entries.filter(e=>!e.dir&&(!sel||sel.includes(e)));
+  const chosen=entries.filter(e=>!e.dir&&(!sel||sel.includes(e)));const dirs=sel?[]:entries.filter(e=>e.dir);if(!chosen.length&&!dirs.length)return stat.textContent='There is nothing to extract.';
   if(zip){const tot=zipUnpackTotal(chosen.map(e=>e.zf));if(tot>ZIP_UNPACK_MAX){const at=cur;
    if(typeof dlzToDisk=='function'&&await dlzToDisk(at,true)){W.close();const w=dlZipWin(at);if(!sel)dlZipExtract(at);return w}
    return stat.textContent=zipTooMuch(tot)}}
   const stage={};let n=0;stat.textContent='Extracting…';
+  /* (track A2 item 3) Extract all keeps the archive's empty folders too (a TAR's and a ZIP's) */
+  for(const e of dirs){let t=stage;for(const x of e.name.split('/').filter(Boolean).map(x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60))){if(!isDir(t[x]))t[x]={};t=t[x]}}
   try{for(const e of chosen){const parts=e.name.split('/').filter(Boolean).map(x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60));if(!parts.length)continue;let t=stage;for(const x of parts.slice(0,-1)){if(!isDir(t[x]))t[x]={};t=t[x]}const b=await e.get();const E=ext(parts.at(-1));t[parts.at(-1)]=TEXTE.test(E)&&E!='SVG'&&b.size<8*1048576&&await xNotBin(b)?await b.text():await blobToDataURL(new Blob([b],{type:MIMEX[E]||'application/octet-stream'}));n++}}
   catch(e){return stat.textContent=e.bomb?e.message:'This archive could not be read to its end. Nothing was extracted.'}
   const d=node(parent);if(!isDir(d))return stat.textContent='The folder it was in is gone. Nothing was extracted.';const nm=uniq(d,cur.at(-1).replace(/\.(ZIP|TAR)$/i,''));d[nm]=stage;

@@ -5,6 +5,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Archive Manager reads a TAR safely (track A2, item 3).** The TAR reader took every header as it was: `../up.txt` became a folder
+  named `..`, `./x` a folder `.`, a link an empty file, a pax header a file `@PaxHeader`, a long name its first 100 letters, and a
+  damaged archive was read on. Now an entry with `..` or an absolute name refuses the whole archive, saying which; links, devices and
+  pipes are left out and counted; pax and GNU long names are read whole; a header whose checksum fails, or an archive cut short, is
+  said to be damaged and nothing is extracted. A TAR kept on the disk is read through its link, and Extract all keeps empty folders.
+  Test: tarsafe164_t.js.
 - **Native's and Lite's text smoothed as the system asks (Part 27, items 1-2).** Native and Lite told WebKit to smooth text in grey
   always; they now ask fontconfig, as Chromium does: grey on Rudolf OS (its own setting, so nothing changes there), coloured
   (subpixel) edges on a system whose fontconfig asks for them. Test: `iso/qt/native/textaa164_t.sh`.

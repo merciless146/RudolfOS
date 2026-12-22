@@ -4251,6 +4251,15 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    the folder, but the page keeps a folder it can never save. **Fix:** as `dlzip.sh` does for a ZIP: `..` or an absolute name
    refuses the whole archive, with the reason; links and special files left out and counted; pax `path` and GNU `L` long names read;
    a header whose checksum fails ends the reading as damaged. **Test:** `tarsafe164_t.js` with made-up TARs. S. Security-sensitive.
+   **Status:** built (fx164-a2-tarsafe): apps25a.js `tarEntries` checks each header's checksum (unsigned or signed sum), reads sizes
+   in octal or GNU's base-256, a pax `path`/`size` (record lengths checked, at most 1 MB a header) and GNU's `L` (at most 64 KB),
+   ustar's prefix only when the magic is `ustar\0`; `..` in any part (by `/` or `\`), a leading `/` or `\` or a drive letter
+   refuses the archive ("This TAR has an entry that points outside it (…), so it is not opened."), a pax `path` too; types other than
+   files and folders left out and counted (said under the list); a file or header running past the end, a size that is not a
+   number, or a pax/`L` header with no entry after it: "damaged", nothing listed. Also: a TAR kept on the disk read through its
+   `/dlf/` link (it was read as its reference's text), up to item 2's 64 MB; Extract all keeps empty folders; an archive with
+   nothing in it says so instead of making an empty folder. `tarsafe164_t.js` 28/28 (26 fail on main's code), in the ZIP on the
+   disk check. Python's tarfile makes its TARs (ustar, GNU, pax), changed byte by byte for the damaged ones.
 4. **Archive Manager's own Extract loses a file whose name differs from another only in case, and Add replaces without asking (data
    loss).** Archive Manager has its own copy of the extraction (apps25a.js), older than `zipToVfs`'s fix of 1.6.3 Part 26 item 2:
    `Readme.txt` and `README.TXT` became one `README.TXT` holding the second, and nothing says which names changed. *Add a file…*
