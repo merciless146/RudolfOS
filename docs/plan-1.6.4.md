@@ -3706,6 +3706,11 @@ AGENTS.md: Native must look exactly as Chromium does; Chromium is the baseline a
   as `webkit-check.yml` and `netmenu164-check.yml` already do; the comparisons take Chromium's pictures live, no stored reference
   is re-taken, no limit changed), or (b) keep subpixel on the runner and change how Native's page puts its text in layers (a
   larger piece of work; the page is shared with Chromium, which must not change).
+- **The owner's choice (2026-12-22, 04:32 CST): "Go with A. Put B on the roadmap for 1.6.5".** Track N does (a): `icons-line` and the
+  transfers check's native-side, native-cloud, native-watch and native-trash (and any other `same_t.sh` check red for this reason
+  alone) run with Rudolf OS's own `12-unhinted-grayscale.conf`, read by Chromium and Native alike. Chromium's pictures are still
+  taken live in the same run; no limit is changed and no reference re-taken. `textaa164_t.sh` keeps its own two fontconfig files.
+  (b) is `docs/plan-1.6.5.md` Part 13.
 
 ### Part 28. Game controllers: recognized everywhere, set up in Settings, and up to four players in Emu (the owner, 2026-12-21)
 The owner, 2026-12-21 (22:13 CST): "start a scheduled task to add gamepad/controller recognition and support for Rudolf. Make the
