@@ -16,6 +16,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   part of an archive in several parts. Nothing is ever made into a RAR. An archive in the account's own folders is opened where it
   is (rudolfd reads `/persist/accounts/ID/Documents/…` as `/home/rudolf/Documents/…`, for the signed-in account only). Checks:
   `iso/qt/host/unarc164_t.sh` (47), `dlzip161api_t.sh` (62), `dlzip61_t.js` (46), `home56_t.js` (25), `emuopen61_t.js` (16).
+  (The release's own build with it is mended: native Settings' list of default apps reads the new rule, and its libraries' check knows
+  libarchive's package.)
 
 - **Emu says what a file is when it cannot open it (found by the owner).** Any file whose ending Emu does not know was taken for a Super
   Nintendo game, so a RAR archive "does not look like a Super Nintendo game". Now it says that the file is a RAR (or another) archive
