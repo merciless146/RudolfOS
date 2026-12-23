@@ -137,12 +137,21 @@ function zipCapBytes(f){const lim=zipDeclared(f);return new Promise((res,rej)=>{
    name on C: cannot hold, or a free name for a second file whose name differs only in case (it overwrote the first before).
    (1.6.4, track A2 item 2) dest is a new folder: nothing is put in it until every file is read (a ZIP that stops leaves it empty);
    past ZIP_UNPACK_MAX it throws before inflating anything, the error's .big the size the ZIP says. */
+/* (1.6.4, track A2 item 4) one archive entry's place on C:, for every extraction in the page (zipToVfs, and Archive Manager's own,
+   which kept an older copy of this and let README.TXT overwrite Readme.txt): its parts in C:'s rule; a file whose name is taken (two
+   names differing only in case) gets C:'s free name; a folder whose name a file already has gets a free name too (it replaced that
+   file before), remembered in dm so the rest of that folder follows it; `.` and `..` parts are dropped. Every change goes in ch, as
+   [in the archive, on C:]. Returns [the folder, the name] for a file, [the folder, ''] for a folder, null for an empty name. */
+function arcPlace(stage,raw,dir,ch,dm){const rp=String(raw).split("/").filter(x=>x&&x!='.'&&x!='..');if(!rp.length)return null;
+ const cn=x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60);let d=stage,key='';
+ for(let i=0;i<(dir?rp.length:rp.length-1);i++){key+='/'+rp[i];let p=dm[key];
+  if(p==null){p=cn(rp[i]);if(p in d&&!isDir(d[p]))p=uniq(d,p);if(p!==rp[i].toUpperCase())ch.push([rp[i],p]);dm[key]=p}
+  if(!isDir(d[p]))d[p]={};d=d[p]}
+ if(dir)return[d,''];let last=cn(rp.at(-1));if(last in d)last=uniq(d,last);if(last!==rp.at(-1).toUpperCase())ch.push([rp.at(-1),last]);return[d,last]}
 async function zipToVfs(zipData,dest){const z=await JSZip.loadAsync(typeof zipData=='string'?dataToBlob(zipData):zipData);let n=0;const ch=zipToVfs.changed=[];
  const all=Object.values(z.files),tot=zipUnpackTotal(all);if(tot>ZIP_UNPACK_MAX)throw zipBomb(zipTooMuch(tot),tot);
- const stage={};
- for(const name of Object.keys(z.files)){const f=z.files[name];const raw=name.split('/').filter(Boolean),parts=raw.map(x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60));if(!parts.length)continue;let d=stage;for(const p of parts.slice(0,-1)){if(!isDir(d[p]))d[p]={};d=d[p]}
-  let last=parts.at(-1);if(f.dir){if(!isDir(d[last]))d[last]={};continue}const e=ext(last);
-  if(last in d)last=uniq(d,last);if(last!==raw.at(-1).toUpperCase())ch.push([raw.at(-1),last]);
+ const stage={},dm={};
+ for(const name of Object.keys(z.files)){const f=z.files[name];const at=arcPlace(stage,name,f.dir,ch,dm);if(!at||f.dir)continue;const[d,last]=at,e=ext(last);
   {const b=new Blob([await zipCapBytes(f)]);d[last]=TEXTE.test(e)&&e!='SVG'&&await xNotBin(b)?await b.text():await blobToDataURL(new Blob([b],{type:MIMEX[e]||'application/octet-stream'}))}n++}
  Object.assign(dest,stage);fsSave();return n}
 /* ---------- the File Explorer window ---------- */

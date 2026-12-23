@@ -9,10 +9,22 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   its markup, his drawing went where nothing shows it: only his speech bubble was there. Also in WordPro: the dark box round
   "0 characters" is gone, the *I* button shows its letter instead of a grey bar, and Notey's bubble no longer has a scroll bar it
   does not need, its tail pointing at him again.
+- **LAN games: a wing's guest could speak as another pilot of the wing; it cannot now.** The LAN game relay (`rudolf-duel`)
+  passes a guest's message to the host with the guest's seat written in front of it. A guest that wrote a seat of its own in
+  its message had that one read in its place, since the last of two keys of one name is the one read, and so could send
+  another pilot's position, shots and trades. The relay now writes the seat first and last, and does not pass on a text that
+  does not end as an object does. In the same way a guest could tell the host that another pilot had left; it cannot now. Found by a review of Rifthelm's wing (Library pull request 263), where the online relay and
+  the game are mended the same way. `duel162_t.sh` 15b2 has a guest forge a seat.
 - **The two helpers that end outdated checks work again (for those who build Rudolf OS).** The one for a replaced pull request never
   started from a pull request, only each hour: GitHub blocks its trigger (`pull_request_target`) in public repositories since
   2026-12-02; it uses the plain one now, still running main's own copy only. The one for a closed pull request ended its own run
   half-way, leaving checks in the queue, and stopped at the first 100 runs; neither ends itself now.
+- **Archive Manager keeps both files whose names differ only in case, and asks before Add replaces one (track A2, item 4).**
+  Archive Manager's own Extract (all, or the files ticked; a ZIP's and a TAR's) had an older copy of the extraction: `Readme.txt` and
+  `README.TXT` became one file holding the second, without a word. Now the second gets a free name (`README - COPY.TXT`, as File
+  Explorer's Extract here does) and the window says which names were changed. In both, a folder no longer replaces a file of the
+  same name (it gets a free name too). *Add a file…* asks first when the ZIP already holds that name, in any case: Replace, Keep both
+  or Cancel; it replaced the file silently.
 - **Desktop widgets follow the icons' grid, and can be resized (the owner's request).** A widget takes whole cells of the grid the
   desktop's icons use: dropped anywhere, it goes to the nearest free place, and icons and widgets no longer cover one another. Drag its
   bottom right corner to make it bigger or smaller, a cell at a time, between a least and a most of its own (the clock from 2 x 2 to
