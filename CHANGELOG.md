@@ -5,6 +5,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Blitzen no longer tells people to type commands for what Settings does (track B2, improvement 3).** Asked how to update,
+  how to open a share, why there is no sound or how to print, the small model said to run `rudolf-update download`, open "a
+  Rudolf OS terminal", reinstall PipeWire, look in `/run/rudolf/…` or update drivers in Device Manager. A question about using
+  Rudolf OS (not about code, not about the Terminal's Linux) now carries the rule against commands in Blitzen's instructions,
+  and its answer is checked as it is written: such lines and shell programs are held back, the answer says so and where to do
+  it instead (Settings › Update and recovery, File Explorer › Network, Volume Controls…). Commands in the Terminal's Linux
+  (`sudo apt install vlc`, `chmod +x`) and in code questions stay as they are (`desktop/blzsys164.js`,
+  `iso/qt/shell2/blzsys164_t.js`).
 - **Chromium no longer asks Google which fields a page's form has (the owner, 2026-12-23: "Turn it off").** It asked on every page
   with a form, to guess what it could fill in; it now goes by the page itself. `chromiumnet164-check.yml` fails if it comes back.
 - **Chromium no longer asks Google for four things at each start (the owner, 2026-12-23: "Yes, build it").** The time, a spelling
