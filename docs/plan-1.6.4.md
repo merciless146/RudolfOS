@@ -3346,10 +3346,11 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    - account: `BrowserSignin: 0` did not stop it. `--gaia-url` to an address nothing answers does: Chromium's own account service
      only. Google's sign-in page, YouTube and a Google search opened the same with and without it; a real sign-in is the owner's check.
    `chromiumnet164-check.yml` fails if one comes back, weekly too; `spell164_t.sh`. **Measured again (2026-12-23, 20 minutes):** none of the
-   four; what is left is the parts' updates and the form question below. **Other languages:** the Library's signed add-ons
-   `rudolf-spell-*`, 16 of them (rudolfos-library's #274; Rudolf OS's half is built: the links and the languages' policy). **Found while measuring, the owner's decision:**
+   four; what is left is the parts' updates and the form question below (off since). **Other languages:** the Library's signed add-ons
+   `rudolf-spell-*`, 16 of them (rudolfos-library's #274; Rudolf OS's half is built: the links and the languages' policy). **Found while measuring:**
    on a page with a form Chromium asks content-autofill.googleapis.com what its fields are (the page's form as a number, no
-   address and nothing typed); the feature `AutofillServerCommunication` turns it off, measured.
+   address and nothing typed); the feature `AutofillServerCommunication` turns it off, measured. **The owner,
+   2026-12-23: "Turn it off"**: off at every start of Chromium (branch `afoff164`); autofill goes by the page itself.
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop

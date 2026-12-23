@@ -1961,7 +1961,7 @@ static void api_web(struct req *r, const char *what)
 			"setsid su -s /bin/sh rudolf -c 'set -a; . " RUN "/session.env; set +a; FONTCONFIG_FILE=/etc/fonts/fonts.conf GOOGLE_API_KEY=no GOOGLE_DEFAULT_CLIENT_ID=no GOOGLE_DEFAULT_CLIENT_SECRET=no; export FONTCONFIG_FILE GOOGLE_API_KEY GOOGLE_DEFAULT_CLIENT_ID GOOGLE_DEFAULT_CLIENT_SECRET; "
 			"[ -x /usr/lib/rudolf/spell ] && /usr/lib/rudolf/spell link " WEBPROFILE "; "   /* (1.6.4 Part 21, item 16: the session's QUIET) */
 			"exec /opt/chromium/chrome --class=RudolfWeb --user-data-dir=" WEBPROFILE " --no-first-run --no-default-browser-check --gaia-url=https://127.0.0.1:1 "
-			"--password-store=basic --disable-session-crashed-bubble --disable-features=Translate,MediaRouter,Vulkan%s --disable-vulkan-surface%s "
+			"--password-store=basic --disable-session-crashed-bubble --disable-features=Translate,MediaRouter,AutofillServerCommunication,Vulkan%s --disable-vulkan-surface%s "
 			/* 1.5.7: FedCm off: "Sign in with Google" (claude.ai and others) went through Chromium's FedCM and stopped on a
 			   blank accounts.google.com/gsi/transform window on the Vivobook; without it Google's sign-in uses its usual
 			   pop-up window, as in Firefox, where it worked */

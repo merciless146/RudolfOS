@@ -181,7 +181,7 @@ static int exw_open(const char *acct, int priv, const char *url, char *why, size
 		if (!strchr(prof, '\'') && !access("/usr/lib/rudolf/spell", X_OK)) { char sc[600]; snprintf(sc, sizeof sc, "/usr/lib/rudolf/spell link '%s'", prof); if (system(sc)) {} }
 		char ud[600]; snprintf(ud, sizeof ud, "--user-data-dir=%s", prof);
 		char *a[40]; int k = 0; a[k++] = exw_chrome; a[k++] = "--class=RudolfExt"; a[k++] = ud; a[k++] = "--no-first-run"; a[k++] = "--no-default-browser-check"; a[k++] = "--gaia-url=https://127.0.0.1:1";   /* (1.6.4 Part 21, item 16: the session's QUIET) */
-		a[k++] = "--password-store=basic"; a[k++] = "--disable-session-crashed-bubble"; a[k++] = "--disable-features=Translate,MediaRouter,Vulkan"; a[k++] = "--disable-vulkan-surface";
+		a[k++] = "--password-store=basic"; a[k++] = "--disable-session-crashed-bubble"; a[k++] = "--disable-features=Translate,MediaRouter,AutofillServerCommunication,Vulkan"; a[k++] = "--disable-vulkan-surface";
 		if (priv) a[k++] = "--incognito";
 		char *g2 = gl; for (char *t = g2 ? strtok(g2, " ") : NULL; t && k < 34; t = strtok(NULL, " ")) if (!strncmp(t, "--", 2) && !strstr(t, "extension") && !strstr(t, "user-data-dir")) a[k++] = t;
 		char pxa[300]; if (px && *px) { snprintf(pxa, sizeof pxa, "--proxy-server=%s", px); a[k++] = pxa; }
