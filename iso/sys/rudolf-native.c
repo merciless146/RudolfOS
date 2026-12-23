@@ -5169,9 +5169,7 @@ static void di_draw(cairo_t *cr)
 	double k = DI_IS / 100.0, bw = 76 * k, pic = 40 * k, fpx = 13 * k;
 	/* the picture's line: the 34 px font's ascent, descent and x-height (vertical-align: middle) */
 	double a34, d34; a34 = css_ascent(cr, UIFAM, 400, 34 * k, &d34);
-	double xh; { PangoLayout *pl = css_layout(cr, "x", UIFAM, 400, 34 * k); PangoRectangle ink; pango_layout_get_extents(pl, &ink, NULL); xh = ink.height / (double)PANGO_SCALE; g_object_unref(pl);
-		/* (1.6.4: as Chromium's own at every icon size from 100 to 200 %, measured: whole pixels up to 51 px, a little more up to 57 px; the icons were 1 px too high at 125 %) */
-		if (34 * k <= 51.01) xh = floor(xh + .55); else if (34 * k < 57) xh *= 1.016; }
+	double xh; { PangoLayout *pl = css_layout(cr, "x", UIFAM, 400, 34 * k); PangoRectangle ink; pango_layout_get_extents(pl, &ink, NULL); xh = ink.height / (double)PANGO_SCALE; g_object_unref(pl); }
 	double imtop = -xh / 2 - pic / 2, ltop = fmin(-a34, imtop), lbot = fmax(d34, imtop + pic), bh = lbot - ltop;
 	double fa, fd; fa = css_ascent(cr, UIFAM, 400, fpx, &fd);
 	int drag = DID.on && DID.moved && DID.i >= 0 && DID.i < NDI;

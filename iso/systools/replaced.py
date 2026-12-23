@@ -96,8 +96,9 @@ def branch_runs(api, branch):
 
 
 def live_runs(api, branch):
-    """Every queued or running run of one branch."""
-    return [r for r in branch_runs(api, branch) if r.get('status') in LIVE]
+    """Every queued or running run of one branch, but the one this is running in (it would end itself half-way)."""
+    me = os.environ.get('GITHUB_RUN_ID', '')
+    return [r for r in branch_runs(api, branch) if r.get('status') in LIVE and str(r.get('id')) != me]
 
 
 def has_check(api, branch, sha, wf):
