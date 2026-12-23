@@ -5,6 +5,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Notey is back in WordPro, SpreadsheetPro and PresentPro (found by the owner).** Since 2026-12-08's change to how the desktop makes
+  its markup, his drawing went where nothing shows it: only his speech bubble was there. Also in WordPro: the dark box round
+  "0 characters" is gone, the *I* button shows its letter instead of a grey bar, and Notey's bubble no longer has a scroll bar it
+  does not need, its tail pointing at him again.
 - **The two helpers that end outdated checks work again (for those who build Rudolf OS).** The one for a replaced pull request never
   started from a pull request, only each hour: GitHub blocks its trigger (`pull_request_target`) in public repositories since
   2026-12-02; it uses the plain one now, still running main's own copy only. The one for a closed pull request ended its own run
