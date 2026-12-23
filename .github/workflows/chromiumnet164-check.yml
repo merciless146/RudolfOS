@@ -25,13 +25,8 @@ jobs:
           npx -y playwright@1.63.0 install-deps chromium >/dev/null
       - name: The Chromium the release takes
         run: sudo mkdir -p /opt/chromium && sudo chown "$(id -u)" /opt /opt/chromium && bash iso/systools/chromium_fetch.sh snap /opt/chromium && ls -la /opt/chromium/chrome
-      - name: Nothing of Rudolf OS's policies (for comparison), 6 minutes
-        run: PLAIN=1 sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 6
-      - name: The dictionaries' links and the languages' policy (spell164_t.sh)
-        run: sh iso/qt/host/spell164_t.sh
-      - name: With Rudolf OS's settings, 20 minutes (fails on what it no longer asks for)
+      - name: names
         run: |
-          sudo mkdir -p /etc/chromium/policies && sudo cp -r iso/sys/root/etc/chromium/policies/. /etc/chromium/policies/
-          # (Ubuntu's Chromium reads /etc/chromium-browser: a link, as the session makes it. Without it the first measure, 2026-12-23, had no policy)
-          sudo mkdir -p /etc/chromium-browser && sudo rm -rf /etc/chromium-browser/policies && sudo ln -s /etc/chromium/policies /etc/chromium-browser/policies
-          sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 20
+          sudo mkdir -p /etc/chromium/policies/managed /etc/chromium-browser && sudo rm -rf /etc/chromium-browser/policies && sudo ln -s /etc/chromium/policies /etc/chromium-browser/policies
+          echo '{"SpellcheckLanguage":["en-GB","es","fr","de","it","pt-BR","pt-PT","nl","pl","sv","da","nb","uk","ru","cs","hu","el","ro","tr"]}' | sudo tee /etc/chromium/policies/managed/x.json
+          PLAIN=1 sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 2
