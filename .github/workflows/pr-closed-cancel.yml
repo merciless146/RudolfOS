@@ -40,14 +40,17 @@ jobs:
             exit 0
           fi
           # (the branch's runs, a page at a time; each queued or running one is cancelled; one failure does not stop the rest)
+          # (2026-12-22: never this run itself, which is one of the branch's: it ended itself on the way, 54 of 60 times; and every
+          # page is read, not only while a page is all queued or running ones)
           c=0; f=0
           for p in 1 2 3 4 5 6 7 8 9 10; do
-            ids=$(gh api "repos/$GH_REPO/actions/runs?branch=$BR&per_page=100&page=$p" \
-                    --jq '.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "pending" or .status == "waiting") | .id' 2>/dev/null) || break
-            [ -z "$ids" ] && break
-            for id in $ids; do
+            all=$(gh api "repos/$GH_REPO/actions/runs?branch=$BR&per_page=100&page=$p" \
+                    --jq '.workflow_runs[] | "\(.id) \(.status)"' 2>/dev/null) || break
+            [ -z "$all" ] && break
+            for id in $(echo "$all" | awk '$2 == "queued" || $2 == "in_progress" || $2 == "pending" || $2 == "waiting" || $2 == "requested" {print $1}'); do
+              [ "$id" = "$GITHUB_RUN_ID" ] && continue
               if gh api -X POST "repos/$GH_REPO/actions/runs/$id/cancel" >/dev/null 2>&1; then c=$((c+1)); else f=$((f+1)); fi
             done
-            [ "$(echo "$ids" | wc -l)" -lt 100 ] && break
+            [ "$(echo "$all" | wc -l)" -lt 100 ] && break
           done
           echo "cancelled $c run(s) of $BR; $f could not be cancelled (they may have ended meanwhile)" | tee -a "$GITHUB_STEP_SUMMARY"

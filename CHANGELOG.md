@@ -11,13 +11,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   another pilot's position, shots and trades. The relay now writes the seat first and last, and does not pass on a text that
   does not end as an object does. Found by a review of Rifthelm's wing (Library pull request 263), where the online relay and
   the game are mended the same way. `duel162_t.sh` 15b2 has a guest forge a seat.
+- **The two helpers that end outdated checks work again (for those who build Rudolf OS).** The one for a replaced pull request never
+  started from a pull request, only each hour: GitHub blocks its trigger (`pull_request_target`) in public repositories since
+  2026-12-02; it uses the plain one now, still running main's own copy only. The one for a closed pull request ended its own run
+  half-way, leaving checks in the queue, and stopped at the first 100 runs; neither ends itself now.
 - **Desktop widgets follow the icons' grid, and can be resized (the owner's request).** A widget takes whole cells of the grid the
   desktop's icons use: dropped anywhere, it goes to the nearest free place, and icons and widgets no longer cover one another. Drag its
   bottom right corner to make it bigger or smaller, a cell at a time, between a least and a most of its own (the clock from 2 x 2 to
   5 x 4 cells, the calendar 3 x 3 to 6 x 6, a sticky note 2 x 2 to 8 x 8, the system monitor and the weather 3 x 2 to 6 x 4); what it
   shows grows with it, and icons in the way move aside. Widgets already on the desktop move once to the nearest free place. On a smaller
-  screen they stay on it, and are back in their places on the bigger one. The same on Chromium, Lite and Native. Also on Native: the
-  desktop's icons are no longer 1 pixel too high at icon sizes such as 125 %.
+  screen they stay on it, and are back in their places on the bigger one. The same on Chromium, Lite and Native.
 - **Archive Manager reads a TAR safely (track A2, item 3).** The TAR reader took every header as it was: `../up.txt` became a folder
   named `..`, `./x` a folder `.`, a link an empty file, a pax header a file `@PaxHeader`, a long name its first 100 letters, and a
   damaged archive was read on. Now an entry with `..` or an absolute name refuses the whole archive, saying which; links, devices and

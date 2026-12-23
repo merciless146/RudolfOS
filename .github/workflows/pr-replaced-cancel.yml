@@ -4,10 +4,11 @@
 # runs that say nothing the copy does not. So it ends them, and then starts on the copy each check those runs were.
 #
 # When it runs, and why two ways: on an opened or edited pull request, so the marker in its body is acted on at once, and
-# every hour, for a marker added any other way (a comment, a retitle done by a tool). pull_request_target, because the
-# cancel and dispatch calls need actions: write; it is safe there because it never runs the pull request's code: the
-# checkout below is the base branch (main), the branch names and numbers come from the API, and no step reads a file of the
-# pull request. Its token can write one thing, actions; everything else reads.
+# every hour, for a marker added any other way (a comment, a retitle done by a tool). The plain pull_request event
+# (2026-12-22): it was pull_request_target, which GitHub blocks in public repositories since 2026-12-02, so each of its 222 runs
+# ended "startup_failure" and only the hourly ones worked. A pull request from a fork, or Dependabot's, gets a token that cannot
+# write here: skipped, the hourly run does it. The checkout below is main by name, never the pull request's code, the branch names
+# and numbers come from the API, and no step reads a file of the pull request. Its token can write one thing, actions.
 #
 # What it is not: a check. Only the sweep's fullsweep.py decides what is swept, and it leaves this out (its token can write),
 # so the full sweep dispatches nothing here. It never touches rudolf-release3.yml's runs beyond cancelling a replaced pull
@@ -15,7 +16,7 @@
 # dispatch is only made for a check the replaced pull request was already running.
 name: A replaced pull request's runs cancelled
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened]
   schedule:
     - cron: '23 * * * *'   # every hour: a marker added any other way is still acted on
@@ -25,14 +26,16 @@ permissions:
   contents: read       # the checkout of main, which holds iso/systools/replaced.py
   pull-requests: read  # which pull requests are open, and what their titles and bodies say
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}   # (one at a time, whichever pull request started it: each does all of them)
   cancel-in-progress: true
 jobs:
   replaced:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5     # main's tree, never the pull request's code: see the note above
+      - uses: actions/checkout@v5
+        with: {ref: main}     # main's tree, never the pull request's code: see the note above
       - name: The replaced pull requests' runs cancelled, their replacements' checks started
         env:
           BASH_ENV: ${{ github.workspace }}/.github/err-trap.sh
