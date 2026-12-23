@@ -49,6 +49,7 @@ ok "5. native/stop: the emulator ends, and native/status says so" "$(echo "$o" |
 rm -f /run/rudolf/flatpak-args; o=$(api "native/run?id=org.flycast.Flycast&file=$(enc "$G/DC/Made Up Disc/Made Up Disc.gdi")" post); w8 '[ -s /run/rudolf/flatpak-args ]' 40
 A=$(cat /run/rudolf/flatpak-args 2>/dev/null | tr '\n' '|')
 ok "6. a Dreamcast .gdi: Flycast with it (and its sandbox ending with su); rudolfd lives on" "$([ "$A" = "--die-with-parent|--filesystem=/home/rudolf/Games:ro|org.flycast.Flycast|$G/DC/Made Up Disc/Made Up Disc.gdi|" ] && kill -0 $RDP && echo 1)" "$A $o"
+ok "6b. ...and where its lines begin is marked in the log (Emu reads why a game did not start after the last mark)" "$(tail -n 4 /run/rudolf/native.log | grep -q '^== rudolfd starts org.flycast.Flycast ==$' && echo 1)" "$(tail -c 300 /run/rudolf/native.log)"
 api "native/stop?id=org.flycast.Flycast" post >/dev/null; w8 'api "native/status?id=org.flycast.Flycast" | grep -q "\"running\":false"' 40
 o=$(api "native/run?id=com.github.Rosalie241.RMG&file=$(enc /home/rudolf/elsewhere.z64)" post); o2=$(api "native/run?id=com.github.Rosalie241.RMG&file=$(enc "$G/N64/../elsewhere.z64")" post)
 ok "7. a file outside the library is refused, and rudolfd lives on" "$(echo "$o" | grep -q 'must be in the game library' && echo "$o2" | grep -q 'must be in the game library' && kill -0 $RDP && api ping | grep -q '"ok":true' && echo 1)" "$o $o2"

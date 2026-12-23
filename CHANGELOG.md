@@ -5,6 +5,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Emu says why a Nintendo 64 or Dreamcast game did not start (the owner, 2026-12-23: "Flycast seems to be unable to launch").** Flycast had
+  opened, found nothing to start on the disc image and closed again, and the desktop said only "Starting…". Emu now watches the first
+  half minute: a disc image with nothing to start, one that cannot be read, or an emulator that closes again at once is said in plain
+  words. A game that runs is not touched. Checked with the real Flycast and Rudolf OS's own test disc (`iso/qt/emu/mkdc.py`) from a RAR.
+  Check: `emunative61_t.js` (16).
 - **File Explorer's messages stay on screen.** A message such as "Could not make the ZIP to download: these files come to 300 MB…" could
   be replaced at once by the item count, when the storage figure a click had asked for came after it. The count no longer replaces a
   message newer than itself. Check: `iso/qt/shell2/zipref164_t.js` (16).
