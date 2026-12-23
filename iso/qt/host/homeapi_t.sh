@@ -211,12 +211,12 @@ ok "33. without nodot (other callers): hidden names listed as before, nothing cu
 o=$(t "GET home/tree?acct=u-boss&path=AAA%20Project&nodot=1"); ok "34. a sub-folder asked for: its own files, none of the desktop's folders mixed in" "$([ "$(has "$o" '"AAA Project/f60"')" = 1 ] && [ "$(has "$o" '"Downloads/')" = 0 ] && echo 1)" "$(echo "$o" | head -c 400)"
 # 1.6.4 (the owner's Vivobook, 2026-12-20: each File Explorer window took 6 s on the native desktop, reading a folder of 238,334 files
 # first): part=first (the desktop's own folders and the files at the top) and part=rest (every other folder), the rest kept 30 s
-printf 'top' > "$U/top.txt"; mkdir -p "$U/Zed"; printf 'z' > "$U/Zed/z1"
+printf 'top' > "$U/top.txt"; mkdir -p "$U/Zed"; printf 'z' > "$U/Zed/z1"; mkdir -p "$U/Drive C"; printf 'c' > "$U/Drive C/WELCOME.HTM"   # (C:\, the account's own since Part 20: one of the desktop's folders)
 PL() { echo "$1" | tail -1 | sed 's/^[^|]*|//' | python3 -c 'import json,sys;print("\n".join(sorted(i["p"] for i in json.load(sys.stdin)["items"])))' 2>/dev/null; }
 JQ() { echo "$1" | tail -1 | sed 's/^[^|]*|//' | python3 -c "import json,sys; j=json.load(sys.stdin); P=set(i['p'] for i in j['items']); print(1 if ($2) else 0)" 2>/dev/null; }
 of=$(t "GET home/tree?acct=u-boss&nodot=1&part=first"); orr=$(t "GET home/tree?acct=u-boss&nodot=1&part=rest"); oa=$(t "GET home/tree?acct=u-boss&nodot=1")
-ok "35. part=first: the desktop's own folders whole and the files at the top; no other folder" "$(JQ "$of" "'Downloads/FREEBUFF.DEB' in P and 'Desktop/note.txt' in P and 'top.txt' in P and 'Zed' not in P and 'AAA Project' not in P and not any(p.startswith('AAA Project/') for p in P)")" "$(echo "$of" | head -c 500)"
-ok "36. part=rest: every other folder whole; none of the first's" "$(JQ "$orr" "'Zed/z1' in P and 'AAA Project/f60' in P and 'Zed' in P and 'top.txt' not in P and not any(p.split('/')[0] in ('Desktop','Documents','Downloads','Music','Pictures','Videos','Games') for p in P)")" "$(echo "$orr" | head -c 500)"
+ok "35. part=first: the desktop's own folders whole and the files at the top; no other folder" "$(JQ "$of" "'Downloads/FREEBUFF.DEB' in P and 'Desktop/note.txt' in P and 'top.txt' in P and 'Drive C/WELCOME.HTM' in P and 'Zed' not in P and 'AAA Project' not in P and not any(p.startswith('AAA Project/') for p in P)")" "$(echo "$of" | head -c 500)"
+ok "36. part=rest: every other folder whole; none of the first's" "$(JQ "$orr" "'Zed/z1' in P and 'AAA Project/f60' in P and 'Zed' in P and 'top.txt' not in P and not any(p.split('/')[0] in ('Desktop','Documents','Downloads','Music','Pictures','Videos','Games','Drive C') for p in P)")" "$(echo "$orr" | head -c 500)"
 a=$(PL "$of"); b=$(PL "$orr"); c=$(PL "$oa")
 ok "37. the two together are the whole tree, nothing twice" "$([ -n "$c" ] && [ "$(printf '%s\n%s\n' "$a" "$b" | sort)" = "$(printf '%s\n' "$c" | sort)" ] && [ -z "$(printf '%s\n%s\n' "$a" "$b" | sort | uniq -d)" ] && echo 1)" "first $(echo "$a" | wc -l), rest $(echo "$b" | wc -l), all $(echo "$c" | wc -l)"
 : > "$U/Zed/z2"; o=$(t "GET home/tree?acct=u-boss&nodot=1&part=rest")

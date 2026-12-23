@@ -24,6 +24,7 @@
 #endif
 #define _GNU_SOURCE
 #include <sys/mount.h>
+#include <sys/file.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -3661,16 +3662,17 @@ static void dl_store_paths(const char *h)
 }
 /* Each request is handled in its own process (fork in main), so what dl_store_bind found does not outlive the request
    that made it: every request reads it again from the mounts (dl_store_state, at the start of handle) */
-static int dl_store_mounted(void)
+static int dl_mounted_at(const char *where)
 {
 	FILE *f = fopen("/proc/self/mountinfo", "r"); if (!f) return 0;
 	char line[1024]; int yes = 0;
 	while (!yes && fgets(line, sizeof line, f)) {
 		char *t = line; for (int i = 0; i < 4 && t; i++) { t = strchr(t, ' '); if (t) t++; }   /* the 5th field: the mount point */
-		if (t && !strncmp(t, DLSTORE " ", sizeof DLSTORE)) yes = 1;
+		size_t w = strlen(where); if (t && !strncmp(t, where, w) && t[w] == ' ') yes = 1;
 	}
 	fclose(f); return yes;
 }
+static int dl_store_mounted(void) { return dl_mounted_at(DLSTORE); }
 static int home_nobind;
 static void dl_store_state(void)
 {
@@ -3772,9 +3774,15 @@ static void dl_store_dirs(void)
 /* bind the store at RUN/dl. Only while /home/rudolf/Downloads is not an account's bind (at start, and in home_bind
    after home_unbind), so that the real folder is found: a directory in /home/rudolf, or the link into the encrypted
    folder. If the bind fails, RUN/dl is a link to it and Downloads stays out of the account's binds. */
+static int home_bind_lock(void); static void home_bind_unlock(void);
+static void dl_store_bind_do(void);
 static void dl_store_bind(void)
 {
 	if (root_home_fwd()) { root_home_store(); return; }   /* (1.6.1 Part 11: rudolfd-roothome.inc) */
+	int l = home_bind_lock(); dl_store_bind_do(); if (l > 0) home_bind_unlock();   /* (1.6.4: one at a time with the accounts' binds) */
+}
+static void dl_store_bind_do(void)
+{
 	/* Downloads in the encrypted folder while it is locked: its name cannot be found yet. RUN/dl is a link to Downloads
 	   meanwhile (Chromium's policy points into it; nothing is downloaded before a sign-in), and the bind is made when
 	   the folder is unlocked (vault/unlock calls dl_home_boot) */
@@ -3783,7 +3791,13 @@ static void dl_store_bind(void)
 	struct stat a, b, rs;
 	struct stat ls0; int islink = !lstat(DLSTORE, &ls0) && S_ISLNK(ls0.st_mode);   /* a link is not a bind */
 	if (!islink && dl_store_mounted() && !stat(DLSTORE, &a) && !stat(rp, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino && !stat(RUN, &rs) && rs.st_dev != a.st_dev) { dl_store_bound = 1; dl_store_paths(DLSTORE); dl_store_dirs(); return; }
-	umount2(DLSTORE, MNT_DETACH);
+	/* 1.6.4 (the owner's Vivobook, 2026-12-21): something bound over Downloads is an account's own Downloads, never the store: bound as
+	   the store, the sign-in's tidy took every file there for a copy of itself. A store that is there and another folder stays; else
+	   there is none this time, and Downloads stays out of the account's binds */
+	if (dl_mounted_at(rp)) {
+		if (!islink && dl_store_mounted() && !stat(DLSTORE, &a) && !stat(rp, &b) && !(a.st_dev == b.st_dev && a.st_ino == b.st_ino)) { dl_store_bound = 1; dl_store_paths(DLSTORE); return; }
+		fprintf(stderr, "rudolfd: an account's Downloads is still bound: the downloads store is not bound now\n"); dl_store_bound = 0; return; }
+	for (int k = 0; k < 64 && !umount2(DLSTORE, MNT_DETACH); k++) {}
 	struct stat l; if (!lstat(DLSTORE, &l) && S_ISLNK(l.st_mode)) unlink(DLSTORE);
 	mkdir(DLSTORE, 0755);
 	/* private: the account's bind onto the same folder (through the link into the encrypted folder) must not show here */
