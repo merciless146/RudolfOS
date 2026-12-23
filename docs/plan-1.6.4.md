@@ -3913,6 +3913,25 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      (a "Player" column: which controller is player 1 to 4, or the keyboard); the libretro frontend (`lr_api.c`) gets four
      ports (`lr_input(port, …)` 0-3, `lr_device` for each), so cores that read players 3 and 4 (a multitap) get them; LakeSNES's
      and DeSmuME's players 1-2 (the DS has one). Keyboard is player 1 unless a controller is chosen for it.
+     **Status (2026-12-23): built** (branch `pad164-players`, track C2). `lr_api.c` has four ports (`lr_input`, `lr_device`
+     0-3, `GET_INPUT_MAX_USERS` 4); ports 0 and 1 are a RetroPad from the start as before, and emu26.js asks for 2 and 3 only on
+     the NES, as `RETRO_DEVICE_JOYPAD` (FCEUmm's "auto": its Four Score for the games its list knows use one, none otherwise, so a
+     two-player game reads its second pad as before). Players per console (`EMU_SYS[…].pl`): SNES 2 (LakeSnes' players 1-2), Genesis
+     2, PlayStation 2 (player 2's DualShock too), NES 4, DS 1. `emuAssign`: a chosen controller first (the Controls window, by its
+     id), then the automatic places **in the order of the controllers' numbers** (so the lights' numbers where none is missing),
+     and in a game places stay put: a controller keeps its place while it is there, one that goes keeps its place empty for its
+     return (same id; item 4f builds the pause on it), a newcomer takes the first place nobody holds or keeps. **The decision item
+     1c left here:** a lone pad is player 1: `pad164.js` gives a pad that comes when no other is connected number 1 (or its lights'
+     number), and Emu's automatic places count from the lowest number present. The keyboard (and the on-screen pad) plays as player
+     1 or the player the Controls window chooses (`bd95emuplayers`, one choice for every console). The Controls window's Players
+     table: each player's controller (Automatic, with who it is now; each connected controller by name and kind in words; a chosen
+     one not connected; Nobody), redrawn as controllers come and go. Also fixed: the left stick's click fast-forwarded until Tab
+     was pressed; now only while held; Home from any one pad opens the menu once. **Needs the Library:** players 3 and 4 on the NES
+     reach the core only with an FCEUmm built from this `lr_api.c` (the Library's Emu 1.2.0 has two ports; its other cores need no
+     rebuild for this item): a rudolfos-library PR after this one is merged. Tests: `iso/qt/shell2/emupads164_t.js` (22: emuAssign
+     alone; the page with made-up controllers, the four ports, a program watching player 2, player 1's controller lost and back,
+     the lone pad, the Players table), `iso/qt/emu/nescore164_t.js` cases 12-15 (players 2, 3, 4 and the Four Score through the
+     built core; 13 and 14 fail with the two-port frontend), `pad164_t.js` (the lone pad); in `emu-check.yml`.
    - **b. The standard mapping by default** for every console (A/B/X/Y in their positions, the shoulders, the triggers as L2/R2,
      the d-pad and the left stick, Start/Select; `EMU_LAY`'s pads made from `pad164.js`'s standard layout, so a pad with no
      standard mapping is fixed once, in Settings); **per-console** (as now) and **per-game** remapping (a game's own mapping
