@@ -433,7 +433,7 @@ static void pair(cl *c)
 	snprintf(m, sizeof m, "{\"t\":\"joined\",\"id\":%d}", id); ws_text(ROOM.host, m);
 }
 /* a game's message once paired: protocol 1, to the other as it is; 2, the host's to every guest (or the one its
-   "to" names), a guest's to the host with "f" (its seat) added, first and last (1.6.4) */
+   "to" names), a guest's to the host with "f" (its seat) added, it and "t" first and last (1.6.4) */
 static void route(cl *c, const char *t, size_t n)
 {
 	if (ROOM.proto == 1) { cl *o = c == ROOM.host ? ROOM.g[0] : ROOM.host; if (o && !o->gone) ws_frame(o, 1, t, n); return; }
@@ -441,11 +441,12 @@ static void route(cl *c, const char *t, size_t n)
 		if (!ROOM.host || ROOM.host->gone) return;
 		/* The seat is written first, where the game looks for it, and last: the guest's own text lies between, and of
 		   two keys of one name the last is the one read. Written only first, a guest that sent an "f" of its own was
-		   heard as another seat of the wing. A text that does not end as an object does is not passed on. */
+		   heard as another seat of the wing. The kind ("t":"g") is written last too: a guest's own "t":"left","id":1 told the
+		   host that another pilot had gone, as if the relay had said so. A text that does not end as an object does is not passed on. */
 		if (n < 9 || t[n - 1] != '}') return;
 		static char b[MAXMSG + 48]; int h = snprintf(b, sizeof b, "{\"t\":\"g\",\"f\":%d", c->id);
 		memcpy(b + h, t + 8, n - 9); h += (int)(n - 9);
-		h += snprintf(b + h, sizeof b - (size_t)h, ",\"f\":%d}", c->id);
+		h += snprintf(b + h, sizeof b - (size_t)h, ",\"t\":\"g\",\"f\":%d}", c->id);
 		ws_frame(ROOM.host, 1, b, (size_t)h); return;
 	}
 	int to = 0; if (n > 16 && !memcmp(t, "{\"t\":\"g\",\"to\":", 14) && t[14] >= '1' && t[14] <= '3' && t[15] == ',') to = t[14] - '0';   /* ({"t":"g","to": is 14 bytes: the seat, then a comma) */
