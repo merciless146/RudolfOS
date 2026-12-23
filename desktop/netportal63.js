@@ -12,7 +12,7 @@
    - Settings › Privacy: the check can be turned off (administrators: the whole computer's).
    On the native desktop the taskbar and its pop-up are rudolf-native's own (the same mark, words and button); this page's part runs
    in the desktop's page and its service page only (np63Mine), and in the sign-in window's own page for its window. ===== */
-let NP63 = {state: '', url: '', since: 0, check: true, why: '', network: ''};
+let NP63 = {state: '', url: '', since: 0, checked: 0, check: true, why: '', network: ''};
 const np63Mine = () => !(typeof ONEAPP != 'undefined' && ONEAPP) || (typeof OA_SVC != 'undefined' && OA_SVC);
 const NP63_PAGE = 'http://detectportal.firefox.com/canonical.html';
 const NP63_SAY = 'This network asks you to sign in';
@@ -24,11 +24,26 @@ async function np63Poll() {
   let r; try { r = await rd('net/portal') } catch (e) { return }
   const p = r && r.portal || {}, was = NP63.state;
   const ww = NP63.why, wn = NP63.network;   /* (1.6.4 Part 16: with "none" on a network, the reason: refused, nodns, noroute, timeout; noinet64.js says it) */
-  NP63 = {state: ['online', 'signin', 'none', 'off'].includes(p.state) ? p.state : 'none', url: String(p.url || ''), since: +p.since || 0, check: r.check !== false,
+  NP63 = {state: ['online', 'signin', 'none', 'off'].includes(p.state) ? p.state : 'none', url: String(p.url || ''), since: +p.since || 0, checked: +p.checked || 0, check: r.check !== false,
     why: ['refused', 'nodns', 'noroute', 'timeout'].includes(p.why) ? p.why : '', network: String(p.network || '')};
   if (NP63.state != was || NP63.why != ww || NP63.network != wn) np63Changed(was);
 }
+/* the internet, for everything that asks netProbe (base_v24.html): reachable, not, or not known (the check is off, or not made yet;
+   on a network rudolfd's "none" always has its reason) */
+const np63Inet = () => NP63.state == 'online' ? true : (NP63.state == 'none' && NP63.why) || NP63.state == 'signin' ? false : null;
+/* rudolfd asked to check now, and its answer read as it comes (10 s at most). Not more than once a minute unless it is asked for */
+let NP63_ASKED = 0;
+async function np63Ask() {
+  if (typeof RD == 'undefined' || !RD) return; NP63_ASKED = Date.now();
+  const s = NP63.state, c = NP63.checked;
+  try { await rdPost('net/portal?check=1') } catch (e) { return }
+  for (let i = 0; i < 10; i++) { await new Promise(r => setTimeout(r, 1000)); await np63Poll(); if (NP63.checked != c || NP63.state != s || NP63.state == 'off') break }
+}
+/* something could not reach the internet though the last check said it was there: asked again, so that the taskbar says so soon
+   (without this, rudolfd's own next look is up to half an hour away) */
+function np63Failed() { if (NP63.state == 'online' && Date.now() - NP63_ASKED > 60000) np63Ask() }
 function np63Changed(was) {
+  if (typeof NETST != 'undefined' && typeof netUp == 'function') { NETST.inet = netUp() ? np63Inet() : null; try { netPanelRefresh() } catch (e) {} }
   try { if (typeof net31Upd == 'function') net31Upd() } catch (e) {}
   if (NP63.state == 'signin' && np63Mine() && !np63Win()) notify(NP63_SAY, 'Sign in to the network to start using the internet: click here to open its sign-in page.', {app: 'Network', action: () => np63Signin()});
   if (NP63.state == 'online' && was == 'signin') np63Through();
@@ -80,7 +95,7 @@ function np63Panel(c) {
   const draw = () => { box.replaceChildren(h('h4', 'Networks that ask you to sign in', 'sh4'));
     const lb = h('label', null, 'ck'), cb = h('input'); cb.type = 'checkbox'; cb.className = 'np63on'; cb.checked = NP63.check; cb.disabled = !admin;
     lb.append(cb, ' Check whether a network asks you to sign in first'); box.append(lb);
-    box.append(h('p', 'When this computer joins a network, it asks detectportal.firefox.com (Mozilla\'s check; connectivity-check.ubuntu.com when that does not answer) for a known short answer, with no cookies and nothing that names this computer or you. A hotel\'s, school\'s or café\'s network that wants you to sign in first answers instead, and the network icon offers its sign-in page. Turned off, nothing is asked, and such a network\'s page shows only when you open a website.' + (admin ? '' : ' Only an administrator can change this: it is the whole computer\'s.'), 'msg'));
+    box.append(h('p', 'When this computer joins a network, and every half hour after, it asks detectportal.firefox.com (Mozilla\'s check; connectivity-check.ubuntu.com when that does not answer) for a known short answer, with no cookies and nothing that names this computer or you. A hotel\'s, school\'s or café\'s network that wants you to sign in first answers instead, and the network icon offers its sign-in page. Turned off, nothing is asked, and such a network\'s page shows only when you open a website.' + (admin ? '' : ' Only an administrator can change this: it is the whole computer\'s.'), 'msg'));
     cb.onchange = async () => { cb.disabled = true; try { await rdPost('net/portal?on=' + (cb.checked ? 1 : 0)) } catch (e) {} await np63Poll(); draw() } };
   draw(); np63Poll().then(draw);
 }

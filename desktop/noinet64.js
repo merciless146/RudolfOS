@@ -61,7 +61,7 @@ if (typeof netPanelS == 'function') netPanelS = __after(netPanelS, function (c, 
   if (typeof net31Poll == 'function' && !N31.cur) net31Poll().then(() => np64Set(box));
 }, 'noinet64.js');
 /* the Weather widget's and app's line when they cannot reach Open-Meteo */
-const np64Wx = base => np64No() ? base + ' ' + np64Line() : base;
+const np64Wx = base => { if (typeof np63Failed == 'function') np63Failed(); return np64No() ? base + ' ' + np64Line() : base };
 /* everything that shows it, again */
 function np64Redraw() {
   try { if (typeof net31Upd == 'function') net31Upd() } catch (e) {}

@@ -35,7 +35,7 @@
 #define NP_OFF PERSIST "/etc/rudolf-netcheck-off"
 #define NP_NOW RUN "/netportal-now"
 #define NP_FAST RUN "/netportal-fast"
-static struct { char net[160], state[12], url[1100], why[10]; time_t at, next; pid_t pid; int fd, nr; char buf[1400]; size_t n; } np = { .fd = -1 };
+static struct { char net[160], state[12], url[1100], why[10]; time_t at, next, checked; pid_t pid; int fd, nr; char buf[1400]; size_t n; } np = { .fd = -1 };
 /* 1.6.4 (Part 16): the reasons, the worst first (np_one's *why: an index here, 0 none) */
 static const char *const NP_WHY[] = { "", "noroute", "refused", "nodns", "timeout" };
 enum { NPW_NONE, NPW_NOROUTE, NPW_REFUSED, NPW_NODNS, NPW_TIMEOUT };
@@ -199,7 +199,7 @@ static void np_write(void)
 {
 	str s = {0}; sadd(&s, "{\"state\":\"%s\",\"url\":", np.state[0] ? np.state : "none"); sjson(&s, np.url);
 	sadd(&s, ",\"since\":%lld,\"network\":", (long long)np.at); sjson(&s, np.net);
-	sadd(&s, ",\"why\":"); sjson(&s, !strcmp(np.state, "none") ? np.why : ""); sadd(&s, "}");
+	sadd(&s, ",\"why\":"); sjson(&s, !strcmp(np.state, "none") ? np.why : ""); sadd(&s, ",\"checked\":%lld}", (long long)np.checked);   /* (1.6.4: when the last answer came, so that who asked can tell a new one) */
 	char t[64]; snprintf(t, sizeof t, "%s.t", NP_STATE); if (!write_str(t, s.b)) rename(t, NP_STATE);
 	free(s.b);
 }
@@ -235,7 +235,7 @@ static void np_done(void)
 	/* (1.6.4 Part 16: the reason, one of the four words only, and only with none; a child that said nothing: timeout) */
 	int wk = 0; for (int i = 1; i < (int)(sizeof NP_WHY / sizeof *NP_WHY); i++) if (!strcmp(why, NP_WHY[i])) wk = i;
 	if (strcmp(st, "none")) why[0] = 0; else snprintf(why, sizeof why, "%s", NP_WHY[wk ? wk : NPW_TIMEOUT]);
-	time_t now = time(NULL); int changed = strcmp(st, np.state) != 0, wchanged = strcmp(why, np.why) != 0;
+	time_t now = np.checked = time(NULL); int changed = strcmp(st, np.state) != 0, wchanged = strcmp(why, np.why) != 0;
 	if (changed) { snprintf(np.state, sizeof np.state, "%s", st); np.at = now; }
 	snprintf(np.url, sizeof np.url, "%s", url); snprintf(np.why, sizeof np.why, "%s", why);
 	np_write();
