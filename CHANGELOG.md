@@ -5,6 +5,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **File Explorer's messages stay on screen.** A message such as "Could not make the ZIP to download: these files come to 300 MB…" could
+  be replaced at once by the item count, when the storage figure a click had asked for came after it. The count no longer replaces a
+  message newer than itself. Check: `iso/qt/shell2/zipref164_t.js` (16).
 - **RAR and 7-Zip archives open (the owner, 2026-12-23; plan Part 29).** File Explorer and Archive Manager list a RAR or a 7-Zip file
   and extract it (Extract here, or into a folder of its own), and Emu's Open a file and Add games take a game packed in one, as they
   take a ZIP. They are read by a small program of Rudolf OS's own, `rudolf-unarc`, built on libarchive (already in the image, so the

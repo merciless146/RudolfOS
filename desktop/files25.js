@@ -175,7 +175,8 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
 <div class='xb xcmd' role='toolbar' aria-label='Commands'><button class='nf'>📁 New folder</button><button class='nt'>📄 New file</button><button class='cu' title='Ctrl+X'>✂ Cut</button><button class='cp' title='Ctrl+C'>⧉ Copy</button><button class='ps' title='Ctrl+V'>📋 Paste</button><button class='rn' title='F2'>✏ Rename</button><button class='dl' title='Delete'>🗑 Delete</button><button class='un' title='Ctrl+Z'>↶ Undo</button><button class='zp'>📦 Compress</button><button class='ul'>⬆ Upload</button><button class='dn'>⬇ Download</button><span style='flex:1'></span><select class='so' aria-label='Sort by' title='Sort by'>${XSORTS.map(([k,l])=>ttUi`<option value='${k}'>⇅ ${l}</option>`)}</select><button class='sod' aria-label='Sort direction'></button><select class='vw' aria-label='View'><option value='list'>☰ Details</option><option value='icons'>▦ Icons</option><option value='thumbs'>🖼 Thumbnails</option></select><button class='pv' title='Preview pane (Alt+P)' aria-pressed='false'>👁 Preview</button><button class='spl' title='Split view (F3)'>◫ Split</button><input type='file' class='fi' multiple style='display:none'></div>
 <div class='xmain'><nav class='xside' aria-label='Places'></nav><div class='xpanes'></div><aside class='xprev' aria-label='Preview'></aside></div><div class='stat' role='status'></div>`;
  const q=s=>W.body.querySelector(s),side=q('.xside'),panesEl=q('.xpanes'),prevEl=q('.xprev'),stat=q('.stat'),ad=q('.ad');
- const say=(t,bad)=>{stat.textContent=t;stat.style.color=bad?'#b91c1c':'';if(bad)sfx('error')};
+ let sayN=0;   /* (counts the messages: the item count's storage figure, asked for before one, never replaces it) */
+ const say=(t,bad)=>{sayN++;stat.textContent=t;stat.style.color=bad?'#b91c1c':'';if(bad)sfx('error')};
  /* 1.6.4 (Part 18, item 2): a disc going in or coming out redraws the places (devices26.js passes the events on) */
  const dvLive=()=>{if(!W.el.isConnected){removeEventListener('rudolf-drive',dvLive);return}drawSide()};addEventListener('rudolf-drive',dvLive);
  const dirOfP=pn=>pn.remote?null:node(pn.path);
@@ -469,7 +470,7 @@ function wire(pn,el,r){const k=pkey(r.p);
   else{const d=document.createElement('div');d.textContent=fType(p.at(-1),v);prevEl.appendChild(d)}
   const m=fileMeta(p);const inf=document.createElement('div');inf.className='xpinf';inf.textContent=`${fmtB(sizeOf(v))}${m&&m.m?' · modified '+new Date(m.m).toLocaleString():''}`;prevEl.appendChild(inf)}
  function updStat(){const pn=P();if(pn.remote)return;if(W.__statHold&&Date.now()<W.__statHold)return;   /* (a line just said, Eject's, is kept a moment: the redraw its event brings does not overwrite it) */
- const n=rowsFor(pn).length;storageInfo().then(si=>{say(`${n} item(s)${pn.sel.size?' · '+pn.sel.size+' selected':''}  ·  Storage: ${fmtB(si.used)}${si.quota?' of '+fmtB(si.quota):''} used`)})}
+ const n=rowsFor(pn).length;const k=sayN;storageInfo().then(si=>{if(k!=sayN)return;say(`${n} item(s)${pn.sel.size?' · '+pn.sel.size+' selected':''}  ·  Storage: ${fmtB(si.used)}${si.quota?' of '+fmtB(si.quota):''} used`);sayN=k})}
  /* ---- uploads ---- */
  async function uploadFiles(fl){const pn=P();if(pn.remote)return remoteUploadFiles(pn,fl);if(pn.special)return;if(!await needWrite(pn.path))return;let ok=0;const d=node(pn.path);
   for(const f of fl){const mmb=window.__mm&&mmBin(f.name);if(f.size>64*1048576&&!mmb){say(f.name+' is larger than 64 MB and was skipped.',true);continue}const nm=f.name.toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,60);
