@@ -11,6 +11,6 @@ mkdir -p $T/www; echo '<!doctype html><title>t</title><textarea autofocus>hello<
 timeout ${SECS:-$((MIN * 60))} xvfb-run -a "$EXE" --no-sandbox --user-data-dir=$T/p --log-net-log=$T/net.json --no-first-run --no-default-browser-check \
 	--noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-translate --password-store=basic \
 	--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel,FedCm${OFF:+,$OFF} \
-	--disable-gpu http://127.0.0.1:8674/ >$T/out 2>&1
+	--disable-gpu $EXTRA http://127.0.0.1:8674/ >$T/out 2>&1
 [ -s $T/net.json ] || { tail -20 $T/out; echo "Chromium did not run"; exit 1; }
 "$EXE" --version 2>/dev/null; python3 "$HERE/chromiumnet164.py" $T/net.json

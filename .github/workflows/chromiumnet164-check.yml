@@ -24,15 +24,24 @@ jobs:
         run: sudo mkdir -p /opt/chromium && sudo chown "$(id -u)" /opt /opt/chromium && bash iso/systools/chromium_fetch.sh snap /opt/chromium && ls -la /opt/chromium/chrome
       - name: Trying each part (temporary)
         run: |
-          sudo mkdir -p /etc/chromium/policies/managed /etc/chromium-browser && sudo rm -rf /etc/chromium-browser/policies && sudo ln -s /etc/chromium/policies /etc/chromium-browser/policies
+          sudo mkdir -p /etc/chromium/policies/managed /etc/chromium/policies/recommended /etc/chromium-browser && sudo rm -rf /etc/chromium-browser/policies && sudo ln -s /etc/chromium/policies /etc/chromium-browser/policies
           B=iso/sys/root/etc/chromium/policies/managed/rudolf.json; D=$PWD/iso/spell/en-US-10-2.bdic; C="sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome"
           pol() { jq ". + $1" $B | sudo tee /etc/chromium/policies/managed/rudolf.json >/dev/null; }
-          export SECS=45
-          T='"BrowserNetworkTimeQueriesEnabled":false'
-          echo "@@ 1 time"; pol "{$T}"; $C
-          echo "@@ 2 time, dictionary"; DICT=$D $C
-          echo "@@ 3 + signin 0"; pol "{$T,\"BrowserSignin\":0}"; DICT=$D $C
-          echo "@@ 4 + prewarm off"; DICT=$D OFF=PrewarmDefaultSearchEngine,SearchWarmup,DSEPrewarm,Prewarm $C
-          echo "@@ 5 + AI policies"; pol "{$T,\"BrowserSignin\":0,\"GenAiDefaultSettings\":2,\"AIModeSettings\":1}"; DICT=$D OFF=PrewarmDefaultSearchEngine,SearchWarmup,DSEPrewarm,Prewarm,AimEligibilityService,AimEnabled,AimServerEligibilityEnabled $C
-          echo "@@ 6 + prediction off"; pol "{$T,\"BrowserSignin\":0,\"GenAiDefaultSettings\":2,\"AIModeSettings\":1,\"NetworkPredictionOptions\":2}"; DICT=$D OFF=PrewarmDefaultSearchEngine,SearchWarmup,DSEPrewarm,Prewarm,AimEligibilityService,AimEnabled,AimServerEligibilityEnabled $C
-          echo "@@ 7 + another default search"; pol "{$T,\"BrowserSignin\":0,\"DefaultSearchProviderEnabled\":false}"; DICT=$D $C
+          export SECS=60 DICT=$D
+          T='"BrowserNetworkTimeQueriesEnabled":false'; S='{"DefaultSearchProviderEnabled":true,"DefaultSearchProviderName":"DuckDuckGo","DefaultSearchProviderKeyword":"duckduckgo.com","DefaultSearchProviderSearchURL":"https://duckduckgo.com/?q={searchTerms}"}'
+          G="--gaia-url=https://127.0.0.1:1"
+          echo "@@ 1 gaia-url"; pol "{$T}"; EXTRA="$G" $C
+          echo "@@ 2 recommended search engine"; echo "$S" | sudo tee /etc/chromium/policies/recommended/rudolf.json; $C
+          echo "@@ 3 both"; EXTRA="$G" $C
+          echo "@@ 4 both, no autofill server"; EXTRA="$G" OFF=AutofillServerCommunication $C
+          echo "@@ 5 both, signin 0"; pol "{$T,\"BrowserSignin\":0}"; EXTRA="$G" $C
+          sudo rm /etc/chromium/policies/recommended/rudolf.json
+          cd /tmp && npm i playwright@1.63.0 >/dev/null 2>&1; cat > g.js <<'E'
+          const { chromium } = require('playwright'); (async () => { for (const x of [[], ['--gaia-url=https://127.0.0.1:1']]) {
+            const b = await chromium.launch({ executablePath: '/opt/chromium/chrome', headless: true, args: ['--no-sandbox', ...x] }); const p = await b.newPage();
+            for (const u of ['https://accounts.google.com/', 'https://www.google.com/search?q=reindeer', 'https://duckduckgo.com/?q=reindeer', 'https://www.youtube.com/']) {
+              let r = ''; try { const q = await p.goto(u, { timeout: 30000 }); r = q.status() + ' ' + p.url().slice(0, 70) + ' | ' + await p.title(); } catch (e) { r = String(e).slice(0, 120); }
+              const em = await p.locator('input[type=email]').count().catch(() => -1); console.log('@@ page', x.length, r, 'email box', em); }
+            await b.close(); } })();
+          E
+          node g.js || true
