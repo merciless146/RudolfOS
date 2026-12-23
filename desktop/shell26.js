@@ -94,17 +94,30 @@ function fsStandIn(notify) {
 
 /* pointer capture for games inside the shell (the frame cannot capture the pointer itself): h = {move(dx,dy),
    button(b,down), wheel(dy), change(locked)}. Resolves true when the pointer is captured. */
-let SHELL_PTR = null;
-async function shellLock(h, debug) { SHELL_PTR = h; try { const r = await shellAsk('lock', debug ? {debug: true} : null); return !!r.ok } catch (e) { return false } }
+/* (1.6.4; the owner, 2026-12-23: Flashpoint's mouse lost again) A capture let go and asked for again at once: the shell's word that
+   the first one ended was still on its way and was taken for the new one's end. The shell then held the pointer, hidden, for no one:
+   no movement, no click could take it, until Esc. Messages come in order, so until the shell has said that this capture began (or
+   has answered), an end it speaks of is an earlier one's (SHELL_PEND). A refused capture leaves no holder; and movement or a button
+   that comes while nobody holds the pointer has the shell let it go. */
+let SHELL_PTR = null, SHELL_PEND = null, SHELL_LOST = 0;
+async function shellLock(h, debug) {
+  SHELL_PTR = h; SHELL_PEND = h; let ok = false;
+  try { const r = await shellAsk('lock', debug ? {debug: true} : null); ok = !!r.ok } catch (e) {}
+  if (SHELL_PEND === h) SHELL_PEND = null;
+  if (!ok && SHELL_PTR === h) SHELL_PTR = null;
+  return ok && SHELL_PTR === h;
+}
 function shellUnlock() { shellSend({rudolfShell: 'unlock'}) }
 addEventListener('message', e => {
-  if (!SHELL || e.source !== SHELL || !SHELL_PTR) return;
+  if (!SHELL || e.source !== SHELL) return;
   const m = e.data || {};
+  if (!SHELL_PTR) { if ((m.rudolfShell == 'mm' || m.rudolfShell == 'mb') && Date.now() - SHELL_LOST > 500) { SHELL_LOST = Date.now(); shellUnlock() } return }
   if (m.rudolfShell == 'mm') SHELL_PTR.move && SHELL_PTR.move(m.dx | 0, m.dy | 0);
   else if (m.rudolfShell == 'mb') SHELL_PTR.button && SHELL_PTR.button(m.b | 0, !!m.down);
   else if (m.rudolfShell == 'mw') SHELL_PTR.wheel && SHELL_PTR.wheel(+m.dy || 0);
   else if (m.rudolfShell == 'mk') SHELL_PTR.key && typeof m.code == 'string' && SHELL_PTR.key({down: !!m.down, code: m.code, key: typeof m.key == 'string' ? m.key : '', repeat: !!m.repeat, c: !!m.c, s: !!m.s, a: !!m.a, m: !!m.m});   /* (1.6.4: a game's keys, games58.js) */
-  else if (m.rudolfShell == 'lockchange') { SHELL_PTR.change && SHELL_PTR.change(!!m.locked); if (!m.locked) SHELL_PTR = null }
+  else if (m.rudolfShell == 'lockchange') { if (m.locked) SHELL_PEND = null; else if (SHELL_PEND === SHELL_PTR) return;
+    SHELL_PTR.change && SHELL_PTR.change(!!m.locked); if (!m.locked) SHELL_PTR = null }
 });
 
 /* the clipboard inside the shell: reading goes through rudolfd (the X clipboard, shared with Linux apps);

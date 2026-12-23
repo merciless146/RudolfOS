@@ -130,6 +130,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 			const k18 = await g.evaluate(() => { const k = KK.slice(); RG.wantKeys(false); return k });
 			ok('18. through the game kit 1.7.1: RG.wantKeys(true), then a key on the desktop page is a keydown in the game (marked as sent on)', JSON.stringify(k18) == '[["KeyD",false,true]]', k18);
 		} else console.log('SKIP 18. the game kit 1.7.1 (rudolfos-library) is not next to this repository');
+		/* (the owner, 2026-12-23) a capture let go and asked for again at once: the shell's word that the first ended comes after the
+		   second was asked for. This window plays the shell, so its messages go through shell26.js's own listener */
+		const late = await p.evaluate(async () => {
+			const S0 = SHELL, A0 = shellAsk, o = {}, say = m => dispatchEvent(new MessageEvent('message', {data: m, source: window})), sent = [], S1 = shellSend; SHELL = window; shellSend = m => sent.push(m.rudolfShell);
+			let answer; shellAsk = () => new Promise(r => { answer = r }); const h = {ch: [], mv: 0, move() { this.mv++ }, change(l) { this.ch.push(l) }};
+			const q = shellLock(h); say({rudolfShell: 'lockchange', locked: false}); o.kept = SHELL_PTR === h && h.ch.length == 0; say({rudolfShell: 'lockchange', locked: true}); answer({ok: true}); o.got = await q; say({rudolfShell: 'mm', dx: 4, dy: 1}); o.mv = h.mv;
+			say({rudolfShell: 'lockchange', locked: false}); o.ended = SHELL_PTR === null && h.ch.join() == 'true,false';
+			const q2 = shellLock(h); answer({ok: false}); o.refused = await q2 === false && SHELL_PTR === null;
+			sent.length = 0; say({rudolfShell: 'mm', dx: 4, dy: 1}); say({rudolfShell: 'mm', dx: 4, dy: 1}); o.freed = sent.join(); SHELL = S0; shellAsk = A0; shellSend = S1; return o });
+		ok('19. let go and asked for again at once: the first capture\'s end, coming late, does not end the second; a real end does', late.kept && late.got === true && late.mv == 1 && late.ended, late);
+		ok('20. a refused capture leaves no holder, and movement that comes while nobody holds the pointer has the shell let it go, once', late.refused && late.freed == 'unlock', late);
 		/* outside the shell (the Native desktop's page, or a browser): no lock */
 		await p.evaluate(() => { SHELL = null });
 		const h12 = await g.evaluate(() => ask('hello')); const r12 = await g.evaluate(() => ask('lock'));
