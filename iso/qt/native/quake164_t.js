@@ -55,8 +55,12 @@ async function native() {
   ok('Native: ...and that Esc is not the game\'s too: its menu stays closed, as in Chromium (it opened, so the keys then moved the menu, not the player)', l2 && l2.menu === false, l2);
   if (at) xdo('mousemove ' + at.join(' ') + ' click 1'); const l3 = await lock();
   ok('Native: ...and the next click captures it again (it could not)', l3 && l3.lock && /mouse captured/.test(l3.say), l3);
-  const p1 = await evp('__q164pix()'); xdo('keydown Left'); await wait(800); xdo('keyup Left'); await wait(400); const p2 = await evp('__q164pix()');
+  const scr = n => { if (!b || !c) return null; const f = path.join(OUT, 'quake.nat-' + n + '.png'); cp.execSync('import -window root -crop ' + b[2] + 'x' + b[3] + '+' + (c.x + 1 + b[0]) + '+' + (c.y + 35 + b[1]) + ' +repage ' + f, {env: env0}); return require('crypto').createHash('md5').update(cp.execSync('convert ' + f + ' rgb:-')).digest('hex') };
+  const s1 = scr('turn0'), p1 = await evp('__q164pix()'); xdo('keydown Left'); await wait(800); xdo('keyup Left'); await wait(400); const p2 = await evp('__q164pix()'), s2 = scr('turn1');
   ok('Native: the keyboard turns the player (the picture changes)', p1 && p2 && p1.h != p2.h, [p1, p2]);
+  /* (what the screen shows, not only the page's canvas: with no graphics card (--draw=soft) WebKitGTK stopped putting the page on the
+     screen once the pointer was locked, so the game froze there while its canvas went on) */
+  ok('Native: ...and the screen shows it: the window is still drawn while the mouse is captured', s1 && s2 && s1 != s2, [s1, s2]);
   xdo('key Escape'); await wait(900); xdo('key Escape'); const l4 = await lock();
   ok('Native: with the mouse free, Esc is the game\'s: its menu opens', l4 && !l4.lock && l4.menu === true, l4); xdo('key Escape'); await wait(600);
   /* the window maximized (a double-click on its title bar), then full screen (a click on ⛶) and out by Esc: the game as large as
