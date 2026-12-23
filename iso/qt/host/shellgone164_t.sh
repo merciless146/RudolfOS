@@ -14,10 +14,14 @@ mkdir -p $W/run $W/etc $W/iwa $W/prof/Default/iwa/abc
 {
   grep '^shell_\(sha\|forget\|retry_ok\|retry_take\)()' "$SESSION"
   awk '/^shell_(failed_same|remember|usable|retry_mark|ok)\(\) \{$/{p=1} p{print} p&&/^}$/{p=0}' "$SESSION"
-} | sed -e "s#\([^t]\)/etc/rudolf-shell#\1$W/etc/rudolf-shell#g" -e "s#/persist/etc/#$W/etc/#g" -e "s#/run/rudolf/#$W/run/#g" \
+} | sed -e "s#\([^t]\)/etc/rudolf-shell#\1$W/etc/rudolf-shell#g" -e "s#/persist/etc/#$W/etc/#g" -e "s#-d /persist/etc #-d $W/etc #g" -e "s#/run/rudolf/#$W/run/#g" \
   -e "s#/usr/share/rudolf/www/iwa/#$W/iwa/#g" -e "s#/home/rudolf/.rudolf-shell-ready#$W/ready#g" > $W/lib.sh
 ok '1. the session has the pieces this test runs (shell_retry_ok/_mark/_take, shell_ok)' \
   $(for f in shell_retry_ok shell_retry_mark shell_retry_take shell_ok shell_usable shell_remember; do grep -q "^$f() {" $W/lib.sh || exit 1; done; echo 0)
+# (2026-12-23: "[ -d /persist/etc ]", with no slash after it, was left as it was; a test machine has no such folder, so nothing
+# was remembered and this test was red from its first day, the session itself being right)
+ok '...and every path of theirs is this test'"'"'s own, none the machine'"'"'s' $(! grep -v '^[[:space:]]*#' $W/lib.sh | grep -q '[^A-Za-z0-9.]/persist\|/run/rudolf'; echo $?)
+ok '...on a computer that keeps its settings, the folder they are kept in is made at the start (rudolf-init)' $(grep -q '^	mkdir -p .*/persist/etc' "$ISO/sys/root/sbin/rudolf-init"; echo $?)
 . $W/lib.sh
 : > $W/cmdline; RCMD=$W/cmdline; PROFILE=$W/prof; SHELLID=$(awk 'BEGIN{for(i=0;i<56;i++)printf "a"}')
 printf '%s\n' "$SHELLID" > $W/prof/Default/iwa/abc/main.swbn; touch $W/ready $W/run/persistent; echo bundle-x > $W/iwa/shell.sha
