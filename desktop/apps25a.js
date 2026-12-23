@@ -205,20 +205,27 @@ function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,
   if(zip){const tot=zipUnpackTotal(chosen.map(e=>e.zf));if(tot>ZIP_UNPACK_MAX){const at=cur;
    if(typeof dlzToDisk=='function'&&await dlzToDisk(at,true)){W.close();const w=dlZipWin(at);if(!sel)dlZipExtract(at);return w}
    return stat.textContent=zipTooMuch(tot)}}
-  const stage={};let n=0;stat.textContent='Extracting…';
+  const stage={},dm={},ch=[];let n=0;stat.textContent='Extracting…';
   /* (track A2 item 3) Extract all keeps the archive's empty folders too (a TAR's and a ZIP's) */
-  for(const e of dirs){let t=stage;for(const x of e.name.split('/').filter(Boolean).map(x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60))){if(!isDir(t[x]))t[x]={};t=t[x]}}
-  try{for(const e of chosen){const parts=e.name.split('/').filter(Boolean).map(x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60));if(!parts.length)continue;let t=stage;for(const x of parts.slice(0,-1)){if(!isDir(t[x]))t[x]={};t=t[x]}const b=await e.get();const E=ext(parts.at(-1));t[parts.at(-1)]=TEXTE.test(E)&&E!='SVG'&&b.size<8*1048576&&await xNotBin(b)?await b.text():await blobToDataURL(new Blob([b],{type:MIMEX[E]||'application/octet-stream'}));n++}}
+  /* (track A2 item 4) each name placed as zipToVfs places it (files25.js arcPlace): a second name differing only in case gets a free
+     name instead of overwriting the first, a folder never replaces a file, and the names changed are said */
+  for(const e of dirs)arcPlace(stage,e.name,true,ch,dm);
+  try{for(const e of chosen){const at=arcPlace(stage,e.name,false,ch,dm);if(!at)continue;const[t,last]=at;const b=await e.get();const E=ext(last);t[last]=TEXTE.test(E)&&E!='SVG'&&b.size<8*1048576&&await xNotBin(b)?await b.text():await blobToDataURL(new Blob([b],{type:MIMEX[E]||'application/octet-stream'}));n++}}
   catch(e){return stat.textContent=e.bomb?e.message:'This archive could not be read to its end. Nothing was extracted.'}
   const d=node(parent);if(!isDir(d))return stat.textContent='The folder it was in is gone. Nothing was extracted.';const nm=uniq(d,cur.at(-1).replace(/\.(ZIP|TAR)$/i,''));d[nm]=stage;
-  stat.textContent=`Extracted ${n} file(s) to ${nm}.`;
+  stat.textContent=`Extracted ${n} file(s) to ${nm}.`+(typeof dlzSaid=='function'?dlzSaid(ch):'');
   fsSave();EXPL.forEach(f=>f());notify('Extracted',`${n} file(s) to ${[...parent,nm].join('\\')}`,{action:()=>explorer([...parent,nm])})}
  q('.op').onclick=async()=>{const p=await pickVfsFile('Open an archive',n=>/\.(ZIP|TAR)$/i.test(n));p&&open(p)};q('.ex').onclick=()=>extract(null);q('.es').onclick=()=>{const s=[...list.querySelectorAll('input:checked')].map(c=>entries[+c.dataset.i]);if(!s.length)return stat.textContent='Tick the files to extract.';extract(s)};
  q('.ad').onclick=async()=>{if(!cur||!zip)return stat.textContent='Open or create a ZIP archive first.';const p=await pickVfsFile('Add a file');if(!p)return;const v=node(p);
+  /* (track A2 item 4) a name the ZIP already holds (also differing only in case) is asked about: Replace, Keep both (C:'s free name),
+     or Cancel; it was replaced without a word */
+  let nm=p.at(-1);const tw=Object.keys(zip.files).filter(k=>!zip.files[k].dir&&k.toUpperCase()==nm.toUpperCase());
+  if(tw.length){const a=await dlzAsk(1,{vfs:cur},`${cur.at(-1)} already holds a file named ${tw[0]}. What should happen to it?`);if(!a)return stat.textContent='Nothing was added.';
+   if(a=='replace')tw.forEach(k=>zip.remove(k));else nm=uniq(Object.fromEntries(Object.keys(zip.files).map(k=>[k.toUpperCase(),1])),nm.toUpperCase())}
   /* (1.6.4, track A2 item 1) the file's own bytes: a file kept on the disk went in as its "rudolfdisk:" reference's text */
   const sz=zipSizeOf(v)+entries.reduce((t,e)=>t+(e.size||0),0);if(sz>ZIP_PAGE_MAX)return stat.textContent='Not added: '+zipTooBig([{name:p.at(-1),size:zipSizeOf(v)}],sz).message;
   const j=(zipIsRef(v)||zipIsStub(v))&&typeof xfJob=='function'?xfJob('zip',1):null;stat.textContent='Adding '+p.at(-1)+'…';
-  try{if(j){j.N=1;j.total=zipSizeOf(v);j.set(p.at(-1),0)}zip.file(p.at(-1),await zipBytesOf(v,p.at(-1),j));if(j&&j.cancel)throw zipStopped();const b=await zip.generateAsync({type:'blob',compression:'DEFLATE'});if(j)j.finish(true);vfsWrite(cur,await blobToDataURL(new Blob([b],{type:'application/zip'})))}
+  try{if(j){j.N=1;j.total=zipSizeOf(v);j.set(p.at(-1),0)}zip.file(nm,await zipBytesOf(v,p.at(-1),j));if(j&&j.cancel)throw zipStopped();const b=await zip.generateAsync({type:'blob',compression:'DEFLATE'});if(j)j.finish(true);vfsWrite(cur,await blobToDataURL(new Blob([b],{type:'application/zip'})))}
   catch(e){if(j)j.finish(false,e.stopped?'Stopped: nothing was added':'Not added',e.stopped?null:[e.message]);open(cur).then(()=>{stat.textContent=e.stopped?'Stopped: nothing was added.':'Not added: '+e.message});return}open(cur)};
  q('.nw').onclick=async()=>{const p=await pickVfsFile('Choose a file to put in the new archive');if(!p)return;let b;stat.textContent='Compressing '+p.at(-1)+'…';try{b=await vfsToZip([p])}catch(e){return stat.textContent=e.stopped?'Stopped: nothing was written.':'Not made: '+e.message}const out=[...p.slice(0,-1),uniq(dirOf(p),p.at(-1).replace(/\.[^.]*$/,'')+'.ZIP')];vfsWrite(out,await blobToDataURL(new Blob([b],{type:'application/zip'})));open(out)};
  if(path)open(path);else stat.textContent='Open a .ZIP or .TAR archive.';return W}
