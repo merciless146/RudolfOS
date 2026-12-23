@@ -79,6 +79,7 @@ DEPS = {  # what a script asks for -> the package that provides it (None: glibc'
  '-lssl': 'libssl-dev',
  '-lcrypto': 'libssl-dev',
  '-lz': 'zlib1g-dev',
+ '-larchive': 'libarchive-dev',            # (1.6.4 Part 29: rudolf-unarc, RAR and 7-Zip)
  '-lm': None,
  '-lpthread': None,   # (glibc's own: rudolf-unlock, 1.6.4 Part 4 step 1)
  '-ldl': None,

@@ -408,6 +408,8 @@ def jstest(src, e, v):
     t = src.strip()
     # (1.6.4, files25.js txtOk: text for the editors, a small file kept on the disk too; the values tried here are never such files)
     t = t.replace('txtOk(v)', "(typeof v=='string'&&!v.startsWith('data:'))")
+    # (1.6.4 Part 29: RAR and 7-Zip open where rudolfd is, and native Settings only runs there)
+    t = t.replace("typeof RD!='undefined'&&!!RD", 'True')
     t = re.sub(r"typeof v=='string'", 'isinstance(v, str)', t)
     RX = []; t = re.sub(r"/((?:[^/\\]|\\.)+)/\.test\((\w)\)", lambda m: (RX.append(m.group(1).replace('\\/', '/')), 'bool(re.search(RX[%d], %s))' % (len(RX) - 1, m.group(2)))[1], t)
     t = re.sub(r"(\w)\.startsWith\(('[^']*')\)", r'\1.startswith(\2)', t)
