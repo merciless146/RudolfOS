@@ -11,7 +11,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); ISO=$HERE/../..; SESSION=$ISO/sys/root/usr/
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; P=0; F=0
 ok() { if [ "$2" = 0 ]; then P=$((P+1)); echo "PASS $1"; else F=$((F+1)); echo "FAIL $1${3:+ - $3}"; fi; }
 mkdir -p $W/run $W/etc $W/iwa
-R="s#/persist/etc/#$W/etc/#g; s#/run/rudolf/#$W/run/#g; s#/usr/share/rudolf/www/iwa/#$W/iwa/#g"
+R="s#/persist/etc/#$W/etc/#g; s#-d /persist/etc #-d $W/etc #g; s#/run/rudolf/#$W/run/#g; s#/usr/share/rudolf/www/iwa/#$W/iwa/#g"
 {
   grep '^shell_\(sha\|unreadable\|redo_tried\)()' "$SESSION"
   awk '/^shell_(remember|redo_mark)\(\) \{$/{p=1} p{print} p&&/^}$/{p=0}' "$SESSION"
