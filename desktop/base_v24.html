@@ -4854,10 +4854,15 @@ function qWriteBack(path,u){/* /quake/<game>/<sub...>/<file> -> C:\PROGRAMS\QUAK
 function qMsg(t){const W=QAPP.W;if(W&&W.say)W.say(t,true)}
 function qAvBlock(name,u){const e=ext(String(name).toUpperCase());if(HIGHRISK.has(e))return'program files are not allowed';
  if(u.length>=2&&u[0]==77&&u[1]==90)return'Win.Executable.Disguised';if(u.length>=4&&u[0]==0x7f&&u[1]==69&&u[2]==76&&u[3]==70)return'Linux.Executable.Disguised';return''}   /* (1.6.3: a Linux program named as one) */
+/* 1.6.4 (track Q): where a loose file goes in a game folder: a map (and its .LIT colours and .ENT entities) in MAPS, a model or sprite in
+   PROGS, as the engine looks for them. Import ZIP of a map pack (maps/x.bsp, or x.bsp alone, with no PAK or PROGS.DAT beside it) put the
+   map in ID1's top, where "map x" never finds it; its folders below a Quake subfolder (MAPS\, SOUND\ ...) are now kept. */
+const QSUBDIR=/^(maps|progs|sound|gfx|music|sprites|env|textures|locs|demos)$/i;
+function qSubFor(nm){return /\.(BSP|LIT|ENT)$/i.test(nm)?'MAPS':/\.(MDL|SPR)$/i.test(nm)?'PROGS':''}
 async function qAddFiles(files,game,say){const root=qDir();const gk=Object.keys(root).find(k=>k.toLowerCase()==game)||game.toUpperCase();if(!isDir(root[gk]))root[gk]={};let ok=0;
  for(const f of files){const nm=f.name.toUpperCase();if(f.size>256*1048576){say(nm+' is too large.',true);continue}
   const u=new Uint8Array(await f.arrayBuffer()),bad=qAvBlock(nm,u);if(bad){logEvt('av','Blocked '+nm+' (Quake data): '+bad);say('Blocked '+nm+': '+bad+'.',true);continue}
-  let d=root[gk];if(/\.BSP$/.test(nm)){if(!isDir(d.MAPS))d.MAPS={};d=d.MAPS}else if(/\.(MDL|SPR)$/.test(nm)){if(!isDir(d.PROGS))d.PROGS={};d=d.PROGS}
+  let d=root[gk];const sub=qSubFor(nm);if(sub){if(!isDir(d[sub]))d[sub]={};d=d[sub]}
   try{await qStoreFile(d,nm,u);ok++}catch(e){say('Not enough browser storage for '+nm+'.',true)}}
  fsSave();EXPL.forEach(x=>x());return ok}
 async function qImportZip(u,say){if(typeof JSZip=='undefined')throw new Error('The ZIP reader is not available.');
@@ -4866,7 +4871,7 @@ async function qImportZip(u,say){if(typeof JSZip=='undefined')throw new Error('T
  const root=qDir();let n=0,skipped=0;
  for(const f of ents){let p=f.name.replace(/\\/g,'/');if(/(^|\/)\.\.(\/|$)/.test(p)||/^\//.test(p))throw new Error('This ZIP contains an unsafe path ('+p+').');
   const segs=p.split('/').filter(Boolean);let i=segs.findIndex(s=>/^id1$/i.test(s));if(i<0)i=segs.findIndex((s,j)=>j<segs.length-1&&ents.some(e=>new RegExp('(^|/)'+s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'/(pak\\d+\\.pak|progs\\.dat)$','i').test(e.name)));
-  let rel=i>=0?segs.slice(i):['ID1',...segs.slice(-1)];if(rel.length<2){skipped++;continue}
+  let rel;if(i>=0)rel=segs.slice(i);else{const j=segs.findIndex((s,k)=>k<segs.length-1&&QSUBDIR.test(s));rel=j>=0?['ID1',...segs.slice(j)]:['ID1',...(qSubFor(segs.at(-1))?[qSubFor(segs.at(-1))]:[]),segs.at(-1)]}if(rel.length<2){skipped++;continue}
   const nm=rel.at(-1);if(!QFILE.test(nm)&&!/\.(TXT|MD|OGG|MP3|PNG|TGA|PCX|JPG)$/i.test(nm)){skipped++;continue}
   const data=await f.async('uint8array'),bad=qAvBlock(nm,data);if(bad){skipped++;logEvt('av','Blocked '+nm+' in Quake ZIP: '+bad);continue}
   let d=root;for(const s of rel.slice(0,-1)){const key=Object.keys(d).find(k=>k.toLowerCase()==s.toLowerCase())||s.toUpperCase();if(!isDir(d[key]))d[key]={};d=d[key]}

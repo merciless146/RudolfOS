@@ -81,6 +81,8 @@ async function native() {
   ok('Native: 🗂 Add mod folder: the mod kept as C:\\PROGRAMS\\QUAKE\\LQMOD, its folders in place, chosen in the Game list; LibreQuake\'s PAK0.PAK untouched', ms && mf && JSON.stringify(ms.mod) == JSON.stringify(['MAPS', 'PAK0.PAK', 'README.TXT']) && ms.maps.includes('Q164B.BSP') && ms.chosen == 'lqmod' && ms.pak0 == mf.pak0 && /Added 3 file\(s\) as the mod LQMOD/.test(ms.say), {ma, ms, pak0: mf && mf.pak0});
   const mp = await evp('__q164modplay()', 120000);
   ok('Native: Play with the mod: its map in its own PAK0.PAK and its loose map in MAPS\\ both load and draw', mp && mp.start && mp.game == 'lqmod' && mp.q164.ok && mp.q164b.ok && mp.q164.nz > mp.q164.n / 3, mp);
+  const pk = await evp('__q164pack()', 120000);
+  ok('Native: Import ZIP of a map pack: its maps go into ID1\\MAPS (they went into ID1\'s top), and both load and draw', pk && /^Imported 3 file\(s\)/.test(pk.say) && pk.maps.includes('Q164M.BSP') && pk.maps.includes('Q164N.BSP') && !pk.top.length && pk.pak0 && pk.start && pk.game == 'id1' && pk.q164m.ok && pk.q164n.ok && pk.q164m.nz > pk.q164m.n / 3, pk);
   xdo('key Escape'); NP.kill();
 }
 (async () => {

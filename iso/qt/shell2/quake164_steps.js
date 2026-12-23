@@ -7,6 +7,8 @@
 //   __q164box()          the game's screen in the page [x, y, w, h];   __q164lock() {lock, say}   __q164pix() a hash of the picture
 //   __q164fit()          the picture's size and the game's screen's {cw, ch, sw, sh, fs, fills: 4:3 and as large as it allows}
 //   __q164fsb()          the full screen button (⛶) in the page [x, y, w, h]
+//   await __q164pack()   (after __q164modfiles) Import ZIP of a made-up map pack (q164pack/maps/q164m.bsp, q164n.bsp alone) through the
+//                        button's own file input, then Play ID1 and load both maps: {say, maps, top, pak0, start, game, q164m, q164n, alive}
 const STEPS = String.raw`(function(){
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const until=async(f,ms)=>{const t=Date.now();while(Date.now()-t<(ms||8000)){let r=null;try{r=f()}catch(e){}if(r)return r;await wait(60)}return null};
@@ -41,9 +43,17 @@ const STEPS = String.raw`(function(){
  window.__q164modstate=async()=>{const w=W(),r=node(QROOT),m=r.LQMOD||{};return {say:say(),games:qGames(),chosen:w.body.querySelector('.qg').value,mod:Object.keys(m).sort(),maps:Object.keys(m.MAPS||{}),pak0:(await qBytes(r.ID1['PAK0.PAK'])).length,modpak:m['PAK0.PAK']?(await qBytes(m['PAK0.PAK'])).length:0}};
  window.__q164modplay=async()=>{const w=W();if(w.running())w.stop();await wait(300);w.body.querySelector('.qp').click();
   const s0=await until(()=>w.running()&&QAPP.Q&&QAPP.Q.state().frames>30&&QAPP.Q.state(),30000);const r={start:!!s0,game:QC.game};
-  for(const m of ['q164','q164b']){QAPP.Q.cmd('disconnect');await until(()=>QAPP.Q.state().server==0,10000);w.log='';QAPP.Q.cmd('map '+m);
+  await maps(w,r,['q164','q164b']);r.alive=w.running();w.stop();return r};
+ const maps=async(w,r,ms)=>{for(const m of ms){QAPP.Q.cmd('disconnect');await until(()=>QAPP.Q.state().server==0,10000);w.log='';QAPP.Q.cmd('map '+m);
    const s=await until(()=>{const s=QAPP.Q.state();return s.server==1&&s.cls==2&&s.health>0&&s},30000);await wait(800);const p=__q164pix(),lg=String(w.log||'');
-   r[m]={title:QAPP.Q.mapname(),ok:!!s&&!/Couldn't spawn|not found|can't find maps/i.test(lg),nz:p.nz,n:p.n,log:lg.split('\n').filter(l=>/map|spawn|find/i.test(l)).slice(0,4)}}
-  r.alive=w.running();w.stop();return r};
+   r[m]={title:QAPP.Q.mapname(),ok:!!s&&!/Couldn't spawn|not found|can't find maps/i.test(lg),nz:p.nz,n:p.n,log:lg.split('\n').filter(l=>/map|spawn|find/i.test(l)).slice(0,4)}}};
+ window.__q164pack=async()=>{const w=W(),f=window.__q164mf;if(!f)return null;if(w.running())w.stop();await wait(300);
+  const id=node(QROOT).ID1,pak0=(await qBytes(id['PAK0.PAK'])).length,z=new JSZip();
+  z.file('q164pack/maps/q164m.bsp',f['MAPS/Q164B.BSP']);z.file('q164pack/readme.txt','Q164PACK: a made-up test map pack (LibreQuake start map, BSD-3-Clause)\n');z.file('q164n.bsp',f['MAPS/Q164B.BSP']);
+  const zf=new File([await z.generateAsync({type:'uint8array'})],'q164pack.zip',{type:'application/zip'}),inp=w.body.querySelector('.qzf'),dt=new DataTransfer();dt.items.add(zf);
+  w.say('');inp.files=dt.files;inp.dispatchEvent(new Event('change'));await until(()=>/^Imported|ZIP|not available/.test(say()),30000);
+  const r={say:say(),maps:Object.keys(id.MAPS||{}).sort(),top:Object.keys(id).filter(k=>/\.BSP$/i.test(k)),readme:typeof id['README.TXT']=='string',pak0:(await qBytes(id['PAK0.PAK'])).length==pak0};
+  const sel=w.body.querySelector('.qg');sel.value='id1';sel.dispatchEvent(new Event('change'));w.body.querySelector('.qp').click();
+  r.start=!!await until(()=>w.running()&&QAPP.Q&&QAPP.Q.state().frames>30,30000);r.game=QC.game;if(r.start)await maps(w,r,['q164m','q164n']);r.alive=w.running();w.stop();return r};
 })()`;
 module.exports = {STEPS};
