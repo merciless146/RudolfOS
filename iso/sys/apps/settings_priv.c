@@ -329,7 +329,7 @@ static void netportal_sec(void)
 {
 	RuiJ *j = get("net/portal"); RuiJ *c = j ? rui_jprop(j, "check") : NULL; int on = !(c && rui_jtype(c) == 1 && !rui_jval(c)), admin = set_admin(); rui_jfree(j);
 	p_h4("Networks that ask you to sign in"); GtkWidget *w = p_check("Check whether a network asks you to sign in first", on, on_np, NULL); p_label_named("np63on", w); if (!admin) gtk_widget_set_sensitive(w, FALSE);
-	char *t = g_strdup_printf("When this computer joins a network, it asks detectportal.firefox.com (Mozilla's check; connectivity-check.ubuntu.com when that does not answer) for a known short answer, with no cookies and nothing that names this computer or you. A hotel's, school's or café's network that wants you to sign in first answers instead, and the network icon offers its sign-in page. Turned off, nothing is asked, and such a network's page shows only when you open a website.%s", admin ? "" : " Only an administrator can change this: it is the whole computer's.");
+	char *t = g_strdup_printf("When this computer joins a network, and every half hour after, it asks detectportal.firefox.com (Mozilla's check; connectivity-check.ubuntu.com when that does not answer) for a known short answer, with no cookies and nothing that names this computer or you. A hotel's, school's or café's network that wants you to sign in first answers instead, and the network icon offers its sign-in page. Turned off, nothing is asked, and such a network's page shows only when you open a website.%s", admin ? "" : " Only an administrator can change this: it is the whole computer's.");
 	p_msg_m(t, 0, 10, 13); g_free(t);
 }
 

@@ -5,6 +5,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **The desktop no longer asks Google whether the internet works, and web searches no longer fall back to a relay (found while
+  writing Rudolf OS's privacy policy, 2026-12-23).** Beside rudolfd's own check, the page asked www.gstatic.com every minute, on
+  installed systems too, although the desktop's Privacy page did not say so. Now it uses rudolfd's answer (Mozilla's address, Ubuntu's
+  when that is silent; when a network is joined and every half hour; off in Settings › Privacy), and asks rudolfd to look again when
+  the weather cannot be read, the network menu is opened, or Check now is pressed. The browser edition asks only the site it came
+  from. Oracle's web search sends your words only to the service you chose: the relay (allorigins.win), used until now whenever a
+  direct search failed, is off unless you turn it on, also where the old default was kept. The Help's privacy statement, Settings ›
+  Privacy and the first-time setup (nine languages) say what Rudolf OS asks for by itself. Test `priv164_t.js` 12/12.
+
 - **RAR and 7-Zip archives open (the owner, 2026-12-23; plan Part 29).** File Explorer and Archive Manager list a RAR or a 7-Zip file
   and extract it (Extract here, or into a folder of its own), and Emu's Open a file and Add games take a game packed in one, as they
   take a ZIP. They are read by a small program of Rudolf OS's own, `rudolf-unarc`, built on libarchive (already in the image, so the

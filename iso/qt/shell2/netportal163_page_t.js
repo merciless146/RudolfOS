@@ -65,7 +65,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("wins.slice().forEach(w=>w.close());USER.r='user'"); await q("settings('priv')"); await wait(1200);
   ok('6c. not an administrator: shown, not changeable (the whole computer\'s)', await q("(()=>{const c=document.querySelector('.np63on');return !!c&&c.disabled&&/Only an administrator/.test(c.closest('.np63box').textContent)})()"));
   const help = fs.readFileSync(path.join(ROOT, 'desktop/apps25b.js'), 'utf8');
-  ok('7. the Help\'s privacy statement says what is asked, and where it is turned off', /asks one short known answer of detectportal\.firefox\.com/.test(help) && /Settings › Privacy can turn this off/.test(help));
+  ok('7. the Help\'s privacy statement says what is asked, and where it is turned off', /detectportal\.firefox\.com \(connectivity-check\.ubuntu\.com when that does not answer\) for a short known answer/.test(help) && /Settings › Privacy can turn this one off/.test(help));
   ok('no page errors', errs.length == 0, errs);
   await b.close(); srv.close();
   console.log(`${R.filter(x => x).length}/${R.length} passed`); process.exit(R.every(x => x) ? 0 : 1);
