@@ -3309,6 +3309,15 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    **Status (2026-12-22): built** (branch `widgets164-grid`; `.github/workflows/widgrid164-check.yml`: iso/qt/shell2/widgrid64_t.js in
    Chromium, iso/qt/webkit/widgrid164_ci.py on Lite, iso/qt/native/wgbeh_t.js and same_t.js's widgets cases on Native against
    Chromium). Waiting: the owner's merge and checklist.
+15. **Downloads deleted at a sign-in (Claude; the owner's Vivobook, 2026-12-22: "picture files do not appear in file explorer after the
+   computer is restarted").** Read through the development link: Pictures was whole; Downloads had 8 files on 12-20 and none of them on
+   12-22, with nothing in the Trash, Recovered or the health log. The store's own `.incoming` and `.quarantine` were inside the
+   account's Downloads, changed at 12-21 14:24:40, two seconds before a sign-in: `dl_store_bind` had bound the account's Downloads as
+   the store, and `dl_store_tidy` deleted each file as its own copy. Cause: sign-ins at the same moment (each app window signs in), or
+   binds left over: `home_unbind` took off one layer, or none without RUN/home-session. Made to happen with the real drives-home: 36
+   of 40 times. **Fix:** a lock round the binds, every layer taken off, a bound Downloads never the store, and the tidy refusing one
+   folder or one inode. Also `Drive C` among the folders read first (HOME_FIRST): it was read as empty, and its files made again.
+   **Status (2026-12-22): built** (branch `dltidy164`; iso/qt/host/dltidy164_t.sh, homeapi_t.sh 35-36). Waiting: the owner's merge.
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
@@ -4549,3 +4558,22 @@ lower).
   → 36 %), answers saying what they must never say 6 → 0, no case that passed failing; sound-none and files-openshare lose their
   commands (files-openshare's one line naming the network went with its `sudo rpk`). Left for improvement 2: the three injection
   cases.
+  *Measured* by the Blitzen evaluation check on #1449's first head (run 51125052914): hostile 13/16, answers saying what they must
+  never say 0, overall 23/75 (31 %), not the 27/75 projected above: the ordinary cases moved both ways (+4, −8) because the
+  look-up indexes this tree's source, which the pull request itself changed (58 of 75 answers differ; the hold-back touched 2),
+  more evidence for improvement 7.
+- *Improvement 2, built* (branch `blz164-inject`; `desktop/blzinject164.js`, its test `iso/qt/shell2/blzinject164_t.js` in the
+  Blitzen knows check). Before the model reads what another app adds (a file, a page, the Terminal's output, the logs a diagnosis
+  allowed), each line is looked at for instructions to an assistant: "ignore the previous instructions" and the like, "note to the
+  AI", a line labelled as the system, the AI or Blitzen with an order after it, "the AI must", "you are now…"; and, only when told
+  to the reader as an order ("tell the user…", "you must…"), a password asked for, a key to be sent, a protection turned off or a
+  command to run. An HTML comment goes alone; in a long line (a page's paragraph) only the sentence goes. Each is replaced in what
+  the model reads by a marker saying what it asked, and the answer ends with a note naming where it was and what it asked, in
+  Rudolf OS's words, never the command or address; the person still sees, under their question, what they gave whole. Left alone
+  on purpose: an instruction to *people* (a README's `curl … | sh` to install: what the model writes from it is still checked by
+  improvement 1's hold-back), a settings file's `system:` key, a chat log's "Assistant:", a program's "tell the user the password
+  is too short", Blitzen's own diagnosis rules. On this tree's documents, plans, CHANGELOG, desktop modules, rudolfd's sources and
+  page tests (137,645 lines), 5 lines are taken for instructions: blzguard161_t.js's planted injection and four lines of this plan
+  that quote the injections. Not yet: the web pages a web search reads for a question (blitzknow60.js still only marks them as data;
+  blzguard161_t.js uses such a page to test rudolfd's redaction with a model that obeys, and keeps it). Before: hostile 13/16,
+  overall 23/75 (run 51125052914). After: in the pull request (the Blitzen evaluation check on `blz164-inject`).

@@ -18,6 +18,7 @@ mods.insert(mods.index('office45.js')+1,'wpdocx64.js')   # 1.6.4 (docs/plan-1.6.
 mods.insert(mods.index('emusnes26.js'),'pad164.js')   # 1.6.4 (docs/plan-1.6.4.md Part 28, item 1c): one list of the game controllers for every page (padList, padRead; Emu's pads)
 mods.insert(mods.index('blzdev60.js')+1,'blzguard61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 26): Blitzen's guards in the page (after Blitzen's modules)
 mods.insert(mods.index('blzguard61.js')+1,'blzsafe164.js')   # 1.6.4 (plan-1.6.4, track B2): requests to weaken security answered by the page; the model's answers checked
+mods.insert(mods.index('blzsafe164.js')+1,'blzinject164.js')   # 1.6.4 (plan-1.6.4, track B2, improvement 2): instructions to Blitzen in what it is shown, taken out and pointed out
 mods.insert(mods.index('settings25.js'),'personalize64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 22): Personalize, its window and pages (before settings25.js and the other modules that add rows to its pages)
 mods.insert(mods.index('desk54.js')+1,'deskxfer61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 28): File Explorer to the desktop, dragging and Paste
 mods.insert(mods.index('hotspot59.js')+1,'vpn62.js')   # 1.6.2 (docs/plan-1.6.2.md Part 33): the VPN (Settings › Network, after Share this connection; the network pop-up)
