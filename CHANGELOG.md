@@ -5,6 +5,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Emu says what a file is when it cannot open it (found by the owner).** Any file whose ending Emu does not know was taken for a Super
+  Nintendo game, so a RAR archive "does not look like a Super Nintendo game". Now it says that the file is a RAR (or another) archive
+  and that ZIP is the one it opens, or that it is no game file Emu knows and which are. A Game Boy game opened from a USB drive plays;
+  it was tried as a Super Nintendo game too. And in the file chooser, *Recent* keeps to the chosen type of files, as every folder does.
 - **Notey is back in WordPro, SpreadsheetPro and PresentPro (found by the owner).** Since 2026-12-08's change to how the desktop makes
   its markup, his drawing went where nothing shows it: only his speech bubble was there. Also in WordPro: the dark box round
   "0 characters" is gone, the *I* button shows its letter instead of a grey bar, and Notey's bubble no longer has a scroll bar it

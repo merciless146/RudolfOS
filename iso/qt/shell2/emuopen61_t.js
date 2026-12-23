@@ -82,6 +82,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await pick('packed.7z'); let n7 = '';
   for (let k = 0; k < 60 && !/7-Zip/.test(n7); k++) { await wait(100); n7 = await toasts() }
   ok('7. a 7-Zip file: refused with a reason (Emu cannot unpack it)', /7-Zip file, which Emu cannot unpack/.test(n7), n7);
+  // 7b. (1.6.4) other archives and files that are no game: said as they are, not "This does not look like a Super Nintendo game."
+  await q("(()=>{const D=node(downloadsPath());D['made up.rar']='Rar!';D['notes.pdf']='pdf';fsSave();__played.length=0;return 1})()");
+  await pick('made up.rar'); let n7b = ''; for (let k = 0; k < 60 && !/RAR archive/.test(n7b); k++) { await wait(100); n7b = await toasts() }
+  ok('7b. a RAR file: "a RAR archive, not a game file", nothing tried', /made up\.rar is a RAR archive, not a game file\. The only archives Emu opens are ZIP files/.test(n7b) && !/Super Nintendo/.test(n7b) && !(await q('__played')).length, n7b);
+  await pick('notes.pdf'); let n7c = ''; for (let k = 0; k < 60 && !/not a game file Emu knows/.test(n7c); k++) { await wait(100); n7c = await toasts() }
+  ok('7c. any other file: "not a game file Emu knows", with the ones it does', /notes\.pdf is not a game file Emu knows/.test(n7c) && !(await q('__played')).length, n7c);
+  ok('7d. each game\'s ending still goes to its own console, and an unknown one to none', await q("['a.sfc','a.SMC','a.nes','a.nds','a.md','a.bin','a.z64','a.chd','a.gdi','a.cue','a.rar','a.txt','a'].map(emuSysOf).join()") == 'snes,snes,nes,ds,md,md,n64,dc,dc,ps1,,,');
+  // 7e. Recent, in the chooser, keeps to its type list
+  await q("(()=>{['made up.rar','notes.pdf','tiny.sfc'].forEach(n=>recentAdd([...downloadsPath(),n]));void emuPickFile();return 1})()"); await p.waitForSelector('.xpk', {timeout: 8000});
+  const rec = async () => { await wait(300); return q("[...document.querySelector('.xpk').closest('.win').querySelectorAll('[data-k]')].map(x=>x.getAttribute('data-k').split('/').pop()).sort().join()") };
+  await q("(()=>{const w=document.querySelector('.xpk').closest('.win');[...w.querySelectorAll('.xside *')].filter(e=>e.children.length<3&&/Recent$/.test(e.textContent.trim())).pop().click();return 1})()"); const r1 = await rec();
+  await q("(()=>{const ty=document.querySelector('.xpk-ty');ty.value=String(ty.options.length-1);ty.dispatchEvent(new Event('change',{bubbles:true}));return 1})()"); const r2 = await rec();
+  ok('7e. the chooser\'s Recent shows game files only, and everything with "All files"', /tiny\.sfc/.test(r1) && !/pdf|rar/.test(r1) && /made up\.rar/.test(r2) && /notes\.pdf/.test(r2), {r1, r2});
+  await q("(()=>{const w=document.querySelector('.xpk').closest('.win');[...w.querySelectorAll('button')].find(b=>b.textContent=='Cancel').click();return 1})()"); await wait(300);
   // 8. a cartridge plays at once, read as before
   await q('__played.length=0'); await pick('tiny.sfc'); await wait(500);
   ok('8. a small cartridge (.sfc) is read and played at once, as before', (await q('__played')).some(x => /^play:tiny\.sfc:4$/.test(x)), await q('__played'));

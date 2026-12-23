@@ -299,7 +299,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
  /* while searching: the result list again (throttled), and the line above it */
  let srchT=0;function redrawSearch(){clearTimeout(srchT);srchT=setTimeout(()=>{if(!W.el.isConnected)return;const pn=P();if(!(pn.filt&&pn.deep))return;
   const f=document.activeElement;panesEl.replaceChildren();T().panes.forEach((pp,i)=>panesEl.appendChild(drawPane(pp,i)));updStat();if(f&&f.isConnected&&f!==document.body)f.focus()},50)}
- function rowsFor(pn){if(pn.special=='recent')return recentList().map(p=>({p,n:p.at(-1),v:node(p),sub:p.slice(0,-1).join('\\')}));
+ function rowsFor(pn){if(pn.special=='recent')return recentList().filter(p=>!(PICK&&PICK.match)||isDir(node(p))||PICK.match(p.at(-1)))/* (1.6.4: the chooser's type list here too) */.map(p=>({p,n:p.at(-1),v:node(p),sub:p.slice(0,-1).join('\\')}));
   if(pn.filt&&pn.deep)return deepSearch(pn).slice();const d=dirOfP(pn);return names(pn).map(n=>({p:[...pn.path,n],n,v:d[n]}))}
  function draw(){if(window.fwLostC)T().panes.forEach(fwLostC);const gm=!P().remote&&P().msg;if(gm){P().msg=null;W.__statHold=Date.now()+6000}   /* (1.6.4 Part 20, item 4: a folder of C:\ no longer there: the one above it, and why, fswatch64.js) */
   const tb=q('.xtabs');tb.replaceChildren();tabs.forEach((t,i)=>{const pn=t.panes[t.act];const b=document.createElement('div');b.className='xtab'+(i==ti?' on':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',i==ti);b.tabIndex=0;b.innerHTML=ttUi`<span></span><button aria-label="Close tab">✕</button>`;
