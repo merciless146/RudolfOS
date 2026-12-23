@@ -1,0 +1,82 @@
+name: Widgets on the icons' grid (1.6.4)
+# 1.6.4 (the owner, 2026-12-22): the desktop's widgets on the grid the icons use, resized by whole cells (desktop/widgrid64.js,
+# rudolf-native.c): used with the mouse in Chromium, on Lite and on Native; Native's widgets drawn as Chromium's (the baseline), at
+# their least, usual and most sizes and with bigger icons.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['widgets164-grid']
+    paths: ['desktop/widgrid64.js', 'desktop/shell25.js', 'desktop/desk54.js', 'desktop/deskxfer61.js', 'desktop/base_v24.html', 'desktop/styles25.css', 'desktop/build19.py', 'iso/sys/rudolf-native.c',
+      'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/widgrid64_t.js', 'iso/qt/webkit/widgrid164_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/native/wgbeh_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_t.sh', 'iso/qt/native/same_rd.py', '.github/workflows/widgrid164-check.yml']
+  pull_request:
+    paths: ['desktop/widgrid64.js', 'desktop/shell25.js', 'desktop/desk54.js', 'desktop/deskxfer61.js', 'desktop/base_v24.html', 'desktop/styles25.css', 'desktop/build19.py', 'iso/sys/rudolf-native.c',
+      'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/widgrid64_t.js', 'iso/qt/webkit/widgrid164_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/native/wgbeh_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_t.sh', 'iso/qt/native/same_rd.py', '.github/workflows/widgrid164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "widgrid64_t.js: moved, dropped, resized, kept, on the page"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/widgrid64_t.js "" out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: widgrid164-page, retention-days: 7, path: out, if-no-files-found: ignore}
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc xvfb xdotool x11-utils imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "widgrid164_ci.py: the same on the Lite desktop, with the real mouse"
+        run: |
+          gcc -O2 -Wall -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p out && cd out && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/widgrid164_ci.py $RUNNER_TEMP/rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: widgrid164-lite, retention-days: 7, path: out/*.png, if-no-files-found: ignore}
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil python3-numpy gcc xvfb xdotool x11-utils imagemagick faketime libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+      - name: The page and rudolf-native
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+      - name: "Text drawn as Rudolf OS draws it: grey and unhinted, for both engines"
+        run: sh iso/qt/native/fontgrey.sh
+      - name: "wgbeh_t.js: the widgets used the same way on Native and Chromium"
+        run: |
+          mkdir -p out/use && NODE_PATH=$PWD/node_modules SAME_SCRIPT=wgbeh_t.js SAME_PORT=8761 SAME_DSP=:161 sh iso/qt/native/same_t.sh $PWD/out/use "" $RUNNER_TEMP/rudolf-native > use.txt 2>&1 && r=0 || r=$?
+          cat use.txt; grep -qE '^[0-9]+/[0-9]+ passed' use.txt || r=1   # (a test that only said SKIP did not pass)
+          exit $r
+      - name: "same_t.js: the widgets' pictures, Native against Chromium"
+        if: always()
+        run: |
+          mkdir -p out/same && NODE_PATH=$PWD/node_modules SAME_PORT=8762 SAME_DSP=:162 sh iso/qt/native/same_t.sh $PWD/out/same desk-files,widgets,widgets-sized,widgets-least,widgets-is,widgets-ask,widgets-top,widgets-over,widgets-noinet $RUNNER_TEMP/rudolf-native > same.txt 2>&1 && r=0 || r=$?
+          cat same.txt; grep -qE '^[0-9]+/[0-9]+ passed' same.txt || r=1
+          exit $r
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: widgrid164-native, retention-days: 7, path: "out\nuse.txt\nsame.txt"}

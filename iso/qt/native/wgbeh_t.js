@@ -33,6 +33,14 @@ async function standard() {
   // 1. the clock dragged by its header
   let b = await box(0); await p.mouse.move(b[0] + 60, b[1] + 12); await p.mouse.down(); for (let k = 1; k <= 5; k++) { await p.mouse.move(b[0] + 60 - 40 * k, b[1] + 12 + 20 * k); await wait(30) } await p.mouse.up(); await wait(300);
   O.drag = (await list())[0];
+  // 1b. (1.6.4) onto the icons; resized by its corner, a cell at a time; to its most; back
+  const sdrag = async (x, y, dx, dy) => { await p.mouse.move(x, y); await p.mouse.down(); for (let k = 1; k <= 6; k++) { await p.mouse.move(x + dx * k / 6, y + dy * k / 6); await wait(30) } await p.mouse.up(); await wait(300) };
+  const icons = () => p.evaluate(() => { const g = gridInfo(); return IC.map(d => [(d.offsetLeft - 8) / g.w, (d.offsetTop - 8) / g.h].join(',')).sort() });
+  b = await box(0); await sdrag(b[0] + 60, b[1] + 12, 30 - b[0], 30 - b[1]); O.onicons = (await list())[0]; O.icons0 = await icons();
+  b = await box(0); await sdrag(b[0] + b[2] - 5, b[1] + b[3] - 5, 100, 75); O.size1 = (await list())[0];
+  b = await box(0); await sdrag(b[0] + b[2] - 5, b[1] + b[3] - 5, 900, 700); O.size2 = (await list())[0];
+  b = await box(0); await sdrag(b[0] + 60, b[1] + 12, -(b[0] - 100), 0); O.moved2 = (await list())[0];
+  b = await box(0); await sdrag(b[0] + b[2] - 5, b[1] + b[3] - 5, -(b[2] - 20), -(b[3] - 20)); O.size3 = (await list())[0]; O.icons1 = await icons();
   // 2. the note: typed in
   b = await box(1); await p.mouse.click(b[0] + 60, b[1] + 60); await p.keyboard.type('Hello'); await wait(900); O.typed = (await list())[1].txt;
   await p.keyboard.press('Backspace'); await p.keyboard.press('Enter'); await p.keyboard.type('x'); await wait(900); O.edit = (await list())[1].txt;
@@ -52,7 +60,7 @@ async function standard() {
     await p.mouse.click(it[0], it[1]); await wait(600) }
   O.added = (await list()).map(w => [w.t, w.x, w.y]);
   // 6. a click on the weather opens Weather
-  await wait(1500); b = await box(2); await p.mouse.click(b[0] + 60, b[1] + 60); await wait(1500);
+  await wait(1500); b = await box(2); await p.mouse.click(b[0] + 60, b[1] + b[3] / 2 + 8); await wait(1500);
   O.weather = await p.evaluate(() => wins.some(W => W.app == 'weather'));
   await br.close();
 }
@@ -76,6 +84,13 @@ async function native() {
   const O = OUTS.nat;
   let b = wbox(0); xdo(`mousemove ${b[0] + 60} ${b[1] + 12} mousedown 1`); for (let k = 1; k <= 5; k++) { xdo(`mousemove ${b[0] + 60 - 40 * k} ${b[1] + 12 + 20 * k}`); await wait(30) } xdo('mouseup 1'); await wait(500);
   O.drag = (await rdList())[0];
+  const ndrag = async (x, y, dx, dy) => { xdo(`mousemove ${x} ${y} mousedown 1`); for (let k = 1; k <= 6; k++) { xdo(`mousemove ${Math.round(x + dx * k / 6)} ${Math.round(y + dy * k / 6)}`); await wait(30) } xdo('mouseup 1'); await wait(600) };
+  const nicons = () => nlines('dicon').map(l => l.split(' ').slice(1, 3).join(',')).sort();
+  b = wbox(0); await ndrag(b[0] + 60, b[1] + 12, 30 - b[0], 30 - b[1]); O.onicons = (await rdList())[0]; O.icons0 = nicons();
+  b = wbox(0); await ndrag(b[0] + b[2] - 5, b[1] + b[3] - 5, 100, 75); O.size1 = (await rdList())[0];
+  b = wbox(0); await ndrag(b[0] + b[2] - 5, b[1] + b[3] - 5, 900, 700); O.size2 = (await rdList())[0];
+  b = wbox(0); await ndrag(b[0] + 60, b[1] + 12, -(b[0] - 100), 0); O.moved2 = (await rdList())[0];
+  b = wbox(0); await ndrag(b[0] + b[2] - 5, b[1] + b[3] - 5, -(b[2] - 20), -(b[3] - 20)); O.size3 = (await rdList())[0]; O.icons1 = nicons();
   b = wbox(1); xdo(`mousemove ${b[0] + 60} ${b[1] + 60} click 1`); await wait(300); xdo('type --delay 30 Hello'); await wait(900); O.typed = (await rdList())[1].txt;
   xdo('key BackSpace Return'); xdo('type x'); await wait(900); O.edit = (await rdList())[1].txt;
   xdo('key ctrl+a'); xdo('type Z'); await wait(900); O.all = (await rdList())[1].txt;
@@ -88,7 +103,7 @@ async function native() {
     xdo('mousemove 1000 600 click 3'); await until(() => nlines('cmenu').length, 5000); cmClick('Add a widget…'); await until(() => (nlines('cmenu')[0] || '').endsWith('Add a widget'), 5000);
     if (k == 'mon') O.picker = nmenu(); cmClick(lbl); await wait(800) }
   O.added = (await rdList()).map(w => [w.t, w.x, w.y]);
-  await until(() => /^2 /.test(nst('weather') || ''), 10000); b = wbox(2); xdo(`mousemove ${b[0] + 60} ${b[1] + 60} click 1`);
+  await until(() => /^2 /.test(nst('weather') || ''), 10000); b = wbox(2); xdo(`mousemove ${b[0] + 60} ${Math.round(b[1] + b[3] / 2 + 8)} click 1`);
   O.weather = await until(() => nlines('app').some(l => l.startsWith('app weather ')), 30000);
   /* (Native only) the app's page takes the shell's list into the page's storage (bd95widgets:ID), as Standard keeps it */
   const want = JSON.stringify(await rdList()), lsv = () => { try { return JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95widgets:' + ACCT] } catch (e) { return null } };
@@ -100,7 +115,10 @@ async function native() {
   try { await native() } catch (e) { ok('Native did the steps', 0, e.stack); if (NP) NP.kill() }
   fs.writeFileSync(path.join(OUT, 'wgbeh.json'), JSON.stringify(OUTS, null, 1));
   const s = OUTS.std, n = OUTS.nat, same = (a, b) => JSON.stringify(a) == JSON.stringify(b);
-  const L = [['1. the header drags the widget; saved where it was left', 'drag', s.drag && s.drag.x == 1440 && s.drag.y == 130],
+  const L = [['1. the header drags the widget; saved at the nearest cell', 'drag', s.drag && s.drag.c >= 0 && (s.drag.x - 8) % 84 == 0 && (s.drag.y - 8) % 86 == 0],
+    ['1b. (1.6.4) dropped on the icons: beside them', 'onicons', s.onicons && s.onicons.c >= 1], ['1c. ...the icons where they were', 'icons0', s.icons0 && s.icons0.length > 3],
+    ['1d. ...the corner: a cell more each way', 'size1', s.size1 && s.size1.w == 4 && s.size1.h == 3], ['1e. ...its most', 'size2', s.size2 && s.size2.w == 5 && s.size2.h == 4],
+    ['1f. ...dragged again', 'moved2', !!s.moved2], ['1g. ...its least', 'size3', s.size3 && s.size3.w == 2 && s.size3.h == 2], ['1h. ...the icons after it all', 'icons1', s.icons1 && s.icons1.length > 3],
     ['2. typing in the note; saved half a second after', 'typed', s.typed == 'Hello'], ['3. ...Backspace, Enter', 'edit', s.edit == 'Hell\nx'],
     ['4. ...Ctrl+A and typing over it', 'all', s.all == 'Z'], ['5. ...Ctrl+Z', 'undo', s.undo == 'Hell\nx'],
     ['6. the note\'s menu: its items in order, greyed without a selection', 'tmenu', s.tmenu && s.tmenu.items.length == 7], ['7. no menu on a widget\'s header', 'hmenu', s.hmenu === null],

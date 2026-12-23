@@ -3299,6 +3299,16 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    title bars' preview with Line icons against Chromium; same_t.js icons-line moved to `icons: 'line'`, its limit unchanged, its
    red Part 27's text smoothing). Waiting: the owner's merge and checklist (Personalize › Icons on Chromium, Lite and Native;
    an account that had Line before still has it after the update).
+14. **Widgets on the icons' grid, resized by whole cells (Claude; the owner, 2026-12-22).** "Widgets should follow the same grid rules
+   that icons do, and be able to be re-sized to certain parameters relative to the grid." Widgets were at any pixel, over icons and over
+   one another, each at one size. Now (desktop/widgrid64.js, and the same functions in rudolf-native.c) each takes whole cells, less the
+   8 px between them. Chosen here, the owner's to change: each kind's least, first and most size in cells (`WGS`; `WGL` in Native):
+   clock 2x2, 3x2, 5x4; calendar 3x3, 3x3, 6x6; note 2x2, 3x2, 8x8; system monitor and weather 3x2, 3x2, 6x4; what a widget shows is
+   scaled to its size (the note keeps its text's size and shows more); dropping looks for the nearest free place and leaves the icons;
+   growing moves icons aside but stops at another widget. The list keeps `c r w h` and, for a Rudolf OS before this, `x y`.
+   **Status (2026-12-22): built** (branch `widgets164-grid`; `.github/workflows/widgrid164-check.yml`: iso/qt/shell2/widgrid64_t.js in
+   Chromium, iso/qt/webkit/widgrid164_ci.py on Lite, iso/qt/native/wgbeh_t.js and same_t.js's widgets cases on Native against
+   Chromium). Waiting: the owner's merge and checklist.
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
