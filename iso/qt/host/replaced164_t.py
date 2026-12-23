@@ -3,7 +3,7 @@
 # titles and bodies, what is left alone and why, and -- against a stand-in GitHub -- which runs are cancelled, which checks
 # are started for the replacement, and that a branch another open pull request still uses is never cancelled.
 #   python3 replaced164_t.py
-import os, sys, io, json
+import os, re, subprocess, sys, tempfile, io, json
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.join(ROOT, 'iso', 'systools'))
 import replaced as rp
@@ -101,8 +101,8 @@ txt = open(os.path.join(ROOT, '.github', 'workflows', 'pr-replaced-cancel.yml'))
 sw = {w['file'] for w in fs.classify() if w['swept']}
 ok('4a. the workflow is not swept (its token can write), so the sweep starts nothing here',
    'pr-replaced-cancel.yml' not in sw)
-ok('4b. it never runs the pull request\'s code: pull_request_target, the base branch checked out, no pull request ref',
-   'pull_request_target' in txt and 'actions/checkout@v5' in txt and 'github.event.pull_request.head' not in txt and
+ok('4b. it never runs the pull request\'s code: main checked out by name, no pull request ref; not on pull_request_target, which GitHub blocks',
+   '  pull_request:\n' in txt and '  pull_request_target:' not in txt and re.search(r'actions/checkout@v5\n\s+with: \{ref: main\}', txt) and not re.search(r'pull_request\.head\.(ref|sha)', txt) and
    'refs/pull' not in txt)
 ok('4c. one write permission only, and it is actions', 'actions: write' in txt and 'contents: read' in txt and 'pull-requests: read' in txt
    and 'write-all' not in txt)
@@ -112,6 +112,28 @@ ok('4e. it runs the tool on main\'s copy of it', 'python3 iso/systools/replaced.
 ok('4f. the tool only reads and cancels: no close, no comment, no delete, no push',
    not any(w in open(os.path.join(ROOT, 'iso', 'systools', 'replaced.py')).read() for w in
            ('/merge', '/close', 'issues/', 'comments', 'DELETE', 'git push', 'gh release')))
+
+ok('4g. a fork\'s pull request, whose token cannot write, is left to the hourly run', 'head.repo.full_name == github.repository' in txt)
+
+# ---- 5. (2026-12-22) neither helper ends its own run
+os.environ['GITHUB_RUN_ID'] = '61'
+p5 = rp.plan(Fake({'b1': [(61, 'in_progress', 'pr-replaced-cancel.yml'), (62, 'queued', 'emu-check.yml')]}), [pr(1, head='b1', body='Replaced by #2'), pr(2)], allowed=set())
+ok('5a. replaced.py leaves the run it is in', [i for _, i, _ in p5['cancels']] == [62], p5['cancels'])
+# (the closed pull request's: its own script, with a stand-in gh: page 1 is 100 runs, few of them live; page 2 has more)
+y = open(os.path.join(ROOT, '.github', 'workflows', 'pr-closed-cancel.yml')).read()
+sc = '\n'.join(l[10:] for l in y.split('        run: |\n')[1].split('\n'))
+with tempfile.TemporaryDirectory() as t:
+    open(t + '/gh', 'w').write('''#!/bin/sh
+case "$*" in
+*"/cancel"*) echo "$*" | sed 's/.*runs.\\([0-9]*\\).cancel.*/\\1/' >> "$T/cancelled";;
+*"pulls?"*) ;;
+*"&page=1"*) echo "71 in_progress"; echo "72 queued"; i=100; while [ $i -lt 198 ]; do echo "$i completed"; i=$((i+1)); done;;
+*"&page=2"*) echo "73 pending"; echo "74 completed"; echo "75 in_progress";;
+esac
+'''); os.chmod(t + '/gh', 0o755)
+    r = subprocess.run(['bash', '-e', '-c', sc], env=dict(os.environ, PATH=t + ':' + os.environ['PATH'], T=t, GH_REPO='o/r', BR='b', GITHUB_RUN_ID='71', GITHUB_STEP_SUMMARY=t + '/s'), capture_output=True, text=True)
+    got = open(t + '/cancelled').read().split() if os.path.exists(t + '/cancelled') else []
+ok('5b. a closed pull request\'s: every page\'s live runs, not its own; and it ends well', got == ['72', '73', '75'] and r.returncode == 0 and 'cancelled 3 run(s)' in r.stdout, (got, r.stdout, r.stderr))
 
 print(f'{sum(R)}/{len(R)} passed')
 sys.exit(0 if R and all(R) else 1)
