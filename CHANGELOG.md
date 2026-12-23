@@ -5,6 +5,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **A game's mouse is no longer lost when it is let go and taken back quickly.** On the Chromium desktop, the shell's word that the
+  first capture had ended could arrive after the second had been asked for, and was taken for the second's end: the pointer stayed
+  hidden and held, and nothing it did reached the game until Esc. The desktop now tells the two apart, and has the shell let go of a
+  pointer that nobody holds. (The other half, a game that stopped asking for the mouse after Chromium refused it once, is the
+  Library's game kit 1.8.0: Flashpoint 0.33.1, Rifthelm 0.9.91.)
 - **File Explorer's messages stay on screen.** A message such as "Could not make the ZIP to download: these files come to 300 MB…" could
   be replaced at once by the item count, when the storage figure a click had asked for came after it. The count no longer replaces a
   message newer than itself. Check: `iso/qt/shell2/zipref164_t.js` (16).
