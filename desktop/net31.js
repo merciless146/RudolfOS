@@ -37,6 +37,7 @@ function net31Fill(p){const i=N31.cur;p.querySelector('.nps').textContent=i?(typ
 /* (1.4.4) the popup also holds the Wi-Fi: the network now, the networks in range, joining one (the old Wi-Fi icon's) */
 function net31Pop(){const old=document.querySelector('.np');if(old){old.remove();return}const B=$('#net'),p=document.createElement('div');p.className='np np31';p.style.cssText='width:330px;max-height:75vh;overflow:auto';
  p.innerHTML=ttUi`<div style='font-weight:700;margin-bottom:2px'>Network</div><div class='nps' style='color:#4b5563;margin-bottom:6px'></div><div class='npl'></div><div class='npwf' style='margin-top:8px'></div><div style='margin-top:8px;display:flex;gap:6px;justify-content:flex-end'><button class='npo'>Network Settings…</button></div>`;
+ if(typeof np63Failed=='function')np63Failed();   /* (opened to look: rudolfd checks again, once a minute at most) */
  document.body.appendChild(p);net31Fill(p);flyPlace(p,B);p.querySelector('.npo').onclick=()=>{p.remove();settings('net')};
  const wl=N31.ifs.find(a=>a.wireless),wf=p.querySelector('.npwf');
  if(wl&&N31.tools&&typeof wifiPanel=='function'){wifiPanel(wf,wl.name);

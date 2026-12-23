@@ -18,7 +18,7 @@ on:
       '.github/workflows/netportal-check.yml', 'iso/sys/root/etc/chromium/policies/managed/rudolf.json', 'iso/qt/native/crportal163_t.sh',
       'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'desktop/tabs26.js', 'iso/qt/shell2/signin163_t.js', 'iso/qt/webkit/signin163_ci.py',
       'desktop/netportal63.js', 'desktop/base_v24.html', 'desktop/oneapp59.js', 'desktop/oraenc60.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/netportal163_page_t.js', 'iso/qt/host/nativesignin163_t.sh', 'iso/sys/apps/settings_priv.c',
-      'desktop/noinet64.js', 'desktop/net31.js', 'desktop/shell25.js', 'iso/qt/shell2/noinet164_page_t.js', 'iso/sys/apps/settings_net.c',
+      'iso/qt/shell2/priv164_t.js', 'iso/qt/shell2/net31_t.js', 'desktop/apps25b.js', 'desktop/noinet64.js', 'desktop/net31.js', 'desktop/shell25.js', 'iso/qt/shell2/noinet164_page_t.js', 'iso/sys/apps/settings_net.c',
       'iso/sys/root/usr/lib/rudolf/wifi.sh', 'iso/sys/root/usr/lib/rudolf/wifi-event', 'iso/sys/root/usr/lib/rudolf/netplug', 'iso/sys/root/usr/lib/rudolf/hotspot',
       'iso/qt/host/wifileave164_t.sh', 'iso/qt/host/wifievent_t.sh', 'iso/qt/host/wifiadapter_t.sh', 'iso/qt/host/netplug58_t.sh', 'iso/qt/host/hotspot59_t.sh']
 permissions: {contents: read}
@@ -78,6 +78,8 @@ jobs:
         run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd .. && NODE_PATH=$PWD/node_modules node iso/qt/shell2/netportal163_page_t.js
       - name: '"Connected, no internet" (1.6.4 Part 16, items 2 and 3: the icon, the pop-up, the notification, Weather, Settings › Network)'
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/noinet164_page_t.js
+      - name: What the desktop asks of others by itself (priv164_t.js), and the network's icon (net31_t.js)
+        run: for t in priv164_t net31_t; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t.js || exit 1; done
       - name: The native desktop's way to the sign-in window (rudolf-native.c open_extra)
         run: sh iso/qt/host/nativesignin163_t.sh
 
