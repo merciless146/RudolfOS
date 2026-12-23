@@ -356,6 +356,31 @@ to be looked at properly before a release that carries it.
 6. **Writing.** A plain editor with simple formatting (WordPro's own pieces where they fit), attachments from File Explorer's
    chooser, replies and forwards quoting as usual, drafts kept on the server's Drafts folder, the sent copy in Sent. The
    desktop's `mailto:` links open Dasher.
+6b. **End-to-end encryption, automatic whenever possible (the owner, 2026-12-23: "I would like Dasher to have an option to 'encrypt
+   automatically whenever possible'").** Every connection is encrypted already (item 1), but the providers at both ends can read
+   ordinary mail. With OpenPGP only the people writing to each other can. It needs a key for each recipient, so no mail program
+   can do it for every message.
+   - **The option:** "Encrypt automatically whenever possible", per mail account, in the account's settings and offered when the
+     account is added. On by default (the plan's choice, for the owner to overrule: nothing is sent differently until a recipient
+     has a key).
+   - **Before sending, always one plain line:** a lock and "Only you and NAME can read this", or "NAME has no key: this goes as
+     ordinary email". One recipient without a key: ordinary for all of them, never half and half. A reply to an encrypted
+     message that would go unencrypted is asked about first, since it quotes it. One message can be switched off by hand.
+   - **Keys:** one made per mail account (Ed25519 and X25519), the secret half in the account's keyring, used only by the mail
+     helper. A backup file under a passphrase of its own is offered when the key is made and again until it is kept: a lost key
+     cannot be replaced, and mail encrypted to it cannot be read again. A key brought from Thunderbird or GnuPG is taken.
+   - **Finding other people's keys:** from mail they sent (Autocrypt), from their own provider (Web Key Directory, over HTTPS), or a
+     file. No public key server is asked by itself: it would be told whom the person writes to. A key that changes is said, and
+     not used until it is accepted; a key can be marked checked by comparing its fingerprint.
+   - **Said plainly in Help:** the subject and who wrote to whom stay readable by the providers; mail encrypted this way cannot be
+     searched on the server, only what is cached here (kept encrypted, as all of it: item 3); webmail cannot open it.
+   - **Reading safely:** an encrypted message goes through item 4 all the same; its parts are never joined with unencrypted ones
+     (the EFAIL faults), and remote pictures are never loaded in one.
+   - **The library:** chosen in its PR (Sequoia, RNP or GnuPG's own), with its licence and size; never cryptography of our own.
+     S/MIME, which some workplaces use, is not in this item.
+   - **Tests:** mail exchanged with Thunderbird's and GnuPG's OpenPGP both ways; no key, a changed one, an expired one; one recipient
+     of three without a key; the reply's question; the EFAIL set; the secret key in no file, log or page; the backup brought
+     back on another computer.
 7. **The app.** Accounts and folders on the left, the list, the message; search in the cached mail and on the server;
    notifications of new mail (IMAP IDLE while signed in; nothing while the screen is locked shows a message's contents); the
    same on all three engines (Native exactly as Chromium; Lite follows the page); its icon original (an envelope with a
@@ -368,10 +393,11 @@ to be looked at properly before a release that carries it.
 - **Who:** Claude (the helper, its confinement, rudolfd's requests, sign-ins and the keyring, the reader's sandbox: security
   -critical); the app's pages may go to a free agent after the requests are merged, reviewed by Claude.
 - **Order:** item 1 with item 8's server first (a request that fetches and sends from the test server), then 2 and 3, then 4
-  and 5 (before any real account is added in a beta), then 6 and 7.
+  and 5 (before any real account is added in a beta), then 6 and 7, then 6b.
 - **Owner's checklist:** add a Gmail account (with an app password until OAuth), an Outlook.com account (once registered) and the internet
   provider's; read, reply, send with an attachment; a newsletter's pictures stay hidden until allowed; a mail with an attachment
-  opens it through the download check; sign out and back in: the mail is there and no password was asked for again.
+  opens it through the download check; sign out and back in: the mail is there and no password was asked for again; an encrypted
+  message exchanged with someone who uses Thunderbird, and the key's backup brought back.
 
 ### Part 13. Subpixel (coloured) text on the native desktop (the owner, 2026-12-22: "Put B on the roadmap for 1.6.5")
 From 1.6.4's Part 27, whose finding this starts from. Rudolf OS smooths text in grey on every desktop, so nothing is wrong today:
@@ -471,8 +497,8 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
    computer only, the token in the keyring, renewed and given back; "Use my own ID". Reviewed by a fresh Claude session.
 6. **Part 14**, items 2 to 7. Before Dasher: it is smaller, and File Explorer's Cloud is there already.
-7. **Part 12, Dasher**: item 1 with item 8's test server, 3, 4 and 5 (before any real account in a beta), then 6 and 7. Items 5
-   to 7 of this list come before the speed work because Google's review can only be asked for when both work.
+7. **Part 12, Dasher**: item 1 with item 8's test server, 3, 4 and 5 (before any real account in a beta), then 6 and 7; 6b
+   (end-to-end encryption) last, reviewed by a fresh Claude session: Google's review need not wait for it. Items 5 to 7 of this list come before the speed work because Google's review can only be asked for when both work.
 8. **Part 6, items 4 and 6**: the main loop kept free; the kernel and the system. Small, and safe without the compositor.
 9. **Part 11**: the compositor.
 10. **Part 6, items 2, 3 and 5**: the X server and the display (needs Part 11), Native's drawing, Chromium mode.
