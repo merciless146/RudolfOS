@@ -102,6 +102,9 @@ ok "7. the reason changes (now everything dropped): said again, timeout kept, in
 net online; $T/t 'POST net/portal?check=1' >/dev/null; w8 'grep -q "netportal online" /run/rudolf/events' 120
 o=$($T/t 'GET net/portal' | cut -d'|' -f2-)
 ok "8. through again (POST check=1): online, the reason gone" "$(has "$o" '"state":"online"')$(has "$o" '"why":""')" "$o"
+c1=$(echo "$o" | sed 's/.*"checked":\([0-9]*\).*/\1/'); timeout 2 tail -f /dev/null; $T/t 'POST net/portal?check=1' >/dev/null; w8 '[ "$($T/t "GET net/portal" | sed "s/.*\"checked\":\([0-9]*\).*/\1/")" -gt "$c1" ]' 60
+o=$($T/t 'GET net/portal' | cut -d'|' -f2-)
+ok "8b. asked again with the same answer: when it was last checked moves on (the desktop's Check now waits for that)" "$([ "$(echo "$o" | sed 's/.*"checked":\([0-9]*\).*/\1/')" -gt "$c1" ] 2>/dev/null && has "$o" '"state":"online"')" "$c1 $o"
 net refuse; ip route del default; w8 '[ "$(grep -c "netportal none" /run/rudolf/events)" = 3 ]' 60
 o=$($T/t 'GET net/portal' | cut -d'|' -f2-)
 ok "9. the default route removed, the address kept: checked within seconds, noroute" "$(has "$o" '"why":"noroute"')$(has "$o" '"state":"none"')$(grep -q 'no internet: it gave no way out' /persist/var/log/health.log && echo 1)" "$o / $(cat /run/rudolf/events)"

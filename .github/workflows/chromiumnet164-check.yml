@@ -1,0 +1,30 @@
+# What the shipped Chromium (Ubuntu's, as the release fetches it) asks of others by itself, with Rudolf OS's switches and policies
+# (1.6.4, the privacy policy, 2026-12-23). A measure: the list is in the log.
+name: What Chromium contacts by itself
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/qt/host/chromiumnet164.sh', 'iso/qt/host/chromiumnet164.py', '.github/workflows/chromiumnet164-check.yml',
+      'iso/sys/root/etc/chromium/policies/managed/rudolf.json']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools, and the libraries Chromium needs
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb squashfs-tools jq patchelf python3 >/dev/null
+          npx -y playwright@1.63.0 install-deps chromium >/dev/null
+      - name: The Chromium the release takes
+        run: sudo mkdir -p /opt/chromium && sudo chown "$(id -u)" /opt /opt/chromium && bash iso/systools/chromium_fetch.sh snap /opt/chromium && ls -la /opt/chromium/chrome
+      - name: Nothing of Rudolf OS's policies (for comparison), 6 minutes
+        run: sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 6
+      - name: With Rudolf OS's policies, 20 minutes
+        run: |
+          sudo mkdir -p /etc/chromium/policies/managed && sudo cp iso/sys/root/etc/chromium/policies/managed/rudolf.json /etc/chromium/policies/managed/
+          sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 20

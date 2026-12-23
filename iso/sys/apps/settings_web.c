@@ -392,7 +392,7 @@ void page_web(void)
 	p_footer_box();
 	p_h4("Web search (Oracle)");
 	net_search_rows("o", 1);
-	p_msg_m("Oracle asks the search service directly over HTTPS. Many services do not allow browser requests; the relay forwards the request through another server as a workaround, so it can see what you search for. Requests obey the firewall.", 1, 0, 0);
+	p_msg_m("Oracle asks the search service directly over HTTPS. Many services do not allow browser requests; the relay forwards the request through another server as a workaround, so that server's owner can see what you search for. It is off unless you choose it. Requests obey the firewall.", 1, 0, 0);
 	p_h4("Downloads");
 	net_search_rows("o", 2);
 	net_search_msg();

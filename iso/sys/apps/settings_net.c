@@ -452,7 +452,7 @@ static void on_proxy(GtkButton *b, gpointer d) { (void)b; (void)d; char *t = g_s
    hides their headings and words, but the page's .r2 rows and footer keep their display over [hidden]: drawn as they appear) */
 typedef struct { char prov[16], url[400], key[200], relay[8], relayUrl[400]; int n; char exe[8]; int max; } NetCfg;
 static NetCfg NC, NW;   /* applied (NETC), working copy (NETW) */
-static const NetCfg ND = { "wikipedia", "", "", "auto", "https://api.allorigins.win/raw?url={urlenc}", 10, "ask", 4096 };
+static const NetCfg ND = { "wikipedia", "", "", "off", "https://api.allorigins.win/raw?url={urlenc}", 10, "ask", 4096 };
 static void cpy(char *d, size_t n, const char *s) { snprintf(d, n, "%s", s ? s : ""); }
 static void nc_load(void)
 {
@@ -460,7 +460,8 @@ static void nc_load(void)
 	RuiJ *v = set_ls_get("bd95net"); RuiJ *x = rui_jprop(v, "x"), *se = rui_jprop(x, "search"), *dl = rui_jprop(x, "dl");
 	if (rui_jtype(se) == 5) { const char *t; RuiJ *n;
 		if ((t = rui_jstr(se, "prov"))) cpy(NC.prov, sizeof NC.prov, t); if ((t = rui_jstr(se, "url"))) cpy(NC.url, sizeof NC.url, t); if ((t = rui_jstr(se, "key"))) cpy(NC.key, sizeof NC.key, t);
-		if ((t = rui_jstr(se, "relay"))) cpy(NC.relay, sizeof NC.relay, t); if ((t = rui_jstr(se, "relayUrl"))) cpy(NC.relayUrl, sizeof NC.relayUrl, t);
+		if ((t = rui_jstr(se, "relay"))) cpy(NC.relay, sizeof NC.relay, !strcmp(t, "backup") || !strcmp(t, "always") ? t : "off");   /* (1.6.4: off unless chosen, as netLoadCfg) */
+		 if ((t = rui_jstr(se, "relayUrl"))) cpy(NC.relayUrl, sizeof NC.relayUrl, t);
 		if ((n = rui_jprop(se, "n")) && rui_jtype(n) == 2) NC.n = (int)rui_jval(n); }
 	if (rui_jtype(dl) == 5) { const char *e = rui_jstr(dl, "exe"); if (e && (!strcmp(e, "ask") || !strcmp(e, "block"))) cpy(NC.exe, sizeof NC.exe, e);
 		int m = (int)rui_jnum(dl, "max", 0); static const int OK[] = { 100, 500, 1024, 2048, 4096, 8192, 16384 }; for (guint k = 0; k < G_N_ELEMENTS(OK); k++) if (m == OK[k]) NC.max = m; }
@@ -551,7 +552,7 @@ void net_search_rows(const char *pfx, int part)
 	if (!NWSET) { nc_load(); NW = NC; NWSET = 1; }
 	int adm = set_admin(); char nm[24], n[8], mx[8]; snprintf(n, sizeof n, "%d", NW.n); snprintf(mx, sizeof mx, "%d", NW.max);
 	const char *pv[3] = { "wikipedia", "ddg", "custom" }, *pl[3] = { "Wikipedia", "DuckDuckGo Instant Answers", "Custom JSON search API" };
-	const char *nv[3] = { "5", "10", "20" }, *rv[3] = { "auto", "always", "off" }, *rl[3] = { "Automatic (use if the direct request fails)", "Always use the relay", "Never use a relay" };
+	const char *nv[3] = { "5", "10", "20" }, *rv[3] = { "off", "backup", "always" }, *rl[3] = { "Never use a relay", "Use it if the direct request fails", "Always use the relay" };
 	const char *ev[2] = { "ask", "block" }, *el[2] = { "Ask for permission (administrator approval)", "Always block" };
 	const char *mv[7] = { "100", "500", "1024", "2048", "4096", "8192", "16384" }, *ml[7] = { "100 MB", "500 MB", "1 GB", "2 GB", "4 GB", "8 GB", "16 GB" };
 	NOSAVE = 1;

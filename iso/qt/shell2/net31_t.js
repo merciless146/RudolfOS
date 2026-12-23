@@ -35,7 +35,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch({executablePath: process.argv[2] || undefined});
   const p = await b.newPage(); p.on('pageerror', e => console.log('page error:', e.stack.slice(0, 400)));
-  await p.route('https://www.gstatic.com/generate_204', r => r.fulfill({status: 204, body: ''}));
+  const OUT = []; p.on('request', r => { const u = r.url(); if (/^https?:/.test(u) && !u.startsWith('http://127.0.0.1:')) OUT.push(u) });   /* (1.6.4: the connection check asks nobody outside) */
   await p.goto('http://127.0.0.1:8095/'); await p.waitForFunction(() => typeof net31Upd == 'function' && typeof launch == 'function', null, {timeout: 30000});
   const q = s => p.evaluate(s);
   await q("(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});wins.slice().forEach(w=>w.close());USER=USER||ACCTS[0];USER.r='admin';window.elevate=async()=>true;return 1})()");
@@ -76,6 +76,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const ns = await q("(()=>{const w=wins.find(w=>/Settings/.test(w.title||''))||null;const c=document.querySelector('.nh');const rows=c?[...c.querySelectorAll('tr')].map(r=>r.innerText):[];const conn=[...document.querySelectorAll('h4')].find(h=>/^Connections$/.test(h.textContent));return {rows,connHidden:!conn||conn.style.display=='none',line:!!document.querySelector('.nsim')}})()");
   ok('6. Network Settings: no virtual interface in Network hardware', ns.rows.length == 1 && !ns.rows.some(r => /sit0/.test(r)), ns.rows);
   ok('...the simulated Connections are hidden, and a line says why', ns.connHidden && ns.line, ns);
+  ok('7. the connection check asked no one outside this computer (it was www.gstatic.com every minute until 1.6.4)', !OUT.some(u => /gstatic|google|generate_204/.test(u)), OUT);
   await p.close();
   M.rd = false; const p2 = await b.newPage(); await p2.goto('http://127.0.0.1:8095/'); await p2.waitForFunction(() => typeof launch == 'function', null, {timeout: 30000}); await wait(1500);
   await p2.evaluate("(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});USER=USER||ACCTS[0];USER.r='admin';settings('net')})()"); await wait(1500);

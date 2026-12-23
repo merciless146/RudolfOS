@@ -3320,6 +3320,18 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    of 40 times. **Fix:** a lock round the binds, every layer taken off, a bound Downloads never the store, and the tidy refusing one
    folder or one inode. Also `Drive C` among the folders read first (HOME_FIRST): it was read as empty, and its files made again.
    **Status (2026-12-22): built** (branch `dltidy164`; iso/qt/host/dltidy164_t.sh, homeapi_t.sh 35-36). Waiting: the owner's merge.
+16. **What Rudolf OS asks of others by itself (Claude; the owner, 2026-12-23: "Yes", to the privacy policy's findings).** Writing the
+   privacy policy, the code was read for every outside address. Three things did not match what the desktop says of itself:
+   (a) the page asked www.gstatic.com every minute whether the internet works, on installed systems too; (b) a web search that
+   failed sent its words through a third party's relay; (c) what Chromium asks by itself was never measured. **Fix:** (a)
+   `netProbe` takes rudolfd's own answer, which says when it was last checked; asked again when the weather fails, the network
+   menu opens or Check now is pressed; the browser edition asks its own site; (b) the relay is off unless chosen ("auto", the
+   old default, counts as not chosen), on the page and in native Settings; the Help's privacy statement, Settings › Privacy and
+   the first-time setup in nine languages say what goes out. **Status (2026-12-23): (a) and (b) built** (branch `priv164`;
+   `priv164_t.js`, `noinet164_t.sh` 8b). **(c) measured by** `chromiumnet164-check.yml` on the shipped Chromium. A first look here, at
+   another build (Chrome for Testing 158, without our policies), saw Google asked at the start for a search page kept warm, the
+   time, a spelling dictionary and component updates. **Left:** the shipped one's list read, then what can be turned off by policy
+   without breaking websites (component updates also bring Widevine, which paid video sites need: the owner's decision).
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
