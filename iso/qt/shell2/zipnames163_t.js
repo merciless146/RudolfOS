@@ -88,6 +88,13 @@ sys.stdout.buffer.write(b.getvalue())`]).toString('base64');
     while (/Reading|^$/.test(st.textContent) && Date.now() - t0 < 15000) await new Promise(r => setTimeout(r, 50)); window.__pick = [...__dir, 'AM5', 'X.TXT']; W.body.querySelector('.ad').click();
     t0 = Date.now(); await new Promise(r => setTimeout(r, 600)); const asked = !!document.querySelector('.dlzr'); const zz = await JSZip.loadAsync(dataToBlob(node(at))); const n = Object.keys(zz.files).sort().join(); W.close(); return {asked, n} });
   ok('15. ...a new name: added at once, nothing asked', !fresh.asked && fresh.n == 'X.TXT,y.txt', fresh);
+  // Replace with a file refused for its size (zipSizeOf made to say 300 MB once), then another file added: the old one is still there
+  const big = await p.evaluate(async zb => { wins.slice().forEach(W => { try { W.close() } catch (e) {} }); const D = node(__dir); D.AM6 = {'README.TXT': 'too big', 'SMALL.TXT': 's', 'A.ZIP': zb}; fsSave(); const at = [...__dir, 'AM6', 'A.ZIP'];
+    const W = archiveApp(at), st = W.body.querySelector('.stat'), until = async f => { const t = Date.now(); while (!f() && Date.now() - t < 8000) await new Promise(r => setTimeout(r, 50)) }; await until(() => !/Reading|^$/.test(st.textContent));
+    const real = zipSizeOf; zipSizeOf = () => 300 * 1048576; window.__pick = [...__dir, 'AM6', 'README.TXT']; W.body.querySelector('.ad').click(); await until(() => document.querySelector('.dlzr')); document.querySelector('.dlzr').click(); await until(() => /Not added/.test(st.textContent));
+    const said = st.textContent; zipSizeOf = real; window.__pick = [...__dir, 'AM6', 'SMALL.TXT']; W.body.querySelector('.ad').click(); await until(() => node(at) != zb);
+    const z = await JSZip.loadAsync(dataToBlob(node(at))), old = z.file('Readme.txt'); W.close(); return {said, names: Object.keys(z.files).sort().join(), old: old && await old.async('string')} }, zb2);
+  ok('15b. ...Replace with a file too big to add: "Not added", and the old one is still in the ZIP after the next Add', /^Not added/.test(big.said) && big.names == 'Readme.txt,SMALL.TXT,other.txt' && big.old == 'old', big);
   ok('16. no page errors', !errs.length, errs);
   await b.close(); srv.close(); const k = R.filter(Boolean).length; console.log(`${k}/${R.length} passed`); process.exit(k == R.length ? 0 : 1);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1) });

@@ -219,11 +219,13 @@ function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,
  q('.ad').onclick=async()=>{if(!cur||!zip)return stat.textContent='Open or create a ZIP archive first.';const p=await pickVfsFile('Add a file');if(!p)return;const v=node(p);
   /* (track A2 item 4) a name the ZIP already holds (also differing only in case) is asked about: Replace, Keep both (C:'s free name),
      or Cancel; it was replaced without a word */
-  let nm=p.at(-1);const tw=Object.keys(zip.files).filter(k=>!zip.files[k].dir&&k.toUpperCase()==nm.toUpperCase());
+  let nm=p.at(-1),rm=[];const tw=Object.keys(zip.files).filter(k=>!zip.files[k].dir&&k.toUpperCase()==nm.toUpperCase());
   if(tw.length){const a=await dlzAsk(1,{vfs:cur},`${cur.at(-1)} already holds a file named ${tw[0]}. What should happen to it?`);if(!a)return stat.textContent='Nothing was added.';
-   if(a=='replace')tw.forEach(k=>zip.remove(k));else nm=uniq(Object.fromEntries(Object.keys(zip.files).map(k=>[k.toUpperCase(),1])),nm.toUpperCase())}
+   /* (the old one goes only once the new one is known to fit, below: taken out before, a file refused for its size lost it at the next Add) */
+   if(a=='replace')rm=tw;else nm=uniq(Object.fromEntries(Object.keys(zip.files).map(k=>[k.toUpperCase(),1])),nm.toUpperCase())}
   /* (1.6.4, track A2 item 1) the file's own bytes: a file kept on the disk went in as its "rudolfdisk:" reference's text */
   const sz=zipSizeOf(v)+entries.reduce((t,e)=>t+(e.size||0),0);if(sz>ZIP_PAGE_MAX)return stat.textContent='Not added: '+zipTooBig([{name:p.at(-1),size:zipSizeOf(v)}],sz).message;
+  rm.forEach(k=>zip.remove(k));
   const j=(zipIsRef(v)||zipIsStub(v))&&typeof xfJob=='function'?xfJob('zip',1):null;stat.textContent='Adding '+p.at(-1)+'…';
   try{if(j){j.N=1;j.total=zipSizeOf(v);j.set(p.at(-1),0)}zip.file(nm,await zipBytesOf(v,p.at(-1),j));if(j&&j.cancel)throw zipStopped();const b=await zip.generateAsync({type:'blob',compression:'DEFLATE'});if(j)j.finish(true);vfsWrite(cur,await blobToDataURL(new Blob([b],{type:'application/zip'})))}
   catch(e){if(j)j.finish(false,e.stopped?'Stopped: nothing was added':'Not added',e.stopped?null:[e.message]);open(cur).then(()=>{stat.textContent=e.stopped?'Stopped: nothing was added.':'Not added: '+e.message});return}open(cur)};
