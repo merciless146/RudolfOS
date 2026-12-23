@@ -5068,7 +5068,9 @@ static void wsic_closed(int n)
 	while (g_hash_table_iter_next(&it, &k, &v)) if (GPOINTER_TO_INT(v) == n) { g_hash_table_iter_remove(&it); ch = 1; }
 	if (ch) wsic_save();
 }
-static int di_used(int c, int r, int skip) { for (int i = 0; i < NDI; i++) if (i != skip && !di_off(i) && DI[i].c == c && DI[i].r == r) return 1; return 0; }
+static int ic_cell(int c, int r, int skip) { for (int i = 0; i < NDI; i++) if (i != skip && !di_off(i) && DI[i].c == c && DI[i].r == r) return 1; return 0; }
+static void wg_save(void); static int wg_cell(int c, int r, int skip); static void wg_lay(int icons); static int wg_old(void); static int DI_NOWG;
+static int di_used(int c, int r, int skip) { return ic_cell(c, r, skip) || (!DI_NOWG && wg_cell(c, r, -1)); }   /* (1.6.4: nor under a widget) */
 /* the nearest free cell to (c, r), as the page's freeCell */
 static void di_free(int c, int r, int skip, int *oc, int *orr)
 {
@@ -5079,7 +5081,7 @@ static void di_free(int c, int r, int skip, int *oc, int *orr)
 	*oc = 0; *orr = 0;
 }
 /* the page's layIcons: icons with a place keep it (or the nearest free), the others fill the columns */
-static void di_layout(void)
+static void di_layout_i(void)
 {
 	int nc, nr; di_grid(&nc, &nr);
 	for (int i = 0; i < NDI; i++) DI[i].c = DI[i].r = -1;
@@ -5089,6 +5091,12 @@ static void di_layout(void)
 	for (int i = 0; i < NDI; i++) if (DI[i].c < 0 && !di_off(i)) { int done = 0;
 		for (int c = 0; c < nc && !done; c++) for (int r = 0; r < nr && !done; r++) if (!di_used(c, r, i)) { DI[i].c = c; DI[i].r = r; done = 1; }
 		if (!done) DI[i].c = DI[i].r = 0; }
+}
+/* (1.6.4) the widgets first, then the icons around them; the widgets from before 1.6.4 once the icons are here (di_shown) */
+static void di_layout(void)
+{
+	wg_lay(0); if (di_shown() && wg_old()) { DI_NOWG = 1; di_layout_i(); DI_NOWG = 0; wg_lay(1); }
+	di_layout_i();
 }
 static void di_save(void)
 {
@@ -5161,7 +5169,9 @@ static void di_draw(cairo_t *cr)
 	double k = DI_IS / 100.0, bw = 76 * k, pic = 40 * k, fpx = 13 * k;
 	/* the picture's line: the 34 px font's ascent, descent and x-height (vertical-align: middle) */
 	double a34, d34; a34 = css_ascent(cr, UIFAM, 400, 34 * k, &d34);
-	double xh; { PangoLayout *pl = css_layout(cr, "x", UIFAM, 400, 34 * k); PangoRectangle ink; pango_layout_get_extents(pl, &ink, NULL); xh = ink.height / (double)PANGO_SCALE; g_object_unref(pl); }
+	double xh; { PangoLayout *pl = css_layout(cr, "x", UIFAM, 400, 34 * k); PangoRectangle ink; pango_layout_get_extents(pl, &ink, NULL); xh = ink.height / (double)PANGO_SCALE; g_object_unref(pl);
+		/* (1.6.4: as Chromium's own at every icon size from 100 to 200 %, measured: whole pixels up to 51 px, a little more up to 57 px; the icons were 1 px too high at 125 %) */
+		if (34 * k <= 51.01) xh = floor(xh + .55); else if (34 * k < 57) xh *= 1.016; }
 	double imtop = -xh / 2 - pic / 2, ltop = fmin(-a34, imtop), lbot = fmax(d34, imtop + pic), bh = lbot - ltop;
 	double fa, fd; fa = css_ascent(cr, UIFAM, 400, fpx, &fd);
 	int drag = DID.on && DID.moved && DID.i >= 0 && DID.i < NDI;
@@ -5458,7 +5468,9 @@ static int di_cmp(const void *a, const void *b) { return g_utf8_collate(((const 
 static void di_arrange(void)
 {
 	qsort(DI, NDI, sizeof DI[0], di_cmp); int nc, nr; di_grid(&nc, &nr);
-	for (int i = 0; i < NDI; i++) { DI[i].c = i / nr; DI[i].r = i % nr; }
+	int c = 0, r = 0; for (int i = 0; i < NDI; i++) { DI[i].c = DI[i].r = -1; while (c < nc && wg_cell(c, r, -1)) if (++r >= nr) { r = 0; c++; }   /* (around the widgets) */
+		if (c >= nc) continue; DI[i].c = c; DI[i].r = r; if (++r >= nr) { r = 0; c++; } }
+	for (int i = 0; i < NDI; i++) if (DI[i].c < 0) di_free(nc - 1, nr - 1, i, &DI[i].c, &DI[i].r);
 	di_save(); desk_dirty(); state_write();
 }
 /* what the desktop's menus' items do: the shell's own (Arrange, Refresh, the apps), else the page's (#app=do-desk:
@@ -5738,14 +5750,17 @@ static double snd_out(int i, double v, const Tone *T, int n, const SndRs *r)
    note typed in as in the page's textarea (its menu, keys, undo; saved half a second after the last change). Each is
    drawn into a picture of its own (with its shadow and what is behind it, blurred), laid over the desktop when shown. */
 static int wg_kind_n(const char *t); static int wg_nwin(void);
-typedef struct { char t[12]; double x, y; char *txt; cairo_surface_t *sf; int ox, oy, dirty; double th; } Wg;   /* (th: the note's textarea's height) */
+typedef struct { char t[12]; double x, y; char *txt; cairo_surface_t *sf; int ox, oy, dirty; double th;   /* (th: the note's textarea's height) */
+	int c, r, w, h, ec, er, ew, eh; double sx, sy; } Wg;   /* (1.6.4, widgrid64.js: the cell and the size in cells as kept, c -1: from before, a place in pixels only (sx sy); the ones on this screen) */
 #define MAXWG 32
 static Wg WG[MAXWG]; static int NWG;
 static const char *const WGT[][3] = { { "clock", "🕒", "Clock" }, { "cal", "📅", "Calendar" }, { "note", "🗒️", "Sticky note" }, { "mon", "📈", "System monitor" }, { "weather", "⛅", "Weather" } };
 static int wg_kind(const char *t) { for (int i = 0; i < 5; i++) if (!strcmp(WGT[i][0], t)) return i; return -1; }
 static int wg_shown(void) { return USER_ID[0] && !LOCKED && NWG > 0; }
 static guint WG_SAVE_T, WG_MON_T, WG_WX_T, WG_WXR_T;
-static struct { int i, on, moved; double sx, sy, ox, oy; } WGD = { -1, 0, 0, 0, 0, 0, 0 };   /* (a widget being dragged by its header) */
+static struct { int i, on, moved, rs, w0, h0; double sx, sy, ox, oy; } WGD = { -1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   /* (a widget being dragged by its header; rs: resized by its corner, from w0 x h0) */
+/* (1.6.4, desktop/widgrid64.js WGS) each kind's least, first and most cells at 100 %, and the width its words are made for */
+static const struct { int mn[2], df[2], mx[2]; double bw; } WGL[5] = { { { 2, 2 }, { 3, 2 }, { 5, 4 }, 172 }, { { 3, 3 }, { 3, 3 }, { 6, 6 }, 196 }, { { 2, 2 }, { 3, 2 }, { 8, 8 }, 0 }, { { 3, 2 }, { 3, 2 }, { 6, 4 }, 190 }, { { 3, 2 }, { 3, 2 }, { 6, 4 }, 180 } };
 static int WG_X = -1;   /* (the ✕ pressed: its widget) */
 static char MON_CPU[32] = "—", MON_MEM[64] = "—";
 /* the weather: 0 loading, 1 asks where, 2 shown, 3 no connection */
@@ -5759,7 +5774,12 @@ static GPtrArray *NUNDO, *NREDO;   /* (the texts before each change, with the ca
 static cairo_t *SCR;
 static cairo_t *scr(void) { if (!SCR) { cairo_surface_t *t = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 4, 4); SCR = cairo_create(t); cairo_surface_destroy(t); } return SCR; }
 static double lh_of(const char *fam, int wt, double px) { double d, a = css_ascent(scr(), fam, wt, px, &d); return a + d; }
-static double wg_w(const Wg *w) { return !strcmp(w->t, "note") ? 240 : 220; }
+/* the icons' cell in the page's units (its icw, ich) */
+static int cell_w(void) { return (int)floor(84 * DI_IS / 100.0 + .5); }
+static int cell_h(void) { return (int)floor(86 * DI_IS / 100.0 + .5); }
+static double wg_w(const Wg *w) { return w->ew * cell_w() - 8; }
+static double wg_h(const Wg *w) { return w->eh * cell_h() - 8; }
+static double wg_hdr(void) { return 6 + lh_of(UIFAM, 400, 11) + 6 + 4; }   /* (the header and the body's 4 px) */
 static double wg_top0(void) { return (work_top() + (!strcmp(S.tb, "top") ? 2 * Z : 0)) / Z; }   /* (the page's #desk: its top, in the page's units) */
 /* the calendar's month in System Settings' time zone: its first day's weekday (Sunday 0), its days, today */
 static void cal_month(int *y, int *mo, int *d, int *st, int *n)
@@ -5776,19 +5796,64 @@ static int wrap_lines(const char *t, const char *fam, int wt, double px, double 
 	PangoLayout *pl = css_layout(scr(), t, fam, wt, px); pango_layout_set_width(pl, (int)(w * PANGO_SCALE)); pango_layout_set_wrap(pl, PANGO_WRAP_WORD_CHAR);
 	int n = pango_layout_get_line_count(pl); g_object_unref(pl); return n;
 }
-static double wg_body(const Wg *w)
+/* what a widget shows, K times as big, in WIDTH: its height */
+static double wg_body(const Wg *w, double width, double k)
 {
-	double l13 = lh_of(UIFAM, 400, 13), bw = wg_w(w) - 24;
-	if (!strcmp(w->t, "clock")) return lh_of(UIFAM, 300, 34) + l13;
-	if (!strcmp(w->t, "cal")) { int y, mo, d, st, n; cal_month(&y, &mo, &d, &st, &n); return lh_of(UIFAM, 700, 13) + ((st + n + 6) / 7 + 1) * (8 + lh_of(UIFAM, 400, 12)); }
-	if (!strcmp(w->t, "note")) { double d; css_ascent(scr(), UIFAM, 400, 13, &d); return w->th + d; }   /* (the textarea on the line: its bottom on the baseline) */
+	double l13 = lh_of(UIFAM, 400, 13 * k);
+	if (!strcmp(w->t, "clock")) return lh_of(UIFAM, 300, 34 * k) + l13;
+	if (!strcmp(w->t, "cal")) { int y, mo, d, st, n; cal_month(&y, &mo, &d, &st, &n); return lh_of(UIFAM, 700, 13 * k) + ((st + n + 6) / 7 + 1) * (8 * k + lh_of(UIFAM, 400, 12 * k)); }
 	if (!strcmp(w->t, "mon")) return 3 * l13;
-	if (WX_ST == 2) return lh_of(UIFAM, 300, 34) + 2 * l13;
-	if (WX_ST == 1) return lh_of(UIFAM, 400, 15) + l13;
-	if (WX_ST == 3) return wrap_lines(wx_err(), UIFAM, 400, 13, bw) * l13;
+	if (WX_ST == 2) return lh_of(UIFAM, 300, 34 * k) + 2 * l13;
+	if (WX_ST == 1) return lh_of(UIFAM, 400, 15 * k) + l13;
+	if (WX_ST == 3) return wrap_lines(wx_err(), UIFAM, 400, 13 * k, width) * l13;
 	return l13;
 }
-static double wg_h(const Wg *w) { return 6 + lh_of(UIFAM, 400, 11) + 6 + 4 + wg_body(w) + 12; }
+/* how many times as big as its kind's own (the page's wgFit) */
+static double wg_k(const Wg *w)
+{
+	int q = wg_kind(w->t); if (q < 0 || WGL[q].bw <= 0) return 1;
+	double iw = wg_w(w) - 24, ih = wg_h(w) - 12 - wg_hdr(), n = fmax(1, round(wg_body(w, WGL[q].bw, 1))), k = fmin(iw / WGL[q].bw, ih / n);
+	return floor(fmin(3, fmax(.6, k)) * 100 + .5) / 100;
+}
+/* ---- 1.6.4 (the owner, 2026-12-22): the widgets on the icons' grid, as the page's widgrid64.js, function for function */
+static int wg_cell(int c, int r, int skip) { for (int i = 0; i < NWG; i++) if (i != skip && WG[i].ew > 0 && c >= WG[i].ec && c < WG[i].ec + WG[i].ew && r >= WG[i].er && r < WG[i].er + WG[i].eh) return 1; return 0; }
+static int wg_free_at(int c, int r, int w, int h, int skip, int icons)
+{
+	for (int x = c; x < c + w; x++) for (int y = r; y < r + h; y++) if (wg_cell(x, y, skip) || (icons && ic_cell(x, y, -1))) return 0;
+	return 1;
+}
+static int wg_block(int c, int r, int w, int h, int skip, int icons, int *oc, int *orr)   /* (freeBlock) */
+{
+	int nc, nr; di_grid(&nc, &nr);
+	for (int k = 0; k < nc + nr; k++) for (int a = -k; a <= k; a++) for (int b = -k; b <= k; b++) {
+		if (abs(a) != k && abs(b) != k) continue; int x = c + a, y = r + b;
+		if (x >= 0 && y >= 0 && x + w <= nc && y + h <= nr && wg_free_at(x, y, w, h, skip, icons)) { *oc = x; *orr = y; return 1; } }
+	return 0;
+}
+static void wg_lim(const char *t, int mn[2], int mx[2])
+{
+	int nc, nr, q = wg_kind(t), g[2] = { cell_w(), cell_h() }, b[2] = { 84, 86 }; di_grid(&nc, &nr); int m[2] = { nc, nr }; if (q < 0) q = 2;
+	for (int i = 0; i < 2; i++) { mn[i] = CLAMP((int)ceil(WGL[q].mn[i] * (double)b[i] / g[i] - .001), 1, MAX(1, m[i])); mx[i] = MAX(mn[i], CLAMP((int)ceil(WGL[q].mx[i] * (double)b[i] / g[i] - .001), 1, MAX(1, m[i]))); }
+}
+static void wg_put(int i, int icons)
+{
+	Wg *w = &WG[i]; int nc, nr, mn[2], mx[2], q = wg_kind(w->t); di_grid(&nc, &nr); wg_lim(w->t, mn, mx); if (q < 0) q = 2;
+	int cw = CLAMP(w->w > 0 ? w->w : WGL[q].df[0], mn[0], mx[0]), ch = CLAMP(w->h > 0 ? w->h : WGL[q].df[1], mn[1], mx[1]);
+	int c = CLAMP(w->c < 0 ? (int)floor((w->sx - 8) / cell_w() + .5) : w->c, 0, MAX(0, nc - cw)), r = CLAMP(w->c < 0 ? (int)floor((w->sy - 8) / cell_h() + .5) : w->r, 0, MAX(0, nr - ch)), fc = c, fr = r;
+	w->ew = 0; if (!(icons && wg_block(c, r, cw, ch, i, 1, &fc, &fr)) && !wg_block(c, r, cw, ch, i, 0, &fc, &fr)) { fc = c; fr = r; }
+	w->ec = fc; w->er = fr; w->ew = cw; w->eh = ch;
+}
+/* every widget's place on this screen; ICONS: the icons are laid out (without the widgets), so the ones from before can go to the grid */
+static void wg_lay(int icons)
+{
+	if (WGD.on && !WGD.rs) return; int moved = 0;
+	if (!icons) for (int i = 0; i < NWG; i++) WG[i].ew = 0;
+	if (!icons) for (int i = 0; i < NWG; i++) if (WG[i].c >= 0) wg_put(i, 0);
+	for (int i = 0; i < NWG; i++) if (WG[i].c < 0) { wg_put(i, icons); if (icons) { Wg *w = &WG[i]; w->c = w->ec; w->r = w->er; w->w = w->ew; w->h = w->eh; moved = 1; } }
+	for (int i = 0; i < NWG; i++) { Wg *w = &WG[i]; double x = 8 + w->ec * cell_w(), y = 8 + w->er * cell_h(), th = fmax(12, wg_h(w) - 12 - wg_hdr()); if (x != w->x || y != w->y || th != w->th) { w->x = x; w->y = y; w->th = th; } w->dirty = 1; }
+	if (moved) wg_save();
+}
+static int wg_old(void) { for (int i = 0; i < NWG; i++) if (WG[i].c < 0) return 1; return 0; }
 static void wg_rect(const Wg *w, double *x, double *y, double *ww, double *hh) { *x = desk_left() / Z + w->x; *y = wg_top0() + w->y; *ww = wg_w(w); *hh = wg_h(w); }
 /* (a picture blurred: three box blurs a channel, as a8_blur) */
 static void rgb_blur(cairo_surface_t *m, double sigma)
@@ -5835,10 +5900,6 @@ static void note_draw(cairo_t *cr, const Wg *w, int i, double tx, double ty, dou
 	}
 	if (NF == i && NBLINK && NCAR == NANC) { double cx0, cy0; note_caret_xy(w, NCAR, &cx0, &cy0); cairo_rectangle(cr, round(tx + 6 + cx0), top + cy0, 1, lh); srca(cr, cx("#422006", 1)); cairo_fill(cr); }
 	cairo_restore(cr);
-	/* the resizer, as Chromium draws it: two lines, dark with a light edge, in the bottom-right corner */
-	double R = bx + bw, B = by + bh;
-	for (int k = 0; k < 2; k++) { int a0 = k ? 5 : 9; for (int p = 0; p < 2; p++) { srca(cr, p ? cx("#ffffff", .6) : cx("#000000", .6));
-			for (int s = 3; s <= a0; s++) cairo_rectangle(cr, R - s + p, B - (a0 + 3 - s), 1, 1); cairo_fill(cr); } }
 }
 static void wg_render(int i)
 {
@@ -5863,30 +5924,32 @@ static void wg_render(int i)
 	css_text(cr, hd, UIFAM, 400, 11, X + 8, Y + 6, l11, ink, 0);
 	css_text(cr, "✕", UIFAM, 400, 11, X + W - 8 - 4 - css_width(cr, "✕", UIFAM, 400, 11), Y + 6, l11, ink, 0);
 	cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .8);
-	double cx0 = X + 12, cy0 = Y + 6 + l11 + 6 + 4, cw = W - 24;
-	if (k == 0) { char t[32], d[64]; sign_clock_texts(t, sizeof t, d, sizeof d); double l34 = lh_of(UIFAM, 300, 34);
-		css_text(cr, t, UIFAM, 300, 34, cx0, cy0, l34, ink, 0); css_text(cr, d, UIFAM, 400, 13, cx0, cy0 + l34, l13, ink, 0); }
+	double cx0 = X + 12, cy0 = Y + 6 + l11 + 6 + 4, cw = W - 24, K = wg_k(w); l13 = lh_of(UIFAM, 400, 13 * K); if (k != 2) cy0 += (H - 12 - wg_hdr() - wg_body(w, cw, K)) / 2;   /* (in the middle of the room, as the page) */
+	if (k == 0) { char t[32], d[64]; sign_clock_texts(t, sizeof t, d, sizeof d); double l34 = lh_of(UIFAM, 300, 34 * K);
+		css_text(cr, t, UIFAM, 300, 34 * K, cx0, cy0, l34, ink, 0); css_text(cr, d, UIFAM, 400, 13 * K, cx0, cy0 + l34, l13, ink, 0); }
 	else if (k == 1) { int y, mo, d, st, n; cal_month(&y, &mo, &d, &st, &n);
 		GDateTime *f = g_date_time_new_utc(y, mo, 1, 12, 0, 0); char *mt = g_date_time_format(f, "%B %Y"); g_date_time_unref(f);
-		double lb = lh_of(UIFAM, 700, 13), l12 = lh_of(UIFAM, 400, 12), rh = 8 + l12, col = cw / 7, ty = cy0 + lb; css_text(cr, mt ? mt : "", UIFAM, 700, 13, cx0, cy0, lb, ink, 0); g_free(mt);
-		for (int c = 0; c < 7; c++) { char s[2] = { "SMTWTFS"[c], 0 }; css_text(cr, s, UIFAM, 700, 12, cx0 + c * col + (col - css_width(cr, s, UIFAM, 700, 12)) / 2, ty + 4, l12, ink, 0); }
+		double lb = lh_of(UIFAM, 700, 13 * K), l12 = lh_of(UIFAM, 400, 12 * K), rh = 8 * K + l12, col = cw / 7, ty = cy0 + lb; css_text(cr, mt ? mt : "", UIFAM, 700, 13 * K, cx0, cy0, lb, ink, 0); g_free(mt);
+		for (int c = 0; c < 7; c++) { char s[2] = { "SMTWTFS"[c], 0 }; css_text(cr, s, UIFAM, 700, 12 * K, cx0 + c * col + (col - css_width(cr, s, UIFAM, 700, 12 * K)) / 2, ty + 4 * K, l12, ink, 0); }
 		for (int q = 1; q <= n; q++) { int p = st + q - 1, r = p / 7 + 1, c = p % 7; char s[12]; snprintf(s, sizeof s, "%d", q); double x = cx0 + c * col, yy = ty + r * rh;
 			if (q == d) { double ex = x, ey = yy, ew = col, eh = rh; snap(&ex, &ey, &ew, &eh); cairo_save(cr); cairo_translate(cr, ex + ew / 2, ey + eh / 2); cairo_scale(cr, ew / 2, eh / 2);
 				cairo_arc(cr, 0, 0, 1, 0, 2 * M_PI); cairo_restore(cr); srca(cr, ca(accent(), 1)); cairo_fill(cr); }   /* (td.tod: the accent, border-radius 50 %) */
-			css_text(cr, s, UIFAM, 400, 12, x + (col - css_width(cr, s, UIFAM, 400, 12)) / 2, yy + 4, l12, q == d ? cx("#ffffff", 1) : ink, 0); } }
+			css_text(cr, s, UIFAM, 400, 12 * K, x + (col - css_width(cr, s, UIFAM, 400, 12 * K)) / 2, yy + 4 * K, l12, q == d ? cx("#ffffff", 1) : ink, 0); } }
 	else if (k == 2) note_draw(cr, w, i, cx0, cy0, cw, w->th);
 	else if (k == 3) { const char *L[3] = { "CPU: ", "Memory: ", "Windows: " }; char nw[16]; snprintf(nw, sizeof nw, "%d", wg_nwin());
 		const char *V[3] = { MON_CPU, MON_MEM, nw };
-		for (int r = 0; r < 3; r++) { double ww = css_text(cr, L[r], UIFAM, 400, 13, cx0, cy0 + r * l13, l13, ink, 0); css_text(cr, V[r], UIFAM, 700, 13, cx0 + ww, cy0 + r * l13, l13, ink, 0); } }
-	else if (WX_ST == 2) { double l34 = lh_of(UIFAM, 300, 34); css_text(cr, WX_T, UIFAM, 300, 34, cx0, cy0, l34, ink, 0); css_text(cr, WX_C, UIFAM, 400, 13, cx0, cy0 + l34, l13, ink, 0);
-		cairo_push_group(cr); css_text(cr, WX_L, UIFAM, 400, 13, cx0, cy0 + l34 + l13, l13, ink, 0); cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .75); }
-	else if (WX_ST == 1) { double l15 = lh_of(UIFAM, 400, 15); css_text(cr, "⛅ Where are you?", UIFAM, 400, 15, cx0, cy0, l15, ink, 0);
-		cairo_push_group(cr); css_text(cr, "Click to choose your city.", UIFAM, 400, 13, cx0, cy0 + l15, l13, ink, 0); cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .8); }
-	else if (WX_ST == 3) { PangoLayout *pl = css_layout(cr, wx_err(), UIFAM, 400, 13); pango_layout_set_width(pl, (int)(cw * PANGO_SCALE)); pango_layout_set_wrap(pl, PANGO_WRAP_WORD_CHAR);
+		for (int r = 0; r < 3; r++) { double ww = css_text(cr, L[r], UIFAM, 400, 13 * K, cx0, cy0 + r * l13, l13, ink, 0); css_text(cr, V[r], UIFAM, 700, 13 * K, cx0 + ww, cy0 + r * l13, l13, ink, 0); } }
+	else if (WX_ST == 2) { double l34 = lh_of(UIFAM, 300, 34 * K); css_text(cr, WX_T, UIFAM, 300, 34 * K, cx0, cy0, l34, ink, 0); css_text(cr, WX_C, UIFAM, 400, 13 * K, cx0, cy0 + l34, l13, ink, 0);
+		cairo_push_group(cr); css_text(cr, WX_L, UIFAM, 400, 13 * K, cx0, cy0 + l34 + l13, l13, ink, 0); cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .75); }
+	else if (WX_ST == 1) { double l15 = lh_of(UIFAM, 400, 15 * K); css_text(cr, "⛅ Where are you?", UIFAM, 400, 15 * K, cx0, cy0, l15, ink, 0);
+		cairo_push_group(cr); css_text(cr, "Click to choose your city.", UIFAM, 400, 13 * K, cx0, cy0 + l15, l13, ink, 0); cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .8); }
+	else if (WX_ST == 3) { PangoLayout *pl = css_layout(cr, wx_err(), UIFAM, 400, 13 * K); pango_layout_set_width(pl, (int)(cw * PANGO_SCALE)); pango_layout_set_wrap(pl, PANGO_WRAP_WORD_CHAR);
 		double a, d; css_metrics(pl, &a, &d); srca(cr, ink);
 		for (int l = 0; l < pango_layout_get_line_count(pl); l++) { cairo_move_to(cr, cx0, round(cy0 + l * l13 + a)); pango_cairo_show_layout_line(cr, pango_layout_get_line_readonly(pl, l)); }
 		g_object_unref(pl); }
-	else css_text(cr, "Loading…", UIFAM, 400, 13, cx0, cy0, l13, ink, 0);
+	else css_text(cr, "Loading…", UIFAM, 400, 13 * K, cx0, cy0, l13, ink, 0);
+	/* (the corner that resizes it: .wgr) */
+	srca(cr, cx("#e2e8f0", .6)); cairo_rectangle(cr, X + W - 6, Y + H - 11, 2, 7); cairo_rectangle(cr, X + W - 11, Y + H - 6, 5, 2); cairo_fill(cr);
 	cairo_destroy(cr);
 }
 /* (what is drawn again: the widget's old and new places) */
@@ -5902,15 +5965,16 @@ static void wg_paint(cairo_t *cr)
 {
 	if (NWG_ALL_DIRTY) { NWG_ALL_DIRTY = 0; for (int i = 0; i < NWG; i++) WG[i].dirty = 1; }   /* (what is behind them changed) */
 	if (!wg_shown()) return;
-	for (int i = 0; i < NWG; i++) { Wg *w = &WG[i]; if (wg_kind(w->t) < 0) continue; if (!w->sf || w->dirty) wg_render(i);
+	for (int pass = 0; pass < 2; pass++) for (int i = 0; i < NWG; i++) { Wg *w = &WG[i]; if (wg_kind(w->t) < 0 || (WGD.on && !WGD.rs && WGD.moved && WGD.i == i) != pass) continue; if (!w->sf || w->dirty) wg_render(i);   /* (the dragged one over the others) */
 		cairo_set_source_surface(cr, w->sf, w->ox, w->oy); cairo_paint(cr); }
 }
-/* the list as JSON (the page's: t, x, y, txt) */
+/* the list as JSON (the page's wgOut: t, c, r, w, h, x, y, txt) */
 static void num_js(GString *s, double v) { if (v == floor(v) && fabs(v) < 1e15) g_string_append_printf(s, "%.0f", v); else { char b[40]; g_ascii_formatd(b, sizeof b, "%.15g", v); g_string_append(s, b); } }
 static GString *wg_json(void)
 {
 	GString *b = g_string_new("[");
 	for (int i = 0; i < NWG; i++) { Wg *w = &WG[i]; if (i) g_string_append_c(b, ','); g_string_append(b, "{\"t\":"); json_esc(b, w->t);
+		g_string_append_printf(b, ",\"c\":%d,\"r\":%d,\"w\":%d,\"h\":%d", MAX(0, w->c), MAX(0, w->r), w->w, w->h);
 		g_string_append(b, ",\"x\":"); num_js(b, w->x); g_string_append(b, ",\"y\":"); num_js(b, w->y); g_string_append(b, ",\"txt\":"); json_esc(b, w->txt ? w->txt : ""); g_string_append_c(b, '}'); }
 	g_string_append_c(b, ']'); return b;
 }
@@ -6034,7 +6098,7 @@ static void wg_rebuild(void)
 {
 	note_unfocus();
 	if (WG_MON_T) { g_source_remove(WG_MON_T); WG_MON_T = 0; } if (WG_WX_T) { g_source_remove(WG_WX_T); WG_WX_T = 0; } if (WG_WXR_T) { g_source_remove(WG_WXR_T); WG_WXR_T = 0; }
-	for (int i = 0; i < NWG; i++) { WG[i].dirty = 1; WG[i].th = 120; }
+	for (int i = 0; i < NWG; i++) { WG[i].dirty = 1; }
 	if (USER_ID[0] && wg_kind_n("mon")) { wg_mon(NULL); WG_MON_T = g_timeout_add_seconds(3, wg_mon, NULL); }
 	if (USER_ID[0] && wg_kind_n("weather")) { WX_ST = 0; WX_N = 0; wx_go(); WG_WX_T = g_timeout_add_seconds(15 * 60, wx_tick, NULL); }
 	if (DESKAREA) gtk_widget_queue_draw(DESKAREA); state_write();
@@ -6048,23 +6112,26 @@ static void wg_load(JV *v)
 	JV *a = jprop(v, "widgets"); if (WGD.on || WG_SAVE_T) return;
 	Wg n[MAXWG]; int nn = 0; memset(n, 0, sizeof n);
 	for (int i = 0; a && a->t == 4 && i < a->len && nn < MAXWG; i++) { JV *o = jat(a, i); if (!o || o->t != 5) continue; Wg *w = &n[nn++];
-		jstr(o, "t", w->t, sizeof w->t); w->x = jnum(o, "x", 0); w->y = jnum(o, "y", 0); JV *t = jprop(o, "txt"); w->txt = g_strdup(t && t->t == 3 ? t->s : ""); w->th = 120; }
+		jstr(o, "t", w->t, sizeof w->t); w->sx = w->x = jnum(o, "x", 0); w->sy = w->y = jnum(o, "y", 0); w->c = (int)jnum(o, "c", -1); w->r = (int)jnum(o, "r", 0); w->w = (int)jnum(o, "w", 0); w->h = (int)jnum(o, "h", 0); if (w->c > 999 || w->r > 999 || w->c < -1 || w->r < 0 || w->w < 0 || w->h < 0 || w->w > 99 || w->h > 99) { w->c = -1; w->r = w->w = w->h = 0; } JV *t = jprop(o, "txt"); w->txt = g_strdup(t && t->t == 3 ? t->s : ""); w->th = 120; }
 	/* (the same list: nothing to do) */
-	int same = nn == NWG; for (int i = 0; same && i < nn; i++) same = !strcmp(n[i].t, WG[i].t) && n[i].x == WG[i].x && n[i].y == WG[i].y && !strcmp(n[i].txt, WG[i].txt ? WG[i].txt : "");
+	int same = nn == NWG; for (int i = 0; same && i < nn; i++) same = !strcmp(n[i].t, WG[i].t) && n[i].c == WG[i].c && (n[i].c < 0 ? n[i].sx == WG[i].sx && n[i].sy == WG[i].sy : n[i].r == WG[i].r && n[i].w == WG[i].w && n[i].h == WG[i].h) && !strcmp(n[i].txt, WG[i].txt ? WG[i].txt : "");
 	/* (1.6.0, the owner's report 4: "CPU: –, Memory: –, Windows: 0" and the weather "Loading…" for good) a list taken while no one was
 	   signed in here yet (rudolfd's session already there: this program started again with a session going on, or the settings
 	   read every 3 s in the moment between rudolfd's sign-in and its answer) had no timers; the same list again never started them */
 	int stale = same && USER_ID[0] && ((wg_kind_n("mon") && !WG_MON_T) || (wg_kind_n("weather") && !WG_WX_T));
 	if (same && !stale) { for (int i = 0; i < nn; i++) g_free(n[i].txt); if (wx && wg_kind_n("weather")) { WX_ST = 0; wx_go(); } return; }
 	if (stale) { for (int i = 0; i < nn; i++) g_free(n[i].txt); wg_rebuild(); return; }
-	wg_clear(); memcpy(WG, n, sizeof n); NWG = nn; wg_rebuild();
+	wg_clear(); memcpy(WG, n, sizeof n); NWG = nn; di_layout(); if (DESKAREA) desk_dirty(); wg_rebuild();   /* (the icons around them) */
 }
 /* ---- the picker (the page's widgetPicker: the menu "Add a widget", where the page puts it) */
 static void on_wg_add(const char *a)
 {
 	if (strncmp(a, "wg:", 3) || wg_kind(a + 3) < 0 || NWG >= MAXWG || !USER_ID[0]) return;
 	Wg *w = &WG[NWG]; memset(w, 0, sizeof *w); snprintf(w->t, sizeof w->t, "%s", a + 3);
-	w->x = fmax(20, round(SW / Z) - 300 - NWG * 20); w->y = 40 + NWG * 30; w->txt = g_strdup(""); NWG++;
+	/* (the page's wgAdd: the free place nearest to the top right corner) */
+	int nc, nr, mn[2], mx[2], q = wg_kind(w->t), fc, fr; di_grid(&nc, &nr); wg_lim(w->t, mn, mx); w->w = CLAMP(WGL[q].df[0], mn[0], mx[0]); w->h = CLAMP(WGL[q].df[1], mn[1], mx[1]);
+	int c0 = MAX(0, nc - w->w); if (!wg_block(c0, 0, w->w, w->h, NWG, 1, &fc, &fr) && !wg_block(c0, 0, w->w, w->h, NWG, 0, &fc, &fr)) { fc = c0; fr = 0; }
+	w->c = fc; w->r = fr; w->txt = g_strdup(""); NWG++; di_layout(); di_save(); desk_dirty();
 	wg_save(); wg_rebuild();
 }
 static void wg_picker(void)
@@ -6184,12 +6251,13 @@ static int wg_at(double sx, double sy, int *part)
 	for (int i = NWG - 1; i >= 0; i--) { Wg *w = &WG[i]; if (wg_kind(w->t) < 0) continue; double X, Y, W, H; wg_rect(w, &X, &Y, &W, &H);
 		if (x < X || x >= X + W || y < Y || y >= Y + H) continue; double hh = 6 + lh_of(UIFAM, 400, 11) + 6, xw = 4 + css_width(scr(), "✕", UIFAM, 400, 11) + 4;
 		if (y < Y + hh) *part = x >= X + W - 8 - xw && x < X + W - 8 && y >= Y + 6 && y < Y + hh - 6 ? WP_X : WP_HEAD;
-		else if (!strcmp(w->t, "note") && x >= X + 12 && x < X + W - 12 && y >= Y + hh + 4 && y < Y + hh + 4 + w->th) *part = x >= X + W - 12 - 14 && y >= Y + hh + 4 + w->th - 14 ? WP_RESIZE : WP_TEXT;
+		else if (x >= X + W - 16 && y >= Y + H - 16) *part = WP_RESIZE;   /* (.wgr) */
+		else if (!strcmp(w->t, "note") && x >= X + 12 && x < X + W - 12 && y >= Y + hh + 4 && y < Y + hh + 4 + w->th) *part = WP_TEXT;
 		else *part = WP_BODY;
 		return i; }
 	return -1;
 }
-static struct { int on, sel, rs; double sy, th0; } NDR;   /* (a selection being made with the pointer; the textarea being resized) */
+static struct { int on, sel; } NDR;   /* (a selection being made with the pointer) */
 static void note_point(GdkEventButton *e, int i, int ext)
 {
 	Wg *w = &WG[i]; double X, Y, W, H; wg_rect(w, &X, &Y, &W, &H); double hh = 6 + lh_of(UIFAM, 400, 11) + 6;
@@ -6203,22 +6271,29 @@ static gboolean wg_press(GdkEventButton *e)
 	if (e->type == GDK_2BUTTON_PRESS && part == WP_TEXT && NF == i) { const char *t = w->txt ? w->txt : ""; NANC = note_word(t, NCAR, -1); NCAR = note_word(t, NANC, 1); note_caret(); return TRUE; }
 	if (e->type != GDK_BUTTON_PRESS) return TRUE;
 	if (part != WP_TEXT && part != WP_RESIZE && NF >= 0) note_unfocus();
-	if (part == WP_HEAD) { WGD.i = i; WGD.on = 1; WGD.moved = 0; WGD.sx = e->x; WGD.sy = e->y; WGD.ox = w->x; WGD.oy = w->y; return TRUE; }   /* (any button, as the page's pointerdown) */
+	if (part == WP_HEAD) { if (e->button != 1) return TRUE; WGD.i = i; WGD.on = 1; WGD.rs = 0; WGD.moved = 0; WGD.sx = e->x; WGD.sy = e->y; WGD.ox = w->x; WGD.oy = w->y; return TRUE; }
 	if (part == WP_X) { if (e->button == 1) WG_X = i; return TRUE; }
 	if (part == WP_TEXT) { if (e->button == 3) {   /* (a right-click keeps the selection it is in, else puts the caret there) */
 			int in = 0; if (NF == i) { double X, Y, W, H; wg_rect(w, &X, &Y, &W, &H); int k = note_index(w, e->x / Z - (X + 12 + 6), e->y / Z - (Y + 6 + lh_of(UIFAM, 400, 11) + 6 + 4 + 6) + NSCR); in = k >= MIN(NCAR, NANC) && k <= MAX(NCAR, NANC); }
 			if (!in) note_point(e, i, 0); note_menu(e); return TRUE; } if (e->button == 1) { note_point(e, i, (e->state & GDK_SHIFT_MASK) != 0); NDR.on = 1; } return TRUE; }
-	if (part == WP_RESIZE && e->button == 1) { note_focus(i); NDR.rs = 1; NDR.sy = e->y; NDR.th0 = w->th; return TRUE; }
+	if (part == WP_RESIZE) { if (e->button == 1) { WGD.i = i; WGD.on = WGD.rs = 1; WGD.moved = 0; WGD.sx = e->x; WGD.sy = e->y; WGD.w0 = w->ew; WGD.h0 = w->eh; } return TRUE; }
 	if (part == WP_BODY && e->button == 1 && !strcmp(w->t, "weather")) { WG_X = -2 - i; return TRUE; }   /* (a click: press and release on it) */
 	return TRUE;
 }
 static gboolean wg_motion(GdkEventMotion *e)
 {
-	if (WGD.on && WGD.i >= 0 && WGD.i < NWG) { Wg *w = &WG[WGD.i]; WGD.moved = 1; wg_queue(WGD.i);
-		w->x = fmax(0, WGD.ox + round((e->x - WGD.sx) / Z)); w->y = fmax(0, WGD.oy + round((e->y - WGD.sy) / Z)); w->dirty = 1; wg_queue(WGD.i); return TRUE; }
+	if (WGD.on && WGD.rs && WGD.i >= 0 && WGD.i < NWG) {   /* (a cell at a time, between its kind's least and most; not over another widget: the way that is free) */
+		Wg *w = &WG[WGD.i]; int nc, nr, mn[2], mx[2]; di_grid(&nc, &nr); wg_lim(w->t, mn, mx);
+		int W = CLAMP(WGD.w0 + (int)floor((e->x - WGD.sx) / Z / cell_w() + .5), mn[0], MAX(mn[0], MIN(mx[0], nc - w->ec))), H = CLAMP(WGD.h0 + (int)floor((e->y - WGD.sy) / Z / cell_h() + .5), mn[1], MAX(mn[1], MIN(mx[1], nr - w->er)));
+		int t[3][2] = { { W, H }, { W, w->eh }, { w->ew, H } };
+		for (int k = 0; k < 3; k++) if (wg_free_at(w->ec, w->er, t[k][0], t[k][1], WGD.i, 0)) {
+			if (t[k][0] != w->ew || t[k][1] != w->eh) { w->c = w->ec; w->r = w->er; w->w = t[k][0]; w->h = t[k][1]; di_layout(); desk_dirty(); state_write(); } break; }
+		return TRUE; }
+	if (WGD.on && WGD.i >= 0 && WGD.i < NWG) { Wg *w = &WG[WGD.i]; if (!WGD.moved && hypot(e->x - WGD.sx, e->y - WGD.sy) < 5) return TRUE; WGD.moved = 1; wg_queue(WGD.i);
+		w->x = WGD.ox + round((e->x - WGD.sx) / Z); w->y = WGD.oy + round((e->y - WGD.sy) / Z); w->dirty = 1; wg_queue(WGD.i); return TRUE; }
 	if (NDR.on && NF >= 0) { Wg *w = &WG[NF]; double X, Y, W, H; wg_rect(w, &X, &Y, &W, &H); double hh = 6 + lh_of(UIFAM, 400, 11) + 6;
 		NCAR = note_index(w, e->x / Z - (X + 12 + 6), e->y / Z - (Y + hh + 4 + 6) + NSCR); note_caret(); return TRUE; }
-	if (NDR.rs && NF >= 0) { wg_queue(NF); WG[NF].th = fmax(12, NDR.th0 + (e->y - NDR.sy) / Z); wg_dirty(NF); return TRUE; }
+
 	/* the pointer's shape, as the page's CSS: move over a header, the text cursor over the note, a hand over the weather */
 	int part, i = wg_at(e->x, e->y, &part); static int lastp = -1; int p = i < 0 ? 0 : part == WP_HEAD ? 1 : part == WP_TEXT ? 2 : part == WP_RESIZE ? 4 : part == WP_BODY && !strcmp(WG[i].t, "weather") ? 3 : 0;
 	if (p != lastp && gtk_widget_get_window(DESKAREA)) { lastp = p; static const char *const N[] = { "default", "move", "text", "pointer", "se-resize" };
@@ -6227,10 +6302,17 @@ static gboolean wg_motion(GdkEventMotion *e)
 }
 static gboolean wg_release(GdkEventButton *e)
 {
-	if (WGD.on) { WGD.on = 0; if (WGD.moved) wg_save(); WGD.i = -1; state_write(); return TRUE; }   /* (the page's pointerup: saved, moved or not) */
-	if (NDR.on || NDR.rs) { NDR.on = NDR.rs = 0; return TRUE; }
+	if (WGD.on) {   /* (dropped: the cell under its corner, or the nearest free place, icons too; resized: kept) */
+		int i = WGD.i, rs = WGD.rs, mv = WGD.moved; WGD.on = WGD.rs = 0; WGD.i = -1; Wg *w = i >= 0 && i < NWG ? &WG[i] : NULL;
+		if (w && rs) { if (w->ew != WGD.w0 || w->eh != WGD.h0) { di_save(); wg_save(); } }
+		else if (w && mv) { int nc, nr, fc, fr; di_grid(&nc, &nr);
+			int c = CLAMP((int)floor((w->x - 8) / cell_w() + .5), 0, MAX(0, nc - w->ew)), r = CLAMP((int)floor((w->y - 8) / cell_h() + .5), 0, MAX(0, nr - w->eh));
+			if (wg_block(c, r, w->ew, w->eh, i, 1, &fc, &fr) || wg_block(c, r, w->ew, w->eh, i, 0, &fc, &fr)) { w->c = fc; w->r = fr; }
+			di_layout(); desk_dirty(); di_save(); wg_save(); }
+		state_write(); return TRUE; }
+	if (NDR.on) { NDR.on = 0; return TRUE; }
 	if (WG_X != -1) { int was = WG_X, part, i = wg_at(e->x, e->y, &part); WG_X = -1;
-		if (was >= 0 && i == was && part == WP_X) { g_free(WG[i].txt); if (WG[i].sf) cairo_surface_destroy(WG[i].sf); memmove(&WG[i], &WG[i + 1], sizeof WG[0] * (NWG - i - 1)); NWG--; memset(&WG[NWG], 0, sizeof WG[0]); wg_save(); wg_rebuild(); }
+		if (was >= 0 && i == was && part == WP_X) { g_free(WG[i].txt); if (WG[i].sf) cairo_surface_destroy(WG[i].sf); memmove(&WG[i], &WG[i + 1], sizeof WG[0] * (NWG - i - 1)); NWG--; memset(&WG[NWG], 0, sizeof WG[0]); di_layout(); desk_dirty(); wg_save(); wg_rebuild(); }
 		else if (was <= -2 && i == -2 - was && part == WP_BODY) app_open("weather", NULL);
 		return TRUE; }
 	return FALSE;
@@ -10976,9 +11058,9 @@ static void state_write(void)
 	for (int i = 0; di_shown() && i < NDI; i++) { if (di_off(i)) continue; int x, y; di_xy(&DI[i], &x, &y); g_string_append_printf(s, "dicon %d %d %d %d %d %d %s|%s|%s\n", DI[i].c, DI[i].r, x, y, di_w(), DI[i].sel, DI[i].k, DI[i].kind, DI[i].n); if (DI[i].gone) g_string_append_printf(s, "dicgone %s\n", DI[i].n);   /* (1.6.4: drawn greyed out) */ g_string_append_printf(s, "dicpic %d %s\n", DI[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, DI[i].ic) ? 1 : DI[i].icon[0] ? 2 : 0, DI[i].n);   /* (its picture: 1 the page's, 2 its emoji, 0 none: blank) */ if (strchr(DI[i].k, ':')) g_string_append_printf(s, "diconic %s %s %d\n", DI[i].k, DI[i].ic[0] ? DI[i].ic : "-", DI[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, DI[i].ic) ? 1 : 0); }
 	g_string_append_printf(s, "dmenu %s\n", DI_MENU);
 	g_string_append_printf(s, "deskxfer %d %d %s\n", FC_N, DXD_N, DXD_LAST);   /* (1.6.1 Part 28: the clipboard's items, Explorer drops on the desktop, the last one's target) */
-	/* (item 2) the widgets on the screen: widget N TYPE X Y W H (the screen's pixels) PAGE-X PAGE-Y|TEXT; the note typed in; the weather */
+	/* (item 2) the widgets on the screen: widget N TYPE X Y W H (the screen's pixels) PAGE-X PAGE-Y|TEXT; wgcell N C R W H (1.6.4: its cells); the note typed in; the weather */
 	for (int i = 0; wg_shown() && i < NWG; i++) { double X, Y, W, H; wg_rect(&WG[i], &X, &Y, &W, &H); char *t = g_strescape(WG[i].txt ? WG[i].txt : "", NULL);
-		g_string_append_printf(s, "widget %d %s %d %d %d %d %g %g|%s\n", i, WG[i].t, (int)lround(X * Z), (int)lround(Y * Z), (int)lround(W * Z), (int)lround(H * Z), WG[i].x, WG[i].y, t); g_free(t); }
+		g_string_append_printf(s, "widget %d %s %d %d %d %d %g %g|%s\n", i, WG[i].t, (int)lround(X * Z), (int)lround(Y * Z), (int)lround(W * Z), (int)lround(H * Z), WG[i].x, WG[i].y, t); g_free(t); g_string_append_printf(s, "wgcell %d %d %d %d %d\n", i, WG[i].ec, WG[i].er, WG[i].ew, WG[i].eh); }
 	g_string_append_printf(s, "wgnote %d %d %d\nweather %d %s|%s|%s\n", NF, NCAR, NANC, WX_ST, WX_T, WX_C, WX_L);
 	g_string_append_printf(s, "mon %s|%s|%d|%d\n", MON_CPU, MON_MEM, wg_nwin(), WG_MON_T != 0);   /* (the system monitor's values, its timer) */
 	g_string_append(s, "sounds"); for (int i = 0; i < SNDN; i++) g_string_append_printf(s, " %s:%d", SNDK[i], SND_PLAYED[i]); g_string_append_c(s, '\n');   /* (report 2) */

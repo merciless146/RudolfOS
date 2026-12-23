@@ -59,13 +59,19 @@ CASES.push({n: 'file-rename', set: {}, files: 1, act: 'rename', parts: ['dlg']})
 CASES.push({n: 'file-openwith', set: {}, files: 1, act: 'openwith', parts: ['dlg']});
 /* (item 2) the widgets: each of the five, in its place; the weather's place and answer the same for both (Open-Meteo answered
    by the test: Standard's page through the route, Native's through RUDOLF_WX_BASE) */
-const WG = [{t: 'clock', x: 1640, y: 30, txt: ''}, {t: 'cal', x: 1640, y: 200, txt: ''}, {t: 'note', x: 1370, y: 30, txt: 'Buy milk\nCall Bob at 5'}, {t: 'mon', x: 1370, y: 250, txt: ''}, {t: 'weather', x: 1100, y: 30, txt: ''}];
+/* (1.6.4: kept as a Rudolf OS since keeps them, by the grid's cells; ones from before, moved to it once: wgbeh_t.js, shell2/widgrid64_t.js) */
+const WG = [{t: 'clock', c: 19, r: 0, w: 3, h: 2, x: 0, y: 0, txt: ''}, {t: 'cal', c: 19, r: 2, w: 3, h: 3, x: 0, y: 0, txt: ''}, {t: 'note', c: 16, r: 0, w: 3, h: 2, x: 0, y: 0, txt: 'Buy milk\nCall Bob at 5'}, {t: 'mon', c: 16, r: 3, w: 3, h: 2, x: 0, y: 0, txt: ''}, {t: 'weather', c: 13, r: 0, w: 3, h: 2, x: 0, y: 0, txt: ''}];
 const WLOC = {lat: 52.52, lon: 13.41, name: 'Berlin, Land Berlin, Germany', cc: 'DE'};
 const WX = require('./same_rd_wx.json');   /* (what same_rd.py answers Native with) */
 CASES.push({n: 'widgets', set: {}, more: {['bd95widgets:' + ACCT]: WG, bd95wloc: WLOC}, wg: 5, parts: ['wg0', 'wg1', 'wg2', 'wg3', 'wg4']});
-CASES.push({n: 'widgets-ask', set: {}, more: {['bd95widgets:' + ACCT]: [{t: 'weather', x: 1100, y: 30, txt: ''}, {t: 'note', x: 1370, y: 30, txt: ''}]}, wg: 2, parts: ['wg0', 'wg1']});
+/* (1.6.4: on the icons' grid, each kind at another size: the least, the most, and one between; with the icons at 125 %) */
+const WGC = [{t: 'clock', c: 6, r: 0, w: 5, h: 4, x: 0, y: 0, txt: ''}, {t: 'cal', c: 11, r: 0, w: 5, h: 5, x: 0, y: 0, txt: ''}, {t: 'note', c: 17, r: 0, w: 2, h: 2, x: 0, y: 0, txt: 'Milk\nBread'}, {t: 'mon', c: 6, r: 6, w: 5, h: 3, x: 0, y: 0, txt: ''}, {t: 'weather', c: 12, r: 6, w: 6, h: 4, x: 0, y: 0, txt: ''}];
+CASES.push({n: 'widgets-sized', set: {}, more: {['bd95widgets:' + ACCT]: WGC, bd95wloc: WLOC}, wg: 5, parts: ['wg0', 'wg1', 'wg2', 'wg3', 'wg4']});
+CASES.push({n: 'widgets-least', set: {}, more: {['bd95widgets:' + ACCT]: [{t: 'clock', c: 8, r: 0, w: 2, h: 2, x: 0, y: 0, txt: ''}, {t: 'cal', c: 11, r: 0, w: 3, h: 3, x: 0, y: 0, txt: ''}], bd95wloc: WLOC}, wg: 2, parts: ['wg0', 'wg1']});
+CASES.push({n: 'widgets-is', set: {is: 125}, more: {['bd95widgets:' + ACCT]: WG.slice(0, 3), bd95wloc: WLOC}, wg: 3, parts: ['wg0', 'wg1', 'wg2', 'icons']});
+CASES.push({n: 'widgets-ask', set: {}, more: {['bd95widgets:' + ACCT]: [{t: 'weather', c: 13, r: 0, w: 3, h: 2, x: 0, y: 0, txt: ''}, {t: 'note', c: 16, r: 0, w: 3, h: 2, x: 0, y: 0, txt: ''}]}, wg: 2, parts: ['wg0', 'wg1']});
 CASES.push({n: 'widgets-top', set: {tb: 'top', h24: true}, more: {['bd95widgets:' + ACCT]: WG.slice(0, 2), bd95wloc: WLOC}, wg: 2, parts: ['wg0', 'wg1']});
-CASES.push({n: 'widgets-over', set: {bs: 'gradient', b1: '#0f766e', b2: '#1e1b4b'}, more: {['bd95widgets:' + ACCT]: [{t: 'clock', x: 30, y: 60, txt: ''}, {t: 'mon', x: 60, y: 200, txt: ''}]}, wg: 2, parts: ['wg0', 'wg1']});   /* (over the icons: what is behind, blurred) */
+CASES.push({n: 'widgets-over', set: {bs: 'gradient', b1: '#0f766e', b2: '#1e1b4b'}, more: {['bd95widgets:' + ACCT]: [{t: 'clock', c: 0, r: 0, w: 3, h: 2, x: 0, y: 0, txt: ''}, {t: 'mon', c: 1, r: 3, w: 3, h: 2, x: 0, y: 0, txt: ''}]}, wg: 2, parts: ['wg0', 'wg1', 'icons']});   /* (where the icons were: they make way) */
 CASES.push({n: 'widget-picker', set: {}, act: 'wgpick', parts: ['ctx']});
 /* (item 3) the taskbar's right-click menus: the empty bar, the start button, a pinned app (Oracle's with its own row), a window's
    button (read from the window's page), the sound, the network, the clock */
@@ -111,7 +117,7 @@ const NOINET = {ok: true, interfaces: [{name: 'wlan0', ip: '192.168.43.7/24', st
 CASES.push({n: 'tray-noinet', set: {}, rd: {net: NOINET}, parts: ['bar', 'tray']});   /* (the network's icon is in the bar's part) */
 CASES.push({n: 'fly-net-noinet', set: {}, rd: {net: NOINET}, fly: 'net', parts: ['fly']});
 CASES.push({n: 'fly-net-noinet-dns', set: {}, rd: {net: Object.assign({}, NOINET, {portal: Object.assign({}, NOINET.portal, {why: 'nodns'})})}, fly: 'net', parts: ['fly']});
-CASES.push({n: 'widgets-noinet', set: {}, more: {['bd95widgets:' + ACCT]: [{t: 'weather', x: 1100, y: 30, txt: ''}], bd95wloc: {lat: 52.52, lon: 13.41, name: 'Berlin, Land Berlin, Germany', cc: 'DE'}}, rd: {net: NOINET, wxfail: 1}, wg: 1, parts: ['wg0']});
+CASES.push({n: 'widgets-noinet', set: {}, more: {['bd95widgets:' + ACCT]: [{t: 'weather', c: 13, r: 0, w: 3, h: 2, x: 0, y: 0, txt: ''}], bd95wloc: {lat: 52.52, lon: 13.41, name: 'Berlin, Land Berlin, Germany', cc: 'DE'}}, rd: {net: NOINET, wxfail: 1}, wg: 1, parts: ['wg0']});
 /* (1.6.2 Part 33: the VPNs' rows after the adapters, vpn62.js vpnRows and rudolf-native.c fl_net: one on and connected, one off) */
 const VPNS = {ok: true, wireguard: true, active: 'v00000001', me: {name: 'Ann', admin: true, child: false, signedIn: true}, vpns: [
   {id: 'v00000001', name: 'Home', type: 'wireguard', policy: 'everyone', on: true, state: 'connected', by: 'Ann', mayOn: true, mayOff: true, why: ''},
@@ -447,9 +453,12 @@ async function natFiles() {
   }
   xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(300);
 }
+let NIS = 100;
 async function natCase(c, s) {
   try { fs.unlinkSync(path.join(D, 'std-on')) } catch (e) {}
   state(c.set, c.more); micSet(c); rdSet(c);
+  /* (1.6.4: another size of icons comes with the page's icons, which Settings' own page gives; here from the start) */
+  { const is = (c.set || {}).is || 100; if (is != NIS && NP && !c.signin) { try { fs.unlinkSync(path.join(D, 'session')) } catch (e) {} NP.kill(); NP = null; await wait(500) } NIS = is }
   if (c.signin) {
     try { fs.unlinkSync(path.join(D, 'session')) } catch (e) {}
     if (NP) { NP.kill(); NP = null; await wait(500) }
