@@ -138,20 +138,50 @@ static void fsu_drive_owner_sync(void);   /* (1.6.4 Part 20: rudolfd-fsuser.inc)
 static void gf_start(const char *acct);   /* (1.6.4 Part 20, item 1: rudolfd-games.inc: the account's game library) */
 static void gf_stop(void);
 static void gf_unbind(void);
-static void home_unbind(void)
+/* 1.6.4 (the owner's Vivobook, 2026-12-21: every file in the account's Downloads deleted at a sign-in): the binds are made and
+   undone by one process at a time. Each window of the native desktop signs in, two at the same moment: the second found the
+   first's binds, or no session's record, left the account's Downloads bound, and took it for the downloads' store. The lock is
+   let go by name (LOCK_UN), so nothing started meanwhile keeps it; 30 s at most (a sign-out goes on without it then). */
+static int home_bl_fd = -1, home_bl_n;
+static int home_bind_lock(void)
+{
+	if (home_bl_n) { home_bl_n++; return 1; }
+	int fd = open(RUN "/home-bind.lock", O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600); if (fd < 0) return 0;
+	for (int i = 0; flock(fd, LOCK_EX | LOCK_NB); i++) { int e = errno; if ((e != EWOULDBLOCK && e != EINTR) || i >= 600) { close(fd); return e == EWOULDBLOCK ? -1 : 0; } usleep(50000); }   /* (-1: still held; 0: no lock to be had: the guards below do without) */
+	home_bl_fd = fd; home_bl_n = 1; return 1;
+}
+static void home_bind_unlock(void) { if (home_bl_n && !--home_bl_n) { flock(home_bl_fd, LOCK_UN); close(home_bl_fd); home_bl_fd = -1; } }
+/* every bind of the account's folders over /home/rudolf's taken off, however many lie over one another; how many */
+static int home_unbind_all(void)
+{
+	int n = 0;
+	for (int i = 0; HOME_BIND[i]; i++) { char t[200]; snprintf(t, sizeof t, "/home/rudolf/%s", HOME_BIND[i]); for (int k = 0; k < 64 && !umount2(t, MNT_DETACH); k++) n++; }
+	return n;
+}
+static void home_unbind_do(void);
+static void home_unbind(void) { int l = home_bind_lock(); home_unbind_do(); if (l > 0) home_bind_unlock(); }
+static void home_unbind_do(void)
 {
 	gf_stop();   /* (1.6.4 Part 20: a game library still moving into the home stops first) */
 	home_admit_end(NULL);   /* (1.6.3 Part 25: an administrator's permissions end with the session) */
-	char *cur = slurp(HOME_SESSION, NULL); if (!cur) return; trim(cur);
-	au_session_stop(cur); free(cur);   /* 1.5.9 (15.3): every program of the account's Linux user stops */
-	for (int i = 0; HOME_BIND[i]; i++) { char t[200]; snprintf(t, sizeof t, "/home/rudolf/%s", HOME_BIND[i]); umount2(t, MNT_DETACH); }
+	char *cur = slurp(HOME_SESSION, NULL);
+	if (!cur) { if (!home_nobind && home_unbind_all()) home_debian_rebind(); return; }   /* (1.6.4: no record, but folders still bound: off too) */
+	trim(cur); au_session_stop(cur); free(cur);   /* 1.5.9 (15.3): every program of the account's Linux user stops */
+	home_unbind_all();
 	gf_unbind();   /* (1.6.4 Part 20: the game library) */
 	unlink(HOME_SESSION);
 	home_debian_rebind();
 }
 static void dl_store_tidy(const char *acct);
 static int au_keep;
+static int home_bind_do(const char *acct, char *err, size_t en);
 static int home_bind(const char *acct, char *err, size_t en)
+{
+	if (root_home_fwd()) return home_bind_do(acct, err, en);   /* (the helper takes the lock) */
+	int l = home_bind_lock(); if (l < 0) { snprintf(err, en, "another sign-in is still being made"); return -1; }
+	int r = home_bind_do(acct, err, en); if (l) home_bind_unlock(); return r;
+}
+static int home_bind_do(const char *acct, char *err, size_t en)
 {
 	home_admit_end(NULL);   /* (1.6.3 Part 25: a new sign-in: no administrator's permission is carried into it) */
 	if (root_home_fwd()) return root_home_bind(acct, home_uid, err, en);   /* (1.6.1 Part 11) */
@@ -355,7 +385,7 @@ static void home_entry_json(str *s, int *n, const char *rel, const struct stat *
 #ifndef HOME_TREE_LIM
 #define HOME_TREE_LIM 200000   /* (a test may give another: homeapi_t.sh) */
 #endif
-static const char *const HOME_FIRST[] = { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Games", NULL };
+static const char *const HOME_FIRST[] = { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Games", "Drive C", NULL };   /* (Drive C, 1.6.4: C:\ is the account's own folder since Part 20; left for later, or past the limit, the page took it for empty, made its files anew and then found "two versions" of each) */
 /* 1.6.4 (the owner's Vivobook, 2026-12-20: every File Explorer window took 6 s to open on the native desktop, where each window is a
    page that reads the account's folder before it shows; that folder held 238,334 files in one project folder). part=first: the
    desktop's own folders (HOME_FIRST), whole, and the files at the top; part=rest: every other folder at the top, whole. The page
@@ -991,6 +1021,11 @@ static void dl_store_tidy(const char *acct)
 	char ad[600]; snprintf(ad, sizeof ad, "%s/%s/Downloads", home_root, acct);
 	int sd = open(DLSTORE, O_RDONLY | O_DIRECTORY | O_CLOEXEC), dd = open(ad, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (sd < 0 || dd < 0) { if (sd >= 0) close(sd); if (dd >= 0) close(dd); return; }
+	/* 1.6.4: one folder, not two: every file would be its own "copy". Never (dl_store_bind sees to it; this is the last guard) */
+	struct stat sst, dst;
+	if (fstat(sd, &sst) || fstat(dd, &dst) || (sst.st_dev == dst.st_dev && sst.st_ino == dst.st_ino)) {
+		health_add("disk", "the downloads store was the account's own Downloads: nothing there was touched"); fprintf(stderr, "rudolfd: the downloads store is the account's own Downloads: not tidied\n");
+		close(sd); close(dd); return; }
 	int accounts = 0; { DIR *h = opendir(home_root); struct dirent *e; while (h && (e = readdir(h))) if (home_acct_ok(e->d_name)) accounts++; if (h) closedir(h); }
 	int s2 = dup(sd); DIR *d = s2 >= 0 ? fdopendir(s2) : NULL; struct dirent *e; if (d) rewinddir(d); int same = 0, moved = 0, kept = 0, failed = 0;
 	char names[256][256]; int nn = 0;   /* read first: the folder changes while files go */
@@ -1000,7 +1035,9 @@ static void dl_store_tidy(const char *acct)
 		const char *n = names[i]; size_t l = strlen(n); struct stat ss, ds;
 		if (fstatat(sd, n, &ss, AT_SYMLINK_NOFOLLOW) || !S_ISREG(ss.st_mode)) continue;
 		if (l > 11 && !strcmp(n + l - 11, ".crdownload")) continue;
-		if (!fstatat(dd, n, &ds, AT_SYMLINK_NOFOLLOW) && S_ISREG(ds.st_mode) && ds.st_size == ss.st_size && dl_same_bytes(sd, n, dd, n)) {
+		int has = !fstatat(dd, n, &ds, AT_SYMLINK_NOFOLLOW) && S_ISREG(ds.st_mode);
+		if (has && ds.st_dev == ss.st_dev && ds.st_ino == ss.st_ino) { kept++; continue; }   /* (1.6.4: the file itself, not a copy) */
+		if (has && ds.st_size == ss.st_size && dl_same_bytes(sd, n, dd, n)) {
 			if (!unlinkat(sd, n, 0)) same++; else failed++;
 			continue;
 		}
@@ -1019,6 +1056,8 @@ static void dl_store_tidy(const char *acct)
 	{ int ac = openat(dd, ".accounts", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	  if (ac >= 0) { char lac[80]; size_t li = 0; for (; acct[li] && li < sizeof lac - 1; li++) lac[li] = tolower((unsigned char)acct[li]); lac[li] = 0;
 	    unlinkat(ac, lac, AT_REMOVEDIR); close(ac); unlinkat(dd, ".accounts", AT_REMOVEDIR); } }
+	/* 1.6.4: the store's hidden folders, made in the account's Downloads while it was taken for the store: only while empty */
+	unlinkat(dd, ".incoming", AT_REMOVEDIR); unlinkat(dd, ".quarantine", AT_REMOVEDIR);
 	close(sd); close(dd);
 	if (same || moved || kept || failed)
 		fprintf(stderr, "rudolfd: Downloads for Linux apps is %s's own now: %d copies at the top of the store deleted, %d files moved in, %d left (%d account folders), %d failed\n", acct, same, moved, kept, accounts, failed);

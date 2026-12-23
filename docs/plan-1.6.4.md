@@ -3309,6 +3309,15 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    **Status (2026-12-22): built** (branch `widgets164-grid`; `.github/workflows/widgrid164-check.yml`: iso/qt/shell2/widgrid64_t.js in
    Chromium, iso/qt/webkit/widgrid164_ci.py on Lite, iso/qt/native/wgbeh_t.js and same_t.js's widgets cases on Native against
    Chromium). Waiting: the owner's merge and checklist.
+15. **Downloads deleted at a sign-in (Claude; the owner's Vivobook, 2026-12-22: "picture files do not appear in file explorer after the
+   computer is restarted").** Read through the development link: Pictures was whole; Downloads had 8 files on 12-20 and none of them on
+   12-22, with nothing in the Trash, Recovered or the health log. The store's own `.incoming` and `.quarantine` were inside the
+   account's Downloads, changed at 12-21 14:24:40, two seconds before a sign-in: `dl_store_bind` had bound the account's Downloads as
+   the store, and `dl_store_tidy` deleted each file as its own copy. Cause: sign-ins at the same moment (each app window signs in), or
+   binds left over: `home_unbind` took off one layer, or none without RUN/home-session. Made to happen with the real drives-home: 36
+   of 40 times. **Fix:** a lock round the binds, every layer taken off, a bound Downloads never the store, and the tidy refusing one
+   folder or one inode. Also `Drive C` among the folders read first (HOME_FIRST): it was read as empty, and its files made again.
+   **Status (2026-12-22): built** (branch `dltidy164`; iso/qt/host/dltidy164_t.sh, homeapi_t.sh 35-36). Waiting: the owner's merge.
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop

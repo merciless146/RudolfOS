@@ -5,6 +5,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Files in Downloads could be deleted at a sign-in; they cannot now (data loss, found by the owner).** At every sign-in Rudolf OS
+  tidies the place downloads arrive in: a file that is also in the account's Downloads is a copy, and goes. When two of the desktop's
+  windows signed in at the same moment, or an earlier sign-in's folders were still in place, it took the account's own Downloads for
+  that place, saw every file as a copy of itself, and deleted them all. Sign-ins are now made one at a time, an account's folder is
+  never taken for that place, and as a last guard the tidy touches nothing when the two are one folder or one file.
+- **No more "Two versions of WELCOME.HTM…" after a sign-in.** In a home with a great many files, C:\'s own folder was read last or not at
+  all, so the desktop made its files anew beside the ones on the disk. It is read first now, with Downloads and the others.
 - **Notey is back in WordPro, SpreadsheetPro and PresentPro (found by the owner).** Since 2026-12-08's change to how the desktop makes
   its markup, his drawing went where nothing shows it: only his speech bubble was there. Also in WordPro: the dark box round
   "0 characters" is gone, the *I* button shows its letter instead of a grey bar, and Notey's bubble no longer has a scroll bar it
