@@ -4,7 +4,7 @@ name: Notey in the Office apps (1.6.4)
 on:
   workflow_dispatch:
   push:
-    branches: ['notey164']
+    branches: ['notey164', 'noteypptx164']
     paths: ['desktop/notey25.js', 'desktop/notey45.js', 'desktop/office45.js', 'desktop/wp25.js', 'desktop/tt64.js', 'desktop/base_v24.html', 'desktop/styles25.css', 'iso/qt/shell2/notey164_t.js', 'iso/qt/shell2/office_t.js', '.github/workflows/notey164-check.yml']
   pull_request:
     paths: ['desktop/notey25.js', 'desktop/notey45.js', 'desktop/office45.js', 'desktop/wp25.js', 'desktop/tt64.js', 'desktop/base_v24.html', 'desktop/styles25.css', 'iso/qt/shell2/notey164_t.js', 'iso/qt/shell2/office_t.js', '.github/workflows/notey164-check.yml']
@@ -19,7 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Tools
-        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+        run: |
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          pip install -q --break-system-packages python-pptx   # (office_t.js reads PresentPro's .pptx with it)
       - name: The page
         run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
       - name: "notey164_t.js: he is drawn"
