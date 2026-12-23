@@ -5,6 +5,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **File Explorer's messages stay on screen.** A message such as "Could not make the ZIP to download: these files come to 300 MB…" could
+  be replaced at once by the item count, when the storage figure a click had asked for came after it. The count no longer replaces a
+  message newer than itself. Check: `iso/qt/shell2/zipref164_t.js` (16).
 - **The desktop no longer asks Google whether the internet works, and web searches no longer fall back to a relay (found while
   writing Rudolf OS's privacy policy, 2026-12-23).** Beside rudolfd's own check, the page asked www.gstatic.com every minute, on
   installed systems too, although the desktop's Privacy page did not say so. Now it uses rudolfd's answer (Mozilla's address, Ubuntu's
