@@ -5,6 +5,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Emu says what a file is when it cannot open it (found by the owner).** Any file whose ending Emu does not know was taken for a Super
+  Nintendo game, so a RAR archive "does not look like a Super Nintendo game". Now it says that the file is a RAR (or another) archive
+  and that ZIP is the one it opens, or that it is no game file Emu knows and which are. A Game Boy game opened from a USB drive plays;
+  it was tried as a Super Nintendo game too. And in the file chooser, *Recent* keeps to the chosen type of files, as every folder does.
 - **Files in Downloads could be deleted at a sign-in; they cannot now (data loss, found by the owner).** At every sign-in Rudolf OS
   tidies the place downloads arrive in: a file that is also in the account's Downloads is a copy, and goes. When two of the desktop's
   windows signed in at the same moment, or an earlier sign-in's folders were still in place, it took the account's own Downloads for

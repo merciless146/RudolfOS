@@ -337,13 +337,20 @@ async function emuReadReal(path){const r=await fetch('/api/fs/read?path='+encode
 /* 1.6.1: which console a game is for, by its name (and, for a .chd or a .bin, where it is in the library) */
 function emuSysOf(p){const l=p.toLowerCase(),top=p.startsWith(EMU_GAMES+'/')?p.slice(EMU_GAMES.length+1).split('/')[0]:'';
  if(/\.nds$/.test(l))return 'ds';if(/\.nes$/.test(l))return 'nes';if(/\.(z64|n64|v64)$/.test(l))return 'n64';if(/\.(gdi|cdi)$/.test(l))return 'dc';if(/\.(md|gen|smd)$/.test(l))return 'md';if(/\.(cue|pbp)$/.test(l))return 'ps1';
- if(/\.chd$/.test(l))return top=='PS1'?'ps1':'dc';if(/\.bin$/.test(l))return top=='PS1'?'ps1':'md';return 'snes'}
+ if(/\.chd$/.test(l))return top=='PS1'?'ps1':'dc';if(/\.bin$/.test(l))return top=='PS1'?'ps1':'md';return /\.(sfc|smc)$/.test(l)?'snes':''}
+/* (1.6.4, the owner 2026-12-22: a RAR was "not a Super Nintendo game") a file that is no game file Emu knows: said as it is, once, before
+   it is read; every name without a known ending was taken for a Super Nintendo game's */
+function emuUnknown(name){if(emuSysOf(name)||EMU_GB_RE.test(name))return false;const e=(/\.([^.]{1,8})$/.exec(name)||[])[1]||'';
+ const m=/^7z$/i.test(e)?name+' is a 7-Zip file, which Emu cannot unpack. Unpack it first (or use a ZIP), then add the game.':/^(rar|tar|gz|tgz|xz|bz2|zst)$/i.test(e)?`${name} is ${/^rar$/i.test(e)?'a RAR':'a '+e.toUpperCase()} archive, not a game file. The only archives Emu opens are ZIP files.`:/^zip$/i.test(e)?name+' is a ZIP file: add it with “Add games…”, which unpacks it.':`${name} is not a game file Emu knows. Emu opens ZIP files and games ending in .nes, .sfc, .smc, .nds, .gb, .gbc, .gba, .md, .gen, .smd, .bin, .z64, .n64, .v64, .chd, .cdi, .gdi, .cue or .pbp.`;
+ notify('Emu',m,{kind:'error'});return true}
 async function emuOpenReal(path){const sys=emuSysOf(path),name=path.split('/').pop();
+ if(EMU_GB_RE.test(name)){try{const P=typeof gbPlayer=='function'&&gbPlayer();if(P&&P.loadAny)P.loadAny(await emuReadReal(path),name)}catch(e){notify('Emu',e.message,{kind:'error'})}return}   /* (it was tried as a Super Nintendo game) */
+ if(emuUnknown(name))return;
  if(emuNat(sys))return emuNative({sys,path,real:path,name,title:name.replace(/\.[^.]+$/,'')});
  if(EMU_SYS[sys].lr&&EMU_SYS[sys].lr.disc)return emuPlay({sys,name,real:path,title:path.startsWith(EMU_GAMES+'/PS1/')&&path.split('/').length>6?path.split('/').at(-2):name.replace(/\.[^.]+$/,'')});
  try{const r=await fetch('/api/fs/read?path='+encodeURIComponent(path),{headers:{'X-Rudolf-Token':RD.token}});if(!r.ok)throw new Error('could not read the game (HTTP '+r.status+')');
   const c=(ld(emuLibK,{})[path]||{});return emuPlay({sys,name:path.split('/').pop(),title:c.title,bytes:new Uint8Array(await r.arrayBuffer()),real:path})}catch(e){notify('Emu',e.message,{kind:'error'})}}
-async function emuOpenDrive(p){const v=node(p);if(typeof v!='string')return;const sys=emuSysOf(p.at(-1));
+async function emuOpenDrive(p){const v=node(p);if(typeof v!='string'||emuUnknown(p.at(-1)))return;const sys=emuSysOf(p.at(-1));
  const u=v.startsWith('data:')?new Uint8Array(await (await fetch(v)).arrayBuffer()):Uint8Array.from(v,c=>c.charCodeAt(0)&255);
  return emuPlay({sys,name:p.at(-1),bytes:u,drive:p})}
 /* 1.6.1 (the owner, 2026-11-20: a 693 MB ZIP was refused, "larger than 512 MB; copy it in Files instead"): discs, ZIPs and
@@ -353,7 +360,7 @@ async function emuOpenDrive(p){const v=node(p);if(typeof v!='string')return;cons
 const EMU_REAL_RE='\\.(zip|chd|cdi|gdi|cue|pbp|z64|n64|v64|7z)$';
 async function emuOpenPaths(paths){const p=paths[0],name=p.split('/').pop(),guest=USER&&USER.r=='guest';
  if(paths.every(x=>x.startsWith(EMU_GAMES+'/')))return emuOpenReal(p);
- if(/\.7z$/i.test(name)){notify('Emu',name+' is a 7-Zip file, which Emu cannot unpack. Unpack it first (or use a ZIP), then add the game.',{kind:'error'});return}
+ {const bad=paths.map(x=>x.split('/').pop()).find(x=>!emuSysOf(x)&&!EMU_GB_RE.test(x)&&!/\.zip$/i.test(x));if(paths.length==1&&bad){emuUnknown(bad);return}}
  if(paths.length==1&&/\.(gb|gbc|gba|nes|sfc|smc|nds|md|gen|smd)$/i.test(name))return emuOpenReal(p);
  if(guest){notify('Emu','Discs and ZIP files play from the game library, which the Guest account cannot add to. Sign in to your own account.',{kind:'error'});return}
  if(!paths.every(x=>/^\/(home\/rudolf\/(Downloads|Documents)|media)\//.test(x))){notify('Emu','Games are added from Downloads, Documents or a USB drive. Copy '+name+' to Downloads first.',{kind:'error'});return}
@@ -368,7 +375,7 @@ async function emuOpenPaths(paths){const p=paths[0],name=p.split('/').pop(),gues
  try{EMU_LIBW&&wins.includes(EMU_LIBW)&&EMU_LIBW.refresh()}catch(e){}
  if(added.length==1){const a=added[0],full=EMU_GAMES+'/'+a;setTimeout(()=>{try{W.close()}catch(e){}emuOpenReal(full)},900)}}
 async function emuPickFile(){const ps=await explorerPick({mode:'open',types:[['Game files',['NES','SFC','SMC','NDS','GB','GBC','GBA','MD','GEN','SMD','BIN','ZIP','CHD','CDI','GDI','CUE','PBP','Z64','N64','V64']]],who:'Emu'});if(!ps)return;
- const p=ps[0],name=p.at(-1);
+ const p=ps[0],name=p.at(-1);if(!/\.zip$/i.test(name)&&emuUnknown(name))return;
  /* (1.6.1: a ZIP, a disc image or a large file is added by its place on the disk, not read into the page) */
  if(/\.(zip|chd|cdi|gdi|cue|pbp|z64|n64|v64|7z)$/i.test(name)){await lxSync().catch(()=>{});const reals=ps.map(x=>lxRealPath(x)).filter(Boolean);
   if(reals.length)return emuOpenPaths(reals);
