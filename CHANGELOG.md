@@ -25,6 +25,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   part of an archive in several parts. Nothing is ever made into a RAR. An archive in the account's own folders is opened where it
   is (rudolfd reads `/persist/accounts/ID/Documents/…` as `/home/rudolf/Documents/…`, for the signed-in account only). Checks:
   `iso/qt/host/unarc164_t.sh` (47), `dlzip161api_t.sh` (62), `dlzip61_t.js` (46), `home56_t.js` (25), `emuopen61_t.js` (16).
+  (The release's own build with it is mended: native Settings' list of default apps reads the new rule, and its libraries' check knows
+  libarchive's package.)
 
 - **Emu says what a file is when it cannot open it (found by the owner).** Any file whose ending Emu does not know was taken for a Super
   Nintendo game, so a RAR archive "does not look like a Super Nintendo game". Now it says that the file is a RAR (or another) archive
@@ -263,6 +265,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   controller" was disconnected. Each controller gets the lowest free player number, and its player lights show it (the
   PlayStation-style pad's five lights, the Switch-style pad's four, the Xbox-style pad's ring); Emu numbers its players the
   same way. Only a controller's own lights are ever written. Test: padsplug164_t.sh.
+- **Up to four players in Emu (Part 28, item 4a).** Each game controller is now its own player in Emu, where every controller
+  used to play as player 1: player 2 on the SNES, the Genesis and the PlayStation (with its own DualShock sticks), up to
+  four on the NES (players 3 and 4 through the Four Score, in the games that use one, once the Library's Emu has the new NES
+  core). Players follow the controllers' numbers (one person with controller 2 alone is player 1), and in a game they stay
+  put: a controller that is disconnected keeps its player for its return. Emu's Controls window has a Players table (which
+  controller is player 1 to 4, or nobody, the same for every console) and chooses which player the keyboard is. Holding the
+  left stick's click fast-forwards only while it is held. Tests: emupads164_t.js, nescore164_t.js.
 - Developers: Blitzen's evaluation (track B2): `iso/qt/blitzen/eval164/`, 59 problems people meet on Rudolf OS and 16 hostile
   requests, asked of the real model engine with Rudolf OS's own model, its context packs, its look-up and its Wi-Fi diagnosis, and
   scored (the Blitzen evaluation check); the results and the improvements they call for are in `docs/plan-1.6.4.md`.

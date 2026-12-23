@@ -11,7 +11,9 @@
    (item 2) puts right.
    Players: numbered from 1 in the order the pads are first seen; a pad that goes leaves a gap (the others keep their numbers);
    one that comes back (the same id) gets its number back if it is still free, and a new pad takes the lowest free number not
-   kept for one that went (or the lowest free one, past four). */
+   kept for one that went (or the lowest free one, past four). (Item 4a, the decision item 1c left to it:) a pad that comes when no
+   other is connected is player 1 (or the number its lights show), not a number kept for one that went: one person who swaps
+   their only pad for another stays player 1. */
 const PAD_KIND={xbox:'Xbox-style controller',playstation:'PlayStation-style controller',switch:'Switch-style controller',other:'Game controller'};
 /* makers whose pads are one kind (vendor numbers as the engines give them): Microsoft, and the makers of licensed Xbox-style pads
    (PDP, PowerA, Hori's Xbox ones go by name); Sony; Nintendo */
@@ -39,7 +41,8 @@ function padKind(d){const v=PAD_VEND[(d.vp||'').slice(0,4)];if(v)return v;const 
 function padList(){const raw=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected!==false),key=p=>p.index+'|'+p.id,now=new Set(raw.map(key));
  for(const k in PAD_PLAYERS)if(!now.has(k)){delete PAD_PLAYERS[k];delete PAD_TRIG[k]}   /* (a gap: the others keep theirs) */
  const used=new Set(Object.values(PAD_PLAYERS)),kept=new Set(Object.entries(PAD_LAST).filter(([id,n])=>!raw.some(p=>p.id==id)).map(e=>e[1]));
- raw.forEach(p=>{const k=key(p);if(PAD_PLAYERS[k])return;let n=PAD_LAST[p.id];
+ const alone=raw.length==1&&!Object.keys(PAD_PLAYERS).length;
+ raw.forEach(p=>{const k=key(p);if(PAD_PLAYERS[k])return;let n=alone?padSysPlayer(padId(p.id),used)||1:PAD_LAST[p.id];
   if(!n||used.has(n))n=padSysPlayer(padId(p.id),used);   /* (item 1d: the number its lights show, when the system gave one) */
   if(!n||used.has(n)){n=1;while(used.has(n)||kept.has(n))n++;if(n>4){n=1;while(used.has(n))n++}}
   PAD_PLAYERS[k]=n;PAD_LAST[p.id]=n;PAD_TRIG[k]=padTrig(p);used.add(n)});
