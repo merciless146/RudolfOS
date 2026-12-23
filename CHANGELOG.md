@@ -5,6 +5,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **LAN games: a wing's guest could speak as another pilot of the wing; it cannot now.** The LAN game relay (`rudolf-duel`)
+  passes a guest's message to the host with the guest's seat written in front of it. A guest that wrote a seat of its own in
+  its message had that one read in its place, since the last of two keys of one name is the one read, and so could send
+  another pilot's position, shots and trades. The relay now writes the seat first and last, and does not pass on a text that
+  does not end as an object does. In the same way a guest could tell the host that another pilot had left; it cannot now. Found by a review of Rifthelm's wing (Library pull request 263), where the online relay and
+  the game are mended the same way. `duel162_t.sh` 15b2 has a guest forge a seat.
 - **The two helpers that end outdated checks work again (for those who build Rudolf OS).** The one for a replaced pull request never
   started from a pull request, only each hour: GitHub blocks its trigger (`pull_request_target`) in public repositories since
   2026-12-02; it uses the plain one now, still running main's own copy only. The one for a closed pull request ended its own run
