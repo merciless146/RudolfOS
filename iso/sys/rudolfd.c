@@ -2365,6 +2365,8 @@ static void api_native(struct req *r, const char *what)
 		   (the launcher's setsid: its pid is its group's, which native/stop signals), its pid in native.pid as $! was. The
 		   desktop's own user (nobody signed in) as before. */
 		unsigned lu = ld_acct_uid(au);
+		/* 1.6.4 (the owner, 2026-12-23): where this start's lines begin in the log, for Emu to say why a game did not start */
+		{ FILE *lf = fopen(RUN "/native.log", "ae"); if (lf) { fprintf(lf, "\n== rudolfd starts %s ==\n", id); fclose(lf); } }
 		if (lu) {
 			if (game_run) { const char *sv[] = { "/usr/lib/rudolf/emu-native-setup", id, NULL }; ld_run(lu, "emu-setup", sv, ae, RUN "/native.log", 20000, 1); }
 			char wb[800]; snprintf(wb, sizeof wb, "%s", game_run ? ga : id);

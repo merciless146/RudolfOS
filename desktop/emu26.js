@@ -502,10 +502,29 @@ async function emuNative(g){const sy=EMU_SYS[g.sys],title=g.title||g.name.replac
  if(!st.flatpak){notify('Emu','This Rudolf OS build cannot run Linux apps, which '+sy.name+' games need.',{kind:'error'});return}
  if(!st.installed&&!await emuNativeGet(g.sys,st))return;
  if(st.running){if(!await emuAsk('Close what is open full screen?',ttUi`<p>Another game or app is open full screen (press <kbd>Super</kbd>+<kbd>Esc</kbd> to see it). Close it and start ${title}?</p>`,'Close it and play'))return;
-  try{await rdPost('native/stop?id='+sy.native)}catch(e){}await new Promise(r=>setTimeout(r,1500))}
+  EMU_NATW++;try{await rdPost('native/stop?id='+sy.native)}catch(e){}await new Promise(r=>setTimeout(r,1500))}
  try{await rdPost('native/run?id='+sy.native+'&file='+encodeURIComponent(g.path))}catch(e){notify('Emu',e.message,{kind:'error'});return}
  emuRecent(Object.assign({real:g.path},g));
- notify('Starting '+title+'…',sy.app+' opens it full screen in a moment. '+sy.how+' Super+Esc comes back to the desktop.')}
+ notify('Starting '+title+'…',sy.app+' opens it full screen in a moment. '+sy.how+' Super+Esc comes back to the desktop.');emuNatWatch(g,sy,title)}
+/* 1.6.4 (the owner, 2026-12-23: "Flycast seems to be unable to launch"; it had started, found nothing to start on the disc image,
+   and closed again without a word on the desktop): the first half minute watched, and why it stopped said, in the emulator's words
+   or plainer ones. rudolfd marks where each start begins in native.log. A game that runs is not touched. */
+let EMU_NATW=0;
+function emuNatWhy(log){const l=String(log||'').split(/\n== rudolfd starts [^\n]* ==\n/);if(l.length<2)return'';   /* (this start's lines only) */
+ const m=/Flycast has stopped: *([^\n]*)/.exec(l.at(-1));return m?(m[1].trim()||'no reason given').replace(/\/\S.*\//g,'').slice(0,160):''}
+function emuNatSay(sys,why,title){const sy=EMU_SYS[sys];
+ return /locate bootfile/i.test(why)?title+' could not be started. '+sy.app+' opened, but this disc image has nothing on it that a Dreamcast can start: it may be damaged or incomplete, or not a Dreamcast disc.'
+  :/^(Invalid|Cannot (re-)?open|Unknown).*(CDI|GDI|CHD|CUE|disc|image)/i.test(why)?title+' could not be started. '+sy.app+' cannot read this disc image: it may be damaged or incomplete. ('+why+')'
+  :why?title+' could not be started. '+sy.app+' said: '+why
+  :sy.app+' closed again a few seconds after it opened. If you did not close it, '+title+' could not be started: its file may be damaged, or not one '+sy.app+' can play.'}
+async function emuNatWatch(g,sy,title){const me=++EMU_NATW,t0=Date.now();let ran=false;
+ while(Date.now()-t0<30000){await new Promise(r=>setTimeout(r,1500));if(me!=EMU_NATW)return;
+  let st,why='';try{st=await rd('native/status?id='+sy.native);why=emuNatWhy((await rdPost('native/log?id='+sy.native)).log)}catch(e){return}
+  if(me!=EMU_NATW)return;ran=ran||!!st.running;
+  if(why){if(st.running)try{await rdPost('native/stop?id='+sy.native)}catch(e){}}
+  else if(st.running||(!ran&&Date.now()-t0<6000))continue;
+  else if(Date.now()-t0>12000)return;   /* (a while in: closed by the player) */
+  notify('Emu',emuNatSay(g.sys,why,title),{kind:why?'error':'info'});return}}
 /* ---------- controls ---------- */
 function emuControls(sys,changed){const W=win('Emu controls — '+EMU_SYS[sys].name,'🎮',520,560);W.body.classList.add('emuctlw');
  let c=emuCtl(sys),wait=null,pc=emuPlCfg();const L=emuLay(sys),PL=emuPl(sys),KD=Object.assign({},L.keys,L.stick||{}),all=c.btn.concat(Object.keys(L.stick||{}));

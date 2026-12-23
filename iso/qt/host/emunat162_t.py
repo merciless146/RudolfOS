@@ -224,6 +224,17 @@ for sysk in ('n64', 'dc'):
             ok('%s: native/stop ends it, with nothing left running' % tag, c == 200 and s, (c, j, theirs()))
         open(OUT + '/' + fn + '-native.log', 'w').write(native_log()); print('--- native.log (%s), last lines:\n%s' % (tag, native_log()[-1200:]))
         c, j = api('native/status?id=' + app); ok('%s: ...and native/status says it is not running' % tag, c == 200 and not j.get('running'), j)
+# 1.6.4 (the owner, 2026-12-23): a disc image with nothing to start (the test disc, its start-up sectors emptied): what Emu reads to say
+# why (desktop/emu26.js emuNatWhy): Flycast's own line, after the mark native/run makes in the log
+try:
+    b = bytearray(open(SRC + '/dc/Rudolf DC Test.cdi', 'rb').read()); i = b.index(b'SEGA SEGAKATANA')
+    for k in range(16): b[i + k * 2336:i + k * 2336 + 2048] = bytes(2048)
+    bad = G + '/DC/Rudolf Empty Test.cdi'; open(bad, 'wb').write(b); os.chown(bad, UID, GID)
+    c, j = api('native/run?id=%s&file=%s' % (APPS['dc'][0], urllib.parse.quote(bad)), '')
+    why = wait(lambda: re.search(r'Flycast has stopped: *Failed to locate bootfile', native_log().split('== rudolfd starts ' + APPS['dc'][0] + ' ==')[-1]), 60)
+    ok('dc, a disc image with nothing to start: Flycast says so in the log, after the mark of its start', c == 200 and why and '== rudolfd starts ' in native_log(), native_log()[-900:])
+    api('native/stop?id=' + APPS['dc'][0], ''); stopped()
+except Exception as e: ok('dc, a disc image with nothing to start', False, repr(e))
 PAD.close()
 for f in ('/home/rudolf/.var/app/com.github.Rosalie241.RMG/config/RMG/mupen64plus.cfg', '/home/rudolf/.var/app/org.flycast.Flycast/config/flycast/emu.cfg'):
     try: t = open(f).read(); print('--- %s: its sections\n%s' % (f, '\n'.join(l for l in t.splitlines() if l.startswith('['))))

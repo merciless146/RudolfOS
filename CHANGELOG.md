@@ -5,6 +5,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Emu says why a Nintendo 64 or Dreamcast game did not start (the owner, 2026-12-23: "Flycast seems to be unable to launch").** Flycast had
+  opened, found nothing to start on the disc image and closed again, and the desktop said only "Starting…". Emu now watches the first
+  half minute: a disc image with nothing to start, one that cannot be read, or an emulator that closes again at once is said in plain
+  words. A game that runs is not touched. Checked with the real Flycast and Rudolf OS's own test disc (`iso/qt/emu/mkdc.py`) from a RAR.
+  Check: `emunative61_t.js` (16).
 - **A game's mouse is no longer lost when it is let go and taken back quickly.** On the Chromium desktop, the shell's word that the
   first capture had ended could arrive after the second had been asked for, and was taken for the second's end: the pointer stayed
   hidden and held, and nothing it did reached the game until Esc. The desktop now tells the two apart, and has the shell let go of a
