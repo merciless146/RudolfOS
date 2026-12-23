@@ -267,6 +267,13 @@ esac
 # The releases take Chromium from Ubuntu, whose Chromium reads its policies from /etc/chromium-browser
 mkdir -p /etc/chromium-browser
 [ -L /etc/chromium-browser/policies ] || { rm -rf /etc/chromium-browser/policies; ln -s /etc/chromium/policies /etc/chromium-browser/policies; }
+# 1.6.4 (plan Part 21, item 16; the owner, 2026-12-23): what Chromium asked Google for at each start. Its spelling dictionaries come
+# from this computer (/usr/lib/rudolf/spell); the time is asked of nobody (policies/managed/rudolf.json); the search page and its
+# AI-mode question go with Google as the preset search engine (policies/recommended: DuckDuckGo, which its settings can change); and
+# "which Google accounts are signed in" goes to an address nothing answers: this switch is Chromium's own account service only, not
+# websites' (accounts.google.com opens and signs in as before). Measured: iso/qt/host/chromiumnet164.sh.
+QUIET=--gaia-url=https://127.0.0.1:1
+[ -x /usr/lib/rudolf/spell ] && { /usr/lib/rudolf/spell policy; su -s /bin/sh rudolf -c "exec /usr/lib/rudolf/spell link $PROFILE"; }
 # Newer Chromium (155 and later) installs an Isolated Web App by policy only when Google lists it (its "managed
 # allowlist"), so the shell is installed from its file, in Isolated Web App developer mode; the policy above stays
 # for the Chromium versions without that list. Not in recovery mode, and not when Settings turned the shell off.
@@ -467,7 +474,7 @@ oracle_chrome() {
 	[ ${#SHELLID} = 56 ] && [ -n "$SHELLINST" ] && [ -x /opt/chromium/chrome ] && [ -x /usr/bin/rudolf-launch ] || return 0
 	webkey_start; shell_fix
 	{ echo "$SHELLID"; for a in /opt/chromium/chrome --class=RudolfOracle --user-data-dir=$PROFILE \
-		--no-first-run --no-default-browser-check --noerrdialogs --disable-infobars \
+		--no-first-run --no-default-browser-check $QUIET --noerrdialogs --disable-infobars \
 		--disable-session-crashed-bubble --disable-translate --password-store=$PWSTORE \
 		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel$FEDCM_OFF --disable-vulkan-surface \
 		$GLFLAGS --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
@@ -497,7 +504,7 @@ tor_chrome() {
 	rm -f /run/rudolf/tor-chrome
 	[ ${#SHELLID} = 56 ] && [ -n "$SHELLINST" ] && [ -x /opt/chromium/chrome ] && [ -x /usr/bin/rudolf-launch ] || return 0
 	{ echo "$SHELLID"; for a in /opt/chromium/chrome --class=RudolfTor \
-		--no-first-run --no-default-browser-check --noerrdialogs --disable-infobars \
+		--no-first-run --no-default-browser-check $QUIET --noerrdialogs --disable-infobars \
 		--disable-session-crashed-bubble --disable-translate --password-store=basic \
 		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel,FedCm --disable-vulkan-surface \
 		$GLFLAGS --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
@@ -811,7 +818,7 @@ while :; do
 	oracle_chrome
 	$POLNS su -s /bin/sh rudolf -c "exec $LAUNCH /opt/chromium/chrome --rudolf-kiosk --class=RudolfDesktop --kiosk --start-fullscreen \
 		--window-position=0,0 --window-size=$SCW,$SCH --user-data-dir=$PROFILE \
-		--no-first-run --no-default-browser-check --noerrdialogs --disable-infobars \
+		--no-first-run --no-default-browser-check $QUIET --noerrdialogs --disable-infobars \
 		--disable-session-crashed-bubble --disable-translate --password-store=$PWSTORE \
 		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel$FEDCM_OFF --disable-vulkan-surface \
 		$GLFLAGS \

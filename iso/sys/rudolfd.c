@@ -1959,7 +1959,8 @@ static void api_web(struct req *r, const char *what)
 		/* starting it again while it runs just opens the address as a new tab in the running window */
 		snprintf(cmd, sizeof cmd, "mkdir -p " WEBPROFILE "; chown rudolf:rudolf /home/rudolf/.config " WEBPROFILE " 2>/dev/null; "
 			"setsid su -s /bin/sh rudolf -c 'set -a; . " RUN "/session.env; set +a; FONTCONFIG_FILE=/etc/fonts/fonts.conf GOOGLE_API_KEY=no GOOGLE_DEFAULT_CLIENT_ID=no GOOGLE_DEFAULT_CLIENT_SECRET=no; export FONTCONFIG_FILE GOOGLE_API_KEY GOOGLE_DEFAULT_CLIENT_ID GOOGLE_DEFAULT_CLIENT_SECRET; "
-			"exec /opt/chromium/chrome --class=RudolfWeb --user-data-dir=" WEBPROFILE " --no-first-run --no-default-browser-check "
+			"[ -x /usr/lib/rudolf/spell ] && /usr/lib/rudolf/spell link " WEBPROFILE "; "   /* (1.6.4 Part 21, item 16: the session's QUIET) */
+			"exec /opt/chromium/chrome --class=RudolfWeb --user-data-dir=" WEBPROFILE " --no-first-run --no-default-browser-check --gaia-url=https://127.0.0.1:1 "
 			"--password-store=basic --disable-session-crashed-bubble --disable-features=Translate,MediaRouter,Vulkan%s --disable-vulkan-surface%s "
 			/* 1.5.7: FedCm off: "Sign in with Google" (claude.ai and others) went through Chromium's FedCM and stopped on a
 			   blank accounts.google.com/gsi/transform window on the Vivobook; without it Google's sign-in uses its usual
@@ -2105,6 +2106,7 @@ static int torwin_start(void)
 			/* (1.6.4 Part 17, item 4: every Rudolf OS Tor window alike: the time zone UTC and the language en-US, as Tor Browser;
 			   its pages' Accept-Language too, en-US, in the profile above) */
 			setenv("TZ", "UTC", 1); setenv("LANGUAGE", "en_US", 1);
+			if (!access("/usr/lib/rudolf/spell", X_OK)) { if (system("/usr/lib/rudolf/spell link " TORWIN_PROF)) {} }   /* (1.6.4 Part 21, item 16: its spelling dictionaries from this computer, not asked for through Tor) */
 			char *a[210]; int k = 0; a[k++] = TORWIN_LAUNCH; a[k++] = "--oracle"; a[k++] = TORWIN_CTL; a[k++] = L[0];
 			for (int i = 1; i < n && k < 206; i++) a[k++] = L[i];
 			a[k++] = "--user-data-dir=" TORWIN_PROF; a[k] = NULL;
@@ -2207,7 +2209,7 @@ static void api_print(struct req *r, const char *what)
 		if (fd < 0 || write(fd, r->body, r->blen) != (ssize_t)r->blen) { if (fd >= 0) close(fd); reply_err(r->fd, 500, "could not store the document"); return; }
 		close(fd);
 		snprintf(cmd, sizeof cmd, "chown rudolf:rudolf %s; su -s /bin/sh rudolf -c 'FONTCONFIG_FILE=/etc/fonts/fonts.conf timeout 120 /opt/chromium/chrome"
-			" --headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --disable-sync --mute-audio"
+			" --headless=new --disable-gpu --no-first-run --no-default-browser-check --gaia-url=https://127.0.0.1:1 --disable-extensions --disable-sync --mute-audio"
 			" --no-pdf-header-footer --run-all-compositor-stages-before-draw --virtual-time-budget=4000 --user-data-dir=%s/profile"
 			" --print-to-pdf=%s/out.pdf file://%s/doc.html' >%s/log.txt 2>&1", f, d, d, d, d);
 		run(cmd);

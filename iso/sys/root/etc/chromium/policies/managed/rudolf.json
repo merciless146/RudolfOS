@@ -5,6 +5,7 @@
   "DownloadRestrictions": 0,
   "SafeBrowsingProtectionLevel": 0,
   "AlternateErrorPagesEnabled": false,
+  "BrowserNetworkTimeQueriesEnabled": false,
   "InsecureContentAllowedForUrls": [
     "http://*"
   ],

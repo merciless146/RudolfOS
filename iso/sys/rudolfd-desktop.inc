@@ -1185,6 +1185,8 @@ static int orawin_start(const char *acct)
 			  if (!strchr(prof, '\'')) { if (system(cmd)) {} } }
 			/* (1.6.2 Part 29: the system's title bar, Rudolf's, on Standard too, unless chosen in Oracle's Chromium) */
 			{ char cf[600]; snprintf(cf, sizeof cf, "/usr/bin/rudolf-apps chromeframe '%s' 2>/dev/null", prof); if (!strchr(prof, '\'') && !access("/usr/bin/rudolf-apps", X_OK)) { if (system(cf)) {} } }
+			/* (1.6.4 Part 21, item 16: its spelling dictionaries from this computer) */
+			if (!strchr(prof, '\'') && !access("/usr/lib/rudolf/spell", X_OK)) { char sc[600]; snprintf(sc, sizeof sc, "/usr/lib/rudolf/spell link '%s'", prof); if (system(sc)) {} }
 			char *a[210]; int k = 0; a[k++] = ORAWIN_LAUNCH; a[k++] = "--oracle"; a[k++] = ORAWIN_CTL; a[k++] = L[0];
 			for (int i = 1; i < n && k < 206; i++) if (strncmp(L[i], "--user-data-dir=", 16) && strncmp(L[i], "--class=", 8)) a[k++] = L[i];
 			static char ud[480]; snprintf(ud, sizeof ud, "--user-data-dir=%s", prof); a[k++] = ud; a[k++] = "--class=RudolfOracle"; a[k] = NULL;

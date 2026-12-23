@@ -84,7 +84,7 @@ int main(int argc, char **argv)
 		dup2(a, 3); dup2(b, 4); close(a); close(b);
 		char ud[1100]; snprintf(ud, sizeof ud, "--user-data-dir=%s", profile);
 		char *av[80]; int n = 0;
-		av[n++] = (char *)chrome; av[n++] = ud; av[n++] = "--remote-debugging-pipe"; av[n++] = "--no-first-run"; av[n++] = "--no-default-browser-check";
+		av[n++] = (char *)chrome; av[n++] = ud; av[n++] = "--remote-debugging-pipe"; av[n++] = "--no-first-run"; av[n++] = "--no-default-browser-check"; av[n++] = "--gaia-url=https://127.0.0.1:1";
 		av[n++] = "--enable-features=IsolatedWebApps,IsolatedWebAppDevMode"; av[n++] = "--window-position=-4000,-4000"; av[n++] = "--window-size=200,200";
 		av[n++] = "--class=RudolfShellFix"; av[n++] = "--disable-session-crashed-bubble";
 		/* 1.6.1 (docs/plan-1.6.1.md Part 20): the profile's own key store (the session's RUDOLF_PASSWORD_STORE: kwallet6 when

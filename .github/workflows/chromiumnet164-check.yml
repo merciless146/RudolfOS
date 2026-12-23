@@ -1,11 +1,14 @@
 # What the shipped Chromium (Ubuntu's, as the release fetches it) asks of others by itself, with Rudolf OS's switches and policies
-# (1.6.4, the privacy policy, 2026-12-23). A measure: the list is in the log.
+# (1.6.4, the privacy policy, 2026-12-23). The list is in the log; with Rudolf OS's settings the check fails when Chromium asks Google
+# for the time, a spelling dictionary, the signed-in accounts or the search page (plan-1.6.4 Part 21, item 16). Weekly too: a new
+# Chromium may want another dictionary's name or ask for something new.
 name: What Chromium contacts by itself
 on:
   workflow_dispatch:
+  schedule: [{cron: '40 11 * * 2'}]
   push:
     paths: ['iso/qt/host/chromiumnet164.sh', 'iso/qt/host/chromiumnet164.py', '.github/workflows/chromiumnet164-check.yml',
-      'iso/sys/root/etc/chromium/policies/managed/rudolf.json']
+      'iso/sys/root/etc/chromium/policies/**', 'iso/sys/root/usr/lib/rudolf/spell', 'iso/sys/root/usr/share/rudolf/spell/**', 'iso/qt/host/spell164_t.sh']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,10 +26,12 @@ jobs:
       - name: The Chromium the release takes
         run: sudo mkdir -p /opt/chromium && sudo chown "$(id -u)" /opt /opt/chromium && bash iso/systools/chromium_fetch.sh snap /opt/chromium && ls -la /opt/chromium/chrome
       - name: Nothing of Rudolf OS's policies (for comparison), 6 minutes
-        run: sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 6
-      - name: With Rudolf OS's policies, 20 minutes
+        run: PLAIN=1 sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 6
+      - name: The dictionaries' links and the languages' policy (spell164_t.sh)
+        run: sh iso/qt/host/spell164_t.sh
+      - name: With Rudolf OS's settings, 20 minutes (fails on what it no longer asks for)
         run: |
-          sudo mkdir -p /etc/chromium/policies/managed && sudo cp iso/sys/root/etc/chromium/policies/managed/rudolf.json /etc/chromium/policies/managed/
+          sudo mkdir -p /etc/chromium/policies && sudo cp -r iso/sys/root/etc/chromium/policies/. /etc/chromium/policies/
           # (Ubuntu's Chromium reads /etc/chromium-browser: a link, as the session makes it. Without it the first measure, 2026-12-23, had no policy)
           sudo mkdir -p /etc/chromium-browser && sudo rm -rf /etc/chromium-browser/policies && sudo ln -s /etc/chromium/policies /etc/chromium-browser/policies
           sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 20

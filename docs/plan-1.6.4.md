@@ -3332,9 +3332,24 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    shipped Chromium 159, one page of the computer's own open, 20 minutes with our policies): Google is asked at the start for the
    time (clients2.google.com), a spelling dictionary (gvt1.com), whether a Google account is signed in
    (accounts.google.com/ListAccounts), google.com and a small part of its search page, and updates to the browser's own parts
-   (update.googleapis.com, then 18 downloads from gvt1.com). The unsafe-site lists are not asked for: our policy turns them off. **Left, the
-   owner's decision:** turn off the time, the dictionary (ours can ship in the image), the account and the search page; keep the
-   parts' updates, which bring Widevine (paid video sites) and the lists of withdrawn certificates.
+   (update.googleapis.com, then 18 downloads from gvt1.com). The unsafe-site lists are not asked for: our policy turns them off. **The owner,
+   2026-12-23: "Yes, build it"**: the time, the dictionary, the account and the search page off; the parts' updates kept, which
+   bring Widevine (paid video sites) and the lists of withdrawn certificates. A request comes back if a Google sign-in or a search
+   breaks without it. **Built** (branch `crquiet164`), each part measured alone on the shipped Chromium first:
+   - time: the policy `BrowserNetworkTimeQueriesEnabled`;
+   - dictionary: English (US) in the image (708 KB, made from Debian's `hunspell-en-us` with Chromium's own converter; SCOWL's
+     licence beside it), linked into each profile before its start by `/usr/lib/rudolf/spell`;
+   - search page and its AI-mode question: Chromium asks both only while Google is its preset search engine. The preset is now
+     DuckDuckGo, a recommended policy (its settings can change it). Only the Chromium window for extensions has such an address
+     bar; Oracle's own search is untouched. Turning Chromium's prediction off (`NetworkPredictionOptions`) worked too, and would have
+     slowed every website a little;
+   - account: `BrowserSignin: 0` did not stop it. `--gaia-url` to an address nothing answers does: Chromium's own account service
+     only. Google's sign-in page, YouTube and a Google search opened the same with and without it; a real sign-in is the owner's check.
+   `chromiumnet164-check.yml` fails if one comes back, weekly too; `spell164_t.sh`. **Measured again (2026-12-23, 20 minutes):** none of the
+   four; what is left is the parts' updates and the form question below. **Other languages:** the Library's signed add-ons
+   `rudolf-spell-*`, 16 of them (rudolfos-library's #274; Rudolf OS's half is built: the links and the languages' policy). **Found while measuring, the owner's decision:**
+   on a page with a form Chromium asks content-autofill.googleapis.com what its fields are (the page's form as a number, no
+   address and nothing typed); the feature `AutofillServerCommunication` turns it off, measured.
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
@@ -4427,7 +4442,12 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
 5. **Undo deletes outright what Extract here, Compress, Copy or New folder made, even after it was changed (data loss).**
    `doUndo` (files25.js) deletes a `create` or `copy` item for good, not to the Trash, whatever happened to it since: a folder
    extracted, then filled by another window or a Linux app, is gone with a Ctrl+Z. **Fix:** Undo of these puts the item in the Trash
-   (said so: "Moved to the Trash: …"), and asks first when it changed since it was made. **Test:** `xundo164_t.js`. S.
+   (said so: "Moved to the Trash: …"), and asks first when it changed since it was made. **Test:** `xundo164_t.js`. S. **Status:** built
+   (fx164-a2-undo): files25.js `undoToTrash` puts a `create` or `copy` item in the Trash (`trashPut`, as Delete does; on a home on the
+   disk the save then keeps it as the Trash keeps a deleted item), says "Moved to the Trash: …", and asks first when it changed since
+   (`undoMark`/`undoSame`: the item's tree and values taken when it was made, a file kept on the disk by its size); Cancel keeps it and
+   the Undo; a Trash that cannot be saved undoes nothing and says so. `xundo164_t.js` 15/15 (12 fail on main): the page alone and a home
+   on a stand-in disk, in the ZIP on the disk check. Lite and Native run the same page code; the question is Delete's own window.
 6. **A name cut to 60 letters loses its extension.** C:'s 60-letter rule (`zipToVfs`, Archive Manager) cuts the end:
    `xxxx…(70).txt` became a typeless `XXXX…` that opens in nothing. **Fix:** the cut keeps the extension (`NAME~1.TXT`-style: the
    start, then `.TXT`), said in the changed-names line. **Test:** in `zipnames163_t.js`. S.
