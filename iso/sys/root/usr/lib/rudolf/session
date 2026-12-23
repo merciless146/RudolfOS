@@ -271,7 +271,8 @@ mkdir -p /etc/chromium-browser
 # from this computer (/usr/lib/rudolf/spell); the time is asked of nobody (policies/managed/rudolf.json); the search page and its
 # AI-mode question go with Google as the preset search engine (policies/recommended: DuckDuckGo, which its settings can change); and
 # "which Google accounts are signed in" goes to an address nothing answers: this switch is Chromium's own account service only, not
-# websites' (accounts.google.com opens and signs in as before). Measured: iso/qt/host/chromiumnet164.sh.
+# websites' (accounts.google.com opens and signs in as before). A page's form fields are not asked about either (the feature
+# AutofillServerCommunication, in each start's list; the owner, 2026-12-23: "Turn it off"): autofill goes by the page itself. Measured: iso/qt/host/chromiumnet164.sh.
 QUIET=--gaia-url=https://127.0.0.1:1
 [ -x /usr/lib/rudolf/spell ] && { /usr/lib/rudolf/spell policy; su -s /bin/sh rudolf -c "exec /usr/lib/rudolf/spell link $PROFILE"; }
 # Newer Chromium (155 and later) installs an Isolated Web App by policy only when Google lists it (its "managed
@@ -476,7 +477,7 @@ oracle_chrome() {
 	{ echo "$SHELLID"; for a in /opt/chromium/chrome --class=RudolfOracle --user-data-dir=$PROFILE \
 		--no-first-run --no-default-browser-check $QUIET --noerrdialogs --disable-infobars \
 		--disable-session-crashed-bubble --disable-translate --password-store=$PWSTORE \
-		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel$FEDCM_OFF --disable-vulkan-surface \
+		--disable-features=Translate,MediaRouter,AutofillServerCommunication,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel$FEDCM_OFF --disable-vulkan-surface \
 		$GLFLAGS --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
 		--auto-select-desktop-capture-source=Entire --enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT$VAFEAT $SHELLINST \
 		$RFLAG --disable-gpu-watchdog --disk-cache-size=67108864 $RTCPOL $PROXY $EXTRA; do echo "$a"; done; } > /run/rudolf/oracle-chrome.t &&
@@ -506,7 +507,7 @@ tor_chrome() {
 	{ echo "$SHELLID"; for a in /opt/chromium/chrome --class=RudolfTor \
 		--no-first-run --no-default-browser-check $QUIET --noerrdialogs --disable-infobars \
 		--disable-session-crashed-bubble --disable-translate --password-store=basic \
-		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel,FedCm --disable-vulkan-surface \
+		--disable-features=Translate,MediaRouter,AutofillServerCommunication,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel,FedCm --disable-vulkan-surface \
 		$GLFLAGS --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
 		--enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT$VAFEAT $SHELLINST \
 		$RFLAG --disable-gpu-watchdog --disk-cache-size=33554432 \
@@ -820,7 +821,7 @@ while :; do
 		--window-position=0,0 --window-size=$SCW,$SCH --user-data-dir=$PROFILE \
 		--no-first-run --no-default-browser-check $QUIET --noerrdialogs --disable-infobars \
 		--disable-session-crashed-bubble --disable-translate --password-store=$PWSTORE \
-		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel$FEDCM_OFF --disable-vulkan-surface \
+		--disable-features=Translate,MediaRouter,AutofillServerCommunication,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel$FEDCM_OFF --disable-vulkan-surface \
 		$GLFLAGS \
 		--autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
 		--auto-select-desktop-capture-source=Entire --enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT$VAFEAT $SHELLINST \

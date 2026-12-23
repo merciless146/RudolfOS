@@ -5,6 +5,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Chromium no longer asks Google which fields a page's form has (the owner, 2026-12-23: "Turn it off").** It asked on every page
+  with a form, to guess what it could fill in; it now goes by the page itself. `chromiumnet164-check.yml` fails if it comes back.
 - **Chromium no longer asks Google for four things at each start (the owner, 2026-12-23: "Yes, build it").** The time, a spelling
   dictionary, which Google accounts are signed in, and Google's search page. English (US) spelling is part of Rudolf OS now; other
   languages can come as Library add-ons. The Chromium window for extensions searches with DuckDuckGo until its settings say another.

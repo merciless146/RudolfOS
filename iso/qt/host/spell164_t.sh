@@ -19,4 +19,5 @@ G=$(sed -n 's/^QUIET=//p' $R/root/usr/lib/rudolf/session); A=$(grep -c -- '--no-
 [ -n "$G" ] && [ "$A" = "$B" ]; ok $? "the session: every start of Chromium has it ($B of $A)"
 for f in rudolfd.c rudolfd-extwin.inc rudolf-shellfix.c; do A=$(grep -v '^ *\(/\*\|\*\)' $R/$f | grep -c -- '--no-default-browser-check'); B=$(grep -- '--no-default-browser-check' $R/$f | grep -c -- "$G"); [ "$A" -gt 0 ] && [ "$A" = "$B" ]; ok $? "$f: every start of Chromium has it ($B of $A)"; done
 for f in rudolfd.c rudolfd-extwin.inc rudolfd-desktop.inc rudolf-native.c; do grep -q 'rudolf/spell' $R/$f; ok $? "$f: its profiles get the dictionaries"; done
+for f in root/usr/lib/rudolf/session rudolfd.c rudolfd-extwin.inc; do A=$(grep -c -- '--disable-features=Tr' $R/$f); B=$(grep -c -- '--disable-features=Tr[^ "]*,AutofillServerCommunication' $R/$f); [ "$A" -gt 0 ] && [ "$A" = "$B" ]; ok $? "$f: a page's form is not asked about ($B of $A)"; done
 exit $F
