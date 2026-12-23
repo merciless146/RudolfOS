@@ -1,7 +1,7 @@
 # Rudolf OS 1.6.5: started with what 1.6.4's security hardening left for later
 
 1.6.5 follows 1.6.4. This plan was started on 2026-12-06 with the two items the owner moved past 1.6.4 when deciding the
-security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10; Part 7 (the Command Prompt's settings commands) on 2026-12-11; Part 8 (the Chromium and Lite desktops' window manager without root) on 2026-12-12; Part 9 (the first-time setup) on 2026-12-13; Part 10 (Debian's missing pieces) the same day; Part 14 (Google Drive, OneDrive and Dropbox) on 2026-12-23. The rest of 1.6.5 is still to be written.
+security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10; Part 7 (the Command Prompt's settings commands) on 2026-12-11; Part 8 (the Chromium and Lite desktops' window manager without root) on 2026-12-12; Part 9 (the first-time setup) on 2026-12-13; Part 10 (Debian's missing pieces) the same day; Part 14 (Google Drive, OneDrive and Dropbox) on 2026-12-23. What is built when is in "The order", at the end (written 2026-12-23).
 
 ## Parts
 A part's numbered bullet points are its **items**: a reference reads "Part 1, item 2" (AGENTS.md, Terms).
@@ -335,7 +335,10 @@ to be looked at properly before a release that carries it.
    OpenSSL), with its licence and size named.
 2. **Signing in.** OAuth 2.0 for Gmail and Outlook.com when Rudolf OS has its own registered client (Google's verification for
    mail scopes is the owner's step: what it needs is written down for the owner first); until then, and for every other
-   provider, the server's own sign-in with an app password (the account page saying where each provider makes one). Every
+   provider, the server's own sign-in with an app password (the account page saying where each provider makes one).
+   **Outlook.com is the exception:** Microsoft ended password sign-ins there on 2024-09-16, app passwords included, so an
+   Outlook.com account works only once Rudolf OS is registered with Microsoft. The sign-in through Oracle is one piece shared
+   with Part 14 ("The order", Stage A, 5). Every
    sign-in and token in the account's keyring (as the cloud drives' are, 1.6.4 Part 20 item 8), never in a file or the page's
    storage. A provider's settings found from the address (Thunderbird's autoconfig database, shipped with Dasher, and the
    provider's own autoconfig), else typed in.
@@ -366,7 +369,7 @@ to be looked at properly before a release that carries it.
   -critical); the app's pages may go to a free agent after the requests are merged, reviewed by Claude.
 - **Order:** item 1 with item 8's server first (a request that fetches and sends from the test server), then 2 and 3, then 4
   and 5 (before any real account is added in a beta), then 6 and 7.
-- **Owner's checklist:** add a Gmail account (with an app password until OAuth), an Outlook.com account and the internet
+- **Owner's checklist:** add a Gmail account (with an app password until OAuth), an Outlook.com account (once registered) and the internet
   provider's; read, reply, send with an attachment; a newsletter's pictures stay hidden until allowed; a mail with an attachment
   opens it through the download check; sign out and back in: the mail is there and no password was asked for again.
 
@@ -430,7 +433,65 @@ a current one mounts. Its confinement cannot be written without running it, so n
    only) for the owner to publish. On all three engines, and in choosers as the other clouds are.
 7. **Tests:** a stand-in service on the runner; the token found in no file, environment or log; another account, Guest and nobody
    refused; the network lost and back; a sign-out closing it before the folder is locked; the confinement tried.
-- **Who:** Claude. In 1.6.4 the requests were scheduled track X's and the pages track W's; both are paused since 2026-12-23. Start
-  them again with new instructions once item 1 is decided: their present ones are 1.6.4's.
+- **Who:** Claude. In 1.6.4 the requests were scheduled track X's and the pages track W's; both are paused since 2026-12-23. Item 1
+  is decided; give them new instructions before turning them on again: their present ones are 1.6.4's.
 - **Owner's checklist:** a Google Drive, a OneDrive and a Dropbox account, each added, a file opened, saved and deleted, then
   removed.
+
+## The order
+The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
+writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner
+after it (**Stage B**), each by priority: security, then what other work builds on, then what a person feels every day, then the
+rest. One exception: the registrations for Dasher and Part 14 take weeks of other companies' time, so they **start at once,
+beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts when 1.6.4's own work is finished.
+
+### Dasher and Part 14: why they are planned together
+- **One sign-in, built once.** Both sign in to Google and Microsoft through Oracle and keep the token in the account's keyring.
+- **One Google review, for both.** Reading mail and showing a whole Drive are both Google's restricted kind. Google asks for a
+  video of the app using each permission, and everything in the project must be ready when it is sent in; a permission added
+  later is another review. So **one Google project asks for both, once both work in a beta**.
+- **The 100 people are shared and never come back.** Until the review passes, 100 people in all may sign in with Google, for the
+  project's lifetime. So Google's sign-in is for the owner and testers in betas, and **is not offered in a stable release before
+  the review passes**. Stable then still has: Google Drive by "Use my own ID", Gmail by an app password.
+- **Neither waits for the registrations to be built.** Both are built and tested against stand-ins, with "Use my own ID"
+  (Part 14) and ordinary mail servers (Part 12).
+
+### Beside Stage A, from the start (the owner; Claude prepares)
+1. A project email address and a public page for Rudolf OS on an address the owner controls, with the privacy policy covering both
+   mail and files (Claude drafts it; the owner publishes it).
+2. The app registered with **Google** (one project, both permissions, not yet sent for review), **Microsoft** (mail and OneDrive;
+   a work or school account if the verified mark is wanted) and **Dropbox**. The owner does these: no session handles the
+   sign-ins or keys.
+
+### Stage A: agents alone, by priority
+1. **Part 6, item 1**: the latency numbers. First, because Parts 8, 11 and 13 are judged by them.
+2. **Part 8**: items 1, 2 and their tests; item 3's investigation beside them, built only if it passes the gates.
+3. **Part 9**: item 1 (the stronger password) in a PR of its own; then Claude's halves of items 2, 3, 4 and 7; then the pages.
+4. **Part 1**: full measured boot. Not before a stable release has carried 1.6.4's PCR 7 step. If that is not out yet, go on with 5.
+5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
+   computer only, the token in the keyring, renewed and given back; "Use my own ID". Reviewed by a fresh Claude session.
+6. **Part 14**, items 2 to 7. Before Dasher: it is smaller, and File Explorer's Cloud is there already.
+7. **Part 12, Dasher**: item 1 with item 8's test server, 3, 4 and 5 (before any real account in a beta), then 6 and 7. Items 5
+   to 7 of this list come before the speed work because Google's review can only be asked for when both work.
+8. **Part 6, items 4 and 6**: the main loop kept free; the kernel and the system. Small, and safe without the compositor.
+9. **Part 11**: the compositor.
+10. **Part 6, items 2, 3 and 5**: the X server and the display (needs Part 11), Native's drawing, Chromium mode.
+11. **Part 13, item 1**: subpixel text measured, after Part 11. Its items 3 to 5 only at the owner's go.
+12. **Part 10**: Debian's missing pieces, in its items' order, a PR each. `/dev/kvm` and the wider ID map (items 3 and 4) reviewed by a
+    fresh Claude session.
+13. **Part 7**: the Command Prompt.
+14. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to
+    turn Secure Boot off).
+
+If 1.6.5 grows too large for one release, Stage A's 12 to 14 are what moves to the next one, in that order from the end.
+
+### Stage B: with the owner, by priority
+1. **Google's review**, as soon as Stage A's 6 and 7 are in a beta and work with the owner's own accounts: Claude writes the
+   answers and the video's script, the owner records and sends it. Google says about 6 weeks. Dropbox's approval at 50 people.
+2. **The decisions:** Part 13 (go or no-go, from its numbers); Part 5 (worth it or not); Part 4 (whether at all, and AMD's way);
+   Part 2 (who tests, the cost, the scope: asked early, since a tester has to be booked).
+3. **The hardware checks**, each part's own checklist: Part 1 (an update and Recovery on an encrypted Vivobook) and Part 9 (a fresh
+   install) first, then Parts 8, 6 and 11 together (input, monitors, games), then 14, 12, 10 and 7.
+4. **Part 2, the outside penetration test**, on a beta with everything above in it, so that the mail reader, the cloud sign-ins
+   and Debian's new devices are tested too; then its findings fixed.
+5. **1.6.5 stable**, at the owner's word. It does not wait for Google's review: without it, Google's sign-in stays off as above.
