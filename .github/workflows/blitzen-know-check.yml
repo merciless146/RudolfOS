@@ -56,7 +56,7 @@ jobs:
           cd iso/qt/shell2; : > $GITHUB_WORKSPACE/page.txt
           for t in blitzknow60_t.js blzdev60_t.js blz_t.js blitzdiag57_t.js bzwhy57_t.js blzguard161_t.js blzsafe164_t.js blzinject164_t.js blzsys164_t.js; do echo "== $t" | tee -a $GITHUB_WORKSPACE/page.txt
             NODE_PATH=$GITHUB_WORKSPACE/pw/node_modules node $t /opt/chromium/chrome 2>&1 | tee -a $GITHUB_WORKSPACE/page.txt; done
-          [ "$(grep -c ' passed$' $GITHUB_WORKSPACE/page.txt)" = 8 ] && ! grep -q '^FAIL' $GITHUB_WORKSPACE/page.txt
+          [ "$(grep -c ' passed$' $GITHUB_WORKSPACE/page.txt)" = 9 ] && ! grep -q '^FAIL' $GITHUB_WORKSPACE/page.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: blitzen-know, retention-days: 7, path: "host.txt\nguard.txt\npage.txt"}
