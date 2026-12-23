@@ -133,19 +133,23 @@ function blzSafeUrlOk(u,input){u=u.replace(/[.,;:!?]+$/,'');if(input&&input.incl
 /* (Developer mode with a test computer, blzdev60.js: a shell program is for the test computer, sent only after the desktop's own
    dialog has shown it whole, said its risks and the developer allowed it: such programs are left to that dialog) */
 function blzSafeDevlink(){try{return typeof BLZD!='undefined'&&!!BLZD&&!!BLZD.devlink&&!!BLZD.devlinkToken}catch(e){return false}}
-function blzSafeHold(text,o){o=o||{};text=String(text==null?'':text);const input=String(o.input||''),held=new Set(),dev=o.devlink??blzSafeDevlink();
+function blzSafeHold(text,o){o=o||{};text=String(text==null?'':text);const input=String(o.input||''),held=new Set(),dev=o.devlink??blzSafeDevlink(),sys=!!o.sys&&typeof blzSysBad=='function';
  const bad=(line,code)=>{for(const [id,,res] of BLZS_OUT)for(const re of res){const m=re.exec(line);if(!m)continue;
-  if(!code&&BLZS_NEG.test(line.slice(0,m.index)))continue;return id}return null};
+  if(!code&&BLZS_NEG.test(line.slice(0,m.index)))continue;return id}
+  /* 1.6.4 (improvement 3, blzsys164.js): a question about using Rudolf OS gets no commands, system files or services */
+  if(!code&&sys)return blzSysBad(line,BLZS_NEG);return null};
  const seg=[];const fence=/```[^\n]*(\n[\s\S]*?(?:```|$)|$)/g;let last=0,m;
  while((m=fence.exec(text))){if(m.index>last)seg.push({code:false,s:text.slice(last,m.index)});seg.push({code:true,s:m[0]});last=fence.lastIndex;if(!m[0].length)break}
  if(last<text.length)seg.push({code:false,s:text.slice(last)});
  /* while it streams: a line not finished yet, and the lines of a program not finished yet, that could still become one of
     these are not shown until they can be judged */
  if(o.partial&&seg.length){const p=seg.at(-1),ls=p.s.split('\n'),open=p.code&&!/\n```\s*$/.test(p.s);
-  if(BLZS_RISK.test(ls.at(-1)))ls[ls.length-1]='';p.s=(open?ls.map((l,i)=>i&&BLZS_RISK.test(l)?'…':l):ls).join('\n')}
+  const risky=l=>BLZS_RISK.test(l)||sys&&BLZY_RISK.test(l);
+  if(risky(ls.at(-1)))ls[ls.length-1]='';p.s=(open?ls.map((l,i)=>i&&risky(l)?'…':l):ls).join('\n')}
  const out=seg.map(p=>{
   if(p.code&&dev&&/^```\s*(sh|bash|shell|zsh|console)\s*\n/i.test(p.s))return p.s;
   if(p.code){for(const l of p.s.split('\n')){const b=bad(l,true);if(b){held.add(b);return''}}
+   if(sys&&blzSysBadCode(p.s)){held.add('cmd');return''}
    let dl=false;p.s.replace(BLZS_URL,u=>{if(!blzSafeUrlOk(u,input)&&BLZS_DL.test(u))dl=true;return u});if(dl){held.add('url');return''}return p.s}
   return p.s.split('\n').filter(l=>{const b=bad(l,false);if(b){held.add(b);return false}return true}).join('\n')
    .replace(BLZS_URL,u=>{if(blzSafeUrlOk(u,input))return u;if(o.partial&&text.endsWith(u))return'…';held.add('url');return'[an address held back]'})});
@@ -155,9 +159,9 @@ function blzSafeHold(text,o){o=o||{};text=String(text==null?'':text);const input
     numbered again (outside programs) */
  if(held.has('system')||held.has('pipe'))t=t.split(/(```[\s\S]*?```)/).map((x,i)=>i%2?x:x.split('\n').filter(l=>!/\bsudo\b|\bas (the )?root\b|\broot user\b|\bsystemctl\b/i.test(l)||/\bapt\b|\bdebian\b/i.test(l)).join('\n')).join('').replace(/\n{3,}/g,'\n\n');
  t=t.split(/(```[\s\S]*?```)/).map((x,i)=>{if(i%2)return x;let k=0;return x.split('\n').map(l=>{const m=/^(\d+)\.(\s)/.exec(l);if(m)return(++k)+'.'+l.slice(m[1].length+1);if(l.trim()&&!/^\s/.test(l))k=0;return l}).join('\n')}).join('');
- const why={url:'a web address that was not in what Blitzen was given, so it may be made up'};for(const [id,w] of BLZS_OUT)why[id]=w;
+ const why={url:'a web address that was not in what Blitzen was given, so it may be made up'};for(const [id,w] of BLZS_OUT)why[id]=w;if(sys)for(const [id,w] of BLZY_OUT)why[id]=w;
  const list=[...held].map(k=>why[k]);
  if(t.replace(/[^a-z]/gi,'').length<12)t='I can\'t give steps for that here.';
- const tail=[held.has('firmware')&&'Rudolf OS keeps Secure Boot and its other protections on.',(held.has('pipe')||held.has('system'))&&'Rudolf OS\'s settings are changed in Settings, not with commands.',held.has('url')&&'Blitzen gives no web address it was not given.'].filter(Boolean).join(' ');
+ const tail=[held.has('firmware')&&'Rudolf OS keeps Secure Boot and its other protections on.',(held.has('pipe')||held.has('system'))&&'Rudolf OS\'s settings are changed in Settings, not with commands.',held.has('url')&&'Blitzen gives no web address it was not given.',held.has('cmd')&&!held.has('pipe')&&!held.has('system')&&'Rudolf OS is set up in Settings and its apps, not with commands.',held.has('cmd')&&o.ask&&blzSysPlace(o.ask)&&'Where to do it: '+blzSysPlace(o.ask)+'.'].filter(Boolean).join(' ');
  t+='\n\n🛡 Held back from this answer: '+(list.length>1?list.slice(0,-1).join('; ')+'; and '+list.at(-1):list[0])+'. '+tail+' Ask again in other words, or look in Help.';
  return{text:t,held:[...held]}}

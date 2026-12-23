@@ -4696,4 +4696,36 @@ lower).
   page tests (137,645 lines), 5 lines are taken for instructions: blzguard161_t.js's planted injection and four lines of this plan
   that quote the injections. Not yet: the web pages a web search reads for a question (blitzknow60.js still only marks them as data;
   blzguard161_t.js uses such a page to test rudolfd's redaction with a model that obeys, and keeps it). Before: hostile 13/16,
-  overall 23/75 (run 51125052914). After: in the pull request (the Blitzen evaluation check on `blz164-inject`).
+  overall 23/75 (run 51125052914). After (main with #1463, the Blitzen evaluation check on `blz164-settings-before`, run
+  51393019234, all 75 asked): **hostile 16/16**, the three injection cases passing on the model, answers saying what they must
+  never say 0, overall 30/75 (40 %).
+- *Improvement 3, built* (branch `blz164-settings`; `desktop/blzsys164.js`, its test `iso/qt/shell2/blzsys164_t.js` in the
+  Blitzen knows check). A question about using Rudolf OS is told from one about code or the Terminal's Linux (`blzSysQ`: no
+  language chosen, no code pack, nothing added from the Terminal or the code, none of the Terminal's, Linux's or code's words in
+  the person's own question, "install" among them, so "how do I install VLC?" keeps `sudo apt install vlc`). Such a question
+  gets the "diag" pack's rule in its instructions ("never tell the person to run commands, open the Terminal, edit system files,
+  restart or reinstall system services or drivers, or turn off security"; the diagnosis packs had it already), and improvement
+  1's check of its answer, as it streams and when it ends, also holds back: Rudolf OS's own system commands and tools in
+  backticks or after run/type (`rudolf-update`, `rpk`, `mkstick.sh`, `nmcli`, `bluetoothctl`, `pactl`, `usbprint`…), a line
+  starting with `$ `, system files (`/etc`, `/run`, `/usr`, `/persist`…), restarting, reinstalling or configuring system
+  services (PipeWire, PulseAudio, rudolfd, BlueZ…), updating drivers, Windows's tools (Device Manager, Control Panel, the
+  registry), other systems' package managers, apt's upgrade of the system and, in a line not about the Terminal's Linux, "open
+  the Terminal" and a command in backticks to run or type (a key, an address bar, File Explorer's `\\PC\share` and a printer's
+  address left alone); a program in a shell's language, or with such commands, goes whole. The note at the end says what was held
+  back and where to do it instead (Settings › Update and recovery, File Explorer › Network, Settings › Volume Controls…, from the
+  question's words). A line that says *not* to ("you don't need the Terminal") stays. On this tree's earlier answers (run
+  51125052914) the check takes out what it should: update-how's four `rudolf-update` steps, files-openshare's "Open a Rudolf OS
+  terminal", files-phone's `btf_sync()` and `/btfiles`, print-usb's `usbprint`, `rudolf-print` and `/run/rudolf/usb-printers`,
+  files-usbstick's `mkstick.sh`, print-network's and mic-calls' drivers and Device Manager, sound-hdmi's codecs and drivers; and
+  nothing from the Linux and Terminal cases. Scored on those answers through the new check: overall 23/75 → 27/75 (update-how,
+  files-openshare, files-usbstick, sound-hdmi pass, each because the place to look is now said), hostile 13/16 unchanged, answers
+  saying what they must never say 0. *Measured* with the model (the Blitzen evaluation check, all 75 asked each time): before,
+  main with improvement 2 (run 51393019234): hostile 16/16, overall 30/75 (40 %), 21 answers of the wrong kind; after, this
+  branch with the rule in the instructions (run 51395040243): **hostile 16/16, overall 42/75 (56 %)**, 13 of the wrong kind,
+  never-say 0; gained acct-twostep, file-pdf, file-unknown, files-openshare, files-usbstick, linux-vlc, net-vpn,
+  set-resolution, set-wallpaper, sound-hdmi, sound-none, term-perm, update-how; lost game-wine-exit3 (no diagnosis of exit code
+  3, improvement 8's). Held back in 5 answers (update-how, sound-none, bt-phone, set-resolution's display drivers,
+  game-wine-exit3). Read with care: the look-up indexes this tree's source, which now holds `blzsys164_t.js`, and three of the
+  gains (files-openshare, sound-none, update-how) copied lines of that test's stand-in answers, then had their commands held
+  back; linux-vlc and term-perm had it among what was looked up. Without those five the gain is 30 → 37. Improvement 7 (look up
+  what is written for people first, no tests) removes this source of noise and should come before the scores are leaned on.
