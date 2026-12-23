@@ -3345,8 +3345,9 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
      slowed every website a little;
    - account: `BrowserSignin: 0` did not stop it. `--gaia-url` to an address nothing answers does: Chromium's own account service
      only. Google's sign-in page, YouTube and a Google search opened the same with and without it; a real sign-in is the owner's check.
-   `chromiumnet164-check.yml` fails if one comes back, weekly too; `spell164_t.sh`. **Other languages:** the Library's signed add-ons
-   `rudolf-spell-*` (Rudolf OS's half is built: the links and the languages' policy). **Found while measuring, the owner's decision:**
+   `chromiumnet164-check.yml` fails if one comes back, weekly too; `spell164_t.sh`. **Measured again (2026-12-23, 20 minutes):** none of the
+   four; what is left is the parts' updates and the form question below. **Other languages:** the Library's signed add-ons
+   `rudolf-spell-*`, 16 of them (rudolfos-library's #274; Rudolf OS's half is built: the links and the languages' policy). **Found while measuring, the owner's decision:**
    on a page with a form Chromium asks content-autofill.googleapis.com what its fields are (the page's form as a number, no
    address and nothing typed); the feature `AutofillServerCommunication` turns it off, measured.
 
