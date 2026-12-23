@@ -4427,7 +4427,12 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
 5. **Undo deletes outright what Extract here, Compress, Copy or New folder made, even after it was changed (data loss).**
    `doUndo` (files25.js) deletes a `create` or `copy` item for good, not to the Trash, whatever happened to it since: a folder
    extracted, then filled by another window or a Linux app, is gone with a Ctrl+Z. **Fix:** Undo of these puts the item in the Trash
-   (said so: "Moved to the Trash: …"), and asks first when it changed since it was made. **Test:** `xundo164_t.js`. S.
+   (said so: "Moved to the Trash: …"), and asks first when it changed since it was made. **Test:** `xundo164_t.js`. S. **Status:** built
+   (fx164-a2-undo): files25.js `undoToTrash` puts a `create` or `copy` item in the Trash (`trashPut`, as Delete does; on a home on the
+   disk the save then keeps it as the Trash keeps a deleted item), says "Moved to the Trash: …", and asks first when it changed since
+   (`undoMark`/`undoSame`: the item's tree and values taken when it was made, a file kept on the disk by its size); Cancel keeps it and
+   the Undo; a Trash that cannot be saved undoes nothing and says so. `xundo164_t.js` 15/15 (12 fail on main): the page alone and a home
+   on a stand-in disk, in the ZIP on the disk check. Lite and Native run the same page code; the question is Delete's own window.
 6. **A name cut to 60 letters loses its extension.** C:'s 60-letter rule (`zipToVfs`, Archive Manager) cuts the end:
    `xxxx…(70).txt` became a typeless `XXXX…` that opens in nothing. **Fix:** the cut keeps the extension (`NAME~1.TXT`-style: the
    start, then `.TXT`), said in the changed-names line. **Test:** in `zipnames163_t.js`. S.

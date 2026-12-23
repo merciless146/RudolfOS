@@ -5,6 +5,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **File Explorer's Undo puts what it made in the Trash, and asks first if it changed since (track A2, item 5).** Undo (Ctrl+Z) of
+  a Copy, a New folder or file, a Compress or an Extract here deleted the item outright, not to the Trash, whatever had happened to
+  it since: a folder extracted, then filled by another window or a Linux app, was gone with a Ctrl+Z. Now it goes to the Trash and the
+  window says so ("Moved to the Trash: …"); when it changed since it was made (a file added, a copy edited, another item of its name in
+  its place) Undo asks first, and Cancel keeps it and the Undo. A file kept on the disk counts as unchanged when only the home's save
+  re-pointed its reference. Check: `xundo164_t.js` (15; 12 fail before), in the ZIP on the disk check.
 - **Emu says why a Nintendo 64 or Dreamcast game did not start (the owner, 2026-12-23: "Flycast seems to be unable to launch").** Flycast had
   opened, found nothing to start on the disc image and closed again, and the desktop said only "Starting…". Emu now watches the first
   half minute: a disc image with nothing to start, one that cannot be read, or an emulator that closes again at once is said in plain
