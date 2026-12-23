@@ -106,6 +106,7 @@ mods.append('btfiles64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 20, item 7): file
 mods.append('cloud64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 20, item 8): cloud storage in File Explorer, WebDAV and Nextcloud: the sidebar's Cloud, Add a cloud…, opening, Close, Remove (files25.js's drawSide and drawRemote call it)
 mods.append('xpick63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 22, items 1-2): File Explorer as the one file chooser (after files25.js, filedlg59.js and linux26.js, which it answers for)
 mods.append('share164.js')   # 1.6.4 (docs/plan-1.6.4.md Part 23, item 8): share a folder: Properties › Sharing, the mark, tray note, Settings › Network › Sharing, Help (after files25.js, fsperm64.js, settings25.js and apps25b.js)
+mods.insert(mods.index('shell25.js')+1,'widgrid64.js')   # 1.6.4 (the owner, 2026-12-22): the desktop's widgets on the icons' grid, resized by whole cells (used by shell25.js's wgDraw and base_v24.html's layIcons)
 mods.append('sndchip164.js')   # 1.6.4 (docs/plan-1.6.4.md Part 19, item 6): the sound chip that did not start: "No sound from the speakers" with "Restart to bring sound back" (after shell25.js's NCBTN, core25.js's evOn and shutdownDlg, power63.js and oneapp59.js's oaPost and OA_SVC)
 changes=open(os.path.join(here,'../CHANGELOG.md')).read()   # "What's new" and the notice after an update
 # 1.5.9: Search in Settings: the pages' sections and settings (made by iso/qt/shell2/setsearch59_t.js --write)

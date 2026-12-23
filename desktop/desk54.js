@@ -32,7 +32,7 @@ function deskDrag(d){let sx,sy,ox,oy,mv=0,dn=0;d.addEventListener('pointerdown',
  d.addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;d.style.transition='none';d.style.zIndex=5;d.style.left=ox+dx+'px';d.style.top=oy+dy+'px'});
  d.addEventListener('pointerup',e=>{if(!dn)return;dn=0;if(!mv)return;d.style.transition='left .1s,top .1s';d.style.zIndex='';
   if(deskOnTrash(e)){deskRemove(d);return}
-  const g=gridInfo(),used=new Set();IC.forEach(o=>{if(o!==d&&cells[o.dataset.n])used.add(cells[o.dataset.n]+'')});const c=Math.max(0,Math.min(g.nc-1,Math.round((d.offsetLeft-8)/g.w))),r=Math.max(0,Math.min(g.nr-1,Math.round((d.offsetTop-8)/g.h)));cells[d.dataset.n]=freeCell(c,r,used,g.nc,g.nr);layIcons()});
+  const g=gridInfo(),used=deskUsed(d);const c=Math.max(0,Math.min(g.nc-1,Math.round((d.offsetLeft-8)/g.w))),r=Math.max(0,Math.min(g.nr-1,Math.round((d.offsetTop-8)/g.h)));cells[d.dataset.n]=freeCell(c,r,used,g.nc,g.nr);layIcons()});
  d.addEventListener('click',e=>{if(mv){e.stopImmediatePropagation();mv=0}},true)}
 function deskOnTrash(e){return [...DESK.querySelectorAll(':scope > .ic.tr')].some(t=>{const r=t.getBoundingClientRect();return e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom})}
 /* show what this account chose: built-in icons hidden or shown, our own shortcuts made or removed */

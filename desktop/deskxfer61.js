@@ -26,7 +26,7 @@ function dkCellAt(x,y){const g=gridInfo(),r=DESK.getBoundingClientRect(),kx=DESK
 /* the new icons' places: the first at the cell, the others the nearest free ones; kept (bd95place) for the other pages, and for the native
    shell, which places them itself from the same cell in its own grid (where its icons are) */
 const dkPlK=()=>'bd95place:'+(typeof uid=='function'&&USER?uid():'');
-function dkPlace(names,at){if(!at||!at.cell||!names.length)return;const g=gridInfo(),nc=at.nc||g.nc,nr=at.nr||g.nr,keys=new Set(names.map(n=>'file:'+n)),used=new Set();
+function dkPlace(names,at){if(!at||!at.cell||!names.length)return;const g=gridInfo(),nc=at.nc||g.nc,nr=at.nr||g.nr,keys=new Set(names.map(n=>'file:'+n)),used=new Set(typeof wgCells=='function'?wgCells():[]);
  IC.forEach(o=>{const k=o.dataset.n;if(!keys.has(k)&&cells[k])used.add(cells[k]+'')});const P={};
  for(const n of names){const f=freeCell(Math.min(at.cell[0],nc-1),Math.min(at.cell[1],nr-1),used,nc,nr);used.add(f+'');P['file:'+n]=f;cells['file:'+n]=f}
  const t=Date.now();DKPL_T=t;try{localStorage.setItem(dkPlK(),JSON.stringify({t,c:P,at:at.cell,n:names}))}catch(e){}try{layIcons()}catch(e){}}
