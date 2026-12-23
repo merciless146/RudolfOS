@@ -348,6 +348,12 @@ nogroup:x:65534:
 rudolf-smb:x:953:
 E
 echo 'root:*:19000:0:99999:7:::' > etc/shadow; echo 'rudolf:*:19000:0:99999:7:::' >> etc/shadow; chmod 600 etc/shadow
+# 1.6.4 (docs/plan-1.6.4.md Part 29): the confined reader of RAR and 7-Zip archives (libarchive's readers), and its user (unarc, 958)
+if [ -e /usr/include/archive.h ]; then
+	gcc -O2 $HARD -o /tmp/rudolf-unarc.$$ "$SYS/rudolf-unarc.c" -larchive || { echo "mkrootfs: the archive reader did not build"; exit 1; }
+	UAV=$(sh "$HERE/systools/addunarc.sh" "$OUT" /tmp/rudolf-unarc.$$) || { echo "mkrootfs: $UAV"; rm -f /tmp/rudolf-unarc.$$; exit 1; }; rm -f /tmp/rudolf-unarc.$$
+	echo "archive reader: $UAV"
+else echo "mkrootfs: no RAR or 7-Zip archives in this build (apt-get install libarchive-dev)"; fi
 # 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader, libdvdread and libdvdnav (step 4: the menus), and its user (discread, 953). It
 # uses FFmpeg's libraries, which the base has only with WebKit's GStreamer (addwebkit.sh, above): a build without WebKit (the
 # ARM64 check's) has no disc reader, and says so. The release's own build (ci_release.sh) always has it, or stops.

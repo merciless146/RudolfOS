@@ -260,7 +260,7 @@ async function dlOpen(path){const v=node(path),nm=path.at(-1),e=ext(nm),i=dlRefI
   const W=win(nm+' (read only)','🗒️',720,520);W.body.style.cssText='overflow:auto;background:var(--wbg,#fff)';const pre=document.createElement('pre');pre.style.cssText='margin:0;padding:10px;white-space:pre-wrap;font:12px monospace';pre.textContent='Opening…';W.body.appendChild(pre);
   try{pre.textContent=await(await fetch(url)).text()}catch(x){pre.textContent='The file could not be read.'}return W}
  /* 1.6.1: a ZIP: Archive Manager lists what is inside it, with Extract here (dlzip61.js; a Linux app that opens ZIPs is in Open with) */
- if(e=='ZIP'&&typeof dlZipWin=='function')return launchWith('archive',path);
+ if((e=='ZIP'||e=='RAR'||e=='7Z')&&typeof dlZipWin=='function')return launchWith('archive',path);
  /* 1.4.8: a Linux app that opens this type (Wine for Windows programs), else say how to get one */
  const lx=typeof OPENERS!='undefined'&&OPENERS.find(o=>String(o[0]).startsWith('lx:')&&(()=>{try{return o[3](e,null)}catch(x){return false}})());if(lx)return dlLxOpen(lx,path);
  if(/^(EXE|MSI)$/.test(e)){const deb=typeof DEB!='undefined'&&DEB.st&&DEB.st.installed;

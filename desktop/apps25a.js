@@ -215,7 +215,7 @@ function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,
   const d=node(parent);if(!isDir(d))return stat.textContent='The folder it was in is gone. Nothing was extracted.';const nm=uniq(d,cur.at(-1).replace(/\.(ZIP|TAR)$/i,''));d[nm]=stage;
   stat.textContent=`Extracted ${n} file(s) to ${nm}.`+(typeof dlzSaid=='function'?dlzSaid(ch):'');
   fsSave();EXPL.forEach(f=>f());notify('Extracted',`${n} file(s) to ${[...parent,nm].join('\\')}`,{action:()=>explorer([...parent,nm])})}
- q('.op').onclick=async()=>{const p=await pickVfsFile('Open an archive',n=>/\.(ZIP|TAR)$/i.test(n));p&&open(p)};q('.ex').onclick=()=>extract(null);q('.es').onclick=()=>{const s=[...list.querySelectorAll('input:checked')].map(c=>entries[+c.dataset.i]);if(!s.length)return stat.textContent='Tick the files to extract.';extract(s)};
+ q('.op').onclick=async()=>{const p=await pickVfsFile('Open an archive',n=>/\.(ZIP|TAR)$/i.test(n)||(typeof RD!='undefined'&&RD&&/\.(RAR|7Z)$/i.test(n)));if(p&&typeof dlzArc=='function'&&dlzArc(p)){W.close();return archiveApp(p)}p&&open(p)};q('.ex').onclick=()=>extract(null);q('.es').onclick=()=>{const s=[...list.querySelectorAll('input:checked')].map(c=>entries[+c.dataset.i]);if(!s.length)return stat.textContent='Tick the files to extract.';extract(s)};
  q('.ad').onclick=async()=>{if(!cur||!zip)return stat.textContent='Open or create a ZIP archive first.';const p=await pickVfsFile('Add a file');if(!p)return;const v=node(p);
   /* (track A2 item 4) a name the ZIP already holds (also differing only in case) is asked about: Replace, Keep both (C:'s free name),
      or Cancel; it was replaced without a word */

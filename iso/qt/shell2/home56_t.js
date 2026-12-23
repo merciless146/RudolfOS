@@ -125,6 +125,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const kw = KEYS.get('u-ann'); ok('17. the same key opens it each time (made from the account\'s file key)', /^[0-9a-f]{128}$/.test(kw) && !CALLS.some(c => /unlock/.test(c) && /403/.test(c)));
   n0 = CALLS.length; await q("(()=>{fsSave();return 1})()"); await q("SETTLE()");
   ok('18. reading back writes nothing', !CALLS.slice(n0).some(c => /^POST home\/(write|delete|mkdir|copy)/.test(c)), CALLS.slice(n0));
+  // 18b (1.6.4 Part 29): a small RAR in the home on the disk is opened where it is: listed by its path there, nothing moved or copied
+  { await q("(()=>{HOME.DOCUMENTS['TINY.RAR']='data:application/octet-stream;base64,'+btoa('Rar!\\x1a\\x07\\x01\\x00'+'r'.repeat(300));fsSave();return 1})()"); await wait(1500);
+    const n1 = CALLS.length; await q("void archiveApp([...homePath('DOCUMENTS'),'TINY.RAR'])"); await wait(1200); const c = CALLS.slice(n1);
+    ok('18b. a small RAR in the home: Archive Manager asks for its list by its place on the disk; no copy to Downloads, the file still in Documents', await q("hdOn()") && c.some(x => x.startsWith('GET dl/zip?path=' + encodeURIComponent('/persist/accounts/' + (DISK.has('u-ann') ? 'u-ann' : '')).slice(0, 30)) && /Documents%2FTINY\.RAR/.test(x)) && !c.some(x => /dl\/put/.test(x)) && await q("typeof HOME.DOCUMENTS['TINY.RAR']=='string'&&HOME.DOCUMENTS['TINY.RAR'].startsWith('data:')"), c);
+    await q("wins.slice().forEach(w=>{try{w.close()}catch(e){}});delete HOME.DOCUMENTS['TINY.RAR'];fsSave();1"); await wait(800) }
   await q("(()=>{userLogout();USER=null;return 1})()"); await wait(500);
   SUP = false; await q("IN('old','o1')"); await wait(2500);
   ok('19. the account from before 1.5.6 still has its files in C:', await q("HOME&&HOME.DOCUMENTS['OLD.TXT']=='kept in C:'&&!hdOn()"));

@@ -33,8 +33,8 @@ function unpackI(dest, same) { const names = [...new Set(J.zip.map(x => x[0].spl
   return {files, tops: names.map(n => map[n])} }
 const api = (a, q, post, body) => { const p = new URLSearchParams(q || ''); CALLS.push((post ? 'POST ' : '') + a + '?' + (q || ''));
   // 1.6.3 Part 10, item 1: a ZIP in the page written into the account's Downloads folder (rudolfd's dl/put: a new file, a ZIP only)
-  if (a == 'dl/put') { if (!post) return {ok: false, error: 'use POST', _code: 400}; const n = p.get('name') || ''; if (!/\.zip$/i.test(n) || n.includes('/')) return {ok: false, error: 'only a .zip file', _code: 400};
-    if (!body || body.length < 22 || body.toString('latin1', 0, 2) != 'PK') return {ok: false, error: 'this is not a ZIP archive', _code: 422};
+  if (a == 'dl/put') { if (!post) return {ok: false, error: 'use POST', _code: 400}; const n = p.get('name') || ''; if (!/\.(zip|rar|7z)$/i.test(n) || n.includes('/')) return {ok: false, error: 'only a .zip, .rar or .7z file', _code: 400};
+    if (!body || body.length < 20 || body.toString('latin1', 0, 2) != (/\.zip$/i.test(n) ? 'PK' : /\.rar$/i.test(n) ? 'Ra' : '7z')) return {ok: false, error: 'this is not that kind of archive', _code: 422};
     const to = uniq(dirOf('home', p.get('acct')), n); DISK.set(to, body.toString('latin1')); return {ok: true, path: to, name: to.split('/').pop(), size: body.length} }
   if (a == 'dl/incoming' || a == 'dl/quarantine') return {ok: true, items: []};
   if (a == 'dl/home') { const r = {ok: true, items: ls(dirOf('home', p.get('acct')))}; if (J.pending && J.pending == p.get('acct')) r.unzip = true; return r }
@@ -210,6 +210,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('29. ...and listed on the disk like any other (dl/zip by its name), in Archive Manager\'s disk window', CALLS.includes(`dl/zip?name=big.zip&acct=${acct}`) && await q("wins.some(w=>/Archive Manager - BIG.ZIP/.test(w.title||w.el.textContent))"), CALLS);
   CALLS.length = 0; await q("archiveApp(['C:','USERS',uname(),'DOCUMENTS','SMALL.ZIP'])"); await wait(800);
   ok('30. a small one stays the page\'s, read as before (no dl/put)', !CALLS.some(c => c.includes('dl/put')) && await q("String(node(['C:','USERS',uname(),'DOCUMENTS','SMALL.ZIP'])).startsWith('data:')"), CALLS);
+  // 30b-30d (1.6.4 Part 29): a RAR and a 7-Zip archive, however small: never read by the page, always the disk's (rudolf-unarc there)
+  CALLS.length = 0; await q("wins.slice().forEach(w=>{try{w.close()}catch(e){}});1");
+  await q(`(()=>{const d=node(['C:','USERS',uname(),'DOCUMENTS']);d['TINY.RAR']='data:application/octet-stream;base64,'+btoa('Rar!\\x1a\\x07\\x01\\x00'+'r'.repeat(200));d['TINY.7Z']='data:application/octet-stream;base64,'+btoa('7z\\xbc\\xaf\\x27\\x1c'+'s'.repeat(200));fsSave();return 1})()`);
+  ok('30b. File Explorer opens a .RAR and a .7Z with Archive Manager', await q("['TINY.RAR','TINY.7Z'].every(n=>{const o=openersFor(['C:','USERS',uname(),'DOCUMENTS',n]);return o.some(x=>x&&x[0]=='archive')})"));
+  await q("archiveApp(['C:','USERS',uname(),'DOCUMENTS','TINY.RAR'])"); await wait(1200);
+  const rarN = 0;
+  ok('30c. a small RAR opened in Archive Manager: written to the disk (dl/put), then listed there (dl/zip), in the disk window with Extract here', CALLS.includes(`POST dl/put?acct=${acct}&name=tiny.rar`) && DISK.has(AD + 'tiny.rar') && CALLS.includes(`dl/zip?name=tiny.rar&acct=${acct}`) && await q("wins.some(w=>/Archive Manager - TINY.RAR/.test(w.title||w.el.textContent)&&!!w.el.querySelector('.dlzx'))"), {rarN, CALLS});
+  CALLS.length = 0; await q("archiveApp(['C:','USERS',uname(),'DOCUMENTS','TINY.7Z'])"); await wait(1200);
+  ok('30d. ...a small 7-Zip the same', CALLS.includes(`POST dl/put?acct=${acct}&name=tiny.7z`) && CALLS.includes(`dl/zip?name=tiny.7z&acct=${acct}`), CALLS);
+  await q("wins.slice().forEach(w=>{try{w.close()}catch(e){}});1"); CALLS.length = 0;
   // 31-38 (1.6.4 Part 5, item 1): Extract to… a folder you choose -- in your files or on a drive -- and the question when a name
   // is already there: Replace, Keep both, Cancel (which extracts nothing)
   const DV = '/media/USB', DZ = DV + '/New Game';
