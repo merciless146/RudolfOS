@@ -2550,6 +2550,8 @@ is fixed.
 **C:\ is folded into the account's home** ("Folded into your home"); an administrator may see another account's folders **read
 only, after an administrator prompt** (never a locked encrypted folder; standard accounts and Guest never); cloud storage is
 **WebDAV and Nextcloud first, then rclone's clouds from the Library** only when an account adds one; and **all of it in 1.6.4**.
+**The owner, 2026-12-23:** rclone's clouds (Google Drive, OneDrive, Dropbox; the rest of item 8) moved to 1.6.5
+(`docs/plan-1.6.5.md` Part 14). Everything else of this part is built and in `main`.
 1.6.3's Part 28 (the owner, 2026-12-03: "The file explorer is intended to be the default method that Rudolf's desktop environment
 uses to see whatever is stored on the computer that it can reach - disk, USB, cloud, bluetooth devices, everything. It should work the
 same way that a file manager on any other desktop works and the view permissions for user/admin should be appropriately set as well")
@@ -2805,8 +2807,8 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    a deeper or a zero-byte name never shown); a file is sent whole when closed (PUT), read in 4 MB pieces (Range). No Trash
    (`fs/trash`: final), no permissions (`fs/perm`), `fs/watch` `"remote"`. Closed at a sign-out before the folder is locked and at any
    other sign-in; a sign-in refused while open closes it with why "password". Weight: rudolf-davfs 72 KB (libfuse3 is phones'). Test
-   `cloud164_t.sh` 36/36 (fixtures/davserver.py: WebDAV and Nextcloud's sign-in over HTTPS on the runner). **Still to do in item 8:**
-   Google Drive, OneDrive and Dropbox through rclone from the Library (track X's next PR). **Left for the page:** File Explorer's
+   `cloud164_t.sh` 36/36 (fixtures/davserver.py: WebDAV and Nextcloud's sign-in over HTTPS on the runner). **Moved to 1.6.5
+   (its Part 14; the owner, 2026-12-23):** Google Drive, OneDrive and Dropbox through rclone from the Library. **Left for the page:** File Explorer's
    Cloud (add a WebDAV folder, sign in to a Nextcloud in Oracle, open, close, remove, why).
    **The page built for WebDAV and Nextcloud (2026-12-19, track W, branch `fx164-page8-cloud`, `desktop/cloud64.js`):** File
    Explorer's sidebar has Cloud (GET cloud; files25.js's drawSide calls clSide; not in a chooser yet: item 9): each of the account's
@@ -2828,7 +2830,7 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    Guest's and nobody's view, rudolfd's event through events/wait, the web edition, pictures light and dark), the same steps on
    Lite (`cloud164_ci.py` 22/22) and Native (22/22, the window at an open cloud drawn as Chromium draws it: 0.51 %), against a
    stand-in (`fixtures/cloud_rd.py`) whose words are checked against rudolfd-cloud.inc. Not run with a real Nextcloud or NAS.
-   **Left for the page:** rclone's clouds, once track X's request is merged.
+   Rclone's clouds, the request and the page, are 1.6.5's Part 14 (the owner, 2026-12-23).
 9. **One sidebar (Freebuff; Claude reviews):** Home, Favourites, This computer, Drives, Phones, Network, Cloud, Trash, as other
    file managers have it; search across what is reachable; every chooser (1.6.3 Part 22) offering the same places. On all
    three engines (Chromium the baseline).
@@ -2846,8 +2848,8 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    through events/wait, Guest's view as rudolfd answers Guest, a standard account, the web edition, pictures), the same steps on
    Lite (`side164_ci.py` 18/18) and Native (18/18, the window with every section filled drawn as Chromium draws it: 0.81 %),
    against a stand-in for all of the sidebar's requests at once (`fixtures/side_rd.py`, its words checked against rudolfd.c,
-   rudolfd-shares.inc and rudolfd-discs.inc; the phones' and clouds' from phone_rd.py and cloud_rd.py). **Left:** rclone's
-   clouds (item 8) join Cloud when their request and page are built.
+   rudolfd-shares.inc and rudolfd-discs.inc; the phones' and clouds' from phone_rd.py and cloud_rd.py). Rclone's
+   clouds join Cloud in 1.6.5 (its Part 14).
 - **Dual boot and other drives (the owner, 2026-12-13, after asking how Part 20 meets Part 5):**
   - **An internal partition (Windows' on a dual-boot computer, another internal disk) opens after the administrator prompt**
     (as udisks has it on other desktops: Windows' user folders, other people's too, are on it); USB sticks, cards and network
@@ -2976,12 +2978,12 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
   a full drive, old paths still opening, Linux apps seeing the same files); a watch seeing a Linux app's save; the Trash on a
   USB stick image and in the home (restore, empty); a stand-in MTP device; obexd with a stand-in peer; a WebDAV server on the
   runner; all three engines.
-- **Weight:** libmtp, libgphoto2 and obexd small (measured in the PR); rclone not in the image (the Library's, about 60 MB, only
-  when asked for).
+- **Weight:** libmtp, libgphoto2 and obexd small (measured in the PR); rclone, in 1.6.5, not in the image (the
+  Library's, about 60 MB, only when asked for).
 - **Owner's checklist (Stage B):** on a dual-boot computer (the Asus desktop or the Dell with Windows): the Windows partition
   opened with the prompt, a file saved and deleted (in its Trash, restored), then after Windows' Fast Startup; the move of C:\ on the Vivobook (an account with years of files, measured), This computer
-  as an administrator and a standard account, the owner's phone and camera, a Bluetooth phone, a Nextcloud or WebDAV account,
-  then a Google Drive or OneDrive account.
+  as an administrator and a standard account, the owner's phone and camera, a Bluetooth phone, a Nextcloud or WebDAV account
+  (Google Drive and OneDrive: 1.6.5's Part 14).
 - **Who:** Claude for items 1 to 5 and the requests of 6 to 8 (accounts and their files, rudolfd's requests and confinement,
   administrator prompts); Freebuff for the pages (items 3 to 9's windows and rows), once each request is merged, with Claude's
   review.
@@ -4158,7 +4160,7 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 12. **Part 19, item 5** -- sound after cold starts on the HP desktop, the Dell, the ThinkPad and the Vivobook, the start-up time as
     before, and the system report from any start without sound.
 13. **Part 20** -- C:\'s move on the Vivobook, This computer as an administrator and a standard account, the owner's phone and
-    camera, a Bluetooth phone, a WebDAV or Nextcloud account, then Google Drive or OneDrive.
+    camera, a Bluetooth phone, a WebDAV or Nextcloud account (Google Drive and OneDrive: 1.6.5's Part 14).
 14. **Part 22** -- Personalize on all three engines: each moved setting where it should be, an account's choices unchanged after
     the update, Settings' links and search.
 15. **Parts 23 and 24** -- the owner's decisions first (serving a folder over SMB: whether, which server, the questions in Part 23;
