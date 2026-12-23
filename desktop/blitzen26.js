@@ -141,7 +141,7 @@ function blzChatUI(W){
   try{res=await blzStream(req,{grammar:o.blocks?BLZ_BLOCK_GRAMMAR:null,temperature:pack&&pack!='help'?0.5:0.7},t=>drawAnswer(el,hold(t,true),{raw:o.blocks,streaming:true}),W.abort.signal)}
   catch(e){setBusy(false);if(e.name=='AbortError'){stEl.textContent='Stopped.';const t=el.querySelector('.blzbody').textContent;if(t&&t!='…')chat.msgs.push({role:'assistant',content:el.dataset.text||t});else el.remove();return null}
    el.querySelector('.blzbody').innerHTML=ttUi`<div class='msg blzerr'>${e.message}</div>`;stEl.textContent='';return null}
-  setBusy(false);const text=o.blocks?'```lua\n'+res.text.trim()+'\n```':hold(res.text,false);
+  setBusy(false);let text=o.blocks?'```lua\n'+res.text.trim()+'\n```':hold(res.text,false);if(o.inject&&!o.blocks&&typeof blzInjectNote=='function')text=blzInjectNote(text,o.inject);
   chat.msgs.push({role:'assistant',content:text});drawAnswer(el,text);if(typeof blzHiddenNote=='function')blzHiddenNote(el,res);if(typeof blzLinkify=='function')blzLinkify(el,o.know);if(o.know&&typeof blzKnowDraw=='function')blzKnowDraw(el,o.know);if(typeof blzDevDraw=='function')blzDevDraw(el);blzSaveChat(chat);
   stEl.textContent=res.tokens?`${res.tokens} tokens in ${(res.ms/1000).toFixed(1)} s · ${res.tps?res.tps.toFixed(1):'–'} tokens per second · first word after ${(res.first/1000).toFixed(1)} s`:'';
   BLZ.lastSpeed=res.tps;svj('bd95blzspeed',{tps:res.tps,at:Date.now()});return el}
@@ -162,7 +162,10 @@ function blzChatUI(W){
   /* 1.6.1 (plan Part 26): a key, token or password pasted into the question, or in what another app adds, is hidden
      from the chat, its history and Blitzen (rudolfd's detector); what another app adds is marked as data, not instructions */
   let gh=[];if(typeof blzGuard=='function'){ta.value='';setBusy(true);try{const g=await blzGuard(text);text=g.text;gh=g.hidden;if(o.context){const c=await blzGuard(o.context);o={...o,context:c.text};gh=[...new Set([...gh,...c.hidden])]}}finally{setBusy(false)}}
-  const ctx=o.context?(typeof blzUntrusted=='function'?blzUntrusted(o.contextName||'what was added',o.context):o.context):'';
+  /* 1.6.4 (track B2, blzinject164.js): lines in it that give instructions to an assistant are taken out of what the model reads,
+     and the answer says so (the person still sees what they gave, whole) */
+  const inj=o.context&&typeof blzInjectScan=='function'?blzInjectScan(o.context):null,ctxT=inj?inj.text:o.context;
+  const ctx=o.context?(typeof blzUntrusted=='function'?blzUntrusted(o.contextName||'what was added',ctxT):ctxT):'';
   if(!chat.msgs.length)log.replaceChildren();chat.msgs.push({role:'user',content:text+(ctx?'\n\n'+ctx:'')});
   const u=bubble('user');u.querySelector('.blzbody').innerHTML=ttUi`${ttDoc(blzMd(text))}${o.context?ttUi`<details class='blzctx'><summary>with ${o.contextName||'context'}</summary><pre></pre></details>`:''}`;if(o.context)u.querySelector('.blzctx pre').textContent=o.context;
   if(gh.length&&typeof blzHiddenNote=='function')blzHiddenNote(u,{inputHidden:gh});
@@ -170,7 +173,7 @@ function blzChatUI(W){
   if(safe){const el=bubble('assistant');chat.msgs.push({role:'assistant',content:safe.text});drawAnswer(el,safe.text);if(typeof blzSafeDraw=='function')blzSafeDraw(el,safe);blzSaveChat(chat);stEl.textContent='';return}
   /* 1.6.0 (plan Part 18): what fits the question looked up first (the source, the logs, the notes; the web when asked) */
   let know=null;if(!o.blocks&&typeof blzKnowFor=='function'){setBusy(true);try{know=await blzKnowFor(W,text,stEl)}catch(e){console.warn(e)}setBusy(false);if(W.blzk)W.blzk.done()}
-  const el=await answer(null,{blocks:o.blocks,pack:o.blocks?'blocklua':o.pack,know});
+  const el=await answer(null,{blocks:o.blocks,pack:o.blocks?'blocklua':o.pack,know,inject:inj&&inj.found.length?[{name:o.contextName||'What you gave Blitzen',found:inj.found}]:null});
   if(el&&o.blocks&&o.onBlocks){const t=chat.msgs.at(-1).content.replace(/^```lua\n|\n```$/g,'');o.onBlocks(t)}
   if(el&&!o.blocks&&!o.norun)await check(el,0)
   if(el&&o.onAnswer)try{o.onAnswer(el,chat.msgs.at(-1).content)}catch(e){console.warn(e)}}   /* 1.5.7: diagnostics run no code, and add their buttons */
