@@ -151,8 +151,12 @@ ev http://127.0.0.1:8080/ 'launch("notepad"),1' >/dev/null
 w8 'grep -q "^app notepad " $D/state' 120
 ok "4b. another app opened from Oracle (rudolf-launch's binding, its private pipe): a window of its own, as from a WebKit window" "$([ "$o" = '"function"' ] && grep -q '^app notepad ' $D/state && [ "$(ev http://127.0.0.1:8080/ 'wins.filter(W=>W.app=="notepad").length')" = 0 ] && echo 1)" "$o $(grep '^app ' $D/state)"
 ok "...and no website tab has the binding" "$([ "$(ev http://127.0.0.1:8333/ 'typeof rudolfNativeOracle')" = '"undefined"' ] && echo 1)" "$(ev http://127.0.0.1:8333/ 'typeof rudolfNativeOracle')"
-# (Notepad closed again: its ✕, 9 px from the frame's right edge)
-NL=$(grep "^client .* app=notepad" $D/state | head -1); if [ -n "$NL" ]; then set -- $NL; xdotool mousemove $(($4 + $6 + 2 - 21)) $(($5 + 18)) click 1; w8 '! grep -q "^client .* app=notepad" $D/state' 40; fi
+# (a window closed again: its ✕, 9 px from the frame's right edge. A new window is drawn at a first size and then takes its own, so
+#  its place is read again for each click: one read too early missed Calculator's ✕, and it stayed over Oracle for 4c, 4p and 5)
+aclose() { _a=$1; for _k in 1 2 3 4 5; do _l=$(grep "^client .* app=$_a" $D/state | head -1); [ -n "$_l" ] || return 0; timeout 0.4 tail -f /dev/null
+	[ "$(grep "^client .* app=$_a" $D/state | head -1 | cut -d' ' -f4-7)" = "$(echo "$_l" | cut -d' ' -f4-7)" ] || continue
+	set -- $_l; xdotool mousemove $(($4 + $6 + 2 - 21)) $(($5 + 18)) click 1; w8 "! grep -q '^client .* app=$_a' $D/state" 8; done; }
+w8 'grep -q "^client .* app=notepad" $D/state' 60; aclose notepad
 # ---- (step 5) Oracle's notifications: the native shell's pop-ups and centre; a click does the notification's own action in its page
 ev http://127.0.0.1:8080/ 'notify("Oracle test","A notification from Oracle",{action:()=>launch("calc")}),1' >/dev/null
 w8 'grep -q "^toast .*|Oracle test" $D/state' 60
@@ -161,7 +165,7 @@ ok "4d. a notification from Oracle's page: the native shell's pop-up in the scre
 set -- $TL; xdotool mousemove $(($3 + $5 / 2)) $(($4 + 20)) click 1
 w8 'grep -q "^app calc " $D/state' 60
 ok "...its click does the notification's own action, run in Oracle's page (here: Calculator, a window of its own)" "$(grep -q '^app calc ' $D/state && ! grep -q '^toast .*|Oracle test' $D/state && echo 1)" "$(grep -E '^(app|toast)' $D/state)"
-CL2=$(grep "^client .* app=calc" $D/state | head -1); if [ -n "$CL2" ]; then set -- $CL2; xdotool mousemove $(($4 + $6 + 2 - 21)) $(($5 + 18)) click 1; w8 '! grep -q "^client .* app=calc" $D/state' 40; fi
+w8 'grep -q "^client .* app=calc" $D/state' 60; aclose calc
 # ---- (step 5) a website's full screen (a game, a video) is the window's: the native desktop's full screen, the taskbar under it
 ev http://127.0.0.1:8333/ 'document.documentElement.requestFullscreen().then(()=>1,e=>String(e))' >/dev/null
 w8 'grep -q "^client .* full=1 .* app=browser" $D/state' 60
@@ -192,14 +196,15 @@ tabxy() { a=$1; b=$2; set -- $(corg); o=$(ev $PG '(()=>{let b=null;for(const[,t]
 adxy() { set -- $(corg); o=$(ev $PG '(()=>{const W=wins.filter(W=>W.app=="browser"&&W.el.isConnected).sort((a,b)=>(+a.el.style.zIndex||0)-(+b.el.style.zIndex||0)).pop();const r=W.el.querySelector("input.ad").getBoundingClientRect();return Math.round(r.left+20)+" "+Math.round(r.top+r.height/2)})()' one | tr -d '"'); set -- $1 $2 $o; echo $(($1 + $3)) $(($2 + $4)); }
 ntabs() { ev $PG 'document.querySelectorAll(".otab").length' one; }
 nora() { grep -c "^client .* app=browser" $D/state; }
-xclose() { set -- $(grep "^client .* app=$1" $D/state | head -1); [ -n "$1" ] || return 0; xdotool mousemove $(($4 + $6 + 2 - 21)) $(($5 + 18)) click 1; w8 "! grep -q '^client .* app=$1' $D/state" 40; }
+xclose() { aclose "$1"; }
 # ---- (1.6.4 Part 6, item 3) each tab's memory in its tooltip, on Native: the mouse rests on a real tab of Oracle's own Chromium,
 #      the page asks rudolfd (whose processes reply is its own code here: fixtures/procs164.c), rudolf-launch traces Oracle's tabs
 #      while it is asked, and the tooltip's line is that measurement. The owner saw it right on Chromium and was not sure of Native.
 tip() { ev $PG '(()=>{const e=document.getElementById("otip63");return !e||e.hidden?"":[...e.children].map(x=>x.hidden?"":x.textContent).join(" | ")})()' one; }
 tipmem() { ev $PG '(()=>{const e=document.getElementById("otip63");return !!(e&&!e.hidden&&/Memory: [0-9]/.test(e.textContent))})()' one; }
 # (the mouse on a tab of Oracle's bar: the tab's own place on the screen, the page's origin inside Chromium's window)
-otabxy() { set -- $(corg); o=$(ev $PG "(()=>{const W=wins.filter(W=>W.app=='browser'&&W.el.isConnected).sort((a,b)=>(+a.el.style.zIndex||0)-(+b.el.style.zIndex||0)).pop();if(!W)return '';const r=[...W.el.querySelectorAll('.otab')].find(t=>t.textContent.startsWith('${1:-Test site}')).getBoundingClientRect();return Math.round(r.left+20)+' '+Math.round(r.top+r.height/2)})()" one | tr -d '"'); echo $(($1 + ${o%% *})) $(($2 + ${o##* })); }
+# (its name kept first: "set --" put the window's x in $1, so it looked for a tab called "44" and the mouse rested in the corner)
+otabxy() { _t=${1:-Test site}; set -- $(corg); o=$(ev $PG "(()=>{const W=wins.filter(W=>W.app=='browser'&&W.el.isConnected).sort((a,b)=>(+a.el.style.zIndex||0)-(+b.el.style.zIndex||0)).pop();if(!W)return '';const r=[...W.el.querySelectorAll('.otab')].find(t=>t.textContent.startsWith('$_t')).getBoundingClientRect();return Math.round(r.left+20)+' '+Math.round(r.top+r.height/2)})()" one | tr -d '"'); echo $(($1 + ${o%% *})) $(($2 + ${o##* })); }
 # (the tab's process's Pss, as that tab's trace wrote it: the number the tooltip rounds to its megabytes)
 tabpss() { node -e 'const fs=require("fs");let j;try{j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"))}catch(e){process.exit(1)}
   const fnv=u=>{u=u.split("#")[0];let h=0x811c9dc5;for(let i=0;i<u.length;i++){h^=u.charCodeAt(i)&0xff;h=Math.imul(h,0x01000193)>>>0}return h};
@@ -357,6 +362,8 @@ ok "5. the pin while Oracle is open: Oracle to the front (no second window); its
 ok "...its Open a new window: a second Oracle window, of the same Chromium" "$([ "$(grep -c '^client .* app=browser' $D/state)" = 2 ] && [ "$(chromes)" = 1 ] && [ "$(targets | grep -c '^app isolated-app://')" = 2 ] && echo 1)" "$(grep '^client' $D/state) | chromes $(chromes) | $(targets) | menu: $P $(grep '^cmitem' $D/state | head -8)"
 # (a download that waits halfway, and words copied in Oracle, before its windows close)
 if [ -n "$POL" ]; then ev http://127.0.0.1:8333/up.html 'location.href="/slow59.txt",1' >/dev/null; w8 'ls /run/rudolf/dl/.incoming | grep -q crdownload' 40; fi
+# (its window to the front first, by its title: the new Oracle window is over it, and Chromium lets a page copy only in front)
+set -- $(grep "^client .* app=browser .*Upload" $D/state | head -1); [ -n "$1" ] && { xdotool mousemove $(($4 + $6 / 2)) $(($5 + 8)) click 1; w8 'grep -q "^client .* focus=1 app=browser .*Upload" $D/state' 40; }
 ev http://127.0.0.1:8333/up.html '(()=>{t.value="last words";t.select();return document.execCommand("copy")})()' >/dev/null; w8 '[ "$(clip)" = "last words" ]' 20
 # ---- the windows closed: Chromium goes with the last (one by the page's own ✕, the other by the frame's)
 ev http://127.0.0.1:8080/ 'window.__oneAppClose(),1' one >/dev/null
