@@ -386,7 +386,7 @@ function wire(pn,el,r){const k=pkey(r.p);
    if(mode=='cut'){if(isProt(it)||!fsCanWrite(it)){say('System items cannot be moved.',true);continue}if(pkey(it.slice(0,-1))==pkey(dest))continue;const nm=uniq(dd,it.at(-1));dd[nm]=src;delete par[it.at(-1)];op.items.push({from:it,to:[...dest,nm]});favMoved(it,[...dest,nm]);ok++}
    else{const nm=uniq(dd,it.at(-1));let v;try{v=xHasRef(src)?await xCopyVal(src,nm):clone(src)}catch(e){bad.push(it.at(-1)+': '+e.message);continue}dd[nm]=v;op.items.push({to:[...dest,nm]});ok++}}
   const msg=`${ok} item(s) ${mode=='cut'?'moved':'copied'}.`+(bad.length?` Not copied: ${bad.join('; ')}`:'');
-  if(ok){undo.push(op);fsSave();if(!bad.length)sfx('notify')}if(ok||bad.length)say(msg,!!bad.length);j.finish(!bad.length,msg,bad);if(mode=='cut'){FC.op=null;FC.items=[];FC.r=null;fcPut()}P().sel=new Set();EXPL.forEach(f=>f())}
+  if(ok){if(op.t=='copy')op.items.forEach(m=>m.mark=undoMark(m.to));undo.push(op);fsSave();if(!bad.length)sfx('notify')}if(ok||bad.length)say(msg,!!bad.length);j.finish(!bad.length,msg,bad);if(mode=='cut'){FC.op=null;FC.items=[];FC.r=null;fcPut()}P().sel=new Set();EXPL.forEach(f=>f())}
  const xHasRef=v=>isDlRef(v)||isDir(v)&&Object.values(v).some(xHasRef);
  async function xCopyVal(v,nm){if(isDlRef(v)){try{return await xfRefCopy(v,nm)}catch(e){throw new Error(nm+' is kept on the disk and could not be copied ('+e.message+')')}}
   if(isDir(v)){const o={};for(const k in v)o[k]=await xCopyVal(v[k],k);return o}return clone(v)}
@@ -401,13 +401,32 @@ function wire(pn,el,r){const k=pkey(r.p);
   dlg(`Move ${s.length==1?'“'+esc2(s[0].at(-1))+'”':s.length+' items'} to the Trash?<br><small>You can restore it from the Trash, or press Undo.</small>`,[['Cancel'],['Move to Trash',()=>{const before=TR.length;const r=trashPut(s);if(r<0){say('The Trash is full. Empty it first.',true);return}undo.push({t:'trash',ents:TR.slice(before)});P().sel=new Set();sfx('notify');EXPL.forEach(f=>f())},1]])}
  function doUndo(){const op=undo.pop();if(!op)return say('Nothing to undo.',true);
   if(op.t=='move')op.items.slice().reverse().forEach(m=>{const v=node(m.to);if(v==null)return;const fromD=node(m.from.slice(0,-1));if(!isDir(fromD))return;const back=uniq(fromD,m.from.at(-1));fromD[back]=v;favMoved(m.to,[...m.from.slice(0,-1),back]);delete dirOf(m.to)[m.to.at(-1)]});
-  else if(op.t=='copy'||op.t=='create')op.items.forEach(m=>{const d=dirOf(m.to);if(d)delete d[m.to.at(-1)]});
+  else if(op.t=='copy'||op.t=='create')return undoToTrash(op);
   else if(op.t=='brename')brUndo(op.items);else if(op.t=='rename'){const d=node(op.dir);if(d&&op.nv in d){const v=d[op.nv];delete d[op.nv];d[op.old]=v;favMoved([...op.dir,op.nv],[...op.dir,op.old])}}
   else if(op.t=='trash')op.ents.forEach(e=>{const i=TR.indexOf(e);if(i>=0)trRestore(i)});
   else if(op.t=='rtrash'){trdUndo(op.ents).then(bad=>say(bad.length?'Not put back: '+bad.join('; '):'Undone.',!!bad.length));return}   /* (1.6.4 Part 20, item 5: a drive's items back from its Trash, trash64.js) */
   fsSave();EXPL.forEach(f=>f());say('Undone.')}
+ /* (1.6.4, track A2 item 5) Undo of what Copy, New folder or file, Compress or Extract here made: it was deleted outright, whatever had
+    happened to it since (a folder extracted, then filled by another window or a Linux app, gone with a Ctrl+Z). Now it goes to the Trash,
+    said so, and is asked first when it changed since it was made. What it was is kept as its values (C:'s strings, shared, not copied);
+    a folder of more than UNDO_MARK_MAX items is not kept, and always asked. A file kept on the disk is its size (the home's save points
+    a copy's reference at the copy itself afterwards: the same file). */
+ const UNDO_DIR={},UNDO_MARK_MAX=100000,undoVal=v=>isDlRef(v)?'\0ref '+((dlRefInfo(v)||{}).s||0):v;
+ function undoMark(p){const v=node(p);if(v==null)return null;const m=new Map();
+  const walk=(o,pre)=>{if(m.size>UNDO_MARK_MAX)return;if(isDir(o)){m.set(pre,UNDO_DIR);for(const[k,x]of Object.entries(o))walk(x,pre+'/'+k)}else m.set(pre,undoVal(o))};
+  walk(v,'');return m.size>UNDO_MARK_MAX?null:m}
+ function undoSame(p,mark){if(!mark)return false;const now=undoMark(p);if(!now||now.size!=mark.size)return false;for(const[k,x]of mark)if(!now.has(k)||now.get(k)!==x)return false;return true}
+ const undoNew=paths=>({t:'create',items:paths.map(to=>({to,mark:undoMark(to)}))});
+ function undoToTrash(op){const here=op.items.filter(m=>node(m.to)!=null);
+  if(!here.length){EXPL.forEach(f=>f());return say('Nothing to undo: '+(op.items.length==1?'“'+op.items[0].to.at(-1)+'” is':'what it made is')+' no longer there.',true)}
+  const changed=here.filter(m=>!undoSame(m.to,m.mark)),what=here.length==1?'“'+here[0].to.at(-1)+'”':here.length+' items';
+  const go=()=>{const r=trashPut(here.map(m=>m.to));if(r<0){undo.push(op);return say('The Trash is full, so nothing was undone. Empty it first.',true)}
+   P().sel=new Set();EXPL.forEach(f=>f());say('Moved to the Trash: '+what+'. You can restore '+(here.length==1?'it':'them')+' from the Trash.')};
+  if(!changed.length)return go();
+  dlg(`${changed.length==1?'“'+esc2(changed[0].to.at(-1))+'” has':changed.length+' items have'} changed since ${changed.length==1?'it':'they'} ${changed.length==1?'was':'were'} ${op.t=='copy'?'copied':'made'}.<br>Move ${esc2(what)} to the Trash anyway?<br><small>Nothing is deleted: you can restore it from the Trash.</small>`,
+   [['Cancel',()=>{undo.push(op);say('Nothing was undone.')}],['Move to Trash',go,1]])}
  function dlg(html,btns){const o=document.createElement('div');o.className='dlg';o.innerHTML=ttUi`<div>${ttDoc(html)}<div style="text-align:right;margin-top:12px"></div></div>`;const r=o.lastChild.lastChild;btns.forEach(([t,f,pri])=>{const b=document.createElement('button');b.textContent=t;b.style.marginLeft='6px';if(pri){b.style.background='var(--ac)';b.style.color='#fff'}b.onclick=()=>{o.remove();f&&f()};r.appendChild(b)});W.body.appendChild(o);r.lastChild.focus();return o}
- async function create(dirFlag){const pn=P();if(pn.special||pn.remote){if(pn.remote&&dirFlag)return remoteMkdir(pn);return}if(!await needWrite(pn.path))return;const d=node(pn.path),n=uniq(d,dirFlag?'NEW FOLDER':'NEW FILE.TXT');d[n]=dirFlag?{}:'';fsSave();undo.push({t:'create',items:[{to:[...pn.path,n]}]});pn.sel=new Set([pkey([...pn.path,n])]);EXPL.forEach(f=>f());startRename([...pn.path,n])}
+ async function create(dirFlag){const pn=P();if(pn.special||pn.remote){if(pn.remote&&dirFlag)return remoteMkdir(pn);return}if(!await needWrite(pn.path))return;const d=node(pn.path),n=uniq(d,dirFlag?'NEW FOLDER':'NEW FILE.TXT');d[n]=dirFlag?{}:'';fsSave();undo.push(undoNew([[...pn.path,n]]));pn.sel=new Set([pkey([...pn.path,n])]);EXPL.forEach(f=>f());startRename([...pn.path,n])}
  function startRename(p){const row=panesEl.querySelector(`[data-k="${CSS.escape(pkey(p))}"]`);if(!row)return;const n=p.at(-1),pn=P();const cell=row.tagName=='TR'?row.firstChild:row;const inp=document.createElement('input');inp.value=n;inp.style.cssText='width:calc(100% - 8px);box-sizing:border-box';cell.textContent='';cell.appendChild(inp);
   inp.focus();inp.setSelectionRange(0,n.lastIndexOf('.')>0?n.lastIndexOf('.'):n.length);let done=0;
   const fin=async ok=>{if(done)return;done=1;let err='';if(ok){const nv=inp.value.trim().toUpperCase(),d=dirOf(p);if(nv!=n){if(isProt(p)||!fsCanWrite(p))err='System items cannot be renamed.';else if(!validName(nv))err='Names cannot be empty or contain \\ / : * ? " < > |';else if(nv in d)err='An item with that name already exists.';else if(window.__sys&&!isDir(d[n])&&secNameBlocked(nv))err=secNameBlocked(nv);else{const ent=Object.entries(d);Object.keys(d).forEach(k=>delete d[k]);ent.forEach(([k,v])=>d[k==n?nv:k]=v);fsSave();undo.push({t:'rename',dir:p.slice(0,-1),old:n,nv});favMoved(p,[...p.slice(0,-1),nv]);pn.sel=new Set([pkey([...p.slice(0,-1),nv])]);EXPL.forEach(f=>f());return}}}draw();if(err)say(err,true)};
@@ -416,7 +435,7 @@ function wire(pn,el,r){const k=pkey(r.p);
  const doRename=async()=>{const s=selPaths();if(!s.length)return say('Select something to rename.',true);if(s.length==1)return startRename(s[0]);
   if(s.some(p=>isProt(p)||!fsCanWrite(p)))return say('System items cannot be renamed.',true);
   brWindow(s,d=>{if(!d.length)return;undo.push({t:'brename',items:d});P().sel=new Set();EXPL.forEach(f=>f());sfx('notify');say(d.length+' item(s) renamed. Undo (Ctrl+Z) puts the names back.')})};
- async function doZip(){const s=selPaths();if(!s.length)return say('Select files or folders to compress.',true);const pn=P();if(!await needWrite(pn.path))return;say('Compressing…');try{const b=await vfsToZip(s);const d=node(pn.path);const nm=uniq(d,(s.length==1?s[0].at(-1).replace(/\.[^.]*$/,''):'ARCHIVE')+'.ZIP');d[nm]=await blobToDataURL(new Blob([b],{type:'application/zip'}));fsSave();undo.push({t:'create',items:[{to:[...pn.path,nm]}]});EXPL.forEach(f=>f());say('Created '+nm+' ('+fmtB(b.size)+').')}catch(e){say(e.stopped?'Compressing stopped: nothing was written.':'Could not compress: '+e.message,true)}}
+ async function doZip(){const s=selPaths();if(!s.length)return say('Select files or folders to compress.',true);const pn=P();if(!await needWrite(pn.path))return;say('Compressing…');try{const b=await vfsToZip(s);const d=node(pn.path);const nm=uniq(d,(s.length==1?s[0].at(-1).replace(/\.[^.]*$/,''):'ARCHIVE')+'.ZIP');d[nm]=await blobToDataURL(new Blob([b],{type:'application/zip'}));fsSave();undo.push(undoNew([[...pn.path,nm]]));EXPL.forEach(f=>f());say('Created '+nm+' ('+fmtB(b.size)+').')}catch(e){say(e.stopped?'Compressing stopped: nothing was written.':'Could not compress: '+e.message,true)}}
  async function doUnzip(p){const pn=P();if(!await needWrite(pn.path))return;
   /* 1.6.1: a ZIP kept on the disk (larger than 1.5 MB, in Downloads): unpacked there, with a progress window (dlzip61.js) */
   if(typeof dlZipExtract=='function'&&isDlRef(node(p)))return dlZipExtract(p);
@@ -425,7 +444,7 @@ function wire(pn,el,r){const k=pkey(r.p);
   /* (1.6.4, track A2 item 2) one that unpacks to more than ZIP_UNPACK_MAX goes to the disk too (or is refused); one whose files hold
      more than it says stops with nothing kept, its folder taken away again */
   say('Extracting…');const d=node(p.slice(0,-1));const nm=uniq(d,p.at(-1).replace(/\.ZIP$/i,''));d[nm]={};
-  try{const n=await zipToVfs(node(p),d[nm]);undo.push({t:'create',items:[{to:[...p.slice(0,-1),nm]}]});EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.${typeof dlzSaid=='function'?dlzSaid(zipToVfs.changed||[]):''}`)}
+  try{const n=await zipToVfs(node(p),d[nm]);undo.push(undoNew([[...p.slice(0,-1),nm]]));EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.${typeof dlzSaid=='function'?dlzSaid(zipToVfs.changed||[]):''}`)}
   catch(e){if(isDir(d[nm])&&!Object.keys(d[nm]).length){delete d[nm];fsSave()}EXPL.forEach(f=>f());
    if(e.big!=null&&typeof dlzToDisk=='function'&&await dlzToDisk(p,true))return dlZipExtract(p);
    say(e.bomb?e.message:'This ZIP file could not be read.',true)}}
