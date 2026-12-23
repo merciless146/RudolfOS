@@ -5,6 +5,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **The two helpers that end outdated checks work again (for those who build Rudolf OS).** The one for a replaced pull request never
+  started from a pull request, only each hour: GitHub blocks its trigger (`pull_request_target`) in public repositories since
+  2026-12-02; it uses the plain one now, still running main's own copy only. The one for a closed pull request ended its own run
+  half-way, leaving checks in the queue, and stopped at the first 100 runs; neither ends itself now.
 - **Desktop widgets follow the icons' grid, and can be resized (the owner's request).** A widget takes whole cells of the grid the
   desktop's icons use: dropped anywhere, it goes to the nearest free place, and icons and widgets no longer cover one another. Drag its
   bottom right corner to make it bigger or smaller, a cell at a time, between a least and a most of its own (the clock from 2 x 2 to
