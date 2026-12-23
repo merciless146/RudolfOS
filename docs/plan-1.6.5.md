@@ -404,11 +404,17 @@ a current one mounts. Its confinement cannot be written without running it, so n
    a. **How a current rclone is tested: decided (the owner, 2026-12-23):** Claude's sessions may run rclone's official release
       binary, taken from rclone's own release, its published SHA-256 and signature checked first, in the session's own
       workspace with test accounts and stand-in services only.
-   b. **Whose sign-in: open.** What was found on 2026-12-23: rclone's shared Google client ID "is being retired and will stop
-      working during 2026" (rclone.org/drive), so it cannot be used for Google Drive. Its OneDrive one still works, shared by
-      all its users. An app of Rudolf OS's own needs Google's restricted-scope review to see a whole Drive (at most 100 people,
-      for the project's lifetime, until it passes), and Dropbox's approval once 50 people have linked it. No secret of theirs
-      goes into this repository.
+   b. **Whose sign-in: decided (the owner, 2026-12-23: "Go with B, with C as an advanced setting").** Rudolf OS's own app,
+      registered by the owner with Google, Microsoft and Dropbox, is what "Add a cloud…" uses; and an advanced setting, "Use my
+      own ID", takes a client ID and secret a person registered themselves (kept in the account's keyring with the sign-in, never
+      in a file or the page). Why not rclone's shared IDs: its Google one "is being retired and will stop working during 2026"
+      (rclone.org/drive), and the others are shared by all of rclone's users. What the owner's registrations need, found on
+      2026-12-23: Google's restricted-scope review to show a whole Drive (until it passes: an "unverified app" warning and at
+      most 100 people for the project's lifetime, so applied for early); Dropbox's approval once 50 people have linked the app;
+      for Microsoft's verified-publisher mark, a work or school account. Each asks for a public privacy policy (a draft for the
+      owner's review is part of item 6) and a contact address (the project's, not a personal one). Rudolf OS's client IDs go in
+      the Library's package; a "secret" of a desktop app is not one (it is in every copy), and PKCE is used wherever the service
+      allows it without one. No sign-in, token or key of the owner's is ever handled by a session.
 2. **How it connects, measured first.** Either `rclone serve webdav` on a socket, which `rudolf-davfs` mounts as it does a
    WebDAV folder today (rclone never touches FUSE), or rclone's own mount through a FUSE descriptor the drives helper opened
    (`mount2` may take one; 1.60.1's could not). The choice and why are written here before item 3.
@@ -419,7 +425,9 @@ a current one mounts. Its confinement cannot be written without running it, so n
    from the account's keyring and is passed in memory: never in a file, the environment or the page.
 5. **The Library's `rudolf-rclone`:** the pinned release, its SHA-256 as rclone publishes it, its licence (MIT) and source.
 6. **The page:** "Add a cloud…" (`desktop/cloud64.js`) offers the three, named in words with no logos; the sign-in opens in
-   Oracle; the package is asked about first, with its size. On all three engines, and in choosers as the other clouds are.
+   Oracle; the package is asked about first, with its size. Under "Advanced": "Use my own ID" (item 1b), with a guide per
+   service. With it: the privacy policy's draft (Rudolf OS collects nothing; files go between the computer and the service
+   only) for the owner to publish. On all three engines, and in choosers as the other clouds are.
 7. **Tests:** a stand-in service on the runner; the token found in no file, environment or log; another account, Guest and nobody
    refused; the network lost and back; a sign-out closing it before the folder is locked; the confinement tried.
 - **Who:** Claude. In 1.6.4 the requests were scheduled track X's and the pages track W's; both are paused since 2026-12-23. Start
