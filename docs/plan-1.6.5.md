@@ -401,12 +401,14 @@ when an account adds such a cloud. It waited in 1.6.4 because no current rclone 
 release binary was refused there, there was no Go module proxy to build it from, and Ubuntu's 1.60.1 is too old to show how
 a current one mounts. Its confinement cannot be written without running it, so nothing of it was built.
 1. **The owner's decisions, before anything is built:**
-   a. **How a current rclone is tested:** Claude's sessions allowed to run rclone's signed release binary; or
-      `downloads.rclone.org` (or `proxy.golang.org`) added to the sessions' allowed addresses; or only on GitHub's runner (slower:
-      several rounds of its checks).
-   b. **Whose sign-in:** rclone's own client IDs (nothing to register, but shared by everyone who uses rclone, and Google slows
-      them), or Rudolf OS's own, registered by the owner with Google, Microsoft and Dropbox. No secret of theirs goes into
-      this repository.
+   a. **How a current rclone is tested: decided (the owner, 2026-12-23):** Claude's sessions may run rclone's official release
+      binary, taken from rclone's own release, its published SHA-256 and signature checked first, in the session's own
+      workspace with test accounts and stand-in services only.
+   b. **Whose sign-in: open.** What was found on 2026-12-23: rclone's shared Google client ID "is being retired and will stop
+      working during 2026" (rclone.org/drive), so it cannot be used for Google Drive. Its OneDrive one still works, shared by
+      all its users. An app of Rudolf OS's own needs Google's restricted-scope review to see a whole Drive (at most 100 people,
+      for the project's lifetime, until it passes), and Dropbox's approval once 50 people have linked it. No secret of theirs
+      goes into this repository.
 2. **How it connects, measured first.** Either `rclone serve webdav` on a socket, which `rudolf-davfs` mounts as it does a
    WebDAV folder today (rclone never touches FUSE), or rclone's own mount through a FUSE descriptor the drives helper opened
    (`mount2` may take one; 1.60.1's could not). The choice and why are written here before item 3.
