@@ -1,7 +1,7 @@
 /* Rudolf OS: a small libretro frontend for Emu (WebAssembly), linked into a libretro core (1.6.1: ClownMDEmu for the
    Mega Drive / Genesis, PCSX-ReARMed for the PlayStation; 1.6.4 FCEUmm for the NES). It runs the core frame by frame for emu26.js: the picture as
    RGBA (any of libretro's pixel formats), the sound as 16-bit stereo at the core's rate, the RetroPad (16 buttons and
-   two analog sticks) and saves/states through one buffer. Games too big for memory (CDs) are files the core opens by
+   two analog sticks; 1.6.4, Part 28 item 4a: four ports, for cores that read players 3 and 4) and saves/states through one buffer. Games too big for memory (CDs) are files the core opens by
    their path: the WebAssembly host's WASI calls read them from the game library in pieces (emu26.js).
    GPL-2.0-or-later (with the cores: ClownMDEmu is AGPL-3.0-or-later, PCSX-ReARMed GPL-2.0-or-later). */
 #include <stdlib.h>
@@ -23,7 +23,8 @@ EX(lr_formats) void lr_formats(int m) { fmt_ok = m & 7 ? m & 7 : 7; }
 static int16_t *snd; static int sn, scap;             /* this frame's sound, stereo, at the core's rate */
 static int16_t *out; static int on, ocap;            /* ...and at 48 kHz or less, for the page: a core faster than 48 kHz (ClownMDEmu: ~224 kHz) is averaged down */
 static double frac; static int32_t accl, accr, accn;
-static uint32_t pad[2]; static int16_t axes[2][4];    /* RetroPad buttons (bit = RETRO_DEVICE_ID_JOYPAD_*), sticks LX LY RX RY */
+#define PORTS 4                                       /* (1.6.4 Part 28 item 4a: four players; two before) */
+static uint32_t pad[PORTS]; static int16_t axes[PORTS][4];    /* RetroPad buttons (bit = RETRO_DEVICE_ID_JOYPAD_*), sticks LX LY RX RY */
 static struct retro_system_av_info av;
 static char sysdir[] = "/bios", savdir[] = "/saves";
 static int loaded, rot, geom_changed;
@@ -101,7 +102,7 @@ static bool env(unsigned cmd, void *d) {
 #endif
 	case RETRO_ENVIRONMENT_GET_MESSAGE_INTERFACE_VERSION: *(unsigned *)d = 0; return true;
 	case RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION: *(unsigned *)d = 0; return true;
-	case RETRO_ENVIRONMENT_GET_INPUT_MAX_USERS: *(unsigned *)d = 2; return true;
+	case RETRO_ENVIRONMENT_GET_INPUT_MAX_USERS: *(unsigned *)d = PORTS; return true;
 	default: return false;
 	}
 }
@@ -124,7 +125,7 @@ static void audio1(int16_t l, int16_t r) { snd_need(1); snd[2 * sn] = l; snd[2 *
 static size_t audiob(const int16_t *d, size_t frames) { snd_need(frames); memcpy(snd + 2 * sn, d, frames * 4); sn += frames; return frames; }
 static void poll_(void) {}
 static int16_t state(unsigned port, unsigned dev, unsigned idx, unsigned id) {
-	if (port > 1) return 0;
+	if (port >= PORTS) return 0;
 	if (dev == RETRO_DEVICE_JOYPAD) return id == RETRO_DEVICE_ID_JOYPAD_MASK ? (int16_t)pad[port] : (pad[port] >> id) & 1;
 	if (dev == RETRO_DEVICE_ANALOG) { if (idx == RETRO_DEVICE_INDEX_ANALOG_BUTTON) return ((pad[port] >> id) & 1) ? 0x7fff : 0; return idx < 2 && id < 2 ? axes[port][idx * 2 + id] : 0; }
 	return 0;
@@ -153,8 +154,9 @@ EX(lr_load) int lr_load(int len, int bypath) {
 	retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD); retro_set_controller_port_device(1, RETRO_DEVICE_JOYPAD);
 	return 1;
 }
-/* the controller in a port, a RETRO_DEVICE_* (PlayStation: the DualShock, RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_ANALOG, 1)) */
-EX(lr_device) void lr_device(int port, int dev) { if (loaded && port >= 0 && port < 2) retro_set_controller_port_device(port, dev); }
+/* the controller in a port, a RETRO_DEVICE_* (PlayStation: the DualShock, RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_ANALOG, 1)). Ports 0 and 1
+   are a RetroPad from the start; 2 and 3 only when emu26.js asks (a core may take a device in them as a multitap plugged in) */
+EX(lr_device) void lr_device(int port, int dev) { if (loaded && port >= 0 && port < PORTS) retro_set_controller_port_device(port, dev); }
 EX(lr_fps) double lr_fps(void) { return av.timing.fps; }
 EX(lr_rate) double lr_rate(void) { return av.timing.sample_rate > 48000 ? 48000 : av.timing.sample_rate; }
 /* the frame's sound at lr_rate(): as it came, or each output sample the average of the input samples it covers */
@@ -170,7 +172,7 @@ static void resample(void) {
 }
 EX(lr_aspect) double lr_aspect(void) { return av.geometry.aspect_ratio > 0 ? av.geometry.aspect_ratio : (av.geometry.base_height ? (double)av.geometry.base_width / av.geometry.base_height : 4.0 / 3); }
 /* a frame: buttons (bits), sticks (-32768..32767), then the picture (lr_w x lr_h at lr_pixels) and lr_samples of sound */
-EX(lr_input) void lr_input(int port, int buttons, int lx, int ly, int rx, int ry) { if (port < 0 || port > 1) return; pad[port] = buttons; axes[port][0] = lx; axes[port][1] = ly; axes[port][2] = rx; axes[port][3] = ry; }
+EX(lr_input) void lr_input(int port, int buttons, int lx, int ly, int rx, int ry) { if (port < 0 || port >= PORTS) return; pad[port] = buttons; axes[port][0] = lx; axes[port][1] = ly; axes[port][2] = rx; axes[port][3] = ry; }
 EX(lr_frame) void lr_frame(void) { if (!loaded) return; sn = 0; retro_run(); resample(); }
 EX(lr_pixels) uint32_t *lr_pixels(void) { return pix; }
 EX(lr_w) int lr_w(void) { return pw; }

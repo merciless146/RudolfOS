@@ -2,7 +2,7 @@
 // A. names and kinds: Chromium's "Name (STANDARD GAMEPAD Vendor: vvvv Product: pppp)" and "Name (Vendor: … Product: …)", WebKitGTK's
 //    bare name (libmanette's, the kernel's input device name), the vendor-product-name form: the same name and kind for one pad.
 // B. players: numbered as first seen; a pad that goes leaves a gap; a new pad does not take the number of one that went; the one
-//    that went gets its number back; past four, a kept number is given.
+//    that went gets its number back; past four, a kept number is given; (item 4a) a pad that comes alone is player 1.
 // C. padRead: a standard pad as it is; a pad no engine maps: the first twelve buttons in order, the first four axes as the sticks,
 //    its last two axes (of six or more) as the d-pad; a pad with Rudolf OS's own mapping (PAD_OWN) by it.
 // D. Emu reads its pads through padList and padRead (and so a pad no engine maps plays), and its on-screen pad hides for any pad.
@@ -49,6 +49,9 @@ const N = pad(1, 'Generic gamepad (test)'); PADS = [X, N, S]; ok('B. a new pad d
 PADS = [X, N, S, pad(3, 'PlayStation-style pad (test)')]; ok('B. the one that went comes back (the same id, another index): number 2 again', pl() == 'Xbox1 PlayStation2 Switch3 Generic gamepad (test)4', pl());
 PADS = [X, null, S, null]; PADS[4] = pad(4, 'Another pad (test)'); ok('B. past four, a kept number is given (the lowest free)', pl() == 'Xbox1 Another pad (test)2 Switch3', pl());
 PADS = [Object.assign({}, X, {connected: false})]; ok('B. a pad the engine marks not connected is not listed', padList().length == 0);
+PADS = [N]; ok('B. (item 4a) a pad that comes when no other is connected is player 1, not the number it had (4) or one kept for another', pl() == 'Generic gamepad (test)1', pl());
+PADS = [N, P]; ok('B. ...one more beside it: the next free number', pl() == 'Generic gamepad (test)1 PlayStation2', pl());
+PADS = [];  padList();
 // ---- C
 PADS = [];
 const st = padRead({pad: pad(0, 'x', {buttons: btn(17, [0, 12, 16]), axes: [0.5, -0.25, 0, 1]})});

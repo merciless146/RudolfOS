@@ -3,6 +3,8 @@
 // and writes 'R' ($52) to the first, so a second start shows what the first one saved; it starts a tone on the APU's first
 // pulse channel (about 440 Hz); then, at every vertical blank, it sets the palette's background colour: red ($16), or green
 // ($2A) while player 1's A is held. GPL-2.0-or-later.
+// 1.6.4 Part 28 item 4a: nesRom(player) watches another player's A: player 2's at $4017, players 3 and 4 as the Four Score gives
+// them (the ninth bit read from $4016 and $4017; with no Four Score a standard pad reads 1 there, so it stays green).
 //   const nesRom = require('./nesrom.js'); nesRom() -> a Buffer of 24,592 bytes
 const CODE = [
   0x78, 0xD8, 0xA2, 0x40, 0x8E, 0x17, 0x40, 0xA2, 0xFF, 0x9A,   // C000 SEI CLD; LDX #$40 STX $4017 (no frame IRQ); LDX #$FF TXS
@@ -20,8 +22,10 @@ const CODE = [
   0xA9, 0x00, 0x8D, 0x06, 0x20, 0x8D, 0x06, 0x20,               // C061 the address back to 0
   0xA9, 0x0A, 0x8D, 0x01, 0x20,                                 // C069 the background on, its left edge too
   0x4C, 0x33, 0xC0];                                            // C06E JMP loop
-module.exports = () => {
+module.exports = (player) => {
+  const p = player || 1, port = p % 2 ? 0x16 : 0x17;   // C03D: (LDY #8: LDA $40xx DEY BNE: eight bits passed over) LDA $40xx
+  let code = CODE; if (p != 1) code = CODE.slice(0, 0x3D).concat(p > 2 ? [0xA0, 0x08, 0xAD, port, 0x40, 0x88, 0xD0, 0xFA] : [], [0xAD, port, 0x40], CODE.slice(0x40));
   const h = Buffer.from([0x4E, 0x45, 0x53, 0x1A, 1, 1, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0]);   // "NES^Z", 16 KB code, 8 KB pictures, battery
-  const prg = Buffer.alloc(16384, 0xEA); Buffer.from(CODE).copy(prg, 0);
+  const prg = Buffer.alloc(16384, 0xEA); Buffer.from(code).copy(prg, 0);
   for (const v of [0x3FFA, 0x3FFC, 0x3FFE]) prg.writeUInt16LE(0xC000, v);   // NMI, reset and IRQ all at $C000 (NMI and IRQ never asked for)
   return Buffer.concat([h, prg, Buffer.alloc(8192)]) };
