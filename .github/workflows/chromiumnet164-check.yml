@@ -22,11 +22,17 @@ jobs:
           npx -y playwright@1.63.0 install-deps chromium >/dev/null
       - name: The Chromium the release takes
         run: sudo mkdir -p /opt/chromium && sudo chown "$(id -u)" /opt /opt/chromium && bash iso/systools/chromium_fetch.sh snap /opt/chromium && ls -la /opt/chromium/chrome
-      - name: Nothing of Rudolf OS's policies (for comparison), 6 minutes
-        run: sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 6
-      - name: With Rudolf OS's policies, 20 minutes
+      - name: Trying each part (temporary)
         run: |
-          sudo mkdir -p /etc/chromium/policies/managed && sudo cp iso/sys/root/etc/chromium/policies/managed/rudolf.json /etc/chromium/policies/managed/
-          # (Ubuntu's Chromium reads /etc/chromium-browser: a link, as the session makes it. Without it the first measure, 2026-12-23, had no policy)
-          sudo mkdir -p /etc/chromium-browser && sudo rm -rf /etc/chromium-browser/policies && sudo ln -s /etc/chromium/policies /etc/chromium-browser/policies
-          sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 20
+          sudo mkdir -p /etc/chromium/policies/managed /etc/chromium-browser && sudo rm -rf /etc/chromium-browser/policies && sudo ln -s /etc/chromium/policies /etc/chromium-browser/policies
+          B=iso/sys/root/etc/chromium/policies/managed/rudolf.json; D=$PWD/iso/spell/en-US-10-2.bdic; C="sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome"
+          pol() { jq ". + $1" $B | sudo tee /etc/chromium/policies/managed/rudolf.json >/dev/null; }
+          export SECS=45
+          T='"BrowserNetworkTimeQueriesEnabled":false'
+          echo "@@ 1 time"; pol "{$T}"; $C
+          echo "@@ 2 time, dictionary"; DICT=$D $C
+          echo "@@ 3 + signin 0"; pol "{$T,\"BrowserSignin\":0}"; DICT=$D $C
+          echo "@@ 4 + prewarm off"; DICT=$D OFF=PrewarmDefaultSearchEngine,SearchWarmup,DSEPrewarm,Prewarm $C
+          echo "@@ 5 + AI policies"; pol "{$T,\"BrowserSignin\":0,\"GenAiDefaultSettings\":2,\"AIModeSettings\":1}"; DICT=$D OFF=PrewarmDefaultSearchEngine,SearchWarmup,DSEPrewarm,Prewarm,AimEligibilityService,AimEnabled,AimServerEligibilityEnabled $C
+          echo "@@ 6 + prediction off"; pol "{$T,\"BrowserSignin\":0,\"GenAiDefaultSettings\":2,\"AIModeSettings\":1,\"NetworkPredictionOptions\":2}"; DICT=$D OFF=PrewarmDefaultSearchEngine,SearchWarmup,DSEPrewarm,Prewarm,AimEligibilityService,AimEnabled,AimServerEligibilityEnabled $C
+          echo "@@ 7 + another default search"; pol "{$T,\"BrowserSignin\":0,\"DefaultSearchProviderEnabled\":false}"; DICT=$D $C
