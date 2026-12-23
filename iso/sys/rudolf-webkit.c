@@ -786,6 +786,17 @@ static WebKitUserScript *fp_script(const char *part)
 	WebKitUserScript *s = webkit_user_script_new(j->str, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
 	g_string_free(j, TRUE); g_free(pk); return s;
 }
+/* (1.6.4, track Q) WebKitGTK 2.52's pointer lock on X (PointerLockManagerX11) asks for the view's X window, GDK_WINDOW_XID, which
+   makes the view's GdkWindow a native window of its own; with no graphics card (--draw=soft) what the view then draws stays in cairo's
+   image of that window and never reaches the screen: a locked game (Quake) froze on its last picture while its canvas went on, and
+   letting the mouse go did not bring it back. Flushing the window's surface after each draw puts it on the screen. (Views whose window
+   is not native draw through their window's own buffer and need nothing.) The same in rudolf-native.c. */
+static gboolean view_flush(GtkWidget *w, cairo_t *cr, gpointer u)
+{
+	(void)u; GdkWindow *gw = gtk_widget_get_window(w);
+	if (gw && gdk_window_has_native(gw)) cairo_surface_flush(cairo_get_target(cr));
+	return FALSE;
+}
 static tab *tab_new(const char *tid, const char *part, WebKitWebView *related)
 {
 	tab *t = g_new0(tab, 1); snprintf(t->tid, sizeof t->tid, "%s", tid); snprintf(t->part, sizeof t->part, "%s", part);
@@ -797,6 +808,7 @@ static tab *tab_new(const char *tid, const char *part, WebKitWebView *related)
 	if (strncmp(part, "priv-", 5)) webkit_user_content_manager_add_script(ucm, webkit_user_script_new_for_world(PW_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, "rudolf", NULL, NULL));   /* (1.6.3) */
 	if (related) t->view = GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "related-view", related, "user-content-manager", ucm, NULL));
 	else t->view = GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", ctx_for(part), "user-content-manager", ucm, NULL));
+	g_signal_connect_after(t->view, "draw", G_CALLBACK(view_flush), NULL);   /* (1.6.4, track Q: see view_flush) */
 	WebKitSettings *s = webkit_web_view_get_settings(WEBKIT_WEB_VIEW(t->view));
 	g_object_set(s, "enable-javascript", TRUE, "enable-webaudio", TRUE, "enable-media-stream", TRUE, "enable-webgl", TRUE, "enable-fullscreen", TRUE,
 		"enable-developer-extras", FALSE, "javascript-can-open-windows-automatically", FALSE, "enable-back-forward-navigation-gestures", TRUE, NULL);
@@ -1325,6 +1337,7 @@ int main(int argc, char **argv)
 #else
 	desk = GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", ctx, "user-content-manager", ucm, NULL));
 #endif
+	g_signal_connect_after(desk, "draw", G_CALLBACK(view_flush), NULL);   /* (1.6.4, track Q: see view_flush) */
 	WebKitSettings *s = webkit_web_view_get_settings(WEBKIT_WEB_VIEW(desk));
 	g_object_set(s, "enable-javascript", TRUE, "javascript-can-access-clipboard", TRUE, "enable-webaudio", TRUE,
 		"enable-media-stream", TRUE, "enable-webgl", TRUE, "enable-developer-extras", FALSE,

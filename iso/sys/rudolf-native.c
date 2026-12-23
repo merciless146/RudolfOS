@@ -792,6 +792,17 @@ static GtkWidget *on_create(WebKitWebView *v, WebKitNavigationAction *na, gpoint
    within the last 3 s (File Explorer opening a file: corner to corner, as from the desktop): LP_S2S_T */
 /* an app window's view, its page's settings and the shell's signals on it (1.6.1 Part 23 C: also a resting window's empty one, and the
    view its page comes back in) */
+/* (1.6.4, track Q) WebKitGTK 2.52's pointer lock on X (PointerLockManagerX11) asks for the view's X window, GDK_WINDOW_XID, which
+   makes the view's GdkWindow a native window of its own; with no graphics card (--draw=soft) what the view then draws stays in cairo's
+   image of that window and never reaches the screen: a locked game (Quake) froze on its last picture while its canvas went on, and
+   letting the mouse go did not bring it back. Flushing the window's surface after each draw puts it on the screen. (Views whose window
+   is not native draw through their window's own buffer and need nothing.) */
+static gboolean view_flush(GtkWidget *w, cairo_t *cr, gpointer u)
+{
+	(void)u; GdkWindow *gw = gtk_widget_get_window(w);
+	if (gw && gdk_window_has_native(gw)) cairo_surface_flush(cairo_get_target(cr));
+	return FALSE;
+}
 static GtkWidget *view_make(AppWin *a, WebKitWebView *rel)
 {
 	/* (1.6.4, docs/plan-1.6.4.md Part 18, item 4) WebKitGTK's own autoplay policy allows sound without a click, as Chromium's
@@ -806,6 +817,7 @@ static GtkWidget *view_make(AppWin *a, WebKitWebView *rel)
 	GtkWidget *view = rel ? GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "related-view", rel, "user-content-manager", UCM, NULL))
 		: GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", CTX, "user-content-manager", UCM, NULL));
 #endif
+	g_signal_connect_after(view, "draw", G_CALLBACK(view_flush), NULL);   /* (1.6.4, track Q: see view_flush) */
 	WebKitSettings *st = webkit_web_view_get_settings(WEBKIT_WEB_VIEW(view));
 	g_object_set(st, "enable-javascript", TRUE, "javascript-can-access-clipboard", TRUE, "enable-webaudio", TRUE, "enable-media-stream", TRUE,
 		"enable-webgl", TRUE, "media-playback-requires-user-gesture", FALSE, "enable-page-cache", FALSE, "enable-write-console-messages-to-stdout", TRUE,
