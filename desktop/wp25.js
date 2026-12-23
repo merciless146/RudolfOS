@@ -57,7 +57,7 @@ function wpExtend(W,MENUS,K){const ed=()=>K.ed,root=()=>K.root,esc=s=>String(s).
  /* ---------- word count goal ---------- */
  function goalDlg(){const m=K.meta;dlg('Word count goal',`<label>Target number of words <input type='number' class='g' min='0' step='50' value='${m.goal||''}' style='width:110px'></label><p class='msg'>Progress is shown in the status bar. Leave empty to remove the goal.</p>`,[['Cancel'],['Set goal',o=>{const v=+o.querySelector('.g').value||0;if(v)m.goal=v;else delete m.goal;st.goalHit=false;K.touch();goalUpd()},1]])}
  function goalUpd(){const sb=K.q('.wp-sb');if(!sb)return;let g=sb.querySelector('.wp-goal');const m=K.meta;if(!m.goal){g&&g.remove();return}
-  if(!g){g=document.createElement('span');g.className='wp-goal';g.title='Word count goal (Review → Word count goal)';g.onclick=goalDlg;const ref=sb.querySelector('.sc');ref?ref.after(g):sb.appendChild(g)}
+  if(!g){g=document.createElement('span');g.className='wp-goal';g.title='Word count goal (Review → Word count goal)';g.onclick=goalDlg;const ref=sb.querySelector('.scn');ref?ref.after(g):sb.appendChild(g)}
   const n=K.words(K.docText()),pc=Math.min(100,Math.round(n/m.goal*100));g.innerHTML=ttUi`<i style='width:${pc}%'></i><span>${n} / ${m.goal}</span>`;g.classList.toggle('done',pc>=100);
   if(pc>=100&&!st.goalHit){st.goalHit=true;try{W.notey&&W.notey.visible()&&W.notey.say(`You reached your goal of <b>${m.goal}</b> words!`,[['Thanks!',()=>W.notey.hide()]],{mood:'happy',passive:true,ms:8000})}catch(e){}}}
  /* ---------- version history (kept for every save) ---------- */

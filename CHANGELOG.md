@@ -5,6 +5,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Notey is back in WordPro, SpreadsheetPro and PresentPro (found by the owner).** Since 2026-12-08's change to how the desktop makes
+  its markup, his drawing went where nothing shows it: only his speech bubble was there. Also in WordPro: the dark box round
+  "0 characters" is gone, the *I* button shows its letter instead of a grey bar, and Notey's bubble no longer has a scroll bar it
+  does not need, its tail pointing at him again.
 - **LAN games: a wing's guest could speak as another pilot of the wing; it cannot now.** The LAN game relay (`rudolf-duel`)
   passes a guest's message to the host with the guest's seat written in front of it. A guest that wrote a seat of its own in
   its message had that one read in its place, since the last of two keys of one name is the one read, and so could send

@@ -1,0 +1,32 @@
+name: Notey in the Office apps (1.6.4)
+# 1.6.4 (the owner, 2026-12-22: "Notey appears to be missing"): he is drawn in WordPro, SpreadsheetPro and PresentPro, looked for in
+# a picture; and the three apps' own test.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['notey164']
+    paths: ['desktop/notey25.js', 'desktop/notey45.js', 'desktop/office45.js', 'desktop/wp25.js', 'desktop/tt64.js', 'desktop/base_v24.html', 'desktop/styles25.css', 'iso/qt/shell2/notey164_t.js', 'iso/qt/shell2/office_t.js', '.github/workflows/notey164-check.yml']
+  pull_request:
+    paths: ['desktop/notey25.js', 'desktop/notey45.js', 'desktop/office45.js', 'desktop/wp25.js', 'desktop/tt64.js', 'desktop/base_v24.html', 'desktop/styles25.css', 'iso/qt/shell2/notey164_t.js', 'iso/qt/shell2/office_t.js', '.github/workflows/notey164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "notey164_t.js: he is drawn"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/notey164_t.js "" out
+      - name: "office_t.js: the three apps"
+        if: always()
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/office_t.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: notey164, retention-days: 7, path: out, if-no-files-found: ignore}

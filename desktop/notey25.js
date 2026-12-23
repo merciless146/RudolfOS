@@ -178,7 +178,7 @@ function notey2(W){const X=W.X,root=X.root,box=root&&root.querySelector('.wn');i
    if(st.base=='neutral'&&!st.drag&&--st.idle<=0){st.idle=70+Math.floor(Math.random()*80);const h=new Date().getHours();play(pick(['lookAround','lookAround','stretch','peek','hum','nod'].concat(h>=22||h<6?['yawn','yawn']:[])))}}
   if(!pose.look&&st.ptr&&(!pose.eyes||pose.eyes=='open'||pose.eyes=='wide')){const r=m.getBoundingClientRect(),dx=st.ptr[0]-(r.left+r.width/2),dy=st.ptr[1]-(r.top+r.height*.4),q=v=>Math.abs(v)<40?0:v<0?-3:3;pose.look=[q(dx),q(dy)]}
   if(rm()&&pose.tf)pose.tf={};
-  const html=nyRender(pose,st.t);if(html!==st.last){st.last=html;sv.replaceChildren(...[...ttParse(`<svg xmlns='http://www.w3.org/2000/svg'>${html}</svg>`).documentElement.childNodes].map(n=>document.importNode(n,true)))}}
+  const html=nyRender(pose,st.t);if(html!==st.last){st.last=html;/* (the parsed page's svg's own children: its documentElement is <html>, whose head and body drew nothing, so he was missing from 2026-12-08) */sv.replaceChildren(...[...ttParse(`<svg>${html}</svg>`).body.firstChild.childNodes].map(n=>document.importNode(n,true)))}}
  const timer=setInterval(tick,Math.round(1000/NOTEY_FPS));
  if(box.style.display!='none'&&!rm())play('appear');tick();
  W.notey.play=play;W.notey.tricks=tricks;W.notey.react=react}
