@@ -58,6 +58,13 @@ class Api2(Api):
         return Api.full(self, m, a, q, b)
 P = Page(TEST, int(os.environ.get('QUAKE164_PORT') or 8642), Api2()); RES = P.res; p = P.run(BIN)
 xdo = lambda *a: subprocess.run(['xdotool'] + list(a))
+# (what the screen shows, not only the page's canvas: with no graphics card (--draw=soft) WebKitGTK stopped putting the page on the screen
+# once the pointer was locked, so the game froze there while its canvas went on)
+SCR = []
+def scr(b):
+    import hashlib; x, y, w, h = b
+    r = subprocess.run(['import', '-window', 'root', '-crop', '%dx%d+%d+%d' % (w, h, x, y), '+repage', 'rgb:-'], capture_output=True)
+    return hashlib.md5(r.stdout).hexdigest() if r.returncode == 0 and r.stdout else None
 end = time.time() + 420
 while time.time() < end and 'done' not in RES and 'error' not in RES and p.poll() is None:
     k = RES.get('need')
@@ -67,7 +74,9 @@ while time.time() < end and 'done' not in RES and 'error' not in RES and p.poll(
         elif k in ('esc', 'esc2', 'unfs'): xdo('key', 'Escape')
         elif k == 'fs':
             fx, fy, fw, fh = RES['fsb']; xdo('mousemove', str(fx + fw // 2), str(fy + fh // 2)); time.sleep(0.2); xdo('click', '1'); time.sleep(1)
-        elif k == 'keys': xdo('mousemove', str(cx), str(cy)); xdo('click', '1'); time.sleep(0.5); xdo('keydown', 'Left'); time.sleep(0.8); xdo('keyup', 'Left'); time.sleep(0.5)
+        elif k == 'keys':
+            xdo('mousemove', str(cx), str(cy)); xdo('click', '1'); time.sleep(0.5); SCR.append(scr(RES['box']))
+            xdo('keydown', 'Left'); time.sleep(0.8); xdo('keyup', 'Left'); time.sleep(0.5); SCR.append(scr(RES['box']))
         DONE.add(k)
     time.sleep(0.2)
 ok = Checks()
@@ -82,6 +91,7 @@ ok('a click on the game\'s screen captures the mouse, and says so', c1.get('lock
 ok('Esc lets it go, and the status says so (it said "captured" for ever)', e.get('lock') is False and 'click the screen to capture the mouse' in e.get('say', ''), e)
 ok('...and the next click captures it again (it could not)', c2.get('lock') is True and 'mouse captured' in c2.get('say', ''), c2)
 ok('the keyboard turns the player (the picture changes)', (RES.get('pix') or {}).get('h') not in (None, (RES.get('pix2') or {}).get('h')), [RES.get('pix'), RES.get('pix2')])
+ok('...and the screen shows it: the window is still drawn while the mouse is captured', len(SCR) == 2 and None not in SCR and SCR[0] != SCR[1], SCR)
 fm, ff, fo = RES.get('fit') or {}, RES.get('fitfs') or {}, RES.get('fitout') or {}
 ok('the window maximized: the game grows with it (4:3, as large as the screen allows; it stayed 640x480 in the middle)', fm.get('fills') is True and fm.get('cw', 0) > 700 and fm.get('run') is True, fm)
 ok('full screen (a click on its button): the game fills the screen, 4:3, as large as it allows', ff.get('fs') is True and ff.get('fills') is True and ff.get('sw', 0) >= (ff.get('page') or [9999])[0] - 8 and ff.get('cw', 0) > fm.get('cw', 0), ff)

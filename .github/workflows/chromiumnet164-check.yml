@@ -27,4 +27,6 @@ jobs:
       - name: With Rudolf OS's policies, 20 minutes
         run: |
           sudo mkdir -p /etc/chromium/policies/managed && sudo cp iso/sys/root/etc/chromium/policies/managed/rudolf.json /etc/chromium/policies/managed/
+          # (Ubuntu's Chromium reads /etc/chromium-browser: a link, as the session makes it. Without it the first measure, 2026-12-23, had no policy)
+          sudo mkdir -p /etc/chromium-browser && sudo rm -rf /etc/chromium-browser/policies && sudo ln -s /etc/chromium/policies /etc/chromium-browser/policies
           sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 20

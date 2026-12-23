@@ -3328,10 +3328,13 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    menu opens or Check now is pressed; the browser edition asks its own site; (b) the relay is off unless chosen ("auto", the
    old default, counts as not chosen), on the page and in native Settings; the Help's privacy statement, Settings › Privacy and
    the first-time setup in nine languages say what goes out. **Status (2026-12-23): (a) and (b) built** (branch `priv164`;
-   `priv164_t.js`, `noinet164_t.sh` 8b). **(c) measured by** `chromiumnet164-check.yml` on the shipped Chromium. A first look here, at
-   another build (Chrome for Testing 158, without our policies), saw Google asked at the start for a search page kept warm, the
-   time, a spelling dictionary and component updates. **Left:** the shipped one's list read, then what can be turned off by policy
-   without breaking websites (component updates also bring Widevine, which paid video sites need: the owner's decision).
+   `priv164_t.js`, `noinet164_t.sh` 8b). **(c) measured** (`chromiumnet164-check.yml`, the
+   shipped Chromium 159, one page of the computer's own open, 20 minutes with our policies): Google is asked at the start for the
+   time (clients2.google.com), a spelling dictionary (gvt1.com), whether a Google account is signed in
+   (accounts.google.com/ListAccounts), google.com and a small part of its search page, and updates to the browser's own parts
+   (update.googleapis.com, then 18 downloads from gvt1.com). The unsafe-site lists are not asked for: our policy turns them off. **Left, the
+   owner's decision:** turn off the time, the dictionary (ours can ship in the image), the account and the search page; keep the
+   parts' updates, which bring Widevine (paid video sites) and the lists of withdrawn certificates.
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
