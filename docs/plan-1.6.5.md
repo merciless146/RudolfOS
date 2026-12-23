@@ -1,7 +1,7 @@
 # Rudolf OS 1.6.5: started with what 1.6.4's security hardening left for later
 
 1.6.5 follows 1.6.4. This plan was started on 2026-12-06 with the two items the owner moved past 1.6.4 when deciding the
-security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10; Part 7 (the Command Prompt's settings commands) on 2026-12-11; Part 8 (the Chromium and Lite desktops' window manager without root) on 2026-12-12; Part 9 (the first-time setup) on 2026-12-13; Part 10 (Debian's missing pieces) the same day. The rest of 1.6.5 is still to be written.
+security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10; Part 7 (the Command Prompt's settings commands) on 2026-12-11; Part 8 (the Chromium and Lite desktops' window manager without root) on 2026-12-12; Part 9 (the first-time setup) on 2026-12-13; Part 10 (Debian's missing pieces) the same day; Part 14 (Google Drive, OneDrive and Dropbox) on 2026-12-23. The rest of 1.6.5 is still to be written.
 
 ## Parts
 A part's numbered bullet points are its **items**: a reference reads "Part 1, item 2" (AGENTS.md, Terms).
@@ -393,3 +393,34 @@ comparisons under Rudolf OS's own grey setting. This part makes Native able to f
 - **Who:** Claude (Native's drawing). Lite follows the page; its text is checked too.
 - **Owner's checklist:** on Native (Vivobook, Dell), text in File Explorer, Settings and under the desktop's icons, with each
   setting, beside Chromium mode; windows move and open as smoothly as before.
+
+### Part 14. Google Drive, OneDrive and Dropbox in File Explorer (from 1.6.4's Part 20, item 8; the owner, 2026-12-23: "Move X and W to 1.6.5")
+1.6.4 built File Explorer's Cloud with WebDAV and Nextcloud (`rudolfd-cloud.inc`, `rudolf-drives-cloud.inc`, `rudolf-davfs.c`,
+`desktop/cloud64.js`). The three big services need rclone, about 60 MB, so it is a signed package of the Library, downloaded only
+when an account adds such a cloud. It waited in 1.6.4 because no current rclone could be run in a scheduled session: the
+release binary was refused there, there was no Go module proxy to build it from, and Ubuntu's 1.60.1 is too old to show how
+a current one mounts. Its confinement cannot be written without running it, so nothing of it was built.
+1. **The owner's decisions, before anything is built:**
+   a. **How a current rclone is tested:** Claude's sessions allowed to run rclone's signed release binary; or
+      `downloads.rclone.org` (or `proxy.golang.org`) added to the sessions' allowed addresses; or only on GitHub's runner (slower:
+      several rounds of its checks).
+   b. **Whose sign-in:** rclone's own client IDs (nothing to register, but shared by everyone who uses rclone, and Google slows
+      them), or Rudolf OS's own, registered by the owner with Google, Microsoft and Dropbox. No secret of theirs goes into
+      this repository.
+2. **How it connects, measured first.** Either `rclone serve webdav` on a socket, which `rudolf-davfs` mounts as it does a
+   WebDAV folder today (rclone never touches FUSE), or rclone's own mount through a FUSE descriptor the drives helper opened
+   (`mount2` may take one; 1.60.1's could not). The choice and why are written here before item 3.
+3. **The package's way in (Claude; security-critical).** `rpk` gets a kind `rclone`, as DVD playback's has: the package is checked,
+   and the binary checked again and put in a place only root can write, never where an account can run it.
+4. **rclone confined (Claude; security-critical).** A user of its own (**959**: the 958 first meant for it is `unarc`'s since 1.6.4's
+   Part 29), no capabilities, Landlock and seccomp lists made from what a real run asks for, always on. The sign-in's token comes
+   from the account's keyring and is passed in memory: never in a file, the environment or the page.
+5. **The Library's `rudolf-rclone`:** the pinned release, its SHA-256 as rclone publishes it, its licence (MIT) and source.
+6. **The page:** "Add a cloud…" (`desktop/cloud64.js`) offers the three, named in words with no logos; the sign-in opens in
+   Oracle; the package is asked about first, with its size. On all three engines, and in choosers as the other clouds are.
+7. **Tests:** a stand-in service on the runner; the token found in no file, environment or log; another account, Guest and nobody
+   refused; the network lost and back; a sign-out closing it before the folder is locked; the confinement tried.
+- **Who:** Claude. In 1.6.4 the requests were scheduled track X's and the pages track W's; both are paused since 2026-12-23. Start
+  them again with new instructions once item 1 is decided: their present ones are 1.6.4's.
+- **Owner's checklist:** a Google Drive, a OneDrive and a Dropbox account, each added, a file opened, saved and deleted, then
+  removed.
