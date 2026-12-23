@@ -1,7 +1,10 @@
 // 1.6.3 (docs/plan-1.6.3.md Part 26, item 2): a small ZIP extracted in the page (File Explorer's Extract here, files25.js zipToVfs)
 // says what it changed: a name cut to C:'s 60 letters, a character a name on C: cannot hold, and -- new -- a second file whose name
 // differs from another only in case gets a free name (C:'s own, "A - COPY.TXT") instead of overwriting the first. C:'s capitals
-// are its own rule (rename56.js), not a change. The page alone, no rudolfd.   node zipnames163_t.js [CHROME]  (build iso/www first)
+// are its own rule (rename56.js), not a change. The page alone, no rudolfd.
+// 1.6.4 (track A2 item 4): Archive Manager's own Extract (all, selected; a ZIP's and a TAR's) places names the same way (files25.js
+// arcPlace): it kept an older copy, where README.TXT overwrote Readme.txt; a folder no longer replaces a file of its name; and its
+// Add a file asks before replacing a name the ZIP holds (Replace, Keep both, Cancel).   node zipnames163_t.js [CHROME]  (build iso/www first)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const WWW = path.join(__dirname, '../../../iso/www');
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 600) : '')) };
@@ -24,6 +27,74 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   ok('3. ...and said: "3 names were changed: …"', /^ 3 names were changed: A\.TXT → A - COPY\.TXT, what\?\.txt → WHAT_\.TXT, a name that is much/.test(r.said) && /…\.$/.test(r.said) === false && /\.$/.test(r.said), r.said);
   const none = await p.evaluate(async () => { const z = new JSZip(); z.file('x.txt', 'x'); const d = {}; await zipToVfs(await z.generateAsync({type: 'blob'}), d); return dlzSaid(zipToVfs.changed) });
   ok('4. nothing changed: nothing said', none === '', none);
-  ok('5. no page errors', !errs.length, errs);
+  // (1.6.4, track A2 item 4) a file and a folder of the same name: the folder no longer replaces the file
+  const fd = await p.evaluate(async () => { const z = new JSZip(); z.file('Data', 'a file named Data'); z.file('data/inner.txt', 'inside');
+    const d = {}; await zipToVfs(await z.generateAsync({type: 'blob'}), d); return {keys: Object.keys(d).sort(), f: await dataToBlob(d.DATA).text(), inner: (d['DATA - COPY'] || {})['INNER.TXT'], ch: zipToVfs.changed} });
+  ok('6. a file "Data" and a folder "data/": the file kept, the folder a free name (DATA - COPY) holding its file, and said', fd.f == 'a file named Data' && fd.inner == 'inside' && fd.ch.some(([x, y]) => x == 'data' && y == 'DATA - COPY'), fd);
+
+  // (1.6.4, track A2 item 4) Archive Manager's own Extract (all, and selected), a ZIP's and a TAR's: it kept an older copy of the
+  // extraction, and README.TXT overwrote Readme.txt there; and its Add replaced a file of the same name without asking
+  await p.waitForFunction(() => typeof archiveApp == 'function' && typeof FSLOADED != 'undefined' && FSLOADED && fs['C:'] && fs['C:'].USERS, null, {timeout: 30000});
+  await p.evaluate(() => { try { svj('bd95setup', 1) } catch (e) {} ['oobe', 'login'].forEach(i => { const o = document.getElementById(i); o && o.remove() }); wins.slice().forEach(w => w.close()); USER = USER || ACCTS[0]; USER.r = 'admin';
+    if (!HOME) { HOME = {DOCUMENTS: {}, DOWNLOADS: {}}; fs['C:'].USERS[uname()] = HOME } if (!HOME.DOCUMENTS) HOME.DOCUMENTS = {}; window.elevate = async () => true; window.notify = () => {};
+    window.__dir = homePath('DOCUMENTS'); window.__pick = null; pickVfsFile = async () => window.__pick; return 1 });
+  const TAR = require('child_process').execFileSync('python3', ['-I', '-c', String.raw`
+import tarfile, io, sys
+b = io.BytesIO()
+with tarfile.open(fileobj=b, mode='w', format=tarfile.USTAR_FORMAT) as t:
+    for n, d in [('Readme.txt', b'first'), ('README.TXT', b'second'), ('keep.txt', b'k')]:
+        ti = tarfile.TarInfo(n); ti.size = len(d); ti.mtime = 1700000000; t.addfile(ti, io.BytesIO(d))
+sys.stdout.buffer.write(b.getvalue())`]).toString('base64');
+  async function am(fold, file, data, sel) {
+    return p.evaluate(async ([fold, file, data, sel]) => { wins.slice().forEach(W => { try { W.close() } catch (e) {} }); const D = node(__dir); D[fold] = {}; const at = [...__dir, fold, file];
+      node(at.slice(0, -1))[file] = data; fsSave(); const W = archiveApp(at), st = W.body.querySelector('.stat'); const t0 = Date.now();
+      while (/Reading|^$/.test(st.textContent) && Date.now() - t0 < 15000) await new Promise(r => setTimeout(r, 50)); const said = st.textContent;
+      if (sel) { W.body.querySelectorAll('.al tbody tr').forEach(r => { if (sel.includes(r.children[1].textContent.slice(3))) r.querySelector('input').checked = true }); W.body.querySelector('.es').click() } else W.body.querySelector('.ex').click();
+      const t1 = Date.now(); while ((/Extracting/.test(st.textContent) || st.textContent == said) && Date.now() - t1 < 15000) await new Promise(r => setTimeout(r, 50));
+      const out = {}; const walk = (o, pre) => { for (const [k, v] of Object.entries(o)) { if (isDir(v)) walk(v, pre + k + '\\'); else out[pre + k] = typeof v == 'string' && !v.startsWith('data:') ? v : '<bytes>' } };
+      walk(node(at.slice(0, -1)), ''); delete out[file]; const ex = st.textContent; W.close(); return {ex, out} }, [fold, file, data, sel || null]) }
+  const zb = await p.evaluate(async () => { const z = new JSZip(); z.file('Notes/Readme.txt', 'first'); z.file('Notes/README.TXT', 'second'); z.file('Data', 'file'); z.file('data/in.txt', 'in');
+    return 'data:application/zip;base64,' + await z.generateAsync({type: 'base64'}) });
+  let a = await am('AM1', 'TWINS.ZIP', zb);
+  ok('7. Archive Manager, Extract all of a ZIP: Readme.txt and README.TXT both kept (the second a free name), neither overwritten', a.out['TWINS\\NOTES\\README.TXT'] == 'first' && a.out['TWINS\\NOTES\\README - COPY.TXT'] == 'second', a);
+  ok('8. ...a file "Data" and a folder "data/" both kept (the second one met a free name), and the names changed said ("2 names were changed: …")',
+    ((a.out['TWINS\\DATA'] == '<bytes>' && a.out['TWINS\\DATA - COPY\\IN.TXT'] == 'in') || (a.out['TWINS\\DATA - COPY'] == '<bytes>' && a.out['TWINS\\DATA\\IN.TXT'] == 'in')) && /^Extracted 4 file\(s\) to TWINS\. 2 names were changed: README\.TXT → README - COPY\.TXT, (data|Data) → DATA - COPY\.$/.test(a.ex), a);
+  a = await am('AM2', 'TWINS.ZIP', zb, ['Notes/Readme.txt', 'Notes/README.TXT']);
+  ok('9. ...Extract selected of the two: both kept, and said', a.out['TWINS\\NOTES\\README.TXT'] == 'first' && a.out['TWINS\\NOTES\\README - COPY.TXT'] == 'second' && Object.keys(a.out).length == 2 && /1 name was changed: README\.TXT → README - COPY\.TXT\.$/.test(a.ex), a);
+  a = await am('AM3', 'TWINS.TAR', 'data:application/x-tar;base64,' + TAR);
+  ok('10. ...a TAR\'s Extract all: both kept, and said', a.out['TWINS\\README.TXT'] == 'first' && a.out['TWINS\\README - COPY.TXT'] == 'second' && a.out['TWINS\\KEEP.TXT'] == 'k' && /1 name was changed/.test(a.ex), a);
+
+  // Add a file: a name the ZIP holds (here in other letters' case) is asked about: Cancel, Keep both, Replace
+  // the archive for Add: README.TXT and Readme.txt at the top would already be twins, so one Readme.txt at the top
+  const zb2 = await p.evaluate(async () => { const z = new JSZip(); z.file('Readme.txt', 'old'); z.file('other.txt', 'o'); return 'data:application/zip;base64,' + await z.generateAsync({type: 'base64'}) });
+  const add2 = (choice) => p.evaluate(async ([zb, choice]) => { wins.slice().forEach(W => { try { W.close() } catch (e) {} }); const D = node(__dir); D.AM4 = {NEW: {'README.TXT': 'newer'}};
+    const at = [...__dir, 'AM4', 'A.ZIP']; node(at.slice(0, -1))['A.ZIP'] = zb; fsSave(); const W = archiveApp(at), st = W.body.querySelector('.stat'); let t0 = Date.now();
+    while (/Reading|^$/.test(st.textContent) && Date.now() - t0 < 15000) await new Promise(r => setTimeout(r, 50));
+    window.__pick = [...__dir, 'AM4', 'NEW', 'README.TXT']; W.body.querySelector('.ad').click(); t0 = Date.now(); let b = null;
+    while (!(b = document.querySelector('.dlz' + choice)) && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 50));
+    const m = b && b.parentElement.parentElement.querySelector('.msg'), asked = m ? m.textContent : null; if (b) b.click();
+    t0 = Date.now(); await new Promise(r => setTimeout(r, 300)); while (/Adding|Reading/.test(st.textContent) && Date.now() - t0 < 15000) await new Promise(r => setTimeout(r, 50));
+    const z = await JSZip.loadAsync(dataToBlob(node(at))); const names = Object.keys(z.files).filter(k => !z.files[k].dir).sort();
+    const txt = {}; for (const k of names) txt[k] = await z.files[k].async('string'); const said = st.textContent; W.close(); return {asked, names, txt, said} }, [zb2, choice]);
+  a = await add2('c');
+  ok('11. Add a file named README.TXT to a ZIP holding Readme.txt: asked first ("A.ZIP already holds a file named Readme.txt…")', a.asked == 'A.ZIP already holds a file named Readme.txt. What should happen to it?', a);
+  ok('12. ...Cancel: the ZIP unchanged, "Nothing was added."', a.names.join() == 'Readme.txt,other.txt' && a.txt['Readme.txt'] == 'old' && a.said == 'Nothing was added.', a);
+  a = await add2('k');
+  ok('13. ...Keep both: the old file kept, the new one under C:\'s free name', a.names.join() == 'README - COPY.TXT,Readme.txt,other.txt' && a.txt['Readme.txt'] == 'old' && a.txt['README - COPY.TXT'] == 'newer', a);
+  a = await add2('r');
+  ok('14. ...Replace: one README.TXT with the new bytes, no twin left', a.names.join() == 'README.TXT,other.txt' && a.txt['README.TXT'] == 'newer', a);
+  const fresh = await p.evaluate(async () => { wins.slice().forEach(W => { try { W.close() } catch (e) {} }); const D = node(__dir); D.AM5 = {'X.TXT': 'x'}; const z = new JSZip(); z.file('y.txt', 'y');
+    const at = [...__dir, 'AM5', 'B.ZIP']; D.AM5['B.ZIP'] = 'data:application/zip;base64,' + await z.generateAsync({type: 'base64'}); fsSave(); const W = archiveApp(at), st = W.body.querySelector('.stat'); let t0 = Date.now();
+    while (/Reading|^$/.test(st.textContent) && Date.now() - t0 < 15000) await new Promise(r => setTimeout(r, 50)); window.__pick = [...__dir, 'AM5', 'X.TXT']; W.body.querySelector('.ad').click();
+    t0 = Date.now(); await new Promise(r => setTimeout(r, 600)); const asked = !!document.querySelector('.dlzr'); const zz = await JSZip.loadAsync(dataToBlob(node(at))); const n = Object.keys(zz.files).sort().join(); W.close(); return {asked, n} });
+  ok('15. ...a new name: added at once, nothing asked', !fresh.asked && fresh.n == 'X.TXT,y.txt', fresh);
+  // Replace with a file refused for its size (zipSizeOf made to say 300 MB once), then another file added: the old one is still there
+  const big = await p.evaluate(async zb => { wins.slice().forEach(W => { try { W.close() } catch (e) {} }); const D = node(__dir); D.AM6 = {'README.TXT': 'too big', 'SMALL.TXT': 's', 'A.ZIP': zb}; fsSave(); const at = [...__dir, 'AM6', 'A.ZIP'];
+    const W = archiveApp(at), st = W.body.querySelector('.stat'), until = async f => { const t = Date.now(); while (!f() && Date.now() - t < 8000) await new Promise(r => setTimeout(r, 50)) }; await until(() => !/Reading|^$/.test(st.textContent));
+    const real = zipSizeOf; zipSizeOf = () => 300 * 1048576; window.__pick = [...__dir, 'AM6', 'README.TXT']; W.body.querySelector('.ad').click(); await until(() => document.querySelector('.dlzr')); document.querySelector('.dlzr').click(); await until(() => /Not added/.test(st.textContent));
+    const said = st.textContent; zipSizeOf = real; window.__pick = [...__dir, 'AM6', 'SMALL.TXT']; W.body.querySelector('.ad').click(); await until(() => node(at) != zb);
+    const z = await JSZip.loadAsync(dataToBlob(node(at))), old = z.file('Readme.txt'); W.close(); return {said, names: Object.keys(z.files).sort().join(), old: old && await old.async('string')} }, zb2);
+  ok('15b. ...Replace with a file too big to add: "Not added", and the old one is still in the ZIP after the next Add', /^Not added/.test(big.said) && big.names == 'Readme.txt,SMALL.TXT,other.txt' && big.old == 'old', big);
+  ok('16. no page errors', !errs.length, errs);
   await b.close(); srv.close(); const k = R.filter(Boolean).length; console.log(`${k}/${R.length} passed`); process.exit(k == R.length ? 0 : 1);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1) });

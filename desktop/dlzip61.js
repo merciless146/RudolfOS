@@ -167,10 +167,11 @@ async function dlzClash(z,into){const t=await dlzTops(z);
   return t.filter(x=>n.includes(x))}
  const d=node(into.vfs)||{},m=t.map(dlzC);return [...new Set(m.filter(x=>x in d))]}
 /* the question: Replace, Keep both, or Cancel (which extracts nothing) */
-function dlzAsk(n,into){const where=into.disk||into.vfs.join('\\');
+/* (track A2 item 4) msg: Archive Manager's Add asks with its own sentence */
+function dlzAsk(n,into,msg){const where=into.disk||into.vfs.join('\\');
  return new Promise(res=>{const W=win('Names already there','📦',490,200);let done=false;
   W.body.innerHTML=ttUi`<p class='msg'></p><div style='display:flex;gap:6px;justify-content:flex-end'><button class='dlzr pri'>Replace</button><button class='dlzk'>Keep both</button><button class='dlzc'>Cancel</button></div>`;
-  W.body.querySelector('.msg').textContent=`${n==1?'One name':n+' names'} from this ZIP ${n==1?'is':'are'} already in ${where}. What should happen to ${n==1?'it':'them'}?`;
+  W.body.querySelector('.msg').textContent=msg||`${n==1?'One name':n+' names'} from this ZIP ${n==1?'is':'are'} already in ${where}. What should happen to ${n==1?'it':'them'}?`;
   const fin=v=>{if(done)return;done=true;W.onclose=null;try{W.close()}catch(e){}res(v)};
   W.body.querySelector('.dlzr').onclick=()=>fin('replace');W.body.querySelector('.dlzk').onclick=()=>fin('keep');
   W.body.querySelector('.dlzc').onclick=()=>fin(null);W.onclose=()=>{if(!done){done=true;res(null)}}})}

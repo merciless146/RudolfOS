@@ -4309,6 +4309,13 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    puts a file over one of the same name in the ZIP silently. **Fix:** the window extracts through `zipToVfs` (the free name, the
    "names were changed" line) and asks before replacing (Replace, Keep both, Cancel, as the disk path's `dlzAsk`). **Test:** in
    `zipnames163_t.js`. S.
+   **Status:** built (fx164-a2-casetwin): files25.js `arcPlace`, one entry's place on C: for both extractions in the page (`zipToVfs`
+   and Archive Manager's, which no longer keeps its own copy): a file whose name is taken gets C:'s free name; a folder whose name a
+   file already has gets one too (in both it replaced the file: found while building this), remembered so the rest of that folder
+   follows; `.`/`..` parts dropped; the changes said through `dlzSaid` in Archive Manager's line. *Add a file…*: a name the ZIP holds
+   in any case asked about with `dlzAsk` (its own sentence: Replace removes the twin, Keep both takes C:'s free name, Cancel adds
+   nothing). `zipnames163_t.js` 15/15 (9 of its 11 new checks fail on main's code; a new name added at once and "no page errors" pass on both), in
+   the ZIP on the disk check.
 5. **Undo deletes outright what Extract here, Compress, Copy or New folder made, even after it was changed (data loss).**
    `doUndo` (files25.js) deletes a `create` or `copy` item for good, not to the Trash, whatever happened to it since: a folder
    extracted, then filled by another window or a Linux app, is gone with a Ctrl+Z. **Fix:** Undo of these puts the item in the Trash

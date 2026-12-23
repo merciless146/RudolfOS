@@ -15,6 +15,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   started from a pull request, only each hour: GitHub blocks its trigger (`pull_request_target`) in public repositories since
   2026-12-02; it uses the plain one now, still running main's own copy only. The one for a closed pull request ended its own run
   half-way, leaving checks in the queue, and stopped at the first 100 runs; neither ends itself now.
+- **Archive Manager keeps both files whose names differ only in case, and asks before Add replaces one (track A2, item 4).**
+  Archive Manager's own Extract (all, or the files ticked; a ZIP's and a TAR's) had an older copy of the extraction: `Readme.txt` and
+  `README.TXT` became one file holding the second, without a word. Now the second gets a free name (`README - COPY.TXT`, as File
+  Explorer's Extract here does) and the window says which names were changed. In both, a folder no longer replaces a file of the
+  same name (it gets a free name too). *Add a file…* asks first when the ZIP already holds that name, in any case: Replace, Keep both
+  or Cancel; it replaced the file silently.
 - **Desktop widgets follow the icons' grid, and can be resized (the owner's request).** A widget takes whole cells of the grid the
   desktop's icons use: dropped anywhere, it goes to the nearest free place, and icons and widgets no longer cover one another. Drag its
   bottom right corner to make it bigger or smaller, a cell at a time, between a least and a most of its own (the clock from 2 x 2 to
