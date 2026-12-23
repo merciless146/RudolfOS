@@ -168,6 +168,10 @@ ok "49. ...and it is then listed and extracted on the disk like any download" "$
 $T/t $L3 $T/dlzip.sh 'POST unzipped' >/dev/null
 o=$(p3 $T/body.zip 'GET put?acct=u-ann&name=x.zip'; p3 $T/body.zip 'POST put?acct=u-bob&name=x.zip'; p3 $T/body.zip 'POST put?acct=shared&name=x.zip'; p3 $T/body.zip 'POST put?acct=u-ann&name=x.exe'; p3 $T/body.zip 'POST put?acct=u-ann&name=../x.zip'; p3 $T/notzip.bin 'POST put?acct=u-ann&name=x.zip')
 ok "50. refused: GET, another account, the shared folder, a name not .zip or with a slash, bytes that are not a ZIP's" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 403' && echo "$o" | sed -n 3p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 4p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 5p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 6p | grep -q '^HTTP/1.1 422' && [ ! -e $L3/.accounts/u-ann/x.zip ] && [ ! -e $L3/.accounts/u-bob ] && echo 1)" "$o"
+# (1.6.4 Part 29) a RAR or a 7-Zip the same way, by its name and its first bytes together
+printf 'Rar!\032\007\001\000made-up-rar-bytes-----' > $T/body.rar; printf '7z\274\257\047\034made-up-7z-bytes-----------------' > $T/body.7z
+o=$(p3 $T/body.rar 'POST put?acct=u-ann&name=small.rar'; p3 $T/body.7z 'POST put?acct=u-ann&name=small.7z'; p3 $T/body.zip 'POST put?acct=u-ann&name=liar.rar'; p3 $T/body.rar 'POST put?acct=u-ann&name=liar.7z'; p3 $T/body.rar 'POST put?acct=u-ann&name=liar.zip')
+ok "50b. dl/put: a RAR's and a 7-Zip's bytes under their own names; another kind's bytes under that name refused" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 200.*"name":"small.rar"' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 200.*"name":"small.7z"' && [ "$(echo "$o" | sed -n 3,5p | grep -c '^HTTP/1.1 422')" = 3 ] && cmp -s $T/body.rar $L3/.accounts/u-ann/small.rar && [ ! -e $L3/.accounts/u-ann/liar.rar ] && echo 1)" "$o"
 X3=$T/root3; mkdir -p $X3; echo ROOT > $X3/keep.txt; chown -R 0:0 $X3; mv $L3/.accounts/u-ann $L3/.accounts/u-ann.real; ln -s $X3 $L3/.accounts/u-ann
 o=$(p3 $T/body.zip 'POST put?acct=u-ann&name=evil.zip')
 ok "51. ...and never through a link: the account's folder made a link to root's, nothing written there" "$(echo "$o" | grep -q '^HTTP/1.1 500' && [ ! -e $X3/evil.zip ] && [ "$(ls $X3)" = keep.txt ] && echo 1)" "$o $(ls -ln $X3)"
@@ -213,4 +217,15 @@ ok "57. dl/zip names a damaged ZIP as damaged (how many, which); a whole one say
 o=$(t 'POST unzip?name=dmg.zip&acct=u-ann' wait 'GET unzipped'); ls $A > $T/after
 ok "58. ...its extraction ends in an error naming it, and nothing of it is in the folder" "$(echo "$o" | tail -1 | grep -q '"end":"error This ZIP is damaged: 1 file(s) in it fail their checksum (first.txt). Nothing was extracted."' && cmp -s $T/before $T/after && echo 1)" "$o $(diff $T/before $T/after)"
 t 'POST unzipped' >/dev/null
+# (1.6.4 Part 29) an archive named in the signed-in account's own folder (/persist/accounts/ID/Documents/...: where the page's
+# files on the disk are) is read where Linux programs see that folder, /home/rudolf/Documents; another account's, a folder that
+# is not one of those, or nobody signed in: not read. (/home is this check's own here: a tmpfs in its mount namespace.)
+mount -t tmpfs none /home && mkdir -p /home/rudolf/Documents && cp $A/game.zip /home/rudolf/Documents/own.zip && chown -R 1000:1000 /home/rudolf
+echo u-ann > /run/rudolf/home-session
+o=$(t 'GET zip?path=/persist/accounts/u-ann/Documents/own.zip')
+ok "59. an archive in the signed-in account's Documents, named by the account's folder: listed" "$(echo "$o" | grep -q '^HTTP/1.1 200 OK|{"ok":true,"items":\[{"name":"Made Up Game/"' && echo 1)" "$o"
+o=$(t 'GET zip?path=/persist/accounts/u-bob/Documents/own.zip' 'GET zip?path=/persist/accounts/u-ann/.rudolf/own.zip' 'GET zip?path=/persist/accounts/u-ann/Documents/../Documents/own.zip' 'GET zip?path=/persist/accounts/u-ann/Other/own.zip')
+ok "60. ...another account's folder, a hidden one, a path with .., a folder Linux programs do not see: none read" "$([ "$(echo "$o" | grep -c '^HTTP/1.1 40[34]')" = 4 ] && echo 1)" "$o"
+rm -f /run/rudolf/home-session; o=$(t 'GET zip?path=/persist/accounts/u-ann/Documents/own.zip')
+ok "61. ...and with nobody signed in: not read" "$(echo "$o" | grep -q '^HTTP/1.1 40[34]' && echo 1)" "$o"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

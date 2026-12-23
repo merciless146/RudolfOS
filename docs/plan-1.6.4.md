@@ -3954,6 +3954,69 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
   owner's own); Home opens Emu's menu; pulling player 1's cable pauses the game; the same on Native and in Chromium mode;
   Steam's own controller settings still see the pads.
 
+### Part 29. RAR and 7-Zip archives: opened, extracted, and added to Emu's library (the owner, 2026-12-23)
+
+The owner, after a Dreamcast disc in a RAR was refused by Emu: "How would Emu be able to run RAR files for Dreamcast?", then
+"Write the plan and build it now for 1.6.4." Until now Rudolf OS read ZIP and TAR only: Archive Manager said it could not open a
+.rar or .7z (track A2's item 14 offered a Linux app instead), and Emu's Add games took ZIP alone. A disc image cannot be played from
+inside an archive (Flycast, like every emulator here, reads the disc's own file), so "running a RAR" means what a ZIP already gets:
+unpacked once into the game library, then played from there.
+
+**What reads them.** libarchive's RAR (1.5 to 4), RAR 5 and 7-Zip readers: BSD-licensed, already in the base layer (Flatpak's
+libostree uses libarchive.so.13, and everything it needs is there: read on the owner's Vivobook, 2026-12-23), so the system grows
+by one small program (about 32 KB) and no library. Not `unrar`: its licence forbids using its source to write a RAR packer and is
+not a free-software licence. Not 7-Zip's own program: 1.5 MB more, and a second parser to keep patched.
+
+**The risk, and what is done about it.** These files come from strangers, and RAR and 7-Zip readers have had memory faults found
+in them year after year (libarchive's too). So no existing program of Rudolf OS reads one: not rudolfd, not a root script, not the
+page. Only a new program does, `rudolf-unarc` (iso/sys/rudolf-unarc.c), which confines itself before it reads the first byte of the
+archive, always (it is not behind rudolfd's confinement switch), as the disc reader of Part 18 does.
+
+1. **`rudolf-unarc`: kind, list, extract; confined.** It opens the archive read-only and the folder to unpack into, then: no new
+   privileges, no capabilities, no core file, no other process, 1.25 GB of memory; Landlock with nothing readable and only that
+   one folder to make files and folders in, no TCP, no signals outside itself; seccomp with a short list (read, write, memory
+   without executable pages, and to unpack openat, mkdirat, utimensat, ftruncate), every other call refused and logged. Started as
+   root (Emu's shared library only) it first becomes the user `unarc` (958), who owns nothing. Only the three formats' readers are
+   enabled. It writes plain files and folders, each made with O_NOFOLLOW under the folder's own descriptor: never a link, a device
+   or a pipe; a name with "..", an absolute path or a drive letter refuses the whole archive; a name with a control character is
+   left out; a file never gets more bytes than the archive's list says. `kind` reads the first bytes only and names one part of an
+   archive in several. `confine-test` tries what must not work.
+   **Status (2026-12-23): built.** 64 of libarchive's own sample archives unpack under the confinement with no call refused; its
+   fuzzing samples end with "damaged", none with a fault.
+2. **In the image.** `iso/systools/addunarc.sh` puts the program in /usr/lib/rudolf, adds the user, copies a library only if the
+   base lacks it, and fails over 1 MB added. Called by mkrootfs.sh and ci_release.sh; the program is in hardcheck.py's list.
+   **Status: built.**
+3. **File Explorer and Archive Manager** (the on-disk path of 1.6.1: dlzip.sh, rudolfd's dl/zip, dlzip61.js). A .rar or .7z opens
+   in Archive Manager like a ZIP kept on the disk: its list, Extract here, Extract to…, the progress window, Cancel, the free-space
+   check, the antivirus's look at what came out, and "names were changed". dlzip.sh asks `rudolf-unarc kind` and uses it in place of
+   unzip for the list and the unpacking; everything after (free names, moving into place, links removed) is the ZIP's own code. A
+   small one kept in the page goes to the disk first (dlzToDisk), since the page cannot read it. Where rudolfd is not (the
+   browser-only version), the old sentence stays. **Status: built.**
+4. **Emu.** Add games and Open a file… take .rar and .7z as they take .zip: games-import.sh lists it with `rudolf-unarc`, unpacks
+   only the game files (all of it for a .gdi or .cue set) into its temporary folder, and places them as a ZIP's. The 7-Zip refusal of
+   1.6.1 goes. **Status: built.**
+5. **What is refused, in plain words.** A password ("protected by a password: Rudolf OS cannot open those"); one part of an
+   archive in several parts ("put the parts together on another computer, or get the archive as one file"); a damaged or cut-off
+   archive; a file whose checksum fails (nothing of the archive is kept); a dictionary larger than the memory allowed; more than
+   100,000 entries. Known: libarchive 3.7.2 does not check the checksum of a *stored* (uncompressed) file in a RAR 5.
+6. **Tests.** `iso/qt/host/unarc164_t.sh` (made-up archives only: 7-Zip ones made with 7z, RAR ones written by hand, stored, by
+   `fixtures/mkrar.py`, since no free program makes a RAR): the confinement test; the kinds; lists; extraction compared file by file;
+   names outside, absolute, with a control character; a part; a password; a file larger than it says; a cut-off archive; a failed
+   checksum; as root it leaves root; dlzip.sh's list and three ways of extracting with a RAR and a 7-Zip; games-import.sh with a RAR
+   holding a game, a .gdi set, and no game. Page: emuopen61_t.js (a RAR and a 7-Zip are asked about and added). In
+   `.github/workflows/unarc164-check.yml`. **Status: built.**
+
+7. **An archive in the account's own folders is opened where it is.** A small RAR or 7-Zip saved into Documents (a home on the
+   disk) is not copied to Downloads to be read: the page names it by its place (`/persist/accounts/ID/Documents/…`), and rudolfd's
+   dl/zip and dl/unzip read that as `/home/rudolf/Documents/…` (home_linux_path: the signed-in account's folders only, then the same
+   real-path check as before). This also makes a large ZIP in those folders listable, which the path check refused until now.
+   Checks: dlzip161api_t.sh 59-61, home56_t.js 18b, dlzip61_t.js 30b-30d. **Status: built.**
+
+**For the owner's computer:** a RAR and a 7-Zip opened in Archive Manager and extracted; a RAR with a game of yours added in Emu.
+**Not in this part:** making RAR or 7-Zip archives (Compress stays ZIP); passwords; archives in several parts; TAR.XZ and the other
+compressed TARs of track A2's item 14, which the same program could read with two more readers enabled, each to be judged first.
+
+
 ## The order
 **What is left of 1.6.4 (the owner's decisions of 2026-12-20; everything else in this plan is built).** In order, security first:
 1. **Part 23, sharing a folder (Samba)**: Claude, items 1 to 7 and 9; then item 8's pages (Freebuff, Claude reviewing).

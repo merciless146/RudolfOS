@@ -338,10 +338,12 @@ async function emuReadReal(path){const r=await fetch('/api/fs/read?path='+encode
 function emuSysOf(p){const l=p.toLowerCase(),top=p.startsWith(EMU_GAMES+'/')?p.slice(EMU_GAMES.length+1).split('/')[0]:'';
  if(/\.nds$/.test(l))return 'ds';if(/\.nes$/.test(l))return 'nes';if(/\.(z64|n64|v64)$/.test(l))return 'n64';if(/\.(gdi|cdi)$/.test(l))return 'dc';if(/\.(md|gen|smd)$/.test(l))return 'md';if(/\.(cue|pbp)$/.test(l))return 'ps1';
  if(/\.chd$/.test(l))return top=='PS1'?'ps1':'dc';if(/\.bin$/.test(l))return top=='PS1'?'ps1':'md';return /\.(sfc|smc)$/.test(l)?'snes':''}
+/* (1.6.4 Part 29) the archives Add games unpacks: a ZIP, and with rudolf-unarc a RAR or a 7-Zip */
+const EMU_ARC_RE=/\.(zip|rar|7z)$/i;
 /* (1.6.4, the owner 2026-12-22: a RAR was "not a Super Nintendo game") a file that is no game file Emu knows: said as it is, once, before
    it is read; every name without a known ending was taken for a Super Nintendo game's */
 function emuUnknown(name){if(emuSysOf(name)||EMU_GB_RE.test(name))return false;const e=(/\.([^.]{1,8})$/.exec(name)||[])[1]||'';
- const m=/^7z$/i.test(e)?name+' is a 7-Zip file, which Emu cannot unpack. Unpack it first (or use a ZIP), then add the game.':/^(rar|tar|gz|tgz|xz|bz2|zst)$/i.test(e)?`${name} is ${/^rar$/i.test(e)?'a RAR':'a '+e.toUpperCase()} archive, not a game file. The only archives Emu opens are ZIP files.`:/^zip$/i.test(e)?name+' is a ZIP file: add it with “Add games…”, which unpacks it.':`${name} is not a game file Emu knows. Emu opens ZIP files and games ending in .nes, .sfc, .smc, .nds, .gb, .gbc, .gba, .md, .gen, .smd, .bin, .z64, .n64, .v64, .chd, .cdi, .gdi, .cue or .pbp.`;
+ const m=/^(tar|gz|tgz|xz|bz2|zst)$/i.test(e)?`${name} is a ${e.toUpperCase()} archive, not a game file. The archives Emu opens are ZIP, RAR and 7-Zip files.`:/^(zip|rar|7z)$/i.test(e)?name+' is an archive: add it with “Add games…”, which unpacks it.':`${name} is not a game file Emu knows. Emu opens ZIP, RAR and 7-Zip files and games ending in .nes, .sfc, .smc, .nds, .gb, .gbc, .gba, .md, .gen, .smd, .bin, .z64, .n64, .v64, .chd, .cdi, .gdi, .cue or .pbp.`;
  notify('Emu',m,{kind:'error'});return true}
 async function emuOpenReal(path){const sys=emuSysOf(path),name=path.split('/').pop();
  if(EMU_GB_RE.test(name)){try{const P=typeof gbPlayer=='function'&&gbPlayer();if(P&&P.loadAny)P.loadAny(await emuReadReal(path),name)}catch(e){notify('Emu',e.message,{kind:'error'})}return}   /* (it was tried as a Super Nintendo game) */
@@ -357,14 +359,14 @@ async function emuOpenDrive(p){const v=node(p);if(typeof v!='string'||emuUnknown
    large files chosen with "Open a file…" are not read into the page: the picker hands over their place on the disk
    (picker26.js data-rf-real), and Emu adds them to the game library (rudolfd games/import: a ZIP is unpacked, a .gdi or
    .cue with its tracks) and plays one that was added; a cartridge in a usual place plays from where it is */
-const EMU_REAL_RE='\\.(zip|chd|cdi|gdi|cue|pbp|z64|n64|v64|7z)$';
+const EMU_REAL_RE='\\.(zip|rar|7z|chd|cdi|gdi|cue|pbp|z64|n64|v64)$';
 async function emuOpenPaths(paths){const p=paths[0],name=p.split('/').pop(),guest=USER&&USER.r=='guest';
  if(paths.every(x=>x.startsWith(EMU_GAMES+'/')))return emuOpenReal(p);
- {const bad=paths.map(x=>x.split('/').pop()).find(x=>!emuSysOf(x)&&!EMU_GB_RE.test(x)&&!/\.zip$/i.test(x));if(paths.length==1&&bad){emuUnknown(bad);return}}
+ {const bad=paths.map(x=>x.split('/').pop()).find(x=>!emuSysOf(x)&&!EMU_GB_RE.test(x)&&!EMU_ARC_RE.test(x));if(paths.length==1&&bad){emuUnknown(bad);return}}
  if(paths.length==1&&/\.(gb|gbc|gba|nes|sfc|smc|nds|md|gen|smd)$/i.test(name))return emuOpenReal(p);
  if(guest){notify('Emu','Discs and ZIP files play from the game library, which the Guest account cannot add to. Sign in to your own account.',{kind:'error'});return}
  if(!paths.every(x=>/^\/(home\/rudolf\/(Downloads|Documents)|media)\//.test(x))){notify('Emu','Games are added from Downloads, Documents or a USB drive. Copy '+name+' to Downloads first.',{kind:'error'});return}
- if(!await emuAsk('Add to the game library?',ttUi`<p>${paths.length>1?paths.length+' files':name} ${paths.length>1?'are':'is'} added to Emu's game library${/\.zip$/i.test(name)?' (the ZIP is unpacked)':''}, then ${paths.length>1?'they play':'it plays'} from there. The original stays where it is.</p>`,'Add'))return;
+ if(!await emuAsk('Add to the game library?',ttUi`<p>${paths.length>1?paths.length+' files':name} ${paths.length>1?'are':'is'} added to Emu's game library${/\.zip$/i.test(name)?' (the ZIP is unpacked)':EMU_ARC_RE.test(name)?' (the archive is unpacked)':''}, then ${paths.length>1?'they play':'it plays'} from there. The original stays where it is.</p>`,'Add'))return;
  try{await lxApi('games/import',paths.join('\n'))}catch(e){notify('Emu',e.message,{kind:'error'});return}
  const W=win('Adding to the game library','🦤',460,190);W.body.innerHTML=ttUi`<p class='msg eanote'>Starting…</p><div class='dsbar'><i style='width:3%'></i></div><pre class='msg eares' style='white-space:pre-wrap;max-height:70px;overflow:auto'></pre>`;
  const note=W.body.querySelector('.eanote'),bar=W.body.querySelector('.dsbar i'),res=[],added=[];
@@ -374,10 +376,10 @@ async function emuOpenPaths(paths){const p=paths[0],name=p.split('/').pop(),gues
  note.textContent=/^done /.test(last)?(added.length?'Added: '+last.slice(5)+'.':'Nothing was added: '+(res[0]||last.slice(5))):'Adding stopped: '+last;
  try{EMU_LIBW&&wins.includes(EMU_LIBW)&&EMU_LIBW.refresh()}catch(e){}
  if(added.length==1){const a=added[0],full=EMU_GAMES+'/'+a;setTimeout(()=>{try{W.close()}catch(e){}emuOpenReal(full)},900)}}
-async function emuPickFile(){const ps=await explorerPick({mode:'open',types:[['Game files',['NES','SFC','SMC','NDS','GB','GBC','GBA','MD','GEN','SMD','BIN','ZIP','CHD','CDI','GDI','CUE','PBP','Z64','N64','V64']]],who:'Emu'});if(!ps)return;
- const p=ps[0],name=p.at(-1);if(!/\.zip$/i.test(name)&&emuUnknown(name))return;
+async function emuPickFile(){const ps=await explorerPick({mode:'open',types:[['Game files',['NES','SFC','SMC','NDS','GB','GBC','GBA','MD','GEN','SMD','BIN','ZIP','RAR','7Z','CHD','CDI','GDI','CUE','PBP','Z64','N64','V64']]],who:'Emu'});if(!ps)return;
+ const p=ps[0],name=p.at(-1);if(!EMU_ARC_RE.test(name)&&emuUnknown(name))return;
  /* (1.6.1: a ZIP, a disc image or a large file is added by its place on the disk, not read into the page) */
- if(/\.(zip|chd|cdi|gdi|cue|pbp|z64|n64|v64|7z)$/i.test(name)){await lxSync().catch(()=>{});const reals=ps.map(x=>lxRealPath(x)).filter(Boolean);
+ if(/\.(zip|rar|7z|chd|cdi|gdi|cue|pbp|z64|n64|v64)$/i.test(name)){await lxSync().catch(()=>{});const reals=ps.map(x=>lxRealPath(x)).filter(Boolean);
   if(reals.length)return emuOpenPaths(reals);
   notify('Emu',name+' is added from Downloads, Documents or a USB drive. Copy it there first.',{kind:'error'});return}
  const f=xpickFileOf(p);if(!f)return;
@@ -424,7 +426,7 @@ async function emuLibrary(){if(EMU_LIBW&&wins.includes(EMU_LIBW)){EMU_LIBW.focus
  if(RD)lxApi('games/info').catch(()=>{});draw();refresh();return W}
 /* ---------- adding games: copied on the Rudolf OS side, so big DS games never pass through the page ---------- */
 async function emuAddGames(done){const W=win('Add games to the library','🦤',620,520);W.body.classList.add('emuadd');
- W.body.innerHTML=ttUi`<p class='msg'>Choose where your games are, tick them, then press Add. ZIP files are unpacked; games already in the library are skipped.</p><div class='eaplaces'></div><div class='eapath msg'></div><div class='ealist'></div>
+ W.body.innerHTML=ttUi`<p class='msg'>Choose where your games are, tick them, then press Add. ZIP, RAR and 7-Zip files are unpacked; games already in the library are skipped.</p><div class='eaplaces'></div><div class='eapath msg'></div><div class='ealist'></div>
   <div class='rmrow' style='justify-content:flex-start'><button class='eaall'>Select all</button><button class='eago pri' disabled>Add</button></div><div class='eaprog' hidden><div class='eastep'></div><div class='dsbar'><i></i></div></div><div class='msg eares'></div>`;
  const q=s=>W.body.querySelector(s);let cur='',sel=new Set();
  const places=[['⬇️ Downloads','/home/rudolf/Downloads'],['📄 Documents','/home/rudolf/Documents']];
@@ -434,7 +436,7 @@ async function emuAddGames(done){const W=win('Add games to the library','🦤',6
  const show=async p=>{cur=p;sel=new Set();q('.eapath').textContent=p;const L=q('.ealist');L.innerHTML=ttUi`<div class='msg'>Reading…</div>`;let it=[];try{it=(await rd('fs/list?path='+encodeURIComponent(p))).items}catch(e){L.innerHTML=ttUi`<div class='msg'>${e.message}</div>`;return}
   it.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));L.replaceChildren();
   if(p!='/home/rudolf/Downloads'&&p!='/home/rudolf/Documents'&&p.split('/').length>3){const up=document.createElement('div');up.className='earow';up.textContent='⬆️ ..';up.onclick=()=>show(p.replace(/\/[^/]+$/,''));L.appendChild(up)}
-  const ok=it.filter(i=>i.dir||/\.(gb|gbc|gba|nes|sfc|smc|nds|z64|n64|v64|gdi|cdi|chd|md|gen|smd|bin|cue|pbp|zip)$/i.test(i.name));if(!ok.length){const m=document.createElement('div');m.className='msg';m.textContent=`No Game Boy (.gb, .gbc, .gba), NES (.nes), SNES (.sfc, .smc), DS (.nds), Nintendo 64 (.z64, .n64, .v64), Genesis (.md, .gen, .smd, .bin), PlayStation (.cue with its tracks, .chd, .pbp; BIOS files scph*.bin), Dreamcast (.gdi with its tracks, .cdi, .chd) or ZIP files here.`;L.append(m)}
+  const ok=it.filter(i=>i.dir||/\.(gb|gbc|gba|nes|sfc|smc|nds|z64|n64|v64|gdi|cdi|chd|md|gen|smd|bin|cue|pbp|zip|rar|7z)$/i.test(i.name));if(!ok.length){const m=document.createElement('div');m.className='msg';m.textContent=`No Game Boy (.gb, .gbc, .gba), NES (.nes), SNES (.sfc, .smc), DS (.nds), Nintendo 64 (.z64, .n64, .v64), Genesis (.md, .gen, .smd, .bin), PlayStation (.cue with its tracks, .chd, .pbp; BIOS files scph*.bin), Dreamcast (.gdi with its tracks, .cdi, .chd) or ZIP, RAR or 7-Zip files here.`;L.append(m)}
   ok.forEach(i=>{const r=document.createElement('label');r.className='earow';if(i.dir){r.textContent='📁 '+i.name;r.onclick=()=>show(p+'/'+i.name)}else{r.innerHTML=ttUi`<input type='checkbox'> <span></span><small></small>`;r.querySelector('span').textContent=i.name;r.querySelector('small').textContent=fmtB(i.size);
    r.querySelector('input').onchange=e=>{e.target.checked?sel.add(p+'/'+i.name):sel.delete(p+'/'+i.name);q('.eago').disabled=!sel.size}}L.appendChild(r)});q('.eago').disabled=true};
  q('.eaall').onclick=()=>{W.body.querySelectorAll('.ealist input').forEach(c=>{if(!c.checked){c.checked=true;c.onchange({target:c})}})};

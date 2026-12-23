@@ -29,8 +29,22 @@
 export PATH=${DLZIP_TEST_PATH:+$DLZIP_TEST_PATH:}/usr/sbin:/usr/bin:/sbin:/bin
 MAX=20000; TAB=$(printf '\t'); NL='
 '
+# 1.6.4 (docs/plan-1.6.4.md Part 29): a RAR or a 7-Zip archive is listed and unpacked by rudolf-unarc, the confined reader, in
+# unzip's place; told by the file's first bytes (rudolf-unarc kind), never by its name. Everything else here is the ZIP's own.
+UNARC=${DLZIP_UNARC:-/usr/lib/rudolf/rudolf-unarc}; KW=ZIP
+kind() { k=no; [ -x "$UNARC" ] && k=$("$UNARC" kind "$1" 2>/dev/null); case "$k" in rar|rar-part|7z) ;; *) k=no;; esac; echo "$k"; }
+# what rudolf-unarc said in place of a list or of files ("unarc WHY ..."), as a sentence
+unarc_why() { case "$1" in
+	locked*) echo "This archive is protected by a password. Rudolf OS cannot open those.";;
+	part*) echo "This is one part of an archive in several parts. Rudolf OS opens only archives that are one file.";;
+	memory*) echo "This archive needs more memory to unpack than Rudolf OS allows for one.";;
+	toomany*) echo "This archive holds more than 100,000 files and folders, more than Rudolf OS unpacks.";;
+	toobig\ *) echo "A file in this archive (${1#toobig }) is larger than the archive says, so it is not extracted.";;
+	outside\ *) echo "This archive has an entry that points outside it (${1#outside }), so it is not extracted.";;
+	*) echo "This archive is damaged or cut short, so it is not extracted.";; esac; }
 # the entries' lines of unzip -l (Info-ZIP's and BusyBox's: "SIZE DATE TIME NAME"), whole names, as games-import.sh reads them
-entries() { { unzip -l "$1" 2>/dev/null; echo "rc $?"; } | awk '
+entries() { case "$(kind "$1")" in rar|rar-part|7z) "$UNARC" list "$1" 2>/dev/null; return;; esac
+	{ unzip -l "$1" 2>/dev/null; echo "rc $?"; } | awk '
 	$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9][0-9-]*[0-9]$/ && $3 ~ /^[0-9][0-9]*:[0-9][0-9]$/ && NF >= 4 { s = $1; sub(/^ *[0-9]+ +[^ ]+ +[^ ]+ +/, ""); print "e " s " " $0; next }
 	/^rc [0-9]+$/ { print }'; }
 # (1.6.3 Part 26, item 6) a ZIP's checksums, read with unzip -t: "damaged N NAMES" (the first three, ", " between) when N files
@@ -43,14 +57,20 @@ tested() { { unzip -t "$1" </dev/null 2>&1; echo "rc $?"; } | awk '
 as_user() {   # verb args...: this script again as the desktop user (never as root)
 	if [ "$(id -u)" = 0 ]; then su -s /bin/sh "${DLZIP_USER:-rudolf}" -c 'PATH=$1; export PATH; shift; exec /bin/sh "$0" "$@"' "$0" "$PATH" "$@" </dev/null
 	else /bin/sh "$0" "$@" </dev/null; fi; }
-fail() { echo "error $*"; exit 3; }
+fail() { m=$*; [ "$KW" = ZIP ] || m=$(printf '%s' "$m" | sed "s/ZIP/$KW/g"); echo "error $m"; exit 3; }
 case "$1" in
 list) [ "$(id -u)" = 0 ] && { as_user list "$2"; exit $?; }
 	[ -f "$2" ] || fail "The file is not there any more."
+	LK=$(kind "$2")
 	entries "$2" | awk -v max=$MAX '
 		/^e / { n++; s = $2; b += s; if (n <= max) { sub(/^e [0-9]+ /, ""); print "entry " s " " $0 } else more = 1; next }
 		/^rc / { rc = $2 }
-		END { if (!n && rc) { print "error This file is not a ZIP archive, or it is damaged."; exit 3 } if (more) print "more"; printf "total %d %.0f\n", n, b }' || exit $?
+		/^unarc / { why = substr($0, 7) }
+		END { if (why != "") { print "unarc " why; exit 4 } if (!n && rc) { print "error This file is not a ZIP archive, or it is damaged."; exit 3 } if (more) print "more"; printf "total %d %.0f\n", n, b }' > "${TMPDIR:-/tmp}/.dlzip-list.$$"; lrc=$?
+	why=$(sed -n 's/^unarc //p' "${TMPDIR:-/tmp}/.dlzip-list.$$" | head -1)
+	if [ -n "$why" ]; then rm -f "${TMPDIR:-/tmp}/.dlzip-list.$$"; echo "error $(unarc_why "$why")"; exit 3; fi
+	cat "${TMPDIR:-/tmp}/.dlzip-list.$$"; rm -f "${TMPDIR:-/tmp}/.dlzip-list.$$"; [ $lrc = 0 ] || exit $lrc
+	[ "$LK" = no ] || exit 0   # (a RAR's or a 7-Zip's checksums are tested as it is extracted)
 	# (1.6.3 Part 26, item 6) its checksums too, for an archive up to DLZIP_TEST_MAX (128 MB: a second or two, within rudolfd's
 	# time for a list); a larger one is tested as it is extracted, which keeps nothing of a damaged one either
 	[ "$(stat -c %s "$2" 2>/dev/null || echo 0)" -le "${DLZIP_TEST_MAX:-134217728}" ] && tested "$2"
@@ -87,10 +107,12 @@ if [ "$M" = into ]; then
 	[ -w "$I" ] || fail "That folder cannot be written."
 fi
 [ -f "$Z" ] || fail "The ZIP is not there any more."
+K=$(kind "$Z"); case "$K" in rar|rar-part) KW="RAR file";; 7z) KW="7-Zip file";; esac
 U=""; trap '[ -n "$U" ] && rm -rf "$U" "$U.paths" "$U.out" "$U.st" "$U.bad" "$U".tops-* "$U".roots-* 2>/dev/null' EXIT; trap 'exit 5' INT TERM HUP
 W=$(mktemp "$D/.unzip-list-XXXXXX") || fail "$FOLD cannot be written."
 entries "$Z" > "$W"
-rc=$(sed -n 's/^rc //p' "$W"); N=$(awk '/^e / && !/\/$/ {n++} END {print n+0}' "$W")
+why=$(sed -n 's/^unarc //p' "$W" | head -1); [ -z "$why" ] || { rm -f "$W"; fail "$(unarc_why "$why")"; }
+rc=$(sed -n 's/^rc //p' "$W" | head -1); N=$(awk '/^e / && !/\/$/ {n++} END {print n+0}' "$W")
 if [ "$N" = 0 ] && ! grep -q '^e ' "$W"; then rm -f "$W"; [ "$rc" = 0 ] && fail "The ZIP is empty." || fail "This file is not a ZIP archive, or it is damaged."; fi
 # an entry with ".." or an absolute path (also as Windows writes them) refuses the whole ZIP: it was made to write elsewhere
 bad=$(sed -n 's/^e [0-9]* //p' "$W" | grep -E -m1 '(^|[/\\])\.\.([/\\]|$)|^[/\\]|^[A-Za-z]:')
@@ -109,7 +131,7 @@ echo "total $N $BYTES"
 # unpack, a progress line for each file. A path unzip names outside the folder stops it (it never should: ".." and absolute
 # paths were refused above, and both unzips make links last)
 rm -f "$U.st"
-{ cd "$U" && (ulimit -f $LIM 2>/dev/null; exec unzip -o "$Z" -d "$U") 2>&1; echo "rc $?"; } | { i=0; while IFS= read -r l; do
+{ cd "$U" && (ulimit -f $LIM 2>/dev/null; [ "$K" = no ] || exec "$UNARC" extract "$Z" "$U"; exec unzip -o "$Z" -d "$U") 2>&1; echo "rc $?"; } | { i=0; while IFS= read -r l; do
 	case "$l" in
 	*"inflating: "*|*"extracting: "*)
 		f=${l#*ing: }; f=${f%"${f##*[! ]}"}
@@ -120,6 +142,7 @@ rm -f "$U.st"
 		case "$f" in /*|../*|*/../*|..) echo "outside $f" > "$U.st"; exit 4;; esac
 		printf '%s\n' "$f" >> "$U.paths"; i=$((i+1)); echo "progress $i $N $f"
 		[ -e "$STOP" ] && { echo stopped > "$U.st"; exit 5; } ;;
+	"unarc "*) [ "$K" = no ] || echo "$l" > "$U.st";;
 	*"crc error"*) printf '%s\n' "${last:-?}" >> "$U.bad";;   # (BusyBox's, after the file it was writing; it stops there)
 	"rc "*) exit "${l#rc }";; esac
 done; }; urc=$?
@@ -131,6 +154,8 @@ if [ -s "$U.bad" ]; then
 	[ "$nb" -gt 3 ] && w="$w, ..."
 	fail "This ZIP is damaged: $nb file(s) in it fail their checksum ($w). Nothing was extracted."
 fi
+case "$st" in unarc\ *) fail "$(unarc_why "${st#unarc }")";; esac
+[ "$K" = no ] || [ "$urc" = 0 ] || fail "This ZIP could not be unpacked: it may be damaged."
 case "$st" in outside\ *) fail "unzip wrote ${st#outside } outside the folder: the ZIP is not extracted.";; stopped) echo "stopped 0 0"; exit 0;; esac
 [ "$urc" -le 1 ] 2>/dev/null || fail "The ZIP could not be unpacked (unzip stopped with $urc): it may be damaged, protected by a password, or a file in it larger than it says."
 # links (and anything else that is not a file or a folder) are removed, never followed; a file unzip wrote through a link that was
@@ -154,7 +179,7 @@ if [ "$M" = beside ] || [ "$M" = into ]; then
 	rm -f "$U.paths" "$U.out" "$U.st"
 	if [ "$M" = beside ]; then
 		# the folder beside the ZIP, named after it: one rename, so nothing of it is there half-written
-		bn=${Z##*/}; case "$bn" in *.[Zz][Ii][Pp]) bn=${bn%.*};; esac
+		bn=${Z##*/}; case "$bn" in *.[Zz][Ii][Pp]|*.[Rr][Aa][Rr]|*.7[Zz]) bn=${bn%.*};; esac
 		case "$bn" in ""|.*) bn=unzipped;; esac
 		to=$bn; k=2
 		while [ -e "$D/$to" ] || [ -L "$D/$to" ]; do [ $k -lt 10000 ] || fail "There is no free name beside the ZIP for its folder."; to="$bn ($k)"; k=$((k+1)); done

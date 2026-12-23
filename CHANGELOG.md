@@ -5,6 +5,18 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **RAR and 7-Zip archives open (the owner, 2026-12-23; plan Part 29).** File Explorer and Archive Manager list a RAR or a 7-Zip file
+  and extract it (Extract here, or into a folder of its own), and Emu's Open a file and Add games take a game packed in one, as they
+  take a ZIP. They are read by a small program of Rudolf OS's own, `rudolf-unarc`, built on libarchive (already in the image, so the
+  image grows by about 40 KB): it runs as a user of its own that owns nothing, may write only into the one new folder it was given
+  (Landlock), may make only the system calls reading an archive needs (seccomp), and has a memory limit, because these two formats'
+  readers are where archive programs have had their faults. An entry named outside the folder (`..`, an absolute name) refuses the
+  whole archive; links and devices are never made; a file larger than the archive says it is stops the extraction; a failed checksum
+  or a cut-off archive is said and nothing of it is kept. Not opened, and said in plain words: an archive with a password, and one
+  part of an archive in several parts. Nothing is ever made into a RAR. An archive in the account's own folders is opened where it
+  is (rudolfd reads `/persist/accounts/ID/Documents/…` as `/home/rudolf/Documents/…`, for the signed-in account only). Checks:
+  `iso/qt/host/unarc164_t.sh` (47), `dlzip161api_t.sh` (62), `dlzip61_t.js` (46), `home56_t.js` (25), `emuopen61_t.js` (16).
+
 - **Emu says what a file is when it cannot open it (found by the owner).** Any file whose ending Emu does not know was taken for a Super
   Nintendo game, so a RAR archive "does not look like a Super Nintendo game". Now it says that the file is a RAR (or another) archive
   and that ZIP is the one it opens, or that it is no game file Emu knows and which are. A Game Boy game opened from a USB drive plays;

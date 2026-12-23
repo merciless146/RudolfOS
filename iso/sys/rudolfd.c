@@ -4022,8 +4022,12 @@ static void api_dl(struct req *r, const char *what, int post)
 		if (!acct || !*acct || !strcmp(acct, "shared") || !dl_acct_ok(acct)) { reply_err(r->fd, 400, "which account?"); return; }
 		if (!dlz_acct_mine(acct)) { reply_err(r->fd, 403, "another account's Downloads is not yours"); return; }
 		size_t nl = name ? strlen(name) : 0;
-		if (!dl_name_ok(name) || nl < 5 || strcasecmp(name + nl - 4, ".zip")) { reply_err(r->fd, 400, "only a .zip file"); return; }
-		if (r->blen < 22 || memcmp(r->body, "PK", 2) || !((r->body[2] == 3 && r->body[3] == 4) || (r->body[2] == 5 && r->body[3] == 6))) { reply_err(r->fd, 422, "this is not a ZIP archive"); return; }
+		/* (1.6.4 Part 29: or a RAR or a 7-Zip archive, by its name and its first bytes the same way; the page never reads those) */
+		int kz = nl >= 5 && !strcasecmp(name + nl - 4, ".zip"), kr = nl >= 5 && !strcasecmp(name + nl - 4, ".rar"), k7 = nl >= 4 && !strcasecmp(name + nl - 3, ".7z");
+		if (!dl_name_ok(name) || !(kz || kr || k7)) { reply_err(r->fd, 400, "only a .zip, .rar or .7z file"); return; }
+		if (kz && (r->blen < 22 || memcmp(r->body, "PK", 2) || !((r->body[2] == 3 && r->body[3] == 4) || (r->body[2] == 5 && r->body[3] == 6)))) { reply_err(r->fd, 422, "this is not a ZIP archive"); return; }
+		if (kr && (r->blen < 20 || memcmp(r->body, "Rar!\x1a\x07", 6))) { reply_err(r->fd, 422, "this is not a RAR archive"); return; }
+		if (k7 && (r->blen < 32 || memcmp(r->body, "7z\xbc\xaf\x27\x1c", 6))) { reply_err(r->fd, 422, "this is not a 7-Zip archive"); return; }
 		char hd[300]; if (!dl_acct_dir(acct, hd, sizeof hd)) { reply_err(r->fd, 400, "which account?"); return; }
 		int dd = dl_open_dir(hd, O_PATH); if (dd < 0) { reply_err(r->fd, 500, "the account's Downloads folder cannot be opened"); return; }
 		{ int df = dl_open_dir(hd, O_RDONLY); struct statvfs v; int roomy = df >= 0 && !fstatvfs(df, &v) && (unsigned long long)v.f_bavail * v.f_frsize >= (unsigned long long)r->blen + (64ull << 20);

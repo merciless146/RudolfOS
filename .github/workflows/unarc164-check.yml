@@ -1,0 +1,33 @@
+# RAR and 7-Zip archives (1.6.4 Part 29, 2026-12-23): rudolf-unarc built as the release builds it, its confinement tried, every
+# kind of archive and refusal with made-up archives (the 7-Zip ones made by 7z, the RAR ones written by hand), and the two scripts
+# that use it (dlzip.sh, games-import.sh), with GNU tools and with BusyBox's shell. As root: it must leave root.
+name: RAR and 7-Zip check
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/sys/rudolf-unarc.c', 'iso/sys/rudolf-confine.h', 'iso/systools/addunarc.sh', 'iso/sys/root/usr/lib/rudolf/dlzip.sh',
+      'iso/sys/root/usr/lib/rudolf/games-import.sh', 'iso/qt/host/unarc164_t.sh', 'iso/qt/host/fixtures/mkrar.py',
+      '.github/workflows/unarc164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  unarc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc libarchive-dev p7zip-full unzip busybox python3 >/dev/null
+      - name: Built with the release's flags, and hardened
+        run: |
+          . iso/systools/hardflags.sh
+          gcc -O2 $HARD -Wall -Werror -o /tmp/rudolf-unarc iso/sys/rudolf-unarc.c -larchive
+          python3 iso/systools/hardcheck.py /tmp/rudolf-unarc
+      - name: The reader and the scripts that use it (as root; it leaves root)
+        run: sudo sh iso/qt/host/unarc164_t.sh
+      - name: ...with BusyBox's shell too
+        run: sudo env SH="busybox sh" sh iso/qt/host/unarc164_t.sh
+      - name: ...and not as root (confined all the same)
+        run: sh iso/qt/host/unarc164_t.sh

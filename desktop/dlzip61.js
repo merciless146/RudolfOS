@@ -18,9 +18,18 @@ window.__dlzip61=1;
 const DLZ={run:null};
 /* the account's folder (acct) and the file's name on the disk for a reference to a ZIP kept on the disk, or null; 1.6.3 Part 10,
    item 1: a ZIP at any other path the account may read says just where it is (p), and is listed and extracted there */
-function dlzOf(path){const v=node(path),i=isDlRef(v)&&dlRefInfo(v);if(!i||ext(path.at(-1))!='ZIP')return null;
+/* 1.6.4 (docs/plan-1.6.4.md Part 29): a RAR or a 7-Zip archive the same way: rudolfd's dlzip.sh hands it to rudolf-unarc, the confined
+   reader; the page never reads one, so even a small one goes to the disk first (dlzToDisk) */
+const DLZ_EXT=/^(ZIP|RAR|7Z)$/,dlzArc=p=>Array.isArray(p)&&/^(RAR|7Z)$/.test(ext(p.at(-1)));
+/* a small RAR or 7-Zip kept in the page, in a home that is on the disk (home56.js): the file is there too, in one of the folders
+   Linux apps see, so it is named where it is and nothing is moved (a larger one is a reference to that same place already) */
+function dlzHomeFile(path){const v=node(path);if(typeof v!='string'||isDlRef(v)||!dlzArc(path)||typeof hdOn!='function'||!hdOn())return null;
+ const hp=homePath(),rest=path.slice(hp.length);if(rest.length<2||!hp.every((x,k)=>path[k]==x)||!HD_TOP[rest[0]]||rest[0]=='DOWNLOADS')return null;   /* (Downloads has its own store: dlzToDisk) */
+ const rel=hdRel(rest),s=HD.snap.get(rel);if(!s||s.d||s.v!==v||!s.ver)return null;   /* (written, and as the page has it) */
+ return {p:HD_ROOT+HD.acct+'/'+rel,s:hdBytes(v).length}}
+function dlzOf(path){const v=node(path),i=(isDlRef(v)&&dlRefInfo(v))||dlzHomeFile(path);if(!i||!DLZ_EXT.test(ext(path.at(-1))))return null;
  const p=String(i.p||''),m=/^\/home\/rudolf\/Downloads\/\.accounts\/([a-z0-9-]{1,64})\/([^/]+)$/.exec(p);
- if(m)return {i,acct:m[1],name:m[2]};return p.charAt(0)=='/'&&/\.zip$/i.test(p)?{i,p}:null}
+ if(m)return {i,acct:m[1],name:m[2]};return p.charAt(0)=='/'&&/\.(zip|rar|7z)$/i.test(p)?{i,p}:null}
 const dlzQ=z=>z.acct?'name='+encodeURIComponent(z.name)+'&acct='+encodeURIComponent(z.acct):'path='+encodeURIComponent(z.p);
 const dlzC=s=>String(s).toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,60)||'_';
 const dlzWait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -45,7 +54,7 @@ async function dlZipWin(path){const nm=path.at(-1),z=dlzOf(path);
  const q=s=>W.body.querySelector(s),list=q('.dlzl'),stat=q('.dlzs'),bx=q('.dlzx'),tx=q('.dlzt');
  bx.onclick=()=>dlZipExtract(path);
  tx.onclick=()=>dlZipTo(path);
- let j;try{j=await rd('dl/zip?'+dlzQ(z))}catch(e){stat.textContent=/not a ZIP/.test(e.message)?e.message:'This archive could not be read ('+e.message+').';return W}
+ let j;try{j=await rd('dl/zip?'+dlzQ(z))}catch(e){stat.textContent=/not a ZIP|^This archive |^This is one part /.test(e.message)?e.message:'This archive could not be read ('+e.message+').';return W}
  const items=j.items||[],files=items.filter(x=>!x.dir),t=document.createElement('table');
  t.innerHTML=ttUi`<thead><tr><th>Name</th><th style="text-align:right">Size</th></tr></thead><tbody></tbody>`;const tb=t.querySelector('tbody');
  items.slice(0,3000).forEach(x=>{const r=tb.insertRow(),a=r.insertCell(),b=r.insertCell();a.textContent=(x.dir?'📁 ':'📄 ')+x.name;b.style.textAlign='right';b.textContent=x.dir?'':fmtB(x.size)});
@@ -200,7 +209,7 @@ function dlzPick(start,acct){return new Promise(res=>{
  up.onclick=()=>{if(drv){const p=drv.path.replace(/\/+$/,''),i=p.lastIndexOf('/');drv={path:i>0?p.slice(0,i):'/',label:drv.label}}else if(at.length>1)at=at.slice(0,-1);draw()};
  W.body.querySelector('.dlzpo').onclick=()=>{if(drv)return fin({disk:drv.path});if(!acct){sel.focus();return}fin({vfs:at})};
  W.body.querySelector('.dlzpc').onclick=()=>fin(null);W.onclose=()=>{if(!done){done=true;res(null)}};draw()})}
-const dlzIs=path=>Array.isArray(path)&&isDlRef(node(path))&&ext(path.at(-1))=='ZIP';
+const dlzIs=path=>Array.isArray(path)&&DLZ_EXT.test(ext(path.at(-1)))&&(isDlRef(node(path))||!!dlzHomeFile(path));
 /* File Explorer's Open with: Archive Manager for such a ZIP too (dl27.js lists only the built-in viewer and Linux apps); as Archive
    Manager, so on the native desktop it is a window of its own (launchWith, oneapp59.js) */
 {const _of=openersFor;openersFor=function(path){const l=_of.apply(this,arguments);if(!dlzIs(path))return l;const k=l.findIndex(o=>o&&o[0]=='disk');
@@ -213,17 +222,21 @@ const dlzIs=path=>Array.isArray(path)&&isDlRef(node(path))&&ext(path.at(-1))=='Z
    size limit). A smaller one stays the page's, read as before; so does any one when rudolfd is not there or refuses. Says true when
    the ZIP is now on the disk. */
 async function dlzToDisk(path,big){
- if(!Array.isArray(path)||ext(path.at(-1))!='ZIP'||typeof RD=='undefined'||!RD||!USER)return false;
+ if(!Array.isArray(path)||!DLZ_EXT.test(ext(path.at(-1)))||typeof RD=='undefined'||!RD||!USER)return false;
  const par=path.slice(0,-1),d=node(par),nm=path.at(-1),v=d&&d[nm];
  if(!isDir(d)||typeof v!='string'||!v.startsWith('data:')||!fsCanWrite(par))return false;
  let b;try{b=dataToBlob(v)}catch(e){return false}
- if(b.size<=DL_SMALL&&!big)return false;   /* (1.6.4, track A2 item 2: big, one that unpacks to more than the page may hold) */
+ if(b.size<=DL_SMALL&&!big&&!dlzArc(path))return false;   /* (a RAR or a 7-Zip of any size: only the disk's reader opens it) */   /* (1.6.4, track A2 item 2: big, one that unpacks to more than the page may hold) */
  let r;try{r=await rdPost('dl/put?acct='+encodeURIComponent(dlAcct())+'&name='+encodeURIComponent(nm.toLowerCase()),b)}catch(e){console.warn('dl/put',e);return false}
  if(!r||typeof r.path!='string')return false;
  if(node(par)!==d||d[nm]!==v)return false;   /* (changed meanwhile: the disk's copy is left for dlAdopt, the page's stays) */
  d[nm]=dlMkRef(r.path,r.size,'full');dlRefsAdd(r.path);fsSave();if(typeof EXPL!='undefined')EXPL.forEach(f=>{try{f()}catch(e){}});
  return true}
+const DLZ_NO='Rudolf OS opens RAR and 7-Zip archives that are in your own files or on a drive, on an installed Rudolf OS.';
 {const _aa=archiveApp;archiveApp=function(path){if(dlzIs(path))return dlZipWin(path);
- if(Array.isArray(path)&&ext(path.at(-1))=='ZIP'&&typeof RD!='undefined'&&RD){const a=arguments,me=this;
-  return dlzToDisk(path).then(ok=>ok?dlZipWin(path):_aa.apply(me,a))}
+ if(Array.isArray(path)&&DLZ_EXT.test(ext(path.at(-1)))&&typeof RD!='undefined'&&RD){const a=arguments,me=this;
+  /* (a RAR or 7-Zip just saved into a home on the disk: once it is written, it is opened where it is) */
+  if(dlzArc(path)&&typeof hdOn=='function'&&hdOn())return Promise.resolve(typeof hdSync=='function'?hdSync():0).catch(()=>{}).then(()=>dlzIs(path)?dlZipWin(path):dlzToDisk(path).then(ok=>ok?dlZipWin(path):dlInfo(path,DLZ_NO)));
+  return dlzToDisk(path).then(ok=>ok?dlZipWin(path):dlzArc(path)?dlInfo(path,DLZ_NO):_aa.apply(me,a))}
+ if(dlzArc(path))return dlInfo(path,DLZ_NO);
  return _aa.apply(this,arguments)}}

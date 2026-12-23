@@ -114,6 +114,9 @@ static int dlzip_real(struct req *r, const char *p, char *zp, size_t zn, struct 
 	if (!p || *p != '/') { reply_err(r->fd, 400, "an absolute path, please"); return 0; }
 	if (strlen(p) >= PATH_MAX) { reply_err(r->fd, 400, "that path is too long"); return 0; }
 	for (const unsigned char *c = (const unsigned char *)p; *c; c++) if (*c < 0x20 || *c == 0x7f) { reply_err(r->fd, 400, "a path, please"); return 0; }
+	/* (1.6.4 Part 29) a file named in the signed-in account's own folder (/persist/accounts/ID/Documents/...) is read where
+	   Linux programs see that folder, /home/rudolf/Documents/...: the same file, at a place the check below allows */
+	char lp[PATH_MAX]; if (home_linux_path(p, lp, sizeof lp)) p = lp;
 	char rz[PATH_MAX];
 	if (!realpath(p, rz)) { reply_err(r->fd, 404, "the file is not there any more"); return 0; }
 	if (!dlzip_path_ok(rz)) { reply_err(r->fd, 403, "only a file in your home, on a drive, or in /tmp"); return 0; }
@@ -142,6 +145,7 @@ static int dlzip_dir(struct req *r, const char *p, char *dp, size_t dn)
 	if (!p || *p != '/') { reply_err(r->fd, 400, "an absolute folder, please"); return 0; }
 	if (strlen(p) >= PATH_MAX) { reply_err(r->fd, 400, "that path is too long"); return 0; }
 	for (const unsigned char *c = (const unsigned char *)p; *c; c++) if (*c < 0x20 || *c == 0x7f) { reply_err(r->fd, 400, "a folder, please"); return 0; }
+	char lp[PATH_MAX]; if (home_linux_path(p, lp, sizeof lp)) p = lp;   /* (as dlzip_real) */
 	char rz[PATH_MAX];
 	if (!realpath(p, rz)) { reply_err(r->fd, 404, "the folder is not there any more"); return 0; }
 	if (!dlzip_path_ok(rz)) { reply_err(r->fd, 403, "only a folder in your home, on a drive, or in /tmp"); return 0; }
@@ -315,7 +319,11 @@ static void api_dl_zip(struct req *r, const char *what, int post)
 		if (!dlzip_target(r, zp, sizeof zp, hd, sizeof hd, acct, sizeof acct, &mode)) return;
 		int st; char *o = dlzip_list_out(zp, &st);
 		if (!o || st == -1) { free(o); reply_err(r->fd, 504, "reading the archive took too long"); return; }
-		if (!strncmp(o, "error ", 6) || strstr(o, "\nerror ")) { free(o); reply_err(r->fd, 422, "This file is not a ZIP archive, or it is damaged."); return; }
+		if (!strncmp(o, "error ", 6) || strstr(o, "\nerror ")) {
+			/* (1.6.4 Part 29: a RAR or a 7-Zip says why in dlzip.sh's own fixed sentences: "This archive ..."; anything else as before) */
+			const char *m = !strncmp(o, "error ", 6) ? o + 6 : strstr(o, "\nerror ") + 7; char msg[200]; snprintf(msg, sizeof msg, "%.*s", (int)strcspn(m, "\n"), m);
+			int ours = !strncmp(msg, "This archive ", 13) || !strncmp(msg, "This is one part ", 17);
+			free(o); reply_err(r->fd, 422, ours ? msg : "This file is not a ZIP archive, or it is damaged."); return; }
 		str s = {0}; sadd(&s, "{\"ok\":true,\"items\":["); int n = 0, more = 0; long long tot = 0, bytes = 0, damaged = -1; const char *dnames = "";
 		for (char *sv, *l = strtok_r(o, "\n", &sv); l; l = strtok_r(NULL, "\n", &sv)) {
 			if (!strncmp(l, "entry ", 6)) {
