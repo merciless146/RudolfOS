@@ -5,6 +5,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **LAN games: a wing's guest could speak as another pilot of the wing; it cannot now.** The LAN game relay (`rudolf-duel`)
+  passes a guest's message to the host with the guest's seat written in front of it. A guest that wrote a seat of its own in
+  its message had that one read in its place, since the last of two keys of one name is the one read, and so could send
+  another pilot's position, shots and trades. The relay now writes the seat first and last, and does not pass on a text that
+  does not end as an object does. Found by a review of Rifthelm's wing (Library pull request 263), where the online relay and
+  the game are mended the same way. `duel162_t.sh` 15b2 has a guest forge a seat.
 - **Desktop widgets follow the icons' grid, and can be resized (the owner's request).** A widget takes whole cells of the grid the
   desktop's icons use: dropped anywhere, it goes to the nearest free place, and icons and widgets no longer cover one another. Drag its
   bottom right corner to make it bigger or smaller, a cell at a time, between a least and a most of its own (the clock from 2 x 2 to
