@@ -1,0 +1,29 @@
+#!/bin/sh
+# 1.6.4 (plan Part 21, item 16; the owner, 2026-12-23: "Yes, build it"): Chromium's spelling dictionaries from this computer, so
+# it asks Google for none. English (US) is Rudolf OS's own (/usr/share/rudolf/spell, made from Debian's hunspell-en-us); other
+# languages are the Library's signed add-ons rudolf-spell-* (/pkg/rudolf-spell-X/spell/CODE/NAME.bdic, CODE as Chromium names the
+# language: de, en-GB, pt-BR). Only reads them; Chromium reads a dictionary through the link and falls back to asking when the
+# name is not the one it wants (iso/qt/host/chromiumnet164.sh sees that on each new Chromium).
+#   spell link PROFILE   PROFILE/Dictionaries gets a link to each (as the profile's own user, before Chromium starts)
+#   spell policy         the languages of the add-ons turned on, for every Chromium (root, at the session's start)
+OWN=${SPELL_OWN:-/usr/share/rudolf/spell}; PKG=${SPELL_PKG:-/pkg}; MAD=${SPELL_MAD:-/etc/chromium/policies/managed}
+okf() { [ -f "$1" ] && [ ! -L "$1" ] && case ${1##*/} in *[!A-Za-z0-9-]*.bdic) false;; ?*.bdic) true;; *) false;; esac; }
+okc() { case $1 in ''|*[!A-Za-z-]*) false;; *) [ ${#1} -le 12 ];; esac; }
+case $1 in
+link)
+	[ -n "$2" ] || exit 2
+	umask 077   # (the profile stays its own user's, as Chromium makes it)
+	D=$2/Dictionaries; mkdir -p "$D" || exit 1
+	for l in "$D"/*.bdic; do [ -L "$l" ] && [ ! -e "$l" ] && rm -f "$l"; done   # (an add-on removed since)
+	for f in "$OWN"/*.bdic "$PKG"/rudolf-spell-*/spell/*/*.bdic; do
+		okf "$f" || continue; [ -e "$D/${f##*/}" ] || ln -s "$f" "$D/" 2>/dev/null; done
+	exit 0;;
+policy)
+	L=""
+	for d in "$PKG"/rudolf-spell-*/spell/*/; do
+		d=${d%/}; c=${d##*/}; okc "$c" || continue
+		for f in "$d"/*.bdic; do okf "$f" && { L="$L${L:+,}\"$c\""; break; }; done; done
+	[ -n "$L" ] || { rm -f "$MAD/rudolf-spell.json"; exit 0; }
+	mkdir -p "$MAD" && printf '{"SpellcheckLanguage":[%s]}\n' "$L" > "$MAD/.spell.t" && chmod 644 "$MAD/.spell.t" && mv "$MAD/.spell.t" "$MAD/rudolf-spell.json";;
+*) echo "usage: spell link PROFILE | policy" >&2; exit 2;;
+esac

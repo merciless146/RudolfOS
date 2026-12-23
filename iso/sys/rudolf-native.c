@@ -1503,6 +1503,12 @@ static void oracle_old_parts_rm(gchar **L, int n)
 			g_free(pd); } }
 	if (d) g_dir_close(d); g_free(ext);
 }
+/* (1.6.4 Part 21, item 16) a profile's spelling dictionaries from this computer (/usr/lib/rudolf/spell), before its Chromium starts */
+static void spell_link(const char *prof)
+{
+	char *argv[] = { "/usr/lib/rudolf/spell", "link", (char *)prof, NULL };
+	if (!access(argv[0], X_OK)) g_spawn_sync(NULL, argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, NULL, NULL, NULL);
+}
 static char *oracle_web_profile(gchar **L, int n)
 {
 	if (n < 2 || access(WEB_DIR, W_OK | X_OK)) { if (WEB_DIR[0]) fprintf(stderr, "rudolf-native: Oracle: %s is not open: Standard's profile\n", WEB_DIR); return NULL; }
@@ -1520,6 +1526,7 @@ static char *oracle_web_profile(gchar **L, int n)
 		if (!g_spawn_sync(NULL, argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, NULL, &st, &e) || st) { fprintf(stderr, "rudolf-native: Oracle: the shell was not replaced (%s)\n", e ? e->message : "rudolf-shellfix"); }
 		if (e) g_error_free(e);
 	}
+	spell_link(prof);
 	char *r = g_strdup_printf("--user-data-dir=%s", prof); g_free(prof); return r;
 }
 static int oracle_open(const char *file, const char *extra)
@@ -1593,6 +1600,7 @@ static int tor_open(const char *urls)
 		   --webrtc-ip-handling-policy: 1.6.4 Part 17 found Chromium had never read the "--force-…" switch given before) */
 		{ char *dd = g_build_filename(TOR_PROF, "Default", NULL), *pf = g_build_filename(dd, "Preferences", NULL); mkdir(dd, 0700);
 		  g_file_set_contents(pf, "{\"intl\":{\"accept_languages\":\"en-US,en\"},\"webrtc\":{\"ip_handling_policy\":\"disable_non_proxied_udp\",\"multiple_routes_enabled\":false,\"nonproxied_udp_enabled\":false}}", -1, NULL); g_free(dd); g_free(pf); }
+		spell_link(TOR_PROF);
 		char *pa = g_strdup_printf("--user-data-dir=%s", TOR_PROF);
 		/* (1.6.0, plan Part 20: a HOME of its own in the throwaway profile, so Chromium's certificate database (~/.pki/nssdb) is
 		   new and empty there: no smart card module, so a website reached through Tor is never offered the card) */

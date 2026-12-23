@@ -1,11 +1,14 @@
 # What the shipped Chromium (Ubuntu's, as the release fetches it) asks of others by itself, with Rudolf OS's switches and policies
-# (1.6.4, the privacy policy, 2026-12-23). A measure: the list is in the log.
+# (1.6.4, the privacy policy, 2026-12-23). The list is in the log; with Rudolf OS's settings the check fails when Chromium asks Google
+# for the time, a spelling dictionary, the signed-in accounts or the search page (plan-1.6.4 Part 21, item 16). Weekly too: a new
+# Chromium may want another dictionary's name or ask for something new.
 name: What Chromium contacts by itself
 on:
   workflow_dispatch:
+  schedule: [{cron: '40 11 * * 2'}]
   push:
     paths: ['iso/qt/host/chromiumnet164.sh', 'iso/qt/host/chromiumnet164.py', '.github/workflows/chromiumnet164-check.yml',
-      'iso/sys/root/etc/chromium/policies/managed/rudolf.json']
+      'iso/sys/root/etc/chromium/policies/**', 'iso/sys/root/usr/lib/rudolf/spell', 'iso/sys/root/usr/share/rudolf/spell/**', 'iso/qt/host/spell164_t.sh']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,26 +25,13 @@ jobs:
           npx -y playwright@1.63.0 install-deps chromium >/dev/null
       - name: The Chromium the release takes
         run: sudo mkdir -p /opt/chromium && sudo chown "$(id -u)" /opt /opt/chromium && bash iso/systools/chromium_fetch.sh snap /opt/chromium && ls -la /opt/chromium/chrome
-      - name: Trying each part (temporary)
+      - name: Nothing of Rudolf OS's policies (for comparison), 6 minutes
+        run: PLAIN=1 sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 6
+      - name: The dictionaries' links and the languages' policy (spell164_t.sh)
+        run: sh iso/qt/host/spell164_t.sh
+      - name: With Rudolf OS's settings, 20 minutes (fails on what it no longer asks for)
         run: |
-          sudo mkdir -p /etc/chromium/policies/managed /etc/chromium/policies/recommended /etc/chromium-browser && sudo rm -rf /etc/chromium-browser/policies && sudo ln -s /etc/chromium/policies /etc/chromium-browser/policies
-          B=iso/sys/root/etc/chromium/policies/managed/rudolf.json; D=$PWD/iso/spell/en-US-10-2.bdic; C="sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome"
-          pol() { jq ". + $1" $B | sudo tee /etc/chromium/policies/managed/rudolf.json >/dev/null; }
-          export SECS=60 DICT=$D
-          T='"BrowserNetworkTimeQueriesEnabled":false'; S='{"DefaultSearchProviderEnabled":true,"DefaultSearchProviderName":"DuckDuckGo","DefaultSearchProviderKeyword":"duckduckgo.com","DefaultSearchProviderSearchURL":"https://duckduckgo.com/?q={searchTerms}"}'
-          G="--gaia-url=https://127.0.0.1:1"
-          echo "@@ 1 gaia-url"; pol "{$T}"; EXTRA="$G" $C
-          echo "@@ 2 recommended search engine"; echo "$S" | sudo tee /etc/chromium/policies/recommended/rudolf.json; $C
-          echo "@@ 3 both"; EXTRA="$G" $C
-          echo "@@ 4 both, no autofill server"; EXTRA="$G" OFF=AutofillServerCommunication $C
-          echo "@@ 5 both, signin 0"; pol "{$T,\"BrowserSignin\":0}"; EXTRA="$G" $C
-          sudo rm /etc/chromium/policies/recommended/rudolf.json
-          cd /tmp && npm i playwright@1.63.0 >/dev/null 2>&1; cat > g.js <<'E'
-          const { chromium } = require('playwright'); (async () => { for (const x of [[], ['--gaia-url=https://127.0.0.1:1']]) {
-            const b = await chromium.launch({ executablePath: '/opt/chromium/chrome', headless: true, args: ['--no-sandbox', ...x] }); const p = await b.newPage();
-            for (const u of ['https://accounts.google.com/', 'https://www.google.com/search?q=reindeer', 'https://duckduckgo.com/?q=reindeer', 'https://www.youtube.com/']) {
-              let r = ''; try { const q = await p.goto(u, { timeout: 30000 }); r = q.status() + ' ' + p.url().slice(0, 70) + ' | ' + await p.title(); } catch (e) { r = String(e).slice(0, 120); }
-              const em = await p.locator('input[type=email]').count().catch(() => -1); console.log('@@ page', x.length, r, 'email box', em); }
-            await b.close(); } })();
-          E
-          node g.js || true
+          sudo mkdir -p /etc/chromium/policies && sudo cp -r iso/sys/root/etc/chromium/policies/. /etc/chromium/policies/
+          # (Ubuntu's Chromium reads /etc/chromium-browser: a link, as the session makes it. Without it the first measure, 2026-12-23, had no policy)
+          sudo mkdir -p /etc/chromium-browser && sudo rm -rf /etc/chromium-browser/policies && sudo ln -s /etc/chromium/policies /etc/chromium-browser/policies
+          sh iso/qt/host/chromiumnet164.sh /opt/chromium/chrome 20

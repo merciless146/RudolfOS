@@ -177,8 +177,10 @@ static int exw_open(const char *acct, int priv, const char *url, char *why, size
 		{ char nm[600], f[700]; snprintf(nm, sizeof nm, "%s/NativeMessagingHosts", prof); snprintf(f, sizeof f, "%s/" EXW_KPX_HOST ".json", nm);
 			if (kpx) { mkdir(nm, 0700); FILE *m = fopen(f, "we"); if (m) { fprintf(m, "{\"name\":\"" EXW_KPX_HOST "\",\"description\":\"KeePassXC (Flathub), for KeePassXC-Browser\",\"path\":\"%s\",\"type\":\"stdio\",\"allowed_origins\":[\"chrome-extension://" EXW_KPX_ID "/\"]}\n", exw_kpxproxy); fclose(m); } }
 			else unlink(f); }
+		/* (1.6.4 Part 21, item 16: its spelling dictionaries from this computer) */
+		if (!strchr(prof, '\'') && !access("/usr/lib/rudolf/spell", X_OK)) { char sc[600]; snprintf(sc, sizeof sc, "/usr/lib/rudolf/spell link '%s'", prof); if (system(sc)) {} }
 		char ud[600]; snprintf(ud, sizeof ud, "--user-data-dir=%s", prof);
-		char *a[40]; int k = 0; a[k++] = exw_chrome; a[k++] = "--class=RudolfExt"; a[k++] = ud; a[k++] = "--no-first-run"; a[k++] = "--no-default-browser-check";
+		char *a[40]; int k = 0; a[k++] = exw_chrome; a[k++] = "--class=RudolfExt"; a[k++] = ud; a[k++] = "--no-first-run"; a[k++] = "--no-default-browser-check"; a[k++] = "--gaia-url=https://127.0.0.1:1";   /* (1.6.4 Part 21, item 16: the session's QUIET) */
 		a[k++] = "--password-store=basic"; a[k++] = "--disable-session-crashed-bubble"; a[k++] = "--disable-features=Translate,MediaRouter,Vulkan"; a[k++] = "--disable-vulkan-surface";
 		if (priv) a[k++] = "--incognito";
 		char *g2 = gl; for (char *t = g2 ? strtok(g2, " ") : NULL; t && k < 34; t = strtok(NULL, " ")) if (!strncmp(t, "--", 2) && !strstr(t, "extension") && !strstr(t, "user-data-dir")) a[k++] = t;

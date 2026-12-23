@@ -5,6 +5,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Chromium no longer asks Google for four things at each start (the owner, 2026-12-23: "Yes, build it").** The time, a spelling
+  dictionary, which Google accounts are signed in, and Google's search page. English (US) spelling is part of Rudolf OS now; other
+  languages can come as Library add-ons. The Chromium window for extensions searches with DuckDuckGo until its settings say another.
+  Updates to Chromium's own parts stay on. Checks: `chromiumnet164-check.yml` (the shipped Chromium, 20 minutes), `spell164_t.sh`.
 - **Emu says why a Nintendo 64 or Dreamcast game did not start (the owner, 2026-12-23: "Flycast seems to be unable to launch").** Flycast had
   opened, found nothing to start on the disc image and closed again, and the desktop said only "Starting…". Emu now watches the first
   half minute: a disc image with nothing to start, one that cannot be read, or an emulator that closes again at once is said in plain
