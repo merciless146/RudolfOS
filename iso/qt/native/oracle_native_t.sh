@@ -199,7 +199,8 @@ xclose() { set -- $(grep "^client .* app=$1" $D/state | head -1); [ -n "$1" ] ||
 tip() { ev $PG '(()=>{const e=document.getElementById("otip63");return !e||e.hidden?"":[...e.children].map(x=>x.hidden?"":x.textContent).join(" | ")})()' one; }
 tipmem() { ev $PG '(()=>{const e=document.getElementById("otip63");return !!(e&&!e.hidden&&/Memory: [0-9]/.test(e.textContent))})()' one; }
 # (the mouse on a tab of Oracle's bar: the tab's own place on the screen, the page's origin inside Chromium's window)
-otabxy() { set -- $(corg); o=$(ev $PG "(()=>{const W=wins.filter(W=>W.app=='browser'&&W.el.isConnected).sort((a,b)=>(+a.el.style.zIndex||0)-(+b.el.style.zIndex||0)).pop();if(!W)return '';const r=[...W.el.querySelectorAll('.otab')].find(t=>t.textContent.startsWith('${1:-Test site}')).getBoundingClientRect();return Math.round(r.left+20)+' '+Math.round(r.top+r.height/2)})()" one | tr -d '"'); echo $(($1 + ${o%% *})) $(($2 + ${o##* })); }
+# (its name kept first: "set --" put the window's x in $1, so it looked for a tab called "44" and the mouse rested in the corner)
+otabxy() { _t=${1:-Test site}; set -- $(corg); o=$(ev $PG "(()=>{const W=wins.filter(W=>W.app=='browser'&&W.el.isConnected).sort((a,b)=>(+a.el.style.zIndex||0)-(+b.el.style.zIndex||0)).pop();if(!W)return '';const r=[...W.el.querySelectorAll('.otab')].find(t=>t.textContent.startsWith('$_t')).getBoundingClientRect();return Math.round(r.left+20)+' '+Math.round(r.top+r.height/2)})()" one | tr -d '"'); echo $(($1 + ${o%% *})) $(($2 + ${o##* })); }
 # (the tab's process's Pss, as that tab's trace wrote it: the number the tooltip rounds to its megabytes)
 tabpss() { node -e 'const fs=require("fs");let j;try{j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"))}catch(e){process.exit(1)}
   const fnv=u=>{u=u.split("#")[0];let h=0x811c9dc5;for(let i=0;i<u.length;i++){h^=u.charCodeAt(i)&0xff;h=Math.imul(h,0x01000193)>>>0}return h};
