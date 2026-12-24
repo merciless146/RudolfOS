@@ -314,12 +314,11 @@ def web_items(s, tag):
     def bar():
         for t in s.targets():
             if t.get('url') == 'about:srcdoc' or t.get('type') == 'iframe':
-                r = s.evj(t['id'], "{w:(document.getElementById('wr')||{}).innerText||''}", 20)
-                if r.get('w'): B.clear(); B.update(r); return 'Searching the web' not in r['w']
-    s.wait(bar, 60); s.shot('search-bar'); w = B.get('w', ''); ad = s.js("wins.filter(w=>w.body&&w.body.querySelector('.otabs')).pop().body.querySelector('.ad').value")
+                r = s.evj(t['id'], "{b:!!document.getElementById('wr'),w:(document.getElementById('wr')||{}).innerText||''}", 20)
+                if 'w' in r and r.get('b'): B.clear(); B.update(r); return r['w'] and 'Searching the web' not in r['w']
+    s.wait(bar, 30); s.shot('search-bar'); w = B.get('w', ''); ad = s.js("wins.filter(w=>w.body&&w.body.querySelector('.otabs')).pop().body.querySelector('.ad').value")
     m = re.search(r'(\d+) result\(s\) from', w)
-    if not m: out('   the targets:', [(x.get('type'), x.get('url', '')[:50], str(s.evj(x['id'], PAGE, 20))[:150]) for x in s.targets() if x.get('type') != 'webview'][:8])
-    rec(tag, '3. a search typed in Oracle\'s address bar', 'passed' if m and int(m.group(1)) else 'not judged' if re.search(ROBOT, w, re.I) else 'failed', f'address {ad!r}, page {w[:220]!r}')
+    rec(tag, '3. a search typed in Oracle\'s address bar', 'passed' if m and int(m.group(1)) else 'not judged' if re.search(ROBOT, w, re.I) else 'failed', f'address {ad!r}, Oracle\'s results page is there: {bool(B)}, its results: {w[:220]!r}')
     for n, u, rx, okrx in (('Google', 'https://www.google.com/search?q=reindeer', r'^https://(www|consent)\.google\.', r'reindeer'), ('DuckDuckGo', 'https://duckduckgo.com/?q=reindeer', r'^https://duckduckgo\.com/', r'reindeer')):
         s.open(u); P = {}
         def f():
@@ -357,9 +356,14 @@ def noracle(s, tag, plain):
         m = re.search(r'^hit start \S+ (\d+) (\d+) (\d+) (\d+)$', nstate(s), re.M)
         if m: x, y, w, h = map(int, m.groups()); s.g.q.at(x + w // 2, y + h // 2); time.sleep(2); s.g.q.type('oracle'); time.sleep(2); s.g.q.key('ret')
         if s.wait(lambda: re.search(r'^client .* app=browser ', nstate(s), re.M), 60, 4): break
-    s.wait(lambda: s.pick()[0] >= 3, 90, 5); time.sleep(5); m = re.search(r'^client \S+ \S+ (-?\d+) (-?\d+) (\d+) (\d+) .* app=browser ', nstate(s), re.M); v = s.js("[innerWidth,innerHeight].join()")
-    if m and isinstance(v, str): x, y, w, h = map(int, m.groups()); iw, ih = map(int, v.split(',')); b = max(0, (w - iw) // 2); s.off = (x + b, max(y, y + h - ih - b))
-    out('Oracle\'s window:', m and m.group(0), 'its page:', v, 'starts at', s.off); return bool(m)
+    s.wait(lambda: s.pick()[0] >= 3, 90, 5); time.sleep(5); m = re.search(r'^client .* app=browser .*$', nstate(s), re.M)
+    # (where the page starts on the screen: the pointer put in the middle of a page of the test's own, which says where it saw it)
+    s.open(SU + '/spell'); t = s.wait(lambda: s.web('/spell$'), 60); s.off = (0, 0); v = {}
+    if t:
+        time.sleep(2); s.ev(t['id'], "(()=>{addEventListener('mousemove',e=>{window.__m=[e.clientX,e.clientY]});return 1})()"); s.g.q.move(500, 400); time.sleep(0.5); s.g.q.move(480, 420); time.sleep(1)
+        v = s.evj(t['id'], '{m:window.__m}').get('m'); q = s.rect('/spell$')
+        if v and q: s.off = (480 - v[0] - q[0], 420 - v[1] - q[1])
+    out('Oracle\'s window:', m and m.group(0), '; the page saw the pointer at', v, '; it starts at', s.off); return bool(m and v)
 def native(s):
     s.sh("X=/run/orax; mkdir -p $X; mountpoint -q $X || mount -t tmpfs -o exec,mode=755 none $X; cp /usr/bin/rudolf-native $X/rn.real; chmod 755 $X/rn.real; printf '#!/bin/sh\\nexport RUDOLF_NATIVE_STATE=/tmp/nstate\\nexec /run/orax/rn.real \"$@\"\\n' > $X/rn; chmod 755 $X/rn; "
          "mount --bind $X/rn /usr/bin/rudolf-native; pkill -f 'rudolf-native --rudolf-kiosk'; for i in $(seq 1 60); do [ -s /tmp/nstate ] && break; sleep 2; done", 200)
@@ -390,6 +394,7 @@ def capture(tag):
     for x in r('dns.flags.response==0', 'dns.qry.name') + r('tls.handshake.type==1', 'tls.handshake.extensions_server_name'):
         for y in x.split(','):
             if y.strip(): n[y.strip().lower()] = n.get(y.strip().lower(), 0) + 1
+    own = [k for k in n if re.search(r'^content-autofill\.|^clients\d*\.google\.com$|^redirector\.gvt1', k)]; must(f'the network card ({tag}): no content-autofill, Google time or dictionary address looked up', bool(n) and not own, own or 'the capture is empty')
     out(f'the network card ({tag}), names looked up and TLS server names:', ' '.join(f'{k}({v})' for k, v in sorted(n.items()))); return n
 
 CA = certs(); SRV = serve(); make_drive(DRV); vm = None
@@ -401,6 +406,7 @@ def finish():
         for n in ('', 'native '):
             if d.get(n + 'with', ('',))[0] == 'failed' and d.get(n + 'without', ('',))[0] == 'passed': caused.append(n + it)
         if any(x[0] == 'failed' for p, x in d.items() if not p.endswith('without')) and re.match(r'2\. sign in with|4|5', it): HARD.append(it)
+    out('failed both ways, so not its doing:', [n + it for it, d in RES.items() for n in ('', 'native ') if d.get(n + 'with', ('',))[0] == 'failed' and d.get(n + 'without', ('',))[0] == 'failed'] or 'nothing')
     out('caused by --gaia-url (fails with it, works without it):', caused or 'nothing'); out('failed of the test\'s own:', HARD or 'nothing'); return 1 if caused or HARD else 0
 rc = 1
 try:
