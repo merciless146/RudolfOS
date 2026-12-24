@@ -3936,7 +3936,7 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
    closes a menu, the shoulders switch windows (as Alt+Tab), Start+Select opens the on-screen keyboard (`keys56.js`/
    `tablet58.js`) at a text field. A game or Emu that is in front keeps every button: nothing of the desktop's acts while a
    window that reads gamepads has focus. Never on the lock or sign-in screen (the password is typed, not picked). **The
-   owner's choice:** whether this is in 1.6.4 or moves to 1.6.5 (this plan builds it last). **Tests:** `paddesk164_t.js`
+   owner's choice (decided 2026-12-23, 18:27 CST: "Keep them on 1.6.4 and complete them"):** in 1.6.4, built last. **Tests:** `paddesk164_t.js`
    (Chromium, Native): Start opened, a tile reached and opened, Alt+Tab's switch, the on-screen keyboard typing into a field;
    nothing happens while the setting is off, or while Emu is in front, or on the lock screen.
 4. **Emu.**
