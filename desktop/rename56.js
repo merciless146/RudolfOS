@@ -3,7 +3,7 @@
    its extension) or find and replace in the names. Every old and new name is shown before anything changes; a name
    that would clash (with another new name, or with an item already in that folder) is shown in red and nothing is
    done until it is fixed. One Undo in File Explorer puts all the names back. (Names on C: are kept in capitals, as
-   File Explorer always has, so there is no upper/lower case choice.)
+   File Explorer always has; in an account's home on the disk they keep the case typed: track A2 item 15.)
    Find duplicates (a folder's menu, and Settings › Storage and backup): files of the same size are compared by
    SHA-256, in the desktop for what it holds and through rudolfd (home/hash) for files kept in the account's folder
    on the disk; the groups are listed with where and when, the newest of each is suggested to keep, and only "Move
@@ -12,9 +12,10 @@ window.__rename56=1;
 /* the plan: for each path its new name, and why it cannot be used (err) */
 function brPlan(paths,o){const out=[];let i=+o.start||1;
  const pad=(n,w)=>String(n).padStart(w,'0');
- for(const p of paths){const old=p.at(-1),v=node(p),dir=isDir(v),dot=dir?-1:old.lastIndexOf('.'),base=dot>0?old.slice(0,dot):old,ex=dot>0?old.slice(dot):'';let nb=base;
-  if(o.mode=='pattern'){const pat=String(o.pattern||'').toUpperCase().trim();const m=/#+/.exec(pat);nb=m?pat.slice(0,m.index)+pad(i,m[0].length)+pat.slice(m.index+m[0].length):(pat?pat+' '+i:base);i++}
-  else if(o.mode=='replace'&&o.find){const f=String(o.find).toUpperCase(),r=String(o.repl||'').toUpperCase();nb=base.split(f).join(r)}
+ for(const p of paths){const kc=caseKept(p.slice(0,-1)),U=x=>kc?String(x):String(x).toUpperCase(),old=p.at(-1),v=node(p),dir=isDir(v),dot=dir?-1:old.lastIndexOf('.'),base=dot>0?old.slice(0,dot):old,ex=dot>0?old.slice(dot):'';let nb=base;
+  if(o.mode=='pattern'){const pat=U(o.pattern||'').trim();const m=/#+/.exec(pat);nb=m?pat.slice(0,m.index)+pad(i,m[0].length)+pat.slice(m.index+m[0].length):(pat?pat+' '+i:base);i++}
+  else if(o.mode=='replace'&&o.find){if(kc){const f=String(o.find).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');nb=base.replace(new RegExp(f,'gi'),()=>String(o.repl||''))}   /* (on the disk: found in either case, put as typed) */
+   else{const f=String(o.find).toUpperCase(),r=String(o.repl||'').toUpperCase();nb=base.split(f).join(r)}}
   out.push({p,old,nv:(nb+ex).trim(),err:''})}
  /* clashes: two new names in one folder, or a new name that an item staying in that folder already has */
  const byDir=new Map();out.forEach(x=>{const k=pkey(x.p.slice(0,-1));if(!byDir.has(k))byDir.set(k,[]);byDir.get(k).push(x)});
