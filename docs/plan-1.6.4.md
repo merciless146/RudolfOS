@@ -3373,7 +3373,7 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
      `xclip -o` and no time limit, which waits without end when the clipboard's owner never answers; it has 5 seconds now and
      says so in the test's result. **Proven 2026-12-24:** with the limit the check ends in about 10 minutes, and 6b then failed: it
      read the clipboard while Oracle's Chromium was still closing. It waits for Chromium to be gone now, and the words are there. (The
-     run was green all the same: this check's job is `continue-on-error`, not a gate; making it one is the owner's call.)
+     run was green all the same: this check's job was `continue-on-error`. Its failures count since that day, the owner: "Yes".)
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
