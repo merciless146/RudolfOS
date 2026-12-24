@@ -149,7 +149,7 @@ const NAME_MAX=60;
 function nameCut(N,d){N=String(N);if(N.length<=NAME_MAX)return N;const m=/((?:\.TAR)?\.[A-Z0-9_-]{1,10})$/i.exec(N),e=m&&m.index>0?m[1]:'';
  for(let i=1;i<1e5;i++){const t='~'+i,c=N.slice(0,NAME_MAX-e.length-t.length).replace(/[ .]+$/,'')+t+e;if(!d||!(c in d))return c}return N.slice(0,NAME_MAX)}
 function arcPlace(stage,raw,dir,ch,dm,keep){const rp=String(raw).split("/").filter(x=>x&&x!='.'&&x!='..');if(!rp.length)return null;
- let d=stage,key='';const up=x=>keep?x:x.toUpperCase(),cn=x=>nameCut(up(x).replace(/[\\:*?"<>|]/g,'_'),d);
+ let d=stage,key='';const up=x=>keep?caseSafe(x):x.toUpperCase(),cn=x=>nameCut(up(x).replace(/[\\:*?"<>|]/g,'_'),d);
  for(let i=0;i<(dir?rp.length:rp.length-1);i++){key+='/'+rp[i];let p=dm[key];
   if(p==null){p=cn(rp[i]);if(p in d&&!isDir(d[p]))p=nameCut(uniq(d,p),d);if(p!==up(rp[i]))ch.push([rp[i],p]);dm[key]=p}
   if(!isDir(d[p]))d[p]={};d=d[p]}

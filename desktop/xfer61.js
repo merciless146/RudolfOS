@@ -60,7 +60,7 @@ function xfRUniq(taken,name){const low=new Set([...taken].map(x=>String(x).toLow
  const m=/^(.*?)(\.[^.]*)?$/.exec(name);for(let i=2;;i++){const c=m[1]+' ('+i+')'+(m[2]||'');if(!low.has(c.toLowerCase()))return c}}
 /* a C: name as a file on a drive: what Linux and the drives read (lower case, as remoteUpload wrote them) */
 const xfRName=n=>String(n).toLowerCase().replace(/[\\\/:*?"<>|\u0000-\u001f]/g,'_').replace(/^\.+/,'_')||'file';
-const xfCName=(n,keep)=>(keep?String(n):String(n).toUpperCase()).replace(/[\\\/:*?"<>|]/g,'_').slice(0,60)||'FILE';
+const xfCName=(n,keep)=>(keep?caseSafe(String(n)):String(n).toUpperCase()).replace(/[\\\/:*?"<>|]/g,'_').slice(0,60)||'FILE';
 /* the bytes of a C: value (text, data: URL, a game kept in the browser's storage); null: a file kept on the disk */
 async function xfCBytes(v){if(typeof isDlRef=='function'&&isDlRef(v))return null;if(typeof isStub=='function'&&isStub(v))return await mmBytes(v);
  return new Uint8Array(await dataToBlob(v).arrayBuffer())}

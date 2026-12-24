@@ -171,6 +171,10 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     has('Desktop/Work Stuff') && has('Desktop/shopping.txt') && !keys(/^Desktop\/(NEW|WORK|SHOPPING)/).length, {r, k: keys(/^Desktop\//)});
 
   ok('12. nothing written in capitals that was typed otherwise: no upper-case copy of any name made here', !keys(/^(Documents|Desktop)\/(PACKAGE|README\.MD|MY PROJECTS|TODO|TRIP|ARC\/|PACK\/|SUMMER|LIST|WORK|SHOPPING)/).length, [...m.keys()]);
+  // (review of #1494) "__proto__" as a folder in an archive, a name typed, a name from a drive: never the object every folder shares
+  r = await q(`(()=>{const st={},at=arcPlace(st,'__proto__/p164.txt',false,[],{},true);if(at)at[0][at[1]]='x';const leak=({})['p164.txt'];delete Object.prototype['p164.txt'];
+    return {leak:leak===undefined?null:leak,keys:Object.keys(st),nm:caseName(homePath('DOCUMENTS'),'__proto__'),xf:xfCName('__proto__',true),other:caseName(homePath('DOCUMENTS'),'__Proto__'),hid:[hdHid('__proto__'),hdHid('proto'),hdHid('.x')]}})()`);
+  ok('14. a ZIP\'s folder named __proto__ lands in a folder of its own (__PROTO__), and nothing reaches every other folder; typed or from a drive the same', r.leak === null && r.keys.join() == '__PROTO__' && r.nm == '__PROTO__' && r.xf == '__PROTO__' && r.other == '__Proto__' && r.hid.join() == 'true,false,true', r);
   ok('13. no page errors', !errs.length, errs);
   await b.close(); srv.close(); const k = R.filter(Boolean).length; console.log(`${k}/${R.length} passed`); process.exit(k == R.length ? 0 : 1);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1) });
