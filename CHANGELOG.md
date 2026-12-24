@@ -5,6 +5,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Quake Engine: a map pack imported as a ZIP can be played (track Q).** Import ZIP of a map pack (maps\x.bsp, or x.bsp alone,
+  with no PAK or PROGS.DAT beside it) put its maps in C:\PROGRAMS\QUAKE\ID1 itself, where the game never finds them ("can't find
+  maps/x.bsp"). They now go into ID1\MAPS, and a pack's folders below MAPS, SOUND, GFX and the like are kept; ➕ Add data puts a
+  map's .LIT and .ENT files beside it in MAPS as well.
 - **Blitzen no longer tells people to type commands for what Settings does (track B2, improvement 3).** Asked how to update,
   how to open a share, why there is no sound or how to print, the small model said to run `rudolf-update download`, open "a
   Rudolf OS terminal", reinstall PipeWire, look in `/run/rudolf/…` or update drivers in Device Manager. A question about using

@@ -6,7 +6,8 @@
 // game written and loaded; the window maximized, made smaller and full screen (the game as large as each allows, 4:3: it stayed
 // 640x480 in the middle); closed, signed out and in again (kept in the home, nothing downloaded again); a second account;
 // Import ZIP of a release's layout; Add data; 🗂 Add mod folder (the folder chooser, the mod kept as a game of its own: Add data put a
-// mod's files flat into ID1, its PAK0.PAK over LibreQuake's) and the mod played. Lite and Native take the steps of quake164_steps.js (iso/qt/webkit/quake164_ci.py,
+// mod's files flat into ID1, its PAK0.PAK over LibreQuake's) and the mod played; Import ZIP of a map pack (its maps went into ID1's top, never
+// found by "map"). Lite and Native take the steps of quake164_steps.js (iso/qt/webkit/quake164_ci.py,
 // iso/qt/native/quake164_t.js). The desktop page with a stand-in rudolfd answering as the real one does (rpk's status, the
 // install job, the account's home on a disk in memory, the installed package served at /pkg/rudolf-quake/www/ from the Library's
 // real files).
@@ -199,7 +200,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const g22 = await q('__q164modplay()');
   ok('22. Play with the mod: -game lqmod, its map in its own PAK0.PAK and its loose map in MAPS\\ both load and draw', g22.start && g22.game == 'lqmod' && g22.q164.ok && g22.q164b.ok && g22.q164.nz > g22.q164.n / 3 && g22.alive, g22);
   await q("(()=>{const s=QAPP.W.body.querySelector('.qg');s.value='id1';s.dispatchEvent(new Event('change'));return 1})()");
-  ok('23. no page error', !errs.length, errs);
+  // Import ZIP of a map pack: maps/q164m.bsp below the pack's own folder and q164n.bsp alone, a README, no PAK or PROGS.DAT (made up from
+  // LibreQuake's start map). Both maps landed in ID1's top, where "map q164m" is never found.
+  const g23 = await q('__q164pack()');
+  ok('23. Import ZIP of a map pack: its maps go into ID1\\MAPS (not ID1\'s top), said; LibreQuake\'s PAK0.PAK untouched', g23 && /^Imported 3 file\(s\)/.test(g23.say) && g23.maps.includes('Q164M.BSP') && g23.maps.includes('Q164N.BSP') && !g23.top.length && g23.pak0, g23);
+  ok('24. ...and both maps load and draw in Quake (ID1)', g23 && g23.start && g23.game == 'id1' && g23.q164m && g23.q164m.ok && g23.q164n && g23.q164n.ok && g23.q164m.nz > g23.q164m.n / 3 && g23.alive, g23);
+  ok('25. no page error', !errs.length, errs);
   await b.close(); srv.close();
   const pass = R.filter(Boolean).length; console.log(`${pass}/${R.length} passed`); process.exit(pass == R.length ? 0 : 1)
 })().catch(e => { console.error(e); process.exit(1) });
