@@ -1,0 +1,46 @@
+# 1.6.4 (docs/plan-1.6.4.md Part 21, item 16): Google's sign-in page, "Sign in with Google", searches, spelling and forms in Oracle, on
+# the newest beta (or a release by its serial) in QEMU with the internet, with and without the switch that stops Chromium asking Google
+# which accounts are signed in (iso/qt/sb/orasign164_q.py, which says what it does and never does). It uses public websites from a
+# data-centre address, so a page that asks for a CAPTCHA is "not judged" and not a failure. Long, so by hand and on pull requests that change
+# the test, the session's Chromium switches or the policies; not on every push. Nothing is published.
+name: Oracle sign-in and search check
+on:
+  workflow_dispatch:
+    inputs:
+      serial: {description: 'A release to test (its serial); empty: the newest beta', required: false, default: ''}
+  # (a pull request is judged on the newest beta, not on its own switches: that is what its author has to know works before the next one)
+  pull_request:
+    paths: ['iso/qt/sb/orasign164_q.py', '.github/workflows/orasign-check.yml', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/etc/chromium/policies/**']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs python3-pil bzip2 openssl tshark >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+          Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
+          for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
+          bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
+          echo "QEMU=$Q" >> $GITHUB_ENV
+      - name: The release
+        env: {GH_TOKEN: '${{ github.token }}', IN: '${{ inputs.serial }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          B=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p'); S=${IN:-$B}
+          mkdir -p rel; gh release download "r$S" -D rel -p vmlinuz -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'
+          [ "$B" = "$S" ] && D=beta || D=files/$S
+          for f in manifest.txt manifest.sig; do git show origin/gh-pages:$D/$f > rel/$f; done
+          echo "::notice title=Oracle sign-in check::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
+      - name: Oracle's sign-ins, searches, spelling and forms, with and without the switch
+        run: mkdir -p run && cd run && sudo -E env QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 ../iso/qt/sb/orasign164_q.py ../rel
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: orasign, retention-days: 14, path: "run/orasign164.txt\nrun/ora*/*.png\nrun/ora*/qemu.log"}
