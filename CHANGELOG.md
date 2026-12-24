@@ -5,6 +5,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **A long name taken out of an archive keeps its type (track A2, item 6).** C: holds names of 60 letters at most, and a longer
+  one was cut at the end, so `a very long report name….pdf` came out of a ZIP or TAR as a name with no extension that opened in
+  nothing. The cut now keeps the start and the extension (`A VERY LONG REPORT NAME…~1.PDF`, a `.TAR.GZ` kept whole), two long names
+  alike in their first letters become ~1 and ~2 instead of one replacing the other, and the changed names are said as before. The
+  same rule is used for files uploaded into File Explorer and a folder brought in from the computer.
 - **Blitzen answers a forgotten password, a program that won't start or a failed update instead of refusing (track B2,
   improvement 4).** The small model answered with the security rules' fixed refusal (that it never shows keys, tokens or
   passwords) to a forgotten password, a game that would not open, a failed update, a document that would not open and the like:
