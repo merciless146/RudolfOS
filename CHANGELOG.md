@@ -5,6 +5,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Storage shows the whole disk in one bar, a colour for each kind of thing on it (the owner, 2026-12-23).** Settings › Storage and
+  backup › On this computer's disk draws one bar for the disk: your files, Downloads, Linux apps, Steam's games, Windows apps,
+  Emu's games, the system, the Trash, other accounts and everything else each have a colour, the empty part is the free space, and
+  a legend under the bar names each colour with its size; point at a part to read its share. The list below it keeps its
+  buttons, each line in its kind's colour. **What is in your account's folder is now told apart:** it was one line, "Your files:
+  Desktop, Documents, Pictures, Music and Videos", whatever was in it (on a ThinkPad, 74 GB that were a program's folder, Steam
+  and Windows apps), and Steam's own line looked in the wrong place and said nothing. Other folders in your home, Windows apps and
+  apps' settings and caches are lines of their own, and nothing is counted twice. The same on the native desktop.
 - **Blitzen keeps up with a long chat, and "Why?" looks at the right thing (plan-1.6.4, Blitzen's improvement 12).** Blitzen was
   sent a chat's last 12 messages whatever their size: a file longer than it can hold, or several long ones in a chat, failed with
   an error, and what you said earlier was forgotten without a word. Now a long file is cut in its middle, an older file is

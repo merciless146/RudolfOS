@@ -44,7 +44,8 @@ static RuiJ *get(const char *path) { char p[300]; snprintf(p, sizeof p, "/api/%s
    layout: each column between its narrowest and widest contents), each cell writing, an icon and a name in bold over small writing
    (storage56.js's lines), a bar (.stbar, 80px), or a button; a cell's writing at the right when asked */
 enum { C_TEXT, C_LINE, C_BAR, C_BTN };
-typedef struct { int k, right; char *t, *icon, *b, *s; double frac; GtkWidget *w; } TCell;
+typedef struct { int k, right; char *t, *icon, *b, *s; double frac; GtkWidget *w; const char *col; } TCell;   /* (col: a bar's own colour, "#rrggbb"; the accent's without) */
+static void hexc(cairo_t *cr, const char *h) { unsigned v = (unsigned)strtoul(h + 1, NULL, 16); cairo_set_source_rgb(cr, (v >> 16 & 255) / 255.0, (v >> 8 & 255) / 255.0, (v & 255) / 255.0); }
 typedef struct { TCell c[4]; } TRow;
 typedef struct { GtkWidget *a; GArray *rows; int nc; double cw[4], W; } NTab;
 static void cell_mm(TCell *c, double *mn, double *mx)
@@ -105,7 +106,7 @@ static gboolean ntab_draw(GtkWidget *wg, cairo_t *cr, gpointer d)
 			else if (e->k == C_LINE) { s_text(cr, e->icon, cx + 6, top, 13, 400, 0, 15); s_text(cr, e->b, cx + 6 + tw(e->icon, 13, 400) + sp_w(), top, 13, 700, 0, 15);
 				cairo_save(cr); cairo_push_group(cr); s_text(cr, e->s, cx + 6, top + 15 + (15 - 13) / 2.0 + .5, 10.8333, 400, cw, 15); cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .7); cairo_restore(cr); }
 			else if (e->k == C_BAR) { double bx = cx + 6, by = top; s_rrect(cr, bx + .5, by + .5, 81, 9, 4.5); rui_color(cr, "bg2", 1); cairo_fill_preserve(cr); rui_color(cr, "bd", 1); cairo_set_line_width(cr, 1); cairo_stroke(cr);
-				cairo_save(cr); s_rrect(cr, bx + 1, by + 1, 80, 8, 4); cairo_clip(cr); rui_color(cr, "ac", 1); cairo_rectangle(cr, bx + 1, by + 1, 80 * e->frac, 8); cairo_fill(cr); cairo_restore(cr); }
+				cairo_save(cr); s_rrect(cr, bx + 1, by + 1, 80, 8, 4); cairo_clip(cr); if (e->col) hexc(cr, e->col); else rui_color(cr, "ac", 1); cairo_rectangle(cr, bx + 1, by + 1, 80 * e->frac, 8); cairo_fill(cr); cairo_restore(cr); }
 			cx += t->cw[c]; }
 		y += rh; }
 	return FALSE;
@@ -217,18 +218,75 @@ static void dl_sec(void)
 }
 
 /* ================================================================== On this computer's disk (storage56.js storDisk) */
-static const char *const LINES[][4] = {   /* (STOR_LINES) */
-	{ "files", "📄", "Your files", "Desktop, Documents, Pictures, Music and Videos" }, { "others", "👥", "Other accounts' files", "" }, { "downloads", "⬇️", "Downloads", "yours, and what Linux apps download" },
-	{ "trash", "🗑️", "The Trash", "files waiting until the Trash is emptied" }, { "flatpak", "🐧", "Linux apps", "App Store apps and their data" }, { "steam", "🎮", "Steam's games", "inside the Steam app" },
-	{ "debian", "🐧", "Linux (Debian)", ".deb packages and Windows programs (Wine)" }, { "games", "🕹️", "Emu's games", "" }, { "ai", "🦌", "Blitzen's model", "the offline assistant" },
-	{ "updates", "🔄", "The system", "Rudolf OS, and its spare copy for updates and going back" }, { "rest", "⚙️", "Everything else", "the browser's cache, settings and logs" } };
+/* 1.6.4: one bar for the whole disk, a colour for each kind, and a legend (storage56.js's STOR_GROUPS, STOR_LINES and STOR_MINE; the
+   colours are styles25.css's --sg-*, light then dark) */
+#define NGRP 10
+#define NLINE 14
+static const char *const GROUPS[NGRP][4] = {   /* (the group, its name, its colour light and dark) */
+	{ "files", "Your files", "#257de0", "#338ced" }, { "downloads", "Downloads", "#f47230", "#e76624" }, { "linux", "Linux apps", "#00b894", "#00a888" }, { "steam", "Steam's games", "#f2a600", "#d28e05" },
+	{ "wine", "Windows apps", "#ee7fac", "#e24d8b" }, { "emu", "Emu's games", "#008a17", "#0aac23" }, { "system", "The system", "#6a4ce2", "#9887ef" }, { "trash", "The Trash", "#ec4647", "#eb6263" },
+	{ "others", "Other accounts", "#6b7280", "#94a3b8" }, { "rest", "Everything else", "#a3a9b3", "#64748b" } };
+static const char *const LINES[NLINE][5] = {   /* (STOR_LINES: the line, its icon, name and small writing, its group) */
+	{ "files", "📄", "Your files", "Desktop, Documents, Pictures, Music and Videos", "files" }, { "home", "📁", "Other folders in your home", "folders that you or a program put beside them", "files" },
+	{ "others", "👥", "Other accounts' files", "", "others" }, { "downloads", "⬇️", "Downloads", "yours, and what Linux apps download", "downloads" },
+	{ "trash", "🗑️", "The Trash", "files waiting until the Trash is emptied", "trash" }, { "flatpak", "🐧", "Linux apps", "App Store apps and their data", "linux" }, { "steam", "🎮", "Steam's games", "inside the Steam app", "steam" },
+	{ "wine", "🪟", "Windows apps", "programs for Windows and what they keep", "wine" },
+	{ "debian", "🐧", "Linux (Debian)", ".deb packages and Windows programs (Wine)", "linux" }, { "games", "🕹️", "Emu's games", "", "emu" }, { "ai", "🦌", "Blitzen's model", "the offline assistant", "system" },
+	{ "updates", "🔄", "The system", "Rudolf OS, and its spare copy for updates and going back", "system" }, { "appdata", "🧩", "Apps' settings and caches", "what apps keep in your home folder", "rest" },
+	{ "rest", "⚙️", "Everything else", "the browser's cache, settings and logs", "rest" } };
+static const char *const MINE[9][2] = { { "files", "files" }, { "home", "home" }, { "appdata", "appdata" }, { "wine", "wine" }, { "trash", "trash" }, { "downloads", "downloads" }, { "steam", "steam" }, { "games", "games" }, { "flatpak", "linux" } };
+static int grp_of(const char *g) { for (int i = 0; i < NGRP; i++) if (!strcmp(GROUPS[i][0], g)) return i; return NGRP - 1; }
+static const char *grp_col(int g) { return GROUPS[g][RUI.dark ? 3 : 2]; }
+/* the bar (.stbar.sdb: .stseg parts, each its share of the bar's inside, 3 px at least, 2 px between) and the legend (.stleg: a
+   wrapping row, 14 px between and 4 px between rows, of a 10 px swatch, the name and the size in bold, 12 px writing on 15 px lines) */
+typedef struct { GtkWidget *bar, *leg; int n, g[NGRP]; double frac[NGRP], bytes[NGRP], total, lw; char *name[NGRP + 1], *size[NGRP + 1]; double lx[NGRP + 1], ly[NGRP + 1]; } SegBar;
+static double seg_w(SegBar *b, int i, double W) { return fmax(3, b->frac[i] * (W - 2)); }
+static gboolean segbar_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	SegBar *b = d; double W = gtk_widget_get_allocated_width(w) / s_z(), x = 1; s_rrect(cr, .5, .5, W - 1, 15, 7.5); rui_color(cr, "bg2", 1); cairo_fill_preserve(cr); rui_color(cr, "bd", 1); cairo_set_line_width(cr, 1); cairo_stroke(cr);
+	cairo_save(cr); s_rrect(cr, 1, 1, W - 2, 14, 7); cairo_clip(cr);
+	for (int i = 0; i < b->n; i++) { double sw = seg_w(b, i, W); hexc(cr, grp_col(b->g[i])); cairo_rectangle(cr, x, 1, sw, 14); cairo_fill(cr); x += sw + 2; }
+	cairo_restore(cr); return FALSE;
+}
+static gboolean segbar_tip(GtkWidget *w, int x, int y, gboolean kb, GtkTooltip *tip, gpointer d)
+{
+	(void)y; (void)kb; SegBar *b = d; double W = gtk_widget_get_allocated_width(w) / s_z(), px = x / s_z(), cx = 1;
+	for (int i = 0; i < b->n; i++) { double sw = seg_w(b, i, W); if (px >= cx && px < cx + sw + 2) { double p = b->total > 0 ? b->bytes[i] / b->total * 100 : 0; char pc[32];
+			if (p >= 10) snprintf(pc, sizeof pc, "%.0f %%", p); else if (p >= .1) snprintf(pc, sizeof pc, "%.1f %%", p); else snprintf(pc, sizeof pc, "under 0.1 %%");
+			char *t = g_strdup_printf("%s: %s (%s of the disk)", rui_tr(b->name[i]), b->size[i], pc); gtk_tooltip_set_text(tip, t); g_free(t); return TRUE; } cx += sw + 2; }
+	return FALSE;
+}
+static double leg_item_w(SegBar *b, int i) { return 15 + tw(b->name[i], 12, 400) + 5 + tw(b->size[i], 12, 700); }
+static double segleg_place(SegBar *b, double w) { double cx = 0, cy = 0; b->lw = w; if (b->n < 0) return 0; for (int i = 0; i <= b->n; i++) { double iw = leg_item_w(b, i); if (cx > 0 && cx + iw > w + .5) { cx = 0; cy += 15 + 4; } b->lx[i] = cx; b->ly[i] = cy; cx += iw + 14; } b->lw = w; return cy + 15; }
+static double segbar_lay(void *d, double x, double y, double w) { SegBar *b = d; p_place(b->bar, x, y, w, 16); double h = segleg_place(b, w); p_place(b->leg, x, y + 16 + 6, w, h); return 16 + 6 + h + 4; }
+static gboolean segleg_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	SegBar *b = d; double W = gtk_widget_get_allocated_width(w) / s_z(); if (fabs(W - b->lw) > .1) segleg_place(b, W);
+	for (int i = 0; i <= b->n; i++) { double x = b->lx[i], y = b->ly[i];
+		if (i < b->n) { s_rrect(cr, x, y + 2.5, 10, 10, 2); hexc(cr, grp_col(b->g[i])); cairo_fill(cr); }
+		else { s_rrect(cr, x, y + 2.5, 10, 10, 2); rui_color(cr, "bg2", 1); cairo_fill(cr); s_rrect(cr, x + .5, y + 3, 9, 9, 1.5); rui_color(cr, "bd", 1); cairo_set_line_width(cr, 1); cairo_stroke(cr); }
+		s_col(cr, "fg", 1); s_text(cr, b->name[i], x + 15, y, 12, 400, 0, 15); s_text(cr, b->size[i], x + 15 + tw(b->name[i], 12, 400) + 5, y, 12, 700, 0, 15); }
+	return FALSE;
+}
+/* (v: each line's bytes, by LINES' order; total and free: the disk's) */
+static void p_segbar(const double *v, double total, double freeb)
+{
+	SegBar *b = g_new0(SegBar, 1); b->total = total; double gb[NGRP] = { 0 }; for (int k = 0; k < NLINE; k++) gb[grp_of(LINES[k][4])] += v[k];
+	for (int g = 0; g < NGRP; g++) if (gb[g] > 0) { int i = b->n++; b->g[i] = g; b->bytes[i] = gb[g]; b->frac[i] = total > 0 ? gb[g] / total : 0; b->name[i] = g_strdup(rui_tr(GROUPS[g][1])); b->size[i] = fmt_b(gb[g]); }
+	if (total > 0) { b->name[b->n] = g_strdup(rui_tr("Free")); b->size[b->n] = fmt_b(freeb == freeb ? freeb : 0); } else b->n = -1;   /* (not measured yet: an empty bar and no legend, as the page) */
+	b->bar = gtk_drawing_area_new(); g_signal_connect(b->bar, "draw", G_CALLBACK(segbar_draw), b); gtk_widget_set_has_tooltip(b->bar, TRUE); g_signal_connect(b->bar, "query-tooltip", G_CALLBACK(segbar_tip), b); p_put(b->bar); p_label_named("sdb", b->bar);
+	b->leg = gtk_drawing_area_new(); g_signal_connect(b->leg, "draw", G_CALLBACK(segleg_draw), b); p_put(b->leg); p_label_named("stleg", b->leg);
+	GString *a = g_string_new("What fills the disk"); for (int i = 0; i < b->n; i++) g_string_append_printf(a, "%s %s %s", i ? "," : ":", b->name[i], b->size[i]); if (b->n >= 0) g_string_append_printf(a, ", free %s", b->size[b->n]);
+	AtkObject *ao = gtk_widget_get_accessible(b->bar); if (ao) atk_object_set_name(ao, a->str); g_string_free(a, TRUE);
+	p_custom(segbar_lay, b, 0, 0);
+}
 static RuiJ *SDJ; static guint SDPOLL;
 static gboolean sd_poll(gpointer d) { (void)d; RuiJ *j = get("storage"); if (!j) { SDPOLL = 0; return G_SOURCE_REMOVE; } int m = jb(j, "measuring"); rui_jfree(SDJ); SDJ = j; redraw(); if (!m) { SDPOLL = 0; return G_SOURCE_REMOVE; } return G_SOURCE_CONTINUE; }
 static void sd_measure(void) { char er[200]; RuiJ *j = post("storage/measure", er, sizeof er); if (j) { rui_jfree(SDJ); SDJ = j; if (jb(j, "measuring") && !SDPOLL) SDPOLL = g_timeout_add(1500, sd_poll, NULL); } }
 static void on_measure(GtkButton *b, gpointer d) { (void)b; (void)d; sd_measure(); redraw(); }
 static void on_sda(GtkButton *b, gpointer d) { (void)b; const char *k = d;
-	if (!strcmp(k, "files")) go("home", NULL); else if (!strcmp(k, "downloads")) go("dl", NULL); else if (!strcmp(k, "trash")) go("trash", NULL); else if (!strcmp(k, "flatpak")) go("applinux", NULL);
-	else if (!strcmp(k, "steam")) go("steam", NULL); else if (!strcmp(k, "games")) go("emu", NULL); else if (!strcmp(k, "debian")) set_show("apps"); }
+	if (!strcmp(k, "files") || !strcmp(k, "home")) go("home", NULL); else if (!strcmp(k, "downloads")) go("dl", NULL); else if (!strcmp(k, "trash")) go("trash", NULL); else if (!strcmp(k, "flatpak")) go("applinux", NULL);
+	else if (!strcmp(k, "steam")) go("steam", NULL); else if (!strcmp(k, "games")) go("emu", NULL); else if (!strcmp(k, "debian") || !strcmp(k, "wine")) set_show("apps"); }
 static int my_disk_acct(void)
 {
 	RuiJ *o = set_ls_get("bd95user"); RuiJ *u = o ? rui_jprop(o, "x") : NULL; int d = 0; if (u && rui_jtype(u) == 3) { RuiJ *p = rui_jparse(rui_jsval(u)); RuiJ *a = rui_jprop(p, "accts");
@@ -239,23 +297,24 @@ static int my_disk_acct(void)
 static void disk_sec(void)
 {
 	p_h4("On this computer's disk"); if (!SDJ) { SDJ = get("storage"); RuiJ *r = rui_jprop(SDJ, "result"); if (!r || set_now() - jnum(r, "time") > 600) sd_measure(); }
-	RuiJ *r = rui_jprop(SDJ, "result");
-	if (!r) { p_label_named("sdm", p_msg(jb(SDJ, "measuring") ? "Measuring… (a large Steam library takes a little while)" : SDJ ? "Not measured yet." : "Measuring…", 0)); p_bar(0, 0); }
+	RuiJ *r = rui_jprop(SDJ, "result"); double v[NLINE] = { 0 };
+	if (r) { RuiJ *it = rui_jprop(r, "items"), *ac = rui_jprop(r, "accounts"), *me = NULL;   /* (storLines: this account's own, line by line; the other accounts' whole folders one line) */
+		if (my_disk_acct()) for (int i = 0; ac && i < rui_jlen(ac); i++) if (!strcmp(set_jstr(rui_jat(ac, i), "id", ""), ACCT)) me = rui_jat(ac, i);
+		for (int k = 0; k < NLINE; k++) { double x = jnum(it, LINES[k][0]); v[k] = x == x ? x : 0; }
+		v[2] = 0; if (me) for (int m = 0; m < 9; m++) { double o = 0; for (int i = 0; ac && i < rui_jlen(ac); i++) { RuiJ *a = rui_jat(ac, i); if (a == me) continue; double x = jnum(a, MINE[m][1]); if (x == x) o += x; }
+			for (int k = 0; k < NLINE; k++) if (!strcmp(LINES[k][0], MINE[m][0])) v[k] = fmax(0, v[k] - o); v[2] += o; } }
+	if (!r) { p_label_named("sdm", p_msg(jb(SDJ, "measuring") ? "Measuring… (a large Steam library takes a little while)" : SDJ ? "Not measured yet." : "Measuring…", 0)); p_segbar(v, 0, 0); }
 	else { RuiJ *dk = rui_jprop(r, "disk"); double u = jnum(dk, "used"), t = jnum(dk, "total"), f = jnum(dk, "free"); char *a = fmt_b(u == u ? u : 0), *b = fmt_b(t == t ? t : 0), *c = fmt_b(f == f ? f : 0), tm[32]; time_t tt = (time_t)jnum(r, "time"); struct tm lt; localtime_r(&tt, &lt); strftime(tm, sizeof tm, "%I:%M %p", &lt);
 		char *m = g_strdup_printf("%s used of %s · %s free · measured %s%s", a, b, c, tm, jb(SDJ, "measuring") ? " · measuring again…" : ""); p_label_named("sdm", p_msg(m, 0)); g_free(m); g_free(a); g_free(b); g_free(c);
-		p_bar(fmax(.01, t > 0 ? u / t : 0), 0); }
+		p_segbar(v, t == t ? t : 0, f); }
 	NTab *t = ntab(4);
-	if (r) { RuiJ *it = rui_jprop(r, "items"), *ac = rui_jprop(r, "accounts"), *me = NULL; double v[11] = { 0 };
-		if (my_disk_acct()) for (int i = 0; ac && i < rui_jlen(ac); i++) if (!strcmp(set_jstr(rui_jat(ac, i), "id", ""), ACCT)) me = rui_jat(ac, i);
-		for (int k = 0; k < 11; k++) { double x = jnum(it, LINES[k][0]); v[k] = x == x ? x : 0; }
-		if (me) { double o = 0; for (int i = 0; ac && i < rui_jlen(ac); i++) { RuiJ *a = rui_jat(ac, i); if (a == me) continue; double x[3] = { jnum(a, "files"), jnum(a, "trash"), jnum(a, "downloads") }; for (int q = 0; q < 3; q++) if (x[q] == x[q]) o += x[q]; }
-			v[0] = jnum(me, "files"); v[3] = jnum(me, "trash"); v[1] = o; } else v[1] = 0;
-		int ord[11], n = 0; for (int k = 0; k < 11; k++) if (v[k] > 0) ord[n++] = k;
+	if (r) {
+		int ord[NLINE], n = 0; for (int k = 0; k < NLINE; k++) if (v[k] > 0) ord[n++] = k;
 		for (int i = 1; i < n; i++) for (int j = i; j > 0 && v[ord[j]] > v[ord[j - 1]]; j--) { int x = ord[j]; ord[j] = ord[j - 1]; ord[j - 1] = x; }
 		double mx = n ? v[ord[0]] : 1;
 		for (int i = 0; i < n; i++) { int k = ord[i]; TRow *w = nrow(t); w->c[0].k = C_LINE; w->c[0].icon = g_strdup(LINES[k][1]); w->c[0].b = g_strdup(LINES[k][2]); w->c[0].s = g_strdup(LINES[k][3]);
-			w->c[1].k = C_BAR; w->c[1].frac = fmax(.01, v[k] / mx); char *s = fmt_b(v[k]); ctext(&w->c[2], s); w->c[2].right = 1; g_free(s); w->c[3].k = C_BTN;
-			const char *l = !strcmp(LINES[k][0], "files") || !strcmp(LINES[k][0], "downloads") ? "Open" : !strcmp(LINES[k][0], "trash") ? "Open the Trash" : !strcmp(LINES[k][0], "flatpak") || !strcmp(LINES[k][0], "debian") ? "Manage"
+			w->c[1].k = C_BAR; w->c[1].frac = fmax(.01, v[k] / mx); w->c[1].col = grp_col(grp_of(LINES[k][4])); char *s = fmt_b(v[k]); ctext(&w->c[2], s); w->c[2].right = 1; g_free(s); w->c[3].k = C_BTN;
+			const char *l = !strcmp(LINES[k][0], "files") || !strcmp(LINES[k][0], "home") || !strcmp(LINES[k][0], "downloads") ? "Open" : !strcmp(LINES[k][0], "trash") ? "Open the Trash" : !strcmp(LINES[k][0], "flatpak") || !strcmp(LINES[k][0], "debian") || !strcmp(LINES[k][0], "wine") ? "Manage"
 				: !strcmp(LINES[k][0], "steam") && *set_jstr(SNAP, "steam", "") ? "Open Steam" : !strcmp(LINES[k][0], "games") && *set_jstr(SNAP, "emu", "") ? "Open Emu" : NULL;
 			if (l) { w->c[3].w = rui_button(l, 0); g_signal_connect(w->c[3].w, "clicked", G_CALLBACK(on_sda), (gpointer)LINES[k][0]); p_put(w->c[3].w); char nm[24]; snprintf(nm, sizeof nm, "sda_%s", LINES[k][0]); p_label_named(nm, w->c[3].w); } } }
 	p_custom(ntab_lay, t, 0, 0);
