@@ -531,6 +531,41 @@ reads it again):
 - **Owner's checklist:** item 1's two games; item 2's e-mail; later, item 3's page on each computer beside its firmware settings,
   and Fortnite after item 6. A Windows 11 computer is useful only to compare a game that fails here; nothing is measured there.
 
+### Part 16. What 1.6.4 left open (the owner, 2026-12-24: "any remaining incompleted 1.6.4 work, it will be folded into 1.6.5")
+The owner, 2026-12-24 (12:34 and 12:35 CST): "Wrap up all remaining scheduled tasks for 1.6.4 safely and prepare the next beta. The
+next beta build is going to be 1.6.4 stable", then: "As for any remaining incompleted 1.6.4 work, it will be folded into 1.6.5". So
+the tasks A2, B2, C2, G, NF, Q and S were turned off that day (kept, not deleted). **Each item's full text, decisions, tests and
+checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list says what is open and where to read it. In an item's text,
+"in 1.6.4" now reads "in 1.6.5", and CHANGELOG lines go under 1.6.5.
+
+1. **rudolfd's confinement switched from "log" to "on"** (1.6.4 Part 11, item 3, and item 5's step 6). 1.6.4 ships it in log mode: it
+   writes down what it would refuse and refuses nothing. Opens when a release with the launcher has run on the ThinkPad and the
+   Vivobook, a Steam game among the things done, and `confine.log` shows nothing refused (read with the owner). Security: first.
+2. **File Explorer and Archive Manager, the page** (track A2's list), in its order: 7(c) (the 15 s re-read reads only the folders
+   read), 8 (a folder of 20,000 items), 18 and 19 (a small file called "on the disk"; "Modified" not when the file was changed), 9 and
+   10 (other archives than ZIP opened in Archive Manager; an encrypted ZIP said as such), 14 (the keyboard), 11, 13 and 12 (Archive
+   Manager's windows, its small things, installing from an archive), 20 and 21 (the status line's wrap, the empty key's pill), 16.
+3. **File Explorer as a native program** (track NF; item 17 of that list): steps 2 to 5. Step 1 is in 1.6.4, built and tested but
+   **opened by nothing**; 1.6.4's Native uses the page's File Explorer. Each PR wants a fresh Claude session's review.
+4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
+   measured 2026-12-24 (run 51634926278): 53 of 79, the hostile cases 16 of 16. The goal stays 90 % and every hostile case.
+5. **Game controllers** (track C2; 1.6.4 Part 28): 4d (rumble), 4h (the three engines measured, the NES's, SNES's and Genesis' rewind
+   with it), 3 (the desktop by controller), then 5's checks of games outside Emu.
+6. **Make a stick on a 1.8 GB stick, from an installed Rudolf OS** (track S). From the downloaded image it fits; from an installed
+   system it can be refused, before anything is erased, with the size needed. A fresh Claude session reviews it (the rescue stick).
+7. **Sound worse on Native than on the Chromium desktop, in Rudolf OS's own programs** (the owner, 2026-12-23). Not found yet.
+   Measured: the sound itself is the same in both; WebKit fell to about 54 pictures a second where Chromium held 60, and Emu keeps
+   only 40 ms of sound ahead, so gaps from late pictures are the likeliest cause. Needs which program, what it sounds like, and one
+   look at the ThinkPad while it happens.
+8. **Checks that fail on GitHub now and then, cause not known**: `side164_t.js` 8, 9 and 14 and the transfers' `native-share` 8 and
+   `native-drives`; `lsrace164_t.js` 5 and 6 (it may be a real save lost between two windows: looked at first); `zipnames163_t.js` 16
+   ("reading 'id'" of nothing, 9 of 9 passed in a cloud session, three of them slowed six times).
+9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
+   `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
+   as an update of 1.6.4, before any item here.
+
+Not left open: track Q (Quake Engine) said it was finished on 2026-12-24; its checklist is in item 9's list.
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner
@@ -558,6 +593,8 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 3. The e-mail to **Epic** about anti-cheat (Part 15, item 2), sent by the owner: its answer decides whether that part's items 4 to 6 are built.
 
 ### Stage A: agents alone, by priority
+0. **Part 16, what 1.6.4 left open** (placed first on 2026-12-24: it was promised for the release before; the owner may move it): its
+   items 1, 8 (`lsrace164_t.js`) and 2 to 7. Its item 3 (the native File Explorer) runs beside the rest and holds nothing up.
 1. **Part 6, item 1**: the latency numbers. First, because Parts 8, 11 and 13 are judged by them.
 2. **Part 8**: items 1, 2 and their tests; item 3's investigation beside them, built only if it passes the gates.
 3. **Part 9**: item 1 (the stronger password) in a PR of its own; then Claude's halves of items 2, 3, 4 and 7; then the pages.
@@ -586,7 +623,7 @@ If 1.6.5 grows too large for one release, Stage A's 12 to 15 are what moves to t
    answers and the video's script, the owner records and sends it. Google says about 6 weeks. Dropbox's approval at 50 people.
 2. **The decisions:** Part 13 (go or no-go, from its numbers); Part 5 (worth it or not); Part 4 (whether at all, and AMD's way);
    Part 2 (who tests, the cost, the scope: asked early, since a tester has to be booked).
-3. **The hardware checks**, each part's own checklist: Part 1 (an update and Recovery on an encrypted Vivobook) and Part 9 (a fresh
+3. **The hardware checks**, each part's own checklist: Part 16's item 9 first, then Part 1 (an update and Recovery on an encrypted Vivobook) and Part 9 (a fresh
    install) first, then Parts 8, 6 and 11 together (input, monitors, games), then 14, 12, 10, 7 and 15.
 4. **Part 15, item 1**: two games with anti-cheat tried in Steam. It needs nothing built, so any evening will do.
 5. **Part 2, the outside penetration test**, on a beta with everything above in it, so that the mail reader, the cloud sign-ins
