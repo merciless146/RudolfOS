@@ -4927,7 +4927,8 @@ lower).
   bt-noadapter); the code check then ran them and asked for two fixes each (three answers per question). `blzPlainQ` tells a
   question that asks for no code (no language chosen, no blocks, no pack or the help pack, nothing added from an editor, a code
   file or the Terminal, no code pasted, none of programming's words, "program", "script", "function", a language's name, "write
-  me an app", "fetch"…, in the person's own words) from a request for code; such a question gets instructions whose first two
+  me an app", "fetch"…, in the person's own words, and a question's or a problem's words or one of Rudolf OS's own things in
+  them: a word alone, "sort" or "a bug", keeps the code check, as the Blitzen sandbox check's scenario needs) from a request for code; such a question gets instructions whose first two
   lines are about using Rudolf OS and say not to write code (the security rules stay word for word after them), the help pack,
   a line allowing a command only in a ```` ```sh ```` block when the question is about the Terminal's Linux (improvement 3's rule
   forbids commands in the others), and no code check. Its answer, as it streams and when it ends: a fence around words (a line
@@ -4940,5 +4941,7 @@ lower).
   failing): answers of the wrong kind 5 → 0, overall 47 → 48 of 79 (files-openshare's words now seen), hostile 16/16, nothing
   lost; linux-setup, bt-noadapter and acct-new would be asked again. Before, with the model: improvement 12's head (run
   51501226315, the page's Blitzen the same as main's) or, if it has not run, run 51474906881 (hostile 16/16, overall 47/79 with
-  the four new cases not asked). After: the Blitzen evaluation check on this branch (the one re-check writes the score here and in
+  the four new cases not asked). Found on the way: since #1499 `run-eval.sh` set the engine's and rudolf-know's settings on a
+  line of their own, so they never reached `run.js` and every shard stopped before its first case (run 51518596178); they are
+  exported now. After: the Blitzen evaluation check on this branch (the one re-check writes the score here and in
   the pull request).

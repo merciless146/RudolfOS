@@ -35,7 +35,8 @@ const KINDS = [
   ['how do I get vlc', true], ['where are my saved games kept?', true], ['my printer jams', true], ['can I make an account for my daughter?', true],
   ['write a lua program that prints three lines', false], ['make me a calculator app', false], ['what does this function do?', false],
   ['why does print() fail', false], ['fix my python script', false], ['how do I fetch a web page from code', false], ['explain this: local x = 1', false],
-  ['help me with my Roblox game', false], ['my html page will not show the picture', false]];
+  ['help me with my Roblox game', false], ['my html page will not show the picture', false],
+  ['sort', false], ['a bug', false], ['try everything', false]];   // (a word alone says no question about the system: the code check stays, as blzbox161_t.sh needs)
 const srv = http.createServer((q, s) => { const [u0] = q.url.split('?'); const u = decodeURIComponent(u0); const bs = [];
   q.on('data', d => bs.push(d)); q.on('end', () => { const body = Buffer.concat(bs).toString();
     const J = (o, c = 200) => { s.writeHead(c, {'content-type': 'application/json'}); s.end(JSON.stringify(o)) };

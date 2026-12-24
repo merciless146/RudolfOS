@@ -9,7 +9,8 @@
    - blzPlainQ(o): tells a question that asks for no code from a request for code: no language chosen, no blocks, no pack or
      the help pack only (a code pack, a fix, a diagnosis keep what they had), nothing added from the code (an editor, a code
      file) or the Terminal, no code pasted, and none of programming's words (program, script, code, function, a language's
-     name, "write me a…") in the person's own question.
+     name, "write me a…") in the person's own question, and a question's or a problem's words or Rudolf OS's own things in it
+     (a word alone, "sort" or "a bug", keeps the code check).
    - Such a question gets the help pack and instructions whose first lines are about using Rudolf OS, not code (BLZP_HEAD in
      the place of BLZ_SYSTEM's first two lines; every security rule stays word for word), and no code check after it.
    - blzPlainOut(): in its answer, a fence around plain words is taken off (the words stay); a shell's block stays (improvement
@@ -25,12 +26,15 @@ const BLZP_NOTE=`_(A program was left out of this answer: the question did not a
 const BLZP_FIRST=/^You are Blitzen[^\n]*\nRules:[^\n]*/;
 /* programming's words, and code itself, in the person's own question */
 const BLZP_CODEQ=/\b(programs?|programming|programm?er|scripts?|scripting|code|coding|coder|source code|functions?|methods?|class(es)?|variables?|loops?|arrays?|compil\w*|debug\w*|syntax|regex|regexp|api|sdk|algorithm\w*|fetch\w*|pars(e|es|ing)|scrap(e|es|ing)|crawl\w*|automat\w*|lua|luau|blocklua|pilot\.?lua|python|javascript|typescript|js|node\.?js|c\+\+|cpp|c#|java|rust|golang|html|css|json|xml|sql|\.rapp|microcontroller|roblox)\b|\b(write|make|build|create|generate|give)\b[^.?!\n]{0,20}\b(an? |some )?(app|game|program|script|function|bot|website|web page|module|snippet|calculator)\b|```|#include|\bdef \w+\(|\bfunction\s*\w*\s*\(|=>|\w+\([^()\n]*\)\s*[;{]|\b\w+\(\)|[{};]\s*$|^\s*(local|import|from|const|let|var)\s+\w|\b(local|const|let|var)\s+\w+\s*=/im;
+/* ...and a question about the system: a question's or a problem's words, or Rudolf OS's own things ("sort", "a bug", "loop" or
+   "try everything" alone say neither, and keep the code check) */
+const BLZP_ABOUT=/\?|\b(how|why|where|what|which|when|who|can|could|cannot|can't|cant|won'?t|wont|doesn'?t|isn'?t|didn'?t|don'?t|not|no|never|my|i|i'?m|me|failed|fails?|broken|broke|stuck|slow|laggy|missing|gone|locked|empty|keeps|says|shows|restart\w*|crash\w*|stop\w*|videos?|websites?|went wrong|error|settings?|wi-?fi|internet|network|bluetooth|sound|audio|printer|print|files?|folders?|downloads?|update\w*|accounts?|password|screen|display|desktop|taskbar|start menu|apps?|games?|emu|steam|oracle|browser|terminal|linux|usb|phone|computer|laptop|rudolf)\b/i;
 const BLZP_PACKS=new Set(['help']);
 /* is this a question that asks for no code? o: {lang, pack, blocks, text (the person's own words), ctxName, ctx} */
 function blzPlainQ(o){o=o||{};if(o.blocks||o.lang)return false;if(o.pack&&!BLZP_PACKS.has(o.pack))return false;
  const n=String(o.ctxName||'').toLowerCase();if(/terminal|\bcode\b|editor|blocks|builder|\.(py|lua|js|cpp|c|h|sh|html?|css|json|luau|rapp|ts)\b/.test(n))return false;
  if(/```[a-z+]/i.test(String(o.ctx||'')))return false;
- return !BLZP_CODEQ.test(String(o.text||''))}
+ const t=String(o.text||'');return BLZP_ABOUT.test(t)&&!BLZP_CODEQ.test(t)}
 /* the instructions for such a question: BLZ_SYSTEM's first two lines replaced, the rest (the security rules) as it is */
 function blzPlainSystem(sys,cmds){const s=String(sys);if(!BLZP_FIRST.test(s))return s;return s.replace(BLZP_FIRST,()=>BLZP_HEAD+(cmds?'\n'+BLZP_LINUX:''))}
 const BLZP_INTRO=/^[ \t]*(sure[,!.]?\s*)?(here(?:'s| is| are)|this is|the following|below is|you can use|try|use)\b[^\n]{0,60}\b(code|script|program|example|function|snippet|lua|python|javascript)\b[^\n]*$/gim;
