@@ -5,6 +5,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Oracle's address box shows where the page really is.** After you pressed the address box or sent an address with Enter, the
+  box kept its old address while the page moved on, so a shop's address could stand over a sign-in provider's page. It now
+  follows the page, and keeps only what you are typing until you send it or press Escape.
 - **Hosting up to sixteen players on a home network.** The service that lets a Library game host on your network, which held a
   wing of four, now takes rooms of up to sixteen, for Flashpoint's battles to come. The host can remove a player, who cannot come
   back to that room. A game is told how many it can host, and Rifthelm's and Flashpoint's rooms are found apart. Duels and wings

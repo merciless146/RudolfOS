@@ -3366,6 +3366,13 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
      name of one in base_v24.html (nine do on purpose and are listed); `netsearch164_t.js`.
    - **Seen on Native, to be looked at:** with the address box still focused, it kept showing the shop's address while the page had
      moved to the provider's (`sync()` leaves a focused address box alone, and pressing in the page does not take its focus away).
+     **Fixed (2026-12-24, in the page, so on all three engines):** the box is left alone only while something typed in it has
+     not been sent (Enter) or dropped (Escape, or leaving the box); otherwise it follows the page, the address selected if the box
+     has the keyboard. `iso/qt/shell2/oraaddr164_t.js` 9/9 (2 of them fail on the page as it was).
+     **The check that stood still for its 60 minutes** after test 5: `clip()` in `oracle_native_t.sh` read the clipboard with
+     `xclip -o` and no time limit, which waits without end when the clipboard's owner never answers; it has 5 seconds now and
+     says so in the test's result. Likely the cause, not proven here (no Chromium of the release's kind in the workspace): the
+     workflow's own run on the PR shows it.
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop

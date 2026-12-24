@@ -20,4 +20,4 @@ jobs:
         run: |
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
-          for t in orasession61_t.js oracle58_t.js private59_t.js oraacct60_t.js tor59_t.js; do echo "== $t"; node iso/qt/shell2/$t || exit 1; done
+          for t in orasession61_t.js oracle58_t.js oraaddr164_t.js private59_t.js oraacct60_t.js tor59_t.js; do echo "== $t"; node iso/qt/shell2/$t || exit 1; done

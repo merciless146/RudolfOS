@@ -115,7 +115,10 @@ const [pre, expr, one] = process.argv.slice(1);
   console.log(JSON.stringify(r.length == 1 ? r[0] : r)) })().catch(e => console.log("ERR " + e.message))' "$1" "$2" "$3" 2>&1; }
 # (a WebKit app window's page, through rudolf-native's test hook: wev APP JS)
 wev() { n0=$(grep -c "^$1 " $T/ev.out); printf '%s %s\n' "$1" "$2" > $T/ev; i=0; while [ $i -lt 40 ]; do [ "$(grep -c "^$1 " $T/ev.out)" -gt "$n0" ] && break; timeout 0.25 tail -f /dev/null; i=$((i+1)); done; grep "^$1 " $T/ev.out | tail -1 | cut -d' ' -f2-; }
-clip() { xclip -o -selection clipboard 2>/dev/null; }
+# (1.6.4: with a time limit. xclip -o waits without end for the clipboard's owner to answer, and the check stood still for its
+#  whole 60 minutes right here, after test 5, more than once: an owner that never answers, most likely a Chromium on its way out,
+#  is now a failed test that says so, 5 seconds later. Likely the cause, not proven: the check's own run shows it.)
+clip() { timeout 5 xclip -o -selection clipboard 2>/dev/null; [ $? = 124 ] && echo '(the clipboard gave no answer in 5 seconds)'; return 0; }
 targets() { node -e 'fetch("http://127.0.0.1:9335/json/list").then(r=>r.json()).then(l=>console.log(l.map(t=>t.type+" "+t.url).join("\n"))).catch(()=>{})' 2>/dev/null; }
 # (Chromium's browser processes of this profile: not its helpers (--type=), not rudolf-launch)
 chromes() { n=0; for p in $(pgrep -f -- "--user-data-dir=$T/prof"); do c=$( { tr '\0' ' ' < /proc/$p/cmdline; } 2>/dev/null); case "$c" in *--type=*|*rudolf-launch*|'') ;; *) n=$((n+1));; esac; done; echo $n; }
