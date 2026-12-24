@@ -70,6 +70,6 @@ trap 'kill $EP 2>/dev/null' EXIT
 for i in $(seq 1 240); do curl -s "127.0.0.1:$LLPORT/health" | grep -q '"ok"' && break; kill -0 $EP 2>/dev/null || { tail -20 "$W/engine.log"; exit 1; }; timeout 1 tail -f /dev/null || true; done
 kill -0 $EP 2>/dev/null || { tail -20 "$W/engine.log"; exit 1; }
 # 5. the page, then the score
-LLAMA=127.0.0.1:$LLPORT LLAMA_KEY=$KEY RK=$W/rk KD=$W/kd KLOGS=$W/klogs PORT=$PORT # ($CASES: another set asked the same way, as .github/blitzen-dev/tasks.json, which has its own scorer)
+export LLAMA=127.0.0.1:$LLPORT LLAMA_KEY=$KEY RK=$W/rk KD=$W/kd KLOGS=$W/klogs PORT=$PORT   # (exported: on a line of their own they reached no program; $CASES: another set asked the same way, as .github/blitzen-dev/tasks.json, which has its own scorer)
 node "$H/run.js" "${CASES:-$H/cases.json}" "$OUT" "$ONLY"
 [ -n "$CASES" ] || python3 "$H/score.py" "$H/cases.json" "$OUT"
