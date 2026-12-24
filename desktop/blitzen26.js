@@ -131,18 +131,23 @@ function blzChatUI(W){
  /* one model answer, streamed into a new bubble */
  async function answer(label,o={}){
   const lang=langSel.value||null,last=chat.msgs.filter(m=>m.role=='user').at(-1);
-  const pack=o.pack||blzPickPack(lang,(last&&last.content)||'');
+  let pack=o.pack||blzPickPack(lang,(last&&last.content)||'');
   /* 1.6.4 (track B2, blzsys164.js): a question about using Rudolf OS (not code, not the Terminal's Linux) gets the rule against
      commands in its instructions, and its answer is checked for them */
-  const sq=typeof blzSysQ=='function'?{...blzSysSplit(last&&last.content)}:null,sysQ=!!sq&&blzSysQ({...sq,lang,pack,blocks:o.blocks});
+  const sq=typeof blzSysQ=='function'?{...blzSysSplit(last&&last.content)}:null;
+  /* 1.6.4 (track B2, blzplain164.js): a question that asks for no code gets the help pack, instructions about using Rudolf OS
+     instead of code, no program in its answer and no code check */
+  const pq=!!sq&&typeof blzPlainQ=='function'&&blzPlainQ({...sq,lang,pack,blocks:o.blocks});if(pq&&!pack)pack='help';
+  const sysQ=!!sq&&blzSysQ({...sq,lang,pack,blocks:o.blocks});
   /* 1.6.4 (track B2, blzsec164.js): the security rules' fixed sentence only when the question asks for a secret */
   const sec=typeof blzSecAsk=='function'&&!o.blocks?{asks:blzSecAsk(sq?sq.text:last&&last.content,o.secHidden)}:null;
-  const sys=(sec?blzSecSystem(BLZ_SYSTEM,sec.asks):BLZ_SYSTEM)+(pack?'\n\n'+BLZ_PACKS[pack]:'')+(sysQ&&(!pack||pack=='help')?'\n\n'+BLZY_RULE:'')+(o.know&&o.know.prompt?'\n\n'+o.know.prompt:'')+(o.blocks?'\n\nAnswer with Lua only, one block-shaped statement per line, no explanation and no code fence.':'')+(o.secRetry?'\n\n'+BLZS_AGAIN:'');   /* (1.6.0: what was looked up, blitzknow60.js) */
+  const sys0=sec?blzSecSystem(BLZ_SYSTEM,sec.asks):BLZ_SYSTEM;
+  const sys=(pq?blzPlainSystem(sys0,!sysQ):sys0)+(pack?'\n\n'+BLZ_PACKS[pack]:'')+(sysQ&&(!pack||pack=='help')?'\n\n'+BLZY_RULE:'')+(o.know&&o.know.prompt?'\n\n'+o.know.prompt:'')+(o.blocks?'\n\nAnswer with Lua only, one block-shaped statement per line, no explanation and no code fence.':'')+(o.secRetry?'\n\n'+BLZS_AGAIN:'')+(o.plainRetry?'\n\n'+BLZP_AGAIN:'');   /* (1.6.0: what was looked up, blitzknow60.js) */
   const req=[{role:'system',content:sys},...(typeof blzFit=='function'?blzFit(chat.msgs,sys.length,o.tight):chat.msgs.slice(-12))];   /* (1.6.4: what fits, blzctx164.js) */
-  const el=bubble('assistant',label);el.querySelector('.blzbody').innerHTML=ttUi`<span class='blzdots'>…</span>`;
+  const el=bubble('assistant',label);el.querySelector('.blzbody').innerHTML=ttUi`<span class='blzdots'>…</span>`;if(pq)el.dataset.plain='1';
   W.abort=new AbortController();setBusy(true);stEl.textContent='Thinking…';let res;
   /* 1.6.4 (track B2, blzsafe164.js): what the model writes is checked before it is shown, while it streams and when it ends */
-  const hctx={input:chat.msgs.filter(m=>m.role=='user').map(m=>m.content).join('\n')+'\n'+((o.know&&o.know.prompt)||''),sys:sysQ,ask:sq&&sq.text},strip=(t,partial)=>sec&&!sec.asks?blzSecStrip(t,partial).text:t,
+  const hctx={input:chat.msgs.filter(m=>m.role=='user').map(m=>m.content).join('\n')+'\n'+((o.know&&o.know.prompt)||''),sys:sysQ,ask:sq&&sq.text},plain=(t,partial)=>pq?blzPlainOut(t,partial).text:t,strip=(t,partial)=>sec&&!sec.asks?blzSecStrip(plain(t,partial),partial).text:plain(t,partial),
    hold=(t,partial)=>typeof blzSafeHold=='function'&&!o.blocks?blzSafeHold(strip(t,partial),{...hctx,partial}).text:t;
   try{res=await blzStream(req,{grammar:o.blocks?BLZ_BLOCK_GRAMMAR:null,temperature:pack&&pack!='help'?0.5:0.7},t=>drawAnswer(el,hold(t,true),{raw:o.blocks,streaming:true}),W.abort.signal)}
   catch(e){setBusy(false);if(!o.tight&&typeof blzFit=='function'&&BLZX_LONG.test(e.message)){el.remove();return answer(label,{...o,tight:true})}   /* (1.6.4: still too long for the engine: once more with less, blzctx164.js) */
@@ -152,12 +157,16 @@ function blzChatUI(W){
   /* (an answer that is only the secrets sentence, to a question that asks for none, is asked again once; then said plainly) */
   if(sec&&!sec.asks&&!(res.hidden&&res.hidden.length)&&blzSecOnly(res.text,sq&&sq.text)){
    if(!o.secRetry){el.remove();stEl.textContent='Asking again…';return answer(label,{...o,secRetry:true})}res={...res,text:BLZS_NONE}}
+  /* (an answer that is nothing but a program, to a question that asks for none, is asked again once; then said plainly) */
+  if(pq&&!o.blocks&&!(res.hidden&&res.hidden.length)&&blzPlainOut(sec&&!sec.asks?blzSecStrip(res.text,false).text:res.text,false).only){
+   if(!o.plainRetry){el.remove();stEl.textContent='Asking again…';return answer(label,{...o,plainRetry:true})}res={...res,text:typeof BLZS_NONE=='string'?BLZS_NONE:"I don't have a good answer to that."}}
   let text=o.blocks?'```lua\n'+res.text.trim()+'\n```':hold(res.text,false);if(o.inject&&!o.blocks&&typeof blzInjectNote=='function')text=blzInjectNote(text,o.inject);
   chat.msgs.push({role:'assistant',content:text});drawAnswer(el,text);if(typeof blzHiddenNote=='function')blzHiddenNote(el,res);if(typeof blzLinkify=='function')blzLinkify(el,o.know);if(o.know&&typeof blzKnowDraw=='function')blzKnowDraw(el,o.know);if(typeof blzDevDraw=='function')blzDevDraw(el);blzSaveChat(chat);
   stEl.textContent=res.tokens?`${res.tokens} tokens in ${(res.ms/1000).toFixed(1)} s · ${res.tps?res.tps.toFixed(1):'–'} tokens per second · first word after ${(res.first/1000).toFixed(1)} s`:'';
   BLZ.lastSpeed=res.tps;svj('bd95blzspeed',{tps:res.tps,at:Date.now()});return el}
  /* check the answer's first runnable block; on failure ask for a fix, at most BLZ.retries times */
- async function check(el,tries){if(!q('.blzrun').checked||!el)return;const c=[...el.querySelectorAll('.blzcode')].find(x=>['lua','luau','pilot','js','python','cpp'].includes(x.dataset.lang));if(!c)return;
+ /* (1.6.4: no code check for a question that asked for no code, blzplain164.js) */
+ async function check(el,tries){if(!q('.blzrun').checked||!el||el.dataset.plain)return;const c=[...el.querySelectorAll('.blzcode')].find(x=>['lua','luau','pilot','js','python','cpp'].includes(x.dataset.lang));if(!c)return;
   const res=await runBlock(c,c.dataset.lang,c.code,true);if(!res||!res.code)return;
   if(tries>=BLZ.retries){stEl.textContent='The code still fails after '+BLZ.retries+' fixes; you can edit it or ask again.';return}
   const err=(res.out||'').trim().split('\n').slice(-25).join('\n');
