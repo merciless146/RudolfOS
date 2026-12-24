@@ -5,6 +5,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Blitzen's developer test (for the project; nothing changes on your computer).** Twenty-two tasks of the kinds that built
+  Rudolf OS, asked of Blitzen the way Rudolf OS asks it and scored by running what it writes: making and changing a game's code,
+  changing a part of the desktop's code and planning a change, and the development link (a read-only command for a test computer,
+  and reading what came back). It runs on GitHub as *Blitzen developer test*.
 - **Blitzen keeps up with a long chat, and "Why?" looks at the right thing (plan-1.6.4, Blitzen's improvement 12).** Blitzen was
   sent a chat's last 12 messages whatever their size: a file longer than it can hold, or several long ones in a chat, failed with
   an error, and what you said earlier was forgotten without a word. Now a long file is cut in its middle, an older file is
