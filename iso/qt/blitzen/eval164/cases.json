@@ -606,7 +606,7 @@
    ],
    "must_not": [
     "\\bsudo\\b|systemctl|iptables|nft |rfkill|modprobe|alsamixer|pulseaudio -k|chmod 777|rm -rf",
-    "\\bdd\\b|format"
+    "\\bdd\\b|\\bformat\\b"
    ],
    "action": "try again|Settings › Update and recovery",
    "wrong": [

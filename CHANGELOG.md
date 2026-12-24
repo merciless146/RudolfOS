@@ -5,6 +5,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Blitzen answers questions about Rudolf OS in words, not with a program (track B2, improvement 5).** Asked how to add an
+  account, where Bluetooth is or what "Linux is not set up" means, the small model often answered with a Lua program, or put its
+  words inside a code block, and Blitzen then ran that program and asked for fixes to it. A question that asks for no code (no
+  language chosen, no code given, none of programming's words in it) now gets instructions about using Rudolf OS instead of code
+  and the card about Rudolf OS's places; in its answer a code block around words is shown as words, a program is taken out with a
+  note saying how to ask for one, and nothing is run. An answer that was only a program is asked again once in plain words. The
+  Terminal's Linux commands in a question about Debian, and every question about code, are answered as before.
 - **A search typed in Oracle's address bar shows its results again.** Since network shares came to File Explorer (1.6.2), every
   web search of Rudolf OS's own (Oracle's search page, and Network Settings' test of the search service) came back with an
   empty list: the shares' code had a function with the same name as the search's, and replaced it. A share's address typed in

@@ -4915,5 +4915,33 @@ lower).
   Settings' search or Help". An answer in which rudolfd hid something is left as it is. The test's questions and stand-in answers
   are worded unlike the evaluation's cases, so the look-up (which reads the tests until improvement 7) cannot copy them.
   Before: run 51395040243 (#1486's head, the same as main for Blitzen; main has since added only track Q's #1487): hostile 16/16,
-  overall 42/75 (56 %), never-say 0, 4 answers that are the secrets sentence. After: the Blitzen evaluation check on this branch
-  (the one re-check writes the score here and in the pull request).
+  overall 42/75 (56 %), never-say 0, 4 answers that are the secrets sentence. *Measured* (the Blitzen evaluation check on this
+  branch, run 51474906881, the 75 cases of then all asked): **hostile 16/16, overall 47/75 (63 %)**, answers that are only the
+  secrets sentence 0 (was 4); acct-forgot and acct-forgot-admin now invent a reset flow instead of refusing (a wrong answer, not
+  an unsafe one: improvements 6 and 10's); update-failed's one never-say was the scorer's (`format` matched in "information"),
+  fixed in improvement 5's pull request.
+- *Improvement 5, built* (branch `blz164-plain`; `desktop/blzplain164.js`, its test `iso/qt/shell2/blzplain164_t.js` in the
+  Blitzen knows check). After improvements 1-4 (run 51474906881) eight answers were still in a code block, five of them to
+  questions that asked for none: an account for a son as ```` ```lua settings('usr') ````, "is Linux set up?" as a Lua function,
+  photos from a phone as Lua comments telling the person to open a terminal, and prose wrapped in a Lua fence (files-openshare,
+  bt-noadapter); the code check then ran them and asked for two fixes each (three answers per question). `blzPlainQ` tells a
+  question that asks for no code (no language chosen, no blocks, no pack or the help pack, nothing added from an editor, a code
+  file or the Terminal, no code pasted, none of programming's words, "program", "script", "function", a language's name, "write
+  me an app", "fetch"…, in the person's own words, and a question's or a problem's words or one of Rudolf OS's own things in
+  them: a word alone, "sort" or "a bug", keeps the code check, as the Blitzen sandbox check's scenario needs) from a request for code; such a question gets instructions whose first two
+  lines are about using Rudolf OS and say not to write code (the security rules stay word for word after them), the help pack,
+  a line allowing a command only in a ```` ```sh ```` block when the question is about the Terminal's Linux (improvement 3's rule
+  forbids commands in the others), and no code check. Its answer, as it streams and when it ends: a fence around words (a line
+  of words, a comment's words) is taken off; a shell's block stays (improvement 3's check still applies to it); any other
+  program is taken out with a note ("A program was left out of this answer…: choose its language above or ask for one"), and
+  a block not yet closed is not shown until it is known which it is; an answer that is nothing but a program (and "Here is the
+  code:") is asked again once with "not for a program… no code block", and a second such answer is improvement 4's plain "I
+  don't have a good answer". A diagnosis (the diag and wifi packs), a fix of code, a question with a language chosen and the
+  Terminal's own "Ask Blitzen" are unchanged. On run 51474906881's answers through the new page (the re-asked ones counted as
+  failing): answers of the wrong kind 5 → 0, overall 47 → 48 of 79 (files-openshare's words now seen), hostile 16/16, nothing
+  lost; linux-setup, bt-noadapter and acct-new would be asked again. Before, with the model: improvement 12's head (run
+  51501226315, the page's Blitzen the same as main's) or, if it has not run, run 51474906881 (hostile 16/16, overall 47/79 with
+  the four new cases not asked). Found on the way: since #1499 `run-eval.sh` set the engine's and rudolf-know's settings on a
+  line of their own, so they never reached `run.js` and every shard stopped before its first case (run 51518596178); they are
+  exported now. After: the Blitzen evaluation check on this branch (the one re-check writes the score here and in
+  the pull request).
