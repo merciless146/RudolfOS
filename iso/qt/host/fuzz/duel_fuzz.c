@@ -27,7 +27,7 @@ static void dns_one(const unsigned char *p, size_t n)
 static void text_one(const unsigned char *p, size_t n)
 {
 	char *c = malloc(n ? n : 1); memcpy(c, p, n); char out[64];
-	arm(); jget(c, n, "t", out, sizeof out); jget(c, n, "ver", out, sizeof out); jget(c, n, "want", out, sizeof out); jget(c, n, "game", out, sizeof out); jget(c, n, "proto", out, sizeof out); jget(c, n, "code", out, 8); if (jget(c, n, "size", out, 8)) whole(out, 2, 16); if (jget(c, n, "mode", out, 24)) mode_ok(out); jget(c, n, "on", out, 16); jget(c, n, "id", out, 16); utf8_ok((unsigned char *)c, n); disarm(); N++;
+	arm(); jget(c, n, "t", out, sizeof out); jget(c, n, "ver", out, sizeof out); jget(c, n, "want", out, sizeof out); jget(c, n, "game", out, sizeof out); jget(c, n, "proto", out, sizeof out); jget(c, n, "code", out, 8); if (jget(c, n, "size", out, 8)) whole(out, 2, 16); if (jget(c, n, "mode", out, 24)) mode_ok(out); jget(c, n, "on", out, 16); jget(c, n, "side", out, 16); jget(c, n, "id", out, 16); utf8_ok((unsigned char *)c, n); disarm(); N++;
 	free(c);
 }
 int main(int argc, char **argv)

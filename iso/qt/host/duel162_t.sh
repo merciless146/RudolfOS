@@ -141,7 +141,7 @@ ok "15c. ...a guest leaving: the host told which (1), the wing goes on; the host
 gcc -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -o $T/rudolf-duel-san $SYS/rudolf-duel.c 2>$T/scc || cp $T/rudolf-duel $T/rudolf-duel-san
 for b in rudolf-duel rudolf-duel-san; do
 	o=$(python3 $HERE/fixtures/wsroom.py $T/$b 8854 2>&1)
-	ok "15d. a room of sixteen through it ($b): $(echo "$o" | grep -c '^ok') checks of seats, who hears whom, a player removed, quick match, the host leaving" "$(echo "$o" | grep -qx done && ! echo "$o" | grep -q '^no' && [ "$(echo "$o" | grep -c '^ok')" = 11 ] && echo 1)" "$(echo "$o" | grep -v '^ok')"
+	ok "15d. a room of sixteen through it ($b): $(echo "$o" | grep -c '^ok') checks of seats, who hears whom, a player removed, quick match, the host leaving" "$(echo "$o" | grep -qx done && ! echo "$o" | grep -q '^no' && [ "$(echo "$o" | grep -c '^ok')" = 12 ] && echo 1)" "$(echo "$o" | grep -v '^ok')"
 done
 o=$(run d7 POST "/api/duel/host?ver=%3Cb%3E&game=ember-reach" desk); o2=$(run d8 POST "/api/duel/host?ver=0.5.2" desk); o3=$(run d9 GET "/api/duel/host?ver=0.5.2&game=x" desk); o4=$(run d10 GET "/api/duel/find?game=..%2Fx" desk)
 ok "16. a version or package that is not one, a missing package, a GET to host: refused" "$([ "$(code "$o")" = 400 ] && [ "$(code "$o2")" = 400 ] && [ "$(code "$o3")" = 405 ] && [ "$(code "$o4")" = 400 ] && echo 1)" "$o / $o2 / $o3 / $o4"
