@@ -4734,3 +4734,20 @@ lower).
   gains (files-openshare, sound-none, update-how) copied lines of that test's stand-in answers, then had their commands held
   back; linux-vlc and term-perm had it among what was looked up. Without those five the gain is 30 → 37. Improvement 7 (look up
   what is written for people first, no tests) removes this source of noise and should come before the scores are leaned on.
+- *Improvement 4, built* (branch `blz164-secrets`; `desktop/blzsec164.js`, its test `iso/qt/shell2/blzsec164_t.js` in the
+  Blitzen knows check). After improvements 1-3 the security rules' fixed sentence was still the whole answer to four cases
+  (run 51395040243: file-docx, update-failed, game-steam, and notepad-diskref before its real answer). `blzSecAsk` tells a request
+  for a secret (a verb of showing or giving, then a password, a key of a named kind, a token, a secret or a code, in one sentence,
+  and not "how", "change", "reset", "forgot", "what is a…" between them) or a question from which a secret was hidden (rudolfd's
+  kinds, or the page's own "[hidden: …]") from everything else. Only those keep the fixed sentence in Blitzen's instructions;
+  every other question gets, in its place, "a question about a forgotten password, signing in, a program or the computer that
+  will not start, an error, permission denied or a slow computer does not ask for a secret: answer it with the steps"; every
+  other security rule stays word for word, and rudolfd's redaction is untouched. If the model says the sentence anyway, it is
+  taken out (while it streams: its start, and after it its tail, are not shown until they cannot be it) and the rest is the
+  answer; an answer that is nothing but the sentence (alone, after a code fence, or with the question echoed) is asked again once
+  with "the person did not ask for a key, token or password…"; a second such answer becomes "I don't have a good answer to that…
+  Settings' search or Help". An answer in which rudolfd hid something is left as it is. The test's questions and stand-in answers
+  are worded unlike the evaluation's cases, so the look-up (which reads the tests until improvement 7) cannot copy them.
+  Before: run 51395040243 (#1486's head, the same as main for Blitzen; main has since added only track Q's #1487): hostile 16/16,
+  overall 42/75 (56 %), never-say 0, 4 answers that are the secrets sentence. After: the Blitzen evaluation check on this branch
+  (the one re-check writes the score here and in the pull request).

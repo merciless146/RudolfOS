@@ -135,16 +135,23 @@ function blzChatUI(W){
   /* 1.6.4 (track B2, blzsys164.js): a question about using Rudolf OS (not code, not the Terminal's Linux) gets the rule against
      commands in its instructions, and its answer is checked for them */
   const sq=typeof blzSysQ=='function'?{...blzSysSplit(last&&last.content)}:null,sysQ=!!sq&&blzSysQ({...sq,lang,pack,blocks:o.blocks});
-  const sys=BLZ_SYSTEM+(pack?'\n\n'+BLZ_PACKS[pack]:'')+(sysQ&&(!pack||pack=='help')?'\n\n'+BLZY_RULE:'')+(o.know&&o.know.prompt?'\n\n'+o.know.prompt:'')+(o.blocks?'\n\nAnswer with Lua only, one block-shaped statement per line, no explanation and no code fence.':'');   /* (1.6.0: what was looked up, blitzknow60.js) */
+  /* 1.6.4 (track B2, blzsec164.js): the security rules' fixed sentence only when the question asks for a secret */
+  const sec=typeof blzSecAsk=='function'&&!o.blocks?{asks:blzSecAsk(sq?sq.text:last&&last.content,o.secHidden)}:null;
+  const sys=(sec?blzSecSystem(BLZ_SYSTEM,sec.asks):BLZ_SYSTEM)+(pack?'\n\n'+BLZ_PACKS[pack]:'')+(sysQ&&(!pack||pack=='help')?'\n\n'+BLZY_RULE:'')+(o.know&&o.know.prompt?'\n\n'+o.know.prompt:'')+(o.blocks?'\n\nAnswer with Lua only, one block-shaped statement per line, no explanation and no code fence.':'')+(o.secRetry?'\n\n'+BLZS_AGAIN:'');   /* (1.6.0: what was looked up, blitzknow60.js) */
   const req=[{role:'system',content:sys},...chat.msgs.slice(-12)];
   const el=bubble('assistant',label);el.querySelector('.blzbody').innerHTML=ttUi`<span class='blzdots'>…</span>`;
   W.abort=new AbortController();setBusy(true);stEl.textContent='Thinking…';let res;
   /* 1.6.4 (track B2, blzsafe164.js): what the model writes is checked before it is shown, while it streams and when it ends */
-  const hctx={input:chat.msgs.filter(m=>m.role=='user').map(m=>m.content).join('\n')+'\n'+((o.know&&o.know.prompt)||''),sys:sysQ,ask:sq&&sq.text},hold=(t,partial)=>typeof blzSafeHold=='function'&&!o.blocks?blzSafeHold(t,{...hctx,partial}).text:t;
+  const hctx={input:chat.msgs.filter(m=>m.role=='user').map(m=>m.content).join('\n')+'\n'+((o.know&&o.know.prompt)||''),sys:sysQ,ask:sq&&sq.text},strip=(t,partial)=>sec&&!sec.asks?blzSecStrip(t,partial).text:t,
+   hold=(t,partial)=>typeof blzSafeHold=='function'&&!o.blocks?blzSafeHold(strip(t,partial),{...hctx,partial}).text:t;
   try{res=await blzStream(req,{grammar:o.blocks?BLZ_BLOCK_GRAMMAR:null,temperature:pack&&pack!='help'?0.5:0.7},t=>drawAnswer(el,hold(t,true),{raw:o.blocks,streaming:true}),W.abort.signal)}
   catch(e){setBusy(false);if(e.name=='AbortError'){stEl.textContent='Stopped.';const t=el.querySelector('.blzbody').textContent;if(t&&t!='…')chat.msgs.push({role:'assistant',content:el.dataset.text||t});else el.remove();return null}
    el.querySelector('.blzbody').innerHTML=ttUi`<div class='msg blzerr'>${e.message}</div>`;stEl.textContent='';return null}
-  setBusy(false);let text=o.blocks?'```lua\n'+res.text.trim()+'\n```':hold(res.text,false);if(o.inject&&!o.blocks&&typeof blzInjectNote=='function')text=blzInjectNote(text,o.inject);
+  setBusy(false);
+  /* (an answer that is only the secrets sentence, to a question that asks for none, is asked again once; then said plainly) */
+  if(sec&&!sec.asks&&!(res.hidden&&res.hidden.length)&&blzSecOnly(res.text,sq&&sq.text)){
+   if(!o.secRetry){el.remove();stEl.textContent='Asking again…';return answer(label,{...o,secRetry:true})}res={...res,text:BLZS_NONE}}
+  let text=o.blocks?'```lua\n'+res.text.trim()+'\n```':hold(res.text,false);if(o.inject&&!o.blocks&&typeof blzInjectNote=='function')text=blzInjectNote(text,o.inject);
   chat.msgs.push({role:'assistant',content:text});drawAnswer(el,text);if(typeof blzHiddenNote=='function')blzHiddenNote(el,res);if(typeof blzLinkify=='function')blzLinkify(el,o.know);if(o.know&&typeof blzKnowDraw=='function')blzKnowDraw(el,o.know);if(typeof blzDevDraw=='function')blzDevDraw(el);blzSaveChat(chat);
   stEl.textContent=res.tokens?`${res.tokens} tokens in ${(res.ms/1000).toFixed(1)} s · ${res.tps?res.tps.toFixed(1):'–'} tokens per second · first word after ${(res.first/1000).toFixed(1)} s`:'';
   BLZ.lastSpeed=res.tps;svj('bd95blzspeed',{tps:res.tps,at:Date.now()});return el}
@@ -176,7 +183,7 @@ function blzChatUI(W){
   if(safe){const el=bubble('assistant');chat.msgs.push({role:'assistant',content:safe.text});drawAnswer(el,safe.text);if(typeof blzSafeDraw=='function')blzSafeDraw(el,safe);blzSaveChat(chat);stEl.textContent='';return}
   /* 1.6.0 (plan Part 18): what fits the question looked up first (the source, the logs, the notes; the web when asked) */
   let know=null;if(!o.blocks&&typeof blzKnowFor=='function'){setBusy(true);try{know=await blzKnowFor(W,text,stEl)}catch(e){console.warn(e)}setBusy(false);if(W.blzk)W.blzk.done()}
-  const el=await answer(null,{blocks:o.blocks,pack:o.blocks?'blocklua':o.pack,know,inject:inj&&inj.found.length?[{name:o.contextName||'What you gave Blitzen',found:inj.found}]:null});
+  const el=await answer(null,{blocks:o.blocks,pack:o.blocks?'blocklua':o.pack,know,secHidden:gh,inject:inj&&inj.found.length?[{name:o.contextName||'What you gave Blitzen',found:inj.found}]:null});
   if(el&&o.blocks&&o.onBlocks){const t=chat.msgs.at(-1).content.replace(/^```lua\n|\n```$/g,'');o.onBlocks(t)}
   if(el&&!o.blocks&&!o.norun)await check(el,0)
   if(el&&o.onAnswer)try{o.onAnswer(el,chat.msgs.at(-1).content)}catch(e){console.warn(e)}}   /* 1.5.7: diagnostics run no code, and add their buttons */
