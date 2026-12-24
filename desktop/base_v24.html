@@ -4859,21 +4859,37 @@ function qAvBlock(name,u){const e=ext(String(name).toUpperCase());if(HIGHRISK.ha
    map in ID1's top, where "map x" never finds it; its folders below a Quake subfolder (MAPS\, SOUND\ ...) are now kept. */
 const QSUBDIR=/^(maps|progs|sound|gfx|music|sprites|env|textures|locs|demos)$/i;
 function qSubFor(nm){return /\.(BSP|LIT|ENT)$/i.test(nm)?'MAPS':/\.(MDL|SPR)$/i.test(nm)?'PROGS':''}
-async function qAddFiles(files,game,say){const root=qDir();const gk=Object.keys(root).find(k=>k.toLowerCase()==game)||game.toUpperCase();if(!isDir(root[gk]))root[gk]={};let ok=0;
- for(const f of files){const nm=f.name.toUpperCase();if(f.size>256*1048576){say(nm+' is too large.',true);continue}
-  const u=new Uint8Array(await f.arrayBuffer()),bad=qAvBlock(nm,u);if(bad){logEvt('av','Blocked '+nm+' (Quake data): '+bad);say('Blocked '+nm+': '+bad+'.',true);continue}
-  let d=root[gk];const sub=qSubFor(nm);if(sub){if(!isDir(d[sub]))d[sub]={};d=d[sub]}
+/* 1.6.4 (track Q): a file already in a game folder (LibreQuake's PAK0.PAK, or the person's own copy's) is replaced only when the person
+   says so. Import ZIP, Add data, a folder holding ID1\ (Add mod folder) and Get free game data wrote over it without asking, so a ZIP or
+   a file named PAK0.PAK took the game's own away (and Get free game data a full game's PAK0.PAK and PAK1.PAK). The same contents again
+   ask nothing, and so do notes (README.TXT, not game data). ask(names, folder) answers true (Replace) or false (Cancel: nothing is added); none given is Cancel. */
+async function qDiffers(old,u,nm){if(old==null||isDir(old)||(nm&&!QFILE.test(nm)))return false;   /* a pack's README.TXT over another's is not game data: not asked */let b;try{b=await qBytes(old)}catch(e){return true}if(b.length!=u.length)return true;for(let i=0;i<b.length;i++)if(b[i]!==u[i])return true;return false}
+function qAskReplace(names,where){const W=QAPP.W;if(!W||!wins.includes(W)||typeof sdlg!='function')return Promise.resolve(false);const n=names.length,l=names.slice(0,4).join(', ')+(n>4?' and '+(n-4)+' more':'');
+ return new Promise(res=>sdlg(W,n==1?'Replace '+names[0]+'?':'Replace '+n+' game files?',l+(n==1?' is':' are')+' already in C:\\PROGRAMS\\QUAKE\\'+where+', with other contents. Replace '+(n==1?'it':'them')+'? The files there are lost, and a game\'s PAK files replaced by others change the game or stop it starting. Cancel adds nothing.',[['Cancel',()=>res(false)],['Replace',()=>res(true),1]]))}
+class QKept extends Error{}
+const qKeptMsg=where=>'Nothing was added: the files already in C:\\PROGRAMS\\QUAKE\\'+where+' are kept.';
+async function qAddFiles(files,game,say,ask){const root=qDir();const gk=Object.keys(root).find(k=>k.toLowerCase()==game)||game.toUpperCase();if(!isDir(root[gk]))root[gk]={};let ok=0;
+ const plan=[];for(const f of files){const nm=f.name.toUpperCase();if(f.size>256*1048576){say(nm+' is too large.',true);continue}
+  const sub=qSubFor(nm),cur=root[gk]&&(sub?(root[gk][sub]||{}):root[gk])[nm];let u=null;if(cur!=null&&!isDir(cur)){u=new Uint8Array(await f.arrayBuffer());plan.push(await qDiffers(cur,u,nm)?{f,nm,sub,u,rep:1}:{f,nm,sub,u});continue}plan.push({f,nm,sub})}
+ const reps=plan.filter(x=>x.rep);if(reps.length&&!(await (ask||(()=>false))(reps.map(x=>(x.sub?x.sub+'\\':'')+x.nm),gk))){say(qKeptMsg(gk),true);return 0}
+ for(const x of plan){const nm=x.nm,u=x.u||new Uint8Array(await x.f.arrayBuffer()),bad=qAvBlock(nm,u);if(bad){logEvt('av','Blocked '+nm+' (Quake data): '+bad);say('Blocked '+nm+': '+bad+'.',true);continue}
+  let d=root[gk];if(x.sub){if(!isDir(d[x.sub]))d[x.sub]={};d=d[x.sub]}
   try{await qStoreFile(d,nm,u);ok++}catch(e){say('Not enough browser storage for '+nm+'.',true)}}
  fsSave();EXPL.forEach(x=>x());return ok}
-async function qImportZip(u,say){if(typeof JSZip=='undefined')throw new Error('The ZIP reader is not available.');
+async function qImportZip(u,say,ask){if(typeof JSZip=='undefined')throw new Error('The ZIP reader is not available.');
  if(u.length>300*1048576)throw new Error('This ZIP file is too large (300 MB limit).');
  const z=await JSZip.loadAsync(u);const ents=Object.values(z.files).filter(f=>!f.dir);if(ents.length>5000)throw new Error('This ZIP has too many files.');
- const root=qDir();let n=0,skipped=0;
+ const root=qDir(),plan=[];let n=0,skipped=0;
  for(const f of ents){let p=f.name.replace(/\\/g,'/');if(/(^|\/)\.\.(\/|$)/.test(p)||/^\//.test(p))throw new Error('This ZIP contains an unsafe path ('+p+').');
   const segs=p.split('/').filter(Boolean);let i=segs.findIndex(s=>/^id1$/i.test(s));if(i<0)i=segs.findIndex((s,j)=>j<segs.length-1&&ents.some(e=>new RegExp('(^|/)'+s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'/(pak\\d+\\.pak|progs\\.dat)$','i').test(e.name)));
   let rel;if(i>=0)rel=segs.slice(i);else{const j=segs.findIndex((s,k)=>k<segs.length-1&&QSUBDIR.test(s));rel=j>=0?['ID1',...segs.slice(j)]:['ID1',...(qSubFor(segs.at(-1))?[qSubFor(segs.at(-1))]:[]),segs.at(-1)]}if(rel.length<2){skipped++;continue}
   const nm=rel.at(-1);if(!QFILE.test(nm)&&!/\.(TXT|MD|OGG|MP3|PNG|TGA|PCX|JPG)$/i.test(nm)){skipped++;continue}
-  const data=await f.async('uint8array'),bad=qAvBlock(nm,data);if(bad){skipped++;logEvt('av','Blocked '+nm+' in Quake ZIP: '+bad);continue}
+  plan.push({f,rel,nm})}
+ const find=(d,s)=>d&&Object.keys(d).find(k=>k.toLowerCase()==s.toLowerCase()),reps=[];
+ for(const x of plan){let d=root;for(const s of x.rel.slice(0,-1)){const k=find(d,s);d=k&&isDir(d[k])?d[k]:null;if(!d)break}const k=d&&find(d,x.nm);
+  if(k&&!isDir(d[k])){const data=await x.f.async('uint8array');if(await qDiffers(d[k],data,x.nm)){x.data=data;reps.push(x)}}}
+ if(reps.length){const gs=[...new Set(reps.map(x=>x.rel[0].toUpperCase()))];if(!(await (ask||(()=>false))(reps.map(x=>x.rel.slice(1).join('\\').toUpperCase()),gs.join(', '))))throw new QKept(qKeptMsg(gs.join(', ')))}
+ for(const x of plan){const {f,rel,nm}=x;const data=x.data||await f.async('uint8array'),bad=qAvBlock(nm,data);if(bad){skipped++;logEvt('av','Blocked '+nm+' in Quake ZIP: '+bad);continue}
   let d=root;for(const s of rel.slice(0,-1)){const key=Object.keys(d).find(k=>k.toLowerCase()==s.toLowerCase())||s.toUpperCase();if(!isDir(d[key]))d[key]={};d=d[key]}
   await qStoreFile(d,nm,data);n++;if(say&&n%25==0)say('Importing… '+n+' files')}
  fsSave();EXPL.forEach(x=>x());return{n,skipped}}
@@ -4896,7 +4912,7 @@ function qFolderFiles(fl){/* the same from an <input webkitdirectory> (a browser
   total+=f.size;if(total>QMOD_MAX)throw new Error('This folder is too large (512 MB at most).');out.push({rel:segs.slice(segs.length>1?1:0),file:f})}
  return{name,ents:out}}
 function qModName(n){const s=String(n||'').toUpperCase().replace(/[^A-Z0-9_-]/g,'_').replace(/^[_-]+|_+$/g,'').slice(0,32);return s||'MOD'}
-async function qAddMod(name,ents,say){
+async function qAddMod(name,ents,say,ask){
  const T={};let n=0,skipped=0;
  for(const {rel,file} of ents){const nm=String(rel.at(-1)).toUpperCase();if(file.size>256*1048576){skipped++;continue}
   const u=new Uint8Array(await file.arrayBuffer()),bad=qAvBlock(nm,u);if(bad){skipped++;logEvt('av','Blocked '+nm+' in a Quake mod folder: '+bad);continue}
@@ -4905,16 +4921,23 @@ async function qAddMod(name,ents,say){
  const games=qHasData(T)?[[qModName(name),T]]:Object.keys(T).filter(k=>qHasData(T[k])).map(k=>[qModName(k),T[k]]);
  if(!games.length)throw new Error('There is no Quake game data in '+name+': a mod folder holds PAK files, PROGS.DAT, or a MAPS, PROGS or GFX folder.');
  const root=qDir(),merge=(to,from)=>{for(const k in from){if(isDir(from[k])){if(!isDir(to[k]))to[k]={};merge(to[k],from[k])}else to[k]=from[k]}};
+ const reps=[],gs=new Set(),diff=async(to,from,pre,g)=>{if(!isDir(to))return;for(const k in from){if(isDir(from[k]))await diff(to[k],from[k],pre+k+'\\',g);else if(to[k]!=null&&!isDir(to[k])&&await qDiffers(to[k],await qBytes(from[k]),k)){reps.push(pre+k);gs.add(g)}}};
+ for(const [g,t] of games){const gk=Object.keys(root).find(k=>k.toUpperCase()==g);if(gk)await diff(root[gk],t,'',g)}
+ if(reps.length&&!(await (ask||(()=>false))(reps,[...gs].join(', '))))throw new QKept(qKeptMsg([...gs].join(', ')));
  for(const [g,t] of games){const gk=Object.keys(root).find(k=>k.toUpperCase()==g)||g;if(!isDir(root[gk]))root[gk]={};merge(root[gk],t)}
  fsSave();EXPL.forEach(x=>x());return{n,skipped,games:games.map(([g])=>g.toLowerCase())}}
 /* free demo data published next to the page (LibreQuake subset, BSD licence) */
 async function qGunzip(u){if(typeof DecompressionStream!='function')throw new Error('This browser cannot unpack the free game data (it lacks DecompressionStream). Use Import ZIP instead.');
  const ds=new DecompressionStream('gzip');const out=new Response(new Blob([u]).stream().pipeThrough(ds));return new Uint8Array(await out.arrayBuffer())}
-async function qGetFree(say){
+async function qGetFree(say,ask){
  /* 1.5.2: on Rudolf OS the free data is the rudolf-quake package from the Rudolf OS Library (lib52.js), downloaded when first asked for */
  let Q='rudolfq/';if(RD&&typeof libNeed=='function'){if(!(await libNeed('rudolf-quake')))throw new Error('The free game data was not downloaded. Get it from App Store › Rudolf OS Library, or add PAK files from your own copy of Quake.');Q=libBase('rudolf-quake')}
  let man;try{const r=await fetch(Q+'manifest.json',{cache:'no-store'});if(!r.ok)throw 0;man=await r.json()}catch(e){throw new Error('The free game data is not available here. Download LibreQuake from its website and use Import ZIP, or add PAK files from your own copy of Quake.')}
  const root=qDir();if(!isDir(root.ID1))root.ID1={};let i=0;
+ /* (1.6.4) the person's own PAK files (another size than LibreQuake's) are not written over without asking */
+ const reps=[];for(const f of man.files){if(!f.size)continue;let d=root.ID1;for(const s of(f.dir||'').split('/').filter(Boolean))d=isDir(d)?d[s.toUpperCase()]:null;
+  const cur=isDir(d)?d[f.name.toUpperCase()]:null;if(cur!=null&&!isDir(cur)){let b=null;try{b=await qBytes(cur)}catch(e){}if(!b||b.length!=f.size)reps.push(((f.dir||'')?f.dir.toUpperCase().replace(/\//g,'\\')+'\\':'')+f.name.toUpperCase())}}
+ if(reps.length&&!(await (ask||(()=>false))(reps,'ID1')))throw new QKept(qKeptMsg('ID1'));
  for(const f of man.files){i++;say('Downloading free game data… '+i+'/'+man.files.length+' ('+f.name+')');let u;
   if(f.chunks){let b64='';for(const c of f.chunks){const r=await fetch(Q+c);if(!r.ok)throw new Error('Could not download '+f.name+'.');b64+=(await r.text()).trim()}
    const bin=atob(b64);u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);if(f.gz)u=await qGunzip(u);if(f.size&&u.length!=f.size)throw new Error(f.name+' is damaged (wrong size).')}
@@ -4974,18 +4997,18 @@ function quakeApp(opt){opt=opt||{};qEnsure();
  q('.qp').onclick=()=>running?stop():W.play();
  q('.qg').onchange=e=>{QC.game=e.target.value;qSave()};
  q('.qadd').onclick=()=>q('.qf').click();q('.qzip').onclick=()=>q('.qzf').click();
- q('.qf').onchange=async e=>{const fl=[...e.target.files];e.target.value='';if(!fl.length)return;W.say('Adding '+fl.length+' file(s)…');const n=await qAddFiles(fl,q('.qg').value||'id1',W.say);if(n)W.say(n+' file(s) added to C:\\PROGRAMS\\QUAKE\\'+(q('.qg').value||'id1').toUpperCase()+'.');fillGames()};
+ q('.qf').onchange=async e=>{const fl=[...e.target.files];e.target.value='';if(!fl.length)return;W.say('Adding '+fl.length+' file(s)…');const n=await qAddFiles(fl,q('.qg').value||'id1',W.say,qAskReplace);if(n)W.say(n+' file(s) added to C:\\PROGRAMS\\QUAKE\\'+(q('.qg').value||'id1').toUpperCase()+'.');fillGames()};
  /* 1.6.4 (track Q): 🗂 Add mod folder (qAddMod above): the folder chosen in the system's folder chooser, the mod then chosen in the Game list */
- const addMod=async(name,list)=>{const b=q('.qmod');b.disabled=true;try{W.say('Adding the folder '+name+'…');const r=await qAddMod(name,await list(),W.say);fillGames();const g=r.games[0];q('.qg').value=g;QC.game=g;qSave();
+ const addMod=async(name,list)=>{const b=q('.qmod');b.disabled=true;try{W.say('Adding the folder '+name+'…');const r=await qAddMod(name,await list(),W.say,qAskReplace);fillGames();const g=r.games[0];q('.qg').value=g;QC.game=g;qSave();
    W.say('Added '+r.n+' file(s)'+(r.skipped?' ('+r.skipped+' skipped)':'')+' as '+r.games.map(x=>x=='id1'?'Quake (ID1)':'the mod '+x.toUpperCase()).join(', ')+' in C:\\PROGRAMS\\QUAKE. '+(g=='id1'?'':'It is chosen in the Game list: ')+(running?'press Stop, then Play.':'press Play.'))}
-  catch(x){W.say(x.message||String(x),true);sfx('error')}b.disabled=false};
+  catch(x){W.say(x.message||String(x),true);if(!(x instanceof QKept))sfx('error')}b.disabled=false};
  q('.qmf').webkitdirectory=true;
  q('.qmod').onclick=async()=>{if(!window.showDirectoryPicker)return q('.qmf').click();let h;
   try{h=await showDirectoryPicker()}catch(e){if(e.name!='AbortError'){W.say(showDirectoryPicker.rf&&e.message||'Folder access is not allowed here.',true);sfx('error')}return}
   addMod(h.name,()=>qFolderEntries(h))};
  q('.qmf').onchange=e=>{const fl=[...e.target.files];e.target.value='';if(!fl.length)return;let r;try{r=qFolderFiles(fl)}catch(x){W.say(x.message,true);return}addMod(r.name||'MOD',async()=>r.ents)};
- q('.qzf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{W.say('Reading '+f.name+'…');const r=await qImportZip(new Uint8Array(await f.arrayBuffer()),W.say);W.say('Imported '+r.n+' file(s)'+(r.skipped?' ('+r.skipped+' skipped)':'')+'.');fillGames()}catch(x){W.say(x.message||String(x),true);sfx('error')}};
- q('.qfree').onclick=async()=>{const b=q('.qfree');b.disabled=true;try{const m=await qGetFree(W.say);W.say('Installed '+m.title+'. Press Play.');fillGames()}catch(x){W.say(x.message||String(x),true)}b.disabled=false};
+ q('.qzf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{W.say('Reading '+f.name+'…');const r=await qImportZip(new Uint8Array(await f.arrayBuffer()),W.say,qAskReplace);W.say('Imported '+r.n+' file(s)'+(r.skipped?' ('+r.skipped+' skipped)':'')+'.');fillGames()}catch(x){W.say(x.message||String(x),true);if(!(x instanceof QKept))sfx('error')}};
+ q('.qfree').onclick=async()=>{const b=q('.qfree');b.disabled=true;try{const m=await qGetFree(W.say,qAskReplace);W.say('Installed '+m.title+'. Press Play.');fillGames()}catch(x){W.say(x.message||String(x),true)}b.disabled=false};
  q('.qdir').onclick=()=>explorer(QROOT.slice());
  q('.qfs').onclick=()=>{try{stage.requestFullscreen()}catch(e){}};
  q('.qopt').onclick=()=>qOptions(W);
