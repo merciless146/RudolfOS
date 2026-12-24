@@ -9,6 +9,9 @@
 //   __q164fsb()          the full screen button (⛶) in the page [x, y, w, h]
 //   await __q164pack()   (after __q164modfiles) Import ZIP of a made-up map pack (q164pack/maps/q164m.bsp, q164n.bsp alone) through the
 //                        button's own file input, then Play ID1 and load both maps: {say, maps, top, pak0, start, game, q164m, q164n, alive}
+//   await __q164replace() files already in ID1 replaced only when the person says so (made-up files): Import ZIP of id1/pak0.pak, Add data of
+//                        PAK0.PAK, Get free game data over a PAK1.PAK of another size, Add mod folder of a folder holding ID1\PAK0.PAK, each
+//                        answered Cancel; a map added again the same (nothing asked), then changed (asked, Replace): {zip, add, free, mod, same, map}
 const STEPS = String.raw`(function(){
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const until=async(f,ms)=>{const t=Date.now();while(Date.now()-t<(ms||8000)){let r=null;try{r=f()}catch(e){}if(r)return r;await wait(60)}return null};
@@ -55,5 +58,24 @@ const STEPS = String.raw`(function(){
   const r={say:say(),maps:Object.keys(id.MAPS||{}).sort(),top:Object.keys(id).filter(k=>/\.BSP$/i.test(k)),readme:typeof id['README.TXT']=='string',pak0:(await qBytes(id['PAK0.PAK'])).length==pak0};
   const sel=w.body.querySelector('.qg');sel.value='id1';sel.dispatchEvent(new Event('change'));w.body.querySelector('.qp').click();
   r.start=!!await until(()=>w.running()&&QAPP.Q&&QAPP.Q.state().frames>30,30000);r.game=QC.game;if(r.start)await maps(w,r,['q164m','q164n']);r.alive=w.running();w.stop();return r};
+ const sig=async v=>{const u=await qBytes(v);let h=0;for(let i=0;i<u.length;i+=997)h=(h*31+u[i])>>>0;return u.length+':'+h};
+ const fileIn=async(sel,files)=>{const inp=W().body.querySelector(sel),dt=new DataTransfer();files.forEach(f=>dt.items.add(f));inp.files=dt.files;inp.dispatchEvent(new Event('change'))};
+ const answer=async(btn,done)=>{const d=await until(()=>W().body.querySelector('.sdlg'),15000);const t=d?d.innerText.replace(/\s+/g,' '):null;
+  if(d){const b=[...d.querySelectorAll('button')].find(x=>x.textContent==btn);b&&b.click()}await until(()=>done.test(say()),30000);return {asked:t,say:say(),left:!!W().body.querySelector('.sdlg')}};
+ window.__q164replace=async()=>{const w=W();if(w.running())w.stop();await wait(300);const sel=w.body.querySelector('.qg');sel.value='id1';sel.dispatchEvent(new Event('change'));
+  const id=()=>node(QROOT).ID1,fake=new Uint8Array(64);fake.set([80,65,67,75,12,0,0,0,0,0,0,0]);const p0=await sig(id()['PAK0.PAK']),r={p0};
+  const z=new JSZip();z.file('q164rel/id1/pak0.pak',fake);z.file('q164rel/id1/q164r.txt','made up');w.say('');
+  await fileIn('.qzf',[new File([await z.generateAsync({type:'uint8array'})],'q164rel.zip',{type:'application/zip'})]);
+  r.zip=await answer('Cancel',/Nothing was added|Imported/);r.zip.kept=await sig(id()['PAK0.PAK'])==p0;r.zip.txt=!('Q164R.TXT' in id());
+  w.say('');await fileIn('.qf',[new File([fake],'PAK0.PAK')]);r.add=await answer('Cancel',/Nothing was added|added to/);r.add.kept=await sig(id()['PAK0.PAK'])==p0;
+  const p1v=id()['PAK1.PAK'],p1=await sig(p1v);await qStoreFile(id(),'PAK1.PAK',fake);const own=await sig(id()['PAK1.PAK']);w.say('');w.body.querySelector('.qfree').click();
+  const nd=await until(()=>document.querySelector('.natdlg')||w.body.querySelector('.sdlg'),15000);if(nd&&nd.classList.contains('natdlg')){const b=[...nd.querySelectorAll('button')].find(x=>/Download/.test(x.textContent));b&&b.click()}
+  r.free=await answer('Cancel',/Nothing was added|Installed|not/);r.free.kept=await sig(id()['PAK1.PAK'])==own;r.free.p0=await sig(id()['PAK0.PAK'])==p0;id()['PAK1.PAK']=p1v;fsSave();r.free.back=await sig(id()['PAK1.PAK'])==p1;
+  const sdp=window.showDirectoryPicker;window.showDirectoryPicker=async()=>dirH('q164rel',{ID1:{'PAK0.PAK':fake},Q164X:{'PROGS.DAT':new Uint8Array([1,2,3])}});w.say('');
+  try{w.body.querySelector('.qmod').click();r.mod=await answer('Cancel',/Nothing was added|^Added|no Quake/)}finally{window.showDirectoryPicker=sdp}r.mod.kept=await sig(id()['PAK0.PAK'])==p0;r.mod.games=qGames();
+  const m1=new Uint8Array([29,0,0,0,7,7,7]),m2=new Uint8Array([29,0,0,0,8,8,8,8]);w.say('');await fileIn('.qf',[new File([m1],'q164r.bsp')]);await until(()=>/added to|Nothing/.test(say()),15000);
+  w.say('');await fileIn('.qf',[new File([m1],'q164r.bsp')]);await wait(300);await until(()=>/added to|Nothing/.test(say()),15000);r.same={say:say(),asked:!!w.body.querySelector('.sdlg')};
+  w.say('');await fileIn('.qf',[new File([m2],'q164r.bsp')]);r.map=await answer('Replace',/added to|Nothing/);r.map.len=(await qBytes(id().MAPS['Q164R.BSP'])).length;delete id().MAPS['Q164R.BSP'];fsSave();
+  r.end=await sig(id()['PAK0.PAK'])==p0;return r};
 })()`;
 module.exports = {STEPS};

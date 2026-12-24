@@ -7,7 +7,8 @@
 // 640x480 in the middle); closed, signed out and in again (kept in the home, nothing downloaded again); a second account;
 // Import ZIP of a release's layout; Add data; 🗂 Add mod folder (the folder chooser, the mod kept as a game of its own: Add data put a
 // mod's files flat into ID1, its PAK0.PAK over LibreQuake's) and the mod played; Import ZIP of a map pack (its maps went into ID1's top, never
-// found by "map"). Lite and Native take the steps of quake164_steps.js (iso/qt/webkit/quake164_ci.py,
+// found by "map"); files already in ID1 replaced only when the person says so (Import ZIP, Add data, Get free game data and Add mod
+// folder wrote over LibreQuake's PAK0.PAK, or the person's own, without asking). Lite and Native take the steps of quake164_steps.js (iso/qt/webkit/quake164_ci.py,
 // iso/qt/native/quake164_t.js). The desktop page with a stand-in rudolfd answering as the real one does (rpk's status, the
 // install job, the account's home on a disk in memory, the installed package served at /pkg/rudolf-quake/www/ from the Library's
 // real files).
@@ -205,7 +206,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const g23 = await q('__q164pack()');
   ok('23. Import ZIP of a map pack: its maps go into ID1\\MAPS (not ID1\'s top), said; LibreQuake\'s PAK0.PAK untouched', g23 && /^Imported 3 file\(s\)/.test(g23.say) && g23.maps.includes('Q164M.BSP') && g23.maps.includes('Q164N.BSP') && !g23.top.length && g23.pak0, g23);
   ok('24. ...and both maps load and draw in Quake (ID1)', g23 && g23.start && g23.game == 'id1' && g23.q164m && g23.q164m.ok && g23.q164n && g23.q164n.ok && g23.q164m.nz > g23.q164m.n / 3 && g23.alive, g23);
-  ok('25. no page error', !errs.length, errs);
+  // files already in ID1 replaced only when the person says so (made-up files): Import ZIP, Add data, Get free game data and Add mod
+  // folder each wrote over LibreQuake's PAK0.PAK (or a PAK1.PAK of the person's own) without asking
+  const g25 = await q('__q164replace()'), C = x => x && /already in C:\\PROGRAMS\\QUAKE\\ID1, with other contents/.test(x.asked || '') && /Nothing was added: the files already in C:\\PROGRAMS\\QUAKE\\ID1 are kept/.test(x.say) && x.kept && !x.left;
+  ok('25. Import ZIP with id1/pak0.pak: asks before replacing PAK0.PAK; Cancel adds nothing (not even the rest)', C(g25.zip) && /Replace PAK0\.PAK\?/.test(g25.zip.asked) && g25.zip.txt, g25.zip);
+  ok('26. Add data of a PAK0.PAK: asks; Cancel keeps LibreQuake\'s', C(g25.add), g25.add);
+  ok('27. Get free game data over a PAK1.PAK of the person\'s own (another size): asks; Cancel keeps theirs', C(g25.free) && /PAK1\.PAK/.test(g25.free.asked) && g25.free.p0 && g25.free.back, g25.free);
+  ok('28. Add mod folder of a folder holding ID1\\PAK0.PAK: asks; Cancel adds nothing', C(g25.mod) && !g25.mod.games.includes('q164x'), g25.mod);
+  ok('29. the same file added again asks nothing; a changed one asks, and Replace replaces it', !g25.same.asked && /1 file\(s\) added/.test(g25.same.say) && /Replace MAPS\\Q164R\.BSP\?/.test(g25.map.asked || '') && g25.map.len == 8 && g25.end, {same: g25.same, map: g25.map});
+  ok('30. no page error', !errs.length, errs);
   await b.close(); srv.close();
   const pass = R.filter(Boolean).length; console.log(`${pass}/${R.length} passed`); process.exit(pass == R.length ? 0 : 1)
 })().catch(e => { console.error(e); process.exit(1) });
