@@ -5,6 +5,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Emu by controller (track C2, Part 28 items 4e-4g).** The Home button, or Select and Start held together for a moment on a
+  controller without one, opens Emu's menu and pauses the game; the d-pad picks, the bottom face button selects and the right one
+  goes back: save and load a state, choose its slot, fast forward on or off, Controls, close the game. If player 1's controller is
+  disconnected mid-game, the game pauses until it is plugged back in (it gets player 1 again) or a key is pressed to go on with the
+  keyboard; another player's controller going or a new one coming is said in Emu's toolbar. On a touch screen the on-screen buttons
+  stay hidden while any controller is connected, and come back when the last one goes.
 - **Blitzen answers questions about Rudolf OS in words, not with a program (track B2, improvement 5).** Asked how to add an
   account, where Bluetooth is or what "Linux is not set up" means, the small model often answered with a Lua program, or put its
   words inside a code block, and Blitzen then ran that program and asked for fixes to it. A question that asks for no code (no

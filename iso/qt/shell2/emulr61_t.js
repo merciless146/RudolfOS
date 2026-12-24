@@ -143,8 +143,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const kb = await held(() => p.evaluate(() => wins.find(w => w.emuApi).body.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyX', bubbles: true}))),
     () => p.evaluate(() => wins.find(w => w.emuApi).body.dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyX', bubbles: true}))));
   ok('N6. A held on the keyboard (X): green; let go: red', isGreen(kb[0]) && isRed(kb[1]), kb);
-  const gp = await held(() => p.evaluate(() => { window.__pad = {buttons: Array.from({length: 17}, (_, i) => ({pressed: i == 1})), axes: [0, 0, 0, 0]} }), () => p.evaluate(() => { window.__pad = null }));
+  const gp = await held(() => p.evaluate(() => { window.__pad = {buttons: Array.from({length: 17}, (_, i) => ({pressed: i == 1})), axes: [0, 0, 0, 0]} }), () => p.evaluate(() => { window.__pad = {buttons: Array.from({length: 17}, () => ({pressed: false})), axes: [0, 0, 0, 0]} }));
   ok('N7. A held on a gamepad (its right button, Nintendo positions): green; let go: red', isGreen(gp[0]) && isRed(gp[1]), gp);
+  const un = await p.evaluate(async () => { const W = wins.find(w => w.emuApi), A = W.emuApi; window.__pad = null; await new Promise(r => setTimeout(r, 200)); const r = [!!A.lost(), A.paused()];
+    W.body.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyZ', bubbles: true})); W.body.dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyZ', bubbles: true})); r.push(!!A.lost(), A.paused()); return r });
+  ok('N7b. (1.6.4 Part 28 item 4f) the gamepad unplugged: paused as player 1\'s controller lost; a key goes on with the keyboard', String(un) == 'true,true,false,false', un);
   const box = await p.evaluate(() => { const W = wins.find(w => w.emuApi), pad = W.body.querySelector('.emupad'); pad.hidden = false; const r = pad.querySelector("[data-b='A']").getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width} });
   const sp = await held(async () => { await p.mouse.move(box.x, box.y); await p.mouse.down() }, () => p.mouse.up());
   ok('N8. A held on the on-screen pad: green; let go: red', box.w > 20 && isGreen(sp[0]) && isRed(sp[1]), {box, sp});
