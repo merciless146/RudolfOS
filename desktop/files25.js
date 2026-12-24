@@ -142,12 +142,18 @@ function zipCapBytes(f){const lim=zipDeclared(f);return new Promise((res,rej)=>{
    names differing only in case) gets C:'s free name; a folder whose name a file already has gets a free name too (it replaced that
    file before), remembered in dm so the rest of that folder follows it; `.` and `..` parts are dropped. Every change goes in ch, as
    [in the archive, on C:]. Returns [the folder, the name] for a file, [the folder, ''] for a folder, null for an empty name. */
+/* (1.6.4, track A2 item 6) C:'s 60-letter rule keeps a name's type: a longer name is cut to its start, ~1 and its extension
+   (NAME~1.TXT; a .TAR.GZ-style double one kept whole), where it was cut at the end before and became a typeless name that opened
+   in nothing. With a folder d, the number is the first one free there, so two long names alike in their first letters stay two. */
+const NAME_MAX=60;
+function nameCut(N,d){N=String(N);if(N.length<=NAME_MAX)return N;const m=/((?:\.TAR)?\.[A-Z0-9_-]{1,10})$/i.exec(N),e=m&&m.index>0?m[1]:'';
+ for(let i=1;i<1e5;i++){const t='~'+i,c=N.slice(0,NAME_MAX-e.length-t.length).replace(/[ .]+$/,'')+t+e;if(!d||!(c in d))return c}return N.slice(0,NAME_MAX)}
 function arcPlace(stage,raw,dir,ch,dm){const rp=String(raw).split("/").filter(x=>x&&x!='.'&&x!='..');if(!rp.length)return null;
- const cn=x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60);let d=stage,key='';
+ let d=stage,key='';const cn=x=>nameCut(x.toUpperCase().replace(/[\\:*?"<>|]/g,'_'),d);
  for(let i=0;i<(dir?rp.length:rp.length-1);i++){key+='/'+rp[i];let p=dm[key];
-  if(p==null){p=cn(rp[i]);if(p in d&&!isDir(d[p]))p=uniq(d,p);if(p!==rp[i].toUpperCase())ch.push([rp[i],p]);dm[key]=p}
+  if(p==null){p=cn(rp[i]);if(p in d&&!isDir(d[p]))p=nameCut(uniq(d,p),d);if(p!==rp[i].toUpperCase())ch.push([rp[i],p]);dm[key]=p}
   if(!isDir(d[p]))d[p]={};d=d[p]}
- if(dir)return[d,''];let last=cn(rp.at(-1));if(last in d)last=uniq(d,last);if(last!==rp.at(-1).toUpperCase())ch.push([rp.at(-1),last]);return[d,last]}
+ if(dir)return[d,''];let last=cn(rp.at(-1));if(last in d)last=nameCut(uniq(d,last),d);if(last!==rp.at(-1).toUpperCase())ch.push([rp.at(-1),last]);return[d,last]}
 async function zipToVfs(zipData,dest){const z=await JSZip.loadAsync(typeof zipData=='string'?dataToBlob(zipData):zipData);let n=0;const ch=zipToVfs.changed=[];
  const all=Object.values(z.files),tot=zipUnpackTotal(all);if(tot>ZIP_UNPACK_MAX)throw zipBomb(zipTooMuch(tot),tot);
  const stage={},dm={};
@@ -492,7 +498,7 @@ function wire(pn,el,r){const k=pkey(r.p);
  const n=rowsFor(pn).length;const k=sayN;storageInfo().then(si=>{if(k!=sayN)return;say(`${n} item(s)${pn.sel.size?' · '+pn.sel.size+' selected':''}  ·  Storage: ${fmtB(si.used)}${si.quota?' of '+fmtB(si.quota):''} used`);sayN=k})}
  /* ---- uploads ---- */
  async function uploadFiles(fl){const pn=P();if(pn.remote)return remoteUploadFiles(pn,fl);if(pn.special)return;if(!await needWrite(pn.path))return;let ok=0;const d=node(pn.path);
-  for(const f of fl){const mmb=window.__mm&&mmBin(f.name);if(f.size>64*1048576&&!mmb){say(f.name+' is larger than 64 MB and was skipped.',true);continue}const nm=f.name.toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,60);
+  for(const f of fl){const mmb=window.__mm&&mmBin(f.name);if(f.size>64*1048576&&!mmb){say(f.name+' is larger than 64 MB and was skipped.',true);continue}const nm=nameCut(f.name.toUpperCase().replace(/[\\\/:*?"<>|]/g,'_'),d);
    if(mmb&&f.size>1048576&&window.__rv){const rr=await rvIngest(f,nm);if(rr.ok){d[uniq(d,nm)]=rr.stub;ok++}else say(rr.msg,true);continue}
    const bin=!/^text\/|json|xml|javascript/.test(f.type)&&!/\.(txt|lua|md|csv|json|html?|css|js|bat|cfg|ini|log|rsheet|rdeck|xml)$/i.test(f.name);
    const val=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);bin?fr.readAsDataURL(f):fr.readAsText(f)});
@@ -610,8 +616,8 @@ function wire(pn,el,r){const k=pkey(r.p);
  async function remoteUploadFiles(pn,fl){for(const f of fl){try{await rd('fs/write?path='+encodeURIComponent(pn.remote.path+'/'+f.name),{method:'POST',body:f})}catch(e){say(e.message,true)}}draw()}
  async function remoteMkdir(pn){const n='New folder '+new Date().toLocaleTimeString().replace(/:/g,'.');try{await rdPost('fs/mkdir?path='+encodeURIComponent(pn.remote.path+'/'+n));draw()}catch(e){say(e.message,true)}}
  /* ---- folders on this device (File System Access API) ---- */
- async function hostImport(){const pn=P();if(pn.special||pn.remote||!await needWrite(pn.path))return;try{const h=await showDirectoryPicker();const dest=node(pn.path);const nm=uniq(dest,h.name.toUpperCase().slice(0,60));dest[nm]={};let n=0;
-   const walk=async(dh,d)=>{for await(const [name,e] of dh.entries()){const N=name.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60);if(e.kind=='directory'){d[N]={};await walk(e,d[N])}else{const f=await e.getFile();if(f.size>64*1048576)continue;const E=ext(N);d[N]=TEXTE.test(E)&&E!='SVG'&&await xNotBin(f)?await f.text():await blobToDataURL(f);n++}}};
+ async function hostImport(){const pn=P();if(pn.special||pn.remote||!await needWrite(pn.path))return;try{const h=await showDirectoryPicker();const dest=node(pn.path);const nm=uniq(dest,nameCut(h.name.toUpperCase(),dest));dest[nm]={};let n=0;
+   const walk=async(dh,d)=>{for await(const [name,e] of dh.entries()){const N=nameCut(name.toUpperCase().replace(/[\\:*?"<>|]/g,'_'),d);if(e.kind=='directory'){d[N]={};await walk(e,d[N])}else{const f=await e.getFile();if(f.size>64*1048576)continue;const E=ext(N);d[N]=TEXTE.test(E)&&E!='SVG'&&await xNotBin(f)?await f.text():await blobToDataURL(f);n++}}};
    say('Importing…');await walk(h,dest[nm]);fsSave();EXPL.forEach(f=>f());say(`Imported ${n} file(s) into ${nm}.`)}catch(e){if(e.name!='AbortError')say(window.showDirectoryPicker&&showDirectoryPicker.rf&&e.message||'Folder access is not allowed here.',true)}}   /* (1.6.4: picker26.js's stand-in says why) */
  async function hostExport(){const s=selPaths();if(!s.length)return say('Select what to export first.',true);try{const h=await showDirectoryPicker({mode:'readwrite'});let n=0;
    const put=async(dh,p,v)=>{if(isDir(v)){const sub=await dh.getDirectoryHandle(p.at(-1),{create:true});for(const k in v)await put(sub,[...p,k],v[k])}else{const fh=await dh.getFileHandle(p.at(-1).toLowerCase(),{create:true});const w=await fh.createWritable();await w.write(dataToBlob(v));await w.close();n++}};
