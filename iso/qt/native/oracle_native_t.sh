@@ -381,9 +381,11 @@ ok "...once it has arrived Oracle's page files it into Downloads (as the desktop
 fi
 # (Chromium gone first, as the case says: while it closes it still holds the clipboard and answers nobody, so a read right then waits.
 #  Reproduced 2026-12-24 without a Chromium policy folder, as on GitHub's runner, where nothing before this waits for it: that read is
-#  what stood still for 60 minutes. Once it has gone, rudolf-native gives the words back.)
-w8 '[ "$(chromes)" = 0 ]' 120
-ok "6b. words copied in Oracle stay on the clipboard after Oracle (and Chromium) closed, as on Standard" "$([ "$(clip)" = 'last words' ] && echo 1)" "'$(clip)'"
+#  what stood still for 60 minutes. And gone as rudolf-native knows it (its state's "oracle 0"): it puts the words back as it writes
+#  that, which on a slower computer is a moment after the last process has gone. Read once, so a failure names what was read.)
+w8 '[ "$(chromes)" = 0 ] && [ "$(st oracle | cut -d" " -f1)" = 0 ]' 120
+t0=$(date +%s%3N); v=$(clip); t1=$(date +%s%3N)
+ok "6b. words copied in Oracle stay on the clipboard after Oracle (and Chromium) closed, as on Standard" "$([ "$v" = 'last words' ] && echo 1)" "read '$v' in $((t1-t0)) ms, then '$(clip)' | oracle $(st oracle) | chromes $(chromes)"
 w8 '[ "$(st oracle | cut -d" " -f1)" = 0 ] && [ "$(chromes)" = 0 ]' 80
 ok "6. Oracle's windows closed (the app's own ✕, the frame's ✕): they go, and Chromium with the last" "$([ "$(grep -c '^client .* app=browser' $D/state)" = 0 ] && [ "$(chromes)" = 0 ] && [ "$(st oracle | cut -d' ' -f1)" = 0 ] && echo 1)" "$(grep '^client' $D/state) | $(st oracle) | $(pgrep -af RudolfOracle | grep -v -- --type= | head -3)"
 # (from here without Rudolf OS's Chromium policy: 9 below, where Chromium's own file dialog opened before #937)
