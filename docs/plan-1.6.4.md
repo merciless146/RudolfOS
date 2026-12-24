@@ -4135,7 +4135,11 @@ compressed TARs of track A2's item 14, which the same program could read with tw
 
 
 ## The order
-**What is left of 1.6.4 (the owner's decisions of 2026-12-20; everything else in this plan is built).** In order, security first:
+**1.6.4 is closed (the owner, 2026-12-24): the next build is to be 1.6.4 stable, and everything still open here moved to
+[docs/plan-1.6.5.md](plan-1.6.5.md), Part 16.** That list says what is open; the text of each item stays in this plan. Nothing more is built
+for 1.6.4 but fixes to 1.6.4 itself.
+
+**As it stood on 2026-12-20: what was left of 1.6.4 (the owner's decisions of that day).** In order, security first:
 1. **Part 23, sharing a folder (Samba)**: Claude, items 1 to 7 and 9; then item 8's pages (Freebuff, Claude reviewing).
 2. **Part 21 item 7, step 3**: Claude, Chromium's own window buttons kept out of Oracle's tab strip on Native.
 3. **Part 24, WordPro's readers**: Freebuff, .DOCX, then .DOC, then OpenDocument; Claude reviewing the parsers.
