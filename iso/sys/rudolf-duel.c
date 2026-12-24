@@ -13,6 +13,7 @@
  *   host gets {t:"left",id} and the room stays open; the host leaving ends it for all. No quick match.
  *   Protocol 3 (1.6.4; Flashpoint's rooms, the Library's docs/plan-flashpoint-stage-d.md Part D5): as protocol 2, with a
  *   size of 2-16 (ids 1-15) and a kind of battle (mode). The host says {t:"open",on} (open to quick match or not) and
+ *   {t:"side",id,side} (whose side a guest is on, "A" or "B": a message beginning {"t":"g","to":"A", goes to that side only) and
  *   {t:"kick",id} (a player removed, whose address cannot join this room again; kept in memory while the room lasts).
  *
  *   rudolf-duel serve --port P --code CODE --v VERSION --game GAME --name NAME --addr A.B.C.D [--wait S]
@@ -366,7 +367,7 @@ static int cmd_find(const char *game, int ms)
 
 /* ---------------------------------------------------------------- the relay (protocol.mjs's Lobby, one room) */
 typedef struct cl {
-	int fd, ws, gone, said, id; uint32_t ip; double tokens, filled, at, heard;
+	int fd, ws, gone, said, id; char side; uint32_t ip; double tokens, filled, at, heard;
 	unsigned char in[MAXMSG + 4096 + 16]; size_t inl;
 	unsigned char *frag; size_t fragl;
 	unsigned char *out; size_t outl;
@@ -458,6 +459,11 @@ static void route(cl *c, const char *t, size_t n)
 		h += snprintf(b + h, sizeof b - (size_t)h, ",\"t\":\"g\",\"f\":%d}", c->id);
 		ws_frame(ROOM.host, 1, b, (size_t)h); return;
 	}
+	/* (protocol 3) to one side only: what the other may not know is never sent to it. A side that is not one: nobody's */
+	if (ROOM.proto == 3 && n >= 15 && !memcmp(t, "{\"t\":\"g\",\"to\":\"", 15)) {
+		if (n > 18 && (t[15] == 'A' || t[15] == 'B') && t[16] == '"' && t[17] == ',') for (int i = 0; i < NG; i++) if (ROOM.g[i] && !ROOM.g[i]->gone && ROOM.g[i]->side == t[15]) ws_frame(ROOM.g[i], 1, t, n);
+		return;
+	}
 	int to = 0; if (n > 17 && !memcmp(t, "{\"t\":\"g\",\"to\":", 14) && t[14] >= '1' && t[14] <= (ROOM.proto == 3 ? '9' : '3')) {
 		if (t[15] == ',') to = t[14] - '0'; else if (ROOM.proto == 3 && t[14] == '1' && t[15] >= '0' && t[15] <= '5' && t[16] == ',') to = 10 + t[15] - '0'; }   /* ({"t":"g","to": is 14 bytes: the seat, then a comma) */
 	for (int i = 0; i < NG; i++) if (ROOM.g[i] && !ROOM.g[i]->gone && (!to || to == i + 1)) ws_frame(ROOM.g[i], 1, t, n);
@@ -474,6 +480,7 @@ static void rule(const char *ty, const char *t, size_t n)
 	if (!strcmp(ty, "open")) { ROOM.open = jget(t, n, "on", v, sizeof v) == 'b' && !strcmp(v, "true"); return; }
 	int id = jget(t, n, "id", v, sizeof v) == 'n' ? whole(v, 1, NG) : -1; cl *g = id > 0 ? ROOM.g[id - 1] : NULL;
 	if (!g || g->gone) return;
+	if (!strcmp(ty, "side")) { g->side = jget(t, n, "side", v, sizeof v) == 's' && (!strcmp(v, "A") || !strcmp(v, "B")) ? v[0] : 0; return; }
 	if (!barred(g)) { if (ROOM.nbar == 64) memmove(ROOM.bar, ROOM.bar + 1, 63 * sizeof ROOM.bar[0]), ROOM.nbar--; ROOM.bar[ROOM.nbar++] = g->ip; }
 	drop(g, "removed", NULL);
 }
@@ -488,7 +495,7 @@ static void relay_msg(cl *c, const char *t, size_t n)
 	char ty[24], ver[40], code[24], proto[16], game[48], want[16], size[8], mode[24] = "";
 	if (jget(t, n, "t", ty, sizeof ty) != 's') { drop(c, "bad", NULL); return; }
 	if (!strcmp(ty, "g")) return;   /* (not paired yet: nobody to pass it to) */
-	if (ROOM.on && ROOM.proto == 3 && c == ROOM.host && (!strcmp(ty, "open") || !strcmp(ty, "kick"))) { rule(ty, t, n); return; }
+	if (ROOM.on && ROOM.proto == 3 && c == ROOM.host && (!strcmp(ty, "open") || !strcmp(ty, "kick") || !strcmp(ty, "side"))) { rule(ty, t, n); return; }
 	if (strcmp(ty, "hello") || c->said) { drop(c, "bad", NULL); return; }
 	c->said = 1;
 	if (jget(t, n, "proto", proto, sizeof proto) != 'n' || (strcmp(proto, "1") && strcmp(proto, "2") && strcmp(proto, "3")) || jget(t, n, "game", game, sizeof game) != 's' || strcmp(game, ME.game)

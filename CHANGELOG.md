@@ -8,9 +8,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 - **Oracle's address box shows where the page really is.** After you pressed the address box or sent an address with Enter, the
   box kept its old address while the page moved on, so a shop's address could stand over a sign-in provider's page. It now
   follows the page, and keeps only what you are typing until you send it or press Escape.
+- **Blitzen reads what is written for people first (track B2, improvement 7).** Before answering, Blitzen looked up Rudolf OS's
+  own program code and tests, even for "summarize this page": a small model given a pizza menu wrapped in 18,000 characters of
+  code once answered with the wording of its own instructions. Now a question about something you gave it (a page, a file) is
+  answered from that alone; an everyday question gets the system's logs that fit it, Rudolf OS's Help and documents, and no
+  program code, in a third of the words (quicker to the first word); a question about code is looked up in the code as before.
+  An answer that only repeats Blitzen's instructions is asked again.
 - **Hosting up to sixteen players on a home network.** The service that lets a Library game host on your network, which held a
   wing of four, now takes rooms of up to sixteen, for Flashpoint's battles to come. The host can remove a player, who cannot come
-  back to that room. A game is told how many it can host, and Rifthelm's and Flashpoint's rooms are found apart. Duels and wings
+  back to that room. What one side of a battle must not know is sent to the other side only. A game is told how many it can host, and Rifthelm's and Flashpoint's rooms are found apart. Duels and wings
   are as they were, and it still answers the local network only, and only while you host.
 - **Blitzen knows where things are in Rudolf OS (track B2, improvement 6).** Its notes on Rudolf OS were from version 1.2, so it
   made up places such as "Settings › Appearance" for dark mode or a "Forgot password" e-mail form. It now gets a map made from the
