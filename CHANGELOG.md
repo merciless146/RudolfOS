@@ -5,6 +5,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Oracle's address box shows where the page really is.** After you pressed the address box or sent an address with Enter, the
+  box kept its old address while the page moved on, so a shop's address could stand over a sign-in provider's page. It now
+  follows the page, and keeps only what you are typing until you send it or press Escape.
 - **Blitzen reads what is written for people first (track B2, improvement 7).** Before answering, Blitzen looked up Rudolf OS's
   own program code and tests, even for "summarize this page": a small model given a pizza menu wrapped in 18,000 characters of
   code once answered with the wording of its own instructions. Now a question about something you gave it (a page, a file) is
