@@ -339,6 +339,7 @@ body.emu-borderless #bar{display:none!important}
 .emumenu[hidden]{display:none}
 .emumbox{display:flex;flex-direction:column;gap:8px;min-width:260px;background:#111827;border:1px solid #334155;border-radius:12px;padding:16px;color:#e2e8f0}
 .emumbox b{font-size:16px;margin-bottom:4px}.emumbox button{min-height:44px;font-size:15px;background:#1f2937;color:#e2e8f0;border:1px solid #334155;border-radius:8px;text-align:left;padding:0 14px}
+.emumbox button.pf{outline:2px solid #60a5fa;outline-offset:1px;background:#273449}.emumbox p{margin:4px 0 0;font-size:12px;color:#94a3b8}.emulost{max-width:340px}
 /* Emu: game library */
 .emulib{display:flex;flex-direction:column;padding:0!important}
 .elhead{padding:8px 10px;border-bottom:1px solid var(--bd)}

@@ -121,7 +121,9 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};const say=cx.say||(()=>{}),mov
   for(const s of srcs){if(j.cancel)break;
    const top=dest.s=='R'?xfRUniq(taken,s.s=='C'?xfRName(s.p.at(-1)):s.name):uniq(Object.fromEntries([...taken].map(k=>[k,1])),s.s=='C'?s.p.at(-1):xfCName(s.name,kc));taken.add(top);
    const item={s,top,files:[],dirs:[]};jobs.push(item);
-   if(s.s=='C'){const v=node(s.p);if(v==null)continue;
+   if(s.s=='C'){/* (1.6.4, track A2 item 7(a)) a folder not read yet is read whole before it goes to a drive: it went empty, and a move then took the original away */
+    if(typeof hdAll=='function'&&!await hdAll(s.p))throw new Error(s.p.at(-1)+' could not be read from the disk');
+    const v=node(s.p);if(v==null)continue;
     if(isDir(v)){item.dir=true;const walk=(o,parts,cp)=>{for(const k in o){const x=o[k],np=[...parts,dest.s=='R'?xfRName(k):k];if(isDir(x)){item.dirs.push(np);walk(x,np,[...cp,k])}else item.files.push({cp:[...cp,k],parts:np,v:x,size:Math.max(0,sizeOf(x)),mtime:(fileMeta([...cp,k])||{}).m||0})}};walk(v,[],s.p)}
     else item.files.push({cp:s.p,parts:[],v,size:Math.max(0,sizeOf(v)),mtime:(fileMeta(s.p)||{}).m||0})}
    else{const base=xfRJoin(s.base,s.name);if(s.dir){item.dir=true;j.set('Counting what is in '+s.name+'…');say('Counting what is in '+s.name+'…');

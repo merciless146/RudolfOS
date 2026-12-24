@@ -257,6 +257,7 @@ ASKED_BY_NONE = {
     'shares/kept': 'the QEMU test shares62_q.py; the page asks shares/list, open, close, found and forget',
     'gpu/driver/install': "the host test gpudrv163_t.sh (1.6.3 Part 19: NVIDIA's driver); the page asks gpu/driver/set",
     'gpu/driver/use-open': '(as gpu/driver/install)', 'gpu/driver/offered': '(as gpu/driver/install)',
+    'pads/led': "1.6.4 Part 28 item 1d: a controller's player lights set by a window; the host test padsplug164_t.sh asks for it. No window does yet: the lights are set by /usr/lib/rudolf/pads as a controller comes, and Emu's players follow those numbers (item 4a); a window asks only once a chosen player order is shown on the lights (item 2's Settings page)",
     'home/rekey/': "the reader's name for rudolfd-rekey.inc's own prefix (rekey/: its commit and cancel, which the page asks by name, rekey64.js)",
 }
 # the places in the page whose path is a variable (or made in a way the reader above cannot follow), each reviewed: where the

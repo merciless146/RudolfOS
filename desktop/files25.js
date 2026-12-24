@@ -99,6 +99,8 @@ function zipTooBig(files,total){const by=files.slice().sort((a,b)=>b.size-a.size
  const e=new Error('these files come to '+fmtB(total)+', more than the '+fmtB(ZIP_PAGE_MAX)+' a ZIP made here can hold. The largest: '+big.map(f=>f.name+' ('+fmtB(f.size)+')').join(', ')+'. Nothing was written.');
  e.tooBig=big.map(f=>f.name);return e}
 async function vfsToZip(paths){const z=new JSZip(),files=[];
+ /* (track A2 item 7(a)) folders of the account's home not read yet: read whole first */
+ if(typeof hdAll=='function')for(const p of paths)if(!await hdAll(p))throw new Error(p.at(-1)+' could not be read from the disk');
  const add=(p,v,pre)=>{if(isDir(v)){z.folder(pre+p.at(-1));for(const k in v)add([...p,k],v[k],pre+p.at(-1)+'/')}else files.push({zp:pre+p.at(-1),name:p.at(-1),v,size:zipSizeOf(v)})};
  paths.forEach(p=>add(p,node(p),''));
  const total=files.reduce((s,f)=>s+f.size,0);if(total>ZIP_PAGE_MAX)throw zipTooBig(files,total);
@@ -188,7 +190,10 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
  const dirOfP=pn=>pn.remote?null:node(pn.path);
  const canWrite=pth=>!isProt(pth)&&fsCanWrite(pth);
  async function needWrite(pth){if(fsCanWrite(pth)&&!isProt(pth))return true;if(!fsCanWrite(pth)){say('That folder belongs to another account.',true);return false}return elevate('Change files in the system folder '+pth.join('\\'))}
- function go(pn,p,rec){const n=node(p);if(!isDir(n)){say('That folder does not exist.',true);return false}
+ function go(pn,p,rec){const n=node(p);if(!isDir(n)){
+   /* (track A2 item 7(a)) a path into a folder not read yet (the address bar, a shortcut): the folders on the way read first */
+   if(typeof hdNeeds=='function'&&hdNeeds(p)){say('Reading…');hdReach(p).then(p2=>{if(!W.el.isConnected)return;if(p2&&isDir(node(p2)))go(pn,p2,rec);else say('That folder does not exist.',true)});return true}
+   say('That folder does not exist.',true);return false}
   if(PICK&&PICK.outside&&typeof xpickAllowed=='function'&&!pn.remote){const g=xpickAllowed(p,false);if(!g.ok){say(g.why,true);return false}}
   if(rec!==false&&(pn.remote||pn.special||pkey(p)!=pkey(pn.path))){pn.back.push(pn.remote?{remote:pn.remote}:pn.special?{special:pn.special}:pn.path);pn.fwd=[]}pn.path=p.slice();pn.remote=null;pn.special=null;pn.sel=new Set();pn.anchor=null;pn.filt='';draw();return true}
  /* ---- sidebar ---- */
@@ -280,7 +285,10 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
     if(p.length==2&&p[1]=='USERS'&&!fsCanWrite(pp))continue;   /* other accounts' folders */
     if(!seen.has(key)&&(k.toLowerCase().includes(q2)||(typeof v=='string'&&v.length<400000&&!v.startsWith('data:')&&!v.startsWith('rudolf')&&v.toLowerCase().includes(q2)))&&pass(pp,v,(fileMeta(pp)||{}).m)){seen.add(key);if(!add({p:pp,n:k,v,sub:p.join('\\')}))return false}
     if(isDir(v)){if(seen.has('d:'+key))continue;seen.add('d:'+key);if(!await walk(v,pp,dp+1))return false}}return true};
+  /* (track A2 item 7(a)) the folders not read yet where it looks: read whole first (home56.js hdAll) */
+  if(typeof hdAll=='function')await hdAll(pn.path);
   let go=await walk(node(pn.path),pn.path,0);
+  if(go&&pn.path.length>1&&typeof hdAll=='function'&&ds.st=='run'&&pn.ds===ds)await hdAll(['C:']);
   if(go&&pn.path.length>1){seen.add('d:'+pkey(pn.path));go=await walk(node(['C:']),['C:'],0)}
   if(go&&RD&&ds.st=='run'){let dk=[];try{dk=(await rd('disks')).disks||[]}catch(e){}
    for(const d of dk){const own=typeof drvParts=='function'?drvParts(d):null;if(own===null&&d.partitions.some(x=>x.label=='RUDOLFDATA'||x.fs=='iso9660'))continue;   /* (track DO: Windows' on Rudolf OS's own disk, once open) */
@@ -327,6 +335,14 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
      set:S=>{pn.sel=S;if(pn.remote)rMark(pn,cur());else markSel()},end:()=>{const f=[...cur().querySelectorAll('[data-k]')].find(x=>pn.sel.has(x.dataset.k));if(f)pn.anchor=f.dataset.k}})){e.preventDefault();box.focus({preventScroll:true})}};
   if(pn.special=='network'&&window.xNetPane){xNetPane(pn,box,W.xNetApi);return box}   /* 1.6.2 (Part 35): network shares (shares62.js) */
   if(pn.remote){drawRemote(pn,box);return box}
+  /* 1.6.4, track A2 item 7(a): a folder of the account's home not read yet (outside the desktop's own folders) is read as it is opened
+     (home56.js hdOpen); meanwhile, or if it could not be read, the pane says so */
+  const lz=!pn.special&&typeof hdNeeds=='function'?hdNeeds(pn.path):null;
+  if(lz){const t=hdTried(lz),e=document.createElement('div');e.className='xempty';e.setAttribute('role','status');
+   e.textContent=t&&t.err?'This folder could not be read from the disk ('+t.err+'). It is tried again in a moment.':'Reading this folder…';box.appendChild(e);
+   if(!t)hdOpen(pn.path).finally(()=>{if(W.el.isConnected)draw()});return box}
+  if(pn.special=='recent'&&typeof hdOpen=='function'&&!W.__lzRec){W.__lzRec=1;   /* (files opened before in folders not read yet: those folders read, once a window) */
+   const L=ld(RECK(),[]).map(k=>k.split('\\')).filter(p=>node(p)==null&&hdNeeds(p));if(L.length)(async()=>{for(const p of L)await hdOpen(p.slice(0,-1));if(W.el.isConnected)draw()})()}
   sortSync(pn);const rows=rowsFor(pn);
   if(pn.filt&&pn.deep&&pn.ds){const ds=pn.ds,b=document.createElement('div');b.className='xsrch';b.setAttribute('role','status');b.style.cssText='display:flex;gap:8px;align-items:center;padding:4px 8px;font-size:12px;border-bottom:1px solid #0001';
    const t=document.createElement('span');t.style.flex='1';const n=ds.rows.length,f=n+' found';
@@ -338,7 +354,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   if(pn.view=='list'){const t=document.createElement('table');const ar=k=>pn.sk==k?(pn.sd>0?' ▴':' ▾'):'';t.innerHTML=ttUi`<thead><tr><th data-s='name'>Name${ar('name')}</th><th data-s='date'>Modified${ar('date')}</th><th data-s='type'>Type${ar('type')}</th><th data-s='size' style='text-align:right'>Size${ar('size')}</th></tr></thead><tbody></tbody>`;const tbd=t.querySelector('tbody');
    lnks.forEach(l=>{const tr=document.createElement('tr');tr.className='xlnk';tr.innerHTML=ttUi`<td></td><td></td><td>Shortcut</td><td></td>`;tr.firstChild.append(lnkIcon(l),' '+l.name);lnkWire(tr,l);tbd.appendChild(tr)});
    rows.forEach(r=>{const tr=document.createElement('tr');tr.dataset.n=r.n;tr.dataset.k=pkey(r.p);if(pn.sel.has(pkey(r.p)))tr.classList.add('s');if(FC.op=='cut'&&FC.items.some(i=>pkey(i)==pkey(r.p)))tr.classList.add('cut');tr.draggable=!PICK;tr.setAttribute('role','row');
-    const m=r.drive?{m:r.mtime}:fileMeta(r.p);tr.innerHTML=ttUi`<td></td><td>${m&&m.m?new Date(m.m).toLocaleDateString():''}</td><td>${fType(r.n,r.v)}</td><td style='text-align:right'>${r.drive?(r.drive.dir?'':fmtB(r.size)):isDir(r.v)?Object.keys(r.v).length+' item(s)':fmtB(sizeOf(r.v))}</td>`;const shm=isDir(r.v)&&r.p&&typeof shareMark164=='function'&&shareMark164(r.p);tr.firstChild.textContent=fIcon(r.n,r.v)+(shm?'':' ');if(shm){tr.firstChild.appendChild(shareBadge164());tr.firstChild.append(' ')}tr.firstChild.append(r.n);if(showSub){const s=document.createElement('small');s.textContent='  '+r.sub;s.style.opacity=.6;tr.firstChild.appendChild(s)}wire(pn,tr,r);tbd.appendChild(tr)});
+    const m=r.drive?{m:r.mtime}:fileMeta(r.p);tr.innerHTML=ttUi`<td></td><td>${m&&m.m?new Date(m.m).toLocaleDateString():''}</td><td>${fType(r.n,r.v)}</td><td style='text-align:right'>${r.drive?(r.drive.dir?'':fmtB(r.size)):isDir(r.v)?(typeof hdUnread=='function'&&hdUnread(r.v)?'':Object.keys(r.v).length+' item(s)'):fmtB(sizeOf(r.v))}</td>`;const shm=isDir(r.v)&&r.p&&typeof shareMark164=='function'&&shareMark164(r.p);tr.firstChild.textContent=fIcon(r.n,r.v)+(shm?'':' ');if(shm){tr.firstChild.appendChild(shareBadge164());tr.firstChild.append(' ')}tr.firstChild.append(r.n);if(showSub){const s=document.createElement('small');s.textContent='  '+r.sub;s.style.opacity=.6;tr.firstChild.appendChild(s)}wire(pn,tr,r);tbd.appendChild(tr)});
    t.querySelectorAll('th').forEach(h=>h.onclick=()=>{if(pn.sk==h.dataset.s)sortTo(pn,pn.sk,-pn.sd);else sortTo(pn,h.dataset.s,h.dataset.s=='date'||h.dataset.s=='size'?-1:1)});box.appendChild(t)}
   else{const g=document.createElement('div');g.className='xg'+(pn.view=='thumbs'?' thumbs':'');lnks.forEach(l=>{const c=document.createElement('div');c.className='xlnk';c.appendChild(lnkIcon(l));c.append(l.name);c.title=l.name+' — shortcut on the desktop';lnkWire(c,l);g.appendChild(c)});rows.forEach(r=>{const c=document.createElement('div');c.dataset.n=r.n;c.dataset.k=pkey(r.p);if(pn.sel.has(pkey(r.p)))c.classList.add('s');c.draggable=!PICK;c.setAttribute('role','gridcell');
     if(pn.view=='thumbs'&&typeof r.v=='string'&&/^data:image\//.test(r.v)){const im=document.createElement('img');im.src=r.v;im.alt='';im.loading='lazy';c.appendChild(im)}else{const b=document.createElement('b');b.textContent=fIcon(r.n,r.v);c.appendChild(b);if(isDir(r.v)&&r.p&&typeof shareMark164=='function'&&shareMark164(r.p))c.appendChild(shareBadge164())}c.append(r.n);c.title=r.n+(r.sub?' — '+r.sub:'');wire(pn,c,r);g.appendChild(c)});box.appendChild(g)}
@@ -388,7 +404,10 @@ function wire(pn,el,r){const k=pkey(r.p);
     its reference; a copy that takes more than half a second shows the progress window */
  async function xfer(items,dest,mode){const dd=node(dest);if(!isDir(dd))return say('Destination not found.',true);if(!await needWrite(dest))return;let ok=0;const op={t:mode=='cut'?'move':'copy',items:[]};
   const j=xfJob(mode=='cut'?'move':'copy',items.length,{route:'To '+(dest.at(-1)||'C:')}),bad=[];let n=0;
-  for(const it of items){const src=node(it);j.set(it.at(-1),n++,items.length);if(j.cancel)break;if(src==null)continue;if(isDir(src)&&under(it,dest)){j.finish(true);return say('A folder cannot be moved or copied into itself.',true)}const par=dirOf(it);
+  for(const it of items){j.set(it.at(-1),n++,items.length);if(j.cancel)break;
+   /* (track A2 item 7(a)) a folder not read yet is read whole before it is copied (a move takes it as it is: rudolfd moves it whole) */
+   if(mode!='cut'&&typeof hdAll=='function'&&!await hdAll(it)){bad.push(it.at(-1)+': it could not be read from the disk');continue}
+   const src=node(it);if(src==null)continue;if(isDir(src)&&under(it,dest)){j.finish(true);return say('A folder cannot be moved or copied into itself.',true)}const par=dirOf(it);
    if(mode=='cut'){if(isProt(it)||!fsCanWrite(it)){say('System items cannot be moved.',true);continue}if(pkey(it.slice(0,-1))==pkey(dest))continue;const nm=uniq(dd,it.at(-1));dd[nm]=src;delete par[it.at(-1)];op.items.push({from:it,to:[...dest,nm]});favMoved(it,[...dest,nm]);ok++}
    else{const nm=uniq(dd,it.at(-1));let v;try{v=xHasRef(src)?await xCopyVal(src,nm):clone(src)}catch(e){bad.push(it.at(-1)+': '+e.message);continue}dd[nm]=v;op.items.push({to:[...dest,nm]});ok++}}
   const msg=`${ok} item(s) ${mode=='cut'?'moved':'copied'}.`+(bad.length?` Not copied: ${bad.join('; ')}`:'');
@@ -458,7 +477,8 @@ function wire(pn,el,r){const k=pkey(r.p);
  async function doShare(){const s=selPaths().filter(p=>!isDir(node(p)));if(!s.length)return say('Send a copy to… sends files, not folders: select a file (or Compress to ZIP a folder first).',true);const files=s.map(p=>new File([dataToBlob(node(p))],p.at(-1).toLowerCase()));
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:s[0].at(-1)});return}}catch(e){if(e.name=='AbortError')return}
   cmenu(innerWidth/2-100,innerHeight/3,[['Copy to my Desktop',()=>{const d=node(homePath('DESKTOP'));s.forEach(p=>d[uniq(d,p.at(-1))]=clone(node(p)));fsSave();EXPL.forEach(f=>f());say('Copied to the Desktop.')}],['Download / save to this device',()=>doDown()],['Send by e-mail…',()=>{const t=s.map(p=>mlText(node(p))).filter(Boolean).join('\n\n');emailCompose({subject:s.map(p=>p.at(-1)).join(', ').slice(0,120),body:t,files:s.map(p=>[p.at(-1),node(p)])})}],['Open with…',()=>openWith(s[0])]],{title:'Send a copy to'})}
- function doDeskCopy(){const s=selPaths(),d=node(homePath('DESKTOP'));if(!s.length||!isDir(d))return;s.forEach(p=>d[uniq(d,p.at(-1))]=clone(node(p)));fsSave();EXPL.forEach(f=>f());say(s.length==1?`Copied ${s[0].at(-1)} to the desktop.`:`Copied ${s.length} items to the desktop.`)}
+ async function doDeskCopy(){const s=selPaths(),d=node(homePath('DESKTOP'));if(!s.length||!isDir(d))return;
+  if(typeof hdAll=='function')for(const p of s)if(!await hdAll(p))return say(p.at(-1)+' could not be read from the disk.',true);s.forEach(p=>d[uniq(d,p.at(-1))]=clone(node(p)));fsSave();EXPL.forEach(f=>f());say(s.length==1?`Copied ${s[0].at(-1)} to the desktop.`:`Copied ${s.length} items to the desktop.`)}
  function ctx(x,y,onItem){if(PICK)return xpickCtx(x,y,W);fcTake();if(P().remote)return rCtx(x,y,onItem);const s=selPaths(),one=s.length==1?s[0]:null,v=one&&node(one),isFile=one&&!isDir(v),pn=P();
   const items=onItem?[['Open',()=>openIt(pn,one),!!one,{icon:'↗',key:'Enter'}],['Open with…',()=>openWith(one),!!isFile],['Open in new tab',()=>newTab(one),!!(one&&isDir(v))],['Edit in Notepad',()=>notepad(one),!!(isFile&&typeof v=='string'&&!v.startsWith('data:'))],'-',['Cut',doCut,true,{key:'Ctrl+X'}],['Copy',doCopy,true,{key:'Ctrl+C'}],['Paste',doPaste,!!FC.op,{key:'Ctrl+V'}],'-',[s.length>1?'Rename '+s.length+' items…':'Rename',doRename,s.length>0,{key:'F2'}],['Move to Trash',doDelete,true,{key:'Del'}],'-',
    ['Compress to ZIP',doZip],['Extract here',()=>doUnzip(one),!!(isFile&&ext(one.at(-1))=='ZIP')],['Download',doDown],/* (1.6.4 Part 20, item 12: the HP desktop's report of 2026-12-19: "Share…" read as sharing on the network, which Rudolf OS does not do.
@@ -621,7 +641,7 @@ function wire(pn,el,r){const k=pkey(r.p);
    say('Importing…');await walk(h,dest[nm]);fsSave();EXPL.forEach(f=>f());say(`Imported ${n} file(s) into ${nm}.`)}catch(e){if(e.name!='AbortError')say(window.showDirectoryPicker&&showDirectoryPicker.rf&&e.message||'Folder access is not allowed here.',true)}}   /* (1.6.4: picker26.js's stand-in says why) */
  async function hostExport(){const s=selPaths();if(!s.length)return say('Select what to export first.',true);try{const h=await showDirectoryPicker({mode:'readwrite'});let n=0;
    const put=async(dh,p,v)=>{if(isDir(v)){const sub=await dh.getDirectoryHandle(p.at(-1),{create:true});for(const k in v)await put(sub,[...p,k],v[k])}else{const fh=await dh.getFileHandle(p.at(-1).toLowerCase(),{create:true});const w=await fh.createWritable();await w.write(dataToBlob(v));await w.close();n++}};
-   for(const p of s)await put(h,p,node(p));say(`Exported ${n} file(s).`)}catch(e){if(e.name!='AbortError')say(window.showDirectoryPicker&&showDirectoryPicker.rf&&e.message||'Folder access is not allowed here.',true)}}   /* (1.6.4: picker26.js's stand-in says why) */
+   for(const p of s){if(typeof hdAll=='function'&&!await hdAll(p))throw new Error(p.at(-1)+' could not be read from the disk');await put(h,p,node(p))}say(`Exported ${n} file(s).`)}catch(e){if(e.name!='AbortError')say(window.showDirectoryPicker&&showDirectoryPicker.rf&&e.message||'Folder access is not allowed here.',true)}}   /* (1.6.4: picker26.js's stand-in says why) */
  /* ---- wiring ---- */
  q('.bk').onclick=()=>{const pn=P();if(!pn.back.length)return;const b=pn.back.pop();pn.fwd.push(pn.remote?{remote:pn.remote}:pn.special?{special:pn.special}:pn.path);if(b.remote){pn.remote=b.remote;pn.special=null}else if(b.special){pn.special=b.special;pn.remote=null}else{pn.path=b;pn.remote=null;pn.special=null}pn.sel=new Set();draw()};
  q('.fw').onclick=()=>{const pn=P();if(!pn.fwd.length)return;const f=pn.fwd.pop();pn.back.push(pn.remote?{remote:pn.remote}:pn.special?{special:pn.special}:pn.path);if(f.remote){pn.remote=f.remote}else if(f.special){pn.special=f.special}else{pn.path=f;pn.remote=null;pn.special=null}pn.sel=new Set();draw()};

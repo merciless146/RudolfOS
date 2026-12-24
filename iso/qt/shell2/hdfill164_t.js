@@ -32,7 +32,11 @@ function api(method, a, q, body) { const p = new URLSearchParams(q || ''); CALLS
   const rel = p.get('path') || '';
   if (a == 'home/tree') { const part = p.get('part'), FIRST = ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Games'], top = k => k.split('/')[0];
     const keep = ([k, x]) => !part ? true : part == 'first' ? (FIRST.includes(top(k)) || (!k.includes('/') && !x.d)) : (!FIRST.includes(top(k)) && (k.includes('/') || x.d));
-    return [200, {ok: true, items: [...m].filter(keep).map(([k, x]) => x.d ? {p: k, d: 1, s: 0, m: 0, v: 'd'} : {p: k, d: 0, s: x.b.length, m: 0, v: x.v})}] }
+    const below = ([k]) => !rel || k.startsWith(rel + '/');
+    return [200, {ok: true, items: [...m].filter(keep).filter(below).map(([k, x]) => x.d ? {p: k, d: 1, s: 0, m: 0, v: 'd'} : {p: k, d: 0, s: x.b.length, m: 0, v: x.v})}] }
+  /* (track A2 item 7(a)) one level, as rudolfd's home/list (nodot: names starting with a dot left out) */
+  if (a == 'home/list') { if (rel && !(m.get(rel) || {}).d) return [404, {ok: false, error: 'no such folder'}]; const nd = p.get('nodot') == '1';
+    return [200, {ok: true, more: false, items: [...m].filter(([k]) => { const i = k.lastIndexOf('/'); return (i < 0 ? '' : k.slice(0, i)) == rel && !(nd && k.slice(i + 1).startsWith('.')) }).map(([k, x]) => x.d ? {p: k, d: 1, s: 0, m: 0, v: 'd'} : {p: k, d: 0, s: x.b.length, m: 0, v: x.v})}] }
   if (a == 'home/read') { const x = m.get(rel); return x && !x.d ? [200, x.b] : [404, {ok: false, error: 'not found'}] }
   if (a == 'home/link') return m.has(rel) ? [200, {ok: true, url: '/dlf/' + Buffer.from(acct + ':' + rel).toString('hex').slice(0, 32).padEnd(32, '0')}] : [404, {ok: false, error: 'not found'}];
   if (a == 'home/write') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; const x = m.get(rel), base = p.get('base');
@@ -79,9 +83,10 @@ let RESTWAIT = 0;
   m.set('wwwRoot', {d: 1}); m.set('wwwRoot/index.html', {b: Buffer.from(PAGE), v: 'vi'}); m.set('wwwRoot/about.html', {b: Buffer.from('<p>about</p>'), v: 'va'});
   m.set('wwwRoot/notes.txt', {b: Buffer.from('plain notes'), v: 'vn'}); m.set('wwwRoot/big.txt', {b: Buffer.alloc(2 * 1048576, 65), v: 'vb'});
   await q("IN('ann','a1')"); await wait(1500); await q("SETTLE()");
+  await q("hdOpen(PP('x').slice(0,-1))");   /* (track A2 item 7(a): a folder outside the desktop's own is read as it is opened) */
   const P = f => `PP('${f}')`;
   const ref0 = await q(`JSON.stringify(['index.html','about.html','notes.txt','big.txt'].map(f=>{const v=node(PP(f));return typeof v=='string'&&isDlRef(v)}))`);
-  ok('1. a small file of the folder\'s rest is kept as a reference before anything opens it (the HP desktop\'s case)', ref0 == '[true,true,true,true]', ref0);
+  ok('1. a small file of a folder read as it is opened is kept as a reference before anything opens it (the HP desktop\'s case)', ref0 == '[true,true,true,true]', ref0);
   let n0 = CALLS.length;
   await q(`notepad(${P('index.html')})`); await p.waitForFunction(() => { const v = NP(); return v != null && v != '' }, null, {timeout: 8000}).catch(() => {});
   const t2 = await q('NP()'), w2 = CALLS.slice(n0).filter(c => /^POST home\/(write|delete|copy|move)/.test(c) && !/\.cfold/.test(c));

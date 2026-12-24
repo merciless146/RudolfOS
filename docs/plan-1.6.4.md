@@ -4012,11 +4012,34 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      paused; the menu is used with the d-pad and A/B: save state, load state, the slot, fast forward (on/off), rewind if this
      part's measurement finds the cores can (a ring of states, a few seconds; otherwise left out and said), Controls,
      quit. Fast forward on the left stick's click stays where the console does not use it.
+     **Status (2026-12-24): built** with f and g (branch `pad164-emumenu`, track C2). Home (button 16) from any controller, or
+     **Select and Start held together for 0.3 s with no other button**, opens the menu (paused); while that pair is held it does
+     not reach the game, and with A and B as well (a game's own soft reset) all four do and no menu opens. The menu: Resume, Save
+     state N, Load state N, Slot (left and right on its row, round 1-9; the toolbar's slot follows), Fast forward on/off,
+     Borderless, Controls, Close the game; the d-pad or left stick (any controller's) chooses, the **bottom face button selects and
+     the right one goes back** (the standard layout's places; item 2's Nintendo layout may swap them for Switch-style pads), Home
+     again closes it; opened by a controller it marks its entry and says so in a line. A button that closed the menu reaches the
+     game only after it is let go. The keyboard's arrows move in it too. **Rewind is left out of this PR:** a ring of states means
+     a state saved every few frames, which the DS's and the PlayStation's cores (states of megabytes) cannot keep up with in the
+     page; whether the NES's, SNES's and Genesis' cores can is measured with item 4h (the three engines) and it is built then only
+     if they can, else this line stays.
    - **f. Hot-plug.** A controller that connects mid-game takes the next free player; when **player 1's** controller is lost
      the game pauses with "Player 1's controller was disconnected: reconnect it, or press a key to go on with the keyboard";
      a returning controller (same id) gets its player back and the game goes on. Other players' loss is a notification only.
+     **Status (2026-12-24): built** with e. A newcomer takes the first place not kept for a controller that went (item 4a's
+     rule: so mid-game it may be player 3 while player 2's controller is away), said in Emu's toolbar ("Player 3: name"); another
+     player's controller going is said there too ("Player 2's controller was disconnected"), as the system's own "Controller
+     disconnected" notification (item 1d) is already the notification: the choice for the owner to overrule (a second notification
+     from Emu was left out). Player 1's controller going pauses with the message over the game and a "Go on with the keyboard"
+     button; any key goes on with the keyboard (the controller's place stays kept for its return); the same controller back (same
+     id, any index) is player 1 again and the game goes on; another player's Home does not open the menu over the message.
    - **g. The on-screen pad** hidden while any controller is connected (now it hides only after a press), shown again when the
      last one goes (touch screens).
+     **Status (2026-12-24): built** with e. Hidden while any controller is connected: one the page lists, or one only the system
+     has seen (rudolfd's `pad` events, `PAD_SYS`, as an engine shows a pad only after a press); shown again when the last one goes,
+     on a touch screen (one that has been touched, or has touch). Tests for e-g: `iso/qt/shell2/emumenu164_t.js` (23, Chromium,
+     made-up controllers and the made-up NES programs), in `emu-check.yml`; `emupads164_t.js` B6 and `emulr61_t.js` N7b now expect
+     the pause when player 1's controller goes. Native and Lite run them with item 4h.
    - **h. Native and Lite** exactly as Chromium mode: the same tests run on all three.
    - **Tests:** `emupads164_t.js` (Chromium, Lite, Native; ports 8606-8609) with a made-up test program (as `emulr61_t.js`'s: a
      few bytes that show which buttons each port holds as colours, and ask for rumble): four uinput pads drive ports 0-3; the
@@ -4503,6 +4526,33 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    is watched (`fs/watch`, Part 20 item 4, as it is). **Test:** `homelazy164_t.js` (the 238,334-file stand-in: first view, a save,
    a re-read, each under 100 ms frozen; a folder past 200,000 shown; nothing deleted on the disk by any of them) and homeapi_t's
    cases for `home/list` as the account's user. L. Security-sensitive (the account's files): reviewed by a fresh session.
+   **Status of (a): built (fx164-a2-lazy).** home56.js: at sign-in part=first, then one `home/list` of the top: every other folder is
+   kept in C: "not read yet" (`HD.lz`, its object; `HD.lzo`, its place; the snapshot `{d:1,u:1}`) and read one level by `hdOpen`/`hdReach`
+   when File Explorer draws it (its pane says "Reading this folder…", or why it could not be read, tried again after 5 s), when the
+   address bar or a shortcut goes into it (names in another case found), the chooser, and Recent; `hdAll` reads a folder whole
+   (`home/tree` of that folder; many folders not read yet below one: that folder in one request, then four at a time) before Copy, Copy to
+   desktop, Compress, Download as ZIP and search. `hdSyncFor`: a folder not read yet found elsewhere in C: by its object (renamed, cut
+   and pasted, or inside a folder moved) is moved on the disk whole (`home/rename`, before anything is written into where it went;
+   references in what was read of it re-pointed); another folder put in its place stands for the disk's (merged when opened); taken
+   out of C: (Delete, Shift+Delete, the Trash) the folder holding it goes to the home's `.Trash` (never `home/delete`) and is read
+   there whole, its files references into the `.Trash`, so the Trash's clean-up keeps it and Restore moves its files back. The 15 s
+   re-read adds nothing below a folder not read yet and makes a new folder outside the desktop's own one not read yet. A listing
+   rudolfd cuts at 200,000 is read as its walk goes (depth first): only the folders on the way to its last entry stay not read yet.
+   No new request and no change to rudolfd; the page's requests list unchanged (winapi.py, confinepure.py). Tests:
+   `homelazy164_t.js` 17/17 (a stand-in rudolfd answering home/* as rudolfd-home.inc, 238,334 files: sign-in 0.7 s, the heap 6 MB,
+   a save 6 ms, the address bar three levels in, rename, cut/paste, delete and Restore, copy, compress, search, Recent, the chooser,
+   nothing lost on the disk), `hometwo164_t.js` and `hdfill164_t.js` changed to the new order (7/7 each), in the sign-in check.
+   **(b)** comes mostly with (a): a save compares what the page holds, which is now what was opened; left for (b): a folder read whole
+   (search of the whole home) stays in the page until sign-out. **(c)** next: the 15 s re-read still reads the whole tree (cut at
+   200,000: a new top folder after the cut is not seen until (c)). **Reviewed 2026-12-24 (a Claude session, in the
+   combined PR of #1505 to #1507), and mended:** a folder not read yet was taken for an empty one by a copy or a move to a drive
+   (xfer61.js: the move then took the original away, into `.Trash`), the desktop's own paste and drop (deskxfer61.js), "to a folder on
+   this device" (hostExport) and the Terminal's `cp`: each now reads it whole first, or says it could not; another account's folder read
+   without an administrator's one-time answer cleared the signed-in account's list of folders not read yet; and one whose object is
+   not known goes to the `.Trash`, never `home/delete`. `homelazy164_t.js` 23/23 (its cases 16 to 21; 0 of those 6 before).
+   **Not covered, noted:** Properties of such a folder counts nothing until it
+   is opened; the details view leaves its "item(s)" empty. **For track NF (rudolf-files does as the page does):** a folder outside the
+   desktop's own shows no "N item(s)" until the page has opened it; "Reading this folder…" while it is read.
 8. **A folder of 20,000 items: 4.7 s to show, 1.8 s frozen.** `draw` (files25.js) makes a row for every item (20,002 in the page);
    every arrow key sorts the whole folder again (`rowsFor`). **Fix:** the rows drawn as they come into view (the details and icon
    views), the sort kept until the folder or the order changes. **Test:** `xbig164_t.js` (Chromium, Lite, Native: first rows under
@@ -4561,6 +4611,22 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
     2 % of Chromium's). Built after items 1-16, in several PRs (the window and the folders; the context menu and the address bar;
     the drives; the switch). L.
     **Status:** on a track of its own since 2026-12-23 (the owner; "Track NF" below, after the order): step 1's first PR built (nf164-files).
+18. **A small file is shown as 💽 "… · on the disk"** (track NF's page fault 2, added 2026-12-24): in every folder outside the desktop's
+    own, and past the first 400 small files everywhere, a small file kept as a reference until opened is drawn as a disk file: it
+    says how the page keeps it, not anything about the file, and since item 7(a) every folder read when opened does it. **Fix:** a
+    small reference drawn by its name and type, as a file read; "on the disk" only for what opens read-only (over 1.5 MB). S.
+19. **"Modified" is not when the file was changed** (NF's fault 1): it is when the desktop page first saw it (`core25.js` metaScan,
+    `Date.now()`), and empty for files of a folder not scanned since they came. rudolfd's `home/tree` and `home/list` give the disk's own
+    date (`m`), unused. **Fix:** a file of a disk home takes the disk's `m` (the snapshot keeps it); C:'s own files as before. S-M.
+20. **The status line wraps in a third of the window** (NF's fault 3): `.stat` is also Security's three-column grid (`base_v24.html`),
+    so "5000 item(s) · Storage: …" takes two lines and the view loses 14 px. **Fix:** File Explorer's status line its own rule, the
+    whole width. S (Native compared against Chromium's new pictures after; the native one follows).
+21. **A menu's rows with no key show an empty key's pill** (NF's fault 4): `cmenu` (`base_v24.html`) makes a `<kbd>` for every row.
+    **Fix:** none when there is no key. S (every menu: the Native and Lite pictures that hold a menu re-checked).
+
+**The order:** 1, 2, 3, 4, 5, 6, 15, 7 (a, b, c), 8, 18, 19, 9, 10, 14, 11, 13, 12, 20, 21, 16, 17 (the owner's decisions of
+2026-12-22; 18 to 21, track NF's page faults of 2026-12-24, by harm: wrong information about files after speed, looks last before 16). One PR at a time, each
+    **Status:** on a track of its own since 2026-12-23 (the owner; "Track NF" below, after the order): step 1 built in three PRs (nf164-files, nf164-open, nf164-desktop).
 
 **The order:** 1, 2, 3, 4, 5, 6, 15, 7 (a, b, c), 8, 9, 10, 14, 11, 13, 12, 16, 17 (the owner's decisions of 2026-12-22). One PR at a time, each
 with the test that would have caught it, wired into a workflow; the security-sensitive ones (2, 3, 7, 10, 11, 15) say a fresh Claude
@@ -4588,7 +4654,8 @@ place. "Stays with the page" is said there for good unless the owner says otherw
 | --- | --- |
 | **The window** | |
 | 900 x 560, the sidebar and the folder, the rows of buttons that wrap, the status line; light and dark, the accent, the font, the display scaling, followed live | step 1 (built) |
-| The windows coloured with the accent (1.6.3 Part 36), high contrast, line icons instead of emoji (Personalize) | step 1, third PR |
+| The windows coloured with the accent (1.6.3 Part 36), high contrast and the other corrections of Color vision, the kinds of icons (Personalize) | step 1 (built, third PR). Rudolf, Line or Emoji icons change nothing of the page's File Explorer but the pictures of the Desktop folder's shortcuts, so the same here |
+| Touch mode's taller buttons and places, the OpenDyslexic font (Settings › Accessibility) | step 2 (found while building the third PR; no native app has them yet) |
 | Several tabs (+, Ctrl+T, Ctrl+W, the middle button), Split view (F3), the preview pane (Alt+P) and its pictures, sound, film and text | step 2 (tabs, split); the preview pane's sound and film stay with the page, the rest step 3 |
 | Reopened at sign-in where it was (`rest61.js`), put to rest when idle | step 5 |
 | **The sidebar** | |
@@ -4606,7 +4673,7 @@ place. "Stays with the page" is said there for good unless the owner says otherw
 | A click, Ctrl, Shift, the arrows, Ctrl+A, a double click and Enter on a folder, Backspace, Alt+arrows, F5 | step 1 (built) |
 | The selection box drawn with the mouse; the rest of the keyboard (item 14) | step 2 |
 | A file opened in its app, as `openPath` picks it (its default app, a Linux app, "No app on this computer opens…", Emu's games) | step 1 (built, second PR): the native shell is asked on a socket of its own and has the page do it (below) |
-| The Desktop's app shortcuts above its files, their menu | step 1, third PR (not shown until then) |
+| The Desktop's app shortcuts above its files (their pictures, chosen beside the files, never counted or sorted), a double click, Enter or the single click of Mouse settings, their menu | step 1 (built, third PR): the native shell sends them and does what is chosen (below) |
 | The status line: the count, how many are chosen, what was done or why not | step 1 (built). The page's "Storage: … used" is the browser's own storage, which no native program has: left out for good |
 | **The address and searching** | |
 | The address shown; Back, Forward, Up and their history | step 1 (built) |
@@ -4626,8 +4693,8 @@ place. "Stays with the page" is said there for good unless the owner says otherw
 | The chooser (Open and Save windows, 1.6.3 Part 22) | stays with the page |
 
 **The steps, adjusted:** 1. the window and the folders, in three PRs: the look, the sidebar, reading, going, ordering and choosing
-(**built**, nf164-files); a folder read by itself, files opened, Recent, the favourites' menu (**built**, nf164-open); then what the table
-gives "step 1, third PR". 2 to 5 as 1.6.3's Part 27 and the owner's task have them: 2 the
+(**built**, nf164-files); a folder read by itself, files opened, Recent, the favourites' menu (**built**, nf164-open); the Desktop's shortcuts,
+the windows' tint and Color vision (**built**, nf164-desktop). 2 to 5 as 1.6.3's Part 27 and the owner's task have them: 2 the
 address, making, renaming, moving and the menu; 3 the drives and places; 4 matching whatever items 6 to 16 have changed by then; 5 the
 switch, with the page's File Explorer kept and used by itself when `rudolf-files` does not start.
 
@@ -4655,6 +4722,12 @@ gets what only the other native apps ask (updates, Wi-Fi, processes…), and the
   program on the display can write, so no Linux app can have a file opened by naming its window rudolf-files. The shell checks the path's form
   and has the desktop's page open it as it opens one found by the start menu's search (`do-fs`, `openPath`): the page finds it in the account's own
   files or not at all. A name the page's paths cannot hold (a `\` in it, a control character) is not sent, and said.
+- **The Desktop's app shortcuts** (nf164-desktop): they are not files, and only the shell knows them (the page tells it: `desktop/apps`, which
+  `rudolf-files` may not ask rudolfd for and does not). The shell sends them on that same socket by itself, `desk {...}`: their names, their
+  pictures (the ones it draws on the desktop, as PNG) and whether the screen has high contrast's contrast already; again whenever they change, so one
+  taken off the desktop goes from an open Desktop folder at once. What is chosen of one goes back as `deskopen`, `deskremove`, `deskpin1` or
+  `deskpin0` and the shortcut's own name on the desktop: only one the shell shows itself, never a file's, does anything, and it is done as from
+  the icon's own menu on the desktop. The socket serves only the account that was signed in when the window opened.
 - **Until the switch** the shell starts it only with `RUDOLF_NATIVE_FILES=1` set in its environment (the tests; nothing on the computer sets it).
 - The confinement's default is still "log" (Part 11): until it is "on", a request off a list is answered and noted, for this program as for all.
 
@@ -4668,6 +4741,10 @@ gets what only the other native apps ask (updates, Wi-Fi, processes…), and the
    152.0 KB of 10.0 GB used" takes two lines and the folder's view loses 14 px; any longer message the same. (The native one uses the whole width.)
 4. **A menu's rows with no key show an empty key's pill** at their right (`base_v24.html` cmenu makes a `<kbd>` for every row): every menu of the page
    has it, and librudolf-ui draws it so on purpose.
+5. **With Line icons the Desktop folder's shortcuts have no visible picture in the light theme**: the line icons are drawn white (`a11y25.js` icSvg), for the
+   wallpaper and the taskbar, and are white on the folder's white (`files25.js` lnkIcon). (The native one shows the same pictures.)
+6. **"Open files and folders with a single click" (Mouse settings) opens only the shortcuts of the Desktop folder with one click**, not File Explorer's files
+   and folders (`files25.js` wire has no `S.msingle`).
 
 ### Blitzen, assessed (track B2)
 

@@ -10,6 +10,23 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   desktop's own lists: Settings' pages and sections by their real names, Personalize, File Explorer's sidebar, the apps, and where
   to go for Wi-Fi, Bluetooth, sound, updates, a computer that won't start, a forgotten password and more. In a chat that already
   holds a long file, only the part of the map that fits is sent.
+- **Emu by controller (track C2, Part 28 items 4e-4g).** The Home button, or Select and Start held together for a moment on a
+  controller without one, opens Emu's menu and pauses the game; the d-pad picks, the bottom face button selects and the right one
+  goes back: save and load a state, choose its slot, fast forward on or off, Controls, close the game. If player 1's controller is
+  disconnected mid-game, the game pauses until it is plugged back in (it gets player 1 again) or a key is pressed to go on with the
+  keyboard; another player's controller going or a new one coming is said in Emu's toolbar. On a touch screen the on-screen buttons
+  stay hidden while any controller is connected, and come back when the last one goes.
+- **A very large home folder no longer weighs on every window: its folders are read as they are opened (track A2, item 7(a)).**
+  For an account whose home is on the disk, every folder outside the desktop's own (Desktop, Documents, Downloads, Music,
+  Pictures, Videos, Games, Drive C) came whole at sign-in: a project folder of 238,334 files made every page (on the native
+  desktop, every File Explorer window) hold 159 MB, and every save compared all of it. Now such a folder is listed at sign-in and
+  read, one level, when File Explorer, the chooser, the address bar or Recent opens it ("Reading this folder…"); Copy, Compress,
+  Download, search, a copy or move to a drive, and the Terminal's cp read a folder whole first. A save never takes a folder not read yet for empty: renamed or moved, it is moved
+  on the disk whole; deleted, it goes to the home's .Trash whole and the Trash's Restore brings it back. In the stand-in test a
+  save with 238,334 files on the disk takes 6 ms (0.7 s before) and a folder past the first 200,000 entries is shown
+  (`desktop/home56.js` hdOpen, hdAll, hdSyncFor; `iso/qt/shell2/homelazy164_t.js`). The 15 s re-read still reads the whole tree
+  (item 7(c) is next).
+
 - **Blitzen answers questions about Rudolf OS in words, not with a program (track B2, improvement 5).** Asked how to add an
   account, where Bluetooth is or what "Linux is not set up" means, the small model often answered with a Lua program, or put its
   words inside a code block, and Blitzen then ran that program and asked for fixes to it. A question that asks for no code (no
@@ -40,9 +57,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   message gives Blitzen only the log lines about that message (it blamed an account's 200,000 files for a game archive Emu
   could not open), and Blitzen starts from the reason the message itself gives.
 - **File Explorer as a program of its own on the native desktop: being built (track NF).** `rudolf-files` shows the account's folders as
-  the desktop page's File Explorer does, in about a fifth of the memory (15 MB of its own), opens a very large home at once, and
-  opens files in their apps. Nothing opens it yet: File Explorer
+  the desktop page's File Explorer does, in about a fifth of the memory (15 MB of its own), opens a very large home at once, opens
+  files in their apps, and lists the desktop's app shortcuts in the Desktop folder. Nothing opens it yet: File Explorer
   is still the page's on every desktop until the native one does all that is asked of it.
+- **The Programs icon opens Programs on the native desktop.** It opened File Explorer at your home folder there; now it opens
+  C:\PROGRAMS, as it does on the Chromium desktop.
 - **Names in your home folder keep the case you type (track A2 item 15).** For an account whose home is on the disk, File Explorer
   wrote every name it made or renamed in capitals, so package.json renamed to package2.json became PACKAGE2.JSON for every Linux
   app. Now renaming (File Explorer's and the desktop's), New folder and New file (offered as "New folder", "New file.txt"), the

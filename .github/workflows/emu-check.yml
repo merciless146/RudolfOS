@@ -7,7 +7,8 @@
 # Mupen GUI). 1.6.4 (Part 26): the job "cores" builds the NES core (FCEUmm) with iso/systools/mkemu.sh nes and plays a
 # made-up program with it (qt/emu/nescore164_t.js; Part 28 item 4a: players 2-4 through lr_api.c's four ports and the Four Score).
 # 1.6.4 (Part 28 item 4a): qt/shell2/emupads164_t.js, up to four players with made-up controllers; items 4b-4c: qt/shell2/emumap164_t.js,
-# a game's own controls and the sticks through the dead zone. Made-up files only, no games.
+# a game's own controls and the sticks through the dead zone; items 4e-4g: qt/shell2/emumenu164_t.js, the menu by controller,
+# hot-plug and the on-screen pad. Made-up files only, no games.
 name: Emu check
 on:
   workflow_dispatch:
@@ -15,7 +16,7 @@ on:
   pull_request:
     paths: ['desktop/emu26.js', 'desktop/files25.js', 'iso/www/index.html', 'iso/sys/root/usr/lib/rudolf/games-import.sh',
       'iso/qt/host/gamesimport_t.sh', 'iso/sys/rudolfd-games.inc', 'iso/sys/rudolfd-home.inc', 'iso/qt/host/gamesfold164_t.sh', 'iso/qt/host/fixtures/gamesapi.c', 'iso/qt/emu/**', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/emu-native-setup', 'iso/qt/host/emunatsetup162_t.sh',
-      'iso/qt/host/emunatrun162_t.sh', 'iso/qt/shell2/emugb_t.js', 'iso/qt/shell2/emunative61_t.js', 'iso/qt/shell2/emuopen61_t.js', 'desktop/picker26.js', 'iso/qt/shell2/emulr61_t.js', 'iso/qt/shell2/emupads164_t.js', 'iso/qt/shell2/emumap164_t.js', 'desktop/pad164.js', 'desktop/styles25.css', 'iso/systools/mkemu.sh', 'iso/sys/emu/**',
+      'iso/qt/host/emunatrun162_t.sh', 'iso/qt/shell2/emugb_t.js', 'iso/qt/shell2/emunative61_t.js', 'iso/qt/shell2/emuopen61_t.js', 'desktop/picker26.js', 'iso/qt/shell2/emulr61_t.js', 'iso/qt/shell2/emupads164_t.js', 'iso/qt/shell2/emumap164_t.js', 'iso/qt/shell2/emumenu164_t.js', 'desktop/pad164.js', 'desktop/styles25.css', 'iso/systools/mkemu.sh', 'iso/sys/emu/**',
       '.github/workflows/emu-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -58,6 +59,8 @@ jobs:
         run: node iso/qt/shell2/emupads164_t.js /tmp/lib/apps/rudolf-emu/www
       - name: A game's own controls and the sticks (emumap164_t.js, made-up controllers)
         run: node iso/qt/shell2/emumap164_t.js /tmp/lib/apps/rudolf-emu/www
+      - name: Emu by controller, hot-plug and the on-screen pad (emumenu164_t.js, made-up controllers)
+        run: node iso/qt/shell2/emumenu164_t.js /tmp/lib/apps/rudolf-emu/www
   cores:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
