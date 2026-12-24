@@ -22,6 +22,7 @@ mods.insert(mods.index('blzsafe164.js')+1,'blzinject164.js')   # 1.6.4 (plan-1.6
 mods.insert(mods.index('blzinject164.js')+1,'blzsys164.js')   # 1.6.4 (plan-1.6.4, track B2, improvement 3): no commands for what Settings does
 mods.insert(mods.index('blzsys164.js')+1,'blzsec164.js')   # 1.6.4 (plan-1.6.4, track B2, improvement 4): the secrets sentence only when a secret is asked for
 mods.insert(mods.index('blzsec164.js')+1,'blzplain164.js')   # 1.6.4 (plan-1.6.4, track B2, improvement 5): a Rudolf OS answer, not a program, for a question that asks for no code
+mods.insert(mods.index('blzplain164.js')+1,'blzhelp164.js')   # 1.6.4 (plan-1.6.4, track B2, improvement 6): the help pack as a map of today's Rudolf OS (Settings' pages and sections, Personalize, File Explorer, the apps)
 mods.insert(mods.index('blzsec164.js')+1,'blzctx164.js')   # 1.6.4 (plan-1.6.4, Blitzen, improvement 12): what fits of a long chat, and only the log lines about a message
 mods.insert(mods.index('settings25.js'),'personalize64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 22): Personalize, its window and pages (before settings25.js and the other modules that add rows to its pages)
 mods.insert(mods.index('desk54.js')+1,'deskxfer61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 28): File Explorer to the desktop, dragging and Paste
