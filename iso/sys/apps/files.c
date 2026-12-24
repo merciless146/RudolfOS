@@ -194,7 +194,11 @@ static int folder_take(Take *k)
 /* how many a folder holds, as the page counts them ("12 item(s)"): its own names once more; one that cannot be read holds nothing the page knows of */
 typedef struct { const char *rel; size_t rl; int n; } Count;
 static void count_item(const char *p, int d, double s, double m, void *x) { (void)d; (void)s; (void)m; Count *c = x; const char *n = own_name(p, c->rel, c->rl); if (n && !hid(n)) c->n++; }
-static int kids_of(const char *rel) { Count c = { rel, strlen(rel), 0 }; int more, code; char *t; int ok = list_read(rel, 0, count_item, &c, &more, &code, &t); g_free(t); return ok ? c.n : 0; }
+/* (track A2 item 7(a): the page reads a folder outside the desktop's own only when it is opened (home56.js), so it does not know how much
+   is in one it shows in a list: it says nothing there (-2), and neither does this) */
+static int lazy_rel(const char *rel) { static const char *const F1[] = { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Games", "Drive C", NULL };
+	size_t n = strcspn(rel, "/"); for (int i = 0; F1[i]; i++) if (strlen(F1[i]) == n && !strncmp(rel, F1[i], n)) return 0; return n > 0; }
+static int kids_of(const char *rel) { if (lazy_rel(rel)) return -2; Count c = { rel, strlen(rel), 0 }; int more, code; char *t; int ok = list_read(rel, 0, count_item, &c, &more, &code, &t); g_free(t); return ok ? c.n : 0; }
 static char *ent_rel(Folder *f, Ent *e) { Path *p = path_dup(f->path); g_ptr_array_add(p, g_strdup(e->n)); int k; char *r = path_rel(p, &k); g_ptr_array_unref(p); return r; }
 /* the dates the page shows (core25.js META: when the desktop last saw a file change, kept in its database as "meta"): those of this
    folder's files. A file the page has not met yet has none, there and here */
@@ -376,7 +380,7 @@ static gpointer kids_run(gpointer d) { Kids *k = d; for (guint i = 0; i < k->rel
 static void kids_want(int from, int to)   /* (the rows FROM to TO first, then the others of the first 500: their words are as wide as the page's column) */
 {
 	if (KBUSY || BUSY || !F) return; Kids *k = NULL; int n = F->e->len;
-	for (int pass = 0; pass < 2; pass++) for (int i = pass ? 0 : from; i < (pass ? MIN(n, 500) : to); i++) { Ent *e = g_ptr_array_index(F->e, i); if (!e->d) { if (pass && FFIRST) break; continue; } if (e->kids >= 0 || (k && k->n->len >= 64)) continue; if (pass && i >= from && i < to) continue;
+	for (int pass = 0; pass < 2; pass++) for (int i = pass ? 0 : from; i < (pass ? MIN(n, 500) : to); i++) { Ent *e = g_ptr_array_index(F->e, i); if (!e->d) { if (pass && FFIRST) break; continue; } if (e->kids != -1 || (k && k->n->len >= 64)) continue; if (pass && i >= from && i < to) continue;
 		char *r = ent_rel(F, e); if (!r) { e->kids = 0; continue; }
 		if (!k) { k = g_new0(Kids, 1); k->id = F->id; k->n = g_ptr_array_new_with_free_func(g_free); k->rel = g_ptr_array_new_with_free_func(g_free); k->c = g_array_new(FALSE, FALSE, sizeof(int)); }
 		g_ptr_array_add(k->n, g_strdup(e->n)); g_ptr_array_add(k->rel, r); }
