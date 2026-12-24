@@ -20,12 +20,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
-  # (not a gate yet. Until 2026-12-03 11 of the test's 41 cases failed here, thought to be this runner's: they were one fault of
-  #  the test's -- 4g closed an edited Notepad without answering its "Close anyway?" question, which then covered the screen and
-  #  took every later click (4h, the microphone and volume, 5, 7, 9, 8). With it answered, and case 9 brought to #937's portal
-  #  question, a green run here can make this a gate: the owner's call.)
+  # (a gate since 2026-12-24, the owner: "Yes, failures in the Oracle check should count." Until then a failed case left the run
+  #  green, and 6b's was missed that way.)
   oracle:
-    continue-on-error: true
     runs-on: ubuntu-24.04
     # 60 since 2026-12-06: a full run reached test 5 at 30 minutes under the runner's load and was cut there (its
     # green runs take about 20); a stuck one still ends inside GitHub's 6-hour cap.

@@ -1,0 +1,25 @@
+# 1.6.4: What's new, the update's own words and the release's page show whole sentences, from the CHANGELOG's short list for people
+# (iso/qt/shell2/whatsnew164_t.js, in the desktop page). Nothing is published.
+name: What's new check
+on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
+  push:
+    branches: [main]
+    paths: ['CHANGELOG.md', 'iso/VERSION', 'desktop/devices26.js', 'iso/systools/ci_release.sh', '.github/workflows/rudolf-release3.yml', 'iso/qt/shell2/whatsnew164_t.js', '.github/workflows/whatsnew-check.yml']
+  pull_request:
+    paths: ['CHANGELOG.md', 'iso/VERSION', 'desktop/devices26.js', 'iso/systools/ci_release.sh', '.github/workflows/rudolf-release3.yml', 'iso/qt/shell2/whatsnew164_t.js', '.github/workflows/whatsnew-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  session:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: The page's side
+        run: |
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
+          node iso/qt/shell2/whatsnew164_t.js

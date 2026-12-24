@@ -119,22 +119,29 @@ function mousePanel(c) {
 }
 
 /* ---------- What's new (CHANGELOG.md) ---------- */
+/* (1.6.4) an entry goes on over the indented lines below it (only its first line was shown, cut mid-sentence), and a version's list ends at a
+   "### " heading: what follows it is the full log, for those who build Rudolf OS */
 function changesParse() {
-  const out = []; let cur = null;
+  const out = []; let cur = null, on = false, sum = false;
   for (const l of String(typeof RCHANGES == 'string' ? RCHANGES : '').split('\n')) {
     const h = /^## (\S+)\s*(?:\(([^)]*)\))?/.exec(l);
-    if (h) { cur = {ver: h[1], date: h[2] || '', summary: '', items: []}; out.push(cur); continue }
-    if (!cur) continue;
-    if (/^Summary:/.test(l)) cur.summary = l.replace(/^Summary:\s*/, '');
-    else if (/^- /.test(l)) cur.items.push(l.slice(2));
+    if (h) { cur = {ver: h[1], date: h[2] || '', summary: '', items: []}; out.push(cur); on = true; sum = false; continue }
+    if (!cur || !on) continue;
+    if (/^### /.test(l)) { on = false; continue }
+    if (/^Summary:/.test(l)) { cur.summary = l.replace(/^Summary:\s*/, ''); sum = true }
+    else if (/^- /.test(l)) { cur.items.push(l.slice(2)); sum = false }
+    else if (/^\s+\S/.test(l)) { if (sum) cur.summary += ' ' + l.trim(); else if (cur.items.length) cur.items[cur.items.length - 1] += ' ' + l.trim() }
+    else sum = false;
   }
   return out;
 }
+/* an entry's **bold** words and `code`, as markup of the page's own (never as HTML from the text) */
+const changesInline = t => ttUi`${String(t).split(/(\*\*[^*]+\*\*|`[^`]+`)/).filter(Boolean).map(x => /^\*\*[^*]+\*\*$/.test(x) ? ttUi`<b>${x.slice(2, -2)}</b>` : /^`[^`]+`$/.test(x) ? ttUi`<code>${x.slice(1, -1)}</code>` : ttUi`${x}`)}`;
 function changesHtml(only) {
   const vs = changesParse().filter(v => !only || only.includes(v.ver)).sort((a, b) => verCmp(b.ver, a.ver));   /* newest first, as numbers */
   if (!vs.length) return ttUi`<p>Rudolf OS ${RVER}</p>`;
   return ttUi`${vs.map(v => ttUi`<h3 style='margin:14px 0 4px'>Rudolf OS ${v.ver}${v.date ? ttUi` <small style='font-weight:normal'>· ${v.date}</small>` : ''}${v.ver == RVER ? ttUi` <small style='font-weight:normal'>· this version</small>` : ''}</h3>
-    <ul>${v.items.map(i => { const m = /^(Fixed|New|Security|Changed):\s*/.exec(i); return ttUi`<li>${m ? ttUi`<b>${m[1]}:</b> ${i.slice(m[0].length)}` : i}</li>` })}</ul>`)}`;
+    <ul>${v.items.map(i => { const m = /^(Fixed|New|Security|Changed):\s*/.exec(i); return ttUi`<li>${m ? ttUi`<b>${m[1]}:</b> ${changesInline(i.slice(m[0].length))}` : changesInline(i)}</li>` })}</ul>`)}`;
 }
 function whatsNew() {
   if (typeof helpApp == 'function') return helpApp('new');

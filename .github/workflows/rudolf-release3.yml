@@ -267,7 +267,7 @@ jobs:
             else echo "Rudolf OS $VER: download rudolf-os-$VER.iso and check it against rudolf-os-$VER.iso.sha256, then see INSTALL.TXT to install it, or README.TXT to make a bootable USB stick or DVD."; fi
             echo; echo "Computers that already run Rudolf OS get these changes as an update (Settings > Update and recovery)."
             echo; echo "Boot files only: rudolf-os-$VER-boot.iso (and its .sha256) gives a computer where Rudolf OS is installed new boot files, for example to start with Secure Boot on, without erasing it: download it in Rudolf OS, then Settings > Security > Secure Boot > Get new boot files."
-            echo; echo "## What's new"; awk -v v="$(echo "$VER" | cut -d. -f1-3 | sed 's/[a-z]*$//')" '$1=="##"&&$2==v{f=1;next} /^## /{f=0} f&&/^- /' ../CHANGELOG.md; } > notes.md
+            echo; echo "## What's new"; awk -v v="$(echo "$VER" | cut -d. -f1-3 | sed 's/[a-z]*$//')" '$1=="##"&&$2==v{f=1;next} /^###? /{f=0} f&&/^- /' ../CHANGELOG.md; } > notes.md
           L=--latest=false; [ -n "$PROMOTE" ] && L=--latest
           gh release create "disc-$VER" "rudolf-os-$VER.iso" "rudolf-os-$VER.iso.sha256" "rudolf-os-$VER-boot.iso" "rudolf-os-$VER-boot.iso.sha256" README.TXT INSTALL.TXT "rudolf-os-$VER-source.tar.xz" --title "Rudolf OS $VER${KIND:+ ($KIND)}" --notes-file notes.md $L
           cat "rudolf-os-$VER.iso.sha256" "rudolf-os-$VER-boot.iso.sha256"

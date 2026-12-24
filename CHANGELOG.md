@@ -6,13 +6,42 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 ## 1.6.5 (in progress)
 Summary: The groundwork of typed chat in Rifthelm and Flashpoint on a home network.
 
-- **Games on your home network can carry typed chat.** The service that lets a Library game host on your network now passes on
-  what players write to each other in Rifthelm and Flashpoint, once those games offer it (their screens for it come next). The
-  service decides who reads a line, not the games: a team's words go to that team only, nobody can write under another's name,
-  and someone the host has not let in reads nothing. A line has 200 characters at most, and one goes a second. Nothing written is
-  kept. Games without chat are as they were.
+- New: **Games on your home network can carry typed chat**, once Rifthelm and Flashpoint offer it. A team's words reach that team only, nobody can write under another's name, and nothing written is kept.
 
-## 1.6.4 (in progress)
+## 1.6.4 (December 2026)
+Summary: Full-disk encryption, USB devices held while the screen is locked, a File Explorer that reaches phones, clouds and other drives, folder sharing, Personalize, game controllers, DVDs and CDs, RAR and 7-Zip, and data-loss fixes.
+
+- Security: **Encrypt the whole disk** when you install, with a passphrase and a recovery key; a PIN with the computer's TPM chip can unlock it. Off unless you choose it.
+- Security: **USB devices plugged in while the screen is locked wait** until you unlock it, and a new keyboard asks before it can type.
+- Security: **"Ask again before system changes"** asks an administrator to confirm each change to the system. On by default, in Settings › Security.
+- Security: **Your file key can be replaced** with a new one (User Settings › Sign-in options).
+- Security: **Oracle makes it harder for websites to recognise your computer**, with Standard, Strict and Off, and a switch for each site.
+- Changed: **Fewer requests to Google.** Chromium no longer asks Google for the time, a dictionary, the signed-in accounts or its search page at each start, nor which fields a form has.
+- Fixed: **Files in Downloads could be deleted at a sign-in.** They cannot now.
+- Fixed: **Undo, archives and copies no longer lose files**: Undo uses the Trash, and names that differ only in capitals are both kept.
+- New: **File Explorer reaches more**: your phone or camera, Bluetooth, Nextcloud and other WebDAV clouds, Windows' partition (with an administrator's approval), permissions, and a Trash for every drive.
+- Changed: **Your C: drive is now in your own encrypted home**, names keep the capitals you type, and changes made by other programs show at once.
+- Changed: **Very large home folders open much faster**, a folder at a time.
+- New: **Share a folder with other computers** on your network, encrypted, with a password or read-only for guests.
+- New: **RAR and 7-Zip archives open** in File Explorer and Archive Manager.
+- New: **WordPro opens and saves Word documents**, and WordPro, SpreadsheetPro and PresentPro open OpenDocument files.
+- New: **Personalize**, an app of its own for the background, lock screen, taskbar, colours, sounds and pointer.
+- New: **A third kind of icons, Line**, and desktop widgets that follow the icons' grid and can be resized.
+- New: **Storage shows the whole disk in one bar**, a colour for each kind of thing on it.
+- New: **Game controllers** are named when you connect them, and up to four people can play in Emu.
+- New: **Emu plays NES games**, opens games packed as RAR or 7-Zip, and has a menu you can use from the controller.
+- New: **DVDs and CDs**: a disc is recognised, played with its own menus and subtitles, and can be ejected.
+- Changed: **Quake Engine** downloads its free game data, captures the mouse and fills the screen on all three desktops.
+- Changed: **Blitzen gives better answers about Rudolf OS**, refuses to weaken security, and points out instructions hidden in pages and files.
+- Fixed: **Sound starts every time.** When a laptop's sound chip does not wake up, a button restarts the computer to bring it back.
+- Fixed: **Videos are decoded by the graphics card**, so the computer runs cooler, and YouTube no longer stops after about a minute.
+- New: **"Connected, no internet"** says when a network has no internet, and why.
+- Changed: **One title bar for every window**, with a ⋮ for apps that have a bar of their own.
+- New: **Rudolf OS's partition can be made larger or smaller**, also beside Windows.
+- Fixed: **Oracle's address box** shows where the page really is, and searches typed in it work again.
+
+### 1.6.4 in detail
+Every change, newest first, for those who build and check Rudolf OS. (What's new and the release's page show the list above.)
 
 - **Oracle's address box shows where the page really is.** After you pressed the address box or sent an address with Enter, the
   box kept its old address while the page moved on, so a shop's address could stand over a sign-in provider's page. It now
@@ -342,8 +371,6 @@ Summary: The groundwork of typed chat in Rifthelm and Flashpoint on a home netwo
   requests' own titles and bodies, cancels their runs, and starts on the copy each check of those runs it does not already
   have ("At most 40 a run; nothing that publishes is ever started"). A branch another open pull request still uses is kept,
   closed or replaced.
-Summary: Security hardening: every check run each week and before each beta, a private way to report a
-  vulnerability, and a new file key for an account.
 - **Quake Engine keeps moving once the mouse is captured, without a graphics card (track Q).** On Native and Lite with the software
   display (no graphics driver, or safe graphics), a click that captured the mouse froze the game on the screen on its last picture,
   though it went on playing underneath, and letting the mouse go did not bring it back. WebKitGTK's pointer lock gives the page its
@@ -1684,11 +1711,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
   which that button opens (`do-hwcheck`), for every case. No case, key or limit changed (`hwc-qemu-check.yml`). The check builds
   this tree's `rudolf-taskmgr` into its fix disk and puts it in place in the guest, so the program it drives is the one under test.
 
-## 1.6.3 (in progress)
+## 1.6.3 (2026-12-07, release 2026120709)
 
-Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
-  unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
-  account's data kept to its own.
+Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each account's data kept to its own.
 - Added: **the workspace preview and dragging into a workspace on the native desktop** (plan Part 29 step 1c: items 6 and 7 on
   Native, as Chromium mode has them). Hovering a workspace's button shows that workspace small above the taskbar (below, or beside
   it, by where the taskbar is), centred on the button, at the page's size, corners, shadow and delays: its windows as they are (a
@@ -2618,8 +2643,7 @@ device open, so the switch stops it before unloading the camera's driver and sta
 
 - Developers: `iso/systools/prqueue.py fix` drops an entry that has no bold title when a copy branch re-adds its text word for word: two entries with no title can be told apart only by their exact text, and one of them stays (`iso/qt/host/prqueue_t.sh`, case 8).
 
-## 1.6.2 (in progress)
-Summary: In progress.
+## 1.6.2 (2026-11-23, release 2026112400)
 - New: a Library app that is renamed keeps its saves, taskbar pin and desktop icon. Packages shows the update as the new
   name (Ember Reach becomes Rifthelm), and updating installs it in the old one's place.
 - Changed: the plans: native Settings, the native Office apps, fingerprint readers and Oracle's memory go to 1.6.3
@@ -2834,7 +2858,6 @@ Summary: In progress.
   side, each file checked again and then by the antivirus. The copy on the drive is left as it is.
 
 ## 1.6.1 (2026-11-22, release 2026112201)
-Summary: In progress.
 - Fixed: on Standard, with "Keep my websites encrypted with my account" on, Oracle would not open ("Oracle needs
   Rudolf's Chromium with its shell, which this computer does not have"): the list it starts from was only made on Native.
 - New: File Explorer to the desktop (docs/plan-1.6.1.md Part 28, the owner, 2026-11-21): items dragged from a File Explorer window
@@ -3134,7 +3157,6 @@ Summary: In progress.
   the system again; on Rudolf OS /lib is /usr/lib, and those were taken after /usr's own overlay, one overlay too many.
 
 ## 1.6.0 (2026-11-20, release 2026112014)
-Summary: In progress.
 - Oracle's website data can be kept encrypted with your account: Settings › Oracle › "Keep my websites encrypted with my account". On, Oracle's sign-ins, site data, cache and saved site passwords go in a folder of the account's own, encrypted with the same key as its home folder and locked when it signs out. On by default on Native and Lite; off by default on Standard (Settings says plainly that off means not encrypted), where turning it on opens Oracle in a Chromium window of its own over the desktop, as Browse with Tor's windows are, using a little more memory while it is open. The choice is kept inside the account's encrypted folder, so it cannot be changed with the drive alone, and turning it off asks for the account's password. Only for accounts whose files are on the disk. The first time, the account's websites ask to sign in again, and their old unencrypted copy is removed. Tests: oraacct60_t.js 18-34, homeapi_t.sh 15a-15j.
 - Fixed: Settings › Volume Controls was empty for an account whose settings were saved before 1.6.0 (they had only the first ten sound categories, which replaced the whole list at sign-in). Every sound category is now filled in with its default, and the account's own choices are kept. Test: iso/qt/shell2/sounds60_t.js.
 - Make a stick takes USB sticks and memory cards of 1.8 GB or more (was 2 GB), so a "2 GB" stick a little short of it can be used. The room the system actually needs is still checked before anything is erased.
