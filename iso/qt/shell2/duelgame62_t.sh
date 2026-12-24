@@ -8,6 +8,7 @@
 HERE=$(cd "$(dirname "$0")" && pwd); SYS=$HERE/../../sys; LIBR=${RUDOLFOS_LIBRARY:-$HERE/../../../../rudolfos-library}
 # (1.6.2: the game is Rifthelm since the Library's 0.9.0, its files renamed; an older checkout still has Ember Reach's names)
 for N in rifthelm emberreach; do [ -f $LIBR/tests/${N}_duel_net_browser_t.js ] && break; done
+LIBR=$(cd "$LIBR" 2>/dev/null && pwd)
 TEST=$LIBR/tests/${N}_duel_net_browser_t.js; APP=$LIBR/apps/rudolf-$N/www
 [ -f "$TEST" ] || { echo "SKIP: no rudolfos-library checkout with Rifthelm's (Ember Reach's) network duels (0.5.2)"; exit 0; }
 GID=$(sed -n "s/^const NET = {proto: [0-9]*, game: '\([a-z0-9-]*\)'.*/\1/p" $APP/net.js); [ -n "$GID" ] || GID=ember-reach   # the game's network id
@@ -22,10 +23,10 @@ NEW="const lan = spawn('$T/rudolf-duel', ['serve', '--port', String(LAN), '--cod
 python3 - "$TEST" "$T/t.js" "$LINE" "$NEW" "$LIBR" <<'PY'
 import sys
 src, out, line, new, top = sys.argv[1:6]
-s = open(src).read().replace(line, new).replace("TOP = path.join(__dirname, '..')", "TOP = " + repr(top))
+s = open(src).read().replace(line, new).replace("TOP = path.join(__dirname, '..')", "TOP = " + repr(top)).replace("require('./", "require('" + top + "/tests/")   # (what it takes from beside it: notices.js)
 open(out, 'w').write(s)
 PY
 o=$(cd $T && node t.js 8860 2>&1); echo "$o" | grep -E '^(PASS|FAIL)'
 echo "$o" | grep -q '^FAIL' && { echo "FAIL: Rifthelm's duels through rudolf-duel"; exit 1; }
-echo "$o" | grep -q '^PASS 18\. LAN' || { echo "FAIL: the LAN step did not run"; exit 1; }
+echo "$o" | grep -q '^PASS 18\. LAN' || { echo "FAIL: the LAN step did not run: $(echo "$o" | grep -m1 Error)"; exit 1; }
 echo "$o" | tail -1
