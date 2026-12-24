@@ -55,34 +55,41 @@ function emuAssign(list,cfg,n,mem){mem=mem||{};const out=Array.from({length:n},(
  return out}
 const EMU_BTN=['Up','Down','Left','Right','A','B','X','Y','L','R','Start','Select'];
 const EMU_KEYS={Up:'ArrowUp',Down:'ArrowDown',Left:'ArrowLeft',Right:'ArrowRight',A:'KeyX',B:'KeyZ',X:'KeyS',Y:'KeyA',L:'KeyQ',R:'KeyW',Start:'Enter',Select:'ShiftRight'};
-const EMU_PAD={A:1,B:0,X:3,Y:2,L:4,R:5,Start:9,Select:8,Up:12,Down:13,Left:14,Right:15};   /* standard gamepad layout, Nintendo positions */
+const EMU_S=PAD_STD,EMU_DIRP={Up:EMU_S.up,Down:EMU_S.down,Left:EMU_S.dleft,Right:EMU_S.dright};
+const EMU_PAD=Object.assign({A:EMU_S.right,B:EMU_S.bottom,X:EMU_S.top,Y:EMU_S.left,L:EMU_S.l1,R:EMU_S.r1,Start:EMU_S.start,Select:EMU_S.select},EMU_DIRP);   /* standard gamepad layout, Nintendo positions */
 const EMU_SNESIDX={B:0,Y:1,Select:2,Start:3,Up:4,Down:5,Left:6,Right:7,A:8,X:9,L:10,R:11};
 const EMU_DSBIT={R:0,L:1,Down:2,Up:3,Left:4,Right:5,B:6,A:7,Y:8,X:9,Start:10,Select:11};
 const EMU_GAMES='/home/rudolf/Games';
 /* 1.6.1: each console's buttons: their keys and gamepad buttons (standard layout: 0 bottom, 1 right, 2 left, 3 top,
    4/5 shoulders, 6/7 triggers, 8 Select, 9 Start, 10/11 stick clicks, 12-15 the d-pad), and for the libretro cores the
    RetroPad bit each one is (B 0, Y 1, Select 2, Start 3, Up-Right 4-7, A 8, X 9, L 10, R 11, L2 12, R2 13, L3 14, R3 15) */
-const EMU_DIR={Up:'ArrowUp',Down:'ArrowDown',Left:'ArrowLeft',Right:'ArrowRight'},EMU_DIRP={Up:12,Down:13,Left:14,Right:15},EMU_DIRB={Up:4,Down:5,Left:6,Right:7};
+const EMU_DIR={Up:'ArrowUp',Down:'ArrowDown',Left:'ArrowLeft',Right:'ArrowRight'},EMU_DIRB={Up:4,Down:5,Left:6,Right:7};
 const EMU_LAY={
  md:{btn:['Up','Down','Left','Right','A','B','C','X','Y','Z','Start','Mode'],
   keys:Object.assign({A:'KeyA',B:'KeyS',C:'KeyD',X:'KeyQ',Y:'KeyW',Z:'KeyE',Start:'Enter',Mode:'ShiftRight'},EMU_DIR),
-  pad:Object.assign({A:2,B:0,C:1,X:4,Y:3,Z:5,Start:9,Mode:8},EMU_DIRP),
+  pad:Object.assign({A:EMU_S.left,B:EMU_S.bottom,C:EMU_S.right,X:EMU_S.l1,Y:EMU_S.top,Z:EMU_S.r1,Start:EMU_S.start,Mode:EMU_S.select},EMU_DIRP),   /* (the six-button pad: A B C on the left, bottom and right face buttons, X Y Z on the left shoulder, the top and the right shoulder) */
   bit:Object.assign({A:1,B:0,C:8,X:10,Y:9,Z:11,Start:3,Mode:2},EMU_DIRB)},
  ps1:{btn:['Up','Down','Left','Right','Cross','Circle','Square','Triangle','L1','R1','L2','R2','L3','R3','Start','Select'],
   keys:Object.assign({Cross:'KeyZ',Circle:'KeyX',Square:'KeyA',Triangle:'KeyS',L1:'KeyQ',R1:'KeyW',L2:'Digit1',R2:'Digit2',L3:'KeyC',R3:'KeyV',Start:'Enter',Select:'ShiftRight'},EMU_DIR),
-  pad:Object.assign({Cross:0,Circle:1,Square:2,Triangle:3,L1:4,R1:5,L2:6,R2:7,L3:10,R3:11,Start:9,Select:8},EMU_DIRP),
+  pad:Object.assign({Cross:EMU_S.bottom,Circle:EMU_S.right,Square:EMU_S.left,Triangle:EMU_S.top,L1:EMU_S.l1,R1:EMU_S.r1,L2:EMU_S.l2,R2:EMU_S.r2,L3:EMU_S.l3,R3:EMU_S.r3,Start:EMU_S.start,Select:EMU_S.select},EMU_DIRP),
   bit:Object.assign({Cross:0,Circle:8,Square:1,Triangle:9,L1:10,R1:11,L2:12,R2:13,L3:14,R3:15,Start:3,Select:2},EMU_DIRB),
   /* the left stick from the keyboard (full tilt), for games that need it */
   stick:{SUp:'KeyI',SDown:'KeyK',SLeft:'KeyJ',SRight:'KeyL'},sticks:true},
  /* 1.6.4: the NES's pad: X and Z are A and B (as the SNES's), the gamepad's right and bottom buttons (Nintendo positions) */
  nes:{btn:['Up','Down','Left','Right','A','B','Start','Select'],
   keys:Object.assign({A:'KeyX',B:'KeyZ',Start:'Enter',Select:'ShiftRight'},EMU_DIR),
-  pad:Object.assign({A:1,B:0,Start:9,Select:8},EMU_DIRP),
+  pad:Object.assign({A:EMU_S.right,B:EMU_S.bottom,Start:EMU_S.start,Select:EMU_S.select},EMU_DIRP),
   bit:Object.assign({A:8,B:0,Start:3,Select:2},EMU_DIRB)}};
 const emuLay=s=>EMU_LAY[s]||{btn:EMU_BTN,keys:EMU_KEYS,pad:EMU_PAD};
 const EMU_BNAME={Cross:'✕ Cross',Circle:'○ Circle',Square:'□ Square',Triangle:'△ Triangle',SUp:'Left stick up',SDown:'Left stick down',SLeft:'Left stick left',SRight:'Left stick right'};
 const emuCtlK=s=>'bd95emuctl:'+s;
-function emuCtl(s){const c=ld(emuCtlK(s),null)||{},L=emuLay(s);return {btn:L.btn,keys:Object.assign({},L.keys,L.stick||{},c.keys||{}),pad:Object.assign({},L.pad,c.pad||{})}}
+/* 1.6.4 (Part 28 item 4b): a game's own controls ("Use these controls for this game only" in the Controls window opened from the
+   game): kept with the account's other settings, by console and the game's file name (so the same game in another folder, or
+   copied, keeps them), as the changes from the console's defaults, as the console's own are. A game without them uses the
+   console's. gk: emuGameK(g), or none (the console's) */
+const emuGameK=g=>g&&g.sys&&g.name?'bd95emuctl:'+g.sys+':'+String(g.name).split('/').pop().slice(0,200):'';
+const emuGameHas=gk=>!!gk&&!!ld(gk,null);
+function emuCtl(s,gk){const c=(emuGameHas(gk)&&ld(gk,null))||ld(emuCtlK(s),null)||{},L=emuLay(s);return {btn:L.btn,keys:Object.assign({},L.keys,L.stick||{},c.keys||{}),pad:Object.assign({},L.pad,c.pad||{}),game:emuGameHas(gk)}}
 /* ---------- WASI: the few system calls the cores make ---------- */
 function emuWasi(getMem,vfs){let out='';const u8=()=>new Uint8Array(getMem().buffer),dv=()=>new DataView(getMem().buffer);
  const W={fd_write(fd,iov,n,nw){let t=0;const d=dv();for(let i=0;i<n;i++){const p=d.getUint32(iov+8*i,true),l=d.getUint32(iov+8*i+4,true);out+=new TextDecoder().decode(u8().subarray(p,p+l));t+=l}d.setUint32(nw,t,true);let k;while((k=out.indexOf('\n'))>=0){if(window.__emuLog)console.log('[emu]',out.slice(0,k));out=out.slice(k+1)}return 0},
@@ -173,7 +180,8 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
   <button class='ectl' title='Controls'>🎮 Controls</button><button class='ebl' title='Borderless (Alt+Enter)'>⛶</button><button class='emt' title='Mute'>🔊</button><span class='emsg'></span></div>
   <div class='emust'><canvas class='emucv' tabindex='0'></canvas><div class='emupad' hidden></div><div class='emumenu' hidden></div><div class='emucorner' title='Menu'></div></div>`;
  const q=s=>W.body.querySelector(s),cv=q('.emucv'),ctx=cv.getContext('2d'),stage=q('.emust'),msg=t=>{q('.emsg').textContent=t};
- let ctl=emuCtl(g.sys),held=new Set(),touch=null,paused=false,muted=false,ff=false,alive=true,acc=0,last=0,raf=0,frames=0;
+ const gk=emuGameK(g),ctlOpen=()=>emuControls(g.sys,()=>{ctl=emuCtl(g.sys,gk);plCfg=emuPlCfg()},{key:gk,title});
+ let ctl=emuCtl(g.sys,gk),held=new Set(),touch=null,paused=false,muted=false,ff=false,alive=true,acc=0,last=0,raf=0,frames=0;
  let layout=g.sys=='ds'?(ld('bd95emulayout','stack')):'', swap=false;
  /* load the game (and its battery save) */
  const rom=disc?null:g.bytes instanceof Uint8Array?g.bytes:new Uint8Array(g.bytes);
@@ -223,12 +231,16 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  const NP=Math.min(emuPl(g.sys),lr?4:g.sys=='snes'?2:1);let pls=Array.from({length:NP},()=>({pads:new Set(),axes:[0,0,0,0]})),plCfg=emuPlCfg(),plMem={},lastPorts=[],padFf=false;
  const kbI=()=>Math.min(plCfg.kb,NP)-1,down=(i,b)=>(i==kbI()&&held.has(b))||pls[i].pads.has(b);
  /* 1.6.1: a console with sticks (the PlayStation's DualShock) gets them as they are; for the others the left stick is the d-pad.
-    Button 10 (the left stick's click) fast-forwards when the console does not use it, while it is held (any player's) */
- const LAY=emuLay(g.sys),dz=v=>Math.abs(v)<.15?0:Math.max(-32767,Math.min(32767,Math.round(v*32767)));
+    1.6.4 (Part 28 item 4c): every libretro core is given both sticks (RETRO_DEVICE_ANALOG, lr_api.c answers it on every port), so
+    a core that reads them gets them and one that does not is unchanged; through the account's round dead zone (pad164.js padDz,
+    padStick) rather than 15 % on each axis alone, so a stick at rest is still and the rest of its travel reaches the game in full.
+    The left stick stays the d-pad where the console has no sticks (its raw half-way, as before). Button 10 (the left stick's click) fast-forwards when the console does not use it, while it is held (any player's) */
+ const LAY=emuLay(g.sys),toAx=v=>Math.max(-32767,Math.min(32767,Math.round(v*32767)));
  const pollPads=()=>{pls.forEach(P=>{P.pads=new Set();P.axes=[0,0,0,0]});const used=new Set(ctl.btn.map(b=>ctl.pad[b])),list=padList(),as=emuAssign(list,plCfg,NP,plMem);let home=false,l3=false,any=false;
   for(const e of list){const s=padRead(e),i=as.indexOf(e);   /* (1.6.4, Part 28 item 1c: every pad in the standard layout, mapped or not) */
    if(i>=0){const P=pls[i],ax=s.ax;ctl.btn.forEach(b=>{if(s.b[ctl.pad[b]])P.pads.add(b)});
-    if(LAY.sticks){for(let k=0;k<4;k++)if(dz(ax[k]||0))P.axes[k]=dz(ax[k])}else{if(ax[0]<-.5)P.pads.add('Left');if(ax[0]>.5)P.pads.add('Right');if(ax[1]<-.5)P.pads.add('Up');if(ax[1]>.5)P.pads.add('Down')}
+    if(lr){const D=padDz(),l=padStick(ax[0],ax[1],D),r=padStick(ax[2],ax[3],D);P.axes=[l[0],l[1],r[0],r[1]].map(toAx)}
+    if(!LAY.sticks){if(ax[0]<-.5)P.pads.add('Left');if(ax[0]>.5)P.pads.add('Right');if(ax[1]<-.5)P.pads.add('Up');if(ax[1]>.5)P.pads.add('Down')}
     if(P.pads.size)any=true}
    if(!used.has(10)&&s.b[10])l3=true;if(s.b[16])home=true}
   if(l3){ff=true;padFf=true}else if(padFf){ff=false;padFf=false}
@@ -266,7 +278,7 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  const menu=()=>{const m=q('.emumenu');if(!m.hidden){m.hidden=true;paused=false;return}paused=true;
   m.innerHTML=ttUi`<div class='emumbox'><b></b><button data-a='res'>▶ Resume</button><button data-a='ss'>💾 Save state ${slot()}</button><button data-a='ls'>📂 Load state ${slot()}</button><button data-a='bl'>${W.bl?'⬜ Leave borderless':'⛶ Borderless'}</button><button data-a='ctl'>🎮 Controls</button><button data-a='quit'>✕ Close the game</button></div>`;
   m.querySelector('b').textContent=title;m.hidden=false;
-  m.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;m.hidden=true;paused=false;if(a=='ss')saveState();if(a=='ls')loadState();if(a=='bl')setBl(!W.bl);if(a=='ctl')emuControls(g.sys,()=>{ctl=emuCtl(g.sys);plCfg=emuPlCfg()});if(a=='quit')W.close()}};
+  m.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;m.hidden=true;paused=false;if(a=='ss')saveState();if(a=='ls')loadState();if(a=='bl')setBl(!W.bl);if(a=='ctl')ctlOpen();if(a=='quit')W.close()}};
  q('.emucorner').onclick=menu;
  /* on-screen buttons for the touchscreen */
  const padEl=q('.emupad');padEl.innerHTML=ttUi`${emuPadHtml(g.sys)}`;
@@ -296,13 +308,13 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  q('.epp').onclick=()=>{paused=!paused;q('.epp').textContent=paused?'▶':'⏸';cv.focus()};
  q('.ers').onclick=()=>{lr?x.lr_reset():g.sys=='snes'?x.ls_reset(0):x.ds_reset();cv.focus()};
  q('.ess').onclick=()=>{saveState();cv.focus()};q('.els').onclick=()=>{loadState();cv.focus()};
- q('.ectl').onclick=()=>emuControls(g.sys,()=>{ctl=emuCtl(g.sys);plCfg=emuPlCfg()});
+ q('.ectl').onclick=ctlOpen;
  q('.ebl').onclick=()=>setBl(true);
  q('.emt').onclick=()=>{muted=!muted;q('.emt').textContent=muted?'🔇':'🔊';if(gain)gain.gain.value=muted?0:1};
  if(g.sys=='ds'){const sl=q('.elay');sl.value=layout;sl.onchange=()=>{layout=sl.value;svj('bd95emulayout',layout);img=null;size();draw();cv.focus()};q('.eswap').onclick=()=>{swap=!swap;if(layout!='large'){layout='large';sl.value='large';svj('bd95emulayout',layout)}size();draw();cv.focus()}}
  const ro=new ResizeObserver(()=>size());ro.observe(stage);
  W.onclose=()=>{alive=false;cancelAnimationFrame(raf);clearInterval(savIv);saveBattery();ro.disconnect();if(W.bl)setBl(false);if(ac)ac.close().catch(()=>{});EMU.players.delete(W)};
- W.emuApi={x,disc,axes:()=>(pls[0].sent||pls[0].axes),bits:()=>lastBits,ports:()=>lastPorts.slice(),players:()=>emuAssign(padList(),plCfg,NP,plMem).map(e=>e&&e.id),step,draw,setBl,menu,saveState,loadState,slot:v=>{q('.eslot').value=v},touch:v=>{touch=v},hold:(b,v)=>{v?held.add(b):held.delete(b)},layout:v=>{q('.elay').value=v;q('.elay').onchange()},paused:()=>paused,frames:()=>frames,store:st,lowerRect,canvas:cv};
+ W.emuApi={x,disc,axes:()=>(pls[0].sent||pls[0].axes),bits:()=>lastBits,ports:()=>lastPorts.slice(),sticks:()=>pls.map(P=>(P.sent||P.axes).slice()),ctl:()=>ctl,controls:ctlOpen,players:()=>emuAssign(padList(),plCfg,NP,plMem).map(e=>e&&e.id),step,draw,setBl,menu,saveState,loadState,slot:v=>{q('.eslot').value=v},touch:v=>{touch=v},hold:(b,v)=>{v?held.add(b):held.delete(b)},layout:v=>{q('.elay').value=v;q('.elay').onchange()},paused:()=>paused,frames:()=>frames,store:st,lowerRect,canvas:cv};
  if(ld('bd95emubl',false))setBl(true);
  size();draw();cv.focus();raf=requestAnimationFrame(loop);
  if('ontouchstart' in window&&!padList().length)showPad();
@@ -526,8 +538,13 @@ async function emuNatWatch(g,sy,title){const me=++EMU_NATW,t0=Date.now();let ran
   else if(Date.now()-t0>12000)return;   /* (a while in: closed by the player) */
   notify('Emu',emuNatSay(g.sys,why,title),{kind:why?'error':'info'});return}}
 /* ---------- controls ---------- */
-function emuControls(sys,changed){const W=win('Emu controls — '+EMU_SYS[sys].name,'🎮',520,560);W.body.classList.add('emuctlw');
- let c=emuCtl(sys),wait=null,pc=emuPlCfg();const L=emuLay(sys),PL=emuPl(sys),KD=Object.assign({},L.keys,L.stick||{}),all=c.btn.concat(Object.keys(L.stick||{}));
+/* 1.6.4 (Part 28 items 4b-4c): game: {key: emuGameK(g), title} when opened from a game: "Use these controls for this game only" (on:
+   the console's controls copied to the game's own, which every change then goes to; off: the game's own forgotten, the console's
+   used again). Each gamepad button is named by its place on the controller (pad164.js padBName), as kinds put different letters on
+   them. Consoles played by libretro cores: the sticks' dead zone (every controller's, the account's: pad164.js padDz) */
+function emuControls(sys,changed,game){const W=win('Emu controls — '+EMU_SYS[sys].name,'🎮',520,600);W.body.classList.add('emuctlw');
+ const gk=game&&game.key||'',ck=()=>c.game?gk:emuCtlK(sys);
+ let c=emuCtl(sys,gk),wait=null,pc=emuPlCfg();const L=emuLay(sys),PL=emuPl(sys),KD=Object.assign({},L.keys,L.stick||{}),all=c.btn.concat(Object.keys(L.stick||{}));
  const kn=k=>({ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',ShiftRight:'Right Shift',ShiftLeft:'Left Shift',Enter:'Enter',Space:'Space'})[k]||k.replace(/^Key|^Digit/,'');
  /* 1.6.4 (Part 28 item 4a): which controller is which player, and which player the keyboard is (every console's) */
  const plHtml=()=>{if(PL<2)return'';const list=padList(),now=emuAssign(list,pc,PL),nm=e=>e.name+' · '+e.label;
@@ -542,8 +559,11 @@ function emuControls(sys,changed){const W=win('Emu controls — '+EMU_SYS[sys].n
  if(PL>1){addEventListener('gamepadconnected',plAgain);addEventListener('gamepaddisconnected',plAgain);addEventListener('rudolf-pad',plAgain)}
  const draw=()=>{W.body.innerHTML=ttUi`<p class='msg'>Click a key or pad button, then press the one you want. Gamepads use the standard layout${sys=='snes'||sys=='ds'||sys=='nes'?' (Nintendo positions)':''}${L.sticks?'':'; the left stick also moves'}. Tab fast-forwards, Alt+Enter switches borderless mode, Esc opens the menu in borderless mode.</p>
   ${L.sticks?ttUi`<p class='msg'>The gamepad’s sticks are the DualShock’s sticks (games that use them switch it to analog by themselves).</p>`:''}
-  <table class='tmt ectab'><thead><tr><th>Button</th><th>Keyboard</th><th>Gamepad</th></tr></thead><tbody>${c.btn.map(b=>ttUi`<tr><td>${EMU_BNAME[b]||b}</td><td><button data-k='${b}'>${kn(c.keys[b])}</button></td><td><button data-p='${b}'>Button ${c.pad[b]}</button></td></tr>`)}
+  <table class='tmt ectab'><thead><tr><th>Button</th><th>Keyboard</th><th>Gamepad</th></tr></thead><tbody>${c.btn.map(b=>ttUi`<tr><td>${EMU_BNAME[b]||b}</td><td><button data-k='${b}'>${kn(c.keys[b])}</button></td><td><button data-p='${b}' title='Button ${c.pad[b]}'>${padBName(c.pad[b])}</button></td></tr>`)}
   ${Object.keys(L.stick||{}).map(b=>ttUi`<tr><td>${EMU_BNAME[b]}</td><td><button data-k='${b}'>${kn(c.keys[b])}</button></td><td class='msg'>the left stick</td></tr>`)}</tbody></table>
+  ${gk?ttUi`<label class='chk'><input type='checkbox' class='ecgame'${c.game?' checked':''}> Use these controls for this game only (${game.title||''})</label>`:''}
+  ${EMU_SYS[sys].lr?ttUi`<div class='r2'><label>Stick dead zone</label><input type='range' class='ecdz' min='0' max='40' step='1' value='${Math.round(padDz()*100)}'><span class='ecdzv'>${Math.round(padDz()*100)} %</span></div>
+  <p class='msg'>${L.sticks?'':'Games that read an analog stick get the controller’s sticks too. '}The dead zone is how far a stick moves before a game sees it (every controller’s).</p>`:''}
   ${plHtml()}
   <label class='chk'><input type='checkbox' class='ecpad'${ld('bd95emupad',true)?' checked':''}> Show on-screen buttons when the touchscreen is used</label>
   ${sys=='ds'?ttUi`<label class='chk'><input type='checkbox' class='ecint'${ld('bd95emuint',false)?' checked':''}> Whole-pixel scaling (sharper, with black edges)</label>`:sys!='snes'?'':ttUi`<div class='r2'><label>Picture shape</label><select class='ecar'><option value='4:3'>4:3 (as on a TV)</option><option value='8:7'>8:7 (square pixels)</option></select></div>`}
@@ -552,8 +572,10 @@ function emuControls(sys,changed){const W=win('Emu controls — '+EMU_SYS[sys].n
   W.body.querySelectorAll('[data-k],[data-p]').forEach(b=>b.onclick=()=>{wait={k:b.dataset.k,p:b.dataset.p,el:b};b.textContent='Press…';W.body.querySelector('.ecmsg').textContent='Waiting for '+(b.dataset.k?'a key':'a gamepad button')+'… (Esc cancels)';if(b.dataset.p)padWait()});
   plWire();W.body.querySelector('.ecpad').onchange=e=>svj('bd95emupad',e.target.checked);W.body.querySelector('.ecbl').onchange=e=>svj('bd95emubl',e.target.checked);
   if(sys=='ds')W.body.querySelector('.ecint').onchange=e=>svj('bd95emuint',e.target.checked);else if(sys=='snes'){const a=W.body.querySelector('.ecar');a.value=ld('bd95emusnesar','4:3');a.onchange=()=>svj('bd95emusnesar',a.value)}
-  W.body.querySelector('.ecdef').onclick=()=>{svj(emuCtlK(sys),{});c=emuCtl(sys);draw();changed&&changed()}};
- const store=()=>{const d={keys:{},pad:{}};all.forEach(b=>{if(c.keys[b]!=KD[b])d.keys[b]=c.keys[b];if(b in L.pad&&c.pad[b]!=L.pad[b])d.pad[b]=c.pad[b]});svj(emuCtlK(sys),d);changed&&changed()};
+  W.body.querySelector('.ecdef').onclick=()=>{svj(ck(),{});c=emuCtl(sys,gk);draw();changed&&changed()};
+  const eg=W.body.querySelector('.ecgame');if(eg)eg.onchange=()=>{if(eg.checked){c.game=true;store()}else{try{localStorage.removeItem(gk)}catch(e){}c=emuCtl(sys,gk);changed&&changed()}draw()};
+  const dz=W.body.querySelector('.ecdz');if(dz)dz.oninput=()=>{svj('bd95paddz',+dz.value);W.body.querySelector('.ecdzv').textContent=dz.value+' %'}};
+ const store=()=>{const d={keys:{},pad:{}};all.forEach(b=>{if(c.keys[b]!=KD[b])d.keys[b]=c.keys[b];if(b in L.pad&&c.pad[b]!=L.pad[b])d.pad[b]=c.pad[b]});svj(ck(),d);changed&&changed()};
  const padWait=()=>{const t0=Date.now();const iv=setInterval(()=>{if(!wait||!wait.p||!W.el.isConnected||Date.now()-t0>10000){clearInterval(iv);if(wait&&wait.p){wait=null;draw()}return}
   for(const e of padList()){const i=padRead(e).b.findIndex(Boolean);if(i>=0){c.pad[wait.p]=i;wait=null;clearInterval(iv);store();draw();return}}},50)};
  W.body.addEventListener('keydown',e=>{e.stopPropagation();if(!wait||!wait.k)return;e.preventDefault();if(e.code!='Escape'){all.forEach(b=>{if(c.keys[b]==e.code)c.keys[b]=c.keys[wait.k]});c.keys[wait.k]=e.code;store()}wait=null;draw()});

@@ -111,7 +111,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     window.__pad = {buttons: Array.from({length: 17}, (_, i) => ({pressed: i == 10})), axes: [0.5, -1, -0.1, 0.6]}; await new Promise(r => setTimeout(r, 120));
     const ax = A.axes().slice(), b10 = A.bits(); window.__pad = null; await new Promise(r => setTimeout(r, 120)); return {out, kst, ax, b10} });
   ok('15. ...its keys are the RetroPad bits (✕ B, ○ A, □ Y, △ X, L1 L, R1 R, L2, R2, L3, R3)', pb.out.join(' ') == [1, 256, 2, 512, 1024, 2048, 4096, 8192, 16384, 32768].join(' '), pb.out);
-  ok('16. ...the gamepad\'s sticks are the DualShock\'s (a small tilt is nothing), not the d-pad', pb.ax.join(' ') == '16384 -32767 0 19660' && !(pb.b10 & 0xF0), pb);
+  // (1.6.4, Part 28 item 4c: a round dead zone, 15 % by default (pad164.js padStick): past it the stick's travel is stretched back to the
+  // full range, so (0.5, -1) gives x 0.509 and (-0.1, 0.6) keeps its small x; a stick at rest, or a small tilt alone, is still nothing: emumap164_t.js)
+  ok('16. ...the gamepad\'s sticks are the DualShock\'s (through the round dead zone), not the d-pad', pb.ax.join(' ') == '16689 -32767 -2904 17426' && !(pb.b10 & 0xF0), pb);
   ok('17. ...its left-stick click is L3 (not fast-forward), and J I K L tilt the left stick from the keyboard', (pb.b10 & 16384) && pb.kst[0] == -32767, pb);
   const st2 = await p.evaluate(async () => { const A = wins.find(w => w.emuApi).emuApi; await A.saveState(); await A.loadState(); return wins.find(w => w.emuApi).body.querySelector('.emsg').textContent });
   ok('18. ...a save state goes to PS1/States (not inside the disc\'s folder) and loads again', WRITES.some(w => w.path == G + '/PS1/States/red.st1' && w.size > 4000000) && /State 1 loaded/.test(st2), {WRITES, st2});

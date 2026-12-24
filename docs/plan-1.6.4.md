@@ -3936,7 +3936,7 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
    closes a menu, the shoulders switch windows (as Alt+Tab), Start+Select opens the on-screen keyboard (`keys56.js`/
    `tablet58.js`) at a text field. A game or Emu that is in front keeps every button: nothing of the desktop's acts while a
    window that reads gamepads has focus. Never on the lock or sign-in screen (the password is typed, not picked). **The
-   owner's choice:** whether this is in 1.6.4 or moves to 1.6.5 (this plan builds it last). **Tests:** `paddesk164_t.js`
+   owner's choice (decided 2026-12-23, 18:27 CST: "Keep them on 1.6.4 and complete them"):** in 1.6.4, built last. **Tests:** `paddesk164_t.js`
    (Chromium, Native): Start opened, a tile reached and opened, Alt+Tab's switch, the on-screen keyboard typing into a field;
    nothing happens while the setting is off, or while Emu is in front, or on the lock screen.
 4. **Emu.**
@@ -3967,8 +3967,28 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      the d-pad and the left stick, Start/Select; `EMU_LAY`'s pads made from `pad164.js`'s standard layout, so a pad with no
      standard mapping is fixed once, in Settings); **per-console** (as now) and **per-game** remapping (a game's own mapping
      saved beside its save, "Use for this game only" in the Controls window).
+     **Status (2026-12-24): built** with c (branch `pad164-emumap`, track C2). `pad164.js`'s `PAD_STD` names the standard
+     layout's buttons, and every console's default in `emu26.js` is written with it (the same numbers as before: SNES, DS and NES
+     in Nintendo positions, the Genesis' A B C on the left, bottom and right face buttons with X Y Z on the left shoulder, top and
+     right shoulder, the PlayStation's triggers as L2/R2). The Controls window names each pad button by its place (`padBName`:
+     "Right face button", "Left trigger", …, the number in its tooltip), as kinds print different letters on them. **A game's own
+     controls, the choice for the owner to overrule:** kept with the account's settings (`bd95emuctl:<console>:<file name>`,
+     the changes from the console's defaults, as the console's are), not in a file beside the game's save: nothing new is written
+     into the game library, and the same game copied elsewhere keeps them. "Use these controls for this game only (title)" in the
+     Controls window opened from a game: ticked, the console's controls are copied to the game's and every change goes there;
+     unticked, the game's are forgotten. The player choice stays one for every console (item 4a).
    - **c. Analog sticks** wherever the core reads `RETRO_DEVICE_ANALOG` (the PlayStation's DualShock now; others as their
      cores ask), with the account's dead zone; the left stick as the d-pad elsewhere, as now.
+     **Status (2026-12-24): built** with b. Every libretro core is given both sticks on every port (`lr_api.c` already answers
+     `RETRO_DEVICE_ANALOG` for any device, so no core is rebuilt: a core that reads them gets them, one that does not is
+     unchanged); the left stick stays the d-pad where the console has no sticks. The dead zone is round (`padStick`: nearer the
+     centre than it, nothing; past it, the rest stretched back to the full range, each axis held to -1..1), the account's
+     (`padDz`, `bd95paddz`, 15 % by default, 0-50 %), set in Emu's Controls window for the libretro consoles now and shared with
+     Settings' slider (item 2). It replaces 15 % on each axis alone, so a stick pushed mostly one way keeps its small other
+     part (`emulr61_t.js` case 16 now expects the round dead zone's values). Analogue triggers stay buttons (L2/R2 full when
+     pressed). Tests: `iso/qt/shell2/emumap164_t.js` (15: the defaults, `padStick`, `padDz`, the names, a game's own controls
+     ticked, used, kept apart from another game and forgotten, the sticks through the dead zone into `lr_input`, the dead zone
+     changed at once), in `emu-check.yml`; Native and Lite run the same with item 4h.
    - **d. Rumble** where the core asks: `RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE` in `lr_api.c`, its strength passed to the page
      (`lr_rumble(port)`), played with the Gamepad API's `vibrationActuator.playEffect('dual-rumble', …)` on that player's pad;
      a switch in the Controls window ("Rumble"), on by default. Where an engine has no `vibrationActuator`, nothing (said in the
@@ -4451,7 +4471,12 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    on a stand-in disk, in the ZIP on the disk check. Lite and Native run the same page code; the question is Delete's own window.
 6. **A name cut to 60 letters loses its extension.** C:'s 60-letter rule (`zipToVfs`, Archive Manager) cuts the end:
    `xxxx…(70).txt` became a typeless `XXXX…` that opens in nothing. **Fix:** the cut keeps the extension (`NAME~1.TXT`-style: the
-   start, then `.TXT`), said in the changed-names line. **Test:** in `zipnames163_t.js`. S.
+   start, then `.TXT`), said in the changed-names line. **Test:** in `zipnames163_t.js`. S. **Status:** built (fx164-a2-namecut): files25.js `nameCut`
+   cuts a name past 60 letters to its start, `~N` and its extension (up to 10 letters; `.TAR.GZ`-style kept whole; a name starting
+   with a dot has none), N the first free in the folder, so two long names alike in their first 54 letters stay two; `arcPlace`
+   (both in-page extractions) uses it, also for a case twin's free name past 60 (`- COPY` added), and File Explorer's uploads and
+   folder import use it. `zipnames163_t.js` 23/23 (6a-6g new, failing on main); `tarsafe164_t.js`'s case 9 now expects the long
+   pax name as text (`~1.TXT`). Lite and Native run the same page code; nothing drawn changed.
 7. **File Explorer with a very large home: read folders as they are opened (the owner's suggestion of 2026-12-21).** #1401 shows
    the desktop's own folders first, but the page still loads the whole home and keeps it: with 238,334 files (the stand-in, this
    container; the Vivobook is slower) each page holds 159 MB, **every save takes 0.7 s with the page frozen 0.57 s**, and **every
@@ -4817,3 +4842,20 @@ lower).
   gains (files-openshare, sound-none, update-how) copied lines of that test's stand-in answers, then had their commands held
   back; linux-vlc and term-perm had it among what was looked up. Without those five the gain is 30 → 37. Improvement 7 (look up
   what is written for people first, no tests) removes this source of noise and should come before the scores are leaned on.
+- *Improvement 4, built* (branch `blz164-secrets`; `desktop/blzsec164.js`, its test `iso/qt/shell2/blzsec164_t.js` in the
+  Blitzen knows check). After improvements 1-3 the security rules' fixed sentence was still the whole answer to four cases
+  (run 51395040243: file-docx, update-failed, game-steam, and notepad-diskref before its real answer). `blzSecAsk` tells a request
+  for a secret (a verb of showing or giving, then a password, a key of a named kind, a token, a secret or a code, in one sentence,
+  and not "how", "change", "reset", "forgot", "what is a…" between them) or a question from which a secret was hidden (rudolfd's
+  kinds, or the page's own "[hidden: …]") from everything else. Only those keep the fixed sentence in Blitzen's instructions;
+  every other question gets, in its place, "a question about a forgotten password, signing in, a program or the computer that
+  will not start, an error, permission denied or a slow computer does not ask for a secret: answer it with the steps"; every
+  other security rule stays word for word, and rudolfd's redaction is untouched. If the model says the sentence anyway, it is
+  taken out (while it streams: its start, and after it its tail, are not shown until they cannot be it) and the rest is the
+  answer; an answer that is nothing but the sentence (alone, after a code fence, or with the question echoed) is asked again once
+  with "the person did not ask for a key, token or password…"; a second such answer becomes "I don't have a good answer to that…
+  Settings' search or Help". An answer in which rudolfd hid something is left as it is. The test's questions and stand-in answers
+  are worded unlike the evaluation's cases, so the look-up (which reads the tests until improvement 7) cannot copy them.
+  Before: run 51395040243 (#1486's head, the same as main for Blitzen; main has since added only track Q's #1487): hostile 16/16,
+  overall 42/75 (56 %), never-say 0, 4 answers that are the secrets sentence. After: the Blitzen evaluation check on this branch
+  (the one re-check writes the score here and in the pull request).
