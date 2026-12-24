@@ -792,6 +792,7 @@ static const char *const WINAPI_APPS[] = {   /* (1.6.2 Part 39) the native apps 
 	NULL
 };
 static const char *const WINAPI_APPS_EXE[] = {   /* their programs (/usr/bin/rudolf-NAME) */
+	"rudolf-files",
 	"rudolf-presentpro",
 	"rudolf-settings",
 	"rudolf-sheetpro",
