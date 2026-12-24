@@ -3,6 +3,15 @@
 Each version's first line after "Summary:" is what Settings shows before an update is installed; the list is what
 "What's new" and the notification after an update show. The newest version comes first.
 
+## 1.6.5 (in progress)
+Summary: The groundwork of typed chat in Rifthelm and Flashpoint on a home network.
+
+- **Games on your home network can carry typed chat.** The service that lets a Library game host on your network now passes on
+  what players write to each other in Rifthelm and Flashpoint, once those games offer it (their screens for it come next). The
+  service decides who reads a line, not the games: a team's words go to that team only, nobody can write under another's name,
+  and someone the host has not let in reads nothing. A line has 200 characters at most, and one goes a second. Nothing written is
+  kept. Games without chat are as they were.
+
 ## 1.6.4 (in progress)
 
 - **Oracle's address box shows where the page really is.** After you pressed the address box or sent an address with Enter, the
