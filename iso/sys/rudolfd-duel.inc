@@ -5,7 +5,7 @@
  * (desktop/duel62.js), so only the desktop reaches these (rudolfd's token and the peer check, as every request):
  *   POST duel/host?ver=VERSION&game=GAME   the relay started for that game (its game kit id: "ember-reach") and version
  *                                          (one running is stopped first): {ok, url ("ws://192.168.1.20:47731/"), code,
- *                                          name, port}
+ *                                          name, port, seats (1.6.4: the most players a room can have)}
  *   POST duel/stop                         stopped
  *   GET  duel/find?game=GAME               that game's duels hosted on the network: {ok, games: [{name, url, code, ver}]}
  *   GET  duel/status                       {ok, running, port, code}
@@ -27,6 +27,7 @@
 #ifndef DUEL_PORT
 #define DUEL_PORT 47731
 #endif
+#define DUEL_SEATS 16   /* the most players rudolf-duel takes in one room (its protocol 3): a game asks before it offers more than four */
 #define DUELD RUN "/duel"
 static int duel_word(const char *s, size_t max, const char *more)
 {
@@ -169,6 +170,6 @@ static void api_duel(struct req *r, const char *what, int post)
 		if (!up) usleep(50000);
 	}
 	if (!up || !duel_pid()) { duel_stop(); reply_err(r->fd, 500, "Rudolf OS couldn't start the LAN game relay."); return; }
-	str s = {0}; sadd(&s, "{\"ok\":true,\"url\":\"ws://%s:%d/\",\"port\":%d,\"code\":\"%s\",\"name\":", addr, DUEL_PORT, DUEL_PORT, code); sjson(&s, name); sadd(&s, "}");
+	str s = {0}; sadd(&s, "{\"ok\":true,\"url\":\"ws://%s:%d/\",\"port\":%d,\"seats\":%d,\"code\":\"%s\",\"name\":", addr, DUEL_PORT, DUEL_PORT, DUEL_SEATS, code); sjson(&s, name); sadd(&s, "}");
 	reply_json(r->fd, &s);
 }

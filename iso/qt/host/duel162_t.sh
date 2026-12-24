@@ -76,7 +76,7 @@ o2=$(run x2 POST "/api/duel/host?ver=0.5.2&game=ember-reach" no)
 ok "4. duel/host refused without the token (the desktop's own process), and to another program even with it" "$([ "$(code "$o")" = 403 ] && [ "$(code "$o2")" = 403 ] && [ ! -e /run/rudolf/duel/pid ] && ! nft list chain inet rudolf duel | grep -q accept && echo 1)" "$o / $o2"
 o=$(run d1 POST "/api/duel/host?ver=0.5.2&game=ember-reach" desk)
 J=$(echo "$o" | cut -d' ' -f2-); CODE=$(echo "$J" | sed -n 's/.*"code":"\([A-Z0-9]*\)".*/\1/p')
-ok "5. the desktop asks: the relay started for that game and version; its address on the home network (not the cellular one), a room code, the computer's name" "$([ "$(code "$o")" = 200 ] && echo "$J" | grep -q '"url":"ws://192.168.77.1:8850/"' && [ ${#CODE} = 6 ] && echo "$J" | grep -q '"name":"' && echo 1)" "$o $(tail -3 $T/rd.log)"
+ok "5. the desktop asks: the relay started for that game and version; its address on the home network (not the cellular one), a room code, the computer's name" "$([ "$(code "$o")" = 200 ] && echo "$J" | grep -q '"url":"ws://192.168.77.1:8850/"' && [ ${#CODE} = 6 ] && echo "$J" | grep -q '"name":"' && echo "$J" | grep -q '"seats":16,' && echo 1)" "$o $(tail -3 $T/rd.log)"
 RP=$(cat /run/rudolf/duel/pid 2>/dev/null); ST=$(cat /proc/$RP/status 2>/dev/null)
 U=$(echo "$ST" | awk '/^Uid:/{print $2" "$3" "$4" "$5}'); NNP=$(echo "$ST" | awk '/^NoNewPrivs:/{print $2}'); G=$(echo "$ST" | awk '/^Groups:/{print $2}')
 ok "6. ...running as the account's own user (here the desktop's, nobody signed in: uid 1000), never root, no new privileges, no extra groups" "$([ -n "$RP" ] && [ "$(cat /proc/$RP/comm)" = rudolf-duel ] && [ "$U" = "1000 1000 1000 1000" ] && [ "$NNP" = 1 ] && [ -z "$G" ] && echo 1)" "pid=$RP uid=$U nnp=$NNP groups=$G"
@@ -136,6 +136,13 @@ ok "15b2. a guest cannot speak as another seat of the wing, nor say that another
 touch $T/w1.stop; w8 "grep -q '^{\"t\":\"left\",\"id\":1' $T/wh 2>/dev/null"
 touch $T/wh.stop; w8 "grep -q '\"t\":\"left\"}' $T/w2 2>/dev/null"
 ok "15c. ...a guest leaving: the host told which (1), the wing goes on; the host leaving: the others told, and the relay's work done" "$(grep -q '^{"t":"left","id":1' $T/wh && grep -q '"t":"left"}' $T/w2 && echo 1)" "$(tail -3 $T/wh) / $(tail -3 $T/w2)"
+# (1.6.4) a room of sixteen (protocol 3, Flashpoint's): fixtures/wsroom.py, each player from a loopback address of its own;
+# the relay built with ASan and UBSan as well
+gcc -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -o $T/rudolf-duel-san $SYS/rudolf-duel.c 2>$T/scc || cp $T/rudolf-duel $T/rudolf-duel-san
+for b in rudolf-duel rudolf-duel-san; do
+	o=$(python3 $HERE/fixtures/wsroom.py $T/$b 8854 2>&1)
+	ok "15d. a room of sixteen through it ($b): $(echo "$o" | grep -c '^ok') checks of seats, who hears whom, a player removed, quick match, the host leaving" "$(echo "$o" | grep -qx done && ! echo "$o" | grep -q '^no' && [ "$(echo "$o" | grep -c '^ok')" = 11 ] && echo 1)" "$(echo "$o" | grep -v '^ok')"
+done
 o=$(run d7 POST "/api/duel/host?ver=%3Cb%3E&game=ember-reach" desk); o2=$(run d8 POST "/api/duel/host?ver=0.5.2" desk); o3=$(run d9 GET "/api/duel/host?ver=0.5.2&game=x" desk); o4=$(run d10 GET "/api/duel/find?game=..%2Fx" desk)
 ok "16. a version or package that is not one, a missing package, a GET to host: refused" "$([ "$(code "$o")" = 400 ] && [ "$(code "$o2")" = 400 ] && [ "$(code "$o3")" = 405 ] && [ "$(code "$o4")" = 400 ] && echo 1)" "$o / $o2 / $o3 / $o4"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

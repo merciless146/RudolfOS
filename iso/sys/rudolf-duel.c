@@ -11,6 +11,9 @@
  *   the lowest free seat) and the host {t:"joined",id}. The host's {"t":"g" messages go to every guest, or to one when
  *   they begin {"t":"g","to":N,; a guest's go to the host only, as {"t":"g","f":N, and the rest. A guest leaving: the
  *   host gets {t:"left",id} and the room stays open; the host leaving ends it for all. No quick match.
+ *   Protocol 3 (1.6.4; Flashpoint's rooms, the Library's docs/plan-flashpoint-stage-d.md Part D5): as protocol 2, with a
+ *   size of 2-16 (ids 1-15) and a kind of battle (mode). The host says {t:"open",on} (open to quick match or not) and
+ *   {t:"kick",id} (a player removed, whose address cannot join this room again; kept in memory while the room lasts).
  *
  *   rudolf-duel serve --port P --code CODE --v VERSION --game GAME --name NAME --addr A.B.C.D [--wait S]
  *       the relay for one game (its game kit id, "ember-reach") and version, with its room code (rudolfd chooses it):
@@ -24,7 +27,7 @@
  * with no new privileges. It takes connections only from loopback and private addresses (the local network); the
  * firewall's duel chain lets in its port from private addresses only, never on a cellular interface, while it runs.
  * Limits (protocol.mjs's): 8 KB a message, 90 a second (180 at once), 10 s to say hello, 60 s silent once paired;
- * 4 connections here. Text that is not UTF-8 is refused (a browser would drop the other's connection over it).
+ * 20 connections here (a full room, and some to turn away). Text that is not UTF-8 is refused (a browser would drop the other's connection over it).
  * Addresses are never passed on.
  * mDNS: port 5353 shared (SO_REUSEADDR: Find printers may ask at the same time), joined on each interface that is up
  * (not loopback, point-to-point or cellular: /run/rudolf/firewall-cellular, RD_CELLULAR for tests); questions answered
@@ -55,10 +58,12 @@
 #include <unistd.h>
 
 /* the Library relay's limits (tools/duel-relay/protocol.mjs): 8 KB a message, 90 a second with a burst of 180, 10 s to
-   say hello, 10 minutes waiting for the second player, 60 s of silence once paired; at most 6 connections here (a
-   wing of four, and room to turn away a fifth and a sixth cleanly) */
+   say hello, 10 minutes waiting for the second player, 60 s of silence once paired; at most 20 connections here (a
+   room of sixteen, and room to turn away the next cleanly) */
 #define MAXMSG 8192
-#define MAXC 6
+#define MAXC 20
+#define NG 15   /* guests in a room, at most (protocol 3; 1 has one, 2 up to three) */
+#define ALONE 7200.0   /* (protocol 3) a host may play on with no guest, beside bots */
 #define RATE 90.0
 #define BURST 180.0
 #define HELLO 10.0
@@ -129,7 +134,7 @@ static int jget(const char *s, size_t n, const char *key, char *out, size_t on)
 				size_t j = i + 1; while (j < n && isspace((unsigned char)s[j])) j++;
 				if (j < n && s[j] == ':') { expect_key = 0; if (!strcmp(tmp, key)) { want = 1; i = j; while (i + 1 < n && isspace((unsigned char)s[i + 1])) i++;
 					if (i + 1 < n && s[i + 1] != '"') { size_t a = i + 1, b = a; while (b < n && (isdigit((unsigned char)s[b]) || strchr("+-.eE", s[b]))) b++;
-						if (b == a) return 0;
+						if (b == a) { size_t l = n - a >= 4 && !memcmp(s + a, "true", 4) ? 4 : n - a >= 5 && !memcmp(s + a, "false", 5) ? 5 : 0; if (!l) return 0; snprintf(out, on, "%.*s", (int)l, s + a); return 'b'; }
 						snprintf(out, on, "%.*s", (int)(b - a), s + a); return 'n'; } } }
 			}
 			continue;
@@ -361,17 +366,17 @@ static int cmd_find(const char *game, int ms)
 
 /* ---------------------------------------------------------------- the relay (protocol.mjs's Lobby, one room) */
 typedef struct cl {
-	int fd, ws, gone, said, id; double tokens, filled, at, heard;
+	int fd, ws, gone, said, id; uint32_t ip; double tokens, filled, at, heard;
 	unsigned char in[MAXMSG + 4096 + 16]; size_t inl;
 	unsigned char *frag; size_t fragl;
 	unsigned char *out; size_t outl;
 } cl;
 static cl *C[MAXC];
-/* the one room: its host, its guests (protocol 1: one, g[0]; 2: up to three, by seat), whether it is a quick-match
+/* the one room: its host, its guests (protocol 1: one, g[0]; 2: up to three, 3: up to fifteen, by seat), whether it is a quick-match
    room, its protocol and size, its version, when it was made and when it was last left empty */
-static struct { int on, quick, proto, size; cl *host, *g[3]; char ver[24]; double made, emptied; } ROOM;
-static int guests(void) { int n = 0; for (int i = 0; i < 3; i++) if (ROOM.g[i]) n++; return n; }
-static int is_guest(cl *c) { for (int i = 0; i < 3; i++) if (c && ROOM.g[i] == c) return 1; return 0; }
+static struct { int on, quick, proto, size, open, nbar; cl *host, *g[NG]; char ver[24], mode[16]; double made, emptied; uint32_t bar[64]; } ROOM;
+static int guests(void) { int n = 0; for (int i = 0; i < NG; i++) if (ROOM.g[i]) n++; return n; }
+static int is_guest(cl *c) { for (int i = 0; i < NG; i++) if (c && ROOM.g[i] == c) return 1; return 0; }
 static volatile sig_atomic_t STOP;
 static void on_term(int s) { (void)s; STOP = 1; }
 static void cl_write(cl *c, const void *v, size_t n)
@@ -390,24 +395,24 @@ static void ws_frame(cl *c, int op, const void *d, size_t n)
 static void ws_text(cl *c, const char *t) { ws_frame(c, 1, t, strlen(t)); }
 static void ws_close(cl *c, int code) { unsigned char b[2] = {code >> 8, code & 255}; if (c->ws) ws_frame(c, 8, b, 2); c->gone = 1; }
 /* a player gone: the room goes with it, and the others are told and let go (the relay's work is then done); in a wing
-   (protocol 2), a guest gone frees their seat, the host told which, and the room stays open */
+   (protocols 2 and 3), a guest gone frees their seat, the host told which, and the room stays open */
 static void leave(cl *c)
 {
 	if (!ROOM.on || (c != ROOM.host && !is_guest(c))) return;
-	if (ROOM.proto == 2 && c != ROOM.host) {
+	if (ROOM.proto >= 2 && c != ROOM.host) {
 		ROOM.g[c->id - 1] = NULL; if (!guests()) ROOM.emptied = now();
 		if (ROOM.host && !ROOM.host->gone) { char m[40]; snprintf(m, sizeof m, "{\"t\":\"left\",\"id\":%d}", c->id); ws_text(ROOM.host, m); }
 		return;
 	}
-	cl *os[4] = {0}; int k = 0;
-	if (c == ROOM.host) for (int i = 0; i < 3; i++) os[k++] = ROOM.g[i]; else os[k++] = ROOM.host;
-	ROOM.on = 0; ROOM.host = NULL; for (int i = 0; i < 3; i++) ROOM.g[i] = NULL;
+	cl *os[NG + 1] = {0}; int k = 0;
+	if (c == ROOM.host) for (int i = 0; i < NG; i++) os[k++] = ROOM.g[i]; else os[k++] = ROOM.host;
+	ROOM.on = 0; ROOM.host = NULL; for (int i = 0; i < NG; i++) ROOM.g[i] = NULL;
 	for (int i = 0; i < k; i++) if (os[i] && !os[i]->gone) { ws_text(os[i], "{\"t\":\"left\"}"); ws_close(os[i], 1000); }
 	STOP = 2;
 }
 static const struct { const char *why, *text; } TEXT[] = {
 	{"bad", "That is not a duel the relay knows."}, {"version", "The other player runs another version of the game."}, {"room", "There is no duel with that code."},
-	{"full", "That game is full."}, {"busy", "The relay is busy."}, {"limit", "Too much, too fast."}, {"time", "Nothing heard in time."}};
+	{"full", "That game is full."}, {"busy", "The relay is busy."}, {"limit", "Too much, too fast."}, {"time", "Nothing heard in time."}, {"removed", "The host removed you from this room."}};
 static void drop(cl *c, const char *why, const char *ver)
 {
 	if (c->gone) return;
@@ -417,19 +422,23 @@ static void drop(cl *c, const char *why, const char *ver)
 	ws_close(c, !strcmp(why, "limit") ? 1008 : 1000);
 	leave(c);
 }
-static void host_room(cl *c, const char *ver, int quick, int proto, int size)
+static void host_room(cl *c, const char *ver, int quick, int proto, int size, const char *mode)
 {
 	if (ROOM.on) { drop(c, "busy", NULL); return; }
-	ROOM.on = 1; ROOM.quick = quick; ROOM.proto = proto; ROOM.size = size; ROOM.host = c; for (int i = 0; i < 3; i++) ROOM.g[i] = NULL; ROOM.made = now(); ROOM.emptied = 0; snprintf(ROOM.ver, sizeof ROOM.ver, "%s", ver);
-	if (quick) ws_text(c, "{\"t\":\"wait\"}");
+	ROOM.on = 1; ROOM.quick = quick; ROOM.proto = proto; ROOM.size = size; ROOM.open = quick; ROOM.nbar = 0; snprintf(ROOM.mode, sizeof ROOM.mode, "%s", mode); ROOM.host = c; for (int i = 0; i < NG; i++) ROOM.g[i] = NULL; ROOM.made = now(); ROOM.emptied = 0; snprintf(ROOM.ver, sizeof ROOM.ver, "%s", ver);
+	if (proto == 3) { char m[96]; snprintf(m, sizeof m, "{\"t\":\"room\",\"code\":\"%s\",\"open\":%s,\"size\":%d}", ME.code, quick ? "true" : "false", size); ws_text(c, m); }
+	else if (quick) ws_text(c, "{\"t\":\"wait\"}");
 	else { char m[64]; snprintf(m, sizeof m, "{\"t\":\"room\",\"code\":\"%s\"}", ME.code); ws_text(c, m); }
 }
 static void pair(cl *c)
 {
 	if (ROOM.proto == 1) { ROOM.g[0] = c; c->id = 1; ws_text(ROOM.host, "{\"t\":\"paired\",\"role\":\"host\"}"); ws_text(c, "{\"t\":\"paired\",\"role\":\"guest\"}"); return; }
-	int id = 1; while (id <= 3 && ROOM.g[id - 1]) id++;   /* (the lowest free seat) */
+	int id = 1; while (id <= NG && ROOM.g[id - 1]) id++;   /* (the lowest free seat) */
+	if (id > NG || id >= ROOM.size) { drop(c, "full", NULL); return; }
 	ROOM.g[id - 1] = c; c->id = id;
-	char m[80]; snprintf(m, sizeof m, "{\"t\":\"paired\",\"role\":\"guest\",\"id\":%d,\"size\":%d}", id, ROOM.size); ws_text(c, m);
+	char m[140]; if (ROOM.proto == 3) snprintf(m, sizeof m, "{\"t\":\"paired\",\"role\":\"guest\",\"id\":%d,\"size\":%d,\"code\":\"%s\",\"mode\":\"%s\"}", id, ROOM.size, ME.code, ROOM.mode);
+	else snprintf(m, sizeof m, "{\"t\":\"paired\",\"role\":\"guest\",\"id\":%d,\"size\":%d}", id, ROOM.size);
+	ws_text(c, m);
 	snprintf(m, sizeof m, "{\"t\":\"joined\",\"id\":%d}", id); ws_text(ROOM.host, m);
 }
 /* a game's message once paired: protocol 1, to the other as it is; 2, the host's to every guest (or the one its
@@ -449,8 +458,24 @@ static void route(cl *c, const char *t, size_t n)
 		h += snprintf(b + h, sizeof b - (size_t)h, ",\"t\":\"g\",\"f\":%d}", c->id);
 		ws_frame(ROOM.host, 1, b, (size_t)h); return;
 	}
-	int to = 0; if (n > 16 && !memcmp(t, "{\"t\":\"g\",\"to\":", 14) && t[14] >= '1' && t[14] <= '3' && t[15] == ',') to = t[14] - '0';   /* ({"t":"g","to": is 14 bytes: the seat, then a comma) */
-	for (int i = 0; i < 3; i++) if (ROOM.g[i] && !ROOM.g[i]->gone && (!to || to == i + 1)) ws_frame(ROOM.g[i], 1, t, n);
+	int to = 0; if (n > 17 && !memcmp(t, "{\"t\":\"g\",\"to\":", 14) && t[14] >= '1' && t[14] <= (ROOM.proto == 3 ? '9' : '3')) {
+		if (t[15] == ',') to = t[14] - '0'; else if (ROOM.proto == 3 && t[14] == '1' && t[15] >= '0' && t[15] <= '5' && t[16] == ',') to = 10 + t[15] - '0'; }   /* ({"t":"g","to": is 14 bytes: the seat, then a comma) */
+	for (int i = 0; i < NG; i++) if (ROOM.g[i] && !ROOM.g[i]->gone && (!to || to == i + 1)) ws_frame(ROOM.g[i], 1, t, n);
+}
+static int barred(cl *c) { for (int i = 0; i < ROOM.nbar; i++) if (ROOM.bar[i] == c->ip) return 1; return 0; }
+/* (protocol 3) a whole number from lo to hi, written plainly, or -1 */
+static int whole(const char *s, int lo, int hi) { size_t l = strlen(s); if (!l || l > 2 || s[0] == '0' || strspn(s, "0123456789") != l) return -1; int v = atoi(s); return v >= lo && v <= hi ? v : -1; }
+static int mode_ok(const char *s) { size_t l = strlen(s); return l >= 2 && l <= 12 && strspn(s, "abcdefghijklmnopqrstuvwxyz") == l; }
+/* (protocol 3) the host's word to the relay: open or closed to quick match; a player removed, and their address kept out
+   while this room lasts (the 64 last: a local network has no more to give) */
+static void rule(const char *ty, const char *t, size_t n)
+{
+	char v[16];
+	if (!strcmp(ty, "open")) { ROOM.open = jget(t, n, "on", v, sizeof v) == 'b' && !strcmp(v, "true"); return; }
+	int id = jget(t, n, "id", v, sizeof v) == 'n' ? whole(v, 1, NG) : -1; cl *g = id > 0 ? ROOM.g[id - 1] : NULL;
+	if (!g || g->gone) return;
+	if (!barred(g)) { if (ROOM.nbar == 64) memmove(ROOM.bar, ROOM.bar + 1, 63 * sizeof ROOM.bar[0]), ROOM.nbar--; ROOM.bar[ROOM.nbar++] = g->ip; }
+	drop(g, "removed", NULL);
 }
 static void relay_msg(cl *c, const char *t, size_t n)
 {
@@ -460,28 +485,36 @@ static void relay_msg(cl *c, const char *t, size_t n)
 	c->heard = tn;
 	/* after pairing: the game's messages pass on (route) */
 	if (ROOM.on && guests() && (c == ROOM.host || is_guest(c)) && n >= 8 && !memcmp(t, "{\"t\":\"g\"", 8)) { route(c, t, n); return; }
-	char ty[24], ver[40], code[24], proto[16], game[48], want[16], size[8];
+	char ty[24], ver[40], code[24], proto[16], game[48], want[16], size[8], mode[24] = "";
 	if (jget(t, n, "t", ty, sizeof ty) != 's') { drop(c, "bad", NULL); return; }
 	if (!strcmp(ty, "g")) return;   /* (not paired yet: nobody to pass it to) */
+	if (ROOM.on && ROOM.proto == 3 && c == ROOM.host && (!strcmp(ty, "open") || !strcmp(ty, "kick"))) { rule(ty, t, n); return; }
 	if (strcmp(ty, "hello") || c->said) { drop(c, "bad", NULL); return; }
 	c->said = 1;
-	if (jget(t, n, "proto", proto, sizeof proto) != 'n' || (strcmp(proto, "1") && strcmp(proto, "2")) || jget(t, n, "game", game, sizeof game) != 's' || strcmp(game, ME.game)
+	if (jget(t, n, "proto", proto, sizeof proto) != 'n' || (strcmp(proto, "1") && strcmp(proto, "2") && strcmp(proto, "3")) || jget(t, n, "game", game, sizeof game) != 's' || strcmp(game, ME.game)
 		|| jget(t, n, "ver", ver, sizeof ver) != 's' || !word_ok(ver, 20, ".+-") || jget(t, n, "want", want, sizeof want) != 's') { drop(c, "bad", NULL); return; }
 	int pr = proto[0] - '0', sz = 2;
 	if (pr == 2 && !strcmp(want, "quick")) { drop(c, "bad", NULL); return; }   /* (quick match is for duels) */
 	if (pr == 2 && !strcmp(want, "host")) { if (jget(t, n, "size", size, sizeof size) != 'n' || strlen(size) != 1 || size[0] < '2' || size[0] > '4') { drop(c, "bad", NULL); return; } sz = size[0] - '0'; }
+	if (pr == 3 && strcmp(want, "join") && (jget(t, n, "size", size, sizeof size) != 'n' || (sz = whole(size, 2, NG + 1)) < 0 || jget(t, n, "mode", mode, sizeof mode) != 's' || !mode_ok(mode))) { drop(c, "bad", NULL); return; }
 	if (!strcmp(want, "host")) {
 		/* (this computer's service was started for one version: the room is that version's) */
 		if (strcmp(ver, ME.v)) { drop(c, "version", ME.v); return; }
-		host_room(c, ver, 0, pr, sz);
+		host_room(c, ver, 0, pr, sz, mode);
 	} else if (!strcmp(want, "join")) {
-		if (jget(t, n, "code", code, sizeof code) != 's' || !code_ok(code) || strcmp(code, ME.code) || !ROOM.on || ROOM.quick || !ROOM.host || ROOM.host->gone || ROOM.proto != pr) { drop(c, "room", NULL); return; }
+		if (jget(t, n, "code", code, sizeof code) != 's' || !code_ok(code) || strcmp(code, ME.code) || !ROOM.on || (ROOM.quick && ROOM.proto != 3) || !ROOM.host || ROOM.host->gone || ROOM.proto != pr) { drop(c, "room", NULL); return; }
+		if (barred(c)) { drop(c, "removed", NULL); return; }
 		if (guests() >= ROOM.size - 1) { drop(c, "full", NULL); return; }
 		if (strcmp(ROOM.ver, ver)) { char rv[24]; snprintf(rv, sizeof rv, "%s", ROOM.ver); drop(c, "version", rv); return; }
 		pair(c);
+	} else if (pr == 3 && !strcmp(want, "quick")) {
+		/* (one room here: joined when it is open, of this kind and version, with a place; else the first to ask makes it) */
+		if (strcmp(ver, ME.v)) { drop(c, "version", ME.v); return; }
+		if (ROOM.on && ROOM.proto == 3 && ROOM.open && ROOM.host && !ROOM.host->gone && !strcmp(ROOM.mode, mode) && guests() < ROOM.size - 1 && !barred(c)) pair(c);
+		else host_room(c, ver, 1, 3, sz, mode);
 	} else if (!strcmp(want, "quick")) {
-		if (ROOM.on && ROOM.quick && !guests() && ROOM.host && !ROOM.host->gone && !strcmp(ROOM.ver, ver)) pair(c);
-		else host_room(c, ver, 1, 1, 2);
+		if (ROOM.on && ROOM.proto == 1 && ROOM.quick && !guests() && ROOM.host && !ROOM.host->gone && !strcmp(ROOM.ver, ver)) pair(c);
+		else host_room(c, ver, 1, 1, 2, "");
 	} else drop(c, "bad", NULL);
 }
 /* the WebSocket handshake: GET / or /duel, Upgrade: websocket, version 13, a key */
@@ -546,7 +579,7 @@ static int cmd_serve(int port, int wait)
 	int ls = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0), one = 1; if (ls < 0) return 1;
 	setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
 	struct sockaddr_in a = {0}; a.sin_family = AF_INET; a.sin_port = htons(port); a.sin_addr.s_addr = htonl(INADDR_ANY);
-	if (bind(ls, (struct sockaddr *)&a, sizeof a) || listen(ls, 8)) { fprintf(stderr, "rudolf-duel: port %d: %s\n", port, strerror(errno)); return 1; }
+	if (bind(ls, (struct sockaddr *)&a, sizeof a) || listen(ls, MAXC)) { fprintf(stderr, "rudolf-duel: port %d: %s\n", port, strerror(errno)); return 1; }
 	int md = mdns_socket();
 	if (md < 0) fprintf(stderr, "rudolf-duel: multicast DNS not available: the game can still be joined by its address\n");
 	else mdns_send_all(md, 120);
@@ -567,7 +600,7 @@ static int cmd_serve(int port, int wait)
 					/* the local network only: loopback and private addresses (the firewall's rule says the same) */
 					if (slot < 0 || !private4(ntohl(from.sin_addr.s_addr))) { close(fd); continue; }
 					setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
-					cl *c = calloc(1, sizeof *c); if (!c) { close(fd); continue; } c->fd = fd; c->tokens = BURST; c->at = c->heard = c->filled = now(); C[slot] = c; ever = 1;
+					cl *c = calloc(1, sizeof *c); if (!c) { close(fd); continue; } c->fd = fd; c->ip = from.sin_addr.s_addr; c->tokens = BURST; c->at = c->heard = c->filled = now(); C[slot] = c; ever = 1;
 				}
 			} else if (ix[j] == -2) mdns_reply(md);
 			else {
@@ -585,8 +618,8 @@ static int cmd_serve(int port, int wait)
 		for (int i = 0; i < MAXC; i++) if (C[i] && !C[i]->gone) {
 			cl *c = C[i];
 			if (!c->said && t - c->at > HELLO) drop(c, "time", NULL);
-			else if (ROOM.on && c == ROOM.host && !guests() && t - (ROOM.emptied > 0 ? ROOM.emptied : ROOM.made) > WAITING) drop(c, "time", NULL);
-			else if (ROOM.on && guests() && (c == ROOM.host || is_guest(c)) && t - c->heard > QUIET) drop(c, "time", NULL);
+			else if (ROOM.on && c == ROOM.host && !guests() && t - (ROOM.emptied > 0 ? ROOM.emptied : ROOM.made) > (ROOM.proto == 3 ? ALONE : WAITING)) drop(c, "time", NULL);
+			else if (ROOM.on && (guests() || ROOM.proto == 3) && (c == ROOM.host || is_guest(c)) && t - c->heard > QUIET) drop(c, "time", NULL);
 		}
 		for (int i = 0; i < MAXC; i++) if (C[i] && C[i]->gone) cl_drop(i);
 		if (md >= 0 && anns < 3 && t >= ann) { mdns_send_all(md, 120); anns++; ann = t + 2; }
