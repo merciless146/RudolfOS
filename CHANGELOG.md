@@ -21,7 +21,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   Pictures, Videos, Games, Drive C) came whole at sign-in: a project folder of 238,334 files made every page (on the native
   desktop, every File Explorer window) hold 159 MB, and every save compared all of it. Now such a folder is listed at sign-in and
   read, one level, when File Explorer, the chooser, the address bar or Recent opens it ("Reading this folder…"); Copy, Compress,
-  Download and search read a folder whole first. A save never takes a folder not read yet for empty: renamed or moved, it is moved
+  Download, search, a copy or move to a drive, and the Terminal's cp read a folder whole first. A save never takes a folder not read yet for empty: renamed or moved, it is moved
   on the disk whole; deleted, it goes to the home's .Trash whole and the Trash's Restore brings it back. In the stand-in test a
   save with 238,334 files on the disk takes 6 ms (0.7 s before) and a folder past the first 200,000 entries is shown
   (`desktop/home56.js` hdOpen, hdAll, hdSyncFor; `iso/qt/shell2/homelazy164_t.js`). The 15 s re-read still reads the whole tree

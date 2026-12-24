@@ -23,6 +23,8 @@
 //   12. search in the home: finds a file in a folder not read yet
 //   13. Recent: a file opened before in a folder not read yet is listed (that folder read)
 //   14. the chooser (Open… of an app): a folder not read yet opened in it shows its files
+//   16 to 19. a folder not read yet copied and moved to a USB drive, copied by the desktop's own paste, and by the Terminal's cp: every file
+//   20, 21. one the page lost track of is never deleted outright; another account's folder read leaves the signed-in one's known
 //   15. no page errors
 //   node homelazy164_t.js [CHROME]   (build iso/www first)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
@@ -31,7 +33,7 @@ const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // the disk: acct → Map(rel → {d} | {b, v}); the calls made
-const DISK = new Map(), KEYS = new Map(), OPEN = new Set(), CALLS = []; let VN = 1;
+const USB = new Map(), DISK = new Map(), KEYS = new Map(), OPEN = new Set(), CALLS = []; let VN = 1;
 const ver = () => 'v' + (VN++);
 const FIRST = ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Games', 'Drive C'], LIM = 200000;
 const mk = a => { if (!DISK.has(a)) { const m = new Map(); ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', '.Trash', '.rudolf'].forEach(x => m.set(x, {d: 1})); DISK.set(a, m) } return DISK.get(a) };
@@ -50,6 +52,12 @@ function api(method, a, q, body) { const p = new URLSearchParams(q || ''); CALLS
   if (a == 'home/lock') { if (!post()) return [400, {ok: false, error: 'use POST'}]; OPEN.delete(acct); return [200, {ok: true}] }
   if (a == 'dl/incoming' || a == 'dl/quarantine' || a == 'dl/home') return [200, {ok: true, items: []}];
   if (a == 'events/wait') return [200, {ok: true, events: ''}];
+  /* a USB drive (fs/*: rudolfd's own requests for a drive's files), for 16 to 18 */
+  if (a.startsWith('fs/')) { const f = p.get('path'); if (a == 'fs/list') return [200, {ok: true, items: [...USB.keys()].filter(k => k.slice(0, k.lastIndexOf('/')) == f).map(k => ({name: k.split('/').pop(), dir: USB.get(k) === 1, size: USB.get(k) === 1 ? 0 : USB.get(k).length}))}];
+    if (a == 'fs/mkdir') { USB.set(f, 1); return [200, {ok: true}] }
+    if (a == 'fs/write') { const at = +(p.get('off') || p.get('at') || 0), was = USB.get(f); USB.set(f, at && Buffer.isBuffer(was) ? Buffer.concat([was.slice(0, at), body]) : Buffer.from(body)); return [200, {ok: true, size: USB.get(f).length, mtime: 0}] }
+    if (a == 'fs/hash') { const b = USB.get(f); return Buffer.isBuffer(b) ? [200, {ok: true, sha256: require('crypto').createHash('sha256').update(b).digest('hex')}] : [404, {ok: false, error: 'not found'}] }
+    return [200, {ok: true, items: []}] }
   if (!a.startsWith('home/')) return [200, {ok: true}];
   if (!OPEN.has(acct)) return [423, {ok: false, error: 'the account\'s folder is locked'}];
   const rel = p.get('path') || '', nd = p.get('nodot') == '1';
@@ -132,6 +140,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   m.set('Keep', {d: 1}); m.set('Keep/k.txt', {b: Buffer.from('k'), v: 'vk'}); m.set('Keep/sub', {d: 1}); m.set('Keep/sub/s.txt', {b: Buffer.from('s'), v: 'vs'});
   m.set('Copyme', {d: 1}); m.set('Copyme/c1.txt', {b: Buffer.from('c1'), v: 'vc1'}); m.set('Copyme/in', {d: 1}); m.set('Copyme/in/c2.txt', {b: Buffer.from('c2'), v: 'vc2'});
   m.set('Zipme', {d: 1}); m.set('Zipme/z1.txt', {b: Buffer.from('zip one'), v: 'vz1'}); m.set('Zipme/in', {d: 1}); m.set('Zipme/in/z2.txt', {b: Buffer.from('zip two'), v: 'vz2'});
+  for (const n of ['Usbcopy', 'Usbmove', 'Deskcopy', 'Doscopy', 'Unknown']) { m.set(n, {d: 1}); m.set(n + '/one.txt', {b: Buffer.from('one ' + n), v: 'v1' + n}); m.set(n + '/in', {d: 1}); m.set(n + '/in/two.txt', {b: Buffer.from('two ' + n), v: 'v2' + n}) }
   m.set('Trashme', {d: 1}); m.set('Trashme/t1.txt', {b: Buffer.from('t1'), v: 'vtt1'}); m.set('Trashme/in', {d: 1}); m.set('Trashme/in/t2.txt', {b: Buffer.from('t2'), v: 'vtt2'});
   m.set('Searchme', {d: 1}); m.set('Searchme/deep', {d: 1}); m.set('Searchme/deep/needle-zq.txt', {b: Buffer.from('n'), v: 'vn'});
   m.set('Recent', {d: 1}); m.set('Recent/sub', {d: 1}); m.set('Recent/sub/opened.txt', {b: Buffer.from('opened before'), v: 'vo'});
@@ -212,6 +221,23 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     const v=HOME['Zipme.zip']||HOME['ZIPME.ZIP'];if(!v)return {said:uuXS()};const z=await JSZip.loadAsync(dataToBlob(v));const o={};for(const n of Object.keys(z.files))if(!z.files[n].dir)o[n]=await z.files[n].async('string');return {said:uuXS(),o}})()`);
   ok('11. Compress of a folder not read yet: the ZIP holds every file', r.o && r.o['Zipme/z1.txt'] == 'zip one' && r.o['Zipme/in/z2.txt'] == 'zip two', r);
 
+  // 16 to 19: every other way a folder is copied (found in the review of 2026-12-24: each took a folder not read yet for an empty one)
+  const cx = '{say:()=>{},label:"USB"}';
+  r = await q(`(async()=>{const un=hdUnread(HOME.Usbcopy);const r=await xfRun([{s:'C',p:homePath('Usbcopy'),dir:true}],{s:'R',path:'/usb'},'copy',${cx});await SETTLE();return {un,done:r&&r.done}})()`);
+  ok('16. a folder not read yet copied to a USB drive: every file arrives; the original stays', r.un && ['one', 'two'].every((x, i) => String(USB.get('/usb/usbcopy/' + ['one.txt', 'in/two.txt'][i])) == x + ' Usbcopy') && m.has('Usbcopy/in/two.txt'), {r, usb: [...USB.keys()]});
+  r = await q(`(async()=>{const un=hdUnread(HOME.Usbmove);const r=await xfRun([{s:'C',p:homePath('Usbmove'),dir:true}],{s:'R',path:'/usb'},'cut',${cx});await SETTLE();return {un,done:r&&r.done,left:!!HOME.Usbmove}})()`);
+  ok('17. ...moved to a USB drive: every file is there before the original goes', r.un && !r.left && String(USB.get('/usb/usbmove/one.txt')) == 'one Usbmove' && String(USB.get('/usb/usbmove/in/two.txt')) == 'two Usbmove', {r, usb: [...USB.keys()]});
+  r = await q(`(async()=>{const un=hdUnread(HOME.Deskcopy);await dkXferC([homePath('Deskcopy')],homePath('DOCUMENTS'),'copy',null);await SETTLE();return {un}})()`);
+  ok('18. ...copied with the desktop\'s own paste or drop: the copy on the disk has every file', r.un && m.get('Documents/Deskcopy/in/two.txt') && m.get('Documents/Deskcopy/in/two.txt').b.toString() == 'two Deskcopy', {r, k: [...m.keys()].filter(k => /Deskcopy/.test(k))});
+  r = await q(`(async()=>{const un=hdUnread(HOME.Doscopy);const o=[];try{await sh('cp '+homePath('Doscopy').join('\\\\')+' '+homePath('DOCUMENTS').join('\\\\'),{print:x=>o.push(x),cwd:['C:']})}catch(e){o.push(e.message)}await SETTLE();return {un,o,left:Object.keys(HOME.DOCUMENTS.Doscopy||{})}})()`);
+  ok('19. ...copied in the Terminal (cp): the copy has every file', r.un && m.get('Documents/Doscopy/in/two.txt') && m.get('Documents/Doscopy/in/two.txt').b.toString() == 'two Doscopy', {r, k: [...m.keys()].filter(k => /Doscopy/.test(k))});
+  // 20. a folder not read yet whose object is not known any more is never deleted outright; another account's folder opened leaves the signed-in one's as they are
+  n0 = CALLS.length; r = await q(`(async()=>{const un=hdUnread(HOME.Unknown);HD.lzo.delete('Unknown');delete HOME.Unknown;fsSave();await SETTLE();return {un}})()`);
+  ok('20. a folder not read yet that the page lost track of: moved to the .Trash, never home/delete', r.un && !CALLS.slice(n0).some(c => /home\/delete/.test(c)) && [...m.keys()].some(k => /^\.Trash\/.*Unknown\/in\/two\.txt$/.test(k)), CALLS.slice(n0).filter(c => /^POST/.test(c)));
+  mk('u-bob').set('Bobs', {d: 1}); m.has('x'); DISK.get('u-bob').set('Bobs/b.txt', {b: Buffer.from('b'), v: 'vb'}); OPEN.add('u-bob');
+  r = await q(`(async()=>{const n=HD.lzo.size,a=[...HD.lzo.keys()].join();const t=await hdLoadTree('u-bob');return {n,same:a===[...HD.lzo.keys()].join(),bob:Object.keys(t.obj.Bobs||{})}})()`);
+  ok('21. another account\'s folder read (an administrator): whole, and the signed-in account\'s folders not read yet stay known', r.n > 0 && r.same && JSON.stringify(r.bob) == '["b.txt"]', r);
+
   // 12. search
   r = await q(`(async()=>{await uuOPEN(homePath());const W=uuX();const sr=W.body.querySelector('.sr'),dp=W.body.querySelector('.deep');dp.checked=true;dp.dispatchEvent(new Event('change',{bubbles:true}));
     sr.value='needle-zq';sr.dispatchEvent(new Event('input',{bubbles:true}));await uuuntil(()=>uuXROWS().includes('needle-zq.txt'),90000);return {rows:uuXROWS(),st:(W.body.querySelector('.xsrch')||{}).textContent}})()`);
@@ -229,7 +255,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   ok('14. the chooser: a folder not read yet opened in it shows its files', r.rows && r.rows.includes('l.txt'), r);
 
   // 15
-  const lost = [...disk0].filter(k => !m.has(k) && !/^(Keep|Projects|Trashme)(\/|$)/.test(k));
+  const lost = [...disk0].filter(k => !m.has(k) && !/^(Keep|Projects|Trashme|Usbmove|Unknown)(\/|$)/.test(k));
   ok('15. nothing on the disk lost by any of it (besides what was moved), and no page errors', !lost.length && !errs.length, {lost: lost.slice(0, 5), errs});
   await b.close(); srv.close(); const k = R.filter(Boolean).length; console.log(`${k}/${R.length} passed`); process.exit(k == R.length ? 0 : 1);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1) });

@@ -65,7 +65,7 @@ function hdTooBig(acct){if(HD.bigSaid===acct)return;HD.bigSaid=acct;
    folders and the files at the top first (part=first), the page shows; every other folder after (since track A2 item 7(a): each
    listed at the top and read when a window opens it, below). An administrator's one-time answer (adm) is good for one request: that
    tree comes whole, as before. */
-async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acct='+encodeURIComponent(acct)+'&nodot=1'+(adm?'&t='+encodeURIComponent(adm):''),split=!adm;
+async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acct='+encodeURIComponent(acct)+'&nodot=1'+(adm?'&t='+encodeURIComponent(adm):''),split=!adm&&acct===HD.acct;   /* (another account's always whole: "not read yet" is kept for the signed-in one alone) */
  const t=await rd(base+(split?'&part=first':''));const obj={},snap=new Map();if(t.more)hdTooBig(acct);
  const items=(t.items||[]).filter(i=>!i.p.split('/').some(hdHid));
  items.sort((a,b)=>a.p.length-b.p.length);
@@ -218,8 +218,8 @@ function hdSyncFor(acct,home,old){const now=hdWalk(home,[],new Map());
     still give it back; the rest is deleted (small files are kept in the Trash's own record, as before) */
  gone.forEach(r=>{const refs=[...old].some(([k,x])=>(k===r||k.startsWith(r+'/'))&&!x.d&&hdRefRel(x.v,acct)!=null);
   /* (track A2 item 7(a)) what holds a folder not read yet goes to the .Trash, whatever else it holds, and that folder is read there */
-  const lz=lzTrash.filter(x=>x.r===r||x.r.startsWith(r+'/'));
-  ops.push(refs||lz.length?{t:'trash',r,stamp:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lz:lz.length?lz:null}:{t:'del',r,d:!!old.get(r).d,rec:hdTrashed(r,old.get(r))?'':'the desktop, without going to the Trash'})});
+  const lz=lzTrash.filter(x=>x.r===r||x.r.startsWith(r+'/')),un=[...old].some(([k,x])=>x.u&&(k===r||k.startsWith(r+'/')));   /* (un: one whose object is not known: never deleted outright either) */
+  ops.push(refs||un||lz.length?{t:'trash',r,stamp:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lz:lz.length?lz:null}:{t:'del',r,d:!!old.get(r).d,rec:hdTrashed(r,old.get(r))?'':'the desktop, without going to the Trash'})});
  if(!ops.length)return HD.chain;
  /* the snapshot takes the new state at once, so the next comparison does not repeat these; a failed write is put back */
  for(const op of ops){if(op.t=='mkdir')old.set(op.r,{d:1});

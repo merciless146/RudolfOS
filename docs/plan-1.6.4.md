@@ -4544,8 +4544,13 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    nothing lost on the disk), `hometwo164_t.js` and `hdfill164_t.js` changed to the new order (7/7 each), in the sign-in check.
    **(b)** comes mostly with (a): a save compares what the page holds, which is now what was opened; left for (b): a folder read whole
    (search of the whole home) stays in the page until sign-out. **(c)** next: the 15 s re-read still reads the whole tree (cut at
-   200,000: a new top folder after the cut is not seen until (c)). **Not covered, noted:** BlockDOS's `copy`/`xcopy` of a folder not
-   read yet copies it empty (it clones what C: holds; the original is untouched); Properties of such a folder counts nothing until it
+   200,000: a new top folder after the cut is not seen until (c)). **Reviewed 2026-12-24 (a Claude session, in the
+   combined PR of #1505 to #1507), and mended:** a folder not read yet was taken for an empty one by a copy or a move to a drive
+   (xfer61.js: the move then took the original away, into `.Trash`), the desktop's own paste and drop (deskxfer61.js), "to a folder on
+   this device" (hostExport) and the Terminal's `cp`: each now reads it whole first, or says it could not; another account's folder read
+   without an administrator's one-time answer cleared the signed-in account's list of folders not read yet; and one whose object is
+   not known goes to the `.Trash`, never `home/delete`. `homelazy164_t.js` 23/23 (its cases 16 to 21; 0 of those 6 before).
+   **Not covered, noted:** Properties of such a folder counts nothing until it
    is opened; the details view leaves its "item(s)" empty. **For track NF (rudolf-files does as the page does):** a folder outside the
    desktop's own shows no "N item(s)" until the page has opened it; "Reading this folder…" while it is read.
 8. **A folder of 20,000 items: 4.7 s to show, 1.8 s frozen.** `draw` (files25.js) makes a row for every item (20,002 in the page);
