@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
   push:
     branches: ['home-signin*']
-    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', '.github/workflows/signin163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/homelazy164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', '.github/workflows/signin163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
-    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', '.github/workflows/signin163-check.yml']
+    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/homelazy164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', '.github/workflows/signin163-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   page:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
@@ -35,7 +35,9 @@ jobs:
         run: node iso/qt/shell2/vault164_t.js
       - name: "dlview164_t.js: a download in Downloads at once and after every re-read (1.6.4 Part 21, item 9)"
         run: node iso/qt/shell2/dlview164_t.js
-      - name: "hometwo164_t.js: the desktop's own folders first, every other folder after (1.6.4: the owner's Vivobook, 6 s a window)"
+      - name: "hometwo164_t.js: the desktop's own folders first, every other folder read when opened (1.6.4: the owner's Vivobook, 6 s a window)"
         run: node iso/qt/shell2/hometwo164_t.js
+      - name: "homelazy164_t.js: a home of 238,334 files, its folders read as they are opened (1.6.4, track A2 item 7(a))"
+        run: node iso/qt/shell2/homelazy164_t.js
       - name: "hdfill164_t.js: a small file kept on the disk opened in Notepad shows its text, never its reference (1.6.4: the HP desktop)"
         run: node iso/qt/shell2/hdfill164_t.js
