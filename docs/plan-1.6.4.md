@@ -3362,6 +3362,8 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    - **Found, not the switch's (it fails both ways), not fixed here:** a search typed in Oracle's own address bar shows no results. The
      web search's `netParse` (`base_v24.html`) is replaced by the network shares' function of the same name (`shares62.js`), so the
      results are null. One of the two needs another name, and a test.
+     **Fixed** (branch `ora164-search`): the shares' is `netShareParse`; build19.py stops the build when a module's function takes the
+     name of one in base_v24.html (nine do on purpose and are listed); `netsearch164_t.js`.
    - **Seen on Native, to be looked at:** with the address box still focused, it kept showing the shop's address while the page had
      moved to the provider's (`sync()` leaves a focused address box alone, and pressing in the page does not take its focus away).
 
