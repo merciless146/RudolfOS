@@ -180,6 +180,7 @@ static void theme_apply(void)
 	GError *err = NULL; if (!gtk_css_provider_load_from_data(CSSP, o->str, -1, &err)) { g_printerr("librudolf-ui: the theme: %s\n", err ? err->message : "?"); g_clear_error(&err); }
 	g_string_free(o, TRUE);
 }
+static int CV_ON;   /* (rui_colour_vision was called: this program follows Color vision) */
 static int settings_read(void)
 {
 	JV *v = (JV *)rui_get("/api/desktop/settings"); if (!v) return 0;
@@ -192,10 +193,12 @@ static int settings_read(void)
 	n.fs = (int)jnum(s, "fs", 13); if (n.fs < 6 || n.fs > 72) n.fs = 13;
 	n.scale = (int)jnum(s, "scale", 100); if (n.scale < 75 || n.scale > 250) n.scale = 100; n.z = n.scale / 100.0;
 	jstr(s, "lang", n.lang, sizeof n.lang); if (!n.lang[0]) snprintf(n.lang, sizeof n.lang, "en");
-	jstr(s, "cb", n.cb, sizeof n.cb); n.hc = !strcmp(n.cb, "contrast");
+	jstr(s, "cb", n.cb, sizeof n.cb); n.hc = !strcmp(n.cb, "contrast"); if (!n.cb[0]) snprintf(n.cb, sizeof n.cb, "none");
 	n.wtint = jbool(s, "wtint") && !n.hc;   /* (1.6.3 Part 36: high contrast always wins) */
 	jstr(s, "tx", n.tx, sizeof n.tx); { RGB c; if (!hex2rgb(n.tx, &c)) snprintf(n.tx, sizeof n.tx, "#000000"); }
 	snprintf(n.acfg, sizeof n.acfg, "%s", ink_black(hexc(n.accent, "#2563eb")) ? "#000000" : "#ffffff");   /* (acFg) */
+	/* (a program that does not follow Color vision is not told that it changed: Settings, whose own page sets it, laid that page out again after each change) */
+	if (!CV_ON) memset(n.cb, 0, sizeof n.cb);
 	n.gen = RUI.gen; int changed = memcmp(&n, &RUI, sizeof n) != 0;   /* (what the look depends on: not every change of the page's settings) */
 	n.gen = jnum(v, "gen", 0); jfree(v); RUI = n; return changed ? 1 : 2;
 }
@@ -320,7 +323,7 @@ RuiWin *rui_window(const char *app, const char *title, int w, int h)
 }
 /* ---- Color vision (rui_colour_vision): the page's html filter, on the window as drawn: its colours through a matrix in sRGB, as rudolf-native.c's
    cb_filter has the title bars. The window is drawn aside, then laid down filtered; nothing of it while Color vision is off */
-static int CV_ON, CV_SCREEN;
+static int CV_SCREEN;
 static int cv_matrix(double M[3][3])
 {
 	const char *m = RUI.cb; if (!CV_ON || !*m || !strcmp(m, "none")) return 0;
@@ -351,7 +354,7 @@ static gboolean cv_draw(GtkWidget *w, cairo_t *cr, gpointer d)   /* (before the 
 	cairo_set_source_surface(cr, im, x0, y0); cairo_paint(cr); cairo_surface_destroy(im); return TRUE;
 }
 static void cv_watch(GtkWidget *w) { g_signal_connect(w, "draw", G_CALLBACK(cv_draw), NULL); }
-void rui_colour_vision(RuiWin *w, int screen) { CV_SCREEN = screen; if (!g_object_get_data(G_OBJECT(w->win), "rui-cv")) { CV_ON = 1; g_object_set_data(G_OBJECT(w->win), "rui-cv", w); cv_watch(w->win); } gtk_widget_queue_draw(w->win); }
+void rui_colour_vision(RuiWin *w, int screen) { CV_SCREEN = screen; if (!g_object_get_data(G_OBJECT(w->win), "rui-cv")) { CV_ON = 1; settings_read(); g_object_set_data(G_OBJECT(w->win), "rui-cv", w); cv_watch(w->win); } gtk_widget_queue_draw(w->win); }
 static void cls(GtkWidget *w, const char *c) { gtk_style_context_add_class(gtk_widget_get_style_context(w), c); }
 /* letters placed as Chromium places them: each at its exact advance, not rounded to a whole pixel one by one (Pango's default, which
    makes a line of Liberation Sans at 14 px 3 px longer than the page's) */
