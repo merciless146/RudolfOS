@@ -115,9 +115,8 @@ const [pre, expr, one] = process.argv.slice(1);
   console.log(JSON.stringify(r.length == 1 ? r[0] : r)) })().catch(e => console.log("ERR " + e.message))' "$1" "$2" "$3" 2>&1; }
 # (a WebKit app window's page, through rudolf-native's test hook: wev APP JS)
 wev() { n0=$(grep -c "^$1 " $T/ev.out); printf '%s %s\n' "$1" "$2" > $T/ev; i=0; while [ $i -lt 40 ]; do [ "$(grep -c "^$1 " $T/ev.out)" -gt "$n0" ] && break; timeout 0.25 tail -f /dev/null; i=$((i+1)); done; grep "^$1 " $T/ev.out | tail -1 | cut -d' ' -f2-; }
-# (1.6.4: with a time limit. xclip -o waits without end for the clipboard's owner to answer, and the check stood still for its
-#  whole 60 minutes right here, after test 5, more than once: an owner that never answers, most likely a Chromium on its way out,
-#  is now a failed test that says so, 5 seconds later. Likely the cause, not proven: the check's own run shows it.)
+# (1.6.4: with a time limit. xclip -o waits without end for the clipboard's owner to answer; a Chromium that is closing does not,
+#  which held the check for its whole 60 minutes at 6b, more than once.)
 clip() { timeout 5 xclip -o -selection clipboard 2>/dev/null; [ $? = 124 ] && echo '(the clipboard gave no answer in 5 seconds)'; return 0; }
 targets() { node -e 'fetch("http://127.0.0.1:9335/json/list").then(r=>r.json()).then(l=>console.log(l.map(t=>t.type+" "+t.url).join("\n"))).catch(()=>{})' 2>/dev/null; }
 # (Chromium's browser processes of this profile: not its helpers (--type=), not rudolf-launch)
@@ -380,6 +379,10 @@ ok "6c. a download still arriving when Oracle's last window closed: the window w
 : > $T/site/go59; w8 '[ "$(chromes)" = 0 ]' 120
 ok "...once it has arrived Oracle's page files it into Downloads (as the desktop does on Standard), then Chromium closes" "$([ "$(chromes)" = 0 ] && grep -q 'the downloads have finished' $T/native.log && [ -z "$(ls -A /run/rudolf/dl/.incoming)" ] && grep -q 'dl/read?name=slow59.txt' $D/calls && echo 1)" "chromes $(chromes) | $(ls -A /run/rudolf/dl/.incoming) | $(grep 'slow59' $D/calls | tail -3) | $(grep 'rudolf-launch' $T/native.log | tail -3)"
 fi
+# (Chromium gone first, as the case says: while it closes it still holds the clipboard and answers nobody, so a read right then waits.
+#  Reproduced 2026-12-24 without a Chromium policy folder, as on GitHub's runner, where nothing before this waits for it: that read is
+#  what stood still for 60 minutes. Once it has gone, rudolf-native gives the words back.)
+w8 '[ "$(chromes)" = 0 ]' 120
 ok "6b. words copied in Oracle stay on the clipboard after Oracle (and Chromium) closed, as on Standard" "$([ "$(clip)" = 'last words' ] && echo 1)" "'$(clip)'"
 w8 '[ "$(st oracle | cut -d" " -f1)" = 0 ] && [ "$(chromes)" = 0 ]' 80
 ok "6. Oracle's windows closed (the app's own ✕, the frame's ✕): they go, and Chromium with the last" "$([ "$(grep -c '^client .* app=browser' $D/state)" = 0 ] && [ "$(chromes)" = 0 ] && [ "$(st oracle | cut -d' ' -f1)" = 0 ] && echo 1)" "$(grep '^client' $D/state) | $(st oracle) | $(pgrep -af RudolfOracle | grep -v -- --type= | head -3)"
