@@ -21,6 +21,7 @@ mods.insert(mods.index('blzguard61.js')+1,'blzsafe164.js')   # 1.6.4 (plan-1.6.4
 mods.insert(mods.index('blzsafe164.js')+1,'blzinject164.js')   # 1.6.4 (plan-1.6.4, track B2, improvement 2): instructions to Blitzen in what it is shown, taken out and pointed out
 mods.insert(mods.index('blzinject164.js')+1,'blzsys164.js')   # 1.6.4 (plan-1.6.4, track B2, improvement 3): no commands for what Settings does
 mods.insert(mods.index('blzsys164.js')+1,'blzsec164.js')   # 1.6.4 (plan-1.6.4, track B2, improvement 4): the secrets sentence only when a secret is asked for
+mods.insert(mods.index('blzsec164.js')+1,'blzctx164.js')   # 1.6.4 (plan-1.6.4, Blitzen, improvement 12): what fits of a long chat, and only the log lines about a message
 mods.insert(mods.index('settings25.js'),'personalize64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 22): Personalize, its window and pages (before settings25.js and the other modules that add rows to its pages)
 mods.insert(mods.index('desk54.js')+1,'deskxfer61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 28): File Explorer to the desktop, dragging and Paste
 mods.insert(mods.index('hotspot59.js')+1,'vpn62.js')   # 1.6.2 (docs/plan-1.6.2.md Part 33): the VPN (Settings › Network, after Share this connection; the network pop-up)

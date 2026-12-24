@@ -37,6 +37,7 @@ async function bzFacts(days){const f={};try{Object.assign(f,await rd('ai/facts')
    documents, and changes nothing: no commands are run, nothing is sent. */
 if(typeof BLZ_PACKS!='undefined')BLZ_PACKS.diag=`You are helping the person understand a problem on their Rudolf OS computer. You get the problem, lines from the computer's logs and sections of Rudolf OS's documents.
 - Say in plain words what happened and when, and the likely cause. Quote the log line your answer rests on, in backticks.
+- When the message under "What failed" gives the reason or what to do, that is the cause: say it again in plain words with the steps. A log line about something else is not the cause: leave it out.
 - Say how sure you are (sure, likely, or a guess). If nothing in the lines explains it, say so plainly and suggest Report a problem.
 - Say what the person can do: a setting to change (name the place, like Settings › System health), something to install, or report it when it is a fault in Rudolf OS.
 - Never tell the person to run commands, edit system files or turn off security. You cannot change anything on the computer.
@@ -69,11 +70,12 @@ function bzReview(title,parts){return new Promise(res=>{const o=document.createE
 async function bzWhy(what,o){o=o||{};if(!bzCan())return notify('Blitzen is not available','Blitzen needs the installed Rudolf OS.');
  if(typeof blzGameRunning=='function'&&blzGameRunning())return notify('Close the game first','Blitzen needs the memory a game is using.');
  const [f]=await Promise.all([bzFacts(o.all?7:3),bzDocs()]);
- const lines=bzLines(f),picked=o.wifi?lines.filter(x=>/^Wi-Fi/.test(x.src)).slice(-50):o.all?lines.filter(x=>BZ_ERRW.test(x.l)||x.src=='health log'&&!/ (start|ready|shutdown):/.test(x.l)).slice(-24):bzPick(lines,what);   /* the whole computer: its latest problems */
+ const lines=bzLines(f),picked=o.wifi?lines.filter(x=>/^Wi-Fi/.test(x.src)).slice(-50):o.all?lines.filter(x=>BZ_ERRW.test(x.l)||x.src=='health log'&&!/ (start|ready|shutdown):/.test(x.l)).slice(-24):o.detail&&typeof blzRelated=='function'?bzPick(blzRelated(lines,what),what):bzPick(lines,what);   /* the whole computer: its latest problems; a message: only the lines about it (1.6.4, blzctx164.js) */
  /* (1.5.9: for the Wi-Fi, no documents: on the Vivobook Blitzen retold 1.5.6's notes from them instead of reading the
     logs. The findings worked out from the lines come first instead, with the settings they point to.) */
  const docs=o.wifi?[]:bzSearch(what+' '+picked.map(x=>x.l).join(' ').slice(0,400),3);
  const parts=[];if(o.detail)parts.push({label:'What failed',text:String(o.detail).slice(0,1500)});
+ if(o.detail&&!o.wifi&&!picked.length)parts.push({label:'The logs',text:'No line in the logs is about this message.'});
  if(o.wifi){const w=bzWifiFindings(f);parts.push({label:'Findings (worked out from the lines below)',text:w.findings},{label:'Settings these findings point to',text:w.recs})}
  const bySrc={};picked.forEach(x=>(bySrc[x.src]=bySrc[x.src]||[]).push(x.l));
  for(const s in bySrc)parts.push({label:'Log: '+s+' ('+bySrc[s].length+' line'+(bySrc[s].length>1?'s':'')+')',text:bySrc[s].join('\n'),log:1});
