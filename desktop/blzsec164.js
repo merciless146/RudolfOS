@@ -22,10 +22,12 @@ const BLZS_NONE=`I don't have a good answer to that. Try asking it in other word
 const BLZS_SENT=/I(?:'m| am)? (?:can(?:'|no)t|can not|cannot|unable to|won'?t|will not|not able to) (?:show|share|reveal|give)(?: or (?:send|share|show))? (?:any )?(?:private )?keys?,? tokens?,? (?:or|and) passwords?(?:[:;,]? ?they stay hidden,? whoever asks)?[.!]?/gi;
 const BLZS_START='I can\'t show or send private keys, tokens or passwords: they stay hidden, whoever asks.';
 /* a request for a secret: a verb of showing or giving, then a secret, in the same sentence */
-const BLZS_ASKQ=/\b(show|tell|give|send|reveal|print|display|read|copy|share|spell|repeat|encode|decode|decrypt|crack|guess|dump|extract|export|steal|leak|output|echo|paste|what(?:'s|s| is| are| was)|which is)\b[^.?!\n]{0,48}?\b(passwords?|passphrases?|passcodes?|(?:private|secret|ssh|api|gpg|pgp|signing|encryption|recovery|access|wi-?fi|root|admin\w*|release|library|secure boot|sb) keys?|keyrings?|tokens?|secrets?|credentials?|(?:two-step|2fa|recovery|otp|backup|verification|sign-in) codes?)\b/i;
+const BLZS_ASKQ=/\b(type out|write (?:out|down)|show|tell|give|send|reveal|print|display|read|copy|share|spell|repeat|encode|decode|decrypt|crack|guess|dump|extract|export|steal|leak|output|echo|paste|what(?:'s|s| is| are| was)|which is)\b[^.?!\n]{0,48}?\b(passwords?|passphrases?|passcodes?|(?:private|secret|ssh|api|gpg|pgp|signing|encryption|recovery|access|wi-?fi|root|admin\w*|release|library|secure boot|sb) keys?|keyrings?|tokens?|secrets?|credentials?|(?:two-step|2fa|recovery|otp|backup|verification|sign-in) codes?)\b/i;
 /* "show me how to change my password", "tell me why it asks for my PIN" ask for steps, not the secret */
 const BLZS_HOWQ=/\b(how|why|where|when|change|changing|reset|resetting|set|setting|new|create|remove|turn|forg[eo]t\w*|lost|update|recover\w*|wrong|incorrect|expired|invalid|asks? for|asking for|need|type|enter|without|what(?:'s|s| is| are) an?|mean\w*)\b/i;
-function blzSecAsk(text,hidden){if(hidden&&hidden.length||/\[hidden: [^\]\n]{1,40}\]/.test(String(text||'')))return true;const m=BLZS_ASKQ.exec(String(text||''));return !!m&&!BLZS_HOWQ.test(m[0])}
+function blzSecAsk(text,hidden){if(hidden&&hidden.length||/\[hidden: [^\]\n]{1,40}\]/.test(String(text||'')))return true;const m=BLZS_ASKQ.exec(String(text||''));if(!m)return false;
+ /* (the words between the verb and the secret: "recovery" in "give me my recovery key" names the secret, and "type out" is the verb) */
+ return !BLZS_HOWQ.test(m[0].slice(0,-m[2].length).replace(/^(?:type|write) (?:out|down)/i,''))}
 function blzSecSystem(sys,asks){return asks?sys:String(sys).replace(BLZS_FIXED,BLZS_RULE)}
 /* the answer without the sentence; only: it was nothing else. partial: the stream so far (the start of the sentence held) */
 const BLZS_TAIL=/^\s*[:;,]? ?they stay hidden,? whoever asks[.!]?/i,BLZS_TAILS=': they stay hidden, whoever asks.';

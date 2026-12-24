@@ -54,6 +54,20 @@ function padRead(e){const p=e&&e.pad||e||{},B=[...(p.buttons||[])],A=[...(p.axes
  const hat=m.hat||(m==PAD_GUESS&&A.length>=6&&!PAD_TRIG[p.index+'|'+p.id]?[A.length-2,A.length-1]:null);
  if(hat){const hx=+A[hat[0]]||0,hy=+A[hat[1]]||0;[[12,hy<-.5],[13,hy>.5],[14,hx<-.5],[15,hx>.5]].forEach(([i,on])=>{if(on){r.b[i]=true;r.v[i]=1}})}
  return r}
+/* 1.6.4 (Part 28, items 4b-4c): the standard layout's buttons by name, for the pages that map them (Emu's consoles are written with
+   these, so every console's default is the standard layout: A/B/X/Y in their positions, the shoulders, the triggers, Select and Start,
+   the d-pad), and each button's name in words for the Controls windows (positions, not a maker's letters, which differ between kinds).
+   The sticks: padDz() is the account's dead zone (bd95paddz, per cent, 15 by default; Settings › Devices › Controllers will set it,
+   item 2, and Emu's Controls window does now), padStick(x, y, dz) a round dead zone: a stick nearer its centre than dz reads 0, and
+   past it the rest of the way is stretched back to the full -1..1 (each axis held to -1..1, so a stick pushed into its corner still
+   reaches both edges), so a game sees small movements without the stick drifting. */
+const PAD_STD={bottom:0,right:1,left:2,top:3,l1:4,r1:5,l2:6,r2:7,select:8,start:9,l3:10,r3:11,up:12,down:13,dleft:14,dright:15,home:16};
+const PAD_BNAME=['Bottom face button','Right face button','Left face button','Top face button','Left shoulder','Right shoulder','Left trigger',
+ 'Right trigger','Left middle button','Right middle button','Left stick click','Right stick click','D-pad up','D-pad down','D-pad left','D-pad right','Home button'];
+const padBName=i=>PAD_BNAME[i]||'Button '+i;
+function padDz(){const v=typeof ld=='function'?+ld('bd95paddz',15):15;return(isFinite(v)?Math.min(50,Math.max(0,v)):15)/100}
+function padStick(x,y,dz){x=+x||0;y=+y||0;const m=Math.hypot(x,y);if(m<=dz||m==0)return[0,0];const k=(m-dz)/(1-dz)/m;
+ return[Math.max(-1,Math.min(1,x*k)),Math.max(-1,Math.min(1,y*k))]}
 /* 1.6.4 (Part 28, item 1d): a controller connecting. udev tells rudolfd's events (/usr/lib/rudolf/pads: "pad {"a":"add"|"remove",
    "id":"eventN","player","name","kind","vp","bus","battery","charging","lights"}") the moment it comes, before any page has seen a
    press (an engine's Gamepad API shows a pad only after one), with the player number its lights were set to: the desktop says
