@@ -119,6 +119,7 @@ else echo "SKIP ...a 32-bit program a helper starts (no 32-bit support in gcc he
 
 # ---- each window's own requests, as that window, with the switch on: none refused
 cp /usr/bin/python3 $T/rudolf-native; cp /usr/bin/python3 $T/rudolf-settings; chmod 755 $T/rudolf-native $T/rudolf-settings
+cp /usr/bin/python3 $T/rudolf-files; chmod 755 $T/rudolf-files
 cat > $T/cl.py <<'EOF'
 import os, sys, time, urllib.request, urllib.error
 tok, out, paths = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -145,20 +146,20 @@ sys.path.insert(0, sys.argv[1]); import winapi
 pure = open(sys.argv[2]).read(); T = sys.argv[3]
 narrow = re.findall(r'"([^"]+)"', pure.split('CONFINE_PURE[]')[1].split('NULL')[0])
 # the narrow ones a window asks for (their process is the narrow one, and the window check runs inside it)
-for w, got in (('page', winapi.page_paths()), ('shell', winapi.shell_paths()), ('apps', winapi.apps_paths())):
+for w, got in (('page', winapi.page_paths()), ('shell', winapi.shell_paths()), ('apps', winapi.apps_paths()), ('files', winapi.apps_paths('files'))):
     ps = sorted(p for p in got if not p.endswith('*') and any(p == x or (x.endswith('*') and p.startswith(x[:-1])) for x in narrow))
     ps = [p for p in ps if p not in ('events/wait', 'memory/dropcache')]   # (the 25 s wait; the host's caches)
     open(f'{T}/w.{w}', 'w').write('\n'.join(ps) + '\n')
 EOF
 start "RUDOLFD_CONFINE=on" "$T/rudolfd"
-for w in page shell apps; do
-	exe=python3; [ $w = shell ] && exe=$T/rudolf-native; [ $w = apps ] && exe=$T/rudolf-settings
+for w in page shell apps files; do
+	exe=python3; [ $w = shell ] && exe=$T/rudolf-native; [ $w = apps ] && exe=$T/rudolf-settings; [ $w = files ] && exe=$T/rudolf-files   # (1.6.4, Track NF: its own list)
 	rm -f $T/w.out.$w*; env PYTHONHOME=/usr $exe $T/cl.py "$TOK" $T/w.out.$w $T/w.$w > $T/w.err 2>&1 & W=$!
 	w8 "[ -s $T/w.out.$w.pid ]" 40; cat $T/w.out.$w.pid >> $T/cg/cgroup.procs; echo >> $T/cg/cgroup.procs; touch $T/w.out.$w.go; wait $W
 done
 stop
-r=$(cat $T/w.out.page $T/w.out.shell $T/w.out.apps 2>/dev/null | grep '^403 .*does not use')
-ok "5. each window's narrow requests, made as that window (the page, the native shell, a native app) with the switch on: none refused by the window check ($(cat $T/w.page $T/w.shell $T/w.apps | grep -c .) asked)" "$([ -z "$r" ] && [ -s $T/w.out.page ] && [ -s $T/w.out.shell ] && [ -s $T/w.out.apps ] && echo 1)" "$r $(cat $T/w.err)"
+r=$(cat $T/w.out.page $T/w.out.shell $T/w.out.apps $T/w.out.files 2>/dev/null | grep '^403 .*does not use')
+ok "5. each window's narrow requests, made as that window (the page, the native shell, a native app, the native File Explorer) with the switch on: none refused by the window check ($(cat $T/w.page $T/w.shell $T/w.apps $T/w.files | grep -c .) asked)" "$([ -z "$r" ] && [ -s $T/w.out.page ] && [ -s $T/w.out.shell ] && [ -s $T/w.out.apps ] && [ -s $T/w.out.files ] && echo 1)" "$r $(cat $T/w.err)"
 ok "...and none of them noted in the confinement's log" "$(! clog | grep -q 'asked for' && echo 1)" "$(clog | grep 'asked for' | head -5)"
 
 # ---- 6. the build's default: log

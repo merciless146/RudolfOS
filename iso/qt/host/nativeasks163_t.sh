@@ -27,7 +27,8 @@ known = lambda p: p in exact or any(p.startswith(x) for x in pre)   # ("devlink*
 # ---- 1. the requests
 hdr = rd('iso/sys/rudolfd-winapi.h'); m = re.search(r'WINAPI_APPS\[\] = \{(.*?)NULL', hdr, re.S)
 allowed = re.findall(r'"([^"]+)"', m.group(1)) if m else []
-def allowed_p(p): return any(p == a or (a.endswith('*') and p.startswith(a[:-1])) for a in allowed)
+mf = re.search(r'WINAPI_FILES\[\] = \{(.*?)NULL', hdr, re.S); own = re.findall(r'"([^"]+)"', mf.group(1)) if mf else []   # (1.6.4, Track NF: rudolf-files' own list)
+def allowed_p(p, w=''): return any(p == a or (a.endswith('*') and p.startswith(a[:-1])) for a in (own if w.startswith('iso/sys/apps/files') else allowed))
 asked = {}
 files = sorted(glob.glob(os.path.join(R, 'iso/sys/apps/*.c')) + [os.path.join(R, 'iso/sys/ui/rudolf-ui.c')])
 for f in files:
@@ -48,9 +49,9 @@ for f in files:
         for c in re.finditer(r'(?:snprintf\(\s*\w+\s*,\s*sizeof\s*\w+\s*,|g_strdup_printf\()\s*"([a-z][^"]*)"', s):
             p = re.split(r'[?%]', c.group(1))[0]
             if known(p): asked.setdefault(p, rel + ' (made, then through a helper)')
-missing = sorted(p + ' (' + w + ')' for p, w in asked.items() if not allowed_p(p))
+missing = sorted(p + ' (' + w + ')' for p, w in asked.items() if not allowed_p(p, w))
 ok('1a. every request the native apps make is one of rudolfd\'s own (none to a name rudolfd does not answer)', all(known(p) for p in asked), sorted(p for p in asked if not known(p)))
-ok('1b. ...and every one is in rudolfd\'s list for the native apps (WINAPI_APPS): %d requests' % len(asked), not missing, missing)
+ok('1b. ...and every one is in rudolfd\'s list for the app (WINAPI_APPS; rudolf-files\' WINAPI_FILES): %d requests' % len(asked), not missing, missing)
 for p in ('sc/status', 'vault/move', 'camera', 'power/status', 'debian/status', 'storage/measure', 'desktop/keys', 'devlink/on'):
     ok('1c. ' + p + ' (asked through a page\'s helper) is read as asked', p in asked, sorted(asked))
 

@@ -18,7 +18,7 @@
  * desktop's memory group (/sys/fs/cgroup/desktop), which is what rudolfd's peer check asks of every request; a program rudolfd
  * starts (a Linux app, Wine, Flatpak) is outside that group and is refused the token and the API as before. rudolfd's
  * confinement knows a native app by its program (/proc/PID/exe, as it knows rudolf-native) and lets it ask only for what its
- * code asks for (rudolfd-winapi.h's WINAPI_APPS, made by iso/systools/winapi.py from iso/sys/ui and iso/sys/apps).
+ * code asks for (rudolfd-winapi.h's WINAPI_APPS, made by iso/systools/winapi.py from iso/sys/ui and iso/sys/apps; rudolf-files has a list of its own, WINAPI_FILES).
  * GPL-2.0-or-later.
  */
 #ifndef RUDOLF_UI_H
