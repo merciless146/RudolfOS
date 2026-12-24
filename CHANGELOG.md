@@ -5,6 +5,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **A search typed in Oracle's address bar shows its results again.** Since network shares came to File Explorer (1.6.2), every
+  web search of Rudolf OS's own (Oracle's search page, and Network Settings' test of the search service) came back with an
+  empty list: the shares' code had a function with the same name as the search's, and replaced it. A share's address typed in
+  File Explorer works as before.
 - **Storage shows the whole disk in one bar, a colour for each kind of thing on it (the owner, 2026-12-23).** Settings › Storage and
   backup › On this computer's disk draws one bar for the disk: your files, Downloads, Linux apps, Steam's games, Windows apps,
   Emu's games, the system, the Trash, other accounts and everything else each have a colour, the empty part is the free space, and

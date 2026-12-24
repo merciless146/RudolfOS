@@ -48,6 +48,13 @@ for _m in mods:
     for _n in set(_re.findall(r'^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)',L(_m),_re.M)):
         assert _n not in _seen,f'{_n} is defined in both {_seen.get(_n)} and {_m}: give one of them another name'
         _seen[_n]=_m
+# 1.6.4: the same for a module against the page's own code (base_v24.html): shares62.js's netParse replaced the web search's,
+# and every search typed in Oracle's address bar came back with no results. The nine below are replaced on purpose (the
+# modules' own versions, since 1.2.5); any other name stops the build.
+_base=set(_re.findall(r'^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)',open(B).read(),_re.M))
+_MEANT={'fsSave','trSave','persistS','explorer','iconProps','settings','winMenu','deskMenu','addResize'}
+for _n,_m in _seen.items():
+    assert _n not in _base or _n in _MEANT,f'{_n} in {_m} replaces the function of that name in base_v24.html: give it another name'
 # 1.5.9 (plan 10.1-10.2): self-contained apps are not in the page: each group is a file beside it (www/a/, named by
 # its contents), loaded the first time the app is opened. The app's registration (its regApp line) stays in the page,
 # and a stub of the same name loads the file, then calls the real one (which the file defines anew). A file that

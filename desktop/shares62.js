@@ -22,7 +22,8 @@ const netEnc=encodeURIComponent;
 const netLabel=r=>'\\\\'+r.server+'\\'+r.share;
 /* \\server\share, \\server, smb://server/share, smb://server (a user: smb://user@server/share); a folder in the share after it
    (\\server\share\Documents, smb://server/share/Documents: the HP desktop's report of 2026-12-19, 1.6.4 Part 20 item 11): sub, its names */
-function netParse(v){v=String(v||'').trim();let m=v.match(/^\\\\([^\\\/]+)(?:\\([^\\\/]+))?(?:[\\\/](.*))?$/)||v.match(/^smb:\/\/(?:([^@\/]+)@)?([^\/]+)(?:\/([^\/]+))?(?:\/(.*))?$/i);if(!m)return null;
+/* (1.6.4: named netShareParse: as netParse it replaced the web search's own netParse, base_v24.html, and every web search came back empty) */
+function netShareParse(v){v=String(v||'').trim();let m=v.match(/^\\\\([^\\\/]+)(?:\\([^\\\/]+))?(?:[\\\/](.*))?$/)||v.match(/^smb:\/\/(?:([^@\/]+)@)?([^\/]+)(?:\/([^\/]+))?(?:\/(.*))?$/i);if(!m)return null;
  const smb=/^smb:/i.test(v),rest=String((smb?m[4]:m[3])||'').split(/[\\\/]+/).map(x=>{try{return smb?decodeURIComponent(x):x}catch(e){return x}}).filter(x=>x!=='');
  if(rest.some(x=>x=='.'||x=='..'||x.startsWith('.')))return null;   /* (no way out of the share, nothing hidden: rudolfd refuses those too) */
  if(smb)return{user:m[1]?decodeURIComponent(m[1]):'',server:m[2],share:m[3]?decodeURIComponent(m[3]):'',sub:rest};return{server:m[1],share:m[2]||'',user:'',sub:rest}}
@@ -93,7 +94,7 @@ function xNetPane(pn,box,api){box.replaceChildren();const h=(t,txt)=>{const e=do
  const wrap=h('div');wrap.className='xnet';wrap.style.cssText='padding:12px;display:flex;flex-direction:column;gap:10px';box.appendChild(wrap);
  const row=h('div');row.style.cssText='display:flex;gap:6px;align-items:center';const inp=h('input');inp.className='xna';inp.placeholder='\\\\server\\share or smb://server/share';inp.setAttribute('aria-label','A share\'s address');inp.style.flex='1';inp.spellcheck=false;
  const go=h('button','Connect');go.className='xngo';const rf=h('button','⟳ Look again');rf.className='xnrf';row.append(inp,go,rf);wrap.appendChild(row);
- go.onclick=()=>{const r=netParse(inp.value);if(!r){api.say('Type a share\'s address as \\\\server\\share or smb://server/share.',true);return}if(!r.share){netServer(api,{name:r.server,host:r.server,ip:''});return}netOpen(api,r)};
+ go.onclick=()=>{const r=netShareParse(inp.value);if(!r){api.say('Type a share\'s address as \\\\server\\share or smb://server/share.',true);return}if(!r.share){netServer(api,{name:r.server,host:r.server,ip:''});return}netOpen(api,r)};
  inp.onkeydown=e=>{if(e.key=='Enter')go.click()};
  const sec=t=>{const d=h('div',t);d.className='xsh';d.style.marginTop='6px';wrap.appendChild(d)};
  const card=(icon,title,sub,act,menu)=>{const b=h('div');b.className='xnc';b.tabIndex=0;b.setAttribute('role','button');b.style.cssText='display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid rgba(127,127,127,.25)';
@@ -113,7 +114,7 @@ function xNetPane(pn,box,api){box.replaceChildren();const h=(t,txt)=>{const e=do
  netFind(false).then(show,e=>{st.textContent='The network could not be looked at: '+e.message});
  api.say('Network: computers and NAS boxes on this network, and your shares.')}
 /* the address bar: \\server\share or smb://... */
-function xNetAddr(v,api){if(!/^(\\\\|smb:\/\/)/i.test(String(v||'').trim()))return false;const r=netParse(v);if(!r){api.say('Type a share\'s address as \\\\server\\share or smb://server/share.',true);return true}
+function xNetAddr(v,api){if(!/^(\\\\|smb:\/\/)/i.test(String(v||'').trim()))return false;const r=netShareParse(v);if(!r){api.say('Type a share\'s address as \\\\server\\share or smb://server/share.',true);return true}
  if(!r.share)netServer(api,{name:r.server,host:r.server,ip:''});else netOpen(api,r);return true}
 /* a share's own bar: Disconnect (in place of Safely remove) */
 function xNetRemoteBar(pn,bar,api){const b=bar.querySelector('.rej');if(!b)return;b.textContent='⏏ Disconnect';b.title='Disconnect from '+pn.remote.label;b.onclick=()=>{const rem=pn.remote;netClose(api,rem).then(()=>api.home())}}
