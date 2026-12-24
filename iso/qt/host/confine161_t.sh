@@ -55,6 +55,7 @@ held() { rm -f /run/rudolf/events; curl -s -m 30 -H "X-Rudolf-Token: $TOK" "http
 # clients as nobody (the desktop's user here), listed in the desktop's group: python3 (the page) or a copy named rudolf-native
 cp /usr/bin/python3 $T/rudolf-native; chmod 755 $T/rudolf-native
 cp /usr/bin/python3 $T/rudolf-taskmgr; chmod 755 $T/rudolf-taskmgr   # (1.6.2 Part 39: a native app, known by its program as the shell is)
+cp /usr/bin/python3 $T/rudolf-files; chmod 755 $T/rudolf-files
 cat > $T/cl.py <<'EOF'
 import os, sys, time, urllib.request, urllib.error
 path, tok = sys.argv[1], sys.argv[2]
@@ -145,6 +146,10 @@ ok "15. the native shell (rudolf-native) gets its own (desktop/accounts) and is 
 o=$(win $T/rudolf-taskmgr /api/processes); o2=$(win $T/rudolf-taskmgr /api/fs/list); o3=$(win $T/rudolf-taskmgr /api/stats)
 ok "15b. a native app (rudolf-taskmgr) gets what its code asks for (processes, stats) and is refused the rest (fs/list, which the page asks for)" "$([ "$(echo "$o" | head -1)" = 200 ] && [ "$(echo "$o3" | head -1)" = 200 ] && echo "$o2" | grep -q '^403' && echo 1)" "$o / $o2 / $o3"
 ok "...noted as a native app's in the confinement's log" "$(grep -q 'a native app asked for fs/list: refused' /persist/var/log/confine.log /run/rudolf/confine.log 2>/dev/null && echo 1)" "$(cat /persist/var/log/confine.log /run/rudolf/confine.log 2>/dev/null | tail -2)"
+# (1.6.4, Track NF) the native File Explorer, rudolf-files, has a list of its own: what its source asks, none of the other apps'
+o=$(win $T/rudolf-files /api/disks); o2=$(win $T/rudolf-files /api/processes); o3=$(win $T/rudolf-files /api/sys/status); o4=$(win $T/rudolf-files "/api/lsync?key=x")
+ok "15b2. the native File Explorer (rudolf-files) gets what its code asks for (disks, lsync) and is refused what only other native apps ask for (processes, sys/status)" "$([ "$(echo "$o" | head -1)" = 200 ] && ! echo "$o4" | grep -q 'does not use' && echo "$o2" | grep -q '^403 .*does not use' && echo "$o3" | grep -q '^403 .*does not use' && echo 1)" "$o / $o2 / $o3 / $o4"
+ok "...noted under its own name in the confinement's log" "$(grep -q 'the native File Explorer asked for processes: refused' /persist/var/log/confine.log /run/rudolf/confine.log 2>/dev/null && echo 1)" "$(cat /persist/var/log/confine.log /run/rudolf/confine.log 2>/dev/null | tail -2)"
 # (1.6.3, plan Part 4) Oracle's own Chromium's measurement of its tabs (rudolf-launch --oracle's file) passed on in processes, narrow: only
 # a file of a live rudolf-launch, only one JSON object (a file that would add to the reply is left out), nothing signalled
 cp /usr/bin/tail $T/rudolf-launch; chmod 755 $T/rudolf-launch; $T/rudolf-launch -f /dev/null & LP=$!; $T/rudolf-launch -f /dev/null & LP2=$!; RDP="$RDP $LP $LP2"; mkdir -p /run/user/1000

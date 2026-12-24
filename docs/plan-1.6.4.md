@@ -4619,19 +4619,18 @@ switch, with the page's File Explorer kept and used by itself when `rudolf-files
 #1482) and item 6 (a cut name keeps its extension, #1488): nothing of theirs is in step 1; Undo comes with step 2 as item 5 has it, and the
 60-letter cut is in what stays with the page (extracting, uploading).
 
-**What waits for a permission (the owner's decision; nothing of it is built).** rudolfd lets a native app ask only for what is on its
-list (`rudolfd-winapi.h`, WINAPI_APPS), and `rudolf-files` may add nothing to it by itself. Step 1 needs nothing new: `home/tree`, `idbm/get`,
-`lsync`, `disks`, `desktop/settings` and `desktop/accounts` are on it already, and the page asks each of them too. But:
-- **`home/list` (one folder's names; the page asks it for the Trash).** Without it a folder is read with `home/tree`, whose answer has
-  everything below the folder: right for almost every folder and never kept, but the home's own top folder is then the whole home (238,334 files:
-  about 2 s here, 25 MB read and dropped), and a folder with more than 200,000 files below it is cut short, as in the page. With it, item 7's
-  rule holds in full: a folder's own names and nothing else.
-- **Step 2:** `home/write`, `home/mkdir`, `home/rename`, `home/copy`, `home/stat`, `home/link`. **Step 3:** `fs/list` and the rest of `fs/*` the
-  page's drives ask, `umount`, `discs`, `phones*`, `shares/*`, `cloud*`, `home/recovered` and `home/restore`.
-- **How (recommended):** the list is one for every native app today, so adding these would let Settings, Task Manager and the Office apps ask for
-  them as well. A list of its own for `rudolf-files` (winapi.py reads each program's own source; rudolfd-confine.inc picks the list by the
-  program, `/proc/PID/exe`, as it already tells a native app from the page) gives File Explorer these, takes away what it never asks (updates,
-  Wi-Fi, accounts…), and leaves the others as they are. Security-sensitive: a PR of its own, reviewed by a fresh session.
+**What it may ask rudolfd for: a list of its own (the owner, 2026-12-24: "Yes").** Built (nf164-ownlist): rudolfd knows `rudolf-files` by its
+program and holds it to `WINAPI_FILES` (`rudolfd-winapi.h`), made from its own source and librudolf-ui's, eleven requests today; it no longer
+gets what only the other native apps ask (updates, Wi-Fi, processes…), and they gain nothing from it.
+- **What it may ever ask** is written by hand, `FILES_MAY` in `iso/systools/winapi.py`, as put to the owner: the account's folder (`home/tree`,
+  `list`, `stat`, `link`, `write`, `mkdir`, `rename`, `copy`, `recovered`, `restore`), the drives and places (`disks`, `discs`, `mount`,
+  `umount`, `eject`, `fs/*`, `phones`, `shares/*`, `cloud`), and what step 1 asks. Anything else in its source stops the build of the list; a
+  request of `FILES_MAY` reaches the list only when its source asks for it, in that step's PR. A new line in `FILES_MAY` is the owner's to allow.
+- **Not in it, to be asked for when its step comes:** `home/delete` (the final delete and an emptied Trash), `idbm/put` and `home/append`.
+- **`home/list` comes first,** in step 1's second PR: a folder's own names and nothing below them, so the home's top folder is no longer the whole
+  home (238,334 files: about 2 s, 25 MB read and dropped). It does not say how much is in each folder, which the page shows: asked for the
+  folders in view only.
+- The confinement's default is still "log" (Part 11): until it is "on", a request off a list is answered and noted, for this program as for all.
 
 **The page's own faults found while comparing (for track A2; the native one does as the page does until they are mended):**
 1. **"Modified" is not when the file was changed** but when the desktop page first saw it (`core25.js` metaScan writes `Date.now()`), and it is
