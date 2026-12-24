@@ -43,9 +43,11 @@ let p; /* (1.6.3 Part 20, item 3d: a string predicate polled from here, each try
   const bar = await q("(()=>{const b=document.querySelector('.blzbar');return {look:b.querySelector('.blzlook').checked,web:b.querySelector('.blzweb').checked,tor:b.querySelector('.blztor').hidden}})()");
   ok('1. the chat: "Look it up first" on, "Search the web" off (and no Tor choice until it is on)', bar.look && !bar.web && bar.tor, bar);
   const ask = async (t, n) => { await q(`(async()=>{__W.blz.ask(${JSON.stringify(t)});return 1})()`); await until(`document.querySelectorAll('.blza').length>=${n}&&!__W.blz.busy()`) };
-  await ask('Why did my Trash freeze?', 1); await until("!!document.querySelector('.blzsrc')");
+  // (a question about code: since 1.6.4's improvement 7, blzlook164.js, a question that asks for no code is given the logs, the Help and
+  // the documents instead of the source; blzlook164_t.js tests that)
+  await ask('Why does the code of my Trash freeze?', 1); await until("!!document.querySelector('.blzsrc')");
   const sys = M.asked[0] && M.asked[0].messages[0].content;
-  ok('2. looked up with the question', M.search[0] == 'Why did my Trash freeze?', M.search);
+  ok('2. looked up with the question', M.search[0] == 'Why does the code of my Trash freeze?', M.search);
   ok('...the pieces in the prompt, each with where it came from', /\[1\] iso\/sys\/rudolf-native\.c, line 1661 \(Rudolf OS's source\)\nstatic void trash_empty/.test(sys) && /\[2\] the health log, line 40\n05:09 ThreadPoolSingl/.test(sys) && /name each one you use as \[1\], \[2\]/.test(sys), sys);
   ok('...nothing went to the web', M.web.length == 0, M.web);
   const src = await q("[...document.querySelectorAll('.blzsrcb')].map(b=>b.textContent)");
