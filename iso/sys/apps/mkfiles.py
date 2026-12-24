@@ -78,13 +78,14 @@ C = {   # name: (light's selector, property, dark's selector or None: the same v
     'sel_bg': ('select', 'background', 'html.dark .win .body select'), 'sel_bd': ('select', 'border', 'html.dark .win .body select'), 'sel_fg': ('select', 'color', 'html.dark .win .body select'),
     'side_bg': ('.xside', 'background', None), 'side_bd': ('.xside', 'border-right', None), 'sh_fg': ('.xsh', 'color', None),
     'th_bg': ('.xp25 th', 'background', 'html.dark .xp25 th'), 'th_bd': ('.xp25 th', 'border-bottom', None),
+    'la_bg': ('.xg .xlnk b::after', 'background', 'page'), 'la_bd': ('.xg .xlnk b::after', 'border', 'page'), 'la_fg': ('.xg .xlnk b::after', 'color', 'page'),   # (the same in the dark theme: no rule of its own)
     'stat_bg': ('.stat', 'background', 'html.dark .stat'), 'stat_bd': ('.stat', 'border-top', None), 'empty_fg': ('.xempty', 'color', None), 'hov': (':root', '--selhov', None),
 }
 def colour(sel, prop, dsel, dark):
     V = mkui.VD if dark else mkui.VL
     if prop == '--selhov':   # (the page's own for an engine with color-mix, every one Rudolf OS ships: the accent at that share)
         return 'color-mix(in srgb, @AC@ %s%%, transparent)' % find(r'@supports \(background:color-mix[^{]*\{:root\{--selhov:color-mix\(in srgb,var\(--ac\) (\d+)%,transparent\)', mkui.CSS, 'the colour of a row under the pointer (--selhov)')
-    if dark and dsel:
+    if dark and dsel and dsel != 'page':
         v = mkui.get(dsel, 'border-color' if prop == 'border' else prop)
     else: v = mkui.get(sel, prop)
     if prop.startswith('border') and re.search(r'\d+px', v): v = re.sub(r'([\d.]+px|solid|dashed)', '', v).strip()
@@ -95,13 +96,22 @@ NUM = {'tabs_pad': ('.xtabs', 'padding'), 'tabs_gap': ('.xtabs', 'gap'), 'tab_pa
     'side_w': ('.xside', 'width'), 'side_pad': ('.xside', 'padding'), 'sh_fs': ('.xsh', 'font-size'), 'sh_m': ('.xsh', 'margin'), 'si_gap': ('.xsi', 'gap'), 'si_pad': ('.xsi', 'padding'), 'si_r': ('.xsi', 'border-radius'), 'si_m': ('.xsi', 'margin'), 'si_fs': ('.xsi', 'font-size'), 'si_i': ('.xsi i', 'width'),
     'tb_fs': ('.xp25 table', 'font-size'), 'th_pad': ('.xc th', 'padding'), 'td_pad': ('.xc td', 'padding'), 'td_max': ('.xp25 td', 'max-width'),
     'g_gap': ('.xp25 .xg', 'gap'), 'g_pad': ('.xp25 .xg', 'padding'), 'gi_pad': ('.xp25 .xg>div', 'padding'), 'gi_r': ('.xp25 .xg>div', 'border-radius'), 'gi_fs': ('.xp25 .xg>div', 'font-size'), 'gb_fs': ('.xp25 .xg b', 'font-size'), 'gi_w': ('.xg div', 'width'),
+    'lb_w': ('tr.xlnk td:first-child b', 'width'), 'la_fs': ('.xg .xlnk b::after', 'font-size'), 'la_pad': ('.xg .xlnk b::after', 'padding'), 'la_r': ('.xg .xlnk b::after', 'border-radius'),
     'empty_pad': ('.xempty', 'padding'), 'stat_pad': ('.stat', 'padding'), 'stat_fs': ('.stat', 'font-size'), 'stat_mb': ('.stat', 'margin-bottom')}
 SCAL = lambda k: k.endswith(('_gap', '_r', '_fs', '_max', '_w', '_minw', '_mb', '_i', '_pad1')) and k not in ('tab_r',)
 gmin = float(find(r'minmax\(([\d.]+)px', mkui.get('.xp25 .xg', 'grid-template-columns'), 'the icon view\'s columns')); ls = float(find(r'([\d.]+)em', mkui.get('.xsh', 'letter-spacing'), "the sections' letter spacing"))
 dis = float(mkui.get('button:disabled', 'opacity')); tw = float(mkui.get('.xtab.on', 'font-weight')); thw = float(mkui.get('.xp25 th', 'font-weight'))
+# the desktop's shortcuts in the Desktop folder: their picture in the icon view (img.ico), and the arrow's place (its corner outside the picture's)
+ico = float(find(r'^([\d.]+)em$', mkui.get('img.ico', 'width'), "img.ico's width")); icv = float(find(r'^-([\d.]+)em$', mkui.get('img.ico', 'vertical-align'), "img.ico's vertical-align"))
+la = [-float(find(r'^(-?[\d.]+)px$', mkui.get('.xg .xlnk b::after', k), "the shortcuts' arrow: " + k)) for k in ('left', 'bottom')]
+if mkui.get('tr.xlnk td:first-child', 'font-style') != 'italic' or mkui.get('tr.xlnk td:first-child b', 'vertical-align') != 'middle': die("a shortcut's row is not drawn as rudolf-files draws it")
+if "content:'↗'" not in rd('styles25.css') or '<td></td><td></td><td>Shortcut</td><td></td>' not in fx: die("a shortcut's row or its arrow is not the one rudolf-files draws")
+for w in ("[['Open',()=>lnkOpen(l),true,{icon:'↗'}]", "['Remove from desktop',()=>{deskRemove(l.el)},true,{icon:'➖'}]", "deskPinItem(deskAppOf(l.el))"):
+    if w not in fx: die("a shortcut's menu no longer has " + w)
+if "on?'Unpin from taskbar':'Pin to taskbar'" not in rd('desk54.js'): die("desk54.js's deskPinItem says otherwise")
 def num(k):
     v = mkui.get(*NUM[k]); return [mkui.px(v)] if SCAL(k) else mkui.box(v)
-vals = {k: num(k) for k in NUM}; vals.update({'g_min': [gmin], 'sh_ls': [ls], 'btn_dis': [dis], 'tab_w': [tw], 'th_w': [thw]})
+vals = {k: num(k) for k in NUM}; vals.update({'g_min': [gmin], 'sh_ls': [ls], 'btn_dis': [dis], 'tab_w': [tw], 'th_w': [thw], 'ico': [ico, icv], 'la_at': la})
 out.append('typedef struct { double r, g, b, a; } FC;   /* a < 0: -1 the accent colour (-1-s: at the share s) */')
 out.append('typedef struct { FC %s; } FLook;' % ', '.join(C))
 def crgba(v):

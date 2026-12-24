@@ -192,7 +192,7 @@ static int settings_read(void)
 	n.fs = (int)jnum(s, "fs", 13); if (n.fs < 6 || n.fs > 72) n.fs = 13;
 	n.scale = (int)jnum(s, "scale", 100); if (n.scale < 75 || n.scale > 250) n.scale = 100; n.z = n.scale / 100.0;
 	jstr(s, "lang", n.lang, sizeof n.lang); if (!n.lang[0]) snprintf(n.lang, sizeof n.lang, "en");
-	{ char cb[16] = ""; jstr(s, "cb", cb, sizeof cb); n.hc = !strcmp(cb, "contrast"); }
+	jstr(s, "cb", n.cb, sizeof n.cb); n.hc = !strcmp(n.cb, "contrast");
 	n.wtint = jbool(s, "wtint") && !n.hc;   /* (1.6.3 Part 36: high contrast always wins) */
 	jstr(s, "tx", n.tx, sizeof n.tx); { RGB c; if (!hex2rgb(n.tx, &c)) snprintf(n.tx, sizeof n.tx, "#000000"); }
 	snprintf(n.acfg, sizeof n.acfg, "%s", ink_black(hexc(n.accent, "#2563eb")) ? "#000000" : "#ffffff");   /* (acFg) */
@@ -318,6 +318,40 @@ RuiWin *rui_window(const char *app, const char *title, int w, int h)
 	g_signal_connect(r->win, "key-press-event", G_CALLBACK(win_key), r);
 	return r;
 }
+/* ---- Color vision (rui_colour_vision): the page's html filter, on the window as drawn: its colours through a matrix in sRGB, as rudolf-native.c's
+   cb_filter has the title bars. The window is drawn aside, then laid down filtered; nothing of it while Color vision is off */
+static int CV_ON, CV_SCREEN;
+static int cv_matrix(double M[3][3])
+{
+	const char *m = RUI.cb; if (!CV_ON || !*m || !strcmp(m, "none")) return 0;
+	if (!strcmp(m, "gray")) { static const double G[3] = { .2126, .7152, .0722 }; for (int i = 0; i < 3; i++) memcpy(M[i], G, sizeof G); return 1; }
+	if (!strcmp(m, "contrast")) { static const double L[3] = { .213, .715, .072 }; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) M[i][j] = L[j] * (1 - 1.2) + (i == j ? 1.2 : 0); return 1; }   /* (saturate(1.2)) */
+	/* (base_v24.html cbValues: what the eye does not tell apart, shifted into what it does) */
+	static const char *const K[3] = { "protan", "deutan", "tritan" };
+	static const double S0[3][3][3] = { { { .567, .433, 0 }, { .558, .442, 0 }, { 0, .242, .758 } }, { { .625, .375, 0 }, { .7, .3, 0 }, { 0, .3, .7 } }, { { .95, .05, 0 }, { 0, .433, .567 }, { 0, .475, .525 } } };
+	static const double E[3][3][3] = { { { 0, 0, 0 }, { .7, 1, 0 }, { .7, 0, 1 } }, { { 0, 0, 0 }, { .7, 1, 0 }, { .7, 0, 1 } }, { { 1, 0, .7 }, { 0, 1, .7 }, { 0, 0, 0 } } };
+	for (int k = 0; k < 3; k++) if (!strcmp(m, K[k])) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) { double v = i == j; for (int q = 0; q < 3; q++) v += E[k][i][q] * ((q == j) - S0[k][q][j]); M[i][j] = v; } return 1; }
+	return 0;
+}
+static void cv_filter(cairo_surface_t *sf, double M[3][3])
+{
+	int t[3][3], con = RUI.hc && !CV_SCREEN; unsigned char C[256]; for (int i = 0; i < 9; i++) t[i / 3][i % 3] = (int)lround(M[i / 3][i % 3] * 65536);
+	for (int i = 0; i < 256; i++) C[i] = con ? (unsigned char)lround(255 * fmin(1, fmax(0, (i / 255.0 - .5) * 1.35 + .5))) : i;   /* (contrast(1.35), before the saturation) */
+	cairo_surface_flush(sf); unsigned char *d = cairo_image_surface_get_data(sf); int st = cairo_image_surface_get_stride(sf), w = cairo_image_surface_get_width(sf), h = cairo_image_surface_get_height(sf);
+	for (int y = 0; y < h; y++) { guint32 *p = (guint32 *)(void *)(d + y * st), was = 0, is = 0; int any = 0; for (int x = 0; x < w; x++) { if (any && p[x] == was) { p[x] = is; continue; } was = p[x]; any = 1;
+			int c[3] = { C[was >> 16 & 255], C[was >> 8 & 255], C[was & 255] }, o[3]; for (int i = 0; i < 3; i++) o[i] = CLAMP((t[i][0] * c[0] + t[i][1] * c[1] + t[i][2] * c[2] + 32768) >> 16, 0, 255);
+			p[x] = is = 0xff000000u | (guint32)o[0] << 16 | (guint32)o[1] << 8 | (guint32)o[2]; } }
+	cairo_surface_mark_dirty(sf);
+}
+static gboolean cv_draw(GtkWidget *w, cairo_t *cr, gpointer d)   /* (before the window's own drawing, and instead of it: GTK's own drawing of it and all in it, onto a picture) */
+{
+	(void)d; double M[3][3]; if (!cv_matrix(M)) return FALSE;
+	double x0, y0, x1, y1; cairo_clip_extents(cr, &x0, &y0, &x1, &y1); x0 = floor(fmax(x0, 0)); y0 = floor(fmax(y0, 0)); int W = (int)ceil(fmin(x1, gtk_widget_get_allocated_width(w)) - x0), H = (int)ceil(fmin(y1, gtk_widget_get_allocated_height(w)) - y0); if (W <= 0 || H <= 0) return TRUE;
+	cairo_surface_t *im = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cairo_t *c = cairo_create(im); cairo_translate(c, -x0, -y0); GTK_WIDGET_GET_CLASS(w)->draw(w, c); cairo_destroy(c); cv_filter(im, M);
+	cairo_set_source_surface(cr, im, x0, y0); cairo_paint(cr); cairo_surface_destroy(im); return TRUE;
+}
+static void cv_watch(GtkWidget *w) { g_signal_connect(w, "draw", G_CALLBACK(cv_draw), NULL); }
+void rui_colour_vision(RuiWin *w, int screen) { CV_SCREEN = screen; if (!g_object_get_data(G_OBJECT(w->win), "rui-cv")) { CV_ON = 1; g_object_set_data(G_OBJECT(w->win), "rui-cv", w); cv_watch(w->win); } gtk_widget_queue_draw(w->win); }
 static void cls(GtkWidget *w, const char *c) { gtk_style_context_add_class(gtk_widget_get_style_context(w), c); }
 /* letters placed as Chromium places them: each at its exact advance, not rounded to a whole pixel one by one (Pango's default, which
    makes a line of Liberation Sans at 14 px 3 px longer than the page's) */
@@ -719,6 +753,7 @@ void rui_menu(GtkWidget *rel, double x, double y, const char *title, const RuiMe
 	m->w = ceil(iw + 2 * p->ctx_bw[0] + p->ctx_pad[1] + p->ctx_pad[3]); m->h = h;
 	m->win = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_type_hint(GTK_WINDOW(m->win), GDK_WINDOW_TYPE_HINT_POPUP_MENU);
 	if (rel) gtk_window_set_transient_for(GTK_WINDOW(m->win), GTK_WINDOW(gtk_widget_get_toplevel(rel)));
+	if (CV_ON) cv_watch(m->win);
 	GtkWidget *a = gtk_drawing_area_new(); gtk_container_add(GTK_CONTAINER(m->win), a); gtk_widget_set_size_request(a, (int)ceil(m->w * RUI.z), (int)ceil(m->h * RUI.z));
 	gtk_widget_add_events(a, GDK_POINTER_MOTION_MASK | GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK);
 	g_signal_connect(a, "draw", G_CALLBACK(menu_draw), m); g_signal_connect(a, "motion-notify-event", G_CALLBACK(menu_motion), m);
@@ -1201,7 +1236,7 @@ char *rui_root_prop(RuiWin *w, const char *atom)
 }
 /* (1.6.3) the native shell's own socket to this program (User Settings' Apply handed over: rudolf-native.c usrh_*): taken once from
    RUI_SHELL_FD (a socket, or nothing), kept from programs this one starts (close-on-exec, the variable removed) */
-static int HAND_FD = -2; static GString *HAND_IN; static void (*HAND_CB)(const char *, void *); static void *HAND_D;
+static int HAND_FD = -2; static GString *HAND_IN; static void (*HAND_CB)(const char *, void *); static void *HAND_D; static void (*HAND_LINES)(const char *);
 static int hand_fd(void)
 {
 	if (HAND_FD != -2) return HAND_FD; HAND_FD = -1; const char *e = getenv("RUI_SHELL_FD"); struct stat st;
@@ -1213,15 +1248,16 @@ static gboolean hand_in(GIOChannel *ch, GIOCondition c, gpointer d)
 	(void)ch; (void)d; char b[2048]; ssize_t n = (c & G_IO_IN) ? recv(HAND_FD, b, sizeof b, MSG_DONTWAIT) : 0;
 	if (n < 0 && (errno == EAGAIN || errno == EINTR)) return G_SOURCE_CONTINUE;
 	if (n <= 0) { close(HAND_FD); HAND_FD = -1; if (HAND_CB) { void (*cb)(const char *, void *) = HAND_CB; HAND_CB = NULL; cb(NULL, HAND_D); } return G_SOURCE_REMOVE; }
-	if (!HAND_IN) HAND_IN = g_string_new(NULL); g_string_append_len(HAND_IN, b, n); if (HAND_IN->len > 8192) g_string_truncate(HAND_IN, 0);
+	if (!HAND_IN) HAND_IN = g_string_new(NULL); g_string_append_len(HAND_IN, b, n); if (HAND_IN->len > (HAND_LINES ? 4u << 20 : 8192)) g_string_truncate(HAND_IN, 0);   /* (rui_shell_lines: the desktop's shortcuts come with their pictures) */
 	char *nl; while ((nl = memchr(HAND_IN->str, '\n', HAND_IN->len))) { char *l = g_strndup(HAND_IN->str, nl - HAND_IN->str); g_string_erase(HAND_IN, 0, nl - HAND_IN->str + 1);
-		if (HAND_CB) { void (*cb)(const char *, void *) = HAND_CB; HAND_CB = NULL; cb(l, HAND_D); } g_free(l); }
+		if (HAND_CB) { void (*cb)(const char *, void *) = HAND_CB; HAND_CB = NULL; cb(l, HAND_D); } else if (HAND_LINES) HAND_LINES(l); g_free(l); }
 	return G_SOURCE_CONTINUE;
 }
+static void hand_watch(int fd) { static int watched; if (watched) return; GIOChannel *ch = g_io_channel_unix_new(fd); g_io_add_watch(ch, G_IO_IN | G_IO_HUP | G_IO_ERR, hand_in, NULL); g_io_channel_unref(ch); watched = 1; }
+int rui_shell_lines(void (*cb)(const char *)) { int fd = hand_fd(); if (fd < 0) return 0; HAND_LINES = cb; hand_watch(fd); return 1; }
 int rui_shell_hand(const char *line, void (*cb)(const char *reply, void *d), void *d)
 {
-	static int watched; int fd = hand_fd(); if (fd < 0 || !line || strchr(line, '\n')) return 0;
-	if (!watched) { GIOChannel *ch = g_io_channel_unix_new(fd); g_io_add_watch(ch, G_IO_IN | G_IO_HUP | G_IO_ERR, hand_in, NULL); g_io_channel_unref(ch); watched = 1; }
+	int fd = hand_fd(); if (fd < 0 || !line || strchr(line, '\n')) return 0; hand_watch(fd);
 	size_t n = strlen(line), o = 0; while (o < n) { ssize_t w = send(fd, line + o, n - o, MSG_NOSIGNAL); if (w < 0 && errno == EINTR) continue; if (w <= 0) return 0; o += w; }
 	if (send(fd, "\n", 1, MSG_NOSIGNAL) != 1) return 0;
 	HAND_CB = cb; HAND_D = d; return 1;

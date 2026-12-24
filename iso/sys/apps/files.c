@@ -14,6 +14,8 @@
  *     opens no file and no folder by itself, so the session, the lock, the per-account users and the confinement hold for it as for the page;
  *   - a file is opened by the desktop's page, in the app the page picks (openPath): this program only names it to the native shell, on the
  *     socket the shell gave it when it started it (rudolf-ui.c rui_shell_hand; rudolf-native.c's fx_*), which no other program has;
+ *   - the Desktop folder lists the desktop's app shortcuts above its files, as the page's does: the shell, which has the desktop, sends them
+ *     on that socket (its fx_desk), and does what is chosen of them;
  *   - the names of files are untrusted: they are parsed by a reader that takes nothing but JSON (below), made valid UTF-8 for the screen
  *     only, drawn as one line of plain text (never as markup), and escaped byte by byte into a request; a name that holds a "/" or is "."
  *     or ".." is not taken at all;
@@ -242,6 +244,14 @@ static Folder *folder_read(Path *p)   /* (on a thread: nothing of GTK's here) */
 	g_hash_table_unref(k.by); g_free(rel); malloc_trim(0); return f;   /* (a large answer's memory given back at once) */
 }
 
+/* ------------------------------------------------------------------ the desktop's app shortcuts (My Computer, Notepad...), which the page's File
+   Explorer lists first in the account's Desktop folder (files25.js deskLinks): not files, so never counted, sorted or chosen with them; opened
+   as on the desktop, and in their menu taken off it or pinned. The native shell sends them (shell_line) */
+typedef struct { Ent e; char *cell, *k; int rm; GdkPixbuf *pix; cairo_surface_t *im; int px; } Lnk;   /* e: what the views draw (its name, "Shortcut", its emoji); cell: its name on the desktop, k: the app the taskbar knows (NULL: none); rm: it can be taken off; im: its picture at PX px */
+static GPtrArray *LNK; static int LS = -1, LF;   /* the one chosen (by itself, beside the files chosen, as in the page), and whether the keys are on it */
+static void lnk_free(gpointer p) { Lnk *l = p; if (l->e.v != l->e.n) g_free(l->e.v); g_free(l->e.n); g_free((char *)l->e.icon); g_free(l->cell); g_free(l->k); if (l->pix) g_object_unref(l->pix); if (l->im) cairo_surface_destroy(l->im); g_free(l); }
+#define LN(i) ((Lnk *)g_ptr_array_index(LNK, i))
+
 /* ------------------------------------------------------------------ the pane: where it is, what is chosen, its order */
 typedef struct { Path *p; } Place;
 static Folder *F;                       /* the folder shown */
@@ -259,6 +269,11 @@ static void drive_free(gpointer p) { Drive *d = p; g_free(d->dev); g_free(d->lab
 typedef struct { Path *p; int ok, dir; } Fav; static GPtrArray *FAVS;
 static void fav_free(gpointer p) { Fav *f = p; g_ptr_array_unref(f->p); g_free(f); }
 static void redraw(void); static void go(Path *p, int rec); static void page_at(Path *p);
+static int nlnk(void)   /* (how many are listed here: all of them in the account's Desktop folder, none anywhere else) */
+{
+	if (!F || !LNK->len || F->path->len != 4) return 0; Path *d = path_home("DESKTOP"); int on = path_eq(d, F->path); g_ptr_array_unref(d); return on ? (int)LNK->len : 0;
+}
+static void lnk_clear(void) { LS = -1; LF = 0; }   /* (the page draws its rows again: none of them is chosen any more) */
 static void note(const char *fmt, ...) { if (!getenv("RUDOLF_FILES_STATE")) return; if (!NOTES) NOTES = g_string_new(NULL); va_list a; va_start(a, fmt); char *b = g_strdup_vprintf(fmt, a); va_end(a); g_string_append_printf(NOTES, "act %s\n", b); g_free(b); if (NOTES->len > 20000) g_string_erase(NOTES, 0, NOTES->len - 15000); redraw(); }
 static void say(int bad, const char *fmt, ...) { va_list a; va_start(a, fmt); g_free(SAY); SAY = g_strdup_vprintf(fmt, a); va_end(a); SAYBAD = bad; SAYT = g_get_monotonic_time(); redraw(); }
 
@@ -305,7 +320,7 @@ static void sort_keep(void)   /* (xsortSet: the whole record written again with 
 	g_free(k); g_string_free(v, TRUE); rui_jfree(m);
 }
 static void view_reset(void); static void sel_clear(void) { g_hash_table_remove_all(SEL); g_clear_pointer(&ANCHOR, g_free); g_clear_pointer(&LAST, g_free); }
-static void sort_to(int k, int d) { if (!F) return; SK = k; SD = d; order(); view_reset(); sort_keep(); redraw(); }
+static void sort_to(int k, int d) { if (!F) return; SK = k; SD = d; lnk_clear(); order(); view_reset(); sort_keep(); redraw(); }
 
 /* ---- going somewhere: the folder read on a thread, shown when it comes (the one before it stays until then) */
 typedef struct { guint gen; Path *p; int rec; Folder *f; char *sel; } Job;   /* sel: a name to choose once it is there (Open file location) */
@@ -323,7 +338,7 @@ static gboolean job_done(gpointer d)
 	else if (f->err && !f->e->len) { if (is_recent(j->p)) say(1, "%s: %s.", rui_tr("Recent"), f->err); else { char *n = shown(PN(j->p, j->p->len - 1)); say(1, "%s: %s.", n, f->err); g_free(n); } folder_free(f); }
 	else {
 		if (j->rec == 1 && F && !same) { g_ptr_array_add(BACK, path_dup(F->path)); if (!is_recent(j->p)) g_ptr_array_set_size(FWD, 0); }
-		if (!same) { sel_clear(); SY = 0; } g_clear_pointer(&SAY, g_free);
+		if (!same) { sel_clear(); SY = 0; } g_clear_pointer(&SAY, g_free); lnk_clear();
 		folder_free(F); F = f; F->id = ++FID; if (!is_recent(F->path)) { if (UNDER) g_ptr_array_unref(UNDER); UNDER = path_dup(F->path); } if (!same) sort_sync(); order(); view_reset();
 		if (g_hash_table_size(SEL)) { GHashTable *s = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL); for (guint i = 0; i < F->e->len; i++) { Ent *e = g_ptr_array_index(F->e, i); if (g_hash_table_contains(SEL, e->n)) g_hash_table_add(s, g_strdup(e->n)); } g_hash_table_unref(SEL); SEL = s; }   /* (what was chosen and is still there) */
 		char *t = path_join(F->path, "\\"), *s = shown(t), *ti = g_strdup_printf("%s - %s%s", rui_tr("File Explorer"), s, F->path->len == 1 && !is_recent(F->path) ? "\\" : ""); gtk_window_set_title(GTK_WINDOW(W->win), ti); g_free(t); g_free(s); g_free(ti);
@@ -361,6 +376,24 @@ static void open_ent(Ent *e)
 {
 	Path *p = path_dup(e->at ? e->at : F->path); if (!e->at) g_ptr_array_add(p, g_strdup(e->n)); if (e->d) go(p, 1); else open_file(p); g_ptr_array_unref(p);
 }
+
+/* ---- what the native shell sends by itself: "desk {...}", the desktop's shortcuts, at the start and whenever they change (rudolf-native.c
+   fx_desk), and whether the screen has high contrast's contrast already */
+static void view_reset(void);
+static void shell_line(const char *l)
+{
+	if (strncmp(l, "desk ", 5)) return; RuiJ *o = rui_jparse(l + 5), *a = rui_jprop(o, "icons"), *pics = rui_jprop(o, "pics"); if (!o) return; note("desk %d", rui_jlen(a));
+	rui_colour_vision(W, rui_jnum(o, "gamma", 0) != 0); if (rui_jtype(a) != 4) { rui_jfree(o); return; }   /* (the desktop's icons are not there yet: those known are kept) */
+	g_ptr_array_set_size(LNK, 0); lnk_clear();
+	for (int i = 0; i < rui_jlen(a) && i < 200; i++) { RuiJ *x = rui_jat(a, i); const char *c = rui_jstr(x, "c"), *n = rui_jstr(x, "n"), *ic = rui_jstr(x, "e"), *k = rui_jstr(x, "k"), *p = rui_jstr(x, "p"); if (!c || !n || !*n) continue;
+		Lnk *q = g_new0(Lnk, 1); q->e.n = g_strdup(n); q->e.v = shown(n); q->e.type = "Shortcut"; q->e.icon = g_strdup(ic && *ic ? ic : "🔗"); q->cell = g_strdup(c); q->k = g_strdup(k); q->rm = rui_jnum(x, "rm", 0) != 0;
+		const char *b = p ? rui_jstr(pics, p) : NULL; if (b) { gsize sz = 0; guchar *d = g_base64_decode(b, &sz); GdkPixbufLoader *ld = gdk_pixbuf_loader_new_with_type("png", NULL);   /* (PNG and nothing else) */
+			if (ld) { int ok = gdk_pixbuf_loader_write(ld, d, sz, NULL); ok = gdk_pixbuf_loader_close(ld, NULL) && ok; GdkPixbuf *px = ok ? gdk_pixbuf_loader_get_pixbuf(ld) : NULL; if (px) q->pix = g_object_ref(px); g_object_unref(ld); } g_free(d); }
+		g_ptr_array_add(LNK, q); }
+	rui_jfree(o); view_reset(); redraw();
+}
+static void lnk_ask(const char *what, Lnk *l) { char *s = g_strdup_printf("desk%s %s", what, l->cell); if (!ask(s)) ask_failed(); g_free(s); }
+static int lnk_single(void) { RuiJ *o = ls_get("bd95set"); int y = rui_jbool(rui_jprop(o, "x"), "msingle"); rui_jfree(o); return y; }   /* (Mouse › Open files and folders with a single click: in File Explorer the page has it for these alone) */
 
 /* ---- how much is in the folders in view, asked for on a thread as they are drawn (a folder's own answer does not say it) */
 typedef struct { guint id; GPtrArray *n, *rel; GArray *c; } Kids; static int KBUSY;
@@ -446,7 +479,7 @@ static void framed(cairo_t *cr, double x, double y, double w, double h, double r
 }
 
 /* ------------------------------------------------------------------ the window drawn: where each thing is (device px) is kept for the pointer */
-enum { H_NAV, H_CMD, H_SORT, H_VIEW, H_SIDE, H_TH, H_ROW, H_TABX, H_PANE, H_SBAR, H_SSBAR };
+enum { H_NAV, H_CMD, H_SORT, H_VIEW, H_SIDE, H_TH, H_ROW, H_TABX, H_PANE, H_SBAR, H_SSBAR, H_LNK };
 typedef struct { int k, i; double x, y, w, h; int off; } Hit;
 static GArray *HITS; static int HK = -1, HI = -1;   /* (what the pointer is over) */
 static void hit(int k, int i, double x, double y, double w, double h, int off) { Hit a = { k, i, x, y, w, h, off }; g_array_append_val(HITS, a); }
@@ -531,7 +564,7 @@ static void side_draw(cairo_t *cr, double x, double y, double H)
 }
 
 /* ---- the folder's rows: the details' table (its columns as wide as Chromium lays them out) and the icons' grid */
-static double COLW[4], HEADH, ROWH, ALLH, PX, PY, PW, PH; static int GCOLS; static double GW;
+static double COLW[4], HEADH, ROWH, LROWH, LTOP, ALLH,   /* (LROWH: a shortcut's row; LTOP: all of theirs, above the files') */ PX, PY, PW, PH; static int GCOLS; static double GW;
 static GArray *GY;   /* (the icon view: where each row of icons begins, as far as they are measured) */
 /* (what the pointer could press is forgotten until it is drawn again, so a press between a folder's coming and its drawing never lands on
    what has moved, or on a row that is no longer there) */
@@ -550,6 +583,18 @@ static Line name_line(Ent *e)
 	PangoAttrList *al = pango_attr_list_new(); PangoAttribute *sz = pango_attr_size_new_absolute(Z(N.tb_fs[0] / 1.2) * PANGO_SCALE), *op = pango_attr_foreground_alpha_new(lround(.6 * 65535)); sz->start_index = op->start_index = from; pango_attr_list_insert(al, sz); pango_attr_list_insert(al, op); pango_layout_set_attributes(n.l, al); pango_attr_list_unref(al);
 	int w, h; pango_layout_get_size(n.l, &w, &h); n.w = w / (double)PANGO_SCALE; return n;
 }
+/* a shortcut's picture PX px square (an account with Emoji for its icons has none: its emoji is written), kept at that size */
+static void lnk_pic(cairo_t *cr, Lnk *l, double x, double y, double size)
+{
+	int px = MAX(1, (int)lround(size)); if (!l->im || l->px != px) { if (l->im) cairo_surface_destroy(l->im); l->im = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, px, px); l->px = px; cairo_t *c = cairo_create(l->im); double w = gdk_pixbuf_get_width(l->pix), h = gdk_pixbuf_get_height(l->pix), k = px / fmax(w, h);
+		cairo_translate(c, (px - w * k) / 2, (px - h * k) / 2); cairo_scale(c, k, k); gdk_cairo_set_source_pixbuf(c, l->pix, 0, 0); cairo_pattern_set_filter(cairo_get_source(c), CAIRO_FILTER_GOOD); cairo_paint(c); cairo_destroy(c); }
+	cairo_set_source_surface(cr, l->im, round(x), round(y)); cairo_paint(cr);
+}
+static double xheight(double px) { static double was, h; if (was != Z(px)) { was = Z(px); PangoLayout *l = layout("x", px, 400, 0); PangoRectangle ink; pango_layout_get_extents(l, &ink, NULL); h = ink.height / (double)PANGO_SCALE; g_object_unref(l); } return h; }
+/* a shortcut's line in the details: its picture's box, 18 px with its middle half an x above the line's foot (vertical-align: middle), and its name in
+   italics after a space. a, d: how far the line reaches above and below that foot */
+static void lnk_ad(double *a, double *d, double *top) { base_ad(N.tb_fs[0], 400, a, d); *top = xheight(N.tb_fs[0]) / 2 + Z(N.lb_w[0]) / 2; *a = fmax(*a, *top); *d = fmax(*d, Z(N.lb_w[0]) - *top); }
+static Line lnk_name(Lnk *l) { char *t = g_strconcat(" ", l->e.v, NULL); Line n = { layout(t, N.tb_fs[0], 400, 1), 0, 0, 0 }; g_free(t); int w, h; pango_layout_get_size(n.l, &w, &h); n.w = w / (double)PANGO_SCALE; base_ad(N.tb_fs[0], 400, &n.a, &n.d); return n; }
 static char *head(int c) { static const char *const T[4] = { "Name", "Modified", "Type", "Size" }; return g_strdup_printf("%s%s", T[c], SK == c ? SD > 0 ? " ▴" : " ▾" : ""); }
 static void cols(double w)
 {
@@ -559,14 +604,20 @@ static void cols(double w)
 		for (guint i = 0; i < F->e->len; i++) { Ent *e = g_ptr_array_index(F->e, i); if (c == 2) { if (e->type == seen) continue; seen = e->type; } char *t = c == 2 || c == 0 ? NULL : cell(e, c); double x = fastw(t ? t : c == 2 ? e->type : e->v, N.tb_fs[0]) + (c == 0 && e->sub ? fastw(e->sub, N.tb_fs[0] / 1.2) : 0); g_free(t);
 			int k = 3; if (x <= best[3]) continue; while (k > 0 && x > best[k - 1]) { best[k] = best[k - 1]; who[k] = who[k - 1]; k--; } best[k] = x; who[k] = e; }
 		for (int k = 0; k < 4; k++) if (who[k]) { double x; if (c == 0) { Line n = name_line(who[k]); x = n.w; g_object_unref(n.l); } else { char *t = cell(who[k], c); x = tw(t, N.tb_fs[0], 400); g_free(t); } m[c] = fmax(m[c], fmin(x, Z(N.td_max[0]))); }
+		if (c == 0) for (int i = 0; i < nlnk(); i++) { Line n = lnk_name(LN(i)); m[c] = fmax(m[c], fmin(Z(N.lb_w[0]) + n.w, Z(N.td_max[0]))); g_object_unref(n.l); } else if (c == 2 && nlnk()) m[c] = fmax(m[c], tw("Shortcut", N.tb_fs[0], 400));
 		m[c] += pad; sum += m[c]; }
 	double x = 0; for (int c = 0; c < 4; c++) { COLW[c] = w > sum ? m[c] * w / sum : m[c]; x += COLW[c]; }
 	(void)x; COLS_OK = 1;
 }
 static void table_draw(cairo_t *cr, double x, double y, double w, double H)
 {
-	double th = lh(N.tb_fs[0], 400), hh = lh(N.tb_fs[0], (int)N.th_w[0]), b = B(); HEADH = Z(N.th_pad[0] + N.th_pad[2]) + hh + b; ROWH = Z(N.td_pad[0] + N.td_pad[2]) + th; ALLH = HEADH + ROWH * F->e->len;
-	int bar = ALLH > H + .5; if (bar) w -= SBW; static double LW; if (!COLS_OK || LW != w) { cols(w); LW = w; } SY = fmax(0, fmin(SY, ALLH - H)); double oy = y + HEADH - round(SY);
+	double th = lh(N.tb_fs[0], 400), hh = lh(N.tb_fs[0], (int)N.th_w[0]), b = B(); HEADH = Z(N.th_pad[0] + N.th_pad[2]) + hh + b; ROWH = Z(N.td_pad[0] + N.td_pad[2]) + th; double la, ld, lt; lnk_ad(&la, &ld, &lt); LROWH = Z(N.td_pad[0] + N.td_pad[2]) + la + ld; const int nl = nlnk(); LTOP = nl * LROWH; ALLH = HEADH + LTOP + ROWH * F->e->len;
+	int bar = ALLH > H + .5; if (bar) w -= SBW; static double LW; if (!COLS_OK || LW != w) { cols(w); LW = w; } SY = fmax(0, fmin(SY, ALLH - H)); double oy = y + HEADH - round(SY) + LTOP;
+	for (int i = 0; i < nl; i++) { Lnk *l = LN(i); double ry = oy - LTOP + i * LROWH, cx = x; if (ry + LROWH < y + HEADH || ry > y + H) continue; int on = LS == i, hot = !on && HK == H_LNK && HI == i; const char *fg = on ? "acfg" : "fg";
+		if (on || hot) { if (on) rui_color(cr, "ac", 1); else setc(cr, LK->hov, 1); box(cr, x, ry, w, LROWH); }
+		double foot = ry + Z(N.td_pad[0]) + la, px = cx + Z(N.td_pad[3]), bw = Z(N.lb_w[0]); Line n = lnk_name(l); rui_color(cr, fg, 1); if (l->pix) lnk_pic(cr, l, px, foot - lt, bw); else { Line e = line(l->e.icon, N.tb_fs[0], 700); PangoFontDescription *f = pango_font_description_copy(pango_layout_get_font_description(e.l)); pango_font_description_set_style(f, PANGO_STYLE_ITALIC); pango_layout_set_font_description(e.l, f); pango_font_description_free(f); put(cr, &e, px, foot - e.a, 0, 0); }
+		rui_color(cr, fg, 1); put(cr, &n, px + bw, foot - n.a, COLW[0] - Z(N.td_pad[1] + N.td_pad[3]) - bw, 0); cx += COLW[0] + COLW[1]; text(cr, l->e.type, cx + Z(N.td_pad[3]), ry + (LROWH - th) / 2, N.tb_fs[0], 400, COLW[2] - Z(N.td_pad[1] + N.td_pad[3]), 0);
+		double top = fmax(ry, y + HEADH); hit(H_LNK, i, x, top, w, fmin(ry + LROWH, y + H) - top, 0); }
 	int from = MAX(0, (int)floor((y + HEADH - oy) / ROWH)), to = MIN((int)F->e->len, (int)ceil((y + H - oy) / ROWH)); kids_want(from, to);
 	for (int i = from; i < to; i++) { Ent *e = g_ptr_array_index(F->e, i); double ry = oy + i * ROWH, cx = x; int on = g_hash_table_contains(SEL, e->n), hot = !on && HK == H_ROW && HI == i;
 		if (on || hot) { if (on) rui_color(cr, "ac", 1); else setc(cr, LK->hov, 1); box(cr, x, ry, w, ROWH); }
@@ -579,29 +630,36 @@ static void table_draw(cairo_t *cr, double x, double y, double w, double H)
 static PangoLayout *icon_name(Ent *e) { PangoLayout *l = layout(e->v, N.gi_fs[0], 400, 0); pango_layout_set_width(l, floor(Z(N.gi_w[0]) * PANGO_SCALE)); pango_layout_set_wrap(l, PANGO_WRAP_WORD_CHAR); pango_layout_set_alignment(l, PANGO_ALIGN_CENTER);
 	PangoAttrList *al = pango_attr_list_new(); pango_attr_list_insert(al, pango_attr_insert_hyphens_new(FALSE)); pango_layout_set_attributes(l, al); pango_attr_list_unref(al); return l; }   /* (a name cut where it must be takes no hyphen that is not in it) */
 static int icon_lines(Ent *e) { if (fastw(e->v, N.gi_fs[0]) < Z(N.gi_w[0]) - 2) return 1; PangoLayout *l = icon_name(e); int n = pango_layout_get_line_count(l); g_object_unref(l); return n; }
+/* (the shortcuts first, then the files: the icon view's I-th; its picture's line: a shortcut's picture is 1.25 of the writing's size, a quarter of it below the line) */
+static Ent *grid_at(int i, Lnk **l) { int nl = nlnk(); *l = i < nl ? LN(i) : NULL; return *l ? &(*l)->e : g_ptr_array_index(F->e, i - nl); }
+static double grid_bh(const Lnk *l) { if (!l || !l->pix) return lh(N.gb_fs[0], 400); double a, d; base_ad(N.gb_fs[0], 400, &a, &d); return fmax(a, Z(N.gb_fs[0]) * (N.ico[0] - N.ico[1])) + fmax(d, Z(N.gb_fs[0]) * N.ico[1]); }
 /* (the rows of icons measured as they are needed: down to WANT px, and 4 ms' worth more; the rest taken as tall as the ones before) */
 static int grid_measure(double want)
 {
-	int rows = (F->e->len + GCOLS - 1) / GCOLS; double nl = lh(N.gi_fs[0], 400), bh = lh(N.gb_fs[0], 400), pad = Z(N.gi_pad[0] + N.gi_pad[2]), gap = Z(N.g_gap[0]); gint64 t0 = g_get_monotonic_time();
+	const int all = F->e->len + nlnk(); int rows = (all + GCOLS - 1) / GCOLS; double nl = lh(N.gi_fs[0], 400), bh = lh(N.gb_fs[0], 400), pad = Z(N.gi_pad[0] + N.gi_pad[2]), gap = Z(N.g_gap[0]); gint64 t0 = g_get_monotonic_time();
 	if (!GY->len) { double z = Z(N.g_pad[0]); g_array_append_val(GY, z); }
-	while ((int)GY->len <= rows) { int r = GY->len - 1; double y = g_array_index(GY, double, r); if (y > want && g_get_monotonic_time() - t0 > 4000) break; int n = 1; for (int i = r * GCOLS; i < MIN((r + 1) * GCOLS, (int)F->e->len); i++) n = MAX(n, icon_lines(g_ptr_array_index(F->e, i))); y += pad + bh + n * nl + gap; g_array_append_val(GY, y); }
+	while ((int)GY->len <= rows) { int r = GY->len - 1; double y = g_array_index(GY, double, r); if (y > want && g_get_monotonic_time() - t0 > 4000) break; double most = 0; for (int i = r * GCOLS; i < MIN((r + 1) * GCOLS, all); i++) { Lnk *l; Ent *e = grid_at(i, &l); most = fmax(most, grid_bh(l) + icon_lines(e) * nl); } y += pad + most + gap; g_array_append_val(GY, y); }
 	int done = GY->len - 1; double end = g_array_index(GY, double, done); ALLH = end + (rows - done) * (done ? (end - Z(N.g_pad[0])) / done : pad + bh + nl + gap) - gap + Z(N.g_pad[2]); return done >= rows;
 }
 static guint MORE;   /* (the rows out of view measured while there is nothing else to do; the bar then drawn again) */
-static gboolean grid_more(gpointer d) { (void)d; if (F && VIEW && GCOLS && F->e->len && !grid_measure(-1)) return G_SOURCE_CONTINUE; MORE = 0; redraw(); return G_SOURCE_REMOVE; }
+static gboolean grid_more(gpointer d) { (void)d; if (F && VIEW && GCOLS && (F->e->len || nlnk()) && !grid_measure(-1)) return G_SOURCE_CONTINUE; MORE = 0; redraw(); return G_SOURCE_REMOVE; }
 static void grid_draw(cairo_t *cr, double x, double y, double w, double H)
 {
-	static double LW; double full = w; int all = 0;
+	static double LW; double full = w; int all = 0; const int cnt = F->e->len + nlnk();
 	/* (without a bar when all of it fits; a folder whose rows cannot, each at its shortest, is not measured twice, once for each width) */
 	double least = Z(N.gi_pad[0] + N.gi_pad[2] + N.g_gap[0]) + lh(N.gb_fs[0], 400) + lh(N.gi_fs[0], 400); int most = MAX(1, (int)floor((full + Z(N.g_gap[0])) / Z(N.g_min[0] + N.g_gap[0])));
-	for (int bar = ceil((double)F->e->len / most) * least > H; bar < 2; bar++) { w = full - (bar ? SBW : 0); int n = MAX(1, (int)floor((w - Z(N.g_pad[1] + N.g_pad[3]) + Z(N.g_gap[0]) + .01) / Z(N.g_min[0] + N.g_gap[0]))); GW = (w - Z(N.g_pad[1] + N.g_pad[3]) - (n - 1) * Z(N.g_gap[0])) / n; if (n != GCOLS || LW != w) { GCOLS = n; g_array_set_size(GY, 0); LW = w; } all = grid_measure(SY + H); if (!bar && ALLH <= H + .5) break; }
+	for (int bar = ceil((double)cnt / most) * least > H; bar < 2; bar++) { w = full - (bar ? SBW : 0); int n = MAX(1, (int)floor((w - Z(N.g_pad[1] + N.g_pad[3]) + Z(N.g_gap[0]) + .01) / Z(N.g_min[0] + N.g_gap[0]))); GW = (w - Z(N.g_pad[1] + N.g_pad[3]) - (n - 1) * Z(N.g_gap[0])) / n; if (n != GCOLS || LW != w) { GCOLS = n; g_array_set_size(GY, 0); LW = w; } all = grid_measure(SY + H); if (!bar && ALLH <= H + .5) break; }
 	SY = fmax(0, fmin(SY, ALLH - H)); double nl = lh(N.gi_fs[0], 400), bh = lh(N.gb_fs[0], 400), iw = Z(N.gi_w[0] + N.gi_pad[1] + N.gi_pad[3]);
 	for (guint r = 0; r + 1 < GY->len; r++) { double ry = y + g_array_index(GY, double, r) - round(SY), rh = g_array_index(GY, double, r + 1) - g_array_index(GY, double, r) - Z(N.g_gap[0]); if (ry + rh < y) continue; if (ry > y + H) break;
-		for (int c = 0; c < GCOLS; c++) { int i = r * GCOLS + c; if (i >= (int)F->e->len) break; Ent *e = g_ptr_array_index(F->e, i); double ix = x + Z(N.g_pad[3]) + c * (GW + Z(N.g_gap[0])); int on = g_hash_table_contains(SEL, e->n), hot = !on && HK == H_ROW && HI == i;
+		for (int c = 0; c < GCOLS; c++) { int i = r * GCOLS + c; if (i >= cnt) break; Lnk *ln; Ent *e = grid_at(i, &ln); const int hk = ln ? H_LNK : H_ROW; if (!ln) i -= cnt - F->e->len; double ix = x + Z(N.g_pad[3]) + c * (GW + Z(N.g_gap[0])); int on = ln ? LS == i : g_hash_table_contains(SEL, e->n), hot = !on && HK == hk && HI == i;
 			if (on || hot) { if (on) rui_color(cr, "ac", 1); else setc(cr, LK->hov, 1); double x0 = round(ix), y0 = round(ry); rr(cr, x0, y0, round(ix + iw) - x0, round(ry + rh) - y0, Z(N.gi_r[0])); cairo_fill(cr); }
-			double tx = ix + Z(N.gi_pad[3]), ty = ry + Z(N.gi_pad[0]); rui_color(cr, on ? "acfg" : "fg", 1); text(cr, e->icon, tx, ty, N.gb_fs[0], 400, Z(N.gi_w[0]), 2); ty += bh; PangoLayout *l = icon_name(e); double a, d; base_ad(N.gi_fs[0], 400, &a, &d); int k = 0;
+			double tx = ix + Z(N.gi_pad[3]), ty = ry + Z(N.gi_pad[0]); rui_color(cr, on ? "acfg" : "fg", 1);
+			if (ln && ln->pix) { double a, d, sz = Z(N.gb_fs[0]) * N.ico[0]; base_ad(N.gb_fs[0], 400, &a, &d); lnk_pic(cr, ln, tx + (Z(N.gi_w[0]) - sz) / 2, ty + fmax(a, Z(N.gb_fs[0]) * (N.ico[0] - N.ico[1])) - Z(N.gb_fs[0]) * (N.ico[0] - N.ico[1]), sz); rui_color(cr, on ? "acfg" : "fg", 1); } else text(cr, e->icon, tx, ty, N.gb_fs[0], 400, Z(N.gi_w[0]), 2);
+			ty += ln ? grid_bh(ln) : bh; double foot = ty; PangoLayout *l = icon_name(e); double a, d; base_ad(N.gi_fs[0], 400, &a, &d); int k = 0;
 			PangoLayoutIter *it = pango_layout_get_iter(l); do { PangoRectangle lg; pango_layout_iter_get_line_extents(it, NULL, &lg); cairo_move_to(cr, tx + lg.x / (double)PANGO_SCALE, round(ty + k++ * nl + a)); pango_cairo_show_layout_line(cr, pango_layout_iter_get_line_readonly(it)); } while (pango_layout_iter_next_line(it)); pango_layout_iter_free(it); g_object_unref(l);
-			double top = fmax(ry, y); hit(H_ROW, i, ix, top, iw, fmin(ry + rh, y + H) - top, 0); } }
+			if (ln) { Line ar = line("↗", N.la_fs[0], 400); double b = B(), w1 = 2 * b + Z(N.la_pad[1] + N.la_pad[3]) + ar.w, h1 = 2 * b + Z(N.la_fs[0]), ax = tx - Z(N.la_at[0]), ay = foot + Z(N.la_at[1]) - h1; double o = (Z(N.la_fs[0]) - ar.a - ar.d) / 2;   /* (its arrow, over the name; its line as tall as its writing: line-height 1) */
+				framed(cr, ax, ay, w1, h1, Z(N.la_r[0]), LK->la_bg, LK->la_bd, 1); setc(cr, LK->la_fg, 1); put(cr, &ar, ax + b + Z(N.la_pad[3]), ay + b + o, 0, 0); }
+			double top = fmax(ry, y); hit(hk, i, ix, top, iw, fmin(ry + rh, y + H) - top, 0); } }
 	if (ALLH > H + .5) { sbar(cr, x + w, y, H, H, ALLH, SY); hit(H_SBAR, 0, x + w, y, SBW, H, 0); }
 	if (!all && !MORE) MORE = g_idle_add_full(G_PRIORITY_LOW, grid_more, NULL, NULL);
 }
@@ -609,7 +667,7 @@ static void pane_draw(cairo_t *cr, double x, double y, double w, double H)
 {
 	PX = x; PY = y; PW = w; PH = H; hit(H_PANE, 0, x, y, w, H, 0); cairo_save(cr); cairo_rectangle(cr, round(x), y, w, H); cairo_clip(cr); const char *msg = NULL;
 	if (BUSY == 2 || !F) msg = BUSY == 2 ? "Loading…" : "";
-	else { if (VIEW == 0) table_draw(cr, x, y, w, H); else if (F->e->len) grid_draw(cr, x, y, w, H); if (!F->e->len) msg = is_recent(F->path) ? "Files you open show up here." : "This folder is empty."; }
+	else { if (VIEW == 0) table_draw(cr, x, y, w, H); else if (F->e->len || nlnk()) grid_draw(cr, x, y, w, H); if (!F->e->len && !nlnk()) msg = is_recent(F->path) ? "Files you open show up here." : "This folder is empty."; }
 	if (msg && *msg) { setc(cr, LK->empty_fg, 1); text(cr, rui_tr(msg), x + Z(N.empty_pad[3]), y + (F && BUSY != 2 && VIEW == 0 ? HEADH : 0) + Z(N.empty_pad[0]), RUI.fs, 400, w - Z(N.empty_pad[1] + N.empty_pad[3]), 2); }
 	cairo_restore(cr);
 }
@@ -668,9 +726,10 @@ static gboolean state_go(gpointer d)
 	g_string_append_printf(s, "path %s\nbusy %d\ncount %d\nmore %d\nsort %s %d\nview %s\nsel %d\nscroll %.0f %.0f\nhist %d %d\nsay %s\nrect body %d %d %d %d\n", p, BUSY, F ? (int)F->e->len : -1, F ? F->more : 0, SORTS[SK].k, SD, VIEWS[VIEW].k, g_hash_table_size(SEL), SY, SSY, BACK->len, FWD->len, SAY ? SAY : "", ox, oy, al.width, al.height); g_free(p);
 	{ char *t = g_strdup(gtk_window_get_title(GTK_WINDOW(W->win))); g_string_append_printf(s, "title %s\nms %.0f %.1f\n", t, T_SHOWN, T_DRAW); g_free(t); }
 	g_string_append_printf(s, "cols %.2f %.2f %.2f %.2f\n", COLW[0], COLW[1], COLW[2], COLW[3]);
-	static const char *const K[] = { "nav", "cmd", "sort", "view", "side", "th", "row", "tabx", "pane", "bar", "sidebar" };
-	for (guint i = 0; i < HITS->len; i++) { Hit *h = &g_array_index(HITS, Hit, i); char *n = h->k == H_ROW && F && h->i < (int)F->e->len ? shown(((Ent *)g_ptr_array_index(F->e, h->i))->v) : h->k == H_SIDE ? g_strdup(((SItem *)g_ptr_array_index(SI, h->i))->t) : h->k == H_CMD ? g_strdup(CMDS[h->i].k) : h->k == H_NAV ? g_strdup(NAVB[h->i].k) : g_strdup("");
+	static const char *const K[] = { "nav", "cmd", "sort", "view", "side", "th", "row", "tabx", "pane", "bar", "sidebar", "link" };
+	for (guint i = 0; i < HITS->len; i++) { Hit *h = &g_array_index(HITS, Hit, i); char *n = h->k == H_ROW && F && h->i < (int)F->e->len ? shown(((Ent *)g_ptr_array_index(F->e, h->i))->v) : h->k == H_LNK && h->i < (int)LNK->len ? g_strdup(LN(h->i)->e.v) : h->k == H_SIDE ? g_strdup(((SItem *)g_ptr_array_index(SI, h->i))->t) : h->k == H_CMD ? g_strdup(CMDS[h->i].k) : h->k == H_NAV ? g_strdup(NAVB[h->i].k) : g_strdup("");
 		g_string_append_printf(s, "hit %s %d %.0f %.0f %.0f %.0f %d %s\n", K[h->k], h->i, ox + h->x, oy + h->y, h->w, h->h, h->off, n); g_free(n); }
+	for (int i = 0; i < nlnk(); i++) g_string_append_printf(s, "lnk %s%s|%s|%d\n", LS == i ? "* " : "", LN(i)->e.v, LN(i)->e.icon, LN(i)->pix != NULL);
 	if (F) for (guint i = 0; i < F->e->len && i < 60; i++) { Ent *e = g_ptr_array_index(F->e, i); g_string_append_printf(s, "ent %s", g_hash_table_contains(SEL, e->n) ? "* " : ""); for (int c = 0; c < 4; c++) { char *t = cell(e, c); g_string_append_printf(s, "%s%s", c ? "|" : "", t); g_free(t); } g_string_append_c(s, '\n'); }
 	GtkWidget *m = rui_menu_window(); if (m && gtk_widget_get_mapped(m)) { int x, y; gdk_window_get_origin(gtk_widget_get_window(m), &x, &y); g_string_append_printf(s, "menu %d %d %d %d\n", x, y, gtk_widget_get_allocated_width(m), gtk_widget_get_allocated_height(m)); }
 	if (NOTES) g_string_append(s, NOTES->str); char *t = g_strdup_printf("%s.t", f); g_file_set_contents(t, s->str, s->len, NULL); rename(t, f); g_free(t); g_string_free(s, TRUE); return G_SOURCE_REMOVE;
@@ -680,8 +739,8 @@ static void redraw(void) { if (DA) gtk_widget_queue_draw(DA); if (getenv("RUDOLF
 /* ------------------------------------------------------------------ the pointer and the keys */
 static void row_see(int i)   /* (scrollIntoView, nearest) */
 {
-	double a, h; if (VIEW == 0) { a = i * ROWH; h = ROWH; double v = PH - HEADH; if (a < SY) SY = a; else if (a + h > SY + v) SY = a + h - v; }
-	else { if (!GCOLS) return; int r = i / GCOLS; while ((int)GY->len <= r + 1) { guint n = GY->len; grid_measure(n ? g_array_index(GY, double, n - 1) + 1 : 1); if (GY->len == n) return; } a = g_array_index(GY, double, r); h = g_array_index(GY, double, r + 1) - a; if (a < SY) SY = a; else if (a + h > SY + PH) SY = a + h - PH; }
+	double a, h; if (VIEW == 0) { a = LTOP + i * ROWH; h = ROWH; double v = PH - HEADH; if (a < SY) SY = a; else if (a + h > SY + v) SY = a + h - v; }
+	else { if (!GCOLS) return; int r = (i + nlnk()) / GCOLS; while ((int)GY->len <= r + 1) { guint n = GY->len; grid_measure(n ? g_array_index(GY, double, n - 1) + 1 : 1); if (GY->len == n) return; } a = g_array_index(GY, double, r); h = g_array_index(GY, double, r + 1) - a; if (a < SY) SY = a; else if (a + h > SY + PH) SY = a + h - PH; }
 }
 static int ent_i(const char *n) { for (guint i = 0; n && i < F->e->len; i++) if (!strcmp(((Ent *)g_ptr_array_index(F->e, i))->n, n)) return i; return -1; }
 static void sel_one(int i) { Ent *e = g_ptr_array_index(F->e, i); g_hash_table_remove_all(SEL); g_hash_table_add(SEL, g_strdup(e->n)); g_free(ANCHOR); ANCHOR = g_strdup(e->n); g_free(LAST); LAST = g_strdup(e->n); g_clear_pointer(&SAY, g_free); }
@@ -694,7 +753,7 @@ static void sel_click(int i, guint st)
 	g_clear_pointer(&SAY, g_free);
 }
 static void sort_pick(int i, void *d) { (void)d; if (i >= 0 && i < 4) sort_to(i, i == 1 || i == 3 ? -1 : 1); }
-static void view_to(int v) { VIEW = v; SY = 0; view_reset(); redraw(); }
+static void view_to(int v) { VIEW = v; SY = 0; lnk_clear(); view_reset(); redraw(); }
 static void view_pick(int i, void *d) { (void)d; if (i >= 0 && i < 2) view_to(i); }
 static void list_open(Hit *h, const FKey *k, int n, const char *pre, int cur, int noff, void (*cb)(int, void *))
 {
@@ -723,6 +782,16 @@ static void fav_menu(SItem *s, double x, double y)
 	if (s->k == S_FILE) { m[n].label = rui_tr("Open file location"); m[n++].icon = "📂"; g_ptr_array_add(FM_DO, "l"); }
 	m[n].label = rui_tr("Remove from favourites"); m[n++].icon = "☆"; g_ptr_array_add(FM_DO, "r"); rui_menu(DA, x, y, s->t, m, n, fav_pick, NULL); redraw();
 }
+/* a shortcut's menu (files25.js lnkWire): Open, Remove from desktop, Pin to taskbar or Unpin from taskbar */
+static char *LM_CELL; static const char *LM_DO[3];
+static void lnk_pick(int i, void *d) { (void)d; if (i < 0 || i > 2 || !LM_DO[i]) return; for (guint k = 0; k < LNK->len; k++) if (!strcmp(LN(k)->cell, LM_CELL)) { lnk_ask(LM_DO[i], LN(k)); return; } }
+static void lnk_menu(Lnk *l, double x, double y)
+{
+	RuiMenuItem m[3] = { 0 }; int n = 0; memset(LM_DO, 0, sizeof LM_DO); g_free(LM_CELL); LM_CELL = g_strdup(l->cell); m[n].label = "Open"; m[n].icon = "↗"; LM_DO[n++] = "open";
+	if (l->rm) { m[n].label = "Remove from desktop"; m[n].icon = "➖"; LM_DO[n++] = "remove"; }
+	if (l->k) { RuiJ *s = rui_get("/api/desktop/settings"), *p = rui_jprop(s, "pins"); int on = 0; for (int i = 0; i < rui_jlen(p); i++) { const char *k = rui_jsval(rui_jat(p, i)); on |= k && !strcmp(k, l->k); } rui_jfree(s); m[n].label = on ? "Unpin from taskbar" : "Pin to taskbar"; m[n].icon = ""; LM_DO[n++] = on ? "pin0" : "pin1"; }
+	rui_menu(DA, x, y, l->e.v, m, n, lnk_pick, NULL); redraw();
+}
 static int DRAG; static double DRAG_Y, DRAG_V;   /* (a scroll bar held: 1 the folder's, 2 the sidebar's) */
 static void act(Hit *h, GdkEventButton *e)
 {
@@ -737,8 +806,9 @@ static void act(Hit *h, GdkEventButton *e)
 	case H_SIDE: { SItem *s = g_ptr_array_index(SI, h->i); if (s->k == S_GO) { Path *p = path_dup(s->p); go(p, 1); g_ptr_array_unref(p); }
 		else if (s->k == S_DRIVE) { char *a = g_strdup_printf("drive %s", s->arg); if (!ask(a)) ask_failed(); g_free(a); } else if (s->k == S_FILE) open_file(s->p);
 		else if (s->k == S_GONE) say(1, "“%s” is not there any more: it was deleted or moved outside File Explorer.", s->t); break; }
-	case H_ROW: sel_click(h->i, e->state); break;
-	case H_PANE: sel_clear(); break;
+	case H_LNK: LS = h->i; LF = 1; if (lnk_single()) lnk_ask("open", LN(h->i)); break;
+	case H_ROW: LF = 0; sel_click(h->i, e->state); break;
+	case H_PANE: LF = 0; sel_clear(); break;
 	case H_SBAR: case H_SSBAR: { int side = h->k == H_SSBAR; double *v = side ? &SSY : &SY, H = side ? SIDE_V : PH, all = side ? SIDE_H : ALLH, y = e->y - h->y, len, t = thumb(H, H, all, *v, &len);
 		if (y < SBW) *v -= Z(40); else if (y > H - SBW) *v += Z(40); else if (y < t) *v -= H * .875; else if (y > t + len) *v += H * .875; else { DRAG = side ? 2 : 1; DRAG_Y = e->y; DRAG_V = *v; } break; }
 	}
@@ -748,8 +818,9 @@ static gboolean press(GtkWidget *w, GdkEventButton *e, gpointer d)
 	(void)d; gtk_widget_grab_focus(w); Hit *q = hit_at(e->x, e->y); if (!q) return TRUE; Hit h = *q;   /* (a copy: a redraw makes the list again) */
 	if (e->button == 8 && e->type == GDK_BUTTON_PRESS) step(BACK, FWD); else if (e->button == 9 && e->type == GDK_BUTTON_PRESS) step(FWD, BACK);
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_SIDE) { SItem *s = g_ptr_array_index(SI, h.i); if (s->fav) fav_menu(s, e->x_root, e->y_root); return TRUE; }
+	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_LNK) { lnk_menu(LN(h.i), e->x_root, e->y_root); return TRUE; }
 	if (e->button != 1) return TRUE;
-	if (e->type == GDK_2BUTTON_PRESS) { if (h.k == H_ROW && !(e->state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK))) open_ent(g_ptr_array_index(F->e, h.i)); }
+	if (e->type == GDK_2BUTTON_PRESS) { if (h.k == H_ROW && !(e->state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK))) open_ent(g_ptr_array_index(F->e, h.i)); else if (h.k == H_LNK && !lnk_single()) lnk_ask("open", LN(h.i)); }
 	else if (e->type == GDK_BUTTON_PRESS) act(&h, e);
 	redraw(); return TRUE;
 }
@@ -768,6 +839,7 @@ static gboolean wheel(GtkWidget *w, GdkEventScroll *e, gpointer d)
 static gboolean key(GtkWidget *w, GdkEventKey *e, gpointer d)
 {
 	(void)w; (void)d; guint k = e->keyval; int c = e->state & GDK_CONTROL_MASK, alt = e->state & GDK_MOD1_MASK, n = F ? (int)F->e->len : 0; if (rui_menu_window()) return FALSE;
+	if (LF && LS >= 0 && LS < nlnk() && (k == GDK_KEY_Return || k == GDK_KEY_KP_Enter)) { lnk_ask("open", LN(LS)); return TRUE; }   /* (the keys are on a shortcut until another place is pressed) */
 	if (alt && k == GDK_KEY_Left) step(BACK, FWD); else if (alt && k == GDK_KEY_Right) step(FWD, BACK); else if (k == GDK_KEY_BackSpace || (alt && k == GDK_KEY_Up)) go_up();
 	else if (!F) return FALSE;
 	else if (c && (k == GDK_KEY_w || k == GDK_KEY_W)) gtk_main_quit();   /* (the last tab's close is the window's) */
@@ -819,7 +891,7 @@ int main(int argc, char **argv)
 	  if (!ACCT[0] || strspn(ACCT, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-") != strlen(ACCT)) { g_printerr("rudolf-files: nobody is signed in\n"); return 1; }
 	  char *u = g_utf8_strup(ME, -1); GString *g = g_string_new(NULL); int n = 0; for (char *p = u; *p && n < 40; p = g_utf8_next_char(p), n++) { gunichar c = g_utf8_get_char(p); g_string_append_unichar(g, c < 128 && strchr("\\/:*?\"<>|", (int)c) ? '_' : c); } snprintf(UNAME, sizeof UNAME, "%s", g->str); g_free(u); g_string_free(g, TRUE); }
 	SEL = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL); BACK = g_ptr_array_new_with_free_func((GDestroyNotify)g_ptr_array_unref); FWD = g_ptr_array_new_with_free_func((GDestroyNotify)g_ptr_array_unref); HITS = g_array_new(FALSE, FALSE, sizeof(Hit)); GY = g_array_new(FALSE, FALSE, sizeof(double));
-	SI = g_ptr_array_new_with_free_func(si_free); DISKS = g_ptr_array_new_with_free_func(drive_free); FAVS = g_ptr_array_new_with_free_func(fav_free); side_make();
+	SI = g_ptr_array_new_with_free_func(si_free); DISKS = g_ptr_array_new_with_free_func(drive_free); FAVS = g_ptr_array_new_with_free_func(fav_free); LNK = g_ptr_array_new_with_free_func(lnk_free); side_make();
 	{ RuiJ *o = ls_get("bd95set"), *s = rui_jprop(o, "x"); const char *v = rui_jstr(s, "xview"); VIEW = v && (!strcmp(v, "icons") || !strcmp(v, "thumbs")) ? 1 : 0; rui_jfree(o); }   /* (S.xview; thumbnails are icons here until step 2) */
 	/* the page's window: 900 x 560 with its title bar (34 px): its body 900 x 526 */
 	W = rui_window("files", "File Explorer", 900, 526); DA = gtk_drawing_area_new(); gtk_widget_set_can_focus(DA, TRUE); gtk_widget_set_size_request(DA, lround(Z(420)), lround(Z(260)));
@@ -827,5 +899,6 @@ int main(int argc, char **argv)
 	g_signal_connect(DA, "draw", G_CALLBACK(draw), NULL); g_signal_connect(DA, "button-press-event", G_CALLBACK(press), NULL); g_signal_connect(DA, "button-release-event", G_CALLBACK(release), NULL); g_signal_connect(DA, "motion-notify-event", G_CALLBACK(motion), NULL);
 	g_signal_connect(DA, "leave-notify-event", G_CALLBACK(leave), NULL); g_signal_connect(DA, "scroll-event", G_CALLBACK(wheel), NULL); g_signal_connect(DA, "key-press-event", G_CALLBACK(key), NULL);
 	gtk_box_pack_start(GTK_BOX(W->body), DA, TRUE, TRUE, 0); g_signal_connect(W->win, "destroy", G_CALLBACK(gtk_main_quit), NULL); rui_on_settings(restyle, NULL); gtk_widget_show_all(W->win); gtk_widget_grab_focus(DA);
+	rui_colour_vision(W, 0); rui_shell_lines(shell_line);
 	Path *p = at ? path_of(at) : path_home(NULL); go(p, 0); g_ptr_array_unref(p); g_free(at); g_thread_unref(g_thread_new("side", side_run, NULL)); gtk_main(); return 0;
 }

@@ -396,7 +396,7 @@ static double VOLB[4], CLKD[2];   /* (as drawn, the page's units from the bar's 
    window above every window when it comes) */
 static int BRI = -1, BRI_HAS, VK_SHOWN, MAG_SAVED = -1, TM_TOP; static double MAGZ = 2, BRIB[4], VKTB[4];
 static void a11y_apply(void); static void vk_sync(void); static void vk_msg(JSCValue *v); static char *shell_script(void); static void bri_set(int v); static void hk_post(const char *q, int bri);
-static void power(const char *what); static void fl_close(void); static void gamma_apply(void); static void mag_set(int on); static int mag_can(void); static void sc_settings(void);
+static void power(const char *what); static void fl_close(void); static void gamma_apply(void); static void fx_desk(void); static void mag_set(int on); static int mag_can(void); static void sc_settings(void);
 static void mag_zoom(double dz); static void bri_load(void); static double fl_lh(cairo_t *cr, int wt, double px);
 static void desk_dirty(void) { DESKD = 1; if (DESKAREA) gtk_widget_queue_draw(DESKAREA); }
 typedef struct JV JV; static void fx_cat(JV *cat); static void fx_draw(cairo_t *cr); static void fx_update(void); static int FXD;   /* (the dynamic backgrounds' moving parts: below) */
@@ -5010,7 +5010,7 @@ static void xd_init(GtkWidget *area)
    the nearest free cell (kept by rudolfd for the shell: desktop/cells, the page's places used until then); the
    icon's menu (Open) and the desktop's (Arrange icons by name, Refresh, Display Properties, File Explorer, Task Manager,
    Settings). Files on the desktop and dropping files come with item 1's second part. */
-typedef struct { char n[80], k[KN], kind[12], ic[24], icon[48], cell[96], fp[512]; int c, r, sel, full, own, gone; } DIcon;   /* (own: a shortcut of the account's own, the page's .dapp; gone: a launcher whose program is gone, .gone) */
+typedef struct { char n[80], k[KN], kind[12], ic[24], icon[48], cell[96], fp[512]; int c, r, sel, full, own, gone, ord; } DIcon;   /* (ord: its place in the page's own order, which Arrange icons by name does not change) */   /* (own: a shortcut of the account's own, the page's .dapp; gone: a launcher whose program is gone, .gone) */
 static struct { int i, on, moved; double sx, sy, dx, dy; } DID = { -1, 0, 0, 0, 0, 0, 0 };   /* (an icon being dragged, DX DY from its place) */   /* (fp: a file's or folder's path, cell: the page's key for its place) */
 static DIcon DI[96]; static int NDI; static char DI_ACCT[80]; static int DI_IS = 100;
 static char DI_MENU[8] = "-";   /* (the menu last opened, for the tests) */
@@ -5141,7 +5141,7 @@ static void di_load(JV *cat)
 		jstr(o, "n", d->n, sizeof d->n); jstr(o, "k", d->k, sizeof d->k); jstr(o, "kind", d->kind, sizeof d->kind); jstr(o, "ic", d->ic, sizeof d->ic); jstr(o, "icon", d->icon, sizeof d->icon);
 		jstr(o, "fp", d->fp, sizeof d->fp); jstr(o, "cell", d->cell, sizeof d->cell); if (!d->cell[0]) g_strlcpy(d->cell, d->n, sizeof d->cell); d->full = jbool(o, "full"); d->own = jbool(o, "own"); d->gone = jbool(o, "gone");
 		for (int j = 0; j < nw; j++) if (!strcmp(was[j], d->cell)) d->sel = 1;
-		if (d->n[0]) NDI++; }
+		d->ord = i; if (d->n[0]) NDI++; }
 	if (DI_CELLS) g_hash_table_destroy(DI_CELLS); DI_CELLS = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
 	JV *pc = jprop(cat, "cells");
 	for (int i = 0; pc && pc->t == 5 && i < pc->len; i++) { JV *v = pc->v[i]; if (jat(v, 1)) { char s[24]; snprintf(s, sizeof s, "%d,%d", (int)jat(v, 0)->n, (int)jat(v, 1)->n); g_hash_table_insert(DI_CELLS, g_strdup(pc->k[i]), g_strdup(s)); } }
@@ -5163,6 +5163,7 @@ static void di_load(JV *cat)
 		for (int j = 0; j < k; j++) { int fc, fr; di_free(c0, r0, idx[j], &fc, &fr); DI[idx[j]].c = fc; DI[idx[j]].r = fr; }
 		if (k) di_save();
 	}
+	fx_desk();   /* (a native File Explorer lists the shortcuts in its Desktop folder) */
 }
 /* 1.6.3 Part 8, item 4 ("Desktop icon removal/changes still take several minutes on Native"): the desktop's icons came only with the
    whole catalogue (desktop/apps: every app's picture drawn again, the start menu, the sounds, the statue), which a busy computer's page
@@ -5481,6 +5482,7 @@ static void di_open(int i)
 {
 	if (i < 0 || i >= NDI) return; DIcon *d = &DI[i];
 	if (d->fp[0]) { di_page(d->n, "Open", 0); return; }   /* (a file: the page opens it with its app, a folder in File Explorer) */
+	if (!strcmp(d->kind, "folder")) { app_open("explorer", "C:\\PROGRAMS"); return; }   /* (1.6.4: the Programs icon opens that folder, as the page's does (A.docs); it opened the account's home here) */
 	if (d->k[0]) app_open(d->k, NULL); else if (!strcmp(d->kind, "trash")) app_open("trash", NULL);
 }
 static void di_select(int i) { for (int k = 0; k < NDI; k++) DI[k].sel = k == i; if (DESKAREA) desk_dirty(); state_write(); }
@@ -6475,9 +6477,14 @@ static int native_app_open(const char *k, const char *extra)
    opened by naming its window rudolf-files. One line each:
      openfile C:\PATH    the file opened by the desktop's page as a double click in its File Explorer opens it (do-fs, op=open: openPath)
      page C:\PATH        the page's File Explorer at that folder; drive DEV: at that drive (what is not native yet)
+     deskopen CELL, deskremove CELL, deskpin1 CELL, deskpin0 CELL    one of the desktop's app shortcuts (by its place's name, one this shell shows,
+                         never a file's) opened, taken off the desktop, pinned to the taskbar or unpinned, as from its own menu on the desktop
+   and this shell sends it by itself, at its start and whenever they change, "desk {...}": those shortcuts (their names and pictures, which the page's
+   File Explorer lists in the Desktop folder), and whether the screen has high contrast's contrast already (its gamma).
    Nothing else is answered, and nothing while the screen is locked or nobody is signed in (app_open_ex). The path is only handed on: the
    page finds it in the account's own files, or not at all. */
-typedef struct { int fd; GString *in; } FxLink;
+typedef struct { int fd; GString *in, *out; guint wid; char acct[80], *last; } FxLink;   /* (acct: whose it is: nothing it asks is done for another account; last: the shortcuts it was sent) */
+static GSList *FXL;
 static int FX_PAGE;   /* (the page's File Explorer is asked for by rudolf-files itself: not to be answered with rudolf-files) */
 static int fx_path_ok(const char *p)   /* C:\, then names joined by single backslashes, as rudolf-files' path_line writes them */
 {
@@ -6486,20 +6493,51 @@ static int fx_path_ok(const char *p)   /* C:\, then names joined by single backs
 	for (const char *s = p + 3; *s;) { size_t k = strcspn(s, "\\"); if (!k || (k == 1 && *s == '.') || (k == 2 && s[0] == '.' && s[1] == '.')) return 0; s += k; if (*s && !*++s) return 0; }
 	return 1;
 }
-static void fx_line(const char *l)
+static void fx_shortcut(const char *what, const char *cell)
 {
-	const char *a = strchr(l, ' '); if (!a || LOCKED || !USER_ID[0]) return; size_t k = a++ - l;
+	if (!di_shown()) return; DIcon *d = NULL; int i = 0; for (; i < NDI; i++) if (!DI[i].fp[0] && !strcmp(DI[i].cell, cell)) { d = &DI[i]; break; } if (!d) return;
+	if (!strcmp(what, "open")) di_open(i);
+	else if (!strcmp(what, "remove")) { if (strcmp(d->kind, "trash")) di_page(d->n, "Remove from desktop", 1); }
+	else if (d->k[0] && (!strcmp(d->kind, "app") || !strcmp(d->kind, "computer"))) { char *e = qesc(d->k), ex[120]; snprintf(ex, sizeof ex, "&k=%s&on=%c", e, what[3]); g_free(e); tb_page("do-pin", ex, 1); }   /* (as on_di_act's) */
+}
+static void fx_line(const FxLink *x, const char *l)
+{
+	const char *a = strchr(l, ' '); if (!a || LOCKED || !USER_ID[0] || strcmp(x->acct, USER_ID)) return; size_t k = a++ - l;
 	if (k == 8 && !strncmp(l, "openfile", 8) && fx_path_ok(a) && a[3]) app_open_ex("do-fs", a, "&op=open", 2);   /* (2: the page is shown once it has a window: the file's app) */
 	else if (k == 4 && !strncmp(l, "page", 4) && fx_path_ok(a)) { FX_PAGE = 1; app_open_ex("explorer", a, NULL, 0); FX_PAGE = 0; }
 	else if (k == 5 && !strncmp(l, "drive", 5) && *a && strlen(a) < 16 && strspn(a, "abcdefghijklmnopqrstuvwxyz0123456789") == strlen(a)) { char ex[40]; snprintf(ex, sizeof ex, "&drive=%s", a); FX_PAGE = 1; app_open_ex("explorer", NULL, ex, 0); FX_PAGE = 0; }
+	else for (const char *const *w = (const char *const[]){ "open", "remove", "pin1", "pin0", NULL }; *w; w++) if (k == 4 + strlen(*w) && !strncmp(l, "desk", 4) && !strncmp(l + 4, *w, k - 4)) { fx_shortcut(*w, a); break; }
+}
+/* what is sent never waits for the program to read it: what its socket does not take now goes when it can */
+static gboolean fx_out(GIOChannel *ch, GIOCondition c, gpointer d)
+{
+	(void)ch; FxLink *x = d; if (c & G_IO_OUT) while (x->out->len) { ssize_t n = send(x->fd, x->out->str, x->out->len, MSG_DONTWAIT | MSG_NOSIGNAL); if (n < 0 && errno == EINTR) continue; if (n <= 0) { if (n < 0 && errno == EAGAIN) return G_SOURCE_CONTINUE; break; } g_string_erase(x->out, 0, n); }
+	g_string_truncate(x->out, 0); x->wid = 0; return G_SOURCE_REMOVE;   /* (all sent, or the program is gone: fx_in ends it) */
+}
+static int GAMMA_OK;   /* (below) */
+static int fx_ord(const void *a, const void *b) { return DI[*(const int *)a].ord - DI[*(const int *)b].ord; }
+static void fx_desk(void)
+{
+	if (!FXL || LOCKED) return; GString *b = g_string_new(NULL); g_string_printf(b, "desk {\"gamma\":%d", GAMMA_OK == 1);
+	if (di_shown()) { int o[96], n = 0; for (int i = 0; i < NDI; i++) if (!DI[i].fp[0]) o[n++] = i; qsort(o, n, sizeof o[0], fx_ord); GHashTable *had = g_hash_table_new(g_str_hash, g_str_equal); GString *p = g_string_new(NULL);
+		g_string_append(b, ",\"icons\":["); for (int i = 0; i < n; i++) { const DIcon *d = &DI[o[i]]; int app = d->k[0] && (!strcmp(d->kind, "app") || !strcmp(d->kind, "computer"));
+			g_string_append(b, i ? ",{\"c\":" : "{\"c\":"); json_esc(b, d->cell); g_string_append(b, ",\"n\":"); json_esc(b, d->n); g_string_append(b, ",\"e\":"); json_esc(b, d->icon); if (app) { g_string_append(b, ",\"k\":"); json_esc(b, d->k); } g_string_append_printf(b, ",\"rm\":%d", strcmp(d->kind, "trash") != 0);
+			GdkPixbuf *px = d->ic[0] && ICONS ? g_hash_table_lookup(ICONS, d->ic) : NULL; gchar *png = NULL; gsize pn = 0;
+			if (px && !g_hash_table_contains(had, d->ic) && gdk_pixbuf_save_to_buffer(px, &png, &pn, "png", NULL, NULL)) { gchar *t = g_base64_encode((guchar *)png, pn); g_free(png); g_string_append(p, p->len ? "," : ""); json_esc(p, d->ic); g_string_append_printf(p, ":\"%s\"", t); g_free(t); g_hash_table_add(had, (gpointer)d->ic); }
+			if (g_hash_table_contains(had, d->ic)) { g_string_append(b, ",\"p\":"); json_esc(b, d->ic); } g_string_append_c(b, '}'); }
+		g_string_append_printf(b, "],\"pics\":{%s}", p->str); g_string_free(p, TRUE); g_hash_table_destroy(had); }
+	g_string_append(b, "}\n");
+	for (GSList *l = FXL; l; l = l->next) { FxLink *x = l->data; if (!USER_ID[0] || strcmp(x->acct, USER_ID) || (x->last && !strcmp(x->last, b->str)) || x->out->len + b->len > 4u << 20) continue;
+		g_free(x->last); x->last = g_strdup(b->str); g_string_append_len(x->out, b->str, b->len); if (!x->wid) { GIOChannel *ch = g_io_channel_unix_new(x->fd); x->wid = g_io_add_watch(ch, G_IO_OUT | G_IO_HUP | G_IO_ERR, fx_out, x); g_io_channel_unref(ch); } }
+	g_string_free(b, TRUE);
 }
 static gboolean fx_in(GIOChannel *ch, GIOCondition c, gpointer d)
 {
 	(void)ch; FxLink *x = d; char b[4096]; ssize_t n = (c & G_IO_IN) ? recv(x->fd, b, sizeof b, MSG_DONTWAIT) : 0;
 	if (n < 0 && (errno == EAGAIN || errno == EINTR)) return G_SOURCE_CONTINUE;
-	if (n > 0) { g_string_append_len(x->in, b, n); char *nl; while ((nl = memchr(x->in->str, '\n', x->in->len))) { size_t k = nl - x->in->str; char *l = g_strndup(x->in->str, k); g_string_erase(x->in, 0, k + 1); fx_line(l); g_free(l); }
+	if (n > 0) { g_string_append_len(x->in, b, n); char *nl; while ((nl = memchr(x->in->str, '\n', x->in->len))) { size_t k = nl - x->in->str; char *l = g_strndup(x->in->str, k); g_string_erase(x->in, 0, k + 1); fx_line(x, l); g_free(l); }
 		if (x->in->len <= 8192) return G_SOURCE_CONTINUE; }   /* (no line that long is rudolf-files') */
-	close(x->fd); g_string_free(x->in, TRUE); g_free(x); return G_SOURCE_REMOVE;   /* (the window closed) */
+	FXL = g_slist_remove(FXL, x); if (x->wid) g_source_remove(x->wid); close(x->fd); g_string_free(x->in, TRUE); g_string_free(x->out, TRUE); g_free(x->last); g_free(x); return G_SOURCE_REMOVE;   /* (the window closed) */
 }
 static int files_open(const char *k, const char *file, const char *extra)
 {
@@ -6510,7 +6548,7 @@ static int files_open(const char *k, const char *file, const char *extra)
 	const char *av[3] = { bin, file, NULL }; gint src[1] = { sv[1] }, dst[1] = { 3 }; GError *er = NULL;
 	int ok = g_spawn_async_with_pipes_and_fds(NULL, (const gchar *const *)av, (const gchar *const *)env, G_SPAWN_DEFAULT, NULL, NULL, -1, -1, -1, src, dst, 1, NULL, NULL, NULL, NULL, &er);
 	g_strfreev(env); close(sv[1]); if (!ok) { close(sv[0]); fprintf(stderr, "rudolf-native: %s did not start (%s): its page instead\n", bin, er ? er->message : "?"); g_clear_error(&er); return 0; }
-	FxLink *x = g_new0(FxLink, 1); x->fd = sv[0]; x->in = g_string_new(NULL); GIOChannel *ch = g_io_channel_unix_new(x->fd); g_io_add_watch(ch, G_IO_IN | G_IO_HUP | G_IO_ERR, fx_in, x); g_io_channel_unref(ch);
+	FxLink *x = g_new0(FxLink, 1); x->fd = sv[0]; x->in = g_string_new(NULL); x->out = g_string_new(NULL); snprintf(x->acct, sizeof x->acct, "%s", USER_ID); GIOChannel *ch = g_io_channel_unix_new(x->fd); g_io_add_watch(ch, G_IO_IN | G_IO_HUP | G_IO_ERR, fx_in, x); g_io_channel_unref(ch); FXL = g_slist_prepend(FXL, x); fx_desk();
 	fprintf(stderr, "rudolf-native: %s started (the native File Explorer)\n", bin); return 1;
 }
 /* (tmtop57.js tmUrgent for the native Task Manager: above every window, restored, focused; the desktop's processes first while it is open) */
@@ -9328,7 +9366,7 @@ static void vk_msg(JSCValue *v)
 static int A11Y_VK;
 static void a11y_apply(void)
 {
-	gamma_apply();
+	gamma_apply(); fx_desk();
 	if (S.mag != MAG_SAVED) { MAG_SAVED = S.mag; if (S.mag && S.magz > 0) MAGZ = S.magz; mag_set(S.mag); } else if (mag_can()) S.mag = MAG_ON;   /* (on or off as saved; as the keys left it until then) */
 	if (S.vk && !A11Y_VK) VK_SHOWN = 1; A11Y_VK = S.vk; vk_sync();   /* (a11yApply: switched on, it shows) */
 	/* (touch mode: title bars at least 40 px, styles25.css html.touch .win>.tb; off again: the title bars' own height when the settings come) */

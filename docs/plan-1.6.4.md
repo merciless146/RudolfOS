@@ -4560,7 +4560,7 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
     as such; the switch only once its checklist passes; `iso/qt/native/files164_t.sh`, built with `RUI_WERROR=1`, every view under
     2 % of Chromium's). Built after items 1-16, in several PRs (the window and the folders; the context menu and the address bar;
     the drives; the switch). L.
-    **Status:** on a track of its own since 2026-12-23 (the owner; "Track NF" below, after the order): step 1's first PR built (nf164-files).
+    **Status:** on a track of its own since 2026-12-23 (the owner; "Track NF" below, after the order): step 1 built in three PRs (nf164-files, nf164-open, nf164-desktop).
 
 **The order:** 1, 2, 3, 4, 5, 6, 15, 7 (a, b, c), 8, 9, 10, 14, 11, 13, 12, 16, 17 (the owner's decisions of 2026-12-22). One PR at a time, each
 with the test that would have caught it, wired into a workflow; the security-sensitive ones (2, 3, 7, 10, 11, 15) say a fresh Claude
@@ -4588,7 +4588,8 @@ place. "Stays with the page" is said there for good unless the owner says otherw
 | --- | --- |
 | **The window** | |
 | 900 x 560, the sidebar and the folder, the rows of buttons that wrap, the status line; light and dark, the accent, the font, the display scaling, followed live | step 1 (built) |
-| The windows coloured with the accent (1.6.3 Part 36), high contrast, line icons instead of emoji (Personalize) | step 1, third PR |
+| The windows coloured with the accent (1.6.3 Part 36), high contrast and the other corrections of Color vision, the kinds of icons (Personalize) | step 1 (built, third PR). Rudolf, Line or Emoji icons change nothing of the page's File Explorer but the pictures of the Desktop folder's shortcuts, so the same here |
+| Touch mode's taller buttons and places, the OpenDyslexic font (Settings › Accessibility) | step 2 (found while building the third PR; no native app has them yet) |
 | Several tabs (+, Ctrl+T, Ctrl+W, the middle button), Split view (F3), the preview pane (Alt+P) and its pictures, sound, film and text | step 2 (tabs, split); the preview pane's sound and film stay with the page, the rest step 3 |
 | Reopened at sign-in where it was (`rest61.js`), put to rest when idle | step 5 |
 | **The sidebar** | |
@@ -4606,7 +4607,7 @@ place. "Stays with the page" is said there for good unless the owner says otherw
 | A click, Ctrl, Shift, the arrows, Ctrl+A, a double click and Enter on a folder, Backspace, Alt+arrows, F5 | step 1 (built) |
 | The selection box drawn with the mouse; the rest of the keyboard (item 14) | step 2 |
 | A file opened in its app, as `openPath` picks it (its default app, a Linux app, "No app on this computer opens…", Emu's games) | step 1 (built, second PR): the native shell is asked on a socket of its own and has the page do it (below) |
-| The Desktop's app shortcuts above its files, their menu | step 1, third PR (not shown until then) |
+| The Desktop's app shortcuts above its files (their pictures, chosen beside the files, never counted or sorted), a double click, Enter or the single click of Mouse settings, their menu | step 1 (built, third PR): the native shell sends them and does what is chosen (below) |
 | The status line: the count, how many are chosen, what was done or why not | step 1 (built). The page's "Storage: … used" is the browser's own storage, which no native program has: left out for good |
 | **The address and searching** | |
 | The address shown; Back, Forward, Up and their history | step 1 (built) |
@@ -4626,8 +4627,8 @@ place. "Stays with the page" is said there for good unless the owner says otherw
 | The chooser (Open and Save windows, 1.6.3 Part 22) | stays with the page |
 
 **The steps, adjusted:** 1. the window and the folders, in three PRs: the look, the sidebar, reading, going, ordering and choosing
-(**built**, nf164-files); a folder read by itself, files opened, Recent, the favourites' menu (**built**, nf164-open); then what the table
-gives "step 1, third PR". 2 to 5 as 1.6.3's Part 27 and the owner's task have them: 2 the
+(**built**, nf164-files); a folder read by itself, files opened, Recent, the favourites' menu (**built**, nf164-open); the Desktop's shortcuts,
+the windows' tint and Color vision (**built**, nf164-desktop). 2 to 5 as 1.6.3's Part 27 and the owner's task have them: 2 the
 address, making, renaming, moving and the menu; 3 the drives and places; 4 matching whatever items 6 to 16 have changed by then; 5 the
 switch, with the page's File Explorer kept and used by itself when `rudolf-files` does not start.
 
@@ -4655,6 +4656,12 @@ gets what only the other native apps ask (updates, Wi-Fi, processes…), and the
   program on the display can write, so no Linux app can have a file opened by naming its window rudolf-files. The shell checks the path's form
   and has the desktop's page open it as it opens one found by the start menu's search (`do-fs`, `openPath`): the page finds it in the account's own
   files or not at all. A name the page's paths cannot hold (a `\` in it, a control character) is not sent, and said.
+- **The Desktop's app shortcuts** (nf164-desktop): they are not files, and only the shell knows them (the page tells it: `desktop/apps`, which
+  `rudolf-files` may not ask rudolfd for and does not). The shell sends them on that same socket by itself, `desk {...}`: their names, their
+  pictures (the ones it draws on the desktop, as PNG) and whether the screen has high contrast's contrast already; again whenever they change, so one
+  taken off the desktop goes from an open Desktop folder at once. What is chosen of one goes back as `deskopen`, `deskremove`, `deskpin1` or
+  `deskpin0` and the shortcut's own name on the desktop: only one the shell shows itself, never a file's, does anything, and it is done as from
+  the icon's own menu on the desktop. The socket serves only the account that was signed in when the window opened.
 - **Until the switch** the shell starts it only with `RUDOLF_NATIVE_FILES=1` set in its environment (the tests; nothing on the computer sets it).
 - The confinement's default is still "log" (Part 11): until it is "on", a request off a list is answered and noted, for this program as for all.
 
@@ -4668,6 +4675,10 @@ gets what only the other native apps ask (updates, Wi-Fi, processes…), and the
    152.0 KB of 10.0 GB used" takes two lines and the folder's view loses 14 px; any longer message the same. (The native one uses the whole width.)
 4. **A menu's rows with no key show an empty key's pill** at their right (`base_v24.html` cmenu makes a `<kbd>` for every row): every menu of the page
    has it, and librudolf-ui draws it so on purpose.
+5. **With Line icons the Desktop folder's shortcuts have no visible picture in the light theme**: the line icons are drawn white (`a11y25.js` icSvg), for the
+   wallpaper and the taskbar, and are white on the folder's white (`files25.js` lnkIcon). (The native one shows the same pictures.)
+6. **"Open files and folders with a single click" (Mouse settings) opens only the shortcuts of the Desktop folder with one click**, not File Explorer's files
+   and folders (`files25.js` wire has no `S.msingle`).
 
 ### Blitzen, assessed (track B2)
 
