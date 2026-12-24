@@ -4545,10 +4545,102 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
     as such; the switch only once its checklist passes; `iso/qt/native/files164_t.sh`, built with `RUI_WERROR=1`, every view under
     2 % of Chromium's). Built after items 1-16, in several PRs (the window and the folders; the context menu and the address bar;
     the drives; the switch). L.
+    **Status:** on a track of its own since 2026-12-23 (the owner; "Track NF" below, after the order): step 1's first PR built (nf164-files).
 
 **The order:** 1, 2, 3, 4, 5, 6, 15, 7 (a, b, c), 8, 9, 10, 14, 11, 13, 12, 16, 17 (the owner's decisions of 2026-12-22). One PR at a time, each
 with the test that would have caught it, wired into a workflow; the security-sensitive ones (2, 3, 7, 10, 11, 15) say a fresh Claude
 session should review them before the merge.
+
+#### Track NF: File Explorer as a native program, `rudolf-files` (item 17, on its own track)
+
+**The owner, 2026-12-23:** "Keep them on 1.6.4 and complete them" (18:27 CST), then, to a task of its own that starts now beside items 6
+to 16, with the catch that some of those change how File Explorer behaves and the native one must be updated to match: "Yes, set up the
+separate task and run it. Make the necessary fixes as well." (18:29 CST). So item 17 no longer waits for items 1 to 16. Track A2 keeps the
+page's File Explorer (`desktop/files25.js`) and Archive Manager; track NF keeps `iso/sys/apps/files.c`, and never changes the page to suit it:
+Chromium mode's page is the baseline. **Until the switch (step 5) nothing opens `rudolf-files`:** it is built, shipped and tested only.
+Every PR of this track wants a fresh Claude session's review before its merge.
+
+**The page's window today (measured 2026-12-23, this container, `files164_t.js`):** 72.2 MB of its own (RssAnon) and 122.1 MB PSS for
+Chromium's renderer of `#app=explorer` standing at its sign-in, so before any account's files are in it (a WebKit window on the Vivobook: about
+100 MB, 1.6.3's Part 27); with a home of 238,334 files the page holds 159 MB (item 7). **`rudolf-files`, step 1, the same folder open:** 14.9 MB of its own and 46.0 MB PSS,
+the same after listing a home of 263,334 files.
+
+**The checklist**, from the page's code (`files25.js` and what it calls) and its tests. "Native in step N" is built in that step and tested
+against the page; until then the row is drawn as the page draws one that cannot be pressed, or opens the page's File Explorer at that
+place. "Stays with the page" is said there for good unless the owner says otherwise.
+
+| What the page's File Explorer does | Native |
+| --- | --- |
+| **The window** | |
+| 900 x 560, the sidebar and the folder, the rows of buttons that wrap, the status line; light and dark, the accent, the font, the display scaling, followed live | step 1 (built) |
+| The windows coloured with the accent (1.6.3 Part 36), high contrast, line icons instead of emoji (Personalize) | step 1, second PR |
+| Several tabs (+, Ctrl+T, Ctrl+W, the middle button), Split view (F3), the preview pane (Alt+P) and its pictures, sound, film and text | step 2 (tabs, split); the preview pane's sound and film stay with the page, the rest step 3 |
+| Reopened at sign-in where it was (`rest61.js`), put to rest when idle | step 5 |
+| **The sidebar** | |
+| Home and its six folders, Favourites (folders open; one that is gone is grey), This computer (C:, Programs), Drives, Network, Trash, Folders on this device, in the page's order | step 1 (built) |
+| Recent; a favourite file opened in its app; a favourite's menu (Open, Open file location, Remove from favourites) | step 1, second PR |
+| A place as somewhere to drop files; the badge of a shared folder (Part 23) | step 2; step 3 |
+| USB drives and other partitions: listed | step 1 (built); opened natively step 3 (a press opens the page's at the drive) |
+| Games (Emu library), Network and its shares, phones and cameras, clouds and Add a cloud…, discs, ⏏ Eject, Format…, the shield on Windows' drive, the Trash's window | step 3 (the Trash's window, Add a cloud… and Format… are windows of the page's: opened, not made again) |
+| Import a folder…, Export selection to a folder… | stays with the page (the browser's own folder access) |
+| **The folder** | |
+| Details: Name, Modified, Type, Size, columns as wide as Chromium lays them out, the heading that sorts and its arrow; Icons; rows drawn as they come into view; an empty folder's words | step 1 (built) |
+| Thumbnails | step 3 (with the preview's pictures); until then Icons |
+| The order: by the four headings, the list and its arrow, kept for each folder, the account's own, Downloads newest first, folders first | step 1 (built); "Folders first" and "Use this order for all folders" in the menu, step 2 |
+| The view remembered (S.xview) | read, step 1 (built); kept, step 1, second PR |
+| A click, Ctrl, Shift, the arrows, Ctrl+A, a double click and Enter on a folder, Backspace, Alt+arrows, F5 | step 1 (built) |
+| The selection box drawn with the mouse; the rest of the keyboard (item 14) | step 2 |
+| A file opened in its app, as `openPath` picks it (its default app, a Linux app, "No app on this computer opens…", Emu's games) | step 1, second PR (an ask of the shell); until then the page's File Explorer is opened at the folder |
+| The Desktop's app shortcuts above its files, their menu | step 1, second PR (not shown until then) |
+| The status line: the count, how many are chosen, what was done or why not | step 1 (built). The page's "Storage: … used" is the browser's own storage, which no native program has: left out for good |
+| **The address and searching** | |
+| The address shown; Back, Forward, Up and their history | step 1 (built) |
+| An address typed: C:\, /folders, \\server\share, smb:// | step 2 (C:\); step 3 (the others) |
+| Search this folder; Everywhere (names, inside files, drives, phones, shares, clouds), its Type and Modified filters, Stop, Show more | step 2 (this folder); step 3 (Everywhere) |
+| **Changing files** | |
+| New folder, New file, Rename in the row, renaming several, Cut, Copy, Paste, the clipboard shared with other windows, drag and drop between windows, the progress window and Cancel | step 2 (names keep the case typed, item 15; a taken name asks or gets a free one, never overwrites, item 4; renaming several stays with the page until step 4) |
+| Delete to the Trash; Undo (Ctrl+Z) of each, to the Trash and asking first when what it made has changed (item 5) | step 2 |
+| Compress, Extract here (items 1 to 3, 6 and 10), Find duplicates…, Scan | stays with the page and Archive Manager: the menu opens them at the folder |
+| Upload, Download | stays with the page (the browser's own; Copy to another drive does it on the computer) |
+| The menu: Open, Open with…, Open in new tab, Edit in Notepad, Send a copy to…, Copy to desktop, Add to favourites, the views and orders, Refresh, Properties | step 2; Open with… and Send a copy to… (Bluetooth among them) step 3 |
+| Properties, with Permissions (Part 20, item 3) and Sharing (Part 23, item 8) | step 3 (the page's window opened until then) |
+| A system folder's administrator prompt; another account's folder refused | step 2 with the first change; refused, step 1 (built) |
+| **Beside the disk** | |
+| An account whose C:\ is not in its home yet, or whose files are in the browser's storage; Guest | stays with the page: its File Explorer opens |
+| Live updates while a folder is open (Part 20, item 4) | step 3 |
+| The chooser (Open and Save windows, 1.6.3 Part 22) | stays with the page |
+
+**The steps, adjusted:** 1. the window and the folders, in two PRs: the look, the sidebar, reading, going, ordering and choosing
+(**built**, nf164-files); then what the table gives "step 1, second PR". 2 to 5 as 1.6.3's Part 27 and the owner's task have them: 2 the
+address, making, renaming, moving and the menu; 3 the drives and places; 4 matching whatever items 6 to 16 have changed by then; 5 the
+switch, with the page's File Explorer kept and used by itself when `rudolf-files` does not start.
+
+**The page's changes to match, as they merge** (looked at each run, from `desktop/files25.js` and track A2's list): item 5 (Undo to the Trash,
+#1482) and item 6 (a cut name keeps its extension, #1488): nothing of theirs is in step 1; Undo comes with step 2 as item 5 has it, and the
+60-letter cut is in what stays with the page (extracting, uploading).
+
+**What waits for a permission (the owner's decision; nothing of it is built).** rudolfd lets a native app ask only for what is on its
+list (`rudolfd-winapi.h`, WINAPI_APPS), and `rudolf-files` may add nothing to it by itself. Step 1 needs nothing new: `home/tree`, `idbm/get`,
+`lsync`, `disks`, `desktop/settings` and `desktop/accounts` are on it already, and the page asks each of them too. But:
+- **`home/list` (one folder's names; the page asks it for the Trash).** Without it a folder is read with `home/tree`, whose answer has
+  everything below the folder: right for almost every folder and never kept, but the home's own top folder is then the whole home (238,334 files:
+  about 2 s here, 25 MB read and dropped), and a folder with more than 200,000 files below it is cut short, as in the page. With it, item 7's
+  rule holds in full: a folder's own names and nothing else.
+- **Step 2:** `home/write`, `home/mkdir`, `home/rename`, `home/copy`, `home/stat`, `home/link`. **Step 3:** `fs/list` and the rest of `fs/*` the
+  page's drives ask, `umount`, `discs`, `phones*`, `shares/*`, `cloud*`, `home/recovered` and `home/restore`.
+- **How (recommended):** the list is one for every native app today, so adding these would let Settings, Task Manager and the Office apps ask for
+  them as well. A list of its own for `rudolf-files` (winapi.py reads each program's own source; rudolfd-confine.inc picks the list by the
+  program, `/proc/PID/exe`, as it already tells a native app from the page) gives File Explorer these, takes away what it never asks (updates,
+  Wi-Fi, accounts…), and leaves the others as they are. Security-sensitive: a PR of its own, reviewed by a fresh session.
+
+**The page's own faults found while comparing (for track A2; the native one does as the page does until they are mended):**
+1. **"Modified" is not when the file was changed** but when the desktop page first saw it (`core25.js` metaScan writes `Date.now()`), and it is
+   empty for the files of a folder the page has not scanned since they came: rudolfd's `home/tree` gives the disk's own date (`m`), unused.
+2. **A small file is shown as 💽 "… · on the disk"** in every folder that is not the desktop's own, and past the first 400 small files everywhere
+   (`hdLoadTree`, `hdLoadRest`): it says how the page keeps it, not anything about the file. (The native one does not follow the 400, which
+   depends on the whole home's order.)
+3. **The status line wraps in a third of the window**: `.stat` is Security's grid of three columns too (`base_v24.html`), so "5000 item(s) · Storage:
+   152.0 KB of 10.0 GB used" takes two lines and the folder's view loses 14 px; any longer message the same. (The native one uses the whole width.)
 
 ### Blitzen, assessed (track B2)
 
