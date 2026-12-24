@@ -24,6 +24,9 @@ const hdOn=()=>!!(HD.acct&&USER&&USER.disk&&HOME&&!HOMELOCKED&&uid()==HD.acct);
 const hdQ=()=>'acct='+encodeURIComponent(HD.acct);
 /* C:'s path inside the home (["DOCUMENTS","A.TXT"]) ↔ the disk's ("Documents/A.TXT") */
 const hdRel=parts=>parts.map((x,i)=>i==0&&HD_TOP[x]?HD_TOP[x]:x).join('/');
+/* (review of #1494) a name on the disk that the page's folders cannot hold: left out of the listing, as names starting with a dot are
+   (never changed or deleted on the disk: what is not listed is not compared) */
+const hdHid=x=>x.startsWith('.')||x==='__proto__';
 const hdParts=rel=>rel.split('/').map((x,i)=>i==0&&HD_TOPR[x]?HD_TOPR[x]:x);
 async function hdKeyHex(raw,id){const k=await crypto.subtle.importKey('raw',raw||FKRAW,'HKDF',false,['deriveBits']);
  const b=await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-512',salt:new TextEncoder().encode('rudolf-os home folder'),info:new TextEncoder().encode(id||uid())},k,512);
@@ -63,7 +66,7 @@ function hdTooBig(acct){if(HD.bigSaid===acct)return;HD.bigSaid=acct;
    one go when it comes. An administrator's one-time answer (adm) is good for one request: that tree comes whole, as before. */
 async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acct='+encodeURIComponent(acct)+'&nodot=1'+(adm?'&t='+encodeURIComponent(adm):''),split=!adm;
  const t=await rd(base+(split?'&part=first':''));const obj={},snap=new Map();if(t.more)hdTooBig(acct);
- const items=(t.items||[]).filter(i=>!i.p.split('/').some(x=>x.startsWith('.')));
+ const items=(t.items||[]).filter(i=>!i.p.split('/').some(hdHid));
  items.sort((a,b)=>a.p.length-b.p.length);
  const put=(parts,v)=>{let o=obj;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v};
  for(const i of items)if(i.d){put(hdParts(i.p),{});snap.set(i.p,{d:1})}
@@ -85,7 +88,7 @@ async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acc
    page has is replaced; a folder deleted meanwhile is not brought back. Then the open windows draw again. */
 async function hdLoadRest(r,gen){let t;try{t=await rd(r.base+'&part=rest')}catch(e){console.warn('home (the rest of the folder)',e);return}
  if(HD.gen!==gen||!HOME||HD.acct!==r.acct)return;if(t.more)hdTooBig(r.acct);
- const home=HOME,snap=HD.snap,items=(t.items||[]).filter(i=>!i.p.split('/').some(x=>x.startsWith('.'))).sort((a,b)=>a.p.length-b.p.length);let n=0;
+ const home=HOME,snap=HD.snap,items=(t.items||[]).filter(i=>!i.p.split('/').some(hdHid)).sort((a,b)=>a.p.length-b.p.length);let n=0;
  for(const i of items){if(snap.has(i.p))continue;const parts=hdParts(i.p),nm=parts.at(-1);let o=home,ok=true;
   for(const x of parts.slice(0,-1)){if(!isDir(o[x])){ok=false;break}o=o[x]}
   if(!ok)continue;
@@ -163,7 +166,7 @@ async function hdTreeSettled(gen){for(let k=0;k<3;k++){await HD.chain;const c0=H
 async function hdRefresh(){if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen;
  try{const t=await hdTreeSettled(gen);if(!t)return;
   if(HD.rrg!==gen){HD.rrg=gen;HD.rr=0;HD.dlSaid=0}HD.rr++;
-  const disk=new Map((t.items||[]).filter(i=>!i.p.split('/').some(x=>x.startsWith('.'))).map(i=>[i.p,i]));const now=hdWalk(HOME,[],new Map());let ch=0;
+  const disk=new Map((t.items||[]).filter(i=>!i.p.split('/').some(hdHid)).map(i=>[i.p,i]));const now=hdWalk(HOME,[],new Map());let ch=0;
   hdDlCheck(disk,now);
   for(const[r,i]of disk){const s=HD.snap.get(r);if(i.d){if(!s){const parts=hdParts(r);let o=HOME;for(const x of parts){if(!isDir(o[x]))o[x]={};o=o[x]}HD.snap.set(r,{d:1});ch++}continue}
    if(s&&s.ver===i.v)continue;const n=now.get(r);if(s&&n&&n.v!==s.v)continue;   /* changed here too: the next save decides */

@@ -60,7 +60,7 @@ function xfRUniq(taken,name){const low=new Set([...taken].map(x=>String(x).toLow
  const m=/^(.*?)(\.[^.]*)?$/.exec(name);for(let i=2;;i++){const c=m[1]+' ('+i+')'+(m[2]||'');if(!low.has(c.toLowerCase()))return c}}
 /* a C: name as a file on a drive: what Linux and the drives read (lower case, as remoteUpload wrote them) */
 const xfRName=n=>String(n).toLowerCase().replace(/[\\\/:*?"<>|\u0000-\u001f]/g,'_').replace(/^\.+/,'_')||'file';
-const xfCName=n=>String(n).toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,60)||'FILE';
+const xfCName=(n,keep)=>(keep?caseSafe(String(n)):String(n).toUpperCase()).replace(/[\\\/:*?"<>|]/g,'_').slice(0,60)||'FILE';
 /* the bytes of a C: value (text, data: URL, a game kept in the browser's storage); null: a file kept on the disk */
 async function xfCBytes(v){if(typeof isDlRef=='function'&&isDlRef(v))return null;if(typeof isStub=='function'&&isStub(v))return await mmBytes(v);
  return new Uint8Array(await dataToBlob(v).arrayBuffer())}
@@ -116,17 +116,17 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};const say=cx.say||(()=>{}),mov
  try{cx.onJob&&cx.onJob(j)}catch(e){}
  const details=[],skip=[];
  /* 1. what there is: folders and files below each item (names below the destination; the top names made unique) */
- const jobs=[];let taken;
+ const jobs=[];let taken;const kc=dest.s=='C'&&caseKept(dest.p);   /* (track A2 item 15: names kept as they were, into a home on the disk) */
  try{if(dest.s=='R'){const l=await xfRList(dest.path);if(!l)throw new Error('could not read '+dLabel);taken=new Set(l.map(x=>x.name))}else taken=new Set(Object.keys(node(dest.p)));
   for(const s of srcs){if(j.cancel)break;
-   const top=dest.s=='R'?xfRUniq(taken,s.s=='C'?xfRName(s.p.at(-1)):s.name):uniq(Object.fromEntries([...taken].map(k=>[k,1])),s.s=='C'?s.p.at(-1):xfCName(s.name));taken.add(top);
+   const top=dest.s=='R'?xfRUniq(taken,s.s=='C'?xfRName(s.p.at(-1)):s.name):uniq(Object.fromEntries([...taken].map(k=>[k,1])),s.s=='C'?s.p.at(-1):xfCName(s.name,kc));taken.add(top);
    const item={s,top,files:[],dirs:[]};jobs.push(item);
    if(s.s=='C'){const v=node(s.p);if(v==null)continue;
     if(isDir(v)){item.dir=true;const walk=(o,parts,cp)=>{for(const k in o){const x=o[k],np=[...parts,dest.s=='R'?xfRName(k):k];if(isDir(x)){item.dirs.push(np);walk(x,np,[...cp,k])}else item.files.push({cp:[...cp,k],parts:np,v:x,size:Math.max(0,sizeOf(x)),mtime:(fileMeta([...cp,k])||{}).m||0})}};walk(v,[],s.p)}
     else item.files.push({cp:s.p,parts:[],v,size:Math.max(0,sizeOf(v)),mtime:(fileMeta(s.p)||{}).m||0})}
    else{const base=xfRJoin(s.base,s.name);if(s.dir){item.dir=true;j.set('Counting what is in '+s.name+'…');say('Counting what is in '+s.name+'…');
      const tr=await rd('fs/tree?path='+encodeURIComponent(base),{method:'POST'});
-     for(const e of tr.items||[]){const ps=e.p.split('/'),np=dest.s=='C'?ps.map(xfCName):ps;if(e.dir)item.dirs.push(np);else item.files.push({src:xfRJoin(base,e.p),rel:s.name+'/'+e.p,parts:np,size:e.size,mtime:e.mtime})}}
+     for(const e of tr.items||[]){const ps=e.p.split('/'),np=dest.s=='C'?ps.map(x=>xfCName(x,kc)):ps;if(e.dir)item.dirs.push(np);else item.files.push({src:xfRJoin(base,e.p),rel:s.name+'/'+e.p,parts:np,size:e.size,mtime:e.mtime})}}
     else item.files.push({src:base,rel:s.name,parts:[],size:s.size||0,mtime:s.mtime||0})}}}
  catch(e){j.finish(false,'Could not read the drive',[e.message]);say('Could not read the drive: '+e.message,true);return res}
  /* 2. the limits of where it goes */

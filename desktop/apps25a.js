@@ -209,8 +209,8 @@ function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,
   /* (track A2 item 3) Extract all keeps the archive's empty folders too (a TAR's and a ZIP's) */
   /* (track A2 item 4) each name placed as zipToVfs places it (files25.js arcPlace): a second name differing only in case gets a free
      name instead of overwriting the first, a folder never replaces a file, and the names changed are said */
-  for(const e of dirs)arcPlace(stage,e.name,true,ch,dm);
-  try{for(const e of chosen){const at=arcPlace(stage,e.name,false,ch,dm);if(!at)continue;const[t,last]=at;const b=await e.get();const E=ext(last);t[last]=TEXTE.test(E)&&E!='SVG'&&b.size<8*1048576&&await xNotBin(b)?await b.text():await blobToDataURL(new Blob([b],{type:MIMEX[E]||'application/octet-stream'}));n++}}
+  const kc=caseKept(parent);for(const e of dirs)arcPlace(stage,e.name,true,ch,dm,kc);
+  try{for(const e of chosen){const at=arcPlace(stage,e.name,false,ch,dm,kc);if(!at)continue;const[t,last]=at;const b=await e.get();const E=ext(last);t[last]=TEXTE.test(E)&&E!='SVG'&&b.size<8*1048576&&await xNotBin(b)?await b.text():await blobToDataURL(new Blob([b],{type:MIMEX[E]||'application/octet-stream'}));n++}}
   catch(e){return stat.textContent=e.bomb?e.message:'This archive could not be read to its end. Nothing was extracted.'}
   const d=node(parent);if(!isDir(d))return stat.textContent='The folder it was in is gone. Nothing was extracted.';const nm=uniq(d,cur.at(-1).replace(/\.(ZIP|TAR)$/i,''));d[nm]=stage;
   stat.textContent=`Extracted ${n} file(s) to ${nm}.`+(typeof dlzSaid=='function'?dlzSaid(ch):'');
@@ -229,7 +229,7 @@ function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,
   const j=(zipIsRef(v)||zipIsStub(v))&&typeof xfJob=='function'?xfJob('zip',1):null;stat.textContent='Adding '+p.at(-1)+'…';
   try{if(j){j.N=1;j.total=zipSizeOf(v);j.set(p.at(-1),0)}zip.file(nm,await zipBytesOf(v,p.at(-1),j));if(j&&j.cancel)throw zipStopped();const b=await zip.generateAsync({type:'blob',compression:'DEFLATE'});if(j)j.finish(true);vfsWrite(cur,await blobToDataURL(new Blob([b],{type:'application/zip'})))}
   catch(e){if(j)j.finish(false,e.stopped?'Stopped: nothing was added':'Not added',e.stopped?null:[e.message]);open(cur).then(()=>{stat.textContent=e.stopped?'Stopped: nothing was added.':'Not added: '+e.message});return}open(cur)};
- q('.nw').onclick=async()=>{const p=await pickVfsFile('Choose a file to put in the new archive');if(!p)return;let b;stat.textContent='Compressing '+p.at(-1)+'…';try{b=await vfsToZip([p])}catch(e){return stat.textContent=e.stopped?'Stopped: nothing was written.':'Not made: '+e.message}const out=[...p.slice(0,-1),uniq(dirOf(p),p.at(-1).replace(/\.[^.]*$/,'')+'.ZIP')];vfsWrite(out,await blobToDataURL(new Blob([b],{type:'application/zip'})));open(out)};
+ q('.nw').onclick=async()=>{const p=await pickVfsFile('Choose a file to put in the new archive');if(!p)return;let b;stat.textContent='Compressing '+p.at(-1)+'…';try{b=await vfsToZip([p])}catch(e){return stat.textContent=e.stopped?'Stopped: nothing was written.':'Not made: '+e.message}const out=[...p.slice(0,-1),uniq(dirOf(p),p.at(-1).replace(/\.[^.]*$/,'')+(caseKept(p.slice(0,-1))?'.zip':'.ZIP'))];vfsWrite(out,await blobToDataURL(new Blob([b],{type:'application/zip'})));open(out)};
  if(path)open(path);else stat.textContent='Open a .ZIP or .TAR archive.';return W}
 /* ===================== App permissions (shared by camera, microphone, location, .RAPP apps) ===================== */
 const PERMK=()=>'bd95perm:'+uid();const PLOGK=()=>'bd95permlog:'+uid();
