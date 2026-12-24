@@ -4503,6 +4503,28 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    is watched (`fs/watch`, Part 20 item 4, as it is). **Test:** `homelazy164_t.js` (the 238,334-file stand-in: first view, a save,
    a re-read, each under 100 ms frozen; a folder past 200,000 shown; nothing deleted on the disk by any of them) and homeapi_t's
    cases for `home/list` as the account's user. L. Security-sensitive (the account's files): reviewed by a fresh session.
+   **Status of (a): built (fx164-a2-lazy).** home56.js: at sign-in part=first, then one `home/list` of the top: every other folder is
+   kept in C: "not read yet" (`HD.lz`, its object; `HD.lzo`, its place; the snapshot `{d:1,u:1}`) and read one level by `hdOpen`/`hdReach`
+   when File Explorer draws it (its pane says "Reading this folder…", or why it could not be read, tried again after 5 s), when the
+   address bar or a shortcut goes into it (names in another case found), the chooser, and Recent; `hdAll` reads a folder whole
+   (`home/tree` of that folder; many folders not read yet below one: that folder in one request, then four at a time) before Copy, Copy to
+   desktop, Compress, Download as ZIP and search. `hdSyncFor`: a folder not read yet found elsewhere in C: by its object (renamed, cut
+   and pasted, or inside a folder moved) is moved on the disk whole (`home/rename`, before anything is written into where it went;
+   references in what was read of it re-pointed); another folder put in its place stands for the disk's (merged when opened); taken
+   out of C: (Delete, Shift+Delete, the Trash) the folder holding it goes to the home's `.Trash` (never `home/delete`) and is read
+   there whole, its files references into the `.Trash`, so the Trash's clean-up keeps it and Restore moves its files back. The 15 s
+   re-read adds nothing below a folder not read yet and makes a new folder outside the desktop's own one not read yet. A listing
+   rudolfd cuts at 200,000 is read as its walk goes (depth first): only the folders on the way to its last entry stay not read yet.
+   No new request and no change to rudolfd; the page's requests list unchanged (winapi.py, confinepure.py). Tests:
+   `homelazy164_t.js` 17/17 (a stand-in rudolfd answering home/* as rudolfd-home.inc, 238,334 files: sign-in 0.7 s, the heap 6 MB,
+   a save 6 ms, the address bar three levels in, rename, cut/paste, delete and Restore, copy, compress, search, Recent, the chooser,
+   nothing lost on the disk), `hometwo164_t.js` and `hdfill164_t.js` changed to the new order (7/7 each), in the sign-in check.
+   **(b)** comes mostly with (a): a save compares what the page holds, which is now what was opened; left for (b): a folder read whole
+   (search of the whole home) stays in the page until sign-out. **(c)** next: the 15 s re-read still reads the whole tree (cut at
+   200,000: a new top folder after the cut is not seen until (c)). **Not covered, noted:** BlockDOS's `copy`/`xcopy` of a folder not
+   read yet copies it empty (it clones what C: holds; the original is untouched); Properties of such a folder counts nothing until it
+   is opened; the details view leaves its "item(s)" empty. **For track NF (rudolf-files does as the page does):** a folder outside the
+   desktop's own shows no "N item(s)" until the page has opened it; "Reading this folder…" while it is read.
 8. **A folder of 20,000 items: 4.7 s to show, 1.8 s frozen.** `draw` (files25.js) makes a row for every item (20,002 in the page);
    every arrow key sorts the whole folder again (`rowsFor`). **Fix:** the rows drawn as they come into view (the details and icon
    views), the sort kept until the folder or the order changes. **Test:** `xbig164_t.js` (Chromium, Lite, Native: first rows under

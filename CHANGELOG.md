@@ -5,6 +5,17 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **A very large home folder no longer weighs on every window: its folders are read as they are opened (track A2, item 7(a)).**
+  For an account whose home is on the disk, every folder outside the desktop's own (Desktop, Documents, Downloads, Music,
+  Pictures, Videos, Games, Drive C) came whole at sign-in: a project folder of 238,334 files made every page (on the native
+  desktop, every File Explorer window) hold 159 MB, and every save compared all of it. Now such a folder is listed at sign-in and
+  read, one level, when File Explorer, the chooser, the address bar or Recent opens it ("Reading this folder…"); Copy, Compress,
+  Download and search read a folder whole first. A save never takes a folder not read yet for empty: renamed or moved, it is moved
+  on the disk whole; deleted, it goes to the home's .Trash whole and the Trash's Restore brings it back. In the stand-in test a
+  save with 238,334 files on the disk takes 6 ms (0.7 s before) and a folder past the first 200,000 entries is shown
+  (`desktop/home56.js` hdOpen, hdAll, hdSyncFor; `iso/qt/shell2/homelazy164_t.js`). The 15 s re-read still reads the whole tree
+  (item 7(c) is next).
+
 - **Blitzen answers questions about Rudolf OS in words, not with a program (track B2, improvement 5).** Asked how to add an
   account, where Bluetooth is or what "Linux is not set up" means, the small model often answered with a Lua program, or put its
   words inside a code block, and Blitzen then ran that program and asked for fixes to it. A question that asks for no code (no
