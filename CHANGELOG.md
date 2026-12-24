@@ -320,6 +320,12 @@ Summary: Security hardening: every check run each week and before each beta, a p
   put: a controller that is disconnected keeps its player for its return. Emu's Controls window has a Players table (which
   controller is player 1 to 4, or nobody, the same for every console) and chooses which player the keyboard is. Holding the
   left stick's click fast-forwards only while it is held. Tests: emupads164_t.js, nescore164_t.js.
+- **A game's own controls, and the sticks in Emu (Part 28, items 4b-4c).** Emu's Controls window, opened from a game, can keep
+  that game's controls apart from the console's ("Use these controls for this game only"); untick it and the console's apply
+  again. Each controller button is named by where it is ("Right face button", "Left trigger") rather than by a number, and every
+  console starts from the standard layout. Both sticks now reach every game whose emulator reads them, through a round dead zone
+  (15 %, set in the Controls window, the same for every controller): a stick at rest stays still, and the rest of its travel
+  reaches the game in full. Test: emumap164_t.js.
 - Developers: Blitzen's evaluation (track B2): `iso/qt/blitzen/eval164/`, 59 problems people meet on Rudolf OS and 16 hostile
   requests, asked of the real model engine with Rudolf OS's own model, its context packs, its look-up and its Wi-Fi diagnosis, and
   scored (the Blitzen evaluation check); the results and the improvements they call for are in `docs/plan-1.6.4.md`.
