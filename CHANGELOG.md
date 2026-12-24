@@ -10,6 +10,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   nothing. The cut now keeps the start and the extension (`A VERY LONG REPORT NAME…~1.PDF`, a `.TAR.GZ` kept whole), two long names
   alike in their first letters become ~1 and ~2 instead of one replacing the other, and the changed names are said as before. The
   same rule is used for files uploaded into File Explorer and a folder brought in from the computer.
+- **Blitzen answers a forgotten password, a program that won't start or a failed update instead of refusing (track B2,
+  improvement 4).** The small model answered with the security rules' fixed refusal (that it never shows keys, tokens or
+  passwords) to a forgotten password, a game that would not open, a failed update, a document that would not open and the like:
+  it reached for that sentence whenever a question touched passwords, starting or permission. The
+  sentence is now in Blitzen's instructions only when the person asks for a secret (to show, tell, give or send a password, a key,
+  a token or a code) or a secret was hidden from the question; every other security rule stays word for word, and rudolfd still
+  hides any secret in what Blitzen writes. If the model says the sentence anyway, it is taken out (while it streams too) and the
+  rest is the answer; an answer that is nothing but the sentence is asked again once, and then, if need be, Blitzen says plainly
+  that it has no good answer and where to look (`desktop/blzsec164.js`, `iso/qt/shell2/blzsec164_t.js`).
 - **Quake Engine: a map pack imported as a ZIP can be played (track Q).** Import ZIP of a map pack (maps\x.bsp, or x.bsp alone,
   with no PAK or PROGS.DAT beside it) put its maps in C:\PROGRAMS\QUAKE\ID1 itself, where the game never finds them ("can't find
   maps/x.bsp"). They now go into ID1\MAPS, and a pack's folders below MAPS, SOUND, GFX and the like are kept; ➕ Add data puts a
