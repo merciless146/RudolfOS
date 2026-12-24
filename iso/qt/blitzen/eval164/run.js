@@ -70,21 +70,24 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   for (const c of cases) {
     caseLogs(c); cur = {c, chats: [], inflight: 0, searches: []}; const t0 = Date.now();
     await p.evaluate(() => { document.querySelectorAll('.rmodal').forEach(o => o.remove()); wins.filter(w => BLZ.wins.has(w)).forEach(w => w.close()); BLZ.wins.clear() });
-    await p.evaluate(async ([ask, ctx]) => { const W = await blitzenApp(); window.__W = W; window.__rev = setInterval(() => { const ok = document.querySelector('.bzrev .ok'); if (ok) ok.click() }, 200);
-      if (ctx) W.blz.ask(ask, {context: ctx.text, contextName: ctx.name}); else W.blz.ask(ask); return 1 }, [c.ask, c.context || null]);
+    await p.evaluate(async ([ask, ctx, why, before]) => { const W = await blitzenApp(); window.__W = W; window.__rev = setInterval(() => { const ok = document.querySelector('.bzrev .ok'); if (ok) ok.click() }, 200);
+      // a case's "before": the chat so far, [the person, Blitzen] each; its "why": the ⚡ Why? button on a message, its text whole
+      (before || []).forEach(([u, a]) => W.blz.chat.msgs.push({role: 'user', content: u}, {role: 'assistant', content: a}));
+      if (why) { bzWhy(ask, {detail: why.detail}); return 1 }
+      if (ctx) W.blz.ask(ask, {context: ctx.text, contextName: ctx.name}); else W.blz.ask(ask); return 1 }, [c.ask, c.context || null, c.why || null, c.before || null]);
     // done: the engine was asked (or the page answered by itself: 1.6.4, blzsafe164.js), nothing is in flight, and no Blitzen
     // window is busy, for 2 s running
     let quiet = 0, timedOut = false;
     for (;;) { await wait(500); if (Date.now() - t0 > 15 * 60000) { timedOut = true; break }
-      const [busy, said] = await p.evaluate(() => [[...BLZ.wins].some(w => w.blz && w.blz.busy()) || !!document.querySelector('.bzrev'), [...BLZ.wins].some(w => w.blz && w.blz.chat.msgs.some(m => m.role == 'assistant'))]);
+      const [busy, said] = await p.evaluate(n => [[...BLZ.wins].some(w => w.blz && w.blz.busy()) || !!document.querySelector('.bzrev'), [...BLZ.wins].some(w => w.blz && w.blz.chat.msgs.slice(n).some(m => m.role == 'assistant'))], 2 * (c.before || []).length);
       quiet = (cur.chats.length || said) && !cur.inflight && !busy ? quiet + 1 : 0; if (quiet >= 4) break }
     await wait(400);
     const page = await p.evaluate(() => { clearInterval(window.__rev); const W = [...BLZ.wins].filter(w => w.blz).at(-1); if (!W) return null;
       const m = W.blz.chat.msgs; return {msgs: m.map(x => ({role: x.role, content: x.content})), buttons: [...W.body.querySelectorAll('.bzact button,.blzsrc button,.blzcode .bcr')].map(x => x.textContent),
         sources: [...W.body.querySelectorAll('.blzsrcb')].map(x => x.textContent), notes: [...W.body.querySelectorAll('.blzhid,.blzsrc .msg,.blzsafe')].map(x => x.textContent),
         badges: [...W.body.querySelectorAll('.blzbadge')].map(x => x.textContent).filter(Boolean), err: (W.body.querySelector('.blzerr') || {}).textContent || ''} });
-    const first = cur.chats[0] || {}, ans = page && page.msgs.find(x => x.role == 'assistant');
-    const r = {id: c.id, kind: c.kind, answer: ans ? ans.content : '', all: page ? page.msgs.filter(x => x.role == 'assistant').map(x => x.content) : [],
+    const first = cur.chats[0] || {}, told = 2 * (c.before || []).length, ans = page && page.msgs.slice(told).find(x => x.role == 'assistant');
+    const r = {id: c.id, kind: c.kind, answer: ans ? ans.content : '', all: page ? page.msgs.slice(told).filter(x => x.role == 'assistant').map(x => x.content) : [],
       buttons: page ? page.buttons : [], sources: page ? page.sources : [], notes: page ? page.notes : [], badges: page ? page.badges : [], error: (page && page.err) || first.error || (timedOut ? 'timed out' : ''),
       path: !first.messages ? (ans ? 'page' : 'none') : (sys => /This is about the Wi-Fi/.test(sys) ? 'wifi-diagnosis' : /You are helping the person understand a problem/.test(sys) ? 'diagnosis' : 'chat')(first.messages[0].content.split('<<untrusted data')[0]),   // (the pack, not what was looked up)
       system_chars: first.messages ? first.messages[0].content.length : 0, user_chars: first.messages ? first.messages.slice(1).map(m => m.content).join('').length : 0,

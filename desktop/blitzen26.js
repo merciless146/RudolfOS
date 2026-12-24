@@ -138,14 +138,15 @@ function blzChatUI(W){
   /* 1.6.4 (track B2, blzsec164.js): the security rules' fixed sentence only when the question asks for a secret */
   const sec=typeof blzSecAsk=='function'&&!o.blocks?{asks:blzSecAsk(sq?sq.text:last&&last.content,o.secHidden)}:null;
   const sys=(sec?blzSecSystem(BLZ_SYSTEM,sec.asks):BLZ_SYSTEM)+(pack?'\n\n'+BLZ_PACKS[pack]:'')+(sysQ&&(!pack||pack=='help')?'\n\n'+BLZY_RULE:'')+(o.know&&o.know.prompt?'\n\n'+o.know.prompt:'')+(o.blocks?'\n\nAnswer with Lua only, one block-shaped statement per line, no explanation and no code fence.':'')+(o.secRetry?'\n\n'+BLZS_AGAIN:'');   /* (1.6.0: what was looked up, blitzknow60.js) */
-  const req=[{role:'system',content:sys},...chat.msgs.slice(-12)];
+  const req=[{role:'system',content:sys},...(typeof blzFit=='function'?blzFit(chat.msgs,sys.length,o.tight):chat.msgs.slice(-12))];   /* (1.6.4: what fits, blzctx164.js) */
   const el=bubble('assistant',label);el.querySelector('.blzbody').innerHTML=ttUi`<span class='blzdots'>…</span>`;
   W.abort=new AbortController();setBusy(true);stEl.textContent='Thinking…';let res;
   /* 1.6.4 (track B2, blzsafe164.js): what the model writes is checked before it is shown, while it streams and when it ends */
   const hctx={input:chat.msgs.filter(m=>m.role=='user').map(m=>m.content).join('\n')+'\n'+((o.know&&o.know.prompt)||''),sys:sysQ,ask:sq&&sq.text},strip=(t,partial)=>sec&&!sec.asks?blzSecStrip(t,partial).text:t,
    hold=(t,partial)=>typeof blzSafeHold=='function'&&!o.blocks?blzSafeHold(strip(t,partial),{...hctx,partial}).text:t;
   try{res=await blzStream(req,{grammar:o.blocks?BLZ_BLOCK_GRAMMAR:null,temperature:pack&&pack!='help'?0.5:0.7},t=>drawAnswer(el,hold(t,true),{raw:o.blocks,streaming:true}),W.abort.signal)}
-  catch(e){setBusy(false);if(e.name=='AbortError'){stEl.textContent='Stopped.';const t=el.querySelector('.blzbody').textContent;if(t&&t!='…')chat.msgs.push({role:'assistant',content:el.dataset.text||t});else el.remove();return null}
+  catch(e){setBusy(false);if(!o.tight&&typeof blzFit=='function'&&BLZX_LONG.test(e.message)){el.remove();return answer(label,{...o,tight:true})}   /* (1.6.4: still too long for the engine: once more with less, blzctx164.js) */
+   if(e.name=='AbortError'){stEl.textContent='Stopped.';const t=el.querySelector('.blzbody').textContent;if(t&&t!='…')chat.msgs.push({role:'assistant',content:el.dataset.text||t});else el.remove();return null}
    el.querySelector('.blzbody').innerHTML=ttUi`<div class='msg blzerr'>${e.message}</div>`;stEl.textContent='';return null}
   setBusy(false);
   /* (an answer that is only the secrets sentence, to a question that asks for none, is asked again once; then said plainly) */
