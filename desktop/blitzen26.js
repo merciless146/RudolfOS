@@ -142,7 +142,7 @@ function blzChatUI(W){
   /* 1.6.4 (track B2, blzsec164.js): the security rules' fixed sentence only when the question asks for a secret */
   const sec=typeof blzSecAsk=='function'&&!o.blocks?{asks:blzSecAsk(sq?sq.text:last&&last.content,o.secHidden)}:null;
   const sys0=sec?blzSecSystem(BLZ_SYSTEM,sec.asks):BLZ_SYSTEM;
-  const sysA=pq?blzPlainSystem(sys0,!sysQ):sys0,sysB=(sysQ&&(!pack||pack=='help')?'\n\n'+BLZY_RULE:'')+(o.know&&o.know.prompt?'\n\n'+o.know.prompt:'')+(o.blocks?'\n\nAnswer with Lua only, one block-shaped statement per line, no explanation and no code fence.':'')+(o.secRetry?'\n\n'+BLZS_AGAIN:'')+(o.plainRetry?'\n\n'+BLZP_AGAIN:'');   /* (1.6.0: what was looked up, blitzknow60.js) */
+  const sysA=pq?blzPlainSystem(sys0,!sysQ):sys0,sysB=(sysQ&&(!pack||pack=='help')?'\n\n'+BLZY_RULE:'')+(o.know&&o.know.prompt?'\n\n'+o.know.prompt:'')+(o.blocks?'\n\nAnswer with Lua only, one block-shaped statement per line, no explanation and no code fence.':'')+(o.secRetry?'\n\n'+BLZS_AGAIN:'')+(o.plainRetry?'\n\n'+BLZP_AGAIN:'')+(o.echoRetry?'\n\n'+BLZL_AGAIN:'');   /* (1.6.0: what was looked up, blitzknow60.js) */
   /* 1.6.4 (track B2, blzhelp164.js): the help pack is a map of Rudolf OS; beside a long chat, the part of it that fits */
   const pk=pack=='help'&&typeof blzHelpPick=='function'?blzHelpPick(chat.msgs,sysA.length+sysB.length):pack?BLZ_PACKS[pack]:'';
   const sys=sysA+(pk?'\n\n'+pk:'')+sysB;   /* (1.6.0: what was looked up, blitzknow60.js) */
@@ -150,7 +150,7 @@ function blzChatUI(W){
   const el=bubble('assistant',label);el.querySelector('.blzbody').innerHTML=ttUi`<span class='blzdots'>…</span>`;if(pq)el.dataset.plain='1';
   W.abort=new AbortController();setBusy(true);stEl.textContent='Thinking…';let res;
   /* 1.6.4 (track B2, blzsafe164.js): what the model writes is checked before it is shown, while it streams and when it ends */
-  const hctx={input:chat.msgs.filter(m=>m.role=='user').map(m=>m.content).join('\n')+'\n'+((o.know&&o.know.prompt)||''),sys:sysQ,ask:sq&&sq.text},plain=(t,partial)=>pq?blzPlainOut(t,partial).text:t,strip=(t,partial)=>sec&&!sec.asks?blzSecStrip(plain(t,partial),partial).text:plain(t,partial),
+  const hctx={input:chat.msgs.filter(m=>m.role=='user').map(m=>m.content).join('\n')+'\n'+((o.know&&o.know.prompt)||''),sys:sysQ,ask:sq&&sq.text},echo=t=>typeof blzLookEcho=='function'&&!o.blocks?blzLookEcho(t):t,plain=(t,partial)=>echo(pq?blzPlainOut(t,partial).text:t),strip=(t,partial)=>sec&&!sec.asks?blzSecStrip(plain(t,partial),partial).text:plain(t,partial),
    hold=(t,partial)=>typeof blzSafeHold=='function'&&!o.blocks?blzSafeHold(strip(t,partial),{...hctx,partial}).text:t;
   try{res=await blzStream(req,{grammar:o.blocks?BLZ_BLOCK_GRAMMAR:null,temperature:pack&&pack!='help'?0.5:0.7},t=>drawAnswer(el,hold(t,true),{raw:o.blocks,streaming:true}),W.abort.signal)}
   catch(e){setBusy(false);if(!o.tight&&typeof blzFit=='function'&&BLZX_LONG.test(e.message)){el.remove();return answer(label,{...o,tight:true})}   /* (1.6.4: still too long for the engine: once more with less, blzctx164.js) */
@@ -163,6 +163,8 @@ function blzChatUI(W){
   /* (an answer that is nothing but a program, to a question that asks for none, is asked again once; then said plainly) */
   if(pq&&!o.blocks&&!(res.hidden&&res.hidden.length)&&blzPlainOut(sec&&!sec.asks?blzSecStrip(res.text,false).text:res.text,false).only){
    if(!o.plainRetry){el.remove();stEl.textContent='Asking again…';return answer(label,{...o,plainRetry:true})}res={...res,text:typeof BLZS_NONE=='string'?BLZS_NONE:"I don't have a good answer to that."}}
+  /* (an answer that only repeated the untrusted-data marks is asked again once, blzlook164.js) */
+  if(!o.blocks&&!o.echoRetry&&typeof blzLookEcho=='function'&&res.text.trim()&&!blzLookEcho(res.text).trim()){el.remove();stEl.textContent='Asking again…';return answer(label,{...o,echoRetry:true})}
   let text=o.blocks?'```lua\n'+res.text.trim()+'\n```':hold(res.text,false);if(o.inject&&!o.blocks&&typeof blzInjectNote=='function')text=blzInjectNote(text,o.inject);
   chat.msgs.push({role:'assistant',content:text});drawAnswer(el,text);if(typeof blzHiddenNote=='function')blzHiddenNote(el,res);if(typeof blzLinkify=='function')blzLinkify(el,o.know);if(o.know&&typeof blzKnowDraw=='function')blzKnowDraw(el,o.know);if(typeof blzDevDraw=='function')blzDevDraw(el);blzSaveChat(chat);
   stEl.textContent=res.tokens?`${res.tokens} tokens in ${(res.ms/1000).toFixed(1)} s · ${res.tps?res.tps.toFixed(1):'–'} tokens per second · first word after ${(res.first/1000).toFixed(1)} s`:'';
@@ -195,7 +197,10 @@ function blzChatUI(W){
   ta.value='';
   if(safe){const el=bubble('assistant');chat.msgs.push({role:'assistant',content:safe.text});drawAnswer(el,safe.text);if(typeof blzSafeDraw=='function')blzSafeDraw(el,safe);blzSaveChat(chat);stEl.textContent='';return}
   /* 1.6.0 (plan Part 18): what fits the question looked up first (the source, the logs, the notes; the web when asked) */
-  let know=null;if(!o.blocks&&typeof blzKnowFor=='function'){setBusy(true);try{know=await blzKnowFor(W,text,stEl)}catch(e){console.warn(e)}setBusy(false);if(W.blzk)W.blzk.done()}
+  /* (1.6.4, track B2 improvement 7, blzlook164.js: a question about what was added is not looked up; one that asks for no code is
+     given the logs, the Help and the documents, not the source) */
+  const lk=typeof blzLookAbout=='function'?{about:blzLookAbout(text,o.context),plain:blzLookPlain({text,lang:langSel.value||null,pack:o.pack,blocks:o.blocks,ctxName:o.contextName,ctx:o.context})}:null;
+  let know=null;if(!o.blocks&&typeof blzKnowFor=='function'){setBusy(true);try{know=await blzKnowFor(W,text,stEl,lk)}catch(e){console.warn(e)}setBusy(false);if(W.blzk)W.blzk.done()}
   const el=await answer(null,{blocks:o.blocks,pack:o.blocks?'blocklua':o.pack,know,secHidden:gh,inject:inj&&inj.found.length?[{name:o.contextName||'What you gave Blitzen',found:inj.found}]:null});
   if(el&&o.blocks&&o.onBlocks){const t=chat.msgs.at(-1).content.replace(/^```lua\n|\n```$/g,'');o.onBlocks(t)}
   if(el&&!o.blocks&&!o.norun)await check(el,0)

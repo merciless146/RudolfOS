@@ -34,15 +34,19 @@ async function blzkRemember(text){const m=/^\s*(?:please\s+)?remember(?:\s+that)
  const n=m[1].trim().replace(/[.!]+$/,'');await blzkNotesLoad();if(!BLZK.notesOk)return{not:n};const a=blzkNotes();
  if(!a.includes(n)){a.push(n);try{await blzkSetNotes(a)}catch(e){return{not:n,why:e.message}}}return n}
 /* what fits a question: {prompt, sources:[{kind,label,...}], web:[...]}; null when nothing is to be added */
-async function blzKnowFor(W,text,stEl){
- const out={prompt:'',sources:[]},parts=[];const look=W&&W.blzk?W.blzk.look():BLZK.look,web=W&&W.blzk?W.blzk.web():false,tor=W&&W.blzk?W.blzk.tor():false;
+async function blzKnowFor(W,text,stEl,opt){opt=opt||{};
+ const out={prompt:'',sources:[]},parts=[];const look=(W&&W.blzk?W.blzk.look():BLZK.look)&&!opt.about,web=W&&W.blzk?W.blzk.web():false,tor=W&&W.blzk?W.blzk.tor():false;
  const kept=await blzkRemember(text);const notes=USER?await blzkNotesLoad():[];
  if(notes.length)parts.push('Notes the person asked you to remember (use them when they matter):\n'+notes.map(n=>'- '+n).join('\n'));
  if(look&&RD){if(stEl)stEl.textContent='Looking it up on this computer…';
-  try{const j=await blzkApi('search?q='+encodeURIComponent(text.slice(0,900))+'&n=8');let words=0,k=0;const got=[];
-   for(const it of j.items||[]){const t=blzkWords(it.text,450),n=t.split(/\s+/).length;if(words+n>1600&&got.length)break;words+=n;k++;
-    got.push(`[${k}] ${blzkWhere(it)}${it.kind=='source'?' (Rudolf OS\'s source)':''}\n${t}`);out.sources.push({n:k,kind:it.kind,src:it.src,where:it.where,text:it.text,label:blzkWhere(it)})}
-   if(got.length)parts.push('What this computer\'s own records say (Rudolf OS\'s source and documents, its logs'+(j.items.some(x=>x.kind=='activity')?', what the person did':'')+'). Use them when they fit the question and name each one you use as [1], [2]; when they do not answer it, say so and do not guess:\n\n'+(typeof blzUntrusted=='function'?blzUntrusted('this computer\'s records',got.join('\n\n')):got.join('\n\n')))}
+  /* (1.6.4, track B2 improvement 7, blzlook164.js: a question that asks for no code gets the logs, the Help and the documents first,
+     no test or program source, at most 600 words) */
+  const pl=!!opt.plain&&typeof blzLookPick=='function';
+  try{const j=await blzkApi('search?q='+encodeURIComponent(text.slice(0,900))+'&n='+(pl?BLZL_N:8));let words=0,k=0;const got=[];
+   const items=pl?await blzLookPick(text,j.items||[]):j.items||[],cap=pl?BLZL_WORDS:1600,per=pl?BLZL_ITEM:450;
+   for(const it of items){const t=blzkWords(it.text,per),n=t.split(/\s+/).length;if(words+n>cap&&got.length)break;words+=n;k++;const lb=it.label||blzkWhere(it);
+    got.push(`[${k}] ${lb}${it.kind=='source'&&!pl?' (Rudolf OS\'s source)':''}\n${t}`);out.sources.push({n:k,kind:it.kind,src:it.src,where:it.where,text:it.text,label:lb,help:it.help})}
+   if(got.length)parts.push('What this computer\'s own records say ('+(pl?'Rudolf OS\'s Help and documents':'Rudolf OS\'s source and documents')+', its logs'+(j.items.some(x=>x.kind=='activity')?', what the person did':'')+'). Use them when they fit the question and name each one you use as [1], [2]; when they do not answer it, say so and do not guess:\n\n'+(typeof blzUntrusted=='function'?blzUntrusted('this computer\'s records',got.join('\n\n')):got.join('\n\n')))}
   catch(e){console.warn('Blitzen look-up',e)}}
  if(web&&RD){if(stEl)stEl.textContent=tor?'Searching the web through Tor…':'Searching the web…';
   try{const j=await blzkApi('web?q='+encodeURIComponent(text.slice(0,380))+(tor?'&tor=1':''));const pages=(j.items||[]).slice(0,3);
@@ -60,12 +64,13 @@ function blzKnowDraw(el,k){if(!el||!k)return;const body=el.querySelector('.blzbo
  if(k.webNote){const m=document.createElement('div');m.className='msg';m.textContent=k.webNote;d.appendChild(m)}
  if(k.sources.length){const h=document.createElement('div');h.className='blzsrch';h.textContent='Looked up:';d.appendChild(h);
   k.sources.forEach(s=>{const b=document.createElement('button');b.className='blzsrcb';b.title=s.kind=='web'?s.url:'Open it';
-   b.textContent=`[${s.n}] ${s.kind=='web'?'🌐 ':s.kind=='source'?'📄 ':s.kind=='log'?'📋 ':'🕘 '}${s.label}`;b.onclick=()=>blzkOpen(s);d.appendChild(b)})}
+   b.textContent=`[${s.n}] ${s.kind=='web'?'🌐 ':s.kind=='source'||s.kind=='doc'?'📄 ':s.kind=='help'?'❔ ':s.kind=='log'?'📋 ':'🕘 '}${s.label}`;b.onclick=()=>blzkOpen(s);d.appendChild(b)})}
  if(d.childNodes.length)body.appendChild(d)}
 function blzkOpen(s){
  if(s.kind=='web')return typeof webOpen=='function'?webOpen(s.url):window.open(s.url,'_blank','noopener');
  if(s.kind=='activity')return blzkSeeWin();
- const W=win(s.label,s.kind=='source'?'📄':'📋',640,440);W.body.innerHTML=ttUi`<pre class='blzview sunk'>…</pre>`;const pre=W.body.querySelector('pre');
+ if(s.kind=='help'&&s.help&&typeof helpApp=='function')return helpApp(s.help);   /* (1.6.4: a Help page opens in Help, blzlook164.js) */
+ const W=win(s.label,s.kind=='source'||s.kind=='doc'?'📄':'📋',640,440);W.body.innerHTML=ttUi`<pre class='blzview sunk'>…</pre>`;const pre=W.body.querySelector('pre');
  if(s.kind=='source'){const line=parseInt(String(s.where).replace(/\D+/g,''))||1;
   blzkApi('show?src='+encodeURIComponent(s.src)+'&line='+line).then(j=>{pre.textContent=j.text}).catch(e=>{pre.textContent=s.text+'\n\n('+e.message+')'})}
  else pre.textContent=s.text}
