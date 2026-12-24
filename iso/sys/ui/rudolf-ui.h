@@ -29,6 +29,7 @@
 typedef struct {
 	char accent[16], acfg[8], ff[64], lang[8], tx[16], dm[16];
 	int dark, fs, hc, scale;   /* dark: the page's html.dark (S.darkui and light or dark); fs: Display Properties' font size (px) */
+	char cb[10];   /* (1.6.4) Settings › Accessibility › Color vision: "none", "protan", "deutan", "tritan", "gray", "contrast" (rui_colour_vision) */
 	int wtint;   /* (1.6.3 Part 36) Display Properties' "Colour the windows with the accent colour" (and never with high contrast) */
 	double z, gen;             /* z: the display scaling (scale / 100) */
 	char family[96];           /* the Font setting's family as the page writes it (uiFontStack) */
@@ -67,6 +68,10 @@ typedef struct {
 	char app[32];
 } RuiWin;
 RuiWin *rui_window(const char *app, const char *title, int w, int h);
+/* (1.6.4, Track NF) the window, all that is drawn in it, and this program's menus as Color vision has the page (base_v24.html applyCB, html's filter):
+   grey, a colour-blindness correction, or high contrast. SCREEN: the native shell gives the whole screen high contrast's contrast (its gamma),
+   so that only the saturation is left to do here, as in the page (oneapp59.js __oaShell.gamma). May be called again when that changes */
+void rui_colour_vision(RuiWin *w, int screen);
 GtkWidget *rui_button(const char *label, int pri);
 GtkWidget *rui_entry(const char *placeholder);
 GtkWidget *rui_label(const char *text);
@@ -162,4 +167,6 @@ char *rui_root_prop(RuiWin *w, const char *atom);   /* (1.6.3) a property the sh
 /* (1.6.3) the socket the native shell gave this program when it started it (RUI_SHELL_FD): one line handed over, the shell's one-line
    answer to cb. 0: there is none (a program started otherwise, from a terminal), nothing sent */
 int rui_shell_hand(const char *line, void (*cb)(const char *reply, void *d), void *d);
+/* (1.6.4) the lines the shell sends on that socket by itself (no answer to one handed over), each to cb. 0: there is no socket */
+int rui_shell_lines(void (*cb)(const char *line));
 #endif

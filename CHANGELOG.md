@@ -57,9 +57,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   message gives Blitzen only the log lines about that message (it blamed an account's 200,000 files for a game archive Emu
   could not open), and Blitzen starts from the reason the message itself gives.
 - **File Explorer as a program of its own on the native desktop: being built (track NF).** `rudolf-files` shows the account's folders as
-  the desktop page's File Explorer does, in about a fifth of the memory (15 MB of its own), opens a very large home at once, and
-  opens files in their apps. Nothing opens it yet: File Explorer
+  the desktop page's File Explorer does, in about a fifth of the memory (15 MB of its own), opens a very large home at once, opens
+  files in their apps, and lists the desktop's app shortcuts in the Desktop folder. Nothing opens it yet: File Explorer
   is still the page's on every desktop until the native one does all that is asked of it.
+- **The Programs icon opens Programs on the native desktop.** It opened File Explorer at your home folder there; now it opens
+  C:\PROGRAMS, as it does on the Chromium desktop.
 - **Names in your home folder keep the case you type (track A2 item 15).** For an account whose home is on the disk, File Explorer
   wrote every name it made or renamed in capitals, so package.json renamed to package2.json became PACKAGE2.JSON for every Linux
   app. Now renaming (File Explorer's and the desktop's), New folder and New file (offered as "New folder", "New file.txt"), the

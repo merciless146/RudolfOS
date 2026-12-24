@@ -2,7 +2,7 @@
 # 1.6.4 (docs/plan-1.6.4.md, track A2 item 17 and "Track NF"; docs/plan-1.6.3.md Part 27): the native File Explorer, rudolf-files, against the
 # page's in Chromium (files164_t.js: each view compared, the same orders and choices, a very large home, names made to break it, what it asks of
 # rudolfd, its memory), built as the release builds it (iso/sys/ui/build.sh). Needs Xvfb, xdotool, ImageMagick, python3 with PIL, node with
-# Playwright's Chromium, gcc and GTK 3's headers.   sh files164_t.sh [OUT] [CASES: look,behave,big,recent,odd,refuse,shell,memory] [RUDOLF-FILES]
+# Playwright's Chromium, gcc and GTK 3's headers.   sh files164_t.sh [OUT] [CASES: look,behave,big,recent,odd,refuse,desktop,vision,shell,memory] [RUDOLF-FILES]
 HERE=$(cd "$(dirname "$0")" && pwd); R=$(cd "$HERE/../../.." && pwd); T=$(mktemp -d /tmp/fx_t.XXXXXX); PORT=${FX_PORT:-8697}; DSP=${FX_DSP:-:97}
 OUT=${1:-$T/out}; ONLY=$2; BIN=$3
 command -v Xvfb >/dev/null && command -v xdotool >/dev/null && command -v import >/dev/null || { echo "SKIP: needs Xvfb, xdotool and ImageMagick"; exit 0; }
