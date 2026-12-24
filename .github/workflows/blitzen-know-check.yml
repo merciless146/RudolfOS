@@ -12,12 +12,13 @@
 #         before they are shown, on Standard and Native (blzsafe164_t.js); instructions to Blitzen in what it is shown taken
 #         out of what the model reads and pointed out in the answer (blzinject164_t.js); no commands, system files or services
 #         in an answer about using Rudolf OS, the Terminal's Linux and code left as they are (blzsys164_t.js); the security
-#         rules' fixed sentence only when a secret is asked for, an answer that is only that sentence asked again (blzsec164_t.js)
+#         rules' fixed sentence only when a secret is asked for, an answer that is only that sentence asked again (blzsec164_t.js); long chats and files
+#         that fit the model, only the log lines about a message for "Why?" (blzctx164_t.js)
 name: Blitzen knows check
 on:
   push:
     paths: ['iso/sys/rudolf-know.c', 'iso/sys/rudolfd-know.inc', 'desktop/blitzknow60.js', 'desktop/blzdev60.js', 'iso/sys/rudolfd-dev.inc', 'iso/qt/shell2/blzdev60_t.js', 'desktop/blitzen26.js', 'iso/qt/host/aiindex60_t.sh',
-      'iso/sys/rudolf-secrets.h', 'iso/sys/rudolfd-guard.inc', 'iso/sys/rudolf-dev.c', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolf-portal.c', 'iso/sys/rudolfd.c', 'desktop/blzguard61.js', 'desktop/blzsafe164.js', 'desktop/blzinject164.js', 'desktop/blzsys164.js', 'iso/qt/shell2/blzsys164_t.js', 'desktop/blzsec164.js', 'iso/qt/shell2/blzsec164_t.js', 'iso/qt/shell2/blzsafe164_t.js', 'iso/qt/shell2/blzinject164_t.js', 'desktop/blitzpacks26.js',
+      'iso/sys/rudolf-secrets.h', 'iso/sys/rudolfd-guard.inc', 'iso/sys/rudolf-dev.c', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolf-portal.c', 'iso/sys/rudolfd.c', 'desktop/blzguard61.js', 'desktop/blzsafe164.js', 'desktop/blzinject164.js', 'desktop/blzsys164.js', 'iso/qt/shell2/blzsys164_t.js', 'desktop/blzsec164.js', 'iso/qt/shell2/blzsec164_t.js', 'desktop/blzctx164.js', 'iso/qt/shell2/blzctx164_t.js', 'iso/qt/shell2/blzsafe164_t.js', 'iso/qt/shell2/blzinject164_t.js', 'desktop/blitzpacks26.js',
       'iso/qt/host/secrets161_t.py', 'iso/qt/host/sdtool161.c', 'iso/qt/host/guardtool161.py', 'iso/qt/host/blzguard161_t.py', 'iso/qt/host/blzrun161_t.sh', 'iso/qt/shell2/blzguard161_t.js',
       'iso/qt/shell2/blitzknow60_t.js', 'iso/systools/make_release.py', '.github/workflows/blitzen-know-check.yml']
   workflow_dispatch:
@@ -55,7 +56,7 @@ jobs:
       - name: The desktop's side (this tree's page)
         run: |
           cd iso/qt/shell2; : > $GITHUB_WORKSPACE/page.txt
-          for t in blitzknow60_t.js blzdev60_t.js blz_t.js blitzdiag57_t.js bzwhy57_t.js blzguard161_t.js blzsafe164_t.js blzinject164_t.js blzsys164_t.js blzsec164_t.js; do echo "== $t" | tee -a $GITHUB_WORKSPACE/page.txt
+          for t in blitzknow60_t.js blzdev60_t.js blz_t.js blitzdiag57_t.js bzwhy57_t.js blzguard161_t.js blzsafe164_t.js blzinject164_t.js blzsys164_t.js blzsec164_t.js blzctx164_t.js; do echo "== $t" | tee -a $GITHUB_WORKSPACE/page.txt
             NODE_PATH=$GITHUB_WORKSPACE/pw/node_modules node $t /opt/chromium/chrome 2>&1 | tee -a $GITHUB_WORKSPACE/page.txt; done
           [ "$(grep -c ' passed$' $GITHUB_WORKSPACE/page.txt)" = 10 ] && ! grep -q '^FAIL' $GITHUB_WORKSPACE/page.txt
       - if: always()

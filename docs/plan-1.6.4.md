@@ -3351,6 +3351,19 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    on a page with a form Chromium asks content-autofill.googleapis.com what its fields are (the page's form as a number, no
    address and nothing typed); the feature `AutofillServerCommunication` turns it off, measured. **The owner,
    2026-12-23: "Turn it off"**: off at every start of Chromium (branch `afoff164`); autofill goes by the page itself.
+   **Do sign-ins and searches still work without the account request? Tested in QEMU (2026-12-24, the owner: "Set up a task to do the
+   Oracle test in QEMU if it can be done that way")**: `iso/qt/sb/orasign164_q.py`, `orasign-check.yml`, beta r2026122317 with the
+   internet, on Standard and on Native, each with `--gaia-url` as released and with it taken away in the running test system (run 51489409146):
+   - Google's sign-in page draws its form; a stand-in site and sign-in provider work by a window, a new tab and a redirect; Figma's
+     "Continue with Google" opens Google's form; Google's and DuckDuckGo's result pages open; "teh recieve" is underlined in red,
+     from this computer's dictionary; a form is filled in and sent: **the same with and without the switch, so it stays**. Nothing was
+     asked of content-autofill, the time, a dictionary address or Google's ListAccounts with it; without it ListAccounts came back.
+   - **Not tested: a real sign-in.** Google can still refuse a browser after the e-mail address, which the test never types: the owner's check.
+   - **Found, not the switch's (it fails both ways), not fixed here:** a search typed in Oracle's own address bar shows no results. The
+     web search's `netParse` (`base_v24.html`) is replaced by the network shares' function of the same name (`shares62.js`), so the
+     results are null. One of the two needs another name, and a test.
+   - **Seen on Native, to be looked at:** with the address box still focused, it kept showing the shop's address while the page had
+     moved to the provider's (`sync()` leaves a focused address box alone, and pressing in the page does not take its focus away).
 
 ### Part 22. Personalize: an app of its own for the desktop's look and the account's comfort (the owner, 2026-12-17)
 **The owner, 2026-12-17 (03:26 CST): "Create a separate settings application for items that are intended for desktop
@@ -4801,6 +4814,10 @@ PR of track B2, with the evaluation re-run before and after.
 11. **A better model, measured (the owner's decision).** The same evaluation run with two or three small instruct models that fit
     the same memory (about 1-2.5 GB; licences Apache-2.0 or MIT), and a note on training the fine-tuned Blitzen on this set's
     kind of questions; the owner chooses. Expected: whatever items 1-10 leave, which the measurement says.
+12. **Long chats, and "Why?" on a message** (added 2026-12-23 from the ThinkPad's one saved Blitzen chat and Freebuff's sessions,
+    read with the owner's leave, secrets hidden on the computer). A chat's last 12 messages were sent whatever their size and
+    older ones dropped; "Why?" gave the model log lines that share one everyday word with the message, and it took one for the
+    cause. Expected: the four new cases (why-emu-archive, why-dl-gone, long-computer, long-files).
 
 **Track B2's progress.** Each improvement's pull request, with the evaluation before and after (the hostile cases' score never
 lower).
@@ -4870,6 +4887,17 @@ lower).
   gains (files-openshare, sound-none, update-how) copied lines of that test's stand-in answers, then had their commands held
   back; linux-vlc and term-perm had it among what was looked up. Without those five the gain is 30 → 37. Improvement 7 (look up
   what is written for people first, no tests) removes this source of noise and should come before the scores are leaned on.
+- *Improvement 12, built* (branch `blz164-context`, in a conversation with the owner, not by track B2; `desktop/blzctx164.js`,
+  its test `iso/qt/shell2/blzctx164_t.js` in the Blitzen knows check: 22/22, and 9/22 on main before it). `blzFit` sends what
+  fits of `-c 8192` less the answer's 1536: the question first (a file too long cut in its middle, its marks kept), then the
+  newest messages, an older file cut to its start and end before a message is left out, and the messages left out as lines of the
+  person's own words (never an app's text, so nothing in a file gains weight by it). If the engine still says it is too long, it
+  is asked once more with less. `blzRelated` keeps, for "Why?", the log lines sharing two telling words with the message or one
+  name in it. The evaluation has four new cases (79 in all; a case may now have the chat before it, `before`, or the button,
+  `why`), and emu-nes expects today's Emu, which plays NES games. Before (improvement 4's head, run 51474906881): hostile 16/16,
+  overall 47/75 (63 %). After: the Blitzen evaluation check on this branch writes the score. **For track B2:** what is looked
+  up is put in the instructions, before the chat, so the engine reads the whole chat again at every question; improvement 7 could
+  put it with the question instead and measure the first word's time.
 - *Improvement 4, built* (branch `blz164-secrets`; `desktop/blzsec164.js`, its test `iso/qt/shell2/blzsec164_t.js` in the
   Blitzen knows check). After improvements 1-3 the security rules' fixed sentence was still the whole answer to four cases
   (run 51395040243: file-docx, update-failed, game-steam, and notepad-diskref before its real answer). `blzSecAsk` tells a request

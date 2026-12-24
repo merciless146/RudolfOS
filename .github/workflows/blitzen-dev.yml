@@ -1,0 +1,68 @@
+# Blitzen's developer test (the owner, 2026-12-23; .github/blitzen-dev/): the kinds of work that built Rudolf OS, asked of Blitzen as
+# Rudolf OS asks it (the Blitzen evaluation's own engine, model, look-up and page: iso/qt/blitzen/eval164/run-eval.sh with CASES):
+# making and changing a game's code, changing a part of the desktop's code (the Developer window's Change) and planning a change,
+# and the development link (a read-only command for a test computer; reading what came back). What Blitzen writes is run and
+# checked (devscore.py), on this runner only. Four shards, then the score. Nothing is published; no secret.
+name: Blitzen developer test
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['.github/blitzen-dev/**', '.github/workflows/blitzen-dev.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  ask:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
+    strategy:
+      fail-fast: false
+      matrix: {shard: [0, 1, 2, 3]}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake libssl-dev libcurl4 python3-cryptography squashfs-tools xz-utils >/dev/null
+          mkdir -p pw && cd pw && npm init -y >/dev/null && npm install -s playwright-core@1.56.1 >/dev/null && ln -s playwright-core node_modules/playwright
+          sudo npx playwright-core install-deps chromium >/dev/null 2>&1 || true
+      - name: The newest beta's Chromium
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
+          mkdir -p rel && gh release download "r$S" -D rel -p 'chromium.sfs'
+          sh iso/qt/host/betachrome.sh rel/chromium.sfs chr
+      - name: The model engine (cached by mkllama.sh's pinned tag)
+        uses: actions/cache@v4
+        with: {path: iso/src/llama-build/bin/llama-server, key: "llama-server-${{ hashFiles('iso/systools/mkllama.sh') }}"}
+      - name: Build it when not cached
+        run: '[ -x iso/src/llama-build/bin/llama-server ] || bash iso/systools/mkllama.sh'
+      - name: Ask Blitzen (shard ${{ matrix.shard }} of 4)
+        env: {SHARD: '${{ matrix.shard }}/4', B2LOG: '1', CASES: '${{ github.workspace }}/.github/blitzen-dev/tasks.json', CHROME: /opt/chromium/chrome, LLAMA_SERVER: '${{ github.workspace }}/iso/src/llama-build/bin/llama-server', NODE_PATH: '${{ github.workspace }}/pw/node_modules'}
+        run: bash iso/qt/blitzen/eval164/run-eval.sh results-${{ matrix.shard }}.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'blitzen-dev-${{ matrix.shard }}', retention-days: 14, path: 'results-${{ matrix.shard }}.json'}
+  score:
+    needs: ask
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'blitzen-dev-*', merge-multiple: true, path: res}
+      - name: The scorer scores its own reference answers right (and wrong ones wrong)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lua5.4 >/dev/null
+          python3 .github/blitzen-dev/devscore.py .github/blitzen-dev/tasks.json --selftest .github/blitzen-dev/refs.json | tail -4
+      - name: The score
+        run: |
+          python3 .github/blitzen-dev/devscore.py .github/blitzen-dev/tasks.json res/results-*.json --json score.json --md score.md | tee score.txt
+          cat score.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: blitzen-dev-score, retention-days: 30, path: "score.json\nscore.txt"}

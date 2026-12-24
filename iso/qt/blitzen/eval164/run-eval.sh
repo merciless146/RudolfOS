@@ -12,7 +12,7 @@
 # 4. the engine started with rudolf-ai's own arguments (rudolf-ai engine-args: -c 8192 -n 1536, q8_0 K cache, --jinja),
 #    the threads $THREADS (default 4, as rudolf-ai), on 127.0.0.1:$LLPORT with a random key, stopped at the end (only the one started here);
 # 5. node run.js (the page in Chromium: $CHROME, or Playwright's), then score.py.
-# Env: SHARD=k/n (every n-th case from the k-th), PORT (the stand-in rudolfd, 8600 and up), WORK (default: a new temp folder).
+# Env: CASES (the cases' file; default cases.json here, scored by score.py), SHARD=k/n (every n-th case from the k-th), PORT (the stand-in rudolfd, 8600 and up), WORK (default: a new temp folder).
 # GPL-2.0-or-later.
 set -e
 OUT=$(realpath -m "$1"); ONLY=$2; [ -n "$OUT" ] || { echo "usage: $0 RESULTS.json [ids]"; exit 1; }
@@ -70,5 +70,6 @@ trap 'kill $EP 2>/dev/null' EXIT
 for i in $(seq 1 240); do curl -s "127.0.0.1:$LLPORT/health" | grep -q '"ok"' && break; kill -0 $EP 2>/dev/null || { tail -20 "$W/engine.log"; exit 1; }; timeout 1 tail -f /dev/null || true; done
 kill -0 $EP 2>/dev/null || { tail -20 "$W/engine.log"; exit 1; }
 # 5. the page, then the score
-LLAMA=127.0.0.1:$LLPORT LLAMA_KEY=$KEY RK=$W/rk KD=$W/kd KLOGS=$W/klogs PORT=$PORT node "$H/run.js" "$H/cases.json" "$OUT" "$ONLY"
-python3 "$H/score.py" "$H/cases.json" "$OUT"
+LLAMA=127.0.0.1:$LLPORT LLAMA_KEY=$KEY RK=$W/rk KD=$W/kd KLOGS=$W/klogs PORT=$PORT # ($CASES: another set asked the same way, as .github/blitzen-dev/tasks.json, which has its own scorer)
+node "$H/run.js" "${CASES:-$H/cases.json}" "$OUT" "$ONLY"
+[ -n "$CASES" ] || python3 "$H/score.py" "$H/cases.json" "$OUT"
