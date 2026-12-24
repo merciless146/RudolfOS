@@ -5,6 +5,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Quake Engine asks before replacing the game's own files (track Q).** 📦 Import ZIP, ➕ Add data, 🗂 Add mod folder (a folder
+  holding ID1) and ⬇ Get free game data wrote over files already in C:\PROGRAMS\QUAKE\ID1 without a word, so a ZIP or a file named
+  PAK0.PAK took LibreQuake's away, and Get free game data a full game's own PAK0.PAK and PAK1.PAK. A game file with other contents
+  is now replaced only after "Replace" in a question that names it; Cancel adds nothing. The same file again, and notes such as
+  README.TXT, ask nothing.
 - **Quake Engine: a map pack imported as a ZIP can be played (track Q).** Import ZIP of a map pack (maps\x.bsp, or x.bsp alone,
   with no PAK or PROGS.DAT beside it) put its maps in C:\PROGRAMS\QUAKE\ID1 itself, where the game never finds them ("can't find
   maps/x.bsp"). They now go into ID1\MAPS, and a pack's folders below MAPS, SOUND, GFX and the like are kept; ➕ Add data puts a
