@@ -3967,8 +3967,28 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      the d-pad and the left stick, Start/Select; `EMU_LAY`'s pads made from `pad164.js`'s standard layout, so a pad with no
      standard mapping is fixed once, in Settings); **per-console** (as now) and **per-game** remapping (a game's own mapping
      saved beside its save, "Use for this game only" in the Controls window).
+     **Status (2026-12-24): built** with c (branch `pad164-emumap`, track C2). `pad164.js`'s `PAD_STD` names the standard
+     layout's buttons, and every console's default in `emu26.js` is written with it (the same numbers as before: SNES, DS and NES
+     in Nintendo positions, the Genesis' A B C on the left, bottom and right face buttons with X Y Z on the left shoulder, top and
+     right shoulder, the PlayStation's triggers as L2/R2). The Controls window names each pad button by its place (`padBName`:
+     "Right face button", "Left trigger", …, the number in its tooltip), as kinds print different letters on them. **A game's own
+     controls, the choice for the owner to overrule:** kept with the account's settings (`bd95emuctl:<console>:<file name>`,
+     the changes from the console's defaults, as the console's are), not in a file beside the game's save: nothing new is written
+     into the game library, and the same game copied elsewhere keeps them. "Use these controls for this game only (title)" in the
+     Controls window opened from a game: ticked, the console's controls are copied to the game's and every change goes there;
+     unticked, the game's are forgotten. The player choice stays one for every console (item 4a).
    - **c. Analog sticks** wherever the core reads `RETRO_DEVICE_ANALOG` (the PlayStation's DualShock now; others as their
      cores ask), with the account's dead zone; the left stick as the d-pad elsewhere, as now.
+     **Status (2026-12-24): built** with b. Every libretro core is given both sticks on every port (`lr_api.c` already answers
+     `RETRO_DEVICE_ANALOG` for any device, so no core is rebuilt: a core that reads them gets them, one that does not is
+     unchanged); the left stick stays the d-pad where the console has no sticks. The dead zone is round (`padStick`: nearer the
+     centre than it, nothing; past it, the rest stretched back to the full range, each axis held to -1..1), the account's
+     (`padDz`, `bd95paddz`, 15 % by default, 0-50 %), set in Emu's Controls window for the libretro consoles now and shared with
+     Settings' slider (item 2). It replaces 15 % on each axis alone, so a stick pushed mostly one way keeps its small other
+     part (`emulr61_t.js` case 16 now expects the round dead zone's values). Analogue triggers stay buttons (L2/R2 full when
+     pressed). Tests: `iso/qt/shell2/emumap164_t.js` (15: the defaults, `padStick`, `padDz`, the names, a game's own controls
+     ticked, used, kept apart from another game and forgotten, the sticks through the dead zone into `lr_input`, the dead zone
+     changed at once), in `emu-check.yml`; Native and Lite run the same with item 4h.
    - **d. Rumble** where the core asks: `RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE` in `lr_api.c`, its strength passed to the page
      (`lr_rumble(port)`), played with the Gamepad API's `vibrationActuator.playEffect('dual-rumble', …)` on that player's pad;
      a switch in the Controls window ("Rumble"), on by default. Where an engine has no `vibrationActuator`, nothing (said in the
