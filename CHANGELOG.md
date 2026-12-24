@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 - **File Explorer as a program of its own on the native desktop: being built (track NF).** `rudolf-files` shows the account's folders as
   the desktop page's File Explorer does, in about a fifth of the memory (15 MB of its own). Nothing opens it yet: File Explorer
   is still the page's on every desktop until the native one does all that is asked of it.
+- **Names in your home folder keep the case you type (track A2 item 15).** For an account whose home is on the disk, File Explorer
+  wrote every name it made or renamed in capitals, so package.json renamed to package2.json became PACKAGE2.JSON for every Linux
+  app. Now renaming (File Explorer's and the desktop's), New folder and New file (offered as "New folder", "New file.txt"), the
+  batch rename, the names out of an archive (Extract here, Archive Manager's Extract), Compress ("Archive.zip"), uploads, drops and
+  copies from phones or shares keep the name as typed, and a copy's free name reads " - Copy". A name differing from another only
+  in case is a name of its own there, as on the disk, and a path typed in another case (the Prompt, Native's dialogs) finds
+  the name as it is. C:'s own folders and accounts kept in the browser's storage keep capitals.
 - **A long name taken out of an archive keeps its type (track A2, item 6).** C: holds names of 60 letters at most, and a longer
   one was cut at the end, so `a very long report name….pdf` came out of a ZIP or TAR as a name with no extension that opened in
   nothing. The cut now keeps the start and the extension (`A VERY LONG REPORT NAME…~1.PDF`, a `.TAR.GZ` kept whole), two long names

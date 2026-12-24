@@ -73,6 +73,8 @@ async function main() {
   await until(() => nlines('client').some(l => / app=explorer /.test(l)), 30000); await wait(3500); await slow('explorer');
   await timed('5. a file made by File Explorer\'s window', () => neval('explorer', `(()=>{const d=deskFiles();d['NOTE163.TXT']='hello';fsSave();EXPL.forEach(f=>f());return 1})()`), () => has('NOTE163.TXT'));
   await wait(2500); ok('5b. ...and the other icons stay (the folder and the text document the desktop made): the window that changed its files gave the others too', has('Plans163') && has('NEW TEXT DOCUMENT.TXT'), {icons: icons().map(i => i.n)});
+  if (DISK) ok('5c. (the account\'s files on the disk: track A2 item 15) the names as the person typed them, on Native too: Plans163 (renamed in Native\'s dialog), New text document.txt',
+    icons().some(i => i.n == 'Plans163') && icons().some(i => i.n == 'New text document.txt'), {icons: icons().map(i => i.n)});
   await wait(1500);
   await timed('6. a file deleted by File Explorer\'s window', () => neval('explorer', `(()=>{const d=deskFiles();delete d['NOTE163.TXT'];fsSave();EXPL.forEach(f=>f());return 1})()`), () => !has('NOTE163.TXT'));
   await wait(1500);
