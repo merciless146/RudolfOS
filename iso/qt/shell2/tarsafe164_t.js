@@ -109,7 +109,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const long = 'a folder with a long name/' + 'x'.repeat(110) + '.txt';
   r = await run('paxlong');
   ok('8. pax: a 136-letter name read whole from its `path` (it was its first 100 letters), no `@PaxHeader` file', r.listed.includes('📄 ' + long) && r.listed.includes('📄 été/šome.txt') && !r.listed.some(x => /PaxHeader/.test(x)), r.listed);
-  ok('9. ...extracted with their own bytes (C:\'s 60-letter cut is item 6\'s)', Object.entries(r.out).some(([k, v]) => k.startsWith('ARC\\A FOLDER WITH A LONG NAME\\') && v == '<bytes 8>') && r.out['ARC\\ÉTÉ\\ŠOME.TXT'] == 'pax utf8', r.out);
+  ok('9. ...extracted with their own bytes (the long name cut to 60 letters keeping its .TXT, track A2 item 6: so it is text again)', Object.entries(r.out).some(([k, v]) => k.startsWith('ARC\\A FOLDER WITH A LONG NAME\\') && /~1\.TXT$/.test(k) && k.split('\\').pop().length <= 60 && v == 'long pax') && r.out['ARC\\ÉTÉ\\ŠOME.TXT'] == 'pax utf8', r.out);
   r = await run('gnulong');
   ok('10. GNU: a 136-letter name read whole from its `L` header, no `././@LongLink` file', r.listed.join('|') == '📄 ' + long && /^1 file/.test(r.said), r);
   r = await run('ustarlong');

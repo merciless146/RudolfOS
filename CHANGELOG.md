@@ -10,6 +10,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   PAK0.PAK took LibreQuake's away, and Get free game data a full game's own PAK0.PAK and PAK1.PAK. A game file with other contents
   is now replaced only after "Replace" in a question that names it; Cancel adds nothing. The same file again, and notes such as
   README.TXT, ask nothing.
+- **A long name taken out of an archive keeps its type (track A2, item 6).** C: holds names of 60 letters at most, and a longer
+  one was cut at the end, so `a very long report name….pdf` came out of a ZIP or TAR as a name with no extension that opened in
+  nothing. The cut now keeps the start and the extension (`A VERY LONG REPORT NAME…~1.PDF`, a `.TAR.GZ` kept whole), two long names
+  alike in their first letters become ~1 and ~2 instead of one replacing the other, and the changed names are said as before. The
+  same rule is used for files uploaded into File Explorer and a folder brought in from the computer.
 - **Quake Engine: a map pack imported as a ZIP can be played (track Q).** Import ZIP of a map pack (maps\x.bsp, or x.bsp alone,
   with no PAK or PROGS.DAT beside it) put its maps in C:\PROGRAMS\QUAKE\ID1 itself, where the game never finds them ("can't find
   maps/x.bsp"). They now go into ID1\MAPS, and a pack's folders below MAPS, SOUND, GFX and the like are kept; ➕ Add data puts a
