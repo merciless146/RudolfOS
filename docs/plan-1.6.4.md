@@ -4583,8 +4583,21 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
     2 % of Chromium's). Built after items 1-16, in several PRs (the window and the folders; the context menu and the address bar;
     the drives; the switch). L.
     **Status:** on a track of its own since 2026-12-23 (the owner; "Track NF" below, after the order): step 1's first PR built (nf164-files).
+18. **A small file is shown as 💽 "… · on the disk"** (track NF's page fault 2, added 2026-12-24): in every folder outside the desktop's
+    own, and past the first 400 small files everywhere, a small file kept as a reference until opened is drawn as a disk file: it
+    says how the page keeps it, not anything about the file, and since item 7(a) every folder read when opened does it. **Fix:** a
+    small reference drawn by its name and type, as a file read; "on the disk" only for what opens read-only (over 1.5 MB). S.
+19. **"Modified" is not when the file was changed** (NF's fault 1): it is when the desktop page first saw it (`core25.js` metaScan,
+    `Date.now()`), and empty for files of a folder not scanned since they came. rudolfd's `home/tree` and `home/list` give the disk's own
+    date (`m`), unused. **Fix:** a file of a disk home takes the disk's `m` (the snapshot keeps it); C:'s own files as before. S-M.
+20. **The status line wraps in a third of the window** (NF's fault 3): `.stat` is also Security's three-column grid (`base_v24.html`),
+    so "5000 item(s) · Storage: …" takes two lines and the view loses 14 px. **Fix:** File Explorer's status line its own rule, the
+    whole width. S (Native compared against Chromium's new pictures after; the native one follows).
+21. **A menu's rows with no key show an empty key's pill** (NF's fault 4): `cmenu` (`base_v24.html`) makes a `<kbd>` for every row.
+    **Fix:** none when there is no key. S (every menu: the Native and Lite pictures that hold a menu re-checked).
 
-**The order:** 1, 2, 3, 4, 5, 6, 15, 7 (a, b, c), 8, 9, 10, 14, 11, 13, 12, 16, 17 (the owner's decisions of 2026-12-22). One PR at a time, each
+**The order:** 1, 2, 3, 4, 5, 6, 15, 7 (a, b, c), 8, 18, 19, 9, 10, 14, 11, 13, 12, 20, 21, 16, 17 (the owner's decisions of
+2026-12-22; 18 to 21, track NF's page faults of 2026-12-24, by harm: wrong information about files after speed, looks last before 16). One PR at a time, each
 with the test that would have caught it, wired into a workflow; the security-sensitive ones (2, 3, 7, 10, 11, 15) say a fresh Claude
 session should review them before the merge.
 
