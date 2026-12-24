@@ -4,6 +4,8 @@
 #   GET home/tree?acct=&path=&part=first|rest&nodot=1: every entry below a folder, {"p","d","s","m","v"}, the desktop's own folders first;
 #     part=first those folders and the files at the top, part=rest every other folder; at most 200,000 entries ("more": true past that);
 #     a folder that is not there 404 "no such folder"; a folder named *.locked cannot be opened: its own entry only (home_walk_one);
+#   GET home/list?acct=&path=&nodot=1: the same entries of that one folder, nothing below them; GET home/stat?acct=&path=: {"item": one entry},
+#     404 "not found" (rudolf-files reads folders by these, never a whole home);
 #   home (the list), home/unlock, home/read, home/write, home/mkdir, home/delete, home/rename, home/copy as same_rd.py's disk_home;
 #   idbm/meta, list, get, put, del, ready: the page's databases mirrored (the "Modified" dates are there, core25.js META, "meta").
 # The home is DIR/dh/ACCOUNT on the disk, with "virtual" folders over it (DIR/filesrd, JSON: {"virtual": {"Project": {"files": 238334,
@@ -16,7 +18,7 @@ def parse_qs(q, **k): return _pq(q, errors='surrogateescape', **k)
 FIRST = ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Games', 'Drive C']
 LIM = 200000
 # (the words of rudolfd's answers this stand-in gives; files164_t.js checks each is still in the file it names)
-WORDS = {'rudolfd-home.inc': ['"no such folder"', "the account's folder is locked", "another account's folder", 'home_walk_json2', '"part is first or rest, of the whole folder\'s tree"'], 'rudolfd.c': ['"no such record"', '"bad record"']}
+WORDS = {'rudolfd-home.inc': ['"no such folder"', "the account's folder is locked", "another account's folder", 'home_walk_json2', '"part is first or rest, of the whole folder\'s tree"', '"no file"', '"not found"', '!strcmp(what, "tree") || !strcmp(what, "list")', '{\\"ok\\":true,\\"item\\":'], 'rudolfd.c': ['"no such record"', '"bad record"']}
 def q1(q, k, d=''):
     v = parse_qs(q, keep_blank_values=True).get(k); return v[0] if v else d
 class Files:
@@ -65,16 +67,44 @@ class Files:
             top = lambda x: x['p'].split('/')[0]
             v = [x for x in v if (top(x) in FIRST or '/' not in x['p'] and not x['d']) == (part == 'first')]
         return 200, {'ok': True, 'items': v[:LIM], 'more': len(v) > LIM}
+    def vone(s, spec, rel):
+        """one entry of a virtual folder: {'d', 's', 'm'}, or None"""
+        for name, o in (spec.get('virtual') or {}).items():
+            n, per, m = o['files'], o.get('per', 0), o.get('m', 1794646800000)
+            if rel == name: return {'d': 1, 's': 0, 'm': m}
+            if not rel.startswith(name + '/'): continue
+            x = re.fullmatch(r'(?:part-(\d{4}))?/?(?:file(\d{6})\.txt)?', rel[len(name) + 1:])
+            if not x or bool(per) != bool(x[1]) or (x[1] and int(x[1]) * per >= n) or (x[2] and (int(x[2]) >= n or per and int(x[2]) // per != int(x[1]))): return None
+            return {'d': 0, 's': 100 + int(x[2]) % 900, 'm': m} if x[2] else {'d': 1, 's': 0, 'm': m}
+        return None
+    def list1(s, acct, rel, nodot, spec):
+        root = os.path.join(s.D, 'dh', acct); top = rel.split('/')[0]; vs = spec.get('virtual') or {}
+        if rel and top in vs:
+            v = s.vone(spec, rel); o = vs[top]; n, per = o['files'], o.get('per', 0)
+            if not v or not v['d']: return 404, {'ok': False, 'error': 'no such folder'}
+            if per and rel == top: ns = ['part-%04d' % k for k in range((n + per - 1) // per)]
+            else: a = int(rel[-4:]) * per if per else 0; ns = ['file%06d.txt' % i for i in range(a, min(n, a + per) if per else n)]
+            it = [dict(s.vone(spec, rel + '/' + x), p=rel + '/' + x, v='v') for x in ns]
+        else:
+            if not os.path.isdir(os.path.join(root, rel)) or rel.endswith('.locked'): return 404, {'ok': False, 'error': 'no such folder'}
+            it = [s.ent(os.path.join(root, rel, x), rel + '/' + x if rel else x) for x in os.listdir(os.path.join(root, rel)) if not (nodot and x.startswith('.')) and not os.path.islink(os.path.join(root, rel, x))]
+            if not rel: it += [dict(s.vone(spec, x), p=x, v='d') for x in vs]
+        return 200, {'ok': True, 'items': it[:LIM], 'more': len(it) > LIM}
     def handle(s, m, w, q, b):
         """(code, answer), (code, bytes), or None when it is not one of these (home/read, write... are then same_rd.py's disk_home)"""
         spec = s.spec()
-        if w == 'home/tree':
+        if w in ('home/tree', 'home/list', 'home/stat'):
             acct = re.sub(r'[^A-Za-z0-9-]', '', q1(q, 'acct')); rel = q1(q, 'path'); part = q1(q, 'part')
             if not acct: return 400, {'ok': False, 'error': 'bad account'}
             if spec.get('locked'): return 423, {'ok': False, 'error': "the account's folder is locked"}
             if rel.startswith('/') or any(x in ('', '.', '..') for x in rel.split('/')) and rel: return 400, {'ok': False, 'error': 'bad path'}
             if part not in ('', 'first', 'rest') or part and rel: return 400, {'ok': False, 'error': "part is first or rest, of the whole folder's tree"}
-            c, o = s.tree(acct, rel, part, q1(q, 'nodot') == '1', spec)
+            if part and w == 'home/list': return 400, {'ok': False, 'error': "part is first or rest, of the whole folder's tree"}
+            if w == 'home/stat':
+                f = os.path.join(s.D, 'dh', acct, rel); v = s.vone(spec, rel)
+                if not rel: return 400, {'ok': False, 'error': 'no file'}
+                c, o = (200, {'ok': True, 'item': dict(v, p=rel, v='v')}) if v else (200, {'ok': True, 'item': s.ent(f, rel)}) if os.path.exists(f) and not os.path.islink(f) else (404, {'ok': False, 'error': 'not found'})
+            else: c, o = s.tree(acct, rel, part, q1(q, 'nodot') == '1', spec) if w == 'home/tree' else s.list1(acct, rel, q1(q, 'nodot') == '1', spec)
             t = json.dumps(o, ensure_ascii=False, separators=(',', ':')).encode('utf-8', 'surrogateescape'); return c, t[:len(t) * 2 // 3] if spec.get('cut') else t   # (a name's own bytes, whatever they are, as rudolfd's sjson writes them)
         if w.startswith('idbm/'):
             d = os.path.join(s.D, 'idbm'); os.makedirs(d, exist_ok=True); f = q1(q, 'f'); what = w[5:]

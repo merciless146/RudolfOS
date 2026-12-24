@@ -4588,12 +4588,12 @@ place. "Stays with the page" is said there for good unless the owner says otherw
 | --- | --- |
 | **The window** | |
 | 900 x 560, the sidebar and the folder, the rows of buttons that wrap, the status line; light and dark, the accent, the font, the display scaling, followed live | step 1 (built) |
-| The windows coloured with the accent (1.6.3 Part 36), high contrast, line icons instead of emoji (Personalize) | step 1, second PR |
+| The windows coloured with the accent (1.6.3 Part 36), high contrast, line icons instead of emoji (Personalize) | step 1, third PR |
 | Several tabs (+, Ctrl+T, Ctrl+W, the middle button), Split view (F3), the preview pane (Alt+P) and its pictures, sound, film and text | step 2 (tabs, split); the preview pane's sound and film stay with the page, the rest step 3 |
 | Reopened at sign-in where it was (`rest61.js`), put to rest when idle | step 5 |
 | **The sidebar** | |
 | Home and its six folders, Favourites (folders open; one that is gone is grey), This computer (C:, Programs), Drives, Network, Trash, Folders on this device, in the page's order | step 1 (built) |
-| Recent; a favourite file opened in its app; a favourite's menu (Open, Open file location, Remove from favourites) | step 1, second PR |
+| Recent; a favourite file opened in its app; a favourite's menu (Open, Open file location, Remove from favourites); one that is gone says so when pressed | step 1 (built, second PR) |
 | A place as somewhere to drop files; the badge of a shared folder (Part 23) | step 2; step 3 |
 | USB drives and other partitions: listed | step 1 (built); opened natively step 3 (a press opens the page's at the drive) |
 | Games (Emu library), Network and its shares, phones and cameras, clouds and Add a cloud…, discs, ⏏ Eject, Format…, the shield on Windows' drive, the Trash's window | step 3 (the Trash's window, Add a cloud… and Format… are windows of the page's: opened, not made again) |
@@ -4602,11 +4602,11 @@ place. "Stays with the page" is said there for good unless the owner says otherw
 | Details: Name, Modified, Type, Size, columns as wide as Chromium lays them out, the heading that sorts and its arrow; Icons; rows drawn as they come into view; an empty folder's words | step 1 (built) |
 | Thumbnails | step 3 (with the preview's pictures); until then Icons |
 | The order: by the four headings, the list and its arrow, kept for each folder, the account's own, Downloads newest first, folders first | step 1 (built); "Folders first" and "Use this order for all folders" in the menu, step 2 |
-| The view remembered (S.xview) | read, step 1 (built); kept, step 1, second PR |
+| The view remembered (S.xview) | step 1 (built): read. Nothing to keep: the page sets S.xview and never saves it (files164_t.js "recent 6"), so a choice lasts there until the page is read again, and in each window of Native (a page of its own) until it closes, as here |
 | A click, Ctrl, Shift, the arrows, Ctrl+A, a double click and Enter on a folder, Backspace, Alt+arrows, F5 | step 1 (built) |
 | The selection box drawn with the mouse; the rest of the keyboard (item 14) | step 2 |
-| A file opened in its app, as `openPath` picks it (its default app, a Linux app, "No app on this computer opens…", Emu's games) | step 1, second PR (an ask of the shell); until then the page's File Explorer is opened at the folder |
-| The Desktop's app shortcuts above its files, their menu | step 1, second PR (not shown until then) |
+| A file opened in its app, as `openPath` picks it (its default app, a Linux app, "No app on this computer opens…", Emu's games) | step 1 (built, second PR): the native shell is asked on a socket of its own and has the page do it (below) |
+| The Desktop's app shortcuts above its files, their menu | step 1, third PR (not shown until then) |
 | The status line: the count, how many are chosen, what was done or why not | step 1 (built). The page's "Storage: … used" is the browser's own storage, which no native program has: left out for good |
 | **The address and searching** | |
 | The address shown; Back, Forward, Up and their history | step 1 (built) |
@@ -4625,14 +4625,18 @@ place. "Stays with the page" is said there for good unless the owner says otherw
 | Live updates while a folder is open (Part 20, item 4) | step 3 |
 | The chooser (Open and Save windows, 1.6.3 Part 22) | stays with the page |
 
-**The steps, adjusted:** 1. the window and the folders, in two PRs: the look, the sidebar, reading, going, ordering and choosing
-(**built**, nf164-files); then what the table gives "step 1, second PR". 2 to 5 as 1.6.3's Part 27 and the owner's task have them: 2 the
+**The steps, adjusted:** 1. the window and the folders, in three PRs: the look, the sidebar, reading, going, ordering and choosing
+(**built**, nf164-files); a folder read by itself, files opened, Recent, the favourites' menu (**built**, nf164-open); then what the table
+gives "step 1, third PR". 2 to 5 as 1.6.3's Part 27 and the owner's task have them: 2 the
 address, making, renaming, moving and the menu; 3 the drives and places; 4 matching whatever items 6 to 16 have changed by then; 5 the
 switch, with the page's File Explorer kept and used by itself when `rudolf-files` does not start.
 
 **The page's changes to match, as they merge** (looked at each run, from `desktop/files25.js` and track A2's list): item 5 (Undo to the Trash,
 #1482) and item 6 (a cut name keeps its extension, #1488): nothing of theirs is in step 1; Undo comes with step 2 as item 5 has it, and the
-60-letter cut is in what stays with the page (extracting, uploading).
+60-letter cut is in what stays with the page (extracting, uploading). Item 15 (names keep the case typed, #1495): names are shown and asked
+for in the disk's own case already; what the page leaves out of its list with it, a thing named `__proto__`, is left out here too (nf164-open,
+tested); **for step 2:** "New folder", "New file.txt", " - Copy" in small letters, a rename that changes only the case allowed, `__proto__` typed
+kept as `__PROTO__`, and the batch rename's Find in either case (step 4).
 
 **What it may ask rudolfd for: a list of its own (the owner, 2026-12-24: "Yes").** Built (nf164-ownlist): rudolfd knows `rudolf-files` by its
 program and holds it to `WINAPI_FILES` (`rudolfd-winapi.h`), made from its own source and librudolf-ui's, eleven requests today; it no longer
@@ -4642,9 +4646,16 @@ gets what only the other native apps ask (updates, Wi-Fi, processes…), and the
   `umount`, `eject`, `fs/*`, `phones`, `shares/*`, `cloud`), and what step 1 asks. Anything else in its source stops the build of the list; a
   request of `FILES_MAY` reaches the list only when its source asks for it, in that step's PR. A new line in `FILES_MAY` is the owner's to allow.
 - **Not in it, to be asked for when its step comes:** `home/delete` (the final delete and an emptied Trash), `idbm/put` and `home/append`.
-- **`home/list` comes first,** in step 1's second PR: a folder's own names and nothing below them, so the home's top folder is no longer the whole
-  home (238,334 files: about 2 s, 25 MB read and dropped). It does not say how much is in each folder, which the page shows: asked for the
-  folders in view only.
+- **`home/list` and `home/stat` are in it, `home/tree` is not any more** (nf164-open): a folder's own names and nothing below them, so a home with
+  263,334 files in it opens in 0.1 s where it took 1.7 (each folder was read with all below it, and dropped). It does not say how much is in each folder,
+  which the page shows: each is asked for by itself, as many as 30 ms allow with the folder, the others once in view. `home/stat`: whether a
+  favourite or a recent file is there, one by one.
+- **How a file is opened** (nf164-open): the native shell starts `rudolf-files` with a socket of its own (`RUI_SHELL_FD`, as Settings has), and only
+  that carries what it asks: `openfile C:\PATH`, `page C:\PATH` (the page's File Explorer there), `drive DEV`; never the screen's properties, which every
+  program on the display can write, so no Linux app can have a file opened by naming its window rudolf-files. The shell checks the path's form
+  and has the desktop's page open it as it opens one found by the start menu's search (`do-fs`, `openPath`): the page finds it in the account's own
+  files or not at all. A name the page's paths cannot hold (a `\` in it, a control character) is not sent, and said.
+- **Until the switch** the shell starts it only with `RUDOLF_NATIVE_FILES=1` set in its environment (the tests; nothing on the computer sets it).
 - The confinement's default is still "log" (Part 11): until it is "on", a request off a list is answered and noted, for this program as for all.
 
 **The page's own faults found while comparing (for track A2; the native one does as the page does until they are mended):**
@@ -4655,6 +4666,8 @@ gets what only the other native apps ask (updates, Wi-Fi, processes…), and the
    depends on the whole home's order.)
 3. **The status line wraps in a third of the window**: `.stat` is Security's grid of three columns too (`base_v24.html`), so "5000 item(s) · Storage:
    152.0 KB of 10.0 GB used" takes two lines and the folder's view loses 14 px; any longer message the same. (The native one uses the whole width.)
+4. **A menu's rows with no key show an empty key's pill** at their right (`base_v24.html` cmenu makes a `<kbd>` for every row): every menu of the page
+   has it, and librudolf-ui draws it so on purpose.
 
 ### Blitzen, assessed (track B2)
 
