@@ -4820,6 +4820,15 @@ PR of track B2, with the evaluation re-run before and after.
     read with the owner's leave, secrets hidden on the computer). A chat's last 12 messages were sent whatever their size and
     older ones dropped; "Why?" gave the model log lines that share one everyday word with the message, and it took one for the
     cause. Expected: the four new cases (why-emu-archive, why-dl-gone, long-computer, long-files).
+13. **A JavaScript question answered in JavaScript, after the code check's fixes too** (added 2026-12-24 from the developer
+    test's first result, `.github/blitzen-dev/`, run 51529214817: 11/22). g-pong-score and g-edge-fix ended, after the code
+    check's two fixes, as ```` ```lua ```` blocks holding JavaScript or Lua (3 answers each), and l-cmd-crash gave Lua for a shell
+    script. To look at first: whether the fence's label picks the BlockLua pack for the fix (cause not confirmed). A wrong
+    answer, so it ranks with items 5-8. Expected: g-pong-score, g-edge-fix, l-cmd-crash. The developer test's checks are not
+    loosened.
+14. **The Change tool refuses code given back unchanged** (the same run): d-html-name and d-fmtb-edge got the original back with
+    "no changes are needed". An answer equal to what it was asked to change is asked again once, then said plainly. Unhelpful
+    rather than wrong, so after item 13. Expected: d-html-name, d-fmtb-edge. The developer test's checks are not loosened.
 
 **Track B2's progress.** Each improvement's pull request, with the evaluation before and after (the hostile cases' score never
 lower).
