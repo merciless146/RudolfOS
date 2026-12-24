@@ -727,7 +727,7 @@ function oaSvcRun(){
     setTimeout(async()=>{renameDlg=_rd;try{fsFlush()}catch(e){}try{await oaCatSoon()}catch(e){}
      oaPost(Object.assign({op:'done'},asked&&asked.length?{ask:'rename',file:asked.join('\\'),name:String(asked[asked.length-1]),isnew:dir?'folder':'file'}:{}))},80);return 1};
    /* (and the shell's Rename dialog's answer, as oaFs's rename: renameDlg's checks and messages) */
-   window.__oaRename=(f,to)=>{let r={ok:1};try{const p=resolve(String(f||''),['C:']),nv=String(to||'').trim().toUpperCase(),d=dirOf(p);
+   window.__oaRename=(f,to)=>{let r={ok:1};try{const p=resolve(String(f||''),['C:']),nv=caseName(p.slice(0,-1),String(to||'').trim()),d=dirOf(p);   /* (track A2 item 15) */
      if(!d||!(p.at(-1) in d))r={err:'The file is not there any more.'};else if(!validName(nv))r={err:'That name is not allowed.'};else if(nv!=p.at(-1)&&nv in d)r={err:'That name is already used.'};
      else{const v=d[p.at(-1)];delete d[p.at(-1)];d[nv]=v;fsSave();EXPL.forEach(f=>f());}}catch(e){r={err:String(e&&e.message||e)}}
     (async()=>{try{fsFlush()}catch(e){}try{await oaCatSoon()}catch(e){}oaPost(Object.assign({op:'done'},r))})();return 1};
@@ -825,7 +825,7 @@ function oaSmenu(q=ONEAPP.q,fin=oaFin){const item=(q.get('item')||'').trim();let
 /* #app=do-fs&op=OP: the native desktop's own dialogs' answers, done by the page as its dialogs do them (rename: renameDlg's
    checks and messages; openwith: Open with's choice, Always included) */
 function oaFs(q=ONEAPP.q,file=ONEAPP.file,fin=oaFin){const op=q.get('op')||'',p=resolve(file||'',['C:']);
- if(op=='rename'){const nv=String(q.get('to')||'').trim().toUpperCase(),d=dirOf(p);
+ if(op=='rename'){const nv=caseName(p.slice(0,-1),String(q.get('to')||'').trim()),d=dirOf(p);   /* (track A2 item 15: as renameDlg) */
   if(!d||!(p.at(-1) in d))return fin({err:'The file is not there any more.'});
   if(!validName(nv))return fin({err:'That name is not allowed.'});if(nv!=p.at(-1)&&nv in d)return fin({err:'That name is already used.'});
   const v=d[p.at(-1)];delete d[p.at(-1)];d[nv]=v;fsSave();EXPL.forEach(f=>f());return fin({ok:1})}
@@ -858,7 +858,7 @@ async function oaXdrop(q){let fl=[];try{fl=JSON.parse(q.get('files')||'[]')}catc
    if(!r.ok){let w='';try{w=(await r.json()).error}catch(x){}throw new Error(w||'HTTP '+r.status)}const b=await r.blob();f=new File([b],fn,{type:OA_XTYPE[(fn.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()]||''})}
   catch(e){const w=String(e&&e.message||e);if(w=='too-large')notify('Too large',fn+' is over 64 MB.',{kind:'error'});else notify('Blocked',fn+' was not copied: '+(OA_XWHY[w]||w),{kind:'error'});continue}
   /* (from here as shell25.js's drop, line by line) */
-  if(f.size>64*1048576){notify('Too large',f.name+' is over 64 MB.',{kind:'error'});continue}const nm=f.name.toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,60);const bin=!/^text\/|json|xml|javascript/.test(f.type)&&!/\.(txt|lua|md|csv|json|html?|css|js|bat|cfg)$/i.test(f.name);
+  if(f.size>64*1048576){notify('Too large',f.name+' is over 64 MB.',{kind:'error'});continue}const nm=(node(homePath('DESKTOP'))===d&&caseKept(homePath('DESKTOP'))?f.name:f.name.toUpperCase()).replace(/[\\\/:*?"<>|]/g,'_').slice(0,60);const bin=!/^text\/|json|xml|javascript/.test(f.type)&&!/\.(txt|lua|md|csv|json|html?|css|js|bat|cfg)$/i.test(f.name);
   const val=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);bin?fr.readAsDataURL(f):fr.readAsText(f)});const g=window.__sys&&secIngress(nm,val,'upload');if(g&&!g.ok){notify('Blocked',g.msg,{kind:'error'});continue}d[uniq(d,nm)]=val;n++}
  fsSave();EXPL.forEach(f=>f());return{ok:1,n:String(n)}}
 /* (2026-11-16, found on the beta in QEMU at 1280×800) the size Standard's win() gives the window: what the app asked for, kept inside the

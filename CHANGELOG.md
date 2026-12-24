@@ -5,6 +5,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Names in your home folder keep the case you type (track A2 item 15).** For an account whose home is on the disk, File Explorer
+  wrote every name it made or renamed in capitals, so package.json renamed to package2.json became PACKAGE2.JSON for every Linux
+  app. Now renaming (File Explorer's and the desktop's), New folder and New file (offered as "New folder", "New file.txt"), the
+  batch rename, the names out of an archive (Extract here, Archive Manager's Extract), Compress ("Archive.zip"), uploads, drops and
+  copies from phones or shares keep the name as typed, and a copy's free name reads " - Copy". A name differing from another only
+  in case is a name of its own there, as on the disk, and a path typed in another case (the Prompt, Native's dialogs) finds
+  the name as it is. C:'s own folders and accounts kept in the browser's storage keep capitals.
 - **Quake Engine asks before replacing the game's own files (track Q).** 📦 Import ZIP, ➕ Add data, 🗂 Add mod folder (a folder
   holding ID1) and ⬇ Get free game data wrote over files already in C:\PROGRAMS\QUAKE\ID1 without a word, so a ZIP or a file named
   PAK0.PAK took LibreQuake's away, and Get free game data a full game's own PAK0.PAK and PAK1.PAK. A game file with other contents

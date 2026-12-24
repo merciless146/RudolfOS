@@ -148,16 +148,16 @@ function zipCapBytes(f){const lim=zipDeclared(f);return new Promise((res,rej)=>{
 const NAME_MAX=60;
 function nameCut(N,d){N=String(N);if(N.length<=NAME_MAX)return N;const m=/((?:\.TAR)?\.[A-Z0-9_-]{1,10})$/i.exec(N),e=m&&m.index>0?m[1]:'';
  for(let i=1;i<1e5;i++){const t='~'+i,c=N.slice(0,NAME_MAX-e.length-t.length).replace(/[ .]+$/,'')+t+e;if(!d||!(c in d))return c}return N.slice(0,NAME_MAX)}
-function arcPlace(stage,raw,dir,ch,dm){const rp=String(raw).split("/").filter(x=>x&&x!='.'&&x!='..');if(!rp.length)return null;
- let d=stage,key='';const cn=x=>nameCut(x.toUpperCase().replace(/[\\:*?"<>|]/g,'_'),d);
+function arcPlace(stage,raw,dir,ch,dm,keep){const rp=String(raw).split("/").filter(x=>x&&x!='.'&&x!='..');if(!rp.length)return null;
+ let d=stage,key='';const up=x=>keep?x:x.toUpperCase(),cn=x=>nameCut(up(x).replace(/[\\:*?"<>|]/g,'_'),d);
  for(let i=0;i<(dir?rp.length:rp.length-1);i++){key+='/'+rp[i];let p=dm[key];
-  if(p==null){p=cn(rp[i]);if(p in d&&!isDir(d[p]))p=nameCut(uniq(d,p),d);if(p!==rp[i].toUpperCase())ch.push([rp[i],p]);dm[key]=p}
+  if(p==null){p=cn(rp[i]);if(p in d&&!isDir(d[p]))p=nameCut(uniq(d,p),d);if(p!==up(rp[i]))ch.push([rp[i],p]);dm[key]=p}
   if(!isDir(d[p]))d[p]={};d=d[p]}
- if(dir)return[d,''];let last=cn(rp.at(-1));if(last in d)last=nameCut(uniq(d,last),d);if(last!==rp.at(-1).toUpperCase())ch.push([rp.at(-1),last]);return[d,last]}
-async function zipToVfs(zipData,dest){const z=await JSZip.loadAsync(typeof zipData=='string'?dataToBlob(zipData):zipData);let n=0;const ch=zipToVfs.changed=[];
+ if(dir)return[d,''];let last=cn(rp.at(-1));if(last in d)last=nameCut(uniq(d,last),d);if(last!==up(rp.at(-1)))ch.push([rp.at(-1),last]);return[d,last]}
+async function zipToVfs(zipData,dest,keep){const z=await JSZip.loadAsync(typeof zipData=='string'?dataToBlob(zipData):zipData);let n=0;const ch=zipToVfs.changed=[];
  const all=Object.values(z.files),tot=zipUnpackTotal(all);if(tot>ZIP_UNPACK_MAX)throw zipBomb(zipTooMuch(tot),tot);
  const stage={},dm={};
- for(const name of Object.keys(z.files)){const f=z.files[name];const at=arcPlace(stage,name,f.dir,ch,dm);if(!at||f.dir)continue;const[d,last]=at,e=ext(last);
+ for(const name of Object.keys(z.files)){const f=z.files[name];const at=arcPlace(stage,name,f.dir,ch,dm,keep);if(!at||f.dir)continue;const[d,last]=at,e=ext(last);
   {const b=new Blob([await zipCapBytes(f)]);d[last]=TEXTE.test(e)&&e!='SVG'&&await xNotBin(b)?await b.text():await blobToDataURL(new Blob([b],{type:MIMEX[e]||'application/octet-stream'}))}n++}
  Object.assign(dest,stage);fsSave();return n}
 /* ---------- the File Explorer window ---------- */
@@ -432,16 +432,16 @@ function wire(pn,el,r){const k=pkey(r.p);
   dlg(`${changed.length==1?'“'+esc2(changed[0].to.at(-1))+'” has':changed.length+' items have'} changed since ${changed.length==1?'it':'they'} ${changed.length==1?'was':'were'} ${op.t=='copy'?'copied':'made'}.<br>Move ${esc2(what)} to the Trash anyway?<br><small>Nothing is deleted: you can restore it from the Trash.</small>`,
    [['Cancel',()=>{undo.push(op);say('Nothing was undone.')}],['Move to Trash',go,1]])}
  function dlg(html,btns){const o=document.createElement('div');o.className='dlg';o.innerHTML=ttUi`<div>${ttDoc(html)}<div style="text-align:right;margin-top:12px"></div></div>`;const r=o.lastChild.lastChild;btns.forEach(([t,f,pri])=>{const b=document.createElement('button');b.textContent=t;b.style.marginLeft='6px';if(pri){b.style.background='var(--ac)';b.style.color='#fff'}b.onclick=()=>{o.remove();f&&f()};r.appendChild(b)});W.body.appendChild(o);r.lastChild.focus();return o}
- async function create(dirFlag){const pn=P();if(pn.special||pn.remote){if(pn.remote&&dirFlag)return remoteMkdir(pn);return}if(!await needWrite(pn.path))return;const d=node(pn.path),n=uniq(d,dirFlag?'NEW FOLDER':'NEW FILE.TXT');d[n]=dirFlag?{}:'';fsSave();undo.push(undoNew([[...pn.path,n]]));pn.sel=new Set([pkey([...pn.path,n])]);EXPL.forEach(f=>f());startRename([...pn.path,n])}
+ async function create(dirFlag){const pn=P();if(pn.special||pn.remote){if(pn.remote&&dirFlag)return remoteMkdir(pn);return}if(!await needWrite(pn.path))return;const d=node(pn.path),kc=caseKept(pn.path),n=uniq(d,dirFlag?(kc?'New folder':'NEW FOLDER'):(kc?'New file.txt':'NEW FILE.TXT'));d[n]=dirFlag?{}:'';fsSave();undo.push(undoNew([[...pn.path,n]]));pn.sel=new Set([pkey([...pn.path,n])]);EXPL.forEach(f=>f());startRename([...pn.path,n])}
  function startRename(p){const row=panesEl.querySelector(`[data-k="${CSS.escape(pkey(p))}"]`);if(!row)return;const n=p.at(-1),pn=P();const cell=row.tagName=='TR'?row.firstChild:row;const inp=document.createElement('input');inp.value=n;inp.style.cssText='width:calc(100% - 8px);box-sizing:border-box';cell.textContent='';cell.appendChild(inp);
   inp.focus();inp.setSelectionRange(0,n.lastIndexOf('.')>0?n.lastIndexOf('.'):n.length);let done=0;
-  const fin=async ok=>{if(done)return;done=1;let err='';if(ok){const nv=inp.value.trim().toUpperCase(),d=dirOf(p);if(nv!=n){if(isProt(p)||!fsCanWrite(p))err='System items cannot be renamed.';else if(!validName(nv))err='Names cannot be empty or contain \\ / : * ? " < > |';else if(nv in d)err='An item with that name already exists.';else if(window.__sys&&!isDir(d[n])&&secNameBlocked(nv))err=secNameBlocked(nv);else{const ent=Object.entries(d);Object.keys(d).forEach(k=>delete d[k]);ent.forEach(([k,v])=>d[k==n?nv:k]=v);fsSave();undo.push({t:'rename',dir:p.slice(0,-1),old:n,nv});favMoved(p,[...p.slice(0,-1),nv]);pn.sel=new Set([pkey([...p.slice(0,-1),nv])]);EXPL.forEach(f=>f());return}}}draw();if(err)say(err,true)};
+  const fin=async ok=>{if(done)return;done=1;let err='';if(ok){const nv=caseName(p.slice(0,-1),inp.value.trim()),d=dirOf(p);if(nv!=n){if(isProt(p)||!fsCanWrite(p))err='System items cannot be renamed.';else if(!validName(nv))err='Names cannot be empty or contain \\ / : * ? " < > |';else if(nv in d)err='An item with that name already exists.';else if(window.__sys&&!isDir(d[n])&&secNameBlocked(nv))err=secNameBlocked(nv);else{const ent=Object.entries(d);Object.keys(d).forEach(k=>delete d[k]);ent.forEach(([k,v])=>d[k==n?nv:k]=v);fsSave();undo.push({t:'rename',dir:p.slice(0,-1),old:n,nv});favMoved(p,[...p.slice(0,-1),nv]);pn.sel=new Set([pkey([...p.slice(0,-1),nv])]);EXPL.forEach(f=>f());return}}}draw();if(err)say(err,true)};
   inp.onkeydown=e=>{e.stopPropagation();if(e.key=='Enter')fin(1);else if(e.key=='Escape')fin(0)};inp.onblur=()=>fin(1);inp.onclick=e=>e.stopPropagation();inp.ondblclick=e=>e.stopPropagation()}
  /* 1.5.6: several items: the batch rename window (rename56.js), undone in one go */
  const doRename=async()=>{const s=selPaths();if(!s.length)return say('Select something to rename.',true);if(s.length==1)return startRename(s[0]);
   if(s.some(p=>isProt(p)||!fsCanWrite(p)))return say('System items cannot be renamed.',true);
   brWindow(s,d=>{if(!d.length)return;undo.push({t:'brename',items:d});P().sel=new Set();EXPL.forEach(f=>f());sfx('notify');say(d.length+' item(s) renamed. Undo (Ctrl+Z) puts the names back.')})};
- async function doZip(){const s=selPaths();if(!s.length)return say('Select files or folders to compress.',true);const pn=P();if(!await needWrite(pn.path))return;say('Compressing…');try{const b=await vfsToZip(s);const d=node(pn.path);const nm=uniq(d,(s.length==1?s[0].at(-1).replace(/\.[^.]*$/,''):'ARCHIVE')+'.ZIP');d[nm]=await blobToDataURL(new Blob([b],{type:'application/zip'}));fsSave();undo.push(undoNew([[...pn.path,nm]]));EXPL.forEach(f=>f());say('Created '+nm+' ('+fmtB(b.size)+').')}catch(e){say(e.stopped?'Compressing stopped: nothing was written.':'Could not compress: '+e.message,true)}}
+ async function doZip(){const s=selPaths();if(!s.length)return say('Select files or folders to compress.',true);const pn=P();if(!await needWrite(pn.path))return;say('Compressing…');try{const b=await vfsToZip(s);const d=node(pn.path);const kc=caseKept(pn.path),nm=uniq(d,(s.length==1?s[0].at(-1).replace(/\.[^.]*$/,''):kc?'Archive':'ARCHIVE')+(kc?'.zip':'.ZIP'));d[nm]=await blobToDataURL(new Blob([b],{type:'application/zip'}));fsSave();undo.push(undoNew([[...pn.path,nm]]));EXPL.forEach(f=>f());say('Created '+nm+' ('+fmtB(b.size)+').')}catch(e){say(e.stopped?'Compressing stopped: nothing was written.':'Could not compress: '+e.message,true)}}
  async function doUnzip(p){const pn=P();if(!await needWrite(pn.path))return;
   /* 1.6.1: a ZIP kept on the disk (larger than 1.5 MB, in Downloads): unpacked there, with a progress window (dlzip61.js) */
   if(typeof dlZipExtract=='function'&&isDlRef(node(p)))return dlZipExtract(p);
@@ -450,7 +450,7 @@ function wire(pn,el,r){const k=pkey(r.p);
   /* (1.6.4, track A2 item 2) one that unpacks to more than ZIP_UNPACK_MAX goes to the disk too (or is refused); one whose files hold
      more than it says stops with nothing kept, its folder taken away again */
   say('Extracting…');const d=node(p.slice(0,-1));const nm=uniq(d,p.at(-1).replace(/\.ZIP$/i,''));d[nm]={};
-  try{const n=await zipToVfs(node(p),d[nm]);undo.push(undoNew([[...p.slice(0,-1),nm]]));EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.${typeof dlzSaid=='function'?dlzSaid(zipToVfs.changed||[]):''}`)}
+  try{const n=await zipToVfs(node(p),d[nm],caseKept(p.slice(0,-1)));undo.push(undoNew([[...p.slice(0,-1),nm]]));EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.${typeof dlzSaid=='function'?dlzSaid(zipToVfs.changed||[]):''}`)}
   catch(e){if(isDir(d[nm])&&!Object.keys(d[nm]).length){delete d[nm];fsSave()}EXPL.forEach(f=>f());
    if(e.big!=null&&typeof dlzToDisk=='function'&&await dlzToDisk(p,true))return dlZipExtract(p);
    say(e.bomb?e.message:'This ZIP file could not be read.',true)}}
@@ -498,7 +498,7 @@ function wire(pn,el,r){const k=pkey(r.p);
  const n=rowsFor(pn).length;const k=sayN;storageInfo().then(si=>{if(k!=sayN)return;say(`${n} item(s)${pn.sel.size?' · '+pn.sel.size+' selected':''}  ·  Storage: ${fmtB(si.used)}${si.quota?' of '+fmtB(si.quota):''} used`);sayN=k})}
  /* ---- uploads ---- */
  async function uploadFiles(fl){const pn=P();if(pn.remote)return remoteUploadFiles(pn,fl);if(pn.special)return;if(!await needWrite(pn.path))return;let ok=0;const d=node(pn.path);
-  for(const f of fl){const mmb=window.__mm&&mmBin(f.name);if(f.size>64*1048576&&!mmb){say(f.name+' is larger than 64 MB and was skipped.',true);continue}const nm=nameCut(f.name.toUpperCase().replace(/[\\\/:*?"<>|]/g,'_'),d);
+  for(const f of fl){const mmb=window.__mm&&mmBin(f.name);if(f.size>64*1048576&&!mmb){say(f.name+' is larger than 64 MB and was skipped.',true);continue}const nm=nameCut(caseName(pn.path,f.name).replace(/[\\\/:*?"<>|]/g,'_'),d);
    if(mmb&&f.size>1048576&&window.__rv){const rr=await rvIngest(f,nm);if(rr.ok){d[uniq(d,nm)]=rr.stub;ok++}else say(rr.msg,true);continue}
    const bin=!/^text\/|json|xml|javascript/.test(f.type)&&!/\.(txt|lua|md|csv|json|html?|css|js|bat|cfg|ini|log|rsheet|rdeck|xml)$/i.test(f.name);
    const val=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);bin?fr.readAsDataURL(f):fr.readAsText(f)});
@@ -616,8 +616,8 @@ function wire(pn,el,r){const k=pkey(r.p);
  async function remoteUploadFiles(pn,fl){for(const f of fl){try{await rd('fs/write?path='+encodeURIComponent(pn.remote.path+'/'+f.name),{method:'POST',body:f})}catch(e){say(e.message,true)}}draw()}
  async function remoteMkdir(pn){const n='New folder '+new Date().toLocaleTimeString().replace(/:/g,'.');try{await rdPost('fs/mkdir?path='+encodeURIComponent(pn.remote.path+'/'+n));draw()}catch(e){say(e.message,true)}}
  /* ---- folders on this device (File System Access API) ---- */
- async function hostImport(){const pn=P();if(pn.special||pn.remote||!await needWrite(pn.path))return;try{const h=await showDirectoryPicker();const dest=node(pn.path);const nm=uniq(dest,nameCut(h.name.toUpperCase(),dest));dest[nm]={};let n=0;
-   const walk=async(dh,d)=>{for await(const [name,e] of dh.entries()){const N=nameCut(name.toUpperCase().replace(/[\\:*?"<>|]/g,'_'),d);if(e.kind=='directory'){d[N]={};await walk(e,d[N])}else{const f=await e.getFile();if(f.size>64*1048576)continue;const E=ext(N);d[N]=TEXTE.test(E)&&E!='SVG'&&await xNotBin(f)?await f.text():await blobToDataURL(f);n++}}};
+ async function hostImport(){const pn=P();if(pn.special||pn.remote||!await needWrite(pn.path))return;try{const h=await showDirectoryPicker();const dest=node(pn.path);const kc=caseKept(pn.path),nm=uniq(dest,nameCut(kc?h.name:h.name.toUpperCase(),dest));dest[nm]={};let n=0;
+   const walk=async(dh,d)=>{for await(const [name,e] of dh.entries()){const N=nameCut((kc?name:name.toUpperCase()).replace(/[\\:*?"<>|]/g,'_'),d);if(e.kind=='directory'){d[N]={};await walk(e,d[N])}else{const f=await e.getFile();if(f.size>64*1048576)continue;const E=ext(N);d[N]=TEXTE.test(E)&&E!='SVG'&&await xNotBin(f)?await f.text():await blobToDataURL(f);n++}}};
    say('Importing…');await walk(h,dest[nm]);fsSave();EXPL.forEach(f=>f());say(`Imported ${n} file(s) into ${nm}.`)}catch(e){if(e.name!='AbortError')say(window.showDirectoryPicker&&showDirectoryPicker.rf&&e.message||'Folder access is not allowed here.',true)}}   /* (1.6.4: picker26.js's stand-in says why) */
  async function hostExport(){const s=selPaths();if(!s.length)return say('Select what to export first.',true);try{const h=await showDirectoryPicker({mode:'readwrite'});let n=0;
    const put=async(dh,p,v)=>{if(isDir(v)){const sub=await dh.getDirectoryHandle(p.at(-1),{create:true});for(const k in v)await put(sub,[...p,k],v[k])}else{const fh=await dh.getFileHandle(p.at(-1).toLowerCase(),{create:true});const w=await fh.createWritable();await w.write(dataToBlob(v));await w.close();n++}};

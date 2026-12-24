@@ -4503,7 +4503,19 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
     own system folders and an account kept in the browser's storage stay as they are. A name differing from another only in case
     is a name of its own on the disk, and File Explorer's "already exists" check follows the disk's rule. **Test:**
     `xcase164_t.js` (Chromium; Lite and Native through the transfers check's jobs) with hometwo164_t's stand-in: the names written
-    to the disk exactly as typed. S. The account's files: reviewed by a fresh session.
+    to the disk exactly as typed. S. The account's files: reviewed by a fresh session. **Status:** built (fx164-a2-case): core25.js
+    `caseKept(dir)` (true only inside the signed-in account's home with `hdOn()`) and `caseName`; File Explorer's rename (`startRename`),
+    New folder/New file ("New folder", "New file.txt"), Compress ("Archive.zip"), uploads, folder import, Extract here (`zipToVfs`,
+    `arcPlace`'s new `keep`), Archive Manager's Extract and New archive (".zip"), the batch rename (rename56.js: the pattern as typed;
+    Find matched in either case, Replace as typed), the desktop's Rename and New folder/New text document (shell25.js; `newName` keeps
+    the default's own `.txt`), its drops (shell25.js, oneapp59.js), a drop on a window (a11y25.js, into Downloads), Native's rename
+    answers (oneapp59.js `__oaRename`, `oaFs` rename), transfers from phones and shares (xfer61.js `xfCName`); `uniq` gives " - Copy"
+    for a name holding lower case (C:'s capitals keep " - COPY"). The "already exists" check was already JavaScript's exact one, so a
+    case twin is now a name of its own. `resolve` (base_v24.html, through `rsName`) finds a part in its own case (exactly as written,
+    else C:'s capitals, else a name differing only in case; a name not there in capitals, as before): Native's rename answers went
+    through it and lost the folder named "New folder". **Test:** `xcase164_t.js` 15/15 (dlzip-check; fails on main from case 2);
+    Native: deskicons163_t.js with DESK_DISK=1 case 5c (the names typed in Native's dialogs, exactly; deskicons163-check); Lite runs
+    the same page code (the transfers check's jobs); same_t.sh explorer, file-rename, file-menu, desk-files within 0.06-1.03 %.
 16. **Native's page dark while Chromium's is light, when the test runs without faketime** (seen once in this list's run at about 20:00
     local time, `explorer` and `file-menu` 85-87 % different; light and within 2 % with faketime). To be understood before it is
     taken for a test artefact: what decides the theme on each engine at that hour. S (finding the cause).
