@@ -27,7 +27,7 @@ static void dns_one(const unsigned char *p, size_t n)
 static void text_one(const unsigned char *p, size_t n)
 {
 	char *c = malloc(n ? n : 1); memcpy(c, p, n); char out[64];
-	arm(); jget(c, n, "t", out, sizeof out); jget(c, n, "ver", out, sizeof out); jget(c, n, "want", out, sizeof out); jget(c, n, "game", out, sizeof out); jget(c, n, "proto", out, sizeof out); jget(c, n, "code", out, 8); utf8_ok((unsigned char *)c, n); disarm(); N++;
+	arm(); jget(c, n, "t", out, sizeof out); jget(c, n, "ver", out, sizeof out); jget(c, n, "want", out, sizeof out); jget(c, n, "game", out, sizeof out); jget(c, n, "proto", out, sizeof out); jget(c, n, "code", out, 8); if (jget(c, n, "size", out, 8)) whole(out, 2, 16); if (jget(c, n, "mode", out, 24)) mode_ok(out); jget(c, n, "on", out, 16); jget(c, n, "id", out, 16); utf8_ok((unsigned char *)c, n); disarm(); N++;
 	free(c);
 }
 int main(int argc, char **argv)
@@ -51,7 +51,8 @@ int main(int argc, char **argv)
 	  struct { const char *s, *k, *want; int ty; } J[] = {
 		{"{\"t\":\"host\",\"v\":\"0.5.2\",\"proto\":1}", "t", "host", 's'}, {"{\"t\":\"host\",\"v\":\"0.5.2\",\"proto\":1}", "proto", "1", 'n'},
 		{" { \"x\" : {\"t\":\"no\"} , \"t\" : \"join\" }", "t", "join", 's'}, {"{\"s\":\"\\\"t\\\":\\\"x\\\"\",\"t\":\"st\"}", "t", "st", 's'},
-		{"{\"a\":[\"t\",{\"t\":1}],\"t\":\"ok\"}", "t", "ok", 's'}, {"[\"t\",\"host\"]", "t", "", 0}, {"{\"t\":", "t", "", 0}, {"{\"t\":\"unterminated", "t", "", 0}, {"", "t", "", 0}};
+		{"{\"a\":[\"t\",{\"t\":1}],\"t\":\"ok\"}", "t", "ok", 's'}, {"[\"t\",\"host\"]", "t", "", 0}, {"{\"t\":\"open\",\"on\":true}", "on", "true", 'b'}, {"{\"on\":false,\"t\":1}", "on", "false", 'b'}, {"{\"on\":tru", "on", "", 0}, {"{\"on\":null}", "on", "", 0},
+		{"{\"t\":", "t", "", 0}, {"{\"t\":\"unterminated", "t", "", 0}, {"", "t", "", 0}};
 	  for (size_t i = 0; i < sizeof J / sizeof J[0]; i++) { int ty = jget(J[i].s, strlen(J[i].s), J[i].k, o, sizeof o); if (ty != J[i].ty || (ty && strcmp(o, J[i].want))) { fprintf(stderr, "FAIL: jget %zu: %s -> %d '%s'\n", i, J[i].s, ty, o); return 1; } }
 	  const char *good[] = {"plain", "\xc3\xa9", "\xe2\x9c\x93", "\xf0\x9f\x9a\x80"}, *bad[] = {"\xc0\xaf", "\xe0\x80\xaf", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\xc3", "\x80", "\xff"};
 	  for (size_t i = 0; i < 4; i++) if (!utf8_ok((const unsigned char *)good[i], strlen(good[i]))) { fprintf(stderr, "FAIL: utf8 good %zu\n", i); return 1; }
@@ -70,13 +71,14 @@ int main(int argc, char **argv)
 	for (size_t k = 12; k < a.n; k++) { unsigned char *c = malloc(a.n); memcpy(c, a.b, a.n); c[k] = 0xff; dns_one(c, a.n); c[k] = 0; dns_one(c, a.n); c[k] = 0xc0; dns_one(c, a.n); free(c); }
 	for (size_t cut = 0; cut < a.n; cut++) dns_one(a.b, cut);
 	/* mutations, for the time given */
-	const char *seeds[] = {"{\"t\":\"hello\",\"proto\":1,\"game\":\"ember-reach\",\"ver\":\"0.5.2\",\"want\":\"join\",\"code\":\"ABC234\"}", "{\"t\":\"st\",\"r\":1,\"s\":{\"p\":[1,2,3],\"q\":[1,0,0,0]},\"c\":{\"th\":0.5}}", "{\"t\":\"shot\",\"s\":{\"k\":\"pulse\",\"id\":\"g1\",\"d\":6,\"p\":[0,0,0],\"v\":[1,2,3]}}"};
+	const char *seeds[] = {"{\"t\":\"hello\",\"proto\":1,\"game\":\"ember-reach\",\"ver\":\"0.5.2\",\"want\":\"join\",\"code\":\"ABC234\"}", "{\"t\":\"st\",\"r\":1,\"s\":{\"p\":[1,2,3],\"q\":[1,0,0,0]},\"c\":{\"th\":0.5}}", "{\"t\":\"shot\",\"s\":{\"k\":\"pulse\",\"id\":\"g1\",\"d\":6,\"p\":[0,0,0],\"v\":[1,2,3]}}",
+		"{\"t\":\"hello\",\"proto\":3,\"game\":\"flashpoint\",\"ver\":\"0.36.0\",\"want\":\"host\",\"size\":16,\"mode\":\"koth\"}", "{\"t\":\"open\",\"on\":true,\"id\":12}"};
 	time_t end = time(NULL) + secs;
 	while (time(NULL) < end) {
 		unsigned char m[2048]; size_t n = a.n; memcpy(m, a.b, n);
 		int k = 1 + rand() % 8; for (int i = 0; i < k; i++) { size_t at = rand() % n; switch (rand() % 4) { case 0: m[at] = rand(); break; case 1: m[at] ^= 1 << (rand() % 8); break; case 2: m[at] = 0xC0 | (rand() & 1); break; default: n = 12 + rand() % (n - 11); } }
 		dns_one(m, n);
-		const char *s = seeds[rand() % 3]; size_t tl = strlen(s); unsigned char t[512]; memcpy(t, s, tl);
+		const char *s = seeds[rand() % 5]; size_t tl = strlen(s); unsigned char t[512]; memcpy(t, s, tl);
 		k = 1 + rand() % 6; for (int i = 0; i < k; i++) { size_t at = rand() % tl; switch (rand() % 4) { case 0: t[at] = rand(); break; case 1: t[at] = "{}[]\",:\\"[rand() % 8]; break; case 2: t[at] = 0x80 | rand(); break; default: tl = rand() % tl + 1; } }
 		text_one(t, tl);
 	}

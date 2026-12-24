@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths: ['iso/sys/rudolf-duel.c', 'iso/sys/rudolfd-duel.inc', 'iso/sys/root/usr/lib/rudolf/firewall', 'iso/sys/rudolf-network.c', 'desktop/duel62.js',
-      'desktop/games58.js', 'iso/qt/host/duel162_t.sh', 'iso/qt/host/fixtures/wsduel.py', 'iso/qt/host/fuzz/duel_fuzz.c', 'iso/qt/shell2/duel62_t.js',
+      'desktop/games58.js', 'iso/qt/host/duel162_t.sh', 'iso/qt/host/fixtures/wsduel.py', 'iso/qt/host/fixtures/wsroom.py', 'iso/qt/host/fuzz/duel_fuzz.c', 'iso/qt/shell2/duel62_t.js',
       'iso/qt/shell2/duelgame62_t.sh', 'iso/qt/shell2/gamelock164_t.js', 'desktop/shell26.js', '.github/workflows/duel-check.yml']
 permissions: {contents: read}
 concurrency:

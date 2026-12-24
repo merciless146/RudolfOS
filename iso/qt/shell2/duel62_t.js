@@ -49,6 +49,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 		ok('2. lanFind: duel/find for this game (GET, with the token): the games on the network', f && f.ok && f.games.length == 1 && f.games[0].code == 'XYZ789' && f.games[0].url == 'ws://192.168.1.30:47731/' && M.tokens.includes('GET duel/find tok62') && M.calls.includes('duel/find?game=ember-reach') && f.games[0].ver == '0.5.2', {f, M: M.calls});
 		const st = await g.evaluate(() => ask('lanStop'));
 		ok('3. lanStop: duel/stop', st && st.ok && M.calls.includes('duel/stop') && M.tokens.includes('POST duel/stop tok62'), st);
+		/* (1.6.4) how many a room can hold, and which of an app's two games it is for */
+		M.host.seats = 16; const h16 = await g.evaluate(() => ask('lanHost', {ver: '0.36.0', room: 'flashpoint'})), f16 = await g.evaluate(() => ask('lanFind', {room: 'flashpoint'}));
+		ok('3b. lanHost says how many the relay seats (16; 4 from a rudolfd that does not say), and a room can be for the other game of the same app: hosted and found under its name', h.seats === 4 && h16.ok && h16.seats === 16 && f16.ok && M.calls.includes('duel/host?ver=0.36.0&game=flashpoint') && M.calls.includes('duel/find?game=flashpoint'), {h, h16, f16, M: M.calls});
+		const n1 = M.calls.length, badr = await g.evaluate(() => Promise.all(['x&y=1', '', 'A', 7, '../a'].map(room => ask('lanHost', {ver: '1', room}))));
+		ok('3c. ...a name that is not one is refused, and rudolfd is not asked', badr.every(x => x && !x.ok) && M.calls.length == n1, badr);
 		const n0 = M.calls.length;
 		const bad = await g.evaluate(() => ask('lanHost', {ver: '0.5.2&game=other'}));
 		ok('4. a version that is not one is refused in the page; nothing asked of rudolfd', bad && !bad.ok && M.calls.length == n0, bad);
