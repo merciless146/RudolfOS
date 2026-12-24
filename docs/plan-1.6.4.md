@@ -4471,7 +4471,12 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    on a stand-in disk, in the ZIP on the disk check. Lite and Native run the same page code; the question is Delete's own window.
 6. **A name cut to 60 letters loses its extension.** C:'s 60-letter rule (`zipToVfs`, Archive Manager) cuts the end:
    `xxxx…(70).txt` became a typeless `XXXX…` that opens in nothing. **Fix:** the cut keeps the extension (`NAME~1.TXT`-style: the
-   start, then `.TXT`), said in the changed-names line. **Test:** in `zipnames163_t.js`. S.
+   start, then `.TXT`), said in the changed-names line. **Test:** in `zipnames163_t.js`. S. **Status:** built (fx164-a2-namecut): files25.js `nameCut`
+   cuts a name past 60 letters to its start, `~N` and its extension (up to 10 letters; `.TAR.GZ`-style kept whole; a name starting
+   with a dot has none), N the first free in the folder, so two long names alike in their first 54 letters stay two; `arcPlace`
+   (both in-page extractions) uses it, also for a case twin's free name past 60 (`- COPY` added), and File Explorer's uploads and
+   folder import use it. `zipnames163_t.js` 23/23 (6a-6g new, failing on main); `tarsafe164_t.js`'s case 9 now expects the long
+   pax name as text (`~1.TXT`). Lite and Native run the same page code; nothing drawn changed.
 7. **File Explorer with a very large home: read folders as they are opened (the owner's suggestion of 2026-12-21).** #1401 shows
    the desktop's own folders first, but the page still loads the whole home and keeps it: with 238,334 files (the stand-in, this
    container; the Vivobook is slower) each page holds 159 MB, **every save takes 0.7 s with the page frozen 0.57 s**, and **every
