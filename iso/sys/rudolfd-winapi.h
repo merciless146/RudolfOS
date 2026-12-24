@@ -575,7 +575,7 @@ static const char *const WINAPI_SHELL[] = {   /* the native shell, rudolf-native
 	"wifi/status",
 	NULL
 };
-static const char *const WINAPI_APPS[] = {   /* (1.6.2 Part 39) the native apps (iso/sys/apps) with librudolf-ui (iso/sys/ui) */
+static const char *const WINAPI_APPS[] = {   /* (1.6.2 Part 39) the native apps (iso/sys/apps) with librudolf-ui (iso/sys/ui), but rudolf-files */
 	"accounts/users",
 	"ai/dev/settings",
 	"ai/dev/token",
@@ -791,7 +791,22 @@ static const char *const WINAPI_APPS[] = {   /* (1.6.2 Part 39) the native apps 
 	"wine/old",
 	NULL
 };
+static const char *const WINAPI_FILES[] = {   /* (1.6.4, Track NF) rudolf-files, the native File Explorer, with librudolf-ui: a list of its own */
+	"desktop/accounts",
+	"desktop/admin",
+	"desktop/session",
+	"desktop/settings",
+	"disks",
+	"fp/cancel",
+	"fp/status",
+	"fp/verify",
+	"home/tree",
+	"idbm/get",
+	"lsync",
+	NULL
+};
 static const char *const WINAPI_APPS_EXE[] = {   /* their programs (/usr/bin/rudolf-NAME) */
+	"rudolf-files",
 	"rudolf-presentpro",
 	"rudolf-settings",
 	"rudolf-sheetpro",

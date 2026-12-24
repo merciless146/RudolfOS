@@ -145,6 +145,15 @@ const downloadsPath=()=>{if(!USER)return['C:'];const h=node(homePath());if(isDir
 const uname=()=>USER?String(USER.n).toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,40):'';
 const uid=()=>USER?(USER.id||'u-'+String(USER.n).toLowerCase()):'nobody';
 const homePath=sub=>USER?['C:','USERS',uname(),...(sub?[sub]:[])]:['C:'];
+/* (1.6.4, track A2 item 15; the owner, 2026-12-22: "it should keep the case") a name made or renamed in the account's home kept on the
+   disk keeps the case typed, as every Linux app then sees it (package.json renamed stayed package2.json, not PACKAGE2.JSON); C:'s own
+   folders, other accounts' and an account kept in the browser's storage keep C:'s capitals. dir: the folder's path on C:. */
+function caseKept(dir){try{if(typeof hdOn!='function'||!hdOn()||!Array.isArray(dir))return false;const h=homePath();return dir.length>=h.length&&h.every((x,i)=>x===dir[i])}catch(e){return false}}
+/* (review of #1494) one name must never keep its case: "__proto__". Every folder of C: is a plain object, and that name leads to the
+   object all of them share, so a ZIP's folder "__proto__" unpacked as written put its files into every folder of the page at once.
+   In capitals, as C: always made it, it is an ordinary name. */
+const caseSafe=s=>s==='__proto__'?'__PROTO__':s;
+const caseName=(dir,s)=>caseKept(dir)?caseSafe(String(s)):String(s).toUpperCase();
 function ensureSysFolders(){const C=fs['C:']||(fs['C:']={});if(!isDir(C.USERS))C.USERS={};if(!isDir(C.WINDOWS))C.WINDOWS={};if(!isDir(C.PROGRAMS))C.PROGRAMS={}}
 const FSREADY=(async()=>{await IDB.ready;if(!IDB.db){FSLOADED=true;return}
  const sys=await kvGet('fs:system');

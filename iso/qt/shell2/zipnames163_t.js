@@ -4,7 +4,9 @@
 // are its own rule (rename56.js), not a change. The page alone, no rudolfd.
 // 1.6.4 (track A2 item 4): Archive Manager's own Extract (all, selected; a ZIP's and a TAR's) places names the same way (files25.js
 // arcPlace): it kept an older copy, where README.TXT overwrote Readme.txt; a folder no longer replaces a file of its name; and its
-// Add a file asks before replacing a name the ZIP holds (Replace, Keep both, Cancel).   node zipnames163_t.js [CHROME]  (build iso/www first)
+// Add a file asks before replacing a name the ZIP holds (Replace, Keep both, Cancel).
+// 1.6.4 (track A2 item 6): a name cut to C:'s 60 letters keeps its type (files25.js nameCut: NAME~1.TXT, .TAR.GZ kept whole; two
+// long names alike in their first letters get ~1 and ~2), where it was cut at the end and opened in nothing.   node zipnames163_t.js [CHROME]  (build iso/www first)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const WWW = path.join(__dirname, '../../../iso/www');
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 600) : '')) };
@@ -23,7 +25,7 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
     return {n, keys: Object.keys(dest).sort(), notes: Object.keys(dest.NOTES || {}).sort(), a: (dest.NOTES || {})['A.TXT'], a2: (dest.NOTES || {})['A - COPY.TXT'], ch: zipToVfs.changed, said: dlzSaid(zipToVfs.changed), long};
   });
   ok('1. two names that differ only in case: both kept (A.TXT, and A - COPY.TXT: C:\'s own free name, as File Explorer\'s copies), neither overwritten', r.notes.join() == 'A - COPY.TXT,A.TXT' && r.a == 'first' && r.a2 == 'second', r);
-  ok('2. the changes kept: the free name, the character C: cannot hold, the 60-letter cut -- not plain.txt (only capitals)', r.ch.length == 3 && r.ch.some(([x, y]) => x == 'A.TXT' && y == 'A - COPY.TXT') && r.ch.some(([x, y]) => x == 'what?.txt' && y == 'WHAT_.TXT') && r.ch.some(([x, y]) => x == r.long && y.length == 60) && !r.ch.some(([x]) => x == 'plain.txt'), r.ch);
+  ok('2. the changes kept: the free name, the character C: cannot hold, the 60-letter cut -- not plain.txt (only capitals)', r.ch.length == 3 && r.ch.some(([x, y]) => x == 'A.TXT' && y == 'A - COPY.TXT') && r.ch.some(([x, y]) => x == 'what?.txt' && y == 'WHAT_.TXT') && r.ch.some(([x, y]) => x == r.long && y.length <= 60 && /~1\.TXT$/.test(y)) && !r.ch.some(([x]) => x == 'plain.txt'), r.ch);
   ok('3. ...and said: "3 names were changed: …"', /^ 3 names were changed: A\.TXT → A - COPY\.TXT, what\?\.txt → WHAT_\.TXT, a name that is much/.test(r.said) && /…\.$/.test(r.said) === false && /\.$/.test(r.said), r.said);
   const none = await p.evaluate(async () => { const z = new JSZip(); z.file('x.txt', 'x'); const d = {}; await zipToVfs(await z.generateAsync({type: 'blob'}), d); return dlzSaid(zipToVfs.changed) });
   ok('4. nothing changed: nothing said', none === '', none);
@@ -95,6 +97,25 @@ sys.stdout.buffer.write(b.getvalue())`]).toString('base64');
     const said = st.textContent; zipSizeOf = real; window.__pick = [...__dir, 'AM6', 'SMALL.TXT']; W.body.querySelector('.ad').click(); await until(() => node(at) != zb);
     const z = await JSZip.loadAsync(dataToBlob(node(at))), old = z.file('Readme.txt'); W.close(); return {said, names: Object.keys(z.files).sort().join(), old: old && await old.async('string')} }, zb2);
   ok('15b. ...Replace with a file too big to add: "Not added", and the old one is still in the ZIP after the next Add', /^Not added/.test(big.said) && big.names == 'Readme.txt,SMALL.TXT,other.txt' && big.old == 'old', big);
+  // (1.6.4, track A2 item 6) the 60-letter cut keeps the extension
+  const nc = await p.evaluate(async () => { wins.slice().forEach(W => { try { W.close() } catch (e) {} });
+    const X = 'x'.repeat(70), z = new JSZip(); z.file(X + '.txt', 'one'); z.file(X + 'y.txt', 'two'); z.file('r'.repeat(70) + '.tar.gz', 'tgz');
+    z.file('f'.repeat(70) + '/in.txt', 'inside'); z.file('b'.repeat(54) + '.txt', 'b1'); z.file('B'.repeat(54) + '.TXT', 'b2'); z.file('.' + 'h'.repeat(70), 'dot');
+    const d = {}; const n = await zipToVfs(await z.generateAsync({type: 'blob'}), d); const k = Object.keys(d);
+    const one = k.find(x => x.startsWith('XXXX') && d[x] == 'one'), two = k.find(x => x.startsWith('XXXX') && d[x] == 'two'), fold = k.find(x => x.startsWith('FFFF'));
+    const tgz = k.find(x => x.startsWith('RRRR')), bb = k.filter(x => x.startsWith('BBBB')), dot = k.find(x => x.startsWith('.HHH'));
+    return {n, k, one, two, tgz, fold, inner: fold && d[fold]['IN.TXT'], bb, bbv: bb.map(x => d[x]), dot, types: [one, two].map(x => x && ext(x)), said: dlzSaid(zipToVfs.changed),
+      unit: [nameCut('a'.repeat(60) + ''), nameCut('a'.repeat(57) + '.md'), nameCut('a'.repeat(58) + '.md'), nameCut('a'.repeat(70)), nameCut('a'.repeat(70) + '.verylongextension'),
+        nameCut('a'.repeat(70) + '.txt', {[('a'.repeat(54) + '~1.txt')]: 1})]} });
+  ok('6a. a 74-letter name.txt: cut to 60 letters or fewer, its start then ~1.TXT, so it is still a TXT (opens in Notepad)', nc.one && nc.one.length <= 60 && /^X+~1\.TXT$/.test(nc.one) && nc.types[0] == 'TXT', nc);
+  ok('6b. ...a second long name alike in its first 54 letters: kept beside it as ~2.TXT, neither overwritten', nc.two && /^X+~2\.TXT$/.test(nc.two) && nc.two.length <= 60 && nc.one != nc.two, nc);
+  ok('6c. ...a .tar.gz keeps both its extensions (~1.TAR.GZ); a long folder is cut too and holds its file', /^R+~1\.TAR\.GZ$/.test(nc.tgz || '') && nc.tgz.length <= 60 && /^F+~1$/.test(nc.fold || '') && nc.fold.length <= 60 && nc.inner == 'inside', nc);
+  ok('6d. ...a 58-letter name and its case twin: the free name for the twin is cut back to 60 with its .TXT kept, both kept', nc.bb.length == 2 && nc.bb.every(x => x.length <= 60 && /\.TXT$/.test(x)) && nc.bbv.sort().join() == 'b1,b2', nc);
+  ok('6e. ...a name starting with a dot has no extension to keep (cut, not thrown away); every cut said', nc.dot && nc.dot.length == 60 && /~1$/.test(nc.dot) && nc.n == 7 && /names were changed/.test(nc.said) && /~1\.TXT/.test(nc.said), nc);
+  ok('6f. nameCut alone: 60 letters unchanged, 60 with .md unchanged, 61 cut to …~1.md, no extension cut to 60 with ~1, an extension past 10 letters not kept, the number skips a taken name',
+    nc.unit[0].length == 60 && nc.unit[1].length == 60 && /^a+~1\.md$/.test(nc.unit[2]) && nc.unit[2].length == 60 && nc.unit[3].length == 60 && /~1$/.test(nc.unit[3]) && /~1$/.test(nc.unit[4]) && nc.unit[4].length == 60 && /~2\.txt$/.test(nc.unit[5]), nc.unit);
+  a = await am('AM7', 'LONG.ZIP', await p.evaluate(async () => { const z = new JSZip(); z.file('Reports/' + 'q'.repeat(66) + '.pdf', 'pdf'); return 'data:application/zip;base64,' + await z.generateAsync({type: 'base64'}) }));
+  ok('6g. Archive Manager\'s Extract all: the long .pdf comes out as …~1.PDF, and said', Object.keys(a.out).some(k => /^LONG\\REPORTS\\Q+~1\.PDF$/.test(k) && k.split('\\').pop().length <= 60) && /1 name was changed: q+\.pdf → Q+~1\.PDF\.$/.test(a.ex), a);
   ok('16. no page errors', !errs.length, errs);
   await b.close(); srv.close(); const k = R.filter(Boolean).length; console.log(`${k}/${R.length} passed`); process.exit(k == R.length ? 0 : 1);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1) });

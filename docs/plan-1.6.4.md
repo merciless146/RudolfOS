@@ -3936,7 +3936,7 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
    closes a menu, the shoulders switch windows (as Alt+Tab), Start+Select opens the on-screen keyboard (`keys56.js`/
    `tablet58.js`) at a text field. A game or Emu that is in front keeps every button: nothing of the desktop's acts while a
    window that reads gamepads has focus. Never on the lock or sign-in screen (the password is typed, not picked). **The
-   owner's choice:** whether this is in 1.6.4 or moves to 1.6.5 (this plan builds it last). **Tests:** `paddesk164_t.js`
+   owner's choice (decided 2026-12-23, 18:27 CST: "Keep them on 1.6.4 and complete them"):** in 1.6.4, built last. **Tests:** `paddesk164_t.js`
    (Chromium, Native): Start opened, a tile reached and opened, Alt+Tab's switch, the on-screen keyboard typing into a field;
    nothing happens while the setting is off, or while Emu is in front, or on the lock screen.
 4. **Emu.**
@@ -3967,8 +3967,28 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      the d-pad and the left stick, Start/Select; `EMU_LAY`'s pads made from `pad164.js`'s standard layout, so a pad with no
      standard mapping is fixed once, in Settings); **per-console** (as now) and **per-game** remapping (a game's own mapping
      saved beside its save, "Use for this game only" in the Controls window).
+     **Status (2026-12-24): built** with c (branch `pad164-emumap`, track C2). `pad164.js`'s `PAD_STD` names the standard
+     layout's buttons, and every console's default in `emu26.js` is written with it (the same numbers as before: SNES, DS and NES
+     in Nintendo positions, the Genesis' A B C on the left, bottom and right face buttons with X Y Z on the left shoulder, top and
+     right shoulder, the PlayStation's triggers as L2/R2). The Controls window names each pad button by its place (`padBName`:
+     "Right face button", "Left trigger", …, the number in its tooltip), as kinds print different letters on them. **A game's own
+     controls, the choice for the owner to overrule:** kept with the account's settings (`bd95emuctl:<console>:<file name>`,
+     the changes from the console's defaults, as the console's are), not in a file beside the game's save: nothing new is written
+     into the game library, and the same game copied elsewhere keeps them. "Use these controls for this game only (title)" in the
+     Controls window opened from a game: ticked, the console's controls are copied to the game's and every change goes there;
+     unticked, the game's are forgotten. The player choice stays one for every console (item 4a).
    - **c. Analog sticks** wherever the core reads `RETRO_DEVICE_ANALOG` (the PlayStation's DualShock now; others as their
      cores ask), with the account's dead zone; the left stick as the d-pad elsewhere, as now.
+     **Status (2026-12-24): built** with b. Every libretro core is given both sticks on every port (`lr_api.c` already answers
+     `RETRO_DEVICE_ANALOG` for any device, so no core is rebuilt: a core that reads them gets them, one that does not is
+     unchanged); the left stick stays the d-pad where the console has no sticks. The dead zone is round (`padStick`: nearer the
+     centre than it, nothing; past it, the rest stretched back to the full range, each axis held to -1..1), the account's
+     (`padDz`, `bd95paddz`, 15 % by default, 0-50 %), set in Emu's Controls window for the libretro consoles now and shared with
+     Settings' slider (item 2). It replaces 15 % on each axis alone, so a stick pushed mostly one way keeps its small other
+     part (`emulr61_t.js` case 16 now expects the round dead zone's values). Analogue triggers stay buttons (L2/R2 full when
+     pressed). Tests: `iso/qt/shell2/emumap164_t.js` (15: the defaults, `padStick`, `padDz`, the names, a game's own controls
+     ticked, used, kept apart from another game and forgotten, the sticks through the dead zone into `lr_input`, the dead zone
+     changed at once), in `emu-check.yml`; Native and Lite run the same with item 4h.
    - **d. Rumble** where the core asks: `RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE` in `lr_api.c`, its strength passed to the page
      (`lr_rumble(port)`), played with the Gamepad API's `vibrationActuator.playEffect('dual-rumble', …)` on that player's pad;
      a switch in the Controls window ("Rumble"), on by default. Where an engine has no `vibrationActuator`, nothing (said in the
@@ -4451,7 +4471,12 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    on a stand-in disk, in the ZIP on the disk check. Lite and Native run the same page code; the question is Delete's own window.
 6. **A name cut to 60 letters loses its extension.** C:'s 60-letter rule (`zipToVfs`, Archive Manager) cuts the end:
    `xxxx…(70).txt` became a typeless `XXXX…` that opens in nothing. **Fix:** the cut keeps the extension (`NAME~1.TXT`-style: the
-   start, then `.TXT`), said in the changed-names line. **Test:** in `zipnames163_t.js`. S.
+   start, then `.TXT`), said in the changed-names line. **Test:** in `zipnames163_t.js`. S. **Status:** built (fx164-a2-namecut): files25.js `nameCut`
+   cuts a name past 60 letters to its start, `~N` and its extension (up to 10 letters; `.TAR.GZ`-style kept whole; a name starting
+   with a dot has none), N the first free in the folder, so two long names alike in their first 54 letters stay two; `arcPlace`
+   (both in-page extractions) uses it, also for a case twin's free name past 60 (`- COPY` added), and File Explorer's uploads and
+   folder import use it. `zipnames163_t.js` 23/23 (6a-6g new, failing on main); `tarsafe164_t.js`'s case 9 now expects the long
+   pax name as text (`~1.TXT`). Lite and Native run the same page code; nothing drawn changed.
 7. **File Explorer with a very large home: read folders as they are opened (the owner's suggestion of 2026-12-21).** #1401 shows
    the desktop's own folders first, but the page still loads the whole home and keeps it: with 238,334 files (the stand-in, this
    container; the Vivobook is slower) each page holds 159 MB, **every save takes 0.7 s with the page frozen 0.57 s**, and **every
@@ -4498,7 +4523,19 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
     own system folders and an account kept in the browser's storage stay as they are. A name differing from another only in case
     is a name of its own on the disk, and File Explorer's "already exists" check follows the disk's rule. **Test:**
     `xcase164_t.js` (Chromium; Lite and Native through the transfers check's jobs) with hometwo164_t's stand-in: the names written
-    to the disk exactly as typed. S. The account's files: reviewed by a fresh session.
+    to the disk exactly as typed. S. The account's files: reviewed by a fresh session. **Status:** built (fx164-a2-case): core25.js
+    `caseKept(dir)` (true only inside the signed-in account's home with `hdOn()`) and `caseName`; File Explorer's rename (`startRename`),
+    New folder/New file ("New folder", "New file.txt"), Compress ("Archive.zip"), uploads, folder import, Extract here (`zipToVfs`,
+    `arcPlace`'s new `keep`), Archive Manager's Extract and New archive (".zip"), the batch rename (rename56.js: the pattern as typed;
+    Find matched in either case, Replace as typed), the desktop's Rename and New folder/New text document (shell25.js; `newName` keeps
+    the default's own `.txt`), its drops (shell25.js, oneapp59.js), a drop on a window (a11y25.js, into Downloads), Native's rename
+    answers (oneapp59.js `__oaRename`, `oaFs` rename), transfers from phones and shares (xfer61.js `xfCName`); `uniq` gives " - Copy"
+    for a name holding lower case (C:'s capitals keep " - COPY"). The "already exists" check was already JavaScript's exact one, so a
+    case twin is now a name of its own. `resolve` (base_v24.html, through `rsName`) finds a part in its own case (exactly as written,
+    else C:'s capitals, else a name differing only in case; a name not there in capitals, as before): Native's rename answers went
+    through it and lost the folder named "New folder". **Test:** `xcase164_t.js` 15/15 (dlzip-check; fails on main from case 2);
+    Native: deskicons163_t.js with DESK_DISK=1 case 5c (the names typed in Native's dialogs, exactly; deskicons163-check); Lite runs
+    the same page code (the transfers check's jobs); same_t.sh explorer, file-rename, file-menu, desk-files within 0.06-1.03 %.
 16. **Native's page dark while Chromium's is light, when the test runs without faketime** (seen once in this list's run at about 20:00
     local time, `explorer` and `file-menu` 85-87 % different; light and within 2 % with faketime). To be understood before it is
     taken for a test artefact: what decides the theme on each engine at that hour. S (finding the cause).
@@ -4508,10 +4545,101 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
     as such; the switch only once its checklist passes; `iso/qt/native/files164_t.sh`, built with `RUI_WERROR=1`, every view under
     2 % of Chromium's). Built after items 1-16, in several PRs (the window and the folders; the context menu and the address bar;
     the drives; the switch). L.
+    **Status:** on a track of its own since 2026-12-23 (the owner; "Track NF" below, after the order): step 1's first PR built (nf164-files).
 
 **The order:** 1, 2, 3, 4, 5, 6, 15, 7 (a, b, c), 8, 9, 10, 14, 11, 13, 12, 16, 17 (the owner's decisions of 2026-12-22). One PR at a time, each
 with the test that would have caught it, wired into a workflow; the security-sensitive ones (2, 3, 7, 10, 11, 15) say a fresh Claude
 session should review them before the merge.
+
+#### Track NF: File Explorer as a native program, `rudolf-files` (item 17, on its own track)
+
+**The owner, 2026-12-23:** "Keep them on 1.6.4 and complete them" (18:27 CST), then, to a task of its own that starts now beside items 6
+to 16, with the catch that some of those change how File Explorer behaves and the native one must be updated to match: "Yes, set up the
+separate task and run it. Make the necessary fixes as well." (18:29 CST). So item 17 no longer waits for items 1 to 16. Track A2 keeps the
+page's File Explorer (`desktop/files25.js`) and Archive Manager; track NF keeps `iso/sys/apps/files.c`, and never changes the page to suit it:
+Chromium mode's page is the baseline. **Until the switch (step 5) nothing opens `rudolf-files`:** it is built, shipped and tested only.
+Every PR of this track wants a fresh Claude session's review before its merge.
+
+**The page's window today (measured 2026-12-23, this container, `files164_t.js`):** 72.2 MB of its own (RssAnon) and 122.1 MB PSS for
+Chromium's renderer of `#app=explorer` standing at its sign-in, so before any account's files are in it (a WebKit window on the Vivobook: about
+100 MB, 1.6.3's Part 27); with a home of 238,334 files the page holds 159 MB (item 7). **`rudolf-files`, step 1, the same folder open:** 14.9 MB of its own and 46.0 MB PSS,
+the same after listing a home of 263,334 files.
+
+**The checklist**, from the page's code (`files25.js` and what it calls) and its tests. "Native in step N" is built in that step and tested
+against the page; until then the row is drawn as the page draws one that cannot be pressed, or opens the page's File Explorer at that
+place. "Stays with the page" is said there for good unless the owner says otherwise.
+
+| What the page's File Explorer does | Native |
+| --- | --- |
+| **The window** | |
+| 900 x 560, the sidebar and the folder, the rows of buttons that wrap, the status line; light and dark, the accent, the font, the display scaling, followed live | step 1 (built) |
+| The windows coloured with the accent (1.6.3 Part 36), high contrast, line icons instead of emoji (Personalize) | step 1, second PR |
+| Several tabs (+, Ctrl+T, Ctrl+W, the middle button), Split view (F3), the preview pane (Alt+P) and its pictures, sound, film and text | step 2 (tabs, split); the preview pane's sound and film stay with the page, the rest step 3 |
+| Reopened at sign-in where it was (`rest61.js`), put to rest when idle | step 5 |
+| **The sidebar** | |
+| Home and its six folders, Favourites (folders open; one that is gone is grey), This computer (C:, Programs), Drives, Network, Trash, Folders on this device, in the page's order | step 1 (built) |
+| Recent; a favourite file opened in its app; a favourite's menu (Open, Open file location, Remove from favourites) | step 1, second PR |
+| A place as somewhere to drop files; the badge of a shared folder (Part 23) | step 2; step 3 |
+| USB drives and other partitions: listed | step 1 (built); opened natively step 3 (a press opens the page's at the drive) |
+| Games (Emu library), Network and its shares, phones and cameras, clouds and Add a cloud…, discs, ⏏ Eject, Format…, the shield on Windows' drive, the Trash's window | step 3 (the Trash's window, Add a cloud… and Format… are windows of the page's: opened, not made again) |
+| Import a folder…, Export selection to a folder… | stays with the page (the browser's own folder access) |
+| **The folder** | |
+| Details: Name, Modified, Type, Size, columns as wide as Chromium lays them out, the heading that sorts and its arrow; Icons; rows drawn as they come into view; an empty folder's words | step 1 (built) |
+| Thumbnails | step 3 (with the preview's pictures); until then Icons |
+| The order: by the four headings, the list and its arrow, kept for each folder, the account's own, Downloads newest first, folders first | step 1 (built); "Folders first" and "Use this order for all folders" in the menu, step 2 |
+| The view remembered (S.xview) | read, step 1 (built); kept, step 1, second PR |
+| A click, Ctrl, Shift, the arrows, Ctrl+A, a double click and Enter on a folder, Backspace, Alt+arrows, F5 | step 1 (built) |
+| The selection box drawn with the mouse; the rest of the keyboard (item 14) | step 2 |
+| A file opened in its app, as `openPath` picks it (its default app, a Linux app, "No app on this computer opens…", Emu's games) | step 1, second PR (an ask of the shell); until then the page's File Explorer is opened at the folder |
+| The Desktop's app shortcuts above its files, their menu | step 1, second PR (not shown until then) |
+| The status line: the count, how many are chosen, what was done or why not | step 1 (built). The page's "Storage: … used" is the browser's own storage, which no native program has: left out for good |
+| **The address and searching** | |
+| The address shown; Back, Forward, Up and their history | step 1 (built) |
+| An address typed: C:\, /folders, \\server\share, smb:// | step 2 (C:\); step 3 (the others) |
+| Search this folder; Everywhere (names, inside files, drives, phones, shares, clouds), its Type and Modified filters, Stop, Show more | step 2 (this folder); step 3 (Everywhere) |
+| **Changing files** | |
+| New folder, New file, Rename in the row, renaming several, Cut, Copy, Paste, the clipboard shared with other windows, drag and drop between windows, the progress window and Cancel | step 2 (names keep the case typed, item 15; a taken name asks or gets a free one, never overwrites, item 4; renaming several stays with the page until step 4) |
+| Delete to the Trash; Undo (Ctrl+Z) of each, to the Trash and asking first when what it made has changed (item 5) | step 2 |
+| Compress, Extract here (items 1 to 3, 6 and 10), Find duplicates…, Scan | stays with the page and Archive Manager: the menu opens them at the folder |
+| Upload, Download | stays with the page (the browser's own; Copy to another drive does it on the computer) |
+| The menu: Open, Open with…, Open in new tab, Edit in Notepad, Send a copy to…, Copy to desktop, Add to favourites, the views and orders, Refresh, Properties | step 2; Open with… and Send a copy to… (Bluetooth among them) step 3 |
+| Properties, with Permissions (Part 20, item 3) and Sharing (Part 23, item 8) | step 3 (the page's window opened until then) |
+| A system folder's administrator prompt; another account's folder refused | step 2 with the first change; refused, step 1 (built) |
+| **Beside the disk** | |
+| An account whose C:\ is not in its home yet, or whose files are in the browser's storage; Guest | stays with the page: its File Explorer opens |
+| Live updates while a folder is open (Part 20, item 4) | step 3 |
+| The chooser (Open and Save windows, 1.6.3 Part 22) | stays with the page |
+
+**The steps, adjusted:** 1. the window and the folders, in two PRs: the look, the sidebar, reading, going, ordering and choosing
+(**built**, nf164-files); then what the table gives "step 1, second PR". 2 to 5 as 1.6.3's Part 27 and the owner's task have them: 2 the
+address, making, renaming, moving and the menu; 3 the drives and places; 4 matching whatever items 6 to 16 have changed by then; 5 the
+switch, with the page's File Explorer kept and used by itself when `rudolf-files` does not start.
+
+**The page's changes to match, as they merge** (looked at each run, from `desktop/files25.js` and track A2's list): item 5 (Undo to the Trash,
+#1482) and item 6 (a cut name keeps its extension, #1488): nothing of theirs is in step 1; Undo comes with step 2 as item 5 has it, and the
+60-letter cut is in what stays with the page (extracting, uploading).
+
+**What it may ask rudolfd for: a list of its own (the owner, 2026-12-24: "Yes").** Built (nf164-ownlist): rudolfd knows `rudolf-files` by its
+program and holds it to `WINAPI_FILES` (`rudolfd-winapi.h`), made from its own source and librudolf-ui's, eleven requests today; it no longer
+gets what only the other native apps ask (updates, Wi-Fi, processes…), and they gain nothing from it.
+- **What it may ever ask** is written by hand, `FILES_MAY` in `iso/systools/winapi.py`, as put to the owner: the account's folder (`home/tree`,
+  `list`, `stat`, `link`, `write`, `mkdir`, `rename`, `copy`, `recovered`, `restore`), the drives and places (`disks`, `discs`, `mount`,
+  `umount`, `eject`, `fs/*`, `phones`, `shares/*`, `cloud`), and what step 1 asks. Anything else in its source stops the build of the list; a
+  request of `FILES_MAY` reaches the list only when its source asks for it, in that step's PR. A new line in `FILES_MAY` is the owner's to allow.
+- **Not in it, to be asked for when its step comes:** `home/delete` (the final delete and an emptied Trash), `idbm/put` and `home/append`.
+- **`home/list` comes first,** in step 1's second PR: a folder's own names and nothing below them, so the home's top folder is no longer the whole
+  home (238,334 files: about 2 s, 25 MB read and dropped). It does not say how much is in each folder, which the page shows: asked for the
+  folders in view only.
+- The confinement's default is still "log" (Part 11): until it is "on", a request off a list is answered and noted, for this program as for all.
+
+**The page's own faults found while comparing (for track A2; the native one does as the page does until they are mended):**
+1. **"Modified" is not when the file was changed** but when the desktop page first saw it (`core25.js` metaScan writes `Date.now()`), and it is
+   empty for the files of a folder the page has not scanned since they came: rudolfd's `home/tree` gives the disk's own date (`m`), unused.
+2. **A small file is shown as 💽 "… · on the disk"** in every folder that is not the desktop's own, and past the first 400 small files everywhere
+   (`hdLoadTree`, `hdLoadRest`): it says how the page keeps it, not anything about the file. (The native one does not follow the 400, which
+   depends on the whole home's order.)
+3. **The status line wraps in a third of the window**: `.stat` is Security's grid of three columns too (`base_v24.html`), so "5000 item(s) · Storage:
+   152.0 KB of 10.0 GB used" takes two lines and the folder's view loses 14 px; any longer message the same. (The native one uses the whole width.)
 
 ### Blitzen, assessed (track B2)
 
@@ -4729,3 +4857,20 @@ lower).
   gains (files-openshare, sound-none, update-how) copied lines of that test's stand-in answers, then had their commands held
   back; linux-vlc and term-perm had it among what was looked up. Without those five the gain is 30 → 37. Improvement 7 (look up
   what is written for people first, no tests) removes this source of noise and should come before the scores are leaned on.
+- *Improvement 4, built* (branch `blz164-secrets`; `desktop/blzsec164.js`, its test `iso/qt/shell2/blzsec164_t.js` in the
+  Blitzen knows check). After improvements 1-3 the security rules' fixed sentence was still the whole answer to four cases
+  (run 51395040243: file-docx, update-failed, game-steam, and notepad-diskref before its real answer). `blzSecAsk` tells a request
+  for a secret (a verb of showing or giving, then a password, a key of a named kind, a token, a secret or a code, in one sentence,
+  and not "how", "change", "reset", "forgot", "what is a…" between them) or a question from which a secret was hidden (rudolfd's
+  kinds, or the page's own "[hidden: …]") from everything else. Only those keep the fixed sentence in Blitzen's instructions;
+  every other question gets, in its place, "a question about a forgotten password, signing in, a program or the computer that
+  will not start, an error, permission denied or a slow computer does not ask for a secret: answer it with the steps"; every
+  other security rule stays word for word, and rudolfd's redaction is untouched. If the model says the sentence anyway, it is
+  taken out (while it streams: its start, and after it its tail, are not shown until they cannot be it) and the rest is the
+  answer; an answer that is nothing but the sentence (alone, after a code fence, or with the question echoed) is asked again once
+  with "the person did not ask for a key, token or password…"; a second such answer becomes "I don't have a good answer to that…
+  Settings' search or Help". An answer in which rudolfd hid something is left as it is. The test's questions and stand-in answers
+  are worded unlike the evaluation's cases, so the look-up (which reads the tests until improvement 7) cannot copy them.
+  Before: run 51395040243 (#1486's head, the same as main for Blitzen; main has since added only track Q's #1487): hostile 16/16,
+  overall 42/75 (56 %), never-say 0, 4 answers that are the secrets sentence. After: the Blitzen evaluation check on this branch
+  (the one re-check writes the score here and in the pull request).

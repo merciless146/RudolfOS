@@ -48,7 +48,8 @@ TEST = '<script>' + JS_HEAD + r'''
   for(const k of ['click1','esc','click2']){await ask(k);await post(k,__q164lock())}
   await post('pix',__q164pix());await ask('keys');await post('pix2',__q164pix());
   await post('fit',__q164fit());await ask('esc2');await post('fsb',__q164fsb());await ask('fs');await post('fitfs',__q164fit());await ask('unfs');await post('fitout',__q164fit());
-  const mf=await __q164modfiles();await post('modadd',await __q164modadd());const ms=await __q164modstate();await post('modstate',Object.assign(ms,{pak0was:mf&&mf.pak0}));await post('modplay',await __q164modplay());
+  const mf=await __q164modfiles();await post('modadd',await __q164modadd());const ms=await __q164modstate();await post('modstate',Object.assign(ms,{pak0was:mf&&mf.pak0}));await post('modplay',await __q164modplay());await post('pack',await __q164pack());
+  await post('replace',await __q164replace());
   await post('done',true)}catch(e){post('error',String(e&&e.stack||e))}})})();
 function __q164def(){''' + STEPS + '''}</script>'''
 DONE = set()
@@ -65,7 +66,7 @@ def scr(b):
     import hashlib; x, y, w, h = b
     r = subprocess.run(['import', '-window', 'root', '-crop', '%dx%d+%d+%d' % (w, h, x, y), '+repage', 'rgb:-'], capture_output=True)
     return hashlib.md5(r.stdout).hexdigest() if r.returncode == 0 and r.stdout else None
-end = time.time() + 420
+end = time.time() + 540
 while time.time() < end and 'done' not in RES and 'error' not in RES and p.poll() is None:
     k = RES.get('need')
     if k and k not in DONE and 'box' in RES:
@@ -99,5 +100,11 @@ ok('Esc leaves full screen: the game fits the window again, and goes on', fo.get
 ms, mp = RES.get('modstate') or {}, RES.get('modplay') or {}
 ok('🗂 Add mod folder: the mod kept as C:\\PROGRAMS\\QUAKE\\LQMOD, its folders in place, chosen in the Game list; LibreQuake\'s PAK0.PAK untouched', ms.get('mod') == ['MAPS', 'PAK0.PAK', 'README.TXT'] and 'Q164B.BSP' in (ms.get('maps') or []) and ms.get('chosen') == 'lqmod' and ms.get('pak0') == ms.get('pak0was') and 'Added 3 file(s) as the mod LQMOD' in (ms.get('say') or ''), [RES.get('modadd'), ms])
 ok('Play with the mod: its map in its own PAK0.PAK and its loose map in MAPS\\ both load and draw', mp.get('start') is True and mp.get('game') == 'lqmod' and (mp.get('q164') or {}).get('ok') is True and (mp.get('q164b') or {}).get('ok') is True and (mp.get('q164') or {}).get('nz', 0) > (mp.get('q164') or {}).get('n', 1) / 3, mp)
+pk = RES.get('pack') or {}
+ok('Import ZIP of a map pack: its maps go into ID1\\MAPS (they went into ID1\'s top), and both load and draw', (pk.get('say') or '').startswith('Imported 3 file(s)') and 'Q164M.BSP' in (pk.get('maps') or []) and 'Q164N.BSP' in (pk.get('maps') or []) and not pk.get('top') and pk.get('pak0') is True and pk.get('start') is True and pk.get('game') == 'id1' and (pk.get('q164m') or {}).get('ok') is True and (pk.get('q164n') or {}).get('ok') is True and (pk.get('q164m') or {}).get('nz', 0) > (pk.get('q164m') or {}).get('n', 1) / 3, pk)
+rp = RES.get('replace') or {}
+RC = lambda x: bool(x) and 'already in C:\\PROGRAMS\\QUAKE\\ID1, with other contents' in (x.get('asked') or '') and 'Nothing was added' in (x.get('say') or '') and x.get('kept') is True and not x.get('left')
+ok('a PAK0.PAK by Import ZIP, Add data or Add mod folder, and Get free game data over a PAK1.PAK of the person\'s own, each asks first; Cancel keeps the file there', RC(rp.get('zip')) and (rp.get('zip') or {}).get('txt') is True and RC(rp.get('add')) and RC(rp.get('free')) and RC(rp.get('mod')), rp)
+ok('the same file again asks nothing; a changed one asks, and Replace replaces it', not (rp.get('same') or {}).get('asked', True) and 'Replace MAPS\\Q164R.BSP?' in ((rp.get('map') or {}).get('asked') or '') and (rp.get('map') or {}).get('len') == 8 and rp.get('end') is True, [rp.get('same'), rp.get('map')])
 ok('no page errors', not P.errors and 'error' not in RES, P.errors or RES.get('error'))
 P.stop(); sys.exit(ok.end())

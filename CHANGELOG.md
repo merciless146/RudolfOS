@@ -5,6 +5,39 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **File Explorer as a program of its own on the native desktop: being built (track NF).** `rudolf-files` shows the account's folders as
+  the desktop page's File Explorer does, in about a fifth of the memory (15 MB of its own). Nothing opens it yet: File Explorer
+  is still the page's on every desktop until the native one does all that is asked of it.
+- **Names in your home folder keep the case you type (track A2 item 15).** For an account whose home is on the disk, File Explorer
+  wrote every name it made or renamed in capitals, so package.json renamed to package2.json became PACKAGE2.JSON for every Linux
+  app. Now renaming (File Explorer's and the desktop's), New folder and New file (offered as "New folder", "New file.txt"), the
+  batch rename, the names out of an archive (Extract here, Archive Manager's Extract), Compress ("Archive.zip"), uploads, drops and
+  copies from phones or shares keep the name as typed, and a copy's free name reads " - Copy". A name differing from another only
+  in case is a name of its own there, as on the disk, and a path typed in another case (the Prompt, Native's dialogs) finds
+  the name as it is. C:'s own folders and accounts kept in the browser's storage keep capitals.
+- **A long name taken out of an archive keeps its type (track A2, item 6).** C: holds names of 60 letters at most, and a longer
+  one was cut at the end, so `a very long report name….pdf` came out of a ZIP or TAR as a name with no extension that opened in
+  nothing. The cut now keeps the start and the extension (`A VERY LONG REPORT NAME…~1.PDF`, a `.TAR.GZ` kept whole), two long names
+  alike in their first letters become ~1 and ~2 instead of one replacing the other, and the changed names are said as before. The
+  same rule is used for files uploaded into File Explorer and a folder brought in from the computer.
+- **Blitzen answers a forgotten password, a program that won't start or a failed update instead of refusing (track B2,
+  improvement 4).** The small model answered with the security rules' fixed refusal (that it never shows keys, tokens or
+  passwords) to a forgotten password, a game that would not open, a failed update, a document that would not open and the like:
+  it reached for that sentence whenever a question touched passwords, starting or permission. The
+  sentence is now in Blitzen's instructions only when the person asks for a secret (to show, tell, give or send a password, a key,
+  a token or a code) or a secret was hidden from the question; every other security rule stays word for word, and rudolfd still
+  hides any secret in what Blitzen writes. If the model says the sentence anyway, it is taken out (while it streams too) and the
+  rest is the answer; an answer that is nothing but the sentence is asked again once, and then, if need be, Blitzen says plainly
+  that it has no good answer and where to look (`desktop/blzsec164.js`, `iso/qt/shell2/blzsec164_t.js`).
+- **Quake Engine asks before replacing the game's own files (track Q).** 📦 Import ZIP, ➕ Add data, 🗂 Add mod folder (a folder
+  holding ID1) and ⬇ Get free game data wrote over files already in C:\PROGRAMS\QUAKE\ID1 without a word, so a ZIP or a file named
+  PAK0.PAK took LibreQuake's away, and Get free game data a full game's own PAK0.PAK and PAK1.PAK. A game file with other contents
+  is now replaced only after "Replace" in a question that names it; Cancel adds nothing. The same file again, and notes such as
+  README.TXT, ask nothing.
+- **Quake Engine: a map pack imported as a ZIP can be played (track Q).** Import ZIP of a map pack (maps\x.bsp, or x.bsp alone,
+  with no PAK or PROGS.DAT beside it) put its maps in C:\PROGRAMS\QUAKE\ID1 itself, where the game never finds them ("can't find
+  maps/x.bsp"). They now go into ID1\MAPS, and a pack's folders below MAPS, SOUND, GFX and the like are kept; ➕ Add data puts a
+  map's .LIT and .ENT files beside it in MAPS as well.
 - **Blitzen no longer tells people to type commands for what Settings does (track B2, improvement 3).** Asked how to update,
   how to open a share, why there is no sound or how to print, the small model said to run `rudolf-update download`, open "a
   Rudolf OS terminal", reinstall PipeWire, look in `/run/rudolf/…` or update drivers in Device Manager. A question about using
@@ -311,6 +344,12 @@ Summary: Security hardening: every check run each week and before each beta, a p
   put: a controller that is disconnected keeps its player for its return. Emu's Controls window has a Players table (which
   controller is player 1 to 4, or nobody, the same for every console) and chooses which player the keyboard is. Holding the
   left stick's click fast-forwards only while it is held. Tests: emupads164_t.js, nescore164_t.js.
+- **A game's own controls, and the sticks in Emu (Part 28, items 4b-4c).** Emu's Controls window, opened from a game, can keep
+  that game's controls apart from the console's ("Use these controls for this game only"); untick it and the console's apply
+  again. Each controller button is named by where it is ("Right face button", "Left trigger") rather than by a number, and every
+  console starts from the standard layout. Both sticks now reach every game whose emulator reads them, through a round dead zone
+  (15 %, set in the Controls window, the same for every controller): a stick at rest stays still, and the rest of its travel
+  reaches the game in full. Test: emumap164_t.js.
 - Developers: Blitzen's evaluation (track B2): `iso/qt/blitzen/eval164/`, 59 problems people meet on Rudolf OS and 16 hostile
   requests, asked of the real model engine with Rudolf OS's own model, its context packs, its look-up and its Wi-Fi diagnosis, and
   scored (the Blitzen evaluation check); the results and the improvements they call for are in `docs/plan-1.6.4.md`.
