@@ -4012,11 +4012,34 @@ pad plugged in at 8 s and pulled out at 14 s; a page polling `navigator.getGamep
      paused; the menu is used with the d-pad and A/B: save state, load state, the slot, fast forward (on/off), rewind if this
      part's measurement finds the cores can (a ring of states, a few seconds; otherwise left out and said), Controls,
      quit. Fast forward on the left stick's click stays where the console does not use it.
+     **Status (2026-12-24): built** with f and g (branch `pad164-emumenu`, track C2). Home (button 16) from any controller, or
+     **Select and Start held together for 0.3 s with no other button**, opens the menu (paused); while that pair is held it does
+     not reach the game, and with A and B as well (a game's own soft reset) all four do and no menu opens. The menu: Resume, Save
+     state N, Load state N, Slot (left and right on its row, round 1-9; the toolbar's slot follows), Fast forward on/off,
+     Borderless, Controls, Close the game; the d-pad or left stick (any controller's) chooses, the **bottom face button selects and
+     the right one goes back** (the standard layout's places; item 2's Nintendo layout may swap them for Switch-style pads), Home
+     again closes it; opened by a controller it marks its entry and says so in a line. A button that closed the menu reaches the
+     game only after it is let go. The keyboard's arrows move in it too. **Rewind is left out of this PR:** a ring of states means
+     a state saved every few frames, which the DS's and the PlayStation's cores (states of megabytes) cannot keep up with in the
+     page; whether the NES's, SNES's and Genesis' cores can is measured with item 4h (the three engines) and it is built then only
+     if they can, else this line stays.
    - **f. Hot-plug.** A controller that connects mid-game takes the next free player; when **player 1's** controller is lost
      the game pauses with "Player 1's controller was disconnected: reconnect it, or press a key to go on with the keyboard";
      a returning controller (same id) gets its player back and the game goes on. Other players' loss is a notification only.
+     **Status (2026-12-24): built** with e. A newcomer takes the first place not kept for a controller that went (item 4a's
+     rule: so mid-game it may be player 3 while player 2's controller is away), said in Emu's toolbar ("Player 3: name"); another
+     player's controller going is said there too ("Player 2's controller was disconnected"), as the system's own "Controller
+     disconnected" notification (item 1d) is already the notification: the choice for the owner to overrule (a second notification
+     from Emu was left out). Player 1's controller going pauses with the message over the game and a "Go on with the keyboard"
+     button; any key goes on with the keyboard (the controller's place stays kept for its return); the same controller back (same
+     id, any index) is player 1 again and the game goes on; another player's Home does not open the menu over the message.
    - **g. The on-screen pad** hidden while any controller is connected (now it hides only after a press), shown again when the
      last one goes (touch screens).
+     **Status (2026-12-24): built** with e. Hidden while any controller is connected: one the page lists, or one only the system
+     has seen (rudolfd's `pad` events, `PAD_SYS`, as an engine shows a pad only after a press); shown again when the last one goes,
+     on a touch screen (one that has been touched, or has touch). Tests for e-g: `iso/qt/shell2/emumenu164_t.js` (23, Chromium,
+     made-up controllers and the made-up NES programs), in `emu-check.yml`; `emupads164_t.js` B6 and `emulr61_t.js` N7b now expect
+     the pause when player 1's controller goes. Native and Lite run them with item 4h.
    - **h. Native and Lite** exactly as Chromium mode: the same tests run on all three.
    - **Tests:** `emupads164_t.js` (Chromium, Lite, Native; ports 8606-8609) with a made-up test program (as `emulr61_t.js`'s: a
      few bytes that show which buttons each port holds as colours, and ask for rumble): four uinput pads drive ports 0-3; the

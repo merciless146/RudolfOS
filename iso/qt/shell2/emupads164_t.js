@@ -98,8 +98,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('B5. ...player 1\'s A turns the player-1 program green, the others\' do not', isGreen((await hold({X: [1]})).px) && isRed((await hold({P: [1], S: [1], O: [1]})).px));
   // player 1's controller lost mid-game
   await p.evaluate(() => __set([['P', 1], ['S', 2]]));
-  const lost = [await hold({P: [1]}), await hold(null, 'KeyX')];
-  ok('B6. player 1\'s controller lost: player 2 keeps port 1, player 1\'s place stays empty (the keyboard still plays as player 1)', lost[0].ports == `0 ${A} 0 0` && lost[1].ports == `${A} 0 0 0`, lost);
+  const lost = [await hold({P: [1]})]; const lp = await p.evaluate(() => { const A = wins.find(w => w.emuApi).emuApi; return [!!A.lost(), A.paused()] });
+  await hold(null, 'KeyZ'); lost.push(await hold(null, 'KeyX'));   /* (item 4f: the game paused; a key goes on with the keyboard) */
+  ok('B6. player 1\'s controller lost: the game pauses (item 4f), player 2 keeps port 1, player 1\'s place stays empty; a key goes on and the keyboard plays as player 1', String(lp) == 'true,true' && lost[0].ports == `0 ${A} 0 0` && lost[1].ports == `${A} 0 0 0`, {lp, lost});
   await p.evaluate(() => __set([['X', 4], ['P', 1], ['S', 2]]));
   const back = await hold({X: [1]});
   ok('B7. ...it returns (another index): player 1 again', back.ports == `${A} 0 0 0`, back);

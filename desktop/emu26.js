@@ -228,7 +228,7 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  /* input */
  /* 1.6.4 (Part 28 item 4a): players. pls[i]: what player i's controller holds (buttons, sticks); the keyboard's keys (held) are
     player kbI's */
- const NP=Math.min(emuPl(g.sys),lr?4:g.sys=='snes'?2:1);let pls=Array.from({length:NP},()=>({pads:new Set(),axes:[0,0,0,0]})),plCfg=emuPlCfg(),plMem={},lastPorts=[],padFf=false;
+ const NP=Math.min(emuPl(g.sys),lr?4:g.sys=='snes'?2:1);let pls=Array.from({length:NP},()=>({pads:new Set(),axes:[0,0,0,0]})),plCfg=emuPlCfg(),plMem={},lastPorts=[],padFf=false,padNav={},menuSel=0,lostP1=null,prevAs=null,swallow=false,comboT=0,comboDone=false,padsNow=0,hadPad=false;
  const kbI=()=>Math.min(plCfg.kb,NP)-1,down=(i,b)=>(i==kbI()&&held.has(b))||pls[i].pads.has(b);
  /* 1.6.1: a console with sticks (the PlayStation's DualShock) gets them as they are; for the others the left stick is the d-pad.
     1.6.4 (Part 28 item 4c): every libretro core is given both sticks (RETRO_DEVICE_ANALOG, lr_api.c answers it on every port), so
@@ -236,16 +236,40 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
     padStick) rather than 15 % on each axis alone, so a stick at rest is still and the rest of its travel reaches the game in full.
     The left stick stays the d-pad where the console has no sticks (its raw half-way, as before). Button 10 (the left stick's click) fast-forwards when the console does not use it, while it is held (any player's) */
  const LAY=emuLay(g.sys),toAx=v=>Math.max(-32767,Math.min(32767,Math.round(v*32767)));
- const pollPads=()=>{pls.forEach(P=>{P.pads=new Set();P.axes=[0,0,0,0]});const used=new Set(ctl.btn.map(b=>ctl.pad[b])),list=padList(),as=emuAssign(list,plCfg,NP,plMem);let home=false,l3=false,any=false;
-  for(const e of list){const s=padRead(e),i=as.indexOf(e);   /* (1.6.4, Part 28 item 1c: every pad in the standard layout, mapped or not) */
-   if(i>=0){const P=pls[i],ax=s.ax;ctl.btn.forEach(b=>{if(s.b[ctl.pad[b]])P.pads.add(b)});
+ /* 1.6.4 (Part 28 items 4e-4g): the menu by controller (Home, or Select and Start held together for 0.3 s with nothing else, which
+    then do not reach the game: a game's soft reset with A and B as well still gets them; the d-pad or left stick chooses, the bottom
+    face button selects, the right one goes back, from any controller); hot-plug (player 1's controller lost pauses the game until it
+    comes back or a key is pressed; another player's lost or a newcomer's place is said in the toolbar); the on-screen pad hidden
+    while any controller is connected (the system's own list counts, as a page sees a pad only after a press), shown again on a touch
+    screen when the last one goes. swallow: a button that closed the menu does not reach the game until it is let go. */
+ const pollPads=()=>{pls.forEach(P=>{P.pads=new Set();P.axes=[0,0,0,0]});const used=new Set(ctl.btn.map(b=>ctl.pad[b])),list=padList(),as=emuAssign(list,plCfg,NP,plMem);let home=false,l3=false,any=false,raw=false,cmb=false;const nav={};
+  for(const e of list){const s=padRead(e),i=as.indexOf(e),ax=s.ax,c=s.b[8]&&s.b[9]&&!s.b.some((v,j)=>v&&j!=8&&j!=9);if(c)cmb=true;   /* (1.6.4, Part 28 item 1c: every pad in the standard layout, mapped or not) */
+   if(i>=0){const P=pls[i];ctl.btn.forEach(b=>{const k=ctl.pad[b];if(s.b[k]&&!(c&&(k==8||k==9)))P.pads.add(b)});
     if(lr){const D=padDz(),l=padStick(ax[0],ax[1],D),r=padStick(ax[2],ax[3],D);P.axes=[l[0],l[1],r[0],r[1]].map(toAx)}
     if(!LAY.sticks){if(ax[0]<-.5)P.pads.add('Left');if(ax[0]>.5)P.pads.add('Right');if(ax[1]<-.5)P.pads.add('Up');if(ax[1]>.5)P.pads.add('Down')}
     if(P.pads.size)any=true}
+   if(s.b.some(Boolean)||Math.hypot(ax[0],ax[1])>.5)raw=true;
+   if(s.b[12]||ax[1]<-.5)nav.up=1;if(s.b[13]||ax[1]>.5)nav.down=1;if(s.b[14]||ax[0]<-.5)nav.left=1;if(s.b[15]||ax[0]>.5)nav.right=1;if(s.b[0])nav.ok=1;if(s.b[1])nav.back=1;
    if(!used.has(10)&&s.b[10])l3=true;if(s.b[16])home=true}
+  if(swallow){if(raw)pls.forEach(P=>{P.pads=new Set();P.axes=[0,0,0,0]});else swallow=false}
   if(l3){ff=true;padFf=true}else if(padFf){ff=false;padFf=false}
-  if(home&&!W._gm){W._gm=1;menu()}else if(!home)W._gm=0;   /* (one press of any player's Home: the menu once) */
-  if(any)q('.emupad').hidden=true};
+  /* hot-plug */
+  const ks=as.map(e=>e?e.index+'|'+e.id:null),here=new Set(list.map(e=>e.index+'|'+e.id));
+  if(prevAs){if(prevAs[0]&&!ks[0]&&!here.has(prevAs[0])&&!lostP1)lostShow(prevAs[0]);
+   for(let i=1;i<NP;i++){if(prevAs[i]&&!ks[i]&&!here.has(prevAs[i]))msg('Player '+(i+1)+"'s controller was disconnected");else if(!prevAs[i]&&ks[i])msg('Player '+(i+1)+': '+as[i].name)}}
+  if(lostP1&&ks[0]){lostP1=null;q('.emumenu').hidden=true;paused=false;swallow=true;msg("Player 1's controller is back")}
+  prevAs=ks;
+  /* the menu */
+  if(cmb){if(!comboT)comboT=performance.now();else if(!comboDone&&performance.now()-comboT>=300){comboDone=true;menu(true)}}else{comboT=0;comboDone=false}
+  if(home&&!W._gm){W._gm=1;menu(true)}else if(!home)W._gm=0;   /* (one press of any player's Home: the menu once) */
+  const m=q('.emumenu'),was=padNav,ed=k=>nav[k]&&!was[k];padNav=nav;
+  if(!m.hidden&&!lostP1){const it=menuItems();if(ed('up')){menuSel--;menuMark()}if(ed('down')){menuSel++;menuMark()}
+   const cur=it[(menuSel%it.length+it.length)%it.length];if(cur&&cur.dataset.a=='slot'){if(ed('left'))slotBy(-1);if(ed('right'))slotBy(1)}
+   if(ed('ok')&&cur){swallow=true;menuDo(cur.dataset.a)}else if(ed('back')){swallow=true;menu()}}
+  /* the on-screen pad */
+  padsNow=list.length||(typeof PAD_SYS!='undefined'&&PAD_SYS.length)||0;
+  if(padsNow){hadPad=true;if(!padEl.hidden)padEl.hidden=true}else if(hadPad){hadPad=false;if(touchSeen)showPad()}
+  if(any)padEl.hidden=true};
  let lastBits=0;
  const stickKeys=a=>{if(!LAY.stick)return;if(held.has('SLeft'))a[0]=-32767;if(held.has('SRight'))a[0]=32767;if(held.has('SUp'))a[1]=-32767;if(held.has('SDown'))a[1]=32767};
  const step=draw1=>{lastPorts=[];
@@ -255,7 +279,7 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
   else{let k=0;EMU_BTN.forEach(b=>{if(down(0,b))k|=1<<EMU_DSBIT[b]});lastPorts.push(k);x.ds_frame(draw1?1:0,k,touch?1:0,touch?touch[0]:0,touch?touch[1]:0);const n=x.ds_audio(802);if(draw1)draw();if(!ff)play(new Int16Array(x.memory.buffer,x.ds_audio_ptr(),n*2),n)}
   frames++};
  const fps=lr?x.lr_fps()||60:sy.fps;
- const loop=t=>{if(!alive)return;raf=requestAnimationFrame(loop);if(paused||!W.el.isConnected){last=t;return}pollPads();
+ const loop=t=>{if(!alive)return;raf=requestAnimationFrame(loop);if(!W.el.isConnected){last=t;return}pollPads();if(paused){last=t;return}
   if(!last)last=t;acc+=Math.min(100,t-last)*(ff?4:1);last=t;const fd=1000/fps,mx=ff?8:3;let n=0;while(acc>=fd&&n<mx){acc-=fd;n++;step(acc<fd||n==mx)}if(n==mx)acc=Math.min(acc,fd);if(n==0)return;   /* too slow: draw the last frame and drop the backlog */
   if(frames%60==0)lastInput=Date.now()};   /* no screensaver while playing */
  /* battery saves: written when they change (checked every 3 s) */
@@ -275,17 +299,31 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
   msg(r?'State '+slot()+' loaded':'That state could not be loaded');draw()};
  /* borderless mode and its menu */
  const setBl=on=>{W.el.classList.toggle('emubl',on);document.body.classList.toggle('emu-borderless',on);W.bl=on;setTimeout(size,30);if(on)cv.focus();else q('.emumenu').hidden=true};
- const menu=()=>{const m=q('.emumenu');if(!m.hidden){m.hidden=true;paused=false;return}paused=true;
-  m.innerHTML=ttUi`<div class='emumbox'><b></b><button data-a='res'>▶ Resume</button><button data-a='ss'>💾 Save state ${slot()}</button><button data-a='ls'>📂 Load state ${slot()}</button><button data-a='bl'>${W.bl?'⬜ Leave borderless':'⛶ Borderless'}</button><button data-a='ctl'>🎮 Controls</button><button data-a='quit'>✕ Close the game</button></div>`;
-  m.querySelector('b').textContent=title;m.hidden=false;
-  m.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;m.hidden=true;paused=false;if(a=='ss')saveState();if(a=='ls')loadState();if(a=='bl')setBl(!W.bl);if(a=='ctl')ctlOpen();if(a=='quit')W.close()}};
+ /* (1.6.4, Part 28 item 4e) the menu, by mouse, touch, keyboard or controller: the slot and fast forward in it too. Rewind is not
+    offered (the plan's measurement: left out for now, see Part 28 item 4e's status) */
+ const menuItems=()=>[...q('.emumenu').querySelectorAll('button[data-a]')];
+ const menuMark=()=>{const b=menuItems();if(!b.length)return;menuSel=(menuSel%b.length+b.length)%b.length;b.forEach((x,i)=>x.classList.toggle('pf',i==menuSel));b[menuSel].focus({preventScroll:true})};
+ const slotBy=d=>{const e=q('.eslot');e.value=String((+e.value-1+d+9)%9+1);const m=q('.emumenu');
+  const t={ss:'💾 Save state '+slot(),ls:'📂 Load state '+slot(),slot:'🔢 Slot ◀ '+slot()+' ▶'};for(const k in t){const b=m.querySelector(`[data-a='${k}']`);if(b)b.textContent=t[k]}};
+ const menuDo=a=>{const m=q('.emumenu');if(a=='slot'){slotBy(1);return}if(a=='kb'){lostGo();return}
+  m.hidden=true;paused=false;if(a=='ss')saveState();if(a=='ls')loadState();if(a=='ff'){ff=!ff;padFf=false;msg(ff?'Fast forward on':'Fast forward off')}if(a=='bl')setBl(!W.bl);if(a=='ctl')ctlOpen();if(a=='quit')W.close();else if(a!='ctl')cv.focus()};
+ const menu=byPad=>{if(lostP1)return;const m=q('.emumenu');if(!m.hidden){m.hidden=true;paused=false;cv.focus();return}paused=true;
+  m.innerHTML=ttUi`<div class='emumbox'><b></b><button data-a='res'>▶ Resume</button><button data-a='ss'>💾 Save state ${slot()}</button><button data-a='ls'>📂 Load state ${slot()}</button><button data-a='slot'>🔢 Slot ◀ ${slot()} ▶</button><button data-a='ff'>${ff?'⏩ Fast forward: on':'⏩ Fast forward: off'}</button><button data-a='bl'>${W.bl?'⬜ Leave borderless':'⛶ Borderless'}</button><button data-a='ctl'>🎮 Controls</button><button data-a='quit'>✕ Close the game</button>${byPad===true?ttUi`<p>D-pad: choose · Bottom face button: select · Right face button: back</p>`:''}</div>`;
+  m.querySelector('b').textContent=title;m.hidden=false;menuSel=0;if(byPad===true)menuMark();
+  m.onclick=e=>{const b=e.target.closest&&e.target.closest('[data-a]');if(b)menuDo(b.dataset.a)}};
+ /* (item 4f) player 1's controller lost: paused, said over the game, until it comes back (pollPads) or a key is pressed */
+ const lostShow=k=>{lostP1=k;paused=true;const m=q('.emumenu');
+  m.innerHTML=ttUi`<div class='emumbox emulost'><b>Player 1's controller was disconnected</b><p>Reconnect it, or press a key to go on with the keyboard.</p><button data-a='kb'>⌨ Go on with the keyboard</button></div>`;
+  m.hidden=false;m.onclick=e=>{const b=e.target.closest&&e.target.closest('[data-a]');if(b)menuDo(b.dataset.a)}};
+ const lostGo=()=>{lostP1=null;q('.emumenu').hidden=true;paused=false;msg('Playing on with the keyboard');cv.focus()};
  q('.emucorner').onclick=menu;
  /* on-screen buttons for the touchscreen */
  const padEl=q('.emupad');padEl.innerHTML=ttUi`${emuPadHtml(g.sys)}`;
  const pdown=new Map();padEl.querySelectorAll('[data-b]').forEach(el=>{const b=el.dataset.b;
   el.onpointerdown=e=>{e.preventDefault();e.stopPropagation();el.setPointerCapture(e.pointerId);pdown.set(e.pointerId,b);held.add(b);el.classList.add('on')};
   const up=e=>{if(pdown.get(e.pointerId)==b){pdown.delete(e.pointerId);if(![...pdown.values()].includes(b))held.delete(b);el.classList.remove('on')}};el.onpointerup=up;el.onpointercancel=up;el.onlostpointercapture=up});
- const showPad=()=>{if(padEl.hidden&&ld('bd95emupad',true)){padEl.hidden=false}};
+ let touchSeen='ontouchstart' in window;
+ const showPad=()=>{touchSeen=true;if(padEl.hidden&&ld('bd95emupad',true)&&!padsNow){padEl.hidden=false}};   /* (item 4g: not while a controller is connected) */
  /* DS touch: a tap or drag on the lower screen */
  const toDs=e=>{const r=cv.getBoundingClientRect(),cx=(e.clientX-r.left)*cv.width/r.width,cy=(e.clientY-r.top)*cv.height/r.height,[lx,ly,lw,lh]=lowerRect();
   const tx=Math.floor((cx-lx)*256/lw),ty=Math.floor((cy-ly)*192/lh);return tx>=0&&tx<256&&ty>=0&&ty<192?[tx,ty]:null};
@@ -297,6 +335,8 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  /* keyboard */
  const keyOf=c=>ctl.btn.concat(Object.keys(LAY.stick||{})).find(b=>ctl.keys[b]==c);
  W.body.addEventListener('keydown',e=>{if(e.target.tagName=='SELECT')return;ensureAudio();
+  if(lostP1){e.preventDefault();e.stopPropagation();lostGo();return}   /* (item 4f) */
+  if(e.target.closest&&e.target.closest('.emumenu')&&e.code!='Escape'){if(e.code=='ArrowUp'||e.code=='ArrowDown'){e.preventDefault();menuSel+=e.code=='ArrowUp'?-1:1;menuMark()}e.stopPropagation();return}   /* (the menu's own buttons by keyboard) */
   if(e.code=='Escape'){e.preventDefault();e.stopPropagation();if(W.bl&&!q('.emumenu').hidden){q('.emumenu').hidden=true;paused=false;setBl(false);return}if(W.bl){menu();return}return}
   if(e.code=='F11'||(e.altKey&&e.code=='Enter')){e.preventDefault();setBl(!W.bl);return}
   if(e.code=='Tab'){e.preventDefault();ff=true;return}if(e.code=='KeyP'&&!keyOf('KeyP')){paused=!paused;q('.epp').textContent=paused?'▶':'⏸';return}
@@ -314,10 +354,10 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  if(g.sys=='ds'){const sl=q('.elay');sl.value=layout;sl.onchange=()=>{layout=sl.value;svj('bd95emulayout',layout);img=null;size();draw();cv.focus()};q('.eswap').onclick=()=>{swap=!swap;if(layout!='large'){layout='large';sl.value='large';svj('bd95emulayout',layout)}size();draw();cv.focus()}}
  const ro=new ResizeObserver(()=>size());ro.observe(stage);
  W.onclose=()=>{alive=false;cancelAnimationFrame(raf);clearInterval(savIv);saveBattery();ro.disconnect();if(W.bl)setBl(false);if(ac)ac.close().catch(()=>{});EMU.players.delete(W)};
- W.emuApi={x,disc,axes:()=>(pls[0].sent||pls[0].axes),bits:()=>lastBits,ports:()=>lastPorts.slice(),sticks:()=>pls.map(P=>(P.sent||P.axes).slice()),ctl:()=>ctl,controls:ctlOpen,players:()=>emuAssign(padList(),plCfg,NP,plMem).map(e=>e&&e.id),step,draw,setBl,menu,saveState,loadState,slot:v=>{q('.eslot').value=v},touch:v=>{touch=v},hold:(b,v)=>{v?held.add(b):held.delete(b)},layout:v=>{q('.elay').value=v;q('.elay').onchange()},paused:()=>paused,frames:()=>frames,store:st,lowerRect,canvas:cv};
+ W.emuApi={x,disc,axes:()=>(pls[0].sent||pls[0].axes),bits:()=>lastBits,ports:()=>lastPorts.slice(),sticks:()=>pls.map(P=>(P.sent||P.axes).slice()),ctl:()=>ctl,controls:ctlOpen,players:()=>emuAssign(padList(),plCfg,NP,plMem).map(e=>e&&e.id),step,draw,setBl,menu,saveState,loadState,slot:v=>{q('.eslot').value=v},touch:v=>{touch=v},hold:(b,v)=>{v?held.add(b):held.delete(b)},layout:v=>{q('.elay').value=v;q('.elay').onchange()},paused:()=>paused,lost:()=>lostP1,menuOpen:()=>!q('.emumenu').hidden,menuSel:()=>{const b=menuItems();return b.length?b[(menuSel%b.length+b.length)%b.length].dataset.a:null},padShown:()=>!padEl.hidden,frames:()=>frames,store:st,lowerRect,canvas:cv};
  if(ld('bd95emubl',false))setBl(true);
  size();draw();cv.focus();raf=requestAnimationFrame(loop);
- if('ontouchstart' in window&&!padList().length)showPad();
+ if('ontouchstart' in window&&!padList().length&&!(typeof PAD_SYS!='undefined'&&PAD_SYS.length))showPad();
  return W}
 /* 1.6.1: the on-screen buttons of each console */
 function emuPadHtml(sys){const dp=ttUi`<div class='edp'><b data-b='Up'>▲</b><b data-b='Left'>◀</b><b data-b='Right'>▶</b><b data-b='Down'>▼</b></div>`;
