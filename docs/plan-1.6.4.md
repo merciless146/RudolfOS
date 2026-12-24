@@ -4603,6 +4603,10 @@ place. "Stays with the page" is said there for good unless the owner says otherw
 address, making, renaming, moving and the menu; 3 the drives and places; 4 matching whatever items 6 to 16 have changed by then; 5 the
 switch, with the page's File Explorer kept and used by itself when `rudolf-files` does not start.
 
+**The page's changes to match, as they merge** (looked at each run, from `desktop/files25.js` and track A2's list): item 5 (Undo to the Trash,
+#1482) and item 6 (a cut name keeps its extension, #1488): nothing of theirs is in step 1; Undo comes with step 2 as item 5 has it, and the
+60-letter cut is in what stays with the page (extracting, uploading).
+
 **What waits for a permission (the owner's decision; nothing of it is built).** rudolfd lets a native app ask only for what is on its
 list (`rudolfd-winapi.h`, WINAPI_APPS), and `rudolf-files` may add nothing to it by itself. Step 1 needs nothing new: `home/tree`, `idbm/get`,
 `lsync`, `disks`, `desktop/settings` and `desktop/accounts` are on it already, and the page asks each of them too. But:
