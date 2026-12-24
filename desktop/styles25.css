@@ -115,6 +115,12 @@ video::cue{font-size:var(--capsz,1em);color:var(--capfg,#fff);background:var(--c
 .win.droptarget{box-shadow:0 0 0 3px var(--ac),0 12px 30px rgba(0,0,0,.35)!important}
 .swb{width:22px!important;height:22px!important;border-radius:50%!important;padding:0!important;margin:0 2px;border:2px solid #fff!important;box-shadow:0 0 0 1px #0003!important;vertical-align:middle}
 .stbar{height:14px;background:var(--bg2);border-radius:7px;overflow:hidden;border:1px solid var(--bd)}.stfill{height:100%;background:var(--ac)}
+/* 1.6.4: Storage and backup's bar of the whole disk (storage56.js): a colour for each kind, their own steps in the dark theme; grey for what is nobody's in particular */
+.sd56{--sg-files:#257de0;--sg-downloads:#f47230;--sg-linux:#00b894;--sg-steam:#f2a600;--sg-wine:#ee7fac;--sg-emu:#008a17;--sg-system:#6a4ce2;--sg-trash:#ec4647;--sg-others:#6b7280;--sg-rest:#a3a9b3}
+html.dark .sd56{--sg-files:#338ced;--sg-downloads:#e76624;--sg-linux:#00a888;--sg-steam:#d28e05;--sg-wine:#e24d8b;--sg-emu:#0aac23;--sg-system:#9887ef;--sg-trash:#eb6263;--sg-others:#94a3b8;--sg-rest:#64748b}
+.sg-files{background:var(--sg-files)}.sg-downloads{background:var(--sg-downloads)}.sg-linux{background:var(--sg-linux)}.sg-steam{background:var(--sg-steam)}.sg-wine{background:var(--sg-wine)}.sg-emu{background:var(--sg-emu)}.sg-system{background:var(--sg-system)}.sg-trash{background:var(--sg-trash)}.sg-others{background:var(--sg-others)}.sg-rest{background:var(--sg-rest)}
+.stbar.sdb{display:flex}.stseg{flex:none;height:100%;min-width:3px;margin-right:2px}
+.stleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 4px;font-size:12px;line-height:15px}.stlg{display:inline-flex;align-items:center;white-space:nowrap}.stlg i{width:10px;height:10px;border-radius:2px;margin-right:5px;flex:none;box-sizing:border-box}.stlg i.sg-free{background:var(--bg2);border:1px solid var(--bd)}.stlg b{margin-left:5px}
 .sp25 .msg{color:var(--mut);font-size:12px}.sp25 details{border:1px solid var(--bd);border-radius:8px;padding:6px 10px;margin-bottom:6px}.sp25 summary{cursor:pointer;font-weight:600}
 kbd{font:11px 'DejaVu Sans Mono',monospace;background:var(--bg2);border:1px solid var(--bd);border-bottom-width:2px;border-radius:4px;padding:0 4px}
 .lnk{color:var(--ac);text-decoration:underline;cursor:pointer}

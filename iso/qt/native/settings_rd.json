@@ -25,7 +25,12 @@
   "persistFree": 201863462912,
   "persistTotal": 255550554112
  },
- "pkg/status": {"ok": true, "keys": 2, "sources": [], "installed": []},
+ "pkg/status": {
+  "ok": true,
+  "keys": 2,
+  "sources": [],
+  "installed": []
+ },
  "sys/status": {
   "ok": true,
   "signer": "official",
@@ -889,9 +894,9 @@
   "result": {
    "time": 1794649200,
    "disk": {
-    "used": 53687091200,
+    "used": 68719476730,
     "total": 255550554112,
-    "free": 201863462912
+    "free": 186831077382
    },
    "items": {
     "downloads": 2576980377,
@@ -901,20 +906,36 @@
     "games": 322122547,
     "ai": 2040109465,
     "updates": 10307921510,
-    "rest": 1181116006
+    "rest": 1181116006,
+    "files": 5798205849,
+    "home": 12025908428,
+    "appdata": 1395864371,
+    "wine": 2791728742
    },
    "accounts": [
     {
      "id": "uAnnA1b2",
      "files": 4402341478,
      "trash": 214748364,
-     "downloads": 2576980377
+     "downloads": 2576980377,
+     "home": 12025908428,
+     "appdata": 1181116006,
+     "wine": 2791728742,
+     "linux": 1932735283,
+     "steam": 19542101196,
+     "games": 214748364
     },
     {
      "id": "uBobB2c3",
      "files": 1395864371,
      "trash": 0,
-     "downloads": 107374182
+     "downloads": 107374182,
+     "home": 0,
+     "appdata": 214748364,
+     "wine": 0,
+     "linux": 0,
+     "steam": 0,
+     "games": 0
     }
    ]
   }
@@ -960,7 +981,47 @@
   "blocked": 12,
   "remote": false
  },
- "tt/places": {"ok": true, "refused": [{"id": "abababababababababababababababababababababababababababababababab-7", "file": "-", "line": 13589, "col": 7, "sink": "Element innerHTML", "code": "el[name]=html} // (a place no check sees: the name is worked out, so the list cannot read it, and it is long enough for two lines)", "at": "2026-12-16T11:33:34Z", "can": true, "why": ""}, {"id": "abababababababababababababababababababababababababababababababab-9", "file": "0123456789abcdef.html", "line": 210, "col": 9, "sink": "-", "code": "s[key]='window.x=1'", "at": "2026-12-16T11:33:34Z", "can": false, "why": "It would run a script, not show HTML: never approved."}], "more": 0, "approved": [{"id": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd-12", "file": "pdf.mjs", "line": 88, "col": 12, "sink": "Element insertAdjacentHTML", "code": "box[how]('beforeend', html);", "who": "Ann", "when": 1797400000}], "max": 16},
+ "tt/places": {
+  "ok": true,
+  "refused": [
+   {
+    "id": "abababababababababababababababababababababababababababababababab-7",
+    "file": "-",
+    "line": 13589,
+    "col": 7,
+    "sink": "Element innerHTML",
+    "code": "el[name]=html} // (a place no check sees: the name is worked out, so the list cannot read it, and it is long enough for two lines)",
+    "at": "2026-12-16T11:33:34Z",
+    "can": true,
+    "why": ""
+   },
+   {
+    "id": "abababababababababababababababababababababababababababababababab-9",
+    "file": "0123456789abcdef.html",
+    "line": 210,
+    "col": 9,
+    "sink": "-",
+    "code": "s[key]='window.x=1'",
+    "at": "2026-12-16T11:33:34Z",
+    "can": false,
+    "why": "It would run a script, not show HTML: never approved."
+   }
+  ],
+  "more": 0,
+  "approved": [
+   {
+    "id": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd-12",
+    "file": "pdf.mjs",
+    "line": 88,
+    "col": 12,
+    "sink": "Element insertAdjacentHTML",
+    "code": "box[how]('beforeend', html);",
+    "who": "Ann",
+    "when": 1797400000
+   }
+  ],
+  "max": 16
+ },
  "crypt/status": {
   "ok": true,
   "encrypted": true,
