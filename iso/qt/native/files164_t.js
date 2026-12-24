@@ -43,9 +43,12 @@ function state(set, more, acct) {
 const lsv = k => { const v = JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data[k + ':' + ST.ACCT]; return v == null ? null : JSON.parse(v) };
 // ---- the page's File Explorer (Chromium mode)
 let BR; const errs = [];
-async function signin(size) {
+/* (small: a browser that says it keeps nothing. The page's status line, a grid of three columns, puts "5000 item(s) · Storage: 152.0 KB of 10.0 GB
+   used" on two lines, and its rows end 14 px higher; the native one has no such figure to show) */
+async function signin(size, small) {
   const ctx = await BR.newContext({viewport: size || {width: 1280, height: 800}, deviceScaleFactor: 1, timezoneId: 'UTC'}); await ctx.clock.install({time: new Date(NOW)});
-  await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => r.abort()); const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(BASE + '/');
+  await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => r.abort()); if (small) await ctx.addInitScript(() => { navigator.storage.estimate = () => Promise.resolve({usage: 0, quota: 0}) });
+  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(BASE + '/');
   await p.waitForFunction(() => typeof userLogin == 'function' && document.getElementById('login') && getComputedStyle(document.getElementById('login')).display != 'none', null, {timeout: 60000});
   await p.clock.runFor(1500); await p.focus('#lp'); await p.keyboard.type(PW); await p.keyboard.press('Enter');
   await p.waitForFunction(() => typeof USER != 'undefined' && USER && getComputedStyle(document.getElementById('login')).display == 'none', null, {timeout: 60000}); await tick(p, 14);
@@ -85,9 +88,9 @@ async function look() {
     const all = mode == 'light', set = MODES[mode], V = [['docs', DOCS, 'list'], ['icons', DOCS, 'icons'], ['chosen', DOCS, 'list'], ['iconschosen', DOCS, 'icons'], ['home', HOME, 'list'], ['c', 'C:', 'list'], ['empty', DOCS + '\\Empty', 'list'], ['odd', HOME + '\\Odd', 'list'], ['oddicons', HOME + '\\Odd', 'icons']].filter(v => all || ['docs', 'chosen', 'icons', 'home'].includes(v[0]));
     state(set); spec(); const {ctx, p} = await signin(set.scale ? {width: 1280, height: 800} : null), P = {};
     for (const [n, w, v] of V) { await pgView(p, v); await pgGo(p, w); if (/chosen/.test(n)) await p.evaluate(() => { const r = [...XW.body.querySelectorAll('.xc [data-k]')], c = (i, o) => r[i].dispatchEvent(new MouseEvent('click', Object.assign({bubbles: true}, o))); c(2, {}); c(4, {ctrlKey: true}); c(5, {ctrlKey: true}) });
-      if (n == 'home') await p.evaluate(() => { const s = XW.body.querySelector('.xside'); s.scrollTop = s.scrollHeight }); P[n] = await pgShot(p, mode + '-' + n) }
+      await p.evaluate(e => { const s = XW.body.querySelector('.xside'); s.scrollTop = e ? s.scrollHeight : 0 }, n == 'home'); P[n] = await pgShot(p, mode + '-' + n) }
     if (all) for (const [n, w, v] of [['5000', HOME + '\\Five', 'list'], ['5000end', HOME + '\\Five', 'list'], ['5000icons', HOME + '\\Five', 'icons']]) {
-      if (n == '5000') { await ctx.close(); spec({virtual: {Five: VIRT.Five}}); state(set); Object.assign(P, {ctx2: await signin()}) } const q = P.ctx2.p; await pgView(q, v); await pgGo(q, w);
+      if (n == '5000') { await ctx.close(); spec({virtual: {Five: VIRT.Five}}); state(set); Object.assign(P, {ctx2: await signin(null, true)}) } const q = P.ctx2.p; await pgView(q, v); await pgGo(q, w);
       if (n == '5000end') await q.evaluate(() => { const c = XW.body.querySelector('.xc'); c.scrollTop = c.scrollHeight }); P[n] = await pgShot(q, mode + '-' + n); V.push([n, w, v]) }
     await (P.ctx2 ? P.ctx2.ctx : ctx).close(); let big = 0;
     for (const [n, w, v] of V) { if (/^5000/.test(n) && !big) big = 1; spec(big ? {virtual: {Five: VIRT.Five}} : {}); state(Object.assign({xview: v}, set)); await open(w); if (!line('path')) { ok(`look ${mode}-${n}: drawn`, false, NP && NP.log); continue }
@@ -100,7 +103,7 @@ async function look() {
 
 // ================================================================== the behaviour
 async function behave() {
-  spec(); const sum = treeSum(); state({}); const {ctx, p} = await signin(); let c0 = calls().length;
+  spec(); state({}); const {ctx, p} = await signin(); 
   await open(); ok('1. it opens at the account\'s home, its title and address as the page\'s', line('path') == HOME && line('title') == 'File Explorer - ' + HOME, [line('path'), line('title'), NP.log]);
   await pgGo(p, HOME); { const a = await pgRows(p), b = lines('ent'); ok('2. the home: the same rows as the page\'s (names, dates, kinds, how much is in each)', a.length > 9 && JSON.stringify(a) == JSON.stringify(b), {page: a, native: b}) }
   { const a = await p.evaluate(() => [...XW.body.querySelectorAll('.xsi')].map(e => e.dataset.lab)), want = hits('side').map(h => h.n); const s = hit('side', 1); xdo(`mousemove ${s.r[0] + 20} ${s.r[1] + 5} click --repeat 8 --delay 20 5`); await wait(400); for (const h of hits('side')) if (!want.includes(h.n)) want.push(h.n);
@@ -115,7 +118,7 @@ async function behave() {
   for (const [i, k] of [[1, 'date'], [2, 'type'], [3, 'size'], [0, 'name'], [0, 'name'], [3, 'size'], [3, 'size']]) { await p.evaluate(k => XW.body.querySelector(`.xc th[data-s=${k}]`).click(), k); await tick(p, 1); await click(hit('th', i)); const a = await pgRows(p), b = lines('ent'); const h = await p.evaluate(() => [XW.body.querySelector('.so').value, XW.body.querySelector('.sod').textContent == '↑' ? 1 : -1].join(' ')); if (JSON.stringify(a) != JSON.stringify(b) || h != line('sort')) bad.push({k, page: a, native: b, h, sort: line('sort')}) }
   ok('7. a press on each heading, and again: the same order as the page\'s every time, folders first', !bad.length, bad[0]);
   await wait(300); { await p.evaluate(() => { if (window.lsSyncNow) lsSyncNow() }); await tick(p, 4); const v = lsv('bd95xsort'); ok('8. ...and kept where the page keeps it (bd95xsort: this folder\'s, the others\' left)', v && JSON.stringify(v[DOCS]) == JSON.stringify(['size', 1]), v) }
-  await ctx.close(); c0 = calls().length;
+  await ctx.close();
   state({}, {['bd95xsort:' + ST.ACCT]: {[DOCS]: ['type', -1], [HOME]: ['name', -1]}, ['bd95xsortdef:' + ST.ACCT]: ['size', -1], ['bd95xfold:' + ST.ACCT]: false}); await open(DOCS); const s1 = line('sort'), e1 = lines('ent').map(x => x.split('|')[2]);
   await click(hit('side', 'Downloads')); await settled(HOME + '\\DOWNLOADS'); const s2 = line('sort'); await click(hit('side', 'Letters')); await settled(DOCS + '\\Letters'); const s3 = line('sort'); await click(hit('cmd', 'sod')); const s4 = line('sort'), v4 = lsv('bd95xsort');
   ok('9. a folder\'s own order, Downloads newest first, the account\'s own order for the rest, folders not first when that is off; the direction\'s button', s1 == 'type -1' && e1.indexOf('Folder') > 0 && s2 == 'date -1' && s3 == 'size -1' && s4 == 'size 1' && JSON.stringify(v4[DOCS]) == '["type",-1]' && JSON.stringify(v4[HOME]) == '["name",-1]' && JSON.stringify(v4[DOCS + '\\Letters']) == '["size",1]', {s1, e1, s2, s3, s4, v4});
@@ -127,13 +130,14 @@ async function behave() {
   await p2.focus('.xp25 .xc'); for (const [k, x] of [['ArrowDown', 'Down'], ['ArrowDown', 'Down'], ['ArrowUp', 'Up'], ['Control+a', 'ctrl+a'], ['ArrowUp', 'Up']]) { await p2.keyboard.press(k); await key(x); await chk(k) }
   ok('11. a click, Ctrl, Shift, the arrows and Ctrl+A choose what they choose in the page', !no.length, no);
   { const pn = hits('pane')[0], n0 = line('sel'); await click({r: [pn.r[0] + 300, pn.r[1] + pn.r[3] - 20, 2, 2]}); ok('12. a click on an empty place chooses nothing', n0 == '1' && line('sel') == '0', [n0, line('sel')]) }
-  await c2.close();
+  await c2.close(); await wait(500); const sum = treeSum(), c0 = calls().length;   /* (the page gone: from here the native one alone) */
   { const f = hits('row').find(h => h.n == 'Notes.txt'); await click(f, {n: 2}); ok('13. a file: the page\'s File Explorer asked for at this folder, as it does not open files itself yet', lines('act').includes('open explorer C:\\USERS\\ANN\\DOCUMENTS') && /page's File Explorer/.test(line('say')), lines('act')) }
   { const s = hit('side', 1); xdo(`mousemove ${s.r[0] + 20} ${s.r[1] + 5} click --repeat 8 --delay 20 5`); await wait(300); await click(hit('side', 'STICK (14.9 GB)')); ok('14. a USB drive: the page\'s File Explorer asked for at it', lines('act').includes('open explorer-drive sdb1'), [lines('act'), hits('side').map(h => h.n)]) }
   { const c1 = calls().length, off = hits('cmd').filter(h => h.off); for (const h of off) await click(h); ok('15. the commands that are not native yet cannot be pressed, and nothing is asked', off.length == 14 && !/POST/.test(calls().slice(c1)), [off.length, calls().slice(c1)]) }
   { await key('F5'); await settled(DOCS); ok('16. F5 reads the folder again', line('path') == DOCS) }
   { const q = NP; await key('ctrl+w'); ok('17. Ctrl+W closes the window (its one tab)', await until(() => q.exitCode === 0, 4000), q.exitCode) }
-  await stop(); { const w = calls().slice(c0).split('\n').filter(x => /^POST/.test(x) && !/^POST (lsync|idbm\/|home\/unlock|desktop|clientlog|home\/append|home\/mkdir|home\/write|events|idle)/.test(x)); ok('18. no file made, changed, moved or deleted by any of it', treeSum() == sum && !w.some(x => /home\/(delete|rename|copy)/.test(x)), w) }
+  await open(DOCS); await click(hit('row', 1)); await key('Down'); await key('F5'); await settled(DOCS); await click(hit('th', 3)); await stop();
+  { const w = calls().slice(c0).split('\n').filter(x => /^POST/.test(x)); ok('18. no file made, changed, moved or deleted by any of it, and nothing sent but the order kept', treeSum() == sum && w.length == 1 && w[0].startsWith('POST lsync'), w) }
 }
 
 // ================================================================== very large folders
@@ -141,7 +145,7 @@ async function big() {
   spec({}, true); state({}); const c0 = calls().length; const T = {};
   for (const [n, w, cnt] of [['5,000', HOME + '\\Five', 5000], ['20,000', HOME + '\\Twenty', 20000]]) {
     await open(w); const [ms, dr] = line('ms').split(' ').map(Number); T[n] = [ms, dr]; await click(hit('row', 3)); const pn = hits('pane')[0]; xdo(`mousemove ${pn.r[0] + 200} ${pn.r[1] + 200}`);
-    const b = hits('bar')[0]; xdo(`mousemove ${b.r[0] + 7} ${b.r[1] + 22} mousedown 1`); await wait(80); xdo(`mousemove ${b.r[0] + 7} ${b.r[1] + b.r[3] + 60}`); await wait(200); xdo('mouseup 1'); await wait(400); const last = hits('row').some(h => h.i == cnt - 1), sel = line('sel'), d2 = +line('ms').split(' ')[1]; await key('Down'); await wait(200);
+    const b = hits('bar')[0]; xdo(`mousemove ${b.r[0] + 7} ${b.r[1] + 22} mousedown 1`); await wait(80); xdo(`mousemove ${b.r[0] + 7} ${b.r[1] + b.r[3] + 60}`); await wait(200); xdo('mouseup 1'); await wait(400); const last = hits('row').some(h => h.i == cnt - 1), sel = line('sel'), d2 = +line('ms').split(' ')[1]; xdo(`mousemove ${pn.r[0] + 200} ${pn.r[1] + 200}`); await key('Down'); await wait(200);
     ok(`big ${n}: opened in ${ms} ms, drawn in ${Math.max(dr, d2)} ms at most; its end in view with the bar, the choice kept, the next arrow back at it`, line('count') == String(cnt) && ms < 1500 && Math.max(dr, d2) < 120 && last && sel == '1' && hits('row').some(h => h.i == 4), {count: line('count'), ms, dr, d2, last, sel, rows: hits('row').slice(0, 3)});
   }
   state({xview: 'icons'}); await open(HOME + '\\Twenty'); { const pid = NP.pid, cpu = () => +fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(' ')[13]; ok('big 20,000 as icons: opened', line('count') == '20000' && +line('ms').split(' ')[0] < 2000, line('ms')); await until(async () => { const a = cpu(); await wait(700); return cpu() - a < 3 }, 40000); const a = cpu(); await wait(1500); ok('...and idle once it is measured (no work while nothing changes)', cpu() - a < 5, cpu() - a) }

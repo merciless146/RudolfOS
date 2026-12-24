@@ -179,6 +179,7 @@ static int tree_take(Take *k, const char *part)
 	char *t = NULL; size_t n = 0; int more = 0, c = rui_http("GET", u, NULL, 0, &t, &n); g_free(u);
 	if (c == 200 && t && items_read(t, n, &more, take_item, k)) { if (more) k->f->more = 1; g_free(t); return 1; }
 	if (c == 404) k->f->gone = 1;
+	if (!part) { g_hash_table_remove_all(k->by); g_ptr_array_set_size(k->f->e, 0); k->last = NULL; }   /* (part of an answer is never shown as the folder; of the home's top, the half that came is, with why the other did not) */
 	if (!k->f->err) k->f->err = c == 200 ? g_strdup("its answer could not be read") : err_of(c, t);
 	g_free(t); return 0;
 }
@@ -286,9 +287,9 @@ static gboolean job_done(gpointer d)
 		if (j->rec == 1 && F && !same) { g_ptr_array_add(BACK, path_dup(F->path)); g_ptr_array_set_size(FWD, 0); }
 		if (!same) { sel_clear(); SY = 0; } g_clear_pointer(&SAY, g_free);
 		folder_free(F); F = f; if (!same) sort_sync(); order(); view_reset();
-		{ GHashTableIter it; gpointer n; g_hash_table_iter_init(&it, SEL); while (g_hash_table_iter_next(&it, &n, NULL)) { int here = 0; for (guint i = 0; i < F->e->len && !here; i++) here = !strcmp(((Ent *)g_ptr_array_index(F->e, i))->n, n); if (!here) g_hash_table_iter_remove(&it); } }
+		if (g_hash_table_size(SEL)) { GHashTable *s = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL); for (guint i = 0; i < F->e->len; i++) { Ent *e = g_ptr_array_index(F->e, i); if (g_hash_table_contains(SEL, e->n)) g_hash_table_add(s, g_strdup(e->n)); } g_hash_table_unref(SEL); SEL = s; }   /* (what was chosen and is still there) */
 		char *t = path_join(F->path, "\\"), *s = shown(t), *ti = g_strdup_printf("%s - %s%s", rui_tr("File Explorer"), s, F->path->len == 1 ? "\\" : ""); gtk_window_set_title(GTK_WINDOW(W->win), ti); g_free(t); g_free(s); g_free(ti);
-		if (f->err) say(1, "%s", f->err); }
+		if (f->err) say(1, "The other folders could not be read: %s.", f->err); }
 	g_ptr_array_unref(j->p); g_free(j); redraw(); return G_SOURCE_REMOVE;
 }
 static gpointer job_run(gpointer d) { Job *j = d; j->f = folder_read(j->p); g_idle_add(job_done, j); return NULL; }
@@ -424,7 +425,7 @@ static SItem *si(int k, const char *icon, char *t, Path *p) { SItem *s = g_new0(
 static void sec(const char *t) { char *u = g_utf8_strup(rui_tr(t), -1); si(S_SEC, "", u, NULL); }
 static void side_make(void)
 {
-	g_ptr_array_set_size(SI, 0); sec("Home"); si(S_GO, "🏠", shown(ME), path_home(NULL));
+	g_ptr_array_set_size(SI, 0); g_array_set_size(HITS, 0); sec("Home"); si(S_GO, "🏠", shown(ME), path_home(NULL));
 	for (guint i = 0; i < G_N_ELEMENTS(HOMES); i++) si(S_GO, HOMES[i].icon, g_strdup(rui_tr(HOMES[i].name)), path_home(HOMES[i].k));
 	si(S_OFF, "🕘", g_strdup(rui_tr("Recent")), NULL);
 	if (FAVS->len) { sec("Favourites"); for (guint i = 0; i < FAVS->len; i++) { Fav *f = g_ptr_array_index(FAVS, i); char *n = shown(PN(f->p, f->p->len - 1)); const char *ic = "⭐";
@@ -459,7 +460,9 @@ static void side_draw(cairo_t *cr, double x, double y, double H)
 /* ---- the folder's rows: the details' table (its columns as wide as Chromium lays them out) and the icons' grid */
 static double COLW[4], HEADH, ROWH, ALLH, PX, PY, PW, PH; static int COLS_OK, GCOLS; static double GW;
 static GArray *GY;   /* (the icon view: where each row of icons begins, as far as they are measured) */
-static void view_reset(void) { COLS_OK = 0; if (GY) g_array_set_size(GY, 0); }
+/* (what the pointer could press is forgotten until it is drawn again, so a press between a folder's coming and its drawing never lands on
+   what has moved, or on a row that is no longer there) */
+static void view_reset(void) { COLS_OK = 0; if (GY) g_array_set_size(GY, 0); if (HITS) g_array_set_size(HITS, 0); }
 static char *fmt_b(double b) { if (b < 0) return g_strdup(""); if (b < 1024) return g_strdup_printf("%.0f B", b); if (b < 1048576) return g_strdup_printf("%.1f KB", b / 1024); return b < 1073741824 ? g_strdup_printf("%.2f MB", b / 1048576) : g_strdup_printf("%.1f GB", b / 1073741824); }
 static char *cell(Ent *e, int c)
 {

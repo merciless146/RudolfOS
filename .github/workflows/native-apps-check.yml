@@ -6,10 +6,11 @@ name: Native apps check
 on:
   workflow_dispatch:
   push:
-    branches: ['native-ui', 'native-taskmgr', 'native-settings*']
-    paths: ['iso/sys/ui/**', 'iso/sys/apps/**', 'iso/qt/native/ui_*', 'iso/qt/native/pxdiff.py', 'iso/qt/native/taskmgr*', 'iso/qt/native/settings*', 'iso/qt/native/fonts-test.conf', 'libs/twemoji/**', '.github/workflows/native-apps-check.yml']
+    branches: ['native-ui', 'native-taskmgr', 'native-settings*', 'nf164-*']
+    paths: ['iso/sys/ui/**', 'iso/sys/apps/**', 'iso/qt/native/ui_*', 'iso/qt/native/pxdiff.py', 'iso/qt/native/taskmgr*', 'iso/qt/native/settings*', 'iso/qt/native/files164*', 'iso/qt/host/fixtures/files_rd.py', 'iso/qt/native/fonts-test.conf', 'libs/twemoji/**', '.github/workflows/native-apps-check.yml']
   pull_request:
-    paths: ['iso/sys/ui/**', 'iso/sys/apps/**', 'iso/qt/native/ui_*', 'iso/qt/native/pxdiff.py', 'iso/qt/native/taskmgr*', 'iso/qt/native/settings*', 'iso/qt/native/fonts-test.conf', 'iso/qt/native/same_rd.py', 'iso/qt/host/fixtures/drives_rd.py',
+    paths: ['iso/sys/ui/**', 'iso/sys/apps/**', 'iso/qt/native/ui_*', 'iso/qt/native/pxdiff.py', 'iso/qt/native/taskmgr*', 'iso/qt/native/settings*', 'iso/qt/native/files164*', 'iso/qt/host/fixtures/files_rd.py', 'iso/qt/native/fonts-test.conf', 'iso/qt/native/same_rd.py', 'iso/qt/host/fixtures/drives_rd.py',
+      'desktop/files25.js', 'desktop/home56.js', 'desktop/cfold64.js', 'desktop/scan62.js', 'desktop/shares62.js',
       'desktop/settings25.js', 'desktop/personalize64.js', 'desktop/settings31.js', 'desktop/setsearch59.js', 'desktop/settings-index.json', 'desktop/engine57.js', 'desktop/rest61.js', 'desktop/devmode59.js',
       'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-confine.inc', 'iso/sys/rudolf-native.c', 'desktop/oneapp59.js', 'iso/qt/host/fixtures/tmdata.js', 'iso/sys/rudolfd-winapi.h', 'iso/systools/winapi.py', 'iso/qt/host/nativeasks163_t.sh', 'iso/qt/shell2/storgo163_t.js', 'desktop/tm26.js', 'desktop/tmtop57.js',
       'desktop/styles25.css', 'desktop/base_v24.html', 'libs/twemoji/**', '.github/workflows/native-apps-check.yml']
@@ -136,6 +137,32 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: native-personalize, retention-days: 7, path: out}
+  files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc libgtk-3-dev xvfb x11-utils xdotool imagemagick python3-pil fonts-dejavu-core fonts-liberation >/dev/null
+          # the emoji font Rudolf OS ships, not fonts-noto-color-emoji (its bitmap is scaled differently by each engine)
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: rudolf-files built as the release builds it (hardened, no warning; its size)
+        run: |
+          cd iso && . systools/hardflags.sh && RUI_WERROR=1 sh sys/ui/build.sh $RUNNER_TEMP/ui $RUNNER_TEMP/rudolf-files files $HARD
+          python3 systools/hardcheck.py $RUNNER_TEMP/rudolf-files && cp $RUNNER_TEMP/rudolf-files $RUNNER_TEMP/s && strip $RUNNER_TEMP/s
+          NAB=$(stat -c %s $RUNNER_TEMP/s)
+          [ "$NAB" -lt 1048576 ] || { echo "::error title=rudolf-files is over its 1 MB budget::$((NAB / 1024)) KB stripped, over 1 MB (systools/ci_release.sh, docs/plan-1.6.2.md Part 39)"; exit 1; }
+          echo "::notice title=rudolf-files::$((NAB / 1024)) KB stripped (budget 1 MB)"
+      - name: "files164_t.sh (1.6.4, Track NF): the native File Explorer against the page's (light, dark, two accents, two scales), its behaviour, very large folders, hostile names, refusals, the memory"
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules FX_PORT=8697 FX_DSP=:97 sh iso/qt/native/files164_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-files
+      - if: always()
+        run: cat out/memory.txt 2>/dev/null | sed 's/^/::notice title=File Explorer memory::/' || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: native-files, retention-days: 7, path: out}
   host:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
