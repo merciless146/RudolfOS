@@ -16,6 +16,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   (`desktop/home56.js` hdOpen, hdAll, hdSyncFor; `iso/qt/shell2/homelazy164_t.js`). The 15 s re-read still reads the whole tree
   (item 7(c) is next).
 
+- **Blitzen knows where things are in Rudolf OS (track B2, improvement 6).** Its notes on Rudolf OS were from version 1.2, so it
+  made up places such as "Settings › Appearance" for dark mode or a "Forgot password" e-mail form. It now gets a map made from the
+  desktop's own lists: Settings' pages and sections by their real names, Personalize, File Explorer's sidebar, the apps, and where
+  to go for Wi-Fi, Bluetooth, sound, updates, a computer that won't start, a forgotten password and more. In a chat that already
+  holds a long file, only the part of the map that fits is sent.
 - **Blitzen answers questions about Rudolf OS in words, not with a program (track B2, improvement 5).** Asked how to add an
   account, where Bluetooth is or what "Linux is not set up" means, the small model often answered with a Lua program, or put its
   words inside a code block, and Blitzen then ran that program and asked for fixes to it. A question that asks for no code (no

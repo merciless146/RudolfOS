@@ -142,7 +142,10 @@ function blzChatUI(W){
   /* 1.6.4 (track B2, blzsec164.js): the security rules' fixed sentence only when the question asks for a secret */
   const sec=typeof blzSecAsk=='function'&&!o.blocks?{asks:blzSecAsk(sq?sq.text:last&&last.content,o.secHidden)}:null;
   const sys0=sec?blzSecSystem(BLZ_SYSTEM,sec.asks):BLZ_SYSTEM;
-  const sys=(pq?blzPlainSystem(sys0,!sysQ):sys0)+(pack?'\n\n'+BLZ_PACKS[pack]:'')+(sysQ&&(!pack||pack=='help')?'\n\n'+BLZY_RULE:'')+(o.know&&o.know.prompt?'\n\n'+o.know.prompt:'')+(o.blocks?'\n\nAnswer with Lua only, one block-shaped statement per line, no explanation and no code fence.':'')+(o.secRetry?'\n\n'+BLZS_AGAIN:'')+(o.plainRetry?'\n\n'+BLZP_AGAIN:'');   /* (1.6.0: what was looked up, blitzknow60.js) */
+  const sysA=pq?blzPlainSystem(sys0,!sysQ):sys0,sysB=(sysQ&&(!pack||pack=='help')?'\n\n'+BLZY_RULE:'')+(o.know&&o.know.prompt?'\n\n'+o.know.prompt:'')+(o.blocks?'\n\nAnswer with Lua only, one block-shaped statement per line, no explanation and no code fence.':'')+(o.secRetry?'\n\n'+BLZS_AGAIN:'')+(o.plainRetry?'\n\n'+BLZP_AGAIN:'');   /* (1.6.0: what was looked up, blitzknow60.js) */
+  /* 1.6.4 (track B2, blzhelp164.js): the help pack is a map of Rudolf OS; beside a long chat, the part of it that fits */
+  const pk=pack=='help'&&typeof blzHelpPick=='function'?blzHelpPick(chat.msgs,sysA.length+sysB.length):pack?BLZ_PACKS[pack]:'';
+  const sys=sysA+(pk?'\n\n'+pk:'')+sysB;   /* (1.6.0: what was looked up, blitzknow60.js) */
   const req=[{role:'system',content:sys},...(typeof blzFit=='function'?blzFit(chat.msgs,sys.length,o.tight):chat.msgs.slice(-12))];   /* (1.6.4: what fits, blzctx164.js) */
   const el=bubble('assistant',label);el.querySelector('.blzbody').innerHTML=ttUi`<span class='blzdots'>…</span>`;if(pq)el.dataset.plain='1';
   W.abort=new AbortController();setBusy(true);stEl.textContent='Thinking…';let res;
