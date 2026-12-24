@@ -24,6 +24,8 @@ from share_rd import Share, SP as SHARE_SP
 from smbui_rd import SharePages
 from side_rd import Places
 from drives_rd import Drives
+from files_rd import Files
+FILES = Files(D)   # (1.6.4, track NF, DIR/filesrd: File Explorer's own folder on the disk and the page's databases, answered as rudolfd-home.inc and api_idbm do: fixtures/files_rd.py)
 DRIVES = Drives()   # (1.6.4 Part 20, track DP, DIR/drives: opening a drive inside this computer, answered as rudolfd's mount and disks: fixtures/drives_rd.py)
 PHONES = Phones()   # (1.6.4 Part 20, item 6, DIR/phone: phones and cameras by USB, answered as rudolfd-phone.inc does)
 SIDE = Places()   # (1.6.4 Part 20, item 9, DIR/side: every place File Explorer's sidebar shows at once: fixtures/side_rd.py)
@@ -255,6 +257,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if a is None: a = json.dumps({'ok': True, 'kind': q.replace('kind=', ''), 'allowed': True,
                 'why': 'Rudolf OS, its boot menu and Recovery would still start after this update: nothing they start through is in it.', 'guard': None}).encode()
             return self.send(200, a)
+        if rd('filesrd') is not None:   # (1.6.4, track NF: fixtures/files_rd.py; what it does not answer, disk_home below or as before)
+            r = FILES.handle(m, w, q, b)
+            if r: return self.j(r[1], r[0]) if isinstance(r[1], dict) else self.send(r[0], r[1])
         if (w == 'home' or w.startswith('home/')) and rd('diskhome') is not None:   # (1.6.3 Part 8, item 4: DIR/diskhome: the accounts' homes on the disk)
             r = disk_home(self, m, w, q, b)
             if r is not False: return r
