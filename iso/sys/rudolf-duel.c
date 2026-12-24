@@ -27,8 +27,7 @@
  * Started by rudolfd (rudolfd-duel.inc) as the signed-in account's own Linux user, never root (it refuses to run as root),
  * with no new privileges. It takes connections only from loopback and private addresses (the local network); the
  * firewall's duel chain lets in its port from private addresses only, never on a cellular interface, while it runs.
- * Typed chat (1.6.5; the Library's Part D11), for games whose hello says "chat":1: see chat_msg. No line is kept or logged.
- * Limits (protocol.mjs's): 8 KB a message, 90 a second (180 at once), a line of chat a second (200 characters), 10 s to say hello, 60 s silent once paired;
+ * Limits (protocol.mjs's): 8 KB a message, 90 a second (180 at once), 10 s to say hello, 60 s silent once paired;
  * 20 connections here (a full room, and some to turn away). Text that is not UTF-8 is refused (a browser would drop the other's connection over it).
  * Addresses are never passed on.
  * mDNS: port 5353 shared (SO_REUSEADDR: Find printers may ask at the same time), joined on each interface that is up
@@ -71,10 +70,6 @@
 #define HELLO 10.0
 #define WAITING 600.0
 #define QUIET 60.0
-/* typed chat (protocol.mjs's CHAT): characters a line, lines a second, and at once after a pause */
-#define LINECH 200
-#define LINERATE 1.0
-#define LINEBURST 3.0
 #define SVC "_emberduel._tcp.local"
 static const char ALPHA[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -164,61 +159,6 @@ static int utf8_ok(const unsigned char *s, size_t n)
 		i += k + 1;
 	}
 	return 1;
-}
-
-/* a top-level string of a JSON object, whole, as UTF-8: a line of chat. Its escapes are read (half a surrogate pair is U+FFFD),
-   control characters and line ends become spaces, spaces at its ends go: protocol.mjs's chatText. *cps: its characters. out must
-   hold n + 1 bytes (no escape grows: \\uXXXX is six bytes, three at most here). Its length, or -1: no such string, or not one */
-static int hex4(const char *s) { int v = 0; for (int i = 0; i < 4; i++) { int c = (unsigned char)s[i]; if (!isxdigit(c)) return -1; v = v << 4 | (isdigit(c) ? c - '0' : tolower(c) - 'a' + 10); } return v; }
-static int jtext(const char *s, size_t n, const char *key, char *out, int *cps)
-{
-	size_t i = 0, kl = strlen(key), o = 0; int depth = 0, expect_key = 0; *cps = 0; out[0] = 0;
-	while (i < n && isspace((unsigned char)s[i])) i++;
-	if (i >= n || s[i] != '{') return -1;
-	for (;; i++) {
-		if (i >= n) return -1;
-		char c = s[i];
-		if (c == '{' || c == '[') { depth++; if (depth == 1) expect_key = 1; }
-		else if (c == '}' || c == ']') { if (--depth <= 0) return -1; }
-		else if (c == ',' && depth == 1) expect_key = 1;
-		if (c != '"') continue;
-		size_t a = ++i; while (i < n && s[i] != '"') i += s[i] == '\\' ? 2 : 1;
-		if (i >= n) return -1;
-		if (depth != 1 || !expect_key) continue;
-		size_t j = i + 1; while (j < n && isspace((unsigned char)s[j])) j++;
-		if (j >= n || s[j] != ':') return -1;
-		expect_key = 0; i = j; if (j - a < kl + 1 || memcmp(s + a, key, kl) || s[a + kl] != '"') continue;
-		for (i = j + 1; i < n && isspace((unsigned char)s[i]); i++) {}
-		if (i >= n || s[i] != '"') return -1;
-		break;
-	}
-	int lead = 1, count = 0; size_t end = 0; int endc = 0;
-	for (i++; ; ) {
-		if (i >= n) return -1;
-		unsigned char c = s[i]; unsigned cp;
-		if (c == '"') break;
-		if (c < 0x20) return -1;   /* (JSON has none unescaped) */
-		if (c == '\\') {
-			if (i + 1 >= n) return -1;
-			char e = s[i + 1]; i += 2;
-			if (e == '"' || e == '\\' || e == '/') cp = (unsigned char)e; else if (e == 'n' || e == 't' || e == 'r' || e == 'b' || e == 'f') cp = ' ';
-			else if (e == 'u') {
-				int v = i + 4 <= n ? hex4(s + i) : -1; if (v < 0) return -1;
-				i += 4; cp = v;
-				if (v >= 0xD800 && v < 0xE000) { int w = v < 0xDC00 && i + 6 <= n && s[i] == '\\' && s[i + 1] == 'u' ? hex4(s + i + 2) : -1;
-					if (w >= 0xDC00 && w < 0xE000) { cp = 0x10000 + ((v - 0xD800) << 10) + (w - 0xDC00); i += 6; } else cp = 0xFFFD; }
-			} else return -1;
-		} else if (c < 0x80) { cp = c; i++; }
-		else { int k = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : 1; if (i + k >= n) return -1; cp = c & (0x3F >> k); for (int j = 1; j <= k; j++) cp = cp << 6 | (s[i + j] & 0x3F); i += k + 1; }   /* (the whole text was checked: utf8_ok) */
-		if (cp < 0x20 || (cp >= 0x7F && cp < 0xA0) || cp == 0x2028 || cp == 0x2029) cp = ' ';
-		if (cp == ' ' && lead) continue;
-		lead = 0; count++;
-		if (cp < 0x80) out[o++] = cp; else if (cp < 0x800) { out[o++] = 0xC0 | cp >> 6; out[o++] = 0x80 | (cp & 63); }
-		else if (cp < 0x10000) { out[o++] = 0xE0 | cp >> 12; out[o++] = 0x80 | (cp >> 6 & 63); out[o++] = 0x80 | (cp & 63); }
-		else { out[o++] = 0xF0 | cp >> 18; out[o++] = 0x80 | (cp >> 12 & 63); out[o++] = 0x80 | (cp >> 6 & 63); out[o++] = 0x80 | (cp & 63); }
-		if (cp != ' ') { end = o; endc = count; }
-	}
-	out[end] = 0; *cps = endc; return (int)end;
 }
 
 /* ---------------------------------------------------------------- addresses */
@@ -428,7 +368,6 @@ static int cmd_find(const char *game, int ms)
 /* ---------------------------------------------------------------- the relay (protocol.mjs's Lobby, one room) */
 typedef struct cl {
 	int fd, ws, gone, said, id; char side; uint32_t ip; double tokens, filled, at, heard;
-	int chat, may; double lines, wrote; char place[25];   /* chat: the game asked for it; may (a guest): 0 not let in yet, 1 hears, 2 writes too */
 	unsigned char in[MAXMSG + 4096 + 16]; size_t inl;
 	unsigned char *frag; size_t fragl;
 	unsigned char *out; size_t outl;
@@ -484,25 +423,22 @@ static void drop(cl *c, const char *why, const char *ver)
 	ws_close(c, !strcmp(why, "limit") ? 1008 : 1000);
 	leave(c);
 }
-/* (said only to a game that asked for chat: what others are told is as it was) */
-#define CHATS(c) ((c)->chat ? ",\"chat\":1" : "")
 static void host_room(cl *c, const char *ver, int quick, int proto, int size, const char *mode)
 {
 	if (ROOM.on) { drop(c, "busy", NULL); return; }
 	ROOM.on = 1; ROOM.quick = quick; ROOM.proto = proto; ROOM.size = size; ROOM.open = quick; ROOM.nbar = 0; snprintf(ROOM.mode, sizeof ROOM.mode, "%s", mode); ROOM.host = c; for (int i = 0; i < NG; i++) ROOM.g[i] = NULL; ROOM.made = now(); ROOM.emptied = 0; snprintf(ROOM.ver, sizeof ROOM.ver, "%s", ver);
-	if (proto == 3) { char m[112]; snprintf(m, sizeof m, "{\"t\":\"room\",\"code\":\"%s\",\"open\":%s,\"size\":%d%s}", ME.code, quick ? "true" : "false", size, CHATS(c)); ws_text(c, m); }
-	else if (quick) ws_text(c, c->chat ? "{\"t\":\"wait\",\"chat\":1}" : "{\"t\":\"wait\"}");
-	else { char m[64]; snprintf(m, sizeof m, "{\"t\":\"room\",\"code\":\"%s\"%s}", ME.code, CHATS(c)); ws_text(c, m); }
+	if (proto == 3) { char m[96]; snprintf(m, sizeof m, "{\"t\":\"room\",\"code\":\"%s\",\"open\":%s,\"size\":%d}", ME.code, quick ? "true" : "false", size); ws_text(c, m); }
+	else if (quick) ws_text(c, "{\"t\":\"wait\"}");
+	else { char m[64]; snprintf(m, sizeof m, "{\"t\":\"room\",\"code\":\"%s\"}", ME.code); ws_text(c, m); }
 }
 static void pair(cl *c)
 {
-	if (ROOM.proto == 1) { ROOM.g[0] = c; c->id = 1; char p[64];
-		snprintf(p, sizeof p, "{\"t\":\"paired\",\"role\":\"host\"%s}", CHATS(ROOM.host)); ws_text(ROOM.host, p); snprintf(p, sizeof p, "{\"t\":\"paired\",\"role\":\"guest\"%s}", CHATS(c)); ws_text(c, p); return; }
+	if (ROOM.proto == 1) { ROOM.g[0] = c; c->id = 1; ws_text(ROOM.host, "{\"t\":\"paired\",\"role\":\"host\"}"); ws_text(c, "{\"t\":\"paired\",\"role\":\"guest\"}"); return; }
 	int id = 1; while (id <= NG && ROOM.g[id - 1]) id++;   /* (the lowest free seat) */
 	if (id > NG || id >= ROOM.size) { drop(c, "full", NULL); return; }
 	ROOM.g[id - 1] = c; c->id = id;
-	char m[160]; if (ROOM.proto == 3) snprintf(m, sizeof m, "{\"t\":\"paired\",\"role\":\"guest\",\"id\":%d,\"size\":%d,\"code\":\"%s\",\"mode\":\"%s\"%s}", id, ROOM.size, ME.code, ROOM.mode, CHATS(c));
-	else snprintf(m, sizeof m, "{\"t\":\"paired\",\"role\":\"guest\",\"id\":%d,\"size\":%d%s}", id, ROOM.size, CHATS(c));
+	char m[140]; if (ROOM.proto == 3) snprintf(m, sizeof m, "{\"t\":\"paired\",\"role\":\"guest\",\"id\":%d,\"size\":%d,\"code\":\"%s\",\"mode\":\"%s\"}", id, ROOM.size, ME.code, ROOM.mode);
+	else snprintf(m, sizeof m, "{\"t\":\"paired\",\"role\":\"guest\",\"id\":%d,\"size\":%d}", id, ROOM.size);
 	ws_text(c, m);
 	snprintf(m, sizeof m, "{\"t\":\"joined\",\"id\":%d}", id); ws_text(ROOM.host, m);
 }
@@ -542,45 +478,11 @@ static void rule(const char *ty, const char *t, size_t n)
 {
 	char v[16];
 	if (!strcmp(ty, "open")) { ROOM.open = jget(t, n, "on", v, sizeof v) == 'b' && !strcmp(v, "true"); return; }
-	int idt = jget(t, n, "id", v, sizeof v), id = idt == 'n' ? whole(v, 1, NG) : -1; cl *g = id > 0 ? ROOM.g[id - 1] : NULL;
-	if (idt == 'n' && !strcmp(v, "0") && !strcmp(ty, "side")) g = ROOM.host;   /* (its own side: for chat) */
+	int id = jget(t, n, "id", v, sizeof v) == 'n' ? whole(v, 1, NG) : -1; cl *g = id > 0 ? ROOM.g[id - 1] : NULL;
 	if (!g || g->gone) return;
 	if (!strcmp(ty, "side")) { g->side = jget(t, n, "side", v, sizeof v) == 's' && (!strcmp(v, "A") || !strcmp(v, "B")) ? v[0] : 0; return; }
 	if (!barred(g)) { if (ROOM.nbar == 64) memmove(ROOM.bar, ROOM.bar + 1, 63 * sizeof ROOM.bar[0]), ROOM.nbar--; ROOM.bar[ROOM.nbar++] = g->ip; }
 	drop(g, "removed", NULL);
-}
-/* typed chat (the Library's docs/duel-protocol.md): {"t":"chat","ch":"room"|"team","s":TEXT} is written anew, with the writer's
-   seat, and goes to those of the channel who may hear it: the room (in a wing, those at the same place), the wing, or the
-   writer's side as the host told it. {"t":"at","at":PLACE} says where a wing's pilot is; {"t":"talk","id":N,"may":"all"|"hear"|"none"}
-   is the host's word on a guest, who neither hears nor writes before it. A line not passed on is answered {"t":"chat","no":WHY}. No
-   line is kept or logged */
-static void chat_msg(cl *c, const char *ty, const char *t, size_t n)
-{
-	static char s[MAXMSG + 1], b[2 * MAXMSG + 80]; char v[32]; int host = c == ROOM.host, cps, l;
-	if (!strcmp(ty, "at")) {
-		size_t k = jget(t, n, "at", v, sizeof v) == 's' ? strlen(v) : 0; if (k > 24 || strspn(v, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz._:-") != k) k = 0;
-		memcpy(c->place, v, k); c->place[k] = 0; return;
-	}
-	if (!strcmp(ty, "talk")) {
-		if (!host || ROOM.proto == 1) { drop(c, "bad", NULL); return; }
-		int id = jget(t, n, "id", v, sizeof v) == 'n' ? whole(v, 1, NG) : -1; cl *g = id > 0 ? ROOM.g[id - 1] : NULL; if (!g) return;
-		g->may = jget(t, n, "may", v, sizeof v) != 's' ? 0 : !strcmp(v, "all") ? 2 : !strcmp(v, "hear") ? 1 : 0; return;
-	}
-	if ((l = jtext(t, n, "s", s, &cps)) < 0) { drop(c, "bad", NULL); return; }
-	if (!l) return;
-	int may = host || ROOM.proto == 1 ? 2 : c->may, ch = jget(t, n, "ch", v, sizeof v) != 's' ? 0 : !strcmp(v, "room") ? 'r' : !strcmp(v, "team") && ROOM.proto != 1 ? 't' : 0;
-	double tn = now(); const char *no = !ch ? "channel" : may == 1 ? "silenced" : !may ? "wait" : cps > LINECH ? "long" : ch == 't' && ROOM.proto == 3 && !c->side ? "side" : NULL;
-	if (!no) { c->lines += (tn - c->wrote) * LINERATE; if (c->lines > LINEBURST) c->lines = LINEBURST; c->wrote = tn; if (c->lines < 1) no = "fast"; else c->lines--; }
-	if (no) { snprintf(v, sizeof v, "{\"t\":\"chat\",\"no\":\"%s\"}", no); ws_text(c, v); return; }
-	size_t h = (size_t)snprintf(b, sizeof b, "{\"t\":\"chat\",\"f\":%d,\"ch\":\"%s\",\"s\":\"", host ? 0 : c->id, ch == 't' ? "team" : "room");
-	for (int i = 0; i < l; i++) { if (s[i] == '"' || s[i] == '\\') b[h++] = '\\'; b[h++] = s[i]; }
-	b[h++] = '"'; b[h++] = '}';
-	for (int i = -1; i < NG; i++) {
-		cl *o = i < 0 ? ROOM.host : ROOM.g[i];
-		if (!o || o->gone || !o->chat || (i >= 0 && ROOM.proto != 1 && !o->may)) continue;
-		if (ch == 't' ? ROOM.proto == 3 && o->side != c->side : ROOM.proto == 2 && strcmp(o->place, c->place)) continue;
-		ws_frame(o, 1, b, h);
-	}
 }
 static void relay_msg(cl *c, const char *t, size_t n)
 {
@@ -594,12 +496,11 @@ static void relay_msg(cl *c, const char *t, size_t n)
 	if (jget(t, n, "t", ty, sizeof ty) != 's') { drop(c, "bad", NULL); return; }
 	if (!strcmp(ty, "g")) return;   /* (not paired yet: nobody to pass it to) */
 	if (ROOM.on && ROOM.proto == 3 && c == ROOM.host && (!strcmp(ty, "open") || !strcmp(ty, "kick") || !strcmp(ty, "side"))) { rule(ty, t, n); return; }
-	if (ROOM.on && c->chat && (c == ROOM.host || is_guest(c)) && (!strcmp(ty, "chat") || !strcmp(ty, "at") || !strcmp(ty, "talk"))) { chat_msg(c, ty, t, n); return; }
 	if (strcmp(ty, "hello") || c->said) { drop(c, "bad", NULL); return; }
 	c->said = 1;
 	if (jget(t, n, "proto", proto, sizeof proto) != 'n' || (strcmp(proto, "1") && strcmp(proto, "2") && strcmp(proto, "3")) || jget(t, n, "game", game, sizeof game) != 's' || strcmp(game, ME.game)
 		|| jget(t, n, "ver", ver, sizeof ver) != 's' || !word_ok(ver, 20, ".+-") || jget(t, n, "want", want, sizeof want) != 's') { drop(c, "bad", NULL); return; }
-	int pr = proto[0] - '0', sz = 2; c->chat = jget(t, n, "chat", size, sizeof size) == 'n' && !strcmp(size, "1"); c->lines = LINEBURST; c->wrote = tn;
+	int pr = proto[0] - '0', sz = 2;
 	if (pr == 2 && !strcmp(want, "quick")) { drop(c, "bad", NULL); return; }   /* (quick match is for duels) */
 	if (pr == 2 && !strcmp(want, "host")) { if (jget(t, n, "size", size, sizeof size) != 'n' || strlen(size) != 1 || size[0] < '2' || size[0] > '4') { drop(c, "bad", NULL); return; } sz = size[0] - '0'; }
 	if (pr == 3 && strcmp(want, "join") && (jget(t, n, "size", size, sizeof size) != 'n' || (sz = whole(size, 2, NG + 1)) < 0 || jget(t, n, "mode", mode, sizeof mode) != 's' || !mode_ok(mode))) { drop(c, "bad", NULL); return; }
