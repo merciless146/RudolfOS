@@ -29,31 +29,51 @@ setInterval(()=>{try{trAutoEmpty()}catch(e){}},36e5);
 /* "the disk is almost full" opens the page that says what fills it */
 {const _n=notify;notify=function(t,b,o){if(t=='The disk is almost full'&&o&&RD)o=Object.assign({},o,{action:()=>settings('stor')});return _n.call(this,t,b,o)}}
 /* the section on the page */
-const STOR_LINES=[['files','📄','Your files','Desktop, Documents, Pictures, Music and Videos'],['others','👥','Other accounts\' files',''],['downloads','⬇️','Downloads','yours, and what Linux apps download'],
- ['trash','🗑️','The Trash','files waiting until the Trash is emptied'],['flatpak','🐧','Linux apps','App Store apps and their data'],['steam','🎮','Steam\'s games','inside the Steam app'],
- ['debian','🐧','Linux (Debian)','.deb packages and Windows programs (Wine)'],['games','🕹️','Emu\'s games',''],['ai','🦌','Blitzen\'s model','the offline assistant'],
- ['updates','🔄','The system','Rudolf OS, and its spare copy for updates and going back'],['rest','⚙️','Everything else','the browser\'s cache, settings and logs']];
+/* 1.6.4 (the owner, 2026-12-23): one bar for the whole disk, a colour for each kind of thing on it, and a legend. An account's
+   folder was one line, "Your files", whatever was in it (on the ThinkPad 74 GB of a program's folder, Steam and Windows apps read
+   as "Desktop, Documents, Pictures, Music and Videos"); storage-measure now tells them apart. STOR_GROUPS: the bar's parts and the
+   legend, in this order always (a colour belongs to its kind, wherever it is and however large); each line of the table has its
+   group's colour. Eight colours at most can be told apart, so lines of a kind share one; what is nobody's in particular is grey,
+   and free space is the empty bar. The colours are styles25.css's --sg-*, with their own steps for the dark theme. */
+const STOR_GROUPS=[['files','Your files'],['downloads','Downloads'],['linux','Linux apps'],['steam','Steam\'s games'],['wine','Windows apps'],['emu','Emu\'s games'],['system','The system'],['trash','The Trash'],['others','Other accounts'],['rest','Everything else']];
+const STOR_LINES=[['files','📄','Your files','Desktop, Documents, Pictures, Music and Videos','files'],['home','📁','Other folders in your home','folders that you or a program put beside them','files'],
+ ['others','👥','Other accounts\' files','','others'],['downloads','⬇️','Downloads','yours, and what Linux apps download','downloads'],
+ ['trash','🗑️','The Trash','files waiting until the Trash is emptied','trash'],['flatpak','🐧','Linux apps','App Store apps and their data','linux'],['steam','🎮','Steam\'s games','inside the Steam app','steam'],
+ ['wine','🪟','Windows apps','programs for Windows and what they keep','wine'],
+ ['debian','🐧','Linux (Debian)','.deb packages and Windows programs (Wine)','linux'],['games','🕹️','Emu\'s games','','emu'],['ai','🦌','Blitzen\'s model','the offline assistant','system'],
+ ['updates','🔄','The system','Rudolf OS, and its spare copy for updates and going back','system'],['appdata','🧩','Apps\' settings and caches','what apps keep in your home folder','rest'],
+ ['rest','⚙️','Everything else','the browser\'s cache, settings and logs','rest']];
+/* what is the signed-in account's own, line by line; the other accounts' whole folders are one line (each thing counted once) */
+const STOR_MINE=[['files','files'],['home','home'],['appdata','appdata'],['wine','wine'],['trash','trash'],['downloads','downloads'],['steam','steam'],['games','games'],['flatpak','linux']];
 function storLines(res){const it=res.items||{},me=(res.accounts||[]).find(a=>typeof HD!='undefined'&&a.id==HD.acct),others=(res.accounts||[]).filter(a=>a!==me);
- const v={...it};if(me){v.files=me.files;v.trash=me.trash;v.others=others.reduce((a,x)=>a+x.files+x.trash+(x.downloads||0),0)}else v.others=0;
- return STOR_LINES.map(([k,i,l,s])=>({k,i,l,s,b:+v[k]||0})).filter(x=>x.b>0).sort((a,b)=>b.b-a.b)}
+ const v={...it};v.others=0;if(me)STOR_MINE.forEach(([k,ak])=>{const o=others.reduce((a,x)=>a+(+x[ak]||0),0);v[k]=Math.max(0,(+it[k]||0)-o);v.others+=o});
+ return STOR_LINES.map(([k,i,l,s,g])=>({k,i,l,s,g,b:+v[k]||0})).filter(x=>x.b>0).sort((a,b)=>b.b-a.b)}
+/* the bar's parts: each group's lines added up, in the groups' own order; nothing for a group with nothing in it */
+function storParts(L){return STOR_GROUPS.map(([g,l])=>({g,l,b:L.filter(x=>x.g==g).reduce((a,x)=>a+x.b,0)})).filter(x=>x.b>0)}
+const storPct=(b,t)=>{const p=t?b/t*100:0;return p>=10?Math.round(p)+' %':p>=.1?p.toFixed(1)+' %':'under 0.1 %'};
 function storAction(k){
- if(k=='files')return['Open',()=>explorer(homePath())];
+ if(k=='files'||k=='home')return['Open',()=>explorer(homePath())];
  if(k=='downloads')return['Open',()=>explorer(downloadsPath())];
  if(k=='trash')return['Open the Trash',()=>trash()];
  if(k=='flatpak')return['Manage',()=>{const W=appStore();const b=W&&W.body.querySelector(".tmtabs button[data-t='linux']");b&&b.click()}];
  if(k=='steam'){const s=Object.keys(APPS).find(x=>/^lx:.*valvesoftware\.Steam/i.test(x));return s?['Open Steam',()=>launch(s)]:null}
- if(k=='debian')return['Manage',()=>settings('apps')];
+ if(k=='debian'||k=='wine')return['Manage',()=>settings('apps')];
  if(k=='games'){const e=Object.keys(APPS).find(x=>APPS[x].name=='Emu');return e?['Open Emu',()=>launch(e)]:null}
  return null}
-async function storDisk(box){if(!RD)return;box.innerHTML=ttUi`<h4 class='sh4'>On this computer's disk</h4><div class='msg sdm'>Measuring…</div><div class='stbar sdb'><div class='stfill'></div></div><table class='tmt sdt'><tbody></tbody></table><div class='rmrow' style='justify-content:flex-start'><button class='sda'>Measure again</button></div>`;
+async function storDisk(box){if(!RD)return;box.innerHTML=ttUi`<h4 class='sh4'>On this computer's disk</h4><div class='msg sdm'>Measuring…</div><div class='stbar sdb' role='img' aria-label='What fills the disk'></div><div class='stleg'></div><table class='tmt sdt'><tbody></tbody></table><div class='rmrow' style='justify-content:flex-start'><button class='sda'>Measure again</button></div>`;
  const q=s=>box.querySelector(s),msg=q('.sdm');let alive=true;
  const show=j=>{const r=j&&j.result;if(!r){msg.textContent=j&&j.measuring?'Measuring… (a large Steam library takes a little while)':'Not measured yet.';return}
-  const d=r.disk||{};q('.stfill').style.width=Math.max(1,d.total?d.used/d.total*100:0)+'%';
+  const d=r.disk||{};
   msg.textContent=`${fmtB(d.used||0)} used of ${fmtB(d.total||0)} · ${fmtB(d.free||0)} free · measured ${new Date(r.time*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`+(j.measuring?' · measuring again…':'');
   const tb=q('.sdt tbody');tb.replaceChildren();const L=storLines(r),max=L.length?L[0].b:1;
+  /* the bar: a part for each group, as wide as its share of the whole disk (3 px at least, so a small one can be seen and pointed at); the legend in the same order, then the free space */
+  const bar=q('.sdb'),leg=q('.stleg'),P=storParts(L);bar.replaceChildren();leg.replaceChildren();
+  const lg=(g,l,b)=>{const e=document.createElement('span');e.className='stlg';e.dataset.g=g;e.innerHTML=ttUi`<i></i><span></span><b></b>`;e.children[0].className='sg-'+g;e.children[1].textContent=l;e.children[2].textContent=fmtB(b);leg.appendChild(e)};
+  P.forEach(x=>{const e=document.createElement('div');e.className='stseg sg-'+x.g;e.dataset.g=x.g;e.style.width=(d.total?x.b/d.total*100:0)+'%';e.title=`${x.l}: ${fmtB(x.b)} (${storPct(x.b,d.total)} of the disk)`;bar.appendChild(e);lg(x.g,x.l,x.b)});
+  lg('free','Free',d.free||0);bar.setAttribute('aria-label','What fills the disk: '+P.map(x=>`${x.l} ${fmtB(x.b)}`).join(', ')+`, free ${fmtB(d.free||0)}`);
   L.forEach(x=>{const tr=tb.insertRow();tr.dataset.k=x.k;const c1=tr.insertCell(),c2=tr.insertCell(),c3=tr.insertCell(),c4=tr.insertCell();
    c1.innerHTML=ttUi`<span></span> <b></b><br><small style='opacity:.7'></small>`;c1.querySelector('span').textContent=x.i;c1.querySelector('b').textContent=x.l;c1.querySelector('small').textContent=x.s;
-   c2.innerHTML=ttUi`<div class='stbar' style='min-width:80px;height:8px'><div class='stfill'></div></div>`;c2.querySelector('.stfill').style.width=Math.max(1,x.b/max*100)+'%';
+   c2.innerHTML=ttUi`<div class='stbar' style='min-width:80px;height:8px'><div class='stfill'></div></div>`;c2.querySelector('.stfill').classList.add('sg-'+x.g);c2.querySelector('.stfill').style.width=Math.max(1,x.b/max*100)+'%';
    c3.textContent=fmtB(x.b);c3.style.textAlign='right';const a=storAction(x.k);if(a){const b=document.createElement('button');b.textContent=a[0];b.onclick=a[1];c4.appendChild(b)}})};
  const poll=async(start)=>{let j=null;try{j=start?await rdPost('storage/measure'):await rd('storage')}catch(e){msg.textContent='Could not measure: '+e.message;return}
   if(!alive||!box.isConnected)return;show(j);if(j.measuring)setTimeout(()=>poll(false),1500)};

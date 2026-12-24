@@ -17,8 +17,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     window.RUDOLFD = {token: 'x', base: '', boot: 'uefi', media: 'disk', live: 0, recovery: 0};
     const G = 1073741824, M = 1048576;
     window.T = {calls: [], n: 0, res: {ok: true, time: 0, took: 4, disk: {total: 125 * G, used: 23 * G, free: 102 * G},
-      items: {files: 2 * M, trash: 4096, downloads: 650 * M, flatpak: 6 * G, steam: 8.6 * G, debian: 3 * G, games: M, ai: 1 * G, updates: 0.6 * G, rest: 3.5 * G},
-      accounts: [{id: 'u-ann', files: 2 * M, trash: 4096, downloads: 640 * M}, {id: 'u-bob', files: 30 * M, trash: 0, downloads: 0}]}};
+      items: {files: 22 * M, home: 2 * G, appdata: 300 * M, wine: 1.5 * G, trash: 4096, downloads: 650 * M, flatpak: 6 * G, steam: 8.6 * G, debian: 3 * G, games: M, ai: 1 * G, updates: 0.6 * G, rest: 3.5 * G},
+      accounts: [{id: 'u-ann', files: 2 * M, home: 2 * G, appdata: 290 * M, wine: 1.5 * G, linux: 1 * G, steam: 8.6 * G, games: M, trash: 4096, downloads: 640 * M}, {id: 'u-bob', files: 20 * M, home: 0, appdata: 10 * M, wine: 0, linux: 0, steam: 0, games: 0, trash: 0, downloads: 0}]}};
     const f0 = window.fetch;
     window.fetch = (u, o) => { u = String(u); const J = x => Promise.resolve(new Response(JSON.stringify(Object.assign({ok: true}, x)), {headers: {'content-type': 'application/json'}}));
       const q = new URL(u, location.href);
@@ -40,6 +40,19 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('1. "On this computer\'s disk" is measured when the page opens (it was never measured)', (await q("T.calls")).includes('storage/measure') && rows.length > 5, [await q("T.calls"), rows]);
   ok('2. largest first: Steam\'s games, Linux apps, the rest, Linux (Debian)...', JSON.stringify(rows.slice(0, 4).map(r => r.k)) == '["steam","flatpak","rest","debian"]', rows.map(r => r.k));
   ok('3. "Your files" is this account\'s (2 MB), and the other accounts\' are a line of their own (30 MB)', rows.some(r => r.k == 'files' && /^2(\.0+)? MB/.test(r.t)) && rows.some(r => r.k == 'others' && /30(\.0+)? MB/.test(r.t)), rows);
+  // 1.6.4: one bar for the whole disk, a colour for each kind, and a legend
+  const bar = await q("(()=>{const b=document.querySelector('.sd56 .sdb'),W=b.clientWidth;return {W,label:b.getAttribute('aria-label'),segs:[...b.querySelectorAll('.stseg')].map(e=>({g:e.dataset.g,w:e.getBoundingClientRect().width,c:getComputedStyle(e).backgroundColor,t:e.title}))}})()");
+  const leg = await q("[...document.querySelectorAll('.sd56 .stleg .stlg')].map(e=>({g:e.dataset.g,t:e.children[1].textContent,b:e.children[2].textContent,c:getComputedStyle(e.children[0]).backgroundColor}))");
+  const G = 1073741824, share = g => bar.segs.find(s => s.g == g).w / bar.W;
+  ok('3a. the bar: a part for each kind of thing on the disk, in the groups\' own order whatever their sizes', JSON.stringify(bar.segs.map(s => s.g)) == '["files","downloads","linux","steam","wine","emu","system","trash","others","rest"]', bar.segs.map(s => s.g));
+  ok('3b. ...each as wide as its share of the whole disk (Steam 8.6 of 125 GB, Linux apps and Debian 9 of 125), a small one still 3 px', Math.abs(share('steam') - 8.6 / 125) < .004 && Math.abs(share('linux') - 9 / 125) < .004 && bar.segs.find(s => s.g == 'trash').w >= 3 && bar.segs.reduce((a, s) => a + s.w, 0) < bar.W * .25, bar);
+  ok('3c. ...each its own colour, no two alike', new Set(bar.segs.map(s => s.c)).size == bar.segs.length && !bar.segs.some(s => /rgba\(0, 0, 0, 0\)/.test(s.c)), bar.segs.map(s => s.c));
+  ok('3d. the legend: the same kinds in the same order with their colours and sizes, then the free space', JSON.stringify(leg.map(l => l.g)) == JSON.stringify(bar.segs.map(s => s.g).concat('free')) && leg.every((l, i) => i == leg.length - 1 || l.c == bar.segs[i].c) && leg.find(l => l.g == 'steam').t == "Steam's games" && /^8\.6\d? GB/.test(leg.find(l => l.g == 'steam').b) && leg.at(-1).t == 'Free' && /^102/.test(leg.at(-1).b), leg);
+  ok('3e. a part says what it is when pointed at, and the bar says it all for a screen reader', /^Steam's games: 8\.6\d? GB \(6\.9 % of the disk\)$/.test(bar.segs.find(s => s.g == 'steam').t) && /Your files .* Steam's games 8\.6\d? GB.* free 102/.test(bar.label), [bar.segs.find(s => s.g == 'steam').t, bar.label]);
+  const fills = await q("[...document.querySelectorAll('.sd56 .sdt tr')].map(r=>[r.dataset.k,getComputedStyle(r.querySelector('.stfill')).backgroundColor])");
+  ok('3f. what was all "Your files" is told apart (other folders 2 GB, Windows apps 1.5 GB, apps\' settings), each line in its kind\'s colour', rows.some(r => r.k == 'home' && /^2(\.0+)? GB/.test(r.t) && r.a == 'Open') && rows.some(r => r.k == 'wine' && /^1\.5\d? GB/.test(r.t) && r.a == 'Manage') && rows.some(r => r.k == 'appdata' && /290/.test(r.t))
+    && fills.find(f => f[0] == 'steam')[1] == bar.segs.find(s => s.g == 'steam').c && fills.find(f => f[0] == 'home')[1] == bar.segs.find(s => s.g == 'files').c && fills.find(f => f[0] == 'debian')[1] == fills.find(f => f[0] == 'flatpak')[1], [rows, fills]);
+  ok('3g. nothing counted twice: the lines add up to the disk\'s used space', Math.abs(await q("storLines(T.res).reduce((a,x)=>a+x.b,0)") - (22 * 1048576 + 2 * G + 300 * 1048576 + 1.5 * G + 4096 + 650 * 1048576 + 6 * G + 8.6 * G + 3 * G + 1048576 + G + .6 * G + 3.5 * G)) < 2, await q("storLines(T.res)"));
   ok('4. each line has its action: Downloads → Open, Linux apps → Manage, Debian → Manage', rows.some(r => r.k == 'downloads' && r.a == 'Open') && rows.some(r => r.k == 'flatpak' && r.a == 'Manage') && rows.some(r => r.k == 'debian' && r.a == 'Manage'), rows);
   const msg = await q("document.querySelector('.sd56 .sdm').textContent");
   ok('5. the disk: used, size and free', /23(\.0)? GB used of 125(\.0)? GB · 102(\.0)? GB free/.test(msg), msg);
