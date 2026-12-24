@@ -4943,5 +4943,27 @@ lower).
   51501226315, the page's Blitzen the same as main's) or, if it has not run, run 51474906881 (hostile 16/16, overall 47/79 with
   the four new cases not asked). Found on the way: since #1499 `run-eval.sh` set the engine's and rudolf-know's settings on a
   line of their own, so they never reached `run.js` and every shard stopped before its first case (run 51518596178); they are
-  exported now. After: the Blitzen evaluation check on this branch (the one re-check writes the score here and in
-  the pull request).
+  exported now. After: the Blitzen evaluation check on this branch (run 51524106625) was cancelled before it finished, so
+  improvement 5 is measured as main with it (and with improvement 12), the "before" of improvement 6 below.
+- *Improvement 6, built* (branch `blz164-help`; `desktop/blzhelp164.js`, its test `iso/qt/shell2/blzhelp164_t.js` in the
+  Blitzen knows check). The help pack, which every question that asks for no code gets since improvement 5, described Rudolf OS
+  as of 1.2 ("Files", "Rudolf Prompt", three Settings pages); run 51474906881's answers made up the rest: dark mode under
+  "Appearance", "Previous Version" under "System", the background picture in Display Properties, a "Forgot Password" e-mail form
+  for the sole administrator, Quake "in the Applications page". `BLZ_PACKS.help` is now made when it is read, from the page's
+  own lists: Settings' 23 pages by their names (`BLZH_SET`, which the test checks against the Settings window's own list) with
+  each page's sections as Settings' search knows them (`SETIDX`, desktop/settings-index.json, made by `setsearch59_t.js
+  --write`; a developer's or a test's sections and parts of sections already named left out by name), Personalize's pages from
+  `PS_SEC()`, File Explorer's sidebar, the main apps from `APPS` with what they open, and a HOW TO part for what no list holds
+  (Wi-Fi and the VPN, Bluetooth and a missing adapter, sound and HDMI, pinning, updates and Roll back system…, Recovery mode and
+  the USB stick, a forgotten password and the sole administrator's, a locked home folder, Open with, the Trash, a USB stick, a
+  phone's photos, shares, Emu's Add games…, slow, "browser not supported", faults), each written from the module that makes the
+  place and each control checked to be in the page. 797 words (the plan said under 800). An app or a section that goes drops out
+  of the map; one added comes in. The map costs about 1,600 of the model's 8,192 tokens, which pushed a long file earlier in the
+  chat out of what was sent (`blzctx164_t.js` 6 failed with the whole map): `blzHelpPick` sends only the HOW TO part beside a
+  long chat, and only the first lines beside a longer one, so the newest file still goes whole (blzctx164_t 22/22). On the
+  runner's 4 threads the extra ~1,500 tokens of instructions should add about 10-20 s before the first word to questions that
+  ask for no code; improvement 7 (a shorter look-up) takes back more than that. Tests here: blzhelp164_t 20/20 (Standard and
+  Native), the 12 other Blitzen page tests green. Before (main with improvements 5 and 12, run 51533323062 on
+  `blz164-help-before`, a branch equal to main) and after (this branch): the one re-check writes both here and in the pull
+  request. Found on the way: bt-phone's "good" says a phone's sound over Bluetooth is "not there yet", but #1360 (2026-12-19)
+  added it; its patterns still pass a right answer, so the case is left as it is and the map says nothing either way.
