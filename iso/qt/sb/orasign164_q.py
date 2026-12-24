@@ -308,7 +308,7 @@ def web_items(s, tag):
     # ---- 3. searches
     s.open('about:home'); time.sleep(3)
     p = s.js("JSON.stringify((()=>{const r=wins.filter(w=>w.body&&w.body.querySelector('.otabs')).pop().body.querySelector('.ad').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})())")
-    try: p = json.loads(p); s.point(*p); time.sleep(0.7); s.type('reindeer antlers\n')
+    try: p = json.loads(p); s.point(*p); time.sleep(0.7); s.g.q.key('ctrl', 'a'); time.sleep(0.3); s.type('reindeer antlers\n')
     except Exception: pass
     B = {}
     def bar():
@@ -318,6 +318,7 @@ def web_items(s, tag):
                 if 'w' in r and r.get('b'): B.clear(); B.update(r); return r['w'] and 'Searching the web' not in r['w']
     s.wait(bar, 30); s.shot('search-bar'); w = B.get('w', ''); ad = s.js("wins.filter(w=>w.body&&w.body.querySelector('.otabs')).pop().body.querySelector('.ad').value")
     m = re.search(r'(\d+) result\(s\) from', w)
+    if not m: out('   the search itself, asked of the desktop\'s page:', s.js("netSearch('reindeer antlers').then(r=>JSON.stringify(r).slice(0,300))"))
     rec(tag, '3. a search typed in Oracle\'s address bar', 'passed' if m and int(m.group(1)) else 'not judged' if re.search(ROBOT, w, re.I) else 'failed', f'address {ad!r}, Oracle\'s results page is there: {bool(B)}, its results: {w[:220]!r}')
     for n, u, rx, okrx in (('Google', 'https://www.google.com/search?q=reindeer', r'^https://(www|consent)\.google\.', r'reindeer'), ('DuckDuckGo', 'https://duckduckgo.com/?q=reindeer', r'^https://duckduckgo\.com/', r'reindeer')):
         s.open(u); P = {}
