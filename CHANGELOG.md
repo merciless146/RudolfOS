@@ -6,7 +6,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 ## 1.6.4 (in progress)
 
 - **File Explorer as a program of its own on the native desktop: being built (track NF).** `rudolf-files` shows the account's folders as
-  the desktop page's File Explorer does, in about a fifth of the memory (15 MB of its own). Nothing opens it yet: File Explorer
+  the desktop page's File Explorer does, in about a fifth of the memory (15 MB of its own), opens a very large home at once, and
+  opens files in their apps. Nothing opens it yet: File Explorer
   is still the page's on every desktop until the native one does all that is asked of it.
 - **Names in your home folder keep the case you type (track A2 item 15).** For an account whose home is on the disk, File Explorer
   wrote every name it made or renamed in capitals, so package.json renamed to package2.json became PACKAGE2.JSON for every Linux

@@ -517,6 +517,7 @@ static void appwin_fs(AppWin *a, int on);
 static gboolean apps_reload(gpointer d);
 static void wins_ask(AppWin *to); static void win_op(const char *id, const char *what);   /* (Task Manager's windows: test finding N3) */
 static int native_app_open(const char *k, const char *extra);
+static int files_open(const char *k, const char *file, const char *extra);
 static int native_tm_urgent(void); static void native_wins_out(Window w, const char *json); static Window WINS_NTO;   /* (1.6.2 Part 39: the native apps, below) */
 static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpointer d); static void usrh_ready(AppWin *a); static void usrh_res(AppWin *a, JSCValue *v);
 static char *gpu_script(void);
@@ -909,6 +910,7 @@ static void app_open_ex(const char *k, const char *file, const char *extra, int 
 	   unseen (do-qs, do-nc, do-pin, do-mute, do-desk, do-fs, do-short) goes to its one hidden page, signed in already (bg_route); a
 	   page of its own only while that one is not there yet, or does not take it */
 	if (hidden == 1 && bg_route(k, file, extra)) return;
+	if (!hidden && files_open(k, file, extra)) return;   /* (1.6.4, Track NF: only in its tests until the switch) */
 	if (!hidden && native_app_open(k, extra)) return;   /* (1.6.2 Part 39: an app that is native now: its program, not its page) */
 	/* (2026-11-16, the owner's Vivobook) a Linux or Windows program, or a Library app rudolfd runs (the catalogue's "x"): its page opens it unseen,
 	   as Standard's launch() starts it, and is shown only if it makes a window of the page's after all (a question, a download's dialog) */
@@ -6464,6 +6466,52 @@ static int native_app_open(const char *k, const char *extra)
 	g_strfreev(env);
 	if (!ok) { fprintf(stderr, "rudolf-native: %s did not start (%s): its page instead\n", bin, er ? er->message : "?"); g_clear_error(&er); return 0; }
 	fprintf(stderr, "rudolf-native: %s started (the native %s)\n", bin, k); return 1;
+}
+/* ---- the native File Explorer, rudolf-files (1.6.4, docs/plan-1.6.4.md, track A2 item 17 and "Track NF")
+   NOT OPENED YET: File Explorer is the page's here too until the whole of Track NF's checklist passes; only with RUDOLF_NATIVE_FILES=1 (its
+   tests) does this shell start it, for a File Explorer asked for plainly or at a folder. Each window is a program of its own (as each is a
+   page of its own today), started with a socket to this shell as its descriptor 3 (RUI_SHELL_FD, as Settings' for usrh_*): what it asks
+   comes on that and never through the screen's properties, which every program on the display can write, so no Linux app can have a file
+   opened by naming its window rudolf-files. One line each:
+     openfile C:\PATH    the file opened by the desktop's page as a double click in its File Explorer opens it (do-fs, op=open: openPath)
+     page C:\PATH        the page's File Explorer at that folder; drive DEV: at that drive (what is not native yet)
+   Nothing else is answered, and nothing while the screen is locked or nobody is signed in (app_open_ex). The path is only handed on: the
+   page finds it in the account's own files, or not at all. */
+typedef struct { int fd; GString *in; } FxLink;
+static int FX_PAGE;   /* (the page's File Explorer is asked for by rudolf-files itself: not to be answered with rudolf-files) */
+static int fx_path_ok(const char *p)   /* C:\, then names joined by single backslashes, as rudolf-files' path_line writes them */
+{
+	size_t n = strlen(p); if (strncmp(p, "C:\\", 3) || n > 4096 || !g_utf8_validate(p, -1, NULL)) return 0;
+	for (const char *c = p; *c; c++) if ((unsigned char)*c < 32 || *c == 127 || *c == '/') return 0;
+	for (const char *s = p + 3; *s;) { size_t k = strcspn(s, "\\"); if (!k || (k == 1 && *s == '.') || (k == 2 && s[0] == '.' && s[1] == '.')) return 0; s += k; if (*s && !*++s) return 0; }
+	return 1;
+}
+static void fx_line(const char *l)
+{
+	const char *a = strchr(l, ' '); if (!a || LOCKED || !USER_ID[0]) return; size_t k = a++ - l;
+	if (k == 8 && !strncmp(l, "openfile", 8) && fx_path_ok(a) && a[3]) app_open_ex("do-fs", a, "&op=open", 2);   /* (2: the page is shown once it has a window: the file's app) */
+	else if (k == 4 && !strncmp(l, "page", 4) && fx_path_ok(a)) { FX_PAGE = 1; app_open_ex("explorer", a, NULL, 0); FX_PAGE = 0; }
+	else if (k == 5 && !strncmp(l, "drive", 5) && *a && strlen(a) < 16 && strspn(a, "abcdefghijklmnopqrstuvwxyz0123456789") == strlen(a)) { char ex[40]; snprintf(ex, sizeof ex, "&drive=%s", a); FX_PAGE = 1; app_open_ex("explorer", NULL, ex, 0); FX_PAGE = 0; }
+}
+static gboolean fx_in(GIOChannel *ch, GIOCondition c, gpointer d)
+{
+	(void)ch; FxLink *x = d; char b[4096]; ssize_t n = (c & G_IO_IN) ? recv(x->fd, b, sizeof b, MSG_DONTWAIT) : 0;
+	if (n < 0 && (errno == EAGAIN || errno == EINTR)) return G_SOURCE_CONTINUE;
+	if (n > 0) { g_string_append_len(x->in, b, n); char *nl; while ((nl = memchr(x->in->str, '\n', x->in->len))) { size_t k = nl - x->in->str; char *l = g_strndup(x->in->str, k); g_string_erase(x->in, 0, k + 1); fx_line(l); g_free(l); }
+		if (x->in->len <= 8192) return G_SOURCE_CONTINUE; }   /* (no line that long is rudolf-files') */
+	close(x->fd); g_string_free(x->in, TRUE); g_free(x); return G_SOURCE_REMOVE;   /* (the window closed) */
+}
+static int files_open(const char *k, const char *file, const char *extra)
+{
+	const char *on = getenv("RUDOLF_NATIVE_FILES"); if (!on || strcmp(on, "1") || FX_PAGE || strcmp(k, "explorer") || extra || (file && !fx_path_ok(file))) return 0;
+	const char *d = getenv("RUDOLF_NATIVE_APPS_DIR"); char bin[300]; snprintf(bin, sizeof bin, "%s/rudolf-files", d && *d ? d : "/usr/bin"); if (access(bin, X_OK)) return 0;
+	int sv[2]; if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv)) return 0;
+	char base[96]; snprintf(base, sizeof base, "http://%s:%d", HOST, PORT); gchar **env = g_environ_setenv(g_environ_setenv(g_get_environ(), "RUI_BASE", base, TRUE), "RUI_SHELL_FD", "3", TRUE);
+	const char *av[3] = { bin, file, NULL }; gint src[1] = { sv[1] }, dst[1] = { 3 }; GError *er = NULL;
+	int ok = g_spawn_async_with_pipes_and_fds(NULL, (const gchar *const *)av, (const gchar *const *)env, G_SPAWN_DEFAULT, NULL, NULL, -1, -1, -1, src, dst, 1, NULL, NULL, NULL, NULL, &er);
+	g_strfreev(env); close(sv[1]); if (!ok) { close(sv[0]); fprintf(stderr, "rudolf-native: %s did not start (%s): its page instead\n", bin, er ? er->message : "?"); g_clear_error(&er); return 0; }
+	FxLink *x = g_new0(FxLink, 1); x->fd = sv[0]; x->in = g_string_new(NULL); GIOChannel *ch = g_io_channel_unix_new(x->fd); g_io_add_watch(ch, G_IO_IN | G_IO_HUP | G_IO_ERR, fx_in, x); g_io_channel_unref(ch);
+	fprintf(stderr, "rudolf-native: %s started (the native File Explorer)\n", bin); return 1;
 }
 /* (tmtop57.js tmUrgent for the native Task Manager: above every window, restored, focused; the desktop's processes first while it is open) */
 static int native_tm_urgent(void)

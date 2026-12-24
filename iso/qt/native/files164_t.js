@@ -6,6 +6,9 @@
 //   behave   the same folder in the same order for every order and direction, the same choice for the same clicks and keys, the sidebar, back,
 //            forward, up, the orders kept where the page keeps them; nothing on the disk changed
 //   big      a folder of 5,000 and of 20,000 files, a home of 238,334: how long, how much memory, only the folders opened asked for
+//            rudolfd; how much is in the folders in view asked for after them
+//   recent   Recent, a file opened, a favourite's menu: what is asked of the shell on the socket it gives this program
+//   shell    the real native shell (FX_NATIVE, with WebKitGTK): started by it, a file opened in its app, the page's at a folder; what it refuses
 //   odd      names made to break the drawing, a path or a request
 //   refuse   a folder that is gone, one it cannot open, the account's folder locked, an answer cut short, a C:\ not in the home
 //   memory   at idle with a folder open against the page's window (Chromium's renderer for it as an app window)
@@ -24,20 +27,22 @@ async function until(f, ms) { const t = Date.now(); while (Date.now() - t < (ms 
 // ---- the account's folder on the disk
 const VIRT = {Five: {files: 5000}, Twenty: {files: 20000}, Huge: {files: 238334, per: 500}};
 const spec = (o, big) => fs.writeFileSync(path.join(D, 'filesrd'), JSON.stringify(Object.assign({discs: [], disks: [{name: 'sdb', model: 'USB Stick', removable: true, bytes: 16e9, partitions: [{name: 'sdb1', fs: 'vfat', label: 'STICK', bytes: 16e9}]}]}, big ? {virtual: VIRT} : {}, o || {})));
-const ODD = ['<b>bold<img src=x> &amp; "q" \'s\'.txt', 'a'.repeat(200) + '.pdf', 'new\nline\tand\x07bell.txt', '\u202egnp.exe', '👨‍👩‍👧 family.jpg', 'e\u0301te\u0301.md', 'ALLCAPS.HTML', 'allcaps.html', 'C:\\USERS\\x.txt', '%s%n%x.txt', '日本語のファイル.txt', 'name with  two  spaces.txt', '.hidden', 'tab|pipe.csv', 'no ext', 'trailing.', '..dots', '&path=..%2f..%2fetc.txt'];
+const ODD = ['<b>bold<img src=x> &amp; "q" \'s\'.txt', 'a'.repeat(200) + '.pdf', 'new\nline\tand\x07bell.txt', '\u202egnp.exe', '👨‍👩‍👧 family.jpg', 'e\u0301te\u0301.md', 'ALLCAPS.HTML', 'allcaps.html', 'C:\\USERS\\x.txt', '%s%n%x.txt', '日本語のファイル.txt', 'name with  two  spaces.txt', '.hidden', 'tab|pipe.csv', 'no ext', 'trailing.', '..dots', '&path=..%2f..%2fetc.txt', '__proto__'];
 function disk() {
   fs.rmSync(path.join(D, 'dh'), {recursive: true, force: true}); fs.rmSync(path.join(D, 'idbm'), {recursive: true, force: true});
   const w = (f, b) => { fs.mkdirSync(path.dirname(path.join(H, f)), {recursive: true}); fs.writeFileSync(path.join(H, f), b) }, m = d => fs.mkdirSync(path.join(H, d), {recursive: true});
   for (const d of ['Desktop', 'Documents/Letters', 'Documents/Empty', 'Downloads', 'Music', 'Pictures/Holiday', 'Videos', 'Games', 'Drive C/PROGRAMS/TOOLS', '.config', 'Odd/' + 'x'.repeat(150) + ' folder', 'Shut.locked']) m(d);
   w('Documents/Notes.txt', 'hello\n'); w('Documents/budget.csv', 'a,b\n'); w('Documents/film.mp4', Buffer.alloc(2e6)); w('Documents/picture.png', Buffer.concat([Buffer.from([0x89, 80, 78, 71, 0]), Buffer.alloc(4995, 7)])); w('Documents/page.html', '<p>\n'); w('Documents/readme', 'x');
-  w('Documents/archive.zip', Buffer.alloc(40000)); w('Documents/Letters/a.txt', 'k'); w('Documents/Letters/b.txt', 'k'); w('top.txt', 'hi\n'); w('Project/src/main.c', 'x'); w('Project/package.json', '{}\n'); w('Drive C/README.TXT', '1\n'); w('Drive C/.rudolf-cfold', '');
+  w('Documents/archive.zip', Buffer.alloc(40000)); w('Documents/Letters/a.txt', 'k'); w('Documents/Letters/b.txt', 'k'); w('top.txt', 'hi\n'); w('Project/src/main.c', 'x'); w('Project/src/a.txt', 'four'); w('Project/package.json', '{}\n'); w('Drive C/README.TXT', '1\n'); w('Drive C/.rudolf-cfold', '');
   w('Downloads/first.txt', '1'); w('Downloads/second.zip', '22'); for (const n of ODD) fs.writeFileSync(path.join(H, 'Odd', n), 'x'); fs.writeFileSync(Buffer.concat([Buffer.from(path.join(H, 'Odd') + '/bad'), Buffer.from([0xff, 0xfe]), Buffer.from('utf8.txt')]), 'x');
   fs.writeFileSync(path.join(D, 'diskhome'), '1'); spec();
 }
 const treeSum = () => sh(`cd '${H}' && find . -printf '%p %y %s %T@\\0' | sort -z | sha256sum`).split(' ')[0];
+function DOCSW(n) { return 'C:\\USERS\\ANN\\DOCUMENTS\\' + n }
 const FAV = ['C:\\USERS\\ANN\\DOCUMENTS\\Letters', 'C:\\USERS\\ANN\\DOCUMENTS\\Notes.txt', 'C:\\USERS\\ANN\\GONE'];
+const REC = [DOCSW('Notes.txt'), DOCSW('Letters\\a.txt'), 'C:\\USERS\\ANN\\GONE.TXT', 'C:\\USERS\\ANN\\Project\\src\\a.txt', 'C:\\USERS\\BOB\\x.txt', DOCSW('film.mp4'), 'C:\\README.TXT', 'C:\\USERS\\ANN\\top.txt'];
 function state(set, more, acct) {
-  ST.state(D, Object.assign({restore: false, darkui: true, dm: 'light', accent: '#2563eb'}, set), Object.assign({['bd95fav:' + ST.ACCT]: FAV, ['bd95xsort:' + ST.ACCT]: {}}, more || {}));
+  ST.state(D, Object.assign({restore: false, darkui: true, dm: 'light', accent: '#2563eb'}, set), Object.assign({['bd95fav:' + ST.ACCT]: FAV, ['bd95recent:' + ST.ACCT]: REC, ['bd95xsort:' + ST.ACCT]: {}}, more || {}));
   const f = path.join(D, 'ls.json'), l = JSON.parse(fs.readFileSync(f)), u = JSON.parse(l.data.bd95user); u.accts.forEach(a => { if (a.n == 'Ann') Object.assign(a, {disk: 1, cfold: 1}, acct || {}) }); l.data.bd95user = JSON.stringify(u); fs.writeFileSync(f + '.x', JSON.stringify(l)); fs.renameSync(f + '.x', f);
 }
 const lsv = k => { const v = JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data[k + ':' + ST.ACCT]; return v == null ? null : JSON.parse(v) };
@@ -57,6 +62,7 @@ async function signin(size, small) {
 async function tick(p, n) { for (let i = 0; i < n; i++) { await p.clock.runFor(500); await wait(60) } }
 const parts = w => w.split('\\').filter(Boolean);
 async function pgGo(p, w) { await p.evaluate(a => XW.openPath(a), parts(w)); await tick(p, 3) }
+const pgRecent = async p => { await p.evaluate(() => [...XW.body.querySelectorAll('.xsi')].find(e => e.dataset.lab == 'Recent').click()); await tick(p, 3) };
 const pgView = (p, v) => p.evaluate(v => { const s = XW.body.querySelector('.vw'); s.value = v; s.dispatchEvent(new Event('change')) }, v);
 const pgRows = p => p.evaluate(() => [...XW.body.querySelectorAll('.xc tbody tr')].map(r => (r.classList.contains('s') ? '* ' : '') + [...r.cells].map(c => c.textContent.replace(/\s+/g, ' ')).join('|')));
 async function pgShot(p, name) {
@@ -67,11 +73,12 @@ async function pgShot(p, name) {
 let NP = null; const SF = path.join(D, 'fxstate'), nst = () => { try { return fs.readFileSync(SF, 'utf8') } catch (e) { return '' } };
 const line = k => (nst().split('\n').find(x => x.startsWith(k + ' ')) || '').slice(k.length + 1), lines = k => nst().split('\n').filter(x => x.startsWith(k + ' ')).map(x => x.slice(k.length + 1));
 const hits = k => lines('hit').filter(x => x.startsWith(k + ' ')).map(x => { const a = x.split(' '); return {i: +a[1], r: a.slice(2, 6).map(Number), off: a[6] == '1', n: a.slice(7).join(' ')} }), hit = (k, n) => hits(k).find(h => typeof n == 'number' ? h.i == n : h.n == n);
-function start(w) { try { fs.unlinkSync(SF) } catch (e) {} const q = NP = cp.spawn(BIN, w ? [w] : [], {env: Object.assign(env0(), {RUDOLF_FILES_STATE: SF}), stdio: ['ignore', 'pipe', 'pipe']}); q.log = ''; q.stdout.on('data', d => q.log += d); q.stderr.on('data', d => q.log += d) }
+function start(w) { try { fs.unlinkSync(SF) } catch (e) {} const q = NP = cp.spawn(BIN, w ? [w] : [], {env: Object.assign(env0(), {RUDOLF_FILES_STATE: SF, RUI_SHELL_FD: '3'}), stdio: ['ignore', 'pipe', 'pipe', 'pipe']}); q.log = ''; q.asks = ''; q.stdio[3].on('data', d => q.asks += d); q.stdio[3].on('error', () => {}); q.stdout.on('data', d => q.log += d); q.stderr.on('data', d => q.log += d) }
 async function stop() { if (NP) { const q = NP; NP = null; q.kill(); await until(() => q.exitCode != null || q.signalCode != null, 3000) } }
 const settled = w => until(() => line('busy') == '0' && (!w || line('path') == w), 20000);
 async function open(w) { await stop(); xdo('mousemove 1279 799'); start(w); const g = await settled(w); await wait(700); return g }
 const click = async (h, a) => { a = a || {}; xdo(`mousemove ${Math.round(h.r[0] + h.r[2] / 2)} ${Math.round(h.r[1] + h.r[3] / 2)}`); await wait(60); xdo(`${a.mod ? 'keydown ' + a.mod + ' ' : ''}click ${a.n ? '--repeat ' + a.n + ' --delay 60 ' : ''}${a.b || 1}${a.mod ? ' keyup ' + a.mod : ''}`); await wait(260) };
+const asked = () => NP.asks.split('\n').filter(Boolean);   /* (what it asked of the shell, on its socket) */
 const key = async k => { xdo('key ' + k); await wait(260) };
 async function shot(name) { xdo('mousemove 1279 799'); await wait(300); const f = path.join(OUT, name + '.native.png'); sh(`import -window root '${f}'`); return {f, b: line('rect body').split(' ').map(Number)} }
 const LOOK = [];
@@ -85,15 +92,15 @@ const HOME = 'C:\\USERS\\ANN', DOCS = HOME + '\\DOCUMENTS';
 const MODES = {light: {}, dark: {dm: 'dark'}, 'light-green': {accent: '#16a34a'}, 'dark-pink-125': {dm: 'dark', accent: '#db2777', scale: 125}, 'light-125': {scale: 125}};
 async function look() {
   for (const mode of Object.keys(MODES)) {
-    const all = mode == 'light', set = MODES[mode], V = [['docs', DOCS, 'list'], ['icons', DOCS, 'icons'], ['chosen', DOCS, 'list'], ['iconschosen', DOCS, 'icons'], ['home', HOME, 'list'], ['c', 'C:', 'list'], ['empty', DOCS + '\\Empty', 'list'], ['odd', HOME + '\\Odd', 'list'], ['oddicons', HOME + '\\Odd', 'icons']].filter(v => all || ['docs', 'chosen', 'icons', 'home'].includes(v[0]));
+    const all = mode == 'light', set = MODES[mode], V = [['docs', DOCS, 'list'], ['icons', DOCS, 'icons'], ['chosen', DOCS, 'list'], ['iconschosen', DOCS, 'icons'], ['home', HOME, 'list'], ['c', 'C:', 'list'], ['empty', DOCS + '\\Empty', 'list'], ['odd', HOME + '\\Odd', 'list'], ['oddicons', HOME + '\\Odd', 'icons'], ['recent', 'Recent files', 'list'], ['recenticons', 'Recent files', 'icons']].filter(v => all || ['docs', 'chosen', 'icons', 'home', 'recent'].includes(v[0]));
     state(set); spec(); const {ctx, p} = await signin(set.scale ? {width: 1280, height: 800} : null), P = {};
-    for (const [n, w, v] of V) { await pgView(p, v); await pgGo(p, w); if (/chosen/.test(n)) await p.evaluate(() => { const r = [...XW.body.querySelectorAll('.xc [data-k]')], c = (i, o) => r[i].dispatchEvent(new MouseEvent('click', Object.assign({bubbles: true}, o))); c(2, {}); c(4, {ctrlKey: true}); c(5, {ctrlKey: true}) });
+    for (const [n, w, v] of V) { await pgView(p, v); if (/^recent/.test(n)) await pgRecent(p); else await pgGo(p, w); if (/chosen/.test(n)) await p.evaluate(() => { const r = [...XW.body.querySelectorAll('.xc [data-k]')], c = (i, o) => r[i].dispatchEvent(new MouseEvent('click', Object.assign({bubbles: true}, o))); c(2, {}); c(4, {ctrlKey: true}); c(5, {ctrlKey: true}) });
       await p.evaluate(e => { const s = XW.body.querySelector('.xside'); s.scrollTop = e ? s.scrollHeight : 0 }, n == 'home'); P[n] = await pgShot(p, mode + '-' + n) }
     if (all) for (const [n, w, v] of [['5000', HOME + '\\Five', 'list'], ['5000end', HOME + '\\Five', 'list'], ['5000icons', HOME + '\\Five', 'icons']]) {
       if (n == '5000') { await ctx.close(); spec({virtual: {Five: VIRT.Five}}); state(set); Object.assign(P, {ctx2: await signin(null, true)}) } const q = P.ctx2.p; await pgView(q, v); await pgGo(q, w);
       if (n == '5000end') await q.evaluate(() => { const c = XW.body.querySelector('.xc'); c.scrollTop = c.scrollHeight }); P[n] = await pgShot(q, mode + '-' + n); V.push([n, w, v]) }
     await (P.ctx2 ? P.ctx2.ctx : ctx).close(); let big = 0;
-    for (const [n, w, v] of V) { if (/^5000/.test(n) && !big) big = 1; spec(big ? {virtual: {Five: VIRT.Five}} : {}); state(Object.assign({xview: v}, set)); await open(w); if (!line('path')) { ok(`look ${mode}-${n}: drawn`, false, NP && NP.log); continue }
+    for (const [n, w, v] of V) { if (/^5000/.test(n) && !big) big = 1; spec(big ? {virtual: {Five: VIRT.Five}} : {}); state(Object.assign({xview: v}, set)); await open(/^recent/.test(n) ? DOCS : w); if (/^recent/.test(n)) { await click(hit('side', 'Recent')); await settled(w); await wait(400) } if (!line('path')) { ok(`look ${mode}-${n}: drawn`, false, NP && NP.log); continue }
       if (/chosen/.test(n)) { await click(hit('row', 2)); await click(hit('row', 4), {mod: 'ctrl'}); await click(hit('row', 5), {mod: 'ctrl'}) }
       if (n == 'home') { const s = hit('side', 1); xdo(`mousemove ${s.r[0] + 20} ${s.r[1] + 5} click --repeat 8 --delay 20 5`); await wait(300) }
       if (n == '5000end') { const s = hits('pane')[0]; xdo(`mousemove ${s.r[0] + 100} ${s.r[1] + 100}`); const b = hits('bar')[0]; await click({r: [b.r[0] + 7, b.r[1] + b.r[3] - 20, 1, 1]}); for (let i = 0; i < 400 && hits('row').every(h => h.n != 'file004999.txt'); i++) { xdo('click 5'); if (i % 20 == 19) await wait(150) } }
@@ -131,8 +138,8 @@ async function behave() {
   ok('11. a click, Ctrl, Shift, the arrows and Ctrl+A choose what they choose in the page', !no.length, no);
   { const pn = hits('pane')[0], n0 = line('sel'); await click({r: [pn.r[0] + 300, pn.r[1] + pn.r[3] - 20, 2, 2]}); ok('12. a click on an empty place chooses nothing', n0 == '1' && line('sel') == '0', [n0, line('sel')]) }
   await c2.close(); await wait(500); const sum = treeSum(), c0 = calls().length;   /* (the page gone: from here the native one alone) */
-  { const f = hits('row').find(h => h.n == 'Notes.txt'); await click(f, {n: 2}); ok('13. a file: the page\'s File Explorer asked for at this folder, as it does not open files itself yet', lines('act').includes('open explorer C:\\USERS\\ANN\\DOCUMENTS') && /page's File Explorer/.test(line('say')), lines('act')) }
-  { const s = hit('side', 1); xdo(`mousemove ${s.r[0] + 20} ${s.r[1] + 5} click --repeat 8 --delay 20 5`); await wait(300); await click(hit('side', 'STICK (14.9 GB)')); ok('14. a USB drive: the page\'s File Explorer asked for at it', lines('act').includes('open explorer-drive sdb1'), [lines('act'), hits('side').map(h => h.n)]) }
+  { const f = hits('row').find(h => h.n == 'Notes.txt'); await click(f, {n: 2}); await click(hits('row').find(h => h.n == 'page.html')); await key('Return'); ok('13. a file, by a double click and by Enter: the shell asked to open it, by its whole path', asked().join() == ['openfile ' + DOCS + '\\Notes.txt', 'openfile ' + DOCS + '\\page.html'].join() && !line('say'), [asked(), line('say')]) }
+  { const s = hit('side', 1); xdo(`mousemove ${s.r[0] + 20} ${s.r[1] + 5} click --repeat 8 --delay 20 5`); await wait(300); await click(hit('side', 'STICK (14.9 GB)')); ok('14. a USB drive: the page\'s File Explorer asked for at it', asked().includes('drive sdb1'), [asked(), hits('side').map(h => h.n)]) }
   { const c1 = calls().length, off = hits('cmd').filter(h => h.off); for (const h of off) await click(h); ok('15. the commands that are not native yet cannot be pressed, and nothing is asked', off.length == 14 && !/POST/.test(calls().slice(c1)), [off.length, calls().slice(c1)]) }
   { await key('F5'); await settled(DOCS); ok('16. F5 reads the folder again', line('path') == DOCS) }
   { const q = NP; await key('ctrl+w'); ok('17. Ctrl+W closes the window (its one tab)', await until(() => q.exitCode === 0, 4000), q.exitCode) }
@@ -150,18 +157,19 @@ async function big() {
   }
   state({xview: 'icons'}); await open(HOME + '\\Twenty'); { const pid = NP.pid, cpu = () => +fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(' ')[13]; ok('big 20,000 as icons: opened', line('count') == '20000' && +line('ms').split(' ')[0] < 2000, line('ms')); await until(async () => { const a = cpu(); await wait(700); return cpu() - a < 3 }, 40000); const a = cpu(); await wait(1500); ok('...and idle once it is measured (no work while nothing changes)', cpu() - a < 5, cpu() - a) }
   state({}); await open(HOME); { const g = k => +((fs.readFileSync(`/proc/${NP.pid}/status`, 'utf8').match(new RegExp(k + ':\\s+(\\d+)')) || [])[1]) / 1024; await wait(1500); const m = g('RssAnon'); T.home = [+line('ms').split(' ')[0], m];
-    ok(`big a home of 263,334 files: opened in ${T.home[0]} ms, said to be cut short, ${m.toFixed(1)} MB held after it (its answers given back)`, line('more') == '1' && T.home[0] < 6000 && m < 40, [line('count'), line('more'), T.home]) }
-  { const c1 = calls().length; await open(DOCS); await wait(500); const t = calls().slice(c1).split('\n').filter(x => /home\/tree/.test(x) && !/part=/.test(x)); ok('big ...a folder in it asks for that folder alone', t.length == 1 && /path=Documents$/.test(t[0]), t) }
+    ok(`big a home with 263,334 files in it: opened in ${T.home[0]} ms, all of its own names there, ${m.toFixed(1)} MB held after it (its answers given back)`, line('more') == '0' && line('count') == String(fs.readdirSync(H).filter(n => !n.startsWith('.')).length + 3) && T.home[0] < 1000 && m < 40, [line('count'), line('more'), T.home]) }
+  { const c1 = calls().length; await open(DOCS); await wait(500); const t = calls().slice(c1).split('\n').filter(x => /home\//.test(x)); ok('big ...a folder in it asks for that folder, how much is in its own two, and its favourites; never for a tree', t.length == 6 && t.filter(x => /home\/list/.test(x)).map(x => x.split('path=')[1]).sort().join() == 'Documents,Documents%2FEmpty,Documents%2FLetters' && t.filter(x => /home\/stat/.test(x)).length == 3 && !/home\/tree/.test(calls().slice(c0)), t) }
+  { await open(HOME + '\\Huge'); const g = await until(() => lines('ent').every(x => /\|(500|334) item\(s\)$/.test(x)), 8000), rows = hits('row').length; const e = lines('ent'); xdo('key ctrl+a'); ok('big a folder of 477 folders: opened, then how much is in each', line('count') == '477' && +line('ms').split(' ')[0] < 1000 && g && e.length == 60 && rows > 5, [line('count'), line('ms'), e.slice(0, 3)]) }
   await stop(); spec();
 }
 
 // ================================================================== names, refusals
 async function odd() {
   spec(); state({}); await open(HOME + '\\Odd'); const e = lines('ent');
-  ok('odd every name is one line of plain text: no markup, no control character, nothing that starts with a dot', line('count') == String(ODD.length - 2 + 2) && e.some(x => x.includes('<b>bold<img src=x> &amp; "q"')) && e.some(x => x.includes('new line and bell.txt')) && !e.some(x => x.includes('.hidden') || x.includes('..dots')) && e.some(x => /bad\uFFFD+utf8/.test(x)), e);
-  const c1 = calls().length; await click(hit('row', 0), {n: 2}); await settled(HOME + '\\Odd\\' + 'x'.repeat(150) + ' folder'); ok('odd a folder with a very long name opens', line('path').endsWith(' folder') && /path=Odd%2Fx{150}%20folder$/m.test(calls().slice(c1)), calls().slice(c1));
-  { const a = calls().length; await open('C:\\USERS\\ANN\\Odd\\&path=..\\..\\..\\etc'); const t = calls().slice(a).split('\n').filter(x => /home\/tree/.test(x) && !/part=/.test(x)); ok('odd a path with .. and & in it: the .. dropped, the & escaped, one folder asked for', t.length == 1 && /&path=Odd%2F%26path%3D\.\.?%2Fetc$|&path=Odd%2F%26path%3D%2Fetc$|&path=Odd%2F%26path%3D\.\.%2Fetc$/.test(t[0]), t) }
-  await open('C:\\USERS\\BOB'); ok('odd another account\'s folder is not asked for', /another account/.test(line('say')) && !/BOB/.test(calls().split('home/tree').slice(-3).join()), line('say')); await stop();
+  ok('odd every name is one line of plain text: no markup, no control character, nothing that starts with a dot', line('count') == String(ODD.length - 3 + 2) && !e.some(x => x.includes('__proto__')) && e.some(x => x.includes('<b>bold<img src=x> &amp; "q"')) && e.some(x => x.includes('new line and bell.txt')) && !e.some(x => x.includes('.hidden') || x.includes('..dots')) && e.some(x => /bad\uFFFD+utf8/.test(x)), e);
+  const c1 = calls().length; await click(hit('row', 0), {n: 2}); await settled(HOME + '\\Odd\\' + 'x'.repeat(150) + ' folder'); ok('odd a folder with a very long name opens', line('path').endsWith(' folder') && /home\/list.*path=Odd%2Fx{150}%20folder$/m.test(calls().slice(c1)), calls().slice(c1));
+  { const a = calls().length; await open('C:\\USERS\\ANN\\Odd\\&path=..\\..\\..\\etc'); const t = calls().slice(a).split('\n').filter(x => /home\/list/.test(x)); ok('odd a path with .. and & in it: the .. dropped, the & escaped, one folder asked for', t.length == 1 && /&path=Odd%2F%26path%3D\.\.?%2Fetc$|&path=Odd%2F%26path%3D%2Fetc$|&path=Odd%2F%26path%3D\.\.%2Fetc$/.test(t[0]), t) }
+  await open('C:\\USERS\\BOB'); ok('odd another account\'s folder is not asked for', /another account/.test(line('say')) && !/BOB/i.test(calls().split('\n').filter(x => /home\//.test(x)).join()), line('say')); await stop();
 }
 async function refuse() {
   state({}); spec(); await open(DOCS); await stop(); await open(HOME + '\\NOTHERE'); ok('refuse a folder that is gone: the page\'s words', line('say') == 'That folder does not exist.', line('say'));
@@ -169,8 +177,54 @@ async function refuse() {
   spec({locked: true}); await key('F5'); await until(() => /locked/.test(line('say')), 5000); ok('refuse the account\'s folder locked: rudolfd\'s reason, nothing new shown', /the account's folder is locked/.test(line('say')) && line('path') == HOME, line('say'));
   await open(HOME); ok('...and opened while it is locked: nothing of it shown', line('count') == '-1' && /locked/.test(line('say')), [line('count'), line('say')]);
   spec({cut: true}); await open(DOCS); ok('refuse an answer cut short: not taken for the folder', /could not be read/.test(line('say')) && line('count') == '-1', [line('say'), line('count')]);
-  spec(); fs.renameSync(path.join(H, 'Drive C/.rudolf-cfold'), path.join(D, 'mark')); await open(HOME); await click(hit('side', 'Rudolf OS (C:)')); await until(() => lines('act').some(x => /explorer C:/.test(x)), 5000); fs.renameSync(path.join(D, 'mark'), path.join(H, 'Drive C/.rudolf-cfold'));
-  ok('refuse a C:\\ that is not in the home yet: the page\'s File Explorer asked for at C:\\', lines('act').includes('open explorer C:\\') && line('path') == HOME, [lines('act'), line('say')]); await stop();
+  spec(); fs.renameSync(path.join(H, 'Drive C/.rudolf-cfold'), path.join(D, 'mark')); await open(HOME); await click(hit('side', 'Rudolf OS (C:)')); await until(() => asked().length, 5000); fs.renameSync(path.join(D, 'mark'), path.join(H, 'Drive C/.rudolf-cfold'));
+  ok('refuse a C:\\ that is not in the home yet: the page\'s File Explorer asked for at C:\\', asked().join() == 'page C:\\' && line('path') == HOME, [asked(), line('say')]); await stop();
+}
+
+// ================================================================== Recent, a file opened, a favourite's menu
+async function recent() {
+  spec(); state({}); const {ctx, p} = await signin(); await pgGo(p, DOCS); await pgRecent(p); const pg = await p.evaluate(() => ({rows: [...XW.body.querySelectorAll('.xc tbody tr')].map(r => [...r.cells].map(c => c.textContent.replace(/\s+/g, ' ')).join('|')), t: XW.el.querySelector('.tb span,.tt,.title') ? 1 : 0, ad: XW.body.querySelector('.ad').value, tab: XW.body.querySelector('.xtab.on span').textContent, off: XW.body.querySelector('.so').disabled && XW.body.querySelector('.sod').disabled, on: XW.body.querySelector('.xsi.on').dataset.lab}));
+  /* (is the View list's choice kept? S.xview is set and nothing saves it: a File Explorer of the next start has the saved one) */
+  await pgView(p, 'icons'); await tick(p, 6); await p.evaluate(() => { if (window.lsSyncNow) lsSyncNow() }); await tick(p, 4); const kept = (lsv('bd95set') || {}).xview; await ctx.close();
+  await open(DOCS); await click(hit('side', 'Recent')); await settled('Recent files'); const sum = treeSum(), c0 = calls().length;
+  { const b = lines('ent').map(x => { const [n, d, ...r] = x.split('|'); return [n, d, ...r].join('|') }), a = pg.rows; const subs = REC.filter(x => !/GONE|BOB/.test(x)).map(x => x.split('\\').slice(0, -1).join('\\')); ok('recent 1. the page\'s rows, newest first: what is gone and another account\'s left out, two of one name each in its folder', a.length == 6 && JSON.stringify(a) == JSON.stringify(b.map((x, i) => x.replace('|', ' ' + subs[i] + '|'))), {page: a, native: b, subs}) }
+  ok('recent 2. its title, address, tab and place as the page\'s; the order\'s list and arrow cannot be pressed', pg.ad == 'Recent files' && line('title') == 'File Explorer - Recent files' && pg.tab == 'Recent' && pg.on == 'Recent' && pg.off && hit('sort', 0).off && hit('cmd', 'sod').off, [pg, line('title')]);
+  await click(hits('row')[1]); await key('Down'); ok('recent 3. two of one name are two: the arrow chooses the one below', line('sel') == '1' && lines('ent').findIndex(x => x.startsWith('* ')) == 2, lines('ent'));
+  await click(hits('row')[2], {n: 2}); ok('recent 4. a double click: that file\'s own path', asked().join() == 'openfile C:\\USERS\\ANN\\Project\\src\\a.txt', asked());
+  await click(hit('nav', 'up')); await settled(DOCS); const a = line('path'); await click(hit('nav', 'bk')); await settled('Recent files'); const b = line('path'); await click(hit('nav', 'bk')); await settled(DOCS); ok('recent 5. Up goes to the folder it was opened from, Back to Recent and before it', a == DOCS && b == 'Recent files' && line('path') == DOCS, [a, b, line('path')]);
+  ok('recent 6. the page itself keeps no view for the next start (S.xview is never saved), so there is none for the native one to keep', kept === undefined, kept);
+  // ---- the favourites
+  const menu = async (n, keys) => { await click(hit('side', n), {b: 3}); const m = await until(() => line('menu'), 3000); await wait(150); if (n == 'Notes.txt' && keys[0] == 'Escape') await shot('favourite-menu'); xdo('key --delay 60 ' + keys.join(' ')); await until(() => !line('menu'), 3000); await wait(300); return m };
+  await click(hit('side', 'Notes.txt')); ok('favourite 1. a file: opened, by a click as in the page', asked().at(-1) == 'openfile ' + DOCS + '\\Notes.txt', asked());
+  await click(hit('side', 'GONE')); ok('favourite 2. one that is gone: the page\'s words, nothing asked', /^“GONE” is not there any more: it was deleted or moved outside File Explorer\.$/.test(line('say')) && asked().length == 2, line('say'));
+  const m0 = await menu('Notes.txt', ['Escape']); const n0 = asked().length; await menu('Notes.txt', ['Down', 'Return']); const n1 = asked().length; await click(hit('side', 'Letters')); await settled(DOCS + '\\Letters');
+  await menu('Notes.txt', ['Down', 'Down', 'Return']); await settled(DOCS); await wait(200); const e = lines('ent').find(x => x.startsWith('* ')) || ''; ok('favourite 3. its menu: Open, then Open file location (its folder, the file chosen in it)', m0 && n0 == 2 && n1 == 3 && line('path') == DOCS && /Notes\.txt/.test(e) && line('sel') == '1', [m0, n0, n1, line('path'), e]);
+  await menu('GONE', ['Down', 'Return']); await until(() => !hit('side', 'GONE'), 5000); ok('favourite 4. Remove from favourites: that one alone gone from the account\'s list, and from the sidebar', JSON.stringify(lsv('bd95fav')) == JSON.stringify(FAV.slice(0, 2)) && !hit('side', 'GONE') && !!hit('side', 'Letters'), lsv('bd95fav'));
+  { const w = calls().slice(c0).split('\n').filter(x => /^POST/.test(x)); ok('favourite 5. nothing on the disk changed by any of it, and one thing sent: the list', treeSum() == sum && w.length == 1 && w[0].startsWith('POST lsync'), w) }
+  // ---- what cannot be asked
+  await open(HOME + '\\Odd'); for (const n of ['C:\\USERS\\x.txt', 'new line and bell.txt']) { const h = hits('row').find(x => x.n == n); if (h) await click(h, {n: 2}) } ok('odd a name the page\'s paths cannot hold (a backslash, a line break) is not sent to the shell: said', !asked().length && /name cannot be opened from here/.test(line('say')), [asked(), line('say')]);
+  { const l = ODD.find(x => x.startsWith('日')), pn = hits('pane')[0]; xdo(`mousemove ${pn.r[0] + 200} ${pn.r[1] + 200} click --repeat 6 --delay 30 5`); await until(() => hits('row').some(x => x.n == l), 3000); await click(hits('row').find(x => x.n == l), {n: 2}); ok('odd ...a Japanese one is, whole', asked().join() == 'openfile ' + HOME + '\\Odd\\' + l, asked()) }
+  await stop();
+}
+// ================================================================== the real native shell
+async function shell() {
+  const NAT = process.env.FX_NATIVE; if (!NAT) { console.log('SKIP shell: no rudolf-native (FX_NATIVE)'); return }
+  { /* what it takes for a path, tried on the function itself */
+    const s = fs.readFileSync(path.join(TOP, 'iso/sys/rudolf-native.c'), 'utf8'), f = (s.match(/static int fx_path_ok\(const char \*p\)[\s\S]*?\n\}\n/) || [''])[0], good = ['C:\\', 'C:\\a', 'C:\\USERS\\ANN\\a b.txt', 'C:\\..dots', 'C:\\日本.txt', 'C:\\a&b=c#d%2f'], no = ['', 'C:', 'c:\\a', '/etc/passwd', 'C:\\a/b', 'C:\\..', 'C:\\..\\x', 'C:\\a\\..\\b', 'C:\\.\\a', 'C:\\a\\\\b', 'C:\\a\\', 'C:\\\\a', 'C:\\a\x01', 'C:\\a\x7f', 'D:\\a', 'C:\\' + 'x'.repeat(5000)];
+    const c = path.join(D, 'fxp.c'); fs.writeFileSync(c, '#include <glib.h>\n#include <string.h>\n#include <stdio.h>\n' + f + 'int main(int n, char **v) { for (int i = 1; i < n; i++) putchar(fx_path_ok(v[i]) ? 49 : 48); putchar(fx_path_ok("C:\\\\a\\xff") ? 49 : 48); return 0; }\n'); sh(`gcc -o '${c}.x' '${c}' $(pkg-config --cflags --libs glib-2.0)`);
+    const o = cp.execFileSync(c + '.x', [...good, ...no]).toString(); ok('shell 1. the shell takes C:\\ paths of whole names only: no "..", no "/", no control character, no bytes that are no writing', o == '1'.repeat(good.length) + '0'.repeat(no.length + 1), o) }
+  spec(); state({dm: 'light'}, {['bd95recent:' + ST.ACCT]: REC.slice(1)}); const sf = path.join(D, 'session'), ses = fs.readFileSync(sf); fs.writeFileSync(sf, JSON.stringify(Object.assign(JSON.parse(ses), {pk: KEYS.Ann.pk, fk: KEYS.Ann.fk})));   /* (the desktop's pages sign in with the session's keys, as on the computer; rudolf-files never asks for them) */
+  const SN = path.join(D, 'natstate'), bin = path.join(D, 'bin'); fs.mkdirSync(bin, {recursive: true}); fs.copyFileSync(BIN, path.join(bin, 'rudolf-files')); fs.chmodSync(path.join(bin, 'rudolf-files'), 0o755); try { fs.unlinkSync(SF) } catch (e) {}
+  const nl = k => { try { return fs.readFileSync(SN, 'utf8').split('\n').filter(x => x.startsWith(k)) } catch (e) { return [] } }, was = fs.existsSync(path.join(D, 'engine')); fs.writeFileSync(path.join(D, 'engine'), 'native');
+  const run = async (on, what) => { const lg = fs.openSync(path.join(OUT, `shell-${on}.log`), 'w'), e = Object.assign(env0(), {RUDOLF_NATIVE_STATE: SN, RUDOLF_NATIVE_APPS_DIR: bin, RUDOLF_FILES_STATE: SF, XDG_CACHE_HOME: path.join(D, 'xc'), XDG_DATA_HOME: path.join(D, 'xd'), HOME: D}); if (on) e.RUDOLF_NATIVE_FILES = '1'; delete e.RUI_BASE; try { fs.unlinkSync(SN) } catch (x) {}
+    const sp = cp.spawn(NAT, ['--size=1280x800', '--draw=soft', '--base=' + BASE], {env: e, stdio: ['ignore', lg, lg], cwd: D});
+    try { await until(() => nl('signin').includes('signin 1'), 40000); await wait(1500); xdo(`type --delay 40 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return'); await until(() => nl('user').includes('user Ann'), 30000); await wait(3000); await what(() => fs.readFileSync(path.join(OUT, `shell-${on}.log`), 'utf8')) } finally { sp.kill(); await until(() => sp.exitCode != null || sp.signalCode != null, 5000) } };
+  const apps = () => nl('client').map(x => (x.match(/ app=(\S+)/) || [])[1]).filter(Boolean);
+  await run(0, async lg => { xdo('key super+e'); await until(() => apps().includes('explorer'), 40000); ok('shell 2. nothing opens rudolf-files yet: File Explorer is the page\'s on the native desktop', apps().includes('explorer') && !/native File Explorer/.test(lg()) && !fs.existsSync(SF), [apps(), lg().split('\n').slice(-4)]) });
+  await run(1, async lg => { xdo('key super+e'); await until(() => line('path') == HOME && hits('side').length, 20000); ok('shell 3. with the tests\' switch it is started, with the account\'s home open', /native File Explorer/.test(lg()) && line('path') == HOME, [line('path'), lg().split('\n').slice(-4)]); await wait(1500);
+    await click(hit('side', 'Documents')); await settled(DOCS); await wait(500); await click(hits('row').find(h => h.n == 'Notes.txt'), {n: 2}); const g = await until(() => nl('client').some(x => /Notes\.txt/i.test(x)), 40000); await wait(800); await shot('shell-notepad'); ok('shell 4. a double click on a .txt: its app has it open, by the page\'s own openPath', g, nl('client'));
+    ok('shell 5. ...and it is among the account\'s recent files', await until(() => (lsv('bd95recent') || [])[0] == DOCS + '\\Notes.txt', 8000), lsv('bd95recent')) });
+  fs.writeFileSync(sf, ses); if (!was) fs.rmSync(path.join(D, 'engine'), {force: true}); try { sh("pkill -f '^" + bin + "/rudolf-files' || true") } catch (e) {}
 }
 
 // ================================================================== the memory
@@ -189,7 +243,7 @@ async function memory() {
   /* what the program may ask: every request in its source and librudolf-ui's is on rudolfd's list for native apps, and it writes only the orders */
   { const L = fs.readFileSync(path.join(TOP, 'iso/sys/rudolfd-winapi.h'), 'utf8').match(/WINAPI_FILES\[\] = \{([\s\S]*?)NULL/)[1], s = fs.readFileSync(path.join(TOP, 'iso/sys/apps/files.c'), 'utf8'), q = [...new Set([...s.matchAll(/"\/api\/([a-z/0-9-]+)/g)].map(m => m[1]))], no = q.filter(x => !L.includes('"' + x + '"')), post = [...s.matchAll(/(?:rui_post|rui_http\("POST",)\s*\(?"([^"]*)"/g)].map(m => m[1]);
     ok(`0b. rudolf-files asks only for what is on its own list (${q.join(', ')}), and posts only the orders kept (lsync)`, q.length > 4 && !no.length && post.join() == '/api/lsync', {no, post}) }
-  if (only('look')) await look(); if (only('behave')) await behave(); if (only('big')) await big(); if (only('odd')) await odd(); if (only('refuse')) await refuse(); if (only('memory')) await memory();
+  if (only('look')) await look(); if (only('behave')) await behave(); if (only('big')) await big(); if (only('recent')) await recent(); if (only('odd')) await odd(); if (only('refuse')) await refuse(); if (only('shell')) await shell(); if (only('memory')) await memory();
   await stop(); await BR.close(); if (LOOK.length) fs.writeFileSync(path.join(OUT, 'look.txt'), LOOK.join('\n') + '\n');
   { const e = errs.filter(x => !/volUpd|Failed to fetch/.test(x)); if (e.length) console.log('(the page\'s own errors: ' + [...new Set(e)].slice(0, 4).join(' / ') + ')') }
   console.log(`${R.filter(Boolean).length}/${R.length} passed`); process.exit(R.every(Boolean) ? 0 : 1);

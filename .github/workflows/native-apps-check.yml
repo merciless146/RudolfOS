@@ -145,7 +145,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc libgtk-3-dev xvfb x11-utils xdotool imagemagick python3-pil fonts-dejavu-core fonts-liberation >/dev/null
+          sudo apt-get install -y -qq gcc libgtk-3-dev libwebkit2gtk-4.1-dev libxcursor-dev xvfb x11-utils xdotool imagemagick python3-pil fonts-dejavu-core fonts-liberation >/dev/null
           # the emoji font Rudolf OS ships, not fonts-noto-color-emoji (its bitmap is scaled differently by each engine)
           sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
@@ -156,7 +156,7 @@ jobs:
           NAB=$(stat -c %s $RUNNER_TEMP/s)
           [ "$NAB" -lt 1048576 ] || { echo "::error title=rudolf-files is over its 1 MB budget::$((NAB / 1024)) KB stripped, over 1 MB (systools/ci_release.sh, docs/plan-1.6.2.md Part 39)"; exit 1; }
           echo "::notice title=rudolf-files::$((NAB / 1024)) KB stripped (budget 1 MB)"
-      - name: "files164_t.sh (1.6.4, Track NF): the native File Explorer against the page's (light, dark, two accents, two scales), its behaviour, very large folders, hostile names, refusals, the memory"
+      - name: "files164_t.sh (1.6.4, Track NF): the native File Explorer against the page's (light, dark, two accents, two scales), its behaviour, very large folders, hostile names, refusals, Recent and a file opened through the real native shell, the memory"
         run: mkdir -p out && NODE_PATH=$PWD/node_modules FX_PORT=8697 FX_DSP=:97 sh iso/qt/native/files164_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-files
       - if: always()
         run: cat out/memory.txt 2>/dev/null | sed 's/^/::notice title=File Explorer memory::/' || true
