@@ -197,7 +197,7 @@ class Sys:
     def shot(s, tag): return s.vm.shot(f'{s.ph}-{tag}')
     def open(s, url):
         s.js("(()=>{wins.slice().forEach(w=>{if(w.body&&w.body.querySelector('.otabs')&&!(typeof ONEAPP!='undefined'&&ONEAPP))w.close()});const L=document.getElementById('login');if(L&&USER)L.style.display='none';"
-             f"if(typeof ONEAPP!='undefined'&&ONEAPP){{const a=wins.find(w=>w.body&&w.body.querySelector('.otabs')).body.querySelector('.ad');a.value={json.dumps(url)};a.dispatchEvent(new KeyboardEvent('keydown',{{key:'Enter',bubbles:true}}))}}"
+             f"if(typeof ONEAPP!='undefined'&&ONEAPP){{wins.filter(w=>w.body&&w.body.querySelector('.otabs')).slice(1).forEach(w=>w.close());const a=wins.find(w=>w.body&&w.body.querySelector('.otabs')).body.querySelector('.ad');a.value={json.dumps(url)};a.dispatchEvent(new KeyboardEvent('keydown',{{key:'Enter',bubbles:true}}))}}"
              f"else{{browser({json.dumps(url)});const W=wins.filter(w=>w.body&&w.body.querySelector('.otabs')).pop();if(!W.max)maxToggle(W)}}return 1}})()", 40)
     def rect(s, rx):
         """where the tab with that address is on the screen"""
@@ -238,11 +238,14 @@ def restart(s, tag, plain):
     if plain: s.sh("X=/run/orax; mkdir -p $X; mountpoint -q $X || mount -t tmpfs -o exec,mode=755 none $X; cp /usr/bin/rudolf-launch $X/rl.real; chmod 755 $X/rl.real\n"
                    "printf '%s\\n' '#!/bin/sh' 'n=$#' 'while [ $n -gt 0 ]; do a=$1; shift; case \"$a\" in --gaia-url=*) ;; *) set -- \"$@\" \"$a\";; esac; n=$((n-1)); done' 'exec /run/orax/rl.real \"$@\"' > $X/rl; chmod 755 $X/rl; mount --bind $X/rl /usr/bin/rudolf-launch", 40)
     s.sh(f'echo "--log-net-log=/tmp/net-{tag}.json" > /run/rudolf/browser-flags; touch /run/rudolf/shell-switch', 20)
-    up = s.wait(lambda: f'net-{tag}.json' in s.sh("tr '\\0' ' ' < /proc/$(pgrep -f '[-]-rudolf-kiosk.*net-" + tag + "' | head -1)/cmdline", 20), 90, 4)
+    up = s.wait(lambda: f'net-{tag}.json' in cmdline(s), 90, 4)
     s.wait(lambda: s.pick()[0] >= 2, 180, 5)
     s.wait(lambda: s.js("typeof userLogin=='function'&&typeof browser=='function'", 20) is True, 120, 4)
     return up
-def cmdline(s): return s.sh("for p in $(pgrep -f '/opt/chromium/chrome'); do tr '\\0' '\\n' < /proc/$p/cmdline | grep -qE '^--(rudolf-kiosk|class=RudolfOracle)' && ! tr '\\0' '\\n' < /proc/$p/cmdline | grep -q '^--type=' && [ \"$(cat /proc/$p/comm)\" != rudolf-launch ] && { tr '\\0' '\\n' < /proc/$p/cmdline; break; }; done", 30)
+def cmdline(s):
+    """the running Chromium's own command line (its first process: not rudolf-launch's, not a page's), one argument a line"""
+    return s.sh("for p in /proc/[0-9]*; do c=$(tr '\\0' ' ' < $p/cmdline 2>/dev/null) || continue; case \"$c\" in *--type=*) continue;; *--rudolf-kiosk*|*--class=RudolfOracle*) ;; *) continue;; esac; "
+                "case \"$(readlink $p/exe) $(cat $p/comm)\" in */opt/chromium/*) echo \"$c\" | tr ' ' '\\n'; echo \"exe $(readlink $p/exe)\"; break;; esac; done", 40)
 ASKS = r'content-autofill|ListAccounts|clients2\.google\.com/time|/dict/|\.bdic|/chrome/dict'
 def netlog(s, tag, show=True):
     """what the running Chromium asked for so far (its net log; addresses without their query)"""
@@ -286,8 +289,8 @@ def local_items(s, tag):
                 n[ws[0]] = red(png, s.off[0] + r[0] + o['x'], s.off[1] + r[1] + o['y'] + 36, 3 * o['cw'], 24); n[ws[1]] = red(png, s.off[0] + r[0] + o['x'] + 4 * o['cw'], s.off[1] + r[1] + o['y'] + 36, 7 * o['cw'], 24)
         rec(tag, '4. spelling: teh and recieve marked, the and receive not', 'passed' if n and n['teh'] > 8 and n['recieve'] > 20 and n['the'] == n['receive'] == 0 else 'failed', f'red pixels {n}; typed {[o.get("v") for o in m] if isinstance(m, list) else m}')
     else: rec(tag, '4. spelling: teh and recieve marked, the and receive not', 'failed', 'the page did not open')
-    d = s.sh('ls -l /home/rudolf/.rudolf-browser/Dictionaries/ /home/rudolf/.rudolf-browser/*/Dictionaries/ 2>/dev/null', 20)
-    rec(tag, '4b. the profile\'s dictionary is this computer\'s', 'passed' if '-> /usr/share/rudolf/spell/en-US-10-2.bdic' in d else 'failed', d.strip()[-200:])
+    d = s.sh('readlink /home/rudolf/.rudolf-browser/Dictionaries/en-US-10-2.bdic', 20)
+    rec(tag, '4b. the profile\'s dictionary is this computer\'s', 'passed' if d.strip() == '/usr/share/rudolf/spell/en-US-10-2.bdic' else 'failed', d.strip()[-200:])
     # ---- 5. a form
     s.open(SU + '/form'); t = s.wait(lambda: s.web('/form$'), 60); g = {}
     if t:
@@ -315,12 +318,13 @@ def web_items(s, tag):
                 if r.get('w'): B.clear(); B.update(r); return 'Searching the web' not in r['w']
     s.wait(bar, 60); s.shot('search-bar'); w = B.get('w', ''); ad = s.js("wins.filter(w=>w.body&&w.body.querySelector('.otabs')).pop().body.querySelector('.ad').value")
     m = re.search(r'(\d+) result\(s\) from', w)
+    if not m: out('   the targets:', [(x.get('type'), x.get('url', '')[:50], str(s.evj(x['id'], PAGE, 20))[:150]) for x in s.targets() if x.get('type') != 'webview'][:8])
     rec(tag, '3. a search typed in Oracle\'s address bar', 'passed' if m and int(m.group(1)) else 'not judged' if re.search(ROBOT, w, re.I) else 'failed', f'address {ad!r}, page {w[:220]!r}')
     for n, u, rx, okrx in (('Google', 'https://www.google.com/search?q=reindeer', r'^https://(www|consent)\.google\.', r'reindeer'), ('DuckDuckGo', 'https://duckduckgo.com/?q=reindeer', r'^https://duckduckgo\.com/', r'reindeer')):
         s.open(u); P = {}
         def f():
             t = s.web(rx)
-            if t: P.clear(); P.update(s.evj(t['id'], "Object.assign(" + PAGE + ",{links:[...document.querySelectorAll('a[href^=http]')].filter(a=>!/google\\.|duckduckgo\\./.test(a.hostname)&&a.innerText.trim()).length})"))
+            if t: P.clear(); P.update(s.evj(t['id'], "Object.assign(" + PAGE + ",{links:[...document.querySelectorAll('a[href^=http]')].filter(a=>!/google\\.|duckduckgo\\./.test(a.hostname)&&a.innerText.trim()).length+document.querySelectorAll('#search h3,#rso h3').length})"))
             return P.get('links', 0) >= 3 or re.search(ROBOT, P.get('text', '') + P.get('href', ''), re.I)
         s.wait(f, 60, 3); time.sleep(2); s.shot('search-' + n.lower()); tx = P.get('text', '') + P.get('href', '')
         rec(tag, f'3. {n}\'s results page', 'passed' if P.get('links', 0) >= 3 and re.search(okrx, tx, re.I) else 'not judged' if re.search(ROBOT, tx, re.I) else 'failed', P)
@@ -344,17 +348,38 @@ def web_items(s, tag):
         if c[0] and (c[1] or {}).get('top'): st = 'failed'   # (pressed and nothing of Google's came: the next page says whether it is that page's own)
     for x in why: out('   ', x[:700])
     rec(tag, '2. a public page\'s "Sign in with Google" opens Google\'s form', st, why[-1] if why else '')
+def nstate(s): return s.g.sh('cat /tmp/nstate 2>/dev/null', 30)
+def noracle(s, tag, plain):
+    """Oracle opened from Native's Start menu, its own Chromium (rudolf-launch --oracle) with what /run/rudolf/oracle-chrome says, the DevTools port and a net log added"""
+    s.ph = tag.replace(' ', '-'); s.sh("for p in /proc/[0-9]*; do case \"$(tr '\\0' ' ' < $p/cmdline 2>/dev/null)\" in *--class=RudolfOracle*) kill ${p#/proc/};; esac; done; sleep 4; "
+         f"sed -i -e '/^--log-net-log=/d' -e '/^--remote-debugging-port=/d'{' -e /^--gaia-url=/d' if plain else ''} /run/rudolf/oracle-chrome; printf '%s\\n' --remote-debugging-port=9222 --log-net-log=/tmp/net-{s.ph}.json >> /run/rudolf/oracle-chrome", 40)
+    for _ in range(3):
+        m = re.search(r'^hit start \S+ (\d+) (\d+) (\d+) (\d+)$', nstate(s), re.M)
+        if m: x, y, w, h = map(int, m.groups()); s.g.q.at(x + w // 2, y + h // 2); time.sleep(2); s.g.q.type('oracle'); time.sleep(2); s.g.q.key('ret')
+        if s.wait(lambda: re.search(r'^client .* app=browser ', nstate(s), re.M), 60, 4): break
+    s.wait(lambda: s.pick()[0] >= 3, 90, 5); time.sleep(5); m = re.search(r'^client \S+ \S+ (-?\d+) (-?\d+) (\d+) (\d+) .* app=browser ', nstate(s), re.M); v = s.js("[innerWidth,innerHeight].join()")
+    if m and isinstance(v, str): x, y, w, h = map(int, m.groups()); iw, ih = map(int, v.split(',')); b = max(0, (w - iw) // 2); s.off = (x + b, max(y, y + h - ih - b))
+    out('Oracle\'s window:', m and m.group(0), 'its page:', v, 'starts at', s.off); return bool(m)
+def native(s):
+    s.sh("X=/run/orax; mkdir -p $X; mountpoint -q $X || mount -t tmpfs -o exec,mode=755 none $X; cp /usr/bin/rudolf-native $X/rn.real; chmod 755 $X/rn.real; printf '#!/bin/sh\\nexport RUDOLF_NATIVE_STATE=/tmp/nstate\\nexec /run/orax/rn.real \"$@\"\\n' > $X/rn; chmod 755 $X/rn; "
+         "mount --bind $X/rn /usr/bin/rudolf-native; pkill -f 'rudolf-native --rudolf-kiosk'; for i in $(seq 1 60); do [ -s /tmp/nstate ] && break; sleep 2; done", 200)
+    u = lambda: re.search(r'^user john$', nstate(s), re.M)
+    s.wait(lambda: re.search(r'^signin 1$', nstate(s), re.M), 90, 4); time.sleep(3); s.g.q.type('j1'); time.sleep(0.5); s.g.q.key('ret'); must('(native) signed in on the native desktop', bool(s.wait(u, 90, 4)), nstate(s)[:500]); time.sleep(15)
 def phase(s, tag, plain):
+    if tag.startswith('native'):
+        must(f'({tag}) Oracle opened on the native desktop, with its real tabs', noracle(s, tag, plain) and s.js("!!SHELL") is True, nstate(s)[-600:]); return check(s, tag, plain)
     must(f'({tag}) the desktop\'s browser started again with its net log, in the shell (Oracle\'s real tabs)', restart(s, tag, plain) and s.js("!!SHELL") is True, s.sh('tail -5 /run/rudolf/session.log'))
     out('sign-in:', s.js(SI, 300)); s.wait(lambda: s.js("!!(USER&&USER.n=='john')") is True, 120)
+    check(s, tag, plain)
+def check(s, tag, plain):
     c = cmdline(s); sw = [x for x in c.split('\n') if x.startswith(('--gaia-url', '--disable-features'))]; out('Chromium\'s switches:', sw)
     if plain: must(f'({tag}) the running Chromium has no --gaia-url', len(sw) == 1, sw)
     else: must(f'({tag}) the beta\'s Chromium has --gaia-url=https://127.0.0.1:1 and AutofillServerCommunication off', '--gaia-url=https://127.0.0.1:1' in sw and any('AutofillServerCommunication' in x for x in sw), sw)
     local_items(s, tag); items_rest(s, tag, plain)
 def items_rest(s, tag, plain):
-    time.sleep(60); a, h = netlog(s, tag)   # (a minute with the shop's pages alone: what is asked for now is Chromium's own)
-    RES.setdefault('own', {})[tag] = (a, h); web_items(s, tag); time.sleep(5); a2, _ = netlog(s, tag)
-    lines = s.sh(f"grep -oE '\"url\":\"[^\"]*({ASKS})[^\"]*' /tmp/net-{tag}.json | cut -c1-260 | sort | uniq -c | head -20", 40); out('   in full:', lines.strip())
+    tag = tag.replace(' ', '-'); time.sleep(60); a, h = netlog(s, tag); tag = tag.replace('-', ' ')   # (a minute with the shop's pages alone: what is asked for now is Chromium's own)
+    RES.setdefault('own', {})[tag] = (a, h); web_items(s, tag); time.sleep(5); f = tag.replace(' ', '-'); a2, _ = netlog(s, f)
+    lines = s.sh(f"grep -oE '\"url\":\"[^\"]*({ASKS})[^\"]*' /tmp/net-{f}.json | cut -c1-260 | sort | uniq -c | head -20", 40); out('   in full:', lines.strip())
     bad = [x for x in lines.split('\n') if re.search(r'content-autofill|clients2\.google\.com/time|/dict/|\.bdic|accounts\.google\.com/ListAccounts', x)]
     if plain: out('without the switch Chromium asks for:', bad or 'none of them')
     else: rec(tag, '5b. nothing asked of content-autofill, ListAccounts, the time or a dictionary address (Chromium\'s net log)', 'failed' if bad else 'passed', bad)
@@ -373,8 +398,9 @@ def finish():
     out('=' * 20, 'THE RESULT', '=' * 20); own = RES.pop('own', {}); caused = []
     for it, d in sorted(RES.items()):
         out(it); [out(f'      {p}: {x[0]}' + (f' - {x[1]}' if x[0] != 'passed' else '')) for p, x in d.items()]
-        if d.get('with', ('',))[0] == 'failed' and d.get('without', ('',))[0] == 'passed': caused.append(it)
-        if any(x[0] == 'failed' for p, x in d.items() if p != 'without') and re.match(r'2\. sign in with|4|5', it): HARD.append(it)
+        for n in ('', 'native '):
+            if d.get(n + 'with', ('',))[0] == 'failed' and d.get(n + 'without', ('',))[0] == 'passed': caused.append(n + it)
+        if any(x[0] == 'failed' for p, x in d.items() if not p.endswith('without')) and re.match(r'2\. sign in with|4|5', it): HARD.append(it)
     out('caused by --gaia-url (fails with it, works without it):', caused or 'nothing'); out('failed of the test\'s own:', HARD or 'nothing'); return 1 if caused or HARD else 0
 rc = 1
 try:
@@ -388,10 +414,16 @@ try:
     out('account', s.js("(async()=>{const o=document.getElementById('oobe');if(o)o.remove();ACCTS.length=0;const a=await acctNew('john','j1','admin');ACCTS.push(a);saveUser();try{fsFlush()}catch(e){}try{await __rudolfLsFlush()}catch(e){}return a.id})()", 120)); time.sleep(4)
     phase(s, 'with', False)
     s.open('https://example.com/'); t = s.wait(lambda: s.web(r'^https://example\.com/'), 40); time.sleep(2); x = s.evj(t['id'], PAGE) if t else {}; s.shot('example')
-    must('the guest resolves names and opens a website in Oracle (example.com)', 'Example Domain' in str(x.get('text')), x)
+    must('the guest resolves names and opens a website in Oracle (example.com)', x.get('title') == 'Example Domain' and str(x.get('href')).startswith('https://example.com/'), x)
     phase(s, 'without', True)
     s.sh('tail -n 12 /run/rudolf/page.log; tail -n 12 /run/rudolf/session.log', 30, True)
-    vm.stop(); vm = None; capture('s'); rc = finish()
+    if 'native' in ENGINES: s.sh('echo native > /persist/etc/rudolf-desktop-engine; rm -f /persist/etc/rudolf-desktop-engine.failed; sync', 30)
+    time.sleep(4); vm.stop(); vm = None; capture('s')
+    if 'native' in ENGINES:
+        vm, g, up = boot('n'); s = Sys(vm, g); must('(native) the release starts again', up); s.sh(PREP(), 30)
+        o = s.wait(lambda: 'native' in s.sh('cat /run/rudolf/desktop-engine 2>/dev/null; pgrep -f /usr/bin/rudolf-native', 20) and 1, 180, 5); must('(native) the native desktop runs', bool(o)); native(s)
+        phase(s, 'native with', False); phase(s, 'native without', True); vm.stop(); vm = None; capture('n')
+    rc = finish()
 finally:
     try: vm and vm.stop()
     except Exception: pass
