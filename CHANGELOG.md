@@ -5,6 +5,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Quake Engine asks before replacing the game's own files (track Q).** 📦 Import ZIP, ➕ Add data, 🗂 Add mod folder (a folder
+  holding ID1) and ⬇ Get free game data wrote over files already in C:\PROGRAMS\QUAKE\ID1 without a word, so a ZIP or a file named
+  PAK0.PAK took LibreQuake's away, and Get free game data a full game's own PAK0.PAK and PAK1.PAK. A game file with other contents
+  is now replaced only after "Replace" in a question that names it; Cancel adds nothing. The same file again, and notes such as
+  README.TXT, ask nothing.
 - **A long name taken out of an archive keeps its type (track A2, item 6).** C: holds names of 60 letters at most, and a longer
   one was cut at the end, so `a very long report name….pdf` came out of a ZIP or TAR as a name with no extension that opened in
   nothing. The cut now keeps the start and the extension (`A VERY LONG REPORT NAME…~1.PDF`, a `.TAR.GZ` kept whole), two long names
