@@ -7,7 +7,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 - **Hosting up to sixteen players on a home network.** The service that lets a Library game host on your network, which held a
   wing of four, now takes rooms of up to sixteen, for Flashpoint's battles to come. The host can remove a player, who cannot come
-  back to that room. A game is told how many it can host, and Rifthelm's and Flashpoint's rooms are found apart. Duels and wings
+  back to that room. What one side of a battle must not know is sent to the other side only. A game is told how many it can host, and Rifthelm's and Flashpoint's rooms are found apart. Duels and wings
   are as they were, and it still answers the local network only, and only while you host.
 - **Blitzen knows where things are in Rudolf OS (track B2, improvement 6).** Its notes on Rudolf OS were from version 1.2, so it
   made up places such as "Settings › Appearance" for dark mode or a "Forgot password" e-mail form. It now gets a map made from the

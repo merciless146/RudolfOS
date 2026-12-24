@@ -77,6 +77,10 @@ try:
     for m in ('{"t":"g","f":2,"k":"in","n":1}', '{"t":"g","k":"in","n":2,"f":2,"t":"left","id":4}', '{"t":"g","to":3,"k":"in","n":3}'): g[11].send(m)
     h.pump(.15); f = h.raw[n:]
     ok('a guest heard by the host only, as its own seat (12), whatever it writes', len(f) == 3 and all(r.startswith('{"t":"g","f":12,') and json.loads(r)['f'] == 12 and json.loads(r)['t'] == 'g' for r in f) and not any(m.get('k') == 'in' for x in g for m in x.pump(.01).got), f)
+    for i in (1, 2): h.send({'t': 'side', 'id': i, 'side': 'A'})
+    h.send({'t': 'side', 'id': 3, 'side': 'B'}); h.send({'t': 'side', 'id': 4, 'side': 'A'}); h.send({'t': 'side', 'id': 4, 'side': 'x'})
+    for m in ('{"t":"g","to":"A","k":"forA"}', '{"t":"g","to":"B","k":"forB"}', '{"t":"g","to":"C","k":"forC"}', '{"t":"g","to":"A"', '{"t":"g","to":"'): h.send(m)
+    pump(g, .2); ok('what is for one side reaches that side only, and nobody without one', only('forA') == [1, 2] and only('forB') == [3] and only('forC') == [] and not h.closed, [only('forA'), only('forB'), only('forC')])
     h.send({'t': 'kick', 'id': 5}); g[4].pump(.1); h.pump(); back = P(join(), g[4].ip); new = P(join())
     ok('the host removes seat 5: told so, let go, and kept out of this room; another takes the seat', g[4].last.get('why') == 'removed' and g[4].closed and {'t': 'left', 'id': 5} in h.got and back.last.get('why') == 'removed' and new.last.get('id') == 5, [g[4].raw[-1:], back.raw, new.raw])
     g[0].send({'t': 'kick', 'id': 2}); g[0].pump(.1); g[1].pump()
