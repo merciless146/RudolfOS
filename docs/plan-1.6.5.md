@@ -601,6 +601,53 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
 
 Not left open: track Q (Quake Engine) said it was finished on 2026-12-24; its checklist is in item 9's list.
 
+### Part 17. SpreadsheetPro's missing functions (the owner, 2026-12-25: "Add the missing functions to the 1.6.5 plan")
+SpreadsheetPro knows 167 function names (`desktop/spreng45.js`; 1,428 of 1,428 worked-out results in `spreng_ref_t.js`). Asked of the
+engine itself on 2026-12-25, against Excel's list: what a home, a school or a small office uses is there, but for the ones below. The
+rules of the engine stay: no `eval`, each function written with its one-line help, each result compared with Excel's rules in
+`spreng_ref.py`. An item is a PR, in this order.
+
+1. **Excel files with functions SpreadsheetPro lacks, and with newer ones it has. First, because it can spoil a file.** From reading
+   `sprof45.js`, not yet tried with Excel:
+   - The value Excel saved beside each formula is not read, so a cell whose function is missing shows `#NAME?`, and that error is what
+     a save then writes in the file. Wanted: the saved value is kept and shown until something it depends on changes, the cell marked
+     ("SpreadsheetPro does not have FILTER yet: this is the value the file came with"), the formula never lost.
+   - Excel marks its newer functions in a file (`_xlfn.XLOOKUP`). The mark is taken off when opening and not put back when saving, so
+     Excel may show `#NAME?` for `XLOOKUP`, `IFS`, `SWITCH`, `TEXTJOIN`, `CONCAT`, `MAXIFS`, `MINIFS` and others in a file saved here.
+     Wanted: written back, for each function that needs it.
+   - Test: `.xlsx` files made by the test with both kinds, opened, saved and opened again, their XML compared.
+2. **`SUBTOTAL` and `AGGREGATE`**, rows hidden by a filter left out, as Excel does; AutoSum in a filtered list writes `SUBTOTAL`.
+   With them the small ones people meet: `LOOKUP`, `XMATCH`, `HYPERLINK` (a click opens it in Oracle, after the page's own
+   check of links), `TRANSPOSE` (needs item 3's spill to fill more than one cell), `ISNONTEXT`, `ISFORMULA`, `FORMULATEXT`, `TIMEVALUE`,
+   `YEARFRAC`, `DAYS360`, `ISOWEEKNUM`, `NUMBERVALUE`, `UNICHAR`, `UNICODE`, `RANK.AVG`, `NETWORKDAYS.INTL`, `WORKDAY.INTL`.
+3. **Results that fill several cells ("spill")**, which the next functions need: a formula's result laid out from its cell on, `#SPILL!`
+   when something is in the way, `A1#` for the whole of it, the filled cells shown but not typed over, kept through sorting,
+   inserting rows, undo, copying, printing, charts, `.RSHEET` and `.xlsx`. This is the large one. Then **`FILTER`, `SORT`, `SORTBY`,
+   `UNIQUE`, `SEQUENCE`, `RANDARRAY`**.
+4. **`LET` and `LAMBDA`**, with `MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`; a limit on steps and depth, so a formula cannot hang
+   the window.
+5. **Lists taken apart and put together:** `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`, `VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`,
+   `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND`.
+6. **Trends and statistics:** `FORECAST` (`.LINEAR`), `TREND`, `GROWTH`, `LINEST`, `LOGEST`, `SLOPE`, `INTERCEPT`, `RSQ`, `STEYX`, `PEARSON`, `COVARIANCE.P/.S`,
+   `FREQUENCY`, `MODE.MULT`, `GEOMEAN`, `HARMEAN`, `TRIMMEAN`, `AVEDEV`, `DEVSQ`, `SKEW`, `KURT`, `STANDARDIZE`, `PERCENTRANK`, `PERCENTILE.EXC`, `QUARTILE.EXC`,
+   `STDEVA`, `VARA`; the distributions and tests (`NORM.*`, `T.*`, `BINOM.DIST`, `POISSON.DIST`, `EXPON.DIST`, `CHISQ.TEST`, `F.TEST`, `Z.TEST`,
+   `CONFIDENCE.NORM`) with their older names.
+7. **Money:** `IPMT`, `PPMT`, `CUMIPMT`, `CUMPRINC`, `XNPV`, `XIRR`, `MIRR`, `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `DB`, `DDB`, `SYD`, `VDB`, `DOLLARDE`.
+8. **The rest, small:** `SINH`, `COSH`, `TANH` and their inverses, `SEC`, `CSC`, `COT`; `COMBIN`, `COMBINA`, `PERMUT`, `FACTDOUBLE`, `MULTINOMIAL`, `SERIESSUM`,
+   `SQRTPI`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `CEILING.PRECISE`, `ISO.CEILING`; `MMULT`, `MINVERSE`, `MDETERM`, `MUNIT`; `CONVERT`, `BASE`, `DECIMAL`,
+   `BIN2DEC`, `DEC2BIN`, `HEX2DEC`, `DEC2HEX`, `BITAND`, `BITOR`, `ROMAN`, `ARABIC`, `ERF`, `ENCODEURL`; `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO`; the
+   database ones (`DSUM`, `DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DVAR`).
+9. **Shown where people look:** Insert's list of functions, the hints while typing and SpreadsheetPro's help name the new ones by
+   group; Blitzen's knowledge of them too. The page's SpreadsheetPro is the one people have on every desktop. The program being
+   built for Native (`iso/sys/apps/sheetpro.c`) knows only a few functions so far and is not what Native opens: before it takes over
+   it gives the same results as the page for every function, by the same worked-out list.
+
+**Not in this part:** pivot tables and macros (each a part of its own, if the owner wants them; `GETPIVOTDATA` goes with the first),
+`WEBSERVICE` and `IMAGE` (a cell that reaches the internet by itself is a way to leak a file's contents), `PHONETIC`, `BAHTTEXT`.
+
+**Owner's checklist:** a budget or invoice of your own from Excel opened, a figure changed, saved and opened in Excel again; a filtered
+list with a total that follows the filter; `=SORT(UNIQUE(A2:A50))` on a list with repeats.
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner
@@ -646,9 +693,10 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 12. **Part 10**: Debian's missing pieces, in its items' order, a PR each. `/dev/kvm` and the wider ID map (items 3 and 4) reviewed by a
     fresh Claude session.
 13. **Part 7**: the Command Prompt.
-14. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
+14. **Part 17**: SpreadsheetPro's functions. Its item 1 may go earlier, with Part 16: it is about files not being spoiled.
+15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
-15. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to
+16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to
     turn Secure Boot off).
 
 If 1.6.5 grows too large for one release, Stage A's 12 to 15 are what moves to the next one, in that order from the end.
