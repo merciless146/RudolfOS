@@ -28,7 +28,8 @@ const client = () => { const l = nlines('client').find(x => / app=explorer /.tes
 /* the page's side, as pads164_engines.py's: padList and padRead every 0.3 s, each pad's first button kept once seen */
 const READER = "(()=>{if(window.__p164)return 1;window.__p164={b0:{},l:[]};setInterval(()=>{const l=padList().map(e=>{const r=padRead(e);if(r.b[0])__p164.b0[e.name]=1;return{n:e.name,k:e.kind,p:e.player,s:e.standard,id:e.id,nb:r.b.length}});__p164.l=l},300);return 1})()";
 let last = {l: [], b0: []};
-const read = async () => { const r = await ev("JSON.stringify({l:__p164.l,b0:Object.keys(__p164.b0)})"); try { last = JSON.parse(r) } catch (e) {} return last };
+/* (a page that did not answer within ev's 10 s gives null: the last answer is kept and it is asked again, until upto's own time is up) */
+const read = async () => { const r = await ev("JSON.stringify({l:__p164.l,b0:Object.keys(__p164.b0)})"); try { last = JSON.parse(r) || last } catch (e) {} return last };
 const pads = () => last.l, by = n => pads().find(x => x.n == n), names = () => pads().map(x => x.n).sort();
 const upto = (f, ms) => until(async () => { await read(); return f() }, ms || 25000);
 async function native() {
