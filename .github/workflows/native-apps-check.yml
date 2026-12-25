@@ -11,7 +11,7 @@ on:
   pull_request:
     paths: ['iso/sys/ui/**', 'iso/sys/apps/**', 'iso/qt/native/ui_*', 'iso/qt/native/pxdiff.py', 'iso/qt/native/taskmgr*', 'iso/qt/native/settings*', 'iso/qt/native/files164*', 'iso/qt/host/fixtures/files_rd.py', 'iso/qt/native/fonts-test.conf', 'iso/qt/native/same_rd.py', 'iso/qt/host/fixtures/drives_rd.py',
       'desktop/files25.js', 'desktop/home56.js', 'desktop/cfold64.js', 'desktop/scan62.js', 'desktop/shares62.js',
-      'desktop/settings25.js', 'desktop/personalize64.js', 'desktop/settings31.js', 'desktop/setsearch59.js', 'desktop/settings-index.json', 'desktop/engine57.js', 'desktop/rest61.js', 'desktop/devmode59.js',
+      'desktop/settings25.js', 'desktop/storage56.js', 'desktop/personalize64.js', 'desktop/settings31.js', 'desktop/setsearch59.js', 'desktop/settings-index.json', 'desktop/engine57.js', 'desktop/rest61.js', 'desktop/devmode59.js',
       'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-confine.inc', 'iso/sys/rudolf-native.c', 'desktop/oneapp59.js', 'iso/qt/host/fixtures/tmdata.js', 'iso/sys/rudolfd-winapi.h', 'iso/systools/winapi.py', 'iso/qt/host/nativeasks163_t.sh', 'iso/qt/shell2/storgo163_t.js', 'desktop/tm26.js', 'desktop/tmtop57.js',
       'desktop/styles25.css', 'desktop/base_v24.html', 'libs/twemoji/**', '.github/workflows/native-apps-check.yml']
 permissions: {contents: read}

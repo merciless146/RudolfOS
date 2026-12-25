@@ -32,7 +32,7 @@ while time.time() < end and 'done' not in RES and 'error' not in RES and p.poll(
 ok = Checks()
 ok('the desktop is up in WebKit', RES.get('up') is True, RES.get('error') or RES)
 for n, c, d in RES.get('checks') or []: ok(n, c, d)
-ok('the steps ran to the end (their 14 checks, as in Chromium)', len(RES.get('checks') or []) == 14, RES.get('error') or len(RES.get('checks') or []))
+ok('the steps ran to the end (their 15 checks, as in Chromium)', len(RES.get('checks') or []) == 15, RES.get('error') or len(RES.get('checks') or []))
 b = RES.get('box') or {}
 # (the sidebar at its end: the Trash's row drawn, its word standing out from the ground; the sections in the same order)
 def contrast(r):

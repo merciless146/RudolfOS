@@ -557,20 +557,30 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    Measured: the sound itself is the same in both; WebKit fell to about 54 pictures a second where Chromium held 60, and Emu keeps
    only 40 ms of sound ahead, so gaps from late pictures are the likeliest cause. Needs which program, what it sounds like, and one
    look at the ThinkPad while it happens.
-8. **Checks that fail on GitHub now and then, cause not known**: `side164_t.js` 8, 9 and 14 and the transfers' `native-share` 8 and
-   `native-drives`; `lsrace164_t.js` 5 and 6 (it may be a real save lost between two windows: looked at first); `zipnames163_t.js` 16
-   ("reading 'id'" of nothing, 9 of 9 passed in a cloud session, three of them slowed six times).
+8. **Checks that fail on GitHub now and then, cause not known**: the transfers' `native-share` 8 and
+   `native-drives`; `lsrace164_t.js` 5 and 6 (it may be a real save lost between two windows: looked at first). (Found on 2026-12-24 and
+   mended in 1.6.4: "reading 'id'" of nothing, `zipnames163_t.js` 16 and `dl155_t.js` 16: `signoutreq164_t.js`;
+   and `side164_t.js` 8, 9 and 14: a redraw wiped the words just typed in the search box, its 9b.)
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
    as an update of 1.6.4, before any item here.
 
-10. **The development link's banner and full screen** (F4 of the functions check, 2026-12-24; the maximised windows' part is in 1.6.4). In
+10. **Found while mending "0 file(s), 0 B" (task FC-D, 2026-12-24), from reading the code, not yet shown on a computer:**
+    - **A backup lacks most files of a large home.** "Back up everything" holds what the page has loaded: the first 400 small files and
+      those opened since. Every other file is only named in it (since 1.6.3), and files over 1.5 MB never were in it. 1.6.4 says how
+      many are missing when the backup is made; the backup should hold them (read from the disk, written in pieces), and the page's "A
+      backup contains every account's files" should be true.
+    - **A folder of over 200,000 files put in the Trash comes back cut short**: the Trash's record is made from one listing, which stops
+      there. The files past it stay in `.Trash`, whose clean-up then moves them to "Recovered automatically" for 7 days.
+    - **A folder that holds only hidden files looks empty**, opened or not (names with a dot in front are left out everywhere).
+    - **The antivirus' "Scan now"** counts only the files the page knows of; it does not say that folders not opened yet are left out.
+11. **The development link's banner and full screen** (F4 of the functions check, 2026-12-24; the maximised windows' part is in 1.6.4). In
    Chromium mode a full-screen window from outside the page (a Linux app, a game, the encrypted Oracle), the sign-in browser window
    and a website made full screen in Oracle still cover the banner; on Native the banner stays in front, over the top 24 px of a
    full-screen window. Wanted: full screen starts below it, End now always in reach. It needs `web/strut` (rudolfd) and
    `rudolf-display` to know the banner's height, the shell's own full screen (iso/shell/shell.js: a border above the tab and the banner in
    the top layer) and `place()` in rudolf-native.c: four programs, too much for the last days before 1.6.4 stable.
-11. **On Native, a maximised Oracle loses 4 px of its page at each side** (found on 2026-12-24, small): Chromium draws no edge of its own
+12. **On Native, a maximised Oracle loses 4 px of its page at each side** (found on 2026-12-24, small): Chromium draws no edge of its own
    when maximised, and `oracle_client` cuts its 4 px all the same. As `rudolf-display` does it since 1.6.4: no edge cut then.
 
 Not left open: track Q (Quake Engine) said it was finished on 2026-12-24; its checklist is in item 9's list.
