@@ -26,7 +26,7 @@ printf '{"data":{"bd95user":"{\\"accts\\":[{\\"n\\":\\"admin\\"}]}"}}\n' > $W/ls
 ok "3. only the page's placeholder account (the wizard not finished): no restart" "$(! e "$o" | grep -q RESTARTED && echo 1)" "$o"
 printf '{"data":{"bd95setup":"1"}}\n' > $W/ls.json; o=$(run)
 ok "4. set up (the wizard's last step): the browser starts again with the shell, as before" "$(e "$o" | grep -q RESTARTED && [ ! -e $W/health ] && echo 1)" "$o"
-ok "5. the page keeps its own guard too (not before bd95setup, never with the wizard on the screen)" "$(grep -q "if (!ld('bd95setup', 0) || document.getElementById('oobe')) return;" "$HERE/../../../desktop/shell26.js" && echo 1)"
+ok "5. the page keeps its own guard too (not before bd95setup, nor before its steps after the first sign-in (1.6.5), never with the wizard on the screen)" "$(grep -q "if (!ld('bd95setup', 0) || ld('bd95oobe2', null) || document.getElementById('oobe')) return;" "$HERE/../../../desktop/shell26.js" && echo 1)"
 
 # ---- B. Install here carries the running drive's updates
 . "$LIB/oscopy.sh"

@@ -1,0 +1,50 @@
+name: The setup after the first sign-in (1.6.5)
+# docs/plan-1.6.5.md Part 9, item 2: the setup's "Protect your account" (desktop/oobe65.js), taken and skipped, resumed after restarts, in nine
+# languages, by keyboard; a security key through the real rudolfd-fido.inc and libfido2 with a software key; a stand-in fingerprint reader:
+# oobe165_t.js in Chromium, with pictures; the same steps on Lite: oobe165_ci.py; the session starting the page, not Native, until it is
+# over: setupnative63_t.sh. Checks only, nothing published.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/oobe65.js', 'desktop/a11y25.js', 'desktop/otp60.js', 'desktop/fido61.js', 'desktop/fprint63.js', 'desktop/base_v24.html', 'desktop/shell25.js', 'desktop/shell26.js', 'desktop/styles25.css', 'desktop/build19.py',
+      'iso/sys/rudolfd-fido.inc', 'iso/sys/root/usr/lib/rudolf/session', 'iso/qt/shell2/oobe165_*', 'iso/qt/webkit/oobe165_ci.py', 'iso/qt/host/setupnative63_t.sh', 'iso/qt/host/vfido.py', 'iso/qt/host/fixtures/fidoapi.c', '.github/workflows/oobe165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq gcc zlib1g-dev libfido2-1 libfido2-dev python3-cryptography >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "oobe165_t.js: taken, skipped, resumed; a key through rudolfd, a finger; pictures in nine languages"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/oobe165_t.js "" out --all
+      - name: "setupnative63_t.sh: the page, not Native, until the setup is over"
+        run: sh iso/qt/host/setupnative63_t.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: oobe165-page, retention-days: 7, path: out, if-no-files-found: ignore}
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc xvfb x11-utils imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "oobe165_ci.py: the same steps on the Lite desktop"
+        run: |
+          gcc -O2 -Wall -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p out && cd out && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/oobe165_ci.py $RUNNER_TEMP/rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: oobe165-lite, retention-days: 7, path: out/*.png, if-no-files-found: ignore}

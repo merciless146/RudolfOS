@@ -23,6 +23,12 @@ printf '{"data":{"bd95setup":"1","bd95user":"{}"}}\n' > $RUDOLF_LS
 ok "4. set up (the wizard's last step): Native at the next start, the choice install.sh made kept" $([ "$(t)" = yes ]; echo $?)
 printf '{"data":{"bd95setup":"1","bd95user":"{\\"accts\\":[{\\"n\\":\\"Ann\\",\\"h\\":\\"p2$x$y\\",\\"r\\":\\"admin\\",\\"id\\":\\"uAnn\\"}]}"}}\n' > $RUDOLF_LS
 ok "5. ...with the account the person made: Native" $([ "$(t)" = yes ]; echo $?)
+# 1.6.5 (plan Part 9): the setup goes on after the first sign-in (desktop/oobe65.js) while "bd95oobe2" is kept
+printf '{"data":{"bd95setup":"1","bd95user":"{}","bd95oobe2":"{\\"id\\":\\"uAnn\\",\\"step\\":\\"protect\\"}"}}\n' > $RUDOLF_LS
+ok "5b. the account made, its steps after the first sign-in not over: the page that shows them, not Native yet" $([ "$(t)" = no ]; echo $?) "$(cat $RUDOLF_LS)"
+printf '{"data":{"bd95setup":"1","bd95user":"{}"}}\n' > $RUDOLF_LS
+ok "5c. ...over (taken or skipped): Native" $([ "$(t)" = yes ]; echo $?)
+ok "5d. the page keeps it under that very name" $(grep -q "^const OO65K='bd95oobe2';" $HERE/../../../desktop/oobe65.js; echo $?)
 # the page's own rule is the same one (a1y25.js firstRun: "bd95setup" alone), or a computer set up with the wizard would be
 # sent back to it at every start
 ok "6. the wizard's own rule is \"bd95setup\" alone, which the session now reads the same way" $(grep -q "function firstRun(){if(ld('bd95setup',0)" $HERE/../../../desktop/a11y25.js; echo $?)

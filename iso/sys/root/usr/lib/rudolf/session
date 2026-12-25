@@ -305,7 +305,9 @@ webkit_usable() {
 # "bd95user" no longer counts: the desktop page keeps its placeholder account ("admin", a password nobody chose) under
 # it at its very first start, before the wizard runs, so counting it made Native start at the next start over a computer
 # that had never been set up.
-native_setup_done() { grep -qs '"bd95setup"' "${RUDOLF_LS:-/home/rudolf/.rudolf-ls.json}"; }
+# 1.6.5 (plan-1.6.5 Part 9): the wizard goes on after the first sign-in (the page's oobe65.js), its place kept as "bd95oobe2" until
+# its last step is taken or skipped: a restart before that comes back to the page that shows it, then Native starts.
+native_setup_done() { L=${RUDOLF_LS:-/home/rudolf/.rudolf-ls.json}; grep -qs '"bd95setup"' "$L" && ! grep -qs '"bd95oobe2"' "$L"; }
 native_usable() {
 	[ "$(cat /run/rudolf/engine-choice 2>/dev/null)" = native ] || return 1
 	grep -q 'rudolf.recovery=1' $RCMD && return 1
