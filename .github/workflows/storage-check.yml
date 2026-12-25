@@ -1,0 +1,25 @@
+# 1.6.4 (the owner's functions check, 2026-12-24, F1): Settings › Storage's parts added up to more than was used. storage_t.sh: storage-measure
+# on made-up folders, Steam's folder under its two names and hard links between the parts among them, with the runner's tools and again
+# with BusyBox's, as the image has. (The page is storage56_t.js, in signin163-check.yml; Native's settings_t.sh, in native-apps-check.yml.)
+name: Storage's figures check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['iso/sys/root/usr/lib/rudolf/storage-measure', 'iso/qt/host/storage_t.sh', '.github/workflows/storage-check.yml']
+  pull_request:
+    paths: ['iso/sys/root/usr/lib/rudolf/storage-measure', 'iso/qt/host/storage_t.sh', '.github/workflows/storage-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: BusyBox
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq busybox-static >/dev/null
+      - name: "storage_t.sh: each file counted once, the parts add up to what the disk holds"
+        run: BUSYBOX=/bin/busybox sh iso/qt/host/storage_t.sh

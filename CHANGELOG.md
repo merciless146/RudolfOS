@@ -23,6 +23,7 @@ Summary: Full-disk encryption, USB devices held while the screen is locked, a Fi
 - New: **Personalize**, an app of its own for the background, lock screen, taskbar, colours, sounds and pointer.
 - New: **A third kind of icons, Line**, and desktop widgets that follow the icons' grid and can be resized.
 - New: **Storage shows the whole disk in one bar**, a colour for each kind of thing on it.
+- Fixed: **Storage counts each file once**, so its parts add up to the space that is used.
 - New: **Game controllers** are named when you connect them, and up to four people can play in Emu.
 - New: **Emu plays NES games**, opens games packed as RAR or 7-Zip, and has a menu you can use from the controller.
 - New: **DVDs and CDs**: a disc is recognised, played with its own menus and subtitles, and can be ejected.
@@ -43,6 +44,13 @@ Summary: Full-disk encryption, USB devices held while the screen is locked, a Fi
 ### 1.6.4 in detail
 Every change, newest first, for those who build and check Rudolf OS. (What's new and the release's page show the list above.)
 
+- **Storage's parts add up to what is used** (the owner's functions check, F1: 106.5 GB of parts with 97.9 GB used). Each part was
+  counted by itself, so what two parts lead to was counted twice: Steam's games were, because Steam's folder has two names, and
+  "Linux apps" was made smaller by up to the same amount; so was any file with a second name (a hard link) in another part. Each file is
+  now counted once, under the first part it belongs to: your files, then downloads, then what programs keep.
+- **Storage no longer opens with the browser's own store** (F3: "5.35 MB used of 10.0 GB available to Rudolf OS · IndexedDB"). An
+  account whose files are on the disk does not see it; one whose files are kept inside the desktop, such as Guest, reads how much
+  they take and how much room there is. The Developer console's Storage tab still has the browser's figures.
 - **Native: a window's edges and corners are grabbed where people press them** (the owner's functions check, F8: Oracle's "edges/corners
   can't be grabbed"). Only 4 px inside an edge took a press, at the corners too; the owner's presses, read on the ThinkPad, were up to
   3 px outside or 5 to 15 px inside. Every window now has a grab area of 6 px outside its edges, always right behind it, and bottom

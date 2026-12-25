@@ -2,8 +2,8 @@
 # 1.5.6 (1.5.5's plan, item 4): what fills the disk, for Settings › Storage and backup. Started by rudolfd
 # (POST storage/measure); counting a large Steam library takes a while, so it writes its answer to a file:
 #   storage-measure OUT.json
-# Sizes are in bytes (du -sxk, so on the disk itself, and a folder is never counted twice: each place is
-# measured once, and the folders Linux apps see are the accounts' own). Each line:
+# Sizes are in bytes (du -sxk, so on the disk itself), and every file is counted once, however many names or ways lead to it (see
+# "Counted once" below). Each line:
 #   files      the accounts' Desktop, Documents, Pictures, Music and Videos (per account in "accounts", as the lines below marked *)
 #   home     * the accounts' other folders (what a person or a program put beside those)
 #   appdata  * what apps keep in an account's folder: its hidden folders (settings, caches)
@@ -25,31 +25,58 @@
 #   updates    the system and its spare slot (/persist/os)
 # The rest of the used space is what the disk says is used, minus all of these. The places can be moved for the
 # host test (STORAGE_PERSIST, STORAGE_HOME, STORAGE_FLATPAK, STORAGE_DL).
+#
+# Counted once (1.6.4, the functions check's F1: the parts added up to 106.5 GB with 97.9 GB used). There was a du for each place, so
+# what two places lead to was counted in both: Steam's folder has two names (its app makes data a link to
+# .local/share), so its games were counted twice; and a file with two names (a hard link) once in each place. Now ONE du is given
+# every place where people's files are, and du counts a file or a folder only the first time it comes to it. So the order below says which part a file with
+# two names is shown under, and a folder given before the one it lies in is left out of that one (Steam's games of the apps' data):
+#   1. each account in turn: its Desktop, Documents, Pictures, Music and Videos; Emu's games; its Downloads; Windows apps; Steam's
+#      games, then its other Linux apps' data; the Trash; its other hidden folders
+#   2. the downloads store
+#   3. each account in turn: whatever else is in its folder ("home")
+#   4. the shared home's data of Linux apps (Steam's games first); the shared game library
+# So what a person keeps comes before what programs keep, and a file that is in the Trash and in Documents too is shown as Documents
+# (emptying the Trash would not free it). What only the system writes (the Linux apps themselves, Debian, Blitzen's model, the system)
+# has no file in common with these or with one another, and each has a du of its own: BusyBox's du, the image's, gets slower with the
+# square of the names it has to remember, and the Linux apps alone are some hundred thousand.
 OUT=${1:?usage: storage-measure OUT.json}
 P=${STORAGE_PERSIST:-/persist}; H=${STORAGE_HOME:-/home/rudolf}; FP=${STORAGE_FLATPAK:-/var/lib/flatpak}; DL=${STORAGE_DL:-/run/rudolf/dl}
-sz() { t=0; for f in "$@"; do [ -e "$f" ] || continue; k=$(du -sxk "$f" 2>/dev/null | tail -1 | cut -f1); t=$((t + ${k:-0} * 1024)); done; echo $t; }
 START=$(date +%s)
-ACC=""; FILES=0; TRASH=0; DOWN=0; GAMES=0; HOME=0; APPD=0; WINE=0; ALIN=0; STEAM=0
-steamof() { sz "$1/com.valvesoftware.Steam/.local/share/Steam/steamapps" "$1/com.valvesoftware.Steam/data/Steam/steamapps"; }
+M=$(mktemp -d "$OUT.XXXXXX") || exit 1; trap 'rm -rf "$M"' EXIT; trap 'exit 1' HUP INT TERM
+# place KEY PATH...: each PATH there is goes on du's list, then a mark: an empty file of our own named after KEY. du says nothing at
+# all about a place it has counted already, and a name may hold anything, a new line too: so a size belongs to the mark after it.
+N=0; L=own
+place() { k=$1; shift; for f in "$@"; do [ -e "$f" ] || continue; N=$((N + 1)); : > "$M/$N.$k"; printf '%s\0%s\0' "$f" "$M/$N.$k" >> "$M/list-$L"; done; }
+steamof() { place "$1" "$2/com.valvesoftware.Steam/.local/share/Steam/steamapps" "$2/com.valvesoftware.Steam/data/Steam/steamapps"; }
 mounted() { grep -q " $1 " /proc/mounts 2>/dev/null; }
-for a in "$P"/accounts/*/; do
-	[ -d "$a" ] || continue; id=$(basename "$a")
-	f=0; h=0; ad=0; w=0; l=0; s=0
-	for e in "$a"* "$a".[!.]*; do [ -e "$e" ] || continue
-		case "${e##*/}" in Downloads|.Trash) continue;; Desktop|Documents|Pictures|Music|Videos) f=$((f + $(sz "$e")));;
-		.wine) w=$((w + $(sz "$e")));; .var) s=$(steamof "$e/app"); l=$(sz "$e/app"); ad=$((ad + $(sz "$e") - l)); l=$((l - s)); [ $l -lt 0 ] && l=0;;
-		.*) ad=$((ad + $(sz "$e")));; *) h=$((h + $(sz "$e")));; esac; done
-	g=$(sz "${a}Games/GB" "${a}Games/SNES" "${a}Games/DS" "${a}Games/N64" "${a}Games/DC" "${a}Games/MD" "${a}Games/PS1"); GAMES=$((GAMES + g)); h=$((h - g)); [ $h -lt 0 ] && h=0
-	HOME=$((HOME + h)); APPD=$((APPD + ad)); WINE=$((WINE + w)); ALIN=$((ALIN + l)); STEAM=$((STEAM + s))
-	t=$(sz "$a.Trash"); d=0; mounted "${a}Downloads" || d=$(sz "${a}Downloads")
-	FILES=$((FILES + f)); TRASH=$((TRASH + t)); DOWN=$((DOWN + d))
+set -- "$P"/accounts/*/   # (the accounts as they are now: each keeps its number to the end, whatever is made or deleted meanwhile)
+n=0; for a in "$@"; do n=$((n + 1)); [ -d "$a" ] || continue
+	place files$n "${a}Desktop" "${a}Documents" "${a}Pictures" "${a}Music" "${a}Videos"
+	place games$n "${a}Games/GB" "${a}Games/SNES" "${a}Games/DS" "${a}Games/N64" "${a}Games/DC" "${a}Games/MD" "${a}Games/PS1"
+	mounted "${a}Downloads" || place downloads$n "${a}Downloads"   # (a mount of the store: the store's, below)
+	place wine$n "$a.wine"; steamof steam$n "$a.var/app"; place linux$n "$a.var/app"; place trash$n "$a.Trash"
+	place appdata$n "$a".[!.]* "$a"..?*
+done
+place downloads0 "$DL"
+n=0; for a in "$@"; do n=$((n + 1)); place home$n "$a"; done
+steamof steam0 "$H/.var/app"; place linux0 "$H/.var/app"
+if mounted "$H/Games"; then place games0 "$P/home/rudolf/Games"; else place games0 "$H/Games"; fi
+L=apps; place linux0 "$FP"; L=debian; place debian0 "$P/debian/"; L=system; place ai0 "$P/ai"; place updates0 "$P/os"
+# (a du takes up to 1 MB of names: past that, thousands of places, xargs starts another, which knows nothing of the first's)
+eval "$(for l in "$M"/list-*; do xargs -0 -s 1000000 du -sxk < "$l" 2>/dev/null; done | awk -v m="$M/" '
+	{ t = index($0, "\t"); if (!t) next; p = substr($0, t + 1)
+	  if (index(p, m) == 1) { split(substr(p, length(m) + 1), x, "."); if (got) s[x[2]] += kb; got = 0 }
+	  else if (!got) { kb = substr($0, 1, t - 1) + 0; got = 1 } }
+	END { for (k in s) printf "V_%s=%.0f\n", k, s[k] * 1024 }')"
+v() { eval "R=\${V_$1:-0}"; }
+ACC=""; FILES=0; HOME=0; APPD=0; WINE=0; TRASH=0; v downloads0; DOWN=$R; v linux0; FLAT=$R; v steam0; STEAM=$R; v games0; GAMES=$R
+v debian0; DEB=$R; v ai0; AI=$R; v updates0; UPD=$R
+n=0; for a in "$@"; do n=$((n + 1)); [ -d "$a" ] || continue; id=$(basename "$a")
+	v files$n; f=$R; v home$n; h=$R; v appdata$n; ad=$R; v wine$n; w=$R; v linux$n; l=$R; v steam$n; s=$R; v games$n; g=$R; v trash$n; t=$R; v downloads$n; d=$R
+	FILES=$((FILES + f)); HOME=$((HOME + h)); APPD=$((APPD + ad)); WINE=$((WINE + w)); FLAT=$((FLAT + l)); STEAM=$((STEAM + s)); GAMES=$((GAMES + g)); TRASH=$((TRASH + t)); DOWN=$((DOWN + d))
 	ACC="$ACC${ACC:+,}{\"id\":\"$(printf %s "$id" | tr -cd 'A-Za-z0-9_-')\",\"files\":$f,\"home\":$h,\"appdata\":$ad,\"wine\":$w,\"linux\":$l,\"steam\":$s,\"games\":$g,\"trash\":$t,\"downloads\":$d}"
 done
-DOWN=$((DOWN + $(sz "$DL")))
-# (the shared home's Linux apps' data: not when the shared home is an account's own folder, counted above)
-HS=0; HV=0; case "$(readlink -f "$H" 2>/dev/null)" in "$(readlink -f "$P/accounts" 2>/dev/null)"/*) ;; *) HS=$(steamof "$H/.var/app"); HV=$(sz "$H/.var/app");; esac
-FLAT=$(( $(sz "$FP") + HV - HS + ALIN )); [ $FLAT -lt 0 ] && FLAT=0; STEAM=$((STEAM + HS))
-DEB=$(sz "$P/debian/"); if mounted "$H/Games"; then GAMES=$((GAMES + $(sz "$P/home/rudolf/Games"))); else GAMES=$((GAMES + $(sz "$H/Games"))); fi; AI=$(sz "$P/ai"); UPD=$(sz "$P/os")
 set -- $(df -kP "$P" 2>/dev/null | tail -1); TOT=$(( ${2:-0} * 1024 )); USED=$(( ${3:-0} * 1024 )); FREE=$(( ${4:-0} * 1024 ))
 SUM=$((FILES + HOME + APPD + WINE + TRASH + DOWN + FLAT + STEAM + DEB + GAMES + AI + UPD)); REST=$((USED - SUM)); [ $REST -lt 0 ] && REST=0
 printf '{"ok":true,"time":%s,"took":%s,"disk":{"total":%s,"used":%s,"free":%s},"items":{"files":%s,"home":%s,"appdata":%s,"wine":%s,"trash":%s,"downloads":%s,"flatpak":%s,"steam":%s,"debian":%s,"games":%s,"ai":%s,"updates":%s,"rest":%s},"accounts":[%s]}\n' \

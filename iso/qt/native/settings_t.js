@@ -1270,6 +1270,11 @@ async function checkStor() {
     put(6e12, 'measure', ['Old project', 0, 0, 'Not counted yet', '—'], 1); await wait(1500); const early = /snap fresh 6000000000000/.test(acts());
     put(7e12, 'count', ['Old project', 3, 20, '3 file(s)', '20 B'], 0);
     ok('S11. ...its own answer is waited for and drawn, and the button goes when nothing is left to count', !early && await until(() => /snap fresh 7000000000000/.test(acts()), 6000) && await until(() => !rect('hcn'), 4000), [early, rect('hcn'), lines('act').slice(-3)]) }
+  // (1.6.4, F3) the desktop's own store: the page's words when the account's files are in it, nothing (no bar, no line) when they are on the disk
+  { const f = path.join(D, 'ls.json'), k = 'bd95stor:uAnnA1b2', put = (t, top) => { const o = JSON.parse(fs.readFileSync(f)), v = JSON.parse(o.data[k]); v.t = t; v.op = 'measure'; v.top = top; o.data[k] = JSON.stringify(v); o.gen = (o.gen || 1) + 1; fs.writeFileSync(f + '.t', JSON.stringify(o)); fs.renameSync(f + '.t', f) };
+    const again = async (t, top) => { pageAsk('sys'); await until(() => line('page') == 'sys', 5000); pageAsk('stor'); await until(() => line('page') == 'stor', 5000); await wait(600); put(t, top); const n = await until(() => new RegExp('snap fresh ' + t).test(acts()), 6000); await wait(500); return n };
+    const a = await again(8e12, 'The files, settings and games kept inside the desktop take 5.35 MB. There is room for 10.0 GB in all.'), ra = rect('sti2'), b = await again(9e12, ''), rb = rect('sti2');
+    ok('S12. The desktop\'s own store: a line for an account whose files are in it, none for one whose files are on the disk', a && !!ra && b && !rb, [a, ra, b, rb]) }
   // (1.6.3, the owner, 2026-11-29) Make a Rudolf OS USB stick is in Update and recovery alone now
   natStop(); natStart('upd'); await until(() => rect('body') && line('page') == 'upd', 20000); await wait(1500);
   { await scrollTo('stks'); await pick('stks', 1, 2); await wait(600); await scrollTo('stkm0'); click(rect('stkm0')); await until(() => /elevate Make a Rudolf OS USB stick on sdb/.test(acts()), 3000);

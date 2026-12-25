@@ -64,15 +64,17 @@ async function native() {
   await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return');
   await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await until(() => ndesk(K), 30000); await wait(4000);
   const pins = async () => { const s = await (await fetch(BASE + '/api/desktop/settings', {headers: {'X-Rudolf-Token': 'tok160same'}})).json(); return s.pins };
+  const SEEN = new Set();
   for (const [n, m, row] of STEPS) {
     const [k, a] = m.split(':'); let q = null;
     if (k == 'start') { for (let t = 0; t < 3 && !nlines('mrow').length; t++) { if (nst('menu') == '1') { xdo('key Escape'); await wait(1500) }   /* (its rows come with the catalogue: opened again until they are there) */
         xdo('mousemove ' + nhit('start -').map(Math.round).join(' ') + ' click 1'); await until(() => nlines('mrow').length, 12000) } await wait(800);
       if (!nlines('mrow').length) fs.copyFileSync(path.join(D, 'state'), path.join(OUT, 'state.nostart.txt'));
-      for (let j = 0; j < 40 && !nrow(a) && nlines('mrow').length; j++) { const f = nlines('mrow')[0].split(' ').map(Number); xdo('mousemove ' + (f[2] + f[4] / 2) + ' ' + (f[3] + 200) + ' click 5'); await wait(250) } await wait(300); q = nrow(a) }
+      for (let j = 0; j < 40 && !nrow(a) && nlines('mrow').length; j++) { const f = nlines('mrow')[0].split(' ').map(Number); xdo('mousemove ' + (f[2] + f[4] / 2) + ' ' + (f[3] + 200) + ' click 5'); await wait(250); nlines('mrow').forEach(x => SEEN.add(x.split(' ')[1])) } await wait(300); q = nrow(a) }
     if (k == 'pin' || k == 'open') q = nhit('pin ' + a); if (k == 'desk') q = ndesk(a);
     if (k == 'win') { const cl = nlines('client').find(x => new RegExp(' app=' + a + ' ').test(x)); if (cl) q = nhit('win ' + cl.split(' ')[1]) }
-    if (!q) { OUTS.nat[n] = {err: 'no ' + m}; continue }
+    /* (what the shell had on the screen then, said in the log: it failed on GitHub alone, on 2026-12-25) */
+    if (!q) { OUTS.nat[n] = {err: 'no ' + m}; if (k == 'start') console.log('note ' + m + ': menu ' + nst('menu') + '; rows seen: ' + [...SEEN].join(' ') + '; now: ' + nlines('mrow').slice(0, 40).map(x => x.slice(0, 70)).join(' / ')); continue }
     if (k == 'open') { xdo('mousemove ' + q.map(Math.round).join(' ') + ' click 1'); await until(() => nlines('client').some(l => new RegExp(' app=' + a + ' ').test(l)), 30000); await wait(4000); OUTS.nat[n] = {pins: await pins()}; continue }
     xdo('mousemove ' + q.map(Math.round).join(' ') + ' click 3'); await until(() => nlines('cmitem').length, 8000); await wait(300);
     const ics = nlines('cmicon').map(l => l.split(' ')); OUTS.nat[n + ':menu'] = nlines('cmitem').map((l, j) => { const b = l.split(' '), ic = ics.find(x => x[1] == String(j)); return (b[3] == '1' ? '-' : '') + (ic ? ic.slice(2).join(' ') : '') + l.slice(l.lastIndexOf('|') + 1) }).join('|');
