@@ -27,6 +27,8 @@ Every change, newest first, for those who build and check Rudolf OS.
   screen (`/run/xvfb`) and the framebuffer (`/dev/fb0`) can be opened by the system alone, not by the accounts' programs. A program allowed to
   show windows can still send keys to other windows through the display itself, as on any X desktop. Checked by `madeup165_t.sh` with the
   kernel's own made-up devices, with the check and without it.
+- **The window manager without root, prepared** (1.6.5 Part 8): what `rudolf-display` does as root today, listed from its code and from traced
+  runs on each desktop engine, and the numbers the change will be compared with (`wm165-check.yml`). Nothing in the system changes yet.
 - **The input delay on the native desktop, measured** (plan-1.6.5 Part 6, item 1). The time from a key, a click, a drag or the Start menu
   to the frame that shows it is now measured by a test, from outside and by the desktop itself, under Xvfb and in QEMU, and is the starting
   point for making the desktop faster (docs/latency-1.6.5.md). The native Task Manager shows it too when asked: a right-click on Performance,
