@@ -4,8 +4,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 "What's new" and the notification after an update show. The newest version comes first.
 
 ## 1.6.5 (in progress)
-Summary: Notifications that stay in the list, and sound that keeps its place when the computer is busy.
+Summary: Notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat in games on a home network.
 
+- New: **Games on your home network can carry typed chat**, once Rifthelm and Flashpoint offer it. A team's words reach that team only, nobody can write under another's name, and nothing written is kept.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy.**
 
