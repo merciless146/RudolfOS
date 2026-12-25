@@ -325,6 +325,7 @@ typedef struct { char name[40]; int x, y, w, h, ws; GtkWidget *bar, *barea, *wal
 static Mon MON[3]; static int NMON = 1, MONK_CUR, HOV_BAR, PRS_BAR, MON_DRAWK, WALL_SIDE, MENU_MON, FL_MON, STATE_LATER;
 static void mon_walls_queue(void); static void mon_bars_queue(void);
 static void state_write(void); static void kb_sync(void);
+static int LAT_ON; static void lat_menu(void);   /* (1.6.5 Part 6, item 1: the input delay, below) */
 typedef struct JV JV; static void di_layout(void); static void di_load(JV *cat); static int di_shown(void); static int di_n(void);
 static gint64 ICONS_SINCE; static double DI_T; static void desk_quick(JSCValue *v);   /* (when the account signed in, until its desktop's icons are there: the log's line) */   /* (the desktop's icons, below) */
 static gint64 UNLOCK_T; static void sys_load(JV *v); static void sc_load(JV *v); static void wg_paint(cairo_t *cr); static void wg_load(JV *v); static void jumps_load(JV *v); static void wg_dirty_kind(const char *t); static void wg_picker(void);   /* (the widgets, below) */
@@ -2212,12 +2213,78 @@ static void frame_release(Client *c, XButtonEvent *e)
 	int b = c->press; c->press = 0; frame_draw(c);
 	if (b && b == btn_at(c, e->x, e->y)) { if (b == 1) wm_minimise(c); else if (b == 2) wm_maximise(c, !c->max); else if (b == 4) dots_menu(c); else wm_close(c); }
 }
+static int XI_OP;
+/* ---- 1.6.5 (docs/plan-1.6.5.md Part 6, item 1): the input delay, from an input event to the frame that shows it (docs/latency-1.6.5.md)
+   Off unless asked for, and then nothing here runs: a test sets RUDOLF_NATIVE_LAT=FILE; the native Task Manager asks every 2 s while its
+   "Input delay" is shown, and it ends by itself 10 s after the last ask. Four kinds: a key (to the window that has it drawn again), a click
+   (the same), a window dragged by its title bar or an edge (to the window there), and the Start menu (to its first frame).
+   From: the X server's own time of the event (whole milliseconds of CLOCK_MONOTONIC, so a figure can read up to 1 ms too long). To: the frame
+   painted (GDK_EXPOSE, then the frame clock's "after-paint": GDK has copied it to the window by then) and the X server done with it (XSync).
+   "wait" is the part before this program had the event: long when the main loop was held up (Part 6, item 4). The screen's own refresh is after
+   all of it. An input nothing is drawn for (a key that does nothing) is let go after a second. Never a key on the sign-in or the lock screen:
+   not its delay, nor that there was one. */
+enum { LAT_KEY, LAT_CLICK, LAT_DRAG, LAT_MENU, LAT_KINDS }; enum { LAT_KEEP = 200 };
+static const char *const LAT_NAME[LAT_KINDS] = { "key", "click", "drag", "menu" };
+typedef struct { double ms[LAT_KEEP], wait[LAT_KEEP]; int n; double t0, rx; GdkWindow *top; int pend; } LatK;
+static LatK LATK[LAT_KINDS]; static int LAT_ON; static const char *LATF; static gint64 LAT_END; static guint LAT_WT; static Time LAT_XT; static double LAT_RX;
+static double lat_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+/* the X server's 32-bit time as this clock's (0: not this computer's clock, or an event too old to be one of now) */
+static double lat_at(guint32 t, double now) { gint32 ago = (gint32)((guint32)(guint64)now - t); if (!t || ago < -4 || ago > 60000) return 0; if (ago < 0) ago = 0; return floor(now) - ago; }
+static int lat_dcmp(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
+static double lat_pc(const double *v, int n, double p) { double s[LAT_KEEP]; if (!n) return 0; memcpy(s, v, n * sizeof *s); qsort(s, n, sizeof *s, lat_dcmp); return s[(int)lround(p * (n - 1))]; }
+/* a line per kind: KIND KEPT TOTAL MEDIAN P95 WAIT-MEDIAN WAIT-P95; for a test, each figure as well */
+static char *lat_text(int all)
+{
+	GString *g = g_string_new(NULL);
+	for (int k = 0; k < LAT_KINDS; k++) { LatK *l = &LATK[k]; int m = MIN(l->n, LAT_KEEP);
+		g_string_append_printf(g, "%s %d %d %.1f %.1f %.1f %.1f\n", LAT_NAME[k], m, l->n, lat_pc(l->ms, m, .5), lat_pc(l->ms, m, .95), lat_pc(l->wait, m, .5), lat_pc(l->wait, m, .95));
+		if (all && m) { g_string_append_printf(g, "%s-each", LAT_NAME[k]); for (int i = l->n - m; i < l->n; i++) g_string_append_printf(g, " %.2f/%.2f", l->ms[i % LAT_KEEP], l->wait[i % LAT_KEEP]); g_string_append_c(g, '\n'); } }
+	return g_string_free(g, FALSE);
+}
+static gboolean lat_write(gpointer d) { (void)d; LAT_WT = 0; if (!LATF) return G_SOURCE_REMOVE; char *t = lat_text(1), *f = g_strdup_printf("%s.tmp", LATF); if (g_file_set_contents(f, t, -1, NULL)) rename(f, LATF); g_free(f); g_free(t); return G_SOURCE_REMOVE; }
+static void lat_add(int k, double t0, double rx)
+{
+	XSync(DPY, False); double now = lat_now(), ms = now - t0; if (ms < 0 || ms > 5000) return;
+	LatK *l = &LATK[k]; l->ms[l->n % LAT_KEEP] = ms; l->wait[l->n % LAT_KEEP] = MAX(0, rx - t0); l->n++;
+	if (LATF && !LAT_WT) LAT_WT = g_timeout_add(400, lat_write, NULL);   /* (never in the way of what is being timed) */
+}
+static void lat_painted(GdkFrameClock *c, gpointer top)
+{
+	g_signal_handlers_disconnect_by_func(c, G_CALLBACK(lat_painted), top);
+	for (int k = 0; k < LAT_KINDS; k++) if (LATK[k].pend == 2 && LATK[k].top == top) { LATK[k].pend = 0; lat_add(k, LATK[k].t0, LATK[k].rx); }
+}
+static void lat_arm(int k, guint32 xt, double now, GdkWindow *top) { double t0 = lat_at(xt, now); LatK *l = &LATK[k]; if (!t0 || (l->pend && now - l->rx < 1000)) return; l->t0 = t0; l->rx = now; l->top = top; l->pend = 1; }
+static int lat_check(void) { if (LAT_ON && !LATF && g_get_monotonic_time() > LAT_END) { LAT_ON = 0; memset(LATK, 0, sizeof LATK); gdk_event_handler_set((GdkEventFunc)gtk_main_do_event, NULL, NULL); } return LAT_ON; }
+static void lat_event(GdkEvent *e, gpointer d)
+{
+	(void)d; int k = -1; if (!lat_check()) { gtk_main_do_event(e); return; }
+	if (e->type == GDK_KEY_PRESS && !e->key.is_modifier && !LOCKED && !(SIGN && gtk_widget_get_visible(SIGN))) k = LAT_KEY; else if (e->type == GDK_BUTTON_PRESS) k = LAT_CLICK;
+	GdkWindow *in = k >= 0 && e->any.window ? g_object_ref(gdk_window_get_effective_toplevel(e->any.window)) : NULL;
+	if (e->type == GDK_BUTTON_RELEASE) LAT_RX = lat_now();   /* (the Start button opens its menu as it is let go) */
+	if (in) lat_arm(k, gdk_event_get_time(e), LAT_RX = lat_now(), in);
+	if (e->type == GDK_EXPOSE && e->any.window) { GdkWindow *t = gdk_window_get_effective_toplevel(e->any.window); double now = lat_now();
+		for (int i = 0; i < LAT_KINDS; i++) if (LATK[i].pend == 1 && LATK[i].top == t) { if (now - LATK[i].rx > 1000) { LATK[i].pend = 0; continue; }
+			LATK[i].pend = 2; GdkFrameClock *c = gdk_window_get_frame_clock(t); g_signal_handlers_disconnect_by_func(c, G_CALLBACK(lat_painted), t); g_signal_connect(c, "after-paint", G_CALLBACK(lat_painted), t); } }
+	gtk_main_do_event(e);
+	if (in) { if (LATK[k].top == in && (gdk_window_is_destroyed(in) || !gdk_window_is_visible(in))) LATK[k].pend = 0; g_object_unref(in); }   /* (the input closed its window: Escape on the Start menu) */
+}
+static void lat_start(void) { if (LAT_ON) return; memset(LATK, 0, sizeof LATK); LAT_ON = 1; gdk_event_handler_set(lat_event, NULL, NULL); }
+static void lat_menu(void) { if (!lat_check()) return; guint32 t = gtk_get_current_event_time(); lat_arm(LAT_MENU, t ? t : (guint32)LAT_XT, LAT_RX, gtk_widget_get_window(MENU)); }   /* (menu_toggle: by the Start button let go, or by the Super key, which X gives before GTK) */
+static void lat_x(const XEvent *e) { if (e->type == KeyPress || e->type == KeyRelease) { LAT_XT = e->xkey.time; LAT_RX = lat_now(); } else if (e->type == GenericEvent && XI_OP >= 0 && e->xcookie.extension == XI_OP && e->xcookie.data && (e->xcookie.evtype == XI_RawKeyPress || e->xcookie.evtype == XI_RawKeyRelease)) { LAT_XT = ((XIRawEvent *)e->xcookie.data)->time; LAT_RX = lat_now(); } }
+/* Task Manager's ask: its window's property _RUDOLF_LATASK written (no _RUDOLF_ASK: two asks close together would share the one, and a button's
+   be lost); the figures as they are now go into its _RUDOLF_LAT. Only from the native Task Manager's own window */
+static void lat_prop(Client *c, const XPropertyEvent *p)
+{
+	static Atom A; if (!A) A = XInternAtom(DPY, "_RUDOLF_LATASK", False); if (p->atom != A || p->state != PropertyNewValue || strcmp(c->nk, "taskmgr")) return;
+	Window w = c->w; LAT_END = g_get_monotonic_time() + 10 * G_USEC_PER_SEC; lat_start(); char *t = lat_text(0);
+	XChangeProperty(DPY, w, XInternAtom(DPY, "_RUDOLF_LAT", False), A_UTF8, 8, PropModeReplace, (const unsigned char *)t, (int)strlen(t)); XFlush(DPY); g_free(t);
+}
 static double snd_play(const char *k); static void snd_set(JV *s); static void snd_cat(JV *v);   /* (the desktop's sounds, below: report 2) */
 static void power(const char *what); static int sc_key(XKeyEvent *e); static void sc_grab(void); static void xi_raw_init(void); static void kb_sync(void);
-static int XI_OP; static void xi_raw(XIRawEvent *r, int press);
+static void xi_raw(XIRawEvent *r, int press);
 static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 {
-	(void)ev; (void)d; XEvent *e = xev; Client *c;
+	(void)ev; (void)d; XEvent *e = xev; Client *c; if (LAT_ON) lat_x(e);
 	switch (e->type) {
 	case KeyPress:   /* (the page's global shortcuts: item 5, sc_key) */
 		if (ws_drag_key(&e->xkey)) return GDK_FILTER_REMOVE;   /* (1.6.3 Part 29, item 7: Esc while dragging into a workspace) */
@@ -2277,7 +2344,7 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 	case PropertyNotify:
 		if ((c = client_of(e->xproperty.window)) && c->w == e->xproperty.window && (e->xproperty.atom == XA_WM_NAME || e->xproperty.atom == A_NNAME)) { wm_title(c); frame_draw(c); bar_redraw(); state_write(); }
 		if (c && c->w == e->xproperty.window && A_MOTIF && (e->xproperty.atom == A_MOTIF || e->xproperty.atom == A_GTKFE)) csd_update(c);   /* (1.6.1 Part 15) */
-		if (c && c->w == e->xproperty.window) native_prev(c, &e->xproperty);   /* (1.6.3 Part 3, PR 4: the native Settings' working copy) */
+		if (c && c->w == e->xproperty.window) { native_prev(c, &e->xproperty); lat_prop(c, &e->xproperty); }   /* (1.6.3 Part 3, PR 4: the native Settings' working copy; 1.6.5 Part 6: Task Manager's Input delay) */
 		return GDK_FILTER_CONTINUE;
 	case Expose:
 		if ((c = client_of(e->xexpose.window)) && c->frame == e->xexpose.window) { if (!e->xexpose.count) frame_draw(c); return GDK_FILTER_REMOVE; }
@@ -2298,7 +2365,7 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 		if ((c = client_of(e->xbutton.window)) && (c->frame == e->xbutton.window || rz_of(c, e->xbutton.window) >= 0)) { frame_release(c, &e->xbutton); return GDK_FILTER_REMOVE; }
 		return GDK_FILTER_CONTINUE;
 	case MotionNotify:
-		if (DRAG.c) { drag_motion(e->xmotion.x_root, e->xmotion.y_root); return GDK_FILTER_REMOVE; }
+		if (DRAG.c) { double rx = LAT_ON ? lat_now() : 0, t0 = LAT_ON ? lat_at((guint32)e->xmotion.time, rx) : 0; drag_motion(e->xmotion.x_root, e->xmotion.y_root); if (t0 && lat_check()) lat_add(LAT_DRAG, t0, rx); return GDK_FILTER_REMOVE; }
 		if ((c = client_of(e->xmotion.window)) && c->out == e->xmotion.window) { XDefineCursor(DPY, c->out, cursor_for(edge_at(c, e->xmotion.x - RZO(), e->xmotion.y - RZO()))); return GDK_FILTER_REMOVE; }
 		if ((c = client_of(e->xmotion.window)) && rz_of(c, e->xmotion.window) >= 0) { int x = e->xmotion.x, y = e->xmotion.y; rz_to_frame(c, rz_of(c, e->xmotion.window), &x, &y);
 			XDefineCursor(DPY, e->xmotion.window, cursor_for(edge_at(c, x, y))); return GDK_FILTER_REMOVE; }
@@ -3952,6 +4019,7 @@ static void menu_toggle(void)
 	MX = MAX(mlx, x0); MY = MAX(mty + TOPRES, y0); MW = MIN(mrx, x1) - MX; MH = MIN(top || tb_side() ? mby : mby - BARH, y1) - MY;
 	if (MBG) g_object_unref(MBG); MBG = screen_copy(MX, MY, MW, MH);
 	gtk_window_resize(GTK_WINDOW(MENU), MW, MH); gtk_widget_set_size_request(MAREA, MW, MH); gtk_window_move(GTK_WINDOW(MENU), MX, MY);
+	if (LAT_ON) { gtk_widget_realize(MENU); lat_menu(); }   /* (1.6.5 Part 6, item 1) */
 	caret_restart(); gtk_widget_show_all(MENU); gtk_window_present(GTK_WINDOW(MENU)); gtk_widget_grab_focus(MAREA); wm_restack();
 	{ double sx = MBX * Z, sy = MBY * Z + MBH * Z; lp_hit_mid("start", NULL, &sx, &sy, NULL); lp_menu_open(MENU, MX, MY, LP_SMO, MBX * Z, MBY * Z, MBW * Z, MBH * Z, sx, sy, 0); }   /* (Part 17b) */
 	snd_play("menu");   /* (1.6.0, the Rudolf sounds: the start menu opening, as the page's #menu shown: sndrs60.js) */
@@ -11114,6 +11182,7 @@ static void mon_state(GString *s)
 static void state_write(void)
 {
 	if (!STATEF) return;
+	if (LATF) { static char h[600]; if (!h[0]) snprintf(h, sizeof h, "%s.hold", LATF); if (!access(h, F_OK)) return; }   /* (1.6.5 Part 6, item 1: this file is written at every drawing: not while the delay is timed) */
 	if (MONK_CUR) { STATE_LATER = 1; return; }   /* (1.6.1 Part 1: another monitor's taskbar's places in HITS: once they are back) */
 	GString *s = g_string_new(NULL); int by = bar_y(), bx = bar_x();
 	g_string_append_printf(s, "look %s|%s|%d prev=%d\n", S.accent[0] ? S.accent : "-", S.twstyle[0] ? S.twstyle : "-", is_dark(), PREV_S ? 1 : 0);   /* (the accent colour, the title bars' style, dark: as drawn) */
@@ -11428,7 +11497,7 @@ int main(int argc, char **argv)
 			g_setenv("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1", TRUE); g_setenv("WEBKIT_SKIA_CPU_PAINTING_THREADS", n, TRUE); }
 		else if (!strncmp(argv[i], "--base=http://", 14)) { char h[64]; int p = 0; if (sscanf(argv[i] + 14, "%63[^:/]:%d", h, &p) == 2 && p > 0) { snprintf(HOST, sizeof HOST, "%s", h); PORT = p; } }
 	}
-	STATEF = getenv("RUDOLF_NATIVE_STATE");
+	STATEF = getenv("RUDOLF_NATIVE_STATE"); LATF = getenv("RUDOLF_NATIVE_LAT"); if (LATF && !*LATF) LATF = NULL;
 	/* (1.6.0, the owner's report 2: no sound from the app windows on the Vivobook) WebKit gave each media element (<audio>, <video>:
 	   the Media Player, games, videos) a PulseAudio stream of its own, with the element's volume and mute set on the stream itself
 	   and the stream named by its role (media.role "music"). PulseAudio keeps a stream's volume by that name (module-stream-restore,
@@ -11515,7 +11584,7 @@ int main(int argc, char **argv)
 	g_timeout_add_seconds(2, rest_tick, NULL);   /* (1.6.1 Part 23 C: idle windows give their memory back) */
 	teval_init(); clip_init();
 	mon_start();   /* (1.6.1 Part 1: the other monitors' wallpapers, taskbars and covers) */
-	state_write();
+	state_write(); if (LATF) lat_start();   /* (1.6.5 Part 6, item 1: a test asks for the input delay) */
 	gtk_main();
 	return 0;
 }

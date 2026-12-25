@@ -1,0 +1,153 @@
+# 1.6.5 (docs/plan-1.6.5.md Part 6, item 1): the input delay on the real release's native desktop in QEMU: the newest beta, signed in, with
+# this tree's rudolf-native in its place (the readout is in it), Notepad open; then the cases of host/fixtures/lagcases.py, each timed from
+# outside (latprobe.c, static, on an extra disk: XTest, then the screen read until it changes) and by rudolf-native itself. The numbers go to
+# lag165-qemu.json. QEMU's graphics card has no GPU and no refresh of its own, and a runner's processors are not a laptop's: these numbers
+# are for one build against another on the same kind of machine, never for how a laptop feels (docs/latency-1.6.5.md).
+# The way there (an account on Standard, then Native) is comp164_q.py's.
+#   python3 lag165_q.py REL-DIR    (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root; LAG165_FIX=DIR holding latprobe and, to measure a
+#                                   build other than the release's own, rudolf-native)   LAG165_N, LAG165_ROUNDS
+import os, sys, time, re, subprocess, shutil, struct, json
+HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
+sys.path.insert(0, HERE); sys.path.insert(0, QT); sys.path.insert(0, os.path.join(QT, 'host', 'fixtures'))
+import sbvm
+from guest import Guest
+from ser import Ser
+import lagcases as L
+REL = os.path.abspath(sys.argv[1]); PARTS = os.environ.get('SB_PARTS', '/nonexistent'); FIX = os.environ['LAG165_FIX']
+N, ROUNDS = os.environ.get('LAG165_N', '20'), os.environ.get('LAG165_ROUNDS', '5')
+LOG = open('lag165.txt', 'w'); R = []; T0 = time.time(); NUM = {'where': 'QEMU (std VGA, no GPU), the newest beta\'s native desktop', 'cases': []}
+def out(*a):
+    s = ' '.join(str(x) for x in a); s = f'[{int(time.time() - T0):5d}s] ' + s; print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
+def ok(n, c, d=''):
+    R.append(bool(c)); out(('PASS ' if c else 'FAIL ') + n + (' - ' + str(d)[:1500] if d != '' and not c else ''))
+man = open(f'{REL}/manifest.txt').read(); mv = lambda k: re.search(rf'^{k} (.*)$', man, re.M).group(1)
+DMB = 3000; DRV = os.path.abspath('lag165.img'); MEM = int(os.environ.get('MEM', '4096')); W = os.path.abspath('w165l')
+shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
+def make_drive(path):
+    start = 2048
+    with open(path, 'wb') as f: f.truncate((start + DMB * 2048 + 2048) * 512); f.seek(510); f.write(b'\x55\xaa')
+    T = os.path.abspath(path + '.tree'); shutil.rmtree(T, ignore_errors=True); os.makedirs(f'{T}/home/rudolf'); os.makedirs(f'{T}/etc')
+    d = f'{T}/os/system/a'; os.makedirs(d)
+    for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs'): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
+    for n in ('manifest.txt', 'manifest.sig'): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
+    open(f'{d}/RELEASE', 'w').write(f"serial {mv('serial')}\nversion {mv('version')}\nreleased {mv('released')}\nchromium {mv('chromium')}\nkernel {mv('kernel')}\nnotes {mv('notes')}\n"); open(f'{d}/complete', 'w').write('1\n')
+    open(f'{T}/os/system/state', 'w').write('good=a\nprev=\nnext=\ntries=0\nfailed=\n')
+    subprocess.run(['chown', '-R', '1000:1000', f'{T}/home/rudolf'], check=True)
+    D = path + '.data'; subprocess.run(['truncate', '-s', f'{DMB}M', D], check=True)
+    subprocess.run(['mkfs.ext4', '-q', '-F', '-O', 'encrypt', '-L', 'RUDOLFDATA', '-m', '1', '-d', T, D], check=True); shutil.rmtree(T)
+    with open(path, 'r+b') as f:
+        f.seek(478); f.write(bytes([0, 0xfe, 0xff, 0xff, 0x83, 0xfe, 0xff, 0xff]) + struct.pack('<II', start, DMB * 2048))
+        f.seek(start * 512)
+        with open(D, 'rb') as d: shutil.copyfileobj(d, f)
+    os.remove(D)
+# the extra disk: latprobe, this tree's rudolf-native, and what starts it with the tests' state file (where things are) and the readout
+FD = os.path.join(W, 'fix'); os.makedirs(FD); OWN = os.path.exists(os.path.join(FIX, 'rudolf-native'))
+for n in ['latprobe'] + ['rudolf-native'] * OWN: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
+open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_LAT=/tmp/nlat\nexec /tmp/rn.orig "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
+FIXIMG = os.path.abspath('lag165fix.img'); subprocess.run(['truncate', '-s', '16M', FIXIMG], check=True)
+subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'K165LAG', '-d', FD, FIXIMG], check=True)
+INIT_JS = "(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()"
+def boot(tag):
+    extra = ['-drive', f'file={DRV},format=raw,if=none,id=nv', '-device', 'nvme,drive=nv,serial=rudolf165',
+             '-kernel', f'{REL}/vmlinuz', '-append', 'quiet loglevel=3 consoleblank=0 rudolf.slot=a rudolf.debug=1',
+             '-audiodev', 'none,id=snd0', '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd0',
+             '-drive', f'file={FIXIMG},format=raw,if=none,id=fx,readonly=on', '-device', 'nvme,drive=fx,serial=k165lag']
+    vm = sbvm.VM('l165' + tag, PARTS, [], secure=False, mem=MEM, extra=extra)
+    g = Guest.__new__(Guest); g.N = vm.name; g.s = Ser(vm.ser_path); g.q = vm.q; g.s.read(0.3)
+    time.sleep(30); end = time.time() + 900; up = False
+    while time.time() < end:
+        try:
+            if 'ready' in g.sh('echo ready', 8): up = True; break
+        except OSError: pass
+        time.sleep(4)
+    return vm, g, up
+def run(g, c, t=60, show=True):
+    f = os.path.join(W, 'c.sh'); open(f, 'w').write(c + '\n'); g.put(f, '/tmp/l165.sh', '644')
+    o = g.sh('sh /tmp/l165.sh 2>&1', t)
+    if show: out('$', c[:160].replace('\n', ' ; ')); out(o.rstrip()[-2500:])
+    return o
+def jsfn(g):
+    def js(e, t=90):
+        for _ in range(5):
+            r = g.js(e, t)
+            if not (isinstance(r, tuple) and (r[0] == 'ERR' or (r[0] == 'EXC' and 'ReferenceError' in str(r[1])))): return r
+            time.sleep(10)
+        return r
+    return js
+def wait_for(js, expr, secs, every=2):
+    end = time.time() + secs; r = None
+    while time.time() < end:
+        r = js(expr, 60)
+        if r is True: return True
+        time.sleep(every)
+    return r
+ENV = "DISPLAY=:0 XAUTHORITY=/run/rudolf/xauth"
+make_drive(DRV)
+vm = None
+try:
+    # ------------------------------------------------------------------ Standard: an account, then the native desktop chosen
+    vm, g, up = boot('s'); js = jsfn(g); sh = lambda c, t=60, show=True: run(g, c, t, show)
+    ok('0. the release starts (Standard, to make the account)', up)
+    if not up: raise RuntimeError('did not start')
+    end = time.time() + 600
+    while time.time() < end and js("typeof acctNew=='function'&&typeof userLogin=='function'", 20) is not True: time.sleep(5)
+    time.sleep(40); js(INIT_JS)
+    r = js("(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 120); out('account', r)
+    js("(async()=>{try{fsFlush()}catch(e){}try{await homeChain}catch(e){}try{await __rudolfLsFlush()}catch(e){}return 1})()", 60)
+    sh("echo native > /persist/etc/rudolf-desktop-engine; rm -f /persist/etc/rudolf-desktop-engine.failed; sync", 60)
+    time.sleep(5); vm.stop(); time.sleep(3)
+
+    # ------------------------------------------------------------------ Native
+    vm, g, up = boot('n'); sh = lambda c, t=60, show=True: run(g, c, t, show)
+    ok('0b. the release starts again (Native)', up)
+    if not up: raise RuntimeError('did not start')
+    o = sh("for i in $(seq 1 60); do pgrep -x rudolf-native >/dev/null && break; sleep 3; done; cat /run/rudolf/desktop-engine; pgrep -x rudolf-native; pgrep -x Xorg", 240)
+    ok('0c. the native desktop runs', 'native' in o, o)
+    o = sh("FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q K165LAG && FX=$d; done; echo fix=$FX; mkdir -p /tmp/fx; [ -n \"$FX\" ] && mount -o ro $FX /tmp/fx; ls -la /tmp/fx; "
+           "cp " + ('/tmp/fx/rudolf-native' if OWN else '/usr/bin/rudolf-native') + " /tmp/rn.orig; ls -la /tmp/rn.orig; mount --bind /tmp/fx/rn /usr/bin/rudolf-native; "
+           "P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); echo before $P0; kill $P0; sleep 3; kill -9 $P0 2>/dev/null; sleep 1; for i in $(seq 1 90); do [ -s /tmp/nstate ] && break; sleep 2; done; head -3 /tmp/nstate", 300)
+    ok('0d. the native desktop started again with the tests\' state file', 'screen ' in o, o)
+    state = lambda: sh("cat /tmp/nstate", 30, False)
+    def st_get(st, k):
+        m = re.search(rf'^{k} (.*)$', st, re.M); return m.group(1) if m else None
+    st = state()
+    if not st_get(st, 'screen'): raise RuntimeError('no state from the native desktop')
+    SW, SH = [int(x) for x in st_get(st, 'screen').split()]
+    NUM['screen'] = [SW, SH]
+    def at(x, y, btn='left'): g.q.at(x, y, btn, SW, SH)
+    def hit(st, k):
+        m = re.search(rf'^hit {k} (\d+) (\d+) (\d+) (\d+)$', st, re.M); return (int(m.group(1)) + int(m.group(3)) / 2, int(m.group(2)) + int(m.group(4)) / 2) if m else None
+    if st_get(st, 'signin') == '1':
+        time.sleep(3); g.q.type('b1'); time.sleep(0.5); g.q.key('ret')
+        for _ in range(30):
+            time.sleep(3); st = state()
+            if st_get(st, 'user') == 'boss': break
+    ok('0e. signed in on the native sign-in screen', st_get(st, 'user') == 'boss', st[:600])
+    time.sleep(20)
+    ENVX = ENV + ' /tmp/fx/latprobe '
+    def lat(): time.sleep(1); return sh("cat /tmp/nlat 2>/dev/null", 30, False)
+    ok('1. nothing typed on the sign-in screen was timed', not re.search(r'^key \d+ [1-9]', lat(), re.M), lat())
+    def probe(a): return sh(ENVX + a, 400, False)
+    NUM['release'] = mv('serial'); NUM['build'] = 'this tree\'s rudolf-native' if OWN else 'the release\'s own'
+    g.q.key('esc'); time.sleep(2); P = L.places(state()); NUM['screen'] = [P['w'], P['h']]; sh("touch /tmp/nlat.hold", 20, False)
+    NUM['cases'] += L.run(L.first(P), probe, lat, N, ROUNDS); sh("rm -f /tmp/nlat.hold", 20, False)
+    st = state(); h = hit(st, 'start \\S+')
+    if h: at(*h); time.sleep(2); g.q.type('notepad'); time.sleep(2); g.q.key('ret')
+    for _ in range(20):
+        time.sleep(3)
+        if re.search(r'^client .* app=notepad ', state(), re.M): break
+    time.sleep(8); P = L.places(state()); ok('2. Notepad is open', P['note'], state()[-900:])
+    if not P['note']: raise RuntimeError('no Notepad')
+    sh("touch /tmp/nlat.hold", 20, False); NUM['cases'] += L.run(L.rest(P), probe, lat, N, ROUNDS); sh("rm -f /tmp/nlat.hold", 20, False); vm.shot('after')
+    C = NUM['cases']; print(L.table(C)); LOG.write(L.table(C) + '\n')
+    ok('3. every input was seen on the screen (7 cases, none missed more than once in twenty)', len(C) == 7 and all(d['n'] and d['missed'] * 20 <= d['n'] for d in C), [(d['name'], d['n'], d['missed'], d.get('error')) for d in C])
+    ok('4. the numbers are steady: each case\'s rounds within 5 ms or a quarter of each other', all(d['n'] and d['spread_ms'] <= max(5, d['first_ms']['p50'] / 4) for d in C), [(d['name'], d.get('round_p50')) for d in C])
+    if OWN: ok('5. rudolf-native timed the same inputs itself', all(d.get('inside') for d in C), [(d['name'], d.get('inside')) for d in C])
+except RuntimeError as e:
+    ok('the run went on: ' + str(e), False)
+finally:
+    try:
+        if vm: vm.stop()
+    except Exception: pass
+open('lag165-qemu.json', 'w').write(json.dumps(NUM, indent=1))
+out(f'{sum(R)}/{len(R)} passed'); sys.exit(0 if R and all(R) else 1)

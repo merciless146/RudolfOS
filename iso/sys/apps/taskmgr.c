@@ -92,6 +92,7 @@ static void app_name(const char *k, char *icon, size_t ni, char *name, size_t nn
 }
 
 /* ------------------------------------------------------------------ state for the tests (RUDOLF_TM_STATE) */
+static int LATSHOW; static GString *LATS; static void lat_ask(void);   /* (1.6.5: the Performance tab's Input delay, below) */
 static GString *ACTS;   /* (what was done, the last 20) */
 static void act_note(const char *fmt, ...) { if (!ACTS) ACTS = g_string_new(NULL); va_list a; va_start(a, fmt); char b[300]; vsnprintf(b, sizeof b, fmt, a); va_end(a); g_string_append_printf(ACTS, "act %s\n", b); }
 static void rect_line(GString *s, const char *n, GtkWidget *w)
@@ -123,6 +124,7 @@ static gboolean state_write(gpointer d)
 			if (rui_table_button_rect(AT, i, 4, 1, &r)) g_string_append_printf(s, "rect app-quit%d %d %d %d %d\n", i, ox + r.x, oy + r.y, r.width, r.height); } }
 	GtkWidget *m = rui_menu_window(); if (m && gtk_widget_get_mapped(m)) { int x, y; gdk_window_get_origin(gtk_widget_get_window(m), &x, &y); g_string_append_printf(s, "menu %d %d %d %d\n", x, y, gtk_widget_get_allocated_width(m), gtk_widget_get_allocated_height(m)); }
 	GtkWidget *dl = rui_dialog_box(); if (dl) rect_line(s, "dialog", dl);
+	if (LATSHOW && LATS && TAB == T_PERF) g_string_append(s, LATS->str);
 	if (ACTS) g_string_append(s, ACTS->str);
 	char *t = g_strdup_printf("%s.t", f); g_file_set_contents(t, s->str, -1, NULL); rename(t, f); g_free(t); g_string_free(s, TRUE); return G_SOURCE_REMOVE;
 }
@@ -203,7 +205,7 @@ static void sample_done(GObject *src, GAsyncResult *res, gpointer d)
 static void wins_got(const char *json, void *d);
 static void sample(void)
 {
-	if (BUSY) return; BUSY = 1; Sample *s = g_new0(Sample, 1); s->tab = TAB;
+	lat_ask(); if (BUSY) return; BUSY = 1; Sample *s = g_new0(Sample, 1); s->tab = TAB;
 	if (TAB == T_APPS) rui_shell_wins(W, wins_got, NULL);
 	GTask *t = g_task_new(NULL, NULL, sample_done, s); g_task_set_task_data(t, s, NULL); g_task_run_in_thread(t, sample_work); g_object_unref(t);
 }
@@ -459,6 +461,28 @@ static void cc_click(GtkButton *b, gpointer d)
 	else { gtk_label_set_text(GTK_LABEL(sp), js(j, "error")); gtk_widget_set_sensitive(GTK_WIDGET(b), TRUE); }
 	act_note("dropcache %d", c); rui_jfree(j); g_free(out); state_soon();
 }
+/* 1.6.5 (docs/plan-1.6.5.md Part 6, item 1): "Input delay", from a key or a click to the frame that shows it, as the native desktop times it
+   (rudolf-native's lat_*). Not on the page's Task Manager, so not here either until it is asked for: a right-click on the Performance tab. While
+   it is shown the desktop is asked every 2 s; closed, or on another tab, the desktop stops timing by itself. */
+static char LATT[600];
+static void lat_ask(void) { if (LATSHOW && TAB == T_PERF) { static int n; char v[16]; snprintf(v, sizeof v, "%d", ++n); rui_shell_set(W, "_RUDOLF_LATASK", v); } }
+static void lat_got(const char *v, void *d) { (void)d; snprintf(LATT, sizeof LATT, "%s", v ? v : ""); }   /* (drawn with the next sample) */
+static void lat_draw(void)
+{
+	static const char *const K[4][2] = { {"key", "A key pressed"}, {"click", "A click"}, {"drag", "A window dragged"}, {"menu", "The Start menu opened"} }; KV r[4]; g_string_truncate(LATS, 0);
+	h4("Input delay");
+	for (int i = 0; i < 4; i++) { r[i].k = K[i][1]; r[i].v = NULL; char pat[12]; snprintf(pat, sizeof pat, "%s ", K[i][0]); const char *l = LATT; while (l && strncmp(l, pat, strlen(pat))) { l = strchr(l, '\n'); if (l) l++; }
+		int m; double p50, p95; if (l && sscanf(l + strlen(pat), "%d %*d %lf %lf", &m, &p50, &p95) == 3 && m) r[i].v = g_strdup_printf("%.0f ms (19 of 20 within %.0f ms)", p50, p95); g_string_append_printf(LATS, "lat %s %s\n", K[i][0], r[i].v ? r[i].v : "-"); }
+	named("latency", rui_table_widget(kv(r, 4)));
+	msg("From the key or the click to the frame that shows it, the middle one of the last 200. Type, click and drag to fill it in: on the desktop, or in an app such as Notepad. Settings, Oracle and Task Manager itself are not timed, and the screen's own refresh is not in it.", 4);
+}
+static void lat_pick(int i, void *d) { (void)i; (void)d; LATSHOW = !LATSHOW; LATT[0] = 0; act_note("latency %d", LATSHOW); lat_ask(); draw(0); }
+static gboolean lat_menu(GtkWidget *w, GdkEventButton *e, gpointer d)
+{
+	(void)w; (void)d; if (e->type != GDK_BUTTON_PRESS || e->button != 3 || TAB != T_PERF) return FALSE;
+	static RuiMenuItem M[1]; M[0].label = LATSHOW ? "Hide input delay" : "Show input delay";
+	rui_menu(W->win, e->x_root, e->y_root, "Performance", M, 1, lat_pick, NULL); act_note("menu perf"); state_soon(); return TRUE;
+}
 static void draw_perf(void)
 {
 	GArray *a = g_array_new(FALSE, TRUE, sizeof(Card)); Card c;
@@ -470,7 +494,7 @@ static void draw_perf(void)
 	RuiJ *bl = rui_jprop(LBAT, "battery"); for (int i = 0; i < rui_jlen(bl); i++) { RuiJ *b = rui_jat(bl, i); const char *s = js(b, "status"); CARD("Battery", "%.0f%%%s%s", rui_jnum(b, "capacity", 0), *s ? " · " : "", s); }
 	CARD("Windows", "%d", WINSJ ? rui_jlen(wins_list()) : 1); CARD("CPU threads", "%d", g_get_num_processors());
 #undef CARD
-	cards(a);
+	cards(a); if (LATSHOW) lat_draw();
 	h4("CPU (last minute)"); graph(HC, 100, "#38bdf8");
 	h4("Memory in use"); graph(HM, 100, "#a78bfa");
 	h4("Where the memory goes");
@@ -784,6 +808,7 @@ int main(int argc, char **argv)
 	if (URGENT) { gtk_window_set_keep_above(GTK_WINDOW(W->win), TRUE); gtk_window_present(GTK_WINDOW(W->win)); rui_post("/api/desktop/priority?on=1", NULL, NULL, 0); }
 	g_object_set_data(G_OBJECT(cp), "keep", NULL); g_object_set_data(G_OBJECT(rp), "keep", NULL); g_object_set_data(G_OBJECT(dc), "keep", NULL);
 	rui_on_settings(restyle, NULL);
+	LATS = g_string_new(NULL); g_signal_connect(W->win, "button-press-event", G_CALLBACK(lat_menu), NULL); rui_shell_prop(W, "_RUDOLF_LAT", lat_got, NULL);
 	draw(1); sample(); g_timeout_add_seconds(2, tick, NULL);
 	gtk_main(); return 0;
 }
