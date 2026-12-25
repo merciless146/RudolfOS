@@ -15,11 +15,22 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
 - Fixed: **On the Native desktop, an app's window no longer puts back older settings or drops a text message** that another window saved, and the apps to reopen at sign-in are the whole desktop's again.
 - Security: **A program can no longer pass itself off as your keyboard, mouse, power button or laptop lid**, and the picture of your screen in the safe graphics mode is kept to the system. Steam's controllers and a headset's buttons work as before.
+- Fixed: **In a very large home folder, File Explorer no longer shows Downloads or another of your folders as empty**, and a folder with more than 200,000 items says how many of them are shown. Renaming such a folder no longer leaves files behind.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **File Explorer never shows a part of a folder without saying so** (the functions check of 2026-12-24, its health.log line). rudolfd lists at
+  most 200,000 entries at once, and what lay past that was missing without a word. **The desktop's own folders:** they come in one listing, so
+  with more than 200,000 items in Documents, Downloads and those after it were shown as empty, C:\ and the files at the top too. What the
+  listing did not reach is now "not read yet", as every other folder is since 1.6.4, and is read when opened; the desktop's own folders have
+  their own names from the sign-in on. **One folder with more than 200,000 items** is still shown in part. A line above its files says so, with
+  both numbers ("200,000 of its 263,334 items are listed"), and so do the status line, the Terminal's DIR and ls, search and Find duplicates;
+  rudolfd's `home/list` gives the whole number (`total`) when it cuts a listing short. Such a folder is not taken for a whole one: renamed or
+  moved, it moves whole on the disk (the files past the limit stayed behind, in the Trash's folder), and Copy, Compress and Download refuse
+  it rather than leave files out. System health's line says what is so now. Checked by `partfold165_t.js`, `homeapi_t.sh` 32b and 32c, and
+  `files164_t.js` for the native File Explorer, which has the same words.
 - **Voice in the LAN game service** (`rudolf-duel`; the Library's docs/plan-flashpoint-stage-d.md Part D11, step 3). It passes on short pieces of
   packed speech as the Library's own two relays do, for games that ask for it: by the rules of typed chat (the room, a wing's star system, a
   team; a guest neither hears nor speaks until the host has let them in), and only to those who have turned voice on. It writes the speaker's

@@ -117,14 +117,16 @@ static int jr_skip(JR *j, int depth)
 	for (const char *const *k = (const char *const[]){ "true", "false", "null", NULL }; *k; k++) { size_t n = strlen(*k); if ((size_t)(j->e - j->p) >= n && !memcmp(j->p, *k, n)) { j->p += n; return 1; } }
 	return jr_num(j, &v);
 }
-/* {"items":[{"p","d","s","m",...}...],"more":bool}: cb for each item, in order; 1 when all of it was read */
+/* {"items":[{"p","d","s","m",...}...],"more":bool,"total":N}: cb for each item, in order; 1 when all of it was read. MORE: 0, or, of a folder
+   rudolfd could not list whole, how many items it has (1 when it does not say) */
 typedef void (*ItemFn)(const char *p, int d, double s, double m, void *x);
 static int items_read(const char *t, size_t n, int *more, ItemFn cb, void *x)
 {
 	JR j = { t, t + n, g_string_new(NULL) }; GString *nm = g_string_new(NULL); int ok = 0; *more = 0;
 	if (!jr_ch(&j, '{')) goto out;
 	do { if (!jr_str(&j) || !jr_ch(&j, ':')) goto out;
-		if (!strcmp(j.s->str, "more")) { jr_ws(&j); *more = j.p < j.e && *j.p == 't'; if (!jr_skip(&j, 0)) goto out; }
+		if (!strcmp(j.s->str, "more")) { jr_ws(&j); if (j.p < j.e && *j.p == 't' && !*more) *more = 1; if (!jr_skip(&j, 0)) goto out; }
+		else if (!strcmp(j.s->str, "total")) { double v; if (!jr_num(&j, &v)) goto out; if (v > 1 && v < 2e9) *more = (int)v; }
 		else if (strcmp(j.s->str, "items")) { if (!jr_skip(&j, 0)) goto out; }
 		else { if (!jr_ch(&j, '[')) goto out;
 			if (!jr_ch(&j, ']')) { do { double d = 0, s = 0, m = 0, *v; g_string_truncate(nm, 0); if (!jr_ch(&j, '{')) goto out;
@@ -192,6 +194,14 @@ static int folder_take(Take *k)
 	if (c == 404) k->f->gone = 1;
 	g_hash_table_remove_all(k->by); g_ptr_array_set_size(k->f->e, 0);   /* (part of an answer is never shown as the folder) */
 	k->f->err = c == 200 ? g_strdup("its answer could not be read") : err_of(c, t); g_free(t); return 0;
+}
+/* a folder shown in part, in the page's words (home56.js hdPartSaid): how many of how many */
+static char *thou(int n) { char b[16]; int l = snprintf(b, sizeof b, "%d", n); GString *g = g_string_new(NULL); for (int i = 0; i < l; i++) { if (i && !((l - i) % 3)) g_string_append_c(g, ','); g_string_append_c(g, b[i]); } return g_string_free(g, FALSE); }
+static char *part_said(int n, int all)
+{
+	char *a = thou(n), *b = thou(all), *r = all > n ? g_strdup_printf("This folder is too large to be shown whole: %s of its %s items are listed. The others are on the disk, unchanged.", a, b)
+		: g_strdup_printf("This folder is too large to be shown whole: only %s of its items are listed. The others are on the disk, unchanged.", a);
+	g_free(a); g_free(b); return r;
 }
 /* how many a folder holds, as the page counts them ("12 item(s)"): its own names once more; one that cannot be read holds nothing the page knows of */
 typedef struct { const char *rel; size_t rl; int n; } Count;
@@ -714,7 +724,7 @@ static gboolean draw(GtkWidget *wd, cairo_t *cr, gpointer u)
 	/* the sidebar, the folder, the status line */
 	double sth = b + Z(N.stat_pad[0] + N.stat_pad[2]) + lh(N.stat_fs[0], 400), mh = Hd - Z(N.stat_mb[0]) - sth - y, sx = Z(N.side_w[0]) + b;
 	side_draw(cr, 0, y, mh); pane_draw(cr, sx, y, Wd - sx, mh); y += mh; setc(cr, LK->stat_bg, 1); box(cr, 0, y, Wd, sth); setc(cr, LK->stat_bd, 1); box(cr, 0, y, Wd, b);
-	{ char *s = NULL; if (SAY) s = g_strdup(SAY); else if (F) { GString *g = g_string_new(NULL); g_string_printf(g, "%d item(s)", F->e->len); if (g_hash_table_size(SEL)) g_string_append_printf(g, " · %d selected", g_hash_table_size(SEL)); if (F->more) g_string_append(g, " · This folder is too large to be listed whole: the rest is not shown"); s = g_string_free(g, FALSE); }
+	{ char *s = NULL; if (SAY) s = g_strdup(SAY); else if (F) { GString *g = g_string_new(NULL); g_string_printf(g, "%d item(s)", F->e->len); if (g_hash_table_size(SEL)) g_string_append_printf(g, " · %d selected", g_hash_table_size(SEL)); if (F->more) { char *w = part_said(F->e->len, F->more); g_string_append_printf(g, " · %s", w); g_free(w); } s = g_string_free(g, FALSE); }
 	  if (SAY && SAYBAD) cairo_set_source_rgb(cr, 0xb9 / 255.0, 0x1c / 255.0, 0x1c / 255.0); else if (RUI.dark) setc(cr, LK->sh_fg, 1); else rui_color(cr, "fg", 1); if (s) text(cr, s, Z(N.stat_pad[3]), y + b + Z(N.stat_pad[0]), N.stat_fs[0], 400, Wd - Z(N.stat_pad[1] + N.stat_pad[3]), 0); g_free(s); }
 	if (SEE && F && !BUSY) { SEE = 0; int i = ent_i(LAST); if (i >= 0) { double was = SY; row_see(i); if (SY != was) redraw(); } }
 	T_DRAW = (g_get_monotonic_time() - t0) / 1000.0; if (T_GO && !BUSY) { T_SHOWN = (g_get_monotonic_time() - T_GO) / 1000.0; T_GO = 0; }
@@ -729,6 +739,7 @@ static gboolean state_go(gpointer d)
 	GString *s = g_string_new(NULL); int ox, oy; gdk_window_get_origin(gtk_widget_get_window(DA), &ox, &oy); char *p = F ? path_join(F->path, "\\") : g_strdup(""); GtkAllocation al; gtk_widget_get_allocation(DA, &al); ox += gtk_widget_get_has_window(DA) ? 0 : al.x; oy += gtk_widget_get_has_window(DA) ? 0 : al.y;
 	g_string_append_printf(s, "path %s\nbusy %d\ncount %d\nmore %d\nsort %s %d\nview %s\nsel %d\nscroll %.0f %.0f\nhist %d %d\nsay %s\nrect body %d %d %d %d\n", p, BUSY, F ? (int)F->e->len : -1, F ? F->more : 0, SORTS[SK].k, SD, VIEWS[VIEW].k, g_hash_table_size(SEL), SY, SSY, BACK->len, FWD->len, SAY ? SAY : "", ox, oy, al.width, al.height); g_free(p);
 	{ char *t = g_strdup(gtk_window_get_title(GTK_WINDOW(W->win))); g_string_append_printf(s, "title %s\nms %.0f %.1f\n", t, T_SHOWN, T_DRAW); g_free(t); }
+	if (F && F->more) { char *w = part_said(F->e->len, F->more); g_string_append_printf(s, "part %s\n", w); g_free(w); }
 	g_string_append_printf(s, "cols %.2f %.2f %.2f %.2f\n", COLW[0], COLW[1], COLW[2], COLW[3]);
 	static const char *const K[] = { "nav", "cmd", "sort", "view", "side", "th", "row", "tabx", "pane", "bar", "sidebar", "link" };
 	for (guint i = 0; i < HITS->len; i++) { Hit *h = &g_array_index(HITS, Hit, i); char *n = h->k == H_ROW && F && h->i < (int)F->e->len ? shown(((Ent *)g_ptr_array_index(F->e, h->i))->v) : h->k == H_LNK && h->i < (int)LNK->len ? g_strdup(LN(h->i)->e.v) : h->k == H_SIDE ? g_strdup(((SItem *)g_ptr_array_index(SI, h->i))->t) : h->k == H_CMD ? g_strdup(CMDS[h->i].k) : h->k == H_NAV ? g_strdup(NAVB[h->i].k) : g_strdup("");

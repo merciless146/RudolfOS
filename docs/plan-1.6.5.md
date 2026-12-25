@@ -657,6 +657,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
 3. **File Explorer as a native program** (track NF; item 17 of that list): steps 2 to 5. Step 1 is in 1.6.4, built and tested but
    **opened by nothing**; 1.6.4's Native uses the page's File Explorer. Each PR wants a fresh Claude session's review.
    What it must match from task A2's changes (2026-12-25): nothing yet (fx165-a2-lsrace changes no part of File Explorer).
+   From task FC-D (2026-12-25): a folder of over 200,000 items says so in a line above its files in the page (files25.js, `.xpart`); the native
+   one has the same words in its status line, and wants the line above the files too.
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
    measured 2026-12-24 (run 51634926278): 53 of 79, the hostile cases 16 of 16. The goal stays 90 % and every hostile case.
 5. **Game controllers** (track C2; 1.6.4 Part 28): 4d (rumble), 4h (the three engines measured, the NES's, SNES's and Genesis' rewind
@@ -723,6 +725,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
     - **A folder of over 200,000 files put in the Trash comes back cut short**: the Trash's record is made from one listing, which stops
       there. The files past it stay in `.Trash`, whose clean-up then moves them to "Recovered automatically" for 7 days.
     - **A folder that holds only hidden files looks empty**, opened or not (names with a dot in front are left out everywhere).
+    - **What another program changes past the first 200,000 entries of a home is not seen** until the next sign-in, in a folder already opened
+      (the 15 s re-read, and the live updates that use it, read one listing of the whole home). Item 2's 7(c) mends it. (FC-D, 2026-12-25.)
     - **The antivirus' "Scan now"** counts only the files the page knows of; it does not say that folders not opened yet are left out.
 11. **The development link's banner and full screen** (F4 of the functions check, 2026-12-24; the maximised windows' part is in 1.6.4). In
    Chromium mode a full-screen window from outside the page (a Linux app, a game, the encrypted Oracle), the sign-in browser window

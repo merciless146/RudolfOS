@@ -206,6 +206,12 @@ o=$(t40 "GET home/tree?acct=u-boss&nodot=1")
 ok "30. a folder larger than the limit: the desktop's own folders are listed all the same (Downloads, Games, Desktop: walked first)" "$([ "$(has "$o" '"Downloads/AURORA.JPG"')" = 1 ] && [ "$(has "$o" '"Downloads/FREEBUFF.DEB"')" = 1 ] && [ "$(has "$o" '"Games/game.bin"')" = 1 ] && [ "$(has "$o" '"Desktop/note.txt"')" = 1 ] && echo 1)" "$(echo "$o" | head -c 900)"
 ok "31. ...and the listing says it was cut short (more: true)" "$(has "$o" '"more":true')" "$(echo "$o" | tail -c 200)"
 ok "32. nodot=1: nothing whose name starts with a dot (.cache, .Trash, .rudolf)" "$([ "$(has "$o" '".cache')" = 0 ] && [ "$(has "$o" '".Trash')" = 0 ] && [ "$(has "$o" '"p":".rudolf')" = 0 ] && echo 1)" "$(echo "$o" | head -c 600)"
+# (the functions check of 2026-12-24: File Explorer shows a part of such a folder and must say of how many)
+o=$(t40 "GET home/list?acct=u-boss&path=AAA%20Project&nodot=1")
+ok "32b. home/list of one folder past the limit: 40 of them, more: true, and total: all 60" "$([ "$(echo "$o" | grep -o '"p":' | wc -l)" = 40 ] && [ "$(has "$o" '"more":true,"total":60}')" = 1 ] && echo 1)" "$(echo "$o" | tail -c 200)"
+: > "$U/AAA Project/.dot"; ln -sf f1 "$U/AAA Project/alink"
+o=$(t40 "GET home/list?acct=u-boss&path=AAA%20Project&nodot=1" "GET home/list?acct=u-boss&path=AAA%20Project" "GET home/tree?acct=u-boss&path=AAA%20Project&nodot=1" "GET home/list?acct=u-boss&path=Games&nodot=1"); rm -f "$U/AAA Project/.dot" "$U/AAA Project/alink"
+ok "32c. ...what the listing leaves out is not counted (a hidden name with nodot, a link); a whole tree and a folder under the limit give no total" "$([ "$(has "$o" '"total":60}')" = 1 ] && [ "$(has "$o" '"total":61}')" = 1 ] && [ "$(echo "$o" | grep -o '"total"' | wc -l)" = 2 ] && echo 1)" "$(echo "$o" | grep -o '"more".*')"
 o=$(t "GET home/tree?acct=u-boss")
 ok "33. without nodot (other callers): hidden names listed as before, nothing cut short under the usual limit" "$([ "$(has "$o" '".cache/c1"')" = 1 ] && [ "$(has "$o" '"more":false')" = 1 ] && [ "$(has "$o" '"Downloads/AURORA.JPG"')" = 1 ] && echo 1)" "$(echo "$o" | head -c 600)"
 o=$(t "GET home/tree?acct=u-boss&path=AAA%20Project&nodot=1"); ok "34. a sub-folder asked for: its own files, none of the desktop's folders mixed in" "$([ "$(has "$o" '"AAA Project/f60"')" = 1 ] && [ "$(has "$o" '"Downloads/')" = 0 ] && echo 1)" "$(echo "$o" | head -c 400)"
