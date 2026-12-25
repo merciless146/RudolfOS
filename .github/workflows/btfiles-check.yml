@@ -10,6 +10,7 @@ on:
   pull_request:
     paths: ['iso/sys/rudolf-obex.c', 'iso/sys/rudolf-drives-obex.inc', 'iso/sys/rudolfd-btfiles.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-confine.h',
       'iso/sys/rudolfd-fsuser.inc', 'iso/sys/root/etc/rudolf/dbus-system.conf', 'iso/sys/root/usr/lib/rudolf/bluetooth', 'iso/systools/addobex.sh',
+      'iso/sys/btctl-keep.c', 'iso/qt/host/btexit164_t.sh', 'iso/qt/host/fixtures/fakebluez.py', 'iso/qt/host/fixtures/fakehci.c',
       'iso/qt/host/btfiles164_t.sh', 'iso/qt/host/btfiles164_q.py', 'iso/qt/host/fixtures/obexpeer.py', 'iso/qt/host/fixtures/btsock.c',
       'iso/qt/host/fixtures/fxdriveapi.c', '.github/workflows/btfiles-check.yml']
 permissions: {contents: read}
@@ -23,9 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Packages
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev bluez-obexd libdbus-1-dev python3-dbus python3-gi dbus >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev bluez bluez-obexd libdbus-1-dev python3-dbus python3-gi dbus >/dev/null
       - name: Files received and sent, as each account (root)
         run: sudo env "PATH=$PATH" sh iso/qt/host/btfiles164_t.sh
+      - name: The real bluetoothctl's way out, which crashed (btexit164_t.sh), and the pairing agent (btagent_t.sh)
+        if: ${{ !cancelled() }}
+        run: sh iso/qt/host/btexit164_t.sh && sudo apt-get install -y -qq busybox >/dev/null && sh iso/qt/host/btagent_t.sh
   qemu:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

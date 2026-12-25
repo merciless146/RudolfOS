@@ -205,7 +205,7 @@ static int settings_read(void)
 void rui_on_settings(void (*cb)(void *), void *d) { Cb c = { cb, d, NULL }; if (!SETCB) SETCB = g_array_new(FALSE, FALSE, sizeof(Cb)); g_array_append_val(SETCB, c); }
 /* (a widget's own: forgotten when the widget goes) */
 static void cb_gone(GtkWidget *w, gpointer d) { (void)d; for (guint i = 0; SETCB && i < SETCB->len; i++) if (g_array_index(SETCB, Cb, i).w == w) { g_array_remove_index(SETCB, i); i--; } }
-static void on_settings_w(GtkWidget *w, void (*cb)(void *), void *d) { Cb c = { cb, d, w }; if (!SETCB) SETCB = g_array_new(FALSE, FALSE, sizeof(Cb)); g_array_append_val(SETCB, c); g_signal_connect(w, "destroy", G_CALLBACK(cb_gone), NULL); }
+void rui_on_settings_w(GtkWidget *w, void (*cb)(void *), void *d) { Cb c = { cb, d, w }; if (!SETCB) SETCB = g_array_new(FALSE, FALSE, sizeof(Cb)); g_array_append_val(SETCB, c); g_signal_connect(w, "destroy", G_CALLBACK(cb_gone), NULL); }
 static void redraw_all(void) { GList *l = gtk_window_list_toplevels(); for (GList *x = l; x; x = x->next) gtk_widget_queue_draw(x->data); g_list_free(l); }
 /* followed live: the page's settings' "gen" (every change the page saves), and light or dark as the day turns */
 static gboolean settings_tick(gpointer d)
@@ -430,7 +430,7 @@ GtkWidget *rui_check(const char *label, int on, void (*cb)(int, void *), void *d
 	Check *c = g_new0(Check, 1); c->on = on; c->label = g_strdup(rui_tr(label)); c->cb = cb; c->d = d;
 	GtkWidget *w = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(w), "rui-ck", c, check_free); gtk_widget_add_events(w, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK);
 	g_signal_connect(w, "draw", G_CALLBACK(check_draw), c); g_signal_connect(w, "button-press-event", G_CALLBACK(check_press), c); g_signal_connect(w, "button-release-event", G_CALLBACK(check_press), c);
-	check_size(w); on_settings_w(w, check_re, w); return w;
+	check_size(w); rui_on_settings_w(w, check_re, w); return w;
 }
 int rui_check_get(GtkWidget *w) { Check *c = g_object_get_data(G_OBJECT(w), "rui-ck"); return c && c->on; }
 void rui_check_set(GtkWidget *w, int on) { Check *c = g_object_get_data(G_OBJECT(w), "rui-ck"); if (c && c->on != !!on) { c->on = !!on; gtk_widget_queue_draw(w); } }
@@ -483,7 +483,7 @@ GtkWidget *rui_scroller(GtkWidget *child)
 	g_signal_connect(s->bar, "draw", G_CALLBACK(sb_draw), s); g_signal_connect(s->bar, "button-press-event", G_CALLBACK(sb_press), s);
 	g_signal_connect(s->bar, "motion-notify-event", G_CALLBACK(sb_motion), s); g_signal_connect(s->bar, "button-release-event", G_CALLBACK(sb_release), s);
 	g_signal_connect(s->adj, "changed", G_CALLBACK(sb_changed), s); g_signal_connect(s->adj, "value-changed", G_CALLBACK(sb_changed), s);
-	gtk_box_pack_start(GTK_BOX(box), s->bar, FALSE, FALSE, 0); on_settings_w(s->bar, sb_width, s);
+	gtk_box_pack_start(GTK_BOX(box), s->bar, FALSE, FALSE, 0); rui_on_settings_w(s->bar, sb_width, s);
 	return box;
 }
 
@@ -632,7 +632,7 @@ RuiTable *rui_table_new(int n)
 	g_signal_connect(t->w, "key-press-event", G_CALLBACK(table_key), t); g_signal_connect(t->w, "size-allocate", G_CALLBACK(table_alloc), t);
 	g_signal_connect_after(t->w, "destroy", G_CALLBACK(table_free), t);   /* (the table goes with its widget) */
 	for (int c = 0; c < t->n; c++) t->title[c] = g_strdup("");
-	tsize(t); on_settings_w(t->w, table_re, t); return t;
+	tsize(t); rui_on_settings_w(t->w, table_re, t); return t;
 }
 GtkWidget *rui_table_widget(RuiTable *t) { return t->w; }
 void rui_table_nohead(RuiTable *t, int on) { t->nohead = on; }
@@ -679,11 +679,13 @@ void rui_table_rect(RuiTable *t, long id, GdkRectangle *o)
 }
 
 /* ------------------------------------------------------------------ the right-click menu (the page's cmenu: .ctx.cmenu) */
-typedef struct { GtkWidget *win; char *title; RuiMenuItem *it; int n, hov; void (*cb)(int, void *); void *d; double w, h; } Menu;
+typedef struct { GtkWidget *win, *rel; gulong gone; char *title; RuiMenuItem *it; int n, hov; void (*cb)(int, void *); void *d; double w, h; } Menu;
 static Menu *MENU;
 static double mi_h(const RuiMenuItem *m) { const RuiPage *p = PG(); return m->sep ? p->hr_m[0] + p->hr_bw[0] + p->hr_m[2] : p->cmi_pad[0] + line_h(p->ctx_fs[0], 400) + p->cmi_pad[2]; }
 static double mh_h(void) { const RuiPage *p = PG(); return p->cmh_pad[0] + line_h(p->cmh_fs[0], 600) + p->cmh_pad[2]; }
-static void menu_close(void) { if (!MENU) return; Menu *m = MENU; MENU = NULL; gtk_widget_destroy(m->win); for (int i = 0; i < m->n; i++) { g_free((char *)m->it[i].label); g_free((char *)m->it[i].icon); g_free((char *)m->it[i].key); } g_free(m->it); g_free(m->title); g_free(m); }
+static void menu_close(void) { if (!MENU) return; Menu *m = MENU; MENU = NULL; if (m->rel) g_signal_handler_disconnect(m->rel, m->gone); gtk_widget_destroy(m->win); for (int i = 0; i < m->n; i++) { g_free((char *)m->it[i].label); g_free((char *)m->it[i].icon); g_free((char *)m->it[i].key); } g_free(m->it); g_free(m->title); g_free(m); }
+/* (what it was opened from is gone, a page built again under it: the menu goes too, never a choice given to what is no longer there) */
+static void menu_rel_gone(GtkWidget *w, gpointer d) { (void)w; if (MENU == d) menu_close(); }
 static gboolean menu_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	Menu *m = d; const RuiPage *p = PG(); double z = RUI.z, W = m->w, H = m->h, b = p->ctx_bw[0]; (void)w;
@@ -755,7 +757,7 @@ void rui_menu(GtkWidget *rel, double x, double y, const char *title, const RuiMe
 	cairo_destroy(cr); cairo_surface_destroy(s);
 	m->w = ceil(iw + 2 * p->ctx_bw[0] + p->ctx_pad[1] + p->ctx_pad[3]); m->h = h;
 	m->win = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_type_hint(GTK_WINDOW(m->win), GDK_WINDOW_TYPE_HINT_POPUP_MENU);
-	if (rel) gtk_window_set_transient_for(GTK_WINDOW(m->win), GTK_WINDOW(gtk_widget_get_toplevel(rel)));
+	if (rel) { gtk_window_set_transient_for(GTK_WINDOW(m->win), GTK_WINDOW(gtk_widget_get_toplevel(rel))); m->rel = rel; m->gone = g_signal_connect(rel, "destroy", G_CALLBACK(menu_rel_gone), m); }
 	if (CV_ON) cv_watch(m->win);
 	GtkWidget *a = gtk_drawing_area_new(); gtk_container_add(GTK_CONTAINER(m->win), a); gtk_widget_set_size_request(a, (int)ceil(m->w * RUI.z), (int)ceil(m->h * RUI.z));
 	gtk_widget_add_events(a, GDK_POINTER_MOTION_MASK | GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK);
