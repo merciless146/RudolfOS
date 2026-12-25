@@ -4,6 +4,7 @@
  * there (they reach root only through its helpers); CONFINE_START: the rest (a request matched by one of these is
  * never narrow, whatever else it matches: api() may reach it before the narrow one, as fs/xcopy before fs/). */
 static const char *const CONFINE_PURE[] = {
+	"accounts/newpw",
 	"accounts/users",
 	"apps/install",
 	"apps/run",

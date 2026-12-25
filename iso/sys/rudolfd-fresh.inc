@@ -52,7 +52,25 @@
  * or any other field, or a sign-in's own updates (keys wrapped again, the last sign-in). Without the permission, everything else the
  * lsync carries is saved and the record is kept as it was ("held": the page asks, once, and sends it again: core25.js
  * __rudolfLsHeld), with the copy's number past the page's, so the page takes the copy's record back at its next start. These two
- * names are never a request's path (FQ_NEVER). Host test: iso/qt/host/fresh164_t.sh (41 and on). */
+ * names are never a request's path (FQ_NEVER). Host test: iso/qt/host/fresh164_t.sh (41 and on).
+ *
+ * How long a new password is (1.6.5, docs/plan-1.6.5.md Part 9, item 1). The record holds a password's hash only, so nobody can tell from
+ * it how long the password is. The page therefore shows rudolfd each new password beside its hash first:
+ *   POST accounts/newpw {"h","p"}         400 when P has fewer than PW_MIN characters (rudolf-pwlen.h: as a person counts them) or H is not
+ *                                         its hash; else H is written down (its SHA-256, RUN/newpw, root's; P nowhere)
+ *   POST accounts/newpw {"h","p","own":N} not a new password: the one the account N has already, moved from the page's older hash
+ *                                         (core25.js pwCheck). Any length, but P must be N's by the copy, counted as a sign-in is
+ * and an lsync that gives an account a hash that is neither written down nor already in the copy is held ("held", "short": the page
+ * says why and puts the record back), whatever permission it carries and also while the switch is off. Never held for it:
+ *   - every account the copy already has: nobody's present password is measured, at a sign-in, an unlock, a prompt or here;
+ *   - the first accounts of a computer (no record yet, or a new computer's own), so a setup can never end with no way in: the setup asks
+ *     accounts/newpw itself, before its last step; and a backup restored there has its passwords already;
+ *   - a backup restored later, with an administrator's permission for exactly that ("accounts/restore"): its passwords are not new. */
+#include "rudolf-pwlen.h"
+#ifndef NEWPW_FILE
+#define NEWPW_FILE RUN "/newpw"
+#endif
+#define NEWPW_MAX 64
 #ifndef FRESH_FILE
 #define FRESH_FILE PERSIST "/etc/rudolf-fresh"
 #endif
@@ -129,6 +147,7 @@ static const fresh_ent FRESH_LIST[] = {
 	/* the accounts' record (lsync: fresh_acct) */
 	{ "accounts/change", FQ_NEVER, FR_ADMIN, "Change the accounts (make, remove, an administrator, another account's password)" },
 	{ "accounts/own", FQ_NEVER, FR_OWN, "Change your own password" },
+	{ "accounts/restore", FQ_NEVER, FR_ADMIN, "Replace the accounts with a backup's" },   /* (1.6.5) */
 	{ NULL, 0, 0, NULL }
 };
 static char fresh_who[128];   /* (the administrator who allowed the request being answered, for its line in the health log) */
@@ -287,6 +306,49 @@ static void fresh_grant_own(struct req *r)
 	if (!ok || !sid[0]) { dfail_note(0); health_add("signin", "a wrong password for an account's own new password (%.80s)", n ? n : "?"); free(n); reply_err(r->fd, 403, "Wrong password."); return; }
 	dfail_note(1); free(n); fresh_reply_grant(r, "accounts/own", sid);
 }
+/* ---- a new password's length (see the top) ---- */
+static void newpw_name(const char *h, char hx[65])
+{
+	dsha256 s; uint8_t d[32]; dsha256_init(&s); dsha256_add(&s, h, strlen(h)); dsha256_end(&s, d); fresh_hex(d, 32, hx);
+}
+static int newpw_known(const char *h)
+{
+	if (!h || !*h) return 0;
+	char hx[65]; newpw_name(h, hx); char *v = slurp(NEWPW_FILE, NULL); int ok = v && strstr(v, hx); free(v); return ok;
+}
+static int newpw_keep(const char *h)
+{
+	if (newpw_known(h)) return 0;
+	char hx[66]; newpw_name(h, hx); hx[64] = '\n'; hx[65] = 0;
+	int f = open(NEWPW_FILE, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600); if (f < 0) return -1;
+	int rc = -1; char b[65 * NEWPW_MAX];
+	if (!flock(f, LOCK_EX)) {
+		ssize_t n = pread(f, b, sizeof b, 0); if (n < 0) n = 0; n -= n % 65;
+		if (n == (ssize_t)sizeof b) { memmove(b, b + 65, sizeof b - 65); n -= 65; }   /* (the oldest goes) */
+		memcpy(b + n, hx, 65); n += 65;
+		rc = pwrite(f, b, n, 0) == n ? 0 : -1;
+	}
+	close(f); return rc;
+}
+static void api_newpw(struct req *r)
+{
+	char *h = dbody_field(r, "h"), *pw = dbody_field(r, "p"), *own = dbody_field(r, "own"); int code = 0; char m[160] = "";
+	if (!h || !pw || strncmp(h, "p2$", 3) || strlen(h) > 200) { code = 400; snprintf(m, sizeof m, "h: the new password's hash, p: the new password"); }
+	else if (own) {
+		int w = dfail_wait(), ok = 0; dls l;
+		if (w) { code = 429; snprintf(m, sizeof m, "Too many failed attempts. Please wait %d seconds and try again.", w); }
+		else {
+			char *list = dls_open(&l) ? dls_accounts(&l) : NULL; const char *a = list ? dacct_find(list, own) : NULL;
+			if (a) { char *was = dj_str(dj_get(a, "h")); ok = fa_legacy_is(was, pw) || (was && !strncmp(was, "p2$", 3) && dpw_check(was, pw) == 0); dfree_secret(was); }
+			if (list) { free(list); dls_close(&l); }
+			dfail_note(ok); if (!ok) { code = 403; snprintf(m, sizeof m, "Wrong password."); health_add("signin", "a wrong password for moving an account's older password (%.80s)", own); }
+		}
+	} else if (!pw_long(pw)) { code = 400; snprintf(m, sizeof m, "%s", PW_MIN_SAY); }
+	if (!code && dpw_check(h, pw)) { code = 400; snprintf(m, sizeof m, "that is not this password's hash"); }
+	if (!code && newpw_keep(h)) { code = 500; snprintf(m, sizeof m, "The new password could not be checked."); }
+	dfree_secret(h); dfree_secret(pw); free(own);
+	if (code) reply_err(r->fd, code, m); else reply_ok(r->fd, "measured");
+}
 typedef struct { char id[100]; int xid, pair; char *n, *r, *h; } fa_acct;
 static int fa_same(const char *x, const char *y);
 static int fa_admin(const char *r) { return r && !strcmp(r, "admin"); }
@@ -316,16 +378,21 @@ static int fa_same(const char *x, const char *y) { return !strcmp(x ? x : "", y 
 /* the record a new computer starts with (base_v24.html: one administrator "admin", password "admin", the older hash) */
 static int fa_factory(fa_acct *A, int k) { return k == 1 && fa_same(A[0].n, "admin") && fa_same(A[0].r, "admin") && fa_legacy_is(A[0].h, "admin"); }
 /* What changing the copy's record from OU to NU (the records' text; NULL: none) needs: 0 nothing, 1 "accounts/change", 2 "accounts/own"
-   for the account own (its id, as fa_safe writes it). why: what changes, for the prompt and the health log. */
-static int fa_need(const char *ou, const char *nu, char *own, char *why, size_t wn)
+   for the account own (its id, as fa_safe writes it). why: what changes, for the prompt and the health log. unm: the name of an account
+   whose password is new and was not measured (1.6.5), else "". */
+static int fa_need(const char *ou, const char *nu, char *own, char *why, size_t wn, char *unm, size_t un)
 {
 	static fa_acct O[FA_MAX], N[FA_MAX];
-	int ko = fa_load(ou, O), kn = fa_load(nu, N), need = 0, owns = 0; why[0] = own[0] = 0;
+	int ko = fa_load(ou, O), kn = fa_load(nu, N), need = 0, owns = 0; why[0] = own[0] = unm[0] = 0;
 	str w = {0}; sadd(&w, "%s", "");
 #define FA_SAY(...) do { if (w.n < 160) { if (w.n) sadd(&w, "; "); sadd(&w, __VA_ARGS__); } } while (0)
 	if (ko == 0 || (ko > 0 && fa_factory(O, ko))) goto out;   /* (the first accounts: nothing to protect yet) */
 	if (ko < 0 || kn < 0) { need = 1; FA_SAY("more than %d accounts", FA_MAX); goto out; }
 	if (!nu) { need = 1; FA_SAY("remove every account"); goto out; }
+	for (int j = 0; j < kn && !unm[0]; j++) {
+		int was = !N[j].h || !*N[j].h; for (int i = 0; i < ko && !was; i++) was = O[i].h && !strcmp(O[i].h, N[j].h);
+		if (!was && !newpw_known(N[j].h)) snprintf(unm, un, "%.40s", N[j].n && *N[j].n ? N[j].n : "?");
+	}
 	/* the same account before and after: by its id; then, where one has no id of its own (accounts from before ids), by the same
 	   password hash, then by the same name */
 	for (int i = 0; i < ko; i++) for (int j = 0; j < kn; j++)
@@ -351,30 +418,37 @@ out:
 	free(w.b); fa_free(O, ko > 0 ? ko : 0); fa_free(N, kn > 0 ? kn : 0); return need;
 }
 /* An lsync that changes the copy's record: OD the copy's data now (NULL: none), NV the new bd95user's value as sent (NULL: removed).
-   1: keep it; 0: hold the record as it was (fname, 40 bytes, the permission it needs; why, what it would have changed). */
+   1: keep it; 0: hold the record as it was (fname, 40 bytes, the permission it needs; why, what it would have changed; fresh_short: the
+   length of a new password is what it was held for, which no permission changes). */
+static int fresh_short;
 static int fresh_acct(struct req *r, const char *od, const char *nv, char *fname, char *why, size_t wn)
 {
-	fname[0] = why[0] = 0;
+	fname[0] = why[0] = 0; fresh_short = 0;
 	const char *ov = od ? dj_get(od, "bd95user") : NULL;
 	if (ov && nv) { const char *oe = dj_end(ov, 0), *ne = dj_end(nv, 0); if (oe && ne && oe - ov == ne - nv && !memcmp(ov, nv, oe - ov)) return 1; }
 	if (!ov && !nv) return 1;
-	char *ou = ov ? dj_str(ov) : NULL, *nu = nv ? dj_str(nv) : NULL, own[100];
+	char *ou = ov ? dj_str(ov) : NULL, *nu = nv ? dj_str(nv) : NULL, own[100], unm[60];
 	if (nv && !nu) { free(ou); snprintf(why, wn, "The accounts' record sent is not one"); snprintf(fname, 40, "accounts/change"); health_add("security", "a change to the accounts was not kept: its record was not a record"); return 0; }
-	int need = fa_need(ou, nu, own, why, wn);
+	int need = fa_need(ou, nu, own, why, wn, unm, sizeof unm);
 	if (ou) explicit_bzero(ou, strlen(ou));
 	if (nu) explicit_bzero(nu, strlen(nu));
 	free(ou); free(nu);
-	if (!need || !fresh_on()) return 1;
+	if (!need || (!fresh_on() && !unm[0])) return 1;
 	snprintf(fname, 40, "%s", need == 1 ? "accounts/change" : "accounts/own");
 	const char *wrong = "no permission came with it";
 	if (r->fresh[0]) {
 		char nm[100], who[100]; int t = fresh_take_any(r->fresh, nm, who);
-		if (!t && (!strcmp(nm, "accounts/change") || (need == 2 && !strcmp(nm, "accounts/own") && !strcmp(who, own)))) {
+		if (!t && !strcmp(nm, "accounts/restore")) { health_add("security", "the accounts were replaced with a backup's (%.200s), allowed by %.80s", why, who); return 1; }
+		if (!t && !unm[0] && (!strcmp(nm, "accounts/change") || (need == 2 && !strcmp(nm, "accounts/own") && !strcmp(who, own)))) {
 			health_add("security", "the accounts were changed (%.200s), allowed by %.80s", why, who); return 1;
 		}
 		wrong = t == 1 ? "the permission it carried had ended (it lasts 2 minutes)" : t < 0 ? "the permission it carried is not one rudolfd gave (or was used already)" :
 			!strcmp(nm, "accounts/own") ? (need == 2 ? "the permission it carried was for another account's own password" : "the permission it carried was for an account's own password, not an administrator's") :
 			"the permission it carried was given for another request";
+	}
+	if (unm[0]) {
+		fresh_short = 1; health_add("security", "a change to the accounts was not kept (%.200s): the new password of %.40s was not shown to be at least %d characters long", why, unm, PW_MIN);
+		return 0;
 	}
 	health_add("security", "a change to the accounts was not kept (%.200s): %s", why, wrong);
 	return 0;
@@ -383,13 +457,13 @@ static int fresh_acct(struct req *r, const char *od, const char *nv, char *fname
 static void fresh_acct_reply(struct req *r, double gen, const char *fname, const char *why)
 {
 	const fresh_ent *e = fresh_find(fname);
-	str s = {0}; sadd(&s, "{\"ok\":true,\"message\":\"saved; the change to the accounts was not kept: an administrator must allow it\",\"gen\":%.0f,\"held\":true,\"fresh\":", gen);
+	str s = {0}; sadd(&s, "{\"ok\":true,\"message\":\"saved; the change to the accounts was not kept: an administrator must allow it\",\"gen\":%.0f,\"held\":true,%s\"fresh\":", gen, fresh_short ? "\"short\":true," : "");
 	sjson(&s, fname); sadd(&s, ",\"why\":"); sjson(&s, why[0] ? why : e ? e->what : fname); sadd(&s, "}"); reply_json(r->fd, &s);
 }
 static void api_fresh(struct req *r, const char *w, int post)
 {
 	if (!strcmp(w, "switch")) {
-		if (!post) { str s = {0}; sadd(&s, "{\"ok\":true,\"on\":%s}", fresh_on() ? "true" : "false"); reply_json(r->fd, &s); return; }
+		if (!post) { str s = {0}; sadd(&s, "{\"ok\":true,\"on\":%s,\"pwmin\":%d}", fresh_on() ? "true" : "false", PW_MIN); reply_json(r->fd, &s); return; }
 		const char *on = qparam(r->query, "on");
 		if (on && *on == '1') {
 			unlink(FRESH_FILE);

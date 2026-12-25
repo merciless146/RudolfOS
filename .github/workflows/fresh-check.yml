@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main, gh-pages]
-    paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-fresh.inc', 'iso/sys/rudolfd-desktop.inc', 'desktop/core25.js',
+    paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-fresh.inc', 'iso/sys/rudolf-pwlen.h', 'desktop/pwlen65.js', 'iso/sys/rudolfd-desktop.inc', 'desktop/core25.js',
       'iso/qt/host/fresh164_t.sh', 'iso/qt/host/fixtures/freshapi.c', 'iso/qt/host/fixtures/deskls.js', 'iso/qt/host/fixtures/freshacct.js',
       'desktop/base_v24.html', 'desktop/acct50.js', 'iso/qt/shell2/fresh164acct_t.js',
       'iso/qt/shell2/fresh164_t.js', 'desktop/fresh64.js', 'iso/qt/shell2/fresh164row_t.js', 'iso/www/index.html', '.github/workflows/fresh-check.yml']
