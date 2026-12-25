@@ -34,7 +34,7 @@ X
 cat > $B/pulseaudio <<'X'
 #!/bin/sh
 echo $$ >> $SPT_T/kids
-awk '/^Max nice|^Max realtime prio/{print $1, $2, $(NF-1), $NF}' /proc/$$/limits > $ST/pa-limits
+awk '/^Max nice|^Max realtime prio/{print $1, $2, $(NF-1), $NF}' /proc/$$/limits > $ST/pa-limits; export SPT_INPA=1
 F=$(echo "$@" | sed 's/.*-F \([^ ]*\).*/\1/'); grep -c 'module-alsa-card' "$F" >> $ST/launches
 c=$(cat $ST/pa-fail 2>/dev/null); if [ "${c:-0}" -gt 0 ]; then echo $((c - 1)) > $ST/pa-fail; exit 1; fi
 sleep 600 </dev/null >/dev/null 2>&1 & PP=$!; echo $PP >> $SPT_T/kids; echo $PP > $ST/pa-pid
@@ -51,7 +51,7 @@ X
 cat > $B/pactl <<'X'
 #!/bin/sh
 echo "pactl $*" >> $ST/log
-awk '/^Max nice|^Max realtime prio/{print $1, $2, $(NF-1), $NF}' /proc/$$/limits >> $ST/pactl-limits
+[ -n "$SPT_INPA" ] || awk '/^Max nice|^Max realtime prio/{print $1, $2, $(NF-1), $NF}' /proc/$$/limits >> $ST/pactl-limits   # (the stand-in server's own calls left out)
 [ -S "$XDG_RUNTIME_DIR/pulse/native" ] || exit 1
 vis() { awk -F'\t' 'NR==FNR { if ($2 == "module-alsa-card" && match($3, /device_id=[0-9]+/)) L[substr($3, RSTART + 10, RLENGTH - 10)] = 1; next } ($1 == "-" || ($1 in L))' $ST/mods $ST/sinks; }
 case "$1 $2" in
@@ -227,16 +227,19 @@ ok "35. a server still starting is given a second wait, not started again" "$([ 
 ok "36. no pgrep or pkill with -u anywhere above (BusyBox's have none)" "$([ ! -s $SPT_T/bad-u ] && echo 1)" "$(cat $SPT_T/bad-u 2>&1)"
 pkill_own
 
-# ---- 37-39 the server's priority. (dash, the shell here, may not know -e; the image's BusyBox does: with it when it is there)
-BB=$(command -v busybox); SH37=sh; [ -n "$BB" ] && $BB sh -c '(ulimit -e 1; ulimit -r 1) 2>/dev/null' && SH37="$BB sh"
-if (ulimit -r 5) 2>/dev/null && [ "$SH37" != sh ]; then
+# ---- 37-39 the server's priority. (dash, the shell here, has no ulimit -e, nor do some builds of BusyBox; the image's has it: with
+# BusyBox where it can, else the nice limit is expected as it was)
+if (ulimit -r 5) 2>/dev/null; then
+	SH37=sh; busybox sh -c '(ulimit -e 31) && (ulimit -r 5)' 2>/dev/null && SH37="busybox sh"
+	LIM() { awk '/^Max nice|^Max realtime prio/{print $1, $2, $(NF-1), $NF}' "$@" | sort -u | tr '\n' ','; }; D=$(LIM /proc/$$/limits)
+	W="Max nice 31 31,Max realtime 5 5,"; [ "$SH37" = sh ] && W="$(echo "$D" | sed 's/Max realtime.*//')Max realtime 5 5,"
 	fresh; rm -f $ST/pactl-limits; $SH37 $S start >/dev/null 2>&1; waitfor '[ -e $RUNR/sound-ready ]' 8
-	L=$(tr '\n' ',' < $ST/pa-limits)
-	ok "37. the server may have realtime 5 and nice -11 (a limit of 31), and no more" "$([ "$L" = "Max nice 31 31,Max realtime 5 5," ] && echo 1)" "$L"
-	L=$(sort -u $ST/pactl-limits | tr '\n' ','); D=$(awk '/^Max nice|^Max realtime prio/{print $1, $2, $(NF-1), $NF}' /proc/$$/limits | sort -u | tr '\n' ',')
+	L=$(sort -u $ST/pa-limits | tr '\n' ',')
+	ok "37. the server may have realtime 5 and nice -11 (a limit of 31), and no more ($SH37)" "$([ "$L" = "$W" ] && echo 1)" "$L, expected $W"
+	L=$(sort -u $ST/pactl-limits | tr '\n' ',')
 	ok "38. nothing else the script starts gets them" "$([ -n "$L" ] && [ "$L" = "$D" ] && echo 1)" "$L, this shell: $D"
 	pkill_own
-else echo "SKIP 37-38: needs BusyBox, and to be allowed to raise a limit"; fi
+else echo "SKIP 37-38: may not raise a limit here"; fi
 if command -v setpriv >/dev/null; then
 	fresh; setpriv --bounding-set -sys_resource --inh-caps -sys_resource sh $S start >/dev/null 2>&1; waitfor '[ -e $RUNR/sound-ready ]' 8
 	ok "39. where the limits may not be raised, the server starts as before" "$([ "$(cat $RUNR/sound-state)" = up ] && [ "$(wc -l < $ST/launches)" = 1 ] && echo 1)" "$(cat $RUNR/sound.log)"
