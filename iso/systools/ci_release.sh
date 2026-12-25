@@ -198,6 +198,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolf-launchd.c sys/rudolf-launchd.h sys/rudolfd
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-unlock.c) | sha256sum | cut -c1-16)   # (1.6.4 Part 4, item 5: disktpm)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-confine.inc sys/rudolf-confine.h sys/rudolfd-confine-tables.h sys/rudolfd-confine-narrow.h sys/rudolfd-confine-pure.h sys/rudolfd-winapi.h sys/rudolf-rootd-confine.h) | sha256sum | cut -c1-16)   # (1.6.1 Part 20: the confinement)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-secrets.h sys/rudolfd-guard.inc) | sha256sum | cut -c1-16)   # (1.6.1 Part 26: Blitzen's guards, the secret detector)
+BSRC=$( (echo "$BSRC"; cat sys/rudolf-pwlen.h) | sha256sum | cut -c1-16)   # (1.6.5 Part 9, item 1: how long a new password is: rudolfd, rudolf-debian)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-fmtcheck.h sys/rudolfd-format.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 16: Format a USB stick's rule)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-netportal.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 24: networks that ask you to sign in first)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-discs.inc sys/rudolf-disc.h sys/rudolf-discread.c sys/rudolf-confine.h systools/adddiscread.sh sys/rudolf-dvdcss.c sys/rudolf-dvdcss.h) | sha256sum | cut -c1-16)   # (1.6.4 Part 18: DVD and CD drives)

@@ -19,6 +19,8 @@
 #include <string.h>
 #include <time.h>
 #include "settings.h"
+#define PW_HINT
+#include "../rudolf-pwlen.h"   /* 1.6.5 (docs/plan-1.6.5.md Part 9, item 1): a new password's length and its strength in words, as pwlen65.js */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
 #pragma GCC diagnostic ignored "-Wunused-variable"
@@ -115,6 +117,20 @@ static int npdel(void) { int n = 0; for (int i = 0; i < 16; i++) n += PDEL[i]; r
 static int usr_dirty(void) { return *etext(NN) || *etext(OP) || *etext(NP1) || *etext(NP2) || *etext(CN) || *etext(CP1) || *etext(CP2) || npr() || npdel(); }
 static void on_ed(GtkEditable *e, gpointer d) { (void)e; (void)d; p_footer_update(); }
 static void watch(GtkWidget *e) { g_signal_connect(e, "changed", G_CALLBACK(on_ed), NULL); }
+/* a new password's hint under its box, as it is typed (pwlen65.js pwHintUI, .pwhint): nothing until something is typed */
+typedef struct { GtkWidget *e, *m, *name; int self; } PwHint;
+static void on_pwh(GtkEditable *ed, gpointer d)
+{
+	(void)ed; PwHint *p = d; const char *t = etext(p->e), *n = etext(p->name); int h = pw_hint(t, *n || !p->self ? n : ME);
+	g_object_set_data(G_OBJECT(p->m), "set-color", (gpointer)(h < 2 ? (RUI.dark ? "#fca5a5" : "#b91c1c") : h > 2 ? (RUI.dark ? "#86efac" : "#15803d") : NULL)); p_text_set(p->m, *t ? rui_tr(pw_hint_say(h)) : "");
+	AtkObject *ao = gtk_widget_get_accessible(p->e); if (ao) atk_object_set_description(ao, *t ? rui_tr(pw_hint_say(h)) : "");   /* (aria-describedby) */
+	set_note("pwhint %d", *t ? h : -1);
+}
+static void pw_hinted(Cell *c, GtkWidget *e, GtkWidget *name, int self, const char *nm)
+{
+	PwHint *p = g_new0(PwHint, 1); p->e = e; p->name = name; p->self = self; p->m = c_msg_m(c, "", 6, 4, 0); p_label_named(nm, p->m); g_object_set_data_full(G_OBJECT(p->m), "pwhint", p, g_free);
+	g_signal_connect(e, "changed", G_CALLBACK(on_pwh), p);
+}
 static void clear_all(void)
 {
 	GtkWidget *E[7] = { OP, NN, NP1, NP2, CN, CP1, CP2 }; for (int i = 0; i < 7; i++) if (E[i]) gtk_entry_set_text(GTK_ENTRY(E[i]), "");
@@ -158,8 +174,10 @@ static void foot(int what)
 	if (!*nn && !*p1 && !wc && !npr() && !npdel()) { say("There are no changes to apply.", 0); redraw(); return; }
 	if ((npr() || npdel() || wc) && !set_admin()) { say("Only administrators can create accounts, change permissions or remove accounts.", 0); redraw(); return; }
 	for (int i = 0; *nn && i < NACC; i++) if (i != MEI && !g_ascii_strcasecmp(an(i), nn)) { say("Another account already uses that name.", 0); redraw(); return; }
+	if (*p1 && !pw_long(p1)) { say(PW_MIN_SAY, 0); redraw(); return; }   /* (only a new one is measured) */
 	if (*p1 && strcmp(p1, p2)) { say("The new password and its confirmation do not match.", 0); redraw(); return; }
 	if (wc) { if (!*cn) { say("Enter a name for the new account.", 0); redraw(); return; } if (!*c1) { say("Enter a password for the new account.", 0); redraw(); return; }
+		if (!pw_long(c1)) { say(PW_MIN_SAY, 0); redraw(); return; }
 		if (strcmp(c1, c2)) { say("The new account password and its confirmation do not match.", 0); redraw(); return; }
 		int dup = *nn && !g_ascii_strcasecmp(nn, cn); for (int i = 0; i < NACC; i++) if (!g_ascii_strcasecmp(an(i), cn)) dup = 1; if (dup) { say("Another account already uses that name.", 0); redraw(); return; } }
 	int adm = 0; for (int i = 0; i < NACC; i++) if (!PDEL[i] && !strcmp(PR[i] ? PR[i] : set_jstr(ac_at(i), "r", "user"), "admin")) adm = 1; if (wc && !strcmp(s_select_get(CR), "admin")) adm = 1;
@@ -184,7 +202,7 @@ static void account_secs(int adm)
 	p_h4("Your account");
 	Cell *c = p_r2("Current password"); OP = entry(NULL, 1, 1, "op"); c_add(c, OP, 0, 0, 1); p_r2_more(c);
 	c = p_r2("New user name"); NN = entry("leave blank to keep", 0, 1, "nn"); gtk_entry_set_max_length(GTK_ENTRY(NN), 24); c_add(c, NN, 0, 0, 1); p_r2_more(c);
-	c = p_r2("New password"); NP1 = entry("leave blank to keep", 1, 1, "np1"); c_add(c, NP1, 0, 0, 1); p_r2_more(c);
+	c = p_r2("New password"); NP1 = entry("leave blank to keep", 1, 1, "np1"); c_add(c, NP1, 0, 0, 1); pw_hinted(c, NP1, NN, 1, "np1-h"); p_r2_more(c);
 	c = p_r2("Confirm new password"); NP2 = entry(NULL, 1, 1, "np2"); c_add(c, NP2, 0, 0, 1);
 	p_h4("All accounts");
 	static const char *const RV[2] = { "user", "admin" }, *const RL[2] = { "User", "Admin" };
@@ -196,7 +214,7 @@ static void account_secs(int adm)
 		p_custom(acl_lay, r, 0, 0); }
 	p_h4("Create new account");
 	c = p_r2("Account name"); CN = entry(NULL, 0, adm, "cn"); gtk_entry_set_max_length(GTK_ENTRY(CN), 24); c_add(c, CN, 0, 0, 1); p_r2_more(c);
-	c = p_r2("Password"); CP1 = entry(NULL, 1, adm, "cp1"); c_add(c, CP1, 0, 0, 1); p_r2_more(c);
+	c = p_r2("Password"); CP1 = entry(NULL, 1, adm, "cp1"); c_add(c, CP1, 0, 0, 1); pw_hinted(c, CP1, CN, 0, "cp1-h"); p_r2_more(c);
 	c = p_r2("Confirm password"); CP2 = entry(NULL, 1, adm, "cp2"); c_add(c, CP2, 0, 0, 1); p_r2_more(c);
 	c = p_r2("Permissions"); CR = s_select(RV, RL, 2, "user", NULL, NULL); if (!adm) gtk_widget_set_sensitive(CR, FALSE); c_add(c, CR, 0, 0, 1); p_label_named("cr", CR);
 	GtkWidget *E[7] = { OP, NN, NP1, NP2, CN, CP1, CP2 }; for (int i = 0; i < 7; i++) watch(E[i]);

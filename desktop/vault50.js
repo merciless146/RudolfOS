@@ -33,7 +33,7 @@ async function vaultSignin(a,pw){if(!RD||!a||a.r=='guest'||!pw)return;const s=aw
  if(VAULTDK&&!box)try{await vAddEntry(a,pw,s.data)}catch(e){}}
 /* the account's password changed (User Settings) or was reset by an administrator: its copy is made again */
 async function vRekey(a,pw){if(!VAULTDK||!RD)return;const s=await vStatus();if(s&&s.data)try{await vAddEntry(a,pw,s.data)}catch(e){}}
-if(typeof acctNew=='function'){const _an50=acctNew;acctNew=async function(n,pw,r){const a=await _an50(n,pw,r);try{await vRekey(a,pw)}catch(e){}return a}}
+if(typeof acctNew=='function'){const _an50=acctNew;acctNew=async function(n,pw,r,h){const a=await _an50(n,pw,r,h);try{await vRekey(a,pw)}catch(e){}return a}}
 if(typeof acReset=='function'){const _ar50=acReset;acReset=async function(o,pw){const k=await _ar50(o,pw);try{await vRekey(o,pw)}catch(e){}return k}}
 if(typeof acRekey=='function'){const _ak50=acRekey;acRekey=async function(a,pw){await _ak50(a,pw);try{await vRekey(a,pw)}catch(e){}}}
 if(typeof acctKeys=='function'){const _ck50=acctKeys;acctKeys=async function(a,pw){await _ck50(a,pw);try{await vaultSignin(a,pw)}catch(e){console.warn('vault50',e)}}}

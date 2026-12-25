@@ -6,6 +6,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 ## 1.6.5 (in progress)
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat in games on a home network.
 
+- Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
 - New: **Games on your home network can carry typed chat**, once Rifthelm and Flashpoint offer it. A team's words reach that team only, nobody can write under another's name, and nothing written is kept.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
@@ -15,6 +16,13 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **A new password has at least 8 characters** (plan-1.6.5 Part 9, item 1; it was 4 in the setup and any length in User Settings). It is
+  the same in the setup, User Settings (your own, a new account's, an administrator's reset), the native Settings and the Linux password.
+  A line under the box says how strong it is, worked out on the computer from its length and variety, in the setup's nine languages; the
+  setup also says what a forgotten password means for your files. Characters are counted as a person counts them: an accented letter or
+  an emoji is one. rudolfd measures each new password itself and keeps no change to an account with one it has not measured. **Nobody is
+  locked out:** a shorter password from before signs in, unlocks and answers prompts as it did, and is never asked to change; Guest is as
+  before; a backup's accounts come back with the passwords they had.
 - **SpreadsheetPro: Excel files are not spoiled by being opened and saved** (plan-1.6.5 Part 17, item 1). A formula with a function
   SpreadsheetPro lacks (`SUBTOTAL`, `FILTER`, `LET`…) showed `#NAME?` and that error was saved; now the value Excel saved is kept and
   shown, with a small amber corner and the reason in plain words, until something the formula reads changes. The marks Excel needs

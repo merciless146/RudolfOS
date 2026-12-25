@@ -150,7 +150,7 @@ Without one: `403 {"ok":false,"error":SENTENCE,"fresh":NAME,"why":WHAT}` (WHAT: 
 
 | Request | What it does |
 |---|---|
-| `GET fresh/switch` | `{"ok":true,"on":true\|false}` |
+| `GET fresh/switch` | `{"ok":true,"on":true\|false,"pwmin":8}` (`pwmin`, 1.6.5: the least length of a new password, below) |
 | `POST fresh/switch?on=1` | On again: needs nothing. |
 | `POST fresh/switch?on=0` | Off: on the list itself (a permission for `fresh/switch`). Said in the health log with who. |
 | `POST fresh/grant?for=NAME` | Body `{"n","p"}`: an administrator's name and password (or `fp:` and a finger's one-time answer). `{"ok":true,"grant":64 hex,"for":NAME,"ttl":120}`; 400 NAME not on the list; 403 not an administrator, a wrong password (counted as the sign-in counts); 429 while waiting after failures; 500 more than 16 waiting. |
@@ -161,6 +161,18 @@ The switch is `/persist/etc/rudolf-fresh` (`off`; missing or anything else: on),
 (CLOCK_BOOTTIME) and who gave it. Not on the list: Format a USB stick (any account, the owner's decision of 2026-12-02); the
 confinement's switch (a file only). The accounts' record (made, removed, a password or an administrator changed) is Part 12's
 next step.
+
+### A new password is at least 8 characters (1.6.5, docs/plan-1.6.5.md Part 9, item 1)
+
+The page makes the accounts' record and rudolfd keeps a copy of it (`lsync`). The record holds hashes only, so rudolfd is shown each new
+password beside its hash first, and keeps no other. Characters are counted as a person counts them (iso/sys/rudolf-pwlen.h). A password
+an account has already is never measured: not at a sign-in, an unlock or a prompt.
+
+| Request | What it does |
+|---|---|
+| `POST accounts/newpw` | Body `{"h":HASH,"p":PASSWORD}`: 200 when PASSWORD has at least 8 characters and HASH (`p2$SALT$HASH`) is its hash; the hash's SHA-256 is then written in `/run/rudolf/newpw` (root's; the password nowhere). 400 otherwise, with the sentence to show. With `"own":NAME`: the password NAME has by the copy, moved from the page's older hash, of any length; 403 when it is not NAME's (counted as a sign-in), 429 while waiting. |
+| `POST lsync` | A record that gives an account a password not measured so is held, whatever permission it carries and also while Ask again is off: the answer has `"held":true,"short":true`. Not held: the first accounts of a computer, and a backup's accounts sent with a permission for `accounts/restore` (`fresh/grant?for=accounts/restore`, an administrator's). |
+| `POST debian/setup`, `debian/passwd` | The Linux password: the same least length. |
 
 ### Make Rudolf OS smaller (1.6.4, docs/plan-1.6.4.md Part 5, item 2)
 - `GET install/shrink-plan`: `{"ok":true,"can":BOOL,"recovery":BOOL,"plan":TEXT}`, shrink.sh's plan (lines `part N FIRST LAST MIB`,

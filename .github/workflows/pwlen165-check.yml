@@ -1,0 +1,82 @@
+name: A new password of at least 8 characters (1.6.5)
+# docs/plan-1.6.5.md Part 9, item 1. The rule and the hint the same on the page (desktop/pwlen65.js), in rudolfd and in the native
+# Settings (iso/sys/rudolf-pwlen.h): pwlen165_t.sh; rudolfd measuring a new password and keeping no other, accounts with a shorter one as
+# before: fresh164_t.sh; the setup, sign-in, User Settings and a reset in the real page in Chromium, the step in nine languages at
+# 1366 x 768 and 1920 x 1080: pwlen165_t.js; the same steps on Lite: pwlen165_ci.py; the native Settings against the page: settings_t.js's
+# pwlen-checklist, and its Apply handed over: usrhand163_t.sh. Checks only, nothing published.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/pwlen65.js', 'desktop/a11y25.js', 'desktop/core25.js', 'desktop/acct50.js', 'desktop/base_v24.html', 'desktop/term26.js', 'desktop/styles25.css', 'desktop/build19.py',
+      'iso/sys/rudolf-pwlen.h', 'iso/sys/rudolfd-fresh.inc', 'iso/sys/rudolf-debian.c', 'iso/sys/apps/settings.c', 'iso/sys/apps/settings_usr.c',
+      'iso/qt/host/pwlen165_t.sh', 'iso/qt/host/fixtures/pwlen.*', 'iso/qt/host/fixtures/freshacct.js', 'iso/qt/host/fixtures/deskls.js', 'iso/qt/host/fresh164_t.sh', 'iso/qt/host/usrhand163_t.sh',
+      'iso/qt/shell2/pwlen165_*', 'iso/qt/shell2/setupkeep63_t.js', 'iso/qt/shell2/fresh164acct_t.js', 'iso/qt/webkit/pwlen165_ci.py', 'iso/qt/native/settings_t.js', '.github/workflows/pwlen165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc zlib1g-dev libssl-dev >/dev/null
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: "pwlen165_t.sh: the page, rudolfd and the native Settings measure alike"
+        run: sh iso/qt/host/pwlen165_t.sh
+      - name: "fresh164_t.sh: rudolfd keeps no new password it has not measured; a shorter one from before is as it was"
+        run: sudo env "PATH=$PATH" sh iso/qt/host/fresh164_t.sh
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "pwlen165_t.js: the setup, sign-in, User Settings, a reset; pictures in nine languages"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/pwlen165_t.js "" out
+      - name: "The setup's place kept, and the accounts' record"
+        run: for t in setupkeep63_t.js fresh164acct_t.js acct50_t.js; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t || exit 1; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: pwlen165-page, retention-days: 7, path: out, if-no-files-found: ignore}
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc xvfb x11-utils imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "pwlen165_ci.py: the same steps on the Lite desktop"
+        run: |
+          gcc -O2 -Wall -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p out && cd out && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/pwlen165_ci.py $RUNNER_TEMP/rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: pwlen165-lite, retention-days: 7, path: out/*.png, if-no-files-found: ignore}
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool x11-utils imagemagick libwebkit2gtk-4.1-dev libgtk-3-dev libfontconfig-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "settings_t.js: User Settings' hint and rule, Native against Chromium, light and dark; the page's usual comparison"
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules SET_PORT=8693 SET_DSP=:93 sh iso/qt/native/settings_t.sh $PWD/out pwlen-checklist,usr
+      - name: "usrhand163_t.sh: Apply handed over, a new password measured by the page too"
+        run: USRHAND_PORT=8614 USRHAND_DSP=:87 sh iso/qt/host/usrhand163_t.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: pwlen165-native, retention-days: 7, path: out, if-no-files-found: ignore}
