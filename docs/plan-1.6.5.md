@@ -199,8 +199,101 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
      their indicator, the lid and the screen blanking, a second monitor plugged in and out, Linux apps' and Wine's windows,
      all as before (in the owner's checklist).
 - **Order:** item 1 and its tests, measured; then item 2; item 3's investigation in parallel, built only after its write-up.
+- **Where it stands (2026-12-25):** the list and the numbers below are done; items 1 to 4 not begun.
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
+
+#### Before any change: what `rudolf-display` does as root today (Claude, 2026-12-25)
+From its code (1.6.4 stable's, the same as `main`'s) and from traced runs of release 2026122510 in QEMU on Chromium, Lite, Native and
+the software display (`iso/qt/sb/wm165_t.py`, `wm165-check.yml`: each thing below done once under `strace`, and the numbers). Not
+seen there and read from the code only: real brightness keys, laptop lids, touchpads and second monitors (QEMU has none; a stand-in
+backlight, charger and lid were used), and the development link's real banner and a lock with an account signed in (the places the
+desktop writes were written again, and Windows+L pressed).
+
+**What it opens, writes and starts:**
+
+| What | When | Who may today | Needs root today? |
+|---|---|---|---|
+| `/dev/input/event*`, read (never grabbed) | the start, then every 2 s for new ones | root, `0640 root:root`; controllers `0660 root:1000` | yes |
+| `/dev/fb0`, read and write, `FBIOBLANK` | the software display only | `0660 root:video` | no; to be given to `rdisplay`'s own group, as in 1 below |
+| `/dev/tty1`: `KDSETMODE`, `KDSKBMODE` (the text console kept from drawing and from reading keys), and back at the end | the software display only | `0620 root:tty` | yes: `CAP_SYS_TTY_CONFIG` |
+| `/run/xvfb/Xvfb_screen0`, read | the software display only | made by Xvfb, which runs as root | no; to be given to `rdisplay` alone |
+| The X server, `/tmp/.X11-unix/X0` | always | root, `rudolf`, the signed-in account (`--xallow`) | needs its user added to that list |
+| Written in `/run/rudolf`: `inputs`, `input-ms`, `lid-switch`, `screen-off`, `monitors`, `windows`, `winprog`, `wm`, `wmask`, `desktop-window-gone`, `events` (added to), and `wmcmd` removed | as they change | root | yes |
+| Read in `/run/rudolf`: `pointer`, `power-now`, `screen-actual`, `strut`, `wm`, `wmcmd`, `wm-native`; `/etc/rudolf-monitors` | every second or faster | everyone | no |
+| `/run/rudolf/inhibit`, listed (an app keeps the screen on), and `/proc/PID/comm` of what it names | every second | only root may list it (`1733`) | yes |
+| `/sys/class/power_supply/*/type`, `online` | every 2 s | everyone | no |
+| `/sys/class/backlight/*/bl_power`, written | the screen off and on | root | yes |
+
+**What it starts, each as root through `/bin/sh`** (twelve commands, no others):
+`hotkey volume up`, `volume down`, `volume mute`, `mic mute`, `brightness up`, `brightness down` (the keys); `power apply` (the charger
+plugged in or out; on battery once a minute), `power lid closed`, `power lid open`, `power button`; `desktop-priority on` (Ctrl+Alt+Del,
+Ctrl+Shift+Esc); `desktop-safe keys` (Ctrl+Alt+Backspace held a second).
+
+Typing, a keyboard plugged in, app windows, Windows+Esc and Windows+Tab, the lock screen, signing in and out, sleep and waking, and the
+development link's banner (the desktop sets `strut` again) ask nothing more of it. Its short runs (`--xcookie`, `--xallow`, `--xdeny`,
+`--mode`, `--modes`, `--arrange`, `--size`, `--xsize`, `--shot`) are started by the session, rudolfd and its helpers as root and stay
+so; `--clip-get`, the one that reads another program's data, is already run as `rudolf`.
+
+**Tried as an ordinary user** (`nobody`, no capabilities, no new privileges, allowed on the display; then again in the groups `input` and
+`video`): it runs, and is refused `/dev/input/event*` (so no keyboard and no mouse), the list of `/run/rudolf/inhibit`, every file it writes
+in `/run/rudolf`, `/dev/tty1` and, without `video`, `/dev/fb0` (the software display then does not start at all). Nothing else is refused.
+
+**Changed since this part was written (2026-12-12):** three commits to `rudolf-display.c` (the white screen when the shell fails;
+Oracle's one set of window buttons, which cuts a window's shape through `libXext`): nothing new that needs root. Controllers became
+`0660 root:1000` at once when plugged in (1.6.4 Part 28). `hotkey`, `power` and `desktop-safe` did not change.
+
+**What this changes in items 1 and 2** (found by the list; each to be kept to when building):
+1. **Not the group `input`.** Every account's Linux user is in `input` (and in `video`): rudolfd puts it there (`AU_GROUPS`,
+   `rudolfd-users.inc`). Item 1's "device rules made to give them so" would let every program of the signed-in account read every
+   keyboard, passwords included. The keyboards, mice and touchscreens go to a group of `rdisplay`'s own, and so does
+   `/dev/fb0`: `rdisplay` is in neither `input` nor `video`.
+2. **Controllers** belong to group 1000, which `rdisplay` must not be in (cameras and other devices of the accounts are its
+   too). Without them, playing with a controller no longer counts as input and the screen turns off in the middle of a game. They
+   get `rdisplay` as their owner, group 1000 as now.
+3. **A folder of `rdisplay`'s is a place an attacker writes.** rudolfd's `slurp` and `write_str` follow links and wait on pipes: a
+   taken-over `rudolf-display` could put a link to a root-only file where rudolfd reads `windows`, or to a system file where rudolfd
+   writes `wm`, and have root do it. So: only `rdisplay` writes in `/run/rudolf/display`; what root tells it (`wm`, `wmcmd`, `strut`,
+   `pointer`) stays in root's own folder; every reader of its files refuses links and anything that is not a plain, small file, the
+   session's scripts included. `wm` and `wmcmd` are written from both sides today and have to be split.
+4. **`hotkey` is not enough:** the request needs the twelve commands above, by number or name, nothing else. Better over a Unix
+   socket only `rdisplay` may open than over rudolfd's port 8080: `rdisplay` then needs no network at all, and the item 2 filter can
+   say so. `taskmgr` and `power` in `events` go the same way.
+5. **The console** (`/dev/tty1`) is set by the session before it starts `rudolf-display`, and put back after: no capability is given.
+6. **`inhibit`** must be listable by `rdisplay`, or a video no longer keeps the screen on.
+7. **`bl_power` only.** `brightness` is written by `hotkey`, which stays root's: item 1 need not give it.
+8. **Its name has to stay its first argument:** the image's `pgrep -x` and `pkill -x` are BusyBox's and match that. Started by a full
+   path, it is not found, and System health's restart of the display does nothing.
+
+What the list showed beside this part is in the project's private notes for the owner, as [SECURITY.md](../SECURITY.md) asks for anything not
+mended yet.
+
+**The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
+
+| | Chromium | Lite | Native | Software display (Chromium) |
+|---|---|---|---|---|
+| Idle memory of the computer at 180 s (`cfg164_t.py`, median of 3) | 685 MiB (685 to 686) | 691 MiB (690 to 701) | 496 MiB (491 to 501) | not measured |
+| Start-up to a settled desktop (median of 3) | 11.3 s (10.8 to 11.3) | 10.8 s (9.3 to 12.3) | 9.3 s (9.3 each) | not measured |
+| `rudolf-display`'s own memory (PSS) | 0.8 MiB | 0.8 MiB | 1.0 MiB | 10.8 MiB |
+| its processor time, idle | 0.05 % | 0.05 % | 0.05 % | 1.2 to 2.6 % |
+| its processor time, a window repainted 60 times a second | 0.1 % | 0.2 % | 0.1 % | 9 to 10 % |
+| a key, from the kernel to the program's window: middle of 300, over four runs of three rounds | 0.04 to 0.11 ms | 0.05 to 0.10 ms | 0.09 to 0.14 ms | 0.07 to 0.14 ms |
+| a movement, the same | 0.05 to 0.13 ms | 0.05 to 0.11 ms | 0.09 to 0.14 ms | 0.07 to 0.13 ms |
+| a click, the same | 0.06 to 0.14 ms | 0.06 to 0.13 ms | 0.10 to 0.14 ms | 0.08 to 0.13 ms |
+| a place given by the desktop, to the window there | 212 ms | 212 ms | (its own window manager) | 7 to 9 ms |
+
+- **How to compare:** the same release differs up to about twofold from one of GitHub's machines to the next, so the change and `main`
+  are measured in turn in the same virtual machine, never against this table alone. The start-up is seen every half second, coarser
+  than the gate's 0.3 s, and Lite's varies by 3 s: the gate needs more starts and the session's own marks (`startup-times`).
+- **The 212 ms** are today's and not a fault of this part: on the graphics card `rudolf-display` waits up to 250 ms for something to
+  happen before it looks at `wm` again; while a person drags, their mouse wakes it. It must not get longer.
+- **The window manager's own suites on `main`'s code today:** `wmfocus_t` 20 of 20, `wmdialog_t` 11 of 11, `wmnative59_t` 3 of 3,
+  `desksafe58_t` 6 of 6 (run here; no workflow runs these four, so item 4 adds them to one). The title bars, monitors, tiling, Tor
+  windows, Oracle's buttons, Linux programs' windows and Lite's checks last passed on GitHub on 2026-12-24 and 25.
+- **Part 6's latency readout** (a key, a click, a drag, the Start menu to the drawn frame, on Native) has its numbers of today in
+  `docs/latency-1.6.5.md`; `lag165-check.yml` compares two builds in turns on one machine to within 0.3 ms.
+- **Not measured yet:** a game's frame rate and the three engines' visual comparisons; both are run before and after on the change
+  itself.
 
 ### Part 9. The first-time setup brought up to date (the owner, 2026-12-13: "Include the above items into 1.6.5's plan")
 - **Today** (`desktop/a11y25.js`, `firstRun`, the page's: it runs in Chromium mode on a new computer, before an engine is chosen):
