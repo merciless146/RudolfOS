@@ -1,0 +1,35 @@
+# 1.6.5 (docs/plan-1.6.5.md Part 17): SpreadsheetPro in the page. Its formula engine against the worked-out results, and
+# .xlsx files as Excel writes them opened, saved and opened again without being spoiled (their XML compared, then read by
+# LibreOffice). Made-up files only. Nothing published.
+name: SpreadsheetPro in the page (1.6.5)
+on:
+  pull_request:
+    paths: ['desktop/spreng45.js', 'desktop/sprof45.js', 'desktop/spro45.js', 'desktop/office45.js', 'iso/qt/shell2/spreng*', 'iso/qt/shell2/spro*', '.github/workflows/sheetpage-check.yml']
+  push:
+    branches: [main]
+    paths: ['desktop/spreng45.js', 'desktop/sprof45.js', 'desktop/spro45.js', 'desktop/office45.js', 'iso/qt/shell2/spreng*', 'iso/qt/shell2/spro*', '.github/workflows/sheetpage-check.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: the engine
+        run: |
+          node iso/qt/shell2/spreng_t.js
+          node iso/qt/shell2/spreng_ref_t.js
+      - name: what the page's tests need
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-calc >/dev/null
+          pip install -q --break-system-packages openpyxl==3.1.5 xlsxwriter==3.2.9
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
+      - name: Excel files opened, saved and opened again
+        run: node iso/qt/shell2/sprof_t.js
+      - name: SpreadsheetPro used in the page
+        run: node iso/qt/shell2/spro_t.js
