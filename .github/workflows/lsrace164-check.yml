@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
   push:
     branches: ['lsmarks164']
-    paths: ['desktop/base_v24.html', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'iso/qt/native/same_rd.py', 'iso/qt/native/lsrace164_t.js', '.github/workflows/lsrace164-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+    paths: ['desktop/base_v24.html', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'iso/qt/native/same_rd.py', 'iso/qt/native/lsrace164_t.js', 'iso/qt/native/lsrd165_t.py', '.github/workflows/lsrace164-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
-    paths: ['desktop/base_v24.html', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'iso/qt/native/same_rd.py', 'iso/qt/native/lsrace164_t.js', '.github/workflows/lsrace164-check.yml']
+    paths: ['desktop/base_v24.html', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'iso/qt/native/same_rd.py', 'iso/qt/native/lsrace164_t.js', 'iso/qt/native/lsrd165_t.py', '.github/workflows/lsrace164-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -25,6 +25,8 @@ jobs:
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: The page
         run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "lsrd165_t.py: the stand-in rudolfd itself loses no key sent at the same moment (1.6.5)"
+        run: python3 iso/qt/native/lsrd165_t.py 8765
       - name: "lsrace164_t.js: a window starting from a newer storage copy keeps what another wrote"
         run: mkdir -p out && NODE_PATH=$PWD/node_modules SAME_SCRIPT=lsrace164_t.js SAME_PORT=8764 SAME_DSP=:94 sh iso/qt/native/same_t.sh $PWD/out
       - if: always()

@@ -7,7 +7,7 @@
 //   3. a key changed in the copy alone (as the native Settings and Task Manager write it), no window having changed it: the next
 //      window takes the copy's value, as before
 //   4. a window that never sends (died or hung before its send) after writing: the next window to start keeps the key and sends it
-//   5. two windows writing different keys at the same moment: every key reaches the copy
+//   5. two windows writing different keys at the same moment: every key reaches the copy (1.6.5: three times, the stand-in's saves overlapping)
 //   6. the marks (__rudolf_ls_d:KEY) are never stored in the copy, and none is left once everything is sent
 // (The accounts' record, always the copy's: shell2/fresh164acct_t.js. rudolfd refusing a mark: host/lsyncget163_t.sh.)
 // Run by same_t.sh: SAME_SCRIPT=lsrace164_t.js SAME_PORT=8764 SAME_DSP=:94 sh same_t.sh OUT
@@ -41,7 +41,9 @@ const client = k => nlines('client').find(x => new RegExp(' app=' + k + ' ').tes
 const exs = () => nlines('client').filter(x => / app=explorer /.test(x));
 /* rudolfd's copy: read, and put ahead of the pages' own (as the native Settings, Task Manager, the title bar and rudolfd's holds do) */
 const LSF = path.join(D, 'ls.json'), copy = () => { try { return JSON.parse(fs.readFileSync(LSF, 'utf8')) } catch (e) { return {} } };
-function ahead(set) { const L = copy(); L.gen = (+L.gen || 0) + 1000; L.data = Object.assign(L.data || {}, set || {}); fs.writeFileSync(LSF + '.t', JSON.stringify(L)); fs.renameSync(LSF + '.t', LSF) }
+/* (1.6.5, Part 16 item 8: through the stand-in rudolfd, under the lock its saves take, as the native Settings' writes go through rudolfd's;
+   until then the test wrote the file itself, and a window's save landing between its read and its write was lost) */
+function ahead(set) { return new Promise(res => { const b = JSON.stringify({set: set || {}}); const q = require('http').request(BASE + '/api/lsync?ahead=1', {method: 'POST', headers: {'X-Rudolf-Token': 'tok160same', 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b)}}, s => { s.resume(); s.on('end', res) }); q.on('error', res); q.end(b) }) }
 const inCopy = k => (copy().data || {})[k];
 const ready = v => v == null || v == 'NO WINDOW' ? null : v;   /* (a window still starting answers NO WINDOW) */
 const GET = k => `(()=>{const v=localStorage.getItem('${k}');return v==null?'<null>':v})()`;
@@ -62,30 +64,35 @@ async function native() {
   for (let i = 0; i < 3; i++) { const r = await menuRow('paint'); if (!r) { await wait(800); continue } nclick(r); if (await until(() => client('paint'), 12000)) break }
   await wait(3000);
   // 1. a new key
-  ahead(); let r = await openRead('paint', "localStorage.setItem('lsr:new','v1')", ['lsr:new']);
+  await ahead(); let r = await openRead('paint', "localStorage.setItem('lsr:new','v1')", ['lsr:new']);
   await until(() => inCopy('lsr:new') == 'v1', 3000);
   ok('1. a key written as another window opens, the copy ahead: the new window has it, and so does the copy', r['lsr:new'] == 'v1' && inCopy('lsr:new') == 'v1', {r, copy: inCopy('lsr:new')});
   // 2. a changed key and a deleted one
   await neval('paint', "(()=>{localStorage.setItem('lsr:chg','old');localStorage.setItem('lsr:del','x');window.__rudolfLsFlush&&__rudolfLsFlush();return 1})()");
   await until(() => inCopy('lsr:chg') == 'old' && inCopy('lsr:del') == 'x', 5000);
-  ahead(); r = await openRead('paint', "localStorage.setItem('lsr:chg','new');localStorage.removeItem('lsr:del')", ['lsr:chg', 'lsr:del']);
+  await ahead(); r = await openRead('paint', "localStorage.setItem('lsr:chg','new');localStorage.removeItem('lsr:del')", ['lsr:chg', 'lsr:del']);
   await until(() => inCopy('lsr:chg') == 'new' && inCopy('lsr:del') === undefined, 3000);
   ok('2. a changed key and a deleted one: the new value stays, the deleted key does not come back (in the window and the copy)',
     r['lsr:chg'] == 'new' && r['lsr:del'] == '<null>' && inCopy('lsr:chg') == 'new' && inCopy('lsr:del') === undefined, {r, chg: inCopy('lsr:chg'), del: inCopy('lsr:del')});
   // 3. the copy's own change (the native Settings' way), no window having changed the key
-  await wait(2000); ahead({'lsr:set': 'fromSettings', 'lsr:chg': 'settings-too'}); r = await openRead('paint', '0', ['lsr:set', 'lsr:chg']);
+  await wait(2000); await ahead({'lsr:set': 'fromSettings', 'lsr:chg': 'settings-too'}); r = await openRead('paint', '0', ['lsr:set', 'lsr:chg']);
   ok('3. keys changed in the copy alone (as the native Settings writes them): the next window takes the copy\'s values', r['lsr:set'] == 'fromSettings' && r['lsr:chg'] == 'settings-too', r);
   // 5. two windows writing at the same moment (Paint and the File Explorer just opened)
-  const burst = p => `(()=>{for(let i=0;i<25;i++)localStorage.setItem('lsr:${p}'+i,'${p}'+i);window.__rudolfLsFlush&&__rudolfLsFlush();return 1})()`;
-  await Promise.all([neval('paint', burst('a')), neval('explorer', burst('b'))]);
-  const all = () => { const d = copy().data || {}; for (let i = 0; i < 25; i++) if (d['lsr:a' + i] != 'a' + i || d['lsr:b' + i] != 'b' + i) return false; return true };
-  await until(all, 6000);
-  ok('5. two windows writing 25 keys each at the same moment: all 50 reach the copy', all(), Object.keys(copy().data || {}).filter(k => /^lsr:[ab]/.test(k)).length);
+  //    (1.6.5, Part 16 item 8: three rounds, the stand-in rudolfd waiting 0.4 s between reading the copy and writing it, so the sends
+  //    always overlap there: the stand-in's own loss, which failed this case now and then on GitHub, shows every time if it comes back)
+  fs.writeFileSync(path.join(D, 'lsdelay'), '0.4'); let all5 = true, got5 = [];
+  for (let rnd = 0; rnd < 3; rnd++) {
+    const burst = p => `(()=>{for(let i=0;i<25;i++)localStorage.setItem('lsr:${p}'+i,'${p}${rnd}.'+i);window.__rudolfLsFlush&&__rudolfLsFlush();return 1})()`;
+    await Promise.all([neval('paint', burst('a')), neval('explorer', burst('b'))]);
+    const all = () => { const d = copy().data || {}; for (let i = 0; i < 25; i++) if (d['lsr:a' + i] != 'a' + rnd + '.' + i || d['lsr:b' + i] != 'b' + rnd + '.' + i) return false; return true };
+    await until(all, 8000); const d = copy().data || {}; got5.push(Object.keys(d).filter(k => /^lsr:[ab]/.test(k) && d[k].indexOf(k[4] + rnd + '.') == 0).length); all5 = all5 && all() }
+  try { fs.unlinkSync(path.join(D, 'lsdelay')) } catch (e) {}
+  ok('5. two windows writing 25 keys each at the same moment, three times, the saves overlapping: all 50 reach the copy each time', all5, got5);
   // 4. a window that never sends (it died, or hung, before its 1.5 s): Paint's sends to rudolfd never leave it from here on; it writes a
   //    key, and 2 s later (its send due and lost) the portal's page opens File Explorer, the copy ahead
   await wait(2000); await closeEx();
   await neval('paint', "(()=>{const f=window.fetch;window.fetch=(u,o)=>/lsync/.test(String(u))?new Promise(()=>{}):f(u,o);localStorage.setItem('lsr:hung','h');return 1})()", 3000);
-  await wait(2000); ahead(); await neval('do-portal', "(()=>{oaPost({op:'open',app:'explorer'});return 1})()", 3000);
+  await wait(2000); await ahead(); await neval('do-portal', "(()=>{oaPost({op:'open',app:'explorer'});return 1})()", 3000);
   await until(() => exs().length, 20000); let hv = null; for (let i = 0; i < 30 && hv == null; i++) { hv = ready(await neval('explorer', GET('lsr:hung'), 1500)); if (hv == null) await wait(300) }
   await until(() => inCopy('lsr:hung') == 'h', 4000);
   const g4 = await neval('explorer', "(()=>{const e=document.getElementById('rudolf-ls');let L={};try{L=JSON.parse(e.textContent)}catch(x){}return JSON.stringify({emb:L.gen,hasH:L.data&&L.data['lsr:hung'],loc:localStorage.getItem('__rudolf_ls_gen'),pk:String(window.fetch).slice(0,40)})})()");
