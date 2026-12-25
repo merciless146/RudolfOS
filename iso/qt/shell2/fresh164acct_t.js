@@ -104,7 +104,7 @@ async function run(b, engine, tag) {
   ok(`${tag} 10. ${engine == 'native' ? 'only the keys changed sent (the native desktop)' : 'the whole storage sent'}, and no page errors`, errs.length == 0 && !log.includes('lsync part on chromium?') && (engine == 'native' ? PARTS > 5 : PARTS == 0), [errs, PARTS]);
   // 11. (1.6.4 Part 25) the marks of changes not yet sent never keep an accounts' record: none is left after a hold (7), and a window that
   //     starts from a copy ahead takes the copy's record even when the record is marked, while another marked key keeps its own value
-  const m7 = await q("localStorage.getItem('__rudolf_ls_d:bd95user')");
+  let m7 = null; for (let i = 0; i < 40 && (m7 = await q("localStorage.getItem('__rudolf_ls_d:bd95user')")) != null; i++) await wait(100);   /* (9's save is logged as it arrives: its answer, which takes the mark away, may still be on its way) */
   await q("(()=>{__rudolfLsQuiet('bd95user',JSON.stringify({accts:[{n:'Rogue',h:'x',r:'admin',id:'uR'}]}));__rudolfLsQuiet('bd95note','mine');localStorage.setItem('__rudolf_ls_d:bd95user','t1');localStorage.setItem('__rudolf_ls_d:bd95note','t2');return 1})()");
   LS0 = {gen: 999999, data: {bd95user: REC, bd95setup: '1', bd95note: 'copy'}};
   const p2 = await ctx.newPage(); await p2.goto(`http://127.0.0.1:${PORT}/`); await p2.waitForFunction(() => window.__rudolfLsAgain, null, {timeout: 30000});
