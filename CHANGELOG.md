@@ -3,7 +3,25 @@
 Each version's first line after "Summary:" is what Settings shows before an update is installed; the list is what
 "What's new" and the notification after an update show. The newest version comes first.
 
-## 1.6.4 (December 2026)
+## 1.6.5 (in progress)
+Summary: Notifications that stay in the list, and sound that keeps its place when the computer is busy.
+
+- Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
+- Fixed: **Sound keeps its place when the computer is busy.**
+
+### 1.6.5 in detail
+Every change, newest first, for those who build and check Rudolf OS.
+
+- **Native: a notification no longer disappears from the bell's list.** Every app's window kept its own copy of the list and saved the
+  whole of it with each new notification, so one window could wipe out another's, or bring back what had been cleared. The kept
+  list is now read again first.
+- **Sound keeps its place when the computer is busy** (the owner's functions check, F7). The sound server's settings ask for a high
+  priority for the part that feeds the sound chip, and it never got it: an ordinary user may not have one. It gets it now, the server
+  alone and no higher than its settings ask. Measured in QEMU at the chip: a program that asks for very little delay (2.5 ms) had short
+  gaps in 20 of 30 plays before and in 2 of 15 after. After Task Manager's Restart sound the priority is an ordinary one, as
+  before, until the computer starts again. (The crackle heard in Chromium mode could not be reproduced: it is still open.)
+
+## 1.6.4 (2026-12-25, release 2026122510)
 Summary: Full-disk encryption, USB devices held while the screen is locked, a File Explorer that reaches phones, clouds and other drives, folder sharing, Personalize, game controllers, DVDs and CDs, RAR and 7-Zip, and data-loss fixes.
 
 - Security: **Encrypt the whole disk** when you install, with a passphrase and a recovery key; a PIN with the computer's TPM chip can unlock it. Off unless you choose it.
@@ -51,11 +69,6 @@ Every change, newest first, for those who build and check Rudolf OS. (What's new
 - **Storage no longer opens with the browser's own store** (F3: "5.35 MB used of 10.0 GB available to Rudolf OS · IndexedDB"). An
   account whose files are on the disk does not see it; one whose files are kept inside the desktop, such as Guest, reads how much
   they take and how much room there is. The Developer console's Storage tab still has the browser's figures.
-- **Sound keeps its place when the computer is busy** (the owner's functions check, F7). The sound server's settings ask for a high
-  priority for the part that feeds the sound chip, and it never got it: an ordinary user may not have one. It gets it now, the server
-  alone and no higher than its settings ask. Measured in QEMU at the chip: a program that asks for very little delay (2.5 ms) had short
-  gaps in 20 of 30 plays before and in 2 of 15 after. After Task Manager's Restart sound the priority is an ordinary one, as
-  before, until the computer starts again. (The crackle heard in Chromium mode could not be reproduced: it is still open.)
 - **Native: a window's edges and corners are grabbed where people press them** (the owner's functions check, F8: Oracle's "edges/corners
   can't be grabbed"). Only 4 px inside an edge took a press, at the corners too; the owner's presses, read on the ThinkPad, were up to
   3 px outside or 5 to 15 px inside. Every window now has a grab area of 6 px outside its edges, always right behind it, and bottom

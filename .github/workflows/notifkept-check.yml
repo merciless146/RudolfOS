@@ -1,0 +1,25 @@
+# On Native every app has its own window and page: one window's notification must not wipe out another's from the kept list
+# (iso/qt/shell2/nckept164_t.js, two windows and Standard's page in Chromium). Nothing is published.
+name: Notifications kept check
+on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
+  push:
+    branches: [main]
+    paths: ['desktop/oneapp59.js', 'desktop/shell25.js', 'iso/qt/shell2/nckept164_t.js', '.github/workflows/notifkept-check.yml']
+  pull_request:
+    paths: ['desktop/oneapp59.js', 'desktop/shell25.js', 'iso/qt/shell2/nckept164_t.js', '.github/workflows/notifkept-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  session:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: The page's side
+        run: |
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
+          node iso/qt/shell2/nckept164_t.js
