@@ -8,6 +8,8 @@ OUT=${1:-$T/out}; ONLY=$2; BIN=$3
 command -v Xvfb >/dev/null && command -v xdotool >/dev/null && command -v import >/dev/null || { echo "SKIP: needs Xvfb, xdotool and ImageMagick"; exit 0; }
 if [ -z "$BIN" ]; then BIN=$T/rudolf-settings
 	sh $R/iso/sys/ui/build.sh $T/ui $BIN settings 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
+	# (1.6.5: GCC's linker says how many processors it used on a computer with several, GitHub's: a note, not a warning about the code)
+	sed -i '/^lto-wrapper: warning: using serial compilation of [0-9]* LTRANS jobs$/d; /^lto-wrapper: note: see the .*-flto.* option documentation/d' $T/cc
 	[ -s $T/cc ] && { echo "FAIL rudolf-settings builds with warnings:"; cat $T/cc; exit 1; }
 fi
 # (the native shell, for the case that starts it from there: built here when WebKitGTK's headers are)

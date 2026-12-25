@@ -19,22 +19,22 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const again = async () => { await p.reload(); await open() };   // (the desktop started again, or the computer was switched off)
 
   await p.goto(`http://127.0.0.1:${PORT}/`); await open();
-  ok('1. a new installation: the wizard begins at step 1', await step() == 'Step 1 of 5', await step());
+  ok('1. a new installation: the wizard begins at step 1', await step() == 'Step 1 of 6', await step());
   await nx(); await nx();   // Welcome, Make it comfortable, Create your account
-  ok('2. ...and reaches the account step', await step() == 'Step 3 of 5', await step());
+  ok('2. ...and reaches the account step', await step() == 'Step 3 of 6', await step());
   await p.click('#oobe .nm'); await p.keyboard.type('Ann'); await wait(400);
   ok('3. the step and the name typed are kept as they are made up', await kept() == '{"step":2,"name":"Ann"}', await kept());
   await again();
-  ok('4. the desktop starts again: back at the account step, the name already in its box', await step() == 'Step 3 of 5' && await name() == 'Ann', [await step(), await name()]);
+  ok('4. the desktop starts again: back at the account step, the name already in its box', await step() == 'Step 3 of 6' && await name() == 'Ann', [await step(), await name()]);
   ok('5. ...and both password boxes empty: the password is never kept', await p.evaluate(() => document.querySelector('#oobe .p1').value == '' && document.querySelector('#oobe .p2').value == ''), await kept());
   await pw(); await nx(); await wait(400);
-  ok('6. ...on to Privacy', await step() == 'Step 4 of 5', await step());
+  ok('6. ...on to Privacy', await step() == 'Step 4 of 6', await step());
   await again();
-  ok('7. after the password step, a restart comes back to the step that asks for it (not step 1, never the last one)', await step() == 'Step 3 of 5' && await name() == 'Ann', [await step(), await name()]);
+  ok('7. after the password step, a restart comes back to the step that asks for it (not step 1, never the last one)', await step() == 'Step 3 of 6' && await name() == 'Ann', [await step(), await name()]);
   await p.click('#oobe .bk'); await wait(400);
-  ok('8. Back keeps its place too', await step() == 'Step 2 of 5', await step());
+  ok('8. Back keeps its place too', await step() == 'Step 2 of 6', await step());
   await again();
-  ok('9. ...still there after a restart', await step() == 'Step 2 of 5', await step());
+  ok('9. ...still there after a restart', await step() == 'Step 2 of 6', await step());
   await nx();   // (the account step again: the name is still filled in)
   ok('10. ...and the name comes back with it', await name() == 'Ann', await name());
   await pw(); await nx(); await wait(400); await nx(); await nx(); await wait(1000);   // Privacy, All set, Finish

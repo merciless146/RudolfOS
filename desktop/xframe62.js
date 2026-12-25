@@ -18,7 +18,7 @@
 const XF={map:new Map(),busy:0,next:'',sent:'',sendT:0,pollT:0,lastX:null,raf:0,obs:null,IN:0};
 function xfOn(){return !!(RD&&!(typeof ONEAPP!='undefined'&&ONEAPP)&&USER)}
 /* nothing may come over the page now: the lock screen, the screen saver, a prompt of the page's */
-function xfBlocked(){return !USER||(typeof LOCKED!='undefined'&&LOCKED)||(typeof SAVER!='undefined'&&SAVER)||!!document.querySelector('#lockov,#saver,.rmodal')}
+function xfBlocked(){return !USER||(typeof LOCKED!='undefined'&&LOCKED)||(typeof SAVER!='undefined'&&SAVER)||!!document.querySelector('#lockov,#saver,.rmodal,#oobe')}
 /* the height of Rudolf's title bar in the screen's pixels (rudolf-display's strip for a window not framed yet: web/strut's bar) */
 function xfBarPx(){if(!xfOn())return 0;let tb=document.querySelector('#desk .win>.tb');let probe=null;
  if(!tb){probe=document.createElement('div');probe.className='win';probe.style.cssText='position:absolute;left:-9999px;top:0;width:300px;visibility:hidden';probe.appendChild(document.createElement('div')).className='tb';probe.firstChild.textContent='x';document.getElementById('desk').appendChild(probe);tb=probe.firstChild}

@@ -147,7 +147,7 @@ async function shellOffer() {
      and the browser started again at once over it, so the first account was never made and the person was left at the sign-in
      screen with the placeholder account alone): not before Rudolf OS is set up (the wizard's last step keeps "bd95setup"),
      and never with the wizard on the screen. The move waits for a start after setup, or Settings' "Restart the desktop now" */
-  if (!ld('bd95setup', 0) || document.getElementById('oobe')) return;
+  if (!ld('bd95setup', 0) || ld('bd95oobe2', null) || document.getElementById('oobe')) return;   /* (1.6.5: nor before its steps after the first sign-in, oobe65.js) */
   let st; try { st = await rd('shell') } catch (e) { return }
   if (!st.id || !st.on || st.failed || st.active) return;
   /* 1.6.3 (the sweep's App links check: kErrorAppNotInAllowlist, and no shell at all): the first look is ~6 s after the page
