@@ -6,6 +6,7 @@ export HOME=/root
 mount -t tmpfs -o mode=0755,nosuid tmpfs /run
 mount -t tmpfs -o mode=1777,nosuid tmpfs /tmp
 mkdir -p /run/rudolf /run/xvfb /tmp/.X11-unix /dev/shm /media
+chmod 700 /run/xvfb   # (1.6.5: the software display's picture of the whole screen: root's alone)
 # 1.6.4 (the review of #1330, 2026-12-17): the kernel's guards against link tricks in shared folders, which it leaves off and
 # Rudolf OS had never turned on (no systemd here to do it): an account cannot hard-link a file it does not own, nor have a
 # program (root's included) follow its link or write into its file in a shared folder such as /tmp. The values most
@@ -13,6 +14,9 @@ mkdir -p /run/rudolf /run/xvfb /tmp/.X11-unix /dev/shm /media
 for g in protected_hardlinks:1 protected_symlinks:1 protected_fifos:1 protected_regular:1; do
 	echo "${g#*:}" > "/proc/sys/fs/${g%:*}" 2>/dev/null || echo "link guard: fs.${g%:*} could not be set" >> /run/rudolf/repairs
 done
+# 1.6.5: the kernel's own Alt+SysRq keys work from any keyboard, one a program made up too (/dev/uinput), and it leaves all of them
+# on: only the one that writes the disks stays (holding the power button turns a stuck computer off)
+echo 16 > /proc/sys/kernel/sysrq 2>/dev/null
 # 1.6.1 (docs/plan-1.6.1.md Part 12): where the start-up's time goes, step by step: the uptime when each step ended, in
 # /run/rudolf/startup-times (kept with the start's logs, and in Settings › System health › Last starts). After an update's
 # handover (kexec) this kernel's uptime starts again at 0: what the boot files' kernel and start-up image took before it
