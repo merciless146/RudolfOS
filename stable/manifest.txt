@@ -2,7 +2,7 @@ rudolf-system 1
 serial 2026120709
 version 1.6.3.261207
 released 2026-12-07
-expires 2026-12-30
+expires 2027-01-08
 urgent 0
 chromium 158.0.8127.88
 kernel 6.18.67-rudolf
