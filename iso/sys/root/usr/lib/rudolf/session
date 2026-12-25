@@ -60,6 +60,7 @@ start_soft() {
 	S=native; [ "$W" = "$FBW" ] && [ "$H" = "$FBH" ] || S=scaled
 	echo "$W $H $SFPS $S ${FBW}x${FBH}" > /run/rudolf/screen-actual
 	x_auth
+	mkdir -p /run/xvfb; chmod 700 /run/xvfb   # (1.6.5: Xvfb's picture of the screen can be read by everyone who reaches it: root alone)
 	Xvfb :0 -screen 0 ${W}x${H}x24 -fbdir /run/xvfb -nolisten tcp $XAUTH -noreset -dpi 96 -nocursor +extension XFIXES +extension XTEST &
 	XPID=$!
 	for i in $(seq 50); do [ -e /tmp/.X11-unix/X0 ] && break; sleep 0.1; done

@@ -321,6 +321,7 @@ static int sync_screen(void)
 #define MAXDEV 32
 struct dev {
 	int fd; char path[64]; char name[96];
+	int virt;   /* (1.6.5: made up by a program, not a device: only its media and hotkeys are taken, below) */
 	int touchpad, touchscreen, buttonpad, kind, lid;   /* kind: 1 keyboard 2 mouse 3 touchpad 4 touchscreen 5 other 6 lid switch 7 controller (watched) */
 	int absx_min, absx_max, absy_min, absy_max;
 	int ax, ay, lastx, lasty, have_last, touching, fingers, maxf;
@@ -364,6 +365,27 @@ static int classify(struct dev *v, const uint8_t *evb, const uint8_t *keyb, cons
 	return 0;
 }
 
+/* 1.6.5: a device a program made up through /dev/uinput (Steam Input's controllers need it, so the signed-in account may open it) is not
+   somebody at the keyboard: it is not let type, point, press the power button, shut the lid or use Ctrl+Alt+Del. Its keys below are still
+   taken: a Bluetooth headset's buttons come this way (BlueZ's AVRCP), and some laptops' own hotkey drivers look the same from here
+   (they name no parent device: HP's, for one). A controller made up so counts as input, as any controller does. A real keyboard,
+   Bluetooth LE ones too (/dev/uhid, root's), is somewhere else in /sys. Not known: taken as real, so nobody is left without a keyboard */
+static int made_up(const char *event)
+{
+	char p[96], t[600]; snprintf(p, sizeof p, "/sys/class/input/%s", event);
+	ssize_t n = readlink(p, t, sizeof t - 1); if (n <= 0) return 0;
+	t[n] = 0; return strstr(t, "/devices/virtual/input/") != NULL;
+}
+static int hotkey_only(int c)
+{
+	static const unsigned char K[] = { KEY_MUTE, KEY_VOLUMEDOWN, KEY_VOLUMEUP, KEY_CALC, KEY_PROG1, KEY_PROG2, KEY_WWW, KEY_COFFEE, KEY_MAIL, KEY_BOOKMARKS,
+		KEY_COMPUTER, KEY_EJECTCD, KEY_EJECTCLOSECD, KEY_NEXTSONG, KEY_PLAYPAUSE, KEY_PREVIOUSSONG, KEY_STOPCD, KEY_RECORD, KEY_REWIND, KEY_CONFIG, KEY_HOMEPAGE,
+		KEY_PLAYCD, KEY_PAUSECD, KEY_PROG3, KEY_PROG4, KEY_PLAY, KEY_FASTFORWARD, KEY_CAMERA, KEY_SEARCH, KEY_BRIGHTNESSDOWN, KEY_BRIGHTNESSUP,
+		KEY_MEDIA, KEY_SWITCHVIDEOMODE, KEY_KBDILLUMTOGGLE, KEY_KBDILLUMDOWN, KEY_KBDILLUMUP, KEY_BATTERY, KEY_BLUETOOTH, KEY_WLAN, KEY_WWAN, KEY_RFKILL, KEY_MICMUTE };
+	for (size_t i = 0; i < sizeof K; i++) if (K[i] == c) return 1;
+	return 0;
+}
+
 static void scan_devices(void)
 {
 	DIR *d = opendir("/dev/input");
@@ -384,10 +406,12 @@ static void scan_devices(void)
 		ioctl(fd, EVIOCGBIT(EV_REL, sizeof relb), relb);
 		ioctl(fd, EVIOCGBIT(EV_ABS, sizeof absb), absb);
 		ioctl(fd, EVIOCGPROP(sizeof prop), prop);
-		struct dev nd; memset(&nd, 0, sizeof nd);
-		{ uint8_t swb[SW_MAX / 8 + 1] = {0}; ioctl(fd, EVIOCGBIT(EV_SW, sizeof swb), swb); nd.lid = TESTBIT(EV_SW, evb) && TESTBIT(SW_LID, swb);
+		struct dev nd; memset(&nd, 0, sizeof nd); nd.virt = made_up(e->d_name);
+		if (nd.virt && ndev >= MAXDEV / 2) { close(fd); continue; }   /* (made-up ones never take the places of real ones) */
+		{ uint8_t swb[SW_MAX / 8 + 1] = {0}; ioctl(fd, EVIOCGBIT(EV_SW, sizeof swb), swb); nd.lid = !nd.virt && TESTBIT(EV_SW, evb) && TESTBIT(SW_LID, swb);
 		  if (nd.lid) { int f = open("/run/rudolf/lid-switch", O_WRONLY | O_CREAT | O_TRUNC, 0644); if (f >= 0) close(f); } }
 		nd.kind = classify(&nd, evb, keyb, relb, absb, prop);
+		if (nd.virt && nd.kind && nd.kind != 7) { nd.kind = 5; nd.touchpad = nd.touchscreen = nd.buttonpad = 0; }   /* (its hotkeys only: handle_event) */
 		if (!nd.kind) { close(fd); continue; }
 		nd.fd = fd; strcpy(nd.path, p);
 		ioctl(fd, EVIOCGNAME(sizeof nd.name - 1), nd.name);
@@ -669,6 +693,7 @@ static void mark_input(void)
 
 static void handle_event(struct dev *v, struct input_event *e)
 {
+	if (v->virt && v->kind != 7 && (e->type != EV_KEY || !hotkey_only(e->code))) return;   /* (1.6.5: made_up) */
 	if (e->type == EV_SW && e->code == SW_LID) {   /* 1.4.4: /usr/lib/rudolf/power acts on it (sleep), or the screen goes off here */
 		runbg("/usr/lib/rudolf/power", "lid", e->value ? "closed" : "open");
 		if (e->value && power_now_is("lid", "screen")) screen_blank(1);

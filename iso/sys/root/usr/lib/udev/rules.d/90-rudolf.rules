@@ -15,9 +15,10 @@ ACTION=="add", ENV{MODALIAS}=="?*", ENV{MODALIAS}!="pci:*bc03sc*", RUN+="/sbin/m
 # sound: the audio group; a sound card that comes or goes is opened in PulseAudio, or closed (sound hotplug, 1.5.4)
 SUBSYSTEM=="sound", GROUP="29", MODE="0660"
 SUBSYSTEM=="sound", KERNEL=="controlC[0-9]*", ACTION!="bind|unbind", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/sound hotplug"
-# graphics: everyone may draw (the desktop, games, Linux apps); the framebuffer, the video group
+# graphics: everyone may draw (the desktop, games, Linux apps); the framebuffer is root's alone (1.6.5: only rudolf-display,
+# rudolfd and the start-up open it; it was the video group's, which the accounts are in, and it shows the whole screen)
 SUBSYSTEM=="drm", KERNEL=="card[0-9]*|renderD[0-9]*", GROUP="44", MODE="0666"
-KERNEL=="fb0", GROUP="44", MODE="0660"
+KERNEL=="fb[0-9]*", GROUP="0", MODE="0600"
 # input: root's only (rudolf-display reads them), except game controllers, which joyperm gives the desktop user (1.5.4).
 # 1.6.4 (docs/plan-1.6.4.md Part 28, item 1a): joyperm is asked here, while udev gives the node its owner, not run
 # afterwards in the background: a page's Gamepad API (Chromium's, WebKitGTK's libmanette) opens a controller once, when
