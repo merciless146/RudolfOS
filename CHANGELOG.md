@@ -12,11 +12,21 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy.**
 - Fixed: **On the Native desktop, an app's window no longer puts back older settings or drops a text message** that another window saved, and the apps to reopen at sign-in are the whole desktop's again.
+- Security: **A program can no longer pass itself off as your keyboard, mouse, power button or laptop lid**, and the picture of your screen in the safe graphics mode is kept to the system. Steam's controllers and a headset's buttons work as before.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **A device a program makes up is not somebody at the keyboard, and the screen's memory is root's alone.** The signed-in account may make up
+  input devices (`/dev/uinput`), which Steam needs for its controllers; rudolf-display, which passes every keyboard and mouse to the desktop
+  and acts on the power button, the lid and Ctrl+Alt+Del, took a made-up keyboard for a real one. Now it takes only the media, volume,
+  brightness and other hotkeys from such a device (a Bluetooth headset's buttons, and some laptops' own hotkeys, come that way), counts a
+  made-up controller as input as before, and never lets made-up devices fill its list. Bluetooth keyboards and mice are real devices here. The
+  kernel's Alt+SysRq keys, which listen to every keyboard too, only save the disks. In the safe graphics mode, the picture Xvfb keeps of the
+  screen (`/run/xvfb`) and the framebuffer (`/dev/fb0`) can be opened by the system alone, not by the accounts' programs. A program allowed to
+  show windows can still send keys to other windows through the display itself, as on any X desktop. Checked by `madeup165_t.sh` with the
+  kernel's own made-up devices, with the check and without it.
 - **The input delay on the native desktop, measured** (plan-1.6.5 Part 6, item 1). The time from a key, a click, a drag or the Start menu
   to the frame that shows it is now measured by a test, from outside and by the desktop itself, under Xvfb and in QEMU, and is the starting
   point for making the desktop faster (docs/latency-1.6.5.md). The native Task Manager shows it too when asked: a right-click on Performance,
