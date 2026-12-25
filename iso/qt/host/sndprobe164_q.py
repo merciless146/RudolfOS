@@ -51,7 +51,7 @@ try:
     PRE = '''U() { su -s /bin/sh rudolf -c "XDG_RUNTIME_DIR=/run/user/1000 PULSE_SERVER=unix:/run/user/1000/pulse/native HOME=/home/rudolf $*"; }
 PID=$(pgrep -x pulseaudio | head -1)
 '''
-    out(run(PRE + 'U /tmp/t/pacmd set-log-level 4; U pactl list sinks | grep -E 'Flags|buffer_size|fragment_size|Latency|access_mode'; cat /sys/class/dmi/id/*vendor; head -20 /run/rudolf/pulse.log; cat /proc/asound/card0/pcm0p/sub0/prealloc*; for t in /proc/$PID/task/*; do echo "$(cat $t/comm) $(awk \'{print "prio",$18,"nice",$19,"rt",$40,"policy",$41}\' $t/stat)"; done; grep -iE "nice|real" /proc/$PID/limits; pgrep -a pipewire; cat /proc/asound/card0/pcm0p/sub0/hw_params', 60))
+    out(run(PRE + 'U /tmp/t/pacmd set-log-level 4; U pactl list sinks | grep -E "Flags|buffer_size|fragment_size|Latency|access_mode"; cat /sys/class/dmi/id/*vendor; head -20 /run/rudolf/pulse.log; cat /proc/asound/card0/pcm0p/sub0/prealloc*; for t in /proc/$PID/task/*; do echo "$(cat $t/comm) $(awk \'{print "prio",$18,"nice",$19,"rt",$40,"policy",$41}\' $t/stat)"; done; grep -iE "nice|real" /proc/$PID/limits; pgrep -a pipewire; cat /proc/asound/card0/pcm0p/sub0/hw_params', 60))
     r = g.js("typeof hwcTone+' '+location.href+' '+document.title", 60); out('page', r)
     vm.shot('desk')
     POL = {'asis': '', 'rt5': PRE + 'for t in /proc/$PID/task/*; do case "$(cat $t/comm)" in alsa-s*) chrt -r -p 5 ${t##*/};; esac; done; renice -11 -p $PID; for t in /proc/$PID/task/*; do echo "$(cat $t/comm) $(awk \'{print "prio",$18,"nice",$19,"rt",$40,"policy",$41}\' $t/stat)"; done'}
