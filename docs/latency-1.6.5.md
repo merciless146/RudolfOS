@@ -69,8 +69,10 @@ KVM; 100 inputs a case in five rounds; two runs on two machines (51799305919, 51
 
 ## What they say already
 - **The Start menu shows nothing for about 38 ms, although its first frame is painted after 7 to 17.** The first frames of its opening
-  animation change too little on the screen to be seen by latprobe (8 pixels by more than 24 of 255). It is all there after about 230 ms; the opening animation itself lasts 200.
-- **A letter in Notepad takes 16 to 17 ms in QEMU**, where the apps are the real ones, against 5 under Xvfb.
+  animation change too little on the screen to be seen by latprobe (8 pixels by more than 24
+  of 255). It is all there after about 230 ms; the opening animation itself lasts 200.
+- **A letter in Notepad takes 16 to 17 ms in QEMU, against 5 under Xvfb.** Why is not known yet. One difference: the test under Xvfb has
+  WebKit draw with the processor only (`--draw=soft`), and the release chooses for itself. To be looked at before item 3.
 - **Behind a dragged window the desktop is drawn again about 4 ms after the window has moved.** A compositor (Part 11) should end that, with
   both changing in the same frame.
 - **The main loop is free when nothing else goes on** (a wait of 0.5 to 2 ms). These cases do not show what a slow answer from rudolfd does

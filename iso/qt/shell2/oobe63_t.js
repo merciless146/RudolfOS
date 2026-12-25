@@ -1,7 +1,7 @@
 // 1.6.3 (the owner, 2026-11-26, from FreeBuff's user test): the setup wizard in the language chosen on its first page.
 // Before, choosing Español left steps 2-5 in English: their words were not rows of I18N_ROWS, "Step n of m", Back, Next and
 // Finish were built in English, the dialog's name was an attribute TRX does not watch, and a red error stayed after the
-// mistake was fixed. Walks the wizard in Spanish, Japanese and back to English. The password minimum stays 4 (the owner).
+// mistake was fixed. Walks the wizard in Spanish, Japanese and back to English. The password minimum was 4 then; 8 since 1.6.5 (docs/plan-1.6.5.md Part 9, item 1: pwlen165_t.js).
 // node oobe63_t.js [CHROME]   (build iso/www/index.html first)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const WWW = path.join(__dirname, '../../..', 'iso/www'), PORT = 8756;
@@ -26,9 +26,9 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   ok('3: Spanish, and the missing name in Spanish', s3.includes('Crea tu cuenta') && s3.includes('Tu nombre') && s3.includes('Escribe un nombre (letras y números).'), s3);
   await p.click('#oobe .nm'); await p.keyboard.type('Ana'); await p.waitForTimeout(150);
   ok('the error goes once the name is typed', (await p.textContent('#oobe .err')) == '');
-  await p.click('#oobe .p1'); await p.keyboard.type('ab'); await p.click('#oobe .p2'); await p.keyboard.type('ab'); await nx();
-  const e4 = await p.textContent('#oobe .err'); ok('a short password: in Spanish, 4 characters still the minimum', e4 == 'Usa una contraseña de al menos 4 caracteres.', e4);
-  await p.click('#oobe .p1'); await p.keyboard.type('cd'); await p.click('#oobe .p2'); await p.keyboard.type('cd'); await nx();
+  await p.click('#oobe .p1'); await p.keyboard.type('abcdefg'); await p.click('#oobe .p2'); await p.keyboard.type('abcdefg'); await nx();
+  const e4 = await p.textContent('#oobe .err'); ok('a password of 7: in Spanish, 8 characters the minimum (1.6.5)', e4 == 'Usa una contraseña de al menos 8 caracteres.', e4);
+  await p.click('#oobe .p1'); await p.keyboard.type('h'); await p.click('#oobe .p2'); await p.keyboard.type('h'); await nx(); await p.waitForTimeout(500);
   const s4 = await txt(); ok('4: Spanish', s4.startsWith('Paso 4 de 5 | Privacidad | Rudolf OS guarda') && s4.includes('Estás ejecutando Rudolf OS en un navegador web.'), s4);
   await nx(); const s5 = await txt(); ok('5: Spanish, Finish', s5.startsWith('Paso 5 de 5 | Todo listo | Inicia sesión') && s5.includes('Pulsa F1') && s5.endsWith('Atrás | Finalizar'), s5);
   for (let i = 0; i < 4; i++) { await p.click('#oobe .bk'); await p.waitForTimeout(200) }

@@ -39,8 +39,9 @@ async function acWrapAll(a,raw){
  for(const k in a.ak)if(!ids.has(k)){delete a.ak[k];ch=true}
  for(const b of acAdmins()){if(b===a||a.ak[b.id])continue;try{a.ak[b.id]=await acWrapFor(b.pub,raw);ch=true}catch(e){console.warn('acWrapAll',e)}}
  return ch}
-/* a new account (Settings › User Settings › Create new account): its file key and the administrators' copies now */
-async function acctNew(n,pw,r){const a={n,h:await pwMake(pw),r,id:'u'+b64e(crypto.getRandomValues(new Uint8Array(6))).replace(/[^a-z0-9]/gi,''),ks:b64e(crypto.getRandomValues(new Uint8Array(16)))};
+/* a new account (Settings › User Settings › Create new account): its file key and the administrators' copies now
+   (1.6.5: h its password's hash as pwNew made it: pwlen65.js) */
+async function acctNew(n,pw,r,h){const a={n,h:h||await pwMake(pw),r,id:'u'+b64e(crypto.getRandomValues(new Uint8Array(6))).replace(/[^a-z0-9]/gi,''),ks:b64e(crypto.getRandomValues(new Uint8Array(16)))};
  const pk=await deriveKey(pw,a.ks),raw=crypto.getRandomValues(new Uint8Array(32));a.fk=await acEnc(pk,raw);
  if(r=='admin'){const kp=await crypto.subtle.generateKey(ECP,true,['deriveBits']);a.pub=await crypto.subtle.exportKey('jwk',kp.publicKey);a.priv=await acEnc(pk,new Uint8Array(await crypto.subtle.exportKey('pkcs8',kp.privateKey)))}
  await acWrapAll(a,raw);
@@ -76,8 +77,8 @@ function acClose(){for(const[,x]of AC_OTHERS){if(fs['C:']&&fs['C:'].USERS)fs['C:
 async function acRekey(a,pw){a.ks=b64e(crypto.getRandomValues(new Uint8Array(16)));PKEY=await deriveKey(pw,a.ks);
  if(FKRAW)a.fk=await acEnc(PKEY,FKRAW);if(ADMPRIVRAW)a.priv=await acEnc(PKEY,ADMPRIVRAW)}
 /* an administrator sets another account's password: the files stay when this administrator can open them */
-async function acReset(o,pw){let f=null;if(ADMPRIV&&o.ak&&o.ak[USER.id]){try{f=await acUnwrap(ADMPRIV,o.ak[USER.id])}catch(e){}}
- o.h=await pwMake(pw);o.ks=b64e(crypto.getRandomValues(new Uint8Array(16)));const pk=await deriveKey(pw,o.ks);
+async function acReset(o,pw,h){let f=null;if(ADMPRIV&&o.ak&&o.ak[USER.id]){try{f=await acUnwrap(ADMPRIV,o.ak[USER.id])}catch(e){}}
+ o.h=h||await pwMake(pw);o.ks=b64e(crypto.getRandomValues(new Uint8Array(16)));const pk=await deriveKey(pw,o.ks);
  if(f)o.fk=await acEnc(pk,f);else{delete o.fk;delete o.ak}
  /* an administrator's own key pair cannot be opened without the old password: a new one at its next sign-in, and the
     other administrators hand it copies again */
@@ -111,9 +112,10 @@ function acSection(c,W){const adm=isAdmin();if(!USER||USER.r=='guest')return;
  draw()}
 function acResetDlg(o,done){const has=!!(ADMPRIV&&o.ak&&o.ak[USER.id]);const d=document.createElement('div');d.className='rmodal';
  d.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-label='Reset password' style='max-width:480px'><h3>🔑 Reset the password of <span class='nm'></span></h3><p class='msg'>${has?'Their files stay: they open with the new password.':ttUi`⚠ You cannot open this account's files (they are not shared with administrators yet, or it is turned off), so with a new password the account starts with an <b>empty home folder</b>. The old files are kept in case the old password is remembered.`}</p>${o.r=='admin'?ttUi`<p class='msg'>As an administrator, they get new keys at their next sign-in; the other accounts' files reach them again after another administrator signs in.</p>`:''}<div class='r2'><label>New password</label><input class='p1'><label>Confirm</label><input class='p2'></div><div class='rmmsg'></div><div class='rmrow'><button class='n'>Cancel</button><button class='y pri'>Reset password</button></div></div>`;
- d.querySelector('.nm').textContent=o.n;const P1=maskInput(d.querySelector('.p1')),P2=maskInput(d.querySelector('.p2')),m=d.querySelector('.rmmsg');document.body.appendChild(d);
+ d.querySelector('.nm').textContent=o.n;const P1=maskInput(d.querySelector('.p1')),P2=maskInput(d.querySelector('.p2')),m=d.querySelector('.rmmsg');pwHintUI(d.querySelector('.p1'),P1,o.n);document.body.appendChild(d);
  d.querySelector('.n').onclick=()=>d.remove();
- d.querySelector('.y').onclick=async()=>{const a=P1.get(),b=P2.get();if(!a){m.textContent='Enter a new password.';return}if(a!=b){m.textContent='The passwords do not match.';return}
-  if(!await elevate('Reset the password of '+o.n,{fresh:'accounts/change'}))return;const kept=await acReset(o,a);d.remove();logEvt('sys',`${USER.n} reset the password of ${o.n}`);hlNote&&hlNote('account','an administrator reset an account\'s password'+(kept?'':' (its files could not be kept)'));
+ d.querySelector('.y').onclick=async()=>{const a=P1.get(),b=P2.get();if(!a){m.textContent='Enter a new password.';return}if(!pwLong(a)){m.textContent=PW_SHORT;return}if(a!=b){m.textContent='The passwords do not match.';return}
+  const w=await pwNew(a);if(w.e){m.textContent=w.e;return}
+  if(!await elevate('Reset the password of '+o.n,{fresh:'accounts/change'}))return;const kept=await acReset(o,a,w.h);d.remove();logEvt('sys',`${USER.n} reset the password of ${o.n}`);hlNote&&hlNote('account','an administrator reset an account\'s password'+(kept?'':' (its files could not be kept)'));
   notify('Password reset',kept?`${o.n} can sign in with the new password; their files are kept.`:`${o.n} can sign in with the new password.`);done&&done()}}
 if(typeof usrPanelS=='function'){usrPanelS=__after(usrPanelS,function(c,W){try{acSection(c,W)}catch(e){console.warn('acct50',e)}},"acct50.js");}

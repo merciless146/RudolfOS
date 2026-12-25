@@ -404,8 +404,9 @@ static double cell_lay(Cell *c, double x, double y, double w)
 		if (it->k == 1) { if (inl) cy = lt + lhh; inl = 0; cy += pmb + it->mt; pmb = 0; continue; }
 		/* a block */
 		if (inl) { cy = lt + lhh; inl = 0; }
+		if (it->k == 2 && it->grey == 6 && !*it->text) { it->h = 0; continue; }   /* (1.6.5, .pwhint: no room until it says something) */
 		cy += first ? it->mt : fmax(pmb, it->mt); first = 0; it->x = x; it->y = cy; it->wd = w;
-		if (it->k == 2) { double fs = it->grey >= 2 && it->grey != 5 ? 12 : LK->msg_fs[0], lh = lh_of(fs, 400); int n = text_lines(it->text, fs, 400, w, 0, NULL); it->h = it->grey >= 3 ? n * lh : fmax(LK->msg_mh[0], n * lh); place(it->w, x, cy, w, it->h); }   /* (grey 3, .dmi: no .msg's min-height; grey 4, a span of 12px #6b7280; grey 5, a block of the page's own writing, 13 px, its colour) */
+		if (it->k == 2) { double fs = it->grey >= 2 && it->grey != 5 ? 12 : LK->msg_fs[0], lh = lh_of(fs, 400); int n = text_lines(it->text, fs, 400, w, 0, NULL); it->h = it->grey == 6 ? n * 15 : it->grey >= 3 ? n * lh : fmax(LK->msg_mh[0], n * lh); place(it->w, x, cy, w, it->h); }   /* (grey 3, .dmi: no .msg's min-height; grey 4, a span of 12px #6b7280; grey 5, a block of the page's own writing, 13 px, its colour) */
 		else if (it->k == 4) { double lh, h = ck_lines(it->text, w, &lh); it->h = fmax(19, h); rui_check_wrap(it->w, w, it->h); place(it->w, x, cy, 0, 0); }
 		else if (it->k == 6) { PangoLayout *l = lay(pctx(), it->text, 11, 400, w, 0); PangoFontDescription *f = pango_font_description_from_string("monospace"); pango_font_description_set_absolute_size(f, 11 * Z() * PANGO_SCALE); pango_layout_set_font_description(l, f); pango_font_description_free(f);
 			int n = pango_layout_get_line_count(l); g_object_unref(l); it->h = fmin(160, n * pre_lh()); place(it->w, x, cy, w, it->h); }
@@ -447,7 +448,8 @@ static void lay_all(void)
 			double ch = cell_lay(c, x0 + lw + gap, y, W - lw - gap); double h = fmax(c->lh, ch);
 			if (ch < h) { /* (align-items: center: the cell in the middle of a taller label) */ double dy = (h - ch) / 2; for (guint q = 0; q < c->items->len; q++) { CItem *it = g_ptr_array_index(c->items, q); if (it->w && it->k != 1) { it->y += dy; gtk_fixed_move(GTK_FIXED(FX), it->w, R(it->x), R(it->y)); } } }
 			if (c->ltop > 0) { h = fmax(h, c->ltop - 1 + c->lh); }
-			c->lx = x0; c->ly = c->ltop > 0 ? y + c->ltop - 1 : y + (h - c->lh) / 2; c->lw = lw; c->y = y; c->h = h; i->h = h; i->mb = c->more ? gap : LK->r2_mb[0]; break; }
+			c->lx = x0; c->ly = c->ltop > 0 ? y + c->ltop - 1 : y + (h - c->lh) / 2; { CItem *it = c->items->len ? g_ptr_array_index(c->items, c->items->len - 1) : NULL; if (it && it->k == 2 && it->grey == 6 && *it->text) c->ly = y + (it->y - it->mt - y - c->lh) / 2; }   /* (.pwhint is a row of the grid of its own: the label beside the box) */
+			 c->lw = lw; c->y = y; c->h = h; i->h = h; i->mb = c->more ? gap : LK->r2_mb[0]; break; }
 		/* (.rmrow: flex-wrap: wrap: a button that would go past the content's width starts the next line, as the page's row does) */
 		case I_BTNS: { double bx = 0, by = 0, rh = 0; for (int b = 0; b < i->nb; b++) { double bw = nat_w(i->btn[b]), h = fmax(i->minh, nat_h(i->btn[b], bw)); if (i->minh > 0) { int ow, oh; gtk_widget_get_size_request(i->btn[b], &ow, &oh); gtk_widget_set_size_request(i->btn[b], ow, R(h)); }
 			if (bx > 0 && bx + bw > W + .5) { bx = 0; by += rh + LK->rmrow_gap[0]; rh = 0; }
@@ -491,6 +493,7 @@ static gboolean fx_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 			{ double fs = i->grey == 2 ? 12 : LK->msg_fs[0]; text_draw(cr, i->text, i->x, i->y, fs, 400, i->w, 0, lh_of(fs, 400)); } break;
 		case I_R2: { Cell *c = i->cell; fgc(cr, 1); text_draw(cr, c->label, c->lx, c->ly, RUI.fs, 400, c->lw, 0, lh_of(RUI.fs, 400));
 			for (guint q = 0; q < c->items->len; q++) { CItem *it = g_ptr_array_index(c->items, q);
+				if (it->k == 2 && it->grey == 6) { if (*it->text) { const char *co = g_object_get_data(G_OBJECT(it->w), "set-color"); GdkRGBA c6; if (co && gdk_rgba_parse(&c6, co)) cairo_set_source_rgb(cr, c6.red, c6.green, c6.blue); else rui_color(cr, "mut", 1); text_draw(cr, it->text, it->x, it->y, 12, 400, it->wd, 0, 15); } continue; }   /* (1.6.5: .pwhint) */
 				if (it->k == 2) { if (it->grey == 5) fgc(cr, 1); else if (it->grey == 3 && !RUI.dark) cairo_set_source_rgb(cr, 0x4b / 255.0, 0x55 / 255.0, 0x63 / 255.0); else if (it->grey == 4) s_col(cr, "grey", 1); else if (it->grey >= 2) rui_color(cr, "mut", 1); else if (RUI.dark) setc(cr, LK->msg_dark, 1); else if (it->grey) cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); else fgc(cr, 1);
 					{ double fs = it->grey >= 2 && it->grey != 5 ? 12 : LK->msg_fs[0]; text_draw(cr, it->text, it->x, it->y, fs, 400, it->wd, 0, lh_of(fs, 400)); } }
 				if (it->k == 3) { fgc(cr, 1); text_draw(cr, it->text, it->x, it->y, RUI.fs, it->weight == 700 ? 700 : 400, 0, 0, it->h); }

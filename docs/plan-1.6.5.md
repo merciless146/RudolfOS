@@ -215,6 +215,17 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    and one line on what a forgotten password means for the account's encrypted files and what gets them back (the account's
    recovery, as Part 8 of 1.6.4 left it). Existing accounts are not made to change theirs; Settings' Change password follows the
    same rule.
+   **Built (2026-12-25, task FS, branch `setup165-pwlen`; waits on the owner's merge).** One rule in two places that are checked against
+   each other: `desktop/pwlen65.js` (the page) and `iso/sys/rudolf-pwlen.h` (rudolfd, `rudolf-debian`, the native Settings), counting
+   as a person counts. Where it holds: the setup, User Settings' own new password and new account, an administrator's reset, the
+   native Settings (its form, and the page's Apply it hands over to), the Linux password (setup and change). The Command Prompt and the
+   install set no account password; the disk's, a shared folder's and the hotspot's had 8 already. A keyring's password, asked for by a
+   Linux program, is that program's own and is left alone.
+   *rudolfd's half:* the accounts' record holds hashes only, so the page shows rudolfd each new password beside its hash
+   (`accounts/newpw`, docs/api.md), and a record with a hash it has not measured is held, whatever permission it carries. The first
+   accounts of a computer are never held for it (the setup asks before its last step instead), so a setup always ends with a way in;
+   a backup's accounts come back under a permission of their own (`accounts/restore`).
+   *Left for later steps:* each step's own focus and heading for the screen reader when the setup turns a page.
 2. **Protect your account (Claude: the checks; the page by Freebuff, reviewed):** one skippable step offering two-step sign-in
    (TOTP), a security key and a fingerprint (1.6.4 Parts 3 and 7), each only when the computer has what it needs (a reader, a
    key plugged in), each set up by the same code as Settings' (the administrator prompt not needed: the account is being made).
@@ -669,7 +680,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
 `spreng_ref.py`. An item is a PR, in this order.
 
 1. **Excel files with functions SpreadsheetPro lacks, and with newer ones it has. First, because it can spoil a file.** From reading
-   `sprof45.js`, not yet tried with Excel:
+   `sprof45.js` (since proven, below):
    - The value Excel saved beside each formula is not read, so a cell whose function is missing shows `#NAME?`, and that error is what
      a save then writes in the file. Wanted: the saved value is kept and shown until something it depends on changes, the cell marked
      ("SpreadsheetPro does not have FILTER yet: this is the value the file came with"), the formula never lost.
@@ -677,6 +688,17 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      Excel may show `#NAME?` for `XLOOKUP`, `IFS`, `SWITCH`, `TEXTJOIN`, `CONCAT`, `MAXIFS`, `MINIFS` and others in a file saved here.
      Wanted: written back, for each function that needs it.
    - Test: `.xlsx` files made by the test with both kinds, opened, saved and opened again, their XML compared.
+   - **Built 2026-12-25 (branch `sheet165-files`), waiting on the owner's merge.** Both faults were proven first, with files made as
+     Excel writes them (`iso/qt/shell2/sprof_xlsx.py`), and four more were found the same way: an array formula lost being one and could
+     show a **wrong number** without an error; a name that is a number or a formula was saved broken (`'List'!0.08`); an error stored
+     as a value became text; and a formula naming a table (`Tbl[Qty]`) could not be worked out and pointed at nothing once saved. All
+     mended; `sprof_t.js` holds each, and LibreOffice reads the saved file as it reads the first. In Excel itself: not tried.
+   - How: the file's value goes with the cell (`kp`, in `spreng45.js`; in `.RSHEET` too) and is shown while a number made from what the
+     formula reads is unchanged, so undo brings it back. After a change: `#NAME?` (`#VALUE!` for an array formula), never an old value.
+     The cells an array filled are the formula's: changed together or not at all. Item 3 replaces this for what it can work out.
+   - **Still lost in an `.xlsx` saved here (from reading `spToXlsx` and `spFromXlsx`; an item 1b, before item 2 if the owner agrees):**
+     conditional formatting, charts, comments, the filter, hidden sheets, tables themselves, validation other than lists, links to
+     other workbooks, print areas, and rows after 100,000 or columns after ZZ. At the least, saving over such a file should say so first.
 2. **`SUBTOTAL` and `AGGREGATE`**, rows hidden by a filter left out, as Excel does; AutoSum in a filtered list writes `SUBTOTAL`.
    With them the small ones people meet: `LOOKUP`, `XMATCH`, `HYPERLINK` (a click opens it in Oracle, after the page's own
    check of links), `TRANSPOSE` (needs item 3's spill to fill more than one cell), `ISNONTEXT`, `ISFORMULA`, `FORMULATEXT`, `TIMEVALUE`,

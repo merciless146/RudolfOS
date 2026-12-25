@@ -89,6 +89,7 @@
 #include <unistd.h>
 #include <openssl/evp.h>
 #include "origin.h"   /* 1.6.0: where this build comes from (plan Part 19) */
+#include "rudolf-pwlen.h"   /* 1.6.5: how long a new password is (plan-1.6.5 Part 9, item 1) */
 #include "rudolf-wineaddons.h"   /* 1.6.3 Part 23: Wine Gecko (web pages inside Windows programs) */
 #include "rudolf-winecage.h"     /* 1.6.4 Part 9, item 6: a Windows program kept to its own Wine folder (Landlock) */
 #include "rudolf-debs.h"         /* 1.6.4 Part 9, item 4: the Library's Debian packages (rudolf-wine), given to Debian's apt */
@@ -724,7 +725,7 @@ static int cmd_setup(const char *pwfile, const char *toolsfile)
 	struct statvfs v; if (!statvfs("/persist", &v) && (unsigned long long)v.f_bavail * v.f_frsize < 600ull << 20) die("not enough free space: Debian needs at least 600 MB");
 	if (!pw) die("no password given");
 	char *nl = strchr(pw, '\n'); if (nl) *nl = 0;
-	if (strlen(pw) < 4 || strchr(pw, ':')) die("the password needs at least 4 characters and no ':'");
+	if (!pw_long(pw) || strchr(pw, ':')) die("the password needs at least 8 characters and no ':'");   /* (1.6.5: rudolf-pwlen.h) */
 	char url[400], u2[460], hex[65], want[80], file[120], ver[40], sz[40];
 	base_url(url, sizeof url);
 	stop();
@@ -2130,7 +2131,7 @@ int main(int argc, char **argv)
 		if (!installed()) { unlink(argv[2]); die("Debian is not set up"); }
 		char *pw = slurp(argv[2], NULL); unlink(argv[2]); if (!pw) die("no password given");
 		char *nl = strchr(pw, '\n'); if (nl) *nl = 0;
-		if (strlen(pw) < 4 || strchr(pw, ':')) { memset(pw, 0, strlen(pw)); free(pw); die("the password needs at least 4 characters and no :"); }
+		if (!pw_long(pw) || strchr(pw, ':')) { memset(pw, 0, strlen(pw)); free(pw); die("the password needs at least 8 characters and no :"); }
 		char in[300]; snprintf(in, sizeof in, "root:%s\nrudolf:%s\n", pw, pw); memset(pw, 0, strlen(pw)); free(pw);
 		char *a1[] = {"/usr/sbin/chpasswd", NULL};
 		int r = run_in(1, in, a1); memset(in, 0, sizeof in);

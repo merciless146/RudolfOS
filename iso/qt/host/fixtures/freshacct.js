@@ -9,7 +9,8 @@
 const {webcrypto: c, createHash} = require('crypto'), fs = require('fs'); const s = c.subtle;
 const b64e = u => Buffer.from(u instanceof ArrayBuffer ? new Uint8Array(u) : u).toString('base64'), b64d = x => new Uint8Array(Buffer.from(x, 'base64'));
 const bits = async (pw, salt) => s.deriveBits({name: 'PBKDF2', salt: b64d(salt), iterations: 210000, hash: 'SHA-256'}, await s.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']), 256);
-const pwMake = async pw => { const sl = b64e(c.getRandomValues(new Uint8Array(16))); return 'p2$' + sl + '$' + b64e(await bits(pw, sl)) };
+const pwMake = async pw => { const sl = b64e(c.getRandomValues(new Uint8Array(16))); const h = 'p2$' + sl + '$' + b64e(await bits(pw, sl)); MADE.push({h, p: pw}); return h };
+const MADE = [];   /* (1.6.5: what was made, for accounts/newpw: LS.json.pw, a line each) */
 const hsh = pw => createHash('sha256').update('bd95:' + pw).digest('hex');
 (async () => {
   const [file, mode, op, ...a] = process.argv.slice(2);
@@ -32,5 +33,5 @@ const hsh = pw => createHash('sha256').update('bd95:' + pw).digest('hex');
   let body;
   if (mode == 'full') { const d = {...data, bd95note: note}; if (drop) delete d.bd95user; else d.bd95user = user; body = {gen, data: d} }
   else { body = {gen, part: 1, set: {bd95note: note}, del: []}; if (drop) body.del.push('bd95user'); else if (op != 'same') body.set.bd95user = user }
-  process.stdout.write(JSON.stringify(body)); fs.writeFileSync(file + '.note', note);
+  process.stdout.write(JSON.stringify(body)); fs.writeFileSync(file + '.note', note); fs.writeFileSync(file + '.pw', MADE.map(x => JSON.stringify(x) + '\n').join(''));
 })().catch(e => { console.error(e.message); process.exit(1) });

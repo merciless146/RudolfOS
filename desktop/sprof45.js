@@ -8,7 +8,7 @@ const SPM=SPE.MAXC,SPR=SPE.MAXR;
 function spSheet(name,id){return{id,name,color:'',cells:new Map(),cw:{},rh:{},hid:{},hc:{},freeze:{r:0,c:0},merges:[],cf:[],dv:[],cm:{},charts:[],filter:null,grid:true,print:{}}}
 function spBookNew(){return{sheets:[spSheet('Sheet1',1)],names:{},nid:2,active:0}}
 const spK=(r,c)=>r*SPM+c,spRC=k=>[Math.floor(k/SPM),k%SPM];
-const spVal=cell=>cell?(cell.f!=null?cell.val:cell.v):null;
+const spVal=cell=>cell?(cell.f!=null?cell.val:cell.of&&cell.of.bad||cell.v):null;
 const spText=cell=>cell?SPE.fmtValue(spVal(cell),cell.st&&cell.st.nf):'';
 function spUsed(s){let r1=-1,c1=-1;for(const k of s.cells.keys()){const r=Math.floor(k/SPM),c=k%SPM;if(r>r1)r1=r;if(c>c1)c1=c}return{r1,c1}}
 function spRangeStr(g){return SPE.a1(g.r0,g.c0)+(g.r0==g.r1&&g.c0==g.c1?'':':'+SPE.a1(g.r1,g.c1))}
@@ -32,20 +32,34 @@ function spParse(t){if(t==null)return null;t=String(t);if(t==='')return null;
  const u=s.toUpperCase();if(u=='TRUE'||u=='FALSE')return{v:u=='TRUE'};
  return{v:t}}
 /* the text shown in the formula bar and the cell editor for a cell */
-function spInput(cell){if(!cell)return'';if(cell.f!=null)return cell.f;const v=cell.v,nf=cell.st&&cell.st.nf||'';if(v==null)return'';if(typeof v=='boolean')return v?'TRUE':'FALSE';
+function spInput(cell){if(!cell)return'';if(cell.f!=null)return cell.f;const v=cell.v,nf=cell.st&&cell.st.nf||'';if(v==null)return'';if(typeof v=='boolean')return v?'TRUE':'FALSE';if(SPE.isE(v))return v.e;
  if(typeof v=='number'){if(/[yd]/i.test(nf.replace(/"[^"]*"/g,''))){const t=v-Math.floor(v);return SPE.fmtValue(v,'yyyy-mm-dd')+(t>1e-9?' '+SPE.fmtValue(v,'h:mm:ss'):'')}
   if(/h|s/i.test(nf.replace(/"[^"]*"/g,''))&&v<1)return SPE.fmtValue(v,'h:mm:ss');if(/%/.test(nf))return+(v*100).toPrecision(15)+'%';return String(+v.toPrecision(15))}
  return(typeof v=='string'&&(spParse(v)||{}).v!==v)?"'"+v:String(v)}
 /* ---- .RSHEET ---- */
 function spToJSON(b){const st=[],sti=new Map();const si=o=>{if(!o)return undefined;const j=JSON.stringify(o);if(!sti.has(j)){sti.set(j,st.length);st.push(o)}return sti.get(j)};
  return JSON.stringify({v:2,app:'SpreadsheetPro',active:b.active||0,names:b.names||{},styles:st,sheets:b.sheets.map(s=>({name:s.name,color:s.color||'',
-  cells:[...s.cells].sort((a,c)=>a[0]-c[0]).map(([k,c])=>{const a=[k,c.f!=null?null:c.v??null];const x=si(c.st);if(c.f!=null||x!=null)a.push(c.f??null);if(x!=null)a.push(x);return a}),
+  cells:[...s.cells].sort((a,c)=>a[0]-c[0]).map(([k,c])=>{const a=[k,c.f!=null?null:c.v??null];const x=si(c.st),kp=spKeep(c);if(c.f!=null||x!=null||kp)a.push(c.f??null);if(x!=null||kp)a.push(x??null);if(kp)a.push(kp);return a}),
   cw:s.cw,rh:s.rh,hid:s.hid,hc:s.hc,freeze:s.freeze,merges:s.merges,cf:s.cf,dv:s.dv,cm:s.cm,charts:s.charts,filter:s.filter?{r0:s.filter.r0,c0:s.filter.c0,r1:s.filter.r1,c1:s.filter.c1,cr:s.filter.cr||{}}:null,grid:s.grid!==false,print:s.print||{}}))})}
+/* what a cell keeps from an Excel file besides its formula (spreng45.js, "values kept from a file") */
+const spOkV=v=>typeof v=='number'||typeof v=='boolean'||typeof v=='string'?v:v&&typeof v=='object'&&/^#[A-Z0-9/!?_]{2,20}$/.test(v.e)?{e:v.e}:null;
+const spAr=(h,w,dy)=>({h:Math.max(1,Math.min(SPR,Math.trunc(+h)||1)),w:Math.max(1,Math.min(SPM,Math.trunc(+w)||1)),dy:dy?1:0});
+const spBig=ar=>ar&&(ar.h>1||ar.w>1);
+function spKeep(c){if(c.f==null)return null;const o={};if(c.kp&&c.hd)o.k=c.hd==1?[c.kp.v]:[];if(c.ar)o.a={h:c.ar.h,w:c.ar.w,dy:c.ar.dy};return o.k||o.a?o:null}
+/* the cells an array formula filled are marked as its own; one that would run over another formula, or is absurdly large, is taken as one cell */
+function spMembers(s){for(const[k,c]of[...s.cells]){const ar=c.ar;if(c.f==null||!spBig(ar))continue;const[r,q]=spRC(k);let ok=ar.h*ar.w<=200000&&r+ar.h<=SPR&&q+ar.w<=SPM;
+  const each=fn=>{for(let i=0;i<ar.h;i++)for(let j=0;j<ar.w;j++)if(i||j)fn(k+i*SPM+j)};if(ok)each(m=>{const x=s.cells.get(m);if(x&&(x.f!=null||x.of))ok=false});if(!ok){ar.h=ar.w=1;continue}
+  each(m=>{const x=s.cells.get(m);if(x)x.of=ar;else s.cells.set(m,{v:null,of:ar})})}}
+/* why a cell shows a value kept from its file, or an error in its place, in plain words ('' for every other cell) */
+function spKeptMsg(cell,names){if(!cell)return'';if(cell.of)return'Part of the result of the formula in '+SPE.a1(cell.of.r||0,cell.of.c||0)+'.';if(cell.f==null||!cell.hd)return'';
+ const w=SPE.lacks(cell.ast,names)||{ar:1};const and=l=>l.length>1?l.slice(0,-1).join(', ')+' and '+l.at(-1):l[0];
+ const t=w.fn?'SpreadsheetPro does not have '+and(w.fn.map(n=>n.replace(/^_XLFN\.|^_xlfn\./,'')))+' yet':w.nm?'SpreadsheetPro cannot work out the name '+and(w.nm)+' yet':w.syn?'SpreadsheetPro cannot work out this formula yet':'SpreadsheetPro cannot work out array formulas yet';
+ return t+(cell.hd==1?': this is the value the file came with.':', and the value the file came with no longer applies. The formula is kept: Excel works it out when it opens the file.')}
 function spFromJSON(text){const o=JSON.parse(text);if(!o||typeof o!='object')throw new Error('not a spreadsheet');
  const b=spBookNew();
  if(o.v==2&&Array.isArray(o.sheets)){b.sheets=[];const st=Array.isArray(o.styles)?o.styles:[];
   o.sheets.forEach((x,i)=>{const s=spSheet(String(x.name||'Sheet'+(i+1)).slice(0,31),i+1);s.color=typeof x.color=='string'&&/^#[0-9a-f]{3,8}$/i.test(x.color)?x.color:'';
-   for(const a of x.cells||[]){if(!Array.isArray(a))continue;const k=+a[0];if(!(k>=0&&k<SPM*SPR))continue;const c={};if(a[2]!=null)c.f=String(a[2]);else{const v=a[1];c.v=typeof v=='number'||typeof v=='boolean'||typeof v=='string'?v:null}if(a[3]!=null&&st[a[3]])c.st=st[a[3]];s.cells.set(k,c)}
+   for(const a of x.cells||[]){if(!Array.isArray(a))continue;const k=+a[0];if(!(k>=0&&k<SPM*SPR))continue;const c={};if(a[2]!=null)c.f=String(a[2]);else{const v=a[1];c.v=spOkV(v)}if(a[3]!=null&&st[a[3]])c.st=st[a[3]];const x=a[4];if(x&&typeof x=='object'&&c.f!=null){if(x.k)c.kp=Array.isArray(x.k)&&x.k.length?{v:spOkV(x.k[0])}:{};if(x.a)c.ar=spAr(x.a.h,x.a.w,x.a.dy)}s.cells.set(k,c)}spMembers(s);
    const obj=v=>v&&typeof v=='object'&&!Array.isArray(v)?v:{};const arr=v=>Array.isArray(v)?v:[];
    s.cw=obj(x.cw);s.rh=obj(x.rh);s.hid=obj(x.hid);s.hc=obj(x.hc);s.freeze=x.freeze&&typeof x.freeze=='object'?{r:+x.freeze.r||0,c:+x.freeze.c||0}:{r:0,c:0};
    s.merges=arr(x.merges).filter(m=>m&&m.r1>=m.r0&&m.c1>=m.c0);s.cf=arr(x.cf);s.dv=arr(x.dv);s.cm=obj(x.cm);s.charts=arr(x.charts);s.filter=x.filter&&typeof x.filter=='object'?x.filter:null;s.grid=x.grid!==false;s.print=obj(x.print);
@@ -61,6 +75,51 @@ function spCSVRows(text,delim){if(!delim){const l=text.split('\n')[0]||'';const 
 function spFromCSV(text,name,delim){const b=spBookNew();const s=b.sheets[0];if(name)s.name=String(name).replace(/\.[^.]*$/,'').slice(0,31)||'Sheet1';
  spCSVRows(text,delim).slice(0,SPR).forEach((r,ri)=>r.slice(0,SPM).forEach((v,ci)=>{const x=spParse(v);if(!x)return;const c=x.f?{f:x.f}:{v:x.v};if(x.nf)c.st={nf:x.nf};s.cells.set(spK(ri,ci),c)}));return b}
 /* ---- Excel .xlsx ---- */
+/* Excel marks the functions that came after its 2007 file format: _xlfn.XLOOKUP( in the file, XLOOKUP( on the screen (and
+   _xlfn._xlws. for three of them, _xlpm. for the names inside LET and LAMBDA). Without its mark a function is unknown to
+   Excel, which then shows #NAME?. The list: XlsxWriter's FUTURE_FUNCTIONS, checked against what LibreOffice reads and
+   writes, and the ones newer than both. A marked function that is on neither list keeps its mark, on the screen too. */
+const SP_XLFN=new Set(('ACOT ACOTH AGGREGATE ANCHORARRAY ARABIC ARRAYTOTEXT BASE BETA.DIST BETA.INV BINOM.DIST BINOM.DIST.RANGE BINOM.INV BITAND BITLSHIFT BITOR BITRSHIFT BITXOR BYCOL BYROW CEILING.MATH '
+ +'CEILING.PRECISE CHISQ.DIST CHISQ.DIST.RT CHISQ.INV CHISQ.INV.RT CHISQ.TEST CHOOSECOLS CHOOSEROWS COMBINA CONCAT CONFIDENCE.NORM CONFIDENCE.T COT COTH COVARIANCE.P COVARIANCE.S CSC CSCH DAYS '
+ +'DECIMAL DETECTLANGUAGE DROP ENCODEURL ERF.PRECISE ERFC.PRECISE EXPAND EXPON.DIST F.DIST F.DIST.RT F.INV F.INV.RT F.TEST FIELDVALUE FILTERXML FLOOR.MATH FLOOR.PRECISE FORECAST.ETS '
+ +'FORECAST.ETS.CONFINT FORECAST.ETS.SEASONALITY FORECAST.ETS.STAT FORECAST.LINEAR FORMULATEXT GAMMA GAMMA.DIST GAMMA.INV GAMMALN.PRECISE GAUSS GROUPBY HSTACK HYPGEOM.DIST IFNA IFS IMAGE IMCOSH '
+ +'IMCOT IMCSC IMCSCH IMSEC IMSECH IMSINH IMTAN ISFORMULA ISOMITTED ISOWEEKNUM LAMBDA LET LOGNORM.DIST LOGNORM.INV MAKEARRAY MAP MAXIFS MINIFS MODE.MULT MODE.SNGL MUNIT NEGBINOM.DIST NORM.DIST '
+ +'NORM.INV NORM.S.DIST NORM.S.INV NUMBERVALUE PDURATION PERCENTILE.EXC PERCENTILE.INC PERCENTOF PERCENTRANK.EXC PERCENTRANK.INC PERMUTATIONA PHI PIVOTBY POISSON.DIST QUARTILE.EXC QUARTILE.INC '
+ +'RANDARRAY RANK.AVG RANK.EQ REDUCE REGEXEXTRACT REGEXREPLACE REGEXTEST RRI SCAN SEC SECH SEQUENCE SHEET SHEETS SINGLE SKEW.P SORTBY STDEV.P STDEV.S STOCKHISTORY SWITCH T.DIST T.DIST.2T '
+ +'T.DIST.RT T.INV T.INV.2T T.TEST TAKE TEXTAFTER TEXTBEFORE TEXTJOIN TEXTSPLIT TOCOL TOROW TRANSLATE TRIMRANGE UNICHAR UNICODE UNIQUE VALUETOTEXT VAR.P VAR.S VSTACK WEBSERVICE WEIBULL.DIST '
+ +'WRAPCOLS WRAPROWS XLOOKUP XMATCH XOR Z.TEST').split(' ')),SP_XLWS=new Set(['FILTER','SORT','PY']);
+/* the ones whose result can fill several cells: Excel wants them stored as its array formulas (item 3 works them out) */
+const SP_SPILL=/(^|[^A-Z0-9_.])(FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|TEXTSPLIT|VSTACK|HSTACK|TAKE|DROP|CHOOSECOLS|CHOOSEROWS|TOCOL|TOROW|WRAPROWS|WRAPCOLS|EXPAND|MAP|SCAN|BYROW|BYCOL|MAKEARRAY|GROUPBY|PIVOTBY|TRIMRANGE)\(/i;
+/* a formula with fn done to it outside its texts ("…") and quoted sheet names ('…') */
+const spOutside=(f,fn)=>String(f).split(/("(?:[^"]|"")*"|'(?:[^']|'')*')/).map((t,i)=>i%2?t:fn(t)).join('');
+const spXIn=f=>spOutside(f,t=>t.replace(/_xlfn\.(?:_xlws\.)?([A-Za-z0-9_.]+)(?=\()/gi,(a,n)=>{const u=n.toUpperCase();return SP_XLFN.has(u)||SP_XLWS.has(u)||SPE.F[u]?n:a}).replace(/_xlpm\./gi,''));
+function spXOut(f){let o=spOutside(f,t=>t.replace(/(^|[^A-Za-z0-9_.\\!])([A-Za-z][A-Za-z0-9.]*)(?=\()/g,(a,p,n)=>{const u=n.toUpperCase();return p+(SP_XLWS.has(u)?'_xlfn._xlws.':SP_XLFN.has(u)?'_xlfn.':'')+n}).replace(/_XLFN\./g,'_xlfn.').replace(/_XLWS\./g,'_xlws.').replace(/_XLOP\./g,'_xlop.'));
+ if(!/_xlfn\.(LET|LAMBDA)\(/i.test(o))return o;
+ /* the names LET and LAMBDA give: an argument that is a name alone, followed by a comma */
+ const ps=new Set(),st=[];let i=0,from=0;while(i<o.length){const ch=o[i];if(ch=='"'||ch=="'"){const j=o.indexOf(ch,i+1);i=j<0?o.length:j+1;continue}
+  if(ch=='('||ch=='{'){const m=/([A-Za-z0-9_.]+)$/.exec(o.slice(Math.max(0,i-60),i));st.push({n:ch=='('&&m?m[1].replace(/^_xlfn\./i,'').toUpperCase():'',k:0});from=i+1}
+  else if(ch==','&&st.length){const top=st.at(-1),a=o.slice(from,i).trim();if((top.n=='LAMBDA'||top.n=='LET'&&top.k%2==0)&&/^(_xlop\.)?[A-Za-z_\\][A-Za-z0-9_.\\]*$/.test(a))ps.add(a.replace(/^_xlop\./,'').toUpperCase());top.k++;from=i+1}
+  else if(ch==')'||ch=='}')st.pop();i++}
+ return ps.size?spOutside(o,t=>t.replace(/(^|[^A-Za-z0-9_.\\!$])([A-Za-z_\\][A-Za-z0-9_.\\]*)(?![A-Za-z0-9_.\\!])/g,(a,p,n)=>ps.has(n.toUpperCase())?p+'_xlpm.'+n:a)):o}
+/* Table1[Amount], Table1[[#This Row],[Qty]]… as plain references: SpreadsheetPro has no tables, and a file it saves has none
+   either, so a formula naming one would point at nothing. at={sheet,r}: where the formula is */
+function spTableRefs(f,tables,at){if(!tables.length)return f;let out='',i=0;const abs=(r,c)=>'$'+SPE.colName(c)+'$'+(r+1);
+ while(i<f.length){const ch=f[i];if(ch=='"'||ch=="'"){const j=f.indexOf(ch,i+1),e=j<0?f.length:j+1;out+=f.slice(i,e);i=e;continue}
+  const m=/^[A-Za-z_\\\u0080-\uffff][A-Za-z0-9_.\\\u0080-\uffff]*/.exec(f.slice(i,i+260));if(!m){out+=ch;i++;continue}
+  const w=m[0],t=tables.find(x=>x.name.toUpperCase()==w.toUpperCase()),nx=f[i+w.length];if(!t||nx=='('||nx=='!'||/[!\]]/.test(out.at(-1)||'')){out+=w;i+=w.length;continue}
+  let e=i+w.length,items=[],cols=[],range=false,bad=false;
+  if(nx=='['){let d=0,cur='',j=e;for(;j<f.length;j++){const c=f[j];if(c=="'"&&j+1<f.length){cur+=f[++j];continue}if(c=='['){d++;cur='';continue}
+     if(c==']'){d--;if(cur!==''){if(/^#/.test(cur)&&f[j-cur.length-1]!="'")items.push(cur.toUpperCase());else cols.push(cur);cur=''}if(!d)break;continue}
+     if(d==1&&/[\s,:]/.test(c)&&(cur===''||f[j-1]==']')){if(c==':')range=true;cur='';continue}cur+=c}if(d)bad=true;e=j+1}
+  const ci=cols.map(n=>t.cols.findIndex(x=>x.toUpperCase()==n.toUpperCase()));if(ci.some(x=>x<0)||cols.length>2||cols.length==2&&!range)bad=true;
+  let r0=t.r0+t.head,r1=t.r1-t.tot;const has=x=>items.includes(x);
+  if(items.length==1&&has('#THIS ROW')){if(at.sheet!==t.sheet||at.r<r0||at.r>r1)bad=true;r0=r1=at.r}
+  else if(items.length==1&&has('#TOTALS')){if(!t.tot)bad=true;r0=r1=t.r1}else if(items.length==1&&has('#HEADERS')){if(!t.head)bad=true;r0=r1=t.r0}
+  else if(has('#ALL')){r0=t.r0;r1=t.r1}else if(items.length){if(!items.every(x=>/^#(DATA|HEADERS|TOTALS)$/.test(x))||!has('#DATA'))bad=true;if(has('#HEADERS'))r0=t.r0;if(has('#TOTALS'))r1=t.r1}
+  if(bad){out+=f.slice(i,e);i=e;continue}
+  const c0=t.c0+(ci.length?Math.min(...ci):0),c1=ci.length?t.c0+Math.max(...ci):t.c1;
+  out+=(at.sheet===t.sheet?'':"'"+t.sheet.replace(/'/g,"''")+"'!")+(has('#THIS ROW')?'$'+SPE.colName(c0)+(r0+1)+(c1>c0?':$'+SPE.colName(c1)+(r0+1):''):abs(r0,c0)+(r1>r0||c1>c0?':'+abs(r1,c1):''));i=e}
+ return out}
 const SP_BUILTIN_NF={0:'General',1:'0',2:'0.00',3:'#,##0',4:'#,##0.00',5:'$#,##0;($#,##0)',6:'$#,##0;[Red]($#,##0)',7:'$#,##0.00;($#,##0.00)',8:'$#,##0.00;[Red]($#,##0.00)',9:'0%',10:'0.00%',11:'0.00E+00',12:'# ?/?',13:'# ??/??',14:'m/d/yyyy',15:'d-mmm-yy',16:'d-mmm',17:'mmm-yy',18:'h:mm AM/PM',19:'h:mm:ss AM/PM',20:'h:mm',21:'h:mm:ss',22:'m/d/yyyy h:mm',37:'#,##0;(#,##0)',38:'#,##0;[Red](#,##0)',39:'#,##0.00;(#,##0.00)',40:'#,##0.00;[Red](#,##0.00)',44:'_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)',45:'mm:ss',46:'[h]:mm:ss',47:'mm:ss.0',48:'##0.0E+0',49:'@'};
 const SP_THEME=['#ffffff','#000000','#e7e6e6','#44546a','#4472c4','#ed7d31','#a5a5a5','#ffc000','#5b9bd5','#70ad47'];
 function spXColor(n){if(!n)return'';const rgb=n.getAttribute('rgb');let c='';if(rgb&&/^[0-9a-f]{6,8}$/i.test(rgb))c='#'+rgb.slice(-6).toLowerCase();else if(n.getAttribute('theme')!=null)c=SP_THEME[+n.getAttribute('theme')]||'';else if(n.getAttribute('indexed')!=null){const ix=+n.getAttribute('indexed');c=['#000000','#ffffff','#ff0000','#00ff00','#0000ff','#ffff00','#ff00ff','#00ffff'][ix%8]||'';if(ix==64||ix==65)c=''}
@@ -76,8 +135,10 @@ async function spFromXlsx(bytes){const z=await JSZip.loadAsync(bytes);const rd=a
  const borders=offEls(offEl(sty,'borders'),'border').map(b=>{const o={};[['left','l'],['right','r'],['top','t'],['bottom','b']].forEach(([n,k])=>{const e=offKids(b,n)[0];const st=e&&e.getAttribute('style');if(st&&st!='none')o[k]=/thick/.test(st)?'thick':/medium/.test(st)?'medium':st=='double'?'double':'thin'});return Object.keys(o).length?o:null});
  const xfs=offEls(offEl(sty,'cellXfs'),'xf').map(x=>{const o={};const nf=nfs[x.getAttribute('numFmtId')||'0'];if(nf&&nf!='General')o.nf=nf;Object.assign(o,fonts[+x.getAttribute('fontId')||0]||{});const fl=fills[+x.getAttribute('fillId')||0];if(fl)o.bg=fl;const bd=borders[+x.getAttribute('borderId')||0];if(bd)o.bd=bd;
   const al=offEl(x,'alignment');if(al){const h=al.getAttribute('horizontal'),v=al.getAttribute('vertical');if(h&&/left|center|right/.test(h))o.ha=h.replace('centerContinuous','center');if(v&&v!='bottom')o.va=v=='center'?'middle':v;if(al.getAttribute('wrapText')=='1'||al.getAttribute('wrapText')=='true')o.wrap=1}return Object.keys(o).length?o:null});
- const b=spBookNew();b.sheets=[];let id=1;
+ const b=spBookNew();b.sheets=[];let id=1;const tables=[],todo=[];const meta=await rd('xl/metadata.xml'),dynX=!!offEls(meta,'metadataType').find(m=>m.getAttribute('name')=='XLDAPR');
  for(const sh of offEls(offEl(wb,'sheets'),'sheet')){const rid=sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sh.getAttribute('r:id');const p=target[rid];const x=p&&await rd(p);const s=spSheet(String(sh.getAttribute('name')||'Sheet'+id).slice(0,31),id++);b.sheets.push(s);if(!x)continue;
+  if(offEl(x,'tablePart')){const sr=await rd(p.replace(/([^/]+)$/,'_rels/$1.rels'));for(const r of offEls(sr,'Relationship')){if(!/\/table$/.test(r.getAttribute('Type')||''))continue;const t=r.getAttribute('Target')||'';const te=offEl(await rd(t.startsWith('/')?t.slice(1):t.startsWith('../')?'xl/'+t.slice(3):p.replace(/[^/]+$/,'')+t),'table'),g=te&&spParseRange(te.getAttribute('ref'));
+    if(g)tables.push({name:te.getAttribute('displayName')||te.getAttribute('name')||'',sheet:s.name,...g,head:te.getAttribute('headerRowCount')=='0'?0:1,tot:+te.getAttribute('totalsRowCount')?1:0,cols:offEls(te,'tableColumn').map(c=>(c.getAttribute('name')||'').replace(/_x000a_/gi,'\n'))})}}
   if(sh.getAttribute('state')=='hidden')s.hidden=1;
   const tc=offEl(x,'tabColor');if(tc)s.color=spXColor(tc);
   const pane=offEl(x,'pane');if(pane&&/frozen/.test(pane.getAttribute('state')||'')){s.freeze={r:+pane.getAttribute('ySplit')||0,c:+pane.getAttribute('xSplit')||0}}
@@ -87,15 +148,25 @@ async function spFromXlsx(bytes){const z=await JSZip.loadAsync(bytes);const rd=a
   for(const row of offEls(offEl(x,'sheetData'),'row')){const r=+row.getAttribute('r')-1;if(r>=SPR)break;const ht=row.getAttribute('ht');if(ht&&row.getAttribute('customHeight')=='1')s.rh[r]=Math.round(+ht*4/3);if(row.getAttribute('hidden')=='1')s.hid[r]=1;
    let ci=0;for(const c of offKids(row,'c')){const ref=c.getAttribute('r');const p=ref?SPE.parseA1(ref):{r,c:ci};ci=(p?p.c:ci)+1;if(!p||p.c>=SPM)continue;
     const t=c.getAttribute('t')||'n',vEl=offKids(c,'v')[0],fEl=offKids(c,'f')[0],st=xfs[+c.getAttribute('s')||0];let cell=null;
-    if(fEl){let f=fEl.textContent;const si=fEl.getAttribute('si');if(fEl.getAttribute('t')=='shared'){if(f)shared[si]={f,r:p.r,c:p.c};else if(shared[si])f=SPE.copyFormula('='+shared[si].f,p.r-shared[si].r,p.c-shared[si].c).slice(1)}if(f)cell={f:'='+f.replace(/_xlfn\.|_xlws\./g,'')}}
-    if(!cell){let v=null;const tx=vEl?vEl.textContent:'';if(t=='s')v=ss[+tx]??'';else if(t=='inlineStr')v=offEls(c,'t').map(e=>e.textContent).join('');else if(t=='str')v=tx;else if(t=='b')v=tx=='1';else if(t=='e')v=tx;else if(vEl)v=+tx;if(v==null&&!st)continue;cell={v}}
+    if(fEl){let f=fEl.textContent;const si=fEl.getAttribute('si');if(fEl.getAttribute('t')=='shared'){if(f)shared[si]={f,r:p.r,c:p.c};else if(shared[si])f=SPE.copyFormula('='+shared[si].f,p.r-shared[si].r,p.c-shared[si].c).slice(1)}if(f){cell={f:'='+spXIn(f)};let sv;const tx=vEl?vEl.textContent:'';if(t=='str')sv=tx;else if(vEl)sv=t=='s'?ss[+tx]??'':t=='b'?tx=='1':t=='e'?{e:tx}:+tx;
+      if(fEl.getAttribute('t')=='array'){const g=spParseRange(fEl.getAttribute('ref'));cell.ar=g&&g.r0==p.r&&g.c0==p.c?spAr(g.r1-g.r0+1,g.c1-g.c0+1,dynX&&c.getAttribute('cm')):spAr(1,1,dynX&&c.getAttribute('cm'))}
+      todo.push([s,p.r,cell,sv])}}
+    if(!cell){let v=null;const tx=vEl?vEl.textContent:'';if(t=='s')v=ss[+tx]??'';else if(t=='inlineStr')v=offEls(c,'t').map(e=>e.textContent).join('');else if(t=='str')v=tx;else if(t=='b')v=tx=='1';else if(t=='e')v=spOkV({e:tx})||tx;else if(vEl)v=+tx;if(v==null&&!st)continue;cell={v}}
     if(st)cell.st=st;s.cells.set(spK(p.r,p.c),cell)}}
   offEls(offEl(x,'mergeCells'),'mergeCell').forEach(m=>{const g=spParseRange(m.getAttribute('ref'));if(g)s.merges.push(g)});
   offEls(offEl(x,'dataValidations'),'dataValidation').forEach(d=>{const g=spParseRange((d.getAttribute('sqref')||'').split(' ')[0]);const f1=offKids(d,'formula1')[0];if(g&&d.getAttribute('type')=='list'&&f1){const l=f1.textContent;s.dv.push({...g,t:'list',list:/^".*"$/.test(l)?l.slice(1,-1):'='+l})}});
  }
- offEls(offEl(wb,'definedNames'),'definedName').forEach(d=>{const n=String(d.getAttribute('name')||'').toUpperCase();if(!n||n.startsWith('_XLNM'))return;const m=/^(?:'?(.+?)'?!)?(.+)$/.exec(d.textContent);if(m)b.names[n]={ref:m[2],sheet:m[1]||(b.sheets[0]&&b.sheets[0].name)}});
+ offEls(offEl(wb,'definedNames'),'definedName').forEach(d=>{const n=String(d.getAttribute('name')||'').toUpperCase();if(!n||n.startsWith('_XLNM'))return;const tx=spTableRefs(spXIn(d.textContent),tables,{sheet:null,r:-1}),m=/^(?:'((?:[^']|'')+)'|([^'!()\[\]{},:;+*/&=<>^" -]+))!(\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?|\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}|\$?\d+:\$?\d+)$/.exec(tx);
+  /* a name may also be a number, a text or a formula: kept as it is, with raw so that saving puts no sheet before it */
+  b.names[n]=m?{ref:m[3],sheet:(m[1]||m[2]).replace(/''/g,"'")}:{ref:tx,sheet:b.sheets[0]&&b.sheets[0].name,raw:1}});
+ /* what cannot be worked out here keeps the value the file has for it. SUMPRODUCT is among them: it may be given whole ranges to compare */
+ for(const[s,r,cell,sv]of todo){cell.f=spTableRefs(cell.f,tables,{sheet:s.name,r});if(sv===undefined)continue;if(!cell.ar&&!/SUMPRODUCT\(/i.test(cell.f)){try{cell.ast=SPE.parse(cell.f.slice(1))}catch(e){}if(!SPE.lacks(cell.ast,b.names))continue}
+  cell.kp=SPE.isE(sv)&&sv.e=='#NAME?'?{}:{v:sv}}
+ b.sheets.forEach(spMembers);
  if(!b.sheets.length)b.sheets.push(spSheet('Sheet1',1));b.nid=id;return b}
-async function spToXlsx(b){const z=new JSZip();const X=offX;
+/* what tells Excel that an array formula is its own kind that fills by itself (cm="1" on the cell points here) */
+const SP_META='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<metadata xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray"><metadataTypes count="1"><metadataType name="XLDAPR" minSupportedVersion="120000" copy="1" pasteAll="1" pasteValues="1" merge="1" splitFirst="1" rowColShift="1" clearFormats="1" clearComments="1" assign="1" coerce="1" cellMeta="1"/></metadataTypes><futureMetadata name="XLDAPR" count="1"><bk><extLst><ext uri="{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}"><xda:dynamicArrayProperties fDynamic="1" fCollapsed="0"/></ext></extLst></bk></futureMetadata><cellMetadata count="1"><bk><rc t="1" v="0"/></bk></cellMetadata></metadata>';
+async function spToXlsx(b){const z=new JSZip();const X=offX;let dyn=false;
  /* styles: each different style object once */
  const nfIds={},nfList=[],fonts=['<font><sz val="11"/><name val="Calibri"/></font>'],fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'],borders=['<border><left/><right/><top/><bottom/><diagonal/></border>'],xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
  const idx=(list,s)=>{let i=list.indexOf(s);if(i<0){i=list.length;list.push(s)}return i};const xfMap=new Map();const rgb=c=>'FF'+String(c||'#000000').replace('#','').toUpperCase().padEnd(6,'0').slice(0,6);
@@ -114,22 +185,23 @@ async function spToXlsx(b){const z=new JSZip();const X=offX;
   o+='<sheetData>';const rk=[...new Set([...rows.keys(),...Object.keys(s.rh).map(Number),...Object.keys(s.hid).map(Number)])].filter(r=>r>=0&&r<SPR).sort((a,c)=>a-c);
   for(const r of rk){const cs=(rows.get(r)||[]).sort((a,c)=>a[0]-c[0]);o+=`<row r="${r+1}"${s.rh[r]!=null?` ht="${(s.rh[r]*.75).toFixed(2)}" customHeight="1"`:''}${s.hid[r]?' hidden="1"':''}>`;
    for(const[c,cell]of cs){const a=SPE.a1(r,c),xs=xfOf(cell.st),sa=xs?` s="${xs}"`:'';const v=spVal(cell);
-    if(cell.f!=null){const res=v==null?'':SPE.isE(v)?`<v>${X(v.e)}</v>`:`<v>${X(typeof v=='boolean'?(v?1:0):v)}</v>`;const t=SPE.isE(v)?' t="e"':typeof v=='string'?' t="str"':typeof v=='boolean'?' t="b"':'';o+=`<c r="${a}"${sa}${t}><f>${X(cell.f.slice(1))}</f>${res}</c>`}
-    else if(v==null)o+=`<c r="${a}"${sa}/>`;else if(typeof v=='number')o+=`<c r="${a}"${sa}><v>${v}</v></c>`;else if(typeof v=='boolean')o+=`<c r="${a}"${sa} t="b"><v>${v?1:0}</v></c>`;else o+=`<c r="${a}"${sa} t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`}
+    if(cell.f!=null){const res=v==null?'':SPE.isE(v)?`<v>${X(v.e)}</v>`:`<v>${X(typeof v=='boolean'?(v?1:0):v)}</v>`;const t=SPE.isE(v)?' t="e"':typeof v=='string'?' t="str"':typeof v=='boolean'?' t="b"':'';const f=spXOut(cell.f.slice(1)),ar=cell.ar||(SP_SPILL.test(cell.f.replace(/"[^"]*"/g,''))?{h:1,w:1,dy:1}:null);if(ar&&ar.dy)dyn=true;o+=`<c r="${a}"${sa}${t}${ar&&ar.dy?' cm="1"':''}><f${ar?` t="array" ref="${spRangeStr({r0:r,c0:c,r1:r+ar.h-1,c1:c+ar.w-1})}"`:''}>${X(f)}</f>${res}</c>`}
+    else if(v==null)o+=`<c r="${a}"${sa}/>`;else if(SPE.isE(v))o+=`<c r="${a}"${sa} t="e"><v>${X(v.e)}</v></c>`;else if(typeof v=='number')o+=`<c r="${a}"${sa}><v>${v}</v></c>`;else if(typeof v=='boolean')o+=`<c r="${a}"${sa} t="b"><v>${v?1:0}</v></c>`;else o+=`<c r="${a}"${sa} t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`}
    o+='</row>'}
   o+='</sheetData>';if(s.merges.length)o+=`<mergeCells count="${s.merges.length}">`+s.merges.map(m=>`<mergeCell ref="${spRangeStr(m)}"/>`).join('')+'</mergeCells>';
-  const lists=s.dv.filter(d=>d.t=='list');if(lists.length)o+=`<dataValidations count="${lists.length}">`+lists.map(d=>`<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${spRangeStr(d)}"><formula1>${X(String(d.list).startsWith('=')?String(d.list).slice(1):'"'+d.list+'"')}</formula1></dataValidation>`).join('')+'</dataValidations>';
+  const lists=s.dv.filter(d=>d.t=='list');if(lists.length)o+=`<dataValidations count="${lists.length}">`+lists.map(d=>`<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${spRangeStr(d)}"><formula1>${X(String(d.list).startsWith('=')?spXOut(String(d.list).slice(1)):'"'+d.list+'"')}</formula1></dataValidation>`).join('')+'</dataValidations>';
   return o+'<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'+(s.print&&s.print.land?'<pageSetup orientation="landscape"/>':'')+'</worksheet>'});
  const nfXml=nfList.length?`<numFmts count="${nfList.length}">${nfList.map((f,i)=>`<numFmt numFmtId="${164+i}" formatCode="${X(f)}"/>`).join('')}</numFmts>`:'';
  z.file('xl/styles.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${nfXml}<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
  sheetsXml.forEach((x,i)=>z.file(`xl/worksheets/sheet${i+1}.xml`,x));
- const dn=Object.entries(b.names||{}).map(([n,v])=>`<definedName name="${X(n)}">${X((v.sheet?`'${String(v.sheet).replace(/'/g,"''")}'!`:'')+v.ref)}</definedName>`).join('');
+ const dn=Object.entries(b.names||{}).map(([n,v])=>`<definedName name="${X(n)}">${X((v.sheet&&!v.raw?`'${String(v.sheet).replace(/'/g,"''")}'!`:'')+spXOut(v.ref))}</definedName>`).join('');
  z.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="${b.active||0}"/></bookViews><sheets>${b.sheets.map((s,i)=>`<sheet name="${X(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets>${dn?'<definedNames>'+dn+'</definedNames>':''}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`);
- z.file('xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${b.sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${b.sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+ z.file('xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${b.sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${b.sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${dyn?`<Relationship Id="rId${b.sheets.length+2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata" Target="metadata.xml"/>`:''}</Relationships>`);
+ if(dyn)z.file('xl/metadata.xml',SP_META);
  z.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`);
  z.file('docProps/app.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>SpreadsheetPro (Rudolf OS)</Application></Properties>`);
  z.file('docProps/core.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>SpreadsheetPro</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z/,'Z')}</dcterms:created></cp:coreProperties>`);
- z.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${b.sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`);
+ z.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${b.sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${dyn?'<Override PartName="/xl/metadata.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"/>':''}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`);
  return z.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
 /* ---- templates ---- */
 function spTemplate(name){const b=spBookNew(),s=b.sheets[0];const H={b:1,fc:'#ffffff',bg:'#1f4e79'},T={b:1,sz:18,fc:'#1f4e79'},TOT={b:1,bd:{t:'thin',b:'double'}},M='$#,##0.00';

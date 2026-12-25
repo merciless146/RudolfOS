@@ -199,6 +199,7 @@ static char *run_out(const char *cmd)
 	return s.b;
 }
 #include "origin.h"           /* 1.6.0 (plan Part 19): where this build comes from */
+#include "rudolf-pwlen.h"     /* 1.6.5 (docs/plan-1.6.5.md Part 9, item 1): how long a new password is */
 #include "rudolf-secrets.h"   /* 1.6.1 (plan-1.6.1 Part 26): the secret detector of Blitzen's guards (rudolfd-guard.inc) */
 #include "rudolfd-root.inc"   /* 1.6.1 (plan Part 11): what needs root, through the root helpers */
 #include "rudolfd-launchd.inc"   /* 1.6.4 (plan Part 11, item 5): the accounts' programs through rudolf-launchd, outside rudolfd's filters */
@@ -2597,7 +2598,10 @@ static void api_debian(struct req *r, const char *what)
 	if (!strcmp(what, "setup") || !strcmp(what, "passwd") || !strcmp(what, "update") || !strcmp(what, "remove") || !strcmp(what, "wine") || !strcmp(what, "scrcpy")) {
 		if (job_running()) { reply_err(r->fd, 409, "another task is still running"); return; }
 		if (!strcmp(what, "setup") || !strcmp(what, "passwd")) {
-			if (!r->body || r->blen < 4 || r->blen > 200) { reply_err(r->fd, 400, "choose a password of at least 4 characters"); return; }
+			/* (1.6.5: the new password's first line, as rudolf-debian takes it, at least 8 characters: rudolf-pwlen.h) */
+			char pl[201] = ""; if (r->body && r->blen <= 200) { memcpy(pl, r->body, r->blen); pl[r->blen] = 0; pl[strcspn(pl, "\n")] = 0; }
+			int okl = pw_long(pl); explicit_bzero(pl, sizeof pl);
+			if (!okl) { reply_err(r->fd, 400, r->body && r->blen > 200 ? "the password is too long" : PW_MIN_SAY); return; }
 			unlink(RUN "/debian.pw");
 			int f = open(RUN "/debian.pw", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
 			if (f < 0 || write(f, r->body, r->blen) != (ssize_t)r->blen) { if (f >= 0) close(f); reply_err(r->fd, 500, "could not write the request"); return; }
@@ -6563,6 +6567,7 @@ static void api(struct req *r)
 		reply_err(r->fd, 404, "unknown update action"); return;
 	}
 	if (!strcmp(p, "accounts/users")) { api_account_users(r); return; }   /* 1.5.9 (15.3) */
+	if (!strcmp(p, "accounts/newpw")) { api_newpw(r); return; }   /* 1.6.5 (docs/plan-1.6.5.md Part 9, item 1): a new password measured (rudolfd-fresh.inc) */
 	if (!strcmp(p, "lsync")) {
 		/* 1.6.0 (the native desktop): one value of the copy (GET lsync?key=K: Oracle's page in Chromium taking a setting the WebKit
 		   windows saved), and the keys a page changed put into it (part: rudolfd-desktop.inc dls_merge) */
