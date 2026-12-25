@@ -35,6 +35,7 @@ Summary: Full-disk encryption, USB devices held while the screen is locked, a Fi
 - Changed: **One title bar for every window**, with a ⋮ for apps that have a bar of their own.
 - New: **Rudolf OS's partition can be made larger or smaller**, also beside Windows.
 - Fixed: **Oracle's address box** shows where the page really is, and searches typed in it work again.
+- Fixed: **Encrypted Oracle and Tor windows** show one set of window buttons, not two.
 - Fixed: **Personalize and Settings no longer close by themselves** on the native desktop when the look changes.
 - Fixed: **A full folder is never shown as empty.** Settings › Storage says when a folder has not been counted yet, and can count it.
 
@@ -45,6 +46,12 @@ Every change, newest first, for those who build and check Rudolf OS. (What's new
   Library's games such as Rifthelm, the test tones of Task Manager's "Check this computer") crackled all the time on Native.
   The part that mixes a window's sounds cut the sound for each ear in the wrong places, about 210 times a second. It now gets
   the sound in the form it expects. The delay is the same as before. (A crackle in Chromium mode is another fault, still open.)
+- **Oracle's own windows have one set of window buttons in Chromium mode.** With "Keep my websites encrypted with my account" on, and in
+  Tor windows, a black band with a second minimise, maximise and close showed under Rudolf's title bar, and such a window could
+  open over the whole screen without Rudolf's title bar. Now only Rudolf's title bar and buttons show, and the page has the room.
+- **The development link's red banner no longer covers a maximised window's title bar.** While it shows, the desktop, its windows and a
+  taskbar at the top start below it, and go back when the link ends, on the Chromium and Lite desktops as on Native.
+- **Oracle's Downloads page no longer ends with a line of program code**, and the page of a download just started has a link to it.
 - **Personalize and Settings no longer close by themselves on the native desktop.** After you had looked at a page with drop-down
   menus and gone on to another, any change of the look (pressing Apply, a change made elsewhere, light turning to dark) could end
   the program: the old page's menus were still told of the change. They are forgotten with their page now, an open menu goes with

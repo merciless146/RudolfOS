@@ -123,5 +123,5 @@ ok "3. no helper on the computer: 503" $(has "$o" "503"; echo $?) "$o"
 # ---- 4. off unless asked; rudolf-rootd's line
 calls=$(grep -l '"fwupd"' $SYS/rudolfd.c $SYS/rudolfd-*.inc 2>/dev/null | xargs -n1 basename | tr '\n' ' ')
 ok "4. only the request asks for the list (nothing at start-up or at idle): the helper named in rudolfd-fw.inc alone" $([ "$calls" = "rudolfd-fw.inc " ] && [ $(grep -c 'api_fw(' $SYS/rudolfd.c) = 1 ]; echo $?) "$calls"
-ok "4. rudolf-rootd runs the helper, with CAP_DAC_READ_SEARCH alone" $(grep -q '"fprint", "fwupd", NULL' $SYS/rudolf-rootd.c && grep -q '{ "fwupd", CB(CAP_DAC_READ_SEARCH) }' $SYS/rudolf-rootd-confine.h; echo $?)
+ok "4. rudolf-rootd runs the helper, with CAP_DAC_READ_SEARCH alone" $(grep -q '^static const char \*const HELPERS\[\] = {.* "fwupd",' $SYS/rudolf-rootd.c && grep -q '{ "fwupd", CB(CAP_DAC_READ_SEARCH) }' $SYS/rudolf-rootd-confine.h; echo $?)
 echo "$((N-F))/$N passed"; [ $F = 0 ]
