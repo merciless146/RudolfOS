@@ -686,7 +686,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
 `spreng_ref.py`. An item is a PR, in this order.
 
 1. **Excel files with functions SpreadsheetPro lacks, and with newer ones it has. First, because it can spoil a file.** From reading
-   `sprof45.js`, not yet tried with Excel:
+   `sprof45.js` (since proven, below):
    - The value Excel saved beside each formula is not read, so a cell whose function is missing shows `#NAME?`, and that error is what
      a save then writes in the file. Wanted: the saved value is kept and shown until something it depends on changes, the cell marked
      ("SpreadsheetPro does not have FILTER yet: this is the value the file came with"), the formula never lost.
@@ -694,6 +694,17 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      Excel may show `#NAME?` for `XLOOKUP`, `IFS`, `SWITCH`, `TEXTJOIN`, `CONCAT`, `MAXIFS`, `MINIFS` and others in a file saved here.
      Wanted: written back, for each function that needs it.
    - Test: `.xlsx` files made by the test with both kinds, opened, saved and opened again, their XML compared.
+   - **Built 2026-12-25 (branch `sheet165-files`), waiting on the owner's merge.** Both faults were proven first, with files made as
+     Excel writes them (`iso/qt/shell2/sprof_xlsx.py`), and four more were found the same way: an array formula lost being one and could
+     show a **wrong number** without an error; a name that is a number or a formula was saved broken (`'List'!0.08`); an error stored
+     as a value became text; and a formula naming a table (`Tbl[Qty]`) could not be worked out and pointed at nothing once saved. All
+     mended; `sprof_t.js` holds each, and LibreOffice reads the saved file as it reads the first. In Excel itself: not tried.
+   - How: the file's value goes with the cell (`kp`, in `spreng45.js`; in `.RSHEET` too) and is shown while a number made from what the
+     formula reads is unchanged, so undo brings it back. After a change: `#NAME?` (`#VALUE!` for an array formula), never an old value.
+     The cells an array filled are the formula's: changed together or not at all. Item 3 replaces this for what it can work out.
+   - **Still lost in an `.xlsx` saved here (from reading `spToXlsx` and `spFromXlsx`; an item 1b, before item 2 if the owner agrees):**
+     conditional formatting, charts, comments, the filter, hidden sheets, tables themselves, validation other than lists, links to
+     other workbooks, print areas, and rows after 100,000 or columns after ZZ. At the least, saving over such a file should say so first.
 2. **`SUBTOTAL` and `AGGREGATE`**, rows hidden by a filter left out, as Excel does; AutoSum in a filtered list writes `SUBTOTAL`.
    With them the small ones people meet: `LOOKUP`, `XMATCH`, `HYPERLINK` (a click opens it in Oracle, after the page's own
    check of links), `TRANSPOSE` (needs item 3's spill to fill more than one cell), `ISNONTEXT`, `ISFORMULA`, `FORMULATEXT`, `TIMEVALUE`,
