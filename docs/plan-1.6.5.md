@@ -808,7 +808,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      Excel may show `#NAME?` for `XLOOKUP`, `IFS`, `SWITCH`, `TEXTJOIN`, `CONCAT`, `MAXIFS`, `MINIFS` and others in a file saved here.
      Wanted: written back, for each function that needs it.
    - Test: `.xlsx` files made by the test with both kinds, opened, saved and opened again, their XML compared.
-   - **Built 2026-12-25 (branch `sheet165-files`), waiting on the owner's merge.** Both faults were proven first, with files made as
+   - **Done 2026-12-25 (#1531, merged).** Both faults were proven first, with files made as
      Excel writes them (`iso/qt/shell2/sprof_xlsx.py`), and four more were found the same way: an array formula lost being one and could
      show a **wrong number** without an error; a name that is a number or a formula was saved broken (`'List'!0.08`); an error stored
      as a value became text; and a formula naming a table (`Tbl[Qty]`) could not be worked out and pointed at nothing once saved. All
@@ -816,9 +816,16 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    - How: the file's value goes with the cell (`kp`, in `spreng45.js`; in `.RSHEET` too) and is shown while a number made from what the
      formula reads is unchanged, so undo brings it back. After a change: `#NAME?` (`#VALUE!` for an array formula), never an old value.
      The cells an array filled are the formula's: changed together or not at all. Item 3 replaces this for what it can work out.
-   - **Still lost in an `.xlsx` saved here (from reading `spToXlsx` and `spFromXlsx`; an item 1b, before item 2 if the owner agrees):**
-     conditional formatting, charts, comments, the filter, hidden sheets, tables themselves, validation other than lists, links to
-     other workbooks, print areas, and rows after 100,000 or columns after ZZ. At the least, saving over such a file should say so first.
+   - **1b, what an `.xlsx` holds besides its cells. Built 2026-12-25 (branch `sheet165-keeps`), waiting on the owner's merge.** Proven first with
+     made-up files (`iso/qt/shell2/sprofk_xlsx.py`). Kept now, read and written (`desktop/spxl65.js`): filters, comments, data validation,
+     conditional formatting of the kinds SpreadsheetPro has, page setup, headers and footers, hidden sheets, links to other workbooks. Found on
+     opening and asked about before the file is saved over: the rest. Formatting alone (turned text, coloured borders) is said on
+     opening and never asked about. `sprofk_t.js`: openpyxl and LibreOffice read the saved file as they read the first. In Excel: not tried.
+   - Found on the way, a wrong number without a word: a row put into Sheet2 moved only the first end of `Sheet2!A1:A9`. Mended in the engine.
+   - **1c, next, before item 2 unless the owner says otherwise: charts** in `.xlsx`, both ways, of the 7 kinds SpreadsheetPro has. **Left after
+     it**, each asked about before a save: pivot tables, tables, pictures, links in cells (item 2's `HYPERLINK` gives them a place),
+     protection, page breaks, sparklines, macros, rules with a formula or icons, rows after 100,000 and columns after ZZ. Unmentioned to the
+     person: the file's author and title (SpreadsheetPro's own are written).
 2. **`SUBTOTAL` and `AGGREGATE`**, rows hidden by a filter left out, as Excel does; AutoSum in a filtered list writes `SUBTOTAL`.
    With them the small ones people meet: `LOOKUP`, `XMATCH`, `HYPERLINK` (a click opens it in Oracle, after the page's own
    check of links), `TRANSPOSE` (needs item 3's spill to fill more than one cell), `ISNONTEXT`, `ISFORMULA`, `FORMULATEXT`, `TIMEVALUE`,

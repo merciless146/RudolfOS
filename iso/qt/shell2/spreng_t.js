@@ -108,6 +108,12 @@ eq('fmt error', F({ e: '#N/A' }), '#N/A'); eq('fmt bool', F(true), 'TRUE');
 // copying formulas
 eq('copy relative', SPE.copyFormula('=A1+$B$1+B$2+$C3', 2, 1), '=B3+$B$1+C$2+$C5'); eq('copy sheet ref', SPE.copyFormula("=Data!A1*'My S'!B2", 1, 0), "=Data!A2*'My S'!B3");
 eq('copy off the sheet', SPE.copyFormula('=A1', -1, 0), '=#REF!'); eq('copy leaves functions and strings', SPE.copyFormula('=LOG10(A1)&"A1"', 1, 0), '=LOG10(A2)&"A1"'.replace('"A2"', '"A1"'));
+// 1.6.5: a row put into Sheet2 above its row 1 moves both ends of Sheet2!A1:A9, not the first alone (a sum then left a row out),
+// nothing in a text, and nothing in another workbook's sheet of the same name
+{ const mv = f => SPE.shiftFormula(f, (r, c, ar, ac, sh) => (sh || 'Home').toUpperCase() == 'SHEET2' ? [r + 1, c] : [r, c]);
+  eq('shift: both ends of a range on another sheet', mv('=SUM(Sheet2!A1:A9)+A1:A9'), '=SUM(Sheet2!A2:A10)+A1:A9'); eq('...in quotes, with $', mv("=SUM('Sheet2'!$A$1:$A$9,B1)"), "=SUM('Sheet2'!$A$2:$A$10,B1)");
+  eq('...a text is left alone', mv('="Sheet2 is Sheet2!A1, ""see A1"""&Sheet2!A1'), '="Sheet2 is Sheet2!A1, ""see A1"""&Sheet2!A2'); eq('...copying too', SPE.copyFormula('="Room B2 "&B2', 1, 0), '="Room B2 "&B3');
+  eq('...another workbook\'s sheet of that name', mv('=[1]Sheet2!A1+Sheet2!A1'), '=[1]Sheet2!A1+Sheet2!A2'); eq('...a name with quotes in it', SPE.shiftFormula("='It''s \"x\"'!A1:A2", (r, c, a, b, sh) => sh == 'It\'s "x"' ? [r + 1, c] : [r, c]), "='It''s \"x\"'!A2:A3"); }
 // names
 { const b = book({ A1: 3, A2: 4, B1: '=SUM(Nums)*Rate' }); b.names = { NUMS: { ref: 'A1:A2', sheet: 'Sheet1' }, RATE: { ref: 'A1', sheet: 'Sheet1' } }; eq('named ranges', val(b, 'B1'), 21) }
 // no eval/Function in the engine
