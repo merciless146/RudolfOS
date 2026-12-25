@@ -32,6 +32,8 @@ Every change, newest first, for those who build and check Rudolf OS.
   moved, it moves whole on the disk (the files past the limit stayed behind, in the Trash's folder), and Copy, Compress and Download refuse
   it rather than leave files out. System health's line says what is so now. Checked by `partfold165_t.js`, `homeapi_t.sh` 32b and 32c, and
   `files164_t.js` for the native File Explorer, which has the same words.
+- **Native: the start menu keeps its rows when the list of apps is read again while it is open.** For a second or two a click found no row,
+  though they were on the screen; the check of "Pin to taskbar" failed now and then because of it. Checked by `pin164_t.js` 10.
 - **The setup goes on after the first sign-in: "Protect your account"** (plan-1.6.5 Part 9, item 2). An authenticator app is offered always, a
   security key when one is plugged in (or as soon as it is), a fingerprint when there is a reader Rudolf OS can use; each is set up by
   Settings' own code, with the account's password. It can be skipped, comes back at the same step after a restart, and keeps only the
