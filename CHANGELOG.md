@@ -11,6 +11,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **Games on your home network can carry typed chat**, once Rifthelm and Flashpoint offer it. A team's words reach that team only, nobody can write under another's name, and nothing written is kept.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy.**
+- Fixed: **On the Native desktop, an app's window no longer puts back older settings or drops a text message** that another window saved, and the apps to reopen at sign-in are the whole desktop's again.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 
 ### 1.6.5 in detail
@@ -35,6 +36,19 @@ Every change, newest first, for those who build and check Rudolf OS.
   before its newer functions are written back, so `XLOOKUP`, `IFS`, `TEXTJOIN` and the others no longer risk `#NAME?` in Excel. Array
   formulas stay array formulas: `{=SUM(B2:B5*(C2:C5="east"))}` had shown a wrong number without a word. Also kept now: names that
   are numbers or formulas (they were saved broken), errors stored as values, and references to a table's columns (as plain ones).
+- **Native: an app's window no longer saves its older copy over another window's** (plan-1.6.5 Part 16, item 8, the same mistake as the
+  notifications' list). The system settings (who must use two-step sign-in, the guest account, the lock screen and screen saver) are
+  saved as the changes alone, onto the kept ones read again, and each window takes the others' as they are saved; Messages joins the
+  kept conversations before it saves, so a text message another window copied in from the modem (and deleted there) or sent is never
+  dropped, read stays read and Delivered is not put back to Sent; the apps reopened at sign-in are saved by the service page alone,
+  where every app's window used to save its one app over the desktop's list every 20 s. The other kept lists were looked at and lose
+  nothing (they are read again before each change, or kept by one window, or by the native shell).
+- **File Explorer's phones: no error when an account signs out while the phones' list is being read** (`phone64.js` phLoad took
+  the signed-out account's id; `home56r_t.js` 11 failed now and then on it, 2 of 6 runs on main, 0 of 8 now).
+- **`lsrace164_t.js` 5 and 6 no longer fail now and then on GitHub.** Rudolf OS lost nothing: rudolfd reads, joins and writes the copy
+  under its lock (shown by `lsyncget163_t.sh` 7, 8 sends at once, which fails without the lock). The test's stand-in rudolfd
+  (`same_rd.py`) joined a window's keys into the copy it had read when the request came in and wrote through one shared temporary
+  file, so two windows' saves at once kept one window's keys (25 of 50) or neither's. It now does as rudolfd does (`lsrd165_t.py`).
 - **Native: a notification no longer disappears from the bell's list.** Every app's window kept its own copy of the list and saved the
   whole of it with each new notification, so one window could wipe out another's, or bring back what had been cleared. The kept
   list is now read again first.

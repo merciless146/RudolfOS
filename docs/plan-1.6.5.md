@@ -653,8 +653,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    read), 8 (a folder of 20,000 items), 18 and 19 (a small file called "on the disk"; "Modified" not when the file was changed), 9 and
    10 (other archives than ZIP opened in Archive Manager; an encrypted ZIP said as such), 14 (the keyboard), 11, 13 and 12 (Archive
    Manager's windows, its small things, installing from an archive), 20 and 21 (the status line's wrap, the empty key's pill), 16.
+   (Task A2, 2026-12-25: item 8's `lsrace164_t.js` first, done in fx165-a2-lsrace; 7(c) is next.)
 3. **File Explorer as a native program** (track NF; item 17 of that list): steps 2 to 5. Step 1 is in 1.6.4, built and tested but
    **opened by nothing**; 1.6.4's Native uses the page's File Explorer. Each PR wants a fresh Claude session's review.
+   What it must match from task A2's changes (2026-12-25): nothing yet (fx165-a2-lsrace changes no part of File Explorer).
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
    measured 2026-12-24 (run 51634926278): 53 of 79, the hostile cases 16 of 16. The goal stays 90 % and every hostile case.
 5. **Game controllers** (track C2; 1.6.4 Part 28): 4d (rumble), 4h (the three engines measured, the NES's, SNES's and Genesis' rewind
@@ -679,6 +681,25 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    `native-drives`; `lsrace164_t.js` 5 and 6 (it may be a real save lost between two windows: looked at first). (Found on 2026-12-24 and
    mended in 1.6.4: "reading 'id'" of nothing, `zipnames163_t.js` 16 and `dl155_t.js` 16: `signoutreq164_t.js`;
    and `side164_t.js` 8, 9 and 14: a redraw wiped the words just typed in the search box, its 9b.)
+   **`lsrace164_t.js` 5 and 6: found and mended (2026-12-25, task A2, branch fx165-a2-lsrace).** Not a save lost by Rudolf OS:
+   rudolfd's lsync_merge reads, joins and writes the copy under its flock (`host/lsyncget163_t.sh` 7: 8 sends at once, 6 rounds, all
+   kept; without the flock it fails). The test's stand-in, `same_rd.py`, joined a window's keys into the copy read when the request
+   came in, outside any lock, and every save wrote one shared temporary file: two windows saving at once kept one window's 25 keys
+   (run 51003820483), and a third, older save could drop both (the other four failed runs: 0 of 50, then the sign-in's keys rewritten
+   by a window that had taken a copy without them, so their marks never cleared, case 6). Provoked: a 0.4 s wait between reading and
+   writing gives "25" every time; `lsrd165_t.py` loses 75 to 150 of 200 keys against the old stand-in, none now. Mended in the stand-in
+   (one lock, read again inside it, a temporary file for each writer); the test's own "copy ahead" goes through it too, and its case
+   5 runs three rounds with the saves made to overlap. **The same mistake as #1529 (a window saving its whole older copy) was looked
+   for in every list the pages keep** and mended where something could be lost on Native: the system settings (bd95sys: two-step
+   sign-in for whom, the guest account, the lock screen, the screen saver), Messages (a message copied in from the modem, then deleted
+   there, could be dropped), the apps reopened at sign-in (every app's window saved its one app over the desktop's list every 20 s):
+   `shell2/listskept165_t.js`, 10/10 (3/10 before). Looked at and safe (read again just before each change, or written by one window,
+   or kept by the native shell): recent files, favourites, pins, permissions and their log, the notifications' list (#1529), desktop
+   icons' places (the shell keeps its own, desktop/cells), workspaces (the shell's on Native), the settings (oaSetTake since 1.6.0),
+   alarms, calendar, contacts (each read again, or one window's), the clipboard's history (in memory only, never saved: on Native
+   each window has its own, a difference from Chromium mode, not a loss), the Linux apps' list and Emu's library (caches, rebuilt), keyboard
+   layouts, Oracle's lists (Chromium's own storage). Left for another day: the page's in-memory home (`homeSave`, the whole home
+   written to the page's database) is per window too, but on the real system an account's files are on the disk, file by file.
    **The full sweep of 2026-12-24** (main 3c42704c: 175 green, 12 red), read 2026-12-25. Mended then: the Confinement check's case 1 and
    the firmware list's case 4 (both tests behind the code, nothing wrong in Rudolf OS). Red for weeks, the rig's or the runner's: the
    Linux apps' file dialogs (Electron is not downloaded), Native areas in QEMU (6 to 9d, 99.99 % against a picture that cannot be
