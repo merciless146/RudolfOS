@@ -42,7 +42,8 @@ function btfRecvSay(r){if(!r)return'';if(r.on)return'Files from paired devices a
   locked:'Nothing is received while the screen is locked.',nobody:'Guest receives no files by Bluetooth.',start:'Nothing is received: receiving could not be started.',folder:'Nothing is received: there is no Downloads folder to put files in.'}[r.why]||'Nothing is received.'}
 /* the list read again; heard: this page heard rudolfd's event (it notifies and checks what came) */
 async function btfLoad(heard){const n=++BTF.seq;if(!btfOn()){if(BTF.list.length){BTF.list=[];btfDraw()}return BTF}
- const r=await btfReq('bt/files');if(n!=BTF.seq)return BTF;if(!r.j.ok){BTF.ok=false;btfDraw();return BTF}
+ const by=USER.id,r=await btfReq('bt/files');if(n!=BTF.seq||!USER||USER.id!==by)return BTF;   /* (signed out while it was asked: not this account's any more) */
+ if(!r.j.ok){BTF.ok=false;btfDraw();return BTF}
  const was=BTF.seen,me=USER.id;BTF.ok=true;BTF.who=me;BTF.list=Array.isArray(r.j.transfers)?r.j.transfers.filter(x=>x&&typeof x.id=='string'):[];BTF.locked=!!r.j.locked;BTF.recv=r.j.receive||null;
  BTF.seen=new Map(BTF.list.map(x=>[x.id,x.state]));
  if(heard)for(const x of BTF.list){if(was&&was.get(x.id)===x.state||+x.t<BTF_T0-60000)continue;btfTell(x);if(x.dir=='in'&&x.state=='done')btfCheck(x)}

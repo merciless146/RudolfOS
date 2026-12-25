@@ -35,7 +35,8 @@ function clWhy(c){const n=c.name;
   denied:`${n} does not let this name in any more.`,notfound:`${n} has no folder at that address any more.`,stopped:`${n} stopped: open it again.`}[c.why]||`${n} could not be opened: try again.`}
 /* the account's clouds, read again; File Explorer's windows drawn again when they changed */
 async function clLoad(){const n=++CL.seq;if(!clOn()){if(CL.list.length||CL.who){CL.list=[];CL.who='';clRedraw()}return CL}
- const r=await clReq('cloud');if(n!=CL.seq)return CL;if(!r.j.ok||!['account','guest','nobody'].includes(r.j.who)){CL.ok=false;return CL}   /* (an answer without "who": not rudolfd's cloud request (an older rudolfd, a test's stand-in): no Cloud) */
+ const by=USER.id,r=await clReq('cloud');if(n!=CL.seq||!USER||USER.id!==by)return CL;   /* (signed out while it was asked) */
+ if(!r.j.ok||!['account','guest','nobody'].includes(r.j.who)){CL.ok=false;return CL}   /* (an answer without "who": not rudolfd's cloud request (an older rudolfd, a test's stand-in): no Cloud) */
  const was=JSON.stringify([CL.list,CL.who]);CL.ok=true;CL.uid=USER.id;CL.who=r.j.who;
  CL.list=Array.isArray(r.j.clouds)?r.j.clouds.filter(c=>c&&/^[0-9a-f]{16}$/.test(c.id)&&typeof c.name=='string'):[];
  clGone();if(JSON.stringify([CL.list,CL.who])!=was)clRedraw();return CL}
