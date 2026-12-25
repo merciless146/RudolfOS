@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   page:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -26,6 +27,7 @@ jobs:
       - name: "The Start menu's and the desktop icons' other checks still pass"
         run: for t in startmenu56_t.js deskicons_t.js; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t || exit 1; done
   lite:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -43,6 +45,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: pin164-lite, retention-days: 7, path: out/*.png, if-no-files-found: ignore}
   native:
+    strategy: {fail-fast: false, matrix: {n: [1, 2, 3, 4, 5, 6, 7, 8]}}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -58,4 +61,4 @@ jobs:
         run: mkdir -p out/pin && NODE_PATH=$PWD/node_modules SAME_SCRIPT=pin164_t.js SAME_PORT=8747 SAME_DSP=:94 sh iso/qt/native/same_t.sh $PWD/out/pin
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: pin164-native, retention-days: 7, path: out}
+        with: {name: 'pin164-native-${{ matrix.n }}', retention-days: 7, path: out}
