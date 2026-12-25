@@ -8,6 +8,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
+- Fixed: **SpreadsheetPro keeps an Excel file's filters, comments, colour rules, allowed values, page setup and hidden sheets when it saves the file**, and asks before saving over a file that holds something it cannot keep, such as a pivot table or pictures.
+- Fixed: **A SpreadsheetPro formula that adds up cells of another sheet stays right when a row is put in or taken out there.** It could leave a row out of the sum without a word.
 - New: **Games on your home network can carry typed chat**, once Rifthelm and Flashpoint offer it. A team's words reach that team only, nobody can write under another's name, and nothing written is kept.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
@@ -18,6 +20,17 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **SpreadsheetPro: what an Excel file holds besides its cells** (plan-1.6.5 Part 17, item 1b). Until now an `.xlsx` saved here lost, without a
+  word, its filters, comments, conditional formatting, data validation (all but lists), hidden sheets (shown instead), print area,
+  repeated rows, margins, headers and footers, and links to other workbooks, also when SpreadsheetPro itself had made them. They are read and
+  written now (`spxl65.js`). What there is no place for (pivot tables, charts, pictures, tables, macros, protection, links in cells, rows
+  after 100,000…) is found when the file opens, named in the status line, and asked about before the file is saved over: Save a copy,
+  Save over it or Cancel. A chart made here is asked about too: `.RSHEET` keeps it. Also put right: dates in files from older Macs (they
+  showed 4 years early), a file's own theme colours, a list of allowed values on another sheet (it was read from the wrong
+  sheet, and right values were refused), the value of a formula that reads another workbook, and hidden sheets in `.RSHEET`.
+- **SpreadsheetPro: both ends of a range on another sheet move** when rows or columns are put in or taken out there. `=SUM(Sheet2!A1:A9)`
+  became `=SUM(Sheet2!A2:A9)`: only the first end moved, so the sum left a row out. An address inside a text (`"Room B2"`) is no
+  longer changed. In 1.6.4 and before.
 - **A device a program makes up is not somebody at the keyboard, and the screen's memory is root's alone.** The signed-in account may make up
   input devices (`/dev/uinput`), which Steam needs for its controllers; rudolf-display, which passes every keyboard and mouse to the desktop
   and acts on the power button, the lid and Ctrl+Alt+Del, took a made-up keyboard for a real one. Now it takes only the media, volume,

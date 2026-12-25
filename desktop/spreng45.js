@@ -19,6 +19,7 @@ const OPS=['<>','<=','>=','+','-','*','/','^','&','=','<','>','%'];
   if(ch=='"'){let s='';i++;while(i<n){if(src[i]=='"'){if(src[i+1]=='"'){s+='"';i+=2;continue}break}s+=src[i++]}if(i>=n)throw E.val;i++;t.push({k:'str',v:s});continue}
   if(ch=='#'){const m=/^#(DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|NULL!|CIRCULAR!)/i.exec(src.slice(i));if(m){t.push({k:'err',v:'#'+m[1].toUpperCase()});i+=m[0].length;continue}throw E.name}
   if(ch=="'"){let s='';i++;while(i<n&&!(src[i]=="'"&&src[i+1]!="'")){if(src[i]=="'"){s+="'";i+=2;continue}s+=src[i++]}i++;if(src[i]!='!')throw E.ref;i++;t.push({k:'sheet',v:s});continue}
+  if(ch=='['){/* a sheet of another workbook: [1]Prices! (its place in the file's list of links) */const m=/^(\[\d{1,4}\][^\s!'"(),;:+*/&=<>^{}[\]-]+)!/.exec(src.slice(i,i+300));if(!m)throw E.val;t.push({k:'sheet',v:m[1]});i+=m[0].length;continue}
   const num=/^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(src.slice(i));
   if(num&&!/^\d+:\d+/.test(src.slice(i))){t.push({k:'num',v:+num[0]});i+=num[0].length;continue}
   const w=/^[A-Za-z_\\$][A-Za-z0-9_.$]*/.exec(src.slice(i))||/^\d+:\d+/.exec(src.slice(i))&&{0:/^\$?\d+:\$?\d+/.exec(src.slice(i))[0]};
@@ -297,12 +298,12 @@ def('ERROR.TYPE','ERROR.TYPE(error): its number',(a,c)=>{let v;try{v=scalar(a[0]
    value to show (any more). cell.hd says which: 1 the file's value, 2 none, so an error. An array formula is cell.ar={h,w,
    dy} (dy: Excel's own kind that fills by itself), and the other cells it filled are plain values with cell.of=that ar. */
  function kfn(n,f,args,ctx){const fl=ctx.fl;if((n.f=='ROW'||n.f=='COLUMN')&&n.args.some(x=>x.t=='rng'))multi(fl);if(n.f!='SUMPRODUCT')return f(args,ctx);fl.in=(fl.in||0)+1;try{return f(args,ctx)}finally{fl.in--}}
-/* what a formula needs that is not here: {fn:[names]}, {nm:[names]}, {syn:1}, or null */
- function lacks(ast,names,deep){if(!ast)return{syn:1};const fn=new Set(),nm=new Set();
- const walk=n=>{if(!n||typeof n!='object')return;if(n.t=='fn'&&!F[n.f])fn.add(n.f);
+/* what a formula needs that is not here: {fn:[names]}, {nm:[names]}, {ext:1} another workbook, {syn:1}, or null */
+ function lacks(ast,names,deep){if(!ast)return{syn:1};const fn=new Set(),nm=new Set();let ext=0;
+ const walk=n=>{if(!n||typeof n!='object')return;if(n.t=='fn'&&!F[n.f])fn.add(n.f);if((n.t=='ref'||n.t=='rng')&&/^\[\d/.test(n.sheet||''))ext=1;
   if(n.t=='name'){const d=names&&names[n.v];if(!d)nm.add(n.v);else if((deep||0)<8){let a=null;try{a=d.ast||(d.ast=parse(d.ref))}catch(e){}const l=lacks(a,names,(deep||0)+1);if(l){if(l.fn)l.fn.forEach(x=>fn.add(x));else nm.add(n.v)}}}
   for(const x of n.args||[])walk(x);walk(n.l);walk(n.r);if(n.a&&typeof n.a=='object')walk(n.a)};walk(ast);
- return fn.size?{fn:[...fn]}:nm.size?{nm:[...nm]}:null}
+ return fn.size?{fn:[...fn]}:nm.size?{nm:[...nm]}:ext?{ext}:null}
 /* a number for what a formula reads: when it differs, something changed. A formula that cannot be read, and one with
    OFFSET or INDIRECT, may read anything: then it is the whole book's */
  const mix=(h,t)=>{let a=h|0;for(let i=0;i<t.length;i++)a=Math.imul(a^t.charCodeAt(i),16777619);return a};
@@ -318,7 +319,7 @@ def('ERROR.TYPE','ERROR.TYPE(error): its number',(a,c)=>{let v;try{v=scalar(a[0]
  const big=ar=>ar&&(ar.h>1||ar.w>1);
  function keep(cell,v,cx,book,g){const kp=cell.kp,why=lacks(cell.ast,cx.names)||(cx.fl.imp||big(cell.ar)?{ar:1}:null);let out=v,hd=0;
  if(why){if(kp&&kp.v!==undefined){const now=readSig(cell.ast,cx,book,g);if(kp.s===undefined)kp.s=now;hd=kp.s===now?1:2}else if(kp)hd=2;
-  if(hd==1)out=kp.v;else if(hd==2||big(cell.ar))out=why.ar?E.val:E.name}
+  if(hd==1)out=kp.v;else if(hd==2||big(cell.ar))out=why.ar?E.val:why.ext?E.ref:E.name}
  cell.hd=hd;if(big(cell.ar))cell.ar.bad=hd==1?null:out;return out}
 /* ---- the book: every formula cell is worked out once per change, in order, with the values remembered ---- */
 let GEN=0;
@@ -385,7 +386,8 @@ const VOL=new Set(['OFFSET','INDIRECT','RAND','RANDBETWEEN','NOW','TODAY','INDEX
  return out}
 /* references moved when rows or columns are inserted or deleted (and when cells are copied) */
  function shiftFormula(f,fn){/* fn(r,c,absR,absC) -> [r,c] or null (#REF!) */
- return f.replace(/(^|[^A-Za-z0-9_."'!])((?:'[^']+'|[A-Za-z_][A-Za-z0-9_]*)!)?(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(])/g,(all,pre,sh,dc,col,dr,row)=>{
-  const c=colNum(col),r=+row-1;if(c>=MAXC)return all;const x=fn(r,c,!!dr,!!dc,sh?sh.slice(0,-1).replace(/^'|'$/g,''):null);if(!x)return pre+(sh||'')+'#REF!';return pre+(sh||'')+dc+colName(x[1])+dr+(x[0]+1)})}
+ /* a text in quotes is left alone, and the end of a range is on the sheet its start names: Sheet2!A1:A9 */
+ let end=-1,on=null;return f.replace(/"(?:[^"]|"")*"|(^|[^A-Za-z0-9_."'!])((?:'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_]*)!)?(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(])/g,(all,pre,sh,dc,col,dr,row,at)=>{if(all[0]=='"')return all;const own=sh?(pre==']'?pre:'')+sh.slice(0,-1).replace(/^'|'$/g,'').replace(/''/g,"'"):pre==':'&&at==end?on:null;end=at+all.length;on=own;
+  const c=colNum(col),r=+row-1;if(c>=MAXC)return all;const x=fn(r,c,!!dr,!!dc,own);if(!x)return pre+(sh||'')+'#REF!';return pre+(sh||'')+dc+colName(x[1])+dr+(x[0]+1)})}
  function copyFormula(f,dr,dc){return shiftFormula(f,(r,c,ar,ac)=>{const nr=ar?r:r+dr,nc=ac?c:c+dc;return nr<0||nc<0||nr>=MAXR||nc>=MAXC?null:[nr,nc]})}
 return{parse,tokenize,calc,recalc,deps,evalIn,fmtValue,fmtGeneral,colName,colNum,a1,parseA1,F,D,E,isE,MAXC,MAXR,toSerial,fromSerial,parseDate,copyFormula,shiftFormula,cmpVals,lacks}})();
