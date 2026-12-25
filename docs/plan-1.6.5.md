@@ -601,8 +601,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
 
 13. **The seconds before the kernel, measured** (task FC-W of the functions check; 2026-12-25). The ThinkPad (T14 Gen 1, Secure Boot,
    r2026122414) took 37 s before the kernel from fully off and 26 s after a restart. **Nothing in the start-up was changed: each choice
-   below is the owner's.** The answer: **Rudolf OS's own part is about 4.4 s, and 4 s of it is the boot menu waiting for a key.** The
-   files are the same after a restart, so the 11 s between the two starts are the computer's own; so are, by these measures, some 20 s
+   below is the owner's.** The answer: **Rudolf OS's own part is under 5 s (4.3 s measured, 4.7 s with a TPM), and
+   4 s of it is the boot menu waiting for a key.** The files are the same after a restart, so the 11 s between the two starts are the computer's own; so are, by these measures, some 20 s
    of the 26. That last figure is worked out from QEMU, not yet read on the ThinkPad (the script for it is in HANDOFF.md, 2026-12-25).
 
    **How it was measured:** r2026122414's own boot image, as released, in QEMU with OVMF and Secure Boot on (Rudolf OS's public certificate
@@ -619,8 +619,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    | **together** | 14.8 MB | **4.3 s** | 4.6 s | 4.9 s | 5.6 s |
 
    (The USB and slow-drive starts were made with the menu's wait at 0; the wait is the same clock on all.) A SATA drive held to 100 or
-   500 MB/s was within 0.1 s of NVMe. With a TPM (an emulated one) 0.4 s more: the firmware measures the 13.5 MB file as well. The
-   ThinkPad's processor is slower than the runner's: at twice the time for the check and the unpacking it would be 0.25 s more. `recovery.efi` is not
+   500 MB/s was within 0.1 s of NVMe. With a TPM (an emulated one) 0.4 s more: the firmware measures the 13.5 MB file as well. If the
+   ThinkPad's processor takes twice as long as the runner's for the check and the unpacking, that is 0.25 s more. `recovery.efi` is not
    read at a normal start, only its first 64 KB.
 
    **What could be saved:**
@@ -644,8 +644,7 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
 
    **A small thing worth building, wherever the choice falls:** "Where the time went" shows firmware, boot loader and unpacking only when
    the firmware keeps a record (ACPI's FPDT). The boot menu always leaves its own (`LoaderTimeInitUSec`, `LoaderTimeMenuUSec`,
-   `LoaderTimeExecUSec`: from power-on to the menu's
-   program, to the menu shown, to `rudolf.efi` being started; seen in QEMU). Read in
+   `LoaderTimeExecUSec`: from power-on to the menu's program, to the menu shown, to `rudolf.efi` being started; seen in QEMU). Read in
    `rudolfd-boottime.inc` they would give the split on every UEFI computer, the menu's wait by itself. It only reads. Test: `boottime61_t.sh`
    with those three files made by the test, wrong and missing ones too.
 
