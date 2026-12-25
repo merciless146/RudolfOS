@@ -103,6 +103,15 @@ const URL0 = 'http://127.0.0.1:' + PORT + '/';
   await del(A, ['C:', 'EDIT.TXT']); await write(B, ['C:', 'EDIT.TXT'], 'edited by B'); await wait(3500);
   const ed = await q(A, `kvGet('fs:system').then(s=>s['C:']['EDIT.TXT'])`);
   await kept('8. a file deleted in A while B edits it: kept, with B\'s edit', ['C:', 'EDIT.TXT'], async () => ed === 'edited by B');
+  // 8b. the same with B's save in storage before A's (now and then the order in 8, which then failed): A shows B's edit too, and A's next
+  // save does not delete it (A took the stored files for its own without showing them, so the edit looked deleted here)
+  await write(A, ['C:', 'EDIT2.TXT'], 'before'); await wait(1500);
+  await write(B, ['C:', 'EDIT2.TXT'], 'edited by B'); await q(A, `(()=>{const d=node(['C:']);delete d['EDIT2.TXT'];return 1})()`);
+  await flush(B);
+  await q(A, `(async()=>{for(let i=0;i<200;i++){const s=await kvGet('fs:system');if(s['C:']['EDIT2.TXT']==='edited by B')break;await new Promise(r=>setTimeout(r,5))}fsSave();fsFlush();return 1})()`); await wait(2500);
+  await write(A, ['C:', 'AFTER8.TXT'], 'x'); await wait(3500);
+  const ed2 = await q(A, `kvGet('fs:system').then(s=>s['C:']['EDIT2.TXT'])`);
+  await kept('8b. ...B\'s save in storage first: A shows it, and A\'s next save does not delete it', ['C:', 'EDIT2.TXT'], async () => ed2 === 'edited by B');
   // 9. a folder made in A, a file added to another folder in B: both kept
   await write(A, ['C:', 'NEWFOLDER'], {}); await write(B, ['C:', 'FOLDERB'], {}); await wait(200);
   await write(B, ['C:', 'FOLDERB', 'IN_B.TXT'], 'b'); await wait(3500);
