@@ -9,6 +9,7 @@
 #   4. lsync without a key: 400 ("key"), never the whole copy
 #   5. (1.6.4 Part 25) a part setting or deleting one of the page's own keys (__rudolf_ls_*): refused, the copy unchanged
 #   6. ...a value that only mentions them: kept
+#   7. (1.6.5) 8 parts sent at the same moment, 6 times: no key lost
 # Needs root (unshare), gcc.   sh lsyncget163_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 [ -z "$LSG163_INNER" ] && exec env LSG163_INNER=1 unshare -m --propagation private sh "$0" "$@"
@@ -32,4 +33,16 @@ a=$($T/t POST '' '{"gen":8,"part":1,"set":{"__rudolf_ls_d:bd95note":"t1","bd95no
 ok "5. a part setting or deleting one of the page's own keys: refused (400), the copy unchanged" "$(echo "$a" | grep -q '^HTTP/1.[01] 400' && echo "$b" | grep -q '^HTTP/1.[01] 400' && [ "$(cat /home/rudolf/.rudolf-ls.json)" = "$c0" ] && echo 1)" "$a / $b"
 o=$($T/t POST '' '{"gen":8,"part":1,"set":{"bd95note":"about __rudolf_ls_d: marks"},"del":[]}')
 ok "6. a part whose value only mentions them: kept (200)" "$(echo "$o" | grep -q '^HTTP/1.[01] 200' && grep -q 'about __rudolf_ls_d: marks' /home/rudolf/.rudolf-ls.json && ! grep -q '"__rudolf_ls_' /home/rudolf/.rudolf-ls.json && echo 1)" "$o"
+# 1.6.5 (docs/plan-1.6.5.md Part 16, item 8: lsrace164_t.js 5 and 6 failing now and then on GitHub): rudolfd itself loses nothing when
+# windows send at the same moment. Each request is a process of its own; 8 of them started together, each with 25 keys of its own, 6
+# rounds: every key of every round in the copy, the copy always whole JSON, no temporary file left (lsync_merge reads and writes under
+# its lock). (The loss was the test's stand-in rudolfd, same_rd.py; its own check: iso/qt/native/lsrd165_t.py.)
+miss=""; for rnd in 1 2 3 4 5 6; do
+  for w in 1 2 3 4 5 6 7 8; do b=$(python3 -c "import json,sys; print(json.dumps({'gen':9,'part':1,'set':{'cc%s:%s:%d' % (sys.argv[1], sys.argv[2], i): 'v%d' % i for i in range(25)},'del':[]}))" $rnd $w); LSG_SLOW=1 $T/t POST '' "$b" > $T/cc.$rnd.$w & done; wait
+  m=$(python3 -c "
+import json,sys; d=json.load(open('/home/rudolf/.rudolf-ls.json'))['data']
+print(sum(1 for w in range(1,9) for i in range(25) if d.get('cc%s:%d:%d' % (sys.argv[1], w, i)) != 'v%d' % i))" $rnd 2>&1)
+  [ "$m" = 0 ] || miss="$miss round $rnd: $m missing;"
+done
+ok "7. 8 windows sending 25 keys each at the same moment, 6 rounds: all 1200 keys kept, the copy whole, no temporary file left" "$([ -z "$miss" ] && ! ls /home/rudolf/.rudolf-ls.json.tmp >/dev/null 2>&1 && ! grep -L '200' $T/cc.* | grep -q . && echo 1)" "$miss $(grep -L 200 $T/cc.* | head -2 | xargs cat 2>/dev/null)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

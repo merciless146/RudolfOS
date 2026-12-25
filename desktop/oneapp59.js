@@ -293,6 +293,10 @@ function oaSetTake(us){if(!us||typeof us!='object')return false;const own=oaOwn(
 let OA_IN=0;
 function oaSetApply(){OA_IN++;try{try{applySet()}catch(x){}try{a11yApply()}catch(x){}try{themeApply()}catch(x){}try{ncBadge()}catch(x){}}finally{OA_IN--}}
 const oaSetMine=()=>{try{return USER?JSON.parse(localStorage.getItem('bd95set:'+uid())||'null'):null}catch(e){return null}};
+/* 1.6.5 (docs/plan-1.6.5.md Part 16, item 8): "the apps from last time" (bd95sess:ID) are the whole desktop's, saved by the service page
+   (oaSvcRun's __sessionSave, asked of the shell). Every app's window saved its own list too, every 20 s, holding its one app: the last
+   window to save replaced the desktop's list with its own. An app's window saves none now. */
+if(ONEAPP)window.__sessionSave=()=>{};
 if(ONEAPP){addEventListener('storage',e=>{try{if(!USER||e.key!='bd95set:'+uid()||!e.newValue)return;if(oaSetTake(JSON.parse(e.newValue)))oaSetApply()}catch(x){console.warn('one-app: the settings again',x)}});
  /* (told by the native shell that another window saved: from the storage this window shares, or, in Oracle's Chromium, from rudolfd's
     copy of the WebKit windows' storage) */

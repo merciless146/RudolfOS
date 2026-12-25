@@ -247,9 +247,19 @@ function userLogout(){if(!USER)return;try{sfx('logout')}catch(e){}   /* (1.6.0: 
  logEvt('sys',`${USER.n} signed out`);SESSION=null}
 (function(){const lo=A.logoff,of=A.off;A.logoff=()=>{userLogout();lo()};A.off=()=>{if(RD){shutdownDlg();return}userLogout();of()}})();
 /* Guest sign-in button on the login screen */
-const SYSK='bd95sys';let SYSC=Object.assign({guest:true,ssmin:10,lockss:true,lockmin:0,suspmin:0},ld(SYSK,{}));
+const SYSK='bd95sys',SYSD={guest:true,ssmin:10,lockss:true,lockmin:0,suspmin:0};let SYSC=Object.assign({},SYSD,ld(SYSK,{}));
+/* 1.6.5 (docs/plan-1.6.5.md Part 16, item 8): on Native every app's window is a page with its own SYSC, read when it opened, and a save
+   wrote the whole of it: a window's older copy put back what another had changed since (who must use two-step sign-in, the guest
+   account, the lock screen's look). A save now writes only what this window changed, onto the kept settings read again, and a window
+   takes the others' changes as they are saved (the storage it shares). Standard's one page saves as before. */
+let SYS0=JSON.parse(JSON.stringify(SYSC));
 /* 1.4.4: the screen saver is switched on and off by itself; a saved "Off" (0 minutes) from before stays off */
-if(SYSC.sson===undefined){SYSC.sson=SYSC.ssmin>0;if(!SYSC.ssmin)SYSC.ssmin=10;SYSC.ssstyle=SYSC.ssstyle||'stars';if(SYSC.sstime===undefined)SYSC.sstime=true}const sysSave=()=>svj(SYSK,SYSC);
+const sysMig=c=>{if(c.sson===undefined){c.sson=c.ssmin>0;if(!c.ssmin)c.ssmin=10;c.ssstyle=c.ssstyle||'stars';if(c.sstime===undefined)c.sstime=true}};sysMig(SYSC);
+const sysTake=n=>{const m=Object.assign({},SYSD,n&&typeof n=='object'&&!Array.isArray(n)?n:{});sysMig(m);for(const k of Object.keys(SYSC))if(!(k in m))delete SYSC[k];Object.assign(SYSC,m)};
+const sysSave=()=>{let cur=null;try{cur=JSON.parse(localStorage.getItem(SYSK)||'null')}catch(e){}const n=cur&&typeof cur=='object'&&!Array.isArray(cur)?cur:JSON.parse(JSON.stringify(SYSC));   /* (none kept, or not readable: this window's own, as before) */
+ for(const k of new Set([...Object.keys(SYSC),...Object.keys(SYS0)]))if(JSON.stringify(SYSC[k])!==JSON.stringify(SYS0[k])){if(SYSC[k]===undefined)delete n[k];else n[k]=JSON.parse(JSON.stringify(SYSC[k]))}
+ sysTake(n);SYS0=JSON.parse(JSON.stringify(SYSC));svj(SYSK,SYSC)};
+addEventListener('storage',e=>{if(e.key!==SYSK||e.storageArea!==localStorage)return;try{sysTake(e.newValue?JSON.parse(e.newValue):{});SYS0=JSON.parse(JSON.stringify(SYSC))}catch(x){}});
 (function(){const box=$('#lg')&&$('#lg').parentElement;if(!box)return;const b=document.createElement('button');b.id='lgguest';b.textContent='Guest';b.title='Sign in as a guest. Nothing is kept after you sign out.';b.style.marginLeft='6px';$('#lg').after(b);
  const upd=()=>{b.style.display=SYSC.guest?'':'none'};upd();window.__guestUpd=upd;
  b.onclick=async()=>{if(typeof SIGNING!='undefined'&&SIGNING)return;const g={n:'Guest',r:'guest',id:'guest',h:''};USER=g;await userLogin(g,null);LG.style.display='none';le.textContent='';LP.clear();sfx('login');userUI()}})();

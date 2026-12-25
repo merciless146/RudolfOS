@@ -15,8 +15,27 @@ function msgParts(t){const n=[...String(t||'')].length,g=MSG_G7.test(t||'');retu
 async function msgLoad(){const a=typeof uid=='function'?uid():'';if(MSG.db&&MSG.acct==a)return MSG.db;let d=null;
  if(typeof hdOn=='function'&&hdOn()){try{d=JSON.parse(new TextDecoder().decode(await hdRead(MSGF)))}catch(e){d=null}}else{try{d=ld('bd95msg:'+a,null)}catch(e){}}
  MSG.db=d&&d.convs?d:{v:1,convs:{}};MSG.acct=a;return MSG.db}
-async function msgSave(){const b=JSON.stringify(MSG.db);
- if(typeof hdOn=='function'&&hdOn())await rd('home/write?'+hdQ()+'&path='+encodeURIComponent(MSGF)+'&mkdirs=1',{method:'POST',body:b});else svj('bd95msg:'+MSG.acct,MSG.db)}
+/* 1.6.5 (docs/plan-1.6.5.md Part 16, item 8): on Native every app's window is a page with its own MSG.db, read once, and every page
+   copies the modem's new messages in (mobile/notes' 💬, then deletes them from the modem): a save wrote the whole of this page's
+   copy, so a window holding an older one dropped a message another had copied in (gone from the modem too) or sent, and put back
+   "unread" and "sent" over "delivered". A save now joins the kept conversations first: no message is ever left out (none is
+   deleted anywhere), read stays read, and a message's state only goes forward. */
+const MSG_RANK={sending:0,sent:1,failed:2,delivered:3};
+const msgSame=(a,b)=>a.dir==b.dir&&a.text==b.text&&(a.dir=='in'?Math.abs((+a.time||0)-(+b.time||0))<2000:a.time==b.time&&String(a.modem||'')==String(b.modem||''));
+function msgJoin(db,kept){if(!kept||!kept.convs||typeof kept.convs!='object'||Array.isArray(kept.convs))return db;
+ for(const num of Object.keys(kept.convs)){const K=kept.convs[num];if(!Array.isArray(K))continue;const C=db.convs[num]||(db.convs[num]=[]);let add=0;
+  for(const k of K){if(!k||typeof k!='object')continue;const e=C.find(x=>msgSame(x,k));
+   if(!e){C.push(Object.assign({},k));add=1;continue}
+   if(!k.unread)delete e.unread;if(k.sms!=null&&e.sms==null)e.sms=k.sms;
+   if(k.state&&(MSG_RANK[k.state]||0)>(MSG_RANK[e.state]||0)){e.state=k.state;if(k.why)e.why=k.why;else delete e.why}}
+  if(add)C.sort((a,b)=>(+a.time||0)-(+b.time||0))}
+ return db}
+/* (whose messages and whose home are settled before the wait: another account signing in while the kept ones are read gets none of them) */
+async function msgSave(){const disk=typeof hdOn=='function'&&hdOn(),db=MSG.db,a=MSG.acct,home=disk?HD.acct:'',q=disk?hdQ():'';let kept=null;
+ if(typeof uid=='function'&&uid()!=a)throw new Error('Another account is signed in: the messages were not saved.');
+ try{kept=disk?JSON.parse(new TextDecoder().decode(await hdRead(MSGF,home))):ld('bd95msg:'+a,null)}catch(e){kept=null}
+ msgJoin(db,kept);const b=JSON.stringify(db);
+ if(disk)await rd('home/write?'+q+'&path='+encodeURIComponent(MSGF)+'&mkdirs=1',{method:'POST',body:b});else svj('bd95msg:'+a,db)}
 /* the modem's messages copied in (then deleted from it); the delivery reports of sent ones followed */
 async function msgSync(){if(!RD||MSG.busy)return 0;MSG.busy=1;let n=0;try{await msgLoad();const s=await rd('mobile/status');
  for(const m of (s.modems||[]).filter(x=>x.sim&&(!x.locked||x.locked=='none'))){let L;try{L=(await rd('mobile/sms?id='+m.id)).messages||[]}catch(e){continue}

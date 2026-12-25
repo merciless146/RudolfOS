@@ -277,16 +277,28 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.j({'ok': True, 'events': ''})
         if w == 'lsync':
             if m == 'POST':
-                o = json.loads(b); g = max(int(o.get('gen') or 0), int(L.get('gen') or 0) + 1)
-                # (1.6.0: a native page's part, its changed keys put into the copy, as rudolfd-desktop.inc lsync_merge does)
+                # 1.6.5 (docs/plan-1.6.5.md Part 16, item 8: lsrace164_t.js 5 and 6 failing now and then on GitHub): read, merged and written
+                # under one lock, the copy read again inside it, as rudolfd's lsync_merge does under its flock. Before, the copy was the one
+                # api() read when the request came in, and every writer used the same temporary name: two windows sending at once kept one
+                # window's keys and dropped the other's (25 of 50), and a third, older send could drop both (0 of 50) or leave the file
+                # half written, read back as an empty copy. Its own check: lsrd165_t.py.
+                o = json.loads(b)
                 if o.get('part') and any(str(k).startswith('__rudolf_ls_') for k in list(o.get('set') or {}) + list(o.get('del') or [])):
                     return self.send(400, json.dumps({'ok': False, 'error': "the page's own keys are not kept in the copy"}), 'application/json')   # (as rudolfd's lsync_merge, 1.6.4 Part 25)
-                if o.get('part'):
-                    d = dict(L.get('data') or {})
-                    for k in o.get('del') or []: d.pop(k, None)
-                    d.update({k: v for k, v in (o.get('set') or {}).items() if isinstance(v, str)}); o = {'gen': g, 'data': d}
-                o['gen'] = g
-                p = os.path.join(D, 'ls.json'); open(p + '.rd.t', 'w').write(json.dumps(o)); os.replace(p + '.rd.t', p)   # (a name of its own: the test's same_state.js writes ls.json too)
+                with LOCK:
+                    L = ls(); g = max(int(o.get('gen') or 0), int(L.get('gen') or 0) + 1)
+                    dl = rd('lsdelay')
+                    if dl: time.sleep(min(float(dl), 2))   # (a test's own wait between reading the copy and writing it, DIR/lsdelay: two sends at once then always overlap there, lsrace164_t.js 5)
+                    if 'ahead=1' in q.split('&'):   # (the test's own: keys changed in the copy alone and its number put 1000 ahead, as the native Settings and Task Manager write it through rudolfd)
+                        d = dict(L.get('data') or {}); d.update({k: v for k, v in (o.get('set') or {}).items() if isinstance(v, str)}); o = {'gen': int(L.get('gen') or 0) + 1000, 'data': d}; g = o['gen']
+                    elif o.get('part'):   # (1.6.0: a native page's part, its changed keys put into the copy, as rudolfd-desktop.inc lsync_merge does)
+                        d = dict(L.get('data') or {})
+                        for k in o.get('del') or []: d.pop(k, None)
+                        d.update({k: v for k, v in (o.get('set') or {}).items() if isinstance(v, str)}); o = {'gen': g, 'data': d}
+                    o['gen'] = g
+                    p = os.path.join(D, 'ls.json'); t = '%s.rd%d.t' % (p, threading.get_ident())   # (a name of its own: the test's same_state.js writes ls.json too)
+                    with open(t, 'w') as f: f.write(json.dumps(o))
+                    os.replace(t, p)
                 return self.j({'ok': True, 'message': 'saved', 'gen': g})
             if q.startswith('key='):   # (one key of the copy, as rudolfd's api_lsync_get)
                 import urllib.parse; v = (L.get('data') or {}).get(urllib.parse.unquote(q[4:]))
