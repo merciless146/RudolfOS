@@ -1,7 +1,7 @@
 # Rudolf OS 1.6.4 (docs/plan-1.6.4.md Part 19, "Sound starts every time") in QEMU: the desktop has sound after a cold start,
 # and the start is no slower than main's. The newest beta's layers (its kernel, base, browser and drivers), started as
 # t160x_t.py starts them (UEFI, Secure Boot off, rudolf.debug=1 for the serial shell), with an emulated sound card
-# (ich9-intel-hda with hda-duplex, no host sound: audiodev none). Two Developer-mode builds of it, each the release's layers
+# (ich9-intel-hda with hda-duplex; what reaches the chip is kept in a file, audiodev wav). Two Developer-mode builds of it, each the release's layers
 # with a desktop layer that carries one set of the sound's files (usr/lib/rudolf/sound, session and hotkey): MAIN's (the
 # workflow hands this script main's copies) and this TREE's. Their manifests are signed by a TEST key made here, trusted
 # only through the drive's Developer mode key (/persist/etc/rudolf/extra-keys), and deleted with the work folder; nothing is
@@ -17,6 +17,10 @@
 #   7    TREE: the checks ran (sound.log), nothing was repaired that should not have been, no health note about sound
 #   8    TREE: the server stopped by hand: `sound check` starts it again, and the card is back
 #   9    TREE: Restart sound (Task Manager) stops the server and starts a new one, which answers with the card
+#   10   TREE (functions check F7): the server's sound threads have realtime priority 5 and the server nice -11, as its own
+#        settings ask; 11 no other process has the limits that allow it; 12 so too after 9's restart
+#   13   TREE (functions check F5): the tones of Task Manager's "Check this computer", played by the desktop's page in Chromium,
+#        reach the chip clean (fixtures/toneclean.py; 1 break is the change from 440 to 660 Hz; a crackle is hundreds)
 #   python3 sound164_q.py REL-DIR MAIN-DIR   (MAIN-DIR: main's sound, session and hotkey; SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
 import os, sys, time, re, subprocess, shutil, struct
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE); ISO = os.path.dirname(QT)
@@ -83,7 +87,7 @@ def boot(tag, b):
     N[0] += 1; drv = f'{W}/drive{N[0]}.img'; make_drive(drv, b, f'{tag}{N[0]}')
     extra = ['-drive', f'file={drv},format=raw,if=none,id=nv', '-device', 'nvme,drive=nv,serial=rudolf164snd',
              '-kernel', f'{REL}/vmlinuz', '-append', 'quiet loglevel=3 consoleblank=0 rudolf.slot=a rudolf.debug=1',
-             '-audiodev', 'none,id=snd0', '-device', 'ich9-intel-hda,id=hda', '-device', 'hda-duplex,audiodev=snd0,bus=hda.0']
+             '-audiodev', f'wav,id=snd0,path={W}/chip{N[0]}.wav', '-device', 'ich9-intel-hda,id=hda', '-device', 'hda-duplex,audiodev=snd0,bus=hda.0']
     vm = sbvm.VM(f's164{N[0]}{tag}', PARTS, [], secure=False, mem=MEM, extra=extra)
     g = Guest.__new__(Guest); g.N = vm.name; g.s = Ser(vm.ser_path); g.q = vm.q; g.s.read(0.3)
     time.sleep(20); end = time.time() + 900; up = False
@@ -103,6 +107,12 @@ def times(g):
         m = re.match(r'^(\d+\.\d+) (.*)$', l.strip())
         if m: t.setdefault(m.group(2), float(m.group(1)))
     return t, o
+# the server's threads (name, nice, realtime priority, policy: 2 is round robin), and every process that may have either
+PRIO = ('P=$(pgrep -x pulseaudio | head -1); for t in /proc/$P/task/*; do echo "thread $(cat $t/comm | tr " " _) $(sed "s/.*) //" $t/stat | awk "{print \\$17, \\$38, \\$39}")"; done; '
+        'for d in /proc/[0-9]*; do awk -v p="$(cat $d/comm 2>/dev/null | tr " " _)" "/^Max (nice|realtime) priority/ && \\$4 + 0 > 0 {print \\"limit\\", p, \\$2, \\$4, \\$5}" $d/limits 2>/dev/null; done')
+def prio_ok(o):
+    th = re.findall(r'^thread (\S+) (-?\d+) (\d+) (\d+)$', o, re.M); snd = [t for t in th if t[0].startswith('alsa-s')]
+    return bool(snd) and all(t[2:] == ('5', '2') for t in snd) and any(t[0] == 'pulseaudio' and t[1] == '-11' for t in th)
 res = {'main': [], 'tree': []}
 vm = None
 try:
@@ -133,6 +143,16 @@ try:
             sl = P[6] if len(P) > 8 else o; hl = P[7] if len(P) > 8 else o
             ok('7. TREE: the checks ran; nothing repaired on a computer with nothing wrong; no health note about sound',
                'the server answers' in sl and not re.search(r'started again|was muted|default output was|could not be opened|given up', sl) and 'sound:' not in hl, [sl, hl])
+            o = run(g, PRIO, 60); out(o)
+            ok('10. TREE: the sound server has the priority its settings ask for (realtime 5 for its sound threads, nice -11)', prio_ok(o), o)
+            lim = set(re.findall(r'^limit (.*)$', o, re.M))
+            ok('11. TREE: ...and nothing else may have it', lim == {'pulseaudio nice 31 31', 'pulseaudio realtime 5 5'}, lim)
+            wav = f'{W}/chip{N[0]}.wav'; a = os.path.getsize(wav)
+            o = run(g, 'cdp-eval "(async()=>{return await hwcTone()})()" | tail -c 200; sleep 5', 60); time.sleep(1); z = os.path.getsize(wav)
+            with open(wav, 'rb') as f, open(f'{W}/tone.raw', 'wb') as t: f.seek(44 + (a - 44) // 4 * 4); t.write(f.read(z - a))
+            c = subprocess.run([sys.executable, f'{HERE}/fixtures/toneclean.py', f'{W}/tone.raw'], capture_output=True, text=True).stdout.strip(); out('the tones at the chip:', c)
+            m = re.match(r'seconds ([\d.]+) breaks left (\d+) right (\d+)$', c)
+            ok("13. TREE: Check this computer's tones (Chromium) reach the chip clean", m and float(m.group(1)) >= 1.8 and int(m.group(2)) < 60 and int(m.group(3)) < 60, [o, c])
             o = run(g, 'pkill -x pulseaudio; sleep 2; /usr/lib/rudolf/sound check; echo "check $?"; i=0; while [ $i -lt 30 ]; do '
                        + U.format('pactl info') + ' >/dev/null 2>&1 && break; i=$((i+1)); sleep 1; done; '
                        + U.format('pactl list short sinks') + '; tail -5 /run/rudolf/sound.log', 120)
@@ -147,6 +167,7 @@ try:
             mo = re.search(r'^old (\d+)', o, re.M); mn = re.search(r'^new (\d+) $', o, re.M)
             ok('9. TREE: Restart sound stops the server and starts one, which answers with the card',
                mo and mn and mo.group(1) != mn.group(1) and 'state up' in o and 'alsa_output.' in o, o)
+            o = run(g, PRIO, 60); ok('12. TREE: the new server has its priority too', prio_ok(o), o)
         vm.stop(); os.remove(drv); vm = None
     sm = [x['snd'] for x in res['main']]; st = [x['snd'] for x in res['tree']]
     dm = [x['desk'] for x in res['main'] if x['desk']]; dt = [x['desk'] for x in res['tree'] if x['desk']]
