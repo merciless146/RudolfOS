@@ -4,10 +4,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 "What's new" and the notification after an update show. The newest version comes first.
 
 ## 1.6.5 (in progress)
-Summary: Notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat in games on a home network.
+Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat in games on a home network.
 
-- New: **Games on your home network can carry typed chat**, once Rifthelm and Flashpoint offer it. A team's words reach that team only, nobody can write under another's name, and nothing written is kept.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
+- Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
+- New: **Games on your home network can carry typed chat**, once Rifthelm and Flashpoint offer it. A team's words reach that team only, nobody can write under another's name, and nothing written is kept.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy.**
 
@@ -21,6 +22,12 @@ Every change, newest first, for those who build and check Rudolf OS.
   an emoji is one. rudolfd measures each new password itself and keeps no change to an account with one it has not measured. **Nobody is
   locked out:** a shorter password from before signs in, unlocks and answers prompts as it did, and is never asked to change; Guest is as
   before; a backup's accounts come back with the passwords they had.
+- **SpreadsheetPro: Excel files are not spoiled by being opened and saved** (plan-1.6.5 Part 17, item 1). A formula with a function
+  SpreadsheetPro lacks (`SUBTOTAL`, `FILTER`, `LET`…) showed `#NAME?` and that error was saved; now the value Excel saved is kept and
+  shown, with a small amber corner and the reason in plain words, until something the formula reads changes. The marks Excel needs
+  before its newer functions are written back, so `XLOOKUP`, `IFS`, `TEXTJOIN` and the others no longer risk `#NAME?` in Excel. Array
+  formulas stay array formulas: `{=SUM(B2:B5*(C2:C5="east"))}` had shown a wrong number without a word. Also kept now: names that
+  are numbers or formulas (they were saved broken), errors stored as values, and references to a table's columns (as plain ones).
 - **Native: a notification no longer disappears from the bell's list.** Every app's window kept its own copy of the list and saved the
   whole of it with each new notification, so one window could wipe out another's, or bring back what had been cleared. The kept
   list is now read again first.
