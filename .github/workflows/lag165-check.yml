@@ -2,8 +2,8 @@ name: Input delay
 # 1.6.5 (docs/plan-1.6.5.md Part 6, item 1; the numbers are kept in docs/latency-1.6.5.md): how long a key, a click, a drag and the Start
 # menu take to be on the screen of the native desktop.
 #   - host: lag165_t.sh under Xvfb: this tree's rudolf-native, timed from outside (latprobe.c) and by itself, the two compared, the numbers'
-#     steadiness, and nothing typed on the sign-in or lock screen counted (lag165-host.json). On a pull request also the base's
-#     rudolf-native, from outside, on the same machine: what the change gained or lost;
+#     steadiness, and nothing typed on the sign-in or lock screen counted (lag165-host.json). Then main's
+#     rudolf-native and this one in turns on the same machine, twice each, from outside with the readout off: what a change gained or lost;
 #   - qemu: lag165_q.py on the newest beta's native desktop with this tree's rudolf-native in its place (lag165-qemu.json).
 # The numbers are an artifact and the job's summary; nothing is published.
 on:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   host:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -30,13 +30,16 @@ jobs:
           sh iso/qt/host/lag165_t.sh | tee host.txt
           { echo '### The input delay under Xvfb'; echo '```'; sed -n '/^case /,/^drag-behind/p' host.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
           ! grep -q '^FAIL' host.txt && grep -q '^PASS 9' host.txt
-      - name: main's rudolf-native on the same machine, from outside
+      - name: main's rudolf-native and this one in turns, from outside
         if: always()
         run: |
           git fetch -q --depth 1 origin main && git show FETCH_HEAD:iso/sys/rudolf-native.c > iso/sys/rudolf-native-main.c
-          gcc -O2 -w -o native-main iso/sys/rudolf-native-main.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; rm iso/sys/rudolf-native-main.c
-          LAG165_OUTSIDE=1 LAG165_OUT=$PWD/lag165-host-main.json sh iso/qt/host/lag165_t.sh $PWD/native-main | tee host-main.txt || true
-          { echo "### main's, on the same machine"; echo '```'; sed -n '/^case /,/^drag-behind/p' host-main.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          B() { gcc -O2 -w -o $1 $2 $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; }
+          B native-main iso/sys/rudolf-native-main.c; B native-this iso/sys/rudolf-native.c; rm iso/sys/rudolf-native-main.c
+          for t in main-1 this-1 main-2 this-2; do
+            LAG165_OUTSIDE=1 LAG165_ROUNDS=3 LAG165_OUT=$PWD/lag165-host-$t.json sh iso/qt/host/lag165_t.sh $PWD/native-${t%-*} | tee host-$t.txt || true
+            { echo "### $t, the readout off"; echo '```'; sed -n '/^case /,/^drag-behind/p' host-$t.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          done
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: lag165-host, retention-days: 30, path: "lag165-host*.json\nhost*.txt"}

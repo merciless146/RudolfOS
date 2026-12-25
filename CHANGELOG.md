@@ -9,10 +9,15 @@ Summary: Notifications that stay in the list, sound that keeps its place when th
 - New: **Games on your home network can carry typed chat**, once Rifthelm and Flashpoint offer it. A team's words reach that team only, nobody can write under another's name, and nothing written is kept.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy.**
+- New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **The input delay on the native desktop, measured** (plan-1.6.5 Part 6, item 1). The time from a key, a click, a drag or the Start menu
+  to the frame that shows it is now measured by a test, from outside and by the desktop itself, under Xvfb and in QEMU, and is the starting
+  point for making the desktop faster (docs/latency-1.6.5.md). The native Task Manager shows it too when asked: a right-click on Performance,
+  "Show input delay". Nothing is timed unless a test or Task Manager asks, and never a key on the sign-in or the lock screen.
 - **Native: a notification no longer disappears from the bell's list.** Every app's window kept its own copy of the list and saved the
   whole of it with each new notification, so one window could wipe out another's, or bring back what had been cleared. The kept
   list is now read again first.

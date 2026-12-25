@@ -5,7 +5,8 @@
 # Each is timed from outside (fixtures/latprobe.c: XTest, then the screen read until it changes) and by rudolf-native itself
 # (RUDOLF_NATIVE_LAT), and the two must agree. Also: nothing typed on the sign-in or the lock screen is counted.
 #   sh lag165_t.sh [RUDOLF-NATIVE]     LAG165_N=20 LAG165_ROUNDS=5  LAG165_OUT=lag165-host.json  LAG165_W=1920 LAG165_H=1080
-# (a rudolf-native without the readout, one from before 1.6.5, is measured from outside alone: LAG165_OUTSIDE=1)
+# LAG165_OUTSIDE=1: from outside alone, the readout never turned on: one build against another, one from before 1.6.5 too, on equal terms
+# (the readout, on, can cost up to about 1 ms itself; the tests' state file is written in both, since only the readout holds it back)
 # Needs Xvfb, xdotool, node, python3, gcc, libxtst-dev and WebKitGTK's headers.        GPL-2.0-or-later.
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/lag165.XXXXXX); PORT=${LAG165_PORT:-8652}; DSP=${LAG165_DSP:-:92}; W=${LAG165_W:-1920}; H=${LAG165_H:-1080}
 command -v Xvfb >/dev/null && command -v xdotool >/dev/null || { echo "SKIP: needs Xvfb and xdotool"; exit 0; }
@@ -24,14 +25,15 @@ Xvfb $DSP -screen 0 ${W}x${H}x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
 export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1
 w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; timeout 0.25 tail -f /dev/null; i=$((i+1)); done; return 1; }
 w8 'xdotool getmouselocation >/dev/null 2>&1' 40; python3 $HERE/fixtures/xkeys.py --hold $DSP
-(cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state RUDOLF_NATIVE_LAT=$D/lat exec $BIN --size=${W}x${H} --draw=soft --base=http://127.0.0.1:$PORT > $T/native.log 2>&1) & NP=$!
+LATF=$D/lat; [ -n "$LAG165_OUTSIDE" ] && LATF=
+(cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state RUDOLF_NATIVE_LAT=$LATF exec $BIN --size=${W}x${H} --draw=soft --base=http://127.0.0.1:$PORT > $T/native.log 2>&1) & NP=$!
 R=0; ok() { if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 700)"; R=1; fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
 total() { awk -v k=$1 '$1 == k {print $3}' $D/lat 2>/dev/null | grep . || echo 0; }
 pwfield() { case $(st signfields) in ?*'|0|1') return 0;; esac; return 1; }
 w8 pwfield 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ] && grep -q "^hit pin calc" $D/state' 80; ok "1. signed in on the native desktop" "$([ "$(st user)" = Ann ] && echo 1)" "$(head -5 $D/state; tail -3 $T/native.log)"
-timeout 2 tail -f /dev/null; ok "2. the keys typed on the sign-in screen are not timed, nor counted" "$([ "$(total key)" = 0 ] && echo 1)" "$(cat $D/lat 2>/dev/null)"
+timeout 2 tail -f /dev/null; [ -n "$LAG165_OUTSIDE" ] || ok "2. the keys typed on the sign-in screen are not timed, nor counted" "$([ "$(total key)" = 0 ] && echo 1)" "$(cat $D/lat 2>/dev/null)"
 cat > $T/run.py <<'PY'
 import json, os, subprocess, sys, time
 sys.path.insert(0, sys.argv[1]); import lagcases as L
