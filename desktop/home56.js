@@ -178,6 +178,43 @@ async function hdAll(path){if(!hdOn()||!HD.lzo.size||!Array.isArray(path))return
   await Promise.all([work(),work(),work(),work()]);   /* (four at a time) */
   if(fail){good=false;if(fail==tops.length)return false}}
  return good}
+/* 1.6.4 (the functions check of 2026-12-24, F2: Settings > Storage called full folders "0 file(s), 0 B") what is in the folders not read yet,
+   counted on the disk (rudolfd's home/tree, one folder at a time) and not kept in the page: only the numbers are, for 10 minutes. A folder past
+   rudolfd's 200,000 entries is counted on from where that stopped; more: one that could not be counted to its end even so. */
+HD.cnt=new WeakMap();   /* (folder object -> {files,dirs,bytes,more,t}, or {err,t}) */
+function hdCounted(o){const c=HD.cnt.get(o);return c&&!c.err&&Date.now()-c.t<(c.files?6e5:3e4)?c:null}   /* (an empty one: for half a minute only, something may be put in it) */
+async function hdCountAt(rel,depth){const acct=HD.acct,gen=HD.gen,q='acct='+encodeURIComponent(acct)+'&nodot=1&path='+encodeURIComponent(rel);
+ const same=()=>{if(gen!==HD.gen||acct!==HD.acct)throw new Error('signed out')},sum=(l,all)=>{const r={files:0,dirs:0,bytes:0,more:false};for(const i of l)if(i.d){if(all)r.dirs++}else{r.files++;r.bytes+=+i.s||0}return r};
+ const j=await rd('home/tree?'+q);same();const T=j.items||[],r=sum(T,true);if(!j.more||!T.length){r.more=!!j.more;return r}
+ /* (cut short: rudolfd walks depth first, so what it did not reach is beside the folders on the way to its last entry, or in that one) */
+ if(depth>=12){r.more=true;return r}
+ const seen=new Set(T.map(i=>i.p)),L=T[T.length-1],up=[rel];let at=rel;for(const x of L.p.slice(rel.length+1).split('/')){at+='/'+x;if(at!==L.p||L.d)up.push(at)}
+ for(const f of up){const l=await rd('home/list?acct='+encodeURIComponent(acct)+'&nodot=1&path='+encodeURIComponent(f));same();if(l.more)r.more=true;
+  for(const i of l.items||[]){if(seen.has(i.p))continue;if(!i.d){r.files++;r.bytes+=+i.s||0;continue}
+   const c=await hdCountAt(i.p,depth+1);r.files+=c.files;r.dirs+=c.dirs+1;r.bytes+=c.bytes;r.more=r.more||c.more}}
+ return r}
+/* a folder's numbers with the folders not read yet in it counted (each: called after each one); unread above 0: some could not be */
+async function hdCount(path,each){const v=node(path);if(!isDir(v))return null;const st=folderStats(v),h=hdHomeParts(path);if(!st.unread)return st;
+ if(hdOn()&&HD.lzo.size&&(h||path.length<3)){
+  if(typeof fsDirty!='undefined'&&fsDirty)fsFlush();await HD.chain;   /* (a move or rename of it written first) */
+  const pre=h?hdRel(h):'',L=[...HD.lzo].filter(([r])=>!pre||r===pre||r.startsWith(pre+'/'));
+  for(const[r,o]of L){if(hdCounted(o)||HD.lzo.get(r)!==o)continue;
+   try{HD.cnt.set(o,Object.assign(await hdCountAt(r,0),{t:Date.now()}))}catch(e){HD.cnt.set(o,{err:1,t:Date.now()})}
+   if(each)each()}}
+ return folderStats(v)}
+/* one line of Settings > Storage's "Your home folder": [files, size], in words (the native page shows the same words) */
+function hdRow(v){if(!isDir(v))return['1 file(s)',fmtB(sizeOf(v))];const st=folderStats(v),e=HD.cnt.get(v);
+ if(hdPart(v,st))return[e&&e.err&&Date.now()-e.t<6e4?'Could not be counted':'Not counted yet','—'];
+ const p=st.unread?'at least ':st.more?'more than ':'';return[p+st.files+' file(s)',p+fmtB(st.bytes)]}
+/* the counts kept for another page (the native desktop's hidden page is not always the same one): by place on the disk */
+function hdCntOut(){const o={};for(const[r,f]of HD.lzo){const c=hdCounted(f);if(c)o[r]=c}return o}
+function hdCntIn(o){if(o&&typeof o=='object')for(const[r,f]of HD.lzo)if(!HD.cnt.get(f)&&hdOwn(o,r)&&o[r])HD.cnt.set(f,o[r])}
+/* the Terminal's Command Prompt: a command about a folder not read yet reads it first (DIR said "0 file(s)", RD took a full folder for an empty
+   one and removed it). The paths a line names, those read on the way; null when there is nothing to read. only: the folder a name is in, not
+   what the name itself holds (REN, MD, mv, rm: moved or removed whole, as they are). A small file kept as a reference is filled in, so TYPE and cat show its text */
+function hdToRead(args,cwd,only){if(!hdOn())return null;const L=['.',...args].map((x,i)=>{const p=resolve(String(x),cwd);return only&&i?p.slice(0,-1):p}).filter(p=>hdNeeds(p)||!only&&hdSmallRef(node(p))!=null);
+ return L.length?(async()=>{for(const p of L){if(hdNeeds(p)){await hdReach(p);if(hdNeeds(p))return false}if(!only)await hdFill(p)}return true})():null}
+function hdTermReady(line,cwd){const[c,...a]=String(line).trim().split(/\s+/),U=c.toUpperCase();if(/^(|HELP|VER|CLS|ECHO|DATE|TIME|BLOCKLUA|EXPLORER|EXIT)$/.test(U))return null;return hdToRead(a.filter(x=>x[0]!='-'),cwd,/^(REN|MD)$/.test(U))}
 /* everything in the home now: rel → value (folders: {d:1}) */
 function hdWalk(o,parts,out){for(const k in o){const v=o[k],p=parts.concat(k),rel=hdRel(p);if(isDir(v)){out.set(rel,{d:1,o:v});hdWalk(v,p,out)}else if(typeof v=='string')out.set(rel,{v,o,k})}return out}
 /* (track A2 item 7(a)) a folder moved on the disk: the references in what the page has of it point to where it went (the snapshot's too) */
@@ -407,7 +444,11 @@ async function hdTrashSweep(){if(!hdOn())return;const acct=HD.acct;
 /* backup: the signed-in account's home goes into the backup as the record a backup always had (encrypted with the
    file key), so "Back up everything" and a restore on another computer keep working; large files are not in it, as
    large downloads never were */
-{const _bb=backupBlob;backupBlob=async function(){if(hdOn()&&KEY){await HD.chain;const json=JSON.stringify(HOME);const iv=crypto.getRandomValues(new Uint8Array(12));
+{const _bb=backupBlob;backupBlob=async function(){if(hdOn()&&KEY){await HD.chain;
+  /* (F2) a folder not read yet went in as an empty one, which a restore then made; it is left out, and what is not in the backup is said */
+  let un=0,refs=0;const json=JSON.stringify(HOME,(k,v)=>{if(hdUnread(v)){un++;return undefined}if(typeof v=='string'&&isDlRef(v))refs++;return v});
+  if(un||refs)try{notify('Some files are not in this backup',[un?`${un} folder(s) of your home folder that were not opened since you signed in`:'',refs?`${refs} file(s) kept only on the disk`:''].filter(Boolean).join(', and ')+'. Copy those to a drive in File Explorer as well.',{kind:'warn'})}catch(e){}
+  const iv=crypto.getRandomValues(new Uint8Array(12));
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,new TextEncoder().encode(json));await kvPutNow('home:'+uid(),{v:1,k:'f',iv,ct});
   /* (the record is the backup's copy; a newer one than the move's, which is fine: the disk is what is used) */}
   return _bb.apply(this,arguments)}}

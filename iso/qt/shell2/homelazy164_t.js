@@ -189,7 +189,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   n0 = CALLS.length;
   r = await q(`(async()=>{await uuOPEN(homePath());uuSEL('Keep');uuX().body.querySelector('.rn').click();await new Promise(r=>setTimeout(r,200));const i=uuX().body.querySelector('.xc input');if(!i)return {noinput:1};
     i.value='Kept';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await new Promise(r=>setTimeout(r,200));await SETTLE();return {un:hdUnread(HOME.Kept),old:HOME.Keep!==undefined}})()`);
-  w = CALLS.slice(n0).filter(x => /^POST home\//.test(x));
+  w = CALLS.slice(n0).filter(x => /^POST home\/(write|mkdir|delete|copy|rename)/.test(x) && !/\.cfold/.test(x));   /* (as 4: not C:'s own fold at the sign-in nor the event log, which come late on a slow runner) */
   ok('7. a folder not read yet renamed in File Explorer: one home/rename on the disk, all of it under the new name, nothing deleted or copied', r.un && !r.old && w.length == 1 && /home\/rename\?acct=u-ann&from=Keep&to=Kept$/.test(w[0]) && m.get('Kept/sub/s.txt').b.toString() == 's' && m.has('Kept/k.txt') && !m.has('Keep'), {r, w});
   r = await q(`(async()=>{await hdOpen([...homePath(),'Kept','sub']);return Object.keys(HOME.Kept.sub)})()`);
   ok('7b. ...opened after: read from its new place', JSON.stringify(r) == '["s.txt"]', r);

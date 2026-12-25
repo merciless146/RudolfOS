@@ -35,6 +35,7 @@ Summary: Full-disk encryption, USB devices held while the screen is locked, a Fi
 - New: **Rudolf OS's partition can be made larger or smaller**, also beside Windows.
 - Fixed: **Oracle's address box** shows where the page really is, and searches typed in it work again.
 - Fixed: **Personalize and Settings no longer close by themselves** on the native desktop when the look changes.
+- Fixed: **A full folder is never shown as empty.** Settings › Storage says when a folder has not been counted yet, and can count it.
 
 ### 1.6.4 in detail
 Every change, newest first, for those who build and check Rudolf OS. (What's new and the release's page show the list above.)
@@ -46,6 +47,17 @@ Every change, newest first, for those who build and check Rudolf OS. (What's new
 - **Bluetooth's short commands no longer crash.** Ubuntu's `bluetoothctl` reads memory it has already freed as it ends, so now and
   then it stopped with an error and its answer was lost: Settings could show Bluetooth as off, or miss a device, until it looked
   again. Rudolf OS now keeps that memory until the command has ended (`btctl-keep.so`, 14 KB).
+- **A folder not opened yet is never called empty** (the owner's ThinkPad, 2026-12-24). Since the folders of a home are read as they
+  are opened, Settings › Storage and backup showed the others as "0 file(s), 0 B" on both desktops, however full. They now say "Not
+  counted yet", with **Count the folders not opened yet** beside "Open File Explorer". The same mistake is gone from Properties
+  (it counts such a folder on the disk), the preview pane, File Explorer's status line, the Terminal's DIR, ls, find, tree and du,
+  and Find duplicates, which names the folders it did not look in. The Terminal's **RD** took such a folder for an empty one and
+  removed it, full: it refuses now. A backup says how many files and folders are not in it.
+- **The lists of Bluetooth files and clouds no longer take an answer that comes after you signed out.** It made an error on the page.
+- **An edit in one window is not undone by another (the native desktop).** When a file was deleted in one app's window and edited in
+  another within a moment, both now show the edit. Before, the first window could go on without it, and its next save removed the
+  file, edit and all.
+- **File Explorer's search keeps what you type** when a drive or a phone is plugged in at that moment.
 - **Oracle's address box shows where the page really is.** After you pressed the address box or sent an address with Enter, the
   box kept its old address while the page moved on, so a shop's address could stand over a sign-in provider's page. It now
   follows the page, and keeps only what you are typing until you send it or press Escape.

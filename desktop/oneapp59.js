@@ -198,7 +198,10 @@ if(ONEAPP){let FSB=null;const ME=Math.random().toString(36).slice(2);
    if(!OAFS.base){try{await FSREADY}catch(e){}}OAFS.base=OAFS.base||oaStub(fsSysRoot());
    const mine=oaStub(fsSysRoot()),theirs=await kvGet('fs:system'),st=theirs&&isDir(theirs['C:'])?oaStub(theirs):null;
    const merged=st?oaMerge3(OAFS.base,mine,st):mine;
-   if(st&&oaEq(merged,st)){OAFS.base=oaCopy(st);return true}   /* nothing new: not written again, and no news for the other windows */
+   /* nothing new: not written again, and no news for the other windows. (1.6.4) What is stored is shown here first when this page's files differ
+      (a file deleted here that another window has edited since): taken as the base alone, that file looked deleted here again, and the
+      next save took the other window's edit out of the storage (fsrace164_t.js 8b) */
+   if(st&&oaEq(merged,st)){OAFS.base=oaCopy(st);if(!oaEq(mine,st)){oaFsApply(merged);try{EXPL.forEach(f=>f())}catch(e){}}return true}
    const ok=await _kp('fs:system',merged);OAFS.base=oaCopy(merged);oaFsApply(merged);
    try{FSB&&FSB.postMessage({from:ME,id:typeof uid=='function'&&USER?uid():''})}catch(e){}return ok}finally{OA_PEND--}}));
   OAFS.chain=p.catch(e=>{console.warn('one-app C:',e)});return p};

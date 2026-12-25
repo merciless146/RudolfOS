@@ -37,6 +37,7 @@ ok "0. signed in with the password (no finger at the sign-in screen)" "$([ "$(st
 xdotool key super+l; w8 '[ "$(st locked)" = 1 ] && [ "$(st signfp | cut -c1)" = 1 ]' 40
 ok "1. the lock screen: \"Or put your finger on the reader\", rudolfd waiting for one" "$([ "$(st locked)" = 1 ] && [ "$(st signfp)" = "1 -" ] && calls | grep -q '^f ' && echo 1)" "$(st signfp) | $(calls)"
 n0=$(grep -c '^f$' $D/fpcalls); echo no > $D/fpanswer; w8 '[ $(grep -c "^f$" $D/fpcalls) -gt $n0 ]' 40
+w8 'st signfp | grep -q "not recognised"' 20   # (the reader is asked again a moment before the state file has the words)
 ok "2. a finger not recognised: said, the reader asked again, still locked" "$([ "$(st locked)" = 1 ] && st signfp | grep -q 'not recognised: try again (4 tries left)' && echo 1)" "$(st signfp) | $(calls)"
 echo ok > $D/fpanswer; w8 '[ "$(st locked)" = 0 ]' 40
 ok "3. the right finger: unlocked" "$([ "$(st locked)" = 0 ] && [ "$(st signfp | cut -c1)" = 0 ] && echo 1)" "$(st locked) | $(st signfp)"
