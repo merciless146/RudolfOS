@@ -27,9 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: The start, the background and the checks (sound164_t.sh, root)
-        run: |
-          sudo apt-get update -qq; sudo apt-get install -y -qq busybox-static >/dev/null || true   # (cases 37-38: as the image's shell)
-          sudo sh iso/qt/host/sound164_t.sh
+        run: sudo sh iso/qt/host/sound164_t.sh
       - name: Cards that come and go (soundplug_t.sh, root)
         if: ${{ !cancelled() }}
         run: sudo sh iso/qt/host/soundplug_t.sh

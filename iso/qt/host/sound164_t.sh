@@ -227,10 +227,10 @@ ok "35. a server still starting is given a second wait, not started again" "$([ 
 ok "36. no pgrep or pkill with -u anywhere above (BusyBox's have none)" "$([ ! -s $SPT_T/bad-u ] && echo 1)" "$(cat $SPT_T/bad-u 2>&1)"
 pkill_own
 
-# ---- 37-39 the server's priority. (dash, the shell here, has no ulimit -e, nor do some builds of BusyBox; the image's has it: with
-# BusyBox where it can, else the nice limit is expected as it was)
+# ---- 37-39 the server's priority. (The image's BusyBox has ulimit -e and -r; dash, the shell here, has no -e, so this one start
+# is run by bash, which has both. Not by this machine's BusyBox: its shell takes its own su and pgrep, never the stand-ins)
 if (ulimit -r 5) 2>/dev/null; then
-	SH37=sh; busybox sh -c '(ulimit -e 31) && (ulimit -r 5)' 2>/dev/null && SH37="busybox sh"
+	SH37=sh; bash -c '(ulimit -e 31) && (ulimit -r 5)' 2>/dev/null && SH37=bash
 	LIM() { awk '/^Max nice|^Max realtime prio/{print $1, $2, $(NF-1), $NF}' "$@" | sort -u | tr '\n' ','; }; D=$(LIM /proc/$$/limits)
 	W="Max nice 31 31,Max realtime 5 5,"; [ "$SH37" = sh ] && W="$(echo "$D" | sed 's/Max realtime.*//')Max realtime 5 5,"
 	fresh; rm -f $ST/pactl-limits; $SH37 $S start >/dev/null 2>&1; waitfor '[ -e $RUNR/sound-ready ]' 8
