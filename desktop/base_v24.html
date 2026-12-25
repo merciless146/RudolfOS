@@ -409,7 +409,7 @@ function makeSys(P){
   exists:p=>node(rp(p))!==undefined,isdir:p=>isDir(node(rp(p))),
   write:(p,d)=>{const a=rp(p),dir=dirOf(a);if(!isDir(dir)||a.length<2||locked(a)||isDir(dir[a[a.length-1]]))return false;dir[a[a.length-1]]=String(d);P.__dirty=1;return true},
   append:(p,d)=>{const a=rp(p),dir=dirOf(a);if(!isDir(dir)||a.length<2||locked(a)||isDir(dir[a[a.length-1]]))return false;const k=a[a.length-1];dir[k]=(typeof dir[k]=='string'?dir[k]:'')+String(d);P.__dirty=1;return true},
-  list:p=>{const n=node(rp(p));if(!isDir(n))return undefined;return Object.keys(n).sort().map(k=>isDir(n[k])?k+'\\':k).join('\n')},
+  list:p=>{const n=node(rp(p));if(!isDir(n)||typeof hdUnread=='function'&&hdUnread(n))return undefined;   /* (not read yet: not known, never empty) */return Object.keys(n).sort().map(k=>isDir(n[k])?k+'\\':k).join('\n')},
   mkdir:p=>{const a=rp(p),dir=dirOf(a);if(!isDir(dir)||a.length<2||locked(a)||(a[a.length-1] in dir))return false;dir[a[a.length-1]]={};P.__dirty=1;return true},
   remove:p=>{const a=rp(p);if(a.length<2||PROT.includes(a.join('/'))||locked(a)||node(a)===undefined)return false;const r=trashPut([a]);P.__dirty=1;return r>0},
   rename:(a,b)=>{const s=rp(a),t=rp(b),d1=dirOf(s),d2=dirOf(t);if(!isDir(d1)||!isDir(d2)||!(s[s.length-1] in d1)||(t[t.length-1] in d2)||PROT.includes(s.join('/')))return false;d2[t[t.length-1]]=d1[s[s.length-1]];delete d1[s[s.length-1]];P.__dirty=1;return true},
@@ -445,7 +445,7 @@ function promptMount(startCmd,host){
   DIR(a){const p=resolve(a[0]||'.',P.cwd),n=node(p);if(!isDir(n))return P.print('File not found');P.print(' Directory of '+p.join('\\')+'\n');let f=0,d=0,b=0;for(const k of Object.keys(n).sort())if(isDir(n[k])){d++;P.print(k.padEnd(14)+'<DIR>')}else{f++;b+=n[k].length;P.print(k.padEnd(14)+String(n[k].length).padStart(8))}P.print(`\n  ${f} file(s) ${b} bytes\n  ${d} dir(s)`)},
   CD(a){if(!a[0])return P.print(P.cwd.join('\\'));const p=resolve(a[0],P.cwd);if(!isDir(node(p)))return P.print('Invalid directory');P.cwd=p},
   MD(a){const p=resolve(a[0]||'',P.cwd),d=dirOf(p);if(!isDir(d)||p.at(-1) in d)return P.print('Cannot create directory');d[p.at(-1)]={};save()},
-  RD(a){const p=resolve(a[0]||'',P.cwd),d=dirOf(p);if(!isDir(d?.[p.at(-1)])||Object.keys(d[p.at(-1)]).length)return P.print('Invalid path or not empty');delete d[p.at(-1)];save()},
+  RD(a){const p=resolve(a[0]||'',P.cwd),d=dirOf(p);if(!isDir(d?.[p.at(-1)])||Object.keys(d[p.at(-1)]).length||typeof hdUnread=='function'&&hdUnread(d[p.at(-1)]))return P.print('Invalid path or not empty');delete d[p.at(-1)];save()},
   TYPE(a){const n=node(resolve(a[0]||'',P.cwd));typeof n=='string'?P.print(n):P.print('File not found')},
   DEL(a){const p=resolve(a[0]||'',P.cwd),d=dirOf(p);if(typeof d?.[p.at(-1)]!='string')return P.print('File not found');delete d[p.at(-1)];save()},
   COPY(a){const s=resolve(a[0]||'',P.cwd),n=node(s);if(typeof n!='string'||!a[1])return P.print('File not found');let t=resolve(a[1],P.cwd);if(isDir(node(t)))t=[...t,s.at(-1)];const d=dirOf(t);if(!isDir(d))return P.print('Path not found');d[t.at(-1)]=n;save();P.print('        1 file(s) copied')},
@@ -460,7 +460,9 @@ function promptMount(startCmd,host){
   if(U=='CD..')return C.CD(['..']);if(C[U])return C[U](a);
   for(const e of ['','.LUA','.BAT']){const p=resolve(c+e,P.cwd),n=node(p);if(typeof n=='string'&&/\.(LUA|BAT)$/.test(p.at(-1))){if(window.__sys&&/\.BAT$/.test(p.at(-1))){const g=secRunGate(n,p.at(-1));if(g)return P.print(g)}if(/\.LUA$/.test(p.at(-1)))return runLua(n,P,p.at(-1));return n.split('\n').forEach(l=>{P.print('>'+l);exec(l.replace('\r',''))})}}
   {sfx('error');P.print('Bad command or file name')}}
- i.onkeydown=e=>{if(e.key=='Enter'){P.print(pr.textContent+i.value);i.value&&P.hist.push(i.value);const v=i.value;P.hi=P.hist.length;i.value='';exec(v);ps()}
+ i.onkeydown=e=>{if(e.key=='Enter'){P.print(pr.textContent+i.value);i.value&&P.hist.push(i.value);const v=i.value;P.hi=P.hist.length;i.value='';
+   /* (1.6.4: a folder of the home not read yet is read before a command about it: home56.js) */
+   const w=typeof hdTermReady=='function'&&hdTermReady(v,P.cwd),go=()=>{exec(v);ps()};w?w.then(good=>{if(good)go();else{P.print('That folder could not be read from the disk.');ps()}}):go()}
   else if(e.key=='ArrowUp'){e.preventDefault();P.hi>0&&(i.value=P.hist[--P.hi])}else if(e.key=='ArrowDown'){e.preventDefault();i.value=P.hi<P.hist.length-1?P.hist[++P.hi]:(P.hi=P.hist.length,'')}};
  T.onclick=()=>{getSelection().toString()||i.focus()};
  P.print('Rudolf OS [Version '+(typeof RVER=='string'?RVER:'1.1')+']\nRudolf = Runtime Driver-Open Linux Framework\n(C) Rudolf OS Project. Type HELP.\n');ps();i.focus();

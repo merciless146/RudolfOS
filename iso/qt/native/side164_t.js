@@ -35,7 +35,7 @@ async function native() {
   for (let i = 0; i < 3 && !client(); i++) { const h = nhit('pin explorer'); if (h) xdo('mousemove ' + h.join(' ') + ' click 1'); await until(client, 20000) }
   ok('Native: File Explorer opens in a window of its own', !!client(), nlines('client')); await until(async () => /true/.test(await ev("String(typeof clSide=='function'&&typeof phSide=='function'&&!!(OA.main&&OA.main.app=='explorer'))")), 20000); await wait(2500);
   await ev(STEPS); const r = await evp('__sd164()', 180000);
-  for (const [n, c, d] of (r && r.checks) || []) ok('Native: ' + n, c, d); ok('Native: the steps ran to their end (14 checks, as in Chromium)', r && r.checks && r.checks.length == 14, r && (r.err || r.checks.length));
+  for (const [n, c, d] of (r && r.checks) || []) ok('Native: ' + n, c, d); ok('Native: the steps ran to their end (15 checks, as in Chromium)', r && r.checks && r.checks.length == 15, r && (r.err || r.checks.length));
   await until(() => { const c = client(); return c && c.w < W - 100 }, 8000); await wait(1000);
   const b = await evp('__sd164show()'); await evp(END); xdo('mousemove ' + (W - 40) + ' ' + (H - 200)); await wait(900); const c = client(); cp.execSync('import -window root ' + path.join(OUT, 'side.nat-full.png'), {env: env0});
   BOX.nat = c && b && !b.err ? {body: await evp(BODY), client: c} : {err: b}; TXT.nat = await ev(SAYS); SIZE = BOX.nat.body;

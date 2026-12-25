@@ -562,12 +562,23 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    Two smaller things of the same mixer are left, measured with the beta's own WebKit: it adds about 240 ms of delay (343 ms from a
    page's start of a sound to the output, 106 ms without the mixer), which a player can notice; and a media file at 44,100 Hz loses
    its first 0.05 to 0.15 s and now and then two samples. Both are the plug-in's own buffering (`interaudiosrc`), not touched in 1.6.4.
-8. **Checks that fail on GitHub now and then, cause not known**: `side164_t.js` 8, 9 and 14 and the transfers' `native-share` 8 and
-   `native-drives`; `lsrace164_t.js` 5 and 6 (it may be a real save lost between two windows: looked at first); `zipnames163_t.js` 16
-   ("reading 'id'" of nothing, 9 of 9 passed in a cloud session, three of them slowed six times).
+8. **Checks that fail on GitHub now and then, cause not known**: the transfers' `native-share` 8 and
+   `native-drives`; `lsrace164_t.js` 5 and 6 (it may be a real save lost between two windows: looked at first). (Found on 2026-12-24 and
+   mended in 1.6.4: "reading 'id'" of nothing, `zipnames163_t.js` 16 and `dl155_t.js` 16: `signoutreq164_t.js`;
+   and `side164_t.js` 8, 9 and 14: a redraw wiped the words just typed in the search box, its 9b.)
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
    as an update of 1.6.4, before any item here.
+
+10. **Found while mending "0 file(s), 0 B" (task FC-D, 2026-12-24), from reading the code, not yet shown on a computer:**
+    - **A backup lacks most files of a large home.** "Back up everything" holds what the page has loaded: the first 400 small files and
+      those opened since. Every other file is only named in it (since 1.6.3), and files over 1.5 MB never were in it. 1.6.4 says how
+      many are missing when the backup is made; the backup should hold them (read from the disk, written in pieces), and the page's "A
+      backup contains every account's files" should be true.
+    - **A folder of over 200,000 files put in the Trash comes back cut short**: the Trash's record is made from one listing, which stops
+      there. The files past it stay in `.Trash`, whose clean-up then moves them to "Recovered automatically" for 7 days.
+    - **A folder that holds only hidden files looks empty**, opened or not (names with a dot in front are left out everywhere).
+    - **The antivirus' "Scan now"** counts only the files the page knows of; it does not say that folders not opened yet are left out.
 
 Not left open: track Q (Quake Engine) said it was finished on 2026-12-24; its checklist is in item 9's list.
 

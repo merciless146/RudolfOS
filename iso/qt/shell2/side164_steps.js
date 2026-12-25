@@ -3,7 +3,7 @@
 // (iso/qt/native/side164_t.js), against the same stand-in for everything the sidebar asks of rudolfd at once (phones, clouds, drives,
 // discs, open shares, fs/search: iso/qt/host/fixtures/side_rd.py). rudolfd's events are handed to the page's own dispatcher (evDispatch:
 // what events/wait and Native's shell both call). A module: STEPS is the page's code, as a string.
-//   await __sd164() -> {checks: [[name, ok, detail]...]}  (14 checks)
+//   await __sd164() -> {checks: [[name, ok, detail]...]}  (15 checks)
 //   await __sd164show() -> File Explorer with every section filled: its box, for a picture
 // (no // comments in the page's code: Native's test gives it as one line)
 const STEPS = String.raw`(function(){
@@ -59,6 +59,9 @@ const STEPS = String.raw`(function(){
   ok('9. ...said where each is; a closed cloud or phone is neither opened nor searched',rs.some(x=>x.n=='zqside-phone.pdf'&&x.sub=='Pixel 8 › Internal shared storage\\Documents')&&rs.some(x=>x.n=='zqside-share.odt'&&x.sub=='\\\\nas164.local\\docs › team')&&rs.some(x=>x.n=='zqside-cloud.txt'&&x.sub=='Home cloud › (top)')&&!asked.includes(NAS)&&!asked.some(p=>/Canon/.test(p))&&!(await calls('cloud/open')).length&&!(await calls('phones/open')).length,{rs,asked});
   const rej=()=>(X.body.querySelector('.xrb .rej')||{}).textContent;dbl('zqside-phone.pdf');r=await until(()=>ad()==PX+'/Internal shared storage/Documents'&&rej());
   ok('10. a result on the phone opens its folder there, as the phone\'s own pane (its Close)',r&&rej()=='⏏ Close (safe to remove)',{ad:ad(),rej:rej()});
+  /* (8, 9 and 14 failed now and then on GitHub: a redraw within the 0.2 s after a key -- a drive's or a phone's event -- put the old, empty words back) */
+  {X.xNetApi.home();await wait(300);const s=X.body.querySelector('.sr');s.value='zqtyped';s.oninput({target:s});EXPL.forEach(f=>f());const at=s.value;await wait(400);const now=s.value;s.value='';s.oninput({target:s});await wait(300);
+   ok('9b. a redraw just after a key: the words typed stay in the search box and are searched',at=='zqtyped'&&now=='zqtyped',{at,now})}
   await search('zqside');dbl('zqside-cloud.txt');r=await until(()=>ad()==HC&&rej());
   ok('11. a result in the cloud opens the cloud\'s pane (its Close), a result on the share the share\'s',r&&rej()=='⏏ Close'&&(await search('zqside'),dbl('zqside-share.odt'),await until(()=>ad()=='\\\\nas164.local\\docs\\team'&&/Disconnect/.test(rej()))),{ad:ad(),rej:rej()});
   X.xNetApi.home();

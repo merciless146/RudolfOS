@@ -49,15 +49,25 @@ function docOpenElsewhere(path){const e=ext(path.at(-1)),lx=docLxOpeners(e);if(l
  const g=o.querySelector('.dng');if(!can)g.remove();else g.onclick=()=>{o.remove();lxStoreOpen('org.libreoffice.LibreOffice')};
  o.querySelector('.c').onclick=()=>o.remove();o.onkeydown=ev=>{if(ev.key=='Escape')o.remove()};document.body.appendChild(o);o.querySelector('.c').focus();return o}
 /* ---------- properties ---------- */
-function folderStats(v){let files=0,dirs=0,bytes=0;const w=n=>{for(const k in n){if(isDir(n[k])){dirs++;w(n[k])}else{files++;bytes+=Math.max(0,sizeOf(n[k]))}}};w(v);return{files,dirs,bytes}}
+/* (1.6.4, the functions check of 2026-12-24, F2) a folder of the account's home not read yet (home56.js) looked empty here: "0 file(s), 0 B" for
+   a full one. unread: how many folders in it are not read yet (what is in them is not in the numbers), unless they were counted on the disk in
+   the last 10 minutes (hdCount), whose numbers are taken; more: one of those counts stopped at rudolfd's limit */
+function folderStats(v){let files=0,dirs=0,bytes=0,unread=0,more=false;const lz=typeof hdUnread=='function';
+ const w=n=>{if(lz&&hdUnread(n)){const c=hdCounted(n);if(c){files+=c.files;dirs+=c.dirs;bytes+=c.bytes;more=more||c.more;return}unread++}
+  for(const k in n){if(isDir(n[k])){dirs++;w(n[k])}else{files++;bytes+=Math.max(0,sizeOf(n[k]))}}};w(v);return{files,dirs,bytes,unread,more}}
+/* a folder nothing is known of: not read, not counted, nothing put in it here */
+const hdPart=(v,st)=>st.unread>0&&typeof hdUnread=='function'&&hdUnread(v)&&!st.files&&!st.dirs;
+/* the same in words: of a folder whole, of one read in part, of one not read at all */
+function folderSaid(st,none){const n=`${fmtB(st.bytes)} in ${st.files} files and ${st.dirs} folders`;return st.unread?(st.files||st.dirs?'At least '+n+'; ':'')+none:st.more?'More than '+n:n}
 function fileProps(path){const v=node(path);if(v==null)return;const W=win('Properties','ℹ️',RD?460:380,RD?440:360);const m=fileMeta(path)||{};const isD=isDir(v);const st=isD?folderStats(v):null;const prot=isProt(path)||!fsCanWrite(path);
  W.body.style.cssText='padding:14px;font-size:13px;overflow:auto';
  W.body.innerHTML=ttUi`<div style='display:flex;gap:12px;align-items:center'><div class='pi' style='font-size:40px'></div><div><b class='pn'></b><div style='color:#6b7280' class='pt'></div></div></div><table class='ptab'></table><div class='pact' style='margin-top:10px;display:flex;gap:6px;flex-wrap:wrap'></div>`;
  /* (1.6.1: by its class: "div div" was the outer box, whose text replaced the window's contents, and Properties stopped there) */
  W.body.querySelector('.pi').textContent=fIcon(path.at(-1),v);W.body.querySelector('.pn').textContent=path.at(-1);W.body.querySelector('.pt').textContent=fType(path.at(-1),v);
- const rows=[['Location',path.slice(0,-1).join('\\')],['Size',isD?`${fmtB(st.bytes)} in ${st.files} files and ${st.dirs} folders`:fmtB(sizeOf(v))],['Created',m.c?new Date(m.c).toLocaleString():'—'],['Modified',m.m?new Date(m.m).toLocaleString():'—'],['Owner',m.o||(path[1]=='USERS'?path[2]:'system')],['Access',prot?'Read only for you (system or another user)':'You can read and change it']];
+ const rows=[['Location',path.slice(0,-1).join('\\')],['Size',isD?folderSaid(st,'counting…'):fmtB(sizeOf(v))],['Created',m.c?new Date(m.c).toLocaleString():'—'],['Modified',m.m?new Date(m.m).toLocaleString():'—'],['Owner',m.o||(path[1]=='USERS'?path[2]:'system')],['Access',prot?'Read only for you (system or another user)':'You can read and change it']];
  if(!isD){const d=ld(defK(),{})[ext(path.at(-1))];rows.push(['Opens with',d?(OPENERS.find(x=>x[0]==d)||[,d])[1]:'Rudolf OS default'])}
- const t=W.body.querySelector('.ptab');rows.forEach(([a,b])=>{const r=t.insertRow();const c1=r.insertCell(),c2=r.insertCell();c1.textContent=a;c2.textContent=b});
+ const t=W.body.querySelector('.ptab');rows.forEach(([a,b])=>{const r=t.insertRow();const c1=r.insertCell(),c2=r.insertCell();c1.textContent=a;c2.textContent=b;
+  if(a=='Size'&&isD&&st.unread)hdCount(path).then(s=>{if(c2.isConnected)c2.textContent=folderSaid(s,'the rest could not be read from the disk')})});   /* (F2: counted on the disk) */
  const act=W.body.querySelector('.pact');const btn=(l,f)=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;act.appendChild(b)};
  if(!isD)btn('Change default app…',()=>openWith(path,true));btn(isFav(path)?'Remove from favourites':'Add to favourites',()=>{favToggle(path);W.close()});btn('Close',()=>W.close());
  if(RD)permTabs(W,Object.assign({name:path.at(-1),dir:isD,fpath:path},permOfC(path)))}   /* (1.6.4 Part 20, item 3: the Permissions tab, fsperm64.js; Part 23 item 8: Sharing, share164.js) */
@@ -507,7 +517,7 @@ function wire(pn,el,r){const k=pkey(r.p);
  /* ---- preview pane ---- */
  function updPrev(){if(!preview){prevEl.replaceChildren();return}const s=selPaths();prevEl.replaceChildren();if(s.length!=1){prevEl.innerHTML=ttUi`<div class='xempty'>${s.length?s.length+' items selected':'Select a file to preview it.'}</div>`;return}
   const p=s[0],v=node(p);const h=document.createElement('div');h.className='xph';h.textContent=fIcon(p.at(-1),v)+' '+p.at(-1);prevEl.appendChild(h);
-  if(isDir(v)){const st=folderStats(v);const d=document.createElement('div');d.textContent=`${st.files} files, ${st.dirs} folders, ${fmtB(st.bytes)}`;prevEl.appendChild(d);return}
+  if(isDir(v)){const st=folderStats(v);const d=document.createElement('div');const n=`${st.files} files, ${st.dirs} folders, ${fmtB(st.bytes)}`;d.textContent=hdPart(v,st)?'Not opened yet, so not counted. Properties counts it.':st.unread?'At least '+n+': some folders in it were not opened yet.':st.more?'More than '+n:n;prevEl.appendChild(d);return}
   if(typeof v=='string'&&/^data:image\//.test(v)){const im=document.createElement('img');im.src=v;im.alt=p.at(-1);prevEl.appendChild(im)}
   else if(typeof v=='string'&&/^data:audio\//.test(v)){const a=document.createElement('audio');a.controls=true;a.src=v;prevEl.appendChild(a)}
   else if(typeof v=='string'&&/^data:video\//.test(v)){const a=document.createElement('video');a.controls=true;a.src=v;a.style.maxWidth='100%';prevEl.appendChild(a)}
@@ -515,6 +525,7 @@ function wire(pn,el,r){const k=pkey(r.p);
   else{const d=document.createElement('div');d.textContent=fType(p.at(-1),v);prevEl.appendChild(d)}
   const m=fileMeta(p);const inf=document.createElement('div');inf.className='xpinf';inf.textContent=`${fmtB(sizeOf(v))}${m&&m.m?' · modified '+new Date(m.m).toLocaleString():''}`;prevEl.appendChild(inf)}
  function updStat(){const pn=P();if(pn.remote)return;if(W.__statHold&&Date.now()<W.__statHold)return;   /* (a line just said, Eject's, is kept a moment: the redraw its event brings does not overwrite it) */
+ if(!pn.special&&typeof hdNeeds=='function'&&hdNeeds(pn.path))return say('This folder is not read yet.');   /* (F2: "0 item(s)" before) */
  const n=rowsFor(pn).length;const k=sayN;storageInfo().then(si=>{if(k!=sayN)return;say(`${n} item(s)${pn.sel.size?' · '+pn.sel.size+' selected':''}  ·  Storage: ${fmtB(si.used)}${si.quota?' of '+fmtB(si.quota):''} used`);sayN=k})}
  /* ---- uploads ---- */
  async function uploadFiles(fl){const pn=P();if(pn.remote)return remoteUploadFiles(pn,fl);if(pn.special)return;if(!await needWrite(pn.path))return;let ok=0;const d=node(pn.path);
@@ -654,7 +665,8 @@ function wire(pn,el,r){const k=pkey(r.p);
   if(window.xNetAddr&&xNetAddr(v,W.xNetApi))return;   /* 1.6.2 (Part 35): \\server\share, smb://server/share */
   if(RD&&v.startsWith('/')){const pth=v.replace(/\/+$/,'')||'/';openRemote(P(),{dev:'path',root:pth,path:pth,label:pth.split('/').pop()||'/',ro:!/^\/media\//.test(pth)});return}
   const p=resolve(v||'C:\\',['C:']);if(!go(P(),p))ad.value=P().path.join('\\')}};
- let srT=0;q('.sr').oninput=e=>{clearTimeout(srT);srT=setTimeout(()=>{P().filt=e.target.value;draw();q('.sr').focus()},200)};q('.deep').onchange=e=>{P().deep=e.target.checked;draw()};q('.dty').onchange=e=>{P().dtype=e.target.value;draw()};q('.dmo').onchange=e=>{P().dmod=e.target.value;draw()};
+ let srT=0;q('.sr').oninput=e=>{clearTimeout(srT);P().filt=e.target.value;   /* (1.6.4: kept at once, only the drawing waits: a redraw meanwhile, a drive plugged in, wiped what was typed) */
+  srT=setTimeout(()=>{draw();q('.sr').focus()},200)};q('.deep').onchange=e=>{P().deep=e.target.checked;draw()};q('.dty').onchange=e=>{P().dtype=e.target.value;draw()};q('.dmo').onchange=e=>{P().dmod=e.target.value;draw()};
  W.el.addEventListener('keydown',e=>{if(e.target.closest('.xc'))return;if((e.ctrlKey||e.metaKey)&&['t','w'].includes(e.key.toLowerCase())){e.preventDefault();keys(e,P())}});
  EXPL.add(draw);W.refresh=draw;W.openRemote=r=>openRemote(P(),r);
  W.__ph={tabs:()=>tabs,draw,home:()=>USER?homePath():['C:']};   /* (1.6.4 Part 20, item 6: a phone closed or gone takes its panes home, phone64.js) */

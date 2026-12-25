@@ -56,12 +56,12 @@ async function dupHash(p,v){
  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));return[...h].map(x=>x.toString(16).padStart(2,'0')).join('')}
 /* groups of identical files below root: [[{p,size,m}, ...], ...], the newest first in each; skipped: files that
    could not be compared */
-async function dupFind(root,prog){const files=[];const walk=(nd,p)=>{for(const k in nd){const v=nd[k],pp=[...p,k];if(isDir(v)){if(p.length==2&&p[1]=='USERS'&&!fsCanWrite(pp))continue;walk(v,pp)}else{const s=sizeOf(v);if(s>0)files.push({p:pp,v,size:s,m:(fileMeta(pp)||{}).m||0})}}};
+async function dupFind(root,prog){const files=[],un=[];const walk=(nd,p)=>{for(const k in nd){const v=nd[k],pp=[...p,k];if(isDir(v)){if(p.length==2&&p[1]=='USERS'&&!fsCanWrite(pp))continue;if(typeof hdUnread=='function'&&hdUnread(v))un.push(pp);walk(v,pp)}else{const s=sizeOf(v);if(s>0)files.push({p:pp,v,size:s,m:(fileMeta(pp)||{}).m||0})}}};
  const r=node(root);if(isDir(r))walk(r,root);const bySize=new Map();files.forEach(f=>{if(!bySize.has(f.size))bySize.set(f.size,[]);bySize.get(f.size).push(f)});
  const cand=[...bySize.values()].filter(l=>l.length>1).flat();const byHash=new Map();let skipped=0,n=0;
  for(const f of cand){let h=null;try{h=await dupHash(f.p,f.v)}catch(e){}n++;prog&&prog(n,cand.length);if(!h){skipped++;continue}const k=f.size+':'+h;if(!byHash.has(k))byHash.set(k,[]);byHash.get(k).push(f)}
  const groups=[...byHash.values()].filter(l=>l.length>1).map(l=>l.sort((a,b)=>b.m-a.m)).sort((a,b)=>b[0].size*(b.length-1)-a[0].size*(a.length-1));
- return{groups,skipped,files:files.length}}
+ return{groups,skipped,files:files.length,unread:un}}
 async function dupWindow(root){const W=win('Duplicate files','🧬',700,520);W.body.style.cssText='display:flex;flex-direction:column;padding:10px;gap:8px';
  W.body.innerHTML=ttUi`<div class='msg dps'>Looking for duplicates in ${root.join('\\\\')}…</div><div class='dpl' style='flex:1;overflow:auto'></div><div class='rmrow'><button class='dpc'>Close</button><button class='pri dpt' disabled>Move the others to the Trash</button></div>`;
  const q=s=>W.body.querySelector(s);q('.dpc').onclick=()=>W.close();
@@ -69,6 +69,8 @@ async function dupWindow(root){const W=win('Duplicate files','🧬',700,520);W.b
  const L=q('.dpl');const sel=new Set();const wasted=res.groups.reduce((a,g)=>a+g[0].size*(g.length-1),0);
  q('.dps').textContent=res.groups.length?`${res.groups.length} group${res.groups.length==1?'':'s'} of identical files; ${fmtB(wasted)} could be freed. The newest of each is kept unless you choose otherwise; the others are ticked to go to the Trash.`:'No duplicates found among '+res.files+' files.';
  if(res.skipped)q('.dps').textContent+=` (${res.skipped} file${res.skipped==1?'':'s'} could not be compared.)`;
+ /* (1.6.4, F2: a folder not read yet was passed over without a word) */
+ if(res.unread.length)q('.dps').textContent+=` Not looked in, because not opened yet: ${res.unread.slice(0,4).map(p=>p.at(-1)).join(', ')}${res.unread.length>4?' and '+(res.unread.length-4)+' more':''}. Open a folder and choose Find duplicates there.`;
  res.groups.forEach((g,gi)=>{const box=document.createElement('fieldset');box.style.cssText='margin:0 0 8px;border:1px solid #0002';box.innerHTML=ttUi`<legend>${fmtB(g[0].size)} × ${g.length}</legend>`;
   g.forEach((f,i)=>{const l=document.createElement('label');l.style.cssText='display:flex;gap:8px;align-items:center;padding:2px 0';const k=pkey(f.p);if(i>0)sel.add(k);
    l.innerHTML=ttUi`<input type='checkbox' ${i>0?ttUi`checked`:''}><span style='flex:1'></span><small></small><em style='font-size:11px;opacity:.7'></em>`;l.querySelector('span').textContent=f.p.join('\\\\');
