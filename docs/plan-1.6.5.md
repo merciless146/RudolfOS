@@ -96,7 +96,7 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    1.6.4 in QEMU and on the HP and the Dell, kept in `docs/latency-1.6.5.md` as the starting point.
    **Built** (task LC, `lag165-measure`): the readout in rudolf-native (`RUDOLF_NATIVE_LAT`, and asked for by the native Task Manager:
    a right-click on Performance, "Show input delay"), the same inputs timed from outside (`latprobe.c`), `lag165_t.sh` and `lag165_q.py`
-   (`lag165-check.yml`), and today's numbers with their spread in `docs/latency-1.6.5.md`. A gain under 2 ms does not show in them.
+   (`lag165-check.yml`), and today's numbers with their spread in `docs/latency-1.6.5.md`: two builds in turns on one of GitHub's machines agree within 0.3 ms.
    The numbers from the HP and the Dell wait on the owner (three steps, at the end of that file).
 2. **The X server and the display (Claude):** page flips with one frame of buffering where Native composites, TearFree off when
    the compositor syncs itself; drawing as late before the refresh as is safe (as KWin and Mutter do); a full-screen window (games,

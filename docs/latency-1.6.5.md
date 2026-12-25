@@ -1,0 +1,95 @@
+# Input delay on the native desktop: the starting point for 1.6.5
+
+From `docs/plan-1.6.5.md`, Part 6, item 1. These numbers say how long a key, a click, a drag and the Start menu take to be on the screen
+**before** 1.6.5 changes anything. Every later change of Parts 6 and 11 is measured the same way, and is kept only if it gains.
+
+## What is measured
+Each input is timed twice.
+
+- **From outside** (`iso/qt/host/fixtures/latprobe.c`): an input is made with XTest, and a small part of the screen is read over and over
+  until it changes. It works on any engine, with a compositor or without, and it is the number that counts.
+- **From inside** (`rudolf-native`, `lat_*`): from the X server's own time of the event to the frame painted and the X server done with it.
+  It also gives the **wait**: the part before the desktop had the event, which grows when its main loop is held up (item 4). It is off
+  unless a test (`RUDOLF_NATIVE_LAT=FILE`) or the native Task Manager asks for it. Keys on the sign-in and lock screens are never timed or
+  counted.
+
+| Case | The input | What must change on the screen |
+|---|---|---|
+| click-icon | a click on a desktop icon | its name turns blue |
+| key-app | a letter typed in Notepad | the letter (WebKit's drawing) |
+| menu, menu-super | the Start button, the Super key | the first change anywhere in the menu's place |
+| key-search | a letter typed in the Start menu's search | the results |
+| drag | the pointer moved with a title bar held | the window at its new place |
+| drag-behind | the same | the desktop drawn again where the window was |
+
+"On the screen" is the time to the first change; "done" is the time to the last, which for the Start menu is the end of its opening animation.
+
+## Under Xvfb, on GitHub's runner
+1920x1080, no graphics card. main at 8f64e88e and this change in turns on the same machine, from outside with the readout off, 60 inputs a
+case each time (`lag165-check.yml`, run 51805515818); then this change with the readout on, 100 inputs. Milliseconds, medians.
+
+| Case | main, 1st | this, 1st | main, 2nd | this, 2nd | main's p95 | main, done | with the readout on: outside | inside | wait |
+|---|---|---|---|---|---|---|---|---|---|
+| click-icon | 5.6 | 5.4 | 5.4 | 5.4 | 7.6, 7.0 | 5.6 | 4.7 | 5.8 | 1.4 |
+| key-app | 5.0 | 4.9 | 4.9 | 4.8 | 5.6, 5.6 | 5.0 | 4.8 | 6.1 | 1.5 |
+| menu | 36.6 | 36.5 | 36.7 | 36.4 | 37.4, 37.3 | 228.3 | 36.7 | 9.5 | 1.8 |
+| menu-super | 35.8 | 36.1 | 36.1 | 36.4 | 36.4, 36.9 | 226.1 | 36.3 | 7.0 | 1.7 |
+| key-search | 3.4 | 3.3 | 3.4 | 3.2 | 7.3, 6.5 | 22.1 | 2.8 | 4.9 | 1.5 |
+| drag | 0.5 | 0.5 | 0.5 | 0.5 | 0.6, 0.6 | 0.5 | 0.5 | 1.5 | 1.2 |
+| drag-behind | 5.0 | 4.7 | 5.0 | 4.8 | 5.2, 5.2 | 5.0 | 4.7 | 1.6 | 1.3 |
+
+The change costs nothing that can be measured: in turns, main and it differ by 0.3 ms at most.
+
+## In QEMU, on the native desktop of 1.6.4
+The release 2026122510 (1.6.4 stable) with this change's rudolf-native in place of its own; 1280x800, QEMU's plain graphics card, no GPU,
+KVM; 100 inputs a case in five rounds; two runs on two machines (51799305919, 51805515818). Milliseconds.
+
+| Case | p50 | p95 | the rounds' p50 | done | inside | wait |
+|---|---|---|---|---|---|---|
+| click-icon | 6.8, 8.4 | 8.8, 11.0 | 6.8-6.9, 8.3-8.4 | 6.8, 8.4 | 7.2, 8.7 | 0.9, 1.2 |
+| key-app | 16.3, 17.2 | 22.7, 24.0 | 14.5-17.3, 16.7-18.3 | 16.3, 17.2 | 17.2, 17.2 | 1.3, 1.6 |
+| menu | 38.0, 38.6 | 39.4, 40.4 | 37.8-38.1, 38.4-39.1 | 240.0, 242.1 | 15.2, 16.9 | 1.8, 2.0 |
+| menu-super | 37.2, 37.7 | 38.9, 40.2 | 37.0-37.6, 37.6-38.2 | 236.7, 239.2 | 12.6, 14.5 | 1.6, 1.8 |
+| key-search | 3.5, 4.4 | 5.5, 6.2 | 3.3-3.9, 4.0-4.6 | 24.8, 25.5 | 15.8, 17.9 | 1.3, 1.6 |
+| drag | 1.1, 1.1 | 2.7, 3.0 | 0.9-1.6, 0.9-1.6 | 1.1, 1.1 | 1.6, 1.8 | 1.2, 1.4 |
+| drag-behind | 4.8, 5.0 | 6.4, 6.3 | 4.8-5.0, 5.0-5.0 | 4.8, 5.0 | 1.6, 1.9 | 1.3, 1.4 |
+
+(key-search from inside also has the BackSpace that puts the list back, which draws more; from outside only the letter is timed.)
+
+## How steady they are
+- **Two builds in turns on one of GitHub's machines: within 0.3 ms.** So a gain of 1 ms can be seen there, and that is where changes are
+  compared.
+- The rounds of 20 within one run: within 0.5 ms under Xvfb on GitHub, within 3 ms in QEMU, the letter in Notepad the least steady.
+- From one machine to another: up to 1.6 ms in the two QEMU runs. A number is never compared with one from another day or machine.
+- On a busier cloud machine with two processors the same comparison in turns moved by up to 2 ms by itself. A gain smaller than that is not
+  believed from there.
+- The slowest single input can be far off (up to 171 ms in QEMU, on machines shared with others): medians and p95 are compared, not the
+  slowest.
+- No miss: every input made was seen on the screen, in every run.
+
+## What they say already
+- **The Start menu shows nothing for about 38 ms, although its first frame is painted after 7 to 17.** The first frames of its opening
+  animation change too little on the screen to be seen by latprobe (8 pixels by more than 24 of 255). It is all there after about 230 ms; the opening animation itself lasts 200.
+- **A letter in Notepad takes 16 to 17 ms in QEMU**, where the apps are the real ones, against 5 under Xvfb.
+- **Behind a dragged window the desktop is drawn again about 4 ms after the window has moved.** A compositor (Part 11) should end that, with
+  both changing in the same frame.
+- **The main loop is free when nothing else goes on** (a wait of 0.5 to 2 ms). These cases do not show what a slow answer from rudolfd does
+  to it, because the stand-in answers at once: item 4 measures that by itself.
+- **The state file was already written only for tests** (`RUDOLF_NATIVE_STATE`), so that half of item 4 is done. With it on, a key in
+  Notepad takes about 1 ms longer, so it is not written while anything is timed.
+
+## What they do not say
+- The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.
+- Xvfb and QEMU have no graphics card. How it feels is measured on the owner's computers, below.
+- From inside, keys and clicks in programs of their own (Settings, Task Manager, Oracle, Linux apps) are not timed; from outside, any can be.
+- From inside, a key that draws nothing can be taken for the next drawing within a second (a blinking caret). The median does not feel it;
+  the slowest ones can.
+- X gives whole milliseconds, so a figure from inside can be up to 1 ms too long.
+- Chromium mode is not measured yet. It comes with item 5, by the same latprobe.
+
+## On the owner's computers
+In a build that has this change, on the native desktop. It only reads, and it stops when Task Manager is closed:
+1. Open Task Manager, **Performance**. Right-click an empty part of it and choose **Show input delay**.
+2. Open Notepad and type two or three lines. Open and close the Start menu ten times. Click ten desktop icons. Drag Notepad about for ten
+   seconds.
+3. Write down the four lines Task Manager shows, or take a picture, with the computer's name. Once on power, once on battery.
