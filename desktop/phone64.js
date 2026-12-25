@@ -22,7 +22,8 @@ function phSay(t){t=String(t||'It could not be done.').trim();t=t[0].toUpperCase
 function phIcon(p){return p.kind=='camera'?'📷':'📱'}
 /* what is plugged in, read again; File Explorer's windows drawn again when it changed */
 async function phLoad(){const n=++PH.seq;if(!phOn()){if(PH.list.length){PH.list=[];phRedraw()}return PH}
- const r=await phReq('phones');if(n!=PH.seq||!r.j.ok)return PH;const was=JSON.stringify([PH.list,PH.locked]);
+ /* (1.6.5: an account signed out while the answer was on its way: nothing taken; home56r_t.js 11's "reading 'id'" of nothing, now and then) */
+ const r=await phReq('phones');if(n!=PH.seq||!r.j.ok||!phOn())return PH;const was=JSON.stringify([PH.list,PH.locked]);
  PH.list=Array.isArray(r.j.phones)?r.j.phones.filter(p=>p&&typeof p.dev=='string'):[];PH.locked=!!r.j.locked;PH.who=USER.id;
  /* (a phone no longer open, or no longer there: its panes go to the home) */
  phGone();if(JSON.stringify([PH.list,PH.locked])!=was)phRedraw();return PH}

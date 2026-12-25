@@ -21,6 +21,8 @@ Every change, newest first, for those who build and check Rudolf OS.
   dropped, read stays read and Delivered is not put back to Sent; the apps reopened at sign-in are saved by the service page alone,
   where every app's window used to save its one app over the desktop's list every 20 s. The other kept lists were looked at and lose
   nothing (they are read again before each change, or kept by one window, or by the native shell).
+- **File Explorer's phones: no error when an account signs out while the phones' list is being read** (`phone64.js` phLoad took
+  the signed-out account's id; `home56r_t.js` 11 failed now and then on it, 2 of 6 runs on main, 0 of 8 now).
 - **`lsrace164_t.js` 5 and 6 no longer fail now and then on GitHub.** Rudolf OS lost nothing: rudolfd reads, joins and writes the copy
   under its lock (shown by `lsyncget163_t.sh` 7, 8 sends at once, which fails without the lock). The test's stand-in rudolfd
   (`same_rd.py`) joined a window's keys into the copy it had read when the request came in and wrote through one shared temporary
