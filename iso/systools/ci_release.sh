@@ -209,6 +209,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolfd-fsuser.inc sys/rudolfd-trash.inc sys/rudo
 # (1.6.4 Part 4, step 2: rudolfd's own .inc files the list above had missed -- a change to one of them alone rebuilt nothing --
 #  and full-disk encryption's requests)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-csp.inc sys/rudolfd-ttplace.inc sys/rudolfd-extwin.inc sys/rudolfd-fde.inc sys/rudolfd-fido.inc sys/rudolfd-fresh.inc sys/rudolfd-rekey.inc sys/rudolfd-webmount.inc sys/rudolfd-webpw.inc sys/rudolfd-wshold.inc sys/rudolfd-usbhold.inc sys/rudolfd-pads.inc) | sha256sum | cut -c1-16)
+BSRC=$( (echo "$BSRC"; cat sys/btctl-keep.c) | sha256sum | cut -c1-16)   # (1.6.4: bluetoothctl's way out)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-fwguard.inc sys/rudolf-sbguard.c) | sha256sum | cut -c1-16)   # (1.6.4 Part 13, item 3: the firmware-update guard)
 BSRC=$( (echo "$BSRC"; cat systools/mkfprint.sh systools/mkpipewire.sh systools/pwconf/51-no-alsa.lua systools/pwconf/51-no-alsa.conf systools/addgpu.sh) | sha256sum | cut -c1-16)   # (1.6.3 Part 2: fingerprint readers' libraries)
 BSRC=$( (echo "$BSRC"; cat sys/ui/*.c sys/ui/*.h sys/ui/*.py sys/ui/*.sh $(ls sys/apps/*.c sys/apps/*.h sys/apps/*.py 2>/dev/null); python3 sys/ui/mkui.py /dev/stdout) | sha256sum | cut -c1-16)   # (1.6.2 Part 39: librudolf-ui and the native apps, with what they take from the page)
@@ -358,6 +359,8 @@ if [ "$BSRC" != "$PBSRC" ]; then
 		case "$x" in *.conf) continue;; esac
 		for l in $(ldd "$x" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || sudo cp -L "$l" "$W/broot/usr/lib/$MA/"; done
 	done
+	# 1.6.4: what keeps bluetoothctl from crashing on its way out (sys/btctl-keep.c; /usr/lib/rudolf/bluetooth loads it; 14 KB)
+	gcc -O2 $HARD_CC -fPIC -shared -Wl,-z,relro,-z,now -Wl,--strip-all -o "$B/btctl-keep.so" sys/btctl-keep.c && sudo mkdir -p "$W/broot/usr/lib/rudolf" && sudo install -m 0644 "$B/btctl-keep.so" "$W/broot/usr/lib/rudolf/btctl-keep.so" || { echo "btctl-keep.so did not build"; exit 1; }
 	# 1.6.0 (plan Part 20): smart cards and the DoD Common Access Card: pcscd (the PC/SC service, started by
 	# /usr/lib/rudolf/smartcard when a reader is plugged in), the CCID readers' driver (libccid's bundle), OpenSC's PKCS#11
 	# module and pkcs11-tool (Settings' card details, no PIN), and NSS's certutil and modutil (the desktop's certificate
