@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Tools
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xinput gcc libx11-dev libxtst6 libxfixes3 libxrandr2 libxtst-dev libxfixes-dev libxrandr-dev linux-modules-extra-$(uname -r) >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xinput gcc libx11-dev libxtst6 libxfixes3 libxrandr2 libxtst-dev libxfixes-dev libxrandr-dev >/dev/null
           sudo modprobe uinput; sudo modprobe uhid; ls -l /dev/uinput /dev/uhid
       - name: madeup165_t.sh
         run: sudo RUDOLF_MADEUP_HOST=1 sh iso/qt/host/madeup165_t.sh
