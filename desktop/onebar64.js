@@ -45,7 +45,7 @@ function obProps(w){const k=obAppKey(w);if(k&&typeof appProps=='function')return
 function obMenu(w,x,y){const k=obKey(w),c=obCan(w),own=c.can?obOwn(k):true;
  cmenu(x,y,[['Properties…',()=>obProps(w),true],'-',['Use the app\'s own bar',()=>{obSet(k,!own);obApply()},c.can&&!!k,{check:own}],c.can?null:[c.why,null,false]],{title:w&&(w.title||w.class)||''})}
 /* a frame's ⋮ (xframe62.js's frames: Chromium's and Lite's), made or taken away as its window says */
-function obFrame(F,w){const tb=F.W.el.querySelector('.tb'),b=tb&&tb.querySelector('.tbdots'),want=!!(w&&w.ownbar);
+function obFrame(F,w){const tb=F.W.el.querySelector('.tb'),b=tb&&tb.querySelector('.tbdots'),want=!!(w&&w.ownbar)&&obKind(w)!='Oracle';   /* (1.6.4: not Oracle's own windows, encrypted or Tor: no bar of theirs is there to choose; as rudolf-native's has_dots) */
  if(!tb||want==!!b)return;if(!want){b.remove();return}
  const m=document.createElement('button');m.className='tbdots';m.appendChild(document.createElement('i')).className='tbdd';m.title='Properties and this app\'s own bar';m.setAttribute('aria-label','App menu');m.setAttribute('aria-haspopup','menu');
  m.onclick=e=>{e.stopPropagation();const cur=(typeof LX=='object'&&LX.wins||[]).find(x=>x.win==F.id)||w,r=m.getBoundingClientRect();F.W.focus();obMenu(cur,r.left,r.bottom)};

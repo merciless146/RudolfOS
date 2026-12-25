@@ -34,10 +34,17 @@ Summary: Full-disk encryption, USB devices held while the screen is locked, a Fi
 - Changed: **One title bar for every window**, with a ⋮ for apps that have a bar of their own.
 - New: **Rudolf OS's partition can be made larger or smaller**, also beside Windows.
 - Fixed: **Oracle's address box** shows where the page really is, and searches typed in it work again.
+- Fixed: **Encrypted Oracle and Tor windows** show one set of window buttons, not two.
 
 ### 1.6.4 in detail
 Every change, newest first, for those who build and check Rudolf OS. (What's new and the release's page show the list above.)
 
+- **Oracle's own windows have one set of window buttons in Chromium mode.** With "Keep my websites encrypted with my account" on, and in
+  Tor windows, a black band with a second minimise, maximise and close showed under Rudolf's title bar, and such a window could
+  open over the whole screen without Rudolf's title bar. Now only Rudolf's title bar and buttons show, and the page has the room.
+- **The development link's red banner no longer covers a maximised window's title bar.** While it shows, the desktop, its windows and a
+  taskbar at the top start below it, and go back when the link ends, on the Chromium and Lite desktops as on Native.
+- **Oracle's Downloads page no longer ends with a line of program code**, and the page of a download just started has a link to it.
 - **Oracle's address box shows where the page really is.** After you pressed the address box or sent an address with Enter, the
   box kept its old address while the page moved on, so a shop's address could stand over a sign-in provider's page. It now
   follows the page, and keeps only what you are typing until you send it or press Escape.

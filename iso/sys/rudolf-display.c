@@ -1064,6 +1064,41 @@ static void xf_target(Window w, int ax, int ay, int sw, int sh, int *x, int *y, 
 	*x = ax; *y = ay + wm_strut_top + xf_bar; *wd = sw; *ht = sh - wm_strut_top - wm_strut_bottom - xf_bar;
 	if (*ht < 40) { *y = ay + wm_strut_top; *ht = sh - wm_strut_top - wm_strut_bottom; }
 }
+/* 1.6.4 (docs/plan-1.6.4.md Part 21, item 7; the owner's functions check of 2026-12-24, F6: "one set of window buttons"): Oracle's own
+   windows here (the encrypted Oracle, class RudolfOracle, and Tor windows, RudolfTor: rudolfd's orawin and torwin). Chromium draws
+   its own window buttons over the top right of an unframed window, in a band of 28 px the shell leaves above its page
+   (iso/shell/shell.css: html.oa), and 4 px of its own edge around a window that is not maximized. rudolf-native cuts both away
+   (oracle_client); here nothing did, so the band and a second set of buttons showed under Rudolf's title bar. The window is placed
+   so that its page fills the frame's inside, and the band and edges are taken off with X's SHAPE, which takes their clicks too
+   (Rudolf's title bar is behind the band). A website's full screen has neither band nor buttons: the whole window, as before. */
+static int xf_oracle(Window w) { return class_has(w, "rudolforacle", "rudolftor"); }
+typedef int (*ShRects)(Display *, Window, int, int, int, XRectangle *, int, int, int);
+typedef Status (*ShExtents)(Display *, Window, Bool *, int *, int *, unsigned *, unsigned *, Bool *, int *, int *, unsigned *, unsigned *);
+typedef void (*ShMask)(Display *, Window, int, int, int, Pixmap, int);
+static ShRects sh_rects; static ShExtents sh_ext; static ShMask sh_mask;
+static int sh_ready(void)
+{
+	static int tried; if (!tried) { tried = 1; void *h = dlopen("libXext.so.6", RTLD_NOW | RTLD_LOCAL);   /* (loaded already: libXtst needs it) */
+		if (h) { sh_rects = (ShRects)dlsym(h, "XShapeCombineRectangles"); sh_ext = (ShExtents)dlsym(h, "XShapeQueryExtents"); sh_mask = (ShMask)dlsym(h, "XShapeCombineMask"); } }
+	return sh_rects && sh_ext && sh_mask;
+}
+/* what is cut from Oracle's window: above, and each other side; 0 when nothing is */
+static int xf_cut(Window w, int *top, int *edge)
+{
+	*top = *edge = 0; if (!xf_oracle(w) || !sh_ready()) return 0;
+	Atom a[32]; int n = net_state(w, a), mx = 0; xa_atoms(); for (int i = 0; i < n; i++) if (a[i] == A_MAXV || a[i] == A_MAXH) mx = 1;
+	*edge = mx ? 0 : 4; *top = 28 + *edge; return 1;
+}
+/* the cut kept on the window (wd x ht: the window's size): Chromium sets the shape of its windows itself when their size changes */
+static void xf_shape(Window w, int top, int edge, int wd, int ht)
+{
+	if (!sh_ready()) return;
+	Bool bs = 0, cs = 0; int bx = 0, by = 0, cx, cy; unsigned bw = 0, bh = 0, cw, ch;
+	if (!sh_ext(dpy, w, &bs, &bx, &by, &bw, &bh, &cs, &cx, &cy, &cw, &ch)) return;
+	if (!top) { if (bs) sh_mask(dpy, w, 0 /* ShapeBounding */, 0, 0, None, 0 /* ShapeSet */); return; }
+	XRectangle r = {edge, top, (unsigned short)(wd - 2 * edge), (unsigned short)(ht - top - edge)};
+	if (!bs || bx != r.x || by != r.y || bw != r.width || bh != r.height) sh_rects(dpy, w, 0, 0, 0, &r, 1, 0, 0);
+}
 /* a window manager is here (EWMH's _NET_SUPPORTING_WM_CHECK, its name rudolf-display) and what it does: written again
    whenever the root window's mark is not ours (rudolf-native's, left when the native desktop ended) */
 static void xf_announce(void)
@@ -1309,12 +1344,16 @@ static void fit_windows(void)
 		   that size; when it makes itself smaller again (windowed), the mark goes */
 		/* (1.6.2 Part 29: where it goes: its place given by the page, or fitted below the title bar's strip) */
 		int fx, fy, fw, fh; xf_target(kids[i], ax, ay, sw, sh, &fx, &fy, &fw, &fh);
+		/* (1.6.4: Oracle's own window, its band and edges cut away; never taken for a game by its size: only its own full screen is) */
+		int ct, ce, ora = xf_cut(kids[i], &ct, &ce); if (ora) { fx -= ce; fy -= ct; fw += 2 * ce; fh += ct + ce; }
 		int screen_sized = wa.x == ax && wa.y == ay && wa.width == sw && wa.height == sh;
-		if (screen_sized && (fh != sh || fw != sw) && !is_fullscreen(kids[i]) && borderless(kids[i])) net_state_request(kids[i], 1, A_FULL, 0);
+		if (ora) {}
+		else if (screen_sized && (fh != sh || fw != sw) && !is_fullscreen(kids[i]) && borderless(kids[i])) net_state_request(kids[i], 1, A_FULL, 0);
 		else if (!screen_sized && is_fullscreen(kids[i]) && borderless(kids[i]) && !class_has(kids[i], "sober", "roblox") && !(wa.x == fx && wa.y == fy && wa.width == fw && wa.height == fh))
 			net_state_request(kids[i], 0, A_FULL, 0);
-		if (is_game(kids[i])) { if (wa.x != ax || wa.y != ay || wa.width != sw || wa.height != sh) XMoveResizeWindow(dpy, kids[i], ax, ay, sw, sh); }
+		if (is_game(kids[i])) { if (wa.x != ax || wa.y != ay || wa.width != sw || wa.height != sh) XMoveResizeWindow(dpy, kids[i], ax, ay, sw, sh); if (ora) xf_shape(kids[i], 0, 0, 0, 0); }
 		else if (wa.x != fx || wa.y != fy || wa.width != fw || wa.height != fh) XMoveResizeWindow(dpy, kids[i], fx, fy, fw, fh);
+		if (ora && !is_game(kids[i])) xf_shape(kids[i], ct, ce, fw, fh);
 	}
 	memcpy(known, apps, napps * sizeof(Window)); nknown = napps;
 	xf_forget(apps, napps);   /* (1.6.2 Part 29) */

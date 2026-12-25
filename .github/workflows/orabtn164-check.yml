@@ -1,0 +1,50 @@
+name: Oracle's one set of window buttons, and the development link's banner (1.6.4, the owner's functions check of 2026-12-24)
+# F6: Oracle's own windows in Chromium mode (the encrypted Oracle, Tor windows) under rudolf-display and the page's frames, with the real
+# shell and rudolf-launch (orabtn164_t.sh). F4: a maximised window starts below the development link's banner, in Chromium
+# (dlban164_t.js) and on Lite (dlban164_ci.py). And Oracle's own pages show no program text (orapages164_t.js). Nothing published.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/rudolf-display.c', 'iso/sys/rudolf-launch.c', 'iso/shell/**', 'desktop/xframe62.js', 'desktop/onebar64.js', 'desktop/devlink40.js', 'desktop/native25.js', 'desktop/base_v24.html',
+      'iso/qt/host/orabtn164_t.*', 'iso/qt/shell2/dlban164_t.js', 'iso/qt/shell2/orapages164_t.js', 'iso/qt/webkit/dlban164_ci.py', '.github/workflows/orabtn164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool x11-utils imagemagick libx11-dev libxtst-dev libxfixes-dev libxrandr-dev python3-cryptography >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && PLAYWRIGHT_BROWSERS_PATH=$PWD/pwb npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "dlban164_t.js: a maximised window below the banner, the taskbar on each side, 100, 125 and 150 %"
+        run: PLAYWRIGHT_BROWSERS_PATH=$PWD/pwb NODE_PATH=$PWD/node_modules node iso/qt/shell2/dlban164_t.js
+      - name: "orapages164_t.js: Oracle's own pages show no program text"
+        run: PLAYWRIGHT_BROWSERS_PATH=$PWD/pwb NODE_PATH=$PWD/node_modules node iso/qt/shell2/orapages164_t.js
+      - name: "orabtn164_t.sh: one set of window buttons on the encrypted Oracle and on Tor windows"
+        run: |
+          sudo env "PATH=$PATH" PLAYWRIGHT_BROWSERS_PATH=$PWD/pwb NODE_PATH=$PWD/node_modules sh iso/qt/host/orabtn164_t.sh $PWD/out | tee result.txt
+          ! grep -qE '^(FAIL|SKIP)' result.txt && grep -q ' passed$' result.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: orabtn164, retention-days: 7, path: "result.txt\nout/*.png", if-no-files-found: ignore}
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc xvfb x11-utils imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "dlban164_ci.py: the same on the Lite desktop"
+        run: |
+          gcc -O2 -Wall -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p out && cd out && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/dlban164_ci.py $RUNNER_TEMP/rudolf-webkit

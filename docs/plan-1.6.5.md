@@ -564,6 +564,15 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
    as an update of 1.6.4, before any item here.
 
+10. **The development link's banner and full screen** (F4 of the functions check, 2026-12-24; the maximised windows' part is in 1.6.4). In
+   Chromium mode a full-screen window from outside the page (a Linux app, a game, the encrypted Oracle), the sign-in browser window
+   and a website made full screen in Oracle still cover the banner; on Native the banner stays in front, over the top 24 px of a
+   full-screen window. Wanted: full screen starts below it, End now always in reach. It needs `web/strut` (rudolfd) and
+   `rudolf-display` to know the banner's height, the shell's own full screen (iso/shell/shell.js: a border above the tab and the banner in
+   the top layer) and `place()` in rudolf-native.c: four programs, too much for the last days before 1.6.4 stable.
+11. **On Native, a maximised Oracle loses 4 px of its page at each side** (found with F6, small): Chromium draws no edge of its own
+   when maximised, and `oracle_client` cuts its 4 px all the same. As `rudolf-display` does it since 1.6.4: no edge cut then.
+
 Not left open: track Q (Quake Engine) said it was finished on 2026-12-24; its checklist is in item 9's list.
 
 ## The order
