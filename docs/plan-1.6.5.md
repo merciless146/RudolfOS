@@ -562,6 +562,11 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    Two smaller things of the same mixer are left, measured with the beta's own WebKit: it adds about 240 ms of delay (343 ms from a
    page's start of a sound to the output, 106 ms without the mixer), which a player can notice; and a media file at 44,100 Hz loses
    its first 0.05 to 0.15 s and now and then two samples. Both are the plug-in's own buffering (`interaudiosrc`), not touched in 1.6.4.
+   2026-12-25 (task FC-S): **the test tones' crackle in Chromium mode (F5's other half) is not found.** The beta in QEMU with an
+   emulated HD Audio chip and PulseAudio on its timers, as on the ThinkPad, played them clean at the chip in every trial, idle and with
+   4 and 16 busy programs on two processors, with the echo canceller too. A reading on the ThinkPad decides (the script is in the
+   handoff, 2026-12-25). Small, left from F7: after Task Manager's Restart sound the server has no realtime priority until the next start,
+   because `rudolf-rootd`'s sound helper has no CAP_SYS_RESOURCE; a way that gives the helper no new right is wanted.
 8. **Checks that fail on GitHub now and then, cause not known**: the transfers' `native-share` 8 and
    `native-drives`; `lsrace164_t.js` 5 and 6 (it may be a real save lost between two windows: looked at first). (Found on 2026-12-24 and
    mended in 1.6.4: "reading 'id'" of nothing, `zipnames163_t.js` 16 and `dl155_t.js` 16: `signoutreq164_t.js`;
