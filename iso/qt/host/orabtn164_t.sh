@@ -1,5 +1,5 @@
 #!/bin/sh
-# 1.6.4 (docs/plan-1.6.4.md Part 21, item 7; the owner's functions check of 2026-12-24, F6): Oracle's windows in Chromium mode have ONE
+# 1.6.4 (docs/plan-1.6.4.md Part 21, item 7; task FC-O, 2026-12-24; not F6, which is on Native): Oracle's windows in Chromium mode have ONE
 # set of window buttons, Rudolf's. With "Keep my websites encrypted with my account" on, and for Tor windows, Oracle is a Chromium
 # of its own beside the desktop's (rudolfd's orawin and torwin: rudolf-launch --oracle), its window framed by the desktop page
 # (xframe62.js) and placed by rudolf-display. Here: rudolf-display (Chromium mode's window manager) on a virtual screen, the

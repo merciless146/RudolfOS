@@ -1,4 +1,4 @@
-// 1.6.4 (docs/plan-1.6.4.md Part 21, item 7; F6 of the owner's functions check of 2026-12-24): one set of window buttons on Oracle's own
+// 1.6.4 (docs/plan-1.6.4.md Part 21, item 7; task FC-O, 2026-12-24; not F6, which is on Native): one set of window buttons on Oracle's own
 // windows in Chromium mode. Run by orabtn164_t.sh (Xvfb, rudolf-display and a private /run).
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const T = process.env.OB_T, OUT = process.env.OB_OUT, REPO = path.resolve(__dirname, '../../..'), WWW = path.join(REPO, 'iso/www'), PORT = 8604;

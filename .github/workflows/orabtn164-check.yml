@@ -1,5 +1,5 @@
 name: Oracle's one set of window buttons, and the development link's banner (1.6.4, the owner's functions check of 2026-12-24)
-# F6: Oracle's own windows in Chromium mode (the encrypted Oracle, Tor windows) under rudolf-display and the page's frames, with the real
+# Oracle's own windows in Chromium mode (the encrypted Oracle, Tor windows) under rudolf-display and the page's frames, with the real
 # shell and rudolf-launch (orabtn164_t.sh). F4: a maximised window starts below the development link's banner, in Chromium
 # (dlban164_t.js) and on Lite (dlban164_ci.py). And Oracle's own pages show no program text (orapages164_t.js). Nothing published.
 on:

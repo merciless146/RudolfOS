@@ -3147,7 +3147,7 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    `will-change: opacity`; WebKit's windows untouched), and `litepoint60.js`'s `lpPageRun` takes away the full-page canvas
    (`#lppv`) that measuring a menu made and that one-app mode (no transitions) then left over the page for good, a layer Chromium
    mode does not have. With the runner's fonts: 46/46 (linkmenu 6.37 % before); with this container's: 46/46.
-   **Chromium mode's own Oracle windows (track FC-O; the owner's functions check of 2026-12-24, F6: "one set of window buttons").**
+   **Chromium mode's own Oracle windows (track FC-O, 2026-12-24; found while looking for F6, which is another fault, on Native, still open).**
    Step 3 took Chromium's ─ □ ✕ away on Native only. In Chromium mode Oracle also has windows of its own: the encrypted Oracle ("Keep
    my websites encrypted with my account") and Tor windows (rudolfd's orawin and torwin). They open the shell at `#app=...` too, so
    it left its 28 px band there, and nothing cut it: a black band with Chromium's buttons under Rudolf's title bar, two sets of

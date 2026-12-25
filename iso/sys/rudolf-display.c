@@ -1064,7 +1064,7 @@ static void xf_target(Window w, int ax, int ay, int sw, int sh, int *x, int *y, 
 	*x = ax; *y = ay + wm_strut_top + xf_bar; *wd = sw; *ht = sh - wm_strut_top - wm_strut_bottom - xf_bar;
 	if (*ht < 40) { *y = ay + wm_strut_top; *ht = sh - wm_strut_top - wm_strut_bottom; }
 }
-/* 1.6.4 (docs/plan-1.6.4.md Part 21, item 7; the owner's functions check of 2026-12-24, F6: "one set of window buttons"): Oracle's own
+/* 1.6.4 (docs/plan-1.6.4.md Part 21, item 7; task FC-O, 2026-12-24: one set of window buttons): Oracle's own
    windows here (the encrypted Oracle, class RudolfOracle, and Tor windows, RudolfTor: rudolfd's orawin and torwin). Chromium draws
    its own window buttons over the top right of an unframed window, in a band of 28 px the shell leaves above its page
    (iso/shell/shell.css: html.oa), and 4 px of its own edge around a window that is not maximized. rudolf-native cuts both away
