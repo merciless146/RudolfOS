@@ -34,7 +34,7 @@ do_() { : > $T/did; : > $T/x; rm -f /run/rudolf/input-ms; python3 $HERE/madeup16
 has() { echo "$o" | grep -q "$1"; }
 quiet() { [ -z "$o" ]; }
 start without; echo "- without the check:"
-o=$(do_ keys); has RawKeyPress && has desktop-priority; ok "a made-up keyboard types and presses Ctrl+Alt+Del" $? "$o"
+o=$(do_ keys); has RawKeyPress && has desktop-priority; ok "a made-up keyboard types, and opens Task Manager (Ctrl+Shift+Esc, taken where Ctrl+Alt+Del is)" $? "$o"
 o=$(do_ power); has 'power button'; ok "a made-up power button is pressed" $? "$o"
 o=$(do_ lid); has 'power lid closed'; ok "a made-up lid shuts" $? "$o"
 o=$(do_ mouse); has RawMotion && has RawButtonPress; ok "a made-up mouse moves and clicks" $? "$o"

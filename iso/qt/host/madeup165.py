@@ -24,7 +24,7 @@ class Dev:
 SEEN = 3.2   # (rudolf-display looks for new devices every 2 s)
 ALL = range(1, 249)
 k = sys.argv[1]
-if k == 'keys': d = Dev('Made-up keyboard', ALL); time.sleep(SEEN); d.press(30); d.press(29, 56, 111)
+if k == 'keys': d = Dev('Made-up keyboard', ALL); time.sleep(SEEN); d.press(30); d.press(29, 42, 1)   # (not Ctrl+Alt+Del: this machine's own kernel takes it, and starts again)
 elif k == 'power': d = Dev('Made-up power button', [116]); time.sleep(SEEN); d.press(116)
 elif k == 'lid': d = Dev('Made-up lid', sw=[0]); time.sleep(SEEN); d.ev('SW', 0, 1); time.sleep(.3); d.ev('SW', 0, 0)
 elif k == 'mouse': d = Dev('Made-up mouse', [0x110, 0x111], rel=[0, 1]); time.sleep(SEEN); [d.ev('REL', 0, 9) for _ in range(5)]; d.press(0x110)
