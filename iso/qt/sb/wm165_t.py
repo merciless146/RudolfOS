@@ -211,8 +211,8 @@ PHASES = [
 PROBE = r'''
 export DISPLAY=:0; rudolf-display --xallow nobody; A=$(tr '\0' '\n' < /proc/$(pgrep -x rudolf-display | head -1)/cmdline | tail -n 1)
 S="$T/ld.so --library-path $T/lib"; for G in "--clear-groups" "--groups 101,44"; do
-echo "PROBE $G $A"; rm -f /tmp/pr.*
-(PATH=$T/bin:$PATH; timeout 10 $S $T/strace -f -y -o /tmp/pr.tr $S $T/setpriv --reuid 65534 --regid 65534 $G --inh-caps=-all --bounding-set=-all --no-new-privs rudolf-display $A > /tmp/pr.log 2>&1) &
+echo "PROBE $G $A"; rm -f /tmp/pr.*   # (timeout inside: strace -o with a program is not stopped by a signal)
+(PATH=$T/bin:$PATH; $S $T/strace -f -y -o /tmp/pr.tr $S $T/setpriv --reuid 65534 --regid 65534 $G --inh-caps=-all --bounding-set=-all --no-new-privs timeout 10 rudolf-display $A > /tmp/pr.log 2>&1) &
 sleep 7; for p in $(pgrep -x rudolf-display); do [ "$(awk '/^Uid/{print $2}' /proc/$p/status)" = 65534 ] && { grep -E '^(Uid|Groups|CapEff|CapBnd|NoNewPrivs):' /proc/$p/status | tr '\n' ' '; echo; echo "INPUTS $(ls -l /proc/$p/fd | grep -c /dev/input/)"; }; done
 wait; grep -E 'EACCES|EPERM' /tmp/pr.tr | sed 's/^[0-9]* */REF /; s/event[0-9]*/eventN/' | sort | uniq -c | head -40; tail -3 /tmp/pr.log; done; rudolf-display --xdeny nobody
 echo "XWD as nobody: $($S $T/setpriv --reuid 65534 --regid 65534 --clear-groups head -c 4096 /run/xvfb/Xvfb_screen0 2>/dev/null | wc -c) bytes of the software display's picture ($(ls -ld /run/xvfb /run/xvfb/* 2>/dev/null | tr '\n' ' '))"
