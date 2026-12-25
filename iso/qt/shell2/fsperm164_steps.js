@@ -16,7 +16,8 @@ const STEPS = String.raw`(function(){
   await until(()=>X.body.querySelector('tr[data-k="R:mine.txt"]'));return X};
  const shut=()=>wins.filter(w=>w!==X&&/^Properties/.test(w.el.querySelector('.t').textContent)).forEach(w=>w.close());
  /* Properties of a file of the drive, by its row's menu (Native draws that menu itself, above the window: there Alt+Enter, and its menu in Native's own test), then its tab Permissions */
- const open=async n=>{shut();await exp();const r=X.body.querySelector('tr[data-k="R:'+n+'"]');r.click();const b=r.getBoundingClientRect();
+ /* (the row waited for: a redraw of the drive's folder says "Loading…" for a moment, and the row was looked for just then) */
+ const open=async n=>{shut();await exp();const r=await until(()=>X.body.querySelector('tr[data-k="R:'+n+'"]'));r.click();const b=r.getBoundingClientRect();
   if(typeof oaNative=='function'&&oaNative())X.body.querySelector('.xc').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',altKey:true,bubbles:true,cancelable:true}));
   else{r.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:b.left+30,clientY:b.top+5}));(await until(()=>[...document.querySelectorAll('.ctx .cmi')].find(x=>x.querySelector('span').textContent=='Properties'))).click()}
   const W=await until(()=>wins.find(w=>w!==X&&/^Properties/.test(w.el.querySelector('.t').textContent)&&w.body.querySelector('[role=tab]')));
