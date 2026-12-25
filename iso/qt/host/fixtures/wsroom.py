@@ -2,7 +2,7 @@
 # the relay protocol's third version, as the Library's own relay's test has it (tests/flashpoint_relay_t.js), over real
 # WebSockets from loopback addresses of their own (each player another "computer"). It starts the relay it tests, stops it, and
 # prints a line for each check ("ok N what", "no N what - why") and "done".   python3 wsroom.py RUDOLF_DUEL PORT
-import base64, json, os, select, socket, struct, subprocess, sys, time
+import base64, json, os, re, select, socket, struct, subprocess, sys, time
 BIN, PORT = sys.argv[1], int(sys.argv[2])
 srv = None
 def start(code='FPRMAA', ver='0.36.0', game='flashpoint'):
@@ -126,6 +126,61 @@ try:
     ok('chat: a duel: seats 0 and 1, no team', d.raw == ['{"t":"room","code":"FPRMAA","chat":1}', '{"t":"paired","role":"host","chat":1}', U(1, 'room', 'good luck'), '{"t":"chat","no":"channel"}'] and heard([e], 'good luck') == [0], [d.raw, e.raw])
     d.close(); srv.wait(5); start(game='rifthelm'); o = P(rh(1, want='host', chat=0)); e = P(rh(1, want='join')); say(e, 'room', 'hello?'); o.pump(.1); was = list(o.raw); say(o, 'room', 'x'); o.pump(.1)
     ok('chat: a game that does not ask for it is told what it was told before, and hears nothing of it', was == ['{"t":"room","code":"FPRMAA"}', '{"t":"paired","role":"host"}'] and o.last.get('why') == 'bad' and o.closed, o.raw)
+    o.close(); srv.wait(5)
+    # voice (the same Part, step 3; the Library's tests/rifthelm_voice_t.js has the same checks for its own two relays)
+    B64 = lambda t: base64.b64encode(t.encode()).decode(); num = [0]
+    def speak(p, ch, t, **more): num[0] += 1; p.send(dict({'t': 'v', 'ch': ch, 'n': num[0], 'a': B64(t), 'e': 1}, **more))
+    def pcs(p): return [m for m in p.got if m.get('t') == 'v' and 'a' in m]
+    def heardv(ps, t): return [i for i, p in enumerate(ps) if any(m['a'] == B64(t) for m in pcs(p))]
+    def vnos(p): return [m['no'] for m in p.got if m.get('t') == 'v' and 'no' in m]
+    start(); h = P(host(voice=1)); g = [P(join(voice=1)) for _ in range(7)]; R = [h] + g; late = P(join(chat=1, voice=1))
+    ok('voice: a game that asks for it is told the relay carries it, and of chat nothing it did not ask', h.raw[0] == '{"t":"room","code":"FPRMAA","open":false,"size":16,"voice":1}' and all(x.got[0].get('voice') == 1 and 'chat' not in x.got[0] for x in g) and late.raw[0].endswith(',"chat":1,"voice":1}'), [h.raw, late.raw])
+    late.close(); h.send({'t': 'side', 'id': 0, 'side': 'A'})
+    for i, sd in enumerate(('A', 'A', 'B', 'B', None, 'A', 'A')):
+        h.send({'t': 'side', 'id': i + 1, 'side': sd})
+        if i != 5: h.send({'t': 'talk', 'id': i + 1, 'may': 'all'})
+    for i, x in enumerate(R):
+        if i != 7: x.send({'t': 'v', 'on': True})
+    pump(R, .1); speak(g[0], 'room', 'to all'); speak(g[0], 'team', 'to A'); speak(g[2], 'team', 'to B'); pump(R, .1); speak(h, 'team', 'host to A'); pump(R, .15)
+    ok('voice: speech to the battle reaches everyone let in with voice on, a side\'s that side only, and never the speaker', heardv(R, 'to all') == [0, 2, 3, 4, 5] and heardv(R, 'to A') == [0, 2] and heardv(R, 'to B') == [4] and heardv(R, 'host to A') == [1, 2], [pcs(x) for x in R])
+    ok('voice: the relay writes who speaks, and nothing but its own fields', g[1].raw[-1] == '{"t":"v","f":0,"ch":"team","n":%d,"a":"%s","e":1}' % (num[0], B64('host to A')) and pcs(g[1])[0]['f'] == 1 and all(re.fullmatch(r'\{"t":"v","f":\d+,"ch":"(room|team)","n":\d+,"a":"[A-Za-z0-9+/=]*"(,"e":1)?\}', r) for x in R for r in x.raw if '"a":' in r), g[1].raw)
+    speak(g[4], 'team', 'no side'); speak(g[5], 'room', 'uninvited'); speak(g[6], 'room', 'voice off'); pump(R, .15)
+    ok('voice: no side, not let in, voice off: heard by nobody, hearing nothing, and told why', vnos(g[4]) == ['side'] and vnos(g[5]) == ['wait'] and vnos(g[6]) == ['off'] and not any(heardv(R, t) for t in ('no side', 'uninvited', 'voice off')) and not pcs(g[5]) and not pcs(g[6]), [vnos(x) for x in g])
+    speak(g[2], 'room', 'forged 1', f=1, side='A', id=0); g[2].send('{"t":"v","f":1,"ch":"team","n":5,"a":"%s","e":1,"f":0,"to":"A","side":"A"}' % B64('forged 2')); pump(R, .15); f1 = [m for m in pcs(g[1]) if m['a'] == B64('forged 1')]
+    ok('voice: a seat, a side or a receiver the speaker puts in changes nothing', f1 and f1[0]['f'] == 3 and 'side' not in f1[0] and heardv(R, 'forged 2') == [4] and pcs(g[3])[-1]['f'] == 3, [f1, g[3].raw[-1:]])
+    n0, h0 = len(g[1].raw), len(h.raw); h.send('{"t":"g","k":"x","t":"v","f":4,"ch":"room","n":1,"a":"AAAA"}'); g[3].send('{"t":"g","k":"x","t":"v","f":1,"ch":"team","n":1,"a":"AAAA"}'); pump(R, .15); seen = g[1].raw[n0:] + h.raw[h0:]
+    ok('voice: speech hidden in a game message, the host\'s or a guest\'s, still begins as one', len(seen) == 2 and all(r.startswith('{"t":"g"') for r in seen) and json.loads(h.raw[-1])['t'] == 'g', seen)
+    speak(g[1], 'galaxy', 'nowhere'); g[1].send({'t': 'v', 'ch': 'room', 'n': 9, 'a': 'A' * 644}); g[1].send({'t': 'v', 'ch': 'room', 'n': 9, 'a': 'A' * 5000}); g[1].send({'t': 'v', 'ch': 'room', 'n': 1000000000, 'a': 'B' * 640, 'e': 1}); pump(R, .15)
+    ok('voice: an unknown channel and a piece over 480 bytes refused, 480 pass; one answer a second for each reason', vnos(g[1]) == ['channel', 'long'] and pcs(g[0])[-1]['a'] == 'B' * 640 and pcs(g[0])[-1]['n'] == 1000000000 and not g[1].closed, [vnos(g[1]), g[0].raw[-1:]])
+    for i in range(100): g[0].send({'t': 'v', 'ch': 'room', 'n': 1000 + i, 'a': 'AAAA'})
+    g[0].send({'t': 'g', 'k': 'still'}); pump(R, .3); q = sum(1 for m in pcs(g[1]) if 1000 <= m['n'] < 1100)
+    ok('voice: a hundred pieces at once: the first forty or so pass, one answer says "fast", and the game goes on', 36 <= q <= 48 and vnos(g[0]) == ['fast'] and not g[0].closed and any(m.get('k') == 'still' and m['f'] == 1 for m in h.got), [q, vnos(g[0])])
+    time.sleep(2.1)
+    for i in range(30): g[0].send({'t': 'v', 'ch': 'room', 'n': 2000 + i, 'a': 'AAAA'}); time.sleep(.058)
+    pump(R, .1); ok('voice: speech at its ordinary pace all passes', sum(1 for m in pcs(g[1]) if 2000 <= m['n'] < 2100) == 30 and vnos(g[0]) == ['fast'], vnos(g[0]))
+    time.sleep(.8)
+    for x in (h, g[0], g[1], g[2]): x.send({'t': 'v', 'ch': 'room', 'n': 3000, 'a': B64('many')})
+    pump(R, .05); g[3].send({'t': 'v', 'ch': 'room', 'n': 3000, 'a': B64('fifth')}); g[3].send({'t': 'v', 'ch': 'team', 'n': 3001, 'a': B64('own side')}); pump(R, .1); b, fifth, own = vnos(g[3]), heardv(R, 'fifth'), heardv(R, 'own side')
+    h.send({'t': 'v', 'ch': 'room', 'n': 3001, 'a': '', 'e': 1}); h.pump(.03); g[3].send({'t': 'v', 'ch': 'room', 'n': 3002, 'a': B64('now')}); pump(R, .1)
+    ok('voice: four speak at once in a channel; a fifth is told so, may speak to their side, and gets the first place free', b == ['busy'] and fifth == [] and own == [3] and heardv(R, 'now') == [0, 1, 2, 3, 5], [b, fifth, own, heardv(R, 'now')])
+    time.sleep(1); h.send({'t': 'talk', 'id': 2, 'may': 'hear'}); h.pump(.03); speak(g[1], 'room', 'silenced?'); speak(h, 'room', 'still here'); h.pump(.03); h.send({'t': 'side', 'id': 1, 'side': 'B'}); h.pump(.03); speak(g[2], 'team', 'new side'); g[2].pump(.03); g[0].send({'t': 'v', 'on': False}); g[0].pump(.03); speak(h, 'room', 'after off'); pump(R, .15)
+    ok('voice: silenced: hears, is not heard; changed sides: hears the new one; voice off: is sent nothing more; a place not given up is free again after a pause', vnos(g[1])[-1] == 'silenced' and not heardv(R, 'silenced?') and heardv(R, 'still here') == [1, 2, 3, 4, 5] and heardv(R, 'new side') == [1, 4] and heardv(R, 'after off') == [2, 3, 4, 5], [vnos(g[1]), heardv(R, 'still here'), heardv(R, 'new side'), heardv(R, 'after off')])
+    bad = []
+    for m in ({'a': '<b>x'}, {'a': 'AAAA', 'n': 1.5}, {'a': ''}, {'a': 7}, {'a': 'AAA'}, {'a': 'A==='}, {'a': 'AA=A'}, {'a': 'AAAA', 'n': -1}, {'a': 'AAAA', 'n': 1000000001}): x = P(join(voice=1)); x.send(dict({'t': 'v', 'ch': 'room', 'n': 1}, **m)); x.pump(.1); bad.append(x)
+    ok('voice: what is not a piece of speech lets its sender go, and only them', all(x.closed and x.last.get('why') == 'bad' for x in bad) and not h.closed and not g[1].closed, [x.raw for x in bad])
+    ok('voice: nobody told an address', not any('127.0.' in r for x in R + bad for r in x.raw))
+    h.close(); srv.wait(5); start(game='rifthelm'); rv = lambda pr, **o: dict({'t': 'hello', 'proto': pr, 'game': 'rifthelm', 'ver': '0.36.0', 'code': 'FPRMAA', 'voice': 1}, **o)
+    w = P(rv(2, want='host', size=4)); W = [w] + [P(rv(2, want='join')) for _ in range(3)]
+    for i in (1, 2, 3): w.send({'t': 'talk', 'id': i, 'may': 'all'})
+    for x in W: x.send({'t': 'v', 'on': True})
+    w.send({'t': 'at', 'at': '1234'}); W[1].send({'t': 'at', 'at': '1234'}); W[2].send({'t': 'at', 'at': '99'}); pump(W); speak(W[1], 'room', 'here'); speak(W[1], 'team', 'wing'); speak(W[2], 'room', 'alone'); pump(W, .15)
+    ok('voice: a wing: all of it, or those in one\'s system', heardv(W, 'here') == [0] and heardv(W, 'wing') == [0, 2, 3] and heardv(W, 'alone') == [], [x.raw[1:] for x in W])
+    w.close(); srv.wait(5); start(game='rifthelm'); d = P(rv(1, want='host')); e = P(rv(1, want='join'))
+    for x in (d, e): x.send({'t': 'v', 'on': True})
+    pump([d, e]); speak(e, 'room', 'luck'); speak(d, 'room', 'and you'); speak(d, 'team', 'no team'); pump([d, e], .1)
+    ok('voice: a duel: the two hear each other, as seats 0 and 1; it has no team', [m['f'] for m in pcs(d)] == [1] and [m['f'] for m in pcs(e)] == [0] and vnos(d) == ['channel'], [d.raw, e.raw])
+    d.close(); srv.wait(5); start(game='rifthelm'); o = P(rv(1, want='host', voice=0)); e = P(rv(1, want='join')); e.send({'t': 'v', 'on': True}); speak(e, 'room', 'hello?'); o.pump(.1); was = list(o.raw); o.send({'t': 'v', 'ch': 'room', 'n': 1, 'a': 'AAAA'}); o.pump(.1)
+    ok('voice: a game that does not ask for it is told what it was told before, and hears nothing of it', was == ['{"t":"room","code":"FPRMAA"}', '{"t":"paired","role":"host"}'] and o.last.get('why') == 'bad' and o.closed, o.raw)
 except Exception as e: ok('(error)', False, repr(e))
 finally:
     if srv and srv.poll() is None: srv.terminate(); srv.wait(5)
