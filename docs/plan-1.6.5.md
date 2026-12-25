@@ -604,6 +604,58 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
 12. **On Native, a maximised Oracle loses 4 px of its page at each side** (found on 2026-12-24, small): Chromium draws no edge of its own
    when maximised, and `oracle_client` cuts its 4 px all the same. As `rudolf-display` does it since 1.6.4: no edge cut then.
 
+13. **The seconds before the kernel, measured** (task FC-W of the functions check; 2026-12-25). The ThinkPad (T14 Gen 1, Secure Boot,
+   r2026122414) took 37 s before the kernel from fully off and 26 s after a restart. **Nothing in the start-up was changed: each choice
+   below is the owner's.** The answer: **Rudolf OS's own part is under 5 s (4.3 s measured, 4.7 s with a TPM), and
+   4 s of it is the boot menu waiting for a key.** The files are the same after a restart, so the 11 s between the two starts are the computer's own; so are, by these measures, some 20 s
+   of the 26. That last figure is worked out from QEMU, not yet read on the ThinkPad (the script for it is in HANDOFF.md, 2026-12-25).
+
+   **How it was measured:** r2026122414's own boot image, as released, in QEMU with OVMF and Secure Boot on (Rudolf OS's public certificate
+   enrolled; without it the start is refused, so the checks do run), KVM on GitHub's runner (an AMD EPYC), 3 starts of each, equal to
+   0.02 s in the steps below; every read of the drive written down. (Branch `fc164-watch-diag`, not for main: `diag/start_reads.py`, run
+   51770049452.) Not measured: a real firmware's own drive and USB code, which can be slower, and a real TPM chip.
+
+   | Step, in order | Reads | NVMe | USB, 40 MB/s | USB, 20 MB/s | USB, 10 MB/s |
+   |---|---|---|---|---|---|
+   | shim read and checked, the menu read and checked | 1.1 MB | 0.05 s | 0.05 s | 0.05 s | 0.06 s |
+   | **the menu waits** (`timeout 4` in `loader.conf`) | 0.1 MB | **4.03 s** | 4.03 s | 4.03 s | 4.03 s |
+   | `rudolf.efi` read, once | 13.5 MB | 0.003 s | 0.23 s | 0.57 s | 1.24 s |
+   | its signature checked (0.15 s), handed over, unpacked (0.04 s) | none | 0.25 s | 0.26 s | 0.26 s | 0.26 s |
+   | **together** | 14.8 MB | **4.3 s** | 4.6 s | 4.9 s | 5.6 s |
+
+   (The USB and slow-drive starts were made with the menu's wait at 0; the wait is the same clock on all.) A SATA drive held to 100 or
+   500 MB/s was within 0.1 s of NVMe. With a TPM (an emulated one) 0.4 s more: the firmware measures the 13.5 MB file as well. If the
+   ThinkPad's processor takes twice as long as the runner's for the check and the unpacking, that is 0.25 s more. `recovery.efi` is not
+   read at a normal start, only its first 64 KB.
+
+   **What could be saved:**
+
+   | Choice | Saves, each start | Risk | Test |
+   |---|---|---|---|
+   | **a. Nothing to build:** Settings › Update and recovery › Boot menu › Wait before starting: 2 seconds | 2.0 s | less time to choose Recovery mode; the space bar still stops the clock | there today; measured here: a wait of 2.03 s |
+   | **b. Settings also offers 1 second and "No wait (hold the space bar for the menu)"**: only the two lists (`boot30.js`, `settings_upd.c`); rudolfd takes 0 to 10 already | 3.0 s or 3.9 s | with no wait the menu, and so Recovery mode, comes only with a key held down; a firmware that wakes a USB keyboard late may miss it. So: never the default, and the words say it | in QEMU with Secure Boot: 1.03 s and 0.10 s, and the space bar held showed the menu. Needed: the same on the ThinkPad, the Vivobook and the Dell, each with a USB keyboard as well |
+   | **c. The disc's own wait 2 s instead of 4** (`loader.conf`; also INSTALL.TXT, README.TXT and Settings' "As on the disc (4 seconds)") | 2.0 s for everyone | a boot file changes: new installations have it, installed drives only after "Replace the boot files"; first-time users have less time to read the menu | the release's image in QEMU, then a, on each computer |
+   | d. The kernel packed with LZ4 | under 0.1 s on NVMe; **slower** from a USB stick | the file grows from 13.4 to about 19 MB, and two of them no longer fit the 30 MB start-up partition | worked out: not worth it |
+   | e. A smaller kernel | 0.02 s per MB (0.07 s at 20 MB/s) | drivers missing | not worth it for the time |
+   | f. Fewer checks | 0.15 s | Secure Boot weakened | **never** |
+
+   **The firmware's part, which only its own settings change:** on a ThinkPad (F1) those worth a look are the start-up order (Rudolf OS
+   first; a network start above it is waited for), Network Boot, and Boot Mode (Quick rather than Diagnostics). Not tried: the names are from
+   Lenovo's usual menus, and one setting is changed at a time.
+
+   **After an update with a new kernel** the start-up puts that update's start-up file in and restarts through the firmware once
+   (1.6.3 Part 13, item 8): one more whole pass, about 26 s on the ThinkPad, that one time. The handover without the firmware
+   would save it, and is what never arrived on the Dell: not to be brought back for this.
+
+   **A small thing worth building, wherever the choice falls:** "Where the time went" shows firmware, boot loader and unpacking only when
+   the firmware keeps a record (ACPI's FPDT). The boot menu always leaves its own (`LoaderTimeInitUSec`, `LoaderTimeMenuUSec`,
+   `LoaderTimeExecUSec`: from power-on to the menu's program, to the menu shown, to `rudolf.efi` being started; seen in QEMU). Read in
+   `rudolfd-boottime.inc` they would give the split on every UEFI computer, the menu's wait by itself. It only reads. Test: `boottime61_t.sh`
+   with those three files made by the test, wrong and missing ones too.
+
+   **Proposed order:** a today, on the owner's own computers; the ThinkPad's reading; then b with the split shown; c only if the owner wants
+   it for everyone.
+
 Not left open: track Q (Quake Engine) said it was finished on 2026-12-24; its checklist is in item 9's list.
 
 ### Part 17. SpreadsheetPro's missing functions (the owner, 2026-12-25: "Add the missing functions to the 1.6.5 plan")
