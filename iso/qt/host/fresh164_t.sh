@@ -5,6 +5,7 @@
 # password in their body as before. Through api() itself (fixtures/freshapi.c: rudolfd.c, each request a process of its own),
 # accounts made as the page makes them (fixtures/deskls.js: Ann an administrator, Bob a standard account).
 # Step 2 (41 and on): the accounts' record in rudolfd's storage copy (lsync), each change kept only with the permission it needs.
+# 1.6.5 (73 and on): a new password of at least 8 characters, measured by rudolfd; accounts with a shorter one as before.
 # Needs root (a private mount namespace for /run and /persist) and node.   sh fresh164_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 [ -z "$FR164_INNER" ] && exec env FR164_INNER=1 unshare -m sh "$0" "$@"
@@ -96,7 +97,9 @@ for f in /run/rudolf/fresh/*; do echo "install 1 Ann" > $f; done   # (all of the
 o=$(t "POST fresh/grant?for=install <$T/b"); ok "40. ...the ended ones cleared when the next is asked for" "$(has "$o" '200')$([ "$(ls /run/rudolf/fresh | wc -l)" = 1 ] && echo 1 || echo 0)" "$o"
 # ---- step 2: the accounts' record (lsync), rudolfd's copy compared with what is sent (fixtures/freshacct.js) ----
 rm -rf /run/rudolf/fresh; cp $T/t3 $T/t; node $HERE/fixtures/deskls.js $T/ls.json $T/keys.json || { echo "FAIL node"; exit 1; }
-mk() { node $HERE/fixtures/freshacct.js $T/ls.json "$@" > $T/lb || echo "FAIL freshacct $*"; }
+mk() { node $HERE/fixtures/freshacct.js $T/ls.json "$@" > $T/lb || echo "FAIL freshacct $*"; [ -n "$NOMS" ] || ms; }
+# (1.6.5: the new passwords just made shown to rudolfd beside their hashes, as the page does: accounts/newpw)
+ms() { while IFS= read -r l; do printf %s "$l" > $T/np; t "POST accounts/newpw <$T/np"; done < $T/ls.json.pw > $T/ms; }
 names() { node -e "const L=require('$T/ls.json'),u=JSON.parse(L.data.bd95user||'{\"accts\":[]}');console.log((u.accts||[u]).map(a=>a.n+':'+a.r).join(','))"; }
 hof() { node -e "const L=require('$T/ls.json'),u=JSON.parse(L.data.bd95user);console.log(((u.accts||[u]).find(a=>a.n=='$1')||{}).h||'')"; }
 noted() { node -e "const L=require('$T/ls.json');console.log(L.data.bd95note===require('fs').readFileSync('$T/ls.json.note','utf8')?1:0)"; }
@@ -104,26 +107,26 @@ gen() { node -e "console.log(require('$T/ls.json').gen)"; }
 held() { echo "$(has "$1" '"held":true')$(has "$1" "\"fresh\":\"$2\"")"; }
 B0=$(names)
 mk full same; o=$(t "POST lsync <$T/lb"); ok "41. lsync with the record unchanged: saved, nothing asked" "$(has "$o" '200')$([ "$(has "$o" '"held"')" = 0 ] && echo 1 || echo 0)$(noted)" "$o"
-mk full make Eve eve-pw user; PG=$(node -e "console.log(JSON.parse(require('fs').readFileSync('$T/lb')).gen)"); o=$(t "POST lsync <$T/lb")
+mk full make Eve eve-pw-12 user; PG=$(node -e "console.log(JSON.parse(require('fs').readFileSync('$T/lb')).gen)"); o=$(t "POST lsync <$T/lb")
 ok "42. an account made (whole storage sent) with no permission: the rest saved, the record kept as it was, the page told what to ask for" "$(has "$o" '200')$(held "$o" accounts/change)$(has "$o" '"why":"Make the account Eve"')$([ "$(names)" = "$B0" ] && echo 1 || echo 0)$(noted)" "$o $(names)"
 ok "43. ...numbered past the page's (its next start takes the copy's record back), said in the health log" "$([ "$(gen)" -gt "$PG" ] && echo 1 || echo 0)$(grep -q 'a change to the accounts was not kept (Make the account Eve): no permission came with it' $H && echo 1 || echo 0)" "$(gen) $PG"
-mk part make Eve eve-pw admin; o=$(t "POST lsync <$T/lb")
+mk part make Eve eve-pw-12 admin; o=$(t "POST lsync <$T/lb")
 ok "44. ...the same with the keys changed only (the native desktop's way): the record held, the other key saved" "$(held "$o" accounts/change)$(has "$o" '(an administrator)')$([ "$(names)" = "$B0" ] && echo 1 || echo 0)$(noted)" "$o $(names)"
 o=$(body Mal mal; t "POST fresh/grant?for=factory-reset <$T/b"); ok "45. ...so the administrator a script would have added gets no permission" "$(has "$o" '403')" "$o"
-GA=$(grant accounts/change Ann "$APW"); mk full make Eve eve-pw user; o=$(t "POST lsync <$T/lb !$GA")
+GA=$(grant accounts/change Ann "$APW"); mk full make Eve eve-pw-12 user; o=$(t "POST lsync <$T/lb !$GA")
 ok "46. with an administrator's permission for the accounts: made, said in the health log" "$(has "$o" '200')$([ "$(has "$o" '"held"')" = 0 ] && echo 1 || echo 0)$(names | grep -q 'Eve:user' && echo 1 || echo 0)$(grep -q 'the accounts were changed (Make the account Eve), allowed by Ann' $H && echo 1 || echo 0)" "$o $(names)"
 GB=$(grant accounts/own Bob "$BPW")
 ok "47. an account's own permission, with its own name and password (a standard account): given" "$([ ${#GB} = 64 ] && echo 1 || echo 0)$(grep -q 'Change your own password: allowed by uBobC3d4' $H && echo 1 || echo 0)" "$GB"
 mk part role Bob admin; o=$(t "POST lsync <$T/lb !$GB")
 ok "48. ...which cannot make Bob an administrator: held, said why" "$(held "$o" accounts/change)$(names | grep -q 'Bob:user' && echo 1 || echo 0)$(grep -q "for an account's own password, not an administrator's" $H && echo 1 || echo 0)" "$o $(names)"
-BH=$(hof Bob); mk part pw Bob bob-new; o=$(t "POST lsync <$T/lb")
+BH=$(hof Bob); mk part pw Bob bob-new-12; o=$(t "POST lsync <$T/lb")
 ok "49. Bob's own password changed with no permission: held, asks for Bob's own" "$(held "$o" accounts/own)$(has "$o" 'Change the password of Bob')$([ "$(hof Bob)" = "$BH" ] && echo 1 || echo 0)" "$o"
-GB=$(grant accounts/own Bob "$BPW"); AH=$(hof Ann); mk part pw Ann ann-new; o=$(t "POST lsync <$T/lb !$GB")
+GB=$(grant accounts/own Bob "$BPW"); AH=$(hof Ann); mk part pw Ann ann-new-12; o=$(t "POST lsync <$T/lb !$GB")
 ok "50. Bob's own permission used for Ann's password: held" "$(held "$o" accounts/own)$([ "$(hof Ann)" = "$AH" ] && echo 1 || echo 0)$(grep -q "was for another account's own password" $H && echo 1 || echo 0)" "$o"
-GB=$(grant accounts/own Bob "$BPW"); mk part pw Bob bob-new; o=$(t "POST lsync <$T/lb !$GB")
+GB=$(grant accounts/own Bob "$BPW"); mk part pw Bob bob-new-12; o=$(t "POST lsync <$T/lb !$GB")
 ok "51. ...and for Bob's own: kept (no administrator needed)" "$(has "$o" '200')$([ "$(has "$o" '"held"')" = 0 ] && echo 1 || echo 0)$([ "$(hof Bob)" != "$BH" ] && echo 1 || echo 0)" "$o"
 body Bob wrong; o=$(t "POST fresh/grant?for=accounts/own <$T/b"); ok "52. an own permission with a wrong password: refused" "$(has "$o" '403')$(has "$o" 'Wrong password')" "$o"
-o=$(body Bob bob-new; t "POST fresh/grant?for=accounts/change <$T/b"); ok "53. a standard account asking for the administrator's: refused" "$(has "$o" '403')$(has "$o" 'only an administrator')" "$o"
+o=$(body Bob bob-new-12; t "POST fresh/grant?for=accounts/change <$T/b"); ok "53. a standard account asking for the administrator's: refused" "$(has "$o" '403')$(has "$o" 'only an administrator')" "$o"
 node -e "process.stdout.write(JSON.stringify({n:'Ann',p:process.argv[1],why:'x',for:'accounts/own'}))" "$APW" > $T/b; o=$(t "POST desktop/admin <$T/b")
 ok "54. the native administrator's prompt never gives an own permission (400)" "$(has "$o" '400')$([ "$(has "$o" '"grant"')" = 0 ] && echo 1 || echo 0)" "$o"
 GA=$(grant accounts/change Ann "$APW"); BH=$(hof Bob); mk full pw Bob reset-by-ann; o=$(t "POST lsync <$T/lb !$GA")
@@ -136,25 +139,25 @@ mk full rename Bob Robert; o=$(t "POST lsync <$T/lb"); mk part last Ann; o2=$(t 
 ok "59. a name changed, a sign-in's own update (keys, last sign-in): nothing asked" "$(has "$o" '200')$(has "$o2" '200')$([ "$(echo "$o$o2" | grep -c '"held"')" = 0 ] && echo 1 || echo 0)$(names | grep -q 'Robert:user' && echo 1 || echo 0)" "$o $o2"
 GA=$(grant accounts/change Ann "$APW"); mk full same; o=$(t "POST lsync <$T/lb !$GA"); mk full remove Eve; o2=$(t "POST lsync <$T/lb !$GA")
 ok "60. a permission sent with a save that needs none is not used up by it" "$(has "$o" '200')$(has "$o2" '200')$([ "$(has "$o2" '"held"')" = 0 ] && echo 1 || echo 0)$([ "$(names | grep -c 'Eve:')" = 0 ] && echo 1 || echo 0)" "$o $o2"
-GX=$(grant factory-reset Ann "$APW"); mk full make Zed zz user; o=$(t "POST lsync <$T/lb !$GX")
+GX=$(grant factory-reset Ann "$APW"); mk full make Zed zed-pw-12 user; o=$(t "POST lsync <$T/lb !$GX")
 ok "61. another request's permission (factory-reset): held" "$(held "$o" accounts/change)$(grep -q 'was given for another request' $H && echo 1 || echo 0)" "$o"
 GA=$(grant accounts/change Ann "$APW"); timeout 4 tail -f /dev/null; o=$(t "POST lsync <$T/lb !$GA"); ok "62. an ended one: held" "$(held "$o" accounts/change)$(grep -q 'not kept (Make the account Zed): the permission it carried had ended' $H && echo 1 || echo 0)" "$o"
 o=$(t "POST accounts/change <$T/e"; t "POST accounts/own <$T/e"); ok "63. the two permissions' names are never asked of a request with that path" "$([ "$(echo "$o" | grep -c '"fresh"')" = 0 ] && echo 1 || echo 0)" "$o"
-GS=$(grant fresh/switch Ann "$APW"); t "POST fresh/switch?on=0 <$T/e !$GS" > /dev/null; mk part make Zed zz user; o=$(t "POST lsync <$T/lb")
+GS=$(grant fresh/switch Ann "$APW"); t "POST fresh/switch?on=0 <$T/e !$GS" > /dev/null; mk part make Zed zed-pw-12 user; o=$(t "POST lsync <$T/lb")
 ok "64. Ask again off: the accounts change as in 1.6.3" "$(has "$o" '200')$([ "$(has "$o" '"held"')" = 0 ] && echo 1 || echo 0)$(names | grep -q 'Zed:user' && echo 1 || echo 0)" "$o"
 t "POST fresh/switch?on=1 <$T/e" > /dev/null
 # the first accounts: a new computer's record (one administrator "admin", password "admin", the older hash), and no record at all
 node -e "const h=require('crypto').createHash('sha256').update('bd95:admin').digest('hex');require('fs').writeFileSync('$T/ls.json',JSON.stringify({gen:3,data:{bd95user:JSON.stringify({accts:[{n:'admin',h,r:'admin'}]})}}))"
-mk full setup admin Owner owner-pw; o=$(t "POST lsync <$T/lb")
+mk full setup admin Owner owner-pw-1; o=$(t "POST lsync <$T/lb")
 ok "65. the setup's first account (a11y25.js: the new computer's record renamed and its password set, in one save): nothing asked" "$(has "$o" '200')$([ "$(has "$o" '"held"')" = 0 ] && echo 1 || echo 0)$(names | grep -q 'Owner:admin' && echo 1 || echo 0)" "$o"
-mk full pw Owner owner-2; o=$(t "POST lsync <$T/lb"); ok "65b. ...after which its own password changed with nothing: held" "$(held "$o" accounts/own)" "$o"
-mk full make Kid kid-pw user; o=$(t "POST lsync <$T/lb"); ok "66. ...after which the record is guarded (an account made: held)" "$(held "$o" accounts/change)" "$o"
+mk full pw Owner owner-pw-2; o=$(t "POST lsync <$T/lb"); ok "65b. ...after which its own password changed with nothing: held" "$(held "$o" accounts/own)" "$o"
+mk full make Kid kid-pw-12 user; o=$(t "POST lsync <$T/lb"); ok "66. ...after which the record is guarded (an account made: held)" "$(held "$o" accounts/change)" "$o"
 echo '{"gen":1,"data":{"x":"1"}}' > $T/ls.json; mk part make First first-pw admin; o=$(t "POST lsync <$T/lb")
 ok "67. no record yet: the first account kept" "$(has "$o" '200')$(names | grep -q 'First:admin' && echo 1 || echo 0)" "$o"
 # accounts from before ids, and the page's older password hash
-mk full legacy First old-pw; t "POST lsync <$T/lb !$(grant accounts/own First first-pw)" > /dev/null; mk full noid; o=$(t "POST lsync <$T/lb")
+node $HERE/fixtures/freshacct.js $T/ls.json full legacy First old-pw > $T/lb && node -e "const f=require('fs'),b=JSON.parse(f.readFileSync('$T/lb'));delete b.part;f.writeFileSync('$T/ls.json',JSON.stringify(b))"; mk full noid; o=$(t "POST lsync <$T/lb")
 ok "68. ids taken away (an older record): the same accounts, by their password, nothing asked" "$(has "$o" '200')$([ "$(has "$o" '"held"')" = 0 ] && echo 1 || echo 0)" "$o"
-GL=$(grant accounts/own First old-pw); mk part pw First new-p2; o=$(t "POST lsync <$T/lb !$GL")
+GL=$(grant accounts/own First old-pw); mk part pw First new-p2-12; o=$(t "POST lsync <$T/lb !$GL")
 ok "69. an older hash moved to the new one at a sign-in (core25.js pwCheck): its own permission from the old password, kept" "$([ ${#GL} = 64 ] && echo 1 || echo 0)$(has "$o" '200')$(hof First | grep -q '^p2\$' && echo 1 || echo 0)" "$GL $o"
 mk full rename First Primo; o=$(t "POST lsync <$T/lb"); ok "70. ...and renamed with no id: the same account, nothing asked" "$(has "$o" '200')$(names | grep -q 'Primo:admin' && echo 1 || echo 0)" "$o"
 # roles as the page reads them (an administrator or not), and the entries it drops when it starts (no name or no password)
@@ -162,4 +165,46 @@ node -e "require('fs').writeFileSync('$T/ls.json',JSON.stringify({gen:9,data:{bd
 mk full role Cy user; o=$(t "POST lsync <$T/lb"); mk full remove Ghost; o2=$(t "POST lsync <$T/lb")
 ok "71. a role read as the page reads it (none to \"user\"), and an entry with no password dropped as the page drops it: nothing asked" "$(has "$o" '200')$(has "$o2" '200')$([ "$(echo "$o$o2" | grep -c '"held"')" = 0 ] && echo 1 || echo 0)" "$o $o2"
 mk full role Cy admin; o=$(t "POST lsync <$T/lb"); ok "72. ...but that account made an administrator: held" "$(held "$o" accounts/change)" "$o"
+# ---- 1.6.5 (docs/plan-1.6.5.md Part 9, item 1): a new password is at least 8 characters, and nobody with a shorter one is locked out ----
+rm -rf /run/rudolf/fresh /run/rudolf/newpw; ANN_PW=abcd BOB_PW=k node $HERE/fixtures/deskls.js $T/ls.json $T/keys.json || { echo "FAIL node"; exit 1; }
+# (accounts from before the rule: an administrator with 4 characters, a standard account with 1, one with 4 in the page's older hash)
+direct() { node $HERE/fixtures/freshacct.js $T/ls.json full "$@" > $T/lb && node -e "const f=require('fs'),b=JSON.parse(f.readFileSync('$T/lb'));f.writeFileSync('$T/ls.json',JSON.stringify(b))"; }
+direct make Lee x user; direct legacy Lee wxyz
+short() { echo "$(has "$1" '"held":true')$(has "$1" '"short":true')"; }
+kept() { echo "$(has "$1" '200')$([ "$(has "$1" '"held"')" = 0 ] && echo 1 || echo 0)"; }
+np() { node -e "process.stdout.write(JSON.stringify(Object.assign(JSON.parse(require('fs').readFileSync('$T/ls.json.pw','utf8').split('\n')[0]),JSON.parse(process.argv[1]||'{}'))))" "$1" > $T/np; t "POST accounts/newpw <$T/np"; }
+body Ann abcd; o=$(t "POST desktop/admin <$T/b"; t "POST fresh/grant?for=factory-reset <$T/b"; t "POST desktop/login <$T/b")
+ok "73. an administrator whose password has 4 characters: the prompt, a permission and the native sign-in take it as before" "$([ "$(echo "$o" | grep -c '200')" = 3 ] && echo 1 || echo 0)" "$o"
+body Bob k; # (its files are on the disk, which a tmpfs cannot encrypt: the sign-in gets as far as opening them, past the password)
+o=$(t "POST desktop/login <$T/b" | sed 's/500 Error.*Your files could not be opened.*/200 past the password/'; t "POST fresh/grant?for=accounts/own <$T/b"); ok "74. ...a standard account's of 1 character: its password opens the sign-in, and confirms for itself" "$([ "$(echo "$o" | grep -c '200')" = 2 ] && echo 1 || echo 0)" "$o"
+mk part last Ann; o=$(t "POST lsync <$T/lb"); mk full last Bob; o2=$(t "POST lsync <$T/lb"); mk full rename Bob Rob; o3=$(t "POST lsync <$T/lb"); mk full rename Rob Bob; t "POST lsync <$T/lb" > /dev/null
+ok "75. ...and their record saved (a sign-in's own update, a new name): nothing asked, nothing held" "$(kept "$o")$(kept "$o2")$(kept "$o3")" "$o $o2 $o3"
+GA=$(grant accounts/change Ann abcd); mk part role Bob admin; o=$(t "POST lsync <$T/lb !$GA"); GA=$(grant accounts/change Ann abcd); mk full make New 'eight888' user; o2=$(t "POST lsync <$T/lb !$GA")
+ok "76. ...a role changed, another account made beside them: kept, theirs not measured" "$(kept "$o")$(kept "$o2")$(names | grep -q 'Bob:admin.*New:user' && echo 1 || echo 0)" "$o $o2 $(names)"
+NOMS=1; mk part pw Lee wxyz; o=$(np '{"own":"Lee"}'); GL=$(grant accounts/own Lee wxyz); o2=$(t "POST lsync <$T/lb !$GL")
+ok "77. a password of 4 characters moved from the page's older hash at a sign-in: measured as the account's own, kept" "$(has "$o" 200)$(kept "$o2")$(hof Lee | grep -q '^p2\$' && echo 1 || echo 0)" "$o $o2"
+mk part pw Lee other; o=$(np '{"own":"Lee"}'); o2=$(np '{"own":"Nobody"}'); ok "78. ...but only its own: another short one under its name, or under nobody's, is refused (counted as a wrong sign-in)" "$(has "$o" 403)$(has "$o2" 403)" "$o $o2"
+body Ann abcd; t "POST desktop/admin <$T/b" > /dev/null   # (a right one: the count of wrong ones begins again)
+mk part pw Bob seven77; o=$(np); ok "79. a new password of 7: refused, said how many" "$(has "$o" 400)$(has "$o" 'at least 8 characters')" "$o"
+GB=$(grant accounts/own Bob k); o=$(t "POST lsync <$T/lb !$GB"); GA=$(grant accounts/change Ann abcd); o2=$(t "POST lsync <$T/lb !$GA"); GO=$(grant accounts/own Bob k)
+ok "80. ...and sent in the record all the same, with Bob's own permission and with an administrator's: held, the old password stays" "$(short "$o")$(short "$o2")$([ ${#GO} = 64 ] && echo 1 || echo 0)$(grep -q 'the new password of Bob was not shown to be at least 8 characters long' $H && echo 1 || echo 0)" "$o $o2"
+mk part pw Bob eight888; o=$(np); GB=$(grant accounts/own Bob k); o2=$(t "POST lsync <$T/lb !$GB"); o3=$(body Bob eight888; t "POST fresh/grant?for=accounts/own <$T/b"; body Bob k; t "POST fresh/grant?for=accounts/own <$T/b")
+ok "81. one of 8: measured, kept, and it is the account's from then on (the old one no more)" "$(has "$o" 200)$(kept "$o2")$(has "$o3" 200)$(has "$o3" 403)" "$o $o2 $o3"
+mk part pw Bob "$(node -e 'console.log("e\u0301".repeat(7))')"; o=$(np); mk part pw Bob "$(node -e 'console.log("e\u0301".repeat(7)+"\u{1F469}\u200D\u{1F4BB}")')"; o2=$(np)
+ok "82. counted as a person counts: 7 letters with accents typed apart refused, an emoji of three parts makes the 8th" "$(has "$o" 400)$(has "$o2" 200)" "$o $o2"
+mk part pw Bob nine99999; o=$(np '{"p":"nine99998"}'); GB=$(grant accounts/own Bob eight888); o2=$(t "POST lsync <$T/lb !$GB")
+ok "83. a hash shown with another password: refused, and the record with it held" "$(has "$o" 400)$(short "$o2")" "$o $o2"
+GS=$(grant fresh/switch Ann abcd); t "POST fresh/switch?on=0 <$T/e !$GS" > /dev/null; mk full make Kid kid user; o=$(np); o1=$(t "POST lsync <$T/lb"); mk full make Kid kid-1234 user; o2=$(np); o3=$(t "POST lsync <$T/lb")
+ok "84. Ask again before system changes off: the length still counts (3 held, 8 kept)" "$(has "$o" 400)$(short "$o1")$(has "$o2" 200)$(kept "$o3")$(names | grep -q 'Kid:user' && echo 1 || echo 0)" "$o $o1 $o2 $o3"
+t "POST fresh/switch?on=1 <$T/e" > /dev/null
+mk full make Pat pat admin; GA=$(grant accounts/change Ann abcd); o=$(t "POST lsync <$T/lb !$GA"); GR=$(grant accounts/restore Bob eight888); GR2=$(grant accounts/restore Kid kid-1234); o2=$(t "POST lsync <$T/lb !$GR")
+ok "85. a backup's accounts, an old password of 3 among them: held with the permission to change accounts, kept with an administrator's to restore; a standard account gets none" "$(short "$o")$(kept "$o2")$([ -z "$GR2" ] && echo 1 || echo 0)$(names | grep -q 'Pat:admin' && echo 1 || echo 0)$(grep -q "the accounts were replaced with a backup's" $H && echo 1 || echo 0)" "$o $o2 $GR2"
+ok "86. what is written down: root's file, no password, no hash, only what it was made to" "$([ "$(stat -c '%a %u' /run/rudolf/newpw)" = '600 0' ] && echo 1 || echo 0)$([ -z "$(tr -d '0-9a-f\n' < /run/rudolf/newpw)" ] && echo 1 || echo 0)$(! grep -rqE 'eight888|kid-1234|seven77|p2\$' /run/rudolf/newpw $H && echo 1 || echo 0)" "$(cat /run/rudolf/newpw)"
+node -e "const c=require('crypto');let s='';for(let i=0;i<64;i++)s+=c.createHash('sha256').update('x'+i).digest('hex')+'\n';require('fs').writeFileSync('/run/rudolf/newpw',s)"
+mk part pw Bob bounded99; o=$(np); GB=$(grant accounts/own Bob eight888); o2=$(t "POST lsync <$T/lb !$GB"); ok "87. ...and it never grows past 64: the oldest goes, the newest counts" "$(has "$o" 200)$(kept "$o2")$([ "$(wc -l < /run/rudolf/newpw)" = 64 ] && echo 1 || echo 0)" "$o $o2 $(wc -l < /run/rudolf/newpw)"
+node -e "const h=require('crypto').createHash('sha256').update('bd95:admin').digest('hex');require('fs').writeFileSync('$T/ls.json',JSON.stringify({gen:3,data:{bd95user:JSON.stringify({accts:[{n:'admin',h,r:'admin'}]})}}))"
+mk full setup admin Owner own1; o=$(t "POST lsync <$T/lb"); o2=$(grant accounts/own Owner own1)
+ok "88. the first account of a new computer is never held (a backup restored there, or an answer lost on the way): a setup always ends with a way in" "$(kept "$o")$([ ${#o2} = 64 ] && echo 1 || echo 0)" "$o $o2"
+o=$(t "GET accounts/newpw"; printf '{"h":"x","p":"longenough"}' > $T/b; t "POST accounts/newpw <$T/b"; t "POST accounts/newpw <$T/e"); ok "89. GET, a hash that is not one, nothing at all: 400" "$([ "$(echo "$o" | grep -c '400')" = 3 ] && echo 1 || echo 0)" "$o"
+o=$(t "GET fresh/switch"); ok "90. the page is told the rule is there (pwmin)" "$(has "$o" '"pwmin":8')" "$o"
 echo "fresh164: $((N-F))/$N passed"; [ $F = 0 ]

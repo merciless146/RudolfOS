@@ -27,13 +27,17 @@ echo done >> $D/hand.log
 X
 chmod 755 $T/apps/rudolf-settings
 J() { node -e 'const [op,nn,pr,pdel]=process.argv.slice(1);process.stdout.write("usrapply "+JSON.stringify({op,nn,p1:"",p2:"",cn:"",cp1:"",cp2:"",cr:"user",pr:JSON.parse(pr),pdel:JSON.parse(pdel)}))' "$@"; }
+JP() { node -e 'const [op,p]=process.argv.slice(1);process.stdout.write("usrapply "+JSON.stringify({op,nn:"",p1:p,p2:p,cn:"",cp1:"",cp2:"",cr:"user",pr:[],pdel:[]}))' "$@"; }
 { J 'not it' Annie '[]' '[]'; echo
   J "$PW" '' '[[1,"Mallory","admin"]]' '[]'; echo
   J "$PW" '' '[]' '[[0,"Ann"]]'; echo
   J "$PW" Annie '[[1,"Bob","admin"]]' '[]'; echo
   echo 'usrapply alert(1)'
   echo 'something else'
-  echo 'usrapply {"op":"x"}'; } > $T/ask
+  echo 'usrapply {"op":"x"}'
+  # (1.6.5, docs/plan-1.6.5.md Part 9, item 1: a new password handed over is measured by the page too, whatever the native form let through)
+  JP "$PW" seven77; echo
+  JP "$PW" eight888; echo; } > $T/ask
 python3 $HERE/fixtures/native_rd.py $PORT $D > $T/rd.log 2>&1 & RDP=$!
 Xvfb $DSP -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
 export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1
@@ -62,7 +66,8 @@ ok "5. the right password, a new name and Bob made an administrator: made by the
 ok "6. ...and in the page's storage, in rudolfd's copy before the answer came (what the native Settings reads)" "$([ "$(users)" = 'Annie:admin Bob:admin Old:user Keyed:user' ] && echo 1)" "$(users)"
 ok "7. a line that is not JSON: never given to the page (\"Nothing was changed.\"); a line that is not usrapply: no answer; a change the page refuses: said" "$([ "$(A 5)" = '{"ok":false,"m":"Nothing was changed."}' ] && [ "$(A 6)" = '{"ok":false,"m":"The current password is incorrect. Nothing was changed."}' ] && echo 1)" "$(A 5) / $(A 6)"
 ok "8. no page of one action left behind (each closed itself after answering), no window shown for it" "$(w8 '[ "$(grep -c "^app do-storgo" $D/state)" = 0 ]' 20 && ! grep '^client ' $D/state | grep -q 'do-storgo' && echo 1)" "$(grep '^app \|^client ' $D/state)"
-ok "9. the form's words never in the shell's log nor the stand-in's (the password, the account names asked for)" "$(! grep -q -e "$PW" -e Mallory $T/native.log $T/rd.log $D/calls && echo 1)"
+ok "9. the form's words never in the shell's log nor the stand-in's (the password, the account names asked for)" "$(! grep -q -e "$PW" -e Mallory -e eight888 $T/native.log $T/rd.log $D/calls && echo 1)"
 ok "10. the native Settings: its Apply hands the change over (rui_shell_hand), and only a Settings started without the socket opens the page's User Settings to finish" "$(grep -q 'int sent = rui_shell_hand(j->str, hand_done, NULL); explicit_bzero(j->str, j->len)' $HERE/../../sys/apps/settings_usr.c && grep -q 'if (sent) { HANDING = 1;' $HERE/../../sys/apps/settings_usr.c && echo 1)"
+ok "11. (1.6.5) a new password of 7 handed over: refused by the page, said; one of 8: made" "$([ "$(A 7)" = '{"ok":false,"m":"Use a password of at least 8 characters."}' ] && [ "$(A 8)" = '{"ok":true,"m":"Saved. Password updated."}' ] && echo 1)" "$(A 7) / $(A 8)"
 kill $NP 2>/dev/null
 echo "$((N-F))/$N passed"; [ $F = 0 ]

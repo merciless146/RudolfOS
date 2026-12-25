@@ -293,7 +293,7 @@ elif ph=='G':
     ok('setup page',w("!!document.querySelector('.dsetup .dsgo')",60),g.js("(document.querySelector('.dsetup')||{}).innerText"))
     shot('setup')
     g.js("(()=>{const f=document.querySelector('.dsform');f.querySelector('.dp1').value='abc';f.querySelector('.dp2').value='abc';f.querySelector('.dsgo').click();return 1})()")
-    ok('short password refused',w("document.querySelector('.dserr').textContent.includes('4 characters')",20))
+    ok('short password refused',w("document.querySelector('.dserr').textContent.includes('8 characters')",20))
     g.js("(()=>{const f=document.querySelector('.dsform');f.querySelector('.dp1').value='secret12';f.querySelector('.dp2').value='secret12';f.querySelector('.dsgo').click();return 1})()")
     ok('setup shows progress',w("!document.querySelector('.dsprog').hidden",30))
     ok('setup finished, terminal open',w("!!wins.find(w=>w.term)&&!!wins.find(w=>w.term).term.cur()",420),g.js("(document.querySelector('.dsetup')||{innerText:''}).innerText")+' | '+g.sh('cat /run/rudolf/job.log | grep -v progress | tail -5',20))

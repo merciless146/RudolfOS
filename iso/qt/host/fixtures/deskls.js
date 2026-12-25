@@ -1,6 +1,6 @@
 // 1.5.9 (plan Part 12): an lsync copy (the page's localStorage, as rudolfd keeps it) with accounts made exactly as the
 // page makes them (core25.js pwMake, acct50.js acctNew: Node's WebCrypto is the browser's), and what each account's
-// keys must be, for deskapi59_t.sh.   node deskls.js OUT.json KEYS.json
+// keys must be, for deskapi59_t.sh.   node deskls.js OUT.json KEYS.json   (ANN_PW, BOB_PW: other passwords)
 const {webcrypto: c} = require('crypto'), fs = require('fs'); const s = c.subtle;
 const b64e = u => Buffer.from(u instanceof ArrayBuffer ? new Uint8Array(u) : u).toString('base64'), b64d = x => new Uint8Array(Buffer.from(x, 'base64'));
 const hex = u => Buffer.from(u instanceof ArrayBuffer ? new Uint8Array(u) : u).toString('hex');
@@ -11,7 +11,7 @@ const enc = async (key, bytes) => { const iv = c.getRandomValues(new Uint8Array(
 const hdKey = async (raw, id) => hex(await s.deriveBits({name: 'HKDF', hash: 'SHA-512', salt: new TextEncoder().encode('rudolf-os home folder'), info: new TextEncoder().encode(id)}, await s.importKey('raw', raw, 'HKDF', false, ['deriveBits']), 512));
 (async () => {
   const K = {}, accts = [];
-  for (const [n, pw, r, disk, id] of [['Ann', 'pw-ann ü', 'admin', 0, 'uAnnA1b2'], ['Bob', 'bob-pass', 'user', 1, 'uBobC3d4']]) {
+  for (const [n, pw, r, disk, id] of [['Ann', process.env.ANN_PW || 'pw-ann ü', 'admin', 0, 'uAnnA1b2'], ['Bob', process.env.BOB_PW || 'bob-pass', 'user', 1, 'uBobC3d4']]) {
     const ks = b64e(c.getRandomValues(new Uint8Array(16))), pk = await s.importKey('raw', await bits(pw, ks, 256), {name: 'AES-GCM'}, false, ['encrypt', 'decrypt']);
     const raw = c.getRandomValues(new Uint8Array(32));
     const a = {n, h: await pwMake(pw), r, id, ks, fk: await enc(pk, raw), last: r == 'admin' ? 1000 : 2000}; if (disk) a.disk = 1;

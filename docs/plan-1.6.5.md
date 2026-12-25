@@ -211,6 +211,17 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    and one line on what a forgotten password means for the account's encrypted files and what gets them back (the account's
    recovery, as Part 8 of 1.6.4 left it). Existing accounts are not made to change theirs; Settings' Change password follows the
    same rule.
+   **Built (2026-12-25, task FS, branch `setup165-pwlen`; waits on the owner's merge).** One rule in two places that are checked against
+   each other: `desktop/pwlen65.js` (the page) and `iso/sys/rudolf-pwlen.h` (rudolfd, `rudolf-debian`, the native Settings), counting
+   as a person counts. Where it holds: the setup, User Settings' own new password and new account, an administrator's reset, the
+   native Settings (its form, and the page's Apply it hands over to), the Linux password (setup and change). The Command Prompt and the
+   install set no account password; the disk's, a shared folder's and the hotspot's had 8 already. A keyring's password, asked for by a
+   Linux program, is that program's own and is left alone.
+   *rudolfd's half:* the accounts' record holds hashes only, so the page shows rudolfd each new password beside its hash
+   (`accounts/newpw`, docs/api.md), and a record with a hash it has not measured is held, whatever permission it carries. The first
+   accounts of a computer are never held for it (the setup asks before its last step instead), so a setup always ends with a way in;
+   a backup's accounts come back under a permission of their own (`accounts/restore`).
+   *Left for later steps:* each step's own focus and heading for the screen reader when the setup turns a page.
 2. **Protect your account (Claude: the checks; the page by Freebuff, reviewed):** one skippable step offering two-step sign-in
    (TOTP), a security key and a fingerprint (1.6.4 Parts 3 and 7), each only when the computer has what it needs (a reader, a
    key plugged in), each set up by the same code as Settings' (the administrator prompt not needed: the account is being made).

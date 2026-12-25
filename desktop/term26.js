@@ -175,7 +175,7 @@ function debSetupPage(W){const st=DEB.st;W.setTitle('Set up Linux (Debian 13)');
  <div class='r2'><label>Linux password</label><input class='dp1' type='password' autocomplete='new-password'><label>Type it again</label><input class='dp2' type='password' autocomplete='new-password'></div>
  <div class='rmrow' style='justify-content:flex-start'><button class='dsgo pri'>Set up Debian</button></div>`;
  f.querySelector('.dsgo').onclick=async()=>{const a=f.querySelector('.dp1').value,b=f.querySelector('.dp2').value;err.textContent='';
-  if(a.length<4)return err.textContent='The password needs at least 4 characters.';if(a!=b)return err.textContent='The two passwords are different.';if(/[:\n]/.test(a))return err.textContent='The password cannot contain : or a line break.';
+  if(!pwLong(a))return err.textContent=PW_SHORT;if(a!=b)return err.textContent='The two passwords are different.';if(/[:\n]/.test(a))return err.textContent='The password cannot contain : or a line break.';
   try{await lxApi('debian/setup',a)}catch(e){return err.textContent=e.message}
   f.hidden=true;const pg=W.body.querySelector('.dsprog');pg.hidden=false;const step=pg.querySelector('.dsstep'),bar=pg.querySelector('.dsbar i');
   const j=await lxJobWait(l=>{let m;if((m=/^step (.*)/.exec(l)))step.textContent=m[1]+'…';else if((m=/^progress (\d+)/.exec(l)))bar.style.width=m[1]+'%';else if(/^done /.test(l)){step.textContent=l.slice(5);bar.style.width='100%'}});
@@ -218,7 +218,7 @@ async function debPasswd(msg){if(!await elevate('Change the Linux password (the 
  const o=document.createElement('div');o.className='rmodal debpw';o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Change the Linux password'><h3>Change the Linux password</h3><p class='msg'>Debian asks for it when you use <code>sudo</code>. Your Rudolf OS password does not change.</p><div class='r2'><label>New Linux password</label><input class='dp1' type='password' autocomplete='new-password'><label>Type it again</label><input class='dp2' type='password' autocomplete='new-password'></div><p class='msg dperr' style='color:#b91c1c'></p><div class='rmrow'><button class='c'>Cancel</button><button class='pri y'>Change</button></div></div>`;
  document.body.appendChild(o);const q=s=>o.querySelector(s),err=q('.dperr');q('.c').onclick=()=>o.remove();q('.dp1').focus();
  q('.y').onclick=async()=>{const a=q('.dp1').value,b2=q('.dp2').value;err.textContent='';
-  if(a.length<4)return err.textContent='The password needs at least 4 characters.';if(a!=b2)return err.textContent='The two passwords are different.';if(/[:\n]/.test(a))return err.textContent='The password cannot contain : or a line break.';
+  if(!pwLong(a))return err.textContent=PW_SHORT;if(a!=b2)return err.textContent='The two passwords are different.';if(/[:\n]/.test(a))return err.textContent='The password cannot contain : or a line break.';
   q('.y').disabled=true;try{await lxApi('debian/passwd',a)}catch(e){q('.y').disabled=false;return err.textContent=e.message}
   const j=await lxJobWait();o.remove();const t=j.status==0?'The Linux password is changed.':'The password was not changed: '+((j.log||'').trim().split('\n').pop()||'error');if(msg)msg.textContent=t;notify('Linux password',t,{kind:j.status==0?'info':'error'})}}
 /* ---------- daily updates (quiet; skipped while a terminal is open or another task runs) ---------- */

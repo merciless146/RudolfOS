@@ -1409,6 +1409,36 @@ async function checkHealth() {
     ok('H5. The memory event\'s "⚡ Why?": Blitzen asked about that event (storgo hlwhy 2)', /storgo hlwhy 2/.test(acts()), lines('act').slice(-2)) }
   natStop();
 }
+// ---- User Settings: a new password's hint under its box as it is typed, and its 8 characters (1.6.5, docs/plan-1.6.5.md Part 9, item 1;
+//      pwlen65.js, settings_usr.c): the words, where they stand and their colour as the page's, light and dark; a short one never sent
+async function checkPwLen() {
+  const TYPED = [['np1', 'seven77', 0], ['np1', 'abcdefgh', 1], ['np1', 'Summer26', 2], ['np1', 'horse battery', 3], ['np1', 'correct horse battery', 4]];
+  for (const mode of ['light', 'dark']) {
+    const {ctx, p} = await signin(mode); await pgOpen(p, 'usr'); for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(200) }
+    natStart('usr'); await until(() => rect('body') && line('page') == 'usr', 20000); await wait(1500); const gap0 = rect('np2')[1] - rect('np1')[1];
+    for (const [box, pw, h] of TYPED) { const other = box == 'np1' ? 'cp1' : 'np1', tag = `${mode} ${box} "${pw}"`;
+      for (const b of [other, box]) { await p.click('#' + b); await p.keyboard.press('Control+a'); await p.keyboard.press('Backspace') } await p.keyboard.type(pw); await p.clock.runFor(500);
+      for (const b of [other, box]) { click(rect(b)); await wait(150); xdo('key ctrl+a BackSpace') } xdo(`type --delay 12 '${pw}'`); await until(() => lines('act').slice(-1)[0] == 'pwhint ' + h, 4000); await wait(500);
+      const W = await p.evaluate(b => { const d = document.getElementById(b + '-h'), r = d.getBoundingClientRect(), B = __W.body.getBoundingClientRect(), i = document.getElementById(b).getBoundingClientRect(); return {t: d.textContent, h: +d.dataset.h, y: Math.round(r.top - i.bottom), x: Math.round(r.left - i.left), hh: Math.round(r.height)} }, box);
+      const n = rect(box + '-h'), e = rect(box), nat = n && {y: n[1] - e[1] - e[3], x: n[0] - e[0], hh: n[3]};
+      ok(`PW ${tag}: "${W.t}", at the same place under the box on both`, W.h == h && lines('act').slice(-1)[0] == 'pwhint ' + h && nat && Math.abs(nat.y - W.y) <= 1 && nat.x == W.x && nat.hh == W.hh, [W, nat, lines('act').slice(-2)]);
+      /* (drawn: both windows, the text cursor and the boxes' focus left out of it by moving the focus to the name's box) */
+      await p.click('#nn'); await p.mouse.move(5, 5); click(rect('nn')); xdo('mousemove 5 5'); await wait(500);
+      const fp = path.join(OUT, `pwlen-${mode}-${box}-${h}.page.png`), fn = path.join(OUT, `pwlen-${mode}-${box}-${h}.nat.png`); await p.screenshot({path: fp}); sh(`import -window root ${fn}`);
+      const b = await p.evaluate(() => { const r = __W.body.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }), d = px(fp, fn, b, rect('body'), path.join(OUT, `pwlen-${mode}-${box}-${h}`));
+      ok(`PW ${tag}: ${d.pct}% of the window's pixels differ`, d.pct < LIMIT, {box: d.box}) }
+    await ctx.close();
+    if (mode == 'light') { for (const b of ['np1', 'cp1']) { click(rect(b)); await wait(150); xdo('key ctrl+a BackSpace') } await wait(400);
+      ok('PW emptied: no hint, no room for one', !lines('act').slice(-1)[0].match(/pwhint [0-4]/) && rect('np2')[1] - rect('np1')[1] == gap0, [lines('act').slice(-2), rect('np1'), rect('np2')]);
+      const c0 = calls().length; for (const [b, t] of [['op', 'x'], ['np1', 'seven77'], ['np2', 'seven77']]) { click(rect(b)); await wait(150); xdo(`type --delay 12 '${t}'`); await wait(700) } click(rect('apply')); await wait(900); if (rect('dialog')) { xdo('key Return'); await wait(700) }
+      ok('PW Apply with a new password of 7: "Use a password of at least 8 characters.", nothing handed over or sent', lines('act').includes('say Use a password of at least 8 characters.') && !lines('act').some(x => /usr hand|storgo/.test(x)) && !/POST/.test(calls().slice(c0).replace(/POST (heartbeat|desktop\/session)[^\n]*/g, '')), [lines('act').slice(-4), calls().slice(c0).slice(-300)]) }
+    if (mode == 'light') {   /* (a new account's password, further down the page) */
+      natStop(); await wait(300); natStart('usr'); await until(() => rect('body') && line('page') == 'usr', 20000); await wait(1200); const bd = rect('body');
+      for (let i = 0; i < 40; i++) { const r = rect('cp1'); if (r && r[1] > bd[1] + 60 && r[1] + 60 < bd[1] + 480) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click 5`); await wait(200) } await wait(400);
+      click(rect('cp1')); await wait(200); xdo("type --delay 12 'seven77'"); await until(() => lines('act').includes('pwhint 0'), 3000); await wait(500); const e = rect('cp1'), n = rect('cp1-h');
+      ok("PW a new account's password: its hint under its box too", n && n[0] == e[0] && n[1] - e[1] - e[3] == 4 && n[3] == 15, [e, n]) }
+    natStop(); await wait(300) }
+}
 const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')));
 /* 1.6.4 (plan-1.6.4 Part 16, item 3): SET_NOINET=refused|nodns|noroute|timeout: rudolfd says connected, no internet (net's and net/portal's
    "portal": "none" with that reason): Settings › Network's line at its top, with Check again (noinet64.js, settings_net.c noinet_part) */
@@ -1474,6 +1504,7 @@ if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {sta
   if (only('checklist') || only('priv-checklist')) await checkPriv();
   if (only('checklist') || only('sec-checklist')) await checkSec();
   if (only('checklist') || only('health-checklist')) await checkHealth();
+  if (only('checklist') || only('pwlen-checklist')) await checkPwLen();
   if (only('memory')) await memory();
   await BR.close();
   fs.writeFileSync(path.join(OUT, 'summary.tsv'), rows.map(r => r.join('\t')).join('\n') + '\n');
