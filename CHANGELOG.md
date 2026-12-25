@@ -17,6 +17,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **The window manager without root, prepared** (1.6.5 Part 8): what `rudolf-display` does as root today, listed from its code and from traced
+  runs on each desktop engine, and the numbers the change will be compared with (`wm165-check.yml`). Nothing in the system changes yet.
 - **The input delay on the native desktop, measured** (plan-1.6.5 Part 6, item 1). The time from a key, a click, a drag or the Start menu
   to the frame that shows it is now measured by a test, from outside and by the desktop itself, under Xvfb and in QEMU, and is the starting
   point for making the desktop faster (docs/latency-1.6.5.md). The native Task Manager shows it too when asked: a right-click on Performance,
