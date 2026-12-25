@@ -18,9 +18,9 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   const b = await chromium.launch({executablePath: process.argv[2] || undefined, args: ['--disable-gpu']});
   const p = await (await b.newContext({viewport: {width: 1100, height: 900}})).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.stack.slice(0, 300)));
   await p.goto('http://127.0.0.1:8620/'); await p.waitForFunction(() => typeof changesHtml == 'function' && typeof whatsNew == 'function', null, {timeout: 30000});
-  const v = await p.evaluate(ver => { const all = changesParse(), m = all.find(x => x.ver == ver); return {n: m.items.length, sum: m.summary, date: m.date, old: all.filter(x => /^1\.6\.[0-3]$/.test(x.ver)).map(x => [x.ver, x.date, x.summary, x.items.length, x.items[0].length])} }, VER);
+  const v = await p.evaluate(ver => { const all = changesParse(), m = all.find(x => x.ver == ver); return {n: m.items.length, sum: m.summary, date: m.date, old: all.slice(1).filter(x => /^1\.6\.\d+$/.test(x.ver)).map(x => [x.ver, x.date, x.summary, x.items.length, x.items[0].length])} }, VER);
   ok('3. the page has the same list and the same words', v.n == notes.length && v.sum == sum, v);
-  ok('4. no released version still says "in progress"', !/progress/i.test(v.date) && v.old.every(o => !/progress/i.test(o[1]) && !/^In progress/.test(o[2])), v);
+  ok('4. no released version still says "in progress" (the newest may: it is the betas\')', v.old.length > 3 && v.old.every(o => !/progress/i.test(o[1]) && !/^In progress/.test(o[2])), v);
   const h = await p.evaluate(ver => { const d = document.createElement('div'); d.innerHTML = changesHtml([ver]); return {li: d.querySelectorAll('li').length, stars: /\*\*/.test(d.textContent), b: d.querySelectorAll('li b').length} }, VER);
   ok('5. drawn: an entry a line, its bold words bold, no asterisks shown', h.li == notes.length && !h.stars && h.b >= h.li, h);
   const w = await p.evaluate(() => { const d = document.createElement('div'); d.innerHTML = changesHtml(['1.6.3']); const l = [...d.querySelectorAll('li')].map(x => x.textContent); return l.find(x => /workspace preview and dragging/.test(x)) || '' });

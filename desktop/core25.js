@@ -1,6 +1,6 @@
 /* ===== V25 core: rudolfd link, storage, accounts, encryption, lock screen, elevation, guest, parental controls, backup ===== */
 window.__v25=1;
-const RVER='1.6.4',RVERDATE='2026-12-24';
+const RVER='1.6.5',RVERDATE='2026-12-25';
 /* (owner, 2026-12-02) Settings' header shows the build that runs: "1.6.3 beta · r2026120202", or "1.6.3 · r…" on the
    stable channel, from sys/status (the running slot's serial and the channel), the same line on every engine. Until it
    is known (a browser, or a stand-in rudolfd in the tests) the planned date shows, as before. */
