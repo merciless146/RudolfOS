@@ -265,7 +265,7 @@ ASKED_BY_NONE = {
 PAGE_VAR_SITES = {
     ('share164.js', "fetch('/api/'+path"): "share164.js's shReq164: share/* only (served, serve, unserve, password, stopon, network, computer, allow...; 1.6.4 Part 23, item 8)",
     ('home56.js', "rd(base+(split?'&part=first':''"): "home/tree (the account's own folder, its first part: 1.6.4, the owner's Vivobook, 6 s a window)",
-    ('home56.js', "rd(r.base+'&part=rest'"): "home/tree (the rest of the account's own folder, after the page shows)",
+    ('home56.js', "rd(whole?'home/tree'+aq:'home/list'+aq"): "home/tree (a folder read whole) or home/list (one level), of the signed-in account's own home (a large home's folders, read as they are opened: 1.6.4, #1506; reviewed 2026-12-25)",
     ('wpdocx64.js', "rd(wprKid(mp"): "the .ODT reader's own local rd (the master page's header and footer text, 1.6.4 Part 24), not the page's rd: no request",
     ('btfiles64.js', "fetch('/api/'+p"): 'btfReq itself (WRAP: its callers\' bt/files/... strings are read)',
     ('phone64.js', "fetch('/api/'+p"): 'phReq itself (WRAP: its callers\' phone/... strings are read)',
