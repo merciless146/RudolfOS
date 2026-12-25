@@ -14,6 +14,9 @@
 #   32    the session checks the sound when the computer wakes; 33 the timed checks run from the background
 #   34-35 Restart sound stops the running server first (the system's pgrep is BusyBox's, without -u, and so is the stand-in
 #         here); a server still starting is given a second wait before it is started again
+#   37-39 (functions check F7) the server alone may have the priority its settings ask for: realtime 5 and nice -11, no higher
+#         (the limits themselves, as the server and everything else started by the script find them); where the limits may not
+#         be set, it starts as before. That the server's threads then have it: sound164_q.py 10-12
 # Needs root (a private /run). Never stops a process it did not start: the stand-in Chromium audio services are its own.
 [ "$(id -u)" = 0 ] && [ -z "$SPT_INNER" ] && exec env SPT_INNER=1 unshare -m sh -c 'mount -t tmpfs none /run && mkdir -p /run/rudolf && exec sh "$0"' "$0"
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
@@ -31,6 +34,7 @@ X
 cat > $B/pulseaudio <<'X'
 #!/bin/sh
 echo $$ >> $SPT_T/kids
+awk '/^Max nice|^Max realtime prio/{print $1, $2, $(NF-1), $NF}' /proc/$$/limits > $ST/pa-limits; export SPT_INPA=1
 F=$(echo "$@" | sed 's/.*-F \([^ ]*\).*/\1/'); grep -c 'module-alsa-card' "$F" >> $ST/launches
 c=$(cat $ST/pa-fail 2>/dev/null); if [ "${c:-0}" -gt 0 ]; then echo $((c - 1)) > $ST/pa-fail; exit 1; fi
 sleep 600 </dev/null >/dev/null 2>&1 & PP=$!; echo $PP >> $SPT_T/kids; echo $PP > $ST/pa-pid
@@ -47,6 +51,7 @@ X
 cat > $B/pactl <<'X'
 #!/bin/sh
 echo "pactl $*" >> $ST/log
+[ -n "$SPT_INPA" ] || awk '/^Max nice|^Max realtime prio/{print $1, $2, $(NF-1), $NF}' /proc/$$/limits >> $ST/pactl-limits   # (the stand-in server's own calls left out)
 [ -S "$XDG_RUNTIME_DIR/pulse/native" ] || exit 1
 vis() { awk -F'\t' 'NR==FNR { if ($2 == "module-alsa-card" && match($3, /device_id=[0-9]+/)) L[substr($3, RSTART + 10, RLENGTH - 10)] = 1; next } ($1 == "-" || ($1 in L))' $ST/mods $ST/sinks; }
 case "$1 $2" in
@@ -221,6 +226,25 @@ fresh; echo 1.8 > $ST/pa-delay; RUDOLF_SOUND_FIRST=5 sh $S start >/dev/null 2>&1
 ok "35. a server still starting is given a second wait, not started again" "$([ "$(cat $RUNR/sound-state)" = up ] && [ "$(wc -l < $ST/launches)" = 1 ] && grep -q 'still starting after .* s: given longer' $RUNR/sound.log && echo 1)" "$(cat $RUNR/sound.log)"
 ok "36. no pgrep or pkill with -u anywhere above (BusyBox's have none)" "$([ ! -s $SPT_T/bad-u ] && echo 1)" "$(cat $SPT_T/bad-u 2>&1)"
 pkill_own
+
+# ---- 37-39 the server's priority. (The image's BusyBox has ulimit -e and -r; dash, the shell here, has no -e, so this one start
+# is run by bash, which has both. Not by this machine's BusyBox: its shell takes its own su and pgrep, never the stand-ins)
+if (ulimit -r 5) 2>/dev/null; then
+	SH37=sh; bash -c '(ulimit -e 31) && (ulimit -r 5)' 2>/dev/null && SH37=bash
+	LIM() { awk '/^Max nice|^Max realtime prio/{print $1, $2, $(NF-1), $NF}' "$@" | sort -u | tr '\n' ','; }; D=$(LIM /proc/$$/limits)
+	W="Max nice 31 31,Max realtime 5 5,"; [ "$SH37" = sh ] && W="$(echo "$D" | sed 's/Max realtime.*//')Max realtime 5 5,"
+	fresh; rm -f $ST/pactl-limits; $SH37 $S start >/dev/null 2>&1; waitfor '[ -e $RUNR/sound-ready ]' 8
+	L=$(sort -u $ST/pa-limits | tr '\n' ',')
+	ok "37. the server may have realtime 5 and nice -11 (a limit of 31), and no more ($SH37)" "$([ "$L" = "$W" ] && echo 1)" "$L, expected $W"
+	L=$(sort -u $ST/pactl-limits | tr '\n' ',')
+	ok "38. nothing else the script starts gets them" "$([ -n "$L" ] && [ "$L" = "$D" ] && echo 1)" "$L, this shell: $D"
+	pkill_own
+else echo "SKIP 37-38: may not raise a limit here"; fi
+if command -v setpriv >/dev/null; then
+	fresh; setpriv --bounding-set -sys_resource --inh-caps -sys_resource sh $S start >/dev/null 2>&1; waitfor '[ -e $RUNR/sound-ready ]' 8
+	ok "39. where the limits may not be raised, the server starts as before" "$([ "$(cat $RUNR/sound-state)" = up ] && [ "$(wc -l < $ST/launches)" = 1 ] && echo 1)" "$(cat $RUNR/sound.log)"
+	pkill_own
+fi
 
 # ---- 32 the session
 ok "32. the session checks the sound when the computer wakes" "$(grep -A3 'woke after' $SESS | grep -q '/usr/lib/rudolf/sound check resume' && echo 1)"
