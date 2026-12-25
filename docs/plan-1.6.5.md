@@ -560,6 +560,17 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
 8. **Checks that fail on GitHub now and then, cause not known**: `side164_t.js` 8, 9 and 14 and the transfers' `native-share` 8 and
    `native-drives`; `lsrace164_t.js` 5 and 6 (it may be a real save lost between two windows: looked at first); `zipnames163_t.js` 16
    ("reading 'id'" of nothing, 9 of 9 passed in a cloud session, three of them slowed six times).
+   **The full sweep of 2026-12-24** (main 3c42704c: 175 green, 12 red), read 2026-12-25. Mended then: the Confinement check's case 1 and
+   the firmware list's case 4 (both tests behind the code, nothing wrong in Rudolf OS). Red for weeks, the rig's or the runner's: the
+   Linux apps' file dialogs (Electron is not downloaded), Native areas in QEMU (6 to 9d, 99.99 % against a picture that cannot be
+   right), the Computer check in QEMU (its window gone after sleep, N10: look at it first of these), the NVIDIA check's case 4 (no
+   notification when the driver goes back to the open one), the Native Vivobook check's times and window sizes. Red on GitHub and
+   passing in a cloud session: Starport GE's start (27/27 twice), Phone screen without Linux (3/3 alone).
+   **Real differences of Native's looks, the same numbers in both places, to be mended in Native:** a blue outline around the taskbar's,
+   the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %); the notification centre's top row ("Clear
+   all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness, for
+   the owner to decide); the web pages of native Settings (2 to 3.5 %).
+   `oracle-native-check` was green with its case 6b failing: a gate since #1513.
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
    as an update of 1.6.4, before any item here.
