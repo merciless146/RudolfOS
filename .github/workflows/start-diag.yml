@@ -1,0 +1,30 @@
+# Diagnosis, not for main (task FC-W): what the start does before the kernel, timed in QEMU with KVM, Secure Boot on. Nothing published.
+name: Start before the kernel (diagnosis)
+on:
+  push:
+    branches: [fc164-watch-diag]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -e
+          sudo apt-get update >/dev/null; sudo apt-get install -y qemu-system-x86 ovmf mtools swtpm zstd >/dev/null
+          pip install --break-system-packages virt-firmware >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm || echo "::warning::no KVM"
+          lscpu | grep -i 'model name\|flags' | grep -o 'Model name.*\|sha_ni' 
+          gh release download r2026122414 -p boot.iso; sha256sum boot.iso
+          virt-fw-vars -i /usr/share/OVMF/OVMF_VARS_4M.ms.fd --add-mok 605dab50-e046-4300-abb6-3dd810dd8b23 iso/boot/sb/rudolf-sb.crt -o mok.fd
+          for n in 0 1 2; do cp boot.iso t$n.img; sed "s/^timeout .*/timeout $n/" iso/boot/sb/loader/loader.conf > lc; mcopy -o -i t$n.img@@13494272 lc ::/loader/loader.conf; done
+          C=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd; A=kvm; [ -e /dev/kvm ] || A=tcg
+          m() { l=$1; shift; for i in 1 2 3; do echo "$l | $(python3 diag/start_reads.py $C mok.fd "$@" --accel $A --limit 60 | tail -1)"; done; }
+          m nvme-t4 boot.iso o.json; m nvme-t2 t2.img o.json; m nvme-t1 t1.img o.json; m nvme-t0 t0.img o.json
+          m nvme-t0-tpm t0.img o.json --tpm
+          m sata500 t0.img o.json --bus sata --bps 500000000; m hdd100 t0.img o.json --bus sata --bps 100000000
+          m usb40 t0.img o.json --bus usb --bps 40000000; m usb20 t0.img o.json --bus usb --bps 20000000; m usb10 t0.img o.json --bus usb --bps 10000000
