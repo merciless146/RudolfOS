@@ -557,6 +557,11 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    Measured: the sound itself is the same in both; WebKit fell to about 54 pictures a second where Chromium held 60, and Emu keeps
    only 40 ms of sound ahead, so gaps from late pictures are the likeliest cause. Needs which program, what it sounds like, and one
    look at the ThinkPad while it happens.
+   2026-12-24 (task FC-S): the likeliest cause found and mended in 1.6.4: all sound made with Web Audio was broken about 210 times
+   a second by the sound mixer's plug-in on Native (`iso/systools/gstinter.py`; Emu's kind of sound: 2,533 breaks in 5 s, now 2).
+   Two smaller things of the same mixer are left, measured with the beta's own WebKit: it adds about 240 ms of delay (343 ms from a
+   page's start of a sound to the output, 106 ms without the mixer), which a player can notice; and a media file at 44,100 Hz loses
+   its first 0.05 to 0.15 s and now and then two samples. Both are the plug-in's own buffering (`interaudiosrc`), not touched in 1.6.4.
 8. **Checks that fail on GitHub now and then, cause not known**: the transfers' `native-share` 8 and
    `native-drives`; `lsrace164_t.js` 5 and 6 (it may be a real save lost between two windows: looked at first). (Found on 2026-12-24 and
    mended in 1.6.4: "reading 'id'" of nothing, `zipnames163_t.js` 16 and `dl155_t.js` 16: `signoutreq164_t.js`;

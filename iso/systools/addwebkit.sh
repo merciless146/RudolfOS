@@ -93,6 +93,10 @@ done
 	"gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-pulseaudio gstreamer1.0-pipewire). A build without it would ship the desktop" \
 	"with a silent microphone, a Recorder that never starts or a Camera that finds nothing, so this build is refused" \
 	"rather than made and posted." >&2; exit 1; }
+# 1.6.4 (functions check F5, the owner's ThinkPad, 2026-12-24: the tones of Task Manager's check crackled): "inter", the way each
+# sound takes into WebKit's mixer, took sound with its channels stored apart (Web Audio's, FFmpeg's) and cut it as if they were
+# interleaved. Its caps name the layout now (systools/gstinter.py); an "inter" that script does not know stops the build.
+[ ! -f "$R$GS/libgstinter.so" ] || $SUDO python3 "$(dirname "$0")/gstinter.py" "$R$GS/libgstinter.so" || { echo "addwebkit: stopping: libgstinter.so could not be mended, and the Native desktop's sounds would crackle" >&2; exit 1; }
 # (1.5.9, plan 7.1: no WebRTC plug-ins: Ubuntu's WebKitGTK 2.52 has no WebRTC, so Lite opens call sites in Chromium's
 # window; the Lite engine check's call test says whether a newer WebKitGTK has it)
 # GLib: the TLS module (https), with its loader cache made for ROOT
