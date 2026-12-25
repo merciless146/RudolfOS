@@ -90,13 +90,13 @@ async function storDisk(box){if(!RD)return;box.innerHTML=ttUi`<h4 class='sh4'>On
 /* (1.6.3 Part 3, PR 7b) the native Settings' Storage and backup: what the page itself knows (the browser storage's estimate, the account's
    files in C:, the Trash, the Downloads kept on the disk), worked out by the native desktop's hidden page and kept in the page's storage
    (bd95stor:<id>, rudolfd's copy), which the native page reads; storDo: Empty the Trash, the old items' rule, a download's Delete */
-async function storSnap(){const si=await storageInfo();let pers=false;try{pers=await navigator.storage.persisted()}catch(e){}
+async function storSnap(){const si=await storageInfo();
  const h=USER?node(homePath()):null,home=[];let un=0;
  /* (F2: the words of each line as the page has them, hdRow; un: folders not read or counted yet; cnt: the counts, for the next page that asks) */
  try{hdCntIn((ld('bd95stor:'+uid(),null)||{}).cnt)}catch(e){}
  if(h)Object.keys(h).forEach(k=>{const st=isDir(h[k])?folderStats(h[k]):{bytes:sizeOf(h[k]),files:1,unread:0};un+=st.unread;home.push([k,st.files,st.bytes,...hdRow(h[k])])});
  let dl=null;try{if(typeof dlOn=='function'&&dlOn())dl=dlWalk(dlCDir(),downloadsPath(),[]).map(x=>{const i=dlRefInfo(x.v)||{};return[x.path.slice(downloadsPath().length).join('\\'),i.s||0]})}catch(e){}
- return{t:Date.now(),used:si.used,quota:si.quota,pers,idb:!!(IDB&&IDB.db),home,un,cnt:hdCntOut(),trN:TR.length,trB:TR.reduce((a,x)=>a+trSize(x.v),0),dl,trAuto:trAutoDays(),guest:!USER||USER.r=='guest',
+ return{t:Date.now(),used:si.used,quota:si.quota,top:storTop(si),home,un,cnt:hdCntOut(),trN:TR.length,trB:TR.reduce((a,x)=>a+trSize(x.v),0),dl,trAuto:trAutoDays(),guest:!USER||USER.r=='guest',
   steam:Object.keys(APPS).find(x=>/^lx:.*valvesoftware\.Steam/i.test(x))||'',emu:Object.keys(APPS).find(x=>APPS[x].name=='Emu')||'',dups:typeof dupWindow=='function'}}
 async function storDo(op,p){if(!USER)return;let n=null;
  if(op=='emptytrash'){TR.length=0;trSave();notify('Trash emptied','',{snd:'trash'})}

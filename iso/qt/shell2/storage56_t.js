@@ -33,6 +33,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q(`(async()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});
     ACCTS.length=0;ACCTS.push({n:'ann',h:await pwMake('a1'),r:'admin'});ACCTS.push({n:'bob',h:await pwMake('b1'),r:'user'});saveUser();
     window.IN=async n=>{if(USER)userLogout();USER=ACCTS.find(a=>a.n==n);await userLogin(USER,n[0]+'1');return 1};await IN('ann');if(typeof HD!='undefined')HD.acct='u-ann';return 1})()`);
+  // 1.6.4 (the functions check's F3): the desktop's own store, said only to an account whose files are in it, and in words a person can use
+  const TOP = "(()=>{const c=document.querySelector('.stot'),P=c.parentElement;return {shown:c.offsetHeight>0,t:c.querySelector('.sti2').textContent,all:P.innerText}})()", said = async () => { await q("(()=>{wins.slice().forEach(w=>w.close());settings('stor');return 1})()"); await wait(1200); return q(TOP) };
+  await q("(()=>{window.__ha=HD.acct;HD.acct=null;return 1})()"); const own = await said(), snapOwn = await q("storSnap().then(s=>s.top)");
+  ok('0a. files kept inside the desktop itself: the page opens with what they take and the room there is, no "IndexedDB"', own.shown && /^The files, settings and games kept inside the desktop take [\d.]+ (B|KB|MB)\. There is room for [\d.]+ (MB|GB|TB) in all\.$/.test(own.t) && !/IndexedDB|available to Rudolf OS|clean-up/.test(own.all), own);
+  await q("(()=>{HD.acct=uid();return 1})()"); const disk = await said(), snapDisk = await q("storSnap().then(s=>s.top)");
+  ok('0b. files on the disk: nothing of the browser\'s own store; the page opens with "Your home folder"', !disk.shown && !/IndexedDB|available to Rudolf OS|kept inside the desktop/.test(disk.all) && /^Storage and backup\s+Your home folder/i.test(disk.all.trim()), disk);
+  ok('0c. the native Settings is given the same words, or none (storSnap)', /^The files, settings and games kept inside the desktop take /.test(snapOwn) && snapDisk === '', [snapOwn, snapDisk]);
+  await q("(()=>{HD.acct=window.__ha;T.calls.length=0;T.n=0;T.done=0;return 1})()");
   // the page
   await q("(()=>{wins.slice().forEach(w=>w.close());settings('stor');return 1})()");
   await p.waitForFunction(() => document.querySelectorAll('.sd56 .sdt tr').length > 0, null, {timeout: 15000}).catch(() => {});

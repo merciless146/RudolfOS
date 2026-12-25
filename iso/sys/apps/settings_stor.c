@@ -187,11 +187,9 @@ static void on_go(GtkButton *b, gpointer d) { (void)b; go(d, NULL); }
 static void on_count(GtkButton *b, gpointer d) { (void)d; COUNTING = 1; gtk_button_set_label(b, "Counting…"); gtk_widget_set_sensitive(GTK_WIDGET(b), FALSE); snap_ask("count", NULL); }
 static void top_sec(void)
 {
-	double used = jnum(SNAP, "used"), quota = jnum(SNAP, "quota");
-	p_bar(quota > 0 ? fmax(.01, used / quota) : .01, 0);
-	if (SNAP) { char *u = fmt_b(used), *q = quota > 0 ? fmt_b(quota) : NULL, *t = g_strdup_printf("%s used%s%s%s · %s%s", u, q ? " of " : "", q ? q : "", q ? " available to Rudolf OS" : "", jb(SNAP, "idb") ? "IndexedDB" : "browser storage", jb(SNAP, "pers") ? " · protected from automatic clean-up" : "");
-		p_label_named("sti2", p_msg(t, 0)); g_free(u); g_free(q); g_free(t); }
-	else p_label_named("sti2", p_msg("Measuring…", 0));
+	/* (1.6.4, F3: the desktop's own store only for an account whose files are in it, in the page's own words (storTop); nothing for one on the disk) */
+	const char *top = set_jstr(SNAP, "top", ""); double used = jnum(SNAP, "used"), quota = jnum(SNAP, "quota");
+	if (*top) { p_bar(quota > 0 ? fmax(.01, used / quota) : .01, 0); p_label_named("sti2", p_msg(top, 0)); }
 	p_h4("Your home folder"); NTab *t = ntab(3); RuiJ *h = rui_jprop(SNAP, "home");
 	for (int i = 0; h && i < rui_jlen(h); i++) { RuiJ *e = rui_jat(h, i); TRow *r = nrow(t); ctext(&r->c[0], rui_jsval(rui_jat(e, 0)) ? rui_jsval(rui_jat(e, 0)) : ""); const char *fw = rui_jsval(rui_jat(e, 3)), *sw = rui_jsval(rui_jat(e, 4));   /* (the page's own words: "Not counted yet" for a folder not opened yet, never "0 file(s)") */
 		char *f = fw ? g_strdup(fw) : g_strdup_printf("%.0f file(s)", rui_jval(rui_jat(e, 1))), *s = sw ? g_strdup(sw) : fmt_b(rui_jval(rui_jat(e, 2))); ctext(&r->c[1], f); ctext(&r->c[2], s); g_free(f); g_free(s); }
