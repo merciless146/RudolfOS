@@ -1,0 +1,67 @@
+#!/bin/sh
+# 1.6.5 (docs/plan-1.6.5.md Part 6, item 1): the input delay on the native desktop, measured, and the measure itself checked (docs/latency-1.6.5.md
+# has the numbers). Under Xvfb (no graphics card), with the stand-in rudolfd: a click on an icon, a key in Notepad, the Start menu by its
+# button and by the Super key, a key in its search, a window dragged (the window at its new place; the desktop behind it drawn again).
+# Each is timed from outside (fixtures/latprobe.c: XTest, then the screen read until it changes) and by rudolf-native itself
+# (RUDOLF_NATIVE_LAT), and the two must agree. Also: nothing typed on the sign-in or the lock screen is counted.
+#   sh lag165_t.sh [RUDOLF-NATIVE]     LAG165_N=20 LAG165_ROUNDS=5  LAG165_OUT=lag165-host.json  LAG165_W=1920 LAG165_H=1080
+# (a rudolf-native without the readout, one from before 1.6.5, is measured from outside alone: LAG165_OUTSIDE=1)
+# Needs Xvfb, xdotool, node, python3, gcc, libxtst-dev and WebKitGTK's headers.        GPL-2.0-or-later.
+HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/lag165.XXXXXX); PORT=${LAG165_PORT:-8652}; DSP=${LAG165_DSP:-:92}; W=${LAG165_W:-1920}; H=${LAG165_H:-1080}
+command -v Xvfb >/dev/null && command -v xdotool >/dev/null || { echo "SKIP: needs Xvfb and xdotool"; exit 0; }
+OUT=${LAG165_OUT:-$PWD/lag165-host.json}; BIN=$1; NP=; RDP=; XV=
+trap 'kill $NP $RDP $XV 2>/dev/null; rm -rf $T' EXIT
+gcc -O2 -Wall -Wextra -Werror -o $T/latprobe $HERE/fixtures/latprobe.c -lXtst -lXext -lX11 || { echo "FAIL latprobe builds"; exit 1; }
+if [ -z "$BIN" ]; then BIN=$T/rudolf-native
+	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $HERE/../../sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
+	grep -q warning $T/cc && { cat $T/cc; echo "FAIL build warnings"; exit 1; }
+fi
+D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
+PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)"); touch $D/apps-fixed
+printf '%s\n' '{"s":{"bs":"solid","b1":"#112233","b2":"#000080","tb":"bottom","accent":"#2563eb","h24":true,"df":"ymd"},"pins":["notepad","calc","settings"],"notes":2,"wallpaper":false}' > $D/settings.json
+python3 $HERE/fixtures/native_rd.py $PORT $D > $T/rd.log 2>&1 & RDP=$!
+Xvfb $DSP -screen 0 ${W}x${H}x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
+export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1
+w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; timeout 0.25 tail -f /dev/null; i=$((i+1)); done; return 1; }
+w8 'xdotool getmouselocation >/dev/null 2>&1' 40; python3 $HERE/fixtures/xkeys.py --hold $DSP
+(cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state RUDOLF_NATIVE_LAT=$D/lat exec $BIN --size=${W}x${H} --draw=soft --base=http://127.0.0.1:$PORT > $T/native.log 2>&1) & NP=$!
+R=0; ok() { if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 700)"; R=1; fi; }
+st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+total() { awk -v k=$1 '$1 == k {print $3}' $D/lat 2>/dev/null | grep . || echo 0; }
+pwfield() { case $(st signfields) in ?*'|0|1') return 0;; esac; return 1; }
+w8 pwfield 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+w8 '[ "$(st user)" = Ann ] && grep -q "^hit pin calc" $D/state' 80; ok "1. signed in on the native desktop" "$([ "$(st user)" = Ann ] && echo 1)" "$(head -5 $D/state; tail -3 $T/native.log)"
+timeout 2 tail -f /dev/null; ok "2. the keys typed on the sign-in screen are not timed, nor counted" "$([ "$(total key)" = 0 ] && echo 1)" "$(cat $D/lat 2>/dev/null)"
+cat > $T/run.py <<'PY'
+import json, os, subprocess, sys, time
+sys.path.insert(0, sys.argv[1]); import lagcases as L
+D, probe, out, N, R = sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]), int(sys.argv[6]); part = sys.argv[7]; rows = json.load(open(out))['cases'] if part == 'rest' else []
+def lat():
+    time.sleep(.7)
+    try: return open(D + '/lat').read()
+    except OSError: return ''
+open(D + '/lat.hold', 'w').close(); st = open(D + '/state').read(); P = L.places(st); m0 = os.stat(D + '/state').st_mtime_ns
+rows += L.run(L.first(P) if part == 'first' else L.rest(P), lambda a: subprocess.run(probe + ' ' + a, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout, lat, N, R)
+held = os.stat(D + '/state').st_mtime_ns == m0; os.remove(D + '/lat.hold')
+json.dump({'where': f"Xvfb {P['w']}x{P['h']}x24, no graphics card, {os.cpu_count()} processors", 'held': held, 'cases': rows}, open(out, 'w'), indent=1)
+if part == 'rest': print(L.table(rows))
+PY
+go() { python3 $T/run.py $HERE/fixtures $D $T/latprobe "$OUT" ${LAG165_N:-20} ${LAG165_ROUNDS:-5} $1; }
+go first
+xdotool mousemove $(( $(st "dicon 0 0" | cut -d' ' -f1) + 42 )) $(( $(st "dicon 0 0" | cut -d' ' -f2) + 30 )) click --repeat 2 --delay 80 1
+w8 'grep -q "^app notepad .* Notepad$" $D/state && [ "$(st wopen)" = 0 ]' 80; timeout 4 tail -f /dev/null
+ok "3. Notepad is open" "$(grep -q '^client .* app=notepad' $D/state && echo 1)" "$(grep '^app\|^client\|^dicon' $D/state)"
+go rest
+J() { python3 -c "import json,sys;o=json.load(open('$OUT'));r=o['cases'];print($1)"; }
+ok "4. every input was seen on the screen (7 cases, none missed more than once in twenty)" "$(J "int(len(r)==7 and all(d['n'] and d['missed']*20<=d['n'] for d in r))")" "$(J "[(d['name'],d['n'],d['missed'],d.get('error')) for d in r]")"
+ok "5. the numbers are steady: each case's rounds within 4 ms or a quarter of each other" "$(J "int(all(d['n'] and d['spread_ms']<=max(4,d['first_ms']['p50']/4) for d in r))")" "$(J "[(d['name'],d['round_p50']) for d in r]")"
+if [ -z "$LAG165_OUTSIDE" ]; then
+	ok "6. the desktop's own file for the tests was not written while anything was timed" "$(J "int(o['held'])")"
+	# (the Start menu's own figure ends at its first frame, the opening animation's, which shows nothing yet; behind a dragged window the desktop is drawn a frame later)
+	ok "7. rudolf-native's own figures agree with what is seen from outside, within 5 ms (icon, Notepad, search, drag)" "$(J "int(all('inside' in d and abs(d['inside']['p50']-d['first_ms']['p50'])<=5 for d in r if d['name'] in ('click-icon','key-app','key-search','drag')))")" "$(J "[(d['name'],d['first_ms']['p50'],d.get('inside')) for d in r]")"
+	ok "8. ...and the Start menu's, by its button and by the Super key, are there and no longer than outside's" "$(J "int(all('inside' in d and 0<d['inside']['p50']<=d['first_ms']['p50']+1 for d in r if d['name'][:4]=='menu'))")" "$(J "[(d['name'],d['first_ms']['p50'],d.get('inside')) for d in r]")"
+	xdotool mousemove 900 700; k0=$(total key); xdotool key super+l; w8 '[ "$(st locked)" = 1 ]' 40; w8 pwfield 40; timeout 1 tail -f /dev/null; k0=$(total key)
+	xdotool type --delay 40 'wrong'; xdotool key Return; timeout 2 tail -f /dev/null
+	ok "9. the keys typed on the lock screen are not timed, nor counted" "$([ "$(st locked)" = 1 ] && [ -n "$(st signmsg)" ] && [ "$(total key)" = "$k0" ] && echo 1)" "locked=$(st locked) msg=$(st signmsg) $k0 -> $(total key)"
+fi
+echo "numbers: $OUT"; exit $R
