@@ -54,6 +54,8 @@ async function signin(mode) {
   await p.clock.runFor(1500); await p.focus('#lp'); await p.keyboard.type(PW); await p.keyboard.press('Enter');
   await p.waitForFunction(() => typeof USER != 'undefined' && USER && getComputedStyle(document.getElementById('login')).display == 'none', null, {timeout: 60000});
   for (let i = 0; i < 12; i++) { await p.clock.runFor(500); await wait(100) }
+  // (1.6.4, F2: a folder of the home not opened yet, for Storage and backup: "Not counted yet" and the button that counts it, on both)
+  if (PAGES.includes('stor')) await p.evaluate(() => { const o = {}; HOME['Old project'] = o; HD.lz.add(o) });
   return {ctx, p};
 }
 let SECLOG = null;
@@ -1234,6 +1236,13 @@ async function checkStor() {
     const f = path.join(D, 'ls.json'), o = JSON.parse(fs.readFileSync(f)), k = 'bd95stor:uAnnA1b2', v = JSON.parse(o.data[k]); v.t = 5e12; v.trN = 77; o.data[k] = JSON.stringify(v); o.gen = (o.gen || 1) + 1;
     fs.writeFileSync(f + '.t', JSON.stringify(o)); fs.renameSync(f + '.t', f);
     ok('S9. ...and drawn again when the new ones come', await until(() => /snap fresh 5000000000000/.test(acts()), 6000), lines('act').slice(-3)) }
+  // (1.6.4, F2) Count the folders not opened yet: done by the hidden page; other figures that come meanwhile do not end the wait, its own do
+  { const f = path.join(D, 'ls.json'), k = 'bd95stor:uAnnA1b2', put = (t, op, row, un) => { const o = JSON.parse(fs.readFileSync(f)), v = JSON.parse(o.data[k]); v.t = t; v.op = op; v.un = un; v.home = v.home.map(x => x[0] == 'Old project' ? row : x); o.data[k] = JSON.stringify(v); o.gen = (o.gen || 1) + 1; fs.writeFileSync(f + '.t', JSON.stringify(o)); fs.renameSync(f + '.t', f) };
+    pageAsk('sys'); await until(() => line('page') == 'sys', 5000); pageAsk('stor'); await until(() => line('page') == 'stor', 5000); await wait(600); await scrollTo('hcn'); const had = !!rect('hcn'); click(rect('hcn'));
+    ok('S10. Count the folders not opened yet: done by the hidden page (stor count)', had && await until(() => /stor count/.test(acts()), 3000), lines('act').slice(-3));
+    put(6e12, 'measure', ['Old project', 0, 0, 'Not counted yet', '—'], 1); await wait(1500); const early = /snap fresh 6000000000000/.test(acts());
+    put(7e12, 'count', ['Old project', 3, 20, '3 file(s)', '20 B'], 0);
+    ok('S11. ...its own answer is waited for and drawn, and the button goes when nothing is left to count', !early && await until(() => /snap fresh 7000000000000/.test(acts()), 6000) && await until(() => !rect('hcn'), 4000), [early, rect('hcn'), lines('act').slice(-3)]) }
   // (1.6.3, the owner, 2026-11-29) Make a Rudolf OS USB stick is in Update and recovery alone now
   natStop(); natStart('upd'); await until(() => rect('body') && line('page') == 'upd', 20000); await wait(1500);
   { await scrollTo('stks'); await pick('stks', 1, 2); await wait(600); await scrollTo('stkm0'); click(rect('stkm0')); await until(() => /elevate Make a Rudolf OS USB stick on sdb/.test(acts()), 3000);

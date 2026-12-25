@@ -168,11 +168,11 @@ static GtkWidget *acr_second(Acr *r, const char *b, GCallback cb, void *d, const
    page when the page opens and after each change made there; drawn again when the new ones come */
 static RuiJ *SNAP; static double SNAP_T, ASKED_T; static guint POLL;
 static void snap_load(void) { rui_jfree(SNAP); char k[120]; snprintf(k, sizeof k, "bd95stor:%s", ACCT); RuiJ *o = set_ls_get(k); SNAP = NULL; if (o) { char *s = NULL; GString *b = g_string_new(NULL); set_jw(b, rui_jprop(o, "x")); s = g_string_free(b, FALSE); SNAP = rui_jparse(s); g_free(s); rui_jfree(o); } }
-static int POLLN;
+static int POLLN, COUNTING;   /* (COUNTING: the folders not opened yet are being counted: the figures that answer it are waited for, up to 2 minutes) */
 static gboolean snap_poll(gpointer d)
 {
-	(void)d; char k[120]; snprintf(k, sizeof k, "bd95stor:%s", ACCT); RuiJ *o = set_ls_get(k); double t = o ? jnum(rui_jprop(o, "x"), "t") : NAN; rui_jfree(o);
-	if (t == t && t > SNAP_T) { POLL = 0; set_note("snap fresh %.0f", t); if (!strcmp(set_page(), "stor")) redraw(); return G_SOURCE_REMOVE; } if (++POLLN > 16) { POLL = 0; return G_SOURCE_REMOVE; } return G_SOURCE_CONTINUE;
+	(void)d; char k[120]; snprintf(k, sizeof k, "bd95stor:%s", ACCT); RuiJ *o = set_ls_get(k); double t = o ? jnum(rui_jprop(o, "x"), "t") : NAN; if (COUNTING && o && strcmp(set_jstr(rui_jprop(o, "x"), "op", ""), "count")) t = NAN; rui_jfree(o);
+	if (t == t && t > SNAP_T) { POLL = 0; COUNTING = 0; set_note("snap fresh %.0f", t); if (!strcmp(set_page(), "stor")) redraw(); return G_SOURCE_REMOVE; } if (++POLLN > (COUNTING ? 240 : 16)) { POLL = 0; if (COUNTING) { COUNTING = 0; if (!strcmp(set_page(), "stor")) redraw(); } return G_SOURCE_REMOVE; } return G_SOURCE_CONTINUE;
 }
 static void snap_ask(const char *op, const char *arg)
 {
@@ -183,6 +183,8 @@ static void go(const char *w, const char *arg) { char a[300]; snprintf(a, sizeof
 /* ================================================================== the top: the browser storage's bar and line; Your home folder */
 static void on_empty(GtkButton *b, gpointer d) { (void)b; (void)d; snap_ask("emptytrash", NULL); }
 static void on_go(GtkButton *b, gpointer d) { (void)b; go(d, NULL); }
+/* (1.6.4, F2: Count the folders not opened yet, done by the hidden page, home56.js hdCount) */
+static void on_count(GtkButton *b, gpointer d) { (void)d; COUNTING = 1; gtk_button_set_label(b, "Counting…"); gtk_widget_set_sensitive(GTK_WIDGET(b), FALSE); snap_ask("count", NULL); }
 static void top_sec(void)
 {
 	double used = jnum(SNAP, "used"), quota = jnum(SNAP, "quota");
@@ -191,11 +193,14 @@ static void top_sec(void)
 		p_label_named("sti2", p_msg(t, 0)); g_free(u); g_free(q); g_free(t); }
 	else p_label_named("sti2", p_msg("Measuring…", 0));
 	p_h4("Your home folder"); NTab *t = ntab(3); RuiJ *h = rui_jprop(SNAP, "home");
-	for (int i = 0; h && i < rui_jlen(h); i++) { RuiJ *e = rui_jat(h, i); TRow *r = nrow(t); ctext(&r->c[0], rui_jsval(rui_jat(e, 0)) ? rui_jsval(rui_jat(e, 0)) : ""); char *f = g_strdup_printf("%.0f file(s)", rui_jval(rui_jat(e, 1))), *s = fmt_b(rui_jval(rui_jat(e, 2))); ctext(&r->c[1], f); ctext(&r->c[2], s); g_free(f); g_free(s); }
+	for (int i = 0; h && i < rui_jlen(h); i++) { RuiJ *e = rui_jat(h, i); TRow *r = nrow(t); ctext(&r->c[0], rui_jsval(rui_jat(e, 0)) ? rui_jsval(rui_jat(e, 0)) : ""); const char *fw = rui_jsval(rui_jat(e, 3)), *sw = rui_jsval(rui_jat(e, 4));   /* (the page's own words: "Not counted yet" for a folder not opened yet, never "0 file(s)") */
+		char *f = fw ? g_strdup(fw) : g_strdup_printf("%.0f file(s)", rui_jval(rui_jat(e, 1))), *s = sw ? g_strdup(sw) : fmt_b(rui_jval(rui_jat(e, 2))); ctext(&r->c[1], f); ctext(&r->c[2], s); g_free(f); g_free(s); }
 	if (SNAP) { TRow *r = nrow(t); ctext(&r->c[0], "Trash"); char *f = g_strdup_printf("%.0f item(s)", jnum(SNAP, "trN")), *s = fmt_b(jnum(SNAP, "trB")); ctext(&r->c[1], f); ctext(&r->c[2], s); g_free(f); g_free(s); }
 	p_custom(ntab_lay, t, 0, 0);
 	BRow *r = g_new0(BRow, 1); bbtn(r, "Empty the Trash", 0, G_CALLBACK(on_empty), NULL, "et"); bbtn(r, "Open File Explorer", 0, G_CALLBACK(on_go), "home", "ex");
-	if (ACCT[0] && jb(SNAP, "dups")) bbtn(r, "Find duplicates…", 0, G_CALLBACK(on_go), "dups", "dup56"); p_custom(brow_lay, r, 14, 0);
+	if (ACCT[0] && jb(SNAP, "dups")) bbtn(r, "Find duplicates…", 0, G_CALLBACK(on_go), "dups", "dup56");
+	if (jnum(SNAP, "un") > 0) { GtkWidget *c = bbtn(r, COUNTING ? "Counting…" : "Count the folders not opened yet", 0, G_CALLBACK(on_count), NULL, "hcn"); if (COUNTING) gtk_widget_set_sensitive(c, FALSE); }
+	p_custom(brow_lay, r, 14, 0);
 }
 
 /* ================================================================== Downloads kept on the disk (dl27.js) */

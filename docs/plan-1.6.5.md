@@ -564,6 +564,16 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
    as an update of 1.6.4, before any item here.
 
+10. **Found while mending "0 file(s), 0 B" (task FC-D, 2026-12-24), from reading the code, not yet shown on a computer:**
+    - **A backup lacks most files of a large home.** "Back up everything" holds what the page has loaded: the first 400 small files and
+      those opened since. Every other file is only named in it (since 1.6.3), and files over 1.5 MB never were in it. 1.6.4 says how
+      many are missing when the backup is made; the backup should hold them (read from the disk, written in pieces), and the page's "A
+      backup contains every account's files" should be true.
+    - **A folder of over 200,000 files put in the Trash comes back cut short**: the Trash's record is made from one listing, which stops
+      there. The files past it stay in `.Trash`, whose clean-up then moves them to "Recovered automatically" for 7 days.
+    - **A folder that holds only hidden files looks empty**, opened or not (names with a dot in front are left out everywhere).
+    - **The antivirus' "Scan now"** counts only the files the page knows of; it does not say that folders not opened yet are left out.
+
 Not left open: track Q (Quake Engine) said it was finished on 2026-12-24; its checklist is in item 9's list.
 
 ## The order
