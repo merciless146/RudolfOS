@@ -19,6 +19,7 @@ T0 = time.time()
 NOISE = re.compile(r'^(/lib|/usr/lib/x86_64|/usr/lib/aarch64|/etc/ld\.so|/usr/share/X11/locale|/usr/share/locale|/usr/lib/locale|/persist/wm165)')
 def norm(p):
     p = re.sub(r'^/dev/input/event\d+$', '/dev/input/eventN', p); p = re.sub(r'^/proc/\d+/', '/proc/PID/', p)
+    p = re.sub(r'^(/run/rudolf/inhibit/)\d+-\d+-\d+$', r'\1UID-PID-N', p)
     return re.sub(r'(/sys/class/(?:backlight|power_supply)/)[^/]+/', r'\1NAME/', p)
 def read_trace(d, phases):
     ph = []
@@ -93,9 +94,9 @@ assert ENGINE in ('chromium', 'native', 'lite', 'soft'), 'ENGINE: chromium nativ
 RUNS = (os.environ.get('RUNS') or 'measure,trace').split(','); MEM = int(os.environ.get('MEM', '4096')); DMB = int(os.environ.get('DMB', '6000'))
 PARTS = os.environ.get('SB_PARTS', '/nonexistent')
 LOG = open(f'wm165-{ENGINE}.txt', 'w'); J = {'engine': ENGINE}; FAILS = []
-def out(*a, quiet=False):
-    s = f'[{int(time.time() - T0):5d}s] ' + ' '.join(str(x) for x in a); LOG.write(s + '\n'); LOG.flush()
-    if not quiet: print(s[:1500], flush=True)
+def out(*a, quiet=False, sep_=' '):
+    s = f'[{int(time.time() - T0):5d}s] ' + sep_.join(str(x) for x in a); LOG.write(s + '\n'); LOG.flush()
+    if not quiet: print(s[:7000], flush=True)
 def ok(n, c, d=''):
     out(('PASS ' if c else 'FAIL ') + n + ('' if c or d == '' else ' - ' + str(d)[-600:]))
     if not c: FAILS.append(n)
@@ -109,7 +110,8 @@ WRAP = r'''#!/bin/sh
 T=/persist/wm165
 echo "$(id -u) | $* | $(tr '\0' ' ' < /proc/$PPID/cmdline 2>/dev/null | cut -c1-160)" >> $T/callers 2>/dev/null
 case "$1" in
---input|/run/xvfb/*) exec $T/ld.so --library-path $T/lib $T/strace -D -ff -ttt -y -s 200 -e 'trace=!poll,recvmsg,writev,clock_gettime' -o $T/tr/t $T/bin/rudolf-display "$@" ;;
+# (found by PATH, so its first argument stays "rudolf-display": the image's pgrep and pkill are BusyBox's, which match that)
+--input|/run/xvfb/*) PATH=$T/bin:$PATH; exec $T/ld.so --library-path $T/lib $T/strace -D -ff -ttt -y -s 200 -e 'trace=!poll,recvmsg,writev,clock_gettime' -o $T/tr/t rudolf-display "$@" ;;
 *) exec $T/bin/rudolf-display "$@" ;;
 esac
 '''
@@ -172,7 +174,7 @@ A=$(tk); DISPLAY=:0 $T/wmtool paint 10; B=$(tk); echo "PAINTCPU ticks $((B-A)) (
 def measure():
     vm, g, up = boot('m')
     if not up or not desktop(g): ok('measured: the desktop came up', False); stop(vm, g); return
-    run(g, 'sleep 60', 90); J['state'] = run(g, STATE, 30); J['idle'] = []; J['lat'] = []
+    run(g, 'sleep 60', 90); J['state'] = run(g, STATE, 30); out(J['state'].strip()); J['idle'] = []; J['lat'] = []
     for i in range(3):
         o = run(g, IDLE, 150); J['idle'] += re.findall(r'^((?:IDLE|PAINT).*)$', o, re.M)
         o = run(g, 'DISPLAY=:0 $T/wmtool lat 300; echo desktop > /run/rudolf/wm; sleep 2', 200); J['lat'] += re.findall(r'^(LAT.*)$', o, re.M)
@@ -201,20 +203,21 @@ PHASES = [
  ('the page\'s strip for the taskbar and title bar set again (as for the development link\'s banner)', 'cat /run/rudolf/strut; S=$(cat /run/rudolf/strut); echo "$S" > /run/rudolf/strut; M=$(cat /run/rudolf/wm); echo "$M" > /run/rudolf/wm; sleep 2', 30),
  ('Windows+Esc and Windows+Tab', K('125+1 125+15'), 40),
  ('Windows+L (the lock screen)', K('125+38') + '; sleep 3', 40),
- ('the screen off after a minute without input, on with a key', 'sed -i "s/^screen=.*/screen=1/" /run/rudolf/power-now; sleep 75; cat /run/rudolf/screen-off; ' + K('42') + '; cat /run/rudolf/screen-off', 130),
+ ('the screen off after a minute without input, on with a key', '/usr/lib/rudolf/power set screen_ac=1 screen_bat=1 >/dev/null; sleep 75; cat /run/rudolf/power-now /run/rudolf/input-ms; cut -d" " -f1 /proc/uptime; for f in /run/rudolf/inhibit/*; do echo "HELD $f: $(tr "\\n" " " < $f)"; done; echo "OFF $(cat /run/rudolf/screen-off)"; ' + K('42') + '; echo "ON $(cat /run/rudolf/screen-off)"', 130),
  ('the lid shut (set to: the screen off) and opened', '/usr/lib/rudolf/power set lid_ac=screen lid_bat=screen >/dev/null; ' + K('lid:1 wait:2000 lid:0') + '; sleep 2; cat /run/rudolf/screen-off', 60),
  ('the power button (set to: ask)', K('116') + '; sleep 3', 40),
  ('Ctrl+Alt+Del and Ctrl+Shift+Esc', K('29+56+111 29+42+1') + '; sleep 3', 40),
 ]
 PROBE = r'''
-rudolf-display --xallow nobody; for G in "--clear-groups" "--groups 101,44"; do
-echo "PROBE $G"; rm -f /tmp/pr.*; A=$(tr '\0' '\n' < /proc/$(pgrep -x rudolf-display | head -1)/cmdline | tail -n 1)
-DISPLAY=:0 timeout 9 $T/ld.so --library-path $T/lib $T/setpriv --reuid 65534 --regid 65534 $G --inh-caps=-all --bounding-set=-all --no-new-privs $T/bin/rudolf-display $A > /tmp/pr.log 2>&1 &
-sleep 5; Q=$(for p in $(pgrep -x rudolf-display); do [ "$(awk '/^Uid/{print $2}' /proc/$p/status)" = 65534 ] && echo $p; done | head -1)
-[ -n "$Q" ] && { grep -E '^(Uid|Groups|CapEff|CapBnd|NoNewPrivs):' /proc/$Q/status; timeout 3 $T/ld.so --library-path $T/lib $T/strace -y -p $Q -e trace=%file,ioctl 2>&1 | grep -E 'EACCES|EPERM' | sed 's/^/REF /' | sort | uniq | head -40; ls -l /proc/$Q/fd | grep -c /dev/input/ | sed 's/^/INPUTS /'; } || { echo 'not running'; cat /tmp/pr.log; }
-wait; tail -5 /tmp/pr.log; done; rudolf-display --xdeny nobody
-echo "XWD as nobody: $($T/ld.so --library-path $T/lib $T/setpriv --reuid 65534 --regid 65534 --clear-groups head -c 4096 /run/xvfb/Xvfb_screen0 2>&1 | wc -c) bytes of the software display's picture ($(ls -ld /run/xvfb /run/xvfb/* 2>/dev/null | tr '\n' ' '))"
+rudolf-display --xallow nobody; A=$(tr '\0' '\n' < /proc/$(pgrep -x rudolf-display | head -1)/cmdline | tail -n 1)
+S="$T/ld.so --library-path $T/lib"; for G in "--clear-groups" "--groups 101,44"; do
+echo "PROBE $G $A"; rm -f /tmp/pr.*
+(PATH=$T/bin:$PATH; DISPLAY=:0 timeout 10 $S $T/strace -f -y -o /tmp/pr.tr $S $T/setpriv --reuid 65534 --regid 65534 $G --inh-caps=-all --bounding-set=-all --no-new-privs rudolf-display $A > /tmp/pr.log 2>&1) &
+sleep 7; for p in $(pgrep -x rudolf-display); do [ "$(awk '/^Uid/{print $2}' /proc/$p/status)" = 65534 ] && { grep -E '^(Uid|Groups|CapEff|CapBnd|NoNewPrivs):' /proc/$p/status | tr '\n' ' '; echo; echo "INPUTS $(ls -l /proc/$p/fd | grep -c /dev/input/)"; }; done
+wait; grep -E 'EACCES|EPERM' /tmp/pr.tr | sed 's/^[0-9]* */REF /; s/event[0-9]*/eventN/' | sort | uniq -c | head -40; tail -3 /tmp/pr.log; done; rudolf-display --xdeny nobody
+echo "XWD as nobody: $($S $T/setpriv --reuid 65534 --regid 65534 --clear-groups head -c 4096 /run/xvfb/Xvfb_screen0 2>/dev/null | wc -c) bytes of the software display's picture ($(ls -ld /run/xvfb /run/xvfb/* 2>/dev/null | tr '\n' ' '))"
 '''
+SCREENS = []
 def traced():
     vm, g, up = boot('t')
     if not up or not desktop(g): ok('traced: the desktop came up', False); stop(vm, g); return
@@ -229,19 +232,20 @@ P=$(pgrep -x rudolf-display | head -1); echo "NEW $P traced by $(awk '/^TracerPi
         run(g, f'$T/wmtool now >> $T/phases; echo {json.dumps(name)} >> $T/phases', 20)
         out('phase:', name)
         if callable(what): what(vm, g)
-        else: out(run(g, what, t).strip()[-300:])
+        else: o = run(g, what, t).strip()[-900:]; out(o); SCREENS.append(o)
     vm.shot('phases')
     if ENGINE in ('chromium', 'soft'):
         run(g, '$T/wmtool now >> $T/phases; echo "an account signed in and out" >> $T/phases', 20)
         out('sign-in:', g.js("(()=>{window.__si='wait';(async()=>{try{if(LOCKED)LOCKED=0;const a=ACCTS.find(x=>x.n=='boss'),L=document.getElementById('login');await pwCheck(a,'b1');USER=a;await userLogin(a,'b1');if(L)L.style.display='none';__si='in '+USER.n}catch(e){__si='error '+e.message}})();return 'started'})()", 60)); time.sleep(25)
         si = g.js('window.__si', 30); out('signed in:', si); vm.shot('signedin'); out('out:', g.js("(()=>{userLogout();return 1})()", 60)); time.sleep(8); J['signin'] = str(si)
-    J['probe'] = run(g, PROBE, 90); out(J['probe'].strip()[-1500:])
+    J['probe'] = run(g, PROBE, 90); out(J['probe'].strip()[-6000:])
     run(g, '$T/wmtool now >> $T/phases; echo "asleep and awake again" >> $T/phases; sync', 20); sleepwake(vm, g)
     run(g, '$T/wmtool now >> $T/phases; echo "Ctrl+Alt+Backspace held a second (the safe desktop)" >> $T/phases; ' + K('hold:1300:29+56+14') + '; sleep 12; tail -3 /run/rudolf/session.log; sync', 60)
-    J['callers'] = sorted(set(run(g, 'sort -u $T/callers', 30).strip().splitlines())); stop(vm, g)
+    J['callers'] = sorted(set(run(g, 'sort -u $T/callers', 30).strip().splitlines())); out('who started rudolf-display:', *J['callers'], sep_='\n  '); stop(vm, g)
     M = f'{W}/mnt'; os.makedirs(M); subprocess.run(['mount', '-o', f'loop,ro,noload,offset={START * 512}', IMG, M], check=True)
     try: shutil.copytree(f'{M}/wm165/tr', f'{W}/tr'); shutil.copy(f'{M}/wm165/phases', f'{W}/phases.raw')
     finally: subprocess.run(['umount', M])
+    done = ' '.join(f'{a}' for a in SCREENS); ok('traced: the screen went off by itself and came on with a key', 'OFF 1' in done and 'ON 0' in done, done)
     raw = open(f'{W}/phases.raw').read().splitlines(); open(f'{W}/phases', 'w').write('\n'.join(f'{raw[i]} {raw[i + 1]}' for i in range(0, len(raw) - 1, 2)) + '\n')
     subprocess.run(['tar', 'czf', f'wm165-{ENGINE}-trace.tgz', '-C', W, 'tr', 'phases'], check=True)
     calls, per, execs, _ = read_trace(f'{W}/tr', f'{W}/phases')

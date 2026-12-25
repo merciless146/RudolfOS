@@ -43,7 +43,7 @@ jobs:
         run: |
           mkdir -p /mnt/wm/run && cd /mnt/wm/run
           sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} RUNS=$RUNS \
-            timeout 5000 python3 $GITHUB_WORKSPACE/iso/qt/sb/wm165_t.py /mnt/wm '${{ matrix.engine }}'; RC=$?
+            timeout 5000 python3 $GITHUB_WORKSPACE/iso/qt/sb/wm165_t.py /mnt/wm '${{ matrix.engine }}' && RC=0 || RC=$?
           sudo chown -R $(id -u) /mnt/wm/run; [ -e wm165-${{ matrix.engine }}.md ] && cat wm165-${{ matrix.engine }}.md >> $GITHUB_STEP_SUMMARY; exit $RC
       - if: always()
         uses: actions/upload-artifact@v4
