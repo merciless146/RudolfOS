@@ -14,10 +14,17 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, an app's window no longer puts back older settings or drops a text message** that another window saved, and the apps to reopen at sign-in are the whole desktop's again.
 - Security: **A program can no longer pass itself off as your keyboard, mouse, power button or laptop lid**, and the picture of your screen in the safe graphics mode is kept to the system. Steam's controllers and a headset's buttons work as before.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
+- New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **The setup goes on after the first sign-in: "Protect your account"** (plan-1.6.5 Part 9, item 2). An authenticator app is offered always, a
+  security key when one is plugged in (or as soon as it is), a fingerprint when there is a reader Rudolf OS can use; each is set up by
+  Settings' own code, with the account's password. It can be skipped, comes back at the same step after a restart, and keeps only the
+  account's id and the step's name (`bd95oobe2`) until it is over. Until then a restart starts the desktop page that shows it, not the
+  native desktop. Not on a live start. In the setup's nine languages, the set-up dialogs' words too. The setup's own pages now give their
+  heading the focus when they turn, for the keyboard and the screen reader, and its Next button is no longer a thin strip.
 - **A device a program makes up is not somebody at the keyboard, and the screen's memory is root's alone.** The signed-in account may make up
   input devices (`/dev/uinput`), which Steam needs for its controllers; rudolf-display, which passes every keyboard and mouse to the desktop
   and acts on the power button, the lid and Ctrl+Alt+Del, took a made-up keyboard for a real one. Now it takes only the media, volume,

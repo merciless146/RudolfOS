@@ -111,9 +111,10 @@ addEventListener('keydown',e=>{if(LOCKED||document.querySelector('#lockov,.rmoda
  if(e.key=='Meta'||e.key=='OS'){metaAlone=!e.repeat;return}metaAlone=false;
  if(e.target&&e.target.closest&&e.target.closest('.kbcap'))return;
  const c=comboOf(e);if(!c)return;const s=SHORT.find(x=>kbOf(x)==c);if(!s)return;
+ if(s.group!='Accessibility'&&document.querySelector('.oo65'))return;   /* (1.6.5, oobe65.js: the setup's last steps cover the desktop: nothing opens under them; the screen reader and the magnifier as ever) */
  if(document.pointerLockElement&&!c.startsWith('Ctrl+Alt'))return;
  e.preventDefault();e.stopPropagation();try{s.fn()}catch(x){console.warn(x)}},true);
-addEventListener('keyup',e=>{if((e.key=='Meta'||e.key=='OS')&&metaAlone&&!LOCKED&&!window.__oaKbcap){metaAlone=false;startToggle()}},true);
+addEventListener('keyup',e=>{if((e.key=='Meta'||e.key=='OS')&&metaAlone&&!LOCKED&&!window.__oaKbcap&&!document.querySelector('.oo65')){metaAlone=false;startToggle()}},true);
 function startToggle(){const m=$('#menu');if(m.style.display=='flex'){m.style.display='none'}else{m.style.display='flex';setTimeout(()=>{const s=$('#ssearch');s&&s.focus()},20)}}
 /* ---------- Alt+Tab switcher ---------- */
 let SWT=null;

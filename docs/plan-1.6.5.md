@@ -318,10 +318,16 @@ mended yet.
    (`accounts/newpw`, docs/api.md), and a record with a hash it has not measured is held, whatever permission it carries. The first
    accounts of a computer are never held for it (the setup asks before its last step instead), so a setup always ends with a way in;
    a backup's accounts come back under a permission of their own (`accounts/restore`).
-   *Left for later steps:* each step's own focus and heading for the screen reader when the setup turns a page.
+   *Done with item 2:* each step's own focus and heading for the screen reader when the setup turns a page.
 2. **Protect your account (Claude: the checks; the page by Freebuff, reviewed):** one skippable step offering two-step sign-in
    (TOTP), a security key and a fingerprint (1.6.4 Parts 3 and 7), each only when the computer has what it needs (a reader, a
    key plugged in), each set up by the same code as Settings' (the administrator prompt not needed: the account is being made).
+   **Built (2026-12-25, task FS, branch `setup165-protect`; waits on the owner's merge).** `desktop/oobe65.js`: the setup's steps after the
+   first sign-in, where the account's keys are open and Settings' code works as it is (no new request in rudolfd). It is the frame of
+   the later items too: each is one entry of `OO65`, and the wizard counts them by itself. The place is `bd95oobe2` (the account's id and the
+   step's name); while it is there the session starts the page, not Native, and the browser is not started again for the shell.
+   *Left out on purpose:* a live start (what is set up there is gone at the switch-off), and "Require a security key", which needs two keys and
+   stays in Settings.
 3. **A daily account (Claude: accounts; the page Freebuff's):** offer to make a second, standard account for everyday use, as
    other systems advise ("Use an administrator only for changes"): its name and password, skippable; it signs in first when made.
 4. **Installing, with encryption and dual boot (Claude: the install's requests; the page Freebuff's):** the live start's "install
