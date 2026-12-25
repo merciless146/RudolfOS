@@ -70,7 +70,8 @@ ok "3b. the portal knows the Debian program behind the go-between: a game in Deb
 kill $RPP 2>/dev/null
 # ---- 4. Debian stopped
 $R stop
-ok "4. Debian stopped: the go-between (ended: here a zombie of this test's own shell until it is reaped), its socket and its notes gone" "$([ -n "$G" ] && { [ ! -e /proc/$G ] || grep -q '^State:.*Z' /proc/$G/status; } && [ ! -e /run/rudolf/debian/bus.sock ] && [ -z "$(ls /run/rudolf/debian/bus 2>/dev/null)" ] && echo 1)" "$(ls -l /run/rudolf/debian 2>&1)"
+# (asked again whether it is gone: it may be reaped between the two looks, as on GitHub on 2026-12-25)
+ok "4. Debian stopped: the go-between (ended: here a zombie of this test's own shell until it is reaped), its socket and its notes gone" "$([ -n "$G" ] && { [ ! -e /proc/$G ] || grep -qs '^State:.*Z' /proc/$G/status || [ ! -e /proc/$G ]; } && [ ! -e /run/rudolf/debian/bus.sock ] && [ -z "$(ls /run/rudolf/debian/bus 2>/dev/null)" ] && echo 1)" "$(ls -l /run/rudolf/debian 2>&1)"
 # ---- the desktop's own Debian (nobody signed in): no go-between, the bus as before
 rm -f /run/rudolf/acct-session.env /run/rudolf/home-session; $R run -- id -u >/dev/null 2>&1
 ok "5. nobody signed in: Debian is the desktop's user's, with no go-between" "$([ ! -e /run/rudolf/debian/bus.sock ] && [ "$(cat /run/rudolf/debian/init.uid)" = 1000 ] && echo 1)" "$(ls /run/rudolf/debian)"

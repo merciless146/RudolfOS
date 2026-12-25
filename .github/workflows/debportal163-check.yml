@@ -30,7 +30,11 @@ jobs:
       - name: "debportal163_t.sh: each kind of app asks the desktop"
         run: sudo env ELECTRON=/tmp/el/node_modules/electron/dist/electron sh iso/qt/host/debportal163_t.sh
       - name: "debbus164_t.sh: Debian's libdbus programs reach the account's bus (the go-between)"
-        run: sudo sh iso/qt/host/debbus164_t.sh
+        # (Ubuntu's AppArmor keeps an ordinary user from making a user namespace with ids of its own, which the test's first check needs;
+        # Rudolf OS's kernel has no such limit. This runner only)
+        run: |
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo sh iso/qt/host/debbus164_t.sh
       - name: Earlier portal and environment checks
         run: sudo sh iso/qt/host/lxenv162_t.sh && sudo sh iso/qt/host/openshim60_t.sh
       - name: rudolf-portal and rudolf-debian build without a new warning
