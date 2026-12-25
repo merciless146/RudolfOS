@@ -30,10 +30,12 @@ function msgJoin(db,kept){if(!kept||!kept.convs||typeof kept.convs!='object'||Ar
    if(k.state&&(MSG_RANK[k.state]||0)>(MSG_RANK[e.state]||0)){e.state=k.state;if(k.why)e.why=k.why;else delete e.why}}
   if(add)C.sort((a,b)=>(+a.time||0)-(+b.time||0))}
  return db}
-async function msgSave(){const disk=typeof hdOn=='function'&&hdOn();let kept=null;
- try{kept=disk?JSON.parse(new TextDecoder().decode(await hdRead(MSGF))):ld('bd95msg:'+MSG.acct,null)}catch(e){kept=null}
- msgJoin(MSG.db,kept);const b=JSON.stringify(MSG.db);
- if(disk)await rd('home/write?'+hdQ()+'&path='+encodeURIComponent(MSGF)+'&mkdirs=1',{method:'POST',body:b});else svj('bd95msg:'+MSG.acct,MSG.db)}
+/* (whose messages and whose home are settled before the wait: another account signing in while the kept ones are read gets none of them) */
+async function msgSave(){const disk=typeof hdOn=='function'&&hdOn(),db=MSG.db,a=MSG.acct,home=disk?HD.acct:'',q=disk?hdQ():'';let kept=null;
+ if(typeof uid=='function'&&uid()!=a)throw new Error('Another account is signed in: the messages were not saved.');
+ try{kept=disk?JSON.parse(new TextDecoder().decode(await hdRead(MSGF,home))):ld('bd95msg:'+a,null)}catch(e){kept=null}
+ msgJoin(db,kept);const b=JSON.stringify(db);
+ if(disk)await rd('home/write?'+q+'&path='+encodeURIComponent(MSGF)+'&mkdirs=1',{method:'POST',body:b});else svj('bd95msg:'+a,db)}
 /* the modem's messages copied in (then deleted from it); the delivery reports of sent ones followed */
 async function msgSync(){if(!RD||MSG.busy)return 0;MSG.busy=1;let n=0;try{await msgLoad();const s=await rd('mobile/status');
  for(const m of (s.modems||[]).filter(x=>x.sim&&(!x.locked||x.locked=='none'))){let L;try{L=(await rd('mobile/sms?id='+m.id)).messages||[]}catch(e){continue}

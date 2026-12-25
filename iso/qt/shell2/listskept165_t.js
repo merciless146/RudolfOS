@@ -48,10 +48,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await A.evaluate(async () => { MSG.db.convs['+15550111'].push({dir: 'in', text: 'again', time: 5000, unread: 1}); await msgSave() });
   await B.evaluate(async () => { MSG.db.convs['+15550111'].push({dir: 'in', text: 'again', time: 5400, unread: 1}); await msgSave() });
   m = await msgs(A); ok('8. the same message copied in from the modem by two windows at once is kept once', m == '+15550100:hello,hi there/delivered +15550111:second*,again*', m);
+  // a home on the disk: another account signs in while the kept messages are being read
+  const sw = await A.evaluate(async () => { const was = [rd, USER, HOME, HD.acct, HOMELOCKED], wrote = []; let mid = null;
+    rd = async (p, o) => { if (p.startsWith('home/read?')) { if (mid) mid(); return {arrayBuffer: async () => new TextEncoder().encode('{"v":1,"convs":{}}').buffer} } if (p.startsWith('home/write?')) wrote.push(new URLSearchParams(p.split('?')[1]).get('acct')); return {ok: true} };
+    USER = Object.assign({}, USER, {disk: true}); HOME = HOME || 'C:\\'; HOMELOCKED = false; HD.acct = 'test'; const on = hdOn(); MSG.db = null; await msgLoad(); MSG.db.convs['+2'] = [{dir: 'in', text: 'mine', time: 9}];
+    mid = () => { USER = {n: 'other', id: 'other', r: 'user', disk: true}; HD.acct = 'other' }; await msgSave(); mid = null;
+    let no = ''; try { await msgSave() } catch (e) { no = 'refused' }
+    [rd, USER, HOME, HD.acct, HOMELOCKED] = was; MSG.db = null; return [on, wrote.join(','), no].join(' ') });
+  ok("9. another account signing in during a save: the messages go to their own account's home, and never to the other's", sw == 'true test refused', sw);
   // Standard: one page
   const std = await b.newContext(), P = await open(std, '');
   const st = await P.evaluate(async () => { window.__sessionSave(); const se = localStorage.getItem('bd95sess:test'); SYSC.ssmin = 20; sysSave(); MSG.db = null; await msgLoad(); MSG.db.convs['+1'] = [{dir: 'in', text: 'x', time: 1, unread: 1}]; await msgSave();
     return [se, JSON.parse(localStorage.getItem('bd95sys')).ssmin, ld('bd95msg:test', {}).convs['+1'][0].text].join(' ') });
-  ok('9. Standard: its apps from last time, settings and messages saved as before', st == '[] 20 x', st);
+  ok('10. Standard: its apps from last time, settings and messages saved as before', st == '[] 20 x', st);
   await b.close(); srv.close(); console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1) });
