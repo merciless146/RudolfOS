@@ -178,6 +178,19 @@ async function shell() {
     const n0 = +sh("pgrep -c -x rudolf-taskmgr || true"); xdo('key ctrl+shift+Escape'); await wait(2500); const n1 = +sh("pgrep -c -x rudolf-taskmgr || true");
     ok('32. ...asked for again, the same window comes forward (one Task Manager, as the page\'s)', n0 >= 1 && n1 == n0, n0 + ' then ' + n1);
     ok('33. ...above the other windows (Ctrl+Alt+Del\'s and Ctrl+Shift+Esc\'s Task Manager) and the desktop\'s processes first while it is open', /POST desktop\/priority\?on=1/.test(calls()));
+    /* (1.6.5, docs/plan-1.6.5.md Part 6, item 1) the Performance tab's Input delay: not there until a right-click asks for it (the page has none) */
+    const lat = () => nst().split('\n').filter(x => x.startsWith('lat ')); await natTab(2);
+    ok('34. Performance as the page\'s: no Input delay until it is asked for', !rect('latency') && !lat().length);
+    const box = rect('body'); click([box[0] + 400, box[1] + 120, 0, 0], 3); await until(() => line('menu'), 4000); const m = (line('menu') || '0 0 0 0').split(' ').map(Number);
+    sh(`import -window root ${path.join(OUT, 'latency-menu.png')}`); click([m[0], m[1] + m[3] - 24, m[2], 20]); await until(() => rect('latency'), 6000);
+    ok('35. ...a right-click there: "Show input delay", and the four are shown', !!rect('latency') && lat().length == 4, nst().slice(-600));
+    for (let i = 0; i < 8; i++) { click(nl('hit').map(x => x.split(' ')).filter(x => x[1] == 'start').map(x => x.slice(3).map(Number))[0]); await wait(500); xdo('key n'); await wait(150); xdo('key Escape'); await wait(400) }
+    const t = nl('client').find(x => / app=taskmgr /.test(x)).split(' ').map(Number); xdo(`mousemove ${t[3] + 300} ${t[4] + 15} mousedown 1`); for (let i = 1; i < 12; i++) { xdo(`mousemove ${t[3] + 300 + i * 6} ${t[4] + 15}`); await wait(30) } xdo('mouseup 1');
+    const all = await until(() => lat().length == 4 && lat().every(x => /^lat \w+ \d+ ms \(19 of 20 within \d+ ms\)$/.test(x)), 9000);
+    ok('36. ...a key, a click, a drag and the Start menu each timed by the desktop (' + lat().map(x => x.slice(4)).join('; ') + ')', all, lat().join(' / ')); await wait(2500);
+    sh(`import -window root ${path.join(OUT, 'latency.png')}`);
+    { const b = rect('body'); click([b[0] + 400, b[1] + 120, 0, 0], 3); await until(() => line('menu'), 4000); const m = (line('menu') || '0 0 0 0').split(' ').map(Number); click([m[0], m[1] + m[3] - 24, m[2], 20]); await until(() => !rect('latency'), 6000);
+      ok('37. ..."Hide input delay": gone again', !rect('latency') && !lat().length) }
   } finally { sp.kill(); try { sh('pkill -x rudolf-taskmgr || true') } catch (e) {} }
 }
 // ---- the memory at idle with the Processes tab open

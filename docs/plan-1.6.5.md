@@ -94,6 +94,10 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 1. **Measure (Claude):** a latency readout in Native (input event to the frame shown, per kind: a key, a click, a drag, the Start
    menu), written to the state file for tests and shown in Task Manager's details on request; the same numbers taken on today's
    1.6.4 in QEMU and on the HP and the Dell, kept in `docs/latency-1.6.5.md` as the starting point.
+   **Built** (task LC, `lag165-measure`): the readout in rudolf-native (`RUDOLF_NATIVE_LAT`, and asked for by the native Task Manager:
+   a right-click on Performance, "Show input delay"), the same inputs timed from outside (`latprobe.c`), `lag165_t.sh` and `lag165_q.py`
+   (`lag165-check.yml`), and today's numbers with their spread in `docs/latency-1.6.5.md`: two builds in turns on one of GitHub's machines agree within 0.3 ms.
+   The numbers from the HP and the Dell wait on the owner (three steps, at the end of that file).
 2. **The X server and the display (Claude):** page flips with one frame of buffering where Native composites, TearFree off when
    the compositor syncs itself; drawing as late before the refresh as is safe (as KWin and Mutter do); a full-screen window (games,
    Emu, Wine, video) left uncomposited; a hardware cursor checked on every driver Rudolf supports (Intel, AMD, NVIDIA's extension,
@@ -103,7 +107,7 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    only when they change; pointer motion merged while dragging (windows, the scrollbar, the volume).
 4. **The main loop kept free (Claude: it touches rudolfd's requests):** rudolfd's requests and file reads made asynchronously
    off the drawing thread; the test-only state file written only when a test asks for it (an environment switch), never on hover
-   otherwise.
+   otherwise. (The state file was so already: `RUDOLF_NATIVE_STATE`, checked with item 1.)
 5. **Chromium mode (Freebuff; Claude reviews):** GPU rasterization and zero-copy where the hardware does them well (a list per
    driver, from item 1's numbers), vsync left on; the page's main thread lighter: passive scroll and touch listeners, windows
    dragged with `transform` in `requestAnimationFrame`, `content-visibility` for hidden apps and windows, no style reads and

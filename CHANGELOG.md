@@ -12,10 +12,15 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy.**
 - Fixed: **On the Native desktop, an app's window no longer puts back older settings or drops a text message** that another window saved, and the apps to reopen at sign-in are the whole desktop's again.
+- New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **The input delay on the native desktop, measured** (plan-1.6.5 Part 6, item 1). The time from a key, a click, a drag or the Start menu
+  to the frame that shows it is now measured by a test, from outside and by the desktop itself, under Xvfb and in QEMU, and is the starting
+  point for making the desktop faster (docs/latency-1.6.5.md). The native Task Manager shows it too when asked: a right-click on Performance,
+  "Show input delay". Nothing is timed unless a test or Task Manager asks, and never a key on the sign-in or the lock screen.
 - **A new password has at least 8 characters** (plan-1.6.5 Part 9, item 1; it was 4 in the setup and any length in User Settings). It is
   the same in the setup, User Settings (your own, a new account's, an administrator's reset), the native Settings and the Linux password.
   A line under the box says how strong it is, worked out on the computer from its length and variety, in the setup's nine languages; the
