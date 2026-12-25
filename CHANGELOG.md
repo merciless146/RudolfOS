@@ -45,6 +45,7 @@ Every change, newest first, for those who build and check Rudolf OS. (What's new
   (it counts such a folder on the disk), the preview pane, File Explorer's status line, the Terminal's DIR, ls, find, tree and du,
   and Find duplicates, which names the folders it did not look in. The Terminal's **RD** took such a folder for an empty one and
   removed it, full: it refuses now. A backup says how many files and folders are not in it.
+- **The lists of Bluetooth files and clouds no longer take an answer that comes after you signed out.** It made an error on the page.
 - **Oracle's address box shows where the page really is.** After you pressed the address box or sent an address with Enter, the
   box kept its old address while the page moved on, so a shop's address could stand over a sign-in provider's page. It now
   follows the page, and keeps only what you are typing until you send it or press Escape.

@@ -43,11 +43,13 @@ async function nat(a) {
   const t0 = Date.now(); await neval('do-svc', `(()=>{oaPost({op:'pwr',a:'${a}'});return 1})()`);
   const up = await until(() => nlines('shutscreen').length > 0, 5000), tUp = Date.now() - t0;
   const first = (nst('shutscreen') || '').split('|').slice(0, 2).join('|');
-  await until(() => /Closing apps/.test(nst('shutscreen') || ''), 3000); await wait(450);
+  await until(() => /Closing apps/.test(nst('shutscreen') || ''), 3000);
+  const before = !calls().includes('power?action=' + a);   /* (looked at as the words show, before the pictures: on a slow runner those outlasted the chime, and the power had been asked for by then) */
+  await wait(450);
   /* (a picture taken between two of the dots' steps: the same count of dots before and after it, given to Chromium's) */
   const f = path.join(OUT, 'shut-' + a + '.nat.png'); let nd = -1;
   for (let k = 0; k < 8 && nd < 0; k++) { const d0 = (nst('shutscreen') || '').split('|')[2]; cp.execSync('import -window root ' + f, {env: env0}); const d1 = (nst('shutscreen') || '').split('|')[2]; if (d0 != null && d0 === d1) nd = +d0 }
-  const st = (nst('shutscreen') || '').split('|').slice(0, 2).join('|'), before = !calls().includes('power?action=' + a);
+  const st = (nst('shutscreen') || '').split('|').slice(0, 2).join('|');
   await until(() => calls().includes('power?action=' + a), 8000);
   const still = nlines('shutscreen').length > 0;
   NP.kill(); NP = null; await wait(800);
