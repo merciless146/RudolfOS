@@ -21,10 +21,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}   # (Electron 45's installer needs 22.12 or newer; npm no longer runs it by itself: it fetches the program and checks its sum)
       - name: GTK 3 and 4, GLib, OpenSSL, D-Bus, Xvfb; Electron 45.7.0
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq libgtk-3-dev libgtk-4-dev libglib2.0-dev libssl-dev dbus dbus-x11 xvfb >/dev/null
-          mkdir -p /tmp/el && cd /tmp/el && npm i -s --no-save electron@45.7.0 >/dev/null && ls node_modules/electron/dist/electron
+          mkdir -p /tmp/el && cd /tmp/el && npm i -s --no-save electron@45.7.0 >/dev/null && node node_modules/electron/install.js && ls node_modules/electron/dist/electron
       - name: "debportal163_t.sh: each kind of app asks the desktop"
         run: sudo env ELECTRON=/tmp/el/node_modules/electron/dist/electron sh iso/qt/host/debportal163_t.sh
       - name: "debbus164_t.sh: Debian's libdbus programs reach the account's bus (the go-between)"
