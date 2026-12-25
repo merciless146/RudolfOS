@@ -276,9 +276,16 @@ pa_conf() {
 		echo "load-module module-switch-on-connect"
 	} > $PA
 }
+# 1.6.4 (functions check F7): PulseAudio's own settings ask for realtime priority 5 for the threads that feed the sound chip and
+# nice -11 for the server, so that a busy computer does not make sound late; an ordinary user may have neither, and there is no
+# rtkit here to ask, so it ran at ordinary priority. It gets these two limits, exactly as high as its settings ask, and nobody
+# else does: they are set in a subshell that starts the server alone. (Its realtime threads are held by its own limit of 0.2 s
+# without a pause, rlimit-rttime.) Where they may not be set (Task Manager's Restart sound, whose helper has no
+# CAP_SYS_RESOURCE) the server runs as before. Asked first in a subshell of its own: a shell without the option ends there.
+pa_limits() { for l in "-e 31" "-r 5"; do (ulimit $l) 2>/dev/null && ulimit $l; done; return 0; }
 pa_launch() {   # (in the background: --daemonize returns only once the daemon has started, every card's module included)
 	: > $LOG; chown rudolf $LOG 2>/dev/null
-	asuser "pulseaudio --daemonize=yes -n -F $PA --exit-idle-time=-1 --log-target=file:$LOG" || slog "pulseaudio failed to start"
+	(pa_limits; asuser "pulseaudio --daemonize=yes -n -F $PA --exit-idle-time=-1 --log-target=file:$LOG") || slog "pulseaudio failed to start"
 }
 pa_stop() {
 	rkill pulseaudio; for i in 1 2 3 4 5; do [ -n "$(rpg -x pulseaudio)" ] || break; sleep 1; done

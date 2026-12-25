@@ -54,12 +54,16 @@ PID=$(pgrep -x pulseaudio | head -1)
     out(run(PRE + 'U /tmp/t/pacmd set-log-level 4; U pactl list sinks | grep -E "Flags|buffer_size|fragment_size|Latency|access_mode"; cat /sys/class/dmi/id/*vendor; head -20 /run/rudolf/pulse.log; cat /proc/asound/card0/pcm0p/sub0/prealloc*; for t in /proc/$PID/task/*; do echo "$(cat $t/comm) $(awk \'{print "prio",$18,"nice",$19,"rt",$40,"policy",$41}\' $t/stat)"; done; grep -iE "nice|real" /proc/$PID/limits; pgrep -a pipewire; cat /proc/asound/card0/pcm0p/sub0/hw_params', 60))
     r = g.js("typeof hwcTone+' '+location.href+' '+document.title", 60); out('page', r)
     vm.shot('desk')
-    POL = {'asis': '', 'rt5': PRE + 'for t in /proc/$PID/task/*; do case "$(cat $t/comm)" in alsa-s*) chrt -r -p 5 ${t##*/};; esac; done; renice -11 -p $PID; for t in /proc/$PID/task/*; do echo "$(cat $t/comm) $(awk \'{print "prio",$18,"nice",$19,"rt",$40,"policy",$41}\' $t/stat)"; done'}
-    N = int(os.environ.get('REPS', '3'))
-    for pol in ('asis', 'rt5'):
+    g.put(f'{ISO}/sys/root/usr/lib/rudolf/sound', '/tmp/sound.new', '755')
+    SHOW = PRE + 'for t in /proc/$PID/task/*; do echo "$(cat $t/comm) $(awk \'{print "prio",$18,"nice",$19,"rt",$40,"policy",$41}\' $t/stat)"; done; grep -iE "nice|real" /proc/$PID/limits; U /tmp/t/pacmd set-log-level 4; for p in $(pgrep -f .); do awk -v p=$p \'/realtime priority|nice priority/ && ($4+0 > 0) {print p, $0}\' /proc/$p/limits; done 2>/dev/null; tail -4 /run/rudolf/sound.log'
+    RST = 'sh /usr/lib/rudolf/sound restart; i=0; while [ $i -lt 40 ] && ! [ -e /run/rudolf/sound-ready ]; do sleep 1; i=$((i+1)); done; sleep 3\n'
+    POL = {'asis': '', 'fix': 'mount --bind /tmp/sound.new /usr/lib/rudolf/sound || cp /tmp/sound.new /usr/lib/rudolf/sound\n' + RST + SHOW,
+           'asis2': 'umount /usr/lib/rudolf/sound\n' + RST + SHOW, 'echo': 'sh /usr/lib/rudolf/sound echo on; sleep 3; U() { :; }; ' + SHOW, }
+    N = int(os.environ.get('REPS', '5'))
+    for pol in ('asis', 'fix', 'asis2', 'echo'):
         if POL[pol]: out(run(POL[pol], 60))
-        for load in (0, 4):
-            for src in ('pacat', 'pacat10', 'page'):
+        for load in ((0, 4, 16) if pol != 'echo' else (0,)):
+            for src in ('pacat10', 'page'):
                 for k in range(N):
                     tag = f'{pol}-load{load}-{src}-{k}'
                     pre = PRE + ('' if not load else f'n=0; while [ $n -lt {load} ]; do n=$((n+1)); ( while :; do :; done ) & L="$L $!"; done; sleep 1\n') \
