@@ -886,7 +886,7 @@ static void sec_colours(void)
 	{ Cell *c = p_r2("Transition speed"); char *cur = gs("trspd"); c_add(c, dsel_cb("dtrspd", cur, on_trspd), 0, 0, 1); g_free(cur);   /* (1.6.4 Part 21) */
 		c_msg(c, "Fast is the usual speed. Normal runs at 0.85 of it, so each transition takes a little longer. Slow runs at 0.65 of it, so each takes about half as long again. It changes how long windows and menus take to move, not what is drawn.", 2); p_r2_more(c); }
 	{ Cell *c = p_r2("Preview"); GtkWidget *b = rui_button("Play", 0); g_signal_connect(b, "clicked", G_CALLBACK(trpv_play), NULL); c_add(c, b, 0, 0, 0); p_label_named("dtrpv", b);
-		TRPVA = gtk_drawing_area_new(); gtk_widget_set_size_request(TRPVA, (int)lround(160 * s_z()), (int)lround(64 * s_z())); g_signal_connect(TRPVA, "draw", G_CALLBACK(trpv_draw), NULL);
+		TRPVA = gtk_drawing_area_new(); g_signal_connect(TRPVA, "destroy", G_CALLBACK(gtk_widget_destroyed), &TRPVA); gtk_widget_set_size_request(TRPVA, (int)lround(160 * s_z()), (int)lround(64 * s_z())); g_signal_connect(TRPVA, "draw", G_CALLBACK(trpv_draw), NULL);
 		c_add(c, TRPVA, 10, 0, 0); p_label_named("dtrpvc", TRPVA); p_r2_more(c); }
 	{ Cell *c = p_r2("Accent colour"); SWA = colour("accent", 50); c_add(c, SWA, 0, 0, 0); GtkWidget *sw = gtk_drawing_area_new(); gtk_widget_add_events(sw, GDK_BUTTON_PRESS_MASK);
 		gtk_widget_set_size_request(sw, (int)lround((16 * 24.7 - 4) * s_z()), (int)lround(20.7 * s_z())); g_signal_connect(sw, "draw", G_CALLBACK(sw_draw), NULL); g_signal_connect(sw, "button-press-event", G_CALLBACK(sw_press), NULL);

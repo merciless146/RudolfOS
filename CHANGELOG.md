@@ -34,10 +34,18 @@ Summary: Full-disk encryption, USB devices held while the screen is locked, a Fi
 - Changed: **One title bar for every window**, with a ⋮ for apps that have a bar of their own.
 - New: **Rudolf OS's partition can be made larger or smaller**, also beside Windows.
 - Fixed: **Oracle's address box** shows where the page really is, and searches typed in it work again.
+- Fixed: **Personalize and Settings no longer close by themselves** on the native desktop when the look changes.
 
 ### 1.6.4 in detail
 Every change, newest first, for those who build and check Rudolf OS. (What's new and the release's page show the list above.)
 
+- **Personalize and Settings no longer close by themselves on the native desktop.** After you had looked at a page with drop-down
+  menus and gone on to another, any change of the look (pressing Apply, a change made elsewhere, light turning to dark) could end
+  the program: the old page's menus were still told of the change. They are forgotten with their page now, an open menu goes with
+  the page it belongs to, and the transitions' Preview stops when you leave it.
+- **Bluetooth's short commands no longer crash.** Ubuntu's `bluetoothctl` reads memory it has already freed as it ends, so now and
+  then it stopped with an error and its answer was lost: Settings could show Bluetooth as off, or miss a device, until it looked
+  again. Rudolf OS now keeps that memory until the command has ended (`btctl-keep.so`, 14 KB).
 - **Oracle's address box shows where the page really is.** After you pressed the address box or sent an address with Enter, the
   box kept its old address while the page moved on, so a shop's address could stand over a sign-in provider's page. It now
   follows the page, and keeps only what you are typing until you send it or press Escape.

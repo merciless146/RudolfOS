@@ -38,6 +38,7 @@ extern RuiSettings RUI;
 /* gtk_init, rudolfd's token, the settings and the theme; 0 when rudolfd did not give the token (not the desktop's own program) */
 int rui_init(int *argc, char ***argv, const char *app);
 void rui_on_settings(void (*cb)(void *d), void *d);   /* called after the settings changed (the theme is already applied) */
+void rui_on_settings_w(GtkWidget *w, void (*cb)(void *d), void *d);   /* the same for one widget's own: forgotten when it is destroyed (a page built again) */
 double rui_px(double css_px);                          /* a page's CSS pixel on this screen (the display scaling) */
 const char *rui_tr(const char *en);                    /* the page's translation of an English text, or the text */
 const char *rui_version(void);                         /* the page's RVER (1.6.2) */

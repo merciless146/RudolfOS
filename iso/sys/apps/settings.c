@@ -608,7 +608,7 @@ GtkWidget *s_select(const char *const *v, const char *const *l, int n, const cha
 	GtkWidget *w = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(w), "set-sel", s, sel_free); gtk_widget_set_can_focus(w, TRUE);
 	gtk_widget_add_events(w, GDK_BUTTON_PRESS_MASK | GDK_KEY_PRESS_MASK);
 	g_signal_connect(w, "draw", G_CALLBACK(sel_draw), s); g_signal_connect(w, "button-press-event", G_CALLBACK(sel_press), s); g_signal_connect(w, "key-press-event", G_CALLBACK(sel_key), s);
-	sel_size(w); rui_on_settings(sel_re, w); return w;
+	sel_size(w); rui_on_settings_w(w, sel_re, w); return w;
 }
 const char *s_select_get(GtkWidget *w) { Sel *s = g_object_get_data(G_OBJECT(w), "set-sel"); return s && s->cur >= 0 ? s->v[s->cur] : ""; }
 void s_select_set(GtkWidget *w, const char *v) { Sel *s = g_object_get_data(G_OBJECT(w), "set-sel"); if (!s) return; for (int i = 0; i < s->n; i++) if (!strcmp(s->v[i], v)) s->cur = i; gtk_widget_queue_draw(w); }
