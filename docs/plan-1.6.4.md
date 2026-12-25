@@ -3147,6 +3147,19 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    `will-change: opacity`; WebKit's windows untouched), and `litepoint60.js`'s `lpPageRun` takes away the full-page canvas
    (`#lppv`) that measuring a menu made and that one-app mode (no transitions) then left over the page for good, a layer Chromium
    mode does not have. With the runner's fonts: 46/46 (linkmenu 6.37 % before); with this container's: 46/46.
+   **Chromium mode's own Oracle windows (track FC-O, 2026-12-24; found while looking for F6, which is another fault, on Native, still open).**
+   Step 3 took Chromium's ─ □ ✕ away on Native only. In Chromium mode Oracle also has windows of its own: the encrypted Oracle ("Keep
+   my websites encrypted with my account") and Tor windows (rudolfd's orawin and torwin). They open the shell at `#app=...` too, so
+   it left its 28 px band there, and nothing cut it: a black band with Chromium's buttons under Rudolf's title bar, two sets of
+   buttons. A window that opened at the screen's size was also taken for a game (full screen, no title bar of Rudolf's at all).
+   Oracle in the desktop's own page (the setting off) has always had one set. Now `rudolf-display` places these windows
+   (classes RudolfOracle and RudolfTor) so that the page fills the frame, and takes the band and Chromium's 4 px edge (none when
+   maximized) off with X's SHAPE; they are full screen only when Chromium says so; and they have no ⋮ (as on Native).
+   **Status (2026-12-24): built** (branch `fc164-ora-banner`; iso/qt/host/orabtn164_t.sh 57/57, 30 of its checks fail without it;
+   xframe162_t.sh 38/38, xfask162_t.sh 22/22; `.github/workflows/orabtn164-check.yml`). Checklist: in Chromium mode, with that
+   setting on, and in a Tor window: one set of buttons, maximized and not; a video's full screen and back.
+   The same PR (F4): in Chromium mode and Lite the desktop starts below the development link's banner while it shows, as
+   Native's TOPRES has it (devlink40.js `devlRoom`; dlban164_t.js 78/78, dlban164_ci.py 11/11).
 8. **Oracle's dark pages: negative video previews (Claude; the owner, 2026-12-19: "Is it possible that 'dark pages' being turned
    on in Oracle causes issues with YouTube showing negative color video previews and flashing as negative color video images
    when first starting, alongside other general page issues and crashes? If so, write the necessary fixes.").** Dark pages

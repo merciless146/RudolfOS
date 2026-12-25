@@ -19,13 +19,28 @@ async function devlOff(){try{await rdPost('devlink/off')}catch(e){}devlPoll()}
 /* 1.5.9 (plan 12.3b step 7): an app window of the Native desktop (one-app mode) draws no banner: it covered the top of
    every app (Settings' search box); the native shell shows the banner once, and asks about commands itself */
 const devlOneApp=()=>typeof ONEAPP!='undefined'&&!!ONEAPP;
+/* 1.6.4 (the owner's functions check of 2026-12-24, F4: the banner covered a maximised window's title bar and most of its buttons): the
+   desktop starts below the banner while it shows, as on the native desktop (rudolf-native.c TOPRES): #desk, so every window's place
+   and size, a taskbar and a Start menu at the top or the sides, the pop-ups at the top, and what a page or a game makes full screen.
+   Maximised windows, whose size is set when they are maximised (base_v24.html), are sized again; the others move with the desktop
+   and are kept on it (native25.js fitWins, at "resize", as the frames of outside windows, the icons and the taskbar's strip are). */
+const DEVLH=26;
+{const st=document.createElement('style');st.textContent=`html.dlban body #desk{top:${DEVLH}px}html.dlban body.top #desk{top:${48+DEVLH}px}
+html.dlban body:is(.top,.left,.right) #bar{top:${DEVLH}px}html.dlban body.top #menu{top:${50+DEVLH}px}html.dlban body:is(.left,.right) #menu{top:${4+DEVLH}px}
+html.dlban body.top .flyout{top:${52+DEVLH}px}html.dlban body.top #ntoasts{top:${56+DEVLH}px}
+html.dlban body .win.emubl,html.dlban body .rudolf-fs{top:${DEVLH}px!important;height:calc(100*var(--vh1,1vh) - ${DEVLH}px)!important}`;document.head.appendChild(st)}
+function devlRoom(on){const H=document.documentElement;if(H.classList.contains('dlban')==!!on)return;
+ const D=$('#desk');if(D)D.style.setProperty('transition','none','important');   /* (Reduce motion gives everything a very short transition: the desktop's new size is read at once here) */
+ H.classList.toggle('dlban',!!on);if(D)wins.forEach(W=>{const e=W.el;if(e&&e.classList.contains('max')){e.style.width=D.clientWidth-6+'px';e.style.height=D.clientHeight-6+'px'}});
+ if(D){D.clientHeight;D.style.removeProperty('transition')}dispatchEvent(new Event('resize'))}
 function devlBanner(s){let b=document.getElementById('devlinkBanner');
  if(devlOneApp())s=null;
- if(!s||!s.on){if(b)b.remove();document.documentElement.style.removeProperty('--dl-top');return}
+ if(!s||!s.on){if(b)b.remove();devlRoom(0);return}
  if(!b){b=document.createElement('div');b.id='devlinkBanner';b.setAttribute('role','alert');
-  b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483647;display:flex;align-items:center;gap:10px;padding:3px 10px;background:#b00020;color:#fff;font:600 13px system-ui,sans-serif;box-shadow:0 1px 4px #0006;pointer-events:auto';
+  b.style.cssText='position:fixed;left:0;right:0;top:0;height:'+DEVLH+'px;box-sizing:border-box;z-index:2147483647;display:flex;align-items:center;gap:10px;padding:3px 10px;background:#b00020;color:#fff;font:600 13px system-ui,sans-serif;box-shadow:0 1px 4px #0006;pointer-events:auto';
   b.innerHTML=ttUi`<span class='dlt' style='flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis'></span><button class='dle' style='background:#fff;color:#b00020;border:0;border-radius:4px;padding:2px 10px;font-weight:700;cursor:pointer'>End now</button>`;
   b.querySelector('.dle').onclick=devlOff;document.body.appendChild(b)}
+ devlRoom(1);
  const st=s.status||{};let t='⚠ Development link on: commands from GitHub ('+s.repo+') '+(s.change?'can change this computer':'can look at this computer (read-only)')+' · '+devlLeft(s.secondsLeft)+' left';
  if(st.state&&st.state!='on')t+=' · '+st.state;if(st.error)t+=' · '+st.error;
  b.querySelector('.dlt').textContent=t;b.title=t}

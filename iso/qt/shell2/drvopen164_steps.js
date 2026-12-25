@@ -40,6 +40,9 @@ const STEPS = String.raw`(function(){
  const exp=async()=>{if(X&&X.el.isConnected)return X;X=typeof OA=='object'&&OA.main&&OA.main.app=='explorer'?OA.main:explorer(homePath());await until(()=>row('Windows')&&row('STICK'));return X};
  const inPage=t=>{const w=document.createTreeWalker(document.documentElement,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);for(let n=w.nextNode();n;n=w.nextNode()){if(n.nodeType==3){if(n.parentNode&&n.parentNode.nodeName=='SCRIPT')continue;if(n.nodeValue.includes(t))return true}else if([...n.attributes].some(a=>a.value.includes(t)))return true}return false};
  const home=()=>X.xNetApi.home();
+ /* (Close's button is waited for: File Explorer says "Loading…" in the bar's place for a moment each time it reads the drive again, by
+    itself too, and a press just then found no button: 13/15 on GitHub, 2026-12-25) */
+ const eject=async()=>{const b=await until(()=>X.body.querySelector('.xrb .rej'));if(!b)throw new Error('no Close button on the open drive');b.click()};
  const tap=async l=>{const r=await until(()=>row(l));if(!r)throw new Error('no row '+l+' in the sidebar');r.click();return r};
  window.__dp164win=()=>X;
  window.__dp164show=async(n,pw)=>{try{cmenuClose()}catch(e){}await __dp164files(n,pw);await exp();home();await side();await tap('Data');await answer(n,pw);
@@ -63,7 +66,7 @@ const STEPS = String.raw`(function(){
   ok('6. ...its row has no shield now (open for this sign-in); the pane\'s button closes it rather than removing it',!row('Windows').dataset.drvstate&&!row('Windows').querySelector('.drvshield')&&X.body.querySelector('.xrb .rej').textContent=='⏏ Close',{st:row('Windows').dataset.drvstate,b:X.body.querySelector('.xrb .rej').textContent});
   const all=(await T()).calls.map(c=>c[2]).join(' '),ls=Object.entries(localStorage).filter(([k,v])=>(k+v).includes(PW)).map(([k])=>k),ins=[...document.querySelectorAll('input')].filter(i=>i.value==PW).length;
   ok('7. the password in no address, not in the page\'s storage or its log, not left in the page after the request',!all.includes(PW)&&!ls.length&&!ins&&!inPage(PW)&&!pr(),{ls,ins,q:all.includes(PW)});
-  X.body.querySelector('.xrb .rej').click();await until(()=>/is closed/.test(stat()));
+  await eject();await until(()=>/is closed/.test(stat()));
   ok('8. Close: rudolfd unmounts it (umount?dev=), said, home again',stat()=='“'+wl+'” is closed.'&&(await T()).calls.some(c=>c[1]=='umount'&&c[2]=='dev='+W3)&&!/^\/media/.test(ad()),stat());
   await T({admin:[N,'something else']});await side();await tap('Windows');await answer(N,PW);b=await until(()=>{const p=pr();return p&&/^Wrong password\. Open /.test(p.querySelector('.rmr').textContent)&&p});
   ok('9. rudolfd refuses the password (its own check): asked again, its reason in the prompt',!!b,pr()&&pr().querySelector('.rmr').textContent);
@@ -118,11 +121,11 @@ const STEPS = String.raw`(function(){
    tc1.length==4&&/^Windows \(.+\)\|ask\|true$/.test(tc1[2])&&/^Mint \(.+\)\|ask\|true$/.test(tc1[3])&&!tc1.concat(dr1).some(x=>OTHER.test(x))&&dr1.some(x=>/^STICK /.test(x))&&!!wr&&!wr.querySelector('.xej')&&!fm,{tc1,dr1,fm});
   await tap('Windows');await answer(N,PW);await until(()=>ad()=='/media/'+O3&&X.body.querySelector('.xc tr[data-k="R:Users"]'));m=await mounts();
   ok('24. ...Windows\' partition opens after the administrator prompt, its files shown; the pane\'s button closes it (no eject)',ad()=='/media/'+O3&&m.at(-1)[2]=='dev='+O3&&JSON.parse(m.at(-1)[3]).n==N&&X.body.querySelector('.xrb .rej').textContent=='⏏ Close',{ad:ad(),m:m.slice(-2)});
-  X.body.querySelector('.xrb .rej').click();await until(()=>/is closed/.test(stat()));
+  await eject();await until(()=>/is closed/.test(stat()));
   await tap('Mint');await answer(N,PW);await until(()=>ad()=='/media/'+O8&&X.body.querySelector('.drvro'));
   const mb=X.body.querySelector('.drvro'),mw=['.rpu','.rmk','.rdl'].filter(c=>{const x=X.body.querySelector('.xrb '+c);return x&&x.style.display!='none'});
   ok('24b. another Linux system\'s partition: opened after the prompt, read only, the banner says why, nothing that writes offered',ad()=='/media/'+O8&&!!mb&&/belongs to another Linux system/.test(mb.textContent)&&!mw.length,{ad:ad(),b:mb&&mb.textContent,mw});
-  X.body.querySelector('.xrb .rej').click();await until(()=>/is closed/.test(stat()));
+  await eject();await until(()=>/is closed/.test(stat()));
   const dt=(await dcTargets(ST)).map(t=>t.dev),bt1=(await brTargets('nvme0n1')).map(t=>t.dev);
   ok('25. Copy to another drive offers Windows\' partition of that disk and nothing else of it (not the other Linux system\'s, which takes no copy); Bring your files from that disk never offers it as a target',dt.length==1&&dt[0]==O3&&!bt1.some(d=>/^nvme0n1/.test(d)),{dt,bt1});
   const nl2=(await T()).calls.length;const rfj=document.createElement('input');rfj.type='file';rfPick(rfj,{});await until(()=>[...document.querySelectorAll('.rfpick .rfplaces button')].some(x=>/Windows/.test(x.textContent)));

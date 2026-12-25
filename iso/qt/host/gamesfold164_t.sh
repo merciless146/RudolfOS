@@ -80,7 +80,8 @@ printf '/media/sdb1/stick.sfc\n/media/sdb1/pack.zip\n' > $T/games; o=$(t "POST g
 ok "12. games added: into her library, done as her user (a link planted there to /etc gets nothing: never root)" "$(cmp -s /media/sdb1/stick.sfc $A/SNES/stick.sfc && [ "$(stat -c %u $A/SNES/stick.sfc)" = 41001 ] && [ ! -e "/etc/in zip.gbc" ] && [ ! -e $S/SNES/stick.sfc ] && echo 1)" "$o $(cat /run/rudolf/job.log)"
 rm $A/GB $A/N64.evil; t "GET games/info" >/dev/null; o=$(t "POST games/import <$T/games"); i=0; while [ ! -e /run/rudolf/job.status ] && [ $i -lt 60 ]; do nap 0.2; i=$((i+1)); done
 ok "13. ...one in a ZIP too (unpacked in her own folder, nothing left of it)" "$(cmp -s "$T/in zip.gbc" "$A/GB/in zip.gbc" && [ ! -e $A/.unzip ] && echo 1)" "$(cat /run/rudolf/job.log)"
-nap 3; echo save-2 > $S/SNES/Saves/made-up.sav; echo other > $S/SNES/late.srm; echo bob-2 > $S/DS/States/bob.st1
+# (5 s: the last step takes what was changed up to 3 s before; with 3 s here, on a fast runner, 5's made-up.sfc still counted: late=4, 2026-12-25)
+nap 5; echo save-2 > $S/SNES/Saves/made-up.sav; echo other > $S/SNES/late.srm; echo bob-2 > $S/DS/States/bob.st1
 touch $A/DS/States/bob.st1   # (hers, saved this very moment: it must stay)
 o=$(t "LATE uAnn1 SNES/Saves/made-up.sav")   # (the save: as the move put it there)
 ok "14. what was saved in the shared library while it moved is brought over at the end: over the copy just made, a new file, and beside a file of hers, even one saved that moment" "$(hs "$o" 'LATE 0 late=3' && [ "$(cat $A/SNES/Saves/made-up.sav)" = save-2 ] && [ "$(cat $A/SNES/late.srm)" = other ] && [ "$(cat $A/DS/States/bob.st1)" = bob-state ] && [ "$(cat "$A/DS/States/bob (Emu library).st1")" = bob-2 ] && echo 1)" "$o $(ls -la $A/SNES/Saves $A/DS/States)"
