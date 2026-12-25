@@ -141,6 +141,30 @@ ok "...the page has the whole window inside the frame (Chromium's own title bar 
 import -window root $T/s1.png 2>/dev/null
 p=$(convert $T/s1.png -format "%[fx:int(255*p{$((CX+300)),$((CY+36))}.r)] %[fx:int(255*p{$((CX+300)),$((CY+36))}.g)] %[fx:int(255*p{$((CX+300)),$((CY+36))}.b)]" info:)
 ok "...no title bar of Chromium's own below the frame's (its light blue)" "$([ "$p" != '211 227 253' ] && echo 1)" "$p"
+# ---- the window's edges, pressed where people press them (1.6.4, functions check F8: the owner's presses on the ThinkPad were up to a few
+#      px outside an edge or some 5 to 14 px inside a corner, and Native took only 4 px inside the edge)
+geo() { grep "^client .* app=browser" $D/state | head -1 | cut -d' ' -f4-7; }   # x y w h (the content's size; the frame is 1 px more each side, 35 above)
+edge() { xdotool mousemove $1 $2; timeout 0.2 tail -f /dev/null; xdotool mousedown 1; for k in 1 2 3 4; do xdotool mousemove_relative -- $(($3/4)) $(($4/4)); timeout 0.1 tail -f /dev/null; done; timeout 0.2 tail -f /dev/null; xdotool mouseup 1; timeout 1 tail -f /dev/null; }
+# (a drag leaves the window 2 px larger than the pointer went: as before, and as the handles of the page, which count its edges)
+try() { # NAME WHERE(right|bottom|left|corner|cornerl|top) OFFSET(px outside the edge, or -px inside) DX DY EXPECT(dx dy dw dh)
+	set -- "$@"; n=$1 wh=$2 of=$3 dx=$4 dy=$5 want="$6"; g0=$(geo); set -- $g0; x=$1 y=$2 w=$3 h=$4; r=$((x+w+1)) b=$((y+h+35))
+	case $wh in right) px=$((r+of)) py=$((y+200));; left) px=$((x-of)) py=$((y+200));; bottom) px=$((x+200)) py=$((b+of));; corner) px=$((r+of)) py=$((b+of));; cornerl) px=$((x-of)) py=$((b+of));; esac
+	edge $px $py $dx $dy; g1=$(geo); set -- $g0 $g1; got="$(($5-$1)) $(($6-$2)) $(($7-$3)) $(($8-$4))"; ok "$n" "$([ "$got" = "$want" ] && echo 1)" "at $px,$py: $g0 -> $g1 (changed $got, wanted $want)"; }
+try "3b. the right edge, pressed 5 px outside it, sizes the window" right 5 -40 0 "0 0 -38 0"
+try "3c. ...the left edge, 5 px outside it" left 5 40 0 "40 0 -38 0"
+try "3d. ...the bottom edge, 5 px outside it" bottom 5 0 -40 "0 0 0 -38"
+try "3e. ...the corner, 11 px inside it (over the page)" corner -11 40 40 "0 0 42 42"
+try "3f. ...the corner, 5 px outside it" corner 5 -40 -40 "0 0 -38 -38"
+try "3g. ...the lower left corner, 10 px inside it" cornerl -10 -20 20 "-20 0 22 22"
+try "3h. ...and the right edge itself, as before" right -1 20 0 "0 0 22 0"
+g0=$(geo); set -- $g0; edge $(($1+$3+1+12)) $(($2+200)) -40 0; ok "3i. 12 px outside: not the window's" "$([ "$(geo)" = "$g0" ] && echo 1)" "$g0 -> $(geo)"
+g0=$(geo); set -- $g0; edge $(($1+$3-20)) $(($2+200)) -40 0; ok "3j. 20 px inside: the page's" "$([ "$(geo)" = "$g0" ] && echo 1)" "$g0 -> $(geo)"
+# the grab area lies right behind the frame: never over a window in front, and gone with a window that is maximised or minimised
+under() { xdotool mousemove $1 $2; timeout 0.3 tail -f /dev/null; xdotool getmouselocation --shell | sed -n 's/^WINDOW=//p'; }
+set -- $(geo); R=$(($1+$3+1+4)) Y0=$(($2+200)); W1=$(under $R $Y0); xdotool mousemove $(($1+$3+2-49)) $(($2+18)) click 1; timeout 1.5 tail -f /dev/null
+MX=$(grep "^client .* app=browser" $D/state | grep -c "max=1"); xdotool mousemove $(($(geo | cut -d' ' -f3)+2-49)) 18 click 1; timeout 1.5 tail -f /dev/null; set -- $(geo); W2=$(under $R $Y0)
+ok "3k. maximised and restored: the grab area is there again, at the same place" "$([ "$MX" = 1 ] && [ -n "$W1" ] && [ "$W1" = "$W2" ] && echo 1)" "max $MX under: $W1 then $W2 | $(geo)"
+CL=$(grep "^client .* app=browser" $D/state | head -1); set -- $CL; CX=$4; CY=$5; CW=$6; CH=$7   # (its size now)
 # ---- a website in a real tab
 ev http://127.0.0.1:8080/ 'OA.main.oNewTab("http://127.0.0.1:8333/"),1' >/dev/null
 w8 'targets | grep -q "^webview http://127.0.0.1:8333/"' 80
