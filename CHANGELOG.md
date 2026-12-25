@@ -36,12 +36,17 @@ Summary: Full-disk encryption, USB devices held while the screen is locked, a Fi
 - New: **Rudolf OS's partition can be made larger or smaller**, also beside Windows.
 - Fixed: **Oracle's address box** shows where the page really is, and searches typed in it work again.
 - Fixed: **Encrypted Oracle and Tor windows** show one set of window buttons, not two.
+- Fixed: **Window edges and corners are easier to grab** on the native desktop, just outside the edge too.
 - Fixed: **Personalize and Settings no longer close by themselves** on the native desktop when the look changes.
 - Fixed: **A full folder is never shown as empty.** Settings › Storage says when a folder has not been counted yet, and can count it.
 
 ### 1.6.4 in detail
 Every change, newest first, for those who build and check Rudolf OS. (What's new and the release's page show the list above.)
 
+- **Native: a window's edges and corners are grabbed where people press them** (the owner's functions check, F8: Oracle's "edges/corners
+  can't be grabbed"). Only 4 px inside an edge took a press, at the corners too; the owner's presses, read on the ThinkPad, were up to
+  3 px outside or 5 to 15 px inside. Every window now has a grab area of 6 px outside its edges, always right behind it, and bottom
+  corners of 14 px, as the page's handles have (3 px outside, 14 px corners).
 - **No more crackling in games and test tones on the Native desktop.** Sound that a page makes itself (Emu's own games, the
   Library's games such as Rifthelm, the test tones of Task Manager's "Check this computer") crackled all the time on Native.
   The part that mixes a window's sounds cut the sound for each ear in the wrong places, about 210 times a second. It now gets

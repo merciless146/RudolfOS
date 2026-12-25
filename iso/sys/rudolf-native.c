@@ -943,7 +943,7 @@ static void app_open_ex(const char *k, const char *file, const char *extra, int 
    own requests are not redirected to us, so they are framed as they are shown). The taskbar lists them all. */
 static double tw_tbh(void);   /* (the title bar's height in the page's pixels: tw_geom) */
 static int BW = 1;   /* (the page's windows' 1 px edge, 2 px with high contrast; the title bar's height, TH, follows the display scaling, the font size and the touch mode: tw_th) */
-typedef struct Client { Window w, frame, rz[4]; int x, y, cw, ch, min, max, full, sx, sy, scw, sch, ignore_unmap, hover, press, hidden, ontop; char title[256]; AppWin *app; Window trans; Time last_click;
+typedef struct Client { Window w, frame, rz[6], out; int x, y, cw, ch, min, max, full, sx, sy, scw, sch, ignore_unmap, hover, press, hidden, ontop; char title[256]; AppWin *app; Window trans; Time last_click;
 	char ak[40]; Window clip; int il, it, ir, ib; int ws, off, mk; gint64 oask, used; int opened; char ptitle[256]; int wait; Window cover; int lpclip; LPRect lpcr;
 	int csd, gl, gr, gt, gb, nodeco, tbcut;
 	int pg; double pgf, pgt; gint64 pgb0, pgch, pgend; char nk[24]; } Client;   /* (nk: 1.6.2 Part 39, a native app's window: its app, as the page's k) */   /* (1.6.1 Part 25: its page's progress, for its minimized taskbar button: pg 0 none, 1 a percentage (pgt; drawn from pgf, changed at pgch), 2 busy since pgb0, 3 ended at pgend) */   /* (1.6.1 Part 15: csd, the app draws its own title bar (_MOTIF_WM_HINTS, no decorations): Rudolf's frame keeps only its edge; gl..gb, GTK's
@@ -968,8 +968,8 @@ static int wm_err;
 static int wm_errh(Display *d, XErrorEvent *e) { (void)d; if (e->error_code == BadAccess) wm_err = 1; return 0; }
 static void clients_forget(AppWin *a) { for (GList *l = CLIENTS; l; l = l->next) if (((Client *)l->data)->app == a) ((Client *)l->data)->app = NULL; }
 static void native_client(Client *c); static int native_ask(Client *c, XClientMessageEvent *m); static void native_prev(Client *c, XPropertyEvent *p);   /* (1.6.2 Part 39: the native apps) */
-static Client *client_of(Window w) { for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->w == w || c->frame == w || (w && (c->clip == w || c->rz[0] == w || c->rz[1] == w || c->rz[2] == w || c->rz[3] == w))) return c; } return NULL; }
-static int rz_of(Client *c, Window w) { for (int i = 0; i < 4; i++) if (c->rz[i] && c->rz[i] == w) return i; return -1; }
+static Client *client_of(Window w) { for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->w == w || c->frame == w || (w && (c->clip == w || c->out == w || c->rz[0] == w || c->rz[1] == w || c->rz[2] == w || c->rz[3] == w || c->rz[4] == w || c->rz[5] == w))) return c; } return NULL; }
+static int rz_of(Client *c, Window w) { for (int i = 0; i < 6; i++) if (c->rz[i] && c->rz[i] == w) return i; return -1; }
 static Client *client_of_app(AppWin *a) { for (GList *l = CLIENTS; l; l = l->next) if (((Client *)l->data)->app == a) return l->data; return NULL; }
 static int fw_of(Client *c) { return c->cw + 2 * BW; }
 static int th_of(Client *c) { return c->csd ? BW : TH; }   /* (the frame's top: its edge and Rudolf's title bar, or the edge alone: 1.6.1 Part 15) */
@@ -1008,17 +1008,33 @@ static void frame_shape(Client *c);
 /* (1.6.0 Part 12) the page's resize handles (base_v24.html addResize: .rsz, a few pixels inside each edge, larger at the
    corners): see-through input windows over the app's edges (left, right, bottom; the top edge is the title bar's) */
 static int RZG(void) { return (int)lround(4 * Z); }
+/* 1.6.4 (functions check F8, the owner's ThinkPad, 2026-12-24: "edges/corners can't be grabbed", "just not at where the user would normally
+   expect it to be"): the page's handles reach past the window's edge (.rsz: 3 px outside it, 14 px at the corners); here only 4 px
+   inside the edge took a press, at the corners too, so a press on the edge as it is seen, or just off it, went to the page or to what
+   is behind. Now: a see-through input window around the frame, RZO wide, always right behind it (so nothing in front of the
+   window is ever covered by it), and two corners of 14 px inside, at the bottom (rz[4], rz[5]). */
+static int RZO(void) { return (int)lround(6 * Z); }
+static int RZK(void) { return (int)lround(14 * Z); }
+static void out_place(Client *c)
+{
+	if (c->max || c->full || c->min || c->hidden || c->off) { if (c->out) XUnmapWindow(DPY, c->out); return; }
+	int o = RZO();
+	if (!c->out) { XSetWindowAttributes at = {0}; at.event_mask = ButtonPressMask | ButtonReleaseMask | PointerMotionMask; at.override_redirect = True;
+		c->out = XCreateWindow(DPY, ROOT, 0, 0, 1, 1, 0, 0, InputOnly, CopyFromParent, CWEventMask | CWOverrideRedirect, &at); }
+	XWindowChanges wc = {0}; wc.x = mon_ox(c) + c->x - o; wc.y = mon_oy(c) + c->y - o; wc.width = fw_of(c) + 2 * o; wc.height = fh_of(c) + 2 * o; wc.sibling = c->frame; wc.stack_mode = Below;
+	XConfigureWindow(DPY, c->out, CWX | CWY | CWWidth | CWHeight | CWSibling | CWStackMode, &wc); XMapWindow(DPY, c->out);
+}
 static void rz_place(Client *c)
 {
-	int fw = c->cw + 2 * BW, fh = c->ch + th_of(c) + BW, g = RZG(), TH = th_of(c);
-	for (int i = 0; i < 4; i++) {
+	int fw = c->cw + 2 * BW, fh = c->ch + th_of(c) + BW, g = RZG(), k = RZK(), TH = th_of(c);
+	for (int i = 0; i < 6; i++) {
 		if (!c->rz[i]) { XSetWindowAttributes at = {0}; at.event_mask = ButtonPressMask | ButtonReleaseMask | PointerMotionMask; c->rz[i] = XCreateWindow(DPY, c->frame, 0, 0, 1, 1, 0, 0, InputOnly, CopyFromParent, CWEventMask, &at); }
 		if (c->max || c->full || (i == 3 && !c->csd)) { XUnmapWindow(DPY, c->rz[i]); continue; }
-		if (i == 3) XMoveResizeWindow(DPY, c->rz[i], 0, 0, fw, (int)lround(3 * Z)); else if (i == 0) XMoveResizeWindow(DPY, c->rz[i], 0, TH, g, fh - TH); else if (i == 1) XMoveResizeWindow(DPY, c->rz[i], fw - g, TH, g, fh - TH); else XMoveResizeWindow(DPY, c->rz[i], 0, fh - g, fw, g);
+		if (i == 3) XMoveResizeWindow(DPY, c->rz[i], 0, 0, fw, (int)lround(3 * Z)); else if (i == 0) XMoveResizeWindow(DPY, c->rz[i], 0, TH, g, fh - TH); else if (i == 1) XMoveResizeWindow(DPY, c->rz[i], fw - g, TH, g, fh - TH); else if (i > 3) XMoveResizeWindow(DPY, c->rz[i], i == 4 ? 0 : fw - k, fh - k, k, k); else XMoveResizeWindow(DPY, c->rz[i], 0, fh - g, fw, g);
 		XMapRaised(DPY, c->rz[i]);
 	}
 }
-static void rz_to_frame(Client *c, int i, int *x, int *y) { int TH = th_of(c), fw = c->cw + 2 * BW, fh = c->ch + TH + BW, g = RZG(); if (i == 3) return; if (i == 0) *y += TH; else if (i == 1) { *x += fw - g; *y += TH; } else *y += fh - g; }
+static void rz_to_frame(Client *c, int i, int *x, int *y) { int TH = th_of(c), fw = c->cw + 2 * BW, fh = c->ch + TH + BW, g = RZG(), k = RZK(); if (i == 3) return; if (i > 3) { *x += i == 4 ? 0 : fw - k; *y += fh - k; return; } if (i == 0) *y += TH; else if (i == 1) { *x += fw - g; *y += TH; } else *y += fh - g; }
 static struct { Client *c; int edge, px, py, x, y, w, h, kbd, kx, ky; } DRAG;   /* edge: 0 move, else 1 left 2 right 4 top 8 bottom; kbd: with the keyboard, the pointer at kx ky (1.6.1 Part 15) */
 static void place(Client *c)
 {
@@ -1810,6 +1826,7 @@ static void wm_unmanage(Client *c, int gone)
 	if (PREV_NW && PREV_NW == c->w) prev_end();   /* (1.6.3 Part 3, PR 4: the native Settings closed with its choices not applied: the saved ones again) */
 	if (!gone) { XReparentWindow(DPY, c->w, ROOT, mon_ox(c) + c->x + BW - c->il, mon_oy(c) + c->y + th_of(c) - c->it); XRemoveFromSaveSet(DPY, c->w); set_wm_state(c, WithdrawnState); grab_clicks(c, 0); }
 	if (c->clip) XDestroyWindow(DPY, c->clip);
+	if (c->out) XDestroyWindow(DPY, c->out);
 	XDestroyWindow(DPY, c->frame);
 	if (c->ak[0]) oracle_gone();
 	if (FOCUS == c) { FOCUS = NULL; wm_focus(top_client()); }
@@ -1835,9 +1852,10 @@ static void wm_relayout(void)
 /* moving and resizing with the pointer */
 static int edge_at(Client *c, int x, int y)
 {
-	int fw = fw_of(c), fh = fh_of(c), e = 0, g = RZG(), k = (int)lround(14 * Z);
+	int fw = fw_of(c), fh = fh_of(c), e = 0, g = RZG(), k = RZK();
 	if (x < g) e |= 1; if (x >= fw - g) e |= 2; if (y < (int)lround(3 * Z)) e |= 4; if (y >= fh - g) e |= 8;
 	if (e & 3) { if (y < k) e |= 4; if (y >= fh - k) e |= 8; } if (e & 12) { if (x < k) e |= 1; if (x >= fw - k) e |= 2; }   /* (the corners' handles) */
+	if (!e && y >= fh - k && (x < k || x >= fw - k)) e = 8 | (x < k ? 1 : 2);   /* (1.6.4: the whole of a bottom corner: rz[4], rz[5]) */
 	return e;
 }
 static int btn_at(Client *c, int x, int y) { if (c->csd) return 0; int r[4][4]; btn_rects(c, r); for (int i = 0; i < 4; i++) if (r[i][2] && x >= r[i][0] && x < r[i][0] + r[i][2] && y >= r[i][1] && y < r[i][1] + r[i][3]) return i + 1; return 0; }   /* (4: the ⋮, 1.6.4 Part 10) */
@@ -2237,12 +2255,17 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 			place(c); frame_draw(c);
 		} else tell_geom(c);
 		return GDK_FILTER_REMOVE; }
+	case MapNotify:   /* (1.6.4: the grab area around a frame goes with it: shown, moved, sized, in front or behind; told by the root window's SubstructureNotify) */
+		if ((c = client_of(e->xmap.window)) && c->frame == e->xmap.window) out_place(c);
+		return GDK_FILTER_CONTINUE;
 	case ConfigureNotify:
+		if ((c = client_of(e->xconfigure.window)) && c->frame == e->xconfigure.window) { out_place(c); return GDK_FILTER_CONTINUE; }
 		/* our own app windows resize themselves without asking (GTK): the frame follows */
 		if ((c = client_of(e->xconfigure.window)) && c->w == e->xconfigure.window && c->app && !c->full && !c->max && e->xconfigure.event == c->frame &&
 			(e->xconfigure.width != c->cw || e->xconfigure.height != c->ch)) { c->cw = e->xconfigure.width; c->ch = e->xconfigure.height; XResizeWindow(DPY, c->frame, fw_of(c), fh_of(c)); frame_draw(c); }
 		return GDK_FILTER_CONTINUE;
 	case UnmapNotify:
+		if ((c = client_of(e->xunmap.window)) && c->frame == e->xunmap.window) { if (c->out) XUnmapWindow(DPY, c->out); return GDK_FILTER_CONTINUE; }
 		if ((c = client_of(e->xunmap.window)) && c->w == e->xunmap.window && (e->xunmap.event == c->frame || (c->clip && e->xunmap.event == c->clip) || e->xunmap.send_event)) {   /* (not GDK's own copy: our windows') */
 			if (c->ignore_unmap > 0) { c->ignore_unmap--; return GDK_FILTER_CONTINUE; }
 			wm_unmanage(c, 0);
@@ -2263,6 +2286,7 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 		cm_outside(e->xbutton.window);   /* (1.6.3 Part 8, item 6: a press on the desktop, the taskbar or a frame closes a menu, and goes on, as the page's pointerdown) */
 		if (DRAG.c && DRAG.kbd) { drag_end(e->xbutton.time, 0); return GDK_FILTER_REMOVE; }   /* (a click ends the keyboard's move: 1.6.1 Part 15) */
 		if ((c = client_of(e->xbutton.window))) { fl_outside();
+			if (c->out == e->xbutton.window) { int o = RZO(), ed; if (e->xbutton.button == 1 && !c->max && !c->full && (ed = edge_at(c, e->xbutton.x - o, e->xbutton.y - o))) { wm_focus(c); drag_begin(c, ed, e->xbutton.x_root, e->xbutton.y_root, e->xbutton.time, 0); } return GDK_FILTER_REMOVE; }
 			int ri = rz_of(c, e->xbutton.window); if (ri >= 0) { XButtonEvent b = e->xbutton; rz_to_frame(c, ri, &b.x, &b.y); frame_press(c, &b); return GDK_FILTER_REMOVE; }
 			if (c->frame == e->xbutton.window) frame_press(c, &e->xbutton);
 			else { wm_focus(c); XAllowEvents(DPY, ReplayPointer, e->xbutton.time); }   /* a click into a window: it gets the focus, and the click */
@@ -2275,6 +2299,7 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 		return GDK_FILTER_CONTINUE;
 	case MotionNotify:
 		if (DRAG.c) { drag_motion(e->xmotion.x_root, e->xmotion.y_root); return GDK_FILTER_REMOVE; }
+		if ((c = client_of(e->xmotion.window)) && c->out == e->xmotion.window) { XDefineCursor(DPY, c->out, cursor_for(edge_at(c, e->xmotion.x - RZO(), e->xmotion.y - RZO()))); return GDK_FILTER_REMOVE; }
 		if ((c = client_of(e->xmotion.window)) && rz_of(c, e->xmotion.window) >= 0) { int x = e->xmotion.x, y = e->xmotion.y; rz_to_frame(c, rz_of(c, e->xmotion.window), &x, &y);
 			XDefineCursor(DPY, e->xmotion.window, cursor_for(edge_at(c, x, y))); return GDK_FILTER_REMOVE; }
 		if ((c = client_of(e->xmotion.window)) && c->frame == e->xmotion.window) {
