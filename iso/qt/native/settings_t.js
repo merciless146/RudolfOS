@@ -972,13 +972,40 @@ async function checkWebRt() {
 /* (1.6.3 Part 3, PR 8's known difference closed: Settings opened at a page while its window is open shows that page. The native shell
    writes the page's name into the window's _RUDOLF_PAGE (rudolf-native.c native_app_open) and raises it; here the test writes it as
    the shell does) */
-function pageAsk(v) {
-  const w = sh("xdotool search --name '^Settings$' | tail -1").trim(); if (!w) return;
+function pageAsk(v, title) {
+  const w = sh(`xdotool search --name '^${title || 'Settings'}$' | tail -1`).trim(); if (!w) return;
   cp.execFileSync('python3', ['-c', `
 import ctypes, sys
 X = ctypes.cdll.LoadLibrary('libX11.so.6'); X.XOpenDisplay.restype = ctypes.c_void_p; X.XInternAtom.restype = ctypes.c_ulong
 d = ctypes.c_void_p(X.XOpenDisplay(None)); w = ctypes.c_ulong(int(sys.argv[1])); v = sys.argv[2].encode()
 X.XChangeProperty(d, w, ctypes.c_ulong(X.XInternAtom(d, b'_RUDOLF_PAGE', 0)), ctypes.c_ulong(X.XInternAtom(d, b'UTF8_STRING', 0)), 8, 0, v, len(v)); X.XFlush(d)`, w, v], {env: env0()});
+}
+/* (1.6.4, the owner's functions check of 2026-12-24: "rudolf-personalize stopped (segmentation fault)") a page's drop-downs were told of every
+   change of the settings after the page had gone: another page shown, then a changed look (Apply does it too), and the program ended. Here:
+   each of a program's pages shown in turn, then the look changed from outside twice; then a drop-down's menu left open while its page goes,
+   and the menu used. The programs live on, the changed look is taken, and a choice for a page that is gone is not made */
+async function checkGone() {
+  const look = async (set, z) => { ST.state(D, Object.assign({restore: false}, MODES.light, set), MORE); const j = JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))); j.gen = Date.now(); fs.writeFileSync(path.join(D, 'ls.json.t'), JSON.stringify(j)); fs.renameSync(path.join(D, 'ls.json.t'), path.join(D, 'ls.json'));
+    const w0 = (rect('side-' + z) || [])[2]; await until(() => NP.exitCode !== null || NP.signalCode || (rect('side-' + z) || [])[2] != w0, 9000); await wait(700); return w0 != (rect('side-' + z) || [])[2] };
+  const alive = () => NP && NP.exitCode === null && !NP.signalCode, how = () => NP.exitCode + ' ' + NP.signalCode + ' ' + NP.log.slice(-300);
+  for (const [name, first, pages] of [['Personalize', 'text', ['title', 'tb', 'colors', 'bg']], ['Settings', 'sys', ['vol', 'disp']]]) {
+    await look0(); natStart(first, {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == first, 20000); await wait(1200);
+    for (const k of pages) { click(rect('side-' + k)); await until(() => line('page') == k || !alive(), 8000); await wait(250) }
+    const last = pages[pages.length - 1], a = await look({scale: 125}, last), b = alive() && await look({scale: 100}, last);
+    ok(`GN1. ${name}: pages with drop-downs shown and left, then the look changed twice: the program goes on and takes the look`, alive() && a && b && line('page') == last, how() + ` ${a} ${b} ${line('page')}`);
+    natStop(); await wait(300) }
+  await look0(); natStart('text', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'text', 20000); await wait(1200);
+  click(rect('ff')); const open = await until(() => line('menu'), 4000);
+  pageAsk('bg', 'Personalize'); await until(() => line('page') == 'bg' || !alive(), 8000); await wait(400);
+  const n0 = nst().split('\n').filter(x => /^act disp ff/.test(x)).length; xdo('key Down Down Return'); await wait(600);
+  ok('GN2. Personalize: its page changed (asked by the shell) while a drop-down\'s menu was open: the menu goes with it, nothing is chosen, the program goes on', open && alive() && line('page') == 'bg' && nst().split('\n').filter(x => /^act disp ff/.test(x)).length == n0, how() + ' open ' + open + ' ' + line('page'));
+  natStop(); await wait(300);
+  await look0(); natStart('colors', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'colors', 20000); await wait(1200);
+  { const bd = rect('body'); for (let k = 0; k < 120; k++) { const r = rect('dtrpv'); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) } }
+  click(rect('dtrpv')); await wait(200); click(rect('side-tb')); await until(() => line('page') == 'tb' || !alive(), 8000); await wait(2500);
+  ok('GN3. Personalize: the page left while the transitions\' Preview plays: nothing more is drawn on what is gone', alive() && line('page') == 'tb' && !/CRITICAL/.test(NP.log), how());
+  natStop(); await wait(300);
+  async function look0() { ST.state(D, Object.assign({restore: false}, MODES.light, {scale: 100}), MORE) }
 }
 async function checkPageAsk() {
   ST.state(D, MODES.light, MORE); natStart('sys'); await until(() => rect('body') && line('page') == 'sys', 20000); await wait(1000);
@@ -1427,6 +1454,7 @@ if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {sta
   if (only('checklist') || only('net-checklist') || only('netasync-checklist')) await checkNetAsync();
   if (only('checklist') || only('net-checklist') || only('vpnadd-checklist')) await checkVpnAdd();
   if (only('checklist') || only('pageask-checklist')) await checkPageAsk();
+  if (only('checklist') || only('gone-checklist')) await checkGone();
   if (only('checklist') || only('sndgaps-checklist')) await checkSoundGaps();
   if (only('checklist') || only('rappclose-checklist')) await checkRappClose();
   if (only('checklist') || only('tel-checklist')) await checkTelLink();

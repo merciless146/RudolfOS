@@ -30,7 +30,10 @@ export DBUS_SYSTEM_BUS_ADDRESS=unix:path=$BUS
 up() { pidof "$1" >/dev/null 2>&1; }
 mac_ok() { echo "$1" | grep -qE '^([0-9A-F]{2}:){5}[0-9A-F]{2}$'; }
 adapter() { ls ${RUDOLF_BT_SYSFS:-/sys/class/bluetooth} 2>/dev/null | grep -E '^hci[0-9]+$' | head -1; }
-bc() { timeout "${T:-10}" $BC "$@" 2>&1; }
+# 1.6.4: a short command keeps what it frees until it has ended (btctl-keep.so, sys/btctl-keep.c): this BlueZ's bluetoothctl reads its
+# freed list of inputs on its way out, crashed there now and then ("bluetoothctl stopped" in System health) and lost its answer
+KEEP=${RUDOLF_BTCTL_KEEP:-/usr/lib/rudolf/btctl-keep.so}; [ -f "$KEEP" ] || KEEP=
+bc() { timeout "${T:-10}" ${KEEP:+env "LD_PRELOAD=$KEEP"} $BC "$@" 2>&1; }
 SELF=$(readlink -f "$0")
 R=${RUDOLF_RUN:-/run/rudolf}
 AGIN=$R/bt-agent.in AGOUT=$R/bt-agent.out ASK=$R/bt-ask RES=$R/bt-result PW=$R/bt-pairing
@@ -86,7 +89,8 @@ agent_run() {
 	CP=$!; echo $CP > $R/btagent.pid
 	sleep 1; printf 'agent KeyboardDisplay\n' >&3; sleep 1; printf 'default-agent\n' >&3
 	while kill -0 $CP 2>/dev/null && [ ! -e $R/bluetooth-stop ] && [ "$(pidof bluetoothd)" = "$BDP" ]; do sleep 2; done
-	kill $CP $RP 2>/dev/null; exec 3>&-; rm -f $ASK $R/btagent.pid $AGIN $AGOUT
+	# (1.6.4: -9: asked to end, bluetoothctl goes the way out that crashes; it has nothing to keep, and BlueZ forgets its agent with it)
+	kill -9 $CP 2>/dev/null; kill $RP 2>/dev/null; exec 3>&-; rm -f $ASK $R/btagent.pid $AGIN $AGOUT
 }
 
 # the profiles bluealsa is started with: headphones and headsets' microphones (1.5.9), and the receiving role a phone
@@ -326,7 +330,7 @@ boot)
 	[ -n "$(adapter)" ] || exit 0
 	start;;
 start) start;;
-stop) : > /run/rudolf/bluetooth-stop; rm -f $R/bt-up; T=5 bc power off >/dev/null; for p in bluetoothd bluealsa bluealsad bluealsa-aplay; do kill $(pidof $p) 2>/dev/null; done; aplay_stop; kill $(cat $R/btagent.loop 2>/dev/null) $(cat $R/btagent.pid 2>/dev/null) $(cat $PHONEPID 2>/dev/null) 2>/dev/null; rm -f /run/rudolf/bluetoothd.loop /run/rudolf/bluealsa.loop $R/btagent.loop $R/btagent.pid $PHONEPID $R/bt-phones.last $ASK; exit 0;;
+stop) : > /run/rudolf/bluetooth-stop; rm -f $R/bt-up; T=5 bc power off >/dev/null; for p in bluetoothd bluealsa bluealsad bluealsa-aplay; do kill $(pidof $p) 2>/dev/null; done; aplay_stop; kill $(cat $R/btagent.loop 2>/dev/null) $(cat $PHONEPID 2>/dev/null) 2>/dev/null; kill -9 $(cat $R/btagent.pid 2>/dev/null) 2>/dev/null; rm -f /run/rudolf/bluetoothd.loop /run/rudolf/bluealsa.loop $R/btagent.loop $R/btagent.pid $PHONEPID $R/bt-phones.last $ASK; exit 0;;
 on) rm -f $OFF; up bluetoothd || start; T=5 bc power on;;
 off) mkdir -p /persist/etc 2>/dev/null; : > $OFF; T=5 bc power off;;
 status) status;;

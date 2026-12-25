@@ -35,6 +35,7 @@ Summary: Full-disk encryption, USB devices held while the screen is locked, a Fi
 - New: **Rudolf OS's partition can be made larger or smaller**, also beside Windows.
 - Fixed: **Oracle's address box** shows where the page really is, and searches typed in it work again.
 - Fixed: **Encrypted Oracle and Tor windows** show one set of window buttons, not two.
+- Fixed: **Personalize and Settings no longer close by themselves** on the native desktop when the look changes.
 - Fixed: **A full folder is never shown as empty.** Settings › Storage says when a folder has not been counted yet, and can count it.
 
 ### 1.6.4 in detail
@@ -46,6 +47,13 @@ Every change, newest first, for those who build and check Rudolf OS. (What's new
 - **The development link's red banner no longer covers a maximised window's title bar.** While it shows, the desktop, its windows and a
   taskbar at the top start below it, and go back when the link ends, on the Chromium and Lite desktops as on Native.
 - **Oracle's Downloads page no longer ends with a line of program code**, and the page of a download just started has a link to it.
+- **Personalize and Settings no longer close by themselves on the native desktop.** After you had looked at a page with drop-down
+  menus and gone on to another, any change of the look (pressing Apply, a change made elsewhere, light turning to dark) could end
+  the program: the old page's menus were still told of the change. They are forgotten with their page now, an open menu goes with
+  the page it belongs to, and the transitions' Preview stops when you leave it.
+- **Bluetooth's short commands no longer crash.** Ubuntu's `bluetoothctl` reads memory it has already freed as it ends, so now and
+  then it stopped with an error and its answer was lost: Settings could show Bluetooth as off, or miss a device, until it looked
+  again. Rudolf OS now keeps that memory until the command has ended (`btctl-keep.so`, 14 KB).
 - **A folder not opened yet is never called empty** (the owner's ThinkPad, 2026-12-24). Since the folders of a home are read as they
   are opened, Settings › Storage and backup showed the others as "0 file(s), 0 B" on both desktops, however full. They now say "Not
   counted yet", with **Count the folders not opened yet** beside "Open File Explorer". The same mistake is gone from Properties
