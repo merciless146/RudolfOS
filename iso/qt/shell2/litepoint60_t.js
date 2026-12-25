@@ -90,7 +90,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   /* (Part 17b) the start menu, the taskbar's pop-ups, right-click menus, the taskbar's buttons */
   const pr = () => q('[...LPT.runs].filter(r=>r.page).map(r=>r.kind+":"+(r.G.dir|0))');
   await q("document.body.classList.remove('top','left','right');$('#start').click();1"); await wait(30); const sm1 = await pr(), smc1 = await q("$('#menu').style.clipPath");
-  await wait(250); const sm2 = await q("({c:$('#menu').style.clipPath,d:getComputedStyle($('#menu')).display,pv:!!document.getElementById('lppv')})");
+  /* its 200 ms may take longer on a busy computer (GitHub, 2026-12-25): looked at when the transition says it is over, within 3 s */
+  await wait(250); await p.waitForFunction(() => !LPT.runs.size, null, {timeout: 3000}).catch(() => 0); const sm2 = await q("({c:$('#menu').style.clipPath,d:getComputedStyle($('#menu')).display,pv:!!document.getElementById('lppv')})");
   ok('23. the start menu opens from the start button, upward with the taskbar at the bottom (hidden at first, all of it after; the layer goes)', sm1.includes('smo:0') && /inset/.test(smc1) && sm2.c == '' && sm2.d != 'none' && !sm2.pv, [sm1, smc1, sm2]);
   await q("$('#start').click();1"); await wait(30); const sm3 = await q("({d:getComputedStyle($('#menu')).display,r:[...LPT.runs].filter(r=>r.page).map(r=>r.kind)})");
   ok('24. ...closing: gone at once, its frame folding back into the start button', sm3.d == 'none' && sm3.r.includes('smc'), sm3); await wait(250);
