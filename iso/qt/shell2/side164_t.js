@@ -35,7 +35,7 @@ const ORDER = ['Home', 'Favourites', 'This computer', 'Drives', 'Phones', 'Netwo
   try {
     const p = await signin('Ann', KEYS.Ann.pw), q = s => p.evaluate(s);
     const r = await q('__sd164()'); for (const [n, c, d] of r.checks) ok(n, c, d);
-    ok('14. the steps ran to their end', r.checks.length == 14, r.checks.length);
+    ok('14. the steps ran to their end', r.checks.length == 15, r.checks.length);
     ok('15. Trusted Types is enforced on this page', await q("(()=>{try{document.createElement('div').innerHTML='<b>x</b>';return false}catch(e){return /TrustedHTML/.test(e.message)}})()"));
     // rudolfd's own event, through events/wait as the page hears it: a phone unplugged takes Phones away
     await q("(()=>{wins.slice().forEach(w=>w.close());return 1})()");

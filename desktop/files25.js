@@ -665,7 +665,8 @@ function wire(pn,el,r){const k=pkey(r.p);
   if(window.xNetAddr&&xNetAddr(v,W.xNetApi))return;   /* 1.6.2 (Part 35): \\server\share, smb://server/share */
   if(RD&&v.startsWith('/')){const pth=v.replace(/\/+$/,'')||'/';openRemote(P(),{dev:'path',root:pth,path:pth,label:pth.split('/').pop()||'/',ro:!/^\/media\//.test(pth)});return}
   const p=resolve(v||'C:\\',['C:']);if(!go(P(),p))ad.value=P().path.join('\\')}};
- let srT=0;q('.sr').oninput=e=>{clearTimeout(srT);srT=setTimeout(()=>{P().filt=e.target.value;draw();q('.sr').focus()},200)};q('.deep').onchange=e=>{P().deep=e.target.checked;draw()};q('.dty').onchange=e=>{P().dtype=e.target.value;draw()};q('.dmo').onchange=e=>{P().dmod=e.target.value;draw()};
+ let srT=0;q('.sr').oninput=e=>{clearTimeout(srT);P().filt=e.target.value;   /* (1.6.4: kept at once, only the drawing waits: a redraw meanwhile, a drive plugged in, wiped what was typed) */
+  srT=setTimeout(()=>{draw();q('.sr').focus()},200)};q('.deep').onchange=e=>{P().deep=e.target.checked;draw()};q('.dty').onchange=e=>{P().dtype=e.target.value;draw()};q('.dmo').onchange=e=>{P().dmod=e.target.value;draw()};
  W.el.addEventListener('keydown',e=>{if(e.target.closest('.xc'))return;if((e.ctrlKey||e.metaKey)&&['t','w'].includes(e.key.toLowerCase())){e.preventDefault();keys(e,P())}});
  EXPL.add(draw);W.refresh=draw;W.openRemote=r=>openRemote(P(),r);
  W.__ph={tabs:()=>tabs,draw,home:()=>USER?homePath():['C:']};   /* (1.6.4 Part 20, item 6: a phone closed or gone takes its panes home, phone64.js) */

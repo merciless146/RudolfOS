@@ -557,9 +557,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    Measured: the sound itself is the same in both; WebKit fell to about 54 pictures a second where Chromium held 60, and Emu keeps
    only 40 ms of sound ahead, so gaps from late pictures are the likeliest cause. Needs which program, what it sounds like, and one
    look at the ThinkPad while it happens.
-8. **Checks that fail on GitHub now and then, cause not known**: `side164_t.js` 8, 9 and 14 and the transfers' `native-share` 8 and
+8. **Checks that fail on GitHub now and then, cause not known**: the transfers' `native-share` 8 and
    `native-drives`; `lsrace164_t.js` 5 and 6 (it may be a real save lost between two windows: looked at first). (Found on 2026-12-24 and
-   mended in 1.6.4: "reading 'id'" of nothing, `zipnames163_t.js` 16 and `dl155_t.js` 16: `signoutreq164_t.js`.)
+   mended in 1.6.4: "reading 'id'" of nothing, `zipnames163_t.js` 16 and `dl155_t.js` 16: `signoutreq164_t.js`;
+   and `side164_t.js` 8, 9 and 14: a redraw wiped the words just typed in the search box, its 9b.)
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
    as an update of 1.6.4, before any item here.

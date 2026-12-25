@@ -49,6 +49,7 @@ Every change, newest first, for those who build and check Rudolf OS. (What's new
 - **An edit in one window is not undone by another (the native desktop).** When a file was deleted in one app's window and edited in
   another within a moment, both now show the edit. Before, the first window could go on without it, and its next save removed the
   file, edit and all.
+- **File Explorer's search keeps what you type** when a drive or a phone is plugged in at that moment.
 - **Oracle's address box shows where the page really is.** After you pressed the address box or sent an address with Enter, the
   box kept its old address while the page moved on, so a shop's address could stand over a sign-in provider's page. It now
   follows the page, and keeps only what you are typing until you send it or press Escape.
