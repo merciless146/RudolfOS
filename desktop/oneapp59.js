@@ -313,7 +313,10 @@ if(ONEAPP){addEventListener('storage',e=>{try{if(!USER||e.key!='bd95set:'+uid()|
 /* (1.6.4 Part 19, item 6: its own button, opt.button, drawn by the shell below the text, bl its words; its click handed back here, __oaToastBtn) */
 if(ONEAPP&&window.__notifCentre){const NA=window.__notifCentre.add,ACTS={},BTNS={};window.__oaToastAct=id=>{const f=ACTS[id];delete ACTS[id];delete BTNS[id];if(f)try{f()}catch(e){console.warn(e)}};
  window.__oaToastBtn=id=>{const f=BTNS[id];delete BTNS[id];delete ACTS[id];if(f)try{f()}catch(e){console.warn(e)}};
- window.__notifCentre.add=function(title,body,opt){const H=document.getElementById('ntoasts'),k=H?H.children.length:0,n=NA.apply(this,arguments);
+ /* (2026-12-25, a notification gone from the bell's list) every window has its own copy of the list, read as it opened, and add() saves the
+    whole of it: another window's newer notification was lost, and cleared ones came back. The kept list is read again before one is added. */
+ const kept=()=>{try{if(!USER)return;const L=ld(NCK(),null);if(Array.isArray(L)){const M=new Map(NC.map(x=>[x.id,x]));NC=L.map(x=>M.get(x.id)||x)}}catch(e){}};
+ window.__notifCentre.add=function(title,body,opt){if(oaOut()&&!(opt&&opt.quiet))kept();const H=document.getElementById('ntoasts'),k=H?H.children.length:0,n=NA.apply(this,arguments);
   try{if(oaOut()&&!(opt&&opt.quiet))oaPost({op:'note',t:n.t,b:n.b,k:n.k,at:String(n.at),wl:n.wl||'',bl:n.bid&&n.bl||''})}catch(e){}   /* (in the centre at once, and counted on its button) */
   try{const h=document.getElementById('ntoasts');if(oaOut()&&h&&h.children.length>k){const d=h.lastElementChild;d.remove();const id=String(n.id);if(n.act)ACTS[id]=n.act;const bf=typeof ncBtnAct=='function'&&n.bl?ncBtnAct(n):null;if(bf)BTNS[id]=bf;
    oaPost({op:'toast',t:n.t,b:n.b,k:n.k,id,ms:String((opt&&opt.toast)||5000),why:d.querySelector('.bzwhy')?'1':'0',act:n.act?'1':'0',wl:n.wl||'',bl:bf?n.bl:'',app:n.app||'',ic:n.ic||''})}}catch(e){console.warn(e)}return n}}
