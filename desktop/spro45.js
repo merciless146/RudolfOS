@@ -10,6 +10,7 @@ const SP_FAQ=[
  ['filter hide show only','Filtering','Choose Data › AutoFilter: each heading gets a ▾ button that shows only the rows you pick.'],
  ['format number currency percent decimal date money','Number formats','Use the format box on the toolbar, or Format › Cells… for decimals, currency symbols, dates and custom codes such as #,##0.00.'],
  ['colour color fill background highlight conditional','Colours and conditional formatting','The A and paint-bucket buttons colour text and cells. Format › Conditional formatting… colours cells by their values, with colour scales and data bars too.'],
+ ['excel file value came with corner amber missing function','A formula from Excel that SpreadsheetPro does not have','The cell keeps the value the file came with and gets a small amber corner; rest the mouse on it to read why. The value stays until something the formula uses changes. The formula itself is kept, and Excel works it out when it opens the file.'],
  ['freeze lock header heading row','Freezing headings','View › Freeze panes keeps the rows above and the columns left of the selected cell in view while you scroll.'],
  ['excel xlsx open save export import','Excel files','File › Open… opens .xlsx files, and Save as… with a name ending .XLSX saves one. CSV files open and save too.'],
  ['print pdf page','Printing','File › Page setup… chooses the orientation, fitting to the page width and the rows repeated on each page. Then File › Print… or Save as PDF….'],
@@ -113,7 +114,9 @@ function sheetApp(path,seedBook){
    for(const L of lines){const tx=ha=='center'?x+w/2:ha=='right'?x+w-pad:x+pad;G.textAlign=ha=='center'?'center':ha=='right'?'right':'left';G.fillText(L,tx,ty);
     if(st&&(st.u||st.s)){const lw=G.measureText(L).width,lx=ha=='center'?tx-lw/2:ha=='right'?tx-lw:tx;G.fillRect(lx,st.u?ty+lh*.35:ty,lw,Math.max(1,z))}ty+=lh}G.restore()}
   /* comments: a red corner; data validation lists: an arrow when the cell is selected */
-  for(const k of Object.keys(s.cm)){const[r,c]=spRC(+k);if(r<r0||r>r1||c<c0||c>c1)continue;const x=X(c+1),y=Y(r);G.fillStyle='#d00';G.beginPath();G.moveTo(x-6*z,y);G.lineTo(x,y);G.lineTo(x,y+6*z);G.fill()}}
+  for(const k of Object.keys(s.cm)){const[r,c]=spRC(+k);if(r<r0||r>r1||c<c0||c>c1)continue;const x=X(c+1),y=Y(r);G.fillStyle='#d00';G.beginPath();G.moveTo(x-6*z,y);G.lineTo(x,y);G.lineTo(x,y+6*z);G.fill()}
+  /* a value kept from the file, or none in its place: an amber corner at the top left (its tooltip and the status line say why) */
+  for(const[r,c,x,y,w,h,cl]of items)if(cl&&cl.hd){G.fillStyle='#c77700';G.beginPath();G.moveTo(x+1,y+1);G.lineTo(x+1+6*z,y+1);G.lineTo(x+1,y+1+6*z);G.fill()}}
  const mergeIn=(s,r,c)=>s.merges.some(m=>r>=m.r0&&r<=m.r1&&c>=m.c0&&c<=m.c1);
  function draw(){if(!W.el.isConnected)return;geom(sh);const d=devicePixelRatio||1;g.setTransform(d,0,0,d,0,0);g.fillStyle='#fff';g.fillRect(0,0,VW,VH);
   const f=sh.freeze,fx_=FX(),fy_=FY();
@@ -173,7 +176,12 @@ function sheetApp(path,seedBook){
  function setCell(s,r,c,cell){const k=spK(r,c);if(!tx.snaps.has(s)){const key=s.id+':'+k;if(!tx.cells.has(key))tx.cells.set(key,[s,k,s.cells.get(k)])}if(cell&&(cell.v!=null&&cell.v!==''||cell.f!=null||cell.st))s.cells.set(k,cell);else s.cells.delete(k);s.fk=null}
  function snap(s){if(!tx.snaps.has(s))tx.snaps.set(s,clone(s))}
  function snapBook(){if(!tx.book)tx.book={sheets:[...book.sheets],names:JSON.parse(JSON.stringify(book.names)),active:book.active}}
- function commit(opts){if(!tx)return;const t=tx;tx=null;if(!t.cells.size&&!t.snaps.size&&!t.book){redraw();return}undoS.push(t);if(undoS.length>200)undoS.shift();redoS=[];changed(t,opts)}
+ /* an array formula and the cells it filled change together or not at all (Excel's rule). The ones that fill by themselves
+    let go of their cells when the formula goes. Anything else that would break one up is undone, with a word why */
+ function arraysOk(){if(!book._ar)return true;const all=new Map();for(const s of book.sheets)for(const[k,cl]of s.cells){const ar=cl.of||(cl.f!=null&&spBig(cl.ar)?cl.ar:null);if(!ar)continue;let x=all.get(ar);if(!x)all.set(ar,x={n:0,of:[]});if(cl.of){x.of.push([s,k,cl])}else{x.n++;x.s=s;x.k=k}}
+  for(const[ar,x]of all){if(!x.n&&ar.dy){for(const[s,k,cl]of x.of)setCell(s,...spRC(k),{v:null,st:cl.st});continue}
+   if(x.n!=1||x.of.length!=ar.h*ar.w-1||x.of.some(([s,k])=>{const d=k-x.k,i=Math.floor(k/SPM)-Math.floor(x.k/SPM),j=d-i*SPM;return s!==x.s||i<0||j<0||i>=ar.h||j>=ar.w}))return false}return true}
+ function commit(opts){if(!tx)return;if(!arraysOk()){const t=tx,was=dirty;tx=null;apply(t);changed(t,{quiet:1});dirty=was;ttl();info('Part of a result','These cells belong to one formula, which fills all of them. Change or clear them all together.');return}const t=tx;tx=null;if(!t.cells.size&&!t.snaps.size&&!t.book){redraw();return}undoS.push(t);if(undoS.length>200)undoS.shift();redoS=[];changed(t,opts)}
  function changed(t,opts){dirty=true;vers++;cfCache=null;
   const struct=t.snaps.size||t.book||[...t.cells.values()].some(([s,k,old])=>old&&old.f!=null||(s.cells.get(k)||{}).f!=null);
   if(struct||!book._dep){book._dep=null;for(const s of book.sheets)s.fk=null;SPE.recalc(book,null)}else SPE.recalc(book,[...t.cells.values()].map(([s,k])=>[s,...spRC(k)]));
@@ -207,7 +215,7 @@ function sheetApp(path,seedBook){
    if(x&&x.f){try{SPE.parse(x.f.slice(1))}catch(e){let fix=x.f;const open=(fix.match(/\(/g)||[]).length-(fix.match(/\)/g)||[]).length;if(open>0){fix+=')'.repeat(open);try{SPE.parse(fix.slice(1));x.f=fix}catch(e2){info('This formula has a problem','Check the brackets, commas and quotation marks.<br><code>'+offEsc(text)+'</code>');return false}}else{info('This formula has a problem','Check the brackets, commas and quotation marks.<br><code>'+offEsc(text)+'</code>');return false}}}
    const dv=dvAt(r,c);if(dv&&x&&!dvOk(dv,x)){info('Not allowed here',offEsc(dv.msg||dvMsg(dv)));return false}
    const old=cellAt(r,c);if(clip&&!clip.cut){clip=null}begin('Typing');const st=old&&old.st?{...old.st}:{};if(x&&x.nf&&(!st.nf||st.nf=='General'||(/[yd]/.test(x.nf)&&!/[yd]/.test(st.nf))))st.nf=x.nf;
-   const cell=x?(x.f?{f:x.f}:{v:x.v}):{v:null};cell.st=clean(st);setCell(sh,r,c,cell);
+   const cell=x?(x.f?{f:x.f}:{v:x.v}):{v:null};if(x&&x.f&&old&&old.ar&&(old.ar.dy||!spBig(old.ar)))cell.ar=spAr(1,1,old.ar.dy);cell.st=clean(st);setCell(sh,r,c,cell);
    if(st.wrap){const w=Xc(c+1)-Xc(c);mctx.font=fontOf(st);const lines=Math.ceil(measure(text,st)/Math.max(10,w-6)+.01);if(sh.rh[r]==null||sh.rh[r]<lines*DH){snap(sh);sh.rh[r]=Math.min(400,Math.max(DH,lines*18))}}
    endEdit();commit()}else endEdit();
   if(dc&&!dr){if(tabStart==null)tabStart=c}if(dr&&!dc&&tabStart!=null&&sel.rs.length==1&&sel.rs[0].r0==sel.rs[0].r1&&sel.rs[0].c0==sel.rs[0].c1){const sc_=tabStart;tabStart=null;select(r+dr,sc_);scrollInto(sel.r,sel.c);return true}if(dr)tabStart=null;
@@ -293,7 +301,7 @@ function sheetApp(path,seedBook){
    const dr=r-(src.g.r0+i),dc=c-(src.g.c0+j);let cell;
    if(what=='formats')cell={...(old||{v:null}),ast:undefined,st:cl&&cl.st};
    else if(what=='values')cell={v:cl?spVal(cl):null,st:old&&old.st};if(what=='values'&&SPE.isE(cell.v))cell.v=cell.v.e;
-   if(!cell){cell=!cl?{v:null}:cl.f!=null?{f:src.cut?cl.f:SPE.copyFormula(cl.f,dr,dc)}:{v:cl.v};if(what=='formulas')cell.st=old&&old.st;else cell.st=cl&&cl.st}
+   if(!cell){cell=!cl?{v:null}:src.cut&&(cl.kp||cl.ar||cl.of)?{...cl,ast:undefined}:cl.f!=null?{f:src.cut?cl.f:SPE.copyFormula(cl.f,dr,dc)}:{v:cl.v};if(what=='formulas')cell.st=old&&old.st;else cell.st=cl&&cl.st}
    setCell(sh,r,c,cell)}
   if(src.cut){/* formulas elsewhere that pointed to the cut cells now point to where they went */const dr=tg.r0-src.g.r0,dc=tg.c0-src.g.c0;for(const s of book.sheets)for(const[k,cl]of[...s.cells])if(cl.f!=null){const nf=SPE.shiftFormula(cl.f,(r,c,ar,ac,shn)=>{const ts=shn?book.sheets.find(x=>x.name.toUpperCase()==shn.toUpperCase()):s;return ts===src.sheet&&r>=src.g.r0&&r<=src.g.r1&&c>=src.g.c0&&c<=src.g.c1?[r+dr,c+dc]:[r,c]});if(nf!=cl.f){const[r,c]=spRC(k);setCell(s,r,c,{...cl,f:nf,ast:undefined})}}clip.done=true;clip=null}
   sel.rs=[{r0:tg.r0,c0:tg.c0,r1:Math.min(SPR-1,tg.r0+(transpose?w:h)*reps[0]-1),c1:Math.min(SPM-1,tg.c0+(transpose?h:w)*reps[1]-1)}];commit()}
@@ -304,7 +312,7 @@ function sheetApp(path,seedBook){
  function edgeAt(x,y){/* a column or row border in the headings, for resizing */if(y<HH&&x>HW){for(let d=-4;d<=4;d++){const c=colAtX(x+d);if(Math.abs(Xc(c+1)-x)<=4)return{col:c};if(Math.abs(Xc(c)-x)<=4&&c>0)return{col:c-1}}}if(x<HW&&y>HH){const r=rowAtY(y);if(Math.abs(Yr(r+1)-y)<=3)return{row:r};if(Math.abs(Yr(r)-y)<=3&&r>0)return{row:r-1}}return null}
  function overFill(x,y){const gr=sel.rs.at(-1);const fx_=Xc(gr.c1+1),fy=Yr(gr.r1+1);return Math.abs(x-fx_)<=4&&Math.abs(y-fy)<=4}
  sc.addEventListener('mousemove',e=>{const[x,y]=pos(e);if(drag||fillDrag||rz)return;const ed_=edgeAt(x,y);sc.style.cursor=ed_?(ed_.col!=null?'col-resize':'row-resize'):overFill(x,y)?'crosshair':x>HW&&y>HH?'cell':'default';
-  /* comments show when the mouse rests on the cell */clearTimeout(tipT);tip.style.display='none';if(x>HW&&y>HH){const r=rowAtY(y),c=colAtX(x),t=sh.cm[spK(r,c)];if(t)tipT=setTimeout(()=>{tip.textContent=t;tip.style.left=Xc(c+1)+4+'px';tip.style.top=Yr(r)+'px';tip.style.display='block'},350)}});
+  /* comments show when the mouse rests on the cell */clearTimeout(tipT);tip.style.display='none';if(x>HW&&y>HH){const r=rowAtY(y),c=colAtX(x),t=[sh.cm[spK(r,c)],spKeptMsg(cellAt(r,c),book.names)].filter(Boolean).join('\n');if(t)tipT=setTimeout(()=>{tip.textContent=t;tip.style.left=Xc(c+1)+4+'px';tip.style.top=Yr(r)+'px';tip.style.display='block'},350)}});
  let tipT=0;sc.addEventListener('mouseleave',()=>{clearTimeout(tipT);tip.style.display='none'});
  sc.addEventListener('mousedown',e=>{const[x,y]=pos(e);if(x>sc.clientWidth||y>sc.clientHeight)return;X.closeMenu();if(chSel){chSel=null;placeCharts()}
   if(e.button==2){if(x>HW&&y>HH&&!inSel(rowAtY(y),colAtX(x)))select(rowAtY(y),colAtX(x));return}
@@ -456,7 +464,7 @@ function sheetApp(path,seedBook){
  sc.addEventListener('scroll',()=>{sh._st=sc.scrollTop;sh._sl=sc.scrollLeft});
  function uniqueName(base){let n=1,nm=base;while(book.sheets.some(s=>s.name.toUpperCase()==nm.toUpperCase()))nm=base.replace(/\d*$/,'')+(++n);return nm}
  function addSheet(at){begin('New sheet');snapBook();const s=spSheet(uniqueName('Sheet'+(book.sheets.length+1)),book.nid++);book.sheets.splice(at??book.sheets.length,0,s);commit();showSheet(book.sheets.indexOf(s))}
- function dupSheet(i){begin('Duplicate sheet');snapBook();const s=clone(book.sheets[i]);s.id=book.nid++;s.name=uniqueName(book.sheets[i].name.slice(0,26)+' (2)');s._sel=null;book.sheets.splice(i+1,0,s);commit();showSheet(i+1)}
+ function dupSheet(i){begin('Duplicate sheet');snapBook();const s=clone(book.sheets[i]);s.id=book.nid++;s.name=uniqueName(book.sheets[i].name.slice(0,26)+' (2)');s._sel=null;const ars=new Map();for(const c of s.cells.values())for(const w of['ar','of'])if(c[w]){if(!ars.has(c[w]))ars.set(c[w],spAr(c[w].h,c[w].w,c[w].dy));c[w]=ars.get(c[w])}book.sheets.splice(i+1,0,s);commit();showSheet(i+1)}
  function renameSheet(i,given){const s=book.sheets[i];(given!=null?Promise.resolve(given):X.ask('Rename sheet','Name',s.name)).then(n=>{n=(n||'').trim().slice(0,31);if(!n||n==s.name)return;if(/[\\/?*[\]:]/.test(n))return info('Rename sheet','A sheet name cannot have \\ / ? * [ ] or :');if(book.sheets.some(x=>x!==s&&x.name.toUpperCase()==n.toUpperCase()))return info('Rename sheet','There is already a sheet with that name.');
   begin('Rename sheet');snapBook();const old=s.name;for(const t of book.sheets){snap(t);for(const[k,cl]of t.cells)if(cl.f!=null&&cl.f.toUpperCase().includes(old.toUpperCase()))t.cells.set(k,{...cl,f:renameRefs(cl.f,old,n),ast:undefined})}for(const v of Object.values(book.names))if(v.sheet==old)v.sheet=n;s.name=n;commit()})}
  function renameRefs(f,old,nw){const q_=x=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(x)?x:"'"+x.replace(/'/g,"''")+"'";let out='',i=0;while(i<f.length){if(f[i]=='"'){const j=f.indexOf('"',i+1);out+=f.slice(i,j<0?f.length:j+1);i=j<0?f.length:j+1;continue}
@@ -550,7 +558,7 @@ function sheetApp(path,seedBook){
  async function loadPath(p){const v=node(p);if(v==null||isDir(v))return info('Open','The file could not be read.');const e=ext(p.at(-1));
   try{let b;if(e=='ODS'||/^data:application\/vnd\.oasis\.opendocument\.spreadsheet/.test(v))b=await wprOdsRead(offBytes(v));else if(e=='XLSX'||e=='XLSM'||/^data:application\/(vnd\.openxml|zip|octet)/.test(v))b=await spFromXlsx(offBytes(v));else if(e=='CSV'||e=='TSV'||e=='TXT')b=spFromCSV(typeof v=='string'&&v.startsWith('data:')?new TextDecoder().decode(offBytes(v)):v,p.at(-1),e=='TSV'?'\t':null);else b=spFromJSON(v);
    setBook(b);file=p;dirty=false;ttl();try{recentAdd(p)}catch(x){}say('Opened '+p.at(-1))}catch(err){console.warn(err);info('Open',`<b>${offEsc(p.at(-1))}</b> could not be opened: ${offEsc(err.message||err)}`)}}
- function setBook(b){book=b;book.sheets.forEach(s=>{s._sel=null;s._cx=null;s.fk=null});undoS=[];redoS=[];clip=null;chSel=null;book._dep=null;SPE.recalc(book,null);vers++;cfCache=null;ol.replaceChildren();showSheet(Math.min(book.active||0,book.sheets.length-1));renderTabs();ttl()}
+ function setBook(b){book=b;book._ar=b.sheets.some(s=>[...s.cells.values()].some(c=>c.of));book.sheets.forEach(s=>{s._sel=null;s._cx=null;s.fk=null});undoS=[];redoS=[];clip=null;chSel=null;book._dep=null;SPE.recalc(book,null);vers++;cfCache=null;ol.replaceChildren();showSheet(Math.min(book.active||0,book.sheets.length-1));renderTabs();ttl()}
  function confirmDiscard(next){if(!dirty)return next();dialog('SpreadsheetPro',`Save changes to <b>${offEsc(file?file.at(-1):'Book1')}</b>?`,[['Cancel'],["Don't save",()=>{dirty=false;next()}],['Save',()=>{doSave(false,next)},1]])}
  async function openDlg(){const p=await pickVfsFile('Open a spreadsheet',n=>/\.(RSHEET|XLSX|XLSM|ODS|CSV|TSV)$/i.test(n));if(!p)return;if(!dirty&&!file&&book.sheets.length==1&&!sh.cells.size)loadPath(p);else sheetApp(p)}
  async function doSave(as,then){let p=file;const e=p&&ext(p.at(-1));if(p&&e=='ODS'&&!as){p=await saveVfsDlg(p.at(-1).replace(/\.ODS$/i,'.XLSX'));if(!p)return}else if(!p||as){p=await saveVfsDlg(file?file.at(-1).replace(/\.(CSV|TSV|ODS)$/i,'.XLSX').replace(/\.ODS$/i,'.XLSX'):'BOOK1.RSHEET');if(!p)return}
@@ -592,7 +600,7 @@ function sheetApp(path,seedBook){
   if(typeof wpPrint=='function'&&wpPrint(W,html,{size:P.size||'Letter',land:!!P.land,title:file?file.at(-1):'Book1'}))return;
   try{const fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';fr.srcdoc=ttDoc(html);document.body.appendChild(fr);fr.onload=()=>{setTimeout(()=>{try{fr.contentWindow.print()}catch(e){}setTimeout(()=>fr.remove(),60000)},300)}}catch(e){info('Print','Printing is not available.')}}
  /* ================= toolbar, status, menus ================= */
- function status(m){if(m)q('.sp-st').textContent=m;else q('.sp-st').textContent=edit?(edit.mode=='enter'?'Enter':'Edit'):painter?'Format painter: click or select cells':clip&&!clip.done?(clip.cut?'Select where to move to, then press Enter or Ctrl+V':'Select where to paste, then press Ctrl+V'):'Ready';
+ function status(m){if(m)q('.sp-st').textContent=m;else q('.sp-st').textContent=edit?(edit.mode=='enter'?'Enter':'Edit'):painter?'Format painter: click or select cells':clip&&!clip.done?(clip.cut?'Select where to move to, then press Enter or Ctrl+V':'Select where to paste, then press Ctrl+V'):spKeptMsg(cellAt(sel.r,sel.c),book.names)||'Ready';
   let n=0,cnt=0,sum=0,mn=Infinity,mx=-Infinity;for(const gr of sel.rs){if(gr.r0==gr.r1&&gr.c0==gr.c1&&sel.rs.length==1)break;eachIn(sh,gr,cl=>{const v=spVal(cl);if(v!=null&&v!==''){cnt++}if(typeof v=='number'){n++;sum+=v;mn=Math.min(mn,v);mx=Math.max(mx,v)}})}
   const nf=cur().nf;q('.sp-agg').textContent=n?`Average: ${SPE.fmtValue(sum/n,nf)}   Count: ${cnt}   Sum: ${SPE.fmtValue(sum,nf)}   Min: ${SPE.fmtValue(mn,nf)}   Max: ${SPE.fmtValue(mx,nf)}`:cnt>1?`Count: ${cnt}`:''}
  let sayT=0;function say(m){q('.sp-st').textContent=m;clearTimeout(sayT);sayT=setTimeout(()=>status(),3500)}
@@ -638,12 +646,12 @@ function sheetApp(path,seedBook){
   const parts=[...fns].map(f=>`<li><b>${f}</b>: ${offEsc((SPE.D[f]||'').split(':').slice(1).join(':').trim()||'a function')}</li>`);
   refs.slice(0,4).forEach(n=>{const g=spParseRange(n.t=='ref'?n.a:n.a+':'+n.b);const s_=n.sheet?book.sheets.find(x=>x.name.toUpperCase()==n.sheet.toUpperCase()):sh;if(!g||!s_)return;let cnt=0,num=0,sum=0;if((g.r1-g.r0+1)*(g.c1-g.c0+1)<=20000)for(let r=g.r0;r<=g.r1;r++)for(let c=g.c0;c<=g.c1;c++){const v=spVal(s_.cells.get(spK(r,c)));if(v!=null&&v!=='')cnt++;if(typeof v=='number'){num++;sum+=v}}
    parts.push(`<li><b>${offEsc((n.sheet?n.sheet+'!':'')+spRangeStr(g))}</b>: ${g.r0==g.r1&&g.c0==g.c1?(cnt?'holds '+offEsc(spText(s_.cells.get(spK(g.r0,g.c0)))):'is empty'):`${(g.r1-g.r0+1)*(g.c1-g.c0+1)} cells, ${num} with numbers${num?', adding up to '+SPE.fmtValue(sum):''}`}</li>`)});
-  const v=spVal(cl);const res=SPE.isE(v)?`It shows <b>${v.e}</b> because ${ERRX[v.e]||'of an error'}.`:`The result is <b>${offEsc(spText(cl))}</b>.`;
+  const v=spVal(cl);const kept=spKeptMsg(cl,book.names);const res=kept?offEsc(kept):SPE.isE(v)?`It shows <b>${v.e}</b> because ${ERRX[v.e]||'of an error'}.`:`The result is <b>${offEsc(spText(cl))}</b>.`;
   notey.say(`<b>${a}</b>: <code>${offEsc(cl.f)}</code><ul style='margin:4px 0;padding-left:18px'>${parts.join('')}</ul>${res}`,[['Insert a function…',()=>{notey.hide();funcDlg()}],['Thanks!',notey.hide]])}
  function spScan(){const F=[];const errs=[],txtNum=[],hashes=new Set(),emptyRefs=[];
   for(const s_ of book.sheets)for(const[k,cl]of s_.cells){const v=spVal(cl);const[r,c]=spRC(k);if(SPE.isE(v))errs.push([s_,r,c,v.e]);else if(cl.f==null&&typeof v=='string'&&/^-?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/.test(v.trim())&&!(cl.st&&/@/.test(cl.st.nf||'')))txtNum.push([s_,r,c])}
   if(errs.length){const e=errs[0];const fixable=errs.filter(x=>book.sheets.includes(x[0])&&(x[0].cells.get(spK(x[1],x[2]))||{}).f!=null&&!/^=IFERROR\(/i.test(x[0].cells.get(spK(x[1],x[2])).f));
-   F.push({k:'err',msg:`${errs.length==1?'A cell shows':errs.length+' cells show'} an error. <b>${offEsc(e[0].name)}!${SPE.a1(e[1],e[2])}</b> shows <b>${e[3]}</b> because ${ERRX[e[3]]||'of an error'}.`,fix:fixable.length&&/DIV|N\/A/.test(e[3])?'Show a blank instead':null,run:()=>{begin('IFERROR');let n=0;for(const[s_,r,c,ee]of fixable){if(!/DIV|N\/A/.test(ee))continue;const cl=s_.cells.get(spK(r,c));setCell(s_,r,c,{...cl,f:'=IFERROR('+cl.f.slice(1)+',"")',ast:undefined,val:undefined});n++}commit();return n},show:()=>goCell(e[0],e[1],e[2])})}
+   F.push({k:'err',msg:`${errs.length==1?'A cell shows':errs.length+' cells show'} an error. <b>${offEsc(e[0].name)}!${SPE.a1(e[1],e[2])}</b> shows <b>${e[3]}</b> because ${ERRX[e[3]]||'of an error'}.`,fix:fixable.length&&/DIV|N\/A/.test(e[3])?'Show a blank instead':null,run:()=>{begin('IFERROR');let n=0;for(const[s_,r,c,ee]of fixable){if(!/DIV|N\/A/.test(ee))continue;const cl=s_.cells.get(spK(r,c));setCell(s_,r,c,{...cl,f:'=IFERROR('+cl.f.slice(1)+',"")',ast:undefined,kp:undefined,val:undefined});n++}commit();return n},show:()=>goCell(e[0],e[1],e[2])})}
   if(txtNum.length){const e=txtNum[0];F.push({k:'textnum',msg:`${txtNum.length==1?'A number is':txtNum.length+' numbers are'} stored as text (such as <b>${SPE.a1(e[1],e[2])}</b>), so sums and charts leave ${txtNum.length==1?'it':'them'} out.`,fix:'Make them numbers',run:()=>{begin('Text to numbers');for(const[s_,r,c]of txtNum){const cl=s_.cells.get(spK(r,c));setCell(s_,r,c,{...cl,v:+String(cl.v).replace(/,/g,'')})}commit();return txtNum.length},show:()=>goCell(e[0],e[1],e[2])})}
   /* a formula unlike the ones above and below it in its column */
   for(const s_ of book.sheets){const rel=new Map();for(const[k,cl]of s_.cells)if(cl.f!=null){const[r,c]=spRC(k);rel.set(k,SPE.copyFormula(cl.f,50000-r,350-c))}
