@@ -70,8 +70,10 @@ static Window mkwin(const char *cls)
 	if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "no display\n"); exit(1); }
 	XSetErrorHandler(xerr); int s = DefaultScreen(d);
 	Window w = XCreateSimpleWindow(d, RootWindow(d, s), 60, 60, 700, 500, 0, 0, 0x305070);
+	/* (Native: its sign-in screen covers every app's window, so this one is put above, outside its window manager) */
+	if (!access("/run/rudolf/wm-native", F_OK)) { XSetWindowAttributes sa = {0}; sa.override_redirect = True; XChangeWindowAttributes(d, w, CWOverrideRedirect, &sa); }
 	XClassHint h = {(char *)"wm165", (char *)cls}; XSetClassHint(d, w, &h); XStoreName(d, w, "WM165 test window");
-	XSelectInput(d, w, KeyPressMask | ButtonPressMask | PointerMotionMask | StructureNotifyMask); XMapWindow(d, w); XFlush(d); return w;
+	XSelectInput(d, w, KeyPressMask | ButtonPressMask | PointerMotionMask | StructureNotifyMask); XMapRaised(d, w); XFlush(d); return w;
 }
 /* the next event of this type, within ms; its time of arrival, or -1 */
 static long long got(int type, int ms, XEvent *e)
@@ -97,7 +99,7 @@ static int lat(int N)
 	XSetInputFocus(d, w, RevertToParent, CurrentTime); XSync(d, False);
 	device("WM165 lat keyboard", 0, 0); drain();
 	for (int i = 0; i < N; i++) {
-		long long t = us(); ev(EV_KEY, KEY_J, 1); syn(); long long g = got(KeyPress, 1000, &e); if (g < 0) lost++; else v[n++] = g - t;
+		long long t = us(); ev(EV_KEY, KEY_J, 1); syn(); long long g = got(KeyPress, 1000, &e); if (g < 0) { if (++lost > 20) break; } else v[n++] = g - t;
 		ev(EV_KEY, KEY_J, 0); syn(); usleep(12000 + rand() % 9000); drain();
 	}
 	say("key", v, n, lost); gone();
@@ -105,12 +107,12 @@ static int lat(int N)
 	XTranslateCoordinates(d, w, DefaultRootWindow(d), a.width / 2, a.height / 2, &rx, &ry, &c); XWarpPointer(d, None, DefaultRootWindow(d), 0, 0, 0, 0, rx, ry); XSync(d, False);
 	device("WM165 lat mouse", 1, 0); drain(); n = lost = 0;
 	for (int i = 0; i < N; i++) {
-		long long t = us(); ev(EV_REL, REL_X, i & 1 ? 9 : -9); syn(); long long g = got(MotionNotify, 1000, &e); if (g < 0) lost++; else v[n++] = g - t;
+		long long t = us(); ev(EV_REL, REL_X, i & 1 ? 9 : -9); syn(); long long g = got(MotionNotify, 1000, &e); if (g < 0) { if (++lost > 20) break; } else v[n++] = g - t;
 		usleep(12000 + rand() % 9000); drain();
 	}
 	say("move", v, n, lost); n = lost = 0;
 	for (int i = 0; i < N; i++) {
-		long long t = us(); ev(EV_KEY, BTN_LEFT, 1); syn(); long long g = got(ButtonPress, 1000, &e); if (g < 0) lost++; else v[n++] = g - t;
+		long long t = us(); ev(EV_KEY, BTN_LEFT, 1); syn(); long long g = got(ButtonPress, 1000, &e); if (g < 0) { if (++lost > 20) break; } else v[n++] = g - t;
 		ev(EV_KEY, BTN_LEFT, 0); syn(); usleep(12000 + rand() % 9000); drain();
 	}
 	say("click", v, n, lost); gone();
