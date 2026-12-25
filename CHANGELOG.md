@@ -29,6 +29,7 @@ Summary: Full-disk encryption, USB devices held while the screen is locked, a Fi
 - Changed: **Quake Engine** downloads its free game data, captures the mouse and fills the screen on all three desktops.
 - Changed: **Blitzen gives better answers about Rudolf OS**, refuses to weaken security, and points out instructions hidden in pages and files.
 - Fixed: **Sound starts every time.** When a laptop's sound chip does not wake up, a button restarts the computer to bring it back.
+- Fixed: **Games and test tones no longer crackle** on the Native desktop.
 - Fixed: **Videos are decoded by the graphics card**, so the computer runs cooler, and YouTube no longer stops after about a minute.
 - New: **"Connected, no internet"** says when a network has no internet, and why.
 - Changed: **One title bar for every window**, with a ⋮ for apps that have a bar of their own.
@@ -40,6 +41,10 @@ Summary: Full-disk encryption, USB devices held while the screen is locked, a Fi
 ### 1.6.4 in detail
 Every change, newest first, for those who build and check Rudolf OS. (What's new and the release's page show the list above.)
 
+- **No more crackling in games and test tones on the Native desktop.** Sound that a page makes itself (Emu's own games, the
+  Library's games such as Rifthelm, the test tones of Task Manager's "Check this computer") crackled all the time on Native.
+  The part that mixes a window's sounds cut the sound for each ear in the wrong places, about 210 times a second. It now gets
+  the sound in the form it expects. The delay is the same as before. (A crackle in Chromium mode is another fault, still open.)
 - **Personalize and Settings no longer close by themselves on the native desktop.** After you had looked at a page with drop-down
   menus and gone on to another, any change of the look (pressing Apply, a change made elsewhere, light turning to dark) could end
   the program: the old page's menus were still told of the change. They are forgotten with their page now, an open menu goes with
