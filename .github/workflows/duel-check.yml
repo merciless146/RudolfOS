@@ -6,14 +6,14 @@
 #   page: qt/shell2/duel62_t.js (the game kit's lanHost, lanFind and lanStop answered by the desktop, with rudolfos-library's
 #         game kit), qt/shell2/duelgame62_t.sh (the Library's own two-page Ember Reach test with its LAN relay swapped for
 #         rudolf-duel), and the Library games' messages and sandbox as before; (1.6.4) qt/shell2/gamelock164_t.js, the mouse
-#         captured for a Library game through the shell
+#         captured for a Library game through the shell; (1.6.5) qt/shell2/duelvoice165_t.sh, the games' voice through rudolf-duel
 name: LAN duel check
 on:
   workflow_dispatch:
   pull_request:
     paths: ['iso/sys/rudolf-duel.c', 'iso/sys/rudolfd-duel.inc', 'iso/sys/root/usr/lib/rudolf/firewall', 'iso/sys/rudolf-network.c', 'desktop/duel62.js',
       'desktop/games58.js', 'iso/qt/host/duel162_t.sh', 'iso/qt/host/fixtures/wsduel.py', 'iso/qt/host/fixtures/wsroom.py', 'iso/qt/host/fuzz/duel_fuzz.c', 'iso/qt/shell2/duel62_t.js',
-      'iso/qt/shell2/duelgame62_t.sh', 'iso/qt/shell2/gamelock164_t.js', 'desktop/shell26.js', '.github/workflows/duel-check.yml']
+      'iso/qt/shell2/duelgame62_t.sh', 'iso/qt/shell2/duelvoice165_t.sh', 'iso/qt/shell2/gamelock164_t.js', 'desktop/shell26.js', '.github/workflows/duel-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -50,6 +50,8 @@ jobs:
         run: RUDOLFOS_LIBRARY=$PWD/library node iso/qt/shell2/duel62_t.js
       - name: Ember Reach's duels through rudolf-duel (the Library's two-page test)
         run: RUDOLFOS_LIBRARY=$PWD/library NODE_PATH=$PWD/node_modules sh iso/qt/shell2/duelgame62_t.sh
+      - name: "1.6.5: the games' voice through rudolf-duel (the Library's four-page test)"
+        run: RUDOLFOS_LIBRARY=$PWD/library NODE_PATH=$PWD/node_modules sh iso/qt/shell2/duelvoice165_t.sh
       - name: The Library games' messages and sandbox as before
         run: |
           ln -s $PWD/library ../rudolfos-library

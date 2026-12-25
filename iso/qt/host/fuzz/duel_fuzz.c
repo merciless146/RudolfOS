@@ -4,7 +4,7 @@
  * past the end, labels past the end, counts far beyond the records, a TXT string past its record), then mutations for a
  * bounded time, both through duel_parse (find) and mdns_wants (the relay answering questions). The games' messages: the
  * JSON fields the relay reads (jget), a line of chat's
- * text (jtext) and what is made of it (chat_msg), and its UTF-8 check, on hand-made and mutated text. Under AddressSanitizer and
+ * text (jtext) and what is made of it (chat_msg), a piece of speech (voice_msg), and its UTF-8 check, on hand-made and mutated text. Under AddressSanitizer and
  * UBSan; each input within 50 ms (alarm: a loop).
  *   duel_fuzz SECONDS [SEED]   prints "found Test PC" for the round trip, and "ok N" (inputs read) */
 #define RD_NO_MAIN
@@ -31,9 +31,9 @@ static void text_one(const unsigned char *p, size_t n)
 	arm(); jget(c, n, "t", out, sizeof out); jget(c, n, "ver", out, sizeof out); jget(c, n, "want", out, sizeof out); jget(c, n, "game", out, sizeof out); jget(c, n, "proto", out, sizeof out); jget(c, n, "code", out, 8); if (jget(c, n, "size", out, 8)) whole(out, 2, 16); if (jget(c, n, "mode", out, 24)) mode_ok(out); jget(c, n, "on", out, 16); jget(c, n, "side", out, 16); jget(c, n, "id", out, 16); utf8_ok((unsigned char *)c, n); disarm(); N++;
 	free(c);
 }
-/* typed chat: a line's text read into a buffer of just its size (what comes out is UTF-8, no longer than what came in, one line),
+/* typed chat and voice: a line's text read into a buffer of just its size (what comes out is UTF-8, no longer than what came in, one line),
    and the whole message as the host and as a guest of each protocol: what goes out is UTF-8 and begins as the relay's own */
-static cl *mk(void) { cl *c = calloc(1, sizeof *c); c->fd = -1; c->ws = c->said = c->chat = 1; c->tokens = BURST; c->lines = LINEBURST; c->may = 2; c->filled = c->wrote = now(); c->out = malloc(1); c->outl = 1; return c; }   /* (something waiting already: nothing is sent, all is kept to look at) */
+static cl *mk(void) { cl *c = calloc(1, sizeof *c); c->fd = -1; c->ws = c->said = c->chat = c->voice = c->hearing = 1; c->pieces = PIECEBURST; c->spoke = now(); c->tokens = BURST; c->lines = LINEBURST; c->may = 2; c->filled = c->wrote = now(); c->out = malloc(1); c->outl = 1; return c; }   /* (something waiting already: nothing is sent, all is kept to look at) */
 static int talk_one(const unsigned char *p, size_t n)
 {
 	if (!utf8_ok(p, n)) return 0;   /* (refused before it is read: frames()) */
@@ -51,6 +51,28 @@ static int talk_one(const unsigned char *p, size_t n)
 	}
 	memset(&ROOM, 0, sizeof ROOM); STOP = 0; free(c); free(o);
 	return bad;
+}
+/* what waits to be sent to a player, after its first byte, as text: the frames' own bytes are left in, the texts looked for in it */
+static int waits(cl *c, const char *s) { return memmem(c->out, c->outl, s, strlen(s)) != NULL; }
+/* speech by hand: a piece as it is written anew, nothing to the speaker; a player whose line is behind is sent none of it, but
+   the game's own messages still; a speaker who has gone, or fallen silent, holds no place */
+static int speech_check(void)
+{
+	cl *h = mk(), *g[6]; memset(&ROOM, 0, sizeof ROOM); ROOM.on = 1; ROOM.proto = 3; ROOM.size = 7; ROOM.host = h; h->side = 'A';
+	for (int i = 0; i < 6; i++) { g[i] = ROOM.g[i] = mk(); g[i]->id = i + 1; g[i]->side = 'A'; }
+#define SAY(c, t) relay_msg(c, t, strlen(t))
+	free(g[1]->out); g[1]->out = calloc(1, g[1]->outl = LATE + 1);
+	SAY(g[0], "{\"t\":\"v\",\"ch\":\"team\",\"n\":7,\"a\":\"AQID\",\"f\":4,\"x\":\"y\"}");
+	const char *want = "{\"t\":\"v\",\"f\":1,\"ch\":\"team\",\"n\":7,\"a\":\"AQID\"}";
+	if (!waits(h, want) || !waits(g[2], want) || waits(g[0], "AQID")) return 1;
+	if (g[1]->outl != LATE + 1) return 2;
+	SAY(h, "{\"t\":\"g\",\"k\":\"st\"}"); if (!waits(g[1], "\"k\":\"st\"")) return 3;
+	for (int i = 1; i < 4; i++) SAY(g[i], "{\"t\":\"v\",\"ch\":\"team\",\"n\":1,\"a\":\"AAAA\"}");
+	SAY(g[4], "{\"t\":\"v\",\"ch\":\"team\",\"n\":1,\"a\":\"BUSY\"}"); if (!waits(g[4], "\"no\":\"busy\"") || waits(h, "BUSY")) return 4;
+	g[0]->piece -= HOLD + 0.1; SAY(g[4], "{\"t\":\"v\",\"ch\":\"team\",\"n\":2,\"a\":\"FREE\"}"); if (!waits(h, "FREE") || g[0]->talks[0]) return 5;
+	SAY(g[5], "{\"t\":\"v\",\"ch\":\"team\",\"n\":1,\"a\":\"BUSY\"}"); leave(g[3]); SAY(g[5], "{\"t\":\"v\",\"ch\":\"team\",\"n\":2,\"a\":\"LEFT\"}"); if (waits(h, "BUSY") || !waits(h, "LEFT")) return 6;
+	free(h->out); free(h); for (int i = 0; i < 6; i++) { free(g[i]->out); free(g[i]); }
+	memset(&ROOM, 0, sizeof ROOM); STOP = 0; return 0;
 }
 int main(int argc, char **argv)
 {
@@ -84,6 +106,7 @@ int main(int argc, char **argv)
 	  const char *good[] = {"plain", "\xc3\xa9", "\xe2\x9c\x93", "\xf0\x9f\x9a\x80"}, *bad[] = {"\xc0\xaf", "\xe0\x80\xaf", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\xc3", "\x80", "\xff"};
 	  for (size_t i = 0; i < 4; i++) if (!utf8_ok((const unsigned char *)good[i], strlen(good[i]))) { fprintf(stderr, "FAIL: utf8 good %zu\n", i); return 1; }
 	  for (size_t i = 0; i < 7; i++) if (utf8_ok((const unsigned char *)bad[i], strlen(bad[i]))) { fprintf(stderr, "FAIL: utf8 bad %zu\n", i); return 1; } }
+	{ int e = speech_check(); if (e) { fprintf(stderr, "FAIL: speech by hand, %d\n", e); return 1; } }
 	/* the hand-made packets */
 	unsigned char h[80]; unsigned char hd[12] = {0, 0, 0x84, 0, 0, 1, 0, 0x30, 0, 0, 0, 0};
 	memcpy(h, hd, 12); h[12] = 0xC0; h[13] = 12; dns_one(h, 24);                          /* a pointer to itself */
@@ -100,18 +123,21 @@ int main(int argc, char **argv)
 	/* mutations, for the time given */
 	const char *seeds[] = {"{\"t\":\"hello\",\"proto\":1,\"game\":\"ember-reach\",\"ver\":\"0.5.2\",\"want\":\"join\",\"code\":\"ABC234\"}", "{\"t\":\"st\",\"r\":1,\"s\":{\"p\":[1,2,3],\"q\":[1,0,0,0]},\"c\":{\"th\":0.5}}", "{\"t\":\"shot\",\"s\":{\"k\":\"pulse\",\"id\":\"g1\",\"d\":6,\"p\":[0,0,0],\"v\":[1,2,3]}}",
 		"{\"t\":\"hello\",\"proto\":3,\"game\":\"flashpoint\",\"ver\":\"0.36.0\",\"want\":\"host\",\"size\":16,\"mode\":\"koth\"}", "{\"t\":\"open\",\"on\":true,\"id\":12}"},
-		*lines[] = {"{\"t\":\"chat\",\"ch\":\"room\",\"s\":\"on my way \\ud83d\\ude00 \\\"now\\\" \xc3\xa9\xe2\x9c\x93\"}", "{\"t\":\"chat\",\"ch\":\"team\",\"s\":\"a\\\\b\\n\\u0000c\",\"f\":3}", "{\"t\":\"talk\",\"id\":1,\"may\":\"hear\"}", "{\"t\":\"at\",\"at\":\"1234.5\"}"};
+		*lines[] = {"{\"t\":\"chat\",\"ch\":\"room\",\"s\":\"on my way \\ud83d\\ude00 \\\"now\\\" \xc3\xa9\xe2\x9c\x93\"}", "{\"t\":\"chat\",\"ch\":\"team\",\"s\":\"a\\\\b\\n\\u0000c\",\"f\":3}", "{\"t\":\"talk\",\"id\":1,\"may\":\"hear\"}", "{\"t\":\"at\",\"at\":\"1234.5\"}",
+			"{\"t\":\"v\",\"ch\":\"room\",\"n\":12,\"a\":\"AQIDBAUG/+8=\",\"e\":1}", "{\"t\":\"v\",\"ch\":\"team\",\"n\":1000000000,\"a\":\"\",\"e\":1}", "{\"t\":\"v\",\"on\":false}", NULL};
+	/* (and a piece as long as one may be) */
+	char longest[800]; { int o = sprintf(longest, "{\"t\":\"v\",\"ch\":\"room\",\"n\":3,\"a\":\""); memset(longest + o, 'Q', PIECECH); sprintf(longest + o + PIECECH, "\"}"); lines[7] = longest; }
 	time_t end = time(NULL) + secs;
 	while (time(NULL) < end) {
 		unsigned char m[2048]; size_t n = a.n; memcpy(m, a.b, n);
 		int k = 1 + rand() % 8; for (int i = 0; i < k; i++) { size_t at = rand() % n; switch (rand() % 4) { case 0: m[at] = rand(); break; case 1: m[at] ^= 1 << (rand() % 8); break; case 2: m[at] = 0xC0 | (rand() & 1); break; default: n = 12 + rand() % (n - 11); } }
 		dns_one(m, n);
-		const char *s = seeds[rand() % 5]; size_t tl = strlen(s); unsigned char t[512]; memcpy(t, s, tl);
+		const char *s = seeds[rand() % 5]; size_t tl = strlen(s); unsigned char t[1024]; memcpy(t, s, tl);
 		k = 1 + rand() % 6; for (int i = 0; i < k; i++) { size_t at = rand() % tl; switch (rand() % 4) { case 0: t[at] = rand(); break; case 1: t[at] = "{}[]\",:\\"[rand() % 8]; break; case 2: t[at] = 0x80 | rand(); break; default: tl = rand() % tl + 1; } }
 		text_one(t, tl);
-		s = lines[rand() % 4]; tl = strlen(s); memcpy(t, s, tl);
+		s = lines[rand() % 8]; tl = strlen(s); memcpy(t, s, tl);
 		k = rand() % 5; for (int i = 0; i < k; i++) { size_t at = rand() % tl; switch (rand() % 4) { case 0: t[at] = rand() & 0x7f; break; case 1: t[at] = "{}[]\",:\\u"[rand() % 9]; break; case 2: t[at] = "0dD8c\\fF"[rand() % 8]; break; default: if (!(rand() % 3)) tl = rand() % tl + 1; } }
-		if (talk_one(t, tl)) { fprintf(stderr, "FAIL: a line of chat: %.*s\n", (int)tl, (char *)t); return 1; }
+		if (talk_one(t, tl)) { fprintf(stderr, "FAIL: a line of chat or speech: %.*s\n", (int)tl, (char *)t); return 1; }
 	}
 	printf("ok %ld\n", N);
 	free(a.b);

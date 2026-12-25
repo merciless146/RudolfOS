@@ -4,11 +4,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 "What's new" and the notification after an update show. The newest version comes first.
 
 ## 1.6.5 (in progress)
-Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat in games on a home network.
+Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games on a home network.
 
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
-- New: **Games on your home network can carry typed chat**, once Rifthelm and Flashpoint offer it. A team's words reach that team only, nobody can write under another's name, and nothing written is kept.
+- New: **Games on your home network can carry typed chat and voice**, once Rifthelm and Flashpoint offer them. A team's words reach that team only, nobody can write or speak under another's name, and nothing written or said is kept.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
 - Fixed: **On the Native desktop, an app's window no longer puts back older settings or drops a text message** that another window saved, and the apps to reopen at sign-in are the whole desktop's again.
@@ -18,6 +18,12 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **Voice in the LAN game service** (`rudolf-duel`; the Library's docs/plan-flashpoint-stage-d.md Part D11, step 3). It passes on short pieces of
+  packed speech as the Library's own two relays do, for games that ask for it: by the rules of typed chat (the room, a wing's star system, a
+  team; a guest neither hears nor speaks until the host has let them in), and only to those who have turned voice on. It writes the speaker's
+  seat itself, never sends a player's address, lets four speak at once in a channel, and spares a player whose line is behind. The sound is
+  neither kept, looked into nor logged. No game offers voice yet: the microphone, and the games' screens for it, are still to come. Nothing here
+  opens a microphone. Checked by `duel162_t.sh` (ASan, UBSan and its fuzz test among it) and `duelvoice165_t.sh`.
 - **A device a program makes up is not somebody at the keyboard, and the screen's memory is root's alone.** The signed-in account may make up
   input devices (`/dev/uinput`), which Steam needs for its controllers; rudolf-display, which passes every keyboard and mouse to the desktop
   and acts on the power button, the lid and Ctrl+Alt+Del, took a made-up keyboard for a real one. Now it takes only the media, volume,

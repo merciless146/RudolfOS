@@ -28,7 +28,8 @@
  * with no new privileges. It takes connections only from loopback and private addresses (the local network); the
  * firewall's duel chain lets in its port from private addresses only, never on a cellular interface, while it runs.
  * Typed chat (1.6.5; the Library's Part D11), for games whose hello says "chat":1: see chat_msg. No line is kept or logged.
- * Limits (protocol.mjs's): 8 KB a message, 90 a second (180 at once), a line of chat a second (200 characters), 10 s to say hello, 60 s silent once paired;
+ * Voice (1.6.5; the same Part), for games whose hello says "voice":1: see voice_msg. No sound is kept, looked into or logged.
+ * Limits (protocol.mjs's): 8 KB a message, 90 a second (180 at once), a line of chat a second (200 characters), 20 pieces of speech a second (480 bytes), 10 s to say hello, 60 s silent once paired;
  * 20 connections here (a full room, and some to turn away). Text that is not UTF-8 is refused (a browser would drop the other's connection over it).
  * Addresses are never passed on.
  * mDNS: port 5353 shared (SO_REUSEADDR: Find printers may ask at the same time), joined on each interface that is up
@@ -75,6 +76,15 @@
 #define LINECH 200
 #define LINERATE 1.0
 #define LINEBURST 3.0
+/* voice (protocol.mjs's VOICE): characters of base64 a piece (480 bytes: 60 ms of Opus is about 180), pieces a second (they are 17)
+   and at once (after a hiccup in the line), speakers at once in a channel, seconds without a piece until a speaker's place is
+   free; and bytes waiting to be sent above which a player is sent no speech (relay.mjs's LATE: it would come too late) */
+#define PIECECH 640
+#define PIECERATE 20.0
+#define PIECEBURST 40.0
+#define TALKERS 4
+#define HOLD 0.6
+#define LATE 32768
 #define SVC "_emberduel._tcp.local"
 static const char ALPHA[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -429,6 +439,7 @@ static int cmd_find(const char *game, int ms)
 typedef struct cl {
 	int fd, ws, gone, said, id; char side; uint32_t ip; double tokens, filled, at, heard;
 	int chat, may; double lines, wrote; char place[25];   /* chat: the game asked for it; may (a guest): 0 not let in yet, 1 hears, 2 writes too */
+	int voice, hearing; double pieces, spoke, piece, told[8]; char talks[28];   /* voice: asked for; hearing: turned on; talks: the channel spoken in now (piece: when last), or "" */
 	unsigned char in[MAXMSG + 4096 + 16]; size_t inl;
 	unsigned char *frag; size_t fragl;
 	unsigned char *out; size_t outl;
@@ -484,14 +495,14 @@ static void drop(cl *c, const char *why, const char *ver)
 	ws_close(c, !strcmp(why, "limit") ? 1008 : 1000);
 	leave(c);
 }
-/* (said only to a game that asked for chat: what others are told is as it was) */
-#define CHATS(c) ((c)->chat ? ",\"chat\":1" : "")
+/* (said only to a game that asked for chat or voice: what others are told is as it was) */
+#define CHATS(c) ((c)->chat ? (c)->voice ? ",\"chat\":1,\"voice\":1" : ",\"chat\":1" : (c)->voice ? ",\"voice\":1" : "")
 static void host_room(cl *c, const char *ver, int quick, int proto, int size, const char *mode)
 {
 	if (ROOM.on) { drop(c, "busy", NULL); return; }
 	ROOM.on = 1; ROOM.quick = quick; ROOM.proto = proto; ROOM.size = size; ROOM.open = quick; ROOM.nbar = 0; snprintf(ROOM.mode, sizeof ROOM.mode, "%s", mode); ROOM.host = c; for (int i = 0; i < NG; i++) ROOM.g[i] = NULL; ROOM.made = now(); ROOM.emptied = 0; snprintf(ROOM.ver, sizeof ROOM.ver, "%s", ver);
 	if (proto == 3) { char m[112]; snprintf(m, sizeof m, "{\"t\":\"room\",\"code\":\"%s\",\"open\":%s,\"size\":%d%s}", ME.code, quick ? "true" : "false", size, CHATS(c)); ws_text(c, m); }
-	else if (quick) ws_text(c, c->chat ? "{\"t\":\"wait\",\"chat\":1}" : "{\"t\":\"wait\"}");
+	else if (quick) { char m[64]; snprintf(m, sizeof m, "{\"t\":\"wait\"%s}", CHATS(c)); ws_text(c, m); }
 	else { char m[64]; snprintf(m, sizeof m, "{\"t\":\"room\",\"code\":\"%s\"%s}", ME.code, CHATS(c)); ws_text(c, m); }
 }
 static void pair(cl *c)
@@ -549,6 +560,12 @@ static void rule(const char *ty, const char *t, size_t n)
 	if (!barred(g)) { if (ROOM.nbar == 64) memmove(ROOM.bar, ROOM.bar + 1, 63 * sizeof ROOM.bar[0]), ROOM.nbar--; ROOM.bar[ROOM.nbar++] = g->ip; }
 	drop(g, "removed", NULL);
 }
+/* whether o, of the room (seat i, -1 the host), is one of those c reaches on a channel ('r' the room, 't' the team), typed or spoken */
+static int hears(cl *c, int ch, cl *o, int i)
+{
+	if (!o || o->gone || (i >= 0 && ROOM.proto != 1 && !o->may)) return 0;
+	return ch == 't' ? ROOM.proto != 3 || o->side == c->side : ROOM.proto != 2 || !strcmp(o->place, c->place);
+}
 /* typed chat (the Library's docs/duel-protocol.md): {"t":"chat","ch":"room"|"team","s":TEXT} is written anew, with the writer's
    seat, and goes to those of the channel who may hear it: the room (in a wing, those at the same place), the wing, or the
    writer's side as the host told it. {"t":"at","at":PLACE} says where a wing's pilot is; {"t":"talk","id":N,"may":"all"|"hear"|"none"}
@@ -577,29 +594,70 @@ static void chat_msg(cl *c, const char *ty, const char *t, size_t n)
 	b[h++] = '"'; b[h++] = '}';
 	for (int i = -1; i < NG; i++) {
 		cl *o = i < 0 ? ROOM.host : ROOM.g[i];
-		if (!o || o->gone || !o->chat || (i >= 0 && ROOM.proto != 1 && !o->may)) continue;
-		if (ch == 't' ? ROOM.proto == 3 && o->side != c->side : ROOM.proto == 2 && strcmp(o->place, c->place)) continue;
-		ws_frame(o, 1, b, h);
+		if (hears(c, ch, o, i) && o->chat) ws_frame(o, 1, b, h);
 	}
+}
+/* voice (the same document): {"t":"v","on":true|false} turns a player's voice on or off (off at first: sent no sound, and none passed
+   on from them). {"t":"v","ch":"room"|"team","n":N,"a":BASE64,"e":1} is a piece of speech, written anew with the speaker's seat for
+   those who would get their line of that channel and have voice on, never the speaker. Of the sound only its size and its letters
+   are looked at; it is passed on and forgotten. Four speak at once in a channel (each side's, each system's counted apart). A piece
+   not passed on is answered {"t":"v","no":WHY}, once a second at most for each reason. over: more pieces than the limit */
+static void voice_no(cl *c, int why)
+{
+	static const char *const W[8] = {"long", "channel", "off", "silenced", "wait", "side", "fast", "busy"};
+	double t = now(); char m[40]; if (c->told[why] > 0 && t - c->told[why] < 1) return;
+	c->told[why] = t; snprintf(m, sizeof m, "{\"t\":\"v\",\"no\":\"%s\"}", W[why]); ws_text(c, m);
+}
+static void voice_msg(cl *c, const char *t, size_t n, int over)
+{
+	char a[PIECECH + 16], v[32], key[28], b[PIECECH + 128]; int host = c == ROOM.host, may = host || ROOM.proto == 1 ? 2 : c->may; double tn = now();
+	if (jget(t, n, "on", v, sizeof v) == 'b') { c->hearing = !strcmp(v, "true"); if (!c->hearing) c->talks[0] = 0; return; }
+	size_t nl = jget(t, n, "n", v, sizeof v) == 'n' ? strlen(v) : 0; long num = nl && nl <= 10 && strspn(v, "0123456789") == nl && (nl == 1 || v[0] != '0') ? atol(v) : -1;
+	if (num < 0 || num > 1000000000 || jget(t, n, "a", a, sizeof a) != 's') { drop(c, "bad", NULL); return; }
+	size_t l = strlen(a), k = strspn(a, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/");
+	if (l > PIECECH) { voice_no(c, 0); return; }   /* (jget keeps no more than a holds: longer than that is still longer than this) */
+	int end = jget(t, n, "e", v, sizeof v) == 'n' && !strcmp(v, "1");
+	if (l % 4 || l - k > 2 || strspn(a + k, "=") != l - k || (!l && !end)) { drop(c, "bad", NULL); return; }
+	int ch = jget(t, n, "ch", v, sizeof v) != 's' ? 0 : !strcmp(v, "room") ? 'r' : !strcmp(v, "team") && ROOM.proto != 1 ? 't' : 0;
+	int no = !ch ? 1 : !c->hearing ? 2 : may == 1 ? 3 : !may ? 4 : ch == 't' && ROOM.proto == 3 && !c->side ? 5 : over ? 6 : -1;
+	if (no >= 0) { voice_no(c, no); return; }
+	/* a place among the speakers of that channel (that side's, that system's), kept while the pieces come */
+	if (ch == 't') snprintf(key, sizeof key, "t%c", ROOM.proto == 3 ? c->side : '-'); else snprintf(key, sizeof key, "r%s", ROOM.proto == 2 ? c->place : "");
+	if (strcmp(c->talks, key)) c->talks[0] = 0;
+	int at = 0;
+	for (int i = -1; i < NG; i++) {
+		cl *o = i < 0 ? ROOM.host : ROOM.g[i]; if (!o || o == c || o->gone || strcmp(o->talks, key)) continue;
+		if (tn - o->piece > HOLD) o->talks[0] = 0; else at++;
+	}
+	if (!c->talks[0] && at >= TALKERS) { voice_no(c, 7); return; }
+	snprintf(c->talks, sizeof c->talks, "%s", key); c->piece = tn;
+	int h = snprintf(b, sizeof b, "{\"t\":\"v\",\"f\":%d,\"ch\":\"%s\",\"n\":%ld,\"a\":\"%s\"%s}", host ? 0 : c->id, ch == 't' ? "team" : "room", num, a, end ? ",\"e\":1" : "");
+	for (int i = -1; i < NG; i++) { cl *o = i < 0 ? ROOM.host : ROOM.g[i]; if (o != c && hears(c, ch, o, i) && o->voice && o->hearing && o->outl <= LATE) ws_frame(o, 1, b, (size_t)h); }
+	if (end) c->talks[0] = 0;
 }
 static void relay_msg(cl *c, const char *t, size_t n)
 {
 	if (c->gone) return;
 	double tn = now(); c->tokens += (tn - c->filled) * RATE; if (c->tokens > BURST) c->tokens = BURST; c->filled = tn;
-	if (--c->tokens < 0) { drop(c, "limit", NULL); return; }
+	/* (speech within its own limit costs the game nothing; more than that counts as any other message, and is not passed on) */
+	int here = ROOM.on && (c == ROOM.host || is_guest(c)), v = here && c->voice && n >= 8 && !memcmp(t, "{\"t\":\"v\"", 8), over = 0;
+	if (v) { c->pieces += (tn - c->spoke) * PIECERATE; if (c->pieces > PIECEBURST) c->pieces = PIECEBURST; c->spoke = tn; over = c->pieces < 1; if (!over) c->pieces--; }
+	if ((!v || over) && --c->tokens < 0) { drop(c, "limit", NULL); return; }
 	c->heard = tn;
 	/* after pairing: the game's messages pass on (route) */
-	if (ROOM.on && guests() && (c == ROOM.host || is_guest(c)) && n >= 8 && !memcmp(t, "{\"t\":\"g\"", 8)) { route(c, t, n); return; }
+	if (here && guests() && n >= 8 && !memcmp(t, "{\"t\":\"g\"", 8)) { route(c, t, n); return; }
 	char ty[24], ver[40], code[24], proto[16], game[48], want[16], size[8], mode[24] = "";
 	if (jget(t, n, "t", ty, sizeof ty) != 's') { drop(c, "bad", NULL); return; }
 	if (!strcmp(ty, "g")) return;   /* (not paired yet: nobody to pass it to) */
 	if (ROOM.on && ROOM.proto == 3 && c == ROOM.host && (!strcmp(ty, "open") || !strcmp(ty, "kick") || !strcmp(ty, "side"))) { rule(ty, t, n); return; }
-	if (ROOM.on && c->chat && (c == ROOM.host || is_guest(c)) && (!strcmp(ty, "chat") || !strcmp(ty, "at") || !strcmp(ty, "talk"))) { chat_msg(c, ty, t, n); return; }
+	if (v) { voice_msg(c, t, n, over); return; }
+	if (here && ((c->chat && !strcmp(ty, "chat")) || ((c->chat || c->voice) && (!strcmp(ty, "at") || !strcmp(ty, "talk"))))) { chat_msg(c, ty, t, n); return; }
 	if (strcmp(ty, "hello") || c->said) { drop(c, "bad", NULL); return; }
 	c->said = 1;
 	if (jget(t, n, "proto", proto, sizeof proto) != 'n' || (strcmp(proto, "1") && strcmp(proto, "2") && strcmp(proto, "3")) || jget(t, n, "game", game, sizeof game) != 's' || strcmp(game, ME.game)
 		|| jget(t, n, "ver", ver, sizeof ver) != 's' || !word_ok(ver, 20, ".+-") || jget(t, n, "want", want, sizeof want) != 's') { drop(c, "bad", NULL); return; }
 	int pr = proto[0] - '0', sz = 2; c->chat = jget(t, n, "chat", size, sizeof size) == 'n' && !strcmp(size, "1"); c->lines = LINEBURST; c->wrote = tn;
+	c->voice = jget(t, n, "voice", size, sizeof size) == 'n' && !strcmp(size, "1"); c->pieces = PIECEBURST; c->spoke = tn;
 	if (pr == 2 && !strcmp(want, "quick")) { drop(c, "bad", NULL); return; }   /* (quick match is for duels) */
 	if (pr == 2 && !strcmp(want, "host")) { if (jget(t, n, "size", size, sizeof size) != 'n' || strlen(size) != 1 || size[0] < '2' || size[0] > '4') { drop(c, "bad", NULL); return; } sz = size[0] - '0'; }
 	if (pr == 3 && strcmp(want, "join") && (jget(t, n, "size", size, sizeof size) != 'n' || (sz = whole(size, 2, NG + 1)) < 0 || jget(t, n, "mode", mode, sizeof mode) != 's' || !mode_ok(mode))) { drop(c, "bad", NULL); return; }
