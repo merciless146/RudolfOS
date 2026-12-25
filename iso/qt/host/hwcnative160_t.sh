@@ -6,6 +6,8 @@
 #      given back when the step ends; outside it a bare arrow, F5 and Ctrl reach the app, Super alone opens the start menu and the
 #      app sees MetaLeft as on Standard, F1 still opens Help, Meta+E File Explorer; Settings › Keyboard's "Press keys…" takes Meta+E
 #   2. the microphone step opens a real microphone (a PulseAudio test source) and hears it; the tone is heard
+#      1.6.4 (functions check F5): and it is a clean tone. The mixer's way in (GStreamer's "inter") cut Web Audio's sound in the wrong
+#      places, some 420 breaks in each ear in two seconds; mended by systools/gstinter.py, which this test runs on a copy of the machine's
 #   3. the drawing step draws its picture (its shaders link) at a frame rate
 #   4. the system report describes the computer, not the window: the graphics chip (from EGL where GDK has no OpenGL, as on the
 #      release in QEMU), the screen's size, the native desktop
@@ -37,6 +39,9 @@ mkfifo $D/ev
 PA=; if command -v pulseaudio >/dev/null && command -v parec >/dev/null; then export XDG_RUNTIME_DIR=$T/xdg; mkdir -p -m 700 $XDG_RUNTIME_DIR $T/pahome
 	HOME=$T/pahome pulseaudio -n --daemonize=yes --exit-idle-time=-1 --use-pid-file=no -L "module-null-sink sink_name=h160" -L "module-sine-source source_name=mic160 frequency=440" -L "module-native-protocol-unix auth-anonymous=1 socket=$XDG_RUNTIME_DIR/pulse/native" >/dev/null 2>&1
 	export PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native; w8 'pactl info >/dev/null 2>&1' 40 && pactl set-default-sink h160 && pactl set-default-source mic160 && PA=1; fi
+# (the mixer's plug-in as the image has it: systools/addwebkit.sh mends it the same way. HWCN160_INTER=as-is: the machine's own)
+mkdir -p $T/gst; IN=$(ls /usr/lib/*/gstreamer-1.0/libgstinter.so 2>/dev/null | head -1)
+[ -n "$IN" ] && [ "$HWCN160_INTER" != as-is ] && cp "$IN" $T/gst/ && { python3 $HERE/../../systools/gstinter.py $T/gst/libgstinter.so || { echo "FAIL gstinter.py"; exit 1; }; export GST_PLUGIN_PATH=$T/gst; }
 (cd $D && HOME=$D RUDOLF_NATIVE_TEST_NOGDKGL=1 RUDOLF_NATIVE_STATE=$D/state RUDOLF_NATIVE_TEST_EVAL=$D/ev exec $BIN --size=1280x800 --draw=soft --base=http://127.0.0.1:$PORT > $T/native.log 2>&1) & NP=$!
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
@@ -67,6 +72,11 @@ if [ -n "$PA" ]; then
 	ev taskmgr '(()=>{window.__H=hwCheck();return 1})()' >/dev/null; timeout 2 tail -f /dev/null
 	rec tone; ev taskmgr '(()=>{hwcTone();return 1})()' >/dev/null; timeout 2.6 tail -f /dev/null; L=$(recstop tone)
 	ok "2a. the sound step's tone is heard (the loudest sample $L)" "$([ "${L:-0}" -gt 1000 ] && echo 1)" "$L"
+	# (a second play, its sound stream open by now: both ears compared with a perfect 440 Hz then 660 Hz tone; a pure tone obeys
+	#  x[n] = 2cos(w)x[n-1] - x[n-2], so whatever does not is a break. Mended: 0 to 4; as it was: about 420. A busy machine may add a few)
+	parec -d h160.monitor --format=s16le --rate=44100 --channels=2 > $T/rec.clean & echo $! > $T/rec.pid; ev taskmgr '(()=>{hwcTone();return 1})()' >/dev/null; timeout 4 tail -f /dev/null; kill $(cat $T/rec.pid) 2>/dev/null
+	o=$(python3 $HERE/fixtures/toneclean.py $T/rec.clean)
+	ok "2a2. ...and it is a clean tone in both ears, for its two seconds ($o)" "$(echo "$o" | awk '$2>=1.8 && $5<60 && $7<60{print 1}')" "$o"
 	# (the step listens until it hears the microphone: on a busy runner WebKit's GStreamer source can take well over 5 s to start,
 	# so the test waits up to 25 s for the step's answer instead of reading it after a fixed 5 s, which failed now and then with "Listening…")
 	go Microphone >/dev/null; w8 "ev taskmgr '__H.querySelector(\".hwmm\").textContent' | grep -qv '^Listening'" 100
