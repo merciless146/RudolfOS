@@ -9987,14 +9987,22 @@ static gboolean tick_idle(gpointer d)
 	state_write(); return G_SOURCE_CONTINUE;
 }
 
-/* (1.6.5 Part 6, item 4) while somebody is there only the time since the last input is asked, off the main thread. Once it is long enough for
-   anything to be decided (the screen saver, the lock, sleep: a minute at the least; 45 s here), tick_idle asks everything itself, at that
-   moment, as before: nothing is ever locked or put to sleep on an answer that waited, and nobody is typing then */
+/* (1.6.5 Part 6, item 4) how long nobody has been there is asked off the main thread, and from 45 s on (no setting is shorter than a minute, but
+   each is looked at) when the computer sleeps on this power. Only once something is due (the screen saver, the lock, sleep) tick_idle asks
+   everything itself, at that moment, as before: nothing is ever locked, or put to sleep, on an answer that waited, and nobody is typing then */
+static int idle_due(double ms, double sleep) { double m = ms / 60000; return (SYS.sson && SYS.ssmin > 0 && m >= SYS.ssmin && !SAV_ON) || (SYS.lockmin > 0 && m >= SYS.lockmin && !LOCKED) || (sleep > 0 && m >= sleep); }
+static gboolean idle_calm(void) { IDLE_N++; state_write(); return G_SOURCE_CONTINUE; }
+static gboolean idle_in2(gpointer d)
+{
+	(void)d; if (!USER_ID[0] || !WM_OK) return G_SOURCE_CONTINUE; long long ms = idle_ms();
+	double sm = SYS.suspmin; JV *p = jget("/api/power/status"), *sl = jprop(jprop(p, "now"), "sleep"); if (sl && sl->t == 2) sm = (int)sl->n; jfree(p); PIN = NULL;
+	return ms < 0 ? G_SOURCE_CONTINUE : idle_due(ms, sm) ? tick_idle(NULL) : idle_calm();
+}
+static gboolean ask_idle2(gpointer d) { (void)d; static Poll P; return poll_go(&P, ask_idle2, idle_in2, "GET", "/api/idle", "GET", "/api/power/status", NULL); }
 static gboolean idle_in(gpointer d)
 {
-	(void)d; if (!USER_ID[0] || !WM_OK) return G_SOURCE_CONTINUE; long long ms = idle_ms(); PIN = NULL;
-	double m = .75; if (SYS.sson && SYS.ssmin > 0) m = fmin(m, SYS.ssmin); if (SYS.lockmin > 0) m = fmin(m, SYS.lockmin); if (SYS.suspmin > 0) m = fmin(m, SYS.suspmin);
-	if (ms < 0) return G_SOURCE_CONTINUE; if (ms < m * 60000) { IDLE_N++; state_write(); return G_SOURCE_CONTINUE; } return tick_idle(NULL);
+	(void)d; if (!USER_ID[0] || !WM_OK) return G_SOURCE_CONTINUE; long long ms = idle_ms(); PIN = NULL; if (ms < 0) return G_SOURCE_CONTINUE;
+	return idle_due(ms, SYS.suspmin) ? tick_idle(NULL) : ms >= 45000 ? ask_idle2(NULL) : idle_calm();
 }
 static gboolean ask_idle(gpointer d) { (void)d; static Poll P; return !USER_ID[0] || !WM_OK ? G_SOURCE_CONTINUE : poll_go(&P, ask_idle, idle_in, "GET", "/api/idle", NULL); }
 

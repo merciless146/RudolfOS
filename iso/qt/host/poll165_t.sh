@@ -5,6 +5,7 @@
 #         own account of what its main thread waited for (RUDOLF_NATIVE_LAT's "held" lines): none of the regular questions;
 #   6-10  an answer older than what has happened since is let go: a keyboard's question answered meanwhile, or the screen locked meanwhile;
 #   11-13 the heartbeat goes on behind answers that do not come, and the desktop goes on when rudolfd does not answer at all.
+#   14-17 the automatic lock and sleep are decided on what is so at that moment, never on an answer that waited;
 #   sh poll165_t.sh [RUDOLF-NATIVE]      POLL165_OUTSIDE=1: the timings alone, printed (one build against another, one from before too)
 #   POLL165_SLOW=250 (ms), POLL165_N=60, POLL165_ROUNDS=2
 # Needs Xvfb, xdotool, node, python3, gcc, libxtst-dev and WebKitGTK's headers.        GPL-2.0-or-later.
@@ -19,7 +20,7 @@ if [ -z "$BIN" ]; then BIN=$T/rudolf-native
 fi
 D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
 PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)"); touch $D/apps-fixed
-set_s() { printf '%s\n' '{"s":{"bs":"solid","b1":"'$1'","b2":"#000080","tb":"bottom","accent":"#2563eb","h24":true,"df":"ymd"},"pins":["notepad","calc","settings"],"notes":2,"wallpaper":false}' > $D/settings.new; mv $D/settings.new $D/settings.json; }
+set_s() { printf '%s\n' '{"s":{"bs":"solid","b1":"'$1'","b2":"#000080","tb":"bottom","accent":"#2563eb","h24":true,"df":"ymd"},"pins":["notepad","calc","settings"],"notes":2,"wallpaper":false,"sys":{"sson":false,"lockmin":'${2:-0}'}}' > $D/settings.new; mv $D/settings.new $D/settings.json; }
 set_s '#112233'
 python3 $HERE/fixtures/native_rd.py $PORT $D > $T/rd.log 2>&1 & RDP=$!
 Xvfb $DSP -screen 0 ${W}x${H}x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
@@ -83,4 +84,13 @@ ok "11. four and more answers that do not come: the heartbeat goes on (every 10 
 slow '{}'; kill -STOP $RDP; nap 12; POLL165_N=20; time_ stopped; kill -CONT $RDP
 ok "12. rudolfd stopped: a letter and a drag are as quick as before" "$(J stopped "int(all(d['n'] and not d['missed'] and d['first_ms']['p95']<=25 for d in r))")" "$(J stopped "[(d['name'],d['n'],d['missed'],d.get('first_ms')) for d in r]")"
 nap 4; set_s '#667788'; w8 'grep -qi 667788 $D/state' 140; ok "13. rudolfd there again: the settings are taken up again" "$(grep -qi 667788 $D/state && echo 1)" "$(tail -3 $T/native.log)"
+# ---- nobody there: the lock and sleep, decided on what is so at that moment
+ic() { st idlechecks; }
+put idle-ms 50000; put power.json '{"ok":true,"now":{"sleep":0}}'; set_s '#667788' 1; nap 4; i0=$(ic); m0=$(calls 'GET media$'); w8 '[ $(ic) -ge $((i0 + 2)) ]' 160
+ok "14. nobody there for 50 s, the lock set at a minute: looked at, not locked, and nothing more asked" "$([ $(ic) -ge $((i0 + 2)) ] && [ "$(st locked)" = 0 ] && [ "$(calls 'GET media$')" = "$m0" ] && echo 1)" "$i0 $(ic) locked=$(st locked) media $m0 $(calls 'GET media$')"
+put idle-ms 90000; slow '{"idle":3000}'; n1=$(calls 'GET idle$'); w8 '[ $(calls "GET idle$") -gt $n1 ]' 80; put idle-ms 200; w8 '[ $(calls "GET idle$") -gt $((n1 + 1)) ]' 40; nap 5
+ok "15. an answer from before somebody came back never locks: it is asked again at that moment" "$([ $(calls 'GET idle$') -gt $((n1 + 1)) ] && [ "$(st locked)" = 0 ] && echo 1)" "$n1 $(calls 'GET idle$') locked=$(st locked)"
+slow '{}'; put idle-ms 90000; w8 '[ "$(st locked)" = 1 ]' 100; ok "16. nobody there for a minute and a half: locked" "$([ "$(st locked)" = 1 ] && echo 1)" "locked=$(st locked) $(ic)"
+p0=$(calls 'POST power?action=suspend'); put power.json '{"ok":true,"now":{"sleep":1}}'; w8 '[ $(calls "POST power?action=suspend") -gt $p0 ]' 100; put idle-ms 200
+ok "17. ...and asleep, once this power's sleep is a minute" "$([ "$p0" = 0 ] && [ $(calls 'POST power?action=suspend') -ge 1 ] && echo 1)" "$p0 $(calls 'POST power?action=suspend')"
 exit $R

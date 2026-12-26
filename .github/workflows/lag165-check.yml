@@ -43,7 +43,7 @@ jobs:
             echo "== $t, every answer $ms ms late"; POLL165_OUTSIDE=1 POLL165_SLOW=$ms sh iso/qt/host/poll165_t.sh $PWD/native-${t%-*} | sed -n '/^# every/,$p'
           done; done | tee host-pollturns.txt || true
           { echo '### rudolfd slow: main and this in turns'; echo '```'; cat host-pollturns.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
-          ! grep -q '^FAIL' host-poll.txt && grep -q '^PASS 13' host-poll.txt
+          ! grep -q '^FAIL' host-poll.txt && grep -q '^PASS 17' host-poll.txt
       - name: main's rudolf-native and this one in turns, from outside
         if: always()
         run: |

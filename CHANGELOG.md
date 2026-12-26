@@ -16,11 +16,20 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, an app's window no longer puts back older settings or drops a text message** that another window saved, and the apps to reopen at sign-in are the whole desktop's again.
 - Security: **A program can no longer pass itself off as your keyboard, mouse, power button or laptop lid**, and the picture of your screen in the safe graphics mode is kept to the system. Steam's controllers and a headset's buttons work as before.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
+- Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **The native desktop never waits for its own regular questions** (plan-1.6.5 Part 6, item 4). The settings, network, volume, battery, sharing,
+  microphone, remote access, Bluetooth, idle time, a new keyboard and the like were asked of rudolfd by the thread that draws, some twenty
+  times in ten seconds, and a key or a drag waited for each answer. A thread of its own asks now; what is done with an answer is still done where
+  it was. An answer older than what has happened since (something written, the screen locked, another account signed in) is let go and asked
+  for again. The screen saver, the lock and sleep are still decided on answers asked for at that moment. With every answer 30 ms late, 95 of 100
+  letters in Notepad are on the screen within 5 ms, before within 43, and the slowest within 6, before 763. Checked by `poll165_t.sh` (rudolfd
+  slow, and stopped altogether) in `lag165-check.yml`; numbers in docs/latency-1.6.5.md. What is asked once, as something opens or changes, is still
+  waited for.
 - **The setup goes on after the first sign-in: "Protect your account"** (plan-1.6.5 Part 9, item 2). An authenticator app is offered always, a
   security key when one is plugged in (or as soon as it is), a fingerprint when there is a reader Rudolf OS can use; each is set up by
   Settings' own code, with the account's password. It can be skipped, comes back at the same step after a restart, and keeps only the

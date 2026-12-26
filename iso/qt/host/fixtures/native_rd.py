@@ -131,6 +131,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if w == 'mobile/notes' and rd('mobnotes.json') is not None:
             import urllib.parse; since = int(urllib.parse.parse_qs(q).get('since', ['0'])[0] or 0); L = json.loads(rd('mobnotes.json'))
             return self.j({'ok': True, 'notes': [x for x in L if x['n'] > since] if since else [], 'last': max([x['n'] for x in L] or [0])})
+        # (1.6.5, poll165_t.sh) DIR/idle-ms: how long nobody has been there; DIR/power.json: GET power/status
+        if w == 'idle' and rd('idle-ms') is not None: return self.j({'ok': True, 'idle': int(rd('idle-ms'))})
+        if w == 'power/status' and rd('power.json') is not None: return self.send(200, rd('power.json'))
         if w == 'mic' and rd('mic.json') is not None and rd('hotkey') is None: return self.send(200, rd('mic.json'))
         if w == 'desktop/accounts':
             return self.j({'ok': True, 'setup': True, 'guest': True, 'last': 'uAnnA1b2', 'accounts': [{'id': 'uAnnA1b2', 'n': 'Ann', 'r': 'admin', 'key': False, 'old': False}, {'id': 'uBobC3d4', 'n': 'Bob', 'r': 'user', 'key': False, 'old': False}]})
