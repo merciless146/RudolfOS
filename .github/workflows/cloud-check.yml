@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths: ['iso/sys/rudolf-davfs.c', 'iso/sys/rudolf-drives-cloud.inc', 'iso/sys/rudolfd-cloud.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-phone.inc',
-      'iso/sys/rudolf-confine.h', 'iso/sys/rudolfd-fsuser.inc', 'iso/sys/rudolfd-trash.inc', 'iso/sys/rudolfd-fsperm.inc', 'iso/sys/rudolfd-fswatch.inc',
+      'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-netprog.h', 'iso/sys/rudolfd-fsuser.inc', 'iso/sys/rudolfd-trash.inc', 'iso/sys/rudolfd-fsperm.inc', 'iso/sys/rudolfd-fswatch.inc',
       'iso/sys/rudolf-portal.c', 'iso/systools/addcloud.sh', 'iso/qt/host/cloud164_t.sh', 'iso/qt/host/fixtures/davserver.py', 'iso/qt/host/fixtures/fxdriveapi.c',
       '.github/workflows/cloud-check.yml']
 permissions: {contents: read}

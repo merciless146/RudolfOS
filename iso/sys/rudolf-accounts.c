@@ -11,6 +11,8 @@
  *                              existing accounts' folders to their users (once each)
  *   accounts keyring-list      what the signed-in account's keyring holds (Settings › Privacy), as its own user
  *   accounts keyring-forget ID one of them removed
+ *   accounts oauth-...         1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): the sign-ins to Google, Microsoft and Dropbox, and the
+ *                              keeper of one under way (rudolfd-oauth-keep.inc)
  *
  * These are rudolfd's own functions (au_sync's work, au_start, api_keyring's command), built from rudolfd.c as the
  * host tests build them (main renamed): they do line for line what rudolfd did as root. The page's storage is never
@@ -51,8 +53,10 @@ static int read_ids(char (*ids)[80], int max)
 	}
 	(void)save; return k;
 }
+#include "rudolfd-oauth-keep.inc"   /* 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): the sign-ins to Google, Microsoft and Dropbox */
 int main(int argc, char **argv)
 {
+	oa_fd3 = fcntl(3, F_GETFD) >= 0;   /* (before this program opens anything of its own) */
 	au_on = 1; signal(SIGPIPE, SIG_IGN);
 	root_home_here = 1;   /* (what it calls does the work here, never asks a helper: rudolfd-roothome.inc root_have) */
 #ifdef RR_TEST
@@ -82,6 +86,7 @@ int main(int argc, char **argv)
 		   and removes the keyring's items over the session's D-Bus, nothing that needs more) */
 		char *o = au_keyring_run(au, ae, forget ? argv[2] : NULL); size_t L = strlen(o); if (write(res_fd, o, L) < 0) {} free(o); return 0;
 	}
-	fprintf(stderr, "usage: accounts sync | start | keyring-list | keyring-forget ID\n");
+	if (!strncmp(op, "oauth-", 6)) return oa_main(argc, argv);
+	fprintf(stderr, "usage: accounts sync | start | keyring-list | keyring-forget ID | oauth-list | oauth-open | oauth-say | oauth-remove | oauth-give\n");
 	return refuse("an unknown action");
 }
