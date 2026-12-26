@@ -1142,6 +1142,69 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
 **Owner's checklist:** a budget or invoice of your own from Excel opened, a figure changed, saved and opened in Excel again; a filtered
 list with a total that follows the filter; `=SORT(UNIQUE(A2:A50))` on a list with repeats.
 
+### Part 18. File Explorer's order and getting around (the owner, 2026-12-26: "Write out the plan")
+The owner compared File Explorer with Mint's Nemo and Windows 11's on the ThinkPad (beta 2026122612). It does more than Nemo (tabs with a
+split view, Undo, Compress, Scan, search by type and date), and is ordered worse than both. Items 1 to 5 below are that comparison's points
+2 to 6. **Its point 1, what "Rudolf OS (C:)" is to be, waits for the owner's answer and is not in this part**; nothing here depends on it.
+- **Rules for every item:** the page first (track A2's files: `files25.js` and its modules), on Chromium, Lite and Native alike; item 3
+  of Part 16's list (the native program, track NF) must match each before it is opened by anything. No request of rudolfd's is loosened:
+  what `rudolfd-fsuser.inc` keeps locked (FSU_HOME_DENY, `fsu_secret_name`, other accounts) stays locked, shown by name with 🔒 as today.
+  Whatever touches rudolfd's requests or the places' rights is Claude's and gets a fresh Claude session's review; the rest may be A2's.
+- **Not in it:** grouping the list by type or date, and a zoom slider (Nemo and Windows have them; nobody asked).
+
+1. **Hidden files where they are** (the comparison's 2). Today a name starting with a dot is left out of the home (`home56.js` hdHid) and
+   shown only in a place of its own, "Home, with hidden", view only (`winec165.js`).
+   - a. **View › Show hidden files, Ctrl+H**, kept per account (off at first, as Nemo and Windows). On: every folder of the home lists its
+     dot-names too, dimmed, in their place in the order.
+   - b. **Never read into the page.** The ThinkPad's hidden folders hold 28 GB (.var 21.9, .wine 5.6, .config 3.1). They are listed when the
+     folder is drawn (fs/list with `all=1`, one level) and opened as the other places of the disk are (a reference, never the tree at
+     sign-in): the sign-in's read, the 15 s re-read and the page's memory do not grow. Test: sign-in time and the page's memory with a
+     home holding 100,000 hidden files, the toggle on and off, within the limits of homelazy164.
+   - c. **What may be done with one:** opened, copied out, its Properties; and renamed, moved or put in the Trash **after a question that
+     names the program it belongs to** ("This is Firefox's own folder…"; the folder's first name is enough to say so). This needs the
+     home's hidden names to be read/write in rudolfd for the account itself (today view only): **Claude's, reviewed**; the names on the
+     deny list stay locked whatever the toggle says.
+   - d. "Home, with hidden" leaves the sidebar once a to c are in (its 🔒 rows and its test, winec165_t 9 to 14, move to the home's).
+   - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
+2. **The sidebar holds places only** (3). Today: eight sections, three actions among the places, and a paragraph about disc drives.
+   - a. "Add a cloud…", "Import a folder…" and "Export selection to a folder…" move to the toolbar's ⋯ menu and the right-click menu
+     (Add a cloud… also stays as the one line of an empty Cloud section, as Windows' "Add a network location").
+   - b. The note "This computer has no SATA or IDE ports…" becomes the hover text of Drives' heading, and one line in Help.
+   - c. Each section folds with a click on its heading, kept per account; Trash is a row of This computer, not a section of one row.
+   - d. **Favourites** are there already (`favAll`), but nothing in the sidebar says so until one is made: "Add to Favourites" also by
+     dragging a folder onto the sidebar, and an empty Favourites section says "Drag a folder here".
+   - e. A folder of the sidebar opens its sub-folders with a ▸ beside it (the tree Nemo and Windows have), read only when opened.
+3. **The toolbar** (4). Today: twelve buttons with words, always on.
+   - a. A button that cannot act is greyed (Paste with nothing copied; Cut, Copy, Rename, Delete, Compress, Download and Scan with nothing
+     selected; all that write, in a view-only place).
+   - b. "Upload" and "Download" are a website's words. On an installed Rudolf OS they are "Copy in from…" and "Copy out to…" in the ⋯ menu
+     (they bring a file from, or to, a folder outside the account: a USB stick's own place does the same by drag); the browser-only
+     version keeps the two words, where they are true.
+   - c. In a window narrower than its buttons the words go first (the icons stay, each with its hover text and its name for screen
+     readers), then the last buttons into ⋯. Nothing is ever cut off.
+4. **The status line and the list** (5).
+   - a. **The free space of the disk the folder is on** ("7 items · 174 GB free of 238 GB"), from the request Storage already uses. Today it
+     says "Storage: 67.55 MB of 9.6 GB used", the browser's own store, which is nothing the person has (the same fault as 1.6.4's F3 in
+     Settings). The browser-only version keeps its figure, said as "in this browser".
+   - b. **A folder's Modified** (the disk's own mtime for a home on the disk; nothing for the browser-only version, as today).
+   - c. **Names as they are.** Outside the home the page still makes new names capitals (`caseKept`); the six folders show as DESKTOP,
+     DOCUMENTS in a path. Shown as on the disk everywhere (Desktop, Documents); what is stored does not change, and old paths still open.
+   - d. A column's edge can be dragged to size it, and a double click fits it; kept per account.
+5. **Getting around** (6).
+   - a. **The path as buttons** (Home › Documents › Taxes): a click goes there, a click on › lists the folders beside it. A click on the
+     empty rest of the bar, or **Ctrl+L**, turns it into the text box of today; Esc turns it back.
+   - b. **Type to jump:** letters typed in the list select the first name that begins so (within a second), as Nemo and Windows.
+   - c. **The keys both have:** Alt+Left, Alt+Right, Alt+Up, Backspace (up), Ctrl+T, Ctrl+W, Ctrl+Tab, F6 (to the sidebar and back),
+     Ctrl+Shift+N (new folder), Alt+Enter (Properties), Ctrl+A, Ctrl+F (to the search box). Track A2's item 14 (the keyboard) is taken
+     into this one, not built twice.
+   - d. Help's File Explorer page lists the keys.
+- **Tests** (each item with its own, on the three engines; the look against Chromium's pictures): the toggle and what stays locked;
+  the sidebar's sections folded and kept; each greyed button against what is selected; the free space against `df` of the folder's disk;
+  the path's buttons, Ctrl+L and each key; 20,000 items in a folder with type-to-jump.
+- **Order:** 4 (small, and its first line is wrong today), 5, 3, 2, then 1 (the largest, and the only one that changes a right).
+- **Owner's checklist (the ThinkPad, a beta with each):** Ctrl+H in the home, and that .ssh and the keyring's files stay locked; the free
+  space the status line says against Settings › Storage; the path's buttons with the touchpad; the toolbar in a half-screen window.
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner
@@ -1189,6 +1252,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
     fresh Claude session.
 13. **Part 7**: the Command Prompt.
 14. **Part 17**: SpreadsheetPro's functions. Its item 1 may go earlier, with Part 16: it is about files not being spoiled.
+14a. **Part 18**: File Explorer's order and getting around (4, 5, 3, 2, then 1). Beside the rest, on track A2 after its own list; item 1c is Claude's.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to
