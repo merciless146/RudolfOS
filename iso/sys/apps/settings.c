@@ -1091,7 +1091,17 @@ static void outer_alloc(GtkWidget *w, GdkRectangle *a, gpointer d)
 	/* (.sc as tall as .sg's view: max-height 100%; the sidebar may be taller, and .sg scrolls it) */
 	gtk_widget_set_size_request(AREA, -1, h); VIEWH = h; side_size();
 }
-static void restyle(void *d) { (void)d; own_css(); side_size(); if (SIDE) gtk_widget_queue_draw(SIDE); p_relayout(); if (DDA) gtk_widget_queue_draw(DDA); }
+/* (1.6.5; the owner's ThinkPad, 2026-12-26: Storage's "Find duplicates…" over the end of "Open File Explorer") a new text size, font or display
+   scaling reaches the buttons only with the window's next frame. While the window is being drawn that is after p_relayout's turn, which then
+   measured them at their old size: so the page is laid out once more when that frame is done */
+static gulong STYLED;
+static void styled(GdkFrameClock *c, gpointer d) { (void)d; if (STYLED) g_signal_handler_disconnect(c, STYLED); STYLED = 0; p_relayout(); }
+static void restyle(void *d)
+{
+	(void)d; own_css(); side_size(); if (SIDE) gtk_widget_queue_draw(SIDE); p_relayout(); if (DDA) gtk_widget_queue_draw(DDA);
+	GdkFrameClock *c = FX ? gtk_widget_get_frame_clock(FX) : NULL;
+	if (c && !STYLED) { STYLED = g_signal_connect(c, "after-paint", G_CALLBACK(styled), NULL); gdk_frame_clock_request_phase(c, GDK_FRAME_CLOCK_PHASE_PAINT); }
+}
 static gboolean on_delete(GtkWidget *w, GdkEvent *e, gpointer d);
 static void close_do(int i, void *d) { (void)d; if (i == 1 && FACT) FACT(1); if (i == 2 && FACT) FACT(0); if (i == 1 || i == 2) { set_note("close %s", i == 1 ? "discard" : "apply"); gtk_main_quit(); } }
 static gboolean on_delete(GtkWidget *w, GdkEvent *e, gpointer d)

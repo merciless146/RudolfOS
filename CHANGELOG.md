@@ -8,6 +8,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
+- Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
 - New: **Games on your home network can carry typed chat and voice**, once Rifthelm and Flashpoint offer them. A team's words reach that team only, nobody can write or speak under another's name, and nothing written or said is kept.
@@ -28,6 +29,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Settings on Native: a row of buttons laid out at its old text size** (the owner's ThinkPad, 2026-12-26: Storage's "Find duplicates…"
+  over the end of "Open File Explorer"). GTK gives a button its new font with the window's next frame; while the window was being drawn,
+  the page was laid out before that and measured the old widths. It is laid out once more when that frame is done (settings.c restyle).
+  And Privacy's App permissions says "Rifthelm", as the page does, not "pkg:rudolf-rifthelm" (settings_priv.c). Test: settings_t S2a.
 
 - **Everything on the disk, in File Explorer** (`desktop/winec165.js`, `rudolfd-fsuser.inc`; the owner's ThinkPad, 2026-12-26: Starport GE, in
   `.wine/drive_c`, could be neither found nor deleted). **Wine's C: drive** is a place of its own, read and written as the account's user, but for
