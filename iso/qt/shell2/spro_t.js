@@ -142,7 +142,7 @@ const py = (code, ...args) => cp.execFileSync('python3', ['-c', code, ...args], 
   await q("W4.close()");
   // Excel .xlsx: SpreadsheetPro writes, openpyxl reads
   await q("window.__saveAs='FRUIT.XLSX';void W.sp.doSave(true)"); await wait(400);
-  ok('18. a chart does not go into an .xlsx: said first (1.6.5)', await q("/does not hold/.test(W.el.querySelector('.wp-dlg')?.textContent||'')")); await q("[...W.el.querySelectorAll('.wp-dlg button')].find(b=>b.textContent=='Save without').click()"); await wait(800);
+  ok('18. a sheet with a chart is saved as .xlsx without a question (1.6.5)', await q("!W.el.querySelector('.wp-dlg')")); await wait(400);
   const x64 = await q("node([...homePath('DOCUMENTS'),'FRUIT.XLSX'])"); const xf = path.join(os.tmpdir(), 'spro-fruit.xlsx'); fs.writeFileSync(xf, Buffer.from(x64.split(',')[1], 'base64'));
   let rd = ''; try { rd = py(`import openpyxl,sys,json\nwb=openpyxl.load_workbook(sys.argv[1]);ws=wb[wb.sheetnames[0]]\nprint(json.dumps({'names':wb.sheetnames,'d2':ws['D2'].value,'b2fmt':ws['B2'].number_format,'b':ws['A1'].font.b,'fill':ws['A1'].fill.fgColor.rgb,'merged':[str(m) for m in ws.merged_cells.ranges],'s2':wb[wb.sheetnames[1]]['A1'].value,'g1':ws['G1'].number_format,'w':ws.column_dimensions['A'].width}))`, xf) } catch (e) { rd = String(e.stdout || e) }
   let X = {}; try { X = JSON.parse(rd) } catch (e) {}
