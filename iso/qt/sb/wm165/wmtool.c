@@ -1,11 +1,13 @@
-/* Rudolf OS 1.6.5 (docs/plan-1.6.5.md Part 8): what wm165_t.py does inside the guest, as root: made-up keyboards, mice and
- * lid switches (uinput), and the time rudolf-display takes from the kernel's event to the program's window. Tests only.
+/* Rudolf OS 1.6.5 (docs/plan-1.6.5.md Part 8): what wm165_t.py does inside the guest, as root: a keyboard and a mouse of
+ * its own (HID devices through root's /dev/uhid, where a Bluetooth LE keyboard comes from: since #1539 rudolf-display takes no typing
+ * from what a program makes up through /dev/uinput, and a lid switch cannot be made this way), and the time rudolf-display takes from the kernel's event to the program's window. Tests only.
  *   wmtool keys STEP...     a keyboard of its own is plugged in, does the steps and is unplugged:
  *                             29+56+111  these keys pressed in turn, let go in reverse;  hold:MS:29+56+14  the last held MS
- *                             lid:1 lid:0  the lid shut, opened;  wait:MS
+ *                             wait:MS
+ *   wmtool hot FILE N       the volume-up key N times, each timed until FILE has grown (a stand-in hotkey script's one line)
  *   wmtool lat N            N times each: a key, a small pointer movement and a click on a window of its own, each timed from the
  *                           write to the made-up device to the X event; and (unless Native is the window manager) N/5 places given
- *                           as the desktop gives them (/run/rudolf/wm), timed to the window's new place. Microseconds
+ *                           as the desktop gives them (/run/rudolf/wm-ask; before 1.6.5 wm), timed to the window's new place. Microseconds
  *   wmtool paint SECS       a window repainted whole, 60 times a second: how many times it could be (the software display's copy)
  *   wmtool win CLASS SECS   an app window of that class, left there
  *   wmtool now              the clock, as strace -ttt writes it
@@ -14,53 +16,88 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <fcntl.h>
-#include <linux/uinput.h>
+#include <linux/input.h>
+#include <linux/uhid.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
 static long long us(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000000LL + t.tv_nsec / 1000; }
 static int fd = -1;
-static void ev(int t, int c, int v) { struct input_event e; memset(&e, 0, sizeof e); e.type = t; e.code = c; e.value = v; if (write(fd, &e, sizeof e) != sizeof e) perror("write"); }
-static void syn(void) { ev(EV_SYN, SYN_REPORT, 0); }
-static void device(const char *name, int mouse, int lid)
+static const unsigned char KBD[] = {   /* 1 a keyboard, 2 the consumer keys, 3 the power key, 4 the microphone's mute */
+	0x05,0x01,0x09,0x06,0xA1,0x01,0x85,0x01,0x05,0x07,0x19,0xE0,0x29,0xE7,0x15,0x00,0x25,0x01,0x75,0x01,0x95,0x08,0x81,0x02,0x75,0x08,0x95,0x06,0x26,0xFF,0x00,0x19,0x00,0x2A,0xFF,0x00,0x81,0x00,0xC0,
+	0x05,0x0C,0x09,0x01,0xA1,0x01,0x85,0x02,0x15,0x00,0x26,0xFF,0x03,0x19,0x00,0x2A,0xFF,0x03,0x75,0x10,0x95,0x01,0x81,0x00,0xC0,
+	0x05,0x01,0x09,0x80,0xA1,0x01,0x85,0x03,0x15,0x00,0x25,0x01,0x19,0x81,0x29,0x83,0x75,0x01,0x95,0x03,0x81,0x02,0x75,0x05,0x95,0x01,0x81,0x01,0xC0,
+	0x05,0x0C,0x09,0x01,0xA1,0x01,0x85,0x04,0x05,0x0B,0x09,0x2F,0x15,0x00,0x25,0x01,0x75,0x01,0x95,0x01,0x81,0x02,0x75,0x07,0x81,0x01,0xC0 };
+static const unsigned char MOUSE[] = { 0x05,0x01,0x09,0x02,0xA1,0x01,0x09,0x01,0xA1,0x00,0x05,0x09,0x19,0x01,0x29,0x03,0x15,0x00,0x25,0x01,0x75,0x01,0x95,0x03,0x81,0x02,0x75,0x05,0x95,0x01,0x81,0x01,
+	0x05,0x01,0x09,0x30,0x09,0x31,0x15,0x81,0x25,0x7F,0x75,0x08,0x95,0x02,0x81,0x06,0xC0,0xC0 };
+static struct uhid_event U;
+static void put(void) { if (write(fd, &U, sizeof U) != sizeof U) { perror("/dev/uhid"); exit(1); } }
+static void report(const unsigned char *b, int n) { memset(&U, 0, sizeof U); U.type = UHID_INPUT2; U.u.input2.size = n; memcpy(U.u.input2.data, b, n); put(); }
+/* the kernel's key code -> the HID usage: the page (7 keyboard, 12 consumer, 1 system, 11 telephony) and the number */
+static const struct { int k, page, use; } US[] = { {KEY_A,7,4}, {KEY_B,7,5}, {KEY_C,7,6}, {KEY_J,7,0x0D}, {KEY_L,7,0x0F}, {KEY_ESC,7,0x29}, {KEY_BACKSPACE,7,0x2A}, {KEY_TAB,7,0x2B}, {KEY_DELETE,7,0x4C},
+	{KEY_LEFTCTRL,7,0xE0}, {KEY_LEFTSHIFT,7,0xE1}, {KEY_LEFTALT,7,0xE2}, {KEY_LEFTMETA,7,0xE3}, {KEY_VOLUMEUP,12,0xE9}, {KEY_VOLUMEDOWN,12,0xEA}, {KEY_MUTE,12,0xE2},
+	{KEY_BRIGHTNESSUP,12,0x6F}, {KEY_BRIGHTNESSDOWN,12,0x70}, {KEY_POWER,1,0x81}, {KEY_MICMUTE,11,0x2F} };
+static void key(int k, int down)
 {
-	fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK); if (fd < 0) { perror("/dev/uinput"); exit(1); }
-	ioctl(fd, UI_SET_EVBIT, EV_KEY); ioctl(fd, UI_SET_EVBIT, EV_SYN);
-	if (mouse) { ioctl(fd, UI_SET_EVBIT, EV_REL); ioctl(fd, UI_SET_RELBIT, REL_X); ioctl(fd, UI_SET_RELBIT, REL_Y); for (int b = BTN_LEFT; b <= BTN_MIDDLE; b++) ioctl(fd, UI_SET_KEYBIT, b); }
-	else for (int k = 1; k < 249; k++) ioctl(fd, UI_SET_KEYBIT, k);
-	if (lid) { ioctl(fd, UI_SET_EVBIT, EV_SW); ioctl(fd, UI_SET_SWBIT, SW_LID); }
-	struct uinput_user_dev u; memset(&u, 0, sizeof u); snprintf(u.name, sizeof u.name, "%s", name);
-	u.id.bustype = BUS_VIRTUAL; u.id.vendor = 0x5244; u.id.product = mouse ? 2 : lid ? 3 : 1;
-	if (write(fd, &u, sizeof u) != sizeof u || ioctl(fd, UI_DEV_CREATE) < 0) { perror("uinput"); exit(1); }
-	usleep(3500000);   /* (rudolf-display looks for new devices every 2 s) */
+	static unsigned char kb[8] = {1};
+	for (size_t i = 0; i < sizeof US / sizeof *US; i++) if (US[i].k == k) {
+		int u = US[i].use;
+		if (US[i].page == 7) { if (u >= 0xE0) { if (down) kb[1] |= 1 << (u - 0xE0); else kb[1] &= ~(1 << (u - 0xE0)); } else for (int j = 2; j < 8; j++) { if (down && !kb[j]) { kb[j] = u; break; } if (!down && kb[j] == u) kb[j] = 0; } report(kb, 8); }
+		else if (US[i].page == 12) { unsigned char b[3] = {2, down ? u & 255 : 0, down ? u >> 8 : 0}; report(b, 3); }
+		else { unsigned char b[2] = {US[i].page == 1 ? 3 : 4, down ? 1 : 0}; report(b, 2); }
+		return; }
+	fprintf(stderr, "wmtool: no key %d\n", k); exit(1);
 }
-static void gone(void) { usleep(200000); ioctl(fd, UI_DEV_DESTROY); close(fd); fd = -1; }
+static void mouse(int button, int dx) { unsigned char b[3] = {button, (unsigned char)dx, 0}; report(b, 3); }
+static void device(const char *name, int m)
+{
+	fd = open("/dev/uhid", O_RDWR); if (fd < 0) { perror("/dev/uhid"); exit(1); }
+	memset(&U, 0, sizeof U); U.type = UHID_CREATE2; snprintf((char *)U.u.create2.name, sizeof U.u.create2.name, "%s", name);
+	U.u.create2.bus = BUS_BLUETOOTH; U.u.create2.vendor = 0x1209; U.u.create2.product = m ? 0x0c43 : 0x0c42; U.u.create2.rd_size = m ? sizeof MOUSE : sizeof KBD; memcpy(U.u.create2.rd_data, m ? MOUSE : KBD, U.u.create2.rd_size);
+	put(); usleep(3500000);   /* (rudolf-display looks for new devices every 2 s) */
+}
+static void gone(void) { usleep(200000); memset(&U, 0, sizeof U); U.type = UHID_DESTROY; put(); close(fd); fd = -1; }
 
 static void combo(const char *s, int hold)
 {
 	int k[8], n = 0; char b[128]; snprintf(b, sizeof b, "%s", s);
 	for (char *t = strtok(b, "+"); t && n < 8; t = strtok(NULL, "+")) k[n++] = atoi(t);
-	for (int i = 0; i < n; i++) { ev(EV_KEY, k[i], 1); syn(); usleep(30000); }
+	for (int i = 0; i < n; i++) { key(k[i], 1); usleep(30000); }
 	usleep(hold * 1000);
-	for (int i = n; i-- > 0;) { ev(EV_KEY, k[i], 0); syn(); usleep(30000); }
+	for (int i = n; i-- > 0;) { key(k[i], 0); usleep(30000); }
 	usleep(300000);
 }
 static int keys(int n, char **a)
 {
-	int lid = 0; for (int i = 0; i < n; i++) if (!strncmp(a[i], "lid:", 4)) lid = 1;
-	device(lid ? "WM165 lid" : "WM165 keyboard", 0, lid);
+	device("WM165 keyboard", 0);
 	for (int i = 0; i < n; i++) {
 		if (!strncmp(a[i], "wait:", 5)) usleep(atoi(a[i] + 5) * 1000);
-		else if (!strncmp(a[i], "lid:", 4)) { ev(EV_SW, SW_LID, atoi(a[i] + 4)); syn(); usleep(300000); }
 		else if (!strncmp(a[i], "hold:", 5)) { char *c = strchr(a[i] + 5, ':'); if (c) combo(c + 1, atoi(a[i] + 5)); }
 		else combo(a[i], 40);
 	}
 	gone(); return 0;
+}
+static long size_of(const char *f) { struct stat st; return stat(f, &st) ? 0 : (long)st.st_size; }
+static int cmp(const void *a, const void *b) { long long x = *(const long long *)a, y = *(const long long *)b; return x < y ? -1 : x > y; }
+static void say(const char *k, long long *v, int n, int lost)
+{
+	if (!n) { printf("LAT %s n=0 lost=%d\n", k, lost); return; }
+	qsort(v, n, sizeof *v, cmp); printf("LAT %s n=%d lost=%d p50=%lld p95=%lld p99=%lld max=%lld\n", k, n, lost, v[n / 2], v[n * 95 / 100], v[n * 99 / 100], v[n - 1]);
+}
+static int hot(const char *f, int N)
+{
+	long long *v = calloc(N + 1, sizeof *v); int n = 0, lost = 0; device("WM165 keyboard", 0);
+	for (int i = 0; i < N; i++) {
+		long was = size_of(f); long long t = us(), end = t + 1000000; key(KEY_VOLUMEUP, 1); while (size_of(f) == was && us() < end) usleep(50);
+		if (size_of(f) == was) lost++; else v[n++] = us() - t;
+		key(KEY_VOLUMEUP, 0); usleep(130000);
+	}
+	say("hotkey", v, n, lost); gone(); return 0;
 }
 
 static Display *d;
@@ -85,35 +122,29 @@ static long long got(int type, int ms, XEvent *e)
 		struct pollfd p = {ConnectionNumber(d), POLLIN, 0}; poll(&p, 1, (int)(left / 1000) + 1);
 	}
 }
-static int cmp(const void *a, const void *b) { long long x = *(const long long *)a, y = *(const long long *)b; return x < y ? -1 : x > y; }
-static void say(const char *k, long long *v, int n, int lost)
-{
-	if (!n) { printf("LAT %s n=0 lost=%d\n", k, lost); return; }
-	qsort(v, n, sizeof *v, cmp); printf("LAT %s n=%d lost=%d p50=%lld p95=%lld p99=%lld max=%lld\n", k, n, lost, v[n / 2], v[n * 95 / 100], v[n * 99 / 100], v[n - 1]);
-}
 static void drain(void) { XEvent e; XSync(d, False); while (XPending(d)) XNextEvent(d, &e); }
 static int lat(int N)
 {
 	long long *v = calloc(N + 1, sizeof *v); int n = 0, lost = 0; XEvent e; Window w = mkwin("WM165Lat"); usleep(3000000);
 	int native = !access("/run/rudolf/wm-native", F_OK);
 	XSetInputFocus(d, w, RevertToParent, CurrentTime); XSync(d, False);
-	device("WM165 lat keyboard", 0, 0); drain();
+	device("WM165 lat keyboard", 0); drain();
 	for (int i = 0; i < N; i++) {
-		long long t = us(); ev(EV_KEY, KEY_J, 1); syn(); long long g = got(KeyPress, 1000, &e); if (g < 0) { if (++lost > 20) break; } else v[n++] = g - t;
-		ev(EV_KEY, KEY_J, 0); syn(); usleep(12000 + rand() % 9000); drain();
+		long long t = us(); key(KEY_J, 1); long long g = got(KeyPress, 1000, &e); if (g < 0) { if (++lost > 20) break; } else v[n++] = g - t;
+		key(KEY_J, 0); usleep(12000 + rand() % 9000); drain();
 	}
 	say("key", v, n, lost); gone();
 	Window r, c; int rx, ry, wx, wy; unsigned m; XWindowAttributes a; XGetWindowAttributes(d, w, &a);
 	XTranslateCoordinates(d, w, DefaultRootWindow(d), a.width / 2, a.height / 2, &rx, &ry, &c); XWarpPointer(d, None, DefaultRootWindow(d), 0, 0, 0, 0, rx, ry); XSync(d, False);
-	device("WM165 lat mouse", 1, 0); drain(); n = lost = 0;
+	device("WM165 lat mouse", 1); drain(); n = lost = 0;
 	for (int i = 0; i < N; i++) {
-		long long t = us(); ev(EV_REL, REL_X, i & 1 ? 9 : -9); syn(); long long g = got(MotionNotify, 1000, &e); if (g < 0) { if (++lost > 20) break; } else v[n++] = g - t;
+		long long t = us(); mouse(0, i & 1 ? 9 : -9); long long g = got(MotionNotify, 1000, &e); if (g < 0) { if (++lost > 20) break; } else v[n++] = g - t;
 		usleep(12000 + rand() % 9000); drain();
 	}
 	say("move", v, n, lost); n = lost = 0;
 	for (int i = 0; i < N; i++) {
-		long long t = us(); ev(EV_KEY, BTN_LEFT, 1); syn(); long long g = got(ButtonPress, 1000, &e); if (g < 0) { if (++lost > 20) break; } else v[n++] = g - t;
-		ev(EV_KEY, BTN_LEFT, 0); syn(); usleep(12000 + rand() % 9000); drain();
+		long long t = us(); mouse(1, 0); long long g = got(ButtonPress, 1000, &e); if (g < 0) { if (++lost > 20) break; } else v[n++] = g - t;
+		mouse(0, 0); usleep(12000 + rand() % 9000); drain();
 	}
 	say("click", v, n, lost); gone();
 	XQueryPointer(d, DefaultRootWindow(d), &r, &c, &rx, &ry, &wx, &wy, &m);
@@ -121,7 +152,7 @@ static int lat(int N)
 	n = lost = 0;
 	for (int i = 0; i < N / 5; i++) {   /* (as rudolfd writes it for the desktop: apps/show) */
 		int x = 80 + (i % 7) * 11, y = 90 + (i % 5) * 9; long long t = us(), g = -1, end = t + 2000000;
-		FILE *f = fopen("/run/rudolf/wm", "w"); if (!f) break; fprintf(f, "win %lx %d %d 640 420", (unsigned long)w, x, y); fclose(f);
+		FILE *f = fopen(access("/run/rudolf/display", F_OK) ? "/run/rudolf/wm" : "/run/rudolf/wm-ask", "w"); if (!f) break; fprintf(f, "win %lx %d %d 640 420", (unsigned long)w, x, y); fclose(f);
 		while (us() < end) { long long q = got(ConfigureNotify, 300, &e); if (q > 0) { Window ch; int ax, ay; XTranslateCoordinates(d, w, DefaultRootWindow(d), 0, 0, &ax, &ay, &ch); if (ax == x && ay == y) { g = q; break; } } }
 		if (g < 0) lost++; else v[n++] = g - t;
 		usleep(30000 + rand() % 20000);
@@ -140,8 +171,9 @@ int main(int argc, char **argv)
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	if (argc > 1 && !strcmp(argv[1], "now")) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); printf("%lld.%06ld\n", (long long)t.tv_sec, t.tv_nsec / 1000); return 0; }
 	if (argc > 2 && !strcmp(argv[1], "keys")) return keys(argc - 2, argv + 2);
+	if (argc > 3 && !strcmp(argv[1], "hot")) return hot(argv[2], atoi(argv[3]));
 	if (argc > 2 && !strcmp(argv[1], "lat")) return lat(atoi(argv[2]));
 	if (argc > 2 && !strcmp(argv[1], "paint")) return paint(atoi(argv[2]));
 	if (argc > 3 && !strcmp(argv[1], "win")) { mkwin(argv[2]); long long e = us() + atoi(argv[3]) * 1000000LL; XEvent x; while (us() < e) got(-1, 500, &x); return 0; }
-	fprintf(stderr, "wmtool keys STEP... | lat N | paint SECS | win CLASS SECS\n"); return 2;
+	fprintf(stderr, "wmtool keys STEP... | hot FILE N | lat N | paint SECS | win CLASS SECS\n"); return 2;
 }

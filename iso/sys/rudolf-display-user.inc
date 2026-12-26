@@ -1,0 +1,196 @@
+/* (included by rudolf-display.c, not built on its own: hence .inc) ------------ not as root
+ * 1.6.5 (docs/plan-1.6.5.md Part 8, item 1). Any app's window can be read by this program, and a mistake in how it reads one was a
+ * way to root. Now "rudolf-display --user ..." is started by root (the session) and, before it opens the display or a device, is the
+ * user rdisplay (960) for good: its own group alone, no capability and none to be had (the bounding set empty), no new privileges,
+ * nothing open, nothing of the session's environment. It is one process, as before: what a key or a frame passes through is the same.
+ *
+ * What it needs is given by root just before (give_*): the input devices (the group rdisplay's; a controller, which the accounts may
+ * read too, is rdisplay's as its owner), a backlight's bl_power, the list of the apps that hold the screen on, and on the software
+ * display alone the framebuffer, Xvfb's picture and the text console switched off. A device plugged in later is given by udev's rule
+ * (90-rudolf.rules; mdev.conf). Not the groups "input" and "video": every account's programs are in those.
+ *
+ * What it writes is in a folder of its own (rudolf-dispfile.h), new each time: whatever an earlier one left there, or was made to
+ * leave there, is gone, and so is every process of that user. What it asks of root is a number of rudolfd (rudolfd-keys.inc).
+ *
+ * If this cannot be done: exit status 3 before anything is drawn, or no "ready" in the folder; the session then has its way out (see
+ * disp_start and disp_settle there). */
+
+/* ---- root's part, before */
+static gid_t disp_gid = DISP_UID;
+/* the input devices there are now: given to rdisplay as udev's rule gives one that comes */
+static void give_devices(void)
+{
+	DIR *d = opendir("/dev/input"); struct dirent *e;
+	while (d && (e = readdir(d))) {
+		if (strncmp(e->d_name, "event", 5)) continue;
+		char p[300]; struct stat st; snprintf(p, sizeof p, "/dev/input/%s", e->d_name);
+		if (lstat(p, &st) || !S_ISCHR(st.st_mode)) continue;
+		if (st.st_gid == 1000) { if (st.st_uid != DISP_UID && chown(p, DISP_UID, 1000)) {} }   /* (a controller: joyperm's group, the accounts') */
+		else if (st.st_gid != disp_gid || (st.st_mode & 0777) != 0640) { if (chown(p, 0, disp_gid) || chmod(p, 0640)) {} }
+	}
+	if (d) closedir(d);
+	d = opendir("/sys/class/backlight");
+	while (d && (e = readdir(d))) {
+		if (e->d_name[0] == '.') continue;
+		char p[300]; snprintf(p, sizeof p, "/sys/class/backlight/%s/bl_power", e->d_name); if (chown(p, 0, disp_gid) || chmod(p, 0664)) {}
+	}
+	if (d) closedir(d);
+	/* (anyone may add there and only root listed it: and this program, whose question it answers) */
+	if (chown(DISP_RUN "/inhibit", 0, disp_gid) || chmod(DISP_RUN "/inhibit", 01773)) {}
+}
+/* the screen's own memory: the software display's while it is used, else root's alone as udev made it */
+static void give_screen(int soft)
+{
+	if (chown("/dev/fb0", 0, soft ? disp_gid : 0) || chmod("/dev/fb0", soft ? 0660 : 0600)) {}
+	if (chown("/run/xvfb", 0, soft ? disp_gid : 0) || chmod("/run/xvfb", soft ? 0710 : 0700)) {}
+}
+/* the text console: 0 kept from drawing over the software display and from reading its keys; 1 as it was */
+static void console(int text)
+{
+	int f = open("/dev/tty1", O_RDWR | O_NOCTTY | O_CLOEXEC); if (f < 0) return;
+	if (text) { ioctl(f, KDSKBMODE, K_UNICODE); ioctl(f, KDSETMODE, KD_TEXT); } else { ioctl(f, KDSETMODE, KD_GRAPHICS); ioctl(f, KDSKBMODE, K_OFF); }
+	close(f);
+}
+/* every process of this user ended, so nobody is left who could change the folder while root makes it */
+static void end_all(uid_t uid)
+{
+	pid_t p = fork();
+	if (p == 0) { if (setgroups(0, NULL) || setresgid(disp_gid, disp_gid, disp_gid) || setresuid(uid, uid, uid)) _exit(1); _exit(kill(-1, SIGKILL) ? 1 : 0); }
+	int st = 0; if (p < 0 || waitpid(p, &st, 0) != p || !WIFEXITED(st) || WEXITSTATUS(st)) return;   /* (none) */
+	for (int i = 0, left = 1; left && i < 200; i++) {
+		DIR *d = opendir("/proc"); struct dirent *e; left = 0;
+		while (d && (e = readdir(d))) {
+			if (!isdigit((unsigned char)e->d_name[0])) continue;
+			char f[300], l[200]; unsigned u = 0; int dead = 0; snprintf(f, sizeof f, "/proc/%s/status", e->d_name);
+			FILE *s = fopen(f, "r"); if (!s) continue;
+			while (fgets(l, sizeof l, s)) { if (!strncmp(l, "State:\tZ", 8) || !strncmp(l, "State:\tX", 8)) dead = 1; if (sscanf(l, "Uid: %u", &u) == 1) break; }
+			fclose(s); if (u == uid && !dead) left = 1;
+		}
+		if (d) closedir(d);
+		if (left) usleep(5000);
+	}
+}
+static int rm_one(const char *p, const struct stat *s, int t, struct FTW *f) { (void)s; (void)t; (void)f; return remove(p); }
+/* the folder, new, with what a start carries on from (what was shown, the last input); and the names before 1.6.5 as links into it,
+   for one release: for what is run by hand and the tests. Rudolf OS's own programs do not follow them */
+static int folder_make(uid_t uid, gid_t gid)
+{
+	static const char *const KEEP[] = { "wm", "wm-seen", "input-ms" };
+	static const char *const OLD[] = { "inputs", "input-ms", "lid-switch", "screen-off", "monitors", "windows", "winprog", "wm", "wmask", "desktop-window-gone" };
+	char *kept[3], was[64]; struct stat st;
+	for (int i = 0; i < 3; i++) kept[i] = disp_slurp(KEEP[i]);
+	snprintf(was, sizeof was, DISP_RUN "/.display-%d", (int)getpid());
+	if (!lstat(DISP_DIR, &st) && rename(DISP_DIR, was)) return -1;
+	int bad = mkdir(DISP_DIR, 0755) || chown(DISP_DIR, uid, gid) || chmod(DISP_DIR, 0755);
+	for (int i = 0; i < 3; i++) if (kept[i]) {
+		char p[128]; snprintf(p, sizeof p, "%s/%s", DISP_DIR, KEEP[i]); int f = open(p, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+		if (f >= 0) { if (write(f, kept[i], strlen(kept[i])) < 0 || fchown(f, uid, gid)) {} close(f); }
+		free(kept[i]);
+	}
+	nftw(was, rm_one, 16, FTW_DEPTH | FTW_PHYS);
+	for (size_t i = 0; i < sizeof OLD / sizeof *OLD; i++) {
+		char p[128], t[128], to[64]; snprintf(p, sizeof p, DISP_RUN "/%s", OLD[i]); snprintf(t, sizeof t, DISP_RUN "/.%s.link", OLD[i]); snprintf(to, sizeof to, "display/%s", OLD[i]);
+		if (!lstat(p, &st)) { if (S_ISDIR(st.st_mode)) continue;
+			if (S_ISREG(st.st_mode) && !strcmp(OLD[i], "wm")) { char n[128]; snprintf(n, sizeof n, "%s/wm", DISP_DIR); if (rename(p, n) || chown(n, uid, gid)) {} } }
+		unlink(t); if (!symlink(to, t) && rename(t, p)) unlink(t);
+	}
+	return bad ? -1 : 0;
+}
+/* root becomes rdisplay: 0, or -1 with why on standard error (then nothing more is done as anybody) */
+static int no_way(const char *w) { fprintf(stderr, "rudolf-display: cannot run as %s: %s (%s)\n", DISP_USER, w, strerror(errno)); return -1; }
+static int become_user(int input_only)
+{
+	errno = 0; struct passwd *pw = getpwnam(DISP_USER);
+	if (geteuid()) return no_way("not started by root");
+	if (!pw || pw->pw_uid != DISP_UID || pw->pw_gid != DISP_UID) return no_way("this system has no such user");
+	disp_gid = pw->pw_gid;
+	end_all(DISP_UID);
+	if (folder_make(DISP_UID, disp_gid)) return no_way("no folder");
+	give_devices(); give_screen(!input_only); if (!input_only) console(0);
+	/* nothing open, nothing of the session's environment but the display's name and how often it is drawn */
+	const char *d = getenv("DISPLAY"), *f = getenv("RUDOLF_FPS"); char dv[64], fv[16]; snprintf(dv, sizeof dv, "%s", d ? d : ":0"); snprintf(fv, sizeof fv, "%s", f ? f : "");
+	clearenv(); setenv("DISPLAY", dv, 1); if (*fv) setenv("RUDOLF_FPS", fv, 1);
+	umask(022); if (chdir("/")) return no_way("/");
+	setsid();
+	struct rlimit fs = { 4 << 20, 4 << 20 }, no = { 0, 0 }; signal(SIGXFSZ, SIG_IGN);   /* (its files are small: a folder in memory is not to be filled by one) */
+	if (setrlimit(RLIMIT_FSIZE, &fs) || setrlimit(RLIMIT_CORE, &no)) return no_way("limits");
+	if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)) return no_way("no new privileges");
+	prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0);
+	for (int c = 0; prctl(PR_CAPBSET_READ, c, 0, 0, 0) >= 0; c++) if (prctl(PR_CAPBSET_DROP, c, 0, 0, 0)) return no_way("the bounding set");
+	if (setgroups(0, NULL) || setresgid(disp_gid, disp_gid, disp_gid) || setresuid(DISP_UID, DISP_UID, DISP_UID)) return no_way("the user");
+	struct __user_cap_header_struct h = { _LINUX_CAPABILITY_VERSION_3, 0 }; struct __user_cap_data_struct c[2]; memset(c, 0, sizeof c);
+	if (syscall(SYS_capset, &h, c) || syscall(SYS_capget, &h, c) || c[0].effective || c[1].effective || c[0].permitted || c[1].permitted || c[0].inheritable || c[1].inheritable) return no_way("capabilities");
+	if (!setuid(0) || !seteuid(0) || geteuid() != DISP_UID || getuid() != DISP_UID || getegid() != disp_gid) { errno = 0; return no_way("root could be had back"); }
+	prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+	/* its words into a log of its own: the session's is root's, and the session acts on what it reads there */
+	int nul = open("/dev/null", O_RDWR), lg = open(DISP_DIR "/log", O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0644);
+	if (nul < 0 || lg < 0 || dup2(nul, 0) < 0 || dup2(lg, 1) < 0 || dup2(lg, 2) < 0) return no_way("its log");
+	if (syscall(SYS_close_range, 3u, ~0u, 0u)) for (int i = 3; i < 1024; i++) close(i);
+	return 0;
+}
+
+/* ---- root's scripts read a file of it: --read NAME. Only what its own words can be is passed on for the two that are used as they are */
+static int read_cmd(const char *name)
+{
+	char *t = disp_slurp(name); if (!t) return 1;
+	if (!strcmp(name, "monitors")) { t[strcspn(t, "\n")] = 0; size_t n = strlen(t);
+		if (n > 4000 || strncmp(t, "{\"key\":\"", 8) || t[n - 1] != '}' || t[strspn(t, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789{}[]\":,._+-")]) return 1; puts(t); }
+	else if (!strcmp(name, "wm")) { t[strcspn(t, " \n")] = 0; if (strcmp(t, "win") && strcmp(t, "game") && strcmp(t, "web")) strcpy(t, *t ? "desktop" : ""); puts(t); }
+	else fputs(t, stdout);
+	return 0;
+}
+
+/* ---- this user's part: what root is asked for (DISP_KEYS), and what it says of its devices */
+/* (as root, in the tests and the session's way out: run here in the background, as before 1.6.5: a double fork, so no child is left to reap) */
+static void runbg(const char *script, const char *a, const char *b)
+{
+	pid_t p = fork();
+	if (p == 0) {
+		char s[64]; snprintf(s, sizeof s, "/usr/lib/rudolf/%s", script);
+		if (fork() == 0) { setsid(); execl("/bin/sh", "sh", s, a, b, (char *)NULL); _exit(127); }
+		_exit(0);
+	}
+	if (p > 0) waitpid(p, NULL, 0);
+}
+static long long ask_until[DK_N], ask_at;   /* (asked again until then: rudolfd starts at the same time as the display) */
+static int ask_send(int k)
+{
+	static int s = -1; if (s < 0) s = socket(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+	struct sockaddr_un a = { .sun_family = AF_UNIX }; snprintf(a.sun_path, sizeof a.sun_path, "%s", DISP_ASK); unsigned char b = (unsigned char)k;
+	return s >= 0 && sendto(s, &b, 1, MSG_DONTWAIT | MSG_NOSIGNAL, (struct sockaddr *)&a, sizeof a) == 1 ? 0 : -1;
+}
+static void ask(int k)
+{
+	if (geteuid() == 0) {
+		runbg(DISP_KEYS[k].script, DISP_KEYS[k].a, DISP_KEYS[k].b);
+		if (k == DK_TASKMGR) { int f = open(DISP_RUN "/events", O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0644); if (f >= 0) { dprintf(f, "taskmgr\n"); close(f); } }
+		return;
+	}
+	if (ask_send(k)) ask_until[k] = now_ms() + 10000; else ask_until[k] = 0;
+}
+static void ask_again(long long t)
+{
+	if (t - ask_at < 200) return;
+	ask_at = t;
+	for (int k = 1; k < DK_N; k++) if (ask_until[k]) {
+		if (!ask_send(k)) ask_until[k] = 0;
+		else if (t > ask_until[k]) { ask_until[k] = 0; fprintf(stderr, "rudolf-display: %s %s: nobody answered\n", DISP_KEYS[k].script, DISP_KEYS[k].a); }
+	}
+}
+/* after each look at the devices: no of them (names) may not be opened. One that has just come may not have its owner yet: looked at again
+   at once for a moment. "ready" (the first look found nothing it may not open) and "denied" are for the session */
+static long long scan_soon;
+static void devices_seen(int no, const char *names)
+{
+	static long long since; static int said, told; long long t = now_ms();
+	scan_soon = 0; if (geteuid() == 0) return;
+	if (!no) {
+		since = 0; if (told) { told = 0; unlink(DISP_DIR "/denied"); }
+		if (!said) { DIR *d = opendir(DISP_RUN "/inhibit"); if (d || errno == ENOENT) {} else fprintf(stderr, "rudolf-display: the apps that hold the screen on cannot be seen: the screen may turn off during a video\n");   /* (not worth root) */
+			if (d) closedir(d); said = !dput("ready", "", 0); }
+		return;
+	}
+	if (!since) since = t;
+	if (t - since < 1500) scan_soon = t + 100;
+	else if (!told) { told = !dput("denied", names, strlen(names)); fprintf(stderr, "rudolf-display: may not open %s", names); }
+}

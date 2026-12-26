@@ -76,6 +76,7 @@ event[0-9]*|js[0-9]*)
 	if [ "$ACTION" = remove ]; then case "$n" in event*) [ -x "$PADS" ] && MDEV=input/$n ACTION=remove "$PADS" plug </dev/null >/dev/null 2>&1;; esac; exit 0; fi
 	iscontroller "$n" || exit 0
 	chgrp 1000 "$DEV/input/$n" && chmod 660 "$DEV/input/$n"
+	case "$n" in event*) chown 960 "$DEV/input/$n";; esac   # (1.6.5: rudolf-display's too, which counts it as input)
 	case "$n" in event*) [ -x "$PADS" ] && (MDEV=input/$n ACTION=add "$PADS" plug </dev/null >/dev/null 2>&1 &);; esac;;
 hidraw[0-9]*)
 	# mdev.conf made it root's (0600); a controller's or a security key's is the desktop user's; then Debian's /dev

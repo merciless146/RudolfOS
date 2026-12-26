@@ -100,15 +100,15 @@ if mount -t overlay overlay -o lowerdir=/usr/bin,upperdir=$T/up,workdir=$T/wk /u
 	$T/rudolfd > $T/rd.log 2>&1 & RDD=$!; w8 'curl -s http://127.0.0.1:8080/favicon.png -o /dev/null' 60
 	TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1)
 	api() { curl -s -o $T/body -w '%{http_code}' -X POST -H "X-Rudolf-Token: $TOK" "http://127.0.0.1:8080/api/$1"; }
-	c=$(api 'apps/show?win=1e00007&x=3&y=33&w=1270&h=700&max=1'); c2=$(cat /run/rudolf/wm); api 'apps/show?win=1e00007&x=3&y=33&w=1270&h=700&max=yes' >/dev/null; c3=$(cat /run/rudolf/wm)
+	c=$(api 'apps/show?win=1e00007&x=3&y=33&w=1270&h=700&max=1'); c2=$(cat /run/rudolf/wm-ask); api 'apps/show?win=1e00007&x=3&y=33&w=1270&h=700&max=yes' >/dev/null; c3=$(cat /run/rudolf/wm-ask)
 	ok "R6. rudolfd: apps/show's max=1 (the page's frame maximized) adds \" max\"; any other value nothing" "$([ "$c" = 200 ] && [ "$c2" = "win 1e00007 3 33 1270 700 max" ] && [ "$c3" = "win 1e00007 3 33 1270 700" ] && echo 1)" "$c [$c2] [$c3]"
-	printf 'desktop\n' > /run/rudolf/wm; : > /run/rudolf/windows
+	printf 'desktop\n' > /run/rudolf/wm-ask; mkdir -p /run/rudolf/display; : > /run/rudolf/display/windows
 	printf '%s\n' '1700000000001 at 1e00007 10 40 500 360 0' '1700000000002 max 1e00007 2' '1700000000003 min 1e00007' '1700000000004 at 1e00007 10 40 500 360 1' \
 		'1700000000005 at 1e00007 10 40 5 360 0' '1700000000006 max 1e00007 7' '1700000000007 min 1e00007 x' '1700000000008 run 1e00007' '1700000000009 at 1e00007 10 40 500 360 0 9' \
-		'x at 1e00007 1 1 100 100 0' '1700000000010 at 0 10 40 500 360 0' '1700000000011 at 1e00007 10 40 500 360 0","k":"min' > /run/rudolf/wmask
+		'x at 1e00007 1 1 100 100 0' '1700000000010 at 0 10 40 500 360 0' '1700000000011 at 1e00007 10 40 500 360 0","k":"min' > /run/rudolf/display/wmask
 	api 'apps/windows' >/dev/null; A=$(python3 -c "import json;d=json.load(open('$T/body'));print(json.dumps(d.get('asks')))" 2>&1)
 	ok "R7. rudolfd: apps/windows passes rudolf-display's asks on (at, max, min, checked); forged or odd lines left out (a size below 40, an action not 0-2, more fields, another kind, no number, window 0, quotes)" "$([ "$A" = '[{"n": 1700000000001, "k": "at", "win": "1e00007", "x": 10, "y": 40, "w": 500, "h": 360, "end": false}, {"n": 1700000000002, "k": "max", "win": "1e00007", "act": 2}, {"n": 1700000000003, "k": "min", "win": "1e00007"}, {"n": 1700000000004, "k": "at", "win": "1e00007", "x": 10, "y": 40, "w": 500, "h": 360, "end": true}]' ] && echo 1)" "$A"
-	rm -f /run/rudolf/wmask; api 'apps/windows' >/dev/null; A=$(python3 -c "import json;d=json.load(open('$T/body'));print(d['ok'], d.get('asks'))" 2>&1)
+	rm -f /run/rudolf/display/wmask; api 'apps/windows' >/dev/null; A=$(python3 -c "import json;d=json.load(open('$T/body'));print(d['ok'], d.get('asks'))" 2>&1)
 	ok "R8. ...none: an empty list" "$([ "$A" = "True []" ] && echo 1)" "$A"
 	kill $RDD 2>/dev/null; wait $RDD 2>/dev/null
 else echo "SKIP R6-R8: rudolfd's own code (no overlay mount here, or rudolfd did not build)"; fi

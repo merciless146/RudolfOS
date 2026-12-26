@@ -12,6 +12,8 @@
 # chooses the engine; the next three are counted, each a new VM with the host's page cache dropped.
 #   python3 cfg164_t.py RELEASE-DIR ENGINE     (root; SB_PARTS, QEMU as for zs162_t.py; QEMU_ACCEL=kvm)
 # RELEASE-DIR: base.sfs chromium.sfs desktop.sfs modules.sfs vmlinuz manifest.txt. ENGINE: chromium, native, lite.
+# 1.6.5 (docs/plan-1.6.5.md Part 8): BASE_A and BASE_B, two base layers (wm165/base.sh: main's and a change's), in slots a and b of the
+# same drive: STARTS starts of each, in turns; the summary for each.
 # Environment: STARTS (3), MEM (MiB, 4096), DMB (the data partition, MiB, 40000). Writes cfg164-ENGINE.json and .txt.
 # Nothing is published.
 import os, sys, time, re, subprocess, shutil, struct, json, threading
@@ -34,12 +36,16 @@ W = os.path.abspath(f'wcfg164-{ENGINE}'); shutil.rmtree(W, ignore_errors=True); 
 ENGFILE = {'chromium': None, 'native': 'native', 'lite': 'webkit'}[ENGINE]
 IMG = f'{W}/drive.img'; START = 2048
 
-def make_drive():
-    T = f'{W}/tree'; os.makedirs(f'{T}/home/rudolf'); os.makedirs(f'{T}/etc'); d = f'{T}/os/system/a'; os.makedirs(d)
-    for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs'): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
+SLOTS = ['a', 'b'] if os.environ.get('BASE_B') else ['a']
+def system(T, sl):
+    d = f'{T}/os/system/{sl}'; os.makedirs(d)
+    for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs'): shutil.copy((os.environ.get('BASE_' + sl.upper()) if n == 'base.sfs' else None) or f'{REL}/{n}', f'{d}/{n}')
     open(f'{d}/RELEASE', 'w').write(f"serial {mv('serial')}\nversion {mv('version')}\nreleased {mv('released')}\nchromium {mv('chromium')}\nkernel {mv('kernel')}\nnotes cfg164\n")
     open(f'{d}/complete', 'w').write('1\n')
-    open(f'{T}/os/system/state', 'w').write('good=a\nprev=\nnext=\ntries=0\nfailed=\n')
+def make_drive():
+    T = f'{W}/tree'; os.makedirs(f'{T}/home/rudolf'); os.makedirs(f'{T}/etc')
+    for sl in SLOTS: system(T, sl)
+    open(f'{T}/os/system/state', 'w').write(f"good=a\nprev={'b' if 'b' in SLOTS else ''}\nnext=\ntries=0\nfailed=\n")
     subprocess.run(['chown', '-R', '1000:1000', f'{T}/home/rudolf'], check=True)
     with open(IMG, 'wb') as f: f.truncate((START + DMB * 2048 + 2048) * 512)   # (sparse: 40 GB that take what is written)
     subprocess.run(['mkfs.ext4', '-q', '-F', '-O', 'encrypt', '-L', 'RUDOLFDATA', '-m', '1', '-d', T, '-E', f'offset={START * 512}', IMG, f'{DMB}M'], check=True)
@@ -77,10 +83,10 @@ def settled(frames, final):
     return None
 
 FAILS = [0]
-def boot(tag, frames=False):
+def boot(tag, frames=False, slot='a'):
     subprocess.run('sync; echo 3 > /proc/sys/vm/drop_caches', shell=True)
     extra = ['-drive', f'file={IMG},format=raw,if=none,id=nv', '-device', 'nvme,drive=nv,serial=cfg164',
-             '-kernel', f'{REL}/vmlinuz', '-append', 'quiet loglevel=3 consoleblank=0 rudolf.slot=a rudolf.debug=1']
+             '-kernel', f'{REL}/vmlinuz', '-append', f'quiet loglevel=3 consoleblank=0 rudolf.slot={slot} rudolf.debug=1']
     name = f'cfg{tag}'; os.makedirs(name, exist_ok=True)
     t0 = time.time(); vm = sbvm.VM(name, PARTS, [], secure=False, mem=MEM, extra=extra)
     fr = Frames(vm, t0, 200) if frames else None
@@ -142,8 +148,8 @@ try:
         time.sleep(10)
     eng = f'echo {ENGFILE} > /persist/etc/rudolf-desktop-engine; ' if ENGFILE else 'rm -f /persist/etc/rudolf-desktop-engine; '
     out('setup:', r, run(g, f'sleep 20; {eng}sync; echo set', 60).strip()[-200:]); stop(vm, g)
-    for i in range(1, STARTS + 1):
-        vm, g, up, fr, t0 = boot(str(i), frames=True)
+    for i in range(1, STARTS * len(SLOTS) + 1):
+        slot = SLOTS[(i - 1) % len(SLOTS)]; vm, g, up, fr, t0 = boot(str(i), frames=True, slot=slot)
         if not up: JS.write(json.dumps({'start': i, 'error': 'no serial shell'}) + '\n'); stop(vm, g, fr); continue
         o = run(g, WAIT, 700); m = run(g, IDLE, 400); mk = run(g, MARKS, 60)
         while time.time() - t0 < 185: time.sleep(1)
@@ -159,7 +165,7 @@ try:
             prev = im
         out('SCREEN start', i, '|', ' ; '.join(tl[:60]))
         out('STEPS start', i, '|', ' ; '.join(re.findall(r'^STEP (.*)$', mk, re.M)))
-        res = {'start': i, 'engine': ENGINE, 'engine_seen': num(r'^EN (.*)$', o, str), 'bootok_uptime_s': num(r'^BOOTOK ([0-9.]+)', o),
+        res = {'start': i, 'slot': slot, 'steps': re.findall(r'^STEP (.*)$', mk, re.M), 'engine': ENGINE, 'engine_seen': num(r'^EN (.*)$', o, str), 'bootok_uptime_s': num(r'^BOOTOK ([0-9.]+)', o),
                'settled_s': st, 'frames': len(fr.f), 'idle_uptime_s': num(r'^UPTIME ([0-9.]+)', m),
                'ready_line': num(r'^HL (.*)$', mk, str), 'desktop_up_mark': num(r'^UPMARK (.*)$', mk, str), 'heartbeat_first': num(r'^HBFIRST (.*)$', mk, str),
                'mem_used_mib': num(r'^MEM (\d+)', m, int), 'mem_total_mib': num(r'^MEM \d+ (\d+)', m, int), 'meminfo': re.findall(r'^MI (.*)$', m, re.M)}
@@ -174,10 +180,14 @@ try:
 finally:
     JS.close(); out('done')
     med = lambda x: sorted(x)[len(x) // 2] if x else None
-    def m(k): return med([r[k] for r in ALL if isinstance(r.get(k), (int, float))])
+    def m(k, R): return med([r[k] for r in R if isinstance(r.get(k), (int, float))])
+    def step(r, w): return next((float(x.split()[0]) for x in r.get('steps', []) if w in x and re.match(r'[0-9.]+ ', x)), None)
+    for sl in SLOTS:
+        R = [r for r in ALL if r.get('slot') == sl]
+        print('==== SUMMARY', ENGINE, {'a': os.environ.get('BASE_A', 'the release'), 'b': os.environ.get('BASE_B', '')}[sl])
+        print(f"idle memory (MemTotal - MemAvailable at 180 s): {m('mem_used_mib', R)} MiB, median of {[r.get('mem_used_mib') for r in R]}")
+        print(f"start-up to a settled desktop: {m('settled_s', R)} s, median of {[r.get('settled_s') for r in R]} (the desktop up at uptime {m('bootok_uptime_s', R)} s)")
+        for w in ('display (', 'desktop started ('): v = [step(r, w) for r in R]; print(f"the session's own mark \"{w[:-2]}\": {med([x for x in v if x])} s, median of {v}")
     d = next((r for r in ALL if r.get('disk_used_b')), {})
-    print('==== SUMMARY', ENGINE)
-    print(f"idle memory (MemTotal - MemAvailable at 180 s): {m('mem_used_mib')} MiB, median of {[r.get('mem_used_mib') for r in ALL]}")
-    print(f"start-up to a settled desktop: {m('settled_s')} s, median of {[r.get('settled_s') for r in ALL]} (the desktop up at uptime {m('bootok_uptime_s')} s)")
     if d: print(f"disk used: {d['disk_used_b'] / 2**30:.2f} GiB of {d['disk_size_b'] / 2**30:.1f} GiB (the system's layers {(d.get('os_b') or 0) / 2**30:.2f} GiB, the rest, file system included, {(d['disk_used_b'] - (d.get('os_b') or 0)) / 2**30:.2f} GiB); swap: {d.get('swap')}")
-    for r in ALL: print(f"start {r.get('start')}: settled {r.get('settled_s')} s; the desktop said ready: {r.get('ready_line')}; desktop-up mark {r.get('desktop_up_mark')}; first heartbeat (bootok) {r.get('bootok_uptime_s')}")
+    for r in ALL: print(f"start {r.get('start')} ({r.get('slot')}): settled {r.get('settled_s')} s; the desktop said ready: {r.get('ready_line')}; desktop-up mark {r.get('desktop_up_mark')}; first heartbeat (bootok) {r.get('bootok_uptime_s')}")

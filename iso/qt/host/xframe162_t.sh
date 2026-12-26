@@ -38,12 +38,12 @@ if mount -t overlay overlay -o lowerdir=/usr/bin,upperdir=$T/up,workdir=$T/wk /u
 	$T/rudolfd > $T/rd.log 2>&1 & RDP=$!; w8 'curl -s http://127.0.0.1:8080/favicon.png -o /dev/null' 60
 	TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1)
 	api() { curl -s -o $T/body -w '%{http_code}' -X POST -H "X-Rudolf-Token: $TOK" "http://127.0.0.1:8080/api/$1"; }
-	c=$(api 'apps/show?win=1e00007&x=3&y=33&w=1270&h=700'); ok "R1. rudolfd: apps/show with a place writes \"win HEX X Y W H\" for rudolf-display" "$([ "$c" = 200 ] && [ "$(cat /run/rudolf/wm)" = "win 1e00007 3 33 1270 700" ] && echo 1)" "$c $(cat /run/rudolf/wm)"
-	c=$(api 'apps/show?win=1e00007&x=-200&y=40&w=600&h=400'); ok "R2. ...a place partly off the screen's left (a window dragged there)" "$([ "$c" = 200 ] && [ "$(cat /run/rudolf/wm)" = "win 1e00007 -200 40 600 400" ] && echo 1)" "$c $(cat /run/rudolf/wm)"
+	c=$(api 'apps/show?win=1e00007&x=3&y=33&w=1270&h=700'); ok "R1. rudolfd: apps/show with a place writes \"win HEX X Y W H\" for rudolf-display" "$([ "$c" = 200 ] && [ "$(cat /run/rudolf/wm-ask)" = "win 1e00007 3 33 1270 700" ] && echo 1)" "$c $(cat /run/rudolf/wm-ask)"
+	c=$(api 'apps/show?win=1e00007&x=-200&y=40&w=600&h=400'); ok "R2. ...a place partly off the screen's left (a window dragged there)" "$([ "$c" = 200 ] && [ "$(cat /run/rudolf/wm-ask)" = "win 1e00007 -200 40 600 400" ] && echo 1)" "$c $(cat /run/rudolf/wm-ask)"
 	bad=""; for q in 'x=3&y=33&w=10&h=700' 'x=3&y=33&w=1270' 'x=3;id&y=33&w=1270&h=700' 'x=3&y=33&w=99999999&h=700' 'x=3&y=33&w=1270&h=700%0Adesktop' 'x=0x10&y=33&w=1270&h=700'; do
-		api "apps/show?win=1e00007&$q" >/dev/null; [ "$(cat /run/rudolf/wm)" = "win 1e00007" ] || bad="$bad [$q: $(cat /run/rudolf/wm)]"; done
+		api "apps/show?win=1e00007&$q" >/dev/null; [ "$(cat /run/rudolf/wm-ask)" = "win 1e00007" ] || bad="$bad [$q: $(cat /run/rudolf/wm-ask)]"; done
 	ok "R3. ...a place that is not four numbers in range (too small, missing, other characters, too large, a new line, hexadecimal): \"win HEX\" alone, as before" "$([ -z "$bad" ] && echo 1)" "$bad"
-	c=$(api 'apps/show?win=1e00007'); ok "R4. ...without a place: \"win HEX\" as before (the taskbar's buttons, Super+Tab's)" "$([ "$c" = 200 ] && [ "$(cat /run/rudolf/wm)" = "win 1e00007" ] && echo 1)" "$c $(cat /run/rudolf/wm)"
+	c=$(api 'apps/show?win=1e00007'); ok "R4. ...without a place: \"win HEX\" as before (the taskbar's buttons, Super+Tab's)" "$([ "$c" = 200 ] && [ "$(cat /run/rudolf/wm-ask)" = "win 1e00007" ] && echo 1)" "$c $(cat /run/rudolf/wm-ask)"
 	c=$(api 'web/strut?side=bottom&size=48&bar=36'); c2=$(cat /run/rudolf/strut); api 'web/strut?side=bottom&size=48' >/dev/null; c3=$(cat /run/rudolf/strut); api 'web/strut?side=top&size=40&bar=500' >/dev/null; c4=$(cat /run/rudolf/strut)
 	ok "R5. rudolfd: web/strut's bar (the strip for Rudolf's title bar): \"bottom 48 bar 36\"; without it as before; out of range left out" "$([ "$c" = 200 ] && [ "$c2" = "bottom 48 bar 36" ] && [ "$c3" = "bottom 48" ] && [ "$c4" = "top 40" ] && echo 1)" "$c [$c2] [$c3] [$c4]"
 	kill $RDP 2>/dev/null; wait $RDP 2>/dev/null

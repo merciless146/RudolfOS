@@ -28,6 +28,7 @@ unix	/run/rudolf/pulse/native	pulseaudio	the session (15.3)	the accounts' own Li
 unix	/run/user/*/.flatpak-helper/*	flatpak	while a Flatpak app runs	that app's sandbox	Flatpak's own
 unix	/run/user/*/.dbus-proxy/*	xdg-dbus-proxy	while a Flatpak app runs	that app's sandbox	filters the app's D-Bus calls (Flatpak's permissions)
 unix	/run/user/*/doc/*	xdg-document-portal	the session	the desktop user's programs	Flatpak's document portal
+unix	/run/rudolf/display-ask	rudolfd	always (1.6.5: the volume, brightness, power and emergency keys, and nothing else: rudolfd-keys.inc)	rudolf-display (the user rdisplay)	the socket is root's and that user's group's (0620); datagrams, the sender's user from the kernel with each; one byte, a number from 1 to 12, at most 15 a second
 unix	/run/rudolf/term/*.sock	rudolf-debian	while a Debian terminal is open	rudolfd	/run/rudolf/term is 0700 root
 unix	/run/rudolf/wpa/*	wpa_supplicant	while Wi-Fi is on	root (rudolfd, wifi.sh)	the control folder is root's
 unix	/run/rudolf/hotspot/ctrl/*	hostapd	while Share this connection is on	root	the control folder is root's

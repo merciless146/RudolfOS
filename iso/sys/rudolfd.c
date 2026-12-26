@@ -201,6 +201,7 @@ static char *run_out(const char *cmd)
 #include "origin.h"           /* 1.6.0 (plan Part 19): where this build comes from */
 #include "rudolf-pwlen.h"     /* 1.6.5 (docs/plan-1.6.5.md Part 9, item 1): how long a new password is */
 #include "rudolf-secrets.h"   /* 1.6.1 (plan-1.6.1 Part 26): the secret detector of Blitzen's guards (rudolfd-guard.inc) */
+#include "rudolfd-keys.inc"   /* 1.6.5 (plan Part 8): rudolf-display is not root: its keys, its files, what is shown */
 #include "rudolfd-root.inc"   /* 1.6.1 (plan Part 11): what needs root, through the root helpers */
 #include "rudolfd-launchd.inc"   /* 1.6.4 (plan Part 11, item 5): the accounts' programs through rudolf-launchd, outside rudolfd's filters */
 #include "rudolfd-launchrun.inc"   /* 1.6.4 (plan Part 11, item 5, step 2): rudolfd's command lines as an account through it */
@@ -1427,7 +1428,7 @@ static void api_wifi(struct req *r, const char *what)
 /* ------------------------------------------------------------- Linux apps from Flathub
  * Any verified Flathub app (or any Flathub app, when an admin allows unverified ones) can be installed
  * system-wide into /var/lib/flatpak on RUDOLFDATA. rudolf-apps reads the catalogue Flatpak downloads and
- * the launchers installed apps export; rudolf-display manages their windows (/run/rudolf/windows). */
+ * the launchers installed apps export; rudolf-display manages their windows (its list: /run/rudolf/display/windows). */
 #ifndef FLATHUB_REPO
 #define FLATHUB_REPO "https://dl.flathub.org/repo/flathub.flatpakrepo"
 #endif
@@ -1503,11 +1504,11 @@ static void apps_show_place(const char *query, unsigned long x, char *b, size_t 
 	snprintf(b, n, "win %lx %ld %ld %ld %ld%s\n", x, v[0], v[1], v[2], v[3], mx && !strcmp(mx, "1") ? " max" : "");
 }
 /* 1.6.2 (docs/plan-1.6.2.md Part 29, its left part): what apps asked with their own bar and buttons on Chromium, from
-   rudolf-display's /run/rudolf/wmask ("N at HEX X Y W H END", "N max HEX 0|1|2", "N min HEX"), each line checked: numbers only,
+   rudolf-display's wmask ("N at HEX X Y W H END", "N max HEX 0|1|2", "N min HEX"), each line checked: numbers only,
    in range; anything else is left out */
 static void apps_asks(str *s)
 {
-	char *a = slurp(RUN "/wmask", NULL); int n = 0; sadd(s, ",\"asks\":[");
+	char *a = disp_slurp("wmask"); int n = 0; sadd(s, ",\"asks\":[");
 	for (char *sv, *l = a ? strtok_r(a, "\n", &sv) : NULL; l; l = strtok_r(NULL, "\n", &sv)) {
 		long long q; char k[4]; unsigned long w; int v[5], c = 0, used = 0;
 		if (strlen(l) > 100 || strspn(l, "0123456789abcdefmaxtin -") != strlen(l)) continue;
@@ -1562,8 +1563,8 @@ static void api_apps(struct req *r, const char *what)
 		char c[400]; snprintf(c, sizeof c, "/usr/lib/rudolf/appwhere flatpak '%s' 2>/dev/null", id); reply_cmd_json(r, c, "could not find the app"); return; }
 	if (!strcmp(what, "installed")) { reply_cmd_json(r, "/usr/bin/rudolf-apps installed 2>/dev/null", "could not list the installed apps"); return; }
 	if (!strcmp(what, "windows")) {
-		char *w = slurp(RUN "/windows", NULL); str s = {0}; sadd(&s, "{\"ok\":true,\"windows\":["); int n = 0;
-		char *m = slurp(RUN "/wm", NULL); unsigned long shown = 0; if (m && !strncmp(m, "win ", 4)) shown = strtoul(m + 4, NULL, 16);
+		char *w = disp_slurp("windows"); str s = {0}; sadd(&s, "{\"ok\":true,\"windows\":["); int n = 0;
+		char *m = wm_now(); unsigned long shown = 0; if (m && !strncmp(m, "win ", 4)) shown = strtoul(m + 4, NULL, 16);
 		for (char *sv, *l = w ? strtok_r(w, "\n", &sv) : NULL; l; l = strtok_r(NULL, "\n", &sv)) {
 			/* 1.5.4: "ID web class instance fullscreen title"; strtok_r skips empty fields, so the line is cut by hand */
 			char *f[6] = {0}; int k = 0; for (char *t = l; t && k < 6; k++) { f[k] = t; char *tab = k < 5 ? strchr(t, '\t') : NULL; if (tab) *tab = 0; t = tab ? tab + 1 : NULL; }
@@ -1582,9 +1583,9 @@ static void api_apps(struct req *r, const char *what)
 		if (!x || *e) { reply_err(r->fd, 400, "bad window"); return; }
 		char b[64]; snprintf(b, sizeof b, "%s %lx\n", !strcmp(what, "show") ? "win" : what, x);
 		if (!strcmp(what, "show")) apps_show_place(r->query, x, b, sizeof b);   /* (1.6.2 Part 29: and where, Rudolf's frame's inside) */
-		write_str(!strcmp(what, "show") ? RUN "/wm" : RUN "/wmcmd", b); reply_ok(r->fd, "ok"); return;
+		wm_file(!strcmp(what, "show") ? RUN "/wm-ask" : RUN "/wmcmd", b); reply_ok(r->fd, "ok"); return;
 	}
-	if (!strcmp(what, "desktop")) { write_str(RUN "/wm", "desktop"); reply_ok(r->fd, "ok"); return; }
+	if (!strcmp(what, "desktop")) { wm_put("desktop"); reply_ok(r->fd, "ok"); return; }
 	if (!strcmp(what, "settings")) {
 		if (!persist) { reply_err(r->fd, 409, "settings are kept only on an installed Rudolf OS"); return; }
 		const char *a = qparam(r->query, "auto"); int au = a ? !strcmp(a, "1") : apps_setting("auto") || access(APPSCONF, F_OK);
@@ -1729,7 +1730,7 @@ static void api_portal(struct req *r, const char *what)
 		if (fchown(fd, ou, og)) {} close(fd); rename(t, f); unlink(q);
 		/* back to the window that asked */
 		const char *back = qparam(r->query, "back");
-		if (back && *back) { char *e; unsigned long x = strtoul(back, &e, 16); if (x && !*e) { char b[40]; snprintf(b, sizeof b, "win %lx\n", x); write_str(RUN "/wm", b); } }
+		if (back && *back) { char *e; unsigned long x = strtoul(back, &e, 16); if (x && !*e) { char b[40]; snprintf(b, sizeof b, "win %lx\n", x); wm_put(b); } }
 		reply_ok(r->fd, "ok"); return;
 	}
 	reply_err(r->fd, 404, "unknown portal action");
@@ -1937,12 +1938,12 @@ static void api_web(struct req *r, const char *what)
 		str s = {0}; sadd(&s, "{\"ok\":true,\"on\":%s,\"running\":%s}", web_fedcm() ? "true" : "false", web_running() ? "true" : "false"); reply_json(r->fd, &s); return;
 	}
 	if (!strcmp(what, "status")) {
-		char *m = slurp(RUN "/wm", NULL); int run_ = web_running(), shown = run_ && m && !strncmp(m, "web", 3);
+		char *m = wm_now(); int run_ = web_running(), shown = run_ && m && !strncmp(m, "web", 3);
 		/* rudolf-display shows a new window as "win ID": shown too when that window is the browser window
-		   (/run/rudolf/windows: "ID<tab>is-web<tab>..." per line) */
+		   (its windows: "ID<tab>is-web<tab>..." per line) */
 		if (run_ && m && !strncmp(m, "win ", 4)) {
 			char id[32]; snprintf(id, sizeof id, "%.20s", m + 4); id[strcspn(id, " \n")] = 0;
-			char *w = slurp(RUN "/windows", NULL);
+			char *w = disp_slurp("windows");
 			for (char *l = w; l && *l && !shown; ) { char *nl = strchr(l, '\n'); size_t n = strlen(id); if (!strncmp(l, id, n) && l[n] == '\t' && l[n + 1] == '1') shown = 1; l = nl ? nl + 1 : NULL; }
 			free(w);
 		}
@@ -1973,12 +1974,12 @@ static void api_web(struct req *r, const char *what)
 			"%s %s %s%s \"%s\"' "
 			"</dev/null >>" RUN "/web.log 2>&1 &", access(RUN "/extpol", F_OK) ? "" : "--load-extension=" RUN "/ruffle-ext", web_fedcm() ? "" : ",FedCm", vaf, gl ? gl : "", px && *px ? "--proxy-server=" : "", px && *px ? px : "", u);
 		free(gl); free(px);
-		write_str(RUN "/wm", "web"); run(cmd);
+		wm_put("web"); run(cmd);
 		reply_ok(r->fd, "opened"); return;
 	}
-	if (!strcmp(what, "show")) { if (!web_running()) { reply_err(r->fd, 404, "the browser window is closed"); return; } write_str(RUN "/wm", "web"); reply_ok(r->fd, "ok"); return; }
-	if (!strcmp(what, "hide")) { write_str(RUN "/wm", "desktop"); reply_ok(r->fd, "ok"); return; }
-	if (!strcmp(what, "close")) { run("pkill -f 'chrom[e].*--class=RudolfWeb'; for i in 1 2 3 4 5 6 7 8; do pgrep -f 'chrom[e].*--class=RudolfWeb' >/dev/null || break; sleep 1; done; pkill -9 -f 'chrom[e].*--class=RudolfWeb'; pkill -9 -f 'chrom[e].*rudolf-web'"); write_str(RUN "/wm", "desktop"); reply_ok(r->fd, "closed"); return; }
+	if (!strcmp(what, "show")) { if (!web_running()) { reply_err(r->fd, 404, "the browser window is closed"); return; } wm_put("web"); reply_ok(r->fd, "ok"); return; }
+	if (!strcmp(what, "hide")) { wm_put("desktop"); reply_ok(r->fd, "ok"); return; }
+	if (!strcmp(what, "close")) { run("pkill -f 'chrom[e].*--class=RudolfWeb'; for i in 1 2 3 4 5 6 7 8; do pgrep -f 'chrom[e].*--class=RudolfWeb' >/dev/null || break; sleep 1; done; pkill -9 -f 'chrom[e].*--class=RudolfWeb'; pkill -9 -f 'chrom[e].*rudolf-web'"); wm_put("desktop"); reply_ok(r->fd, "closed"); return; }
 	if (!strcmp(what, "strut")) {
 		const char *sd = qparam(r->query, "side"); char side[8]; snprintf(side, sizeof side, "%s", sd && !strcmp(sd, "top") ? "top" : "bottom");
 		const char *sz = qparam(r->query, "size"); int n = sz ? atoi(sz) : 0; if (n < 0 || n > 200) n = 0;
@@ -1986,8 +1987,7 @@ static void api_web(struct req *r, const char *what)
 		{ const char *bq = qparam(r->query, "bar"); int bh = bq ? atoi(bq) : 0; if (bh > 0 && bh <= 120) snprintf(b, sizeof b, "%s %d bar %d\n", side, n, bh);   /* (1.6.2 Part 29: the strip for Rudolf's title bar) */
 		  /* (and its frame's top edge above the app, Part 29's left part: where an app's own drag stops at the desktop's top) */
 		  const char *fq = qparam(r->query, "frame"); int fr = fq ? atoi(fq) : 0; if (bh > 0 && bh <= 120 && fr > 0 && fr <= 160) snprintf(b, sizeof b, "%s %d frame %d bar %d\n", side, n, fr, bh); }
-		write_str(RUN "/strut", b);
-		char *m = slurp(RUN "/wm", NULL); write_str(RUN "/wm", m && *m ? m : "desktop\n"); free(m);   /* the window manager re-reads both */
+		wm_file(RUN "/strut", b);   /* (the window manager looks at it as often as at what is to be shown) */
 		reply_ok(r->fd, "ok"); return;
 	}
 	reply_err(r->fd, 404, "unknown browser window action");
@@ -2360,7 +2360,7 @@ static void api_native(struct req *r, const char *what)
 		   signals reached su and Flatpak's first bwrap only, and the app itself (bwrap's second process) ran on */
 		snprintf(cmd, sizeof cmd, "setsid su -s /bin/sh %s -c 'set -a; . %s; set +a; %s%s%sexec flatpak run --die-with-parent %s' "
 			"</dev/null >>" RUN "/native.log 2>&1 & echo $! > " RUN "/native.pid", au, ae, game_run ? "/usr/lib/rudolf/emu-native-setup " : "", game_run ? id : "", game_run ? "; " : "", what2);
-		if (native_pid()) { write_str(RUN "/wm", "game"); reply_ok(r->fd, "already running"); return; }
+		if (native_pid()) { wm_put("game"); reply_ok(r->fd, "already running"); return; }
 		{ char chk[160]; snprintf(chk, sizeof chk, "flatpak info --system %s >/dev/null 2>&1", id);
 		  if (run(chk)) { reply_err(r->fd, 404, "this app is not installed"); return; } }
 		/* 1.6.4 (Part 11, item 5, step 2): an account's through rudolf-launchd, outside rudolfd's filters (Proton's wineserver,
@@ -2381,13 +2381,13 @@ static void api_native(struct req *r, const char *what)
 			if (pid <= 0) { reply_err(r->fd, 500, "the app could not be started"); return; }
 			char pb[24]; snprintf(pb, sizeof pb, "%d\n", (int)pid); write_str(RUN "/native.pid", pb);
 		} else run(cmd);
-		write_str(RUN "/wm", "game");
+		wm_put("game");
 		reply_ok(r->fd, "started");
 		return;
 	}
 	if (!strcmp(what, "size")) { snprintf(cmd, sizeof cmd, "/usr/lib/rudolf/appsize.sh %s 2>/dev/null", id); reply_cmd_json(r, cmd, "the download size is not known"); return; }
-	if (!strcmp(what, "show")) { write_str(RUN "/wm", "game"); reply_ok(r->fd, "ok"); return; }
-	if (!strcmp(what, "stop")) { int pid = native_pid(); if (pid) { kill(-pid, SIGTERM); kill(pid, SIGTERM); } write_str(RUN "/wm", "desktop"); reply_ok(r->fd, pid ? "stopped" : "not running"); return; }
+	if (!strcmp(what, "show")) { wm_put("game"); reply_ok(r->fd, "ok"); return; }
+	if (!strcmp(what, "stop")) { int pid = native_pid(); if (pid) { kill(-pid, SIGTERM); kill(pid, SIGTERM); } wm_put("desktop"); reply_ok(r->fd, pid ? "stopped" : "not running"); return; }
 	if (!strcmp(what, "log")) { char *l = slurp(RUN "/native.log", NULL); str s = {0}; sadd(&s, "{\"ok\":true,\"log\":"); sjson(&s, l ? (strlen(l) > 8000 ? l + strlen(l) - 8000 : l) : ""); sadd(&s, "}"); free(l); reply_json(r->fd, &s); return; }
 	reply_err(r->fd, 404, "unknown action");
 }
@@ -3078,7 +3078,7 @@ static void api_pkg(struct req *r, const char *what)
 	if (!strcmp(what, "exec")) { api_pkg_exec(r); return; }
 	if (!strcmp(what, "run")) {
 		q = qparam(r->query, "name"); if (!q || !pkg_names_ok(q) || strchr(q, ',')) { reply_err(r->fd, 400, "bad package name"); return; }
-		if (native_pid()) { write_str(RUN "/wm", "game"); reply_err(r->fd, 409, "another full-screen app is running"); return; }
+		if (native_pid()) { wm_put("game"); reply_err(r->fd, 409, "another full-screen app is running"); return; }
 		{ char au[32], ae[160]; au_app_user(au, sizeof au, ae, sizeof ae);   /* 1.5.9 (15.3): as the account's own user */
 		  /* 1.6.4 (Part 11, item 5, step 2): an account's through rudolf-launchd, outside rudolfd's filters, no shell; its pid in
 		     native.pid as $! was (the launcher's setsid: its group's, which native/stop signals); the desktop's own user as before */
@@ -3088,11 +3088,11 @@ static void api_pkg(struct req *r, const char *what)
 			pid_t pid = ld_spawn(lu, "rpk-run", av, ae, NULL, RUN "/native.log");
 			if (pid <= 0) { reply_err(r->fd, 500, "the program could not be started"); return; }
 			char pb[24]; snprintf(pb, sizeof pb, "%d\n", (int)pid); write_str(RUN "/native.pid", pb);
-			write_str(RUN "/wm", "game"); reply_ok(r->fd, "started"); return;
+			wm_put("game"); reply_ok(r->fd, "started"); return;
 		  }
 		  snprintf(cmd, sizeof cmd, "setsid su -s /bin/sh %s -c 'set -a; . %s; set +a; exec /usr/bin/rpk run %s' "
 			"</dev/null >>" RUN "/native.log 2>&1 & echo $! > " RUN "/native.pid", au, ae, q); }
-		run(cmd); write_str(RUN "/wm", "game"); reply_ok(r->fd, "started"); return;
+		run(cmd); wm_put("game"); reply_ok(r->fd, "started"); return;
 	}
 	if (!strcmp(what, "source") || !strcmp(what, "key")) {
 		const char *op = qparam(r->query, "op"); char o[16]; snprintf(o, sizeof o, "%s", op ? op : "");
@@ -3290,7 +3290,7 @@ static void api_system(struct req *r)
 			shell && running("[r]udolf-launch") ? "true" : "false", shell_failed_now() ? "true" : "false",
 			running("[c]lass=RudolfWeb") ? "true" : "false", running("[r]udolf-debian") ? "true" : "false", running("X[v]fb|X[o]rg") ? "true" : "false");
 	}
-	jtext(&s, "session", run_out("tail -25 " RUN "/session.log 2>/dev/null"));
+	jtext(&s, "session", run_out("{ tail -25 " RUN "/session.log; rudolf-display --read log | tail -10; } 2>/dev/null"));   /* (1.6.5: and rudolf-display's own) */
 	/* 1.6.4 (docs/plan-1.6.4.md Part 19, item 3): what the sound's start and its checks did (usr/lib/rudolf/sound's sound.log) */
 	jtext(&s, "sound", run_out("tail -20 " RUN "/sound.log 2>/dev/null"));
 	sadd(&s, "}");
@@ -6317,7 +6317,7 @@ static void api(struct req *r)
 	/* 1.4.4: idle: milliseconds since the last input of any kind, from any device (rudolf-display), so the screen saver
 	   and the screen-off time count input in games and Linux apps too */
 	if (!strcmp(p, "idle")) {
-		long long last = read_ll(RUN "/input-ms", -1); struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
+		long long last = disp_ll("input-ms", -1); struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
 		long long now = t.tv_sec * 1000LL + t.tv_nsec / 1000000;
 		str js = {0}; if (last < 0) sadd(&js, "{\"ok\":true,\"idle\":null}"); else sadd(&js, "{\"ok\":true,\"idle\":%lld}", now > last ? now - last : 0);
 		reply_json(r->fd, &js); return;
@@ -7070,6 +7070,7 @@ int main(int argc, char **argv)
 	root_init();   /* 1.6.1 (plan Part 11) */
 	ld_init();   /* 1.6.4 (plan Part 11, item 5: rudolf-launchd, before rudolfd confines itself) */
 	confine_boot();   /* 1.6.1 (plan Part 20): before rudolfd starts anything (rudolfd-confine.inc) */
+	keys_start();   /* 1.6.5 (plan Part 8): the keys rudolf-display asks for */
 	ld_say(cf_mode != CF_OFF);   /* (1.6.4 Part 11, item 5: no launcher, said when the confinement is on or logs) */
 	dl_boot();
 	au_on = 1; au_start();   /* 1.5.9 (15.3): each account's Linux user, and the move of existing accounts' folders */
@@ -7122,6 +7123,7 @@ int main(int argc, char **argv)
 		tor_tick();
 		know_tick();
 		confine_tick();   /* 1.6.1 (plan Part 20) */
+		keys_tick();   /* 1.6.5 (plan Part 8) */
 		vpn_tick();   /* 1.6.2 (plan-1.6.2 Part 33) */
 		netportal_tick();   /* 1.6.3 (plan-1.6.3 Part 24) */
 		smb_tick();   /* 1.6.4 (Part 23: sharing stops when the computer leaves the network it was allowed on) */

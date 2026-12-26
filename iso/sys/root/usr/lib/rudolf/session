@@ -37,7 +37,7 @@ read_screen() {
 # (with it, the arrow keys, Page Up and Down, Home, End and Delete arrived as other keys: Page Down as the menu key)
 # 1.5.9 (plan 15.3): X with authorization, not -ac (every program on the computer could watch the screen and type
 # into the desktop). A new cookie at each start, root's only; the display is given by user (X's "localuser"): root,
-# the desktop's user, and the signed-in account's own Linux user (rudolfd adds it at sign-in, takes it away at
+# the desktop's user, rudolf-display's (1.6.5), and the signed-in account's own Linux user (rudolfd adds it at sign-in, takes it away at
 # sign-out). If no cookie can be made, X starts without access control as before, and the session log says so.
 XAUTHF=/run/rudolf/xauth
 x_auth() {
@@ -46,7 +46,7 @@ x_auth() {
 }
 x_allow() {
 	[ "$XAUTH" = -ac ] && return 0
-	XAUTHORITY=$XAUTHF rudolf-display --xallow root rudolf $(sed -n 's/^USER=\(acct[0-9]*\)$/\1/p' /run/rudolf/acct-session.env 2>/dev/null) ||
+	XAUTHORITY=$XAUTHF rudolf-display --xallow root rudolf $(grep -q '^rdisplay:' /etc/passwd && echo rdisplay) $(sed -n 's/^USER=\(acct[0-9]*\)$/\1/p' /run/rudolf/acct-session.env 2>/dev/null) ||
 		echo "$(date) X: the display could not be given to its users"
 }
 keys_evdev() { DISPLAY=:0 setxkbmap -rules evdev -model pc105 -layout us >/dev/null 2>&1 || echo "$(date) setxkbmap failed"; }
@@ -107,6 +107,37 @@ start_gpu() {
 	rm -f /tmp/.X11-unix/X0 /tmp/.X0-lock
 	return 1
 }
+# 1.6.5 (docs/plan-1.6.5.md Part 8): rudolf-display (the window manager of Chromium and Lite, every engine's keyboard and mouse) runs
+# as the user rdisplay, not as root (rudolf-display-user.inc). **A computer is never left without a keyboard, a mouse or a picture:** if
+# it cannot start or may not open its devices as that user, it runs as root as before 1.6.5, and the health log says so. That is
+# decided once, for the whole start, before the first desktop starts (disp_settle), when nothing but Rudolf OS's own start-up has
+# run: no account is signed in, no app has a window, nobody's program could make it fail. Once it has run as rdisplay, nothing
+# brings it back to root until the computer starts again, however often it ends: it is started again as rdisplay, its devices given
+# to it anew. Otherwise ending it would be the way to root.
+DISPAS=""   # "": not decided; user; root
+disp_start() {
+	rm -f /run/rudolf/display/ready /run/rudolf/display/denied   # (an earlier one's word is not this one's)
+	if [ "$DISPAS" = root ]; then rudolf-display $DISPARGS & else rudolf-display --user $DISPARGS & fi
+	DISP=$!
+}
+disp_settle() {
+	[ -z "$DISPAS" ] || return 0
+	i=0; while [ ! -e /run/rudolf/display/ready ] && [ ! -e /run/rudolf/display/denied ] && kill -0 $DISP 2>/dev/null && [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done
+	if [ -e /run/rudolf/display/ready ] && kill -0 $DISP 2>/dev/null; then DISPAS=user; echo rdisplay > /run/rudolf/display-as; return 0; fi
+	if [ -e /run/rudolf/display/denied ]; then WHY="it may not open its devices: $(rudolf-display --read denied | tr -c 'a-z0-9' ' ')"; elif kill -0 $DISP 2>/dev/null; then WHY="it did not come up in 5 s"; else WHY="it did not start"; fi
+	echo "$(date) display: rudolf-display as its own user: $WHY - as root for this start"; rudolf-display --read log 2>/dev/null | tail -n 5
+	kill -9 $DISP 2>/dev/null; DISPAS=root; echo "root $WHY" > /run/rudolf/display-as; disp_start
+	rudolfd --health security "the display (rudolf-display) could not run as its own user ($WHY), so it runs as root until the next start, as before 1.6.5" >/dev/null 2>&1
+}
+# (every 10 s or so) ended: started again; a device it may not open (it says so in "denied"): its devices given to it again
+disp_keep() {
+	if ! kill -0 $DISP 2>/dev/null; then disp_start; DISPN=$((${DISPN:-0} + 1))
+		[ $DISPN = 3 ] && rudolfd --health crash "the display (rudolf-display) ended by itself 3 times since the computer started; it is started again each time" >/dev/null 2>&1; fi
+	if [ "$DISPAS" = user ] && [ -e /run/rudolf/display/denied ]; then
+		[ -z "$DISPSAID" ] && { DISPSAID=1; rudolfd --health security "the display (rudolf-display) may not open one of its devices ($(rudolf-display --read denied | tr -c 'a-z0-9' ' ')): they are given to it again" >/dev/null 2>&1; }
+		rm -f /run/rudolf/display/denied; rudolf-display --devices; fi
+	return 0
+}
 st() { echo "$(cut -d' ' -f1 /proc/uptime) $*" >> /run/rudolf/startup-times; }   # (1.6.1, plan Part 12: the start-up's steps, see rudolf-init)
 # 1.6.3 (docs/plan-1.6.3.md Part 11; the owner, 2026-11-29: "the full graphics default"): with nothing chosen in Settings
 # the setting is "auto". It is "full" (the desktop drawn on the card too: ANGLE on EGL, and VA-API's video decoding) where
@@ -147,8 +178,7 @@ display_up() {
 	echo $MODE > /run/rudolf/display-mode; echo "$REASON" > /run/rudolf/display-reason
 	echo "$(date) display: $MODE ${W}x${H} $RES $FPS fps $REASON"
 	echo "$W $H" > /run/rudolf/screen
-	rudolf-display $DISPARGS &
-	DISP=$!
+	disp_start
 	# the desktop renders in software unless Settings say "full" and Xorg is on the graphics card;
 	# if the GPU process fails, Chromium falls back to SwiftShader by itself
 	GLFLAGS="--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --disable-gpu-compositing"
@@ -186,7 +216,7 @@ display_restart() {
 	pkill -f 'chrom[e].*--class=RudolfWeb'; pkill -f '[-]-rudolf-kiosk'
 	for i in 1 2 3 4 5 6; do pgrep -f '[-]-rudolf-kiosk' >/dev/null || break; sleep 1; done
 	pkill -9 -f '[-]-rudolf-kiosk'; pkill -9 -f 'chrom[e].*--class=RudolfWeb'
-	kill $DISP 2>/dev/null; kill $XPID 2>/dev/null
+	kill $DISP 2>/dev/null; kill $XPID 2>/dev/null; [ $MODE = soft ] && rudolf-display --console text
 	# Xorg takes a few seconds to give the screen back; a new one cannot start before the old one has gone
 	for i in $(seq 20); do kill -0 $XPID 2>/dev/null || pgrep -x Xorg >/dev/null || pgrep -x Xvfb >/dev/null || break; sleep 0.5; done
 	kill -9 $XPID 2>/dev/null; pkill -9 -x Xorg; pkill -9 -x Xvfb; sleep 0.5
@@ -365,10 +395,10 @@ shell_repair_mark() {
 	return 0
 }
 # (1.6.3, Part 2) the shell's window has gone and the desktop has not answered yet: rudolf-display notes it in
-# /run/rudolf/desktop-window-gone when the desktop's window goes away, and removes it when the window is back
+# its folder's desktop-window-gone when the desktop's window goes away, and removes it when the window is back
 shell_window_gone() {
-	[ -e /run/rudolf/desktop-window-gone ] || return 1
-	m=$(stat -c %Y /run/rudolf/desktop-window-gone 2>/dev/null) || return 1
+	[ -e /run/rudolf/display/desktop-window-gone ] || return 1
+	m=$(stat -c %Y /run/rudolf/display/desktop-window-gone 2>/dev/null) || return 1
 	[ $(( $(date +%s) - m )) -ge 2 ]
 }
 shell_usable() {
@@ -713,6 +743,7 @@ slotefi_bg() {
 }
 slotefi_bg
 FAST=0; FIRST=1; CFIRST=1; SW_T=0; SW_N=0
+disp_settle; st "window manager ($DISPAS)"
 while :; do
 	[ -e /run/rudolf/power ] && sleep 30
 	PROXY=""
@@ -729,7 +760,7 @@ while :; do
 	# (1.6.4: the record is kept until the shell answers, shell_ok; a try after a repair is taken here, once)
 	if [ $SHELLON = 1 ] && shell_failed_same && shell_retry_ok; then echo "$(date) the shell was repaired ($(shell_sha)) - trying it once more"; shell_retry_take
 	elif [ $SHELLON = 1 ] && [ -e /persist/etc/rudolf-shell.failed ]; then echo "$(date) a new shell bundle ($(shell_sha)) - trying the shell again"; fi
-	rm -f /run/rudolf/desktop-window-gone   # (1.6.4: a note of an earlier browser's window is never this one's)
+	rm -f /run/rudolf/display/desktop-window-gone   # (1.6.4: a note of an earlier browser's window is never this one's)
 	echo "${START:-isolated-app://$SHELLID/}" > /run/rudolf/desktop-url
 	# 1.5.7 (plan Part 4, step 2): Settings › System health › Desktop engine: WebKit (WebKitGTK, in Debian), with Chromium
 	# kept for browsing. Only when Debian has it and it has not failed this start (then Chromium, as before)
@@ -860,7 +891,7 @@ while :; do
 		# of the desktop page and the browser) or the whole computer waiting for memory (PSI) count as busy
 		MF=$(desk_faults); [ $MF -gt $MF0 ] && [ $MF0 -gt 0 ] && BUSY_T=$W; MF0=$MF
 		# 1.5.6: the moment the desktop came back in front (an app or a game closed or put aside): see FRONT_T below
-		WMN=$(cut -d' ' -f1 /run/rudolf/wm 2>/dev/null); [ "$WMN" = desktop ] && [ "$WM0" != desktop ] && FRONT_T=$W; WM0=${WMN:-desktop}
+		WMN=$(rudolf-display --read wm 2>/dev/null); [ "$WMN" = desktop ] && [ "$WM0" != desktop ] && FRONT_T=$W; WM0=${WMN:-desktop}
 		[ "$(sed -n 's/^full avg10=\([0-9]*\).*/\1/p' /proc/pressure/memory 2>/dev/null)" -ge 10 ] 2>/dev/null && BUSY_T=$W
 		# 1.6.3: the desktop's page crashed (its own process ended): restarted at once, whatever is in front (desk_crashed)
 		if desk_crashed; then echo "$(date) the desktop's page crashed (its page process $(cat /run/rudolf/desktop-renderer 2>/dev/null) ended) - restarting browser"
@@ -914,7 +945,7 @@ while :; do
 				# 1.5.6: and 5 minutes while an app or a game is in front and memory ran short in the last 5 minutes:
 				# the desktop is behind it. On the Vivobook the browser was restarted 126 s into a memory shortage with
 				# Among Us in front, and memory came back 15 s later
-				case "$(cat /run/rudolf/wm 2>/dev/null)" in "win "*|game|web) [ $MC -lt 300 ] && LIM=300;; esac
+				case "$WMN" in win|game|web) [ $MC -lt 300 ] && LIM=300;; esac
 				# 1.5.6: and 5 minutes while it is busy getting its memory back (see above): on the Vivobook closing Steam
 				# left the desktop white while it did, and it was restarted after 62 s (memory never reached critical)
 				[ $((W - BUSY_T)) -lt 30 ] && [ $LIM -lt 300 ] && LIM=300
@@ -944,9 +975,9 @@ while :; do
 			GLFLAGS="--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --disable-gpu-compositing"
 			VAFEAT=""; : > /run/rudolf/vafeat   # (Part 11: no hardware decoding without the graphics card's drawing)
 			VAGST=""; : > /run/rudolf/vagst     # (nor in the WebKit desktop, which this restart starts again without it)
-			rudolf-display $DISPARGS & DISP=$!
+			disp_start
 		fi
-		kill -0 $DISP 2>/dev/null || { rudolf-display $DISPARGS & DISP=$!; }
+		disp_keep
 	done
 	echo "$(date) browser exited"
 	# 1.5.7: closed within a minute without the desktop answering: 3 times in a row is a desktop that cannot start.

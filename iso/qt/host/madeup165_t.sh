@@ -30,7 +30,7 @@ Xvfb :78 -screen 0 1024x768x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
 for i in $(seq 50); do [ -e /tmp/.X11-unix/X78 ] && break; timeout 0.1 tail -f /dev/null; done
 start() { echo desktop > /run/rudolf/wm; $T/$1 --input > $T/rd.log 2>&1 & RD=$!; stdbuf -oL xinput test-xi2 --root >> $T/x 2>/dev/null & XI=$!; timeout 1 tail -f /dev/null; }
 stop() { kill $RD $XI; wait $RD $XI 2>/dev/null; }
-do_() { : > $T/did; : > $T/x; rm -f /run/rudolf/input-ms; python3 $HERE/madeup165.py "$@" || echo "madeup165.py $1 failed"; cat $T/did; grep -aoE 'Raw(KeyPress|ButtonPress|Motion)' $T/x | sort | uniq -c; [ -s /run/rudolf/input-ms ] && echo counted; }
+do_() { : > $T/did; : > $T/x; rm -f /run/rudolf/display/input-ms; python3 $HERE/madeup165.py "$@" || echo "madeup165.py $1 failed"; cat $T/did; grep -aoE 'Raw(KeyPress|ButtonPress|Motion)' $T/x | sort | uniq -c; [ -s /run/rudolf/input-ms ] && echo counted; }
 has() { echo "$o" | grep -q "$1"; }
 quiet() { [ -z "$o" ]; }
 start without; echo "- without the check:"
