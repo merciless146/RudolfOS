@@ -65,7 +65,7 @@ async function blzBoxFengari(){if(BLZBOX.fengari)return BLZBOX.fengari;
 /* the account's own files, copied (big files and anything past 8 MB left out: they are not there for the program) */
 function blzBoxHome(){return USER&&typeof homePath=='function'?homePath():null}
 function blzBoxCopy(){const home=blzBoxHome(),root={'C:':{}};if(!home)return{root,home:null,left:0};let left=0,total=0;
- const cp=n=>{const o={};for(const k of Object.keys(n)){const v=n[k];if(isDir(v)){if(typeof hdUnread=='function'&&hdUnread(v)){left++;continue}o[k]=cp(v)}else if(typeof v=='string'){if(v.length>1048576||total+v.length>8388608){left++;continue}total+=v.length;o[k]=v}}return o};
+ const cp=n=>{const o={};for(const k of Object.keys(n)){const v=n[k];if(isDir(v)){if(typeof hdUnread=='function'&&hdUnread(v)){left++;if(!Object.keys(v).length)continue}o[k]=cp(v)}else if(typeof v=='string'){if(v.length>1048576||total+v.length>8388608){left++;continue}total+=v.length;o[k]=v}}return o};
  let d=root['C:'];for(const k of home.slice(1,-1)){d=d[k]={}}const h=node(home);d[home.at(-1)]=isDir(h)?cp(h):{};return{root,home,left}}
 /* what the program did to the copy: [{path, what:'new'|'changed'|'removed'|'folder'|'folder removed', data}] */
 function blzBoxDiff(a,b,at=[],out=[]){const isF=v=>typeof v=='string',own=(x,k)=>isDir(x)&&Object.prototype.hasOwnProperty.call(x,k);

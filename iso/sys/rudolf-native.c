@@ -3686,6 +3686,9 @@ static void im_realize(GtkWidget *w, gpointer im) { gtk_im_context_set_client_wi
 static int menu_dark(void) { return S.darkui && is_dark(); }
 static void srch_later(void);
 static void menu_hide(void) { if (MENU && gtk_widget_get_visible(MENU)) { gtk_widget_hide(MENU); pop_gone(MBG, MX, MY); lp_menu_closed(MENU, MBX * Z, MBY * Z, MBW * Z, MBH * Z); } MHOV = -1; if (MCARET_T) { g_source_remove(MCARET_T); MCARET_T = 0; } srch_later(); state_write(); }
+static double menu_layout(cairo_t *cr);
+/* (the rows' places without the window: before it opens, and when the catalogue comes again while it is open) */
+static void menu_lay(void) { cairo_surface_t *t = cairo_image_surface_create(CAIRO_FORMAT_A8, 1, 1); cairo_t *c = cairo_create(t); MCONT = menu_layout(c) + 75; cairo_destroy(c); cairo_surface_destroy(t); }
 static void menu_rows_load(JV *cat)
 {
 	free(MR); MR = NULL; NMR = 0; JV *m = jprop(cat, "menu");
@@ -3694,6 +3697,7 @@ static void menu_rows_load(JV *cat)
 		jstr(o, "a", r->a, sizeof r->a); jstr(o, "v", r->v, sizeof r->v); jstr(o, "cls", r->cls, sizeof r->cls); jstr(o, "txt", r->txt, sizeof r->txt); jstr(o, "ic", r->ic, sizeof r->ic); jstr(o, "emo", r->emo, sizeof r->emo);
 		r->op = jnum(o, "op", 1); r->fs = jnum(o, "fs", 14); r->fw = jnum(o, "fw", 400); r->pl = jnum(o, "pl", 10); r->pt = jnum(o, "pt", 7); r->pb = jnum(o, "pb", 7); r->ls = jnum(o, "ls", 0); r->up = jbool(o, "up");
 		char c[40] = ""; jstr(o, "col", c, sizeof c); int R = 0, G = 0, B = 0; r->col = sscanf(c, "rgb(%d, %d, %d)", &R, &G, &B) == 3 ? (RGBA){R / 255.0, G / 255.0, B / 255.0, 1} : cx("#000000", 1); }
+	if (MENU && gtk_widget_get_visible(MENU)) menu_lay();   /* (open: the new rows had no places until the next drawing, so a click then found none, nor did pin164_t.js) */
 }
 static int mrow_match(const MRow *r) { if (!MQ[0]) return 1; if (r->t != 'l' || strstr(r->cls, "offh")) return 0; char *h = g_utf8_strdown(r->txt, -1), *q = g_utf8_strdown(MQ, -1); int m = strstr(h, q) != NULL; g_free(h); g_free(q); return m; }
 /* the rows' places (from the list's top) */
@@ -4007,7 +4011,7 @@ static void menu_toggle(void)
 	if (gtk_widget_get_visible(MENU)) { menu_hide(); return; }
 	MQ[0] = 0; MSCROLL = 0; MHOV = -1; int top = !strcmp(S.tb, "top");
 	/* the menu's size: 230 px wide inside 6 px of padding and a 1 px border; its list's height, at most the screen less 70 px */
-	{ cairo_surface_t *t = cairo_image_surface_create(CAIRO_FORMAT_A8, 1, 1); cairo_t *c = cairo_create(t); MCONT = menu_layout(c) + 75; cairo_destroy(c); cairo_surface_destroy(t); }
+	menu_lay();
 	double vh = (SH - TOPRES) / Z; MBW = 244; MBH = fmin(MCONT, vh - 70) + 14; MBX = 2; MBY = top ? TOPRES / Z + 50 : (SH / Z) - 48 - MBH;
 	/* (body.left #menu: left var(--bw), top 4px; body.right #menu: right var(--bw); --bw is the bar's width and 4 px) */
 	if (tb_side()) { MBY = TOPRES / Z + 4; MBX = tb_side() == 1 ? BARW / Z + 4 : SW / Z - (BARW / Z + 4) - MBW; }

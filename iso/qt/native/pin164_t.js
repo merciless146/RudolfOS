@@ -50,7 +50,7 @@ async function standard() {
     OUTS.std[n] = {pins: await p.evaluate(() => pinList())} }
   await br.close();
 }
-let NP = null;
+let NP = null, RELOAD = null;
 function nlines(k) { try { return fs.readFileSync(path.join(D, 'state'), 'utf8').split('\n').filter(x => x.startsWith(k + ' ')) } catch (e) { return [] } }
 const nst = k => { const l = nlines(k)[0]; return l ? l.slice(k.length + 1) : null };
 const nhit = k => { const l = nlines('hit').find(x => x.startsWith('hit ' + k + ' ')); if (!l) return null; const a = l.split(' ').slice(3).map(Number); return [a[0] + a[2] / 2, a[1] + a[3] / 2] };
@@ -82,6 +82,11 @@ async function native() {
     const l = row && nlines('cmitem').find(x => x.endsWith('|' + row)); if (l) { const b = l.split(' '); xdo('mousemove ' + b[1] + ' ' + b[2] + ' click 1') } else xdo('key Escape');
     await wait(4000); if (k == 'start') { xdo('key Escape'); await wait(500) }
     OUTS.nat[n] = {pins: await pins()} }
+  /* (2026-12-25: cases 4 to 7 failed now and then: the catalogue given again while the start menu was open left its rows without places until
+     the next drawing) the settings' number raised, on which the shell reads the catalogue again, twice, with the menu open */
+  if (nst('menu') == '1') { xdo('key Escape'); await wait(1000) } xdo('mousemove ' + nhit('start -').map(Math.round).join(' ') + ' click 1'); await until(() => nlines('mrow').length, 12000); const had = nlines('mrow').length; let none = 0, n = 0;
+  for (let z = 0; z < 2; z++) { const f = path.join(D, 'ls.json'), L = JSON.parse(fs.readFileSync(f)); L.gen = (+L.gen || 0) + 1; fs.writeFileSync(f + '.n', JSON.stringify(L)); fs.renameSync(f + '.n', f); for (let y = 0; y < 200; y++, n++) { await wait(20); if (nst('menu') == '1' && !nlines('mrow').length) none++ } }
+  RELOAD = {had, none, n, menu: nst('menu')};
   NP.kill();
 }
 (async () => {
@@ -97,5 +102,6 @@ async function native() {
   ok(i++ + '. the desktop icon\'s menu has Pin to taskbar right after Remove from desktop, on both', ['std', 'nat'].every(e => /Remove from desktop\|Pin to taskbar\|/.test(strip(OUTS[e]['deskpin:menu']))), [OUTS.std['deskpin:menu'], OUTS.nat['deskpin:menu']]);
   let d = null; try { if (MENU.std && MENU.nat) d = JSON.parse(cp.execFileSync('python3', [path.join(__dirname, 'pxdiff.py'), MENU.std[0], MENU.nat[0], MENU.std[1].join(','), MENU.nat[1].join(','), String(TOL), path.join(OUT, 'deskmenu'), '0'], {env: Object.assign({}, process.env, {PXDIFF_AA: '1'})}).toString()) } catch (e) { d = {err: String(e)} }
   ok(i++ + '. the desktop icon\'s menu drawn as Chromium draws it (under ' + LIMIT + ' % of its pixels differing)', d && d.pct !== undefined && d.pct <= LIMIT, {d, std: MENU.std, nat: MENU.nat});
+  ok('10. the start menu keeps its rows when the catalogue is given again while it is open', RELOAD && RELOAD.had > 0 && RELOAD.menu == '1' && !RELOAD.none, RELOAD);
   console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);
 })();

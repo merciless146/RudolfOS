@@ -14,7 +14,7 @@
  *                                          Documents, Pictures, Music and Videos over /home/rudolf/… for Linux apps
  *   POST home/lock?acct=ID
  *   GET  home/tree?acct=ID[&path=P]    every folder and file below P: [{"p","d","s","m","v"}]
- *   GET  home/list?acct=ID[&path=P]    one level
+ *   GET  home/list?acct=ID[&path=P]    one level; cut short ("more":true, as home/tree): "total":N, how many entries it has
  *   GET  home/stat?acct=ID&path=P
  *   GET  home/read?acct=ID&path=P      the file (Range works, for video, PDFs and reading in pieces)
  *   GET  home/link?acct=ID&path=P      a /dlf/ link to it (stage 2), walked again at every request
@@ -419,6 +419,19 @@ static int home_walk_one(int dfd, const char *rel, const char *name, str *s, int
 	if (deep && S_ISDIR(st.st_mode)) { int c = openat(dfd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (c >= 0) { over = home_walk_json2(c, p, s, n, lim, deep, nodot); close(c); } }
 	free(p); return over;
 }
+/* (the functions check of 2026-12-24) how many entries a listing of this one folder would have without the limit, for "200,000 of its 263,334
+   items are listed": counted only when the listing was cut short, from the folder's names and kinds alone */
+static long home_count(int dfd, int nodot)
+{
+	int fd2 = openat(dfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC); DIR *d = fd2 < 0 ? NULL : fdopendir(fd2); if (!d) { if (fd2 >= 0) close(fd2); return 0; }
+	long n = 0; struct dirent *de;
+	while ((de = readdir(d))) {
+		if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..") || (nodot && de->d_name[0] == '.')) continue;
+		if (de->d_type == DT_UNKNOWN) { struct stat st; if (!fstatat(dfd, de->d_name, &st, AT_SYMLINK_NOFOLLOW) && (S_ISDIR(st.st_mode) || S_ISREG(st.st_mode))) n++; }
+		else if (de->d_type == DT_DIR || de->d_type == DT_REG) n++;
+	}
+	closedir(d); return n;
+}
 /* ---- removing and copying (inside the account's folder; links are removed, never followed) ---- */
 static int home_rm_at(int dfd, const char *name)
 {
@@ -773,8 +786,10 @@ static void api_home(struct req *r, const char *what, int post)
 		int d = home_open_dir(root, p1); close(root);
 		if (d < 0) { reply_err(r->fd, 404, "no such folder"); return; }
 		str s = {0}; int n = 0; sadd(&s, "{\"ok\":true,\"items\":[");
-		home_part = part; int over = home_walk_json2(d, p1, &s, &n, HOME_TREE_LIM, !strcmp(what, "tree"), nodot); home_part = 0; close(d);
-		sadd(&s, "],\"more\":%s}", over ? "true" : "false");
+		home_part = part; int over = home_walk_json2(d, p1, &s, &n, HOME_TREE_LIM, !strcmp(what, "tree"), nodot); home_part = 0;
+		long all = over && !strcmp(what, "list") ? home_count(d, nodot) : 0; close(d);
+		sadd(&s, "],\"more\":%s", over ? "true" : "false"); if (all > 0) sadd(&s, ",\"total\":%ld", all);
+		sadd(&s, "}");
 		if (part == 2 && nodot && s.b) home_tc_put(acct, s.b, s.n);
 		reply_json(r->fd, &s); return;
 	}
