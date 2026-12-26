@@ -10,7 +10,9 @@
  *   the shared folders        /home/rudolf/{Documents,Pictures,Downloads,Games}: read and write (as before)
  *   drives and shares         /media/NAME/..., the account's open network shares: read and write (as before)
  *   the system's folders      /usr, /etc, /opt, and Debian's (PERSIST/debian/{usr,etc,opt}): read only
- *   the apps' folders         as 1.5.6 (Flathub's apps, the account's own Wine prefix, Debian's programs): read only
+ *   the apps' folders         as 1.5.6 (Flathub's apps, Debian's programs): read only
+ *   Wine's own C: drive       the account's ~/.wine/drive_c: read and write (1.6.5; read only until then), but for its windows
+ *                             folder, which is Wine's own: read only. Its first folders are places: never deleted or moved
  *   another account's folder  PERSIST/accounts/ID: an administrator only, after the administrator prompt (home/admit's
  *                             one-time answer, turned by POST fs/open into a permission for the one window that asked:
  *                             grant=, until fs/release?grant=, the session's end or 8 hours), read only, done as that
@@ -573,7 +575,12 @@ static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 	static const char *const SY[] = { "/usr", "/etc", "/opt", NULL };
 	for (int i = 0; SY[i]; i++) { char d[300]; fsu_add(SY[i], FSU_RO, 0, 0); snprintf(d, sizeof d, "%s%s", fsu_debian, SY[i]); fsu_add(d, FSU_RO, 0, 0); }
 	for (int i = 0; APP_VIEW_ROOTS[i]; i++) fsu_add(APP_VIEW_ROOTS[i], FSU_RO, 0, 0);
-	if (fsu.kind == 1 && *nm) { char d[400]; snprintf(d, sizeof d, "%s/%s/.wine/drive_c", au_homes, nm); fsu_add(d, FSU_RO, 0, 0); }
+	/* Wine's C: (1.6.5, the owner: "Wine's C: drive needs to be visible"): a place each, so none of these is itself deleted or moved */
+	if (fsu.kind == 1 && *nm) { static const char *const W[] = { "", "/users", "/users/rudolf", "/Program Files", "/Program Files (x86)", "/ProgramData" };
+		char h[2][300], d[400]; snprintf(h[0], sizeof h[0], "%s/%s", au_homes, nm); snprintf(h[1], sizeof h[1], "%s/%s", home_root, fsu.acct);   /* (the home's two names: the Trash goes by the second) */
+		for (int k = 0; k < 2; k++) {
+			for (size_t i = 0; i < sizeof W / sizeof *W; i++) { snprintf(d, sizeof d, "%s/.wine/drive_c%s", h[k], W[i]); fsu_add(d, FSU_RW, 0, 0); }
+			snprintf(d, sizeof d, "%s/.wine/drive_c/windows", h[k]); fsu_add(d, FSU_RO, 0, 0); } }
 	if (!ro) fsu_share_group();
 	return 0;
 }
@@ -598,8 +605,9 @@ static void fsu_places(struct req *r)
 	sadd(&s, "{\"ok\":true,\"who\":\"%s\",\"user\":\"%s\",\"uid\":%u,\"places\":[", fsu.kind == 1 ? "account" : fsu.kind == 2 ? "guest" : "nobody", *nm ? nm : "rudolf", (unsigned)fsu.uid);
 	int k = 0;
 	for (int i = 0; i < fsu.nr; i++) {
-		const fsu_root_t *x = &fsu.r[i]; struct stat st; if (stat(x->p, &st) || !S_ISDIR(st.st_mode)) continue;
-		const char *kind = x->home ? "home" : !strcmp(x->p, "/media") ? "drives" : fsu_under(x->p, fsu_shared_top) ? "shared" : !strncmp(x->p, fsu_debian, strlen(fsu_debian)) ? "debian"
+		const fsu_root_t *x = &fsu.r[i]; struct stat st; const char *w = strstr(x->p, "/.wine/drive_c"); int mine = w && fsu.kind == 1 && *nm && fsu_under(x->p, au_homes) && !fsu_under(x->p, fsu_shared_top);
+		if ((mine && w[14]) || (w && !mine && fsu_under(x->p, home_root)) || stat(x->p, &st) || !S_ISDIR(st.st_mode)) continue;   /* (of Wine's C: the drive alone) */
+		const char *kind = x->home ? "home" : mine ? "wine" : !strcmp(x->p, "/media") ? "drives" : fsu_under(x->p, fsu_shared_top) ? "shared" : !strncmp(x->p, fsu_debian, strlen(fsu_debian)) ? "debian"
 			: (!strcmp(x->p, "/usr") || !strcmp(x->p, "/etc") || !strcmp(x->p, "/opt")) ? "system" : "app";
 		sadd(&s, "%s{\"path\":", k++ ? "," : ""); sjson(&s, x->p); sadd(&s, ",\"kind\":\"%s\",\"write\":%s}", kind, x->lvl == FSU_RW ? "true" : "false");
 	}

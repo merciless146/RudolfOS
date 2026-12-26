@@ -974,6 +974,7 @@ static void fs_do(struct req *r, const char *op)
 		if (fsu_never(&st)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
 		if (!lstat(ta, &st)) { reply_err(r->fd, 409, "something with that name is already there"); return; }
 		if (!strcmp(op, "move")) {
+			if (fsu_is_root(fa)) { reply_err(r->fd, 403, "that place itself cannot be moved"); return; }
 			if (rename(fa, ta)) { int e = errno; reply_err(r->fd, e == EXDEV ? 409 : 500, e == EXDEV ? "another drive: copy it, then delete it" : strerror(e)); return; }
 			reply_ok(r->fd, "moved"); return;
 		}

@@ -135,6 +135,19 @@ o=$(t "GET fs/list?path=/home/acct1002/Documents" "GET fs/read?path=/home/acct10
 ok "24. a standard account: its own home, as acct1002" "$([ "$(echo "$o" | grep -c ' 200 ')" = 2 ] && echo 1)" "$o"
 o=$(t "GET fs/list?path=$R/uOth3/Documents&grant=deadbeefdeadbeefdeadbeefdeadbeef" "GET fs/list?path=$R/uAdm1" "GET fs/list?path=$H/Documents" "GET fs/read?path=$R/uAdm1/Documents/notes.txt")
 ok "25. ...never another account's folder, nor the administrator's home (403; a made-up answer counts for nothing)" "$([ "$(echo "$o" | grep -c ' 403 ')" = 4 ] && echo 1)" "$o"
+# ---- 1.6.5: Wine's own C: drive, the account's: a place of its own, read and written, but for Wine's windows folder
+sess uAdm1; C=$H/.wine/drive_c; G=$C/users/rudolf/StarportGE; mkdir -p $G/data $C/windows/system32 "$C/Program Files" "$C/ProgramData"; echo MZ > $G/Launcher.exe; echo d > $G/data/a.ogg; echo dll > $C/windows/system32/kernel32.dll; echo reg > $H/.wine/system.reg
+ln -s /home/rudolf/Documents $C/users/rudolf/Documents; ln -s /etc/shadow $C/users/rudolf/evil; ln -s ../../../../.local/share/keyrings $C/users/rudolf/kr; chown -hR 1001:1001 $H/.wine
+o=$(t "GET fs/places" "GET fs/list?path=$C" "GET fs/list?path=$C/users/rudolf")
+ok "31. Wine's C: in fs/places once, written; listed, the program in it; what leads to a secret is a link that is not followed" "$(hs "$o" "\"path\":\"$C\",\"kind\":\"wine\",\"write\":true" && [ "$(echo "$o" | sed -n 1p | grep -o '"kind":"wine"' | wc -l)" = 1 ] && echo "$o" | sed -n 2p | grep -q '"name":"windows"' && echo "$o" | sed -n 3p | grep -q '"name":"StarportGE","dir":true' && echo "$o" | sed -n 3p | grep -q '"name":"evil"[^}]*"bad":"link"' && echo 1)" "$o"
+o=$(t "GET fs/read?path=$C/users/rudolf/evil" "GET fs/list?path=$C/users/rudolf/kr" "GET fs/read?path=$H/.wine/system.reg" "GET fs/list?path=$H/.wine" "GET fs/read?path=$C/../../.local/share/keyrings/login.keyring")
+ok "32. ...nothing else hidden through it: a link to a secret, the keyring, the rest of .wine (403)" "$([ "$(echo "$o" | grep -c ' 403 ')" = 5 ] && echo 1)" "$o"
+o=$(t "POST fs/delete?path=$C/windows/system32/kernel32.dll" "POST fs/trash?path=$C/windows" "POST fs/move?from=$C/windows&to=$C/w2" "POST fs/write?path=$C/windows/x <$T/hello" "POST fs/trash?path=$C/users/rudolf" "POST fs/delete?path=$C/users" "POST fs/move?from=$C/users&to=$C/u2" "POST fs/trash?path=$C" "POST fs/delete?path=$C")
+ok "33. ...Wine's windows folder read only; the drive and its first folders never deleted or moved themselves (403)" "$([ "$(echo "$o" | grep -c ' 403 ')" = 9 ] && [ -f $C/windows/system32/kernel32.dll ] && [ -d $G ] && echo 1)" "$o"
+o=$(t "POST fs/trash?path=$G" "GET fs/trash-list"); n=$(echo "$o" | sed -n 1p | grep -c ' 200 ')
+ok "34. a program there: moved to the account's Trash, listed with where it was, nothing left behind" "$([ "$n" = 1 ] && [ ! -e $G ] && [ -f $H/.local/share/Trash/files/StarportGE/data/a.ogg ] && hs "$o" 'StarportGE' && echo 1)" "$o"
+sess uStd2; o=$(t "GET fs/list?path=$C" "GET fs/places")
+ok "35. ...another account's never; an account without Wine has no such place" "$(echo "$o" | sed -n 1p | grep -q ' 403 ' && ! hs "$o" '"kind":"wine"' && echo 1)" "$o"
 sess guest
 o=$(t "GET fs/list?path=$R/uOth3/Documents" "GET fs/list?path=$H" "GET fs/read?path=/home/acct1002/Documents/notes.txt" "POST fs/release?acct=uOth3" "POST fs/open?acct=uOth3&t=0123456789abcdef0123456789abcdef")
 ok "26. Guest: no account's folder or home, no permission (40x), says why" "$([ "$(echo "$o" | grep -c ' 40[03] ')" = 5 ] && hs "$o" 'Guest cannot' && echo 1)" "$o"
