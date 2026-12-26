@@ -60,6 +60,11 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ctype='application/json'):
         b = body.encode() if isinstance(body, str) else body
+        # (1.6.5, poll165_t.sh) DIR/slow.json {"API PATH": ms, "*": ms}: the answer as it was when asked, given that much later
+        sl = rd('slow.json') if self.path.startswith('/api/') else None
+        if sl:
+            try: m = json.loads(sl); w = self.path[5:].partition('?')[0]; time.sleep(min(60000, m.get(w, m.get('*', 0) if w not in ('events/wait', 'portal/poll') else 0)) / 1000)
+            except ValueError: pass
         try:
             self.send_response(code); self.send_header('content-type', ctype); self.send_header('content-length', str(len(b))); self.end_headers(); self.wfile.write(b)
         except Exception: pass

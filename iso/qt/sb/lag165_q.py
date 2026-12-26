@@ -5,7 +5,8 @@
 # are for one build against another on the same kind of machine, never for how a laptop feels (docs/latency-1.6.5.md).
 # The way there (an account on Standard, then Native) is comp164_q.py's.
 #   python3 lag165_q.py REL-DIR    (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root; LAG165_FIX=DIR holding latprobe and, to measure a
-#                                   build other than the release's own, rudolf-native)   LAG165_N, LAG165_ROUNDS
+#                                   build other than the release's own, rudolf-native; with rudolf-native-held too, the regular questions
+#                                   to rudolfd asked by the drawing thread as before 1.6.5, the two are compared in turns)   LAG165_N, LAG165_ROUNDS
 import os, sys, time, re, subprocess, shutil, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, QT); sys.path.insert(0, os.path.join(QT, 'host', 'fixtures'))
@@ -42,7 +43,8 @@ def make_drive(path):
     os.remove(D)
 # the extra disk: latprobe, this tree's rudolf-native, and what starts it with the tests' state file (where things are) and the readout
 FD = os.path.join(W, 'fix'); os.makedirs(FD); OWN = os.path.exists(os.path.join(FIX, 'rudolf-native'))
-for n in ['latprobe'] + ['rudolf-native'] * OWN: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
+HELD = os.path.exists(os.path.join(FIX, 'rudolf-native-held'))   # (1.6.5 Part 6, item 4: the same source with -DPOLL_HELD, asking as before)
+for n in ['latprobe'] + ['rudolf-native'] * OWN + ['rudolf-native-held'] * HELD: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
 open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_LAT=/tmp/nlat\nexec /tmp/rn.orig "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
 FIXIMG = os.path.abspath('lag165fix.img'); subprocess.run(['truncate', '-s', '16M', FIXIMG], check=True)
 subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'K165LAG', '-d', FD, FIXIMG], check=True)
@@ -143,6 +145,28 @@ try:
     ok('3. every input was seen on the screen (7 cases, none missed more than once in twenty)', len(C) == 7 and all(d['n'] and d['missed'] * 20 <= d['n'] for d in C), [(d['name'], d['n'], d['missed'], d.get('error')) for d in C])
     ok('4. the numbers are steady: each case\'s rounds within 5 ms or a quarter of each other', all(d['n'] and d['spread_ms'] <= max(5, d['first_ms']['p50'] / 4) for d in C), [(d['name'], d.get('round_p50')) for d in C])
     if OWN: ok('5. rudolf-native timed the same inputs itself', all(d.get('inside') for d in C), [(d['name'], d.get('inside')) for d in C])
+    # ---- Part 6, item 4: with the real rudolfd, what the main thread waits for it, and what letters and drags feel of it: both builds in turns
+    if OWN and HELD:
+        NUM['held'] = []
+        def held(t): return {m[0]: (int(m[1]), float(m[2]), float(m[3])) for m in re.findall(r'^held (\S+) (\d+) (\S+) (\S+)$', t, re.M)}
+        for turn, b in enumerate(('rudolf-native-held', 'rudolf-native') * 2):
+            sh(f"cp /tmp/fx/{b} /tmp/rn.new; rm -f /tmp/nstate /tmp/nlat; P0=$(pgrep -f 'rn[.]orig [-]-rudolf-kiosk|rudolf-native [-]-rudolf-kiosk'); mv /tmp/rn.new /tmp/rn.orig; kill $P0; sleep 3; kill -9 $P0 2>/dev/null; for i in $(seq 1 60); do [ -s /tmp/nstate ] && break; sleep 2; done; head -2 /tmp/nstate", 200)
+            time.sleep(25); st = state(); h = hit(st, 'start \\S+')
+            if st_get(st, 'user') != 'boss' or not h: ok(f'6. {b} started again, the session going on', False, st[:500]); break
+            at(*h); time.sleep(2); g.q.type('notepad'); time.sleep(2); g.q.key('ret')
+            for _ in range(20):
+                time.sleep(3)
+                if re.search(r'^client .* app=notepad ', state(), re.M): break
+            time.sleep(12); P = L.places(state())
+            if not P['note']: ok('6. Notepad again', False); break
+            time.sleep(6); a = held(lat()); t0 = time.time(); C2 = L.run([c for c in L.rest(P) if c[0] in ('key-app', 'drag')], probe, lambda: '', '60', '4'); time.sleep(6); z = held(lat()); dt = time.time() - t0
+            d = {k: [v[0] - a.get(k, (0, 0))[0], round(v[1] - a.get(k, (0, 0))[1], 1), v[2]] for k, v in z.items() if v[0] > a.get(k, (0, 0))[0]}; tot = sum(v[1] for v in d.values())
+            NUM['held'].append({'build': b, 'seconds': round(dt), 'waited_ms': round(tot, 1), 'by': d, 'cases': C2})
+            out(f'turn {turn + 1}: {b}: in {dt:.0f} s the main thread waited {tot:.0f} ms for rudolfd'); print(L.table(C2)); LOG.write(L.table(C2) + '\n')
+            for k, v in sorted(d.items(), key=lambda x: -x[1][1]): out(f'   {k}: {v[0]} times, {v[1]} ms, the longest {v[2]} ms')
+        H = NUM['held']
+        if len(H) == 4:
+            w = [x['waited_ms'] / x['seconds'] for x in H]; ok('6. the main thread waits less than a tenth of what it did for rudolfd', max(w[1], w[3]) * 10 <= min(w[0], w[2]), w)
 except RuntimeError as e:
     ok('the run went on: ' + str(e), False)
 finally:

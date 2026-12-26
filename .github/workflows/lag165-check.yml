@@ -4,15 +4,16 @@ name: Input delay
 #   - host: lag165_t.sh under Xvfb: this tree's rudolf-native, timed from outside (latprobe.c) and by itself, the two compared, the numbers'
 #     steadiness, and nothing typed on the sign-in or lock screen counted (lag165-host.json). Then main's
 #     rudolf-native and this one in turns on the same machine, twice each, from outside with the readout off: what a change gained or lost;
+#     And poll165_t.sh (Part 6, item 4): nothing waits when rudolfd is slow, or not there;
 #   - qemu: lag165_q.py on the newest beta's native desktop with this tree's rudolf-native in its place (lag165-qemu.json).
 # The numbers are an artifact and the job's summary; nothing is published.
 on:
   workflow_dispatch:
   push:
     branches: ['lag165-*']
-    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
   pull_request:
-    paths: ['iso/qt/host/lag165_t.sh', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   host:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -30,6 +31,18 @@ jobs:
           sh iso/qt/host/lag165_t.sh | tee host.txt
           { echo '### The input delay under Xvfb'; echo '```'; sed -n '/^case /,/^drag-behind/p' host.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
           ! grep -q '^FAIL' host.txt && grep -q '^PASS 9' host.txt
+      - name: rudolfd slow, and not there at all (poll165_t.sh), then main's rudolf-native beside this one with it slow
+        if: always()
+        run: |
+          sh iso/qt/host/poll165_t.sh | tee host-poll.txt
+          git fetch -q --depth 1 origin main && git show FETCH_HEAD:iso/sys/rudolf-native.c > iso/sys/rudolf-native-main.c
+          B() { gcc -O2 -w -o $1 $2 $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; }
+          B native-main iso/sys/rudolf-native-main.c; B native-this iso/sys/rudolf-native.c; rm iso/sys/rudolf-native-main.c
+          for t in main-1 this-1 main-2 this-2; do for ms in 30 250; do
+            echo "== $t, every answer $ms ms late"; POLL165_OUTSIDE=1 POLL165_SLOW=$ms sh iso/qt/host/poll165_t.sh $PWD/native-${t%-*} | sed -n '/^# every/,$p'
+          done; done | tee host-pollturns.txt || true
+          { echo '### rudolfd slow: main and this in turns'; echo '```'; cat host-pollturns.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          ! grep -q '^FAIL' host-poll.txt && grep -q '^PASS 12' host-poll.txt
       - name: main's rudolf-native and this one in turns, from outside
         if: always()
         run: |
@@ -45,7 +58,7 @@ jobs:
         with: {name: lag165-host, retention-days: 30, path: "lag165-host*.json\nhost*.txt"}
   qemu:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -62,6 +75,7 @@ jobs:
         run: |
           mkdir -p fix && gcc -O2 -static -o fix/latprobe iso/qt/host/fixtures/latprobe.c -lXtst -lXi -lXext -lX11 -lxcb -lXau -lXdmcp 2>/dev/null
           gcc -O2 -Wno-deprecated-declarations -o fix/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+          gcc -O2 -DPOLL_HELD -Wno-deprecated-declarations -o fix/rudolf-native-held iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
           ls -la fix && echo "LAG165_FIX=$PWD/fix" >> $GITHUB_ENV
       - name: The release
         env: {GH_TOKEN: '${{ github.token }}'}

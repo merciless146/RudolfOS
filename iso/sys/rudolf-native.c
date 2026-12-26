@@ -147,7 +147,7 @@ static int work_h(void) { return SH - TOPRES - (tb_side() ? 0 : BARH); }
 
 /* ------------------------------------------------------------------ rudolfd over HTTP (127.0.0.1) */
 /* one request; the status code (0: rudolfd did not answer); *out (may be NULL) gets the body, NUL-terminated */
-static int http(const char *method, const char *path, const void *body, size_t blen, GByteArray **out)
+static int http_ask(const char *method, const char *path, const void *body, size_t blen, GByteArray **out)
 {
 	if (out) *out = NULL;
 	int s = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0); if (s < 0) return 0;
@@ -168,6 +168,66 @@ static int http(const char *method, const char *path, const void *body, size_t b
 	}
 	if (b) g_byte_array_free(b, TRUE);
 	return code;
+}
+/* ---- 1.6.5 (docs/plan-1.6.5.md Part 6, item 4): what the desktop asks rudolfd over and over is asked off the thread that draws
+   A key, a click or a drag used to wait whenever one of the shell's regular questions was on its way (the settings every 3 s, the
+   network, volume, battery and sharing every 10 s, the microphone, remote access, Bluetooth's question…), for as long as rudolfd took.
+   Now a Poll is asked by a thread of its own (poll_thread, 4 at a time at most, never the same one twice at once), and what was read is
+   then used by the very code that used to ask: while a Poll's answers are in (PIN), http() on the main thread gives them for the same
+   requests, and asks for any other as before. Nothing but the asking is done outside the main thread.
+   An answer can be older than what has happened since. It is let go, and asked for again, when meanwhile
+     - this program wrote something to rudolfd (WGEN: http() counts every request but a GET, as it starts and as it ends; not the portal thread's regular one, which changes nothing);
+     - the main thread asked for the same thing itself (a page said that it saved: newer);
+     - another account is signed in, or the screen was locked or unlocked.
+   (not one with "keep": it tells rudolfd something, and its answer is for what it told.) */
+enum { POLLQ = 4 };
+typedef struct Poll { GSourceFunc use; GSourceFunc ask; int keep;   /* what uses the answers; what asks (again) */
+	int n; struct { const char *m; char p[200]; int code; GByteArray *b; } q[POLLQ]; int fly, stale, wgen, locked; char who[80]; } Poll;
+static Poll *PIN; static GSList *PFLY; static GThread *MAIN_T; static int WGEN; static int POLL_DROP, POLL_N;
+/* (for the tests, with the input delay's readout: what the main thread itself waited for, by request) */
+typedef struct { int n; double ms, max; } Held; static GHashTable *HELD; static int HELD_ON;
+static void held_add(const char *m, const char *path, double ms)
+{
+	char k[80]; snprintf(k, sizeof k, "%s:%.*s", m, (int)MIN(strcspn(path, "?"), 60), path); if (!HELD) HELD = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+	Held *h = g_hash_table_lookup(HELD, k); if (!h) g_hash_table_insert(HELD, g_strdup(k), h = g_new0(Held, 1)); h->n++; h->ms += ms; h->max = MAX(h->max, ms);
+}
+static int poll_has(const Poll *p, const char *m, const char *path) { for (int i = 0; p && i < p->n; i++) if (!strcmp(p->q[i].m, m) && !strcmp(p->q[i].p, path)) return i + 1; return 0; }
+static int http(const char *method, const char *path, const void *body, size_t blen, GByteArray **out)
+{
+	int mine = MAIN_T && g_thread_self() == MAIN_T, w = strcmp(method, "GET") != 0, i;
+	if (mine && !blen && (i = poll_has(PIN, method, path))) {
+		GByteArray *b = PIN->q[i - 1].b; if (out) { *out = NULL; if (b) { *out = g_byte_array_sized_new(b->len); g_byte_array_append(*out, b->data, b->len); } } return PIN->q[i - 1].code; }
+	if (mine) for (GSList *l = PFLY; l; l = l->next) if (poll_has(l->data, method, path)) ((Poll *)l->data)->stale = 1;
+	if (w) g_atomic_int_inc(&WGEN);
+	gint64 t = mine && HELD_ON ? g_get_monotonic_time() : 0; int c = http_ask(method, path, body, blen, out);
+	if (t) held_add(method, path, (g_get_monotonic_time() - t) / 1000.0);
+	if (w) g_atomic_int_inc(&WGEN); return c;
+}
+static void poll_free(Poll *p) { for (int i = 0; i < p->n; i++) if (p->q[i].b) { g_byte_array_free(p->q[i].b, TRUE); p->q[i].b = NULL; } }
+static gboolean poll_in(gpointer d)
+{
+	Poll *p = d; p->fly = 0; PFLY = g_slist_remove(PFLY, p);
+	int old = !p->keep && (p->stale || p->wgen != g_atomic_int_get(&WGEN) || strcmp(p->who, USER_ID) || p->locked != LOCKED);
+	if (!old) { POLL_N++; PIN = p; p->use(NULL); PIN = NULL; } else POLL_DROP++;
+	poll_free(p); if (old) p->ask(NULL); return G_SOURCE_REMOVE;
+}
+static void poll_thread(gpointer d, gpointer u)
+{
+	(void)u; Poll *p = d; for (int i = 0; i < p->n; i++) p->q[i].code = http_ask(p->q[i].m, p->q[i].p, NULL, 0, &p->q[i].b);
+	g_idle_add_full(G_PRIORITY_DEFAULT, poll_in, p, NULL);
+}
+static gpointer poll_tell(gpointer d) { poll_thread(d, NULL); return NULL; }   /* (the heartbeat and game mode: never behind four slow answers) */
+/* asked now, unless it is on its way already: METHOD, PATH, ... NULL (each path written out whole: winapi.py reads them) */
+static gboolean poll_go(Poll *p, GSourceFunc ask, GSourceFunc use, ...)
+{
+	if (p->fly) return G_SOURCE_CONTINUE; static GThreadPool *T; if (!T) T = g_thread_pool_new(poll_thread, NULL, 4, FALSE, NULL);
+	p->ask = ask; p->use = use; p->n = 0; p->stale = 0; va_list a; va_start(a, use);
+	for (const char *m; p->n < POLLQ && (m = va_arg(a, const char *)); p->n++) { p->q[p->n].m = m; p->q[p->n].b = NULL; p->q[p->n].code = 0; snprintf(p->q[p->n].p, sizeof p->q[0].p, "%s", va_arg(a, const char *)); }
+	va_end(a); p->wgen = g_atomic_int_get(&WGEN); p->locked = LOCKED; snprintf(p->who, sizeof p->who, "%s", USER_ID);
+#ifdef POLL_HELD   /* (for measuring only: asked by the main thread, as before 1.6.5) */
+	if (p->keep) http(p->q[0].m, p->q[0].p, NULL, 0, NULL); use(NULL); return G_SOURCE_CONTINUE;
+#endif
+	p->fly = 1; PFLY = g_slist_prepend(PFLY, p); if (p->keep) g_thread_unref(g_thread_new("tell", poll_tell, p)); else g_thread_pool_push(T, p, NULL); return G_SOURCE_CONTINUE;
 }
 static char *http_text(const char *path, int *code)
 {
@@ -2239,9 +2299,12 @@ static char *lat_text(int all)
 	for (int k = 0; k < LAT_KINDS; k++) { LatK *l = &LATK[k]; int m = MIN(l->n, LAT_KEEP);
 		g_string_append_printf(g, "%s %d %d %.1f %.1f %.1f %.1f\n", LAT_NAME[k], m, l->n, lat_pc(l->ms, m, .5), lat_pc(l->ms, m, .95), lat_pc(l->wait, m, .5), lat_pc(l->wait, m, .95));
 		if (all && m) { g_string_append_printf(g, "%s-each", LAT_NAME[k]); for (int i = l->n - m; i < l->n; i++) g_string_append_printf(g, " %.2f/%.2f", l->ms[i % LAT_KEEP], l->wait[i % LAT_KEEP]); g_string_append_c(g, '\n'); } }
+	/* (Part 6, item 4) what the main thread waited for rudolfd itself: METHOD:PATH TIMES TOTAL-MS LONGEST-MS; the answers used, and let go as too old */
+	if (all) { g_string_append_printf(g, "polls %d %d\n", POLL_N, POLL_DROP); GHashTableIter it; gpointer k, v; if (HELD) for (g_hash_table_iter_init(&it, HELD); g_hash_table_iter_next(&it, &k, &v);) { Held *h = v; g_string_append_printf(g, "held %s %d %.1f %.1f\n", (char *)k, h->n, h->ms, h->max); } }
 	return g_string_free(g, FALSE);
 }
 static gboolean lat_write(gpointer d) { (void)d; LAT_WT = 0; if (!LATF) return G_SOURCE_REMOVE; char *t = lat_text(1), *f = g_strdup_printf("%s.tmp", LATF); if (g_file_set_contents(f, t, -1, NULL)) rename(f, LATF); g_free(f); g_free(t); return G_SOURCE_REMOVE; }
+static gboolean lat_write_now(gpointer d) { (void)d; if (!LAT_WT) lat_write(NULL); return G_SOURCE_CONTINUE; }
 static void lat_add(int k, double t0, double rx)
 {
 	XSync(DPY, False); double now = lat_now(), ms = now - t0; if (ms < 0 || ms > 5000) return;
@@ -4595,13 +4658,17 @@ static gboolean tick_settings(gpointer d)
 	if (g != S.gen || strcmp(a, S.acct) || notes != S.notes || (WALL_MISS && wp != S.wallpaper)) { int newg = g != S.gen; settings_load(); if (newg) apps_load(); }
 	return G_SOURCE_CONTINUE;
 }
+static gboolean ask_settings(gpointer d) { (void)d; static Poll P; return poll_go(&P, ask_settings, tick_settings, "GET", "/api/desktop/settings", NULL); }
 static gboolean tick_tray(gpointer d) { (void)d; tray_load(); return G_SOURCE_CONTINUE; }
+static gboolean ask_tray(gpointer d) { (void)d; static Poll P; return poll_go(&P, ask_tray, tick_tray, "GET", "/api/net", "GET", "/api/volume", "GET", "/api/power/status", "GET", "/api/share/served", NULL); }
 /* (call59.js call59Poll: every 5 s, the apps using a microphone and whether it is muted) */
 static gboolean tick_mic(gpointer d) { (void)d; if (!USER_ID[0]) { if (MIC_N) { MIC_N = 0; bar_redraw(); } return G_SOURCE_CONTINUE; } JV *v = jget("/api/mic"); int n = 0, m = 0;
 	if (v) { JV *u = jprop(v, "users"); n = u && u->t == 4 ? u->len : 0; m = jbool(v, "muted"); } jfree(v); if (n != MIC_N || m != MIC_MUTED) { MIC_N = n; MIC_MUTED = m; bar_redraw(); } return G_SOURCE_CONTINUE; }
+static gboolean ask_mic(gpointer d) { static Poll P; return USER_ID[0] ? poll_go(&P, ask_mic, tick_mic, "GET", "/api/mic", NULL) : tick_mic(d); }
 static gboolean tick_clock(gpointer d) { (void)d; char o[32]; snprintf(o, sizeof o, "%s", CLOCK_T); clock_text(); if (strcmp(o, CLOCK_T)) { bar_redraw(); wg_dirty_kind("clock"); wg_dirty_kind("cal"); if (SAREA && SIGN && gtk_widget_get_visible(SIGN)) gtk_widget_queue_draw(SAREA); } if (S.dyn[0] && !S.wpimg) wall_make(); if (S.nl && S.nlsched) gamma_apply(); return G_SOURCE_CONTINUE; }
 /* the session's watchdog and trial need to hear from the desktop, as the page's heartbeat */
-static gboolean tick_heart(gpointer d) { (void)d; http("POST", "/api/heartbeat", NULL, 0, NULL); return G_SOURCE_CONTINUE; }
+static gboolean heart_said(gpointer d) { (void)d; return G_SOURCE_CONTINUE; }
+static gboolean tick_heart(gpointer d) { (void)d; static Poll P = { .keep = 1 }; return poll_go(&P, tick_heart, heart_said, "POST", "/api/heartbeat", NULL); }   /* (sent only while this loop goes round, as before) */
 
 /* ------------------------------------------------------------------ the page's menus and dialogs, drawn by the shell
    (1.6.0 Part 12, item 1's second part) the right-click menus as the page's cmenu draws them (.ctx.cmenu: a white box,
@@ -6119,6 +6186,7 @@ static gboolean wg_mon(gpointer d)
 		snprintf(MON_MEM, sizeof MON_MEM, "%.0f / %.0f MB", floor((t->n - a->n) / 1048576 + .5), floor(t->n / 1048576 + .5)); }
 	jfree(v); wg_dirty_kind("mon"); return G_SOURCE_CONTINUE;
 }
+static gboolean ask_mon(gpointer d) { (void)d; static Poll P; return poll_go(&P, ask_mon, wg_mon, "GET", "/api/stats", NULL); }
 /* ---- the weather (weather47.js weatherLoc, wxF, wxT; shell25.js weatherNow): Open-Meteo's forecast for the place
    chosen in Weather (bd95wloc), else for the city of System Settings' time zone (looked up with Open-Meteo's geocoding;
    kept here), else it asks */
@@ -6214,7 +6282,7 @@ static void wg_rebuild(void)
 	note_unfocus();
 	if (WG_MON_T) { g_source_remove(WG_MON_T); WG_MON_T = 0; } if (WG_WX_T) { g_source_remove(WG_WX_T); WG_WX_T = 0; } if (WG_WXR_T) { g_source_remove(WG_WXR_T); WG_WXR_T = 0; }
 	for (int i = 0; i < NWG; i++) { WG[i].dirty = 1; }
-	if (USER_ID[0] && wg_kind_n("mon")) { wg_mon(NULL); WG_MON_T = g_timeout_add_seconds(3, wg_mon, NULL); }
+	if (USER_ID[0] && wg_kind_n("mon")) { wg_mon(NULL); WG_MON_T = g_timeout_add_seconds(3, ask_mon, NULL); }
 	if (USER_ID[0] && wg_kind_n("weather")) { WX_ST = 0; WX_N = 0; wx_go(); WG_WX_T = g_timeout_add_seconds(15 * 60, wx_tick, NULL); }
 	if (DESKAREA) gtk_widget_queue_draw(DESKAREA); state_write();
 }
@@ -7201,9 +7269,10 @@ static void mob_set(int on) { if (MOB_ID < 0) return; MOB_ON = on; if (FLAREA) g
 /* (1.6.0 Part 3: the cellular connection's notices, rudolfd's mobile/notes, as the page's notify shows them: a toast and the centre) */
 static long CELL_SEEN = -1;
 static void fget_note4(void *v, const char *k, char *o, size_t n) { const char *const *f = v; snprintf(o, n, "%s", !strcmp(k, "t") ? f[0] : !strcmp(k, "b") ? f[1] : !strcmp(k, "k") ? f[2] : !strcmp(k, "at") ? f[3] : ""); }
+static void cell_q(char *q, size_t n) { snprintf(q, n, "/api/mobile/notes?since=%ld", CELL_SEEN < 0 ? 0 : CELL_SEEN); }
 static gboolean tick_cell(gpointer d)
 {
-	(void)d; char q[64]; snprintf(q, sizeof q, "/api/mobile/notes?since=%ld", CELL_SEEN < 0 ? 0 : CELL_SEEN); JV *v = jget(q); if (!v) return G_SOURCE_CONTINUE;
+	(void)d; char q[64]; cell_q(q, sizeof q); JV *v = jget(q); if (!v) return G_SOURCE_CONTINUE;
 	long last = (long)jnum(v, "last", 0); JV *a = jprop(v, "notes");
 	if (CELL_SEEN >= 0 && USER_ID[0]) for (int i = 0; a && a->t == 4 && i < a->len; i++) { JV *o = jat(a, i); char t[160] = "", b[300] = "", at[40];
 		jstr(o, "t", t, sizeof t); jstr(o, "b", b, sizeof b); snprintf(at, sizeof at, "%.0f", g_get_real_time() / 1000.0);
@@ -7211,6 +7280,7 @@ static gboolean tick_cell(gpointer d)
 		const char *f[4] = {t, b, "info", at}; nt_notef(fget_note4, (void *)f); toast_text(t, b, 8000); }
 	CELL_SEEN = last; jfree(v); return G_SOURCE_CONTINUE;
 }
+static gboolean ask_cell(gpointer d) { (void)d; static Poll P; char q[64]; cell_q(q, sizeof q); return poll_go(&P, ask_cell, tick_cell, "GET", q, NULL); }
 static void air_read(void) { JV *v = jget("/api/mobile/airplane"); if (v) AIR_ON = jbool(v, "on"); jfree(v); }
 static gboolean air_done(gpointer p) { AIR_ON = GPOINTER_TO_INT(p) - 1; if (FLK == FL_QS && FLAREA) gtk_widget_queue_draw(FLAREA); return G_SOURCE_REMOVE; }
 static gpointer air_thread(gpointer p) { char q[48]; snprintf(q, sizeof q, "/api/mobile/airplane?on=%d", GPOINTER_TO_INT(p)); http("POST", q, NULL, 0, NULL);
@@ -9190,7 +9260,7 @@ static gpointer pt_thread(gpointer d)
 	(void)d;
 	for (;;) {
 		if (USER_ID[0] && !LOCKED) {
-			GByteArray *b = NULL; int c = http("POST", "/api/portal/poll", NULL, 0, &b);   /* (rudolfd answers the portal's requests to POST only) */
+			GByteArray *b = NULL; int c = http_ask("POST", "/api/portal/poll", NULL, 0, &b);   /* (rudolfd answers the portal's requests to POST only) */
 			if (c == 200 && b) { JV *v = jparse((char *)b->data), *r = jprop(v, "requests"); GString *ids = g_string_new(NULL);
 				for (int i = 0; r && r->t == 4 && i < r->len; i++) { char id[64] = ""; jstr(r->v[i], "id", id, sizeof id); if (pt_id_ok(id)) { if (ids->len) g_string_append_c(ids, ','); g_string_append(ids, id); } }
 				g_idle_add(pt_got, g_string_free(ids, FALSE)); jfree(v); }
@@ -9917,6 +9987,17 @@ static gboolean tick_idle(gpointer d)
 	state_write(); return G_SOURCE_CONTINUE;
 }
 
+/* (1.6.5 Part 6, item 4) while somebody is there only the time since the last input is asked, off the main thread. Once it is long enough for
+   anything to be decided (the screen saver, the lock, sleep: a minute at the least; 45 s here), tick_idle asks everything itself, at that
+   moment, as before: nothing is ever locked or put to sleep on an answer that waited, and nobody is typing then */
+static gboolean idle_in(gpointer d)
+{
+	(void)d; if (!USER_ID[0] || !WM_OK) return G_SOURCE_CONTINUE; long long ms = idle_ms(); PIN = NULL;
+	double m = .75; if (SYS.sson && SYS.ssmin > 0) m = fmin(m, SYS.ssmin); if (SYS.lockmin > 0) m = fmin(m, SYS.lockmin); if (SYS.suspmin > 0) m = fmin(m, SYS.suspmin);
+	if (ms < 0) return G_SOURCE_CONTINUE; if (ms < m * 60000) { IDLE_N++; state_write(); return G_SOURCE_CONTINUE; } return tick_idle(NULL);
+}
+static gboolean ask_idle(gpointer d) { (void)d; static Poll P; return !USER_ID[0] || !WM_OK ? G_SOURCE_CONTINUE : poll_go(&P, ask_idle, idle_in, "GET", "/api/idle", NULL); }
+
 /* ------------------------------------------------------------------ the clipboard (1.5.9, 12.3c)
    On Standard Chromium is the desktop and never closes, so what was copied in Oracle stays on the clipboard; here Oracle's Chromium
    goes with its last window, and its clipboard with it. While it runs, what is copied is kept here (text) and put back on the
@@ -9998,17 +10079,21 @@ static long gm61_pid(Window w)
 	if (XGetWindowProperty(DPY, w, A_NPID, 0, 1, False, XA_CARDINAL, &type, &fmt, &n, &after, &d) == Success && d) { if (n == 1 && fmt == 32) p = (long)*(unsigned long *)d; XFree(d); }
 	return p;
 }
-static gboolean gm61_tick(gpointer d)
+static char GM61_Q[200];   /* (1.6.5 Part 6, item 4: what rudolfd was last told, "" = off; told off the main thread) */
+static gboolean gm61_tick(gpointer d);
+static gboolean gm61_told(gpointer d)
 {
-	(void)d; Client *c = USER_ID[0] && DPY ? gm61_full() : NULL; int on = 0;
-	if (c) { char p[160]; GByteArray *b = NULL; long pid = gm61_pid(c->w);
-		snprintf(p, sizeof p, "/api/game/on?src=native&kind=%s&pid=%ld", c->app ? "page" : c->ak[0] ? "oracle" : "linux", pid > 1 ? pid : 0);
-		if (http("POST", p, NULL, 0, &b) == 200 && b) { g_byte_array_append(b, (const guint8 *)"", 1); JV *v = jparse((char *)b->data); on = v && jbool(v, "enabled"); jfree(v); }
-		if (b) g_byte_array_free(b, TRUE); }
-	else if (GM61_ON) http("POST", "/api/game/off?src=native", NULL, 0, NULL);
+	(void)d; int on = 0; if (GM61_Q[0]) { GByteArray *b = NULL; if (http("POST", GM61_Q, NULL, 0, &b) == 200 && b) { JV *v = jparse((char *)b->data); on = v && jbool(v, "enabled"); jfree(v); } if (b) g_byte_array_free(b, TRUE); }
 	int was = GM61_ON; GM61_ON = on;
 	if (was && !on && GM61_HELD) { char t[160]; snprintf(t, sizeof t, "%d notification%s came in. They are in the notification centre.", GM61_HELD, GM61_HELD == 1 ? "" : "s"); GM61_HELD = 0; toast_text("While you were playing", t, 6000); }
 	return TRUE;
+}
+static gboolean gm61_tick(gpointer d)
+{
+	(void)d; static Poll P = { .keep = 1 }; if (P.fly) return TRUE; Client *c = USER_ID[0] && DPY ? gm61_full() : NULL; int was = GM61_ON;
+	if (c) { long pid = gm61_pid(c->w); snprintf(GM61_Q, sizeof GM61_Q, "/api/game/on?src=native&kind=%s&pid=%ld", c->app ? "page" : c->ak[0] ? "oracle" : "linux", pid > 1 ? pid : 0);
+		return poll_go(&P, gm61_tick, gm61_told, "POST", GM61_Q, NULL); }
+	GM61_Q[0] = 0; return was ? poll_go(&P, gm61_tick, gm61_told, "POST", "/api/game/off?src=native", NULL) : TRUE;
 }
 /* a pop-up held while a game is full screen (kept in the centre by whoever sent it, as with Do not disturb) */
 static int gm61_hold(const char *kind) { if (!GM61_ON || !strcmp(kind, "error")) return 0; GM61_HELD++; return 1; }
@@ -10063,6 +10148,11 @@ static gboolean lxp_tick(gpointer d)
 		if (n) { char t[8]; snprintf(t, sizeof t, "%d", (sum + n / 2) / n); tbp_set(c, t); g_hash_table_add(LXP_ON, key); }
 		else if (g_hash_table_contains(LXP_ON, key)) { tbp_set(c, ""); g_hash_table_remove(LXP_ON, key); } }
 	jfree(v); return G_SOURCE_CONTINUE;
+}
+static gboolean ask_lxp(gpointer d)   /* (asked only while a Linux app's window is there) */
+{
+	static Poll P; int any = 0; for (GList *l = CLIENTS; l; l = l->next) if (lxp_linux(l->data)) any = 1;
+	return any && USER_ID[0] && WM_OK && DPY ? poll_go(&P, ask_lxp, lxp_tick, "POST", "/api/portal/progress", NULL) : lxp_tick(d);
 }
 static void toast_addf(AppWin *from, const char *sid, FGet g, void *v)
 {
@@ -10170,6 +10260,8 @@ static gboolean tick_devlink(gpointer d)
 	jfree(v); state_write(); return G_SOURCE_CONTINUE;
 }
 
+static gboolean ask_devlink(gpointer d) { (void)d; static Poll P; return poll_go(&P, ask_devlink, tick_devlink, "GET", "/api/devlink", NULL); }
+
 /* ------------------------------------------------------------------ remote access (1.5.0 Part 5; 1.6.3 Part 3, PR 6's known difference)
    The page (remote50.js) asks whether to allow a remote connection (rmAsk) and shows who is connected, with End (rmBar). On the
    native desktop every page is a page of one app, which no longer asks or shows them (the question would have come up inside
@@ -10256,8 +10348,7 @@ static void rm_bar(const char *t)
 }
 static gboolean tick_remote(gpointer d)
 {
-	(void)d; if (RM_SKIP > 0) { RM_SKIP--; return G_SOURCE_CONTINUE; }   /* (off: asked every 4 s) */
-	JV *v = jget("/api/remote"); int on = v && jbool(v, "on");
+	(void)d; JV *v = jget("/api/remote"); int on = v && jbool(v, "on");
 	JV *p = on ? jprop(v, "pending") : NULL, *s = on ? jprop(v, "session") : NULL; char id[20] = "", u[100] = "", f[64] = "";
 	if (p && p->t == 5) { jstr(p, "id", id, sizeof id); jstr(p, "user", u, sizeof u); jstr(p, "from", f, sizeof f); }
 	if (id[0] && rm_id_ok(id) && strcmp(id, RM_PEND) && strcmp(id, RM_DONE)) rm_ask(id, u, f, (long long)jnum(p, "time", 0));
@@ -10270,6 +10361,8 @@ static gboolean tick_remote(gpointer d)
 	} else rm_bar(NULL);
 	RM_ON = on; RM_SKIP = on ? 0 : 1; jfree(v); state_write(); return G_SOURCE_CONTINUE;
 }
+
+static gboolean ask_remote(gpointer d) { (void)d; static Poll P; if (RM_SKIP > 0) { RM_SKIP--; return G_SOURCE_CONTINUE; }   /* (off: asked every 4 s) */ return poll_go(&P, ask_remote, tick_remote, "GET", "/api/remote", NULL); }
 
 /* ------------------------------------------------------------------ Bluetooth's pairing question (1.5.1; 1.6.3 Part 3, PR 6's known difference)
    The page (bt51.js btAskBox) asks it wherever you are: a phone's code to compare, a device asking to pair, a code to type on a
@@ -10325,6 +10418,8 @@ static gboolean tick_btask(gpointer d)
 	else if (BTQ_T >= 0) btq_hide();
 	jfree(v); state_write(); return G_SOURCE_CONTINUE;
 }
+
+static gboolean ask_btask(gpointer d) { static Poll P; return USER_ID[0] ? poll_go(&P, ask_btask, tick_btask, "GET", "/api/bt/ask", NULL) : tick_btask(d); }
 
 /* ------------------------------------------------------------------ a new keyboard asked about (1.6.4, docs/plan-1.6.4.md Part 13, items 1 and 2;
    built by Claude in Freebuff's place, the owner 2026-12-07)
@@ -10400,6 +10495,8 @@ static void usbq_check(void)
 	else if (v && USBQ_DEV[0]) usbq_hide();   /* (rudolfd not answering: the box kept as it is) */
 	jfree(v); state_write();
 }
+static gboolean usbq_in(gpointer d) { (void)d; if (USER_ID[0] && !LOCKED) usbq_check(); return G_SOURCE_CONTINUE; }
+static gboolean ask_usbq(gpointer d) { (void)d; static Poll P; return USER_ID[0] && !LOCKED ? poll_go(&P, ask_usbq, usbq_in, "GET", "/api/usb/hold", NULL) : G_SOURCE_CONTINUE; }
 static gboolean usbin_say(gpointer d)
 {
 	(void)d; USBIN_TO = 0; if (!USBIN || !USBIN->len) return G_SOURCE_REMOVE;
@@ -10424,7 +10521,7 @@ static gboolean tick_usbq(gpointer d)
 	(void)d; int up = USER_ID[0] && !LOCKED;
 	if (!up) { USBQ_UP = 0; if (USBQ_DEV[0]) { usbq_hide(); state_write(); } return G_SOURCE_CONTINUE; }   /* (asked once signed in, as the page's box under its sign-in screen) */
 	if (!USBQ_UP) { USBQ_UP = 1; USBQ_WANT = 1; http("POST", "/api/usb/hold/asker?on=1", NULL, 0, NULL); }   /* (signed in, or unlocked: the question can be asked) */
-	if (USBQ_WANT || (USBQ_DEV[0] && ++USBQ_N % 3 == 0)) { USBQ_WANT = 0; usbq_check(); }
+	if (USBQ_WANT || (USBQ_DEV[0] && ++USBQ_N % 3 == 0)) { USBQ_WANT = 0; ask_usbq(NULL); }
 	return G_SOURCE_CONTINUE;
 }
 
@@ -10508,12 +10605,14 @@ static void bfq_check(void)
 	else if (v && BFQ_ID[0]) bfq_hide();   /* (rudolfd not answering: the box kept as it is) */
 	jfree(v); state_write();
 }
+static gboolean bfq_in(gpointer d) { (void)d; if (USER_ID[0] && !LOCKED) bfq_check(); return G_SOURCE_CONTINUE; }
+static gboolean ask_bfq(gpointer d) { (void)d; static Poll P; return USER_ID[0] && !LOCKED ? poll_go(&P, ask_bfq, bfq_in, "GET", "/api/bt/files", NULL) : G_SOURCE_CONTINUE; }
 static gboolean tick_bfq(gpointer d)
 {
 	(void)d; int up = USER_ID[0] && !LOCKED;
 	if (!up) { BFQ_UP = 0; if (BFQ_ID[0] || BFQ_SAID[0]) { bfq_hide(); state_write(); } return G_SOURCE_CONTINUE; }   /* (asked once signed in, as the page's box under its sign-in screen) */
 	if (!BFQ_UP) { BFQ_UP = 1; BFQ_WANT = 1; }   /* (signed in, or unlocked: a question waiting is asked now) */
-	if (BFQ_WANT || (BFQ_ID[0] && ++BFQ_N % 3 == 0)) { BFQ_WANT = 0; bfq_check(); }
+	if (BFQ_WANT || (BFQ_ID[0] && ++BFQ_N % 3 == 0)) { BFQ_WANT = 0; ask_bfq(NULL); }
 	return G_SOURCE_CONTINUE;
 }
 
@@ -11526,6 +11625,7 @@ int main(int argc, char **argv)
 	wm_init();
 	if (SW <= 0 || SH <= 0) { GdkScreen *scr = gdk_screen_get_default(); SW = gdk_screen_get_width(scr); SH = gdk_screen_get_height(scr); }
 	mon_init();   /* (1.6.1 Part 1: several monitors: SW and SH the main one's) */
+	MAIN_T = g_thread_self();   /* (1.6.5 Part 6, item 4) */
 	/* rudolfd may still be starting */
 	for (int i = 0; i < 60 && !get_token(); i++) g_usleep(500000);
 	if (!TOKEN[0]) { fprintf(stderr, "rudolf-native: rudolfd did not answer on %s:%d\n", HOST, PORT); return 1; }
@@ -11565,26 +11665,26 @@ int main(int argc, char **argv)
 	if (USER_ID[0]) { gtk_widget_show_all(BAR); start_page(); }
 	else { signin_show(0); snd_play("startup"); }   /* (the start-up chime at the sign-in screen, as the page's: report 2) */
 	g_timeout_add(1500, ready_note, USER_ID[0] ? "the desktop" : "the sign-in screen");   /* (the health log's start-up time: 1.6.0) */
-	g_timeout_add_seconds(3, tick_settings, NULL); g_timeout_add_seconds(10, tick_tray, NULL); g_timeout_add_seconds(5, tick_mic, NULL); g_timeout_add_seconds(15, tick_idle, NULL); g_timeout_add_seconds(5, tick_clock, NULL);
+	g_timeout_add_seconds(3, ask_settings, NULL); g_timeout_add_seconds(10, ask_tray, NULL); g_timeout_add_seconds(5, ask_mic, NULL); g_timeout_add_seconds(15, ask_idle, NULL); g_timeout_add_seconds(5, tick_clock, NULL);
 	tick_heart(NULL); g_timeout_add_seconds(10, tick_heart, NULL);
-	tick_devlink(NULL); g_timeout_add_seconds(4, tick_devlink, NULL);   /* (as the page: every 4 s) */
-	tick_remote(NULL); g_timeout_add_seconds(2, tick_remote, NULL);   /* (as rmPoll: every 2 s while on; every 4 s while off) */
-	g_timeout_add_seconds(2, tick_btask, NULL);   /* (as the page's btAsk: every 2 s) */
+	tick_devlink(NULL); g_timeout_add_seconds(4, ask_devlink, NULL);   /* (as the page: every 4 s) */
+	tick_remote(NULL); g_timeout_add_seconds(2, ask_remote, NULL);   /* (as rmPoll: every 2 s while on; every 4 s while off) */
+	g_timeout_add_seconds(2, ask_btask, NULL);   /* (as the page's btAsk: every 2 s) */
 	http("POST", "/api/usb/hold/asker?on=1", NULL, 0, NULL); g_timeout_add_seconds(1, tick_usbq, NULL);   /* (1.6.4 Part 13: a new keyboard asked about) */
 	g_timeout_add_seconds(1, tick_bfq, NULL);   /* (1.6.4 Part 20, item 7: a file offered by Bluetooth asked about) */
-	tick_cell(NULL); g_timeout_add_seconds(5, tick_cell, NULL);   /* (1.6.0 Part 3: the cellular notices, as the page: every 5 s) */
+	tick_cell(NULL); g_timeout_add_seconds(5, ask_cell, NULL);   /* (1.6.0 Part 3: the cellular notices, as the page: every 5 s) */
 	/* (1.6.0) rudolfd's events: the native desktop is the one that hears them (the power key, the keys' indicator, Ctrl+Alt+Del);
 	   the brightness's button and the backlight watched (the firmware's own changes shown as the keys' are) */
 	bri_load(); bar_redraw(); BL_LAST = bl_read(); g_timeout_add(300, bl_tick, NULL);
 	g_thread_unref(g_thread_new("events", ev_thread, NULL));
 	g_thread_unref(g_thread_new("portal", pt_thread, NULL));   /* (1.6.0: the portal's requests, collected here) */
 	g_timeout_add_seconds(2, gm61_tick, NULL);   /* (1.6.1 Part 19: game mode) */
-	g_timeout_add_seconds(1, lxp_tick, NULL);   /* (1.6.2 Part 25b: Linux apps' progress on their taskbar buttons) */
+	g_timeout_add_seconds(1, ask_lxp, NULL);   /* (1.6.2 Part 25b: Linux apps' progress on their taskbar buttons) */
 	g_timeout_add_seconds(2, svc_tick, NULL);   /* (1.6.0 Part 12, item 12: the desktop's service page, kept open while an account is signed in) */
 	g_timeout_add_seconds(2, rest_tick, NULL);   /* (1.6.1 Part 23 C: idle windows give their memory back) */
 	teval_init(); clip_init();
 	mon_start();   /* (1.6.1 Part 1: the other monitors' wallpapers, taskbars and covers) */
-	state_write(); if (LATF) lat_start();   /* (1.6.5 Part 6, item 1: a test asks for the input delay) */
+	state_write(); if (LATF) { lat_start(); HELD_ON = 1; g_timeout_add_seconds(5, lat_write_now, NULL); }   /* (1.6.5 Part 6, item 1: a test asks for the input delay) */
 	gtk_main();
 	return 0;
 }
