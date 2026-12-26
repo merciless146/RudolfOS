@@ -208,7 +208,8 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
      their indicator, the lid and the screen blanking, a second monitor plugged in and out, Linux apps' and Wine's windows,
      all as before (in the owner's checklist).
 - **Order:** item 1 and its tests, measured; then item 2; item 3's investigation in parallel, built only after its write-up.
-- **Where it stands (2026-12-25):** the list and the numbers below are done; items 1 to 4 not begun.
+- **Where it stands (2026-12-26):** the list and the numbers below are done; item 1 with its tests is built and measured ("Item 1 as it
+  was built", below), in a pull request; items 2 and 3 not begun.
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
 
@@ -276,6 +277,75 @@ Oracle's one set of window buttons, which cuts a window's shape through `libXext
 
 What the list showed beside this part is in the project's private notes for the owner, as [SECURITY.md](../SECURITY.md) asks for anything not
 mended yet.
+
+#### Item 1 as it was built (Claude, 2026-12-26)
+`rudolf-display --user ...`, started by the session as root, is the user `rdisplay` (960) before it opens the display or a device:
+its own group alone, no capability in any set, no new privileges, nothing open, nothing of the session's environment
+(`iso/sys/rudolf-display-user.inc`). It is still one process.
+
+| What it needs | How it has it now |
+|---|---|
+| keyboards, mice, touchscreens | the group `rdisplay`, which nobody else is in: udev's rule (and mdev's) for each that comes, and root again at each start |
+| controllers | their owner is `rdisplay`, their group the accounts' as before |
+| `/dev/fb0`, Xvfb's picture | on the software display only, given at its start; root's alone otherwise |
+| the text console switched off | done by root before (`console`), put back by the session |
+| the apps that hold the screen on | `/run/rudolf/inhibit` may be listed by its group |
+| the screen's backlight off and on | `bl_power` alone, its group's |
+| the display | X's list of users (`--xallow`), as for the desktop's user |
+| its files | `/run/rudolf/display`, made new at each start; what root tells it (`wm-ask`, `wmcmd`, `strut`, `pointer`, `power-now`) stays root's |
+| the twelve commands that need root | asked of rudolfd by number, below |
+
+- **Its files are read with care** (`iso/sys/rudolf-dispfile.h`): rudolfd, the memory guard, the native desktop and the session's
+  scripts (`rudolf-display --read NAME`) take a plain file of the folder's owner, with one name, of at most 64 KB, never through a link and
+  never waiting. The old names in `/run/rudolf` are links for one release, for what is run by hand and the tests; Rudolf OS follows none.
+- **What is shown** was one file written by both sides. The desktop's ask is now `wm-ask` (root's), what is shown is `display/wm`, and
+  `display/wm-seen` says which ask is done, so rudolfd's answer is never older than it was.
+- **The `hotkey` request** (`iso/sys/rudolfd-keys.inc`) is not one of the page's on port 8080: a socket of its own, `/run/rudolf/display-ask`,
+  that only this group may open. One byte, 1 to 12, chooses one of the commands of the table above, whose words are all in the source;
+  the kernel names the sender, anybody but `rdisplay` is refused and said in the health log, and at most 15 a second are done. A process
+  of rudolfd's own answers it, so a key never waits for something else rudolfd does.
+- **A computer is never left without a keyboard, a mouse or a picture.** If `rudolf-display` cannot start as `rdisplay`, may not open an
+  input device, or is not ready within 5 s, the session starts it as root as before 1.6.5 and says so in the health log (Security).
+  **Why this is not a way back to root:** it is decided once, before the first desktop starts. Until then only Rudolf OS's own
+  start-up has run: nobody is signed in, no app has a window, and what decides it (the user in the read-only system, the device files,
+  `/run/rudolf`) is root's. Once it has run as `rdisplay`, nothing brings it back to root until the computer starts again, however
+  often it ends: it is started again as `rdisplay`, after root has ended every process of that user, made its folder anew and given it its
+  devices again. So whoever ends it, or fills or closes its folder, gets an `rdisplay` again. A device it may not open later (it says so
+  in `denied`) is given to it by the session within about 10 s: the one thing that file can cause.
+- **What somebody who takes it over still has:** the screen and the keyboard, as every window manager of X has (they could type into the
+  desktop and read what is typed), the twelve commands (sleep, the volume, the safe desktop...), and what is open to every user of the
+  computer. No account's folder, no file that is root's alone, not the X cookie, rudolfd's token or page, no other user's program,
+  no root. It can still start programs, as itself. Item 2's fence takes the last two away.
+- **Tests:** `iso/qt/host/dispuser165_t.sh` (55: who it is; the same program taken over, trying it all; the keys; each right taken away
+  in turn, before and after the first desktop; 1,300 hostile windows against a build with the address sanitizer; a real keyboard),
+  `wm165_t.py` in the real system on each engine, and the window manager's own suites unchanged. All in `wm165-check.yml`.
+- **Found on the way:** an app's window class with a tab or a line's end in it could write another window's line into the list the taskbar
+  and the memory guard read (now one line each); an account's file replaced by a pipe at the right moment could stop `rudolf-display`, and
+  every key with it (now never waited for).
+
+**The gates (item 5), `main` and the change in turns in one virtual machine** (`wm165_t.py` and `cfg164_t.py`, 2026-12-26: beta 2026122518 with
+each tree's own programs, GitHub's machines with KVM; the middle of the rounds, `main` -> the change):
+
+| | Chromium | Lite | Native | Software display (Chromium) |
+|---|---|---|---|---|
+| Idle memory of the computer at 180 s (5 starts each) | 674 -> 679 MiB | 689 -> 680 MiB | 491 -> 494 MiB | not measured |
+| Start-up to a settled desktop (5 each, seen every 0.5 s) | 10.8 -> 10.8 s | 11.0 -> 11.0 s | 8.8 -> 8.8 s | not measured |
+| ...the session's own mark, the desktop started | 6.99 -> 6.97 s | 7.05 -> 7.25 s | 6.89 -> 6.84 s | not measured |
+| `rudolf-display`'s own memory (PSS) | 0.76 -> 0.83 MiB | 0.80 -> 0.88 MiB | 0.94 -> 0.99 MiB | 10.5 -> 10.6 MiB |
+| a key to the program's window | 55 -> 50 µs | 133 -> 119 µs | 93 -> 94 µs | 56 -> 46 µs |
+| a movement | 86 -> 54 µs | 136 -> 135 µs | 94 -> 97 µs | 63 -> 46 µs |
+| a click | 96 -> 60 µs | 142 -> 136 µs | 108 -> 104 µs | 71 -> 58 µs |
+| a place given by the desktop, to the window there | 213 -> 213 ms | 213 -> 213 ms | (its own) | 7.2 -> 7.7 ms |
+| the volume key, to its script's first line | 0.83 -> 0.86 ms | 1.14 -> 1.14 ms | 0.90 -> 0.98 ms | 0.77 -> 0.61 ms |
+| a window repainted as often as it can, in 5 s | 23,848 -> 24,014 | 14,194 -> 14,614 | 36,748 -> 37,596 | 109,182 -> 109,470 |
+
+- **Every gate measured is met:** within 5 MiB and 0.3 s, and nothing slower beyond what one round differs from the next. Two more runs
+  of the memory and start-up measurement gave 774 -> 769 and 677 -> 674 MiB on Chromium, 692 -> 683 and 682 -> 688 on Lite, 494 -> 499 and
+  498 -> 494 on Native; the settled desktop within 0.3 s of `main`'s each time (it is seen every 0.5 s).
+- **Now and then a start takes 7 to 10 s longer, on `main` as on the change** (two of `main`'s 45 starts, three of the change's): on Chromium the shell's copy could
+  not be read and is installed again (1.6.4's own repair, in the session's log); on Lite the picture settles later.
+- **Not measured:** a real game's frame rate (`rudolf-display` is not in a frame's way on the graphics card; the repaints above are the nearest
+  thing), and everything on real hardware: the owner's checklist is in the pull request.
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 
@@ -1076,6 +1146,69 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
 **Owner's checklist:** a budget or invoice of your own from Excel opened, a figure changed, saved and opened in Excel again; a filtered
 list with a total that follows the filter; `=SORT(UNIQUE(A2:A50))` on a list with repeats.
 
+### Part 18. File Explorer's order and getting around (the owner, 2026-12-26: "Write out the plan")
+The owner compared File Explorer with Mint's Nemo and Windows 11's on the ThinkPad (beta 2026122612). It does more than Nemo (tabs with a
+split view, Undo, Compress, Scan, search by type and date), and is ordered worse than both. Items 1 to 5 below are that comparison's points
+2 to 6. **Its point 1, what "Rudolf OS (C:)" is to be, waits for the owner's answer and is not in this part**; nothing here depends on it.
+- **Rules for every item:** the page first (track A2's files: `files25.js` and its modules), on Chromium, Lite and Native alike; item 3
+  of Part 16's list (the native program, track NF) must match each before it is opened by anything. No request of rudolfd's is loosened:
+  what `rudolfd-fsuser.inc` keeps locked (FSU_HOME_DENY, `fsu_secret_name`, other accounts) stays locked, shown by name with 🔒 as today.
+  Whatever touches rudolfd's requests or the places' rights is Claude's and gets a fresh Claude session's review; the rest may be A2's.
+- **Not in it:** grouping the list by type or date, and a zoom slider (Nemo and Windows have them; nobody asked).
+
+1. **Hidden files where they are** (the comparison's 2). Today a name starting with a dot is left out of the home (`home56.js` hdHid) and
+   shown only in a place of its own, "Home, with hidden", view only (`winec165.js`).
+   - a. **View › Show hidden files, Ctrl+H**, kept per account (off at first, as Nemo and Windows). On: every folder of the home lists its
+     dot-names too, dimmed, in their place in the order.
+   - b. **Never read into the page.** The ThinkPad's hidden folders hold 28 GB (.var 21.9, .wine 5.6, .config 3.1). They are listed when the
+     folder is drawn (fs/list with `all=1`, one level) and opened as the other places of the disk are (a reference, never the tree at
+     sign-in): the sign-in's read, the 15 s re-read and the page's memory do not grow. Test: sign-in time and the page's memory with a
+     home holding 100,000 hidden files, the toggle on and off, within the limits of homelazy164.
+   - c. **What may be done with one:** opened, copied out, its Properties; and renamed, moved or put in the Trash **after a question that
+     names the program it belongs to** ("This is Firefox's own folder…"; the folder's first name is enough to say so). This needs the
+     home's hidden names to be read/write in rudolfd for the account itself (today view only): **Claude's, reviewed**; the names on the
+     deny list stay locked whatever the toggle says.
+   - d. "Home, with hidden" leaves the sidebar once a to c are in (its 🔒 rows and its test, winec165_t 9 to 14, move to the home's).
+   - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
+2. **The sidebar holds places only** (3). Today: eight sections, three actions among the places, and a paragraph about disc drives.
+   - a. "Add a cloud…", "Import a folder…" and "Export selection to a folder…" move to the toolbar's ⋯ menu and the right-click menu
+     (Add a cloud… also stays as the one line of an empty Cloud section, as Windows' "Add a network location").
+   - b. The note "This computer has no SATA or IDE ports…" becomes the hover text of Drives' heading, and one line in Help.
+   - c. Each section folds with a click on its heading, kept per account; Trash is a row of This computer, not a section of one row.
+   - d. **Favourites** are there already (`favAll`), but nothing in the sidebar says so until one is made: "Add to Favourites" also by
+     dragging a folder onto the sidebar, and an empty Favourites section says "Drag a folder here".
+   - e. A folder of the sidebar opens its sub-folders with a ▸ beside it (the tree Nemo and Windows have), read only when opened.
+3. **The toolbar** (4). Today: twelve buttons with words, always on.
+   - a. A button that cannot act is greyed (Paste with nothing copied; Cut, Copy, Rename, Delete, Compress, Download and Scan with nothing
+     selected; all that write, in a view-only place).
+   - b. "Upload" and "Download" are a website's words. On an installed Rudolf OS they are "Copy in from…" and "Copy out to…" in the ⋯ menu
+     (they bring a file from, or to, a folder outside the account: a USB stick's own place does the same by drag); the browser-only
+     version keeps the two words, where they are true.
+   - c. In a window narrower than its buttons the words go first (the icons stay, each with its hover text and its name for screen
+     readers), then the last buttons into ⋯. Nothing is ever cut off.
+4. **The status line and the list** (5).
+   - a. **The free space of the disk the folder is on** ("7 items · 174 GB free of 238 GB"), from the request Storage already uses. Today it
+     says "Storage: 67.55 MB of 9.6 GB used", the browser's own store, which is nothing the person has (the same fault as 1.6.4's F3 in
+     Settings). The browser-only version keeps its figure, said as "in this browser".
+   - b. **A folder's Modified** (the disk's own mtime for a home on the disk; nothing for the browser-only version, as today).
+   - c. **Names as they are.** Outside the home the page still makes new names capitals (`caseKept`); the six folders show as DESKTOP,
+     DOCUMENTS in a path. Shown as on the disk everywhere (Desktop, Documents); what is stored does not change, and old paths still open.
+   - d. A column's edge can be dragged to size it, and a double click fits it; kept per account.
+5. **Getting around** (6).
+   - a. **The path as buttons** (Home › Documents › Taxes): a click goes there, a click on › lists the folders beside it. A click on the
+     empty rest of the bar, or **Ctrl+L**, turns it into the text box of today; Esc turns it back.
+   - b. **Type to jump:** letters typed in the list select the first name that begins so (within a second), as Nemo and Windows.
+   - c. **The keys both have:** Alt+Left, Alt+Right, Alt+Up, Backspace (up), Ctrl+T, Ctrl+W, Ctrl+Tab, F6 (to the sidebar and back),
+     Ctrl+Shift+N (new folder), Alt+Enter (Properties), Ctrl+A, Ctrl+F (to the search box). Track A2's item 14 (the keyboard) is taken
+     into this one, not built twice.
+   - d. Help's File Explorer page lists the keys.
+- **Tests** (each item with its own, on the three engines; the look against Chromium's pictures): the toggle and what stays locked;
+  the sidebar's sections folded and kept; each greyed button against what is selected; the free space against `df` of the folder's disk;
+  the path's buttons, Ctrl+L and each key; 20,000 items in a folder with type-to-jump.
+- **Order:** 4 (small, and its first line is wrong today), 5, 3, 2, then 1 (the largest, and the only one that changes a right).
+- **Owner's checklist (the ThinkPad, a beta with each):** Ctrl+H in the home, and that .ssh and the keyring's files stay locked; the free
+  space the status line says against Settings › Storage; the path's buttons with the touchpad; the toolbar in a half-screen window.
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner
@@ -1123,6 +1256,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
     fresh Claude session.
 13. **Part 7**: the Command Prompt.
 14. **Part 17**: SpreadsheetPro's functions. Its item 1 may go earlier, with Part 16: it is about files not being spoiled.
+14a. **Part 18**: File Explorer's order and getting around (4, 5, 3, 2, then 1). Beside the rest, on track A2 after its own list; item 1c is Claude's.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to

@@ -349,6 +349,7 @@ nogroup:x:65534:
 rudolf-smb:x:953:
 E
 echo 'root:*:19000:0:99999:7:::' > etc/shadow; echo 'rudolf:*:19000:0:99999:7:::' >> etc/shadow; chmod 600 etc/shadow
+DSV=$(sh "$HERE/systools/adddisplay.sh" "$OUT") || { echo "mkrootfs: $DSV"; exit 1; }   # 1.6.5 (docs/plan-1.6.5.md Part 8): rudolf-display's user
 # 1.6.4 (docs/plan-1.6.4.md Part 29): the confined reader of RAR and 7-Zip archives (libarchive's readers), and its user (unarc, 958)
 if [ -e /usr/include/archive.h ]; then
 	gcc -O2 $HARD -o /tmp/rudolf-unarc.$$ "$SYS/rudolf-unarc.c" -larchive || { echo "mkrootfs: the archive reader did not build"; exit 1; }

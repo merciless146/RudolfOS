@@ -14,5 +14,5 @@ ok "3. the desktop is started again (either engine), and System health and the s
 rm -f $W/run/persistent $W/p/etc/rudolf-desktop-engine.failed; echo webkit > $W/p/etc/rudolf-desktop-engine; run devlink >/dev/null
 ok "4. a live start keeps no setting (nothing on the disk changes)" $([ -e $W/p/etc/rudolf-desktop-engine ] && [ ! -e $W/p/etc/rudolf-desktop-engine.failed ]; echo $?)
 run other >/dev/null; ok "5. anything else: usage, exit 2" $([ $? = 2 ]; echo $?)
-grep -q 'c == KEY_BACKSPACE && mod_ctrl && mod_alt' $C && grep -q 'now_ms() - held >= 1000) runbg("/usr/lib/rudolf/desktop-safe", "keys"' $C; ok "6. rudolf-display: Ctrl+Alt+Backspace held for a second runs it; the key is not passed on" $?
+grep -q 'c == KEY_BACKSPACE && mod_ctrl && mod_alt' $C && grep -q 'now_ms() - held >= 1000) ask(DK_SAFE)' $C && grep -q '{ "desktop-safe", "keys", 0 }' ${C%/*}/rudolf-dispfile.h; ok "6. rudolf-display: Ctrl+Alt+Backspace held for a second runs it; the key is not passed on" $?
 echo "$P/$((P+F)) passed"; [ $F = 0 ]

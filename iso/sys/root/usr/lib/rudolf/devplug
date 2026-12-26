@@ -608,7 +608,8 @@ list)
 	printf '],"drives":['; f=1
 	for j in $RUN/drives/*; do [ -f "$j" ] || continue; [ $f = 1 ] || printf ','; f=0; cat "$j" | tr -d '\n'; done
 	printf '],"inputs":['; f=1
-	[ -f $RUN/inputs ] && while IFS='|' read -r k n; do [ $f = 1 ] || printf ','; f=0; printf '{"kind":"%s","name":"%s"}' "$k" "$(echo "$n" | clean)"; done < $RUN/inputs
+	rudolf-display --read inputs 2>/dev/null | head -n 64 | while IFS='|' read -r k n; do case "$k" in keyboard|mouse|touchpad|touchscreen|controller) ;; *) continue;; esac
+		[ $f = 1 ] || printf ','; f=0; printf '{"kind":"%s","name":"%s"}' "$k" "$(echo "$n" | clean)"; done
 	printf ']}\n'
 	exit 0;;
 discs)

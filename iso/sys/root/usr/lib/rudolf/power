@@ -116,7 +116,7 @@ status() {
 	printf ',"can":{"profile":%s,"profileChoices":%s,"epp":%s,"care":%s,"lid":%s,"backlight":%s,"wifiSave":%s,"cpu":{"driver":%s,"pstate":%s,"tunable":%s}}' \
 		"$( [ -n "$pc" ] && echo true || echo false)" "$(js "$pc")" "$( [ -n "$ef" ] && echo true || echo false)" \
 		"$( [ -n "$b" ] && [ -e "$b/charge_control_end_threshold" ] && echo true || echo false)" \
-		"$( { [ -e "$RUN/lid-switch" ] || ls "${POWER_PROC:-/proc}"/acpi/button/lid/*/state >/dev/null 2>&1; } && echo true || echo false)" \
+		"$( { [ -e "$RUN/display/lid-switch" ] || ls "${POWER_PROC:-/proc}"/acpi/button/lid/*/state >/dev/null 2>&1; } && echo true || echo false)" \
 		"$( ls -d "$SYS"/class/backlight/* >/dev/null 2>&1 && echo true || echo false)" "$(command -v iw >/dev/null 2>&1 && echo true || echo false)" \
 		"$(js "$(cpu_driver)")" "$(js "$(rd1 "$PST")")" "$(cpu_tunable && echo true || echo false)"
 	printf ',"now":{"src":%s,"saver":%s,"mode":%s,"cpu":%s,"game":%s,"profile":%s,"epp":%s,"screen":%s,"sleep":%s,"care":%s}' "$(js "$(now src)")" "$( [ "$(now saver)" = 1 ] && echo true || echo false)" "$(js "$(now mode)")" \

@@ -8,7 +8,7 @@
 HERE=$(cd "$(dirname "$0")" && pwd); ISO=$HERE/../..; SESSION=$ISO/sys/root/usr/lib/rudolf/session; DISPLAY_C=$ISO/sys/rudolf-display.c
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; P=0; F=0
 ok() { if [ "$2" = 0 ]; then P=$((P+1)); echo "PASS $1"; else F=$((F+1)); echo "FAIL $1${3:+ - $3}"; fi; }
-mkdir -p $W/run $W/etc $W/iwa $W/prof/Default/iwa/abc
+mkdir -p $W/run/display $W/etc $W/iwa $W/prof/Default/iwa/abc
 # the session's functions, with /run/rudolf, /persist/etc and the shell's folder this test's own
 {
   grep '^shell_\(sha\|forget\|retry_ok\|retry_take\)()' "$SESSION"
@@ -32,16 +32,16 @@ echo bundle-one > $W/iwa/shell.sha; echo bundle-one > $W/etc/rudolf-shell.failed
 ok '5. shell_remember keeps the bundle sha itself (the note says which shell failed)' $([ "$(cat $W/etc/rudolf-shell.failed)" = bundle-one ]; echo $?)
 rm -f $W/run/persistent $W/etc/rudolf-shell.failed; shell_remember; ok '...and writes nothing on a disc that has no /persist' $([ ! -e $W/etc/rudolf-shell.failed ]; echo $?)
 # ---- the window gone (rudolf-display's note), and the fallback it allows
-rm -f $W/etc/rudolf-shell.failed $W/run/desktop-window-gone $W/run/heartbeat
+rm -f $W/etc/rudolf-shell.failed $W/run/display/desktop-window-gone $W/run/heartbeat
 ok '6. no note: nothing is decided on it' $([ "$(shell_window_gone; echo $?)" = 1 ]; echo $?)
-touch $W/run/desktop-window-gone; ok '7. the window has just gone: not at once (2 s, so a window Chromium makes again is not taken for a failure)' $([ "$(shell_window_gone; echo $?)" = 1 ]; echo $?)
-touch -d '3 seconds ago' $W/run/desktop-window-gone 2>/dev/null || touch -t "$(date -d '3 seconds ago' +%Y%m%d%H%M.%S)" $W/run/desktop-window-gone
+touch $W/run/display/desktop-window-gone; ok '7. the window has just gone: not at once (2 s, so a window Chromium makes again is not taken for a failure)' $([ "$(shell_window_gone; echo $?)" = 1 ]; echo $?)
+touch -d '3 seconds ago' $W/run/display/desktop-window-gone 2>/dev/null || touch -t "$(date -d '3 seconds ago' +%Y%m%d%H%M.%S)" $W/run/display/desktop-window-gone
 ok '...3 s later: it has gone' $(shell_window_gone; echo $?)
 touch $W/run/heartbeat; ok '8. the desktop answered (a heartbeat): the note is not used against it' $([ "$(shell_window_gone; echo $?)" = 0 ] && [ -e $W/run/heartbeat ]; echo $?)
 # the session's own wait, as its loop runs it every 2 s (the same test the session makes), with the stand-in display writing
 # the note 6 s in and no heartbeat: the fallback comes at ~10 s, never at 90
-rm -f $W/run/heartbeat $W/run/desktop-window-gone
-( sleep 6; touch $W/run/desktop-window-gone ) & DISP=$!
+rm -f $W/run/heartbeat $W/run/display/desktop-window-gone
+( sleep 6; touch $W/run/display/desktop-window-gone ) & DISP=$!
 sleep 300 & BR=$!
 SHELLON=1; START_T=0; NOW=0; FALLBACK=
 for i in 1 2 3 4 5 6; do sleep 2; NOW=$((i * 2))
