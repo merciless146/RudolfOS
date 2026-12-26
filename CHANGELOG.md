@@ -25,6 +25,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 - New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
+- Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer. Nothing looks or works differently.
 - New: **A game from the Library can ask to use your microphone, for voice with other players**, once Rifthelm and Flashpoint offer it. Rudolf OS asks you first, opens the microphone itself, gives the game the sound only while you talk, and closes it when you lock the computer, minimize the game or stop talking for a minute. You can take it back in Settings › Privacy.
 - Fixed: **A Library game in full screen is no longer told to pause as if its window were hidden**, on the Native desktop and with the Lite engine.
 
@@ -35,6 +36,20 @@ Every change, newest first, for those who build and check Rudolf OS.
   the page was laid out before that and measured the old widths. It is laid out once more when that frame is done (settings.c restyle).
   And Privacy's App permissions says "Rifthelm", as the page does, not "pkg:rudolf-rifthelm" (settings_priv.c). Test: settings_t S2a.
 
+- **rudolf-display without root, reviewed** (plan-1.6.5 Part 8, item 1). The self-test reads the list of windows as every other program of
+  root's does (`rudolf-display --read`), never by its path. When the display is started again, root looks itself for what is left of the earlier
+  one and ends it; its old folder is only removed once nothing is. Tests: dispuser165_t C4a, C7 (53).
+- **rudolf-display is no longer root** (plan-1.6.5 Part 8, item 1). It is the window manager of the Chromium and Lite desktops and reads every
+  keyboard, mouse and touchscreen on every engine; any app can set the properties of the windows it reads. The session starts it as
+  root (`rudolf-display --user`), and before it opens the display or a device it is the user `rdisplay` for good: its own group alone (not
+  `input` or `video`, which every account is in), no capability, no new privileges. Its devices are given to it by udev's rule and at each
+  start; its files are in a folder of its own, `/run/rudolf/display`, read by everything else without following a link or waiting on a pipe
+  (the old names in `/run/rudolf` are links for one release). The volume, brightness, charger, lid, power and emergency keys, which need
+  root, are asked of rudolfd by number over a socket only that user may open (`rudolfd-keys.inc`). If it cannot run so, the session starts
+  it as root as before and says so in the health log; that is decided once, before the first desktop, and never again until the next start.
+  Also put right: an app's window class with a tab or a new line in it could write another window's line into the list of windows, and an
+  account's program could make rudolf-display wait for a pipe, with every key. The speed, the memory and the start-up are as before
+  (the plan has the numbers). Checked by `dispuser165_t.sh`, `wm165_t.py` and the window manager's own suites (`wm165-check.yml`).
 - **One sign-in to Google, Microsoft and Dropbox, designed** (plan-1.6.5 Part 14, item 1b, for File Explorer's clouds and Dasher). Who listens
   for the answer, who holds what, what ends it, the threats and the answer to each, and what is typed into each service's registration form, from the
   services' own documentation. Nothing is built or offered yet.

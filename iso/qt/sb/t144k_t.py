@@ -106,7 +106,7 @@ try:
     ok('10. the power button (QEMU\'s ACPI button) with Ask: the desktop\'s Shut down dialog', isinstance(js('__offs'), int) and js('__offs') >= 1, [js('__offs'), js('__ev')])
     r = J("rdPost('power/set?screen_ac=1')")
     ok('11. Turn the screen off after 1 minute (plugged in)', r.get('set', {}).get('screen_ac') == 1, r)
-    sh('rm -f /run/rudolf/screen-off', 10); time.sleep(80)
+    sh('rm -f /run/rudolf/display/screen-off', 10); time.sleep(80)
     s1 = last(sh('cat /run/rudolf/screen-off 2>/dev/null; echo', 10)); g.key('shift'); time.sleep(3); s2 = last(sh('cat /run/rudolf/screen-off 2>/dev/null; echo', 10))
     ok('...after a minute without input the screen is off, and a key turns it on', s1 == '1' and s2 == '0', [s1, s2])
     J("rdPost('power/set?screen_ac=10')")

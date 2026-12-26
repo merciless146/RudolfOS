@@ -21,6 +21,9 @@
  *   rudolf-display --xallow USER... | --xdeny USER...   give the display to these local users or take it away
  *                                  (X's server-interpreted "localuser" access, checked by the socket's peer)
  *   rudolf-display --arrange | --monitors | --monitors-plan   (1.6.1 Part 1) several monitors, side by side: see "several monitors"
+ *   rudolf-display --user XWD-FILE | --user --input    (1.6.5 Part 8) the same two, as the user rdisplay: see "not as root"
+ *   rudolf-display --read NAME     (1.6.5) print one of its own files (/run/rudolf/display/NAME) for root's scripts, read with care
+ *   rudolf-display --devices | --console text   (1.6.5, root) the input devices given to rdisplay again | the text console back
  *   rudolf-display --mode WxH|auto HZ   set the monitor's mode of that size with the nearest refresh rate (Xorg);
  *                                  exit status 3 when the monitor has no mode of that size (the session then
  *                                  uses the software display, which scales)
@@ -59,7 +62,17 @@
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
+#include <pwd.h>
+#include <grp.h>
+#include <ftw.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <linux/capability.h>
 #include "rrcompat.h"
+#include "rudolf-dispfile.h"
 
 /* XTest / XFixes prototypes (headers are not needed at run time) */
 extern int XTestFakeKeyEvent(Display *, unsigned int, Bool, unsigned long);
@@ -87,7 +100,6 @@ static int xw, xh, xstride, xbpp;
 static int MAINW, MAINH;   /* (1.6.1 Part 1: the main monitor's size, the apps' windows' screen; 0: the whole X screen) */
 static uint8_t *shadow;              /* what the X image looked like, 32 bpp */
 static Display *dpy;
-static int ttyfd = -1;
 static volatile int quit;
 static int meta_down;
 static void fit_windows(void);
@@ -317,7 +329,7 @@ static int sync_screen(void)
  * click with two fingers down or in the pad's bottom-right corner, and taps and motion are ignored for a moment
  * after typing (palm rest). Settings come from /run/rudolf/pointer (written by rudolfd from Settings):
  *   speed accel tap natural typing      e.g. "1.000 1.000 1 0 1"
- * Game controllers are left to games. The devices found are listed in /run/rudolf/inputs for Settings. */
+ * Game controllers are left to games. The devices found are listed in /run/rudolf/display/inputs for Settings. */
 #define MAXDEV 32
 struct dev {
 	int fd; char path[64]; char name[96];
@@ -336,13 +348,23 @@ static double rem_x, rem_y;   /* fractions of a pixel not yet moved */
 static long long now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000LL + t.tv_nsec / 1000000; }
 #define TESTBIT(b, a) ((a[(b) / 8] >> ((b) % 8)) & 1)
 
+/* 1.6.5 (docs/plan-1.6.5.md Part 8): what this program writes, all in its own folder (rudolf-dispfile.h), each file whole at once */
+static int dput(const char *name, const char *b, size_t n)
+{
+	char p[128], t[128]; snprintf(p, sizeof p, "%s/%s", DISP_DIR, name); snprintf(t, sizeof t, "%s/.%s.new", DISP_DIR, name);
+	int f = open(t, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0644); if (f < 0) return -1;
+	int ok = write(f, b, n) == (ssize_t)n; close(f);
+	if (ok && !rename(t, p)) return 0;
+	unlink(t); return -1;
+}
+#include "rudolf-display-user.inc"
+
 static void write_inputs(void)
 {
 	static const char *const K[] = {"", "keyboard", "mouse", "touchpad", "touchscreen", "other", "lid", "controller"};
-	FILE *f = fopen("/run/rudolf/inputs.new", "w");
-	if (!f) return;
-	for (int i = 0; i < ndev; i++) if ((devs[i].kind >= 1 && devs[i].kind <= 4) || devs[i].kind == 7) fprintf(f, "%s|%s\n", K[devs[i].kind], devs[i].name);
-	fclose(f); rename("/run/rudolf/inputs.new", "/run/rudolf/inputs");
+	char b[MAXDEV * 128]; size_t o = 0;
+	for (int i = 0; i < ndev; i++) if ((devs[i].kind >= 1 && devs[i].kind <= 4) || devs[i].kind == 7) o += snprintf(b + o, sizeof b - o, "%s|%s\n", K[devs[i].kind], devs[i].name);
+	dput("inputs", b, o);
 }
 
 /* what an input device is, from what it can report */
@@ -390,8 +412,8 @@ static void scan_devices(void)
 {
 	DIR *d = opendir("/dev/input");
 	struct dirent *e;
-	int added = 0;
-	if (!d) return;
+	int added = 0, no = 0; char nos[200] = "";
+	if (!d) { devices_seen(0, ""); return; }
 	while ((e = readdir(d))) {
 		if (strncmp(e->d_name, "event", 5)) continue;
 		char p[64]; snprintf(p, sizeof p, "/dev/input/%s", e->d_name);
@@ -399,7 +421,7 @@ static void scan_devices(void)
 		for (int i = 0; i < ndev; i++) if (!strcmp(devs[i].path, p)) known = 1;
 		if (known || ndev >= MAXDEV) continue;
 		int fd = open(p, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-		if (fd < 0) continue;
+		if (fd < 0) { if (errno == EACCES || errno == EPERM) { size_t l = strlen(nos); no++; snprintf(nos + l, sizeof nos - l, "%.20s\n", e->d_name); } continue; }
 		uint8_t evb[EV_MAX / 8 + 1] = {0}, keyb[KEY_MAX / 8 + 1] = {0}, relb[REL_MAX / 8 + 1] = {0}, absb[ABS_MAX / 8 + 1] = {0}, prop[INPUT_PROP_MAX / 8 + 1] = {0};
 		ioctl(fd, EVIOCGBIT(0, sizeof evb), evb);
 		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keyb), keyb);
@@ -409,7 +431,7 @@ static void scan_devices(void)
 		struct dev nd; memset(&nd, 0, sizeof nd); nd.virt = made_up(e->d_name);
 		if (nd.virt && ndev >= MAXDEV / 2) { close(fd); continue; }   /* (made-up ones never take the places of real ones) */
 		{ uint8_t swb[SW_MAX / 8 + 1] = {0}; ioctl(fd, EVIOCGBIT(EV_SW, sizeof swb), swb); nd.lid = !nd.virt && TESTBIT(EV_SW, evb) && TESTBIT(SW_LID, swb);
-		  if (nd.lid) { int f = open("/run/rudolf/lid-switch", O_WRONLY | O_CREAT | O_TRUNC, 0644); if (f >= 0) close(f); } }
+		  if (nd.lid) { dput("lid-switch", "", 0); } }
 		nd.kind = classify(&nd, evb, keyb, relb, absb, prop);
 		if (nd.virt && nd.kind && nd.kind != 7) { nd.kind = 5; nd.touchpad = nd.touchscreen = nd.buttonpad = 0; }   /* (its hotkeys only: handle_event) */
 		if (!nd.kind) { close(fd); continue; }
@@ -425,6 +447,7 @@ static void scan_devices(void)
 	}
 	closedir(d);
 	if (added) write_inputs();
+	devices_seen(no, nos);
 }
 
 static void click_focus(void);
@@ -558,33 +581,23 @@ static int desk_key(int c, int down)
 
 /* 1.4.4: the volume and brightness keys run /usr/lib/rudolf/hotkey (the sound server's volume, the backlight, an
    indicator in the desktop) instead of going to the X server: the same whether the desktop, a game or a Linux app is
-   in front, and nothing acts on them twice. Run in the background (a double fork, so no child is left to reap). */
-static void runbg(const char *script, const char *a, const char *b)
-{
-	pid_t p = fork();
-	if (p == 0) {
-		if (fork() == 0) { setsid(); execl("/bin/sh", "sh", script, a, b, (char *)NULL); _exit(127); }
-		_exit(0);
-	}
-	if (p > 0) waitpid(p, NULL, 0);
-}
-static void hotkey(const char *what, const char *how) { runbg("/usr/lib/rudolf/hotkey", what, how); }
+   in front, and nothing acts on them twice. 1.6.5: rudolfd runs it, asked for by its number (rudolf-display-user.inc: ask) */
 static int hotkey_key(int c, int value)
 {
 	static long long last;
-	const char *w = NULL, *h = NULL;
+	int k;
 	switch (c) {
-	case KEY_MUTE: w = "volume"; h = "mute"; break;
-	case KEY_VOLUMEDOWN: w = "volume"; h = "down"; break;
-	case KEY_VOLUMEUP: w = "volume"; h = "up"; break;
-	case KEY_MICMUTE: w = "mic"; h = "mute"; break;
-	case KEY_BRIGHTNESSDOWN: w = "brightness"; h = "down"; break;
-	case KEY_BRIGHTNESSUP: w = "brightness"; h = "up"; break;
+	case KEY_MUTE: k = DK_MUTE; break;
+	case KEY_VOLUMEDOWN: k = DK_VOLDOWN; break;
+	case KEY_VOLUMEUP: k = DK_VOLUP; break;
+	case KEY_MICMUTE: k = DK_MIC; break;
+	case KEY_BRIGHTNESSDOWN: k = DK_BRDOWN; break;
+	case KEY_BRIGHTNESSUP: k = DK_BRUP; break;
 	default: return 0;
 	}
 	/* a press runs it; held down, the keyboard's repeats do too, at most every 120 ms (not mute: it would flicker) */
 	long long t = now_ms();
-	if (value == 1 || (value == 2 && strcmp(h, "mute") && t - last >= 120)) { last = t; hotkey(w, h); }
+	if (value == 1 || (value == 2 && k != DK_MUTE && k != DK_MIC && t - last >= 120)) { last = t; ask(k); }
 	return 1;
 }
 /* 1.4.4: when the last input came (any key, movement or touch, from any device, also in games), for rudolfd's idle
@@ -617,7 +630,10 @@ static int idle_held(void)
 		if (lstat(f, &st) || !S_ISREG(st.st_mode) || st.st_uid != uid) continue;
 		snprintf(pp, sizeof pp, "/proc/%ld/comm", pid); FILE *c = fopen(pp, "r"); if (c) { if (!fgets(comm, sizeof comm, c)) comm[0] = 0; fclose(c); }
 		if (strncmp(comm, "rudolf-portal", 13) || stat(pp, &st) || st.st_uid != uid) continue;
-		FILE *g = fopen(f, "r"); if (!g) continue;
+		/* (1.6.5: its owner could put a pipe there after the look above, and this would have waited for it with every key) */
+		int gf = open(f, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC); if (gf < 0) continue;
+		if (fstat(gf, &st) || !S_ISREG(st.st_mode)) { close(gf); continue; }
+		FILE *g = fdopen(gf, "r"); if (!g) { close(gf); continue; }
 		while (fgets(l, sizeof l, g)) if (!strncmp(l, "flags=", 6) && (strtoul(l + 6, NULL, 10) & 8)) n++;
 		fclose(g);
 	}
@@ -630,7 +646,7 @@ static void screen_blank(int off)
 	blanked = off;
 	backlights(off ? "4" : "0");
 	if (input_only_g) dpms(off); else if (fbfd >= 0) ioctl(fbfd, FBIOBLANK, off ? FB_BLANK_POWERDOWN : FB_BLANK_UNBLANK);
-	int f = open("/run/rudolf/screen-off", O_WRONLY | O_CREAT | O_TRUNC, 0644); if (f >= 0) { if (dprintf(f, "%d\n", off) < 0) {} close(f); }
+	dput("screen-off", off ? "1\n" : "0\n", 2);
 }
 static int power_now_int(const char *key)
 {
@@ -668,11 +684,11 @@ static void power_tick(long long t)
 	static long long last_ac, last_apply; static int ac = -2;
 	if (t - last_ac >= 2000) {
 		last_ac = t; int a = ac_online();
-		if (ac != -2 && a != ac) { runbg("/usr/lib/rudolf/power", "apply", NULL); last_apply = t; }
+		if (ac != -2 && a != ac) { ask(DK_POWER); last_apply = t; }
 		ac = a;
 	}
 	/* on battery, once a minute: battery saver goes on by itself at its level */
-	if (ac == 0 && t - last_apply >= 60000) { last_apply = t; runbg("/usr/lib/rudolf/power", "apply", NULL); }
+	if (ac == 0 && t - last_apply >= 60000) { last_apply = t; ask(DK_POWER); }
 	static long long last_read; static int mins = -1, held;
 	if (t - last_read >= 1000) { last_read = t; mins = power_now_int("screen"); held = idle_held(); }
 	/* (1.6.0, plan Part 11: not while an app asks to keep the screen on: a video, a game, a call) */
@@ -686,16 +702,14 @@ static void mark_input(void)
 	if (blanked) screen_blank(0);
 	if (t - wrote < 1000) return;
 	wrote = t;
-	int f = open("/run/rudolf/input-ms.new", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-	if (f < 0) return;
-	if (dprintf(f, "%lld\n", t) > 0) { close(f); rename("/run/rudolf/input-ms.new", "/run/rudolf/input-ms"); } else close(f);
+	char b[32]; dput("input-ms", b, snprintf(b, sizeof b, "%lld\n", t));
 }
 
 static void handle_event(struct dev *v, struct input_event *e)
 {
 	if (v->virt && v->kind != 7 && (e->type != EV_KEY || !hotkey_only(e->code))) return;   /* (1.6.5: made_up) */
 	if (e->type == EV_SW && e->code == SW_LID) {   /* 1.4.4: /usr/lib/rudolf/power acts on it (sleep), or the screen goes off here */
-		runbg("/usr/lib/rudolf/power", "lid", e->value ? "closed" : "open");
+		ask(e->value ? DK_LIDSHUT : DK_LIDOPEN);
 		if (e->value && power_now_is("lid", "screen")) screen_blank(1);
 		if (!e->value) mark_input();
 		return;
@@ -722,8 +736,7 @@ static void handle_event(struct dev *v, struct input_event *e)
 		   window). The key itself (Delete, Esc) is not passed on. */
 		if (c == KEY_LEFTSHIFT || c == KEY_RIGHTSHIFT) shift_down = down;
 		if ((c == KEY_DELETE && mod_ctrl && mod_alt) || (c == KEY_ESC && mod_ctrl && shift_down && !mod_alt)) {
-			if (down) { runbg("/usr/lib/rudolf/desktop-priority", "on", NULL); wm_set(0); fit_windows();
-				int f = open("/run/rudolf/events", O_WRONLY | O_APPEND | O_CREAT, 0644); if (f >= 0) { dprintf(f, "taskmgr\n"); close(f); } }
+			if (down) { ask(DK_TASKMGR); wm_set(0); fit_windows(); }
 			return;
 		}
 		/* 1.5.8: Ctrl+Alt+Backspace: the safe desktop now, when the desktop shows nothing or keeps restarting: the
@@ -732,12 +745,10 @@ static void handle_event(struct dev *v, struct input_event *e)
 		if (c == KEY_BACKSPACE && mod_ctrl && mod_alt) {
 			static long long held = 0;
 			if (down) held = now_ms();
-			else { if (held && now_ms() - held >= 1000) runbg("/usr/lib/rudolf/desktop-safe", "keys", NULL); held = 0; }
+			else { if (held && now_ms() - held >= 1000) ask(DK_SAFE); held = 0; }
 			return;
 		}
-		if (c == KEY_POWER && down) {   /* 1.4.4: Power and battery's choice (ask, sleep, shut down), through /usr/lib/rudolf/power */
-			if (!access("/usr/lib/rudolf/power", R_OK)) { runbg("/usr/lib/rudolf/power", "button", NULL); return; }
-			int f = open("/run/rudolf/events", O_WRONLY | O_APPEND | O_CREAT, 0644); if (f >= 0) { dprintf(f, "power %lld\n", now_ms()); close(f); } return; }
+		if (c == KEY_POWER && down) { ask(DK_BUTTON); return; }   /* 1.4.4: Power and battery's choice (ask, sleep, shut down), through /usr/lib/rudolf/power */
 		if (v->touchscreen) {
 			if (c == BTN_TOUCH) { btn(1, down); return; }
 			if (c == BTN_TOOL_FINGER || c == BTN_TOOL_DOUBLETAP || c == BTN_TOOL_TRIPLETAP || c == BTN_TOOL_PEN || c == BTN_TOOL_RUBBER) return;
@@ -802,6 +813,9 @@ static void on_sig(int s) { (void)s; quit = 1; }
  *    sign-in sites (--class=RudolfWeb) and games such as Sober. One of them, or the desktop, is shown.
  *    Apps and the browser window leave the desktop's taskbar visible (/run/rudolf/strut); games cover
  *    the whole screen. Dialogs (WM_TRANSIENT_FOR) are centred above their window.
+ *  - 1.6.5: this program's own files are in /run/rudolf/display (rudolf-dispfile.h), which only it writes: "wm" below is what is
+ *    shown now, there; what the desktop asks to be shown, in the same words, is root's /run/rudolf/wm-ask (rudolfd's wm_put), taken
+ *    over here and marked in "wm-seen". wmcmd, strut, pointer and power-now are root's, in /run/rudolf, and only read.
  *  - /run/rudolf/wm says what to show: "desktop", "win <hex window id>", or the older "game" / "web"
  *    (the topmost game or browser window). rudolfd writes it when the desktop asks; a new app window
  *    is shown by itself; Super+Esc goes to the desktop and Super+Tab steps through the windows; (1.5.7) Ctrl+Alt+Del
@@ -816,7 +830,10 @@ static void on_sig(int s) { (void)s; quit = 1; }
  * Pop-ups and menus (override-redirect) are left alone.
  * 1.5.9: none of this while /run/rudolf/wm-native exists (the native desktop engine is the window manager). */
 static int wm_strut_top, wm_strut_bottom;
-static long long wm_mtime, cmd_mtime;
+static disp_key wm_k = {-2, 0}, ask_k = {-1, 0}, cmd_k = {-1, 0}, strut_k = {-1, 0};
+#define WM_ASK DISP_RUN "/wm-ask"
+#define WM_CMD DISP_RUN "/wmcmd"
+#define WM_STRUT DISP_RUN "/strut"
 static char wm_mode[48] = "desktop";
 
 static int class_has(Window w, const char *a, const char *b)
@@ -912,14 +929,18 @@ static void set_wm_state(Window w)
 	long v[2] = {NormalState, None}; XChangeProperty(dpy, w, A_WMSTATE, A_WMSTATE, 32, PropModeReplace, (unsigned char *)v, 2);
 }
 
+/* (which of the desktop's asks is done: rudolfd's wm_now takes the ask itself for what is shown until then) */
+static void wm_seen(void) { char b[64]; dput("wm-seen", b, snprintf(b, sizeof b, "%lld.%llu\n", ask_k.t, ask_k.i)); }
+static void wm_state(const char *mode)
+{
+	char b[64]; snprintf(wm_mode, sizeof wm_mode, "%s", mode);
+	if (!dput("wm", b, snprintf(b, sizeof b, "%s\n", wm_mode))) wm_k = disp_keyof(DISP_DIR "/wm");
+}
 static void wm_write(const char *mode)
 {
-	int f = open("/run/rudolf/wm.tmp", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-	if (f < 0) return;
-	dprintf(f, "%s\n", mode); close(f);
-	rename("/run/rudolf/wm.tmp", "/run/rudolf/wm");
-	snprintf(wm_mode, sizeof wm_mode, "%s", mode);
-	struct stat st; if (!stat("/run/rudolf/wm", &st)) wm_mtime = (long long)st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec;
+	char m[48]; snprintf(m, sizeof m, "%s", mode); wm_state(m);
+	/* (an ask not read yet is older than this: the last one to say it decides, as when both wrote one file) */
+	disp_key k = disp_keyof(WM_ASK); if (!disp_same(k, ask_k)) { ask_k = k; wm_seen(); }
 }
 static void wm_set(int game) { if (!game) wm_write("desktop"); }
 static char wm_last_class[128];
@@ -931,21 +952,30 @@ static void wm_show(Window w)
 	char b[40]; snprintf(b, sizeof b, "win %lx", (unsigned long)w); wm_write(b);
 	XClassHint ch = {0}; if (XGetClassHint(dpy, w, &ch)) { if (ch.res_class) snprintf(wm_last_class, sizeof wm_last_class, "%s", ch.res_class); if (ch.res_name) XFree(ch.res_name); if (ch.res_class) XFree(ch.res_class); }
 }
-static long long mtime_ns(const char *p) { struct stat st; return stat(p, &st) ? -1 : (long long)st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec; }
-/* true when /run/rudolf/wm or wmcmd changed since we last looked (checked often, so switching is quick) */
-static int wm_changed(void) { return mtime_ns("/run/rudolf/wm") != wm_mtime || mtime_ns("/run/rudolf/wmcmd") != cmd_mtime; }
-
+/* true when what is to be shown, a command or the taskbar's strip changed since we last looked (checked often, so switching is quick) */
+static int wm_changed(void) { return !disp_same(disp_keyof(WM_ASK), ask_k) || !disp_same(disp_keyof(DISP_DIR "/wm"), wm_k) || !disp_same(disp_keyof(WM_CMD), cmd_k) || !disp_same(disp_keyof(WM_STRUT), strut_k); }
+/* started again: what was shown, unless the desktop has asked for something since; an old command is not done again */
+static void wm_begin(void)
+{
+	cmd_k = disp_keyof(WM_CMD);
+	char *s = disp_slurp("wm-seen"), b[64]; disp_key k = disp_keyof(WM_ASK); snprintf(b, sizeof b, "%lld.%llu\n", k.t, k.i);
+	if (s && !strcmp(s, b)) ask_k = k;
+	free(s);
+}
+static int wm_text(int f, char *b, size_t n) { ssize_t k = f < 0 ? -1 : read(f, b, n - 1); if (f >= 0) close(f); b[k > 0 ? k : 0] = 0; b[strcspn(b, "\n")] = 0; return k > 0; }
 static void wm_read(void)
 {
-	long long m = mtime_ns("/run/rudolf/wm");
-	if (m == wm_mtime) return;
-	wm_mtime = m;
-	char b[48] = {0};
-	int f = open("/run/rudolf/wm", O_RDONLY); if (f < 0) return;
-	if (read(f, b, sizeof b - 1) > 0) { b[strcspn(b, "\n")] = 0; snprintf(wm_mode, sizeof wm_mode, "%s", b); xf_mode_place(wm_mode); }
-	close(f);
+	disp_key w = disp_keyof(DISP_DIR "/wm"), a = disp_keyof(WM_ASK), st = disp_keyof(WM_STRUT); char b[48];
+	int nw = !disp_same(w, wm_k), na = !disp_same(a, ask_k);
+	if (!nw && !na && disp_same(st, strut_k)) return;
+	wm_k = w; ask_k = a; strut_k = st;
+	if (na) {
+		if (wm_text(open(WM_ASK, O_RDONLY | O_CLOEXEC), b, sizeof b)) { wm_state(b); xf_mode_place(wm_mode); }
+		wm_seen();
+	} else if (nw && wm_text(disp_open("wm", NULL), b, sizeof b)) { snprintf(wm_mode, sizeof wm_mode, "%s", b); xf_mode_place(wm_mode); }   /* (written by hand, as the tests do) */
+	int f;
 	/* the desktop's taskbar stays visible below (or above) app windows: "bottom 48" or "top 48" */
-	char sb[32] = {0}; f = open("/run/rudolf/strut", O_RDONLY); wm_strut_top = wm_strut_bottom = 0;
+	char sb[64] = {0}; f = open(WM_STRUT, O_RDONLY | O_CLOEXEC); wm_strut_top = wm_strut_bottom = 0;
 	if (f >= 0) { if (read(f, sb, sizeof sb - 1) > 0) { int v = atoi(sb + (sb[0] == 't' ? 4 : 7)); if (v < 0 || v > 200) v = 0; if (sb[0] == 't') wm_strut_top = v; else if (sb[0] == 'b') wm_strut_bottom = v; } close(f); }
 	xf_strut(sb);   /* (1.6.2 Part 29: the strip for the page's title bar) */
 }
@@ -962,15 +992,15 @@ static void close_window(Window w)
 }
 static void wm_commands(void)
 {
-	long long m = mtime_ns("/run/rudolf/wmcmd");
-	if (m == cmd_mtime) return;
-	cmd_mtime = m;
-	char b[64] = {0}; int f = open("/run/rudolf/wmcmd", O_RDONLY); if (f < 0) return;
+	disp_key m = disp_keyof(WM_CMD);
+	if (disp_same(m, cmd_k)) return;
+	cmd_k = m;
+	char b[64] = {0}; int f = open(WM_CMD, O_RDONLY | O_CLOEXEC); if (f < 0) return;
 	if (read(f, b, sizeof b - 1) > 0 && !strncmp(b, "close ", 6)) { unsigned long x = strtoul(b + 6, NULL, 16); if (x) close_window((Window)x); }
 	/* 1.5.6: "kill <hex>" ends the program behind a window (XKillClient: its connection is cut, and Wine and most X
 	   programs then exit), for the installation wizard's "Stop the installer" when asking politely did not do it */
 	else if (!strncmp(b, "kill ", 5)) { unsigned long x = strtoul(b + 5, NULL, 16); if (x) XKillClient(dpy, (Window)x); }
-	close(f); unlink("/run/rudolf/wmcmd"); cmd_mtime = -1;
+	close(f); if (!unlink(WM_CMD)) cmd_k = disp_keyof(WM_CMD);   /* (as root only: else it stays, done) */
 }
 
 static void window_title(Window w, char *out, size_t n)
@@ -983,6 +1013,8 @@ static void window_title(Window w, char *out, size_t n)
 	for (char *c = out; *c; c++) if (*c == '\t' || *c == '\n') *c = ' ';
 }
 
+/* (1.6.5: an app chooses these too: a tab or a line's end in one would be another window's line in the list) */
+static void one_field(char *s) { for (; s && *s; s++) if ((unsigned char)*s < 32) *s = ' '; }
 #define MAXWIN 64
 /* 1.5.6: dialogs (WM_TRANSIENT_FOR) whose owner is on the screen, and that owner's top-level window, bottom to top */
 static Window dlgs[MAXWIN], dlg_of[MAXWIN]; static int ndlg;
@@ -1020,8 +1052,7 @@ static void xapp_progress_write(const Window *apps, int napps)
 	}
 	buf[o] = 0; if (!strcmp(buf, last)) return;
 	memcpy(last, buf, o + 1);
-	int f = open("/run/rudolf/winprog.tmp", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-	if (f >= 0) { if (write(f, buf, o) < 0) {} close(f); rename("/run/rudolf/winprog.tmp", "/run/rudolf/winprog"); }
+	dput("winprog", buf, o);
 }
 static Window cur_list[MAXWIN]; static int ncur;   /* app windows, bottom to top */
 
@@ -1191,10 +1222,9 @@ static void xa_ask(int again, const char *fmt, ...)
 	if (!xa_seq) xa_seq = (long long)time(NULL) * 1000;   /* (above any number the page saw from before a restart) */
 	if (!(again && xa_open && xa_count)) { if (xa_count == XA_N) { memmove(xa_lines, xa_lines + 1, sizeof xa_lines[0] * (XA_N - 1)); xa_count--; } xa_count++; }
 	snprintf(xa_lines[xa_count - 1], sizeof xa_lines[0], "%lld %s\n", ++xa_seq, b);
-	int f = open("/run/rudolf/wmask.tmp", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-	if (f < 0) return;
-	for (int i = 0; i < xa_count; i++) if (write(f, xa_lines[i], strlen(xa_lines[i])) < 0) break;
-	close(f); rename("/run/rudolf/wmask.tmp", "/run/rudolf/wmask");
+	char all[sizeof xa_lines]; size_t o = 0;
+	for (int i = 0; i < xa_count; i++) { size_t l = strlen(xa_lines[i]); memcpy(all + o, xa_lines[i], l); o += l; }
+	dput("wmask", all, o);
 }
 /* a window the page frames: its place and whether its frame is maximized */
 static int xa_framed(Window w, int *x, int *y, int *wd, int *ht, int *max)
@@ -1336,7 +1366,7 @@ static void fit_windows(void)
 	   2026-12-14): only by the desktop's own window (RudolfDesktop), never by another Chromium window taken for it above: when the
 	   shell failed, a plain white Chromium window cleared the note at once, and the session waited its full 90 s on a white screen */
 	static int gone_noted;
-	if (own_desktop && gone_noted) { unlink("/run/rudolf/desktop-window-gone"); gone_noted = 0; }
+	if (own_desktop && gone_noted) { unlink(DISP_DIR "/desktop-window-gone"); gone_noted = 0; }
 	/* XQueryTree lists children bottom to top */
 	for (unsigned i = 0; i < n; i++) {
 		XWindowAttributes wa;
@@ -1396,7 +1426,7 @@ static void fit_windows(void)
 			if (want) wm_show(want); else {
 				/* 1.6.3 (Part 2): the desktop's own window went away (the shell's, on Chromium mode): noted for the session,
 				   which falls back to the desktop page at once instead of waiting 90 s for a heartbeat that cannot come */
-				if (wm_last_class[0] && !strcasecmp(wm_last_class, "RudolfDesktop")) { int f = open("/run/rudolf/desktop-window-gone", O_WRONLY | O_CREAT | O_TRUNC, 0644); if (f >= 0) close(f); gone_noted = 1; }
+				if (wm_last_class[0] && !strcasecmp(wm_last_class, "RudolfDesktop")) { dput("desktop-window-gone", "", 0); gone_noted = 1; }
 				fprintf(stderr, "display: the shown window (%s) went away - back to the desktop\n", wm_last_class[0] ? wm_last_class : "?"); wm_write("desktop"); }
 		} else { XClassHint ch = {0}; if (XGetClassHint(dpy, want, &ch)) { if (ch.res_class) snprintf(wm_last_class, sizeof wm_last_class, "%s", ch.res_class); if (ch.res_name) XFree(ch.res_name); if (ch.res_class) XFree(ch.res_class); } }
 	} else if (!strcmp(wm_mode, "game") || !strcmp(wm_mode, "web")) {
@@ -1409,7 +1439,7 @@ static void fit_windows(void)
 		static char last[8192]; char buf[8192]; size_t o = 0;
 		for (int k = 0; k < napps && o < sizeof buf - 600; k++) {
 			XClassHint ch = {0}; char t[256]; window_title(apps[k], t, sizeof t);
-			XGetClassHint(dpy, apps[k], &ch);
+			XGetClassHint(dpy, apps[k], &ch); one_field(ch.res_class); one_field(ch.res_name);
 			/* 1.5.4: and whether it is full screen (a game: the desktop holds notifications meanwhile); 1.6.4 (docs/plan-1.6.4.md Part 10):
 			   2 added when it draws a bar of its own (no decorations asked: borderless), for the ⋮ on Rudolf's title bar */
 			o += snprintf(buf + o, sizeof buf - o, "%lx\t%d\t%s\t%s\t%d\t%s\n", (unsigned long)apps[k], is_web(apps[k]), ch.res_class ? ch.res_class : "", ch.res_name ? ch.res_name : "", is_fullscreen(apps[k]) | (borderless(apps[k]) ? 2 : 0), t);
@@ -1418,8 +1448,7 @@ static void fit_windows(void)
 		buf[o] = 0;
 		if (strcmp(buf, last)) {
 			memcpy(last, buf, o + 1);
-			int f = open("/run/rudolf/windows.tmp", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-			if (f >= 0) { if (write(f, buf, o) < 0) {} close(f); rename("/run/rudolf/windows.tmp", "/run/rudolf/windows"); }
+			dput("windows", buf, o);
 		}
 	}
 	xapp_progress_write(apps, napps);   /* (1.6.2 Part 25b: their own progress, for their taskbar buttons) */
@@ -1630,7 +1659,7 @@ static int set_mode(const char *res, double hz)
 #define MONMAX 3
 typedef struct { char name[40]; int w, h, x, y, ws, main; RROutput out; RRMode mode; } MonOut;
 static const char *mon_conf(void) { const char *e = getenv("RUDOLF_MON_CONF"); return e && *e ? e : "/etc/rudolf-monitors"; }
-static const char *mon_run(void) { const char *e = getenv("RUDOLF_MON_RUN"); return e && *e ? e : "/run/rudolf/monitors"; }
+static const char *mon_run(void) { const char *e = getenv("RUDOLF_MON_RUN"); return e && *e ? e : NULL; }   /* (the tests: another place) */
 static int mon_name_ok(const char *s) { if (!*s || strlen(s) >= 40) return 0; for (; *s; s++) if (!isalnum((unsigned char)*s) && !strchr("-_.:", *s)) return 0; return 1; }
 static int mon_internal(const char *n) { return !strncasecmp(n, "eDP", 3) || !strncasecmp(n, "LVDS", 4) || !strncasecmp(n, "DSI", 3); }
 static int mon_cmp(const void *a, const void *b) { return strcmp(((const MonOut *)a)->name, ((const MonOut *)b)->name); }
@@ -1703,14 +1732,15 @@ static int mon_now(MonOut *m)
 	{ int any = 0; for (int i = 0; i < k; i++) any |= m[i].main; if (!any) m[0].main = 1; }
 	return k;
 }
-/* /run/rudolf/monitors, when it changed (readable by the desktop user: rudolf-native reads it) */
+/* /run/rudolf/display/monitors, when it changed (readable by the desktop user: rudolf-native reads it) */
 static void mon_write(void)
 {
 	MonOut m[MONMAX]; int n = mon_now(m); char b[2048]; mon_json(m, n, b, sizeof b);
 	MAINW = MAINH = 0; for (int i = 0; i < n; i++) if (m[i].main && n > 1) { MAINW = m[i].w; MAINH = m[i].h; }
 	static char last[2048]; if (!strcmp(b, last)) return; snprintf(last, sizeof last, "%s", b);
-	char t[300]; snprintf(t, sizeof t, "%s.t", mon_run()); FILE *f = fopen(t, "w"); if (!f) return;
-	fputs(b, f); fclose(f); chmod(t, 0644); rename(t, mon_run());
+	if (!mon_run()) { if (dput("monitors", b, strlen(b))) return; }
+	else { char t[300]; snprintf(t, sizeof t, "%s.t", mon_run()); FILE *f = fopen(t, "w"); if (!f) return;
+		fputs(b, f); fclose(f); chmod(t, 0644); rename(t, mon_run()); }
 	fprintf(stderr, "rudolf-display: monitors %s", b);
 }
 static int mon_main_mode(RRMode *pick, XRRScreenResources *r, XRROutputInfo *o)
@@ -1865,12 +1895,19 @@ int main(int argc, char **argv)
 		if (!XQueryPointer(dpy, DefaultRootWindow(dpy), &r, &c, &rx, &ry, &wx, &wy, &m)) return 1;
 		printf("%d %d\n", rx, ry); return 0;
 	}
+	if (argc > 2 && !strcmp(argv[1], "--read")) return read_cmd(argv[2]);
+	if (argc > 1 && !strcmp(argv[1], "--devices")) return geteuid() ? 2 : (give_devices(), 0);
+	if (argc > 2 && !strcmp(argv[1], "--console")) { console(!strcmp(argv[2], "text")); return 0; }
 	if (argc > 3 && !strcmp(argv[1], "--mode")) return set_mode(argv[2], atof(argv[3]));
 	if (argc > 1 && !strcmp(argv[1], "--monitors-plan")) return mon_plan_cmd();
 	if (argc > 1 && !strcmp(argv[1], "--monitors")) { if (!(dpy = open_display())) return 2; MonOut m[MONMAX]; int n = mon_now(m); char b[2048]; mon_json(m, n, b, sizeof b); fputs(b, stdout); return 0; }
-	if (argc > 1 && !strcmp(argv[1], "--arrange")) { if (!(dpy = open_display())) return 2; int ev, er; if (!XRRQueryExtension(dpy, &ev, &er)) return 2; int rc = mon_arrange(); mon_write(); return rc; }
+	if (argc > 1 && !strcmp(argv[1], "--arrange")) { if (!(dpy = open_display())) return 2; int ev, er; if (!XRRQueryExtension(dpy, &ev, &er)) return 2; int rc = mon_arrange(); if (mon_run()) mon_write(); return rc; }   /* (1.6.5: the list is --input's to write, as its own user: root writes nothing in its folder) */
 	{ const char *e = getenv("RUDOLF_FPS"); int f = e ? atoi(e) : 0; if (f >= 10 && f <= 240) frame_ms = 1000 / f; }
-	if (argc < 2) { fprintf(stderr, "usage: rudolf-display XWD-FILE | --input | --size | --xsize | --shot\n"); return 1; }
+	/* 1.6.5: the display as its own user, or (tests, and the session's way out) as root */
+	if (argc > 2 && !strcmp(argv[1], "--user")) { if (become_user(!strcmp(argv[2], "--input"))) return 3; argv++; argc--; }
+	else if (argc > 1 && geteuid() == 0 && (!strcmp(argv[1], "--input") || argv[1][0] == '/')) { folder_make(0, 0, !any_left(DISP_UID, 0)); if (argv[1][0] == '/') console(0); }
+	/* (a word it does not know, or one without what goes with it, is never taken for the picture's file: root would take the folder) */
+	if (argc < 2 || (strcmp(argv[1], "--input") && argv[1][0] != '/')) { fprintf(stderr, "usage: rudolf-display [--user] XWD-FILE | --input | --size | --xsize | --shot\n"); return 1; }
 	int input_only = !strcmp(argv[1], "--input"); input_only_g = input_only;
 	int fev = 0, ferr;
 	if (input_only) {
@@ -1896,19 +1933,19 @@ int main(int argc, char **argv)
 		if (!(dpy = open_display())) return 2;
 		if (XFixesQueryExtension(dpy, &fev, &ferr)) XFixesSelectCursorInput(dpy, DefaultRootWindow(dpy), 1);
 		fetch_cursor();
-		/* keep the kernel console from drawing over us or eating keys (Xorg does this itself) */
-		ttyfd = open("/dev/tty1", O_RDWR | O_CLOEXEC);
-		if (ttyfd >= 0) { ioctl(ttyfd, KDSETMODE, KD_GRAPHICS); ioctl(ttyfd, KDSKBMODE, K_OFF); }
+		/* (the kernel console kept from drawing over us or eating keys: console(0), before this was a user's; Xorg does it itself) */
 	}
 	signal(SIGTERM, on_sig); signal(SIGINT, on_sig); signal(SIGHUP, SIG_IGN);
 
 	long long last_scan = 0, last_set = 0, last_wmchk = 0, last_change = now_ms();
 	int win_events = 0;
 	XSelectInput(dpy, DefaultRootWindow(dpy), SubstructureNotifyMask);
+	wm_begin();
 	mon_watch(input_only);   /* (1.6.1 Part 1: the monitors; arranged on Xorg) */
 	while (!quit) {
 		long long t = now_ms();
-		if (t - last_scan > 2000) { scan_devices(); last_scan = t; }
+		if (t - last_scan > 2000 || (scan_soon && t >= scan_soon)) { scan_devices(); last_scan = t; }
+		ask_again(t);
 		power_tick(t);
 		if (t - last_set > 1000) { read_settings(); fit_windows(); if (!input_only) gamma_poll(); last_set = t; }
 		else if (xf_wm_due(t, last_wmchk)) { last_wmchk = t; if (wm_changed()) fit_windows(); }   /* (1.6.2 Part 29: more often during a drag) */
@@ -1917,7 +1954,7 @@ int main(int argc, char **argv)
 		for (int i = 0; i < ndev; i++) pf[i].fd = devs[i].fd, pf[i].events = POLLIN;
 		pf[ndev].fd = ConnectionNumber(dpy); pf[ndev].events = POLLIN;
 		int idle = t - last_change > 1000;
-		poll(pf, ndev + 1, input_only ? 250 : idle ? (frame_ms > 30 ? frame_ms : 30) : frame_ms);
+		poll(pf, ndev + 1, input_only ? (scan_soon ? 100 : 250) : idle ? (frame_ms > 30 ? frame_ms : 30) : frame_ms);
 		for (int i = 0; i < ndev; i++) {
 			if (!(pf[i].revents & (POLLIN | POLLERR | POLLHUP))) continue;
 			struct input_event ev[64];
@@ -1951,6 +1988,6 @@ int main(int argc, char **argv)
 		long long t2 = now_ms();
 		if (!blanked && t2 - last_sync >= frame_ms - 1) { last_sync = t2; if (sync_screen()) last_change = t; }
 	}
-	if (ttyfd >= 0) { ioctl(ttyfd, KDSKBMODE, K_UNICODE); ioctl(ttyfd, KDSETMODE, KD_TEXT); }
+	if (!input_only && geteuid() == 0) console(1);
 	return 0;
 }

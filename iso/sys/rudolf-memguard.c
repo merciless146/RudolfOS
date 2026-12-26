@@ -60,6 +60,8 @@
 #include <unistd.h>
 
 #define RUN "/run/rudolf"
+#define DISP_RUN RUN
+#include "rudolf-dispfile.h"
 #define MAXP 4096
 #define MIN_RSS (200LL << 20)   /* pages smaller than this are left alone */
 #define COOLDOWN 8
@@ -289,14 +291,21 @@ static int has_window(const struct app *a, const char *wins)
 	}
 	return 0;
 }
+/* (1.6.5: rudolf-display's list of windows, no longer root's: rudolf-dispfile.h; a test's own is a plain file) */
+static ssize_t readwins(char *b, size_t n)
+{
+	if (once && getenv("MG_WINDOWS")) return readf(getenv("MG_WINDOWS"), b, n);
+	char *t = disp_slurp("windows"); if (!t) return -1;
+	snprintf(b, n, "%s", t); free(t); return (ssize_t)strlen(b);
+}
 /* the largest app with no window open, over MIN_RSS, or NULL */
 static struct app *app_victim(void)
 {
 	static char wins[16384];
 	/* (--once, for the host test: other places, and a smaller size) */
-	const char *wf = once && getenv("MG_WINDOWS") ? getenv("MG_WINDOWS") : RUN "/windows", *ru = once && getenv("MG_RUNUSER") ? getenv("MG_RUNUSER") : "/run/user";
+	const char *ru = once && getenv("MG_RUNUSER") ? getenv("MG_RUNUSER") : "/run/user";
 	long long min = once && getenv("MG_MIN_MIB") ? atoll(getenv("MG_MIN_MIB")) << 20 : MIN_RSS;
-	if (readf(wf, wins, sizeof wins) < 0) wins[0] = 0;
+	if (readwins(wins, sizeof wins) < 0) wins[0] = 0;
 	scan_apps(ru);
 	struct app *best = NULL;
 	for (int k = 0; k < napps; k++) {
@@ -396,8 +405,8 @@ static void print_wins(const struct app *a, const struct dapp *d, const char *wi
 static void list_apps(void)
 {
 	static char wins[16384];
-	const char *wf = getenv("MG_WINDOWS") && once ? getenv("MG_WINDOWS") : RUN "/windows", *ru = getenv("MG_RUNUSER") && once ? getenv("MG_RUNUSER") : "/run/user";
-	if (readf(wf, wins, sizeof wins) < 0) wins[0] = 0;
+	const char *ru = getenv("MG_RUNUSER") && once ? getenv("MG_RUNUSER") : "/run/user";
+	if (readwins(wins, sizeof wins) < 0) wins[0] = 0;
 	scan(); scan_apps(ru); scan_debian();
 	printf("{\"ok\":true,\"apps\":["); int n = 0;
 	for (int k = 0; k < napps; k++) { printf("%s{\"id\":\"flatpak:", n++ ? "," : ""); printf("%s\",\"app\":", apps[k].id); jstr(apps[k].id);

@@ -15,9 +15,6 @@
 #ifndef LXP_DIR
 #define LXP_DIR PORTALD "/req"
 #endif
-#ifndef LXP_WINPROG
-#define LXP_WINPROG RUN "/winprog"
-#endif
 #ifndef LXP_EXPORTS
 #define LXP_EXPORTS "/var/lib/flatpak/exports/share/applications"
 #endif
@@ -78,7 +75,7 @@ static void api_lxprog(struct req *r)
 	for (int i = 0; i < na; i++) { char wc[128]; lxp_wmclass(a[i].id, wc, sizeof wc);
 		sadd(&s, "%s{\"id\":", i ? "," : ""); sjson(&s, a[i].id); sadd(&s, ",\"wmclass\":"); sjson(&s, wc); sadd(&s, ",\"v\":%d}", (a[i].sum + a[i].n / 2) / a[i].n); }
 	sadd(&s, "],\"windows\":[");
-	char *w = slurp(LXP_WINPROG, NULL); int nw = 0;
+	char *w = disp_slurp("winprog"); int nw = 0;
 	for (char *sv, *l = w ? strtok_r(w, "\n", &sv) : NULL; l && nw < 64; l = strtok_r(NULL, "\n", &sv)) {
 		char *tab = strchr(l, '\t'); if (!tab) continue; *tab = 0; const char *v = tab + 1; size_t il = strlen(l), vl = strlen(v);
 		if (!il || il > 16 || strspn(l, "0123456789abcdef") != il || !vl || vl > 3 || strspn(v, "0123456789") != vl || atoi(v) < 1 || atoi(v) > 100) continue;

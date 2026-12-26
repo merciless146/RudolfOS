@@ -23,7 +23,7 @@ E
 	[ "$M" = gpu ] && MODES=$(DISPLAY=:0 rudolf-display --modes 2>/dev/null | grep '^{' || echo null)
 	PEND=false; [ -e $PREV ] && PEND=true
 	PERS=false; [ -e $RUN/persistent ] && PERS=true
-	MONS=null; [ -s $RUN/monitors ] && MONS=$(head -c 4000 $RUN/monitors | grep '^{' || echo null)
+	MONS=null; M1=$(rudolf-display --read monitors 2>/dev/null) && [ "$M1" ] && MONS=$M1   # (1.6.5: only what a list of monitors can be)
 	printf '{"ok":true,"res":"%s","fps":%s,"actual":{"w":%s,"h":%s,"hz":%s,"kind":"%s","panel":"%s"},"display":"%s","modes":%s,"pending":%s,"previous":"%s","persistent":%s,"monitors":%s}\n' \
 		"$RES" "$FPS" "${1:-0}" "${2:-0}" "${3:-0}" "${4:-native}" "${5:-}" "${M:-soft}" "$MODES" "$PEND" "$(cat $PREV 2>/dev/null)" "$PERS" "$MONS";;
 set)
@@ -50,7 +50,7 @@ arrange)
 	echo "$2" | grep -qxE '[A-Za-z0-9_.:-]{1,39}=[1-3](,[A-Za-z0-9_.:-]{1,39}=[1-3]){0,2}' || { echo "bad arrangement" >&2; exit 2; }
 	[ "$(echo "$2" | tr ',' '\n' | cut -d= -f2 | sort | uniq -d)" ] && { echo "a workspace on two monitors" >&2; exit 2; }
 	[ "$(echo "$2" | tr ',' '\n' | cut -d= -f1 | sort | uniq -d)" ] && { echo "a monitor twice" >&2; exit 2; }
-	KEY=$(sed -n 's/^{"key":"\([A-Za-z0-9_.:+-]*\)".*/\1/p' $RUN/monitors 2>/dev/null)
+	KEY=$(rudolf-display --read monitors 2>/dev/null | sed -n 's/^{"key":"\([A-Za-z0-9_.:+-]*\)".*/\1/p')
 	[ "$KEY" ] || { echo "the monitors are not known" >&2; exit 2; }
 	# every monitor of the set named
 	[ "$(echo "$2" | tr ',' '\n' | cut -d= -f1 | sort | tr '\n' '+' | sed 's/+$//')" = "$KEY" ] || { echo "not the monitors plugged in" >&2; exit 2; }

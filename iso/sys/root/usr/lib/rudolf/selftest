@@ -294,10 +294,11 @@ if [ -e "$P/debian/.rudolf-ready" ]; then
 	else pass debian-wine "Debian is set up (no Wine: Windows programs need it)"; fi
 elif [ -L "$P/debian" ] && [ ! -e "$P/debian/" ]; then skip debian-wine "Debian is in the encrypted folder, which opens at sign-in"
 else skip debian-wine "Linux (Debian) is not set up"; fi
-WF="$RUN/windows"
-if [ ! -e "$WF" ]; then skip windows "the display is not running"
-else nw=$(grep -c . "$WF" 2>/dev/null); nf=$(awk -F'\t' '$5==1' "$WF" 2>/dev/null | wc -l)
-	pass windows "$nw app window(s) on screen$([ "$nf" -gt 0 ] && echo ", $nf full screen")$( [ "$nw" -gt 0 ] && echo ": $(cut -f3 "$WF" | sort -u | head -6 | tr '\n' ' ' | sed 's/ $//')")"; fi
+# (1.6.5: the list is rudolf-display's, which is not root: read through it, never by its path. A link there would have shown any file here)
+WL=$(if [ "$RUN" = /run/rudolf ]; then rudolf-display --read windows 2>/dev/null; else cat "$RUN/windows" 2>/dev/null; fi) && WR=0 || WR=1
+if [ $WR != 0 ]; then skip windows "the display is not running"
+else nw=$(echo "$WL" | grep -c .); nf=$(echo "$WL" | awk -F'\t' '$5==1' | wc -l)
+	pass windows "$nw app window(s) on screen$([ "$nf" -gt 0 ] && echo ", $nf full screen")$( [ "$nw" -gt 0 ] && echo ": $(echo "$WL" | awk -F'\t' 'NF>5{print $3}' | tr -cd 'A-Za-z0-9_. \n-' | cut -c1-60 | sort -u | head -6 | tr '\n' ' ' | sed 's/ $//')")"; fi
 
 # ---- the network
 W=""; for d in "$SYS"/class/net/*; do [ -e "$d/wireless" ] && W=${d##*/}; done

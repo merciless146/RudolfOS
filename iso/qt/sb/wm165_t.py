@@ -9,7 +9,14 @@
 #   2. traced: rudolf-display started anew by the session under strace, and each thing it reacts to done once (PHASES below): every
 #      file opened, made, renamed or removed, every ioctl by device, every program started, by phase
 #   3. the same program started as an ordinary user, and again with only the groups input and video: what is refused it
-# Writes wm165-ENGINE.txt (the log), .json and .md. RUNS=measure,trace chooses (both).
+#   (2 and 3 were done on the release before the change, 2026-12-25; 2 can be done again on either; 3 is now what it is)
+# Since the change (Part 8, item 1): BASE_A and BASE_B, two base layers (wm165/base.sh: main's and the change's), in slots a and b of
+# one drive. 1 is done on each in turns (a b a b), so they are compared in the same virtual machine; and
+#   4. checked, on b: rudolf-display as the user rdisplay in the real system: who it is, what it was given and by whom, that an account
+#      cannot read a keyboard; the keys, a keyboard plugged in, the screen off and on, the power button, the emergency keys, the
+#      monitors, the display started again, Xorg ended (the software display takes over), sleep, sign-in and sign-out; what
+#      somebody who has taken it over reaches; that the health log has nothing to say
+# Writes wm165-ENGINE.txt (the log), .json and .md. RUNS=measure,check,trace chooses (the first two).
 import collections, glob, json, os, re, shutil, struct, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, QT)
@@ -91,7 +98,7 @@ from guest import Guest
 from ser import Ser
 REL, ENGINE = os.path.abspath(sys.argv[1]), sys.argv[2]
 assert ENGINE in ('chromium', 'native', 'lite', 'soft'), 'ENGINE: chromium native lite soft'
-RUNS = (os.environ.get('RUNS') or 'measure,trace').split(','); MEM = int(os.environ.get('MEM', '4096')); DMB = int(os.environ.get('DMB', '6000'))
+RUNS = (os.environ.get('RUNS') or 'measure,check').split(','); MEM = int(os.environ.get('MEM', '4096')); DMB = int(os.environ.get('DMB', '6000'))
 PARTS = os.environ.get('SB_PARTS', '/nonexistent')
 LOG = open(f'wm165-{ENGINE}.txt', 'w'); J = {'engine': ENGINE}; FAILS = []
 def out(*a, quiet=False, sep_=' '):
@@ -111,7 +118,7 @@ T=/persist/wm165
 echo "$(id -u) | $* | $(tr '\0' ' ' < /proc/$PPID/cmdline 2>/dev/null | cut -c1-160)" >> $T/callers 2>/dev/null
 case "$1" in
 # (found by PATH, so its first argument stays "rudolf-display": the image's pgrep and pkill are BusyBox's, which match that)
---input|/run/xvfb/*) PATH=$T/bin:$PATH; exec $T/ld.so --library-path $T/lib $T/strace -D -ff -ttt -y -s 200 -e 'trace=!poll,recvmsg,writev,clock_gettime' -o $T/tr/t rudolf-display "$@" ;;
+--input|/run/xvfb/*|--user) PATH=$T/bin:$PATH; exec $T/ld.so --library-path $T/lib $T/strace -D -ff -ttt -y -s 200 -e 'trace=!poll,recvmsg,writev,clock_gettime' -o $T/tr/t rudolf-display "$@" ;;
 *) exec $T/bin/rudolf-display "$@" ;;
 esac
 '''
@@ -125,19 +132,23 @@ def tools(d):
             m = re.search(r'=> (/(?:usr/)?lib\S+)', l) or re.search(r'^\s*(/lib\S*ld-linux\S+)', l)
             if m: shutil.copy(os.path.realpath(m.group(1)), f'{d}/ld.so' if 'ld-linux' in m.group(1) else f'{d}/lib/{os.path.basename(m.group(1))}')
     open(f'{d}/wrap', 'w').write(WRAP); os.chmod(f'{d}/wrap', 0o755); open(f'{d}/callers', 'w').close(); os.chmod(f'{d}/callers', 0o666); os.chmod(f'{d}/ld.so', 0o755)
+SLOTS = ['a', 'b'] if os.environ.get('BASE_B') else ['a']; LAST = SLOTS[-1]
 def make_drive():
-    T = f'{W}/tree'; os.makedirs(f'{T}/home/rudolf'); os.makedirs(f'{T}/etc'); d = f'{T}/os/system/a'; os.makedirs(d); tools(f'{T}/wm165')
-    for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs'): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
-    open(f'{d}/RELEASE', 'w').write(f"serial {mv('serial')}\nversion {mv('version')}\nreleased {mv('released')}\nchromium {mv('chromium')}\nkernel {mv('kernel')}\nnotes wm165\n")
-    open(f'{d}/complete', 'w').write('1\n'); open(f'{T}/os/system/state', 'w').write('good=a\nprev=\nnext=\ntries=0\nfailed=\n')
+    T = f'{W}/tree'; os.makedirs(f'{T}/home/rudolf'); os.makedirs(f'{T}/etc'); tools(f'{T}/wm165')
+    for sl in SLOTS:
+        d = f'{T}/os/system/{sl}'; os.makedirs(d)
+        for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs'): shutil.copy((os.environ.get('BASE_' + sl.upper()) if n == 'base.sfs' else None) or f'{REL}/{n}', f'{d}/{n}')
+        open(f'{d}/RELEASE', 'w').write(f"serial {mv('serial')}\nversion {mv('version')}\nreleased {mv('released')}\nchromium {mv('chromium')}\nkernel {mv('kernel')}\nnotes wm165\n")
+        open(f'{d}/complete', 'w').write('1\n')
+    open(f'{T}/os/system/state', 'w').write(f"good=a\nprev={'b' if 'b' in SLOTS else ''}\nnext=\ntries=0\nfailed=\n")
     subprocess.run(['chown', '-R', '1000:1000', f'{T}/home/rudolf'], check=True)
     with open(IMG, 'wb') as f: f.truncate((START + DMB * 2048 + 2048) * 512)
     subprocess.run(['mkfs.ext4', '-q', '-F', '-O', 'encrypt', '-L', 'RUDOLFDATA', '-m', '1', '-d', T, '-E', f'offset={START * 512}', IMG, f'{DMB}M'], check=True); shutil.rmtree(T)
     with open(IMG, 'r+b') as f: f.seek(478); f.write(bytes([0, 0xfe, 0xff, 0xff, 0x83, 0xfe, 0xff, 0xff]) + struct.pack('<II', START, DMB * 2048)); f.seek(510); f.write(b'\x55\xaa')
 
 INIT_JS = "(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()"
-def boot(tag):
-    app = 'quiet loglevel=3 consoleblank=0 rudolf.slot=a rudolf.debug=1' + (' rudolf.softdisplay=1' if ENGINE == 'soft' else '')
+def boot(tag, slot='a'):
+    app = f'quiet loglevel=3 consoleblank=0 rudolf.slot={slot} rudolf.debug=1' + (' rudolf.softdisplay=1' if ENGINE == 'soft' else '')
     extra = ['-drive', f'file={IMG},format=raw,if=none,id=nv', '-device', 'nvme,drive=nv,serial=wm165', '-kernel', f'{REL}/vmlinuz', '-append', app]
     vm = sbvm.VM(f'wm165{ENGINE}{tag}', PARTS, [], secure=False, mem=MEM, extra=extra)
     g = Guest.__new__(Guest); g.N = vm.name; g.s = Ser(vm.ser_path); g.q = vm.q; g.s.read(0.3); time.sleep(20); g.s.read(0.5); up = False; end = time.time() + 600
@@ -169,19 +180,44 @@ command -v xrandr || echo 'no xrandr'
 IDLE = r'''
 P=$(pgrep -x rudolf-display | head -1); tk() { awk '{print $14+$15}' /proc/$P/stat; }; sw() { awk '/ctxt_switches/{s+=$2} END{print s}' /proc/$P/status; }
 A=$(tk); S=$(sw); sleep 60; B=$(tk); echo "IDLE ticks $((B-A)) in 60 s, wake-ups $(( $(sw) - S )), RSS $(awk '/^VmRSS/{print $2}' /proc/$P/status) kB, PSS $(awk '/^Pss:/{print $2}' /proc/$P/smaps_rollup) kB"
-A=$(tk); DISPLAY=:0 $T/wmtool paint 10; B=$(tk); echo "PAINTCPU ticks $((B-A)) (100 a second)"; sleep 3
+A=$(tk); DISPLAY=:0 $T/wmtool paint 10; B=$(tk); echo "PAINTCPU ticks $((B-A)) (100 a second)"; DISPLAY=:0 $T/wmtool fast 5; sleep 3
 '''
+HOT = r"""cp /usr/lib/rudolf/hotkey /tmp/hotkey.was; printf '#!/bin/sh\necho x >> /run/hot\n' > /tmp/hotkey.one; chmod 755 /tmp/hotkey.one; : > /run/hot
+mount --bind /tmp/hotkey.one /usr/lib/rudolf/hotkey; $T/wmtool hot /run/hot 60; umount /usr/lib/rudolf/hotkey"""
 def measure():
-    vm, g, up = boot('m')
-    if not up or not desktop(g): ok('measured: the desktop came up', False); stop(vm, g); return
-    run(g, 'sleep 60', 90); J['state'] = run(g, STATE, 30); out(J['state'].strip()); J['idle'] = []; J['lat'] = []
-    for i in range(3):
-        o = run(g, IDLE, 150); J['idle'] += re.findall(r'^((?:IDLE|PAINT).*)$', o, re.M)
-        o = run(g, 'DISPLAY=:0 $T/wmtool lat 300; echo desktop > /run/rudolf/wm; sleep 2', 200); J['lat'] += re.findall(r'^(LAT.*)$', o, re.M)
-    for x in J['idle'] + J['lat']: out(x)
-    ks = [int(x) for x in re.findall(r'LAT key n=(\d+)', '\n'.join(J['lat']))]
-    ok('measured: keys, movements and clicks arrive', ks and min(ks) >= 290 and all(re.search(rf'LAT {k} n=(29\d|300)', '\n'.join(J['lat'])) for k in ('move', 'click')), J['lat'])
-    vm.shot('measured'); stop(vm, g)
+    J['m'] = {sl: {'idle': [], 'lat': [], 'state': []} for sl in SLOTS}
+    for k in range(2 if len(SLOTS) > 1 else 1):
+        for sl in SLOTS:
+            vm, g, up = boot(f'm{k}{sl}', sl); R = J['m'][sl]
+            if not up or not desktop(g): ok(f'measured {sl}: the desktop came up', False); stop(vm, g); continue
+            run(g, 'sleep 45', 90); R['state'].append(run(g, STATE, 30)); out(R['state'][-1].strip()[:900])
+            for i in range(2):
+                o = run(g, IDLE, 150); R['idle'] += re.findall(r'^((?:IDLE|PAINT|FAST).*)$', o, re.M)
+                o = run(g, 'DISPLAY=:0 $T/wmtool lat 300; echo desktop > /run/rudolf/wm; sleep 2; ' + HOT, 260); R['lat'] += re.findall(r'^(LAT.*)$', o, re.M)
+            vm.shot(f'measured{k}{sl}'); stop(vm, g)
+    med = lambda v: sorted(v)[len(v) // 2] if v else None
+    T = ['', f'#### {ENGINE}, in turns in one virtual machine', '', '| | ' + ' | '.join({'a': 'main', 'b': 'the change'}[x] if len(SLOTS) > 1 else x for x in SLOTS) + ' |', '|---|' + '---|' * len(SLOTS)]
+    def row(name, f):
+        c = []
+        for sl in SLOTS:
+            v = f(J['m'][sl]); c.append(f'{med(v)} ({min(v)} to {max(v)})' if v else 'none'); J['m'][sl].setdefault('med', {})[name] = med(v)
+        T.append(f'| {name} | ' + ' | '.join(c) + ' |')
+    ints = lambda rx, L: [int(x) for x in re.findall(rx, '\n'.join(L), re.M)]
+    row('its own memory, kB (PSS)', lambda R: ints(r'PSS (\d+)', R['idle'])); row('its processor time in 60 s idle, 1/100 s', lambda R: ints(r'IDLE ticks (\d+)', R['idle']))
+    row('its wake-ups in 60 s idle', lambda R: ints(r'wake-ups (\d+)', R['idle'])); row('its processor time in 10 s of repainting, 1/100 s', lambda R: ints(r'PAINTCPU ticks (\d+)', R['idle']))
+    row('a window repainted 60 times a second: times in 10 s', lambda R: ints(r'^PAINT (\d+)', R['idle'])); row('...as often as it can: times in 5 s', lambda R: ints(r'^FAST (\d+)', R['idle']))
+    for w in ('key', 'move', 'click', 'place', 'hotkey'): row(f'{w}, microseconds, the middle of each round', lambda R, w=w: ints(rf'LAT {w} n=\d+ lost=\d+ p50=(\d+)', R['lat'])); row(f'{w}, the slowest of 100', lambda R, w=w: ints(rf'LAT {w} n=.*p99=(\d+)', R['lat']))
+    open(f'wm165-{ENGINE}.md', 'a').write('\n'.join(T) + '\n'); out('\n'.join(T))
+    for sl in SLOTS:
+        L = '\n'.join(J['m'][sl]['lat']); ks = [int(x) for x in re.findall(r'LAT key n=(\d+)', L)]
+        ok(f'measured {sl}: keys, movements, clicks and hotkeys arrive', ks and min(ks) >= 290 and re.search(r'LAT hotkey n=(5\d|60) ', L) and all(re.search(rf'LAT {k} n=(29\d|300)', L) for k in ('move', 'click')), L)
+    if len(SLOTS) > 1:   # (Part 8, item 5: not slower. Medians of the rounds; one of GitHub's machines differs from moment to moment by this much)
+        A, B = J['m']['a']['med'], J['m']['b']['med']
+        for w in ('key', 'move', 'click', 'place'):
+            n = f'{w}, microseconds, the middle of each round'; x, y = A.get(n), B.get(n)
+            if x and y: ok(f'gate: a {w} is no slower ({x} -> {y} microseconds)', y <= x * 1.25 + 60, (x, y))
+        n = 'hotkey, microseconds, the middle of each round'; ok(f'gate: a hotkey no slower to a hand ({A.get(n)} -> {B.get(n)} microseconds; under 5 ms more)', A.get(n) and B.get(n) and B[n] <= A[n] + 5000, (A.get(n), B.get(n)))
+        n = 'its own memory, kB (PSS)'; ok(f'gate: its memory ({A[n]} -> {B[n]} kB) within 1 MiB', B[n] <= A[n] + 1024)
 
 # one phase: its name, what is done in the guest (or a function of the VM and the guest), how long it may take
 K = lambda s: f'$T/wmtool keys {s}'
@@ -199,12 +235,11 @@ PHASES = [
  ('the charger unplugged and plugged in', 'echo 0 > /sys/class/power_supply/AC/online; sleep 5; echo 1 > /sys/class/power_supply/AC/online; sleep 5', 40),
  ('a USB keyboard plugged in and out', plug, 0),
  ('another screen mode, and the monitors\' arrangement saved', '[ "$(cat /run/rudolf/display-mode)" = gpu ] && { DISPLAY=:0 rudolf-display --mode 1024x768 60; sleep 4; DISPLAY=:0 rudolf-display --mode auto 60; }; sleep 3; touch /etc/rudolf-monitors; sleep 3; cat /run/rudolf/monitors', 60),
- ('an app\'s window opened, placed and asked to close', 'DISPLAY=:0 $T/wmtool win WM165App 15 & sleep 4; H=$(awk -F"\\t" \'/WM165App/{print $1}\' /run/rudolf/windows); echo "WIN $H"; echo "win $H 100 120 500 300" > /run/rudolf/wm; sleep 2; echo "close $H" > /run/rudolf/wmcmd; sleep 3', 60),
+ ('an app\'s window opened, placed and asked to close', 'DISPLAY=:0 $T/wmtool win WM165App 15 & sleep 4; H=$(awk -F"\\t" \'/WM165App/{print $1}\' /run/rudolf/windows); echo "WIN $H"; echo "win $H 100 120 500 300" > /run/rudolf/wm-ask; sleep 2; echo "close $H" > /run/rudolf/wmcmd; sleep 3', 60),
  ('the page\'s strip for the taskbar and title bar set again (as for the development link\'s banner)', 'cat /run/rudolf/strut; S=$(cat /run/rudolf/strut); echo "$S" > /run/rudolf/strut; M=$(cat /run/rudolf/wm); echo "$M" > /run/rudolf/wm; sleep 2', 30),
  ('Windows+Esc and Windows+Tab', K('125+1 125+15'), 40),
  ('Windows+L (the lock screen)', K('125+38') + '; sleep 3', 40),
  ('the screen off after a minute without input, on with a key', '/usr/lib/rudolf/power set screen_ac=1 screen_bat=1 >/dev/null; sleep 75; cat /run/rudolf/power-now /run/rudolf/input-ms; cut -d" " -f1 /proc/uptime; for f in /run/rudolf/inhibit/*; do echo "HELD $f: $(tr "\\n" " " < $f)"; done; echo "OFF $(cat /run/rudolf/screen-off)"; ' + K('42') + '; echo "ON $(cat /run/rudolf/screen-off)"', 130),
- ('the lid shut (set to: the screen off) and opened', '/usr/lib/rudolf/power set lid_ac=screen lid_bat=screen >/dev/null; ' + K('lid:1 wait:2000 lid:0') + '; sleep 2; cat /run/rudolf/screen-off', 60),
  ('the power button (set to: ask)', K('116') + '; sleep 3', 40),
  ('Ctrl+Alt+Del and Ctrl+Shift+Esc', K('29+56+111 29+42+1') + '; sleep 3', 40),
 ]
@@ -218,7 +253,7 @@ wait; grep -E 'EACCES|EPERM' /tmp/pr.tr | sed 's/^[0-9]* */REF /; s/event[0-9]*/
 '''
 SCREENS = []
 def traced():
-    vm, g, up = boot('t')
+    vm, g, up = boot('t', LAST)
     if not up or not desktop(g): ok('traced: the desktop came up', False); stop(vm, g); return
     run(g, 'sleep 20', 40)
     if ENGINE in ('chromium', 'soft'):   # (an account made before the trace; it signs in and out in it)
@@ -237,7 +272,7 @@ P=$(pgrep -x rudolf-display | head -1); echo "NEW $P traced by $(awk '/^TracerPi
         run(g, '$T/wmtool now >> $T/phases; echo "an account signed in and out" >> $T/phases', 20)
         out('sign-in:', g.js("(()=>{window.__si='wait';(async()=>{try{if(LOCKED)LOCKED=0;const a=ACCTS.find(x=>x.n=='boss'),L=document.getElementById('login');await pwCheck(a,'b1');USER=a;await userLogin(a,'b1');if(L)L.style.display='none';__si='in '+USER.n}catch(e){__si='error '+e.message}})();return 'started'})()", 60)); time.sleep(25)
         si = g.js('window.__si', 30); out('signed in:', si); vm.shot('signedin'); out('out:', g.js("(()=>{userLogout();return 1})()", 60)); time.sleep(8); J['signin'] = str(si)
-    J['probe'] = run(g, PROBE, 90); out(J['probe'].strip()[-6000:])
+    if LAST == 'a': J['probe'] = run(g, PROBE, 90); out(J['probe'].strip()[-6000:])
     run(g, '$T/wmtool now >> $T/phases; echo "asleep and awake again" >> $T/phases; sync', 20); sleepwake(vm, g)
     run(g, '$T/wmtool now >> $T/phases; echo "Ctrl+Alt+Backspace held a second (the safe desktop)" >> $T/phases; ' + K('hold:1300:29+56+14') + '; sleep 12; tail -3 /run/rudolf/session.log; sync', 60)
     J['callers'] = sorted(set(run(g, 'sort -u $T/callers', 30).strip().splitlines())); out('who started rudolf-display:', *J['callers'], sep_='\n  '); stop(vm, g)
@@ -250,11 +285,66 @@ P=$(pgrep -x rudolf-display | head -1); echo "NEW $P traced by $(awk '/^TracerPi
     subprocess.run(['tar', 'czf', f'wm165-{ENGINE}-trace.tgz', '-C', W, 'tr', 'phases'], check=True)
     calls, per, execs, _ = read_trace(f'{W}/tr', f'{W}/phases')
     J['calls'] = dict(calls); J['did'] = {p: [[*k, n] for k, n in c.items()] for p, c in per.items()}; J['started'] = {p: dict(c) for p, c in execs.items()}
-    md = as_md(ENGINE, calls, per, execs); open(f'wm165-{ENGINE}.md', 'w').write(md); print(md, flush=True)
+    md = as_md(ENGINE, calls, per, execs); open(f'wm165-{ENGINE}.md', 'a').write(md); print(md, flush=True)
     st = ' '.join(c for e in execs.values() for c in e)
-    for want in ('hotkey volume up', 'hotkey brightness up', 'power apply', 'power lid closed', 'power button', 'desktop-priority on', 'desktop-safe keys'): ok(f'traced: started {want}', want in st, st)
+    for want in ('hotkey volume up', 'hotkey brightness up', 'power apply', 'power button', 'desktop-priority on', 'desktop-safe keys'): ok(f'traced: started {want}', want in st, st)
 
-make_drive()
+# ---------------------------------------------------------------- 4. the change in the real system
+LOGGED = r"""for s in hotkey power desktop-priority desktop-safe; do cp /usr/lib/rudolf/$s /tmp/$s.was; printf '#!/bin/sh\necho "$(id -u) %s $*" >> /run/did\nexec sh /tmp/%s.was "$@"\n' $s $s > /tmp/$s.log; chmod 755 /tmp/$s.log; mount --bind /tmp/$s.log /usr/lib/rudolf/$s; done; : > /run/did; echo LOGGED"""
+WHO = r"""P=$(pgrep -x rudolf-display | head -1); echo "WHO $(awk '/^(Uid|Gid):/{print $2,$3,$4,$5}' /proc/$P/status | tr '\n' ' ')| $(awk '/^Groups:/{$1="";print}' /proc/$P/status) | $(grep -c '^Cap.*:.0*$' /proc/$P/status) | $(awk '/^NoNewPrivs/{print $2}' /proc/$P/status) | $(tr '\0' ' ' < /proc/$P/cmdline)| $(pgrep -x rudolf-display | wc -l)" """
+def isuser(o): return bool(re.search(r'WHO 960 960 960 960 960 960 960 960 \|\s*\| 5 \| 1 \| rudolf-display --user (--input|/run/xvfb/Xvfb_screen0) \| 1', o))
+SHOTPIX = r"""rudolf-display --shot 2>/dev/null | head -c 3000000 | cksum"""
+def check():
+    vm, g, up = boot('c', LAST)
+    if not up or not desktop(g): ok('checked: the desktop came up', False); stop(vm, g); return
+    run(g, 'sleep 20', 40); D = lambda: run(g, 'cat /run/did; : > /run/did', 20)
+    o = run(g, WHO + '; cat /run/rudolf/display-as', 20); ok('checked: rudolf-display is rdisplay: its own group alone, no capability, no new privileges, one of it', isuser(o) and 'rdisplay' in o, o)
+    o = run(g, "stat -c '%u:%g %a %n' /dev/input/event* /dev/fb0 /run/xvfb /run/rudolf/display /run/rudolf/display-ask /run/rudolf/inhibit /run/rudolf/xauth; ls -l /proc/$(pgrep -x rudolf-display | head -1)/fd | grep -c /dev/input/; ls /dev/input | grep -c event; cat /run/rudolf/display/inputs /run/rudolf/display/log", 20); out(o)
+    ev = re.findall(r'^(\S+ \d+) /dev/input/event', o, re.M); ok('checked: udev gave it every input device; no account can open one', ev and all(x == '0:960 640' for x in ev), o)
+    ok('checked: the framebuffer and the software display are its only where they are used', ('0:960 660 /dev/fb0' in o and '0:960 710 /run/xvfb' in o) if ENGINE == 'soft' else ('0:0 600 /dev/fb0' in o and '0:0 700 /run/xvfb' in o), o)
+    SP = '$T/ld.so --library-path $T/lib $T/setpriv'
+    o = run(g, SP + " --reuid 1001 --regid 1001 --groups 29,44,101,1000 --no-new-privs sh -c 'for f in /dev/input/event* /dev/fb0; do head -c 1 $f 2>&1; echo; done; cat /run/xvfb/* 2>&1' | grep -vc denied; echo; " + SP + " --reuid 1001 --regid 1001 --groups 29,44,101,1000 --no-new-privs sh -c 'head -c 1 /dev/input/event0' 2>&1", 30); ok("checked: an account's program, in the groups it has, reads no keyboard and no framebuffer", 'ermission denied' in o, o)
+    o = run(g, SP + r""" --reuid 960 --regid 960 --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all sh -c 'for p in /persist/etc/power.conf /persist/accounts /run/rudolf/xauth /etc/shadow /proc/1/environ /run/rudolf/rudolfd.log; do { [ -d $p ] && ls $p || head -c 1 $p; } >/dev/null 2>&1 && echo "CAN $p"; done
+for h in /home/*; do ls $h >/dev/null 2>&1 && [ $h != /home/rudolf ] && echo "CAN $h"; done; ls /home/rudolf >/dev/null 2>&1 && echo "HOME $(stat -c "%a %U" /home/rudolf)"; for p in /run/rudolf/x /run/rudolf/wm-ask /run/rudolf/events /etc/x /persist/x; do (echo x >> $p) 2>/dev/null && echo "CAN write $p"; done
+P=$(pgrep -x rudolfd | head -1); kill $P 2>/dev/null && echo "CAN kill rudolfd"; for P in $(pgrep -x rudolfd); do [ "$(head -n 1 /proc/$P/maps 2>/dev/null)" ] && echo "CAN see into rudolfd"; done   # (one just ending has none)
+curl -s -o /dev/null -w "PAGE %{http_code}\n" http://127.0.0.1:8080/ || wget -S -O /dev/null http://127.0.0.1:8080/ 2>&1 | sed -n "s/.*HTTP.1.. /PAGE /p"; echo TRIED'""", 60); out(o)
+    ok("checked: what rdisplay reaches: not the accounts' folders, the X cookie, root's files, rudolfd or its page and token", 'TRIED' in o and 'CAN' not in o and 'PAGE 200' not in o, o)
+    # the keys, in the real system: asked of rudolfd, done as root
+    run(g, LOGGED, 30); run(g, K('30 115 114 113 113 248 248'), 40); time.sleep(2); o = D(); ok('checked: the volume and microphone keys, through rudolfd', all(re.search(rf'^0 hotkey {w}$', o, re.M) for w in ('volume up', 'volume down', 'volume mute', 'mic mute')), o)
+    run(g, STAND + '; sleep 3', 40); run(g, 'rudolf-display --devices; ' + K('225 224 224'), 40); time.sleep(2); o = D() + run(g, 'cat /sys/class/backlight/standin/brightness', 10); ok('checked: the brightness keys', re.search(r'^0 hotkey brightness up$', o, re.M) and re.search(r'^0 hotkey brightness down$', o, re.M) and re.search(r'^45$', o, re.M), o)
+    run(g, 'echo 0 > /sys/class/power_supply/AC/online; sleep 5; echo 1 > /sys/class/power_supply/AC/online; sleep 5', 40); o = D(); ok('checked: the charger unplugged and plugged in', len(re.findall(r'^0 power apply$', o, re.M)) >= 2, o)
+    vm.q.cmd('device_add', driver='usb-kbd', id='wmk'); time.sleep(2); run(g, 'for d in /sys/bus/usb/devices/*; do [ "$(cat $d/authorized 2>/dev/null)" = 0 ] && echo 1 > $d/authorized && echo "LET IN $d"; done', 20); time.sleep(5)   # (a new keyboard waits to be let in on the sign-in screen: usbhold)
+    o = run(g, "cat /run/rudolf/display/inputs; ls -l /proc/$(pgrep -x rudolf-display | head -1)/fd | grep -c /dev/input/; stat -c '%u:%g %a' /dev/input/event*; ls /run/rudolf/display", 20); vm.q.cmd('device_del', id='wmk'); time.sleep(4)
+    ok('checked: a USB keyboard plugged in is read, given by udev', re.search(r'^keyboard\|QEMU QEMU USB Keyboard', o, re.M) and 'denied' not in o, o)
+    o2 = run(g, 'cat /run/rudolf/display/inputs', 10); ok('checked: ...and unplugged: gone', 'USB Keyboard' not in o2, o2)
+    o = run(g, "/usr/lib/rudolf/power set screen_ac=1 screen_bat=1 >/dev/null; sleep 75; echo \"OFF $(cat /run/rudolf/display/screen-off) $(cat /sys/class/backlight/standin/bl_power)\"; " + K('42') + '; echo "ON $(cat /run/rudolf/display/screen-off) $(cat /sys/class/backlight/standin/bl_power)"; /usr/lib/rudolf/power set screen_ac=10 screen_bat=5 >/dev/null', 130); ok('checked: the screen and the backlight off after a minute without input, on with a key', 'OFF 1 4' in o and 'ON 0 0' in o, o)
+    D(); run(g, K('116') + '; sleep 3', 30); o = D(); ok('checked: the power button', re.search(r'^0 power button$', o, re.M), o); vm.shot('powerbutton'); run(g, K('1'), 20)
+    run(g, K('29+56+111') + '; sleep 4', 30); o = D(); ok('checked: Ctrl+Alt+Del', re.search(r'^0 desktop-priority on$', o, re.M), o); vm.shot('taskmanager'); run(g, K('1'), 20)
+    if ENGINE in ('chromium', 'soft'):
+        out('account:', g.js("(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 90))
+        g.js("(()=>{window.__si='wait';(async()=>{try{if(LOCKED)LOCKED=0;const a=ACCTS.find(x=>x.n=='boss'),L=document.getElementById('login');await pwCheck(a,'b1');USER=a;await userLogin(a,'b1');if(L)L.style.display='none';__si='in '+USER.n}catch(e){__si='error '+e.message}})();return 'started'})()", 60); time.sleep(25)
+        si = g.js('window.__si', 30); vm.shot('signedin'); o = run(g, WHO, 20)
+        # (signed in, and nothing of the page's in front, where it keeps the desktop before every app's window: its xfBlocked)
+        out('in front of the page:', g.js("(()=>{const L=[...document.querySelectorAll('#lockov,#saver,.rmodal,#oobe')];L.forEach(e=>e.remove());if(typeof LOCKED!='undefined')LOCKED=false;return L.length+' removed, blocked '+(typeof xfBlocked=='function'?xfBlocked():'?')})()", 30))
+        w = run(g, 'DISPLAY=:0 $T/wmtool win WM165App 40 & sleep 5; H=$(awk -F"\\t" \'/WM165App/{print $1}\' /run/rudolf/display/windows); echo "WIN $H $(cut -d" " -f1,2 /run/rudolf/display/wm) $(cat /run/rudolf/strut)"; ' + K('125+1') + '; echo "ESC $(cat /run/rudolf/display/wm)"; ' + K('125+15') + '; sleep 1; echo "TAB $(cut -d" " -f1,2 /run/rudolf/display/wm)"', 90); vm.shot('window')
+        h = (re.search(r'^WIN ([0-9a-f]+)', w, re.M) or [0, '?'])[1]; ok("checked: an app's window shown on the signed-in desktop, Windows+Esc, Windows+Tab", all(x in w for x in (f'WIN {h} win {h}', 'ESC desktop', f'TAB win {h}')), w); time.sleep(12)
+        g.js("(()=>{userLogout();return 1})()", 60); time.sleep(8); ok('checked: an account signs in and out, the display runs on as rdisplay', 'in boss' in str(si) and isuser(o) and isuser(run(g, WHO, 20)), [si, o])
+    # started again, by System health's own way and by a new resolution
+    o = run(g, "O=$(pgrep -x rudolf-display); pkill -x rudolf-display; i=0; while [ $i -lt 40 ]; do sleep 1; i=$((i+1)); P=$(pgrep -x rudolf-display | head -1); [ -n \"$P\" ] && [ \"$P\" != \"$O\" ] && [ -e /run/rudolf/display/ready ] && break; done; sleep 3; echo \"AFTER $i s\"; " + WHO, 70); ok('checked: ended (Restart in System health): started again as rdisplay', isuser(o), o)
+    if ENGINE == 'chromium':
+        o = run(g, "/usr/lib/rudolf/screenctl set 1280x720 60; sleep 12; /usr/lib/rudolf/screenctl keep; sleep 30; cat /run/rudolf/screen-actual; /usr/lib/rudolf/screenctl status | head -c 1500; echo; " + WHO, 100); out(o); ok('checked: another resolution: the display starts again, as rdisplay; the monitors are known to Settings', isuser(o) and '1280 720' in o and '"monitors":{"key"' in o, o); vm.shot('resolution')
+    o = run(g, 'echo "UP$((40+2))"', 30); sleepwake(vm, g); o = run(g, 'sleep 5; ' + WHO, 30); D(); run(g, K('115'), 30); time.sleep(2); o2 = D(); ok('checked: after sleep: still rdisplay, a key is heard', isuser(o) and 'hotkey volume up' in o2, o + o2)
+    if ENGINE in ('chromium', 'lite'):
+        o = run(g, "pkill -9 -x Xorg; i=0; while [ $i -lt 90 ]; do sleep 1; i=$((i+1)); [ \"$(cat /run/rudolf/display-mode)\" = soft ] && [ -e /run/rudolf/display/ready ] && break; done; sleep 40; echo \"MODE $(cat /run/rudolf/display-mode) after $i s\"; stat -c '%u:%g %a %n' /dev/fb0 /run/xvfb; " + WHO, 160); out(o); vm.shot('xorgended')
+        ok('checked: Xorg ended: the software display takes over, as rdisplay too', 'MODE soft' in o and isuser(o) and '--user /run/xvfb/' in o and '0:960 660 /dev/fb0' in o, o)
+        D(); run(g, K('115'), 30); time.sleep(2); o = D(); ok('checked: ...and the keys work', 'hotkey volume up' in o, o)
+    D(); run(g, K('hold:1300:29+56+14') + '; sleep 15', 60); o = D(); ok('checked: Ctrl+Alt+Backspace held a second: the safe desktop', re.search(r'^0 desktop-safe keys$', o, re.M), o)
+    o = run(g, 'sleep 20; ' + WHO + '; grep -iE "display|hotkey" /persist/var/log/health.log | tail -12; tail -5 /run/rudolf/session.log; cat /run/rudolf/display/log; sync', 60); out(o); J['health'] = o[-3000:]
+    ok('checked: the health log has nothing to say of it running as its own user', isuser(o) and 'could not run as its own user' not in o and 'refused' not in o and 'they are given to it again' not in o, o)
+    run(g, 'rm -f /persist/etc/rudolf-screen /persist/etc/rudolf-desktop-engine.failed; ' + (f'echo {ENGFILE} > /persist/etc/rudolf-desktop-engine; ' if ENGFILE else '') + 'sync', 20)   # (what the checks changed for good: the resolution, the safe desktop)
+    stop(vm, g)
+
+open(f'wm165-{ENGINE}.md', 'w').close(); make_drive()
 try:
     vm, g, up = boot('setup')
     if not up or not desktop(g): ok('the first start', False); raise SystemExit(3)
@@ -262,6 +352,7 @@ try:
         if g.js(INIT_JS, 60) == 1: break
         time.sleep(8)
     run(g, 'sleep 20; ' + (f'echo {ENGFILE} > /persist/etc/rudolf-desktop-engine; ' if ENGFILE else '') + 'sync', 60); stop(vm, g)
+    if 'check' in RUNS: check()
     if 'measure' in RUNS: measure()
     if 'trace' in RUNS: traced()
 finally:

@@ -53,6 +53,7 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <time.h>
+#include "rudolf-dispfile.h"   /* 1.6.5 (plan-1.6.5.md Part 8): rudolf-display's list of monitors */
 #include <unistd.h>
 #include "litepoint.h"   /* (1.6.0 Part 17: the window transitions' scenes, the page's litepoint60.js in C) */
 #include "rsynth.h"     /* (1.6.0: the Rudolf sounds' renderer, the page's sndrs60.js rsRender in C) */
@@ -10714,7 +10715,7 @@ static void usrh_res(AppWin *a, JSCValue *v)
 /* ------------------------------------------------------------------ 1.6.1 Part 1: several monitors, on the three workspaces
  * As the page's (desktop/mon61.js), which says the rules: up to three monitors (GDK's, RandR's, side by side as rudolf-display arranges
  * them, the main one at 0,0), each showing one of the three workspaces; which shows which, and which is the main one, from
- * /run/rudolf/monitors (rudolf-display's, by the monitors' names; RUDOLF_MON_RUN for the tests), else from the left. The main monitor is
+ * /run/rudolf/display/monitors (rudolf-display's, by the monitors' names; RUDOLF_MON_RUN for the tests), else from the left. The main monitor is
  * the desktop as with one (SW and SH are its size: the taskbar with the tray, the icons, the Start menu, the notifications); each other
  * one has the wallpaper (MON[k].wall) and a taskbar of its own (MON[k].bar: bar_paint with MONK_CUR = k: the start button, the pinned
  * apps, its workspace's windows, the workspaces, the clock). A window's x and y are on the monitor showing its workspace (mon_ox, mon_oy
@@ -11237,7 +11238,7 @@ static int mon_detect(Mon *L)
 	for (int i = 0; i < g && n < 3; i++) { GdkMonitor *m = gdk_display_get_monitor(dp, i); GdkRectangle r; if (!m) continue; gdk_monitor_get_geometry(m, &r); if (r.width <= 0 || r.height <= 0) continue;
 		memset(&L[n], 0, sizeof L[n]); const char *nm = gdk_monitor_get_model(m); snprintf(L[n].name, sizeof L[n].name, "%s", nm && *nm ? nm : "monitor"); L[n].x = r.x; L[n].y = r.y; L[n].w = r.width; L[n].h = r.height; n++; }
 	/* rudolf-display's list: each one's workspace and the main one, by name (else by place) */
-	const char *fp = getenv("RUDOLF_MON_RUN"); char *t = NULL; if (!g_file_get_contents(fp && *fp ? fp : "/run/rudolf/monitors", &t, NULL, NULL)) t = NULL;
+	const char *fp = getenv("RUDOLF_MON_RUN"); char *t = NULL; if (!fp || !*fp) { char *x = disp_slurp("monitors"); t = x ? g_strdup(x) : NULL; free(x); } else if (!g_file_get_contents(fp, &t, NULL, NULL)) t = NULL;
 	JV *top = t ? jparse(t) : NULL, *a = jprop(top, "monitors"); g_free(t);
 	for (int i = 0; i < n; i++) for (int j = 0; a && a->t == 4 && j < a->len; j++) { JV *o = jat(a, j); char nm[40] = ""; jstr(o, "name", nm, sizeof nm);
 		if (!strcmp(nm, L[i].name) || ((int)jnum(o, "x", -1) == L[i].x && (int)jnum(o, "y", -1) == L[i].y)) { L[i].ws = (int)jnum(o, "ws", 0); main[i] = jbool(o, "main"); } }
@@ -11285,7 +11286,7 @@ static void mon_sig2(GdkScreen *s, gpointer u) { (void)s; (void)u; mon_changed()
 /* (rudolf-display's list rewritten: Settings › Display › Displays saved another arrangement) */
 static gboolean mon_file_tick(gpointer d)
 {
-	(void)d; static gint64 last = -1; const char *fp = getenv("RUDOLF_MON_RUN"); struct stat st; gint64 mt = stat(fp && *fp ? fp : "/run/rudolf/monitors", &st) ? 0 : (gint64)st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000;
+	(void)d; static gint64 last = -1; const char *fp = getenv("RUDOLF_MON_RUN"); struct stat st; gint64 mt = stat(fp && *fp ? fp : DISP_DIR "/monitors", &st) ? 0 : (gint64)st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000;
 	if (last >= 0 && mt != last) { Mon L[3]; int n = mon_detect(L); if (n == NMON && n > 1) { for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) if (!strcmp(L[i].name, MON[k].name)) MON[k].ws = L[i].ws; if (mon_of_ws(WSC) < 0) WSC = MON[0].ws; ws_apply(); mon_keep(); mon_redraw(); } else mon_changed(); }
 	last = mt; return G_SOURCE_CONTINUE;
 }

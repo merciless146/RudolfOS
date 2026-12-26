@@ -21,8 +21,9 @@ printf 'HDMI-1+eDP-1\tHDMI-1=2\n' > $T/conf
 o=$(P 'HDMI-1 2560 1440\neDP-1 1920 1080\n'); echo "$o" | grep -q '"name":"eDP-1","x":0'; ok $? "an arrangement of other monitors: not used" "$o"
 o=$(P 'DP-1 1920 1080\nDP-2 1920 1080\nDP-3 1280 1024\nDP-4 800 600\n'); [ "$(echo "$o" | grep -o '"name"' | wc -l)" = 3 ]; ok $? "at most three" "$o"
 # --- screenctl arrange (its paths the test's)
-mkdir -p $T/run; sed -e "s#RUN=/run/rudolf#RUN=$T/run#" -e "s#CONF=/etc/rudolf-monitors#CONF=$T/sconf#" $SYS/root/usr/lib/rudolf/screenctl > $T/screenctl
-printf '{"key":"DUMMY0+DUMMY1","monitors":[]}\n' > $T/run/monitors
+mkdir -p $T/run/display $T/bin; gcc -O2 -DDISP_RUN="\"$T/run\"" -o $T/bin/rudolf-display $SYS/rudolf-display.c -lX11 -lXtst -lXfixes -lXrandr -lm 2>>$T/cc; PATH=$T/bin:$PATH   # (1.6.5: read through rudolf-display --read)
+sed -e "s#RUN=/run/rudolf#RUN=$T/run#" -e "s#CONF=/etc/rudolf-monitors#CONF=$T/sconf#" $SYS/root/usr/lib/rudolf/screenctl > $T/screenctl
+printf '{"key":"DUMMY0+DUMMY1","monitors":[]}\n' > $T/run/display/monitors
 sh $T/screenctl arrange 'DUMMY1=2,DUMMY0=1' 2>/dev/null; ok $? "screenctl arrange: the monitors plugged in"
 grep -q "^DUMMY0+DUMMY1	DUMMY1=2,DUMMY0=1$" $T/sconf; ok $? "kept for the set" "$(cat $T/sconf)"
 for bad in 'DUMMY1=2,DUMMY0=2' 'DUMMY1=2' 'DUMMY1=2,DUMMY1=1' 'DUMMY1=4,DUMMY0=1' "DUMMY1=2,DUMMY0=1;reboot" 'a b=1'; do

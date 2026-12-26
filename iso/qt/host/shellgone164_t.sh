@@ -59,7 +59,7 @@ ok '10. no /persist (a live disc): nothing written' $([ ! -e $W/etc/rudolf-shell
 ok '11. the repair earns a try instead of forgetting' $(grep -q 'echo "$(date) shell replaced".*shell_failed_same && shell_retry_mark' "$SESSION" && ! grep -q 'shell replaced".*shell_forget' "$SESSION"; echo $?)
 ok '12. the start takes the try once; a new bundle forgets nothing at the start; shell_ok runs with the watchdog' \
   $(grep -q 'shell_failed_same && shell_retry_ok; then echo .* shell_retry_take' "$SESSION" && ! grep -q 'trying the shell again"; shell_forget' "$SESSION" && grep -q 'shell_ok; desk_up_mark' "$SESSION"; echo $?)
-ok '13. each browser start clears an earlier window note' $(grep -q '^	rm -f /run/rudolf/desktop-window-gone' "$SESSION"; echo $?)
+ok '13. each browser start clears an earlier window note' $(grep -q '^	rm -f /run/rudolf/display/desktop-window-gone' "$SESSION"; echo $?)
 # ---- rudolf-display: the note is cleared by the desktop's own window only
 ok '14. rudolf-display clears the note only for the RudolfDesktop window (not any Chromium taken for it)' \
   $(grep -q 'desktop = own_desktop = kids\[i\]' "$DISPLAY_C" && grep -q 'if (own_desktop && gone_noted)' "$DISPLAY_C" && ! grep -q 'if (desktop && gone_noted)' "$DISPLAY_C"; echo $?)
