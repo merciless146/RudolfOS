@@ -50,6 +50,9 @@ Every change, newest first, for those who build and check Rudolf OS.
   Also put right: an app's window class with a tab or a new line in it could write another window's line into the list of windows, and an
   account's program could make rudolf-display wait for a pipe, with every key. The speed, the memory and the start-up are as before
   (the plan has the numbers). Checked by `dispuser165_t.sh`, `wm165_t.py` and the window manager's own suites (`wm165-check.yml`).
+- **One sign-in to Google, Microsoft and Dropbox, designed** (plan-1.6.5 Part 14, item 1b, for File Explorer's clouds and Dasher). Who listens
+  for the answer, who holds what, what ends it, the threats and the answer to each, and what is typed into each service's registration form, from the
+  services' own documentation. Nothing is built or offered yet.
 - **The setup offers a standard account for every day** (1.6.5 Part 9, item 3). After "Protect your account", one more step that can be
   skipped (oobe65.js oo65Daily): a name, a password (8 characters, with the hint) and the administrator's own password. It goes through User
   Settings' own Apply (usrApplyCore), so rudolfd's measure of the password (accounts/newpw) and its permission for the accounts'
