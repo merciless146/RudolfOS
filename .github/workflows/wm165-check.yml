@@ -74,6 +74,8 @@ jobs:
         run: |
           mkdir -p /mnt/wm/run && cd /mnt/wm/run
           E="SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} BASE_A=/mnt/wm/base-main.sfs BASE_B=/mnt/wm/base-this.sfs"
+          # (the start-up: this tree's first, so that what only the first start of a second system does is not counted against it)
+          [ $WHAT = start ] && E="$E BASE_A=/mnt/wm/base-this.sfs BASE_B=/mnt/wm/base-main.sfs"
           if [ $WHAT = start ]; then sudo -E env $E STARTS=5 DMB=12000 timeout 6500 python3 $GITHUB_WORKSPACE/iso/qt/sb/cfg164_t.py /mnt/wm '${{ matrix.engine }}' | tee start.txt; RC=${PIPESTATUS[0]}
             { echo '### ${{ matrix.engine }}'; echo '```'; sed -n '/^==== SUMMARY/,$p' start.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
           else sudo -E env $E RUNS=$RUNS timeout 6500 python3 $GITHUB_WORKSPACE/iso/qt/sb/wm165_t.py /mnt/wm '${{ matrix.engine }}' && RC=0 || RC=$?

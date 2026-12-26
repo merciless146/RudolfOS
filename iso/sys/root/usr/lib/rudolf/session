@@ -117,17 +117,22 @@ start_gpu() {
 DISPAS=""   # "": not decided; user; root
 disp_start() {
 	rm -f /run/rudolf/display/ready /run/rudolf/display/denied   # (an earlier one's word is not this one's)
+	if [ -z "$DISPAS" ] && ! grep -q '^rdisplay:' /etc/passwd; then disp_as_root "this system has no such user"; return 0; fi
 	if [ "$DISPAS" = root ]; then rudolf-display $DISPARGS & else rudolf-display --user $DISPARGS & fi
 	DISP=$!
 }
+disp_as_root() {   # WHY
+	DISPAS=root; echo "root $1" > /run/rudolf/display-as; echo "$(date) display: rudolf-display as its own user: $1 - as root for this start"
+	disp_start
+	rudolfd --health security "the display (rudolf-display) could not run as its own user ($1), so it runs as root until the next start, as before 1.6.5" >/dev/null 2>&1
+}
 disp_settle() {
 	[ -z "$DISPAS" ] || return 0
-	i=0; while [ ! -e /run/rudolf/display/ready ] && [ ! -e /run/rudolf/display/denied ] && kill -0 $DISP 2>/dev/null && [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done
+	read U _ < /proc/uptime; E=$((${U%.*} + 6))   # (5 s at least; it takes some hundredths)
+	while [ ! -e /run/rudolf/display/ready ] && [ ! -e /run/rudolf/display/denied ] && kill -0 $DISP 2>/dev/null && [ ${U%.*} -lt $E ]; do sleep 0.05; read U _ < /proc/uptime; done
 	if [ -e /run/rudolf/display/ready ] && kill -0 $DISP 2>/dev/null; then DISPAS=user; echo rdisplay > /run/rudolf/display-as; rudolf-display --read log 2>/dev/null | tail -n 5; return 0; fi   # (what it says at its start, kept with this start's log)
 	if [ -e /run/rudolf/display/denied ]; then WHY="it may not open its devices: $(rudolf-display --read denied | tr -c 'a-z0-9' ' ')"; elif kill -0 $DISP 2>/dev/null; then WHY="it did not come up in 5 s"; else WHY="it did not start"; fi
-	echo "$(date) display: rudolf-display as its own user: $WHY - as root for this start"; rudolf-display --read log 2>/dev/null | tail -n 5
-	kill -9 $DISP 2>/dev/null; DISPAS=root; echo "root $WHY" > /run/rudolf/display-as; disp_start
-	rudolfd --health security "the display (rudolf-display) could not run as its own user ($WHY), so it runs as root until the next start, as before 1.6.5" >/dev/null 2>&1
+	rudolf-display --read log 2>/dev/null | tail -n 5; kill -9 $DISP 2>/dev/null; disp_as_root "$WHY"
 }
 # (every 10 s or so) ended: started again; a device it may not open (it says so in "denied"): its devices given to it again
 disp_keep() {

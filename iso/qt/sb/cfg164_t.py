@@ -30,7 +30,7 @@ PARTS = os.environ.get('SB_PARTS', '/nonexistent')
 LOG = open(f'cfg164-{ENGINE}.txt', 'w'); JS = open(f'cfg164-{ENGINE}.json', 'w'); T0 = time.time()
 def out(*a, quiet=False):
     s = f'[{int(time.time() - T0):5d}s] ' + ' '.join(str(x) for x in a); LOG.write(s + '\n'); LOG.flush()
-    if not quiet: print(s[:900], flush=True)
+    if not quiet: print(s[:7000 if 'more than once' in s else 900], flush=True)
 man = open(f'{REL}/manifest.txt').read(); mv = lambda k: (re.search(rf'^{k} (.*)$', man, re.M) or re.search('()', '')).group(1)
 W = os.path.abspath(f'wcfg164-{ENGINE}'); shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
 ENGFILE = {'chromium': None, 'native': 'native', 'lite': 'webkit'}[ENGINE]
@@ -122,6 +122,7 @@ grep -o 'the desktop was ready [0-9.]* s[^"]*' /persist/var/log/health.log 2>/de
 echo "UPMARK $(cat /persist/var/log/starts/0/desktop-up 2>/dev/null | head -1)"
 echo "HBFIRST $(head -1 /run/rudolf/heartbeat-first 2>/dev/null)"
 tail -n 40 /run/rudolf/startup-times 2>/dev/null | sed 's/^/STEP /'
+[ "$(grep -c 'desktop started' /run/rudolf/startup-times)" -gt 1 ] && grep -vE '^\++ ' /run/rudolf/session.log | tail -n 60 | cut -c1-300 | sed 's/^/AGAIN /'
 '''
 IDLE = r'''
 while [ "$(cut -d. -f1 /proc/uptime)" -lt 180 ]; do sleep 1; done
@@ -164,6 +165,7 @@ try:
                 g8 = im.convert('L'); tl.append(f"{t:.1f}s chg={(changed(prev, im) if prev else 1):.2f} toFinal={changed(im, final):.2f} lum={sum(g8.getdata()) / (g8.size[0] * g8.size[1]):.0f}")
             prev = im
         out('SCREEN start', i, '|', ' ; '.join(tl[:60]))
+        if 'AGAIN' in mk: out('the desktop was started more than once, start', i, '|', '\n'.join(re.findall(r'^AGAIN (.*)$', mk, re.M))[-6000:])
         out('STEPS start', i, '|', ' ; '.join(re.findall(r'^STEP (.*)$', mk, re.M)))
         res = {'start': i, 'slot': slot, 'steps': re.findall(r'^STEP (.*)$', mk, re.M), 'engine': ENGINE, 'engine_seen': num(r'^EN (.*)$', o, str), 'bootok_uptime_s': num(r'^BOOTOK ([0-9.]+)', o),
                'settled_s': st, 'frames': len(fr.f), 'idle_uptime_s': num(r'^UPTIME ([0-9.]+)', m),

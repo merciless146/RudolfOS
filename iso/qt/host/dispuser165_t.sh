@@ -58,7 +58,7 @@ PATH=$T/bin:$PATH; export DISPLAY=:74 XAUTHORITY=/run/rudolf/xauth; LEFT=; DISP=
 trap 'kill -9 $DISP $LEFT 2>/dev/null; umount -l /etc/passwd /etc/group 2>/dev/null' EXIT
 rudolf-display --xcookie /run/rudolf/xauth
 Xvfb :74 -screen 0 1280x800x24 -nolisten tcp -auth /run/rudolf/xauth -noreset +extension XTEST >/dev/null 2>&1 & LEFT="$LEFT $!"; w8 'rudolf-display --xsize >/dev/null 2>&1' 100
-{ sed -n '/^x_allow() {$/,/^}$/p; /^DISPAS=""/p; /^disp_start() {$/,/^}$/p; /^disp_settle() {$/,/^}$/p; /^disp_keep() {$/,/^}$/p' $SES; } > $T/fns.sh; XAUTH="-auth x"; XAUTHF=/run/rudolf/xauth; . $T/fns.sh
+{ sed -n '/^x_allow() {$/,/^}$/p; /^DISPAS=""/p; /^disp_start() {$/,/^}$/p; /^disp_as_root() {/,/^}$/p; /^disp_settle() {$/,/^}$/p; /^disp_keep() {$/,/^}$/p' $SES; } > $T/fns.sh; XAUTH="-auth x"; XAUTHF=/run/rudolf/xauth; . $T/fns.sh
 x_allow > $T/xa; [ ! -s $T/xa ]; ok "B1. the display is given to rdisplay beside root and the desktop's user" $? "$(cat $T/xa)"
 DISPARGS=--input; new() { DISPAS=; DISPN=; DISPSAID=; : > /run/health; : > /run/did; disp_start; disp_settle > $T/settle 2>&1; }
 st() { sed -n "s/^$1:[[:space:]]*//p" /proc/$DISP/status | tr '\t' ' '; }
@@ -110,7 +110,7 @@ work; ok "C8. ...and the window manager works" $? "$(cat /run/rudolf/display/log
 # ---- E. each right taken away
 root_() { [ "$DISPAS" = root ] && [ "$(st Uid)" = "0 0 0 0" ] && grep -q '^--health security the display (rudolf-display) could not run as its own user' /run/health; }
 kill -9 $DISP; wait $DISP 2>/dev/null
-cat $T/passwd.without > $T/passwd; new; root_ && work; ok "E1. no such user: as root, said in the health log, and it works" $? "$DISPAS $(cat /run/health $T/settle)"
+cat $T/passwd.without > $T/passwd; read U0 _ < /proc/uptime; new; read U1 _ < /proc/uptime; root_ && [ $((${U1%.*} - ${U0%.*})) -le 1 ] && work; ok "E1. no such user: as root at once, said in the health log, and it works" $? "$DISPAS $(cat /run/health $T/settle)"
 : > /run/did; [ -s /run/rudolf/display/monitors ] && [ "$(stat -c %u /run/rudolf/display)" = 0 ]; ok "E2. ...its folder root's then" $?
 kill -9 $DISP; wait $DISP 2>/dev/null; cat $T/passwd.with > $T/passwd
 # (Permission to use the display)
