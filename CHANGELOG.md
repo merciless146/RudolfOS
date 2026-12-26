@@ -22,6 +22,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 - Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
+- New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
 - Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer. Nothing looks or works differently.
 - New: **A game from the Library can ask to use your microphone, for voice with other players**, once Rifthelm and Flashpoint offer it. Rudolf OS asks you first, opens the microphone itself, gives the game the sound only while you talk, and closes it when you lock the computer, minimize the game or stop talking for a minute. You can take it back in Settings › Privacy.
@@ -41,6 +42,14 @@ Every change, newest first, for those who build and check Rudolf OS.
   Also put right: an app's window class with a tab or a new line in it could write another window's line into the list of windows, and an
   account's program could make rudolf-display wait for a pipe, with every key. The speed, the memory and the start-up are as before
   (the plan has the numbers). Checked by `dispuser165_t.sh`, `wm165_t.py` and the window manager's own suites (`wm165-check.yml`).
+- **The setup offers a standard account for every day** (1.6.5 Part 9, item 3). After "Protect your account", one more step that can be
+  skipped (oobe65.js oo65Daily): a name, a password (8 characters, with the hint) and the administrator's own password. It goes through User
+  Settings' own Apply (usrApplyCore), so rudolfd's measure of the password (accounts/newpw) and its permission for the accounts'
+  record (accounts/change) are the same; no new request. The step says what is wrong before anything is made; a record rudolfd holds back
+  all the same brings the form back. The account takes over the keyboard its password was typed with. When the setup ends it goes to
+  the front of the accounts' record and the sign-in screen comes up with its name; until then the administrator is first, so a restart
+  comes back to the step. Nothing typed is kept. Beside it: an error in the setup is readable on its dark box (it was dark red on dark blue).
+  `oobe165_t.js` 59/59 (20 to 33 and 53 to 56 new), the same steps on Lite 39/39, `fresh164_t.sh` 91 (another order of the accounts asks for nothing).
 - **Everything on the disk, in File Explorer** (`desktop/winec165.js`, `rudolfd-fsuser.inc`; the owner's ThinkPad, 2026-12-26: Starport GE, in
   `.wine/drive_c`, could be neither found nor deleted). **Wine's C: drive** is a place of its own, read and written as the account's user, but for
   Wine's `windows` folder (read only); its first folders are never deleted or moved themselves. **`all=1`** on fs/list, fs/read, fs/tree, fs/hash
