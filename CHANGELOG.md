@@ -35,6 +35,13 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The groundwork for changing your own hidden files in File Explorer** (plan-1.6.5 Part 18, item 1, rudolfd's part; nothing in File Explorer asks
+  for it yet). With `hid=1`, fs/move, fs/trash, fs/trash-list and fs/trash-restore reach the hidden files of the signed-in account's own home,
+  as its own Linux user; no other request, account, drive or shared folder does. What stays: every name on the deny list, a folder that is
+  above one of them (.config, .local, .local/share, .claude), whether the secret is there yet or not, one that holds a secret name or file
+  anywhere inside, one a part of which cannot be looked at, and one that holds Wine's C: drive. The home's own Trash is no longer opened as a
+  folder by "Home, with hidden": it has its place in the sidebar, whose requests check each item. Tests: `fshid165_t.sh` (47: each threat of
+  the plan's table, 20,000 requests made up at random, and each check taken out in turn to see its case fail), in `xfer-check.yml`.
 - **The native desktop's pop-ups, sliders and power dialog no longer wait for rudolfd** (plan-1.6.5 Part 6, item 4, second half). The volume's,
   brightness's, network's, sharing's and quick settings' pop-ups and the power dialog open at once with what is known and are drawn again when
   the answer is in, as the page's (osd31.js, net31.js, boot30.js); a slider's values and the mutes go from a thread of their own, one at a time,
