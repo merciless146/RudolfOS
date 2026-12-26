@@ -122,6 +122,7 @@ static Acct ACC[32]; static int NACC, GUEST_OK, SETUP; static char LASTACC[80];
 static char USER_ID[80], USER_N[128], USER_R[12];   /* signed in ("" = not) */
 static char WEB_DIR[400];   /* (1.6.0 Part 22) the account's encrypted folder for Oracle's websites (rudolfd's "web"), "" = Standard's profile */
 static int LOCKED;
+static void mic_away(void);   /* (1.6.5: a game's microphone and the lock) */
 /* the tray */
 static int NET_CELL, NET_SIG = -1;   /* (1.6.0 Part 5: mobile data in use, its signal 0-100: net31.js's bars) */
 static int NET_PORTAL; static char NET_PURL[1024];   /* 1.6.3 (Part 24): the network asks you to sign in first (net/status's portal: netportal63.js), and its page */
@@ -484,7 +485,7 @@ static void wall_make(void)
 static gboolean desk_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; (void)d; if (WALL) { cairo_set_source_surface(cr, WALL, 0, 0); cairo_paint(cr); } return TRUE; }
 
 /* ------------------------------------------------------------------ app windows (WebKit, one-app mode) */
-typedef struct AppWin { GtkWidget *win, *view; char k[KN], title[256], icon[48]; int closing, id, sized, hidden, reveal, modal, pw, ph, wasontop, mfull, pready, sready, s2s; gint64 close_t, born; GdkPixbuf *pix; guint wait_t; int rest, rasking, wsrest, wstries; gint64 idle_t; char *rurl; char rwhy[80]; } AppWin;   /* (rest: 1.6.1 Part 23 C, resting: its page unloaded; rurl: its address to load again, with &rest=; rwhy: why it may not rest now) */   /* (wait_t: its window's upper bound before it is shown anyway, the owner's Vivobook report 1 of 2026-11-16) */   /* (pready: the portal's page (do-portal) is signed in and takes requests, 1.6.0) */   /* (hidden: a page doing something for the shell unseen; modal: a page's dialog over the screen, 2 when the page has no window of its own yet: test findings N2, N4) */
+typedef struct AppWin { GtkWidget *win, *view; char k[KN], title[256], icon[48]; int closing, id, sized, hidden, reveal, modal, pw, ph, wasontop, mica, mfull, pready, sready, s2s; gint64 close_t, born; GdkPixbuf *pix; guint wait_t; int rest, rasking, wsrest, wstries; gint64 idle_t; char *rurl; char rwhy[80]; } AppWin;   /* (rest: 1.6.1 Part 23 C, resting: its page unloaded; rurl: its address to load again, with &rest=; rwhy: why it may not rest now) */   /* (wait_t: its window's upper bound before it is shown anyway, the owner's Vivobook report 1 of 2026-11-16) */   /* (pready: the portal's page (do-portal) is signed in and takes requests, 1.6.0) */   /* (hidden: a page doing something for the shell unseen; modal: a page's dialog over the screen, 2 when the page has no window of its own yet: test findings N2, N4) */
 static void ev_flush(AppWin *a);   /* (1.6.0: rudolfd's events that waited for a page) */
 static GList *WINS;   /* AppWin*, oldest first */
 static AppWin *ACTIVE;
@@ -4258,7 +4259,7 @@ static gboolean signin_done(gpointer p)
 		if (!SIGN_LOCK) { jstr(v, "id", USER_ID, sizeof USER_ID); jstr(v, "n", USER_N, sizeof USER_N); jstr(v, "r", USER_R, sizeof USER_R); WEB_DIR[0] = 0; jstr(v, "web", WEB_DIR, sizeof WEB_DIR); }
 		if (SIGN_LOCK && LOCKED) UNLOCK_T = g_get_monotonic_time();   /* (UNLOCKED_AT: no saver or lock for a minute: item 6) */
 		fp_lock_stop();   /* (1.6.3: the reader given up) */
-		LOCKED = 0; gtk_widget_hide(SIGN); explicit_bzero(SN_PASS, sizeof SN_PASS); sn_code_off(); SN_MSG[0] = 0; if (SCARET_T) { g_source_remove(SCARET_T); SCARET_T = 0; }
+		LOCKED = 0; mic_away(); gtk_widget_hide(SIGN); explicit_bzero(SN_PASS, sizeof SN_PASS); sn_code_off(); SN_MSG[0] = 0; if (SCARET_T) { g_source_remove(SCARET_T); SCARET_T = 0; }
 		if (!SIGN_LOCK) { ICONS_SINCE = g_get_monotonic_time(); DI_T = 0; }
 		settings_load(); apps_load(); if (BAR) gtk_widget_show_all(BAR); wm_restack(); g_timeout_add(600, cur_reload_later, NULL);   /* (1.6.4 Part 24: rudolfd draws the theme at sign-in) */
 		if (!SIGN_LOCK) { svc_reset(); SVC_SIGNIN = g_get_real_time() / 1000; start_page(); }   /* (1.6.1: the time first: the hidden page's since=) */
@@ -4394,6 +4395,19 @@ static void signin_make(void)
 	SIM = gtk_im_context_simple_new(); g_signal_connect(SIM, "commit", G_CALLBACK(sign_commit), NULL);
 	g_signal_connect(SAREA, "realize", G_CALLBACK(im_realize), SIM);
 }
+/* (1.6.5) a game's microphone (desktop/gamemic165.js) is closed while the computer is locked, its screen saver runs, or the game's window is
+   minimised or on another workspace. None of that is the page's own here (the lock and the saver are the shell's, and a window taken off the
+   screen by its frame still counts as seen to WebKit), so each app window's page is told when it changes: at once by the lock and the
+   saver, and with state_write, which every change of the windows ends with. A page starts out as seen: one that has just loaded has no
+   microphone, and can only ask for one with a click in its window */
+static int SAV_ON;
+static void mic_away(void)
+{
+	for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; if (!a->view || a->closing) continue;
+		Client *c = WM_OK ? client_of_app(a) : NULL; int away = LOCKED || SAV_ON || (c && (c->min || c->off));
+		if (away == a->mica) continue; a->mica = away;
+		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), away ? "typeof gameMicAway=='function'&&gameMicAway(true)" : "typeof gameMicAway=='function'&&gameMicAway(false)", -1, NULL, NULL, NULL, NULL, NULL); }
+}
 static void accounts_load(void)
 {
 	JV *v = jget("/api/desktop/accounts"); NACC = 0; GUEST_OK = 0; SETUP = 0; LASTACC[0] = 0;
@@ -4408,7 +4422,7 @@ static void signin_show(int lock)
 {
 	if (!SIGN) signin_make();
 	sn_code_off();   /* (1.6.0: a new sign-in starts at the password) */
-	SIGN_LOCK = lock; LOCKED = lock; menu_hide(); if (PWR) gtk_widget_hide(PWR); vk_sync();   /* (1.6.0: not the on-screen keyboard over the lock screen) */
+	SIGN_LOCK = lock; LOCKED = lock; mic_away(); menu_hide(); if (PWR) gtk_widget_hide(PWR); vk_sync();   /* (1.6.0: not the on-screen keyboard over the lock screen) */
 	if (lock) { if (WM_OK) wm_hide_all(1); else for (GList *l = WINS; l; l = l->next) gtk_widget_hide(((AppWin *)l->data)->win); }
 	if (!lock) { USER_ID[0] = 0; settings_load(); }
 	accounts_load();
@@ -9878,7 +9892,7 @@ static AppWin *sav_win(void) { for (GList *l = WINS; l; l = l->next) { AppWin *a
 static long long idle_ms(void) { JV *v = jget("/api/idle"); long long m = v ? (long long)jnum(v, "idle", -1) : -1; jfree(v); return m; }
 static void sav_stop(int may_lock)
 {
-	if (!SAV_ON) return; SAV_ON = 0; if (SAV_POLL) { g_source_remove(SAV_POLL); SAV_POLL = 0; }
+	if (!SAV_ON) return; SAV_ON = 0; mic_away(); if (SAV_POLL) { g_source_remove(SAV_POLL); SAV_POLL = 0; }
 	AppWin *a = sav_win(); if (a) appwin_close_now(a);
 	int lock = may_lock && !SAV_PREV && SYS.lockss && g_get_monotonic_time() - SAV_T > 3000000; SAV_PREV = 0;
 	if (lock && !LOCKED) power("lock");
@@ -9887,13 +9901,13 @@ static void sav_stop(int may_lock)
 static gboolean sav_poll(gpointer d)
 {
 	(void)d; if (!SAV_ON) { SAV_POLL = 0; return G_SOURCE_REMOVE; }
-	if (!sav_win() && g_get_monotonic_time() - SAV_T > 20000000) { SAV_ON = 0; SAV_POLL = 0; snprintf(SAV_WHY, sizeof SAV_WHY, "a screen saver whose picture was gone was ended"); state_write(); return G_SOURCE_REMOVE; }
+	if (!sav_win() && g_get_monotonic_time() - SAV_T > 20000000) { SAV_ON = 0; SAV_POLL = 0; mic_away(); snprintf(SAV_WHY, sizeof SAV_WHY, "a screen saver whose picture was gone was ended"); state_write(); return G_SOURCE_REMOVE; }
 	long long m = idle_ms(); if (m >= 0 && m < 1500 && g_get_monotonic_time() - SAV_T > 1500000) { SAV_POLL = 0; sav_stop(1); return G_SOURCE_REMOVE; }
 	return G_SOURCE_CONTINUE;
 }
 static void sav_start(void)
 {
-	if (SAV_ON || !USER_ID[0] || LOCKED) return; SAV_ON = 1; SAV_T = g_get_monotonic_time();
+	if (SAV_ON || !USER_ID[0] || LOCKED) return; SAV_ON = 1; SAV_T = g_get_monotonic_time(); mic_away();
 	if (AT_ON) at_end(0); if (OV_ON) ov_end(NULL); if (MENU && gtk_widget_get_visible(MENU)) menu_hide(); if (FLK) fl_close();
 	char ex[80]; snprintf(ex, sizeof ex, "&style=%s&time=%d", SYS.ssstyle, SYS.sstime); app_open_ex("do-saver", NULL, ex, 0);
 	if (!SAV_POLL) SAV_POLL = g_timeout_add(1000, sav_poll, NULL); state_write();
@@ -9901,7 +9915,7 @@ static void sav_start(void)
 static void sav_preview(const char *style)
 {
 	if (SAV_ON || !USER_ID[0] || LOCKED) return; int ok = style[0] && strlen(style) <= 24; for (const char *c = style; *c; c++) if (!g_ascii_isalnum(*c) && *c != '-' && *c != '_') ok = 0;
-	SAV_ON = 1; SAV_PREV = 1; SAV_T = g_get_monotonic_time();
+	SAV_ON = 1; SAV_PREV = 1; SAV_T = g_get_monotonic_time(); mic_away();
 	if (MENU && gtk_widget_get_visible(MENU)) menu_hide(); if (FLK) fl_close();
 	char ex[80]; snprintf(ex, sizeof ex, "&style=%s&time=%d", ok ? style : SYS.ssstyle, SYS.sstime); app_open_ex("do-saver", NULL, ex, 0);
 	if (!SAV_POLL) SAV_POLL = g_timeout_add(1000, sav_poll, NULL); state_write();
@@ -11186,6 +11200,7 @@ static void mon_state(GString *s)
 
 static void state_write(void)
 {
+	mic_away();   /* (1.6.5) */
 	if (!STATEF) return;
 	if (LATF) { static char h[600]; if (!h[0]) snprintf(h, sizeof h, "%s.hold", LATF); if (!access(h, F_OK)) return; }   /* (1.6.5 Part 6, item 1: this file is written at every drawing: not while the delay is timed) */
 	if (MONK_CUR) { STATE_LATER = 1; return; }   /* (1.6.1 Part 1: another monitor's taskbar's places in HITS: once they are back) */

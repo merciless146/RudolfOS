@@ -4,7 +4,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 "What's new" and the notification after an update show. The newest version comes first.
 
 ## 1.6.5 (in progress)
-Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games on a home network.
+Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
 
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
@@ -21,6 +21,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
 - Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer. Nothing looks or works differently.
+- New: **A game from the Library can ask to use your microphone, for voice with other players**, once Rifthelm and Flashpoint offer it. Rudolf OS asks you first, opens the microphone itself, gives the game the sound only while you talk, and closes it when you lock the computer, minimize the game or stop talking for a minute. You can take it back in Settings › Privacy.
+- Fixed: **A Library game in full screen is no longer told to pause as if its window were hidden**, on the Native desktop and with the Lite engine.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
@@ -36,6 +38,18 @@ Every change, newest first, for those who build and check Rudolf OS.
   Also put right: an app's window class with a tab or a new line in it could write another window's line into the list of windows, and an
   account's program could make rudolf-display wait for a pipe, with every key. The speed, the memory and the start-up are as before
   (the plan has the numbers). Checked by `dispuser165_t.sh`, `wm165_t.py` and the window manager's own suites (`wm165-check.yml`).
+- **The microphone for a Library game that was allowed it** (`desktop/gamemic165.js`; the Library's docs/plan-flashpoint-stage-d.md Part D11, item 6). A
+  game's closed-off frame cannot open a microphone in Chromium whatever it is allowed, and in WebKit goes on recording once the permission is
+  taken back, so the frame is given none and the desktop records. Only the project's own Library games whose PKGINFO says `permissions = microphone`
+  may ask (pkgbox59.js), with a click or key and their window seen; the desktop's question (permAsk) is kept under the package's name
+  (`pkg:NAME`), which a .RAPP can no longer take for its own, and is in Settings › Privacy › App permissions. The sound goes over a MessagePort
+  that only the page that asked holds, 20 ms at a time (`lib/gamemic-worklet.js`), only while the game says the player talks, each piece checked. The track is
+  stopped by the lock, the screen saver, a minimized window, another page in the frame, the game closing, 60 s without a word, and the choice taken back.
+  rudolf-native tells a window's page of its lock, its screen saver, and the window minimized or on another workspace (mic_away): on Native the page
+  sees none of these, and the microphone stayed open behind a minimized window until it did. No game offers voice yet. Tests:
+  `gamemic165_t.js` (Chromium), `gamemic165_ci.py` (Lite), `native/gamemic165_t.js`, with the Library's game kit 1.10.0.
+- **A game in full screen is not one out of sight** (games58.js gameLaid): a full-screen frame has no offsetParent, so gameTick told the game to pause and
+  the captured mouse and the relayed keys were refused it, wherever the frame itself is what is full screen.
 - **Charts in `.xlsx`, both ways** (1.6.5 Part 17 item 1c). A chart in an Excel file was left out on opening and gone from the file after a save,
   and one made here was never written (1.6.4 did both without a word; since item 1b it was asked about). New `spxc65.js`: the 7 kinds
   SpreadsheetPro has are drawn with their figures, names, titles (a cell's too), colours (the theme's too) and axis titles, over the cells

@@ -37,6 +37,8 @@ function pkgBoxFrame(p,granted,src){const f=document.createElement('iframe');
  const allow=[];if(granted.includes('fullscreen'))allow.push('fullscreen');if(granted.includes('gamepad'))allow.push('gamepad');
  f.setAttribute('allow',allow.length?allow.join('; '):"fullscreen 'none'; gamepad 'none'");f.setAttribute('referrerpolicy','no-referrer');
  f.dataset.grants=granted.join(' ');if(p.signed=='developer')f.dataset.dev='1';
+ /* (1.6.5, gamemic165.js) the project's own game that says it uses the microphone may ask for it; the frame itself is given none */
+ if((p.signed=='library'||p.signed=='system')&&String(p.permissions||'').split(/[\s,]+/).includes('microphone'))f.dataset.mic='1';
  f.style.cssText='border:0;flex:1;width:100%;height:100%';f.src=src;return f}
 /* the web-app window: the frame above instead of 1.5.2's plain one */
 {const _o=pkgOpen;pkgOpen=async function(name){const s=await pkgStatus();const p=s&&s.installed.find(x=>x.name==name);
