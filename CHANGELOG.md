@@ -28,7 +28,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 - New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
-- Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer. Nothing looks or works differently.
+- Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer, and it can no longer start other programs or use the network. Nothing looks or works differently.
 - New: **A game from the Library can ask to use your microphone, for voice with other players**, once Rifthelm and Flashpoint offer it. Rudolf OS asks you first, opens the microphone itself, gives the game the sound only while you talk, and closes it when you lock the computer, minimize the game or stop talking for a minute. You can take it back in Settings › Privacy.
 - Fixed: **A Library game in full screen is no longer told to pause as if its window were hidden**, on the Native desktop and with the Lite engine.
 - Fixed: **File Explorer's Modified date is when a file was last changed**, as other programs show it, and folders have one too. It used to be when Rudolf OS first saw the file, so sorting by date and searching by date gave the wrong files. A small file no longer looks like a large one kept on the disk.
@@ -36,6 +36,13 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **rudolf-display behind a fence** (plan-1.6.5 Part 8, item 2; `iso/sys/rudolf-display-fence.inc`). It is the user `rdisplay` since item 1; now, once its
+  display is open and before it looks at any app's window, it also shuts itself in for good. A Landlock layer leaves it its devices, its own
+  folder (plain files only), what root tells it and the backlight's switch; a seccomp list leaves it the calls its work makes, so no
+  program, process, socket or network is had by whoever takes it over; memory is never made executable, and a keyboard can only be asked what it
+  is, not taken or changed. What it refuses is in the health log. A kernel without one of the two: the other stands, and the health log says so; it
+  is never a reason to run as root. `rudolf.confine=off` or `log` switches it, as rudolfd's own confinement. Tests: `dispuser165_t.sh` H1 to H11
+  (each entry of the lists taken out in turn), `wm165_t.py` in the real system.
 - **True dates in File Explorer, and a small file drawn as a file** (plan-1.6.5 Part 18, item 4b; plan-1.6.4 track A2 items 19 and 18;
   desktop/mtime165.js). "Modified" was when the page first saw a file (core25.js metaScan, Date.now()), and a folder had none. For an account
   whose files are on the disk, fileMeta now gives the disk's own mtime: a file whose value is the one the snapshot holds is dated by its
