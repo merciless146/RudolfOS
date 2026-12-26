@@ -1905,7 +1905,7 @@ int main(int argc, char **argv)
 	{ const char *e = getenv("RUDOLF_FPS"); int f = e ? atoi(e) : 0; if (f >= 10 && f <= 240) frame_ms = 1000 / f; }
 	/* 1.6.5: the display as its own user, or (tests, and the session's way out) as root */
 	if (argc > 2 && !strcmp(argv[1], "--user")) { if (become_user(!strcmp(argv[2], "--input"))) return 3; argv++; argc--; }
-	else if (argc > 1 && geteuid() == 0 && (!strcmp(argv[1], "--input") || argv[1][0] == '/')) { folder_make(0, 0); if (argv[1][0] == '/') console(0); }
+	else if (argc > 1 && geteuid() == 0 && (!strcmp(argv[1], "--input") || argv[1][0] == '/')) { folder_make(0, 0, !any_left(DISP_UID, 0)); if (argv[1][0] == '/') console(0); }
 	/* (a word it does not know, or one without what goes with it, is never taken for the picture's file: root would take the folder) */
 	if (argc < 2 || (strcmp(argv[1], "--input") && argv[1][0] != '/')) { fprintf(stderr, "usage: rudolf-display [--user] XWD-FILE | --input | --size | --xsize | --shot\n"); return 1; }
 	int input_only = !strcmp(argv[1], "--input"); input_only_g = input_only;

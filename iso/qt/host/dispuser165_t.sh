@@ -101,10 +101,14 @@ kill -0 $V; ok "C2. ...and another's program runs on" $?
 cp $T/good $T/bin/rudolf-display.n; mv $T/bin/rudolf-display.n $T/bin/rudolf-display
 o=$(for f in windows wmask winprog input-ms inputs ../xauth; do timeout 3 $T/keys read $f || echo waited; done | tr '\n' ' '); [ "$o" = "refused refused refused refused refused refused " ]; ok "C3. what it left in its folder is not followed by rudolfd: a link to the X cookie, a pipe, 3 MB, a folder" $? "$o"
 ! timeout 3 rudolf-display --read windows >/dev/null && ! timeout 3 rudolf-display --read wmask > /dev/null; ok "C4. ...nor by root's scripts" $?
+o=$(timeout 60 sh $SYS/root/usr/lib/rudolf/selftest 2>/dev/null | grep -a ' windows'); echo "$o" | grep -q '^SKIP windows'; ok "C4a. ...nor by the self-test, whose answer the desktop shows (a link to the X cookie as the list of windows)" $? "$o"
 ! rudolf-display --read monitors > $T/o; ok "C5. ...a list of monitors with a tag in it is not passed on to the desktop" $? "$(cat $T/o)"
 o=$($T/keys now); [ "$o" = desktop ] || [ "$o" = "$(cat /run/rudolf/wm-ask 2>/dev/null)" ]; ok "C6. ...\"win 1; reboot\" as what is shown: not passed on" $? "$o"
-K=$(for p in /proc/[0-9]*; do grep -q '^Uid:	960	' $p/status 2>/dev/null && echo ${p#/proc/}; done | tr '\n' ' '); D0=$DISP; kill -9 $DISP; wait $DISP 2>/dev/null; disp_keep; w8 '[ -e /run/rudolf/display/ready ]'
-o=$(for p in $K; do [ $p = $D0 ] || { [ -e /proc/$p ] && ! grep -q '^State:	Z' /proc/$p/status && echo $p; }; done); [ "$(echo $K | wc -w)" -ge 2 ] && [ -z "$o" ] && isuser && [ -f /run/rudolf/display/windows -o ! -e /run/rudolf/display/windows ] && [ ! -p /run/rudolf/display/wmask ]; ok "C7. started again: the process it had left behind is ended ($K before), the folder is new" $? "$o; $(ls -la /run/rudolf/display)"
+K=$(for p in /proc/[0-9]*; do grep -q '^Uid:	960	' $p/status 2>/dev/null && echo ${p#/proc/}; done | tr '\n' ' '); D0=$DISP
+: > /run/fight; nap 0.5   # (one of them now ends whatever its user runs, root's helper that comes to end them too: root ends it all the same)
+kill -9 $DISP; wait $DISP 2>/dev/null; disp_keep; w8 '[ -e /run/rudolf/display/ready ]'
+o=$(for p in $K; do [ $p = $D0 ] || { [ -e /proc/$p ] && ! grep -q '^State:	Z' /proc/$p/status && echo $p; }; done); [ "$(echo $K | wc -w)" -ge 2 ] && [ -z "$o" ] && isuser && [ -f /run/rudolf/display/windows -o ! -e /run/rudolf/display/windows ] && [ ! -p /run/rudolf/display/wmask ]; ok "C7. started again: the process it had left behind is ended, though it fights back ($K before), the folder is new" $? "$o; $(ls -la /run/rudolf/display)"
+rm -f /run/fight
 work; ok "C8. ...and the window manager works" $? "$(cat /run/rudolf/display/log)"
 [ "$(cat /etc/passwd | md5sum)" = "$(md5sum < $T/passwd.with)" ] && [ "$(cat /run/rudolf/token)" = t ]; ok "C9. nothing of root's was changed" $?
 # ---- E. each right taken away

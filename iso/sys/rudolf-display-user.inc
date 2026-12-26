@@ -51,29 +51,38 @@ static void console(int text)
 	if (text) { ioctl(f, KDSKBMODE, K_UNICODE); ioctl(f, KDSETMODE, KD_TEXT); } else { ioctl(f, KDSETMODE, KD_GRAPHICS); ioctl(f, KDSKBMODE, K_OFF); }
 	close(f);
 }
-/* every process of this user ended, so nobody is left who could change the folder while root makes it */
-static void end_all(uid_t uid)
+/* is any process of this user left (a finished one not yet collected aside)? With "end", root ends each */
+static int any_left(uid_t uid, int end)
 {
-	pid_t p = fork();
-	if (p == 0) { if (setgroups(0, NULL) || setresgid(disp_gid, disp_gid, disp_gid) || setresuid(uid, uid, uid)) _exit(1); _exit(kill(-1, SIGKILL) ? 1 : 0); }
-	int st = 0; if (p < 0 || waitpid(p, &st, 0) != p || !WIFEXITED(st) || WEXITSTATUS(st)) return;   /* (none) */
-	for (int i = 0, left = 1; left && i < 200; i++) {
-		DIR *d = opendir("/proc"); struct dirent *e; left = 0;
-		while (d && (e = readdir(d))) {
-			if (!isdigit((unsigned char)e->d_name[0])) continue;
-			char f[300], l[200]; unsigned u = 0; int dead = 0; snprintf(f, sizeof f, "/proc/%s/status", e->d_name);
-			FILE *s = fopen(f, "r"); if (!s) continue;
-			while (fgets(l, sizeof l, s)) { if (!strncmp(l, "State:\tZ", 8) || !strncmp(l, "State:\tX", 8)) dead = 1; if (sscanf(l, "Uid: %u", &u) == 1) break; }
-			fclose(s); if (u == uid && !dead) left = 1;
-		}
-		if (d) closedir(d);
-		if (left) usleep(5000);
+	DIR *d = opendir("/proc"); struct dirent *e; int left = 0;
+	while (d && (e = readdir(d))) {
+		if (!isdigit((unsigned char)e->d_name[0])) continue;
+		char f[300], l[200]; unsigned u = 0; int dead = 0; snprintf(f, sizeof f, "/proc/%s/status", e->d_name);
+		FILE *s = fopen(f, "r"); if (!s) continue;
+		while (fgets(l, sizeof l, s)) { if (!strncmp(l, "State:\tZ", 8) || !strncmp(l, "State:\tX", 8)) dead = 1; if (sscanf(l, "Uid: %u", &u) == 1) break; }
+		fclose(s); if (u == uid && !dead) { left = 1; if (end) kill(atoi(e->d_name), SIGKILL); }
 	}
+	if (d) closedir(d);
+	return left;
+}
+/* every process of this user ended, so nobody is left who could change the folder while root makes it: 0, or -1 when one would not end in a
+   second. The first try ends all at once, as that user; one of them could end that helper first (the same user may), so what the helper says
+   is never taken for the answer: root looks, and ends what is left itself */
+static int end_all(uid_t uid)
+{
+	for (int i = 0; i < 200; i++) {
+		pid_t p = fork();
+		if (p == 0) { if (setgroups(0, NULL) || setresgid(disp_gid, disp_gid, disp_gid) || setresuid(uid, uid, uid)) _exit(1); kill(-1, SIGKILL); _exit(0); }
+		if (p > 0) { int st; while (waitpid(p, &st, 0) < 0 && errno == EINTR) {} }
+		if (!any_left(uid, 1)) return 0;
+		usleep(5000);
+	}
+	return any_left(uid, 0) ? -1 : 0;
 }
 static int rm_one(const char *p, const struct stat *s, int t, struct FTW *f) { (void)s; (void)t; (void)f; return remove(p); }
 /* the folder, new, with what a start carries on from (what was shown, the last input); and the names before 1.6.5 as links into it,
    for one release: for what is run by hand and the tests. Rudolf OS's own programs do not follow them */
-static int folder_make(uid_t uid, gid_t gid)
+static int folder_make(uid_t uid, gid_t gid, int alone)
 {
 	static const char *const KEEP[] = { "wm", "wm-seen", "input-ms" };
 	static const char *const OLD[] = { "inputs", "input-ms", "lid-switch", "screen-off", "monitors", "windows", "winprog", "wm", "wmask", "desktop-window-gone" };
@@ -87,11 +96,12 @@ static int folder_make(uid_t uid, gid_t gid)
 		if (f >= 0) { if (write(f, kept[i], strlen(kept[i])) < 0 || fchown(f, uid, gid)) {} close(f); }
 		free(kept[i]);
 	}
-	nftw(was, rm_one, 16, FTW_DEPTH | FTW_PHYS);
+	/* (only when none of that user's processes is left: one could put a link in place of a folder there while root goes through it) */
+	if (alone) nftw(was, rm_one, 16, FTW_DEPTH | FTW_PHYS);
 	for (size_t i = 0; i < sizeof OLD / sizeof *OLD; i++) {
 		char p[128], t[128], to[64]; snprintf(p, sizeof p, DISP_RUN "/%s", OLD[i]); snprintf(t, sizeof t, DISP_RUN "/.%s.link", OLD[i]); snprintf(to, sizeof to, "display/%s", OLD[i]);
 		if (!lstat(p, &st)) { if (S_ISDIR(st.st_mode)) continue;
-			if (S_ISREG(st.st_mode) && !strcmp(OLD[i], "wm")) { char n[128]; snprintf(n, sizeof n, "%s/wm", DISP_DIR); if (rename(p, n) || chown(n, uid, gid)) {} } }
+			if (S_ISREG(st.st_mode) && !strcmp(OLD[i], "wm")) { char n[128]; snprintf(n, sizeof n, "%s/wm", DISP_DIR); if (rename(p, n) || lchown(n, uid, gid)) {} } }
 		unlink(t); if (!symlink(to, t) && rename(t, p)) unlink(t);
 	}
 	return bad ? -1 : 0;
@@ -104,8 +114,8 @@ static int become_user(int input_only)
 	if (geteuid()) return no_way("not started by root");
 	if (!pw || pw->pw_uid != DISP_UID || pw->pw_gid != DISP_UID) return no_way("this system has no such user");
 	disp_gid = pw->pw_gid;
-	end_all(DISP_UID);
-	if (folder_make(DISP_UID, disp_gid)) return no_way("no folder");
+	int alone = !end_all(DISP_UID); if (!alone) fprintf(stderr, "rudolf-display: an earlier process of %s would not end: its folder is put aside, not removed\n", DISP_USER);
+	if (folder_make(DISP_UID, disp_gid, alone)) return no_way("no folder");
 	give_devices(); give_screen(!input_only); if (!input_only) console(0);
 	/* nothing open, nothing of the session's environment but the display's name and how often it is drawn */
 	const char *d = getenv("DISPLAY"), *f = getenv("RUDOLF_FPS"); char dv[64], fv[16]; snprintf(dv, sizeof dv, "%s", d ? d : ":0"); snprintf(fv, sizeof fv, "%s", f ? f : "");

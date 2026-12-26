@@ -30,6 +30,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **rudolf-display without root, reviewed** (plan-1.6.5 Part 8, item 1). The self-test reads the list of windows as every other program of
+  root's does (`rudolf-display --read`), never by its path. When the display is started again, root looks itself for what is left of the earlier
+  one and ends it; its old folder is only removed once nothing is. Tests: dispuser165_t C4a, C7 (53).
 - **rudolf-display is no longer root** (plan-1.6.5 Part 8, item 1). It is the window manager of the Chromium and Lite desktops and reads every
   keyboard, mouse and touchscreen on every engine; any app can set the properties of the windows it reads. The session starts it as
   root (`rudolf-display --user`), and before it opens the display or a device it is the user `rdisplay` for good: its own group alone (not

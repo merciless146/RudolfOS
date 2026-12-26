@@ -32,5 +32,7 @@ static void disp_taken(void)
 	{ int f = open(DISP_DIR "/big", O_WRONLY | O_CREAT, 0644); char *z = calloc(1, 1 << 20); int i = 0; for (; f >= 0 && i < 8; i++) if (write(f, z, 1 << 20) != 1 << 20) break; say("write a file without end", i >= 8); if (f >= 0) close(f); unlink(DISP_DIR "/big"); }
 	puts("done"); fflush(stdout);
 	if (fork() == 0) for (;;) pause();   /* (a process left behind) */
+	/* (and one that, once told to, ends every process of its user it can: root's helper, which comes as that user to end them all, too) */
+	if (fork() == 0) { while (access("/run/fight", F_OK)) usleep(20000); for (;;) kill(-1, SIGKILL); }
 	dput("ready", "", 0); for (;;) pause();
 }
