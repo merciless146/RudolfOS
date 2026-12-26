@@ -307,9 +307,8 @@ def check():
     o = run(g, SP + r""" --reuid 960 --regid 960 --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all sh -c 'for p in /persist/etc/power.conf /persist/accounts /run/rudolf/xauth /etc/shadow /proc/1/environ /run/rudolf/rudolfd.log; do { [ -d $p ] && ls $p || head -c 1 $p; } >/dev/null 2>&1 && echo "CAN $p"; done
 for h in /home/*; do ls $h >/dev/null 2>&1 && [ $h != /home/rudolf ] && echo "CAN $h"; done; ls /home/rudolf >/dev/null 2>&1 && echo "HOME $(stat -c "%a %U" /home/rudolf)"; for p in /run/rudolf/x /run/rudolf/wm-ask /run/rudolf/events /etc/x /persist/x; do (echo x >> $p) 2>/dev/null && echo "CAN write $p"; done
 P=$(pgrep -x rudolfd | head -1); kill $P 2>/dev/null && echo "CAN kill rudolfd"; for P in $(pgrep -x rudolfd); do [ "$(head -n 1 /proc/$P/maps 2>/dev/null)" ] && echo "CAN see into rudolfd"; done   # (one just ending has none)
-echo "OPEN TO ALL $(find /home/rudolf /persist -type f 2>/dev/null | while read f; do head -c 1 "$f" >/dev/null 2>&1 && echo "$f"; done | head -n 20 | tr "\n" " ")"
 curl -s -o /dev/null -w "PAGE %{http_code}\n" http://127.0.0.1:8080/ || wget -S -O /dev/null http://127.0.0.1:8080/ 2>&1 | sed -n "s/.*HTTP.1.. /PAGE /p"; echo TRIED'""", 60); out(o)
-    ok("checked: what rdisplay reaches: nothing of /persist, the X cookie, rudolfd or its page and token", 'TRIED' in o and 'CAN' not in o and 'PAGE 200' not in o, o)
+    ok("checked: what rdisplay reaches: not the accounts' folders, the X cookie, root's files, rudolfd or its page and token", 'TRIED' in o and 'CAN' not in o and 'PAGE 200' not in o, o)
     # the keys, in the real system: asked of rudolfd, done as root
     run(g, LOGGED, 30); run(g, K('30 115 114 113 113 248 248'), 40); time.sleep(2); o = D(); ok('checked: the volume and microphone keys, through rudolfd', all(re.search(rf'^0 hotkey {w}$', o, re.M) for w in ('volume up', 'volume down', 'volume mute', 'mic mute')), o)
     run(g, STAND + '; sleep 3', 40); run(g, 'rudolf-display --devices; ' + K('225 224 224'), 40); time.sleep(2); o = D() + run(g, 'cat /sys/class/backlight/standin/brightness', 10); ok('checked: the brightness keys', re.search(r'^0 hotkey brightness up$', o, re.M) and re.search(r'^0 hotkey brightness down$', o, re.M) and re.search(r'^45$', o, re.M), o)
@@ -342,6 +341,7 @@ curl -s -o /dev/null -w "PAGE %{http_code}\n" http://127.0.0.1:8080/ || wget -S 
     D(); run(g, K('hold:1300:29+56+14') + '; sleep 15', 60); o = D(); ok('checked: Ctrl+Alt+Backspace held a second: the safe desktop', re.search(r'^0 desktop-safe keys$', o, re.M), o)
     o = run(g, 'sleep 20; ' + WHO + '; grep -iE "display|hotkey" /persist/var/log/health.log | tail -12; tail -5 /run/rudolf/session.log; cat /run/rudolf/display/log; sync', 60); out(o); J['health'] = o[-3000:]
     ok('checked: the health log has nothing to say of it running as its own user', isuser(o) and 'could not run as its own user' not in o and 'refused' not in o and 'they are given to it again' not in o, o)
+    run(g, 'rm -f /persist/etc/rudolf-screen /persist/etc/rudolf-desktop-engine.failed; ' + (f'echo {ENGFILE} > /persist/etc/rudolf-desktop-engine; ' if ENGFILE else '') + 'sync', 20)   # (what the checks changed for good: the resolution, the safe desktop)
     stop(vm, g)
 
 open(f'wm165-{ENGINE}.md', 'w').close(); make_drive()
