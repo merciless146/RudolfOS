@@ -489,6 +489,7 @@ each tree's own programs, GitHub's machines with KVM; the middle of the rounds, 
    loop driver is already in the kernel. About 20 KB.
 7. **Debugging (Freebuff, Claude reviews; given to it by the owner 2026-12-26, branch fb165-debtools).** Tests that `strace`, `gdb` and `sudo gdb -p` work on Debian's own processes under Yama 1,
    and `perf` on the account's own (`perf_event_paranoid` 2); kernel tracing stays off. A help page for what works and what does not.
+   **Built (2026-12-26, branch `fb165-debtools`; waits on the owner's merge).** `iso/qt/host/debdebug165_t.sh` and `.github/workflows/debdebug165-check.yml` test this on real Debian 13 in rudolf-debian, and Help has its "Debugging in Debian" page (desktop/apps25b.js). Reported and not changed here: with rudolfd's layer-1 confinement in `on` mode, `perf_event_open` is in `CONFINE_TREE_DENY`, so `perf` is refused; `strace`, `gdb` and `sudo gdb -p` still work in that mode.
 - **Size:** about 3 MB in all (2.3 MB of it the kernel modules; less compressed in the system image): Rudolf OS's measured 0.63 GiB
   after an install stays 0.63 GiB. What people install in Debian (QEMU, Podman, VPN clients) is in `/persist/debian`, as today.
 - **Tests:** a service started, restarted, enabled across a Debian restart and refused for a host-wide directive; a timer firing;
@@ -973,6 +974,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
+   From Part 18's item 4 (task FX, 2026-12-26): the status line "N items · N selected · X free of Y" (`dl/space`, or the listing's own "free" and
+   "total" on a drive; not known: left out), on one line; the home's own folders by the disk's names (Documents) in the rows, the questions and
+   the renaming box; a heading's edge dragged and double-clicked, the widths from `bd95xcol:ID`. The test to pass: the steps of
+   `iso/qt/shell2/xlist165_steps.js`. (`files164_t.sh` compares it with the page: red on main since C: went, item 0; these are three more differences.)
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
@@ -1025,10 +1030,17 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    notification when the driver goes back to the open one), the Native Vivobook check's times and window sizes. Red on GitHub and
    passing in a cloud session: Starport GE's start (27/27 twice), Phone screen without Linux (3/3 alone).
    **Real differences of Native's looks, the same numbers in both places, to be mended in Native** (Freebuff's since 2026-12-26, branch
-   fb165-menus; the notification centre's row is not in it: it waits for the owner)**:** a blue outline around the taskbar's,
-   the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %); the notification centre's top row ("Clear
-   all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness, for
-   the owner to decide); the web pages of native Settings (2 to 3.5 %).
+   fb165-menus; the notification centre's row is not in it: it waits for the owner): a blue outline around the taskbar's,
+   the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %) — **menus: built (branch fb165-menus, PR 1564).**
+   Native drew a focus ring that the page's `.cmenu{outline:none}` never draws; removed, and same_t now checks the keyboard's
+   selected row (tbm-bar-kbd 0.05 %). tbm-bar 3.80 % to 0.04 %, tbm-bar-win 3.83 % to 0.06 %, tbm-clock 5.60 % to 0.35 %,
+   widget-picker 5.86 % to 1.65 %, desk-menu 3.17 % to 0.68 %; every other tbm- case as on main (tbm-start 1.29 %, tbm-pin-notepad
+   0.07 %, tbm-pin-browser 0.33 %, tbm-vol 0.43 %, tbm-net 0.58 %, tbm-win 0.32 %). Not done here: the notification centre's top row
+   ("Clear all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness,
+   for the owner to decide); the web pages of native Settings (2 to 3.5 %).
+   **Left, found in the review of PR 1564:** with High contrast on, Chromium mode's menus have a 2 px white border and a 3 px yellow focus ring
+   (styles25.css `html.hc`), Native's a thin border and no ring (before: the same thin border and the blue ring; tbm-bar and tbm-clock with
+   `cb: 'contrast'` differ by 12 to 17 %, 13 to 20 % before).
    `oracle-native-check` was green with its case 6b failing: a gate since #1513.
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
@@ -1054,6 +1066,11 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
 12. **On Native, a maximised Oracle loses 4 px of its page at each side** (found on 2026-12-24, small; Freebuff's since 2026-12-26, branch
    fb165-oramax): Chromium draws no edge of its own
    when maximised, and `oracle_client` cuts its 4 px all the same. As `rudolf-display` does it since 1.6.4: no edge cut then.
+   **Built (2026-12-26, Freebuff, branch `fb165-oramax`; waits on the owner's merge).** `oracle_cut()` in `iso/sys/rudolf-native.c`
+   cuts no edge while the window is maximised (Chromium's 4 px edges are page then) and the 4 px again when restored; the 28 px band
+   above stays in both, as `xf_cut` does in `rudolf-display.c`. Also (`wm_fullscreen`), a window restored after leaving full screen
+   from maximised now goes back to its old size, not the screen's. Test: `oracle_native_t.sh` 3l (maximised page 1274x718, was
+   1282x726; restored 860x555 both).
 
 13. **The seconds before the kernel, measured** (task FC-W of the functions check; 2026-12-25). The ThinkPad (T14 Gen 1, Secure Boot,
    r2026122414) took 37 s before the kernel from fully off and 26 s after a restart. **Nothing in the start-up was changed: each choice
@@ -1301,6 +1318,21 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
    - c. **Names as they are.** Outside the home the page still makes new names capitals (`caseKept`); the six folders show as DESKTOP,
      DOCUMENTS in a path. Shown as on the disk everywhere (Desktop, Documents); what is stored does not change, and old paths still open.
    - d. A column's edge can be dragged to size it, and a double click fits it; kept per account.
+   - **a, c and d: built (task FX, 2026-12-26, branch fx165-order-status), with 20 of the 1.6.4 list (the status line's wrap).** `desktop/xlist165.js`.
+     - a: the account's disk from `dl/space` (the same statvfs as df; at most every 20 s, only while a window shows it, drawn without waiting for
+       it). No request there was said a drive's own room, so **`fs/list` now answers "free" and "total"** of the folder it opened, after its checks
+       and as the account's user (`rudolfd.c` fs_do): no new request, no right changed. Recent and a search, which are of several places, a
+       disc and a place that does not know its room say none. The browser-only version: "… used in this browser".
+     - The status line has the whole width, one line at half a 1366 screen in every language; a line just said stays 5 s when something else redraws.
+     - c: pShow, pName and every place of File Explorer that names an item show the disk's name; pUser gives another account's folder its account's
+       name (Users/Ann). `caseKept` is true in Programs named the old way too and in another account's folder on the disk; the apps' Save as keeps
+       the letters typed. **Left:** a download is still saved with a name in capitals (`dl27.js` dlCName, and dlzip61.js dlzC for a ZIP on
+       the disk), which is what is stored, not what is shown: its own PR, since the downloads' records are matched by that name.
+     - d: a heading's edge; the first drag keeps the widths as drawn, then each column its own (`bd95xcol:<id>`), as Windows: the others move, the
+       list scrolls sideways when they do not fit. "Standard column widths" in the right-click menu, once one was sized.
+     - Tests: `xlist165_t.js` 35/35 (5/35 on main), `xlist165_ci.py` 33/33 (Lite), `native/xlist165_t.js` 32/32 (Native, 0.08 % of the pixels),
+       in `xfer-check.yml`; against df: `fsuser164_t.sh` 47 to 49, `fsxfer161_t.sh` 16. With 20,000 items a draw takes 27 to 31 ms (27 to
+       32 before), an arrow key 6 to 9 ms (6 to 8).
 5. **Getting around** (6).
    - a. **The path as buttons** (Home › Documents › Taxes): a click goes there, a click on › lists the folders beside it. A click on the
      empty rest of the bar, or **Ctrl+L**, turns it into the text box of today; Esc turns it back.

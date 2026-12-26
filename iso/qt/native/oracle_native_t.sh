@@ -164,6 +164,15 @@ under() { xdotool mousemove $1 $2; timeout 0.3 tail -f /dev/null; xdotool getmou
 set -- $(geo); R=$(($1+$3+1+4)) Y0=$(($2+200)); W1=$(under $R $Y0); xdotool mousemove $(($1+$3+2-49)) $(($2+18)) click 1; timeout 1.5 tail -f /dev/null
 MX=$(grep "^client .* app=browser" $D/state | grep -c "max=1"); xdotool mousemove $(($(geo | cut -d' ' -f3)+2-49)) 18 click 1; timeout 1.5 tail -f /dev/null; set -- $(geo); W2=$(under $R $Y0)
 ok "3k. maximised and restored: the grab area is there again, at the same place" "$([ "$MX" = 1 ] && [ -n "$W1" ] && [ "$W1" = "$W2" ] && echo 1)" "max $MX under: $W1 then $W2 | $(geo)"
+# (1.6.5 Part 16, item 12) a maximised Oracle's page fills the frame: Chromium draws no 4 px edges of its own while maximised,
+# so no edge is cut then; restored, the 4 px edges are cut again. The 28 px band above Chromium's own buttons stays in both,
+# so the page's viewport is as wide and as tall as the frame's content (the client line's cw x ch) both ways.
+pgsize() { ev http://127.0.0.1:8080/ '(()=>[innerWidth,innerHeight].join(" "))()' one | tr -d '"'; }
+set -- $(geo); xdotool mousemove $(($1+$3+2-49)) $(($2+18)) click 1; timeout 1.5 tail -f /dev/null
+ML=$(grep "^client .* app=browser" $D/state | head -1); set -- $ML; MP=$(pgsize); MW="$6 $7"; MM=$(echo "$ML" | grep -c 'max=1')
+xdotool mousemove $(($4+$6+2-49)) $(($5+18)) click 1; timeout 1.5 tail -f /dev/null
+RL=$(grep "^client .* app=browser" $D/state | head -1); set -- $RL; RP=$(pgsize); RW="$6 $7"
+ok "3l. maximised and restored: the page fills the frame's content (maximised: Chromium draws no 4 px edge, none is cut; restored: the 4 px edges cut again)" "$([ "$MM" = 1 ] && [ "$MP" = "$MW" ] && [ "$RP" = "$RW" ] && echo 1)" "maximised max=$MM page '$MP', frame content '$MW'; restored page '$RP', frame content '$RW'"
 CL=$(grep "^client .* app=browser" $D/state | head -1); set -- $CL; CX=$4; CY=$5; CW=$6; CH=$7   # (its size now)
 # ---- a website in a real tab
 ev http://127.0.0.1:8080/ 'OA.main.oNewTab("http://127.0.0.1:8333/"),1' >/dev/null
