@@ -109,6 +109,11 @@ Rudolf OS is a desktop that runs from a disc, a USB stick or an installed drive.
 Apps: Files, Notepad, Code Editor, BlockLua Builder, Rudolf Prompt (commands such as DIR, CD, LUA FILE.LUA, and ls, cat, grep), Terminal (Linux: Debian 13 with sudo apt install), Emu (Game Boy, GBA, SNES and DS games from Games/SNES and Games/DS), App Store (Linux apps), Oracle Browser.
 Blitzen runs offline on this computer; nothing you type leaves it.`};
 /* which pack: an explicit language wins; otherwise guess from the words */
+/* 1.6.5 (no C: drive, core25.js CHOME): what Blitzen is told of paths and of the drive, in the home's words, for an account that has none */
+function blzPackNow(t){if(typeof CHOME=='undefined'||!CHOME||typeof t!='string')return t;
+ return t.replace(/Paths use drive C: with backslashes, e\.g\. "C:\\\\PROGRAMS\\\\NOTES\.TXT" \(in a Lua string each \\ is written \\\\\)\./g,'Paths start at the home folder and use "/": "Home/Programs/NOTES.TXT" or "~/Documents/A.TXT". There is no C: drive; an older "C:\\\\..." path still opens the same file.')
+  .replace(/io\.open \(files on drive C:\)/g,'io.open (files in the home folder)').replace(/Drive C: holds Documents, Pictures and Downloads/g,'The home folder holds Documents, Pictures and Downloads')
+  .replace(/This computer \(Rudolf OS \(C:\), Programs\)/g,'This computer (Programs)').replace(/ on drive C:/g,' in the home folder')}
 function blzPickPack(lang,text){if(lang&&BLZ_PACKS[lang])return lang;const t=String(text||'').toLowerCase();
  if(/pilot\.?lua|waste of space|\bmicrocontroller|getpart(s|fromport)?\s*\(|triggerport/.test(t))return 'pilot';
  if(/\bluau\b|\broblox\b|game:getservice|\bworkspace\b|--!strict/.test(t))return 'luau';

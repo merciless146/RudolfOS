@@ -6,7 +6,7 @@ const GAMES_FLAT=[
  {id:'com.valvesoftware.Steam',name:'Steam',icon:'🚂',gpu:1,size:1.5e9,desc:'Valve’s game store and launcher. Many Windows games run through its Proton layer. Steam on Flathub is packaged by the community, not by Valve: an administrator allows it in App Store › Installed (unverified apps).'},
  {id:'org.prismlauncher.PrismLauncher',name:'Prism Launcher (Minecraft)',icon:'⛏️',gpu:1,size:0.6e9,desc:'Plays Minecraft: Java Edition with your Microsoft account, and keeps several versions and mod packs apart.'},
  {id:'org.libretro.RetroArch',name:'RetroArch',icon:'🕹️',gpu:0,size:0.5e9,desc:'Emulators for many old consoles in one app. Most cores run on any computer; the newest consoles need the graphics card.'}];
-const GAMES_BUILTIN=[['gameboy','Game Boy, GBA, SNES and DS games from Games on drive C:'],['quake','Quake (the shareware episode is included)'],['boards','Checkers, chess and other board games'],['poker','Card games']];
+const GAMES_BUILTIN=[['gameboy','Game Boy, GBA, SNES and DS games '+cW('from Games on drive C:','from your Games folder')+''],['quake','Quake (the shareware episode is included)'],['boards','Checkers, chess and other board games'],['poker','Card games']];
 /* is the screen drawn by the graphics card? true / false / null (not known: the browser version) */
 async function gamesGPU(){if(!RD)return null;try{const s=await rd('system');GAMES_SYS=s;if(s&&s.renderer)return true;return false}catch(e){return null}}
 let GAMES_SYS=null;

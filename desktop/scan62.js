@@ -112,7 +112,7 @@ function scanApp(o){o=o||{};
     done++}
    if(disk&&typeof hdRefresh=='function')await hdRefresh();
    if(typeof EXPL!='undefined')EXPL.forEach(f=>f());
-   say((done>1?done+' files':'The scan')+' saved in '+(dir[dir.length-1]||'C:')+'.');notify('Scan saved',jobs.map(x=>x.name).join(', '),{quiet:true})}
+   say((done>1?done+' files':'The scan')+' saved in '+pName(dir,'C:')+'.');notify('Scan saved',jobs.map(x=>x.name).join(', '),{quiet:true})}
   catch(e){say(e.message,true)}setBusy(false)}
  q('.scsave').onclick=save;
  const oc=W.onclose;W.onclose=()=>{st.closed=true;if(st.busy)rdPost('scan/cancel',null).catch(()=>{});rdPost('scan/drop?session='+sess,null).catch(()=>{});st.pages.forEach(p=>URL.revokeObjectURL(p.url));if(st.prev)URL.revokeObjectURL(st.prev);oc&&oc()};

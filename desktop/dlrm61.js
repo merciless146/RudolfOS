@@ -35,13 +35,13 @@ function dlRemove(t,n){const i=DLS.findIndex(x=>x.t===t&&x.n===n);if(i<0)return;
  try{window.__dlHook&&__dlHook()}catch(e){}}
 /* where the file of a removed download is: what Blitzen reads (shown first; nothing is changed) */
 function dlWhere(b){const N=String(b.path||b.n||'').toUpperCase(),base=N.replace(/(\s\(\d+\))?(\.[^.]*)?$/,'');const found=[],near=[];
- try{const walk=(o,pp,cb)=>{for(const k in o){const w=[...pp,k];cb(w,o[k]);if(isDir(o[k]))walk(o[k],w,cb)}};walk(fs,[],(p,v)=>{if(isDir(v))return;const k=String(p[p.length-1]).toUpperCase();if(k==N||k==String(b.n).toUpperCase())found.push(p.join('\\'));else if(base.length>3&&k.startsWith(base))near.push(p.join('\\'))})}catch(e){}
- const tr=(typeof TR!='undefined'?TR:[]).filter(e=>{const k=String(e.n).toUpperCase();return k==N||k==String(b.n).toUpperCase()||(base.length>3&&k.startsWith(base))}).map(e=>e.n+' (put in the Trash '+new Date(e.t).toLocaleString()+', from '+(e.from||[]).join('\\')+')');
+ try{const walk=(o,pp,cb)=>{for(const k in o){const w=[...pp,k];cb(w,o[k]);if(isDir(o[k]))walk(o[k],w,cb)}};walk(fs,[],(p,v)=>{if(isDir(v))return;const k=String(p[p.length-1]).toUpperCase();if(k==N||k==String(b.n).toUpperCase())found.push(pShow(p));else if(base.length>3&&k.startsWith(base))near.push(pShow(p))})}catch(e){}
+ const tr=(typeof TR!='undefined'?TR:[]).filter(e=>{const k=String(e.n).toUpperCase();return k==N||k==String(b.n).toUpperCase()||(base.length>3&&k.startsWith(base))}).map(e=>e.n+' (put in the Trash '+new Date(e.t).toLocaleString()+', from '+pShow((e.from||[]))+')');
  const st={saved:'saved to Downloads',failed:'failed (never saved)',blocked:'blocked (never saved)',quarantined:'quarantined by the antivirus (never put in Downloads; see Settings › Security › Quarantine)'}[b.st]||b.st;
  return {rec:`Name: ${b.n}${b.path&&b.path!=b.n?' (saved as '+b.path+')':''}\nFrom: ${b.u||'(not known)'}\nWhen: ${new Date(b.t).toLocaleString()}\nWhat happened: ${st}${b.why?' — '+b.why:''}${b.sz?'\nSize: '+dlFmtB(b.sz):''}${b.disk?'\nIt was kept on the disk (larger than 1.5 MB): Downloads held a link to it.':''}`,
   trash:tr.length?tr.join('\n'):'No file of that name is in the Trash.',
-  where:(found.length?'Files of that name now:\n'+found.slice(0,20).join('\n'):'No file of that name is anywhere in the account\'s files (C:).')+(near.length?'\nFiles with a similar name:\n'+near.slice(0,20).join('\n'):''),
-  dl:(()=>{try{return 'The account\'s Downloads folder: '+downloadsPath().join('\\')}catch(e){return''}})()}}
+  where:(found.length?'Files of that name now:\n'+found.slice(0,20).join('\n'):'No file of that name is anywhere in the account\'s files'+cW(' (C:)','')+'.')+(near.length?'\nFiles with a similar name:\n'+near.slice(0,20).join('\n'):''),
+  dl:(()=>{try{return 'The account\'s Downloads folder: '+pShow(downloadsPath())}catch(e){return''}})()}}
 async function dlFindAsk(b){if(!b)return;if(typeof bzCan=='function'&&!bzCan())return notify('Blitzen is not available','Blitzen needs the installed Rudolf OS.');
  const w=dlWhere(b);const parts=[{label:'The download',text:w.rec},{label:'The Trash',text:w.trash},{label:'Where files of that name are',text:w.where+(w.dl?'\n'+w.dl:'')}];
  const keep=typeof bzReview=='function'?await bzReview('Where is '+String(b.n).slice(0,60)+'?',parts):parts;if(!keep)return;

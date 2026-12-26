@@ -177,7 +177,7 @@ void page_mm(void)
 	p_h4("Folders and players");
 	{ static const char *const L[4] = { "📁 INSTALLERS folder", "📁 EMUZIPS folder", "🦤 Emu", "⚡ Flash Player" }, *const A[4] = { "open explorer C:\\PROGRAMS\\INSTALLERS", "open explorer C:\\PROGRAMS\\EMUZIPS", "open gameboy", "open flash" }, *const N[4] = { "mmf1", "mmf2", "mmp1", "mmp2" };
 		for (int i = 0; i < 4; i++) { FB[i] = rui_button(L[i], 0); g_signal_connect(FB[i], "clicked", G_CALLBACK(open_ask), (gpointer)A[i]); p_put(FB[i]); p_label_named(N[i], FB[i]); } p_custom(row_lay, NULL, 0, 0); }
-	p_msg_m("INSTALLERS holds plugin installers and launchers (C:\\PROGRAMS\\INSTALLERS). EMUZIPS is where the emulators look for .ZIP game archives (C:\\PROGRAMS\\EMUZIPS).", 1, 6, 0);
+	p_msg_m(set_chome() ? "INSTALLERS holds plugin installers and launchers (Home/Programs/INSTALLERS). EMUZIPS is where the emulators look for .ZIP game archives (Home/Programs/EMUZIPS)." : "INSTALLERS holds plugin installers and launchers (C:\\PROGRAMS\\INSTALLERS). EMUZIPS is where the emulators look for .ZIP game archives (C:\\PROGRAMS\\EMUZIPS).", 1, 6, 0);
 	p_h4("Flash (Ruffle)");
 	{ Cell *c = p_r2("Runtime address"); ENTRY = rui_entry("Default: unpkg / jsDelivr (@ruffle-rs/ruffle)"); { char *v = sget("rufUrl"); gtk_entry_set_text(GTK_ENTRY(ENTRY), v); g_free(v); } g_signal_connect(ENTRY, "changed", G_CALLBACK(on_entry), NULL);
 		g_signal_connect(ENTRY, "destroy", G_CALLBACK(gone), NULL); c_add(c, ENTRY, 0, 0, 1); p_label_named("rufUrl", ENTRY); p_r2_more(c); }

@@ -114,8 +114,10 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    **Second half, what opens and what is dragged: built** (task LC, `lag165-once`): the volume's, brightness's, network's, sharing's and quick settings'
    pop-ups and the power dialog open at once with what is known and take the answer when it comes, as the page's do; the volume's and
    brightness's sliders and the mutes are sent from a thread of their own, only the newest waiting; the screen saver's look each second;
-   `once165_t.sh`. **Left:** what follows a change: the settings and the app catalogue read again, the wallpaper (its cost is measured by
-   `lag165_q.py`, part "once": built only if it gains). **Left out:** signing out and locking still wait for rudolfd: nothing else is to be done
+   `once165_t.sh`; with the real rudolfd a step of the slider takes 2 ms instead of 14 to 17. **Left out, measured:** what follows a change of the
+   settings (the settings, the app catalogue and the icons read again): 25 to 45 ms of waiting for a switch of the theme, in pieces of a few ms,
+   which nobody would feel. (The catalogue is read seven times for one switch: for item 3.) The wallpaper's own picture was not measured. **Left
+   out:** signing out and locking still wait for rudolfd: nothing else is to be done
    meanwhile, and nothing may be reacted to between.
 5. **Chromium mode (Freebuff; Claude reviews):** GPU rasterization and zero-copy where the hardware does them well (a list per
    driver, from item 1's numbers), vsync left on; the page's main thread lighter: passive scroll and touch listeners, windows
@@ -1149,12 +1151,33 @@ list with a total that follows the filter; `=SORT(UNIQUE(A2:A50))` on a list wit
 ### Part 18. File Explorer's order and getting around (the owner, 2026-12-26: "Write out the plan")
 The owner compared File Explorer with Mint's Nemo and Windows 11's on the ThinkPad (beta 2026122612). It does more than Nemo (tabs with a
 split view, Undo, Compress, Scan, search by type and date), and is ordered worse than both. Items 1 to 5 below are that comparison's points
-2 to 6. **Its point 1, what "Rudolf OS (C:)" is to be, waits for the owner's answer and is not in this part**; nothing here depends on it.
+2 to 6; its point 1, what "Rudolf OS (C:)" is to be, is item 0 (the owner's answer of the same day).
 - **Rules for every item:** the page first (track A2's files: `files25.js` and its modules), on Chromium, Lite and Native alike; item 3
   of Part 16's list (the native program, track NF) must match each before it is opened by anything. No request of rudolfd's is loosened:
   what `rudolfd-fsuser.inc` keeps locked (FSU_HOME_DENY, `fsu_secret_name`, other accounts) stays locked, shown by name with 🔒 as today.
   Whatever touches rudolfd's requests or the places' rights is Claude's and gets a fresh Claude session's review; the rest may be A2's.
 - **Not in it:** grouping the list by type or date, and a zoom slider (Nemo and Windows have them; nobody asked).
+
+0. **No C: drive** (the comparison's 1; the owner, 2026-12-26: "C, and check if anything actually does break and then diagnose/fix").
+   **Built the same day (branch cgone165).** For an account whose files are on the disk:
+   - a. Drive C (1.6.4's folder of the home, shown as a drive) is taken up into the home, once, by renames on the disk (`cfold64.js` cfUp):
+     PROGRAMS becomes the home's Programs; anything else keeps its name; two folders of one name are put together; a name taken gets
+     " (from Drive C)"; Rudolf OS's own unchanged starter files (AUTOEXEC.BAT, README.TXT, WELCOME.HTM, an empty WINDOWS) are removed.
+     Stopped anywhere, it goes on at the next sign-in.
+   - b. Nothing shows a drive: paths read "Home/Documents/A.txt" (`core25.js` pShow), File Explorer has no "Rudolf OS (C:)" and Up stops at
+     Home, the Command Prompt starts in Home.
+   - c. **What would have broken, and does not:** a Lua or BlockLua program, a Prompt command, a favourite, a recent file, a shortcut, Emu's
+     archives and Quake's data name C:\ paths. Every one still opens its file: C:\X is X in the home (`base_v24.html` resolveHome; the
+     stand-in drive `chRoot`, which lists USERS alone so that what walks the files finds each once). Oracle's two bookmarks to the
+     removed starter pages still open them. **Found and closed:** with C:\ answered from the home, 1.5.5's move of the old shared
+     C:\DOWNLOADS would have taken the account's own Downloads for it and removed the folder (`dl27.js`).
+   - d. Guest, an account kept in the browser's storage and the browser-only version keep C: as it was: it is all the storage they have.
+   - e. **Left:** the native File Explorer (`files.c`, Part 16's item 3, opened by nothing yet) must take the same sidebar, pShow's form and
+     resolveHome's rules; Oracle's address of a local file is still file:///C:/…; Help's fixed pages are worded for both.
+   - Tests: `chome165_t.js` (29: where each thing goes, no copy, old and new paths, walkers, saving through an old path, Downloads,
+     File Explorer, the Prompt, a stop halfway, an app window). **Owner's checklist (the ThinkPad, a beta with it):** after the first
+     sign-in a notice says the drive is gone; Home has Programs; Emu still lists its games and Quake starts; a Lua program that
+     reads "C:\\PROGRAMS\\…" still runs; the Starport GE shortcut's Properties.
 
 1. **Hidden files where they are** (the comparison's 2). Today a name starting with a dot is left out of the home (`home56.js` hdHid) and
    shown only in a place of its own, "Home, with hidden", view only (`winec165.js`).

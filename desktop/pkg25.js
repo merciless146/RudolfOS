@@ -114,7 +114,7 @@ async function pkgPromptRun(P,args){
  const out=pkgB64(r.out64||'');let text=null;try{text=new TextDecoder('utf-8',{fatal:true}).decode(out)}catch(e){}
  if(outF){const t=resolve(outF,P.cwd),d=dirOf(t);if(!isDir(d))return P.print('Path not found: '+outF);
   if(text!=null)d[t.at(-1)]=text;else{let b='';for(let i=0;i<out.length;i+=32768)b+=String.fromCharCode.apply(null,out.subarray(i,i+32768));d[t.at(-1)]='data:application/octet-stream;base64,'+btoa(b)}
-  try{fsSave()}catch(e){save()}try{EXPL.forEach(f=>f())}catch(e){}P.print('Saved '+pkgFmt(out.length)+' to '+t.join('\\'))}
+  try{fsSave()}catch(e){save()}try{EXPL.forEach(f=>f())}catch(e){}P.print('Saved '+pkgFmt(out.length)+' to '+pShow(t))}
  else if(text!=null){if(text)P.write(text.endsWith('\n')?text:text+'\n')}else P.print('('+pkgFmt(out.length)+' of binary output: add > FILE to save it)');
  if(r.err)P.write(r.err.endsWith('\n')?r.err:r.err+'\n');if(r.stopped)P.print('rpk: stopped: '+r.stopped);if(r.code)P.print('(exit code '+r.code+')')}
 async function pkgPrompt(P,args){const c=(args[0]||'help').toLowerCase(),rest=args.slice(1);

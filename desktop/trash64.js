@@ -68,8 +68,8 @@ function trashWin(){const W=win('Trash','🗑️',580,380);let sel=new Set(),msg
  function note(t){const d=document.createElement('div');d.className='trnote';d.textContent=t;L.appendChild(d)}
  function draw(){L.replaceChildren();const ks=new Set(keys()),ds=DI(),ts=DT();sel=new Set([...sel].filter(k=>ks.has(k)));
   if(!TR.length&&!ts.length){L.innerHTML=ttUi`<div style='text-align:center;color:#6b7280;padding:40px 10px'><div style='font-size:42px'>🗑️</div>The Trash is empty.</div>`}
-  if(TR.length&&ts.length)head('Rudolf OS (C:)',TR.length);
-  TR.forEach((it,i)=>row('c'+i,isDir(it.v)?'📁':fIcon(it.n,it.v),it.n,it.from.join('\\')||'C:',isDir(it.v)&&folderStats(it.v).unread?'…':fmt(trSize(it.v))));   /* (…: a folder not read yet, still being moved there: home56.js) */
+  if(TR.length&&ts.length)head(cW('Rudolf OS (C:)','Your home'),TR.length);
+  TR.forEach((it,i)=>row('c'+i,isDir(it.v)?'📁':fIcon(it.n,it.v),it.n,pShow(it.from)||'C:',isDir(it.v)&&folderStats(it.v).unread?'…':fmt(trSize(it.v))));   /* (…: a folder not read yet, still being moved there: home56.js) */
   for(const t of ts){head(trdLabel(t),(+t.items||0)+(+t.other||0));
    ds.forEach((x,i)=>{if(x.trash!=t.top)return;const n=trdName(x);row('d'+i,x.dir?'📁':fIcon(n.toUpperCase(),''),n,trdFrom(x),(x.partial?'≥ ':'')+fmt(+x.size||0),'Was '+x.path+(x.deleted?'\nDeleted '+new Date(x.deleted).toLocaleString():''))});
    if(+t.other)note(`And ${t.other==1?'1 item':t.other+' items'} a Linux app deleted from a place File Explorer does not show: Empty Trash deletes ${t.other==1?'it':'them'} too.`)}

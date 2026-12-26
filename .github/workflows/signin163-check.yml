@@ -31,6 +31,8 @@ jobs:
         run: for t in home56_t home56d_t home56m_t home56r_t; do node iso/qt/shell2/$t.js || exit 1; done
       - name: "cfold164_t.js: C:\\ folded into the account's home (1.6.4 Part 20, item 1)"
         run: node iso/qt/shell2/cfold164_t.js
+      - name: "chome165_t.js: no C: drive: Drive C taken up into the home, old paths still open (1.6.5 Part 18, item 0)"
+        run: node iso/qt/shell2/chome165_t.js
       - name: "vault164_t.js: the games kept in the browser's storage written into the home (1.6.4 Part 20, item 1, step 2)"
         run: node iso/qt/shell2/vault164_t.js
       - name: "dlview164_t.js: a download in Downloads at once and after every re-read (1.6.4 Part 21, item 9)"

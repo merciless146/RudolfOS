@@ -128,7 +128,25 @@ is known and are drawn again when the answer is in; of the slider's values only 
 The two turns of one build agree within 5 ms for the pop-ups and 0.5 ms for the slider. **With answers at once a pop-up is no quicker:** its first
 145 ms are its opening effect, which shows nothing just above the taskbar until then (to be looked at with item 3).
 
-Still asked by the drawing thread: what follows a change (the settings, the app catalogue, the wallpaper), signing out and locking.
+**In QEMU, the newest beta with the real rudolfd** (runs 51953456691 and 51953438365, two machines; main at de9bc3ca and this change in turns, two
+turns each, 48 inputs a turn). Medians, ms, the two turns of each machine:
+
+| | main | this |
+|---|---|---|
+| a step of the volume's slider | 17.4, 17.3; 14.4, 14.2 | 2.3, 2.6; 1.9, 2.0 |
+| the slider's p95 | 25.2, 19.9; 17.6, 15.9 | 4.0, 3.6; 2.3, 2.8 |
+| quick settings | 95.9, 94.8; 71.0, 73.2 | 23.3, 22.2; 20.3, 24.5 |
+| the volume's pop-up | 152.0, 152.4; 149.0, 146.8 | 144.7, 143.9; 144.4, 142.5 |
+| the network's pop-up | 151.7, 152.6; 146.7, 148.6 | 144.4, 144.8; 142.4, 142.5 |
+
+The drawing thread waited for none of these questions with this change. The quick settings' median is not steady: their first pixels are seen either
+at about 20 ms or, with the opening effect, at about 150 (the rounds of one turn differ by up to 124 ms), on both builds; the gain there is
+main's wait for the modem's state, about 50 ms each time (38 to 52 by machine).
+
+**What follows a change of the settings, measured and left as it is:** the theme switched four times made the drawing thread wait 99 to 179 ms in
+all with this change (the settings, the catalogue, the icons' places and the pages' storage read again), 25 to 45 ms a switch, in pieces
+mostly under 6 ms, the longest 28.9. The catalogue is read seven times for one switch: that is for item 3 to look at. A wallpaper of one's own was
+not measured. Signing out and locking wait as before.
 
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.

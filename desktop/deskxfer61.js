@@ -19,7 +19,7 @@ document.addEventListener('dragstart',()=>{try{const d=FC.drag&&FC.drag.length?F
 function dkClip(){try{fcTake()}catch(e){}return !!(FC.op&&((FC.r&&FC.r.items&&FC.r.items.length)||(FC.items&&FC.items.some(p=>node(p)!=null))))}
 const dkSay=(m,bad)=>{if(m&&bad)DKX.said=m;if(m&&bad)try{notify('File Explorer',m,{kind:'error',quiet:true,toast:6000})}catch(e){}};
 /* Explorer's own check before writing into a C: folder (files25.js needWrite) */
-async function dkNeedWrite(p){if(fsCanWrite(p)&&!isProt(p))return true;if(!fsCanWrite(p)){dkSay('That folder belongs to another account.',true);return false}return elevate('Change files in the system folder '+p.join('\\'))}
+async function dkNeedWrite(p){if(fsCanWrite(p)&&!isProt(p))return true;if(!fsCanWrite(p)){dkSay('That folder belongs to another account.',true);return false}return elevate('Change files in the system folder '+pShow(p))}
 /* the desktop's cell under a point of the screen */
 function dkCellAt(x,y){const g=gridInfo(),r=DESK.getBoundingClientRect(),kx=DESK.clientWidth/(r.width||1),ky=DESK.clientHeight/(r.height||1);
  const c=Math.floor(((x-r.left)*kx-8)/g.w),w=Math.floor(((y-r.top)*ky-8)/g.h);return{cell:[Math.max(0,Math.min(g.nc-1,c)),Math.max(0,Math.min(g.nr-1,w))]}}
@@ -40,7 +40,7 @@ const dkHasRef=v=>isDlRef(v)||isDir(v)&&Object.values(v).some(dkHasRef);
 async function dkCopyVal(v,nm){if(isDlRef(v)){try{return await xfRefCopy(v,nm)}catch(e){throw new Error(nm+' is kept on the disk and could not be copied ('+e.message+')')}}
  if(isDir(v)){const o={};for(const k in v)o[k]=await dkCopyVal(v[k],k);return o}return clone(v)}
 async function dkXferC(items,dest,mode,at){const dd=node(dest);if(!isDir(dd))return dkSay('Destination not found.',true);if(!await dkNeedWrite(dest))return;
- const j=xfJob(mode=='cut'?'move':'copy',items.length,{route:'To '+(pkey(dest)==pkey(homePath('DESKTOP'))?'Desktop':dest.at(-1)||'C:')}),bad=[],made=[];let n=0,ok=0;
+ const j=xfJob(mode=='cut'?'move':'copy',items.length,{route:'To '+(pkey(dest)==pkey(homePath('DESKTOP'))?'Desktop':pName(dest,'C:'))}),bad=[],made=[];let n=0,ok=0;
  for(const it of items){j.set(it.at(-1),n++,items.length);if(j.cancel)break;
   if(mode!='cut'&&typeof hdAll=='function'&&!await hdAll(it)){bad.push(it.at(-1)+': it could not be read from the disk');continue}   /* (track A2 item 7(a): as files25.js's) */
   const src=node(it);if(src==null)continue;

@@ -106,7 +106,7 @@ function acSection(c,W){const adm=isAdmin();if(!USER||USER.r=='guest')return;
    const self=o===USER,open=AC_OTHERS.has(o.id),has=!!(o.ak&&o.ak[USER.id]);
    r.innerHTML=ttUi`<span class='acn' style='min-width:140px'></span><label class='ck'><input type='checkbox' class='aa'> Administrators can open this account's files</label><span class='as' style='color:#6b7280;font-size:12px'></span>${self?'':ttUi`<button class='rp'>Reset password…</button>`}`;
    r.querySelector('.acn').textContent='👤 '+o.n+(self?' (you)':'');const cb=r.querySelector('.aa');cb.checked=acAllowed(o);
-   r.querySelector('.as').textContent=self?'':!acAllowed(o)?'':open?`open in C:\\USERS\\${acUname(o)}`:has?'':'from their next sign-in';
+   r.querySelector('.as').textContent=self?'':!acAllowed(o)?'':open?`open in ${pShow(['C:','USERS',acUname(o)])}`:has?'':'from their next sign-in';
    cb.onchange=async()=>{const on=cb.checked;cb.checked=!on;if(!await elevate((on?'Let administrators open the files of ':'Stop administrators from opening the files of ')+o.n))return;await acSetAllowed(o,on);logEvt('sys',`${USER.n} turned ${on?'on':'off'} administrator access to ${o.n}'s files`);hlNote&&hlNote('account',`administrator access to an account's files turned ${on?'on':'off'}`);draw()};
    const rp=r.querySelector('.rp');if(rp)rp.onclick=()=>acResetDlg(o,draw);L.appendChild(r)})};
  draw()}
