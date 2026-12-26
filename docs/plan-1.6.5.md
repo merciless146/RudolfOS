@@ -957,6 +957,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    `iso/qt/shell2/xbig164_steps.js`, with the same 500 ms and 50 ms limits.
    From task FC-D (2026-12-25): a folder of over 200,000 items says so in a line above its files in the page (files25.js, `.xpart`); the native
    one has the same words in its status line, and wants the line above the files too.
+   From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
+   question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
    measured 2026-12-24 (run 51634926278): 53 of 79, the hostile cases 16 of 16. The goal stays 90 % and every hostile case.
 5. **Game controllers** (track C2; 1.6.4 Part 28): 4d (rumble), 4h (the three engines measured, the NES's, SNES's and Genesis' rewind
@@ -1216,6 +1218,49 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      deny list stay locked whatever the toggle says.
    - d. "Home, with hidden" leaves the sidebar once a to c are in (its 🔒 rows and its test, winec165_t 9 to 14, move to the home's).
    - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
+   - f. **Where it stands** (task FH, 2026-12-26): the design (below) and rudolfd's part (c) are built, branch fx165-hidden-rd, for a fresh Claude
+     session's review; nothing in File Explorer asks for it yet. Left: a, b and e with the page's part of c (one PR), then d.
+   - g. **The design.**
+     - **How they are listed (b).** The page's tree (`FS`), its saved copies, its deletions and home56.js's walks go on leaving out every name
+       with a dot (hdHid), toggle on or off: a hidden name is never in the tree, so nothing that saves, compares or tidies the tree can write,
+       move or remove one, and an answer that failed or was cut short cannot make one look deleted. With the toggle on, drawing a folder of
+       the home asks `fs/list?all=1` for that one level and puts the names with a dot into the drawn rows only, as rows of a place on the disk
+       (the reference rDir, rOpen and the others use already). An answer that fails draws the folder as without the toggle, with a line that
+       says so. They are kept for the pane on the screen, let go when it leaves the folder, and listed again when fs/watch says the folder
+       changed. A hidden folder opens as a place of the disk does (`dev:'hid'`), with the path "Home/.config" and Up to the home's own folder.
+     - **Which requests change one (c).** `hid=1`, on fs/move, fs/trash, fs/trash-list and fs/trash-restore alone, for the account signed in and in its own
+       home alone. A name with a dot may be the new name too (an Undo needs it). Not writing, making, copying into, or deleting for good:
+       nothing asked for them, and those requests refuse as before. A change is asked by a click on a row, after the question; the page sends
+       `hid=1` nowhere else, and never a home/... request for a hidden name.
+     - **What stays locked, and why.** (1) FSU_HOME_DENY and fsu_secret_name, as today: passwords and keys. (2) **A folder above one of them**
+       (.config, .local, .local/share, .claude): most secrets are known by where they are in the home, so moved with their folder they would be
+       under a name nobody knows. Whether the secret is there yet does not matter: an app may make it a moment later. Nothing is given such a
+       name either. (3) A folder with a secret name or a secret's own file anywhere inside (looked through by name and inode, without
+       following links; 100,000 files in 21 ms here), or with a part that cannot be looked at. (4) The home's Trash as a folder: what a Linux
+       app deleted there no longer has its secret name; its own requests check each item by its record. (5) .wine, which holds a place
+       (Wine's C: drive), and .Recovered.
+     - **The threats and the answers** (each a case of `fshid165_t.sh`, by its number):
+
+       | Threat | Answer |
+       |---|---|
+       | A link in the home that leads to a locked file, to .config or to the home (11, 7) | The folder as it really is decides (fsu_canon), opened and looked at again by descriptor; a link is itself never moved, and only the link is trashed (12) |
+       | Another account's files (21, 22, 23) | Its home is no place of this account's; one opened by an administrator is read only, and is refused before `hid=1` is read. Everything is done as the account's own Linux user |
+       | A locked file carried inside a folder to where it can be read (5, 6, 8, 9, 10) | The folder above it, and any folder found to hold one, stays |
+       | A secret made in the folder while it is looked through | One known by its place cannot be below a folder that moves (2); one known by its name is locked by that name wherever it is |
+       | A folder with a locked file in the Trash: put there, put back, elsewhere, emptied (6, 8, 15, 16, 26) | Not put there; one a Linux app put there is counted, never named or put back; emptying deletes it and follows no link |
+       | The Trash's records written to send a thing elsewhere (17) | The Trash is no path these requests take, from or to |
+       | Case, dots, "..", "//", a slash at the end (13, 14) | Refused as written; ext4 tells .SSH from .ssh, and neither becomes the other |
+       | A name changed between the check and the use (25) | Both folders held open, the rename by descriptor and never over something; what came is compared with what was looked at, else back |
+       | An administrator, a standard account (22, 23) | The same right, each in its own home; an administrator has no more here |
+       | Guest, nobody signed in (24) | `hid=1` counts for nothing |
+
+     - **The page's part (a, b, c, e)**, a module of its own (`desktop/hid165.js`): View › Show hidden files and Ctrl+H, off at first, kept per account; dimmed
+       rows in their place in the order; the lock on what `fs/list` calls "secret"; the question with the program's name from a list of folders
+       that are known (.mozilla is Firefox's), and "a program's own folder" where it is not known; rudolfd's reason shown when it refuses. For e,
+       fs/search takes `all=1` as fs/list does (read only, the secret names left out).
+     - **The native File Explorer** has to match all of it later (Part 16's item 3).
+     - **For the owner to overrule:** .config, .local and .claude never move or go to the Trash as a whole (what is in them does); .wine neither,
+       so removing all of Wine stays with whatever removes Wine; the Trash opens from its own place only.
 2. **The sidebar holds places only** (3). Today: eight sections, three actions among the places, and a paragraph about disc drives.
    - a. "Add a cloud…", "Import a folder…" and "Export selection to a folder…" move to the toolbar's ⋯ menu and the right-click menu
      (Add a cloud… also stays as the one line of an empty Cloud section, as Windows' "Add a network location").
