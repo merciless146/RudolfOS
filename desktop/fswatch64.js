@@ -30,7 +30,8 @@ function fwCPath(p){const h=fwHomeRoot();if(!h||typeof permOfC!='function')retur
 const fwWins=()=>(typeof wins!='undefined'?wins:[]).filter(W=>W.__fw&&W.el&&W.el.isConnected);
 const fwShown=W=>{const A=W.__fw,t=A.tabs()[A.ti()];return t?t.panes:[]};
 const fwPanes=W=>{const A=W.__fw,t=A.tabs(),i=A.ti();return[...fwShown(W),...t.filter((x,k)=>k!=i).flatMap(x=>x.panes)]};
-function fwOf(pn){if(!pn||pn.special||(pn.filt&&pn.deep))return null;if(pn.remote)return pn.remote.path?{path:pn.remote.path,grant:pn.remote.grant||''}:null;const p=fwCPath(pn.path);return p?{path:p,grant:''}:null}
+function fwOf(pn){if(!pn||pn.special||(pn.filt&&pn.deep))return null;if(pn.remote&&pn.remote.all)return null;   /* (1.6.5: the disk's places: looked at, not followed) */
+ if(pn.remote)return pn.remote.path?{path:pn.remote.path,grant:pn.remote.grant||''}:null;const p=fwCPath(pn.path);return p?{path:p,grant:''}:null}
 /* the desktop's folder: this page draws the desktop (not an app's own window of the native desktop, but its hidden page, which tells
    the shell: oneapp59.js) */
 function fwDesk(){const app=typeof ONEAPP!='undefined'&&ONEAPP,svc=typeof OA_SVC!='undefined'&&OA_SVC;return(!app||svc)&&typeof homePath=='function'?fwCPath(homePath('DESKTOP')):''}

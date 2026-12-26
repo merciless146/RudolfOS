@@ -6,6 +6,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 ## 1.6.5 (in progress)
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
 
+- New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
+- New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
 - New: **Games on your home network can carry typed chat and voice**, once Rifthelm and Flashpoint offer them. A team's words reach that team only, nobody can write or speak under another's name, and nothing written or said is kept.
@@ -39,6 +41,14 @@ Every change, newest first, for those who build and check Rudolf OS.
   Also put right: an app's window class with a tab or a new line in it could write another window's line into the list of windows, and an
   account's program could make rudolf-display wait for a pipe, with every key. The speed, the memory and the start-up are as before
   (the plan has the numbers). Checked by `dispuser165_t.sh`, `wm165_t.py` and the window manager's own suites (`wm165-check.yml`).
+- **Everything on the disk, in File Explorer** (`desktop/winec165.js`, `rudolfd-fsuser.inc`; the owner's ThinkPad, 2026-12-26: Starport GE, in
+  `.wine/drive_c`, could be neither found nor deleted). **Wine's C: drive** is a place of its own, read and written as the account's user, but for
+  Wine's `windows` folder (read only); its first folders are never deleted or moved themselves. **`all=1`** on fs/list, fs/read, fs/tree, fs/hash
+  and fs/copy (its source) shows what is hidden in the account's own home and, for an administrator, `/persist` and `/live/media`: read only, as the
+  account's own Linux user, never as root. What was never shown stays so, now with programs' own passwords too (`.git-credentials`, `.netrc`,
+  `.aws`, `.kube`, `.docker`, `.config/gh`, the development link's token, Claude's sign-in), by name, through links and by inode; with
+  `all=1` such a place is listed by its name alone (`"bad":"secret"`). fs/places says "wine", "disk" and "boot". A place itself can no longer be moved
+  (fs/move), as it could not be deleted. **Properties of a .lnk** reads the shortcut's own path. Tests: `fsuser164_t.sh` 31 to 41, `winec165_t.js`.
 - **The native desktop never waits for its own regular questions** (plan-1.6.5 Part 6, item 4). The settings, network, volume, battery, sharing,
   microphone, remote access, Bluetooth, idle time, a new keyboard and the like were asked of rudolfd by the thread that draws, some twenty
   times in ten seconds, and a key or a drag waited for each answer. A thread of its own asks now; what is done with an answer is still done where
