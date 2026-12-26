@@ -241,6 +241,7 @@ function xfMarquee(box0,e,o){if(e.button!==0||e.pointerType&&e.pointerType!='mou
   const r=box.getBoundingClientRect(),S=new Set(base);
   for(const el of o.items()){const q=el.getBoundingClientRect(),ex=q.left-r.left-box.clientLeft+box.scrollLeft,ey=q.top-r.top-box.clientTop+box.scrollTop;
    if(ex<x2&&ex+q.width>x1&&ey<y2&&ey+q.height>y1)S.add(el.dataset.k)}
+  if(box.__xv&&box.__xv.inBox)for(const k of box.__xv.inBox(x1,y1,x2,y2))S.add(k);   /* (1.6.5: a folder of thousands: the rows it passed that are not in the page now, xbig165.js) */
   const cur=o.get();if(S.size!=cur.size||[...S].some(k=>!cur.has(k)))o.set(S)};
  const scroll=()=>{live();const r=box.getBoundingClientRect(),y=last.clientY,edge=24;let d=0;if(y<r.top+edge)d=-Math.ceil((r.top+edge-y)/3);else if(y>r.bottom-edge)d=Math.ceil((y-r.bottom+edge)/3);
   if(d){const s0=box.scrollTop;box.scrollTop+=Math.max(-40,Math.min(40,d));if(box.scrollTop!=s0)hits()}};
