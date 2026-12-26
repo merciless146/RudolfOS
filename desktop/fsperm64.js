@@ -20,7 +20,7 @@
 function permOfC(path){const up=x=>String(x).toUpperCase();
  if(typeof hdOn=='function'&&hdOn()){const h=homePath(),root=HD_ROOT+HD.acct,at=r=>({path:r.length?root+'/'+hdRel(r):root});
   if(path.length>=h.length&&h.every((x,i)=>up(path[i])==up(x)))return at(path.slice(h.length));
-  if(typeof CF=='object'&&CF.on&&!CF.guest&&up(path[1]||'')!='USERS')return at([CF_DIR,...path.slice(1)]);
+  if(typeof CF=='object'&&CF.on&&!CF.guest&&up(path[1]||'')!='USERS')return at(CF.home?path.slice(1):[CF_DIR,...path.slice(1)]);
   if(up(path[1]||'')=='USERS')return{why:'Another account’s folder: its permissions are seen and changed from that account.'}}
  return{why:USER&&USER.r=='guest'?'Guest’s files are gone at the sign-out, and have no permissions of their own.':'This is kept in the desktop’s own storage, not as a file on a drive, so it has no permissions of its own.'}}
 /* fs/perm asked or changed: {status, j}; never throws */

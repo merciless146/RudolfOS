@@ -103,7 +103,7 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};const say=cx.say||(()=>{}),mov
  const srcR=cx.srcR||null,roSrc=!!(srcR&&srcR.ro);const res={out:[],done:0,failed:[]};
  if(!srcs.length)return res;
  if(dest.s=='R'&&dest.remote&&dest.remote.ro){say((dest.remote.label||dest.path)+' is read-only: nothing can be put there.',true);return res}
- const dLabel=cx.label||(dest.s=='C'?(dest.p.at(-1)||'C:'):(dest.path.split('/').pop()||dest.path));
+ const dLabel=cx.label||(dest.s=='C'?pName(dest.p,'C:'):(dest.path.split('/').pop()||dest.path));
  /* the same place: nothing to do */
  srcs=srcs.filter(s=>s.s=='C'?!(dest.s=='C'&&pkey(s.p.slice(0,-1))==pkey(dest.p))&&!(dest.s=='C'&&pkey(s.p)==pkey(dest.p)):!(dest.s=='R'&&(s.base==dest.path||xfRJoin(s.base,s.name)==dest.path)));
  if(!srcs.length)return res;

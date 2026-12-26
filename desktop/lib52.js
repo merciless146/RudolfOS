@@ -77,7 +77,7 @@ async function libTab(B){
   else{if(i.update)btn('Update',()=>job('install'),1);
    if(app&&typeof APPS!='undefined'&&APPS[app.app]){const o=document.createElement('button');o.textContent='Open';o.onclick=()=>launch(app.app);bx.appendChild(o)}
    else if(!app&&i.kind=='webapp'&&!i.disabled&&typeof pkgOpen=='function'){const o=document.createElement('button');o.textContent='Open';o.onclick=()=>pkgOpen(n);bx.appendChild(o)}
-   btn('Remove',async()=>{if(!(await appAskDlg(`Remove ${a.title||i.title||n}?`,'It can be downloaded again from here at any time. Games and saves on drive C: and in the Games folder stay.','Remove')))return true;return job('remove')})}
+   btn('Remove',async()=>{if(!(await appAskDlg(`Remove ${a.title||i.title||n}?`,'It can be downloaded again from here at any time. '+cW('Games and saves on drive C: and in the Games folder stay.','Games and saves in your home stay.')+'','Remove')))return true;return job('remove')})}
   L.appendChild(d)}}
 /* the tab, after Games (or Get apps) */
 {const _as=appStore;appStore=function(){const W=_as();const tabs=W.body.querySelector('.tmtabs'),B=W.body.querySelector('.stb');if(!tabs||tabs.querySelector("[data-t='library']"))return W;

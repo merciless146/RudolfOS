@@ -160,8 +160,8 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   r = await q(`(async()=>{const said=await uuREN('list.csv','List.csv');await SETTLE();return {said,c:Object.keys(node(__dir)).filter(k=>/^list/i.test(k))}})()`);
   ok('10b. a rename of the case alone (list.csv to List.csv): done, on the disk too', has('Documents/List.csv') && !has('Documents/list.csv') && m.get('Documents/List.csv').b.toString() == 'a,b' && JSON.stringify(r.c) == '["List.csv"]', {r, k: keys(/^Documents\//)});
   r = await q(`[resolve('C:\\\\USERS\\\\ANN\\\\Documents\\\\PACKAGE2.JSON',['C:']).join('/'),resolve('summer photo.jpg',__dir).at(-1),resolve('windows',['C:']).join('/'),resolve('Nothing Here.txt',__dir).at(-1),resolve('constructor',__dir).at(-1)]`);
-  ok('10c. a path typed in any case finds the name as it is (Native\'s rename answers and the Prompt go through resolve): package2.json, Summer Photo.JPG; C:\'s own and a name not there in capitals, as before',
-    JSON.stringify(r) == JSON.stringify(['C:/USERS/ANN/DOCUMENTS/package2.json', 'Summer Photo.JPG', 'C:/WINDOWS', 'NOTHING HERE.TXT', 'CONSTRUCTOR']), r);
+  ok('10c. a path typed in any case finds the name as it is (Native\'s rename answers and the Prompt go through resolve): package2.json, Summer Photo.JPG; a name not there in capitals, as before (one at C:\\ is in the home since 1.6.5)',
+    JSON.stringify(r) == JSON.stringify(['C:/USERS/ANN/DOCUMENTS/package2.json', 'Summer Photo.JPG', 'C:/USERS/ANN/WINDOWS', 'NOTHING HERE.TXT', 'CONSTRUCTOR']), r);   // (1.6.5: no C: drive: a name at C:\ is one in the home, chome165_t.js)
 
   r = await q(`(async()=>{wins.slice().forEach(w=>w.close());deskNew(1);await new Promise(r=>setTimeout(r,150));const i=await uuuntil(()=>document.querySelector('.rmodal .rn'));const def=i&&i.value;
     i.value='Work Stuff';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await new Promise(r=>setTimeout(r,100));

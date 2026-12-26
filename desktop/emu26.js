@@ -159,7 +159,7 @@ function emuStore(g){
    async put(k,b){await rd('fs/write?path='+encodeURIComponent(p(k)),{method:'POST',body:b})},
    async has(k){try{const j=await rd('fs/list?path='+encodeURIComponent(k=='sav'?sd:td));return j.items.some(i=>i.name==p(k).split('/').pop())}catch(e){return false}}}}
  if(g.drive){const dir=g.drive.slice(0,-1),base=g.drive.at(-1).replace(/\.[^.]+$/,'');const nm=k=>base+(k=='sav'?'.SAV':'.ST'+k.replace(/\D/g,'')+(k.endsWith('png')?'P':''));
-  return {where:'next to the game on drive C:',
+  return {where:''+cW('next to the game on drive C:','next to the game, in your home')+'',
    async get(k){const v=(node(dir)||{})[nm(k)];if(typeof v!='string')return null;try{return new Uint8Array(await (await fetch(v.startsWith('data:')?v:'data:application/octet-stream;base64,'+btoa(v))).arrayBuffer())}catch(e){return null}},
    async put(k,b){const d=node(dir);if(!isDir(d))return;let s='';const u=new Uint8Array(b instanceof Blob?await b.arrayBuffer():b);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));d[nm(k)]='data:application/octet-stream;base64,'+btoa(s);fsSave()},
    async has(k){return typeof (node(dir)||{})[nm(k)]=='string'}}}

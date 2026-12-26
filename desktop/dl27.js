@@ -148,7 +148,8 @@ const dlUnder=(p,dir)=>p.length>dir.length&&dlSame(p.slice(0,dir.length),dir);
    several, nobody can know whose they are: it stays readable by all as C:\SHARED DOWNLOADS (BEFORE 1.5.5), its large
    files moved to .accounts/shared. Nothing is deleted. A large file that cannot be moved keeps its old entry. */
 let DLMIG=false;
-async function dlMigrate(){const C=fs['C:'];if(DLMIG||!USER||USER.r=='guest'||!isDir(C.DOWNLOADS))return false;DLMIG=true;
+async function dlMigrate(){if(typeof CHOME!='undefined'&&CHOME)return false;   /* (1.6.5: with no C: drive, C:\DOWNLOADS would be the account's own Downloads: never taken for the old shared one) */
+ const C=fs['C:'];if(DLMIG||!USER||USER.r=='guest'||!isDir(C.DOWNLOADS))return false;DLMIG=true;
  const D=C.DOWNLOADS,names=Object.keys(D),one=ACCTS.filter(a=>a.r!='guest').length<=1;
  if(!names.length){delete C.DOWNLOADS;fsSave();return true}
  const dest=one?dlCDir():(isDir(node(DLSHARED))?node(DLSHARED):(C[DLSHARED[1]]={}));

@@ -74,7 +74,7 @@ function wpExtend(W,MENUS,K){const ed=()=>K.ed,root=()=>K.root,esc=s=>String(s).
    [['Cancel'],['Create merged document',()=>{const page="<div class='wp-pb' contenteditable='false'></div>";const out=data.map(r=>tpl.replace(/<span class="wp-mf"[^>]*>«([^»]+)»<\/span>|«([^»]+)»/g,(m,a,b)=>{const i=H.indexOf(a||b);return esc(i<0?'':(r[i]||'').trim())})).join(page);
     const meta=Object.assign({},K.meta);wordpro(null,`<!--wp:${encodeURIComponent(JSON.stringify(meta))}-->`+out)},1]])}
  /* ---------- exports ---------- */
- function exportMd(){const nm=(K.path?K.path.at(-1).replace(/\.[^.]*$/,''):'DOCUMENT')+'.MD';saveVfsDlg(nm).then(p=>{if(!p)return;vfsWrite(p,wpToMd(ed()));K.say('Exported '+p.join('\\'))})}
+ function exportMd(){const nm=(K.path?K.path.at(-1).replace(/\.[^.]*$/,''):'DOCUMENT')+'.MD';saveVfsDlg(nm).then(p=>{if(!p)return;vfsWrite(p,wpToMd(ed()));K.say('Exported '+pShow(p))})}
  async function exportPdf(){const nm=(K.path?K.path.at(-1).replace(/\.[^.]*$/,''):'DOCUMENT');try{await savePdf(nm+'.PDF',pdfFromText(nm,K.docText()))}catch(e){K.say('PDF export failed: '+e.message)}}
  /* ---------- view modes ---------- */
  let focusStyle=null;function focusMode(on){st.focus=on===undefined?!st.focus:on;root().classList.toggle('wp-focusm',st.focus);if(!focusStyle){focusStyle=document.createElement('style');root().appendChild(focusStyle)}if(!st.focus)focusStyle.textContent='';else focusCur();if(st.focus)K.say('Focus mode — press Esc to leave.');K.layout()}
