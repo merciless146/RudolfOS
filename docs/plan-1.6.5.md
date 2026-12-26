@@ -1038,6 +1038,9 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    0.07 %, tbm-pin-browser 0.33 %, tbm-vol 0.43 %, tbm-net 0.58 %, tbm-win 0.32 %). Not done here: the notification centre's top row
    ("Clear all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness,
    for the owner to decide); the web pages of native Settings (2 to 3.5 %).
+   **Settings' web page (Oracle): mended in the page, not in Native** (2026-12-26). "Try real tabs again" was always drawn in Chromium mode by a fault of
+   the page's own style; the owner: "it should show only when real tabs have failed", as Native had it. An exception to "Chromium is never
+   changed", at the owner's word. `sishy165_t.js`.
    **Left, found in the review of PR 1564:** with High contrast on, Chromium mode's menus have a 2 px white border and a 3 px yellow focus ring
    (styles25.css `html.hc`), Native's a thin border and no ring (before: the same thin border and the blue ring; tbm-bar and tbm-clock with
    `cb: 'contrast'` differ by 12 to 17 %, 13 to 20 % before).

@@ -10,6 +10,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
+- Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
 - Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **On the Native desktop, the volume, network and quick settings pop-ups open at once even when the computer is busy**, and the volume slider keeps up with the mouse.
@@ -39,6 +40,11 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Settings › Oracle: "Try real tabs again" only when the real tabs failed** (plan-1.6.5 Part 16, item 8; the owner, 2026-12-26). The page marks
+  the row hidden unless rudolfd says failed (signin26.js .sishy), but .rmrow{display:flex} beat the mark (styles25.css), so Chromium mode and Lite
+  always drew it; Native (settings_web.c) followed the state and was right, so its page sat 37 px higher and settings_t.sh "web" failed. The
+  page is mended, Native unchanged (#1571, which made Native draw it always, is not taken). "Restart the desktop now" is as before on
+  all three. sishy165_t.js 7/7 (3/7 before), in signin163-check.yml.
 - **Native's right-click menus have no blue outline** (plan-1.6.5 Part 16, item 8; branch fb165-menus). Native drew a 2 px accent focus
   ring round the taskbar's and clock's menus, the widget picker and the desktop's menu; Chromium's `.cmenu{outline:none}` draws none.
   Removed the ring in `iso/sys/rudolf-native.c` (CM_RING). same_t on main: tbm-bar 3.80 %, tbm-bar-win 3.83 %, tbm-clock 5.60 %,
