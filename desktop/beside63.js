@@ -52,7 +52,8 @@ async function besideDlg(name){
  const wipe=()=>{ep1.value='';ep2.value=''};
  eb.onchange=()=>{ef.style.display=eb.checked?'':'none';em.textContent='';if(!eb.checked)wipe();else setTimeout(()=>{try{ep1.focus()}catch(e){}},30)};
  if(typeof FDE_MIN=='number')ec.style.display='block';   /* (an older page without fde64.js: the plain install only) */
- b.append(h,pre,row,ec,jl,bar);
+ const lv=document.createElement('p');lv.className='bslive';lv.hidden=true;lv.style.cssText='flex:none;font-weight:600;margin:8px 0';lv.textContent='This start of Rudolf OS keeps nothing, so it has no room to download what is installed. First choose Keep my files on this drive in Settings › Storage and backup, restart from the stick, then come back here.';
+ b.append(h,pre,row,lv,ec,jl,bar);
  const S={stage:'ask',checked:false};
  W.onclose=()=>{wipe();if(W._ok)return;
   if(S.stage=='job'){notify('Install beside','The installation is running. This window shows the recovery key when it ends.',{kind:'error'});return false}
@@ -61,7 +62,9 @@ async function besideDlg(name){
  const read=async size=>{go.disabled=true;pre.textContent='Reading the drive…';try{const r=await rd(`install/beside-plan?disk=${encodeURIComponent(name)}`+(size?'&size='+size:''));
   plan=besideParse(r.plan||'');pre.textContent=besideText(r.plan)||'The drive could not be read.';
   if(plan.max>=plan.min){row.style.display='';inp.min=plan.min;inp.max=plan.max;if(!size)inp.value=plan.max}
-  go.disabled=!r.can}catch(e){pre.textContent=e.message}};
+  /* (1.6.5) a live start has no files of its own to download the release into (besideinst.sh, 15): said here, not after the passwords */
+  let live=false;try{live=!!(await rd('info')).live}catch(e){}
+  lv.hidden=!live;go.disabled=!r.can||live}catch(e){pre.textContent=e.message}};
  ag.onclick=()=>{const v=Math.floor(+inp.value);if(!(v>=plan.min&&v<=plan.max))return notify('Install beside',`Choose from ${plan.min} to ${plan.max} GB.`,{kind:'error'});read(v)};
  go.onclick=()=>{const v=Math.floor(+inp.value)||0,size=plan&&v&&v<plan.max?v:0,enc=eb.checked;em.textContent='';
   /* (1.6.4 Part 5, item 3) the passphrase checked here first, as Install here's */
@@ -80,7 +83,7 @@ async function besideDlg(name){
     const j=await besideJob(jl);const ok=j.status==0;
     if(enc){if(!ok){S.stage='failed';W._ok=1}else{
      notify('Rudolf OS is installed beside the other systems','Write down the recovery key shown, then restart.',{kind:'info'});
-     return fdeKeySteps(b,S,`install/recovery-test?disk=${encodeURIComponent(name)}&part=${pn}`,`Rudolf OS is beside the other systems on ${name}, its partition encrypted. Write this key down now and keep it somewhere other than this computer: it opens Rudolf OS's partition if the passphrase is forgotten.`,()=>besideDone(W,b,S,name))}}
+     return fdeKeySteps(b,S,`install/recovery-test?disk=${encodeURIComponent(name)}&part=${pn}`,fdeT("Rudolf OS is beside the other systems on {d}, its partition encrypted. Write this key down now and keep it somewhere other than this computer: it opens Rudolf OS's partition if the passphrase is forgotten.",name),()=>besideDone(W,b,S,name))}}
     notify(ok?'Rudolf OS is installed beside the other systems':'Rudolf OS was not installed',ok?'Remove the USB stick and restart: Rudolf OS starts first.':((j.log||'').trim().split('\n').pop()||''),{kind:ok?'info':'error'});
     if(ok)sdlg(W,'Rudolf OS is installed',`Remove the USB stick, then restart the computer. Rudolf OS starts first; the other systems stay in the firmware's boot menu and in Settings › Update and recovery › Restart into.`,[['Later'],['Restart now',()=>{try{fsFlush()}catch(e){}setTimeout(()=>rdPost('power?action=reboot').catch(()=>{}),800)},1]])}
    catch(e){body.k='';body.p='';wipe();S.stage='ask';go.disabled=ag.disabled=inp.disabled=false;eb.disabled=ep1.disabled=ep2.disabled=false;if(enc)em.textContent=e.message;notify('Install beside',e.message,{kind:'error'})}},1]])};
