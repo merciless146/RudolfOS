@@ -34,7 +34,7 @@ const srv = http.createServer((q, s) => { const f = path.join(WWW, path.normaliz
   eq('...two functions', await msg('G2'), 'SpreadsheetPro does not have SORT and UNIQUE yet: this is the value the file came with.');
   eq('...an array formula', await msg('H2'), 'SpreadsheetPro cannot work out array formulas yet: this is the value the file came with.');
   eq('...a cell an array filled', await msg('G3'), 'Part of the result of the formula in G2.'); eq('...an ordinary cell says nothing', await msg('E5'), 'Ready');
-  { const at = await q(() => { SP1.select('A1'); const r = W.el.querySelector('.sp-sc').getBoundingClientRect(); return [r.left + SP1.Xc(4) + 20, r.top + SP1.Yr(1) + 8] }); await p.mouse.move(at[0], at[1]); await p.mouse.move(at[0] + 2, at[1]); await p.waitForTimeout(600);
+  { const at = await q(() => { SP1.select('A1'); const r = W.el.querySelector('.sp-sc').getBoundingClientRect(); return [r.left + SP1.Xc(4) + 20, r.top + SP1.Yr(1) + 8] }); await p.mouse.move(at[0], at[1]); await p.mouse.move(at[0] + 2, at[1]); /* any move, also one Chromium sends by itself after a layout, starts the tip's wait again: so the tip is waited for, not a fixed 600 ms */ await p.waitForFunction(() => W.el.querySelector('.sp-tip').style.display == 'block', null, {timeout: 5000}).catch(() => {});
     eq('...and on the mouse resting there', await q(() => { const t = W.el.querySelector('.sp-tip'); return [t.style.display, t.textContent] }), ['block', 'SpreadsheetPro does not have SUBTOTAL yet: this is the value the file came with.']);
     if (SHOT) await p.screenshot({path: path.join(SHOT, 'sprof-kept.png')}) }
   // ---- 2. saved: the XML ----
