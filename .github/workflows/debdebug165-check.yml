@@ -1,0 +1,29 @@
+name: Debugging tools in Debian
+# 1.6.5 (docs/plan-1.6.5.md Part 10, item 7; the owner, 2026-12-26): strace, gdb and sudo gdb -p work on Debian's own
+# processes with Yama ptrace_scope 1; perf works on the account's own processes with perf_event_paranoid 2; kernel
+# tracing stays refused; rudolfd's layer-1 filter checked too (log mode unchanged, on mode refuses perf_event_open,
+# reported and not changed here). Real Debian 13 in rudolf-debian (iso/qt/host/debdebug165_t.sh). Nothing published.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/rudolf-debian.c', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolfd-confine-tables.h', 'iso/sys/rudolfd-confine.inc',
+      'iso/systools/mkdebian.sh', 'iso/sys/root/usr/lib/rudolf/debian-sudo', 'iso/sys/root/usr/lib/rudolf/debian-cnf',
+      'iso/qt/host/debdebug165_t.sh', '.github/workflows/debdebug165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  debug:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libssl-dev zlib1g-dev >/dev/null
+      - name: The runner's perf_event_paranoid (this runner only)
+        # (Ubuntu 24.04's kernel defaults to perf_event_paranoid=4, which refuses unprivileged perf entirely. Rudolf OS's
+        #  6.18 kernel uses 2, the value this test checks; this sets the throw-away runner only, never Rudolf OS.)
+        run: sudo sysctl -q -w kernel.perf_event_paranoid=2
+      - name: "debdebug165_t.sh: strace, gdb, sudo gdb -p and perf in Debian"
+        run: sudo sh iso/qt/host/debdebug165_t.sh | tee t.txt; grep -q ' passed$' t.txt && ! grep -q '^FAIL' t.txt

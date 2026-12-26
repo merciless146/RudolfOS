@@ -139,9 +139,9 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
 
   // 2
   r = await open(`[...homePath(),'Big']`); b0 = await band();
-  ok('2. a folder of 100 with a limit of 60: said above its files with both numbers, and in the status line', r.rows.length == 60 && SAID.test(b0) && /^60 item\(s\) of 100\b/.test(r.st), [r.rows.length, b0, r.st]);
+  ok('2. a folder of 100 with a limit of 60: said above its files with both numbers, and in the status line', r.rows.length == 60 && SAID.test(b0) && /^60 of 100 items\b/.test(r.st), [r.rows.length, b0, r.st]);
   r = await open(`[...homePath(),'Small']`);
-  ok('2b. a small one: nothing said', r.rows.length == 1 && !(await band()) && /^1 item\(s\)  /.test(r.st), r);
+  ok('2b. a small one: nothing said', r.rows.length == 1 && !(await band()) && /^1 item( ·|$)/.test(r.st), r);
 
   // 3. renamed after it was opened
   await open(`[...homePath(),'Move']`); let n0 = CALLS.length;

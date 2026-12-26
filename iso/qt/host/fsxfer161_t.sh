@@ -57,4 +57,7 @@ o=$(t "POST dl/file?name=BIG.ISO&from=home&to=copy&as=BIG%20-%20COPY.ISO&acct=u-
 ok "14. ...again: the next free name, the first copy kept" "$(has "$o" 'BIG - COPY (2).ISO')" "$o"
 o=$(t "POST dl/file?name=BIG.ISO&from=home&to=copy&acct=u-bob" "POST dl/file?name=BIG.ISO&from=root&to=copy&acct=u-ann" "POST dl/file?name=BIG.ISO&from=home&to=copy&as=../u-bob/X&acct=u-ann" "POST dl/file?name=BIG.ISO&to=copy&acct=u-ann")
 ok "15. ...only the account's own files, within its folder (another account's, Downloads itself, ../ refused)" "$([ "$(echo "$o" | grep -c ' 40[04] ')" = 4 ] && [ -z "$(ls /home/rudolf/Downloads/.accounts/u-bob)" ] && echo 1)" "$o"
+# (1.6.5, docs/plan-1.6.5.md Part 18, item 4: what File Explorer's status line says of the disk the account's folders are on)
+w=$(df -B1 --output=avail,size /home/rudolf | awk 'NR==2{printf "\"free\":%s,\"total\":%s", $1, $2}'); o=$(t "GET dl/space")
+ok "16. dl/space: the room of the disk the accounts' folders are on, exactly as df does" "$(has "$o" "$w")" "$w / $o"
 rm -rf $T /tmp/fxt-outside; echo "$((N-F))/$N passed"; [ $F = 0 ]

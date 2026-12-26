@@ -41,6 +41,9 @@
 #   1.6.5, track A2 item 8 (docs/plan-1.6.5.md Part 16, item 2), a folder of 20,000 items (desktop/xbig165.js: only the rows in view made):
 #           the same steps on the page (iso/qt/shell2/xbig164_t.js), Lite (xbig164_ci.py) and Native, its end drawn as Chromium draws it
 #           (iso/qt/native/xbig164_t.js)
+#   1.6.5 Part 18 item 4, the status line's free space, names as on the disk, the columns' widths (desktop/xlist165.js): the same steps on the
+#           page (iso/qt/shell2/xlist165_t.js), Lite (xlist165_ci.py) and Native, drawn as Chromium draws it (iso/qt/native/xlist165_t.js);
+#           rudolfd's figures against df: fsuser164_t.sh (47 to 49) and fsxfer161_t.sh (16)
 #   1.6.1 Part 28, File Explorer to the desktop: the page (iso/qt/shell2/explorer-desk161_t.js), Lite (xdrag61_ci.py), and the native
 #           desktop (rudolf-native, iso/qt/host/xdesk161_t.sh, compared with Standard's page: iso/qt/native/explorer-desk161_std.js)
 name: File Explorer transfers check
@@ -57,6 +60,7 @@ on:
       'desktop/phone64.js', 'iso/sys/rudolfd-phone.inc', 'iso/qt/shell2/phone164_steps.js', 'iso/qt/shell2/phone164_t.js', 'iso/qt/webkit/phone164_ci.py', 'iso/qt/native/phone164_t.js', 'iso/qt/host/fixtures/phone_rd.py',
       'desktop/btfiles64.js', 'desktop/bt51.js', 'iso/sys/rudolfd-btfiles.inc', 'iso/qt/shell2/btfiles164_steps.js', 'iso/qt/shell2/btfiles164_t.js', 'iso/qt/webkit/btfiles164_ci.py', 'iso/qt/native/btfiles164_t.js', 'iso/qt/host/fixtures/btfiles_rd.py',
       'desktop/cloud64.js', 'iso/sys/rudolfd-cloud.inc', 'iso/qt/shell2/cloud164_steps.js', 'iso/qt/shell2/cloud164_t.js', 'iso/qt/webkit/cloud164_ci.py', 'iso/qt/native/cloud164_t.js', 'iso/qt/host/fixtures/cloud_rd.py',
+      'desktop/xlist165.js', 'desktop/core25.js', 'desktop/styles25.css', 'iso/qt/shell2/xlist165_steps.js', 'iso/qt/shell2/xlist165_t.js', 'iso/qt/webkit/xlist165_ci.py', 'iso/qt/native/xlist165_t.js', 'iso/qt/host/fixtures/xlist_rd.py',
       'desktop/xbig165.js', 'iso/qt/shell2/xbig164_steps.js', 'iso/qt/shell2/xbig164_t.js', 'iso/qt/webkit/xbig164_ci.py', 'iso/qt/native/xbig164_t.js',
       'desktop/xpick63.js', 'desktop/shares62.js', 'iso/qt/shell2/side164_steps.js', 'iso/qt/shell2/side164_t.js', 'iso/qt/webkit/side164_ci.py', 'iso/qt/native/side164_t.js', 'iso/qt/host/fixtures/side_rd.py',
       'desktop/styles25.css', 'iso/qt/shell2/share164_t.js', 'iso/qt/native/share164_t.js', 'iso/qt/host/fixtures/share_rd.py',
@@ -160,6 +164,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xbig164-page, retention-days: 7, path: xbig-pics, if-no-files-found: ignore}
+      - name: The status line's free space, names as on the disk, the columns' widths, Trusted Types enforced (1.6.5 Part 18, item 4)
+        if: always()
+        run: node iso/qt/shell2/xlist165_t.js "" $PWD/xlist-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xlist165-page, retention-days: 7, path: xlist-pics, if-no-files-found: ignore}
       - name: Sharing a folder's pages, Trusted Types enforced (1.6.4 Part 23, item 8)
         if: always()
         run: node iso/qt/shell2/sharepages164_t.js "" $PWD/sharepages-pics
@@ -253,6 +263,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xbig164-lite, retention-days: 7, path: xbig-lite, if-no-files-found: ignore}
+      - name: The status line's free space, names and columns on the Lite desktop, the steps Chromium takes (1.6.5 Part 18, item 4)
+        if: always()
+        run: |
+          Xvfb :89 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p xlist-lite && cd xlist-lite && DISPLAY=:89 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xlist165_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xlist165-lite, retention-days: 7, path: xlist-lite, if-no-files-found: ignore}
       - name: A drive inside the computer after the administrator prompt on the Lite desktop, the steps Chromium takes (1.6.4 Part 20, dual boot, track DP)
         if: always()
         run: |
@@ -422,6 +440,23 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xbig164-native, retention-days: 7, path: out}
+  native-xlist:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null   # (the OS's emoji font, as same_t.sh needs: both engines draw the same icons)
+          sh iso/qt/native/fontgrey.sh   # (1.6.4 Part 27, the owner's choice (a)) text drawn grey and unhinted, as Rudolf OS's own fontconfig asks, for both engines
+      - name: The status line's free space, names and columns on the native desktop, drawn as Chromium draws them (1.6.5 Part 18, item 4)
+        run: mkdir -p out/xlist && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xlist165_t.js SAME_PORT=8796 SAME_DSP=:98 sh iso/qt/native/same_t.sh $PWD/out/xlist
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xlist165-native, retention-days: 7, path: out}
   native-drives:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

@@ -5,7 +5,7 @@
 # libmanette's are) looks at each node the moment udev announces it:
 #   1. a pad's event node and hidraw node are already the devices' group's (1000, 0660) when the listener hears of them
 #      (before 1.6.4, joyperm ran in the background and libmanette's one look came too early);
-#   2. a keyboard's and a mouse's stay root's: event nodes 0640, hidraw 0600; a pad that is also a keyboard: its hidraw
+#   2. a keyboard's and a mouse's: event nodes root's and the group 960's, rudolf-display's own user (0640; 1.6.5 Part 8), hidraw root's (0600); a pad that is also a keyboard: its hidraw
 #      root's, and no node of it that types is group 1000's;
 #   3. a FIDO key's hidraw is group 1000's (Chromium's WebAuthn and Debian's programs);
 #   4. a PlayStation-style pad's hidraw, made by its driver before its input devices, is group 1000's (its numbers);
@@ -38,9 +38,9 @@ ev() { q "'%s:%s' % (x['gid'], x['mode']) for x in s if x['action'] == 'add' and
 hr() { q "'%s:%s' % (x['gid'], x['mode']) for x in s if x['action'] == 'add' and (x['name'] + ' ').startswith('Rudolf test $1 ') and x['node'].startswith('/dev/hidraw')"; }
 ok "1. a pad's event node: the devices' group's (1000, 0660) when udev announces it" "$([ "$(ev pad)" = 1000:660 ] && echo 1)" "$(ev pad)"
 ok "...its hidraw node too (its input device is a controller)" "$([ "$(hr pad)" = 1000:660 ] && echo 1)" "$(hr pad)"
-ok "2. a keyboard: its event node root's (0640), its hidraw root's (0600)" "$([ "$(ev keyboard)" = 0:640 ] && [ "$(hr keyboard)" = 0:600 ] && echo 1)" "$(ev keyboard) / $(hr keyboard)"
-ok "...a mouse likewise" "$([ "$(ev mouse)" = 0:640 ] && [ "$(hr mouse)" = 0:600 ] && echo 1)" "$(ev mouse) / $(hr mouse)"
-ok "...a pad that is also a keyboard: its hidraw root's; none of its nodes that types is group 1000's" "$([ "$(hr padkbd)" = 0:600 ] && [ -z "$(ev padkbd " and x['kbd'] and x['gid'] != 0")" ] && [ -n "$(ev padkbd)" ] && echo 1)" "$(hr padkbd) / $(ev padkbd) / typing at 1000: $(ev padkbd " and x['kbd'] and x['gid'] != 0")"
+ok "2. a keyboard: its event node rudolf-display's to read (group 960, 0640), its hidraw root's (0600)" "$([ "$(ev keyboard)" = 960:640 ] && [ "$(hr keyboard)" = 0:600 ] && echo 1)" "$(ev keyboard) / $(hr keyboard)"
+ok "...a mouse likewise" "$([ "$(ev mouse)" = 960:640 ] && [ "$(hr mouse)" = 0:600 ] && echo 1)" "$(ev mouse) / $(hr mouse)"
+ok "...a pad that is also a keyboard: its hidraw root's; none of its nodes that types is group 1000's" "$([ "$(hr padkbd)" = 0:600 ] && [ -z "$(ev padkbd " and x['kbd'] and x['gid'] not in (0, 960)")" ] && [ -n "$(ev padkbd)" ] && echo 1)" "$(hr padkbd) / $(ev padkbd) / typing at 1000: $(ev padkbd " and x['kbd'] and x['gid'] not in (0, 960)")"
 ok "3. a FIDO security key's hidraw: the devices' group's" "$([ "$(hr fido)" = 1000:660 ] && echo 1)" "$(hr fido)"
 k=$(q "'%s:%s' % (x['gid'], x['mode']) for x in s if x['action'] == 'add' and x['node'].startswith('/dev/hidraw') and x['name'] in ('Rudolf test known', 'Sony Interactive Entertainment DualSense Wireless Controller')")
 if [ -n "$k" ]; then ok "4. a PlayStation-style pad's hidraw, before its driver's input devices: the devices' group's (by its numbers)" "$([ "$k" = 1000:660 ] && echo 1)" "$k"

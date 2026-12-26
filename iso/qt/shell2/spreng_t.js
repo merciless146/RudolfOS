@@ -131,6 +131,27 @@ ok('at least 150 functions', Object.keys(SPE.F).length >= 150, Object.keys(SPE.F
   ok('100k rows recalculated within 1 s', t2 < 1000, t2); const last = s.cells.get(99999 * SPE.MAXC + 1).val; ok('...deep chain right (no stack overflow)', typeof last == 'number' && last > 0, last);
   eq('...SUM', s.cells.get(3).val, Array.from({ length: 100000 }, (_, i) => i % 97).reduce((a, b) => a + b, 0));
 }
+// 1.6.5 (plan-1.6.5 Part 17, item 2): copying moves A:B and 1:3 as well; a list off the sheet is #REF! as a whole
+eq('copy whole columns and rows', SPE.copyFormula('=SUM(B:B)+SUM($B:C)+SUM(2:$3)+Data!D:D', 1, 1), '=SUM(C:C)+SUM($B:D)+SUM(3:$3)+Data!E:E'); eq('copy a range off the sheet', SPE.copyFormula('=SUM(A1:A3)', -1, 0), '=SUM(#REF!)');
+eq('copy leaves texts, names and functions', SPE.copyFormula('="A:A 1:3"&LOG10(A1:LOG10(2))&Tax_1', 1, 1), '="A:A 1:3"&LOG10(B2:LOG10(2))&Tax_1');
+// ranges as one thing (o.rg), here: row 1 (the first) taken out
+{ const cut = g => { const p = r => r == 0 ? null : r - 1; const a = g.r0 == 0 ? 0 : g.r0 - 1, b = g.r1 - 1; return b < a ? null : { ...g, r0: a, r1: b } }, mv = f => SPE.shiftFormula(f, (r, c) => r == 0 ? null : [r - 1, c], { rg: (g, s) => s ? g : g.r1 == SPE.MAXR - 1 && g.r0 == 0 ? g : cut(g) });
+  eq('range shorter, not #REF!', mv('=SUM(A1:A9)+SUM($B$9:$B$1)+A1+A2+Data!A1:A9'), '=SUM(A1:A8)+SUM($B$8:$B$1)+#REF!+A1+Data!A1:A9'); eq('...gone with its only row', mv('=SUM(A1:C1)+SUM(1:1)+SUM(1:3)+SUM(A:A)'), '=SUM(#REF!)+SUM(#REF!)+SUM(1:2)+SUM(A:A)'); }
+err('a sheet before #REF! is that error', ev('SUM(Sheet1!#REF!)+1'), '#REF!');
+// totals of the rows in view: worked out again when only the rows in view change (recalc's third argument)
+{ const b = book({ A1: 1, A2: 2, A3: 4, B1: '=SUBTOTAL(9,A1:A3)', B2: '=B1*10', B3: '=SUM(A1:A3)', C1: '=SUBTOTAL(109,A1:A3)', C2: '=SUBTOTAL(9,B1:B2,A1:A3)' }), s = b.sheets[0], v = () => ['B1', 'B2', 'B3', 'C1', 'C2'].map(a => { const p = SPE.parseA1(a); return s.cells.get(p.r * SPE.MAXC + p.c).val });
+  SPE.recalc(b, null); eq('SUBTOTAL, nothing hidden; a total is not counted twice', v(), [7, 70, 7, 7, 77]); s._fh = { 1: 1 }; SPE.recalc(b, [], true); eq('...a row filtered out', v(), [5, 50, 7, 5, 5]); s.hid = { 0: 1 }; s.rh = { 2: 0 }; SPE.recalc(b, [], true); eq('...one hidden by hand and one of no height: 109 only', v().slice(0, 4), [5, 50, 7, 0]); }
+// one value taken where many are given: never a number of the wrong row inside SUMPRODUCT
+{ const b = book({ A1: 'x', A2: 'y', A3: 'x', B1: 1, B2: 2, B3: 4, D2: '=SUMPRODUCT((A1:A3="x")*B1:B3)', D3: '=SUMPRODUCT(CHOOSE(1,A1:A3)*1)', D1: '=SUMPRODUCT(N(B1:B3))' }); eq('SUMPRODUCT beside its list', val(b, 'D2'), 5); err('...text times 1', val(b, 'D3'), '#VALUE!'); err('...a function that takes one value', val(b, 'D1'), '#VALUE!') }
+// hostile formulas: an answer or an error within a second each, never a window that hangs
+{ const big = {}; for (let i = 1; i <= 20000; i++) { big['A' + i] = i % 7; big['B' + i] = 'k' + i } big.C1 = 'a'.repeat(32000); big.ZZ99999 = 1;
+  const b = book(big); let worst = 0, name = '';
+  for (const f of ['SUMPRODUCT(1/COUNTIF(B1:B20000,B1:B20000))', 'SUMPRODUCT(A1:A20000*TRANSPOSE(A1:A20000))', 'SUMPRODUCT((A:ZZ=1)*1)', 'SUMPRODUCT(ROW(1:99999)*COLUMN(A:ZZ))', 'COUNTIF(C1,"*a*a*a*a*a*a*a*a*a*a*b")', 'SEARCH("*a*a*a*a*a*a*a*a*a*b",C1)', 'MATCH("*a*a*a*a*a*a*b",C1:C1,0)', 'WORKDAY(1,1E+15)', 'WORKDAY(46000,-1E+300)', 'WORKDAY.INTL(1,2900000,"1111110")', 'NETWORKDAYS(0,2958465)', 'NETWORKDAYS.INTL(1,1E+300)', 'FACT(1E+300)', 'YEARFRAC(0,2958465,1)', 'AGGREGATE(14,6,1/(A1:ZZ99999=2),1)', 'LOOKUP(2,1/(A:A<>""),A:A)', 'SUBTOTAL(9,A:ZZ,A:ZZ,1:99999)',
+    'SUMPRODUCT(' + 'ABS('.repeat(400) + 'A1:A20000' + ')'.repeat(401), '('.repeat(20000) + '1' + ')'.repeat(20000), 'SUBSTITUTE(REPT("a",32767),"a",REPT("b",9),1E+9)', 'SUMPRODUCT(LARGE(A1:A20000,ROW(1:20000)))']) { const t = Date.now(); let v; try { v = SPE.evalIn(b, 0, f) } catch (e) { ok('hostile: ' + f.slice(0, 60), false, String(e)); continue } const d = Date.now() - t; if (d > worst) { worst = d; name = f.slice(0, 60) } ok('hostile: ' + f.slice(0, 60), v !== undefined && d < 4000, d); if (process.env.SLOW) console.log(d, 'ms', f.slice(0, 60), JSON.stringify(v).slice(0,40)) }
+  console.log(`hostile formulas: the slowest ${worst} ms (${name})`); }
+// speed: 50,000 formulas of the kinds touched
+{ const s = { name: 'Big', id: 1, cells: new Map() }, b = { sheets: [s], names: {} }; for (let r = 0; r < 50000; r++) { s.cells.set(r * SPE.MAXC, { v: r % 97 }); s.cells.set(r * SPE.MAXC + 1, { f: `=IF(A${r + 1}>50,A${r + 1}*2-1,-A${r + 1}%)+MATCH(3,A1:A9,0)` }) }
+  SPE.calc(b); const ts = [1, 2, 3, 4, 5].map(() => { const t = performance.now(); SPE.calc(b); return performance.now() - t }).sort((a, b) => a - b); console.log(`50,000 formulas again: ${ts[2].toFixed(0)} ms`); }
 // recalculating only what a change reaches
 {
   const b = book({ A1: 1, A2: 2, B1: '=A1*2', B2: '=SUM(A1:A2)', C1: '=B1+1', D1: '=RAND()', E1: '=A2*5' }); SPE.recalc(b, null);

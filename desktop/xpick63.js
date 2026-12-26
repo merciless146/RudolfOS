@@ -107,9 +107,9 @@ function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='sav
   const one=s[0];if(s.length==1&&isDir(node(one)))return W.__pick.go(P(),one);
   xpickMemoSet(o.who,'open',one.slice(0,-1));finish(multiple?s:[one])};
  ok.textContent=save?'Save':fold?'Choose this folder':'Open';ok.disabled=save||fold?false:true;
- const sync=()=>{if(fold){const s=selPaths(),one=s.length==1&&isDir(node(s[0]))?s[0]:P().path;what.textContent=one&&one.length>1?one.at(-1):'Open or choose a folder.';what.classList.remove('bad');return}
+ const sync=()=>{if(fold){const s=selPaths(),one=s.length==1&&isDir(node(s[0]))?s[0]:P().path;what.textContent=one&&one.length>1?pName(one):'Open or choose a folder.';what.classList.remove('bad');return}
   if(!save){const s=selPaths();ok.disabled=!(s.length&&(multiple||s.length==1));
-   what.textContent=s.length? s.map(p=>p.at(-1)).join(', ') : 'Choose a file.';what.classList.toggle('bad',!s.length)}};
+   what.textContent=s.length? s.map(p=>pName(p)).join(', ') : 'Choose a file.';what.classList.toggle('bad',!s.length)}};
  st.sync=sync;
  /* the window's own drawing calls this after each draw: the bar's state and the type filter */
  W.__pick.bar=sync;
