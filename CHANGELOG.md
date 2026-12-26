@@ -36,6 +36,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Debugging tools in Debian, and what stays closed** (plan-1.6.5 Part 10, item 7; `iso/qt/host/debdebug165_t.sh`, `.github/workflows/debdebug165-check.yml`, Help's "Debugging in Debian" page in desktop/apps25b.js). On real Debian 13 in rudolf-debian (sudo, strace, gdb and linux-perf from apt): strace, gdb and `sudo gdb -p` work on Debian's own processes with Yama's `ptrace_scope` 1, while `strace -p`/`gdb -p` on a sibling process of the same user is refused; perf stat/record work on the account's own programs and processes at `perf_event_paranoid` 2, while kernel events, system-wide recording, tracepoints, perf probe (kprobes), sudo kernel events, tracefs and bpf stay refused. Through rudolfd's layer-1 filter in its default `log` mode everything works; in `on` mode strace, gdb and sudo gdb -p still work, but `perf_event_open` is in `CONFINE_TREE_DENY`, so perf is refused (reported for review, not changed here).
 - **True dates in File Explorer, and a small file drawn as a file** (plan-1.6.5 Part 18, item 4b; plan-1.6.4 track A2 items 19 and 18;
   desktop/mtime165.js). "Modified" was when the page first saw a file (core25.js metaScan, Date.now()), and a folder had none. For an account
   whose files are on the disk, fileMeta now gives the disk's own mtime: a file whose value is the one the snapshot holds is dated by its
