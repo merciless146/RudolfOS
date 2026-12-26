@@ -48,9 +48,8 @@ mkdir -p /persist/accounts /home/acct1001; echo s > /persist/secret; echo s > /h
 printf 'int geteuid(void),setuid(int);int main(){return setuid(0)==0&&geteuid()==0?0:1;}' > $T/suid.c; gcc -w -o /run/suid $T/suid.c; chmod 4755 /run/suid; mount -o remount,suid /run
 L=/usr/lib/$(gcc -print-multiarch); cc() { o=$1; shift; gcc -O1 -w -o $o "$@" -I$SYS -lX11 $L/libXtst.so.6 $L/libXfixes.so.3 $L/libXrandr.so.2 -lm; }
 cc $T/bin/rudolf-display $SYS/rudolf-display.c || { echo "FAIL build"; exit 1; }
-sed 's|^	{ const char \*e = getenv("RUDOLF_FPS");|	disp_taken();\n&|; s|^int main(int argc|#include "'$HERE'/fixtures/disptaken165.h"\n&|; s|^	{ const char \*e = getenv("RUDOLF_FPS"); int f|	&|' $SYS/rudolf-display.c > $T/taken0.c
-# (called just after it became the user: where its real work begins)
-sed 's|^	disp_taken();$||; s|^	if (argc < 2) { fprintf(stderr, "usage: rudolf-display \[--user\]|	if (geteuid() == 960) disp_taken();\n&|' $T/taken0.c > $T/taken.c; grep -q 'geteuid() == 960) disp_taken' $T/taken.c || { echo "FAIL the place to take over was not found"; exit 1; }
+# (taken over just after it became the user: where its real work begins)
+sed 's|^int main(int argc|#include "'$HERE'/fixtures/disptaken165.h"\n&|; s|^	/\* (a word it does not know, or one without|	if (geteuid() == 960) disp_taken();\n&|' $SYS/rudolf-display.c > $T/taken.c; grep -q 'geteuid() == 960) disp_taken' $T/taken.c || { echo "FAIL the place to take over was not found"; exit 1; }
 cc $T/taken $T/taken.c || { echo "FAIL build (taken over)"; exit 1; }
 gcc -O1 -w -o $T/keys $HERE/fixtures/dispkeys165.c -lz || { echo "FAIL build (rudolfd's keys)"; exit 1; }
 gcc -O2 -o $T/xc $HERE/fixtures/xwmclient.c -lX11 && gcc -O1 -w -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $T/asan $SYS/rudolf-display.c -I$SYS -lX11 $L/libXtst.so.6 $L/libXfixes.so.3 $L/libXrandr.so.2 -lm && gcc -O1 -w -o $T/hostwin $HERE/fixtures/hostwin165.c -lX11 || { echo "FAIL build (clients)"; exit 1; }
@@ -78,6 +77,7 @@ $T/keys put desktop; o=$($T/keys now); [ "$o" = desktop ]; ok "B10. ...the deskt
 w8 '[ "$(cat /run/rudolf/display/wm)" = desktop ] && [ "$(cat /run/rudolf/display/wm-seen)" = "$(stat -c %i /run/rudolf/wm-ask | sed "s/.*/x/" >/dev/null; cat /run/rudolf/display/wm-seen)" ]'; $T/keys put "win $W 10 50 400 300"; w8 'grep -q "^win $W 10 50" /run/rudolf/display/wm'; xwininfo -id 0x$W 2>/dev/null | grep -q 'Absolute upper-left X:  10'; ok "B11. ...the window at the place the desktop gives" $? "$(cat /run/rudolf/display/wm); $(xwininfo -id 0x$W | grep Absolute)"
 echo "close $W" > /run/rudolf/wmcmd; w8 'grep -q -i delete $T/app.log || ! kill -0 $AP 2>/dev/null' 30; ok "B12. ...and closed when the desktop asks" $? "$(cat $T/app.log)"
 kill $AP 2>/dev/null; wait $AP 2>/dev/null; w8 '[ "$($T/keys now)" = desktop ]'
+! rudolf-display --xallow 2>/dev/null && ! rudolf-display --user 2>/dev/null && ! rudolf-display bogus 2>/dev/null && [ "$(stat -c %U /run/rudolf/display)" = rdisplay ] && isuser; ok "B14. root running it with words that mean nothing: refused, the folder and the running one left alone" $? "$(stat -c %U /run/rudolf/display)"
 # started again: what was shown is kept
 $T/xc app > $T/app.log 2>&1 & AP=$!; w8 'grep -q "^id" $T/app.log'; W=$(sed -n 's/^id 0x//p' $T/app.log | head -1); w8 '[ "$($T/keys now)" = "win $W" ]'; echo "close 1" > /run/rudolf/wmcmd; nap 0.5
 D0=$DISP; kill $DISP; wait $DISP 2>/dev/null; disp_keep; w8 '[ -e /run/rudolf/display/ready ]'; isuser && [ "$($T/keys now)" = "win $W" ] && [ $DISP != $D0 ]; ok "B13. ended (System health's restart): started again as rdisplay, with the same window shown" $? "$($T/keys now) want $W"
