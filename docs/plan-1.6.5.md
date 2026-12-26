@@ -1138,14 +1138,14 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      opening and asked about before the file is saved over: the rest. Formatting alone (turned text, coloured borders) is said on
      opening and never asked about. `sprofk_t.js`: openpyxl and LibreOffice read the saved file as they read the first. In Excel: not tried.
    - Found on the way, a wrong number without a word: a row put into Sheet2 moved only the first end of `Sheet2!A1:A9`. Mended in the engine.
-   - **1c, charts in `.xlsx`, both ways. Built 2026-12-26 (branch `sheet165-charts`), waiting on the owner's merge.** The 7 kinds SpreadsheetPro
+   - **1c, charts in `.xlsx`, both ways. Done 2026-12-26 (#1548, merged).** The 7 kinds SpreadsheetPro
      has are read and written (`desktop/spxc65.js`). A chart from a file keeps the file's own XML until it is changed in its window, so
      what is not drawn here (stacking, trend lines, a second scale, radar and other kinds) stays in the file. `sprofc_t.js`: made-up files
      (`iso/qt/shell2/sprofc_xlsx.py`), compared part by part and by LibreOffice, which draws the saved file as it draws the first. In Excel:
      not tried. Not kept: a chart on a sheet of its own (a "chart sheet"), Excel 2016's newer kinds (waterfall, treemap and the like), charts grouped
      with shapes, pictures in a chart; each is asked about before a save. Drawing stacked charts as stacked: not built.
-   - **Found on the way, for item 2's PR, first:** with the first or last row of a range taken out, `=SUM(A1:A9)` becomes `=SUM(A1:#REF!)`; Excel
-     makes it `=SUM(A1:A8)`. Not silent (the cell shows `#REF!`), and undo mends it. `shiftFormula` in `spreng45.js` moves each end by itself.
+   - **Found on the way, mended with item 2:** with the first or last row of a range taken out, `=SUM(A1:A9)` became `=SUM(A1:#REF!)`; Excel
+     makes it `=SUM(A1:A8)`.
    - **Left after item 1**, each asked about before a save: pivot tables, tables, pictures, links in cells (item 2's `HYPERLINK` gives them a place),
      protection, page breaks, sparklines, macros, rules with a formula or icons, rows after 100,000 and columns after ZZ. Unmentioned to the
      person: the file's author and title (SpreadsheetPro's own are written).
@@ -1153,6 +1153,18 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    With them the small ones people meet: `LOOKUP`, `XMATCH`, `HYPERLINK` (a click opens it in Oracle, after the page's own
    check of links), `TRANSPOSE` (needs item 3's spill to fill more than one cell), `ISNONTEXT`, `ISFORMULA`, `FORMULATEXT`, `TIMEVALUE`,
    `YEARFRAC`, `DAYS360`, `ISOWEEKNUM`, `NUMBERVALUE`, `UNICHAR`, `UNICODE`, `RANK.AVG`, `NETWORKDAYS.INTL`, `WORKDAY.INTL`.
+   - **2a. Built 2026-12-26 (branch `sheet165-subtotal`), waiting on the owner's merge:** all of them but `HYPERLINK` (2b) and `TRANSPOSE` (item 3). `spreng_ref.py` has
+     1,887 new results, worked out in Python; `spreng_lo.py` puts them to LibreOffice as the second reader. The window's part: `sprofs_t.js`.
+   - How the totals follow the filter: the page works everything out, looks at which rows each filter hides (`spRecalc`, `spxl65.js`), and if that changed
+     has only `SUBTOTAL`, `AGGREGATE` and what uses them worked out again. A row of totals inside the filter's block is never hidden, sorted or offered as a value.
+     `AGGREGATE` has no option for the filter alone (Microsoft's page): 1, 3, 5 and 7 leave out both kinds of hidden rows, the others neither.
+   - **Found on the way, wrong numbers without a word, in 1.6.4 stable too; mended:** `=SUMPRODUCT((A1:A3="x")*B1:B3)` took the formula's own row alone; `MATCH` and
+     `VLOOKUP` of a sorted list with empty cells after it gave the last empty one; a column put in before `SUM(B:B)` left it on the wrong column (as did copying it), and left a filter's choice on the
+     wrong column; `COUNTIF` with a star counted numbers and empty cells. Also `ISNUMBER(SEARCH(…))` gave an error for FALSE,
+     `WEEKNUM`'s second value was not looked at, 30 February was a date, and `WORKDAY`, `FACT` and a text with many stars could hang the window.
+   - `SUMPRODUCT`, `AGGREGATE` and `LOOKUP` now work through lists value by value (`AM`, `LIFT`, `each` in `spreng45.js`), with a limit on the work of one formula (`#NUM!` past it: about
+     two lists of 5,000 compared with each other). **Every other function still takes one value of a list there: item 3 makes this the rule for all.**
+   - **2b, next: `HYPERLINK`**, and the links in the cells of an `.xlsx` (left after item 1), which it gives a place.
 3. **Results that fill several cells ("spill")**, which the next functions need: a formula's result laid out from its cell on, `#SPILL!`
    when something is in the way, `A1#` for the whole of it, the filled cells shown but not typed over, kept through sorting,
    inserting rows, undo, copying, printing, charts, `.RSHEET` and `.xlsx`. This is the large one. Then **`FILTER`, `SORT`, `SORTBY`,

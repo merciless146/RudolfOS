@@ -17,6 +17,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **Games on your home network can carry typed chat and voice**, once Rifthelm and Flashpoint offer them. A team's words reach that team only, nobody can write or speak under another's name, and nothing written or said is kept.
 - Fixed: **SpreadsheetPro keeps an Excel file's filters, comments, colour rules, allowed values, page setup and hidden sheets when it saves the file**, and asks before saving over a file that holds something it cannot keep, such as a pivot table or pictures.
 - Fixed: **SpreadsheetPro shows an Excel file's charts and keeps them when it saves the file**, and a chart made in SpreadsheetPro is there when the file is opened in Excel.
+- New: **In a filtered list, SpreadsheetPro's Σ button gives the total of the rows you see**, and the total follows the filter. The functions behind it, SUBTOTAL and AGGREGATE, are there with 15 more, such as LOOKUP, XMATCH, YEARFRAC and NETWORKDAYS.INTL.
+- Fixed: **Some SpreadsheetPro formulas gave a wrong number without a word**: SUMPRODUCT with a condition in it, MATCH and VLOOKUP in a sorted list with empty cells below it, and a sum of a whole column after a column was put in before it. Open the file again and they are right.
 - Fixed: **A SpreadsheetPro formula that adds up cells of another sheet stays right when a row is put in or taken out there.** It could leave a row out of the sum without a word.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
@@ -36,6 +38,16 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **SpreadsheetPro: totals of the rows in view, 17 functions, and formulas that gave a wrong number** (plan-1.6.5 Part 17, item 2a). New: SUBTOTAL,
+  AGGREGATE, LOOKUP, XMATCH, ISNONTEXT, ISFORMULA, FORMULATEXT, TIMEVALUE, YEARFRAC, DAYS360, ISOWEEKNUM, NUMBERVALUE, UNICHAR, UNICODE, RANK.AVG,
+  NETWORKDAYS.INTL and WORKDAY.INTL; Σ writes SUBTOTAL when a filter hides rows of the list, and the line below the sheet adds up the rows in view.
+  Mended, all in 1.6.4 stable too: SUMPRODUCT((A1:A3="x")*B1:B3) used one row alone (SUMPRODUCT, AGGREGATE and LOOKUP now go through the lists
+  value by value); MATCH and VLOOKUP stopped at an empty cell below a sorted list; SUM(B:B) did not move with its column, nor when copied;
+  SUM(A1:A9) became #REF! when its first or last row was taken out; a filter's choice stayed behind when a column was put in; COUNTIF's * matched
+  numbers and empty cells; ISNUMBER, ISTEXT and the like gave an error's own error instead of FALSE; COUNTA left out a formula's empty text; PRODUCT of nothing was 1;
+  WEEKNUM's and WEEKDAY's second value; 30 February taken for a date; "6:00 PM" not read as a time. WORKDAY, NETWORKDAYS, FACT and texts with many stars
+  could hang the window: bounded, as is every list formula. Tests: `spreng_ref_t.js` 3,315 (1,428), `spreng_t.js` 229 (196), `sprofs_t.js` 40 (new), and
+  `spreng_lo.py` (new): LibreOffice gives the same for 1,359 of 1,413, the rest listed with the reason.
 - **True dates in File Explorer, and a small file drawn as a file** (plan-1.6.5 Part 18, item 4b; plan-1.6.4 track A2 items 19 and 18;
   desktop/mtime165.js). "Modified" was when the page first saw a file (core25.js metaScan, Date.now()), and a folder had none. For an account
   whose files are on the disk, fileMeta now gives the disk's own mtime: a file whose value is the one the snapshot holds is dated by its

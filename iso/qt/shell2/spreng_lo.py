@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+# 1.6.5 (plan-1.6.5 Part 17): the second reader. The worked-out results of spreng_ref.json from 1.6.5 on (index 1428 and
+# after) put into .xlsx files and worked out by LibreOffice, compared with what spreng_ref.py says. LibreOffice is not
+# Excel: where the two are known to differ, KNOWN says why, and spreng_ref.py follows Microsoft's page.
+# python3 spreng_lo.py [FROM]     needs LibreOffice Calc, xlsxwriter and openpyxl
+import datetime, json, os, re, subprocess, sys, tempfile, xlsxwriter, openpyxl
+HERE = os.path.dirname(os.path.abspath(__file__)); START = int(sys.argv[1]) if len(sys.argv) > 1 else 1428
+KNOWN = [
+    (r'^=(XMATCH|XLOOKUP)\(', 'LibreOffice before 24.8 has neither'),
+    (r'^=AGGREGATE\((18|14),', 'an impossible k is #NUM! (Microsoft); LibreOffice says #VALUE!'), (r'^=AGGREGATE\(9,4,', 'the first error of the list; LibreOffice gives the last'),
+    (r'^=ISFORMULA\(5\)', 'only a reference can be asked about'), (r'^=COUNTIF\(A1:A6,"1?\*"\)', 'a star matches text only (Microsoft); LibreOffice matches numbers too'),
+    (r'^=NUMBERVALUE\("[^"]*"\)$', 'LibreOffice wants the separators given'), (r'^=UNICHAR\((0|55296)\)', 'no character: an error (Microsoft)'),
+    (r'^=(TIME|DATE)VALUE\(', 'which texts are a date or a time depends on the language set; 12:60 is no time'), (r'^=WEEKNUM\(29581,15\)', 'the 53rd week; LibreOffice starts the next year in it'),
+    (r'^=(WEEKNUM|WEEKDAY)\(46000,|^=YEAR\((-1|1E)|^=NETWORKDAYS(\.INTL\(46000,46010,8|\(1,1E)|^=WORKDAY\(46000,1E|^=FACT\(1E|^=YEARFRAC\(46000,46100,5', 'a number out of range is #NUM! (Microsoft)')]
+cases = []
+for i, c in enumerate(json.load(open(os.path.join(HERE, 'spreng_ref.json')))[START:], START):
+    f, want, cells, view = (c + [None])[:4]
+    # a file cannot say which hidden rows are a filter's without the filter: every row out of view is hidden by hand here,
+    # so only the totals that leave out both kinds are compared
+    if view and not re.match(r'=SUBTOTAL\(1\d\d,|=AGGREGATE', f): continue
+    if view and any('SUBTOTAL(9' in str(v) for v in cells.values()) and re.match(r'=AGGREGATE\(\d+,[45]', f): continue
+    cases.append((i, f, want, cells, view))
+bad = known = 0
+with tempfile.TemporaryDirectory() as d:
+    # every formula worked out anew on opening: the file says it is Excel's, whose saved values LibreOffice would otherwise trust
+    os.makedirs(os.path.join(d, 'prof/user')); open(os.path.join(d, 'prof/user/registrymodifications.xcu'), 'w').write('<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="OOXMLRecalcMode" oor:op="fuse"><value>0</value></prop></item></oor:items>')
+    for n in range(0, len(cases), 400):
+        part = cases[n:n + 400]; p = os.path.join(d, f'in{n}.xlsx'); wb = xlsxwriter.Workbook(p, {'use_future_functions': True})
+        for i, f, want, cells, view in part:
+            ws = wb.add_worksheet(f's{i}'); ws.write_formula('Z99', f)
+            for a, v in cells.items(): (ws.write_formula if str(v).startswith('=') else ws.write)(a, v)
+            for r in (view['f'] + view['h'] if view else []): ws.set_row(r - 1, None, None, {'hidden': True})
+        wb.close()
+        subprocess.run(['soffice', f'-env:UserInstallation=file://{d}/prof', '--headless', '--convert-to', 'xlsx', '--outdir', os.path.join(d, 'out'), p], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
+        out = openpyxl.load_workbook(os.path.join(d, 'out', os.path.basename(p)), data_only=True)
+        for i, f, want, cells, view in part:
+            got = out[f's{i}']['Z99'].value; w = want['e'] if isinstance(want, dict) else want
+            if isinstance(got, datetime.datetime): got = (got - datetime.datetime(1899, 12, 30)).days
+            same = abs(got - w) <= 1e-9 * max(1, abs(w)) if isinstance(w, (int, float)) and isinstance(got, (int, float)) else (got or '') == w
+            if same: continue
+            why = next((k[1] for k in KNOWN if re.search(k[0], f)), None)
+            if why: known += 1
+            else: bad += 1; print('DIFFERS', i, f, 'worked out:', w, 'LibreOffice:', got, json.dumps(cells)[:200])
+print(f'{len(cases) - bad - known} of {len(cases)} as LibreOffice gives them, {known} known to differ, {bad} not known'); sys.exit(1 if bad else 0)
