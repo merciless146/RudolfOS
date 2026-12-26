@@ -942,6 +942,19 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    19/19, Lite 20/20 (`xbig164_ci.py`), Native 20/20 (`native/xbig164_t.js`, its end 0.56 % from Chromium's picture), in `xfer-check.yml`; 7 of
    its 16 steps fail on main. Not done here: the marquee selects among the rows made (dragged past them, it does not reach rows not yet made);
    a small folder's redraw still goes back to its top, as before. 18 and 19 are next.
+   **19 and 18, with Part 18's item 4b: built (task A2, 2026-12-26, branch fx165-a2-dates).** `desktop/mtime165.js`: for an account whose files are
+   on the disk, core25.js fileMeta gives the disk's own mtime. A file whose value in the page is the snapshot's is dated by its version (rudolfd's
+   home_ver is "seconds.nanoseconds-size" of the last change, and every home/write returns the new one); a folder by the "m" of the listing that
+   brought it, kept per folder object (a rename keeps it, as rename(2) does) and brought up to date by each re-read (home56.js hdDm, hdRefresh). A
+   change of the page's own not yet written keeps metaScan's moment. Sorting by Modified and the search's Modified filter follow (both read
+   fileMeta). A small reference of the home is drawn by its name and type (base_v24.html fType and fIcon, mtime165.js fRefSmall); 💽 "· on the
+   disk" stays for what opens read-only (hdLarge). Guest, an account in the browser's storage and the browser-only version keep metaScan's dates.
+   `mtime165_t.js` 15/15 (4/15 on main), in `signin163-check.yml`. Speed (Chromium, this container): 20,000 files of the home sorted by Modified
+   104 ms (63 on main, where every date was the same sign-in moment); homelazy164_t.js 27/27, sign-in 510 to 587 ms (562 on main), a save 5 to
+   10 ms (15), the 15 s re-read 250 to 316 ms with a longest pause of 6 ms (257, 6); xbig164_t.js 21/21, first rows 48 to 60 ms (45), a key 7.2 to
+   7.6 ms (7.6), sorting 41 to 48 ms (47), icons 65 to 66 ms (74): the same within the run-to-run spread. Not done: a file's Created stays the
+   page's own (rudolfd gives no birth time); another account's files opened by an administrator keep metaScan's dates (no snapshot of theirs).
+   9 and 10 are next.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -957,6 +970,9 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    `iso/qt/shell2/xbig164_steps.js`, with the same 500 ms and 50 ms limits.
    From task FC-D (2026-12-25): a folder of over 200,000 items says so in a line above its files in the page (files25.js, `.xpart`); the native
    one has the same words in its status line, and wants the line above the files too.
+   From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
+   as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
+   and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
