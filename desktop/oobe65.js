@@ -11,7 +11,12 @@
      installation, the setup of that start has its own.
    Item 2, "Protect your account": an authenticator app's codes, a security key, a fingerprint; the last two only when the computer
    has what they need (a key plugged in, a reader rudolfd can use and the account's files open), looked at again every few seconds, so
-   one plugged in now appears. Tests: iso/qt/shell2/oobe165_t.js (oobe165_steps.js, also on Lite: qt/webkit/oobe165_ci.py),
+   one plugged in now appears.
+   Item 3, "An everyday account": a second, standard account, made by User Settings' own Apply (base_v24.html usrApplyCore: its checks,
+   rudolfd's measure of the new password and its permission for the accounts' record, given for the administrator's own password, typed
+   here as it is there). What says that it is made is the accounts' record, not the place. It goes to the front of the record, which the
+   sign-in screen starts with (loadUser), only when the setup ends: until then the account whose setup this is comes first, so a
+   restart goes on with it. Then this account is signed out, and the sign-in screen has the new one's name. Tests: iso/qt/shell2/oobe165_t.js (oobe165_steps.js, also on Lite: qt/webkit/oobe165_ci.py),
    iso/qt/host/setupnative63_t.sh. ===== */
 window.__oobe65=1;
 const OO65K='bd95oobe2';
@@ -48,7 +53,14 @@ Security key added|Llave de seguridad añadida|Chave de segurança adicionada|Cl
 Add a second one as a spare: then you can require a key to protect your files.|Añade otra de repuesto: así podrás exigir una llave para proteger tus archivos.|Adicione uma segunda como reserva: assim você poderá exigir uma chave para proteger os seus arquivos.|Ajoutez-en une deuxième en secours : vous pourrez alors exiger une clé pour protéger vos fichiers.|Fügen Sie einen zweiten als Reserve hinzu: Dann können Sie einen Schlüssel zum Schutz Ihrer Dateien verlangen.|Добавьте второй, запасной: тогда можно будет требовать ключ для защиты файлов.|再添加一个作为备用：之后你可以要求使用密钥来保护文件。|予備にもう 1 つ追加すると、ファイルの保護にキーを必須にできます。|예비로 하나 더 추가하면 파일 보호에 키를 필수로 지정할 수 있습니다.
 Type your password to change your fingerprints.|Escribe tu contraseña para cambiar tus huellas digitales.|Digite a sua senha para alterar as suas impressões digitais.|Saisissez votre mot de passe pour modifier vos empreintes digitales.|Geben Sie Ihr Passwort ein, um Ihre Fingerabdrücke zu ändern.|Введите пароль, чтобы изменить отпечатки пальцев.|输入密码以更改你的指纹。|指紋を変更するには、パスワードを入力してください。|지문을 변경하려면 비밀번호를 입력하세요.
 Choose a finger, then press Start and put it on the reader.|Elige un dedo, pulsa Inicio y ponlo en el lector.|Escolha um dedo, pressione Iniciar e coloque-o no leitor.|Choisissez un doigt, appuyez sur Démarrer et posez-le sur le lecteur.|Wählen Sie einen Finger, drücken Sie Start und legen Sie ihn auf den Leser.|Выберите палец, нажмите «Пуск» и приложите его к считывателю.|选择一根手指，按“开始”，然后将其放在读取器上。|指を選び、［スタート］を押して、リーダーに置いてください。|손가락을 선택하고 시작을 누른 다음 판독기에 올려놓으세요.
-Put your finger on the reader.|Pon el dedo en el lector.|Coloque o dedo no leitor.|Posez votre doigt sur le lecteur.|Legen Sie Ihren Finger auf den Leser.|Приложите палец к считывателю.|将手指放在读取器上。|リーダーに指を置いてください。|판독기에 손가락을 올려놓으세요.`;
+Put your finger on the reader.|Pon el dedo en el lector.|Coloque o dedo no leitor.|Posez votre doigt sur le lecteur.|Legen Sie Ihren Finger auf den Leser.|Приложите палец к считывателю.|将手指放在读取器上。|リーダーに指を置いてください。|판독기에 손가락을 올려놓으세요.
+An everyday account|Una cuenta para el día a día|Uma conta para o dia a dia|Un compte pour tous les jours|Ein Konto für den Alltag|Учётная запись на каждый день|日常使用的账户|普段使いのアカウント|평소에 쓸 계정
+Your account can change everything on this computer. For everyday use a standard account is safer: a change to the system then asks for an administrator's password. It has its own files and settings. You can also make one later in Settings → User Settings.|Tu cuenta puede cambiarlo todo en este equipo. Para el día a día es más segura una cuenta estándar: los cambios en el sistema piden entonces la contraseña de un administrador. Tiene sus propios archivos y ajustes. También puedes crearla más tarde en Configuración → Ajustes de usuario.|A sua conta pode mudar tudo neste computador. Para o dia a dia, uma conta padrão é mais segura: uma mudança no sistema pede então a senha de um administrador. Ela tem os seus próprios arquivos e configurações. Você também pode criá-la depois em Configurações → Configurações de usuário.|Votre compte peut tout modifier sur cet ordinateur. Pour tous les jours, un compte standard est plus sûr : une modification du système demande alors le mot de passe d'un administrateur. Il a ses propres fichiers et réglages. Vous pourrez aussi en créer un plus tard dans Paramètres → Paramètres utilisateur.|Ihr Konto kann alles an diesem Computer ändern. Für den Alltag ist ein Standardkonto sicherer: Eine Änderung am System fragt dann nach dem Passwort eines Administrators. Es hat eigene Dateien und Einstellungen. Sie können es auch später unter Einstellungen → Benutzereinstellungen anlegen.|Ваша учётная запись может изменить на этом компьютере всё. На каждый день безопаснее обычная: изменение системы тогда требует пароль администратора. У неё свои файлы и настройки. Её можно создать и позже: Параметры → Настройки пользователя.|你的账户可以更改这台电脑上的一切。日常使用标准账户更安全：更改系统时会要求输入管理员密码。它有自己的文件和设置。以后也可以在“设置 → 用户设置”中创建。|あなたのアカウントは、このコンピューターのすべてを変更できます。普段は標準アカウントのほうが安全です。システムを変更するときに管理者のパスワードが求められます。ファイルと設定は別々です。あとから［設定 → ユーザー設定］で作成することもできます。|내 계정은 이 컴퓨터의 모든 것을 변경할 수 있습니다. 평소에는 표준 계정이 더 안전합니다. 시스템을 변경할 때 관리자 비밀번호를 묻습니다. 파일과 설정은 따로 보관됩니다. 나중에 설정 → 사용자 설정에서 만들 수도 있습니다.
+Your own password, to allow it|Tu propia contraseña, para permitirlo|A sua própria senha, para permitir|Votre propre mot de passe, pour l'autoriser|Ihr eigenes Passwort, um es zu erlauben|Ваш собственный пароль, чтобы разрешить это|你自己的密码（用于授权）|許可するための、あなた自身のパスワード|허용하려면 내 비밀번호 입력
+Your own password is not right. Nothing was changed.|Tu propia contraseña no es correcta. No se ha cambiado nada.|A sua própria senha não está certa. Nada foi alterado.|Votre propre mot de passe n'est pas correct. Rien n'a été modifié.|Ihr eigenes Passwort stimmt nicht. Es wurde nichts geändert.|Ваш собственный пароль неверен. Ничего не изменено.|你自己的密码不正确。未做任何更改。|あなた自身のパスワードが正しくありません。何も変更されていません。|내 비밀번호가 올바르지 않습니다. 아무것도 변경되지 않았습니다.
+Another account already uses that name.|Otra cuenta ya usa ese nombre.|Outra conta já usa esse nome.|Un autre compte utilise déjà ce nom.|Ein anderes Konto verwendet diesen Namen bereits.|Это имя уже занято другой учётной записью.|已有其他账户使用该名称。|その名前は別のアカウントで使われています。|다른 계정에서 이미 사용 중인 이름입니다.
+Create account|Crear cuenta|Criar conta|Créer le compte|Konto erstellen|Создать|创建账户|アカウントを作成|계정 만들기
+This standard account is ready. When the setup ends, the sign-in screen comes up with its name. Keep your own account for changes to the computer.|Esta cuenta estándar está lista. Al terminar la configuración, aparece la pantalla de inicio de sesión con su nombre. Reserva tu propia cuenta para los cambios en el equipo.|Esta conta padrão está pronta. Quando a configuração terminar, a tela de entrada aparece com o nome dela. Guarde a sua própria conta para mudanças no computador.|Ce compte standard est prêt. À la fin de la configuration, l'écran de connexion s'affiche avec son nom. Gardez votre propre compte pour les modifications de l'ordinateur.|Dieses Standardkonto ist bereit. Am Ende der Einrichtung erscheint der Anmeldebildschirm mit seinem Namen. Behalten Sie Ihr eigenes Konto für Änderungen am Computer.|Эта обычная учётная запись готова. Когда настройка закончится, появится экран входа с её именем. Свою учётную запись оставьте для изменений на компьютере.|此标准账户已准备就绪。设置结束后，登录屏幕会显示它的名称。你自己的账户请留作更改电脑时使用。|この標準アカウントの準備ができました。セットアップが終わると、その名前が入ったサインイン画面が表示されます。あなた自身のアカウントは、コンピューターを変更するときに使ってください。|이 표준 계정이 준비되었습니다. 설정이 끝나면 이 이름이 입력된 로그인 화면이 나타납니다. 내 계정은 컴퓨터를 변경할 때만 사용하세요.`;
 OO65_ROWS.split('\n').forEach(r=>{const c=r.split('|');if(c.length==9)['es','pt','fr','de','ru','zh','ja','ko'].forEach((l,i)=>{const d=I18N[l]=I18N[l]||{};if(!(c[0] in d))d[c[0]]=c[i+1]})});
 const oo65Live=()=>!!(typeof RD!='undefined'&&RD&&RD.live);
 const oo65Steps=()=>oo65Live()?0:OO65.length;
@@ -79,9 +91,34 @@ function oo65Protect(box,X){box.innerHTML=ttUi`<p>Besides your password, you can
   box.querySelector('.ooask').hidden=!ask;X.took(W.some(w=>w.on));if(seen&&seen!=now){const p=JSON.parse(seen)[0].map(x=>x[0]),n=W.find(w=>!p.includes(w.k));if(n)announce(T_(n.name)+'. '+T_(n.text))}seen=now};
  X.every(2500,()=>{if(!busy&&!document.hidden&&!document.querySelector('.rmodal'))return look()});return look()}
 
+/* ---- item 3: the standard account for every day. On a computer being set up there is none but the one made here ---- */
+const oo65DailyOf=()=>USER?ACCTS.find(x=>x.r=='user'&&x.id!=USER.id):undefined;
+function oo65Daily(box,X){let shown=null,busy=false;
+ const paint=()=>{const d=oo65DailyOf();shown=d?d.id:'';X.act();X.took(!!d);
+  if(d){box.innerHTML=ttUi`<div class='oow'><div class='oowr' data-k='daily'><span class='oowi' aria-hidden='true'>👤</span><div class='oowt'><b class='oown'></b><p class='msg'>This standard account is ready. When the setup ends, the sign-in screen comes up with its name. Keep your own account for changes to the computer.</p></div></div></div>`;box.querySelector('.oown').textContent=d.n;return}
+  box.innerHTML=ttUi`<p>Your account can change everything on this computer. For everyday use a standard account is safer: a change to the system then asks for an administrator's password. It has its own files and settings. You can also make one later in Settings → User Settings.</p><label for='oodn'>Name</label><input class='nm' id='oodn' maxlength='24' autocomplete='off'><label for='oodp1'>Password</label><input class='p1' id='oodp1'><label for='oodp2'>Confirm password</label><input class='p2' id='oodp2'><label for='oodop'>Your own password, to allow it</label><input class='op' id='oodop'><div class='err' role='alert'></div>`;
+  const q=s=>box.querySelector(s),nm=q('.nm'),P1=maskInput(q('.p1')),P2=maskInput(q('.p2')),OP=maskInput(q('.op')),err=q('.err');pwHintUI(q('.p1'),P1,()=>nm.value.trim());
+  const no=(t,el)=>{err.textContent=t;sfx('error');if(S.sr)srSpeak(T_(t));if(el)el.focus()};
+  const make=async()=>{if(busy)return;const n=nm.value.trim(),a=P1.get();
+   if(!n||!validName(n.toUpperCase()))return no('Enter a name (letters and numbers).',nm);
+   if(ACCTS.some(x=>x.n.toLowerCase()==n.toLowerCase()))return no('Another account already uses that name.',nm);
+   if(!pwLong(a))return no(PW_SHORT,q('.p1'));if(a!==P2.get())return no('The passwords do not match.',q('.p2'));
+   busy=true;X.wait(true);let r;
+   try{r=await pwCheck(USER,OP.get())?await usrApplyCore({op:OP.get(),nn:'',p1:'',p2:'',cn:n,cp1:a,cp2:a,cr:'user',pr:new Map(),pdel:new Set()}):{own:1,m:'Your own password is not right. Nothing was changed.'}}catch(e){r={m:(e&&e.message)||'Nothing was changed.'}}
+   busy=false;if(!X.here())return;X.wait(false);if(!r.ok){if(r.own)OP.clear();return no(r.m,r.own?q('.op'):null)}
+   [P1,P2,OP].forEach(x=>x.clear());const d=oo65DailyOf();if(d)svj('bd95kbl:'+d.id,kblList());   /* (the keyboard its password was typed with) */
+   paint();X.next.focus();announce(n+'. '+T_('This standard account is ready. When the setup ends, the sign-in screen comes up with its name. Keep your own account for changes to the computer.'))};
+  const typed=()=>X.act(nm.value||P1.get()||P2.get()||OP.get()?'Create account':'',make);
+  box.querySelectorAll('input').forEach(i=>{i.addEventListener('input',()=>{err.textContent='';typed()});i.addEventListener('keydown',e=>{if(e.key=='Enter'&&!e.isComposing){e.preventDefault();if(nm.value||P1.get()||P2.get()||OP.get())make()}})})};
+ /* (a record rudolfd did not keep is put back by core25.js, which says so: the form again) */
+ X.every(2000,()=>{const d=oo65DailyOf();if(!busy&&shown&&!d)paint()});paint()}
+
 /* the steps, in order: {k: its name, kept; t: its heading; draw(box, X)}. X: acct, next (the button), here() (still on the screen),
-   took(yes) (something is set up: the button goes on instead of Skip), every(ms, f) (until the page is left) */
-const OO65=[{k:'protect',t:'Protect your account',draw:oo65Protect}];
+   took(yes) (something is set up: the button goes on instead of Skip), act(label, f) (the button does f instead, with a Skip beside it;
+   no label: as before), wait(yes) (its buttons wait), every(ms, f) (until the page is left) */
+const OO65=[{k:'protect',t:'Protect your account',draw:oo65Protect},{k:'daily',t:'An everyday account',draw:oo65Daily}];
+/* the last step taken or skipped: over. With a standard account made, that one is first from now on, and the sign-in screen is for it */
+async function oo65End(){oo65Done();oo65Close();const d=oo65DailyOf();if(!d)return;ACCTS=[d,...ACCTS.filter(x=>x!==d)];saveUser();await A.logoff();if(!SESSION)lu.value=d.n}
 
 let OO65UI=null;
 function oo65Close(){if(OO65UI){OO65UI.end();OO65UI.o.remove();OO65UI=null}}
@@ -91,8 +128,10 @@ function oo65Show(a,from){oo65Close();const o=document.createElement('div');o.id
   o.innerHTML=ttUi`<div class='oobox'><div class='oostep'></div><h2 id='oo65t' tabindex='-1'></h2><div class='oob'></div><div class='rmrow'>${i?ttUi`<button class='bk'>Back</button>`:''}<button class='nx pri'>Skip</button></div></div>`;
   const q=x=>o.querySelector(x),n=q('.nx');q('.oostep').textContent=ooStepText(5+i+1,5+OO65.length);q('h2').textContent=s.t;
   if(q('.bk'))q('.bk').onclick=()=>{i--;draw()};
-  n.onclick=()=>{if(last){oo65Done();oo65Close();return}i++;draw()};
-  const X={acct:a,next:n,here:()=>turn==me&&document.body.contains(o),took:y=>{const t=!y?'Skip':last?'Finish':'Next';if(n.dataset.t!=t){n.dataset.t=t;n.textContent=t}},every:(ms,f)=>timers.push(setInterval(()=>{Promise.resolve(f()).catch(()=>{})},ms))};
+  let act=null,took=false;const go=()=>{if(last)return oo65End();i++;draw()},say=()=>{const t=act?act.t:!took?'Skip':last?'Finish':'Next';if(n.dataset.t!=t){n.dataset.t=t;n.textContent=t}
+   let k=q('.sk');if(act&&!k){k=document.createElement('button');k.className='sk';k.textContent='Skip';k.onclick=go;n.before(k)}else if(!act&&k){if(k==document.activeElement)n.focus();k.remove()}};
+  n.onclick=()=>act?act.f():go();
+  const X={acct:a,next:n,here:()=>turn==me&&document.body.contains(o),took:y=>{took=!!y;say()},act:(t,f)=>{act=t?{t,f}:null;say()},wait:y=>q('.rmrow').querySelectorAll('button').forEach(b=>b.disabled=!!y),every:(ms,f)=>timers.push(setInterval(()=>{Promise.resolve(f()).catch(()=>{})},ms))};
   Promise.resolve(s.draw(q('.oob'),X)).catch(e=>console.warn('oobe65',e));
   if(!document.querySelector('.rmodal,#lockov'))q('h2').focus()};
  /* (the keys stay in the setup: Tab goes round its own controls, Enter is a button's own) */

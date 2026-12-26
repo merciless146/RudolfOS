@@ -2269,7 +2269,7 @@ SC=cln(S);
 const T_=en=>{const d=I18N[S.lang];return(d&&d[en])||en};
 const LOC=()=>{const l=LANGS.find(x=>x[0]==S.lang);return l?l[2]:undefined};
 /* ---------- translation ---------- */
-const TRX={map:new Map(),skip:'.term,.wp-ed,textarea,script,style,pre,code,[contenteditable="true"],.xc,.files,.mp-it b,.wn-q,.wp-fnl,.vk-k,#vkb',lang:'en'};
+const TRX={map:new Map(),skip:'.term,.wp-ed,textarea,script,style,pre,code,[contenteditable="true"],.xc,.files,.mp-it b,.wn-q,.wp-fnl,.vk-k,#vkb,.oown',lang:'en'};
 function trText(text,lang){const d=I18N[lang];if(!d)return null;const tt=text.trim();if(!tt)return null;let w=d[tt];if(w!=null){return text.slice(0,text.indexOf(tt))+w+text.slice(text.indexOf(tt)+tt.length)}
  const m=/^([^\p{L}\p{N}]*)([\s\S]*?)([^\p{L}\p{N}]*)$/u.exec(text);if(!m||!m[2])return null;w=d[m[2]];return w==null?null:m[1]+w+m[3]}
 function trNode(n){const lang=TRX.lang;let rec=TRX.map.get(n);if(rec&&n.nodeValue!==rec.out){TRX.map.delete(n);rec=null}const src=rec?rec.src:n.nodeValue;

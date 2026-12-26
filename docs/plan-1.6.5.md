@@ -330,6 +330,13 @@ mended yet.
    stays in Settings.
 3. **A daily account (Claude: accounts; the page Freebuff's):** offer to make a second, standard account for everyday use, as
    other systems advise ("Use an administrator only for changes"): its name and password, skippable; it signs in first when made.
+   **Built (2026-12-26, task FS, branch `setup165-daily`; waits on the owner's merge).** `desktop/oobe65.js`, the step after "Protect your
+   account". It is made by User Settings' own Apply (`usrApplyCore`), so rudolfd measures the password and allows the change to the accounts'
+   record as it does there, for the administrator's own password, which the step asks for. Always a standard account. When the setup ends it is
+   moved to the front of the accounts' record, which the sign-in screen starts with, and the administrator is signed out, so the
+   sign-in screen has its name. Until then the administrator stays first, so a restart goes on with the setup.
+   *For the later items:* a step placed after this one is still the administrator's; what it sets for one account only (the
+   privacy choices, the files brought) is not the everyday account's too, unless the step sees to it (`oo65DailyOf()`).
 4. **Installing, with encryption and dual boot (Claude: the install's requests; the page Freebuff's):** the live start's "install
    or keep on the stick" question carries *Encrypt the whole disk* (1.6.4 Part 4, off by default, its recovery key shown once and
    typed back) and *Install beside Windows* (1.6.4 Part 5) when a Windows partition is found, each explained in plain words, the

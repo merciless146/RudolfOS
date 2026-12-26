@@ -18,11 +18,20 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **In a very large home folder, File Explorer no longer shows Downloads or another of your folders as empty**, and a folder with more than 200,000 items says how many of them are shown. Renaming such a folder no longer leaves files behind.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
+- New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **The setup offers a standard account for every day** (1.6.5 Part 9, item 3). After "Protect your account", one more step that can be
+  skipped (oobe65.js oo65Daily): a name, a password (8 characters, with the hint) and the administrator's own password. It goes through User
+  Settings' own Apply (usrApplyCore), so rudolfd's measure of the password (accounts/newpw) and its permission for the accounts'
+  record (accounts/change) are the same; no new request. The step says what is wrong before anything is made; a record rudolfd holds back
+  all the same brings the form back. The account takes over the keyboard its password was typed with. When the setup ends it goes to
+  the front of the accounts' record and the sign-in screen comes up with its name; until then the administrator is first, so a restart
+  comes back to the step. Nothing typed is kept. Beside it: an error in the setup is readable on its dark box (it was dark red on dark blue).
+  `oobe165_t.js` 59/59 (20 to 33 and 53 to 56 new), the same steps on Lite 39/39, `fresh164_t.sh` 91 (another order of the accounts asks for nothing).
 - **File Explorer reads again only the folders it has read** (1.6.5 Part 16 item 2; track A2's item 7(c) of 1.6.4). Every 15 s each page (on
   the Native desktop, each window) asked rudolfd for the whole home and threw away what lay below folders not read yet: with 238,334 files,
   0.8 s each time with the page frozen 0.57 s, and a home over 200,000 items was cut, so a file a Linux app deleted was never taken away
