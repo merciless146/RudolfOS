@@ -103,6 +103,7 @@ mods.append('termhelp63.js')   # 1.6.3: the Command Prompt's HELP, HELP ALL and 
 mods.append('power63.js')   # 1.6.3: Shut down, Restart and Sign out ask about unsaved work; ⏻ Power gives a choice in the browser edition (after core25.js)
 mods.append('gamemode63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 14): game mode frees the computer for the game (after game51.js, gamesleep59.js, gamemode61.js, office45.js)
 mods.append('blzbox61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 27): Blitzen's code runs, links and actions sandboxed (after blitzen26.js, blitzknow60.js, blzdev60.js)
+mods.append('winec165.js')   # 1.6.5: Wine's own C: drive in File Explorer, and where a Windows shortcut leads (after files25.js and keep29's Properties)
 mods.append('dev63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 15): Settings › Developer: its order, the administrator's rule, the trusted package keys, the pointers from the old places (after every module that adds to devPanel, secPanelS, usrPanelS, appsPanel, aboutPanel)
 mods.append('beside63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): Install beside… and Remove Rudolf OS from this drive, in Update and recovery (after settings25.js and oneapp59.js)
 mods.append('grow64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 9, item 1): Rudolf OS's partition and Make Rudolf OS larger…, in Storage and backup (after storage56.js and oneapp59.js)

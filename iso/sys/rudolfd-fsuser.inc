@@ -10,7 +10,14 @@
  *   the shared folders        /home/rudolf/{Documents,Pictures,Downloads,Games}: read and write (as before)
  *   drives and shares         /media/NAME/..., the account's open network shares: read and write (as before)
  *   the system's folders      /usr, /etc, /opt, and Debian's (PERSIST/debian/{usr,etc,opt}): read only
- *   the apps' folders         as 1.5.6 (Flathub's apps, the account's own Wine prefix, Debian's programs): read only
+ *   the apps' folders         as 1.5.6 (Flathub's apps, Debian's programs): read only
+ *   Wine's own C: drive       the account's ~/.wine/drive_c: read and write (1.6.5; read only until then), but for its windows
+ *                             folder, which is Wine's own: read only. Its first folders are places: never deleted or moved
+ *   the rest of the disk      with all=1 (1.6.5, the owner: "The file explorer needs to show everything that's on the disk. The
+ *                             portions hidden on purpose for security are not included in that"), read only: the hidden files of
+ *                             the account's own home, and for an administrator all of PERSIST and the start-up files (/live/media).
+ *                             Read as the account's own user, never as root; the places below stay never shown, and are listed by
+ *                             name alone, as "secret", so that nobody wonders what takes the space
  *   another account's folder  PERSIST/accounts/ID: an administrator only, after the administrator prompt (home/admit's
  *                             one-time answer, turned by POST fs/open into a permission for the one window that asked:
  *                             grant=, until fs/release?grant=, the session's end or 8 hours), read only, done as that
@@ -18,7 +25,7 @@
  *
  * Never, whoever asks, by any path, link or "..": rudolfd's token and state (RUN, /run), PERSIST/etc's and PERSIST/var's
  * records, the keyring and keys (a home's hidden files: .local/share/keyrings, .gnupg, .ssh, .rudolf..., and every hidden
- * file below a place), /etc's secrets (shadow, gshadow, sudoers, the SSH host keys, ssl/private, Wi-Fi's), the X cookie
+ * file below a place, but for all=1 above), /etc's secrets (shadow, gshadow, sudoers, the SSH host keys, ssl/private, Wi-Fi's), the X cookie
  * (RUN/xauth), /proc, /sys and /dev. A path is checked as written (no "..", no "." or "//", nothing hidden), then as it really
  * is (realpath, as the account's user: every link and ".." resolved; a file about to be made, by its folder), and a file or
  * folder opened is checked once more by what the kernel says it is (/proc/self/fd), so a link swapped in between reaches
@@ -39,6 +46,7 @@ static struct {
 	char acct[80], other[80];    /* the account signed in; the account whose folder is read (an administrator's) */
 	fsu_root_t r[FSU_MAXR]; int nr;
 } fsu;
+static int fsu_disk;   /* (1.6.5: all=1 asked by an administrator: the rest of the disk too; fsu_all: rudolfd.c) */
 static char fsu_debian[256] = PERSIST "/debian", fsu_shared_top[256] = "/home/rudolf";
 
 static int fsu_under(const char *p, const char *r) { size_t l = strlen(r); return l && !strncmp(p, r, l) && (!p[l] || p[l] == '/'); }
@@ -73,7 +81,20 @@ static const char *const FSU_ETC_DENY[] = { "shadow", "shadow-", "gshadow", "gsh
 	"wpa_supplicant", "iwd", "NetworkManager/system-connections", "ssh/ssh_host_*", "rudolf-confine", NULL };
 /* (inside every home: also covered by "nothing hidden", kept by name so a change there cannot open them) */
 static const char *const FSU_HOME_DENY[] = { ".local/share/keyrings", ".gnupg", ".ssh", ".pki", ".password-store", ".Xauthority",
-	".ICEauthority", ".rudolf", ".rudolf-ls.json", ".Trash", NULL };
+	".ICEauthority", ".rudolf", ".rudolf-ls.json", ".Trash",
+	/* (1.6.5: programs' own passwords and keys, now that hidden folders can be shown) */
+	".git-credentials", ".netrc", ".aws", ".kube", ".docker", ".claude/.credentials.json", ".claude.json", ".claude.json.backup", ".config/gh", ".config/rudolf-devlink", ".local/share/kwalletd", NULL };
+/* a hidden file or folder that stays a secret with all=1: REL is below a place. Rudolf OS's own (.rudolf..., the downloads' .incoming,
+   .quarantine and .accounts, a transfer's piece), wherever it is, and a program's passwords by their usual names */
+static int fsu_secret_name(const char *rel)
+{
+	static const char *const N[] = { ".incoming", ".quarantine", ".accounts", ".git-credentials", ".netrc", ".credentials.json", ".ssh", ".gnupg", ".password-store", NULL };
+	for (const char *c = rel; *c;) {
+		size_t l = strcspn(c, "/"); if (l >= 7 && !strncmp(c, ".rudolf", 7)) return 1;
+		for (int i = 0; N[i]; i++) if (strlen(N[i]) == l && !strncmp(c, N[i], l)) return 1;
+		c += l; while (*c == '/') c++; }
+	return 0;
+}
 static int fsu_rel_in(const char *rel, const char *const *L)
 {
 	for (int i = 0; L[i]; i++) {
@@ -111,7 +132,7 @@ static int fsu_denied(const char *p)
    is the same object, whatever path it has. fsu_S: the places a walk up stops at (an open share's own folder, under rudolfd's
    run folder; an account's folder, under the accounts' store), fsu_slash: / */
 typedef struct { dev_t d; ino_t i; } fsu_di_t;
-#define FSU_MAXD 128
+#define FSU_MAXD 256
 static fsu_di_t fsu_D[FSU_MAXD], fsu_S[FSU_MAXR], fsu_slash; static int fsu_nD, fsu_nS, fsu_have_slash;
 static void fsu_di_add(fsu_di_t *set, int *n, int max, const char *p)
 {
@@ -246,8 +267,11 @@ static int fsu_level(const char *p)
 	for (int i = 0; i < fsu.nr; i++) { size_t l = strlen(fsu.r[i].p); if (fsu_under(p, fsu.r[i].p) && l >= bl) { best = i; bl = l; } }
 	if (best < 0) return FSU_NO;
 	const fsu_root_t *x = &fsu.r[best];
-	if (strstr(p + bl, "/.")) return FSU_NO;   /* (nothing hidden below a place) */
-	if (x->below && !p[bl]) return FSU_RO;       /* (/media itself: the drives are listed, nothing made there) */
+	if (strstr(p + bl, "/.")) {   /* (nothing hidden below a place; with all=1 the home's own and the disk's, to read) */
+		if (!fsu_all || !(x->home || (fsu_disk && (fsu_under(p, PERSIST) || fsu_under(p, "/live/media")))) || fsu_secret_name(p + bl)) return FSU_NO;
+		if (fsu_under(p, PERSIST "/home")) return FSU_NO;   /* (the desktop's own store there: the accounts' record, the browser's data) */
+		return FSU_RO; }
+	if (x->below == 1 && !p[bl]) return FSU_RO;       /* (/media itself: the drives are listed, nothing made there) */
 	return x->lvl;
 }
 /* written plainly: absolute, no "..", "." or "//", at most 1024 characters, no control characters */
@@ -521,9 +545,17 @@ static void fsu_drive_owner_sync(void)
 
 static char *fsw_path[]; static int fsw_n;   /* (item 4: the folders fs/watch names, rudolfd-fswatch.inc) */
 /* everything about the request's doer and places; 0, or the status to answer with (why: what to say) */
+/* ID is an administrator's, by the accounts' record */
+static int fsu_id_admin(const char *id)
+{
+	dls l; if (!dls_open(&l)) return 0; char *list = dls_accounts(&l); int ok = 0;
+	for (int i = 0; list && !ok; i++) { const char *a = dj_at(list, i); if (!a) break; char x[80]; dacct_id(a, x, sizeof x); if (strcmp(x, id)) continue;
+		char *role = dj_str(dj_get(a, "r")); ok = role && !strcmp(role, "admin"); free(role); }
+	free(list); dls_close(&l); return ok;
+}
 static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 {
-	memset(&fsu, 0, sizeof fsu);
+	memset(&fsu, 0, sizeof fsu); fsu_all = fsu_disk = 0;
 	char s[80]; dlz_sess(s, sizeof s);
 	fsu.kind = !*s ? 0 : !strcmp(s, "guest") ? 2 : home_acct_ok(s) ? 1 : 0;
 	if (fsu.kind == 1) snprintf(fsu.acct, sizeof fsu.acct, "%s", s);
@@ -573,7 +605,15 @@ static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 	static const char *const SY[] = { "/usr", "/etc", "/opt", NULL };
 	for (int i = 0; SY[i]; i++) { char d[300]; fsu_add(SY[i], FSU_RO, 0, 0); snprintf(d, sizeof d, "%s%s", fsu_debian, SY[i]); fsu_add(d, FSU_RO, 0, 0); }
 	for (int i = 0; APP_VIEW_ROOTS[i]; i++) fsu_add(APP_VIEW_ROOTS[i], FSU_RO, 0, 0);
-	if (fsu.kind == 1 && *nm) { char d[400]; snprintf(d, sizeof d, "%s/%s/.wine/drive_c", au_homes, nm); fsu_add(d, FSU_RO, 0, 0); }
+	/* Wine's C: (1.6.5, the owner: "Wine's C: drive needs to be visible"): a place each, so none of these is itself deleted or moved */
+	if (fsu.kind == 1 && *nm) { static const char *const W[] = { "", "/users", "/users/rudolf", "/Program Files", "/Program Files (x86)", "/ProgramData" };
+		char h[2][300], d[400]; snprintf(h[0], sizeof h[0], "%s/%s", au_homes, nm); snprintf(h[1], sizeof h[1], "%s/%s", home_root, fsu.acct);   /* (the home's two names: the Trash goes by the second) */
+		for (int k = 0; k < 2; k++) {
+			for (size_t i = 0; i < sizeof W / sizeof *W; i++) { snprintf(d, sizeof d, "%s/.wine/drive_c%s", h[k], W[i]); fsu_add(d, FSU_RW, 0, 0); }
+			snprintf(d, sizeof d, "%s/.wine/drive_c/windows", h[k]); fsu_add(d, FSU_RO, 0, 0); } }
+	/* (1.6.5) all=1: what is hidden too, to look at and copy from */
+	{ const char *al = qparam(r->query, "all"); if (fsu.kind == 1 && al && !strcmp(al, "1") && (!strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "tree") || !strcmp(op, "hash") || !strcmp(op, "copy"))) {
+		fsu_all = 1; if (fsu_id_admin(fsu.acct)) { fsu_disk = 1; fsu_add(PERSIST, FSU_RO, 0, 2); fsu_add("/live/media", FSU_RO, 0, 2); } } }
 	if (!ro) fsu_share_group();
 	return 0;
 }
@@ -593,13 +633,14 @@ static int fsu_become(void)
 /* GET fs/places: where File Explorer's "This computer" may go for the account signed in (for the page's sidebar) */
 static void fsu_places(struct req *r)
 {
-	char why[200]; struct req q = *r; q.query[0] = 0; fsu_setup(&q, "list", why, sizeof why);
+	char why[200]; struct req q = *r; snprintf(q.query, sizeof q.query, "all=1"); fsu_setup(&q, "list", why, sizeof why);
 	str s = {0}; char nm[32] = ""; if (fsu.kind == 1 && fsu.uid != (uid_t)home_uid) au_name(fsu.uid, nm, sizeof nm);
 	sadd(&s, "{\"ok\":true,\"who\":\"%s\",\"user\":\"%s\",\"uid\":%u,\"places\":[", fsu.kind == 1 ? "account" : fsu.kind == 2 ? "guest" : "nobody", *nm ? nm : "rudolf", (unsigned)fsu.uid);
 	int k = 0;
 	for (int i = 0; i < fsu.nr; i++) {
-		const fsu_root_t *x = &fsu.r[i]; struct stat st; if (stat(x->p, &st) || !S_ISDIR(st.st_mode)) continue;
-		const char *kind = x->home ? "home" : !strcmp(x->p, "/media") ? "drives" : fsu_under(x->p, fsu_shared_top) ? "shared" : !strncmp(x->p, fsu_debian, strlen(fsu_debian)) ? "debian"
+		const fsu_root_t *x = &fsu.r[i]; struct stat st; const char *w = strstr(x->p, "/.wine/drive_c"); int mine = w && fsu.kind == 1 && *nm && fsu_under(x->p, au_homes) && !fsu_under(x->p, fsu_shared_top);
+		if ((mine && w[14]) || (w && !mine && fsu_under(x->p, home_root)) || stat(x->p, &st) || !S_ISDIR(st.st_mode)) continue;   /* (of Wine's C: the drive alone) */
+		const char *kind = x->home ? "home" : mine ? "wine" : x->below == 2 ? (!strcmp(x->p, PERSIST) ? "disk" : "boot") : !strcmp(x->p, "/media") ? "drives" : fsu_under(x->p, fsu_shared_top) ? "shared" : !strncmp(x->p, fsu_debian, strlen(fsu_debian)) ? "debian"
 			: (!strcmp(x->p, "/usr") || !strcmp(x->p, "/etc") || !strcmp(x->p, "/opt")) ? "system" : "app";
 		sadd(&s, "%s{\"path\":", k++ ? "," : ""); sjson(&s, x->p); sadd(&s, ",\"kind\":\"%s\",\"write\":%s}", kind, x->lvl == FSU_RW ? "true" : "false");
 	}
