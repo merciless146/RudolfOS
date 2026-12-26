@@ -69,12 +69,22 @@ def disk_home(h, m, w, q, b):
         made = not os.path.isdir(root); os.makedirs(root, exist_ok=True); return h.j({'ok': True, 'message': 'made' if made else 'opened'})
     if w in ('home/lock', 'home/forget', 'home/restore') and m == 'POST': return h.j({'ok': True, 'message': w})
     if w == 'home/recovered': return h.j({'ok': True, 'items': []})
-    if w == 'home/tree':
+    if w in ('home/tree', 'home/list'):
+        # (1.6.5, track A2 item 7(c): the page reads folders by themselves now, so as rudolfd: path= the folder below the home (404 when
+        # it is not one), home/list one level, nodot=1 leaves out names that start with a dot)
+        top = root; rel = (a.get('path') or [''])[0]; nd = (a.get('nodot') or [''])[0] == '1'
+        if rel:
+            top = at('path')
+            if not top or not os.path.isdir(top): return h.err(404, 'no such folder')
         items = []
-        for d, ds, fs in os.walk(root):
+        for d, ds, fs in os.walk(top):
+            if nd: ds[:] = [n for n in ds if not n.startswith('.')]
             for n in ds: f = os.path.join(d, n); items.append({'p': os.path.relpath(f, root), 'd': 1})
-            for n in fs: f = os.path.join(d, n); items.append({'p': os.path.relpath(f, root), 's': os.path.getsize(f), 'v': ver(f)})
-        return h.j({'ok': True, 'items': items})
+            for n in fs:
+                if nd and n.startswith('.'): continue
+                f = os.path.join(d, n); items.append({'p': os.path.relpath(f, root), 's': os.path.getsize(f), 'v': ver(f)})
+            if w == 'home/list': break
+        return h.j({'ok': True, 'items': items, 'more': False})
     if w == 'home/read':
         f = at('path')
         if not f or not os.path.isfile(f): return h.err(404, 'no such file')
@@ -104,7 +114,7 @@ def disk_home(h, m, w, q, b):
         elif os.path.isdir(f): shutil.copytree(f, t, dirs_exist_ok=True)
         else: shutil.copyfile(f, t)
         return h.j({'ok': True, 'v': ver(t) if os.path.isfile(t) else ''})
-    if w in ('home/list', 'home/hash', 'home/link', 'home/adopt'): return h.j({'ok': True, 'items': []})
+    if w in ('home/hash', 'home/link', 'home/adopt'): return h.j({'ok': True, 'items': []})
     return False
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.0'

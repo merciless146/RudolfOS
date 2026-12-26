@@ -10,7 +10,7 @@
    - when that set changes (a folder opened, a window closed), the new stream is asked for first, and the old one closed once the new
      one's first line ("ready") came, so nothing falls in between; every folder new in it is read again after that line;
    - "changed": a drive's folder in view is read again (fs/list) and drawn again only if what it holds changed, its scroll, focus and
-     the selection of what is still there kept; a folder of the home: the home read again (home56.js's hdRefresh), which redraws C:\
+     the selection of what is still there kept; a folder of the home: that folder read again (home56.js's hdRefresh, 1.6.5), which redraws C:\
      and the desktop; a name being typed in a window holds its redraw until it is done;
    - "gone": a window showing that folder goes up a level and says why (deleted, moved or renamed, no longer this account's to open); a
      drive's top folder unmounted: the window goes to the home and says the drive is no longer there; a folder of C:\ gone from the
@@ -74,11 +74,16 @@ function fwDone(s,end){for(const M of [FW.nx,FW.st])if(M.get(s.g)===s)M.delete(s
 const fwLive=f=>{const s=FW.st.get(f.grant);return!!(s&&s.ready&&s.live.has(f.path))};
 /* a name being typed in a File Explorer window: no redraw under it */
 const fwTyping=()=>{const a=document.activeElement;return!!(a&&a.tagName=='INPUT'&&a.closest('.xc'))};
-function fwChanged(g,p){if(!g&&fwUnder(p,fwHomeRoot()))fwHome();
+function fwChanged(g,p){const h=fwHomeRoot();if(!g&&fwUnder(p,h))fwHome(null,p.slice(h.length+1));
  for(const W of fwWins())for(const pn of fwShown(W))if(pn.remote&&pn.remote.path==p&&(pn.remote.grant||'')==g)fwRead(W,pn)}
 /* the home read again (home56.js), once for many lines, never while it is being read or written */
-function fwHome(ms){clearTimeout(FW.homeT);FW.homeT=setTimeout(async()=>{if(fwTyping()||typeof HD!='object'||HD.busy)return fwHome(400);
-  try{await HD.chain;await hdRefresh()}catch(e){}fwLostAll()},ms==null?150:ms)}
+/* (1.6.5, track A2 item 7(c)) a folder that changed (rel: its place in the home): that folder alone read again (one level, as it is
+   watched); with none named (a folder gone, a window used without a stream), every folder the page has read */
+function fwHome(ms,rel){if(rel==null)FW.homeAll=1;else(FW.homeRels||(FW.homeRels=new Set())).add(rel);fwHomeGo(ms)}
+function fwHomeGo(ms){clearTimeout(FW.homeT);FW.homeT=setTimeout(async()=>{if(fwTyping()||typeof HD!='object'||HD.busy)return fwHomeGo(400);
+  const all=FW.homeAll,rels=[...(FW.homeRels||[])];FW.homeAll=0;FW.homeRels=null;
+  try{await HD.chain;if(HD.busy){if(all)FW.homeAll=1;else rels.forEach(r=>(FW.homeRels||(FW.homeRels=new Set())).add(r));return fwHomeGo(400)}
+   await hdRefresh(all?{}:{only:rels})}catch(e){}fwLostAll()},ms==null?150:ms)}
 /* a drive's folder in view read again; drawn again only when what it holds changed */
 const fwSig=a=>JSON.stringify((a||[]).map(i=>[i.name,!!i.dir,i.size||0,i.mtime||0,!!i.bad]).sort());
 async function fwRead(W,pn){const A=W.__fw,at=pn.remote&&pn.remote.path;if(!at)return;if(A.reading==pn){pn.fwAgain=1;return}

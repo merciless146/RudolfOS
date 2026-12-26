@@ -13,6 +13,8 @@
 //   5. a save with all of that: under 100 ms (it compared every file of the home before)
 //   6. the 15 s re-read: nothing added below a folder not read yet; a folder a Linux app made at the top comes as one not read yet; a file
 //      a Linux app put in a folder read comes in
+//   6b to 6e (1.6.5, item 7(c)): the re-read reads only the folders read (no walk of the whole home), takes away a file deleted in one,
+//      leaves out a folder fs/watch tells about, and reads that one alone when it changes
 //   7. a folder not read yet renamed in File Explorer: one home/rename on the disk, everything in it still there under the new name;
 //      nothing deleted, nothing copied file by file
 //   8. a folder read whose sub-folder is not read yet, cut and pasted into another: everything on the disk under the new place
@@ -185,6 +187,27 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   r = await q(`(async()=>{await uuuntil(()=>!HD.busy,30000);await hdRefresh();await uuuntil(()=>!HD.busy,30000);await hdRefresh();const F=HOME['Freebuff-local'];return {lm:hdUnread(HOME.Applemade),lmn:Object.keys(HOME.Applemade||{}).length,p1:Object.keys(F.node_modules.p0001).length,nl:typeof F['new-from-linux.txt'],snap:HD.snap.size}})()`);
   ok('6. the 15 s re-read: nothing added below a folder not read yet; a new folder at the top comes as one not read yet; a new file in a folder read comes in', r.lm && r.lmn == 0 && r.p1 == 0 && r.nl == 'string' && r.snap < 3000, r);
 
+  // 6b to 6e (1.6.5 Part 16 item 2, track A2 item 7(c)): the 15 s re-read reads the folders read, by themselves, never the whole home
+  n0 = CALLS.length;
+  r = await q(`(async()=>{await uuuntil(()=>!HD.busy,30000);let gap=0,last=performance.now();const iv=setInterval(()=>{const t=performance.now();gap=Math.max(gap,t-last);last=t},5);
+    const t=performance.now();await hdRefresh({tick:1});const ms=performance.now()-t;clearInterval(iv);return {ms:Math.round(ms),gap:Math.round(gap)}})()`);
+  c = CALLS.slice(n0).filter(x => /home\/(tree|list)/.test(x));
+  const whole = c.filter(x => /^GET home\/tree\?/.test(x) && !/&path=/.test(x)), below = c.filter(x => /path=Freebuff-local%2Fnode_modules%2Fp0/.test(x));
+  ok(`6b. the 15 s re-read: no walk of the whole home (${c.length} requests, each a folder read: ${r.ms} ms, the page's longest pause ${r.gap} ms; it was 0.8 s and 0.57 s)`,
+    c.length > 0 && !whole.length && !below.length && c.some(x => /home\/list\?acct=u-ann&nodot=1$/.test(x)) && c.some(x => /home\/list\?.*path=Freebuff-local%2Fnode_modules$/.test(x)) && r.gap < 100, {r, c});
+  m.delete('Freebuff-local/top0.txt'); m.set('Freebuff-local/node_modules/p0002/f0.js', {b: Buffer.from('changed'), v: 'vchg'});
+  r = await q(`(async()=>{await uuuntil(()=>!HD.busy,30000);await hdRefresh({tick:1});const F=HOME['Freebuff-local'];return {top0:typeof F['top0.txt'],top1:typeof F['top1.txt'],p2:hdUnread(F.node_modules.p0002),n:Object.keys(F.node_modules.p0002).length}})()`);
+  ok('6c. ...a file a Linux app deleted in a folder read goes from the page; a folder not read yet stays so, nothing of it read', r.top0 == 'undefined' && r.top1 == 'string' && r.p2 && r.n == 0 && m.has('Freebuff-local/top1.txt'), r);
+  /* a folder told of by fs/watch (Documents, as when a window shows it): left out of the 15 s re-read; read alone when it changes */
+  m.set('Documents/watched.txt', {b: Buffer.from('w'), v: 'vw'}); n0 = CALLS.length;
+  r = await q(`(async()=>{fwStop('');const w=fwWant().get('')||[];FW.st.set('',{g:'',key:w.join('\\n'),a:w,ctl:new AbortController(),live:new Set([HD_ROOT+HD.acct+'/Documents']),remote:new Set(),ready:1,t:Date.now()});await uuuntil(()=>!HD.busy,30000);await hdRefresh({tick:1});return {w:typeof HOME.DOCUMENTS['watched.txt']}})()`);
+  c = CALLS.slice(n0).filter(x => /home\/(tree|list)/.test(x));
+  ok('6d. ...a folder fs/watch tells about is left out of the 15 s re-read', r.w == 'undefined' && c.length && !c.some(x => /path=Documents(&|$)/.test(x)), {r, c});
+  n0 = CALLS.length;
+  r = await q(`(async()=>{fwChanged('',HD_ROOT+HD.acct+'/Documents');const ok=await uuuntil(()=>typeof HOME.DOCUMENTS['watched.txt']=='string',5000);fwStop('');return {ok:!!ok}})()`);
+  c = CALLS.slice(n0).filter(x => /home\/(tree|list)/.test(x) && !/path=\./.test(x));   /* (not C:'s own fold nor the Trash's, which come late on a slow runner) */
+  ok('6e. ...and when it tells that the folder changed, that folder alone is read (one level), and the file comes in', r.ok && c.length == 1 && /^GET home\/list\?acct=u-ann&nodot=1&path=Documents$/.test(c[0]), {r, c});
+
   // 7. a folder not read yet renamed in File Explorer
   n0 = CALLS.length;
   r = await q(`(async()=>{await uuOPEN(homePath());uuSEL('Keep');uuX().body.querySelector('.rn').click();await new Promise(r=>setTimeout(r,200));const i=uuX().body.querySelector('.xc input');if(!i)return {noinput:1};
@@ -255,7 +278,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   ok('14. the chooser: a folder not read yet opened in it shows its files', r.rows && r.rows.includes('l.txt'), r);
 
   // 15
-  const lost = [...disk0].filter(k => !m.has(k) && !/^(Keep|Projects|Trashme|Usbmove|Unknown)(\/|$)/.test(k));
+  const lost = [...disk0].filter(k => !m.has(k) && !/^(Keep|Projects|Trashme|Usbmove|Unknown)(\/|$)/.test(k) && k != 'Freebuff-local/top0.txt');   /* (top0: deleted by the test, 6c) */
   ok('15. nothing on the disk lost by any of it (besides what was moved), and no page errors', !lost.length && !errs.length, {lost: lost.slice(0, 5), errs});
   await b.close(); srv.close(); const k = R.filter(Boolean).length; console.log(`${k}/${R.length} passed`); process.exit(k == R.length ? 0 : 1);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1) });
