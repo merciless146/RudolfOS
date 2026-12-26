@@ -195,14 +195,14 @@ mkdir -p /run/rudolf || { echo "FAIL /run/rudolf"; exit 1; }
 D=/persist/debian
 SRC=${ART:-$T/art}
 if [ ! -f "$SRC/trixie/oci/blobs/rootfs.tar.gz" ]; then
-	git clone -q --depth 1 --branch dist-amd64 --filter=blob:none --sparse https://github.com/debuerreotype/docker-debian-artifacts "$SRC" 2>/dev/null && git -C "$SRC" sparse-checkout set trixie 2>/dev/null || { echo "SKIP: Debian's image could not be fetched"; echo "0/0 passed"; exit 0; }
+	git clone -q --depth 1 --branch dist-amd64 --filter=blob:none --sparse https://github.com/debuerreotype/docker-debian-artifacts "$SRC" </dev/null 2>/dev/null && git -C "$SRC" sparse-checkout set trixie </dev/null 2>/dev/null || { echo "SKIP: Debian's image could not be fetched"; echo "0/0 passed"; exit 0; }
 fi
 mkdir -p "$D" && tar -C "$D" --numeric-owner -xzf "$SRC/trixie/oci/blobs/rootfs.tar.gz" || { echo "FAIL the Debian image"; exit 1; }
 R=$D HERE=$T/iso bash "$T/settings.sh" > "$T/settings.log" 2>&1 || { echo "FAIL mkdebian.sh's settings"; tail -20 "$T/settings.log"; exit 1; }
 cp -L /etc/resolv.conf "$D/etc/resolv.conf" 2>/dev/null || true
 mkdir -p "$D/dev/pts" "$D/proc"
 mount --bind /proc "$D/proc" && mount --bind /dev "$D/dev" && mount --bind /dev/pts "$D/dev/pts" || { echo "FAIL bind /proc and /dev"; exit 1; }
-chroot "$D" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive HOME=/root TERM=dumb sh -c 'apt-get -q update && apt-get -q install -y --no-install-recommends sudo strace gdb linux-perf ca-certificates && apt-get clean' > "$T/apt.log" 2>&1
+chroot "$D" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive HOME=/root TERM=dumb sh -c 'apt-get -q update && apt-get -q install -y --no-install-recommends sudo strace gdb linux-perf ca-certificates && apt-get clean' > "$T/apt.log" 2>&1 < /dev/null
 ARC=$?
 printf 'root:%s\nrudolf:%s\n' "$PW" "$PW" | chroot "$D" /usr/sbin/chpasswd >> "$T/apt.log" 2>&1
 CRC=$?
