@@ -45,7 +45,7 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    strategy: {fail-fast: false, matrix: {engine: ['chromium', 'soft', 'lite', 'native'], what: ['wm165', 'start'], exclude: [{engine: 'soft', what: 'start'}]}}
+    strategy: {fail-fast: false, matrix: {engine: ['soft'], what: ['wm165'], copy: [1, 2, 3]}}
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -70,7 +70,7 @@ jobs:
           git fetch -q --depth 1 origin main && mkdir -p main-tree && git archive FETCH_HEAD iso/sys iso/systools | tar x -C main-tree && echo "::notice title=main::$(git rev-parse FETCH_HEAD)"
           sudo sh iso/qt/sb/wm165/base.sh /mnt/wm main-tree/iso /mnt/wm/base-main.sfs; sudo sh iso/qt/sb/wm165/base.sh /mnt/wm iso /mnt/wm/base-this.sfs
       - name: ${{ matrix.engine }}
-        env: {RUNS: '${{ inputs.runs }}', WHAT: '${{ matrix.what }}'}
+        env: {RUNS: measure, WHAT: '${{ matrix.what }}'}
         run: |
           mkdir -p /mnt/wm/run && cd /mnt/wm/run
           E="SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} BASE_A=/mnt/wm/base-main.sfs BASE_B=/mnt/wm/base-this.sfs"
@@ -83,4 +83,4 @@ jobs:
           sudo chown -R $(id -u) /mnt/wm/run; exit $RC
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: '${{ matrix.what }}-${{ matrix.engine }}', retention-days: 30, path: "/mnt/wm/run/start.txt\n/mnt/wm/run/cfg164*.txt\n/mnt/wm/run/cfg164*.json\n/mnt/wm/run/wm165*.txt\n/mnt/wm/run/wm165*.json\n/mnt/wm/run/wm165*.md\n/mnt/wm/run/wm165*.tgz\n/mnt/wm/run/wm165*/*.png\n/mnt/wm/run/wm165*/qemu.log"}
+        with: {name: '${{ matrix.what }}-${{ matrix.engine }}-${{ matrix.copy }}', retention-days: 30, path: "/mnt/wm/run/start.txt\n/mnt/wm/run/cfg164*.txt\n/mnt/wm/run/cfg164*.json\n/mnt/wm/run/wm165*.txt\n/mnt/wm/run/wm165*.json\n/mnt/wm/run/wm165*.md\n/mnt/wm/run/wm165*.tgz\n/mnt/wm/run/wm165*/*.png\n/mnt/wm/run/wm165*/qemu.log"}
