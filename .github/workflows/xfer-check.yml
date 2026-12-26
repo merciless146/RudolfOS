@@ -44,7 +44,7 @@ on:
   workflow_dispatch:
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
-    paths: ['desktop/files25.js', 'desktop/xfer61.js', 'desktop/oneapp59.js', 'desktop/dl27.js', 'desktop/drivecopy60.js', 'iso/sys/rudolfd.c', 'iso/www/index.html',
+    paths: ['desktop/files25.js', 'desktop/winec165.js', 'iso/qt/shell2/winec165_t.js', 'desktop/xfer61.js', 'desktop/oneapp59.js', 'desktop/dl27.js', 'desktop/drivecopy60.js', 'iso/sys/rudolfd.c', 'iso/www/index.html',
       'iso/qt/host/fsxfer161_t.sh', 'iso/qt/host/fixtures/fsxfer.c', 'iso/sys/rudolfd-fsuser.inc', 'iso/qt/host/fsuser164_t.sh', 'iso/qt/host/fixtures/fsuserapi.c', 'iso/sys/rudolfd-trash.inc', 'iso/qt/host/trash164_t.sh', 'iso/sys/rudolfd-fswatch.inc', 'iso/qt/host/fswatch164_t.sh', 'iso/sys/rudolfd-fsperm.inc', 'iso/qt/host/fsperm164_t.sh', 'iso/qt/host/fssearch_t.sh', 'iso/qt/host/fxdrive164_t.sh', 'iso/qt/host/fixtures/fxdriveapi.c', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/devplug', 'iso/qt/shell2/xdrag161_t.js', 'iso/qt/webkit/xdrag61_ci.py', '.github/workflows/xfer-check.yml',
       'desktop/deskxfer61.js', 'desktop/shell25.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/explorer-desk161_t.js', 'iso/qt/host/xdesk161_t.sh', 'iso/qt/native/explorer-desk161_std.js',
       'desktop/fsperm64.js', 'iso/qt/shell2/fsperm164_steps.js', 'iso/qt/shell2/fsperm164_t.js', 'iso/qt/webkit/fsperm164_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/native/fsperm164_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/host/fixtures/fsperm_rd.py',
@@ -98,6 +98,8 @@ jobs:
         run: node iso/qt/shell2/xdrag161_t.js
       - name: File Explorer to the desktop (dragging, Paste), Native's pages (1.6.1 Part 28)
         run: node iso/qt/shell2/explorer-desk161_t.js
+      - name: "Wine's C: drive, the hidden folders and the disk; where a Windows shortcut leads (1.6.5)"
+        run: node iso/qt/shell2/winec165_t.js
       - name: Properties › Permissions, Trusted Types enforced (1.6.4 Part 20, item 3)
         run: node iso/qt/shell2/fsperm164_t.js "" $PWD/perm-pics
       - if: always()
