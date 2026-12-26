@@ -671,6 +671,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    nothing). The 15 s timer leaves out a folder fs/watch tells about now; a "changed" line reads that folder alone (fswatch64.js fwHome).
    Found on the way: with a home over 200,000 items no deletion by a Linux app was ever seen, anywhere (the whole tree was cut, so nothing
    counted as deleted): now it is, in every folder read. `homelazy164_t.js` 6b to 6e (27/27; 23/27 on main). 8 is next.
+   **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
+   security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
+   day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
+   writing there), and removing a Windows program by its own uninstaller from Settings › Apps.
 3. **File Explorer as a native program** (track NF; item 17 of that list): steps 2 to 5. Step 1 is in 1.6.4, built and tested but
    **opened by nothing**; 1.6.4's Native uses the page's File Explorer. Each PR wants a fresh Claude session's review.
    What it must match from task A2's changes (2026-12-25): nothing yet (fx165-a2-lsrace changes no part of File Explorer).

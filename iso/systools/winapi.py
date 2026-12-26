@@ -240,7 +240,6 @@ def is_request(p, exact=None, pre=None):
 # the requests no window of the desktop asks for, each with who does (the audit fails on one that is in neither, so a request
 # a window asks for in a way the readers above cannot see is found here, before "on" refuses it)
 ASKED_BY_NONE = {
-    'fs/places': "1.6.4 Part 20, item 2: This computer's places for the account signed in; File Explorer's sidebar (Freebuff's page, item 9) asks for it next",
     'fs/open': "1.6.4 Part 20, item 2: another account's folder opened for one window (home/admit's one-time answer turned into that window's permission); File Explorer's page (Freebuff's) asks for it next",
     'fs/release': "1.6.4 Part 20, item 2: that window's permission ended when it closes (grant=); File Explorer's page (Freebuff's) asks for it next",
     'csp/report': "the browser itself (the page's Content-Security-Policy report-uri; its GET, the counts, by the host tests)",

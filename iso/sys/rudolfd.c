@@ -948,6 +948,7 @@ static int dl_copy_at(int sd, const char *sn, int dd, const char *dn, long long 
    that is the signed-in account's Linux user (never root): FSU_RO a place it may read, FSU_RW one it may also change; the
    files' own permissions decide the rest */
 enum { FSU_NO = 0, FSU_RO = 1, FSU_RW = 2 };
+static int fsu_all; static int fsu_level(const char *p);   /* (1.6.5: all=1, what is hidden listed and read too; what a path may be) */
 static int fsu_ok(const char *p, int want);           /* p (lexically and as it really is: links, "..") reachable at WANT */
 static int fsu_fd_ok(int fd, int want);               /* what an open descriptor really is, reachable at WANT */
 static int fsu_listed(const char *fp);                /* an entry a list, tree or search may name */
@@ -967,7 +968,7 @@ static void fs_do(struct req *r, const char *op)
 	if (!strcmp(op, "copy") || !strcmp(op, "move")) {
 		char *fa = qparam(r->query, "from"), *ta = qparam(r->query, "to");
 		/* (nothing hidden either: Downloads/.accounts, .incoming and .quarantine are rudolfd's own) */
-		if (!fa || !ta || strstr(fa, "/.") || strstr(ta, "/.") || strstr(fa, ".rudolf-tmp") || strstr(ta, ".rudolf-tmp")
+		if (!fa || !ta || (!fsu_all && strstr(fa, "/.")) || strstr(ta, "/.") || strstr(fa, ".rudolf-tmp") || strstr(ta, ".rudolf-tmp")
 			|| !fsu_ok(fa, !strcmp(op, "move") ? FSU_RW : FSU_RO) || !fsu_ok(ta, FSU_RW) || !fsu_parent_safe(fa) || !fsu_parent_safe(ta)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
 		size_t fl = strlen(fa); if (!strncmp(ta, fa, fl) && (ta[fl] == '/' || !ta[fl])) { reply_err(r->fd, 400, "a folder cannot go inside itself"); return; }
 		struct stat st; if (lstat(fa, &st) || S_ISLNK(st.st_mode)) { reply_err(r->fd, 404, "not found"); return; }
@@ -1000,10 +1001,13 @@ static void fs_do(struct req *r, const char *op)
 		struct dirent *e;
 		int first = 1;
 		while ((e = readdir(d))) {
-			if (e->d_name[0] == '.') continue;   /* hidden: also Downloads/.incoming and .quarantine */
+			if (e->d_name[0] == '.' && (!fsu_all || !e->d_name[1] || !strcmp(e->d_name, ".."))) continue;   /* hidden: also Downloads/.incoming and .quarantine */
 			char fp[2200];
 			struct stat st;
 			snprintf(fp, sizeof fp, "%s/%s", path, e->d_name);
+			/* (1.6.5, all=1: a place never shown is named, and nothing more is said of it) */
+			if (fsu_all && (fsu_level(fp) < FSU_RO || (!lstat(fp, &st) && fsu_never(&st)) || (e->d_type == DT_DIR && access(fp, R_OK | X_OK)))) {
+				sadd(&s, "%s{\"name\":", first ? "" : ","); sjson(&s, e->d_name); sadd(&s, ",\"dir\":%s,\"size\":0,\"mtime\":0,\"bad\":\"secret\"}", e->d_type == DT_DIR ? "true" : "false"); first = 0; continue; }
 			if (!fsu_listed(fp) || (!lstat(fp, &st) && fsu_never(&st))) continue;   /* (1.6.4 Part 20: the places never shown, whoever asks; by name, and by device and inode) */
 			/* (2026-11-19, a grandfather's old HP: his OneDrive folder showed only desktop.ini) what cannot be read is listed
 			   too, not left out: a Windows link that leads off the drive ("link"), or an entry the drive's file system cannot
@@ -1055,9 +1059,9 @@ static void fs_do(struct req *r, const char *op)
 			char dir[1100]; snprintf(dir, sizeof dir, "%s", stack[--sp]);
 			DIR *d = opendir(dir); if (!d) continue; struct dirent *e;
 			while ((e = readdir(d)) && n < 20000) {
-				if (e->d_name[0] == '.' || strstr(e->d_name, ".rudolf-tmp")) continue;
+				if ((e->d_name[0] == '.' && (!fsu_all || !e->d_name[1] || !strcmp(e->d_name, ".."))) || strstr(e->d_name, ".rudolf-tmp")) continue;
 				char fp[2200]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name);
-				if (lstat(fp, &st) || S_ISLNK(st.st_mode) || !fsu_listed(fp) || fsu_never(&st)) continue;
+				if (lstat(fp, &st) || S_ISLNK(st.st_mode) || !fsu_listed(fp) || fsu_never(&st) || (fsu_all && fsu_level(fp) < FSU_RO)) continue;
 				int isd = S_ISDIR(st.st_mode);
 				sadd(&s, "%s{\"p\":", n ? "," : ""); sjson(&s, fp + base + 1);
 				sadd(&s, ",\"dir\":%s,\"size\":%lld,\"mtime\":%lld}", isd ? "true" : "false", (long long)st.st_size, (long long)st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000);
