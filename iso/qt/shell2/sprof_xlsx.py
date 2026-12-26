@@ -12,8 +12,9 @@ esc = lambda s: str(s).replace('&', '&amp;').replace('<', '&lt;').replace('>', '
 HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 LIST = [('Pears', 4, 'east'), ('Apples', 7, 'west'), ('Pears', 2, 'east'), ('Plums', 9, 'east')]
 # cell: (formula as Excel stores it, saved value, attributes of <f>, attributes of <c>)
+# (BAHTTEXT stands for "a function SpreadsheetPro lacks": the plan leaves it out for good; its value here is made up)
 F = {
-    'E2': ('SUBTOTAL(9,B2:B5)', 22), 'E3': ('IFERROR(AVEDEV(B2:B5),"")', 2.5), 'E4': ('E2*2', 44),
+    'E2': ('BAHTTEXT(B2:B5)', 22), 'E3': ('IFERROR(AVEDEV(B2:B5),"")', 2.5), 'E4': ('E2*2', 44),
     'E5': ('_xlfn.XLOOKUP("Plums",A2:A5,B2:B5)', 9), 'E6': ('_xlfn.IFS(B2>5,"many",TRUE,"few")', 'few'),
     'E7': ('_xlfn.TEXTJOIN("; ",TRUE,A2:A3)&" _xlfn.IFS("', 'Pears; Apples _xlfn.IFS('), 'E8': ('_xlfn.CONCAT(A2,A3)', 'PearsApples'),
     'E9': ('_xlfn.MAXIFS(B2:B5,C2:C5,"east")-_xlfn.MINIFS(B2:B5,C2:C5,"east")', 7), 'E10': ('_xlfn.SWITCH(B2,4,"four","other")', 'four'),

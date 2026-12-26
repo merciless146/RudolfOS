@@ -110,7 +110,11 @@ function spXCfOut(s,dxf){const n=s.cf.length,q=t=>offX('"'+String(t).replace(/"/
 const SP_SCALE=['#f8696b','#ffeb84','#63be7b'],spHex=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c.slice(1).toUpperCase():'000000';
 /* ---- filter, page, comments: written ---- */
 /* the rows a filter hides: {row: 1} */
-function spFilterHides(s){const F=s.filter,h={};if(!F)return h;const cs=Object.entries(F.cr||{}).filter(([,a])=>Array.isArray(a)).map(([c,a])=>[+c,new Set(a)]);if(cs.length)for(let r=F.r0+1;r<=F.r1;r++)if(cs.some(([c,a])=>!a.has(spText(s.cells.get(spK(r,c))))))h[r]=1;return h}
+/* the last row a filter decides on: a row of totals right under the list (SUBTOTAL) is in the list's block but is never hidden, as in Excel */
+function spFilterEnd(s){const F=s.filter;if(F.r1>F.r0+1)for(let c=F.c0;c<=F.c1;c++)if(SPE.isTotal(s.cells.get(spK(F.r1,c))))return F.r1-1;return F.r1}
+/* every change worked out, then the rows each filter hides looked at again: when they differ, the totals of the rows in view follow */
+function spRecalc(b,changed){SPE.recalc(b,changed);let d=false;for(const s of b.sheets){const h=spFilterHides(s),o=s._fh||{},k=Object.keys(h);if(k.length!=Object.keys(o).length||k.some(r=>!o[r]))d=true;s._fh=h}if(d)SPE.recalc(b,[],true)}
+function spFilterHides(s){const F=s.filter,h={};if(!F)return h;const cs=Object.entries(F.cr||{}).filter(([,a])=>Array.isArray(a)).map(([c,a])=>[+c,new Set(a)]);if(cs.length)for(let r=F.r0+1,z=spFilterEnd(s);r<=z;r++)if(cs.some(([c,a])=>!a.has(spText(s.cells.get(spK(r,c))))))h[r]=1;return h}
 function spXFilterOut(s){const F=s.filter;if(!F)return'';const cs=Object.entries(F.cr||{}).filter(([c,a])=>Array.isArray(a)&&+c>=F.c0&&+c<=F.c1).sort((a,b)=>a[0]-b[0]);
  return`<autoFilter ref="${spRangeStr(F)}">${cs.map(([c,a])=>`<filterColumn colId="${c-F.c0}"><filters${a.includes('')?' blank="1"':''}>${a.filter(v=>v!=='').map(v=>`<filter val="${offX(v)}"/>`).join('')}</filters></filterColumn>`).join('')}</autoFilter>`}
 const spFits=P=>!!(P.size||P.land||P.area||P.rep||P.fit)&&P.fit!==false;
