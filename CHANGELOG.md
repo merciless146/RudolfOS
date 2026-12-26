@@ -28,7 +28,8 @@ Every change, newest first, for those who build and check Rudolf OS.
   times in ten seconds, and a key or a drag waited for each answer. A thread of its own asks now; what is done with an answer is still done where
   it was. An answer older than what has happened since (something written, the screen locked, another account signed in) is let go and asked
   for again. The screen saver, the lock and sleep are still decided on answers asked for at that moment. With every answer 30 ms late, 95 of 100
-  letters in Notepad are on the screen within 5 ms, before within 43, and the slowest within 6, before 763. Checked by `poll165_t.sh` (rudolfd
+  letters in Notepad are on the screen within 5 ms, before within 43, and the slowest within 6, before 763. In QEMU on
+  the real system the slowest of 240 letters took 28 ms, before 105 to 143. Checked by `poll165_t.sh` (rudolfd
   slow, and stopped altogether) in `lag165-check.yml`; numbers in docs/latency-1.6.5.md. What is asked once, as something opens or changes, is still
   waited for.
 - **File Explorer never shows a part of a folder without saying so** (the functions check of 2026-12-24, its health.log line). rudolfd lists at

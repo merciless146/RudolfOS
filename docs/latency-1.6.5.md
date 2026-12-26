@@ -76,9 +76,41 @@ KVM; 100 inputs a case in five rounds; two runs on two machines (51799305919, 51
 - **Behind a dragged window the desktop is drawn again about 4 ms after the window has moved.** A compositor (Part 11) should end that, with
   both changing in the same frame.
 - **The main loop is free when nothing else goes on** (a wait of 0.5 to 2 ms). These cases do not show what a slow answer from rudolfd does
-  to it, because the stand-in answers at once: item 4 measures that by itself.
+  to it, because the stand-in answers at once: item 4 measures that by itself (below).
 - **The state file was already written only for tests** (`RUDOLF_NATIVE_STATE`), so that half of item 4 is done. With it on, a key in
   Notepad takes about 1 ms longer, so it is not written while anything is timed.
+
+## Item 4, first half: the regular questions to rudolfd, off the drawing thread
+Until now the thread that draws asked rudolfd its regular questions itself (settings, network, volume, battery, microphone...: some twenty in
+ten seconds) and could do nothing else until each answer came. A thread of its own asks now.
+
+**In QEMU, the beta 2026122518 with the real rudolfd** (run 51885639017): the same source built twice, once with `-DPOLL_HELD` (it asks as before), in
+turns on one machine; 240 letters and 240 steps of a drag each turn. Milliseconds.
+
+| Turn | the drawing thread waited for rudolfd | letter p50, p95, slowest | drag p50, p95, slowest |
+|---|---|---|---|
+| 1, as before | 1958 in 145 s | 15.2, 22.1, 104.7 | 1.4, 2.7, 48.6 |
+| 2, this change | 0 in 146 s | 15.6, 22.4, 27.9 | 1.2, 1.4, 6.0 |
+| 3, as before | 2090 in 146 s | 15.2, 23.7, 143.2 | 1.4, 2.8, 57.9 |
+| 4, this change | 0 in 145 s | 15.4, 22.2, 28.7 | 1.3, 2.7, 3.0 |
+
+So on a computer with nothing else to do the usual letter is no quicker: what goes is the stall now and then. The longest single waits
+before were `power/status` (52 ms, every 10 s), `mic` (13 to 91) and `volume` (11 to 13).
+
+**Under Xvfb, with every answer of the stand-in rudolfd made late** (run 51874261249; main at 4a7f20cc and this change in turns, 120 inputs each):
+
+| Every answer late by | | letter p95 | letter slowest | drag p95 | drag slowest | not seen within a second (of 240) |
+|---|---|---|---|---|---|---|
+| 30 ms | main | 42.9, 35.0 | 763, 754 | 29.4, 16.9 | 299, 345 | 0, 0 |
+| | this | 4.8, 5.0 | 5.9, 5.6 | 0.5, 0.4 | 0.9, 0.8 | 0, 0 |
+| 250 ms | main | 654.5, 650.8 | 927, 997 | 392.4, 390.5 | 905, 611 | 61, 61 |
+| | this | 4.8, 4.5 | 5.4, 4.7 | 0.5, 0.4 | 0.8, 0.8 | 0, 0 |
+
+With rudolfd stopped altogether a letter and a drag are as quick as ever (`poll165_t.sh` 12). With answers at once the seven cases above are within
+0.3 ms of main's (medians). It costs 0.2 MB (97.5 MB against 97.3, the sign-in screen) and no more of the processor (0.74 and 0.81 s a
+minute against 0.84 and 0.81).
+
+Still asked by the drawing thread: what is asked once, as something opens or changes (the plan's Part 6, item 4, lists it).
 
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.
