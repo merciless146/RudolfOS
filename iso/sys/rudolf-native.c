@@ -183,7 +183,7 @@ static int http_ask(const char *method, const char *path, const void *body, size
      - another account is signed in, or the screen was locked or unlocked.
    (not one with "keep": it tells rudolfd something, and its answer is for what it told.) */
 enum { POLLQ = 4 };
-typedef struct Poll { GSourceFunc use; GSourceFunc ask; int keep;   /* what uses the answers; what asks (again) */
+typedef struct Poll { GSourceFunc use; GSourceFunc ask; int keep, own;   /* what uses the answers; what asks (again); own: a thread of its own, never behind four slow answers */
 	int n; struct { const char *m; char p[200]; int code; GByteArray *b; } q[POLLQ]; int fly, stale, wgen, locked; char who[80]; } Poll;
 static Poll *PIN; static GSList *PFLY; static GThread *MAIN_T; static int WGEN; static int POLL_DROP, POLL_N;
 /* (for the tests, with the input delay's readout: what the main thread itself waited for, by request) */
@@ -229,8 +229,25 @@ static gboolean poll_go(Poll *p, GSourceFunc ask, GSourceFunc use, ...)
 #ifdef POLL_HELD   /* (for measuring only: asked by the main thread, as before 1.6.5) */
 	if (p->keep) http(p->q[0].m, p->q[0].p, NULL, 0, NULL); use(NULL); return G_SOURCE_CONTINUE;
 #endif
-	p->fly = 1; PFLY = g_slist_prepend(PFLY, p); if (p->keep) g_thread_unref(g_thread_new("tell", poll_tell, p)); else g_thread_pool_push(T, p, NULL); return G_SOURCE_CONTINUE;
+	p->fly = 1; PFLY = g_slist_prepend(PFLY, p); if (p->keep || p->own) g_thread_unref(g_thread_new("tell", poll_tell, p)); else g_thread_pool_push(T, p, NULL); return G_SOURCE_CONTINUE;
 }
+/* 1.6.5 (Part 6, item 4, the second half): what is asked once, as something opens or changes.
+   A pop-up opens at once with what is known, and is drawn again when the answer is in, as the page's (osd31.js, net31.js, boot30.js); a
+   slider's value goes from a thread of its own, one at a time, only the newest waiting (osd31.js svNext, blNext). */
+static void poll_old(const char *path) { for (GSList *l = PFLY; l; l = l->next) if (poll_has(l->data, "GET", path)) ((Poll *)l->data)->stale = 1; }   /* (PATH's answer on its way is from before this moment: asked again) */
+static void poll_now(Poll *p, GSourceFunc ask) { if (p->fly) p->stale = 1; else ask(NULL); }   /* (as it is from now on, also when an answer is on its way already) */
+/* told to rudolfd (POST), THEN on the main thread once it has answered */
+typedef struct { char p[120]; GSourceFunc then; } Tell;
+static gpointer tell_thread(gpointer d) { Tell *t = d; http("POST", t->p, NULL, 0, NULL); if (t->then) g_idle_add(t->then, NULL); g_free(t); return NULL; }
+static void rd_tell(const char *path, GSourceFunc then)
+{
+	Tell *t = g_new0(Tell, 1); snprintf(t->p, sizeof t->p, "%s", path); t->then = then;
+#ifdef POLL_HELD
+	tell_thread(t); return;
+#endif
+	g_thread_unref(g_thread_new("tell", tell_thread, t));
+}
+enum { SL_VOL, SL_BRI, SL_MIC, SL_N }; static int sl_busy(int k); static void sl_put(int k, int mute, const char *q);   /* (the sliders and mutes: with the pop-ups, below) */
 static char *http_text(const char *path, int *code)
 {
 	GByteArray *b; int c = http("GET", path, NULL, 0, &b); if (code) *code = c;
@@ -1519,7 +1536,7 @@ static void mirror_to_webkit(const char *id)
    shell draws read again now, not at its next look (every 3 s), and every other app window and Oracle's pages told (__oaSetIn),
    as Standard's one page changes everything at once; WebKit's storage events need not cross between the windows' processes */
 static void settings_load(void);
-static void apps_load(void);
+static void apps_load(void); static gboolean ask_first(gpointer d);
 static void settings_changed(const char *id, AppWin *from)
 {
 	if (!USER_ID[0] || strcmp(id, USER_ID)) return;
@@ -3351,9 +3368,7 @@ static void bar_click(int h)
 	else if (!strcmp(t->kind, "bri")) fl_open(FL_BRI);   /* (1.6.0: the brightness's pop-up, briPop) */
 	else if (!strcmp(t->kind, "share")) fl_open(FL_SHR);   /* (1.6.4 Part 23, item 8: sharing on the network) */
 	else if (!strcmp(t->kind, "vkt")) { VK_SHOWN = !VK_SHOWN; vk_sync(); state_write(); }   /* (1.6.0: the on-screen keyboard shown or hidden, vkt.onclick) */
-	else if (!strcmp(t->kind, "call")) { char p[40]; snprintf(p, sizeof p, "/api/mic?muted=%d", !MIC_MUTED); GByteArray *b = NULL; JV *v = NULL;   /* (call59Toggle: the microphone muted for everything, or not) */
-		if (http("POST", p, NULL, 0, &b) == 200 && b) v = jparse((char *)b->data); if (b) g_byte_array_free(b, TRUE);
-		if (v) { MIC_MUTED = jbool(v, "muted"); JV *u = jprop(v, "users"); if (u && u->t == 4) MIC_N = u->len; } jfree(v); bar_redraw(); }
+	else if (!strcmp(t->kind, "call")) { char q[64]; MIC_MUTED = !MIC_MUTED; snprintf(q, sizeof q, "/api/mic?muted=%d", MIC_MUTED); sl_put(SL_MIC, 1, q); bar_redraw(); }   /* (call59Toggle: the microphone muted for everything, or not) */
 	else if (!strcmp(t->kind, "qs")) fl_open(3);   /* (quick settings) */
 	else if (!strcmp(t->kind, "notes")) fl_open(4);   /* (the notifications' centre) */
 	else if (!strcmp(t->kind, "bat")) { char ex[24]; snprintf(ex, sizeof ex, "&page=health"); app_open_ex("settings", NULL, ex, 0); }   /* (power31.js pwrShow: System health) */
@@ -4104,21 +4119,26 @@ static void menu_toggle(void)
    the page's own steps (#app=do-pwr: the administrator's password, the firmware asked to start Windows once), then the restart */
 static GtkWidget *PWRA; static GdkPixbuf *PWRBG; static int PWRF, PWRH = -1, NPWR = 4; static double PWRB[8][4]; static char PWRWN[16], PWRWT[128], PWRWL[180]; static int PWRWK = 1;
 static const char *PWRT[8] = {"⏻ Shut down", "↻ Restart", "☾ Sleep", "Cancel"}, *PWRK[8] = {"poweroff", "reboot", "suspend", "x"};
+/* (1.6.5: read when the desktop starts, after a sign-in and as the dialog opens, never waited for; no answer: what is known stays) */
+static void pwr_sys(void)
+{
+	/* 1.6.3 (Part 12): the first other system in the firmware's order ("systems"; "windows" from a rudolfd before it), labelled
+	   as boot30.js bootNextLabel labels it: "⊞ Restart into Windows", or "↻ Restart into <its title, first letter upper case>" */
+	JV *m = jget("/api/bootmenu"); if (!m) return; PWRWN[0] = 0; PWRWK = 1; JV *w = jbool(m, "uefi") ? jprop(m, "systems") : NULL; int sys = w && w->t == 4;
+	if (!sys) w = jbool(m, "uefi") ? jprop(m, "windows") : NULL;
+	JV *w0 = w && w->t == 4 ? jat(w, 0) : NULL;
+	if (w0) { char kd[16] = "windows"; jstr(w0, "n", PWRWN, sizeof PWRWN); jstr(w0, "title", PWRWT, sizeof PWRWT); if (sys) jstr(w0, "kind", kd, sizeof kd);
+		PWRWK = !strcmp(kd, "windows"); if (strspn(PWRWN, "0123456789ABCDEFabcdef") != strlen(PWRWN) || strlen(PWRWN) != 4) PWRWN[0] = 0; }
+	jfree(m);
+	if (PWRWN[0]) { if (PWRWK && !strcasecmp(PWRWT, "Windows Boot Manager")) snprintf(PWRWL, sizeof PWRWL, "⊞ Restart into Windows");
+		else { char nm[128]; snprintf(nm, sizeof nm, "%s", PWRWT); if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] -= 32; snprintf(PWRWL, sizeof PWRWL, "%s Restart into %s", PWRWK ? "⊞" : "↻", nm); } }
+}
 static void pwr_rows(void)
 {
 	/* (1.6.3, the owner 2026-12-06: "lock screen" in the power menu) Lock and Sign out after Sleep when someone is signed in, as
 	   core25.js shutdownDlg has them (Sign out was the page's only) */
 	static const char *const T4[6] = {"⏻ Shut down", "↻ Restart", "☾ Sleep", "🔒 Lock", "🚪 Sign out", "Cancel"}, *const K4[6] = {"poweroff", "reboot", "suspend", "lock", "logout", "x"};
-	/* 1.6.3 (Part 12): the first other system in the firmware's order ("systems"; "windows" from a rudolfd before it), labelled
-	   as boot30.js bootNextLabel labels it: "⊞ Restart into Windows", or "↻ Restart into <its title, first letter upper case>" */
-	PWRWN[0] = 0; PWRWK = 1; JV *m = jget("/api/bootmenu"), *w = jbool(m, "uefi") ? jprop(m, "systems") : NULL; int sys = w && w->t == 4;
-	if (!sys) w = jbool(m, "uefi") ? jprop(m, "windows") : NULL;
-	JV *w0 = w && w->t == 4 ? jat(w, 0) : NULL;
-	if (w0) { char kd[16] = "windows"; jstr(w0, "n", PWRWN, sizeof PWRWN); jstr(w0, "title", PWRWT, sizeof PWRWT); if (sys) jstr(w0, "kind", kd, sizeof kd);
-		PWRWK = !strcmp(kd, "windows"); if (strspn(PWRWN, "0123456789ABCDEFabcdef") != strlen(PWRWN) || strlen(PWRWN) != 4) PWRWN[0] = 0; }
-	jfree(m); NPWR = 0;
-	if (PWRWN[0]) { if (PWRWK && !strcasecmp(PWRWT, "Windows Boot Manager")) snprintf(PWRWL, sizeof PWRWL, "⊞ Restart into Windows");
-		else { char nm[128]; snprintf(nm, sizeof nm, "%s", PWRWT); if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] -= 32; snprintf(PWRWL, sizeof PWRWL, "%s Restart into %s", PWRWK ? "⊞" : "↻", nm); } }
+	NPWR = 0;
 	for (int i = 0; i < 6; i++) { if ((i == 3 || i == 4) && !USER_ID[0]) continue; PWRT[NPWR] = T4[i]; PWRK[NPWR++] = K4[i]; if (i == 1 && PWRWN[0]) { PWRT[NPWR] = PWRWL; PWRK[NPWR++] = "windows"; } }
 }
 static void pwr_geom(cairo_t *cr, double *bx, double *by, double *bw, double *bh)
@@ -4127,6 +4147,18 @@ static void pwr_geom(cairo_t *cr, double *bx, double *by, double *bw, double *bh
 	*bw = x + 40; *bh = 18 + 18 + 13 + 15 + 14 + 24 + 6 + 15.59 + 18; *bx = (W - *bw) / 2; *by = (H - *bh) / 2;
 	for (int i = 0; i < NPWR; i++) { PWRB[i][0] += *bx + 20; PWRB[i][1] = *by + 18 + 18 + 13 + 15 + 14; }
 }
+/* the dialog's rows once more when the answer brings another system, or takes it away: the button with the focus keeps it, and the buttons'
+   places go with the rows at once (a click is never taken for the button that was there before) */
+static Poll PWR_P = {.own = 1};
+static gboolean pwr_in(gpointer d)
+{
+	(void)d; char was[340]; snprintf(was, sizeof was, "%s|%s", PWRWN, PWRWL); pwr_sys(); char now[340]; snprintf(now, sizeof now, "%s|%s", PWRWN, PWRWL);
+	if (!strcmp(was, now) || !PWR || !gtk_widget_get_visible(PWR)) return G_SOURCE_CONTINUE;
+	const char *k = PWRF >= 0 && PWRF < NPWR ? PWRK[PWRF] : "poweroff"; pwr_rows(); PWRF = 0; for (int i = 0; i < NPWR; i++) if (!strcmp(PWRK[i], k)) PWRF = i;
+	PWRH = -1; cairo_surface_t *t = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 4, 4); cairo_t *c = cairo_create(t); double bx, by, bw, bh; pwr_geom(c, &bx, &by, &bw, &bh); cairo_destroy(c); cairo_surface_destroy(t);
+	gtk_widget_queue_draw(PWRA); state_write(); return G_SOURCE_CONTINUE;
+}
+static gboolean ask_pwr(gpointer d) { (void)d; return poll_go(&PWR_P, ask_pwr, pwr_in, "GET", "/api/bootmenu", NULL); }
 static gboolean pwr_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	(void)w; (void)d; if (PWRBG) { gdk_cairo_set_source_pixbuf(cr, PWRBG, 0, 0); cairo_paint(cr); }
@@ -4180,7 +4212,7 @@ static void power_dialog(void)
 	PWRF = 0; PWRH = -1; gtk_window_move(GTK_WINDOW(PWR), 0, 0); gtk_window_resize(GTK_WINDOW(PWR), SW, SH); gtk_widget_set_size_request(PWRA, SW, SH);
 	gtk_widget_show_all(PWR); gtk_window_present(GTK_WINDOW(PWR)); gtk_widget_grab_focus(PWRA); wm_restack();
 	GdkWindow *gw = gtk_widget_get_window(PWR); if (gw) gdk_window_focus(gw, GDK_CURRENT_TIME);
-	state_write();
+	state_write(); poll_now(&PWR_P, ask_pwr);
 }
 
 /* ------------------------------------------------------------------ the sign-in and lock screens
@@ -4325,7 +4357,7 @@ static gboolean signin_done(gpointer p)
 		LOCKED = 0; mic_away(); gtk_widget_hide(SIGN); explicit_bzero(SN_PASS, sizeof SN_PASS); sn_code_off(); SN_MSG[0] = 0; if (SCARET_T) { g_source_remove(SCARET_T); SCARET_T = 0; }
 		if (!SIGN_LOCK) { ICONS_SINCE = g_get_monotonic_time(); DI_T = 0; }
 		settings_load(); apps_load(); if (BAR) gtk_widget_show_all(BAR); wm_restack(); g_timeout_add(600, cur_reload_later, NULL);   /* (1.6.4 Part 24: rudolfd draws the theme at sign-in) */
-		if (!SIGN_LOCK) { svc_reset(); SVC_SIGNIN = g_get_real_time() / 1000; start_page(); }   /* (1.6.1: the time first: the hidden page's since=) */
+		if (!SIGN_LOCK) { svc_reset(); SVC_SIGNIN = g_get_real_time() / 1000; start_page(); g_timeout_add_seconds(3, ask_first, NULL); }   /* (1.6.1: the time first: the hidden page's since=) */
 		if (WM_OK) wm_hide_all(0); else for (GList *l = WINS; l; l = l->next) gtk_widget_show(((AppWin *)l->data)->win);
 	} else {
 		char m[300] = "", nd[16] = ""; jstr(v, "error", m, sizeof m); jstr(v, "need", nd, sizeof nd);
@@ -4481,13 +4513,17 @@ static void accounts_load(void)
 		jstr(o, "id", c->id, sizeof c->id); jstr(o, "n", c->n, sizeof c->n); jstr(o, "r", c->r, sizeof c->r); c->key = jbool(o, "key"); c->old = jbool(o, "old");  }
 	 jfree(v);
 }
+static void cm_close(void); static void fl_close(void); static void lock_ends(void); static void fl_forget(void); static int FLK;
 static void signin_show(int lock)
 {
 	if (!SIGN) signin_make();
+	/* (1.6.5) a pop-up, a menu, the overview or Alt+Tab open when it locks by itself: closed. They hold the keyboard and the mouse: under the
+	   lock screen the password went to them, and a click there was theirs */
+	if (FLK) fl_close(); cm_close(); lock_ends();
 	sn_code_off();   /* (1.6.0: a new sign-in starts at the password) */
 	SIGN_LOCK = lock; LOCKED = lock; mic_away(); menu_hide(); if (PWR) gtk_widget_hide(PWR); vk_sync();   /* (1.6.0: not the on-screen keyboard over the lock screen) */
 	if (lock) { if (WM_OK) wm_hide_all(1); else for (GList *l = WINS; l; l = l->next) gtk_widget_hide(((AppWin *)l->data)->win); }
-	if (!lock) { USER_ID[0] = 0; settings_load(); }
+	if (!lock) { USER_ID[0] = 0; fl_forget(); settings_load(); }
 	accounts_load();
 	/* the user name: the account signed in last (the page's: the last USER) */
 	const char *pre = ""; for (int i = 0; i < NACC; i++) if (!strcmp(ACC[i].id, LASTACC)) pre = ACC[i].n;
@@ -4623,6 +4659,7 @@ static void shr_load(void)
 	jfree(v);
 }
 
+static void net_take(JV *v); static void net_checked(void);
 static void tray_load(void)
 {
 	/* the network as the page picks it (net31.js net31Pick): the real adapters, the one with the default route and an
@@ -4660,8 +4697,8 @@ static void tray_load(void)
 			else if (jbool(o, "wireless")) snprintf(NET_TIP, sizeof NET_TIP, "Connected to %s, no internet", dec[0] ? dec : "Wi-Fi");
 			else snprintf(NET_TIP, sizeof NET_TIP, "Connected to Ethernet (%s), no internet", nm); }
 		if (was) { wx_draw(); fl_redraw_net(); } }
-	NET_UP = v ? up : -1; NET_WIFI = wifi; jfree(v);
-	v = jget("/api/volume"); if (v && jbool(v, "ok")) { VOL = (int)jnum(v, "volume", -1); MUTED = jbool(v, "muted"); } else VOL = -1; jfree(v);
+	NET_UP = v ? up : -1; NET_WIFI = wifi; if (v && FLK != FL_NET) net_take(v);   /* (1.6.5: the network's pop-up opens with these; open, it reads its own) */ jfree(v);
+	v = jget("/api/volume"); if (!sl_busy(SL_VOL)) { if (v && jbool(v, "ok")) { VOL = (int)jnum(v, "volume", -1); MUTED = jbool(v, "muted"); } else VOL = -1; }   /* (being changed: its own answer says) */ jfree(v);
 	/* the battery as the page reads it (power31.js: rudolfd's power/status, its "battery" and "ac") */
 	v = jget("/api/power/status"); BAT = -1; JV *b = jprop(v, "battery");
 	if (b && b->t == 5) { char st[24] = ""; jstr(b, "status", st, sizeof st); double c = jnum(b, "capacity", -1);
@@ -4678,10 +4715,12 @@ static gboolean tick_settings(gpointer d)
 	return G_SOURCE_CONTINUE;
 }
 static gboolean ask_settings(gpointer d) { (void)d; static Poll P; return poll_go(&P, ask_settings, tick_settings, "GET", "/api/desktop/settings", NULL); }
-static gboolean tick_tray(gpointer d) { (void)d; tray_load(); return G_SOURCE_CONTINUE; }
-static gboolean ask_tray(gpointer d) { (void)d; static Poll P; return poll_go(&P, ask_tray, tick_tray, "GET", "/api/net", "GET", "/api/volume", "GET", "/api/power/status", "GET", "/api/share/served", NULL); }
+static Poll TRAY_P;
+static gboolean tick_tray(gpointer d) { (void)d; tray_load(); net_checked(); return G_SOURCE_CONTINUE; }
+static gboolean ask_tray(gpointer d) { (void)d; return poll_go(&TRAY_P, ask_tray, tick_tray, "GET", "/api/net", "GET", "/api/volume", "GET", "/api/power/status", "GET", "/api/share/served", NULL); }
+static gboolean tray_now(gpointer d) { (void)d; poll_now(&TRAY_P, ask_tray); return G_SOURCE_REMOVE; }   /* (something has changed: the tray as it is now) */
 /* (call59.js call59Poll: every 5 s, the apps using a microphone and whether it is muted) */
-static gboolean tick_mic(gpointer d) { (void)d; if (!USER_ID[0]) { if (MIC_N) { MIC_N = 0; bar_redraw(); } return G_SOURCE_CONTINUE; } JV *v = jget("/api/mic"); int n = 0, m = 0;
+static gboolean tick_mic(gpointer d) { (void)d; if (!USER_ID[0]) { if (MIC_N) { MIC_N = 0; bar_redraw(); } return G_SOURCE_CONTINUE; } JV *v = jget("/api/mic"); int n = 0, m = 0; if (sl_busy(SL_MIC)) { jfree(v); return G_SOURCE_CONTINUE; }   /* (being changed: its own answer says) */
 	if (v) { JV *u = jprop(v, "users"); n = u && u->t == 4 ? u->len : 0; m = jbool(v, "muted"); } jfree(v); if (n != MIC_N || m != MIC_MUTED) { MIC_N = n; MIC_MUTED = m; bar_redraw(); } return G_SOURCE_CONTINUE; }
 static gboolean ask_mic(gpointer d) { static Poll P; return USER_ID[0] ? poll_go(&P, ask_mic, tick_mic, "GET", "/api/mic", NULL) : tick_mic(d); }
 static gboolean tick_clock(gpointer d) { (void)d; char o[32]; snprintf(o, sizeof o, "%s", CLOCK_T); clock_text(); if (strcmp(o, CLOCK_T)) { bar_redraw(); wg_dirty_kind("clock"); wg_dirty_kind("cal"); if (SAREA && SIGN && gtk_widget_get_visible(SIGN)) gtk_widget_queue_draw(SAREA); } if (S.dyn[0] && !S.wpimg) wall_make(); if (S.nl && S.nlsched) gamma_apply(); return G_SOURCE_CONTINUE; }
@@ -7271,7 +7310,7 @@ static int nt_why(const Note *n)
    from here in a thread of its own: turning the modems off can take seconds) */
 static const char *const QSI[10] = {"🌙", "🌅", "🔕", "🗣️", "🔍", "◐", "⌨️", "🖐️", "✈️", "📶"},
 	*const QSL[10] = {"Dark mode", "Night light", "Do not disturb", "Screen reader", "Magnifier", "High contrast", "On-screen keyboard", "Touch mode", "Airplane mode", "Mobile data"};
-static int AIR_ON;
+static int AIR_ON, AIR_BUSY, MOB_BUSY; static void flqs_now(void);   /* (BUSY: being turned on or off, which can take seconds: an answer from meanwhile does not turn it back) */
 /* (1.6.0 Part 3: the tenth, Mobile data, only with a modem whose SIM is unlocked: connected or not, mobile60.js's) */
 static int QSN = 9, MOB_ID = -1, MOB_ON;
 static void mob_read(void)
@@ -7282,9 +7321,9 @@ static void mob_read(void)
 		MOB_ID = (int)jnum(o, "id", 0); MOB_ON = !strcmp(st, "connected"); break; }
 	jfree(v); QSN = MOB_ID >= 0 ? 10 : 9;
 }
-static gboolean mob_done(gpointer p) { (void)p; mob_read(); if (FLK == FL_QS && FLAREA) gtk_widget_queue_draw(FLAREA); return G_SOURCE_REMOVE; }
+static gboolean mob_done(gpointer p) { (void)p; MOB_BUSY--; flqs_now(); return G_SOURCE_REMOVE; }
 static gpointer mob_thread(gpointer p) { char q[64]; snprintf(q, sizeof q, "/api/mobile/connect?id=%d&on=%d", MOB_ID, GPOINTER_TO_INT(p)); http("POST", q, NULL, 0, NULL); g_idle_add(mob_done, NULL); return NULL; }
-static void mob_set(int on) { if (MOB_ID < 0) return; MOB_ON = on; if (FLAREA) gtk_widget_queue_draw(FLAREA); g_thread_unref(g_thread_new("mobile", mob_thread, GINT_TO_POINTER(on))); }
+static void mob_set(int on) { if (MOB_ID < 0) return; MOB_ON = on; MOB_BUSY++; if (FLAREA) gtk_widget_queue_draw(FLAREA); g_thread_unref(g_thread_new("mobile", mob_thread, GINT_TO_POINTER(on))); }
 /* (1.6.0 Part 3: the cellular connection's notices, rudolfd's mobile/notes, as the page's notify shows them: a toast and the centre) */
 static long CELL_SEEN = -1;
 static void fget_note4(void *v, const char *k, char *o, size_t n) { const char *const *f = v; snprintf(o, n, "%s", !strcmp(k, "t") ? f[0] : !strcmp(k, "b") ? f[1] : !strcmp(k, "k") ? f[2] : !strcmp(k, "at") ? f[3] : ""); }
@@ -7301,10 +7340,10 @@ static gboolean tick_cell(gpointer d)
 }
 static gboolean ask_cell(gpointer d) { (void)d; static Poll P; char q[64]; cell_q(q, sizeof q); return poll_go(&P, ask_cell, tick_cell, "GET", q, NULL); }
 static void air_read(void) { JV *v = jget("/api/mobile/airplane"); if (v) AIR_ON = jbool(v, "on"); jfree(v); }
-static gboolean air_done(gpointer p) { AIR_ON = GPOINTER_TO_INT(p) - 1; if (FLK == FL_QS && FLAREA) gtk_widget_queue_draw(FLAREA); return G_SOURCE_REMOVE; }
+static gboolean air_done(gpointer p) { AIR_BUSY--; AIR_ON = GPOINTER_TO_INT(p) - 1; if (FLK == FL_QS && FLAREA) gtk_widget_queue_draw(FLAREA); return G_SOURCE_REMOVE; }
 static gpointer air_thread(gpointer p) { char q[48]; snprintf(q, sizeof q, "/api/mobile/airplane?on=%d", GPOINTER_TO_INT(p)); http("POST", q, NULL, 0, NULL);
 	JV *v = jget("/api/mobile/airplane"); int on = v ? jbool(v, "on") : GPOINTER_TO_INT(p); jfree(v); g_idle_add(air_done, GINT_TO_POINTER(on + 1)); return NULL; }
-static void air_set(int on) { AIR_ON = on; if (FLAREA) gtk_widget_queue_draw(FLAREA); g_thread_unref(g_thread_new("airplane", air_thread, GINT_TO_POINTER(on))); }
+static void air_set(int on) { AIR_ON = on; AIR_BUSY++; if (FLAREA) gtk_widget_queue_draw(FLAREA); g_thread_unref(g_thread_new("airplane", air_thread, GINT_TO_POINTER(on))); }
 static int qs_get(int i) { switch (i) { case 0: return !strcmp(S.dm, "dark"); case 1: return S.nl; case 2: return S.dnd; case 3: return S.sr; case 4: return S.mag; case 5: return S.hc; case 6: return S.vk; case 8: return AIR_ON; case 9: return MOB_ON; default: return S.touch; } }
 static void qs_set(int i, int v) { switch (i) { case 0: snprintf(S.dm, sizeof S.dm, "%s", v ? "dark" : "light"); break; case 1: S.nl = v; break; case 2: S.dnd = v; break; case 3: S.sr = v; break; case 4: S.mag = v; break; case 5: S.hc = v; break; case 6: S.vk = v; break; case 8: AIR_ON = v; break; case 9: MOB_ON = v; break; default: S.touch = v; } }
 /* the line box of writing with pictures in it (a fallback font's taller line, as Chromium's) */
@@ -7437,9 +7476,9 @@ static void wf_decode(const char *s, char *o, size_t n)
 	o[k] = 0; if (!g_utf8_validate(o, -1, NULL)) snprintf(o, n, "%s", s);
 }
 /* (net31Pick: the real adapters, the one with the default route and an address, else the first one up with an address) */
-static void net_read(void)
+static void net_take(JV *v)
 {
-	JV *v = jget("/api/net"); NNIF = 0; NCUR = -1; NWTOOLS = v ? jbool(v, "wifiTools") : 0; JV *ifs = jprop(v, "interfaces"); int dflt[8] = {0};
+	NNIF = 0; NCUR = -1; NWTOOLS = v ? jbool(v, "wifiTools") : 0; JV *ifs = jprop(v, "interfaces"); int dflt[8] = {0};
 	int clat = 0; for (int i = 0; ifs && i < 32; i++) { JV *o = jat(ifs, i); if (!o) break; char nm[32] = ""; jstr(o, "name", nm, sizeof nm); if (!strcmp(nm, "clat") && jbool(o, "default")) clat = 1; }
 	for (int i = 0; ifs && i < 32 && NNIF < 8; i++) { JV *o = jat(ifs, i); if (!o) break; if (jbool(o, "virtual") && !jbool(o, "cellular")) continue; NetIf *f = &NIF[NNIF]; memset(f, 0, sizeof *f);
 		if ((f->cellular = jbool(o, "cellular"))) { char ca[64] = "", te[16] = ""; jstr(o, "carrier", ca, sizeof ca); jstr(o, "tech", te, sizeof te); snprintf(f->cell, sizeof f->cell, "%s%s%s", ca, ca[0] && te[0] ? " · " : "", te); if (clat) dflt[NNIF] = 2; }
@@ -7447,10 +7486,11 @@ static void net_read(void)
 		f->wireless = jbool(o, "wireless"); f->speed = (int)jnum(o, "speed", 0); if (!dflt[NNIF]) dflt[NNIF] = jbool(o, "default"); NNIF++; }
 	for (int i = 0; i < NNIF && NCUR < 0; i++) if (dflt[i] && (NIF[i].ip[0] || dflt[i] == 2)) NCUR = i;
 	for (int i = 0; i < NNIF && NCUR < 0; i++) if (NIF[i].ip[0] && !strcmp(NIF[i].state, "up")) NCUR = i;
-	jfree(v);
 }
+static void net_read(void) { JV *v = jget("/api/net"); net_take(v); jfree(v); }
 /* (1.6.2 Part 33: the VPNs, vpn62.js vpnRows: after the adapters, each a row of the same list; GET vpn) */
 typedef struct { char id[16], name[96], state[16], by[96], policy[16]; int on, may_on, may_off; } VpnRow;
+static int VPN_FIN; static void flnet_now(void);   /* (VPN_FIN: turned on or off; the row says so until the next answer has it) */
 static VpnRow VPNR[8]; static int NVPN; static char VPN_ME[96], VPN_ACT[16], VPN_BUSY[16];
 static void vpn_read(void)
 {
@@ -7486,7 +7526,7 @@ static gboolean vpn_done(gpointer p)
 	jfree(v); if (j->b) g_byte_array_free(j->b, TRUE);
 	char at[40]; snprintf(at, sizeof at, "%.0f", g_get_real_time() / 1000.0);
 	const char *f[4] = {"VPN", msg, kind, at}; nt_notef(fget_note4, (void *)f); toast_addf(NULL, NULL, fget_note4, (void *)f);
-	VPN_BUSY[0] = 0; vpn_read(); if (FLK == FL_NET && FLAREA) gtk_widget_queue_draw(FLAREA);
+	VPN_FIN = 1; flnet_now();
 	g_free(j); return G_SOURCE_REMOVE;
 }
 static gpointer vpn_thread(gpointer p) { VpnJob *j = p; j->code = http("POST", j->path, NULL, 0, &j->b); g_idle_add(vpn_done, j); return NULL; }
@@ -7533,15 +7573,17 @@ static const char *net_why_line(void)
 }
 /* (noinet64.js np64Check: rudolfd checks now, 8 s at most; the answer read every 2 s for 12 s, "Checking…" meanwhile) */
 static int net_checking(void) { return NET_CK && g_get_monotonic_time() - NET_CK < 12 * G_USEC_PER_SEC; }
-static gboolean net_check_tick(gpointer d)
+static int NC_N;   /* (which of its looks waits for the tray's answer) */
+static gboolean net_check_tick(gpointer d) { NC_N = GPOINTER_TO_INT(d); return tray_now(NULL); }
+static void net_checked(void)
 {
-	int n = GPOINTER_TO_INT(d); tray_load(); int more = n < 6 && NET_NOINET; if (!more) NET_CK = 0;
-	fl_redraw_net(); if (more) g_timeout_add_seconds(2, net_check_tick, GINT_TO_POINTER(n + 1)); return G_SOURCE_REMOVE;
+	int n = NC_N; if (!n) return; NC_N = 0; int more = n < 6 && NET_NOINET; if (!more) NET_CK = 0;
+	fl_redraw_net(); if (more) g_timeout_add_seconds(2, net_check_tick, GINT_TO_POINTER(n + 1));
 }
 static void net_check(void)
 {
 	if (net_checking()) return; NET_CK = g_get_monotonic_time();
-	http("POST", "/api/net/portal?check=1", NULL, 0, NULL); fl_redraw_net(); g_timeout_add_seconds(2, net_check_tick, GINT_TO_POINTER(1));
+	rd_tell("/api/net/portal?check=1", NULL); fl_redraw_net(); g_timeout_add_seconds(2, net_check_tick, GINT_TO_POINTER(1));
 }
 /* ---- 1.6.4 (track M; the owner, 2026-12-21: "the network connection taskbar settings menu being not fully displayed on Native,
    compared to Chromium") the network pop-up's Wi-Fi part. On Standard net31Pop fills .npwf with wifi26.js wifiPanel whenever the
@@ -7613,7 +7655,7 @@ static gboolean wf_radios_later(gpointer d) { if (GPOINTER_TO_INT(d) == WF.gen &
 static gboolean wf_tick(gpointer d)   /* (every 5 s, as wifiPanel's; the adapters every 10 s, as net31.js's poll refills the pop-up) */
 {
 	(void)d; if (!WF.on) { WF.tick = 0; return G_SOURCE_REMOVE; } if (!WF.busy) wf_status();
-	static int n; if (++n % 2 == 0 && FLK == FL_NET) { net_read(); vpn_read(); fl_redraw_net(); } return G_SOURCE_CONTINUE;
+	static int n; if (++n % 2 == 0 && FLK == FL_NET) flnet_now(); return G_SOURCE_CONTINUE;
 }
 /* a change asked for (rdPost): THEN what follows, as the page's: 1 the status again, 2 the status in 3 s, 3 the networks in 1.5 s,
    4 the radios again (in 4 s when the one in use was turned off, else 0.3 s) */
@@ -8270,12 +8312,59 @@ static void fl_close(void)
 	FL_GRAB = 0; if (FLBG) { g_object_unref(FLBG); FLBG = NULL; } FLK = FL_NONE; FLHOV = FLPRESS = -1; FLDRAG = 0; NET_SBDRAG = 0; wf_close(); FLSCROLL = 0; state_write();
 }
 static void fl_redraw_net(void) { if (FLK == FL_NET && FLAREA) fl_resize(); state_write(); }   /* (1.6.4 Part 16: the network's pop-up again, its reason's line and Check again) */
-static void fl_volume_set(const char *q) { char p[80]; snprintf(p, sizeof p, "/api/volume?%s", q); JV *v = NULL; GByteArray *b; if (http("POST", p, NULL, 0, &b) == 200 && b) { v = jparse((char *)b->data); }
-	if (b) g_byte_array_free(b, TRUE); if (v && jbool(v, "ok")) { VOL = FLVOL = (int)jnum(v, "volume", FLVOL); MUTED = FLMUTE = jbool(v, "muted"); bar_redraw(); } jfree(v); }
+/* ---- (1.6.5 Part 6, item 4) the volume, the brightness and the microphone's mute: sent from a thread of its own, one at a time; meanwhile only
+   the newest waits (osd31.js sysVolSet, briSet). A mute asked for after a volume is sent after it, not instead of it; a volume asked for
+   after a mute undoes it, as the slider does. rudolfd's answer to the last one is what is shown in the end (refused: asked again). These
+   are not counted as writes (WGEN): only an answer about the same thing gets old by them. */
+typedef struct { int busy; char set[64], mute[64]; } Slide; static Slide SLD[SL_N]; static const char *const SLGET[SL_N] = {"/api/volume", "/api/brightness", "/api/mic"};
+typedef struct { int k, code; char q[64]; GByteArray *b; } SlJob; static void sl_next(int k);
+static int sl_busy(int k) { return SLD[k].busy; }
+static gboolean sl_done(gpointer p)
+{
+	SlJob *j = p; int k = j->k; Slide *s = &SLD[k]; s->busy = 0; poll_old(SLGET[k]);
+	if (s->set[0] || s->mute[0]) sl_next(k);
+	else { JV *v = j->code == 200 && j->b ? jparse((char *)j->b->data) : NULL;
+		if (k == SL_VOL) { if (v && jbool(v, "ok")) { VOL = FLVOL = (int)jnum(v, "volume", FLVOL); MUTED = FLMUTE = jbool(v, "muted"); } else tray_now(NULL); }
+		else if (k == SL_MIC) { if (v) { MIC_MUTED = jbool(v, "muted"); JV *u = jprop(v, "users"); if (u && u->t == 4) MIC_N = u->len; } else ask_mic(NULL); }
+		jfree(v); bar_redraw(); if (FLK && FLAREA) gtk_widget_queue_draw(FLAREA); state_write(); }
+	if (j->b) g_byte_array_free(j->b, TRUE); g_free(j); return G_SOURCE_REMOVE;
+}
+static gpointer sl_thread(gpointer p) { SlJob *j = p; j->code = http_ask("POST", j->q, NULL, 0, &j->b); g_idle_add_full(G_PRIORITY_DEFAULT, sl_done, j, NULL); return NULL; }
+static void sl_next(int k)
+{
+	Slide *s = &SLD[k]; char *q = s->set[0] ? s->set : s->mute; if (s->busy || !q[0]) return;
+	SlJob *j = g_new0(SlJob, 1); j->k = k; snprintf(j->q, sizeof j->q, "%s", q); q[0] = 0; s->busy = 1; poll_old(SLGET[k]);
+#ifdef POLL_HELD
+	if (k != SL_BRI) { j->code = http("POST", j->q, NULL, 0, &j->b); sl_done(j); return; }
+#endif
+	g_thread_unref(g_thread_new("slide", sl_thread, j));
+}
+static void sl_put(int k, int mute, const char *q) { Slide *s = &SLD[k]; if (mute) snprintf(s->mute, sizeof s->mute, "%s", q); else { s->mute[0] = 0; snprintf(s->set, sizeof s->set, "%s", q); } sl_next(k); }
+/* ---- the pop-ups' answers: each opens with what is known (the tray's, or its own from the last time) and is drawn again with these */
+static Poll FLVOL_P = {.own = 1}, FLQS_P = {.own = 1}, FLNET_P = {.own = 1}, FLBRI_P = {.own = 1}, FLSHR_P = {.own = 1}; static int FLNET_NEW;
+static gboolean flvol_in(gpointer d) { (void)d; JV *v = jget("/api/volume"); if (v && jbool(v, "ok") && !sl_busy(SL_VOL) && !FLDRAG) { FLVOL = VOL = (int)jnum(v, "volume", -1); FLMUTE = MUTED = jbool(v, "muted"); bar_redraw(); } jfree(v);
+	if (FLK == FL_VOL && FLAREA) gtk_widget_queue_draw(FLAREA); state_write(); return G_SOURCE_CONTINUE; }
+static gboolean ask_flvol(gpointer d) { (void)d; return FLK == FL_VOL && !sl_busy(SL_VOL) ? poll_go(&FLVOL_P, ask_flvol, flvol_in, "GET", "/api/volume", NULL) : G_SOURCE_CONTINUE; }
+static gboolean flbri_in(gpointer d) { (void)d; if (!sl_busy(SL_BRI) && !FLDRAG) { bri_load(); bar_redraw(); } if (FLK == FL_BRI && FLAREA) gtk_widget_queue_draw(FLAREA); state_write(); return G_SOURCE_CONTINUE; }
+static gboolean ask_flbri(gpointer d) { (void)d; return FLK == FL_BRI && !sl_busy(SL_BRI) ? poll_go(&FLBRI_P, ask_flbri, flbri_in, "GET", "/api/info", "GET", "/api/brightness", NULL) : G_SOURCE_CONTINUE; }
+static gboolean flqs_in(gpointer d) { (void)d; if (!AIR_BUSY) air_read(); if (!MOB_BUSY) mob_read(); if (FLK == FL_QS) fl_resize(); return G_SOURCE_CONTINUE; }
+static gboolean ask_flqs(gpointer d) { (void)d; return USER_ID[0] && !LOCKED ? poll_go(&FLQS_P, ask_flqs, flqs_in, "GET", "/api/mobile/airplane", "GET", "/api/mobile/status", NULL) : G_SOURCE_CONTINUE; }
+static void flqs_now(void) { poll_now(&FLQS_P, ask_flqs); }
+static gboolean flshr_in(gpointer d) { (void)d; shr_load(); bar_redraw(); if (FLK == FL_SHR) fl_resize(); return G_SOURCE_CONTINUE; }
+static gboolean ask_flshr(gpointer d) { (void)d; return FLK == FL_SHR ? poll_go(&FLSHR_P, ask_flshr, flshr_in, "GET", "/api/share/served", NULL) : G_SOURCE_CONTINUE; }
+static void vpn_fin(void) { if (VPN_FIN) { VPN_FIN = 0; VPN_BUSY[0] = 0; } }
+static gboolean flnet_in(gpointer d) { (void)d; net_read(); vpn_read(); vpn_fin(); if (FLNET_NEW && FLK == FL_NET && !WF.on) wf_open();   /* (a Wi-Fi adapter not known as it opened) */ FLNET_NEW = 0; fl_redraw_net(); return G_SOURCE_CONTINUE; }
+static gboolean ask_flnet(gpointer d) { (void)d; if (!USER_ID[0] || LOCKED) { vpn_fin(); return G_SOURCE_CONTINUE; } return poll_go(&FLNET_P, ask_flnet, flnet_in, "GET", "/api/net", "GET", "/api/vpn", NULL); }
+static void flnet_now(void) { poll_now(&FLNET_P, ask_flnet); }
+static void fl_forget(void) { NVPN = 0; VPN_ME[0] = VPN_ACT[0] = VPN_BUSY[0] = 0; VPN_FIN = 0; }   /* (signed out: the next account's pop-up never opens with this one's VPNs) */
+/* what no regular question brings, read once as the desktop starts and after a sign-in, so that a pop-up's first opening has it: the VPNs,
+   Airplane mode, a modem, and the other systems of the power dialog */
+static gboolean first_in(gpointer d) { (void)d; vpn_read(); if (!AIR_BUSY) air_read(); if (!MOB_BUSY) mob_read(); if (FLK == FL_NET || FLK == FL_QS) fl_resize(); return pwr_in(NULL); }
+static gboolean ask_first(gpointer d) { (void)d; static Poll P = {.own = 1}; poll_go(&P, ask_first, first_in, "GET", "/api/vpn", "GET", "/api/mobile/airplane", "GET", "/api/mobile/status", "GET", "/api/bootmenu", NULL); return G_SOURCE_REMOVE; }
 static void fl_range(double px) { double x = (px + FLWX) / Z; int v = FLVOL;
 	if (FLK == FL_BRI) { int b = BRI; for (int i = 0; i < NFLB; i++) if (!strcmp(FLBK[i], "range")) b = 5 + (int)lround((x - FLB[i].x - 8) / (154 - 16) * 95);
 		b = CLAMP(b, 5, 100); if (b != BRI) { bri_set(b); gtk_widget_queue_draw(FLAREA); } return; } for (int i = 0; i < NFLB; i++) if (!strcmp(FLBK[i], "range")) v = (int)lround((x - FLB[i].x - 8) / (154 - 16) * 100);
-	v = CLAMP(v, 0, 100); if (v == FLVOL && !FLMUTE) return; FLVOL = v; FLMUTE = 0; gtk_widget_queue_draw(FLAREA); char q[24]; snprintf(q, sizeof q, "set=%d", v); fl_volume_set(q); }
+	v = CLAMP(v, 0, 100); if (v == FLVOL && !FLMUTE) return; FLVOL = v; FLMUTE = 0; gtk_widget_queue_draw(FLAREA); char q[64]; snprintf(q, sizeof q, "/api/volume?set=%d", v); sl_put(SL_VOL, 0, q); state_write(); }
 /* a switch changed: here at once, the page's own (#app=do-qs: saved as the page saves it, which the windows' pages hear) */
 /* (2026-11-16, k160_t.py in QEMU: the shell's switches disagreed with the windows) a switch the shell changed stays as it showed it until the
    saved settings have it too (the page doing it saves it a moment later: settings read in between, another window's save, are older) */
@@ -8393,12 +8482,12 @@ static int wf_act(const char *k)
 static void fl_act(const char *k, int dbl)
 {
 	if (FLK == FL_NET) { int r = wf_act(k); if (r == 2) return; if (r) { fl_redraw_net(); return; } }
-	if (!strcmp(k, "shrstop")) { http("POST", "/api/share/unserve", NULL, 0, NULL); shr_load(); fl_close(); bar_redraw(); return; }   /* (1.6.4 Part 23: Stop in the sharing note) */
+	if (!strcmp(k, "shrstop")) { fl_close(); rd_tell("/api/share/unserve", tray_now); return; }   /* (1.6.4 Part 23: Stop in the sharing note) */
 	if (!strcmp(k, "prev")) { if (--FL_M < 1) { FL_M = 12; FL_Y--; } }
 	else if (!strcmp(k, "next")) { if (++FL_M > 12) { FL_M = 1; FL_Y++; } }
 	else if (!strcmp(k, "open")) { fl_close(); app_open("calendar", NULL); return; }
 	else if (k[0] >= '0' && k[0] <= '9') { if (dbl) { char ex[40]; snprintf(ex, sizeof ex, "&day=%s", k); fl_close(); app_open_ex("calendar", NULL, ex, 0); } return; }
-	else if (!strcmp(k, "mute")) { char q[16]; snprintf(q, sizeof q, "muted=%d", !FLMUTE); fl_volume_set(q); }
+	else if (!strcmp(k, "mute")) { char q[64]; FLMUTE = !FLMUTE; snprintf(q, sizeof q, "/api/volume?muted=%d", FLMUTE); sl_put(SL_VOL, 1, q); }
 	else if (!strcmp(k, "sounds")) { fl_close(); tb_personalize("snd"); return; }   /* (1.6.4 Part 22) */
 	else if (!strcmp(k, "npo")) { fl_close(); tb_settings("net"); return; }   /* (the network's Network Settings…) */
 	else if (!strcmp(k, "npsg")) { fl_close(); portal_signin(); return; }   /* (1.6.3: the network's Sign in…) */
@@ -8458,7 +8547,7 @@ static gboolean fl_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 		return TRUE; }
 	int i = fl_at(e->x, e->y); if (FLK == FL_NET && e->type == GDK_BUTTON_PRESS && i < 0 && (WF.foc || WF.menu)) { WF.foc = 0; WF.menu = 0; fl_redraw_net(); }   /* (track M: a click on nothing: the field loses the keyboard, the radios' menu closes) */
 	if (e->button != 1 || i < 0) return TRUE;
-	if (e->type == GDK_2BUTTON_PRESS) { fl_act(FLBK[i], 1); return TRUE; }
+	if (e->type == GDK_2BUTTON_PRESS) { if (g_ascii_isdigit(FLBK[i][0])) fl_act(FLBK[i], 1); return TRUE; }   /* (a day of the calendar; for the others it is the second click, whose release does it: Mute, ▶ and a tile went once too often) */
 	if (e->type != GDK_BUTTON_PRESS) return TRUE;
 	if (!strcmp(FLBK[i], "range")) { FLDRAG = 1; fl_range(e->x); return TRUE; }
 	if (!strcmp(FLBK[i], "wf-sb")) { double y = (e->y + FLWY) / Z, ty, th, track; net_sb_geom(&ty, &th, &track);   /* (track M: the scrollbar, as menu_sb_press) */
@@ -8515,19 +8604,18 @@ static void fl_open(int kind)
 		g_signal_connect(FLAREA, "draw", G_CALLBACK(fl_draw), NULL); g_signal_connect(FLWIN, "button-press-event", G_CALLBACK(fl_press), NULL);
 		g_signal_connect(FLWIN, "button-release-event", G_CALLBACK(fl_release), NULL); g_signal_connect(FLWIN, "motion-notify-event", G_CALLBACK(fl_motion), NULL);
 		gtk_widget_add_events(FLWIN, GDK_KEY_PRESS_MASK); g_signal_connect(FLWIN, "key-press-event", G_CALLBACK(fl_key), NULL); }
-	if (kind == FL_SHR) shr_load();   /* (1.6.4 Part 23: sharing, as it is now) */
-	if (kind == FL_QS) { air_read(); mob_read(); }   /* (1.6.0 Parts 2 and 3: Airplane mode and Mobile data, as they are now) */
 	FLK = kind; FLHOV = FLPRESS = -1; FLSCROLL = 0;
 	if (kind == FL_CAL) { GDateTime *n = fl_now(); FL_Y = g_date_time_get_year(n); FL_M = g_date_time_get_month(n); g_date_time_unref(n); }
-	else if (kind == FL_NET) { net_read(); vpn_read(); wf_open(); }   /* (track M: and its Wi-Fi part, as wifiPanel starts) */
-	else if (kind == FL_BRI) bri_load();
-	else { JV *v = jget("/api/volume"); if (v && jbool(v, "ok")) { FLVOL = VOL = (int)jnum(v, "volume", -1); FLMUTE = MUTED = jbool(v, "muted"); } else { FLVOL = VOL; FLMUTE = MUTED; } jfree(v); }
+	else if (kind == FL_NET) { FLNET_NEW = 1; wf_open(); }   /* (track M: and its Wi-Fi part, as wifiPanel starts) */
+	else if (kind == FL_VOL) { FLVOL = VOL; FLMUTE = MUTED; }
 	if (kind == FL_NC) { for (int i = 0; i < NNT; i++) NT_SEEN = fmax(NT_SEEN, NT[i].at); bar_redraw(); }   /* (ncToggle: what is in the centre is seen) */
 	if (FLBG) { g_object_unref(FLBG); FLBG = NULL; }
 	fl_resize(); gtk_widget_show_all(FLWIN); XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), GDK_WINDOW_XID(gtk_widget_get_window(FLWIN)));
 	{ int px = 0, py = 0, rx, ry; unsigned int mk; Window r0, c0; if (!DPY || !XQueryPointer(DPY, ROOT, &r0, &c0, &px, &py, &rx, &ry, &mk)) { px = (int)((FLX + FLW / 2) * Z); py = (int)((FLY + FLH / 2) * Z); }
 	  lp_menu_open(FLWIN, FLWX, FLWY, LP_POP, FLX * Z, FLY * Z, FLW * Z, FLH * Z, px, py, 0); }   /* (Part 17b: from above the button clicked) */
 	seat_grab(FLWIN, FALSE); state_write();
+	/* (1.6.5: as it is now, never waited for) */
+	if (kind == FL_VOL) poll_now(&FLVOL_P, ask_flvol); else if (kind == FL_BRI) poll_now(&FLBRI_P, ask_flbri); else if (kind == FL_NET) flnet_now(); else if (kind == FL_QS) flqs_now(); else if (kind == FL_SHR) poll_now(&FLSHR_P, ask_flshr);
 }
 
 /* ---- the X server's Composite extension (libXcomposite, loaded when there): the windows' own pictures, which the server keeps up to
@@ -9143,11 +9231,11 @@ static int ev_shell(const char *l)
 	if (!strncmp(l, "btfile {", 8)) BFQ_WANT = 1;   /* (1.6.4 Part 20, item 7: a file offered by Bluetooth, asked by the shell; the pages hear it too) */
 	if (!strncmp(l, "power ", 6) && g_ascii_isdigit(l[6])) { if (!(PWR && gtk_widget_get_visible(PWR))) power_dialog(); return 1; }
 	if (!strcmp(l, "power shutdown")) { ev_all("power shutdown\n"); return 1; }
-	if (!strncmp(l, "osd volume ", 11)) { const char *v = l + 11; if (!strcmp(v, "none")) VOL = -1; else if (!strcmp(v, "muted")) MUTED = 1; else { VOL = atoi(v); MUTED = 0; } bar_redraw(); osd_volume(); return 1; }
-	if (!strncmp(l, "osd brightness ", 15)) { const char *v = l + 15; BRI = !strcmp(v, "none") ? -1 : atoi(v); BRI_EV_T = g_get_monotonic_time(); bri_seen(BRI); bar_redraw(); osd_bright(); return 1; }
+	if (!strncmp(l, "osd volume ", 11)) { const char *v = l + 11; poll_old("/api/volume"); if (!strcmp(v, "none")) VOL = -1; else if (!strcmp(v, "muted")) MUTED = 1; else { VOL = atoi(v); MUTED = 0; } bar_redraw(); osd_volume(); return 1; }
+	if (!strncmp(l, "osd brightness ", 15)) { const char *v = l + 15; poll_old("/api/brightness"); BRI = !strcmp(v, "none") ? -1 : atoi(v); BRI_EV_T = g_get_monotonic_time(); bri_seen(BRI); bar_redraw(); osd_bright(); return 1; }
 	if (!strncmp(l, "osd mic ", 8)) { int m = !strcmp(l + 8, "muted"); osd_show("mic", "", m ? "Microphone off" : "Microphone on", m ? "1" : "0"); return 1; }
 	if (!strcmp(l, "taskmgr")) { tm_urgent(); return 1; }
-	if (!strncmp(l, "power ac", 8) || !strncmp(l, "power battery", 13) || !strncmp(l, "power saver", 11)) tray_load();   /* (the battery's button now; Settings' page hears it too) */
+	if (!strncmp(l, "power ac", 8) || !strncmp(l, "power battery", 13) || !strncmp(l, "power saver", 11)) tray_now(NULL);   /* (the battery's button now; Settings' page hears it too) */
 	return 0;
 }
 static gboolean ev_got(gpointer d)
@@ -9389,7 +9477,7 @@ static gpointer hk_thread(gpointer p)
 }
 /* (POST in a thread of its own: the sound server or the backlight may take a moment) */
 static void hk_post(const char *q, int bri) { HkReq *r = g_new0(HkReq, 1); snprintf(r->q, sizeof r->q, "%s", q); r->bri = bri; g_thread_unref(g_thread_new("hotkey", hk_thread, r)); }
-static void bri_set(int v) { v = CLAMP(v, 5, 100); BRI = v; char q[48]; snprintf(q, sizeof q, "/api/brightness?value=%d", v); hk_post(q, 2); bar_redraw(); }
+static void bri_set(int v) { v = CLAMP(v, 5, 100); BRI = v; char q[64]; snprintf(q, sizeof q, "/api/brightness?value=%d", v); sl_put(SL_BRI, 0, q); bar_redraw(); }
 
 /* ------------------------------------------------------------------ the screen's colour: Night light and High contrast (a11y25.js themeApply,
    applyCB) for the whole screen. On Standard the page is the screen: #nightl, an orange (#ff8a00) layer multiplied over it at its strength
@@ -9960,6 +10048,7 @@ static int SAV_PREV;   /* (Display Properties' Preview: ends on input as the sav
 static int SAV_ON, IDLE_N; static gint64 SAV_T; static guint SAV_POLL; static char SAV_WHY[96];
 static AppWin *sav_win(void) { for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; if (!strcmp(a->k, "do-saver") && !a->closing) return a; } return NULL; }
 static long long idle_ms(void) { JV *v = jget("/api/idle"); long long m = v ? (long long)jnum(v, "idle", -1) : -1; jfree(v); return m; }
+static void lock_ends(void) { if (AT_ON) at_end(0); if (OV_ON) ov_end(NULL); }
 static void sav_stop(int may_lock)
 {
 	if (!SAV_ON) return; SAV_ON = 0; mic_away(); if (SAV_POLL) { g_source_remove(SAV_POLL); SAV_POLL = 0; }
@@ -9968,12 +10057,16 @@ static void sav_stop(int may_lock)
 	if (lock && !LOCKED) power("lock");
 	state_write();
 }
+/* (1.6.5) somebody there again, looked at every second off the main thread. The time counted is when it was asked: an answer about the
+   click that started the saver, come late, does not end it */
+static gint64 SAV_ASK;
+static gboolean sav_in(gpointer d) { (void)d; long long m = idle_ms(); PIN = NULL; if (SAV_ON && m >= 0 && m < 1500 && SAV_ASK - SAV_T > 1500000) sav_stop(1); return G_SOURCE_CONTINUE; }
+static gboolean ask_sav(gpointer d) { (void)d; static Poll P = {.own = 1}; if (!SAV_ON) return G_SOURCE_CONTINUE; if (!P.fly) SAV_ASK = g_get_monotonic_time(); return poll_go(&P, ask_sav, sav_in, "GET", "/api/idle", NULL); }
 static gboolean sav_poll(gpointer d)
 {
 	(void)d; if (!SAV_ON) { SAV_POLL = 0; return G_SOURCE_REMOVE; }
 	if (!sav_win() && g_get_monotonic_time() - SAV_T > 20000000) { SAV_ON = 0; SAV_POLL = 0; mic_away(); snprintf(SAV_WHY, sizeof SAV_WHY, "a screen saver whose picture was gone was ended"); state_write(); return G_SOURCE_REMOVE; }
-	long long m = idle_ms(); if (m >= 0 && m < 1500 && g_get_monotonic_time() - SAV_T > 1500000) { SAV_POLL = 0; sav_stop(1); return G_SOURCE_REMOVE; }
-	return G_SOURCE_CONTINUE;
+	return ask_sav(NULL);
 }
 static void sav_start(void)
 {
@@ -11712,6 +11805,7 @@ int main(int argc, char **argv)
 	g_timeout_add_seconds(1, ask_lxp, NULL);   /* (1.6.2 Part 25b: Linux apps' progress on their taskbar buttons) */
 	g_timeout_add_seconds(2, svc_tick, NULL);   /* (1.6.0 Part 12, item 12: the desktop's service page, kept open while an account is signed in) */
 	g_timeout_add_seconds(2, rest_tick, NULL);   /* (1.6.1 Part 23 C: idle windows give their memory back) */
+	g_timeout_add_seconds(3, ask_first, NULL);   /* (1.6.5: what the pop-ups open with) */
 	teval_init(); clip_init();
 	mon_start();   /* (1.6.1 Part 1: the other monitors' wallpapers, taskbars and covers) */
 	state_write(); if (LATF) { lat_start(); HELD_ON = 1; g_timeout_add_seconds(5, lat_write_now, NULL); }   /* (1.6.5 Part 6, item 1: a test asks for the input delay) */

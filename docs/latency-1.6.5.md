@@ -110,7 +110,43 @@ With rudolfd stopped altogether a letter and a drag are as quick as ever (`poll1
 0.3 ms of main's (medians). It costs 0.2 MB (97.5 MB against 97.3, the sign-in screen) and no more of the processor (0.74 and 0.81 s a
 minute against 0.84 and 0.81).
 
-Still asked by the drawing thread: what is asked once, as something opens or changes (the plan's Part 6, item 4, lists it).
+## Item 4, second half: the pop-ups, the sliders and the power dialog
+A pop-up of the tray waited for rudolfd before it opened, and the volume's slider at every step of the pointer. They open at once now with what
+is known and are drawn again when the answer is in; of the slider's values only the newest waits. Both as the page does it.
+
+**Under Xvfb** (one machine, main at cc06345b and this change in turns, two turns each, 30 inputs a turn; 1280x800). Medians, ms:
+
+| Every answer late by | | volume | quick settings | network | a step of the slider |
+|---|---|---|---|---|---|
+| 0 | main | 144.2, 145.0 | 144.5, 145.2 | 153.3, 149.7 | 5.6, 5.5 |
+| | this | 145.3, 145.0 | 142.3, 147.1 | 150.0, 150.1 | 3.2, 3.7 |
+| 30 ms | main | 174.4, 175.8 | 237.5, 235.2 | 212.2, 208.8 | 35.3, 35.4 |
+| | this | 146.6, 145.5 | 141.4, 145.8 | 146.4, 150.3 | 3.2, 3.1 |
+| 250 ms | main | 394.0, 395.5 | 895.1, 897.4 | 657.5, 649.5 | 96.4, 97.7 |
+| | this | 143.7, 144.3 | 141.7, 142.0 | 145.6, 145.6 | 2.9, 2.7 |
+
+The two turns of one build agree within 5 ms for the pop-ups and 0.5 ms for the slider. **With answers at once a pop-up is no quicker:** its first
+145 ms are its opening effect, which shows nothing just above the taskbar until then (to be looked at with item 3).
+
+**In QEMU, the newest beta with the real rudolfd** (runs 51953456691 and 51953438365, two machines; main at de9bc3ca and this change in turns, two
+turns each, 48 inputs a turn). Medians, ms, the two turns of each machine:
+
+| | main | this |
+|---|---|---|
+| a step of the volume's slider | 17.4, 17.3; 14.4, 14.2 | 2.3, 2.6; 1.9, 2.0 |
+| the slider's p95 | 25.2, 19.9; 17.6, 15.9 | 4.0, 3.6; 2.3, 2.8 |
+| quick settings | 95.9, 94.8; 71.0, 73.2 | 23.3, 22.2; 20.3, 24.5 |
+| the volume's pop-up | 152.0, 152.4; 149.0, 146.8 | 144.7, 143.9; 144.4, 142.5 |
+| the network's pop-up | 151.7, 152.6; 146.7, 148.6 | 144.4, 144.8; 142.4, 142.5 |
+
+The drawing thread waited for none of these questions with this change. The quick settings' median is not steady: their first pixels are seen either
+at about 20 ms or, with the opening effect, at about 150 (the rounds of one turn differ by up to 124 ms), on both builds; the gain there is
+main's wait for the modem's state, about 50 ms each time (38 to 52 by machine).
+
+**What follows a change of the settings, measured and left as it is:** the theme switched four times made the drawing thread wait 99 to 179 ms in
+all with this change (the settings, the catalogue, the icons' places and the pages' storage read again), 25 to 45 ms a switch, in pieces
+mostly under 6 ms, the longest 28.9. The catalogue is read seven times for one switch: that is for item 3 to look at. A wallpaper of one's own was
+not measured. Signing out and locking wait as before.
 
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.
