@@ -1,4 +1,4 @@
-# 1.6.5 (docs/plan-1.6.5.md Part 9, item 2): the setup goes on after the first sign-in (desktop/oobe65.js) on the Lite desktop: the real desktop
+# 1.6.5 (docs/plan-1.6.5.md Part 9, items 2 and 3): the setup goes on after the first sign-in (desktop/oobe65.js) on the Lite desktop: the real desktop
 # page (iso/www) in rudolf-webkit on a virtual screen, the same steps as iso/qt/shell2/oobe165_t.js takes in Chromium (oobe165_steps.js).
 # The page's stand-in rudolfd says yes to all it is asked and names no key and no reader.   python3 oobe165_ci.py ./rudolf-webkit
 import os, re, sys, time
@@ -10,10 +10,11 @@ STEPS = re.search(r'String\.raw`(.*?)`;\nmodule\.exports', SRC, re.S).group(1); 
 TEST = '<script>' + JS_HEAD + STEPS + r''';
 addEventListener('load',async()=>{try{await until(()=>document.querySelector('#oobe .nx'),40000);await post('up',true);
  const r=await __oobe165();await post('checks',r.checks);
- oo65Owe(USER.id);oo65Show(USER,'protect');await until(()=>document.querySelector('.oowr'),9000);await post('step',true);await wait(4000);await post('done',true)}catch(e){post('error',String(e&&e.stack||e))}});</script>'''
+ oo65Owe(USER.id);oo65Show(USER,'protect');await until(()=>document.querySelector('.oowr'),9000);await post('step',true);await wait(4000);oo65Show(USER,'daily');await post('daily',true);await wait(4000);await post('done',true)}catch(e){post('error',String(e&&e.stack||e))}});</script>'''
 P = Page(TEST, 8662, None); RES = P.res; p = P.run(BIN); end = time.time() + 240; shots = 0
 while time.time() < end and 'done' not in RES and 'error' not in RES and p.poll() is None:
     if 'step' in RES and not shots: time.sleep(1.5); shot('oobe165-lite.png'); shots = 1
+    if 'daily' in RES and shots == 1: time.sleep(1.5); shot('oobe165-lite-daily.png'); shots = 2
     time.sleep(0.3)
 ok = Checks()
 ok('the setup is up in WebKit', RES.get('up') is True, RES.get('error') or RES)

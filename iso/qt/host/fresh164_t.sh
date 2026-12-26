@@ -207,4 +207,6 @@ mk full setup admin Owner own1; o=$(t "POST lsync <$T/lb"); o2=$(grant accounts/
 ok "88. the first account of a new computer is never held (a backup restored there, or an answer lost on the way): a setup always ends with a way in" "$(kept "$o")$([ ${#o2} = 64 ] && echo 1 || echo 0)" "$o $o2"
 o=$(t "GET accounts/newpw"; printf '{"h":"x","p":"longenough"}' > $T/b; t "POST accounts/newpw <$T/b"; t "POST accounts/newpw <$T/e"); ok "89. GET, a hash that is not one, nothing at all: 400" "$([ "$(echo "$o" | grep -c '400')" = 3 ] && echo 1 || echo 0)" "$o"
 o=$(t "GET fresh/switch"); ok "90. the page is told the rule is there (pwmin)" "$(has "$o" '"pwmin":8')" "$o"
+mk full make Day day-12345 user; ms; GN=$(grant accounts/change Owner own1); o=$(t "POST lsync <$T/lb !$GN"); mk full first Day; o2=$(t "POST lsync <$T/lb")
+ok "91. (1.6.5, the setup's everyday account) a standard account made with the administrator's permission, then moved to the front of the record: nothing more asked, both kept as they were" "$(kept "$o")$(kept "$o2")$([ "$(names | tr '\n' ' ' | grep -c 'Day:user.*Owner:admin')" = 1 ] && echo 1 || echo 0)" "$o $o2 $(names)"
 echo "fresh164: $((N-F))/$N passed"; [ $F = 0 ]
