@@ -932,7 +932,16 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    one level, and its read sub-folders in turn; what each answer covers is all that may be taken for deleted (a listing cut short or failed:
    nothing). The 15 s timer leaves out a folder fs/watch tells about now; a "changed" line reads that folder alone (fswatch64.js fwHome).
    Found on the way: with a home over 200,000 items no deletion by a Linux app was ever seen, anywhere (the whole tree was cut, so nothing
-   counted as deleted): now it is, in every folder read. `homelazy164_t.js` 6b to 6e (27/27; 23/27 on main). 8 is next.
+   counted as deleted): now it is, in every folder read. `homelazy164_t.js` 6b to 6e (27/27; 23/27 on main).
+   **8: built (task A2, 2026-12-26, branch fx165-a2-big).** Above 400 items File Explorer makes only the rows in view and about 30 either side
+   (`desktop/xbig165.js` xvList: two spacers stand for the rest; the details view's rows one height, the icon views' measured, the first icon
+   made always at the start of a row); the sorted rows kept until the next draw or a change of order or count (files25.js rowsFor, rowGen), each
+   name's sort key worked out once; a row brought into view before the arrow keys, F2 or a new name use it (xRowEl); a redraw of the same folder
+   keeps its place (xvKeep, pn.xvm). 400 items or fewer: drawn as before. Measured in Chromium with 20,000 files: first rows 93 ms (3,096 on
+   main), an arrow key 9 ms (56), sorting the other way under 500 ms (3,547), the icon view under 500 ms (1,058). `xbig164_t.js` on Chromium
+   19/19, Lite 20/20 (`xbig164_ci.py`), Native 20/20 (`native/xbig164_t.js`, its end 0.56 % from Chromium's picture), in `xfer-check.yml`; 7 of
+   its 16 steps fail on main. Not done here: the marquee selects among the rows made (dragged past them, it does not reach rows not yet made);
+   a small folder's redraw still goes back to its top, as before. 18 and 19 are next.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -942,6 +951,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    What it must match from task A2's changes (2026-12-25): nothing yet (fx165-a2-lsrace changes no part of File Explorer).
    From 7(c) (fx165-a2-refresh, 2026-12-26): rudolf-files must not walk the whole home to see what changed; it reads again the folders it
    has open (home/list, one level), never those its own fs/watch stream tells about, and takes nothing for deleted from a listing cut short.
+   From 8 (fx165-a2-big, 2026-12-26): a folder of 20,000 items shows its first rows at once and scrolls to its end; only the rows in view are
+   made (the page: above 400 items, about 30 rows either side); the arrow keys move without sorting the folder again; a row out of view is
+   brought into view by the arrow keys, F2 and a new folder's name; a redraw of the same folder keeps its place. The test to pass: the steps of
+   `iso/qt/shell2/xbig164_steps.js`, with the same 500 ms and 50 ms limits.
    From task FC-D (2026-12-25): a folder of over 200,000 items says so in a line above its files in the page (files25.js, `.xpart`); the native
    one has the same words in its status line, and wants the line above the files too.
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
