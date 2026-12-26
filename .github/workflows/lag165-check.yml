@@ -5,7 +5,8 @@ name: Input delay
 #     steadiness, and nothing typed on the sign-in or lock screen counted (lag165-host.json). Then main's
 #     rudolf-native and this one in turns on the same machine, twice each, from outside with the readout off: what a change gained or lost;
 #     And poll165_t.sh (Part 6, item 4): nothing waits when rudolfd is slow, or not there;
-#   - qemu: lag165_q.py on the newest beta's native desktop with this tree's rudolf-native in its place (lag165-qemu.json).
+#   - qemu: lag165_q.py on the newest beta's native desktop with this tree's rudolf-native in its place (lag165-qemu*.json): the seven cases;
+#     and with the real rudolfd, this build and the same one asking as before (-DPOLL_HELD) in turns (Part 6, item 4).
 # The numbers are an artifact and the job's summary; nothing is published.
 on:
   workflow_dispatch:
@@ -42,7 +43,7 @@ jobs:
             echo "== $t, every answer $ms ms late"; POLL165_OUTSIDE=1 POLL165_SLOW=$ms sh iso/qt/host/poll165_t.sh $PWD/native-${t%-*} | sed -n '/^# every/,$p'
           done; done | tee host-pollturns.txt || true
           { echo '### rudolfd slow: main and this in turns'; echo '```'; cat host-pollturns.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
-          ! grep -q '^FAIL' host-poll.txt && grep -q '^PASS 12' host-poll.txt
+          ! grep -q '^FAIL' host-poll.txt && grep -q '^PASS 13' host-poll.txt
       - name: main's rudolf-native and this one in turns, from outside
         if: always()
         run: |
@@ -58,6 +59,7 @@ jobs:
         with: {name: lag165-host, retention-days: 30, path: "lag165-host*.json\nhost*.txt"}
   qemu:
     runs-on: ubuntu-24.04
+    strategy: {fail-fast: false, matrix: {part: [delay, rudolfd]}}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
@@ -94,12 +96,12 @@ jobs:
           ls -la rel; echo "::notice title=Input delay::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
       - name: The input delay on the native desktop (lag165_q.py)
         run: |
-          mkdir -p run && cd run && sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} LAG165_FIX=$LAG165_FIX python3 ../iso/qt/sb/lag165_q.py ../rel
+          mkdir -p run && cd run && sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} LAG165_FIX=$LAG165_FIX LAG165_PART=${{ matrix.part }} python3 ../iso/qt/sb/lag165_q.py ../rel
       - if: always()
         name: The numbers
         run: |
           [ -f run/lag165.txt ] || exit 0
-          { echo '### The input delay on the native desktop in QEMU'; echo '```'; sed -n '/^case /,/^drag-behind/p' run/lag165.txt; grep -E 'PASS|FAIL' run/lag165.txt | sed 's/^\[ *[0-9]*s\] //'; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          { echo '### The input delay on the native desktop in QEMU'; echo '```'; grep -vE '^\[ *[0-9]*s\] (\$|PASS|FAIL)' run/lag165.txt | tail -60; grep -E 'PASS|FAIL' run/lag165.txt | sed 's/^\[ *[0-9]*s\] //'; echo '```'; } >> $GITHUB_STEP_SUMMARY
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: lag165-qemu, retention-days: 30, path: "run/lag165.txt\nrun/lag165-qemu.json\nrun/l165*/qemu.log\nrun/l165*/*.png"}
+        with: {name: 'lag165-qemu-${{ matrix.part }}', retention-days: 30, path: "run/lag165.txt\nrun/lag165-qemu*.json\nrun/l165*/qemu.log\nrun/l165*/*.png"}

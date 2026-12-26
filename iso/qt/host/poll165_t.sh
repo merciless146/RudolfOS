@@ -3,8 +3,8 @@
 # Under Xvfb, with the stand-in rudolfd made slow (DIR/slow.json: the answer as it was when asked, given later):
 #   1-5   letters typed in Notepad and a window dragged while every answer takes 250 ms, seen from outside (latprobe.c), and rudolf-native's
 #         own account of what its main thread waited for (RUDOLF_NATIVE_LAT's "held" lines): none of the regular questions;
-#   6-9   an answer older than what has happened since is let go: a keyboard's question answered meanwhile, or the screen locked meanwhile;
-#   10-12 the heartbeat goes on behind answers that do not come, and the desktop goes on when rudolfd does not answer at all.
+#   6-10  an answer older than what has happened since is let go: a keyboard's question answered meanwhile, or the screen locked meanwhile;
+#   11-13 the heartbeat goes on behind answers that do not come, and the desktop goes on when rudolfd does not answer at all.
 #   sh poll165_t.sh [RUDOLF-NATIVE]      POLL165_OUTSIDE=1: the timings alone, printed (one build against another, one from before too)
 #   POLL165_SLOW=250 (ms), POLL165_N=60, POLL165_ROUNDS=2
 # Needs Xvfb, xdotool, node, python3, gcc, libxtst-dev and WebKitGTK's headers.        GPL-2.0-or-later.
@@ -67,16 +67,20 @@ seen() { i=0; while [ $i -lt $2 ]; do [ "$(st usbask)" = $1 ] && echo seen && re
 put usbhold.json '{"dev":"5-5","name":"Keys","id":"a:b:","kind":"Keyboard"}'; put next-events 'usb {"a":"ask","dev":"5-5"}'; w8 '[ "$(st usbask)" = 5-5 ]' 20; s1=$(st usbask); nap 1
 onway :; xdotool mousemove $(btn deny) click 1; w8 '[ "$(st usbask)" = - ]' 12; s2=$(st usbask); x=$(seen 5-5 60)
 ok "7. a keyboard's question answered while an older answer was on its way: it does not come back" "$([ "$s1" = 5-5 ] && [ "$s2" = - ] && [ -z "$x" ] && grep -q 'POST usb/hold/deny?dev=5-5' $D/calls && echo 1)" "$s1 $s2 $x $(grep usb/hold $D/calls | tail -4)"
-slow '{}'; nap 1; put usbhold.json '{"dev":"6-6","name":"Late","id":"a:b:","kind":"Keyboard"}'
-q8() { put next-events 'usb {"a":"ask","dev":"6-6"}'; }; onway q8; xdotool key super+l; w8 '[ "$(st locked)" = 1 ]' 40; x=$(seen 6-6 60)
-ok "8. asked for before the lock, answered after it: the question is not shown over the lock screen" "$([ "$(st locked)" = 1 ] && [ $(calls 'GET usb/hold$') -gt $n0 ] && [ -z "$x" ] && echo 1)" "locked=$(st locked) $x"
+slow '{}'; nap 1; qe() { put next-events 'usb {"a":"ask"}'; }
+slow '{}'; nap 5; onway qe; put usbhold.json '{"dev":"7-7","name":"Next","id":"a:b:","kind":"Keyboard"}'; qe; w8 '[ "$(st usbask)" = 7-7 ]' 60
+ok "8. a question that comes while an older answer (none) is on its way is asked after it" "$([ "$(st usbask)" = 7-7 ] && echo 1)" "$(st usbask) $(grep usb/hold $D/calls | tail -4)"
+slow '{}'; nap 5; xdotool mousemove $(btn deny) click 1; w8 '[ "$(st usbask)" = - ]' 12; nap 1
+put usbhold.json '{"dev":"6-6","name":"Late","id":"a:b:","kind":"Keyboard"}'
+onway qe; xdotool key super+l; w8 '[ "$(st locked)" = 1 ]' 40; x=$(seen 6-6 60)
+ok "9. asked for before the lock, answered after it: the question is not shown over the lock screen" "$([ "$(st locked)" = 1 ] && [ $(calls 'GET usb/hold$') -gt $n0 ] && [ -z "$x" ] && echo 1)" "locked=$(st locked) $x"
 slow '{}'; w8 pwfield 40; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st locked)" = 0 ] && [ "$(st usbask)" = 6-6 ]' 60
-ok "9. ...and is asked after the unlock" "$([ "$(st locked)" = 0 ] && [ "$(st usbask)" = 6-6 ] && echo 1)" "$(st locked) $(st usbask)"
+ok "10. ...and is asked after the unlock" "$([ "$(st locked)" = 0 ] && [ "$(st usbask)" = 6-6 ] && echo 1)" "$(st locked) $(st usbask)"
 xdotool mousemove $(btn deny) click 1; w8 '[ "$(st usbask)" = - ]' 12
 # ---- slow without end, then not there at all
 h0=$(calls 'POST heartbeat$'); slow '{"*":25000,"heartbeat":0}'; nap 22; h1=$(calls 'POST heartbeat$')
-ok "10. four and more answers that do not come: the heartbeat goes on (every 10 s)" "$([ $((h1 - h0)) -ge 2 ] && echo 1)" "$h0 -> $h1"
+ok "11. four and more answers that do not come: the heartbeat goes on (every 10 s)" "$([ $((h1 - h0)) -ge 2 ] && echo 1)" "$h0 -> $h1"
 slow '{}'; kill -STOP $RDP; nap 12; POLL165_N=20; time_ stopped; kill -CONT $RDP
-ok "11. rudolfd stopped: a letter and a drag are as quick as before" "$(J stopped "int(all(d['n'] and not d['missed'] and d['first_ms']['p95']<=25 for d in r))")" "$(J stopped "[(d['name'],d['n'],d['missed'],d.get('first_ms')) for d in r]")"
-nap 4; set_s '#667788'; w8 'grep -qi 667788 $D/state' 140; ok "12. rudolfd there again: the settings are taken up again" "$(grep -qi 667788 $D/state && echo 1)" "$(tail -3 $T/native.log)"
+ok "12. rudolfd stopped: a letter and a drag are as quick as before" "$(J stopped "int(all(d['n'] and not d['missed'] and d['first_ms']['p95']<=25 for d in r))")" "$(J stopped "[(d['name'],d['n'],d['missed'],d.get('first_ms')) for d in r]")"
+nap 4; set_s '#667788'; w8 'grep -qi 667788 $D/state' 140; ok "13. rudolfd there again: the settings are taken up again" "$(grep -qi 667788 $D/state && echo 1)" "$(tail -3 $T/native.log)"
 exit $R

@@ -10496,7 +10496,8 @@ static void usbq_check(void)
 	jfree(v); state_write();
 }
 static gboolean usbq_in(gpointer d) { (void)d; if (USER_ID[0] && !LOCKED) usbq_check(); return G_SOURCE_CONTINUE; }
-static gboolean ask_usbq(gpointer d) { (void)d; static Poll P; return USER_ID[0] && !LOCKED ? poll_go(&P, ask_usbq, usbq_in, "GET", "/api/usb/hold", NULL) : G_SOURCE_CONTINUE; }
+static Poll USBQ_P;
+static gboolean ask_usbq(gpointer d) { (void)d; return USER_ID[0] && !LOCKED ? poll_go(&USBQ_P, ask_usbq, usbq_in, "GET", "/api/usb/hold", NULL) : G_SOURCE_CONTINUE; }
 static gboolean usbin_say(gpointer d)
 {
 	(void)d; USBIN_TO = 0; if (!USBIN || !USBIN->len) return G_SOURCE_REMOVE;
@@ -10521,7 +10522,7 @@ static gboolean tick_usbq(gpointer d)
 	(void)d; int up = USER_ID[0] && !LOCKED;
 	if (!up) { USBQ_UP = 0; if (USBQ_DEV[0]) { usbq_hide(); state_write(); } return G_SOURCE_CONTINUE; }   /* (asked once signed in, as the page's box under its sign-in screen) */
 	if (!USBQ_UP) { USBQ_UP = 1; USBQ_WANT = 1; http("POST", "/api/usb/hold/asker?on=1", NULL, 0, NULL); }   /* (signed in, or unlocked: the question can be asked) */
-	if (USBQ_WANT || (USBQ_DEV[0] && ++USBQ_N % 3 == 0)) { USBQ_WANT = 0; ask_usbq(NULL); }
+	if (!USBQ_P.fly && (USBQ_WANT || (USBQ_DEV[0] && ++USBQ_N % 3 == 0))) {   /* (one on its way may be from before this one was wanted: asked again after it) */ USBQ_WANT = 0; ask_usbq(NULL); }
 	return G_SOURCE_CONTINUE;
 }
 
@@ -10606,13 +10607,14 @@ static void bfq_check(void)
 	jfree(v); state_write();
 }
 static gboolean bfq_in(gpointer d) { (void)d; if (USER_ID[0] && !LOCKED) bfq_check(); return G_SOURCE_CONTINUE; }
-static gboolean ask_bfq(gpointer d) { (void)d; static Poll P; return USER_ID[0] && !LOCKED ? poll_go(&P, ask_bfq, bfq_in, "GET", "/api/bt/files", NULL) : G_SOURCE_CONTINUE; }
+static Poll BFQ_P;
+static gboolean ask_bfq(gpointer d) { (void)d; return USER_ID[0] && !LOCKED ? poll_go(&BFQ_P, ask_bfq, bfq_in, "GET", "/api/bt/files", NULL) : G_SOURCE_CONTINUE; }
 static gboolean tick_bfq(gpointer d)
 {
 	(void)d; int up = USER_ID[0] && !LOCKED;
 	if (!up) { BFQ_UP = 0; if (BFQ_ID[0] || BFQ_SAID[0]) { bfq_hide(); state_write(); } return G_SOURCE_CONTINUE; }   /* (asked once signed in, as the page's box under its sign-in screen) */
 	if (!BFQ_UP) { BFQ_UP = 1; BFQ_WANT = 1; }   /* (signed in, or unlocked: a question waiting is asked now) */
-	if (BFQ_WANT || (BFQ_ID[0] && ++BFQ_N % 3 == 0)) { BFQ_WANT = 0; ask_bfq(NULL); }
+	if (!BFQ_P.fly && (BFQ_WANT || (BFQ_ID[0] && ++BFQ_N % 3 == 0))) { BFQ_WANT = 0; ask_bfq(NULL); }
 	return G_SOURCE_CONTINUE;
 }
 

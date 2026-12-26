@@ -15,6 +15,7 @@ from guest import Guest
 from ser import Ser
 import lagcases as L
 REL = os.path.abspath(sys.argv[1]); PARTS = os.environ.get('SB_PARTS', '/nonexistent'); FIX = os.environ['LAG165_FIX']
+PART = os.environ.get('LAG165_PART', '')   # delay: the seven cases alone; rudolfd: the two builds in turns alone (Part 6, item 4)
 N, ROUNDS = os.environ.get('LAG165_N', '20'), os.environ.get('LAG165_ROUNDS', '5')
 LOG = open('lag165.txt', 'w'); R = []; T0 = time.time(); NUM = {'where': 'QEMU (std VGA, no GPU), the newest beta\'s native desktop', 'cases': []}
 def out(*a):
@@ -131,34 +132,38 @@ try:
     ok('1. nothing typed on the sign-in screen was timed', not re.search(r'^key \d+ [1-9]', lat(), re.M), lat())
     def probe(a): return sh(ENVX + a, 400, False)
     NUM['release'] = mv('serial'); NUM['build'] = 'this tree\'s rudolf-native' if OWN else 'the release\'s own'
-    g.q.key('esc'); time.sleep(2); P = L.places(state()); NUM['screen'] = [P['w'], P['h']]; sh("touch /tmp/nlat.hold", 20, False)
-    NUM['cases'] += L.run(L.first(P), probe, lat, N, ROUNDS); sh("rm -f /tmp/nlat.hold", 20, False)
-    st = state(); h = hit(st, 'start \\S+')
-    if h: at(*h); time.sleep(2); g.q.type('notepad'); time.sleep(2); g.q.key('ret')
-    for _ in range(20):
-        time.sleep(3)
-        if re.search(r'^client .* app=notepad ', state(), re.M): break
-    time.sleep(8); P = L.places(state()); ok('2. Notepad is open', P['note'], state()[-900:])
-    if not P['note']: raise RuntimeError('no Notepad')
-    sh("touch /tmp/nlat.hold", 20, False); NUM['cases'] += L.run(L.rest(P), probe, lat, N, ROUNDS); sh("rm -f /tmp/nlat.hold", 20, False); vm.shot('after')
-    C = NUM['cases']; print(L.table(C)); LOG.write(L.table(C) + '\n')
-    ok('3. every input was seen on the screen (7 cases, none missed more than once in twenty)', len(C) == 7 and all(d['n'] and d['missed'] * 20 <= d['n'] for d in C), [(d['name'], d['n'], d['missed'], d.get('error')) for d in C])
-    ok('4. the numbers are steady: each case\'s rounds within 5 ms or a quarter of each other', all(d['n'] and d['spread_ms'] <= max(5, d['first_ms']['p50'] / 4) for d in C), [(d['name'], d.get('round_p50')) for d in C])
-    if OWN: ok('5. rudolf-native timed the same inputs itself', all(d.get('inside') for d in C), [(d['name'], d.get('inside')) for d in C])
+    if PART != 'rudolfd':
+        g.q.key('esc'); time.sleep(2); P = L.places(state()); NUM['screen'] = [P['w'], P['h']]; sh("touch /tmp/nlat.hold", 20, False)
+        NUM['cases'] += L.run(L.first(P), probe, lat, N, ROUNDS); sh("rm -f /tmp/nlat.hold", 20, False)
+        st = state(); h = hit(st, 'start \\S+')
+        if h: at(*h); time.sleep(2); g.q.type('notepad'); time.sleep(2); g.q.key('ret')
+        for _ in range(20):
+            time.sleep(3)
+            if re.search(r'^client .* app=notepad ', state(), re.M): break
+        time.sleep(8); P = L.places(state()); ok('2. Notepad is open', P['note'], state()[-900:])
+        if not P['note']: raise RuntimeError('no Notepad')
+        sh("touch /tmp/nlat.hold", 20, False); NUM['cases'] += L.run(L.rest(P), probe, lat, N, ROUNDS); sh("rm -f /tmp/nlat.hold", 20, False); vm.shot('after')
+        C = NUM['cases']; print(L.table(C)); LOG.write(L.table(C) + '\n')
+        ok('3. every input was seen on the screen (7 cases, none missed more than once in twenty)', len(C) == 7 and all(d['n'] and d['missed'] * 20 <= d['n'] for d in C), [(d['name'], d['n'], d['missed'], d.get('error')) for d in C])
+        ok('4. the numbers are steady: each case\'s rounds within 5 ms or a quarter of each other', all(d['n'] and d['spread_ms'] <= max(5, d['first_ms']['p50'] / 4) for d in C), [(d['name'], d.get('round_p50')) for d in C])
+        if OWN: ok('5. rudolf-native timed the same inputs itself', all(d.get('inside') for d in C), [(d['name'], d.get('inside')) for d in C])
     # ---- Part 6, item 4: with the real rudolfd, what the main thread waits for it, and what letters and drags feel of it: both builds in turns
-    if OWN and HELD:
+    if PART != 'delay' and OWN and HELD:
         NUM['held'] = []
         def held(t): return {m[0]: (int(m[1]), float(m[2]), float(m[3])) for m in re.findall(r'^held (\S+) (\d+) (\S+) (\S+)$', t, re.M)}
         for turn, b in enumerate(('rudolf-native-held', 'rudolf-native') * 2):
             sh(f"cp /tmp/fx/{b} /tmp/rn.new; rm -f /tmp/nstate /tmp/nlat; P0=$(pgrep -f 'rn[.]orig [-]-rudolf-kiosk|rudolf-native [-]-rudolf-kiosk'); mv /tmp/rn.new /tmp/rn.orig; kill $P0; sleep 3; kill -9 $P0 2>/dev/null; for i in $(seq 1 60); do [ -s /tmp/nstate ] && break; sleep 2; done; head -2 /tmp/nstate", 200)
             time.sleep(25); st = state(); h = hit(st, 'start \\S+')
             if st_get(st, 'user') != 'boss' or not h: ok(f'6. {b} started again, the session going on', False, st[:500]); break
-            at(*h); time.sleep(2); g.q.type('notepad'); time.sleep(2); g.q.key('ret')
-            for _ in range(20):
-                time.sleep(3)
-                if re.search(r'^client .* app=notepad ', state(), re.M): break
+            for go in range(3):
+                g.q.key('esc'); time.sleep(1); at(*h); time.sleep(3); g.q.type('notepad'); time.sleep(3); g.q.key('ret')
+                for _ in range(10):
+                    time.sleep(3); st = state()
+                    if re.search(r'^client .* app=notepad ', st, re.M): break
+                else: out(f'   no Notepad yet ({go + 1})', st[:3000]); continue
+                break
             time.sleep(12); P = L.places(state())
-            if not P['note']: ok('6. Notepad again', False); break
+            if not P['note']: sh("ps | grep -v ' \\[' | tail -40; tail -20 /run/rudolf/*.log 2>/dev/null | tail -40", 30); ok('6. Notepad again', False, state()[-1200:]); break
             time.sleep(6); a = held(lat()); t0 = time.time(); C2 = L.run([c for c in L.rest(P) if c[0] in ('key-app', 'drag')], probe, lambda: '', '60', '4'); time.sleep(6); z = held(lat()); dt = time.time() - t0
             d = {k: [v[0] - a.get(k, (0, 0))[0], round(v[1] - a.get(k, (0, 0))[1], 1), v[2]] for k, v in z.items() if v[0] > a.get(k, (0, 0))[0]}; tot = sum(v[1] for v in d.values())
             NUM['held'].append({'build': b, 'seconds': round(dt), 'waited_ms': round(tot, 1), 'by': d, 'cases': C2})
@@ -173,5 +178,5 @@ finally:
     try:
         if vm: vm.stop()
     except Exception: pass
-open('lag165-qemu.json', 'w').write(json.dumps(NUM, indent=1))
+open(f'lag165-qemu{PART and "-" + PART}.json', 'w').write(json.dumps(NUM, indent=1))
 out(f'{sum(R)}/{len(R)} passed'); sys.exit(0 if R and all(R) else 1)
