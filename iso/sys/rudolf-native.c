@@ -1024,7 +1024,7 @@ static void app_open_ex(const char *k, const char *file, const char *extra, int 
 static double tw_tbh(void);   /* (the title bar's height in the page's pixels: tw_geom) */
 static int BW = 1;   /* (the page's windows' 1 px edge, 2 px with high contrast; the title bar's height, TH, follows the display scaling, the font size and the touch mode: tw_th) */
 typedef struct Client { Window w, frame, rz[6], out; int x, y, cw, ch, min, max, full, sx, sy, scw, sch, ignore_unmap, hover, press, hidden, ontop; char title[256]; AppWin *app; Window trans; Time last_click;
-	char ak[40]; Window clip; int il, it, ir, ib; int ws, off, mk; gint64 oask, used; int opened; char ptitle[256]; int wait; Window cover; int lpclip; LPRect lpcr;
+	char ak[40]; Window clip; int il, it, ir, ib, oc[4]; int ws, off, mk; gint64 oask, used; int opened; char ptitle[256]; int wait; Window cover; int lpclip; LPRect lpcr;   /* (oc: Oracle's own cut, left top right bottom while restored: 1.6.5 Part 16, item 12) */
 	int csd, gl, gr, gt, gb, nodeco, tbcut;
 	int pg; double pgf, pgt; gint64 pgb0, pgch, pgend; char nk[24]; } Client;   /* (nk: 1.6.2 Part 39, a native app's window: its app, as the page's k) */   /* (1.6.1 Part 25: its page's progress, for its minimized taskbar button: pg 0 none, 1 a percentage (pgt; drawn from pgf, changed at pgch), 2 busy since pgb0, 3 ended at pgend) */   /* (1.6.1 Part 15: csd, the app draws its own title bar (_MOTIF_WM_HINTS, no decorations): Rudolf's frame keeps only its edge; gl..gb, GTK's
 	   invisible margins around it (_GTK_FRAME_EXTENTS), cut away by the clip window as Oracle's own bar is) */   /* (ws: its workspace, 1 to NWS; off: not shown, another workspace's: item 4) */   /* (ak: the app another program's window is, as Oracle's Chromium; clip and the insets: its own title bar and edges hidden) */
@@ -1415,6 +1415,15 @@ static void max_geom(Client *c)
 	if (NMON > 1) { int k = mon_k(c); c->cw += MON[k].w - SW; c->ch += MON[k].h - SH; }   /* (1.6.1 Part 1: its own monitor's desk) */
 }
 static void max_geom_ext(Client *c) { max_geom(c); }
+/* (1.6.5 Part 16, item 12) what is cut from Oracle's or a Tor window (oracle_client): Chromium draws a 4 px edge around its
+   window while it is not maximized, and none when it is (as rudolf-display's xf_cut), so those edges are page while maximized;
+   the 28 px band above, for Chromium's own – □ ✕, stays in both. c->oc is the restored cut (left top right bottom). */
+static void oracle_cut(Client *c)
+{
+	if (!c->ak[0]) return;
+	if (c->max) { c->il = c->ir = c->ib = 0; c->it = c->oc[1] > c->oc[0] ? c->oc[1] - c->oc[0] : 0; }
+	else { c->il = c->oc[0]; c->it = c->oc[1]; c->ir = c->oc[2]; c->ib = c->oc[3]; }
+}
 static void wm_maximise_now(Client *c, int on);
 static void wm_maximise(Client *c, int on)
 {
@@ -1427,13 +1436,16 @@ static void wm_maximise_now(Client *c, int on)
 	if (c->full || on == c->max) return;
 	if (on) { c->sx = c->x; c->sy = c->y; c->scw = c->cw; c->sch = c->ch; max_geom(c); }
 	else { c->x = c->sx; c->y = c->sy; c->cw = c->scw; c->ch = c->sch; }
-	c->max = on; place(c); frame_draw(c); net_state_sync(c); state_write();
+	c->max = on; oracle_cut(c); place(c); frame_draw(c); net_state_sync(c); state_write();
 }
 static void wm_fullscreen(Client *c, int on)
 {
 	if (on == c->full) return;
 	if (on) { if (!c->max) { c->sx = c->x; c->sy = c->y; c->scw = c->cw; c->sch = c->ch; } c->full = 1; }
-	else { c->full = 0; if (c->max) { c->max = 0; wm_maximise(c, 1); } else { c->x = c->sx; c->y = c->sy; c->cw = c->scw; c->ch = c->sch; } }
+	/* (1.6.5 Part 16, item 12) leaving full screen from maximized: wm_maximise(c, 1) starts the grow from the window's own size and
+	   saves it as the restored one when it ends; give it the restored size saved at maximize (place(full) had made cw, ch the screen's),
+	   so the window still restores to its old size afterwards */
+	else { c->full = 0; if (c->max) { c->x = c->sx; c->y = c->sy; c->cw = c->scw; c->ch = c->sch; c->max = 0; wm_maximise(c, 1); } else { c->x = c->sx; c->y = c->sy; c->cw = c->scw; c->ch = c->sch; } }
 	net_state_sync(c);
 	place(c); frame_draw(c); wm_focus(c);
 }
@@ -1458,7 +1470,7 @@ static void wm_close(Client *c)
    the program and its arguments, one a line). Chromium starts with the first Oracle window and goes with the last; its windows
    are framed here as the others, as Oracle (its picture, its title, the page's), with Chromium's own title bar and edges cut
    away (an Isolated Web App's window always has them: neither the "use system title bar" setting nor "borderless" applies).
-   RUDOLF_ORACLE_CMD and RUDOLF_LAUNCH change the files (tests); RUDOLF_ORACLE_INSET="TOP LEFT RIGHT BOTTOM" Chromium's edges, cut away (4 px each by default: its strip is gone since 1.6.3 Part 31, its edges are not). */
+   RUDOLF_ORACLE_CMD and RUDOLF_LAUNCH change the files (tests); RUDOLF_ORACLE_INSET="TOP LEFT RIGHT BOTTOM" Chromium's edges, cut away when restored (4 px each by default: its strip is gone since 1.6.3 Part 31; none while maximized, 1.6.5 Part 16, item 12). */
 static guint OR_BUSY;
 static void oracle_busy(int on)
 {
@@ -1797,9 +1809,12 @@ static void oracle_client(Client *c, XWindowAttributes *wa)
 	   (1.6.4 Part 21, item 7, step 3) and 28 px more above: Chromium 159 still draws its own ─ □ ✕ at the top right of an unframed
 	   window (its Linux frame lays them out whenever the frame is custom, and an unframed app's always is), so they showed faintly
 	   in Oracle's tab strip beside Rudolf's own. The shell, opened at #app=... in unframed mode, starts the desktop page 28 px down
-	   (iso/shell/shell.css: the buttons' row, 26 px of the client, measured), and that band is cut here with the 4 px edge. */
+	   (iso/shell/shell.css: the buttons' row, 26 px of the client, measured), and that band is cut here with the 4 px edge.
+	   (1.6.5 Part 16, item 12) Chromium draws no 4 px edges while its window is maximized (rudolf-display's xf_cut): oracle_cut
+	   cuts none then and the 4 px edges again when restored; the 28 px band above stays in both. */
 	const char *in = getenv("RUDOLF_ORACLE_INSET"); int t = 4 + 28, l = 4, r = 4, b = 4; if (in) sscanf(in, "%d %d %d %d", &t, &l, &r, &b);
-	c->it = t; c->il = l; c->ir = r; c->ib = b; c->cw = wa->width - l - r; c->ch = wa->height - t - b; if (c->cw < 100) c->cw = 100; if (c->ch < 100) c->ch = 100;
+	c->oc[0] = l; c->oc[1] = t; c->oc[2] = r; c->oc[3] = b; oracle_cut(c);
+	c->cw = wa->width - c->il - c->ir; c->ch = wa->height - c->it - c->ib; if (c->cw < 100) c->cw = 100; if (c->ch < 100) c->ch = 100;
 	oracle_keys(c->w);
 	oracle_busy(0);
 }
