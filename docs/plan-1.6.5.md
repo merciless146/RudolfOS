@@ -973,6 +973,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
+   From Part 18's item 4 (task FX, 2026-12-26): the status line "N items · N selected · X free of Y" (`dl/space`, or the listing's own "free" and
+   "total" on a drive; not known: left out), on one line; the home's own folders by the disk's names (Documents) in the rows, the questions and
+   the renaming box; a heading's edge dragged and double-clicked, the widths from `bd95xcol:ID`. The test to pass: the steps of
+   `iso/qt/shell2/xlist165_steps.js`. (`files164_t.sh` compares it with the page: red on main since C: went, item 0; these are three more differences.)
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
@@ -1301,6 +1305,21 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
    - c. **Names as they are.** Outside the home the page still makes new names capitals (`caseKept`); the six folders show as DESKTOP,
      DOCUMENTS in a path. Shown as on the disk everywhere (Desktop, Documents); what is stored does not change, and old paths still open.
    - d. A column's edge can be dragged to size it, and a double click fits it; kept per account.
+   - **a, c and d: built (task FX, 2026-12-26, branch fx165-order-status), with 20 of the 1.6.4 list (the status line's wrap).** `desktop/xlist165.js`.
+     - a: the account's disk from `dl/space` (the same statvfs as df; at most every 20 s, only while a window shows it, drawn without waiting for
+       it). No request there was said a drive's own room, so **`fs/list` now answers "free" and "total"** of the folder it opened, after its checks
+       and as the account's user (`rudolfd.c` fs_do): no new request, no right changed. Recent and a search, which are of several places, a
+       disc and a place that does not know its room say none. The browser-only version: "… used in this browser".
+     - The status line has the whole width, one line at half a 1366 screen in every language; a line just said stays 5 s when something else redraws.
+     - c: pShow, pName and every place of File Explorer that names an item show the disk's name; pUser gives another account's folder its account's
+       name (Users/Ann). `caseKept` is true in Programs named the old way too and in another account's folder on the disk; the apps' Save as keeps
+       the letters typed. **Left:** a download is still saved with a name in capitals (`dl27.js` dlCName, and dlzip61.js dlzC for a ZIP on
+       the disk), which is what is stored, not what is shown: its own PR, since the downloads' records are matched by that name.
+     - d: a heading's edge; the first drag keeps the widths as drawn, then each column its own (`bd95xcol:<id>`), as Windows: the others move, the
+       list scrolls sideways when they do not fit. "Standard column widths" in the right-click menu, once one was sized.
+     - Tests: `xlist165_t.js` 35/35 (5/35 on main), `xlist165_ci.py` 33/33 (Lite), `native/xlist165_t.js` 32/32 (Native, 0.08 % of the pixels),
+       in `xfer-check.yml`; against df: `fsuser164_t.sh` 47 to 49, `fsxfer161_t.sh` 16. With 20,000 items a draw takes 27 to 31 ms (27 to
+       32 before), an arrow key 6 to 9 ms (6 to 8).
 5. **Getting around** (6).
    - a. **The path as buttons** (Home › Documents › Taxes): a click goes there, a click on › lists the folders beside it. A click on the
      empty rest of the bar, or **Ctrl+L**, turns it into the text box of today; Esc turns it back.

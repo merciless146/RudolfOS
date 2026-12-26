@@ -33,9 +33,21 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **A Library game in full screen is no longer told to pause as if its window were hidden**, on the Native desktop and with the Lite engine.
 - Fixed: **File Explorer's Modified date is when a file was last changed**, as other programs show it, and folders have one too. It used to be when Rudolf OS first saw the file, so sorting by date and searching by date gave the wrong files. A small file no longer looks like a large one kept on the disk.
 - Fixed: **A folder with thousands of files opens at once in File Explorer**, scrolls smoothly to its end, and the arrow keys no longer stall in it.
+- Changed: **File Explorer says how much room is left on the disk you are looking at**, a USB stick's own while you look at the stick. Before, it counted what the desktop's browser had stored.
+- New: **The columns in File Explorer can be made wider or narrower**: drag the edge of a heading, or double-click it to fit the longest name. Your folders are named as they are on the disk, Documents and not DOCUMENTS.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **File Explorer's status line, names and columns** (plan-1.6.5 Part 18, item 4 a, c and d; plan-1.6.4 track A2 item 20; desktop/xlist165.js). The
+  status line reads "7 items · 1 selected · 174.0 GB free of 238.0 GB": the account's disk from rudolfd's dl/space (asked for at most every 20 s,
+  never waited for), a drive's, a share's, a phone's or a cloud's with its own listing (fs/list now answers "free" and "total" of the folder it
+  opened, rudolfd.c fs_do: no new request, nothing more can be reached), a figure not known left out, the browser-only version's said as "in this
+  browser", in the desktop's nine languages. It has the window's whole width (".stat" was also Security's grid of three columns) and keeps a line
+  just said for 5 s from a redraw nobody asked for. The home's own folders are shown by the disk's names in the list, the questions, Properties,
+  the preview and F2 (stored as before, old paths open), another account's by the account's name; a new name keeps its letters in Programs named
+  the old way, in another account's folder opened by an administrator and in the apps' Save as. A heading's edge dragged sizes its column, a double
+  click fits it (rows not made too), kept for the account (bd95xcol:<id>). xlist165_t.js 35/35 (5/35 on main), Lite 33/33, Native 32/32 (0.08 % from
+  Chromium's picture), in xfer-check.yml; rudolfd's figures the same as df's (fsuser164_t.sh 47 to 49, fsxfer161_t.sh 16).
 - **True dates in File Explorer, and a small file drawn as a file** (plan-1.6.5 Part 18, item 4b; plan-1.6.4 track A2 items 19 and 18;
   desktop/mtime165.js). "Modified" was when the page first saw a file (core25.js metaScan, Date.now()), and a folder had none. For an account
   whose files are on the disk, fileMeta now gives the disk's own mtime: a file whose value is the one the snapshot holds is dated by its
