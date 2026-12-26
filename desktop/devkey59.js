@@ -33,7 +33,7 @@ async function dkMakeUI(after){let a;for(;;){a=await dkAsk('Make a publisher key
  a.say('Making the key…');try{const m=await dkMake(a.vals[0]);const path=[...homePath('DOCUMENTS'),DK_FILE];
   if(!vfsWrite(path,JSON.stringify(m.backup,null,1)))throw new Error('The backup could not be saved in Documents.');
   dkSet({pub:m.pub,fp:await dkFp(m.pub),made:m.backup.made});a.close();
-  notify('Publisher key made','Its backup is '+path.join('\\')+'. Copy it to a USB stick: without it (and the passphrase) the key cannot be used again.',{kind:'info'})}
+  notify('Publisher key made','Its backup is '+pShow(path)+'. Copy it to a USB stick: without it (and the passphrase) the key cannot be used again.',{kind:'info'})}
  catch(e){a.close();notify('Publisher key',e.message,{kind:'error'})}after&&after()}
 async function dkImportUI(after){const p=await pickVfsFile('Choose the publisher key backup (.JSON)',n=>/\.JSON$/i.test(n));if(!p)return;let b;try{b=JSON.parse(node(p))}catch(e){return notify('Publisher key','That is not a publisher key backup.',{kind:'error'})}
  const a=await dkAsk('Use this publisher key',ttUi`<p class="msg">Its passphrase opens it once, to check it.</p>`,['Passphrase']);if(!a)return;

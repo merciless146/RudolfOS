@@ -69,7 +69,7 @@ const txt = (a, rel) => { const x = (DISK.get(a) || new Map()).get(rel); return 
   await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForFunction(() => typeof cfMove == 'function' && typeof fs != 'undefined' && fs['C:'] && IDB && IDB.db && FSLOADED, null, {timeout: 30000});
   DLFILES.set('/home/rudolf/Downloads/big.zip', Buffer.alloc(2000000, 7));
   DLFILES.set('/home/rudolf/Downloads/.accounts/u-ann/ann.iso', Buffer.alloc(2500000, 5));
-  const HELPERS = `(async()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});window.__sys=1;
+  const HELPERS = `(async()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});window.__sys=1;CF.stay=1;   /* (1.6.5: this is the test of 1.6.4's move alone; what follows it, Drive C taken up into the home, is chome165_t.js's) */
     window.IN=async(n,pw)=>{const a=ACCTS.find(x=>x.n==n);if(USER)userLogout();USER=a;await userLogin(a,pw);return true};
     window.OUT=async()=>{if(USER){userLogout();USER=null}await new Promise(r=>setTimeout(r,200));await HD.chain;return 1};
     window.SETTLE=async()=>{fsFlush();await new Promise(r=>setTimeout(r,150));await HD.chain;await new Promise(r=>setTimeout(r,50));await HD.chain};

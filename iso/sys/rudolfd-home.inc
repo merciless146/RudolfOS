@@ -385,7 +385,7 @@ static void home_entry_json(str *s, int *n, const char *rel, const struct stat *
 #ifndef HOME_TREE_LIM
 #define HOME_TREE_LIM 200000   /* (a test may give another: homeapi_t.sh) */
 #endif
-static const char *const HOME_FIRST[] = { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Games", "Drive C", NULL };   /* (Drive C, 1.6.4: C:\ is the account's own folder since Part 20; left for later, or past the limit, the page took it for empty, made its files anew and then found "two versions" of each) */
+static const char *const HOME_FIRST[] = { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Games", "Drive C", "Programs", NULL };   /* (Programs, 1.6.5: where Drive C's PROGRAMS went; Drive C, 1.6.4: C:\ is the account's own folder since Part 20; left for later, or past the limit, the page took it for empty, made its files anew and then found "two versions" of each) */
 /* 1.6.4 (the owner's Vivobook, 2026-12-20: every File Explorer window took 6 s to open on the native desktop, where each window is a
    page that reads the account's folder before it shows; that folder held 238,334 files in one project folder). part=first: the
    desktop's own folders (HOME_FIRST), whole, and the files at the top; part=rest: every other folder at the top, whole. The page

@@ -19,7 +19,7 @@
    - Accounts whose files are not on the disk (no RUDOLFDATA, the browser-only version, live sessions) keep C:\ as it was. */
 const CF={on:false,view:null,sys:null,moving:0,guest:false};
 const CF_DIR='DRIVE C',CF_DISK='Drive C',CF_STAGE='.cfold',CF_MARK='.rudolf-cfold';
-HD_TOP[CF_DIR]=CF_DISK;HD_TOPR[CF_DISK]=CF_DIR;   /* (the page's name and the disk's, as the home's other folders) */
+HD_TOP[CF_DIR]=CF_DISK;HD_TOPR[CF_DISK]=CF_DIR;HD_TOP.PROGRAMS='Programs';HD_TOPR.Programs='PROGRAMS';   /* (1.6.5: C:\PROGRAMS, a folder of the home) */   /* (the page's name and the disk's, as the home's other folders) */
 /* C:\'s shared record without its account folders: name → value */
 function cfShared(){const S=CF.sys||fs['C:'],o={};if(isDir(S))for(const k of Object.keys(S))if(k!='USERS')o[k]=S[k];return o}
 /* fs['C:'] becomes VIEW (the account's Drive C, or Guest's copy); C:\USERS stays reachable through it */
@@ -27,9 +27,10 @@ function cfAttach(view,guest){if(!CF.sys)CF.sys=fs['C:'];
  Object.defineProperty(view,'USERS',{value:CF.sys.USERS,enumerable:false,writable:true,configurable:true});
  CF.view=view;CF.guest=!!guest;FSSYSC=CF.sys;fs['C:']=view;CF.on=true;try{ensureSysFolders()}catch(e){}}
 function cfDetach(){if(!CF.on)return;const v=CF.view,d=v&&Object.getOwnPropertyDescriptor(v,'USERS');if(d&&!d.enumerable)delete v.USERS;
- fs['C:']=CF.sys;FSSYSC=null;CF.on=false;CF.view=null;CF.sys=null;CF.guest=false}
+ fs['C:']=CF.sys;FSSYSC=null;CF.on=false;CF.view=null;CF.sys=null;CF.guest=false;CF.home=false;CHOME=false}
 /* the home's Drive C replaced or gone (a Linux app deleted it, Restore, a rename in File Explorer): C:\ follows what the home has */
-function cfCheck(){if(!CF.on||CF.guest||!HOME)return;const h=HOME[CF_DIR];if(h===CF.view)return;
+function cfCheck(){if(!CF.on||CF.guest||CF.home||!HOME)return;const h=HOME[CF_DIR];if(h===CF.view)return;
+ if(!isDir(h)&&USER&&(USER.chome||chSaid())){if(!USER.chome)USER.chome=Date.now();cfDetach();chAttach();return}   /* (1.6.5: taken up into the home meanwhile, by the main page) */
  const old=CF.view,d=old&&Object.getOwnPropertyDescriptor(old,'USERS');if(d&&!d.enumerable)delete old.USERS;
  const nv=isDir(h)?h:(HOME[CF_DIR]={});const sys=CF.sys;CF.on=false;CF.sys=sys;cfAttach(nv)}
 /* every folder and file of a tree: [{r,d}] and [{r,v}] (strings only, as the home keeps them) */
@@ -81,7 +82,6 @@ async function cfMove(a){const acct=uid(),q='acct='+encodeURIComponent(acct),hom
   home[CF_DIR]=view;cfAttach(view);hdSync();
   try{EXPL.forEach(f=>f())}catch(e){}
   cfLog(`${a.n}'s C:\\ moved into the home's ${CF_DISK} (${files.length-left.length} files, ${dirs.length} folders, ${(bytes/1048576).toFixed(1)} MB, ${((Date.now()-t0)/1000).toFixed(1)} s)`+(left.length?`; ${left.length} large file(s) of another account's left in C:\\'s shared record: ${left.slice(0,3).join(', ')}`:''));
-  notify('C:\\ is in your home now','Its files are in your home\'s '+CF_DISK+' folder, encrypted with your account\'s key and yours alone; C:\\ paths still open them. Linux apps see the same files.',{tag:'cfold',quiet:true});
   return true
  }catch(e){console.warn('C: move',e);
   if(staged)rdPost('home/delete?'+q+'&path='+enc(CF_STAGE)).catch(()=>{});   /* (only this move's own copy: C:\ itself is untouched) */
@@ -105,13 +105,103 @@ async function cfEmpty(){if(cfApp()||!CF.on||CF.guest||CF.moving||!CF.sys||!USER
  const C=CF.sys;if(!CF.on||!C)return false;const fresh=JSON.parse(JSON.stringify(defaults['C:'])),old={};for(const k of Object.keys(C))if(k!='USERS')old[k]=C[k];
  const n=cfList(old,'').filter(x=>!x.d).length;for(const k of Object.keys(old))delete C[k];Object.assign(C,fresh);fsSave();await rvPut('sav','cfempty',Date.now());
  cfLog(`C:\\'s old shared record was emptied (${n} files): every account has had its own C:\\ in its home for 7 days`);return true}
+/* ===== 1.6.5 (docs/plan-1.6.5.md Part 18, item 0; the owner, 2026-12-26: "C"): no C: drive =====
+   1.6.4 left C:\ as a folder of the home, "Drive C", still shown as a drive: two C: drives beside Wine's, a USERS folder in it that led
+   back to the home it was in, and every path written the Windows way. Now, once per account (after 1.6.4's move, from the main page
+   only), what Drive C holds is taken up into the home itself, each top entry by one rename on the disk (no file is copied):
+   - PROGRAMS becomes the home's Programs (Lua programs, Emu's EMUZIPS, the plugins' INSTALLERS, Quake's data); anything else keeps its
+     name; a name the home has already: two folders are put together entry by entry, anything else is named "… (from Drive C)";
+   - what Rudolf OS itself put there and nobody changed (AUTOEXEC.BAT, README.TXT, WELCOME.HTM and the copies a save made beside it, an
+     empty WINDOWS) is removed, not moved;
+   - then the empty Drive C is removed and the account marked (USER.chome). Stopped at any point (signed out, the computer off): what
+     was moved stays moved, the rest is still in Drive C, and it goes on at the next sign-in. A line in System health either way.
+   After it fs['C:'] is a stand-in (chRoot) that lists USERS alone, so everything that walks the drive finds the home once, by its own
+   path, and that answers every other name from the home: C:\PROGRAMS\X, a favourite, a recent file, a program's saved path open what
+   they always did. core25.js's CHOME says so to what shows paths (pShow) and reads them (resolve). */
+const CH_SFX=' (from Drive C)';
+function chRoot(sys){const own=k=>typeof k=='string'&&k!=='USERS'&&HOME&&hdOwn(HOME,k);
+ return new Proxy({USERS:sys.USERS},{has:(o,k)=>k in o||own(k),get:(o,k)=>own(k)?HOME[k]:o[k],
+  set:(o,k,v)=>{if(k==='USERS'||typeof k!='string'||!HOME)o[k]=v;else HOME[k]=v;return true},
+  deleteProperty:(o,k)=>{if(own(k))delete HOME[k];return true},
+  ownKeys:()=>['USERS'],getOwnPropertyDescriptor:(o,k)=>k==='USERS'?Reflect.getOwnPropertyDescriptor(o,k):undefined})}
+function chAttach(){if(!CF.sys)CF.sys=fs['C:'];const v=chRoot(CF.sys);CF.view=v;CF.guest=false;CF.home=true;FSSYSC=CF.sys;fs['C:']=v;CF.on=true;CHOME=true;try{ensureSysFolders()}catch(e){}try{chKeys()}catch(e){}}
+/* the recent files and the favourites are kept as the text of a path: each as the home's own path now (C:\\PROGRAMS\\X, or one through
+   1.6.4's Drive C), so that it is found, and a favourite's star is on where File Explorer shows the file. One that leads nowhere is kept as it is */
+function chKeys(){if(!USER||!CHOME||cfApp())return;for(const K of[RECK(),FAVK()]){const L=ld(K,null);if(!Array.isArray(L))continue;let ch=false;
+  const N=L.map(k=>{if(typeof k!='string')return k;const p=resolve(k,['C:']);if(node(p)==null)return k;const n=p.join('\\');if(n!==k)ch=true;return n});
+  if(ch)svj(K,[...new Set(N)])}}
+/* the folders that were at C:\'s top, read whole after the sign-in (see cfUp) */
+function chRead(a){try{if(!a||!Array.isArray(a.chtop)||typeof hdAll!='function')return;for(const k of a.chtop)if(typeof k=='string'&&HOME&&isDir(HOME[k])&&typeof hdUnread=='function'&&hdUnread(HOME[k]))Promise.resolve(hdAll(homePath(k))).catch(()=>{})}catch(e){}}
+/* what the accounts' record says now of this account (an app window's own copy of it is as old as the window) */
+function chSaid(){try{if(!USER)return false;const v=JSON.parse(localStorage.getItem(UKEY)||'null'),L=v&&Array.isArray(v.accts)?v.accts:v?[v]:[];
+ return L.some(a=>a&&a.chome&&a.n===USER.n&&(a.id||'')===(USER.id||''))}catch(e){return false}}
+/* Rudolf OS's own files in C:\ as it made them: never the person's */
+function chStarter(k,v){if(k==='WINDOWS')return isDir(v)&&!Object.keys(v).length&&!(typeof hdUnread=='function'&&hdUnread(v));
+ if(typeof v!='string')return false;const D=defaults['C:'],b=k.replace(/ \(desktop copy\)(?=\.[^.]*$|$)/,'');
+ if(b==='AUTOEXEC.BAT')return v===D['AUTOEXEC.BAT'];
+ if(b==='README.TXT')return v===D['README.TXT']||['Runtime Driver Open Lua Framework','Runtime Driver Open Linux Framework'].some(o=>v===D['README.TXT'].split('Runtime Driver-Open Linux Framework').join(o));
+ if(b==='WELCOME.HTM')return /^<title>Welcome<\/title><body style='font-family:Tahoma,Arial;padding:24px'><h2>Welcome to Oracle<\/h2><p>This is a local HTML file stored on your Rudolf OS drive\. [^<]*<\/p><\/body>$/.test(v);
+ return false}
+/* the snapshot's and the not-read-yet folders' names follow a rename on the disk (as hdSyncFor's own move of a folder) */
+function chRekey(from,to){const P=from+'/';for(const[k,x]of[...HD.snap])if(k===from||k.startsWith(P)){HD.snap.delete(k);HD.snap.set(to+k.slice(from.length),x)}
+ for(const[k,x]of[...HD.lzo])if(k===from||k.startsWith(P)){HD.lzo.delete(k);HD.lzo.set(to+k.slice(from.length),x)}}
+const chDrop=rel=>{for(const k of[...HD.snap.keys()])if(k===rel||k.startsWith(rel+'/'))HD.snap.delete(k);for(const k of[...HD.lzo.keys()])if(k===rel||k.startsWith(rel+'/'))HD.lzo.delete(k)};
+const chFree=(d,k)=>{if(!hdOwn(d,k))return k;const m=/^(.*?)(\.[^.]*)?$/.exec(k);for(let i=1;;i++){const n=m[1]+CH_SFX+(i>1?' '+i:'')+(m[2]||'');if(!hdOwn(d,n))return n}};
+/* Drive C taken up into the home (see above); true once there is no drive */
+async function cfUp(a){const acct=uid(),q='acct='+encodeURIComponent(acct),home=HOME,enc=encodeURIComponent,t0=Date.now();
+ if(CF.moving||!a||!a.cfold||a.chome||a!==USER||cfApp()||!hdOn()||!CF.on||CF.guest||CF.home)return false;
+ if(!isDir(home[CF_DIR])||CF.view!==home[CF_DIR])return false;
+ CF.moving=1;let held=false;const moved=[],gone=[],named=[],tops=[];
+ const same=()=>{if(USER!==a||HOME!==home||!hdOn())throw new Error('signed out meanwhile')};
+ try{
+  for(let i=0;HD.busy&&i<150;i++)await new Promise(r=>setTimeout(r,200));   /* (the 15 s re-read, if it is under way) */
+  if(HD.busy)throw new Error('the home is being read');HD.busy=1;held=true;
+  try{if(typeof fsDirty!='undefined'&&fsDirty)fsFlush()}catch(e){}await hdSync();await HD.chain;same();
+  const view=home[CF_DIR],P=HD_ROOT+acct+'/';
+  /* one entry, by a rename on the disk; then the page's tree, its references and the snapshot say the same */
+  const take=async(src,k,dst,dparts)=>{const v=src.o[k],from=src.rel+'/'+k,tk=chFree(dst,k),to=hdRel(dparts.concat(tk));
+   await rdPost('home/rename?'+q+'&from='+enc(from)+'&to='+enc(to));same();
+   if(src.o[k]!==v)throw new Error(k+' was changed during the move');
+   delete src.o[k];chRekey(from,to);
+   if(isDir(v)){dst[tk]=v;hdRepoint(acct,v,from,to,HD.snap)}
+   else{const i=typeof v=='string'&&isDlRef(v)&&dlRefInfo(v),nv=i&&i.p===P+from?dlMkRef(P+to,i.s,i.av):v;dst[tk]=nv;const x=HD.snap.get(to);if(x&&!x.d)x.v=nv}
+   if(tk!==k)named.push(k+' → '+tk);moved.push(dparts.concat(tk).join('/'));
+   if(!dparts.length&&isDir(v)&&!HD_FIRST.has(hdRel([tk])))tops.push(tk)};
+  for(let round=0;round<4&&Object.keys(view).length;round++)for(const k of Object.keys(view)){const v=view[k],rel=CF_DISK+'/'+k;
+   if(chStarter(k,v)){await rdPost('home/delete?'+q+'&path='+enc(rel));same();if(view[k]===v){delete view[k];chDrop(rel)}gone.push(k);continue}
+   const there=hdOwn(home,k)?home[k]:undefined;
+   if(isDir(v)&&isDir(there)&&there!==view&&!(typeof hdUnread=='function'&&(hdUnread(v)||hdUnread(there)))){   /* (two folders of one name: put together) */
+    for(const c of Object.keys(v))await take({o:v,rel},c,there,[k]);
+    if(!Object.keys(v).length){await rdPost('home/delete?'+q+'&path='+enc(rel));same();if(view[k]===v){delete view[k];chDrop(rel)}}
+    continue}
+   await take({o:view,rel:CF_DISK},k,home,[])}
+  if(Object.keys(view).length)throw new Error(Object.keys(view).length+' item(s) kept coming into Drive C');
+  /* the folder itself: gone when nothing but its own mark is left (a hidden file of a Linux app's stays, and so does the folder, as an
+     ordinary one of the home) */
+  let left=[];try{left=((await rd('home/list?'+q+'&path='+enc(CF_DISK))).items||[]).map(i=>i.p.split('/').pop()).filter(n=>n!==CF_MARK)}catch(e){}
+  same();
+  if(!left.length){await rdPost('home/delete?'+q+'&path='+enc(CF_DISK));same();if(home[CF_DIR]===view)delete home[CF_DIR];chDrop(CF_DISK)}
+  /* (a folder that was at C:\'s top was read whole at every sign-in, as all of Drive C: a program that names it by an old path, a Lua
+     script's C:\DATA, finds its files there at once, not only after File Explorer has opened it. So it is still read whole: chRead) */
+  if(tops.length)a.chtop=[...new Set([...(a.chtop||[]),...tops])].slice(0,24);
+  a.chome=Date.now();saveUser();cfDetach();chAttach();chRead(a);
+  try{fsSave()}catch(e){}try{EXPL.forEach(f=>f())}catch(e){}
+  cfLog(`${a.n}'s Drive C was taken up into the home: there is no C: drive any more (${moved.length} item(s) moved`+(moved.length?': '+moved.slice(0,6).join(', ')+(moved.length>6?', …':''):'')+`; ${gone.length} of Rudolf OS's own starter files removed`+(named.length?'; renamed, the home had the name: '+named.slice(0,4).join(', '):'')+(left.length?`; ${CF_DISK} stays as a folder: it holds ${left.length} hidden item(s)`:'')+`; ${((Date.now()-t0)/1000).toFixed(1)} s)`);
+  if(moved.length)notify('The C: drive is gone','What it held is in your home now: '+moved.slice(0,4).map(m=>pShow(pCanon(['C:',...m.split('/')])).replace(/^Home\//,'')).join(', ')+(moved.length>4?' and '+(moved.length-4)+' more':'')+'. Nothing was copied or lost, and programs that name a C:\\ path still find their files.',{tag:'cfold',quiet:true,action:()=>explorer(homePath())});
+  return true
+ }catch(e){console.warn('C: up',e);
+  cfLog(`${a.n}'s Drive C could not be taken up into the home yet (${e.message}): ${moved.length} item(s) are in the home, the rest still in Drive C; it goes on at the next sign-in`);
+  try{EXPL.forEach(f=>f())}catch(x){}return false
+ }finally{CF.moving=0;if(held)HD.busy=0}}
 const cfApp=()=>typeof ONEAPP!='undefined'&&!!ONEAPP;
 {const _hl=homeLoad;homeLoad=async function(){const r=await _hl.apply(this,arguments);
  try{cfDetach();const a=USER;
   if(a&&a.r=='guest'&&typeof RD!='undefined'&&RD){cfAttach(oaCopyCF(cfShared()),true)}   /* Guest: a throwaway copy */
   else if(a&&hdOn()){
-   if(a.cfold){if(!isDir(HOME[CF_DIR]))HOME[CF_DIR]={};cfAttach(HOME[CF_DIR])}
-   else if(!cfApp())setTimeout(()=>{if(USER===a&&hdOn()&&!a.cfold)cfMove(a)},2000)}
+   if(a.cfold&&!a.chome&&chSaid())a.chome=Date.now();   /* (an app window opened before the main page took Drive C up) */
+   if(a.chome){chAttach();setTimeout(()=>{if(USER===a&&CHOME)chRead(a)},300)}
+   else if(a.cfold){if(!isDir(HOME[CF_DIR]))HOME[CF_DIR]={};cfAttach(HOME[CF_DIR]);if(!cfApp())setTimeout(()=>{if(USER===a&&hdOn()&&a.cfold&&!a.chome&&!CF.stay)cfUp(a)},2000)}
+   else if(!cfApp())setTimeout(async()=>{if(USER===a&&hdOn()&&!a.cfold&&await cfMove(a)&&USER===a&&hdOn()&&!CF.stay)cfUp(a)},2000)}   /* (CF.stay: a test of 1.6.4's move alone) */
  }catch(e){console.warn('C: fold',e)}
  try{EXPL.forEach(f=>f())}catch(e){}return r}}
 {const _hu=homeUnload;homeUnload=function(){try{cfDetach()}catch(e){}return _hu.apply(this,arguments)}}

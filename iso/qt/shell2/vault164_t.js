@@ -80,7 +80,7 @@ const SEED = {shared: 1, mine: 2, added: 3, big: 4, late: 5, orphan: 6, pinned: 
     window.IN=async(n,pw)=>{const a=ACCTS.find(x=>x.n==n);if(USER)userLogout();USER=a;await userLogin(a,pw);return true};
     window.OUT=async()=>{if(USER){userLogout();USER=null}await new Promise(r=>setTimeout(r,200));await HD.chain;return 1};
     window.SETTLE=async()=>{fsFlush();await new Promise(r=>setTimeout(r,150));await HD.chain;await new Promise(r=>setTimeout(r,50));await HD.chain};
-    window.PASSED=async()=>{const id=rvAcctId(USER);for(let i=0;i<80;i++){await new Promise(r=>setTimeout(r,250));if(RVX.seen.has(id)&&!CF.moving&&(USER.cfold||i>20)){await SETTLE();return true}}return false};
+    window.PASSED=async()=>{const id=rvAcctId(USER);for(let i=0;i<80;i++){await new Promise(r=>setTimeout(r,250));if(RVX.seen.has(id)&&!CF.moving&&((USER.cfold&&(USER.chome||i>40))||i>20)){await SETTLE();return true}}return false};   /* (1.6.5: and Drive C taken up into the home, cfold64.js cfUp) */
     window.VKEYS=async()=>(await rvKeys('rom')).map(String);window.VSAVKEYS=async()=>(await rvKeys('sav')).map(String);return 1})()`;
   await q(HELPERS);
   const putAll = Object.keys(ID).filter(k => k != 'gone' && k != 'app').map(k => `await rvPut('rom','${ID[k]}',GAME(${SIZE[k]},${SEED[k]}).buffer);`).join('');
@@ -101,11 +101,11 @@ const SEED = {shared: 1, mine: 2, added: 3, big: 4, late: 5, orphan: 6, pinned: 
   await q("IN('joe','j1')"); const pj = await q('PASSED()');
   ok('1. joe signs in: C:\\ moved into his home, his home looked at', pj && await q("!!USER.cfold&&CF.on"), await q("JSON.stringify({cf:USER.cfold,on:CF.on,seen:[...RVX.seen.keys()]})"));
   const has = (rel, k) => { const x = dj.get(rel); return !!x && !x.d && x.b.length == SIZE[k] && sha(x.b) == sha(game(SIZE[k], SEED[k])) };
-  ok('2. the shared C:\\\'s game (the reference C:\\\'s move wrote as text) is in his home\'s Drive C as the game itself', has('Drive C/PROGRAMS/EMUZIPS/SHARED.GBA', 'shared'), (dj.get('Drive C/PROGRAMS/EMUZIPS/SHARED.GBA') || {b: Buffer.from('none')}).b.slice(0, 40).toString());
-  ok('3. ...and C:\\ names the file in the home (its own path), not the browser\'s storage', await q("(()=>{const v=fs['C:'].PROGRAMS.EMUZIPS['SHARED.GBA'];return isDlRef(v)&&dlRefInfo(v).p=='/persist/accounts/u-joe/Drive C/PROGRAMS/EMUZIPS/SHARED.GBA'&&dlRefInfo(v).s==" + SIZE.shared + "})()"));
+  ok('2. the shared C:\\\'s game (the reference C:\\\'s move wrote as text) is in his home (Programs, where Drive C\'s went in 1.6.5) as the game itself', has('Programs/EMUZIPS/SHARED.GBA', 'shared'), (dj.get('Programs/EMUZIPS/SHARED.GBA') || {b: Buffer.from('none')}).b.slice(0, 40).toString());
+  ok('3. ...and C:\\ names the file in the home (its own path), not the browser\'s storage', await q("(()=>{const v=fs['C:'].PROGRAMS.EMUZIPS['SHARED.GBA'];return isDlRef(v)&&dlRefInfo(v).p=='/persist/accounts/u-joe/Programs/EMUZIPS/SHARED.GBA'&&dlRefInfo(v).s==" + SIZE.shared + "})()"));
   ok('4. a game in his own folders kept as the reference\'s text on the disk is written as the game', has('Documents/MINE.GBA', 'mine') && await q("isDlRef(HOME.DOCUMENTS['MINE.GBA'])"));
   ok('5. one in the home\'s small files not read at sign-in (past the first 400) too', has('Documents/notes/deep/er/LATE.GB', 'late') && await q("isDlRef(HOME.DOCUMENTS.notes.deep.er['LATE.GB'])"));
-  ok('6. one missing from the browser\'s storage stays as it was (its reference\'s text), and System health says so', (dj.get('Drive C/QUAKE/PAK9.PAK') || {b: ''}).b.toString() == `rudolfrom:${ID.gone}:10` && HEALTH.some(h => h.k == 'account' && /not there any more/.test(h.m) && h.m.includes(ID.gone)), HEALTH.map(h => h.m));
+  ok('6. one missing from the browser\'s storage stays as it was (its reference\'s text), and System health says so', (dj.get('QUAKE/PAK9.PAK') || {b: ''}).b.toString() == `rudolfrom:${ID.gone}:10` && HEALTH.some(h => h.k == 'account' && /not there any more/.test(h.m) && h.m.includes(ID.gone)), HEALTH.map(h => h.m));
   ok('7. System health counts the games moved into the home', HEALTH.some(h => /game file\(s\).*moved from the browser's storage into joe's home/.test(h.m)), HEALTH.map(h => h.m));
   // a game added now (as rvIngest does: the store, then C:\)
   const nA = CALLS.length;
@@ -127,7 +127,7 @@ const SEED = {shared: 1, mine: 2, added: 3, big: 4, late: 5, orphan: 6, pinned: 
   // ann: her pass, then the clean-up may run
   await q("IN('ann','a1')"); const pa = await q('PASSED()');
   const da = DISK.get('u-ann') || new Map();
-  ok('12. ann signs in: the shared game in her Drive C too, as the game', pa && !!da.get('Drive C/PROGRAMS/EMUZIPS/SHARED.GBA') && sha(da.get('Drive C/PROGRAMS/EMUZIPS/SHARED.GBA').b) == sha(game(SIZE.shared, SEED.shared)));
+  ok('12. ann signs in: the shared game in her home too, as the game', pa && !!da.get('Programs/EMUZIPS/SHARED.GBA') && sha(da.get('Programs/EMUZIPS/SHARED.GBA').b) == sha(game(SIZE.shared, SEED.shared)));
   const skeys = await q('VSAVKEYS()');
   ok('13. every account looked at is recorded (vdone:), and no pin is left for a game written into a home', skeys.includes('vdone:u-joe') && skeys.includes('vdone:u-ann') && !skeys.some(k => k.startsWith('vpin:') && (k.endsWith(ID.mine) || k.endsWith(ID.late) || k.endsWith(ID.added))), skeys);
   await q('rvSweep()'); const k2 = await q('VKEYS()');
@@ -164,7 +164,7 @@ const SEED = {shared: 1, mine: 2, added: 3, big: 4, late: 5, orphan: 6, pinned: 
   ok('23. ...and while an account\'s home has not been looked at since its move (its games may be in the browser\'s storage only)', JSON.stringify(await REC()) == was);
   await q(`rvPut('sav','vdone:u-ann',${vd})`); await q("IN('joe','j1')"); await q('PASSED()'); await wait(400);
   const own = await q("isDlRef(fs['C:'].PROGRAMS.EMUZIPS['SHARED.GBA'])&&CF.on"); await q('OUT()'); const now = await REC();
-  ok('24. then it is what a new computer has: none of what the accounts took with them; joe\'s own C:\\ is whole', own && !/SHARED\.GBA|rudolfrom:/.test(JSON.stringify(now)) && now['README.TXT'] && now.PROGRAMS['HELLO.LUA'] && has('Drive C/PROGRAMS/EMUZIPS/SHARED.GBA', 'shared'), now);
+  ok('24. then it is what a new computer has: none of what the accounts took with them; joe\'s own C:\\ is whole', own && !/SHARED\.GBA|rudolfrom:/.test(JSON.stringify(now)) && now['README.TXT'] && now.PROGRAMS['HELLO.LUA'] && has('Programs/EMUZIPS/SHARED.GBA', 'shared'), now);
   ok('25. ...said once in System health; the store\'s clean-up then deletes the games only the record named', HEALTH.filter(h => /old shared record was emptied/.test(h.m)).length == 1 && (await q('rvSweep()'), !(await q('VKEYS()')).includes(ID.shared)), await q('VKEYS()'));
   await q("(()=>{fs['C:']['LATER.TXT']='x';fsSave();return 1})()"); await q("IN('ann','a1')"); await q('PASSED()'); await wait(400); await q('OUT()');
   ok('26. ...and it is done once: not again at the next sign-in', (await REC())['LATER.TXT'] == 'x' && HEALTH.filter(h => /old shared record was emptied/.test(h.m)).length == 1);

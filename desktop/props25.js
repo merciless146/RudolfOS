@@ -62,9 +62,9 @@ function iconProps(d){
   General(){pane.appendChild(head());pane.appendChild(sep());const t=tbl();pane.appendChild(t);
    row(t,'Type',typeName());
    if(T.kind=='computer'){row(t,'Description','This computer: its drives, folders and system information.');sysRows(t)}
-   else if(T.kind=='folder'){row(t,'Description','Programs installed on this computer.');row(t,'Target',T.path.join('\\'))}
+   else if(T.kind=='folder'){row(t,'Description','Programs installed on this computer.');row(t,'Target',pShow(T.path))}
    else row(t,'Description',APPDESC[T.k]||(A&&A.k.startsWith('native:')?(NATIVE.find(n=>'native:'+n.k==A.k)||{}).desc:'')||'—');
-   row(t,'Location','Desktop ('+homePath('DESKTOP').join('\\')+')');
+   row(t,'Location','Desktop ('+pShow(homePath('DESKTOP'))+')');
    if(T.kind=='trash'){const n=(window.TR||[]).length,sz=(window.TR||[]).reduce((s,e)=>s+Math.max(0,sizeOf(e.v)),0);row(t,'Contains',n?`${n} item${n==1?'':'s'} (${fmtB(sz)||'0 bytes'})`:'Empty')}
    if(A&&T.kind!='computer'&&T.kind!='folder'){const n=runningN();row(t,'Open windows',n?String(n):'None')}
    if(A&&T.kind=='app'||T.kind=='trash'){pane.appendChild(sep());const l=document.createElement('label');l.className='apchk';l.innerHTML=ttUi`<input type="checkbox"> Pin to taskbar`;const c=l.firstChild;c.checked=pinNow;c.onchange=()=>{pinNow=c.checked;dirty()};pane.appendChild(l)}
@@ -75,8 +75,8 @@ function iconProps(d){
    if(T.kind=='trash'){const b=btn('Empty Trash…',()=>{W.close();trash();setTimeout(()=>{const x=[...document.querySelectorAll('.win button')].find(b=>/Empty/i.test(b.textContent));x&&x.click()},50)});b.disabled=!(window.TR&&TR.length)}},
   Shortcut(){pane.appendChild(head());pane.appendChild(sep());const t=tbl();pane.appendChild(t);
    row(t,'Target type',T.kind=='folder'?'Folder':T.kind=='computer'||T.kind=='trash'?'System folder':'Application');
-   row(t,'Target',T.kind=='folder'?T.path.join('\\'):T.kind=='computer'?'This computer':'app:'+T.k);
-   row(t,'Start in',homePath('DOCUMENTS').join('\\'));
+   row(t,'Target',T.kind=='folder'?pShow(T.path):T.kind=='computer'?'This computer':'app:'+T.k);
+   row(t,'Start in',pShow(homePath('DOCUMENTS')));
    const kc=row(t,'Shortcut key','<input class="apkey" readonly aria-label="Shortcut key. Press a letter or number; Backspace clears it.">',true).firstChild;
    const kn=document.createElement('div');kn.className='apnote';kc.after(kn);
    const show=()=>{kc.value=keyName(cur.key);const o=cur.key&&Object.entries(apGet()).find(([k,v])=>k!=T.k&&v.key==cur.key);kn.textContent=o?`${keyName(cur.key)} is used by ${(APPS[o[0]]||{}).name||o[0]}. Applying moves it here.`:'Click the box and press a letter or number. Backspace clears it.'};show();
