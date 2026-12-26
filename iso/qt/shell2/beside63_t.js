@@ -25,7 +25,7 @@ The plan can be done. Nothing was written.`;
 const M = {posts: [], gets: [], log: 'Adding Rudolf OS\'s three partitions to the partition table ...\nRudolf OS is installed beside the other systems on /dev/nvme0n1. Remove the USB stick and restart.\n'};
 const api = (a, qs, m, body) => {
   if (m == 'POST') M.posts.push([a + '?' + qs, body]); else M.gets.push(a + '?' + qs);
-  if (a == 'info') return {ok: true, live: true, persistent: true, media: 'usb', mediaDev: '/dev/sdb1', boot: 'uefi', bootSecure: 1, recovery: false};
+  if (a == 'info') return {ok: true, live: false, persistent: true, media: 'usb', mediaDev: '/dev/sdb1', boot: 'uefi', bootSecure: 1, recovery: false};
   if (a == 'disks') return {ok: true, disks: [STICK, WIN, BES, EMPTY]};
   if (a == 'job') return {ok: true, running: false, status: 0, log: M.log};
   if (a == 'install/images') return {ok: true, images: []};

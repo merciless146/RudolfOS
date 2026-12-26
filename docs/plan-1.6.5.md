@@ -480,6 +480,20 @@ middle of the rounds, `main` -> the change):
    or keep on the stick" question carries *Encrypt the whole disk* (1.6.4 Part 4, off by default, its recovery key shown once and
    typed back) and *Install beside Windows* (1.6.4 Part 5) when a Windows partition is found, each explained in plain words, the
    same flows as Settings › Update & recovery (no second copy of them).
+   **Built (2026-12-26, task FS, branch `setup165-install`; waits on the owner's merge).** `desktop/keep29.js`: the question asked after the first
+   sign-in of a live start has a choice for each way: onto a disk (with *Encrypt the whole disk*, off), beside Windows, or the files kept on
+   the stick. Continue opens Update and recovery and presses that page's own button for the disk (`kfInstall`), which asks all it always asked;
+   nothing is sent before its administrator's prompt, and rudolfd has no new request. Nothing is chosen beforehand when the disk has anything on it.
+   *Windows is recognized* from rudolfd's list of disks: a partition of 20 GB or more in NTFS, or one of a kind the list does not know (BitLocker's)
+   beside an NTFS one. Beside is offered only after a UEFI start and with a FAT start-up partition on the disk; its plan has the last word.
+   *Beside Windows takes two steps from a live start.* Install beside downloads the release into this Rudolf OS's own files, which a live start does not
+   have: 1.6.4 showed the plan and refused after the password (found in QEMU by this item's check). So the question says so, has the stick keep the
+   files first (Keep files' own flow and restart), and asks for the second step at the next start (`kfBeside`); it is offered only when the
+   stick can keep files and has 3 GB for it. Install beside's window, opened from Settings on a live start, says it before anything is typed.
+   *For later, if the owner wants one step:* besideinst.sh taking the release from the disc image it runs from, a change to what root installs.
+   *Left as they are:* Install beside's plan and Bring your files are in English only (the question, the encrypted installation's window and the
+   recovery key's pages are in the nine languages); a live start never uses the native desktop, so there is no native question.
+   Tests: `liveinst165_t.js`, `liveinst165_ci.py` (Lite), `liveinst165_q.py` (QEMU), in `liveinst165-check.yml`.
 5. **Network (Freebuff; the request exists):** Wi-Fi (the networks, a password, hidden networks), a wired connection shown as
    connected, and "Connected, no internet" (1.6.4 Part 16) where it is; skippable.
 6. **Time zone and clock (Freebuff):** guessed from the network when one is there (the same lookup Settings › Time uses), else from
@@ -1310,7 +1324,8 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
   - **Task A2**: 19 and 18 of its own list first ("Modified" the file's own, a small file called "on the disk"), with item 4b here (a
     folder's Modified), since all three are one piece of code (`core25.js` metaScan, fileMeta); then 9, 10, 11, 13, 12, 21 and 16. Its item 14 is
     item 5's now.
-  - All three change `files25.js`: what is new goes into a module of its own (as `xbig165.js`), with the fewest lines changed in `files25.js`.
+  - **Task FT** (branches ft165-*): items 7, 8, 9 and 10, in that order (added 2026-12-26). Its code is the transfers' (`xfer61.js`), which none of the others change.
+  - All four change `files25.js`: what is new goes into a module of its own (as `xbig165.js`), with the fewest lines changed in `files25.js`.
 
 0. **No C: drive** (the comparison's 1; the owner, 2026-12-26: "C, and check if anything actually does break and then diagnose/fix").
    **Built the same day (branch cgone165).** For an account whose files are on the disk:
@@ -1447,11 +1462,37 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      Folders first stays as set. A folder of thousands stays as fast: the headings are rows of `xbig165.js`'s list.
    - b. **Size of the icons:** a slider at the status line's right, Ctrl+wheel, Ctrl+plus, Ctrl+minus and Ctrl+0, in the icon and thumbnail
      views; kept per account. Thumbnails are read at the size shown, never bigger than the picture.
+7. **A name that is there already: replace, skip or keep both** (added 2026-12-26, with 8 to 10: "Add the items not currently in the plan to the list of work
+   to be completed. Send the deficiencies to scheduled tasks"). Today every copy and move keeps both without a word: within the home the new one is
+   "A - Copy.txt" (`base_v24.html` uniq), on a drive "A (2).txt" (`xfer61.js` xfRUniq). Nothing is lost, but a folder cannot be brought up to date.
+   - a. **The question**, once for a transfer, before anything is copied: the two files side by side (name, size, Modified, which is newer; a picture's
+     thumbnail where it is known), **Replace**, **Skip**, **Keep both**, "Do this for all N". Two folders of one name: **Merge** (what is in both asked as files
+     are), Skip, Keep both. Two files that are the same, byte for byte, say so. A copy into the folder it came from asks nothing: "A - Copy" as today. Esc and the
+     window closed are Cancel: nothing done.
+   - b. **What is replaced is never gone at once.** It goes to the Trash of its own place (the account's, or the drive's own) and Undo brings it back. Where a place has
+     no Trash (a FAT stick, a share, a phone, a cloud) the question says "The old file is gone for good", and Replace is not the button Enter presses. It is put
+     away only when the new file has arrived whole and was checked: copied under a name of its own first, then the old away, then the
+     new to its name. A transfer that is cancelled, fails or loses its drive halfway leaves the old file as it was.
+   - c. **Never replaced:** a file by a folder or a folder by a file (Keep both or Skip); what is locked, view only or a system item; a file onto itself (also by a link or by
+     another case of its name on FAT and NTFS); a folder into itself.
+   - d. Every way in: Ctrl+V, a drag between windows, to the desktop, the sidebar and a tab; the home, a drive, between two; Upload; a phone and a cloud. A program's own copy
+     (`.BAT`, Lua, Blitzen, the Terminal) stays as it is today: no window asks for them.
+   - e. **rudolfd's requests stay as they are where they can:** its renames never go over a file (RENAME_NOREPLACE), and that stays so; the order in b needs no other. If a request is
+     missing, the PR says which and why, and Claude reviews it.
+8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
+   copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
+   sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.
+9. **Open in Terminal** in the right-click menu, of a folder and of the empty part of one: the Terminal in that folder. In the home the Linux terminal (Debian, where it is set up), else
+   the Command Prompt; the folder's path is handed over as data, never put into a command line (a folder named `$(reboot)` or `; rm -rf` is only a name: a test for each). Where Debian does not see the
+   place (a drive it was not given, the disk's own folders), the item is not there. Nothing Debian may reach is widened.
+10. **New, from a template** (Mint's "Create New Document", Windows' "New"). "New" in the right-click menu and beside New file: Text file, and what the installed apps make (WordPro, SpreadsheetPro,
+   SlideShowPro, Paint, a script), each an empty one of its kind by the app's own code; then the files in the home's **Templates** folder, if there is one, copied under their name. "Open the Templates folder" makes it.
+   No example files are shipped.
 - **Tests** (each item with its own, on the three engines; the look against Chromium's pictures): the toggle and what stays locked;
   the sidebar's sections folded and kept; each greyed button against what is selected; the free space against `df` of the folder's disk;
   the path's buttons, Ctrl+L and each key; 20,000 items in a folder with type-to-jump.
 - **Order:** task FX: 4 (small, and its first line is wrong today), 5, 3, 2, 6. Task FH beside it: 1 (the only one that changes a right). Task A2:
-  4b with its 19 and 18, then the rest of its list.
+  4b with its 19 and 18, then the rest of its list. Task FT beside them: 7 first (it is about files not being mixed up or lost), 8, 9, 10.
 - **Owner's checklist (the ThinkPad, a beta with each):** Ctrl+H in the home, and that .ssh and the keyring's files stay locked; the free
   space the status line says against Settings › Storage; the path's buttons with the touchpad; the toolbar in a half-screen window.
 
@@ -1503,7 +1544,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
     fresh Claude session.
 13. **Part 7**: the Command Prompt.
 14. **Part 17**: SpreadsheetPro's functions. Its item 1 may go earlier, with Part 16: it is about files not being spoiled.
-14a. **Part 18**: File Explorer's order and getting around: tasks FX (4, 5, 3, 2, 6), FH (1) and A2 (4b), running since 2026-12-26 beside the rest.
+14a. **Part 18**: File Explorer's order and getting around: tasks FX (4, 5, 3, 2, 6), FH (1), A2 (4b) and FT (7 to 10), running since 2026-12-26 beside the rest.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to

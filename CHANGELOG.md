@@ -39,6 +39,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **A folder with thousands of files opens at once in File Explorer**, scrolls smoothly to its end, and the arrow keys no longer stall in it.
 - Changed: **File Explorer says how much room is left on the disk you are looking at**, a USB stick's own while you look at the stick. Before, it counted what the desktop's browser had stored.
 - New: **The columns in File Explorer can be made wider or narrower**: drag the edge of a heading, or double-click it to fit the longest name. Your folders are named as they are on the disk, Documents and not DOCUMENTS.
+- New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
@@ -50,6 +51,8 @@ Every change, newest first, for those who build and check Rudolf OS.
   No request of rudolfd's answers with a token: a program that needs one gets it over a socket pair root makes for it. Renewed, given back, forgotten;
   Google's other sign-ins of the same person are not ended by it. `rudolf-davfs`'s network and confinement code moved to `rudolf-netprog.h`, shared, as it
   was. Tests against stand-ins only: `oauth165_t.sh`, `oauthfuzz165_t.sh`, workflow "Shared sign-in".
+- **The plan for what File Explorer still lacks beside Mint's and Windows 11's, second part** (docs/plan-1.6.5.md Part 18, items 7 to 10; the owner,
+  2026-12-26): replace, skip or keep both when a name is there already, a copy that can be paused, Open in Terminal, new files from templates. No code.
 - **rudolf-display behind a fence** (plan-1.6.5 Part 8, item 2; `iso/sys/rudolf-display-fence.inc`). It is the user `rdisplay` since item 1; now, once its
   display is open and before it looks at any app's window, it also shuts itself in for good. A Landlock layer leaves it its devices, its own
   folder (plain files only), what root tells it and the backlight's switch; a seccomp list leaves it the calls its work makes, so no
@@ -78,6 +81,16 @@ Every change, newest first, for those who build and check Rudolf OS.
   widget-picker 5.86 %, desk-menu 3.17 %; now 0.04, 0.06, 0.35, 1.65 and 0.68 %. The other tbm- cases are unchanged (tbm-start 1.29,
   tbm-pin-notepad 0.07, tbm-pin-browser 0.33, tbm-vol 0.43, tbm-net 0.58, tbm-win 0.32); app-menu 1.58, file-menu 0.35. The keyboard's
   selected row is still drawn on the accent colour; new case tbm-bar-kbd (Down, 0.05 %).
+- **A live start's question carries the ways to install** (plan-1.6.5 Part 9, item 4; desktop/keep29.js). "Install on this computer" (which disk when there
+  are several, that Windows on it is erased too, and "Encrypt the whole disk", off), "Install beside Windows" (offered when a disk has Windows on it,
+  BitLocker's included, a FAT start-up partition, this start was UEFI's, and the stick can keep files) and "Keep my files on this stick" are choices of the one question asked after
+  the first sign-in of a live start; nothing is chosen beforehand when the disk has anything on it. It starts nothing by itself: Continue opens
+  Update and recovery and presses that page's own button for that disk, once, so the administrator's prompt, Bring your files, "Erase?", the
+  passphrase, the recovery key and Install beside's plan are that page's, with no new request in rudolfd. The question, the encrypted
+  installation's window and the recovery key's pages are in the setup's nine languages. Beside Windows takes two steps from a live start, whose Install
+  beside always ended in a refusal after the password (besideinst.sh, 15: no RUDOLFDATA to download into): the stick keeps the files first, and the next
+  start from it asks for the second step; Install beside's window says so on a live start and does not begin. liveinst165_t.js 48/48, Lite 44/44;
+  liveinst165_q.py answers the question on real live starts in QEMU.
 - **File Explorer's status line, names and columns** (plan-1.6.5 Part 18, item 4 a, c and d; plan-1.6.4 track A2 item 20; desktop/xlist165.js). The
   status line reads "7 items · 1 selected · 174.0 GB free of 238.0 GB": the account's disk from rudolfd's dl/space (asked for at most every 20 s,
   never waited for), a drive's, a share's, a phone's or a cloud's with its own listing (fs/list now answers "free" and "total" of the folder it
