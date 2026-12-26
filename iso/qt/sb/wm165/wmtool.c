@@ -9,6 +9,7 @@
  *                           write to the made-up device to the X event; and (unless Native is the window manager) N/5 places given
  *                           as the desktop gives them (/run/rudolf/wm-ask; before 1.6.5 wm), timed to the window's new place. Microseconds
  *   wmtool paint SECS       a window repainted whole, 60 times a second: how many times it could be (the software display's copy)
+ *   wmtool fast SECS        the same as often as the screen's server takes it (a program's own frame rate)
  *   wmtool win CLASS SECS   an app window of that class, left there
  *   wmtool now              the clock, as strace -ttt writes it
  * Build: gcc -O2 -o wmtool wmtool.c -lX11. GPL-2.0-or-later. */
@@ -159,12 +160,12 @@ static int lat(int N)
 	}
 	say("place", v, n, lost); return 0;
 }
-static int paint(int secs)
+static int paint(int secs, int fast)
 {
 	Window w = mkwin("WM165Paint"); usleep(3000000); XWindowAttributes a; XGetWindowAttributes(d, w, &a); GC g = XCreateGC(d, w, 0, NULL);
 	long long t0 = us(), next = t0; int n = 0;
-	while (us() - t0 < secs * 1000000LL) { XSetForeground(d, g, (unsigned)rand() & 0xffffff); XFillRectangle(d, w, g, 0, 0, a.width, a.height); XSync(d, False); n++; next += 16667; long long l = next - us(); if (l > 0) usleep(l); }
-	printf("PAINT %d times in %d s, %dx%d\n", n, secs, a.width, a.height); return 0;
+	while (us() - t0 < secs * 1000000LL) { XSetForeground(d, g, (unsigned)rand() & 0xffffff); XFillRectangle(d, w, g, 0, 0, a.width, a.height); XSync(d, False); n++; if (fast) continue; next += 16667; long long l = next - us(); if (l > 0) usleep(l); }
+	printf("%s %d times in %d s, %dx%d\n", fast ? "FAST" : "PAINT", n, secs, a.width, a.height); return 0;
 }
 int main(int argc, char **argv)
 {
@@ -173,7 +174,8 @@ int main(int argc, char **argv)
 	if (argc > 2 && !strcmp(argv[1], "keys")) return keys(argc - 2, argv + 2);
 	if (argc > 3 && !strcmp(argv[1], "hot")) return hot(argv[2], atoi(argv[3]));
 	if (argc > 2 && !strcmp(argv[1], "lat")) return lat(atoi(argv[2]));
-	if (argc > 2 && !strcmp(argv[1], "paint")) return paint(atoi(argv[2]));
+	if (argc > 2 && !strcmp(argv[1], "paint")) return paint(atoi(argv[2]), 0);
+	if (argc > 2 && !strcmp(argv[1], "fast")) return paint(atoi(argv[2]), 1);
 	if (argc > 3 && !strcmp(argv[1], "win")) { mkwin(argv[2]); long long e = us() + atoi(argv[3]) * 1000000LL; XEvent x; while (us() < e) got(-1, 500, &x); return 0; }
 	fprintf(stderr, "wmtool keys STEP... | hot FILE N | lat N | paint SECS | win CLASS SECS\n"); return 2;
 }

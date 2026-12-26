@@ -19,10 +19,22 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
+- Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer. Nothing looks or works differently.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **rudolf-display is no longer root** (plan-1.6.5 Part 8, item 1). It is the window manager of the Chromium and Lite desktops and reads every
+  keyboard, mouse and touchscreen on every engine; any app can set the properties of the windows it reads. The session starts it as
+  root (`rudolf-display --user`), and before it opens the display or a device it is the user `rdisplay` for good: its own group alone (not
+  `input` or `video`, which every account is in), no capability, no new privileges. Its devices are given to it by udev's rule and at each
+  start; its files are in a folder of its own, `/run/rudolf/display`, read by everything else without following a link or waiting on a pipe
+  (the old names in `/run/rudolf` are links for one release). The volume, brightness, charger, lid, power and emergency keys, which need
+  root, are asked of rudolfd by number over a socket only that user may open (`rudolfd-keys.inc`). If it cannot run so, the session starts
+  it as root as before and says so in the health log; that is decided once, before the first desktop, and never again until the next start.
+  Also put right: an app's window class with a tab or a new line in it could write another window's line into the list of windows, and an
+  account's program could make rudolf-display wait for a pipe, with every key. The speed, the memory and the start-up are as before
+  (the plan has the numbers). Checked by `dispuser165_t.sh`, `wm165_t.py` and the window manager's own suites (`wm165-check.yml`).
 - **File Explorer reads again only the folders it has read** (1.6.5 Part 16 item 2; track A2's item 7(c) of 1.6.4). Every 15 s each page (on
   the Native desktop, each window) asked rudolfd for the whole home and threw away what lay below folders not read yet: with 238,334 files,
   0.8 s each time with the page frozen 0.57 s, and a home over 200,000 items was cut, so a file a Linux app deleted was never taken away

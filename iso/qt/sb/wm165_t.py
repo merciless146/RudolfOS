@@ -180,7 +180,7 @@ command -v xrandr || echo 'no xrandr'
 IDLE = r'''
 P=$(pgrep -x rudolf-display | head -1); tk() { awk '{print $14+$15}' /proc/$P/stat; }; sw() { awk '/ctxt_switches/{s+=$2} END{print s}' /proc/$P/status; }
 A=$(tk); S=$(sw); sleep 60; B=$(tk); echo "IDLE ticks $((B-A)) in 60 s, wake-ups $(( $(sw) - S )), RSS $(awk '/^VmRSS/{print $2}' /proc/$P/status) kB, PSS $(awk '/^Pss:/{print $2}' /proc/$P/smaps_rollup) kB"
-A=$(tk); DISPLAY=:0 $T/wmtool paint 10; B=$(tk); echo "PAINTCPU ticks $((B-A)) (100 a second)"; sleep 3
+A=$(tk); DISPLAY=:0 $T/wmtool paint 10; B=$(tk); echo "PAINTCPU ticks $((B-A)) (100 a second)"; DISPLAY=:0 $T/wmtool fast 5; sleep 3
 '''
 HOT = r"""cp /usr/lib/rudolf/hotkey /tmp/hotkey.was; printf '#!/bin/sh\necho x >> /run/hot\n' > /tmp/hotkey.one; chmod 755 /tmp/hotkey.one; : > /run/hot
 mount --bind /tmp/hotkey.one /usr/lib/rudolf/hotkey; $T/wmtool hot /run/hot 60; umount /usr/lib/rudolf/hotkey"""
@@ -192,7 +192,7 @@ def measure():
             if not up or not desktop(g): ok(f'measured {sl}: the desktop came up', False); stop(vm, g); continue
             run(g, 'sleep 45', 90); R['state'].append(run(g, STATE, 30)); out(R['state'][-1].strip()[:900])
             for i in range(2):
-                o = run(g, IDLE, 150); R['idle'] += re.findall(r'^((?:IDLE|PAINT).*)$', o, re.M)
+                o = run(g, IDLE, 150); R['idle'] += re.findall(r'^((?:IDLE|PAINT|FAST).*)$', o, re.M)
                 o = run(g, 'DISPLAY=:0 $T/wmtool lat 300; echo desktop > /run/rudolf/wm; sleep 2; ' + HOT, 260); R['lat'] += re.findall(r'^(LAT.*)$', o, re.M)
             vm.shot(f'measured{k}{sl}'); stop(vm, g)
     med = lambda v: sorted(v)[len(v) // 2] if v else None
@@ -202,9 +202,10 @@ def measure():
         for sl in SLOTS:
             v = f(J['m'][sl]); c.append(f'{med(v)} ({min(v)} to {max(v)})' if v else 'none'); J['m'][sl].setdefault('med', {})[name] = med(v)
         T.append(f'| {name} | ' + ' | '.join(c) + ' |')
-    ints = lambda rx, L: [int(x) for x in re.findall(rx, '\n'.join(L))]
+    ints = lambda rx, L: [int(x) for x in re.findall(rx, '\n'.join(L), re.M)]
     row('its own memory, kB (PSS)', lambda R: ints(r'PSS (\d+)', R['idle'])); row('its processor time in 60 s idle, 1/100 s', lambda R: ints(r'IDLE ticks (\d+)', R['idle']))
     row('its wake-ups in 60 s idle', lambda R: ints(r'wake-ups (\d+)', R['idle'])); row('its processor time in 10 s of repainting, 1/100 s', lambda R: ints(r'PAINTCPU ticks (\d+)', R['idle']))
+    row('a window repainted 60 times a second: times in 10 s', lambda R: ints(r'^PAINT (\d+)', R['idle'])); row('...as often as it can: times in 5 s', lambda R: ints(r'^FAST (\d+)', R['idle']))
     for w in ('key', 'move', 'click', 'place', 'hotkey'): row(f'{w}, microseconds, the middle of each round', lambda R, w=w: ints(rf'LAT {w} n=\d+ lost=\d+ p50=(\d+)', R['lat'])); row(f'{w}, the slowest of 100', lambda R, w=w: ints(rf'LAT {w} n=.*p99=(\d+)', R['lat']))
     open(f'wm165-{ENGINE}.md', 'a').write('\n'.join(T) + '\n'); out('\n'.join(T))
     for sl in SLOTS:
