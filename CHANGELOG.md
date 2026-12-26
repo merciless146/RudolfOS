@@ -10,6 +10,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
+- Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **On the Native desktop, the volume, network and quick settings pop-ups open at once even when the computer is busy**, and the volume slider keeps up with the mouse.
 - Fixed: **On the Native desktop, the password can be typed right away when the screen locked by itself with a pop-up or a menu open.** Before, the typing went nowhere until a click.
@@ -35,6 +36,12 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Native's right-click menus have no blue outline** (plan-1.6.5 Part 16, item 8; branch fb165-menus). Native drew a 2 px accent focus
+  ring round the taskbar's and clock's menus, the widget picker and the desktop's menu; Chromium's `.cmenu{outline:none}` draws none.
+  Removed the ring in `iso/sys/rudolf-native.c` (CM_RING). same_t on main: tbm-bar 3.80 %, tbm-bar-win 3.83 %, tbm-clock 5.60 %,
+  widget-picker 5.86 %, desk-menu 3.17 %; now 0.04, 0.06, 0.35, 1.65 and 0.68 %. The other tbm- cases are unchanged (tbm-start 1.29,
+  tbm-pin-notepad 0.07, tbm-pin-browser 0.33, tbm-vol 0.43, tbm-net 0.58, tbm-win 0.32); app-menu 1.58, file-menu 0.35. The keyboard's
+  selected row is still drawn on the accent colour; new case tbm-bar-kbd (Down, 0.05 %).
 - **The native desktop's pop-ups, sliders and power dialog no longer wait for rudolfd** (plan-1.6.5 Part 6, item 4, second half). The volume's,
   brightness's, network's, sharing's and quick settings' pop-ups and the power dialog open at once with what is known and are drawn again when
   the answer is in, as the page's (osd31.js, net31.js, boot30.js); a slider's values and the mutes go from a thread of their own, one at a time,

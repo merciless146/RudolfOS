@@ -1007,9 +1007,13 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    notification when the driver goes back to the open one), the Native Vivobook check's times and window sizes. Red on GitHub and
    passing in a cloud session: Starport GE's start (27/27 twice), Phone screen without Linux (3/3 alone).
    **Real differences of Native's looks, the same numbers in both places, to be mended in Native:** a blue outline around the taskbar's,
-   the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %); the notification centre's top row ("Clear
-   all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness, for
-   the owner to decide); the web pages of native Settings (2 to 3.5 %).
+   the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %) — **menus: built (Freebuff, 2026-12-26, branch
+   fb165-menus).** Native drew a focus ring that the page's `.cmenu{outline:none}` never draws; removed, and same_t now checks the
+   keyboard's selected row (tbm-bar-kbd 0.05 %). tbm-bar 3.80 % to 0.04 %, tbm-bar-win 3.83 % to 0.06 %, tbm-clock 5.60 % to 0.35 %,
+   widget-picker 5.86 % to 1.65 %, desk-menu 3.17 % to 0.68 %; every other tbm- case as on main (tbm-start 1.29 %, tbm-pin-notepad
+   0.07 %, tbm-pin-browser 0.33 %, tbm-vol 0.43 %, tbm-net 0.58 %, tbm-win 0.32 %). Not done here: the notification centre's top row
+   ("Clear all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness,
+   for the owner to decide); the web pages of native Settings (2 to 3.5 %).
    `oracle-native-check` was green with its case 6b failing: a gate since #1513.
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
