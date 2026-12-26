@@ -16,11 +16,11 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForSelector('#oobe', {timeout: 30000});
   const txt = () => p.evaluate(() => [...document.querySelectorAll('#oobe .oostep,#oobe h2,#oobe p,#oobe label,#oobe button,#oobe .err')].map(e => e.textContent.trim()).filter(Boolean).join(' | '));
   const nx = async () => { await p.click('#oobe .nx'); await p.waitForTimeout(300) };
-  const en = await txt(); ok('English as before', /^Step 1 of 6 \| Welcome \| Let's set up Rudolf OS\. .* \| Next$/.test(en), en);
+  const en = await txt(); ok('English as before', /^Step 1 of 7 \| Welcome \| Let's set up Rudolf OS\. .* \| Next$/.test(en), en);
   await p.selectOption('#oobe .lg', 'es'); await p.waitForTimeout(300);
-  const s1 = await txt(); ok('1: Spanish at once (heading, words, step, Next)', s1.startsWith('Paso 1 de 6 | Bienvenido | Vamos a configurar') && s1.endsWith('Siguiente'), s1);
+  const s1 = await txt(); ok('1: Spanish at once (heading, words, step, Next)', s1.startsWith('Paso 1 de 7 | Bienvenido | Vamos a configurar') && s1.endsWith('Siguiente'), s1);
   await nx(); const s2 = await txt();
-  ok('2: every word Spanish', s2 == 'Paso 2 de 6 | Hazlo cómodo | Texto y botones más grandes | Lector de pantalla (lee la pantalla en voz alta) | Alto contraste | Puedes cambiar esto en cualquier momento en Configuración → Accesibilidad. | Atrás | Siguiente', s2);
+  ok('2: every word Spanish', s2 == 'Paso 2 de 7 | Hazlo cómodo | Texto y botones más grandes | Lector de pantalla (lee la pantalla en voz alta) | Alto contraste | Puedes cambiar esto en cualquier momento en Configuración → Accesibilidad. | Atrás | Siguiente', s2);
   ok("the dialog's name", await p.getAttribute('#oobe', 'aria-label') == 'Configurar Rudolf OS');
   await nx(); await nx(); const s3 = await txt();
   ok('3: Spanish, and the missing name in Spanish', s3.includes('Crea tu cuenta') && s3.includes('Tu nombre') && s3.includes('Escribe un nombre (letras y números).'), s3);
@@ -29,11 +29,11 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   await p.click('#oobe .p1'); await p.keyboard.type('abcdefg'); await p.click('#oobe .p2'); await p.keyboard.type('abcdefg'); await nx();
   const e4 = await p.textContent('#oobe .err'); ok('a password of 7: in Spanish, 8 characters the minimum (1.6.5)', e4 == 'Usa una contraseña de al menos 8 caracteres.', e4);
   await p.click('#oobe .p1'); await p.keyboard.type('h'); await p.click('#oobe .p2'); await p.keyboard.type('h'); await nx(); await p.waitForTimeout(500);
-  const s4 = await txt(); ok('4: Spanish', s4.startsWith('Paso 4 de 6 | Privacidad | Rudolf OS guarda') && s4.includes('Estás ejecutando Rudolf OS en un navegador web.'), s4);
-  await nx(); const s5 = await txt(); ok('5: Spanish, and on to the step after the first sign-in (1.6.5)', s5.startsWith('Paso 5 de 6 | Casi listo | Inicia sesión') && s5.includes('Pulsa F1') && s5.includes('Lo que sigue es opcional') && s5.endsWith('Atrás | Siguiente'), s5);
+  const s4 = await txt(); ok('4: Spanish', s4.startsWith('Paso 4 de 7 | Privacidad | Rudolf OS guarda') && s4.includes('Estás ejecutando Rudolf OS en un navegador web.'), s4);
+  await nx(); const s5 = await txt(); ok('5: Spanish, and on to the step after the first sign-in (1.6.5)', s5.startsWith('Paso 5 de 7 | Casi listo | Inicia sesión') && s5.includes('Pulsa F1') && s5.includes('Lo que sigue es opcional') && s5.endsWith('Atrás | Siguiente'), s5);
   for (let i = 0; i < 4; i++) { await p.click('#oobe .bk'); await p.waitForTimeout(200) }
   await p.selectOption('#oobe .lg', 'ja'); await p.waitForTimeout(300); const ja = await txt();
-  ok('Japanese: its own step order', ja.startsWith('ステップ 1 / 6 | ようこそ') && ja.endsWith('次へ'), ja);
+  ok('Japanese: its own step order', ja.startsWith('ステップ 1 / 7 | ようこそ') && ja.endsWith('次へ'), ja);
   await p.selectOption('#oobe .lg', 'en'); await p.waitForTimeout(300); ok('back to English', (await txt()) == en, await txt());
   ok('no page errors', !errs.length, errs);
   console.log(R.filter(Boolean).length + '/' + R.length + ' passed'); await b.close(); srv.close(); process.exit(R.every(Boolean) ? 0 : 1) })().catch(e => { console.log('FAIL ' + e.message); process.exit(1) });
