@@ -245,13 +245,24 @@ static gboolean lines_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	for (guint i = 0; i < L->l->len; i++) { const char *t = g_ptr_array_index(L->l, i); s_text(cr, t, 0, y, 13, 400, W, 15); y += s_lines(t, 13, 400, W, NULL) * 15; }
 	if (L->none) { cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .6); } return FALSE;
 }
+/* (1.6.5) a Library app's permission is kept under its package's name, "pkg:NAME" (gamemic165.js): its own name shown, as permHolder does */
+static RuiJ *PKGS;
+static const char *perm_holder(const char *app)
+{
+	if (strncmp(app, "pkg:", 4)) return app;
+	if (!PKGS) PKGS = rui_get("/api/pkg/status");
+	RuiJ *l = PKGS ? rui_jprop(PKGS, "installed") : NULL;
+	for (int i = 0; l && rui_jtype(l) == 4 && i < rui_jlen(l); i++) { RuiJ *p = rui_jat(l, i); const char *t = set_jstr(p, "title", ""); if (!strcmp(set_jstr(p, "name", ""), app + 4) && *t) return t; }
+	return app + 4;
+}
 static void perms_sec(void)
 {
+	rui_jfree(PKGS); PKGS = NULL;   /* (asked again each time the page is drawn, only when it is needed) */
 	p_h4("App permissions"); char k[120]; perm_key(k, sizeof k, "perm"); RuiJ *ao = set_ls_get(k), *a = X(ao); NTab *t = ntab(3); t->hdr = 1; t->th[0] = "App"; t->th[1] = "Permission"; t->th[2] = "Choice";
 	int n = a && rui_jtype(a) == 5 ? rui_jlen(a) : 0;
 	if (!n) { TRow *r = nrow(t); r->span = 1; ctext(&r->c[0], "No app has asked yet."); }
 	for (int i = 0; i < n && i < 80; i++) { const char *key = rui_jkey(a, i); char *app = g_strdup(key), *perm = strchr(app, '|'); if (perm) *perm++ = 0; else perm = "";
-		TRow *r = nrow(t); ctext(&r->c[0], app); ctext(&r->c[1], perm_name(perm)); const char *cur = set_jstr(a, key, "");
+		TRow *r = nrow(t); ctext(&r->c[0], perm_holder(app)); ctext(&r->c[1], perm_name(perm)); const char *cur = set_jstr(a, key, "");
 		static const char *const V[3] = { "allow", "deny", "ask" }, *const L[3] = { "Allow", "Don’t allow", "Ask every time" };
 		r->c[2].k = C_BTN; r->c[2].w = s_select(V, L, 3, !strcmp(cur, "allow") || !strcmp(cur, "deny") ? cur : "allow", on_perm, g_strdup(key)); s_select_width(r->c[2].w, 0); p_put(r->c[2].w); char nm[16]; snprintf(nm, sizeof nm, "ppm%d", i); p_label_named(nm, r->c[2].w); g_free(app); }
 	p_custom(ntab_lay, t, 0, 0); rui_jfree(ao);

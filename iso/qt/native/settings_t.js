@@ -1239,6 +1239,12 @@ async function checkStor() {
     ok('S1. Empty the Trash: done by the hidden page (stor emptytrash)', /stor emptytrash/.test(acts()), lines('act').slice(-2)) }
   { click(rect('ex')); await until(() => /storgo home/.test(acts()), 3000);
     ok('S2. Open File Explorer: the home folder in File Explorer (storgo home)', /storgo home/.test(acts()), lines('act').slice(-2)) }
+  // (1.6.5; the owner's ThinkPad, 2026-12-26) the text size changed while the window is being drawn: each button of the row measured at its new size
+  { let bad = 0, seen = 0; const row = () => ['et', 'ex', 'dup56'].map(rect), over = r => r.every(x => x) && r.some((x, i) => i && x[1] == r[i - 1][1] && x[0] < r[i - 1][0] + r[i - 1][2] + 7);
+    const m = cp.spawn('sh', ['-c', 'while :; do xdotool mousemove 290 195 mousemove 100 300 mousemove 430 195 mousemove 100 340; done'], {env: env0(), detached: true, stdio: 'ignore'});
+    for (let i = 0; i < 6; i++) { const w0 = (rect('ex') || [0, 0, 0])[2]; ST.state(D, Object.assign({}, MODES.light, i % 2 ? {} : {fs: 16}), MORE); if (await until(() => rect('ex') && rect('ex')[2] != w0, 6000)) seen++; await wait(700); if (over(row())) bad++ }
+    process.kill(-m.pid, 'SIGKILL'); await wait(600);
+    ok('S2a. The text made larger and smaller while the window is drawn: no button of the row over the next', seen == 6 && !bad, [seen, bad, row()]) }
   { mark = c0(); await scrollTo('sda'); click(rect('sda')); await until(() => /POST storage\/measure/.test(since()), 3000);
     ok('S3. Measure again: storage/measure', /POST storage\/measure/.test(since()), since()) }
   { await scrollTo('sda_flatpak'); click(rect('sda_flatpak')); await until(() => /storgo applinux/.test(acts()), 3000);
