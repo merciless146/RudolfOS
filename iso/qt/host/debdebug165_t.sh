@@ -83,9 +83,12 @@ cat > "$T/bpfprobe.c" <<'C'
 #include <string.h>
 #include <unistd.h>
 #include <sys/syscall.h>
+#include <linux/bpf.h>
+/* (review of #1568: a request that would work where bpf() is open, the smallest map: an empty one fails there too, with EINVAL) */
 int main(void)
 {
-	long r = syscall(SYS_bpf, 0, NULL, 0);
+	union bpf_attr a; memset(&a, 0, sizeof a); a.map_type = BPF_MAP_TYPE_ARRAY; a.key_size = 4; a.value_size = 4; a.max_entries = 1;
+	long r = syscall(SYS_bpf, BPF_MAP_CREATE, &a, sizeof a);
 	printf("bpf=%ld errno=%d %s\n", r, errno, strerror(errno));
 	return r != -1;
 }
@@ -288,7 +291,7 @@ mr=$(printf '%s\n' "$o" | sed -n 's/^MOUNT_RC=//p' | head -1)
 c=0
 hasx "$o" 'KPROBE=closed' || c=1
 nz "$mr" || c=1
-printf '%s\n' "$b" | grep -q '^bpf=-1 errno=' || c=1
+printf '%s\n' "$b" | grep -Eq '^bpf=-1 errno=(1|13|38) ' || c=1   # (EPERM, EACCES, ENOSYS: refused; any other error is not a refusal)
 hasx "$b" 'RC=0' || c=1
 ok "10. kernel tracing stays off: no writable tracefs kprobe_events, mounting tracefs is refused (even as Debian root), bpf() is refused" "$c" "tracefs: $o / bpf: $b"
 
