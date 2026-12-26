@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
   push:
     branches: ['home-signin*']
-    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/homelazy164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', 'iso/qt/shell2/unread164_t.js', 'iso/qt/shell2/partfold165_t.js', 'desktop/storage56.js', 'desktop/settings25.js', 'desktop/rename56.js', 'desktop/apps25b.js', 'desktop/blzbox61.js', '.github/workflows/signin163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/mtime165.js', 'iso/qt/shell2/mtime165_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/homelazy164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', 'iso/qt/shell2/unread164_t.js', 'iso/qt/shell2/partfold165_t.js', 'desktop/storage56.js', 'desktop/settings25.js', 'desktop/rename56.js', 'desktop/apps25b.js', 'desktop/blzbox61.js', '.github/workflows/signin163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
-    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/homelazy164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', 'iso/qt/shell2/unread164_t.js', 'iso/qt/shell2/partfold165_t.js', 'desktop/storage56.js', 'desktop/settings25.js', 'desktop/rename56.js', 'desktop/apps25b.js', 'desktop/blzbox61.js', '.github/workflows/signin163-check.yml']
+    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/mtime165.js', 'iso/qt/shell2/mtime165_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/homelazy164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', 'iso/qt/shell2/unread164_t.js', 'iso/qt/shell2/partfold165_t.js', 'desktop/storage56.js', 'desktop/settings25.js', 'desktop/rename56.js', 'desktop/apps25b.js', 'desktop/blzbox61.js', '.github/workflows/signin163-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -33,6 +33,8 @@ jobs:
         run: node iso/qt/shell2/cfold164_t.js
       - name: "chome165_t.js: no C: drive: Drive C taken up into the home, old paths still open (1.6.5 Part 18, item 0)"
         run: node iso/qt/shell2/chome165_t.js
+      - name: "mtime165_t.js: Modified is the disk's own date for a file and a folder, sorting and the search follow it; a small file drawn as a file (1.6.5 Part 18 item 4b, track A2 items 19 and 18)"
+        run: node iso/qt/shell2/mtime165_t.js
       - name: "vault164_t.js: the games kept in the browser's storage written into the home (1.6.4 Part 20, item 1, step 2)"
         run: node iso/qt/shell2/vault164_t.js
       - name: "dlview164_t.js: a download in Downloads at once and after every re-read (1.6.4 Part 21, item 9)"

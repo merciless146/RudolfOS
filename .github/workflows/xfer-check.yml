@@ -37,6 +37,7 @@
 #   1.6.4 Part 20 item 12, the HP desktop's second report (xfer61.js: a slow copy from a share shows that it works, Cancel mid-file, drive to
 #           drive counted; files25.js: "Send a copy to…", the documents no app of Rudolf OS's own reads; base_v24.html: office documents let
 #           in): the page (iso/qt/shell2/hpcopy164_t.js, hpdocs164_t.js) and Native with real keys and mouse (iso/qt/native/hpcopy164_t.js)
+#   1.6.5 Part 18, item 1 (task FH): an account's own hidden files through rudolfd, what stays locked (iso/qt/host/fshid165_t.sh)
 #   1.6.5, track A2 item 8 (docs/plan-1.6.5.md Part 16, item 2), a folder of 20,000 items (desktop/xbig165.js: only the rows in view made):
 #           the same steps on the page (iso/qt/shell2/xbig164_t.js), Lite (xbig164_ci.py) and Native, its end drawn as Chromium draws it
 #           (iso/qt/native/xbig164_t.js)
@@ -48,7 +49,7 @@ on:
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['desktop/files25.js', 'desktop/winec165.js', 'iso/qt/shell2/winec165_t.js', 'desktop/xfer61.js', 'desktop/oneapp59.js', 'desktop/dl27.js', 'desktop/drivecopy60.js', 'iso/sys/rudolfd.c', 'iso/www/index.html',
-      'iso/qt/host/fsxfer161_t.sh', 'iso/qt/host/fixtures/fsxfer.c', 'iso/sys/rudolfd-fsuser.inc', 'iso/qt/host/fsuser164_t.sh', 'iso/qt/host/fixtures/fsuserapi.c', 'iso/sys/rudolfd-trash.inc', 'iso/qt/host/trash164_t.sh', 'iso/sys/rudolfd-fswatch.inc', 'iso/qt/host/fswatch164_t.sh', 'iso/sys/rudolfd-fsperm.inc', 'iso/qt/host/fsperm164_t.sh', 'iso/qt/host/fssearch_t.sh', 'iso/qt/host/fxdrive164_t.sh', 'iso/qt/host/fixtures/fxdriveapi.c', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/devplug', 'iso/qt/shell2/xdrag161_t.js', 'iso/qt/webkit/xdrag61_ci.py', '.github/workflows/xfer-check.yml',
+      'iso/qt/host/fsxfer161_t.sh', 'iso/qt/host/fixtures/fsxfer.c', 'iso/sys/rudolfd-fsuser.inc', 'iso/qt/host/fsuser164_t.sh', 'iso/qt/host/fshid165_t.sh', 'iso/qt/host/fixtures/fsuserapi.c', 'iso/sys/rudolfd-trash.inc', 'iso/qt/host/trash164_t.sh', 'iso/sys/rudolfd-fswatch.inc', 'iso/qt/host/fswatch164_t.sh', 'iso/sys/rudolfd-fsperm.inc', 'iso/qt/host/fsperm164_t.sh', 'iso/qt/host/fssearch_t.sh', 'iso/qt/host/fxdrive164_t.sh', 'iso/qt/host/fixtures/fxdriveapi.c', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/devplug', 'iso/qt/shell2/xdrag161_t.js', 'iso/qt/webkit/xdrag61_ci.py', '.github/workflows/xfer-check.yml',
       'desktop/deskxfer61.js', 'desktop/shell25.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/explorer-desk161_t.js', 'iso/qt/host/xdesk161_t.sh', 'iso/qt/native/explorer-desk161_std.js',
       'desktop/fsperm64.js', 'iso/qt/shell2/fsperm164_steps.js', 'iso/qt/shell2/fsperm164_t.js', 'iso/qt/webkit/fsperm164_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/native/fsperm164_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/host/fixtures/fsperm_rd.py',
       'desktop/fswatch64.js', 'desktop/home56.js', 'iso/qt/shell2/fswatch164_steps.js', 'iso/qt/shell2/fswatch164_t.js', 'iso/qt/webkit/fswatch164_ci.py', 'iso/qt/native/fswatch164_t.js', 'iso/qt/host/fixtures/fswatch_rd.py',
@@ -70,13 +71,15 @@ concurrency:
 jobs:
   host:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - name: rudolfd's requests for the transfers
         run: sudo sh iso/qt/host/fsxfer161_t.sh
       - name: each account's view, as its own user (1.6.4 Part 20, item 2)
         run: sudo sh iso/qt/host/fsuser164_t.sh && sudo sh iso/qt/host/fssearch_t.sh
+      - name: an account's own hidden files renamed, moved and trashed; what stays locked, each check taken out in turn (1.6.5 Part 18, item 1)
+        run: sudo sh iso/qt/host/fshid165_t.sh
       - name: drives inside the computer after the administrator prompt; drives mounted for the account signed in (1.6.4 Part 20, dual boot)
         run: sudo env PATH="$PATH" sh iso/qt/host/fxdrive164_t.sh
       - name: the Trash of the home and of each drive (1.6.4 Part 20, item 5)

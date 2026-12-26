@@ -953,6 +953,7 @@ static int fsu_all; static int fsu_level(const char *p);   /* (1.6.5: all=1, wha
 static int fsu_ok(const char *p, int want);           /* p (lexically and as it really is: links, "..") reachable at WANT */
 static int fsu_fd_ok(int fd, int want);               /* what an open descriptor really is, reachable at WANT */
 static int fsu_listed(const char *fp);                /* an entry a list, tree or search may name */
+static int fsu_hid; static int fsu_hid_move(struct req *r, const char *fa, const char *ta);   /* (1.6.5 Part 18, item 1: hid=1, the account's own hidden files) */
 static int fsu_link_out(const char *fp);              /* a link leading off the reachable places: listed as a link only */
 static int fsu_is_root(const char *p);                /* a place itself (a drive, the home): never deleted */
 static int fsu_never(const struct stat *st);          /* one of the places never shown, by device and inode (a second mount of it too) */
@@ -969,7 +970,7 @@ static void fs_do(struct req *r, const char *op)
 	if (!strcmp(op, "copy") || !strcmp(op, "move")) {
 		char *fa = qparam(r->query, "from"), *ta = qparam(r->query, "to");
 		/* (nothing hidden either: Downloads/.accounts, .incoming and .quarantine are rudolfd's own) */
-		if (!fa || !ta || (!fsu_all && strstr(fa, "/.")) || strstr(ta, "/.") || strstr(fa, ".rudolf-tmp") || strstr(ta, ".rudolf-tmp")
+		if (!fa || !ta || (!fsu_all && !fsu_hid && strstr(fa, "/.")) || (!fsu_hid && strstr(ta, "/.")) || strstr(fa, ".rudolf-tmp") || strstr(ta, ".rudolf-tmp")
 			|| !fsu_ok(fa, !strcmp(op, "move") ? FSU_RW : FSU_RO) || !fsu_ok(ta, FSU_RW) || !fsu_parent_safe(fa) || !fsu_parent_safe(ta)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
 		size_t fl = strlen(fa); if (!strncmp(ta, fa, fl) && (ta[fl] == '/' || !ta[fl])) { reply_err(r->fd, 400, "a folder cannot go inside itself"); return; }
 		struct stat st; if (lstat(fa, &st) || S_ISLNK(st.st_mode)) { reply_err(r->fd, 404, "not found"); return; }
@@ -977,6 +978,7 @@ static void fs_do(struct req *r, const char *op)
 		if (!lstat(ta, &st)) { reply_err(r->fd, 409, "something with that name is already there"); return; }
 		if (!strcmp(op, "move")) {
 			if (fsu_is_root(fa)) { reply_err(r->fd, 403, "that place itself cannot be moved"); return; }
+			if (fsu_hid && fsu_hid_move(r, fa, ta)) return;
 			if (rename(fa, ta)) { int e = errno; reply_err(r->fd, e == EXDEV ? 409 : 500, e == EXDEV ? "another drive: copy it, then delete it" : strerror(e)); return; }
 			reply_ok(r->fd, "moved"); return;
 		}
