@@ -1169,7 +1169,15 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
   of Part 16's list (the native program, track NF) must match each before it is opened by anything. No request of rudolfd's is loosened:
   what `rudolfd-fsuser.inc` keeps locked (FSU_HOME_DENY, `fsu_secret_name`, other accounts) stays locked, shown by name with 🔒 as today.
   Whatever touches rudolfd's requests or the places' rights is Claude's and gets a fresh Claude session's review; the rest may be A2's.
-- **Not in it:** grouping the list by type or date, and a zoom slider (Nemo and Windows have them; nobody asked).
+- **What is closed and what is left** (looked at in beta 2026122615's code, 2026-12-26; the owner: "write the plan for closing the gaps. Set
+  the work to scheduled tasks and start them immediately"): item 0 is closed, and Part 16's 8 (a folder of 20,000 items). Everything below
+  is open. **Who does what**, each task one open PR at a time, and none doing another's:
+  - **Task FX** (branches fx165-order-*): items 4 (a, c, d, with 20 of the 1.6.4 list: the status line's wrap), 5, 3, 2, then 6, in that order.
+  - **Task FH** (branches fx165-hidden-*): item 1, rudolfd's part first. Every PR of it wants a fresh Claude session's review.
+  - **Task A2**: 19 and 18 of its own list first ("Modified" the file's own, a small file called "on the disk"), with item 4b here (a
+    folder's Modified), since all three are one piece of code (`core25.js` metaScan, fileMeta); then 9, 10, 11, 13, 12, 21 and 16. Its item 14 is
+    item 5's now.
+  - All three change `files25.js`: what is new goes into a module of its own (as `xbig165.js`), with the fewest lines changed in `files25.js`.
 
 0. **No C: drive** (the comparison's 1; the owner, 2026-12-26: "C, and check if anything actually does break and then diagnose/fix").
    **Built the same day (branch cgone165).** For an account whose files are on the disk:
@@ -1236,12 +1244,23 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
    - b. **Type to jump:** letters typed in the list select the first name that begins so (within a second), as Nemo and Windows.
    - c. **The keys both have:** Alt+Left, Alt+Right, Alt+Up, Backspace (up), Ctrl+T, Ctrl+W, Ctrl+Tab, F6 (to the sidebar and back),
      Ctrl+Shift+N (new folder), Alt+Enter (Properties), Ctrl+A, Ctrl+F (to the search box). Track A2's item 14 (the keyboard) is taken
-     into this one, not built twice.
+     into this one, not built twice. **There already** (2026-12-26): Alt+arrows, Backspace, Ctrl+T, W, F, A, Alt+Enter, F2, F3, F5, Delete.
+     **Missing:** Ctrl+L, Ctrl+Tab, F6, Ctrl+Shift+N; **Home, End, Page Up, Page Down; Shift with any of these and with the arrows (a range from
+     the anchor); Ctrl with the arrows and Space (move without selecting, then select); Left and Right in the icon views, Up and Down there by
+     a row**. In a folder of thousands too, where most rows are not made (`xbig165.js` showKey), in Recent, on a drive, and in
+     the native desktop's app window. In Chromium mode a key the browser keeps for itself is left alone and Help says so.
    - d. Help's File Explorer page lists the keys.
+6. **Groups and size** (added 2026-12-26: both others have them).
+   - a. **Group by** nothing (as today, and at first), type, modified (Today, Yesterday, Earlier this week, This month, This year, Older) or size, in
+     the sort list and the right-click menu; a heading for each group with its count, folded by a click; kept per folder, as the sort is.
+     Folders first stays as set. A folder of thousands stays as fast: the headings are rows of `xbig165.js`'s list.
+   - b. **Size of the icons:** a slider at the status line's right, Ctrl+wheel, Ctrl+plus, Ctrl+minus and Ctrl+0, in the icon and thumbnail
+     views; kept per account. Thumbnails are read at the size shown, never bigger than the picture.
 - **Tests** (each item with its own, on the three engines; the look against Chromium's pictures): the toggle and what stays locked;
   the sidebar's sections folded and kept; each greyed button against what is selected; the free space against `df` of the folder's disk;
   the path's buttons, Ctrl+L and each key; 20,000 items in a folder with type-to-jump.
-- **Order:** 4 (small, and its first line is wrong today), 5, 3, 2, then 1 (the largest, and the only one that changes a right).
+- **Order:** task FX: 4 (small, and its first line is wrong today), 5, 3, 2, 6. Task FH beside it: 1 (the only one that changes a right). Task A2:
+  4b with its 19 and 18, then the rest of its list.
 - **Owner's checklist (the ThinkPad, a beta with each):** Ctrl+H in the home, and that .ssh and the keyring's files stay locked; the free
   space the status line says against Settings › Storage; the path's buttons with the touchpad; the toolbar in a half-screen window.
 
@@ -1292,7 +1311,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
     fresh Claude session.
 13. **Part 7**: the Command Prompt.
 14. **Part 17**: SpreadsheetPro's functions. Its item 1 may go earlier, with Part 16: it is about files not being spoiled.
-14a. **Part 18**: File Explorer's order and getting around (4, 5, 3, 2, then 1). Beside the rest, on track A2 after its own list; item 1c is Claude's.
+14a. **Part 18**: File Explorer's order and getting around: tasks FX (4, 5, 3, 2, 6), FH (1) and A2 (4b), running since 2026-12-26 beside the rest.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to
