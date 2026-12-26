@@ -833,14 +833,21 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    - How: the file's value goes with the cell (`kp`, in `spreng45.js`; in `.RSHEET` too) and is shown while a number made from what the
      formula reads is unchanged, so undo brings it back. After a change: `#NAME?` (`#VALUE!` for an array formula), never an old value.
      The cells an array filled are the formula's: changed together or not at all. Item 3 replaces this for what it can work out.
-   - **1b, what an `.xlsx` holds besides its cells. Built 2026-12-25 (branch `sheet165-keeps`), waiting on the owner's merge.** Proven first with
+   - **1b, what an `.xlsx` holds besides its cells. Done 2026-12-25 (#1541, merged).** Proven first with
      made-up files (`iso/qt/shell2/sprofk_xlsx.py`). Kept now, read and written (`desktop/spxl65.js`): filters, comments, data validation,
      conditional formatting of the kinds SpreadsheetPro has, page setup, headers and footers, hidden sheets, links to other workbooks. Found on
      opening and asked about before the file is saved over: the rest. Formatting alone (turned text, coloured borders) is said on
      opening and never asked about. `sprofk_t.js`: openpyxl and LibreOffice read the saved file as they read the first. In Excel: not tried.
    - Found on the way, a wrong number without a word: a row put into Sheet2 moved only the first end of `Sheet2!A1:A9`. Mended in the engine.
-   - **1c, next, before item 2 unless the owner says otherwise: charts** in `.xlsx`, both ways, of the 7 kinds SpreadsheetPro has. **Left after
-     it**, each asked about before a save: pivot tables, tables, pictures, links in cells (item 2's `HYPERLINK` gives them a place),
+   - **1c, charts in `.xlsx`, both ways. Built 2026-12-26 (branch `sheet165-charts`), waiting on the owner's merge.** The 7 kinds SpreadsheetPro
+     has are read and written (`desktop/spxc65.js`). A chart from a file keeps the file's own XML until it is changed in its window, so
+     what is not drawn here (stacking, trend lines, a second scale, radar and other kinds) stays in the file. `sprofc_t.js`: made-up files
+     (`iso/qt/shell2/sprofc_xlsx.py`), compared part by part and by LibreOffice, which draws the saved file as it draws the first. In Excel:
+     not tried. Not kept: a chart on a sheet of its own (a "chart sheet"), Excel 2016's newer kinds (waterfall, treemap and the like), charts grouped
+     with shapes, pictures in a chart; each is asked about before a save. Drawing stacked charts as stacked: not built.
+   - **Found on the way, for item 2's PR, first:** with the first or last row of a range taken out, `=SUM(A1:A9)` becomes `=SUM(A1:#REF!)`; Excel
+     makes it `=SUM(A1:A8)`. Not silent (the cell shows `#REF!`), and undo mends it. `shiftFormula` in `spreng45.js` moves each end by itself.
+   - **Left after item 1**, each asked about before a save: pivot tables, tables, pictures, links in cells (item 2's `HYPERLINK` gives them a place),
      protection, page breaks, sparklines, macros, rules with a formula or icons, rows after 100,000 and columns after ZZ. Unmentioned to the
      person: the file's author and title (SpreadsheetPro's own are written).
 2. **`SUBTOTAL` and `AGGREGATE`**, rows hidden by a filter left out, as Excel does; AutoSum in a filtered list writes `SUBTOTAL`.
