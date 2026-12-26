@@ -61,6 +61,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 		const lk = await p.evaluate(() => { const n = LIVE(); lockScreen(); return [n, LIVE()] }); await wait(150); await g(RH, 'zero'); await g(RH, 'talk', true); await wait(700); const s9 = await g(RH, 'state'), l9 = await live();
 		ok('12. the computer locked: closed at that moment; nothing opens it while it is locked', lk.join() == '1,0' && l9 == 0 && s9.n == 0, {lk, l9, s9});
 		await p.evaluate(() => { const o = document.getElementById('lockov'); o && o.remove(); LOCKED = false }); await g(RH, 'talk', true); await until(live); await wait(300);
+		/* the same while it is still being opened: the track is there, the rest not yet */
+		await p.evaluate(() => gameMicShut([...GMIC.S.values()][0], 'idle')); await wait(150);
+		const mid = await p.evaluate(async () => { const o = AudioWorklet.prototype.addModule, s = [...GMIC.S.values()][0]; let at = null; AudioWorklet.prototype.addModule = async function (u) { at = LIVE(); lockScreen(); at = [at, LIVE()]; await new Promise(r => setTimeout(r, 300)); return o.call(this, u) }; const why = await gameMicOpen(s); AudioWorklet.prototype.addModule = o; const r = {at, why, live: LIVE(), st: !!s.st, pend: !!s.pend}; const l = document.getElementById('lockov'); l && l.remove(); LOCKED = false; return r });
+		ok('12b. locked while the microphone is still being opened: its track stops at that moment, and nothing comes of the opening', String(mid.at) == '1,0' && mid.why == 'away' && mid.live == 0 && !mid.st && !mid.pend, mid);
+		await g(RH, 'talk', true); await until(live); await wait(300);
 		const sv = await p.evaluate(async () => { const n = LIVE(); SAVER = {t: Date.now(), stop() {}}; await new Promise(r => setTimeout(r, 400)); const l = LIVE(); SAVER = null; return [n, l] });
 		ok('13. the screen saver: closed', sv.join() == '1,0', sv);
 

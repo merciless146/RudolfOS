@@ -36,7 +36,8 @@ function gameMicMark(s,on){const el=s.f.closest('.win'),W=el&&wins.find(o=>o.el=
  if(W&&t){const n=t.textContent.replace(/ 🎙️$/u,'');if(n+(on?' 🎙️':'')!=t.textContent)W.setTitle(n+(on?' 🎙️':''))}
  if(typeof call59Poll=='function'&&!(typeof SVC!='undefined'&&SVC.on))setTimeout(call59Poll,400)}
 /* the microphone itself closed: at once, whatever else goes wrong */
-function gameMicShut(s,why){s.n++;s.talk=false;const st=s.st,ac=s.ac,was=!!st;s.st=s.ac=s.keep=null;
+function gameMicShut(s,why){s.n++;s.talk=false;if(s.pend){s.pend();s.pend=null}   /* (one still being opened: its track stops now, not once the rest is ready) */
+ const st=s.st,ac=s.ac,was=!!st;s.st=s.ac=s.keep=null;
  if(st)st.getTracks().forEach(t=>{t.onended=null;try{t.stop()}catch(e){}});
  if(ac)try{ac.close().catch(()=>{})}catch(e){}
  if(was){gameMicSay(s,{open:false,why});gameMicMark(s,false)}}
@@ -50,7 +51,7 @@ async function gameMicOpen(s){if(s.st)return '';if(s.opening)return s.opening;
   try{
    st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,sampleRate:48000}});
    if(!mine()){drop();return 'away'}
-   ac=new AudioContext({sampleRate:48000});await ac.audioWorklet.addModule((RD?'/':'')+'lib/gamemic-worklet.js');
+   s.pend=drop;ac=new AudioContext({sampleRate:48000});await ac.audioWorklet.addModule((RD?'/':'')+'lib/gamemic-worklet.js');
    if(ac.state!='running')await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,2000))]);
    if(!mine()){drop();return 'away'}
    if(ac.sampleRate!=48000)throw new Error('rate');
@@ -59,8 +60,9 @@ async function gameMicOpen(s){if(s.st)return '';if(s.opening)return s.opening;
    const src=ac.createMediaStreamSource(st);src.connect(node);node.connect(ac.destination);s.keep=[src,node];   /* (it gives silence: only so that every engine runs it; kept, or an engine may collect them) */
    const tr=st.getAudioTracks()[0];if(!tr||tr.readyState!='live')throw Object.assign(new Error(),{name:'NotFoundError'});
    tr.onended=()=>{if(s.n===n)gameMicShut(s,'gone')};
-   s.st=st;s.ac=ac;s.at=Date.now();gameMicMark(s,true);gameMicSay(s,{open:true});return ''
-  }catch(e){drop();return gameMicErr(e)}
+   if(!mine()){drop();return 'away'}
+   s.pend=null;s.st=st;s.ac=ac;s.at=Date.now();gameMicMark(s,true);gameMicSay(s,{open:true});return ''
+  }catch(e){drop();return s.n===n?gameMicErr(e):'away'}finally{if(s.pend===drop)s.pend=null}
  })().finally(()=>{s.opening=null})}
 function gameMicHear(s,m){if(s.over||!m||typeof m.talk!='boolean')return;s.at=Date.now();
  if(!m.talk){s.talk=false;return}
@@ -71,7 +73,7 @@ function gameMicHear(s,m){if(s.over||!m||typeof m.talk!='boolean')return;s.at=Da
 /* four times a second while a game has it (and at once on the lock, the saver, a hidden page or Settings' choice) */
 function gameMicTick(){for(const[f,s]of[...GMIC.S]){
  if(!f.isConnected)gameMicEnd(f,'off');else if(!USER||!gameMicStill(s))gameMicEnd(f,'refused');
- else if(s.st&&!gameMicSeen(f))gameMicShut(s,'away');
+ else if((s.st||s.pend)&&!gameMicSeen(f))gameMicShut(s,'away');
  else if(s.st&&!s.talk&&Date.now()-s.at>GMIC.IDLE)gameMicShut(s,'idle')}}
 /* (the native shell's word, rudolf-native.c mic_away: the computer locked, its screen saver on, or this window minimised or on another
    workspace, none of which its page sees there) */
