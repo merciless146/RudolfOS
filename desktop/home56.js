@@ -27,6 +27,8 @@ const hdRel=parts=>parts.map((x,i)=>i==0&&HD_TOP[x]?HD_TOP[x]:x).join('/');
 /* (review of #1494) a name on the disk that the page's folders cannot hold: left out of the listing, as names starting with a dot are
    (never changed or deleted on the disk: what is not listed is not compared) */
 const hdHid=x=>x.startsWith('.')||x==='__proto__';
+/* (1.6.5 Part 18 item 4b) a folder from the disk keeps the disk's date (mtime165.js hdDm) */
+const hdDmS=(o,i)=>typeof hdDm=='function'?hdDm(o,i):o;
 const hdParts=rel=>rel.split('/').map((x,i)=>i==0&&HD_TOPR[x]?HD_TOPR[x]:x);
 async function hdKeyHex(raw,id){const k=await crypto.subtle.importKey('raw',raw||FKRAW,'HKDF',false,['deriveBits']);
  const b=await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-512',salt:new TextEncoder().encode('rudolf-os home folder'),info:new TextEncoder().encode(id||uid())},k,512);
@@ -79,7 +81,7 @@ async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acc
  const items=(t.items||[]).filter(i=>!i.p.split('/').some(hdHid));
  items.sort((a,b)=>a.p.length-b.p.length);
  const put=(parts,v)=>{let o=obj;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v};
- for(const i of items)if(i.d){put(hdParts(i.p),{});snap.set(i.p,{d:1})}
+ for(const i of items)if(i.d){put(hdParts(i.p),hdDmS({},i));snap.set(i.p,{d:1})}
  /* (1.6.3, the owner's ThinkPad, 2026-12-03: the sign-in did nothing for minutes and Guest got in: a Linux app had put three
     copies of a project in the account's folder (6,794 files), and every small file was read here, one request each, before
     the desktop came up. Now the first HD_EAGER small files are read -- the desktop's own folders first, then the shallowest --
@@ -100,7 +102,7 @@ async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acc
    for(const i of l.items||[]){if(i.p.includes('/')||hdHid(i.p)||snap.has(i.p))continue;const nm=hdParts(i.p)[0];
     if(!i.d){if(cut&&!hdOwn(obj,nm)){const v=hdRef(i.p,i.s,acct);obj[nm]=v;snap.set(i.p,{v,ver:i.v})}continue}
     if(hdLzZone(i.p)?hdOwn(obj,nm):!cut)continue;
-    obj[nm]=hdLzMark(isDir(obj[nm])?obj[nm]:{},i.p,snap)}
+    obj[nm]=hdLzMark(hdDmS(isDir(obj[nm])?obj[nm]:{},i),i.p,snap)}
    /* (their own names read now, one level: the desktop, the apps and C:\ look into them without File Explorer) */
    if(cut)for(const r of HD_FIRST){const o=HD.lzo.get(r);if(!o)continue;const j=await rd('home/list?acct='+encodeURIComponent(acct)+'&nodot=1&path='+encodeURIComponent(r));
     hdLzFill(o,r,j.items||[],acct,false,snap);if(j.more)HD.part.set(o,{all:+j.total||0});else{HD.lz.delete(o);HD.lzo.delete(r);snap.set(r,{d:1})}}}
@@ -141,9 +143,9 @@ function hdLzFill(o,rel,items,acct,deep,snap){const at=new Map([[rel,o]]),P=rel?
  const cutAt=deep==='cut'?hdCutAt(items):null,whole=r=>deep==='full'||deep==='cut'&&!cutAt.has(r);
  items=items.filter(i=>i.p.startsWith(P)&&i.p!==rel&&!i.p.slice(P.length).split('/').some(hdHid)).sort((a,b)=>a.p.length-b.p.length);
  for(const i of items){const k=i.p.lastIndexOf('/'),d=at.get(k<0?'':i.p.slice(0,k));if(!d)continue;const nm=k<0?hdParts(i.p)[0]:i.p.slice(k+1),cur=hdOwn(d,nm)?d[nm]:undefined;
-  if(i.d){if(isDir(cur)){if(!deep)continue;at.set(i.p,cur);if(HD.lz.has(cur)&&whole(i.p)){HD.lz.delete(cur);HD.part.delete(cur);HD.lzo.delete(i.p);if(snap)snap.set(i.p,{d:1})}continue}
+  if(i.d){if(isDir(cur)){hdDmS(cur,i);if(!deep)continue;at.set(i.p,cur);if(HD.lz.has(cur)&&whole(i.p)){HD.lz.delete(cur);HD.part.delete(cur);HD.lzo.delete(i.p);if(snap)snap.set(i.p,{d:1})}continue}
    if(cur!==undefined||snap&&snap.has(i.p))continue;   /* (the page's own; or one the page has taken away, its deletion not written yet) */
-   const c={};d[nm]=c;n++;
+   const c=hdDmS({},i);d[nm]=c;n++;
    if(deep)at.set(i.p,c);if(snap){if(whole(i.p))snap.set(i.p,{d:1});else hdLzMark(c,i.p,snap)}}
   else{if(cur!==undefined||snap&&snap.has(i.p))continue;const v=hdRef(i.p,i.s,acct);d[nm]=v;if(snap)snap.set(i.p,{v,ver:i.v});n++}}
  return n}
@@ -378,10 +380,12 @@ async function hdRefresh(o){o=o||{};if(!hdOn()||HD.busy)return;HD.busy=1;const g
   cand.sort((a,b)=>a[0].length-b[0].length);
   for(const[r,i]of cand){lzm.clear();if(lzUnder(r))continue;const s=HD.snap.get(r);
    if(i.d){if(!s){const parts=hdParts(r);let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}const nm=parts.at(-1);
-     if(!hdOwn(o,nm)&&(i.one||hdLzZone(r)||cut.has(r)))o[nm]=hdLzMark({},r);else{if(!isDir(o[nm]))o[nm]={};HD.snap.set(r,{d:1})}ch++}continue}
+     if(!hdOwn(o,nm)&&(i.one||hdLzZone(r)||cut.has(r)))o[nm]=hdLzMark(hdDmS({},i),r);else{if(!isDir(o[nm]))o[nm]={};hdDmS(o[nm],i);HD.snap.set(r,{d:1})}ch++}continue}
    const n=now.get(r);if(s&&n&&n.v!==s.v)continue;   /* changed here too: the next save decides */
    const parts=hdParts(r);let v;if(hdLarge(i))v=hdRef(r,i.s);else{try{v=hdValue(parts.at(-1),await hdRead(r))}catch(e){continue}}
    let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v;HD.snap.set(r,{v,ver:i.v});ch++}
+  /* (1.6.5 Part 18 item 4b) a folder's Modified: its date on the disk now, from the listing (mtime165.js) */
+  for(const[r,i]of disk)if(i.d){const n=now.get(r);if(n&&n.d)hdDmS(n.o,i)}
   /* (1.6.4: a listing cut short says nothing about what it left out: nothing is taken for deleted) */
   if(more)hdTooBig(HD.acct);
   for(const[r,s]of[...HD.snap]){if(disk.has(r)||!covers(r))continue;const n=now.get(r);if(!n)continue;if(!s.d&&n.v!==s.v)continue;
