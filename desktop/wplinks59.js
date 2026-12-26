@@ -59,9 +59,9 @@ function wplDialog(X,cur){X.rs();const s=getSelection();const selText=s.rangeCou
  o.querySelectorAll('.wplk button').forEach(b=>b.onclick=()=>tab(b.dataset.k));
  $('.wpltx').value=cur?cur.textContent:selText;$('.wpltip').value=cur?cur.getAttribute('title')||'':'';
  if(k0=='web')$('.wplu').value=h0||'https://';if(k0=='place')$('.wplp').value=h0.slice(1);
- if(k0=='file'){fileHref=h0;$('.wplf').value=(wplFile(h0)||[]).join('\\')}
+ if(k0=='file'){fileHref=h0;$('.wplf').value=pShow((wplFile(h0)||[]))}
  if(k0=='mail'){const m=/^mailto:([^?]*)(?:\?(.*))?$/i.exec(h0)||[];$('.wplm').value=decodeURIComponent(m[1]||'');$('.wpls').value=new URLSearchParams(m[2]||'').get('subject')||''}
- $('.wplfc').onclick=async()=>{if(typeof fileDlg!='function')return er('The file dialog is not available.');o.style.display='none';const p=await fileDlg({mode:'open',title:'Link to a file'});o.style.display='';if(p){fileHref='file:///'+p.map(encodeURIComponent).join('/').replace(/^C%3A/,'C:');$('.wplf').value=p.join('\\');if(!$('.wpltx').value.trim())$('.wpltx').value=p.at(-1)}};
+ $('.wplfc').onclick=async()=>{if(typeof fileDlg!='function')return er('The file dialog is not available.');o.style.display='none';const p=await fileDlg({mode:'open',title:'Link to a file'});o.style.display='';if(p){fileHref='file:///'+p.map(encodeURIComponent).join('/').replace(/^C%3A/,'C:');$('.wplf').value=pShow(p);if(!$('.wpltx').value.trim())$('.wpltx').value=p.at(-1)}};
  const close=()=>o.remove();
  const href=()=>{if(kind=='web'){let u=$('.wplu').value.trim();if(!u||u=='https://')return er('Type the web address.'),'';if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;if(!/^https?:\/\/[^\s/]+\.[^\s]+|^https?:\/\/localhost/i.test(u))return er('That is not a web address.'),'';return u}
   if(kind=='place'){const v=$('.wplp').value;if(!v)return er('Choose a heading or a bookmark.'),'';return'#'+v}

@@ -122,7 +122,7 @@ async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acc
    account's .Trash on the disk, never deleted outright, and is read there whole, so the Trash's Restore brings back what was in it. The
    15 s re-read adds nothing below a folder not read yet, and a new folder outside the desktop's own as one not read yet. */
 const hdOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);   /* (a folder named "constructor" is a name like any) */
-const HD_FIRST=new Set(['Desktop','Documents','Downloads','Music','Pictures','Videos','Games','Drive C']);   /* (rudolfd's HOME_FIRST) */
+const HD_FIRST=new Set(['Desktop','Documents','Downloads','Music','Pictures','Videos','Games','Drive C','Programs']);   /* (rudolfd's HOME_FIRST) */
 HD.lz=new WeakSet();HD.lzo=new Map();HD.lzTry=new WeakMap();HD.lzRun=new Map();
 const hdLzZone=rel=>!HD_FIRST.has(rel.split('/')[0]);
 function hdLzMark(o,rel,snap){HD.lz.add(o);HD.lzo.set(rel,o);(snap||HD.snap).set(rel,{d:1,u:1});return o}

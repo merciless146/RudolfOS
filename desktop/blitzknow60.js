@@ -96,7 +96,7 @@ async function blzkFlush(){if(blzkSending||!BLZK_Q.length)return;blzkSending=tru
   while(BLZK_Q.length){const [k,t]=BLZK_Q.shift();await fetch('/api/ai/know/activity',{method:'POST',headers:{'X-Rudolf-Token':RD.token},body:k+'\t'+t}).catch(()=>{})}}
  finally{blzkSending=false}}
 {const _l=launch;let inWith=0;launch=function(k){const a=APPS[k];if(a&&!inWith)blzkNote('launch','Opened '+a.name);return _l.apply(this,arguments)};
- if(typeof launchWith=='function'){const _lw=launchWith;launchWith=function(k,p){inWith++;try{const a=APPS[k],f=Array.isArray(p)?p:[];if(f.length)blzkNote('file',`Opened ${f.at(-1)} in ${f.slice(0,-1).join('\\')||'C:'}${a?' with '+a.name:''}`);return _lw.apply(this,arguments)}finally{inWith--}}}}
+ if(typeof launchWith=='function'){const _lw=launchWith;launchWith=function(k,p){inWith++;try{const a=APPS[k],f=Array.isArray(p)?p:[];if(f.length)blzkNote('file',`Opened ${f.at(-1)} in ${pShow(f.slice(0,-1))||'C:'}${a?' with '+a.name:''}`);return _lw.apply(this,arguments)}finally{inWith--}}}}
 {const _n=notify;notify=function(t,b,o){try{if(typeof bzIsError=='function'&&bzIsError((t||'')+' '+(b||''),o&&o.kind))blzkNote('error',(t||'')+(b?': '+b:''))}catch(e){}return _n.apply(this,arguments)}}
 if(typeof liveSet=='function'){const _s=liveSet;liveSet=function(c,k,v){const r=_s.apply(this,arguments);try{blzkNote('settings',`Changed the setting ${k} to ${typeof v=='boolean'?(v?'on':'off'):String(v).slice(0,40)}`)}catch(e){}return r}}
 /* ---------- "See what Blitzen knows" */

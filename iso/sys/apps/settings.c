@@ -92,6 +92,13 @@ static void jwrite(GString *b, RuiJ *v)
 	else { g_string_append_c(b, '{'); for (int i = 0; i < rui_jlen(v); i++) { const char *k = rui_jkey(v, i); if (i) g_string_append_c(b, ','); g_string_append_c(b, '"'); jesc(b, k); g_string_append(b, "\":"); jwrite(b, rui_jprop(v, k)); } g_string_append_c(b, '}'); }
 }
 /* one key of the page's storage, as the page's ld(k): {"x": its value}, or NULL; and svj(k, value) (one part of rudolfd's copy) */
+/* 1.6.5 (plan-1.6.5 Part 18, item 0): the account's record says so (cfold64.js's USER.chome, a time) */
+int set_chome(void)
+{
+	RuiJ *u = set_ls_get("bd95user"), *ac = rui_jprop(rui_jprop(u, "x"), "accts"); int on = 0;
+	for (int i = 0; ac && i < rui_jlen(ac); i++) if (!g_strcmp0(rui_jstr(rui_jat(ac, i), "id"), ACCT)) { RuiJ *c = rui_jprop(rui_jat(ac, i), "chome"); on = c && rui_jtype(c) == 2 && rui_jval(c) > 0; }
+	rui_jfree(u); return on;
+}
 RuiJ *set_ls_get(const char *k)
 {
 	char *e = g_uri_escape_string(k, NULL, TRUE), p[300]; snprintf(p, sizeof p, "/api/lsync?key=%s", e); g_free(e); RuiJ *r = rui_get(p); const char *v = rui_jstr(r, "v");

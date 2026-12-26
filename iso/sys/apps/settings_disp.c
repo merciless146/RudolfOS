@@ -431,8 +431,9 @@ static gint pk_cmp(gconstpointer a, gconstpointer b) { const PkRow *p = *(PkRow 
 static void pk_row_free(gpointer p) { PkRow *r = p; g_free(r->n); g_free(r->c); g_free(r); }
 static void pk_draw(void)
 {
-	GString *a = g_string_new("C:\\USERS\\"); { char *u = g_ascii_strup(ME, -1); for (char *p = u; *p; p++) if (strchr("\\/:*?\"<>|", *p)) *p = '_'; g_string_append_printf(a, "%.40s", u); g_free(u); }
-	if (*PK.cur) { char **pp = g_strsplit(PK.cur, "/", -1); for (int i = 0; pp[i]; i++) g_string_append_printf(a, "\\%s", i ? pp[i] : cname("", pp[i])); g_strfreev(pp); }
+	int ch = set_chome();   /* (1.6.5: no C: drive: "Home/Pictures", as the page's pShow writes it) */
+	GString *a = g_string_new(ch ? "Home" : "C:\\USERS\\"); if (!ch) { char *u = g_ascii_strup(ME, -1); for (char *p = u; *p; p++) if (strchr("\\/:*?\"<>|", *p)) *p = '_'; g_string_append_printf(a, "%.40s", u); g_free(u); }
+	if (*PK.cur) { char **pp = g_strsplit(PK.cur, "/", -1); for (int i = 0; pp[i]; i++) g_string_append_printf(a, ch ? "/%s" : "\\%s", ch || i ? pp[i] : cname("", pp[i])); g_strfreev(pp); }
 	gtk_entry_set_text(GTK_ENTRY(PK.addr), a->str); gtk_widget_set_sensitive(PK.up, *PK.cur != 0);
 	if (PK.nm) g_ptr_array_unref(PK.nm); PK.nm = g_ptr_array_new_with_free_func(pk_row_free); RuiJ *it = rui_jprop(PK.tree, "items"); size_t cl = strlen(PK.cur);
 	for (int i = 0; i < rui_jlen(it); i++) { RuiJ *x = rui_jat(it, i); const char *p = rui_jstr(x, "p"); if (!p) continue; const char *n = p;

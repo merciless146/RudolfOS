@@ -34,7 +34,7 @@ a{color:var(--lk);text-decoration:none}a:hover{text-decoration:underline}
 <h1>Oracle</h1><div class='mut'>A Chromium-based browser for Linux</div>
 <p style='margin-top:20px'><input id='s' placeholder='Search your files, or type a web address'> <button id='b'>Go</button></p>
 <p style='margin-top:22px'>${L('https://en.wikipedia.org/','Wikipedia')} · ${L('https://archive.org/','Internet Archive')} · ${L('https://www.openstreetmap.org/','OpenStreetMap')} · ${L('https://flathub.org/','Flathub')}</p>
-<p style='margin-top:14px'>${L('file:///C:/README.TXT','README')} · ${L('file:///C:/WELCOME.HTM','Welcome page')} · ${L('about:files?p=C:','Browse C:')} · ${L('about:bookmarks','Bookmarks')} · ${L('about:history','History')}</p>
+<p style='margin-top:14px'>${CHOME?L('about:files?p=Home','Browse your files'):L('file:///C:/README.TXT','README')+' · '+L('file:///C:/WELCOME.HTM','Welcome page')+' · '+L('about:files?p=C:','Browse C:')} · ${L('about:bookmarks','Bookmarks')} · ${L('about:history','History')}</p>
 `+frameJs('oracle-go')+frameJs('oracle-home')+'</body></html>'}}
 /* Oracle's Dark pages: the start page picks its own colours instead of being inverted */
 {const o=webDarkHtml;webDarkHtml=function(h){if(typeof h=='string'&&h.includes(ORACLE_HOME_MARK))return h.replace(ORACLE_HOME_MARK+"auto'",ORACLE_HOME_MARK+(oracleDark()?'dark':'light')+"'");return o.apply(this,arguments)}}

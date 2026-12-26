@@ -72,8 +72,8 @@ async function dlZipExtract(path,into,same){const nm=path.at(-1),z=dlzOf(path),p
  const no=t=>notify(into?'Extract to…':'Extract here',t,{kind:'error'});
  if(!z)return no(nm+' is not a ZIP kept on the disk, so it cannot be extracted.');
  if(acct&&z.acct!=dlAcct())return no(nm+' is kept with the downloads from before 1.5.5, which every account shares: copy it into your own Downloads first.');
- if(acct&&!into&&(!isDir(node(parent))||!fsCanWrite(parent)))return no('Files cannot be extracted into '+parent.join('\\')+'.');
- if(into&&into.vfs&&(!isDir(node(into.vfs))||!fsCanWrite(into.vfs)))return no('Files cannot be extracted into '+into.vfs.join('\\')+'.');
+ if(acct&&!into&&(!isDir(node(parent))||!fsCanWrite(parent)))return no('Files cannot be extracted into '+pShow(parent)+'.');
+ if(into&&into.vfs&&(!isDir(node(into.vfs))||!fsCanWrite(into.vfs)))return no('Files cannot be extracted into '+pShow(into.vfs)+'.');
  if(into&&into.disk&&!into.disk.startsWith('/'))return no('That folder is not on the disk.');
  if(DLZ.run)return no('Another archive is being extracted. Try again when it has finished.');
  /* 1.6.4 (docs/plan-1.6.4.md Part 5, item 1): a folder on the disk goes to rudolfd as a line of the request (dest=), with what
@@ -138,7 +138,7 @@ async function dlZipExtract(path,into,same){const nm=path.at(-1),z=dlzOf(path),p
      continue}}
    const n2=rep&&NM in d?NM:dlUniq(d,NM);d[n2]=dlMkRef(base+f.disk,f.size,av);dlRefsAdd(base+f.disk);n++;if(n2!==String(parts.at(-1)).toUpperCase())CH.push([parts.at(-1),n2])}
   if(fn)P[fn]=root;fsSave();try{EXPL.forEach(x=>x())}catch(e){}
-  const where=(dst||[...parent,fn]).join('\\'),stopped=/^stopped/.test(end);
+  const where=pShow((dst||[...parent,fn])),stopped=/^stopped/.test(end);
   const bad=(quar.length?` The antivirus quarantined ${quar.length}: ${quar.slice(0,3).join(', ')}${quar.length>3?'…':''}.`:'')+(blocked.length?` The antivirus blocked and deleted ${blocked.length}: ${blocked.slice(0,3).join(', ')}${blocked.length>3?'…':''}.`:'')+
    (unchecked.length?` ${unchecked.length} could not be checked and ${unchecked.length==1?'is':'are'} left in Downloads, to be checked again.`:'');
   const said=dlzSaid(CH,r);
@@ -177,7 +177,7 @@ async function dlzClash(z,into){const t=await dlzTops(z);
  const d=node(into.vfs)||{},m=t.map(dlzC);return [...new Set(m.filter(x=>x in d))]}
 /* the question: Replace, Keep both, or Cancel (which extracts nothing) */
 /* (track A2 item 4) msg: Archive Manager's Add asks with its own sentence */
-function dlzAsk(n,into,msg){const where=into.disk||into.vfs.join('\\');
+function dlzAsk(n,into,msg){const where=into.disk||pShow(into.vfs);
  return new Promise(res=>{const W=win('Names already there','📦',490,200);let done=false;
   W.body.innerHTML=ttUi`<p class='msg'></p><div style='display:flex;gap:6px;justify-content:flex-end'><button class='dlzr pri'>Replace</button><button class='dlzk'>Keep both</button><button class='dlzc'>Cancel</button></div>`;
   W.body.querySelector('.msg').textContent=msg||`${n==1?'One name':n+' names'} from this ZIP ${n==1?'is':'are'} already in ${where}. What should happen to ${n==1?'it':'them'}?`;
@@ -192,7 +192,7 @@ function dlzPick(start,acct){return new Promise(res=>{
  const sel=W.body.querySelector('.dlzpl'),up=W.body.querySelector('.dlzu'),pb=W.body.querySelector('.dlzpa'),list=W.body.querySelector('.dlzpli');
  let at=acct&&isDir(node(start))?start:(USER?homePath():['C:']),drv=null,done=false;
  const fin=v=>{if(done)return;done=true;W.onclose=null;try{W.close()}catch(e){}res(v)};
- async function draw(){pb.value=drv?drv.path:at.join('\\');list.replaceChildren();let rows=[];
+ async function draw(){pb.value=drv?drv.path:pShow(at);list.replaceChildren();let rows=[];
   if(drv){let r;try{r=await rd('fs/list?path='+encodeURIComponent(drv.path))}catch(e){const m=document.createElement('div');m.className='msg';m.style.padding='8px';m.textContent=e.message;list.textContent='';list.appendChild(m);return}
    rows=(r.items||[]).filter(x=>x.dir).map(x=>x.name)}
   else{const d=node(at)||{};rows=Object.keys(d).filter(k=>isDir(d[k])).sort()}

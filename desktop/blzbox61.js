@@ -29,7 +29,9 @@ function blzBoxLua(){onmessage=e=>{onmessage=null;const m=e.data,out=[];let n=0,
  const F=self.fengari;if(!F){postMessage({out:'',err:'The Lua runtime (Fengari) could not start.'});return}
  const fs=m.files&&typeof m.files=='object'?m.files:{'C:':{}},cwd=m.cwd;
  const isDir=x=>x&&typeof x=='object';
- const resolve=(p,c)=>{let a=/^[A-Z]:/i.test(p)?[]:c.slice();for(const x of p.split('\\').filter(Boolean)){if(x=='..')a.length>1&&a.pop();else if(x!='.'&&!/^C:$/i.test(x))a.push(x.toUpperCase())}return a[0]=='C:'?a:['C:',...a]};
+ const resolve=(p,c)=>{let a=/^[A-Z]:/i.test(p)?[]:c.slice();for(const x of p.split('\\').filter(Boolean)){if(x=='..')a.length>1&&a.pop();else if(x!='.'&&!/^C:$/i.test(x))a.push(x.toUpperCase())}a=a[0]=='C:'?a:['C:',...a];
+  /* (1.6.5, no C: drive: "Home\\X", "~\\X" and an old "C:\\X" are X in the home, as on the desktop) */
+  if(m.chome&&Array.isArray(m.home)){if(a[1]=='HOME'||a[1]=='~')a=[...m.home,...a.slice(2)];else if(a[1]!='USERS')a=[...m.home,...a.slice(1)]}return a};
  const node=a=>{let x=fs;for(const k of a){if(!isDir(x)||!(k in x))return;x=x[k]}return x},dirOf=a=>node(a.slice(0,-1));
  const rp=p=>resolve(String(p).replace(/\//g,'\\'),cwd),last=a=>a[a.length-1];
  const NA='ERR:Not available when Blitzen runs a program (Insert it into Code Editor and run it there).';const inp=(m.input||[]).slice();
@@ -85,7 +87,7 @@ function blzBoxSize(s){return typeof fmtB=='function'?fmtB(new Blob([s]).size):s
 /* the desktop's own dialog: which of the person's files a program Blitzen wrote would change; nothing until "Keep these changes" */
 function blzBoxAsk(ch,home,orig){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
  const ok=ch.filter(c=>!c.why),no=ch.filter(c=>c.why),W={'new':'new file','changed':'changed','removed':'removed (to the Recycle Bin)','folder':'new folder','folder removed':'folder removed (to the Recycle Bin)'};
- const row=c=>ttUi`<tr><td class='blzbxp'>${c.path.join('\\')}</td><td>${W[c.what]||c.what}${c.data!=null?', '+blzBoxSize(c.data):''}${c.why?ttUi` · <b>not allowed: ${c.why}</b>`:''}</td></tr>`;
+ const row=c=>ttUi`<tr><td class='blzbxp'>${pShow(c.path)}</td><td>${W[c.what]||c.what}${c.data!=null?', '+blzBoxSize(c.data):''}${c.why?ttUi` · <b>not allowed: ${c.why}</b>`:''}</td></tr>`;
  o.innerHTML=ttUi`<div class='rbox raise blzbxask' role='dialog' aria-label='Keep what the program changed?'><b>⚡ Keep what the program changed?</b>
   <div class='msg' style='margin:8px 0'>Blitzen’s program ran on a copy of your files. Nothing of yours has been changed yet.${ok.length?' With “Keep these changes”, only these change:':''}</div>
   <div class='blzbxl sunk'><table class='tmt'><tbody>${ok.map(row)}${no.map(row)}</tbody></table></div>
@@ -108,7 +110,7 @@ function blzBoxInput(){return new Promise(res=>{const o=document.createElement('
 async function blzRunLuaBox(code,o={}){const src=await blzBoxFengari();if(!src)return{ok:false,error:'The Lua runtime (Fengari) could not be loaded.'};
  let input=[];if(!o.auto&&typeof blzNeedsInput=='function'&&blzNeedsInput('lua',code)){input=await blzBoxInput();if(input===null)return{ok:false,error:'Not run.'}}
  const C=blzBoxCopy(),orig=JSON.parse(JSON.stringify(C.root));
- const r=await blzBoxRun(blzBoxLua,{code:String(code),fengari:src,kernel:KERNEL,files:C.root,cwd:C.home||['C:'],user:USER?USER.n:'admin',version:'Rudolf OS '+(typeof RVER=='string'?RVER:'1.0'),input},12000);
+ const r=await blzBoxRun(blzBoxLua,{code:String(code),fengari:src,kernel:KERNEL,files:C.root,cwd:C.home||['C:'],chome:!!(CHOME&&C.home),home:C.home,user:USER?USER.n:'admin',version:'Rudolf OS '+(typeof RVER=='string'?RVER:'1.0'),input},12000);
  if(r.timeout)return{ok:true,code:124,timeout:true,out:'time limit: the program ran for more than 10 seconds\n'};
  let out=r.out+(r.err?r.err+'\n':'');const ch=r.files&&isDir(r.files)?blzBoxDiff(orig,r.files):[];
  if(ch.length){ch.forEach(c=>c.why=blzBoxWhyNot(c,C.home,orig));

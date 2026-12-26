@@ -23,6 +23,7 @@ RuiJ *set_stored(void);                               /* the saved settings (SC)
 int set_store(const char *const *keys, const char *const *json_vals, int n);   /* the page's persistS: those keys of SC saved (bd95set and bd95set:ACCT) */
 void set_preview(const char *const *keys, const char *const *json_vals, int n);   /* the working copy shown by the native shell at once (n < 0: over) */
 const char *set_jstr(RuiJ *o, const char *k, const char *dflt);
+int set_chome(void);                                  /* 1.6.5: this account has no C: drive (the page's CHOME: its Drive C taken up into its home) */
 RuiJ *set_ls_get(const char *k);                      /* the page's ld(k): {"x": the value} (NULL: none) */
 int set_ls_set(const char *k, const char *json);
 int set_ls_del(const char *k);                       /* (1.6.3) the page's localStorage.removeItem(k) */      /* the page's svj(k, value): the value as JSON */

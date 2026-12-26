@@ -147,6 +147,31 @@ const downloadsPath=()=>{if(!USER)return['C:'];const h=node(homePath());if(isDir
 const uname=()=>USER?String(USER.n).toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,40):'';
 const uid=()=>USER?(USER.id||'u-'+String(USER.n).toLowerCase()):'nobody';
 const homePath=sub=>USER?['C:','USERS',uname(),...(sub?[sub]:[])]:['C:'];
+/* 1.6.5 (docs/plan-1.6.5.md Part 18, item 0; the owner, 2026-12-26: "C": no C: drive). For an account whose files are on the disk and
+   whose Drive C has been taken up into its home (cfold64.js, USER.chome), CHOME is true: there is no drive any more, only the home.
+   Inside the page a path is still an array that begins ['C:','USERS',NAME] (every app's saved paths, favourites and recent files keep
+   working), but nothing shows it so: pShow writes "Home/Documents/A.txt", and resolve (base_v24.html) reads that, "~/…" and every old
+   "C:\…" form. An old path outside C:\USERS (C:\PROGRAMS\X) names the same thing in the home (pCanon). Guest, an account kept in the
+   browser's storage and the browser-only version keep C: as it was: it is all the storage they have. */
+var CHOME=false;
+const fsTop=()=>CHOME&&USER?homePath():['C:'];
+const pCanon=a=>CHOME&&USER&&Array.isArray(a)&&a[0]==='C:'&&a[1]!=='USERS'?[...homePath(),...a.slice(1)]:a;
+function pShow(a){if(!Array.isArray(a))return String(a==null?'':a);
+ if(!CHOME||!USER||a[0]!=='C:')return a.join('\\');
+ let r;if(a[1]==='USERS'){if(a.length<3)return'Users';if(a[2]!==uname())return['Users',...a.slice(2)].join('/');r=a.slice(3)}else r=a.slice(1);
+ const T=typeof HD_TOP=='object'&&HD_TOP?HD_TOP:{};return['Home',...r.map((x,i)=>i==0&&T[x]?T[x]:x)].join('/')}
+/* (the folder above: with no drive, never above the home, nor above Users for another account's) */
+function pUp(a){if(!Array.isArray(a))return a;if(!CHOME||!USER||a[0]!=='C:')return a.length>1?a.slice(0,-1):a;
+ a=pCanon(a);const fl=a[1]==='USERS'&&a[2]===uname()?3:2;return a.length>fl?a.slice(0,-1):a.length<=2?homePath():a}
+/* (words on the screen that name the drive: the old ones where there still is one) */
+const cW=(old,now)=>CHOME?now:old;
+const cP=(...parts)=>CHOME?pShow(pCanon(['C:',...parts])):'C:\\'+parts.join('\\');
+/* (a folder's path as an address bar writes it: C:'s root with its "\") */
+const pShowD=a=>pShow(a)+(!CHOME&&Array.isArray(a)&&a.length==1?'\\':'');
+/* (a folder's own name for a label: the home is "Home", its six folders as the disk names them) */
+function pName(a,none){if(!Array.isArray(a)||!a.length)return none||'';const k=a[a.length-1];if(!CHOME||!USER||a[0]!=='C:')return k;
+ if(a.length==1||(a.length==3&&a[1]==='USERS'&&a[2]===uname()))return'Home';if(a.length==2&&a[1]==='USERS')return'Users';
+ const T=typeof HD_TOP=='object'&&HD_TOP?HD_TOP:{};return(a.length==4&&a[1]==='USERS'&&a[2]===uname()&&T[k])||(a.length==2&&T[k])||k}
 /* (1.6.4, track A2 item 15; the owner, 2026-12-22: "it should keep the case") a name made or renamed in the account's home kept on the
    disk keeps the case typed, as every Linux app then sees it (package.json renamed stayed package2.json, not PACKAGE2.JSON); C:'s own
    folders, other accounts' and an account kept in the browser's storage keep C:'s capitals. dir: the folder's path on C:. */
@@ -156,7 +181,7 @@ function caseKept(dir){try{if(typeof hdOn!='function'||!hdOn()||!Array.isArray(d
    In capitals, as C: always made it, it is an ordinary name. */
 const caseSafe=s=>s==='__proto__'?'__PROTO__':s;
 const caseName=(dir,s)=>caseKept(dir)?caseSafe(String(s)):String(s).toUpperCase();
-function ensureSysFolders(){const C=fs['C:']||(fs['C:']={});if(!isDir(C.USERS))C.USERS={};if(!isDir(C.WINDOWS))C.WINDOWS={};if(!isDir(C.PROGRAMS))C.PROGRAMS={}}
+function ensureSysFolders(){const C=fs['C:']||(fs['C:']={});if(!isDir(C.USERS))C.USERS={};if(!CHOME&&!isDir(C.WINDOWS))C.WINDOWS={};if(!isDir(C.PROGRAMS))C.PROGRAMS={}}
 const FSREADY=(async()=>{await IDB.ready;if(!IDB.db){FSLOADED=true;return}
  const sys=await kvGet('fs:system');
  if(sys&&sys['C:']){fs=sys}
