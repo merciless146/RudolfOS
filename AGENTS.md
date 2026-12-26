@@ -88,6 +88,9 @@ Agents' time costs money, Claude's especially; waiting must not spend it.
   and any new `iso/www/a/` files. If Settings labels changed: `node iso/qt/shell2/setsearch59_t.js --write`, then rebuild.
 - If rudolfd's requests changed: `python3 iso/systools/confinepure.py --update` and `python3 iso/systools/winapi.py --update`.
 - CHANGELOG lines go under the version in progress (below its `Summary:` line), never under a released version.
+- If the CHANGELOG's short list or `Summary:` line changed (the page carries them as What's new): rebuild the page as above, after the last
+  CHANGELOG edit, even when no desktop file changed, and include it and any new `iso/www/a/` files. Then
+  `node iso/qt/shell2/whatsnew164_t.js` passes whole.
 
 ## Commits and PR bodies
 Every commit message ends with:

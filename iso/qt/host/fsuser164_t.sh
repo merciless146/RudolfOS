@@ -167,6 +167,16 @@ ok "40. ...only with it, only to read, never a secret, through a link or by name
 sess uStd2; o=$(t "GET fs/list?path=$P&all=1" "GET fs/read?path=$P/ai/model.bin&all=1" "GET fs/places" "GET fs/list?path=/home/acct1002&all=1" "GET fs/list?path=$H&all=1"); sess guest; o2=$(t "GET fs/list?path=$P&all=1" "GET fs/list?path=$H&all=1" "GET fs/list?path=/home/rudolf/Documents&all=1")
 ok "41. a standard account: its own hidden files, not the disk; Guest: neither" "$([ "$(echo "$o" | grep -c ' 403 ')" = 3 ] && ! hs "$o" '"kind":"disk"' && sec "$(echo "$o" | sed -n 4p)" .rudolf && [ "$(echo "$o2" | grep -c ' 40[03] ')" = 2 ] && echo 1)" "$o $o2"
 umount $P; rmdir $P 2>/dev/null
+# (1.6.5, docs/plan-1.6.5.md Part 18, item 4: File Explorer's free space: the folder's own disk's, as df has it, said with its list)
+sess uAdm1; mkdir -p /media/sdb2; mount -t tmpfs -o size=24m none /media/sdb2; head -c 5000000 /dev/zero > /media/sdb2/five.bin; chown -R 1000:1000 /media/sdb2; chmod 0775 /media/sdb2
+room() { df -B1 --output=avail,size "$1" | awk 'NR==2{printf "],\"free\":%s,\"total\":%s}", $1, $2}'; }
+o=$(t "GET fs/list?path=/media/sdb2"); w=$(room /media/sdb2)
+ok "47. a drive's list says the room on that drive, exactly as df does" "$(hs "$o" "$w" && hs "$w" '"total":25165824' && echo 1)" "$w / $o"
+o=$(t "GET fs/list?path=$H/Documents"); w=$(room $H/Documents)
+ok "48. ...the home's folder: its own disk's room, not the drive's" "$(hs "$o" "$w" && echo 1)" "$w / $(echo "$o" | tail -c 200)"
+o=$(t "GET fs/list?path=/etc/ssl/private" "GET fs/list?path=$H/.ssh" "GET fs/list?path=$R/uOth3" "GET fs/list?path=/run/rudolf")
+ok "49. ...a place refused says nothing of its disk" "$([ "$(echo "$o" | grep -c ' 403 ')" = 4 ] && ! hs "$o" '"free"' && echo 1)" "$o"
+umount /media/sdb2; rmdir /media/sdb2
 sess guest
 o=$(t "GET fs/list?path=$R/uOth3/Documents" "GET fs/list?path=$H" "GET fs/read?path=/home/acct1002/Documents/notes.txt" "POST fs/release?acct=uOth3" "POST fs/open?acct=uOth3&t=0123456789abcdef0123456789abcdef")
 ok "26. Guest: no account's folder or home, no permission (40x), says why" "$([ "$(echo "$o" | grep -c ' 40[03] ')" = 5 ] && hs "$o" 'Guest cannot' && echo 1)" "$o"
