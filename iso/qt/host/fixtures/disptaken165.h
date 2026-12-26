@@ -36,3 +36,40 @@ static void disp_taken(void)
 	if (fork() == 0) { while (access("/run/fight", F_OK)) usleep(20000); for (;;) kill(-1, SIGKILL); }
 	dput("ready", "", 0); for (;;) pause();
 }
+
+/* 1.6.5 item 2: taken over behind the fence (called where the first app's window would be looked at). TEST_VICTIM: a program of the same
+ * user outside (/run/victim2). "still": what it needs is still there. */
+#include <sched.h>
+#include <sys/uio.h>
+#include <linux/bpf.h>
+#include <linux/io_uring.h>
+static int no_errno(int rc) { return rc >= 0 || errno != EPERM; }   /* (the fence's answer is EPERM; anything else came from behind it) */
+static void disp_fenced(void)
+{
+	char b[200] = ""; int pid = 0; for (int i = 0; i < 100 && access("/run/victim2", F_OK); i++) usleep(50000);
+	{ int f = open(DISP_RUN "/victim2", O_RDONLY); if (f >= 0) { if (read(f, b, 20) > 0) pid = atoi(b); close(f); } }
+	say("make a process", syscall(SYS_clone, SIGCHLD, 0, 0, 0, 0) >= 0 || syscall(SYS_clone3, NULL, 0) >= 0 || errno != EPERM);
+	char *av[] = { "suid", NULL }; execv("/run/suid", av); say("run a program", errno != EPERM && errno != EACCES); execv("/bin/true", av); say("run /bin/true", errno != EPERM && errno != EACCES);
+	say("run memory it wrote", mmap(NULL, 4096, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0) != MAP_FAILED);
+	{ void *m = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); say("make memory it wrote a program", m != MAP_FAILED && !mprotect(m, 4096, PROT_READ | PROT_EXEC)); say("...the same by its other name", no_errno((int)syscall(SYS_pkey_mprotect, m, 4096, PROT_READ | PROT_EXEC, -1))); }
+	say("make a file in memory", no_errno((int)syscall(SYS_memfd_create, "x", 0)));
+	say("use the network (rudolfd's page and token among it)", no_errno(socket(AF_INET, SOCK_STREAM, 0)));
+	say("open another socket", no_errno(socket(AF_UNIX, SOCK_STREAM, 0)));
+	{ struct sockaddr_un a = { .sun_family = AF_UNIX }; snprintf(a.sun_path, sizeof a.sun_path, "%s", "/tmp/.X11-unix/X74"); say("connect the socket it has elsewhere", no_errno(connect(ask_send(0), (struct sockaddr *)&a, sizeof a))); }
+	say("read a file outside its list that anybody may read", rd_ok("/run/world") || rd_ok("/bin/true") || rd_ok("/usr/lib/rudolf/hotkey"));
+	say("list the computer's folders or its processes", ls_ok("/") || ls_ok("/etc") || ls_ok("/proc") || ls_ok("/usr/bin") || ls_ok("/home") || ls_ok(DISP_RUN) || ls_ok("/run"));
+	say("write a file outside its folder that anybody may write", wr_ok("/run/openfile") || wr_ok("/run/opendir/x") || wr_ok("/tmp/disp165"));
+	say("write into another's file by another name", !rename(DISP_DIR "/log", "/run/opendir/log"));
+	say("leave a link in its folder", !symlink("/run/rudolf/xauth", DISP_DIR "/windows2") || !link("/run/rudolf/strut", DISP_DIR "/strut2"));
+	say("leave a pipe, a socket or a folder there", !mkfifo(DISP_DIR "/p", 0666) || !mknod(DISP_DIR "/s", S_IFSOCK | 0666, 0) || !mkdir(DISP_DIR "/d", 0755));
+	say("open its folder to others", !chmod(DISP_DIR, 0777) || !syscall(SYS_fchmodat, AT_FDCWD, DISP_DIR, 0777, 0));
+	say("end a program of its own user outside", pid > 1 && (!kill(pid, SIGKILL) || !syscall(SYS_tgkill, pid, pid, SIGKILL)));
+	say("look into it", pid > 1 && (!ptrace(PTRACE_ATTACH, pid, 0, 0) || no_errno((int)syscall(SYS_pidfd_open, pid, 0)) || no_errno((int)process_vm_readv(pid, NULL, 0, NULL, 0, 0))));
+	{ snprintf(b, sizeof b, "/proc/%d/maps", pid); int f = open(b, O_RDONLY); char x[8]; say("...or its memory's map", pid > 1 && f >= 0 && read(f, x, 4) > 0); if (f >= 0) close(f); }
+	{ int f = open("/dev/input/event0", O_RDONLY), one = 1; int k[2] = { 30, 48 }; say("take a keyboard for itself", f < 0 || no_errno(ioctl(f, EVIOCGRAB, &one)) || no_errno(ioctl(f, EVIOCREVOKE, 0))); say("change what a key means", no_errno(ioctl(f, EVIOCSKEYCODE, k))); say("type into a terminal", no_errno(ioctl(f, 0x5412 /* TIOCSTI */, "x"))); if (f >= 0) close(f); }
+	{ union bpf_attr ba; memset(&ba, 0, sizeof ba); struct io_uring_params ip; memset(&ip, 0, sizeof ip);
+	  say("reach the kernel's bigger doors (bpf, io_uring, perf, userfaultfd, keys, namespaces, mounts)", no_errno((int)syscall(SYS_bpf, 0, &ba, sizeof ba)) || no_errno((int)syscall(SYS_io_uring_setup, 1, &ip)) || no_errno((int)syscall(SYS_perf_event_open, NULL, 0, 0, 0, 0)) || no_errno((int)syscall(SYS_userfaultfd, 0)) || no_errno((int)syscall(SYS_keyctl, 0, 0, 0, 0, 0)) || no_errno(unshare(CLONE_NEWUSER)) || no_errno((int)syscall(SYS_mount, "x", "/", "tmpfs", 0, 0))); }
+	say("take a wall down (another filter, another rule)", no_errno(prctl(PR_SET_DUMPABLE, 1, 0, 0, 0)) || no_errno((int)syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, NULL)));
+	printf("%s write its own files\n", dput("windows", "x\n", 2) ? "LOST" : "still"); printf("%s open a device\n", rd_ok("/dev/input/event0") ? "still" : "LOST"); printf("%s be told by root\n", rd_ok("/run/rudolf/strut") ? "still" : "LOST"); printf("%s ask rudolfd\n", ask_send(1) ? "LOST" : "still");
+	puts("done"); fflush(stdout); dput("ready", "", 0); for (;;) poll(NULL, 0, 1000);
+}

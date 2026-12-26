@@ -210,8 +210,8 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
      their indicator, the lid and the screen blanking, a second monitor plugged in and out, Linux apps' and Wine's windows,
      all as before (in the owner's checklist).
 - **Order:** item 1 and its tests, measured; then item 2; item 3's investigation in parallel, built only after its write-up.
-- **Where it stands (2026-12-26):** the list and the numbers below are done; item 1 with its tests is built and measured ("Item 1 as it
-  was built", below), in a pull request; items 2 and 3 not begun.
+- **Where it stands (2026-12-26):** the list and the numbers below are done; item 1 with its tests is merged (#1554, "Item 1 as it was
+  built", below); item 2 is built and measured ("Item 2 as it was built", below), in a pull request; item 3's write-up not begun.
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
 
@@ -348,6 +348,64 @@ each tree's own programs, GitHub's machines with KVM; the middle of the rounds, 
   not be read and is installed again (1.6.4's own repair, in the session's log); on Lite the picture settles later.
 - **Not measured:** a real game's frame rate (`rudolf-display` is not in a frame's way on the graphics card; the repaints above are the nearest
   thing), and everything on real hardware: the owner's checklist is in the pull request.
+
+- **The one gate left open is met** (2026-12-26): a key on the software display was 88 µs on `main` and 312 µs on the change in one job. Measured
+  again on three machines, four starts of each in turns, two rounds a start: 120 -> 106, 144 -> 184 and 131 -> 171 µs (all within the gate).
+  Both have starts whose keys take about 100 µs and starts whose keys take 200 to 400, `main` too (up to 384), and which kind falls to
+  whom is chance; the change's middle over all 24 rounds is some 45 µs higher, which can be chance (a rank test gives p = 0.3), and far
+  below what a person could notice. `wm165_t.py` now measures a missed gate again, two more starts of each, the change first, with the limits as they were.
+
+#### Item 2 as it was built (Claude, 2026-12-26)
+`iso/sys/rudolf-display-fence.inc`. Item 1 took root away; what was left was what every user of a computer has: starting programs, the
+network, and every file open to all. Once the display is open, and before any app's window is looked at, `rudolf-display` shuts itself in, for good:
+
+| Wall | What is left |
+|---|---|
+| Files (Landlock) | read: `/dev/input`, `/run/rudolf`, `/proc` (not listed), `/sys/class`, `/sys/devices`, `/etc` (not listed); written: its own folder, plain files only (no link, pipe, socket or folder), and a backlight's `bl_power`. No program run from anywhere, no signal to a process outside, no TCP |
+| System calls (seccomp) | the 19 that its work makes, and those the C library needs now and then or by another name. No program, process or socket made, nobody else's memory looked at. A refused call fails and is written in the kernel's log; rudolfd puts it in the health log, also while its own confinement only logs |
+| What a call may ask | memory is never made executable; a device is only asked what it is: it cannot take the keyboard for itself, change what a key means, or type into a terminal |
+
+- **Where it differs from the item as planned:**
+  - `/dev/fb0` and the X socket need no rule: both are open before the walls go up, and what is open stays so. Neither can be opened anew.
+  - A rule on `/sys/class/backlight` alone would refuse the backlight: what is there are links into `/sys/devices`, and Landlock looks at where a
+    file really is. Written there may only be what its user may write, and in the real system that is `bl_power` alone (checked by looking for others).
+  - `/run/rudolf` and `/etc` are whole folders because root replaces the files read there (`wm-ask`, `rudolf-monitors`...), and a rule
+    holds for the file it was made for, not for its name.
+- **A device that comes later is opened through the same folder.** One case is different: the kernel removes `/dev/input` when the last device goes
+  and makes another when one comes. Root now makes the folder itself where there is none (the kernel leaves that one alone), and should it
+  be replaced all the same, `rudolf-display` sees it, ends, and is started again, as `rdisplay` behind a new fence.
+- **If the kernel cannot put up one of the walls**, the other stands, `rudolf-display` goes on as `rdisplay`, and the health log says so. It is never a reason
+  to run as root: the way out of item 1 is not touched by this. **The switch** is the one rudolfd's confinement has (`rudolf.confine=off` or `log`
+  at the start-up, or the word in `/persist/etc/rudolf-confine`; both root's); without a word this fence is on, where rudolfd's still only logs.
+- **What somebody who takes it over still has:** the screen and the keyboard, as every window manager of X has, over the connection already open;
+  the twelve keys' commands; what is in the folders above and open to every user; and one byte or more to a datagram socket that any user may write to,
+  since the kernel lets no filter see where it is sent.
+- **Tests:** `dispuser165_t.sh` H1 to H11 (67 in all). Taken over behind the fence, 25 ways tried and none open, while its own work goes on; the same with
+  each wall left out, to show that the test would notice. A day's work with nothing refused (keys, the volume, an app's window, the charger, an app
+  that holds the screen on, the screen and backlight off and on, the lid, the monitors, its end), then the same work with each of the 19 calls and
+  8 folders taken out in turn: noticed every time, so none is there for nothing. In the real system `wm165_t.py` does all its checks
+  behind the fence and then asks the kernel's log what was refused: nothing.
+
+**The gates (item 5) for item 2**, `main` (with item 1) and the fence in turns in one virtual machine (`wm165-check.yml`, run 51993007215, 2026-12-26; the
+middle of the rounds, `main` -> the change):
+
+| | Chromium | Lite | Native | Software display (Chromium) |
+|---|---|---|---|---|
+| Idle memory of the computer at 180 s (5 starts each) | 675 -> 678 MiB | 687 -> 694 MiB | 495 -> 499 MiB | not measured |
+| Start-up to a settled desktop (5 each, seen every 0.5 s) | 11.4 -> 11.8 s | 11.8 -> 10.3 s | 8.3 -> 8.3 s | not measured |
+| ...the session's own mark, the desktop started | 7.31 -> 7.28 s | 7.62 -> 7.08 s | 6.46 -> 6.48 s | not measured |
+| `rudolf-display`'s own memory (PSS) | 837 -> 810 kB | 858 -> 867 kB | 978 -> 967 kB | 10,824 -> 10,829 kB |
+| a key to the program's window | 81 -> 86 µs | 75 -> 70 µs | 105 -> 85 µs | 105 -> 112 µs |
+| a movement | 93 -> 91 µs | 80 -> 86 µs | 88 -> 84 µs | 113 -> 119 µs |
+| a click | 105 -> 93 µs | 94 -> 92 µs | 110 -> 95 µs | 117 -> 120 µs |
+| a place given by the desktop, to the window there | 212 -> 213 ms | 212 -> 212 ms | (its own) | 8.5 -> 9.0 ms |
+| the volume key, to its script's first line | 0.88 -> 0.85 ms | 0.82 -> 0.83 ms | 0.90 -> 0.96 ms | 1.16 -> 1.12 ms |
+| a window repainted as often as it can, in 5 s | 19,858 -> 20,328 | 29,457 -> 29,875 | 39,158 -> 38,948 | 24,176 -> 24,114 |
+
+- **Two of these are past the letter of their gate, by one measurement:** Lite's memory (7 MiB, the gate is 5) and Chromium's settled desktop (0.4 s, the
+  gate is 0.3). Neither looks like the fence's: putting it up takes 0.3 ms (measured by itself), `rudolf-display`'s own memory is the same, the session's own
+  marks are no later, and Lite's starts differ among themselves by 20 MiB, Chromium's by more than a second. But five starts cannot show it, so
+  both are measured again with nine starts of each. **The fence is not merged until that is in.**
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 
@@ -503,6 +561,7 @@ each tree's own programs, GitHub's machines with KVM; the middle of the rounds, 
    loop driver is already in the kernel. About 20 KB.
 7. **Debugging (Freebuff, Claude reviews; given to it by the owner 2026-12-26, branch fb165-debtools).** Tests that `strace`, `gdb` and `sudo gdb -p` work on Debian's own processes under Yama 1,
    and `perf` on the account's own (`perf_event_paranoid` 2); kernel tracing stays off. A help page for what works and what does not.
+   **Built (2026-12-26, branch `fb165-debtools`; waits on the owner's merge).** `iso/qt/host/debdebug165_t.sh` and `.github/workflows/debdebug165-check.yml` test this on real Debian 13 in rudolf-debian, and Help has its "Debugging in Debian" page (desktop/apps25b.js). Reported and not changed here: with rudolfd's layer-1 confinement in `on` mode, `perf_event_open` is in `CONFINE_TREE_DENY`, so `perf` is refused; `strace`, `gdb` and `sudo gdb -p` still work in that mode.
 - **Size:** about 3 MB in all (2.3 MB of it the kernel modules; less compressed in the system image): Rudolf OS's measured 0.63 GiB
   after an install stays 0.63 GiB. What people install in Debian (QEMU, Podman, VPN clients) is in `/persist/debian`, as today.
 - **Tests:** a service started, restarted, enabled across a Debian restart and refused for a host-wide directive; a timer firing;
@@ -1043,10 +1102,20 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    notification when the driver goes back to the open one), the Native Vivobook check's times and window sizes. Red on GitHub and
    passing in a cloud session: Starport GE's start (27/27 twice), Phone screen without Linux (3/3 alone).
    **Real differences of Native's looks, the same numbers in both places, to be mended in Native** (Freebuff's since 2026-12-26, branch
-   fb165-menus; the notification centre's row is not in it: it waits for the owner)**:** a blue outline around the taskbar's,
-   the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %); the notification centre's top row ("Clear
-   all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness, for
-   the owner to decide); the web pages of native Settings (2 to 3.5 %).
+   fb165-menus; the notification centre's row is not in it: it waits for the owner): a blue outline around the taskbar's,
+   the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %) — **menus: built (branch fb165-menus, PR 1564).**
+   Native drew a focus ring that the page's `.cmenu{outline:none}` never draws; removed, and same_t now checks the keyboard's
+   selected row (tbm-bar-kbd 0.05 %). tbm-bar 3.80 % to 0.04 %, tbm-bar-win 3.83 % to 0.06 %, tbm-clock 5.60 % to 0.35 %,
+   widget-picker 5.86 % to 1.65 %, desk-menu 3.17 % to 0.68 %; every other tbm- case as on main (tbm-start 1.29 %, tbm-pin-notepad
+   0.07 %, tbm-pin-browser 0.33 %, tbm-vol 0.43 %, tbm-net 0.58 %, tbm-win 0.32 %). Not done here: the notification centre's top row
+   ("Clear all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness,
+   for the owner to decide); the web pages of native Settings (2 to 3.5 %).
+   **Settings' web page (Oracle): mended in the page, not in Native** (2026-12-26). "Try real tabs again" was always drawn in Chromium mode by a fault of
+   the page's own style; the owner: "it should show only when real tabs have failed", as Native had it. An exception to "Chromium is never
+   changed", at the owner's word. `sishy165_t.js`.
+   **Left, found in the review of PR 1564:** with High contrast on, Chromium mode's menus have a 2 px white border and a 3 px yellow focus ring
+   (styles25.css `html.hc`), Native's a thin border and no ring (before: the same thin border and the blue ring; tbm-bar and tbm-clock with
+   `cb: 'contrast'` differ by 12 to 17 %, 13 to 20 % before).
    `oracle-native-check` was green with its case 6b failing: a gate since #1513.
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
@@ -1072,6 +1141,11 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
 12. **On Native, a maximised Oracle loses 4 px of its page at each side** (found on 2026-12-24, small; Freebuff's since 2026-12-26, branch
    fb165-oramax): Chromium draws no edge of its own
    when maximised, and `oracle_client` cuts its 4 px all the same. As `rudolf-display` does it since 1.6.4: no edge cut then.
+   **Built (2026-12-26, Freebuff, branch `fb165-oramax`; waits on the owner's merge).** `oracle_cut()` in `iso/sys/rudolf-native.c`
+   cuts no edge while the window is maximised (Chromium's 4 px edges are page then) and the 4 px again when restored; the 28 px band
+   above stays in both, as `xf_cut` does in `rudolf-display.c`. Also (`wm_fullscreen`), a window restored after leaving full screen
+   from maximised now goes back to its old size, not the screen's. Test: `oracle_native_t.sh` 3l (maximised page 1274x718, was
+   1282x726; restored 860x555 both).
 
 13. **The seconds before the kernel, measured** (task FC-W of the functions check; 2026-12-25). The ThinkPad (T14 Gen 1, Secure Boot,
    r2026122414) took 37 s before the kernel from fully off and 26 s after a restart. **Nothing in the start-up was changed: each choice
@@ -1156,14 +1230,14 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      opening and asked about before the file is saved over: the rest. Formatting alone (turned text, coloured borders) is said on
      opening and never asked about. `sprofk_t.js`: openpyxl and LibreOffice read the saved file as they read the first. In Excel: not tried.
    - Found on the way, a wrong number without a word: a row put into Sheet2 moved only the first end of `Sheet2!A1:A9`. Mended in the engine.
-   - **1c, charts in `.xlsx`, both ways. Built 2026-12-26 (branch `sheet165-charts`), waiting on the owner's merge.** The 7 kinds SpreadsheetPro
+   - **1c, charts in `.xlsx`, both ways. Done 2026-12-26 (#1548, merged).** The 7 kinds SpreadsheetPro
      has are read and written (`desktop/spxc65.js`). A chart from a file keeps the file's own XML until it is changed in its window, so
      what is not drawn here (stacking, trend lines, a second scale, radar and other kinds) stays in the file. `sprofc_t.js`: made-up files
      (`iso/qt/shell2/sprofc_xlsx.py`), compared part by part and by LibreOffice, which draws the saved file as it draws the first. In Excel:
      not tried. Not kept: a chart on a sheet of its own (a "chart sheet"), Excel 2016's newer kinds (waterfall, treemap and the like), charts grouped
      with shapes, pictures in a chart; each is asked about before a save. Drawing stacked charts as stacked: not built.
-   - **Found on the way, for item 2's PR, first:** with the first or last row of a range taken out, `=SUM(A1:A9)` becomes `=SUM(A1:#REF!)`; Excel
-     makes it `=SUM(A1:A8)`. Not silent (the cell shows `#REF!`), and undo mends it. `shiftFormula` in `spreng45.js` moves each end by itself.
+   - **Found on the way, mended with item 2:** with the first or last row of a range taken out, `=SUM(A1:A9)` became `=SUM(A1:#REF!)`; Excel
+     makes it `=SUM(A1:A8)`.
    - **Left after item 1**, each asked about before a save: pivot tables, tables, pictures, links in cells (item 2's `HYPERLINK` gives them a place),
      protection, page breaks, sparklines, macros, rules with a formula or icons, rows after 100,000 and columns after ZZ. Unmentioned to the
      person: the file's author and title (SpreadsheetPro's own are written).
@@ -1171,6 +1245,18 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    With them the small ones people meet: `LOOKUP`, `XMATCH`, `HYPERLINK` (a click opens it in Oracle, after the page's own
    check of links), `TRANSPOSE` (needs item 3's spill to fill more than one cell), `ISNONTEXT`, `ISFORMULA`, `FORMULATEXT`, `TIMEVALUE`,
    `YEARFRAC`, `DAYS360`, `ISOWEEKNUM`, `NUMBERVALUE`, `UNICHAR`, `UNICODE`, `RANK.AVG`, `NETWORKDAYS.INTL`, `WORKDAY.INTL`.
+   - **2a. Built 2026-12-26 (branch `sheet165-subtotal`), waiting on the owner's merge:** all of them but `HYPERLINK` (2b) and `TRANSPOSE` (item 3). `spreng_ref.py` has
+     1,887 new results, worked out in Python; `spreng_lo.py` puts them to LibreOffice as the second reader. The window's part: `sprofs_t.js`.
+   - How the totals follow the filter: the page works everything out, looks at which rows each filter hides (`spRecalc`, `spxl65.js`), and if that changed
+     has only `SUBTOTAL`, `AGGREGATE` and what uses them worked out again. A row of totals inside the filter's block is never hidden, sorted or offered as a value.
+     `AGGREGATE` has no option for the filter alone (Microsoft's page): 1, 3, 5 and 7 leave out both kinds of hidden rows, the others neither.
+   - **Found on the way, wrong numbers without a word, in 1.6.4 stable too; mended:** `=SUMPRODUCT((A1:A3="x")*B1:B3)` took the formula's own row alone; `MATCH` and
+     `VLOOKUP` of a sorted list with empty cells after it gave the last empty one; a column put in before `SUM(B:B)` left it on the wrong column (as did copying it), and left a filter's choice on the
+     wrong column; `COUNTIF` with a star counted numbers and empty cells. Also `ISNUMBER(SEARCH(…))` gave an error for FALSE,
+     `WEEKNUM`'s second value was not looked at, 30 February was a date, and `WORKDAY`, `FACT` and a text with many stars could hang the window.
+   - `SUMPRODUCT`, `AGGREGATE` and `LOOKUP` now work through lists value by value (`AM`, `LIFT`, `each` in `spreng45.js`), with a limit on the work of one formula (`#NUM!` past it: about
+     two lists of 5,000 compared with each other). **Every other function still takes one value of a list there: item 3 makes this the rule for all.**
+   - **2b, next: `HYPERLINK`**, and the links in the cells of an `.xlsx` (left after item 1), which it gives a place.
 3. **Results that fill several cells ("spill")**, which the next functions need: a formula's result laid out from its cell on, `#SPILL!`
    when something is in the way, `A1#` for the whole of it, the filled cells shown but not typed over, kept through sorting,
    inserting rows, undo, copying, printing, charts, `.RSHEET` and `.xlsx`. This is the large one. Then **`FILTER`, `SORT`, `SORTBY`,

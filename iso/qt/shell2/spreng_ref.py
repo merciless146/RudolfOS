@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 # 1.4.5: reference results for SpreadsheetPro's formula engine, worked out here in Python with Excel's rules (round half
 # away from zero, MOD takes the divisor's sign, sample STDEV, inclusive PERCENTILE, the 1900 date serials, …).
-# Writes spreng_ref.json: [[formula, expected, cells], …]. spreng_ref_t.js checks the engine against it.
+# Writes spreng_ref.json: [[formula, expected, cells, rows out of view], …]; an error is {"e": "#N/A"}, rows out of view
+# are {"f": [rows a filter hides], "h": [rows hidden by hand]}, counted from 1. spreng_ref_t.js checks the engine against it.
 import json, math, random, datetime, statistics, os
 random.seed(1450)
 cases = []
-def add(f, v, cells=None): cases.append([f, v, cells or {}])
+def add(f, v, cells=None, view=None): cases.append([f, v, cells or {}] + ([view] if view else []))
+err = lambda e: {'e': e}
 EPOCH = datetime.date(1899, 12, 30)
 serial = lambda d: (d - EPOCH).days
 def xround(x, n=0):
@@ -94,6 +96,153 @@ for i, n in enumerate(names): cells[f'A{i+1}'] = n; cells[f'B{i+1}'] = (i + 1) *
 for i, n in enumerate(names):
     add(f'=VLOOKUP("{n}",A1:C8,3,FALSE)', n.lower() + '@x', cells); add(f'=MATCH("{n}",A1:A8,0)', i + 1, cells); add(f'=INDEX(B1:B8,{i+1})', (i + 1) * 10, cells)
     add(f'=XLOOKUP({(i+1)*10},B1:B8,A1:A8)', n, cells); add(f'=VLOOKUP({(i+1)*10+5},B1:C8,2)', names[i].lower() + '@x', cells)
+# ==== 1.6.5 (plan-1.6.5 Part 17, item 2) ====
+# ---- SUBTOTAL and AGGREGATE: Microsoft's pages for the two functions; the totals are Python's statistics module's ----
+def pct_inc(v, k): s = sorted(v); p = k * (len(s) - 1); i = int(p); return s[i] + (p - i) * (s[i + 1] - s[i]) if i + 1 < len(s) else s[i]
+def pct_exc(v, k):
+    s = sorted(v); n = len(s); p = k * (n + 1)
+    if not 0 < k < 1 or p < 1 or p > n: return err('#NUM!')
+    i = int(p); return s[i - 1] + (p - i) * (s[i] - s[i - 1]) if i < n else s[i - 1]
+def mode(v):
+    n = {x: v.count(x) for x in v}; m = max(n.values(), default=0); return next(x for x in v if n[x] == m) if m > 1 else err('#N/A')
+def tot(n, nums, allv):
+    if n == 2: return len(nums)
+    if n == 3: return len(allv)
+    if n == 9: return sum(nums)
+    if n in (4, 5, 6): return (max(nums) if n == 4 else min(nums) if n == 5 else math.prod(nums)) if nums else 0
+    if n == 12: return statistics.median(nums) if nums else err('#NUM!')
+    if n == 13: return mode(nums)
+    if n == 1: return sum(nums) / len(nums) if nums else err('#DIV/0!')
+    need = {7: 2, 10: 2, 8: 1, 11: 1}[n]
+    if len(nums) < need: return err('#DIV/0!')
+    return {7: statistics.stdev, 8: statistics.pstdev, 10: statistics.variance, 11: statistics.pvariance}[n](nums)
+is_n = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+for t in range(10):
+    n = random.randint(6, 14); vals = [random.choice([random.randint(-20, 60), random.randint(1, 9), 'text', None]) if random.random() < .5 else random.randint(-9, 30) for _ in range(n)]
+    rows = list(range(1, n + 1)); fl = sorted(random.sample(rows, random.randint(0, n // 2))); hd = sorted(random.sample(rows, random.randint(0, n // 3)))
+    # a total in the middle and one at the end, which another total does not count twice
+    mid = random.randint(2, n - 1); cells = {f'A{r}': v for r, v in zip(rows, vals) if v is not None and r != mid}; cells[f'A{mid}'] = f'=SUBTOTAL(9,A1:A{mid-1})'; view = {'f': fl, 'h': hd}
+    see = lambda filt, hand: [v for r, v in zip(rows, vals) if v is not None and r != mid and not (filt and r in fl) and not (hand and r in hd)]
+    midv = sum(v for r, v in zip(rows, vals) if r < mid and is_n(v) and r not in fl)
+    for k in range(1, 12):
+        for hand in (False, True):
+            a = see(True, hand); add(f'=SUBTOTAL({k + 100 * hand},A1:A{n})', tot(k, [v for v in a if is_n(v)], a), cells, view)
+    for k in range(1, 20):
+        for o in (0, 1, 4, 5):   # AGGREGATE has no option for the filter alone: "hidden rows" are both kinds
+            a = see(o & 1, o & 1)
+            if o >= 4 and not (o & 1 and (mid in fl or mid in hd)): a = a + [midv]
+            nums = [v for v in a if is_n(v)]
+            if k <= 13:
+                if k == 13 and len({x for x in nums if nums.count(x) == max(map(nums.count, nums))}) > 1: continue   # several modes: which comes first is the list's order, tested below
+                want = tot(k, nums, a); kk = ''
+            else:
+                q = random.choice([1, 2, 3]) if k != 16 and k != 18 else random.choice([.1, .25, .5, .8]); kk = f',{q}'
+                want = err('#NUM!') if not nums else (sorted(nums, reverse=k == 14)[q - 1] if q <= len(nums) else err('#NUM!')) if k < 16 else pct_inc(nums, q if k == 16 else q / 4) if k < 18 else pct_exc(nums, q if k == 18 else q / 4)
+            add(f'=AGGREGATE({k},{o},A1:A{n}{kk})', want, cells, view)
+E_ = {'A1': 5, 'A2': '=1/0', 'A3': 7, 'A4': '=NA()', 'A5': 2, 'B1': 1, 'B2': 1, 'B3': 0, 'B4': 1, 'B5': 1}
+for o in (2, 3, 6, 7): add(f'=AGGREGATE(9,{o},A1:A5)', 14, E_); add(f'=AGGREGATE(14,{o},A1:A5,2)', 5, E_); add(f'=AGGREGATE(1,{o},A1:A5,B1:B5)', 18 / 8, E_)
+for f, w in [('=AGGREGATE(9,4,A1:A5)', '#DIV/0!'), ('=SUBTOTAL(9,A1:A5)', '#DIV/0!'), ('=SUBTOTAL(12,A1:A5)', '#VALUE!'), ('=SUBTOTAL(0,A1:A5)', '#VALUE!'), ('=SUBTOTAL(112,A1:A5)', '#VALUE!'), ('=AGGREGATE(20,6,A1:A5,1)', '#VALUE!'), ('=AGGREGATE(9,8,A1:A5)', '#VALUE!'), ('=AGGREGATE(14,6,A1:A5)', '#VALUE!'), ('=AGGREGATE(14,6,A1:A5,9)', '#NUM!')]: add(f, err(w), E_)
+add('=SUBTOTAL(2,A1:A5)', 3, E_); add('=SUBTOTAL(3,A1:A5)', 5, E_)
+add('=AGGREGATE(14,6,A1:A5/(B1:B5=1),1)', 5, E_); add('=AGGREGATE(15,6,A1:A5/(A1:A5>2),1)', 5, E_); add('=AGGREGATE(15,6,ROW(A1:A5)/(A1:A5>4),2)', 3, E_)
+add('=PRODUCT(C1:C3)', 0); add('=COUNTA(A1:A3)', 2, {'A1': '=""', 'A2': 'x'})
+# ---- lists worked through value by value (worked out by hand from the lists) ----
+who = ['Ann', 'Bo', 'Ann', 'Cy', 'Bo', 'Ann']; amt = [10, 20, 30, 40, 50, 60]; day = [datetime.date(2026, m, 5) for m in (1, 1, 2, 2, 3, 1)]
+L = {}
+for i in range(6): L[f'A{i+1}'] = who[i]; L[f'B{i+1}'] = amt[i]; L[f'C{i+1}'] = serial(day[i])
+S = lambda c: sum(a for a, w, d in zip(amt, who, day) if c(a, w, d))
+for f, w in [('=SUMPRODUCT((A1:A6="Ann")*B1:B6)', S(lambda a, w, d: w == 'Ann')), ('=SUMPRODUCT(--(A1:A6="bo"),B1:B6)', S(lambda a, w, d: w == 'Bo')), ('=SUMPRODUCT((A1:A6="Ann")*(B1:B6>10)*B1:B6)', S(lambda a, w, d: w == 'Ann' and a > 10)),
+             ('=SUMPRODUCT((MONTH(C1:C6)=1)*B1:B6)', S(lambda a, w, d: d.month == 1)), ('=SUMPRODUCT(((A1:A6="Ann")+(A1:A6="Cy"))*B1:B6)', S(lambda a, w, d: w in ('Ann', 'Cy'))), ('=SUMPRODUCT(1/COUNTIF(A1:A6,A1:A6))', len(set(who))),
+             ('=SUMPRODUCT(--ISNUMBER(SEARCH("n",A1:A6)))', sum('n' in x.lower() for x in who)), ('=SUMPRODUCT(LARGE(B1:B6,ROW(1:3)))', 150), ('=SUMPRODUCT(LARGE(B1:B6,{1,2}))', 110), ('=SUMPRODUCT(IF(B1:B6>30,B1:B6,0))', 150), ('=SUMPRODUCT(LEN(A1:A6))', sum(map(len, who))),
+             ('=SUMPRODUCT(B1:B6*2)', 420), ('=SUMPRODUCT(-B1:B6)', -210), ('=SUMPRODUCT(B1:B6*10%)', 21), ('=SUMPRODUCT(B:B,B:B)', sum(a * a for a in amt)), ('=SUMPRODUCT((A:A="Ann")*B:B)', 100), ('=SUMPRODUCT(B1:B2*{1,10})', 330), ('=SUMPRODUCT(ISTEXT(A1:B6)*1)', 6),
+             ('=LOOKUP(2,1/(A1:A6="Ann"),B1:B6)', 60), ('=LOOKUP(2,1/(B1:B9<>""),B1:B9)', 60), ('=SUMPRODUCT(B1:B6,A1:A3)', err('#VALUE!')), ('=SUMPRODUCT(SUMIF(A1:A6,{"Ann","Bo"},B1:B6))', 170)]: add(f, w, L)
+# ---- LOOKUP, XMATCH, and a sorted list with empty cells after it ----
+G = {'A1': 0, 'A2': 60, 'A3': 70, 'A4': 80, 'A5': 90, 'B1': 'F', 'B2': 'D', 'B3': 'C', 'B4': 'B', 'B5': 'A', 'D1': 'b', 'E1': 'd', 'F1': 'f', 'D2': 1, 'E2': 2, 'F2': 3}
+for x in (0, 59, 60, 69.5, 75, 80, 100):
+    i = max(k for k in range(5) if [0, 60, 70, 80, 90][k] <= x); g = 'FDCBA'[i]
+    add(f'=LOOKUP({x},A1:A5,B1:B5)', g, G); add(f'=LOOKUP({x},A1:B5)', g, G); add(f'=MATCH({x},A1:A20)', i + 1, G); add(f'=VLOOKUP({x},A1:B20,2)', g, G); add(f'=LOOKUP({x},A1:A20,B1:B20)', g, G); add(f'=XMATCH({x},A1:A5,-1)', i + 1, G)
+    up = next((k + 1 for k in range(5) if [0, 60, 70, 80, 90][k] >= x), None); add(f'=XMATCH({x},A1:A5,1)', up or err('#N/A'), G)
+for f, w in [('=LOOKUP(-1,A1:A5,B1:B5)', err('#N/A')), ('=LOOKUP("e",D1:F2)', 2), ('=LOOKUP("a",D1:F2)', err('#N/A')), ('=LOOKUP("zz",D1:F1,D2:F2)', 3), ('=XMATCH("D",D1:F1)', 2), ('=XMATCH("?",D1:F1,2,-1)', 3), ('=XMATCH("q",D1:F1)', err('#N/A')), ('=XMATCH(60,A1:B5)', err('#VALUE!')), ('=XMATCH(60,A1:A5,5)', err('#VALUE!')), ('=XMATCH("60",A1:A5)', err('#N/A')), ('=XLOOKUP(5,D1:F1,D2:F2,"none",1)', 'none')]: add(f, w, G)
+add('=XMATCH(4,A1:A5,0,-1)', 4, {'A1': 4, 'A2': 4, 'A3': 1, 'A4': 4}); add('=XMATCH(4,A1:A5)', 1, {'A1': 4, 'A2': 4, 'A3': 1, 'A4': 4})
+# ---- values and errors looked at ----
+I = {'A1': 'x', 'A2': 5, 'A3': '=A2*2', 'A4': '=1/0', 'A5': True}
+for f, w in [('=ISNONTEXT(A1)', False), ('=ISNONTEXT(A2)', True), ('=ISNONTEXT(B9)', True), ('=ISNONTEXT(A4)', True), ('=ISTEXT(A4)', False), ('=ISNUMBER(A4)', False), ('=ISBLANK(A4)', False), ('=ISLOGICAL(A5)', True), ('=ISNUMBER(MATCH("q",A1:A3,0))', False), ('=ISNUMBER(SEARCH("q","abc"))', False), ('=IF(ISNUMBER(SEARCH("b","abc")),"has","no")', 'has'),
+             ('=ISFORMULA(A3)', True), ('=ISFORMULA(A2)', False), ('=ISFORMULA(B9)', False), ('=ISFORMULA(5)', err('#VALUE!')), ('=FORMULATEXT(A3)', '=A2*2'), ('=FORMULATEXT(A2)', err('#N/A')), ('=FORMULATEXT(B9)', err('#N/A'))]: add(f, w, I)
+# ---- wildcards: only text matches them, ~ takes a star as itself (Microsoft's page for COUNTIF) ----
+W = {'A1': 'apple', 'A2': 'a*b', 'A3': 12, 'A5': 'axb', 'A6': 'Apple pie'}
+for f, w in [('=COUNTIF(A1:A6,"*")', 4), ('=COUNTIF(A1:A6,"1*")', 0), ('=COUNTIF(A1:A6,"a~*b")', 1), ('=COUNTIF(A1:A6,"a?b")', 2), ('=COUNTIF(A1:A6,"apple*")', 2), ('=COUNTIF(A1:A6,"*e*e")', 1), ('=COUNTIF(A1:A6,"<>a*")', 2), ('=MATCH("a~*b",A1:A6,0)', 2), ('=SEARCH("p*p","Apple pie")', 2), ('=SEARCH("~*","a*b")', 2), ('=SEARCH("e?p","Apple pie")', 5)]: add(f, w, W)
+# ---- numbers and characters (Microsoft's pages' own examples among them) ----
+for a, w in [('"2.500,27",",","."', 2500.27), ('"3.5%"', .035), ('"3 000"', 3000), ('""', 0), ('"9%%"', .0009), ('"1,234.5"', 1234.5), ('"-1.234,5",",","."', -1234.5), ('"1.2.3"', err('#VALUE!')), ('"1.2,3"', err('#VALUE!')), ('"abc"', err('#VALUE!')), ('"1e3"', 1000)]: add(f'=NUMBERVALUE({a})', w)
+for n in (66, 32, 233, 8364, 128512): add(f'=UNICHAR({n})', chr(n)); add(f'=UNICODE("{chr(n)}x")', n)
+add('=UNICHAR(0)', err('#VALUE!')); add('=UNICHAR(55296)', err('#N/A')); add('=UNICHAR(1114112)', err('#VALUE!')); add('=UNICODE("")', err('#VALUE!'))
+for t in range(6):
+    v = [random.randint(1, 6) for _ in range(8)]; c = {f'A{i+1}': x for i, x in enumerate(v)}; x = random.choice(v)
+    for asc in (0, 1): add(f'=RANK.AVG({x},A1:A8,{asc})', statistics.mean(i + 1 for i, y in enumerate(sorted(v, reverse=not asc)) if y == x), c)
+add('=RANK.AVG(9,A1:A2)', err('#N/A'), {'A1': 1, 'A2': 2})
+# ---- dates and times ----
+for a, h, m, s in [('2:24 AM', 2, 24, 0), ('18:45', 18, 45, 0), ('6:35:30 PM', 18, 35, 30), ('12:00 AM', 0, 0, 0), ('12:15 PM', 12, 15, 0), ('22-Aug-2008 6:35 AM', 6, 35, 0), ('25:30', 1, 30, 0), ('2026-12-26', 0, 0, 0)]: add(f'=TIMEVALUE("{a}")', (h * 3600 + m * 60 + s) / 86400)
+for a in ('noon', '12:60', '13:00 PM', ''): add(f'=TIMEVALUE("{a}")', err('#VALUE!'))
+D = datetime.date
+for a, d in [('8/22/2011', D(2011, 8, 22)), ('22-MAY-2011', D(2011, 5, 22)), ('2011/02/23', D(2011, 2, 23)), ('May 5, 2024', D(2024, 5, 5)), ('29 February 2024', D(2024, 2, 29)), ('1/2/26', D(2026, 1, 2))]: add(f'=DATEVALUE("{a}")', serial(d))
+for a in ('2026-02-30', '13/1/2026', '5-Foo-2026'): add(f'=DATEVALUE("{a}")', err('#VALUE!'))
+add('=VALUE("6:00 PM")', .75); add('="12:00"+0', .5)
+for _ in range(40):
+    d = D(random.randint(1950, 2060), random.choice([1, 12, random.randint(1, 12)]), random.randint(1, 28)) + datetime.timedelta(days=random.randint(0, 6)); s = serial(d)
+    add(f'=ISOWEEKNUM({s})', d.isocalendar()[1]); add(f'=WEEKNUM({s},21)', d.isocalendar()[1])
+    t = random.choice([1, 2, 11, 12, 13, 14, 15, 16, 17]); first = {1: 6, 2: 0, 17: 6}.get(t, t - 11)   # the weekday a week starts on, Monday 0
+    n = 1; x = D(d.year, 1, 1)
+    while x < d:
+        x += datetime.timedelta(days=1)
+        if x.weekday() == first: n += 1
+    add(f'=WEEKNUM({s},{t})', n); add(f'=WEEKDAY({s},{t if t > 2 else 11})', (d.weekday() - ((t if t > 2 else 11) - 11)) % 7 + 1)
+add('=WEEKNUM(46000,9)', err('#NUM!')); add('=WEEKDAY(46000,18)', err('#NUM!')); add('=YEAR(-1)', err('#NUM!')); add('=YEAR(1E+12)', err('#NUM!'))
+KIND = {1: (5, 6), 2: (6, 0), 3: (0, 1), 4: (1, 2), 5: (2, 3), 6: (3, 4), 7: (4, 5), 11: (6,), 12: (0,), 13: (1,), 14: (2,), 15: (3,), 16: (4,), 17: (5,)}
+one = datetime.timedelta(days=1)
+for _ in range(60):
+    a = D(2026, random.randint(1, 12), random.randint(1, 28)); b = a + datetime.timedelta(days=random.randint(-40, 90)); hol = sorted({a + datetime.timedelta(days=random.randint(0, 40)) for _ in range(4)}); c = {f'H{i+1}': serial(h) for i, h in enumerate(hol)}
+    if random.random() < .6: k = random.choice(list(KIND)); off = KIND[k]; w = str(k)
+    else: off = tuple(i for i in range(7) if random.random() < .4)[:5]; w = '"' + ''.join('1' if i in off else '0' for i in range(7)) + '"'
+    lo, hi = min(a, b), max(a, b); n = sum(1 for i in range((hi - lo).days + 1) if (lo + one * i).weekday() not in off and lo + one * i not in hol)
+    add(f'=NETWORKDAYS.INTL({serial(a)},{serial(b)},{w},H1:H4)', n if b >= a else -n, c)
+    k = random.randint(-30, 60); x = a; left = abs(k)
+    while left:
+        x += one if k > 0 else -one
+        if x.weekday() not in off and x not in hol: left -= 1
+    add(f'=WORKDAY.INTL({serial(a)},{k},{w},H1:H4)', serial(x), c)
+for f, w in [('=NETWORKDAYS.INTL(46000,46010,"1111111")', 0), ('=WORKDAY.INTL(46000,5,"1111111")', err('#VALUE!')), ('=NETWORKDAYS.INTL(46000,46010,8)', err('#NUM!')), ('=NETWORKDAYS.INTL(46000,46010,"01")', err('#VALUE!')), ('=WORKDAY(46000,1E+9)', err('#NUM!')), ('=NETWORKDAYS(1,1E+12)', err('#NUM!')), ('=FACT(1E+12)', err('#NUM!')), ('=FACT(170)', float(math.factorial(170)))]: add(f, w)
+# YEARFRAC: Microsoft's page's three examples, and its rules as David A. Wheeler worked them out ("YEARFRAC function
+# implementation by Microsoft Excel", 2008), here with datetime. DAYS360: the same page's examples and rule.
+a, b = D(2012, 1, 1), D(2012, 7, 30)
+for basis, w in [('', .58055556), (',1', .57650273), (',3', .57808219)]: add(f'=ROUND(YEARFRAC({serial(a)},{serial(b)}{basis}),8)', w)
+for a, b, w in [(D(2011, 1, 30), D(2011, 2, 1), 1), (D(2011, 1, 1), D(2011, 12, 31), 360), (D(2011, 1, 1), D(2011, 2, 1), 30)]: add(f'=DAYS360({serial(a)},{serial(b)})', w)
+isleap = lambda y: y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+endfeb = lambda d: d.month == 2 and (d + one).month == 3
+def yf(a, b, basis):
+    if a > b: a, b = b, a
+    if a == b: return 0
+    if basis in (2, 3): return (b - a).days / (360 if basis == 2 else 365)
+    p, q = a.day, b.day
+    if basis == 4: p, q = min(p, 30), min(q, 30)
+    if basis == 0:
+        if p == 31 and q == 31: p = q = 30
+        elif p == 31: p = 30
+        elif p == 30 and q == 31: q = 30
+        elif endfeb(a) and endfeb(b): p = q = 30
+        elif endfeb(a): p = 30
+    if basis != 1: return ((b.year - a.year) * 360 + (b.month - a.month) * 30 + q - p) / 360
+    if a.year == b.year or (a.year + 1 == b.year and (a.month, a.day) >= (b.month, b.day)):
+        feb29 = any((a + one * i).month == 2 and (a + one * i).day == 29 for i in range((b - a).days + 1))
+        return (b - a).days / (366 if (a.year == b.year and isleap(a.year)) or feb29 else 365)
+    return (b - a).days / ((D(b.year + 1, 1, 1) - D(a.year, 1, 1)).days / (b.year - a.year + 1))
+edge = [D(2024, 2, 29), D(2023, 2, 28), D(2024, 1, 31), D(2023, 12, 31), D(2024, 3, 31), D(2025, 2, 28), D(2024, 12, 30), D(2028, 2, 29)]
+for i in range(70):
+    a, b = (random.choice(edge), random.choice(edge)) if i < 35 else (D(random.randint(1990, 2040), random.randint(1, 12), random.randint(1, 28)), D(random.randint(1990, 2040), random.randint(1, 12), random.randint(1, 28)))
+    for basis in range(5): add(f'=YEARFRAC({serial(a)},{serial(b)},{basis})', yf(a, b, basis))
+    if a <= b:
+        p, q = a.day, b.day
+        if p == 31 or endfeb(a): p = 30
+        if q == 31 and p == 30: q = 30
+        add(f'=DAYS360({serial(a)},{serial(b)})', (b.year - a.year) * 360 + (b.month - a.month) * 30 + q - p); add(f'=DAYS360({serial(a)},{serial(b)},TRUE)', (b.year - a.year) * 360 + (b.month - a.month) * 30 + min(b.day, 30) - min(a.day, 30))
+add('=YEARFRAC(46000,46100,5)', err('#NUM!'))
 os.makedirs(os.path.dirname(os.path.abspath(__file__)), exist_ok=True)
 json.dump(cases, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spreng_ref.json'), 'w'))
 print(len(cases), 'cases')

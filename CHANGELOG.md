@@ -10,6 +10,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
+- Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
+- Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **On the Native desktop, the volume, network and quick settings pop-ups open at once even when the computer is busy**, and the volume slider keeps up with the mouse.
 - Fixed: **On the Native desktop, the password can be typed right away when the screen locked by itself with a pop-up or a menu open.** Before, the typing went nowhere until a click.
@@ -17,6 +19,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **Games on your home network can carry typed chat and voice**, once Rifthelm and Flashpoint offer them. A team's words reach that team only, nobody can write or speak under another's name, and nothing written or said is kept.
 - Fixed: **SpreadsheetPro keeps an Excel file's filters, comments, colour rules, allowed values, page setup and hidden sheets when it saves the file**, and asks before saving over a file that holds something it cannot keep, such as a pivot table or pictures.
 - Fixed: **SpreadsheetPro shows an Excel file's charts and keeps them when it saves the file**, and a chart made in SpreadsheetPro is there when the file is opened in Excel.
+- New: **In a filtered list, SpreadsheetPro's Σ button gives the total of the rows you see**, and the total follows the filter. The functions behind it, SUBTOTAL and AGGREGATE, are there with 15 more, such as LOOKUP, XMATCH, YEARFRAC and NETWORKDAYS.INTL.
+- Fixed: **Some SpreadsheetPro formulas gave a wrong number without a word**: SUMPRODUCT with a condition in it, MATCH and VLOOKUP in a sorted list with empty cells below it, and a sum of a whole column after a column was put in before it. Open the file again and they are right.
 - Fixed: **A SpreadsheetPro formula that adds up cells of another sheet stays right when a row is put in or taken out there.** It could leave a row out of the sum without a word.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
@@ -28,7 +32,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 - New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
-- Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer. Nothing looks or works differently.
+- Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer, and it can no longer start other programs or use the network. Nothing looks or works differently.
 - New: **A game from the Library can ask to use your microphone, for voice with other players**, once Rifthelm and Flashpoint offer it. Rudolf OS asks you first, opens the microphone itself, gives the game the sound only while you talk, and closes it when you lock the computer, minimize the game or stop talking for a minute. You can take it back in Settings › Privacy.
 - Fixed: **A Library game in full screen is no longer told to pause as if its window were hidden**, on the Native desktop and with the Lite engine.
 - Fixed: **File Explorer's Modified date is when a file was last changed**, as other programs show it, and folders have one too. It used to be when Rudolf OS first saw the file, so sorting by date and searching by date gave the wrong files. A small file no longer looks like a large one kept on the disk.
@@ -39,6 +43,34 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **rudolf-display behind a fence** (plan-1.6.5 Part 8, item 2; `iso/sys/rudolf-display-fence.inc`). It is the user `rdisplay` since item 1; now, once its
+  display is open and before it looks at any app's window, it also shuts itself in for good. A Landlock layer leaves it its devices, its own
+  folder (plain files only), what root tells it and the backlight's switch; a seccomp list leaves it the calls its work makes, so no
+  program, process, socket or network is had by whoever takes it over; memory is never made executable, and a keyboard can only be asked what it
+  is, not taken or changed. What it refuses is in the health log. A kernel without one of the two: the other stands, and the health log says so; it
+  is never a reason to run as root. `rudolf.confine=off` or `log` switches it, as rudolfd's own confinement. Tests: `dispuser165_t.sh` H1 to H11
+  (each entry of the lists taken out in turn), `wm165_t.py` in the real system.
+- **SpreadsheetPro: totals of the rows in view, 17 functions, and formulas that gave a wrong number** (plan-1.6.5 Part 17, item 2a). New: SUBTOTAL,
+  AGGREGATE, LOOKUP, XMATCH, ISNONTEXT, ISFORMULA, FORMULATEXT, TIMEVALUE, YEARFRAC, DAYS360, ISOWEEKNUM, NUMBERVALUE, UNICHAR, UNICODE, RANK.AVG,
+  NETWORKDAYS.INTL and WORKDAY.INTL; Σ writes SUBTOTAL when a filter hides rows of the list, and the line below the sheet adds up the rows in view.
+  Mended, all in 1.6.4 stable too: SUMPRODUCT((A1:A3="x")*B1:B3) used one row alone (SUMPRODUCT, AGGREGATE and LOOKUP now go through the lists
+  value by value); MATCH and VLOOKUP stopped at an empty cell below a sorted list; SUM(B:B) did not move with its column, nor when copied;
+  SUM(A1:A9) became #REF! when its first or last row was taken out; a filter's choice stayed behind when a column was put in; COUNTIF's * matched
+  numbers and empty cells; ISNUMBER, ISTEXT and the like gave an error's own error instead of FALSE; COUNTA left out a formula's empty text; PRODUCT of nothing was 1;
+  WEEKNUM's and WEEKDAY's second value; 30 February taken for a date; "6:00 PM" not read as a time. WORKDAY, NETWORKDAYS, FACT and texts with many stars
+  could hang the window: bounded, as is every list formula. Tests: `spreng_ref_t.js` 3,315 (1,428), `spreng_t.js` 229 (196), `sprofs_t.js` 40 (new), and
+  `spreng_lo.py` (new): LibreOffice gives the same for 1,359 of 1,413, the rest listed with the reason.
+- **Settings › Oracle: "Try real tabs again" only when the real tabs failed** (plan-1.6.5 Part 16, item 8; the owner, 2026-12-26). The page marks
+  the row hidden unless rudolfd says failed (signin26.js .sishy), but .rmrow{display:flex} beat the mark (styles25.css), so Chromium mode and Lite
+  always drew it; Native (settings_web.c) followed the state and was right, so its page sat 37 px higher and settings_t.sh "web" failed. The
+  page is mended, Native unchanged (#1571, which made Native draw it always, is not taken). "Restart the desktop now" is as before on
+  all three. sishy165_t.js 7/7 (3/7 before), in signin163-check.yml.
+- **Native's right-click menus have no blue outline** (plan-1.6.5 Part 16, item 8; branch fb165-menus). Native drew a 2 px accent focus
+  ring round the taskbar's and clock's menus, the widget picker and the desktop's menu; Chromium's `.cmenu{outline:none}` draws none.
+  Removed the ring in `iso/sys/rudolf-native.c` (CM_RING). same_t on main: tbm-bar 3.80 %, tbm-bar-win 3.83 %, tbm-clock 5.60 %,
+  widget-picker 5.86 %, desk-menu 3.17 %; now 0.04, 0.06, 0.35, 1.65 and 0.68 %. The other tbm- cases are unchanged (tbm-start 1.29,
+  tbm-pin-notepad 0.07, tbm-pin-browser 0.33, tbm-vol 0.43, tbm-net 0.58, tbm-win 0.32); app-menu 1.58, file-menu 0.35. The keyboard's
+  selected row is still drawn on the accent colour; new case tbm-bar-kbd (Down, 0.05 %).
 - **A live start's question carries the ways to install** (plan-1.6.5 Part 9, item 4; desktop/keep29.js). "Install on this computer" (which disk when there
   are several, that Windows on it is erased too, and "Encrypt the whole disk", off), "Install beside Windows" (offered when a disk has Windows on it,
   BitLocker's included, a FAT start-up partition, this start was UEFI's, and the stick can keep files) and "Keep my files on this stick" are choices of the one question asked after
@@ -59,6 +91,12 @@ Every change, newest first, for those who build and check Rudolf OS.
   the old way, in another account's folder opened by an administrator and in the apps' Save as. A heading's edge dragged sizes its column, a double
   click fits it (rows not made too), kept for the account (bd95xcol:<id>). xlist165_t.js 35/35 (5/35 on main), Lite 33/33, Native 32/32 (0.08 % from
   Chromium's picture), in xfer-check.yml; rudolfd's figures the same as df's (fsuser164_t.sh 47 to 49, fsxfer161_t.sh 16).
+- **A maximised Oracle window keeps all 4 px of its page at each side on the Native desktop** (plan-1.6.5 Part 16, item 12).
+  Chromium draws no 4 px edge of its own while its window is maximised, so `oracle_cut` (`rudolf-native.c`) cuts none then and
+  the 4 px again when restored; the 28 px band above stays in both, as `xf_cut` does in `rudolf-display.c`. A window restored after
+  leaving full screen from maximised now goes back to its old size, not the screen's (`wm_fullscreen`). Test: `oracle_native_t.sh`
+  3l (maximised page 1274x718, was 1282x726; restored 860x555 both).
+- **Debugging tools in Debian, and what stays closed** (plan-1.6.5 Part 10, item 7; `iso/qt/host/debdebug165_t.sh`, `.github/workflows/debdebug165-check.yml`, Help's "Debugging in Debian" page in desktop/apps25b.js). On real Debian 13 in rudolf-debian (sudo, strace, gdb and linux-perf from apt): strace, gdb and `sudo gdb -p` work on Debian's own processes with Yama's `ptrace_scope` 1, while `strace -p`/`gdb -p` on a sibling process of the same user is refused; perf stat/record work on the account's own programs and processes at `perf_event_paranoid` 2, while kernel events, system-wide recording, tracepoints, perf probe (kprobes), sudo kernel events, tracefs and bpf stay refused. Through rudolfd's layer-1 filter in its default `log` mode everything works; in `on` mode strace, gdb and sudo gdb -p still work, but `perf_event_open` is in `CONFINE_TREE_DENY`, so perf is refused (reported for review, not changed here).
 - **True dates in File Explorer, and a small file drawn as a file** (plan-1.6.5 Part 18, item 4b; plan-1.6.4 track A2 items 19 and 18;
   desktop/mtime165.js). "Modified" was when the page first saw a file (core25.js metaScan, Date.now()), and a folder had none. For an account
   whose files are on the disk, fileMeta now gives the disk's own mtime: a file whose value is the one the snapshot holds is dated by its
