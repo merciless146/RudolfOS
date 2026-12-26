@@ -32,6 +32,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **File Explorer's selection box in a folder of thousands** (the review of plan-1.6.5 Part 16, item 2): the rows it passed are taken out of the
+  page as the folder scrolls, and were no longer selected: a box from the first icon down held files 308 to 636 only. xbig165.js inBox gives
+  xfMarquee the rows that are not made. Test: xbig164_t 19, and 20 (a drag while the folder scrolls), with a real pointer.
 - **A folder of 20,000 items in File Explorer** (1.6.5 Part 16 item 2; track A2's item 8 of 1.6.4). Every row was made at once
   (files25.js drawPane): 20,000 rows took 3.1 s in Chromium before the folder showed, the window frozen, and every arrow key sorted all 20,000
   names again (56 ms a key). Now above 400 items only the rows in view, and about 30 rows either side, are made (`desktop/xbig165.js`

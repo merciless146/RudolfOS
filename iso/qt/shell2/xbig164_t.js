@@ -27,7 +27,19 @@ const D = fs.mkdtempSync(path.join(os.tmpdir(), 'xbig164-')), FIX = path.join(RO
     ok('18. Trusted Types is enforced on this page', await p.evaluate("(()=>{try{document.createElement('div').innerHTML='<b>x</b>';return false}catch(e){return /TrustedHTML/.test(e.message)}})()"));
     const box = await p.evaluate('__xb164show()');
     if (OUT) { fs.mkdirSync(OUT, {recursive: true}); await p.screenshot({path: path.join(OUT, 'xbig-end.png'), clip: {x: Math.max(0, box[0] - 6), y: Math.max(0, box[1] - 6), width: box[2] + 12, height: box[3] + 12}}) }
-    ok('19. no page errors', !errs.length, errs);
+    // with a real pointer: the selection box dragged past what was made, and a file dragged while the folder scrolls under it
+    const geo = await p.evaluate(`(async()=>{const W=__xb164win(),pn=W.__ph.tabs()[0].panes[0];pn.path=__xb164dir();pn.view='icons';pn.sel=new Set();W.__ph.draw();await new Promise(r=>setTimeout(r,400));const b=W.body.querySelector('.xc');b.scrollTop=0;await new Promise(r=>setTimeout(r,300));
+      const r=b.getBoundingClientRect(),c=[...b.querySelectorAll('[data-k]')].slice(0,2).map(x=>x.getBoundingClientRect());return{l:r.left,t:r.top,b:r.bottom,r:r.right,x:(c[0].right+c[1].left)/2,gap:c[1].left-c[0].right,y:c[0].top+10}})()`);
+    await p.mouse.move(geo.l + 3, geo.t + 3); await p.mouse.down(); await p.mouse.move(geo.l + 60, geo.t + 60, {steps: 4}); await p.mouse.move(geo.r - 40, Math.min(795, geo.b + 110), {steps: 6}); await wait(5000);
+    const sel = await p.evaluate(`(()=>{const W=__xb164win(),pn=W.__ph.tabs()[0].panes[0],b=W.body.querySelector('.xc');const n=[...pn.sel].map(k=>+k.split('/').pop().slice(4,9)).sort((a,b)=>a-b);return{n:n.length,first:n[0],last:n.at(-1),top:b.scrollTop,holes:n.filter((x,i)=>i&&x!=n[i-1]+1).length}})()`);
+    await p.mouse.up();
+    ok('19. the selection box dragged down through the icons while they scroll: every file it passed stays selected, from the first', sel.top > 2000 && sel.first == 0 && sel.n > 400 && sel.holes == 0, sel);
+    await p.evaluate(`(async()=>{const W=__xb164win(),pn=W.__ph.tabs()[0].panes[0];pn.view='list';pn.sel=new Set();W.__ph.draw();await new Promise(r=>setTimeout(r,400));W.body.querySelector('.xc').scrollTop=0;await new Promise(r=>setTimeout(r,300))})()`);
+    const rw = await p.evaluate(`(()=>{const r=__xb164win().body.querySelector('.xc [data-k]').getBoundingClientRect();return[r.left+40,r.top+8]})()`);
+    await p.mouse.move(rw[0], rw[1]); await p.mouse.down(); await p.mouse.move(rw[0] + 30, rw[1] + 60, {steps: 5}); await wait(200); const mid = await p.evaluate('!!FC.drag');
+    await p.evaluate("__xb164win().body.querySelector('.xc').scrollTop=60000"); await wait(500); await p.mouse.move(rw[0] + 40, rw[1] + 90, {steps: 3}); await p.keyboard.press('Escape'); await wait(300); await p.mouse.up(); await wait(500);
+    const dr = await p.evaluate('FC.drag'); ok('20. a file dragged, the folder scrolled under it, Escape: nothing goes on being dragged (the next file dropped from outside would have moved it)', mid && !dr, [mid, dr]);
+    ok('21. no page errors', !errs.length, errs);
   } catch (e) { ok('the test ran', 0, e.stack) }
   await b.close(); srv.kill(); fs.rmSync(D, {recursive: true, force: true});
   console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);

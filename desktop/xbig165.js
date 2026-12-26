@@ -3,7 +3,7 @@
    screens around them, are made; two spacers stand for the rest, so the scroll bar is the whole folder's and the folder scrolls to its end.
    The details view's rows are one height; the icon views' rows are measured from those made (their names can wrap). A redraw of the same
    folder keeps its place (mem). Nothing here reads or writes a file: it only decides which of the rows File Explorer made are in the page.
-   xvList({box, host, n, make(i), keys, grid, spacer(), mem}) -> {show(i), showKey(k), update(force), keep(), range()}
+   xvList({box, host, n, make(i), keys, grid, spacer(), mem}) -> {show(i), showKey(k), update(force), inBox(x1,y1,x2,y2), keep(), range()}
      box: the pane that scrolls; host: the tbody or the grid the rows go in; make(i): the element of position i (made by File Explorer, as
      before); keys[i]: its data-k (null for a desktop shortcut); spacer(): an empty element that stands for rows not made */
 const XV_MIN=400;
@@ -35,9 +35,17 @@ function xvList(o){const box=o.box,host=o.host,P=o.n,grid=!!o.grid,mem=o.mem||{}
    if(i<A||i>=B){const a=Math.max(0,row-OV2)*cols;render(a,Math.min(P,a+OV2*2*cols))}}
   return els[i-A]||null}
  function showKey(k){if(!idx){idx=new Map();(o.keys||[]).forEach((x,i)=>{if(x!=null)idx.set(x,i)})}const i=idx.get(k);return i==null?null:show(i)}
+ /* the keys of the rows NOT made that a box of the pane's content touches (x1..y2 as xfMarquee has them): the selection box passes rows that
+    are taken out of the page behind it, and looked at the rows in the page alone, so those it had passed were no longer selected */
+ function inBox(x1,y1,x2,y2){const out=[];if(!P||!host.isConnected)return out;const bt=box.getBoundingClientRect(),ht=host.getBoundingClientRect(),cs=getComputedStyle(host);
+  const y0=ht.top+padTop()-bt.top-box.clientTop+box.scrollTop,x0=ht.left+(grid?parseFloat(cs.paddingLeft)||0:0)-bt.left-box.clientLeft+box.scrollLeft,g=gap(),cg=grid?parseFloat(cs.columnGap)||0:0;
+  const w=grid?cs.gridTemplateColumns.split(' ').map(parseFloat).filter(x=>x>=0):[ht.width],cc=[];let x=x0;for(let c=0;c<cols;c++){const cw=w[c]||w[0]||0;if(x<x2&&x+cw>x1)cc.push(c);x+=cw+cg}
+  const r0=Math.max(0,Math.floor((y1-y0)/pitch)),r1=Math.min(R()-1,Math.floor((y2-y0)/pitch));
+  for(let r=r0;r<=r1;r++){const t=y0+r*pitch;if(!(t<y2&&t+pitch-g>y1))continue;for(const c of cc){const i=r*cols+c;if(i<P&&(i<A||i>=B)&&o.keys[i]!=null)out.push(o.keys[i])}}
+  return out}
  /* first made: the rows of the place kept, or the first; the rest once the pane is in the window */
  {const r=Math.max(0,Math.floor((mem.top||0)/pitch)-OV2),a=Math.min(r,Math.max(0,R()-1))*cols;render(a,Math.min(P,a+OV2*2*cols))}
  box.addEventListener('scroll',sched,{passive:true});
  queueMicrotask(()=>{if(!host.isConnected)return;if(mem.top)box.scrollTop=mem.top;update(true)});
  if(typeof ResizeObserver=='function'){const ro=new ResizeObserver(()=>{if(!box.isConnected){ro.disconnect();return}update()});ro.observe(box)}
- return {show,showKey,update,keep:()=>{if(box.isConnected)mem.top=box.scrollTop},range:()=>[A,B,P]}}
+ return {show,showKey,update,inBox,keep:()=>{if(box.isConnected)mem.top=box.scrollTop},range:()=>[A,B,P]}}
