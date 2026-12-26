@@ -44,6 +44,9 @@
 #   1.6.5 Part 18 item 4, the status line's free space, names as on the disk, the columns' widths (desktop/xlist165.js): the same steps on the
 #           page (iso/qt/shell2/xlist165_t.js), Lite (xlist165_ci.py) and Native, drawn as Chromium draws it (iso/qt/native/xlist165_t.js);
 #           rudolfd's figures against df: fsuser164_t.sh (47 to 49) and fsxfer161_t.sh (16)
+#   1.6.5 Part 18 item 7, a name that is there already: replace, skip or keep both (desktop/xsame165.js): the same steps, each step of a replace made
+#           to fail, on the page (iso/qt/shell2/xsame165_t.js), Lite (xsame165_ci.py) and Native, drawn as Chromium draws it
+#           (iso/qt/native/xsame165_t.js); rudolfd's own answers to those steps: homeapi_t.sh (43 to 45)
 #   1.6.1 Part 28, File Explorer to the desktop: the page (iso/qt/shell2/explorer-desk161_t.js), Lite (xdrag61_ci.py), and the native
 #           desktop (rudolf-native, iso/qt/host/xdesk161_t.sh, compared with Standard's page: iso/qt/native/explorer-desk161_std.js)
 name: File Explorer transfers check
@@ -60,6 +63,7 @@ on:
       'desktop/phone64.js', 'iso/sys/rudolfd-phone.inc', 'iso/qt/shell2/phone164_steps.js', 'iso/qt/shell2/phone164_t.js', 'iso/qt/webkit/phone164_ci.py', 'iso/qt/native/phone164_t.js', 'iso/qt/host/fixtures/phone_rd.py',
       'desktop/btfiles64.js', 'desktop/bt51.js', 'iso/sys/rudolfd-btfiles.inc', 'iso/qt/shell2/btfiles164_steps.js', 'iso/qt/shell2/btfiles164_t.js', 'iso/qt/webkit/btfiles164_ci.py', 'iso/qt/native/btfiles164_t.js', 'iso/qt/host/fixtures/btfiles_rd.py',
       'desktop/cloud64.js', 'iso/sys/rudolfd-cloud.inc', 'iso/qt/shell2/cloud164_steps.js', 'iso/qt/shell2/cloud164_t.js', 'iso/qt/webkit/cloud164_ci.py', 'iso/qt/native/cloud164_t.js', 'iso/qt/host/fixtures/cloud_rd.py',
+      'desktop/xsame165.js', 'iso/qt/shell2/xsame165_steps.js', 'iso/qt/shell2/xsame165_t.js', 'iso/qt/webkit/xsame165_ci.py', 'iso/qt/native/xsame165_t.js', 'iso/qt/host/fixtures/xsame_rd.py', 'iso/qt/host/homeapi_t.sh', 'iso/sys/rudolfd-home.inc',
       'desktop/xlist165.js', 'desktop/core25.js', 'desktop/styles25.css', 'iso/qt/shell2/xlist165_steps.js', 'iso/qt/shell2/xlist165_t.js', 'iso/qt/webkit/xlist165_ci.py', 'iso/qt/native/xlist165_t.js', 'iso/qt/host/fixtures/xlist_rd.py',
       'desktop/xbig165.js', 'iso/qt/shell2/xbig164_steps.js', 'iso/qt/shell2/xbig164_t.js', 'iso/qt/webkit/xbig164_ci.py', 'iso/qt/native/xbig164_t.js',
       'desktop/xpick63.js', 'desktop/shares62.js', 'iso/qt/shell2/side164_steps.js', 'iso/qt/shell2/side164_t.js', 'iso/qt/webkit/side164_ci.py', 'iso/qt/native/side164_t.js', 'iso/qt/host/fixtures/side_rd.py',
@@ -82,6 +86,8 @@ jobs:
         run: sudo sh iso/qt/host/fsxfer161_t.sh
       - name: each account's view, as its own user (1.6.4 Part 20, item 2)
         run: sudo sh iso/qt/host/fsuser164_t.sh && sudo sh iso/qt/host/fssearch_t.sh
+      - name: the account's home, with the steps by which File Explorer replaces a file (1.6.5 Part 18, item 7)
+        run: sudo sh iso/qt/host/homeapi_t.sh
       - name: an account's own hidden files renamed, moved and trashed; what stays locked, each check taken out in turn (1.6.5 Part 18, item 1)
         run: sudo sh iso/qt/host/fshid165_t.sh
       - name: drives inside the computer after the administrator prompt; drives mounted for the account signed in (1.6.4 Part 20, dual boot)
@@ -100,7 +106,7 @@ jobs:
         run: sudo env "PATH=$PATH" sh iso/qt/host/fsperm164_t.sh
   page:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - name: Chromium (Playwright's)
@@ -170,6 +176,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xlist165-page, retention-days: 7, path: xlist-pics, if-no-files-found: ignore}
+      - name: A name that is there already, replace, skip or keep both, each step made to fail, Trusted Types enforced (1.6.5 Part 18, item 7)
+        if: always()
+        run: node iso/qt/shell2/xsame165_t.js "" $PWD/xsame-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xsame165-page, retention-days: 7, path: xsame-pics, if-no-files-found: ignore}
       - name: Sharing a folder's pages, Trusted Types enforced (1.6.4 Part 23, item 8)
         if: always()
         run: node iso/qt/shell2/sharepages164_t.js "" $PWD/sharepages-pics
@@ -189,7 +201,7 @@ jobs:
         run: for t in files_t fe56_t drives60_t drivecopy60_t rename56_t deskicons_t deskmenu57_t lxdesk_t; do echo "== $t"; node iso/qt/shell2/$t.js | tail -3 || exit 1; done
   webkit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - name: Packages
@@ -271,6 +283,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xlist165-lite, retention-days: 7, path: xlist-lite, if-no-files-found: ignore}
+      - name: A name that is there already on the Lite desktop, the steps Chromium takes (1.6.5 Part 18, item 7)
+        if: always()
+        run: |
+          Xvfb :88 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p xsame-lite && cd xsame-lite && DISPLAY=:88 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xsame165_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xsame165-lite, retention-days: 7, path: xsame-lite, if-no-files-found: ignore}
       - name: A drive inside the computer after the administrator prompt on the Lite desktop, the steps Chromium takes (1.6.4 Part 20, dual boot, track DP)
         if: always()
         run: |
@@ -457,6 +477,23 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xlist165-native, retention-days: 7, path: out}
+  native-xsame:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null   # (the OS's emoji font, as same_t.sh needs: both engines draw the same icons)
+          sh iso/qt/native/fontgrey.sh   # (1.6.4 Part 27, the owner's choice (a)) text drawn grey and unhinted, as Rudolf OS's own fontconfig asks, for both engines
+      - name: A name that is there already on the native desktop, the question drawn as Chromium draws it (1.6.5 Part 18, item 7)
+        run: mkdir -p out/xsame && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xsame165_t.js SAME_PORT=8806 SAME_DSP=:98 sh iso/qt/native/same_t.sh $PWD/out/xsame
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xsame165-native, retention-days: 7, path: out}
   native-drives:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

@@ -1038,6 +1038,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    `iso/qt/shell2/xlist165_steps.js`. (`files164_t.sh` compares it with the page: red on main since C: went, item 0; these are three more differences.)
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
+   From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
+   the rename); the page's Trash list put together with what other windows wrote (`xsame165.js` trMerge). The test to pass: the steps of `iso/qt/shell2/xsame165_steps.js`.
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
    measured 2026-12-24 (run 51634926278): 53 of 79, the hostile cases 16 of 16. The goal stays 90 % and every hostile case.
 5. **Game controllers** (track C2; 1.6.4 Part 28): 4d (rumble), 4h (the three engines measured, the NES's, SNES's and Genesis' rewind
@@ -1482,6 +1484,19 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
    - h. **Merging** two folders: what only the new one has goes across as any copy or move; what is in both is replaced, skipped or kept twice as answered. Folders inside are merged with it, without another
      question each. The new folder is taken away after a move only when nothing is left in it. Not offered where one folder is inside the other, or where the folder is too large to be shown whole
      (a name could be missed).
+   - i. **Where it stands** (task FT, 2026-12-26, branch ft165-same): **the first of two is built: within the home**, `desktop/xsame165.js` (rpXfer), called by `files25.js` xfer and
+     `deskxfer61.js` dkXferC; where no name is taken they go on exactly as before. No request of rudolfd's is changed.
+     - **Mended with it:** Upload onto a drive went over a file (keeps both now); a file over 1.5 MB dropped on a folder not read yet went over the one there (the folder is read
+       first); on Native the Trash's list, kept by each window for itself, lost what another window had put in (`trSave` puts them together now), and the clean-up of
+       `.Trash` reads the stored list too.
+     - **Left for the second PR:** the drives, shares, phones and clouds (`xfer61.js` xfRun, in both directions), Upload's question, and the native desktop's own Paste menu, which a
+       hidden page does (a question there would never be seen, so it keeps both as before).
+     - **Found, not changed** (all in `home56.js` hdSync, the save: a PR of its own, with a review): (1) a large file moved or renamed within the home is copied and the first one put into
+       `.Trash`, where one rename would do: twice the space for a while, slow for a film. (2) Its copy, and its move out of the Trash, carry replace=1, so a file another program made
+       under that name in the last 15 seconds is gone over; a small file's write is guarded, these are not. (3) A program that deletes a file and at once writes one of the same name
+       (Lua, a .BAT) can leave the Trash's entry of a file that is only on the disk pointing at the new one.
+     - Tests: `xsame165_t.js` 49/49 (on main it stops at the first question), `xsame165_ci.py` 45/45 (Lite), `native/xsame165_t.js` 46/46 (Native), `homeapi_t.sh` 43 to 45 (the real
+       rudolfd). 5,000 small files copied: 11.0 to 11.7 s (main 10.4 to 11.8); one of 2 GB: 1.3 s (main 1.2 to 1.4). 2,000 replaced in a merge: about 25 s against the stand-in.
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
    copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
    sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.

@@ -253,7 +253,7 @@ async function userLogin(a,pw,keys){await FSREADY;   /* (1.5.9, plan Part 12: ke
  try{applySet()}catch(e){}try{a11yApply()}catch(e){}
  /* trash */
  let t=a.r=='guest'?[]:await kvGet('trash:'+uid());if(!Array.isArray(t)){t=a.r=='admin'&&!ld('bd95trash:migrated',0)?TR:[];try{localStorage.setItem('bd95trash:migrated','1');localStorage.removeItem('bd95trash')}catch(e){}}
- TR=t;trBadge();
+ TR=t;if(typeof trBase=='function')trBase();trBadge();   /* (trBase: what the stored record held, xsame165.js) */
  /* icons */
  const c=ld(cellKey(),null);if(c){cells=c;try{layIcons()}catch(e){}}
  await homeLoad(pw);

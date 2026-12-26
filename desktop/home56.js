@@ -494,8 +494,11 @@ function hdTrashRepoint(acct,from,to){const P=HD_ROOT+acct+'/',a=P+from;let ch=0
 async function hdTrashSweep(){if(!hdOn())return;const acct=HD.acct;
  try{await HD.chain;const l=await rd('home/list?acct='+encodeURIComponent(acct)+'&path=.Trash');const used=new Set();
   const look=v=>{if(typeof v=='string'&&isDlRef(v)){const m=/\/\.Trash\/([^/]+)\//.exec((dlRefInfo(v)||{}).p||'');if(m)used.add(m[1])}else if(isDir(v))for(const k in v)look(v[k])};
+  /* (1.6.5 Part 18 item 7: the stored record too, read after the listing: another window of the native desktop may have put it there; and a
+     copy on its way to replace a file, xsame165.js, is left alone for a day) */
+  const kept=await kvGet('trash:'+acct),young=s=>/^new-/.test(s)&&Date.now()-parseInt(s.slice(4,12),36)<864e5;if(Array.isArray(kept))kept.forEach(e=>look(e&&e.v));
   (TR||[]).forEach(e=>look(e.v));look(HOME);
-  for(const i of l.items||[]){const st=i.p.split('/').pop();if(i.d&&!used.has(st))await rdPost('home/delete?acct='+encodeURIComponent(acct)+'&path='+encodeURIComponent(i.p)+'&recover='+encodeURIComponent("the Trash's clean-up")).catch(()=>{})}}catch(e){}}
+  for(const i of l.items||[]){const st=i.p.split('/').pop();if(i.d&&!used.has(st)&&!young(st))await rdPost('home/delete?acct='+encodeURIComponent(acct)+'&path='+encodeURIComponent(i.p)+'&recover='+encodeURIComponent("the Trash's clean-up")).catch(()=>{})}}catch(e){}}
 {const _ts=trSave;trSave=function(){const r=_ts.apply(this,arguments);if(hdOn()){clearTimeout(HD.sw);HD.sw=setTimeout(hdTrashSweep,3000)}return r}}
 /* backup: the signed-in account's home goes into the backup as the record a backup always had (encrypted with the
    file key), so "Back up everything" and a restore on another computer keep working; large files are not in it, as
