@@ -186,16 +186,27 @@ HOT = r"""cp /usr/lib/rudolf/hotkey /tmp/hotkey.was; printf '#!/bin/sh\necho x >
 mount --bind /tmp/hotkey.one /usr/lib/rudolf/hotkey; $T/wmtool hot /run/hot 60; umount /usr/lib/rudolf/hotkey"""
 def measure():
     J['m'] = {sl: {'idle': [], 'lat': [], 'state': []} for sl in SLOTS}
-    for k in range(2 if len(SLOTS) > 1 else 1):
-        for sl in SLOTS:
+    rounds(range(2) if len(SLOTS) > 1 else range(1), SLOTS); bad = compare()
+    # (a gate missed: two more starts of each, the change first, and the gates over every round measured, the first ones too. On the
+    #  software display a whole start's keys take about 100 or about 300 microseconds, on main as well: two starts each can fall either way)
+    if bad: out('missed, measured again:', '; '.join(bad)); rounds(range(2, 4), SLOTS[::-1]); bad = compare()
+    for b in bad: ok('gate: ' + b, False)
+def rounds(ks, order):
+    for k in ks:
+        for sl in order:
             vm, g, up = boot(f'm{k}{sl}', sl); R = J['m'][sl]
             if not up or not desktop(g): ok(f'measured {sl}: the desktop came up', False); stop(vm, g); continue
             run(g, 'sleep 45', 90); R['state'].append(run(g, STATE, 30)); out(R['state'][-1].strip()[:900])
             for i in range(2):
                 o = run(g, IDLE, 150); R['idle'] += re.findall(r'^((?:IDLE|PAINT|FAST).*)$', o, re.M)
-                o = run(g, 'DISPLAY=:0 $T/wmtool lat 300; echo desktop > /run/rudolf/wm; sleep 2; ' + HOT, 260); R['lat'] += re.findall(r'^(LAT.*)$', o, re.M)
+                o = run(g, 'DISPLAY=:0 $T/wmtool lat 300; echo desktop > /run/rudolf/wm; sleep 2; ' + HOT, 260); L = re.findall(r'^(LAT.*)$', o, re.M); R['lat'] += L; out(f'{sl}, start {k}, round {i}:', ' | '.join(L))
             vm.shot(f'measured{k}{sl}'); stop(vm, g)
-    med = lambda v: sorted(v)[len(v) // 2] if v else None
+def compare():
+    med = lambda v: (sorted(v)[len(v) // 2] + sorted(v)[(len(v) - 1) // 2]) // 2 if v else None
+    bad = []
+    def gate(n, c):
+        if c: ok('gate: ' + n, True)
+        else: bad.append(n)
     T = ['', f'#### {ENGINE}, in turns in one virtual machine', '', '| | ' + ' | '.join({'a': 'main', 'b': 'the change'}[x] if len(SLOTS) > 1 else x for x in SLOTS) + ' |', '|---|' + '---|' * len(SLOTS)]
     def row(name, f):
         c = []
@@ -215,9 +226,10 @@ def measure():
         A, B = J['m']['a']['med'], J['m']['b']['med']
         for w in ('key', 'move', 'click', 'place'):
             n = f'{w}, microseconds, the middle of each round'; x, y = A.get(n), B.get(n)
-            if x and y: ok(f'gate: a {w} is no slower ({x} -> {y} microseconds)', y <= x * 1.25 + 60, (x, y))
-        n = 'hotkey, microseconds, the middle of each round'; ok(f'gate: a hotkey no slower to a hand ({A.get(n)} -> {B.get(n)} microseconds; under 5 ms more)', A.get(n) and B.get(n) and B[n] <= A[n] + 5000, (A.get(n), B.get(n)))
-        n = 'its own memory, kB (PSS)'; ok(f'gate: its memory ({A[n]} -> {B[n]} kB) within 1 MiB', B[n] <= A[n] + 1024)
+            if x and y: gate(f'a {w} is no slower ({x} -> {y} microseconds)', y <= x * 1.25 + 60)
+        n = 'hotkey, microseconds, the middle of each round'; gate(f'a hotkey no slower to a hand ({A.get(n)} -> {B.get(n)} microseconds; under 5 ms more)', A.get(n) and B.get(n) and B[n] <= A[n] + 5000)
+        n = 'its own memory, kB (PSS)'; gate(f'its memory ({A[n]} -> {B[n]} kB) within 1 MiB', B[n] <= A[n] + 1024)
+    return bad
 
 # one phase: its name, what is done in the guest (or a function of the VM and the guest), how long it may take
 K = lambda s: f'$T/wmtool keys {s}'
@@ -299,6 +311,7 @@ def check():
     if not up or not desktop(g): ok('checked: the desktop came up', False); stop(vm, g); return
     run(g, 'sleep 20', 40); D = lambda: run(g, 'cat /run/did; : > /run/did', 20)
     o = run(g, WHO + '; cat /run/rudolf/display-as', 20); ok('checked: rudolf-display is rdisplay: its own group alone, no capability, no new privileges, one of it', isuser(o) and 'rdisplay' in o, o)
+    o = run(g, "P=$(pgrep -x rudolf-display | head -1); grep -E '^Seccomp' /proc/$P/status; cat /run/rudolf/display-as /run/rudolf/display/fence; uname -r", 20); ok('checked: it is behind its fence, both walls', re.search(r'^Seccomp:\s+2$', o, re.M) and re.search(r'^Seccomp_filters:\s+2$', o, re.M) and 'rdisplay fence: files calls' in o, o)
     o = run(g, "stat -c '%u:%g %a %n' /dev/input/event* /dev/fb0 /run/xvfb /run/rudolf/display /run/rudolf/display-ask /run/rudolf/inhibit /run/rudolf/xauth; ls -l /proc/$(pgrep -x rudolf-display | head -1)/fd | grep -c /dev/input/; ls /dev/input | grep -c event; cat /run/rudolf/display/inputs /run/rudolf/display/log", 20); out(o)
     ev = re.findall(r'^(\S+ \d+) /dev/input/event', o, re.M); ok('checked: udev gave it every input device; no account can open one', ev and all(x == '0:960 640' for x in ev), o)
     ok('checked: the framebuffer and the software display are its only where they are used', ('0:960 660 /dev/fb0' in o and '0:960 710 /run/xvfb' in o) if ENGINE == 'soft' else ('0:0 600 /dev/fb0' in o and '0:0 700 /run/xvfb' in o), o)
@@ -309,6 +322,8 @@ for h in /home/*; do ls $h >/dev/null 2>&1 && [ $h != /home/rudolf ] && echo "CA
 P=$(pgrep -x rudolfd | head -1); kill $P 2>/dev/null && echo "CAN kill rudolfd"; for P in $(pgrep -x rudolfd); do [ "$(head -n 1 /proc/$P/maps 2>/dev/null)" ] && echo "CAN see into rudolfd"; done   # (one just ending has none)
 curl -s -o /dev/null -w "PAGE %{http_code}\n" http://127.0.0.1:8080/ || wget -S -O /dev/null http://127.0.0.1:8080/ 2>&1 | sed -n "s/.*HTTP.1.. /PAGE /p"; echo TRIED'""", 60); out(o)
     ok("checked: what rdisplay reaches: not the accounts' folders, the X cookie, root's files, rudolfd or its page and token", 'TRIED' in o and 'CAN' not in o and 'PAGE 200' not in o, o)
+    # (the fence lets it write below /sys/class and /sys/devices: what its user may write there)
+    o = run(g, SP + r""" --reuid 960 --regid 960 --clear-groups --no-new-privs sh -c 'find /sys/devices /sys/class -type f -writable 2>/dev/null | grep -v "/bl_power$" | head -20; echo TRIED'""", 90); ok('checked: below /sys its user may write a backlight\'s bl_power and nothing else', 'TRIED' in o and '/sys/' not in o, o)
     # the keys, in the real system: asked of rudolfd, done as root
     run(g, LOGGED, 30); run(g, K('30 115 114 113 113 248 248'), 40); time.sleep(2); o = D(); ok('checked: the volume and microphone keys, through rudolfd', all(re.search(rf'^0 hotkey {w}$', o, re.M) for w in ('volume up', 'volume down', 'volume mute', 'mic mute')), o)
     run(g, STAND + '; sleep 3', 40); run(g, 'rudolf-display --devices; ' + K('225 224 224'), 40); time.sleep(2); o = D() + run(g, 'cat /sys/class/backlight/standin/brightness', 10); ok('checked: the brightness keys', re.search(r'^0 hotkey brightness up$', o, re.M) and re.search(r'^0 hotkey brightness down$', o, re.M) and re.search(r'^45$', o, re.M), o)
@@ -341,6 +356,8 @@ curl -s -o /dev/null -w "PAGE %{http_code}\n" http://127.0.0.1:8080/ || wget -S 
     D(); run(g, K('hold:1300:29+56+14') + '; sleep 15', 60); o = D(); ok('checked: Ctrl+Alt+Backspace held a second: the safe desktop', re.search(r'^0 desktop-safe keys$', o, re.M), o)
     o = run(g, 'sleep 20; ' + WHO + '; grep -iE "display|hotkey" /persist/var/log/health.log | tail -12; tail -5 /run/rudolf/session.log; cat /run/rudolf/display/log; sync', 60); out(o); J['health'] = o[-3000:]
     ok('checked: the health log has nothing to say of it running as its own user', isuser(o) and 'could not run as its own user' not in o and 'refused' not in o and 'they are given to it again' not in o, o)
+    o = run(g, "cat /run/confine.log /run/rudolf/confine.log /persist/var/log/confine.log 2>/dev/null | grep -a rudolf-display | cut -c1-300 | tail -20; dmesg 2>/dev/null | grep -aE 'type=1326.*rudolf-display|type=1423' | tail -20; cat /run/rudolf/display/fence; echo LOOKED", 40)
+    ok('checked: the fence refused nothing in all of this', 'LOOKED' in o and 'files calls' in o and 'type=1' not in o and 'system call' not in o, o)
     run(g, 'rm -f /persist/etc/rudolf-screen /persist/etc/rudolf-desktop-engine.failed; ' + (f'echo {ENGFILE} > /persist/etc/rudolf-desktop-engine; ' if ENGFILE else '') + 'sync', 20)   # (what the checks changed for good: the resolution, the safe desktop)
     stop(vm, g)
 

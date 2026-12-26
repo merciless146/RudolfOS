@@ -357,6 +357,7 @@ static int dput(const char *name, const char *b, size_t n)
 	if (ok && !rename(t, p)) return 0;
 	unlink(t); return -1;
 }
+#include "rudolf-display-fence.inc"
 #include "rudolf-display-user.inc"
 
 static void write_inputs(void)
@@ -413,7 +414,11 @@ static void scan_devices(void)
 	DIR *d = opendir("/dev/input");
 	struct dirent *e;
 	int added = 0, no = 0; char nos[200] = "";
-	if (!d) { devices_seen(0, ""); return; }
+	if (!d) {
+		/* (the folder was removed and made again, as the kernel does when the last device goes: the fence knows only the old one. The session starts it anew) */
+		if (fence_files && errno == EACCES) { fprintf(stderr, "rudolf-display: /dev/input is another folder now: started again for it\n"); exit(4); }
+		devices_seen(0, ""); return;
+	}
 	while ((e = readdir(d))) {
 		if (strncmp(e->d_name, "event", 5)) continue;
 		char p[64]; snprintf(p, sizeof p, "/dev/input/%s", e->d_name);
@@ -1000,7 +1005,7 @@ static void wm_commands(void)
 	/* 1.5.6: "kill <hex>" ends the program behind a window (XKillClient: its connection is cut, and Wine and most X
 	   programs then exit), for the installation wizard's "Stop the installer" when asking politely did not do it */
 	else if (!strncmp(b, "kill ", 5)) { unsigned long x = strtoul(b + 5, NULL, 16); if (x) XKillClient(dpy, (Window)x); }
-	close(f); if (!unlink(WM_CMD)) cmd_k = disp_keyof(WM_CMD);   /* (as root only: else it stays, done) */
+	close(f); if (geteuid() == 0 && !unlink(WM_CMD)) cmd_k = disp_keyof(WM_CMD);   /* (as root only: else it stays, done) */
 }
 
 static void window_title(Window w, char *out, size_t n)
@@ -1936,6 +1941,8 @@ int main(int argc, char **argv)
 		/* (the kernel console kept from drawing over us or eating keys: console(0), before this was a user's; Xorg does it itself) */
 	}
 	signal(SIGTERM, on_sig); signal(SIGINT, on_sig); signal(SIGHUP, SIG_IGN);
+	sh_ready();   /* (libXext, before the fence: no library is opened after it) */
+	fence_up();   /* (1.6.5 Part 8, item 2: before the first look at an app's window) */
 
 	long long last_scan = 0, last_set = 0, last_wmchk = 0, last_change = now_ms();
 	int win_events = 0;

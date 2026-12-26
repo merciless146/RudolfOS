@@ -200,9 +200,12 @@ static void confine_tick(void)
 		/* 1.6.4 (Part 11, item 3: the Vivobook's confine.log) only what Rudolf's own filters decide: in log mode they answer
 		   SECCOMP_RET_LOG (code=0x7ffc0000), with "on" EPERM (0x50001). A program's own filter (a game's, Wine's, a test's probe)
 		   answering with its own errno (Roblox's 0x50000 there) is not the confinement's and was listed as if it were */
-		{ const char *cd = strstr(b, " code="); unsigned long cv = cd ? strtoul(cd + 6, NULL, 16) : 0;
-		  if (cv != (cf_mode == CF_ON ? 0x50001UL : 0x7ffc0000UL)) continue; }
+		/* (1.6.5 Part 8, item 2: rudolf-display's own fence refuses also while the confinement here only logs) */
+		int on = cf_mode == CF_ON;
 		char comm[24] = "", key[48]; if (sscanf(c + 7, "%23[^\"]", comm) != 1) continue;
+		{ const char *cd = strstr(b, " code="); unsigned long cv = cd ? strtoul(cd + 6, NULL, 16) : 0;
+		  if (!on && cv == 0x50001UL && !strcmp(comm, "rudolf-display")) on = 1;
+		  if (cv != (on ? 0x50001UL : 0x7ffc0000UL)) continue; }
 		for (char *q = comm; *q; q++) if (!isalnum((unsigned char)*q) && !strchr("-_.", *q)) *q = '?';
 		int nr = atoi(x + 9); unsigned arch = a ? (unsigned)strtoul(a + 6, NULL, 16) : 0;
 		snprintf(key, sizeof key, "%s %d%s", comm, nr, arch == 0x40000003u ? " (32-bit)" : "");
@@ -210,8 +213,8 @@ static void confine_tick(void)
 		if (k < said) continue;
 		if (said < 40) {
 			snprintf(seen[said++], sizeof seen[0], "%s", key);
-			confine_note("%s system call %d%s of %s (%s)", cf_mode == CF_ON ? "refused" : "logged", nr, arch == 0x40000003u ? " (32-bit)" : "", comm, b);
-			health_add("security", "the confinement %s system call %d%s of %s", cf_mode == CF_ON ? "refused" : "logged (it would refuse)", nr, arch == 0x40000003u ? " (32-bit)" : "", comm);
+			confine_note("%s system call %d%s of %s (%s)", on ? "refused" : "logged", nr, arch == 0x40000003u ? " (32-bit)" : "", comm, b);
+			health_add("security", "the confinement %s system call %d%s of %s", on ? "refused" : "logged (it would refuse)", nr, arch == 0x40000003u ? " (32-bit)" : "", comm);
 		} else if (!more++) health_add("security", "the confinement %s more system calls than it lists (see the kernel's log)", cf_mode == CF_ON ? "refused" : "logged");
 	}
 }

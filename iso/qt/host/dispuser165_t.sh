@@ -9,8 +9,11 @@
 #   E  each right taken away in turn before the first desktop: as root, said in the health log, and it works; after that never as root,
 #      whatever happens to it
 #   F  hostile windows (fixtures/hostwin165.c) against a build with the address sanitizer
+#   H  (item 2) its fence: up, both walls; taken over behind it (disptaken165.h, disp_fenced): nothing but its own work is left; a day's work
+#      with nothing refused, then with each entry of the fence's lists taken out in turn: noticed each time, so none is there for nothing;
+#      the switch; a kernel without one of the walls; /dev/input made anew
 #   G  (DISPUSER_HOST=1: a throw-away machine with /dev/uhid) a real keyboard plugged in, before and later
-# Needs root, Xvfb, xinput, gcc and the X headers. Private folders (a mount namespace); stops only what it started.
+# Needs root, Xvfb, xinput, strace, python3, gcc and the X headers. Private folders (a mount namespace); stops only what it started.
 #   sudo sh dispuser165_t.sh
 HERE=$(cd "$(dirname "$0")" && pwd); SYS=$HERE/../../sys; SES=$SYS/root/usr/lib/rudolf/session
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
@@ -57,7 +60,7 @@ PATH=$T/bin:$PATH; export DISPLAY=:74 XAUTHORITY=/run/rudolf/xauth; LEFT=; DISP=
 trap 'kill -9 $DISP $LEFT 2>/dev/null; umount -l /etc/passwd /etc/group 2>/dev/null' EXIT
 rudolf-display --xcookie /run/rudolf/xauth
 Xvfb :74 -screen 0 1280x800x24 -nolisten tcp -auth /run/rudolf/xauth -noreset +extension XTEST >/dev/null 2>&1 & LEFT="$LEFT $!"; w8 'rudolf-display --xsize >/dev/null 2>&1' 100
-{ sed -n '/^x_allow() {$/,/^}$/p; /^DISPAS=""/p; /^disp_start() {$/,/^}$/p; /^disp_as_root() {/,/^}$/p; /^disp_settle() {$/,/^}$/p; /^disp_keep() {$/,/^}$/p' $SES; } > $T/fns.sh; XAUTH="-auth x"; XAUTHF=/run/rudolf/xauth; . $T/fns.sh
+{ sed -n '/^x_allow() {$/,/^}$/p; /^DISPAS=""/p; /^disp_start() {$/,/^}$/p; /^disp_as_root() {/,/^}$/p; /^disp_fence() {$/,/^}$/p; /^disp_settle() {$/,/^}$/p; /^disp_keep() {$/,/^}$/p' $SES; } > $T/fns.sh; XAUTH="-auth x"; XAUTHF=/run/rudolf/xauth; . $T/fns.sh
 x_allow > $T/xa; [ ! -s $T/xa ]; ok "B1. the display is given to rdisplay beside root and the desktop's user" $? "$(cat $T/xa)"
 DISPARGS=--input; new() { DISPAS=; DISPN=; DISPSAID=; : > /run/health; : > /run/did; disp_start; disp_settle > $T/settle 2>&1; }
 st() { sed -n "s/^$1:[[:space:]]*//p" /proc/$DISP/status | tr '\t' ' '; }
@@ -139,6 +142,66 @@ kill -9 $DISP; wait $DISP 2>/dev/null
 rudolf-display --xallow rdisplay; $T/asan --input > $T/asan.log 2>&1 & DISP=$!; nap 1.5; $T/hostwin 12 > $T/hw.log 2>&1; nap 0.5; kill -0 $DISP && ! grep -qE 'Sanitizer|runtime error' $T/asan.log; ok "F1. $(cat $T/hw.log): rudolf-display goes on, no memory error" $? "$(grep -E -A12 'Sanitizer|runtime error' $T/asan.log | head -30)"
 o=$(awk -F'\t' 'NF != 6' /run/rudolf/display/windows | head -3); [ -z "$o" ]; ok "F2. ...each window is one line of the list, whatever it calls itself" $? "$o"
 kill -9 $DISP; wait $DISP 2>/dev/null
+# ---- H. the fence (item 2)
+cp -a /etc $T/etc 2>/dev/null; mount --bind $T/etc /etc   # (rudolf-monitors is put there)
+fence() { [ "$(rudolf-display --read fence)" = "$1" ]; }
+put() { cp $1 $T/bin/rudolf-display.n; mv $T/bin/rudolf-display.n $T/bin/rudolf-display; }
+off_() { kill -9 $DISP 2>/dev/null || :; wait $DISP 2>/dev/null; }
+new; isuser && [ "$(st Seccomp)" = 2 ] && [ "$(st Seccomp_filters)" = 2 ] && fence "files calls" && grep -q 'fence: files calls' $T/settle && [ ! -s /run/health ] && [ "$(cat /run/rudolf/display-as)" = "rdisplay fence: files calls" ]; ok "H1. as it is started: behind both walls, said in the session's log, nothing in the health log" $? "$(st Seccomp) $(st Seccomp_filters) $(rudolf-display --read fence) $(cat $T/settle /run/health)"; off_
+# taken over behind it; then the same with the first wall, the second and the third left out: the test must notice
+sed 's|^int main(int argc|#include "'$HERE'/fixtures/disptaken165.h"\n&|; s|^	fence_up();.*|	fence_up(); if (geteuid() == 960) disp_fenced();|' $SYS/rudolf-display.c > $T/fenced.c; grep -q 'disp_fenced();' $T/fenced.c || { echo "FAIL the place behind the fence was not found"; exit 1; }
+echo x > /run/world; echo x > /run/openfile; chmod 666 /run/openfile; mkdir -p /run/opendir; chmod 777 /run/opendir; echo "bottom 48" > /run/rudolf/strut
+tkn() { put $1; rm -f /run/victim2 /run/rudolf/victim2 /run/opendir/*; new; setpriv --reuid 960 --regid 960 --clear-groups sh -c 'exec tail -f /dev/null' & V2=$!; echo $V2 > /run/rudolf/victim2; echo $V2 > /run/victim2; w8 "cat /run/rudolf/display/log /run/opendir/log 2>/dev/null | grep -qx done" 100; o=$(cat /run/rudolf/display/log /run/opendir/log 2>/dev/null); kill -0 $V2; VR=$?; kill -9 $V2 2>/dev/null; wait $V2 2>/dev/null; off_; }
+cc $T/fenced $T/fenced.c || { echo "FAIL build (behind the fence)"; exit 1; }
+tkn $T/fenced; n=$(echo "$o" | grep -c '^no '); [ $n -ge 24 ] && ! echo "$o" | grep -q '^CAN\|^LOST' && [ "$(echo "$o" | grep -c '^still ')" = 4 ] && [ $VR = 0 ]; ok "H2. taken over behind it: no program, process, network, file or signal of its own ($n ways tried); its own work goes on" $? "$o"
+for W in files calls words; do
+	mkdir -p $T/m; cp $SYS/rudolf-*.h $SYS/rudolf-*.inc $SYS/rrcompat.h $SYS/cursor24.h $T/m/ 2>/dev/null
+	case $W in files) sed -i 's/int rc = cf_landlock(.*/int rc = 0; (void)r; (void)n;/' $T/m/rudolf-display-fence.inc;; calls) sed -i 's/ || cf_seccomp(c, n, NULL, 0, 1, fence_mode))/ || !n)/' $T/m/rudolf-display-fence.inc;; words) sed -i 's/if (fence_words(fence_mode) || /if (/' $T/m/rudolf-display-fence.inc;; esac
+	! cmp -s $T/m/rudolf-display-fence.inc $SYS/rudolf-display-fence.inc || { ok "H3 $W: the wall was not found" 1; continue; }
+	cp $T/fenced.c $T/m/fenced.c; gcc -O1 -w -o $T/fenced.$W $T/m/fenced.c -I$T/m -lX11 $L/libXtst.so.6 $L/libXfixes.so.3 $L/libXrandr.so.2 -lm; tkn $T/fenced.$W; n=$(echo "$o" | grep -c '^CAN'); [ $n -ge 1 ] || ! echo "$o" | grep -qx done; ok "H3. ...without the wall \"$W\": this test notices ($n)" $? "$o"; done
+# a day's work, with stand-in devices
+gcc -O1 -w -shared -fPIC -o $T/shim.so $HERE/fixtures/evshim165.c && sed 's/mins \* 60000LL/mins * 2000LL/' $SYS/rudolf-display.c > $T/day.c && ! cmp -s $T/day.c $SYS/rudolf-display.c && cc $T/day -include $HERE/fixtures/fencewithout165.h $T/day.c || { echo "FAIL build (a day's work)"; exit 1; }
+D=/sys/devices/system; mount -t tmpfs none $D; mkdir $D/bl $D/ac; echo 0 > $D/bl/bl_power; echo Mains > $D/ac/type; echo 1 > $D/ac/online
+for c in backlight power_supply; do mkdir -p $T/class/$c; done; ln -s ../../devices/system/bl $T/class/backlight/bl; ln -s ../../devices/system/ac $T/class/power_supply/ac; mount --bind $T/class /sys/class
+rm -f /dev/input/event*; mkfifo -m 640 /dev/input/event5; mkfifo -m 644 /dev/input/event6; chown 0:960 /dev/input/event5 /dev/input/event6; chown 0:960 /dev/input/event5; exec 5<>/dev/input/event5 6<>/dev/input/event6
+cp $(readlink -f $(command -v tail)) $T/rudolf-portal; chmod 755 $T/rudolf-portal; setpriv --reuid 1001 --regid 1001 --clear-groups $T/rudolf-portal -f /dev/null & PO=$!; LEFT="$LEFT $PO"
+ev() { python3 $HERE/fixtures/evsend165.py "$@"; }; key() { ev /dev/input/event5 1 $1 1 1 $1 0; }
+put $T/day; printf '#!/bin/sh\n[ "$1" = --user ] || exec %s/day "$@"\nPATH=%s/d:$PATH; exec strace -D -f -o /run/trace -E LD_PRELOAD=%s/shim.so rudolf-display "$@"\n' $T $T $T > $T/bin/w; mkdir -p $T/d; cp $T/day $T/d/rudolf-display; chmod 755 $T/bin/w; mv $T/bin/w $T/bin/rudolf-display
+# says the first thing that does not work, or nothing
+day() {
+	read X0 _ < /proc/uptime; X0=$((${X0%.*} % 700))   # (another place each time: what was shown is kept from one start to the next)
+	rm -f /etc/rudolf-monitors /run/rudolf/wm-ask /run/rudolf/wmcmd; echo 0 > $D/bl/bl_power; echo 1 > $D/ac/online; echo flags=8 > /run/rudolf/inhibit/1001-$PO-1; chown 1001 /run/rudolf/inhibit/1001-$PO-1; printf 'screen=1\n' > /run/rudolf/power-now
+	new; echo $DISP > $T/daypid; [ "$DISPAS" = user ] || { echo "the start"; return; }   # (its number: this is run in a shell of its own)
+	w8 'grep -q Stand-in /run/rudolf/display/inputs 2>/dev/null' 20 || { echo "the devices"; return; }
+	: > /run/did; key 30; w8 '[ -s /run/rudolf/display/input-ms ]' 20 || { echo "a key"; return; }
+	key 115; w8 'grep -q "volume up" /run/did' 20 || { echo "the volume key"; return; }
+	$T/xc app > $T/app.log 2>&1 & AP=$!; w8 '[ -s $T/app.log ] && grep -q "$(sed -n "s/^id 0x//p" $T/app.log | head -1)" /run/rudolf/display/windows 2>/dev/null' 30; R=$?; W=$(sed -n 's/^id 0x//p' $T/app.log | head -1)
+	[ $R = 0 ] && { XY=$((X0 + $$ % 7)); echo "win $W $XY 50 400 300" > /run/rudolf/wm-ask; w8 'grep -q "^win $W $XY 50" /run/rudolf/display/wm' 20; R=$?; }; echo "close $W" > /run/rudolf/wmcmd; nap 0.5; kill $AP; wait $AP 2>/dev/null; [ $R = 0 ] || { echo "an app's window"; return; }
+	echo 0 > $D/ac/online; w8 'grep -q "power apply" /run/did' 40 || { echo "the charger"; return; }
+	key 30; nap 4; [ "$(cat /run/rudolf/display/screen-off 2>/dev/null)" != 1 ] || { echo "an app that holds the screen on"; return; }
+	rm -f /run/rudolf/inhibit/1001-$PO-1; w8 '[ "$(cat /run/rudolf/display/screen-off 2>/dev/null)" = 1 ] && [ "$(cat $D/bl/bl_power)" = 4 ]' 60 || { echo "the screen off"; return; }
+	key 30; w8 '[ "$(cat /run/rudolf/display/screen-off)" = 0 ] && [ "$(cat $D/bl/bl_power)" = 0 ]' 20 || { echo "the screen on again"; return; }
+	ev /dev/input/event6 5 0 1; w8 'grep -q "power lid closed" /run/did' 20 || { echo "the lid"; return; }
+	echo "# x" > /etc/rudolf-monitors; nap 1.5; kill -0 $DISP 2>/dev/null || { echo "it ended"; return; }
+	kill $DISP; w8 '! kill -0 $DISP 2>/dev/null || grep -q "^State:	Z" /proc/$DISP/status 2>/dev/null' 20 || echo "its end"
+}
+# (what the kernel refused once the fence was up: EPERM from it, EACCES from Landlock)
+refused() { sed -n '/display\/fence"/,$p' /run/trace | grep -aE '= -1 (EPERM|EACCES)' | sed 's/^[0-9]* *//; s/ = .*//' | cut -c1-90 | sort | uniq -c | head -5; }
+rm -f /run/without; o=$(day); o2=$(refused); [ -z "$o$o2" ]; ok "H4. a day's work behind the fence (keys, the volume, an app's window, the charger, the screen off and on, an app that holds it on, the lid, the monitors, its end): all of it, and nothing refused" $? "$o / $o2 / $(cat /run/rudolf/display/log)"
+# the calls made behind the fence, against the list
+sed -n '/display\/fence"/,$p' /run/trace | sed -n 's/^[0-9]* *\([a-z0-9_]*\)(.*/\1/p' | sort -u > $T/used
+SEEN=$(sed -n '/\/\* 1\. /,/define FENCE_SEEN/p' $SYS/rudolf-display-fence.inc | sed '/^#else/,/^#endif/d; /^#ifdef/d' | grep -o 'SYS_[a-z0-9_]*' | sed 's/SYS_//'); [ "$(echo "$SEEN" | wc -l)" = "$(sed -n 's/^#define FENCE_SEEN \([0-9]*\).*/\1/p' $SYS/rudolf-display-fence.inc)" ]; ok "H5. the list's first part has as many calls as it says" $? "$SEEN"
+dayoff() { D9=$(cat $T/daypid); kill -9 $D9 2>/dev/null; w8 "[ ! -e /proc/$D9 ] || grep -q '^State:	Z' /proc/$D9/status 2>/dev/null" 30; }
+dayoff; i=0; bad=; said=; for c in $SEEN; do echo $((100 + i)) > /run/without; o=$(day); o2=$(refused | head -1); dayoff; [ -n "$o$o2" ] && said="$said $c: ${o:-refused};" || bad="$bad $c"; i=$((i+1)); done; [ -z "$bad" ] && [ $i -ge 19 ]; ok "H6. each of its $i calls taken out in turn: noticed each time" $? "not noticed:$bad"; echo "  ($said )"
+i=0; bad=; said=; for c in $(sed -n '/^static const struct cf_rule FENCE_FILES/,/^};/p' $SYS/rudolf-display-fence.inc | sed -n 's/^	{ \([^,]*\),.*/\1/p' | tr -d ' "'); do echo $i > /run/without; o=$(day); o2=$(refused | head -1); dayoff; [ -n "$o$o2" ] && said="$said $c: ${o:-refused};" || bad="$bad $c"; i=$((i+1)); done; [ -z "$bad" ] && [ $i = 8 ]; ok "H7. each of its $i folders taken out in turn: noticed each time" $? "not noticed:$bad"; echo "  ($said )"
+rm -f /run/without; exec 5>&- 6>&-; rm -f /dev/input/event5 /dev/input/event6; umount /sys/class $D; mknod /dev/input/event0 c 1 3; rm -f /run/rudolf/power-now
+# the switch, rudolfd's own
+put $T/good; mkdir -p /persist/etc; echo off > /persist/etc/rudolf-confine; new; isuser && [ "$(st Seccomp)" = 0 ] && fence off && [ ! -s /run/health ] && work; ok "H8. switched off (the word rudolfd's confinement has): no fence, rdisplay all the same" $? "$(st Seccomp) $(cat /run/rudolf/display/log /run/health)"; off_
+echo log > /persist/etc/rudolf-confine; tkn $T/fenced; echo "$o" | grep -q '^CAN\|^suid' || ! echo "$o" | grep -qx done; ok "H9. ...\"log\": nothing refused" $? "$o"; rm -f /persist/etc/rudolf-confine
+# a kernel without one of them
+for w in "files:__NR_landlock_create_ruleset:calls" "calls:SYS_seccomp:files"; do N1=${w%%:*}; W=${w##*:}; X=${w#*:}; X=${X%:*}; cp $SYS/rudolf-*.h $SYS/rudolf-*.inc $T/m/; sed -i "s/syscall($X,/syscall(9999,/g" $T/m/rudolf-confine.h $T/m/rudolf-display-fence.inc
+	gcc -O1 -w -o $T/m/rd -I$T/m -x c - -x none -lX11 $L/libXtst.so.6 $L/libXfixes.so.3 $L/libXrandr.so.2 -lm < $SYS/rudolf-display.c && put $T/m/rd; new; isuser && fence "$W" && grep -q '^--health security the display (rudolf-display) runs as its own user, but its fence is not whole' /run/health && work; ok "H10. a kernel that cannot hold its $N1: the other wall stands ($W), as rdisplay, said in the health log, and it works" $? "$(rudolf-display --read fence) $(cat /run/health /run/rudolf/display/log)"; off_; done
+put $T/good; new; mount -t tmpfs -o mode=0755 none /dev/input; mknod /dev/input/event0 c 1 3; w8 '! kill -0 $DISP 2>/dev/null' 60; wait $DISP; R=$?; grep -q 'another folder now' /run/rudolf/display/log; o=$?; disp_keep; w8 '[ -e /run/rudolf/display/ready ]'; [ $R = 4 ] && [ $o = 0 ] && isuser && [ "$(stat -c %g /dev/input/event0)" = 960 ] && fence "files calls"; ok "H11. /dev/input made anew (the kernel's way when the last device goes): started again for it, as rdisplay behind the fence" $? "$R $o $(cat /run/rudolf/display/log)"; off_; umount /dev/input
 # ---- G. a real keyboard
 if [ "$DISPUSER_HOST" = 1 ] && [ -e /dev/uhid ]; then
 	umount /dev/input; mount --bind $T/real /dev/input; mount -o remount,rw /dev/input 2>/dev/null

@@ -126,11 +126,17 @@ disp_as_root() {   # WHY
 	disp_start
 	rudolfd --health security "the display (rudolf-display) could not run as its own user ($1), so it runs as root until the next start, as before 1.6.5" >/dev/null 2>&1
 }
+# (Part 8, item 2) its fence (rudolf-display-fence.inc): not whole on this kernel: said, and never a reason to run it as root
+disp_fence() {
+	DISPF=$(rudolf-display --read fence 2>/dev/null); echo "rdisplay fence: ${DISPF:-none}" > /run/rudolf/display-as
+	case "$DISPF" in "files calls"|off|log) ;;   # (whole; or switched so, as rudolfd's confinement: rudolf.confine=)
+	*) rudolfd --health security "the display (rudolf-display) runs as its own user, but its fence is not whole on this kernel (${DISPF:-none}): the rest of what holds it is as it should be" >/dev/null 2>&1;; esac
+}
 disp_settle() {
 	[ -z "$DISPAS" ] || return 0
 	read U _ < /proc/uptime; E=$((${U%.*} + 6))   # (5 s at least; it takes some hundredths)
 	while [ ! -e /run/rudolf/display/ready ] && [ ! -e /run/rudolf/display/denied ] && kill -0 $DISP 2>/dev/null && [ ${U%.*} -lt $E ]; do sleep 0.05; read U _ < /proc/uptime; done
-	if [ -e /run/rudolf/display/ready ] && kill -0 $DISP 2>/dev/null; then DISPAS=user; echo rdisplay > /run/rudolf/display-as; rudolf-display --read log 2>/dev/null | tail -n 5; return 0; fi   # (what it says at its start, kept with this start's log)
+	if [ -e /run/rudolf/display/ready ] && kill -0 $DISP 2>/dev/null; then DISPAS=user; echo rdisplay > /run/rudolf/display-as; rudolf-display --read log 2>/dev/null | tail -n 5; disp_fence; return 0; fi   # (what it says at its start, kept with this start's log)
 	if [ -e /run/rudolf/display/denied ]; then WHY="it may not open its devices: $(rudolf-display --read denied | tr -c 'a-z0-9' ' ')"; elif kill -0 $DISP 2>/dev/null; then WHY="it did not come up in 5 s"; else WHY="it did not start"; fi
 	rudolf-display --read log 2>/dev/null | tail -n 5; kill -9 $DISP 2>/dev/null; disp_as_root "$WHY"
 }

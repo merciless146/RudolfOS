@@ -3,6 +3,7 @@
  * way to root. Now "rudolf-display --user ..." is started by root (the session) and, before it opens the display or a device, is the
  * user rdisplay (960) for good: its own group alone, no capability and none to be had (the bounding set empty), no new privileges,
  * nothing open, nothing of the session's environment. It is one process, as before: what a key or a frame passes through is the same.
+ * Behind that, what a user could still do is taken away too, once it is running: rudolf-display-fence.inc.
  *
  * What it needs is given by root just before (give_*): the input devices (the group rdisplay's; a controller, which the accounts may
  * read too, is rdisplay's as its owner), a backlight's bl_power, the list of the apps that hold the screen on, and on the software
@@ -20,6 +21,8 @@ static gid_t disp_gid = DISP_UID;
 /* the input devices there are now: given to rdisplay as udev's rule gives one that comes */
 static void give_devices(void)
 {
+	/* (a computer with no input device yet: the folder is made now, so that the fence can name it; the kernel uses it as it is) */
+	if (mkdir("/dev/input", 0755)) {}
 	DIR *d = opendir("/dev/input"); struct dirent *e;
 	while (d && (e = readdir(d))) {
 		if (strncmp(e->d_name, "event", 5)) continue;
@@ -117,6 +120,7 @@ static int become_user(int input_only)
 	int alone = !end_all(DISP_UID); if (!alone) fprintf(stderr, "rudolf-display: an earlier process of %s would not end: its folder is put aside, not removed\n", DISP_USER);
 	if (folder_make(DISP_UID, disp_gid, alone)) return no_way("no folder");
 	give_devices(); give_screen(!input_only); if (!input_only) console(0);
+	fence_mode = cf_mode_read("on", FENCE_SWITCH);
 	/* nothing open, nothing of the session's environment but the display's name and how often it is drawn */
 	const char *d = getenv("DISPLAY"), *f = getenv("RUDOLF_FPS"); char dv[64], fv[16]; snprintf(dv, sizeof dv, "%s", d ? d : ":0"); snprintf(fv, sizeof fv, "%s", f ? f : "");
 	clearenv(); setenv("DISPLAY", dv, 1); if (*fv) setenv("RUDOLF_FPS", fv, 1);
@@ -163,9 +167,10 @@ static void runbg(const char *script, const char *a, const char *b)
 	if (p > 0) waitpid(p, NULL, 0);
 }
 static long long ask_until[DK_N], ask_at;   /* (asked again until then: rudolfd starts at the same time as the display) */
-static int ask_send(int k)
+static int ask_send(int k)   /* (k 0: only the socket, made before the fence, which lets none be made) */
 {
 	static int s = -1; if (s < 0) s = socket(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+	if (!k) return s;
 	struct sockaddr_un a = { .sun_family = AF_UNIX }; snprintf(a.sun_path, sizeof a.sun_path, "%s", DISP_ASK); unsigned char b = (unsigned char)k;
 	return s >= 0 && sendto(s, &b, 1, MSG_DONTWAIT | MSG_NOSIGNAL, (struct sockaddr *)&a, sizeof a) == 1 ? 0 : -1;
 }

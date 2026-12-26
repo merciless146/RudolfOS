@@ -1,7 +1,7 @@
 # 1.6.5 (docs/plan-1.6.5.md Part 8): rudolf-display, the window manager of the Chromium and Lite desktops and every engine's keyboard and
 # mouse, not as root.
-#   - host: dispuser165_t.sh (who it is, what it reaches when taken over, its keys, each right taken away, hostile windows, a real
-#     keyboard) and the window manager's own suites that no other workflow runs;
+#   - host: dispuser165_t.sh (who it is, what it reaches when taken over, its keys, each right taken away, hostile windows, its fence
+#     and each entry of the fence's lists taken out, a real keyboard) and the window manager's own suites that no other workflow runs;
 #   - qemu: wm165_t.py, on each engine and the software display: the newest beta (or the release named) with main's window manager and
 #     with this tree's (wm165/base.sh), measured in turns in one virtual machine, and this tree's checked in the real system;
 #   - start: cfg164_t.py, the same two: the computer's idle memory and the start-up (Part 8's gates).
@@ -10,10 +10,10 @@ name: Window manager without root (check)
 on:
   push:
     branches: ['wm165-*']
-    paths: ['.github/workflows/wm165-check.yml', 'iso/qt/sb/wm165_t.py', 'iso/qt/sb/cfg164_t.py', 'iso/qt/sb/wm165/**', 'iso/qt/host/dispuser165_t.sh', 'iso/qt/host/fixtures/disp*165*', 'iso/qt/host/fixtures/hostwin165.c',
-      'iso/sys/rudolf-display*', 'iso/sys/rudolf-dispfile.h', 'iso/sys/rudolfd-keys.inc', 'iso/sys/root/usr/lib/rudolf/session', 'iso/systools/adddisplay.sh']
+    paths: ['.github/workflows/wm165-check.yml', 'iso/qt/sb/wm165_t.py', 'iso/qt/sb/cfg164_t.py', 'iso/qt/sb/wm165/**', 'iso/qt/host/dispuser165_t.sh', 'iso/qt/host/fixtures/disp*165*', 'iso/qt/host/fixtures/hostwin165.c', 'iso/qt/host/fixtures/ev*165*', 'iso/qt/host/fixtures/fence*165*',
+      'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-display*', 'iso/sys/rudolf-dispfile.h', 'iso/sys/rudolfd-keys.inc', 'iso/sys/root/usr/lib/rudolf/session', 'iso/systools/adddisplay.sh']
   pull_request:
-    paths: ['iso/sys/rudolf-display*', 'iso/sys/rudolf-dispfile.h', 'iso/sys/rudolfd-keys.inc', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
+    paths: ['iso/sys/rudolf-confine.h', 'iso/sys/rudolf-display*', 'iso/sys/rudolf-dispfile.h', 'iso/sys/rudolfd-keys.inc', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
       'iso/sys/root/usr/lib/rudolf/joyperm', 'iso/sys/rudolfd-users.inc', 'iso/systools/adddisplay.sh', 'iso/qt/host/dispuser165_t.sh', 'iso/qt/host/fixtures/disp*165*', '.github/workflows/wm165-check.yml']
   workflow_dispatch:
     inputs:
@@ -32,7 +32,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xinput xdotool x11-utils x11-xserver-utils gcc busybox zlib1g-dev libx11-dev libxtst-dev libxfixes-dev libxrandr-dev >/dev/null
+          sudo apt-get install -y -qq xvfb xinput strace xdotool x11-utils x11-xserver-utils gcc busybox zlib1g-dev libx11-dev libxtst-dev libxfixes-dev libxrandr-dev >/dev/null
           sudo modprobe uinput; sudo modprobe uhid; ls -l /dev/uinput /dev/uhid
       - name: Not root (dispuser165_t.sh)
         # (systemd here would act on the volume and power keys itself)
