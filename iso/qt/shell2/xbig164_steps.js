@@ -30,7 +30,7 @@ const STEPS = String.raw`(function(){
   await exp();__xb164files();await wait(300);const big=__xb164dir();
   let t=await go(big,'list');let a={ms:Math.round(t),made:rows().length,first:names().slice(0,2),stat:stat()};
   ok('1. the details view: the first rows of 20,000 shown in under 500 ms (every row was made: 3 to 5 s), few rows made',t<500&&a.made>10&&a.made<400&&a.first.join()==nm(0)+','+nm(1),a);
-  ok('2. the status line counts all of them: "20000 item(s)"',/^20000 item\(s\)/.test(stat()),stat());
+  ok('2. the status line counts all of them: "20000 items"',/^20000 items/.test(stat()),stat());
   await scrollTo('end');a={seen:seen(),made:rows().length};
   ok('3. scrolled to its end: the last file is in view, and still only a few rows made',a.seen.includes(nm(N-1))&&a.made<400,{seen:a.seen.slice(-3),made:a.made});
   await scrollTo(box().scrollHeight/2);a={seen:seen()};const mid=a.seen.map(n=>+n.slice(4,9));

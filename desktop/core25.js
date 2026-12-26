@@ -158,8 +158,10 @@ const fsTop=()=>CHOME&&USER?homePath():['C:'];
 const pCanon=a=>CHOME&&USER&&Array.isArray(a)&&a[0]==='C:'&&a[1]!=='USERS'?[...homePath(),...a.slice(1)]:a;
 function pShow(a){if(!Array.isArray(a))return String(a==null?'':a);
  if(!CHOME||!USER||a[0]!=='C:')return a.join('\\');
- let r;if(a[1]==='USERS'){if(a.length<3)return'Users';if(a[2]!==uname())return['Users',...a.slice(2)].join('/');r=a.slice(3)}else r=a.slice(1);
- const T=typeof HD_TOP=='object'&&HD_TOP?HD_TOP:{};return['Home',...r.map((x,i)=>i==0&&T[x]?T[x]:x)].join('/')}
+ let r,h='Home';if(a[1]==='USERS'){if(a.length<3)return'Users';if(a[2]!==uname())h='Users/'+pUser(a[2]);r=a.slice(3)}else r=a.slice(1);
+ const T=typeof HD_TOP=='object'&&HD_TOP?HD_TOP:{};return[h,...r.map((x,i)=>i==0&&T[x]?T[x]:x)].join('/')}
+/* (1.6.5 Part 18, item 4: an account's folder in Users by the account's own name, "Ann", not C:'s capitals; a name C: had to change is left) */
+function pUser(k){try{const a=ACCTS.find(x=>acUname(x)===k);return a&&String(a.n).toUpperCase()===k?String(a.n):k}catch(e){return k}}
 /* (the folder above: with no drive, never above the home, nor above Users for another account's) */
 function pUp(a){if(!Array.isArray(a))return a;if(!CHOME||!USER||a[0]!=='C:')return a.length>1?a.slice(0,-1):a;
  a=pCanon(a);const fl=a[1]==='USERS'&&a[2]===uname()?3:2;return a.length>fl?a.slice(0,-1):a.length<=2?homePath():a}
@@ -171,11 +173,13 @@ const pShowD=a=>pShow(a)+(!CHOME&&Array.isArray(a)&&a.length==1?'\\':'');
 /* (a folder's own name for a label: the home is "Home", its six folders as the disk names them) */
 function pName(a,none){if(!Array.isArray(a)||!a.length)return none||'';const k=a[a.length-1];if(!CHOME||!USER||a[0]!=='C:')return k;
  if(a.length==1||(a.length==3&&a[1]==='USERS'&&a[2]===uname()))return'Home';if(a.length==2&&a[1]==='USERS')return'Users';
- const T=typeof HD_TOP=='object'&&HD_TOP?HD_TOP:{};return(a.length==4&&a[1]==='USERS'&&a[2]===uname()&&T[k])||(a.length==2&&T[k])||k}
+ const T=typeof HD_TOP=='object'&&HD_TOP?HD_TOP:{};return a.length==3&&a[1]==='USERS'?pUser(k):(a.length==4&&a[1]==='USERS'&&T[k])||(a.length==2&&T[k])||k}
 /* (1.6.4, track A2 item 15; the owner, 2026-12-22: "it should keep the case") a name made or renamed in the account's home kept on the
    disk keeps the case typed, as every Linux app then sees it (package.json renamed stayed package2.json, not PACKAGE2.JSON); C:'s own
-   folders, other accounts' and an account kept in the browser's storage keep C:'s capitals. dir: the folder's path on C:. */
-function caseKept(dir){try{if(typeof hdOn!='function'||!hdOn()||!Array.isArray(dir))return false;const h=homePath();return dir.length>=h.length&&h.every((x,i)=>x===dir[i])}catch(e){return false}}
+   folders and an account kept in the browser's storage keep C:'s capitals. dir: the folder's path on C:. (1.6.5 Part 18, item 4: a path of
+   before, C:\X, is X in the home; and another account's folder on the disk, open to an administrator, keeps the names typed too.) */
+function caseKept(dir){try{if(typeof hdOn!='function'||!hdOn()||!Array.isArray(dir))return false;dir=pCanon(dir);const h=homePath();if(dir.length>=h.length&&h.every((x,i)=>x===dir[i]))return true;
+ return dir[0]==='C:'&&dir[1]==='USERS'&&dir.length>2&&[...AC_OTHERS.values()].some(x=>x.disk&&x.name===dir[2])}catch(e){return false}}
 /* (review of #1494) one name must never keep its case: "__proto__". Every folder of C: is a plain object, and that name leads to the
    object all of them share, so a ZIP's folder "__proto__" unpacked as written put its files into every folder of the page at once.
    In capitals, as C: always made it, it is an ordinary name. */

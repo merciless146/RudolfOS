@@ -25,6 +25,8 @@ from smbui_rd import SharePages
 from side_rd import Places
 from drives_rd import Drives
 from files_rd import Files
+from xlist_rd import XList
+XLIST = XList(D)   # (1.6.5 Part 18, item 4, DIR/xlist: the free space of the disk and of a drive, for File Explorer's status line: fixtures/xlist_rd.py)
 FILES = Files(D)   # (1.6.4, track NF, DIR/filesrd: File Explorer's own folder on the disk and the page's databases, answered as rudolfd-home.inc and api_idbm do: fixtures/files_rd.py)
 DRIVES = Drives()   # (1.6.4 Part 20, track DP, DIR/drives: opening a drive inside this computer, answered as rudolfd's mount and disks: fixtures/drives_rd.py)
 PHONES = Phones()   # (1.6.4 Part 20, item 6, DIR/phone: phones and cameras by USB, answered as rudolfd-phone.inc does)
@@ -62,7 +64,7 @@ def disk_home(h, m, w, q, b):
     def at(k):
         rel = (a.get(k) or [''])[0]; f = os.path.normpath(os.path.join(root, rel))
         return f if acct and rel and (f + os.sep).startswith(root + os.sep) and f != root else None
-    ver = lambda f: '%d-%d' % (os.stat(f).st_mtime_ns, os.path.getsize(f))
+    ver = lambda f: (lambda t: '%d.%09d-%d' % (t // 10**9, t % 10**9, os.path.getsize(f)))(os.stat(f).st_mtime_ns)   # (as rudolfd's home_ver: seconds.nanoseconds-size; File Explorer dates a file by it, 1.6.5 mtime165.js)
     if w == 'home': return h.j({'ok': True, 'supported': True})
     if not acct: return h.err(400, 'no account')
     if w == 'home/unlock' and m == 'POST':
@@ -225,6 +227,9 @@ class H(http.server.BaseHTTPRequestHandler):
                 with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])
                 return self.j({'ok': True})
             r = DRIVES.test(m, b) if w == 'test/drives' else DRIVES.handle(m, w, q, b)
+            if r: return self.j(r[1], r[0])
+        if rd('xlist') is not None:   # (1.6.5 Part 18, item 4: fixtures/xlist_rd.py)
+            r = XLIST.handle(m, w, q, b)
             if r: return self.j(r[1], r[0])
         if rd('side') is not None:   # (1.6.4 Part 20, item 9, DIR/side: fixtures/side_rd.py; test/side's "event": a line of rudolfd's events, DIR/event)
             if w == 'test/side' and m == 'POST' and json.loads(b or b'{}').get('event'):
