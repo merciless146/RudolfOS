@@ -45,6 +45,8 @@ Every change, newest first, for those who build and check Rudolf OS.
   home kept as a reference until opened is drawn by its name and type (base_v24.html fType, fIcon); 💽 "· on the disk" stays for what opens
   read-only. Guest, an account in the browser's storage and the browser-only version keep metaScan's dates. mtime165_t.js 15/15 (4/15 on
   main); 20,000 files of the home sorted by Modified in about 100 ms; homelazy164_t.js 27/27 and xbig164_t.js 21/21, their times unchanged.
+- **Planned: the rest of File Explorer's gaps** against Mint's and Windows 11's (plan-1.6.5 Part 18; the owner, 2026-12-26): what the beta closed, the
+  keys still missing by name, grouping the list and the icons' size (item 6), and which task builds what. Nothing built yet.
 - **The native desktop's pop-ups, sliders and power dialog no longer wait for rudolfd** (plan-1.6.5 Part 6, item 4, second half). The volume's,
   brightness's, network's, sharing's and quick settings' pop-ups and the power dialog open at once with what is known and are drawn again when
   the answer is in, as the page's (osd31.js, net31.js, boot30.js); a slider's values and the mutes go from a thread of their own, one at a time,
