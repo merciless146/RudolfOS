@@ -358,7 +358,7 @@ function hdRfPlan(o){const out=[],lzRel=[...HD.lzo.keys()],watched=r=>!!(o.tick&
    taken for one a Linux app had deleted; dlview164_t.js) */
 async function hdRfRead(plan,gen){for(let k=0;k<3;k++){await HD.chain;const c0=HD.chain,res=new Array(plan.length);let i=0,bad=0;
   const one=async()=>{while(i<plan.length&&!bad){const j=i++,x=plan[j];
-    try{res[j]=await rd('home/'+(x.t?'tree':'list')+'?'+hdQ()+'&nodot=1'+(x.r?'&path='+encodeURIComponent(x.r):''))}catch(e){res[j]=null}}};
+    try{res[j]=await rd((x.t?'home/tree?':'home/list?')+hdQ()+'&nodot=1'+(x.r?'&path='+encodeURIComponent(x.r):''))}catch(e){res[j]=null}}};
   await Promise.all([one(),one(),one(),one()]);if(gen!==HD.gen||!hdOn())return null;if(HD.chain===c0)return res}return null}
 async function hdRefresh(o){o=o||{};if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen;
  try{const plan=hdRfPlan(o);if(!plan.length)return;const got=await hdRfRead(plan,gen);if(!got)return;
