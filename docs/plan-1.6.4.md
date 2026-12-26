@@ -4568,7 +4568,7 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
    a save 6 ms, the address bar three levels in, rename, cut/paste, delete and Restore, copy, compress, search, Recent, the chooser,
    nothing lost on the disk), `hometwo164_t.js` and `hdfill164_t.js` changed to the new order (7/7 each), in the sign-in check.
    **(b)** comes mostly with (a): a save compares what the page holds, which is now what was opened; left for (b): a folder read whole
-   (search of the whole home) stays in the page until sign-out. **(c)** next: the 15 s re-read still reads the whole tree (cut at
+   (search of the whole home) stays in the page until sign-out. **(c)** built in 1.6.5 (docs/plan-1.6.5.md Part 16 item 2). Before it: the 15 s re-read still read the whole tree (cut at
    200,000: a new top folder after the cut is not seen until (c)). **Reviewed 2026-12-24 (a Claude session, in the
    combined PR of #1505 to #1507), and mended:** a folder not read yet was taken for an empty one by a copy or a move to a drive
    (xfer61.js: the move then took the original away, into `.Trash`), the desktop's own paste and drop (deskxfer61.js), "to a folder on

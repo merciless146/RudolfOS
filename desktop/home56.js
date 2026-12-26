@@ -338,31 +338,57 @@ function hdSyncFor(acct,home,old){const now=hdWalk(home,[],new Map());
    own was still on its way: a file just kept in Downloads was not in that tree, so this took it for one a Linux app had deleted and
    removed it from the page; the save then landed and put it back in the snapshot, so no later re-read brought it back (dlview164_t.js).
    A tree is used only if no save was queued while it was read: else it is read again (three times at most, then at the next re-read) */
-async function hdTreeSettled(gen){for(let k=0;k<3;k++){await HD.chain;const c0=HD.chain;const t=await rd('home/tree?'+hdQ()+'&nodot=1');
-  if(gen!==HD.gen||!hdOn())return null;if(HD.chain===c0)return t}return null}
-async function hdRefresh(){if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen;
- try{const t=await hdTreeSettled(gen);if(!t)return;
+/* (1.6.5 Part 16 item 2, track A2 item 7(c)) the home is read again by the folders the page has read, never the whole home: rudolfd walked
+   all of it every 15 s in every page (238,334 files: 0.8 s, the page frozen 0.57 s), to throw away what is below folders not read yet.
+   hdRfPlan: which requests. A read folder with nothing "not read yet" below it is read whole (home/tree of it, one request: a home read
+   whole, as after a search of all of it, is the one tree of the home, as before); one with folders not read yet below it is listed one
+   level (home/list) and its read sub-folders planned in turn. What a request covers is all that may be taken for deleted: a listing
+   says only what is in that one folder, a tree all below it, and one cut short ("more") nothing. The 15 s re-read (tick) leaves out
+   a folder that fs/watch is telling about now (fswatch64.js's fwLive: inotify, one level), which reads it when it changes (only); any
+   other call (a restore, another window's save, Bluetooth's received file) reads every folder read, watched or not */
+function hdRfPlan(o){const out=[],lzRel=[...HD.lzo.keys()],watched=r=>!!(o.tick&&typeof fwLive=='function')&&fwLive({grant:'',path:HD_ROOT+HD.acct+(r?'/'+r:'')});
+ const lzBelow=r=>lzRel.some(k=>r?k.startsWith(r+'/'):true);
+ if(o.only){for(const r of new Set(o.only)){const v=r?node(hdCPath(hdParts(r))):HOME;if(isDir(v)&&!HD.lz.has(v))out.push({r,t:0})}return out}
+ const visit=(r,v)=>{if(!lzBelow(r)&&!HD.part.has(v)&&!watched(r)){out.push({r,t:1});return}
+  if(!watched(r))out.push({r,t:0});
+  for(const k in v){const c=v[k];if(!isDir(c)||HD.lz.has(c))continue;const cr=r?r+'/'+k:hdRel([k]);if(hdHid(k))continue;visit(cr,c)}};
+ visit('',HOME);return out}
+/* the requests of a plan, four at a time; a set read while a save of the page's own was on its way is read again (three times at most):
+   (1.6.4 Part 21, item 9: the owner's test on r2026121907: a file just kept in Downloads was not in a tree read meanwhile, so it was
+   taken for one a Linux app had deleted; dlview164_t.js) */
+async function hdRfRead(plan,gen){for(let k=0;k<3;k++){await HD.chain;const c0=HD.chain,res=new Array(plan.length);let i=0,bad=0;
+  const one=async()=>{while(i<plan.length&&!bad){const j=i++,x=plan[j];
+    try{res[j]=await rd('home/'+(x.t?'tree':'list')+'?'+hdQ()+'&nodot=1'+(x.r?'&path='+encodeURIComponent(x.r):''))}catch(e){res[j]=null}}};
+  await Promise.all([one(),one(),one(),one()]);if(gen!==HD.gen||!hdOn())return null;if(HD.chain===c0)return res}return null}
+async function hdRefresh(o){o=o||{};if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen;
+ try{const plan=hdRfPlan(o);if(!plan.length)return;const got=await hdRfRead(plan,gen);if(!got)return;
   if(HD.rrg!==gen){HD.rrg=gen;HD.rr=0;HD.dlSaid=0}HD.rr++;
-  const disk=new Map((t.items||[]).filter(i=>!i.p.split('/').some(hdHid)).map(i=>[i.p,i]));const now=hdWalk(HOME,[],new Map());let ch=0;
-  hdDlCheck(disk,now);const cut=t.more?hdCutAt(t.items||[]):null;
-  /* (track A2 item 7(a)) nothing below a folder not read yet (it is read when opened); a new folder outside the desktop's own comes as
-     one not read yet. What changed is found first, then taken in order of depth */
+  /* disk: every entry the requests gave, with the listing it came from; cover: what may be taken for deleted (a listing cut short, or a
+     request that failed, covers nothing) */
+  const disk=new Map(),trees=[],lists=new Set(),cut=new Set();let more=0;
+  plan.forEach((x,j)=>{const t=got[j];if(!t)return;if(t.more){more=1;if(x.t)hdCutAt(t.items||[]).forEach(c=>cut.add(c))}
+   for(const i of t.items||[]){if(i.p.split('/').some(hdHid))continue;if(!x.t&&i.d&&!disk.has(i.p))disk.set(i.p,Object.assign({},i,{one:1}));else disk.set(i.p,i)}
+   if(!t.more){if(x.t)trees.push(x.r);else lists.add(x.r)}});
+  const under=(r,T)=>T===''||r.startsWith(T+'/'),covers=r=>{const k=r.lastIndexOf('/');return lists.has(k<0?'':r.slice(0,k))||trees.some(T=>under(r,T))};
+  const now=hdWalk(HOME,[],new Map());let ch=0;hdDlCheck(disk,now);
+  /* (track A2 item 7(a)) nothing below a folder not read yet (it is read when opened); a new folder outside the desktop's own, or one a
+     listing found (what is in it not known), comes as one not read yet. What changed is found first, then taken in order of depth */
   const lzm=new Map(),lzUnder=r=>{const k=r.lastIndexOf('/');if(k<0)return false;const pr=r.slice(0,k);let v=lzm.get(pr);if(v===undefined){const ps=HD.snap.get(pr);v=!!(ps&&ps.u)||lzUnder(pr);lzm.set(pr,v)}return v};
   const cand=[];for(const[r,i]of disk){if(HD.lzo.size&&lzUnder(r))continue;const s=HD.snap.get(r);if(i.d?!s:!(s&&s.ver===i.v))cand.push([r,i])}
-  if(HD.lzo.size)cand.sort((a,b)=>a[0].length-b[0].length);
-  for(const[r,i]of cand){if(HD.lzo.size){lzm.clear();if(lzUnder(r))continue}const s=HD.snap.get(r);
+  cand.sort((a,b)=>a[0].length-b[0].length);
+  for(const[r,i]of cand){lzm.clear();if(lzUnder(r))continue;const s=HD.snap.get(r);
    if(i.d){if(!s){const parts=hdParts(r);let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}const nm=parts.at(-1);
-     if(!hdOwn(o,nm)&&(hdLzZone(r)||cut&&cut.has(r)))o[nm]=hdLzMark({},r);else{if(!isDir(o[nm]))o[nm]={};HD.snap.set(r,{d:1})}ch++}continue}
+     if(!hdOwn(o,nm)&&(i.one||hdLzZone(r)||cut.has(r)))o[nm]=hdLzMark({},r);else{if(!isDir(o[nm]))o[nm]={};HD.snap.set(r,{d:1})}ch++}continue}
    const n=now.get(r);if(s&&n&&n.v!==s.v)continue;   /* changed here too: the next save decides */
    const parts=hdParts(r);let v;if(hdLarge(i))v=hdRef(r,i.s);else{try{v=hdValue(parts.at(-1),await hdRead(r))}catch(e){continue}}
    let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v;HD.snap.set(r,{v,ver:i.v});ch++}
   /* (1.6.4: a listing cut short says nothing about what it left out: nothing is taken for deleted) */
-  if(t.more)hdTooBig(HD.acct);
-  if(!t.more)for(const[r,s]of[...HD.snap]){if(disk.has(r))continue;const n=now.get(r);if(!n)continue;if(!s.d&&n.v!==s.v)continue;
+  if(more)hdTooBig(HD.acct);
+  for(const[r,s]of[...HD.snap]){if(disk.has(r)||!covers(r))continue;const n=now.get(r);if(!n)continue;if(!s.d&&n.v!==s.v)continue;
    const parts=hdParts(r);let o=HOME;for(const x of parts.slice(0,-1)){o=o&&o[x]}if(o&&isDir(o)){delete o[parts.at(-1)];ch++}[...HD.snap.keys()].forEach(k=>{if(k===r||k.startsWith(r+'/')){HD.snap.delete(k);HD.lzo.delete(k)}})}
   if(ch){try{EXPL.forEach(f=>f())}catch(e){}}
  }catch(e){}finally{HD.busy=0}}
-setInterval(()=>{if(hdOn()&&document.visibilityState!='hidden')hdRefresh()},15000);
+setInterval(()=>{if(hdOn()&&document.visibilityState!='hidden')hdRefresh({tick:1})},15000);
 /* (Part 21, item 9, step 3) if it happens again: files in Downloads on the disk that the page's Downloads does not have, while the
    snapshot says the page has them as they are (so no re-read would bring them back) and nothing of the page's is waiting to be
    saved (a deletion not yet written is not this): taken from the disk again, and said once in System health with the counts and

@@ -18,10 +18,22 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **In a very large home folder, File Explorer no longer shows Downloads or another of your folders as empty**, and a folder with more than 200,000 items says how many of them are shown. Renaming such a folder no longer leaves files behind.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
+- Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **File Explorer reads again only the folders it has read** (1.6.5 Part 16 item 2; track A2's item 7(c) of 1.6.4). Every 15 s each page (on
+  the Native desktop, each window) asked rudolfd for the whole home and threw away what lay below folders not read yet: with 238,334 files,
+  0.8 s each time with the page frozen 0.57 s, and a home over 200,000 items was cut, so a file a Linux app deleted was never taken away
+  anywhere (homelazy164_t.js 6c, red on main). Now (home56.js hdRfPlan, hdRfRead): a folder read with nothing "not read yet" below it is
+  read whole (one home/tree of it; a home read whole is the one tree of the home, as before), one with such folders below it one level
+  (home/list), its read sub-folders in turn, four requests at a time; a listing says what may be taken for deleted only in that one folder,
+  a tree only below it, and one cut short or failed nothing; a new folder found by a listing comes as one not read yet. The 15 s re-read
+  leaves out a folder fs/watch is telling about (fswatch64.js), and a change it tells of reads that folder alone (fwHome with its place);
+  a folder gone, a window used without a stream, and every other caller read all the folders read, watched or not. No new request; the
+  requests' lists unchanged. Test stand-in `same_rd.py`: home/tree and home/list answer `path` and `nodot` as rudolfd does (its home/list
+  was always empty). `homelazy164_t.js` 27/27 (6b to 6e new; 6b to 6e fail on main).
 - **File Explorer never shows a part of a folder without saying so** (the functions check of 2026-12-24, its health.log line). rudolfd lists at
   most 200,000 entries at once, and what lay past that was missing without a word. **The desktop's own folders:** they come in one listing, so
   with more than 200,000 items in Documents, Downloads and those after it were shown as empty, C:\ and the files at the top too. What the
