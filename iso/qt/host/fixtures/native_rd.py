@@ -60,6 +60,11 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ctype='application/json'):
         b = body.encode() if isinstance(body, str) else body
+        # (1.6.5, poll165_t.sh) DIR/slow.json {"API PATH": ms, "*": ms}: the answer as it was when asked, given that much later
+        sl = rd('slow.json') if self.path.startswith('/api/') else None
+        if sl:
+            try: m = json.loads(sl); w = self.path[5:].partition('?')[0]; time.sleep(min(60000, m.get(w, m.get('*', 0) if w not in ('events/wait', 'portal/poll') else 0)) / 1000)
+            except ValueError: pass
         try:
             self.send_response(code); self.send_header('content-type', ctype); self.send_header('content-length', str(len(b))); self.end_headers(); self.wfile.write(b)
         except Exception: pass
@@ -126,6 +131,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if w == 'mobile/notes' and rd('mobnotes.json') is not None:
             import urllib.parse; since = int(urllib.parse.parse_qs(q).get('since', ['0'])[0] or 0); L = json.loads(rd('mobnotes.json'))
             return self.j({'ok': True, 'notes': [x for x in L if x['n'] > since] if since else [], 'last': max([x['n'] for x in L] or [0])})
+        # (1.6.5, poll165_t.sh) DIR/idle-ms: how long nobody has been there; DIR/power.json: GET power/status
+        if w == 'idle' and rd('idle-ms') is not None: return self.j({'ok': True, 'idle': int(rd('idle-ms'))})
+        if w == 'power/status' and rd('power.json') is not None: return self.send(200, rd('power.json'))
         if w == 'mic' and rd('mic.json') is not None and rd('hotkey') is None: return self.send(200, rd('mic.json'))
         if w == 'desktop/accounts':
             return self.j({'ok': True, 'setup': True, 'guest': True, 'last': 'uAnnA1b2', 'accounts': [{'id': 'uAnnA1b2', 'n': 'Ann', 'r': 'admin', 'key': False, 'old': False}, {'id': 'uBobC3d4', 'n': 'Bob', 'r': 'user', 'key': False, 'old': False}]})

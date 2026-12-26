@@ -108,6 +108,11 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 4. **The main loop kept free (Claude: it touches rudolfd's requests):** rudolfd's requests and file reads made asynchronously
    off the drawing thread; the test-only state file written only when a test asks for it (an environment switch), never on hover
    otherwise. (The state file was so already: `RUDOLF_NATIVE_STATE`, checked with item 1.)
+   **First half built** (task LC, `lag165-async`): the regular questions (settings, network, volume, battery, sharing, microphone, heartbeat,
+   development link, remote access, Bluetooth, a new keyboard, cellular notices, idle time, game mode, Linux apps' progress, the system
+   monitor) are asked by a thread of their own; `poll165_t.sh`, numbers in `docs/latency-1.6.5.md`. **Left, the second half:** what is asked once, as
+   something opens or changes (the volume's, brightness's and quick settings' pop-ups, the volume's slider, the power menu's other systems, the
+   settings and the app catalogue read again after a change, the wallpaper, signing out and locking), and the screen saver's look each second.
 5. **Chromium mode (Freebuff; Claude reviews):** GPU rasterization and zero-copy where the hardware does them well (a list per
    driver, from item 1's numbers), vsync left on; the page's main thread lighter: passive scroll and touch listeners, windows
    dragged with `transform` in `requestAnimationFrame`, `content-visibility` for hidden apps and windows, no style reads and

@@ -37,6 +37,7 @@ if pkg-config --exists webkit2gtk-4.1 gtk+-3.0 && gcc -O2 -w -o $T/rudolf-native
 	python3 $HERE/fixtures/native_rd.py 8605 $D > $T/nrd.log 2>&1 & RDP=$!
 	Xvfb :93 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & XV2=$!
 	export DISPLAY=:93 LIBGL_ALWAYS_SOFTWARE=1 XWM_DIR=$T/dir; w8 'xdotool getmouselocation >/dev/null 2>&1' 40
+	python3 $HERE/fixtures/xkeys.py --hold :93   # (the password's "ü" kept on a busy computer, as the other tests: without it the sign-in is refused now and then)
 	(cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state exec $T/rudolf-native --size=1280x800 --draw=soft --base=http://127.0.0.1:8605 > $T/native.log 2>&1) & NP=$!
 	st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
 	# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
