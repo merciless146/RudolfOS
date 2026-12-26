@@ -1081,7 +1081,7 @@ async function checkFp() {
     xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 480 ? 5 : 4}`); await wait(200) } await wait(300) };
   natStart('web'); await until(() => rect('body') && line('page') == 'web', 20000); await wait(1500);
   ok('P1. Fingerprinting: Standard, Strict and Off (Standard chosen); the sites set to Off listed with Remove, each named as oraFpSiteOf names it (maps.example.co.uk: example.co.uk; a name that is not a site left out)', rect('ofpm-std') && rect('ofpm-strict') && rect('ofpm-off') && rect('ofprm0') && rect('ofprm1') && !rect('ofprm2'), [rect('ofpm-std'), rect('ofprm1'), rect('ofprm2')]);
-  { await scrollTo('ofpm-strict'); click(rect('ofpm-strict')); await until(() => (SET().ofp || {}).m == 'strict', 3000); const log = (JSON.parse(LS().bd95seclog || '{}').sys || []).map(e => e.m);
+  { await scrollTo('ofpm-strict'); click(rect('ofpm-strict')); await until(() => (SET().ofp || {}).m == 'strict' && /ask setsaved/.test(acts()), 3000); const log = (JSON.parse(LS().bd95seclog || '{}').sys || []).map(e => e.m);
     ok('P2. Strict: kept at once (ofp {m: strict}, its sites kept), the native shell told (setsaved), "Ann set Oracle\'s fingerprinting protection to Strict" in the security log',
       JSON.stringify(SET().ofp) == '{"m":"strict","off":["example.com","example.co.uk"]}' && /ask setsaved/.test(acts()) && log.includes("Ann set Oracle's fingerprinting protection to Strict"), [SET().ofp, log.slice(-1)]) }
   { await until(() => rect('ofprm0') && rect('ofprm0')[2] > 1, 3000); await scrollTo('ofprm0'); click(rect('ofprm0')); await until(() => (SET().ofp || {off: []}).off.length == 1, 3000);
