@@ -10,6 +10,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
+- Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
+- Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **On the Native desktop, the volume, network and quick settings pop-ups open at once even when the computer is busy**, and the volume slider keeps up with the mouse.
 - Fixed: **On the Native desktop, the password can be typed right away when the screen locked by itself with a pop-up or a menu open.** Before, the typing went nowhere until a click.
@@ -50,6 +52,17 @@ Every change, newest first, for those who build and check Rudolf OS.
   WEEKNUM's and WEEKDAY's second value; 30 February taken for a date; "6:00 PM" not read as a time. WORKDAY, NETWORKDAYS, FACT and texts with many stars
   could hang the window: bounded, as is every list formula. Tests: `spreng_ref_t.js` 3,315 (1,428), `spreng_t.js` 229 (196), `sprofs_t.js` 40 (new), and
   `spreng_lo.py` (new): LibreOffice gives the same for 1,359 of 1,413, the rest listed with the reason.
+- **Settings › Oracle: "Try real tabs again" only when the real tabs failed** (plan-1.6.5 Part 16, item 8; the owner, 2026-12-26). The page marks
+  the row hidden unless rudolfd says failed (signin26.js .sishy), but .rmrow{display:flex} beat the mark (styles25.css), so Chromium mode and Lite
+  always drew it; Native (settings_web.c) followed the state and was right, so its page sat 37 px higher and settings_t.sh "web" failed. The
+  page is mended, Native unchanged (#1571, which made Native draw it always, is not taken). "Restart the desktop now" is as before on
+  all three. sishy165_t.js 7/7 (3/7 before), in signin163-check.yml.
+- **Native's right-click menus have no blue outline** (plan-1.6.5 Part 16, item 8; branch fb165-menus). Native drew a 2 px accent focus
+  ring round the taskbar's and clock's menus, the widget picker and the desktop's menu; Chromium's `.cmenu{outline:none}` draws none.
+  Removed the ring in `iso/sys/rudolf-native.c` (CM_RING). same_t on main: tbm-bar 3.80 %, tbm-bar-win 3.83 %, tbm-clock 5.60 %,
+  widget-picker 5.86 %, desk-menu 3.17 %; now 0.04, 0.06, 0.35, 1.65 and 0.68 %. The other tbm- cases are unchanged (tbm-start 1.29,
+  tbm-pin-notepad 0.07, tbm-pin-browser 0.33, tbm-vol 0.43, tbm-net 0.58, tbm-win 0.32); app-menu 1.58, file-menu 0.35. The keyboard's
+  selected row is still drawn on the accent colour; new case tbm-bar-kbd (Down, 0.05 %).
 - **File Explorer's status line, names and columns** (plan-1.6.5 Part 18, item 4 a, c and d; plan-1.6.4 track A2 item 20; desktop/xlist165.js). The
   status line reads "7 items · 1 selected · 174.0 GB free of 238.0 GB": the account's disk from rudolfd's dl/space (asked for at most every 20 s,
   never waited for), a drive's, a share's, a phone's or a cloud's with its own listing (fs/list now answers "free" and "total" of the folder it
@@ -60,6 +73,11 @@ Every change, newest first, for those who build and check Rudolf OS.
   the old way, in another account's folder opened by an administrator and in the apps' Save as. A heading's edge dragged sizes its column, a double
   click fits it (rows not made too), kept for the account (bd95xcol:<id>). xlist165_t.js 35/35 (5/35 on main), Lite 33/33, Native 32/32 (0.08 % from
   Chromium's picture), in xfer-check.yml; rudolfd's figures the same as df's (fsuser164_t.sh 47 to 49, fsxfer161_t.sh 16).
+- **A maximised Oracle window keeps all 4 px of its page at each side on the Native desktop** (plan-1.6.5 Part 16, item 12).
+  Chromium draws no 4 px edge of its own while its window is maximised, so `oracle_cut` (`rudolf-native.c`) cuts none then and
+  the 4 px again when restored; the 28 px band above stays in both, as `xf_cut` does in `rudolf-display.c`. A window restored after
+  leaving full screen from maximised now goes back to its old size, not the screen's (`wm_fullscreen`). Test: `oracle_native_t.sh`
+  3l (maximised page 1274x718, was 1282x726; restored 860x555 both).
 - **True dates in File Explorer, and a small file drawn as a file** (plan-1.6.5 Part 18, item 4b; plan-1.6.4 track A2 items 19 and 18;
   desktop/mtime165.js). "Modified" was when the page first saw a file (core25.js metaScan, Date.now()), and a folder had none. For an account
   whose files are on the disk, fileMeta now gives the disk's own mtime: a file whose value is the one the snapshot holds is dated by its

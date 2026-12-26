@@ -1029,10 +1029,20 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    notification when the driver goes back to the open one), the Native Vivobook check's times and window sizes. Red on GitHub and
    passing in a cloud session: Starport GE's start (27/27 twice), Phone screen without Linux (3/3 alone).
    **Real differences of Native's looks, the same numbers in both places, to be mended in Native** (Freebuff's since 2026-12-26, branch
-   fb165-menus; the notification centre's row is not in it: it waits for the owner)**:** a blue outline around the taskbar's,
-   the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %); the notification centre's top row ("Clear
-   all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness, for
-   the owner to decide); the web pages of native Settings (2 to 3.5 %).
+   fb165-menus; the notification centre's row is not in it: it waits for the owner): a blue outline around the taskbar's,
+   the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %) — **menus: built (branch fb165-menus, PR 1564).**
+   Native drew a focus ring that the page's `.cmenu{outline:none}` never draws; removed, and same_t now checks the keyboard's
+   selected row (tbm-bar-kbd 0.05 %). tbm-bar 3.80 % to 0.04 %, tbm-bar-win 3.83 % to 0.06 %, tbm-clock 5.60 % to 0.35 %,
+   widget-picker 5.86 % to 1.65 %, desk-menu 3.17 % to 0.68 %; every other tbm- case as on main (tbm-start 1.29 %, tbm-pin-notepad
+   0.07 %, tbm-pin-browser 0.33 %, tbm-vol 0.43 %, tbm-net 0.58 %, tbm-win 0.32 %). Not done here: the notification centre's top row
+   ("Clear all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness,
+   for the owner to decide); the web pages of native Settings (2 to 3.5 %).
+   **Settings' web page (Oracle): mended in the page, not in Native** (2026-12-26). "Try real tabs again" was always drawn in Chromium mode by a fault of
+   the page's own style; the owner: "it should show only when real tabs have failed", as Native had it. An exception to "Chromium is never
+   changed", at the owner's word. `sishy165_t.js`.
+   **Left, found in the review of PR 1564:** with High contrast on, Chromium mode's menus have a 2 px white border and a 3 px yellow focus ring
+   (styles25.css `html.hc`), Native's a thin border and no ring (before: the same thin border and the blue ring; tbm-bar and tbm-clock with
+   `cb: 'contrast'` differ by 12 to 17 %, 13 to 20 % before).
    `oracle-native-check` was green with its case 6b failing: a gate since #1513.
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
@@ -1058,6 +1068,11 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
 12. **On Native, a maximised Oracle loses 4 px of its page at each side** (found on 2026-12-24, small; Freebuff's since 2026-12-26, branch
    fb165-oramax): Chromium draws no edge of its own
    when maximised, and `oracle_client` cuts its 4 px all the same. As `rudolf-display` does it since 1.6.4: no edge cut then.
+   **Built (2026-12-26, Freebuff, branch `fb165-oramax`; waits on the owner's merge).** `oracle_cut()` in `iso/sys/rudolf-native.c`
+   cuts no edge while the window is maximised (Chromium's 4 px edges are page then) and the 4 px again when restored; the 28 px band
+   above stays in both, as `xf_cut` does in `rudolf-display.c`. Also (`wm_fullscreen`), a window restored after leaving full screen
+   from maximised now goes back to its old size, not the screen's. Test: `oracle_native_t.sh` 3l (maximised page 1274x718, was
+   1282x726; restored 860x555 both).
 
 13. **The seconds before the kernel, measured** (task FC-W of the functions check; 2026-12-25). The ThinkPad (T14 Gen 1, Secure Boot,
    r2026122414) took 37 s before the kernel from fully off and 26 s after a restart. **Nothing in the start-up was changed: each choice
