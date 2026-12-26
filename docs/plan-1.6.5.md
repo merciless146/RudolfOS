@@ -1034,6 +1034,11 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    the top layer) and `place()` in rudolf-native.c: four programs, too much for the last days before 1.6.4 stable.
 12. **On Native, a maximised Oracle loses 4 px of its page at each side** (found on 2026-12-24, small): Chromium draws no edge of its own
    when maximised, and `oracle_client` cuts its 4 px all the same. As `rudolf-display` does it since 1.6.4: no edge cut then.
+   **Built (2026-12-26, Freebuff, branch `fb165-oramax`; waits on the owner's merge).** `oracle_cut()` in `iso/sys/rudolf-native.c`
+   cuts no edge while the window is maximised (Chromium's 4 px edges are page then) and the 4 px again when restored; the 28 px band
+   above stays in both, as `xf_cut` does in `rudolf-display.c`. Also (`wm_fullscreen`), a window restored after leaving full screen
+   from maximised now goes back to its old size, not the screen's. Test: `oracle_native_t.sh` 3l (maximised page 1274x718, was
+   1282x726; restored 860x555 both).
 
 13. **The seconds before the kernel, measured** (task FC-W of the functions check; 2026-12-25). The ThinkPad (T14 Gen 1, Secure Boot,
    r2026122414) took 37 s before the kernel from fully off and 26 s after a restart. **Nothing in the start-up was changed: each choice

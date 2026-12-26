@@ -35,6 +35,11 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **A maximised Oracle window keeps all 4 px of its page at each side on the Native desktop** (plan-1.6.5 Part 16, item 12).
+  Chromium draws no 4 px edge of its own while its window is maximised, so `oracle_cut` (`rudolf-native.c`) cuts none then and
+  the 4 px again when restored; the 28 px band above stays in both, as `xf_cut` does in `rudolf-display.c`. A window restored after
+  leaving full screen from maximised now goes back to its old size, not the screen's (`wm_fullscreen`). Test: `oracle_native_t.sh`
+  3l (maximised page 1274x718, was 1282x726; restored 860x555 both).
 - **The native desktop's pop-ups, sliders and power dialog no longer wait for rudolfd** (plan-1.6.5 Part 6, item 4, second half). The volume's,
   brightness's, network's, sharing's and quick settings' pop-ups and the power dialog open at once with what is known and are drawn again when
   the answer is in, as the page's (osd31.js, net31.js, boot30.js); a slider's values and the mutes go from a thread of their own, one at a time,
