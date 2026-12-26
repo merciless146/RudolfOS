@@ -296,9 +296,9 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
     if(!seen.has(key)&&(k.toLowerCase().includes(q2)||(typeof v=='string'&&v.length<400000&&!v.startsWith('data:')&&!v.startsWith('rudolf')&&v.toLowerCase().includes(q2)))&&pass(pp,v,(fileMeta(pp)||{}).m)){seen.add(key);if(!add({p:pp,n:k,v,sub:p.join('\\')}))return false}
     if(isDir(v)){if(seen.has('d:'+key))continue;seen.add('d:'+key);if(!await walk(v,pp,dp+1))return false}}return true};
   /* (track A2 item 7(a)) the folders not read yet where it looks: read whole first (home56.js hdAll) */
-  if(typeof hdAll=='function')await hdAll(pn.path);
+  if(typeof hdAll=='function'&&!await hdAll(pn.path))ds.part=1;
   let go=await walk(node(pn.path),pn.path,0);
-  if(go&&pn.path.length>1&&typeof hdAll=='function'&&ds.st=='run'&&pn.ds===ds)await hdAll(['C:']);
+  if(go&&pn.path.length>1&&typeof hdAll=='function'&&ds.st=='run'&&pn.ds===ds&&!await hdAll(['C:']))ds.part=1;
   if(go&&pn.path.length>1){seen.add('d:'+pkey(pn.path));go=await walk(node(['C:']),['C:'],0)}
   if(go&&RD&&ds.st=='run'){let dk=[];try{dk=(await rd('disks')).disks||[]}catch(e){}
    for(const d of dk){const own=typeof drvParts=='function'?drvParts(d):null;if(own===null&&d.partitions.some(x=>x.label=='RUDOLFDATA'||x.fs=='iso9660'))continue;   /* (track DO: Windows' on Rudolf OS's own disk, once open) */
@@ -356,7 +356,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   sortSync(pn);const rows=rowsFor(pn);
   if(pn.filt&&pn.deep&&pn.ds){const ds=pn.ds,b=document.createElement('div');b.className='xsrch';b.setAttribute('role','status');b.style.cssText='display:flex;gap:8px;align-items:center;padding:4px 8px;font-size:12px;border-bottom:1px solid #0001';
    const t=document.createElement('span');t.style.flex='1';const n=ds.rows.length,f=n+' found';
-   t.textContent=ds.st=='run'?'Searching… '+f:ds.st=='stop'?'Stopped: '+f:(n?f:'Nothing found')+(ds.more?' (the first '+ds.lim.toLocaleString()+')':'')+(ds.drives.length?' · on '+ds.drives.join(', ')+' only the first 2,000 files and 3 folder levels were looked at':'');b.appendChild(t);
+   t.textContent=ds.st=='run'?'Searching… '+f:ds.st=='stop'?'Stopped: '+f:(n?f:'Nothing found')+(ds.more?' (the first '+ds.lim.toLocaleString()+')':'')+(ds.drives.length?' · on '+ds.drives.join(', ')+' only the first 2,000 files and 3 folder levels were looked at':'')+(ds.part?' · some folders are too large, or could not be read, to be searched whole':'');b.appendChild(t);
    const btn=(l,f2)=>{const x=document.createElement('button');x.textContent=l;x.onclick=e=>{e.stopPropagation();f2()};b.appendChild(x)};
    if(ds.st=='run')btn('Stop',()=>{ds.st='stop';draw()});else if(ds.st=='stop')btn('Search again',()=>{pn.ds=null;draw()});
    if(ds.st=='done'&&ds.more)btn('Show more',()=>{pn.dsLim=ds.lim+1000;pn.ds=null;draw()});box.appendChild(b)}const showSub=pn.special=='recent'||(pn.filt&&pn.deep);const lnks=deskLinks(pn);
@@ -368,7 +368,10 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
    t.querySelectorAll('th').forEach(h=>h.onclick=()=>{if(pn.sk==h.dataset.s)sortTo(pn,pn.sk,-pn.sd);else sortTo(pn,h.dataset.s,h.dataset.s=='date'||h.dataset.s=='size'?-1:1)});box.appendChild(t)}
   else{const g=document.createElement('div');g.className='xg'+(pn.view=='thumbs'?' thumbs':'');lnks.forEach(l=>{const c=document.createElement('div');c.className='xlnk';c.appendChild(lnkIcon(l));c.append(l.name);c.title=l.name+' — shortcut on the desktop';lnkWire(c,l);g.appendChild(c)});rows.forEach(r=>{const c=document.createElement('div');c.dataset.n=r.n;c.dataset.k=pkey(r.p);if(pn.sel.has(pkey(r.p)))c.classList.add('s');c.draggable=!PICK;c.setAttribute('role','gridcell');
     if(pn.view=='thumbs'&&typeof r.v=='string'&&/^data:image\//.test(r.v)){const im=document.createElement('img');im.src=r.v;im.alt='';im.loading='lazy';c.appendChild(im)}else{const b=document.createElement('b');b.textContent=fIcon(r.n,r.v);c.appendChild(b);if(isDir(r.v)&&r.p&&typeof shareMark164=='function'&&shareMark164(r.p))c.appendChild(shareBadge164())}c.append(r.n);c.title=r.n+(r.sub?' — '+r.sub:'');wire(pn,c,r);g.appendChild(c)});box.appendChild(g)}
-  if(!rows.length&&!lnks.length){const e=document.createElement('div');e.className='xempty';e.textContent=pn.filt?'No matches.':pn.special=='recent'?'Files you open show up here.':'This folder is empty.';box.appendChild(e)}
+  /* (the functions check of 2026-12-24) more in this folder than rudolfd lists at once: said above its files, with both numbers */
+  const part=!pn.special&&!(pn.filt&&pn.deep)&&typeof hdPartSaid=='function'?hdPartSaid(node(pn.path)):'';
+  if(part){const b=document.createElement('div');b.className='xpart';b.setAttribute('role','status');b.style.cssText='padding:6px 8px;font-size:12px;border-bottom:1px solid #0001';b.textContent='⚠️ '+part;box.prepend(b)}
+  if(!rows.length&&!lnks.length&&!part){const e=document.createElement('div');e.className='xempty';e.textContent=pn.filt?'No matches.':pn.special=='recent'?'Files you open show up here.':'This folder is empty.';box.appendChild(e)}
   box.onclick=e=>{if(box.__mq)return;if(e.target===box||e.target.classList.contains('xg')||e.target.classList.contains('xempty')){pn.sel=new Set();markSel()}};
   box.oncontextmenu=e=>{if(e.target.closest('[data-k]'))return;e.preventDefault();pn.sel=new Set();markSel();ctx(e.clientX,e.clientY,false)};
   /* dropped on the list (not on a folder in it): into the folder this pane shows; 1.6.1: from a drive too, highlighted while over */
@@ -526,7 +529,7 @@ function wire(pn,el,r){const k=pkey(r.p);
   const m=fileMeta(p);const inf=document.createElement('div');inf.className='xpinf';inf.textContent=`${fmtB(sizeOf(v))}${m&&m.m?' · modified '+new Date(m.m).toLocaleString():''}`;prevEl.appendChild(inf)}
  function updStat(){const pn=P();if(pn.remote)return;if(W.__statHold&&Date.now()<W.__statHold)return;   /* (a line just said, Eject's, is kept a moment: the redraw its event brings does not overwrite it) */
  if(!pn.special&&typeof hdNeeds=='function'&&hdNeeds(pn.path))return say('This folder is not read yet.');   /* (F2: "0 item(s)" before) */
- const n=rowsFor(pn).length;const k=sayN;storageInfo().then(si=>{if(k!=sayN)return;say(`${n} item(s)${pn.sel.size?' · '+pn.sel.size+' selected':''}  ·  Storage: ${fmtB(si.used)}${si.quota?' of '+fmtB(si.quota):''} used`);sayN=k})}
+ const n=rowsFor(pn).length,all=!pn.special&&!(pn.filt&&pn.deep)&&typeof HD=='object'&&(HD.part.get(node(pn.path))||{}).all||0;const k=sayN;storageInfo().then(si=>{if(k!=sayN)return;say(`${n} item(s)${all>n?' of '+all:''}${pn.sel.size?' · '+pn.sel.size+' selected':''}  ·  Storage: ${fmtB(si.used)}${si.quota?' of '+fmtB(si.quota):''} used`);sayN=k})}
  /* ---- uploads ---- */
  async function uploadFiles(fl){const pn=P();if(pn.remote)return remoteUploadFiles(pn,fl);if(pn.special)return;if(!await needWrite(pn.path))return;let ok=0;const d=node(pn.path);
   for(const f of fl){const mmb=window.__mm&&mmBin(f.name);if(f.size>64*1048576&&!mmb){say(f.name+' is larger than 64 MB and was skipped.',true);continue}const nm=nameCut(caseName(pn.path,f.name).replace(/[\\\/:*?"<>|]/g,'_'),d);

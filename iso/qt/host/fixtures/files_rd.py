@@ -89,7 +89,7 @@ class Files:
             if not os.path.isdir(os.path.join(root, rel)) or rel.endswith('.locked'): return 404, {'ok': False, 'error': 'no such folder'}
             it = [s.ent(os.path.join(root, rel, x), rel + '/' + x if rel else x) for x in os.listdir(os.path.join(root, rel)) if not (nodot and x.startswith('.')) and not os.path.islink(os.path.join(root, rel, x))]
             if not rel: it += [dict(s.vone(spec, x), p=x, v='d') for x in vs]
-        return 200, {'ok': True, 'items': it[:LIM], 'more': len(it) > LIM}
+        return 200, dict({'ok': True, 'items': it[:LIM], 'more': len(it) > LIM}, **({'total': len(it)} if len(it) > LIM else {}))
     def handle(s, m, w, q, b):
         """(code, answer), (code, bytes), or None when it is not one of these (home/read, write... are then same_rd.py's disk_home)"""
         spec = s.spec()

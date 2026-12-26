@@ -55,18 +55,27 @@ async function hdWriteBytes(q,rel,b,base){const w=(x,body)=>rd('home/write?'+q+'
 /* 1.6.4 (the owner's ThinkPad, 2026-12-19: downloads "saved to Downloads" never in File Explorer or Oracle, nor Documents, Games or
    the Desktop's files): rudolfd's walk stops at 200,000 entries, and a project folder of 225,165 files came before them. rudolfd now
    walks the desktop's own folders first and, asked with nodot=1, leaves out what starts with a dot (dropped here anyway); a listing
-   cut short ("more") is never taken for files deleted (hdRefresh), and System health says once that the home is too large to show
-   in full (hdTooBig). */
+   cut short ("more") is never taken for files deleted (hdRefresh), and System health says once that the home has more than that
+   (hdTooBig). Since the functions check of 2026-12-24 a folder the listing did not reach is "not read yet" and read when opened, the
+   desktop's own ones too (until then those were called empty); only one folder of over 200,000 items is shown in part, and File Explorer
+   says so there, with both numbers (HD.part, hdPartSaid). */
 function hdTooBig(acct){if(HD.bigSaid===acct)return;HD.bigSaid=acct;
- try{hlNote('account','This account\'s folder has more than 200,000 files and folders, so File Explorer shows only part of the largest folders in it (the desktop\'s own folders, Downloads among them, are always shown). Nothing is deleted.')}catch(e){}
- try{logEvt('sys','Home folder: more than 200,000 items; the listing is cut short (the desktop\'s own folders shown first)')}catch(e){}}
+ try{hlNote('account','This account\'s folder has more than 200,000 files and folders, so it is not read at once: File Explorer reads each folder when you open it. A single folder with more than 200,000 items is shown in part, and says so there. What another program changes in a folder you already opened may show only after the next sign-in. Nothing is deleted.')}catch(e){}
+ try{logEvt('sys','Home folder: more than 200,000 items; each folder is read when it is opened')}catch(e){}}
 /* 1.6.4 (the owner's Vivobook, 2026-12-20: every File Explorer window took 6 s to open on the native desktop, where each window is a
    page that reads the account's folder before it shows, and that folder held a project folder of 238,334 files): the desktop's own
    folders and the files at the top first (part=first), the page shows; every other folder after (since track A2 item 7(a): each
    listed at the top and read when a window opens it, below). An administrator's one-time answer (adm) is good for one request: that
    tree comes whole, as before. */
+/* a listing cut short: rudolfd walks depth first, a folder before what is in it, so only the folders on the way to the last entry it gave
+   (that one too, if it is a folder) are not whole; every other folder it gave is. Those folders' paths */
+function hdCutAt(items){const c=new Set(),L=items.length&&items[items.length-1].p;if(L){const q=L.split('/');for(let k=1;k<=q.length;k++)c.add(q.slice(0,k).join('/'))}return c}
+/* folders shown in part (the folder's object -> {all: how many items it has on the disk, 0 not known}), and that in words, or '' */
+HD.part=new WeakMap();
+function hdPartSaid(o){const p=isDir(o)&&HD.part.get(o);if(!p)return'';const n=Object.keys(o).length;
+ return'This folder is too large to be shown whole: '+(p.all>n?n.toLocaleString('en-US')+' of its '+p.all.toLocaleString('en-US')+' items are listed.':'only '+n.toLocaleString('en-US')+' of its items are listed.')+' The others are on the disk, unchanged.'}
 async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acct='+encodeURIComponent(acct)+'&nodot=1'+(adm?'&t='+encodeURIComponent(adm):''),split=!adm&&acct===HD.acct;   /* (another account's always whole: "not read yet" is kept for the signed-in one alone) */
- const t=await rd(base+(split?'&part=first':''));const obj={},snap=new Map();if(t.more)hdTooBig(acct);
+ const t=await rd(base+(split?'&part=first':''));const obj={},snap=new Map(),cut=t.more?hdCutAt(t.items||[]):null;if(t.more)hdTooBig(acct);
  const items=(t.items||[]).filter(i=>!i.p.split('/').some(hdHid));
  items.sort((a,b)=>a.p.length-b.p.length);
  const put=(parts,v)=>{let o=obj;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v};
@@ -83,9 +92,22 @@ async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acc
  await Promise.all([work(),work(),work(),work()]);
  HOMESUB.forEach(s=>{if(!isDir(obj[s]))obj[s]={}});
  /* (track A2 item 7(a)) every other folder at the top: listed (one level), each kept as "not read yet" until a window opens it */
- if(split){HD.lzo=new Map();try{const l=await rd('home/list?acct='+encodeURIComponent(acct)+'&nodot=1');if(l.more)hdTooBig(acct);
-   for(const i of l.items||[]){if(!i.d||i.p.includes('/')||hdHid(i.p)||snap.has(i.p)||!hdLzZone(i.p)||hdOwn(obj,i.p))continue;obj[i.p]=hdLzMark({},i.p,snap)}}
+ if(split){HD.lzo=new Map();
+  /* (the functions check of 2026-12-24) the desktop's own folders hold more than one listing: those it did not reach whole are not read yet
+     either (Downloads was shown as empty when Documents alone passed the limit) */
+  if(cut)for(const i of items)if(i.d&&cut.has(i.p)){let o=obj;for(const x of hdParts(i.p))o=o[x];hdLzMark(o,i.p,snap)}
+  try{const l=await rd('home/list?acct='+encodeURIComponent(acct)+'&nodot=1');if(l.more){hdTooBig(acct);HD.part.set(obj,{all:+l.total||0})}
+   for(const i of l.items||[]){if(i.p.includes('/')||hdHid(i.p)||snap.has(i.p))continue;const nm=hdParts(i.p)[0];
+    if(!i.d){if(cut&&!hdOwn(obj,nm)){const v=hdRef(i.p,i.s,acct);obj[nm]=v;snap.set(i.p,{v,ver:i.v})}continue}
+    if(hdLzZone(i.p)?hdOwn(obj,nm):!cut)continue;
+    obj[nm]=hdLzMark(isDir(obj[nm])?obj[nm]:{},i.p,snap)}
+   /* (their own names read now, one level: the desktop, the apps and C:\ look into them without File Explorer) */
+   if(cut)for(const r of HD_FIRST){const o=HD.lzo.get(r);if(!o)continue;const j=await rd('home/list?acct='+encodeURIComponent(acct)+'&nodot=1&path='+encodeURIComponent(r));
+    hdLzFill(o,r,j.items||[],acct,false,snap);if(j.more)HD.part.set(o,{all:+j.total||0});else{HD.lz.delete(o);HD.lzo.delete(r);snap.set(r,{d:1})}}}
   catch(e){console.warn('home (the other folders)',e)}}   /* (not listed: the 15 s re-read adds them, as folders not read yet) */
+ /* (another account's folder, read once: what the listing did not reach is said where it is missing) */
+ else if(cut){const P=o=>HD.part.set(o,{all:0});P(obj);for(const i of items)if(i.d&&cut.has(i.p)){let o=obj;for(const x of hdParts(i.p))o=o[x];P(o)}
+  HOMESUB.forEach(s=>{if(!snap.has(hdRel([s])))P(obj[s])})}
  return {obj,snap}}
 /* 1.6.4, track A2 item 7(a) (docs/plan-1.6.4.md; the owner's suggestion of 2026-12-21: "read folders as they are opened instead of the
    whole home"; the owner's Vivobook: a project folder of 238,334 files made every page hold 159 MB, and every save and 15 s re-read froze
@@ -108,20 +130,18 @@ const hdUnread=v=>isDir(v)&&HD.lz.has(v);
 /* a C: path inside the signed-in account's home -> its parts below the home (null outside it) */
 function hdHomeParts(path){if(!hdOn()||!Array.isArray(path)||path[0]!=='C:'||path[1]!=='USERS'||path.length<3)return null;return node(path.slice(0,3))===HOME?path.slice(3):null}
 const hdCPath=parts=>homePath().concat(parts);
-/* the first folder not read yet on the way to path (path itself included), or null */
-function hdNeeds(path){const h=hdHomeParts(path);if(!h||!HD.lzo.size)return null;let o=HOME;for(const x of h){if(!isDir(o))return null;o=o[x];if(o===undefined)return null;if(hdUnread(o))return o}return null}
+/* the first folder not read yet on the way to path (path itself included), or null. (One shown in part was read as far as rudolfd lists it: it
+   stays "not read yet" for all else, so it is moved, renamed and put in the Trash whole, on the disk, and is never copied short) */
+function hdNeeds(path){const h=hdHomeParts(path);if(!h||!HD.lzo.size)return null;let o=HOME;for(const x of h){if(!isDir(o))return null;o=o[x];if(o===undefined)return null;if(hdUnread(o)&&!HD.part.has(o))return o}return null}
 /* a window's state for that folder: being read, or could not be read (said for 5 s; the next draw after tries again) */
 function hdTried(o){const t=o&&HD.lzTry.get(o);if(!t)return null;if(t.err&&Date.now()-t.t>5000){HD.lzTry.delete(o);return null}return t}
 /* what a listing of the disk brings into a folder: what the page has is kept (never replaced); folders below one level kept "not read
    yet" (deep: read whole, as far as the listing went); snap null: a folder out of C: (the Trash's), nothing recorded */
 function hdLzFill(o,rel,items,acct,deep,snap){const at=new Map([[rel,o]]),P=rel?rel+'/':'';let n=0;
- /* (a listing cut short, deep: rudolfd walks depth first, a folder before what is in it, so only the folders on the way to the last
-    entry it gave are not whole; every other folder it gave is read) */
- let cutAt=null;if(deep==='cut'&&items.length){const L=items[items.length-1].p;cutAt=new Set();const q=L.split('/');for(let k=1;k<=q.length;k++)cutAt.add(q.slice(0,k).join('/'))}
- const whole=r=>deep==='full'||deep==='cut'&&!cutAt.has(r);
+ const cutAt=deep==='cut'?hdCutAt(items):null,whole=r=>deep==='full'||deep==='cut'&&!cutAt.has(r);
  items=items.filter(i=>i.p.startsWith(P)&&i.p!==rel&&!i.p.slice(P.length).split('/').some(hdHid)).sort((a,b)=>a.p.length-b.p.length);
  for(const i of items){const k=i.p.lastIndexOf('/'),d=at.get(k<0?'':i.p.slice(0,k));if(!d)continue;const nm=k<0?hdParts(i.p)[0]:i.p.slice(k+1),cur=hdOwn(d,nm)?d[nm]:undefined;
-  if(i.d){if(isDir(cur)){if(!deep)continue;at.set(i.p,cur);if(HD.lz.has(cur)&&whole(i.p)){HD.lz.delete(cur);HD.lzo.delete(i.p);if(snap)snap.set(i.p,{d:1})}continue}
+  if(i.d){if(isDir(cur)){if(!deep)continue;at.set(i.p,cur);if(HD.lz.has(cur)&&whole(i.p)){HD.lz.delete(cur);HD.part.delete(cur);HD.lzo.delete(i.p);if(snap)snap.set(i.p,{d:1})}continue}
    if(cur!==undefined||snap&&snap.has(i.p))continue;   /* (the page's own; or one the page has taken away, its deletion not written yet) */
    const c={};d[nm]=c;n++;
    if(deep)at.set(i.p,c);if(snap){if(whole(i.p))snap.set(i.p,{d:1});else hdLzMark(c,i.p,snap)}}
@@ -150,7 +170,8 @@ function hdReadOne(parts,o,whole){const run=HD.lzRun.get(o);if(run)return whole?
    HD.lzTry.delete(o);
    /* (read whole but cut short inside it: it stays "not read yet" for what lies past the cut; opened, it is read one level, as any) */
    if(whole&&j.more&&(j.items||[]).length)return false;
-   HD.lz.delete(o);HD.lzo.delete(rel);HD.snap.set(rel,{d:1});return true}
+   if(j.more){HD.part.set(o,{all:+j.total||0});return true}   /* (more in this one folder than rudolfd lists: shown in part, which hdPartSaid says) */
+   HD.part.delete(o);HD.lz.delete(o);HD.lzo.delete(rel);HD.snap.set(rel,{d:1});return true}
   catch(e){HD.lzTry.set(o,{t:Date.now(),err:e.message||String(e)});return false}
   finally{HD.lzRun.delete(o)}})();
  HD.lzRun.set(o,pr);return pr}
@@ -158,7 +179,7 @@ function hdReadOne(parts,o,whole){const run=HD.lzRun.get(o);if(run)return whole?
    typed in another case, as the address bar upper-cases a name it cannot find yet), or null if it is not there or could not be read */
 async function hdReach(path){const h0=hdHomeParts(path);if(!h0)return node(path)!==undefined?path:null;
  const h=h0.slice();let o=HOME;
- for(let i=0;i<=h.length;i++){if(HD.lz.has(o)&&!await hdReadOne(h.slice(0,i),o))return null;if(i==h.length)break;if(!isDir(o))return null;
+ for(let i=0;i<=h.length;i++){if(HD.lz.has(o)&&!HD.part.has(o)&&!await hdReadOne(h.slice(0,i),o))return null;if(i==h.length)break;if(!isDir(o))return null;
   let k=h[i];if(!Object.prototype.hasOwnProperty.call(o,k)){const U=k.toUpperCase();k=Object.keys(o).find(x=>x.toUpperCase()===U);if(k===undefined)return null;h[i]=k}o=o[k]}
  return path.slice(0,path.length-h0.length).concat(h)}
 const hdOpen=async path=>!!(await hdReach(path));
@@ -231,15 +252,19 @@ function hdSyncFor(acct,home,old){const now=hdWalk(home,[],new Map());
     anything is written into where it went); another folder in its place (that one stands for the disk's); out of C: (to the .Trash) */
  const lzMv=[],lzTo=[],lzSkip=[],lzTrash=[];
  if(acct===HD.acct&&HD.lzo.size){const where=new Map();for(const[r,x]of now)if(x.d&&HD.lz.has(x.o)){const a=where.get(x.o);if(a)a.push(r);else where.set(x.o,[r])}
-  for(const[r,s]of old){if(!s.u)continue;const o=HD.lzo.get(r),at=(o&&where.get(o))||[];if(!o||at.includes(r))continue;const n=now.get(r);
+  for(const[r]of[...old].filter(x=>x[1].u).sort((a,b)=>a[0].length-b[0].length)){const o=HD.lzo.get(r),at=(o&&where.get(o))||[];if(!o||at.includes(r))continue;const n=now.get(r);
+   if(lzMv.some(m=>r.startsWith(m.from+'/')&&at.includes(m.r+r.slice(m.from.length))))continue;   /* (in a folder that is moved whole: it goes with it) */
    if(at.length&&!old.has(at[0])){lzMv.push({t:'lzmv',r:at[0],from:r,o,again:!!(n&&n.d)});lzTo.push(at[0]);lzSkip.push(r);continue}
    if(n&&n.d){if(!HD.lz.has(n.o)){HD.lz.add(n.o);HD.lzo.set(r,n.o)}continue}
    lzTrash.push({r,o})}}
+ /* (a folder not read yet can hold what the page knows of it already, one shown in part above all: what is as it was goes with the folder, and was
+    copied again from its old place, which was no longer there) */
+ const lzWas=r=>{for(const m of lzMv)if(r.startsWith(m.r+'/')){const x=old.get(m.from+r.slice(m.r.length));if(x)return x}};
  const lzIn=(r,L)=>L.some(p=>r===p||r.startsWith(p+'/'));
  /* folders first (by depth), then files, then what went away (deepest first; a folder's files go with it) */
- const mk=[...now.keys()].filter(r=>now.get(r).d&&!old.has(r)&&!lzTo.includes(r)).sort((a,b)=>a.length-b.length);
+ const mk=[...now.keys()].filter(r=>now.get(r).d&&!old.has(r)&&!lzTo.includes(r)&&!(lzWas(r)||{}).d).sort((a,b)=>a.length-b.length);
  mk.filter(r=>!lzIn(r,lzTo)).forEach(r=>ops.push({t:'mkdir',r}));ops.push(...lzMv);mk.filter(r=>lzIn(r,lzTo)).forEach(r=>ops.push({t:'mkdir',r}));
- for(const[r,x]of now){if(x.d)continue;const o=old.get(r);
+ for(const[r,x]of now){if(x.d)continue;const o=old.get(r)||lzWas(r);
   /* (1.6.4 Part 20, item 1: a game kept in the browser's storage, "rudolfrom:", is written into the home as the file itself,
      even one already on the disk as that reference's text: vault64.js) */
   const vd=typeof hdVaultDue=='function'&&hdVaultDue(acct,r,x.v);
@@ -261,6 +286,7 @@ function hdSyncFor(acct,home,old){const now=hdWalk(home,[],new Map());
  /* the snapshot takes the new state at once, so the next comparison does not repeat these; a failed write is put back */
  for(const op of ops){if(op.t=='mkdir')old.set(op.r,{d:1});
   else if(op.t=='lzmv'){const P=op.from+'/';for(const[k,x]of[...old])if(k===op.from||k.startsWith(P)){old.delete(k);old.set(op.r+k.slice(op.from.length),x)}
+   for(const[k,x]of[...HD.lzo])if(k.startsWith(P)){HD.lzo.delete(k);HD.lzo.set(op.r+k.slice(op.from.length),x)}
    HD.lzo.delete(op.from);HD.lzo.set(op.r,op.o)}
   else if(op.t=='del'||op.t=='trash'){[...old.keys()].forEach(k=>{if(k===op.r||k.startsWith(op.r+'/'))old.delete(k)});if(op.lz)op.lz.forEach(x=>{if(HD.lzo.get(x.r)===x.o)HD.lzo.delete(x.r)})}
   else old.set(op.r,{v:op.x.v,ver:null})}
@@ -318,7 +344,7 @@ async function hdRefresh(){if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen
  try{const t=await hdTreeSettled(gen);if(!t)return;
   if(HD.rrg!==gen){HD.rrg=gen;HD.rr=0;HD.dlSaid=0}HD.rr++;
   const disk=new Map((t.items||[]).filter(i=>!i.p.split('/').some(hdHid)).map(i=>[i.p,i]));const now=hdWalk(HOME,[],new Map());let ch=0;
-  hdDlCheck(disk,now);
+  hdDlCheck(disk,now);const cut=t.more?hdCutAt(t.items||[]):null;
   /* (track A2 item 7(a)) nothing below a folder not read yet (it is read when opened); a new folder outside the desktop's own comes as
      one not read yet. What changed is found first, then taken in order of depth */
   const lzm=new Map(),lzUnder=r=>{const k=r.lastIndexOf('/');if(k<0)return false;const pr=r.slice(0,k);let v=lzm.get(pr);if(v===undefined){const ps=HD.snap.get(pr);v=!!(ps&&ps.u)||lzUnder(pr);lzm.set(pr,v)}return v};
@@ -326,7 +352,7 @@ async function hdRefresh(){if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen
   if(HD.lzo.size)cand.sort((a,b)=>a[0].length-b[0].length);
   for(const[r,i]of cand){if(HD.lzo.size){lzm.clear();if(lzUnder(r))continue}const s=HD.snap.get(r);
    if(i.d){if(!s){const parts=hdParts(r);let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}const nm=parts.at(-1);
-     if(!hdOwn(o,nm)&&hdLzZone(r))o[nm]=hdLzMark({},r);else{if(!isDir(o[nm]))o[nm]={};HD.snap.set(r,{d:1})}ch++}continue}
+     if(!hdOwn(o,nm)&&(hdLzZone(r)||cut&&cut.has(r)))o[nm]=hdLzMark({},r);else{if(!isDir(o[nm]))o[nm]={};HD.snap.set(r,{d:1})}ch++}continue}
    const n=now.get(r);if(s&&n&&n.v!==s.v)continue;   /* changed here too: the next save decides */
    const parts=hdParts(r);let v;if(hdLarge(i))v=hdRef(r,i.s);else{try{v=hdValue(parts.at(-1),await hdRead(r))}catch(e){continue}}
    let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v;HD.snap.set(r,{v,ver:i.v});ch++}
@@ -446,7 +472,7 @@ async function hdTrashSweep(){if(!hdOn())return;const acct=HD.acct;
    large downloads never were */
 {const _bb=backupBlob;backupBlob=async function(){if(hdOn()&&KEY){await HD.chain;
   /* (F2) a folder not read yet went in as an empty one, which a restore then made; it is left out, and what is not in the backup is said */
-  let un=0,refs=0;const json=JSON.stringify(HOME,(k,v)=>{if(hdUnread(v)){un++;return undefined}if(typeof v=='string'&&isDlRef(v))refs++;return v});
+  let un=0,refs=0;const json=JSON.stringify(HOME,(k,v)=>{if(hdUnread(v)){un++;if(!Object.keys(v).length)return undefined}if(typeof v=='string'&&isDlRef(v))refs++;return v});
   if(un||refs)try{notify('Some files are not in this backup',[un?`${un} folder(s) of your home folder that were not opened since you signed in`:'',refs?`${refs} file(s) kept only on the disk`:''].filter(Boolean).join(', and ')+'. Copy those to a drive in File Explorer as well.',{kind:'warn'})}catch(e){}
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,new TextEncoder().encode(json));await kvPutNow('home:'+uid(),{v:1,k:'f',iv,ct});

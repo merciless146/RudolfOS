@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
   push:
     branches: ['home-signin*']
-    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/homelazy164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', 'iso/qt/shell2/unread164_t.js', 'desktop/storage56.js', 'desktop/settings25.js', 'desktop/rename56.js', 'desktop/apps25b.js', 'desktop/blzbox61.js', '.github/workflows/signin163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/homelazy164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', 'iso/qt/shell2/unread164_t.js', 'iso/qt/shell2/partfold165_t.js', 'desktop/storage56.js', 'desktop/settings25.js', 'desktop/rename56.js', 'desktop/apps25b.js', 'desktop/blzbox61.js', '.github/workflows/signin163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
-    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/homelazy164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', 'iso/qt/shell2/unread164_t.js', 'desktop/storage56.js', 'desktop/settings25.js', 'desktop/rename56.js', 'desktop/apps25b.js', 'desktop/blzbox61.js', '.github/workflows/signin163-check.yml']
+    paths: ['desktop/doctabs59.js', 'desktop/files25.js', 'iso/qt/shell2/hdfill164_t.js', 'desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'desktop/cfold64.js', 'desktop/vault64.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/qt/shell2/home163_t.js', 'iso/qt/shell2/hometwo164_t.js', 'iso/qt/shell2/homelazy164_t.js', 'iso/qt/shell2/cfold164_t.js', 'iso/qt/shell2/vault164_t.js', 'iso/qt/shell2/dlview164_t.js', 'desktop/dl27.js', 'iso/qt/shell2/unread164_t.js', 'iso/qt/shell2/partfold165_t.js', 'desktop/storage56.js', 'desktop/settings25.js', 'desktop/rename56.js', 'desktop/apps25b.js', 'desktop/blzbox61.js', '.github/workflows/signin163-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -41,5 +41,7 @@ jobs:
         run: node iso/qt/shell2/homelazy164_t.js
       - name: "unread164_t.js: a folder not opened yet is never called empty (1.6.4, the functions check's F2: Storage, Properties, the Terminal, the backup)"
         run: node iso/qt/shell2/unread164_t.js && node iso/qt/shell2/storage56_t.js
+      - name: "partfold165_t.js: a folder shown in part says so and is never taken for whole (the functions check's health.log line)"
+        run: node iso/qt/shell2/partfold165_t.js
       - name: "hdfill164_t.js: a small file kept on the disk opened in Notepad shows its text, never its reference (1.6.4: the HP desktop)"
         run: node iso/qt/shell2/hdfill164_t.js
