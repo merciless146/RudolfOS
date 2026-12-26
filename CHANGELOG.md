@@ -35,9 +35,20 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **A folder with thousands of files opens at once in File Explorer**, scrolls smoothly to its end, and the arrow keys no longer stall in it.
 - Changed: **File Explorer says how much room is left on the disk you are looking at**, a USB stick's own while you look at the stick. Before, it counted what the desktop's browser had stored.
 - New: **The columns in File Explorer can be made wider or narrower**: drag the edge of a heading, or double-click it to fit the longest name. Your folders are named as they are on the disk, Documents and not DOCUMENTS.
+- New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **A live start's question carries the ways to install** (plan-1.6.5 Part 9, item 4; desktop/keep29.js). "Install on this computer" (which disk when there
+  are several, that Windows on it is erased too, and "Encrypt the whole disk", off), "Install beside Windows" (offered when a disk has Windows on it,
+  BitLocker's included, a FAT start-up partition, this start was UEFI's, and the stick can keep files) and "Keep my files on this stick" are choices of the one question asked after
+  the first sign-in of a live start; nothing is chosen beforehand when the disk has anything on it. It starts nothing by itself: Continue opens
+  Update and recovery and presses that page's own button for that disk, once, so the administrator's prompt, Bring your files, "Erase?", the
+  passphrase, the recovery key and Install beside's plan are that page's, with no new request in rudolfd. The question, the encrypted
+  installation's window and the recovery key's pages are in the setup's nine languages. Beside Windows takes two steps from a live start, whose Install
+  beside always ended in a refusal after the password (besideinst.sh, 15: no RUDOLFDATA to download into): the stick keeps the files first, and the next
+  start from it asks for the second step; Install beside's window says so on a live start and does not begin. liveinst165_t.js 48/48, Lite 44/44;
+  liveinst165_q.py answers the question on real live starts in QEMU.
 - **File Explorer's status line, names and columns** (plan-1.6.5 Part 18, item 4 a, c and d; plan-1.6.4 track A2 item 20; desktop/xlist165.js). The
   status line reads "7 items · 1 selected · 174.0 GB free of 238.0 GB": the account's disk from rudolfd's dl/space (asked for at most every 20 s,
   never waited for), a drive's, a share's, a phone's or a cloud's with its own listing (fs/list now answers "free" and "total" of the folder it

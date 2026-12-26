@@ -1,0 +1,77 @@
+name: The live start's question (1.6.5)
+# docs/plan-1.6.5.md Part 9, item 4: a live start asks whether to install (onto a disk, encrypted or not; beside Windows) or to keep the files
+# on the stick (desktop/keep29.js). page: liveinst165_t.js in Chromium, with pictures in nine languages, and install163_t.js; lite: the same
+# steps on Lite; qemu: the question answered on a real live start of the newest beta with this tree's page, on a drive laid out as Windows
+# lays one out: installed beside it, then encrypted over it (liveinst165_q.py). Test passwords only; nothing is published.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/keep29.js', 'desktop/fde64.js', 'desktop/beside63.js', 'desktop/bring62.js', 'desktop/settings25.js', 'desktop/styles25.css', 'iso/qt/shell2/liveinst165_*', 'iso/qt/shell2/install163_t.js', 'iso/qt/webkit/liveinst165_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/sb/liveinst165_q.py', '.github/workflows/liveinst165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "liveinst165_t.js: what is offered, each way's own requests, nothing sent before its prompt; the keyboard; nine languages, with pictures"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/liveinst165_t.js "" out
+      - name: "install163_t.js: Update and recovery's list of disks"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/install163_t.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: liveinst165-page, retention-days: 7, path: out, if-no-files-found: ignore}
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc xvfb x11-utils imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "liveinst165_ci.py: the same steps on the Lite desktop"
+        run: |
+          gcc -O2 -Wall -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p out && cd out && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/liveinst165_ci.py $RUNNER_TEMP/rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: liveinst165-lite, retention-days: 7, path: out/*.png, if-no-files-found: ignore}
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs dosfstools mtools ntfs-3g cryptsetup-bin fdisk nasm bzip2 python3-pil >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || { echo "no KVM: QEMU's own (slow)"; echo "SLOW=4" >> $GITHUB_ENV; }
+          Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
+          for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
+          bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
+          bzip2 -c /usr/share/OVMF/OVMF_VARS_4M.fd > $Q/pc-bios/edk2-i386-vars.fd.bz2
+          echo "QEMU=$Q" >> $GITHUB_ENV; mkdir -p parts && cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/ && echo "SB_PARTS=$PWD/parts" >> $GITHUB_ENV
+      - name: The release (the newest beta's)
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages; mkdir -p rel
+          for f in manifest.txt manifest.sig; do git show origin/gh-pages:beta/$f > rel/$f; done
+          S=$(sed -n 's/^serial //p' rel/manifest.txt)
+          gh release download "r$S" -D rel -p vmlinuz -p boot.iso -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'
+          echo "::notice title=The live start's question::release $S ($(sed -n 's/^version //p' rel/manifest.txt)), with this tree's page"
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "liveinst165_q.py: the question answered on a real live start: beside Windows, then encrypted over it"
+        run: mkdir -p run && cd run && sudo -E env QEMU=$QEMU SB_PARTS=$SB_PARTS QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} SLOW=${SLOW:-1} python3 ../iso/qt/sb/liveinst165_q.py ../rel ../iso/www
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: liveinst165-qemu, retention-days: 7, path: "run/liveinst165.txt\nrun/li*/*.png\nrun/li*/qemu.log", if-no-files-found: ignore}

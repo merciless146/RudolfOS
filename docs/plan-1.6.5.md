@@ -422,6 +422,20 @@ each tree's own programs, GitHub's machines with KVM; the middle of the rounds, 
    or keep on the stick" question carries *Encrypt the whole disk* (1.6.4 Part 4, off by default, its recovery key shown once and
    typed back) and *Install beside Windows* (1.6.4 Part 5) when a Windows partition is found, each explained in plain words, the
    same flows as Settings › Update & recovery (no second copy of them).
+   **Built (2026-12-26, task FS, branch `setup165-install`; waits on the owner's merge).** `desktop/keep29.js`: the question asked after the first
+   sign-in of a live start has a choice for each way: onto a disk (with *Encrypt the whole disk*, off), beside Windows, or the files kept on
+   the stick. Continue opens Update and recovery and presses that page's own button for the disk (`kfInstall`), which asks all it always asked;
+   nothing is sent before its administrator's prompt, and rudolfd has no new request. Nothing is chosen beforehand when the disk has anything on it.
+   *Windows is recognized* from rudolfd's list of disks: a partition of 20 GB or more in NTFS, or one of a kind the list does not know (BitLocker's)
+   beside an NTFS one. Beside is offered only after a UEFI start and with a FAT start-up partition on the disk; its plan has the last word.
+   *Beside Windows takes two steps from a live start.* Install beside downloads the release into this Rudolf OS's own files, which a live start does not
+   have: 1.6.4 showed the plan and refused after the password (found in QEMU by this item's check). So the question says so, has the stick keep the
+   files first (Keep files' own flow and restart), and asks for the second step at the next start (`kfBeside`); it is offered only when the
+   stick can keep files and has 3 GB for it. Install beside's window, opened from Settings on a live start, says it before anything is typed.
+   *For later, if the owner wants one step:* besideinst.sh taking the release from the disc image it runs from, a change to what root installs.
+   *Left as they are:* Install beside's plan and Bring your files are in English only (the question, the encrypted installation's window and the
+   recovery key's pages are in the nine languages); a live start never uses the native desktop, so there is no native question.
+   Tests: `liveinst165_t.js`, `liveinst165_ci.py` (Lite), `liveinst165_q.py` (QEMU), in `liveinst165-check.yml`.
 5. **Network (Freebuff; the request exists):** Wi-Fi (the networks, a password, hidden networks), a wired connection shown as
    connected, and "Connected, no internet" (1.6.4 Part 16) where it is; skippable.
 6. **Time zone and clock (Freebuff):** guessed from the network when one is there (the same lookup Settings › Time uses), else from
