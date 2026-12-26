@@ -76,7 +76,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('10. ...it opens on the disc: its files listed, its name in the tab', P && P.rows.length == 2 && P.rows.some(t => /hello\.txt/.test(t)) && P.rows.some(t => /TRIP/.test(t)) && P.tab[0] == 'DATADISC — data disc (sr0)', P);
   ok('11. ...read-only, as a stick\'s pane is: Copy into Rudolf OS there, and no Upload, New folder, Delete, Copy to another drive or Safely remove', P && P.bar.some(b => b.includes('Copy selected into Rudolf OS'))
     && !P.bar.some(b => /Upload|New folder|Delete|another drive|Safely remove/.test(b)), P && P.bar);
-  ok('12. ...and files can be opened from it (the pane says it is on the disc)', /item\(s\) on DATADISC — data disc \(sr0\)/.test(P.stat), P.stat);
+  ok('12. ...and files can be opened from it (the pane says it is on the disc)', /^2 items — DATADISC — data disc \(sr0\)/.test(P.stat), P.stat);
   ok('13. ...the disc is asked for by its mount point, never mounted again', await q("!!1") && !POSTS.length, POSTS);
   // ---- ⏏ Eject: the button
   DRIVES = [drive('dvd-video', 'HOMEMOVIE')]; POSTS.length = 0; await openX();

@@ -1022,8 +1022,13 @@ static void fs_do(struct req *r, const char *op)
 			sadd(&s, ",\"dir\":%s,\"size\":%lld,\"mtime\":%lld}", S_ISDIR(st.st_mode) ? "true" : "false", (long long)st.st_size, (long long)st.st_mtime * 1000);
 			first = 0;
 		}
+		/* (1.6.5, docs/plan-1.6.5.md Part 18, item 4: the room on the disk this folder is on, for File Explorer's status line: of the folder
+		   opened and checked above, as df says it; a file system that does not know says nothing) */
+		struct statvfs sv; int room = !fstatvfs(dirfd(d), &sv) && sv.f_blocks > 0;
 		closedir(d);
-		sadd(&s, "]}");
+		sadd(&s, "]");
+		if (room) sadd(&s, ",\"free\":%lld,\"total\":%lld", (long long)sv.f_bavail * (long long)sv.f_frsize, (long long)sv.f_blocks * (long long)sv.f_frsize);
+		sadd(&s, "}");
 		reply_json(r->fd, &s);
 	} else if (!strcmp(op, "read")) {
 		/* (1.6.4 Part 20: opened as the account's user, then what was opened checked again, so a link swapped in between
