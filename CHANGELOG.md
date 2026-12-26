@@ -10,6 +10,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
 - New: **Games on your home network can carry typed chat and voice**, once Rifthelm and Flashpoint offer them. A team's words reach that team only, nobody can write or speak under another's name, and nothing written or said is kept.
 - Fixed: **SpreadsheetPro keeps an Excel file's filters, comments, colour rules, allowed values, page setup and hidden sheets when it saves the file**, and asks before saving over a file that holds something it cannot keep, such as a pivot table or pictures.
+- Fixed: **SpreadsheetPro shows an Excel file's charts and keeps them when it saves the file**, and a chart made in SpreadsheetPro is there when the file is opened in Excel.
 - Fixed: **A SpreadsheetPro formula that adds up cells of another sheet stays right when a row is put in or taken out there.** It could leave a row out of the sum without a word.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
@@ -35,6 +36,16 @@ Every change, newest first, for those who build and check Rudolf OS.
   Also put right: an app's window class with a tab or a new line in it could write another window's line into the list of windows, and an
   account's program could make rudolf-display wait for a pipe, with every key. The speed, the memory and the start-up are as before
   (the plan has the numbers). Checked by `dispuser165_t.sh`, `wm165_t.py` and the window manager's own suites (`wm165-check.yml`).
+- **Charts in `.xlsx`, both ways** (1.6.5 Part 17 item 1c). A chart in an Excel file was left out on opening and gone from the file after a save,
+  and one made here was never written (1.6.4 did both without a word; since item 1b it was asked about). New `spxc65.js`: the 7 kinds
+  SpreadsheetPro has are drawn with their figures, names, titles (a cell's too), colours (the theme's too) and axis titles, over the cells
+  the file puts them on. The data may be on another sheet, in several ranges, a name, or another workbook (then the file's values). **Until a
+  chart is changed in its window, its own XML goes back into the file**, with only its references and the values beside them brought up to
+  date, so stacking, trend lines, a second scale and kinds not drawn here (radar, stock, bubble, surface: named in their place) stay;
+  what is drawn simply is said on opening. References follow rows put in or taken out, a renamed, copied or deleted sheet, and undo; `.RSHEET`
+  keeps all of it. The file's theme goes along (without it LibreOffice drew most series invisible), and what Excel 2007 leaves out of a chart is
+  written out (without that LibreOffice bent the lines). A pivot table's chart becomes one of plain cells; a picture in a chart is left out, and
+  asked about. A bar chart from Excel begins at the bottom, as there, and each series of a scatter chart may have its own x values. `sprofc_t.js` 42/42 (new, in `sheetpage-check.yml`): made-up files compared part by part, against ECMA-376's schemas, and by LibreOffice.
 - **File Explorer reads again only the folders it has read** (1.6.5 Part 16 item 2; track A2's item 7(c) of 1.6.4). Every 15 s each page (on
   the Native desktop, each window) asked rudolfd for the whole home and threw away what lay below folders not read yet: with 238,334 files,
   0.8 s each time with the page frozen 0.57 s, and a home over 200,000 items was cut, so a file a Linux app deleted was never taken away
