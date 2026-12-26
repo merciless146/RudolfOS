@@ -110,7 +110,25 @@ With rudolfd stopped altogether a letter and a drag are as quick as ever (`poll1
 0.3 ms of main's (medians). It costs 0.2 MB (97.5 MB against 97.3, the sign-in screen) and no more of the processor (0.74 and 0.81 s a
 minute against 0.84 and 0.81).
 
-Still asked by the drawing thread: what is asked once, as something opens or changes (the plan's Part 6, item 4, lists it).
+## Item 4, second half: the pop-ups, the sliders and the power dialog
+A pop-up of the tray waited for rudolfd before it opened, and the volume's slider at every step of the pointer. They open at once now with what
+is known and are drawn again when the answer is in; of the slider's values only the newest waits. Both as the page does it.
+
+**Under Xvfb** (one machine, main at cc06345b and this change in turns, two turns each, 30 inputs a turn; 1280x800). Medians, ms:
+
+| Every answer late by | | volume | quick settings | network | a step of the slider |
+|---|---|---|---|---|---|
+| 0 | main | 144.2, 145.0 | 144.5, 145.2 | 153.3, 149.7 | 5.6, 5.5 |
+| | this | 145.3, 145.0 | 142.3, 147.1 | 150.0, 150.1 | 3.2, 3.7 |
+| 30 ms | main | 174.4, 175.8 | 237.5, 235.2 | 212.2, 208.8 | 35.3, 35.4 |
+| | this | 146.6, 145.5 | 141.4, 145.8 | 146.4, 150.3 | 3.2, 3.1 |
+| 250 ms | main | 394.0, 395.5 | 895.1, 897.4 | 657.5, 649.5 | 96.4, 97.7 |
+| | this | 143.7, 144.3 | 141.7, 142.0 | 145.6, 145.6 | 2.9, 2.7 |
+
+The two turns of one build agree within 5 ms for the pop-ups and 0.5 ms for the slider. **With answers at once a pop-up is no quicker:** its first
+145 ms are its opening effect, which shows nothing just above the taskbar until then (to be looked at with item 3).
+
+Still asked by the drawing thread: what follows a change (the settings, the app catalogue, the wallpaper), signing out and locking.
 
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.

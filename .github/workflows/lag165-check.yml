@@ -4,17 +4,17 @@ name: Input delay
 #   - host: lag165_t.sh under Xvfb: this tree's rudolf-native, timed from outside (latprobe.c) and by itself, the two compared, the numbers'
 #     steadiness, and nothing typed on the sign-in or lock screen counted (lag165-host.json). Then main's
 #     rudolf-native and this one in turns on the same machine, twice each, from outside with the readout off: what a change gained or lost;
-#     And poll165_t.sh (Part 6, item 4): nothing waits when rudolfd is slow, or not there;
+#     And poll165_t.sh (Part 6, item 4): nothing waits when rudolfd is slow, or not there; once165_t.sh, its second half: the pop-ups;
 #   - qemu: lag165_q.py on the newest beta's native desktop with this tree's rudolf-native in its place (lag165-qemu*.json): the seven cases;
-#     and with the real rudolfd, this build and the same one asking as before (-DPOLL_HELD) in turns (Part 6, item 4).
+#     and with the real rudolfd, this build and the same one asking as before (-DPOLL_HELD) in turns (Part 6, item 4); main's build and this one, the pop-ups.
 # The numbers are an artifact and the job's summary; nothing is published.
 on:
   workflow_dispatch:
   push:
     branches: ['lag165-*']
-    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
   pull_request:
-    paths: ['iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,7 +22,7 @@ concurrency:
 jobs:
   host:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -44,6 +44,15 @@ jobs:
           done; done | tee host-pollturns.txt || true
           { echo '### rudolfd slow: main and this in turns'; echo '```'; cat host-pollturns.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
           ! grep -q '^FAIL' host-poll.txt && grep -q '^PASS 17' host-poll.txt
+      - name: the pop-ups, the slider and the power dialog with rudolfd slow (once165_t.sh), then main's rudolf-native beside this one
+        if: always()
+        run: |
+          sh iso/qt/host/once165_t.sh | tee host-once.txt
+          for t in main-1 this-1 main-2 this-2; do
+            echo "== $t"; ONCE165_OUTSIDE=1 ONCE165_N=20 ONCE165_ROUNDS=3 sh iso/qt/host/once165_t.sh $PWD/native-${t%-*} | sed -n '/^# every/,$p'
+          done | tee host-onceturns.txt || true
+          { echo '### The pop-ups and the slider: main and this in turns'; echo '```'; cat host-onceturns.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          ! grep -q '^FAIL' host-once.txt && grep -q '^PASS 17' host-once.txt
       - name: main's rudolf-native and this one in turns, from outside
         if: always()
         run: |
@@ -59,7 +68,7 @@ jobs:
         with: {name: lag165-host, retention-days: 30, path: "lag165-host*.json\nhost*.txt"}
   qemu:
     runs-on: ubuntu-24.04
-    strategy: {fail-fast: false, matrix: {part: [delay, rudolfd]}}
+    strategy: {fail-fast: false, matrix: {part: [delay, rudolfd, once]}}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
@@ -78,6 +87,8 @@ jobs:
           mkdir -p fix && gcc -O2 -static -o fix/latprobe iso/qt/host/fixtures/latprobe.c -lXtst -lXi -lXext -lX11 -lxcb -lXau -lXdmcp 2>/dev/null
           gcc -O2 -Wno-deprecated-declarations -o fix/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
           gcc -O2 -DPOLL_HELD -Wno-deprecated-declarations -o fix/rudolf-native-held iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+          git fetch -q --depth 1 origin main && git show FETCH_HEAD:iso/sys/rudolf-native.c > iso/sys/rudolf-native-main.c
+          gcc -O2 -w -o fix/rudolf-native-main iso/sys/rudolf-native-main.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; rm iso/sys/rudolf-native-main.c
           ls -la fix && echo "LAG165_FIX=$PWD/fix" >> $GITHUB_ENV
       - name: The release
         env: {GH_TOKEN: '${{ github.token }}'}

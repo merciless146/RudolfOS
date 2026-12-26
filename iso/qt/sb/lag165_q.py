@@ -15,7 +15,7 @@ from guest import Guest
 from ser import Ser
 import lagcases as L
 REL = os.path.abspath(sys.argv[1]); PARTS = os.environ.get('SB_PARTS', '/nonexistent'); FIX = os.environ['LAG165_FIX']
-PART = os.environ.get('LAG165_PART', '')   # delay: the seven cases alone; rudolfd: the two builds in turns alone (Part 6, item 4)
+PART = os.environ.get('LAG165_PART', '')   # delay: the seven cases alone; rudolfd: the two builds in turns alone (Part 6, item 4); once: main's and this one, the pop-ups (its second half)
 N, ROUNDS = os.environ.get('LAG165_N', '20'), os.environ.get('LAG165_ROUNDS', '5')
 LOG = open('lag165.txt', 'w'); R = []; T0 = time.time(); NUM = {'where': 'QEMU (std VGA, no GPU), the newest beta\'s native desktop', 'cases': []}
 def out(*a):
@@ -44,8 +44,9 @@ def make_drive(path):
     os.remove(D)
 # the extra disk: latprobe, this tree's rudolf-native, and what starts it with the tests' state file (where things are) and the readout
 FD = os.path.join(W, 'fix'); os.makedirs(FD); OWN = os.path.exists(os.path.join(FIX, 'rudolf-native'))
+MAIN = os.path.exists(os.path.join(FIX, 'rudolf-native-main'))   # (main's own, to compare the pop-ups with)
 HELD = os.path.exists(os.path.join(FIX, 'rudolf-native-held'))   # (1.6.5 Part 6, item 4: the same source with -DPOLL_HELD, asking as before)
-for n in ['latprobe'] + ['rudolf-native'] * OWN + ['rudolf-native-held'] * HELD: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
+for n in ['latprobe'] + ['rudolf-native'] * OWN + ['rudolf-native-held'] * HELD + ['rudolf-native-main'] * MAIN: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
 open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_LAT=/tmp/nlat\nexec /tmp/rn.orig "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
 FIXIMG = os.path.abspath('lag165fix.img'); subprocess.run(['truncate', '-s', '16M', FIXIMG], check=True)
 subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'K165LAG', '-d', FD, FIXIMG], check=True)
@@ -132,7 +133,7 @@ try:
     ok('1. nothing typed on the sign-in screen was timed', not re.search(r'^key \d+ [1-9]', lat(), re.M), lat())
     def probe(a): return sh(ENVX + a, 400, False)
     NUM['release'] = mv('serial'); NUM['build'] = 'this tree\'s rudolf-native' if OWN else 'the release\'s own'
-    if PART != 'rudolfd':
+    if PART in ('', 'delay'):
         g.q.key('esc'); time.sleep(2); P = L.places(state()); NUM['screen'] = [P['w'], P['h']]; sh("touch /tmp/nlat.hold", 20, False)
         NUM['cases'] += L.run(L.first(P), probe, lat, N, ROUNDS); sh("rm -f /tmp/nlat.hold", 20, False)
         st = state(); h = hit(st, 'start \\S+')
@@ -147,23 +148,27 @@ try:
         ok('3. every input was seen on the screen (7 cases, none missed more than once in twenty)', len(C) == 7 and all(d['n'] and d['missed'] * 20 <= d['n'] for d in C), [(d['name'], d['n'], d['missed'], d.get('error')) for d in C])
         ok('4. the numbers are steady: each case\'s rounds within 5 ms or a quarter of each other', all(d['n'] and d['spread_ms'] <= max(5, d['first_ms']['p50'] / 4) for d in C), [(d['name'], d.get('round_p50')) for d in C])
         if OWN: ok('5. rudolf-native timed the same inputs itself', all(d.get('inside') for d in C), [(d['name'], d.get('inside')) for d in C])
+    def held(t): return {m[0]: (int(m[1]), float(m[2]), float(m[3])) for m in re.findall(r'^held (\S+) (\d+) (\S+) (\S+)$', t, re.M)}
+    def again(b):   # the native desktop started again as the build B, the session going on, with Notepad open: its places
+        sh(f"cp /tmp/fx/{b} /tmp/rn.new; rm -f /tmp/nstate /tmp/nlat; P0=$(pgrep -f 'rn[.]orig [-]-rudolf-kiosk|rudolf-native [-]-rudolf-kiosk'); mv /tmp/rn.new /tmp/rn.orig; kill $P0; sleep 3; kill -9 $P0 2>/dev/null; for i in $(seq 1 60); do [ -s /tmp/nstate ] && break; sleep 2; done; head -2 /tmp/nstate", 200)
+        time.sleep(25); st = state(); h = hit(st, 'start \\S+')
+        if st_get(st, 'user') != 'boss' or not h: ok(f'6. {b} started again, the session going on', False, st[:500]); return None
+        for go in range(3):
+            g.q.key('esc'); time.sleep(1); at(*h); time.sleep(3); g.q.type('notepad'); time.sleep(3); g.q.key('ret')
+            for _ in range(10):
+                time.sleep(3); st = state()
+                if re.search(r'^client .* app=notepad ', st, re.M): break
+            else: out(f'   no Notepad yet ({go + 1})', st[:3000]); continue
+            break
+        time.sleep(12); P = L.places(state())
+        if not P['note']: sh("ps | grep -v ' \\[' | tail -40; tail -20 /run/rudolf/*.log 2>/dev/null | tail -40", 30); ok('6. Notepad again', False, state()[-1200:]); return None
+        return P
     # ---- Part 6, item 4: with the real rudolfd, what the main thread waits for it, and what letters and drags feel of it: both builds in turns
-    if PART != 'delay' and OWN and HELD:
+    if PART in ('', 'rudolfd') and OWN and HELD:
         NUM['held'] = []
-        def held(t): return {m[0]: (int(m[1]), float(m[2]), float(m[3])) for m in re.findall(r'^held (\S+) (\d+) (\S+) (\S+)$', t, re.M)}
         for turn, b in enumerate(('rudolf-native-held', 'rudolf-native') * 2):
-            sh(f"cp /tmp/fx/{b} /tmp/rn.new; rm -f /tmp/nstate /tmp/nlat; P0=$(pgrep -f 'rn[.]orig [-]-rudolf-kiosk|rudolf-native [-]-rudolf-kiosk'); mv /tmp/rn.new /tmp/rn.orig; kill $P0; sleep 3; kill -9 $P0 2>/dev/null; for i in $(seq 1 60); do [ -s /tmp/nstate ] && break; sleep 2; done; head -2 /tmp/nstate", 200)
-            time.sleep(25); st = state(); h = hit(st, 'start \\S+')
-            if st_get(st, 'user') != 'boss' or not h: ok(f'6. {b} started again, the session going on', False, st[:500]); break
-            for go in range(3):
-                g.q.key('esc'); time.sleep(1); at(*h); time.sleep(3); g.q.type('notepad'); time.sleep(3); g.q.key('ret')
-                for _ in range(10):
-                    time.sleep(3); st = state()
-                    if re.search(r'^client .* app=notepad ', st, re.M): break
-                else: out(f'   no Notepad yet ({go + 1})', st[:3000]); continue
-                break
-            time.sleep(12); P = L.places(state())
-            if not P['note']: sh("ps | grep -v ' \\[' | tail -40; tail -20 /run/rudolf/*.log 2>/dev/null | tail -40", 30); ok('6. Notepad again', False, state()[-1200:]); break
+            P = again(b)
+            if not P: break
             time.sleep(6); a = held(lat()); t0 = time.time(); C2 = L.run([c for c in L.rest(P) if c[0] in ('key-app', 'drag')], probe, lambda: '', '60', '4'); time.sleep(6); z = held(lat()); dt = time.time() - t0
             d = {k: [v[0] - a.get(k, (0, 0))[0], round(v[1] - a.get(k, (0, 0))[1], 1), v[2]] for k, v in z.items() if v[0] > a.get(k, (0, 0))[0]}; tot = sum(v[1] for v in d.values())
             NUM['held'].append({'build': b, 'seconds': round(dt), 'waited_ms': round(tot, 1), 'by': d, 'cases': C2})
@@ -172,6 +177,35 @@ try:
         H = NUM['held']
         if len(H) == 4:
             w = [x['waited_ms'] / x['seconds'] for x in H]; ok('6. the main thread waits less than a tenth of what it did for rudolfd', max(w[1], w[3]) * 10 <= min(w[0], w[2]), w)
+    # ---- ...its second half: the pop-ups and the volume's slider, with the real rudolfd: main's build and this one in turns; then a switch of
+    # quick settings turned over and back, for what a change of the settings makes the main thread wait
+    if PART in ('', 'once') and OWN and MAIN:
+        NUM['once'] = []; ASK = ('volume', 'mobile/airplane', 'mobile/status', 'vpn', 'net', 'info', 'brightness', 'share/served', 'bootmenu')
+        for turn, b in enumerate(('rudolf-native-main', 'rudolf-native') * 2):
+            P = again(b)
+            if not P: break
+            st = state(); h = hit(st, 'vol \\S+'); rng = None
+            if h:
+                at(*h); time.sleep(3); m = re.search(r'^flybtn range (\d+) (\d+)$', state(), re.M); rng = [int(x) for x in m.groups()] if m else None; at(SW - 200, SH - 400); time.sleep(2)
+                if turn == 0: at(*h); time.sleep(2); vm.shot('volume'); at(SW - 200, SH - 400); time.sleep(2)
+            time.sleep(6); a = held(lat()); C2 = L.run(L.pops(P, st, rng), probe, lambda: '', '12', '4'); time.sleep(6); z = held(lat())
+            diff = lambda a, z: {k: [v[0] - a.get(k, (0, 0))[0], round(v[1] - a.get(k, (0, 0))[1], 1), v[2]] for k, v in z.items() if v[0] > a.get(k, (0, 0))[0]}
+            d = diff(a, z); q = hit(state(), 'qs \\S+')
+            for _ in range(4):
+                if not q: break
+                at(*q); time.sleep(2); m = re.search(r'^flybtn qs:0 (\d+) (\d+)$', state(), re.M)
+                if m: at(*[int(x) for x in m.groups()]); time.sleep(4)
+                at(SW - 200, SH - 400); time.sleep(2)
+            time.sleep(6); d2 = diff(z, held(lat())); NUM['once'].append({'build': b, 'by': d, 'dark_switch_4_times': d2, 'cases': C2})
+            out(f'turn {turn + 1}: {b}: the pop-ups and the slider'); print(L.table(C2)); LOG.write(L.table(C2) + '\n')
+            for k, v in sorted(d.items(), key=lambda x: -x[1][1]): out(f'   waited: {k}: {v[0]} times, {v[1]} ms, the longest {v[2]} ms')
+            for k, v in sorted(d2.items(), key=lambda x: -x[1][1]): out(f'   waited, dark mode switched four times: {k}: {v[0]} times, {v[1]} ms, the longest {v[2]} ms')
+        O = NUM['once']
+        if len(O) == 4:
+            ok('7. the pop-ups and the slider: all seen, and none of their questions waited for by this build', all(len(x['cases']) >= 3 and all(c['n'] and c['missed'] * 20 <= c['n'] for c in x['cases']) for x in O[1::2])
+               and not [k for x in O[1::2] for k in x['by'] if k.split(':/api/')[-1] in ASK], [(x['build'], x['by'], [(c['name'], c['n'], c['missed']) for c in x['cases']]) for x in O])
+            p = lambda x: {c['name']: c['first_ms']['p50'] for c in x['cases'] if c['n']}; w = [p(x) for x in O]
+            ok('8. none slower than main by more than 5 ms (medians, the better of two turns each)', all(min(w[1].get(k, 1e9), w[3].get(k, 1e9)) <= min(w[0][k], w[2].get(k, 1e9)) + 5 for k in w[0]), w)
 except RuntimeError as e:
     ok('the run went on: ' + str(e), False)
 finally:
