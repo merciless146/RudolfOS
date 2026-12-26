@@ -40,7 +40,7 @@ Every change, newest first, for those who build and check Rudolf OS.
 - **Settings on Native: the Oracle page drawn as Chromium's** (plan-1.6.5 Part 16, item 8; branch fb165-settings). Chromium's Settings
   page shows the "Try real tabs again" row (`.sishy`) always: `.rmrow{display:flex}` in styles25.css overrides the `hidden` attribute
   signin26.js sets, as it already did for "Restart the desktop now" above it. Native (settings_web.c) drew "Restart" always but "Try
-  real tabs again" only for a failed shell, so everything below it sat 35 px too high. Native now draws the row as the page does, and no
+  real tabs again" only for a failed shell, so everything below it sat 37 px too high. Native now draws the row as the page does, and no
   longer hides it after a click. settings_t.sh page "web", four modes × five views: 5/21 passed on main (16 views 2.057 to 3.538 %:
   light 2.059 top, 3.538 mid, 3.397 mid2, 2.925 mid3; dark 2.103, 3.256, 3.286, 2.807; the other two accents the same as light and
   dark; ends 0.825 to 1.147 %); 21/21 now, 0.354 to 1.151 % (worst dark mid 0.94 %, end 1.151 %). Search rows 31 same; web-checklist

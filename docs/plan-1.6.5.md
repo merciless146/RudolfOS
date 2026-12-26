@@ -1030,7 +1030,7 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness, for
    the owner to decide) — **Settings' web page: built (Freebuff, 2026-12-26, branch fb165-settings).** Chromium's `signin26.js` draws
    "Try real tabs again" always: `.rmrow{display:flex}` in `styles25.css` overrides the row's `hidden` attribute (as for "Restart" above
-   it); Native's `settings_web.c` drew it only for a failed shell. Native now draws it as the page does. `settings_t.sh` page `web` (4
+   it); Native's `settings_web.c` drew it only for a failed shell, everything below 37 px higher. Native now draws it as the page does. `settings_t.sh` page `web` (4
    modes × 5 views): 5/21 before, 16 views 2.057 % to 3.538 %; 21/21 now, 0.354 % to 1.151 %; `web-checklist` 16/16.
    `oracle-native-check` was green with its case 6b failing: a gate since #1513.
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
