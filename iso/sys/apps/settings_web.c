@@ -94,8 +94,8 @@ static void on_restart(GtkButton *b, gpointer d) { (void)b; (void)d; g_timeout_a
    (rudolf-screen.c shell_retry); then "Restart the desktop now" */
 static void on_try(GtkButton *bt, gpointer d)
 {
-	(void)d; char *out = NULL; int c = rui_http("POST", "/api/shell?on=1", NULL, 0, &out, NULL); set_note("POST /api/shell?on=1 %d", c); g_free(out);
-	if (c == 200) { gtk_widget_set_visible(GTK_WIDGET(bt), FALSE); p_text_set(SHMW, rui_tr("Saved: the real tabs are tried once more when the desktop starts again.")); SAVED_SHELL = 1; }
+	(void)bt; (void)d; char *out = NULL; int c = rui_http("POST", "/api/shell?on=1", NULL, 0, &out, NULL); set_note("POST /api/shell?on=1 %d", c); g_free(out);
+	if (c == 200) { p_text_set(SHMW, rui_tr("Saved: the real tabs are tried once more when the desktop starts again.")); SAVED_SHELL = 1; }
 	else p_text_set(SHMW, rui_tr("rudolfd did not answer")); set_state_soon();
 }
 
@@ -366,8 +366,9 @@ void page_web(void)
 	{ Cell *c = p_r2("Oracle's tabs"); RuiJ *on = rui_jprop(SH, "on"); GtkWidget *ck = c_check(c, "Open websites as real browser tabs (signing in works inside Oracle)", SH ? (on && rui_jtype(on) == 1 && rui_jval(on)) : 1, on_shell, NULL); p_label_named("sishell", ck);
 		SHMW = c_msg(c, shell_text(), 0); p_label_named("sishm", SHMW);
 		const char *L[1] = { "Restart the desktop now" }; GCallback C[1] = { G_CALLBACK(on_restart) }; c_buttons(c, L, 1, C, NULL);
-		if (SH && rui_jbool(SH, "failed") && !rui_jbool(SH, "active") && !(on && rui_jtype(on) == 1 && !rui_jval(on))) {
-			const char *L2[1] = { "Try real tabs again" }; GCallback C2[1] = { G_CALLBACK(on_try) }; c_buttons(c, L2, 1, C2, NULL); } }
+		/* (the page's .rmrow is display:flex, which overrides its hidden attribute: signin26.js draws this row, and "Restart" above it,
+		   whatever the shell says. Native draws both as the page does.) */
+		const char *L2[1] = { "Try real tabs again" }; GCallback C2[1] = { G_CALLBACK(on_try) }; c_buttons(c, L2, 1, C2, NULL); }
 	/* (signin26.js: on a desktop whose page has real tabs (rtOn(): the desktop in rudolfd's shell, which says so as "active"), the page's
 	   note and the settings for when they are off under <details> "Without real tabs", closed until opened) */
 	int rt = rui_jbool(SH, "active");
