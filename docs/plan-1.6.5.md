@@ -110,9 +110,15 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    otherwise. (The state file was so already: `RUDOLF_NATIVE_STATE`, checked with item 1.)
    **First half built** (task LC, `lag165-async`): the regular questions (settings, network, volume, battery, sharing, microphone, heartbeat,
    development link, remote access, Bluetooth, a new keyboard, cellular notices, idle time, game mode, Linux apps' progress, the system
-   monitor) are asked by a thread of their own; `poll165_t.sh`, numbers in `docs/latency-1.6.5.md`. **Left, the second half:** what is asked once, as
-   something opens or changes (the volume's, brightness's and quick settings' pop-ups, the volume's slider, the power menu's other systems, the
-   settings and the app catalogue read again after a change, the wallpaper, signing out and locking), and the screen saver's look each second.
+   monitor) are asked by a thread of their own; `poll165_t.sh`, numbers in `docs/latency-1.6.5.md`.
+   **Second half, what opens and what is dragged: built** (task LC, `lag165-once`): the volume's, brightness's, network's, sharing's and quick settings'
+   pop-ups and the power dialog open at once with what is known and take the answer when it comes, as the page's do; the volume's and
+   brightness's sliders and the mutes are sent from a thread of their own, only the newest waiting; the screen saver's look each second;
+   `once165_t.sh`; with the real rudolfd a step of the slider takes 2 ms instead of 14 to 17. **Left out, measured:** what follows a change of the
+   settings (the settings, the app catalogue and the icons read again): 25 to 45 ms of waiting for a switch of the theme, in pieces of a few ms,
+   which nobody would feel. (The catalogue is read seven times for one switch: for item 3.) The wallpaper's own picture was not measured. **Left
+   out:** signing out and locking still wait for rudolfd: nothing else is to be done
+   meanwhile, and nothing may be reacted to between.
 5. **Chromium mode (Freebuff; Claude reviews):** GPU rasterization and zero-copy where the hardware does them well (a list per
    driver, from item 1's numbers), vsync left on; the page's main thread lighter: passive scroll and touch listeners, windows
    dragged with `transform` in `requestAnimationFrame`, `content-visibility` for hidden apps and windows, no style reads and

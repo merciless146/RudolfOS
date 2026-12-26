@@ -11,6 +11,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
+- Fixed: **On the Native desktop, the volume, network and quick settings pop-ups open at once even when the computer is busy**, and the volume slider keeps up with the mouse.
+- Fixed: **On the Native desktop, the password can be typed right away when the screen locked by itself with a pop-up or a menu open.** Before, the typing went nowhere until a click.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
 - New: **Games on your home network can carry typed chat and voice**, once Rifthelm and Flashpoint offer them. A team's words reach that team only, nobody can write or speak under another's name, and nothing written or said is kept.
 - Fixed: **SpreadsheetPro keeps an Excel file's filters, comments, colour rules, allowed values, page setup and hidden sheets when it saves the file**, and asks before saving over a file that holds something it cannot keep, such as a pivot table or pictures.
@@ -43,6 +45,16 @@ Every change, newest first, for those who build and check Rudolf OS.
   A folder of 400 items or fewer is drawn as before. Nothing reads or writes a file differently. `xbig164_t.js` (new, in `xfer-check.yml`, on
   Chromium 19/19, Lite 20/20 with `xbig164_ci.py`, Native 20/20 with its end drawn as Chromium draws it, 0.56 % of pixels): the first rows in
   93 ms (3,096 on main), sorting the other way under 500 ms (3,547), the icon view under 500 ms (1,058); 7 of its cases fail on main.
+- **The native desktop's pop-ups, sliders and power dialog no longer wait for rudolfd** (plan-1.6.5 Part 6, item 4, second half). The volume's,
+  brightness's, network's, sharing's and quick settings' pop-ups and the power dialog open at once with what is known and are drawn again when
+  the answer is in, as the page's (osd31.js, net31.js, boot30.js); a slider's values and the mutes go from a thread of their own, one at a time,
+  only the newest waiting (sysVolSet, briSet). With every answer 250 ms late: the volume's pop-up 144 ms instead of 394, quick settings 142
+  instead of 895, a step of the slider 3 instead of 96; with answers at once as before (docs/latency-1.6.5.md). An answer about the volume from
+  before a key or a slider changed it is let go. The screen saver's look each second is off the drawing thread too. Also:
+  a pop-up, menu or the overview open when the screen locks by itself is closed (it kept the keyboard and the mouse under the lock screen);
+  Mute, a quick settings tile or the calendar's ▶ clicked twice quickly no longer goes three times; signed out, the VPNs' names are forgotten.
+  Tests: once165_t.sh (17), lag165_q.py's part "once" (lag165-check.yml).
+
 - **No C: drive for an account whose files are on the disk** (plan-1.6.5 Part 18, item 0; the owner, 2026-12-26: "C"). 1.6.4 left C:\ as the
   home's Drive C, still shown as a drive. Once per account (`cfold64.js` cfUp, the main page only) each top entry of Drive C is renamed
   up into the home on the disk (PROGRAMS becomes Programs; two folders of one name are put together; a name taken gets " (from Drive C)";

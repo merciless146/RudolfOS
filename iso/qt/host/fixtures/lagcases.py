@@ -32,6 +32,19 @@ def rest(P):
         ('drag-behind', 'drag', f'--pre "press {t[0]} {t[1]}; wait 100" --region {X + 2},{Y + 60},20,40 --do "move {t[0] + 40} {t[1]}" --undo "move {t[0]} {t[1]}" --post release'),
     ]
 
+def pops(P, st, rng=None):
+    """(Part 6, item 4, the second half) the tray's pop-ups, each by its button: its first pixels just above the taskbar; with RNG, the middle
+    of the volume's slider on the screen (read once the pop-up is open), the slider moved with the button held"""
+    out = []; away = f'click {P["w"] - 200} {P["h"] - 400}'
+    for name, k in (('pop-volume', 'vol'), ('pop-quick', 'qs'), ('pop-network', 'net')):
+        m = re.search(rf'^hit {k} \S+ (\d+) (\d+) (\d+) (\d+)$', st, re.M)
+        if not m: continue
+        x, y, w, h = [int(v) for v in m.groups()]; c = x + w // 2; c0 = min(c, P['w'] - 60)
+        out.append((name, 'click', f'--region {c0 - 40},{y - 60},80,44 --do "click {c} {y + h // 2}" --undo "{away}"'))
+        if k == 'vol' and rng: out.append(('slider', 'drag', f'--pre "click {c} {y + h // 2}; wait 500; press {rng[0]} {rng[1]}; wait 200" --region {rng[0] - 70},{rng[1] - 9},140,18 '
+                                           f'--do "move {rng[0] + 40} {rng[1]}" --undo "move {rng[0]} {rng[1]}" --post "release; wait 300; {away}; wait 300"'))
+    return out
+
 def med(v): s = sorted(v); return s[int(.5 * (len(s) - 1) + .5)] if s else None
 
 def run(cases, probe, lat, n, rounds):

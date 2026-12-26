@@ -311,6 +311,22 @@ class H(http.server.BaseHTTPRequestHandler):
         if w.startswith('dl/') and rd('dl-dir') is not None: return self.dl(m, w[3:], q)
         if w in ('mic', 'volume') and rd('hotkey') is not None: return self.hotkey(m, w, q)
         if w.startswith('idbm/') and os.path.isdir(os.path.join(D, 'idbm')): return self.idbm(m, w[5:], q, b)
+        # (1.6.5, once165_t.sh) DIR/vol.json {"volume", "muted"}: kept, as rudolfd's (a volume set also undoes a mute); DIR/ANSWER.json for what the
+        # pop-ups and the power dialog ask: vpn, bootmenu, mobile-status; DIR/airplane: 1 or 0; DIR/mic-kept.json: the microphone's mute kept
+        if w == 'volume' and rd('vol.json') is not None:
+            import urllib.parse; a = {k: v[0] for k, v in urllib.parse.parse_qs(q).items()}
+            with LOCK:
+                v = json.loads(rd('vol.json'))
+                if m == 'POST':
+                    if rd('vol-refuse') is not None: return self.err(503, 'the sound server is not running')
+                    if 'set' in a: v = {'volume': int(a['set']), 'muted': False}
+                    if 'muted' in a: v['muted'] = a['muted'] == '1'
+                    open(os.path.join(D, 'vol.new'), 'w').write(json.dumps(v)); os.replace(os.path.join(D, 'vol.new'), os.path.join(D, 'vol.json'))
+            return self.j(dict(v, ok=True))
+        if w in ('vpn', 'bootmenu', 'mobile/status') and rd(w.replace('/', '-') + '.json') is not None: return self.send(200, rd(w.replace('/', '-') + '.json'))
+        if w == 'mobile/airplane' and rd('airplane') is not None:
+            if m == 'POST': open(os.path.join(D, 'airplane'), 'w').write('1' if 'on=1' in q else '0')
+            return self.j({'ok': True, 'on': rd('airplane').strip() == b'1'})
         if w == 'volume': return self.j({'ok': True, 'volume': 70, 'muted': False})
         if w == 'power/status': return self.j({'ok': True, 'ac': False, 'battery': {'name': 'BAT0', 'capacity': 81, 'status': 'Discharging'}})
         if w == 'info': return self.j({'ok': True, 'battery': [{'name': 'BAT0', 'type': 'Battery', 'capacity': 81, 'status': 'Discharging'}]})
