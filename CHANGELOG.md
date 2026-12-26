@@ -18,6 +18,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Security: **A program can no longer pass itself off as your keyboard, mouse, power button or laptop lid**, and the picture of your screen in the safe graphics mode is kept to the system. Steam's controllers and a headset's buttons work as before.
 - Fixed: **In a very large home folder, File Explorer no longer shows Downloads or another of your folders as empty**, and a folder with more than 200,000 items says how many of them are shown. Renaming such a folder no longer leaves files behind.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
+- Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
 - New: **A game from the Library can ask to use your microphone, for voice with other players**, once Rifthelm and Flashpoint offer it. Rudolf OS asks you first, opens the microphone itself, gives the game the sound only while you talk, and closes it when you lock the computer, minimize the game or stop talking for a minute. You can take it back in Settings › Privacy.
@@ -26,6 +27,15 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **The native desktop never waits for its own regular questions** (plan-1.6.5 Part 6, item 4). The settings, network, volume, battery, sharing,
+  microphone, remote access, Bluetooth, idle time, a new keyboard and the like were asked of rudolfd by the thread that draws, some twenty
+  times in ten seconds, and a key or a drag waited for each answer. A thread of its own asks now; what is done with an answer is still done where
+  it was. An answer older than what has happened since (something written, the screen locked, another account signed in) is let go and asked
+  for again. The screen saver, the lock and sleep are still decided on answers asked for at that moment. With every answer 30 ms late, 95 of 100
+  letters in Notepad are on the screen within 5 ms, before within 43, and the slowest within 6, before 763. In QEMU on
+  the real system the slowest of 240 letters took 28 ms, before 105 to 143. Checked by `poll165_t.sh` (rudolfd
+  slow, and stopped altogether) in `lag165-check.yml`; numbers in docs/latency-1.6.5.md. What is asked once, as something opens or changes, is still
+  waited for.
 - **The microphone for a Library game that was allowed it** (`desktop/gamemic165.js`; the Library's docs/plan-flashpoint-stage-d.md Part D11, item 6). A
   game's closed-off frame cannot open a microphone in Chromium whatever it is allowed, and in WebKit goes on recording once the permission is
   taken back, so the frame is given none and the desktop records. Only the project's own Library games whose PKGINFO says `permissions = microphone`
