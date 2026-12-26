@@ -664,10 +664,18 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    read), 8 (a folder of 20,000 items), 18 and 19 (a small file called "on the disk"; "Modified" not when the file was changed), 9 and
    10 (other archives than ZIP opened in Archive Manager; an encrypted ZIP said as such), 14 (the keyboard), 11, 13 and 12 (Archive
    Manager's windows, its small things, installing from an archive), 20 and 21 (the status line's wrap, the empty key's pill), 16.
-   (Task A2, 2026-12-25: item 8's `lsrace164_t.js` first, done in fx165-a2-lsrace; 7(c) is next.)
+   (Task A2, 2026-12-25: item 8's `lsrace164_t.js` first, done in fx165-a2-lsrace, merged in #1536.)
+   **7(c): built (task A2, 2026-12-26, branch fx165-a2-refresh).** The re-read (home56.js hdRefresh) asks for the folders read, never the
+   whole home: a read folder with no folder "not read yet" below it by one home/tree of it, one with such folders below it by home/list,
+   one level, and its read sub-folders in turn; what each answer covers is all that may be taken for deleted (a listing cut short or failed:
+   nothing). The 15 s timer leaves out a folder fs/watch tells about now; a "changed" line reads that folder alone (fswatch64.js fwHome).
+   Found on the way: with a home over 200,000 items no deletion by a Linux app was ever seen, anywhere (the whole tree was cut, so nothing
+   counted as deleted): now it is, in every folder read. `homelazy164_t.js` 6b to 6e (27/27; 23/27 on main). 8 is next.
 3. **File Explorer as a native program** (track NF; item 17 of that list): steps 2 to 5. Step 1 is in 1.6.4, built and tested but
    **opened by nothing**; 1.6.4's Native uses the page's File Explorer. Each PR wants a fresh Claude session's review.
    What it must match from task A2's changes (2026-12-25): nothing yet (fx165-a2-lsrace changes no part of File Explorer).
+   From 7(c) (fx165-a2-refresh, 2026-12-26): rudolf-files must not walk the whole home to see what changed; it reads again the folders it
+   has open (home/list, one level), never those its own fs/watch stream tells about, and takes nothing for deleted from a listing cut short.
    From task FC-D (2026-12-25): a folder of over 200,000 items says so in a line above its files in the page (files25.js, `.xpart`); the native
    one has the same words in its status line, and wants the line above the files too.
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
