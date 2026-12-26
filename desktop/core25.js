@@ -425,7 +425,7 @@ function metaScan(first){const cur=new Map();metaWalk(fs,'',cur);if(FSSYSC&&isDi
  cur.forEach((v,k)=>{const m=META[k];if(!m){META[k]={c:first?now:now,m:now,o:first?'system':own};ch=true}else if(!first&&PREV.has(k)&&PREV.get(k)!==v){m.m=now;ch=true}});
  if(!first&&PREV.size)for(const k in META)if(!cur.has(k)&&k.startsWith('/C:/USERS/'+uname()+'/')){}
  PREV=cur;if(ch){clearTimeout(metaT);metaT=setTimeout(()=>kvSet('meta',META),1500)}}
-const fileMeta=path=>META['/'+path.join('/')]||null;
+const fileMeta=path=>{const e=META['/'+path.join('/')]||null;return typeof dskMeta=='function'?dskMeta(path,e):e};   /* (1.6.5 Part 18 item 4b, track A2 item 19: the disk's own date where it is known, mtime165.js) */
 const RECK=()=>'bd95recent:'+uid(),FAVK=()=>'bd95fav:'+uid();
 function recentAdd(path){if(!USER)return;const k=path.join('\\');let r=ld(RECK(),[]).filter(x=>x!=k);r.unshift(k);svj(RECK(),r.slice(0,30))}
 const recentList=()=>ld(RECK(),[]).map(k=>k.split('\\')).filter(p=>node(p)!=null);

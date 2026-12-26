@@ -22,7 +22,8 @@
  * stick holds, so it is opened without following a link, must be this user's own and on the drive itself, and the place an item
  * says it came from is checked as any path a request names (fsu_ok). An item from a place File Explorer never shows (a hidden file:
  * a Linux app's ~/.ssh in the Trash) is counted ("other"), never named, and never put back by these requests, so that the Trash is no
- * way round to it; emptying deletes it too. A drive's /.Trash/UID (a folder an administrator makes by hand) is not used. */
+ * way round to it; emptying deletes it too. (1.6.5 Part 18, item 1: with hid=1 the account's own hidden files are put here, named
+ * and put back too, but for the secret ones and the folders that stay where they are: rudolfd-fsuser.inc, fsu_hid_*.) A drive's /.Trash/UID (a folder an administrator makes by hand) is not used. */
 #include <sys/statfs.h>
 typedef struct { char top[440], show[440]; int home, tfd, dfd, ifd, ffd; dev_t dev; } fsut_t;
 enum { FSUT_LOOK = 0, FSUT_PROBE = 1, FSUT_MAKE = 2 };
@@ -145,6 +146,12 @@ static int fsut_dec(char *s)
 		else *o++ = *s; }
 	*o = 0; return 1;
 }
+/* hid=1: P (as a path that is as it really is: its folder resolved) is a hidden name of the home's (1), or one that stays where it is (-1) */
+static int fsut_hid(const char *p)
+{
+	char c[PATH_MAX], n[NAME_MAX + 2], f[PATH_MAX + NAME_MAX + 4]; if (!fsut_split(p, c, sizeof c, n, sizeof n)) return -1;
+	snprintf(f, sizeof f, "%s/%s", c, n); return fsu_level(f) != FSU_RW ? -1 : !fsu_hid_is(f) ? 0 : fsu_hid_why(f) ? -1 : 1;
+}
 /* NAME's record read: where it was (a path these requests may put it back to; else 0) and when it was deleted (ms) */
 static int fsut_info(const fsut_t *t, const char *name, char *orig, size_t on, long long *when)
 {
@@ -159,7 +166,7 @@ static int fsut_info(const fsut_t *t, const char *name, char *orig, size_t on, l
 	if (date && sscanf(date, "%d-%d-%dT%d:%d:%d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, &tm.tm_hour, &tm.tm_min, &tm.tm_sec) == 6) { tm.tm_year -= 1900; tm.tm_mon--; time_t w = mktime(&tm); if (w != (time_t)-1) *when = (long long)w * 1000; }
 	if (!path || !*path || !fsut_dec(path)) return 0;
 	int k = *path == '/' ? snprintf(orig, on, "%s", path) : t->home ? -1 : snprintf(orig, on, "%s/%s", t->show, path);
-	if (k <= 0 || (size_t)k >= on || (!t->home && (!fsu_under(orig, t->show) || !orig[strlen(t->show) + 1])) || strstr(orig, ".rudolf-tmp") || !fsu_lex(orig) || fsu_level(orig) != FSU_RW || fsu_is_root(orig)) { orig[0] = 0; return 0; }
+	if (k <= 0 || (size_t)k >= on || (!t->home && (!fsu_under(orig, t->show) || !orig[strlen(t->show) + 1])) || strstr(orig, ".rudolf-tmp") || !fsu_lex(orig) || fsu_level(orig) != FSU_RW || fsu_is_root(orig) || (fsu_hid && fsut_hid(orig) < 0)) { orig[0] = 0; return 0; }
 	return 1;
 }
 /* a name in a Trash's files/ as a request gives it (a folder's own entry, never a path) */
@@ -179,6 +186,8 @@ static void fsut_put(struct req *r, const char *path)
 	if (strstr(path, ".rudolf-tmp") || !fsut_split(path, c, sizeof c, name, sizeof name)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
 	if (lstat(path, &st)) { reply_err(r->fd, 404, "not found"); return; }
 	if (fsu_never(&st)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
+	int hid = 0; if (fsu_hid) { char f[PATH_MAX + NAME_MAX + 4]; const char *hw; snprintf(f, sizeof f, "%s/%s", c, name);
+		if ((hid = fsu_hid_is(f)) && (hw = fsu_hid_why(f))) { reply_err(r->fd, 403, hw); return; } }
 	const char *why = fsut_of(c, &t, rel, sizeof rel);
 	if (!why && t.home && !*rel) {   /* (the home's own folders: the desktop and Linux apps expect them there) */
 		static const char *const OWN[] = { "Games", "Drive C", NULL }; int own = 0;
@@ -187,6 +196,7 @@ static void fsut_put(struct req *r, const char *path)
 		if (own) { reply_err(r->fd, 403, "that folder is part of the account's home: what is in it can be deleted, not the folder itself"); return; }
 	}
 	if (!why) why = fsut_open(&t, look ? FSUT_PROBE : FSUT_MAKE);
+	if (hid && look) { int hd = fsu_hid_dir(c); const char *hw = hd < 0 ? "not a place this account can reach" : fsu_hid_in(hd, name); if (hd >= 0) close(hd); if (hw) { fsut_close(&t); reply_err(r->fd, 403, hw); return; } }
 	if (look) {
 		str o = {0}; sadd(&o, "{\"ok\":true,\"trash\":%s", why ? "false,\"final\":true,\"why\":" : "true,\"top\":"); sjson(&o, why ? why : t.show); sadd(&o, "}");
 		fsut_close(&t); reply_json(r->fd, &o); return;
@@ -197,6 +207,7 @@ static void fsut_put(struct req *r, const char *path)
 	if (pd < 0 || !fsu_fd_ok(pd, FSU_RW) || fstatat(pd, name, &s2, AT_SYMLINK_NOFOLLOW) || s2.st_dev != st.st_dev || s2.st_ino != st.st_ino) {
 		if (pd >= 0) close(pd);
 		fsut_close(&t); reply_err(r->fd, 409, "it changed while it was being deleted: try again"); return; }
+	{ const char *hw = hid ? fsu_hid_in(pd, name) : NULL; if (hw) { close(pd); fsut_close(&t); reply_err(r->fd, 403, hw); return; } }
 	if (st.st_dev != t.dev) { close(pd); fsut_close(&t); fsut_final(r, "this is another drive inside this folder, without a Trash: what is deleted is gone for good"); return; }
 	char orig[PATH_MAX * 2]; snprintf(orig, sizeof orig, "%s%s%s%s%s", t.home ? t.show : "", t.home ? "/" : "", rel, *rel ? "/" : "", name);
 	time_t now = time(NULL); struct tm tm; localtime_r(&now, &tm); char d[40]; strftime(d, sizeof d, "%Y-%m-%dT%H:%M:%S", &tm);
@@ -298,8 +309,10 @@ static void fsut_restore(struct req *r)
 	/* (one that came from a place never shown is put back by no request, to wherever: the Trash is no way round to it) */
 	if (fsu_never(&st) || !fsut_info(t, name, orig, sizeof orig, &when)) { fsut_close(t); reply_err(r->fd, 403, "this came from a place File Explorer does not show: the Linux app that deleted it can restore it"); return; }
 	const char *dest = to && *to ? to : orig;
-	if (strstr(dest, "/.") || strstr(dest, ".rudolf-tmp") || !fsu_ok(dest, FSU_RW) || fsu_is_root(dest) || !fsut_split(dest, c, sizeof c, nm, sizeof nm)) { fsut_close(t); reply_err(r->fd, 403, "not a place this account can reach"); return; }
+	int hid = fsu_hid ? (fsut_hid(orig) > 0) | (fsut_hid(dest) > 0) : 0;
+	if ((!fsu_hid && strstr(dest, "/.")) || (fsu_hid && fsut_hid(dest) < 0) || strstr(dest, ".rudolf-tmp") || !fsu_ok(dest, FSU_RW) || fsu_is_root(dest) || !fsut_split(dest, c, sizeof c, nm, sizeof nm)) { fsut_close(t); reply_err(r->fd, 403, "not a place this account can reach"); return; }
 	if ((w = fsut_of(c, &t2, rel, sizeof rel)) || strcmp(t2.top, t->top)) { fsut_close(t); reply_err(r->fd, 409, "that is on another drive: restore it on its own drive, then move it"); return; }
+	{ const char *hw = hid ? fsu_hid_in(t->ffd, name) : NULL; if (hw) { fsut_close(t); reply_err(r->fd, 403, hw); return; } }
 	int pd = fsut_walk(t, rel, 1); int e = errno;
 	if (pd < 0 || !fsu_fd_ok(pd, FSU_RW)) { if (pd >= 0) { close(pd); e = EPERM; } fsut_close(t); reply_err(r->fd, e == EACCES || e == EPERM ? 403 : 409, e == EACCES || e == EPERM ? "this account may not write there" : "the folder it was in cannot be made again"); return; }
 	if (dl_renameat(t->ffd, name, pd, nm)) { e = errno; close(pd); fsut_close(t);
