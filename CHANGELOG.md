@@ -8,6 +8,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
+- Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
 - New: **Games on your home network can carry typed chat and voice**, once Rifthelm and Flashpoint offer them. A team's words reach that team only, nobody can write or speak under another's name, and nothing written or said is kept.
@@ -30,6 +31,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Settings on Native: a row of buttons laid out at its old text size** (the owner's ThinkPad, 2026-12-26: Storage's "Find duplicates…"
+  over the end of "Open File Explorer"). GTK gives a button its new font with the window's next frame; while the window was being drawn,
+  the page was laid out before that and measured the old widths. It is laid out once more when that frame is done (settings.c restyle).
+  And Privacy's App permissions says "Rifthelm", as the page does, not "pkg:rudolf-rifthelm" (settings_priv.c). Test: settings_t S2a.
 
 - **rudolf-display is no longer root** (plan-1.6.5 Part 8, item 1). It is the window manager of the Chromium and Lite desktops and reads every
   keyboard, mouse and touchscreen on every engine; any app can set the properties of the windows it reads. The session starts it as
@@ -42,6 +47,9 @@ Every change, newest first, for those who build and check Rudolf OS.
   Also put right: an app's window class with a tab or a new line in it could write another window's line into the list of windows, and an
   account's program could make rudolf-display wait for a pipe, with every key. The speed, the memory and the start-up are as before
   (the plan has the numbers). Checked by `dispuser165_t.sh`, `wm165_t.py` and the window manager's own suites (`wm165-check.yml`).
+- **One sign-in to Google, Microsoft and Dropbox, designed** (plan-1.6.5 Part 14, item 1b, for File Explorer's clouds and Dasher). Who listens
+  for the answer, who holds what, what ends it, the threats and the answer to each, and what is typed into each service's registration form, from the
+  services' own documentation. Nothing is built or offered yet.
 - **The setup offers a standard account for every day** (1.6.5 Part 9, item 3). After "Protect your account", one more step that can be
   skipped (oobe65.js oo65Daily): a name, a password (8 characters, with the hint) and the administrator's own password. It goes through User
   Settings' own Apply (usrApplyCore), so rudolfd's measure of the password (accounts/newpw) and its permission for the accounts'
