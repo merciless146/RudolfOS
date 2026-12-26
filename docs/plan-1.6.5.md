@@ -487,7 +487,7 @@ each tree's own programs, GitHub's machines with KVM; the middle of the rounds, 
 6. **Disk images (Claude).** A rudolfd request that attaches an image (ISO, IMG) read-only and mounts it `nosuid,nodev,noexec`,
    given to Debian and to File Explorer (1.6.4 Part 20); writable only after the administrator prompt; detached on sign-out. The
    loop driver is already in the kernel. About 20 KB.
-7. **Debugging (Freebuff, Claude reviews).** Tests that `strace`, `gdb` and `sudo gdb -p` work on Debian's own processes under Yama 1,
+7. **Debugging (Freebuff, Claude reviews; given to it by the owner 2026-12-26, branch fb165-debtools).** Tests that `strace`, `gdb` and `sudo gdb -p` work on Debian's own processes under Yama 1,
    and `perf` on the account's own (`perf_event_paranoid` 2); kernel tracing stays off. A help page for what works and what does not.
 - **Size:** about 3 MB in all (2.3 MB of it the kernel modules; less compressed in the system image): Rudolf OS's measured 0.63 GiB
   after an install stays 0.63 GiB. What people install in Debian (QEMU, Podman, VPN clients) is in `/persist/debian`, as today.
@@ -942,6 +942,19 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    19/19, Lite 20/20 (`xbig164_ci.py`), Native 20/20 (`native/xbig164_t.js`, its end 0.56 % from Chromium's picture), in `xfer-check.yml`; 7 of
    its 16 steps fail on main. Not done here: the marquee selects among the rows made (dragged past them, it does not reach rows not yet made);
    a small folder's redraw still goes back to its top, as before. 18 and 19 are next.
+   **19 and 18, with Part 18's item 4b: built (task A2, 2026-12-26, branch fx165-a2-dates).** `desktop/mtime165.js`: for an account whose files are
+   on the disk, core25.js fileMeta gives the disk's own mtime. A file whose value in the page is the snapshot's is dated by its version (rudolfd's
+   home_ver is "seconds.nanoseconds-size" of the last change, and every home/write returns the new one); a folder by the "m" of the listing that
+   brought it, kept per folder object (a rename keeps it, as rename(2) does) and brought up to date by each re-read (home56.js hdDm, hdRefresh). A
+   change of the page's own not yet written keeps metaScan's moment. Sorting by Modified and the search's Modified filter follow (both read
+   fileMeta). A small reference of the home is drawn by its name and type (base_v24.html fType and fIcon, mtime165.js fRefSmall); 💽 "· on the
+   disk" stays for what opens read-only (hdLarge). Guest, an account in the browser's storage and the browser-only version keep metaScan's dates.
+   `mtime165_t.js` 15/15 (4/15 on main), in `signin163-check.yml`. Speed (Chromium, this container): 20,000 files of the home sorted by Modified
+   104 ms (63 on main, where every date was the same sign-in moment); homelazy164_t.js 27/27, sign-in 510 to 587 ms (562 on main), a save 5 to
+   10 ms (15), the 15 s re-read 250 to 316 ms with a longest pause of 6 ms (257, 6); xbig164_t.js 21/21, first rows 48 to 60 ms (45), a key 7.2 to
+   7.6 ms (7.6), sorting 41 to 48 ms (47), icons 65 to 66 ms (74): the same within the run-to-run spread. Not done: a file's Created stays the
+   page's own (rudolfd gives no birth time); another account's files opened by an administrator keep metaScan's dates (no snapshot of theirs).
+   9 and 10 are next.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -957,6 +970,11 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    `iso/qt/shell2/xbig164_steps.js`, with the same 500 ms and 50 ms limits.
    From task FC-D (2026-12-25): a folder of over 200,000 items says so in a line above its files in the page (files25.js, `.xpart`); the native
    one has the same words in its status line, and wants the line above the files too.
+   From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
+   as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
+   and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
+   From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
+   question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
    measured 2026-12-24 (run 51634926278): 53 of 79, the hostile cases 16 of 16. The goal stays 90 % and every hostile case.
 5. **Game controllers** (track C2; 1.6.4 Part 28): 4d (rumble), 4h (the three engines measured, the NES's, SNES's and Genesis' rewind
@@ -1006,7 +1024,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    right), the Computer check in QEMU (its window gone after sleep, N10: look at it first of these), the NVIDIA check's case 4 (no
    notification when the driver goes back to the open one), the Native Vivobook check's times and window sizes. Red on GitHub and
    passing in a cloud session: Starport GE's start (27/27 twice), Phone screen without Linux (3/3 alone).
-   **Real differences of Native's looks, the same numbers in both places, to be mended in Native:** a blue outline around the taskbar's,
+   **Real differences of Native's looks, the same numbers in both places, to be mended in Native** (Freebuff's since 2026-12-26, branch
+   fb165-menus; the notification centre's row is not in it: it waits for the owner)**:** a blue outline around the taskbar's,
    the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %); the notification centre's top row ("Clear
    all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness, for
    the owner to decide); the web pages of native Settings (2 to 3.5 %).
@@ -1032,7 +1051,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    full-screen window. Wanted: full screen starts below it, End now always in reach. It needs `web/strut` (rudolfd) and
    `rudolf-display` to know the banner's height, the shell's own full screen (iso/shell/shell.js: a border above the tab and the banner in
    the top layer) and `place()` in rudolf-native.c: four programs, too much for the last days before 1.6.4 stable.
-12. **On Native, a maximised Oracle loses 4 px of its page at each side** (found on 2026-12-24, small): Chromium draws no edge of its own
+12. **On Native, a maximised Oracle loses 4 px of its page at each side** (found on 2026-12-24, small; Freebuff's since 2026-12-26, branch
+   fb165-oramax): Chromium draws no edge of its own
    when maximised, and `oracle_client` cuts its 4 px all the same. As `rudolf-display` does it since 1.6.4: no edge cut then.
    **Built (2026-12-26, Freebuff, branch `fb165-oramax`; waits on the owner's merge).** `oracle_cut()` in `iso/sys/rudolf-native.c`
    cuts no edge while the window is maximised (Chromium's 4 px edges are page then) and the 4 px again when restored; the 28 px band
@@ -1174,7 +1194,15 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
   of Part 16's list (the native program, track NF) must match each before it is opened by anything. No request of rudolfd's is loosened:
   what `rudolfd-fsuser.inc` keeps locked (FSU_HOME_DENY, `fsu_secret_name`, other accounts) stays locked, shown by name with 🔒 as today.
   Whatever touches rudolfd's requests or the places' rights is Claude's and gets a fresh Claude session's review; the rest may be A2's.
-- **Not in it:** grouping the list by type or date, and a zoom slider (Nemo and Windows have them; nobody asked).
+- **What is closed and what is left** (looked at in beta 2026122615's code, 2026-12-26; the owner: "write the plan for closing the gaps. Set
+  the work to scheduled tasks and start them immediately"): item 0 is closed, and Part 16's 8 (a folder of 20,000 items). Everything below
+  is open. **Who does what**, each task one open PR at a time, and none doing another's:
+  - **Task FX** (branches fx165-order-*): items 4 (a, c, d, with 20 of the 1.6.4 list: the status line's wrap), 5, 3, 2, then 6, in that order.
+  - **Task FH** (branches fx165-hidden-*): item 1, rudolfd's part first. Every PR of it wants a fresh Claude session's review.
+  - **Task A2**: 19 and 18 of its own list first ("Modified" the file's own, a small file called "on the disk"), with item 4b here (a
+    folder's Modified), since all three are one piece of code (`core25.js` metaScan, fileMeta); then 9, 10, 11, 13, 12, 21 and 16. Its item 14 is
+    item 5's now.
+  - All three change `files25.js`: what is new goes into a module of its own (as `xbig165.js`), with the fewest lines changed in `files25.js`.
 
 0. **No C: drive** (the comparison's 1; the owner, 2026-12-26: "C, and check if anything actually does break and then diagnose/fix").
    **Built the same day (branch cgone165).** For an account whose files are on the disk:
@@ -1211,6 +1239,49 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      deny list stay locked whatever the toggle says.
    - d. "Home, with hidden" leaves the sidebar once a to c are in (its 🔒 rows and its test, winec165_t 9 to 14, move to the home's).
    - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
+   - f. **Where it stands** (task FH, 2026-12-26): the design (below) and rudolfd's part (c) are built, branch fx165-hidden-rd, for a fresh Claude
+     session's review; nothing in File Explorer asks for it yet. Left: a, b and e with the page's part of c (one PR), then d.
+   - g. **The design.**
+     - **How they are listed (b).** The page's tree (`FS`), its saved copies, its deletions and home56.js's walks go on leaving out every name
+       with a dot (hdHid), toggle on or off: a hidden name is never in the tree, so nothing that saves, compares or tidies the tree can write,
+       move or remove one, and an answer that failed or was cut short cannot make one look deleted. With the toggle on, drawing a folder of
+       the home asks `fs/list?all=1` for that one level and puts the names with a dot into the drawn rows only, as rows of a place on the disk
+       (the reference rDir, rOpen and the others use already). An answer that fails draws the folder as without the toggle, with a line that
+       says so. They are kept for the pane on the screen, let go when it leaves the folder, and listed again when fs/watch says the folder
+       changed. A hidden folder opens as a place of the disk does (`dev:'hid'`), with the path "Home/.config" and Up to the home's own folder.
+     - **Which requests change one (c).** `hid=1`, on fs/move, fs/trash, fs/trash-list and fs/trash-restore alone, for the account signed in and in its own
+       home alone. A name with a dot may be the new name too (an Undo needs it). Not writing, making, copying into, or deleting for good:
+       nothing asked for them, and those requests refuse as before. A change is asked by a click on a row, after the question; the page sends
+       `hid=1` nowhere else, and never a home/... request for a hidden name.
+     - **What stays locked, and why.** (1) FSU_HOME_DENY and fsu_secret_name, as today: passwords and keys. (2) **A folder above one of them**
+       (.config, .local, .local/share, .claude): most secrets are known by where they are in the home, so moved with their folder they would be
+       under a name nobody knows. Whether the secret is there yet does not matter: an app may make it a moment later. Nothing is given such a
+       name either. (3) A folder with a secret name or a secret's own file anywhere inside (looked through by name and inode, without
+       following links; 100,000 files in 21 ms here), or with a part that cannot be looked at. (4) The home's Trash as a folder: what a Linux
+       app deleted there no longer has its secret name; its own requests check each item by its record. (5) .wine, which holds a place
+       (Wine's C: drive), and .Recovered.
+     - **The threats and the answers** (each a case of `fshid165_t.sh`, by its number):
+
+       | Threat | Answer |
+       |---|---|
+       | A link in the home that leads to a locked file, to .config or to the home (11, 7) | The folder as it really is decides (fsu_canon), opened and looked at again by descriptor; a link is itself never moved, and only the link is trashed (12) |
+       | Another account's files (21, 22, 23) | Its home is no place of this account's; one opened by an administrator is read only, and is refused before `hid=1` is read. Everything is done as the account's own Linux user |
+       | A locked file carried inside a folder to where it can be read (5, 6, 8, 9, 10) | The folder above it, and any folder found to hold one, stays |
+       | A secret made in the folder while it is looked through | One known by its place cannot be below a folder that moves (2); one known by its name is locked by that name wherever it is |
+       | A folder with a locked file in the Trash: put there, put back, elsewhere, emptied (6, 8, 15, 16, 26) | Not put there; one a Linux app put there is counted, never named or put back; emptying deletes it and follows no link |
+       | The Trash's records written to send a thing elsewhere (17) | The Trash is no path these requests take, from or to |
+       | Case, dots, "..", "//", a slash at the end (13, 14) | Refused as written; ext4 tells .SSH from .ssh, and neither becomes the other |
+       | A name changed between the check and the use (25) | Both folders held open, the rename by descriptor and never over something; what came is compared with what was looked at, else back |
+       | An administrator, a standard account (22, 23) | The same right, each in its own home; an administrator has no more here |
+       | Guest, nobody signed in (24) | `hid=1` counts for nothing |
+
+     - **The page's part (a, b, c, e)**, a module of its own (`desktop/hid165.js`): View › Show hidden files and Ctrl+H, off at first, kept per account; dimmed
+       rows in their place in the order; the lock on what `fs/list` calls "secret"; the question with the program's name from a list of folders
+       that are known (.mozilla is Firefox's), and "a program's own folder" where it is not known; rudolfd's reason shown when it refuses. For e,
+       fs/search takes `all=1` as fs/list does (read only, the secret names left out).
+     - **The native File Explorer** has to match all of it later (Part 16's item 3).
+     - **For the owner to overrule:** .config, .local and .claude never move or go to the Trash as a whole (what is in them does); .wine neither,
+       so removing all of Wine stays with whatever removes Wine; the Trash opens from its own place only.
 2. **The sidebar holds places only** (3). Today: eight sections, three actions among the places, and a paragraph about disc drives.
    - a. "Add a cloud…", "Import a folder…" and "Export selection to a folder…" move to the toolbar's ⋯ menu and the right-click menu
      (Add a cloud… also stays as the one line of an empty Cloud section, as Windows' "Add a network location").
@@ -1241,12 +1312,23 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
    - b. **Type to jump:** letters typed in the list select the first name that begins so (within a second), as Nemo and Windows.
    - c. **The keys both have:** Alt+Left, Alt+Right, Alt+Up, Backspace (up), Ctrl+T, Ctrl+W, Ctrl+Tab, F6 (to the sidebar and back),
      Ctrl+Shift+N (new folder), Alt+Enter (Properties), Ctrl+A, Ctrl+F (to the search box). Track A2's item 14 (the keyboard) is taken
-     into this one, not built twice.
+     into this one, not built twice. **There already** (2026-12-26): Alt+arrows, Backspace, Ctrl+T, W, F, A, Alt+Enter, F2, F3, F5, Delete.
+     **Missing:** Ctrl+L, Ctrl+Tab, F6, Ctrl+Shift+N; **Home, End, Page Up, Page Down; Shift with any of these and with the arrows (a range from
+     the anchor); Ctrl with the arrows and Space (move without selecting, then select); Left and Right in the icon views, Up and Down there by
+     a row**. In a folder of thousands too, where most rows are not made (`xbig165.js` showKey), in Recent, on a drive, and in
+     the native desktop's app window. In Chromium mode a key the browser keeps for itself is left alone and Help says so.
    - d. Help's File Explorer page lists the keys.
+6. **Groups and size** (added 2026-12-26: both others have them).
+   - a. **Group by** nothing (as today, and at first), type, modified (Today, Yesterday, Earlier this week, This month, This year, Older) or size, in
+     the sort list and the right-click menu; a heading for each group with its count, folded by a click; kept per folder, as the sort is.
+     Folders first stays as set. A folder of thousands stays as fast: the headings are rows of `xbig165.js`'s list.
+   - b. **Size of the icons:** a slider at the status line's right, Ctrl+wheel, Ctrl+plus, Ctrl+minus and Ctrl+0, in the icon and thumbnail
+     views; kept per account. Thumbnails are read at the size shown, never bigger than the picture.
 - **Tests** (each item with its own, on the three engines; the look against Chromium's pictures): the toggle and what stays locked;
   the sidebar's sections folded and kept; each greyed button against what is selected; the free space against `df` of the folder's disk;
   the path's buttons, Ctrl+L and each key; 20,000 items in a folder with type-to-jump.
-- **Order:** 4 (small, and its first line is wrong today), 5, 3, 2, then 1 (the largest, and the only one that changes a right).
+- **Order:** task FX: 4 (small, and its first line is wrong today), 5, 3, 2, 6. Task FH beside it: 1 (the only one that changes a right). Task A2:
+  4b with its 19 and 18, then the rest of its list.
 - **Owner's checklist (the ThinkPad, a beta with each):** Ctrl+H in the home, and that .ssh and the keyring's files stay locked; the free
   space the status line says against Settings › Storage; the path's buttons with the touchpad; the toolbar in a half-screen window.
 
@@ -1297,7 +1379,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
     fresh Claude session.
 13. **Part 7**: the Command Prompt.
 14. **Part 17**: SpreadsheetPro's functions. Its item 1 may go earlier, with Part 16: it is about files not being spoiled.
-14a. **Part 18**: File Explorer's order and getting around (4, 5, 3, 2, then 1). Beside the rest, on track A2 after its own list; item 1c is Claude's.
+14a. **Part 18**: File Explorer's order and getting around: tasks FX (4, 5, 3, 2, 6), FH (1) and A2 (4b), running since 2026-12-26 beside the rest.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to

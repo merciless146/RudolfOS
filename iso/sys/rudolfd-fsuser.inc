@@ -18,6 +18,9 @@
  *                             the account's own home, and for an administrator all of PERSIST and the start-up files (/live/media).
  *                             Read as the account's own user, never as root; the places below stay never shown, and are listed by
  *                             name alone, as "secret", so that nobody wonders what takes the space
+ *   the home's hidden files   with hid=1 (1.6.5 Part 18, item 1), for the account itself alone: renamed, moved, put in the Trash and
+ *                             taken out of it (fs/move, fs/trash, fs/trash-list, fs/trash-restore), nothing else. What is secret,
+ *                             any folder that holds it or may come to, and any that holds a place stay where they are (fsu_hid_*)
  *   another account's folder  PERSIST/accounts/ID: an administrator only, after the administrator prompt (home/admit's
  *                             one-time answer, turned by POST fs/open into a permission for the one window that asked:
  *                             grant=, until fs/release?grant=, the session's end or 8 hours), read only, done as that
@@ -47,6 +50,7 @@ static struct {
 	fsu_root_t r[FSU_MAXR]; int nr;
 } fsu;
 static int fsu_disk;   /* (1.6.5: all=1 asked by an administrator: the rest of the disk too; fsu_all: rudolfd.c) */
+static int fsu_hid;    /* (1.6.5 Part 18, item 1: hid=1, the account's own hidden files changed: fsu_setup says for which requests) */
 static char fsu_debian[256] = PERSIST "/debian", fsu_shared_top[256] = "/home/rudolf";
 
 static int fsu_under(const char *p, const char *r) { size_t l = strlen(r); return l && !strncmp(p, r, l) && (!p[l] || p[l] == '/'); }
@@ -259,6 +263,9 @@ static void fsu_open(struct req *r)
 	char d[400]; snprintf(d, sizeof d, "%s/%s", home_root, a); sjson(&o, d); sadd(&o, "}"); reply_json(r->fd, &o);
 }
 
+/* ---- the home's own Trash, seen as a folder: never by a path, for what a Linux app deleted there from a secret place has lost the name
+   it was known by, and its records say where a thing may be put back to. The Trash's own requests open it, and check each item */
+#define FSU_TRASH ".local/share/Trash"
 /* ---- what a path may be: FSU_NO, FSU_RO or FSU_RW (as written or as it really is: the same rules) */
 static int fsu_level(const char *p)
 {
@@ -268,7 +275,9 @@ static int fsu_level(const char *p)
 	if (best < 0) return FSU_NO;
 	const fsu_root_t *x = &fsu.r[best];
 	if (strstr(p + bl, "/.")) {   /* (nothing hidden below a place; with all=1 the home's own and the disk's, to read) */
-		if (!fsu_all || !(x->home || (fsu_disk && (fsu_under(p, PERSIST) || fsu_under(p, "/live/media")))) || fsu_secret_name(p + bl)) return FSU_NO;
+		if (fsu_secret_name(p + bl) || (x->home && fsu_under(p + bl + 1, FSU_TRASH))) return FSU_NO;
+		if (fsu_hid && x->home && x->lvl == FSU_RW) return FSU_RW;   /* (1.6.5 Part 18, item 1: the account's own, renamed, moved or trashed: fsu_hid_why too) */
+		if (!fsu_all || !(x->home || (fsu_disk && (fsu_under(p, PERSIST) || fsu_under(p, "/live/media"))))) return FSU_NO;
 		if (fsu_under(p, PERSIST "/home")) return FSU_NO;   /* (the desktop's own store there: the accounts' record, the browser's data) */
 		return FSU_RO; }
 	if (x->below == 1 && !p[bl]) return FSU_RO;       /* (/media itself: the drives are listed, nothing made there) */
@@ -342,6 +351,92 @@ static int fsu_is_root(const char *p)
 	if (!strcmp(t, "/media") || (!strncmp(t, "/media/", 7) && !strchr(t + 7, '/'))) return 1;
 	for (int i = 0; i < fsu.nr; i++) if (!strcmp(t, fsu.r[i].p)) return 1;
 	return 0;
+}
+/* ---- 1.6.5 (docs/plan-1.6.5.md Part 18, item 1): the account's own hidden files renamed, moved, put in the Trash and taken out of
+   it, asked for with hid=1. fsu_level gives the home's hidden names FSU_RW then, but for the secret ones; what follows says which
+   of them stay where they are all the same. Most of what is secret is known by where it is in the home (FSU_HOME_DENY), so a
+   folder above it, moved, would take it to a name nobody knows: such a folder is never moved, whether the secret is there yet or not
+   (an app may make it at any moment), and nothing is given such a folder's name. */
+/* C (a path as it really is) below the signed-in account's home, or NULL */
+static const char *fsu_home_rel(const char *c)
+{
+	for (int i = 0; i < fsu.nr; i++) if (fsu.r[i].home && fsu.r[i].lvl == FSU_RW && fsu_under(c, fsu.r[i].p)) { const char *e = c + strlen(fsu.r[i].p); return *e ? e + 1 : e; }
+	return NULL;
+}
+static int fsu_hid_is(const char *c) { const char *l = fsu_home_rel(c); return l && (*l == '.' || strstr(l, "/.")); }
+/* why C itself may not be moved, trashed or made, or NULL */
+static const char *fsu_hid_why(const char *c)
+{
+	const char *l = fsu_home_rel(c); if (!l || !*l) return "not a place this account can reach";
+	for (int i = 0; FSU_HOME_DENY[i]; i++) if (fsu_under(FSU_HOME_DENY[i], l)) return "programs keep passwords and keys in that folder, so it stays where it is";
+	if (fsu_under(FSU_TRASH, l)) return "the Trash is in that folder, so it stays where it is";
+	if (fsu_under(l, REC_DIR)) return "Rudolf OS keeps recovered files there, so it stays where it is";
+	for (int i = 0; i < fsu.nr; i++) if (fsu_under(fsu.r[i].p, c)) return "Wine\xE2\x80\x99s C: drive is in that folder, so it stays where it is";
+	return NULL;
+}
+/* NAME in the folder PD, and all that is in it: nothing secret there, by name or by inode (0). 1 something is, 2 a part of it cannot be
+   looked at (so it is not known), 3 too much to look through. Never through a link, never onto another file system */
+#define FSU_HID_MAX 3000000L
+static int fsu_hid_scan(int pd, const char *name, long *left, int depth)
+{
+	struct stat st; if (fsu_secret_name(name)) return 1;
+	if (fstatat(pd, name, &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : 2;
+	if (fsu_never(&st)) return 1;
+	if (!S_ISDIR(st.st_mode)) return 0;
+	if (depth > 200) return 3;
+	int d = openat(pd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); DIR *x = d < 0 ? NULL : fdopendir(d); struct stat in;
+	if (!x) { if (d >= 0) close(d); return 2; }
+	int rc = fstat(d, &in) || in.st_dev != st.st_dev ? 2 : fsu_never(&in) ? 1 : 0; struct dirent *e;
+	while (!rc && (errno = 0, e = readdir(x))) {
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+		if (--*left < 0) { rc = 3; break; }
+		int look = e->d_type == DT_DIR || e->d_type == DT_UNKNOWN || fsu_secret_name(e->d_name);
+		for (int i = 0; !look && i < fsu_nD; i++) look = fsu_D[i].i == e->d_ino;   /* (a file's inode is in the list: no need to stat each) */
+		if (!look) continue;
+		if (e->d_type == DT_DIR && !fstatat(d, e->d_name, &in, AT_SYMLINK_NOFOLLOW) && in.st_dev != st.st_dev) { rc = 2; break; }
+		rc = fsu_hid_scan(d, e->d_name, left, depth + 1);
+	}
+	if (!rc && errno) rc = 2;
+	closedir(x); return rc;
+}
+/* why NAME in PD may not be taken elsewhere for what is in it, or NULL */
+static const char *fsu_hid_in(int pd, const char *name)
+{
+	long left = FSU_HID_MAX; int k = fsu_hid_scan(pd, name, &left, 0);
+	return !k ? NULL : k == 1 ? "passwords or keys are in that folder, so it stays where it is" : k == 2 ? "a part of that folder cannot be looked at, so it stays where it is"
+		: "that folder holds too much to look through, so it stays where it is";
+}
+/* the folder C (as it really is), opened and still that one; -1 when it is not, or is no place to change */
+static int fsu_hid_dir(const char *c)
+{
+	char l[64], t[PATH_MAX]; int d = open(c, O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (d < 0) return -1;
+	snprintf(l, sizeof l, "/proc/self/fd/%d", d); ssize_t n = readlink(l, t, sizeof t - 1);
+	if (n > 0) { t[n] = 0; if (!strcmp(t, c) && fsu_fd_ok(d, FSU_RW)) return d; }
+	close(d); return -1;
+}
+static int fsut_split(const char *p, char *c, size_t cn, char *name, size_t nn);   /* (rudolfd-trash.inc) */
+/* fs/move with hid=1, after fs_do's own checks: 1 when it was answered here, 0 when neither end is hidden (then as any other move) */
+static int fsu_hid_move(struct req *r, const char *fa, const char *ta)
+{
+	static const char NO[] = "not a place this account can reach";
+	char c[2][PATH_MAX], f[2][PATH_MAX + NAME_MAX + 4], n[2][NAME_MAX + 2]; const char *a[2] = { fa, ta }, *why = NULL; int d[2] = { -1, -1 };
+	for (int i = 0; i < 2; i++) { if (!fsut_split(a[i], c[i], sizeof c[i], n[i], sizeof n[i])) { reply_err(r->fd, 403, NO); return 1; } snprintf(f[i], sizeof f[i], "%s/%s", c[i], n[i]); }
+	if (!fsu_hid_is(f[0]) && !fsu_hid_is(f[1])) return 0;
+	for (int i = 0; i < 2 && !why; i++) if (fsu_hid_is(f[i])) why = fsu_hid_why(f[i]);
+	if (why) { reply_err(r->fd, 403, why); return 1; }
+	/* (from here on by the two folders as they were opened: a name or a link changed meanwhile leads nowhere else) */
+	struct stat st, s2; d[0] = fsu_hid_dir(c[0]); d[1] = fsu_hid_dir(c[1]);
+	if (d[0] < 0 || d[1] < 0) reply_err(r->fd, 403, NO);
+	else if (fstatat(d[0], n[0], &st, AT_SYMLINK_NOFOLLOW) || S_ISLNK(st.st_mode)) reply_err(r->fd, 404, "not found");
+	else if ((why = fsu_hid_in(d[0], n[0]))) reply_err(r->fd, 403, why);
+	else if (dl_renameat(d[0], n[0], d[1], n[1])) { int e = errno;
+		if (e == EEXIST) reply_err(r->fd, 409, "something with that name is already there");
+		else reply_err(r->fd, e == EXDEV ? 409 : e == EACCES || e == EPERM ? 403 : e == EINVAL ? 400 : 500, e == EXDEV ? "another drive: copy it, then delete it" : e == EINVAL ? "a folder cannot go inside itself" : strerror(e)); }
+	/* (another thing put under that name since it was looked through: back with it) */
+	else if (fstatat(d[1], n[1], &s2, AT_SYMLINK_NOFOLLOW) || s2.st_dev != st.st_dev || s2.st_ino != st.st_ino) { dl_renameat(d[1], n[1], d[0], n[0]); reply_err(r->fd, 409, "it changed while it was being moved: try again"); }
+	else reply_ok(r->fd, "moved");
+	for (int i = 0; i < 2; i++) if (d[i] >= 0) close(d[i]);
+	return 1;
 }
 static void fsu_hash(struct req *r, int f, long long size)
 {
@@ -555,7 +650,7 @@ static int fsu_id_admin(const char *id)
 }
 static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 {
-	memset(&fsu, 0, sizeof fsu); fsu_all = fsu_disk = 0;
+	memset(&fsu, 0, sizeof fsu); fsu_all = fsu_disk = fsu_hid = 0;
 	char s[80]; dlz_sess(s, sizeof s);
 	fsu.kind = !*s ? 0 : !strcmp(s, "guest") ? 2 : home_acct_ok(s) ? 1 : 0;
 	if (fsu.kind == 1) snprintf(fsu.acct, sizeof fsu.acct, "%s", s);
@@ -614,6 +709,8 @@ static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 	/* (1.6.5) all=1: what is hidden too, to look at and copy from */
 	{ const char *al = qparam(r->query, "all"); if (fsu.kind == 1 && al && !strcmp(al, "1") && (!strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "tree") || !strcmp(op, "hash") || !strcmp(op, "copy"))) {
 		fsu_all = 1; if (fsu_id_admin(fsu.acct)) { fsu_disk = 1; fsu_add(PERSIST, FSU_RO, 0, 2); fsu_add("/live/media", FSU_RO, 0, 2); } } }
+	/* (1.6.5 Part 18, item 1) hid=1: the account's own hidden files changed, by these requests alone (never with all=1, never another account's: above) */
+	{ const char *h = qparam(r->query, "hid"); fsu_hid = fsu.kind == 1 && h && !strcmp(h, "1") && (!strcmp(op, "move") || !strcmp(op, "trash") || !strcmp(op, "trash-list") || !strcmp(op, "trash-restore")); }
 	if (!ro) fsu_share_group();
 	return 0;
 }

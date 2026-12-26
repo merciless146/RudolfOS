@@ -31,6 +31,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer. Nothing looks or works differently.
 - New: **A game from the Library can ask to use your microphone, for voice with other players**, once Rifthelm and Flashpoint offer it. Rudolf OS asks you first, opens the microphone itself, gives the game the sound only while you talk, and closes it when you lock the computer, minimize the game or stop talking for a minute. You can take it back in Settings › Privacy.
 - Fixed: **A Library game in full screen is no longer told to pause as if its window were hidden**, on the Native desktop and with the Lite engine.
+- Fixed: **File Explorer's Modified date is when a file was last changed**, as other programs show it, and folders have one too. It used to be when Rudolf OS first saw the file, so sorting by date and searching by date gave the wrong files. A small file no longer looks like a large one kept on the disk.
 - Fixed: **A folder with thousands of files opens at once in File Explorer**, scrolls smoothly to its end, and the arrow keys no longer stall in it.
 
 ### 1.6.5 in detail
@@ -40,6 +41,24 @@ Every change, newest first, for those who build and check Rudolf OS.
   the 4 px again when restored; the 28 px band above stays in both, as `xf_cut` does in `rudolf-display.c`. A window restored after
   leaving full screen from maximised now goes back to its old size, not the screen's (`wm_fullscreen`). Test: `oracle_native_t.sh`
   3l (maximised page 1274x718, was 1282x726; restored 860x555 both).
+- **True dates in File Explorer, and a small file drawn as a file** (plan-1.6.5 Part 18, item 4b; plan-1.6.4 track A2 items 19 and 18;
+  desktop/mtime165.js). "Modified" was when the page first saw a file (core25.js metaScan, Date.now()), and a folder had none. For an account
+  whose files are on the disk, fileMeta now gives the disk's own mtime: a file whose value is the one the snapshot holds is dated by its
+  version (rudolfd's home_ver, "seconds.nanoseconds-size", also returned by every home/write), a folder by the "m" of the listing that brought
+  it (kept per folder object, so a rename keeps it; brought up to date by each re-read, home56.js hdRefresh). A change of the page's own not
+  yet written keeps metaScan's moment. Sorting by Modified and the search's Modified filter follow, as both read fileMeta. A small file of the
+  home kept as a reference until opened is drawn by its name and type (base_v24.html fType, fIcon); 💽 "· on the disk" stays for what opens
+  read-only. Guest, an account in the browser's storage and the browser-only version keep metaScan's dates. mtime165_t.js 15/15 (4/15 on
+  main); 20,000 files of the home sorted by Modified in about 100 ms; homelazy164_t.js 27/27 and xbig164_t.js 21/21, their times unchanged.
+- **The groundwork for changing your own hidden files in File Explorer** (plan-1.6.5 Part 18, item 1, rudolfd's part; nothing in File Explorer asks
+  for it yet). With `hid=1`, fs/move, fs/trash, fs/trash-list and fs/trash-restore reach the hidden files of the signed-in account's own home,
+  as its own Linux user; no other request, account, drive or shared folder does. What stays: every name on the deny list, a folder that is
+  above one of them (.config, .local, .local/share, .claude), whether the secret is there yet or not, one that holds a secret name or file
+  anywhere inside, one a part of which cannot be looked at, and one that holds Wine's C: drive. The home's own Trash is no longer opened as a
+  folder by "Home, with hidden": it has its place in the sidebar, whose requests check each item. Tests: `fshid165_t.sh` (47: each threat of
+  the plan's table, 20,000 requests made up at random, and each check taken out in turn to see its case fail), in `xfer-check.yml`.
+- **Planned: the rest of File Explorer's gaps** against Mint's and Windows 11's (plan-1.6.5 Part 18; the owner, 2026-12-26): what the beta closed, the
+  keys still missing by name, grouping the list and the icons' size (item 6), and which task builds what. Nothing built yet.
 - **The native desktop's pop-ups, sliders and power dialog no longer wait for rudolfd** (plan-1.6.5 Part 6, item 4, second half). The volume's,
   brightness's, network's, sharing's and quick settings' pop-ups and the power dialog open at once with what is known and are drawn again when
   the answer is in, as the page's (osd31.js, net31.js, boot30.js); a slider's values and the mutes go from a thread of their own, one at a time,
