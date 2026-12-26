@@ -76,7 +76,9 @@ const HELP_ONE={
  RPK:'RPK\n  Installs, removes and updates programs from the Rudolf OS Library.\n  RPK HELP            what RPK can do\n  RPK LIST            what is installed\n  RPK SEARCH <word>   find a program\n  RPK INSTALL <name>  install a program',
  HELP:'HELP          this short list\n  HELP ALL      every command\n  HELP <name>   one command in detail, for example HELP DIR',
  EXIT:'EXIT\n  Closes this Command Prompt. Nothing you saved is lost.'};
-function termHelp(P,a){const k=String((a&&a[0])||'').toUpperCase();
+function termHelp(P0,a){const k=String((a&&a[0])||'').toUpperCase();
+ /* (1.6.5: with no C: drive, the same help in the home's words) */
+ const P={print:s=>P0.print(CHOME?String(s).replace('You start in C:\\, the top of your drive.','You start in Home, the top of your files.').replace('DIR C:\\USERS','DIR Home/Documents').replace('CD \\ goes to the top of C:.','CD / goes to the top of your home.'):s)};
  if(k==='ALL')return P.print(HELP_FULL);
  if(HELP_ONE[k])return P.print(HELP_ONE[k]);
  if(k&&k!=='HELP')return P.print('No help for "'+k+'". Type HELP ALL for the list.');

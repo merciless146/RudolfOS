@@ -23,7 +23,7 @@ function docTabs(W,o){
  const title=()=>{const t=cur();W.setTitle((t?name(t):'Untitled')+' - '+o.title)};
  const draw=()=>{bar.replaceChildren();T.tabs.forEach((t,k)=>{const b=document.createElement('div');b.className='dtab'+(k==T.i?' on':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',k==T.i);
    b.style.cssText='display:flex;align-items:center;gap:6px;max-width:170px;padding:3px 6px 3px 9px;border:1px solid var(--bd);border-bottom:0;border-radius:5px 5px 0 0;cursor:default;font-size:12px;'+(k==T.i?'background:var(--wbg,#fff);font-weight:600':'opacity:.8');
-   const s=document.createElement('span');s.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap';s.textContent=(dirty(t)?'• ':'')+name(t);b.title=t.p?t.p.join('\\'):'Not saved yet';
+   const s=document.createElement('span');s.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap';s.textContent=(dirty(t)?'• ':'')+name(t);b.title=t.p?pShow(t.p):'Not saved yet';
    const x=document.createElement('u');x.textContent='✕';x.title='Close this tab';x.style.cssText='text-decoration:none;cursor:pointer;opacity:.7';
    b.append(s,x);b.onclick=e=>{if(e.target===x){closeTab(k);return}show(k)};b.onauxclick=e=>{if(e.button==1)closeTab(k)};bar.appendChild(b)});
   const pl=document.createElement('button');pl.textContent='+';pl.title='New tab (Ctrl+T)';pl.style.cssText='border:0;background:transparent;padding:2px 8px';pl.onclick=()=>newTab();bar.appendChild(pl);title()};
@@ -37,7 +37,7 @@ function docTabs(W,o){
    return o.status('That file is too large to edit here: open it from File Explorer to read it.')}
   const t=cur();if(t&&!t.p&&!dirty(t)&&t.content===''){keep();t.p=p;t.content=t.saved=n;o.set(n);o.status('');draw();return}add(p,n)};
  const write=(t,p)=>{const d=dirOf(p);if(!isDir(d)){o.status('That folder no longer exists.');return false}d[p.at(-1)]=t.content;try{save()}catch(e){}t.p=p;t.saved=t.content;
-  try{typeof sfx=='function'&&sfx('notify')}catch(e){}try{EXPL.forEach(f=>f())}catch(e){}o.status('Saved '+p.join('\\'));draw();return true};
+  try{typeof sfx=='function'&&sfx('notify')}catch(e){}try{EXPL.forEach(f=>f())}catch(e){}o.status('Saved '+pShow(p));draw();return true};
  const saveAs=async()=>{keep();const t=cur();const p=await fileDlg({mode:'save',title:'Save as',name:t.p?t.p.at(-1):o.defName,types:o.types,start:t.p?t.p.slice(0,-1):null});if(!p)return false;
   if(o.convert)t.content=o.convert(t.content,p);return write(t,p)};
  const saveIt=async()=>{keep();const t=cur();if(!t.p)return saveAs();return write(t,t.p)};

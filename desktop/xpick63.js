@@ -142,7 +142,7 @@ function xpickCtx(x,y,W){const pn=W.__pick.pn();const s=W.__pick.selPaths(),one=
  cmenu(x,y,[[one&&isDir(node(one))?'Open':'Open',()=>{if(one)W.__pick.go(pn,isDir(node(one))?one:one.slice(0,-1))},!!one,{icon:'↗'}],'-',
   ['View as details',()=>{pn.view='list';W.__pick.draw()},true,{check:pn.view=='list'}],['View as icons',()=>{pn.view='icons';W.__pick.draw()},true,{check:pn.view=='icons'}],
   ['View as thumbnails',()=>{pn.view='thumbs';W.__pick.draw()},true,{check:pn.view=='thumbs'}],'-',['Refresh',()=>W.__pick.draw(),true,{key:'F5'}],
-  ['Folder properties',()=>W.__pick.props(pn.path),!pn.special&&!pn.remote]],{title:pn.remote?pn.remote.label:pn.path.join('\\')})}
+  ['Folder properties',()=>W.__pick.props(pn.path),!pn.special&&!pn.remote]],{title:pn.remote?pn.remote.label:pShow(pn.path)})}
 /* the sidebar: what a website or an app may not be handed is greyed, with the reason */
 function xpickSide(side,W){const st=W.__xpk;if(!st||!st.o.outside)return;
  const deny=new Set(['Home','Programs','Trash','Recent','Games (Emu library)']);

@@ -6,6 +6,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 ## 1.6.5 (in progress)
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
 
+- Changed: **The C: drive is gone on an installed Rudolf OS.** What it held is in your home: your Lua programs, Emu's game archives and Quake's data are in Home's Programs folder, and nothing was copied or lost. Paths read Home/Documents now, and a program or shortcut that names an old C:\ path still opens the same file.
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
@@ -45,6 +46,18 @@ Every change, newest first, for those who build and check Rudolf OS.
   A folder of 400 items or fewer is drawn as before. Nothing reads or writes a file differently. `xbig164_t.js` (new, in `xfer-check.yml`, on
   Chromium 19/19, Lite 20/20 with `xbig164_ci.py`, Native 20/20 with its end drawn as Chromium draws it, 0.56 % of pixels): the first rows in
   93 ms (3,096 on main), sorting the other way under 500 ms (3,547), the icon view under 500 ms (1,058); 7 of its cases fail on main.
+- **No C: drive for an account whose files are on the disk** (plan-1.6.5 Part 18, item 0; the owner, 2026-12-26: "C"). 1.6.4 left C:\ as the
+  home's Drive C, still shown as a drive. Once per account (`cfold64.js` cfUp, the main page only) each top entry of Drive C is renamed
+  up into the home on the disk (PROGRAMS becomes Programs; two folders of one name are put together; a name taken gets " (from Drive C)";
+  Rudolf OS's own unchanged starter files and an empty WINDOWS are removed), restartable at any point. Then `fs['C:']` is a stand-in that
+  lists USERS alone and answers every other name from the home, so what walks the files finds each once and an old path (C:\PROGRAMS\X, a
+  favourite, a recent file, a Lua program's) opens what it did. `core25.js` CHOME: pShow writes "Home/Documents/A.txt", resolve
+  (`base_v24.html` resolveHome) reads that, "~/…", "/…" and every C:\ form, never above the home. File Explorer: no "Rudolf OS (C:)", Up
+  stops at Home; the Command Prompt starts in Home. Found on the way and closed: with the drive answered from the home, the 1.5.5
+  migration of the old shared C:\DOWNLOADS would have taken the account's own Downloads for it (`dl27.js` dlMigrate). rudolfd reads
+  Programs with the home's own folders (HOME_FIRST). Guest, an account kept in the browser's storage and the browser-only version keep
+  C: as it was. Native Settings writes its two paths the same way. Not done: the native File Explorer (`files.c`, opened by nothing yet)
+  and Oracle's address for a local file, still file:///C:/…. Tests: `chome165_t.js` (29), and cfold164, vault164, fsperm164, xcase164.
 - **Planned: File Explorer's order and getting around** (plan-1.6.5 Part 18; the owner's comparison with Mint's and Windows 11's, 2026-12-26):
   hidden files where they are (Ctrl+H), a sidebar of places only, a toolbar that greys what cannot act, the disk's free space in the status
   line, the path as buttons, type to jump and the usual keys. Nothing built yet.
