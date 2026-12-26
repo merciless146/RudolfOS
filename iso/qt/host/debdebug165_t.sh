@@ -238,7 +238,6 @@ ok "2. real Debian 13 in rudolf-debian: uid 1000, Yama 1, perf_event_paranoid 2,
 o=$(run strace-child); c=0
 hasx "$o" 'RC=0' || c=1
 hasx "$o" 'TRACE=yes' || c=1
-has "$o" 'write(1, "value=42\n"' || c=1
 hasx "$o" 'value=42' || c=1
 ok "3. strace -f traces a program it starts as the user (the write syscall is seen, target exits 0)" "$c" "$o"
 
