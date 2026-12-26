@@ -123,7 +123,7 @@ disp_start() {
 disp_settle() {
 	[ -z "$DISPAS" ] || return 0
 	i=0; while [ ! -e /run/rudolf/display/ready ] && [ ! -e /run/rudolf/display/denied ] && kill -0 $DISP 2>/dev/null && [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done
-	if [ -e /run/rudolf/display/ready ] && kill -0 $DISP 2>/dev/null; then DISPAS=user; echo rdisplay > /run/rudolf/display-as; return 0; fi
+	if [ -e /run/rudolf/display/ready ] && kill -0 $DISP 2>/dev/null; then DISPAS=user; echo rdisplay > /run/rudolf/display-as; rudolf-display --read log 2>/dev/null | tail -n 5; return 0; fi   # (what it says at its start, kept with this start's log)
 	if [ -e /run/rudolf/display/denied ]; then WHY="it may not open its devices: $(rudolf-display --read denied | tr -c 'a-z0-9' ' ')"; elif kill -0 $DISP 2>/dev/null; then WHY="it did not come up in 5 s"; else WHY="it did not start"; fi
 	echo "$(date) display: rudolf-display as its own user: $WHY - as root for this start"; rudolf-display --read log 2>/dev/null | tail -n 5
 	kill -9 $DISP 2>/dev/null; DISPAS=root; echo "root $WHY" > /run/rudolf/display-as; disp_start
@@ -131,7 +131,10 @@ disp_settle() {
 }
 # (every 10 s or so) ended: started again; a device it may not open (it says so in "denied"): its devices given to it again
 disp_keep() {
-	if ! kill -0 $DISP 2>/dev/null; then disp_start; DISPN=$((${DISPN:-0} + 1))
+	if ! kill -0 $DISP 2>/dev/null; then
+		# (its last words, before its folder is made anew; never the line this session looks for in its own log: shell_unreadable)
+		rudolf-display --read log 2>/dev/null | tail -n 5 | cut -c1-300 | grep -v 'integrity block' | sed 's/^/the display ended; its log: /'
+		disp_start; DISPN=$((${DISPN:-0} + 1))
 		[ $DISPN = 3 ] && rudolfd --health crash "the display (rudolf-display) ended by itself 3 times since the computer started; it is started again each time" >/dev/null 2>&1; fi
 	if [ "$DISPAS" = user ] && [ -e /run/rudolf/display/denied ]; then
 		[ -z "$DISPSAID" ] && { DISPSAID=1; rudolfd --health security "the display (rudolf-display) may not open one of its devices ($(rudolf-display --read denied | tr -c 'a-z0-9' ' ')): they are given to it again" >/dev/null 2>&1; }
