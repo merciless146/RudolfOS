@@ -1439,7 +1439,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
    - c. **Never replaced:** a file by a folder or a folder by a file (Keep both or Skip); what is locked, view only or a system item; a file onto itself (also by a link or by
      another case of its name on FAT and NTFS); a folder into itself.
    - d. Every way in: Ctrl+V, a drag between windows, to the desktop, the sidebar and a tab; the home, a drive, between two; Upload; a phone and a cloud. A program's own copy
-     (`.BAT`, Lua, Blitzen, the Terminal) goes on keeping both: no window asks for them.
+     (`.BAT`, Lua, Blitzen, the Terminal) stays as it is today: no window asks for them.
    - e. **rudolfd's requests stay as they are where they can:** its renames never go over a file (RENAME_NOREPLACE), and that stays so; the order in b needs no other. If a request is
      missing, the PR says which and why, and Claude reviews it.
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
