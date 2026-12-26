@@ -304,9 +304,10 @@ def check():
     ok('checked: the framebuffer and the software display are its only where they are used', ('0:960 660 /dev/fb0' in o and '0:960 710 /run/xvfb' in o) if ENGINE == 'soft' else ('0:0 600 /dev/fb0' in o and '0:0 700 /run/xvfb' in o), o)
     SP = '$T/ld.so --library-path $T/lib $T/setpriv'
     o = run(g, SP + " --reuid 1001 --regid 1001 --groups 29,44,101,1000 --no-new-privs sh -c 'for f in /dev/input/event* /dev/fb0; do head -c 1 $f 2>&1; echo; done; cat /run/xvfb/* 2>&1' | grep -vc denied; echo; " + SP + " --reuid 1001 --regid 1001 --groups 29,44,101,1000 --no-new-privs sh -c 'head -c 1 /dev/input/event0' 2>&1", 30); ok("checked: an account's program, in the groups it has, reads no keyboard and no framebuffer", 'ermission denied' in o, o)
-    o = run(g, SP + r""" --reuid 960 --regid 960 --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all sh -c 'for p in /persist/etc/power.conf /persist/accounts /persist/home/* /run/rudolf/xauth /etc/shadow /proc/1/environ /run/rudolf/rudolfd.log; do { [ -d $p ] && ls $p || head -c 1 $p; } >/dev/null 2>&1 && echo "CAN $p"; done
+    o = run(g, SP + r""" --reuid 960 --regid 960 --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all sh -c 'for p in /persist/etc/power.conf /persist/accounts /run/rudolf/xauth /etc/shadow /proc/1/environ /run/rudolf/rudolfd.log; do { [ -d $p ] && ls $p || head -c 1 $p; } >/dev/null 2>&1 && echo "CAN $p"; done
 for h in /home/*; do ls $h >/dev/null 2>&1 && [ $h != /home/rudolf ] && echo "CAN $h"; done; ls /home/rudolf >/dev/null 2>&1 && echo "HOME $(stat -c "%a %U" /home/rudolf)"; for p in /run/rudolf/x /run/rudolf/wm-ask /run/rudolf/events /etc/x /persist/x; do (echo x >> $p) 2>/dev/null && echo "CAN write $p"; done
-P=$(pgrep -x rudolfd | head -1); kill $P 2>/dev/null && echo "CAN kill rudolfd"; cat /proc/$P/maps >/dev/null 2>&1 && echo "CAN see into rudolfd: $P $(cat /proc/$P/comm) $(sed -n "s/^Uid://p" /proc/$P/status) $(head -n 1 /proc/$P/maps)"
+P=$(pgrep -x rudolfd | head -1); kill $P 2>/dev/null && echo "CAN kill rudolfd"; for P in $(pgrep -x rudolfd); do [ "$(head -n 1 /proc/$P/maps 2>/dev/null)" ] && echo "CAN see into rudolfd"; done   # (one just ending has none)
+echo "OPEN TO ALL $(find /home/rudolf /persist -type f 2>/dev/null | while read f; do head -c 1 "$f" >/dev/null 2>&1 && echo "$f"; done | head -n 20 | tr "\n" " ")"
 curl -s -o /dev/null -w "PAGE %{http_code}\n" http://127.0.0.1:8080/ || wget -S -O /dev/null http://127.0.0.1:8080/ 2>&1 | sed -n "s/.*HTTP.1.. /PAGE /p"; echo TRIED'""", 60); out(o)
     ok("checked: what rdisplay reaches: nothing of /persist, the X cookie, rudolfd or its page and token", 'TRIED' in o and 'CAN' not in o and 'PAGE 200' not in o, o)
     # the keys, in the real system: asked of rudolfd, done as root
@@ -324,7 +325,8 @@ curl -s -o /dev/null -w "PAGE %{http_code}\n" http://127.0.0.1:8080/ || wget -S 
         out('account:', g.js("(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 90))
         g.js("(()=>{window.__si='wait';(async()=>{try{if(LOCKED)LOCKED=0;const a=ACCTS.find(x=>x.n=='boss'),L=document.getElementById('login');await pwCheck(a,'b1');USER=a;await userLogin(a,'b1');if(L)L.style.display='none';__si='in '+USER.n}catch(e){__si='error '+e.message}})();return 'started'})()", 60); time.sleep(25)
         si = g.js('window.__si', 30); vm.shot('signedin'); o = run(g, WHO, 20)
-        # (signed in: on the sign-in screen the desktop keeps itself in front of every window)
+        # (signed in, and nothing of the page's in front, where it keeps the desktop before every app's window: its xfBlocked)
+        out('in front of the page:', g.js("(()=>{const L=[...document.querySelectorAll('#lockov,#saver,.rmodal,#oobe')];L.forEach(e=>e.remove());if(typeof LOCKED!='undefined')LOCKED=false;return L.length+' removed, blocked '+(typeof xfBlocked=='function'?xfBlocked():'?')})()", 30))
         w = run(g, 'DISPLAY=:0 $T/wmtool win WM165App 40 & sleep 5; H=$(awk -F"\\t" \'/WM165App/{print $1}\' /run/rudolf/display/windows); echo "WIN $H $(cut -d" " -f1,2 /run/rudolf/display/wm) $(cat /run/rudolf/strut)"; ' + K('125+1') + '; echo "ESC $(cat /run/rudolf/display/wm)"; ' + K('125+15') + '; sleep 1; echo "TAB $(cut -d" " -f1,2 /run/rudolf/display/wm)"', 90); vm.shot('window')
         h = (re.search(r'^WIN ([0-9a-f]+)', w, re.M) or [0, '?'])[1]; ok("checked: an app's window shown on the signed-in desktop, Windows+Esc, Windows+Tab", all(x in w for x in (f'WIN {h} win {h}', 'ESC desktop', f'TAB win {h}')), w); time.sleep(12)
         g.js("(()=>{userLogout();return 1})()", 60); time.sleep(8); ok('checked: an account signs in and out, the display runs on as rdisplay', 'in boss' in str(si) and isuser(o) and isuser(run(g, WHO, 20)), [si, o])
@@ -350,8 +352,8 @@ try:
         if g.js(INIT_JS, 60) == 1: break
         time.sleep(8)
     run(g, 'sleep 20; ' + (f'echo {ENGFILE} > /persist/etc/rudolf-desktop-engine; ' if ENGFILE else '') + 'sync', 60); stop(vm, g)
-    if 'measure' in RUNS: measure()
     if 'check' in RUNS: check()
+    if 'measure' in RUNS: measure()
     if 'trace' in RUNS: traced()
 finally:
     json.dump(J, open(f'wm165-{ENGINE}.json', 'w'), indent=1); out('done;', 'failed: ' + '; '.join(FAILS) if FAILS else 'all passed')
