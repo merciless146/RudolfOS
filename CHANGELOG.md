@@ -43,6 +43,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The plan for what File Explorer still lacks beside Mint's and Windows 11's, second part** (docs/plan-1.6.5.md Part 18, items 7 to 10; the owner,
+  2026-12-26): replace, skip or keep both when a name is there already, a copy that can be paused, Open in Terminal, new files from templates. No code.
 - **rudolf-display behind a fence** (plan-1.6.5 Part 8, item 2; `iso/sys/rudolf-display-fence.inc`). It is the user `rdisplay` since item 1; now, once its
   display is open and before it looks at any app's window, it also shuts itself in for good. A Landlock layer leaves it its devices, its own
   folder (plain files only), what root tells it and the backlight's switch; a seccomp list leaves it the calls its work makes, so no
