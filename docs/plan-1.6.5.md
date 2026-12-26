@@ -1252,7 +1252,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
     fresh Claude session.
 13. **Part 7**: the Command Prompt.
 14. **Part 17**: SpreadsheetPro's functions. Its item 1 may go earlier, with Part 16: it is about files not being spoiled.
-15. **Part 18**: File Explorer's order and getting around (4, 5, 3, 2, then 1). Beside the rest, on track A2 after its own list; item 1c is Claude's.
+14a. **Part 18**: File Explorer's order and getting around (4, 5, 3, 2, then 1). Beside the rest, on track A2 after its own list; item 1c is Claude's.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to
