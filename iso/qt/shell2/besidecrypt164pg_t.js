@@ -32,7 +32,7 @@ const IP = () => M.posts.filter(x => /^(install|crypt)\//.test(x[0])).length;
 const M = {enc: true, status: 0, log: "Growing Rudolf OS's partition ...\nRudolf OS's partition is 225.9 GB now.\n", posts: [], gets: [], keyShown: 0};
 const api = (a, qs, m, body) => {
   if (m == 'POST') M.posts.push([a + (qs ? '?' + qs : ''), body]); else M.gets.push(a + (qs ? '?' + qs : ''));
-  if (a == 'info') return {ok: true, live: true, persistent: true, media: 'usb', mediaDev: '/dev/sdb1', boot: 'uefi', bootSecure: 1, recovery: false, persistFree: 2.5e11, persistTotal: 3e11};
+  if (a == 'info') return {ok: true, live: false, persistent: true, media: 'usb', mediaDev: '/dev/sdb1', boot: 'uefi', bootSecure: 1, recovery: false, persistFree: 2.5e11, persistTotal: 3e11};
   if (a == 'disks') return {ok: true, disks: [STICK, WIN]};
   if (a == 'storage' || a == 'storage/measure') return {ok: true, measuring: false, result: {time: Math.floor(Date.now() / 1000), disk: {used: 6e10, total: 2.4e11, free: 1.8e11}, items: {files: 4e9}, accounts: []}};
   if (a == 'install/images') return {ok: true, images: []};
