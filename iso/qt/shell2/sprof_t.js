@@ -20,6 +20,8 @@ const srv = http.createServer((q, s) => { const f = path.join(WWW, path.normaliz
     window.openB64 = async d => { SP1.setBook(await spFromXlsx(Uint8Array.from(atob(d), c => c.charCodeAt(0)))); return 1 };
     window.saveB64 = async bk => { const a = new Uint8Array(await (await spToXlsx(bk || SP1.book)).arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s) };
     window.box = () => { const w = [...document.querySelectorAll('.win')].map(e => e.textContent).filter(t => /Part of a result/.test(t)); return w.length } });
+  /* the window takes its full size a moment after the click: a mouse placed before that rests on another cell after it */
+  await p.waitForFunction(() => W.el.querySelector('.sp-sc').getBoundingClientRect().width > innerWidth - 20, null, {timeout: 10000});
   const q = f => p.evaluate(f), text = l => p.evaluate(l => l.map(a => SP1.text(a)), l);
   const file = n => path.join(T, n), open = n => p.evaluate(d => openB64(d), fs.readFileSync(file(n)).toString('base64'));
   const save = async n => { fs.writeFileSync(file(n), Buffer.from(await q(() => saveB64()), 'base64')); return JSON.parse(py('dump', file(n))) };
@@ -34,7 +36,7 @@ const srv = http.createServer((q, s) => { const f = path.join(WWW, path.normaliz
   eq('...two functions', await msg('G2'), 'SpreadsheetPro does not have SORT and UNIQUE yet: this is the value the file came with.');
   eq('...an array formula', await msg('H2'), 'SpreadsheetPro cannot work out array formulas yet: this is the value the file came with.');
   eq('...a cell an array filled', await msg('G3'), 'Part of the result of the formula in G2.'); eq('...an ordinary cell says nothing', await msg('E5'), 'Ready');
-  { const at = await q(() => { SP1.select('A1'); const r = W.el.querySelector('.sp-sc').getBoundingClientRect(); return [r.left + SP1.Xc(4) + 20, r.top + SP1.Yr(1) + 8] }); await p.mouse.move(at[0], at[1]); await p.mouse.move(at[0] + 2, at[1]); /* any move, also one Chromium sends by itself after a layout, starts the tip's wait again: so the tip is waited for, not a fixed 600 ms */ await p.waitForFunction(() => W.el.querySelector('.sp-tip').style.display == 'block', null, {timeout: 5000}).catch(() => {});
+  { const at = await q(() => { SP1.select('A1'); const r = W.el.querySelector('.sp-sc').getBoundingClientRect(); return [r.left + SP1.Xc(4) + 20, r.top + SP1.Yr(1) + 8] }); await p.mouse.move(at[0], at[1]); await p.mouse.move(at[0] + 2, at[1]); await p.waitForFunction(() => W.el.querySelector('.sp-tip').style.display == 'block', null, {timeout: 5000}).catch(() => {});
     eq('...and on the mouse resting there', await q(() => { const t = W.el.querySelector('.sp-tip'); return [t.style.display, t.textContent] }), ['block', 'SpreadsheetPro does not have SUBTOTAL yet: this is the value the file came with.']);
     if (SHOT) await p.screenshot({path: path.join(SHOT, 'sprof-kept.png')}) }
   // ---- 2. saved: the XML ----
