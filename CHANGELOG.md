@@ -35,6 +35,9 @@ Every change, newest first, for those who build and check Rudolf OS.
   the page was laid out before that and measured the old widths. It is laid out once more when that frame is done (settings.c restyle).
   And Privacy's App permissions says "Rifthelm", as the page does, not "pkg:rudolf-rifthelm" (settings_priv.c). Test: settings_t S2a.
 
+- **One sign-in to Google, Microsoft and Dropbox, designed** (plan-1.6.5 Part 14, item 1b, for File Explorer's clouds and Dasher). Who listens
+  for the answer, who holds what, what ends it, the threats and the answer to each, and what is typed into each service's registration form, from the
+  services' own documentation. Nothing is built or offered yet.
 - **The setup offers a standard account for every day** (1.6.5 Part 9, item 3). After "Protect your account", one more step that can be
   skipped (oobe65.js oo65Daily): a name, a password (8 characters, with the hint) and the administrator's own password. It goes through User
   Settings' own Apply (usrApplyCore), so rudolfd's measure of the password (accounts/newpw) and its permission for the accounts'
