@@ -487,7 +487,7 @@ each tree's own programs, GitHub's machines with KVM; the middle of the rounds, 
 6. **Disk images (Claude).** A rudolfd request that attaches an image (ISO, IMG) read-only and mounts it `nosuid,nodev,noexec`,
    given to Debian and to File Explorer (1.6.4 Part 20); writable only after the administrator prompt; detached on sign-out. The
    loop driver is already in the kernel. About 20 KB.
-7. **Debugging (Freebuff, Claude reviews).** Tests that `strace`, `gdb` and `sudo gdb -p` work on Debian's own processes under Yama 1,
+7. **Debugging (Freebuff, Claude reviews; given to it by the owner 2026-12-26, branch fb165-debtools).** Tests that `strace`, `gdb` and `sudo gdb -p` work on Debian's own processes under Yama 1,
    and `perf` on the account's own (`perf_event_paranoid` 2); kernel tracing stays off. A help page for what works and what does not.
 - **Size:** about 3 MB in all (2.3 MB of it the kernel modules; less compressed in the system image): Rudolf OS's measured 0.63 GiB
   after an install stays 0.63 GiB. What people install in Debian (QEMU, Podman, VPN clients) is in `/persist/debian`, as today.
@@ -1006,7 +1006,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    right), the Computer check in QEMU (its window gone after sleep, N10: look at it first of these), the NVIDIA check's case 4 (no
    notification when the driver goes back to the open one), the Native Vivobook check's times and window sizes. Red on GitHub and
    passing in a cloud session: Starport GE's start (27/27 twice), Phone screen without Linux (3/3 alone).
-   **Real differences of Native's looks, the same numbers in both places, to be mended in Native:** a blue outline around the taskbar's,
+   **Real differences of Native's looks, the same numbers in both places, to be mended in Native** (Freebuff's since 2026-12-26, branch
+   fb165-menus; the notification centre's row is not in it: it waits for the owner)**:** a blue outline around the taskbar's,
    the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %); the notification centre's top row ("Clear
    all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness, for
    the owner to decide); the web pages of native Settings (2 to 3.5 %).
@@ -1032,7 +1033,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    full-screen window. Wanted: full screen starts below it, End now always in reach. It needs `web/strut` (rudolfd) and
    `rudolf-display` to know the banner's height, the shell's own full screen (iso/shell/shell.js: a border above the tab and the banner in
    the top layer) and `place()` in rudolf-native.c: four programs, too much for the last days before 1.6.4 stable.
-12. **On Native, a maximised Oracle loses 4 px of its page at each side** (found on 2026-12-24, small): Chromium draws no edge of its own
+12. **On Native, a maximised Oracle loses 4 px of its page at each side** (found on 2026-12-24, small; Freebuff's since 2026-12-26, branch
+   fb165-oramax): Chromium draws no edge of its own
    when maximised, and `oracle_client` cuts its 4 px all the same. As `rudolf-display` does it since 1.6.4: no edge cut then.
 
 13. **The seconds before the kernel, measured** (task FC-W of the functions check; 2026-12-25). The ThinkPad (T14 Gen 1, Secure Boot,
