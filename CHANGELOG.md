@@ -10,6 +10,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
+- Fixed: **On the Native desktop, Settings' Oracle page now matches Chromium mode again**, with its “Try real tabs again” button drawn as the page draws it.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **On the Native desktop, the volume, network and quick settings pop-ups open at once even when the computer is busy**, and the volume slider keeps up with the mouse.
 - Fixed: **On the Native desktop, the password can be typed right away when the screen locked by itself with a pop-up or a menu open.** Before, the typing went nowhere until a click.
@@ -36,6 +37,14 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Settings on Native: the Oracle page drawn as Chromium's** (plan-1.6.5 Part 16, item 8; branch fb165-settings). Chromium's Settings
+  page shows the "Try real tabs again" row (`.sishy`) always: `.rmrow{display:flex}` in styles25.css overrides the `hidden` attribute
+  signin26.js sets, as it already did for "Restart the desktop now" above it. Native (settings_web.c) drew "Restart" always but "Try
+  real tabs again" only for a failed shell, so everything below it sat 37 px too high. Native now draws the row as the page does, and no
+  longer hides it after a click. settings_t.sh page "web", four modes × five views: 5/21 passed on main (16 views 2.057 to 3.538 %:
+  light 2.059 top, 3.538 mid, 3.397 mid2, 2.925 mid3; dark 2.103, 3.256, 3.286, 2.807; the other two accents the same as light and
+  dark; ends 0.825 to 1.147 %); 21/21 now, 0.354 to 1.151 % (worst dark mid 0.94 %, end 1.151 %). Search rows 31 same; web-checklist
+  16/16.
 - **True dates in File Explorer, and a small file drawn as a file** (plan-1.6.5 Part 18, item 4b; plan-1.6.4 track A2 items 19 and 18;
   desktop/mtime165.js). "Modified" was when the page first saw a file (core25.js metaScan, Date.now()), and a folder had none. For an account
   whose files are on the disk, fileMeta now gives the disk's own mtime: a file whose value is the one the snapshot holds is dated by its

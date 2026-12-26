@@ -1025,10 +1025,13 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    notification when the driver goes back to the open one), the Native Vivobook check's times and window sizes. Red on GitHub and
    passing in a cloud session: Starport GE's start (27/27 twice), Phone screen without Linux (3/3 alone).
    **Real differences of Native's looks, the same numbers in both places, to be mended in Native** (Freebuff's since 2026-12-26, branch
-   fb165-menus; the notification centre's row is not in it: it waits for the owner)**:** a blue outline around the taskbar's,
+   fb165-menus; the notification centre's row is not in it: it waits for the owner): a blue outline around the taskbar's,
    the clock's and the widgets' menus (tbm-bar, tbm-clock, widget-picker: 3.8 to 5.5 %); the notification centre's top row ("Clear
    all" goes to two lines in Chromium mode and not in Native: 13 to 17 %; the wrapped button is Chromium mode's own roughness, for
-   the owner to decide); the web pages of native Settings (2 to 3.5 %).
+   the owner to decide) — **Settings' web page: built (Freebuff, 2026-12-26, branch fb165-settings).** Chromium's `signin26.js` draws
+   "Try real tabs again" always: `.rmrow{display:flex}` in `styles25.css` overrides the row's `hidden` attribute (as for "Restart" above
+   it); Native's `settings_web.c` drew it only for a failed shell, everything below 37 px higher. Native now draws it as the page does. `settings_t.sh` page `web` (4
+   modes × 5 views): 5/21 before, 16 views 2.057 % to 3.538 %; 21/21 now, 0.354 % to 1.151 %; `web-checklist` 16/16.
    `oracle-native-check` was green with its case 6b failing: a gate since #1513.
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
