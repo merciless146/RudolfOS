@@ -15,6 +15,8 @@
                                                  desktop, whose shell holds the capture (the hello says lock: true there)
        keys {on}                                 1.6.4: the game wants its keys wherever the keyboard is (a battle, a
                                                  flight): sent on as {op:'key'} while its window is the active one (below)
+       mic {on}                                  1.6.5: the microphone, for a game that was allowed it (gamemic165.js; the hello says
+                                                 mic: true where a game may ask)
      and the desktop sends pause / resume (the window minimised or on another workspace, the computer locked, the
      screen saver on) and settings (the theme or Reduce motion changed).
    ===== */
@@ -56,10 +58,10 @@ const gameSet=()=>Object.assign({dark:gameDark(),reduceFlash:gameRM()},gameLang(
 const GAME_FRAMES=new Map();   /* frame -> {pkg, paused} */
 addEventListener('message',async e=>{const m=e.data;if(!m||m.rudolfGame!==1||typeof m.op!='string')return;
  const at=gameFrame(e.source);if(!at)return;
- const reply=o=>{try{e.source.postMessage(Object.assign({rudolfGame:1,op:'reply',id:m.id},o),'*')}catch(x){}};
+ const reply=(o,ports)=>{try{e.source.postMessage(Object.assign({rudolfGame:1,op:'reply',id:m.id},o),'*',ports||[])}catch(x){}};
  if(typeof m.game!='string'||!/^[a-z0-9-]{2,40}$/.test(m.game))return reply({ok:false,error:'bad game id'});
  if(!GAME_FRAMES.has(at.f))GAME_FRAMES.set(at.f,{pkg:at.pkg,paused:false});
- if(m.op=='hello')return reply(Object.assign({ok:true,maxSave:GAME_MAX,lock:gameCanLock()},gameSet()));   /* (1.6.2: maxSave, so the kit knows; older desktops say nothing, and the kit takes 256 KB) */
+ if(m.op=='hello')return reply(Object.assign({ok:true,maxSave:GAME_MAX,lock:gameCanLock(),mic:typeof gameMicMay=='function'&&gameMicMay(at.f)},gameSet()));   /* (1.6.2: maxSave, so the kit knows; older desktops say nothing, and the kit takes 256 KB) */
  /* 1.5.9 (plan 8.2): an outside developer's app keeps saves only when the person allowed it (pkgbox59.js) */
  if((m.op=='load'||m.op=='save')&&at.f.dataset.dev=='1'&&!(at.f.dataset.grants||'').split(' ').includes('saves'))return reply({ok:false,error:'saves were not allowed for this app'});
  if(m.op=='load'){let v;try{v=await kvGet(gameKey(at.pkg,m.game))}catch(x){}
@@ -72,6 +74,7 @@ addEventListener('message',async e=>{const m=e.data;if(!m||m.rudolfGame!==1||typ
   return}
  /* 1.6.2 (docs/plan-1.6.2.md Part 30): a two-player game on the home network (duel62.js) */
  if(/^lan(Host|Find|Stop)$/.test(m.op)&&typeof gameLanOp=='function')return gameLanOp(m,at,reply);
+ if(m.op=='mic'&&typeof gameMicOp=='function')return gameMicOp(m,at,reply);   /* (1.6.5) */
  if(m.op=='lock')return reply(await gameLock(at));
  if(m.op=='unlock'){if(GAME_LOCK&&GAME_LOCK.f===at.f)gameUnlock();return reply({ok:true})}
  if(m.op=='keys'){if(m.on)GAME_KEYS=at.f;else if(GAME_KEYS===at.f)GAME_KEYS=null;return}
@@ -90,7 +93,10 @@ const gameLocked=()=>!!(typeof LOCKED!='undefined'&&LOCKED);
 let GAME_LOCK=null;   /* {f, h}: the frame the shell captures the pointer for, and the handlers given to shellLock */
 const gameCanLock=()=>!!(typeof SHELL!='undefined'&&SHELL&&typeof shellLock=='function');
 const gamePost=(f,o)=>{try{f.contentWindow.postMessage(Object.assign({rudolfGame:1},o),'*')}catch(e){}};
-function gameShown(f,act){if(!f.isConnected||!f.offsetParent||f.clientWidth<2)return false;const w=f.closest('.win');return !act||!w||w.classList.contains('act')}
+/* laid out on the page. (1.6.5) A frame that is full screen itself has no offsetParent, being fixed: a game in full screen was taken for
+   one out of sight, so it was told to pause, and could not have the mouse, its keys or the microphone */
+const gameLaid=f=>!!(f.isConnected&&(f.offsetParent||document.fullscreenElement===f)&&f.clientWidth>=2);
+function gameShown(f,act){if(!gameLaid(f))return false;const w=f.closest('.win');return !act||!w||w.classList.contains('act')}
 async function gameLock(at){
  if(!gameCanLock())return {ok:false,error:'not here'};
  const act=navigator.userActivation;if(act&&!act.isActive)return {ok:false,error:'no click'};
@@ -150,7 +156,7 @@ setInterval(()=>{const g=GAME_LOCK;if(!g)return;
 /* pausing: once a second, each game frame's window seen or not */
 function gameTick(){if(!GAME_FRAMES.size)return;const all=!!(document.hidden||gameLocked()||(typeof SAVER!='undefined'&&SAVER));
  for(const[f,st]of GAME_FRAMES){if(!f.isConnected){GAME_FRAMES.delete(f);continue}
-  const hide=all||!f.offsetParent||f.clientWidth<2;
+  const hide=all||!gameLaid(f);
   if(hide!=st.paused){st.paused=hide;try{f.contentWindow.postMessage({rudolfGame:1,op:hide?'pause':'resume'},'*')}catch(e){}}}}
 setInterval(gameTick,1000);document.addEventListener('visibilitychange',gameTick);
 /* the theme, Reduce motion or the shared language changed (a "settings" without lang: no longer shared) */

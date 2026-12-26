@@ -171,6 +171,10 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(200, '{"ok":true}')
         if u == '/pkg/rudolf-emberreach/www/index.html' and rd('progs') is not None:   # (DIR/progs: a Library web app's page, appsbeh_t.js)
             note('PKG ' + u); return self.send(200, '<!doctype html><title>Ember Reach</title><body style="background:#331"><h1 id=er>Ember Reach</h1>', 'text/html; charset=utf-8')
+        if u.startswith('/pkg/rudolf-rifthelm/www/') and rd('gamemic') is not None:   # (1.6.5, gamemic165_t.js: DIR/gamemic, what shell2/gamemic165_game.js prints)
+            G = json.loads(rd('gamemic')); f = os.path.basename(u); note('PKG ' + u)
+            if f == 'index.html': return self.send(200, G['page'], 'text/html; charset=utf-8')
+            return self.send(200, open(G['kit'] if f == 'gamekit.js' else G['voice'], 'rb').read(), 'text/javascript')
         if u.startswith('/pkg/rudolf-quake/www/') and rd('quake') is not None:   # (1.6.4, track Q, quake164_t.js: DIR/quake names the Library's rudolf-quake files; served once installed, as rudolfd serves /pkg/<name>/www/)
             f = os.path.join(rd('quake').decode().strip(), os.path.basename(u))
             if rd('quake-inst') is None or not re.match(r'^[a-z0-9._-]+$', os.path.basename(u)) or not os.path.isfile(f): return self.send(404, 'not found', 'text/plain')
@@ -186,6 +190,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(404, 'not found', 'text/plain')
     def api(self, m, w, q, b):
         L = ls(); data = L['data']; s = session()
+        if rd('gamemic') is not None and w == 'pkg/status': return self.j(json.loads(rd('gamemic'))['status'])   # (1.6.5, gamemic165_t.js)
         if rd('quake') is not None and w in ('pkg/status', 'pkg/install', 'job'):   # (1.6.4, track Q: rpk's status and its install job for the Library's rudolf-quake, DIR/quake-inst once installed)
             P = {'name': 'rudolf-quake', 'version': '1.0.0', 'kind': 'addon', 'size': 21090376, 'title': 'Quake', 'summary': 'The classic first-person shooter', 'icon': '\U0001f3af', 'license': 'GPL-2.0-or-later (engine), BSD-3-Clause (LibreQuake data)'}
             inst = rd('quake-inst') is not None; LIB = 'https://merciless146.github.io/rudolfos-library'

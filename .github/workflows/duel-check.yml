@@ -6,14 +6,19 @@
 #   page: qt/shell2/duel62_t.js (the game kit's lanHost, lanFind and lanStop answered by the desktop, with rudolfos-library's
 #         game kit), qt/shell2/duelgame62_t.sh (the Library's own two-page Ember Reach test with its LAN relay swapped for
 #         rudolf-duel), and the Library games' messages and sandbox as before; (1.6.4) qt/shell2/gamelock164_t.js, the mouse
-#         captured for a Library game through the shell; (1.6.5) qt/shell2/duelvoice165_t.sh, the games' voice through rudolf-duel
+#         captured for a Library game through the shell; (1.6.5) qt/shell2/duelvoice165_t.sh, the games' voice through rudolf-duel;
+#         qt/shell2/gamemic165_t.js, the microphone for a Library game that was allowed it
+#   mic:  the same on Lite (qt/webkit/gamemic165_ci.py) and Native (qt/native/gamemic165_t.js), the real rudolf-webkit and rudolf-native
+#   (the three microphone tests say SKIP while the Library's game kit in main has no RG.mic, 1.10.0)
 name: LAN duel check
 on:
   workflow_dispatch:
   pull_request:
     paths: ['iso/sys/rudolf-duel.c', 'iso/sys/rudolfd-duel.inc', 'iso/sys/root/usr/lib/rudolf/firewall', 'iso/sys/rudolf-network.c', 'desktop/duel62.js',
       'desktop/games58.js', 'iso/qt/host/duel162_t.sh', 'iso/qt/host/fixtures/wsduel.py', 'iso/qt/host/fixtures/wsroom.py', 'iso/qt/host/fuzz/duel_fuzz.c', 'iso/qt/shell2/duel62_t.js',
-      'iso/qt/shell2/duelgame62_t.sh', 'iso/qt/shell2/duelvoice165_t.sh', 'iso/qt/shell2/gamelock164_t.js', 'desktop/shell26.js', '.github/workflows/duel-check.yml']
+      'iso/qt/shell2/duelgame62_t.sh', 'iso/qt/shell2/duelvoice165_t.sh', 'iso/qt/shell2/gamelock164_t.js', 'desktop/shell26.js', '.github/workflows/duel-check.yml',
+      'desktop/gamemic165.js', 'desktop/pkgbox59.js', 'iso/www/lib/gamemic-worklet.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/gamemic165_t.js', 'iso/qt/shell2/gamemic165_game.js',
+      'iso/qt/webkit/gamemic165_ci.py', 'iso/qt/webkit/tonemic165.sh', 'iso/qt/native/gamemic165_t.js']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -59,3 +64,27 @@ jobs:
           node iso/qt/shell2/pkgbox59_t.js
       - name: "1.6.4: the mouse captured for a Library game (the game kit's lock, through the shell)"
         run: RUDOLFOS_LIBRARY=$PWD/library node iso/qt/shell2/gamelock164_t.js
+      - name: "1.6.5: the microphone for a Library game that was allowed it"
+        run: RUDOLFOS_LIBRARY=$PWD/library node iso/qt/shell2/gamemic165_t.js
+  mic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: {repository: merciless146/rudolfos-library, path: library}
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 fonts-dejavu-core pulseaudio pulseaudio-utils gstreamer1.0-pulseaudio gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page, and rudolf-webkit
+        run: |
+          (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
+          gcc -O2 -Wall -Wno-deprecated-declarations -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+      - name: "gamemic165_ci.py: Lite"
+        run: |
+          Xvfb :98 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          RUDOLFOS_LIBRARY=$PWD/library DISPLAY=:98 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/webkit/gamemic165_ci.py ./rudolf-webkit
+      - name: "gamemic165_t.js: Native (by same_t.sh)"
+        run: mkdir -p out && RUDOLFOS_LIBRARY=$PWD/library NODE_PATH=$PWD/node_modules SAME_SCRIPT=gamemic165_t.js SAME_PORT=8876 SAME_DSP=:92 sh iso/qt/native/same_t.sh $PWD/out
