@@ -210,8 +210,8 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
      their indicator, the lid and the screen blanking, a second monitor plugged in and out, Linux apps' and Wine's windows,
      all as before (in the owner's checklist).
 - **Order:** item 1 and its tests, measured; then item 2; item 3's investigation in parallel, built only after its write-up.
-- **Where it stands (2026-12-26):** the list and the numbers below are done; item 1 with its tests is built and measured ("Item 1 as it
-  was built", below), in a pull request; items 2 and 3 not begun.
+- **Where it stands (2026-12-26):** the list and the numbers below are done; item 1 with its tests is merged (#1554, "Item 1 as it was
+  built", below); item 2 is built and measured ("Item 2 as it was built", below), in a pull request; item 3's write-up not begun.
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
 
@@ -348,6 +348,64 @@ each tree's own programs, GitHub's machines with KVM; the middle of the rounds, 
   not be read and is installed again (1.6.4's own repair, in the session's log); on Lite the picture settles later.
 - **Not measured:** a real game's frame rate (`rudolf-display` is not in a frame's way on the graphics card; the repaints above are the nearest
   thing), and everything on real hardware: the owner's checklist is in the pull request.
+
+- **The one gate left open is met** (2026-12-26): a key on the software display was 88 µs on `main` and 312 µs on the change in one job. Measured
+  again on three machines, four starts of each in turns, two rounds a start: 120 -> 106, 144 -> 184 and 131 -> 171 µs (all within the gate).
+  Both have starts whose keys take about 100 µs and starts whose keys take 200 to 400, `main` too (up to 384), and which kind falls to
+  whom is chance; the change's middle over all 24 rounds is some 45 µs higher, which can be chance (a rank test gives p = 0.3), and far
+  below what a person could notice. `wm165_t.py` now measures a missed gate again, two more starts of each, the change first, with the limits as they were.
+
+#### Item 2 as it was built (Claude, 2026-12-26)
+`iso/sys/rudolf-display-fence.inc`. Item 1 took root away; what was left was what every user of a computer has: starting programs, the
+network, and every file open to all. Once the display is open, and before any app's window is looked at, `rudolf-display` shuts itself in, for good:
+
+| Wall | What is left |
+|---|---|
+| Files (Landlock) | read: `/dev/input`, `/run/rudolf`, `/proc` (not listed), `/sys/class`, `/sys/devices`, `/etc` (not listed); written: its own folder, plain files only (no link, pipe, socket or folder), and a backlight's `bl_power`. No program run from anywhere, no signal to a process outside, no TCP |
+| System calls (seccomp) | the 19 that its work makes, and those the C library needs now and then or by another name. No program, process or socket made, nobody else's memory looked at. A refused call fails and is written in the kernel's log; rudolfd puts it in the health log, also while its own confinement only logs |
+| What a call may ask | memory is never made executable; a device is only asked what it is: it cannot take the keyboard for itself, change what a key means, or type into a terminal |
+
+- **Where it differs from the item as planned:**
+  - `/dev/fb0` and the X socket need no rule: both are open before the walls go up, and what is open stays so. Neither can be opened anew.
+  - A rule on `/sys/class/backlight` alone would refuse the backlight: what is there are links into `/sys/devices`, and Landlock looks at where a
+    file really is. Written there may only be what its user may write, and in the real system that is `bl_power` alone (checked by looking for others).
+  - `/run/rudolf` and `/etc` are whole folders because root replaces the files read there (`wm-ask`, `rudolf-monitors`...), and a rule
+    holds for the file it was made for, not for its name.
+- **A device that comes later is opened through the same folder.** One case is different: the kernel removes `/dev/input` when the last device goes
+  and makes another when one comes. Root now makes the folder itself where there is none (the kernel leaves that one alone), and should it
+  be replaced all the same, `rudolf-display` sees it, ends, and is started again, as `rdisplay` behind a new fence.
+- **If the kernel cannot put up one of the walls**, the other stands, `rudolf-display` goes on as `rdisplay`, and the health log says so. It is never a reason
+  to run as root: the way out of item 1 is not touched by this. **The switch** is the one rudolfd's confinement has (`rudolf.confine=off` or `log`
+  at the start-up, or the word in `/persist/etc/rudolf-confine`; both root's); without a word this fence is on, where rudolfd's still only logs.
+- **What somebody who takes it over still has:** the screen and the keyboard, as every window manager of X has, over the connection already open;
+  the twelve keys' commands; what is in the folders above and open to every user; and one byte or more to a datagram socket that any user may write to,
+  since the kernel lets no filter see where it is sent.
+- **Tests:** `dispuser165_t.sh` H1 to H11 (67 in all). Taken over behind the fence, 25 ways tried and none open, while its own work goes on; the same with
+  each wall left out, to show that the test would notice. A day's work with nothing refused (keys, the volume, an app's window, the charger, an app
+  that holds the screen on, the screen and backlight off and on, the lid, the monitors, its end), then the same work with each of the 19 calls and
+  8 folders taken out in turn: noticed every time, so none is there for nothing. In the real system `wm165_t.py` does all its checks
+  behind the fence and then asks the kernel's log what was refused: nothing.
+
+**The gates (item 5) for item 2**, `main` (with item 1) and the fence in turns in one virtual machine (`wm165-check.yml`, run 51993007215, 2026-12-26; the
+middle of the rounds, `main` -> the change):
+
+| | Chromium | Lite | Native | Software display (Chromium) |
+|---|---|---|---|---|
+| Idle memory of the computer at 180 s (5 starts each) | 675 -> 678 MiB | 687 -> 694 MiB | 495 -> 499 MiB | not measured |
+| Start-up to a settled desktop (5 each, seen every 0.5 s) | 11.4 -> 11.8 s | 11.8 -> 10.3 s | 8.3 -> 8.3 s | not measured |
+| ...the session's own mark, the desktop started | 7.31 -> 7.28 s | 7.62 -> 7.08 s | 6.46 -> 6.48 s | not measured |
+| `rudolf-display`'s own memory (PSS) | 837 -> 810 kB | 858 -> 867 kB | 978 -> 967 kB | 10,824 -> 10,829 kB |
+| a key to the program's window | 81 -> 86 µs | 75 -> 70 µs | 105 -> 85 µs | 105 -> 112 µs |
+| a movement | 93 -> 91 µs | 80 -> 86 µs | 88 -> 84 µs | 113 -> 119 µs |
+| a click | 105 -> 93 µs | 94 -> 92 µs | 110 -> 95 µs | 117 -> 120 µs |
+| a place given by the desktop, to the window there | 212 -> 213 ms | 212 -> 212 ms | (its own) | 8.5 -> 9.0 ms |
+| the volume key, to its script's first line | 0.88 -> 0.85 ms | 0.82 -> 0.83 ms | 0.90 -> 0.96 ms | 1.16 -> 1.12 ms |
+| a window repainted as often as it can, in 5 s | 19,858 -> 20,328 | 29,457 -> 29,875 | 39,158 -> 38,948 | 24,176 -> 24,114 |
+
+- **Two of these are past the letter of their gate, by one measurement:** Lite's memory (7 MiB, the gate is 5) and Chromium's settled desktop (0.4 s, the
+  gate is 0.3). Neither looks like the fence's: putting it up takes 0.3 ms (measured by itself), `rudolf-display`'s own memory is the same, the session's own
+  marks are no later, and Lite's starts differ among themselves by 20 MiB, Chromium's by more than a second. But five starts cannot show it, so
+  both are measured again with nine starts of each. **The fence is not merged until that is in.**
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 

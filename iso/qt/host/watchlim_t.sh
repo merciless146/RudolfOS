@@ -3,12 +3,14 @@
 # in /usr/lib/rudolf/session, run with a stand-in /run/rudolf). On the Vivobook it restarted the browser 126 s into a
 # memory shortage with Among Us in front.   sh watchlim_t.sh
 HERE=$(cd "$(dirname "$0")" && pwd); S=$HERE/../../sys/root/usr/lib/rudolf/session; T=$(mktemp -d); trap 'rm -rf $T' EXIT
+# (1.6.5 Part 8: the session reads what is in front through "rudolf-display --read wm")
+printf '#!/bin/sh\n[ "$1 $2" = "--read wm" ] && cut -d" " -f1 %s/wm\n' $T > $T/rudolf-display; chmod 755 $T/rudolf-display; PATH=$T:$PATH
 N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $3"; F=$((F+1)); fi; }
 sed -n '/^\t*LIM=60;/,/^\t*\[ \$((W - BUSY_T))/p' "$S" | sed "s#/run/rudolf#$T#g" > $T/lim.sh
 [ "$(grep -c BUSY_T $T/lim.sh)" -ge 1 ] || { echo "FAIL the LIM lines were not found"; exit 1; }
 lim() {   # wm, seconds since memory was critical (or none), [seconds since the desktop was last busy] -> LIM
 	echo "$1" > $T/wm; rm -f $T/memguard.critical; [ "$2" != none ] && touch -d "@$(( $(date +%s) - $2 ))" $T/memguard.critical
-	W=$(date +%s); BUSY_T=$((W - ${3:-9999})) W=$W sh -c ". $T/lim.sh; echo \$LIM"; }
+	W=$(date +%s); BUSY_T=$((W - ${3:-9999})) W=$W WMN=$(rudolf-display --read wm) sh -c ". $T/lim.sh; echo \$LIM"; }
 r=$(lim desktop none); ok "the desktop in front, memory fine: 60 s" "$([ "$r" = 60 ] && echo 1)" "$r"
 r=$(lim desktop 10); ok "the desktop in front, memory short now: 120 s" "$([ "$r" = 120 ] && echo 1)" "$r"
 r=$(lim desktop 100); ok "the desktop in front, memory short 100 s ago: 60 s" "$([ "$r" = 60 ] && echo 1)" "$r"
@@ -27,7 +29,7 @@ r=$(sh -c ". $T/df.sh; desk_faults"); x=$(awk '{print $12}' /proc/$SP/stat); kil
 ok "desk_faults reads the desktop page's major faults" "$([ "$r" = "$x" ] && [ -n "$r" ] && echo 1)" "$r vs $x"
 # 1.5.6: back in front after a game, the desktop is judged from that moment (its page was hidden: Chromium slows a
 # hidden page's timers, and its heartbeat stops; the Vivobook's browser was restarted the moment Steam's game closed)
-grep 'WMN=$(cut' "$S" | sed "s#/run/rudolf#$T#g" > $T/front.sh; grep -A1 'FRONT_T -gt $MT' "$S" > $T/age.sh
+grep 'WMN=$(rudolf-display' "$S" | sed "s#/run/rudolf#$T#g" > $T/front.sh; grep -A1 'FRONT_T -gt $MT' "$S" > $T/age.sh
 [ -s $T/front.sh ] && [ -s $T/age.sh ] || ok "the front lines were found" 0 "missing"
 front() {   # wm before, wm now -> FRONT_T set (W) or not (0)
 	echo "$2" > $T/wm; WM0=$1 FRONT_T=0 W=1000 sh -c ". $T/front.sh; echo \$FRONT_T"; }
