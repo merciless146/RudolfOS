@@ -4581,7 +4581,7 @@ noted under item 16). Lite: the File Explorer transfers check's webkit job (a re
 8. **A folder of 20,000 items: 4.7 s to show, 1.8 s frozen.** `draw` (files25.js) makes a row for every item (20,002 in the page);
    every arrow key sorts the whole folder again (`rowsFor`). **Fix:** the rows drawn as they come into view (the details and icon
    views), the sort kept until the folder or the order changes. **Test:** `xbig164_t.js` (Chromium, Lite, Native: first rows under
-   500 ms, scrolling to the end, a selection kept across the scroll). M.
+   500 ms, scrolling to the end, a selection kept across the scroll). M. **Status (1.6.5):** built (task A2, branch fx165-a2-big; docs/plan-1.6.5.md Part 16, item 2).
 9. **Archives other than ZIP open as bytes in Notepad.** A `.TAR` opens in Notepad, though Archive Manager's Open and its
    Properties list it (`openPath` sends only ZIP to it); `.TAR.GZ`, `.TGZ`, `.GZ`, `.TAR.XZ`, `.BZ2`, `.ZST`, `.7Z` and `.RAR` open
    in Notepad too. **Fix:** every archive type to Archive Manager; TAR.GZ, TGZ and GZ read in the page (the browser's own

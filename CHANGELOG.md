@@ -28,9 +28,20 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer. Nothing looks or works differently.
 - New: **A game from the Library can ask to use your microphone, for voice with other players**, once Rifthelm and Flashpoint offer it. Rudolf OS asks you first, opens the microphone itself, gives the game the sound only while you talk, and closes it when you lock the computer, minimize the game or stop talking for a minute. You can take it back in Settings › Privacy.
 - Fixed: **A Library game in full screen is no longer told to pause as if its window were hidden**, on the Native desktop and with the Lite engine.
+- Fixed: **A folder with thousands of files opens at once in File Explorer**, scrolls smoothly to its end, and the arrow keys no longer stall in it.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **A folder of 20,000 items in File Explorer** (1.6.5 Part 16 item 2; track A2's item 8 of 1.6.4). Every row was made at once
+  (files25.js drawPane): 20,000 rows took 3.1 s in Chromium before the folder showed, the window frozen, and every arrow key sorted all 20,000
+  names again (56 ms a key). Now above 400 items only the rows in view, and about 30 rows either side, are made (`desktop/xbig165.js`
+  xvList); two empty spacers stand for the rest, so the scroll bar is the whole folder's and it scrolls to its end. The details view's rows
+  are one height; the icon and thumbnail views' rows are measured from those made, and the first icon made always begins a row. The sorted
+  rows are kept until the next draw or a change of the folder's order or count (rowsFor), and each name's sort key is worked out once. A row
+  out of view is brought into view before it is used (the arrow keys, F2 and New folder's name); a redraw of the same folder keeps its place.
+  A folder of 400 items or fewer is drawn as before. Nothing reads or writes a file differently. `xbig164_t.js` (new, in `xfer-check.yml`, on
+  Chromium 19/19, Lite 20/20 with `xbig164_ci.py`, Native 20/20 with its end drawn as Chromium draws it, 0.56 % of pixels): the first rows in
+  93 ms (3,096 on main), sorting the other way under 500 ms (3,547), the icon view under 500 ms (1,058); 7 of its cases fail on main.
 - **Planned: File Explorer's order and getting around** (plan-1.6.5 Part 18; the owner's comparison with Mint's and Windows 11's, 2026-12-26):
   hidden files where they are (Ctrl+H), a sidebar of places only, a toolbar that greys what cannot act, the disk's free space in the status
   line, the path as buttons, type to jump and the usual keys. Nothing built yet.
