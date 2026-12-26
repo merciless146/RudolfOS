@@ -55,6 +55,11 @@ Every change, newest first, for those who build and check Rudolf OS.
   the old way, in another account's folder opened by an administrator and in the apps' Save as. A heading's edge dragged sizes its column, a double
   click fits it (rows not made too), kept for the account (bd95xcol:<id>). xlist165_t.js 35/35 (5/35 on main), Lite 33/33, Native 32/32 (0.08 % from
   Chromium's picture), in xfer-check.yml; rudolfd's figures the same as df's (fsuser164_t.sh 47 to 49, fsxfer161_t.sh 16).
+- **A maximised Oracle window keeps all 4 px of its page at each side on the Native desktop** (plan-1.6.5 Part 16, item 12).
+  Chromium draws no 4 px edge of its own while its window is maximised, so `oracle_cut` (`rudolf-native.c`) cuts none then and
+  the 4 px again when restored; the 28 px band above stays in both, as `xf_cut` does in `rudolf-display.c`. A window restored after
+  leaving full screen from maximised now goes back to its old size, not the screen's (`wm_fullscreen`). Test: `oracle_native_t.sh`
+  3l (maximised page 1274x718, was 1282x726; restored 860x555 both).
 - **True dates in File Explorer, and a small file drawn as a file** (plan-1.6.5 Part 18, item 4b; plan-1.6.4 track A2 items 19 and 18;
   desktop/mtime165.js). "Modified" was when the page first saw a file (core25.js metaScan, Date.now()), and a folder had none. For an account
   whose files are on the disk, fileMeta now gives the disk's own mtime: a file whose value is the one the snapshot holds is dated by its
