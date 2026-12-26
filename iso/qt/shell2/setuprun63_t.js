@@ -36,13 +36,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
   // 1. a new installation: the wizard is up, and the automatic move (about 5.5 s after the start) leaves it alone
   const A = await page(), pa = A.p;
-  ok('1. a new installation: the setup wizard is on the screen (step 1)', (await pa.textContent('#oobe .oostep')).trim() == 'Step 1 of 6', await pa.textContent('#oobe .oostep'));
+  ok('1. a new installation: the setup wizard is on the screen (step 1)', (await pa.textContent('#oobe .oostep')).trim() == 'Step 1 of 7', await pa.textContent('#oobe .oostep'));
   await wait(8000);
   ok('2. ...and the browser is not started again over it (no move to the shell, no "Real browser tabs are ready")',
     await calls(pa) == 0 && !await boxed(pa), [await calls(pa), await boxed(pa)]);
   await pa.evaluate("shellOffer()"); await wait(1500);
   ok('3. ...not even when it offers again: the wizard is still there, at the step it was at',
-    await calls(pa) == 0 && (await pa.textContent('#oobe .oostep')).trim() == 'Step 1 of 6', [await calls(pa), await pa.textContent('#oobe .oostep')]);
+    await calls(pa) == 0 && (await pa.textContent('#oobe .oostep')).trim() == 'Step 1 of 7', [await calls(pa), await pa.textContent('#oobe .oostep')]);
   ok('no page error (a new installation)', !A.errs.length, A.errs);
   await pa.close();
 

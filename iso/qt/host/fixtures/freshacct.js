@@ -4,6 +4,7 @@
 // OP: same (only another key changes) | make NAME PW ROLE | remove NAME | role NAME ROLE | pw NAME NEWPW | rename NAME NEW
 //     | setup NAME NEW PW (a11y25.js's first account: renamed, its password and an id, in one save)
 //     | last NAME (a sign-in's own update) | drop (no record) | legacy NAME PW (the page's older hash: SHA-256 of "bd95:" + PW)
+//     | first NAME (moved to the front of the record: oobe65.js's everyday account)
 //     | noid (every account's id taken away: accounts from before ids)
 // The other key "bd95note" is always set too, so a held record can be told from a refused request.
 const {webcrypto: c, createHash} = require('crypto'), fs = require('fs'); const s = c.subtle;
@@ -26,6 +27,7 @@ const hsh = pw => createHash('sha256').update('bd95:' + pw).digest('hex');
   else if (op == 'rename') find(a[0]).n = a[1];
   else if (op == 'setup') { const x = find(a[0]); x.n = a[1]; x.h = await pwMake(a[2]); x.id = 'u' + Date.now().toString(36) }
   else if (op == 'last') { const x = find(a[0]); x.last = Date.now(); x.ks = b64e(c.getRandomValues(new Uint8Array(16))) }
+  else if (op == 'first') { const x = find(a[0]); A.splice(A.indexOf(x), 1); A.unshift(x) }
   else if (op == 'noid') A.forEach(x => delete x.id);
   else if (op == 'drop') drop = true;
   else if (op != 'same') throw new Error('op ' + op);
