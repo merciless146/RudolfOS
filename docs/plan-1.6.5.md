@@ -457,7 +457,7 @@ to be looked at properly before a release that carries it.
    provider, the server's own sign-in with an app password (the account page saying where each provider makes one).
    **Outlook.com is the exception:** Microsoft ended password sign-ins there on 2024-09-16, app passwords included, so an
    Outlook.com account works only once Rudolf OS is registered with Microsoft. The sign-in through Oracle is one piece shared
-   with Part 14 ("The order", Stage A, 5). Every
+   with Part 14 ("The order", Stage A, 5); its design is at Part 14's end. Every
    sign-in and token in the account's keyring (as the cloud drives' are, 1.6.4 Part 20 item 8), never in a file or the page's
    storage. A provider's settings found from the address (Thunderbird's autoconfig database, shipped with Dasher, and the
    provider's own autoconfig), else typed in.
@@ -563,6 +563,7 @@ a current one mounts. Its confinement cannot be written without running it, so n
       owner's review is part of item 6) and a contact address (the project's, not a personal one). Rudolf OS's client IDs go in
       the Library's package; a "secret" of a desktop app is not one (it is in every copy), and PKCE is used wherever the service
       allows it without one. No sign-in, token or key of the owner's is ever handled by a session.
+      **The design is written: "The shared sign-in: the design", at this part's end** (2026-12-26; it proposes another place for the IDs).
 2. **How it connects, measured first.** Either `rclone serve webdav` on a socket, which `rudolf-davfs` mounts as it does a
    WebDAV folder today (rclone never touches FUSE), or rclone's own mount through a FUSE descriptor the drives helper opened
    (`mount2` may take one; 1.60.1's could not). The choice and why are written here before item 3.
@@ -582,6 +583,183 @@ a current one mounts. Its confinement cannot be written without running it, so n
   is decided; give them new instructions before turning them on again: their present ones are 1.6.4's.
 - **Owner's checklist:** a Google Drive, a OneDrive and a Dropbox account, each added, a file opened, saved and deleted, then
   removed.
+
+#### The shared sign-in: the design (item 1b, and Part 12's item 2; Claude, 2026-12-26)
+Written before any code, for "The order", Stage A, 5. What is marked **(to check)** no document settles; the step that says so
+settles it. The services' rules are from their own pages, read on 2026-12-26 (the list is at the end).
+
+**In short.** Settings (later "Add a cloud…" and Dasher) asks rudolfd to begin. A small confined program, `rudolf-oauth`, makes the
+secrets of this one sign-in, waits on 127.0.0.1 for the answer, and fetches the tokens itself. The person signs in to the service in
+Oracle, comes back, sees whose account it is and says yes; only then is it kept, in the account's keyring. The desktop's page never
+has a token, nor has any request of rudolfd's an answer with one in it.
+
+**Who does what**
+| Who | Does | Never has |
+|---|---|---|
+| The page | asks to begin, opens the address it is given in Oracle, asks how it goes, shows the account's name, says keep or not | a token, the code, the verifier, a client secret (but the one typed in "Use my own ID", sent once and cleared) |
+| rudolfd (`rudolfd-oauth.inc`, the requests `oauth/*`) | its token, peer check and confinement; whose sign-in it is; the list | a token in an answer; what a service sends, unparsed |
+| The keeper (root, through `rudolf-rootd`: `accounts oauth-open`, as the clouds' keeper) | opens the listener, starts `rudolf-oauth`, writes to the keyring as the account's user, ends with the sign-in | the network: it reads one short answer of its own program, in a fixed form with fixed lengths |
+| `rudolf-oauth` (a user of its own, `oauth`, **961**; 959 is rclone's and 960 `rdisplay`'s) | the verifier and state, the listener's requests, the exchange, the renewal, the giving back | files, other programs, another sign-in |
+
+`rudolf-oauth` is built as `rudolf-davfs` is: the base layer's libcurl, HTTPS only, certificates checked against the system's store, TLS
+1.2 or newer, no redirect followed, no proxy; Landlock (the name service's files; TCP out to 443 and 53 only, no port to be opened),
+seccomp, no capabilities, always on. It speaks only to the hosts in the table below, which are built into it. One run serves one sign-in.
+
+**The address the answer comes to: `http://127.0.0.1:905/signin/SERVICE`** (`google`, `microsoft`, `dropbox`), one port, always the same.
+- The usual advice is any free port (RFC 8252, 7.3). Two services do not allow it safely: Dropbox wants "the exact URI registered", and
+  Microsoft says the port is ignored "*only* … for localhost redirect URIs", so not surely for 127.0.0.1. A fixed one is right for all three.
+- **Below 1024 on purpose:** only root may open such a port (`net.ipv4.ip_unprivileged_port_start`, 1024 here), so no program of an
+  account can wait there first and take the answer. The keeper opens it, without `SO_REUSEADDR` or `SO_REUSEPORT`, and hands it over as a
+  descriptor. Tried here: an ordinary user is refused the port; Chromium 159 follows a service's redirect to it.
+  **(To check, step 2: Lite's WebKit; Oracle's real tabs on all three engines; Oracle's own firewall set to "trusted only", which must
+  say what it stops before the sign-in begins.)**
+- It is open only while a sign-in waits, so there is **one sign-in at a time** on the computer; a second is told so. Port taken: said, nothing begun.
+- `localhost` is the way out if a form refuses 127.0.0.1 (Dropbox's page names only "localhost" for http). Then [::1]:905 is opened too:
+  a browser may try it first. It is as safe, for the same reason.
+
+**The sign-in, step by step**
+1. `POST oauth/start?service=S&use=files|mail`. rudolfd finds the client ID (Rudolf OS's or the person's own; none: 409 `noid`, said
+   plainly) and starts the keeper. The answer is `{"open":"http://127.0.0.1:905/begin/N","wait":W}`, N and W random, 128 bits each.
+2. The page opens that address in Oracle. `rudolf-oauth` answers it **once**: a cookie (random, `HttpOnly`, `SameSite=Lax`, path `/signin`) and
+   a redirect to the service with `state` (256 bits), `code_challenge` (S256 of 256 random bits), `nonce`, the one use's permissions.
+   Why not the service's address at once: with Lite, or Standard without its real tabs, an address goes to Chromium on its command line, which
+   every program can read (`web/open`; /proc hides nothing here). N is worthless once used, and if another program used it first
+   the person's own browser is told the sign-in is spoiled, and it ends.
+3. The person signs in and says yes. The service sends Oracle back to `/signin/S?code=…&state=…`. Taken only if **all** hold: a GET with
+   `Host: 127.0.0.1:905`; the path of this service; one `state`, equal (compared in constant time); the cookie; for Google `iss` equal to
+   `https://accounts.google.com` (it always sends it); one `code`, printable, at most 2048 bytes; no `Origin`; and
+   `Sec-Fetch-Mode`, where a browser sends it, `navigate`. Request at most 8 KB, 5 s, one at a time. Anything else gets 400 and changes nothing (20 of them end the sign-in).
+   `error=access_denied` with the right state: "you said no".
+4. The first right answer closes the listener, so a repeated one finds nobody. The browser gets a plain page ("Signed in. Go back to
+   Rudolf OS."): no script, `default-src 'none'`, `no-store`, `no-referrer`, nothing of the answer in it.
+5. The code is exchanged at once (Microsoft's lasts "about 1 minute"). The answer is at most 64 KB; its JSON is read by a reader of its own,
+   bounded in depth and lengths, and fuzzed. **The permissions given are compared with those asked for**: Google lets a person leave some out.
+6. Whose account: Google and Microsoft say so in `id_token` (it comes straight from the token address over TLS; `iss`, `aud`, `exp` and `nonce`
+   checked), Dropbox in `users/get_current_account`. Until now nothing is kept: the tokens are in `rudolf-oauth`'s memory only.
+7. **"Connected to Google as NAME@…: is this you?"** Keep: `POST oauth/keep?wait=W`, into the keyring. Not me, Cancel, 10 minutes gone or
+   the account signed out: given back to the service and forgotten.
+
+**The requests** (`oauth/*`; for Settings, and later File Explorer and Dasher; no other window: `winapi.py`)
+`GET oauth` (who; each sign-in's id, service, use, name, own ID or not, `ok` or `again`; which services have an ID), `POST oauth/start`, `GET oauth/wait?wait=W`
+(`waiting`, `ask` with the name, `failed` with why), `POST oauth/keep`, `oauth/cancel`, `oauth/remove?id=`, `oauth/own?service=` (the ID and secret, a line
+each in the body; empty: forgotten). W belongs to the session that began it: from any other it is 403. The event `oauth {"a":…}` says when to look again.
+
+**What is kept, and where**
+| What | Where | How long |
+|---|---|---|
+| verifier, state, nonce, cookie, code | `rudolf-oauth`'s memory | the sign-in |
+| access token | memory of `rudolf-oauth` and of the program it is for | its hour (Dropbox: 4), or that program's end |
+| renewal token, permissions, the service's account | **the account's keyring**, `oauth-ID`, one entry | until removed, taken back or run out |
+| own client ID and secret | the account's keyring, `oauth-own-SERVICE` | until forgotten |
+| the list (service, use, name) | read from the keyring's entries; no file | |
+| Rudolf OS's client IDs | one file in the image, `/usr/share/rudolf/oauth-clients`; **empty** in the source | the release |
+
+- ID is made from the account, service, use, client ID and the service's own account number, as a cloud's is.
+- **Sealed before it is kept.** Every program of the account may ask its keyring for any entry (that is how Linux keyrings are), and a
+  renewal token works from any computer. So the entry is sealed (AES-256-GCM, rudolfd's own code) with a key made from a root-only one
+  (`/persist/etc/rudolf/oauth.key`, 32 random bytes, 0600; a live start: in /run) and from the account and ID. A program that reads the
+  keyring gets nothing it can use, and an entry moved to another account does not open. The cost: a home folder brought to another
+  computer signs in to its clouds again.
+- The portal's `--keyring-store` takes 4095 bytes and `cloud_pw` 1099: both too short for a sealed Microsoft token. Step 2 gives
+  `oauth-…` keys 16 KB and refuses longer, never cuts.
+
+**Who may have a token.** No request gives one. Only what root starts does: the drives helper for the clouds' program (959), and what starts
+`rudolf-mail` for Dasher's. It asks for one ID **and one use**, and a "mail" sign-in is never given to the drives' program, nor the other way.
+Checked each time: the account signed in now, its Linux user, that the entry is its own. The token goes down a socket pair made
+for that program (no name, no port), and the same socket is how it asks for the next one. It gets the access token only, never the
+renewal token: renewal stays in one place. **(To check, Part 14 item 2: that rclone can be given a new access token while it runs. If
+not, it must be handed the renewal token in memory, and that is written here first.)**
+
+**Renewal.** One at a time for each sign-in (a lock), 5 minutes early or when the service says 401. A new renewal token (Microsoft sends
+one each time) is kept before the access token is handed out; if keeping it fails, the old one still works. `invalid_grant`: the token
+is deleted, the entry stays as `again`, and the page says "Google asks you to sign in again". No network, 429 or a 5xx: tried later,
+nothing deleted, nobody asked.
+
+**What ends it**
+- **Sign-out:** a sign-in under way is cancelled; the programs with a token are closed before the folder is locked, as clouds are; the entry stays.
+- **Lock:** a sign-in under way goes on (the person may be fetching their phone), but only an unlocked screen can answer step 7. Open clouds stay open, as today.
+- **A second account:** its own keyring and list; it sees nothing of the first's.
+- **Guest, nobody signed in:** 403, nothing begun.
+- **A removed account:** its keyring goes with its home. The permission stays at the service, since nobody can open that keyring any more; the
+  dialog that deletes an account says so, and says where to take it back.
+- **Disconnect:** given back at the service, then forgotten here, also when the service cannot be reached (said, with where to take it back).
+  **Microsoft has no address for an app to give its token back**: forgotten here, and the page says how to remove it at Microsoft. Google may
+  end the app's other sign-ins of that Google account with it, those of another computer too **(to check, with the owner's own account)**.
+  So while another sign-in here is for the same Google account and ID, one is only forgotten, not given back, and the page says so; the same at step 7.
+
+**The threats, and the answer to each**
+| Threat | Answer |
+|---|---|
+| Another program waits on the port first | it cannot: below 1024 |
+| It reads the answer | it is sent on this computer only, and reading that takes root; a stolen code is useless without the verifier (PKCE) |
+| It sends an answer of its own, to connect the person to the thief's account | `state`, the cookie of the browser that began, and "is this you?" |
+| It reads the address on a command line | a one-use `/begin` address only |
+| It asks rudolfd | the peer check: the desktop only |
+| It reads the keyring | the entry is sealed. **What stays:** such a program can use the opened cloud folder while it is open, as with every cloud today |
+| Another account | its own keyring; W and ID belong to one account; a program of another user is refused |
+| A page in Oracle begins a sign-in | it cannot ask rudolfd; opening the service's address itself lacks this state and cookie; `/begin/N` cannot be guessed |
+| A page in Oracle knocks on the port (its number is public) | 400, no text in it, no CORS; a name pointed at 127.0.0.1 fails the `Host` check |
+| Wrong, repeated or late answers | step 3; closed after the first right one; 10 minutes |
+| An answer meant for another service | a path and a state for each, one sign-in at a time, Google's `iss` |
+| A hostile or broken token address | TLS; read only in the confined program; bounded; fuzzed |
+| A token in a log, environment, command line, file or the page | none is ever put there: sockets and standard input only; core dumps off, memory wiped; libcurl's own log never on; `health.log` says service and use, no name. The tests look for it in all five |
+| Rudolf OS's client ID copied from the image | expected: it is not a secret (Google: "Desktop apps are public clients and cannot keep secrets confidential"). It gives nobody a token |
+
+**What each service asks for**
+| | Google | Microsoft | Dropbox |
+|---|---|---|---|
+| Sign-in | `accounts.google.com/o/oauth2/v2/auth` | `login.microsoftonline.com/common/oauth2/v2.0/authorize` | `www.dropbox.com/oauth2/authorize` |
+| Tokens | `oauth2.googleapis.com/token` | `login.microsoftonline.com/common/oauth2/v2.0/token` | `api.dropboxapi.com/oauth2/token` |
+| Given back | `oauth2.googleapis.com/revoke` | nowhere an app can | `api.dropboxapi.com/2/auth/token/revoke`, which ends the renewal token too |
+| Secret | optional in Google's table; sent when there is one | must not be sent | not needed with PKCE |
+| Asked for also | `prompt=select_account consent` | `offline_access`, `response_mode=query` | `token_access_type=offline` |
+| Files | `…/auth/drive` (restricted) | `Files.ReadWrite` (Graph) | `files.metadata.read`, `files.metadata.write`, `files.content.read`, `files.content.write` |
+| Mail | `https://mail.google.com/` (restricted) | `https://outlook.office.com/IMAP.AccessAsUser.All`, `…/SMTP.Send` | none |
+| Who it is | `openid email` | `openid email profile` | `account_info.read` |
+| The renewal token ends | after 6 months unused; **after 7 days while the app is in "Testing"**; at a password change, if it has mail; above 100 for an account and ID | 90 days; at a password change; a new one at every use | not by itself |
+
+Files and mail are always two sign-ins, each asking for its own. At Microsoft it could not be otherwise: one token is for one of Graph and Outlook.
+
+**What the owner types when registering** (beside Stage A, 2). Each form also wants the app's name, the project's address and the privacy policy.
+- **Google:** one project; Audience: External; the permissions `openid`, `email`, `…/auth/drive`, `https://mail.google.com/`; Clients: **Desktop app**. It asks for
+  no return address. In "Testing" everyone has to sign in again after 7 days, so the testers' Google sign-ins will stop weekly until it is "In production".
+- **Microsoft:** needs a directory (a free Azure account makes one). Account types: "Accounts in any organizational directory and personal Microsoft
+  accounts". Platform: **Mobile and desktop applications**. The form does not take http with 127.0.0.1, so the address goes into the
+  **manifest**, `replyUrlsWithType`: `{"url":"http://127.0.0.1:905/signin/microsoft","type":"InstalledClient"}`. "Allow public client flows" is not
+  needed for this way in **(to check at the form)**. Permissions, delegated: Graph `Files.ReadWrite`, `offline_access`, `openid`, `email`, `profile`; Outlook's `IMAP.AccessAsUser.All` and `SMTP.Send`.
+  **No secret is made.**
+- **Dropbox:** "Scoped access", **Full Dropbox**; the five permissions above, ticked **before** anyone signs in; redirect URI
+  `http://127.0.0.1:905/signin/dropbox`, or with `localhost` if it is refused (say which: one word in the code). It begins with the owner's own account only: "Enable additional users" for the rest.
+- What comes back to the project is each app's ID (Google: and its "secret"). See the first choice below for where they go; never into a chat, an issue or a commit.
+
+**For the owner to decide or overrule**
+1. **Where Rudolf OS's own IDs live.** Google's terms (4b, still so in the present text of 2021-11-09): "Developer credentials may not be
+   embedded in open source projects", and RudolfOS is public. Proposed: the source has an empty file, and the release's build writes it from a
+   GitHub secret, `OAUTH_CLIENTS`. This changes item 1b, which put them in the Library's rclone package: Dasher needs them without rclone. Anyone can
+   still read them out of a release, as with every desktop app. How Google reads its sentence for such an app is Google's to say; this is
+   not legal advice.
+2. **The keyring's entry sealed** (above). Without it, any program the account runs could take a lasting key to the person's mail and files.
+3. **"Is this you?"** is one more click, once for each sign-in.
+4. **Google's rule on browsers inside apps.** It forbids sending its sign-in to "an embedded user-agent under the developer's control". Oracle is the
+   system's browser, and people sign in to Google in it already; but its real tabs are Chromium's Controlled Frames, and Rudolf OS
+   puts scripts of its own into them. Google's reviewers may ask. If they refuse, the sign-in opens in the plain Chromium window
+   Rudolf OS has (`web/open`), and the design is otherwise the same. In either, no script of Rudolf OS's reads the sign-in's pages **(step 2 sees to it that Oracle's offer to save the password is off there)**.
+
+**The tests, beyond the task's list:** the stand-in behaves as each of the three does (Dropbox's exact address, Google's `iss` and left-out
+permission, Microsoft's new renewal token at every use); the port refused to an ordinary user; `/begin` used twice; the cookie missing; an
+entry moved between accounts; the entry read from the keyring and tried at the stand-in; two renewals at once; the disk full while a new renewal token is kept.
+
+**The steps after this one:** 2, the sign-in itself (`rudolf-oauth`, the keeper, `oauth/*`, the stand-ins); 3, "Use my own ID" and its three guides;
+4, the screens. A PR each, each reviewed by a fresh Claude session. Until Part 14 or 12 uses it, nothing offers it.
+
+**Read for this:** Google: [desktop apps](https://developers.google.com/identity/protocols/oauth2/native-app), [tokens and their end](https://developers.google.com/identity/protocols/oauth2),
+[giving back](https://developers.google.com/identity/protocols/oauth2/web-server), [`iss`, `id_token`](https://developers.google.com/identity/openid-connect/reference), [policies](https://developers.google.com/identity/protocols/oauth2/policies),
+[audience and testing](https://support.google.com/cloud/answer/15549945), [terms](https://developers.google.com/terms). Microsoft: [return addresses](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url),
+[the code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow), [renewal tokens](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens), [permissions](https://learn.microsoft.com/en-us/entra/identity-platform/scopes-oidc),
+[registering](https://learn.microsoft.com/en-us/graph/auth-register-app-v2), [IMAP and SMTP](https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth). Dropbox: [authorization](https://docs.dropboxapi.com/dropbox-api/docs/get-started/authorization),
+[offline access](https://dropbox.tech/developers/using-oauth-2-0-with-offline-access), [PKCE](https://dropbox.tech/developers/pkce--what-and-why-), [permissions](https://dropbox.tech/developers/migrating-app-permissions-and-access-tokens), [limits](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide).
+The standards (known, not read again for this): [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252), [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207). Not read whole: Google's page on giving back (a summary of that part only), and Dropbox's own page for
+`auth/token/revoke`. `files.metadata.write` and the manifest's `InstalledClient` are from Claude's own knowledge: step 3 checks all four again before writing the guides.
 
 ### Part 15. Games with anti-cheat (the owner, 2026-12-23: "Yes. Write it up as part of 1.6.5")
 From the owner's handwritten plan "for kernel-based anti-cheat compatibility". Its goal: the anti-cheat works on Rudolf OS's 6.18
@@ -917,6 +1095,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 4. **Part 1**: full measured boot. Not before a stable release has carried 1.6.4's PCR 7 step. If that is not out yet, go on with 5.
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
    computer only, the token in the keyring, renewed and given back; "Use my own ID". Reviewed by a fresh Claude session.
+   *Status, 2026-12-26 (task SI): step 1 of 4, the design, written at Part 14's end, its PR waiting on the merge; nothing is built.*
 6. **Part 14**, items 2 to 7. Before Dasher: it is smaller, and File Explorer's Cloud is there already.
 7. **Part 12, Dasher**: item 1 with item 8's test server, 3, 4 and 5 (before any real account in a beta), then 6 and 7; 6b
    (end-to-end encryption) last, reviewed by a fresh Claude session: Google's review need not wait for it. Items 5 to 7 of this list come before the speed work because Google's review can only be asked for when both work.

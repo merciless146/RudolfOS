@@ -27,6 +27,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **One sign-in to Google, Microsoft and Dropbox, designed** (plan-1.6.5 Part 14, item 1b, for File Explorer's clouds and Dasher). Who listens
+  for the answer, who holds what, what ends it, the threats and the answer to each, and what is typed into each service's registration form, from the
+  services' own documentation. Nothing is built or offered yet.
 - **The native desktop never waits for its own regular questions** (plan-1.6.5 Part 6, item 4). The settings, network, volume, battery, sharing,
   microphone, remote access, Bluetooth, idle time, a new keyboard and the like were asked of rudolfd by the thread that draws, some twenty
   times in ten seconds, and a key or a drag waited for each answer. A thread of its own asks now; what is done with an answer is still done where
