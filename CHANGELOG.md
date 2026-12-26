@@ -31,6 +31,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Planned: File Explorer's order and getting around** (plan-1.6.5 Part 18; the owner's comparison with Mint's and Windows 11's, 2026-12-26):
+  hidden files where they are (Ctrl+H), a sidebar of places only, a toolbar that greys what cannot act, the disk's free space in the status
+  line, the path as buttons, type to jump and the usual keys. Nothing built yet.
 - **Settings on Native: a row of buttons laid out at its old text size** (the owner's ThinkPad, 2026-12-26: Storage's "Find duplicates…"
   over the end of "Open File Explorer"). GTK gives a button its new font with the window's next frame; while the window was being drawn,
   the page was laid out before that and measured the old widths. It is laid out once more when that frame is done (settings.c restyle).
