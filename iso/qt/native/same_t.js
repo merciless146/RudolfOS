@@ -77,6 +77,8 @@ CASES.push({n: 'widget-picker', set: {}, act: 'wgpick', parts: ['ctx']});
    button (read from the window's page), the sound, the network, the clock */
 const PINS2 = {['bd95pins:' + ACCT]: ['explorer', 'notepad', 'calc', 'settings', 'browser']};
 for (const r of ['bar', 'start', 'pin:notepad', 'pin:browser', 'vol', 'net', 'clock']) CASES.push({n: 'tbm-' + r.replace(':', '-'), set: {}, more: PINS2, rc: r, parts: ['ctx']});
+/* (1.6.5: the keyboard's selected row on a menu with no outline round it: Down goes to the first row that is not greyed) */
+CASES.push({n: 'tbm-bar-kbd', set: {}, more: PINS2, rc: 'bar', key: 'down', parts: ['ctx']});
 CASES.push({n: 'tbm-win', set: {}, more: PINS2, act: 'notepad', rc: 'win:notepad', parts: ['ctx']});
 /* (item 3, second part) the tray's pop-ups: the calendar under the clock (with the Calendar's events; the next month; the dark
    theme; the taskbar at the top) and the volume's */
@@ -366,6 +368,7 @@ async function stdCase(c) {
         if (k == 'win') e = [...document.querySelectorAll('#tasks button')].find(b => { const W = winOf(b); return W && W.app == a });
         const q = e.getBoundingClientRect(); return [Math.round(q.left + q.width / 2), Math.round(q.top + q.height / 2)] }, [c.rc, H]);
       pt = at; await p.mouse.click(at[0], at[1], {button: 'right'}); await p.clock.runFor(300); await wait(200); await p.mouse.move(300, 300); await p.clock.runFor(200); await wait(100) }
+    if (c.key == 'down') { await p.keyboard.press('ArrowDown'); await p.clock.runFor(200); await wait(150) }
     if (c.act == 'wgpick') { await p.mouse.click(1500, 500, {button: 'right'}); await p.clock.runFor(300); await wait(200);
       const r = await p.evaluate(() => { const e = [...document.querySelectorAll('.ctx .cmi')].find(x => x.textContent.includes('Add a widget')); const q = e.getBoundingClientRect(); return [q.left + 50, q.top + q.height / 2] });
       await p.mouse.click(r[0], r[1]); await p.clock.runFor(300); await wait(200) }
@@ -516,6 +519,7 @@ async function natCase(c, s) {
     if (k == 'win') { const cl = fs.readFileSync(path.join(D, 'state'), 'utf8').split('\n').find(x => new RegExp('^client .* app=' + a + ' ').test(x)); if (cl) q = nhit('win ' + cl.split(' ')[1]) }
     if (q && s.pt && Math.abs(q[0] - s.pt[0]) < 6 && Math.abs(q[1] - s.pt[1]) < 6) q = s.pt;   /* (the same pixel as Standard's click, when the part is there) */
     if (q) xdo('mousemove ' + q.map(Math.round).join(' ') + ' click 3'); await until(() => nlines('cmenu').length, 8000); xdo('mousemove 300 300'); await wait(600) }
+  if (c.key == 'down') { xdo('key Down'); await wait(600) }
   if (c.act == 'wgpick') { xdo('mousemove 1500 500 click 3'); await until(() => nlines('cmenu').length, 5000); cmClick('Add a widget…'); await until(() => (nlines('cmenu')[0] || '').endsWith('Add a widget'), 5000); xdo('mousemove ' + W / 2 + ' ' + (H - 200)); await wait(500) }
   if (c.act == 'deskmenu') { xdo('mousemove 1500 500 click 3'); await until(() => nlines('cmenu').length, 5000); xdo('mousemove ' + W / 2 + ' ' + (H - 200)); await wait(500) }
   if (c.act == 'filemenu') { const q = s.pt || fileAt(); if (q) xdo('mousemove ' + q.join(' ') + ' click 3'); await until(() => nlines('cmenu').length, 5000); xdo('mousemove ' + W / 2 + ' ' + (H - 200)); await wait(500) }

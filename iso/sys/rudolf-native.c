@@ -4730,8 +4730,9 @@ static gboolean tick_heart(gpointer d) { (void)d; static Poll P = { .keep = 1 };
 
 /* ------------------------------------------------------------------ the page's menus and dialogs, drawn by the shell
    (1.6.0 Part 12, item 1's second part) the right-click menus as the page's cmenu draws them (.ctx.cmenu: a white box,
-   1 px border, 8 px corners, its shadow, focused (the accent's ring); a grey title; rows of a picture, the words and a
-   key in a grey pill; lines between groups; the pointer's row on the accent colour; greyed rows), and the page's
+   1 px border, 8 px corners, its shadow; a grey title; rows of a picture, the words and a
+   key in a grey pill; lines between groups; the pointer's or the keyboard's row on the accent colour; greyed rows; no
+   outline, as the page's .cmenu sets outline:none), and the page's
    Rename and Open with dialogs (.rmodal .rmbox). What they do is the page's own: done by the page (#app=do-desk and
    do-fs, oneapp59.js), unseen when it has no window of its own. */
 typedef struct { char label[128], icon[24], key[32], act[96]; int sep, dis; } CMI;
@@ -4751,7 +4752,6 @@ static void cm_measure(cairo_t *cr)
 		w = fmax(w, 6 + 18 + 8 + css_width(cr, m->label, UIFAM, 400, 13) + 8 + 14 + cm_kbd_w(cr, m->key) + 10); }
 	CMIW = w; CMBW = w + 8 + 2; CMBH = h + 8 + 2;
 }
-static int CM_RING = 1;   /* (the menu shows its focus ring) */
 static int CM_LATE;      /* (rows the page adds after placing its menu) */
 static gboolean cm_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 {
@@ -4760,9 +4760,6 @@ static gboolean cm_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 	cairo_translate(cr, -CMWX, -CMWY); cairo_scale(cr, Z, Z); int dark = menu_dark();
 	const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd); Box b; memset(&b, 0, sizeof b); b.bg = cx(wb, 1); b.bw = 1; b.bc = cx(S.hc ? bdcol() : wbd, 1); b.rad = 8; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0);
 	box_paint(cr, CMX, CMY, CMBW, CMBH, &b);
-	/* (focused, as the page's menu: outline 2px, 2px out; Chromium shows it only when nothing took the focus by the mouse first, so not for an icon's menu) */
-	if (CM_RING) { double x = CMX - 4, y = CMY - 4, w = CMBW + 8, h = CMBH + 8; snap(&x, &y, &w, &h); rrect(cr, x, y, w, h, 12); rrect(cr, x + 2, y + 2, w - 4, h - 4, 10);
-		cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); srca(cr, ca(accent(), 1)); cairo_fill(cr); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING); }
 	RGBA ink = cx(dark ? "#e2e8f0" : "#000000", 1); double x = CMX + 5, y = CMY + 5;
 	if (CMTITLE[0]) { css_text(cr, CMTITLE, UIFAM, 600, 12, x + 30, y + 4, 14, cx("#6b7280", 1), CMIW - 40); y += 22; }
 	for (int i = 0; i < NCMI; i++) { CMI *m = &CMIT[i];
@@ -4873,7 +4870,7 @@ static void cm_open(double px, double py, const char *title, const CMI *items, i
 		gtk_widget_add_events(CMAREA, GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK | GDK_KEY_PRESS_MASK); gtk_container_add(GTK_CONTAINER(CMWIN), CMAREA);
 		g_signal_connect(CMAREA, "draw", G_CALLBACK(cm_draw), NULL); g_signal_connect(CMAREA, "motion-notify-event", G_CALLBACK(cm_motion), NULL);
 		g_signal_connect(CMAREA, "button-press-event", G_CALLBACK(cm_press), NULL); g_signal_connect(CMAREA, "key-press-event", G_CALLBACK(cm_key), NULL); }
-	/* (the window: the box, its ring and its shadow; what is behind copied, there being no compositor) */
+	/* (the window: the box and its shadow; what is behind copied, there being no compositor) */
 	CMX += cox / Z; CMY += coy / Z;
 	int x0 = (int)fmax(cox, floor((CMX - 30) * Z)), y0 = (int)fmax(coy, floor((CMY - 30) * Z)), x1 = (int)fmin(cox + vw * Z, ceil((CMX + CMBW + 30) * Z)), y1 = (int)fmin(coy + vh * Z, ceil((CMY + CMBH + 50) * Z));
 	CMWX = x0; CMWY = y0; CMBG = screen_copy(x0, y0, x1 - x0, y1 - y0);
@@ -5256,7 +5253,7 @@ static void sm_menu_got(GObject *src, GAsyncResult *res, gpointer d)
 		jstr(o, "label", x->label, sizeof x->label); jstr(o, "icon", x->icon, sizeof x->icon); jstr(o, "key", x->key, sizeof x->key); x->dis = jbool(o, "dis");
 		if (!strcmp(x->label, "Open")) snprintf(x->act, sizeof x->act, "open"); else snprintf(x->act, sizeof x->act, "row:%.90s", x->label); }
 	jfree(pm); if (!n) return;
-	CM_RING = 0; cm_open(SMK_X, SMK_Y, title, m, n, on_sm_act); snprintf(DI_MENU, sizeof DI_MENU, "smenu"); state_write();
+	cm_open(SMK_X, SMK_Y, title, m, n, on_sm_act); snprintf(DI_MENU, sizeof DI_MENU, "smenu"); state_write();
 }
 static void sm_menu(int r, int x, int y)
 {
@@ -5788,7 +5785,7 @@ static void di_menu(GdkEventButton *e, int icon)
 		   pinned list); done as the pinned button's Unpin is, by the page's pinSet (#app=do-pin), the one its Properties' button calls */
 		if (d->k[0] && (!strcmp(d->kind, "app") || !strcmp(d->kind, "computer"))) { int on = tb_pinned(d->k); memmove(&m[3], &m[2], (n - 2) * sizeof m[0]); n++;
 			m[2] = (CMI)CM("", "", "", ""); snprintf(m[2].label, sizeof m[2].label, "%s", on ? "Unpin from taskbar" : "Pin to taskbar"); snprintf(m[2].act, sizeof m[2].act, "pin%c:%.80s", on ? '0' : '1', d->k); } }
-	CM_RING = !d; cm_open(e->x_root, e->y_root, title, m, n, on_di_act);
+	cm_open(e->x_root, e->y_root, title, m, n, on_di_act);
 	snprintf(DI_MENU, sizeof DI_MENU, "%s", d ? (d->fp[0] ? "file" : "icon") : "desk"); state_write();
 }
 /* (1.6.1 Part 28) a click on the desktop gives it the keys, as the page's desktop takes them on Standard (Ctrl+V, Delete, F2 there, not in
@@ -6379,7 +6376,7 @@ static void wg_picker(void)
 {
 	CMI m[5]; memset(m, 0, sizeof m);
 	for (int i = 0; i < 5; i++) { snprintf(m[i].label, sizeof m[i].label, "%s", WGT[i][2]); snprintf(m[i].icon, sizeof m[i].icon, "%s", WGT[i][1]); snprintf(m[i].act, sizeof m[i].act, "wg:%s", WGT[i][0]); }
-	CM_RING = 1; cm_open((SW / Z / 2 - 90) * Z, (SH / Z / 3) * Z, "Add a widget", m, 5, on_wg_add); snprintf(DI_MENU, sizeof DI_MENU, "wgpick"); state_write();
+	cm_open((SW / Z / 2 - 90) * Z, (SH / Z / 3) * Z, "Add a widget", m, 5, on_wg_add); snprintf(DI_MENU, sizeof DI_MENU, "wgpick"); state_write();
 }
 /* ---- the note (the page's textarea) */
 static gboolean note_blink(gpointer d) { (void)d; NBLINK = !NBLINK; if (NF >= 0) wg_dirty(NF); return G_SOURCE_CONTINUE; }
@@ -6482,7 +6479,7 @@ static void note_menu(GdkEventButton *e)
 	int sel = NCAR != NANC;
 	CMI m[9] = { CM("Undo", "", "Ctrl+Z", "undo"), CM("Redo", "", "Ctrl+Y", "redo"), CMS, CM("Cut", "", "Ctrl+X", "cut"), CM("Copy", "", "Ctrl+C", "copy"), CM("Paste", "", "Ctrl+V", "paste"),
 		CM("Delete", "", "", "delete"), CMS, CM("Select all", "", "Ctrl+A", "all") };
-	m[3].dis = m[4].dis = m[6].dis = !sel; CM_RING = 0; cm_open(e->x_root, e->y_root, "", m, 9, on_note_menu); snprintf(DI_MENU, sizeof DI_MENU, "text"); state_write();
+	m[3].dis = m[4].dis = m[6].dis = !sel; cm_open(e->x_root, e->y_root, "", m, 9, on_note_menu); snprintf(DI_MENU, sizeof DI_MENU, "text"); state_write();
 }
 /* ---- the pointer */
 enum { WP_NONE, WP_HEAD, WP_X, WP_BODY, WP_TEXT, WP_RESIZE };
@@ -6871,7 +6868,7 @@ static void tb_settings(const char *page) { char *e = qesc(page), ex[96]; snprin
    the volume's Desktop sounds…, the start menu's search, as the page's personalize(PAGE) */
 static void tb_personalize(const char *page) { char ex[64] = ""; if (page && page[0] && id_ok(page) && strlen(page) < 16) snprintf(ex, sizeof ex, "&page=%s", page); tb_page("personalize", ex[0] ? ex : NULL, 0); }
 static void tb_jump(const char *k, const char *label) { char *e = qesc(label), ex[300]; snprintf(ex, sizeof ex, "&jump=%s", e); g_free(e); tb_page(k, ex, 0); }
-static void tb_menu_show(const char *title, CMI *m, int n, int ring, const char *what);
+static void tb_menu_show(const char *title, CMI *m, int n, const char *what);
 /* priority: a fourth asks which to take it from */
 static void ws_pri_set(int n)
 {
@@ -6879,7 +6876,7 @@ static void ws_pri_set(int n)
 	if (WS_NPRI >= 3) { CMI m[5]; int k = 0; memset(m, 0, sizeof m);
 		for (int i = 0; i < WS_NPRI; i++) { snprintf(m[k].label, sizeof m[k].label, "Take priority from workspace %d", WS_PRI[i]); snprintf(m[k].act, sizeof m[k].act, "wsx:take:%d:%d", WS_PRI[i], n); k++; }
 		m[k++].sep = 1; snprintf(m[k].label, sizeof m[k].label, "Cancel"); snprintf(m[k].act, sizeof m[k].act, "wsx:none"); k++;
-		tb_menu_show("Three workspaces have priority already", m, k, 1, "wspri"); return; }
+		tb_menu_show("Three workspaces have priority already", m, k, "wspri"); return; }
 	WS_PRI[WS_NPRI++] = n; ws_save(); bar_redraw(); state_write();
 }
 /* ---- 1.6.3 (docs/plan-1.6.3.md Part 29, item 5): suspend and restore, as the page's (ws163.js wsSuspend, wsRestore, wsSuspWhy):
@@ -6952,7 +6949,7 @@ static void ws_suspend(int n, int k, int asked)
 			if (md) jfree(md); }
 		if (i) { m[i++].sep = 1; snprintf(m[i].label, sizeof m[i].label, "Suspend"); snprintf(m[i].icon, sizeof m[i].icon, "⏸"); snprintf(m[i].act, sizeof m[i].act, "wsx:suspnow:%d", n); i++;
 			snprintf(m[i].label, sizeof m[i].label, "Cancel"); snprintf(m[i].act, sizeof m[i].act, "wsx:none"); i++;
-			char t[80]; snprintf(t, sizeof t, "Suspend workspace %d? This keeps running or stops:", n); WSM_K = k; tb_menu_show(t, m, i, 0, "wssusp"); return; } }
+			char t[80]; snprintf(t, sizeof t, "Suspend workspace %d? This keeps running or stops:", n); WSM_K = k; tb_menu_show(t, m, i, "wssusp"); return; } }
 	WS_SBUSY = 1; ws_mem_susp(n);   /* (the preview's tooltip: what it used before, and uses now) */
 	/* its Oracle windows' tabs, its Rudolf windows that can rest; the lines for its programs (before it leaves the screen) */
 	GString *L = g_string_new(NULL); int in = 0;
@@ -7009,21 +7006,21 @@ static void ws_menu(int n, int k)
 		snprintf(m[i].icon, sizeof m[i].icon, "⏸"); snprintf(m[i].act, sizeof m[i].act, "wsx:susp:%d", n); m[i].dis = !open || why[0]; i++; }
 	if (open) { snprintf(m[i].label, sizeof m[i].label, "Close workspace"); snprintf(m[i].act, sizeof m[i].act, "wsx:close:%d", n); m[i].dis = last; i++; }
 	else { snprintf(m[i].label, sizeof m[i].label, "Open workspace"); snprintf(m[i].act, sizeof m[i].act, "wsx:open:%d", n); i++; }
-	char t[32]; snprintf(t, sizeof t, "Workspace %d", n); tb_menu_show(t, m, i, 0, "ws");
+	char t[32]; snprintf(t, sizeof t, "Workspace %d", n); tb_menu_show(t, m, i, "ws");
 }
 /* Set workspace to…: the monitors, the one showing it ticked (phones and TVs: Part 29, item 2, the owner's decision) */
 static gboolean ws_to_menu(gpointer d)
 {
 	int n = GPOINTER_TO_INT(d), N = NMON > 1 ? NMON : 1, on = NMON > 1 ? mon_of_ws(n) : (WSC == n ? 0 : -1); CMI m[3]; memset(m, 0, sizeof m);
 	for (int j = 0; j < N && j < 3; j++) { snprintf(m[j].label, sizeof m[j].label, "Monitor %d%s", j + 1, N > 1 && !j ? " (main)" : ""); snprintf(m[j].act, sizeof m[j].act, "wsx:on:%d:%d", n, j); if (on == j) snprintf(m[j].icon, sizeof m[j].icon, "✓"); }
-	char t[40]; snprintf(t, sizeof t, "Set workspace %d to", n); tb_menu_show(t, m, N, 0, "wsto"); return G_SOURCE_REMOVE;
+	char t[40]; snprintf(t, sizeof t, "Set workspace %d to", n); tb_menu_show(t, m, N, "wsto"); return G_SOURCE_REMOVE;
 }
 /* the −'s right-click: the open workspaces, to choose which to close */
 static void ws_minus_menu(void)
 {
 	CMI m[WS_MAX]; int i = 0, can = ws_nopen() > ws_need(); memset(m, 0, sizeof m);
 	for (int n = 1; n <= NWS; n++) if (ws_isopen(n)) { snprintf(m[i].label, sizeof m[i].label, "Close workspace %d", n); snprintf(m[i].act, sizeof m[i].act, "wsx:close:%d", n); m[i].dis = !can; i++; }
-	tb_menu_show("Close a workspace", m, i, 0, "wsminus");
+	tb_menu_show("Close a workspace", m, i, "wsminus");
 }
 static gboolean ws_pri_later(gpointer d) { ws_pri_set(GPOINTER_TO_INT(d)); return G_SOURCE_REMOVE; }
 /* the menu's rows (on_tb_act: "wsx:...") */
@@ -7081,9 +7078,9 @@ static void on_tb_act(const char *a)
 	}
 	state_write();
 }
-static void tb_menu_show(const char *title, CMI *m, int n, int ring, const char *what)
+static void tb_menu_show(const char *title, CMI *m, int n, const char *what)
 {
-	CM_RING = ring; cm_open(TBM_X, TBM_Y, title, m, n, on_tb_act); snprintf(DI_MENU, sizeof DI_MENU, "%s", what); state_write();
+	cm_open(TBM_X, TBM_Y, title, m, n, on_tb_act); snprintf(DI_MENU, sizeof DI_MENU, "%s", what); state_write();
 }
 /* its menu, below the ⋮: Properties… (the page's, a window of its own: #app=do-appprops), and the switch, greyed with why where
    the app's own bar cannot be hidden (onebar64.js obMenu: the same rows) */
@@ -7096,7 +7093,7 @@ static void dots_menu(Client *c)
 	m[n++].sep = 1;
 	snprintf(m[n].label, sizeof m[n].label, "Use the app's own bar"); snprintf(m[n].act, sizeof m[0].act, "wn:tbown"); snprintf(m[n].icon, sizeof m[0].icon, "%s", own ? "✓" : ""); m[n++].dis = !can;
 	if (!can) { snprintf(m[n].label, sizeof m[n].label, "Its buttons and menus are in it: it cannot be hidden"); snprintf(m[n].act, sizeof m[0].act, "wn:tbno"); m[n++].dis = 1; }
-	tb_menu_show(c->title, m, n, 0, "dots");
+	tb_menu_show(c->title, m, n, "dots");
 }
 /* Properties…: the page's window for the app (appprops56.js), or the window's own where it is no app Rudolf OS installed */
 static void dots_props(Client *c)
@@ -7131,8 +7128,7 @@ static void ctx_msg(AppWin *a, JSCValue *v)
 		jstr(o, "label", x->label, sizeof x->label); jstr(o, "icon", x->icon, sizeof x->icon); jstr(o, "key", x->key, sizeof x->key); x->dis = jbool(o, "dis"); snprintf(x->act, sizeof x->act, "ctx:%d", k++); }
 	jfree(top);
 	int cx = mon_ox(c) + (c->full ? 0 : c->x + BW), cy = mon_oy(c) + (c->full ? 0 : c->y + TH);
-	char rg[4] = ""; jsstr(v, "ring", rg, sizeof rg);   /* (the menu's focus ring as Chromium shows it after that click: the page says) */
-	CTX_A = a; CTX_GEN = atoi(gs); CM_RING = rg[0] == '1'; cm_open(cx + atof(xs), cy + atof(ys), title, m, n, ctx_chosen);
+	CTX_A = a; CTX_GEN = atoi(gs); cm_open(cx + atof(xs), cy + atof(ys), title, m, n, ctx_chosen);
 }
 static void win_menu_build(Client *c, JV *pm)
 {
@@ -7164,7 +7160,7 @@ static void win_menu_build(Client *c, JV *pm)
 		else if (c->app && jump_of(c->app->k, L) >= 0) snprintf(x->act, sizeof x->act, "jump:%.38s|%.50s", c->app->k, L);
 		else snprintf(x->act, sizeof x->act, "wp:%.90s", L); }
 	for (int i = 0; i < n; i++) if (!strcmp(m[i].label, "Print / Save as PDF…")) CM_LATE = 1;
-	tb_menu_show(title, m, n, 0, "win");
+	tb_menu_show(title, m, n, "win");
 }
 static void win_menu_got(GObject *src, GAsyncResult *res, gpointer d)
 {
@@ -7184,24 +7180,24 @@ static void bar_menu(GdkEventButton *e, int h)
 	TBM_X = e->x_root; TBM_Y = e->y_root; const char *k = h >= 0 ? HITS[h].kind : "", *arg = h >= 0 ? HITS[h].arg : "";
 	if (!USER_ID[0] || LOCKED) return;
 	if (!strcmp(k, "start")) { menu_hide(); CMI m[6] = { CM("File Explorer", "📁", "", "app:explorer"), CM("Command Prompt", "⬛", "", "cmdprompt"), CM("Settings", "⚙️", "", "app:settings"), CM("Run…", "🏃", "", "run"), CMS,
-			CM("Sign out / shut down…", "🔌", "", "off") }; tb_menu_show("Rudolf OS", m, 6, 0, "start"); return; }
+			CM("Sign out / shut down…", "🔌", "", "off") }; tb_menu_show("Rudolf OS", m, 6, "start"); return; }
 	if (!strcmp(k, "pin")) { const App *ap = app_find(arg); CMI m[12]; int n = 0; memset(m, 0, sizeof m); snprintf(TBM_K, sizeof TBM_K, "%s", arg);
 		m[n] = (CMI)CM("Open a new window", "", "", ""); snprintf(m[n++].act, sizeof m[0].act, "pnew:%s", arg);
 		for (int j = 0; j < NJUMPS && n < 8; j++) if (!strcmp(JUMPS[j].k, arg)) { CMI *x = &m[n++]; snprintf(x->label, sizeof x->label, "%s", JUMPS[j].label); snprintf(x->icon, sizeof x->icon, "%s", JUMPS[j].icon);
 			snprintf(x->key, sizeof x->key, "%s", JUMPS[j].key); snprintf(x->act, sizeof x->act, "jump:%.38s|%.50s", arg, JUMPS[j].label); }
 		m[n] = (CMI)CM("Close all windows", "", "", ""); snprintf(m[n].act, sizeof m[0].act, "pclose:%s", arg); m[n++].dis = !app_running(arg);
 		m[n++] = (CMI)CMS; m[n] = (CMI)CM("Unpin from taskbar", "", "", ""); snprintf(m[n++].act, sizeof m[0].act, "pin0:%s", arg);
-		tb_menu_show(ap ? ap->name : arg, m, n, 0, "pin"); return; }
+		tb_menu_show(ap ? ap->name : arg, m, n, "pin"); return; }
 	if (!strcmp(k, "win")) { Client *c = WM_OK ? client_of((Window)strtoul(arg, NULL, 16)) : NULL; if (!c) return; TBM_W = c->w;
 		if (c->app && c->app->view) webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(c->app->view), "window.__oaWinMenu?__oaWinMenu():''", -1, NULL, NULL, NULL, win_menu_got, GSIZE_TO_POINTER(c->w));
 		else win_menu_build(c, NULL);
 		return; }
 	if (!strcmp(k, "ws") && (!strcmp(arg, "-") || (arg[0] >= '1' && arg[0] <= '9'))) { if (!strcmp(arg, "-")) ws_minus_menu(); else ws_menu(atoi(arg), MONK_CUR); return; }   /* (1.6.3 Part 29: the workspace's menu) */
-	if (!strcmp(k, "vol")) { CMI m[2] = { CM("", "", "", "mute"), CM("Volume controls…", "", "", "set:vol") }; snprintf(m[0].label, sizeof m[0].label, "%s", MUTED ? "Unmute" : "Mute"); tb_menu_show("Sound", m, 2, 0, "vol"); return; }
-	if (!strcmp(k, "net")) { CMI m[1] = { CM("Network settings…", "", "", "set:net") }; tb_menu_show("Network", m, 1, 0, "net"); return; }
-	if (!strcmp(k, "clock")) { CMI m[2] = { CM("Adjust date and time…", "", "", "set:sys"), CM("Language and accessibility…", "", "", "set:acc") }; tb_menu_show("Clock", m, 2, 1, "clock"); return; }
+	if (!strcmp(k, "vol")) { CMI m[2] = { CM("", "", "", "mute"), CM("Volume controls…", "", "", "set:vol") }; snprintf(m[0].label, sizeof m[0].label, "%s", MUTED ? "Unmute" : "Mute"); 	tb_menu_show("Sound", m, 2, "vol"); return; }
+	if (!strcmp(k, "net")) { CMI m[1] = { CM("Network settings…", "", "", "set:net") }; 	tb_menu_show("Network", m, 1, "net"); return; }
+	if (!strcmp(k, "clock")) { CMI m[2] = { CM("Adjust date and time…", "", "", "set:sys"), CM("Language and accessibility…", "", "", "set:acc") }; 	tb_menu_show("Clock", m, 2, "clock"); return; }
 	CMI m[7] = { CM("Show desktop", "", "", "showdesk"), CM("Restore all windows", "", "", "restoreall"), CM("Cascade windows", "", "", "cascade"), CMS, CM("Close all windows", "", "", "closeall"), CMS, CM("Taskbar settings", "", "", "tbset") };
-	int nw = tb_count(-1); m[0].dis = m[2].dis = m[4].dis = !nw; m[1].dis = !tb_count(1); tb_menu_show("Taskbar", m, 7, 1, "bar");
+	int nw = tb_count(-1); m[0].dis = m[2].dis = m[4].dis = !nw; m[1].dis = !tb_count(1); tb_menu_show("Taskbar", m, 7, "bar");
 }
 
 /* ------------------------------------------------------------------ the tray's pop-ups (1.6.0 Part 12, item 3, second part)
