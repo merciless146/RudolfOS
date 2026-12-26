@@ -73,7 +73,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q(`wins.find(w=>w.app=='explorer').body.querySelector('.dn').click();1`); await wait(900);
   s = await stat(); ok('5b. ...and the message stays when the storage figure comes after it', /The largest: HUGE\.IMG/.test(s), s);
   await sel('T'); await wait(900); s = await stat(); await q(`storageInfo=window.__si;1`);
-  ok('5c. ...while a new selection shows the item count again', /item\(s\) · 1 selected/.test(s), s);
+  ok('5c. ...while a new selection shows the item count again', /^\d+ items · 1 selected/.test(s), s);
   await sel('T'); await q(`wins.find(w=>w.app=='explorer').body.querySelector('.dn').click();1`);
   await p.waitForFunction(() => window.__saved, null, {timeout: 30000}).catch(() => 0);
   r = await q(`(async()=>{const s=window.__saved;return s?{n:s.n,z:await __unzip(s.d)}:null})()`);

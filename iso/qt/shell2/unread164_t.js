@@ -135,7 +135,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   r = await q(`(async()=>{fileProps([...homePath(),'Broken']);const W=wins.at(-1),t=()=>[...W.body.querySelectorAll('.ptab tr')].find(r=>r.cells[0].textContent=='Size').cells[1].textContent;await uuuntil(()=>!/counting/.test(t()));const b=t();W.close();return b})()`);
   ok('3c. ...one that cannot be read: said, no numbers', /could not be read from the disk/.test(r) && !/\b0 /.test(r), r);
   SLOW = 700; r = await q(`(async()=>{uuDBL('Rdme');await new Promise(r=>setTimeout(r,250));const s=uuXS();await uuuntil(()=>uuXROWS().includes('keep.txt'));await new Promise(r=>setTimeout(r,200));return [s,uuXS()]})()`); SLOW = 0;
-  ok('4. the status line while a folder is read: not "0 item(s)"; then its count', !/\b0 item/.test(r[0]) && /not read yet/.test(r[0]) && /^1 item\(s\)/.test(r[1]), r);
+  ok('4. the status line while a folder is read: not "0 item(s)"; then its count', !/\b0 item/.test(r[0]) && /not read yet/.test(r[0]) && /^1 item\b/.test(r[1]), r);
   await q(`(async()=>{await hdOpen([...homePath(),'Part']);HD.cnt=new WeakMap();return 1})()`);
 
   // 1. Settings > Storage
