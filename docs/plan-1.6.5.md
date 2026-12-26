@@ -489,6 +489,7 @@ each tree's own programs, GitHub's machines with KVM; the middle of the rounds, 
    loop driver is already in the kernel. About 20 KB.
 7. **Debugging (Freebuff, Claude reviews; given to it by the owner 2026-12-26, branch fb165-debtools).** Tests that `strace`, `gdb` and `sudo gdb -p` work on Debian's own processes under Yama 1,
    and `perf` on the account's own (`perf_event_paranoid` 2); kernel tracing stays off. A help page for what works and what does not.
+   **Built (2026-12-26, branch `fb165-debtools`; waits on the owner's merge).** `iso/qt/host/debdebug165_t.sh` and `.github/workflows/debdebug165-check.yml` test this on real Debian 13 in rudolf-debian, and Help has its "Debugging in Debian" page (desktop/apps25b.js). Reported and not changed here: with rudolfd's layer-1 confinement in `on` mode, `perf_event_open` is in `CONFINE_TREE_DENY`, so `perf` is refused; `strace`, `gdb` and `sudo gdb -p` still work in that mode.
 - **Size:** about 3 MB in all (2.3 MB of it the kernel modules; less compressed in the system image): Rudolf OS's measured 0.63 GiB
   after an install stays 0.63 GiB. What people install in Debian (QEMU, Podman, VPN clients) is in `/persist/debian`, as today.
 - **Tests:** a service started, restarted, enabled across a Debian restart and refused for a host-wide directive; a timer firing;
