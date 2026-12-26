@@ -1442,6 +1442,46 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      (`.BAT`, Lua, Blitzen, the Terminal) stays as it is today: no window asks for them.
    - e. **rudolfd's requests stay as they are where they can:** its renames never go over a file (RENAME_NOREPLACE), and that stays so; the order in b needs no other. If a request is
      missing, the PR says which and why, and Claude reviews it.
+   - f. **How each pair of places does it today** (read in the code on 2026-12-26, before any of this was built), and what keeps the old file:
+
+     | From, to | What writes it | A name that is there already |
+     |---|---|---|
+     | home to home (Ctrl+V, a drag, a tab, the sidebar) | `files25.js` xfer: the page's own tree; `home56.js` hdSync then writes it to the disk | keeps both, "A - Copy.txt" (`uniq`). A folder not read yet is taken for empty, so a name in it was not seen |
+     | home to the desktop | `deskxfer61.js` dkXferC, the same way | keeps both, the same way |
+     | home to a drive, a share or a phone | `xfer61.js` xfRun: fs/write, in pieces above 8 MB, into NAME.rudolf-tmp, then a rename | keeps both, "A (2).txt" (`xfRUniq`, from the folder's list). fs/write itself goes over a file: the name chosen is all that prevents it |
+     | a drive to home | xfRun: fs/read, then the page's tree | keeps both (`uniq`) |
+     | a drive to another, up to 8 MB | rudolfd's fs/copy | keeps both; fs/copy refuses a name that is taken |
+     | a drive to another, above 8 MB | fs/read and fs/write in pieces | keeps both by the name chosen alone, as above |
+     | the same drive, a move | rudolfd's fs/move | keeps both; fs/move refuses a name that is taken |
+     | a cloud | as a drive (a WebDAV mount) | as a drive |
+     | Upload into the home | `files25.js` uploadFiles: the page's tree | keeps both (`uniq`) |
+     | **Upload onto a drive** | remoteUploadFiles: fs/write with the file's own name | **went over the old file without a word: gone, no Trash.** Mended in the first PR: it keeps both |
+     | another program's copy (`.BAT`, Lua, the Terminal, Copy to another drive) | its own | as it is (d) |
+
+   - g. **The order of steps: the old file is safe at every moment.** N is the new file, O the old one, both of one name.
+     - **In a home on the disk** (rudolfd's home/copy, home/hash and home/rename without `replace=1`, which refuse a name that is taken; no new request):
+
+       | Step | Stopped here (cancel, a full disk, no answer, the page or the computer gone) |
+       |---|---|
+       | 1. A copy: N is copied to `.Trash/STAMP/n`, a name nothing shows. A move: nothing, the file is whole where it is | O at its place, untouched. The half copy is taken away, or by the Trash's clean-up |
+       | 2. Checked: the SHA-256 of what arrived is the source's | the same |
+       | 3. The page looks again: O and the source are what the question showed. If not, both are kept | the same |
+       | 4. O is written into the Trash's record, and that is on the disk | O at its place; the record's line is taken out again |
+       | 5. O is renamed into `.Trash/STAMP/NAME` | O in the Trash, listed, Restore works. N whole beside it (a copy) or at its old place (a move) |
+       | 6. N is renamed to the name. If it cannot be: O is renamed back | done, or O back at its place |
+
+       A move takes its original away in step 6 itself: one rename, so the file is never in two places and never in none.
+     - **In a home the browser keeps** (Guest, the browser-only version, an account not yet on the disk): the whole home is one record, so there is no
+       half-way state. The Trash's record is written with O in it, and only then does N take the name in the page.
+     - **On a drive with a Trash** (the second PR): N under a name of its own on that drive (fs/copy, or fs/write in pieces), checked (fs/hash), O to the drive's own
+       Trash (fs/trash), N to its name (fs/move, which refuses a name that is taken). Stopped between the last two: O is in the Trash, N beside it.
+     - **Where there is no Trash** (a FAT stick, a share, a phone, a cloud; the second PR): the same, with O renamed to a name of its own first (fs/move) and deleted only once N has
+       its name. The question says the old file is gone for good.
+     - **Undo** goes the same way back: N to the Trash (a copy) or to where it came from (a move), then O out of the Trash to its place. If O was emptied from the
+       Trash since, it says so and moves nothing.
+   - h. **Merging** two folders: what only the new one has goes across as any copy or move; what is in both is replaced, skipped or kept twice as answered. Folders inside are merged with it, without another
+     question each. The new folder is taken away after a move only when nothing is left in it. Not offered where one folder is inside the other, or where the folder is too large to be shown whole
+     (a name could be missed).
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
    copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
    sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.
