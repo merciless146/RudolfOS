@@ -72,6 +72,11 @@ async function until(f, ms) { const t = Date.now(); while (Date.now() - t < (ms 
 async function rdList() { const s = await (await fetch(BASE + '/api/desktop/settings', {headers: {'X-Rudolf-Token': 'tok160same'}})).json(); return s.widgets || [] }
 const wbox = i => { const l = nlines('widget').find(x => x.split(' ')[1] == String(i)); if (!l) return null; const a = l.split(' '); return [+a[3], +a[4], +a[5], +a[6]] };
 function nmenu() { const m = nlines('cmenu')[0]; if (!m) return null; const t = m.split(' ').slice(5).join(' '); return {title: t == '-' ? '' : t, items: nlines('cmitem').map(l => { const a = l.split(' '); return (a[3] == '1' ? '-' : '') + l.slice(l.indexOf('|') + 1) })} }
+/* (2026-12-25: 1 and 1d failed now and then on GitHub: on a busy computer the save came 0.5 to 1.6 s after the list was read, at a fixed time) the
+   mouse let go, then the list waited for until it is another one than before; one that never changes is read as it is, and fails */
+const drop = async () => { const was = JSON.stringify(await rdList()); xdo('mouseup 1'); await wait(500); await until(async () => JSON.stringify(await rdList()) != was, 8000);
+  /* (and the shell's own list of places, where the next step looks for the widget: it is written after the save) */
+  await until(async () => { const w = (await rdList())[0], l = nlines('wgcell').find(x => x.split(' ')[1] == '0'); return w && l && l.split(' ').slice(2).join() == [w.c, w.r, w.w, w.h].join() }, 8000); await wait(100) };
 async function native() {
   try { fs.unlinkSync(path.join(D, 'widgets.json')) } catch (e) {}
   ST.state(D, {}, {['bd95widgets:' + ACCT]: START});
@@ -82,9 +87,9 @@ async function native() {
   await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return');
   await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await until(() => nlines('widget').length == 2, 20000); await wait(1500);
   const O = OUTS.nat;
-  let b = wbox(0); xdo(`mousemove ${b[0] + 60} ${b[1] + 12} mousedown 1`); for (let k = 1; k <= 5; k++) { xdo(`mousemove ${b[0] + 60 - 40 * k} ${b[1] + 12 + 20 * k}`); await wait(30) } xdo('mouseup 1'); await wait(500);
+  let b = wbox(0); xdo(`mousemove ${b[0] + 60} ${b[1] + 12} mousedown 1`); for (let k = 1; k <= 5; k++) { xdo(`mousemove ${b[0] + 60 - 40 * k} ${b[1] + 12 + 20 * k}`); await wait(30) } await drop();
   O.drag = (await rdList())[0];
-  const ndrag = async (x, y, dx, dy) => { xdo(`mousemove ${x} ${y} mousedown 1`); for (let k = 1; k <= 6; k++) { xdo(`mousemove ${Math.round(x + dx * k / 6)} ${Math.round(y + dy * k / 6)}`); await wait(30) } xdo('mouseup 1'); await wait(600) };
+  const ndrag = async (x, y, dx, dy) => { xdo(`mousemove ${x} ${y} mousedown 1`); for (let k = 1; k <= 6; k++) { xdo(`mousemove ${Math.round(x + dx * k / 6)} ${Math.round(y + dy * k / 6)}`); await wait(30) } await drop() };
   const nicons = () => nlines('dicon').map(l => l.split(' ').slice(1, 3).join(',')).sort();
   b = wbox(0); await ndrag(b[0] + 60, b[1] + 12, 30 - b[0], 30 - b[1]); O.onicons = (await rdList())[0]; O.icons0 = nicons();
   b = wbox(0); await ndrag(b[0] + b[2] - 5, b[1] + b[3] - 5, 100, 75); O.size1 = (await rdList())[0];
