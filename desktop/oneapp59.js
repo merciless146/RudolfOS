@@ -222,10 +222,10 @@ if(ONEAPP){let FSB=null;const ME=Math.random().toString(36).slice(2);
   if(rec){try{theirs=rec.ct&&key?JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:rec.iv},rec.k=='f'?key:(PKEY||key),rec.ct))):rec.plain?JSON.parse(rec.plain):null}catch(e){console.warn('home save: the stored one could not be read',e)}}
   const merged=theirs&&isDir(theirs)?oaMerge3(OAH.base||theirs,oaCopy(HOME),theirs):oaCopy(HOME);
   oaInto(HOME,merged);OAH.base=oaCopy(merged);
-  if(theirs&&oaEq(merged,theirs))return;   /* nothing changed since the last save: not encrypted and written again */
+  if(theirs&&oaEq(merged,theirs)){HOMEBAD=false;return}   /* nothing changed since the last save: not encrypted and written again */
   const json=JSON.stringify(merged);
-  try{if(key){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(json));await kvPutNow('home:'+id,fk?{v:1,k:'f',iv,ct}:{v:1,iv,ct})}else await kvPutNow('home:'+id,{v:1,plain:json})}
-  catch(e){console.warn('home save',e)}}
+  try{if(key){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(json));if(await kvPutNow('home:'+id,fk?{v:1,k:'f',iv,ct}:{v:1,iv,ct})===false)throw new Error('not stored')}else if(await kvPutNow('home:'+id,{v:1,plain:json})===false)throw new Error('not stored');HOMEBAD=false}
+  catch(e){HOMEBAD=true;console.warn('home save',e)}}
  const _hs=homeSave;
  homeSave=function(){if(USER&&USER.disk)return _hs.apply(this,arguments);   /* (home56.js: an account whose files are on the disk keeps them per file, and is left to it) */
   if(!USER||!HOME||USER.r=='guest'||!IDB.db)return;
