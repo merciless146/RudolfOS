@@ -61,8 +61,16 @@ Every change, newest first, for those who build and check Rudolf OS.
   waited, the others' contents were left out of a copy without a word) and says "more" when it stops at 20,000 entries, which is now refused, not copied in part.
   **Mended in every transfer:** two names of one folder that are one on the drive ("Notes.txt" and "NOTES.TXT") went over each other, and a move then deleted
   both originals; a move from a drive into the home deleted the originals while the new files were only in the page's memory; a folder "Documents" put into the
-  home folder was written into the home's own Documents over files of the same name. Tests: `xsdrv165_t.js` 58/58 (each step made to fail in turn, the stick pulled out, the page gone at each step, 2,000 files merged), Lite 56/56, Native 57/57 (the question
+  home folder was written into the home's own Documents over files of the same name. Tests: `xsdrv165_t.js` 59/59 (each step made to fail in turn, the stick pulled out, the page gone at each step, 2,000 files merged), Lite 57/57, Native 58/58 (the question
   0.13 % from Chromium's picture), `xsdrv165_t.sh` 20/20 against the real rudolfd (ext4, NTFS, no Trash; FAT where the kernel has it); in `xfer-check.yml`.
+- **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
+  in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
+  the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a
+  failure is, how long it stays off and how the person is told. `compswitch.h`: `comp_wanted()`, `comp_started()`, `comp_ok()`, `comp_failed()`, and
+  the state in the desktop user's `~/.rudolf-comp`. `compguard.h`: the compositor in a process of its own with a keeper that sees a crash, a hang, a
+  black screen or too much memory, and wakes for nothing else. `native-compsw.inc`: rudolf-native's side (the health log, the pop-up). Tried with a
+  stand-in compositor that is never in a release: compsw165-check.yml.
+
 - **Hidden files where they are** (plan-1.6.5 Part 18, item 1 a, b, c and e; desktop/hid165.js). Show hidden files (the right-click menu of an empty place,
   Ctrl+H; off at first, kept for each account) lists the names that begin with a dot in every folder of the home, dimmed, in their place in the order,
   in every view; what is secret has the lock and says why. They are asked for one folder at a time (fs/list with all=1) and never enter the page's own
