@@ -853,19 +853,21 @@ while :; do
 		VLOG="GST_DEBUG=*:2,downloadbuffer:1 GST_DEBUG_NO_COLOR=1 GST_DEBUG_FILE=+/run/rudolf/webkit-video.log"; : > /run/rudolf/webkit-video.log; chown rudolf /run/rudolf/webkit-video.log
 		[ $ENGINE = native ] && ORVL="--enable-logging=stderr --v=0 --vmodule=*/media/*=1"
 	fi
+	# 1.6.5 (Part 6, item 6): the desktop before background work while the processors are short (desktop-first)
+	FIRST=; [ -x /usr/lib/rudolf/desktop-first ] && FIRST="/usr/lib/rudolf/desktop-first run"
 	LOGL0=$(wc -l < $LOG 2>/dev/null)   # (1.6.4: what Chromium writes from here is this start's: shell_unreadable)
 	if [ $ENGINE = native ]; then
 		EXTRA0=$EXTRA; [ -n "$ORVL" ] && EXTRA="$EXTRA $ORVL"; oracle_chrome; EXTRA=$EXTRA0
-		su -s /bin/sh rudolf -c "exec env $VLOG $WKVA /usr/bin/rudolf-native --rudolf-kiosk --size=${SCW}x$SCH $WKSOFT --base=http://127.0.0.1:8080" >>/run/rudolf/native-desktop.log 2>&1 &
+		$FIRST su -s /bin/sh rudolf -c "exec env $VLOG $WKVA /usr/bin/rudolf-native --rudolf-kiosk --size=${SCW}x$SCH $WKSOFT --base=http://127.0.0.1:8080" >>/run/rudolf/native-desktop.log 2>&1 &
 	elif [ $ENGINE = webkit ]; then
-		su -s /bin/sh rudolf -c "exec env $VLOG $WKVA /usr/bin/rudolf-webkit --rudolf-kiosk --size=${SCW}x$SCH $WKSOFT $START" >>/run/rudolf/webkit-desktop.log 2>&1 &
+		$FIRST su -s /bin/sh rudolf -c "exec env $VLOG $WKVA /usr/bin/rudolf-webkit --rudolf-kiosk --size=${SCW}x$SCH $WKSOFT $START" >>/run/rudolf/webkit-desktop.log 2>&1 &
 	else
 	webkey_start; shell_fix
 	# 1.6.1 (the owner's photo of 2026-11-21: "Oracle could not open: Oracle needs Rudolf's Chromium with its shell"): Standard's
 	# encrypted Oracle (rudolfd's orawin, "Keep my websites encrypted with my account" on, 1.6.0 Part 22) starts from
 	# oracle-chrome too, which was written on Native only. Its key store and shell fix are the ones just done (once a start).
 	oracle_chrome
-	$POLNS su -s /bin/sh rudolf -c "exec $LAUNCH /opt/chromium/chrome --rudolf-kiosk --class=RudolfDesktop --kiosk --start-fullscreen \
+	$FIRST $POLNS su -s /bin/sh rudolf -c "exec $LAUNCH /opt/chromium/chrome --rudolf-kiosk --class=RudolfDesktop --kiosk --start-fullscreen \
 		--window-position=0,0 --window-size=$SCW,$SCH --user-data-dir=$PROFILE \
 		--no-first-run --no-default-browser-check $QUIET --noerrdialogs --disable-infobars \
 		--disable-session-crashed-bubble --disable-translate --password-store=$PWSTORE \
@@ -877,6 +879,7 @@ while :; do
 		$START" &
 	fi
 	B=$!
+	[ -n "$FIRST" ] && /usr/lib/rudolf/desktop-first also $XPID $DISP
 	[ -e /run/rudolf/heartbeat-first ] || st "desktop started ($ENGINE)"
 	[ -e $DCG ] && echo $$ > /sys/fs/cgroup/cgroup.procs 2>/dev/null
 	START_T=$(cut -d. -f1 /proc/uptime)

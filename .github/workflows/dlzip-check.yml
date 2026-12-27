@@ -3,6 +3,8 @@
 # list, Extract here, its progress window and the references it makes (dlScope included) with a stand-in rudolfd in Chromium.
 # 1.6.5 (track A2 item 9): archives other than ZIP in Archive Manager (desktop/arcfmt165.js), the same steps in Chromium (page:
 # arcformats165_t.js) and on Lite, in WebKitGTK, the engine of Lite and Native (lite: iso/qt/webkit/arcformats165_ci.py).
+# 1.6.5 (track A2 item 10): a ZIP protected by a password said as such: dlzip.sh with both unzips (script: dlzip161_t.sh), rudolfd passing
+# it on (rudolfd: dlzip161api_t.sh 5b), the page (desktop/ziplock165.js) in Chromium (page: ziplock165_t.js) and on Lite (lite: ziplock165_ci.py).
 name: ZIP on the disk check
 on:
   workflow_dispatch:
@@ -11,7 +13,8 @@ on:
       'desktop/files25.js', 'iso/www/index.html', 'iso/qt/host/dlzip161_t.sh', 'iso/qt/host/dlzip161api_t.sh', 'iso/qt/host/dlzip164_t.sh', 'iso/qt/host/fixtures/dlzipapi.c',
       'iso/qt/shell2/dlzip61_t.js', 'iso/qt/shell2/zipnames163_t.js', 'iso/qt/shell2/signoutreq164_t.js', 'desktop/btfiles64.js', 'desktop/cloud64.js', 'iso/qt/shell2/zipref164_t.js', 'iso/qt/shell2/zipbomb164_t.js', 'iso/qt/shell2/tarsafe164_t.js', 'iso/qt/shell2/xundo164_t.js', 'iso/qt/shell2/xcase164_t.js', 'desktop/rename56.js', 'desktop/shell25.js', 'desktop/oneapp59.js', 'desktop/a11y25.js', 'desktop/home56.js', 'desktop/apps25a.js', 'desktop/xfer61.js', 'iso/qt/shell2/guestsess163_t.js', 'desktop/core25.js', 'iso/qt/host/acctiso163_t.sh', 'iso/qt/host/images163_t.sh', 'iso/sys/rudolfd-home.inc', 'iso/sys/rudolf-debian.c', 'iso/qt/host/debfiles_t.sh', 'iso/qt/host/fixtures/debfiles.c', 'iso/sys/rudolfd-desktop.inc',
       'iso/sys/rudolfd-fido.inc', 'iso/sys/rudolfd-fprint.inc', 'iso/sys/rudolfd-bring.inc', 'desktop/arcfmt165.js', 'iso/qt/shell2/arcformats165_t.js',
-      'iso/qt/shell2/arcformats165_steps.js', 'iso/qt/webkit/arcformats165_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/sys/rudolf-webkit.c', '.github/workflows/dlzip-check.yml']
+      'iso/qt/shell2/arcformats165_steps.js', 'iso/qt/webkit/arcformats165_ci.py', 'desktop/ziplock165.js', 'iso/qt/shell2/ziplock165_t.js',
+      'iso/qt/shell2/ziplock165_steps.js', 'iso/qt/webkit/ziplock165_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/sys/rudolf-webkit.c', '.github/workflows/dlzip-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -73,6 +76,8 @@ jobs:
         run: node iso/qt/shell2/tarsafe164_t.js
       - name: A .TAR, .TAR.GZ, .TGZ and .GZ open in Archive Manager, the others said (1.6.5, track A2 item 9)
         run: node iso/qt/shell2/arcformats165_t.js
+      - name: A ZIP protected by a password is said as such, in Archive Manager and Extract here (1.6.5, track A2 item 10)
+        run: node iso/qt/shell2/ziplock165_t.js
       - name: File Explorer's Undo puts what it made in the Trash, asking first if it changed (1.6.4, track A2 item 5)
         run: node iso/qt/shell2/xundo164_t.js
       - name: Names in the account's home on the disk keep the case typed (1.6.4, track A2 item 15)
@@ -98,3 +103,5 @@ jobs:
         run: |
           Xvfb :91 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
           DISPLAY=:91 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/webkit/arcformats165_ci.py ./rudolf-webkit
+      - name: A ZIP protected by a password said as such on the Lite desktop, the steps Chromium takes (1.6.5, track A2 item 10)
+        run: DISPLAY=:91 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/webkit/ziplock165_ci.py ./rudolf-webkit

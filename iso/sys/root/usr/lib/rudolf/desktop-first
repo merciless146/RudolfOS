@@ -1,0 +1,17 @@
+#!/bin/sh
+# 1.6.5 (docs/plan-1.6.5.md Part 6, item 6; the numbers: docs/latency-1.6.5.md): what a person is looking at goes before what works in
+# the background. While other programs keep every processor busy, a letter, a click or a dragged window had to wait its turn among them.
+#   desktop-first run CMD ...   CMD (the desktop: its engine, and every page and helper it starts later, which take it over) at priority -5:
+#                               about three times an ordinary program's share while the processors are short. Programs that rudolfd starts
+#                               (Linux and Windows apps, games, updates) are not its children and keep the ordinary 0
+#   desktop-first also PID ...  the X server and rudolf-display, which every key, click and picture goes through: the same
+# Nobody else can raise theirs: it takes root (CAP_SYS_NICE). Nothing is real-time here, nothing changes while a processor is free, and a
+# program beside it still gets the rest. Game mode still puts the desktop behind a game (its group's weight counts before this). Task Manager
+# opened with Ctrl+Alt+Del goes further (desktop-priority), and goes back to this. Never fails the start: what cannot be set is left.
+# DF_RENICE: for the host test. GPL-2.0-or-later.
+RENICE=${DF_RENICE:-renice}; W=$1; shift 2>/dev/null
+case "$W" in
+	run) [ $# -gt 0 ] || exit 2; $RENICE -5 -p $$ >/dev/null 2>&1; exec "$@";;
+	also) for p in "$@"; do $RENICE -5 -p "$p" >/dev/null 2>&1; done; exit 0;;
+	*) echo "usage: desktop-first run CMD ... | also PID ..."; exit 2;;
+esac

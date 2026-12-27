@@ -45,7 +45,8 @@ async function drag(re, to) { const rr = await evj("(()=>{const t=[...document.q
 /* the share of a region's pixels that are pure white (the report's "large white unpainted area") */
 function white(png, c) { try { return +cp.execFileSync('python3', ['-c', "import sys\nfrom PIL import Image\nim=Image.open(sys.argv[1]).convert('RGB').crop(tuple(map(int,sys.argv[2:6])))\nd=im.getdata();print(round(100*sum(1 for p in d if p[0]>=250 and p[1]>=250 and p[2]>=250)/len(d),2))", png, String(c.x), String(c.y), String(c.x + c.w), String(c.y + c.h)]).toString() } catch (e) { return 100 } }
 (async () => {
-  ST.state(D, {}, {}); try { fs.unlinkSync(path.join(D, 'session')) } catch (e) {} cp.execSync('mkfifo ' + TEV);
+  /* (the dark look, whatever the hour: left to the time of day it is light from the morning on, and check 8 took a light window's own white for the fault) */
+  ST.state(D, {dm: 'dark'}, {}); try { fs.unlinkSync(path.join(D, 'session')) } catch (e) {} cp.execSync('mkfifo ' + TEV);
   const env = Object.assign({}, env0, {HOME: D, RUDOLF_NATIVE_STATE: path.join(D, 'state'), RUDOLF_NATIVE_TEST_EVAL: TEV, LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'}), lg = fs.openSync(path.join(OUT, 'native.log'), 'a');
   NP = cp.spawn(BIN, ['--size=' + W + 'x' + H, '--draw=' + (process.env.SH_DRAW || 'soft'), '--base=' + BASE], {env, stdio: ['ignore', lg, lg], cwd: D});
   await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return'); await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await wait(4000);

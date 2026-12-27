@@ -54,6 +54,61 @@ tested() { { unzip -t "$1" </dev/null 2>&1; echo "rc $?"; } | awk '
 	/crc error/ { n++; next }
 	/^rc [0-9]+$/ { rc = $2 }
 	END { if (n) print "damaged " n " " w; else if (rc == 2 || rc == 3) print "damaged 0" }'; }
+# (1.6.5, docs/plan-1.6.4.md track A2 item 10) a ZIP protected by a password: "LOCKED FILES" -- how many of its entries are encrypted
+# (bit 0 of each one's flags) and how many files (names not ending in /) it holds -- read from its central directory, ZIP64's too,
+# as the desktop user (never as root: list and unpack are its); "0 0" when that cannot be read (the reading goes on as before).
+# BusyBox's unzip lists such a ZIP up to its first encrypted file and then stops ("zip flag 1 (encryption) is not supported"), so it
+# read as "not a ZIP, or damaged" or as a list cut short; Info-ZIP's listed it whole and failed only when extracting. Neither can
+# open one here: it is said at once instead. The bytes come through dd and od (BusyBox has both), one entry's 46 bytes kept at a
+# time, so a ZIP of 100,000 entries costs no more memory than one of three; at most 64 MB of directory is read.
+zbytes() { dd if="$1" bs=65536 iflag=skip_bytes,count_bytes skip="$2" count="$3" 2>/dev/null | od -An -v -tu1; }
+zlocked() { zs=$(stat -c %s "$1" 2>/dev/null) || { echo "0 0"; return; }
+	zt=65557; [ "$zs" -lt $zt ] && zt=$zs; [ "$zt" -ge 22 ] || { echo "0 0"; return; }
+	# the end record (the last "PK 5 6" with its whole 22 bytes there): where the directory starts and how long it is. Its start
+	# is taken as the end record's place less its length, so a ZIP behind other bytes (a self-extracting one) is read rightly too
+	zw=$(zbytes "$1" $((zs - zt)) $zt | awk -v base=$((zs - zt)) '
+		{ for (i = 1; i <= NF; i++) b[n++] = $i + 0 }
+		function u(p, k,   v, j) { v = 0; for (j = k - 1; j >= 0; j--) v = v * 256 + b[p + j]; return v }
+		END { for (p = n - 22; p >= 0; p--) if (b[p] == 80 && b[p+1] == 75 && b[p+2] == 5 && b[p+3] == 6) break
+			if (p < 0) { print "no"; exit }
+			cs = u(p + 12, 4); co = u(p + 16, 4)
+			if (cs != 4294967295 && co != 4294967295 && u(p + 10, 2) != 65535) { printf "dir %.0f %.0f\n", base + p - cs, cs; exit }
+			# ZIP64: its locator just before, which gives where its own end record is
+			if (p < 20 || !(b[p-20] == 80 && b[p-19] == 75 && b[p-18] == 6 && b[p-17] == 7)) { print "no"; exit }
+			printf "z64 %.0f %.0f\n", base + p - 20, u(p - 12, 8) }')
+	set -- "$1" $zw
+	case "$2" in
+	dir) zo=$3; zc=$4;;
+	z64) # the ZIP64 end record: where the locator says, or just before the locator (behind other bytes)
+		zl=$3; zso=$4
+		for zp in $((zl - 56)) "$zso"; do
+			zw=$(zbytes "$1" "$zp" 56 | awk '{ for (i = 1; i <= NF; i++) b[n++] = $i + 0 }
+				function u(p, k,   v, j) { v = 0; for (j = k - 1; j >= 0; j--) v = v * 256 + b[p + j]; return v }
+				END { if (n == 56 && b[0] == 80 && b[1] == 75 && b[2] == 6 && b[3] == 6) printf "%.0f %.0f\n", u(40, 8), u(48, 8) }')
+			[ -n "$zw" ] && break
+		done
+		[ -n "$zw" ] || { echo "0 0"; return; }
+		# (found just before the locator: the directory ends where that record starts; found where the locator said: as it says)
+		set -- "$1" $zw; zc=$2; zo=$((zp - zc)); [ "$zp" = $((zl - 56)) ] || zo=$3;;
+	*) echo "0 0"; return;;
+	esac
+	[ "$zo" -ge 0 ] 2>/dev/null && [ "$zc" -gt 0 ] 2>/dev/null || { echo "0 0"; return; }
+	[ "$zc" -le 67108864 ] || zc=67108864
+	# each entry: "PK 1 2", its flags at 8, the lengths of its name, extra field and comment at 28, 30 and 32; a folder's name ends in /
+	zbytes "$1" "$zo" "$zc" | awk '
+		function done1() { if (!k) return; if (lastc != 47) f++; k = 0 }
+		{ for (i = 1; i <= NF; i++) { v = $i + 0
+			if (sk) { sk--; if (nl) { nl--; lastc = v }; continue }
+			h[c++] = v
+			if (c == 46) { c = 0
+				if (!(h[0] == 80 && h[1] == 75 && h[2] == 1 && h[3] == 2)) { stop = 1; exit }
+				done1(); k = 1; lastc = 0
+				if (h[8] % 2) l++
+				nl = h[28] + h[29] * 256; sk = nl + h[30] + h[31] * 256 + h[32] + h[33] * 256 } } }
+		END { done1(); print l + 0, f + 0 }'; }
+# the sentence for one: every file, or how many of them
+zlocked_say() { zp=""; [ "$1" -lt "$2" ] && zp=" ($1 of its $2 files)"
+	echo "This archive is protected by a password$zp. Rudolf OS cannot open password-protected ZIP files yet."; }
 as_user() {   # verb args...: this script again as the desktop user (never as root)
 	if [ "$(id -u)" = 0 ]; then su -s /bin/sh "${DLZIP_USER:-rudolf}" -c 'PATH=$1; export PATH; shift; exec /bin/sh "$0" "$@"' "$0" "$PATH" "$@" </dev/null
 	else /bin/sh "$0" "$@" </dev/null; fi; }
@@ -62,6 +117,8 @@ case "$1" in
 list) [ "$(id -u)" = 0 ] && { as_user list "$2"; exit $?; }
 	[ -f "$2" ] || fail "The file is not there any more."
 	LK=$(kind "$2")
+	# (1.6.5, track A2 item 10) one protected by a password said at once, before its list
+	if [ "$LK" = no ]; then set -- "$1" "$2" $(zlocked "$2"); [ "${3:-0}" = 0 ] || fail "$(zlocked_say "$3" "$4")"; fi
 	entries "$2" | awk -v max=$MAX '
 		/^e / { n++; s = $2; b += s; if (n <= max) { sub(/^e [0-9]+ /, ""); print "entry " s " " $0 } else more = 1; next }
 		/^rc / { rc = $2 }
@@ -108,6 +165,8 @@ if [ "$M" = into ]; then
 fi
 [ -f "$Z" ] || fail "The ZIP is not there any more."
 K=$(kind "$Z"); case "$K" in rar|rar-part) KW="RAR file";; 7z) KW="7-Zip file";; esac
+# (1.6.5, track A2 item 10) one protected by a password: said, nothing unpacked (unzip failed on it, or stopped part-way)
+if [ "$K" = no ]; then zk=$(zlocked "$Z"); case "$zk" in "0 "*|"") ;; *) fail "$(zlocked_say $zk)";; esac; fi
 U=""; trap '[ -n "$U" ] && rm -rf "$U" "$U.paths" "$U.out" "$U.st" "$U.bad" "$U".tops-* "$U".roots-* 2>/dev/null' EXIT; trap 'exit 5' INT TERM HUP
 W=$(mktemp "$D/.unzip-list-XXXXXX") || fail "$FOLD cannot be written."
 entries "$Z" > "$W"

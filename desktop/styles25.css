@@ -218,8 +218,9 @@ html.dark .mmstat,html.dark .netrow .nst,html.dark .lgr{color:var(--mut)}
 html.dark .chip{background:#1e293b;border-color:#334155;color:#e2e8f0}
 html.dark .chip u{color:#94a3b8}
 /* Settings: scroll the content pane, not the whole page, so the navigation stays put and the
-   Apply / Revert footer sticks to the bottom of the window */
-@media(min-width:601px){.sg{overflow:hidden;flex-wrap:nowrap}.sn{overflow-y:auto}.sc{overflow-y:auto;min-height:0;max-height:100%;box-sizing:border-box}}
+   Apply / Revert footer sticks to the bottom of the window. (1.6.5: "div.": base_v24.html's own .sg{overflow:auto} stands further down the page and
+   won, so the whole window scrolled as well: the wheel past a page's end moved it up, over empty space its scroll bar knew nothing of) */
+@media(min-width:601px){div.sg{overflow:hidden;flex-wrap:nowrap}div.sn{overflow-y:auto}.sc{overflow-y:auto;min-height:0;max-height:100%;box-sizing:border-box}}
 
 /* contrast fixes found by the UI sweep */
 .tmtabs.dct{background:#111a2e;border-color:#334155}.tmtabs.dct button.on{background:#0b1220!important}
@@ -583,3 +584,9 @@ html.dark .ssbar{background:#1e293b}html.dark .ssq{background:#0f172a;border-col
 .xpk-ok{min-width:84px}
 /* 1.6.4: a Desktop launcher whose program is gone (shell25.js deskGone): greyed out, as the native desktop draws it */
 #desk>.ic.fic.gone{opacity:.5}
+/* 1.6.5 (ownid165.js): "Use my own ID": the guide scrolls, the buttons stay */
+.own165{display:flex;flex-direction:column;height:100%;box-sizing:border-box;font-size:13px;line-height:19px}
+.own165b{flex:1;min-height:0;overflow:auto;padding:14px 18px 6px}.own165b>p{margin:0 0 8px}.own165b ol{margin:0 0 8px;padding-left:22px}.own165b li{margin:0 0 6px;overflow-wrap:anywhere}
+.own165b .own165n{opacity:.75;font-size:12px}.own165b label{display:flex;flex-direction:column;gap:3px;margin:10px 0 0}.own165b input{width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--bd);border-radius:4px;padding:3px 6px}.own165r{display:flex;gap:6px}.own165r button{flex:none}
+.own165f{flex:none;padding:6px 18px 14px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.own165f .own165m{margin:0 0 6px;padding:0;text-align:left;min-height:19px}.own165m span+span{margin-left:5px}
+.own165f>div{display:flex;gap:6px;flex-wrap:wrap}.own165f>div>span{flex:1}

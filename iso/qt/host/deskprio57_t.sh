@@ -13,7 +13,7 @@ o=$(run on); ok "1. on: every thread of the desktop's cgroup (2) to -10" $( [ "$
 ok "2. on: the cgroup's processor and disk weights to 1000" $( [ "$(cat $T/cg/cpu.weight)" = 1000 ] && [ "$(cat $T/cg/io.weight)" = "default 1000" ]; echo $?)
 ok "2b. on: the disk too (ionice best-effort 0), and the flag rudolfd reads" $( grep -qx -- '-c 2 -n 0 -p 101' $T/ionice.log && [ -s $T/flag ]; echo $?)
 ok "3. a process outside the desktop is not touched" $( ! grep -q '303\|202' $T/renice.log; echo $?)
-: > $T/renice.log; o=$(run off); ok "4. off: back to 0 and weight 100" $( grep -qx -- '0 -p 101' $T/renice.log && [ "$(cat $T/cg/cpu.weight)" = 100 ] && [ "$(cat $T/cg/io.weight)" = "default 100" ] && [ ! -e $T/flag ]; echo $?)
+: > $T/renice.log; o=$(run off); ok "4. off: back to -5, the desktop's ordinary one since 1.6.5, and weight 100" $( grep -qx -- '-5 -p 101' $T/renice.log && [ "$(cat $T/cg/cpu.weight)" = 100 ] && [ "$(cat $T/cg/io.weight)" = "default 100" ] && [ ! -e $T/flag ]; echo $?)
 : > $T/renice.log; : > $T/cg/cgroup.procs; o=$(run on); ok "5. no cgroup: the desktop found by --rudolf-kiosk" $( grep -qx -- '-10 -p 202' $T/renice.log && ! grep -q 303 $T/renice.log; echo $?)
 run bad >/dev/null; ok "6. anything else: usage, exit 2" $([ $? = 2 ]; echo $?)
 ok "7. sets the priority (renice N), not adds to it (BusyBox renice -n adds)" $(grep -q '$RENICE $N -p' $S && ! grep -q 'RENICE -n' $S; echo $?)

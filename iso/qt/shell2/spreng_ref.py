@@ -243,6 +243,12 @@ for i in range(70):
         if q == 31 and p == 30: q = 30
         add(f'=DAYS360({serial(a)},{serial(b)})', (b.year - a.year) * 360 + (b.month - a.month) * 30 + q - p); add(f'=DAYS360({serial(a)},{serial(b)},TRUE)', (b.year - a.year) * 360 + (b.month - a.month) * 30 + min(b.day, 30) - min(a.day, 30))
 add('=YEARFRAC(46000,46100,5)', err('#NUM!'))
+# ---- 1.6.5, Part 17 item 2b: HYPERLINK's value is its text to show, or the address when none is given (Microsoft's page
+# for HYPERLINK; an empty text shows 0, as LibreOffice gives too); where it leads is the window's (sprofh_t.js) ----
+H = {'A1': 'https://example.org/a', 'A2': 'Site', 'A3': 12.5, 'A4': '=1/0', 'A5': True, 'B1': '=HYPERLINK(A1,A3)'}
+for f, w in [('=HYPERLINK("https://example.org/")', 'https://example.org/'), ('=HYPERLINK("https://example.org/","Site")', 'Site'), ('=HYPERLINK(A1)', 'https://example.org/a'), ('=HYPERLINK(A1,A2)', 'Site'), ('=HYPERLINK(A1,A3)', 12.5), ('=HYPERLINK(A1,A3)*2', 25), ('=HYPERLINK(A1,A5)', True),
+             ('=HYPERLINK("#Sheet1!A1","Up")&"!"', 'Up!'), ('=HYPERLINK(A1,"")', ''), ('=LEN(HYPERLINK(A1))', len(H['A1'])), ('=HYPERLINK(A1,)', 0), ('=HYPERLINK(A1,C9)', 0), ('=HYPERLINK(A4,"x")', err('#DIV/0!')), ('=HYPERLINK(A1,A4)', err('#DIV/0!')), ('=HYPERLINK(A1,NA())', err('#N/A')),
+             ('=IF(A3>10,HYPERLINK(A1,"big"),"small")', 'big'), ('=IF(A3>20,HYPERLINK(A1,"big"),"small")', 'small'), ('=B1+1', 13.5), ('=HYPERLINK("https://example.org/?q="&A2&"&n="&A3,A2&" "&A3)', 'Site 12.5')]: add(f, w, H)
 os.makedirs(os.path.dirname(os.path.abspath(__file__)), exist_ok=True)
 json.dump(cases, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spreng_ref.json'), 'w'))
 print(len(cases), 'cases')

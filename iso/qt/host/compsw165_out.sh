@@ -16,6 +16,8 @@ out "the start it sits out" 1 compswitch.h 's/if (s.rest > 0) {/if (0) {/' "12."
 out "two in a row" 1 compswitch.h 's/if (s.fails >= COMP_FAILS_MAX) return/if (0) return/' "15." "22."
 out "the kernel's word" 1 compswitch.h 's/else if (comp_kernel_off())/else if (0)/' "7."
 out "root's file" 1 compswitch.h 's/else if (!lstat(COMP_OFFFILE, \&t) || (errno != ENOENT \&\& errno != ENOTDIR))/else if (lstat(COMP_OFFFILE, \&t) == 9)/' "5." "6."
+out "Settings only looking" 1 compswitch.h 's/if (now) is = COMP_STARTING; else w = CW_START;/w = comp_state_no();/' "25d." "25e."
+out "the refusal kept for Settings" 1 compswitch.h 's/if (w == CW_REFUSED) s.why = w; //' "25h."
 out "the timer, the look and the memory's limit" "" compguard.h 's/setitimer(ITIMER_REAL, \&t, NULL);//; s/return !lit \&\& own >= 8;/return 0;/; s/> CG_MEM_MB \* 1024L/< 0/' "35. says it draws, and all is black" "35. takes too much memory" "36."
 out "the keeper's own clock" "" compguard.h 's/) why = CW_START;   \/\* (asleep/ \&\& 0) why = CW_START;   \/* (asleep/' "35. takes the screen and sleeps"
 exit $R
