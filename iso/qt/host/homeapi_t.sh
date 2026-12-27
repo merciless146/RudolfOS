@@ -234,15 +234,6 @@ ok "40. ...and it lasts its time only (built with 2 s: read afresh after)" "$(JQ
 o=$(t "GET home/tree?acct=u-boss&part=bogus" "GET home/tree?acct=u-boss&nodot=1&part=rest&path=Zed" "GET home/list?acct=u-boss&part=first")
 ok "41. part is first or rest, of the whole folder's tree only (400 otherwise)" "$([ "$(echo "$o" | grep -c ' 400 ')" = 3 ] && echo 1)" "$o"
 rm -rf "$U/Zed" "$U/top.txt"
-# (1.6.5, docs/plan-1.6.5.md Part 18, item 7: the steps by which File Explorer replaces a file, xsame165.js; its stand-in, fixtures/xsame_rd.py, answers alike)
-mkdir -p "$U/Rep/a"; printf 'the old one' > "$U/Rep/A.txt"; printf 'the new one' > "$U/Rep/a/A.txt"; touch -d '2025-01-02 03:04:05.123456789' "$U/Rep/a/A.txt"
-o=$(t "POST home/rename?acct=u-boss&from=Rep/a/A.txt&to=Rep/A.txt" "POST home/copy?acct=u-boss&from=Rep/a/A.txt&to=Rep/A.txt")
-ok "43. a rename or a copy onto a file that is there is refused (409), the file as it was" "$([ "$(echo "$o" | grep -c ' 409 ')" = 2 ] && [ "$(cat "$U/Rep/A.txt")" = "the old one" ] && [ "$(cat "$U/Rep/a/A.txt")" = "the new one" ] && echo 1)" "$o"
-o=$(t "POST home/copy?acct=u-boss&from=Rep/a/A.txt&to=.Trash/new-x/1" "GET home/hash?acct=u-boss&path=Rep/a/A.txt" "GET home/hash?acct=u-boss&path=.Trash/new-x/1" "GET home/stat?acct=u-boss&path=Rep/A.txt" "GET home/stat?acct=u-boss&path=Rep/none" "POST home/rename?acct=u-boss&from=Rep/A.txt&to=.Trash/st1/A.txt" "POST home/rename?acct=u-boss&from=.Trash/new-x/1&to=Rep/A.txt" "POST home/delete?acct=u-boss&path=.Trash/new-x")
-ok "44. a file replaced step by step: copied beside, the same SHA-256, the old one into the Trash, the new one to its name with its own date to the nanosecond; nothing left half-way" "$([ "$(echo "$o" | grep -c ' 200 ')" = 7 ] && [ "$(echo "$o" | grep -c ' 404 ')" = 1 ] && [ "$(echo "$o" | grep -o '"sha256":"[0-9a-f]*"' | sort -u | wc -l)" = 1 ] && [ "$(cat "$U/Rep/A.txt")" = "the new one" ] && [ "$(cat "$U/.Trash/st1/A.txt")" = "the old one" ] && [ "$(stat -c %y "$U/Rep/A.txt")" = "$(stat -c %y "$U/Rep/a/A.txt")" ] && [ ! -e "$U/.Trash/new-x" ] && echo 1)" "$o"
-o=$(t "POST home/rename?acct=u-boss&from=.Trash/st1/A.txt&to=Rep/A.txt" "POST home/rename?acct=u-boss&from=Rep/A.txt&to=.Trash/st2/A.txt" "POST home/rename?acct=u-boss&from=.Trash/st1/A.txt&to=Rep/A.txt")
-ok "45. ...and Undo: refused while the new one has the name, the old one back once it is away" "$([ "$(echo "$o" | sed -n 1p | grep -c ' 409 ')" = 1 ] && [ "$(cat "$U/Rep/A.txt")" = "the old one" ] && [ "$(cat "$U/.Trash/st2/A.txt")" = "the new one" ] && echo 1)" "$o"
-rm -rf "$U/Rep" "$U/.Trash/st1" "$U/.Trash/st2"
 rm -rf "$U/AAA Project" "$U/.cache" "$U/Downloads/AURORA.JPG" "$U/Downloads/FREEBUFF.DEB" "$U/Games/game.bin" "$U/Desktop/note.txt"
 o=$(BIND=1 t "POST home/lock?acct=u-boss")
 ok "42. the folder's lock throws the kept rest away (no file names left in RUN)" "$([ ! -e /run/rudolf/home-tree/u-boss.rest ] && echo 1)" "$(ls -la /run/rudolf/home-tree 2>&1)"

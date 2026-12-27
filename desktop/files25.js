@@ -446,9 +446,7 @@ function wire(pn,el,r){const k=pkey(r.p);
   if(items.length&&!items.some(i=>pkey(i)==pkey(dest)))xfer(items,dest,copy?'copy':'cut')}
  /* within C:. 1.6.1: a file kept on the disk (a large download) is copied as a file of its own on the disk (xfRefCopy), not as
     its reference; a copy that takes more than half a second shows the progress window */
- async function xfer(items,dest,mode){const dd=node(dest);if(!isDir(dd))return say('Destination not found.',true);if(!await needWrite(dest))return;
-  if(await rpXfer(items,dest,mode,{say,W,undo:o=>undo.push(o),mark:undoMark})){P().sel=new Set();return}   /* (1.6.5 Part 18, item 7: a name is there already: asked, xsame165.js) */
-  let ok=0;const op={t:mode=='cut'?'move':'copy',items:[]};
+ async function xfer(items,dest,mode){const dd=node(dest);if(!isDir(dd))return say('Destination not found.',true);if(!await needWrite(dest))return;let ok=0;const op={t:mode=='cut'?'move':'copy',items:[]};
   const j=xfJob(mode=='cut'?'move':'copy',items.length,{route:'To '+pName(dest,'C:')}),bad=[];let n=0;
   for(const it of items){j.set(pName(it),n++,items.length);if(j.cancel)break;
    /* (track A2 item 7(a)) a folder not read yet is read whole before it is copied (a move takes it as it is: rudolfd moves it whole) */
@@ -473,7 +471,6 @@ function wire(pn,el,r){const k=pkey(r.p);
  function doUndo(){const op=undo.pop();if(!op)return say('Nothing to undo.',true);
   if(op.t=='move')op.items.slice().reverse().forEach(m=>{const v=node(m.to);if(v==null)return;const fromD=node(m.from.slice(0,-1));if(!isDir(fromD))return;const back=uniq(fromD,m.from.at(-1));fromD[back]=v;favMoved(m.to,[...m.from.slice(0,-1),back]);delete dirOf(m.to)[m.to.at(-1)]});
   else if(op.t=='copy'||op.t=='create')return undoToTrash(op);
-  else if(op.t=='rp')return rpUndo(op,{say,same:undoSame,again:()=>{undo.push(op);say(T_('Nothing was undone.'))},sure:c=>new Promise(r=>dlg(esc2(xlT('{n} of the new files changed since they were copied. Put the old ones back anyway? The new ones go to the Trash.',{n:c.length})),[[T_('Cancel'),()=>r(false)],[T_('Put the old ones back'),()=>r(true),1]]))});   /* (1.6.5 Part 18, item 7) */
   else if(op.t=='brename')brUndo(op.items);else if(op.t=='rename'){const d=node(op.dir);if(d&&op.nv in d){const v=d[op.nv];delete d[op.nv];d[op.old]=v;favMoved([...op.dir,op.nv],[...op.dir,op.old])}}
   else if(op.t=='trash')op.ents.forEach(e=>{const i=TR.indexOf(e);if(i>=0)trRestore(i)});
   else if(op.t=='rtrash'){trdUndo(op.ents).then(bad=>say(bad.length?'Not put back: '+bad.join('; '):'Undone.',!!bad.length));return}   /* (1.6.4 Part 20, item 5: a drive's items back from its Trash, trash64.js) */
@@ -684,9 +681,7 @@ function wire(pn,el,r){const k=pkey(r.p);
  async function remoteUpload(pn){fcTake();if(pn.remote.ro)return say(pn.remote.label+' is read-only: nothing can be put there.',true);
   if(FC.op&&FC.r&&FC.r.items.length)return xferR(FC.r,rHere(pn),FC.op);if(!FC.items.length)return say('Copy files in Rudolf OS first, then paste them here.',true);
   return xferCR(FC.items,rHere(pn),FC.op=='cut'?'cut':'copy')}
- async function remoteUploadFiles(pn,fl){   /* (1.6.5 Part 18, item 7: a name that is there already is kept beside it; fs/write went over the old file) */
-  const l=await xfRList(pn.remote.path);if(!l)return say('Could not read '+pn.remote.label+': nothing was put there.',true);const taken=new Set(l.map(x=>x.name));
-  for(const f of fl){const nm=xfRUniq(taken,f.name);taken.add(nm);try{await rd('fs/write?path='+encodeURIComponent(pn.remote.path+'/'+nm),{method:'POST',body:f})}catch(e){say(e.message,true)}}draw()}
+ async function remoteUploadFiles(pn,fl){for(const f of fl){try{await rd('fs/write?path='+encodeURIComponent(pn.remote.path+'/'+f.name),{method:'POST',body:f})}catch(e){say(e.message,true)}}draw()}
  async function remoteMkdir(pn){const n='New folder '+new Date().toLocaleTimeString().replace(/:/g,'.');try{await rdPost('fs/mkdir?path='+encodeURIComponent(pn.remote.path+'/'+n));draw()}catch(e){say(e.message,true)}}
  /* ---- folders on this device (File System Access API) ---- */
  async function hostImport(){const pn=P();if(pn.special||pn.remote||!await needWrite(pn.path))return;try{const h=await showDirectoryPicker();const dest=node(pn.path);const kc=caseKept(pn.path),nm=uniq(dest,nameCut(kc?h.name:h.name.toUpperCase(),dest));dest[nm]={};let n=0;
