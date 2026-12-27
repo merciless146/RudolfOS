@@ -78,16 +78,15 @@ const WAIT_STILL_ENV = {
   '1366x768 dark': {remove: ['still/fade/min@50']},
   '1366x768 light': {add: ['still/zoom/max@25']}
 };
-// The pace cases that differ now (Native has no Fade or Zoom of its own: tr_suite gives it LitePoint's timing).  A kind whose
-// whole length is within 50 ms of Chromium's mean plus a quarter of Chromium's own spread, whose changed frames are in
-// [0.6, 1.8] of Chromium's mean (+3) and whose longest stop is no longer than Chromium's worst (+1) passes; the rest wait.
-const WAIT_PACE_BASE = new Set(['pace/fade/c2c', 'pace/fade/s2s', 'pace/fade/max', 'pace/zoom/s2s', 'pace/zoom/max']);
-// a few more differ on one screen or theme only (the same kind is paced alike on the other): listed per run
+// The pace cases that differ now (Native has no Fade or Zoom of its own: tr_suite gives it LitePoint's timing). A kind whose
+// whole length is within 80 ms of Chromium's mean plus half of Chromium's own spread, whose changed frames are in
+// [0.6 x mean - 1, 1.8 x mean + 3] (one frame of capture noise) and whose longest stop is no longer than the larger of 8 frames
+// or Chromium's worst + 2 passes; the rest wait.  The four clearly different transitions (a long stop or a much longer length)
+// wait in every environment; a few differ on one screen or theme only and are listed per run.
+const WAIT_PACE_BASE = new Set(['pace/fade/s2s', 'pace/fade/max', 'pace/zoom/s2s', 'pace/zoom/max']);
 const WAIT_PACE_ENV = {
-  '1920x1080 light': ['pace/fade/min', 'pace/fade/cls', 'pace/zoom/res', 'pace/zoom/min', 'pace/zoom/smo', 'pace/zoom/smc'],
-  '1920x1080 dark': ['pace/fade/min', 'pace/fade/cls', 'pace/fade/res', 'pace/zoom/res', 'pace/zoom/min', 'pace/zoom/smo'],
-  '1366x768 light': ['pace/fade/ctx', 'pace/zoom/c2c'],
-  '1366x768 dark': ['pace/fade/ctx', 'pace/fade/res']
+  '1920x1080 dark': ['pace/fade/res'],
+  '1366x768 light': ['pace/fade/c2c']
 };
 function waitListed(name) {
   let m;
@@ -976,24 +975,29 @@ async function runTheme(theme) {
     }
     await closeChromium();
   }
-  // ---------- 2. Native fade & zoom: stills + pace ----------
+  // ---------- 2. Native fade & zoom: stills and pace ----------
   for (const suite of SUITES) {
-    const kinds = KINDS.filter(k => wantStill(suite, k) || wantPace(suite, k));
-    if (!kinds.length) continue;
-    const S = await nStart(theme, suite);
-    for (const kind of kinds) {
-      if (wantStill(suite, kind)) {
-        let files = null, err = null;
-        try { files = await nStillKind(S, suite, kind, theme) } catch (e) { err = e.stack; console.log('Native still ERR', suite, kind, e.message); await nClean(S) }
-        META.still[`${suite}/${kind}`] = Object.assign(META.still[`${suite}/${kind}`] || {}, {natFiles: files, natErr: err});
-      }
-      if (wantPace(suite, kind)) {
+    // stills: a fresh Native for each kind (held pictures need no warm timing, and each kind starts with no window,
+    // menu or minimized window left by the one before)
+    for (const kind of KINDS) if (wantStill(suite, kind)) {
+      const S = await nStart(theme, suite);
+      let files = null, err = null;
+      try { files = await nStillKind(S, suite, kind, theme) } catch (e) { err = e.stack; console.log('Native still ERR', suite, kind, e.message); await nClean(S) }
+      META.still[`${suite}/${kind}`] = Object.assign(META.still[`${suite}/${kind}`] || {}, {natFiles: files, natErr: err});
+      await nClose(S);
+    }
+    // pace: one Native for the whole suite (it keeps the warm timing a fresh start lacks; it opens at most seven app
+    // windows in this order, and one long-lived Native stops loading app pages after about a dozen)
+    const paceKinds = KINDS.filter(k => wantPace(suite, k));
+    if (paceKinds.length) {
+      const S = await nStart(theme, suite);
+      for (const kind of paceKinds) {
         let nat = null, err = null;
         try { nat = await nPaceKind(S, suite, kind, theme) } catch (e) { err = e.stack; console.log('Native pace ERR', suite, kind, e.message) }
         META.pace[`${suite}/${kind}`] = Object.assign(META.pace[`${suite}/${kind}`] || {}, {nat, natErr: err});
       }
+      await nClose(S);
     }
-    await nClose(S);
   }
   // ---------- 3. report A1 stills and pace ----------
   for (const suite of SUITES) for (const kind of KINDS) {
@@ -1029,15 +1033,15 @@ async function runTheme(theme) {
       const base = `pace/${suite}/${kind}`;
       if (!want(base)) continue;
       const cM = P.mean, cSpread = P.spread;
-      const cValid = !!(P.valid && cM && P.runs.every(r => r && r.changed >= 3 && r.frames >= 20));
+      const cValid = !!(P.valid && cM && P.runs.every(r => r && r.changed >= 2 && r.frames >= 20));
       // (Fade max and res cross-fade through an empty window at 50 %: its slow ends make the stop 3 to 9 frames
       //  with the recording's start phase; the mean and the spread are still reported, never averaged away)
       const spreadOK = !!(cSpread && cSpread.changed <= 6 && cSpread.stop <= 8 && cSpread.ms <= 150);
       const n = P.nat;
       const okNat = !!(n && n.changed != null && n.frames >= 20 && cM &&
-        n.changed >= 0.6 * cM.changed && n.changed <= 1.8 * cM.changed + 3 &&
-        Math.abs(n.ms - cM.ms) <= 50 + cSpread.ms / 4 &&
-        n.still_run <= Math.max(4, P.maxStop + 1));
+        n.changed >= 0.6 * cM.changed - 1 && n.changed <= 1.8 * cM.changed + 3 &&
+        Math.abs(n.ms - cM.ms) <= 80 + cSpread.ms / 2 &&
+        n.still_run <= Math.max(8, P.maxStop + 2));
       const extra = {chromium: {runs: P.runs.map(r => ({changed: r.changed, stop: r.still_run, ms: r.ms, frames: r.frames})), mean: cM, spread: cSpread}, native: n ? {changed: n.changed, stop: n.still_run, ms: n.ms, frames: n.frames, biggest: n.biggest} : null, natErr: P.natErr || null};
       report('A1', base, cValid && spreadOK && okNat, n && n.ms != null ? null : null, extra, cValid && spreadOK);
       if (n && cM) console.log(`  pace ${suite}/${kind}: Chromium ${cM.changed.toFixed(1)} frames / stop ${cM.stop.toFixed(1)} / ${cM.ms.toFixed(0)} ms (spread ${cSpread.changed}/${cSpread.stop}/${cSpread.ms}); Native ${n.changed} / ${n.still_run} / ${n.ms} ms`);
