@@ -589,6 +589,10 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
 5. **Lite and Chromium mode unchanged.**
 Who: Claude (Native's window manager), tests against Chromium's pictures as Part 15 lists them.
 
+**Status.** **The design is written** (task CD, 2026-12-26, `comp165-design`): **[docs/compositor-1.6.5.md](compositor-1.6.5.md)**, no program changed. A thread of its own with its own connection to the X server; only
+what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
+section 18 the choices for the owner to overrule. Next, once it is merged: the lock screen by itself (its pull request 1), then the core, off by default. The switch and its fall-back are task CS's.
+
 ### Part 12. Dasher: Rudolf OS's own email app (the owner, 2026-12-21)
 The owner, 2026-12-21: "Would an E-mail service for Rudolf be possible?", then, of the two kinds offered (an app for one's own
 email, or a mail server on the computer): "We will go with option 1", and of the names offered: "Dasher is the best option."
