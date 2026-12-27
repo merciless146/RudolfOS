@@ -7,6 +7,8 @@
 #   sh lag165_t.sh [RUDOLF-NATIVE]     LAG165_N=20 LAG165_ROUNDS=5  LAG165_OUT=lag165-host.json  LAG165_W=1920 LAG165_H=1080
 # LAG165_OUTSIDE=1: from outside alone, the readout never turned on: one build against another, one from before 1.6.5 too, on equal terms
 # (the readout, on, can cost up to about 1 ms itself; the tests' state file is written in both, since only the readout holds it back)
+# LAG165_LOADS="cpu build game": instead, letters, the Start menu and drags while the computer is busy, the system as it is and with each change
+# of Part 6's item 6 in turns (fixtures/loadcases.py; root, for the priorities).
 # Needs Xvfb, xdotool, node, python3, gcc, libxtst-dev and WebKitGTK's headers.        GPL-2.0-or-later.
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/lag165.XXXXXX); PORT=${LAG165_PORT:-8652}; DSP=${LAG165_DSP:-:92}; W=${LAG165_W:-1920}; H=${LAG165_H:-1080}
 command -v Xvfb >/dev/null && command -v xdotool >/dev/null || { echo "SKIP: needs Xvfb and xdotool"; exit 0; }
@@ -53,6 +55,22 @@ go first
 xdotool mousemove $(( $(st "dicon 0 0" | cut -d' ' -f1) + 42 )) $(( $(st "dicon 0 0" | cut -d' ' -f2) + 30 )) click --repeat 2 --delay 80 1
 w8 'grep -q "^app notepad .* Notepad$" $D/state && [ "$(st wopen)" = 0 ]' 80; timeout 4 tail -f /dev/null
 ok "3. Notepad is open" "$(grep -q '^client .* app=notepad' $D/state && echo 1)" "$(grep '^app\|^client\|^dicon' $D/state)"
+if [ -n "$LAG165_LOADS" ]; then
+	gcc -O2 -Wall -Wextra -Werror -o $T/load165 $HERE/fixtures/load165.c || { echo "FAIL load165 builds"; exit 1; }
+	python3 - $HERE/fixtures $D/state $T "$OUT" "$XV" "$(pgrep -P $NP -x rudolf-native || echo $NP)" <<'PY'
+import json, os, subprocess, sys
+sys.path.insert(0, sys.argv[1]); import lagcases as L, loadcases as B
+T, out, xv, nat = sys.argv[3:7]; P = L.places(open(sys.argv[2]).read())
+sh = lambda c: subprocess.run(['sh', '-c', c], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
+probe = lambda a: sh(f'{T}/load165 first {T}/latprobe --nap 1 {a}')
+front = f'{xv} {nat}'; go = lambda nice, auto, who: f'{T}/load165 prio {nice} {auto} {who}'
+ways = [('as it is', '', ''), ('group', go(0, -5, front), go(0, 0, front)), ('front', go(-5, -5, front), go(0, 0, front))]   # (here the desktop, its pages and the X server are one session)
+N = 2 * os.cpu_count(); LD = {'idle': '', 'cpu': f'{T}/load165 burn FILE {N}', 'build': f'{T}/load165 build FILE {N}', 'game': f'{T}/load165 game FILE', 'own': f'{T}/load165 own FILE 1'}   # (own: a page of the desktop's own that only computes)
+print(B.HEAD); r = B.run(P, probe, sh, ways, [(k, LD[k], f'pkill -f "{T}/load165 [bgo]"') for k in os.environ['LAG165_LOADS'].split()], T, lambda s: print(s, flush=True), os.environ.get('LAG165_N', '15'), os.environ.get('LAG165_ROUNDS', '2'))
+json.dump(r, open(out, 'w'), indent=1)
+PY
+	exit $?
+fi
 go rest
 J() { python3 -c "import json,sys;o=json.load(open('$OUT'));r=o['cases'];print($1)"; }
 ok "4. every input was seen on the screen (7 cases, none missed more than once in twenty)" "$(J "int(len(r)==7 and all(d['n'] and d['missed']*20<=d['n'] for d in r))")" "$(J "[(d['name'],d['n'],d['missed'],d.get('error')) for d in r]")"
