@@ -47,6 +47,14 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
+  in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
+  the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a
+  failure is, how long it stays off and how the person is told. `compswitch.h`: `comp_wanted()`, `comp_started()`, `comp_ok()`, `comp_failed()`, and
+  the state in the desktop user's `~/.rudolf-comp`. `compguard.h`: the compositor in a process of its own with a keeper that sees a crash, a hang, a
+  black screen or too much memory, and wakes for nothing else. `native-compsw.inc`: rudolf-native's side (the health log, the pop-up). Tried with a
+  stand-in compositor that is never in a release: compsw165-check.yml.
+
 - **File Explorer by the keyboard** (plan-1.6.5 Part 18, item 5 b, c and d; plan-1.6.4 track A2 item 14; desktop/xkeys165.js). Every redraw replaced the
   list and dropped the keyboard with it, so after a window, a folder or a tab was opened no key did anything until a click; the part that had it (the
   list, or the places at the left) has it again after every redraw, a question, a menu, a name typed, and when the window is brought to the front. New keys: Home, End, Page Up and Page Down;

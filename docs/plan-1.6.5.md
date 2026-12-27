@@ -586,6 +586,61 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
    no tearing.
 3. **Games and full screen never pay for it**: a full-screen window is left unredirected.
 4. **Never a dead end**: Settings › Display › "Use the desktop's compositor" (on by default), and off by itself if it fails.
+   **Task CS; the design (2026-12-26), built before there is a compositor.** Status: the switch, what happens when it fails and the
+   tests are built (`compsw165-switch`): `iso/sys/compswitch.h`, `compguard.h`, `native-compsw.inc`. The row in Settings is next.
+   - **One constant decides what a build has:** `COMP_CORE` in `iso/sys/compswitch.h`. 0 (now): no compositor; `rudolf-native` is the same
+     program, byte for byte, as without the switch, and Settings does not show the row. 1: it is there and the row shown, off until an
+     account turns it on. 2: on by default. Task CD changes it (1 with the core; 2 is the owner's decision).
+   - **The switches, in the order they count.** The first that says no decides; none can turn on what one before it turned off.
+
+     | switch | who may write it | turns it back on |
+     |---|---|---|
+     | `rudolf.nocomp` (or `=1`) on the kernel's command line | who builds the start-up files, or starts without Secure Boot with options of their own; the boot menu's own text is never taken, as today, so the signed start-up options stay as they are | a start without it |
+     | the file `/persist/etc/rudolf-nocomp`, whatever is in it | root: an administrator in the Terminal, also in Recovery Mode | removing the file |
+     | the account's setting `compos` (Settings › Display) | the account, as every other setting of its own; not chosen, or nobody signed in: the build's default | the row |
+     | off by itself after a failure: one line in `~/.rudolf-comp` | the desktop's own user (`rudolf`), whom no account's programs run as | see below |
+
+     **Why none is a way in, or a way to keep someone out:** each decides only whether the windows are drawn by the compositor or
+     straight by the X server, as today. Neither choice changes who may connect to the X server, who may sign in, what the lock screen
+     covers or what rudolfd answers. The worst a forged or broken state file does is to turn off see-through and fading. It is read
+     whole or not at all (a plain file, the desktop user's own, one name, not writable by others, at most 160 bytes, its one line
+     exactly as written); anything else counts as "off", and it is never followed as a link.
+   - **A process of its own.** The plan's compositor is rudolf-native's own code, not a program from elsewhere, and stays so; but it
+     must run in a process of its own (forked by `cg_open()` at the top of `main()`), because a fault in the desktop's own process
+     would end the desktop, and with it the windows whose pages it holds. The X server undoes a client's redirection when the client
+     goes, so its end, however it comes, puts every window straight on the screen. **This binds task CD's design.**
+   - **What counts as a failure, and how it is seen without waking the computer:**
+
+     | what | how it is seen | at the latest after |
+     |---|---|---|
+     | it ends by a fault or an error | the keeper (a small process between the desktop and it) sees its end | at once |
+     | a change is not on the screen, or it is stuck anywhere | the kernel's own timer, set when it wakes, cleared when it sleeps with nothing left to paint: it ends the process | 5 s (3 s from taking the screen to the first picture) |
+     | the screen is black where the windows are not | one look at 64 points, 3 s after a start, their colours forgotten at once; the look has a time limit, so holding the X server is found too | 3 to 6 s |
+     | its own memory over 200 MB, or the kernel ended it for memory (it is marked to go first, before any app) | looked at when it goes to sleep, at most once a second | when it next draws |
+     | the first seconds of a session never confirmed (the computer hung or was switched off) | the state said "started" on the disk before the first window was redirected, and nothing said "right" | the next start |
+
+     Asleep with nothing to paint there is no timer in any of the three processes: none wakes. **Not a failure:** turned off by choice,
+     or refused because another program draws the screen.
+   - **For how long, and how it is tried again.** After one failure: the rest of this start and the whole next start; then tried once
+     by itself. A second failure in a row: off until a person turns it on again in the row, or Rudolf OS is updated (one try). A run
+     that was right for 10 minutes wipes the failures before it. A computer that was only switched off in the first three seconds thus
+     goes without for one start.
+   - **How the person learns it.** A pop-up, kept in the bell's list, never over the lock screen (it waits for the unlock): "The
+     desktop's compositor was turned off. It failed, so the desktop draws without it. Your windows are as they were; only see-through
+     and fading effects are missing. Rudolf OS tries it once more at the start after the next one." The health log says the same with
+     the reason, and at a later start that it is off and why. The kernel's word and root's file are said in the desktop's log only.
+   - **Recovery Mode** has no list of repairs, and always runs the Chromium desktop, so it never needs the compositor off for itself:
+     "Turn off the desktop's compositor" has no place there. There an administrator's Terminal makes the file (`touch
+     /persist/etc/rudolf-nocomp`), and Ctrl+Alt+Backspace (the safe desktop) leaves Native altogether, as before.
+   - **The row (next, task CS step 3), on Native:** "Use the desktop's compositor", under Screen; the state read from the same
+     file (Settings runs as the desktop's user), with the reason and "Try again" after a failure. Turning it on calls `comp_again()`
+     and saves `compos`; rudolf-native starts it with no restart.
+   - **Chromium mode and Lite: the row is not there.** Each is one full-screen browser window that draws its own fades and shadows;
+     there is no compositor to turn off (item 5). Not built, and
+     the Chromium page is not changed; the owner may overrule: the same row in all three, saying "On the Native desktop".
+   - **Tests** (`compsw165-check.yml`), with a stand-in compositor that never reaches a release (`fixtures/compstand.inc`):
+     `compsw165_t.sh` (the rules, the state file, the keeper), `compsw165_out.sh` (each guard taken out: the checks fail),
+     `native_compsw165_t.sh` (rudolf-native with work in a window, and locked), `compsw165_q.py` (the newest beta in QEMU: real starts).
 5. **Lite and Chromium mode unchanged.**
 Who: Claude (Native's window manager), tests against Chromium's pictures as Part 15 lists them.
 
