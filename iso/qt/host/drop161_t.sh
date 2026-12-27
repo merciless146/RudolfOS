@@ -50,4 +50,15 @@ o=$(t uBobC3d4 $A/Documents/note.txt $B/Documents/secret.txt); ok "17. Bob signe
 LONG=$HM/acct1001/$(printf 'ü%.0s' $(seq 400)); o=$(t uAnnA1b2 "$LONG"); ok "18. a path longer than the request's room (it would be cut short): refused" "$(echo "$o" | grep -q '400 .*path' && echo 1)" "$o"
 ok "19. the files are never changed or moved (a copy is the page's)" "$([ "$(stat -c '%Y %s %u' $A/Documents/note.txt)" = "$before" ] && [ -e $RU/1001/doc/d1/note.txt ] && [ "$(cat $A/Documents/note.txt)" = "Ann's note" ] && echo 1)"
 o=$(grep -c 'sh -c\|system(\|popen(\|run(' $HERE/../../sys/rudolfd-drop.inc); ok "20. no shell on the way (rudolfd-drop.inc runs no command)" "$([ "$o" = 0 ] && echo 1)" "$o"
+# (1.6.5, docs/plan-1.6.5.md Part 18, item 1 h) what File Explorer keeps locked in a home is not given to the page by a drop either
+mkdir -p $A/.ssh $A/.local/share/keyrings $A/.config/gh $A/.config/app $A/Documents/proj/.ssh; for f in .ssh/id .local/share/keyrings/k .config/gh/hosts.yml .netrc Documents/proj/.git-credentials Documents/proj/.ssh/id; do echo "KEY $f" > $A/$f; done
+echo conf > $A/.config/app/c; echo main > $A/Documents/proj/main.c; echo drive > $M/USB1/.netrc; ln $A/.ssh/id $RU/1001/doc/d3/id 2>/dev/null; echo x > $RU/1001/doc/d1/id
+python3 -c "import os,sys;os.setxattr(sys.argv[1],'user.document-portal.host-path',sys.argv[2].encode())" $RU/1001/doc/d1/id $HM/acct1001/.ssh/id; chown -R 1001:1001 $A/.ssh $A/.local $A/.config $A/.netrc $A/Documents/proj $RU/1001/doc/d1
+L=; for f in .ssh/id .local/share/keyrings/k .config/gh/hosts.yml .netrc Documents/proj/.git-credentials Documents/proj/.ssh/id .ssh/none; do L="$L $HM/acct1001/$f $A/$f /home/rudolf/$f $HM/acct1001//$f"; done
+o=$(t uAnnA1b2 $L $RU/1001/doc/d1/id $T/flat/d1/id); ok "21. passwords and keys (each under every name, through the portal too, there or not): refused (locked), never read" "$([ "$(echo "$o" | grep -c '403 .*"locked"')" = 30 ] && ! echo "$o" | grep -q KEY && echo 1)" "$(echo "$o" | grep -v locked)"
+o=$(t uAnnA1b2 $HM/acct1001/.config/app/c $HM/acct1001/Documents/proj/main.c $M/USB1/.netrc); ok "22. ...another hidden file, one beside them, and a drive's: read as before" "$([ "$(echo "$o" | grep -c '^HTTP/1.1 200 ')" = 3 ] && echo 1)" "$o"
+if [ -z "$DROP_NOMUT" ]; then   # (the check taken out: 21 has to fail)
+	mkdir -p $T/src/iso/sys $T/src/iso/qt/host/fixtures; cp $HERE/../../sys/*.c $HERE/../../sys/*.inc $HERE/../../sys/*.h $T/src/iso/sys/; cp $HERE/fixtures/dropapi.c $T/src/iso/qt/host/fixtures/
+	sed -i 's/if (w == 1 && fsu_home_locked(rel))/if (0)/' $T/src/iso/sys/rudolfd-drop.inc; gcc -O1 -w -o $T/t $T/src/iso/qt/host/fixtures/dropapi.c -lz && o=$(t uAnnA1b2 $HM/acct1001/.ssh/id); ok "23. without that check the key is read (so 21 is what stops it)" "$(is "$o" 'HTTP/1.1 200 OK')" "$o"
+fi
 echo "$((N-F))/$N passed"; [ $F = 0 ]

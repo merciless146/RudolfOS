@@ -1606,7 +1606,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      - Tests: `fshid165_t.sh` 34 to 36 (and their five checks taken out), `hid165_steps.js` 31 to 38, winec165_t 1, 9 to 15.
    - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
    - f. **Where it stands** (task FH): the design (below) and rudolfd's part (c) are in main (#1562), a, b, e and the page's part of c too (#1584,
-     `desktop/hid165.js`), d too (#1590). Left: h, for the owner's answer of 2026-12-27 (branch fx165-hidden-home); with its merge item 1 is done.
+     `desktop/hid165.js`), d too (#1590). h too (#1604). Left: i (branch fx165-hidden-drop, the owner, 2026-12-27: "Close it"); with its merge item 1 is done.
      - As built, where the design left it open: the switch is in the right-click menu of an empty place (task FX's toolbar menu may take
        `HK.item()`); **locked rows cannot be cut, renamed or dropped on**, and rudolfd is asked whether a folder may go before any question is put. A
        listing is asked for again when fs/watch tells of its folder, after a change made here, at F5, and when the window is used (at
@@ -1689,6 +1689,10 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        session, the Trash, signing in again, with no request refused; 12 fails on main); `fshid165_t.sh` 64/64 (37 and its check taken out are new).
      - **For the owner to overrule:** every other hidden name of the home stays within reach of these requests, as before (the page asks for none); they could be
        closed too, all but the page's own.
+   - i. **A file dropped from a Linux app onto the native desktop** (`desktop/dropped`, `rudolfd-drop.inc`; the owner, 2026-12-27: "Close it"). **Built** (branch
+     fx165-hidden-drop), for a fresh Claude session's review. The same list, by `fsu_home_locked`, for a file of the account's home under each of its names and
+     through Flatpak's document portal: refused ("locked"), and the desktop says "passwords or keys are kept there, so it stays locked". So such a file dragged
+     onto the desktop is not copied there; a person who wants a copy makes it in a Linux app. Other hidden files and drives as before. `drop161_t.sh` 21 to 23.
 2. **The sidebar holds places only** (3). Today: eight sections, three actions among the places, and a paragraph about disc drives.
    - a. "Add a cloud…", "Import a folder…" and "Export selection to a folder…" move to the toolbar's ⋯ menu and the right-click menu
      (Add a cloud… also stays as the one line of an empty Cloud section, as Windows' "Add a network location").

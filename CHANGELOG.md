@@ -59,6 +59,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **A file of passwords or keys dragged from a Linux app onto the native desktop is not copied there** (plan-1.6.5 Part 18, item 1 i; rudolfd-drop.inc). It is
+  one of the names File Explorer shows with a lock, and the desktop says so; every other file is dropped as before. drop161_t.sh 23/23.
 - **Passwords and keys in a home stay locked for every request of the desktop's to the account's folder** (plan-1.6.5 Part 18, item 1 h; rudolfd-home.inc,
   rudolfd-fsuser.inc). The names File Explorer shows with a lock (.ssh, .gnupg, the keyring's files and the rest of that one list) are now refused by the
   older home/... requests as well, and the folders above them are not moved, copied or deleted; a list names them and says nothing more. What the desktop

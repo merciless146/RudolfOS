@@ -7,6 +7,7 @@
  *
  *   GET desktop/dropped?path=ABSOLUTE   the file (at most 64 MB), else {"ok":false,"error":WHY}, WHY one of: nobody (no
  *                                       account is signed in), path, outside (not the account's own files or a drive),
+ *                                       locked (passwords or keys: what File Explorer keeps locked in a home, fsu_home_locked: 1.6.5),
  *                                       link (a symbolic link on the way), gone, folder (not a plain file), unreadable
  *                                       (the account's Linux user may not read it), too-large
  *
@@ -144,6 +145,8 @@ static void api_desktop_dropped(struct req *r)
 		snprintf(p, sizeof p, "%s", hp); w = drop_where(p, acct, uid, &rel); if (w > 2) w = 0;
 	}
 	if (!w) { reply_err(r->fd, 403, "outside"); return; }
+	/* (1.6.5, docs/plan-1.6.5.md Part 18, item 1 h: whatever name the file came under, and the portal's after it was made the real one) */
+	if (w == 1 && fsu_home_locked(rel)) { reply_err(r->fd, 403, "locked"); return; }
 	int root = w == 1 ? home_root_fd(acct) : open(drop_media, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (root < 0) { reply_err(r->fd, 403, w == 1 ? "unreadable" : "gone"); return; }
 	int e = 0, fd = drop_open(root, rel, w == 1 ? uid : 0, &e, NULL, NULL, 0); close(root);   /* (a drive: as the page reads drives) */
