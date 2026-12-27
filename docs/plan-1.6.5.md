@@ -716,7 +716,7 @@ cases (`a3/vol-net-clock`: Native draws partial frames; `a3/menus-two`: a right-
 and is eaten), and `c/fullscreen` (desktop leaked while the full-screen window opens). `c/printscreen`, `c/lock` and the rest pass.
 **What a pull request runs, and what is left (Claude's review, 2026-12-27):** the parts that hold on any machine (`a2,a3,c`: on two busy
 cores the same in four environments). The stills and the pace are started by hand: there Chromium's own five pace runs differed by more
-than the test allows ("the check itself did not hold", 9 of 20 kinds), and in one still run the test's held clock left a closed
+than the test allows ("the check itself did not hold", 10 of 20 kinds), and in one still run the test's held clock left a closed
 window's frame on the screen for every case after it (alone, the same cases were right; Native ends a transition by the clock, which
 never stands still outside the test). For task CD, before `COMP165=1` can pass: Native's `cls` stills are the closed desktop at every
 moment, never a held one, so the compositor's own closing has to be held there; and `cmd_fs` takes a picture without the desktop
