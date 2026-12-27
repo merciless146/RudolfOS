@@ -143,6 +143,10 @@ POST fs/move?from=$H/Documents/r$i&to=$H/.race/clean&hid=1"; i=$((i+1)); done
 		o=$(LD_PRELOAD=$T/aba.so ABA_NAME=.aba ABA_OTHER=.other ABA_WHEN=$w $B "$q" 2>&1); f=$(cd $H && find . -name aba-secret); d=${D#$H}; d=.${d:+$d}
 		case "$f" in "$d/.aba/.ssh/aba-secret"|"$d/.other/.ssh/aba-secret") ;; *) g="$g $w-$y:$f";; esac; hs "$o" ' 200 ' && g="$g $w-$y:$o"; hs "$o" 'it changed while' || g="$g $w-$y:$o"; [ $y != trash ] || [ ! -e $TR/info/.aba.trashinfo ] || g="$g record left"; done; done
 	ok 36 "$g" "$g" "a folder changed for one with a secret and back while it is looked through, or right after: not moved, not trashed, not put back (each at the very moment, by a library that does it)"
+	# ...and its name taken again before what came can go back: it stays in the Trash with its record, so it is seen there (as .hold's kind is), and not put back
+	setup; mkdir -p $H/.aba $H/.other/.ssh; echo c > $H/.aba/clean; echo k > $H/.other/.ssh/aba-secret; chown -hR 1001:1001 $R/uAdm1
+	o=$(ABA_FILL=1 LD_PRELOAD=$T/aba.so ABA_NAME=.aba ABA_OTHER=.other ABA_WHEN=late $B "POST fs/trash?path=$H/.aba&hid=1" 2>&1); o2=$(t "GET fs/trash-list?hid=1" "POST fs/trash-restore?trash=$H&name=.aba&hid=1")
+	ok 37 "$(hs "$o" 'it changed while' && [ -f $TR/files/.aba/.ssh/aba-secret ] && [ -f $TR/info/.aba.trashinfo ] && hs "$o2" '"name":".aba"' && no "$o2" 1 && echo 1)" "$o $o2 $(ls -A $TR/files $TR/info)" "...its name taken again, so it cannot go back: it is in the Trash with its record, seen there, and stays there"
 	# (item 1 d) links of any name, which home/list leaves out: where they lead, when the account may read that
 	setup; D=$H/Documents; ln -s nowhere $D/toGone; ln -s $H2 $D/toOther; ln -s /etc/shadow $D/toShadow; ln -s $H/.config/gh $D/toGh; ln -s $H/.hold3/plain $D/toSame; ln -s v.txt $D/toV; ln -s $D/toConf $D/toTo; mkfifo $D/pipe; chown -hR 1001:1001 $D
 	ln -s $D "$H/odd\"}],\"x"; o=$(t "GET fs/list?path=$D&all=1" "GET fs/list?path=$R/uAdm1/Documents&all=1"); o2=$(t "GET fs/list?path=$D"); o3=$(t "GET fs/list?path=$H&all=1")
@@ -229,6 +233,7 @@ P
 	[ -n "$FSH_NOMUT" ] || mut "25" "the look at what was moved" $U 's2.st_dev != st.st_dev || s2.st_ino != st.st_ino) { dl_renameat' '0) { dl_renameat'
 	[ -n "$FSH_NOMUT" ] || mut "36" "the look that what is looked through is what was found" $U 'if (want && (st.st_dev' 'if (0 && (st.st_dev'
 	[ -n "$FSH_NOMUT" ] || mut "36" "the look at what went to the Trash" $X 'if (hid && (fstatat(t.ffd, tn, &s2' 'if (0 && (fstatat(t.ffd, tn, &s2'
+	[ -n "$FSH_NOMUT" ] || mut "37" "the record of what could not go back" $X 'if (!dl_renameat(t.ffd, tn, pd, name) || errno == ENOENT) unlinkat' 'dl_renameat(t.ffd, tn, pd, name); unlinkat'
 	[ -n "$FSH_NOMUT" ] || mut "36" "the look at what was put back" $X 'if (hid && (fstatat(pd, nm, &s2' 'if (0 && (fstatat(pd, nm, &s2'
 	[ -n "$FSH_NOMUT" ] || mut "28" "the secret names in a search" rudolfd.c 'fsu_never(&st) || (fsu_all && fsu_level(fp) < FSU_RO)) continue;
 				if (n >= 1000)' 'fsu_never(&st)) continue;

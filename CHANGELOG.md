@@ -76,6 +76,12 @@ Every change, newest first, for those who build and check Rudolf OS.
   18/18 (1/5 on main, its steps stopping at the third), `arcone165_ci.py` (Lite, WebKitGTK) 19/19; in `dlzip-check.yml`. Not done here: the
   page's window has no Extract to… and the disk's no Add (adding to an archive kept on the disk), a RAR's or a 7-Zip's file is previewed
   only once extracted, and Extract selected ticks files only (a folder's row has no tick).
+- **Passwords and keys in a home stay locked for every request of the desktop's to the account's folder** (plan-1.6.5 Part 18, item 1 h; rudolfd-home.inc,
+  rudolfd-fsuser.inc). The names File Explorer shows with a lock (.ssh, .gnupg, the keyring's files and the rest of that one list) are now refused by the
+  older home/... requests as well, and the folders above them are not moved, copied or deleted; a list names them and says nothing more. What the desktop
+  itself keeps in the home (.rudolf, the Trash, a large file while it is written) works as before, and an ordinary folder with such a file inside goes with
+  it. The antivirus's look at files brought in from an old computer says in the security log how many of them it could not read for this reason. Also: a hidden
+  file that changed on its way to the Trash and could not go back keeps its record there. homelock165_t.sh 33/33, homelock165_page.sh 13/13.
 - **Install beside another system no longer refuses its own download** (plan-1.6.5 Part 9, item 4; found by liveinst165-check.yml's qemu job, the
   first check to do such an installation with nothing stood in): besideinst.sh keeps the release in /persist/os/stickdl, and
   `bootfiles.sh verify`, which checks its boot image, did not have that place among the ones it takes images from, so every installation

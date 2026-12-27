@@ -226,7 +226,10 @@ static void fsut_put(struct req *r, const char *path)
 		if (bad) { e = bad; unlinkat(t.ifd, inf, 0); break; }
 		if (!dl_renameat(pd, name, t.ffd, tn)) {
 			/* (hidden: another thing put under that name since it was looked through goes back, as a move has it) */
-			if (hid && (fstatat(t.ffd, tn, &s2, AT_SYMLINK_NOFOLLOW) || s2.st_dev != st.st_dev || s2.st_ino != st.st_ino)) { dl_renameat(t.ffd, tn, pd, name); unlinkat(t.ifd, inf, 0); e = ESTALE; break; }
+			if (hid && (fstatat(t.ffd, tn, &s2, AT_SYMLINK_NOFOLLOW) || s2.st_dev != st.st_dev || s2.st_ino != st.st_ino)) {
+				/* (its name taken again meanwhile: it stays in the Trash, and its record with it, so it is counted there and not lost from view) */
+				if (!dl_renameat(t.ffd, tn, pd, name) || errno == ENOENT) unlinkat(t.ifd, inf, 0);
+				e = ESTALE; break; }
 			done = 1; break; }
 		e = errno; unlinkat(t.ifd, inf, 0); if (e != EEXIST) break;
 	}
