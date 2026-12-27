@@ -22,6 +22,12 @@ with zipfile.ZipFile(d + '/game.zip', 'w', zipfile.ZIP_DEFLATED) as z:
 with zipfile.ZipFile(d + '/many.zip', 'w') as z:
     for k in range(20003): z.writestr('f/%05d.txt' % k, 'x')
 open(d + '/notzip.zip', 'w').write('not a zip\n')
+# 1.6.5 (track A2 item 10): a ZIP protected by a password (the flag of its entries set; only the flag is read)
+with zipfile.ZipFile(d + '/locked.zip', 'w') as z:
+    z.writestr('a.txt', 'a'); z.writestr('b.txt', 'b')
+b = bytearray(open(d + '/locked.zip', 'rb').read()); i = b.find(b'PK\x01\x02')
+while i >= 0: b[i+8] |= 1; i = b.find(b'PK\x01\x02', i + 4)
+open(d + '/locked.zip', 'wb').write(bytes(b))
 EOF
 cp $A/game.zip /tmp/dlz-elsewhere-$$/game.zip; ln -s /tmp/dlz-elsewhere-$$/game.zip $A/link.zip; mkdir $A/folder.zip; ln -s /tmp/dlz-elsewhere-$$ $S/.accounts/u-evil
 chown -R 1000:1000 $A; trap 'rm -rf $T /tmp/dlz-elsewhere-$$' EXIT
@@ -37,6 +43,8 @@ o=$(t 'GET zip?name=link.zip&acct=u-ann' 'GET zip?name=game.zip&acct=u-evil')
 ok "4. a link to a ZIP elsewhere, an account's folder that is a link: refused" "$([ "$(echo "$o" | grep -c '^HTTP/1.1 403')" = 2 ] && echo 1)" "$o"
 o=$(t 'GET zip?name=folder.zip&acct=u-ann' 'GET zip?name=gone.zip&acct=u-ann' 'GET zip?name=notzip.zip&acct=u-ann')
 ok "5. a folder, a file not there: not found; not a ZIP: said so" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 404' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 404' && echo "$o" | sed -n 3p | grep -q '^HTTP/1.1 422 .*not a ZIP archive' && echo 1)" "$o"
+o=$(t 'GET zip?name=locked.zip&acct=u-ann')
+ok "5b. a ZIP protected by a password: said so in dlzip.sh's words, passed on whole (1.6.5, track A2 item 10)" "$(echo "$o" | grep -q '^HTTP/1.1 422 .*This archive is protected by a password\. Rudolf OS cannot open password-protected ZIP files yet\.' && echo 1)" "$o"
 o=$(t 'GET unzip?name=game.zip&acct=u-ann' 'POST unzip?name=link.zip&acct=u-ann' 'POST unzip?stop=1')
 ok "6. dl/unzip: GET refused, a link refused, Cancel with nothing running refused" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 403' && echo "$o" | sed -n 3p | grep -q '^HTTP/1.1 409' && echo 1)" "$o"
 o=$(t 'POST unzip?name=game.zip&acct=u-ann' 'GET home?acct=u-ann' 'GET home?acct=u-bob' wait 'GET unzipped' 'GET home?acct=u-ann')

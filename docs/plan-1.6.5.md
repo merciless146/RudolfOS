@@ -1126,6 +1126,25 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    without rudolfd say where they open (dlzip61.js DLZ_NO, as before). `arcformats165_t.js` (Chromium) 30/30, 1/26 on main;
    `arcformats165_ci.py` (Lite, WebKitGTK 2.52) 30/30; both in `dlzip-check.yml`. Not done here: File Explorer's *Extract here* stays ZIP's
    (item 11's one window); TAR.XZ, 7-Zip and RAR read on the disk by rudolf-unarc for TAR.XZ (rudolfd's requests: item 11). 10 is next.
+   **10, its first half (said): built (task A2, 2026-12-27, branch fx165-a2-zlock).** Nothing merged since had done it (main b74e473c). In the page
+   JSZip refuses an encrypted ZIP whole: Archive Manager said "This archive could not be read.", Extract here "This ZIP file could not be read.". On
+   the disk Rudolf OS's unzip is BusyBox's, which stops at the first encrypted entry ("zip flag 1 (encryption) is not supported"): the list read
+   as "not a ZIP, or damaged", or was cut short there; Info-ZIP's (the checks' machines) listed it whole and failed only at Extract. Now bit 0 of each
+   entry's flags is read from the ZIP's central directory (ZIP64's too; behind other bytes, as a self-extracting ZIP, by the end record's place):
+   in the page by `desktop/ziplock165.js` zipLocked, called from Archive Manager's open and extract (apps25a.js) and Extract here (files25.js
+   doUnzip, one line); on the disk by `dlzip.sh` zlocked, as the desktop user, through dd and od, one entry's 46 bytes held at a time, at most 64 MB
+   of directory (a ZIP64 of 70,000 entries: about 0.9 s with GNU's tools and BusyBox's), before the list and again before unpacking. Said the
+   same on both: "This archive is protected by a password. Rudolf OS cannot open password-protected ZIP files yet.", "(N of its M files)" when only
+   some are; rudolfd passes the sentence on as it does RAR's ("This archive ..."): no change to rudolfd. Archive Manager still lists the names and
+   sizes, as text; nothing is extracted, by any button. `ziplock165_t.js` (Chromium) 15/15, 4/14 on main (8 of its first 11 checks fail there);
+   `ziplock165_ci.py` (Lite) in `dlzip-check.yml`; `dlzip161_t.sh` 20 new checks with Info-ZIP's unzip and BusyBox's, `dlzip161api_t.sh` 5b.
+   **10, its second half (the password): not built; it needs a reader that decrypts.** BusyBox's unzip cannot, and Info-ZIP's takes a password only
+   on its command line (`-P`, which the item rules out) or from a terminal. The reader at hand is rudolf-unarc's libarchive (it reads ZipCrypto and,
+   built with a crypto library as Ubuntu's is, WinZip AES), with the password read from its standard input, never an argument; that means enabling
+   libarchive's ZIP reader in the confined program for encrypted ZIPs only, which the 1.6.4 plan says is to be judged first (Part 29). Then: a
+   password field in Archive Manager, the password in dlzip.sh's request file (0600, read once and removed, as the request is now), passed to
+   rudolf-unarc on its standard input; a wrong one said as such, nothing kept. Security-sensitive: a fresh Claude session's review. 14 is task FX's;
+   11 is next for task A2, unless the owner wants the password first.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -1144,6 +1163,9 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    From 9 (fx165-a2-formats, 2026-12-27): rudolf-files opens every archive (.tar, .tar.gz, .tgz, .gz, .tar.xz, .bz2, .zst, .rar, .7z) in Archive
    Manager, never in a text editor; a type nothing reads yet is said in Archive Manager's words with the Linux app that opens it offered. The test
    to pass: `iso/qt/shell2/arcformats165_steps.js`'s checks 1 to 21.
+   From 10's first half (fx165-a2-zlock, 2026-12-27): rudolf-files' Extract here of a ZIP protected by a password says "This archive is protected by
+   a password. Rudolf OS cannot open password-protected ZIP files yet." (rudolfd's dl/zip says it for one on the disk; for one in the page, read the
+   flag as `desktop/ziplock165.js` does) and makes no folder. The test to pass: `iso/qt/shell2/ziplock165_steps.js`'s checks 10 and 11.
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.

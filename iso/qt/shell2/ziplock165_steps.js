@@ -1,0 +1,61 @@
+// 1.6.5 (docs/plan-1.6.5.md Part 16, item 2; docs/plan-1.6.4.md, track A2 item 10): a ZIP protected by a password, said as such.
+// Archive Manager said "This archive could not be read." of one in the page, and File Explorer's Extract here "This ZIP file could
+// not be read." (JSZip refuses it whole). Now the flag is read from its central directory (desktop/ziplock165.js) and said at once:
+// "This archive is protected by a password. Rudolf OS cannot open password-protected ZIP files yet.", its names still listed,
+// nothing extracted. The steps taken in the desktop page, the same in Chromium (ziplock165_t.js) and on Lite
+// (iso/qt/webkit/ziplock165_ci.py). A module: STEPS is the page's code, as a string.
+//   await __zl165(dir) -> {checks: [[name, ok, detail]...]}  (COUNT checks)
+// The ZIPs: all, part and plain made by Info-ZIP's zip (-P, a made-up password: real ZipCrypto), hostile by Python with the flag set
+// on a made-up name, z64 the all ZIP with a ZIP64 end record, sfx the all ZIP behind 2 KB of other bytes. (no // comments in the page's code)
+const FX = {"all": "UEsDBAoACQAAAKutml10nwgVGQAAAA0AAAAFAAAAcy50eHQ8XWhiz11k4djwiS/rKTLDd2sEgK+qNT6bUEsHCHSfCBUZAAAADQAAAFBLAwQKAAkAAACrrZpdjE0C0BIAAAAGAAAACgAAAHN1Yi9pbi50eHRR8HxoeEebtPt9ZKXBevI2WzRQSwcIjE0C0BIAAAAGAAAAUEsBAh4DCgAJAAAAq62aXXSfCBUZAAAADQAAAAUAAAAAAAAAAQAAAKSBAAAAAHMudHh0UEsBAh4DCgAJAAAAq62aXYxNAtASAAAABgAAAAoAAAAAAAAAAQAAAKSBTAAAAHN1Yi9pbi50eHRQSwUGAAAAAAIAAgBrAAAAlgAAAAAA", "part": "UEsDBAoACQAAAKutml10nwgVGQAAAA0AAAAFAAAAcy50eHQlgVnuVVzYKq2RR9LseT3sMtqnsK5j8aX2UEsHCHSfCBUZAAAADQAAAFBLAwQKAAAAAACrrZpd5YUCpgwAAAAMAAAABQAAAHAudHh0cGxhaW4gd29yZHMKUEsDBAoAAAAAAKutml2MTQLQBgAAAAYAAAAKAAAAc3ViL2luLnR4dGlubmVyClBLAQIeAwoACQAAAKutml10nwgVGQAAAA0AAAAFAAAAAAAAAAEAAACkgQAAAABzLnR4dFBLAQIeAwoAAAAAAKutml3lhQKmDAAAAAwAAAAFAAAAAAAAAAEAAACkgUwAAABwLnR4dFBLAQIeAwoAAAAAAKutml2MTQLQBgAAAAYAAAAKAAAAAAAAAAEAAACkgXsAAABzdWIvaW4udHh0UEsFBgAAAAADAAMAngAAAKkAAAAAAA==", "plain": "UEsDBAoAAAAAAKutml3lhQKmDAAAAAwAAAAFAAAAcC50eHRwbGFpbiB3b3JkcwpQSwMECgAAAAAAq62aXQAAAAAAAAAAAAAAAAQAAABzdWIvUEsDBAoAAAAAAKutml2MTQLQBgAAAAYAAAAKAAAAc3ViL2luLnR4dGlubmVyClBLAQIeAwoAAAAAAKutml3lhQKmDAAAAAwAAAAFAAAAAAAAAAEAAACkgQAAAABwLnR4dFBLAQIeAwoAAAAAAKutml0AAAAAAAAAAAAAAAAEAAAAAAAAAAAAEADtQS8AAABzdWIvUEsBAh4DCgAAAAAAq62aXYxNAtAGAAAABgAAAAoAAAAAAAAAAQAAAKSBUQAAAHN1Yi9pbi50eHRQSwUGAAAAAAMAAwCdAAAAfwAAAAAA", "hostile": "UEsDBBQAAQAAAKutml2DFtyMAQAAAAEAAAAqAAAAPGltZyBzcmM9eCBvbmVycm9yPSJ3aW5kb3cuX196bDE2NT0xIj4udHh0eFBLAwQUAAEIAACrrZpdFSbb+wEAAAABAAAACQAAAGNhZsOpLnR4dHlQSwECFAMUAAEAAACrrZpdgxbcjAEAAAABAAAAKgAAAAAAAAAAAAAAgAEAAAAAPGltZyBzcmM9eCBvbmVycm9yPSJ3aW5kb3cuX196bDE2NT0xIj4udHh0UEsBAhQDFAABCAAAq62aXRUm2/sBAAAAAQAAAAkAAAAAAAAAAAAAAIABSQAAAGNhZsOpLnR4dFBLBQYAAAAAAgACAI8AAABxAAAAAAA=", "z64": "UEsDBAoACQAAAKutml10nwgVGQAAAA0AAAAFAAAAcy50eHQ8XWhiz11k4djwiS/rKTLDd2sEgK+qNT6bUEsHCHSfCBUZAAAADQAAAFBLAwQKAAkAAACrrZpdjE0C0BIAAAAGAAAACgAAAHN1Yi9pbi50eHRR8HxoeEebtPt9ZKXBevI2WzRQSwcIjE0C0BIAAAAGAAAAUEsBAh4DCgAJAAAAq62aXXSfCBUZAAAADQAAAAUAAAAAAAAAAQAAAKSBAAAAAHMudHh0UEsBAh4DCgAJAAAAq62aXYxNAtASAAAABgAAAAoAAAAAAAAAAQAAAKSBTAAAAHN1Yi9pbi50eHRQSwYGLAAAAAAAAAAtAC0AAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAawAAAAAAAACWAAAAAAAAAFBLBgcAAAAAAQEAAAAAAAABAAAAUEsFBgAAAAD///////////////8AAA==", "sfx": "IyEvYmluL3NoCmVjaG8gbWFkZS11cCBzZWxmLWV4dHJhY3RvcgpleGl0IDAKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQSwMECgAJAAAAq62aXXSfCBUZAAAADQAAAAUAAABzLnR4dDxdaGLPXWTh2PCJL+spMsN3awSAr6o1PptQSwcIdJ8IFRkAAAANAAAAUEsDBAoACQAAAKutml2MTQLQEgAAAAYAAAAKAAAAc3ViL2luLnR4dFHwfGh4R5u0+31kpcF68jZbNFBLBwiMTQLQEgAAAAYAAABQSwECHgMKAAkAAACrrZpddJ8IFRkAAAANAAAABQAAAAAAAAABAAAApIEAAAAAcy50eHRQSwECHgMKAAkAAACrrZpdjE0C0BIAAAAGAAAACgAAAAAAAAABAAAApIFMAAAAc3ViL2luLnR4dFBLBQYAAAAAAgACAGsAAACWAAAAAAA="};
+const COUNT = 13;
+const STEPS = String.raw`(function(){
+ const FX=${JSON.stringify(FX)};
+ const SAY='This archive is protected by a password. Rudolf OS cannot open password-protected ZIP files yet.';
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const until=async(f,ms)=>{const t=Date.now();while(Date.now()-t<(ms||10000)){let r=null;try{r=await f()}catch(e){}if(r)return r;await wait(40)}return null};
+ const closeAll=()=>wins.slice().forEach(w=>{try{w.close()}catch(e){}});
+ const put=(dir,name,k)=>{node(dir)[name]='data:application/zip;base64,'+FX[k];fsSave();return [...dir,name]};
+ const ci=(o,n)=>o&&o[Object.keys(o).find(k=>k.toUpperCase()==n.toUpperCase())];
+ const keys=dir=>Object.keys(node(dir)).sort().join('|');
+ const am=async before=>until(()=>wins.find(w=>!before.has(w)&&w.body&&w.body.querySelector('.al')&&w.body.querySelector('.stat')),8000);
+ const settle=async W=>{const st=W.body.querySelector('.stat');await until(()=>st.textContent&&!/^Reading/.test(st.textContent),15000);return st.textContent};
+ const listed=W=>[...W.body.querySelectorAll('.al tbody tr')].map(r=>r.children[1].textContent);
+ const viaOpen=async p=>{const before=new Set(wins);openPath(p);const W=await am(before);if(!W)return {W:null,said:'',listed:[]};const said=await settle(W);return {W,said,listed:listed(W)}};
+ const click=async(W,sel)=>{const st=W.body.querySelector('.stat'),was=st.textContent;W.body.querySelector(sel).click();await until(()=>st.textContent!=was&&!/^Extracting/.test(st.textContent),4000);return st.textContent};
+ const fold=(base,k)=>{const D=node(base);const n='ZL165_'+k.toUpperCase();D[n]={};fsSave();return [...base,n]};
+ const here=async(dir,name)=>{closeAll();const W=explorer(dir);const st=W.body.querySelector('.stat');const said=[];new MutationObserver(()=>said.push(st.textContent)).observe(st,{childList:true,characterData:true,subtree:true});
+  const k=pkey([...dir,name]);const row=await until(()=>[...W.body.querySelectorAll('[data-k]')].find(r=>r.dataset.k==k),5000);if(!row)return 'no row';
+  row.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:300,clientY:300}));const it=await until(()=>[...document.querySelectorAll('.cmi')].find(x=>/^Extract here/.test(x.textContent)),3000);if(!it)return 'no item';it.click();
+  await until(()=>said.some(s=>/^Extracted|protected by a password|could not be read/.test(s)),8000);await wait(200);return said.join(' | ')};
+ window.__zl165=async function(base){const C=[],ok=(n,c,d)=>C.push([n,!!c,c?'':JSON.stringify(d===undefined?null:d).slice(0,700)]);try{
+  closeAll();
+  let f=fold(base,'all'),p=put(f,'ALL.ZIP','all'),r=await viaOpen(p);
+  ok('1. a ZIP protected by a password, opened from File Explorer: Archive Manager says so at once (it said "could not be read"), its names still listed',r.W&&r.said==SAY&&r.listed.includes('📄 s.txt')&&r.listed.includes('📄 sub/in.txt'),{said:r.said,listed:r.listed});
+  let k0=keys(f),s=r.W?await click(r.W,'.ex'):'';
+  ok('2. ...Extract all: said again, nothing written',s==SAY&&keys(f)==k0,{s,k:keys(f)});
+  if(r.W){const c=r.W.body.querySelector('.al input[type=checkbox]');c&&(c.checked=true)}s=r.W?await click(r.W,'.es'):'';
+  ok('3. ...Extract selected, a file ticked: said, nothing written',s==SAY&&keys(f)==k0,{s,k:keys(f)});r.W&&r.W.close();
+  f=fold(base,'part');p=put(f,'PART.ZIP','part');r=await viaOpen(p);
+  ok('4. one with some of its files protected: how many said',r.W&&r.said=='This archive is protected by a password (1 of its 3 files). Rudolf OS cannot open password-protected ZIP files yet.',r.said);r.W&&r.W.close();
+  f=fold(base,'hostile');p=put(f,'NAMES.ZIP','hostile');r=await viaOpen(p);
+  const tags=r.W?r.W.body.querySelectorAll('.al img').length:-1;
+  ok('5. its names are untrusted: shown as text (a name that is markup makes no element and runs nothing), an accent whole',r.W&&r.said==SAY&&r.listed.includes('📄 <img src=x onerror="window.__zl165=1">.txt')&&r.listed.includes('📄 café.txt')&&tags==0&&typeof window.__zl165=='function',{said:r.said,listed:r.listed,tags});r.W&&r.W.close();
+  f=fold(base,'z64');p=put(f,'BIG64.ZIP','z64');r=await viaOpen(p);
+  ok('6. a ZIP64 one (its end record ZIP64\'s): said',r.W&&r.said==SAY&&r.listed.includes('📄 s.txt'),r.said);r.W&&r.W.close();
+  f=fold(base,'sfx');p=put(f,'SETUP.ZIP','sfx');r=await viaOpen(p);
+  ok('7. one behind other bytes (as a self-extracting ZIP is): said',r.W&&r.said==SAY,r.said);r.W&&r.W.close();
+  f=fold(base,'plain');p=put(f,'PLAIN.ZIP','plain');r=await viaOpen(p);
+  ok('8. a ZIP with no password opens as before',r.W&&/^2 file\(s\) in PLAIN\.ZIP$/.test(r.said)&&r.listed.includes('📄 sub/in.txt'),{said:r.said,listed:r.listed});
+  s=r.W?await click(r.W,'.ex'):'';const pl=node([...f,'PLAIN']);r.W&&r.W.close();
+  ok('9. ...and is extracted as before',/^Extracted 2 file\(s\) to PLAIN\./.test(s)&&ci(pl,'p.txt')=='plain words\n',{s,k:pl&&Object.keys(pl)});
+  f=fold(base,'here');put(f,'ALL.ZIP','all');k0=keys(f);s=await here(f,'ALL.ZIP');
+  ok('10. File Explorer\'s Extract here on one: said (it said "This ZIP file could not be read."), no folder left behind',s.includes(SAY)&&keys(f)==k0,{s,k:keys(f)});
+  f=fold(base,'here2');put(f,'PLAIN.ZIP','plain');s=await here(f,'PLAIN.ZIP');const pl2=node([...f,'PLAIN']);
+  ok('11. ...on a ZIP with no password: extracted as before',/Extracted 2 file\(s\) to PLAIN\./.test(s)&&ci(ci(pl2,'sub'),'in.txt')=='inner\n',{s,k:Object.keys(node(f))});
+  const nz=await zipLocked(dataToBlob('data:application/zip;base64,'+FX.plain)),nt=await zipLocked(new Blob(['not a zip at all']));
+  ok('12. zipLocked: nothing for a ZIP with no password or a file that is not a ZIP',nz===null&&nt===null,{nz,nt});
+  closeAll();ok('13. the windows closed again',!wins.some(w=>w.app=='archive'),wins.map(w=>w.app));
+ }catch(e){ok('the steps ran without an error',false,String(e&&e.stack||e))}return {checks:C}};
+})()`;
+module.exports = {STEPS, COUNT, FX};
