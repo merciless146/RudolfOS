@@ -32,7 +32,7 @@ static int one(const uint8_t *d, size_t n)
 int LLVMFuzzerTestOneInput(const uint8_t *d, size_t n) { return one(d, n); }
 static const char *const SEED[] = {
 	"\0GET /signin/google?code=4%2Fabc&state=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&iss=https%3A%2F%2Faccounts.google.com HTTP/1.1\r\nHost: 127.0.0.1:905\r\nCookie: a=b; rudolf_signin=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\r\nSec-Fetch-Mode: navigate\r\n\r\n",
-	"\6GET /signin/microsoft?error=access_denied&state=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa HTTP/1.1\r\nHost: 127.0.0.1:905\r\nCookie: rudolf_signin=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\r\n\r\n",
+	"\6GET /signin/microsoft?error=access_denied&state=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa HTTP/1.1\r\nHost: localhost:905\r\nCookie: rudolf_signin=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\r\n\r\n",
 	"\0GET /begin/00112233445566778899aabbccddeeff HTTP/1.1\r\nHost: 127.0.0.1:905\r\nOrigin: null\r\n\r\n",
 	"\0GET /begin/00112233445566778899aabbccddeeff/go HTTP/1.1\r\nHost: 127.0.0.1:905\r\nCookie: rudolf_signin=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\r\n\r\n", "\1code=a%20b&st%61te=x+y&state=z&=&&state",
 	"\2{\"a\":\"\\u00e9\\ud83d\\ude00\\n\",\"b\":[1,2,{\"a\":3}],\"error\":\"invalid_grant\",\"c\":-1.5e3,\"d\":null}", "\2{\"a\":123,\"a\":4}", "\2{\"a\":[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]}",

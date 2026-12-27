@@ -20,6 +20,7 @@ from trash_rd import Trash
 from phone_rd import Phones
 from btfiles_rd import BtFiles
 from cloud_rd import Clouds
+from oauth_rd import OAuth
 from share_rd import Share, SP as SHARE_SP
 from smbui_rd import SharePages
 from side_rd import Places
@@ -35,6 +36,7 @@ FILES = Files(D)   # (1.6.4, track NF, DIR/filesrd: File Explorer's own folder o
 DRIVES = Drives()   # (1.6.4 Part 20, track DP, DIR/drives: opening a drive inside this computer, answered as rudolfd's mount and disks: fixtures/drives_rd.py)
 PHONES = Phones()   # (1.6.4 Part 20, item 6, DIR/phone: phones and cameras by USB, answered as rudolfd-phone.inc does)
 SIDE = Places()   # (1.6.4 Part 20, item 9, DIR/side: every place File Explorer's sidebar shows at once: fixtures/side_rd.py)
+OAUTH = OAuth()   # (1.6.5 Part 14, item 1b, DIR/oauth: fixtures/oauth_rd.py)
 CLOUDS = Clouds()   # (1.6.4 Part 20, item 8, DIR/cloud: the account's clouds, answered as rudolfd-cloud.inc does)
 TRASH = Trash()   # (1.6.4 Part 20, item 5, DIR/trash: the Trash of the home and of every drive, answered as rudolfd-trash.inc does)
 BTFILES = BtFiles(os.path.join(D, 'dh'))   # (1.6.4 Part 20, item 7, DIR/btfiles: files by Bluetooth, answered as rudolfd-btfiles.inc does)
@@ -249,6 +251,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self.j({'ok': True})
             r = SIDE.test(m, b) if w == 'test/side' else SIDE.handle(m, w, q, b)
             if r: return self.j(r[1], r[0])
+        if rd('oauth') is not None and (w in ('oauth', 'test/oauth') or w.startswith('oauth/')):   # (1.6.5 Part 14, item 1b: fixtures/oauth_rd.py)
+            c, o = OAUTH.test(m, b) if w == 'test/oauth' else OAUTH.handle(m, w, q, b); return self.j(o, c)
         if rd('cloud') is not None and (w == 'cloud' or w.startswith('cloud/') or w == 'test/cloud' or w in ('fs/list', 'fs/tree', 'fs/trash', 'fs/delete') and CLOUDS.top_of((__import__('urllib.parse').parse.parse_qs(q).get('path') or [''])[0])):   # (1.6.4 Part 20, item 8, DIR/cloud: fixtures/cloud_rd.py; test/cloud's "event": a line of rudolfd's events, DIR/event)
             if w == 'test/cloud' and m == 'POST' and json.loads(b or b'{}').get('event'):
                 with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])

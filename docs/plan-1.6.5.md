@@ -766,7 +766,9 @@ has a token, nor has any request of rudolfd's an answer with one in it.
 1.2 or newer, no redirect followed, no proxy; Landlock (the name service's files; TCP out to 443 and 53 only, no port to be opened),
 seccomp, no capabilities, always on. It speaks only to the hosts in the table below, which are built into it. One run serves one sign-in.
 
-**The address the answer comes to: `http://127.0.0.1:905/signin/SERVICE`** (`google`, `microsoft`, `dropbox`), one port, always the same.
+**The address the answer comes to: `http://127.0.0.1:905/signin/google`, `http://localhost:905/signin/microsoft`, `http://localhost:905/signin/dropbox`**, one port,
+always the same. (First written here with 127.0.0.1 for all three. Step 3 read the forms' own pages again: Microsoft's does not take http with 127.0.0.1 and
+recommends `http://localhost`, and Dropbox's rule is "HTTPS except for localhost URIs". See "Step 3 as it was built".)
 - The usual advice is any free port (RFC 8252, 7.3). Two services do not allow it safely: Dropbox wants "the exact URI registered", and
   Microsoft says the port is ignored "*only* … for localhost redirect URIs", so not surely for 127.0.0.1. A fixed one is right for all three.
 - **Below 1024 on purpose:** only root may open such a port (`net.ipv4.ip_unprivileged_port_start`, 1024 here), so no program of an
@@ -776,8 +778,8 @@ seccomp, no capabilities, always on. It speaks only to the hosts in the table be
   shell) follow a service's redirect to it: tried in step 2. **(To check, step 4, when a page opens it: Oracle's own firewall set to
   "trusted only", which must say what it stops before the sign-in begins.)**
 - It is open only while a sign-in waits, so there is **one sign-in at a time** on the computer; a second is told so. Port taken: said, nothing begun.
-- `localhost` is the way out if a form refuses 127.0.0.1 (Dropbox's page names only "localhost" for http). Then [::1]:905 is opened too:
-  a browser may try it first. It is as safe, for the same reason.
+- `localhost` is as safe: only root can open port 905 at [::1] either. Rudolf OS opens 127.0.0.1's alone: a browser that tries [::1] first is refused there at once and
+  goes on to 127.0.0.1 (tried in the three engines, step 3).
 
 **The sign-in, step by step**
 1. `POST oauth/start?service=S&use=files|mail`. rudolfd finds the client ID (Rudolf OS's or the person's own; none: 409 `noid`, said
@@ -791,7 +793,7 @@ seccomp, no capabilities, always on. It speaks only to the hosts in the table be
    every program can read (`web/open`; /proc hides nothing here). N is worthless once a browser has
    the sign-in, and if another program came first the person's own browser is told the sign-in is spoiled, and it ends.
 3. The person signs in and says yes. The service sends Oracle back to `/signin/S?code=…&state=…`. Taken only if **all** hold: a GET with
-   `Host: 127.0.0.1:905`; the path of this service; one `state`, equal (compared in constant time); the cookie (which never counts alone: a browser does not keep cookies apart by
+   `Host` this service's own (`127.0.0.1:905` or `localhost:905`); the path of this service; one `state`, equal (compared in constant time); the cookie (which never counts alone: a browser does not keep cookies apart by
    port, so another program's page on 127.0.0.1 may see it or put one beside it; `state` decides); for Google `iss` equal to
    `https://accounts.google.com` (it always sends it); one `code`, printable, at most 2048 bytes; no `Origin`; and
    `Sec-Fetch-Mode`, where a browser sends it, `navigate`. Request at most 8 KB, 5 s, one at a time. Anything else gets 400 and changes nothing (20 of them end the sign-in).
@@ -816,7 +818,7 @@ each in the body; empty: forgotten). W belongs to the session that began it: fro
 | verifier, state, nonce, cookie, code | `rudolf-oauth`'s memory | the sign-in |
 | access token | memory of `rudolf-oauth` and of the program it is for | its hour (Dropbox: 4), or that program's end |
 | renewal token, permissions, the service's account | **the account's keyring**, `oauth-ID`, one entry | until removed, taken back or run out |
-| own client ID and secret | the account's keyring, `oauth-own-SERVICE` | until forgotten |
+| own client ID and secret | the account's keyring, `oauth-own-SERVICE`, sealed as the sign-ins are | until forgotten |
 | the list (service, use, name) | read from the keyring's entries; no file | |
 | Rudolf OS's client IDs | one file in the image, `/usr/share/rudolf/oauth-clients`; **empty** in the source | the release |
 
@@ -891,12 +893,12 @@ Files and mail are always two sign-ins, each asking for its own. At Microsoft it
 - **Google:** one project; Audience: External; the permissions `openid`, `email`, `…/auth/drive`, `https://mail.google.com/`; Clients: **Desktop app**. It asks for
   no return address. In "Testing" everyone has to sign in again after 7 days, so the testers' Google sign-ins will stop weekly until it is "In production".
 - **Microsoft:** needs a directory (a free Azure account makes one). Account types: "Accounts in any organizational directory and personal Microsoft
-  accounts". Platform: **Mobile and desktop applications**. The form does not take http with 127.0.0.1, so the address goes into the
-  **manifest**, `replyUrlsWithType`: `{"url":"http://127.0.0.1:905/signin/microsoft","type":"InstalledClient"}`. "Allow public client flows" is not
+  accounts". Then Authentication, Add a platform, **Mobile and desktop applications**, and the return address **`http://localhost:905/signin/microsoft`** (corrected in step 3: with
+  127.0.0.1 it would have had to go into the manifest). "Allow public client flows" is not
   needed for this way in **(to check at the form)**. Permissions, delegated: Graph `Files.ReadWrite`, `offline_access`, `openid`, `email`, `profile`; Outlook's `IMAP.AccessAsUser.All` and `SMTP.Send`.
   **No secret is made.**
 - **Dropbox:** "Scoped access", **Full Dropbox**; the five permissions above, ticked **before** anyone signs in; redirect URI
-  `http://127.0.0.1:905/signin/dropbox`, or with `localhost` if it is refused (say which: one word in the code). It begins with the owner's own account only: "Enable additional users" for the rest.
+  **`http://localhost:905/signin/dropbox`** (corrected in step 3); "Allow public clients" stays on. It begins with the owner's own account only: "Enable additional users" for the rest.
 - What comes back to the project is each app's ID (Google: and its "secret"). See the first choice below for where they go; never into a chat, an issue or a commit.
 
 **For the owner to decide or overrule**
@@ -928,10 +930,39 @@ Its files: `rudolf-oauth.c`; `rudolf-netprog.h` (libcurl and the confinement, mo
   item 4 and Part 12 item 1: this is the way in.**
 - **An entry that does not open** (another computer's keyring brought here, `oauth.key` lost) is listed as `unreadable`, and can only be taken away.
 - **The label in the keyring** ("Sign-in to Google (files)") has no name in it: labels are on a command line on their way there.
-- **Left for later steps:** `oauth/own` and the build's `OAUTH_CLIENTS` (3); the pages `rudolf-oauth` shows are in English, their nine languages with
+- **Left for later steps:** `oauth/own` and the build's `OAUTH_CLIENTS` (3: built, below); the pages `rudolf-oauth` shows are in English, their nine languages with
   the screens' words (4); Oracle's firewall and its offer to save a password (4); the note in the dialog that deletes an account (4). The requests are in
   no window's list (`winapi.py`), so with rudolfd's confinement on, a page that asks is refused until step 4 adds them.
 - **Tests:** `oauth165_t.sh` (54, and 16 with a protection taken out in turn), its `OA_WEB=1` (the three engines, 12), `oauthfuzz165_t.sh`; workflow "Shared sign-in".
+
+##### Step 3 as it was built: "Use my own ID" (Claude, 2026-12-27)
+Its files: `rudolfd-oauth-keep.inc` (`accounts oauth-own SERVICE`; `oa_shape`, `oa_owns`, `oa_client`), `rudolfd-oauth.inc` (`POST oauth/own`; `GET oauth` says each
+service's `own`), `rudolf-portal`'s `oauth-own-SERVICE` keys, `desktop/ownid165.js` (the window with the three guides, in nine languages) and
+`iso/systools/oauthids.py` (Rudolf OS's own IDs at a release's build).
+- **The person's ID comes before Rudolf OS's.** It is sealed as the sign-ins are, so its secret cannot be read in the keyring and no program of the account can
+  put another ID in its place. One that does not open here (another computer's) is said (`ownlost`), never passed over for Rudolf OS's.
+- **What is typed is looked at first** (`badid`, `badsecret`, `nosecret`): a secret pasted where the ID belongs is found there and not at a sign-in that fails. Google's
+  secret is asked for: its page calls it "Optional" in the request, but the form makes one with every desktop app. Microsoft's and Dropbox's is refused, being never sent.
+- **Forgotten or changed, the sign-ins made with it go on**: each has its own ID with it. The answer says how many there are. A secret made anew at Google and typed again
+  is used by the sign-ins there are (the same for Rudolf OS's own in a newer release).
+- **For Google the guide uses "Personal mode"** (console.cloud.google.com/auth/overview/personal), which Google made for one person's own app: no "unverified app" screen, no
+  7 days, no limit of users; only the Google account that made it can sign in, and it can never become an app for others. **So Rudolf OS's own registration must not be
+  made in Personal mode.** **(To check, with the owner's own account: that it allows the whole Drive's permission; no page of Google's says so in words.)**
+- **The four points left to step 3.** (1) Google, giving back: read in a summary only, "all clients registered under that project": as the design took it. (2) Dropbox's
+  `auth/token/revoke`: "this disables that refresh token, as well as any other access tokens for that refresh token": right as built. (3) `files.metadata.write`: in Dropbox's own sample
+  answers. (4) The manifest's `InstalledClient`: of the old format; not needed any more with `localhost`.
+- **Not settled by any page (to check at the first real sign-in):** that Microsoft lets an app ask for permissions its registration does not list (the guide leaves that step out), and
+  whether mail with Google needs its API enabled (Part 12, before Dasher's guide says anything).
+- **Rudolf OS's own IDs** (the first choice above): the owner puts them in the GitHub secret **`OAUTH_CLIENTS`** of the "release" environment, a line each: `google ID SECRET`, `microsoft ID`,
+  `dropbox ID`. The release's build checks them and writes them into the image; without the secret the image's list is empty, as today. A line that is not right stops the build, said by its number only.
+- **Nothing opens the window yet.** The page's list (`winapi.py`) has `oauth` and `oauth/own` now; `oauth/start` and the rest stay refused until step 4.
+- **Tests:** `oauth165_t.sh` (68, and 20 with a protection taken out in turn), its `OA_WEB=1` (12), `ownid165_t.js` on Chromium (16), Lite and Native (16 each; Native's picture within 0.9 % of
+  Chromium's); the workflow "Shared sign-in".
+
+Read for step 3, beside the pages below: Google: [getting started](https://support.google.com/cloud/answer/15544987), [audience, Personal mode](https://support.google.com/cloud/answer/15549945).
+Microsoft: [return addresses](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url), [the manifest's old and new format](https://learn.microsoft.com/en-us/entra/identity-platform/azure-active-directory-graph-app-manifest-deprecation),
+[registering](https://learn.microsoft.com/en-us/graph/auth-register-app-v2), [the code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow). Dropbox: [OAuth guide](https://docs.dropboxapi.com/dropbox-api/docs/oauth),
+[token/revoke](https://docs.dropboxapi.com/dropbox-api/api-reference/user-endpoints/auth/token-revoke), [authorization](https://docs.dropboxapi.com/dropbox-api/docs/get-started/authorization).
 
 **The steps after this one:** 2, the sign-in itself (`rudolf-oauth`, the keeper, `oauth/*`, the stand-ins); 3, "Use my own ID" and its three guides;
 4, the screens. A PR each, each reviewed by a fresh Claude session. Until Part 14 or 12 uses it, nothing offers it.
@@ -943,7 +974,7 @@ Its files: `rudolf-oauth.c`; `rudolf-netprog.h` (libcurl and the confinement, mo
 [registering](https://learn.microsoft.com/en-us/graph/auth-register-app-v2), [IMAP and SMTP](https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth). Dropbox: [authorization](https://docs.dropboxapi.com/dropbox-api/docs/get-started/authorization),
 [offline access](https://dropbox.tech/developers/using-oauth-2-0-with-offline-access), [PKCE](https://dropbox.tech/developers/pkce--what-and-why-), [permissions](https://dropbox.tech/developers/migrating-app-permissions-and-access-tokens), [limits](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide).
 The standards (known, not read again for this): [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252), [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207). Not read whole: Google's page on giving back (a summary of that part only), and Dropbox's own page for
-`auth/token/revoke`. `files.metadata.write` and the manifest's `InstalledClient` are from Claude's own knowledge: step 3 checks all four again before writing the guides.
+`auth/token/revoke`. `files.metadata.write` and the manifest's `InstalledClient` were from Claude's own knowledge: step 3 checked all four again (above).
 
 ### Part 15. Games with anti-cheat (the owner, 2026-12-23: "Yes. Write it up as part of 1.6.5")
 From the owner's handwritten plan "for kernel-based anti-cheat compatibility". Its goal: the anti-cheat works on Rudolf OS's 6.18
@@ -1642,8 +1673,8 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 4. **Part 1**: full measured boot. Not before a stable release has carried 1.6.4's PCR 7 step. If that is not out yet, go on with 5.
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
    computer only, the token in the keyring, renewed and given back; "Use my own ID". Reviewed by a fresh Claude session.
-   *Status, 2026-12-26 (task SI): step 1 of 4, the design, is merged (#1552). Step 2, the sign-in itself, is built against stand-ins and waits on
-   the merge of its PR; nothing offers it yet ("Step 2 as it was built", at Part 14's end). Next: step 3, "Use my own ID".*
+   *Status, 2026-12-27 (task SI): steps 1 and 2 of 4, the design and the sign-in itself, are merged (#1552, #1579; reviewed). Step 3, "Use my own ID", is
+   built and waits on the merge of its PR; nothing opens it yet ("Step 3 as it was built", at Part 14's end). Next: step 4, the screens.*
 6. **Part 14**, items 2 to 7. Before Dasher: it is smaller, and File Explorer's Cloud is there already.
 7. **Part 12, Dasher**: item 1 with item 8's test server, 3, 4 and 5 (before any real account in a beta), then 6 and 7; 6b
    (end-to-end encryption) last, reviewed by a fresh Claude session: Google's review need not wait for it. Items 5 to 7 of this list come before the speed work because Google's review can only be asked for when both work.

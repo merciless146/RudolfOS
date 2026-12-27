@@ -206,7 +206,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolf-unarc.c systools/addunarc.sh) | sha256sum 
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-phone.inc sys/rudolf-phone.h sys/rudolf-drives-phone.inc sys/rudolf-phonefs.c systools/addphone.sh) | sha256sum | cut -c1-16)   # (1.6.4 Part 20, item 6: phones and cameras by USB)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-btfiles.inc sys/rudolf-drives-obex.inc sys/rudolf-obex.c systools/addobex.sh) | sha256sum | cut -c1-16)   # (1.6.4 Part 20, item 7: files by Bluetooth)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-cloud.inc sys/rudolf-drives-cloud.inc sys/rudolf-davfs.c systools/addcloud.sh) | sha256sum | cut -c1-16)   # (1.6.4 Part 20, item 8: cloud storage)
-BSRC=$( (echo "$BSRC"; cat sys/rudolfd-oauth.inc sys/rudolfd-oauth-keep.inc sys/rudolf-oauth.c sys/rudolf-netprog.h systools/addoauth.sh) | sha256sum | cut -c1-16)   # (1.6.5 Part 14, item 1b: the shared sign-in)
+BSRC=$( (echo "$BSRC"; cat sys/rudolfd-oauth.inc sys/rudolfd-oauth-keep.inc sys/rudolf-oauth.c sys/rudolf-netprog.h systools/addoauth.sh; [ ! -s "$OAUTH_CLIENTS_FILE" ] || cat "$OAUTH_CLIENTS_FILE") | sha256sum | cut -c1-16)   # (1.6.5 Part 14, item 1b: the shared sign-in, and Rudolf OS's own IDs with the services: systools/oauthids.py)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-fsuser.inc sys/rudolfd-trash.inc sys/rudolfd-fswatch.inc sys/rudolfd-fsperm.inc sys/rudolfd-games.inc) | sha256sum | cut -c1-16)   # (1.6.4 Part 20: File Explorer's requests as the account's user, the drives' Trash, its folders watched, permissions, its game library)
 # (1.6.4 Part 4, step 2: rudolfd's own .inc files the list above had missed -- a change to one of them alone rebuilt nothing --
 #  and full-disk encryption's requests)
@@ -533,6 +533,9 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	[ -f /usr/share/alsa/ucm2/ucm.conf ] || { echo "alsa-ucm-conf is missing on the build machine (apt-get install alsa-ucm-conf)"; exit 1; }
 	sudo rm -rf "$W/broot/usr/share/alsa/ucm2"; sudo mkdir -p "$W/broot/usr/share/alsa"; sudo cp -a /usr/share/alsa/ucm2 "$W/broot/usr/share/alsa/"
 	sudo cp -a sys/root/. "$W/broot/"
+	# 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): Rudolf OS's own IDs with Google, Microsoft and Dropbox, from the release's secret
+	# OAUTH_CLIENTS (systools/oauthids.py checked it); without it the source's own file stays, which has none
+	[ ! -s "$OAUTH_CLIENTS_FILE" ] || sudo install -o root -g root -m 0644 "$OAUTH_CLIENTS_FILE" "$W/broot/usr/share/rudolf/oauth-clients"
 	# 1.4.4: what no longer belongs in the base layer (systools/base-remove.txt)
 	grep -v '^#' systools/base-remove.txt | while read -r x; do [ -n "$x" ] || continue; case "$x" in /*|*..*) echo "base-remove.txt: bad path $x"; exit 1;; esac
 		if [ -e "$W/broot/$x" ] || [ -L "$W/broot/$x" ]; then sudo rm -rf "$W/broot/$x"; echo "removed from the base layer: $x"; fi; done

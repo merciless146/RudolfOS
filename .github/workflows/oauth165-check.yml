@@ -2,6 +2,7 @@
 #   host:     the whole chain (rudolfd's requests, rudolf-rootd confined, the accounts helper, a release build of rudolf-oauth, the real keyring), every
 #             refusal, the tokens looked for everywhere, and each protection taken out in turn (iso/qt/host/oauth165_t.sh); the readers fuzzed with ASan
 #             and UBSan (oauthfuzz165_t.sh); rudolf-davfs, whose network and confinement code rudolf-oauth shares (cloud164_t.sh)
+#   page:     "Use my own ID" (desktop/ownid165.js) in Chromium, on Lite and on Native, drawn as Chromium draws it (ownid165_t.js, ownid165_ci.py)
 #   engines:  the whole sign-in in Oracle's real tabs, a window of Chromium's and WebKitGTK (OA_WEB=1)
 name: Shared sign-in
 on:
@@ -10,6 +11,7 @@ on:
     paths: ['iso/sys/rudolf-oauth.c', 'iso/sys/rudolf-netprog.h', 'iso/sys/rudolfd-oauth.inc', 'iso/sys/rudolfd-oauth-keep.inc', 'iso/sys/rudolf-accounts.c', 'iso/sys/rudolf-davfs.c', 'iso/sys/rudolf-confine.h',
       'iso/sys/rudolf-rootd.c', 'iso/sys/rudolf-rootd-confine.h', 'iso/sys/rudolf-portal.c', 'iso/sys/rudolfd-cloud.inc', 'iso/sys/root/usr/share/rudolf/oauth-clients', 'iso/systools/addoauth.sh',
       'iso/shell/shell.js', 'iso/qt/host/oauth165_t.sh', 'iso/qt/host/oauthfuzz165_t.sh', 'iso/qt/host/fuzz/oauth_fuzz.c', 'iso/qt/host/fixtures/oauth*', 'iso/qt/host/fixtures/fxdriveapi.c',
+      'desktop/ownid165.js', 'iso/systools/oauthids.py', 'iso/qt/shell2/ownid165*', 'iso/qt/webkit/ownid165_ci.py', 'iso/qt/native/ownid165_t.js', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-webkit.c',
       '.github/workflows/oauth165-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -46,3 +48,31 @@ jobs:
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: The whole sign-in in Oracle's real tabs, a window of Chromium's and WebKitGTK
         run: sudo env "PATH=$PATH" PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" NODE_PATH="$PWD/node_modules" OA_WEB=1 sh iso/qt/host/oauth165_t.sh
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool imagemagick faketime libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 glib-networking libxcursor-dev python3-pil fonts-dejavu-core >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: Rudolf OS's own grey, unhinted text setting, for all three (1.6.4 Part 27)
+        run: sh iso/qt/native/fontgrey.sh
+      - name: The page is the one its sources build
+        run: cp iso/www/index.html /tmp/p.html && (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null) && cmp /tmp/p.html iso/www/index.html
+      - name: Use my own ID in Chromium, with its pictures
+        run: node iso/qt/shell2/ownid165_t.js "" $PWD/own/page
+      - name: On Lite
+        if: always()
+        run: |
+          gcc -O2 -w -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0); Xvfb :96 -screen 0 1366x768x24 -nolisten tcp >/dev/null 2>&1 &
+          timeout 3 tail -f /dev/null || true
+          mkdir -p own/lite && cd own/lite && DISPLAY=:96 LIBGL_ALWAYS_SOFTWARE=1 python3 ../../iso/qt/webkit/ownid165_ci.py ../../rudolf-webkit
+      - name: On Native, drawn as Chromium draws it
+        if: always()
+        run: NODE_PATH=$PWD/node_modules SAME_SCRIPT=ownid165_t.js SAME_PORT=8845 SAME_DSP=:97 sh iso/qt/native/same_t.sh $PWD/own/native
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: ownid165, retention-days: 7, path: own, if-no-files-found: ignore}
