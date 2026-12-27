@@ -7,6 +7,7 @@ name: Release key switch check
 on:
   workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/systools/**', 'iso/trusted-keys.txt', 'iso/qt/host/keyswitch_t.sh', 'docs/secure-boot.md',
             'docs/plan-1.6.3.md', '.github/workflows/keyswitch-check.yml']
   push:
@@ -15,10 +16,11 @@ on:
             'docs/plan-1.6.3.md', '.github/workflows/keyswitch-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   tool:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -37,6 +39,7 @@ jobs:
       - name: keyswitch_t.sh
         run: sh iso/qt/host/keyswitch_t.sh
   deadcheck:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -57,7 +60,7 @@ jobs:
           cp "$RUNNER_TEMP/trusted-keys.good" iso/trusted-keys.txt
           echo "deadcheck refuses a key list the tools cannot read, so the new gate is live"
   signing-key:
-    if: github.event_name == 'push'
+    if: github.event.action != 'closed' && (github.event_name == 'push')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release

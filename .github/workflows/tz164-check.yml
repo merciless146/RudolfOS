@@ -6,14 +6,16 @@ name: The system's time zone (1.6.4)
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-power.c', 'iso/sys/rudolf-root.h', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd.c', 'iso/sys/root/sbin/rudolf-init',
       'iso/qt/host/tz164_t.sh', '.github/workflows/tz164-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   tz:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
