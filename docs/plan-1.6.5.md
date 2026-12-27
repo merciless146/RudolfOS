@@ -1287,6 +1287,7 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
 3. **File Explorer as a native program** (track NF; item 17 of that list): steps 2 to 5. Step 1 is in 1.6.4, built and tested but
    **opened by nothing**; 1.6.4's Native uses the page's File Explorer. Each PR wants a fresh Claude session's review.
    What it must match from task A2's changes (2026-12-25): nothing yet (fx165-a2-lsrace changes no part of File Explorer).
+   What it must match from task FT's (2026-12-27): Pause and Go on in every copy and move, with all of Part 18, item 8 c.
    From 7(c) (fx165-a2-refresh, 2026-12-26): rudolf-files must not walk the whole home to see what changed; it reads again the folders it
    has open (home/list, one level), never those its own fs/watch stream tells about, and takes nothing for deleted from a listing cut short.
    From 8 (fx165-a2-big, 2026-12-26): a folder of 20,000 items shows its first rows at once and scrolls to its end; only the rows in view are
@@ -1949,6 +1950,34 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
    copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
    sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.
+   - a. **Built** (task FT, 2026-12-27, branch ft165-pause): `desktop/xpause165.js` (xpJob, a gate at which every copy and move waits), called by `xfer61.js`, `xsame165.js`, `xswap165.js`,
+     `files25.js` and `deskxfer61.js`. No request of rudolfd's is changed: a large file is read on with a Range, and fs/write's pieces are what they were.
+   - b. **Where it stops:** a file on its way to a drive, after the piece in hand (8 MB or a little more, as the engine hands them over); one on its way into the home, where the reading is; up to 8 MB
+     from drive to drive, after that file; within the home, between two files, or after up to 32 that replace others. Nothing is held open meanwhile, no request, no file, no lock on the save. What was put
+     into the home is written to the disk before the window says "Paused".
+   - c. **What a pause makes likelier**, since hours go by. Once a transfer was paused:
+
+     | Meanwhile | What happens when it goes on |
+     |---|---|
+     | anything at all | a file that was in the middle is compared with its source by SHA-256, a copy too; one that differs is not left there |
+     | the source was changed, or is shorter or longer | said, not copied; a move moves nothing |
+     | another program made a file of that name | not written over (fs/write would), not deleted afterwards; said |
+     | another transfer copies a file of that name to that folder | beside it: two transfers never write to one name (`xpClaim`, in every window) |
+     | a file of a move's original was changed, or one added | everything is copied, the original stays, and that is said |
+     | a person put something into the new folder, or wrote on in a file there, then Cancel | only what the transfer put there goes, as it put it; the rest stays, and that is said |
+     | the drive was taken out | the same as with one running: said, a move's originals are where they were. The same drive in again: it goes on |
+     | something else was cut or copied | it stays on the clipboard |
+
+   - d. **Pause is greyed** while what is there is counted, a large file is copied or compared by rudolfd in one request, and a move's originals are taken away. Compressing and Delete have none.
+   - e. **Signing out, shutting down, or the window closed** ends it as Cancel does, as with one running; the window says the first two. Sleep changes nothing.
+   - f. **Found, not changed** (main has all of it): a move that only runs, never paused, does not look whether its original changed after it was copied, and its Cancel takes the new folder away with
+     what a person put into it meanwhile; the checks in c could be made then too. "Copying 3 items", "1 of 3" and the time left are in English in every language. On Native, closing the File Explorer
+     window a transfer was started in ends the transfer.
+   - g. **Choices for the owner to overrule:** a paused transfer that is signed out of is not asked about, as a running one is not; a move whose original changed keeps the original.
+   - h. Tests: `xpause165_t.js` 35/35 (Chromium; its window in nine languages, both sizes, light and dark), `xpause165_ci.py` 36/36 (Lite), `native/xpause165_t.js` 36/36, `host/xpause165_t.sh`: rudolfd's own
+     answers 3/3, then the page's 35 against them on ext4. In `xfer-check.yml`.
+     Speed, against the stand-in, never paused: 5,000 small files from one drive to another 23.9 s (main 23.9); one of 2 GB 212 s (main 180), one run each on a busy machine, so one of 1 GB again, in
+     turns: 89.5, 77.8 and 104.1 s (main 91.3 and 81.7 s).
 9. **Open in Terminal** in the right-click menu, of a folder and of the empty part of one: the Terminal in that folder. In the home the Linux terminal (Debian, where it is set up), else
    the Command Prompt; the folder's path is handed over as data, never put into a command line (a folder named `$(reboot)` or `; rm -rf` is only a name: a test for each). Where Debian does not see the
    place (a drive it was not given, the disk's own folders), the item is not there. Nothing Debian may reach is widened.

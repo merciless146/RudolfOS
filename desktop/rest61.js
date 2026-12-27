@@ -34,7 +34,7 @@ function restBlock(){
  if([...REST.ctx].some(c=>c.state=='running'))return 'playing sound';
  if([...REST.tracks].some(t=>t.readyState=='live'))return 'recording';
  if([...REST.pcs].some(c=>c.connectionState!='closed'&&c.signalingState!='closed'))return 'in a call';
- if(REST.xf>0)return 'a transfer';
+ if(REST.xf>0||wins.some(w=>w.xfer&&!w.xfer.end))return 'a transfer';   /* (one within the home, paused, has no request going) */
  try{if(typeof DLN=='object'&&(DLN.busy||DLN.ing>0||DLN.pend.some(x=>/^(wait|check|approve|run|go)$/.test(x.st))))return 'a download'}catch(e){}
  if(REST.inflight>0)return 'a request still going';
  if(Date.now()-REST.job<20000)return 'a job running';

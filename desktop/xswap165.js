@@ -120,7 +120,7 @@ const rrAt=(M,d,n)=>{const f=M.get(d);return f?f.get(n):undefined};
 /* a batch replaced on a drive. Each gets .ok, or .why; .ent the Trash's entry, .w the new file as it is then */
 async function rrPutR(B,move,j,C){const n=B.some(x=>x.fin)?1:4;
  /* 1, 2: the new file whole beside the old one, and checked */
- await rpEach(B,n,async x=>{if(j.cancel){x.why='stopped';return}x.o=xfRJoin(x.to,x.D.n);j.set(x.D.n);
+ await rpEach(B,n,async x=>{await j.gate();if(j.cancel){x.why='stopped';return}x.o=xfRJoin(x.to,x.D.n);j.set(x.D.n);
   if(move&&x.f.src&&await rrOne(C,x)){x.direct=true;return}
   let got=0;x.tmp=xfRJoin(x.to,rrTmp(x.D.n,'new'));try{await xfToR(x.f,x.tmp,j,b=>{got+=b;j.bytes+=b;j.set()},2)}catch(e){rrStop(x,j,e);j.bytes+=Math.max(0,x.f.size-got)}});
  /* 3: looked at again */
@@ -142,7 +142,7 @@ async function rrPutR(B,move,j,C){const n=B.some(x=>x.fin)?1:4;
 async function rrPutBack(x,P){const k=x.t.at(-1),go=()=>{if(isDir(P)&&rpOwn(P,k))delete P[k]};if(x.way!='disk'||typeof hdOn!='function'||!hdOn())return go();
  const r=hdRel(hdHomeParts(rpC(x.t))),a=HD.acct;await rpChain(async()=>{if(HD.snap.has(r)){await rpRm(a,r);HD.snap.delete(r)}go()})}
 /* a batch replaced in the account's files, from a drive or from outside */
-async function rrPutC(B,j){for(const x of B){if(j.cancel){x.why='stopped';continue}const P=dirOf(x.d),n=x.d.at(-1);let got=0;j.set(pName(x.d));
+async function rrPutC(B,j){for(const x of B){await j.gate();if(j.cancel){x.why='stopped';continue}const P=dirOf(x.d),n=x.d.at(-1);let got=0;j.set(pName(x.d));
   try{if(!isDir(P))throw new Error('its folder is not there any more');const v=await xfToVal(x.f,n,j,b=>{got+=b;j.bytes+=b;j.set()},2),h=x.way=='disk'?await xfSha(hdBytes(v)):1;if(!h)throw new Error('it could not be checked');
    const t=uniq(P,rrTmp(n,'new'));P[t]=v;x.t=[...x.d.slice(0,-1),t];x.sum=h;if(x.f.mtime>0&&typeof META=='object')META[pkey(['',...x.t])]={c:Date.now(),m:x.f.mtime,o:typeof uname=='function'?uname():''}}
   catch(e){rrStop(x,j,e);j.bytes+=Math.max(0,x.f.size-got)}}
@@ -157,7 +157,7 @@ async function rrPutC(B,j){for(const x of B){if(j.cancel){x.why='stopped';contin
 /* what the question answered with Replace, after xfRun put the others where they go: q (rrAsk's), stop: that was stopped or failed, so nothing here
    is begun; did: how many files it was. → {msg, details, ok, stopped, n} */
 async function rrDo(q,{dest,move,j,cx,stop,did}){const R=dest.s=='R',L=q.reps.filter(x=>!x.f.skip),kept=[],unw=[],m=[],det=[],C=new Map(),nm=x=>R?x.D.n:pName(x.d);
- if(stop)return{msg:'',details:[],ok:false,stopped:false,n:0};j.i=did;
+ if(stop)return{msg:'',details:[],ok:false,stopped:false,n:0};j.i=did;if(!R&&!j.before)j.before=async()=>{fsSave();await rpSettle()};   /* (item 8) */
  for(let a=0;a<L.length&&!j.cancel;){const B=[];let z=0;while(a<L.length&&B.length<32&&(!B.length||z+L[a].f.size<=64*1048576)){z+=L[a].f.size;B.push(L[a++])}
   if(R)await rrPutR(B,move,j,C);else await rrPutC(B,j);
   /* a move: the original goes last, and only where its copy has the name */
