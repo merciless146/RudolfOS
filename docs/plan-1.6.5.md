@@ -128,6 +128,12 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    zram and swap tuned so memory pressure does not freeze the desktop; USB autosuspend off for keyboards and mice; a short boost
    of the CPU on input on battery-friendly governors. Each measured with `kernel-tuning.yml`; nothing here weakens Secure Boot,
    lockdown or module signing.
+   **The desktop above background work: built** (task LC, `lag165-prio`): the desktop, its pages, the X server and rudolf-display at priority -5
+   (`/usr/lib/rudolf/desktop-first`); nothing real-time. With the processors taken, the desktop behind a dragged window is drawn again in 7 ms instead of 11 to 12,
+   the slow letters and Start menus come 3 to 13 ms sooner, and the programs beside it lose about 1 % at most. **`preempt=full`: measured and left out**,
+   no gain. Numbers in `docs/latency-1.6.5.md`. The compositor's small real-time slice waits for the compositor (Part 11). **Still to do:** BFQ
+   on spinning disks (it is not in the kernel today), zram and swap (tuned and measured in 1.6.1; to be looked at with the native desktop), USB autosuspend,
+   the processor's boost on input (needs real hardware: QEMU has no frequency driver).
 7. **Checked where people feel it (the owner's hardware):** typing, dragging windows, the Start menu and a game on the HP desktop
    and the Dell, before and after; the numbers from item 1 alongside.
 - **Who:** Claude (items 1, 2, 4, 6 and the reviews); Freebuff (items 3 and 5). **Order:** 1 first; then 4 and 6 (small and

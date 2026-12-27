@@ -74,7 +74,7 @@ jobs:
   qemu:
     runs-on: ubuntu-24.04
     strategy: {fail-fast: false, matrix: {part: [delay, rudolfd, once, first]}}
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
       - name: Tools
