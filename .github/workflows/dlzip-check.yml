@@ -12,7 +12,7 @@ name: ZIP on the disk check
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/root/usr/lib/rudolf/dlzip.sh', 'iso/sys/rudolfd-dlzip.inc', 'iso/sys/rudolfd.c', 'desktop/dlzip61.js', 'desktop/dl27.js', 'desktop/bring62.js', 'desktop/base_v24.html', 'iso/qt/shell2/avlabel163_t.js',
+    paths: ['iso/sys/root/usr/lib/rudolf/dlzip.sh', 'iso/systools/busybox.config', 'desktop/apps25a.js', 'iso/sys/rudolfd-dlzip.inc', 'iso/sys/rudolfd.c', 'desktop/dlzip61.js', 'desktop/dl27.js', 'desktop/bring62.js', 'desktop/base_v24.html', 'iso/qt/shell2/avlabel163_t.js',
       'desktop/files25.js', 'iso/www/index.html', 'iso/qt/host/dlzip161_t.sh', 'iso/qt/host/dlzip161api_t.sh', 'iso/qt/host/dlzip164_t.sh', 'iso/qt/host/fixtures/dlzipapi.c',
       'iso/qt/shell2/dlzip61_t.js', 'iso/qt/shell2/zipnames163_t.js', 'iso/qt/shell2/signoutreq164_t.js', 'desktop/btfiles64.js', 'desktop/cloud64.js', 'iso/qt/shell2/zipref164_t.js', 'iso/qt/shell2/zipbomb164_t.js', 'iso/qt/shell2/tarsafe164_t.js', 'iso/qt/shell2/xundo164_t.js', 'iso/qt/shell2/xcase164_t.js', 'desktop/rename56.js', 'desktop/shell25.js', 'desktop/oneapp59.js', 'desktop/a11y25.js', 'desktop/home56.js', 'desktop/apps25a.js', 'desktop/xfer61.js', 'iso/qt/shell2/guestsess163_t.js', 'desktop/core25.js', 'iso/qt/host/acctiso163_t.sh', 'iso/qt/host/images163_t.sh', 'iso/sys/rudolfd-home.inc', 'iso/sys/rudolf-debian.c', 'iso/qt/host/debfiles_t.sh', 'iso/qt/host/fixtures/debfiles.c', 'iso/sys/rudolfd-desktop.inc',
       'iso/sys/rudolfd-fido.inc', 'iso/sys/rudolfd-fprint.inc', 'iso/sys/rudolfd-bring.inc', 'desktop/arcfmt165.js', 'iso/qt/shell2/arcformats165_t.js',
@@ -35,6 +35,16 @@ jobs:
         run: sudo sh iso/qt/host/dlzip161_t.sh
       - name: dlzip.sh with BusyBox's shell too
         run: sudo env SH="busybox sh" sh iso/qt/host/dlzip161_t.sh
+      - name: Rudolf OS's own BusyBox (the release's commit and busybox.config, as ci_release.sh builds it)
+        run: |
+          C=$(sed -n 's/^\tBB_COMMIT=//p' iso/systools/ci_release.sh); test -n "$C"
+          for u in https://github.com/mirror/busybox https://git.busybox.net/busybox; do
+            rm -rf /tmp/bb; git clone -q --depth 1 -b 1_36_1 $u /tmp/bb && [ "$(git -C /tmp/bb rev-parse HEAD)" = "$C" ] && break; done
+          [ "$(git -C /tmp/bb rev-parse HEAD)" = "$C" ]
+          cp iso/systools/busybox.config /tmp/bb/.config; make -C /tmp/bb -s -j$(nproc) >/dev/null
+          for o in LAST_SUPPORTED_WCHAR=0 UNICODE_COMBINING_WCHARS=y UNICODE_WIDE_WCHARS=y; do grep -qx "CONFIG_$o" /tmp/bb/.config; done
+      - name: dlzip.sh with that BusyBox, names in any script included
+        run: sudo env BBOX=/tmp/bb/busybox BBOX_OURS=1 SH="/tmp/bb/busybox sh" sh iso/qt/host/dlzip161_t.sh
   rudolfd:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

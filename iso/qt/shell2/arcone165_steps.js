@@ -7,7 +7,7 @@
 // iso/qt/host/dlzip161api_t.sh's and dlzip161_t.sh's. A module: STEPS is the page's code, as a string. (no // comments in the page's code)
 //   await __ao165(dir) -> {checks: [[name, ok, detail]...]}  (COUNT checks). The page must have been loaded with window.RUDOLFD set.
 const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-const COUNT = 16;
+const COUNT = 18;
 const STEPS = String.raw`(function(){
  const PNG1=${JSON.stringify(PNG1)};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -16,6 +16,7 @@ const STEPS = String.raw`(function(){
  const enc=new TextEncoder(),HOSTILE='<img src=x onerror="window.__ao165=1">.txt';
  const B={'Docs/read me.txt':enc.encode('Read me first.\nA second line.\n'),'pic.png':Uint8Array.from(atob(PNG1),c=>c.charCodeAt(0)),'bin.dat':new Uint8Array([0,1,2,3,0,255]),'x[1].txt':enc.encode('bracket'),[HOSTILE]:enc.encode('<b>not bold</b>')};
  B['err.txt']=null;
+ const RLO='photo'+String.fromCharCode(0x202e)+'gpj.exe',JA=String.fromCharCode(0x65e5,0x672c,0x8a9e)+'.txt';B[JA]=enc.encode('konnichiwa');B[RLO]=enc.encode('MZ');
  const items=()=>[{name:'Docs/',size:0,dir:true},...Object.keys(B).map(n=>({name:n,size:B[n]?B[n].length:5,dir:false})),{name:'huge.png',size:9*1048576,dir:false}];
  const S={calls:[],bodies:[],job:null,damaged:null};
  const stub=async(p,o)=>{o=o||{};const post=(o.method||(o.body!=null?'POST':'GET'))=='POST',a=String(p).split('?')[0],q=new URLSearchParams(String(p).split('?')[1]||'');
@@ -78,6 +79,11 @@ const STEPS = String.raw`(function(){
   tk(['a.txt','b.txt']);PW.body.querySelector('.pv').click();await wait(200);
   ok('16. ...two ticked there: asked to tick one',PW.body.querySelector('.stat').textContent=='Tick one file to preview it.'&&!wins.some(w=>w.body&&w.body.querySelector('.arcpvs')),PW.body.querySelector('.stat').textContent);
   closeAll();
+  /* names in any script (the owner, 2026-12-27), and one that hides what it is by turning the reading direction */
+  closeAll();W=await openDisk(p);tick(W,[JA]);r=await peekBy(()=>btn(W,'.dlzpv').click());
+  ok('17. a Japanese name: shown, previewed, and sent to rudolfd as it is',r.P&&r.txt=='konnichiwa'&&r.st.startsWith(JA+' · ')&&S.calls.some(c=>c.includes('entry='+encodeURIComponent(JA)+'&')),{st:r.st,c:S.calls.slice(-2)});r.P&&r.P.close();
+  tick(W,['gpj.exe']);const sh='photo'+String.fromCharCode(0xfffd)+'gpj.exe',tr=rowOf(W,'gpj.exe');r=await peekBy(()=>btn(W,'.dlzpv').click());btn(W,'.dlzes').click();await until(()=>S.bodies.at(-1)==RLO,5000);
+  ok('18. a name with a character that turns the reading direction: a mark is drawn in its place (list, tick, preview); rudolfd is sent the name itself',tr&&tr.textContent.includes(sh)&&!W.body.textContent.includes(RLO)&&tr.querySelector('input').getAttribute('aria-label')=='Select '+sh&&r.P&&r.st.startsWith(sh)&&S.bodies.at(-1)==RLO,{t:tr&&tr.textContent,st:r.st,b:S.bodies.at(-1)});r.P&&r.P.close();
  }catch(e){ok('the steps ran without an error',false,String(e&&e.stack||e))}return {checks:C}};
 })()`;
 module.exports = {STEPS, COUNT, PNG1};

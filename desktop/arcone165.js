@@ -8,10 +8,13 @@
    body, which rudolfd checks (no control character, never a folder) and dlzip.sh compares whole with the archive's own names. Nothing here
    writes a file: extraction stays dlZipExtract's (dlzip61.js) and the page's archiveApp's. */
 window.__arcone165=1;
+/* a name as a window shows it: a character that turns the reading direction ("photo", then one of these, "gpj.exe" reads as a picture)
+   is drawn as a mark; the name itself, which requests carry, stays as it is */
+const arcShown=n=>String(n).replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'\ufffd');
 const ARC_PEEK_TEXT=1048576,ARC_PEEK_IMG=8*1048576;   /* (the first 1 MB of a text is shown; an image whole, up to 8 MB: rudolfd's limit) */
 const ARC_PEEK_IMGT={PNG:'image/png',JPG:'image/jpeg',JPEG:'image/jpeg',GIF:'image/gif',WEBP:'image/webp',BMP:'image/bmp'};
 /* a file of an archive shown: get(len) gives its first len bytes (a Uint8Array); size is what the archive says it holds */
-async function arcPeek(arc,name,size,get){const short=String(name).split('/').filter(Boolean).pop()||String(name),E=ext(short),it=ARC_PEEK_IMGT[E];
+async function arcPeek(arc,name,size,get){const short=arcShown(String(name).split('/').filter(Boolean).pop()||name),E=ext(short),it=ARC_PEEK_IMGT[E];
  const W=win('Preview - '+short,'📄',580,440);W.body.style.cssText='display:flex;flex-direction:column';
  W.body.innerHTML=ttUi`<div class='stat arcpvs'>Reading…</div><div class='arcpv' style='flex:1;overflow:auto;background:var(--wbg,#fff)'></div>`;
  const st=W.body.querySelector('.arcpvs'),box=W.body.querySelector('.arcpv'),about=`${short} · ${fmtB(size||0)} · in ${arc}`;
@@ -35,7 +38,7 @@ const dlzNameOk=n=>typeof n=='string'&&n!==''&&!/[\x00-\x1f\x7f]/.test(n)&&!/\/$
 function dlzOneWin(W,path,z,items,ok){const q=s=>W.body.querySelector(s),stat=q('.dlzs'),es=q('.dlzes'),pv=q('.dlzpv'),nm=path.at(-1);
  const rows=[...W.body.querySelectorAll('.dlzl tbody tr')],ticked=()=>[...W.body.querySelectorAll('.dlzl input.dlzck:checked')].map(c=>items[+c.dataset.i]);
  rows.forEach((r,i)=>{const x=items[i],c=r.insertCell(0);if(!x||x.dir||!dlzNameOk(x.name))return;
-  const k=document.createElement('input');k.type='checkbox';k.className='dlzck';k.dataset.i=i;k.setAttribute('aria-label','Select '+x.name);c.appendChild(k);
+  const k=document.createElement('input');k.type='checkbox';k.className='dlzck';k.dataset.i=i;k.setAttribute('aria-label','Select '+arcShown(x.name));c.appendChild(k);
   r.ondblclick=e=>{if(e.target==k||!ok)return;peek(x)}});
  const hd=W.body.querySelector('.dlzl thead tr');if(hd)hd.insertBefore(document.createElement('th'),hd.firstChild);
  const sync=()=>{const t=ticked();es.disabled=!ok||!t.length;pv.disabled=!ok||t.length!=1};

@@ -58,7 +58,7 @@ async function dlZipWin(path){const nm=path.at(-1),z=dlzOf(path);
  let j;try{j=await rd('dl/zip?'+dlzQ(z))}catch(e){stat.textContent=/not a ZIP|^This archive |^This is one part /.test(e.message)?e.message:'This archive could not be read ('+e.message+').';return W}
  const items=j.items||[],files=items.filter(x=>!x.dir),t=document.createElement('table');
  t.innerHTML=ttUi`<thead><tr><th>Name</th><th style="text-align:right">Size</th></tr></thead><tbody></tbody>`;const tb=t.querySelector('tbody');
- items.slice(0,3000).forEach(x=>{const r=tb.insertRow(),a=r.insertCell(),b=r.insertCell();a.textContent=(x.dir?'📁 ':'📄 ')+x.name;b.style.textAlign='right';b.textContent=x.dir?'':fmtB(x.size)});
+ items.slice(0,3000).forEach(x=>{const r=tb.insertRow(),a=r.insertCell(),b=r.insertCell();a.textContent=(x.dir?'📁 ':'📄 ')+arcShown(x.name);b.style.textAlign='right';b.textContent=x.dir?'':fmtB(x.size)});
  list.textContent='';list.appendChild(t);
  const nf=j.more?j.total-items.filter(x=>x.dir).length:files.length;
  stat.textContent=`${nf.toLocaleString()} file(s), ${fmtB(j.bytes||0)} unpacked, in ${nm}`+(j.more||items.length>3000?` (the first ${Math.min(3000,items.length).toLocaleString()} of ${j.total.toLocaleString()} entries are shown; Extract here unpacks them all)`:'');
