@@ -42,6 +42,7 @@ try { fs.unlinkSync(BINP) } catch (e) {} fs.symlinkSync(path.resolve(BIN), BINP)
 /* (the page's window at a page of Settings or Personalize, at the place the native one is compared at: window.__W) */
 async function pgOpen(p, k) {
   await p.evaluate(([k, ps]) => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); const O = ps ? SW : PSW; if (O && wins.includes(O)) { O._ok = 1; O.close() }   /* (the other app's window closed; this one's kept, shown at the page) */
+    { const o = ps ? PSW : SW, n = o && wins.includes(o) && o.body.querySelector('.sn'); if (n) n.scrollTop = 0 }   /* (1.6.5: the sidebar scrolls by itself now: from its top, as in the native window, started anew for each page) */
     (ps ? personalize : settings)(k); const W = window.__W = ps ? PSW : SW; W.el.style.left = '120px'; W.el.style.top = '60px' }, [k, isPs(k)]);
 }
 async function signin(mode) {
@@ -150,6 +151,12 @@ async function checklist(P) {
   ok('1. it opens at the page asked (rudolf-settings about), the search box above the sidebar of the 23 pages (1.6.3 Part 15: Developer)', line('page') == 'about' && rect('search') && nst().split('\n').filter(x => x.startsWith('rect side-')).length == 23, nst().slice(0, 300));
   click(rect('side-sys')); await until(() => line('page') == 'sys', 5000);
   ok('2. a page chosen in the sidebar is shown (System)', line('page') == 'sys', line('page'));
+  /* (1.6.5: the wheel past a page's end moved the sidebar and the page up over empty space, as the page's did: setscroll165_t.js) */
+  { const wheel = (r, n, b) => { sh(`xdotool mousemove ${Math.round(r[0] + 60)} ${Math.round(r[1] + 60)}`); xdo(`click --repeat ${n} --delay 12 ${b}`) }, B = rect('body'), sc = () => +line('scroll'), at = () => { const s = rect('side'); return [B[0] + s[2], B[1] + 60] };
+    click(rect('side-kbd')); await until(() => line('page') == 'kbd', 5000); await wait(600); wheel([B[0], B[1] + 60], 30, 4); await wait(400); const y0 = rect('side')[1]; wheel(at(), 60, 5); await wait(700); const e1 = sc(), y1 = rect('side')[1]; wheel(at(), 25, 5); await wait(700); const e2 = sc(), y2 = rect('side')[1];
+    const pg = rect('page'), end = pg[1] + pg[3]; wheel([B[0], B[1] + 60], 30, 5); await wait(700); const y3 = rect('side')[1], e3 = sc(); wheel([B[0], B[1] + 60], 30, 4); wheel(at(), 80, 4); await wait(700);
+    ok('2b. the wheel past the end of a page moves nothing else; over the sidebar it scrolls the sidebar alone', e1 > 100 && e1 == e2 && y0 == y1 && y1 == y2 && y3 < y0 && e3 == e2 && Math.abs(end - (B[1] + B[3])) < 40 && rect('side')[1] == y0 && sc() == 0, {e1, e2, e3, y0, y1, y2, y3, end, B});
+    click(rect('side-sys')); await until(() => line('page') == 'sys', 5000) }
   { const got = []; for (const q of QUERIES) { click(rect('search')); focusWin(); xdo('key ctrl+a BackSpace'); xdo(`type --delay 15 '${q}'`); await until(() => line('q') == q, 4000); await wait(500); got.push([q, lines('r')]) } fs.writeFileSync(path.join(OUT, 'search.json'), JSON.stringify({native: got, page: P.r}, null, 1));
     const bad = got.filter(([q, r]) => JSON.stringify(r) != JSON.stringify(P.r[q]));
     ok(`4. Search in Settings: the same results in the same order as the page's for ${QUERIES.length} searches`, !bad.length, bad.map(([q, r]) => ({q, native: r.slice(0, 6), page: P.r[q].slice(0, 6)}))) }

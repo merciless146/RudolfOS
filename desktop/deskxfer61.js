@@ -52,7 +52,7 @@ async function dkXferC(items,dest,mode,at){const dd=node(dest);if(!isDir(dd))ret
  if(made.length&&pkey(dest)==pkey(homePath('DESKTOP')))dkPlace(made,at);
  if(ok){fsSave();if(!bad.length)try{sfx('notify')}catch(e){}}if(bad.length)dkSay(msg,true);j.finish(!bad.length,msg,bad);if(mode=='cut'){FC.op=null;FC.items=[];FC.r=null;fcPut()}EXPL.forEach(f=>f());return ok}
 /* a drive's items (rr: {r: the place, items}) into a C: folder: xfer61.js's transfer, the progress window, its checks */
-function dkXferR(rr,dest,mode,at){const srcs=rr.items.map(i=>({s:'R',base:rr.r.path,name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0})),desk=pkey(dest)==pkey(homePath('DESKTOP'));
+function dkXferR(rr,dest,mode,at){const srcs=rr.items.map(i=>({s:'R',base:rr.r.path,name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0,to:i.to})),desk=pkey(dest)==pkey(homePath('DESKTOP'));
  return xfRun(srcs,{s:'C',p:dest},mode,{say:dkSay,needWrite:dkNeedWrite,srcR:rr.r,fromLabel:rr.r.label||rr.r.path,label:desk?'Desktop':undefined,
   result:res=>{if(desk&&res.out&&res.out.length)dkPlace(res.out.map(p=>p.at(-1)),at)}})
   .then(r=>{const t=(rr.tree||[]).filter(p=>node(p)!=null&&pkey(p)!=pkey(dest)&&pkey(p.slice(0,-1))!=pkey(dest));return t.length&&!(r&&r.stopped)?dkXferC(t,dest,mode,at):r})}   /* (1.6.5: what was selected with hidden files: hid165.js) */

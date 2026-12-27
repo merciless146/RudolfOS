@@ -204,6 +204,8 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   tab:d=>{ti=(ti+d+tabs.length)%tabs.length;draw()},newTab:()=>newTab(),closeTab:()=>closeTab(ti),folder:()=>{const pn=P();if(pn.special||pn.remote&&(pn.remote.ro||!pn.rItems))return say(T_('A new folder cannot be made here.'),true);create(1)},hid:()=>HK.toggle()});
  /* (1.6.5 Part 18, item 1: hidden files where they are, hid165.js) */
  const HK=hidKit(W,{P,say,pick:PICK,tabs:()=>tabs,ti:()=>ti,draw,go,openRemote,paths:pn=>selPaths(pn),mark:()=>markSel(),row:(pn,k)=>pn.remote?panesEl.querySelector(`tr[data-k="${CSS.escape(k)}"]`):xRowEl(pn,k),undo:o=>undo.push(o),back:()=>XK.back(),props:(pn,i)=>rProps(pn,i),bring:(pn,l)=>remoteImport(pn,l)});
+ /* (1.6.5 Part 18, item 5 a: the address as buttons, xpath165.js) */
+ const XP=xpKit(W,{q,P,go,openRemote,say,list:()=>XK.list(),hid:()=>!PICK&&hidCan()&&hidOn()});
  /* 1.6.4 (Part 18, item 2): a disc going in or coming out redraws the places (devices26.js passes the events on) */
  const dvLive=()=>{if(!W.el.isConnected){removeEventListener('rudolf-drive',dvLive);return}drawSide()};addEventListener('rudolf-drive',dvLive);
  const dirOfP=pn=>pn.remote?null:node(pn.path);
@@ -354,7 +356,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   const tb=q('.xtabs');tb.replaceChildren();tabs.forEach((t,i)=>{const pn=t.panes[t.act];const b=document.createElement('div');b.className='xtab'+(i==ti?' on':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',i==ti);b.tabIndex=0;b.innerHTML=ttUi`<span></span><button aria-label="Close tab">✕</button>`;
    b.querySelector('span').textContent=pn.remote?pn.remote.label:pn.special=='network'?'Network':pn.special=='recent'?'Recent':pName(pn.path,'C:');b.onclick=()=>{ti=i;draw()};b.onauxclick=e=>{if(e.button==1)closeTab(i)};b.querySelector('button').onclick=e=>{e.stopPropagation();closeTab(i)};tb.appendChild(b)});
   const nb=document.createElement('button');nb.className='xtnew';nb.textContent='+';nb.title='New tab (Ctrl+T)';nb.setAttribute('aria-label','New tab');nb.onclick=()=>newTab();tb.appendChild(nb);
-  const pn=P();ad.value=pn.remote?(pn.remote.hid?HK.where(pn):pn.remote.share?pn.remote.label+pn.remote.path.slice(pn.remote.root.length).replace(/\//g,'\\'):pn.remote.path):pn.special=='network'?'Network':pn.special=='recent'?'Recent files':pShowD(pn.path);  W.setTitle(PICK?PICK.title:'File Explorer - '+ad.value);q('.sr').value=pn.filt;q('.deep').checked=pn.deep;q('.dty').value=pn.dtype||'';q('.dmo').value=pn.dmod||'';q('.dty').hidden=q('.dmo').hidden=!pn.deep;q('.vw').value=pn.view;sortSync(pn);q('.so').value=pn.sk;const sod=q('.sod');sod.textContent=pn.sd>0?'↑':'↓';sod.title=pn.sd>0?'Ascending (A to Z, oldest, smallest first): click for descending':'Descending (Z to A, newest, largest first): click for ascending';q('.so').disabled=sod.disabled=!!(pn.remote||pn.special);q('.pv').setAttribute('aria-pressed',preview);
+  const pn=P();XP.at(pn.remote?(pn.remote.hid?HK.where(pn):pn.remote.share?pn.remote.label+pn.remote.path.slice(pn.remote.root.length).replace(/\//g,'\\'):pn.remote.path):pn.special=='network'?'Network':pn.special=='recent'?'Recent files':pShowD(pn.path));  W.setTitle(PICK?PICK.title:'File Explorer - '+ad.xat);q('.sr').value=pn.filt;q('.deep').checked=pn.deep;q('.dty').value=pn.dtype||'';q('.dmo').value=pn.dmod||'';q('.dty').hidden=q('.dmo').hidden=!pn.deep;q('.vw').value=pn.view;sortSync(pn);q('.so').value=pn.sk;const sod=q('.sod');sod.textContent=pn.sd>0?'↑':'↓';sod.title=pn.sd>0?'Ascending (A to Z, oldest, smallest first): click for descending':'Descending (Z to A, newest, largest first): click for ascending';q('.so').disabled=sod.disabled=!!(pn.remote||pn.special);q('.pv').setAttribute('aria-pressed',preview);
   prevEl.style.display=preview?'':'none';drawSide();xvKeep();panesEl.replaceChildren();T().panes.forEach((pp,i)=>panesEl.appendChild(drawPane(pp,i)));panesEl.classList.toggle('split',T().panes.length>1);updPrev();updStat();
   /* (1.6.3 Part 22: the chooser's bar follows every draw -- its chosen names, and whether Open is offered) */
   if(W.__xpk&&W.__xpk.sync)W.__xpk.sync();
@@ -527,7 +529,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
   try{const n=await zipToVfs(node(p),d[nm],caseKept(p.slice(0,-1)));undo.push(undoNew([[...p.slice(0,-1),nm]]));EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.${typeof dlzSaid=='function'?dlzSaid(zipToVfs.changed||[]):''}`)}
   catch(e){if(isDir(d[nm])&&!Object.keys(d[nm]).length){delete d[nm];fsSave()}EXPL.forEach(f=>f());
    if(e.big!=null&&typeof dlzToDisk=='function'&&await dlzToDisk(p,true))return dlZipExtract(p);
-   say(e.bomb?e.message:'This ZIP file could not be read.',true)}}
+   say(e.bomb?e.message:typeof zipLocked=='function'&&(await zipLocked(node(p))||{}).say||'This ZIP file could not be read.',true)}}
  async function doDown(){if(HK.run('down'))return;const s=selPaths();if(!s.length)return say('Select a file to download.',true);if(s.length==1&&!isDir(node(s[0])))return saveOut(s[0].at(-1),node(s[0]));let b;try{b=await vfsToZip(s)}catch(e){return say(e.stopped?'Stopped: nothing was downloaded.':'Could not make the ZIP to download: '+e.message,true)}saveOut((s.length==1?s[0].at(-1):'files')+'.zip',b)}
  async function doShare(){const s=selPaths().filter(p=>!isDir(node(p)));if(!s.length)return say('Send a copy to… sends files, not folders: select a file (or Compress to ZIP a folder first).',true);const files=s.map(p=>new File([dataToBlob(node(p))],p.at(-1).toLowerCase()));
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:s[0].at(-1)});return}}catch(e){if(e.name=='AbortError')return}
@@ -597,7 +599,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
      else if(e.ctrlKey||e.metaKey){pn.sel.has(k)?pn.sel.delete(k):pn.sel.add(k);pn.anchor=k}else{pn.sel=new Set([k]);pn.anchor=k}rMark(pn,box)};
     tr.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();if(!pn.sel.has(tr.dataset.k)){pn.sel=new Set([tr.dataset.k]);pn.anchor=tr.dataset.k;rMark(pn,box)}rCtx(e.clientX,e.clientY,true)};
     if(!it.bad){tr.draggable=true;tr.ondragstart=e=>{if(!pn.sel.has(tr.dataset.k)){pn.sel=new Set([tr.dataset.k]);pn.anchor=tr.dataset.k;rMark(pn,box)}
-      e.dataTransfer.setData('text/plain','bd95');if(ro&&!pn.remote.hid)e.dataTransfer.setData('text/x-rudolf-ro','1');e.dataTransfer.effectAllowed='copyMove';FC.drag=null;FC.dragR={r:rInfo(pn.remote),items:rCur(pn).map(i=>({name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0}))}};
+      e.dataTransfer.setData('text/plain','bd95');if(ro&&!pn.remote.hid)e.dataTransfer.setData('text/x-rudolf-ro','1');e.dataTransfer.effectAllowed='copyMove';FC.drag=null;FC.dragR={r:rInfo(pn.remote),items:rCur(pn).map(i=>({name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0,to:pn.remote.hid&&i.to?hidTo(i):undefined}))}};
      tr.ondragend=()=>{setTimeout(()=>{FC.dragR=null},100)}}
     if(it.dir&&!it.bad&&!ro){tr.dataset.dir=1;const to={s:'R',path:here+'/'+it.name,remote:pn.remote};
      tr.ondragover=e=>{if(!xDragOk(e)||(FC.dragR&&FC.dragR.r&&FC.dragR.r.path==here&&FC.dragR.items.some(i=>i.name==it.name)))return;e.preventDefault();xDropFx(e);tr.classList.add('dt');box.classList.remove('xdt')};
@@ -639,7 +641,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  async function xferR(rr,dest,mode){
   /* (hidden files' own, hid165.js: what was selected with them first onto a drive, after their question within the home) */
   const t=(rr.tree||[]).filter(p=>node(p)!=null&&!(dest.s=='C'&&(pkey(p)==pkey(dest.p)||pkey(p.slice(0,-1))==pkey(dest.p))));if(t.length&&dest.s!='C')await xferCR(t,dest,'copy');
-  const srcs=rr.items.map(i=>({s:'R',base:rr.r.path,name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0}));
+  const srcs=rr.items.map(i=>({s:'R',base:rr.r.path,name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0,to:i.to}));
   return xfRun(srcs,dest,mode,xcx({srcR:rr.r,fromLabel:rr.r.label||rr.r.path})).then(async r=>{P().sel=new Set();if(t.length&&dest.s=='C'&&!r.stopped)await xfer(t,dest.p,mode);return r})}
  /* C: items onto a drive */
  function xferCR(paths,dest,mode){const srcs=paths.filter(p=>node(p)!=null).map(p=>({s:'C',p}));if(!srcs.length)return say('The clipboard is empty.',true);
@@ -680,7 +682,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
   W.body.querySelector('button').onclick=()=>W.close();const t=W.body.querySelector('.ptab');
   if(RD&&!pn.remote.hid)permTabs(W,{path:p,name:it?it.name:p.split('/').pop()||pn.remote.label,dir:!it||!!it.dir,grant:pn.remote.grant});   /* (1.6.4 Part 20, item 3: fsperm64.js) */
   const row=(a,b)=>{const r=t.insertRow();r.insertCell().textContent=a;const c=r.insertCell();c.textContent=b;return c};
-  row('Location',it?pn.remote.path:xfRParent(pn.remote.path));row('On',pn.remote.label);const sz=row('Size',it&&!it.dir?fmtB(it.size):'Counting…');if(it&&it.mtime)row('Modified',new Date(it.mtime).toLocaleString());row('Access',pn.remote.ro&&!pn.remote.hid?'Read only':'You can read and change it');
+  row('Location',it?pn.remote.path:xfRParent(pn.remote.path));if(it&&it.to)row(T_('Leads to'),hidLead(it));row('On',pn.remote.label);const sz=row('Size',it&&!it.dir?fmtB(it.size):'Counting…');if(it&&it.mtime)row('Modified',new Date(it.mtime).toLocaleString());row('Access',pn.remote.ro&&!pn.remote.hid?'Read only':'You can read and change it');
   if(!it||it.dir){try{const tr=await rd('fs/tree?path='+encodeURIComponent(p),{method:'POST'});const f=(tr.items||[]).filter(x=>!x.dir),d=(tr.items||[]).length-f.length;sz.textContent=(tr.items||[]).length>=20000?'More than '+fmtB(f.reduce((a,x)=>a+(x.size||0),0)):`${fmtB(f.reduce((a,x)=>a+(x.size||0),0))} in ${f.length} files and ${d} folders`}catch(e){sz.textContent='—'}}}
  /* copy from a drive into Downloads: files, and (1.2.7) folders with everything in them (rudolfd's fs/tree). The whole
     copy is counted first: more than 5,000 files, or more than fits in this browser's storage, is refused before
@@ -689,7 +691,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  async function remoteImport(pn,list){if(!list||!list.length){say('Select files on the drive first.',true);return[]}const DP=downloadsPath();
   const cx=document.createElement('button');cx.textContent='Cancel';cx.className='rcx';let job=null;cx.onclick=()=>{if(job){job.cancel=true;try{job.ac.abort()}catch(e){}}};
   if(list.length>1||list.some(i=>i.dir))stat.after(cx);
-  const srcs=list.map(i=>({s:'R',base:pn.remote.path,name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0,as:i.as}));
+  const srcs=list.map(i=>({s:'R',base:pn.remote.path,name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0,as:i.as,to:pn.remote.hid&&i.to?hidTo(i):undefined}));
   try{const r=await xfRun(srcs,{s:'C',p:DP},'copy',xcx({srcR:rInfo(pn.remote),fromLabel:pn.remote.label,label:DP.length>1?'Downloads':DP[0],onJob:j=>{job=j}}));return r.out}
   finally{cx.remove()}}
  /* 1.6.1: Paste (and "Copy Rudolf OS clipboard here") on a drive: what was cut or copied, in C: or on a drive, folders too */
@@ -714,12 +716,12 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  q('.nf').onclick=()=>create(1);q('.nt').onclick=()=>create(0);q('.cu').onclick=doCut;q('.cp').onclick=doCopy;q('.ps').onclick=doPaste;q('.rn').onclick=doRename;q('.dl').onclick=doDelete;q('.un').onclick=doUndo;q('.zp').onclick=doZip;q('.ul').onclick=()=>q('.fi').click();q('.dn').onclick=doDown;
  q('.so').onchange=e=>{const pn=P(),k=e.target.value;sortTo(pn,k,k=='date'||k=='size'?-1:1)};q('.sod').onclick=()=>{const pn=P();sortTo(pn,pn.sk,-pn.sd)};
  q('.vw').onchange=e=>{P().view=e.target.value;S.xview=e.target.value;draw()};q('.pv').onclick=()=>{preview=!preview;S.xprev=preview;draw()};q('.spl').onclick=toggleSplit;
- ad.onkeydown=e=>{if(e.key=='Enter'){const v=ad.value.trim();
+ ad.onkeydown=e=>{if(e.key=='Enter'){const v=ad.value.trim();XP.went();
   /* 1.5.6: a folder of this computer typed as an address (as an app's Properties shows it), when Rudolf OS can show it */
   if(window.xNetAddr&&xNetAddr(v,W.xNetApi))return;   /* 1.6.2 (Part 35): \\server\share, smb://server/share */
   if(RD&&v.startsWith('/')){const pth=v.replace(/\/+$/,'')||'/';openRemote(P(),{dev:'path',root:pth,path:pth,label:pth.split('/').pop()||'/',ro:!/^\/media\//.test(pth)});return}
   if(HK.addr(v))return;
-  const p=resolve(v||(CHOME?'Home':'C:\\'),fsTop());if(!go(P(),p))ad.value=pShow(P().path)}};
+  const p=resolve(v||(CHOME?'Home':'C:\\'),fsTop());if(!go(P(),p)){ad.value=pShow(P().path);XP.stay()}}};
  let srT=0;q('.sr').oninput=e=>{clearTimeout(srT);P().filt=e.target.value;   /* (1.6.4: kept at once, only the drawing waits: a redraw meanwhile, a drive plugged in, wiped what was typed) */
   srT=setTimeout(()=>{draw();q('.sr').focus()},200)};q('.deep').onchange=e=>{P().deep=e.target.checked;draw()};q('.dty').onchange=e=>{P().dtype=e.target.value;draw()};q('.dmo').onchange=e=>{P().dmod=e.target.value;draw()};
  EXPL.add(draw);W.refresh=draw;W.openRemote=r=>openRemote(P(),r);

@@ -5,16 +5,18 @@ name: Input delay
 #     steadiness, and nothing typed on the sign-in or lock screen counted (lag165-host.json). Then main's
 #     rudolf-native and this one in turns on the same machine, twice each, from outside with the readout off: what a change gained or lost;
 #     And poll165_t.sh (Part 6, item 4): nothing waits when rudolfd is slow, or not there; once165_t.sh, its second half: the pop-ups;
+#     and first165_t.sh and deskprio57_t.sh (item 6): the desktop before background work, on the runner's own kernel;
 #   - qemu: lag165_q.py on the newest beta's native desktop with this tree's rudolf-native in its place (lag165-qemu*.json): the seven cases;
-#     and with the real rudolfd, this build and the same one asking as before (-DPOLL_HELD) in turns (Part 6, item 4); main's build and this one, the pop-ups.
+#     and with the real rudolfd, this build and the same one asking as before (-DPOLL_HELD) in turns (Part 6, item 4); main's build and this one, the pop-ups;
+#     part "first" (item 6): with programs taking the processors and the disk, the release and the same with this tree's start-up files, in turns.
 # The numbers are an artifact and the job's summary; nothing is published.
 on:
   workflow_dispatch:
   push:
     branches: ['lag165-*']
-    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
   pull_request:
-    paths: ['iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,6 +34,9 @@ jobs:
           sh iso/qt/host/lag165_t.sh | tee host.txt
           { echo '### The input delay under Xvfb'; echo '```'; sed -n '/^case /,/^drag-behind/p' host.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
           ! grep -q '^FAIL' host.txt && grep -q '^PASS 9' host.txt
+      - name: The desktop before background work (first165_t.sh), and Task Manager's (deskprio57_t.sh)
+        if: always()
+        run: sudo apt-get install -y -qq busybox >/dev/null; sh iso/qt/host/first165_t.sh && sh iso/qt/host/deskprio57_t.sh
       - name: rudolfd slow, and not there at all (poll165_t.sh), then main's rudolf-native beside this one with it slow
         if: always()
         run: |
@@ -68,8 +73,8 @@ jobs:
         with: {name: lag165-host, retention-days: 30, path: "lag165-host*.json\nhost*.txt"}
   qemu:
     runs-on: ubuntu-24.04
-    strategy: {fail-fast: false, matrix: {part: [delay, rudolfd, once]}}
-    timeout-minutes: 120
+    strategy: {fail-fast: false, matrix: {part: [delay, rudolfd, once, first]}}
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -85,6 +90,7 @@ jobs:
       - name: latprobe (static) and this tree's rudolf-native
         run: |
           mkdir -p fix && gcc -O2 -static -o fix/latprobe iso/qt/host/fixtures/latprobe.c -lXtst -lXi -lXext -lX11 -lxcb -lXau -lXdmcp 2>/dev/null
+          gcc -O2 -static -o fix/load165 iso/qt/host/fixtures/load165.c
           gcc -O2 -Wno-deprecated-declarations -o fix/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
           gcc -O2 -DPOLL_HELD -Wno-deprecated-declarations -o fix/rudolf-native-held iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
           git fetch -q --depth 1 origin main && git show FETCH_HEAD:iso/sys/rudolf-native.c > iso/sys/rudolf-native-main.c
@@ -105,9 +111,16 @@ jobs:
           rm -f rel/dl.err
           git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
           ls -la rel; echo "::notice title=Input delay::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
+      - name: The same base layer with this tree's start-up files for item 6 (part first)
+        if: matrix.part == 'first'
+        run: |
+          sudo apt-get install -y -qq squashfs-tools >/dev/null; sudo unsquashfs -q -n -d broot rel/base.sfs >/dev/null
+          for f in session desktop-first desktop-priority; do sudo install -m 755 iso/sys/root/usr/lib/rudolf/$f broot/usr/lib/rudolf/$f; done
+          sudo mksquashfs broot base-this.sfs -comp zstd -Xcompression-level 6 -b 1M -noappend -all-root -quiet -no-progress; sudo rm -rf broot; ls -la base-this.sfs
+          echo "LAG165_BASE=$PWD/base-this.sfs" >> $GITHUB_ENV
       - name: The input delay on the native desktop (lag165_q.py)
         run: |
-          mkdir -p run && cd run && sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} LAG165_FIX=$LAG165_FIX LAG165_PART=${{ matrix.part }} python3 ../iso/qt/sb/lag165_q.py ../rel
+          mkdir -p run && cd run && sudo -E env LAG165_BASE=$LAG165_BASE SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} LAG165_FIX=$LAG165_FIX LAG165_PART=${{ matrix.part }} python3 ../iso/qt/sb/lag165_q.py ../rel
       - if: always()
         name: The numbers
         run: |

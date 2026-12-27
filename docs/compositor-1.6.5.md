@@ -205,7 +205,7 @@ Each stays as it is while the compositor is off or gone. `comp_on()` chooses, an
 ## 17. The pull requests, in order
 Each fit for a release with the compositor off, and **with it off measured to be the same as main**: X's requests counted by a proxy, threads, wake-ups and memory. Each asks for a fresh Claude session's review, the lock and the authorization first.
 
-1. **The lock screen by itself** (19), without a compositor. *Tests:* each thing it mends, shown to fail before it; the lock's and the saver's present tests.
+1. **The lock screen by itself** (19), without a compositor. **Built** (`comp165-lock`, `lock165_t.sh`). *Tests:* each thing it mends, shown to fail before it; the lock's and the saver's present tests.
 2. **The core:** the thread, the order, the painting, the lock's list, ending by itself. Full-screen windows painted like any other.
    *Tests* (`comp165_t.sh`, in a workflow): the screen the same with and without, pixel for pixel, with menus, toasts, overview, magnifier, Wine-like and 32-bit pop-ups; every threat of 16 that names the lock; stuck, killed, refused, another compositor, no Present; nothing painted in 10 s of nothing; a covered window's changes not painted; the shell held 500 ms while a window scrolls; memory with five windows;
    with it off: nothing. `same_t.sh` whole, `wsbeh`, `titlebeh`, `csd161`, `native59`, `oracle_native`, `monbeh`, `trans163`, `savbeh`, with it on and off.
@@ -229,8 +229,19 @@ Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) a
 8. **Pull request 1 first**, before any compositor, since it mends main.
 
 ## 19. Found on main on the way
-Reading and measuring the lock screen for this showed a few things to mend on the native desktop as it is, with no compositor in it. They are written down for the owner in the private handoff (2026-12-26, task CD), and pull request 1 mends them. One of them can be said here: another monitor is covered by
-`mon_cover_tick`, which looks twice a second, so for up to half a second after the lock its wallpaper is still there (its windows are gone at once).
+Reading and measuring the lock screen for this showed a few things to mend on the native desktop as it is, with no compositor in it. **Mended by pull request 1** (`comp165-lock`), in `rudolf-native.c` alone; the numbers are from Xvfb, Xorg's dummy driver and the stand-in rudolfd:
+
+| On main | Now |
+|---|---|
+| A window that opened while locked was given the keyboard (`wm_manage`, `wm_focus`): the password typed at the lock screen went to it, every letter. Seen for 22 to 63 ms. The sign-in screen the same | `lock_on()`: made out of sight, as `wm_hide_all` leaves the others, never seen (200,000 looks); no keyboard; in front once unlocked |
+| A menu's kind of window (override-redirect) lay over the lock screen as long as it was there, and could take the keyboard | under it 3 to 4 ms after it comes (`lock_under`), each time it raises itself; the keyboard taken back (`lock_focus_now`). That it is not seen for even one frame needs the compositor (9) |
+| A page's dialog went full screen while locked, and took the keyboard | waits for the unlock (`mlate`) |
+| Asleep with the desktop's picture (or the power dialog's) on the screen | `lock_drawn`: the lock screen drawn before sleep is asked for |
+| Another monitor covered by `mon_cover_tick`, up to half a second late (362 and 393 ms) | with the lock screen (0 ms) |
+| The lock screen had the keyboard 1 to 8 ms after it was on the screen: a letter typed at once could be lost | in the same moment (`XSetInputFocus` before it is drawn) |
+| The desktop started again showed the windows until its sign-in screen was there | none until the session is known (`LOCK_WAIT`). If the desktop ends by a fault while locked, X still shows the windows until it is back: only a program of its own could cover that |
+
+Once a compositor is there: `lock_on()` is what `comp_lock` asks, and `lock_own()` has the start of its list (9).
 
 ## 20. What is not known yet
 Everything above is from Xvfb, Xorg's dummy driver and QEMU: **no graphics card has been part of it**. Open until the owner's computers (the ThinkPad, the Dell, the HP desktop):

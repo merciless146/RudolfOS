@@ -109,7 +109,7 @@ function fcTake(){if(!(typeof ONEAPP!='undefined'&&ONEAPP))return;try{const o=JS
    dest: {s:'C', p:[C: path]} or {s:'R', path:'/folder', remote}; mode 'copy' or 'cut'.
    cx: the File Explorer's {say, needWrite, label}. Returns {out: the C: paths made at the top, done, failed}. */
 async function xfRun(srcs,dest,mode,cx){cx=cx||{};
- if(cx.srcR&&cx.srcR.hid){if(mode=='cut')return hidXfer(srcs,dest,cx);if(dest.s=='C')await hidFree(srcs,dest.p);else hidOutTo(srcs,cx)}   /* (1.6.5 Part 18, item 1: hidden files of the home, hid165.js: moved by a rename, after its question) */
+ if(cx.srcR&&cx.srcR.hid){if(mode=='cut')return hidXfer(srcs,dest,cx);if(hidLinks(srcs,dest)){(cx.say||(()=>{}))('A folder cannot be moved or copied into itself.',true);return{out:[],done:0,failed:[]}}if(dest.s=='C')await hidFree(srcs,dest.p);else hidOutTo(srcs,cx)}   /* (1.6.5 Part 18, item 1: hidden files of the home, hid165.js: moved by a rename, after its question) */
  const say=cx.say||(()=>{}),move=mode=='cut';
  const srcR=cx.srcR||null,roSrc=!!(srcR&&srcR.ro);const res={out:[],done:0,failed:[]};
  if(!srcs.length)return res;

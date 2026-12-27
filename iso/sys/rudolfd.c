@@ -1021,8 +1021,17 @@ static void fs_do(struct req *r, const char *op)
 			if (fsu_link_out(fp) || stat(fp, &st)) { int ln = !lstat(fp, &st) && S_ISLNK(st.st_mode);
 				sadd(&s, "%s{\"name\":", first ? "" : ","); sjson(&s, e->d_name);
 				sadd(&s, ",\"dir\":%s,\"size\":0,\"mtime\":0,\"bad\":\"%s\"}", e->d_type == DT_DIR ? "true" : "false", ln ? "link" : "unreadable"); first = 0; continue; }
+			/* (1.6.5 Part 18, item 1 d: with all=1 a link says where it leads, a place this account may read (fsu_link_out), looked at as it really is
+			   and not by the name; one that leads to a file never shown says so no more than one that leads out. Neither a file nor a folder: not read) */
+			char to[PATH_MAX]; to[0] = 0; struct stat ln;
+			if (fsu_all && !lstat(fp, &ln) && S_ISLNK(ln.st_mode) && (!realpath(fp, to) || fsu_level(to) < FSU_RO || fsu_never(&st))) to[0] = '!';
+			if (*to == '!' || (fsu_all && !S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode))) {
+				sadd(&s, "%s{\"name\":", first ? "" : ","); sjson(&s, e->d_name);
+				sadd(&s, ",\"dir\":false,\"size\":0,\"mtime\":0,\"bad\":\"%s\"}", *to == '!' ? "link" : "unreadable"); first = 0; continue; }
 			sadd(&s, "%s{\"name\":", first ? "" : ","); sjson(&s, e->d_name);
-			sadd(&s, ",\"dir\":%s,\"size\":%lld,\"mtime\":%lld}", S_ISDIR(st.st_mode) ? "true" : "false", (long long)st.st_size, (long long)st.st_mtime * 1000);
+			sadd(&s, ",\"dir\":%s,\"size\":%lld,\"mtime\":%lld", S_ISDIR(st.st_mode) ? "true" : "false", (long long)st.st_size, (long long)st.st_mtime * 1000);
+			if (*to) { sadd(&s, ",\"to\":"); sjson(&s, to); }
+			sadd(&s, "}");
 			first = 0;
 		}
 		/* (1.6.5, docs/plan-1.6.5.md Part 18, item 4: the room on the disk this folder is on, for File Explorer's status line: of the folder
