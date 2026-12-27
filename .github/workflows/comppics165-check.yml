@@ -1,0 +1,60 @@
+name: The compositor's pictures (1.6.5 Part 11, item 2)
+# What the native desktop's future compositor has to match, before it is written: Chromium's Fade and Zoom stills and pace,
+# shadows and see-through at rest, a pop-up replaced by another, and Native compared with Chromium at 1920x1080 and 1366x768,
+# light and dark, plus Native's own Print Screen, full-screen and lock checks (iso/qt/native/comppics165_t.js).
+# A pull request runs what holds on any machine (shadows and see-through at rest, a pop-up replaced by another, Print Screen, full screen,
+# the lock screen). The held stills and the pace need a machine with time to spare: on two busy cores Chromium's own runs differ by more
+# than the test allows (2026-12-27), so they run when this workflow is started by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      only: {description: 'Which cases (still, pace, a2, a3, c or a case name, with commas); empty: every one', required: false, default: ''}
+  pull_request:
+    paths: ['desktop/litepoint60.js', 'iso/sys/litepoint.h', 'iso/sys/rudolf-native.c', 'iso/sys/native-comp.inc', 'iso/qt/native/comppics165_t.js', 'iso/qt/native/comppics165_an.py', 'iso/qt/native/comp165_clock.c', 'iso/qt/native/same_rd.py', 'iso/qt/native/same_t.sh', 'iso/qt/native/same_state.js', 'iso/qt/native/pxdiff.py', 'iso/qt/native/trans163_an.py', 'iso/qt/host/fixtures/xkeys.py', 'iso/qt/host/fixtures/deskls.js', '.github/workflows/comppics165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  pictures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {size: 1920x1080, w: 1920, h: 1080, theme: light, port: 8610, dsp: ':101'}
+          - {size: 1920x1080, w: 1920, h: 1080, theme: dark, port: 8611, dsp: ':102'}
+          - {size: 1366x768, w: 1366, h: 768, theme: light, port: 8612, dsp: ':103'}
+          - {size: 1366x768, w: 1366, h: 768, theme: dark, port: 8613, dsp: ':104'}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil python3-numpy gcc xvfb xdotool x11-utils imagemagick ffmpeg faketime libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The emoji font (Twemoji Mozilla, as the OS has it)
+        run: |
+          sudo mkdir -p /usr/share/fonts/truetype/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/share/fonts/truetype/twemoji/ && sudo fc-cache -f >/dev/null
+      - name: The page and rudolf-native
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+      - name: "comppics165_t.js: the compositor's pictures (${{ matrix.size }}, ${{ matrix.theme }})"
+        env:
+          SAME_W: ${{ matrix.w }}
+          SAME_H: ${{ matrix.h }}
+          COMP165_THEME: ${{ matrix.theme }}
+          COMP165_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || github.event_name != 'workflow_dispatch' && 'a2,a3,c' || '' }}
+          SAME_PORT: ${{ matrix.port }}
+          SAME_DSP: ${{ matrix.dsp }}
+        run: |
+          mkdir -p out/${{ matrix.size }}-${{ matrix.theme }}
+          NODE_PATH=$PWD/node_modules SAME_SCRIPT=comppics165_t.js SAME_PORT=${{ matrix.port }} SAME_DSP=${{ matrix.dsp }} SAME_W=${{ matrix.w }} SAME_H=${{ matrix.h }} COMP165_THEME=${{ matrix.theme }} sh iso/qt/native/same_t.sh $PWD/out/${{ matrix.size }}-${{ matrix.theme }} "" $RUNNER_TEMP/rudolf-native
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: comppics165-${{ matrix.size }}-${{ matrix.theme }}
+          retention-days: 7
+          path: out

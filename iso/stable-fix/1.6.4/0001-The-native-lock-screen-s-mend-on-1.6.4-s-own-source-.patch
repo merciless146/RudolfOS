@@ -1,0 +1,246 @@
+From bb01d38e3704d01d6c34a8f743c81f1a4a1c439b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 27 Dec 2026 06:07:43 -0600
+Subject: [PATCH 1/6] The native lock screen's mend, on 1.6.4's own source
+ (from #1595), for the repair of stable
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016JGZpYiSFAPAehDeS6TuoC
+---
+ iso/sys/rudolf-native.c | 90 ++++++++++++++++++++++++++++++++++-------
+ 1 file changed, 75 insertions(+), 15 deletions(-)
+
+diff --git a/iso/sys/rudolf-native.c b/iso/sys/rudolf-native.c
+index 211c386a..e7e25c54 100644
+--- a/iso/sys/rudolf-native.c
++++ b/iso/sys/rudolf-native.c
+@@ -482,7 +482,7 @@ static void wall_make(void)
+ static gboolean desk_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; (void)d; if (WALL) { cairo_set_source_surface(cr, WALL, 0, 0); cairo_paint(cr); } return TRUE; }
+ 
+ /* ------------------------------------------------------------------ app windows (WebKit, one-app mode) */
+-typedef struct AppWin { GtkWidget *win, *view; char k[KN], title[256], icon[48]; int closing, id, sized, hidden, reveal, modal, pw, ph, wasontop, mfull, pready, sready, s2s; gint64 close_t, born; GdkPixbuf *pix; guint wait_t; int rest, rasking, wsrest, wstries; gint64 idle_t; char *rurl; char rwhy[80]; } AppWin;   /* (rest: 1.6.1 Part 23 C, resting: its page unloaded; rurl: its address to load again, with &rest=; rwhy: why it may not rest now) */   /* (wait_t: its window's upper bound before it is shown anyway, the owner's Vivobook report 1 of 2026-11-16) */   /* (pready: the portal's page (do-portal) is signed in and takes requests, 1.6.0) */   /* (hidden: a page doing something for the shell unseen; modal: a page's dialog over the screen, 2 when the page has no window of its own yet: test findings N2, N4) */
++typedef struct AppWin { GtkWidget *win, *view; char k[KN], title[256], icon[48]; int closing, id, sized, hidden, reveal, modal, pw, ph, wasontop, mfull, mlate, pready, sready, s2s; gint64 close_t, born; GdkPixbuf *pix; guint wait_t; int rest, rasking, wsrest, wstries; gint64 idle_t; char *rurl; char rwhy[80]; } AppWin;   /* (rest: 1.6.1 Part 23 C, resting: its page unloaded; rurl: its address to load again, with &rest=; rwhy: why it may not rest now) */   /* (wait_t: its window's upper bound before it is shown anyway, the owner's Vivobook report 1 of 2026-11-16) */   /* (pready: the portal's page (do-portal) is signed in and takes requests, 1.6.0) */   /* (hidden: a page doing something for the shell unseen; modal: a page's dialog over the screen, 2 when the page has no window of its own yet: test findings N2, N4) */
+ static void ev_flush(AppWin *a);   /* (1.6.0: rudolfd's events that waited for a page) */
+ static GList *WINS;   /* AppWin*, oldest first */
+ static AppWin *ACTIVE;
+@@ -1055,6 +1055,11 @@ static void btn_rects(Client *c, int r[4][4]);
+ static void frames_redraw(void) { for (GList *l = CLIENTS; l; l = l->next) frame_draw(l->data); }
+ /* our own windows above the frames: the taskbar (unless a window is full screen), the start menu, the sign-in screen */
+ static void mon_restack(int part);
++static int LOCK_WAIT;   /* (started again, and not known yet whether somebody is signed in or the screen is locked: counts as locked) */
++/* (1.6.5 Part 11) the lock screen or the sign-in screen is up: what a program does then to its windows waits until it has gone (lock_under, below) */
++static int lock_on(void) { return LOCKED || LOCK_WAIT || (SIGN && gtk_widget_get_visible(SIGN)); }
++static int lock_own(Window w); static void lock_under(Window w);
++static void frame_unmin(Client *c);
+ static void wm_restack(void)
+ {
+ 	if (!WM_OK) return;
+@@ -1112,6 +1117,10 @@ static void appwin_wake(AppWin *a);
+ static void wm_focus(Client *c)
+ {
+ 	if (c && !c->ws) c = NULL;   /* (a window going, in no workspace: 12.3c) */
++	/* (1.6.5 Part 11) locked: the keyboard is the lock screen's, and what is typed there is a password. The window is remembered, and comes to
++	   the front, with the keyboard, once unlocked (wm_hide_all) */
++	if (lock_on()) { Client *was = FOCUS; FOCUS = c; if (c) c->used = g_get_monotonic_time(); if (was && was != c && g_list_find(CLIENTS, was)) grab_clicks(was, 1);
++		wm_restack(); client_list(); state_write(); return; }
+ 	if (c && NMON > 1 && ws_of(c) != WSC) { if (c->off) mon_show(MAX(0, mon_of_ws(WSC)), ws_of(c), 0); else { WSC = ws_of(c); bar_redraw(); } }   /* (1.6.1 Part 1: shown on another monitor: that one is in use) */
+ 	else if (c && c->off && ws_of(c) != WSC) { WSC = ws_of(c); ws_apply(); bar_redraw(); g_timeout_add(80, ws_said, GINT_TO_POINTER(WSC)); }   /* (W.focus: wsGo(W.ws) first) */
+ 	Client *old = FOCUS; FOCUS = c; if (c != old) cm_outside(0);   /* (1.6.3 Part 8, item 6: switching windows closes a menu, as the page's blur) */
+@@ -1133,6 +1142,7 @@ static void wm_focus(Client *c)
+ 	if (c) frame_draw(c);
+ 	wm_restack(); client_list(); bar_redraw(); kb_sync(); state_write();
+ }
++static void frame_unmin(Client *c) { if (!c->min) return; c->min = 0; if (lock_on()) c->hidden = 1; else XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); }
+ static Client *top_client(void)
+ {
+ 	/* the topmost window still shown (stacking order from the server) */
+@@ -1798,6 +1808,7 @@ static void wm_manage(Window w, AppWin *own)
+ 	   whole page, its sign-in screen, at 70 % of the screen); a slow page's window comes after WAIT_MS anyway, its page covered by
+ 	   a plain background of the app's colour until it is ready (appwin_wait_late) */
+ 	if (own && !own->sized && !own->modal && !own->hidden && strcmp(own->k, "do-saver")) { c->wait = 1; c->hidden = 1; }
++	if (lock_on()) c->hidden = 1;   /* (1.6.5 Part 11: opened while locked: as the others are, out of sight until unlocked) */
+ 	CLIENTS = g_list_append(CLIENTS, c);
+ 	pn_client(c);   /* (1.6.1 Part 2: the mobile build's panels) */
+ 	XMapWindow(DPY, w); frame_shape(c); rz_place(c); if (!c->hidden) XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); desk_shadows();
+@@ -1833,12 +1844,14 @@ static void wm_unmanage(Client *c, int gone)
+ 	g_free(c); client_list(); bar_redraw(); state_write();
+ }
+ /* the lock screen: every window out of sight, then back */
++static gboolean modal_cover_late(gpointer d);
+ static void wm_hide_all(int hide)
+ {
+ 	desk_shadows();
+-	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->min) continue;
++	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->min) { if (!hide && c->wait != 1) c->hidden = 0; continue; }
+ 		if (hide && !c->hidden) { c->hidden = 1; if (!c->off) XUnmapWindow(DPY, c->frame); } else if (!hide && c->hidden && c->wait != 1) { c->hidden = 0; if (!c->off) XMapWindow(DPY, c->frame); } }
+-	if (!hide) wm_focus(FOCUS ? FOCUS : top_client());
++	if (!hide) { wm_focus(FOCUS ? FOCUS : top_client());
++		for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; if (a->mlate) { a->mlate = 0; g_timeout_add(250, modal_cover_late, a); } } }   /* (a page's dialog asked for while locked) */
+ }
+ /* the title bars' height or the work area changed (the display scaling, the development link's banner) */
+ static void wm_relayout(void)
+@@ -2256,9 +2269,11 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
+ 		} else tell_geom(c);
+ 		return GDK_FILTER_REMOVE; }
+ 	case MapNotify:   /* (1.6.4: the grab area around a frame goes with it: shown, moved, sized, in front or behind; told by the root window's SubstructureNotify) */
+-		if ((c = client_of(e->xmap.window)) && c->frame == e->xmap.window) out_place(c);
++		if ((c = client_of(e->xmap.window)) && c->frame == e->xmap.window) { if (lock_on()) { c->hidden = 1; XUnmapWindow(DPY, c->frame); } out_place(c); }
++		else if (e->xmap.event == ROOT && !c) lock_under(e->xmap.window);
+ 		return GDK_FILTER_CONTINUE;
+ 	case ConfigureNotify:
++		if (e->xconfigure.event == ROOT && !client_of(e->xconfigure.window)) lock_under(e->xconfigure.window);
+ 		if ((c = client_of(e->xconfigure.window)) && c->frame == e->xconfigure.window) { out_place(c); return GDK_FILTER_CONTINUE; }
+ 		/* our own app windows resize themselves without asking (GTK): the frame follows */
+ 		if ((c = client_of(e->xconfigure.window)) && c->w == e->xconfigure.window && c->app && !c->full && !c->max && e->xconfigure.event == c->frame &&
+@@ -2319,7 +2334,7 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
+ 			if ((Atom)m->data.l[1] == A_NHIDDEN && act == 1) wm_minimise(c);
+ 			return GDK_FILTER_REMOVE; }
+ 		if (m->message_type == A_NACTIVE) {
+-			if (c) wm_focus(c); else if (m->window != ROOT) XSetInputFocus(DPY, m->window, RevertToPointerRoot, CurrentTime);   /* (our own windows: the menu, the sign-in) */
++			if (c) wm_focus(c); else if (m->window != ROOT && (!lock_on() || lock_own(m->window))) XSetInputFocus(DPY, m->window, RevertToPointerRoot, CurrentTime);   /* (our own windows: the menu, the sign-in) */
+ 			return GDK_FILTER_REMOVE; }
+ 		if (m->message_type == A_CHANGE && c && m->data.l[0] == IconicState) { wm_minimise(c); return GDK_FILTER_REMOVE; }
+ 		if (c && native_ask(c, m)) return GDK_FILTER_REMOVE;   /* (1.6.2 Part 39: a native app asks the shell: native_ask) */
+@@ -2336,7 +2351,7 @@ static void wm_init(void)
+ 	XSync(DPY, False); XSetErrorHandler(old);
+ 	if (wm_err) { fprintf(stderr, "rudolf-native: another window manager is running: app windows are not framed\n"); return; }
+ 	gdk_x11_display_error_trap_push(gdk_display_get_default());   /* (windows that go away while we handle them) */
+-	WM_OK = 1;
++	WM_OK = 1; LOCK_WAIT = 1;   /* (1.6.5 Part 11: the windows already there come back once the session is known not to be locked: main) */
+ 	A_PROTO = XInternAtom(DPY, "WM_PROTOCOLS", False); A_DEL = XInternAtom(DPY, "WM_DELETE_WINDOW", False); A_TAKE = XInternAtom(DPY, "WM_TAKE_FOCUS", False);
+ 	A_WMSTATE = XInternAtom(DPY, "WM_STATE", False); A_NSTATE = XInternAtom(DPY, "_NET_WM_STATE", False); A_NFULL = XInternAtom(DPY, "_NET_WM_STATE_FULLSCREEN", False);
+ 	A_NHIDDEN = XInternAtom(DPY, "_NET_WM_STATE_HIDDEN", False); A_NACTIVE = XInternAtom(DPY, "_NET_ACTIVE_WINDOW", False); A_NLIST = XInternAtom(DPY, "_NET_CLIENT_LIST", False);
+@@ -2464,6 +2479,7 @@ static gint64 PT_SHOWN;   /* (1.6.0, tests: when the portal's page last showed a
+ static void modal_cover(AppWin *a)
+ {
+ 	Client *c = WM_OK ? client_of_app(a) : NULL; if (!c || !a->modal) return;
++	if (lock_on()) { a->mlate = 1; a->mfull = 0; a->wasontop = c->ontop; return; }   /* (1.6.5 Part 11: not over the lock screen, nor a picture of it behind the dialog: once unlocked) */
+ 	if (is_bg(a)) PT_SHOWN = g_get_real_time() / 1000;
+ 	GdkPixbuf *pb = screen_copy(0, 0, SW, SH);
+ 	if (!c->full) a->wasontop = c->ontop; c->ontop = 1;
+@@ -2492,7 +2508,7 @@ static void appwin_modal(AppWin *a, int on)
+ 		/* (not the window itself in the picture: one with nothing of its own yet is taken away first, and what was under it drawn again) */
+ 		if (a->modal == 2 && !c->hidden && !c->full) { c->hidden = 1; XUnmapWindow(DPY, c->frame); XSync(DPY, False); g_timeout_add(250, modal_cover_late, a); return; }
+ 		modal_cover(a); return; }
+-	if (!a->modal) return; int was = a->modal; a->modal = 0;
++	if (!a->modal) return; int was = a->modal; a->modal = 0; a->mlate = 0;
+ 	if (!c) return;
+ 	if (a->mfull) { c->ontop = a->wasontop; if (c->full) wm_fullscreen(c, 0); }
+ 	if (was == 2 && !a->sized) { c->hidden = 1; XUnmapWindow(DPY, c->frame); if (FOCUS == c) { FOCUS = NULL; wm_focus(top_client()); } }
+@@ -4331,12 +4347,54 @@ static void accounts_load(void)
+ 		jstr(o, "id", c->id, sizeof c->id); jstr(o, "n", c->n, sizeof c->n); jstr(o, "r", c->r, sizeof c->r); c->key = jbool(o, "key"); c->old = jbool(o, "old");  }
+ 	 jfree(v);
+ }
++static void cm_close(void); static void fl_close(void); static void lock_ends(void); static int FLK;
++/* ---- 1.6.5 (docs/plan-1.6.5.md Part 11, docs/compositor-1.6.5.md section 19): the lock screen stays over everything, and keeps the keyboard. The programs' own
++   windows are kept out of sight while it is up (wm_manage, wm_focus). A window that asks no window manager (a menu's or a tooltip's kind) cannot be kept from
++   being shown, but it is put under the lock screen as soon as X tells of it, and the keyboard is taken back from it */
++static Window xid_of(GtkWidget *w) { return w && gtk_widget_get_visible(w) && gtk_widget_get_window(w) ? GDK_WINDOW_XID(gtk_widget_get_window(w)) : None; }
++static int lock_own(Window w)
++{
++	GtkWidget *const o[] = {SIGN, PWR, SHWIN, DLBAN, DLASK, RMBAR, RMASK}; GdkWindow *g = w > PointerRoot ? gdk_x11_window_lookup_for_display(gdk_display_get_default(), w) : NULL;
++	if (g) g = gdk_window_get_toplevel(g); for (size_t i = 0; g && i < sizeof o / sizeof o[0]; i++) if (xid_of(o[i]) && gtk_widget_get_window(o[i]) == g) return 1;
++	return 0;   /* (its toplevel: GTK gives the keyboard to a small window inside its own) */
++}
++static guint LOCK_UT, LOCK_FT; static int LOCK_N; static gint64 LOCK_T0;   /* (at once, 20 times a second at most; more, from a window that fights: 20 ms later, so the lock screen still draws and answers) */
++static int lock_calm(void) { gint64 t = g_get_monotonic_time(); if (t - LOCK_T0 > G_USEC_PER_SEC) { LOCK_T0 = t; LOCK_N = 0; } return ++LOCK_N <= 20; }
++static void lock_under_now(void)
++{
++	Window me = xid_of(SIGN), r, p, *k = NULL; unsigned n = 0, i = 0; if (!me || !XQueryTree(DPY, ROOT, &r, &p, &k, &n)) return;
++	while (i < n && k[i] != me) i++;
++	for (i++; i < n; i++) { XWindowAttributes at; if (gdk_x11_window_lookup_for_display(gdk_display_get_default(), k[i]) || !XGetWindowAttributes(DPY, k[i], &at) || at.map_state == IsUnmapped) continue;
++		XWindowChanges wc = {0}; wc.sibling = me; wc.stack_mode = Below; XConfigureWindow(DPY, k[i], CWSibling | CWStackMode, &wc); }
++	if (k) XFree(k); XFlush(DPY);
++}
++static gboolean lock_under_late(gpointer d) { (void)d; LOCK_UT = 0; if (lock_on()) lock_under_now(); return G_SOURCE_REMOVE; }
++static void lock_under(Window w) { if (!lock_on() || LOCK_UT || (w && gdk_x11_window_lookup_for_display(gdk_display_get_default(), w))) return; if (lock_calm()) lock_under_now(); else LOCK_UT = g_timeout_add(20, lock_under_late, NULL); }
++static void lock_focus_now(void)
++{
++	Window w = None, me = xid_of(SIGN); int rv; if (!me || !lock_on()) return; XGetInputFocus(DPY, &w, &rv);
++	if (!lock_own(w)) XSetInputFocus(DPY, me, RevertToPointerRoot, CurrentTime);
++}
++static gboolean lock_focus_late(gpointer d) { (void)d; LOCK_FT = 0; lock_focus_now(); return G_SOURCE_REMOVE; }
++static gboolean lock_focus_out(GtkWidget *w, GdkEventFocus *e, gpointer d) { (void)w; (void)e; (void)d; if (!lock_on() || LOCK_FT) return FALSE; if (lock_calm()) lock_focus_now(); else LOCK_FT = g_timeout_add(20, lock_focus_late, NULL); return FALSE; }
++/* (drawn now, not at the main loop's next turn: the computer may be put to sleep in this one, and shows first what was on the screen last when it wakes) */
++static void lock_drawn(void)
++{
++	GtkWidget *o[4] = {SIGN}; for (int k = 1; k < NMON && k < 4; k++) o[k] = MON[k].cov;
++	for (int i = 0; i < 4; i++) if (xid_of(o[i])) { GtkWidget *w = gtk_bin_get_child(GTK_BIN(o[i])); GdkWindow *g = w ? gtk_widget_get_window(w) : NULL; if (!g) continue;
++		cairo_t *cr = gdk_cairo_create(g); gtk_widget_draw(w, cr); cairo_surface_flush(cairo_get_target(cr)); cairo_destroy(cr); }   /* (by itself: GTK has nothing to draw in a window just shown until X says so) */
++	XSync(DPY, False);
++}
++static gboolean mon_cover_tick(gpointer d);
+ static void signin_show(int lock)
+ {
+-	if (!SIGN) signin_make();
++	if (!SIGN) { signin_make(); g_signal_connect(SIGN, "focus-out-event", G_CALLBACK(lock_focus_out), NULL); }
++	/* (1.6.5) a pop-up, a menu, the overview or Alt+Tab open when it locks by itself: closed. They hold the keyboard and the mouse: under the
++	   lock screen the password went to them, and a click there was theirs */
++	if (FLK) fl_close(); cm_close(); lock_ends();
+ 	sn_code_off();   /* (1.6.0: a new sign-in starts at the password) */
+ 	SIGN_LOCK = lock; LOCKED = lock; menu_hide(); if (PWR) gtk_widget_hide(PWR); vk_sync();   /* (1.6.0: not the on-screen keyboard over the lock screen) */
+-	if (lock) { if (WM_OK) wm_hide_all(1); else for (GList *l = WINS; l; l = l->next) gtk_widget_hide(((AppWin *)l->data)->win); }
++	if (WM_OK) wm_hide_all(1); else if (lock) { for (GList *l = WINS; l; l = l->next) gtk_widget_hide(((AppWin *)l->data)->win); }
+ 	if (!lock) { USER_ID[0] = 0; settings_load(); }
+ 	accounts_load();
+ 	/* the user name: the account signed in last (the page's: the last USER) */
+@@ -4347,9 +4405,10 @@ static void signin_show(int lock)
+ 	if (!(lock && FP_FLY)) { fp_lock_stop(); if (lock && strcmp(USER_R, "guest")) fp_lock_start(); }   /* (1.6.3 Part 2; shown again while one waits: that one goes on) */
+ 	gtk_widget_show_all(SIGN); gtk_window_move(GTK_WINDOW(SIGN), 0, 0); gtk_window_present(GTK_WINDOW(SIGN));
+ 	GdkWindow *gw = gtk_widget_get_window(SIGN); if (gw) gdk_window_focus(gw, GDK_CURRENT_TIME);
+-	gtk_widget_grab_focus(SAREA); sign_caret();
++	gtk_widget_grab_focus(SAREA); sign_caret(); LOCK_WAIT = 0;
+ 	if (BAR) gtk_widget_hide(BAR);
+-	wm_restack(); state_write();
++	if (xid_of(SIGN)) XSetInputFocus(DPY, xid_of(SIGN), RevertToPointerRoot, CurrentTime);   /* (now: what gdk_window_focus asked comes with the main loop's next turn, after the drawing below, and the first letters typed would be lost) */
++	mon_cover_tick(NULL); wm_restack(); lock_under(None); if (lock) lock_drawn(); state_write();   /* (the other monitors covered with it, not at their next look, up to half a second later) */
+ }
+ 
+ /* ------------------------------------------------------------------ what rudolfd says */
+@@ -6478,7 +6537,7 @@ static int native_app_open(const char *k, const char *extra)
+ 	/* (one window, as the page's; 1.6.3 PR 8: a page asked for is shown in it, as the page's settings(sec) does: written into the window's
+ 	   _RUDOLF_PAGE, which rudolf-settings reads and deletes) */
+ 	if (c) { if (page[0]) { Atom a = XInternAtom(DPY, "_RUDOLF_PAGE", False); XChangeProperty(DPY, c->w, a, A_UTF8, 8, PropModeReplace, (const unsigned char *)page, (int)strlen(page)); }
+-		if (c->min) { c->min = 0; XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); } wm_focus(c); wm_restack(); return 1; }
++		frame_unmin(c); wm_focus(c); wm_restack(); return 1; }
+ 	char base[96]; snprintf(base, sizeof base, "RUI_BASE=http://%s:%d", HOST, PORT);
+ 	gchar **env = g_environ_setenv(g_get_environ(), "RUI_BASE", base + 9, TRUE);
+ 	const char *av[3] = { bin, page[0] ? page : (extra && strstr(extra, "urgent=1") ? "--urgent" : NULL), NULL };
+@@ -6582,7 +6641,7 @@ static int native_tm_urgent(void)
+ 	char bin[300]; if (!native_has("taskmgr", bin, sizeof bin)) return 0;
+ 	Client *c = native_find("taskmgr");
+ 	if (!c) { TM_TOP = 1; return native_app_open("taskmgr", "&urgent=1"); }
+-	c->ontop = 1; if (c->min) { c->min = 0; XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); } wm_focus(c); wm_restack();
++	c->ontop = 1; frame_unmin(c); wm_focus(c); wm_restack();
+ 	http("POST", "/api/desktop/priority?on=1", NULL, 0, NULL); state_write(); return 1;
+ }
+ static void native_wins_out(Window w, const char *json)
+@@ -9184,7 +9243,7 @@ static void tm_urgent(void)
+ 	if (FOCUS && FOCUS->full && FOCUS->app) appwin_fs(FOCUS->app, 0);
+ 	if (native_tm_urgent()) return;   /* (1.6.2 Part 39: the native Task Manager) */
+ 	for (GList *l = WINS; l; l = l->next) { AppWin *w = l->data; if (w->hidden || w->closing || strcmp(w->k, "taskmgr")) continue;
+-		Client *c = WM_OK ? client_of_app(w) : NULL; if (c) { c->ontop = 1; if (c->min) { c->min = 0; XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); } wm_focus(c); wm_restack(); }
++		Client *c = WM_OK ? client_of_app(w) : NULL; if (c) { c->ontop = 1; frame_unmin(c); wm_focus(c); wm_restack(); }
+ 		else appwin_activate(w);
+ 		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(w->view), "window.__oaTmUrgent&&__oaTmUrgent()", -1, NULL, NULL, NULL, NULL, NULL); state_write(); return; }
+ 	TM_TOP = 1; app_open_ex("taskmgr", NULL, "&urgent=1", 0);
+@@ -9803,6 +9862,7 @@ static int SAV_PREV;   /* (Display Properties' Preview: ends on input as the sav
+ static int SAV_ON, IDLE_N; static gint64 SAV_T; static guint SAV_POLL; static char SAV_WHY[96];
+ static AppWin *sav_win(void) { for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; if (!strcmp(a->k, "do-saver") && !a->closing) return a; } return NULL; }
+ static long long idle_ms(void) { JV *v = jget("/api/idle"); long long m = v ? (long long)jnum(v, "idle", -1) : -1; jfree(v); return m; }
++static void lock_ends(void) { if (AT_ON) at_end(0); if (OV_ON) ov_end(NULL); }
+ static void sav_stop(int may_lock)
+ {
+ 	if (!SAV_ON) return; SAV_ON = 0; if (SAV_POLL) { g_source_remove(SAV_POLL); SAV_POLL = 0; }
+@@ -11493,7 +11553,7 @@ int main(int argc, char **argv)
+ 	g_signal_connect(BAR, "delete-event", G_CALLBACK(gtk_true), NULL);
+ 	bar_place(); gtk_widget_realize(BAR);
+ 	/* signed in already: the session goes on (read above); else the sign-in screen */
+-	if (USER_ID[0]) { gtk_widget_show_all(BAR); start_page(); }
++	if (USER_ID[0]) { gtk_widget_show_all(BAR); LOCK_WAIT = 0; if (WM_OK) wm_hide_all(0); start_page(); }
+ 	else { signin_show(0); snd_play("startup"); }   /* (the start-up chime at the sign-in screen, as the page's: report 2) */
+ 	g_timeout_add(1500, ready_note, USER_ID[0] ? "the desktop" : "the sign-in screen");   /* (the health log's start-up time: 1.6.0) */
+ 	g_timeout_add_seconds(3, tick_settings, NULL); g_timeout_add_seconds(10, tick_tray, NULL); g_timeout_add_seconds(5, tick_mic, NULL); g_timeout_add_seconds(15, tick_idle, NULL); g_timeout_add_seconds(5, tick_clock, NULL);
+-- 
+2.43.0
+
