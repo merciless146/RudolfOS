@@ -46,6 +46,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Changed: **File Explorer says how much room is left on the disk you are looking at**, a USB stick's own while you look at the stick. Before, it counted what the desktop's browser had stored.
 - New: **The columns in File Explorer can be made wider or narrower**: drag the edge of a heading, or double-click it to fit the longest name. Your folders are named as they are on the disk, Documents and not DOCUMENTS.
 - Fixed: **File Explorer can be used by keyboard alone.** Opening a folder no longer leaves the keys dead until you click. Home, End, Page Up and Page Down move in the list, Shift selects everything you pass, typing the first letters of a name jumps to it, and Help lists the rest.
+- New: **File Explorer's address is a row of buttons**, one for each folder you are in: click one to go there, or the › after it to choose another folder beside it. Click the empty end of the address, or press Ctrl+L, to type one as before.
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. So far this is for your own folders; on a USB stick or another drive both are kept, as before.
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
@@ -78,6 +79,13 @@ Every change, newest first, for those who build and check Rudolf OS.
   the name and changed it back at the right moment could have had another folder looked through (seen once in this task's own race test; now tried at
   that very moment, fixtures/abaswap.c). fshid165_t.sh 62/62, hid165_t.js 46/46,
   Lite 43/43, Native 45/45 (0.18 % from Chromium's picture), winec165_t.js 18/18.
+- **File Explorer's address as buttons** (plan-1.6.5 Part 18, item 5 a; desktop/xpath165.js). Home › Documents › Taxes: a name goes there, the › after it lists the
+  folders in it with the one on the way ticked (only the rows in view are made: 20,001 folders open in 64 ms), "…" holds the first ones when they do not fit. On a
+  drive, a share, a phone and a cloud, in hidden folders, Recent and a chooser too; C: is the first button where there still is one. The empty rest of the bar,
+  Ctrl+L, Alt+D and F4 are the text box of before; after Enter the list has the keyboard (it stayed in the box). A right click copies or edits the address. By the
+  keyboard: one stop for Tab, the arrows along the buttons, Down for the list, letters in it. Mended with it: what was being typed in the address was put back to
+  the old address whenever another window changed a file. A folder's own name is never translated in it. xpath165_t.js 41/41, Lite 34/34, Native 36/36 (0.23 % from
+  Chromium's picture), in xfer-check.yml.
 - **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
   in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
   the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a

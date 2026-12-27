@@ -25,7 +25,7 @@ const xkLow=s=>String(s).normalize('NFC').toLowerCase(),xkBare=s=>xkLow(String(s
 const xkLetter=e=>[...e.key].length==1&&!e.metaKey&&(!(e.ctrlKey||e.altKey)||e.getModifierState('AltGraph'))?e.key:'';
 /* the keys a chooser takes too: they look and choose, and change nothing (xpick63.js) */
 function xkLooks(e){const k=e.key,c=e.ctrlKey||e.metaKey;if(xkLetter(e))return true;if(/^(Home|End|Page(Up|Down)|Arrow(Up|Down|Left|Right)|F4|F6)$/.test(k))return true;return c&&!e.shiftKey&&/^[lf ]$/i.test(k)||e.altKey&&k.toLowerCase()=='d'}
-function xkKit(W,A){const {q,P,T}=A;let buf='',bufT=0,held=0,acted=false,wasAt='',adWas='';
+function xkKit(W,A){const {q,P,T}=A;let buf='',bufT=0,held=0,acted=false,wasAt='';
  const place=pn=>pn.remote?'R:'+pn.remote.path:pn.special?'S:'+pn.special:pkey(pn.path||[]);
  const boxOf=pn=>A.panes().children[T().panes.indexOf(pn)]||null;
  const grid=pn=>!pn.remote&&pn.view!='list';
@@ -84,8 +84,8 @@ function xkKit(W,A){const {q,P,T}=A;let buf='',bufT=0,held=0,acted=false,wasAt='
   else if(t.closest('.xside')&&/^(ArrowUp|ArrowDown|Home|End)$/.test(k)){const r=sideRows(),i=r.indexOf(t.closest('.xsi')),x=r[k=='Home'?0:k=='End'?r.length-1:Math.min(r.length-1,Math.max(0,i+(k=='ArrowUp'?-1:1)))];if(x){x.focus();x.scrollIntoView({block:'nearest'})}}
   else return false;return true}
  const take=e=>{if(!win(e))return false;e.__xk=1;e.preventDefault();return true};
- const toAddr=()=>{const a=q('.ad');a.focus();a.select()};
- q('.ad').addEventListener('keydown',e=>{if(e.key!='Escape')return;e.preventDefault();e.stopPropagation();q('.ad').value=adWas;toList()});
+ const toAddr=()=>{const a=q('.ad');if(document.activeElement!==a)a.value=a.xat;a.focus();a.select()};   /* (ad.xat: the address as it is, xpath165.js) */
+ q('.ad').addEventListener('keydown',e=>{if(e.key!='Escape')return;e.preventDefault();e.stopPropagation();q('.ad').value=q('.ad').xat;toList()});
  W.el.addEventListener('keydown',take);
  /* F6 asked of the window in front (a11y25.js): the places, or back to the list */
  W.xkF6=()=>{const a=document.activeElement;if(a.closest('.dlg'))return false;if(a.tagName=='INPUT'&&a.closest('[data-k]'))return true;   /* (a name being typed) */if(a.closest('.xc'))toSide();else toList();return true};
@@ -96,7 +96,7 @@ function xkKit(W,A){const {q,P,T}=A;let buf='',bufT=0,held=0,acted=false,wasAt='
  {const f=W.focus;W.focus=(...a)=>{const r=f(...a);setTimeout(()=>{if(!W.el.isConnected||W.min||!front()||document.querySelector('.rmodal,.ctx'))return;const w=document.activeElement&&document.activeElement.closest('.win');if(none()||w&&w!==W.el)quiet(toList)},0);return r}}
  /* ---- the keyboard kept over a redraw: which part had it, before; the same part after (a place opened from the sidebar: its list) */
  function hold(){if(held)return()=>{};const f=document.activeElement,mine=!!f&&f!==document.body&&W.el.contains(f),side=mine&&f.closest('.xside'),lab=side&&(f.closest('.xsi')||{dataset:{}}).dataset.lab;held=1;queueMicrotask(()=>{held=0});   /* (a draw is one piece of work: over by then, whatever became of it) */
-  return()=>{held=0;const now=ti()+place(P()),went=now!==wasAt;wasAt=now;adWas=q('.ad').value;T().panes.forEach(pn=>{left(pn);sync(pn)});if(!W.el.isConnected)return;
+  return()=>{held=0;const now=ti()+place(P()),went=now!==wasAt;wasAt=now;T().panes.forEach(pn=>{left(pn);sync(pn)});if(!W.el.isConnected)return;
    /* (a question's own window, closed: what had the keyboard is gone, and this window is the one in front) */
    if(!mine){if(none()&&XKF&&!XKF.isConnected&&front())quiet(toList);return}if(f.isConnected)return;
    if(!side||went||acted)return quiet(toList);
@@ -123,4 +123,4 @@ function xkKit(W,A){const {q,P,T}=A;let buf='',bufT=0,held=0,acted=false,wasAt='
   /* (a click is where the keys go on from. The row clicked has the keyboard until then, not after: taken from it while the button is down, the
      drag that may begin there would end) */
   b.addEventListener('click',e=>{const r=e.target.closest('[data-k]');if(r){if(document.activeElement===r)b.focus({preventScroll:true});pn.xkc=r.dataset.k;pn.xkp=place(pn);pn.xkv=null;pn.xkf=null;if((e.ctrlKey||e.metaKey)&&!e.shiftKey){pn.xkf=pn.sel;pn.xka=pn.xkc}buf='';if(S.sr)setTimeout(()=>{const L=list(pn),i=L.find(pn.xkc);if(i>=0)said(pn,L,i,'see')},0)}},true)}
- return{keys:(e,pn)=>take(e)||keys(e,pn),box,dress,state,sync,hold,back:()=>{if(W.el.isConnected&&none())toList()}}}
+ return{keys:(e,pn)=>take(e)||keys(e,pn),box,dress,state,sync,hold,list:toList,back:()=>{if(W.el.isConnected&&none())toList()}}}
