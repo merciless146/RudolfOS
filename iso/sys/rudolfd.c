@@ -907,6 +907,7 @@ static void api_mount(struct req *r, int mount)
 
 /* 1.6.1 (File Explorer: files dragged between windows and drives): one file copied from one reachable path to another,
    beside it under a temporary name until it is whole (fsynced, then renamed; its time kept), never over something */
+static int dl_renameat(int sd, const char *sn, int dd, const char *dn);
 static int fs_copy_file(const char *from, const char *to, long long *size, char *err, size_t en)
 {
 	int in = open(from, O_RDONLY | O_NOFOLLOW | O_CLOEXEC); struct stat st;
@@ -920,13 +921,15 @@ static int fs_copy_file(const char *from, const char *to, long long *size, char 
 	if (!e && fsync(out)) e = errno;
 	struct timespec ts[2] = { st.st_atim, st.st_mtim }; futimens(out, ts);
 	close(in); if (close(out) && !e) e = errno;
-	if (e || tot != (long long)st.st_size || rename(tmp, to)) { unlink(tmp); snprintf(err, en, "%s", e == ENOSPC ? "the drive is full" : e ? strerror(e) : "the copy is not whole"); return e == ENOSPC ? 507 : 500; }
+	/* (1.6.5 Part 18, item 7: the kernel itself refuses a name that was taken since fs_do looked: RENAME_NOREPLACE; fs/move's the same) */
+	if (e || tot != (long long)st.st_size || dl_renameat(AT_FDCWD, tmp, AT_FDCWD, to)) { int re = errno; unlink(tmp);
+		if (!e && tot == (long long)st.st_size && re == EEXIST) { snprintf(err, en, "something with that name is already there"); return 409; }
+		snprintf(err, en, "%s", e == ENOSPC ? "the drive is full" : e ? strerror(e) : "the copy is not whole"); return e == ENOSPC ? 507 : 500; }
 	if (shared_path(to)) { if (chown(to, 1000, 1000)) {} }
 	*size = tot; return 0;
 }
 /* 1.6.3 (the security review): fs_copy_file's copy, by descriptor -- from a file in sd that is no link, to a new name in dd
    (made new, never through a link, and only then given its name, never over a file that is there) */
-static int dl_renameat(int sd, const char *sn, int dd, const char *dn);
 static int dl_copy_at(int sd, const char *sn, int dd, const char *dn, long long *size, char *err, size_t en)
 {
 	int in = openat(sd, sn, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC); struct stat st;
@@ -979,7 +982,7 @@ static void fs_do(struct req *r, const char *op)
 		if (!strcmp(op, "move")) {
 			if (fsu_is_root(fa)) { reply_err(r->fd, 403, "that place itself cannot be moved"); return; }
 			if (fsu_hid && fsu_hid_move(r, fa, ta)) return;
-			if (rename(fa, ta)) { int e = errno; reply_err(r->fd, e == EXDEV ? 409 : 500, e == EXDEV ? "another drive: copy it, then delete it" : strerror(e)); return; }
+			if (dl_renameat(AT_FDCWD, fa, AT_FDCWD, ta)) { int e = errno; reply_err(r->fd, e == EXDEV || e == EEXIST ? 409 : 500, e == EXDEV ? "another drive: copy it, then delete it" : e == EEXIST ? "something with that name is already there" : strerror(e)); return; }
 			reply_ok(r->fd, "moved"); return;
 		}
 		char err[200]; long long sz = 0; int rc = fs_copy_file(fa, ta, &sz, err, sizeof err);
@@ -1059,25 +1062,29 @@ static void fs_do(struct req *r, const char *op)
 		{ struct stat st2; str s2 = {0}; if (!stat(path, &st2)) { sadd(&s2, "{\"ok\":true,\"message\":\"saved\",\"mtime\":%lld,\"size\":%lld}", (long long)st2.st_mtim.tv_sec * 1000 + st2.st_mtim.tv_nsec / 1000000, (long long)st2.st_size); reply_json(r->fd, &s2); } else reply_ok(r->fd, "saved"); }
 	} else if (!strcmp(op, "mkdir")) { if (mkdir(path, 0775) && errno != EEXIST) reply_err(r->fd, errno == EACCES || errno == EPERM ? 403 : 500, strerror(errno)); else reply_ok(r->fd, "created"); }
 	else if (!strcmp(op, "tree")) {
-		/* every file and folder below path (for keeping drive C: in step): relative path, size, mtime in ms */
-		str s = {0}; sadd(&s, "{\"ok\":true,\"items\":["); int n = 0;
-		char stack[64][1100]; int sp = 0; snprintf(stack[sp++], sizeof stack[0], "%s", path);
-		size_t base = strlen(path);
+		/* every file and folder below path (for keeping drive C: in step): relative path, size, mtime in ms. (1.6.5 Part 18, item 7: at most 64
+		   folders waited to be looked into, and what was in the others was left out without a word: of a folder with 100 folders in it File
+		   Explorer copied 64. As many as there are now; "more": not everything is in the list, which stops at 20,000 entries) */
+		str s = {0}; sadd(&s, "{\"ok\":true,\"items\":["); int n = 0, sp = 0, more = 0; size_t base = strlen(path);
+		char **stack = malloc(20001 * sizeof *stack); if (!stack || !(stack[sp++] = strdup(path))) { free(stack); free(s.b); reply_err(r->fd, 500, "out of memory"); return; }
 		while (sp && n < 20000) {
-			char dir[1100]; snprintf(dir, sizeof dir, "%s", stack[--sp]);
-			DIR *d = opendir(dir); if (!d) continue; struct dirent *e;
-			while ((e = readdir(d)) && n < 20000) {
+			char *dir = stack[--sp]; DIR *d = opendir(dir); struct dirent *e;
+			while (d && (e = readdir(d))) {
 				if ((e->d_name[0] == '.' && (!fsu_all || !e->d_name[1] || !strcmp(e->d_name, ".."))) || strstr(e->d_name, ".rudolf-tmp")) continue;
-				char fp[2200]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name);
+				char fp[2200]; struct stat st; if (snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name) >= (int)sizeof fp) { more = 1; continue; }
 				if (lstat(fp, &st) || S_ISLNK(st.st_mode) || !fsu_listed(fp) || fsu_never(&st) || (fsu_all && fsu_level(fp) < FSU_RO)) continue;
+				if (n >= 20000) { more = 1; break; }
 				int isd = S_ISDIR(st.st_mode);
 				sadd(&s, "%s{\"p\":", n ? "," : ""); sjson(&s, fp + base + 1);
 				sadd(&s, ",\"dir\":%s,\"size\":%lld,\"mtime\":%lld}", isd ? "true" : "false", (long long)st.st_size, (long long)st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000);
-				n++; if (isd && sp < 64 && strlen(fp) < 1090) snprintf(stack[sp++], sizeof stack[0], "%s", fp);
+				n++; if (isd) { if (strlen(fp) < 1090 && (stack[sp] = strdup(fp))) sp++; else more = 1; }   /* (n entries at most, so never more than there is room for) */
 			}
-			closedir(d);
+			if (d) closedir(d);
+			free(dir);
 		}
-		sadd(&s, "]}"); reply_json(r->fd, &s);
+		if (sp) more = 1;
+		while (sp) free(stack[--sp]);
+		free(stack); sadd(&s, "],\"more\":%s}", more ? "true" : "false"); reply_json(r->fd, &s);
 	}
 	else if (!strcmp(op, "hash")) {
 		/* 1.6.1: a file's SHA-256 (File Explorer checks what it moved before deleting the original); nothing hidden */
