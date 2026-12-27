@@ -1686,7 +1686,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        back, its record was removed and it lay in the Trash unseen. It keeps its record now.
      - Tests: `homelock165_t.sh` 33/33 (16 cases, 4,000 random requests, each of 16 checks taken out in turn; 5 of the 17 pass on main);
        `homelock165_page.sh` 13/13 (the page with rudolfd's own code on an encrypted ext4: sign-in, C:'s move, saves, a 33 MB file, the events, Messages, Oracle's
-       session, the Trash, signing in again, with no request refused; 12 fails on main); `fshid165_t.sh` 37 and its check taken out.
+       session, the Trash, signing in again, with no request refused; 12 fails on main); `fshid165_t.sh` 64/64 (37 and its check taken out are new).
      - **For the owner to overrule:** every other hidden name of the home stays within reach of these requests, as before (the page asks for none); they could be
        closed too, all but the page's own.
 2. **The sidebar holds places only** (3). Today: eight sections, three actions among the places, and a paragraph about disc drives.
