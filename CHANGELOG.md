@@ -39,10 +39,23 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **A folder with thousands of files opens at once in File Explorer**, scrolls smoothly to its end, and the arrow keys no longer stall in it.
 - Changed: **File Explorer says how much room is left on the disk you are looking at**, a USB stick's own while you look at the stick. Before, it counted what the desktop's browser had stored.
 - New: **The columns in File Explorer can be made wider or narrower**: drag the edge of a heading, or double-click it to fit the longest name. Your folders are named as they are on the disk, Documents and not DOCUMENTS.
+- New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. So far this is for your own folders; on a USB stick or another drive both are kept, as before.
+- Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **A name that is there already: replace, skip or keep both, within the home** (plan-1.6.5 Part 18, item 7, the first of two; `desktop/xsame165.js`). A copy or
+  move within the account's own files (Paste, a drag, a tab, the sidebar, the desktop) asks once, before anything is done, when a name is taken: both
+  files side by side, the newer marked, said when they are the same byte for byte; Replace, Skip, Keep both, for all; two folders are merged. The
+  old file is safe at every step (the plan's 7 g): the new one is copied to `.Trash/new-…` and its SHA-256 checked, the old one is written into the Trash's
+  record, renamed into the Trash, and only then does the new one take the name; if it cannot, the old one goes back. No request carries replace=1 and
+  rudolfd is unchanged. Undo takes the same way back. Found on the way and mended: **Upload onto a drive** wrote over a file of that name (fs/write
+  renames over it), now "a (2).txt"; **a large file dropped on a folder not read yet** went over the one there (the page took the folder for empty), now
+  the folder is read first; on the native desktop a window that saved the Trash's list dropped what another window had put in it, and the
+  Trash's clean-up now reads the stored list too (`home56.js` hdTrashSweep). Left for the second: drives, shares, phones, clouds, Upload's question, the native desktop's own
+  Paste menu (all keep both). Tests: `xsame165_t.js` 49/49 (each step made to fail in turn, the page reloaded in each, 2,000 files merged), Lite 45/45, Native 46/46
+  (the question 0.12 % from Chromium's picture), `homeapi_t.sh` 43 to 45 against the real rudolfd; in `xfer-check.yml`.
 - **The plan for what File Explorer still lacks beside Mint's and Windows 11's, second part** (docs/plan-1.6.5.md Part 18, items 7 to 10; the owner,
   2026-12-26): replace, skip or keep both when a name is there already, a copy that can be paused, Open in Terminal, new files from templates. No code.
 - **rudolf-display behind a fence** (plan-1.6.5 Part 8, item 2; `iso/sys/rudolf-display-fence.inc`). It is the user `rdisplay` since item 1; now, once its

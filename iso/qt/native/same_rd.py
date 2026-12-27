@@ -27,6 +27,8 @@ from drives_rd import Drives
 from files_rd import Files
 from xlist_rd import XList
 XLIST = XList(D)   # (1.6.5 Part 18, item 4, DIR/xlist: the free space of the disk and of a drive, for File Explorer's status line: fixtures/xlist_rd.py)
+from xsame_rd import XSame
+XSAME = XSame(D)   # (1.6.5 Part 18, item 7, DIR/xsame: replacing a file in the account's home, each step made to fail: fixtures/xsame_rd.py)
 FILES = Files(D)   # (1.6.4, track NF, DIR/filesrd: File Explorer's own folder on the disk and the page's databases, answered as rudolfd-home.inc and api_idbm do: fixtures/files_rd.py)
 DRIVES = Drives()   # (1.6.4 Part 20, track DP, DIR/drives: opening a drive inside this computer, answered as rudolfd's mount and disks: fixtures/drives_rd.py)
 PHONES = Phones()   # (1.6.4 Part 20, item 6, DIR/phone: phones and cameras by USB, answered as rudolfd-phone.inc does)
@@ -227,6 +229,10 @@ class H(http.server.BaseHTTPRequestHandler):
                 with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])
                 return self.j({'ok': True})
             r = DRIVES.test(m, b) if w == 'test/drives' else DRIVES.handle(m, w, q, b)
+            if r: return self.j(r[1], r[0])
+        if rd('xsame') is not None:   # (1.6.5 Part 18, item 7: fixtures/xsame_rd.py)
+            r = XSAME.handle(m, w, q, b)
+            if r == 'gone': self.close_connection = True; return None
             if r: return self.j(r[1], r[0])
         if rd('xlist') is not None:   # (1.6.5 Part 18, item 4: fixtures/xlist_rd.py)
             r = XLIST.handle(m, w, q, b)
