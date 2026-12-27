@@ -68,6 +68,8 @@ Every change, newest first, for those who build and check Rudolf OS.
   size (it was refused as "larger than it says"). 5,000 files chosen take 1.9 s, not 11.3. dlzip161_t.sh 151/151, 12 of them new
   (143/151 with the script before). Still open: names past Latin letters are listed as "???" by Rudolf OS's BusyBox (busybox.config:
   CONFIG_LAST_SUPPORTED_WCHAR=767), so such a file can be extracted only with the whole archive.
+- **A file of passwords or keys dragged from a Linux app onto the native desktop is not copied there** (plan-1.6.5 Part 18, item 1 i; rudolfd-drop.inc). It is
+  one of the names File Explorer shows with a lock, and the desktop says so; every other file is dropped as before. drop161_t.sh 23/23.
 - New: one window for every archive, and one file out of a big one (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 11; `desktop/arcone165.js`,
   called by `dlzip61.js` dlZipWin and `apps25a.js` archiveApp). Archive Manager's window for an archive kept on the disk had Extract here and
   Extract to… only (no ticks, no Extract selected, no preview, no Open…), so a big archive could only be extracted whole; the page's window had no

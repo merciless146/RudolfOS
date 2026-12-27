@@ -859,7 +859,7 @@ const OA_XTYPE={html:'text/html',htm:'text/html',shtml:'text/html',shtm:'text/ht
  js:'text/javascript',mjs:'text/javascript',json:'application/json',txt:'text/plain',text:'text/plain',csv:'text/csv',ics:'text/calendar',vtt:'text/vtt',md:'text/markdown',
  svg:'image/svg+xml',svgz:'image/svg+xml',xhtml:'application/xhtml+xml',xht:'application/xhtml+xml',rss:'application/rss+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',
  gif:'image/gif',webp:'image/webp',pdf:'application/pdf',zip:'application/zip',mp3:'audio/mpeg',mp4:'video/mp4',webm:'video/webm',wasm:'application/wasm'};
-const OA_XWHY={'too-large':'','unreadable':'your account may not open it.','link':'it is a link to somewhere else.','outside':'it is not in your files or on a drive.',
+const OA_XWHY={'too-large':'','unreadable':'your account may not open it.','link':'it is a link to somewhere else.','outside':'it is not in your files or on a drive.','locked':'passwords or keys are kept there, so it stays locked.',
  'gone':'it is not there any more.','folder':'folders and devices cannot be dropped.','path':'its name is too long.','nobody':'nobody is signed in.'};
 async function oaXdrop(q){let fl=[];try{fl=JSON.parse(q.get('files')||'[]')}catch(e){}if(!Array.isArray(fl))fl=[];
  const d=deskFiles();if(!d)return{err:'no desktop'};let n=0;
