@@ -39,10 +39,20 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **A folder with thousands of files opens at once in File Explorer**, scrolls smoothly to its end, and the arrow keys no longer stall in it.
 - Changed: **File Explorer says how much room is left on the disk you are looking at**, a USB stick's own while you look at the stick. Before, it counted what the desktop's browser had stored.
 - New: **The columns in File Explorer can be made wider or narrower**: drag the edge of a heading, or double-click it to fit the longest name. Your folders are named as they are on the disk, Documents and not DOCUMENTS.
+- Fixed: **File Explorer can be used by keyboard alone.** Opening a folder no longer leaves the keys dead until you click. Home, End, Page Up and Page Down move in the list, Shift selects everything you pass, typing the first letters of a name jumps to it, and Help lists the rest.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **File Explorer by the keyboard** (plan-1.6.5 Part 18, item 5 b, c and d; plan-1.6.4 track A2 item 14; desktop/xkeys165.js). Every redraw replaced the
+  list and dropped the keyboard with it, so after a window, a folder or a tab was opened no key did anything until a click; the part that had it (the
+  list, or the places at the left) has it again after every redraw, a question, a menu and a name typed. New keys: Home, End, Page Up and Page Down;
+  Shift with these and the arrows for a range from where it began, Ctrl+Shift to add one; Ctrl to move without choosing, Ctrl+Space to choose or let
+  go, Escape to let go of all; Left and Right in the icon views, where Up and Down go by a row; a name's first letters, typed within a second of each
+  other; Ctrl+L, Alt+D and F4 (the address), Ctrl+Tab and Ctrl+Shift+Tab, F6 (the places and back; Shift+F6 on to the desktop and the taskbar, F6's work
+  before), Ctrl+Shift+N. The same in the home, Recent, a search, a drive (which had only Up and Down) and a chooser (none that changes a file). A
+  screen reader is told the row the keys are at, whether it is chosen, and its number; rows are no longer Tab stops one by one. Going up, the keys are
+  at the folder that was left. Help lists them. xkeys165_t.js 51/51, Lite 46/46, Native 48/48 (0.10 % from Chromium's picture), in xfer-check.yml.
 - **The plan for what File Explorer still lacks beside Mint's and Windows 11's, second part** (docs/plan-1.6.5.md Part 18, items 7 to 10; the owner,
   2026-12-26): replace, skip or keep both when a name is there already, a copy that can be paused, Open in Terminal, new files from templates. No code.
 - **rudolf-display behind a fence** (plan-1.6.5 Part 8, item 2; `iso/sys/rudolf-display-fence.inc`). It is the user `rdisplay` since item 1; now, once its

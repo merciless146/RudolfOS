@@ -44,6 +44,8 @@
 #   1.6.5 Part 18 item 4, the status line's free space, names as on the disk, the columns' widths (desktop/xlist165.js): the same steps on the
 #           page (iso/qt/shell2/xlist165_t.js), Lite (xlist165_ci.py) and Native, drawn as Chromium draws it (iso/qt/native/xlist165_t.js);
 #           rudolfd's figures against df: fsuser164_t.sh (47 to 49) and fsxfer161_t.sh (16)
+#   1.6.5 Part 18 item 5, File Explorer by the keyboard (desktop/xkeys165.js): the same steps on the page (iso/qt/shell2/xkeys165_t.js), Lite
+#           (xkeys165_ci.py) and Native (iso/qt/native/xkeys165_t.js), then a real keyboard on each
 #   1.6.1 Part 28, File Explorer to the desktop: the page (iso/qt/shell2/explorer-desk161_t.js), Lite (xdrag61_ci.py), and the native
 #           desktop (rudolf-native, iso/qt/host/xdesk161_t.sh, compared with Standard's page: iso/qt/native/explorer-desk161_std.js)
 name: File Explorer transfers check
@@ -61,6 +63,7 @@ on:
       'desktop/btfiles64.js', 'desktop/bt51.js', 'iso/sys/rudolfd-btfiles.inc', 'iso/qt/shell2/btfiles164_steps.js', 'iso/qt/shell2/btfiles164_t.js', 'iso/qt/webkit/btfiles164_ci.py', 'iso/qt/native/btfiles164_t.js', 'iso/qt/host/fixtures/btfiles_rd.py',
       'desktop/cloud64.js', 'iso/sys/rudolfd-cloud.inc', 'iso/qt/shell2/cloud164_steps.js', 'iso/qt/shell2/cloud164_t.js', 'iso/qt/webkit/cloud164_ci.py', 'iso/qt/native/cloud164_t.js', 'iso/qt/host/fixtures/cloud_rd.py',
       'desktop/xlist165.js', 'desktop/core25.js', 'desktop/styles25.css', 'iso/qt/shell2/xlist165_steps.js', 'iso/qt/shell2/xlist165_t.js', 'iso/qt/webkit/xlist165_ci.py', 'iso/qt/native/xlist165_t.js', 'iso/qt/host/fixtures/xlist_rd.py',
+      'desktop/xkeys165.js', 'desktop/apps25b.js', 'iso/qt/shell2/xkeys165_steps.js', 'iso/qt/shell2/xkeys165_t.js', 'iso/qt/webkit/xkeys165_ci.py', 'iso/qt/native/xkeys165_t.js',
       'desktop/xbig165.js', 'iso/qt/shell2/xbig164_steps.js', 'iso/qt/shell2/xbig164_t.js', 'iso/qt/webkit/xbig164_ci.py', 'iso/qt/native/xbig164_t.js',
       'desktop/xpick63.js', 'desktop/shares62.js', 'iso/qt/shell2/side164_steps.js', 'iso/qt/shell2/side164_t.js', 'iso/qt/webkit/side164_ci.py', 'iso/qt/native/side164_t.js', 'iso/qt/host/fixtures/side_rd.py',
       'desktop/styles25.css', 'iso/qt/shell2/share164_t.js', 'iso/qt/native/share164_t.js', 'iso/qt/host/fixtures/share_rd.py',
@@ -170,6 +173,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xlist165-page, retention-days: 7, path: xlist-pics, if-no-files-found: ignore}
+      - name: File Explorer by the keyboard, Trusted Types enforced (1.6.5 Part 18, item 5)
+        if: always()
+        run: node iso/qt/shell2/xkeys165_t.js "" $PWD/xkeys-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xkeys165-page, retention-days: 7, path: xkeys-pics, if-no-files-found: ignore}
       - name: Sharing a folder's pages, Trusted Types enforced (1.6.4 Part 23, item 8)
         if: always()
         run: node iso/qt/shell2/sharepages164_t.js "" $PWD/sharepages-pics
@@ -271,6 +280,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xlist165-lite, retention-days: 7, path: xlist-lite, if-no-files-found: ignore}
+      - name: File Explorer by the keyboard on the Lite desktop, the steps Chromium takes, then a real keyboard (1.6.5 Part 18, item 5)
+        if: always()
+        run: |
+          Xvfb :101 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p xkeys-lite && cd xkeys-lite && DISPLAY=:101 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xkeys165_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xkeys165-lite, retention-days: 7, path: xkeys-lite, if-no-files-found: ignore}
       - name: A drive inside the computer after the administrator prompt on the Lite desktop, the steps Chromium takes (1.6.4 Part 20, dual boot, track DP)
         if: always()
         run: |
@@ -442,7 +459,7 @@ jobs:
         with: {name: xbig164-native, retention-days: 7, path: out}
   native-xlist:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -454,6 +471,9 @@ jobs:
           sh iso/qt/native/fontgrey.sh   # (1.6.4 Part 27, the owner's choice (a)) text drawn grey and unhinted, as Rudolf OS's own fontconfig asks, for both engines
       - name: The status line's free space, names and columns on the native desktop, drawn as Chromium draws them (1.6.5 Part 18, item 4)
         run: mkdir -p out/xlist && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xlist165_t.js SAME_PORT=8796 SAME_DSP=:98 sh iso/qt/native/same_t.sh $PWD/out/xlist
+      - name: File Explorer by the keyboard on the native desktop, drawn as Chromium draws it (1.6.5 Part 18, item 5)
+        if: always()
+        run: mkdir -p out/xkeys && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xkeys165_t.js SAME_PORT=8799 SAME_DSP=:99 sh iso/qt/native/same_t.sh $PWD/out/xkeys
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xlist165-native, retention-days: 7, path: out}

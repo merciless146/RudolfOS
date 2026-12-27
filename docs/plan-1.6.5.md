@@ -1050,6 +1050,9 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    "total" on a drive; not known: left out), on one line; the home's own folders by the disk's names (Documents) in the rows, the questions and
    the renaming box; a heading's edge dragged and double-clicked, the widths from `bd95xcol:ID`. The test to pass: the steps of
    `iso/qt/shell2/xlist165_steps.js`. (`files164_t.sh` compares it with the page: red on main since C: went, item 0; these are three more differences.)
+   From Part 18's item 5 b and c (task FX, 2026-12-26): every key of `desktop/xkeys165.js`'s heading, the row the keys are at drawn with a dotted frame
+   when it is not the one chosen, the keyboard back in the list after a folder opened, a menu, a question or a name typed. The test to pass:
+   the steps of `iso/qt/shell2/xkeys165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
@@ -1433,6 +1436,17 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      a row**. In a folder of thousands too, where most rows are not made (`xbig165.js` showKey), in Recent, on a drive, and in
      the native desktop's app window. In Chromium mode a key the browser keeps for itself is left alone and Help says so.
    - d. Help's File Explorer page lists the keys.
+   - **b, c and d: built (task FX, 2026-12-26, branch fx165-order-keys).** `desktop/xkeys165.js`. **Left: a**, the path as buttons, its own PR (Ctrl+L, Alt+D
+     and F4 go to the text box of today, Esc puts it back).
+     - **Found on the way, and the reason the keys felt broken:** every redraw replaced the list, and the keyboard was lost with it: after opening a
+       window, a folder or a tab no key did anything until a click. It is kept now over every redraw, in the list and in the places at the left.
+     - All the keys of c, in the home, Recent, a search, a drive (where Alt+arrows, Ctrl+T, W and F did nothing before) and a chooser (which gets none that
+       changes a file). Typing: the same letter again goes to the next name that begins so; é is found with e, й is not и. Up a folder: at the one left.
+     - F6 was the desktop's own (taskbar, desktop, window): in File Explorer it is its places and its list, and Shift+F6 leaves as before.
+     - For a screen reader: the row the keys are at (`aria-activedescendant`), chosen or not, its number of how many; the icon views are a list of options.
+       A row is no longer a stop of its own for Tab (20,000 of them).
+     - Tests: `xkeys165_t.js` 51/51 (1/17 on main, where it cannot go on), `xkeys165_ci.py` 46/46 (Lite), `native/xkeys165_t.js` 48/48 (Native, 0.10 % of the
+       pixels), in `xfer-check.yml`. With 20,000 items an arrow key takes 6 to 7 ms (6 to 7 before), a draw 22 to 29 ms (21 to 28).
 6. **Groups and size** (added 2026-12-26: both others have them).
    - a. **Group by** nothing (as today, and at first), type, modified (Today, Yesterday, Earlier this week, This month, This year, Older) or size, in
      the sort list and the right-click menu; a heading for each group with its count, folded by a click; kept per folder, as the sort is.
