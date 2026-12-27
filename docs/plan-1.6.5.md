@@ -219,7 +219,8 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 - **Where it stands (2026-12-27):** the list and the numbers below are done; item 1 with its tests (#1554) and item 2 (#1575) are merged, and every gate
   measured is met ("Item 1 as it was built", "Item 2 as it was built", below); **item 3 is written up:**
   [docs/xorg-rootless-1.6.5.md](xorg-rootless-1.6.5.md). Xorg can run without root on Rudolf OS's kernel (tried in QEMU on the software-drawn card);
-  not built, since no real card was tried and NVIDIA's own driver is an open question: **the owner decides.** On the way: the software display was black on
+  not built yet, since no real card was tried and NVIDIA's own driver is an open question. **The owner, 2026-12-27: to be built in 1.6.5 after Parts 6 and 11 (decided,
+  waiting for its turn), NVIDIA's own driver staying as it is.** Before it: the graphics cards' own nodes ("The graphics cards' own nodes", below). On the way: the software display was black on
   Chromium and Lite ("Found with item 3", below), mended.
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
@@ -432,6 +433,20 @@ through the X screen's colour ramps since 1.6.0 (Native's Night light), and Xvfb
 all 0, so every colour became black. Native sets them as it starts; Chromium and Lite never do (Lite: from the code). Not found by item 1's and item 2's checks: they asked the session,
 X and `rudolf-display`, not the screen. **Mended:** ramps that no screen can have (falling somewhere, or ending in the dark) are nobody's, and the picture is
 shown as it is; Night light and High contrast as before. `softpic165_t.sh` (7; main fails 3), and `wm165_t.py` now looks at the screen itself.
+
+#### The graphics cards' own nodes (Claude, 2026-12-27)
+`/dev/dri/card*` is what drives a card's screens; programs draw with the render nodes (`renderD*`), which stay everybody's. The kernel lets one program at a
+time drive a card, and Xorg does. On the software display nobody does, so there the card's own node is **root's alone** now, as `/dev/fb0` has been since #1539.
+- **While Xorg drives the card** it is open to all as before: some programs' OpenGL and video decoding may ask for it, and which do is only known on real cards.
+  Closing it there too is left for when Xorg is built without root.
+- **How:** udev makes it root's; the session opens it once Xorg answers, before any desktop or program starts (`rudolf-display --cards open`), and closes it when Xorg
+  has gone. udev's rule keeps to what the session said when a monitor comes or goes. Without udev (the way back to mdev) the session alone does it.
+- **When Xorg ends by itself** a program could have been quicker than the session. It is looked for and ended before the software display starts, also when it keeps
+  the card only by a piece of memory, or in a socket nobody reads (then every program of the accounts is ended: the display they were on has gone anyway). The health log says
+  so. A program that only has the card open is left alone. For a new resolution the card is closed before the old Xorg ends.
+- **Nothing is added to a key, a frame or the software display's start** but one short program (some milliseconds).
+- **Tests:** `cardnode165_t.sh` (17, no card needed) and `wm165_t.py`'s part "cards" on each engine: the software display, Xorg, another resolution, sleep, and Xorg
+  ending while a program tries for the card without a pause.
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 
@@ -1950,7 +1965,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 0. **Part 16, what 1.6.4 left open** (placed first on 2026-12-24: it was promised for the release before; the owner may move it): its
    items 1, 8 (`lsrace164_t.js`) and 2 to 7. Its item 3 (the native File Explorer) runs beside the rest and holds nothing up.
 1. **Part 6, item 1**: the latency numbers. First, because Parts 8, 11 and 13 are judged by them.
-2. **Part 8**: items 1, 2 and their tests (merged); item 3's investigation (written up; the owner decides whether it is built).
+2. **Part 8**: items 1, 2 and their tests (merged); item 3's investigation (written up; to be built after 9 and 10 below, the owner, 2026-12-27).
 3. **Part 9**: item 1 (the stronger password) in a PR of its own; then Claude's halves of items 2, 3, 4 and 7; then the pages.
 4. **Part 1**: full measured boot. Not before a stable release has carried 1.6.4's PCR 7 step. If that is not out yet, go on with 5.
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
