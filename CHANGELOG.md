@@ -63,6 +63,10 @@ Every change, newest first, for those who build and check Rudolf OS.
   beside another system ended in "Its boot image was refused: . Nothing was written." (16), since 1.6.3. The place is in the list now; what is
   checked (the signed release list, Secure Boot, each start-up file's signature) is as it was. The reason was thrown away too, and is said now.
   besideinst163_t.sh runs that check itself on the path besideinst.sh uses (13 to 15), and liveinst165_q.py puts this tree's scripts in place.
+- **A stable release can be repaired while the next version is in progress.** The release workflow's new `fix` builds stable's own source
+  with the patches of `iso/stable-fix/VERSION` that are on `main` (`iso/systools/stablefix.sh`), on top of the stable release: its kernel and
+  Chromium stay. The release goes on a list of its own to be tested, and is promoted from there; the betas are not touched. A patch may not
+  change what signs, builds or starts the system. `iso/qt/host/stablefix165_t.sh` takes each check out in turn (`stablefix-check.yml`).
 - **The native desktop's lock screen stays over everything and keeps the keyboard** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's first pull request; iso/sys/rudolf-native.c,
   lock_on and what follows it). While the lock screen or the sign-in screen is up, a program's window that opens is made out of sight and given no keyboard (wm_manage, wm_focus,
   _NET_ACTIVE_WINDOW, a frame shown any other way), and comes to the front once unlocked; a page's dialog waits too; a menu's kind of window, which no window manager is asked about, is
