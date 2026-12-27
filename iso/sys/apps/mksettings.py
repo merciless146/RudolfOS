@@ -404,12 +404,17 @@ out.append('static const char *const MOBMODE[][2] = {' + ','.join('{ %s, %s }' %
 # ---------------------------------------------------------------- (1.6.3 Part 3, PR 7) Apps: Default apps' kinds and the apps that open each
 # (settings25.js appsPanel's exts and the value it tries each with, files25.js OPENERS's tests, each worked out here as the page works it
 # out), linux26.js's LX_MIME and LX_MIME_ALIAS (the Linux apps that open each kind), links60.js's LK_NO, phonecalls59.js's PHONE59
+ax = re.search(r"const arcExt=e=>(/\^\([A-Z0-9|?]+\)\$/)\.test\(String\(e\|\|''\)\);", rd('arcfmt165.js'))
+if not ax: die("arcfmt165.js's arcExt has changed: read it anew")
+ARCEXT = ax.group(1) + '.test(e)'
 def jstest(src, e, v):
     t = src.strip()
     # (1.6.4, files25.js txtOk: text for the editors, a small file kept on the disk too; the values tried here are never such files)
     t = t.replace('txtOk(v)', "(typeof v=='string'&&!v.startsWith('data:'))")
     # (1.6.4 Part 29: RAR and 7-Zip open where rudolfd is, and native Settings only runs there)
     t = t.replace("typeof RD!='undefined'&&!!RD", 'True')
+    # (1.6.5, track A2 item 9: every kind of archive opens in Archive Manager: arcfmt165.js's arcExt, its own list)
+    t = t.replace("typeof arcExt=='function'&&arcExt(e)", ARCEXT)
     t = re.sub(r"typeof v=='string'", 'isinstance(v, str)', t)
     RX = []; t = re.sub(r"/((?:[^/\\]|\\.)+)/\.test\((\w)\)", lambda m: (RX.append(m.group(1).replace('\\/', '/')), 'bool(re.search(RX[%d], %s))' % (len(RX) - 1, m.group(2)))[1], t)
     t = re.sub(r"(\w)\.startsWith\(('[^']*')\)", r'\1.startswith(\2)', t)

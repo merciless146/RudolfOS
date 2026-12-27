@@ -37,7 +37,9 @@
 #   1.6.4 Part 20 item 12, the HP desktop's second report (xfer61.js: a slow copy from a share shows that it works, Cancel mid-file, drive to
 #           drive counted; files25.js: "Send a copy to…", the documents no app of Rudolf OS's own reads; base_v24.html: office documents let
 #           in): the page (iso/qt/shell2/hpcopy164_t.js, hpdocs164_t.js) and Native with real keys and mouse (iso/qt/native/hpcopy164_t.js)
-#   1.6.5 Part 18, item 1 (task FH): an account's own hidden files through rudolfd, what stays locked (iso/qt/host/fshid165_t.sh)
+#   1.6.5 Part 18, item 1 (task FH): an account's own hidden files through rudolfd, what stays locked (iso/qt/host/fshid165_t.sh);
+#           and where File Explorer shows them (desktop/hid165.js): the same steps on the page (iso/qt/shell2/hid165_t.js, with 100,000 hidden files), Lite
+#           (hid165_ci.py) and Native, drawn as Chromium draws it (iso/qt/native/hid165_t.js)
 #   1.6.5, track A2 item 8 (docs/plan-1.6.5.md Part 16, item 2), a folder of 20,000 items (desktop/xbig165.js: only the rows in view made):
 #           the same steps on the page (iso/qt/shell2/xbig164_t.js), Lite (xbig164_ci.py) and Native, its end drawn as Chromium draws it
 #           (iso/qt/native/xbig164_t.js)
@@ -68,6 +70,7 @@ on:
       'desktop/xsame165.js', 'iso/qt/shell2/xsame165_steps.js', 'iso/qt/shell2/xsame165_t.js', 'iso/qt/shell2/hidkeep165_t.js', 'iso/qt/webkit/xsame165_ci.py', 'iso/qt/native/xsame165_t.js', 'iso/qt/host/fixtures/xsame_rd.py', 'iso/qt/host/homeapi_t.sh', 'iso/sys/rudolfd-home.inc',
       'desktop/xlist165.js', 'desktop/core25.js', 'desktop/styles25.css', 'iso/qt/shell2/xlist165_steps.js', 'iso/qt/shell2/xlist165_t.js', 'iso/qt/webkit/xlist165_ci.py', 'iso/qt/native/xlist165_t.js', 'iso/qt/host/fixtures/xlist_rd.py',
       'desktop/xkeys165.js', 'desktop/apps25b.js', 'iso/qt/shell2/xkeys165_steps.js', 'iso/qt/shell2/xkeys165_t.js', 'iso/qt/webkit/xkeys165_ci.py', 'iso/qt/native/xkeys165_t.js',
+      'desktop/hid165.js', 'iso/qt/shell2/hid165_steps.js', 'iso/qt/shell2/hid165_t.js', 'iso/qt/webkit/hid165_ci.py', 'iso/qt/native/hid165_t.js', 'iso/qt/host/fixtures/hid_rd.py',
       'desktop/xbig165.js', 'iso/qt/shell2/xbig164_steps.js', 'iso/qt/shell2/xbig164_t.js', 'iso/qt/webkit/xbig164_ci.py', 'iso/qt/native/xbig164_t.js',
       'desktop/xpick63.js', 'desktop/shares62.js', 'iso/qt/shell2/side164_steps.js', 'iso/qt/shell2/side164_t.js', 'iso/qt/webkit/side164_ci.py', 'iso/qt/native/side164_t.js', 'iso/qt/host/fixtures/side_rd.py',
       'desktop/styles25.css', 'iso/qt/shell2/share164_t.js', 'iso/qt/native/share164_t.js', 'iso/qt/host/fixtures/share_rd.py',
@@ -185,6 +188,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xkeys165-page, retention-days: 7, path: xkeys-pics, if-no-files-found: ignore}
+      - name: Hidden files where they are, a home with 100,000 of them, Trusted Types enforced (1.6.5 Part 18, item 1)
+        if: always()
+        run: node iso/qt/shell2/hid165_t.js "" $PWD/hid-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: hid165-page, retention-days: 7, path: hid-pics, if-no-files-found: ignore}
       - name: A name that is there already, replace, skip or keep both, each step made to fail, Trusted Types enforced (1.6.5 Part 18, item 7)
         if: always()
         run: node iso/qt/shell2/xsame165_t.js "" $PWD/xsame-pics
@@ -303,6 +312,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xkeys165-lite, retention-days: 7, path: xkeys-lite, if-no-files-found: ignore}
+      - name: Hidden files on the Lite desktop, the steps Chromium takes, then a real mouse and keyboard (1.6.5 Part 18, item 1)
+        if: always()
+        run: |
+          Xvfb :102 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p hid-lite && cd hid-lite && DISPLAY=:102 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/hid165_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: hid165-lite, retention-days: 7, path: hid-lite, if-no-files-found: ignore}
       - name: A name that is there already on the Lite desktop, the steps Chromium takes (1.6.5 Part 18, item 7)
         if: always()
         run: |
@@ -497,6 +514,9 @@ jobs:
       - name: File Explorer by the keyboard on the native desktop, drawn as Chromium draws it (1.6.5 Part 18, item 5)
         if: always()
         run: mkdir -p out/xkeys && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xkeys165_t.js SAME_PORT=8799 SAME_DSP=:99 sh iso/qt/native/same_t.sh $PWD/out/xkeys
+      - name: Hidden files on the native desktop, drawn as Chromium draws them (1.6.5 Part 18, item 1)
+        if: always()
+        run: mkdir -p out/hid && NODE_PATH=$PWD/node_modules SAME_SCRIPT=hid165_t.js SAME_PORT=8808 SAME_DSP=:100 sh iso/qt/native/same_t.sh $PWD/out/hid
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xlist165-native, retention-days: 7, path: out}
