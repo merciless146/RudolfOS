@@ -24,6 +24,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **SpreadsheetPro shows an Excel file's charts and keeps them when it saves the file**, and a chart made in SpreadsheetPro is there when the file is opened in Excel.
 - New: **In a filtered list, SpreadsheetPro's Σ button gives the total of the rows you see**, and the total follows the filter. The functions behind it, SUBTOTAL and AGGREGATE, are there with 15 more, such as LOOKUP, XMATCH, YEARFRAC and NETWORKDAYS.INTL.
 - Fixed: **Some SpreadsheetPro formulas gave a wrong number without a word**: SUMPRODUCT with a condition in it, MATCH and VLOOKUP in a sorted list with empty cells below it, and a sum of a whole column after a column was put in before it. Open the file again and they are right.
+- Fixed: **SpreadsheetPro keeps the links in an Excel file's cells** and opens them when you click their text. Insert › Link… (Ctrl+K) makes one to a web address, an email address or a place in the workbook, and the function HYPERLINK is there.
 - Fixed: **A SpreadsheetPro formula that adds up cells of another sheet stays right when a row is put in or taken out there.** It could leave a row out of the sum without a word.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
@@ -118,6 +119,13 @@ Every change, newest first, for those who build and check Rudolf OS.
   is, not taken or changed. What it refuses is in the health log. A kernel without one of the two: the other stands, and the health log says so; it
   is never a reason to run as root. `rudolf.confine=off` or `log` switches it, as rudolfd's own confinement. Tests: `dispuser165_t.sh` H1 to H11
   (each entry of the lists taken out in turn), `wm165_t.py` in the real system.
+- **SpreadsheetPro: links in cells, and HYPERLINK** (plan-1.6.5 Part 17, item 2b; desktop/spxh65.js). Links in an `.xlsx`'s cells were lost when the file was
+  saved (in 1.6.4 stable without a word). Now they are read, shown, kept through copying, filling, sorting, undo and `.RSHEET`, changed and removed, and
+  written back; a link to a place follows rows put in and a sheet's new name. A click on a link's text opens it: a web address in Oracle, an email address in
+  the email window, a place in the workbook, a document beside it after a question. The address is always shown, whatever the ScreenTip says. An address that
+  a formula makes from other cells is asked about once for each site, since it can carry what they hold. Other schemes, other computers, programs and
+  addresses with characters that do not show are refused; nothing is opened or asked for without a click. Tests: `sprofh_t.js` 54 (new; openpyxl and
+  LibreOffice read the saved file as the first), `spreng_ref_t.js` 3,334 (3,315), LibreOffice agrees with all 19 new results.
 - **SpreadsheetPro: totals of the rows in view, 17 functions, and formulas that gave a wrong number** (plan-1.6.5 Part 17, item 2a). New: SUBTOTAL,
   AGGREGATE, LOOKUP, XMATCH, ISNONTEXT, ISFORMULA, FORMULATEXT, TIMEVALUE, YEARFRAC, DAYS360, ISOWEEKNUM, NUMBERVALUE, UNICHAR, UNICODE, RANK.AVG,
   NETWORKDAYS.INTL and WORKDAY.INTL; Σ writes SUBTOTAL when a filter hides rows of the list, and the line below the sheet adds up the rows in view.

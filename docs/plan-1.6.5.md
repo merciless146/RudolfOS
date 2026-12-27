@@ -1348,14 +1348,14 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      with shapes, pictures in a chart; each is asked about before a save. Drawing stacked charts as stacked: not built.
    - **Found on the way, mended with item 2:** with the first or last row of a range taken out, `=SUM(A1:A9)` became `=SUM(A1:#REF!)`; Excel
      makes it `=SUM(A1:A8)`.
-   - **Left after item 1**, each asked about before a save: pivot tables, tables, pictures, links in cells (item 2's `HYPERLINK` gives them a place),
+   - **Left after item 1**, each asked about before a save: pivot tables, tables, pictures,
      protection, page breaks, sparklines, macros, rules with a formula or icons, rows after 100,000 and columns after ZZ. Unmentioned to the
      person: the file's author and title (SpreadsheetPro's own are written).
 2. **`SUBTOTAL` and `AGGREGATE`**, rows hidden by a filter left out, as Excel does; AutoSum in a filtered list writes `SUBTOTAL`.
    With them the small ones people meet: `LOOKUP`, `XMATCH`, `HYPERLINK` (a click opens it in Oracle, after the page's own
    check of links), `TRANSPOSE` (needs item 3's spill to fill more than one cell), `ISNONTEXT`, `ISFORMULA`, `FORMULATEXT`, `TIMEVALUE`,
    `YEARFRAC`, `DAYS360`, `ISOWEEKNUM`, `NUMBERVALUE`, `UNICHAR`, `UNICODE`, `RANK.AVG`, `NETWORKDAYS.INTL`, `WORKDAY.INTL`.
-   - **2a. Built 2026-12-26 (branch `sheet165-subtotal`), waiting on the owner's merge:** all of them but `HYPERLINK` (2b) and `TRANSPOSE` (item 3). `spreng_ref.py` has
+   - **2a. Done 2026-12-26 (#1574, merged):** all of them but `HYPERLINK` (2b) and `TRANSPOSE` (item 3). `spreng_ref.py` has
      1,887 new results, worked out in Python; `spreng_lo.py` puts them to LibreOffice as the second reader. The window's part: `sprofs_t.js`.
    - How the totals follow the filter: the page works everything out, looks at which rows each filter hides (`spRecalc`, `spxl65.js`), and if that changed
      has only `SUBTOTAL`, `AGGREGATE` and what uses them worked out again. A row of totals inside the filter's block is never hidden, sorted or offered as a value.
@@ -1366,7 +1366,12 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      `WEEKNUM`'s second value was not looked at, 30 February was a date, and `WORKDAY`, `FACT` and a text with many stars could hang the window.
    - `SUMPRODUCT`, `AGGREGATE` and `LOOKUP` now work through lists value by value (`AM`, `LIFT`, `each` in `spreng45.js`), with a limit on the work of one formula (`#NUM!` past it: about
      two lists of 5,000 compared with each other). **Every other function still takes one value of a list there: item 3 makes this the rule for all.**
-   - **2b, next: `HYPERLINK`**, and the links in the cells of an `.xlsx` (left after item 1), which it gives a place.
+   - **2b, `HYPERLINK` and the links in cells. Built 2026-12-26 (branch `sheet165-links`), waiting on the owner's merge.** A link is part of its cell (`ln`, `desktop/spxh65.js`; in
+     `.RSHEET` too), so it goes along when the cell is copied, filled, sorted or moved; `HYPERLINK`'s address is set on the cell by the engine (`hl`) and nothing is opened before a click.
+     The click is on the text, as in Excel; beside it the cell is only selected. Ctrl+K makes, changes and removes one. `sprofh_t.js`; in Excel, on Native and Lite: not tried.
+   - Not as Excel: a link to a place follows rows, columns and sheet names (Excel leaves it behind); the address is always shown, also under a ScreenTip; an address made by a formula from
+     other cells is asked about once for each site; programs are never started. Not built: an address typed into a cell becoming a link by itself, and making a link to a file (one in a file is kept and opens).
+   - **Item 2 is finished with this, but for `TRANSPOSE` (item 3). Next: item 3**, its design first.
 3. **Results that fill several cells ("spill")**, which the next functions need: a formula's result laid out from its cell on, `#SPILL!`
    when something is in the way, `A1#` for the whole of it, the filled cells shown but not typed over, kept through sorting,
    inserting rows, undo, copying, printing, charts, `.RSHEET` and `.xlsx`. This is the large one. Then **`FILTER`, `SORT`, `SORTBY`,
