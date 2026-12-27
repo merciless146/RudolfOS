@@ -182,8 +182,8 @@ started twice, in turns (main, this, this, main), 40 inputs a case each time. Mi
 (In the first run a drag's p95 was 4.8 and 5.1 on main and 3.4 and 3.2 with this under cpu; 4.0 and 4.9, then 3.8 and 3.0, under build.)
 
 - **Kept: the desktop before background work.** What holds in every turn of both runs: the desktop behind a dragged window is drawn again in 5 to 7 ms
-  instead of 8 to 12, and the slow steps of a drag are 0.2 to 2 ms sooner. **Likely, not certain:** the slow letters (p95) were sooner in every turn but
-  one pair (second run, build: 31.0 against 27.5), and the slow Start menus in every turn but one pair (second run, cpu: 42.2 against 38.8). The usual letter shows no gain that can be told.
+  instead of 8 to 12, and the slow steps of a drag are 0.2 to 2 ms sooner. **Likely, not certain:** the slow letters (p95)
+  and the slow Start menus come sooner, but in the second run one turn of main's was quicker than both of this one's (letters under build, 27.5; Start menu under cpu, 38.8). The usual letter shows no gain that can be told.
   The other programs do about 1 % less at most. With a processor free, with the game and with the copy nothing changes that can be told.
 - **The Start menu's median says little here:** its first frame that can be seen comes at about 23 or about 37 ms, and a busy computer only changes which (main's 29.8 in
   one turn of the second run). The whole menu is there no sooner for it.
