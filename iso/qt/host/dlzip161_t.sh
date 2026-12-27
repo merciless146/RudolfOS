@@ -10,7 +10,7 @@ N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FA
 has() { case "$1" in *"$2"*) echo 1;; *) echo 0;; esac; }
 hasq() { case "$1" in *"$2"*) return 0;; *) return 1;; esac; }
 ROOT=0; [ "$(id -u)" = 0 ] && ROOT=1; ME=nobody
-mkdir -p $T/bb $T/z; command -v busybox >/dev/null && for a in unzip find stat sort awk sed grep mktemp df ln rm chmod wc cat head tail cut tr id mkdir dd od; do ln -s "$(command -v busybox)" $T/bb/$a; done
+mkdir -p $T/bb $T/z; BBOX=${BBOX:-$(command -v busybox)}; [ -n "$BBOX" ] && for a in unzip find stat sort awk sed grep mktemp df ln rm chmod wc cat head tail cut tr id mkdir dd od; do ln -s "$BBOX" $T/bb/$a; done
 # the made-up ZIPs (python's zipfile, which writes names as given: "..", absolute paths, links)
 python3 -I - $T/z <<'EOF'
 import sys, zipfile, os
@@ -62,6 +62,12 @@ open(d + '/locksfx.zip', 'wb').write(b'MZ made-up self-extractor ' + b'\0' * 300
 with zipfile.ZipFile(d + '/many64.zip', 'w') as z:
     for k in range(70000): z.writestr('g/%05d.txt' % k, '')
 lock(d + '/many64.zip', d + '/lock64.zip', 12345)
+# names in any script (the owner, 2026-12-27): as a PC writes them and as a Mac does (letters and marks apart), and an emoji of several
+import unicodedata as ud
+L = ['日本語.txt', '中文文件.txt', 'Отчёт.txt', '한국어.txt', 'ภาษาไทย.txt', 'हिन्दी.txt', 'تقرير.txt', 'דוח.txt', 'Ελλάδα.txt', '🎮 game.txt', '👨‍👩‍👧 family.txt', '🇯🇵.txt'] + [ud.normalize('NFD', n) for n in ('café.txt', '데이터.txt', 'データ.txt')]
+with zipfile.ZipFile(d + '/lang.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    for n in L: z.writestr(n, 'body of ' + n)
+open(d + '/lang.names', 'w', encoding='utf-8').write('\n'.join(L) + '\n')
 # 1.6.5 (the review of #1606): a file whose name on the disk is not its name in the ZIP (./dot.txt), a name held twice, the second much
 # larger, and 1,000 files of 20 KB (Cancel during Extract selected)
 import warnings; warnings.simplefilter('ignore')
@@ -204,6 +210,14 @@ echo 'the old one' > "$I/dest/Made Up Game/mine.txt"
 	o=$(runs flat sel.zip 'w/'); ok "$U: names: a folder is no file to choose: refused" "$(hasq "$o" 'error 1 of the files chosen are not files of this ZIP' && echo 1)" "$o"
 	o=$(runs flat sel.zip 'w/x?.txt'); ok "$U: names: a pattern is no name of the ZIP: refused, nothing extracted" "$(hasq "$o" 'error 1 of the files chosen are not files of this ZIP' && [ ! -e $S1/x1.txt ] && echo 1)" "$o"
 	o=$(runs beside many.zip $(seq -f 'f/%05g.txt' 0 249)); ok "$U: names: 250 of 20,005 (two unzips of 200 and 50), exactly those" "$(echo "$o" | tail -1 | grep -qx 'done 250 0' && [ "$(find "$S1/many" -type f | wc -l)" = 250 ] && [ -f "$S1/many/f/00249.txt" ] && [ ! -e "$S1/many/f/00250.txt" ] && echo 1)" "$(echo "$o" | tail -2)"
+	# names in any script, with the BusyBox of a Rudolf OS build (BBOX=...: Ubuntu's own is made to write "?" for them, as Info-ZIP's needs a
+	# language set)
+	if [ $U = busybox ] && [ -n "$BBOX_OURS" ]; then
+		o=$($SH $P list $T/z/lang.zip 2>&1 | sed -n 's/^entry [0-9]* //p'); ok "$U: list: names in any script, each as it is ($(wc -l < $T/z/lang.names) of them)" "$([ "$o" = "$(cat $T/z/lang.names)" ] && echo 1)" "$o"
+		k=0; bad=; while IFS= read -r n; do [ "$($SH $P cat $T/z/lang.zip "$n" 200 2>&1)" = "body of $n" ] && k=$((k+1)) || bad="$bad [$n]"; done < $T/z/lang.names
+		ok "$U: cat: each of them previewed by its name" "$([ $k = "$(wc -l < $T/z/lang.names)" ] && echo 1)" "$bad"
+		n=$(sed -n 1p $T/z/lang.names); m=$(tail -1 $T/z/lang.names); o=$(runs beside lang.zip "$n" "$m"); ok "$U: names: two of them chosen, a PC's and a Mac's: those two extracted" "$(echo "$o" | grep -q '^done 2 ' && ! echo "$o" | grep -q '^left' && echo 1)" "$o"
+	fi
 	# the review of #1606: nothing chosen is left out without a word; Cancel stops the unzips still to come; the limit on a file's size is
 	# the largest of a name held twice; a preview that reads nothing of a file that holds something says so
 	o=$(runs beside odd.zip ./dot.txt plain.txt); ok "$U: names: a file chosen that could not be extracted is said (left 1), the other extracted" "$(echo "$o" | grep -q '^left 1 of the files chosen' && echo "$o" | tail -1 | grep -qx 'done 1 5' && echo 1)" "$o"

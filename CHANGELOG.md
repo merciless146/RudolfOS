@@ -5,6 +5,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.5 (in progress)
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
+- Fixed: **Archive Manager shows file names in every script**, such as Japanese, Chinese, Korean, Russian, Arabic and Hindi, and emoji, in a ZIP file kept on the disk. They were shown as “???”, and such a file could not be shown or extracted by itself. There is nothing to download: the letters were already in Rudolf OS.
 - New: **Archive Manager shows a file inside an archive without extracting it, and extracts only the files you tick**, also from a large archive kept on the disk: tick a file and choose Preview (or double-click it) to see its text or picture, or tick several and choose Extract selected. Before, a large archive could only be extracted whole, and nothing in it could be looked at first.
 
 - Fixed: **Archive Manager and File Explorer say when a ZIP file is protected by a password**, and Archive Manager still shows what is inside it. Before, they said only that the archive could not be read, or the list stopped part-way. Opening such a file with its password is still to come.
@@ -60,6 +61,13 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Names in any script in a ZIP on the disk** (the owner, 2026-12-27; busybox.config, arcone165.js arcShown). BusyBox's unzip wrote "?" for
+  every character past U+02FF, so dlzip.sh had no name to preview or extract by. CONFIG_LAST_SUPPORTED_WCHAR=0 (no limit),
+  CONFIG_UNICODE_WIDE_WCHARS=y (Chinese, Japanese and Korean letters, emoji) and CONFIG_UNICODE_COMBINING_WCHARS=y (marks apart from
+  their letters: every name a Mac writes, Thai, Hindi): BusyBox 4 KB larger; `ls` and the others show such names too. Characters that
+  turn the reading direction came through as "?" before; Archive Manager now draws a mark for them (both windows, the preview). Still
+  "?": names an old program wrote in its own code page (Shift-JIS, GBK) without saying which. dlzip161_t.sh takes a build's own BusyBox
+  (BBOX=, BBOX_OURS=1), and dlzip-check builds it; arcone165 steps 17 and 18, on Chromium and Lite.
 - **Extract selected says what it could not extract, and Cancel stops it** (the review of #1606; plan-1.6.5 Part 16, item 2; dlzip.sh). A file
   chosen that did not come out (a name unzip lists otherwise than it writes, as BusyBox's does with names past Latin letters: "???.txt")
   was left out without a word while the window said it was done: now "left N", which the window's summary counts. Cancel during a choice
@@ -71,6 +79,7 @@ Every change, newest first, for those who build and check Rudolf OS.
 - **A Linux or Windows program's icon is only ever a picture** (plan-1.6.5 Part 18, item 1 j; rudolfd.c deb_icon_open). A link in the icons' folders is followed
   only to another icon, or to a picture of the account's own, and never to a file kept locked; the old download/NAME request follows no link. Icon themes
   work as before, Debian in the encrypted folder too. iconlink165_t.sh 19/19.
+  (143/151 with the script before). (Names past Latin letters listed as "???": mended since, above.)
 - **A file of passwords or keys dragged from a Linux app onto the native desktop is not copied there** (plan-1.6.5 Part 18, item 1 i; rudolfd-drop.inc). It is
   one of the names File Explorer shows with a lock, and the desktop says so; every other file is dropped as before. drop161_t.sh 23/23.
 - New: one window for every archive, and one file out of a big one (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 11; `desktop/arcone165.js`,
