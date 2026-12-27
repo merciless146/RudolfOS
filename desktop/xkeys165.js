@@ -6,7 +6,7 @@
      again, the one after it.
    - In the whole window: Ctrl+L, Alt+D or F4 the address (Escape: back as it was, and to the list), Ctrl+F the search, Ctrl+T, Ctrl+W, Ctrl+Tab,
      Ctrl+Shift+Tab, F3, F6 (the places at the left and back; Shift+F6 goes on to the desktop and the taskbar, as before: a11y25.js), Alt+Left,
-     Alt+Right, Alt+Up, Alt+P, Ctrl+Shift+N. In the places: Up, Down, Home, End, and Enter.
+     Alt+Right, Alt+Up, Alt+P, Ctrl+Shift+N, Ctrl+H (hidden files: hid165.js). In the places: Up, Down, Home, End, and Enter.
    - Every redraw put the keyboard nowhere (the element that had it was replaced), so after opening a folder no key did anything until a click.
      hold() notes which part had it before a redraw and gives it back after.
    - For a screen reader: the list keeps the focus and says which row is the current one (aria-activedescendant), whether it is chosen, and its
@@ -76,7 +76,7 @@ function xkKit(W,A){const {q,P,T}=A;let buf='',bufT=0,held=0,acted=false,wasAt='
  function toSide(){const r=sideRows();(r.find(x=>x.classList.contains('on'))||r[0]||q('.xside')).focus()}
  function toList(){const b=boxOf(P());if(b)b.focus({preventScroll:true});sync(P())}
  function win(e){const t=e.target,k=e.key,l=k.toLowerCase(),c=e.ctrlKey||e.metaKey,sh=e.shiftKey,al=e.altKey,pk=!!A.pick,sel=t.tagName=='SELECT';if(e.__xk||t.closest('.dlg'))return false;
-  if(c&&!al){if(k=='Tab')A.tab(sh?-1:1);else if(l=='l'&&!sh)toAddr();else if(l=='f'&&!sh){q('.sr').focus();q('.sr').select()}else if(pk)return false;
+  if(c&&!al){if(k=='Tab')A.tab(sh?-1:1);else if(l=='l'&&!sh)toAddr();else if(l=='f'&&!sh){q('.sr').focus();q('.sr').select()}else if(pk)return false;else if(l=='h'&&!sh)A.hid();
    else if(l=='n'&&sh)A.folder();else if(l=='t'&&!sh)A.newTab();else if(l=='w'&&!sh)A.closeTab();else return false}
   else if(al&&!c){if(sel)return false;if(k=='ArrowLeft')q('.bk').click();else if(k=='ArrowRight')q('.fw').click();else if(k=='ArrowUp')q('.up').click();else if(l=='d')toAddr();else if(l=='p'&&!pk)q('.pv').click();else return false}
   else if(c||al||sh)return false;

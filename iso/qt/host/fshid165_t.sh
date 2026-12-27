@@ -119,6 +119,20 @@ POST fs/move?from=$H/Documents/r$i&to=$H/.race/clean&hid=1"; i=$((i+1)); done
 	ok 25 "$([ $hit = 0 ] && [ $(ls -d $H/Documents/r* 2>/dev/null | wc -l) -le 1 ] && [ $won -ge 1 ] && echo 1)" "hit $hit, moved $won, $(ls -d $H/Documents/r* 2>/dev/null) $(echo "$o" | sort | uniq -c | head -5)" "a folder swapped for one with a secret while it is looked through: never the wrong one moved ($won moves done, the rest refused)"
 	o=$(t "POST fs/trash?path=$H/.config/other&hid=1" "POST fs/trash-empty?trash=$H&name=other" "POST fs/trash-empty")
 	ok 26 "$([ "$(echo "$o" | grep -c ' 200 ')" = 3 ] && [ -z "$(ls -A $TR/files)" ] && kept && echo 1)" "$o" "the Trash emptied: what was put there gone, the secrets of the home untouched"
+	# (item 1 e) the search, while hidden files are shown: all=1. Everything here is named zqk-something
+	setup; mkdir -p $H/.config/app/zqk-in/b/c/d $H/Documents/.git $H/.ssh/zqk-d $H/.config/gh/zqk-d $TR/files/zqk-t $H/.hold/a/.ssh/zqk-d $H/.many
+	for f in Documents/zqk-seen .zqk-top .config/app/zqk-in/b/zqk-5 .config/app/zqk-in/b/c/d/zqk-far Documents/.git/zqk-git .ssh/zqk-k .ssh/zqk-d/k .config/gh/zqk-k .rudolf-zqk .hold/a/.ssh/zqk-k .hold/a/zqk-ok; do echo x > $H/$f; done
+	ln -s $H/.ssh $H/.zqk-link; ln $H/.ssh/zqk-k $H/.hold/a/zqk-same; chown -hR 1001:1001 $R/uAdm1; mkdir -p $R/uStd2/.zqk-other /home/rudolf/Documents/.zqk-sh /media/sdb1/.zqk-drv; [ -d /persist ] || { mkdir /persist && MKP=1; }
+	o=$(t "GET fs/search?path=$H&q=zqk"); o2=$(t "GET fs/search?path=$H&q=ZQK&all=1"); g=1; for f in .zqk-top .config/app/zqk-in .config/app/zqk-in/b/zqk-5 Documents/.git/zqk-git .hold/a/zqk-ok; do hs "$o2" "\"p\":\"$f\"" || g="$g no $f"; done
+	ok 27 "$([ "$g" = 1 ] && hs "$o" '"p":"Documents/zqk-seen"' && ! hs "$o" '/.' && ! hs "$o" '"p":".' && ! hs "$o2" 'zqk-seen' && ! hs "$o2" 'zqk-far' && hs "$o2" '"truncated":false' && echo 1)" "$g $o $o2" "fs/search with all=1 finds what is hidden (its page has the rest), five folders down; without it nothing hidden, as before"
+	ok 28 "$(! hs "$o2" '.ssh' && ! hs "$o2" '.config/gh' && ! hs "$o2" 'Trash' && ! hs "$o2" '.rudolf' && ! hs "$o2" 'zqk-link' && echo 1)" "$o2" "...and names nothing secret, nothing in it, no link and nothing of the Trash's"
+	o=$(t "GET fs/search?path=$H/.ssh&q=zqk&all=1" "GET fs/search?path=$H/Documents/toSsh&q=zqk&all=1" "GET fs/search?path=$H/.config/gh&q=zqk&all=1" "GET fs/search?path=$TR/files&q=zqk&all=1" "GET fs/search?path=$R/uStd2&q=zqk&all=1" "GET fs/search?path=$H2&q=zqk&all=1" "GET fs/search?path=/persist&q=zqk&all=1" "GET fs/search?path=$H/.config&q=zqk" "GET fs/search?path=$H/.config&q=zqk&hid=1"); o2=$(t "GET fs/search?path=/home/rudolf/Documents&q=zqk&all=1" "GET fs/search?path=/media/sdb1&q=zqk&all=1"); sess guest; o3=$(t "GET fs/search?path=/home/rudolf/Documents&q=zqk&all=1" "GET fs/search?path=$H&q=zqk&all=1"); sess uAdm1
+	ok 29 "$(no "$o" 9 && ! hs "$o2" 'zqk-' && ! hs "$o3" 'zqk-' && echo 1)" "$o $o2 $o3" "...only in the account's own home: not from a secret folder (through a link too), another account's, the disk's (an administrator asks), a drive's or a shared folder's; Guest nothing"
+	(cd $H/.many && seq -f 'zqm%g' 1 21000 | xargs touch); chown -R 1001:1001 $H/.many; o=$(t "GET fs/search?path=$H&q=zqm&all=1"); rm -rf $H/.many; mkdir $H/.many; (cd $H/.many && seq -f 'd%g' 1 1500 | xargs mkdir); chown -R 1001:1001 $H/.many; o2=$(t "GET fs/search?path=$H/.many&q=nothing-so&all=1")
+	ok 30 "$(hs "$o" '"truncated":true' && hs "$o2" '"truncated":true' && [ "$(echo "$o" | grep -o '"p":' | wc -l)" = 1000 ] && echo 1)" "$(echo "$o $o2" | cut -c1-300)" "...a home too full to be looked through whole: 1,000 found, and said to be a part"
+	# the paths as File Explorer asks for them: the account's folder on the disk, not /home/NAME
+	sess uStd2; S=$R/uStd2; mkdir -p $H2/.ssh $H2/.cfg/app $H2/Documents/Sub; echo k > $H2/.ssh/k; echo c > $H2/.cfg/app/zqk-c; chown -hR 1002:1002 $S; o=$(t "GET fs/list?path=$S&all=1" "GET fs/list?path=$S/.cfg/app&all=1" "GET fs/read?path=$S/.cfg/app/zqk-c&all=1" "GET fs/search?path=$S&q=zqk-c&all=1" "GET fs/trash?path=$S/.cfg&hid=1" "POST fs/move?from=$S/.cfg&to=$S/Documents/Sub/.cfg&hid=1" "POST fs/move?from=$S/Documents/Sub/.cfg/app&to=$S/Documents/app&hid=1" "POST fs/trash?path=$S/Documents/Sub/.cfg&hid=1" "POST fs/move?from=$S/.ssh&to=$S/Documents/s&hid=1" "GET fs/list?path=$S/.ssh&all=1" "GET fs/list?path=$R/uAdm1&all=1"); sess uAdm1
+	ok 33 "$([ "$(echo "$o" | grep -c ' 200 ')" = 8 ] && no "$o" 3 && echo "$o" | sed -n 1p | grep -q '"name":".ssh","dir":true,"size":0,"mtime":0,"bad":"secret"' && hs "$o" '"p":".cfg/app/zqk-c"' && [ -f $H2/Documents/app/zqk-c ] && [ -d $H2/.local/share/Trash/files/.cfg ] && [ -f $H2/.ssh/k ] && echo 1)" "$o" "by the paths File Explorer uses (the account's folder on the disk), a standard account: listed, opened, found, moved, trashed; its .ssh and another account's folder not"
 }
 B=$T/t; cases
 # requests made up at random from the names above (FSH_SEED, FSH_ROUNDS of 2,000): whatever they do to the rest, each secret file is where it was,
@@ -161,12 +175,12 @@ P
 		setup; python3 -I $T/fz.py $H $H2 $R $TR where 0 > $T/w1; python3 -I $T/fz.py $H $H2 $R $TR gen $((${FSH_SEED:-165}+i)) | xargs -0 -n 1000 $B > $T/fzo 2>&1; done=$((done+$(grep -c 'message":"\(moved\|restored\|copied\)' $T/fzo)))
 		python3 -I $T/fz.py $H $H2 $R $TR where 0 > $T/w2; cmp -s $T/w1 $T/w2 || bad="$bad seed $((${FSH_SEED:-165}+i)): $(diff $T/w1 $T/w2 | head -4)"; i=$((i+1)); done; }
 if [ -z "$FSH_CASES" ]; then
-	fuzz; ok 28 "$([ -z "$bad" ] && [ $(wc -l < $T/w1) -ge 25 ] && [ $done -ge 100 ] && echo 1)" "$done done;$bad" "requests made up at random ($((${FSH_ROUNDS:-10}*2000)), $done of them done): each of $(wc -l < $T/w1) secret files where it was and nowhere else"
+	fuzz; ok 31 "$([ -z "$bad" ] && [ $(wc -l < $T/w1) -ge 25 ] && [ $done -ge 100 ] && echo 1)" "$done done;$bad" "requests made up at random ($((${FSH_ROUNDS:-10}*2000)), $done of them done): each of $(wc -l < $T/w1) secret files where it was and nowhere else"
 fi
 # what the look through a folder costs: 100,000 files
 if [ -z "$FSH_CASES" ]; then
 	mkdir -p $H/.big; (cd $H/.big && for i in $(seq 0 99); do mkdir d$i; (cd d$i && seq -f 'f%g' 1 1000 | xargs touch); done); chown -R 1001:1001 $H/.big; s=$(date +%s%N); o=$($B "POST fs/move?from=$H/.big&to=$H/.big2&hid=1"); ms=$((($(date +%s%N)-s)/1000000))
-	ok 27 "$(hs "$o" ' 200 ' && [ $ms -lt 3000 ] && echo 1)" "$o $ms ms" "a hidden folder of 100,000 files looked through and renamed in $ms ms (under 3,000)"
+	ok 32 "$(hs "$o" ' 200 ' && [ $ms -lt 3000 ] && echo 1)" "$o $ms ms" "a hidden folder of 100,000 files looked through and renamed in $ms ms (under 3,000)"
 	rm -rf $H/.big2
 	# each check taken out of a copy of the source: the case that is there for it fails
 	mut() {   # CASES WHAT FILE OLD NEW: OLD, there once, made NEW; one of CASES has to fail
@@ -196,10 +210,14 @@ P
 	[ -n "$FSH_NOMUT" ] || mut "19" "the requests hid=1 is for" $U '&& (!strcmp(op, "move") || !strcmp(op, "trash") ||' '&& (1 || !strcmp(op, "trash") ||'
 	[ -n "$FSH_NOMUT" ] || mut "21" "the home alone" $U 'if (fsu_hid && x->home && x->lvl == FSU_RW) return FSU_RW;' 'if (fsu_hid && x->lvl == FSU_RW) return FSU_RW;'
 	[ -n "$FSH_NOMUT" ] || mut "25" "the look at what was moved" $U 's2.st_dev != st.st_dev || s2.st_ino != st.st_ino) { dl_renameat' '0) { dl_renameat'
+	[ -n "$FSH_NOMUT" ] || mut "28" "the secret names in a search" rudolfd.c 'fsu_never(&st) || (fsu_all && fsu_level(fp) < FSU_RO)) continue;
+				if (n >= 1000)' 'fsu_never(&st)) continue;
+				if (n >= 1000)'
+	[ -n "$FSH_NOMUT" ] || mut "29" "the home alone in a search" $U '&& !strcmp(op, "search")) fsu_all = 1; }' '&& !strcmp(op, "search")) { fsu_all = fsu_disk = 1; fsu_add(PERSIST, FSU_RO, 0, 2); fsu_add("/persist", FSU_RO, 0, 2); } }'
 	[ -n "$FSH_NOMUT" ] || mut "1 2 19" "hid=1 asked for" $U 'fsu_hid = fsu.kind == 1 && h && !strcmp(h, "1") &&' 'fsu_hid = fsu.kind == 1 &&'
 fi
 if [ -z "$FSH_CASES$FSH_NOMUT" ]; then   # (and the random requests find a hole when there is one)
 	sed -i 's|".config/gh", ||' $SYS/rudolfd-fsuser.inc; build $T/m && B=$T/m && fuzz
 	N=$((N+1)); if hs "$bad" 'config/gh'; then echo "PASS with .config/gh taken off the deny list, the random requests move it"; else echo "FAIL with .config/gh taken off the deny list, the random requests should move it"; F=$((F+1)); fi
 fi
-umount $H $H2 2>/dev/null; rm -rf $T; echo "$((N-F))/$N passed"; [ $F = 0 ]
+umount $H $H2 2>/dev/null; rm -rf $T; [ -z "$MKP" ] || rmdir /persist 2>/dev/null; echo "$((N-F))/$N passed"; [ $F = 0 ]

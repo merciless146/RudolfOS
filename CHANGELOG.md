@@ -7,6 +7,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
 
 - Changed: **The C: drive is gone on an installed Rudolf OS.** What it held is in your home: your Lua programs, Emu's game archives and Quake's data are in Home's Programs folder, and nothing was copied or lost. Paths read Home/Documents now, and a program or shortcut that names an old C:\ path still opens the same file.
+- New: **File Explorer can show hidden files where they are**, dimmed among your own: press Ctrl+H, or right-click an empty place and choose Show hidden files. You can open, copy, rename and move them or put them in the Trash, after a question that names the program they belong to when it is known. Passwords and keys stay locked.
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - Fixed: **A folder you rename, move or put in the Trash in File Explorer keeps its hidden files**, such as a project's .git and .env, and its links. Before, a folder you had opened could leave them behind.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
@@ -56,6 +57,17 @@ Every change, newest first, for those who build and check Rudolf OS.
   black screen or too much memory, and wakes for nothing else. `native-compsw.inc`: rudolf-native's side (the health log, the pop-up). Tried with a
   stand-in compositor that is never in a release: compsw165-check.yml.
 
+- **Hidden files where they are** (plan-1.6.5 Part 18, item 1 a, b, c and e; desktop/hid165.js). Show hidden files (the right-click menu of an empty place,
+  Ctrl+H; off at first, kept for each account) lists the names that begin with a dot in every folder of the home, dimmed, in their place in the order,
+  in every view; what is secret has the lock and says why. They are asked for one folder at a time (fs/list with all=1) and never enter the page's own
+  tree, so nothing that saves or compares the home can touch one. A hidden folder opens as a place of the disk; an address such as Home/.config works.
+  Rename, move (cut and paste, a drag) and Move to Trash ask first, by the program's name when it is known, and have Undo; rudolfd (hid=1) decides what stays
+  where it is, and its reason is shown before any question. Onto a drive a first dot becomes _. Everywhere finds them only while they are shown:
+  rudolfd's fs/search takes all=1, in the account's own home alone. The Trash lists the account's hidden files, not the secret ones. With 100,000 hidden files
+  the sign-in and the page's memory do not change. hid165_t.js 38/38, Lite 35/35, Native 37/37 (0.18 % from Chromium's picture), fshid165_t.sh 54/54.
+- **The native desktop's own compositor, designed** (plan-1.6.5 Part 11; docs/compositor-1.6.5.md). No program is changed. How the windows are to be put together on the screen (a thread
+  and a connection of its own, only what can be seen painted, full-screen windows drawn straight, only the shell's own windows painted while locked), what each choice measured, the
+  threats, the order of the pull requests and their tests.
 - **File Explorer by the keyboard** (plan-1.6.5 Part 18, item 5 b, c and d; plan-1.6.4 track A2 item 14; desktop/xkeys165.js). Every redraw replaced the
   list and dropped the keyboard with it, so after a window, a folder or a tab was opened no key did anything until a click; the part that had it (the
   list, or the places at the left) has it again after every redraw, a question, a menu, a name typed, and when the window is brought to the front. New keys: Home, End, Page Up and Page Down;
