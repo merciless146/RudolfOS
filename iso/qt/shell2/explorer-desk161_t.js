@@ -121,8 +121,10 @@ const GAMES = "{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games/D
   // Ctrl: a copy; again: the name clashes as File Explorer names it
   const npt = await freePt(30); await drag(DL + '/NOTE.TXT', npt, true);
   ok('1.6 Ctrl+drag copies (Downloads keeps it)', (await DK())['NOTE.TXT'] == 'a note' && (await DLd())['NOTE.TXT'] == 'a note', await DK());
-  await drag(DL + '/NOTE.TXT', npt, true); ic = await icon('NOTE - COPY.TXT');
-  ok('1.7 ...again: a name that clashes is named as File Explorer names it (NOTE - COPY.TXT), its icon beside the other', (await DK())['NOTE - COPY.TXT'] == 'a note' && ic && adj(ic.cell, (await icon('NOTE.TXT')).cell), {k: Object.keys(await DK()), ic});
+  /* (1.6.5 Part 18, item 7: a name that is there already is asked about; Keep both is what was done without a word before) */
+  const both = async () => { await p.waitForSelector('.rpq .rpk', {timeout: 6000}).catch(() => {}); const k = await p.$('.rpq .rpk'); if (k) await k.click(); await wait(500); return !!k };
+  await drag(DL + '/NOTE.TXT', npt, true); const asked17 = await both(); ic = await icon('NOTE - COPY.TXT');
+  ok('1.7 ...again: a name that clashes is asked about; Keep both: named as File Explorer names it (NOTE - COPY.TXT), its icon beside the other', asked17 && (await DK())['NOTE - COPY.TXT'] == 'a note' && ic && adj(ic.cell, (await icon('NOTE.TXT')).cell), {k: Object.keys(await DK()), ic});
   // a folder onto a desktop folder's icon: into it
   const bxi = await icon('BOX'); await drag(DL + '/ROMS', bxi);
   ok('1.8 a folder dropped on a desktop folder\'s icon: into that folder, with what is in it', (await DK()).BOX.ROMS && (await DK()).BOX.ROMS['A.TXT'] == 'a' && !(await DLd()).ROMS && !(await DK()).ROMS, await DK());
@@ -166,10 +168,10 @@ const GAMES = "{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games/D
   ok('3.5 ...Cut empties the clipboard: Paste greyed again', m.some(x => x[0] == 'Paste' && !x[1]) && !(await q('FC.op')), m);
   await q("(()=>{const D=node(downloadsPath());D['COPY-ME.TXT']='copy me';fsSave();EXPL.forEach(f=>f());return 1})()"); await wait(300);
   ok('3.6 Copy in File Explorer\'s menu', await exMenu([DL + '/COPY-ME.TXT'], 'Copy'));
-  mp = await freePt(8); await menuAt(mp.x, mp.y); await pick('Paste'); await done(); mp = await freePt(8); await menuAt(mp.x, mp.y); await pick('Paste'); await done();
+  mp = await freePt(8); await menuAt(mp.x, mp.y); await pick('Paste'); await done(); mp = await freePt(8); await menuAt(mp.x, mp.y); await pick('Paste'); await both(); await done();
   ok('3.7 Paste after Copy, twice: two copies (COPY-ME.TXT, COPY-ME - COPY.TXT), Downloads keeps it, the clipboard kept', (await DK())['COPY-ME.TXT'] == 'copy me' && (await DK())['COPY-ME - COPY.TXT'] == 'copy me' && (await DLd())['COPY-ME.TXT'] && (await q('FC.op')) == 'copy', Object.keys(await DK()));
   // Ctrl+V on the desktop (nothing in front: a click on its empty area first)
-  mp = await freePt(10); await p.mouse.click(mp.x, mp.y); await p.keyboard.press('Control+v'); await done();
+  mp = await freePt(10); await p.mouse.click(mp.x, mp.y); await p.keyboard.press('Control+v'); await both(); await done();
   ok('3.8 Ctrl+V on the desktop: pasted too', (await DK())['COPY-ME - COPY (2).TXT'] == 'copy me' || Object.keys(await DK()).filter(n => /^COPY-ME/.test(n)).length == 3, Object.keys(await DK()));
   // Ctrl+V in a window does not paste on the desktop
   const nDesk = Object.keys(await DK()).length; await q("WA.body.querySelector('.xc').focus()"); await p.keyboard.press('Control+v'); await done();
