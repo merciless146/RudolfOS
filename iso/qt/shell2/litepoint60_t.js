@@ -432,8 +432,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     && /static int lp_no_suite\(int kind\)/.test(nsrc) && /LP_SMO \|\| kind == LP_SMC \|\| kind == LP_POP \|\| kind == LP_CTX \|\| kind == LP_TBB \? S\.trm : S\.trs/.test(nsrc)
     && /if \(lp_no_suite\(kind\)\) return 0;/.test(nsrc) && /snprintf\(n\.trs, sizeof n\.trs, "lp"\)/.test(nsrc) && /snprintf\(n\.trm, sizeof n\.trm, "lp"\)/.test(nsrc));
   { const rsrc = fs.readFileSync(path.join(ROOT, 'iso/sys/rudolfd-desktop.inc'), 'utf8');
-    ok('93. ...and rudolfd\'s desktop/settings gives the shell the two choices (its allowlist carries trs and trm, and nothing else new)',
-      /"trs", "trm", NULL \}/.test(rsrc)); }
+    ok('93. ...and rudolfd\'s desktop/settings gives the shell the two choices (its allowlist carries trs and trm, then only 1.6.5's compos)',
+      /"trs", "trm", "compos", NULL \}/.test(rsrc)); }
   await q("S.trs='lp';S.trm='lp';applySet();1");
 
   /* (1.6.3 Part 18, item 3) the panel's short preview of the suites */
