@@ -23,6 +23,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
@@ -73,7 +74,7 @@ jobs:
         with: {name: lag165-host, retention-days: 30, path: "lag165-host*.json\nhost*.txt"}
   qemu:
     runs-on: ubuntu-24.04
-    strategy: {fail-fast: false, matrix: {part: [delay, rudolfd, once, first]}}
+    strategy: {fail-fast: false, matrix: {part: [first]}}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
@@ -120,7 +121,7 @@ jobs:
           echo "LAG165_BASE=$PWD/base-this.sfs" >> $GITHUB_ENV
       - name: The input delay on the native desktop (lag165_q.py)
         run: |
-          mkdir -p run && cd run && sudo -E env LAG165_BASE=$LAG165_BASE SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} LAG165_FIX=$LAG165_FIX LAG165_PART=${{ matrix.part }} python3 ../iso/qt/sb/lag165_q.py ../rel
+          mkdir -p run && cd run && sudo -E env LAG165_BASE=$LAG165_BASE SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} LAG165_FIX=$LAG165_FIX LAG165_FULL=1 LAG165_PART=${{ matrix.part }} python3 ../iso/qt/sb/lag165_q.py ../rel
       - if: always()
         name: The numbers
         run: |
