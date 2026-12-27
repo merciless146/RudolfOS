@@ -228,7 +228,7 @@ function hidKit(W,A){const {P,say}=A,on=()=>!A.pick&&hidOn();
     if(!add({p:['\u2301hid',...s],n,v:it.dir?{}:'',sub:pShow(from)+'/'+s.slice(i,-1).concat('').join('/'),drive:{dev:'hid',rel:s.join('/'),dir:it.dir,go:to},size:it.size,mtime:it.mtime}))return}}}
  /* a window used again: what an app did to its hidden files meanwhile (fs/watch does not tell of them); at most every 5 s */
  let used=Date.now();const use=()=>{if(!on()||Date.now()-used<5000)return;used=Date.now();for(const pn of A.tabs()[A.ti()].panes){if(pn.hid)pn.hid.g=0;need(pn);if(pn.remote&&pn.remote.hid&&W.__fw)fwRead(W,pn)}};W.el.addEventListener('focusin',use);W.el.addEventListener('pointerdown',use);
- const K={need,mix,v,bar,row,drag,picked,run,enter,ctx,item,toggle,up,where,addr,search,undo,dropTrash,as,stale:()=>{P().hid&&(P().hid.g=0)},
+ const K={need,mix,v,bar,row,drag,run,enter,ctx,item,toggle,up,where,addr,search,undo,dropTrash,as,stale:()=>{P().hid&&(P().hid.g=0)},
   /* (fs/watch: the folder at P, on the disk, changed) */
   told:p=>{for(const t of A.tabs())for(const pn of t.panes)if(pn.hid&&pn.hid.path==p){pn.hid.g=0;pn.hidq=null;if(A.tabs()[A.ti()]===t)need(pn)}}};
  HIDW.add([W,K]);return K}

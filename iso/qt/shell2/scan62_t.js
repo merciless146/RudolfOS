@@ -105,7 +105,7 @@ const check = (file, ...a) => { try { return cp.execFileSync('python3', [path.jo
   ok('11. no scanner: said, with what to check; Preview and Scan cannot be pressed', await q(`/switched on, and on the same network/.test(${sel('.scm')}.textContent)&&${sel('.scgo')}.disabled&&${sel('.scprev')}.disabled`), await q(`${sel('.scm')}.textContent`));
   M.found = true; await q(`${W}.close()`);
   await q("(()=>{wins.slice().forEach(w=>w.close());explorer(homePath('PICTURES'));return 1})()"); await wait(500);
-  const xb = await q("(()=>{const E=wins.find(w=>w.app=='explorer');const b=E&&E.body.querySelector('.xcmd .xscan');if(!b)return null;b.click();return b.previousElementSibling.classList[0]})()");
+  const xb = await q("(()=>{const E=wins.find(w=>w.app=='explorer');const b=E&&E.body.querySelector('.xcmd .xscan');if(!b)return null;b.click();return b.previousElementSibling.className})()");
   await until(`${W}&&${sel('.scres')}.options.length>0`);
   await q(`${W}.scan.pages.push({k:1,url:'',w:1,h:1});${sel('.scsave')}.disabled=false;${sel('.scsave')}.click()`);
   const xp = (await pick()).path; await q("(()=>{const P=wins.find(w=>w.body&&w.body.querySelector('.xpk-c'));P.body.querySelector('.xpk-c').click()})()");
