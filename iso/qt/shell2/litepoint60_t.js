@@ -313,7 +313,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     RV.smo[0].clip.w == 0 && near(ctr(RV.smo[0].clip)[0], 310) && RV.smo[4].clip.w == 420 && RV.smc[4].clip.w == 0 && RV.pop[0].clip.w == 0 && RV.ctx[0].clip.w == 0 &&
     RV.tbb[2].clip == null && !RV.tbb[2].L.length, [RV.smo[0].clip, RV.tbb[2]]);
   await q("S.trs='reveal';S.trm='reveal';applySet();1");
-  await q("launch('notepad');1"); await wait(70);
+  await q("launch('notepad');1");   /* (looked at once it runs: it starts with the next frame, which a busy computer can give later than any fixed time; 350 ms at most) */
+  for (let i = 0; i < 35 && !await q("[...LPT.runs].some(x=>x.el===wins.at(-1).el)"); i++) await wait(10); await wait(30);
   const rv1 = await q("(()=>{const e=wins.at(-1).el,s=getComputedStyle(e);return {clip:s.clipPath,tr:s.transform,op:s.opacity,r:[...LPT.runs].map(x=>x.kind+':'+x.suite)}})()");
   await wait(300);
   const rv2 = await q("(()=>{const e=wins.at(-1).el;return {clip:e.style.clipPath,tr:e.style.transform,op:e.style.opacity}})()");
