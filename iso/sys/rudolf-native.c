@@ -404,6 +404,7 @@ typedef struct { char name[40]; int x, y, w, h, ws; GtkWidget *bar, *barea, *wal
 static Mon MON[3]; static int NMON = 1, MONK_CUR, HOV_BAR, PRS_BAR, MON_DRAWK, WALL_SIDE, MENU_MON, FL_MON, STATE_LATER;
 static void mon_walls_queue(void); static void mon_bars_queue(void);
 static void state_write(void); static void kb_sync(void);
+#include "native-compsw.inc"   /* (1.6.5 Part 11, item 4: the compositor's switch: nothing at all while compswitch.h's COMP_CORE is 0; outside the parts of this file that mkui.py takes for the native apps) */
 static int LAT_ON; static void lat_menu(void);   /* (1.6.5 Part 6, item 1: the input delay, below) */
 typedef struct JV JV; static void di_layout(void); static void di_load(JV *cat); static int di_shown(void); static int di_n(void);
 static gint64 ICONS_SINCE; static double DI_T; static void desk_quick(JSCValue *v);   /* (when the account signed in, until its desktop's icons are there: the log's line) */   /* (the desktop's icons, below) */
@@ -4595,6 +4596,7 @@ static void settings_load(void)
 	ws_susp_reset();   /* (1.6.3 Part 29, item 5: another account, or the shell started again: nothing stays held) */
 	if (g_get_monotonic_time() - WS_SAVED_T > 8000000) ws_load(jprop(v, "ws"));   /* (1.6.3 Part 29: the account's workspace buttons; not over the shell's own change on its way) */
 	{ int was = WSIC ? (int)g_hash_table_size(WSIC) : 0; wsic_load(1); if (was || (WSIC && g_hash_table_size(WSIC))) { di_layout(); if (DESKAREA) desk_dirty(); } }   /* (1.6.3 Part 29, item 7: the icons' workspaces) */
+	cs_set(jprop(s, "compos"));   /* (1.6.5 Part 11) */
 	  jfree(v); jfree(ps);
 	/* the page's display scaling: the taskbar, the title bars and the start menu at the page's size (1.5.9 step 7) */
 	Z = S.scale / 100.0; BARH = (int)lround(46 * Z);
@@ -11423,6 +11425,7 @@ static void state_write(void)
 	g_string_append_printf(s, "screen %d %d\nuser %s\nlocked %d\nsignin %d\nmenu %d\nbar %d %d %d %d %d\nclock %s|%s\n", SW, SH, USER_ID[0] ? USER_N : "-", LOCKED,
 		SIGN && gtk_widget_get_visible(SIGN), MENU && gtk_widget_get_visible(MENU), BAR && gtk_widget_get_visible(BAR), bx, by, bar_w(), bar_h(), CLOCK_T, CLOCK_D);
 	if (SHWIN && gtk_widget_get_visible(SHWIN)) g_string_append_printf(s, "shutscreen %s|%s|%d\n", SH_REB ? "Restarting…" : "Shutting down…", SH_MSG, ((SH_DOTS % 4) + 4) % 4);   /* (1.6.4) */
+	cs_state(s);   /* (1.6.5 Part 11) */
 	g_string_append_printf(s, "xdrop %d %s %u\n", XD_N, XD_LAST, g_queue_get_length(&XD_Q) + !!XD_CUR);   /* (1.6.1 Part 13: drops finished, the last one's end, waiting) */
 	g_string_append_printf(s, "ws %d\n", WSC); ws_state(s);
 	g_string_append_printf(s, "snd %d %d %d %d sink=%s vflash=%d vc=%d prevn=%d\n", SND_MON, SND_MV, SND_ON[3], SND_V[3], SND_SINK[0] ? SND_SINK : "-", VF_N, S.vc, PREV_NW ? 1 : 0);   /* (1.6.3 Part 3, PR 4: the desktop's sounds as played now: the master, button clicks') */   /* (item 4: the workspace shown) */
@@ -11721,6 +11724,7 @@ static gboolean ready_note(gpointer what)
 	http("POST", "/api/health", j->str, j->len, NULL); g_string_free(j, TRUE); fprintf(stderr, "rudolf-native: %s\n", m);
 	return G_SOURCE_REMOVE;
 }
+#include "native-compsw.inc"   /* (1.6.5 Part 11, item 4: its code) */
 int main(int argc, char **argv)
 {
 	for (int i = 1; i < argc; i++) {
@@ -11730,6 +11734,7 @@ int main(int argc, char **argv)
 			g_setenv("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1", TRUE); g_setenv("WEBKIT_SKIA_CPU_PAINTING_THREADS", n, TRUE); }
 		else if (!strncmp(argv[i], "--base=http://", 14)) { char h[64]; int p = 0; if (sscanf(argv[i] + 14, "%63[^:/]:%d", h, &p) == 2 && p > 0) { snprintf(HOST, sizeof HOST, "%s", h); PORT = p; } }
 	}
+	cs_early();   /* (1.6.5 Part 11: before a thread, GTK or X) */
 	STATEF = getenv("RUDOLF_NATIVE_STATE"); LATF = getenv("RUDOLF_NATIVE_LAT"); if (LATF && !*LATF) LATF = NULL;
 	/* (1.6.0, the owner's report 2: no sound from the app windows on the Vivobook) WebKit gave each media element (<audio>, <video>:
 	   the Media Player, games, videos) a PulseAudio stream of its own, with the element's volume and mute set on the stream itself
@@ -11819,7 +11824,7 @@ int main(int argc, char **argv)
 	g_timeout_add_seconds(3, ask_first, NULL);   /* (1.6.5: what the pop-ups open with) */
 	teval_init(); clip_init();
 	mon_start();   /* (1.6.1 Part 1: the other monitors' wallpapers, taskbars and covers) */
-	state_write(); if (LATF) { lat_start(); HELD_ON = 1; g_timeout_add_seconds(5, lat_write_now, NULL); }   /* (1.6.5 Part 6, item 1: a test asks for the input delay) */
+	cs_begin(); state_write(); if (LATF) { lat_start(); HELD_ON = 1; g_timeout_add_seconds(5, lat_write_now, NULL); }   /* (1.6.5 Part 6, item 1: a test asks for the input delay) */
 	gtk_main();
 	return 0;
 }
