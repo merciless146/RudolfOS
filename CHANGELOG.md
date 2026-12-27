@@ -45,10 +45,17 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. So far this is for your own folders; on a USB stick or another drive both are kept, as before.
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
+- Fixed: **Installing Rudolf OS beside Windows works.** It downloaded everything and then refused with no reason given; nothing on the disk was changed. If it ever refuses now, it says why.
 - Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Install beside another system no longer refuses its own download** (plan-1.6.5 Part 9, item 4; found by liveinst165-check.yml's qemu job, the
+  first check to do such an installation with nothing stood in): besideinst.sh keeps the release in /persist/os/stickdl, and
+  `bootfiles.sh verify`, which checks its boot image, did not have that place among the ones it takes images from, so every installation
+  beside another system ended in "Its boot image was refused: . Nothing was written." (16), since 1.6.3. The place is in the list now; what is
+  checked (the signed release list, Secure Boot, each start-up file's signature) is as it was. The reason was thrown away too, and is said now.
+  besideinst163_t.sh runs that check itself on the path besideinst.sh uses (13 to 15), and liveinst165_q.py puts this tree's scripts in place.
 - **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
   in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
   the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a

@@ -47,8 +47,9 @@ check_image() {
 		[ -b "$SRC" ] && mountpoint -q $M || die "This Rudolf OS's own image cannot be read." 7
 	else
 		# (1.6.0: or espcheck's download of the official boot image, /persist/os/esp-repair/boot.iso; 1.6.3: or Install here's
-		#  of the system it copied, /persist/os/bootimg/boot-SERIAL.iso, oscopy.sh os_bootfor)
-		case "$SRC" in *..*) die "Bad file name." 7;; /home/rudolf/*.iso|/home/rudolf/*.ISO|/persist/os/esp-repair/boot.iso|/persist/os/bootimg/boot-[0-9]*.iso) ;; *) die "The image must be a .iso file in your home folder." 7;; esac
+		#  of the system it copied, /persist/os/bootimg/boot-SERIAL.iso, oscopy.sh os_bootfor; 1.6.5: or the release Install beside another
+		#  system downloaded, /persist/os/stickdl/boot.iso, besideinst.sh: left out here, every such installation was refused)
+		case "$SRC" in *..*) die "Bad file name." 7;; /home/rudolf/*.iso|/home/rudolf/*.ISO|/persist/os/esp-repair/boot.iso|/persist/os/stickdl/boot.iso|/persist/os/bootimg/boot-[0-9]*.iso) ;; *) die "The image must be a .iso file in your home folder." 7;; esac
 		[ -f "$SRC" ] || /usr/lib/rudolf/joinparts.sh "$SRC" || exit 7
 		[ -f "$SRC" ] || die "No such file: $SRC" 7
 		if [ -n "$RUDOLF_IMG_SHA" ]; then
@@ -341,9 +342,9 @@ area_into() {
 
 # verify IMAGE (1.6.3, install.sh): a boot image as this script would write it: signed by Rudolf OS (its release list), Secure
 # Boot ready, and every start-up file in it signed as it should be (rudolf.efi, recovery.efi and the boot menu by Rudolf OS).
-# Nothing is written.
+# Nothing is written. (1.6.5: check_image's own words are kept: they say why, on the last line, when it refuses)
 cmd_verify() {
-	check_image "$1" >/dev/null; mkdir -p "$BT/i" "$BT/n"; trap 'umount "$BT/n" "$BT/i" 2>/dev/null; rm -rf "${BT:?}"' EXIT
+	check_image "$1"; mkdir -p "$BT/i" "$BT/n"; trap 'umount "$BT/n" "$BT/i" 2>/dev/null; rm -rf "${BT:?}"' EXIT
 	{ mount -t iso9660 -o ro,loop "$SRC" "$BT/i" && mount -t vfat -o ro,loop "$BT/i/efi/efiboot.img" "$BT/n"; } 2>/dev/null || die "The image's start-up files cannot be read." 7
 	for f in EFI/BOOT/BOOTX64.EFI EFI/rudolf/rudolf.efi; do [ -s "$BT/n/$f" ] || die "The image has no $f." 7; done
 	for f in $(cd "$BT/n" && find . -type f \( -iname '*.efi' \) | sed 's|^\./||'); do sig_ok "$BT/n/$f" || die "$f in the image is not signed as it should be." 7; done
