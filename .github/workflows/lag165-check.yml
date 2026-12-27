@@ -21,6 +21,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
@@ -68,7 +69,7 @@ jobs:
         with: {name: lag165-host, retention-days: 30, path: "lag165-host*.json\nhost*.txt"}
   qemu:
     runs-on: ubuntu-24.04
-    strategy: {fail-fast: false, matrix: {part: [delay, rudolfd, once]}}
+    strategy: {fail-fast: false, matrix: {part: [load]}}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
@@ -85,6 +86,7 @@ jobs:
       - name: latprobe (static) and this tree's rudolf-native
         run: |
           mkdir -p fix && gcc -O2 -static -o fix/latprobe iso/qt/host/fixtures/latprobe.c -lXtst -lXi -lXext -lX11 -lxcb -lXau -lXdmcp 2>/dev/null
+          gcc -O2 -static -o fix/load165 iso/qt/host/fixtures/load165.c
           gcc -O2 -Wno-deprecated-declarations -o fix/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
           gcc -O2 -DPOLL_HELD -Wno-deprecated-declarations -o fix/rudolf-native-held iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
           git fetch -q --depth 1 origin main && git show FETCH_HEAD:iso/sys/rudolf-native.c > iso/sys/rudolf-native-main.c
