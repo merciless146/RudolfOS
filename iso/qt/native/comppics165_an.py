@@ -96,7 +96,7 @@ def cmd_fs(argv):
     # pixels where the desktop and the full-screen picture clearly differ: showing the desktop there is a leak
     dd = np.max(np.abs(D - FU), axis=-1) > TOL
     # protected zones (half size): the taskbar's strip and the desktop's icon columns
-    zone = np.zeros((h2, w2), dtype=bool); zone[int(h2 * 50 / H):, :] = True; zone[:, :int(w2 * 120 / W)] = True
+    zone = np.zeros((h2, w2), dtype=bool); zone[h2 - int(h2 * 50 / H):, :] = True; zone[:, :int(w2 * 120 / W)] = True
     win, full, bad, leakmax, fullseen, winseen = 0, 0, [], [], 0, 0
     runs = []
     for i in range(n):

@@ -714,6 +714,13 @@ compositor (the lists `WAIT_STILL` and `WAIT_STILL_ENV` in the test), Fade/Zoom 
 and `WAIT_PACE_ENV`), three text-moved cases (`a2/menu-text-moved`, `a2/start-text-moved`, `a2/popup-text-moved`), both pop-up
 cases (`a3/vol-net-clock`: Native draws partial frames; `a3/menus-two`: a right-click in the window's shadow margin closes the menu
 and is eaten), and `c/fullscreen` (desktop leaked while the full-screen window opens). `c/printscreen`, `c/lock` and the rest pass.
+**What a pull request runs, and what is left (Claude's review, 2026-12-27):** the parts that hold on any machine (`a2,a3,c`: on two busy
+cores the same in four environments). The stills and the pace are started by hand: there Chromium's own five pace runs differed by more
+than the test allows ("the check itself did not hold", 9 of 20 kinds), and in one still run the test's held clock left a closed
+window's frame on the screen for every case after it (alone, the same cases were right; Native ends a transition by the clock, which
+never stands still outside the test). For task CD, before `COMP165=1` can pass: Native's `cls` stills are the closed desktop at every
+moment, never a held one, so the compositor's own closing has to be held there; and `cmd_fs` takes a picture without the desktop
+in it as full screen, also a black one. Mended in the review: the taskbar's strip in `cmd_fs` was the whole screen but its top.
 
 ### Part 12. Dasher: Rudolf OS's own email app (the owner, 2026-12-21)
 The owner, 2026-12-21: "Would an E-mail service for Rudolf be possible?", then, of the two kinds offered (an app for one's own
