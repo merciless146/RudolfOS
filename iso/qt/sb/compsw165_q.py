@@ -101,12 +101,12 @@ try:
         o = sh((f"echo {word} > /home/rudolf/compstand; " if word else '') + f"read a b < /proc/uptime; while :; do grep -q '^compositor {want}$' /tmp/nstate && r=ok || r=no; read z b < /proc/uptime; [ $r = ok ] && break; [ ${{z%.*}} -gt $(( ${{a%.*}} + {secs} )) ] && break; usleep 100000; done; echo \"took $r $a $z\"", secs + 60, False)
         m = re.search(r'took ok (\S+) (\S+)', o); return round(float(m[2]) - float(m[1]), 1) if m else None
     def again():   # the native desktop started again (the session starts it), as after an update or a fault of its own
-        return sh("rm -f /tmp/nstate; P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); kill $P0; sleep 3; kill -9 $P0 2>/dev/null; sleep 1; for i in $(seq 1 90); do grep -q '^compositor' /tmp/nstate 2>/dev/null && break; sleep 2; done; grep '^screen\\|^compositor' /tmp/nstate; grep compositor /run/rudolf/native-desktop.log | tail -4", 260)
+        return sh("rm -f /tmp/nstate; P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); kill $P0; sleep 3; kill -9 $P0 2>/dev/null; sleep 1; for i in $(seq 1 90); do grep '^compositor' /tmp/nstate 2>/dev/null | grep -qv ' -$' && break; sleep 2; done; grep '^screen\\|^compositor' /tmp/nstate; grep compositor /run/rudolf/native-desktop.log | tail -4", 260)
     def native(tag, word=''):   # the computer started, the native desktop with the stand-in in it
         global vm, g, sh, SW, SH
         vm, g, up = boot(tag, word); sh = lambda c, t=60, show=True: run(g, c, t, show)
         if not up: raise RuntimeError('did not start (' + tag + ')')
-        sh("for i in $(seq 1 60); do pgrep -x rudolf-native >/dev/null && break; sleep 3; done; cat /run/rudolf/desktop-engine; cat /etc/rudolf/cmdline; "
+        sh("for i in $(seq 1 60); do pgrep -f 'rudolf-native [-]-rudolf-kiosk' >/dev/null && break; sleep 3; done; sleep 10; cat /run/rudolf/desktop-engine; cat /etc/rudolf/cmdline; "
            "FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q K165COMP && FX=$d; done; mkdir -p /tmp/fx /tmp/rnd; mount -o ro $FX /tmp/fx; cp /tmp/fx/rudolf-native /tmp/rnd/; mount --bind /tmp/fx/rn /usr/bin/rudolf-native; "
            "[ -e /home/rudolf/compstand ] || { echo ok > /home/rudolf/compstand; chown rudolf /home/rudolf/compstand; }", 240)
         again(); st = state()
@@ -119,6 +119,7 @@ try:
             time.sleep(2); st = state()
             if st_get(st, 'user') == 'boss' and st_get(st, 'locked') == '0' and st_get(st, 'signin') == '0': return True
         return False
+    keeper = lambda: re.findall(r'^rudolf-comp\w*', sh("cat /proc/[0-9]*/comm 2>/dev/null | grep '^rudolf-comp' | sort; echo", 20, False), re.M)   # (the image's pgrep -x looks at the whole command line)
     def tell(w): sh(f"echo {w} > /home/rudolf/compstand", 20, False)
     def pic(n):
         from PIL import Image
@@ -128,6 +129,7 @@ try:
     health = lambda: sh("grep -h compositor /persist/var/log/health.log /var/log/health.log 2>/dev/null | sort -u", 30, False)
     file = lambda: sh("cat /home/rudolf/.rudolf-comp; ls -la /home/rudolf/.rudolf-comp; wc -l < /home/rudolf/compstand.log", 30)
     st = native('n'); ok('1. at the sign-in screen: started, looked at and right', comp('1 ok', 30) is not None, state()[:400] + sh("tail -20 /run/rudolf/native-desktop.log", 30, False)); im = pic('signin-with'); ok('1b. ...the stand-in is what draws the screen', green(im) and lit(im) > .5, (im.getpixel((5, 5)), lit(im)))
+    k = keeper(); ok('1c. ...in a process of its own, with one that watches it', k == ['rudolf-comp', 'rudolf-compkeep'], k)
     ok('2. signed in', signin(), state()[:400]); time.sleep(20)
     st = state(); m = re.search(r'^hit start \S+ (\d+) (\d+) (\d+) (\d+)$', st, re.M)
     for go in range(3):
@@ -158,7 +160,7 @@ try:
     for _ in range(6): g.q.key('backspace')
     ok('10d. ...the right one does', signin(), state()[:300]); h = health(); ok('10e. two in a row: it says it stays off', 'It failed twice in a row, so it stays off until it is turned on again' in h, h)
     # ---- root's file, over everything the account can say; then the start-up option
-    tell('ok'); sh("rm -f /home/rudolf/.rudolf-comp; : > /persist/etc/rudolf-nocomp", 20); again(); a = st_get(state(), 'compositor'); k = sh("pgrep -x rudolf-compkeep; echo", 20, False).split(); ok("11. /persist/etc/rudolf-nocomp, root's: off, and no process of its own", a == '0 file' and not k, (a, k))
+    tell('ok'); sh("rm -f /home/rudolf/.rudolf-comp; : > /persist/etc/rudolf-nocomp", 20); again(); a = st_get(state(), 'compositor'); k = keeper(); ok("11. /persist/etc/rudolf-nocomp, root's: off, and no process of its own", a == '0 file' and not k, (a, k))
     sh("rm -f /persist/etc/rudolf-nocomp; sync", 30); vm.stop(); time.sleep(3)
     native('n4', ' rudolf.nocomp'); a = st_get(state(), 'compositor'); ok('12. the start-up option rudolf.nocomp: off', a == '0 kernel', a)
 except RuntimeError as e:

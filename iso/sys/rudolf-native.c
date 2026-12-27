@@ -274,7 +274,6 @@ static int get_token(void)
 /* ------------------------------------------------------------------ JSON (a small reader of our own: a JSCContext made in
    this process stops WebKit's views from drawing, found on WebKitGTK 2.52) */
 typedef struct JV { int t; double n; char *s; int len; struct JV **v; char **k; } JV;   /* t: 0 null 1 bool 2 number 3 string 4 array 5 object */
-#include "native-compsw.inc"   /* (1.6.5 Part 11, item 4: the compositor's switch: nothing at all while compswitch.h's COMP_CORE is 0) */
 static void jfree(JV *j) { if (!j) return; for (int i = 0; i < j->len; i++) { jfree(j->v[i]); if (j->k) g_free(j->k[i]); } g_free(j->v); g_free(j->k); g_free(j->s); g_free(j); }
 static const char *jws(const char *p) { while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++; return p; }
 static char *jstring(const char **pp)
@@ -405,6 +404,7 @@ typedef struct { char name[40]; int x, y, w, h, ws; GtkWidget *bar, *barea, *wal
 static Mon MON[3]; static int NMON = 1, MONK_CUR, HOV_BAR, PRS_BAR, MON_DRAWK, WALL_SIDE, MENU_MON, FL_MON, STATE_LATER;
 static void mon_walls_queue(void); static void mon_bars_queue(void);
 static void state_write(void); static void kb_sync(void);
+#include "native-compsw.inc"   /* (1.6.5 Part 11, item 4: the compositor's switch: nothing at all while compswitch.h's COMP_CORE is 0; outside the parts of this file that mkui.py takes for the native apps) */
 static int LAT_ON; static void lat_menu(void);   /* (1.6.5 Part 6, item 1: the input delay, below) */
 typedef struct JV JV; static void di_layout(void); static void di_load(JV *cat); static int di_shown(void); static int di_n(void);
 static gint64 ICONS_SINCE; static double DI_T; static void desk_quick(JSCValue *v);   /* (when the account signed in, until its desktop's icons are there: the log's line) */   /* (the desktop's icons, below) */
