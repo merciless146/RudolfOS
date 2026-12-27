@@ -2,7 +2,7 @@
  *   lockprobe win [-o] [-a] [-r] [-f] [-s] X Y W H RRGGBB SECS     a window of that colour, there for SECS; each key it is given is printed ("key XX")
  *      -o override-redirect (a menu's or a tooltip's kind)   -a asks for the keyboard by the window manager (_NET_ACTIVE_WINDOW), 10 times a second
  *      -r raises itself 10 times a second   -f takes the keyboard itself (XSetInputFocus) once, after a second   -F the same 10 times a second   -s full screen (_NET_WM_STATE)
- *   lockprobe see SECS X,Y ...      the screen's colours there, read without a pause; a line "MS-from-start COUNT COLOUR..." for each run of the same
+ *   lockprobe see SECS X,Y ...      the screen's colours there, read without a pause; a line "MS-from-start COUNT COLOUR..." for each run of the same, then "looks COUNT MS"
  *   lockprobe keys WINDOW SECS     how long after that window is shown it has the keyboard, in ms ("never" when it does not get it)
  *   gcc -O2 -o lockprobe lockprobe.c -lX11        GPL-2.0-or-later. */
 #include <X11/Xlib.h>
@@ -22,7 +22,7 @@ static int see(Display *d, int n, char **v)
 		char s[400] = ""; for (int i = 1; i < n && i < 30; i++) { int x = 0, y = 0; char b[16]; if (sscanf(v[i], "%d,%d", &x, &y) != 2) return 1; XImage *m = XGetImage(d, r, x, y, 1, 1, AllPlanes, ZPixmap); if (!m) return 1;
 			snprintf(b, sizeof b, " %06lx", XGetPixel(m, 0, 0) & 0xffffff); strcat(s, b); XDestroyImage(m); }
 		all++; if (strcmp(s, last)) { if (run) printf("%.1f %ld%s\n", at, run, last); strcpy(last, s); run = 0; at = now() - t0; } run++; }
-	printf("%.1f %ld%s\nlooks %ld\n", at, run, last, all); return 0;
+	printf("%.1f %ld%s\nlooks %ld %.1f\n", at, run, last, all, now() - t0); return 0;
 }
 static int keys(Display *d, Window w, double secs)
 {

@@ -38,7 +38,7 @@ end() { for n; do eval "kill \$P_$n" 2>/dev/null; done; nap 0.4; }
 keys() { grep -c '^key' $T/$1.out; }
 shown() { xwininfo -id 0x${1:-1} 2>/dev/null | sed -n 's/.*Map State: //p'; }
 eye() { $T/lockprobe see $1 640,60 900,700 > $T/eye; }   # (two places on the lock screen where nothing changes; every window here covers them)
-most() { awk -v c=$1 '/^looks/ {next} {t[NR] = $1; h[NR] = index($0, c); n = NR} END {m = 0; for (i = 1; i <= n; i++) if (h[i]) {e = i < n ? t[i + 1] : t[i]; if (i == n) e = 1e9; if (e - t[i] > m) m = e - t[i]} print int(m + .999)}' $T/eye; }   # (the longest it was seen, ms; 0 never)
+most() { awk -v c=$1 '/^looks/ {t[n + 1] = $3; next} {n++; t[n] = $1; h[n] = index($0, c)} END {m = 0; for (i = 1; i <= n; i++) if (h[i] && t[i + 1] - t[i] > m) m = t[i + 1] - t[i]; print int(m + .999)}' $T/eye; }   # (the longest it was seen, ms, the last time up to the end of the look; 0 never)
 unlock() { w8 '[ "$(st locked)" = 0 ] && [ "$(st signin)" = 0 ]' ${1:-100}; }
 # ---- the sign-in screen
 native; w8 pwfield 800; nap 1; win a -a 100 40 1000 700 aa00aa 600; nap 1; pw; a=$(typed)
