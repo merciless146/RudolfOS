@@ -23,7 +23,9 @@ const srv = http.createServer((q, s) => { const u = q.url.split('?')[0];
   await say(A, 'three'); ok('2. and the first the second\'s, newest first, none twice', await kept(B) == 'three,two,one', await kept(B));
   await say(B, 'hush', {quiet: true}); ok('3. a quiet one is still not kept', await kept(A) == 'three,two,one', await kept(A));
   await B.evaluate(() => { svj(NCK(), []) }); await say(A, 'four'); ok('4. what another window cleared does not come back', await kept(B) == 'four', await kept(B));
-  await A.evaluate(() => localStorage.setItem(NCK(), '{broken')); await say(A, 'five'); ok('5. a kept list that cannot be read does not stop a notification', /^five/.test(await kept(B)), await kept(B));
+  await A.evaluate(() => localStorage.setItem(NCK(), '{broken')); await say(A, 'five');
+  let k5 = ''; for (let i = 0; i < 40 && !/^five/.test(k5 = await kept(B)); i++) await new Promise(r => setTimeout(r, 50));   // (the other window hears of a change a moment later)
+  ok('5. a kept list that cannot be read does not stop a notification', /^five/.test(k5), k5);
   await B.evaluate(() => { svj(NCK(), []) }); for (let i = 0; i < 64; i++) await say(i % 2 ? A : B, 'n' + i);
   ok('6. 60 at most, the newest', await A.evaluate(() => { const L = ld(NCK(), []); return L.length == 60 && L[0].t == 'n63' && L[59].t == 'n4' }), await kept(A));
   // Standard: one page

@@ -172,7 +172,8 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   ok('3. the address bar: a folder three levels in shown, the folders on the way read (node_modules\'s 2,383 packages, each not read yet); past the first 200,000 entries of the home', /p2382\\deep$/.test(r.dir) && JSON.stringify(r.rows) == '["last.txt"]' && r.pk == 2383 && r.other && r.last == 'string', r);
 
   // 4. nothing written
-  await q('SETTLE()'); let w = CALLS.slice(n0).filter(x => /^POST home\/(write|mkdir|delete|copy|rename)/.test(x) && !/\.cfold/.test(x));
+  await q('SETTLE()'); let w = CALLS.slice(n0).filter(x => /^POST home\/(write|mkdir|delete|copy|rename)/.test(x) && !/\.cfold/.test(x)
+    && !/^POST home\/delete\?acct=u-ann&path=Drive%20C(%2F(AUTOEXEC\.BAT|README\.TXT))?$/.test(x));   // (the old Drive C taken up may have begun: 5b; Rudolf OS's own two unchanged files go then, and the folder)
   ok('4. none of that wrote, moved or deleted anything on the disk', !w.length, w);
 
   // 5. a save
