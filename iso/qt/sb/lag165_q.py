@@ -177,7 +177,11 @@ try:
             if re.search(r'^client .* app=notepad ', state(), re.M): break
         time.sleep(8); P = L.places(state()); ok('2. Notepad is open', P['note'], state()[-900:])
         if not P['note']: raise RuntimeError('no Notepad')
-        sh("touch /tmp/nlat.hold", 20, False); NUM['cases'] += L.run(L.rest(P), probe, lat, N, ROUNDS); sh("rm -f /tmp/nlat.hold", 20, False); vm.shot('after')
+        sh("touch /tmp/nlat.hold", 20, False);
+        # (the letter waits for WebKit's next frame, so it takes anything from about 5 to 22 ms: the median of 20 moves by itself by more than check 4 allows,
+        #  in one run of four to eight; of 60, in one of a hundred at most. The limit stays)
+        for c in L.rest(P): NUM['cases'] += L.run([c], probe, lat, str(3 * int(N)) if c[0] == 'key-app' else N, ROUNDS)
+        sh("rm -f /tmp/nlat.hold", 20, False); vm.shot('after')
         C = NUM['cases']; print(L.table(C)); LOG.write(L.table(C) + '\n')
         ok('3. every input was seen on the screen (7 cases, none missed more than once in twenty)', len(C) == 7 and all(d['n'] and d['missed'] * 20 <= d['n'] for d in C), [(d['name'], d['n'], d['missed'], d.get('error')) for d in C])
         ok('4. the numbers are steady: each case\'s rounds within 5 ms or a quarter of each other', all(d['n'] and d['spread_ms'] <= max(5, d['first_ms']['p50'] / 4) for d in C), [(d['name'], d.get('round_p50')) for d in C])
