@@ -10,13 +10,15 @@ on:
     inputs:
       only: {description: 'Which cases (still, pace, a2, a3, c or a case name, with commas); empty: every one', required: false, default: ''}
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/litepoint60.js', 'iso/sys/litepoint.h', 'iso/sys/rudolf-native.c', 'iso/sys/native-comp.inc', 'iso/qt/native/comppics165_t.js', 'iso/qt/native/comppics165_an.py', 'iso/qt/native/comp165_clock.c', 'iso/qt/native/same_rd.py', 'iso/qt/native/same_t.sh', 'iso/qt/native/same_state.js', 'iso/qt/native/pxdiff.py', 'iso/qt/native/trans163_an.py', 'iso/qt/host/fixtures/xkeys.py', 'iso/qt/host/fixtures/deskls.js', '.github/workflows/comppics165-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   pictures:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
