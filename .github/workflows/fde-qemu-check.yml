@@ -13,13 +13,17 @@ name: Encrypted install QEMU check
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/fde164-run.txt', '.github/workflows/fde-qemu-check.yml', 'iso/qt/sb/fde164_q.py', 'iso/initramfs/init', 'iso/sys/rudolf-unlock.c', 'iso/sys/rudolf-drives-home.c', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/sys/root/usr/lib/rudolf/layout.sh']
+    paths: &pushpaths ['.github/fde164-run.txt', '.github/workflows/fde-qemu-check.yml', 'iso/qt/sb/fde164_q.py', 'iso/initramfs/init', 'iso/sys/rudolf-unlock.c', 'iso/sys/rudolf-drives-home.c', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/sys/root/usr/lib/rudolf/layout.sh']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
 permissions: {contents: read, actions: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:

@@ -11,13 +11,15 @@ on:
     branches: [tor-window-keys, oracle-same-native]
     paths: ['iso/qt/host/betachrome.sh', 'iso/qt/host/torwin59_t.sh', 'iso/qt/native/tor_native_t.sh', 'iso/qt/host/fixtures/dispkeys.c', 'iso/sys/rudolf-display.c', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/sys/fcrgba.h', 'iso/sys/rudolf-launch.c', 'iso/shell/**', '.github/workflows/tor-keys-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/qt/host/betachrome.sh', 'iso/qt/host/torwin59_t.sh', 'iso/qt/native/tor_native_t.sh', 'iso/qt/host/fixtures/dispkeys.c', 'iso/sys/rudolf-display.c', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/sys/fcrgba.h', 'iso/sys/rudolf-launch.c', 'iso/shell/**', '.github/workflows/tor-keys-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   keys:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

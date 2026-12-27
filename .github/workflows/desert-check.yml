@@ -5,14 +5,16 @@ name: Desert Camp check
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/desert62.js', 'desktop/base_v24.html', 'desktop/lean61.js', 'iso/sys/rudolf-native.c', 'iso/systools/backgrounds62/**',
       'iso/qt/shell2/desert62_t.js', '.github/workflows/desert-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

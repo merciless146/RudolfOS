@@ -5,17 +5,19 @@
 name: Full sweep check
 on:
   pull_request:
-    paths: ['.github/workflows/**', 'iso/systools/fullsweep.py', 'iso/qt/host/fullsweep164_t.py']
+    types: [opened, synchronize, reopened, closed]
+    paths: ['.github/workflows/**', 'iso/systools/fullsweep.py', 'iso/qt/host/fullsweep164_t.py', 'iso/systools/closedruns.py', 'iso/qt/host/closedruns165_t.py']
   push:
     branches: [main]
-    paths: ['.github/workflows/**', 'iso/systools/fullsweep.py', 'iso/qt/host/fullsweep164_t.py']
+    paths: ['.github/workflows/**', 'iso/systools/fullsweep.py', 'iso/qt/host/fullsweep164_t.py', 'iso/systools/closedruns.py', 'iso/qt/host/closedruns165_t.py']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
@@ -27,3 +29,5 @@ jobs:
           python3 iso/qt/host/fullsweep164_t.py | tee result.txt
           echo "::notice title=Full sweep check::$(tail -1 result.txt)"
           grep -q ' passed$' result.txt && ! grep -q '^FAIL' result.txt
+      - name: Every check stops when its pull request closes (closedruns.py; a new workflow without it fails here and is told how)
+        run: python3 iso/systools/closedruns.py && python3 iso/qt/host/closedruns165_t.py

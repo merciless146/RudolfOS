@@ -10,16 +10,20 @@
 name: App links check
 on:
   push:
-    paths: ['.github/l160-run.txt']
+    paths: &pushpaths ['.github/l160-run.txt']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
     inputs:
       serial: {description: 'A release to test (its serial); empty: the newest beta', required: false, default: ''}
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -45,6 +49,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: links-host, retention-days: 7, path: "shim.txt\npage.txt"}
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:

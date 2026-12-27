@@ -7,7 +7,7 @@
 # Files in DIR:  ls.json (the storage: {"gen":N,"data":{...}}, the test rewrites it between cases), keys.json (Ann's
 # password, fixtures/deskls.js), calls (every request), session (when there: Native starts signed in as Ann),
 # wall.jpg (a picture of your own), tm/ (test media, served at /tm/NAME).        python3 same_rd.py PORT DIR
-import http.server, json, os, re, sys, threading, time
+import http.server, json, os, re, sys, threading, time, subprocess
 from urllib.parse import unquote as monunq
 PORT = int(sys.argv[1]); D = sys.argv[2]; HERE = os.path.dirname(os.path.abspath(__file__))
 WWW = os.path.join(HERE, '../../www'); TOK = 'tok160same'; LOCK = threading.Lock()
@@ -198,6 +198,13 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(404, 'not found', 'text/plain')
     def api(self, m, w, q, b):
         L = ls(); data = L['data']; s = session()
+        if w == 'screenshot' and rd('dsp') is not None:   # (1.6.5, comppics165_t.js C: Native's Print Screen; the test's X display, through ImageMagick)
+            dsp = rd('dsp').decode().strip()
+            try: png = subprocess.check_output(['import', '-display', dsp, '-window', 'root', 'png:-'], stderr=subprocess.DEVNULL, timeout=15)
+            except Exception: return self.err(500, 'screenshot failed')
+            return self.send(200, png, 'image/png')
+        if w == 'test/shot' and m == 'POST' and rd('dsp') is not None:   # (1.6.5, comppics165_t.js C: the picture the page saved, sent back for checking)
+            open(os.path.join(D, 'printscreen.png'), 'wb').write(b or b''); return self.j({'ok': True})
         if rd('gamemic') is not None and w == 'pkg/status': return self.j(json.loads(rd('gamemic'))['status'])   # (1.6.5, gamemic165_t.js)
         if rd('quake') is not None and w in ('pkg/status', 'pkg/install', 'job'):   # (1.6.4, track Q: rpk's status and its install job for the Library's rudolf-quake, DIR/quake-inst once installed)
             P = {'name': 'rudolf-quake', 'version': '1.0.0', 'kind': 'addon', 'size': 21090376, 'title': 'Quake', 'summary': 'The classic first-person shooter', 'icon': '\U0001f3af', 'license': 'GPL-2.0-or-later (engine), BSD-3-Clause (LibreQuake data)'}

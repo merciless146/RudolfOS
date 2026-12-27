@@ -17,6 +17,7 @@ on:
     inputs:
       serial: {description: 'A release to start in QEMU (its serial); empty: the newest beta', required: false, default: ''}
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-scan.c', 'iso/sys/root/usr/lib/rudolf/firewall', 'iso/sys/root/usr/lib/rudolf/usbprint', 'iso/sys/root/usr/share/rudolf/listeners',
       'iso/qt/host/scan162_t.sh', 'iso/qt/host/fixtures/esclsrv.py', 'iso/qt/host/fixtures/scancheck.py', 'iso/qt/host/fuzz/scan_fuzz.c',
       'iso/qt/sb/sc162_t.py', '.github/workflows/scan-check.yml', 'desktop/scan62.js', 'iso/sys/rudolfd-scan.inc', 'iso/qt/shell2/scan62_t.js',
@@ -25,10 +26,11 @@ on:
       'iso/sys/rudolf-scanconf.h', 'iso/sys/rudolf-debian.c', 'iso/qt/host/debscan162_t.sh']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -48,6 +50,7 @@ jobs:
       - name: "mdns161_t.sh (the printers' discovery: the same firewall)"
         run: sudo sh iso/qt/host/mdns161_t.sh
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -69,6 +72,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: scan-page, retention-days: 7, path: out}
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:

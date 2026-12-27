@@ -8,16 +8,18 @@ name: Native's own prompts (remote access, Bluetooth pairing, a new keyboard, a 
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-native.c', 'desktop/remote50.js', 'desktop/bt51.js', 'iso/sys/apps/settings_bt.c', 'iso/qt/host/nprompts163_t.sh',
       'iso/qt/host/fixtures/native_rd.py', 'iso/qt/shell2/remote50d_t.js', 'iso/qt/shell2/bt51_t.js', '.github/workflows/nprompts163-check.yml',
       'desktop/usbhold64.js', 'iso/qt/host/usbask164_t.sh', 'iso/qt/webkit/usbhold64_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/sys/rudolf-webkit.c',
       'iso/qt/host/bfask164_t.sh', 'iso/qt/host/fixtures/btfiles_rd.py', 'iso/sys/root/usr/lib/rudolf/bluetooth', 'iso/qt/host/btphone164_t.sh']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   prompts:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

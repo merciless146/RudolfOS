@@ -14,6 +14,7 @@ name: LAN duel check
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-duel.c', 'iso/sys/rudolfd-duel.inc', 'iso/sys/root/usr/lib/rudolf/firewall', 'iso/sys/rudolf-network.c', 'desktop/duel62.js',
       'desktop/games58.js', 'iso/qt/host/duel162_t.sh', 'iso/qt/host/fixtures/wsduel.py', 'iso/qt/host/fixtures/wsroom.py', 'iso/qt/host/fuzz/duel_fuzz.c', 'iso/qt/shell2/duel62_t.js',
       'iso/qt/shell2/duelgame62_t.sh', 'iso/qt/shell2/duelvoice165_t.sh', 'iso/qt/shell2/gamelock164_t.js', 'desktop/shell26.js', '.github/workflows/duel-check.yml',
@@ -21,10 +22,11 @@ on:
       'iso/qt/webkit/gamemic165_ci.py', 'iso/qt/webkit/tonemic165.sh', 'iso/qt/native/gamemic165_t.js']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -43,6 +45,7 @@ jobs:
           gcc -O2 $HARD -Wall -Werror -o /tmp/rudolf-duel iso/sys/rudolf-duel.c && python3 iso/systools/hardcheck.py /tmp/rudolf-duel
           gcc -O2 $HARD -Wall -o /tmp/rudolfd iso/sys/rudolfd.c -Wl,-Bstatic -lz -Wl,-Bdynamic && python3 iso/systools/hardcheck.py /tmp/rudolfd
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -67,6 +70,7 @@ jobs:
       - name: "1.6.5: the microphone for a Library game that was allowed it"
         run: RUDOLFOS_LIBRARY=$PWD/library node iso/qt/shell2/gamemic165_t.js
   mic:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

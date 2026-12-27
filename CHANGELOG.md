@@ -69,6 +69,10 @@ Every change, newest first, for those who build and check Rudolf OS.
   from… and Copy out to…, in ⋯ and the right-click menu; the browser-only version keeps both. One stop for Tab, the arrows go along it. Copy out to… and
   "Export selection to a folder…" (hostExport) take a free name where one is there already (the old file was written over without a word) and keep a name's
   letters. xbar165_t.js 41/41, xbar165_ci.py 29/29 (Lite), native/xbar165_t.js 31/31 (0.57 and 0.35 % of the pixels).
+- **GitHub's checks of a pull request stop the moment it is merged or closed** (the owner, 2026-12-27; closedruns.py, 192 workflows). The
+  clean-up there was waited for a runner behind the 700 runs it was to cancel. Each check now also starts on `closed` in its earlier
+  runs' concurrency group with every job skipped, which ends them and takes no runner. A pull request made from main no longer cancels
+  main's own checks when it closes. closedruns165_t.py.
 - **Names in any script in a ZIP on the disk** (the owner, 2026-12-27; busybox.config, arcone165.js arcShown). BusyBox's unzip wrote "?" for
   every character past U+02FF, so dlzip.sh had no name to preview or extract by. CONFIG_LAST_SUPPORTED_WCHAR=0 (no limit),
   CONFIG_UNICODE_WIDE_WCHARS=y (Chinese, Japanese and Korean letters, emoji) and CONFIG_UNICODE_COMBINING_WCHARS=y (marks apart from
@@ -82,6 +86,11 @@ Every change, newest first, for those who build and check Rudolf OS.
   of more than 200 files let every unzip still to come run to its end first (10.5 s for 5,000 files; now 35 ms). A preview that read
   nothing of a file that holds something showed an empty text; it is an error now. A name an archive holds twice counts with its larger
   size (it was refused as "larger than it says"). 5,000 files chosen take 1.9 s, not 11.3. dlzip161_t.sh 151/151, 12 of them new
+  (143/151 with the script before). Still open: names past Latin letters are listed as "???" by Rudolf OS's BusyBox (busybox.config:
+  CONFIG_LAST_SUPPORTED_WCHAR=767), so such a file can be extracted only with the whole archive.
+- **A Linux or Windows program's icon is only ever a picture** (plan-1.6.5 Part 18, item 1 j; rudolfd.c deb_icon_open). A link in the icons' folders is followed
+  only to another icon, or to a picture of the account's own, and never to a file kept locked; the old download/NAME request follows no link. Icon themes
+  work as before, Debian in the encrypted folder too. iconlink165_t.sh 19/19.
   (143/151 with the script before). (Names past Latin letters listed as "???": mended since, above.)
 - **A file of passwords or keys dragged from a Linux app onto the native desktop is not copied there** (plan-1.6.5 Part 18, item 1 i; rudolfd-drop.inc). It is
   one of the names File Explorer shows with a lock, and the desktop says so; every other file is dropped as before. drop161_t.sh 23/23.
@@ -101,6 +110,9 @@ Every change, newest first, for those who build and check Rudolf OS.
   18/18 (1/5 on main, its steps stopping at the third), `arcone165_ci.py` (Lite, WebKitGTK) 19/19; in `dlzip-check.yml`. Not done here: the
   page's window has no Extract to… and the disk's no Add (adding to an archive kept on the disk), a RAR's or a 7-Zip's file is previewed
   only once extracted, and Extract selected ticks files only (a folder's row has no tick).
+- **1.6.4's repair** (`iso/stable-fix/1.6.4/`): six mends of this version put onto 1.6.4's own source: the native lock screen (#1595), the files lost in copies and moves
+  (#1603), safe graphics (#1598), Install beside another system (#1601), Native's Settings after Reset to defaults (#1599), and a program's icon (#1611, with 1.6.5's list of locked names for that request alone). `stablefix.sh` makes the page itself, from the
+  repaired source, after it has shown that the version's own page comes out byte for byte; a patch that brings a built page is refused.
 - **Passwords and keys in a home stay locked for every request of the desktop's to the account's folder** (plan-1.6.5 Part 18, item 1 h; rudolfd-home.inc,
   rudolfd-fsuser.inc). The names File Explorer shows with a lock (.ssh, .gnupg, the keyring's files and the rest of that one list) are now refused by the
   older home/... requests as well, and the folders above them are not moved, copied or deleted; a list names them and says nothing more. What the desktop
@@ -194,6 +206,7 @@ Every change, newest first, for those who build and check Rudolf OS.
 - **The native desktop's own compositor, designed** (plan-1.6.5 Part 11; docs/compositor-1.6.5.md). No program is changed. How the windows are to be put together on the screen (a thread
   and a connection of its own, only what can be seen painted, full-screen windows drawn straight, only the shell's own windows painted while locked), what each choice measured, the
   threats, the order of the pull requests and their tests.
+- **The compositor's pictures: what Native's Fade and Zoom, shadows, pop-up switches, full-screen and lock screen must match** (plan-1.6.5 Part 11, item 2; `iso/qt/native/comppics165_t.js`, `comppics165_an.py`, `comp165_clock.c`; `.github/workflows/comppics165-check.yml`). At 1920x1080 and 1366x768, light and dark: Chromium's held Fade and Zoom pictures at 0, 10, 25, 50, 75, 90 and 100 % (kinds c2c, s2s, max, res, min, cls, smo, smc, pop, ctx) with the worst difference between three runs, and a 60 fps recording per kind for pace (frames that change, longest stop, whole length) with the spread over five runs; shadows and see-through text at rest; a pop-up replaced by another (volume, network, clock; one right-click menu after another) with every frame examined; and Native only: Print Screen's saved picture against the screen, a full-screen window covering everything while it opens and closes, and the lock screen drawn with windows, menu and toast open. Native is compared with `same_t.js` tolerance (32, anti-aliased edges) and the 2 % limit, never looser; states are PASS, FAIL and WAITS ("waits for the compositor"), `COMP165=1` forbids WAITS, a listed case that passes says "passes now, take it off the list" and fails the run, and a passing case that stops passing fails. Four jobs keep their pictures 7 days. Now: Chromium's pace is steady; Native still waits on the listed Fade and Zoom stills and pace cases (no compositor), three text-moved shadow/see-through cases, both pop-up cases (partial draws; right-click menu closing in the shadow margin), and full-screen closing; Print Screen and lock pass. In the workflow the four environments run, and the failure demonstrations (a picture shifted 4 px, a frame cut in two, a pace recording held still, the lock screen one frame late) fail.
 - **File Explorer by the keyboard** (plan-1.6.5 Part 18, item 5 b, c and d; plan-1.6.4 track A2 item 14; desktop/xkeys165.js). Every redraw replaced the
   list and dropped the keyboard with it, so after a window, a folder or a tab was opened no key did anything until a click; the part that had it (the
   list, or the places at the left) has it again after every redraw, a question, a menu, a name typed, and when the window is brought to the front. New keys: Home, End, Page Up and Page Down;

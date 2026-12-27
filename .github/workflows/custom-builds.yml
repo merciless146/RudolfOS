@@ -5,15 +5,17 @@ name: Custom builds page
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['docs/custom-builds.md', 'iso/qt/host/custombuild_t.sh', 'iso/pkgtools/**', 'iso/systools/keycheck.py', 'iso/systools/mksbkey.sh',
       'iso/systools/make_release.py', 'iso/sys/rudolf-update.c', 'iso/sys/origin.h', 'iso/systools/origin.sh', 'iso/qt/host/origin60_t.sh', 'desktop/origin60.js',
       '.github/workflows/custom-builds.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

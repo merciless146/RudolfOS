@@ -9,14 +9,16 @@ name: Linux apps' file dialogs (the desktop's dialog)
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-portal.c', 'iso/sys/rudolf-debian.c', 'iso/qt/gtkchooser.c', 'iso/qt/host/debportal163_t.sh', 'iso/qt/host/debbus164_t.sh',
       '.github/workflows/debportal163-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   portal:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

@@ -6,14 +6,18 @@
 name: Oracle Goes To check
 on:
   push:
-    paths: ['iso/shell/shell.js', 'desktop/tabs26.js', 'desktop/base_v24.html', 'desktop/build19.py', 'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/orahover61_t.js', 'iso/qt/shell2/litestill61_t.js', 'iso/qt/shell2/oralock164_t.js', '.github/workflows/oracle-hover-check.yml']
+    paths: &pushpaths ['iso/shell/shell.js', 'desktop/tabs26.js', 'desktop/base_v24.html', 'desktop/build19.py', 'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/orahover61_t.js', 'iso/qt/shell2/litestill61_t.js', 'iso/qt/shell2/oralock164_t.js', '.github/workflows/oracle-hover-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

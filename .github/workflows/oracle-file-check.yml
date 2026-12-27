@@ -16,13 +16,15 @@ on:
     paths: ['iso/qt/host/betachrome.sh', 'iso/qt/sb/oracle_file_t.py', 'iso/qt/shell2/oraclefile60_t.js', 'iso/qt/shell2/oload60_t.js', 'iso/www/index.html', '.github/workflows/oracle-file-check.yml']
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/qt/host/betachrome.sh', 'iso/qt/sb/oracle_file_t.py', 'iso/qt/shell2/oraclefile60_t.js', 'iso/qt/shell2/oload60_t.js', 'iso/www/index.html', '.github/workflows/oracle-file-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -46,6 +48,7 @@ jobs:
         continue-on-error: true
         run: PAGE=$PWD/rel/d/usr/share/rudolf/www/index.html node iso/qt/shell2/oraclefile60_t.js $BETA_CHROME
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

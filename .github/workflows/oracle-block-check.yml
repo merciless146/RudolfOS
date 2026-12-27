@@ -5,14 +5,18 @@
 name: Oracle blocking check
 on:
   push:
-    paths: ['desktop/orablock61.js', 'desktop/orablock61.json', 'iso/systools/blocklist.py', 'iso/systools/blocklists/**', 'desktop/tabs26.js', 'desktop/base_v24.html', 'desktop/build19.py', 'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/orablock61_t.js', 'iso/qt/webkit/block61_ci.py', 'iso/qt/native/orablock61_t.sh', '.github/workflows/oracle-block-check.yml']
+    paths: &pushpaths ['desktop/orablock61.js', 'desktop/orablock61.json', 'iso/systools/blocklist.py', 'iso/systools/blocklists/**', 'desktop/tabs26.js', 'desktop/base_v24.html', 'desktop/build19.py', 'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/orablock61_t.js', 'iso/qt/webkit/block61_ci.py', 'iso/qt/native/orablock61_t.sh', '.github/workflows/oracle-block-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   block:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

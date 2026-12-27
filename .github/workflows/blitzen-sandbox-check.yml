@@ -9,16 +9,20 @@
 name: Blitzen sandbox check
 on:
   push:
-    paths: ['desktop/blzbox61.js', 'desktop/blitzen26.js', 'desktop/blitzknow60.js', 'desktop/blzdev60.js', 'iso/sys/rudolf-know.c', 'iso/sys/rudolfd-know.inc',
+    paths: &pushpaths ['desktop/blzbox61.js', 'desktop/blitzen26.js', 'desktop/blitzknow60.js', 'desktop/blzdev60.js', 'iso/sys/rudolf-know.c', 'iso/sys/rudolfd-know.inc',
       'iso/sys/rudolfd-dev.inc', 'iso/sys/rudolf-ai.c', 'iso/qt/host/blzbox161_t.sh', 'iso/qt/host/blzlearn161_t.sh', 'iso/qt/host/blzdev161_t.sh',
       'iso/qt/host/fixtures/blzbox161_inject.js', 'iso/qt/host/fixtures/blzbox161_std.js', 'iso/qt/host/fixtures/knowapi.c', '.github/workflows/blitzen-sandbox-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

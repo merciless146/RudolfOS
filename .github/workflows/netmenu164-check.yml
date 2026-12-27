@@ -16,15 +16,17 @@ on:
   push:
     paths: ['.github/netmenu-run.txt']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-native.c', 'desktop/wifi26.js', 'desktop/net31.js', 'desktop/vpn62.js', 'desktop/noinet64.js', 'desktop/netportal63.js',
       'desktop/oneapp59.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_t.sh', 'iso/qt/native/same_rd.py', 'iso/qt/native/pxdiff.py',
       'iso/qt/webkit/litesame163_t.js', 'iso/qt/webkit/litesame163_drv.js', 'iso/sys/rudolf-webkit.c', '.github/workflows/netmenu164-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -61,6 +63,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: 'netmenu-native-${{ matrix.size }}', retention-days: 7, path: 'out*'}
   lite:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

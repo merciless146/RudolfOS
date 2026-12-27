@@ -5,14 +5,16 @@ name: Oracle's one set of window buttons, and the development link's banner (1.6
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-display.c', 'iso/sys/rudolf-launch.c', 'iso/shell/**', 'desktop/xframe62.js', 'desktop/onebar64.js', 'desktop/devlink40.js', 'desktop/native25.js', 'desktop/base_v24.html',
       'iso/qt/host/orabtn164_t.*', 'iso/qt/shell2/dlban164_t.js', 'iso/qt/shell2/orapages164_t.js', 'iso/qt/webkit/dlban164_ci.py', '.github/workflows/orabtn164-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   chromium:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -35,6 +37,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: orabtn164, retention-days: 7, path: "result.txt\nout/*.png", if-no-files-found: ignore}
   lite:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

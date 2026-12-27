@@ -15,13 +15,15 @@ on:
     branches-ignore: [main, gh-pages]
     paths: ['iso/qt/sb/t160g_t.py', 'iso/qt/sb/glxq/**', 'iso/qt/host/glx60_t.sh', 'iso/xshim.sh', 'iso/xbuild.sh', 'iso/sys/root/usr/lib/rudolf/selftest', '.github/workflows/gl-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/qt/sb/t160g_t.py', 'iso/qt/sb/glxq/**', 'iso/qt/host/glx60_t.sh', 'iso/xshim.sh', 'iso/xbuild.sh', 'iso/sys/root/usr/lib/rudolf/selftest', '.github/workflows/gl-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -29,6 +31,7 @@ jobs:
       - name: glx60 (xshim.sh's DRI driver folder, xbuild.sh's check, the self-test's linux-opengl)
         run: sh iso/qt/host/glx60_t.sh
   gl:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:

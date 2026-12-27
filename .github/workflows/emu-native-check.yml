@@ -6,14 +6,16 @@ name: Emu native emulators check
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/qt/emu/**', 'iso/qt/host/emunat162_t.py', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-display.c', 'iso/sys/root/usr/lib/rudolf/games-import.sh',
       'iso/sys/root/usr/lib/rudolf/emu-native-setup', '.github/workflows/emu-native-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

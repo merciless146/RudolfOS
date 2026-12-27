@@ -14,15 +14,17 @@ on:
     paths: ['iso/qt/native/oracle_native_t.sh', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-display.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/sys/fcrgba.h', 'iso/shell/**', 'iso/www/index.html', 'iso/sys/root/etc/chromium/policies/**', 'iso/qt/host/fixtures/**', '.github/workflows/oracle-native-check.yml']
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/qt/native/oracle_native_t.sh', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-display.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/sys/fcrgba.h', 'iso/shell/**', 'iso/www/index.html', 'iso/sys/root/etc/chromium/policies/**', 'iso/qt/host/fixtures/**', '.github/workflows/oracle-native-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   # (a gate since 2026-12-24, the owner: "Yes, failures in the Oracle check should count." Until then a failed case left the run
   #  green, and 6b's was missed that way.)
   oracle:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     # 60 since 2026-12-06: a full run reached test 5 at 30 minutes under the runner's load and was cut there (its
     # green runs take about 20); a stuck one still ends inside GitHub's 6-hour cap.

@@ -14,6 +14,7 @@
 name: Security keys check
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolfd-fido.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c', 'desktop/fido61.js',
       'desktop/core25.js', 'desktop/build19.py', 'iso/qt/host/vfido.py', 'iso/qt/host/fido161_t.sh', 'iso/qt/host/fixtures/fidoapi.c',
       'iso/qt/host/fixtures/fidols.js', 'iso/qt/host/nativekey161_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/shell2/fido61_t.js', 'iso/qt/vfido_uhid.c', 'iso/qt/sb/fido161_t.py', 'iso/systools/ci_release.sh',
@@ -24,10 +25,11 @@ on:
       serial: {description: 'A release to test (its serial); empty: the newest beta', required: false, default: ''}
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -37,6 +39,7 @@ jobs:
       - name: rudolfd's security keys, with software keys through libfido2
         run: sh iso/qt/host/fido161_t.sh | tee fido161.txt; grep -q ' passed$' fido161.txt && ! grep -q '^FAIL' fido161.txt
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -46,6 +49,7 @@ jobs:
       - name: Native's sign-in and lock screen with a key (a stand-in rudolfd)
         run: sh iso/qt/host/nativekey161_t.sh
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -55,6 +59,7 @@ jobs:
       - name: The page's side
         run: node iso/qt/shell2/fido61_t.js
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -93,6 +98,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: fido161, retention-days: 7, path: "run/fido161.txt\nrun/fido161*/qemu.log\nrun/fido161*/*.png"}
   canokey:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:

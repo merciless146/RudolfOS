@@ -6,14 +6,16 @@ name: The setup after the first sign-in (1.6.5)
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/oobe65.js', 'desktop/a11y25.js', 'desktop/otp60.js', 'desktop/fido61.js', 'desktop/fprint63.js', 'desktop/acct50.js', 'desktop/core25.js', 'desktop/pwlen65.js', 'desktop/sysupd25.js', 'desktop/base_v24.html', 'desktop/shell25.js', 'desktop/shell26.js', 'desktop/styles25.css', 'desktop/build19.py',
       'iso/sys/rudolfd-fido.inc', 'iso/sys/root/usr/lib/rudolf/session', 'iso/qt/shell2/oobe165_*', 'iso/qt/webkit/oobe165_ci.py', 'iso/qt/host/setupnative63_t.sh', 'iso/qt/host/vfido.py', 'iso/qt/host/fixtures/fidoapi.c', '.github/workflows/oobe165-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -32,6 +34,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: oobe165-page, retention-days: 7, path: out, if-no-files-found: ignore}
   lite:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

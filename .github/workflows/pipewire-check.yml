@@ -7,7 +7,7 @@ name: PipeWire check
 on:
   workflow_dispatch:
   push:
-    paths:
+    paths: &pushpaths
       - iso/systools/mkpipewire.sh
       - iso/systools/layercheck.sh
       - iso/systools/mklayers.sh
@@ -17,13 +17,17 @@ on:
       - iso/qt/host/camwp_t.sh
       - iso/qt/host/layercheck163_t.sh
       - .github/workflows/pipewire-check.yml
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   layercheck:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -31,6 +35,7 @@ jobs:
       - name: layercheck.sh's cases, against a listed layer (no squashfs-tools needed)
         run: sh iso/qt/host/layercheck163_t.sh
   layer:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
