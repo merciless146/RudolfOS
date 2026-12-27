@@ -1,0 +1,25 @@
+# 1.6.5: the way a repair of the stable release is made (iso/systools/stablefix.sh, the release workflow's "fix"), with made-up lists and
+# without a key; and each repair that is on main or proposed for it: whether it goes onto stable's source. Nothing published.
+name: Stable repair check
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/stable-fix/**', 'iso/systools/stablefix.sh', 'iso/qt/host/stablefix165_t.sh', '.github/workflows/rudolf-release3.yml', '.github/workflows/stablefix-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 0}
+      - name: stablefix165_t.sh (what a repair is built from, what it may not touch, its list and its promotion)
+        run: sh iso/qt/host/stablefix165_t.sh
+      - name: The repairs themselves
+        run: |
+          V=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^version //p' | cut -d. -f1-3)
+          ls "iso/stable-fix/$V/"*.patch >/dev/null 2>&1 || { echo "no repair of $V"; exit 0; }
+          sh iso/systools/stablefix.sh check "$V"

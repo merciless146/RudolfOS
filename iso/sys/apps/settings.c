@@ -26,6 +26,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "settings.h"
+#include "settings_comp.h"
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
 #include "settings-gen.h"
@@ -262,7 +263,7 @@ enum { I_H3, I_H4, I_SGRP, I_MSG, I_R2, I_BTNS, I_BLOCK, I_SPACE, I_CUSTOM, I_CH
 typedef struct { int k; GtkWidget *w; double gap, dy, mt, mb; int full; char *text; int grey, weight; double x, y, wd, h; GtkWidget *bt[8]; int nb; } CItem;   /* k: 0 a control, 1 a line break, 2 .msg, 3 writing, 4 label.ck, 5 .rmrow, 6 pre */
 struct Cell { char *label; GPtrArray *items; int more; double lx, ly, lw, lh, y, h, ltop; };   /* (ltop > 0: the label at the row's top, ltop - 1 px down: align-self start) */
 typedef struct { int k; char *text; int grey; double mt, mb, x, y, w, h; GtkWidget *wg; Cell *cell; GtkWidget *btn[8]; int nb; double minh; double (*lay)(void *d, double x, double y, double w); void *ld; GPtrArray *more; int nocol, ho; double fixh; } Item;   /* (nocol: a flex item's first, its margin not collapsing with the one before; ho: its place in the page's DOM, for Search) */
-static GPtrArray *ITEMS; static GtkWidget *FX, *SCR, *FOOT, *FOOTST, *FOOTB[3], *AREA, *OUTER, *SIDE, *SBAR, *SQ, *DD; static int (*FDIRTY)(void); static SetFoot FACT; static double FX_W = 587;
+static GPtrArray *ITEMS; static GtkWidget *FX, *SCR, *FOOT, *FOOTST, *FOOTB[3], *AREA, *OUTER, *SIDE, *SIDEB, *SEDGE, *SBAR, *SQ, *DD; static int (*FDIRTY)(void); static SetFoot FACT; static double FX_W = 587;
 static int FOOT_FLOW; static double FOOT_FY, FOOT_CT;   /* (1.6.3) a footer sticky in its own box (position: sticky; bottom: 0), its place in the page */
 static char CUR[16];
 static void item_free(gpointer p) { Item *i = p; g_free(i->text); if (i->more) g_ptr_array_unref(i->more); if (i->cell) { g_free(i->cell->label); for (guint k = 0; k < i->cell->items->len; k++) g_free(((CItem *)g_ptr_array_index(i->cell->items, k))->text); g_ptr_array_unref(i->cell->items); g_free(i->cell); } g_free(i); }
@@ -742,13 +743,21 @@ static double side_w(void) { return LK->sn_pad[3] + LK->sn_flex[0] + LK->sn_pad[
 static double side_ih(void) { return LK->sni_pad[0] + lh_of(RUI.fs, 400) + LK->sni_pad[2]; }
 static double side_h(void) { return LK->sn_pad[0] + NPG * (side_ih() + LK->sni_mb[0]) + LK->sn_pad[2]; }
 static int VIEWH;   /* (1.6.4 Part 22: .sg's height: the sidebar (.sn, a flex item stretched) as tall as it at least, Personalize's ten pages being shorter) */
-static void side_size(void) { if (SIDE) gtk_widget_set_size_request(SIDE, R(side_w()), MAX(R(side_h()), VIEWH)); }
+/* (1.6.5: the sidebar scrolls by itself, as the page's: SIDEB, its scroller; its edge right of the scroll bar: SEDGE) */
+static void side_size(void) { if (!SIDE) return; int w = R(side_w() - LK->sn_bd_w[0]); gtk_widget_set_size_request(SIDE, w, MAX(R(side_h()), VIEWH)); if (SEDGE) gtk_widget_set_size_request(SEDGE, MAX(1, R(side_w()) - w), -1); }
+static gboolean sedge_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; (void)d; setc(cr, LK->sn_bd, 1); cairo_paint(cr); return TRUE; }
+static void side_show(int i)   /* (a page's name brought into view) */
+{
+	if (!SIDEB || i < 0) return; GList *c = gtk_container_get_children(GTK_CONTAINER(SIDEB)); GtkAdjustment *a = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(c->data)); g_list_free(c);
+	double y = R(LK->sn_pad[0] + i * (side_ih() + LK->sni_mb[0]) - 8), z = y + R(side_ih() + 16), v = gtk_adjustment_get_value(a), pg = VIEWH;
+	if (pg <= 0) return;
+	if (y < v) gtk_adjustment_set_value(a, MAX(0, y)); else if (z > v + pg) gtk_adjustment_set_value(a, z - pg);
+}
 static char *side_text(int i) { return g_strdup_printf("%s  %s", PGS[i].icon, rui_tr(PGS[i].name)); }
 static gboolean side_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
-	(void)d; double W = side_w(), H = gtk_widget_get_allocated_height(w) / Z(), ih = side_ih();
-	cairo_save(cr); cairo_scale(cr, Z(), Z()); setc(cr, LK->sn_bg, 1); cairo_paint(cr);
-	setc(cr, LK->sn_bd, 1); cairo_rectangle(cr, W - LK->sn_bd_w[0], 0, LK->sn_bd_w[0], H); cairo_fill(cr); cairo_restore(cr);
+	(void)d; double ih = side_ih();
+	cairo_save(cr); cairo_scale(cr, Z(), Z()); setc(cr, LK->sn_bg, 1); cairo_paint(cr); cairo_restore(cr);
 	int cur = page_i(CUR);
 	for (int i = 0; i < NPG; i++) { double x = LK->sn_pad[3], y = LK->sn_pad[0] + i * (ih + LK->sni_mb[0]), iw = LK->sn_flex[0];
 		cairo_save(cr); cairo_scale(cr, Z(), Z());
@@ -774,8 +783,8 @@ static gboolean side_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 {
 	(void)d; int k = e->keyval; if (SIDE_FOC < 0) SIDE_FOC = MAX(0, page_i(CUR));
 	if (k == GDK_KEY_Return || k == GDK_KEY_KP_Enter || k == GDK_KEY_space) { g_idle_add(side_go, (gpointer)PGS[SIDE_FOC].k); return TRUE; }
-	if (k == GDK_KEY_Down && SIDE_FOC < NPG - 1) { SIDE_FOC++; gtk_widget_queue_draw(w); set_state_soon(); return TRUE; }
-	if (k == GDK_KEY_Up && SIDE_FOC > 0) { SIDE_FOC--; gtk_widget_queue_draw(w); set_state_soon(); return TRUE; }
+	if (k == GDK_KEY_Down && SIDE_FOC < NPG - 1) { SIDE_FOC++; side_show(SIDE_FOC); gtk_widget_queue_draw(w); set_state_soon(); return TRUE; }
+	if (k == GDK_KEY_Up && SIDE_FOC > 0) { SIDE_FOC--; side_show(SIDE_FOC); gtk_widget_queue_draw(w); set_state_soon(); return TRUE; }
 	return k == GDK_KEY_Down || k == GDK_KEY_Up;
 }
 
@@ -809,6 +818,9 @@ static void ss_add(GPtrArray *L, int from, int n, const char *app, int other)
 				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(h->t); x->s = g_strdup(h->s); x->h = h->h; x->kw = tkeys(x); x->app = other; x->p = g_strdup_printf("%s › %s%s%s", app, pg, h->s[0] && !h->h ? " › " : "", h->s[0] && !h->h ? h->s : ""); g_ptr_array_add(L, x); } }
 		else for (int q = 0; q < NSETIDX; q++) { if (SETIDX[q].p != i || !strcmp(SETIDX[q].t, pg)) continue;
 				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(SETIDX[q].t); x->s = g_strdup(SETIDX[q].s); x->h = SETIDX[q].h; x->kw = tkeys(x); x->app = other; x->p = g_strdup_printf("%s › %s%s%s", app, pg, x->s[0] && !x->h ? " › " : "", x->s[0] && !x->h ? x->s : ""); g_ptr_array_add(L, x); }
+#if COMP_CORE   /* (1.6.5 Part 11, item 4: Native's own row, which the page's index has not) */
+		if (!lv && !strcmp(k, "disp") && comp_row_find()) { SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(comp_row_find()); x->s = g_strdup("Screen"); x->kw = tkeys(x); x->app = other; x->p = g_strdup_printf("%s › %s › Screen", app, pg); g_ptr_array_add(L, x); }
+#endif
 	}
 }
 static GPtrArray *ss_all(void)
@@ -1026,12 +1038,14 @@ static void page_build(void);
 static void show_now(const char *k)
 {
 	if (!k || page_i(k) < 0) k = PGS[0].k;
-	snprintf(CUR, sizeof CUR, "%s", k); page_build(); if (SIDE) gtk_widget_queue_draw(SIDE); set_note("show %s", k);
+	snprintf(CUR, sizeof CUR, "%s", k); page_build(); if (SIDE) { side_show(page_i(CUR)); gtk_widget_queue_draw(SIDE); } set_note("show %s", k);
 }
 void set_show(const char *k) { show_now(k); }
 /* (1.6.3 Part 3) the page built again where it is (the page's draw(): its parts replaced, the page not scrolled) */
 void set_show_keep(const char *k) { double v = gtk_adjustment_get_value(fx_adj()); show_now(k); gtk_adjustment_set_value(fx_adj(), v); }
-const char *set_page(void) { return CUR; }   /* (1.6.3 Part 3, PR 8: the page showing, for the Users page's redraw after a dialog's window closes) */
+/* (1.6.5: a copy, never CUR itself: show_now writes CUR from what it is given, and snprintf empties what it writes to before it reads, so
+   the page shown again by Revert, Reset to defaults and the mouse's Restore defaults had no name left, and an empty page came instead) */
+const char *set_page(void) { static char p[sizeof CUR]; memcpy(p, CUR, sizeof p); return p; }   /* (1.6.3 Part 3, PR 8: the page showing, for the Users page's redraw after a dialog's window closes) */
 /* (the page's W.guard: unapplied changes asked about first) */
 static char NEXT[16];
 static void guard_do(int i, void *d)
@@ -1095,8 +1109,8 @@ static gboolean area_scroll(GtkWidget *w, GdkEventScroll *e, gpointer d)
 static void outer_alloc(GtkWidget *w, GdkRectangle *a, gpointer d)
 {
 	(void)d; (void)w; static int lh = -1, lw = -1; int h = a->height, wd = a->width; if (h == lh && wd == lw) return; lh = h; lw = wd;
-	/* (.sc as tall as .sg's view: max-height 100%; the sidebar may be taller, and .sg scrolls it) */
-	gtk_widget_set_size_request(AREA, -1, h); VIEWH = h; side_size();
+	/* (.sc as tall as .sg's view: max-height 100%; the sidebar may be taller, and scrolls by itself) */
+	gtk_widget_set_size_request(AREA, -1, h); VIEWH = h; side_size(); side_show(page_i(CUR));
 }
 /* (1.6.5; the owner's ThinkPad, 2026-12-26: Storage's "Find duplicates…" over the end of "Open File Explorer") a new text size, font or display
    scaling reaches the buttons only with the window's next frame. While the window is being drawn that is after p_relayout's turn, which then
@@ -1159,14 +1173,17 @@ int main(int argc, char **argv)
 	  g_signal_connect(SQ, "changed", G_CALLBACK(sq_changed), NULL); g_signal_connect(SQ, "key-press-event", G_CALLBACK(sq_key), NULL);
 	  g_signal_connect(SQ, "focus-in-event", G_CALLBACK(sq_focus_in), NULL); g_signal_connect(SQ, "button-press-event", G_CALLBACK(sq_press), NULL); g_signal_connect(SQ, "focus-out-event", G_CALLBACK(sq_focus_out), NULL); }
 	gtk_box_pack_start(GTK_BOX(SW->body), SBAR, FALSE, FALSE, 0);
-	/* .sg: the sidebar and the page, scrolled together when the sidebar is taller than the window; the page scrolls on its own */
+	/* .sg: the sidebar and the page, each scrolling on its own (1.6.5: they were scrolled together too when the sidebar is taller than the window,
+	   so the wheel past a page's end moved it up over empty space) */
 	GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	SIDE = gtk_drawing_area_new(); gtk_widget_set_can_focus(SIDE, TRUE); gtk_widget_add_events(SIDE, GDK_POINTER_MOTION_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_BUTTON_PRESS_MASK | GDK_KEY_PRESS_MASK); side_size();
 	g_signal_connect(SIDE, "draw", G_CALLBACK(side_draw), NULL); g_signal_connect(SIDE, "motion-notify-event", G_CALLBACK(side_motion), NULL); g_signal_connect(SIDE, "leave-notify-event", G_CALLBACK(side_leave), NULL);
 	g_signal_connect(SIDE, "button-press-event", G_CALLBACK(side_press), NULL); g_signal_connect(SIDE, "key-press-event", G_CALLBACK(side_key), NULL); gtk_widget_set_valign(SIDE, GTK_ALIGN_START);
 	FX = gtk_fixed_new(); gtk_widget_set_has_window(FX, FALSE); g_signal_connect(FX, "draw", G_CALLBACK(fx_draw), NULL); g_signal_connect(FX, "size-allocate", G_CALLBACK(fx_alloc), NULL);
 	SCR = rui_scroller(FX); AREA = gtk_overlay_new(); gtk_container_add(GTK_CONTAINER(AREA), SCR); gtk_widget_set_valign(AREA, GTK_ALIGN_START); gtk_widget_add_events(AREA, GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK); g_signal_connect(AREA, "scroll-event", G_CALLBACK(area_scroll), NULL);
-	gtk_box_pack_start(GTK_BOX(row), SIDE, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(row), AREA, TRUE, TRUE, 0);
+	SIDEB = rui_scroller(SIDE); SEDGE = gtk_drawing_area_new(); g_signal_connect(SEDGE, "draw", G_CALLBACK(sedge_draw), NULL); side_size();
+	{ GList *c = gtk_container_get_children(GTK_CONTAINER(SIDEB)); g_signal_connect_swapped(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(c->data)), "value-changed", G_CALLBACK(set_state_soon), NULL); g_list_free(c); }
+	gtk_box_pack_start(GTK_BOX(row), SIDEB, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(row), SEDGE, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(row), AREA, TRUE, TRUE, 0);
 	OUTER = rui_scroller(row); gtk_box_pack_start(GTK_BOX(SW->body), OUTER, TRUE, TRUE, 0);
 	{ GList *c = gtk_container_get_children(GTK_CONTAINER(OUTER)); g_signal_connect(c->data, "size-allocate", G_CALLBACK(outer_alloc), NULL); gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(c->data), GTK_POLICY_EXTERNAL, GTK_POLICY_EXTERNAL); g_list_free(c); }
 	/* (the page as wide as its view: what it holds laid out in that width, never making the window wider: CSS's block width) */

@@ -48,6 +48,7 @@
 #           rudolfd's figures against df: fsuser164_t.sh (47 to 49) and fsxfer161_t.sh (16)
 #   1.6.5 Part 18 item 5, File Explorer by the keyboard (desktop/xkeys165.js): the same steps on the page (iso/qt/shell2/xkeys165_t.js), Lite
 #           (xkeys165_ci.py) and Native (iso/qt/native/xkeys165_t.js), then a real keyboard on each
+#           and its item 5 a, the address as buttons (desktop/xpath165.js): iso/qt/shell2/xpath165_t.js, iso/qt/webkit/xpath165_ci.py, iso/qt/native/xpath165_t.js
 #   1.6.5 Part 18 item 7, a name that is there already: replace, skip or keep both (desktop/xsame165.js): the same steps, each step of a replace made
 #           to fail, on the page (iso/qt/shell2/xsame165_t.js), Lite (xsame165_ci.py) and Native, drawn as Chromium draws it
 #           (iso/qt/native/xsame165_t.js); rudolfd's own answers to those steps: homeapi_t.sh (43 to 45)
@@ -61,7 +62,7 @@ on:
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['desktop/files25.js', 'desktop/winec165.js', 'iso/qt/shell2/winec165_t.js', 'desktop/xfer61.js', 'desktop/oneapp59.js', 'desktop/dl27.js', 'desktop/drivecopy60.js', 'iso/sys/rudolfd.c', 'iso/www/index.html',
-      'iso/qt/host/fsxfer161_t.sh', 'iso/qt/host/fixtures/fsxfer.c', 'iso/sys/rudolfd-fsuser.inc', 'iso/qt/host/fsuser164_t.sh', 'iso/qt/host/fshid165_t.sh', 'iso/qt/host/fixtures/fsuserapi.c', 'iso/sys/rudolfd-trash.inc', 'iso/qt/host/trash164_t.sh', 'iso/sys/rudolfd-fswatch.inc', 'iso/qt/host/fswatch164_t.sh', 'iso/sys/rudolfd-fsperm.inc', 'iso/qt/host/fsperm164_t.sh', 'iso/qt/host/fssearch_t.sh', 'iso/qt/host/fxdrive164_t.sh', 'iso/qt/host/fixtures/fxdriveapi.c', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/devplug', 'iso/qt/shell2/xdrag161_t.js', 'iso/qt/webkit/xdrag61_ci.py', '.github/workflows/xfer-check.yml',
+      'iso/qt/host/fsxfer161_t.sh', 'iso/qt/host/fixtures/fsxfer.c', 'iso/sys/rudolfd-fsuser.inc', 'iso/qt/host/fsuser164_t.sh', 'iso/qt/host/fshid165_t.sh', 'iso/qt/host/fixtures/abaswap.c', 'iso/qt/host/fixtures/fsuserapi.c', 'iso/sys/rudolfd-trash.inc', 'iso/qt/host/trash164_t.sh', 'iso/sys/rudolfd-fswatch.inc', 'iso/qt/host/fswatch164_t.sh', 'iso/sys/rudolfd-fsperm.inc', 'iso/qt/host/fsperm164_t.sh', 'iso/qt/host/fssearch_t.sh', 'iso/qt/host/fxdrive164_t.sh', 'iso/qt/host/fixtures/fxdriveapi.c', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/devplug', 'iso/qt/shell2/xdrag161_t.js', 'iso/qt/webkit/xdrag61_ci.py', '.github/workflows/xfer-check.yml',
       'desktop/deskxfer61.js', 'desktop/shell25.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/explorer-desk161_t.js', 'iso/qt/host/xdesk161_t.sh', 'iso/qt/native/explorer-desk161_std.js',
       'desktop/fsperm64.js', 'iso/qt/shell2/fsperm164_steps.js', 'iso/qt/shell2/fsperm164_t.js', 'iso/qt/webkit/fsperm164_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/native/fsperm164_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/host/fixtures/fsperm_rd.py',
       'desktop/fswatch64.js', 'desktop/home56.js', 'iso/qt/shell2/fswatch164_steps.js', 'iso/qt/shell2/fswatch164_t.js', 'iso/qt/webkit/fswatch164_ci.py', 'iso/qt/native/fswatch164_t.js', 'iso/qt/host/fixtures/fswatch_rd.py',
@@ -73,6 +74,7 @@ on:
       'desktop/xswap165.js', 'iso/qt/shell2/xswap165_steps.js', 'iso/qt/shell2/xswap165_t.js', 'iso/qt/webkit/xswap165_ci.py', 'iso/qt/native/xswap165_t.js', 'iso/qt/host/xswap165_t.sh', 'iso/qt/host/fixtures/fsreal.c', 'iso/sys/rudolfd-trash.inc',
       'desktop/xlist165.js', 'desktop/core25.js', 'desktop/styles25.css', 'iso/qt/shell2/xlist165_steps.js', 'iso/qt/shell2/xlist165_t.js', 'iso/qt/webkit/xlist165_ci.py', 'iso/qt/native/xlist165_t.js', 'iso/qt/host/fixtures/xlist_rd.py',
       'desktop/xkeys165.js', 'desktop/apps25b.js', 'iso/qt/shell2/xkeys165_steps.js', 'iso/qt/shell2/xkeys165_t.js', 'iso/qt/webkit/xkeys165_ci.py', 'iso/qt/native/xkeys165_t.js',
+      'desktop/xpath165.js', 'iso/qt/shell2/xpath165_steps.js', 'iso/qt/shell2/xpath165_t.js', 'iso/qt/webkit/xpath165_ci.py', 'iso/qt/native/xpath165_t.js',
       'desktop/hid165.js', 'iso/qt/shell2/hid165_steps.js', 'iso/qt/shell2/hid165_t.js', 'iso/qt/webkit/hid165_ci.py', 'iso/qt/native/hid165_t.js', 'iso/qt/host/fixtures/hid_rd.py',
       'desktop/xbig165.js', 'iso/qt/shell2/xbig164_steps.js', 'iso/qt/shell2/xbig164_t.js', 'iso/qt/webkit/xbig164_ci.py', 'iso/qt/native/xbig164_t.js',
       'desktop/xpick63.js', 'desktop/shares62.js', 'iso/qt/shell2/side164_steps.js', 'iso/qt/shell2/side164_t.js', 'iso/qt/webkit/side164_ci.py', 'iso/qt/native/side164_t.js', 'iso/qt/host/fixtures/side_rd.py',
@@ -124,7 +126,7 @@ jobs:
         run: node iso/qt/shell2/xdrag161_t.js
       - name: File Explorer to the desktop (dragging, Paste), Native's pages (1.6.1 Part 28)
         run: node iso/qt/shell2/explorer-desk161_t.js
-      - name: "Wine's C: drive, the hidden folders and the disk; where a Windows shortcut leads (1.6.5)"
+      - name: "Wine's C: drive and the disk's own places; where a Windows shortcut leads (1.6.5)"
         run: node iso/qt/shell2/winec165_t.js
       - name: Properties › Permissions, Trusted Types enforced (1.6.4 Part 20, item 3)
         run: node iso/qt/shell2/fsperm164_t.js "" $PWD/perm-pics
@@ -191,6 +193,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xkeys165-page, retention-days: 7, path: xkeys-pics, if-no-files-found: ignore}
+      - name: File Explorer's address as buttons, Trusted Types enforced (1.6.5 Part 18, item 5 a)
+        if: always()
+        run: node iso/qt/shell2/xpath165_t.js "" $PWD/xpath-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xpath165-page, retention-days: 7, path: xpath-pics, if-no-files-found: ignore}
       - name: Hidden files where they are, a home with 100,000 of them, Trusted Types enforced (1.6.5 Part 18, item 1)
         if: always()
         run: node iso/qt/shell2/hid165_t.js "" $PWD/hid-pics
@@ -324,6 +332,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xkeys165-lite, retention-days: 7, path: xkeys-lite, if-no-files-found: ignore}
+      - name: File Explorer's address as buttons on the Lite desktop, the steps Chromium takes, then a real mouse and keyboard (1.6.5 Part 18, item 5 a)
+        if: always()
+        run: |
+          Xvfb :104 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p xpath-lite && cd xpath-lite && DISPLAY=:104 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xpath165_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xpath165-lite, retention-days: 7, path: xpath-lite, if-no-files-found: ignore}
       - name: Hidden files on the Lite desktop, the steps Chromium takes, then a real mouse and keyboard (1.6.5 Part 18, item 1)
         if: always()
         run: |
@@ -534,6 +550,9 @@ jobs:
       - name: File Explorer by the keyboard on the native desktop, drawn as Chromium draws it (1.6.5 Part 18, item 5)
         if: always()
         run: mkdir -p out/xkeys && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xkeys165_t.js SAME_PORT=8799 SAME_DSP=:99 sh iso/qt/native/same_t.sh $PWD/out/xkeys
+      - name: File Explorer's address as buttons on the native desktop, drawn as Chromium draws it (1.6.5 Part 18, item 5 a)
+        if: always()
+        run: mkdir -p out/xpath && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xpath165_t.js SAME_PORT=8812 SAME_DSP=:101 sh iso/qt/native/same_t.sh $PWD/out/xpath
       - name: Hidden files on the native desktop, drawn as Chromium draws them (1.6.5 Part 18, item 1)
         if: always()
         run: mkdir -p out/hid && NODE_PATH=$PWD/node_modules SAME_SCRIPT=hid165_t.js SAME_PORT=8808 SAME_DSP=:100 sh iso/qt/native/same_t.sh $PWD/out/hid

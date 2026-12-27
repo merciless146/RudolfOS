@@ -128,6 +128,12 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    zram and swap tuned so memory pressure does not freeze the desktop; USB autosuspend off for keyboards and mice; a short boost
    of the CPU on input on battery-friendly governors. Each measured with `kernel-tuning.yml`; nothing here weakens Secure Boot,
    lockdown or module signing.
+   **The desktop above background work: built** (task LC, `lag165-prio`): the desktop, its pages, the X server and rudolf-display at priority -5
+   (`/usr/lib/rudolf/desktop-first`); nothing real-time. With the processors taken, the desktop behind a dragged window is drawn again in 5 to 7 ms instead of 8 to 12
+   (two runs, every turn); slow letters and Start menus are sooner in most turns, not in all; the programs beside it lose about 1 % at most. **`preempt=full`: measured and left out**,
+   no gain. Numbers in `docs/latency-1.6.5.md`. The compositor's small real-time slice waits for the compositor (Part 11). **Still to do:** BFQ
+   on spinning disks (it is not in the kernel today), zram and swap (tuned and measured in 1.6.1; to be looked at with the native desktop), USB autosuspend,
+   the processor's boost on input (needs real hardware: QEMU has no frequency driver).
 7. **Checked where people feel it (the owner's hardware):** typing, dragging windows, the Start menu and a game on the HP desktop
    and the Dell, before and after; the numbers from item 1 alongside.
 - **Who:** Claude (items 1, 2, 4, 6 and the reviews); Freebuff (items 3 and 5). **Order:** 1 first; then 4 and 6 (small and
@@ -210,8 +216,11 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
      their indicator, the lid and the screen blanking, a second monitor plugged in and out, Linux apps' and Wine's windows,
      all as before (in the owner's checklist).
 - **Order:** item 1 and its tests, measured; then item 2; item 3's investigation in parallel, built only after its write-up.
-- **Where it stands (2026-12-26):** the list and the numbers below are done; item 1 with its tests is merged (#1554, "Item 1 as it was
-  built", below); item 2 is built and measured ("Item 2 as it was built", below), in a pull request; item 3's write-up not begun.
+- **Where it stands (2026-12-27):** the list and the numbers below are done; item 1 with its tests (#1554) and item 2 (#1575) are merged, and every gate
+  measured is met ("Item 1 as it was built", "Item 2 as it was built", below); **item 3 is written up:**
+  [docs/xorg-rootless-1.6.5.md](xorg-rootless-1.6.5.md). Xorg can run without root on Rudolf OS's kernel (tried in QEMU on the software-drawn card);
+  not built, since no real card was tried and NVIDIA's own driver is an open question: **the owner decides.** On the way: the software display was black on
+  Chromium and Lite ("Found with item 3", below), mended.
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
 
@@ -402,10 +411,27 @@ middle of the rounds, `main` -> the change):
 | the volume key, to its script's first line | 0.88 -> 0.85 ms | 0.82 -> 0.83 ms | 0.90 -> 0.96 ms | 1.16 -> 1.12 ms |
 | a window repainted as often as it can, in 5 s | 19,858 -> 20,328 | 29,457 -> 29,875 | 39,158 -> 38,948 | 24,176 -> 24,114 |
 
-- **Two of these are past the letter of their gate, by one measurement:** Lite's memory (7 MiB, the gate is 5) and Chromium's settled desktop (0.4 s, the
-  gate is 0.3). Neither looks like the fence's: putting it up takes 0.3 ms (measured by itself), `rudolf-display`'s own memory is the same, the session's own
-  marks are no later, and Lite's starts differ among themselves by 20 MiB, Chromium's by more than a second. But five starts cannot show it, so
-  both are measured again with nine starts of each. **The fence is not merged until that is in.**
+- **Two of these were past the letter of their gate, by one measurement:** Lite's memory (7 MiB, the gate is 5) and Chromium's settled desktop (0.4 s, the
+  gate is 0.3). Measured again against `main` before the fence (342a0dd4), and **both are met** (2026-12-27):
+
+  | the middle, `main` before the fence -> with it | Idle memory | Settled desktop | "desktop started" |
+  |---|---|---|---|
+  | Lite, 9 starts of each (run 52013665289) | 688 -> 689 MiB | 10.6 -> 10.5 s | |
+  | Chromium, 9 of each, the fence started first (the same run) | 774 -> 780 MiB | 9.8 -> 10.3 s | 6.86 -> 6.87 s |
+  | Chromium, 12 of each, `main` first, machine 1 (run 52036802049) | 779 -> 781 MiB | 10.3 -> 10.8 s | 6.92 -> 7.04 s |
+  | Chromium, 12 of each, `main` first, machine 2 (the same run) | 780 -> 781 MiB | 11.4 -> 10.3 s | 7.12 -> 6.73 s |
+  | **Chromium, all 33 of each** | **778 -> 780 MiB** | **10.3 -> 10.3 s** | |
+
+  The settled desktop is seen every 0.5 s, so a single group's middle moves by one such step; over all of them it does not move (a rank test within each
+  machine: p = 0.3 for the start, 0.5 for the memory). The owner merged the fence before these numbers were in.
+
+#### Found with item 3: the software display was black on Chromium and Lite (Claude, 2026-12-27)
+Safe graphics, a computer without a graphics driver, a resolution the monitor does not have, and what takes over when Xorg ends: in QEMU all showed **a black screen**
+in Chromium mode, with the desktop running behind it, in 1.6.4 stable (2026122510) and in beta 2026122623. `rudolf-display` copies Xvfb's picture
+through the X screen's colour ramps since 1.6.0 (Native's Night light), and Xvfb never fills those in: they are whatever its memory held, here
+all 0, so every colour became black. Native sets them as it starts; Chromium and Lite never do (Lite: from the code). Not found by item 1's and item 2's checks: they asked the session,
+X and `rudolf-display`, not the screen. **Mended:** ramps that no screen can have (falling somewhere, or ending in the dark) are nobody's, and the picture is
+shown as it is; Night light and High contrast as before. `softpic165_t.sh` (7; main fails 3), and `wm165_t.py` now looks at the screen itself.
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 
@@ -500,6 +526,12 @@ middle of the rounds, `main` -> the change):
    the language; confirmed in one line, changeable from a list.
 7. **Updates (Claude: the channel and its signature checks unchanged; the page Freebuff's):** stable by default, beta as a choice
    with one line on what it means, automatic security updates on (as Settings has them).
+   **Built (2026-12-26, task FS, branch `setup165-updates`; waits on the owner's merge).** `desktop/oobe65.js`, the step between "Protect your account" and
+   "An everyday account" (which stays the last, so that every step before it is the administrator's). Settings' two boxes, as they are now on this
+   computer: automatic on and beta off on a new one. They are asked and sent by `sysuSetAuto` and `sysuSetBeta` (`desktop/sysupd25.js`), which
+   Settings uses too: the same prompts and requests, nothing new in rudolfd or rudolf-update. Changed only when a box is clicked; Next changes nothing.
+   *For the later items:* a step can have `when()`, for one that only some computers have; it is counted from the first page on, so it must be
+   known before the sign-in and not change. Tests: `oobe165_t.js` U1 to U13 (Lite: `oobe165_ci.py`), in `oobe165-check.yml`.
 8. **Privacy as choices (Freebuff, after 1.6.4 Part 17's settings page):** Oracle's fingerprinting protection (Standard, Strict,
    Off; Standard by default), the ad blocker (on by default), and a line that each account's websites are kept encrypted; the
    paragraph on what Rudolf OS sends (nothing unless something online is used) kept.
@@ -586,8 +618,9 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
    no tearing.
 3. **Games and full screen never pay for it**: a full-screen window is left unredirected.
 4. **Never a dead end**: Settings › Display › "Use the desktop's compositor" (on by default), and off by itself if it fails.
-   **Task CS; the design (2026-12-26), built before there is a compositor.** Status: the switch, what happens when it fails and the
-   tests are built (`compsw165-switch`): `iso/sys/compswitch.h`, `compguard.h`, `native-compsw.inc`. The row in Settings is next.
+   **Task CS; the design (2026-12-26), built before there is a compositor.** Status: steps 1 and 2 merged (#1585): the switch, what happens
+   when it fails and the tests, `iso/sys/compswitch.h`, `compguard.h`, `native-compsw.inc`. Step 3, the row in Settings, built 2026-12-27
+   (`compsw165-row`), not shown while `COMP_CORE` is 0. With it merged nothing of task CS is left; the core is task CD's.
    - **One constant decides what a build has:** `COMP_CORE` in `iso/sys/compswitch.h`. 0 (now): no compositor; `rudolf-native` is the same
      program, byte for byte, as without the switch, and Settings does not show the row. 1: it is there and the row shown, off until an
      account turns it on. 2: on by default. Task CD changes it (1 with the core; 2 is the owner's decision).
@@ -636,21 +669,34 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
    - **Recovery Mode** has no list of repairs, and always runs the Chromium desktop, so it never needs the compositor off for itself:
      "Turn off the desktop's compositor" has no place there. There an administrator's Terminal makes the file (`touch
      /persist/etc/rudolf-nocomp`), and Ctrl+Alt+Backspace (the safe desktop) leaves Native altogether, as before.
-   - **The row (next, task CS step 3), on Native:** "Use the desktop's compositor", under Screen; the state read from the same
-     file (Settings runs as the desktop's user), with the reason and "Try again" after a failure. Turning it on calls `comp_again()`
-     and saves `compos`; rudolf-native starts it with no restart.
+   - **The row (task CS step 3, built), on Native:** "Use the desktop's compositor", the last row under Screen in Display Properties
+     (`iso/sys/apps/settings_comp.c`). `COMP_CORE` decides whether it is there; at 0 nothing of it is in rudolf-settings, byte for byte.
+     - The box is the account's `compos`, kept at once, as Tablet mode is, not with Apply; Reset to defaults takes the choice away. Ticking it
+       calls `comp_again()` and then saves, and rudolf-native starts or stops it with no restart.
+     - Under it, one line on what it is for, and one on how it stands: on, starting, off, not started, turned off for the whole computer
+       (`rudolf.nocomp` or the file, and the box greyed), refused; after a failure what happened, when it is tried again, and "Try again".
+     - It looks through `comp_look()`, new in `compswitch.h`, never `comp_wanted()`: that one counts starts and failures, and Settings opened in the
+       compositor's first seconds would have written a failure down. `comp_failed("refused")` now leaves the word in the state for Settings to say.
+       It looks again for at most 15 s after a press and when its window gets the keyboard; nothing wakes for it otherwise.
+     - **rudolfd:** `desktop/settings` gives the shell a list of settings by name, and `compos` was not in it, so the choice would never have reached
+       rudolf-native. It is in the list now: no new request, nothing new accepted, one value of the account's own given to the desktop's own user.
+     - Its words are in the desktop's nine languages, in the program itself: the page has none of them. The rows around it are English in
+       every language today, on the page too.
+     - **For task CD, when it sets `COMP_CORE`:** Settings grows by 16 KB, to 1,146,440 bytes of its 1,153,433 (`ci_release.sh`).
    - **Chromium mode and Lite: the row is not there.** Each is one full-screen browser window that draws its own fades and shadows;
      there is no compositor to turn off (item 5). Not built, and
      the Chromium page is not changed; the owner may overrule: the same row in all three, saying "On the Native desktop".
    - **Tests** (`compsw165-check.yml`), with a stand-in compositor that never reaches a release (`fixtures/compstand.inc`):
      `compsw165_t.sh` (the rules, the state file, the keeper), `compsw165_out.sh` (each guard taken out: the checks fail),
-     `native_compsw165_t.sh` (rudolf-native with work in a window, and locked), `compsw165_q.py` (the newest beta in QEMU: real starts).
+     `native_compsw165_t.sh` (rudolf-native with work in a window, and locked), `compsw165_q.py` (the newest beta in QEMU: real starts),
+     `native_comprow165_t.sh` (the row, pressed with the mouse in Settings opened by rudolf-native) and `comprow165_out.sh` (its guards taken out).
 5. **Lite and Chromium mode unchanged.**
 Who: Claude (Native's window manager), tests against Chromium's pictures as Part 15 lists them.
 
 **Status.** **The design is written** (task CD, 2026-12-26, `comp165-design`): **[docs/compositor-1.6.5.md](compositor-1.6.5.md)**, no program changed. A thread of its own with its own connection to the X server; only
 what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
-section 18 the choices for the owner to overrule. Next, once it is merged: the lock screen by itself (its pull request 1), then the core, off by default. The switch and its fall-back are task CS's.
+section 18 the choices for the owner to overrule. The design is merged (#1583). **The lock screen by itself is built** (its pull request 1, `comp165-lock`, 2026-12-26): no window shown over the lock screen or given its keyboard, asleep only with the lock screen drawn (its section 19; `lock165_t.sh`,
+21 checks). Next: the core, off by default. The switch and its fall-back are task CS's.
 
 ### Part 12. Dasher: Rudolf OS's own email app (the owner, 2026-12-21)
 The owner, 2026-12-21: "Would an E-mail service for Rudolf be possible?", then, of the two kinds offered (an app for one's own
@@ -694,6 +740,24 @@ to be looked at properly before a release that carries it.
 6. **Writing.** A plain editor with simple formatting (WordPro's own pieces where they fit), attachments from File Explorer's
    chooser, replies and forwards quoting as usual, drafts kept on the server's Drafts folder, the sent copy in Sent. The
    desktop's `mailto:` links open Dasher.
+6a. **Sent once, never twice (the owner, 2026-12-26: "Add it to Dasher and Text messages").** SMTP has no way to say "have you had this one
+   already?": when the line drops after the message was handed over and before the server's answer, nobody knows whether it was sent, and
+   a retry sends it twice. So each message has a key of its own from the moment Send is pressed: its `Message-ID`, made once and never again
+   for that message.
+   - **The outbox, on the disk, before the network:** the finished message with its key is written to the account's outbox by the mail
+     helper and flushed, then sent. Its states: waiting, being sent, sent, refused (the server said no: safe to send again), and
+     **not known** (cut off after the last byte of the message, before the answer).
+   - **"Not known" is never sent again by itself.** The helper looks for the key in the account's Sent folder first (Gmail and Outlook.com
+     put a copy there by themselves). Found: it is sent. Not found after a minute's tries, or a server that keeps no copy: the person is
+     told "This may have been sent" and chooses Send again or Leave it. A send again keeps the same key, so a mail program that
+     drops doubles by `Message-ID` can.
+   - **One key, one send:** Send pressed twice, a second window, a restart of the helper or of the computer, and `mail/send` asked twice
+     with the same key all end in one message; the second ask is answered with the first one's state. The copy put into Sent is
+     looked for by its key first, so it is there once.
+   - **Drafts:** a draft saved to the server replaces the last one by its key, never a row of them.
+   - **Tests** (item 8's server, made to misbehave): the line cut before the message, in the middle, after the last byte, and after the
+     answer; the server answering late; the helper killed at each step and started again; Send pressed twice; two windows. The server
+     counts what it took: never more than one, and none lost without a word.
 6b. **End-to-end encryption, automatic whenever possible (the owner, 2026-12-23: "I would like Dasher to have an option to 'encrypt
    automatically whenever possible'").** Every connection is encrypted already (item 1), but the providers at both ends can read
    ordinary mail. With OpenPGP only the people writing to each other can. It needs a key for each recipient, so no mail program
@@ -731,7 +795,7 @@ to be looked at properly before a release that carries it.
 - **Who:** Claude (the helper, its confinement, rudolfd's requests, sign-ins and the keyring, the reader's sandbox: security
   -critical); the app's pages may go to a free agent after the requests are merged, reviewed by Claude.
 - **Order:** item 1 with item 8's server first (a request that fetches and sends from the test server), then 2 and 3, then 4
-  and 5 (before any real account is added in a beta), then 6 and 7, then 6b.
+  and 5 (before any real account is added in a beta), then 6 with 6a (in the same PR: nothing is sent without it) and 7, then 6b.
 - **Owner's checklist:** add a Gmail account (with an app password until OAuth), an Outlook.com account (once registered) and the internet
   provider's; read, reply, send with an attachment; a newsletter's pictures stay hidden until allowed; a mail with an attachment
   opens it through the download check; sign out and back in: the mail is there and no password was asked for again; an encrypted
@@ -825,7 +889,9 @@ has a token, nor has any request of rudolfd's an answer with one in it.
 1.2 or newer, no redirect followed, no proxy; Landlock (the name service's files; TCP out to 443 and 53 only, no port to be opened),
 seccomp, no capabilities, always on. It speaks only to the hosts in the table below, which are built into it. One run serves one sign-in.
 
-**The address the answer comes to: `http://127.0.0.1:905/signin/SERVICE`** (`google`, `microsoft`, `dropbox`), one port, always the same.
+**The address the answer comes to: `http://127.0.0.1:905/signin/google`, `http://localhost:905/signin/microsoft`, `http://localhost:905/signin/dropbox`**, one port,
+always the same. (First written here with 127.0.0.1 for all three. Step 3 read the forms' own pages again: Microsoft's does not take http with 127.0.0.1 and
+recommends `http://localhost`, and Dropbox's rule is "HTTPS except for localhost URIs". See "Step 3 as it was built".)
 - The usual advice is any free port (RFC 8252, 7.3). Two services do not allow it safely: Dropbox wants "the exact URI registered", and
   Microsoft says the port is ignored "*only* … for localhost redirect URIs", so not surely for 127.0.0.1. A fixed one is right for all three.
 - **Below 1024 on purpose:** only root may open such a port (`net.ipv4.ip_unprivileged_port_start`, 1024 here), so no program of an
@@ -835,8 +901,8 @@ seccomp, no capabilities, always on. It speaks only to the hosts in the table be
   shell) follow a service's redirect to it: tried in step 2. **(To check, step 4, when a page opens it: Oracle's own firewall set to
   "trusted only", which must say what it stops before the sign-in begins.)**
 - It is open only while a sign-in waits, so there is **one sign-in at a time** on the computer; a second is told so. Port taken: said, nothing begun.
-- `localhost` is the way out if a form refuses 127.0.0.1 (Dropbox's page names only "localhost" for http). Then [::1]:905 is opened too:
-  a browser may try it first. It is as safe, for the same reason.
+- `localhost` is as safe: only root can open port 905 at [::1] either. Rudolf OS opens 127.0.0.1's alone: a browser that tries [::1] first is refused there at once and
+  goes on to 127.0.0.1 (tried in the three engines, step 3).
 
 **The sign-in, step by step**
 1. `POST oauth/start?service=S&use=files|mail`. rudolfd finds the client ID (Rudolf OS's or the person's own; none: 409 `noid`, said
@@ -850,7 +916,7 @@ seccomp, no capabilities, always on. It speaks only to the hosts in the table be
    every program can read (`web/open`; /proc hides nothing here). N is worthless once a browser has
    the sign-in, and if another program came first the person's own browser is told the sign-in is spoiled, and it ends.
 3. The person signs in and says yes. The service sends Oracle back to `/signin/S?code=…&state=…`. Taken only if **all** hold: a GET with
-   `Host: 127.0.0.1:905`; the path of this service; one `state`, equal (compared in constant time); the cookie (which never counts alone: a browser does not keep cookies apart by
+   `Host` this service's own (`127.0.0.1:905` or `localhost:905`); the path of this service; one `state`, equal (compared in constant time); the cookie (which never counts alone: a browser does not keep cookies apart by
    port, so another program's page on 127.0.0.1 may see it or put one beside it; `state` decides); for Google `iss` equal to
    `https://accounts.google.com` (it always sends it); one `code`, printable, at most 2048 bytes; no `Origin`; and
    `Sec-Fetch-Mode`, where a browser sends it, `navigate`. Request at most 8 KB, 5 s, one at a time. Anything else gets 400 and changes nothing (20 of them end the sign-in).
@@ -875,7 +941,7 @@ each in the body; empty: forgotten). W belongs to the session that began it: fro
 | verifier, state, nonce, cookie, code | `rudolf-oauth`'s memory | the sign-in |
 | access token | memory of `rudolf-oauth` and of the program it is for | its hour (Dropbox: 4), or that program's end |
 | renewal token, permissions, the service's account | **the account's keyring**, `oauth-ID`, one entry | until removed, taken back or run out |
-| own client ID and secret | the account's keyring, `oauth-own-SERVICE` | until forgotten |
+| own client ID and secret | the account's keyring, `oauth-own-SERVICE`, sealed as the sign-ins are | until forgotten |
 | the list (service, use, name) | read from the keyring's entries; no file | |
 | Rudolf OS's client IDs | one file in the image, `/usr/share/rudolf/oauth-clients`; **empty** in the source | the release |
 
@@ -950,12 +1016,12 @@ Files and mail are always two sign-ins, each asking for its own. At Microsoft it
 - **Google:** one project; Audience: External; the permissions `openid`, `email`, `…/auth/drive`, `https://mail.google.com/`; Clients: **Desktop app**. It asks for
   no return address. In "Testing" everyone has to sign in again after 7 days, so the testers' Google sign-ins will stop weekly until it is "In production".
 - **Microsoft:** needs a directory (a free Azure account makes one). Account types: "Accounts in any organizational directory and personal Microsoft
-  accounts". Platform: **Mobile and desktop applications**. The form does not take http with 127.0.0.1, so the address goes into the
-  **manifest**, `replyUrlsWithType`: `{"url":"http://127.0.0.1:905/signin/microsoft","type":"InstalledClient"}`. "Allow public client flows" is not
+  accounts". Then Authentication, Add a platform, **Mobile and desktop applications**, and the return address **`http://localhost:905/signin/microsoft`** (corrected in step 3: with
+  127.0.0.1 it would have had to go into the manifest). "Allow public client flows" is not
   needed for this way in **(to check at the form)**. Permissions, delegated: Graph `Files.ReadWrite`, `offline_access`, `openid`, `email`, `profile`; Outlook's `IMAP.AccessAsUser.All` and `SMTP.Send`.
   **No secret is made.**
 - **Dropbox:** "Scoped access", **Full Dropbox**; the five permissions above, ticked **before** anyone signs in; redirect URI
-  `http://127.0.0.1:905/signin/dropbox`, or with `localhost` if it is refused (say which: one word in the code). It begins with the owner's own account only: "Enable additional users" for the rest.
+  **`http://localhost:905/signin/dropbox`** (corrected in step 3); "Allow public clients" stays on. It begins with the owner's own account only: "Enable additional users" for the rest.
 - What comes back to the project is each app's ID (Google: and its "secret"). See the first choice below for where they go; never into a chat, an issue or a commit.
 
 **For the owner to decide or overrule**
@@ -987,10 +1053,39 @@ Its files: `rudolf-oauth.c`; `rudolf-netprog.h` (libcurl and the confinement, mo
   item 4 and Part 12 item 1: this is the way in.**
 - **An entry that does not open** (another computer's keyring brought here, `oauth.key` lost) is listed as `unreadable`, and can only be taken away.
 - **The label in the keyring** ("Sign-in to Google (files)") has no name in it: labels are on a command line on their way there.
-- **Left for later steps:** `oauth/own` and the build's `OAUTH_CLIENTS` (3); the pages `rudolf-oauth` shows are in English, their nine languages with
+- **Left for later steps:** `oauth/own` and the build's `OAUTH_CLIENTS` (3: built, below); the pages `rudolf-oauth` shows are in English, their nine languages with
   the screens' words (4); Oracle's firewall and its offer to save a password (4); the note in the dialog that deletes an account (4). The requests are in
   no window's list (`winapi.py`), so with rudolfd's confinement on, a page that asks is refused until step 4 adds them.
 - **Tests:** `oauth165_t.sh` (54, and 16 with a protection taken out in turn), its `OA_WEB=1` (the three engines, 12), `oauthfuzz165_t.sh`; workflow "Shared sign-in".
+
+##### Step 3 as it was built: "Use my own ID" (Claude, 2026-12-27)
+Its files: `rudolfd-oauth-keep.inc` (`accounts oauth-own SERVICE`; `oa_shape`, `oa_owns`, `oa_client`), `rudolfd-oauth.inc` (`POST oauth/own`; `GET oauth` says each
+service's `own`), `rudolf-portal`'s `oauth-own-SERVICE` keys, `desktop/ownid165.js` (the window with the three guides, in nine languages) and
+`iso/systools/oauthids.py` (Rudolf OS's own IDs at a release's build).
+- **The person's ID comes before Rudolf OS's.** It is sealed as the sign-ins are, so its secret cannot be read in the keyring and no program of the account can
+  put another ID in its place. One that does not open here (another computer's) is said (`ownlost`), never passed over for Rudolf OS's.
+- **What is typed is looked at first** (`badid`, `badsecret`, `nosecret`): a secret pasted where the ID belongs is found there and not at a sign-in that fails. Google's
+  secret is asked for: its page calls it "Optional" in the request, but the form makes one with every desktop app. Microsoft's and Dropbox's is refused, being never sent.
+- **Forgotten or changed, the sign-ins made with it go on**: each has its own ID with it. The answer says how many there are. A secret made anew at Google and typed again
+  is used by the sign-ins there are (the same for Rudolf OS's own in a newer release).
+- **For Google the guide uses "Personal mode"** (console.cloud.google.com/auth/overview/personal), which Google made for one person's own app: no "unverified app" screen, no
+  7 days, no limit of users; only the Google account that made it can sign in, and it can never become an app for others. **So Rudolf OS's own registration must not be
+  made in Personal mode.** **(To check, with the owner's own account: that it allows the whole Drive's permission; no page of Google's says so in words.)**
+- **The four points left to step 3.** (1) Google, giving back: read in a summary only, "all clients registered under that project": as the design took it. (2) Dropbox's
+  `auth/token/revoke`: "this disables that refresh token, as well as any other access tokens for that refresh token": right as built. (3) `files.metadata.write`: in Dropbox's own sample
+  answers. (4) The manifest's `InstalledClient`: of the old format; not needed any more with `localhost`.
+- **Not settled by any page (to check at the first real sign-in):** that Microsoft lets an app ask for permissions its registration does not list (the guide leaves that step out), and
+  whether mail with Google needs its API enabled (Part 12, before Dasher's guide says anything).
+- **Rudolf OS's own IDs** (the first choice above): the owner puts them in the GitHub secret **`OAUTH_CLIENTS`** of the "release" environment, a line each: `google ID SECRET`, `microsoft ID`,
+  `dropbox ID`. The release's build checks them and writes them into the image; without the secret the image's list is empty, as today. A line that is not right stops the build, said by its number only.
+- **Nothing opens the window yet.** The page's list (`winapi.py`) has `oauth` and `oauth/own` now; `oauth/start` and the rest stay refused until step 4.
+- **Tests:** `oauth165_t.sh` (68, and 20 with a protection taken out in turn), its `OA_WEB=1` (12), `ownid165_t.js` on Chromium (16), Lite and Native (16 each; Native's picture within 0.9 % of
+  Chromium's); the workflow "Shared sign-in".
+
+Read for step 3, beside the pages below: Google: [getting started](https://support.google.com/cloud/answer/15544987), [audience, Personal mode](https://support.google.com/cloud/answer/15549945).
+Microsoft: [return addresses](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url), [the manifest's old and new format](https://learn.microsoft.com/en-us/entra/identity-platform/azure-active-directory-graph-app-manifest-deprecation),
+[registering](https://learn.microsoft.com/en-us/graph/auth-register-app-v2), [the code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow). Dropbox: [OAuth guide](https://docs.dropboxapi.com/dropbox-api/docs/oauth),
+[token/revoke](https://docs.dropboxapi.com/dropbox-api/api-reference/user-endpoints/auth/token-revoke), [authorization](https://docs.dropboxapi.com/dropbox-api/docs/get-started/authorization).
 
 **The steps after this one:** 2, the sign-in itself (`rudolf-oauth`, the keeper, `oauth/*`, the stand-ins); 3, "Use my own ID" and its three guides;
 4, the screens. A PR each, each reviewed by a fresh Claude session. Until Part 14 or 12 uses it, nothing offers it.
@@ -1002,7 +1097,7 @@ Its files: `rudolf-oauth.c`; `rudolf-netprog.h` (libcurl and the confinement, mo
 [registering](https://learn.microsoft.com/en-us/graph/auth-register-app-v2), [IMAP and SMTP](https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth). Dropbox: [authorization](https://docs.dropboxapi.com/dropbox-api/docs/get-started/authorization),
 [offline access](https://dropbox.tech/developers/using-oauth-2-0-with-offline-access), [PKCE](https://dropbox.tech/developers/pkce--what-and-why-), [permissions](https://dropbox.tech/developers/migrating-app-permissions-and-access-tokens), [limits](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide).
 The standards (known, not read again for this): [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252), [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207). Not read whole: Google's page on giving back (a summary of that part only), and Dropbox's own page for
-`auth/token/revoke`. `files.metadata.write` and the manifest's `InstalledClient` are from Claude's own knowledge: step 3 checks all four again before writing the guides.
+`auth/token/revoke`. `files.metadata.write` and the manifest's `InstalledClient` were from Claude's own knowledge: step 3 checked all four again (above).
 
 ### Part 15. Games with anti-cheat (the owner, 2026-12-23: "Yes. Write it up as part of 1.6.5")
 From the owner's handwritten plan "for kernel-based anti-cheat compatibility". Its goal: the anti-cheat works on Rudolf OS's 6.18
@@ -1125,6 +1220,25 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    without rudolfd say where they open (dlzip61.js DLZ_NO, as before). `arcformats165_t.js` (Chromium) 30/30, 1/26 on main;
    `arcformats165_ci.py` (Lite, WebKitGTK 2.52) 30/30; both in `dlzip-check.yml`. Not done here: File Explorer's *Extract here* stays ZIP's
    (item 11's one window); TAR.XZ, 7-Zip and RAR read on the disk by rudolf-unarc for TAR.XZ (rudolfd's requests: item 11). 10 is next.
+   **10, its first half (said): built (task A2, 2026-12-27, branch fx165-a2-zlock).** Nothing merged since had done it (main b74e473c). In the page
+   JSZip refuses an encrypted ZIP whole: Archive Manager said "This archive could not be read.", Extract here "This ZIP file could not be read.". On
+   the disk Rudolf OS's unzip is BusyBox's, which stops at the first encrypted entry ("zip flag 1 (encryption) is not supported"): the list read
+   as "not a ZIP, or damaged", or was cut short there; Info-ZIP's (the checks' machines) listed it whole and failed only at Extract. Now bit 0 of each
+   entry's flags is read from the ZIP's central directory (ZIP64's too; behind other bytes, as a self-extracting ZIP, by the end record's place):
+   in the page by `desktop/ziplock165.js` zipLocked, called from Archive Manager's open and extract (apps25a.js) and Extract here (files25.js
+   doUnzip, one line); on the disk by `dlzip.sh` zlocked, as the desktop user, through dd and od, one entry's 46 bytes held at a time, at most 64 MB
+   of directory (a ZIP64 of 70,000 entries: about 0.9 s with GNU's tools and BusyBox's), before the list and again before unpacking. Said the
+   same on both: "This archive is protected by a password. Rudolf OS cannot open password-protected ZIP files yet.", "(N of its M files)" when only
+   some are; rudolfd passes the sentence on as it does RAR's ("This archive ..."): no change to rudolfd. Archive Manager still lists the names and
+   sizes, as text; nothing is extracted, by any button. `ziplock165_t.js` (Chromium) 15/15, 4/14 on main (8 of its first 11 checks fail there);
+   `ziplock165_ci.py` (Lite) in `dlzip-check.yml`; `dlzip161_t.sh` 20 new checks with Info-ZIP's unzip and BusyBox's, `dlzip161api_t.sh` 5b.
+   **10, its second half (the password): not built; it needs a reader that decrypts.** BusyBox's unzip cannot, and Info-ZIP's takes a password only
+   on its command line (`-P`, which the item rules out) or from a terminal. The reader at hand is rudolf-unarc's libarchive (it reads ZipCrypto and,
+   built with a crypto library as Ubuntu's is, WinZip AES), with the password read from its standard input, never an argument; that means enabling
+   libarchive's ZIP reader in the confined program for encrypted ZIPs only, which the 1.6.4 plan says is to be judged first (Part 29). Then: a
+   password field in Archive Manager, the password in dlzip.sh's request file (0600, read once and removed, as the request is now), passed to
+   rudolf-unarc on its standard input; a wrong one said as such, nothing kept. Security-sensitive: a fresh Claude session's review. 14 is task FX's;
+   11 is next for task A2, unless the owner wants the password first.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -1143,13 +1257,17 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    From 9 (fx165-a2-formats, 2026-12-27): rudolf-files opens every archive (.tar, .tar.gz, .tgz, .gz, .tar.xz, .bz2, .zst, .rar, .7z) in Archive
    Manager, never in a text editor; a type nothing reads yet is said in Archive Manager's words with the Linux app that opens it offered. The test
    to pass: `iso/qt/shell2/arcformats165_steps.js`'s checks 1 to 21.
+   From 10's first half (fx165-a2-zlock, 2026-12-27): rudolf-files' Extract here of a ZIP protected by a password says "This archive is protected by
+   a password. Rudolf OS cannot open password-protected ZIP files yet." (rudolfd's dl/zip says it for one on the disk; for one in the page, read the
+   flag as `desktop/ziplock165.js` does) and makes no folder. The test to pass: `iso/qt/shell2/ziplock165_steps.js`'s checks 10 and 11.
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
    From Part 18's 1 (fx165-hidden-page, 2026-12-26): rudolf-files shows hidden files as the page does: Ctrl+H and a menu row, the same key of the account's
    (`bd95xhid:<id>`), off at first; asked for one folder at a time (fs/list `all=1`), dimmed in their place, 🔒 for `"bad":"secret"`; renamed, moved and
    trashed with `hid=1` alone, after the same question and by the same list of programs (`HID_PROG`), rudolfd asked first (GET fs/trash) and its reason
-   shown; never a home/... request for one. The test to pass: `iso/qt/shell2/hid165_steps.js`'s checks.
+   shown; never a home/... request for one. Links of any name among them (item 1 d): 🔗 and where one leads (`"to"`), opened as that place, ⛔ for
+   `"bad"`; no "Home, with hidden" in the sidebar. The test to pass: `iso/qt/shell2/hid165_steps.js`'s checks.
    From Part 18's item 4 (task FX, 2026-12-26): the status line "N items · N selected · X free of Y" (`dl/space`, or the listing's own "free" and
    "total" on a drive; not known: left out), on one line; the home's own folders by the disk's names (Documents) in the rows, the questions and
    the renaming box; a heading's edge dragged and double-clicked, the widths from `bd95xcol:ID`. The test to pass: the steps of
@@ -1157,6 +1275,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    From Part 18's item 5 b and c (task FX, 2026-12-26): every key of `desktop/xkeys165.js`'s heading, the row the keys are at drawn with a dotted frame
    when it is not the one chosen, the keyboard back in the list after a folder opened, a menu, a question or a name typed. The test to pass:
    the steps of `iso/qt/shell2/xkeys165_steps.js`.
+   From Part 18's item 5 a (task FX, 2026-12-26): the address as buttons, their lists (which scroll: more than a menu's 24 rows), "…", the text box at the empty rest and
+   at Ctrl+L. The test to pass: the steps of `iso/qt/shell2/xpath165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
@@ -1309,6 +1429,25 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    it for everyone.
 
 Not left open: track Q (Quake Engine) said it was finished on 2026-12-24; its checklist is in item 9's list.
+14. **A text message sent once, and never called "Not sent" when that is not known** (the owner, 2026-12-26: "Add it to Dasher and Text
+   messages"; found by reading the code, not seen on a phone network). `modem sms-send` gives the modem 60 s and then answers "The message was
+   not sent"; the Messages app marks it "Not sent" (`messages60.js` msgSend). The modem may have sent it all the same, so sending it again can
+   send it twice, and the person pays twice where messages cost.
+   - **A key for each message**, made by the app when Send is pressed and kept with it in the conversation, which is saved **before** the
+     request (today only after). `mobile/sms/send` takes it (`key=`, letters and digits only) and keeps the last 200 keys with the
+     modem's own number for the message, for the signed-in account alone, in memory of this start: the same key asked again is answered with
+     that message's state and starts nothing. Without a key it answers as today.
+   - **Three answers instead of two:** sent; not sent (the modem said no, or was never asked); **not known** (no answer in time, or the
+     service went away meanwhile). For "not known" the modem is asked for the message's own state for two minutes (`msgSync` follows sent
+     ones already): sent or delivered settles it; the modem's failure settles it too.
+   - **Said plainly:** "This may have been sent", with Send again and Leave it. Only a message that is really not sent says "Not sent". A
+     conversation left at "Sending…" by a restart is looked up the same way when Messages opens.
+   - **Security:** the request keeps its token, peer check and checks of the number and text; a key says nothing of the message; no text or
+     number in a log. `confinepure.py` and `winapi.py` brought up to date.
+   - **Tests:** a stand-in `mmcli` that sends and answers late, sends and never answers, refuses, or dies; the same key twice, at the same
+     time too; another account's key; the app closed while sending; the page on the three engines, the new words in all nine languages. A
+     real modem: the owner's check.
+   - **Who:** Claude (a request of rudolfd's); small, may go at any time.
 
 ### Part 17. SpreadsheetPro's missing functions (the owner, 2026-12-25: "Add the missing functions to the 1.6.5 plan")
 SpreadsheetPro knows 167 function names (`desktop/spreng45.js`; 1,428 of 1,428 worked-out results in `spreng_ref_t.js`). Asked of the
@@ -1347,14 +1486,14 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      with shapes, pictures in a chart; each is asked about before a save. Drawing stacked charts as stacked: not built.
    - **Found on the way, mended with item 2:** with the first or last row of a range taken out, `=SUM(A1:A9)` became `=SUM(A1:#REF!)`; Excel
      makes it `=SUM(A1:A8)`.
-   - **Left after item 1**, each asked about before a save: pivot tables, tables, pictures, links in cells (item 2's `HYPERLINK` gives them a place),
+   - **Left after item 1**, each asked about before a save: pivot tables, tables, pictures,
      protection, page breaks, sparklines, macros, rules with a formula or icons, rows after 100,000 and columns after ZZ. Unmentioned to the
      person: the file's author and title (SpreadsheetPro's own are written).
 2. **`SUBTOTAL` and `AGGREGATE`**, rows hidden by a filter left out, as Excel does; AutoSum in a filtered list writes `SUBTOTAL`.
    With them the small ones people meet: `LOOKUP`, `XMATCH`, `HYPERLINK` (a click opens it in Oracle, after the page's own
    check of links), `TRANSPOSE` (needs item 3's spill to fill more than one cell), `ISNONTEXT`, `ISFORMULA`, `FORMULATEXT`, `TIMEVALUE`,
    `YEARFRAC`, `DAYS360`, `ISOWEEKNUM`, `NUMBERVALUE`, `UNICHAR`, `UNICODE`, `RANK.AVG`, `NETWORKDAYS.INTL`, `WORKDAY.INTL`.
-   - **2a. Built 2026-12-26 (branch `sheet165-subtotal`), waiting on the owner's merge:** all of them but `HYPERLINK` (2b) and `TRANSPOSE` (item 3). `spreng_ref.py` has
+   - **2a. Done 2026-12-26 (#1574, merged):** all of them but `HYPERLINK` (2b) and `TRANSPOSE` (item 3). `spreng_ref.py` has
      1,887 new results, worked out in Python; `spreng_lo.py` puts them to LibreOffice as the second reader. The window's part: `sprofs_t.js`.
    - How the totals follow the filter: the page works everything out, looks at which rows each filter hides (`spRecalc`, `spxl65.js`), and if that changed
      has only `SUBTOTAL`, `AGGREGATE` and what uses them worked out again. A row of totals inside the filter's block is never hidden, sorted or offered as a value.
@@ -1365,7 +1504,12 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      `WEEKNUM`'s second value was not looked at, 30 February was a date, and `WORKDAY`, `FACT` and a text with many stars could hang the window.
    - `SUMPRODUCT`, `AGGREGATE` and `LOOKUP` now work through lists value by value (`AM`, `LIFT`, `each` in `spreng45.js`), with a limit on the work of one formula (`#NUM!` past it: about
      two lists of 5,000 compared with each other). **Every other function still takes one value of a list there: item 3 makes this the rule for all.**
-   - **2b, next: `HYPERLINK`**, and the links in the cells of an `.xlsx` (left after item 1), which it gives a place.
+   - **2b, `HYPERLINK` and the links in cells. Built 2026-12-26 (branch `sheet165-links`), waiting on the owner's merge.** A link is part of its cell (`ln`, `desktop/spxh65.js`; in
+     `.RSHEET` too), so it goes along when the cell is copied, filled, sorted or moved; `HYPERLINK`'s address is set on the cell by the engine (`hl`) and nothing is opened before a click.
+     The click is on the text, as in Excel; beside it the cell is only selected. Ctrl+K makes, changes and removes one. `sprofh_t.js`; in Excel, on Native and Lite: not tried.
+   - Not as Excel: a link to a place follows rows, columns and sheet names (Excel leaves it behind); the address is always shown, also under a ScreenTip; an address made by a formula from
+     other cells is asked about once for each site; programs are never started. Not built: an address typed into a cell becoming a link by itself, and making a link to a file (one in a file is kept and opens).
+   - **Item 2 is finished with this, but for `TRANSPOSE` (item 3). Next: item 3**, its design first.
 3. **Results that fill several cells ("spill")**, which the next functions need: a formula's result laid out from its cell on, `#SPILL!`
    when something is in the way, `A1#` for the whole of it, the filled cells shown but not typed over, kept through sorting,
    inserting rows, undo, copying, printing, charts, `.RSHEET` and `.xlsx`. This is the large one. Then **`FILTER`, `SORT`, `SORTBY`,
@@ -1447,9 +1591,19 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      home's hidden names to be read/write in rudolfd for the account itself (today view only): **Claude's, reviewed**; the names on the
      deny list stay locked whatever the toggle says.
    - d. "Home, with hidden" leaves the sidebar once a to c are in (its 🔒 rows and its test, winec165_t 9 to 14, move to the home's).
+     **Built** (2026-12-26, branch fx165-hidden-side), for a fresh Claude session's review. **Found on the way:** that place was the only one that showed a link with
+     an ordinary name (home/list leaves out every link; the ThinkPad's home has 441, 313 of them leading nowhere). So the switch shows them too:
+     - `fs/list?all=1` adds `"to"` (the place as it really is) to a link that leads to where this account may read; every other link is `"bad":"link"`, one to a
+       secret or to the same file as one included, and a pipe or socket `"unreadable"`. Nothing more is readable by it; without `all=1` the answer is as before.
+     - Dimmed, with 🔗 and "Leads to …"; ⛔ for the others. Opened, it is the place it leads to, under that place's own path, so what is done there is done to the
+       thing and not through the link; a place outside the home is view only. Copied: what it leads to, under the link's name. Not renamed or moved. In the
+       Trash goes the link alone, and the question says so.
+     - Search does not find a link, as before; one marked ⛔ can only be looked at (removed in the Terminal). Both for the owner to overrule.
+     - Mended with it: a folder changed for another and back while it was looked through (the threats' table, 36), at the very moment by `fixtures/abaswap.c`.
+     - Tests: `fshid165_t.sh` 34 to 36 (and their five checks taken out), `hid165_steps.js` 31 to 38, winec165_t 1, 9 to 15.
    - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
-   - f. **Where it stands** (task FH): the design (below) and rudolfd's part (c) are in main (#1562). **a, b, e and the page's part of c are built**
-     (2026-12-26, branch fx165-hidden-page, `desktop/hid165.js`), for a fresh Claude session's review. **Left:** d.
+   - f. **Where it stands** (task FH): the design (below) and rudolfd's part (c) are in main (#1562), a, b, e and the page's part of c too (#1584,
+     `desktop/hid165.js`). d is built (above): with its merge item 1 is done.
      - As built, where the design left it open: the switch is in the right-click menu of an empty place (task FX's toolbar menu may take
        `HK.item()`); **locked rows cannot be cut, renamed or dropped on**, and rudolfd is asked whether a folder may go before any question is put. A
        listing is asked for again when fs/watch tells of its folder, after a change made here, at F5, and when the window is used (at
@@ -1497,7 +1651,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        | A folder with a locked file in the Trash: put there, put back, elsewhere, emptied (6, 8, 15, 16, 26) | Not put there; one a Linux app put there is counted, never named or put back; emptying deletes it and follows no link |
        | The Trash's records written to send a thing elsewhere (17) | The Trash is no path these requests take, from or to |
        | Case, dots, "..", "//", a slash at the end (13, 14) | Refused as written; ext4 tells .SSH from .ssh, and neither becomes the other |
-       | A name changed between the check and the use (25) | Both folders held open, the rename by descriptor and never over something; what came is compared with what was looked at, else back |
+       | A name changed between the check and the use, or changed and changed back (25, 36) | Both folders held open, the rename by descriptor and never over something; what is looked through is the very thing found, and what came is compared with it, else back; in and out of the Trash too |
        | An administrator, a standard account (22, 23) | The same right, each in its own home; an administrator has no more here |
        | Guest, nobody signed in (24) | `hid=1` counts for nothing |
 
@@ -1559,8 +1713,16 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      a row**. In a folder of thousands too, where most rows are not made (`xbig165.js` showKey), in Recent, on a drive, and in
      the native desktop's app window. In Chromium mode a key the browser keeps for itself is left alone and Help says so.
    - d. Help's File Explorer page lists the keys.
-   - **b, c and d: built (task FX, 2026-12-26, branch fx165-order-keys).** `desktop/xkeys165.js`. **Left: a**, the path as buttons, its own PR (Ctrl+L, Alt+D
-     and F4 go to the text box of today, Esc puts it back).
+   - **a: built (task FX, 2026-12-26, branch fx165-order-path): item 5 is whole.** `desktop/xpath165.js`.
+     - The › after a folder lists the folders **in** it, so those beside the next name (as Windows'), the one on the way ticked; one is there after the folder shown too,
+       when it has folders. What does not fit goes behind a "…" at the left, nearest first; the last name is always there. No › after Recent and Network.
+     - The text box of before is still there under the buttons, holding the whole address, so whatever read or filled it still does. Enter now gives the list the
+       keyboard. **Found and mended:** a redraw (another window's change) put the address back over what was being typed.
+     - The list is the window's own, not `cmenu`: a menu of the native desktop holds 24 rows and does not scroll. It stays inside the window on all three.
+     - By the keyboard, and said to a screen reader: a group "Where you are" with one stop for Tab, the folder shown as the current one, the lists with their count.
+     - Tests: `xpath165_t.js` 41/41, `xpath165_ci.py` 34/34 (Lite), `native/xpath165_t.js` 36/36 (Native, 0.23 % of the pixels), in `xfer-check.yml`. A folder of
+       20,001 folders: its list opens in 64 ms.
+   - **b, c and d: built (task FX, 2026-12-26, branch fx165-order-keys).** `desktop/xkeys165.js`. (Ctrl+L, Alt+D and F4 go to the text box, Esc puts it back.)
      - **Found on the way, and the reason the keys felt broken:** every redraw replaced the list, and the keyboard was lost with it: after opening a
        window, a folder or a tab no key did anything until a click. It is kept now over every redraw, in the list and in the places at the left.
      - All the keys of c, in the home, Recent, a search, a drive (where Alt+arrows, Ctrl+T, W and F did nothing before) and a chooser (which gets none that
@@ -1722,13 +1884,13 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 0. **Part 16, what 1.6.4 left open** (placed first on 2026-12-24: it was promised for the release before; the owner may move it): its
    items 1, 8 (`lsrace164_t.js`) and 2 to 7. Its item 3 (the native File Explorer) runs beside the rest and holds nothing up.
 1. **Part 6, item 1**: the latency numbers. First, because Parts 8, 11 and 13 are judged by them.
-2. **Part 8**: items 1, 2 and their tests; item 3's investigation beside them, built only if it passes the gates.
+2. **Part 8**: items 1, 2 and their tests (merged); item 3's investigation (written up; the owner decides whether it is built).
 3. **Part 9**: item 1 (the stronger password) in a PR of its own; then Claude's halves of items 2, 3, 4 and 7; then the pages.
 4. **Part 1**: full measured boot. Not before a stable release has carried 1.6.4's PCR 7 step. If that is not out yet, go on with 5.
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
    computer only, the token in the keyring, renewed and given back; "Use my own ID". Reviewed by a fresh Claude session.
-   *Status, 2026-12-26 (task SI): step 1 of 4, the design, is merged (#1552). Step 2, the sign-in itself, is built against stand-ins and waits on
-   the merge of its PR; nothing offers it yet ("Step 2 as it was built", at Part 14's end). Next: step 3, "Use my own ID".*
+   *Status, 2026-12-27 (task SI): steps 1 and 2 of 4, the design and the sign-in itself, are merged (#1552, #1579; reviewed). Step 3, "Use my own ID", is
+   built and waits on the merge of its PR; nothing opens it yet ("Step 3 as it was built", at Part 14's end). Next: step 4, the screens.*
 6. **Part 14**, items 2 to 7. Before Dasher: it is smaller, and File Explorer's Cloud is there already.
 7. **Part 12, Dasher**: item 1 with item 8's test server, 3, 4 and 5 (before any real account in a beta), then 6 and 7; 6b
    (end-to-end encryption) last, reviewed by a fresh Claude session: Google's review need not wait for it. Items 5 to 7 of this list come before the speed work because Google's review can only be asked for when both work.

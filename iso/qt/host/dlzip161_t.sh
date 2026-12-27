@@ -10,7 +10,7 @@ N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FA
 has() { case "$1" in *"$2"*) echo 1;; *) echo 0;; esac; }
 hasq() { case "$1" in *"$2"*) return 0;; *) return 1;; esac; }
 ROOT=0; [ "$(id -u)" = 0 ] && ROOT=1; ME=nobody
-mkdir -p $T/bb $T/z; command -v busybox >/dev/null && for a in unzip find stat sort awk sed grep mktemp df ln rm chmod wc cat head tail cut tr id mkdir; do ln -s "$(command -v busybox)" $T/bb/$a; done
+mkdir -p $T/bb $T/z; command -v busybox >/dev/null && for a in unzip find stat sort awk sed grep mktemp df ln rm chmod wc cat head tail cut tr id mkdir dd od; do ln -s "$(command -v busybox)" $T/bb/$a; done
 # the made-up ZIPs (python's zipfile, which writes names as given: "..", absolute paths, links)
 python3 -I - $T/z <<'EOF'
 import sys, zipfile, os
@@ -43,7 +43,28 @@ with zipfile.ZipFile(d + '/names.zip', 'w') as z:
 with zipfile.ZipFile(d + '/damaged.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     z.writestr('first.txt', 'hello world ' * 100); z.writestr('sub/second.txt', 'second'); z.writestr('third.txt', 'third')
 b = bytearray(open(d + '/damaged.zip', 'rb').read()); b[30 + len('first.txt') + 10] ^= 1; open(d + '/damaged.zip', 'wb').write(bytes(b))
+# 1.6.5 (track A2 item 10): ZIPs protected by a password -- the flag (bit 0) set on entries, in their local and central records (the
+# bytes themselves are not encrypted: only the flag is read, and neither unzip can open one here); all of them, one of three, a ZIP64 of
+# 70,000 entries with one so marked, the first behind 3000 other bytes (as a self-extracting ZIP). The real ZipCrypto of Info-ZIP's zip
+# is made below when zip is there.
+import struct
+def lock(path, out, only=None):
+    b = bytearray(open(path, 'rb').read()); n = 0; i = b.find(b'PK\x01\x02')
+    while i >= 0 and b[i:i+4] == b'PK\x01\x02':
+        if only is None or n == only:
+            b[i+8] |= 1; lo = struct.unpack('<I', b[i+42:i+46])[0]; b[lo+6] |= 1
+        nl, el, cl = struct.unpack('<HHH', b[i+28:i+34]); i += 46 + nl + el + cl; n += 1
+    open(out, 'wb').write(bytes(b))
+with zipfile.ZipFile(d + '/plain3.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('secret.txt', 'secret words ' * 50); z.writestr('sub/', ''); z.writestr('sub/b.txt', 'b'); z.writestr('c.txt', 'c')
+lock(d + '/plain3.zip', d + '/locked.zip'); lock(d + '/plain3.zip', d + '/lockone.zip', 0)
+open(d + '/locksfx.zip', 'wb').write(b'MZ made-up self-extractor ' + b'\0' * 3000 + open(d + '/locked.zip', 'rb').read())
+with zipfile.ZipFile(d + '/many64.zip', 'w') as z:
+    for k in range(70000): z.writestr('g/%05d.txt' % k, '')
+lock(d + '/many64.zip', d + '/lock64.zip', 12345)
 EOF
+if command -v zip >/dev/null; then (cd $T/z && mkdir -p w && echo secret > w/s.txt && echo two > w/t.txt && cd w && zip -q -P made-up-pw ../crypt.zip s.txt t.txt); fi
+LOCKSAY='Rudolf OS cannot open password-protected ZIP files yet.'
 mkdir -p $T/z/outside
 for U in infozip busybox; do
 	if [ $U = busybox ]; then [ -e $T/bb/unzip ] || { echo "SKIP busybox: not installed"; continue; }; export DLZIP_TEST_PATH=$T/bb; else unset DLZIP_TEST_PATH; fi
@@ -88,6 +109,23 @@ for U in infozip busybox; do
 	B2=$T/dmg; rm -rf $B2; mkdir -p $B2; [ $ROOT = 1 ] && chown $ME $B2; cp $T/z/damaged.zip $B2/; [ $ROOT = 1 ] && chown $ME $B2/damaged.zip
 	o=$(printf '%s\n%s\n%s\n' "$B2/damaged.zip" "$B2" beside > $T/list; $SH $P extract $T/list 2>&1)
 	ok "$U: beside: no folder made for a damaged ZIP, nothing hidden left" "$(echo "$o" | tail -1 | grep -q '^error This ZIP is damaged' && [ "$(ls -A $B2)" = damaged.zip ] && echo 1)" "$o $(ls -A $B2)"
+	# 1.6.5 (track A2 item 10): a ZIP protected by a password, said as such at once (BusyBox's unzip stopped at its first such file, so it
+	# read as "not a ZIP" or as a list cut short; Info-ZIP's listed it whole and failed only at Extract), nothing extracted
+	o=$($SH $P list $T/z/locked.zip 2>&1); ok "$U: list: a ZIP protected by a password says so, before any list" "$([ "$o" = "error This archive is protected by a password. $LOCKSAY" ] && echo 1)" "$o"
+	o=$($SH $P list $T/z/lockone.zip 2>&1); ok "$U: list: ...one of its three files: how many said" "$([ "$o" = "error This archive is protected by a password (1 of its 3 files). $LOCKSAY" ] && echo 1)" "$o"
+	o=$($SH $P list $T/z/locksfx.zip 2>&1); ok "$U: list: ...behind other bytes (a self-extracting ZIP)" "$([ "$o" = "error This archive is protected by a password. $LOCKSAY" ] && echo 1)" "$o"
+	t0=$(date +%s%N); o=$($SH $P list $T/z/lock64.zip 2>&1); t1=$(date +%s%N); echo "  ($U: the ZIP64 of 70,000 entries read in $(( (t1 - t0) / 1000000 )) ms)"
+	ok "$U: list: ...a ZIP64 of 70,000 entries, one of them" "$([ "$o" = "error This archive is protected by a password (1 of its 70000 files). $LOCKSAY" ] && echo 1)" "$o"
+	o=$($SH $P list $T/z/many64.zip 2>&1); ok "$U: list: the same ZIP64 with no password listed as before" "$(echo "$o" | tail -1 | grep -qx 'total 70000 0' && echo 1)" "$(echo "$o" | tail -2)"
+	o=$($SH $P list $T/z/plain3.zip 2>&1); ok "$U: list: a ZIP with no password as before" "$(echo "$o" | grep -q '^total 4 ' && ! hasq "$o" password && echo 1)" "$o"
+	if [ -f $T/z/crypt.zip ]; then o=$($SH $P list $T/z/crypt.zip 2>&1); ok "$U: list: a ZIP made by zip -P (real ZipCrypto)" "$([ "$o" = "error This archive is protected by a password. $LOCKSAY" ] && echo 1)" "$o"; fi
+	before=$(ls -A $A | sort | tr '\n' ' ')
+	o=$(run locked.zip); ok "$U: extract: refused, said, nothing extracted (no file of it, no hidden folder)" "$(echo "$o" | tail -1 | grep -qx "error This archive is protected by a password. $LOCKSAY" && grep -qx "error This archive is protected by a password. $LOCKSAY" $DLZIP_OUT && [ "$(ls -A $A | grep -v '^locked.zip$' | sort | tr '\n' ' ')" = "$before" ] && echo 1)" "$o $(ls -A $A)"
+	o=$(run lockone.zip); ok "$U: extract: one of three protected: refused whole, nothing of the other two written" "$(hasq "$o" '(1 of its 3 files)' && [ ! -e $A/c.txt ] && [ ! -e $A/b.txt ] && [ "$(ls -A $A | grep -v '^lock' | sort | tr '\n' ' ')" = "$before" ] && echo 1)" "$o $(ls -A $A)"
+	rm -f $A/locked.zip $A/lockone.zip
+	B3=$T/lockb; rm -rf $B3; mkdir -p $B3; [ $ROOT = 1 ] && chown $ME $B3; cp $T/z/locked.zip $B3/; [ $ROOT = 1 ] && chown $ME $B3/locked.zip
+	o=$(printf '%s\n%s\n%s\n' "$B3/locked.zip" "$B3" beside > $T/list; $SH $P extract $T/list 2>&1)
+	ok "$U: beside: no folder made for it, nothing hidden left" "$(hasq "$o" "$LOCKSAY" && [ "$(ls -A $B3)" = locked.zip ] && echo 1)" "$o $(ls -A $B3)"
 	# refused
 	# (BusyBox's unzip drops ".." and a leading "/" from the names itself, also in its list: those land inside the folder)
 	o=$(run dotdot.zip); if [ $U = busybox ]; then ok "$U: an entry with .. lands inside (BusyBox drops the ..)" "$(echo "$o" | grep -q '^file escape.txt	escape.txt	7$' && echo 1)" "$o"

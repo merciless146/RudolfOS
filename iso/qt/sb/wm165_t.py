@@ -306,10 +306,16 @@ LOGGED = r"""for s in hotkey power desktop-priority desktop-safe; do cp /usr/lib
 WHO = r"""P=$(pgrep -x rudolf-display | head -1); echo "WHO $(awk '/^(Uid|Gid):/{print $2,$3,$4,$5}' /proc/$P/status | tr '\n' ' ')| $(awk '/^Groups:/{$1="";print}' /proc/$P/status) | $(grep -c '^Cap.*:.0*$' /proc/$P/status) | $(awk '/^NoNewPrivs/{print $2}' /proc/$P/status) | $(tr '\0' ' ' < /proc/$P/cmdline)| $(pgrep -x rudolf-display | wc -l)" """
 def isuser(o): return bool(re.search(r'WHO 960 960 960 960 960 960 960 960 \|\s*\| 5 \| 1 \| rudolf-display --user (--input|/run/xvfb/Xvfb_screen0) \| 1', o))
 SHOTPIX = r"""rudolf-display --shot 2>/dev/null | head -c 3000000 | cksum"""
+def lit(vm, tag):
+    """the screen itself (QEMU's, not what X or rudolf-display say of it): the share of its points that are not nearly black. Until 1.6.5 the
+    software display was black from end to end on Chromium and Lite (softpic165_t.sh), and no check looked"""
+    from PIL import Image
+    im = Image.open(vm.shot(tag)).convert('L'); h = im.histogram(); return round(sum(h[24:]) / (im.size[0] * im.size[1]), 3)
 def check():
     vm, g, up = boot('c', LAST)
     if not up or not desktop(g): ok('checked: the desktop came up', False); stop(vm, g); return
     run(g, 'sleep 20', 40); D = lambda: run(g, 'cat /run/did; : > /run/did', 20)
+    b = lit(vm, 'desktop'); ok('checked: the desktop is on the screen', b > .05, b)
     o = run(g, WHO + '; cat /run/rudolf/display-as', 20); ok('checked: rudolf-display is rdisplay: its own group alone, no capability, no new privileges, one of it', isuser(o) and 'rdisplay' in o, o)
     o = run(g, "P=$(pgrep -x rudolf-display | head -1); grep -E '^Seccomp' /proc/$P/status; cat /run/rudolf/display-as /run/rudolf/display/fence; uname -r", 20); ok('checked: it is behind its fence, both walls', re.search(r'^Seccomp:\s+2$', o, re.M) and re.search(r'^Seccomp_filters:\s+2$', o, re.M) and 'rdisplay fence: files calls' in o, o)
     o = run(g, "stat -c '%u:%g %a %n' /dev/input/event* /dev/fb0 /run/xvfb /run/rudolf/display /run/rudolf/display-ask /run/rudolf/inhibit /run/rudolf/xauth; ls -l /proc/$(pgrep -x rudolf-display | head -1)/fd | grep -c /dev/input/; ls /dev/input | grep -c event; cat /run/rudolf/display/inputs /run/rudolf/display/log", 20); out(o)
@@ -352,6 +358,7 @@ curl -s -o /dev/null -w "PAGE %{http_code}\n" http://127.0.0.1:8080/ || wget -S 
     if ENGINE in ('chromium', 'lite'):
         o = run(g, "pkill -9 -x Xorg; i=0; while [ $i -lt 90 ]; do sleep 1; i=$((i+1)); [ \"$(cat /run/rudolf/display-mode)\" = soft ] && [ -e /run/rudolf/display/ready ] && break; done; sleep 40; echo \"MODE $(cat /run/rudolf/display-mode) after $i s\"; stat -c '%u:%g %a %n' /dev/fb0 /run/xvfb; " + WHO, 160); out(o); vm.shot('xorgended')
         ok('checked: Xorg ended: the software display takes over, as rdisplay too', 'MODE soft' in o and isuser(o) and '--user /run/xvfb/' in o and '0:960 660 /dev/fb0' in o, o)
+        b = lit(vm, 'xorgended-screen'); ok('checked: ...with the desktop on the screen', b > .05, b)
         D(); run(g, K('115'), 30); time.sleep(2); o = D(); ok('checked: ...and the keys work', 'hotkey volume up' in o, o)
     D(); run(g, K('hold:1300:29+56+14') + '; sleep 15', 60); o = D(); ok('checked: Ctrl+Alt+Backspace held a second: the safe desktop', re.search(r'^0 desktop-safe keys$', o, re.M), o)
     o = run(g, 'sleep 20; ' + WHO + '; grep -iE "display|hotkey" /persist/var/log/health.log | tail -12; tail -5 /run/rudolf/session.log; cat /run/rudolf/display/log; sync', 60); out(o); J['health'] = o[-3000:]

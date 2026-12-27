@@ -1,0 +1,43 @@
+name: The native lock screen
+# 1.6.5 (docs/plan-1.6.5.md Part 11; docs/compositor-1.6.5.md's first pull request): on the native desktop no program's window is shown over the
+# lock screen or the sign-in screen, nor given the keyboard there, and the computer never goes to sleep with the desktop on its screen.
+# lock165_t.sh, under Xvfb and Xorg's dummy driver, with this tree's rudolf-native; then with the guards taken out (lock165_out.py), which it must notice.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['comp165-*']
+    paths: ['iso/sys/rudolf-native.c', 'iso/sys/native-comp.inc', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/lockprobe.c', 'iso/qt/host/fixtures/native_rd.py', '.github/workflows/lock165-check.yml']
+  pull_request:
+    paths: ['iso/sys/rudolf-native.c', 'iso/sys/native-comp.inc', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/lockprobe.c', 'iso/qt/host/fixtures/native_rd.py', '.github/workflows/lock165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool x11-utils x11-xserver-utils xserver-xorg-video-dummy imagemagick libwebkit2gtk-4.1-dev libgtk-3-dev >/dev/null
+      - name: The lock screen against what programs do (lock165_t.sh)
+        run: |
+          LOCK165_KEEP=$PWD/shots sh iso/qt/host/lock165_t.sh | tee host.txt
+          ! grep -q '^FAIL' host.txt && [ "$(grep -c '^PASS' host.txt)" = 21 ]
+      - name: ...and that it notices
+        run: |
+          # each guard taken out of a copy of this tree's own source: its checks fail
+          python3 iso/qt/host/lock165_out.py iso/sys/rudolf-native.c iso/sys/rn-out.c
+          gcc -O2 -w -o native-out iso/sys/rn-out.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; rm iso/sys/rn-out.c
+          timeout 1200 sh iso/qt/host/lock165_t.sh $PWD/native-out | cut -c1-300 | tee out.txt || true
+          for n in 1 4 5 7 8 9 10 13 15 16 20; do grep -q "^FAIL $n\." out.txt || { echo "::error::check $n does not notice"; exit 1; }; done
+      - name: ...also when only the keyboard comes late
+        run: |
+          python3 iso/qt/host/lock165_out.py iso/sys/rudolf-native.c iso/sys/rn-out.c keys
+          gcc -O2 -w -o native-out iso/sys/rn-out.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; rm iso/sys/rn-out.c
+          timeout 1200 sh iso/qt/host/lock165_t.sh $PWD/native-out | cut -c1-300 | tee outkeys.txt || true
+          grep -q '^FAIL 21\.' outkeys.txt || { echo "::error::check 21 does not notice"; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: lock165, retention-days: 30, path: "host.txt\nout.txt\noutkeys.txt\nshots/*"}

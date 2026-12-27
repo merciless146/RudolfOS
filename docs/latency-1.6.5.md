@@ -148,6 +148,57 @@ all with this change (the settings, the catalogue, the icons' places and the pag
 mostly under 6 ms, the longest 28.9. The catalogue is read seven times for one switch: that is for item 3 to look at. A wallpaper of one's own was
 not measured. Signing out and locking wait as before.
 
+## Item 6: while other programs keep the computer busy
+The cases above are on a computer with nothing else to do. Here other programs take the processors meanwhile (`load165.c`): **cpu**, four that only
+compute; **build**, four chains of short programs, as a build is; **game**, one at 60 frames a second, 6 ms of work each; **copy**, a 300 MB file
+copied over and over. Four cases: a letter in Notepad, the Super key, a drag, and the desktop drawn again behind it.
+
+**In QEMU, the beta 2026122623, native desktop, two processors** (run 52050114056, one machine): main's start-up files; the same started with
+`preempt=full` turned on; and this change (the desktop, its pages, the X server and rudolf-display at priority -5, `desktop-first`). Each system was
+started twice, in turns (main, this, this, main), 40 inputs a case each time. Milliseconds, the two turns:
+
+| Load | | letter p50 | letter p95 | Start menu p95 | behind a drag p50 | behind a drag p95 | the other programs, steps a second |
+|---|---|---|---|---|---|---|---|
+| cpu | main | 23.5, 25.4 | 36.0, 38.6 | 45.1, 54.2 | 11.1, 11.5 | 15.1, 13.6 | 1426, 1419 |
+| | full | 25.1, 24.7 | 35.2, 33.9 | 47.1, 48.5 | 11.2, 12.0 | 13.9, 13.9 | 1425, 1424 |
+| | **this** | 24.3, 23.3 | **31.3, 30.1** | **41.5, 42.2** | **7.0, 6.6** | **8.8, 8.2** | 1409, 1413 |
+| build | main | 26.2, 24.0 | 33.3, 33.4 | 50.7, 55.0 | 11.9, 12.4 | 14.0, 15.0 | 279, 279 |
+| | full | 24.4, 24.3 | 34.0, 30.0 | 53.4, 44.2 | 12.3, 12.9 | 15.8, 16.3 | 280, 279 |
+| | **this** | 22.6, 22.9 | **29.4, 30.1** | **43.6, 42.6** | **6.9, 7.0** | **8.1, 8.3** | 278, 278 |
+| game | main | 18.8, 17.7 | 24.1, 23.7 | 40.3, 40.7 | 5.6, 5.7 | 7.7, 8.2 | 60 frames, none late |
+| | **this** | 18.1, 17.7 | 23.8, 24.6 | 40.3, 39.7 | 5.6, 5.5 | 7.1, 6.7 | 60 frames, one late |
+| nothing | main | 16.5, 17.1 | 23.6, 21.7 | 40.0, 39.6 | 5.6, 5.6 | 5.9, 7.0 | |
+| | **this** | 15.7, 17.0 | 23.5, 23.2 | 39.8, 39.9 | 5.6, 5.6 | 5.8, 5.8 | |
+
+**The same again on another of GitHub's machines** (run 52064232852, about half as fast; without `full` and the copy):
+
+| Load | | letter p50 | letter p95 | Start menu p95 | a drag p95 | behind a drag p50 | behind a drag p95 | the other programs |
+|---|---|---|---|---|---|---|---|---|
+| cpu | main | 22.2, 20.4 | 32.5, 29.2 | 49.8, 38.8 | 5.0, 4.8 | 9.1, 7.9 | 11.6, 9.3 | 754, 765 |
+| | **this** | 20.2, 20.1 | 26.4, 27.2 | 40.3, 42.2 | **3.0, 3.2** | **5.2, 5.5** | **6.6, 7.6** | 759, 758 |
+| build | main | 24.1, 18.1 | 33.3, 27.5 | 47.0, 45.1 | 5.4, 5.3 | 9.8, 7.9 | 13.1, 12.2 | 148, 151 |
+| | **this** | 19.1, 22.8 | 29.8, 31.0 | 39.2, 40.7 | **3.7, 3.3** | **5.0, 5.0** | **6.7, 6.0** | 150, 150 |
+
+(In the first run a drag's p95 was 4.8 and 5.1 on main and 3.4 and 3.2 with this under cpu; 4.0 and 4.9, then 3.8 and 3.0, under build.)
+
+- **Kept: the desktop before background work.** What holds in every turn of both runs: the desktop behind a dragged window is drawn again in 5 to 7 ms
+  instead of 8 to 12, and the slow steps of a drag are 0.2 to 2 ms sooner. **Likely, not certain:** the slow letters (p95)
+  and the slow Start menus come sooner, but in the second run one turn of main's was quicker than both of this one's (letters under build, 27.5; Start menu under cpu, 38.8). The usual letter shows no gain that can be told.
+  The other programs do about 1 % less at most. With a processor free, with the game and with the copy nothing changes that can be told.
+- **The Start menu's median says little here:** its first frame that can be seen comes at about 23 or about 37 ms, and a busy computer only changes which (main's 29.8 in
+  one turn of the second run). The whole menu is there no sooner for it.
+- **Chromium mode** (a key from QEMU's keyboard to the page's next frame, 199 keys a turn): with cpu 9.2 and 8.9 ms on main, 8.6 and 8.7 with
+  this; with build 8.9 and 9.3, then 8.5 and 8.4; the slowest 17.1 to 22.1, then 16.1 to 17.2; with nothing 7.9 and 7.9, then 8.0 and 8.0. Little to gain: Chromium
+  sets about two thirds of its threads back to 0 itself. Lite was not timed.
+- **Left out: `preempt=full`.** No case is better in both turns by more than its spread, with any load, and Chromium mode's key was 0.3 to 1.6 ms slower
+  while the processors were taken (run 52036253778). It agrees with 1.6.1's measurement of the page (docs/plan-1.6.2.md).
+- **Under Xvfb**, six turns each on a cloud machine with two processors, the same direction and less steady: behind a drag p95 9.8 ms at 0, 8.2 at -5, 5.3 at -10
+  (cpu); 9.8, 6.8, 7.2 (build). -10 stays what Task Manager gets (Ctrl+Alt+Del).
+- latprobe itself runs as a real-time program there and looks at the screen once a millisecond (`--nap 1`), so that the measuring is not what waits;
+  these figures are not to be set beside the tables above.
+- Rudolf OS's kernel has no `autogroup` (sharing among sessions), which other systems have: a priority counts among all programs. The check under
+  Xvfb turns it off meanwhile.
+
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.
 - Xvfb and QEMU have no graphics card. How it feels is measured on the owner's computers, below.

@@ -196,7 +196,9 @@ class XSame:
             for d, ds, fs in os.walk(s.root):
                 ds[:] = [n for n in ds if n[0] != '.' and (d != s.root or n in FIRST)]
                 for n in ds + [n for n in fs if n[0] != '.']:
-                    f = os.path.join(d, n); t = os.stat(f).st_mtime_ns; k = os.path.isdir(f); z = 0 if k else os.path.getsize(f)
+                    f = os.path.join(d, n)
+                    if os.path.islink(f) or not (os.path.isfile(f) or os.path.isdir(f)): continue   # (rudolfd lists neither here)
+                    t = os.stat(f).st_mtime_ns; k = os.path.isdir(f); z = 0 if k else os.path.getsize(f)
                     items.append({'p': os.path.relpath(f, s.root), 'd': int(k), 's': z, 'm': t // 10**6, 'v': '%d.%09d-%d' % (t // 10**9, t % 10**9, z)})
             return 200, {'ok': True, 'items': items, 'more': False}
         if w not in ('home/copy', 'home/rename', 'home/hash', 'home/stat', 'home/write', 'home/delete'): return None
