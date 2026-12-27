@@ -40,6 +40,7 @@ const dkHasRef=v=>isDlRef(v)||isDir(v)&&Object.values(v).some(dkHasRef);
 async function dkCopyVal(v,nm){if(isDlRef(v)){try{return await xfRefCopy(v,nm)}catch(e){throw new Error(nm+' is kept on the disk and could not be copied ('+e.message+')')}}
  if(isDir(v)){const o={};for(const k in v)o[k]=await dkCopyVal(v[k],k);return o}return clone(v)}
 async function dkXferC(items,dest,mode,at){const dd=node(dest);if(!isDir(dd))return dkSay('Destination not found.',true);if(!await dkNeedWrite(dest))return;
+ const rq=await rpXfer(items,dest,mode,{say:dkSay,placed:n=>{if(n.length&&pkey(dest)==pkey(homePath('DESKTOP')))dkPlace(n,at)}});if(rq)return rq.ok?1:0;   /* (1.6.5 Part 18, item 7: a name is there already: asked, xsame165.js) */
  const j=xfJob(mode=='cut'?'move':'copy',items.length,{route:'To '+(pkey(dest)==pkey(homePath('DESKTOP'))?'Desktop':pName(dest,'C:'))}),bad=[],made=[];let n=0,ok=0;
  for(const it of items){j.set(it.at(-1),n++,items.length);if(j.cancel)break;
   if(mode!='cut'&&typeof hdAll=='function'&&!await hdAll(it)){bad.push(it.at(-1)+': it could not be read from the disk');continue}   /* (track A2 item 7(a): as files25.js's) */

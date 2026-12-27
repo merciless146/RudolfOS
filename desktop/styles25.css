@@ -92,6 +92,13 @@ html.dark .oob .err{color:#fca5a5}
 /* 1.6.5 (Part 18, item 4): File Explorer's status line has the window's whole width (".stat" is also Security's grid of three columns, so it wrapped in a third of it); its columns sized by dragging a heading's edge (xlist165.js) */
 .xp25>.stat{display:block}.xp25 .xcolh{position:absolute;right:0;top:0;bottom:0;width:8px;cursor:col-resize;touch-action:none}.xp25 .xcolh:hover,.xp25 .xcolh.on{border-right:2px solid var(--ac)}
 .xp25 table.xcolw{table-layout:fixed}.xp25 table.xcolw td{max-width:none}.xp25 table.xcolw th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 1.6.5 (Part 18, item 7): a name that is there already: the two side by side, then the answers (xsame165.js) */
+.rpq{display:flex;flex-direction:column;gap:8px;padding:14px 16px;overflow:auto;font-size:13px;background:var(--wbg);color:var(--fg)}.rpq [hidden]{display:none!important}
+.rpq .rpqh{margin:0;font-size:15px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;flex:none}
+.rpq .rpqs{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}.rpq .rpqc{border:1px solid var(--bd);border-radius:8px;padding:8px 10px;min-width:0}
+.rpq .rpqt{display:block;margin-bottom:6px}.rpq .rpqi{float:left;width:44px;height:44px;margin-right:10px;font-size:34px;line-height:44px;text-align:center;object-fit:contain}
+.rpq .rpqn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rpq .rpqd{opacity:.8}.rpq .rpqw{display:inline-block;padding:0 7px;border-radius:9px;background:var(--ac);color:#fff;font-size:12px;opacity:1}
+.rpq .rpqm{margin:0;min-height:2.6em;line-height:1.3;flex:none}.rpq .rpqa{flex:none}.rpq .rpqb{margin-top:auto;padding-top:4px;flex:none}
 /* 1.6.4 Part 20, item 11 (the HP desktop, 2026-12-19): an item's name is not text to select. WebKit (Lite, Native) left a text selection across the rows a drag went over, its edge stepping from row to row, though html and body have user-select:none; Chromium starts none. Set on the items themselves (and prefixed, as WebKit reads it) it leaves none (iso/qt/native/share164_t.js). (Renaming's box stays editable.) */
 .xp25 tr[data-k],.xp25 .xg>div[data-k]{-webkit-user-select:none;user-select:none}.xp25 tr[data-k] input,.xp25 .xg>div[data-k] input{-webkit-user-select:text;user-select:text}
 .xp25 tr.s td,.xp25 .xg>div.s{background:var(--ac);color:#fff}.xp25 tr.cut{opacity:.5}.xp25 tr.dt,.xp25 .xg>div.dt{outline:2px dashed var(--ac)}
