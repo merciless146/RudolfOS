@@ -78,6 +78,9 @@ Every change, newest first, for those who build and check Rudolf OS.
   only once extracted, and Extract selected ticks files only (a folder's row has no tick).
 - **A file of passwords or keys dragged from a Linux app onto the native desktop is not copied there** (plan-1.6.5 Part 18, item 1 i; rudolfd-drop.inc). It is
   one of the names File Explorer shows with a lock, and the desktop says so; every other file is dropped as before. drop161_t.sh 23/23.
+- **1.6.4's repair** (`iso/stable-fix/1.6.4/`): five mends of this version put onto 1.6.4's own source: the native lock screen (#1595), the files lost in copies and moves
+  (#1603), safe graphics (#1598), Install beside another system (#1601), and Native's Settings after Reset to defaults (#1599). `stablefix.sh` makes the page itself, from the
+  repaired source, after it has shown that the version's own page comes out byte for byte; a patch that brings a built page is refused.
 - **Passwords and keys in a home stay locked for every request of the desktop's to the account's folder** (plan-1.6.5 Part 18, item 1 h; rudolfd-home.inc,
   rudolfd-fsuser.inc). The names File Explorer shows with a lock (.ssh, .gnupg, the keyring's files and the rest of that one list) are now refused by the
   older home/... requests as well, and the folders above them are not moved, copied or deleted; a list names them and says nothing more. What the desktop

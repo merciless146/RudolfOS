@@ -9,6 +9,7 @@ N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FA
 man() { mkdir -p $1; printf 'rudolf-system 1\nserial %s\nversion %s\n' "$2" "$3" > $1/manifest.txt; echo "sig-$2" > $1/manifest.sig; echo "key-$1" > $1/key.txt; }
 O=$T/origin; mk() { cd "$T"; rm -rf $O $T/w; git init -q -b main $O; cd $O; mkdir -p iso/sys iso/systools iso/boot desktop .github/workflows
 	echo 1.6.4 > iso/VERSION; printf 'one\ntwo\nthree\n' > iso/sys/rudolf-native.c; echo key > iso/trusted-keys.txt; echo a > iso/systools/ci_release.sh; printf '## 1.6.4\nSummary: old\n' > CHANGELOG.md; echo u > iso/sys/rudolf-update.c
+	mkdir -p iso/www/a; echo app > desktop/app.js; printf 'docs\n' > iso/www/blitzen-docs.json; printf '%s\n' 'import glob,hashlib,os,sys' 't="".join(open(f).read() for f in sorted(glob.glob("*.js")))+open("../CHANGELOG.md").read()' 'h=hashlib.sha256(t.encode()).hexdigest()[:8];o=sys.argv[1];a=os.path.join(os.path.dirname(o),"a")' '[os.remove(f) for f in glob.glob(a+"/*")]' 'open(o,"w").write("page "+h+chr(10));open(a+"/"+h+".html","w").write(h+chr(10));open(os.path.dirname(o)+"/blitzen-docs.json","w").write("changed"+chr(10))' > desktop/build19.py; (cd desktop && python3 build19.py ../iso/www/index.html); printf 'docs\n' > iso/www/blitzen-docs.json; [ -z "$STALE" ] || echo stale > iso/www/index.html
 	git add -A; git commit -qm stable; BASE=$(git rev-parse HEAD); echo 1.6.5 > iso/VERSION; printf 'one\nTWO of 1.6.5\nthree\nfour\n' > iso/sys/rudolf-native.c; echo later > desktop/new.js; git add -A; git commit -qm next
 	git checkout -q --orphan gh-pages; git rm -rqf . ; man stable 2026122510 1.6.4.261225; man beta 2026122623 1.6.5.261226; git add -A; git commit -qm lists; git checkout -q main; }
 # a patch made on the stable source by a command, kept on main as patch $1 of 1.6.4
@@ -32,6 +33,11 @@ ok "7. a starting point of another version, or one that was never in main, is re
 mk; good; git checkout -q gh-pages; man stable 2026123010 1.6.5.261230; git add -A; git commit -qm x; git checkout -q main; work; o=$(run tree 1.6.4 $T/x); r=$?; ok "8. once stable is 1.6.5, 1.6.4 is no longer repaired" "$([ $r != 0 ] && echo 1)" "$o"
 mk; good; sed -i 's/^-three/-THREE/' iso/stable-fix/1.6.4/0001-mend.patch; git commit -qam x; work; o=$(run tree 1.6.4 $T/x); r=$?; ok "9. a patch that does not go on is refused, whole" "$([ $r != 0 ] && echo "$o" | grep -q 'does not go onto' && echo 1)" "$o"
 mk; good; mkdir -p iso/stable-fix/1.6.4; cp iso/stable-fix/1.6.4/0001-mend.patch "iso/stable-fix/1.6.4/a b;c.patch"; git add -A; git commit -qm x; work; o=$(run tree 1.6.4 $T/x); r=$?; ok "10. a patch with a name that is not plain is refused" "$([ $r != 0 ] && echo 1)" "$o"
+# the built page: made here from the repaired source, never brought
+mk; good; work; P0=$(git show $BASE:iso/www/index.html); run tree 1.6.4 $T/a.txt >/dev/null; P1=$(cat iso/www/index.html); W1=$(cd desktop && python3 build19.py ../iso/www/index.html; cat ../iso/www/index.html); L=$(git ls-tree --name-only HEAD iso/www/a/ | wc -l); J=$(git show HEAD:iso/www/blitzen-docs.json); work; run tree 1.6.4 $T/b.txt >/dev/null
+ok "23. the page is the repaired source's own, its old files gone, Blitzen's list as it was, and the same tree comes out each time" "$([ "$P1" != "$P0" ] && [ "$P1" = "$W1" ] && [ "$L" = 1 ] && [ "$J" = docs ] && [ -n "$(cat $T/a.txt)" ] && cmp -s $T/a.txt $T/b.txt && echo 1)" "$P0 / $P1 / $W1 / $L / $J"
+mk; patch_ 0001-x 'echo mine > iso/www/index.html'; work; o=$(run tree 1.6.4 $T/x); r=$?; ok "24. a patch that brings its own built page is refused" "$([ $r != 0 ] && echo "$o" | grep -q 'iso/www/index.html' && echo 1)" "$o"
+STALE=1; mk; STALE=; good; work; o=$(run tree 1.6.4 $T/x); r=$?; ok "25. a version whose own page does not come out as it was released is not repaired" "$([ $r != 0 ] && echo "$o" | grep -q 'does not come out here' && echo 1)" "$o"
 # the promotion
 fixlist() { cd $O; git checkout -q gh-pages; man fix $1 1.6.4.261227; cp $T/src.txt fix/; mv fix/src.txt fix/source.txt; git add -A; git commit -qm fix; git checkout -q main; }
 mk; good; work; run tree 1.6.4 $T/src.txt >/dev/null; fixlist 2026122705; work; o=$(sh $S promote 2026122705 2>$T/e); r=$?; ok "11. the repair's release is promoted from its own list, its tree made again (for the disc's source and notes)" "$([ $r = 0 ] && [ "$o" = fix ] && [ "$(cat iso/VERSION)" = 1.6.4 ] && echo 1)" "$o $(cat $T/e)"
@@ -95,6 +101,8 @@ cases; [ -n "$SCRIPT" ] || flow
 # each check taken out: what was there for it fails
 mut() { cp $S $T/m.sh; sed -i "$2" $T/m.sh; cmp -s $S $T/m.sh && { ok "without $1: (nothing was taken out)" 0; return; }; o=$(SCRIPT=$T/m.sh sh "$HERE/stablefix165_t.sh" 2>&1 | grep '^FAIL' | cut -d. -f1 | tr '\n' ' '); case "$o" in *"FAIL $3 "*) r=1;; *) r=0;; esac; ok "without $1, case $3 fails" $r "$o"; }
 mut "the list of what a repair may not touch" "s/^never=.*/never='^nothing\$'/" 5
+mut "the page's own build proved first" 's/no "$V.s own page does not come out.*$/true/' 25
+mut "the page built anew" 's/^\tpage || no "the page cannot be built.*$/\ttrue/' 23
 mut "the look at links" '/bring a link/d' 5
 mut "the starting point's place in main" '/was never in main/d' 7
 mut "stable's version" '/it needs no repair/d' 8
