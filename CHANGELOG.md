@@ -53,6 +53,14 @@ Every change, newest first, for those who build and check Rudolf OS.
   with the patches of `iso/stable-fix/VERSION` that are on `main` (`iso/systools/stablefix.sh`), on top of the stable release: its kernel and
   Chromium stay. The release goes on a list of its own to be tested, and is promoted from there; the betas are not touched. A patch may not
   change what signs, builds or starts the system. `iso/qt/host/stablefix165_t.sh` takes each check out in turn (`stablefix-check.yml`).
+- **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
+  in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
+  the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a
+  failure is, how long it stays off and how the person is told. `compswitch.h`: `comp_wanted()`, `comp_started()`, `comp_ok()`, `comp_failed()`, and
+  the state in the desktop user's `~/.rudolf-comp`. `compguard.h`: the compositor in a process of its own with a keeper that sees a crash, a hang, a
+  black screen or too much memory, and wakes for nothing else. `native-compsw.inc`: rudolf-native's side (the health log, the pop-up). Tried with a
+  stand-in compositor that is never in a release: compsw165-check.yml.
+
 - **Hidden files where they are** (plan-1.6.5 Part 18, item 1 a, b, c and e; desktop/hid165.js). Show hidden files (the right-click menu of an empty place,
   Ctrl+H; off at first, kept for each account) lists the names that begin with a dot in every folder of the home, dimmed, in their place in the order,
   in every view; what is secret has the lock and says why. They are asked for one folder at a time (fs/list with all=1) and never enter the page's own
