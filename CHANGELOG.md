@@ -9,6 +9,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Changed: **The C: drive is gone on an installed Rudolf OS.** What it held is in your home: your Lua programs, Emu's game archives and Quake's data are in Home's Programs folder, and nothing was copied or lost. Paths read Home/Documents now, and a program or shortcut that names an old C:\ path still opens the same file.
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - Fixed: **A folder you rename, move or put in the Trash in File Explorer keeps its hidden files**, such as a project's .git and .env, and its links. Before, a folder you had opened could leave them behind.
+- Fixed: **Settings and Personalize no longer scroll past the end of a page into empty space.** The page stops where its scroll bar does, and the list of pages on the left scrolls by itself.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
@@ -47,6 +48,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+
+- Fixed: scroll chaining in Settings and Personalize (the owner, 2026-12-26: "dead-space at the bottom of some pages in the settings app that the scroll and scroll-bar are not consistent with"). The window's body (`.sg`) scrolled too when the sidebar was taller than the window (821 px in 558), so the wheel past a page's end moved it up, over up to 263 px of nothing, on all 23 pages. `styles25.css` had the right rule since V25, but `base_v24.html`'s own stands further down and won. Now the sidebar and the page each scroll on their own, on Chromium and Lite (`settings25.js` widens the sidebar by its scroll bar and keeps the chosen page in view) and on Native (`settings.c`: `SIDEB`, `SEDGE`). A native scroll bar that is not needed is hidden (`rudolf-ui.c`: it still took one pixel, a light line). Of the 25 apps opened to look for it, no other has the fault. Tests: `setscroll165_t.js`, `settings_t.js` 2b.
 - **File Explorer by the keyboard** (plan-1.6.5 Part 18, item 5 b, c and d; plan-1.6.4 track A2 item 14; desktop/xkeys165.js). Every redraw replaced the
   list and dropped the keyboard with it, so after a window, a folder or a tab was opened no key did anything until a click; the part that had it (the
   list, or the places at the left) has it again after every redraw, a question, a menu, a name typed, and when the window is brought to the front. New keys: Home, End, Page Up and Page Down;

@@ -453,7 +453,9 @@ static gboolean sb_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	return TRUE;
 }
 /* (shown only when there is more than fits, as Chromium's: its width set after GTK's allocation, not during it) */
-static gboolean sb_apply(gpointer d) { Scr *s = d; s->grab_v = s->grab_v; gtk_widget_set_size_request(s->bar, s->need ? (int)lround(rui_px(SBW)) : 0, -1); s->idle = 0; return G_SOURCE_REMOVE; }
+/* (1.6.5: hidden when not needed: one of no width still took a pixel, a light line beside what does not scroll) */
+static void sb_width(void *d) { Scr *s = d; gtk_widget_set_size_request(s->bar, (int)lround(rui_px(SBW)), -1); gtk_widget_set_visible(s->bar, s->need); }
+static gboolean sb_apply(gpointer d) { Scr *s = d; sb_width(s); s->idle = 0; return G_SOURCE_REMOVE; }
 static void sb_changed(GtkAdjustment *a, gpointer d) { Scr *s = d; (void)a; double pg = gtk_adjustment_get_page_size(s->adj), r = gtk_adjustment_get_upper(s->adj) - gtk_adjustment_get_lower(s->adj);
 	int need = r > pg + .5; if (need != s->need) { s->need = need; if (!s->idle) s->idle = g_idle_add(sb_apply, s); } gtk_widget_queue_draw(s->bar); }
 static gboolean sb_press(GtkWidget *w, GdkEventButton *e, gpointer d)
@@ -470,7 +472,6 @@ static gboolean sb_motion(GtkWidget *w, GdkEventMotion *e, gpointer d)
 	if (tl - len > 0) gtk_adjustment_set_value(s->adj, s->grab_v + (e->y / z - s->grab) * (up - lo - pg) / (tl - len)); return TRUE;
 }
 static gboolean sb_release(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w; (void)e; ((Scr *)d)->grab = 0; return TRUE; }
-static void sb_width(void *d) { Scr *s = d; gtk_widget_set_size_request(s->bar, s->need ? (int)lround(rui_px(SBW)) : 0, -1); }
 GtkWidget *rui_scroller(GtkWidget *child)
 {
 	Scr *s = g_new0(Scr, 1);
@@ -479,7 +480,7 @@ GtkWidget *rui_scroller(GtkWidget *child)
 	gtk_container_add(GTK_CONTAINER(s->sw), child); gtk_box_pack_start(GTK_BOX(box), s->sw, TRUE, TRUE, 0);
 	{ GtkWidget *vp = gtk_bin_get_child(GTK_BIN(s->sw)); if (GTK_IS_VIEWPORT(vp)) gtk_container_set_focus_vadjustment(GTK_CONTAINER(vp), NULL); }   /* (a click does not scroll the page to what it focused) */
 	s->adj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(s->sw));
-	s->bar = gtk_drawing_area_new(); gtk_widget_add_events(s->bar, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK); sb_width(s);
+	s->bar = gtk_drawing_area_new(); gtk_widget_add_events(s->bar, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK); gtk_widget_set_no_show_all(s->bar, TRUE); sb_width(s);
 	g_signal_connect(s->bar, "draw", G_CALLBACK(sb_draw), s); g_signal_connect(s->bar, "button-press-event", G_CALLBACK(sb_press), s);
 	g_signal_connect(s->bar, "motion-notify-event", G_CALLBACK(sb_motion), s); g_signal_connect(s->bar, "button-release-event", G_CALLBACK(sb_release), s);
 	g_signal_connect(s->adj, "changed", G_CALLBACK(sb_changed), s); g_signal_connect(s->adj, "value-changed", G_CALLBACK(sb_changed), s);
