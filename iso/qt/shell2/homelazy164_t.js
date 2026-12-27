@@ -205,7 +205,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   ok('6d. ...a folder fs/watch tells about is left out of the 15 s re-read', r.w == 'undefined' && c.length && !c.some(x => /path=Documents(&|$)/.test(x)), {r, c});
   n0 = CALLS.length;
   r = await q(`(async()=>{fwChanged('',HD_ROOT+HD.acct+'/Documents');const ok=await uuuntil(()=>typeof HOME.DOCUMENTS['watched.txt']=='string',5000);fwStop('');return {ok:!!ok}})()`);
-  c = CALLS.slice(n0).filter(x => /home\/(tree|list)/.test(x) && !/path=\./.test(x));   /* (not C:'s own fold nor the Trash's, which come late on a slow runner) */
+  c = CALLS.slice(n0).filter(x => /home\/(tree|list)/.test(x) && !/path=(\.|Drive%20C$)/.test(x));   /* (not C:'s own fold, cfold64.js cfUp's look at Drive C, nor the Trash's, which come late on a slow runner) */
   ok('6e. ...and when it tells that the folder changed, that folder alone is read (one level), and the file comes in', r.ok && c.length == 1 && /^GET home\/list\?acct=u-ann&nodot=1&path=Documents$/.test(c[0]), {r, c});
 
   // 7. a folder not read yet renamed in File Explorer
@@ -256,7 +256,8 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   ok('19. ...copied in the Terminal (cp): the copy has every file', r.un && m.get('Documents/Doscopy/in/two.txt') && m.get('Documents/Doscopy/in/two.txt').b.toString() == 'two Doscopy', {r, k: [...m.keys()].filter(k => /Doscopy/.test(k))});
   // 20. a folder not read yet whose object is not known any more is never deleted outright; another account's folder opened leaves the signed-in one's as they are
   n0 = CALLS.length; r = await q(`(async()=>{const un=hdUnread(HOME.Unknown);HD.lzo.delete('Unknown');delete HOME.Unknown;fsSave();await SETTLE();return {un}})()`);
-  ok('20. a folder not read yet that the page lost track of: moved to the .Trash, never home/delete', r.un && !CALLS.slice(n0).some(c => /home\/delete/.test(c)) && [...m.keys()].some(k => /^\.Trash\/.*Unknown\/in\/two\.txt$/.test(k)), CALLS.slice(n0).filter(c => /^POST/.test(c)));
+  /* (the Trash's own clean-up, 3 s after a save, takes what earlier steps left there: not this folder's) */
+  ok('20. a folder not read yet that the page lost track of: moved to the .Trash, never home/delete', r.un && !CALLS.slice(n0).some(c => /home\/delete/.test(c) && (/Unknown/.test(c) || !/path=\.Trash%2F/.test(c))) && [...m.keys()].some(k => /^\.Trash\/.*Unknown\/in\/two\.txt$/.test(k)), CALLS.slice(n0).filter(c => /^POST/.test(c)));
   mk('u-bob').set('Bobs', {d: 1}); m.has('x'); DISK.get('u-bob').set('Bobs/b.txt', {b: Buffer.from('b'), v: 'vb'}); OPEN.add('u-bob');
   r = await q(`(async()=>{const n=HD.lzo.size,a=[...HD.lzo.keys()].join();const t=await hdLoadTree('u-bob');return {n,same:a===[...HD.lzo.keys()].join(),bob:Object.keys(t.obj.Bobs||{})}})()`);
   ok('21. another account\'s folder read (an administrator): whole, and the signed-in account\'s folders not read yet stay known', r.n > 0 && r.same && JSON.stringify(r.bob) == '["b.txt"]', r);
