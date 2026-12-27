@@ -700,6 +700,20 @@ Who: Claude (Native's window manager), tests against Chromium's pictures as Part
 what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
 section 18 the choices for the owner to overrule. The design is merged (#1583). **The lock screen by itself is built** (its pull request 1, `comp165-lock`, 2026-12-26): no window shown over the lock screen or given its keyboard, asleep only with the lock screen drawn (its section 19; `lock165_t.sh`,
 21 checks). Next: the core, off by default. The switch and its fall-back are task CS's.
+**Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`):** `iso/qt/native/comppics165_t.js`
+run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments), in
+`.github/workflows/comppics165-check.yml` for 1920x1080 and 1366x768, light and dark (four jobs, pictures kept 7 days, no
+recordings committed). It measures Chromium's Fade and Zoom stills at seven moments (three runs, worst difference) and pace
+(one 60 fps recording per kind, five runs, spread of changed frames, longest stop and whole length); shadows and see-through at
+rest; a pop-up replaced by another (volume, network, clock; two right-click menus) frame by frame; and Native only: Print Screen,
+full-screen opening and closing, and the lock screen with windows, menu and toast open. Native is compared with `same_t.js`
+tolerance and the 2 % limit, never looser, and gives PASS, FAIL or WAITS ("waits for the compositor"); a listed WAITS that passes
+says "passes now, take it off the list" and fails, and a passing case that stops passing fails; `COMP165=1` starts Native with
+`RUDOLF_NATIVE_COMP=1` and nothing may WAIT. What waits now: Fade and Zoom stills at the listed moments where Native has no
+compositor (the lists `WAIT_STILL` and `WAIT_STILL_ENV` in the test), Fade/Zoom pace where Native's timing differs (`WAIT_PACE_BASE`
+and `WAIT_PACE_ENV`), three text-moved cases (`a2/menu-text-moved`, `a2/start-text-moved`, `a2/popup-text-moved`), both pop-up
+cases (`a3/vol-net-clock`: Native draws partial frames; `a3/menus-two`: a right-click in the window's shadow margin closes the menu
+and is eaten), and `c/fullscreen` (desktop leaked while the full-screen window opens). `c/printscreen`, `c/lock` and the rest pass.
 
 ### Part 12. Dasher: Rudolf OS's own email app (the owner, 2026-12-21)
 The owner, 2026-12-21: "Would an E-mail service for Rudolf be possible?", then, of the two kinds offered (an app for one's own
