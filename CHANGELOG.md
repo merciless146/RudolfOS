@@ -60,6 +60,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **A file of passwords or keys dragged from a Linux app onto the native desktop is not copied there** (plan-1.6.5 Part 18, item 1 i; rudolfd-drop.inc). It is
+  one of the names File Explorer shows with a lock, and the desktop says so; every other file is dropped as before. drop161_t.sh 23/23.
 - New: one window for every archive, and one file out of a big one (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 11; `desktop/arcone165.js`,
   called by `dlzip61.js` dlZipWin and `apps25a.js` archiveApp). Archive Manager's window for an archive kept on the disk had Extract here and
   Extract to… only (no ticks, no Extract selected, no preview, no Open…), so a big archive could only be extracted whole; the page's window had no
@@ -76,8 +78,6 @@ Every change, newest first, for those who build and check Rudolf OS.
   18/18 (1/5 on main, its steps stopping at the third), `arcone165_ci.py` (Lite, WebKitGTK) 19/19; in `dlzip-check.yml`. Not done here: the
   page's window has no Extract to… and the disk's no Add (adding to an archive kept on the disk), a RAR's or a 7-Zip's file is previewed
   only once extracted, and Extract selected ticks files only (a folder's row has no tick).
-- **A file of passwords or keys dragged from a Linux app onto the native desktop is not copied there** (plan-1.6.5 Part 18, item 1 i; rudolfd-drop.inc). It is
-  one of the names File Explorer shows with a lock, and the desktop says so; every other file is dropped as before. drop161_t.sh 23/23.
 - **1.6.4's repair** (`iso/stable-fix/1.6.4/`): five mends of this version put onto 1.6.4's own source: the native lock screen (#1595), the files lost in copies and moves
   (#1603), safe graphics (#1598), Install beside another system (#1601), and Native's Settings after Reset to defaults (#1599). `stablefix.sh` makes the page itself, from the
   repaired source, after it has shown that the version's own page comes out byte for byte; a patch that brings a built page is refused.
