@@ -68,9 +68,6 @@ Every change, newest first, for those who build and check Rudolf OS.
   turn the reading direction came through as "?" before; Archive Manager now draws a mark for them (both windows, the preview). Still
   "?": names an old program wrote in its own code page (Shift-JIS, GBK) without saying which. dlzip161_t.sh takes a build's own BusyBox
   (BBOX=, BBOX_OURS=1), and dlzip-check builds it; arcone165 steps 17 and 18, on Chromium and Lite.
-- **A Linux or Windows program's icon is only ever a picture** (plan-1.6.5 Part 18, item 1 j; rudolfd.c deb_icon_open). A link in the icons' folders is followed
-  only to another icon, or to a picture of the account's own, and never to a file kept locked; the old download/NAME request follows no link. Icon themes
-  work as before. iconlink165_t.sh 13/13.
 - **Extract selected says what it could not extract, and Cancel stops it** (the review of #1606; plan-1.6.5 Part 16, item 2; dlzip.sh). A file
   chosen that did not come out (a name unzip lists otherwise than it writes, as BusyBox's does with names past Latin letters: "???.txt")
   was left out without a word while the window said it was done: now "left N", which the window's summary counts. Cancel during a choice
