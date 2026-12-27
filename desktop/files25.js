@@ -199,6 +199,9 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
     same choice. The count was put over it at once, now that it waits for no storage figure) */
  let said=null;const sayAt=()=>{const pn=P(),a=[...pn.sel];return[pkey(pn.path||[]),pn.special||'',pn.filt||'',pn.deep?1:0,a.length,a[a.length-1]||''].join('|')};
  const say=(t,bad)=>{sayN++;said={at:Date.now(),k:sayAt()};stat.textContent=t;stat.style.color=bad?'#b91c1c':'';if(bad)sfx('error')};
+ /* (1.6.5 Part 18, item 5: the keyboard, xkeys165.js) */
+ const XK=xkKit(W,{q,P,T,pick:PICK,say,ti:()=>ti,panes:()=>panesEl,rows:pn=>rowsFor(pn),name:r=>rName(r),row:(pn,k)=>xRowEl(pn,k),links:pn=>deskLinks(pn).length,mark:pn=>pn.remote?rMark(pn):markSel(),
+  tab:d=>{ti=(ti+d+tabs.length)%tabs.length;draw()},newTab:()=>newTab(),closeTab:()=>closeTab(ti),folder:()=>{const pn=P();if(pn.special||pn.remote&&(pn.remote.ro||!pn.rItems))return say(T_('A new folder cannot be made here.'),true);create(1)}});
  /* 1.6.4 (Part 18, item 2): a disc going in or coming out redraws the places (devices26.js passes the events on) */
  const dvLive=()=>{if(!W.el.isConnected){removeEventListener('rudolf-drive',dvLive);return}drawSide()};addEventListener('rudolf-drive',dvLive);
  const dirOfP=pn=>pn.remote?null:node(pn.path);
@@ -225,7 +228,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
     place, or goes back to it; item() puts a row in the section last named, or in the box it is given (the drives and discs, which
     come later). A chooser (1.6.3 Part 22) has the same sections. */
  const XSIDE=['Home','Favourites','This computer','Drives','Phones','Network','Cloud','Trash'];
- function drawSide(){side.replaceChildren();const G={};let cur=side;
+ function drawSide(){const xh=XK.hold();side.replaceChildren();const G={};let cur=side;
   const sec=t=>{if(!G[t]){const g=document.createElement('div');g.className='xsg';g.dataset.sec=t;const h=document.createElement('div');h.className='xsh';h.textContent=t;g.appendChild(h);
     const i=XSIDE.indexOf(t),next=i<0?null:[...side.children].find(c=>{const j=XSIDE.indexOf(c.dataset.sec);return j<0||j>i});side.insertBefore(g,next||null);G[t]=g}cur=G[t]};
   const item=(icon,label,on,act,drop,to)=>{const d=document.createElement('div');d.className='xsi'+(on?' on':'');d.tabIndex=0;d.setAttribute('role','link');d.innerHTML=ttUi`<i></i><span></span>`;d.querySelector('i').textContent=icon;d.querySelector('span').textContent=label;d.dataset.lab=label;d.onclick=()=>{if(d.dataset.no)return;act()};d.onkeydown=e=>{if(e.key=='Enter'&&!d.dataset.no)act()};
@@ -283,7 +286,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   if(window.showDirectoryPicker){sec('Folders on this device');item('📂','Import a folder…',false,()=>hostImport());item('💾','Export selection to a folder…',false,()=>hostExport())}
   for(const [t,g] of Object.entries(G))if(t!='Drives'&&!g.querySelector('.xsi,.xwhy'))g.remove();   /* (the drives come later; Games is always there) */
   /* (a chooser: the phones, the shares and the clouds, as the drives, are greyed for a website or an app: none can be handed over yet) */
-  if(PICK){for(const t of ['Phones','Network','Cloud'])if(G[t])G[t].querySelectorAll('.xsi').forEach(d=>{if(!d.dataset.drv)d.dataset.drv=t});if(typeof xpickSide=='function')xpickSide(side,W)}}
+  if(PICK){for(const t of ['Phones','Network','Cloud'])if(G[t])G[t].querySelectorAll('.xsi').forEach(d=>{if(!d.dataset.drv)d.dataset.drv=t});if(typeof xpickSide=='function')xpickSide(side,W)}xh()}
  /* ---- panes ---- */
  function names(pn){const d=dirOfP(pn)||{};let k=Object.keys(d);if(d===fs['C:']&&typeof FSSYSC!='undefined'&&FSSYSC&&isDir(d.USERS)&&!k.includes('USERS'))k.push('USERS');   /* (1.6.4 Part 20: an account's own C:\ still shows C:\USERS, cfold64.js) */
  if(pn.filt&&!pn.deep)k=k.filter(n=>n.toLowerCase().includes(pn.filt.toLowerCase()));
@@ -335,7 +338,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   return(p,v,m,name)=>{if(ty){if(isDir(v))return false;const e=(name||p.at(-1)).split('.').pop().toUpperCase();if(!XTYPES[ty]||!XTYPES[ty].test(e))return false}if(since&&!(m>=since))return false;return true}}
  /* while searching: the result list again (throttled), and the line above it */
  let srchT=0;function redrawSearch(){clearTimeout(srchT);srchT=setTimeout(()=>{if(!W.el.isConnected)return;const pn=P();if(!(pn.filt&&pn.deep))return;
-  const f=document.activeElement;xvKeep();panesEl.replaceChildren();T().panes.forEach((pp,i)=>panesEl.appendChild(drawPane(pp,i)));updStat();if(f&&f.isConnected&&f!==document.body)f.focus()},50)}
+  const f=document.activeElement,xh=XK.hold();xvKeep();panesEl.replaceChildren();T().panes.forEach((pp,i)=>panesEl.appendChild(drawPane(pp,i)));updStat();if(f&&f.isConnected&&f!==document.body)f.focus();xh()},50)}
  function rowsFor(pn){if(pn.special=='recent')return recentList().filter(p=>!(PICK&&PICK.match)||isDir(node(p))||PICK.match(p.at(-1)))/* (1.6.4: the chooser's type list here too) */.map(p=>({p,n:p.at(-1),v:node(p),sub:pShow(p.slice(0,-1))}));
   if(pn.filt&&pn.deep)return deepSearch(pn).slice();const d=dirOfP(pn);
   /* (1.6.5, track A2 item 8) the folder's sorted rows kept until the next draw or a change of its order: every arrow key sorted 20,000
@@ -344,7 +347,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   if(c&&c.d===d&&c.k===ck&&c.n===cn)return c.rows.slice();
   const rows=names(pn).map(n=>({p:[...pn.path,n],n,v:d[n]}));pn.rc={d,k:ck,n:cn,rows};return rows.slice()}
  let rowGen=0;
- function draw(){rowGen++;if(window.fwLostC)T().panes.forEach(fwLostC);const gm=!P().remote&&P().msg;if(gm){P().msg=null;W.__statHold=Date.now()+6000}   /* (1.6.4 Part 20, item 4: a folder of C:\ no longer there: the one above it, and why, fswatch64.js) */
+ function draw(){const xh=XK.hold();rowGen++;if(window.fwLostC)T().panes.forEach(fwLostC);const gm=!P().remote&&P().msg;if(gm){P().msg=null;W.__statHold=Date.now()+6000}   /* (1.6.4 Part 20, item 4: a folder of C:\ no longer there: the one above it, and why, fswatch64.js) */
   const tb=q('.xtabs');tb.replaceChildren();tabs.forEach((t,i)=>{const pn=t.panes[t.act];const b=document.createElement('div');b.className='xtab'+(i==ti?' on':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',i==ti);b.tabIndex=0;b.innerHTML=ttUi`<span></span><button aria-label="Close tab">✕</button>`;
    b.querySelector('span').textContent=pn.remote?pn.remote.label:pn.special=='network'?'Network':pn.special=='recent'?'Recent':pName(pn.path,'C:');b.onclick=()=>{ti=i;draw()};b.onauxclick=e=>{if(e.button==1)closeTab(i)};b.querySelector('button').onclick=e=>{e.stopPropagation();closeTab(i)};tb.appendChild(b)});
   const nb=document.createElement('button');nb.className='xtnew';nb.textContent='+';nb.title='New tab (Ctrl+T)';nb.setAttribute('aria-label','New tab');nb.onclick=()=>newTab();tb.appendChild(nb);
@@ -352,9 +355,9 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   prevEl.style.display=preview?'':'none';drawSide();xvKeep();panesEl.replaceChildren();T().panes.forEach((pp,i)=>panesEl.appendChild(drawPane(pp,i)));panesEl.classList.toggle('split',T().panes.length>1);updPrev();updStat();
   /* (1.6.3 Part 22: the chooser's bar follows every draw -- its chosen names, and whether Open is offered) */
   if(W.__xpk&&W.__xpk.sync)W.__xpk.sync();
-  if(gm)say(gm);if(window.fwKick)fwKick()}   /* (1.6.4 Part 20, item 4: why a folder of C:\ went up a level; the folders watched again, fswatch64.js) */
+  xh();if(gm)say(gm);if(window.fwKick)fwKick()}   /* (1.6.4 Part 20, item 4: why a folder of C:\ went up a level; the folders watched again, fswatch64.js) */
  const rName=r=>r.drive?r.n:pName(r.p);   /* (1.6.5 Part 18, item 4: the home's own folders by the disk's names, Documents, not DOCUMENTS) */
- function drawPane(pn,idx){const box=document.createElement('div');box.className='xc'+(T().panes.length>1&&idx==T().act?' act':'');box.tabIndex=0;box.setAttribute('role','grid');box.setAttribute('aria-label','Files');
+ function drawPane(pn,idx){const box=document.createElement('div');box.className='xc'+(T().panes.length>1&&idx==T().act?' act':'');box.tabIndex=0;box.setAttribute('role','grid');box.setAttribute('aria-label','Files');XK.box(box,pn);
   box.onfocus=()=>{if(T().act!=idx){T().act=idx;draw();panesEl.children[idx]&&panesEl.children[idx].focus()}};
   /* 1.6.1: pressed on an empty spot and dragged: the selection box (the mouse only; Ctrl or Shift adds to the selection) */
   box.onpointerdown=e=>{if(T().act!=idx){T().act=idx;draw();const nb=panesEl.children[idx];nb&&nb.focus();return}
@@ -382,14 +385,14 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   if(PICK){box.ondrop=null;box.ondragover=null}   /* (a chooser never moves or takes files) */
   if(pn.view=='list'){const t=document.createElement('table');const ar=k=>pn.sk==k?(pn.sd>0?' ▴':' ▾'):'';t.innerHTML=ttUi`<thead><tr><th data-s='name'>Name${ar('name')}</th><th data-s='date'>Modified${ar('date')}</th><th data-s='type'>Type${ar('type')}</th><th data-s='size' style='text-align:right'>Size${ar('size')}</th></tr></thead><tbody></tbody>`;const tbd=t.querySelector('tbody');
    const lnT=lnks.map(l=>{const tr=document.createElement('tr');tr.className='xlnk';tr.innerHTML=ttUi`<td></td><td></td><td>Shortcut</td><td></td>`;tr.firstChild.append(lnkIcon(l),' '+l.name);lnkWire(tr,l);return tr});
-   const mkR=r=>{const tr=document.createElement('tr');tr.dataset.n=r.n;tr.dataset.k=pkey(r.p);if(pn.sel.has(pkey(r.p)))tr.classList.add('s');if(FC.op=='cut'&&FC.items.some(i=>pkey(i)==pkey(r.p)))tr.classList.add('cut');tr.draggable=!PICK;tr.setAttribute('role','row');
+   const mkR=r=>{const tr=document.createElement('tr');tr.dataset.n=r.n;tr.dataset.k=pkey(r.p);if(FC.op=='cut'&&FC.items.some(i=>pkey(i)==pkey(r.p)))tr.classList.add('cut');tr.draggable=!PICK;
     const m=r.drive?{m:r.mtime}:fileMeta(r.p);tr.innerHTML=ttUi`<td></td><td>${m&&m.m?new Date(m.m).toLocaleDateString():''}</td><td>${fType(r.n,r.v)}</td><td style='text-align:right'>${r.drive?(r.drive.dir?'':fmtB(r.size)):isDir(r.v)?(typeof hdUnread=='function'&&hdUnread(r.v)?'':Object.keys(r.v).length+' item(s)'):fmtB(sizeOf(r.v))}</td>`;const shm=isDir(r.v)&&r.p&&typeof shareMark164=='function'&&shareMark164(r.p);tr.firstChild.textContent=fIcon(r.n,r.v)+(shm?'':' ');if(shm){tr.firstChild.appendChild(shareBadge164());tr.firstChild.append(' ')}tr.firstChild.append(rName(r));if(showSub){const s=document.createElement('small');s.textContent='  '+r.sub;s.style.opacity=.6;tr.firstChild.appendChild(s)}wire(pn,tr,r);return tr};
    /* (1.6.5, track A2 item 8: a folder of thousands: only the rows in view are made, xbig165.js) */
    if(xvBig(rows))box.__xv=xvList({box,host:tbd,n:lnT.length+rows.length,make:i=>i<lnT.length?lnT[i]:mkR(rows[i-lnT.length]),keys:[...lnT.map(()=>null),...rows.map(r=>pkey(r.p))],spacer:()=>xvSpacer(1),mem:xvMem(pn)});
    else{pn.xvm=null;lnT.forEach(tr=>tbd.appendChild(tr));rows.forEach(r=>tbd.appendChild(mkR(r)))}
    t.querySelectorAll('th').forEach(h=>h.onclick=()=>{if(pn.sk==h.dataset.s)sortTo(pn,pn.sk,-pn.sd);else sortTo(pn,h.dataset.s,h.dataset.s=='date'||h.dataset.s=='size'?-1:1)});box.appendChild(t);
    xlCols(t,['name','date','type','size'],k=>k=='name'?rows.map(rName):k=='type'?rows.map(r=>fType(r.n,r.v)):null)}   /* (1.6.5 Part 18, item 4: the columns' edges dragged, xlist165.js) */
-  else{const g=document.createElement('div');g.className='xg'+(pn.view=='thumbs'?' thumbs':'');const lnC=lnks.map(l=>{const c=document.createElement('div');c.className='xlnk';c.appendChild(lnkIcon(l));c.append(l.name);c.title=l.name+' — shortcut on the desktop';lnkWire(c,l);return c});const mkC=r=>{const c=document.createElement('div');c.dataset.n=r.n;c.dataset.k=pkey(r.p);if(pn.sel.has(pkey(r.p)))c.classList.add('s');c.draggable=!PICK;c.setAttribute('role','gridcell');
+  else{const g=document.createElement('div');g.className='xg'+(pn.view=='thumbs'?' thumbs':'');const lnC=lnks.map(l=>{const c=document.createElement('div');c.className='xlnk';c.appendChild(lnkIcon(l));c.append(l.name);c.title=l.name+' — shortcut on the desktop';lnkWire(c,l);return c});const mkC=r=>{const c=document.createElement('div');c.dataset.n=r.n;c.dataset.k=pkey(r.p);c.draggable=!PICK;
     if(pn.view=='thumbs'&&typeof r.v=='string'&&/^data:image\//.test(r.v)){const im=document.createElement('img');im.src=r.v;im.alt='';im.loading='lazy';c.appendChild(im)}else{const b=document.createElement('b');b.textContent=fIcon(r.n,r.v);c.appendChild(b);if(isDir(r.v)&&r.p&&typeof shareMark164=='function'&&shareMark164(r.p))c.appendChild(shareBadge164())}c.append(rName(r));c.title=rName(r)+(r.sub?' — '+r.sub:'');wire(pn,c,r);return c};
    if(xvBig(rows))box.__xv=xvList({box,host:g,grid:1,n:lnC.length+rows.length,make:i=>i<lnC.length?lnC[i]:mkC(rows[i-lnC.length]),keys:[...lnC.map(()=>null),...rows.map(r=>pkey(r.p))],spacer:()=>xvSpacer(0),mem:xvMem(pn)});
    else{pn.xvm=null;lnC.forEach(c=>g.appendChild(c));rows.forEach(r=>g.appendChild(mkC(r)))}box.appendChild(g)}
@@ -406,7 +409,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   box.ondrop=e=>{e.preventDefault();box.classList.remove('xdt');if(e.dataTransfer.files&&e.dataTransfer.files.length&&!FC.drag&&!FC.dragR)return uploadFiles([...e.dataTransfer.files]);if(!into()){FC.drag=FC.dragR=null;return}
    const rr=FC.dragR,it=FC.drag;FC.drag=null;FC.dragR=null;if(rr&&rr.items&&rr.items.length)return xferR(rr,{s:'C',p:pn.path},xMode(e,rr));if(it&&it.length&&pkey(it[0].slice(0,-1))!=pkey(pn.path))xfer(it,pn.path,xCopy(e)?'copy':'cut')};
   box.onkeydown=e=>keys(e,pn);return box}
- function markSel(){const pn=P();panesEl.querySelectorAll('.xc.act [data-k],.xpanes:not(.split) [data-k]').forEach(r=>r.classList.toggle('s',pn.sel.has(r.dataset.k)));updPrev();updStat();
+ function markSel(){const pn=P();panesEl.querySelectorAll('.xc.act [data-k],.xpanes:not(.split) [data-k]').forEach(r=>XK.state(pn,r,r.dataset.k));updPrev();updStat();
   if(W.__xpk&&W.__xpk.sync)W.__xpk.sync()}   /* (1.6.3 Part 22: a chooser's Open follows the selection) */
  /* (1.6.5, track A2 item 8) a pane drawn in part (xbig165.js): its place kept across a redraw of the same folder; a row brought into view
     before it is used (the arrow keys, a name to type) */
@@ -421,7 +424,7 @@ function deskLinks(pn){if(!USER||pn.special||pn.remote||(pn.filt&&pn.deep)||pkey
  return [...DESK.querySelectorAll(':scope > .ic:not(.fic)')].filter(e=>e.style.display!='none').map(el=>({el,ib:el.querySelector('b'),icon:(el.querySelector('b')||{}).textContent||'🔗',name:((el.querySelector('span')||{}).textContent||'').trim()})).filter(l=>l.name&&(!pn.filt||l.name.toLowerCase().includes(pn.filt.toLowerCase())))}
 function lnkIcon(l){const b=l.ib?l.ib.cloneNode(true):document.createElement('b');if(!l.ib)b.textContent=l.icon;b.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));return b}
 function lnkOpen(l){const el=l.el;if(!el.isConnected||!el.onclick)return;if(window.__mouse&&S.msingle)el.onclick({});else{el.onclick({});el.onclick({})}el.classList.remove('sel')}
-function lnkWire(c,l){c.tabIndex=0;c.setAttribute('role','gridcell');
+function lnkWire(c,l){c.tabIndex=0;c.setAttribute('role',c.tagName=='TR'?'row':'option');
  c.onclick=e=>{e.stopPropagation();c.parentNode.querySelectorAll('.xlnk.s').forEach(x=>x.classList.remove('s'));c.classList.add('s');if(window.__mouse&&S.msingle)lnkOpen(l)};
  c.ondblclick=e=>{e.stopPropagation();lnkOpen(l)};c.onkeydown=e=>{if(e.key=='Enter'){e.stopPropagation();lnkOpen(l)}};
  c.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',()=>lnkOpen(l),true,{icon:'↗'}],
@@ -429,7 +432,7 @@ function lnkWire(c,l){c.tabIndex=0;c.setAttribute('role','gridcell');
   typeof deskRemove=='function'&&deskRemovable(l.el)?['Remove from desktop',()=>{deskRemove(l.el)},true,{icon:'➖'}]:null,
   /* 1.6.4: and pinned to the taskbar or taken off it, as from its desktop icon (desk54.js deskPinItem) */
   typeof deskPinItem=='function'?deskPinItem(deskAppOf(l.el)):null],{title:l.name})}}
-function wire(pn,el,r){const k=pkey(r.p);
+function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
   /* 1.5.6: a result on a plugged-in drive opens its folder on the drive (the drive's own view opens its files) */
   if(r.drive){const d=r.drive,dir=d.dir?d.rel:d.rel.split('/').slice(0,-1).join('/'),to=()=>openRemote(pn,Object.assign({},d.rem||{dev:d.dev,root:d.root,label:d.label},{path:d.root+(dir?'/'+dir:'')}));
    el.onclick=e=>{e.stopPropagation();pn.sel=new Set([k]);pn.anchor=k;markSel()};el.ondblclick=e=>{e.stopPropagation();to()};el.draggable=false;
@@ -497,7 +500,7 @@ function wire(pn,el,r){const k=pkey(r.p);
   if(!changed.length)return go();
   dlg(`${changed.length==1?'“'+esc2(pName(changed[0].to))+'” has':changed.length+' items have'} changed since ${changed.length==1?'it':'they'} ${changed.length==1?'was':'were'} ${op.t=='copy'?'copied':'made'}.<br>Move ${esc2(what)} to the Trash anyway?<br><small>Nothing is deleted: you can restore it from the Trash.</small>`,
    [['Cancel',()=>{undo.push(op);say('Nothing was undone.')}],['Move to Trash',go,1]])}
- function dlg(html,btns){const o=document.createElement('div');o.className='dlg';o.innerHTML=ttUi`<div>${ttDoc(html)}<div style="text-align:right;margin-top:12px"></div></div>`;const r=o.lastChild.lastChild;btns.forEach(([t,f,pri])=>{const b=document.createElement('button');b.textContent=t;b.style.marginLeft='6px';if(pri){b.style.background='var(--ac)';b.style.color='#fff'}b.onclick=()=>{o.remove();f&&f()};r.appendChild(b)});W.body.appendChild(o);r.lastChild.focus();return o}
+ function dlg(html,btns){const o=document.createElement('div');o.className='dlg';o.innerHTML=ttUi`<div>${ttDoc(html)}<div style="text-align:right;margin-top:12px"></div></div>`;const r=o.lastChild.lastChild;btns.forEach(([t,f,pri])=>{const b=document.createElement('button');b.textContent=t;b.style.marginLeft='6px';if(pri){b.style.background='var(--ac)';b.style.color='#fff'}b.onclick=()=>{o.remove();f&&f();XK.back()};r.appendChild(b)});W.body.appendChild(o);r.lastChild.focus();return o}
  async function create(dirFlag){const pn=P();if(pn.special||pn.remote){if(pn.remote&&dirFlag)return remoteMkdir(pn);return}if(!await needWrite(pn.path))return;const d=node(pn.path),kc=caseKept(pn.path),n=uniq(d,dirFlag?(kc?'New folder':'NEW FOLDER'):(kc?'New file.txt':'NEW FILE.TXT'));d[n]=dirFlag?{}:'';fsSave();undo.push(undoNew([[...pn.path,n]]));pn.sel=new Set([pkey([...pn.path,n])]);EXPL.forEach(f=>f());startRename([...pn.path,n])}
  function startRename(p){const row=xRowEl(P(),pkey(p));if(!row)return;const n=p.at(-1),shown=pName(p),pn=P();const cell=row.tagName=='TR'?row.firstChild:row;const inp=document.createElement('input');inp.value=shown;inp.style.cssText='width:calc(100% - 8px);box-sizing:border-box';cell.textContent='';cell.appendChild(inp);
   inp.focus();inp.setSelectionRange(0,shown.lastIndexOf('.')>0?shown.lastIndexOf('.'):shown.length);let done=0;
@@ -541,12 +544,12 @@ function wire(pn,el,r){const k=pkey(r.p);
    ['Folders first',()=>{svj('bd95xfold:'+uid(),!xfoldFirst());draw()},true,{check:xfoldFirst()}],
    ['Use this order for all folders',()=>{svj('bd95xsortdef:'+uid(),[pn.sk,pn.sd]);say('Folders you have not sorted yourself use this order now (Downloads still opens newest first unless you sort it).')},!!USER&&!pn.special&&!pn.remote],'-',['Refresh',()=>draw(),true,{key:'F5'}],['Find duplicates…',()=>dupWindow(pn.path),!!USER&&!pn.special&&!pn.remote,{icon:'🧬'}],['Folder properties',()=>fileProps(pn.path),!pn.special&&!pn.remote]];
   cmenu(x,y,items,{title:onItem?(s.length>1?s.length+' items':one?pName(one):''):(pn.remote?pn.remote.label:pShow(pn.path))})}
- function keys(e,pn){if(PICK){const r=xpickKeys(e,W);if(r!==false)return}if(e.target.tagName=='INPUT')return;const k=e.key,c=e.ctrlKey||e.metaKey;
-  if(k=='Enter'&&e.altKey){const s=selPaths();s[0]&&fileProps(s[0])}else if(k=='Enter'){const s=selPaths();if(s.length==1)openIt(pn,s[0])}else if(k=='Delete')doDelete();else if(k=='F2')doRename();else if(k=='F5')draw();else if(k=='F3')toggleSplit();
-  else if(k=='Backspace'||(e.altKey&&k=='ArrowUp')){e.preventDefault();q('.up').click()}else if(e.altKey&&k=='ArrowLeft')q('.bk').click();else if(e.altKey&&k=='ArrowRight')q('.fw').click();else if(e.altKey&&k.toLowerCase()=='p'){preview=!preview;S.xprev=preview;draw()}
-  else if(c&&k.toLowerCase()=='c')doCopy();else if(c&&k.toLowerCase()=='x')doCut();else if(c&&k.toLowerCase()=='v')doPaste();else if(c&&k.toLowerCase()=='z')doUndo();else if(c&&k.toLowerCase()=='t')newTab();else if(c&&k.toLowerCase()=='w')closeTab(ti);else if(c&&k.toLowerCase()=='f')q('.sr').focus();
+ function keys(e,pn){if(PICK){const r=xpickKeys(e,W);if(r!==false)return}if(e.target.tagName=='INPUT')return;if(XK.keys(e,pn)){e.preventDefault();return}const k=e.key,c=e.ctrlKey||e.metaKey;   /* (1.6.5: moving, choosing and the window's own keys: xkeys165.js) */
+  if(k=='Enter'&&e.altKey){const s=selPaths();s[0]&&fileProps(s[0])}else if(k=='Enter'){const s=selPaths();if(s.length==1)openIt(pn,s[0])}else if(k=='Delete')doDelete();else if(k=='F2')doRename();else if(k=='F5')draw();
+  else if(k=='Backspace')q('.up').click();
+  else if(c&&k.toLowerCase()=='c')doCopy();else if(c&&k.toLowerCase()=='x')doCut();else if(c&&k.toLowerCase()=='v')doPaste();else if(c&&k.toLowerCase()=='z')doUndo();
   else if(c&&k.toLowerCase()=='a'){e.preventDefault();pn.sel=new Set(rowsFor(pn).map(r=>pkey(r.p)));markSel()}   /* (1.6.1: not drawn again, so the list keeps the keys) */
-  else if(k=='ArrowDown'||k=='ArrowUp'){e.preventDefault();const ns=rowsFor(pn).filter(r=>!PICK||!PICK.match||isDir(r.v)||PICK.match(r.n)).map(r=>pkey(r.p));if(!ns.length)return;   /* (1.6.3 Part 22: a chooser's arrows pass over the rows its type list shows) */let i=ns.indexOf([...pn.sel].pop());i=k=='ArrowDown'?Math.min(ns.length-1,i+1):Math.max(0,i<0?0:i-1);pn.sel=new Set([ns[i]]);pn.anchor=ns[i];markSel();const el=xRowEl(pn,ns[i]);el&&el.scrollIntoView({block:'nearest'});try{S.sr&&speak(ns[i].split('/').at(-1))}catch(x){}}else return;e.preventDefault()}
+  else return;e.preventDefault()}
  /* ---- tabs and split view ---- */
  function newTab(p){tabs.push({panes:[mkPane(p||P().path)],act:0});ti=tabs.length-1;draw()}
  function closeTab(i){if(tabs.length==1)return W.close();tabs.splice(i,1);ti=Math.min(ti,tabs.length-1);draw()}
@@ -581,7 +584,7 @@ function wire(pn,el,r){const k=pkey(r.p);
    const bar=document.createElement('div');bar.className='xrb';bar.innerHTML=ttUi`<button class='rup'>⬆ Up</button><button class='rim'>⬇ Copy selected into Rudolf OS</button><button class='rpu'>⬆ Copy Rudolf OS clipboard here</button><button class='rmk'>📁 New folder</button><button class='rdl'>🗑 Delete</button><button class='rxc'>📋 Copy to another drive…</button><button class='rej'>⏏ Safely remove</button>`;box.appendChild(bar);
    const t=document.createElement('table');t.innerHTML=ttUi`<thead><tr><th>Name</th><th>Modified</th><th style="text-align:right">Size</th></tr></thead><tbody></tbody>`;const tb=t.querySelector('tbody');
    const ro=!!pn.remote.ro,here=pn.remote.path,cutHere=FC.op=='cut'&&FC.r&&FC.r.r&&FC.r.r.path==here?new Set(FC.r.items.map(i=>i.name)):null;
-   items.forEach(it=>{const tr=document.createElement('tr');tr.dataset.k='R:'+it.name;if(pn.sel.has(tr.dataset.k))tr.classList.add('s');if(cutHere&&cutHere.has(it.name))tr.classList.add('cut');tr.innerHTML=ttUi`<td></td><td>${it.bad?'':new Date(it.mtime).toLocaleDateString()}</td><td style='text-align:right'>${it.dir||it.bad?'':fmtB(it.size)}</td>`;tr.firstChild.textContent=(it.dir?'📁 ':fIcon(it.name,'')+' ')+it.name+(it.bad=='secret'?' 🔒':it.bad=='link'?' — a link (not followed)':it.bad?' — can’t be read here (online-only OneDrive file, or damaged)':'');if(it.bad){tr.style.opacity='.6';tr.title=it.bad=='secret'?DISK165_SECRET:it.bad=='link'?'A Windows link to another place: it is not opened or copied.':'Linux cannot read this one. A OneDrive file kept online only is like this: its contents are in the Microsoft account (onedrive.live.com), not on this drive.'}
+   items.forEach(it=>{const tr=document.createElement('tr');tr.dataset.k='R:'+it.name;XK.dress(pn,tr,tr.dataset.k);if(cutHere&&cutHere.has(it.name))tr.classList.add('cut');tr.innerHTML=ttUi`<td></td><td>${it.bad?'':new Date(it.mtime).toLocaleDateString()}</td><td style='text-align:right'>${it.dir||it.bad?'':fmtB(it.size)}</td>`;tr.firstChild.textContent=(it.dir?'📁 ':fIcon(it.name,'')+' ')+it.name+(it.bad=='secret'?' 🔒':it.bad=='link'?' — a link (not followed)':it.bad?' — can’t be read here (online-only OneDrive file, or damaged)':'');if(it.bad){tr.style.opacity='.6';tr.title=it.bad=='secret'?DISK165_SECRET:it.bad=='link'?'A Windows link to another place: it is not opened or copied.':'Linux cannot read this one. A OneDrive file kept online only is like this: its contents are in the Microsoft account (onedrive.live.com), not on this drive.'}
     /* 1.6.1: as C:'s rows: a click selects it, Ctrl+click adds or takes away, Shift+click the rows between; dragged (the selection) into
        another window or folder; a right-click menu */
     tr.onclick=e=>{e.stopPropagation();const k=tr.dataset.k,all=items.map(i=>'R:'+i.name);
@@ -617,13 +620,13 @@ function wire(pn,el,r){const k=pkey(r.p);
    box.ondragleave=e=>{if(!box.contains(e.relatedTarget))box.classList.remove('xdt')};
    box.ondrop=e=>{e.preventDefault();box.classList.remove('xdt');if(ro){FC.drag=FC.dragR=null;return say(pn.remote.label+' is read-only: nothing can be put there.',true)}
     if(e.dataTransfer.files&&e.dataTransfer.files.length&&!FC.drag&&!FC.dragR)return remoteUploadFiles(pn,[...e.dataTransfer.files]);rDrop(e,{s:'R',path:here,remote:pn.remote},pn)};
-   box.onkeydown=e=>rKeys(e,pn);
+   box.onkeydown=e=>rKeys(e,pn);XK.sync(pn);
    if(pn.msg){say(pn.msg,pn.msgBad);pn.msg=null;W.__rHold={at:here,t:Date.now()+6000}}else if(!(W.__rHold&&W.__rHold.at==here&&Date.now()<W.__rHold.t))rStat(pn)}catch(e){   /* (a line just said is kept a moment: the folder read again meanwhile, a live update's, does not overwrite it) */box.replaceChildren();const d=document.createElement('div');d.className='xempty';d.textContent='Could not read the drive: '+e.message;box.appendChild(d)}}
  /* 1.6.1: a drive's pane, as C:'s: its selection, menu, keys, Delete, Properties */
  const rInfo=r=>({dev:r.dev,root:r.root,path:r.path,label:r.label,ro:!!r.ro});
  const rCur=pn=>(pn.rItems||[]).filter(i=>pn.sel.has('R:'+i.name)&&!i.bad);
  const rStat=pn=>say(xlLine({n:(pn.rItems||[]).length,on:pn.remote.label,sel:pn.sel.size,v:xlRemote(pn)}));
- function rMark(pn,box){(box||panesEl.children[T().panes.indexOf(pn)]||panesEl).querySelectorAll('tr[data-k]').forEach(x=>x.classList.toggle('s',pn.sel.has(x.dataset.k)));rStat(pn)}
+ function rMark(pn,box){(box||panesEl.children[T().panes.indexOf(pn)]||panesEl).querySelectorAll('tr[data-k]').forEach(x=>XK.state(pn,x,x.dataset.k));rStat(pn)}
  const rHere=pn=>({s:'R',path:pn.remote.path,remote:pn.remote});
  const xcx=(extra)=>Object.assign({say,needWrite,result:res=>{tabs.forEach(t=>t.panes.forEach(p=>{if(p.remote&&res.msg){p.msg=res.msg;p.msgBad=!res.ok}}))}},extra||{});
  /* what came from a drive (rr: {r: the place, items}) into dest (C: or a drive) */
@@ -641,10 +644,10 @@ function wire(pn,el,r){const k=pkey(r.p);
     typeof btfSendItem=='function'?btfSendItem(c.filter(i=>!i.dir).map(i=>({path:pn.remote.path.replace(/\/$/,'')+'/'+i.name})),c.length):null,'-',['Properties',()=>rProps(pn,one),!!one,{key:'Alt+Enter'}]]
    :[['Paste',doPaste,!ro&&clip,{key:'Ctrl+V'}],['New folder',()=>remoteMkdir(pn),!ro],'-',['Refresh',()=>draw(),true,{key:'F5'}],xlcItem(),['Properties',()=>rProps(pn,null),true]];
   cmenu(x,y,items,{title:onItem?(c.length>1?c.length+' items':(one||{}).name||''):pn.remote.label})}
- function rKeys(e,pn){if(e.target.tagName=='INPUT')return;const k=e.key,cm=e.ctrlKey||e.metaKey,items=(pn.rItems||[]).filter(i=>!i.bad);
+ function rKeys(e,pn){if(e.target.tagName=='INPUT')return;if(XK.keys(e,pn)){e.preventDefault();return}const k=e.key,cm=e.ctrlKey||e.metaKey,items=(pn.rItems||[]).filter(i=>!i.bad);
   if(cm&&k.toLowerCase()=='a'){pn.sel=new Set(items.map(i=>'R:'+i.name));rMark(pn)}else if(cm&&k.toLowerCase()=='c')doCopy();else if(cm&&k.toLowerCase()=='x')doCut();else if(cm&&k.toLowerCase()=='v')doPaste();else if(cm&&k.toLowerCase()=='z')doUndo();   /* (1.6.4 Part 20, item 5: a Move to the Trash undone here too) */
   else if(k=='Delete')rDelete(pn);else if(k=='F5')draw();else if(k=='Enter'&&e.altKey){const c=rCur(pn);c.length==1&&rProps(pn,c[0])}else if(k=='Enter'){const c=rCur(pn);if(c.length==1){const tr=panesEl.querySelector(`tr[data-k="${CSS.escape('R:'+c[0].name)}"]`);tr&&tr.ondblclick()}}
-  else if(k=='Backspace'){q('.up').click()}else if(k=='ArrowDown'||k=='ArrowUp'){const ns=items.map(i=>'R:'+i.name);if(!ns.length)return;let i=ns.indexOf([...pn.sel].pop());i=k=='ArrowDown'?Math.min(ns.length-1,i+1):Math.max(0,i<0?0:i-1);pn.sel=new Set([ns[i]]);pn.anchor=ns[i];rMark(pn);const el=panesEl.querySelector(`tr[data-k="${CSS.escape(ns[i])}"]`);el&&el.scrollIntoView({block:'nearest'})}
+  else if(k=='Backspace'){q('.up').click()}
   else return;e.preventDefault()}
  /* Delete on a drive (1.6.4 Part 20, item 5): to its Trash, or the home's, as rudolfd says (trash64.js), with Undo; where there is none (a
     network share, a phone, Guest...) Delete is final: said with rudolfd's reason and asked once, then deleted, folders with everything in them */
@@ -709,7 +712,6 @@ function wire(pn,el,r){const k=pkey(r.p);
   const p=resolve(v||(CHOME?'Home':'C:\\'),fsTop());if(!go(P(),p))ad.value=pShow(P().path)}};
  let srT=0;q('.sr').oninput=e=>{clearTimeout(srT);P().filt=e.target.value;   /* (1.6.4: kept at once, only the drawing waits: a redraw meanwhile, a drive plugged in, wiped what was typed) */
   srT=setTimeout(()=>{draw();q('.sr').focus()},200)};q('.deep').onchange=e=>{P().deep=e.target.checked;draw()};q('.dty').onchange=e=>{P().dtype=e.target.value;draw()};q('.dmo').onchange=e=>{P().dmod=e.target.value;draw()};
- W.el.addEventListener('keydown',e=>{if(e.target.closest('.xc'))return;if((e.ctrlKey||e.metaKey)&&['t','w'].includes(e.key.toLowerCase())){e.preventDefault();keys(e,P())}});
  EXPL.add(draw);W.refresh=draw;W.openRemote=r=>openRemote(P(),r);
  W.__ph={tabs:()=>tabs,draw,home:()=>USER?homePath():['C:']};   /* (1.6.4 Part 20, item 6: a phone closed or gone takes its panes home, phone64.js) */
  if(window.fwWindow)fwWindow(W,{tabs:()=>tabs,ti:()=>ti,panes:()=>panesEl,draw,home:()=>USER?homePath():['C:']});   /* (1.6.4 Part 20, item 4: live updates, fswatch64.js) */

@@ -40,12 +40,22 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **A folder with thousands of files opens at once in File Explorer**, scrolls smoothly to its end, and the arrow keys no longer stall in it.
 - Changed: **File Explorer says how much room is left on the disk you are looking at**, a USB stick's own while you look at the stick. Before, it counted what the desktop's browser had stored.
 - New: **The columns in File Explorer can be made wider or narrower**: drag the edge of a heading, or double-click it to fit the longest name. Your folders are named as they are on the disk, Documents and not DOCUMENTS.
+- Fixed: **File Explorer can be used by keyboard alone.** Opening a folder no longer leaves the keys dead until you click. Home, End, Page Up and Page Down move in the list, Shift selects everything you pass, typing the first letters of a name jumps to it, and Help lists the rest.
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. So far this is for your own folders; on a USB stick or another drive both are kept, as before.
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **File Explorer by the keyboard** (plan-1.6.5 Part 18, item 5 b, c and d; plan-1.6.4 track A2 item 14; desktop/xkeys165.js). Every redraw replaced the
+  list and dropped the keyboard with it, so after a window, a folder or a tab was opened no key did anything until a click; the part that had it (the
+  list, or the places at the left) has it again after every redraw, a question, a menu, a name typed, and when the window is brought to the front. New keys: Home, End, Page Up and Page Down;
+  Shift with these and the arrows for a range from where it began, Ctrl+Shift to add one; Ctrl to move without choosing, Ctrl+Space to choose or let
+  go, Escape to let go of all; Left and Right in the icon views, where Up and Down go by a row; a name's first letters, typed within a second of each
+  other; Ctrl+L, Alt+D and F4 (the address), Ctrl+Tab and Ctrl+Shift+Tab, F6 (the places and back; Shift+F6 on to the desktop and the taskbar, F6's work
+  before), Ctrl+Shift+N. The same in the home, Recent, a search, a drive (which had only Up and Down) and a chooser (none that changes a file). A
+  screen reader is told the row the keys are at, whether it is chosen, and its number; rows are no longer Tab stops one by one. Going up, the keys are
+  at the folder that was left. Help lists them. xkeys165_t.js 53/53, Lite 46/46, Native 48/48 (0.10 % from Chromium's picture), in xfer-check.yml.
 
 - Fixed: a folder of the home that was opened, then renamed, moved or put in the Trash is renamed on the disk, whole (`desktop/home56.js`: `hdAt`, the `mv` step), so names with a dot and links go with it. The page made it anew from what it knows and took the old one away (into `.Recovered`, kept 7 days; for one in the Trash holding only small files, deleted). A folder in the Trash is in `.Trash` whole and comes back whole, also after signing in again. A folder merged into another by a move (`desktop/xsame165.js`) is taken away only when the disk says that nothing is left in it; otherwise it stays, and that is said. Copying a folder still leaves out what File Explorer does not show. Tests: `hidkeep165_t.js` (25; 8 of them pass on the page as it was), `homeapi_t.sh` 11b.
 - **The shared sign-in to Google, Microsoft and Dropbox, its core** (plan-1.6.5 Part 14, item 1b, step 2 of 4; `iso/sys/rudolf-oauth.c`,
