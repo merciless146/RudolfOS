@@ -1055,6 +1055,17 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    7.6 ms (7.6), sorting 41 to 48 ms (47), icons 65 to 66 ms (74): the same within the run-to-run spread. Not done: a file's Created stays the
    page's own (rudolfd gives no birth time); another account's files opened by an administrator keep metaScan's dates (no snapshot of theirs).
    9 and 10 are next.
+   **9: built (task A2, 2026-12-27, branch fx165-a2-formats).** Nothing merged since had done it (main fea03483). `desktop/arcfmt165.js`: every
+   archive goes to Archive Manager (files25.js openPath and Open with, dl27.js dlOpen for one kept on the disk, Archive Manager's Open…); a .TAR
+   had opened in Notepad as its bytes, and so had .TAR.GZ, .TGZ, .GZ, .TAR.XZ, .BZ2, .ZST, and .RAR and .7Z without rudolfd. TAR.GZ, TGZ and GZ
+   are read in the page by the browser's own `DecompressionStream('gzip')`, stopped (nothing kept) past item 2's 64 MB, then as a TAR by
+   item 3's reader; a .GZ holding a TAR (its ustar mark) is that TAR, any other .GZ one file that Extract puts beside it (as gunzip). Two members
+   one after another and zeros after the end are read as gunzip reads them (the browsers stop there, WebKit with nothing given: each member's
+   end is found by trying the places it could end, at most 16, the work bounded). TAR.XZ, XZ, BZ2, ZST, LZMA and LZ: "Rudolf OS cannot open .xz
+   archives yet. A Linux app that opens them can: App Store › Linux apps.", or the installed Linux app named with *Open with …*; RAR and 7-Zip
+   without rudolfd say where they open (dlzip61.js DLZ_NO, as before). `arcformats165_t.js` (Chromium) 30/30, 1/26 on main;
+   `arcformats165_ci.py` (Lite, WebKitGTK 2.52) 30/30; both in `dlzip-check.yml`. Not done here: File Explorer's *Extract here* stays ZIP's
+   (item 11's one window); TAR.XZ, 7-Zip and RAR read on the disk by rudolf-unarc for TAR.XZ (rudolfd's requests: item 11). 10 is next.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -1070,6 +1081,9 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    `iso/qt/shell2/xbig164_steps.js`, with the same 500 ms and 50 ms limits.
    From task FC-D (2026-12-25): a folder of over 200,000 items says so in a line above its files in the page (files25.js, `.xpart`); the native
    one has the same words in its status line, and wants the line above the files too.
+   From 9 (fx165-a2-formats, 2026-12-27): rudolf-files opens every archive (.tar, .tar.gz, .tgz, .gz, .tar.xz, .bz2, .zst, .rar, .7z) in Archive
+   Manager, never in a text editor; a type nothing reads yet is said in Archive Manager's words with the Linux app that opens it offered. The test
+   to pass: `iso/qt/shell2/arcformats165_steps.js`'s checks 1 to 21.
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
