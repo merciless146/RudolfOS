@@ -30,7 +30,8 @@ function trdSay(t){t=String(t||'It could not be done.').trim();t=t[0].toUpperCas
 /* what is in every Trash rudolfd has for this account, read again */
 async function trdLoad(){const n=++TRD.seq;
  if(!trdOn()){Object.assign(TRD,{trashes:[],items:[],cut:false,err:'',who:null});try{trBadge();TRW.forEach(f=>f())}catch(e){}return TRD}
- const who=USER.id,r=await trdReq('fs/trash-list');if(n!=TRD.seq)return TRD;
+ const who=USER.id,r=await trdReq('fs/trash-list?hid=1');   /* (hid=1: the account's own hidden files named too, not the secret ones: 1.6.5 Part 18, item 1) */
+  if(n!=TRD.seq)return TRD;
  if(r.j.ok)Object.assign(TRD,{trashes:Array.isArray(r.j.trashes)?r.j.trashes:[],items:(Array.isArray(r.j.items)?r.j.items:[]).slice().sort((a,b)=>(+b.deleted||0)-(+a.deleted||0)||String(a.path).localeCompare(String(b.path))),cut:!!r.j.truncated,err:'',who});
  else Object.assign(TRD,{err:trdSay(r.j.error),who});
  if(TRD.trashes.some(t=>t.kind!='home'&&!TRD.labels[t.top]))try{const d=await rd('disks');for(const dk of d.disks||[])for(const pt of dk.partitions||[])if(pt.mount)TRD.labels[pt.mount]=pt.label||pt.name}catch(e){}
@@ -48,12 +49,12 @@ async function trdAsk(path){const r=await trdReq('fs/trash?path='+encodeURICompo
  if(!r.j.ok)return{err:trdSay(r.j.error)};if(r.j.trash)return{trash:true,top:r.j.top};if(!r.j.final)return{final:true,why:'Files on a drive do not go to the Trash.'};   /* (an answer that says neither: a rudolfd without a Trash, as before) */
  const why=trdSay(r.j.why);return/read only: nothing on it can be deleted/.test(why)?{ro:true,why}:{final:true,why}}
 /* ITEMS ({name, dir}) of the folder DIR moved to its Trash, one by one: {ents (for Undo), final (no Trash after all), why, bad} */
-async function trdPut(dir,items){const o={ents:[],final:[],why:'',bad:[]};
- for(const i of items){const r=await trdReq('fs/trash?path='+encodeURIComponent(dir.replace(/\/$/,'')+'/'+i.name),1);
+async function trdPut(dir,items,hid){const o={ents:[],final:[],why:'',bad:[]};
+ for(const i of items){const r=await trdReq('fs/trash?path='+encodeURIComponent(dir.replace(/\/$/,'')+'/'+i.name)+(hid?'&hid=1':''),1);
   if(r.j.ok)o.ents.push({trash:r.j.trash,name:r.j.name,path:r.j.path});else if(r.status==409&&r.j.final){o.final.push(i);o.why=o.why||trdSay(r.j.error)}else o.bad.push(i.name+': '+trdSay(r.j.error))}
  if(o.ents.length)trdChanged();return o}
 /* one item of the list put back where it was: '' or why not */
-async function trdRestore1(x){const r=await trdReq('fs/trash-restore?trash='+encodeURIComponent(x.trash)+'&name='+encodeURIComponent(x.name),1);return r.j.ok?'':trdSay(r.j.error)}
+async function trdRestore1(x){const r=await trdReq('fs/trash-restore?trash='+encodeURIComponent(x.trash)+'&name='+encodeURIComponent(x.name)+(/\/\./.test(String(x.path||''))?'&hid=1':''),1);if(r.j.ok&&/\/\./.test(String(x.path||'')))hidChanged([]);return r.j.ok?'':trdSay(r.j.error)}
 /* Undo of a Move to the Trash: what was put back, and what was not */
 async function trdUndo(ents){const bad=[];for(const e of ents){const w=await trdRestore1(e);if(w)bad.push(trdName(e)+': '+w)}await trdChanged();try{xfChanged()}catch(e){}return bad}
 /* the Trash window: C:\'s items (TR) and every drive's (TRD); a row's key is c<index> or d<index> */

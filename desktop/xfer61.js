@@ -99,7 +99,9 @@ function fcTake(){if(!(typeof ONEAPP!='undefined'&&ONEAPP))return;try{const o=JS
    src: {s:'C', p:[C: path]} or {s:'R', base:'/folder', name, dir, size, mtime}, all from one place (srcR: that place, for R);
    dest: {s:'C', p:[C: path]} or {s:'R', path:'/folder', remote}; mode 'copy' or 'cut'.
    cx: the File Explorer's {say, needWrite, label}. Returns {out: the C: paths made at the top, done, failed}. */
-async function xfRun(srcs,dest,mode,cx){cx=cx||{};const say=cx.say||(()=>{}),move=mode=='cut';
+async function xfRun(srcs,dest,mode,cx){cx=cx||{};
+ if(cx.srcR&&cx.srcR.hid){if(mode=='cut')return hidXfer(srcs,dest,cx);if(dest.s=='C')await hidFree(srcs,dest.p);else hidOutTo(srcs,cx)}   /* (1.6.5 Part 18, item 1: hidden files of the home, hid165.js: moved by a rename, after its question) */
+ const say=cx.say||(()=>{}),move=mode=='cut';
  const srcR=cx.srcR||null,roSrc=!!(srcR&&srcR.ro);const res={out:[],done:0,failed:[]};
  if(!srcs.length)return res;
  if(dest.s=='R'&&dest.remote&&dest.remote.ro){say((dest.remote.label||dest.path)+' is read-only: nothing can be put there.',true);return res}
@@ -119,7 +121,7 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};const say=cx.say||(()=>{}),mov
  const jobs=[];let taken;const kc=dest.s=='C'&&caseKept(dest.p);   /* (track A2 item 15: names kept as they were, into a home on the disk) */
  try{if(dest.s=='R'){const l=await xfRList(dest.path);if(!l)throw new Error('could not read '+dLabel);taken=new Set(l.map(x=>x.name))}else taken=new Set(Object.keys(node(dest.p)));
   for(const s of srcs){if(j.cancel)break;
-   const top=dest.s=='R'?xfRUniq(taken,s.s=='C'?xfRName(s.p.at(-1)):s.name):uniq(Object.fromEntries([...taken].map(k=>[k,1])),s.s=='C'?s.p.at(-1):xfCName(s.name,kc));taken.add(top);
+   const top=dest.s=='R'?xfRUniq(taken,s.s=='C'?xfRName(s.p.at(-1)):s.as||s.name):uniq(Object.fromEntries([...taken].map(k=>[k,1])),s.s=='C'?s.p.at(-1):xfCName(s.as||s.name,kc));taken.add(top);
    const item={s,top,files:[],dirs:[]};jobs.push(item);
    if(s.s=='C'){/* (1.6.4, track A2 item 7(a)) a folder not read yet is read whole before it goes to a drive: it went empty, and a move then took the original away */
     if(typeof hdAll=='function'&&!await hdAll(s.p))throw new Error(s.p.at(-1)+' could not be read from the disk');
@@ -128,7 +130,7 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};const say=cx.say||(()=>{}),mov
     else item.files.push({cp:s.p,parts:[],v,size:Math.max(0,sizeOf(v)),mtime:(fileMeta(s.p)||{}).m||0})}
    else{const base=xfRJoin(s.base,s.name);if(s.dir){item.dir=true;j.set('Counting what is in '+s.name+'…');say('Counting what is in '+s.name+'…');
      const tr=await rd('fs/tree?path='+encodeURIComponent(base),{method:'POST'});
-     for(const e of tr.items||[]){const ps=e.p.split('/'),np=dest.s=='C'?ps.map(x=>xfCName(x,kc)):ps;if(e.dir)item.dirs.push(np);else item.files.push({src:xfRJoin(base,e.p),rel:s.name+'/'+e.p,parts:np,size:e.size,mtime:e.mtime})}}
+     for(const e of tr.items||[]){const ps=e.p.split('/'),np=dest.s=='C'?ps.map(x=>xfCName(x,kc)):srcR&&srcR.hid?ps.map(hidOut):ps;if(e.dir)item.dirs.push(np);else item.files.push({src:xfRJoin(base,e.p),rel:s.name+'/'+e.p,parts:np,size:e.size,mtime:e.mtime})}}
     else item.files.push({src:base,rel:s.name,parts:[],size:s.size||0,mtime:s.mtime||0})}}}
  catch(e){j.finish(false,'Could not read the drive',[e.message]);say('Could not read the drive: '+e.message,true);return res}
  /* 2. the limits of where it goes */
@@ -160,7 +162,7 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};const say=cx.say||(()=>{}),mov
       if(kindMove){const h=await xfRHash(f.src);if(h){const mine=await xfSha(await blob.arrayBuffer());if(mine&&mine!==h)throw new Error('it arrived changed (its SHA-256 differs)')}}
       let par=it.cdir;for(const x of f.parts.slice(0,-1))par=par[x];const nm=f.parts.length?uniq(par,f.parts.at(-1)):it.top;const e=ext(nm);
       const val=TEXTE.test(e)&&e!='SVG'&&blob.size<4*1048576&&await xNotBin(blob)?await blob.text():await blobToDataURL(new Blob([blob],{type:MIMEX[e]||blob.type||'application/octet-stream'}));
-      if(window.__sys&&typeof secIngress=='function'){const g=secIngress(nm,val,'upload');if(!g.ok)throw new Error(g.msg)}
+      if(window.__sys&&typeof secIngress=='function'){/* (1.6.5 Part 18, item 1: a hidden file of the account's own home is in it already: the antivirus looks, the rule of what types may come in does not apply) */const g=srcR&&srcR.hid&&hidUnder(f.src)?dlAvOnly(nm,val):secIngress(nm,val,'upload');if(!g.ok)throw new Error(g.msg)}
       if(window.__mm&&typeof mmIngress=='function'){const mi=await mmIngress(nm,val);if(mi)throw new Error(mi)}
       par[nm]=val;if(!it.dir){made.push({s:'C',p:[...dest.p,nm]});res.out.push([...dest.p,nm])}
       if(f.mtime>0&&typeof META=='object'){const P=[...dest.p,...(it.dir?[it.top,...f.parts.slice(0,-1),nm]:[nm])];META['/'+P.join('/')]={c:Date.now(),m:f.mtime,o:typeof uname=='function'?uname():''}}}
@@ -208,6 +210,7 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};const say=cx.say||(()=>{}),mov
  if(fail&&!kindMove)ok=false;
  if(dest.s=='C'||jobs.some(x=>x.s.s=='C'))fsSave();
  if(move&&FC.op=='cut'){FC.op=null;FC.items=[];FC.r=null;fcPut()}
+ if(cx.note&&ok&&done)msg+=(msg?' ':'')+cx.note;
  res.msg=msg;res.ok=ok&&!stopped;res.stopped=stopped;
  try{cx.result&&cx.result(res)}catch(e){}
  xfChanged();j.finish(res.ok,msg,details);if(msg)say(msg,!res.ok);

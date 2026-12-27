@@ -22,7 +22,7 @@ const DISK165={home:['🏠','Home, with hidden','Your home folder with what prog
 const disk165Remote=k=>({dev:'all-'+k,all:k,root:WINEC[k],path:WINEC[k],label:DISK165[k][1],ro:true});
 /* a request for what is under one of them says that hidden files are wanted (all=1); every other request is as it was */
 function disk165Q(u){const m=/^((?:\/api\/)?fs\/(?:list|read|tree|hash|copy)\?(?:path|from)=)([^&]*)(.*)$/.exec(u);if(!m||/[&]all=/.test(m[3]))return u;let p;try{p=decodeURIComponent(m[2])}catch(e){return u}
- const in_=r=>!!r&&(p==r||p.startsWith(r+'/'));if(WINEC.p&&in_(WINEC.p))return u;return in_(WINEC.home)||in_(WINEC.disk)||in_(WINEC.boot)?u+'&all=1':u}
+ const in_=r=>!!r&&(p==r||p.startsWith(r+'/'));if(WINEC.p&&in_(WINEC.p))return u;return in_(WINEC.home)||in_(WINEC.disk)||in_(WINEC.boot)||hidUnder(p)?u+'&all=1':u}
 {const _rd=rd;rd=function(p,o){return _rd(typeof p=='string'?disk165Q(p):p,o)};if(typeof xfFetch==='function'){const _xf=xfFetch;xfFetch=function(u,...a){return _xf(typeof u=='string'?disk165Q(u):u,...a)}}}
 /* above the files: what this place is; in the list: a lock for what is kept secret */
 function disk165Bar(pn,after){const d=DISK165[pn.remote.all];if(!d)return;const b=document.createElement('div');b.className='xpart disk165';b.setAttribute('role','note');b.style.cssText='padding:6px 8px;font-size:12px;border-bottom:1px solid #0001';b.textContent=d[2]+' 🔒 marks what stays hidden for security.';after.after(b)}

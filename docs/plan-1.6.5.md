@@ -1083,6 +1083,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
+   From Part 18's 1 (fx165-hidden-page, 2026-12-26): rudolf-files shows hidden files as the page does: Ctrl+H and a menu row, the same key of the account's
+   (`bd95xhid:<id>`), off at first; asked for one folder at a time (fs/list `all=1`), dimmed in their place, 🔒 for `"bad":"secret"`; renamed, moved and
+   trashed with `hid=1` alone, after the same question and by the same list of programs (`HID_PROG`), rudolfd asked first (GET fs/trash) and its reason
+   shown; never a home/... request for one. The test to pass: `iso/qt/shell2/hid165_steps.js`'s checks.
    From Part 18's item 4 (task FX, 2026-12-26): the status line "N items · N selected · X free of Y" (`dl/space`, or the listing's own "free" and
    "total" on a drive; not known: left out), on one line; the home's own folders by the disk's names (Documents) in the rows, the questions and
    the renaming box; a heading's edge dragged and double-clicked, the widths from `bd95xcol:ID`. The test to pass: the steps of
@@ -1381,8 +1385,25 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      deny list stay locked whatever the toggle says.
    - d. "Home, with hidden" leaves the sidebar once a to c are in (its 🔒 rows and its test, winec165_t 9 to 14, move to the home's).
    - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
-   - f. **Where it stands** (task FH, 2026-12-26): the design (below) and rudolfd's part (c) are built, branch fx165-hidden-rd, for a fresh Claude
-     session's review; nothing in File Explorer asks for it yet. Left: a, b and e with the page's part of c (one PR), then d.
+   - f. **Where it stands** (task FH): the design (below) and rudolfd's part (c) are in main (#1562). **a, b, e and the page's part of c are built**
+     (2026-12-26, branch fx165-hidden-page, `desktop/hid165.js`), for a fresh Claude session's review. **Left:** d.
+     - As built, where the design left it open: the switch is in the right-click menu of an empty place (task FX's toolbar menu may take
+       `HK.item()`); **locked rows cannot be cut, renamed or dropped on**, and rudolfd is asked whether a folder may go before any question is put. A
+       listing is asked for again when fs/watch tells of its folder, after a change made here, at F5, and when the window is used (at
+       most every 5 s): fs/watch does not tell of hidden names, and was not changed.
+     - **fs/search takes `all=1`** (e): the account's own home alone (an administrator's too: never the rest of the disk), only what is
+       hidden, five folders down and 20,000 entries; the secret names are neither named nor entered. The one change in rudolfd here.
+     - A copy: into the home with its name; **onto a drive the first dot becomes _** (rudolfd puts no hidden name on a drive, and still does
+       not), and it is said. A copy leaves out what is secret in a folder.
+     - A file opened is copied into Downloads first, as a drive's is, without its first dot.
+     - The Trash's window names the account's own hidden files (`trash-list?hid=1`), a Linux app's too, never the secret ones.
+     - The page's rule of which types of file may come in (Security settings) is for what comes from outside: it is not asked for a copy of a
+       hidden file of the account's own; the antivirus looks at it as at a download. (Else .bashrc could not be opened or copied at all.)
+     - Measured, 100,000 hidden files at the top of a home, Chromium: the sign-in and the page's memory the same with and without them; the switch on:
+       on the screen 0.3 s after rudolfd's answer, 46 rows made, a draw 0.2 s, an arrow key 1 ms; 32 MB more while that folder is open, given
+       back when it is left. A hidden folder opened (not the home's own) still has every row made, as a drive's: a very full one is slow.
+     - Tests: `hid165_t.js` 38/38, `hid165_ci.py` 35/35 (Lite), `native/hid165_t.js` 37/37 (0.16 and 0.18 % from Chromium's pictures), in
+       `xfer-check.yml`; `fshid165_t.sh` 54/54 (27 to 30: the search; 33: the paths the page uses; its two checks taken out in turn).
    - g. **The design.**
      - **How they are listed (b).** The page's tree (`FS`), its saved copies, its deletions and home56.js's walks go on leaving out every name
        with a dot (hdHid), toggle on or off: a hidden name is never in the tree, so nothing that saves, compares or tidies the tree can write,
@@ -1390,7 +1411,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        the home asks `fs/list?all=1` for that one level and puts the names with a dot into the drawn rows only, as rows of a place on the disk
        (the reference rDir, rOpen and the others use already). An answer that fails draws the folder as without the toggle, with a line that
        says so. They are kept for the pane on the screen, let go when it leaves the folder, and listed again when fs/watch says the folder
-       changed. A hidden folder opens as a place of the disk does (`dev:'hid'`), with the path "Home/.config" and Up to the home's own folder.
+       changed (and as f says). A hidden folder opens as a place of the disk does (`dev:'hid'`), with the path "Home/.config" and Up to the home's own folder.
      - **Which requests change one (c).** `hid=1`, on fs/move, fs/trash, fs/trash-list and fs/trash-restore alone, for the account signed in and in its own
        home alone. A name with a dot may be the new name too (an Undo needs it). Not writing, making, copying into, or deleting for good:
        nothing asked for them, and those requests refuse as before. A change is asked by a click on a row, after the question; the page sends
