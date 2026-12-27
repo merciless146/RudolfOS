@@ -60,6 +60,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **A file of passwords or keys dragged from a Linux app onto the native desktop is not copied there** (plan-1.6.5 Part 18, item 1 i; rudolfd-drop.inc). It is
+  one of the names File Explorer shows with a lock, and the desktop says so; every other file is dropped as before. drop161_t.sh 23/23.
 - New: one window for every archive, and one file out of a big one (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 11; `desktop/arcone165.js`,
   called by `dlzip61.js` dlZipWin and `apps25a.js` archiveApp). Archive Manager's window for an archive kept on the disk had Extract here and
   Extract to… only (no ticks, no Extract selected, no preview, no Open…), so a big archive could only be extracted whole; the page's window had no

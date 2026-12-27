@@ -30,6 +30,7 @@ ch=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xf
 open(sys.argv[1],'wb').write(b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',2,1,8,2,0,0,0))+ch(b'IDAT',zlib.compress(raw))+ch(b'IEND',b''))" $F/dot.png
 cp $F/hello.txt $A/Documents/; cp $F/dot.png $A/Pictures/; cp $F/two.txt $A/Documents/; echo "Bob's secret XD9" > $B/Documents/secret.txt
 ln -s $B/Documents/secret.txt $A/Documents/away.txt
+mkdir $A/.ssh; echo "a key XD10" > $A/.ssh/id.txt
 chown -R 1001:1001 $A; chmod 700 $A; chown -R 1002:1002 $B; chmod 700 $B; mount --bind $A $T/home/acct1001
 printf 'uAnnA1b2 1001\nuBobC3d4 1002\n' > $T/map
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' $T/dropapi $R $T/map $T/home $T/runuser $T/media $T/flat uAnnA1b2 > $D/drop-fix
@@ -86,6 +87,8 @@ o=$(drag 900 450 "$U/Documents/away.txt"); timeout 2 tail -f /dev/null
 ok "6. a link out of the home (to Bob's file): not copied" "$([ -z "$(di AWAY.TXT)" ] && echo 1)" "$o $(grep '^dicon' $D/state)"
 o=$(drag 900 450 "$U/Documents/sub"); timeout 1 tail -f /dev/null
 ok "7. a folder: not copied" "$([ -z "$(di SUB)" ] && echo 1)" "$o $(grep '^dicon' $D/state)"
+o=$(drag 900 450 "$U/.ssh/id.txt"); timeout 3 tail -f /dev/null
+ok "7b. a file of keys from the account's own .ssh (1.6.5 Part 18, item 1 i): not copied, not read" "$([ -z "$(di ID.TXT)" ] && echo "$o" | grep -q '^finished' && echo 1)" "$o $(grep '^dicon' $D/state)"
 o=$(drag 900 450 "https://example.com/page.html"); timeout 1 tail -f /dev/null
 ok "8. a web address (no file): the drop refused when given (XdndFinished, not accepted)" "$(echo "$o" | grep -q '^finished 0' && [ "$(st xdrop | cut -d' ' -f2)" = nofiles ] && echo 1)" "$o $(st xdrop)"
 o=$(drag 700 300 -text "just some words"); timeout 1 tail -f /dev/null
