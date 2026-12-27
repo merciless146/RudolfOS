@@ -52,8 +52,9 @@ static void give_screen(int soft)
  * only while it runs are the nodes open to all, as before 1.6.5; the software display drives no card, so there they are root's alone.
  * --cards open     Xorg drives the card: everybody's (CARDS_OPEN tells udev's rule the same, for a card or a monitor that comes)
  * --cards closed   root's alone. What is open already stays open, but cannot begin to drive a card
- * --cards free     closed, and Xorg has gone: should a program have taken a card over in between, it is ended, and what else it could have
- *                  left it with. Exit status 0 nobody had, 4 somebody had and is gone, 1 somebody still has */
+ * --cards free     closed, and Xorg ended by itself: its programs have gone with it, and what still has a card open is ended. It may have driven it
+ *                  in between, and one that did may do so again later, which nothing in the kernel shows. Exit status 0; 4 a program was driving a
+ *                  card and is gone; 1 one still is */
 #define CARDS_OPEN DISP_RUN "/cards-open"
 #ifndef CARD_DIR
 #define CARD_DIR "/dev/dri"
@@ -77,32 +78,35 @@ static int card_taken(const card_t *c)
 	int t = ioctl(f, _IO('d', 0x1e), 0) && errno == EBUSY;   /* DRM_IOCTL_SET_MASTER */
 	close(f); return t;
 }
-/* has this process the card open, or a piece of its memory mapped (which keeps it open after it was closed)? */
+/* has this process the card open, in any of its threads (one can have a table of its own), or a piece of its memory mapped (which keeps it
+   open after it was closed)? */
 static int has_card(const char *pid, const card_t *c)
 {
-	char p[600], l[600]; struct stat st; int y = 0; snprintf(p, sizeof p, "/proc/%s/fd", pid); DIR *d = opendir(p); struct dirent *e;
-	while (d && !y && (e = readdir(d))) { snprintf(p, sizeof p, "/proc/%s/fd/%s", pid, e->d_name); y = !stat(p, &st) && S_ISCHR(st.st_mode) && st.st_rdev == c->rdev; }
-	if (d) closedir(d);
+	char p[900], l[600]; struct stat st; int y = 0; snprintf(p, sizeof p, "/proc/%s/task", pid); DIR *t = opendir(p), *d; struct dirent *e, *g;
+	while (t && !y && (g = readdir(t))) {
+		if (!isdigit((unsigned char)g->d_name[0])) continue;
+		snprintf(p, sizeof p, "/proc/%s/task/%s/fd", pid, g->d_name); d = opendir(p);
+		while (d && !y && (e = readdir(d))) { snprintf(p, sizeof p, "/proc/%s/task/%s/fd/%s", pid, g->d_name, e->d_name); y = !stat(p, &st) && S_ISCHR(st.st_mode) && st.st_rdev == c->rdev; }
+		if (d) closedir(d);
+	}
+	if (t) closedir(t);
 	snprintf(p, sizeof p, "/proc/%s/maps", pid); FILE *f = y ? NULL : fopen(p, "r");
 	while (f && !y && fgets(l, sizeof l, f)) { unsigned ma, mi; unsigned long long in; y = sscanf(l, "%*s %*s %*s %x:%x %llu", &ma, &mi, &in) == 3 && in == c->ino && makedev(ma, mi) == c->dev; }
 	if (f) fclose(f);
 	return y;
 }
-/* the programs that have it, root's aside, ended; "all": every program of the accounts' own users (one can keep a file open where no process
-   shows it: sent to a socket nobody reads). How many; *roots: root's own that have it (Xorg on its way out) */
-static int end_holders(const card_t *c, int all, int *roots)
+/* the programs that have it ended, root's aside (Xorg on its way out); "all": every program of the accounts' own users (one can keep a file
+   open where no process shows it: sent to a socket nobody reads). How many */
+static int end_holders(const card_t *c, int all)
 {
-	DIR *d = opendir("/proc"); struct dirent *e; int n = 0; *roots = 0;
+	DIR *d = opendir("/proc"); struct dirent *e; int n = 0;
 	while (d && (e = readdir(d))) {
-		char p[300]; if (!isdigit((unsigned char)e->d_name[0]) || atoi(e->d_name) == getpid()) continue;
-		snprintf(p, sizeof p, "/proc/%s/status", e->d_name); FILE *s = fopen(p, "r"); char l[200]; unsigned u = 0; int dead = 0; if (!s) continue;
+		char p[300], l[200]; unsigned u = 0; int dead = 0; if (!isdigit((unsigned char)e->d_name[0])) continue;
+		snprintf(p, sizeof p, "/proc/%s/status", e->d_name); FILE *s = fopen(p, "r"); if (!s) continue;
 		while (fgets(l, sizeof l, s)) { if (!strncmp(l, "State:\tZ", 8)) dead = 1; if (sscanf(l, "Uid: %u", &u) == 1) break; }
-		fclose(s); if (dead) continue;
-		int acct = u >= 1001 && u <= 59999;   /* (rudolfd-users.inc: AU_FIRST, AU_LAST) */
-		if (!(all && acct) && !has_card(e->d_name, c)) continue;
-		if (u == 0) { ++*roots; continue; }
-		fprintf(stderr, "rudolf-display: %s was taken over by a program (process %s, user %u%s): ended\n", c->p, e->d_name, u, all ? "; every program of the accounts" : "");
-		if (!kill(atoi(e->d_name), SIGKILL)) n++;
+		fclose(s); if (dead || !u) continue;
+		if (!(all && u >= 1001 && u <= 59999) && !has_card(e->d_name, c)) continue;   /* (rudolfd-users.inc: AU_FIRST, AU_LAST) */
+		if (!kill(atoi(e->d_name), SIGKILL)) { n++; fprintf(stderr, "rudolf-display: Xorg has ended, and process %s of the user %u %s %s: ended\n", e->d_name, u, all ? "may still have" : "still had", c->p); }
 	}
 	if (d) closedir(d);
 	return n;
@@ -115,11 +119,13 @@ static int cards_cmd(const char *how)
 	if (open_) { int f = open(CARDS_OPEN, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0644); if (f >= 0) close(f); } else unlink(CARDS_OPEN);
 	n = cards(c, 16);
 	for (int i = 0; i < n; i++) if (chown(c[i].p, 0, open_ ? 44 : 0) || chmod(c[i].p, open_ ? 0666 : 0600)) { fprintf(stderr, "rudolf-display: %s: %s\n", c[i].p, strerror(errno)); if (!free_) rc = 1; }
+	int was[16], who = 0; for (int i = 0; free_ && i < n; i++) was[i] = card_taken(&c[i]);   /* (each looked at before anybody is ended: one program can have several) */
 	for (int i = 0; free_ && i < n; i++) {
-		int t = card_taken(&c[i]), who = 0, roots;   /* (up to 5 s: Xorg may be ending still; what holds it in no process's sight is looked for after 2) */
-		for (int k = 0; t && k < 100; k++) { who += end_holders(&c[i], k >= 40, &roots); usleep(50000); t = card_taken(&c[i]); }
-		if (t) { fprintf(stderr, "rudolf-display: %s is still driven by another program\n", c[i].p); rc = 1; } else if (who && !rc) rc = 4;
+		int t = 1;   /* (up to 5 s: Xorg may be ending still; what holds it in no process's sight is looked for after 2) */
+		for (int k = 0; k < 100; k++) { int left = end_holders(&c[i], t && k >= 40); if (left && was[i]) who = 1; t = card_taken(&c[i]); if (!t && !left) break; usleep(50000); }
+		if (t) { fprintf(stderr, "rudolf-display: %s is still driven by another program\n", c[i].p); rc = 1; }
 	}
+	if (who && !rc) rc = 4;
 	return rc;
 }
 /* the text console: 0 kept from drawing over the software display and from reading its keys; 1 as it was */

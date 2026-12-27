@@ -52,7 +52,7 @@ x_allow() {
 keys_evdev() { DISPLAY=:0 setxkbmap -rules evdev -model pc105 -layout us >/dev/null 2>&1 || echo "$(date) setxkbmap failed"; }
 # 1.6.5 (docs/plan-1.6.5.md Part 8): the graphics cards' own nodes (/dev/dri/card*) are everybody's only while Xorg drives the card; on the
 # software display nobody does, and they are root's alone (rudolf-display-user.inc, --cards). udev leaves them root's at start-up;
-# they are opened once Xorg answers, and closed when it has gone
+# they are opened once Xorg answers, and closed when it has gone (CARDSHUT: closed for a new Xorg that has not answered yet)
 cards_free() {
 	[ -e /run/rudolf/cards-open ] || [ -n "$CARDSHUT" ] || { rudolf-display --cards closed; return 0; }   # (never open to anybody yet: no more to do)
 	CARDSHUT=""; rudolf-display --cards free; case $? in 0) return 0;;
@@ -94,7 +94,7 @@ start_gpu() {
 	if [ -e /tmp/.X11-unix/X0 ] && kill -0 $XPID 2>/dev/null && rudolf-display --xsize >/dev/null 2>&1; then
 		# the chosen resolution and refresh rate: the monitor's mode of that size; a size the monitor does not
 		# have is scaled by the software display instead (Xorg's own scaling does not work on every card)
-		st "X server answers"
+		st "X server answers"; CARDSHUT=""   # (it drives the card: nobody else does)
 		rudolf-display --mode "$RES" "$FPS"; RC=$?; st "screen mode"
 		if [ $RC = 3 ]; then
 			REASON="the monitor has no $RES mode, so the software display scales the desktop"
@@ -249,7 +249,6 @@ display_restart() {
 	for i in $(seq 20); do kill -0 $XPID 2>/dev/null || pgrep -x Xorg >/dev/null || pgrep -x Xvfb >/dev/null || break; sleep 0.5; done
 	kill -9 $XPID 2>/dev/null; pkill -9 -x Xorg; pkill -9 -x Xvfb; sleep 0.5
 	rm -f /tmp/.X11-unix/X0 /tmp/.X0-lock
-	[ -z "$CARDSHUT" ] || cards_free   # (a program that slipped in all the same would keep the new Xorg off the card)
 	display_up
 }
 rm -f /run/rudolf/screen-restart

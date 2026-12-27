@@ -441,11 +441,12 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
   Closing it there too is left for when Xorg is built without root.
 - **How:** udev makes it root's; the session opens it once Xorg answers, before any desktop or program starts (`rudolf-display --cards open`), and closes it when Xorg
   has gone. udev's rule keeps to what the session said when a monitor comes or goes. Without udev (the way back to mdev) the session alone does it.
-- **When Xorg ends by itself** a program could have been quicker than the session. It is looked for and ended before the software display starts, also when it keeps
-  the card only by a piece of memory, or in a socket nobody reads (then every program of the accounts is ended: the display they were on has gone anyway). The health log says
-  so. A program that only has the card open is left alone. For a new resolution the card is closed before the old Xorg ends.
+- **When Xorg ends by itself** a program could be quicker than the session. So every program that still has the card open is ended before the software display
+  starts: the kernel does not show whether it had driven the card, and the display it was on has gone. Also one that keeps the card by a piece of memory or in a
+  thread of its own; if somebody still drives it after 2 s and no process shows it, every program of the accounts. A take-over is said in the health log.
+- **For a new resolution** the card is closed before the old Xorg ends, so nobody is quicker and nothing is ended.
 - **Nothing is added to a key, a frame or the software display's start** but one short program (some milliseconds).
-- **Tests:** `cardnode165_t.sh` (17, no card needed) and `wm165_t.py`'s part "cards" on each engine: the software display, Xorg, another resolution, sleep, and Xorg
+- **Tests:** `cardnode165_t.sh` (18, no card needed) and `wm165_t.py`'s part "cards" on each engine: the software display, Xorg, another resolution, sleep, and Xorg
   ending while a program tries for the card without a pause.
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
