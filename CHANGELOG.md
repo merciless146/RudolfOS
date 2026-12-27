@@ -46,9 +46,16 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 - Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
+- Security: **On the Native desktop, an app that opens a window while the screen is locked no longer gets what you type there**, so your password goes to the lock screen alone, and no app's window lies over it. The computer also no longer goes to sleep with your desktop still on the screen.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The native desktop's lock screen stays over everything and keeps the keyboard** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's first pull request; iso/sys/rudolf-native.c,
+  lock_on and what follows it). While the lock screen or the sign-in screen is up, a program's window that opens is made out of sight and given no keyboard (wm_manage, wm_focus,
+  _NET_ACTIVE_WINDOW, a frame shown any other way), and comes to the front once unlocked; a page's dialog waits too; a menu's kind of window, which no window manager is asked about, is
+  put under the lock screen as X tells of it (3 to 4 ms in the test) and the keyboard taken back from it. Started again, the desktop shows no window until it knows the session is not
+  locked. The lock screen is drawn before sleep is asked for, and the other monitors are covered with it, not up to half a second later. In 1.6.4 and before, a window that opened
+  while locked took the keyboard, and the password with it. Tests: lock165_t.sh (21 checks; lock165_out.py takes the guards out), lock165-check.yml.
 - **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
   in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
   the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a

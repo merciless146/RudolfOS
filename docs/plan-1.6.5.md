@@ -650,7 +650,8 @@ Who: Claude (Native's window manager), tests against Chromium's pictures as Part
 
 **Status.** **The design is written** (task CD, 2026-12-26, `comp165-design`): **[docs/compositor-1.6.5.md](compositor-1.6.5.md)**, no program changed. A thread of its own with its own connection to the X server; only
 what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
-section 18 the choices for the owner to overrule. Next, once it is merged: the lock screen by itself (its pull request 1), then the core, off by default. The switch and its fall-back are task CS's.
+section 18 the choices for the owner to overrule. The design is merged (#1583). **The lock screen by itself is built** (its pull request 1, `comp165-lock`, 2026-12-26): no window shown over the lock screen or given its keyboard, asleep only with the lock screen drawn (its section 19; `lock165_t.sh`,
+21 checks). Next: the core, off by default. The switch and its fall-back are task CS's.
 
 ### Part 12. Dasher: Rudolf OS's own email app (the owner, 2026-12-21)
 The owner, 2026-12-21: "Would an E-mail service for Rudolf be possible?", then, of the two kinds offered (an app for one's own
