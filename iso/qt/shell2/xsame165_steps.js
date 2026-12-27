@@ -7,7 +7,7 @@
 // (no // comments in the page's code: Native's test gives it as one line)
 const STEPS = String.raw`(function(){
  const wait=ms=>new Promise(r=>setTimeout(r,ms)),until=async(f,ms)=>{const t=Date.now();while(Date.now()-t<(ms||12000)){let r=null;try{r=await f()}catch(e){}if(r)return r;await wait(25)}return null};
- const T=async o=>(await(await fetch('/api/test/xsame',o?{method:'POST',headers:{'X-Rudolf-Token':RD.token},body:JSON.stringify(o)}:{headers:{'X-Rudolf-Token':RD.token}})).json());
+ const T=async o=>{const r=await(await fetch('/api/test/xsame',o?{method:'POST',headers:{'X-Rudolf-Token':RD.token},body:JSON.stringify(o)}:{headers:{'X-Rudolf-Token':RD.token}})).json();r.stick=Object.fromEntries(Object.entries(r.drv||{}).filter(([k])=>/^.media.stick.[^/]+$/.test(k)));return r};
  let X=null;const DOC=()=>homePath('DOCUMENTS'),DL=()=>homePath('DOWNLOADS');
  const exp=async()=>{if(X&&X.el.isConnected)return X;X=typeof OA=='object'&&OA.main&&OA.main.app=='explorer'?OA.main:explorer(homePath());await wait(500);return X};
  const S_=()=>X.body.querySelector('.stat'),stat=()=>S_().textContent,key=(k,o)=>X.body.querySelector('.xc').dispatchEvent(new KeyboardEvent('keydown',Object.assign({key:k,bubbles:true,cancelable:true},o||{})));

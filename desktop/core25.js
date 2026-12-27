@@ -137,7 +137,7 @@ let lastFullWarn=0;function storageFull(){if(Date.now()-lastFullWarn<20000)retur
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
 async function storageInfo(){let e={};try{e=await navigator.storage.estimate()}catch(x){}return{used:e.usage||0,quota:e.quota||0}}
 /* ---------- file system persistence ---------- */
-var FSLOADED=false,HOME=null,KEY=null,fsTimer=0,fsDirty=false,homeChain=Promise.resolve();
+var FSLOADED=false,HOME=null,KEY=null,fsTimer=0,fsDirty=false,homeChain=Promise.resolve(),HOMEBAD=false;   /* (HOMEBAD: the last save of the home was not stored: 1.6.5, xsame165.js rpWritten) */
 const HOMESUB=['DESKTOP','DOCUMENTS','PICTURES','MUSIC','VIDEOS','DOWNLOADS'];
 /* where downloads are: 1.5.5, each account's own C:\USERS\<name>\DOWNLOADS, encrypted with its home folder (1.2.7 to
    1.5.4: C:\DOWNLOADS, one folder for every account). Oracle saves there, and files over 1.5 MB stay on the disk in the
@@ -208,7 +208,7 @@ addEventListener('pagehide',()=>{fsFlush()});
 function homeSave(){if(!USER||!HOME||USER.r=='guest'||!IDB.db)return;
  const U=fs['C:'].USERS;if(U[uname()]!==HOME){for(const k in U)if(U[k]===HOME)delete U[k];U[uname()]=HOME}
  const json=JSON.stringify(HOME),id=uid(),key=KEY,fk=!!FKRAW;
- homeChain=homeChain.then(async()=>{try{if(key){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(json));await kvPutNow('home:'+id,fk?{v:1,k:'f',iv,ct}:{v:1,iv,ct})}else await kvPutNow('home:'+id,{v:1,plain:json})}catch(e){console.warn('home save',e)}})}
+ homeChain=homeChain.then(async()=>{try{if(key){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(json));if(await kvPutNow('home:'+id,fk?{v:1,k:'f',iv,ct}:{v:1,iv,ct})===false)throw new Error('not stored')}else if(await kvPutNow('home:'+id,{v:1,plain:json})===false)throw new Error('not stored');HOMEBAD=false}catch(e){HOMEBAD=true;console.warn('home save',e)}})}
 function defaultHome(){const h={};HOMESUB.forEach(s=>h[s]={});h.DOCUMENTS['WELCOME.TXT']='Welcome to your Rudolf OS home folder.\n\n'+(typeof acWelcomeText=='function'&&USER?acWelcomeText(USER):'Files you keep here are stored encrypted.\n');return h}
 async function homeLoad(pw){const id=uid();let obj=null;
  if(USER.r=='guest'){obj=defaultHome()}

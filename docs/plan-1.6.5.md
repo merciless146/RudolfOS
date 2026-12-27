@@ -1840,6 +1840,20 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
    **After it, from its review (2026-12-26): hidden files and links go with a folder.** Built (branch `fix165-hidden-kept`): a folder that is
    renamed, moved or put in the Trash is renamed on the disk whole, and one merged by a move stays while something is left in it. **Still open:**
    copying a folder leaves out what File Explorer does not show, without saying so.
+   - j. **What lost files, in copies and moves asked about or not** (task FT, 2026-12-27, branch ft165-lost; the owner the same day: at once, beside the second PR; found by the second look at it, all of it in
+     1.6.4 stable too). Built:
+     1. `fs/tree` left out what is in the folders past the 64 it kept waiting. All of them now; "more":true when the list is not whole (20,000 entries, or a path too long to follow). A copy, or a move to
+        another drive, is refused then ("copy the folders in it one after the other"); a move within its own drive is one rename and goes as ever. The shared folders' sync (`linux26.js`, accounts not on the
+        disk) does nothing with a list that is not whole: it took what was missing for deleted.
+     2. A move from a drive into the home: read, checked, put into the page, **written to the home's disk and that waited for**, and only then deleted on the drive; a folder of which one file was not
+        written stays whole on the drive, and Cancel until then takes the new ones away again. Deleted is only what was copied, not what the folder holds by then.
+     3. "Documents" (Desktop, Pictures and the others) put into the home folder is a name that is there: asked about within the home, kept beside from a drive.
+     4. `fs/move` and `fs/copy` never go over a file that came between the look and the rename (RENAME_NOREPLACE; a drive that cannot is looked at once more, as before).
+     5. A text not in UTF-8, or with a byte order mark, arrives as it was. Notepad shows the older encoding as Windows' Western European one and says that saving writes UTF-8.
+     - **Choices for the owner to overrule:** a folder too large to be listed is refused, not copied in part; a move into the home takes as long as the save does, its window open until then.
+     - **Left:** a folder on a drive that the account may not open is still left out of a copy without a word (a move leaves it, and its folder, where they are); Upload and Extract still change a text
+       that is not UTF-8 (the file it came from stays); Guest's home is kept nowhere, so what a guest moves into it goes at sign-out.
+     - Tests: `xlost165_t.js` 21/21 (main: 5), `xlost165_ci.py` 20/20 (Lite), `native/xlost165_t.js` 20/20, `host/xlost165_t.sh` 10/10 of rudolfd's own answers (main: 3), then the page's 21 against them.
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
    copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
    sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.
