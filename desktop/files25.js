@@ -204,6 +204,8 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   tab:d=>{ti=(ti+d+tabs.length)%tabs.length;draw()},newTab:()=>newTab(),closeTab:()=>closeTab(ti),folder:()=>{const pn=P();if(pn.special||pn.remote&&(pn.remote.ro||!pn.rItems))return say(T_('A new folder cannot be made here.'),true);create(1)},hid:()=>HK.toggle()});
  /* (1.6.5 Part 18, item 1: hidden files where they are, hid165.js) */
  const HK=hidKit(W,{P,say,pick:PICK,tabs:()=>tabs,ti:()=>ti,draw,go,openRemote,paths:pn=>selPaths(pn),mark:()=>markSel(),row:(pn,k)=>pn.remote?panesEl.querySelector(`tr[data-k="${CSS.escape(k)}"]`):xRowEl(pn,k),undo:o=>undo.push(o),back:()=>XK.back(),props:(pn,i)=>rProps(pn,i),bring:(pn,l)=>remoteImport(pn,l)});
+ /* (1.6.5 Part 18, item 5 a: the address as buttons, xpath165.js) */
+ const XP=xpKit(W,{q,P,go,openRemote,say,list:()=>XK.list(),hid:()=>!PICK&&hidCan()&&hidOn()});
  /* 1.6.4 (Part 18, item 2): a disc going in or coming out redraws the places (devices26.js passes the events on) */
  const dvLive=()=>{if(!W.el.isConnected){removeEventListener('rudolf-drive',dvLive);return}drawSide()};addEventListener('rudolf-drive',dvLive);
  const dirOfP=pn=>pn.remote?null:node(pn.path);
@@ -354,7 +356,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   const tb=q('.xtabs');tb.replaceChildren();tabs.forEach((t,i)=>{const pn=t.panes[t.act];const b=document.createElement('div');b.className='xtab'+(i==ti?' on':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',i==ti);b.tabIndex=0;b.innerHTML=ttUi`<span></span><button aria-label="Close tab">✕</button>`;
    b.querySelector('span').textContent=pn.remote?pn.remote.label:pn.special=='network'?'Network':pn.special=='recent'?'Recent':pName(pn.path,'C:');b.onclick=()=>{ti=i;draw()};b.onauxclick=e=>{if(e.button==1)closeTab(i)};b.querySelector('button').onclick=e=>{e.stopPropagation();closeTab(i)};tb.appendChild(b)});
   const nb=document.createElement('button');nb.className='xtnew';nb.textContent='+';nb.title='New tab (Ctrl+T)';nb.setAttribute('aria-label','New tab');nb.onclick=()=>newTab();tb.appendChild(nb);
-  const pn=P();ad.value=pn.remote?(pn.remote.hid?HK.where(pn):pn.remote.share?pn.remote.label+pn.remote.path.slice(pn.remote.root.length).replace(/\//g,'\\'):pn.remote.path):pn.special=='network'?'Network':pn.special=='recent'?'Recent files':pShowD(pn.path);  W.setTitle(PICK?PICK.title:'File Explorer - '+ad.value);q('.sr').value=pn.filt;q('.deep').checked=pn.deep;q('.dty').value=pn.dtype||'';q('.dmo').value=pn.dmod||'';q('.dty').hidden=q('.dmo').hidden=!pn.deep;q('.vw').value=pn.view;sortSync(pn);q('.so').value=pn.sk;const sod=q('.sod');sod.textContent=pn.sd>0?'↑':'↓';sod.title=pn.sd>0?'Ascending (A to Z, oldest, smallest first): click for descending':'Descending (Z to A, newest, largest first): click for ascending';q('.so').disabled=sod.disabled=!!(pn.remote||pn.special);q('.pv').setAttribute('aria-pressed',preview);
+  const pn=P();XP.at(pn.remote?(pn.remote.hid?HK.where(pn):pn.remote.share?pn.remote.label+pn.remote.path.slice(pn.remote.root.length).replace(/\//g,'\\'):pn.remote.path):pn.special=='network'?'Network':pn.special=='recent'?'Recent files':pShowD(pn.path));  W.setTitle(PICK?PICK.title:'File Explorer - '+ad.xat);q('.sr').value=pn.filt;q('.deep').checked=pn.deep;q('.dty').value=pn.dtype||'';q('.dmo').value=pn.dmod||'';q('.dty').hidden=q('.dmo').hidden=!pn.deep;q('.vw').value=pn.view;sortSync(pn);q('.so').value=pn.sk;const sod=q('.sod');sod.textContent=pn.sd>0?'↑':'↓';sod.title=pn.sd>0?'Ascending (A to Z, oldest, smallest first): click for descending':'Descending (Z to A, newest, largest first): click for ascending';q('.so').disabled=sod.disabled=!!(pn.remote||pn.special);q('.pv').setAttribute('aria-pressed',preview);
   prevEl.style.display=preview?'':'none';drawSide();xvKeep();panesEl.replaceChildren();T().panes.forEach((pp,i)=>panesEl.appendChild(drawPane(pp,i)));panesEl.classList.toggle('split',T().panes.length>1);updPrev();updStat();
   /* (1.6.3 Part 22: the chooser's bar follows every draw -- its chosen names, and whether Open is offered) */
   if(W.__xpk&&W.__xpk.sync)W.__xpk.sync();
@@ -714,12 +716,12 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  q('.nf').onclick=()=>create(1);q('.nt').onclick=()=>create(0);q('.cu').onclick=doCut;q('.cp').onclick=doCopy;q('.ps').onclick=doPaste;q('.rn').onclick=doRename;q('.dl').onclick=doDelete;q('.un').onclick=doUndo;q('.zp').onclick=doZip;q('.ul').onclick=()=>q('.fi').click();q('.dn').onclick=doDown;
  q('.so').onchange=e=>{const pn=P(),k=e.target.value;sortTo(pn,k,k=='date'||k=='size'?-1:1)};q('.sod').onclick=()=>{const pn=P();sortTo(pn,pn.sk,-pn.sd)};
  q('.vw').onchange=e=>{P().view=e.target.value;S.xview=e.target.value;draw()};q('.pv').onclick=()=>{preview=!preview;S.xprev=preview;draw()};q('.spl').onclick=toggleSplit;
- ad.onkeydown=e=>{if(e.key=='Enter'){const v=ad.value.trim();
+ ad.onkeydown=e=>{if(e.key=='Enter'){const v=ad.value.trim();XP.went();
   /* 1.5.6: a folder of this computer typed as an address (as an app's Properties shows it), when Rudolf OS can show it */
   if(window.xNetAddr&&xNetAddr(v,W.xNetApi))return;   /* 1.6.2 (Part 35): \\server\share, smb://server/share */
   if(RD&&v.startsWith('/')){const pth=v.replace(/\/+$/,'')||'/';openRemote(P(),{dev:'path',root:pth,path:pth,label:pth.split('/').pop()||'/',ro:!/^\/media\//.test(pth)});return}
   if(HK.addr(v))return;
-  const p=resolve(v||(CHOME?'Home':'C:\\'),fsTop());if(!go(P(),p))ad.value=pShow(P().path)}};
+  const p=resolve(v||(CHOME?'Home':'C:\\'),fsTop());if(!go(P(),p)){ad.value=pShow(P().path);XP.stay()}}};
  let srT=0;q('.sr').oninput=e=>{clearTimeout(srT);P().filt=e.target.value;   /* (1.6.4: kept at once, only the drawing waits: a redraw meanwhile, a drive plugged in, wiped what was typed) */
   srT=setTimeout(()=>{draw();q('.sr').focus()},200)};q('.deep').onchange=e=>{P().deep=e.target.checked;draw()};q('.dty').onchange=e=>{P().dtype=e.target.value;draw()};q('.dmo').onchange=e=>{P().dmod=e.target.value;draw()};
  EXPL.add(draw);W.refresh=draw;W.openRemote=r=>openRemote(P(),r);

@@ -1098,6 +1098,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    From Part 18's item 5 b and c (task FX, 2026-12-26): every key of `desktop/xkeys165.js`'s heading, the row the keys are at drawn with a dotted frame
    when it is not the one chosen, the keyboard back in the list after a folder opened, a menu, a question or a name typed. The test to pass:
    the steps of `iso/qt/shell2/xkeys165_steps.js`.
+   From Part 18's item 5 a (task FX, 2026-12-26): the address as buttons, their lists (which scroll: more than a menu's 24 rows), "…", the text box at the empty rest and
+   at Ctrl+L. The test to pass: the steps of `iso/qt/shell2/xpath165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
@@ -1500,8 +1502,16 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      a row**. In a folder of thousands too, where most rows are not made (`xbig165.js` showKey), in Recent, on a drive, and in
      the native desktop's app window. In Chromium mode a key the browser keeps for itself is left alone and Help says so.
    - d. Help's File Explorer page lists the keys.
-   - **b, c and d: built (task FX, 2026-12-26, branch fx165-order-keys).** `desktop/xkeys165.js`. **Left: a**, the path as buttons, its own PR (Ctrl+L, Alt+D
-     and F4 go to the text box of today, Esc puts it back).
+   - **a: built (task FX, 2026-12-26, branch fx165-order-path): item 5 is whole.** `desktop/xpath165.js`.
+     - The › after a folder lists the folders **in** it, so those beside the next name (as Windows'), the one on the way ticked; one is there after the folder shown too,
+       when it has folders. What does not fit goes behind a "…" at the left, nearest first; the last name is always there. No › after Recent and Network.
+     - The text box of before is still there under the buttons, holding the whole address, so whatever read or filled it still does. Enter now gives the list the
+       keyboard. **Found and mended:** a redraw (another window's change) put the address back over what was being typed.
+     - The list is the window's own, not `cmenu`: a menu of the native desktop holds 24 rows and does not scroll. It stays inside the window on all three.
+     - By the keyboard, and said to a screen reader: a group "Where you are" with one stop for Tab, the folder shown as the current one, the lists with their count.
+     - Tests: `xpath165_t.js` 41/41, `xpath165_ci.py` 34/34 (Lite), `native/xpath165_t.js` 36/36 (Native, 0.23 % of the pixels), in `xfer-check.yml`. A folder of
+       20,001 folders: its list opens in 64 ms.
+   - **b, c and d: built (task FX, 2026-12-26, branch fx165-order-keys).** `desktop/xkeys165.js`. (Ctrl+L, Alt+D and F4 go to the text box, Esc puts it back.)
      - **Found on the way, and the reason the keys felt broken:** every redraw replaced the list, and the keyboard was lost with it: after opening a
        window, a folder or a tab no key did anything until a click. It is kept now over every redraw, in the list and in the places at the left.
      - All the keys of c, in the home, Recent, a search, a drive (where Alt+arrows, Ctrl+T, W and F did nothing before) and a chooser (which gets none that
