@@ -87,7 +87,7 @@ put suspend-cmd "DISPLAY=$DSP $T/lockprobe see 0.02 640,60 900,700 > $T/asleep";
 ok "15. asleep after a while: the lock screen is on the screen when sleep is asked for" "$([ "$(head -1 $T/asleep | cut -d' ' -f3-)" = "$L" ] && [ "$(wc -l < $T/asleep)" = 2 ] && echo 1)" "$(cat $T/asleep) for $L"
 w8 pwfield 200; nap 1; pw; xdotool key Return; unlock; nap 1; rm -f $T/asleep
 hit() { grep "^hit $1 " $D/state | head -1 | awk '{print int($4 + $6 / 2), int($5 + $7 / 2)}'; }; btn() { grep "^$1 " $D/state | head -1 | cut -d' ' -f3-; }
-xdotool mousemove $(hit qs) click 1; w8 '[ -n "$(btn "flybtn power")" ]' 60; xdotool mousemove $(btn "flybtn power") click 1; w8 '[ "$(st power)" = 1 ]' 60; nap 0.5; xdotool mousemove $(btn "pwrbtn suspend") click 1; w8 '[ -s $T/asleep ]' 100
+xdotool mousemove $(hit qs) click 1; w8 '[ -n "$(btn "flybtn power")" ]' 60; xdotool mousemove $(btn "flybtn power") click 1; w8 '[ "$(st power)" = 1 ] && case $(btn "pwrbtn suspend") in ""|"0 0") false;; esac' 200; nap 0.5; xdotool mousemove $(btn "pwrbtn suspend") click 1; w8 '[ -s $T/asleep ]' 100
 ok "16. Sleep in the power dialog: the same" "$([ "$(head -1 $T/asleep | cut -d' ' -f3-)" = "$L" ] && [ "$(wc -l < $T/asleep)" = 2 ] && echo 1)" "$(cat $T/asleep) for $L"
 w8 pwfield 200; nap 1; pw; xdotool key Return; unlock; nap 1
 # ---- the desktop ended and started again while locked
