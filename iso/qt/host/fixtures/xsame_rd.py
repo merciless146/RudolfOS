@@ -2,17 +2,18 @@
 # (Lite) and iso/qt/native/xsame165_t.js (Native), in same_rd.py (DIR/xsame): the account's home is real files in DIR/dh/ACCOUNT, and
 #   POST home/copy, home/rename (409 where the name is taken, unless replace=1; 404; a file's time kept; replace=1 noted), GET home/hash (SHA-256)
 #   and home/stat answer as rudolfd-home.inc does (checked against the real one: iso/qt/host/homeapi_t.sh, 43 to 45);
-#   POST fs/write and GET fs/list of /media/stick, one drive kept in memory (fs/write goes over a file, as rudolfd.c's does).
+#   the drives in /media: xsdrv_rd.py's.
 # Faults, for each step stopped halfway: POST test/xsame {"faults": [{"w": "home/rename", "has": "part of the query", "skip": N, "times": M,
 #   "do": "full" (507) | "err" (500) | "gone" (no answer, not done) | "lost" (done, but no answer) | "bad" (done, a byte changed) | "slow", "s": SECONDS}]}.
 # POST test/xsame {"reset"}: the files; {"put": {PATH: TEXT}}, {"rm": [PATH]}: what a Linux app does; GET: {"files": {PATH: TEXT or "sha:.. n"}, "log", "stick"}.
 import base64, hashlib, json, os, shutil, threading, time
 from urllib.parse import parse_qs, unquote
+from xsdrv_rd import Drives
 ACCT = 'uAnnA1b2'; BIG = 2 * 1024 * 1024
 FIRST = ('Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Games', 'Drive C', 'Programs')
 class XSame:
-    def __init__(s, D): s.D = D; s.L = threading.RLock(); s.root = os.path.join(D, 'dh', ACCT); s.set0()
-    def set0(s): s.faults = []; s.log = []; s.stick = {'/media/stick/a.txt': b'the stick\'s own'}
+    def __init__(s, D): s.D = D; s.L = threading.RLock(); s.root = os.path.join(D, 'dh', ACCT); s.dr = Drives(D); s.dr.reset(); s.set0()
+    def set0(s): s.faults = []; s.log = []
     def w(s, p, b, t=None):
         f = os.path.join(s.root, p); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'wb').write(b if isinstance(b, bytes) else b.encode())
         if t: os.utime(f, (t, t))
@@ -47,7 +48,7 @@ class XSame:
                 if f.get('times', 1) <= 0: continue
                 f['times'] = f.get('times', 1) - 1; return f
         return None
-    def handle(s, m, w, q, b):
+    def handle(s, m, w, q, b, head={}):
         """(code, answer), 'gone' (no answer at all), or None when it is not one of these"""
         a = parse_qs(q)
         if w == 'test/xsame':
@@ -55,14 +56,20 @@ class XSame:
                 if m == 'POST':
                     o = json.loads(b or b'{}')
                     if o.get('reset'): s.set0(); s.files()
+                    s.dr.test(o)
                     if 'faults' in o: s.faults = o['faults']
                     if o.get('zero'): s.log = []
                     for p, t in (o.get('put') or {}).items(): s.w(p, t)
                     for p in o.get('rm') or []: os.unlink(os.path.join(s.root, p))
-                return 200, {'ok': True, 'files': s.tree(), 'log': s.log, 'stick': {k: v.decode() for k, v in s.stick.items()}}
-        if w == 'fs/list' and (a.get('path') or [''])[0] == '/media/stick':
-            return 200, {'ok': True, 'items': [{'name': k.split('/')[-1], 'dir': False, 'size': len(v), 'mtime': 1.75e12} for k, v in s.stick.items()]}
-        if w == 'fs/write' and (a.get('path') or [''])[0].startswith('/media/stick/'): s.stick[a['path'][0]] = b or b''; return 200, {'ok': True, 'size': len(b or b'')}
+                return 200, {'ok': True, 'files': s.tree(), 'log': s.log, 'stick': {k: v for k, v in s.dr.files().items() if k.count('/') == 3 and k.startswith('/media/stick/') and k[-1] != '/'}, 'drives': s.dr.files(), 'dtrash': s.dr.trash()}
+        if s.dr.mine(w, q):
+            with s.L: f = s.fault(w + ('?' if w == 'fs/trash' and m != 'POST' else ''), q); s.log.append(m + ' ' + w + ' ' + unquote(q))
+            if f and f['do'] == 'slow': time.sleep(f['s']); f = None
+            if f and f['do'] == 'gone': return 'gone'
+            if f and f['do'] in ('full', 'err'): return (507, {'ok': False, 'error': 'the drive is full'}) if f['do'] == 'full' else (500, {'ok': False, 'error': 'Input/output error'})
+            r = s.dr.handle(m, w, q, b, head, f); return 'gone' if f and f['do'] == 'lost' else r
+        if w == 'home/link': return 200, {'ok': True, 'url': '/api/test/xfile?' + q}   # (a large file's /dlf/ link)
+        if w == 'test/xfile': f = s.at(a, 'path'); return (200, open(f, 'rb').read()) if f and os.path.isfile(f) else (404, b'')
         if not w.startswith('home/'): return None
         if w == 'home/tree' and (a.get('part') or [''])[0] == 'first':   # (rudolfd's part=first: the desktop's own folders whole and the files at the top; any other folder is read when it is opened)
             items = []

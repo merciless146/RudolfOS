@@ -58,12 +58,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('...the file over 256 MB and the unreadable one are left out, and said so', !trip['VIDEO.MP4'] && !trip['LOCKED.TXT'] && /Left out 2/.test(s) && /video\.mp4 \(over 256 MB\)/.test(s) && /locked\.txt \(could not be read\)/.test(s), s);
   ok('...the big file was not even read', M.reads == 41, M.reads);   // 40 notes + the unreadable one
   // 2. the same folder again: a name of its own
-  await pick('Trip'); await done(); D = await dl();
-  ok('copying it again makes "TRIP - COPY", leaving the first', D.TRIP && D['TRIP - COPY'] && n(D['TRIP - COPY']) == 40, Object.keys(D));
+  // (1.6.5 Part 18, item 7: asked now; Keep both is what it did before)
+  await pick('Trip'); for (let i = 0; i < 60 && !await q("!!document.querySelector('.rpq .rpk')"); i++) await wait(100); await q("(()=>{const b=document.querySelector('.rpq .rpk');b&&b.click();return !!b})()"); await wait(300); await done(); D = await dl();
+  ok('copying it again, Keep both, makes "TRIP - COPY", leaving the first', D.TRIP && D['TRIP - COPY'] && n(D['TRIP - COPY']) == 40, Object.keys(D));
   // 3. Cancel halfway
-  M.slow = 150; await pick('Trip'); await wait(1600);
+  await q("(()=>{const d=node(downloadsPath());delete d.TRIP;delete d['TRIP - COPY'];return 1})()"); M.slow = 150; await pick('Trip'); await wait(1600);
   await q("(()=>{const b=wins.find(w=>w.app=='explorer').body.querySelector('.rcx');b&&b.click();return !!b})()"); await done(); M.slow = 0;
-  D = await dl(); s = await st(); const part = D['TRIP - COPY 2'] || {};
+  D = await dl(); s = await st(); const part = D.TRIP || {};
   ok('Cancel stops the copy and keeps what was copied so far', n(part) > 0 && n(part) < 40 && /Stopped: \d+ of 41 files copied\. Left out 2/.test(s), [n(part), s]);
   // 4. too big for the storage: refused before anything is copied
   await q("navigator.storage.estimate=async()=>({usage:0,quota:5});1"); const before = M.reads;

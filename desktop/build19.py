@@ -33,6 +33,7 @@ mods.insert(mods.index('files25.js'),'xlist165.js')   # 1.6.5 (docs/plan-1.6.5.m
 mods.insert(mods.index('files25.js'),'xkeys165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 18, item 5): File Explorer's keyboard (before files25.js, which calls it)
 mods.insert(mods.index('files25.js'),'hid165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 18, item 1): hidden files shown where they are (before files25.js, which calls it; xfer61.js, winec165.js, fswatch64.js and trash64.js call it when it runs)
 mods.insert(mods.index('files25.js'),'xsame165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 18, item 7): a name that is there already, replace, skip or keep both (rpXfer, before files25.js and deskxfer61.js, which call it; its trSave before home56.js wraps it)
+mods.insert(mods.index('xsame165.js')+1,'xsdrv165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 18, item 7): the same where a drive, a share, a phone or a cloud takes part, and Upload (after xsame165.js; xfer61.js and files25.js call it when they run)
 mods.insert(mods.index('desk54.js')+1,'deskxfer61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 28): File Explorer to the desktop, dragging and Paste
 mods.insert(mods.index('hotspot59.js')+1,'vpn62.js')   # 1.6.2 (docs/plan-1.6.2.md Part 33): the VPN (Settings › Network, after Share this connection; the network pop-up)
 mods.insert(mods.index('vpn62.js')+1,'netportal63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 24): networks that ask you to sign in first (the icon's mark, the pop-up, the sign-in window, Settings › Privacy)

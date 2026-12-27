@@ -22,7 +22,7 @@ static void req1(const char *a)
 	if (body) { FILE *f = fopen(body, "rb"); if (f) { r.body = malloc(1 << 20); r.blen = fread(r.body, 1, 1 << 20, f); fclose(f); } }
 	char tf[] = "/tmp/fsuser-XXXXXX"; r.fd = mkstemp(tf); unlink(tf);
 	if (!strncmp(w, "fs/", 3)) api_fs(&r, w + 3);
-	lseek(r.fd, 0, SEEK_SET); static char b[1 << 20]; ssize_t n = read(r.fd, b, sizeof b - 1); close(r.fd); b[n > 0 ? n : 0] = 0;
+	lseek(r.fd, 0, SEEK_SET); static char b[4 << 20]; ssize_t n = read(r.fd, b, sizeof b - 1); close(r.fd); b[n > 0 ? n : 0] = 0;
 	char *e = strstr(b, "\r\n"), *bd = strstr(b, "\r\n\r\n"); printf("%.*s|%s\n", e ? (int)(e - b) : 0, b, bd ? bd + 4 : "");
 	free(r.body);
 }

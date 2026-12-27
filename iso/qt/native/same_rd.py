@@ -146,7 +146,7 @@ class H(http.server.BaseHTTPRequestHandler):
         u, _, q = self.path.partition('?'); b = self.body() if m == 'POST' else b''
         if u.startswith('/api/'):
             note('%s %s%s' % (m, u[5:], '?' + q if q else ''))
-            if self.headers.get('X-Rudolf-Token') != TOK: return self.err(403, 'missing token')
+            if self.headers.get('X-Rudolf-Token') != TOK and u != '/api/test/xfile': return self.err(403, 'missing token')
             return self.api(m, u[5:], q, b)
         if u == '/v1/forecast':   # (Open-Meteo for Native: RUDOLF_WX_BASE; Standard's page gets the same through Playwright)
             note('WX ' + q)
@@ -233,9 +233,9 @@ class H(http.server.BaseHTTPRequestHandler):
             r = DRIVES.test(m, b) if w == 'test/drives' else DRIVES.handle(m, w, q, b)
             if r: return self.j(r[1], r[0])
         if rd('xsame') is not None:   # (1.6.5 Part 18, item 7: fixtures/xsame_rd.py)
-            r = XSAME.handle(m, w, q, b)
+            r = XSAME.handle(m, w, q, b, self.headers)
             if r == 'gone': self.close_connection = True; return None
-            if r: return self.j(r[1], r[0])
+            if r: return self.j(r[1], r[0]) if isinstance(r[1], dict) else self.send(r[0], r[1], 'application/octet-stream')
         if rd('hid') is not None:   # (1.6.5 Part 18, item 1: fixtures/hid_rd.py)
             r = XHID.handle(m, w, q, b)
             if r == 'gone': self.close_connection = True; return None

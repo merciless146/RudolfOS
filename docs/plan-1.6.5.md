@@ -1579,7 +1579,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      - **Mended with it:** Upload onto a drive went over a file (keeps both now); a file over 1.5 MB dropped on a folder not read yet went over the one there (the folder is read
        first); on Native the Trash's list, kept by each window for itself, lost what another window had put in (`trSave` puts them together now), and the clean-up of
        `.Trash` reads the stored list too.
-     - **Left for the second PR:** the drives, shares, phones and clouds (`xfer61.js` xfRun, in both directions), Upload's question, and the native desktop's own Paste menu, which a
+     - **Left for the second PR (built since, j below, but for Native's Paste menu):** the drives, shares, phones and clouds (`xfer61.js` xfRun, in both directions), Upload's question, and the native desktop's own Paste menu, which a
        hidden page does (a question there would never be seen, so it keeps both as before).
      - **Found, not changed** (all in `home56.js` hdSync, the save: a PR of its own, with a review): (1) a large file moved or renamed within the home is copied and the first one put into
        `.Trash`, where one rename would do: twice the space for a while, slow for a film. (2) Its copy, and its move out of the Trash, carry replace=1, so a file another program made
@@ -1587,6 +1587,26 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        (Lua, a .BAT) can leave the Trash's entry of a file that is only on the disk pointing at the new one.
      - Tests: `xsame165_t.js` 49/49 (on main it stops at the first question), `xsame165_ci.py` 45/45 (Lite), `native/xsame165_t.js` 46/46 (Native), `homeapi_t.sh` 43 to 45 (the real
        rudolfd). 5,000 small files copied: 11.0 to 11.7 s (main 10.4 to 11.8); one of 2 GB: 1.3 s (main 1.2 to 1.4). 2,000 replaced in a merge: about 25 s against the stand-in.
+   - j. **The second of two is built: the drives, shares, phones, clouds and Upload** (task FT, 2026-12-27, branch ft165-drives), `desktop/xsdrv165.js` (rpDrive), called by
+     `xfer61.js` xfRun and by both Uploads; where no name is taken they go on as before. The order of steps is g's:
+     - **A drive with a Trash:** N to the folder as "a (new k3x9z).txt" (a rename where the source is on the same drive); its SHA-256 the source's; the folder read again: O is what the question
+       showed; O to the drive's Trash (fs/trash); the source looked at once more (gone with O: the two were one file, by a link: O goes back); N to the name (fs/move). If it cannot be: O back.
+     - **No Trash:** the same with O as "a (old k3x9z).txt", deleted once N has its name. If the computer stops in between, both are there, whole, under names that say what they are.
+     - **Into a home on the disk:** N whole and compared in `.Trash/new-STAMP`, then g's steps 3 to 6 (`xsame165.js` rpDisk).
+     - **A copy** does this file by file; one that is stopped keeps what it did. **A move** brings everything across first, then changes the names, then removes each original whose new file is in
+       place; stopped or failed before the names, what came across is taken away and nothing was moved.
+     - FAT sticks have a Trash (rudolfd's, `trash164_t.sh`), so b's list of places without one is: a share, a phone, a cloud, Guest, a drive whose top this account may not write.
+     - **rudolfd was not as f and g said, and is now:** fs/move and fs/copy looked for the name and then renamed over whatever was there by then; the rename itself refuses now (RENAME_NOREPLACE).
+       fs/tree kept at most 64 folders waiting and left out what was in the others: a copy of a folder with 100 folders in it had the files of 64, without a word. It looks into all of them, and
+       says "more" when it stops at 20,000 entries; such a folder is refused.
+     - **Mended in every transfer:** two names of one folder that are one name on the drive went over each other (xfRName writes small letters, so "Notes.txt" and "NOTES.TXT" from the home met on
+       any drive), and a move then deleted both originals; a move from a drive into the home deleted the originals before the home was written; a folder "Documents" put into the home folder was
+       another folder in the page and the same one on the disk.
+     - **Open:** the native desktop's own Paste menu (a hidden page does it, and cannot ask: both are kept); a folder that a drive's user may not read is left out of a copy without a word;
+       a file from a drive has the time of its copying as Modified in a home on the disk (home/write takes no time); xfCName cuts a name at 60 characters, its ending with it.
+     - Tests: `xsdrv165_t.js` 58/58 (each step made to fail in turn, the stick pulled out, the page gone at each step, 2,000 files merged), Lite 56/56, Native 57/57 (the question
+      0.13 % from Chromium's picture), `xsdrv165_t.sh` 20/20 against the real rudolfd (ext4, NTFS, no Trash; FAT where the kernel has it). 5,000 small files from one drive to another: 18.4 to 19.9 s
+       (main 18.3 to 18.7); one of 2 GB: 114 s (main 109), against the stand-in; 2,000 replaced in a merge: about 51 s there.
    **After it, from its review (2026-12-26): hidden files and links go with a folder.** Built (branch `fix165-hidden-kept`): a folder that is
    renamed, moved or put in the Trash is renamed on the disk whole, and one merged by a move stays while something is left in it. **Still open:**
    copying a folder leaves out what File Explorer does not show, without saying so.

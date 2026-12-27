@@ -42,13 +42,27 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Changed: **File Explorer says how much room is left on the disk you are looking at**, a USB stick's own while you look at the stick. Before, it counted what the desktop's browser had stored.
 - New: **The columns in File Explorer can be made wider or narrower**: drag the edge of a heading, or double-click it to fit the longest name. Your folders are named as they are on the disk, Documents and not DOCUMENTS.
 - Fixed: **File Explorer can be used by keyboard alone.** Opening a folder no longer leaves the keys dead until you click. Home, End, Page Up and Page Down move in the list, Shift selects everything you pass, typing the first letters of a name jumps to it, and Help lists the rest.
-- New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. So far this is for your own folders; on a USB stick or another drive both are kept, as before.
+- New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. It asks for your own folders, USB sticks and other drives, network folders, phones, clouds and Upload. Where a place has no Trash, it says that the old file will be gone for good.
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
+- Fixed: **Copying a folder with more than 64 folders in it from a USB stick or another drive copies all of it.** What was in the others was left out without a word. A copy made that way before is worth comparing with the original.
+- Fixed: **Moving files between your folders and a drive no longer loses one**: two files whose names differ only in capital letters both arrive, and the originals on the drive stay until the new files are saved.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 - Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **A name that is there already, where a drive takes part** (plan-1.6.5 Part 18, item 7, the second of two; `desktop/xsdrv165.js`). The same question between the home
+  and a drive, a share, a phone or a cloud, between two of those, and for Upload. The new file is whole and compared by SHA-256 before the old one is touched: on a
+  drive beside it as "a (new …).txt", in the home in `.Trash/new-…`; the old one goes to the drive's own Trash (or, where rudolfd says there is none, gets another
+  name and is deleted last, which the question had said), then the new one takes the name by a rename that refuses a taken one, else the old one is put back. A
+  move brings everything across first and removes an original only once its new file is in place. Undo takes both ways back. The source is looked at once more
+  in between, so a file is never replaced by itself through a link. Opening a drive's file asks nothing, as before. **rudolfd, all stricter or more complete:** fs/move
+  and fs/copy give a file its name with RENAME_NOREPLACE (a file put there between the look and the rename was gone over); fs/tree looks into every folder (only 64
+  waited, the others' contents were left out of a copy without a word) and says "more" when it stops at 20,000 entries, which is now refused, not copied in part.
+  **Mended in every transfer:** two names of one folder that are one on the drive ("Notes.txt" and "NOTES.TXT") went over each other, and a move then deleted
+  both originals; a move from a drive into the home deleted the originals while the new files were only in the page's memory; a folder "Documents" put into the
+  home folder was written into the home's own Documents over files of the same name. Tests: `xsdrv165_t.js` 58/58 (each step made to fail in turn, the stick pulled out, the page gone at each step, 2,000 files merged), Lite 56/56, Native 57/57 (the question
+  0.13 % from Chromium's picture), `xsdrv165_t.sh` 20/20 against the real rudolfd (ext4, NTFS, no Trash; FAT where the kernel has it); in `xfer-check.yml`.
 - **Hidden files where they are** (plan-1.6.5 Part 18, item 1 a, b, c and e; desktop/hid165.js). Show hidden files (the right-click menu of an empty place,
   Ctrl+H; off at first, kept for each account) lists the names that begin with a dot in every folder of the home, dimmed, in their place in the order,
   in every view; what is secret has the lock and says why. They are asked for one folder at a time (fs/list with all=1) and never enter the page's own

@@ -50,7 +50,9 @@
 #           (xkeys165_ci.py) and Native (iso/qt/native/xkeys165_t.js), then a real keyboard on each
 #   1.6.5 Part 18 item 7, a name that is there already: replace, skip or keep both (desktop/xsame165.js): the same steps, each step of a replace made
 #           to fail, on the page (iso/qt/shell2/xsame165_t.js), Lite (xsame165_ci.py) and Native, drawn as Chromium draws it
-#           (iso/qt/native/xsame165_t.js); rudolfd's own answers to those steps: homeapi_t.sh (43 to 45)
+#           (iso/qt/native/xsame165_t.js); rudolfd's own answers to those steps: homeapi_t.sh (43 to 45). Where a drive, a share or Upload takes part
+#           (desktop/xsdrv165.js): the same three (xsdrv165_t.js, xsdrv165_ci.py, native/xsdrv165_t.js), and rudolfd's own answers on ext4, FAT and NTFS
+#           (iso/qt/host/xsdrv165_t.sh)
 #   1.6.1 Part 28, File Explorer to the desktop: the page (iso/qt/shell2/explorer-desk161_t.js), Lite (xdrag61_ci.py), and the native
 #           desktop (rudolf-native, iso/qt/host/xdesk161_t.sh, compared with Standard's page: iso/qt/native/explorer-desk161_std.js)
 name: File Explorer transfers check
@@ -67,6 +69,7 @@ on:
       'desktop/phone64.js', 'iso/sys/rudolfd-phone.inc', 'iso/qt/shell2/phone164_steps.js', 'iso/qt/shell2/phone164_t.js', 'iso/qt/webkit/phone164_ci.py', 'iso/qt/native/phone164_t.js', 'iso/qt/host/fixtures/phone_rd.py',
       'desktop/btfiles64.js', 'desktop/bt51.js', 'iso/sys/rudolfd-btfiles.inc', 'iso/qt/shell2/btfiles164_steps.js', 'iso/qt/shell2/btfiles164_t.js', 'iso/qt/webkit/btfiles164_ci.py', 'iso/qt/native/btfiles164_t.js', 'iso/qt/host/fixtures/btfiles_rd.py',
       'desktop/cloud64.js', 'iso/sys/rudolfd-cloud.inc', 'iso/qt/shell2/cloud164_steps.js', 'iso/qt/shell2/cloud164_t.js', 'iso/qt/webkit/cloud164_ci.py', 'iso/qt/native/cloud164_t.js', 'iso/qt/host/fixtures/cloud_rd.py',
+      'desktop/xsdrv165.js', 'iso/qt/shell2/xsdrv165_steps.js', 'iso/qt/shell2/xsdrv165_t.js', 'iso/qt/webkit/xsdrv165_ci.py', 'iso/qt/native/xsdrv165_t.js', 'iso/qt/host/xsdrv165_t.sh', 'iso/qt/host/fixtures/xsdrv_rd.py', 'iso/qt/host/fixtures/race_shim.c',
       'desktop/xsame165.js', 'iso/qt/shell2/xsame165_steps.js', 'iso/qt/shell2/xsame165_t.js', 'iso/qt/shell2/hidkeep165_t.js', 'iso/qt/webkit/xsame165_ci.py', 'iso/qt/native/xsame165_t.js', 'iso/qt/host/fixtures/xsame_rd.py', 'iso/qt/host/homeapi_t.sh', 'iso/sys/rudolfd-home.inc',
       'desktop/xlist165.js', 'desktop/core25.js', 'desktop/styles25.css', 'iso/qt/shell2/xlist165_steps.js', 'iso/qt/shell2/xlist165_t.js', 'iso/qt/webkit/xlist165_ci.py', 'iso/qt/native/xlist165_t.js', 'iso/qt/host/fixtures/xlist_rd.py',
       'desktop/xkeys165.js', 'desktop/apps25b.js', 'iso/qt/shell2/xkeys165_steps.js', 'iso/qt/shell2/xkeys165_t.js', 'iso/qt/webkit/xkeys165_ci.py', 'iso/qt/native/xkeys165_t.js',
@@ -102,6 +105,8 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ntfs-3g dosfstools libglib2.0-bin >/dev/null
           sudo sh iso/qt/host/trash164_t.sh
+      - name: the steps by which File Explorer replaces a file on a drive, on ext4, FAT and NTFS and without a Trash; a folder with many folders in it (1.6.5 Part 18, item 7)
+        run: sudo sh iso/qt/host/xsdrv165_t.sh
       - name: Windows beside Rudolf OS on one disk opened after the administrator prompt, the rest of that disk refused (1.6.4 Part 20, track DO)
         run: |
           sudo apt-get install -y -qq gdisk genisoimage cryptsetup-bin >/dev/null
@@ -112,7 +117,7 @@ jobs:
         run: sudo env "PATH=$PATH" sh iso/qt/host/fsperm164_t.sh
   page:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - name: Chromium (Playwright's)
@@ -197,6 +202,9 @@ jobs:
       - name: A name that is there already, replace, skip or keep both, each step made to fail, Trusted Types enforced (1.6.5 Part 18, item 7)
         if: always()
         run: node iso/qt/shell2/xsame165_t.js "" $PWD/xsame-pics
+      - name: The same where a drive, a share or Upload takes part, each step made to fail, Trusted Types enforced (1.6.5 Part 18, item 7)
+        if: always()
+        run: node iso/qt/shell2/xsdrv165_t.js "" $PWD/xsame-pics
       - name: Hidden files and links go with a folder that is renamed, moved or put in the Trash (1.6.5 Part 18, item 7)
         if: always()
         run: node iso/qt/shell2/hidkeep165_t.js
@@ -222,7 +230,7 @@ jobs:
         run: for t in files_t fe56_t drives60_t drivecopy60_t rename56_t deskicons_t deskmenu57_t lxdesk_t; do echo "== $t"; node iso/qt/shell2/$t.js | tail -3 || exit 1; done
   webkit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - name: Packages
@@ -325,6 +333,11 @@ jobs:
         run: |
           Xvfb :88 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
           mkdir -p xsame-lite && cd xsame-lite && DISPLAY=:88 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xsame165_ci.py ../rudolf-webkit
+      - name: The same where a drive, a share or Upload takes part, on the Lite desktop (1.6.5 Part 18, item 7)
+        if: always()
+        run: |
+          Xvfb :86 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p xsame-lite && cd xsame-lite && DISPLAY=:86 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xsdrv165_ci.py ../rudolf-webkit
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xsame165-lite, retention-days: 7, path: xsame-lite, if-no-files-found: ignore}
@@ -522,7 +535,7 @@ jobs:
         with: {name: xlist165-native, retention-days: 7, path: out}
   native-xsame:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -534,6 +547,9 @@ jobs:
           sh iso/qt/native/fontgrey.sh   # (1.6.4 Part 27, the owner's choice (a)) text drawn grey and unhinted, as Rudolf OS's own fontconfig asks, for both engines
       - name: A name that is there already on the native desktop, the question drawn as Chromium draws it (1.6.5 Part 18, item 7)
         run: mkdir -p out/xsame && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xsame165_t.js SAME_PORT=8806 SAME_DSP=:98 sh iso/qt/native/same_t.sh $PWD/out/xsame
+      - name: The same where a drive, a share or Upload takes part, on the native desktop (1.6.5 Part 18, item 7)
+        if: always()
+        run: mkdir -p out/xsdrv && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xsdrv165_t.js SAME_PORT=8816 SAME_DSP=:87 sh iso/qt/native/same_t.sh $PWD/out/xsdrv
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xsame165-native, retention-days: 7, path: out}
