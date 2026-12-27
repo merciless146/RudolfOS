@@ -32,6 +32,11 @@
  *                                      that lets ID's folder through for the signed-in administrator's session, sent once as t=
  *   (1.6.3 Part 25) Every request above but the list, unlock and admit answers only the account signed in (RUN/home-session),
  *   an account an administrator let through (t=, then for the session), or anyone while nobody is signed in: else 403.
+ *   (1.6.5 Part 18, item 1 h) What File Explorer's requests keep locked in a home (passwords and keys: FSU_HOME_DENY and fsu_secret_name,
+ *   rudolfd-fsuser.inc) is locked here too, 403: neither read, written, linked to, moved, copied nor deleted by name, and no folder
+ *   above it moved, copied, replaced or deleted. A tree or a list names it ("lock":1, nothing else about it) and does not go into it,
+ *   so a folder with nothing else in it is not taken for an empty one. An ordinary folder that has one inside goes with it, as before:
+ *   it is locked by its name wherever it is.
  * Downloads and the Linux apps' Downloads folder stay as in 1.5.5 until stage 4 (Chromium's .incoming lives there). */
 #define HOME_ROOT_DEF PERSIST "/accounts"
 #define HOME_KEYS RUN "/home-keys"
@@ -367,6 +372,16 @@ static int home_lock(const char *acct, int *busy)
 	return r && errno != ENOKEY ? 500 : 0;
 }
 
+/* (1.6.5 Part 18, item 1 h) what stays locked in the account's folder: rudolfd-fsuser.inc, beside the list itself */
+static int fsu_home_locked(const char *rel);
+static int fsu_home_above(const char *rel);
+static int home_refused(struct req *r, const char *rel, int whole)
+{
+	if (fsu_home_locked(rel)) { reply_err(r->fd, 403, "passwords or keys are kept there: it stays locked"); return 1; }
+	if (whole && fsu_home_above(rel)) { reply_err(r->fd, 403, "programs or Rudolf OS keep passwords, keys or settings in that folder, so it stays where it is"); return 1; }
+	return 0;
+}
+
 /* ---- listing ---- */
 static void home_entry_json(str *s, int *n, const char *rel, const struct stat *st)
 {
@@ -415,6 +430,8 @@ static int home_walk_one(int dfd, const char *rel, const char *name, str *s, int
 	if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) return 0;
 	size_t L = strlen(rel) + strlen(name) + 2; char *p = malloc(L); if (!p) return 1;
 	snprintf(p, L, "%s%s%s", rel, *rel ? "/" : "", name);
+	if ((name[0] == '.' || *rel == '.') && fsu_home_locked(p)) {   /* (1.6.5: named, and no more) */
+		sadd(s, "%s{\"p\":", (*n)++ ? "," : ""); sjson(s, p); sadd(s, ",\"d\":%d,\"s\":0,\"m\":0,\"v\":\"\",\"lock\":1}", S_ISDIR(st.st_mode) ? 1 : 0); free(p); return 0; }
 	home_entry_json(s, n, p, &st); int over = 0;
 	if (deep && S_ISDIR(st.st_mode)) { int c = openat(dfd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (c >= 0) { over = home_walk_json2(c, p, s, n, lim, deep, nodot); close(c); } }
 	free(p); return over;
@@ -776,6 +793,7 @@ static void api_home(struct req *r, const char *what, int post)
 	char p1[4096], p2[4096];
 	{ const char *a = qparam(r->query, "path"); snprintf(p1, sizeof p1, "%s", a ? a : ""); }
 	if (!home_rel_ok(p1)) { close(root); reply_err(r->fd, 400, "bad path"); return; }
+	if (home_refused(r, p1, !strcmp(what, "write"))) { close(root); return; }   /* (1.6.5 Part 18, item 1 h: whatever is asked of path=) */
 	if (!strcmp(what, "tree") || !strcmp(what, "list")) {
 		const char *nd = qparam(r->query, "nodot");   /* (1.6.4: the page's own walks: names that start with a dot left out) */
 		const char *pa = qparam(r->query, "part"); int part = !pa ? 0 : !strcmp(pa, "first") ? 1 : !strcmp(pa, "rest") ? 2 : -1;
@@ -863,6 +881,9 @@ static void api_home(struct req *r, const char *what, int post)
 		int rd = openat(root, REC_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 		char nm[256], from[4096], why[200];
 		if (rd < 0 || rec_read(rd, id, nm, sizeof nm, from, sizeof from, why, sizeof why)) { if (rd >= 0) close(rd); close(root); reply_err(r->fd, 404, "it is no longer there"); return; }
+		/* (1.6.5: its record is a file in the account's folder, which a program of the account's may write: never to a locked place, nor a
+		   secret's own file out under another name) */
+		if (strcmp(what, "forget") && (home_refused(r, from, 1) || home_refused(r, nm, 0))) { close(rd); close(root); return; }
 		if (!strcmp(what, "forget")) { int rc = home_rm_at(rd, id); close(rd); close(root); if (rc) { reply_err(r->fd, 500, "it could not all be deleted"); return; } reply_ok(r->fd, "deleted"); return; }
 		char last[256]; int pf = home_parent(root, from, last, sizeof last, 1);
 		if (pf < 0) { close(rd); close(root); reply_err(r->fd, 409, "the folder it was in cannot be made again"); return; }
@@ -924,6 +945,7 @@ static void api_home(struct req *r, const char *what, int post)
 		char mine[200]; snprintf(mine, sizeof mine, "%s/%s/", DLACCTS, lac);
 		size_t lh = strlen(DLHOME); int top = !strncmp(from, DLHOME, lh) && from[lh] == '/' && !strchr(from + lh + 1, '/');
 		if (!dl_path_ok(from) || !(top || !strncmp(from, mine, strlen(mine))) || !*p2 || !home_rel_ok(p2)) { close(root); reply_err(r->fd, 400, "bad path"); return; }
+		if (home_refused(r, p2, 1)) { close(root); return; }
 		struct stat fs1; if (lstat(from, &fs1) || !S_ISREG(fs1.st_mode)) { close(root); reply_err(r->fd, 404, "the download is not there"); return; }
 		char last[256]; int pf = home_parent(root, p2, last, sizeof last, 1); close(root);
 		if (pf < 0) { reply_err(r->fd, 404, "the folder is not there"); return; }
@@ -958,6 +980,8 @@ static void api_home(struct req *r, const char *what, int post)
 	}
 	if (!strcmp(what, "delete")) {
 		if (!*p1) { close(root); reply_err(r->fd, 400, "the account's folder itself cannot be deleted"); return; }
+		{ const char *why = qparam(r->query, "recover"); int rec = why && *why && !strncmp(p1, REC_DIR, strlen(REC_DIR)) && (!p1[strlen(REC_DIR)] || p1[strlen(REC_DIR)] == '/');   /* (answered below) */
+		  if (!rec && home_refused(r, p1, 1)) { close(root); return; } }
 		/* 1.5.7: recover=WHY (a deletion no person asked for): kept in .Recovered for 7 days instead */
 		{ const char *why = qparam(r->query, "recover");
 		  if (why && *why) { char w[60]; size_t i = 0; for (; why[i] && i < sizeof w - 1; i++) w[i] = isalnum((unsigned char)why[i]) || strchr(" -_.,", why[i]) ? why[i] : ' '; w[i] = 0;
@@ -977,6 +1001,7 @@ static void api_home(struct req *r, const char *what, int post)
 		{ const char *a = qparam(r->query, "to"); snprintf(p2, sizeof p2, "%s", a ? a : ""); }
 		const char *rq = qparam(r->query, "replace"); int replace = rq && !strcmp(rq, "1");
 		if (!*p1 || !*p2 || !home_rel_ok(p1) || !home_rel_ok(p2)) { close(root); reply_err(r->fd, 400, "bad path"); return; }
+		if (home_refused(r, p1, 1) || home_refused(r, p2, 1)) { close(root); return; }
 		size_t l1 = strlen(p1); if (!strncmp(p2, p1, l1) && (p2[l1] == '/' || !p2[l1])) { close(root); reply_err(r->fd, 400, "a folder cannot go inside itself"); return; }
 		char a1[256], a2[256]; int f1 = home_parent(root, p1, a1, sizeof a1, 0), f2 = home_parent(root, p2, a2, sizeof a2, 1); close(root);
 		if (f1 < 0 || f2 < 0) { if (f1 >= 0) close(f1); if (f2 >= 0) close(f2); reply_err(r->fd, 404, "not found"); return; }
@@ -999,7 +1024,7 @@ static void home_serve_link(struct req *r, const char *spec)
 	char acct[80]; const char *c = strchr(spec, ':');
 	if (!c || (size_t)(c - spec) >= sizeof acct) { reply_err(r->fd, 404, "not found"); return; }
 	memcpy(acct, spec, c - spec); acct[c - spec] = 0; const char *rel = c + 1;
-	if (!home_acct_ok(acct) || !*rel || !home_rel_ok(rel) || !home_unlocked(acct) || !home_mine(acct)) { reply_err(r->fd, 404, "not found"); return; }   /* (1.6.3 Part 25: home_mine) */
+	if (!home_acct_ok(acct) || !*rel || !home_rel_ok(rel) || !home_unlocked(acct) || !home_mine(acct) || fsu_home_locked(rel)) { reply_err(r->fd, 404, "not found"); return; }   /* (1.6.3 Part 25: home_mine) */
 	int root = home_root_fd(acct); if (root < 0) { reply_err(r->fd, 404, "not found"); return; }
 	char last[256]; int pf = home_parent(root, rel, last, sizeof last, 0); close(root);
 	if (pf < 0) { reply_err(r->fd, 404, "not found"); return; }

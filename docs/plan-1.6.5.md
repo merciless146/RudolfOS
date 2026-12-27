@@ -1606,7 +1606,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      - Tests: `fshid165_t.sh` 34 to 36 (and their five checks taken out), `hid165_steps.js` 31 to 38, winec165_t 1, 9 to 15.
    - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
    - f. **Where it stands** (task FH): the design (below) and rudolfd's part (c) are in main (#1562), a, b, e and the page's part of c too (#1584,
-     `desktop/hid165.js`). d is built (above): with its merge item 1 is done.
+     `desktop/hid165.js`), d too (#1590). Left: h, for the owner's answer of 2026-12-27 (branch fx165-hidden-home); with its merge item 1 is done.
      - As built, where the design left it open: the switch is in the right-click menu of an empty place (task FX's toolbar menu may take
        `HK.item()`); **locked rows cannot be cut, renamed or dropped on**, and rudolfd is asked whether a folder may go before any question is put. A
        listing is asked for again when fs/watch tells of its folder, after a change made here, at F5, and when the window is used (at
@@ -1665,6 +1665,30 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      - **The native File Explorer** has to match all of it later (Part 16's item 3).
      - **For the owner to overrule:** .config, .local and .claude never move or go to the Trash as a whole (what is in them does); .wine neither,
        so removing all of Wine stays with whatever removes Wine; the Trash opens from its own place only.
+   - h. **The same names locked for the older requests of the account's folder** (`home/...`, `rudolfd-home.inc`: the page's own way to the home; the
+     owner, 2026-12-27: FH takes it). **Built** (2026-12-27, branch fx165-hidden-home), for a fresh Claude session's review.
+     - **One list.** `fsu_home_locked` and `fsu_home_above` stand beside `FSU_HOME_DENY` and `fsu_secret_name` in `rudolfd-fsuser.inc` and read those, so a name
+       added there is locked in both. No new request, nothing loosened: `home/...` only refuses more.
+     - **Refused (403):** a locked name, or anything below one, as the path, the source or the target of any of them (read, hash, link, stat, list, tree, write,
+       mkdir, append, delete, rename, copy, adopt; a `/dlf/` link again when it is used); the Linux apps' Trash as a folder. A folder above
+       one (.config, .local, .local/share, .claude), and .rudolf, .Trash and .Recovered as a whole: not renamed, copied, replaced, written over or deleted. A
+       recovered file is not put back to such a place, nor a secret's own file under another name (its record can be written by any program of the account's).
+     - **Listed by name alone** in a tree or a list (`"lock":1`, no size, date or version, not entered): left out altogether, a folder holding nothing else
+       would look empty to what tidies empty folders away.
+     - **Let through, because the page keeps them by these requests:** `.rudolf/...` and `.Trash/...` (in them the names that are secret anywhere stay locked),
+       the mark of C:'s move (`.cfold/.rudolf-cfold`, `Drive C/.rudolf-cfold`) and a large file's piece (`.NAME.rudolf-part`: a NAME that begins with
+       "rudolf" looks like one of Rudolf OS's own; its old piece not deleted, the next write would be put behind it). That this is all of them was
+       tried with the real page on rudolfd's real code (below, 11).
+     - **As before:** an ordinary folder with a locked name inside is moved, copied, trashed, recovered and deleted with it; it is locked by its name wherever it is.
+     - **Seen by nobody but in one place:** files brought in from an old computer that keep passwords or keys (a .ssh inside Documents) come in, but the
+       antivirus cannot read them any more; the security log says how many were not checked.
+     - Mended with it (from the review of #1590): when something hidden changed as it went to the Trash and its name was taken again, so that it could not go
+       back, its record was removed and it lay in the Trash unseen. It keeps its record now.
+     - Tests: `homelock165_t.sh` 33/33 (16 cases, 4,000 random requests, each of 16 checks taken out in turn; 5 of the 17 pass on main);
+       `homelock165_page.sh` 13/13 (the page with rudolfd's own code on an encrypted ext4: sign-in, C:'s move, saves, a 33 MB file, the events, Messages, Oracle's
+       session, the Trash, signing in again, with no request refused; 12 fails on main); `fshid165_t.sh` 37 and its check taken out.
+     - **For the owner to overrule:** every other hidden name of the home stays within reach of these requests, as before (the page asks for none); they could be
+       closed too, all but the page's own.
 2. **The sidebar holds places only** (3). Today: eight sections, three actions among the places, and a paragraph about disc drives.
    - a. "Add a cloud…", "Import a folder…" and "Export selection to a folder…" move to the toolbar's ⋯ menu and the right-click menu
      (Add a cloud… also stays as the one line of an empty Cloud section, as Windows' "Add a network location").
