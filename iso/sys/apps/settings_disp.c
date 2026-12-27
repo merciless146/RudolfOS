@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "settings.h"
+#include "settings_comp.h"   /* (1.6.5 Part 11, item 4: "Use the desktop's compositor": nothing while compswitch.h's COMP_CORE is 0) */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
 #pragma GCC diagnostic ignored "-Wunused-variable"
@@ -1235,7 +1236,7 @@ static void act(int what)
 {
 	if (what == 0) commit(0);
 	else if (what == 1) { for (int i = 0; i < NK; i++) if (mine(i)) { g_free(W_[i]); W_[i] = C_[i] ? g_strdup(C_[i]) : NULL; } KEEP = 1; prev_end(); set_show(set_page()); p_footer_note("Changes reverted."); }   /* (the saved background again, before the page is drawn with it) */
-	else { for (int i = 0; i < NK; i++) if (mine(i)) { g_free(W_[i]); W_[i] = g_strdup(DKEYS[i][1]); } commit(1); KEEP = 1; set_show(set_page()); }
+	else { for (int i = 0; i < NK; i++) if (mine(i)) { g_free(W_[i]); W_[i] = g_strdup(DKEYS[i][1]); } comp_row_reset(); commit(1); KEEP = 1; set_show(set_page()); }
 }
 static GtkWidget *DMI;
 static GtkWidget *ISV;
@@ -1250,7 +1251,7 @@ static const char *const PSLN[] = { "Background is in Personalize", "The lock an
 void page_disp(void)
 {
 	begin(); p_h3("Display Properties");
-	sec_screen(); sec_graphics(); sec_saver(); sec_tablet(); sec_displays();
+	sec_screen(); comp_row(); sec_graphics(); sec_saver(); sec_tablet(); sec_displays();
 	p_pslinks(PSLK, PSLN, (int)G_N_ELEMENTS(PSLK));
 	p_footer(dirty, act);
 }

@@ -102,6 +102,16 @@ Every change, newest first, for those who build and check Rudolf OS.
   write-up is docs/xorg-rootless-1.6.5.md: Xorg runs as an ordinary user with one capability in QEMU; not built, the owner decides. Its trial
   (`xorgless165_t.py`, `xorg165-check.yml`) is in no release. The fence's two open gates (item 2) are met.
 
+- Fixed: **On the Native desktop, Settings no longer goes blank after Reset to defaults or Revert**, or after the mouse's Restore defaults. The settings were changed, but the page was empty until another was opened.
+
+### 1.6.5 in detail
+Every change, newest first, for those who build and check Rudolf OS.
+- **"Use the desktop's compositor", its row in Settings, before there is a compositor** (plan-1.6.5 Part 11, item 4, step 3; task CS). Not shown:
+  while `COMP_CORE` (`iso/sys/compswitch.h`) is 0, nothing of it is in rudolf-settings or rudolf-native, byte for byte. Built on
+  Native's Display Properties (`iso/sys/apps/settings_comp.c`), in nine languages: on or off at once, how it stands in plain words, and after a
+  failure why, when it is tried again, and Try again. `comp_look()` tells Settings without counting a start or a failure. rudolfd's
+  desktop/settings gives the native shell the choice (`compos`), which its list of names left out. Found by its test: a Settings page shown again lost its name (`set_page()` gave out the
+  buffer `show_now()` writes to), so an empty page came instead. compsw165-check.yml.
 - **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
   in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
   the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a

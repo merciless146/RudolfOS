@@ -22,6 +22,8 @@
 #   DIR/inject.js      (when there) a script given to the page before its own (a test's: no network status here)
 #   DIR/torwin-fix     (when there) the path of fixtures/torwinapi.c built: torwin/* answered by rudolfd's own code (16.2)
 #   DIR/tor-on         (made by tor/start) rudolfd's Tor stood in: tor/status says on (1.5.9, plan 16.1)
+#   DIR/settings-from-ls   (when there at its start, 1.6.5) desktop/settings' "s" is bd95set:ID of the storage copy (DIR/lsfile.json), the keys rudolfd gives
+#   DIR/engine.json    (when there, 1.6.5) desktop/engine's answer
 #   DIR/stats-on, DIR/shell.json, DIR/lsync.json   (1.6.0) stats answered; the shell's state; the pages' last lsync copy
 #   DIR/health-on, DIR/system.json, DIR/sleep-ms   (1.6.0, hwcnative160_t.sh) the health log, the system's answer, sleep as rudolfd's
 #   DIR/drop-fix       (when there, 1.6.1) fixtures/dropapi.c's command line: desktop/dropped answered by rudolfd's own code
@@ -49,6 +51,10 @@ def rd(n, d=None):
 def note(s):
     with LOCK: open(os.path.join(D, 'calls'), 'a').write(s + '\n')
 KEYS = json.loads(rd('keys.json', b'{}'))
+def rdkeys():   # (the settings rudolfd gives the native shell, read out of its own source)
+    t = open(os.environ.get('RD_DESKTOP_INC') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../sys/rudolfd-desktop.inc'), encoding='utf-8').read(); t = t[t.index('static void api_desktop_settings('):]
+    return [k for n in ('KEYS', 'K2') for k in re.findall(r'"(\w+)"', re.search(r'const %s\[\] = \{(.*?)\}' % n, t, re.S).group(1))]
+RDKEYS = rdkeys() if rd('settings-from-ls') is not None else []
 LS = json.loads(rd('ls.json', b'{"data":{}}'))['data']
 # the page's storage, put in before the page's own code runs (as rudolfd's lsync copy is)
 INJ = ('<script>window.RUDOLFD={token:"%s",base:"",boot:"uefi",media:"disk",live:0,recovery:0,engine:"native"};'
@@ -182,10 +188,14 @@ class H(http.server.BaseHTTPRequestHandler):
                 r = self.fido(o)
                 if r: return r
             s['locked'] = False; return self.j({'ok': True})
+        if w == 'desktop/engine' and m == 'GET' and rd('engine.json'): return self.send(200, rd('engine.json'))
         if w == 'desktop/settings':
             p = os.path.join(D, 'settings.json'); mt = os.path.getmtime(p) if os.path.exists(p) else 0
             if mt != s['mt']: s['mt'] = mt; s['gen'] += 1
             o = json.loads(rd('settings.json', b'{}')); o.update({'ok': True, 'gen': s['gen'], 'acct': s['session']['id'] if s['session'] else ''})
+            if rd('settings-from-ls') is not None and s['session']:   # (1.6.5, native_comprow165_t.sh: the account's own, as rudolfd's api_desktop_settings gives them: the keys in its list and no other)
+                f = json.loads(rd('lsfile.json', b'{"gen":0,"data":{}}')); m = json.loads(f['data'].get('bd95set:' + s['session']['id']) or '{}')
+                o['s'] = {k: m[k] for k in RDKEYS if k in m}; o['gen'] += f['gen'] * 1000
             if not s['session']: o.update({'pins': [], 'notes': 0, 'wallpaper': False})
             o['wpacct'] = s['session']['id'] if s['session'] and o.get('wallpaper') else ''
             return self.j(o)
