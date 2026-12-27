@@ -63,16 +63,16 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
-- **GitHub's checks of a pull request stop the moment it is merged or closed** (the owner, 2026-12-27; closedruns.py, 192 workflows). The
-  clean-up there was waited for a runner behind the 700 runs it was to cancel. Each check now also starts on `closed` in its earlier
-  runs' concurrency group with every job skipped, which ends them and takes no runner. A pull request made from main no longer cancels
-  main's own checks when it closes. closedruns165_t.py.
 - **File Explorer's toolbar** (plan-1.6.5 Part 18, item 3; desktop/xbar165.js). What cannot act is greyed (aria-disabled), by what is selected, copied and
   undoable and by the place, and says why when pressed. One line at every width: the words go a group at a time, then the last buttons into the ⋯ menu,
   the sorting and the view as its rows; nothing wraps or is cut off, in every language. On an installed Rudolf OS Upload and Download are Copy in
   from… and Copy out to…, in ⋯ and the right-click menu; the browser-only version keeps both. One stop for Tab, the arrows go along it. Copy out to… and
   "Export selection to a folder…" (hostExport) take a free name where one is there already (the old file was written over without a word) and keep a name's
   letters. xbar165_t.js 41/41, xbar165_ci.py 29/29 (Lite), native/xbar165_t.js 31/31 (0.57 and 0.35 % of the pixels).
+- **GitHub's checks of a pull request stop the moment it is merged or closed** (the owner, 2026-12-27; closedruns.py, 192 workflows). The
+  clean-up there was waited for a runner behind the 700 runs it was to cancel. Each check now also starts on `closed` in its earlier
+  runs' concurrency group with every job skipped, which ends them and takes no runner. A pull request made from main no longer cancels
+  main's own checks when it closes. closedruns165_t.py.
 - **Names in any script in a ZIP on the disk** (the owner, 2026-12-27; busybox.config, arcone165.js arcShown). BusyBox's unzip wrote "?" for
   every character past U+02FF, so dlzip.sh had no name to preview or extract by. CONFIG_LAST_SUPPORTED_WCHAR=0 (no limit),
   CONFIG_UNICODE_WIDE_WCHARS=y (Chinese, Japanese and Korean letters, emoji) and CONFIG_UNICODE_COMBINING_WCHARS=y (marks apart from

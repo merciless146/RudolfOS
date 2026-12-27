@@ -230,7 +230,8 @@ P
 	[ -n "$FSH_NOMUT" ] || mut "18" "Recovered files" $U 'if (fsu_under(l, REC_DIR)) return' 'if (0) return'
 	[ -n "$FSH_NOMUT" ] || mut "19" "the requests hid=1 is for" $U '&& (!strcmp(op, "move") || !strcmp(op, "trash") ||' '&& (1 || !strcmp(op, "trash") ||'
 	[ -n "$FSH_NOMUT" ] || mut "21" "the home alone" $U 'if (fsu_hid && x->home && x->lvl == FSU_RW) return FSU_RW;' 'if (fsu_hid && x->lvl == FSU_RW) return FSU_RW;'
-	[ -n "$FSH_NOMUT" ] || mut "25" "the look at what was moved" $U 's2.st_dev != st.st_dev || s2.st_ino != st.st_ino) { dl_renameat' '0) { dl_renameat'
+	# (25 has to win a race once the check is out, and does not always on a slow computer; 36 makes the same change at the very moment)
+	[ -n "$FSH_NOMUT" ] || mut "25 36" "the look at what was moved" $U 's2.st_dev != st.st_dev || s2.st_ino != st.st_ino) { dl_renameat' '0) { dl_renameat'
 	[ -n "$FSH_NOMUT" ] || mut "36" "the look that what is looked through is what was found" $U 'if (want && (st.st_dev' 'if (0 && (st.st_dev'
 	[ -n "$FSH_NOMUT" ] || mut "36" "the look at what went to the Trash" $X 'if (hid && (fstatat(t.ffd, tn, &s2' 'if (0 && (fstatat(t.ffd, tn, &s2'
 	[ -n "$FSH_NOMUT" ] || mut "37" "the record of what could not go back" $X 'if (!dl_renameat(t.ffd, tn, pd, name) || errno == ENOENT) unlinkat' 'dl_renameat(t.ffd, tn, pd, name); unlinkat'
