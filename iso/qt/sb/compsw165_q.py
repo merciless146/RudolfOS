@@ -125,7 +125,7 @@ try:
         from PIL import Image
         return Image.open(vm.shot(n)).convert('RGB')
     def green(im): p = im.getpixel((5, 5)); return p[1] > 180 and p[0] < 40 and p[2] < 130
-    def lit(im): s = im.resize((64, 40)); return sum(1 for q in s.getdata() if max(q) > 24) / (64 * 40)
+    def lit(im): s = im.resize((64, 40)); return sum(1 for q in zip(*[iter(s.tobytes())] * 3) if max(q) > 24) / (64 * 40)
     health = lambda: sh("grep -h compositor /persist/var/log/health.log /var/log/health.log 2>/dev/null | sort -u", 30, False)
     file = lambda: sh("cat /home/rudolf/.rudolf-comp; ls -la /home/rudolf/.rudolf-comp; wc -l < /home/rudolf/compstand.log", 30)
     st = native('n'); ok('1. at the sign-in screen: started, looked at and right', comp('1 ok', 30) is not None, state()[:400] + sh("tail -20 /run/rudolf/native-desktop.log", 30, False)); im = pic('signin-with'); ok('1b. ...the stand-in is what draws the screen', green(im) and lit(im) > .5, (im.getpixel((5, 5)), lit(im)))
@@ -140,11 +140,13 @@ try:
             if re.search(r'^client .* app=notepad', st, re.M): break
         else: continue
         break
-    time.sleep(8); g.q.type('not saved'); time.sleep(3); cl = lambda: re.findall(r'^client (\S+) .*app=notepad', state(), re.M); pid = lambda: sh("pgrep -o -f 'rudolf-native [-]-rudolf-kiosk'", 20, False).split()[-1:]
-    w0, p0 = cl(), pid(); ok('3. Notepad is open, with words not saved', len(w0) == 1, st[-900:]); im = pic('with'); ok('3b. drawn by the stand-in', green(im), im.getpixel((5, 5)))
+    time.sleep(15); g.q.at(300, 250, 'left', SW, SH); time.sleep(2); g.q.type('not saved'); time.sleep(4); cl = lambda: re.findall(r'^client (\S+) .*app=notepad', state(), re.M); pid = lambda: sh("pgrep -o -f 'rudolf-native [-]-rudolf-kiosk'", 20, False).split()[-1:]
+    w0, p0 = cl(), pid(); im = pic('with')
+    words = lambda im: sum(1 for q in im.crop((44, 104, 400, 130)).convert('L').tobytes() if q > 128)   # (the first line of its text: bright points)
+    ok('3. Notepad is open, with words not saved', len(w0) == 1 and words(im) > 60, (words(im), st[-900:])); ok('3b. drawn by the stand-in', green(im), im.getpixel((5, 5)))
     # ---- a crash
     t = comp('0 crash', 15, 'crash'); ok(f'4. a crash: drawn without it within 5 s ({t} s)', t is not None and t <= 5, state()[:300]); time.sleep(2); im = pic('after-crash')
-    ok('4b. ...the desktop on the screen, the same process, the same window', not green(im) and lit(im) > .3 and cl() == w0 and pid() == p0, (im.getpixel((5, 5)), lit(im), cl(), w0, pid(), p0))
+    ok('4b. ...the desktop on the screen, the same process, the same window, its words', words(im) > 60 and not green(im) and lit(im) > .3 and cl() == w0 and pid() == p0, (im.getpixel((5, 5)), lit(im), cl(), w0, pid(), p0))
     h = health(); ok("5. rudolfd's health log says it in plain words", "the desktop's compositor was turned off: it ended by a fault. The desktop draws without it, and nothing was closed" in h, h)
     o = file(); ok("6. the state is the desktop user's own file", re.search(r'^comp1 o 1 1 crash ', o, re.M) and re.search(r'-rw-r--r-- .*rudolf.* rudolf', o), o); tell('ok'); sh('sync', 30, False); vm.stop(); time.sleep(3)
     # ---- the next start of the computer, and the one after
@@ -155,7 +157,7 @@ try:
     g.q.at(SW * .6, SH * .6, 'left', SW, SH); time.sleep(1); g.q.key('meta_l', 'l'); time.sleep(6); st = state(); im = pic('locked-with'); ok('9. locked, drawn by the stand-in', st_get(st, 'locked') == '1' and green(im), st[:300])
     g.q.type('no'); time.sleep(1); t = comp('0 hang', 20, 'hang'); ok(f'10. it hangs over the lock screen: drawn without it within 9 s ({t} s)', t is not None and t <= 9, state()[:300]); time.sleep(2); im2 = pic('locked-without')
     from PIL import ImageChops
-    df = ImageChops.difference(im, im2).convert('L').point(lambda v: 255 if v > 16 else 0); part = sum(1 for q in df.getdata() if q) / (df.width * df.height)
+    df = ImageChops.difference(im, im2).convert('L').point(lambda v: 255 if v > 16 else 0); part = sum(1 for q in df.tobytes() if q) / (df.width * df.height)
     ok(f'10b. ...still locked, the lock screen as it was ({100 * part:.2f} % of the points differ)', st_get(state(), 'locked') == '1' and part < .02, state()[:300]); g.q.key('ret'); time.sleep(4); ok('10c. ...a wrong password does not open it', st_get(state(), 'locked') == '1', state()[:300])
     for _ in range(6): g.q.key('backspace')
     ok('10d. ...the right one does', signin(), state()[:300]); h = health(); ok('10e. two in a row: it says it stays off', 'It failed twice in a row, so it stays off until it is turned on again' in h, h)
