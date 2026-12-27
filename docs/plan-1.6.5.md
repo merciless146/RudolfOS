@@ -1055,6 +1055,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    the steps of `iso/qt/shell2/xkeys165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
+   From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
+   the rename); the page's Trash list put together with what other windows wrote (`xsame165.js` trMerge). The test to pass: the steps of `iso/qt/shell2/xsame165_steps.js`.
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
    measured 2026-12-24 (run 51634926278): 53 of 79, the hostile cases 16 of 16. The goal stays 90 % and every hostile case.
 5. **Game controllers** (track C2; 1.6.4 Part 28): 4d (rumble), 4h (the three engines measured, the NES's, SNES's and Genesis' rewind
@@ -1470,6 +1472,59 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      (`.BAT`, Lua, Blitzen, the Terminal) stays as it is today: no window asks for them.
    - e. **rudolfd's requests stay as they are where they can:** its renames never go over a file (RENAME_NOREPLACE), and that stays so; the order in b needs no other. If a request is
      missing, the PR says which and why, and Claude reviews it.
+   - f. **How each pair of places does it today** (read in the code on 2026-12-26, before any of this was built), and what keeps the old file:
+
+     | From, to | What writes it | A name that is there already |
+     |---|---|---|
+     | home to home (Ctrl+V, a drag, a tab, the sidebar) | `files25.js` xfer: the page's own tree; `home56.js` hdSync then writes it to the disk | keeps both, "A - Copy.txt" (`uniq`). A folder not read yet is taken for empty, so a name in it was not seen |
+     | home to the desktop | `deskxfer61.js` dkXferC, the same way | keeps both, the same way |
+     | home to a drive, a share or a phone | `xfer61.js` xfRun: fs/write, in pieces above 8 MB, into NAME.rudolf-tmp, then a rename | keeps both, "A (2).txt" (`xfRUniq`, from the folder's list). fs/write itself goes over a file: the name chosen is all that prevents it |
+     | a drive to home | xfRun: fs/read, then the page's tree | keeps both (`uniq`) |
+     | a drive to another, up to 8 MB | rudolfd's fs/copy | keeps both; fs/copy refuses a name that is taken |
+     | a drive to another, above 8 MB | fs/read and fs/write in pieces | keeps both by the name chosen alone, as above |
+     | the same drive, a move | rudolfd's fs/move | keeps both; fs/move refuses a name that is taken |
+     | a cloud | as a drive (a WebDAV mount) | as a drive |
+     | Upload into the home | `files25.js` uploadFiles: the page's tree | keeps both (`uniq`) |
+     | **Upload onto a drive** | remoteUploadFiles: fs/write with the file's own name | **went over the old file without a word: gone, no Trash.** Mended in the first PR: it keeps both |
+     | another program's copy (`.BAT`, Lua, the Terminal, Copy to another drive) | its own | as it is (d) |
+
+   - g. **The order of steps: the old file is safe at every moment.** N is the new file, O the old one, both of one name.
+     - **In a home on the disk** (rudolfd's home/copy, home/hash and home/rename without `replace=1`, which refuse a name that is taken; no new request):
+
+       | Step | Stopped here (cancel, a full disk, no answer, the page or the computer gone) |
+       |---|---|
+       | 1. A copy: N is copied to `.Trash/STAMP/n`, a name nothing shows. A move: nothing, the file is whole where it is | O at its place, untouched. The half copy is taken away, or by the Trash's clean-up |
+       | 2. Checked: the SHA-256 of what arrived is the source's | the same |
+       | 3. The page looks again: O and the source are what the question showed. If not, both are kept | the same |
+       | 4. O is written into the Trash's record, and that is on the disk | O at its place; the record's line is taken out again |
+       | 5. O is renamed into `.Trash/STAMP/NAME` | O in the Trash, listed, Restore works. N whole beside it (a copy) or at its old place (a move) |
+       | 6. N is renamed to the name. If it cannot be: O is renamed back | done, or O back at its place |
+
+       A move takes its original away in step 6 itself: one rename, so the file is never in two places and never in none.
+     - **In a home the browser keeps** (Guest, the browser-only version, an account not yet on the disk): the whole home is one record, so there is no
+       half-way state. The Trash's record is written with O in it, and only then does N take the name in the page.
+     - **On a drive with a Trash** (the second PR): N under a name of its own on that drive (fs/copy, or fs/write in pieces), checked (fs/hash), O to the drive's own
+       Trash (fs/trash), N to its name (fs/move, which refuses a name that is taken). Stopped between the last two: O is in the Trash, N beside it.
+     - **Where there is no Trash** (a FAT stick, a share, a phone, a cloud; the second PR): the same, with O renamed to a name of its own first (fs/move) and deleted only once N has
+       its name. The question says the old file is gone for good.
+     - **Undo** goes the same way back: N to the Trash (a copy) or to where it came from (a move), then O out of the Trash to its place. If O was emptied from the
+       Trash since, it says so and moves nothing.
+   - h. **Merging** two folders: what only the new one has goes across as any copy or move; what is in both is replaced, skipped or kept twice as answered. Folders inside are merged with it, without another
+     question each. The new folder is taken away after a move only when nothing is left in it. Not offered where one folder is inside the other, or where the folder is too large to be shown whole
+     (a name could be missed).
+   - i. **Where it stands** (task FT, 2026-12-26, branch ft165-same): **the first of two is built: within the home**, `desktop/xsame165.js` (rpXfer), called by `files25.js` xfer and
+     `deskxfer61.js` dkXferC; where no name is taken they go on exactly as before. No request of rudolfd's is changed.
+     - **Mended with it:** Upload onto a drive went over a file (keeps both now); a file over 1.5 MB dropped on a folder not read yet went over the one there (the folder is read
+       first); on Native the Trash's list, kept by each window for itself, lost what another window had put in (`trSave` puts them together now), and the clean-up of
+       `.Trash` reads the stored list too.
+     - **Left for the second PR:** the drives, shares, phones and clouds (`xfer61.js` xfRun, in both directions), Upload's question, and the native desktop's own Paste menu, which a
+       hidden page does (a question there would never be seen, so it keeps both as before).
+     - **Found, not changed** (all in `home56.js` hdSync, the save: a PR of its own, with a review): (1) a large file moved or renamed within the home is copied and the first one put into
+       `.Trash`, where one rename would do: twice the space for a while, slow for a film. (2) Its copy, and its move out of the Trash, carry replace=1, so a file another program made
+       under that name in the last 15 seconds is gone over; a small file's write is guarded, these are not. (3) A program that deletes a file and at once writes one of the same name
+       (Lua, a .BAT) can leave the Trash's entry of a file that is only on the disk pointing at the new one.
+     - Tests: `xsame165_t.js` 49/49 (on main it stops at the first question), `xsame165_ci.py` 45/45 (Lite), `native/xsame165_t.js` 46/46 (Native), `homeapi_t.sh` 43 to 45 (the real
+       rudolfd). 5,000 small files copied: 11.0 to 11.7 s (main 10.4 to 11.8); one of 2 GB: 1.3 s (main 1.2 to 1.4). 2,000 replaced in a merge: about 25 s against the stand-in.
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
    copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
    sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.
