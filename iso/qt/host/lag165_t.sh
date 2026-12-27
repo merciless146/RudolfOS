@@ -57,19 +57,21 @@ w8 'grep -q "^app notepad .* Notepad$" $D/state && [ "$(st wopen)" = 0 ]' 80; ti
 ok "3. Notepad is open" "$(grep -q '^client .* app=notepad' $D/state && echo 1)" "$(grep '^app\|^client\|^dicon' $D/state)"
 if [ -n "$LAG165_LOADS" ]; then
 	gcc -O2 -Wall -Wextra -Werror -o $T/load165 $HERE/fixtures/load165.c || { echo "FAIL load165 builds"; exit 1; }
+	# (Rudolf OS's kernel shares the processors among programs, not among sessions first: this one the same meanwhile)
+	AGF=/proc/sys/kernel/sched_autogroup_enabled; AG0=$(cat $AGF 2>/dev/null); [ "$AG0" = 1 ] && echo 0 > $AGF 2>/dev/null
 	python3 - $HERE/fixtures $D/state $T "$OUT" "$XV" "$(pgrep -P $NP -x rudolf-native || echo $NP)" <<'PY'
 import json, os, subprocess, sys
 sys.path.insert(0, sys.argv[1]); import lagcases as L, loadcases as B
 T, out, xv, nat = sys.argv[3:7]; P = L.places(open(sys.argv[2]).read())
 sh = lambda c: subprocess.run(['sh', '-c', c], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
 probe = lambda a: sh(f'{T}/load165 first {T}/latprobe --nap 1 {a}')
-front = f'{xv} {nat}'; go = lambda nice, auto, who: f'{T}/load165 prio {nice} {auto} {who}'
-ways = [('as it is', '', ''), ('group', go(0, -5, front), go(0, 0, front)), ('front', go(-5, -5, front), go(0, 0, front))]   # (here the desktop, its pages and the X server are one session)
-N = 2 * os.cpu_count(); LD = {'idle': '', 'cpu': f'{T}/load165 burn FILE {N}', 'build': f'{T}/load165 build FILE {N}', 'game': f'{T}/load165 game FILE', 'own': f'{T}/load165 own FILE 1'}   # (own: a page of the desktop's own that only computes)
-print(B.HEAD); r = B.run(P, probe, sh, ways, [(k, LD[k], f'pkill -f "{T}/load165 [bgo]"') for k in os.environ['LAG165_LOADS'].split()], T, lambda s: print(s, flush=True), os.environ.get('LAG165_N', '15'), os.environ.get('LAG165_ROUNDS', '2'))
+desk = ' '.join([xv, nat] + sh(f'pgrep -P {nat}').split())   # (the X server, the desktop and its pages: what desktop-first puts first)
+ways = [('as it is', '', ''), ('first', f'{T}/load165 prio -5 {desk}', f'{T}/load165 prio 0 {desk}')]
+N = 2 * os.cpu_count(); LD = {'idle': '', 'cpu': f'{T}/load165 burn FILE {N}', 'build': f'{T}/load165 build FILE {N}', 'game': f'{T}/load165 game FILE'}
+print(B.HEAD); r = B.run(P, probe, sh, ways, [(k, LD[k], f'pkill -f "{T}/load165 [bg]"') for k in os.environ['LAG165_LOADS'].split()], T, lambda s: print(s, flush=True), os.environ.get('LAG165_N', '15'), os.environ.get('LAG165_ROUNDS', '2'))
 json.dump(r, open(out, 'w'), indent=1)
 PY
-	exit $?
+	R=$?; [ "$AG0" = 1 ] && echo 1 > $AGF 2>/dev/null; exit $R
 fi
 go rest
 J() { python3 -c "import json,sys;o=json.load(open('$OUT'));r=o['cases'];print($1)"; }

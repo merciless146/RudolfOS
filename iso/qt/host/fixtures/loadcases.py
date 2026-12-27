@@ -9,15 +9,16 @@ import lagcases as L
 def cases(P):
     return [c for c in L.rest(P) if c[0] in ('key-app', 'menu-super', 'drag', 'drag-behind')]
 
-def run(P, probe, sh, ways, loads, tmp, say, n='15', rounds='2', turns=2):
+def run(P, probe, sh, ways, loads, tmp, say, n='15', rounds='2', turns=2, ready=None):
     """probe(args) -> latprobe's line; sh(command) -> its output, as root; ways: [(name, command that sets it, command that puts it back)];
     loads: [(name, command run in the background or '', command that ends it)]. -> [{'load', 'way', 'turn', 'cases', 'done'}]"""
     out = []
     for load, start, stop in loads:
         f = f'{tmp}/count-{load}'
-        if start: sh(f'({"" if " own " in start else "setsid "}{start.replace("FILE", f)} >/dev/null 2>&1 </dev/null &) ; sleep 3')
+        if start: sh(f'(setsid {start.replace("FILE", f)} >/dev/null 2>&1 </dev/null &) ; sleep 3')
         for turn in range(turns):
             for name, on, off in (ways if turn % 2 == 0 else ways[::-1]):
+                if ready: P = ready(f'{load}-{name}') or P   # (a menu left open, a window that moved: put right before each turn, not measured with it)
                 said = sh(on + '; sleep 1' if on else 'true')
                 cnt = lambda: [int(x) for x in (re.findall(r'^(\d+) (\d+)$', sh(f'{tmp}/load165 count {f} 2>/dev/null'), re.M) or [(0, 0)])[-1]]
                 a, t0 = cnt(), time.time(); rows = L.run(cases(P), probe, lambda: '', n, rounds); b, dt = cnt(), time.time() - t0

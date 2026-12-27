@@ -32,7 +32,8 @@ def make_drive(path):
     T = os.path.abspath(path + '.tree'); shutil.rmtree(T, ignore_errors=True); os.makedirs(f'{T}/home/rudolf'); os.makedirs(f'{T}/etc')
     d = f'{T}/os/system/a'; os.makedirs(d)
     for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs'): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
-    for n in ('manifest.txt', 'manifest.sig'): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
+    # (part first: no signed list in the slot, on either system: with it the start-up refuses a layer that is not the release's, as it should)
+    for n in ('manifest.txt', 'manifest.sig') if PART != 'first' else (): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
     open(f'{d}/RELEASE', 'w').write(f"serial {mv('serial')}\nversion {mv('version')}\nreleased {mv('released')}\nchromium {mv('chromium')}\nkernel {mv('kernel')}\nnotes {mv('notes')}\n"); open(f'{d}/complete', 'w').write('1\n')
     open(f'{T}/os/system/state', 'w').write('good=a\nprev=\nnext=\ntries=0\nfailed=\n')
     subprocess.run(['chown', '-R', '1000:1000', f'{T}/home/rudolf'], check=True)
@@ -89,13 +90,14 @@ def wait_for(js, expr, secs, every=2):
 ENV = "DISPLAY=:0 XAUTHORITY=/run/rudolf/xauth"
 # ---- Part 6, item 6: what each change of the system is, set and put back while it runs
 MNT = "mkdir -p /tmp/fx; [ -e /tmp/fx/latprobe ] || for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q K165LAG && mount -o ro $d /tmp/fx; done; mount -t debugfs none /sys/kernel/debug 2>/dev/null; cp /tmp/fx/load165 /tmp/load165; ls -la /tmp/load165"
-FACTS = '''echo "autogroup $(cat /proc/sys/kernel/sched_autogroup_enabled)"; echo "preempt $(cat /sys/kernel/debug/sched/preempt)"
-for p in $(ls /proc | grep '^[0-9]*$'); do [ -s /proc/$p/cmdline ] && echo "P $(awk '{print $19}' /proc/$p/stat 2>/dev/null) $(sed 's/.*nice //' /proc/$p/autogroup 2>/dev/null | grep . || echo none) $(cat /proc/$p/cgroup | head -1) $(cat /proc/$p/comm)"; done; true'''
+PRE = '/sys/kernel/debug/sched/preempt'
+FACTS = '''echo "preempt $(cat /sys/kernel/debug/sched/preempt)"; for p in $(ls /proc | grep '^[0-9]*$'); do echo "P $(sed 's/.*) //' /proc/$p/stat 2>/dev/null | cut -d' ' -f17) $(cat /proc/$p/cgroup | head -1) $(cat /proc/$p/comm)"; done; true'''
 # the same for Chromium mode: a key from QEMU's keyboard to the next frame the page draws, by the page's own clock (as kt161_t.py)
 PAGE_JS = ("(()=>{window.__k={lat:[],fr:[]};let last=0;const raf=t=>{if(last&&__k.on)__k.fr.push(t-last);last=t;requestAnimationFrame(raf)};requestAnimationFrame(raf);"
            "addEventListener('keydown',e=>{if(!__k.on)return;const t0=e.timeStamp;requestAnimationFrame(()=>__k.lat.push(performance.now()-t0))},true);return 1})()")
 def chromium_load(g, js, sh, name, turn):
-    sh(MNT); sh("P=$(pgrep -f '^/opt/chromium/chrome .*[-]-rudolf-kiosk' | head -1); cat /proc/$P/autogroup; for p in $(pgrep -x chrome); do cat /proc/$p/autogroup; done | sort | uniq -c"); js(PAGE_JS); q = lambda v, p: sorted(v)[int(p * (len(v) - 1) + .5)]
+    sh(MNT); o = sh("for p in $(cat /sys/fs/cgroup/desktop/cgroup.procs); do for t in /proc/$p/task/*; do echo \"$(sed 's/.*) //' $t/stat | cut -d' ' -f17) $(cat /proc/$p/comm)\"; done; done | sort | uniq -c", 60)
+    NUM['shares'].append({'system': name, 'turn': turn, 'chromium': [' '.join(l.split()) for l in o.strip().splitlines() if l.strip()]}); js(PAGE_JS); q = lambda v, p: sorted(v)[int(p * (len(v) - 1) + .5)]
     for load, start in (('idle', ''), ('cpu', 'burn'), ('build', 'build')):
         if start: sh(f'(setsid /tmp/load165 {start} /tmp/ccount 4 >/dev/null 2>&1 </dev/null &); sleep 3', 30, False)
         js("__k.lat=[],__k.fr=[],__k.on=1"); end = time.time() + 30
@@ -162,7 +164,7 @@ try:
     if PART != 'first': native_up()
     ENVX = ENV + ' /tmp/fx/latprobe '
     def lat(): time.sleep(1); return sh("cat /tmp/nlat 2>/dev/null", 30, False)
-    ok('1. nothing typed on the sign-in screen was timed', not re.search(r'^key \d+ [1-9]', lat(), re.M), lat())
+    if PART != 'first': ok('1. nothing typed on the sign-in screen was timed', not re.search(r'^key \d+ [1-9]', lat(), re.M), lat())
     def probe(a): return sh(ENVX + a, 400, False)
     NUM['release'] = mv('serial'); NUM['build'] = 'this tree\'s rudolf-native' if OWN else 'the release\'s own'
     if PART in ('', 'delay'):
@@ -197,21 +199,33 @@ try:
     def again(b):   # the native desktop started again as the build B, the session going on, with Notepad open: its places
         sh(f"cp /tmp/fx/{b} /tmp/rn.new; rm -f /tmp/nstate /tmp/nlat; P0=$(pgrep -f 'rn[.]orig [-]-rudolf-kiosk|rudolf-native [-]-rudolf-kiosk'); mv /tmp/rn.new /tmp/rn.orig; kill $P0; sleep 3; kill -9 $P0 2>/dev/null; for i in $(seq 1 60); do [ -s /tmp/nstate ] && break; sleep 2; done; head -2 /tmp/nstate", 200)
         time.sleep(25); return notepad(b)
+    def ready(tag):   # before each turn: no menu open, Notepad in front and empty, its place read again
+        sh("rm -f /tmp/nlat.hold", 20, False); g.q.key('esc'); time.sleep(1); at(SW - 200, SH - 200); time.sleep(1); P = L.places(state())
+        if not P['note']: vm.shot('no-notepad'); P = notepad() or P
+        for _ in range(12):
+            time.sleep(3); q = L.places(state())
+            if q['note'] == P['note']: break
+            P = q
+        if P['note']: at(P['note'][0] + 200, P['note'][1] + 200); time.sleep(.5); vm.keys('ctrl+a', 'delete')
+        vm.shot(tag); sh("touch /tmp/nlat.hold", 20, False); return P if P['note'] else None
     # ---- Part 6, item 6: while the computer is busy: the release's base layer and one with this tree's start-up files, each started twice, in turns
     if PART == 'first':
         NUM['load'] = []; NUM['chromium'] = []; NUM['shares'] = []
         LD = {'idle': '', 'cpu': '/tmp/load165 burn FILE 4', 'build': '/tmp/load165 build FILE 4', 'game': '/tmp/load165 game FILE',
               'copy': "sh -c 'dd if=/dev/urandom of=/persist/big bs=1M count=300; while :; do cp /persist/big /persist/big2; sync; echo 3 > /proc/sys/vm/drop_caches; done'"}
         end = "pkill -f '^/tmp/load165 [bg]'; pkill -f 'persist/bi[g]'; sleep 2; rm -f /persist/big /persist/big2"
+        FULL = [('full', f'echo full > {PRE}; cat {PRE}', f'echo voluntary > {PRE}')] if os.environ.get('LAG165_FULL') else []   # (preempt=full, the other change item 6 names)
         drives = {'main': DRV, 'this': other_drive()}
         for turn, name in ((1, 'main'), (1, 'this'), (2, 'this'), (2, 'main')):
             DRV_NOW = drives[name]; native_up(f'n{turn}{name}'); sh(MNT); P = notepad()
             if not P: break
-            o = sh(FACTS, 60, turn == 1); sh_ = {m[2]: [int(m[0]), m[1]] for m in re.findall(r'^P (-?\d+) (\S+) \S+ (.+)$', o, re.M) if m[2] in ('Xorg', 'rudolf-display', 'rn.orig', 'rudolfd', 'WebKitWebProces')}
-            NUM['shares'].append({'system': name, 'turn': turn, 'nice_and_share': sh_}); out(name, turn, "priority and session's share:", sh_)
+            o = sh(FACTS, 60, turn == 1); pri = {}
+            for m in re.findall(r'^P (-?\d+) (\S+) (.+)$', o, re.M): pri.setdefault(m[2], set()).add(int(m[0]))
+            pri = {k: sorted(v) for k, v in pri.items() if k in ('Xorg', 'rudolf-display', 'rn.orig', 'WebKitWebProces', 'rudolfd', 'rudolf-power', 'pulseaudio')}
+            NUM['shares'].append({'system': name, 'turn': turn, 'priority': pri}); out(name, turn, 'priorities:', pri)
             sh("touch /tmp/nlat.hold", 20, False); out(B.HEAD)
-            r = B.run(P, lambda a: sh(ENV + ' /tmp/load165 first /tmp/fx/latprobe --nap 1 ' + a, 600, False), lambda c: sh(c, 120, False), [(name, '', '')],
-                      [(k, LD[k], end if k != 'idle' else '') for k in os.environ.get('LAG165_LOADS', 'idle cpu build game copy').split()], '/tmp', out, N, os.environ.get('LAG165_LOADROUNDS', '2'), 1)
+            r = B.run(P, lambda a: sh(ENV + ' /tmp/load165 first /tmp/fx/latprobe --nap 1 ' + a, 600, False), lambda c: sh(c, 120, False), [(name, '', '')] + FULL * (name == 'main'),
+                      [(k, LD[k], end if k != 'idle' else '') for k in os.environ.get('LAG165_LOADS', 'idle cpu build game copy').split()], '/tmp', out, N, os.environ.get('LAG165_LOADROUNDS', '2'), 1, ready)
             for x in r: x['turn'] = turn
             NUM['load'] += r; sh("rm -f /tmp/nlat.hold", 20, False); sh("echo standard > /persist/etc/rudolf-desktop-engine; sync", 30); vm.stop(); time.sleep(3)
             # Chromium mode on the same system
@@ -220,15 +234,15 @@ try:
             time.sleep(40); chromium_load(g, js, sh, name, turn); sh("echo native > /persist/etc/rudolf-desktop-engine; sync", 30); vm.stop(); time.sleep(3)
         L2 = sorted(NUM['load'], key=lambda x: (x['load'], x['way'], x['turn'])); out(B.HEAD); [out(B.line(x)) for x in L2]
         for d in sorted(NUM['chromium'], key=lambda d: (d['load'], d['way'], d['turn'])): out('Chromium', json.dumps(d))
-        ok('9. both systems measured twice, with every load, and every input seen', len(L2) == 20 and all(len(x['cases']) == 4 and all(c['n'] and c['missed'] * 10 <= c['n'] for c in x['cases']) for x in L2), len(L2))
-        T = [x['nice_and_share'] for x in NUM['shares'] if x['system'] == 'this']
-        ok("10. this tree's: the desktop and its pages have their session's share of -5, the X server and rudolf-display the priority -5; rudolfd neither", len(T) == 2 and all(t.get('rn.orig') == [0, '-5'] and t.get('WebKitWebProces') == [0, '-5'] and t.get('Xorg', [0])[0] == -5 and t.get('rudolf-display', [0])[0] == -5 and t.get('rudolfd') in ([0, '0'], [0, 'none']) for t in T), NUM['shares'])
+        ok('9. both systems measured twice, with every load, and every input seen', len([x for x in L2 if x['way'] != 'full']) == 20 and all(len(x['cases']) == 4 and all(c['n'] and c['missed'] * 10 <= c['n'] for c in x['cases']) for x in L2), len(L2))
+        T, M = ([x['priority'] for x in NUM['shares'] if x['system'] == n and 'priority' in x] for n in ('this', 'main')); K = ('rn.orig', 'WebKitWebProces', 'Xorg', 'rudolf-display')
+        ok("10. this tree's: the desktop, its pages, the X server and rudolf-display at -5, rudolfd at 0; main's: all at 0", len(T) == len(M) == 2 and all(t.get(k) == [-5] for t in T for k in K) and all(t.get('rudolfd') == [0] for t in T + M) and all(t.get(k) == [0] for t in M for k in K), NUM['shares'])
         def best(load, way, case, k): v = [c['first_ms'][k] for x in L2 if x['load'] == load and x['way'] == way for c in x['cases'] if c['name'] == case and c['n']]; return min(v) if v else 1e9
         C4 = ('key-app', 'menu-super', 'drag', 'drag-behind')
         ok('11. with the processors taken (cpu, build), a letter comes sooner than on main (p50 and p95, the better of two turns each)', all(best(l, 'this', 'key-app', k) < best(l, 'main', 'key-app', k) for l in ('cpu', 'build') for k in ('p50', 'p95')), [(l, k, best(l, 'this', 'key-app', k), best(l, 'main', 'key-app', k)) for l in ('cpu', 'build') for k in ('p50', 'p95')])
         slow = [(l, c, best(l, 'this', c, 'p50'), best(l, 'main', c, 'p50')) for l in LD for c in C4 if best(l, 'this', c, 'p50') > best(l, 'main', c, 'p50') + max(2, .1 * best(l, 'main', c, 'p50'))]
         ok('12. nothing is slower than on main, with any load (medians, by more than 2 ms or a tenth)', not slow, slow)
-        lost = {l: [max(x['done']['a_second'] for x in L2 if x['load'] == l and x['way'] == w) for w in ('main', 'this')] for l in ('cpu', 'build', 'game')} if len(L2) == 20 else {}
+        lost = {l: [max(x['done']['a_second'] for x in L2 if x['load'] == l and x['way'] == w) for w in ('main', 'this')] for l in ('cpu', 'build', 'game')} if {x['way'] for x in L2} >= {'main', 'this'} else {}
         ok('13. the program beside it gets as much done (a tenth less at most; the game its frames)', lost and all(v[1] >= .9 * v[0] for v in lost.values()) and lost['game'][1] >= .99 * lost['game'][0], lost)
     # ---- Part 6, item 4: with the real rudolfd, what the main thread waits for it, and what letters and drags feel of it: both builds in turns
     if PART in ('', 'rudolfd') and OWN and HELD:

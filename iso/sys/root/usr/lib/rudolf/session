@@ -853,8 +853,8 @@ while :; do
 		VLOG="GST_DEBUG=*:2,downloadbuffer:1 GST_DEBUG_NO_COLOR=1 GST_DEBUG_FILE=+/run/rudolf/webkit-video.log"; : > /run/rudolf/webkit-video.log; chown rudolf /run/rudolf/webkit-video.log
 		[ $ENGINE = native ] && ORVL="--enable-logging=stderr --v=0 --vmodule=*/media/*=1"
 	fi
-	# 1.6.5 (Part 6, item 6): the desktop in a session of its own, before background work while the processors are short (desktop-first)
-	FIRST=; [ -x /usr/lib/rudolf/desktop-first ] && FIRST="setsid /usr/lib/rudolf/desktop-first run"
+	# 1.6.5 (Part 6, item 6): the desktop before background work while the processors are short (desktop-first)
+	FIRST=; [ -x /usr/lib/rudolf/desktop-first ] && FIRST="/usr/lib/rudolf/desktop-first run"
 	LOGL0=$(wc -l < $LOG 2>/dev/null)   # (1.6.4: what Chromium writes from here is this start's: shell_unreadable)
 	if [ $ENGINE = native ]; then
 		EXTRA0=$EXTRA; [ -n "$ORVL" ] && EXTRA="$EXTRA $ORVL"; oracle_chrome; EXTRA=$EXTRA0
