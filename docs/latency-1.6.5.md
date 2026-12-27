@@ -170,9 +170,23 @@ started twice, in turns (main, this, this, main), 40 inputs a case each time. Mi
 | nothing | main | 16.5, 17.1 | 23.6, 21.7 | 40.0, 39.6 | 5.6, 5.6 | 5.9, 7.0 | |
 | | **this** | 15.7, 17.0 | 23.5, 23.2 | 39.8, 39.9 | 5.6, 5.6 | 5.8, 5.8 | |
 
-- **Kept: the desktop before background work.** What goes are the slow ones: the desktop behind a dragged window is drawn again in 7 ms instead of 11 to 12,
-  the slow letters are 3 to 8 ms sooner and the slow Start menus 4 to 13. The usual letter (p50) gains 1 to 3 ms with the build and nothing that can
-  be told with cpu. The other programs do about 1 % less at most. With a processor free, with the game and with the copy nothing changes that can be told.
+**The same again on another of GitHub's machines** (run 52064232852, about half as fast; without `full` and the copy):
+
+| Load | | letter p50 | letter p95 | Start menu p95 | a drag p95 | behind a drag p50 | behind a drag p95 | the other programs |
+|---|---|---|---|---|---|---|---|---|
+| cpu | main | 22.2, 20.4 | 32.5, 29.2 | 49.8, 38.8 | 5.0, 4.8 | 9.1, 7.9 | 11.6, 9.3 | 754, 765 |
+| | **this** | 20.2, 20.1 | 26.4, 27.2 | 40.3, 42.2 | **3.0, 3.2** | **5.2, 5.5** | **6.6, 7.6** | 759, 758 |
+| build | main | 24.1, 18.1 | 33.3, 27.5 | 47.0, 45.1 | 5.4, 5.3 | 9.8, 7.9 | 13.1, 12.2 | 148, 151 |
+| | **this** | 19.1, 22.8 | 29.8, 31.0 | 39.2, 40.7 | **3.7, 3.3** | **5.0, 5.0** | **6.7, 6.0** | 150, 150 |
+
+(In the first run a drag's p95 was 4.8 and 5.1 on main and 3.4 and 3.2 with this under cpu; 4.0 and 4.9, then 3.8 and 3.0, under build.)
+
+- **Kept: the desktop before background work.** What holds in every turn of both runs: the desktop behind a dragged window is drawn again in 5 to 7 ms
+  instead of 8 to 12, and the slow steps of a drag are 0.2 to 2 ms sooner. **Likely, not certain:** the slow letters (p95) were sooner in every turn but
+  one pair (second run, build: 31.0 against 27.5), and the slow Start menus in every turn but one pair (second run, cpu: 42.2 against 38.8). The usual letter shows no gain that can be told.
+  The other programs do about 1 % less at most. With a processor free, with the game and with the copy nothing changes that can be told.
+- **The Start menu's median says little here:** its first frame that can be seen comes at about 23 or about 37 ms, and a busy computer only changes which (main's 29.8 in
+  one turn of the second run). The whole menu is there no sooner for it.
 - **Chromium mode** (a key from QEMU's keyboard to the page's next frame, 199 keys a turn): with cpu 9.2 and 8.9 ms on main, 8.6 and 8.7 with
   this; with build 8.9 and 9.3, then 8.5 and 8.4; the slowest 17.1 to 22.1, then 16.1 to 17.2; with nothing 7.9 and 7.9, then 8.0 and 8.0. Little to gain: Chromium
   sets about two thirds of its threads back to 0 itself. Lite was not timed.

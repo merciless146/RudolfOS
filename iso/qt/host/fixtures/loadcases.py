@@ -42,5 +42,5 @@ def summary(rs, say=print):
 
 def line(r):
     c = {d['name']: d for d in r['cases']}; g = lambda k: '%6.1f %6.1f %6.1f' % tuple(c[k]['first_ms'][p] for p in ('p50', 'p95', 'max')) if k in c and c[k]['n'] else f'{"none seen":>20}'
-    return f"{r['load']:6} {r['way']:12} {r['turn']} | " + ' | '.join(g(k) for k in ('key-app', 'menu-super', 'drag', 'drag-behind')) + f" | {r['done']['a_second']:7.1f} {r['done']['late']:4d} | missed {sum(d['missed'] for d in r['cases'])}"
-HEAD = f"{'load':6} {'way':12} t | {'letter: p50 p95 max':^20} | {'Start menu':^20} | {'drag':^20} | {'behind the drag':^20} | done/s late |"
+    return f"{r['load']:6} {r['way']:12} {r['turn']} | " + ' | '.join(g(k) for k in ('key-app', 'menu-super', 'drag', 'drag-behind')) + f" | {r['done']['a_second']:7.1f} {r['done']['late']:4d} | {c['menu-super']['last_ms']['p50'] if c.get('menu-super', {}).get('n') else 0:6.1f} | missed {sum(d['missed'] for d in r['cases'])}"
+HEAD = f"{'load':6} {'way':12} t | {'letter: p50 p95 max':^20} | {'Start menu':^20} | {'drag':^20} | {'behind the drag':^20} | done/s late | menu whole"

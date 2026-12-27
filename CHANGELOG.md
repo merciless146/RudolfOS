@@ -46,14 +46,14 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 - Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
-- Changed: **The Native desktop answers sooner while other programs keep the computer busy**: what is behind a window you drag is drawn again sooner, and letters and the Start menu wait less often. The other programs lose next to nothing.
+- Changed: **On the Native desktop, dragging a window is smoother while other programs keep the computer busy**: what is behind the window is drawn again sooner. The other programs lose next to nothing.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 - **The desktop before background work** (plan-1.6.5 Part 6, item 6; `/usr/lib/rudolf/desktop-first`, `session`, `desktop-priority`): the desktop's engine and all it
   starts, the X server and rudolf-display run at priority -5; what rudolfd starts (Linux and Windows apps, games, updates) stays at 0. Nothing is
-  real-time, and nobody but root can take it. In QEMU with four programs computing, the desktop behind a dragged window is drawn again in 7 ms instead of 11 to 12; the slow letters (p95)
-  take 30 to 31 ms instead of 36 to 39; the programs do 1 % less. Task Manager opened with Ctrl+Alt+Del still goes to -10, and back to -5. `preempt=full` was measured beside it and left out: no
+  real-time, and nobody but root can take it. In QEMU with four programs computing, the desktop behind a dragged window is drawn again in 5 to 7 ms instead of 8 to 12
+  (two machines, every turn); slow letters and Start menus come sooner in most turns, not in all; the programs do 1 % less at most. Task Manager opened with Ctrl+Alt+Del still goes to -10, and back to -5. `preempt=full` was measured beside it and left out: no
   gain. `first165_t.sh`; `lag165_q.py`'s part "first" starts the release and the same with these files in turns; `docs/latency-1.6.5.md`.
 - **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
   in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
