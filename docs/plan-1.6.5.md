@@ -449,6 +449,21 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
 - **Tests:** `cardnode165_t.sh` (18, no card needed) and `wm165_t.py`'s part "cards" on each engine: the software display, Xorg, another resolution, sleep, and Xorg
   ending while a program tries for the card without a pause.
 
+**The gates** (`wm165-check.yml`, run 52160680026, 2026-12-27; `main` -> the change in turns in one virtual machine with KVM; the middle of the rounds):
+
+| | Chromium | Lite | Native | Software display (Chromium) |
+|---|---|---|---|---|
+| Idle memory at 180 s (9 starts each) | 676 -> 673 MiB | 687 -> 690 MiB | 492 -> 493 MiB | not measured |
+| Settled desktop (9 each, seen every 0.5 s) | 10.3 -> 10.8 s | 10.3 -> 10.3 s | 9.3 -> 9.3 s | not measured |
+| ...the session's own mark, the desktop started | 6.90 -> 6.87 s | 6.71 -> 6.89 s | 7.08 -> 7.03 s | not measured |
+| a key | 102 -> 100 µs | 119 -> 109 µs | not measured | 324 -> 349 µs |
+| a movement | 113 -> 111 µs | 124 -> 124 µs | not measured | 151 -> 175 µs |
+| a click | 134 -> 129 µs | 137 -> 138 µs | not measured | 159 -> 187 µs |
+| the volume key, to its script's first line | 1.02 -> 0.95 ms | 0.84 -> 0.79 ms | 1.05 -> 1.08 ms | 1.18 -> 1.25 ms |
+
+- **One number is past the letter of its gate** (0.3 s): Chromium's settled desktop, by one look of 0.5 s (six of nine starts at 10.8 s or later with the change, four on `main`). The session's own mark is no later. It is measured again with the next run.
+- **Native's keys** could not be timed: its sign-in screen now keeps the keyboard and covers every window (Part 11), on `main` too. The test now sees them as X gets them.
+
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 
 | | Chromium | Lite | Native | Software display (Chromium) |
