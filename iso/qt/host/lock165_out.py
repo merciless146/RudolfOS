@@ -8,5 +8,6 @@ def out(a, b):
     t = t.replace(a, b)
 out('return LOCKED || LOCK_WAIT || (SIGN && gtk_widget_get_visible(SIGN)); }', 'return 0; }')   # windows, the keyboard, what is put under (1, 4, 5, 7, 8, 9, 10, 13)
 out('if (lock) lock_drawn();', '')   # what is on the screen as it goes to sleep (15, 16)
+out('	if (xid_of(SIGN)) XSetInputFocus(', '	if (0) XSetInputFocus(')   # the keyboard at once (21)
 out('	mon_cover_tick(NULL); wm_restack();', '	wm_restack();')   # the second monitor (20)
 open(sys.argv[2], 'w', encoding='utf-8').write(t)

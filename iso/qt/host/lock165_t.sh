@@ -90,6 +90,10 @@ hit() { grep "^hit $1 " $D/state | head -1 | awk '{print int($4 + $6 / 2), int($
 xdotool mousemove $(hit qs) click 1; w8 '[ -n "$(btn "flybtn power")" ]' 60; xdotool mousemove $(btn "flybtn power") click 1; w8 '[ "$(st power)" = 1 ] && case $(btn "pwrbtn suspend") in ""|"0 0") false;; esac' 200; nap 0.5; xdotool mousemove $(btn "pwrbtn suspend") click 1; w8 '[ -s $T/asleep ]' 100
 ok "16. Sleep in the power dialog: the same" "$([ "$(head -1 $T/asleep | cut -d' ' -f3-)" = "$L" ] && [ "$(wc -l < $T/asleep)" = 2 ] && echo 1)" "$(cat $T/asleep) for $L"
 w8 pwfield 200; nap 1; pw; xdotool key Return; unlock; nap 1
+# ---- typed as soon as the lock screen says it is there
+lock; s=$(xdotool search --onlyvisible --name '^Sign in$' | head -1); pw; xdotool key Return; unlock; nap 0.5; : > $T/gaps
+for i in 1 2 3 4 5; do $T/lockprobe keys ${s:-1} 5 >> $T/gaps & E=$!; nap 0.3; xdotool key super+l; wait $E; w8 '[ "$(st signin)" = 1 ] && pwfield' 100; nap 0.3; pw; xdotool key Return; unlock; nap 0.5; done
+g=$(sort -g $T/gaps | sed -n 3p); ok "21. the lock screen has the keyboard as soon as it is on the screen (the middle one of five within 1.5 ms), so the first letters are not lost" "$([ "$(grep -c '^[0-9]' $T/gaps)" = 5 ] && awk "BEGIN {exit !(${g:-9} <= 1.5)}" && echo 1)" "$(tr '\n' ' ' < $T/gaps)"; echo "# the keyboard came after $(tr '\n' ' ' < $T/gaps)ms"
 # ---- the desktop ended and started again while locked
 win j 100 40 1000 700 ff00ff 600; nap 1; lock; c0=$(keys j); kill $NP; wait $NP 2>/dev/null; rm -f $D/state; native; w8 '[ "$(st signin)" = 1 ] && pwfield' 800; nap 1; a=$(shown $W_j); eye 1; pw; b=$(typed)
 ok "17. the desktop started again while locked: its sign-in screen, the window not shown and with no key" "$([ "$a" = IsUnviewable ] && [ "$(most ff00ff)" = 0 ] && [ "$(keys j)" = "$c0" ] && [ "$b" = $PWN ] && echo 1)" "$a $(most ff00ff) keys $c0 $(keys j) typed $b"

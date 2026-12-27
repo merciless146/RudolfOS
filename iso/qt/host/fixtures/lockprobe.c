@@ -1,8 +1,9 @@
-/* 1.6.5 (docs/plan-1.6.5.md Part 11): what a program can do to the lock screen, for lock165_t.sh. Two things in one:
+/* 1.6.5 (docs/plan-1.6.5.md Part 11): what a program can do to the lock screen, for lock165_t.sh. Three things in one:
  *   lockprobe win [-o] [-a] [-r] [-f] [-s] X Y W H RRGGBB SECS     a window of that colour, there for SECS; each key it is given is printed ("key XX")
  *      -o override-redirect (a menu's or a tooltip's kind)   -a asks for the keyboard by the window manager (_NET_ACTIVE_WINDOW), 10 times a second
  *      -r raises itself 10 times a second   -f takes the keyboard itself (XSetInputFocus) once, after a second   -F the same 10 times a second   -s full screen (_NET_WM_STATE)
  *   lockprobe see SECS X,Y ...      the screen's colours there, read without a pause; a line "MS-from-start COUNT COLOUR..." for each run of the same
+ *   lockprobe keys WINDOW SECS     how long after that window is shown it has the keyboard, in ms ("never" when it does not get it)
  *   gcc -O2 -o lockprobe lockprobe.c -lX11        GPL-2.0-or-later. */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -23,10 +24,19 @@ static int see(Display *d, int n, char **v)
 		all++; if (strcmp(s, last)) { if (run) printf("%.1f %ld%s\n", at, run, last); strcpy(last, s); run = 0; at = now() - t0; } run++; }
 	printf("%.1f %ld%s\nlooks %ld\n", at, run, last, all); return 0;
 }
+static int keys(Display *d, Window w, double secs)
+{
+	double end = now() + secs * 1e3, t = 0; int was = 1;
+	while (now() < end) { XWindowAttributes a; Window f = None; int rv, vis = XGetWindowAttributes(d, w, &a) && a.map_state == IsViewable; XGetInputFocus(d, &f, &rv);
+		if (vis && !was) t = now();
+		was = vis; if (vis && t > 0 && f == w) { printf("%.1f\n", now() - t); return 0; } }
+	puts("never"); return 0;
+}
 int main(int n, char **v)
 {
 	Display *d = XOpenDisplay(NULL); if (!d || n < 3) return 1; XSetErrorHandler(quiet); setvbuf(stdout, NULL, _IOLBF, 0);
 	if (!strcmp(v[1], "see")) return see(d, n - 2, v + 2);
+	if (!strcmp(v[1], "keys")) return n < 4 ? 1 : keys(d, strtoul(v[2], NULL, 0), atof(v[3]));
 	int i = 2, o = 0, a = 0, r = 0, f = 0, s = 0; for (; i < n && v[i][0] == '-' && v[i][1] >= 'A'; i++) switch (v[i][1]) { case 'o': o = 1; break; case 'a': a = 1; break; case 'r': r = 1; break; case 'f': f = 1; break; case 'F': f = 2; break; case 's': s = 1; break; }
 	if (n - i < 6) return 1;
 	Window root = DefaultRootWindow(d);

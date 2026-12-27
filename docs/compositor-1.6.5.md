@@ -238,6 +238,7 @@ Reading and measuring the lock screen for this showed a few things to mend on th
 | A page's dialog went full screen while locked, and took the keyboard | waits for the unlock (`mlate`) |
 | Asleep with the desktop's picture (or the power dialog's) on the screen | `lock_drawn`: the lock screen drawn before sleep is asked for |
 | Another monitor covered by `mon_cover_tick`, up to half a second late (362 and 393 ms) | with the lock screen (0 ms) |
+| The lock screen had the keyboard 1 to 8 ms after it was on the screen: a letter typed at once could be lost | in the same moment (`XSetInputFocus` before it is drawn) |
 | The desktop started again showed the windows until its sign-in screen was there | none until the session is known (`LOCK_WAIT`). If the desktop ends by a fault while locked, X still shows the windows until it is back: only a program of its own could cover that |
 
 Once a compositor is there: `lock_on()` is what `comp_lock` asks, and `lock_own()` has the start of its list (9).

@@ -4605,6 +4605,7 @@ static void signin_show(int lock)
 	GdkWindow *gw = gtk_widget_get_window(SIGN); if (gw) gdk_window_focus(gw, GDK_CURRENT_TIME);
 	gtk_widget_grab_focus(SAREA); sign_caret(); LOCK_WAIT = 0;
 	if (BAR) gtk_widget_hide(BAR);
+	if (xid_of(SIGN)) XSetInputFocus(DPY, xid_of(SIGN), RevertToPointerRoot, CurrentTime);   /* (now: what gdk_window_focus asked comes with the main loop's next turn, after the drawing below, and the first letters typed would be lost) */
 	mon_cover_tick(NULL); wm_restack(); lock_under(None); if (lock) lock_drawn(); state_write();   /* (the other monitors covered with it, not at their next look, up to half a second later) */
 }
 
