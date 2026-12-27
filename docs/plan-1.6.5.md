@@ -701,6 +701,24 @@ to be looked at properly before a release that carries it.
 6. **Writing.** A plain editor with simple formatting (WordPro's own pieces where they fit), attachments from File Explorer's
    chooser, replies and forwards quoting as usual, drafts kept on the server's Drafts folder, the sent copy in Sent. The
    desktop's `mailto:` links open Dasher.
+6a. **Sent once, never twice (the owner, 2026-12-26: "Add it to Dasher and Text messages").** SMTP has no way to say "have you had this one
+   already?": when the line drops after the message was handed over and before the server's answer, nobody knows whether it was sent, and
+   a retry sends it twice. So each message has a key of its own from the moment Send is pressed: its `Message-ID`, made once and never again
+   for that message.
+   - **The outbox, on the disk, before the network:** the finished message with its key is written to the account's outbox by the mail
+     helper and flushed, then sent. Its states: waiting, being sent, sent, refused (the server said no: safe to send again), and
+     **not known** (cut off after the last byte of the message, before the answer).
+   - **"Not known" is never sent again by itself.** The helper looks for the key in the account's Sent folder first (Gmail and Outlook.com
+     put a copy there by themselves). Found: it is sent. Not found after a minute's tries, or a server that keeps no copy: the person is
+     told "This may have been sent" and chooses Send again or Leave it. A send again keeps the same key, so a mail program that
+     drops doubles by `Message-ID` can.
+   - **One key, one send:** Send pressed twice, a second window, a restart of the helper or of the computer, and `mail/send` asked twice
+     with the same key all end in one message; the second ask is answered with the first one's state. The copy put into Sent is
+     looked for by its key first, so it is there once.
+   - **Drafts:** a draft saved to the server replaces the last one by its key, never a row of them.
+   - **Tests** (item 8's server, made to misbehave): the line cut before the message, in the middle, after the last byte, and after the
+     answer; the server answering late; the helper killed at each step and started again; Send pressed twice; two windows. The server
+     counts what it took: never more than one, and none lost without a word.
 6b. **End-to-end encryption, automatic whenever possible (the owner, 2026-12-23: "I would like Dasher to have an option to 'encrypt
    automatically whenever possible'").** Every connection is encrypted already (item 1), but the providers at both ends can read
    ordinary mail. With OpenPGP only the people writing to each other can. It needs a key for each recipient, so no mail program
@@ -738,7 +756,7 @@ to be looked at properly before a release that carries it.
 - **Who:** Claude (the helper, its confinement, rudolfd's requests, sign-ins and the keyring, the reader's sandbox: security
   -critical); the app's pages may go to a free agent after the requests are merged, reviewed by Claude.
 - **Order:** item 1 with item 8's server first (a request that fetches and sends from the test server), then 2 and 3, then 4
-  and 5 (before any real account is added in a beta), then 6 and 7, then 6b.
+  and 5 (before any real account is added in a beta), then 6 with 6a (in the same PR: nothing is sent without it) and 7, then 6b.
 - **Owner's checklist:** add a Gmail account (with an app password until OAuth), an Outlook.com account (once registered) and the internet
   provider's; read, reply, send with an attachment; a newsletter's pictures stay hidden until allowed; a mail with an attachment
   opens it through the download check; sign out and back in: the mail is there and no password was asked for again; an encrypted
@@ -1370,6 +1388,25 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    it for everyone.
 
 Not left open: track Q (Quake Engine) said it was finished on 2026-12-24; its checklist is in item 9's list.
+14. **A text message sent once, and never called "Not sent" when that is not known** (the owner, 2026-12-26: "Add it to Dasher and Text
+   messages"; found by reading the code, not seen on a phone network). `modem sms-send` gives the modem 60 s and then answers "The message was
+   not sent"; the Messages app marks it "Not sent" (`messages60.js` msgSend). The modem may have sent it all the same, so sending it again can
+   send it twice, and the person pays twice where messages cost.
+   - **A key for each message**, made by the app when Send is pressed and kept with it in the conversation, which is saved **before** the
+     request (today only after). `mobile/sms/send` takes it (`key=`, letters and digits only) and keeps the last 200 keys with the
+     modem's own number for the message, for the signed-in account alone, in memory of this start: the same key asked again is answered with
+     that message's state and starts nothing. Without a key it answers as today.
+   - **Three answers instead of two:** sent; not sent (the modem said no, or was never asked); **not known** (no answer in time, or the
+     service went away meanwhile). For "not known" the modem is asked for the message's own state for two minutes (`msgSync` follows sent
+     ones already): sent or delivered settles it; the modem's failure settles it too.
+   - **Said plainly:** "This may have been sent", with Send again and Leave it. Only a message that is really not sent says "Not sent". A
+     conversation left at "Sending…" by a restart is looked up the same way when Messages opens.
+   - **Security:** the request keeps its token, peer check and checks of the number and text; a key says nothing of the message; no text or
+     number in a log. `confinepure.py` and `winapi.py` brought up to date.
+   - **Tests:** a stand-in `mmcli` that sends and answers late, sends and never answers, refuses, or dies; the same key twice, at the same
+     time too; another account's key; the app closed while sending; the page on the three engines, the new words in all nine languages. A
+     real modem: the owner's check.
+   - **Who:** Claude (a request of rudolfd's); small, may go at any time.
 
 ### Part 17. SpreadsheetPro's missing functions (the owner, 2026-12-25: "Add the missing functions to the 1.6.5 plan")
 SpreadsheetPro knows 167 function names (`desktop/spreng45.js`; 1,428 of 1,428 worked-out results in `spreng_ref_t.js`). Asked of the
