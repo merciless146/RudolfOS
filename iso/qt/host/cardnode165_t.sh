@@ -1,9 +1,10 @@
 #!/bin/sh
 # Rudolf OS 1.6.5 (docs/plan-1.6.5.md Part 8): the graphics cards' own nodes (rudolf-display --cards, the session's calls of it, udev's rule).
 # No card is needed: a node of /dev/zero's stands for it, and a file lock for driving it (as the kernel's "DRM master" it belongs to what was
-# opened, not to a process: it lives on in a mapping, or in a socket nobody reads). The real thing: iso/qt/sb/cardnode165_t.py.
-#   sudo sh cardnode165_t.sh        Needs root, gcc, the X headers, python3, setpriv. A mount namespace of its own; stops only what it started.
-[ "$1" = in ] || exec unshare -m sh "$0" in
+# opened, not to a process: it lives on in a mapping, or in a socket nobody reads). The real thing: iso/qt/sb/wm165_t.py, RUNS=cards.
+#   sudo sh cardnode165_t.sh        Needs root, gcc, the X headers, python3, setpriv. Mounts and processes of its own (unshare): what it ends as an
+#   account's (user 1001 and up) can only be what it started, never the machine's (GitHub's runner is user 1001).
+[ "$1" = in ] || exec unshare -m -p -f --mount-proc sh "$0" in
 H=$(cd "$(dirname "$0")" && pwd); SYS=$H/../../sys; P=0; F=0
 ok() { n=$1; shift; if [ "$1" = 0 ]; then P=$((P + 1)); echo "PASS $n"; else F=$((F + 1)); echo "FAIL $n: $2"; fi; }
 rest() { timeout "$1" tail -f /dev/null; }
