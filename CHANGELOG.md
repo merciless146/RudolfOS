@@ -86,6 +86,15 @@ Every change, newest first, for those who build and check Rudolf OS.
   keyboard: one stop for Tab, the arrows along the buttons, Down for the list, letters in it. Mended with it: what was being typed in the address was put back to
   the old address whenever another window changed a file. A folder's own name is never translated in it. xpath165_t.js 41/41, Lite 34/34, Native 36/36 (0.23 % from
   Chromium's picture), in xfer-check.yml.
+- Changed: **On the Native desktop, dragging a window is smoother while other programs keep the computer busy**: what is behind the window is drawn again sooner. The other programs lose next to nothing.
+
+### 1.6.5 in detail
+Every change, newest first, for those who build and check Rudolf OS.
+- **The desktop before background work** (plan-1.6.5 Part 6, item 6; `/usr/lib/rudolf/desktop-first`, `session`, `desktop-priority`): the desktop's engine and all it
+  starts, the X server and rudolf-display run at priority -5; what rudolfd starts (Linux and Windows apps, games, updates) stays at 0. Nothing is
+  real-time, and nobody but root can take it. In QEMU with four programs computing, the desktop behind a dragged window is drawn again in 5 to 7 ms instead of 8 to 12
+  (two machines, every turn); slow letters and Start menus come sooner in most turns, not in all; the programs do 1 % less at most. Task Manager opened with Ctrl+Alt+Del still goes to -10, and back to -5. `preempt=full` was measured beside it and left out: no
+  gain. `first165_t.sh`; `lag165_q.py`'s part "first" starts the release and the same with these files in turns; `docs/latency-1.6.5.md`.
 - **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
   in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
   the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a
