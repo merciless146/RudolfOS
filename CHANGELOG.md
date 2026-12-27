@@ -59,6 +59,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **1.6.4's repair** (`iso/stable-fix/1.6.4/`): five mends of this version put onto 1.6.4's own source: the native lock screen (#1595), the files lost in copies and moves
+  (#1603), safe graphics (#1598), Install beside another system (#1601), and Native's Settings after Reset to defaults (#1599). `stablefix.sh` makes the page itself, from the
+  repaired source, after it has shown that the version's own page comes out byte for byte; a patch that brings a built page is refused.
 - **Install beside another system no longer refuses its own download** (plan-1.6.5 Part 9, item 4; found by liveinst165-check.yml's qemu job, the
   first check to do such an installation with nothing stood in): besideinst.sh keeps the release in /persist/os/stickdl, and
   `bootfiles.sh verify`, which checks its boot image, did not have that place among the ones it takes images from, so every installation

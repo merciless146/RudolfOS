@@ -9,7 +9,8 @@ from it, on top of the stable release itself: the kernel and Chromium stay stabl
 1. **The patch.** On a branch from BASE: the repair alone, tried there with its tests, and CHANGELOG.md's `Summary:` line of that version
    saying it first (it becomes the update's notes). `git format-patch -1`, the file into `VERSION/`, a pull request to `main`. A patch that
    touches what signs, builds or starts the system (the workflow, `iso/systools`, the boot files, the trusted keys, `rudolf-update`, the
-   version) is refused. `sh iso/systools/stablefix.sh check VERSION` says whether it goes on.
+   version) is refused, and so is the built page (`iso/www/index.html`, `iso/www/a/`): the script builds it from the repaired source, after
+   it has shown that the version's own page comes out byte for byte. More than one repair: a patch each, 0001, 0002 and so on. `sh iso/systools/stablefix.sh check VERSION` says whether it goes on.
 2. **The build**, at the owner's word: the release workflow from `main` with `fix` = VERSION and nothing else. The release goes on a list of
    its own, `fix`; stable's and the betas' lists stay as they are, so no computer takes it by itself.
 3. **The test**, by the owner, on a computer whose update address is set to the one that ends in `/fix`, set back afterwards.
