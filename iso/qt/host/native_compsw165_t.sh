@@ -27,6 +27,7 @@ gcc -O2 -w -I$SYS "-DCOMP_BOOTID=\"$T/startid\"" -o $T/swt $HERE/fixtures/compsw
 D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
 PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)"); touch $D/apps-fixed $D/health-on; echo start-1 > $T/startid; echo quiet > $T/cmdline
 set_() { printf '{"s":{"bs":"solid","b1":"#224466","b2":"#000080","tb":"bottom","accent":"#2563eb","h24":true,"df":"ymd"%s},"pins":["notepad","calc","settings"],"notes":2,"wallpaper":false}\n' "$1" > $D/settings.new; mv $D/settings.new $D/settings.json; }; set_
+python3 -c "import socket,sys; s=socket.socket(); sys.exit(s.connect_ex(('127.0.0.1',$PORT)) == 0)" || { echo "FAIL port $PORT is taken (another run of this test?): COMPSW_PORT=N"; exit 1; }   # (its answers would be another folder's)
 python3 $HERE/fixtures/native_rd.py $PORT $D > $T/rd.log 2>&1 & RDP=$!
 Xvfb $DSP -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
 export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1; w8 'xdotool getmouselocation >/dev/null 2>&1' 40; python3 $HERE/fixtures/xkeys.py --hold $DSP
