@@ -1,5 +1,0 @@
-
-** (process:11683): WARNING **: 23:38:15.100: Locale not supported by C library.
-	Using the fallback 'C' locale.
-
-** (WebKitWebProcess:11683): WARNING **: 23:38:15.781: Unable to get session D-Bus address: Failed to execute child process ?dbus-launch? (No such file or directory)
