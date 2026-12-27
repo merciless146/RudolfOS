@@ -3,16 +3,18 @@ name: firmware-pin-check
 on:
   workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: [iso/firmware-extra.txt, iso/systools/fwextra.py, iso/systools/ci_release.sh, iso/systools/testkernel.sh, .github/workflows/firmware-pin-check.yml]
   push:
     branches: [fw-pin]
     paths: ['iso/firmware-extra.txt', 'iso/systools/fwextra.py', 'iso/systools/ci_release.sh', 'iso/systools/testkernel.sh', '.github/workflows/firmware-pin-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 permissions: {contents: read}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

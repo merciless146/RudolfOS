@@ -8,13 +8,15 @@ on:
     branches: [main]
     paths: ['desktop/core25.js', 'desktop/oneapp59.js', 'desktop/messages60.js', 'desktop/shell25.js', 'iso/qt/shell2/listskept165_t.js', '.github/workflows/listskept-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/core25.js', 'desktop/oneapp59.js', 'desktop/messages60.js', 'desktop/shell25.js', 'iso/qt/shell2/listskept165_t.js', '.github/workflows/listskept-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   windows:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

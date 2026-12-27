@@ -16,16 +16,18 @@ on:
   push:
     branches: ['pad164*']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/pad164.js', 'desktop/emu26.js', 'desktop/build19.py', 'iso/qt/shell2/pad164_t.js', 'iso/qt/host/pads164_engines.py', 'iso/qt/host/pads164_chr.js',
       'iso/qt/host/uhidpad164.py', 'iso/qt/native/pads164_t.js', 'iso/kconfig.sh', 'iso/sys/root/usr/lib/rudolf/joyperm', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
       'iso/qt/host/joyperm_t.sh', 'iso/qt/host/mdevcam_t.sh', 'iso/sys/root/usr/lib/rudolf/pads', 'iso/qt/host/padsplug164_t.sh',
       'iso/sys/rudolf-devices.c', 'iso/sys/rudolfd-pads.inc', 'desktop/devices26.js', 'iso/qt/host/pads164_t.sh', 'iso/qt/host/pads164.py', '.github/workflows/pads-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -39,6 +41,7 @@ jobs:
           sudo modprobe uhid; sudo modprobe hid_playstation 2>/dev/null || echo "no hid_playstation module (case 4 is skipped)"
           sudo env RUDOLF_PADS_HOST=1 sh iso/qt/host/pads164_t.sh
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -46,6 +49,7 @@ jobs:
       - name: pad164_t.js (desktop/pad164.js alone)
         run: node iso/qt/shell2/pad164_t.js
   engines:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -71,6 +75,7 @@ jobs:
         if: failure()
         run: cat chr.log 2>/dev/null | tail -40; ls -l /dev/input /dev/hidraw* 2>/dev/null
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

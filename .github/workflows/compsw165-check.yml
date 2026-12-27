@@ -15,13 +15,15 @@ on:
     branches: ['compsw165-*']
     paths: ['iso/sys/compswitch.h', 'iso/sys/compguard.h', 'iso/sys/native-compsw.inc', 'iso/sys/native-comp.inc', 'iso/sys/apps/settings_comp.*', 'iso/qt/host/*comprow165_*.sh', 'iso/qt/host/compsw165_t.sh', 'iso/qt/host/compsw165_out.sh', 'iso/qt/host/native_compsw165_t.sh', 'iso/qt/host/fixtures/compsw*.c', 'iso/qt/host/fixtures/compstand.inc', 'iso/qt/sb/compsw165_q.py', '.github/workflows/compsw165-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/compswitch.h', 'iso/sys/compguard.h', 'iso/sys/native-compsw.inc', 'iso/sys/native-comp.inc', 'iso/sys/apps/settings_comp.*', 'iso/qt/host/*comprow165_*.sh', 'iso/qt/host/compsw165_t.sh', 'iso/qt/host/compsw165_out.sh', 'iso/qt/host/native_compsw165_t.sh', 'iso/qt/host/fixtures/compsw*.c', 'iso/qt/host/fixtures/compstand.inc', 'iso/qt/sb/compsw165_q.py', '.github/workflows/compsw165-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -42,6 +44,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: compsw165-host, retention-days: 30, path: "host.txt\nnative.txt\nshots/*.png"}
   row:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -58,6 +61,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: compsw165-row, retention-days: 30, path: "row.txt\nshots/*.png"}
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:

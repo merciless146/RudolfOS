@@ -5,15 +5,19 @@
 name: Development link check
 on:
   push:
-    paths: ['iso/sys/rudolf-devlink.c', 'iso/systools/devlink.py', 'iso/qt/ghstub.py', 'iso/qt/host/devlink_t.py', 'iso/qt/host/devlink163_t.py', 'iso/qt/host/devlinkclient60_t.py', 'iso/sys/rudolf-dev.c', 'iso/qt/host/devagent60_t.py',
+    paths: &pushpaths ['iso/sys/rudolf-devlink.c', 'iso/systools/devlink.py', 'iso/qt/ghstub.py', 'iso/qt/host/devlink_t.py', 'iso/qt/host/devlink163_t.py', 'iso/qt/host/devlinkclient60_t.py', 'iso/sys/rudolf-dev.c', 'iso/qt/host/devagent60_t.py',
       'docs/DEVLINK.md', '.github/workflows/devlink-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

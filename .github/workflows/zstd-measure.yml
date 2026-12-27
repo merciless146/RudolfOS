@@ -17,13 +17,15 @@ on:
       starts: {description: 'Counted starts of each', required: false, default: '5'}
       reuse: {description: 'The test kernel and layers of this earlier run (its id): only the measurements run', required: false, default: ''}
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['.github/workflows/zstd-measure.yml', '.github/zs162-run.txt', 'iso/qt/sb/zs162_t.py', 'iso/qt/sb/zs162_layers.sh', 'iso/qt/sb/zs162_table.py']
 permissions: {contents: read, actions: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   setup:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs: {variants: '${{ steps.m.outputs.variants }}', cells: '${{ steps.m.outputs.cells }}', serial: '${{ steps.m.outputs.serial }}', kv: '${{ steps.m.outputs.kv }}', starts: '${{ steps.m.outputs.starts }}'}
@@ -49,7 +51,7 @@ jobs:
           cat $GITHUB_OUTPUT
   kernel:
     needs: setup
-    if: inputs.reuse == '' || inputs.reuse == null
+    if: github.event.action != 'closed' && (inputs.reuse == '' || inputs.reuse == null)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
@@ -66,7 +68,7 @@ jobs:
         with: {name: zs-kernel, retention-days: 5, path: "kout/vmlinuz\nkout/modules.sfs\nkout/config.txt"}
   layers:
     needs: [setup, kernel]
-    if: inputs.reuse == '' || inputs.reuse == null
+    if: github.event.action != 'closed' && (inputs.reuse == '' || inputs.reuse == null)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy: {fail-fast: false, matrix: {v: '${{ fromJSON(needs.setup.outputs.variants) }}'}}
@@ -88,7 +90,7 @@ jobs:
         with: {name: 'zs-info-${{ matrix.v }}', retention-days: 90, path: 'out/*/info.json'}
   measure:
     needs: [setup, kernel, layers]
-    if: always() && (needs.kernel.result == 'success' || inputs.reuse != '' && inputs.reuse != null)
+    if: github.event.action != 'closed' && (always() && (needs.kernel.result == 'success' || inputs.reuse != '' && inputs.reuse != null))
     runs-on: ubuntu-24.04
     timeout-minutes: 345
     strategy: {fail-fast: false, matrix: {c: '${{ fromJSON(needs.setup.outputs.cells) }}'}}
@@ -130,7 +132,7 @@ jobs:
         with: {name: 'zs162-${{ matrix.c.disk }}-${{ matrix.c.engine }}', retention-days: 30, path: "/mnt/zs/run/zs162-*.json\n/mnt/zs/run/zs162-*.txt\n/mnt/zs/run/job.log\n/mnt/zs/run/zs*/qemu.log\n/mnt/zs/run/zs*/*.png"}
   table:
     needs: [measure, layers]
-    if: always()
+    if: github.event.action != 'closed' && (always())
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

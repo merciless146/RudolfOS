@@ -13,15 +13,17 @@ on:
     branches: ['winedesk163', 'deadlnk164']
     paths: ['desktop/shell25.js', 'desktop/deskquick63.js', 'desktop/oneapp59.js', 'desktop/styles25.css', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/winedesk163_t.js', 'iso/qt/native/winedesk163_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/shell2/deskgone164_t.js', 'iso/qt/host/debcheck164_t.sh', 'iso/qt/host/chromehome164_t.sh', 'iso/qt/host/fixtures/chromehome.sh', 'iso/qt/host/fixtures/chromehome.js', '.github/workflows/winedesk163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/shell25.js', 'desktop/deskquick63.js', 'desktop/oneapp59.js', 'desktop/styles25.css', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c',
       'iso/qt/shell2/winedesk163_t.js', 'iso/qt/native/winedesk163_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/shell2/deskgone164_t.js', 'iso/qt/host/debcheck164_t.sh',
       'iso/qt/host/chromehome164_t.sh', 'iso/qt/host/fixtures/chromehome.sh', 'iso/qt/host/fixtures/chromehome.js', '.github/workflows/winedesk163-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -41,6 +43,7 @@ jobs:
       - name: "chromehome164_t.sh: a test's Chromium never writes into the real home (1.6.4)"
         run: sudo apt-get install -y -qq xvfb >/dev/null && sh iso/qt/host/chromehome164_t.sh "$(ls -d ~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome | tail -1)"
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

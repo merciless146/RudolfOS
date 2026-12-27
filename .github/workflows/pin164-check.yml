@@ -5,14 +5,16 @@ name: Pin to taskbar from a desktop icon (1.6.4, the owner's report of 2026-12-1
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/desk54.js', 'desktop/files25.js', 'desktop/appprops56.js', 'desktop/shell25.js', 'desktop/apps25a.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c',
       'iso/qt/shell2/pin164_t.js', 'iso/qt/shell2/pin164_steps.js', 'iso/qt/webkit/pin164_ci.py', 'iso/qt/native/pin164_t.js', '.github/workflows/pin164-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -26,6 +28,7 @@ jobs:
       - name: "The Start menu's and the desktop icons' other checks still pass"
         run: for t in startmenu56_t.js deskicons_t.js; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t || exit 1; done
   lite:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -43,6 +46,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: pin164-lite, retention-days: 7, path: out/*.png, if-no-files-found: ignore}
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

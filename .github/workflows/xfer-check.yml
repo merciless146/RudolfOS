@@ -64,6 +64,7 @@ on:
   workflow_dispatch:
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/files25.js', 'desktop/winec165.js', 'iso/qt/shell2/winec165_t.js', 'desktop/xfer61.js', 'desktop/oneapp59.js', 'desktop/dl27.js', 'desktop/drivecopy60.js', 'iso/sys/rudolfd.c', 'iso/www/index.html',
       'iso/qt/host/fsxfer161_t.sh', 'iso/qt/host/fixtures/fsxfer.c', 'iso/sys/rudolfd-fsuser.inc', 'iso/qt/host/fsuser164_t.sh', 'iso/qt/host/fshid165_t.sh', 'iso/sys/rudolfd-home.inc', 'iso/qt/host/homelock165_t.sh', 'iso/qt/host/iconlink165_t.sh', 'iso/qt/host/fixtures/iconapi.c', 'iso/qt/host/homelock165_page.sh', 'iso/qt/shell2/homelock165_t.js', 'iso/qt/host/fixtures/homeapi.c', 'iso/qt/host/fixtures/abaswap.c', 'iso/qt/host/fixtures/fsuserapi.c', 'iso/sys/rudolfd-trash.inc', 'iso/qt/host/trash164_t.sh', 'iso/sys/rudolfd-fswatch.inc', 'iso/qt/host/fswatch164_t.sh', 'iso/sys/rudolfd-fsperm.inc', 'iso/qt/host/fsperm164_t.sh', 'iso/qt/host/fssearch_t.sh', 'iso/qt/host/fxdrive164_t.sh', 'iso/qt/host/fixtures/fxdriveapi.c', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/devplug', 'iso/qt/shell2/xdrag161_t.js', 'iso/qt/webkit/xdrag61_ci.py', '.github/workflows/xfer-check.yml',
       'desktop/deskxfer61.js', 'desktop/shell25.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/explorer-desk161_t.js', 'iso/qt/host/xdesk161_t.sh', 'iso/qt/native/explorer-desk161_std.js',
@@ -89,10 +90,11 @@ on:
       'desktop/drvmount64.js', 'desktop/picker26.js', 'desktop/emu26.js', 'desktop/bring62.js', 'desktop/stick30.js', 'desktop/devices26.js', 'iso/qt/shell2/drvopen164_steps.js', 'iso/qt/shell2/drvopen164_t.js', 'iso/qt/webkit/drvopen164_ci.py', 'iso/qt/native/drvopen164_t.js', 'iso/qt/host/fixtures/drives_rd.py']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -124,6 +126,7 @@ jobs:
       - name: a file's permissions, as the account's user or after the administrator prompt (1.6.4 Part 20, item 3)
         run: sudo env "PATH=$PATH" sh iso/qt/host/fsperm164_t.sh
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -252,6 +255,7 @@ jobs:
       - name: File Explorer's earlier checks
         run: for t in files_t fe56_t drives60_t drivecopy60_t rename56_t deskicons_t deskmenu57_t lxdesk_t; do echo "== $t"; node iso/qt/shell2/$t.js | tail -3 || exit 1; done
   webkit:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -397,6 +401,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: sharepages164-lite, retention-days: 7, path: sharepages-lite, if-no-files-found: ignore}
   native-perms:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -414,6 +419,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: fsperm164-native, retention-days: 7, path: out}
   native-watch:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -431,6 +437,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: fswatch164-native, retention-days: 7, path: out}
   native-trash:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -448,6 +455,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: trash164-native, retention-days: 7, path: out}
   native-phone:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -465,6 +473,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: phone164-native, retention-days: 7, path: out}
   native-bt:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -482,6 +491,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: btfiles164-native, retention-days: 7, path: out}
   native-cloud:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -499,6 +509,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: cloud164-native, retention-days: 7, path: out}
   native-sharepages:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -516,6 +527,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: sharepages164-native, retention-days: 7, path: out}
   native-side:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -533,6 +545,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: side164-native, retention-days: 7, path: out}
   native-xbig:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -550,6 +563,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: xbig164-native, retention-days: 7, path: out}
   native-xlist:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -576,6 +590,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: xlist165-native, retention-days: 7, path: out}
   xlost:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -593,6 +608,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: xlost165-page, retention-days: 7, path: xlost-pics, if-no-files-found: ignore}
   native-xsame:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -613,6 +629,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: xsame165-native, retention-days: 7, path: out}
   native-xswap:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -630,6 +647,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: xswap165-native, retention-days: 7, path: out}
   native-drives:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -647,6 +665,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: drvopen164-native, retention-days: 7, path: out}
   native-share:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -667,6 +686,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: share164-native, retention-days: 7, path: out}
   native-hpcopy:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -684,6 +704,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: hpcopy164-native, retention-days: 7, path: out}
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

@@ -6,14 +6,16 @@ on:
   workflow_dispatch:
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/qr61.js', 'desktop/otp60.js', 'iso/www/index.html', 'iso/qt/shell2/qr61_t.py', 'iso/qt/webkit/qr61_ci.py',
       'iso/sys/rudolf-webkit.c', '.github/workflows/qr-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   chromium:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -25,6 +27,7 @@ jobs:
       - name: The encoder and the dialog, decoded back (Chromium)
         run: python3 iso/qt/shell2/qr61_t.py
   webkit:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

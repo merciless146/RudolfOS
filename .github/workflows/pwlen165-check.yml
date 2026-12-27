@@ -7,16 +7,18 @@ name: A new password of at least 8 characters (1.6.5)
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/pwlen65.js', 'desktop/a11y25.js', 'desktop/core25.js', 'desktop/acct50.js', 'desktop/base_v24.html', 'desktop/term26.js', 'desktop/styles25.css', 'desktop/build19.py',
       'iso/sys/rudolf-pwlen.h', 'iso/sys/rudolfd-fresh.inc', 'iso/sys/rudolf-debian.c', 'iso/sys/apps/settings.c', 'iso/sys/apps/settings_usr.c',
       'iso/qt/host/pwlen165_t.sh', 'iso/qt/host/fixtures/pwlen.*', 'iso/qt/host/fixtures/freshacct.js', 'iso/qt/host/fixtures/deskls.js', 'iso/qt/host/fresh164_t.sh', 'iso/qt/host/usrhand163_t.sh',
       'iso/qt/shell2/pwlen165_*', 'iso/qt/shell2/setupkeep63_t.js', 'iso/qt/shell2/fresh164acct_t.js', 'iso/qt/webkit/pwlen165_ci.py', 'iso/qt/native/settings_t.js', '.github/workflows/pwlen165-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -29,6 +31,7 @@ jobs:
       - name: "fresh164_t.sh: rudolfd keeps no new password it has not measured; a shorter one from before is as it was"
         run: sudo env "PATH=$PATH" sh iso/qt/host/fresh164_t.sh
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -45,6 +48,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: pwlen165-page, retention-days: 7, path: out, if-no-files-found: ignore}
   lite:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -62,6 +66,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: pwlen165-lite, retention-days: 7, path: out/*.png, if-no-files-found: ignore}
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

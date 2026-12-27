@@ -10,18 +10,22 @@
 name: Oracle extensions check
 on:
   push:
-    paths: ['iso/qt/native/oraextpol63_t.sh', 'iso/qt/native/oracrx63_t.sh', 'iso/qt/host/mkcrx63_t.sh', 'iso/qt/host/extpol63_t.sh',
+    paths: &pushpaths ['iso/qt/native/oraextpol63_t.sh', 'iso/qt/native/oracrx63_t.sh', 'iso/qt/host/mkcrx63_t.sh', 'iso/qt/host/extpol63_t.sh',
            'iso/systools/mkcrx.py', 'iso/systools/mkcrx-ext.sh', 'iso/sys/root/usr/lib/rudolf/extpolicy',
            'iso/sys/root/usr/lib/rudolf/extns',
            'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/ruffle-ext/**',
            'iso/sys/root/usr/lib/rudolf/frames/**', '.github/workflows/oracle-extensions-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   packer:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -29,6 +33,7 @@ jobs:
       - name: The packer (CRX3, the ID, update.xml)
         run: sh iso/qt/host/mkcrx63_t.sh
   crx:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -47,6 +52,7 @@ jobs:
           for d in /etc/chromium/policies/managed /etc/chromium-browser/policies/managed; do sudo mkdir -p $d && sudo chmod 777 $d; done
           CHROME=/snap/bin/chromium POLICY_DIR="/etc/chromium/policies/managed /etc/chromium-browser/policies/managed" WAIT=30 xvfb-run -a -s "-screen 0 1280x800x24" sh iso/qt/native/oracrx63_t.sh
   policies:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -69,6 +75,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: oraextpol-shots, path: shots, if-no-files-found: ignore}
   policy:
+    if: github.event.action != 'closed'
     # 1.6.3 Part 7, step 2: the desktop's Chromium's own policy. The build's half and the device's half need nothing but
     # python3 and openssl (and no key of the owner's: two throw-away ones stand in, as in the packer's own test); the last two
     # steps need a writable policy folder, which is root's, so they run it on the runner's Chromium.

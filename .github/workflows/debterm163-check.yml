@@ -5,16 +5,18 @@ name: Linux terminal (sudo, command not found, paste)
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/root/usr/lib/rudolf/debian-sudo', 'iso/sys/root/usr/lib/rudolf/debian-cnf', 'iso/systools/mkdebian.sh', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolfd.c',
       'desktop/term26.js', 'desktop/linux26.js', 'desktop/shell25.js', 'desktop/oneapp59.js', 'desktop/apps25a.js', 'desktop/apps25b.js', 'desktop/desk54.js', 'desktop/a11y25.js',
       'iso/qt/host/debterm163_t.sh', 'iso/qt/host/debtermend163_t.sh', 'iso/qt/host/deblaunchgo163_t.sh', 'iso/qt/host/wineloader163_t.sh',
       'iso/qt/shell2/termtabs63_t.js', 'iso/qt/shell2/winemenu163_t.js', '.github/workflows/debterm163-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   debian:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -30,6 +32,7 @@ jobs:
       - name: rudolf-debian builds without a new warning
         run: gcc -O2 -Wall -Wno-misleading-indentation -Wno-sequence-point -fsyntax-only iso/sys/rudolf-debian.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
   paste:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

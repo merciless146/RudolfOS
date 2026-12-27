@@ -8,6 +8,7 @@ name: Self-test
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     # the script and its test, the command that runs it, and rudolfd, which answers GET selftest (the test reads it)
     paths: ['iso/sys/root/usr/lib/rudolf/selftest', 'iso/sys/root/usr/bin/rudolf-selftest', 'iso/sys/rudolfd.c',
       'iso/qt/host/selftest_t.sh', '.github/workflows/selftest-check.yml',
@@ -15,10 +16,11 @@ on:
       'iso/sys/root/sbin/rudolf-init', 'iso/sys/root/usr/lib/rudolf/*.sh', 'iso/qt/host/linkguard164_t.sh']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

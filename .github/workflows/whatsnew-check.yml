@@ -7,13 +7,15 @@ on:
     branches: [main]
     paths: ['CHANGELOG.md', 'iso/VERSION', 'desktop/devices26.js', 'iso/systools/ci_release.sh', '.github/workflows/rudolf-release3.yml', 'iso/qt/shell2/whatsnew164_t.js', '.github/workflows/whatsnew-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['CHANGELOG.md', 'iso/VERSION', 'desktop/devices26.js', 'iso/systools/ci_release.sh', '.github/workflows/rudolf-release3.yml', 'iso/qt/shell2/whatsnew164_t.js', '.github/workflows/whatsnew-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   session:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

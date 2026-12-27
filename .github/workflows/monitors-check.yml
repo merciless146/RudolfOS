@@ -5,15 +5,17 @@ name: Several monitors
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-display.c', 'iso/sys/rrcompat.h', 'iso/sys/rudolf-native.c', 'iso/sys/root/usr/lib/rudolf/screenctl', 'desktop/mon61.js',
       'iso/www/index.html', 'iso/qt/host/monitors161_t.sh', 'iso/qt/native/monbeh_t.sh', 'iso/qt/native/monbeh_t.js', 'iso/qt/native/same_rd.py',
       '.github/workflows/monitors-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   monitors:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

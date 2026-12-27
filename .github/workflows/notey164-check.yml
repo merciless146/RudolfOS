@@ -7,13 +7,15 @@ on:
     branches: ['notey164', 'noteypptx164']
     paths: ['desktop/notey25.js', 'desktop/notey45.js', 'desktop/office45.js', 'desktop/wp25.js', 'desktop/tt64.js', 'desktop/base_v24.html', 'desktop/styles25.css', 'iso/qt/shell2/notey164_t.js', 'iso/qt/shell2/office_t.js', '.github/workflows/notey164-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/notey25.js', 'desktop/notey45.js', 'desktop/office45.js', 'desktop/wp25.js', 'desktop/tt64.js', 'desktop/base_v24.html', 'desktop/styles25.css', 'iso/qt/shell2/notey164_t.js', 'iso/qt/shell2/office_t.js', '.github/workflows/notey164-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

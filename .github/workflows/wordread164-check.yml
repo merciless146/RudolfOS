@@ -6,16 +6,18 @@ name: Word readers check
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/wpdocx64.js', 'desktop/build19.py', 'desktop/base_v24.html', 'desktop/wp25.js', 'desktop/spro45.js',
       'desktop/ppro45.js', 'desktop/office45.js', 'desktop/files25.js', 'desktop/settings25.js', 'desktop/filedlg59.js',
       'desktop/xpick63.js', 'desktop/apps25a.js', 'desktop/linux26.js', 'iso/qt/shell2/wordread164_t.js',
       'iso/qt/shell2/wordread164_source.js', 'iso/qt/shell2/wordread164_fixtures.js', '.github/workflows/wordread164-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

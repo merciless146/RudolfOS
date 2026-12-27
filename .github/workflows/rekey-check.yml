@@ -8,6 +8,7 @@
 name: New file key check
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolfd-rekey.inc', 'iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-fido.inc', 'iso/sys/rudolfd-desktop.inc',
       'iso/sys/rudolfd.c', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'desktop/rekey64.js', 'desktop/acct50.js',
       'iso/qt/host/rekey164_t.sh', 'iso/qt/host/fixtures/rekeyapi.c', 'iso/qt/host/fixtures/rekeypage.js', 'iso/qt/host/vfido.py',
@@ -15,10 +16,11 @@ on:
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -31,6 +33,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: rekey164, retention-days: 7, path: rekey164.txt}
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
