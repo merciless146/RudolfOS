@@ -1740,7 +1740,9 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      - `debian/icon` (`deb_icon_open`): a picture by its name, a regular file, and in one of the icons' own places as the kernel has the file held open. Links
        are still followed, since icon themes are full of them; in the account's home one may lead to another picture of the person's, never to a locked name.
      - `download/NAME` (old links; no window asks for it): opened as `dl/link` opens a file, never through a link, and never as a page of the desktop's.
-     - Tests: `iconlink165_t.sh` 13/13 (honest links, 25 dishonest ones, pipes and devices; each of 6 checks taken out in turn).
+     - Its review (Claude, 2026-12-27) mended two icons it would have lost: every Debian program's when Debian is kept in the encrypted folder
+       (`/persist/debian` is a link then, so its real place is asked: `deb_real`), and one whose package keeps the picture in `/usr/lib`.
+     - Tests: `iconlink165_t.sh` 19/19 (honest links, 25 dishonest ones, pipes and devices, the encrypted folder; each of 9 checks taken out in turn).
 2. **The sidebar holds places only** (3). Today: eight sections, three actions among the places, and a paragraph about disc drives.
    - a. "Add a cloud…", "Import a folder…" and "Export selection to a folder…" move to the toolbar's ⋯ menu and the right-click menu
      (Add a cloud… also stays as the one line of an empty Cloud section, as Windows' "Add a network location").

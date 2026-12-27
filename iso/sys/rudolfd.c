@@ -2610,6 +2610,14 @@ static int debian_locked(void)
 static int au_home_has(const char *p, const char *sub);   /* rudolfd-users.inc */
 static int fsu_home_locked(const char *rel);   /* rudolfd-fsuser.inc */
 static int au_home_rel(const char *p, const char **rel);
+/* T, a file's real place, is below Debian's /usr: /persist/debian is itself a link when Debian is kept in the encrypted folder (debian_locked),
+   so its real place is asked, never /usr's own (Debian's programs could make that a link). All of /usr: a package may keep its icon in
+   /usr/lib and link to it from the theme (Mozilla's own Firefox does) */
+static int deb_real(const char *t)
+{
+	char d[PATH_MAX]; if (!realpath(PERSIST "/debian", d)) return 0;
+	size_t l = strlen(d); return !strncmp(t, d, l) && !strncmp(t + l, "/usr/", 5);
+}
 static int deb_icon_open(const char *pth)
 {
 	if (strncmp(mime(pth), "image/", 6)) return -1;
@@ -2617,7 +2625,7 @@ static int deb_icon_open(const char *pth)
 	char l[64], t[PATH_MAX]; snprintf(l, sizeof l, "/proc/self/fd/%d", o); ssize_t n = readlink(l, t, sizeof t - 1); struct stat st; const char *rel;
 	int ok = n > 0 && !fstat(o, &st) && S_ISREG(st.st_mode);
 	if (ok) { t[n] = 0;
-		ok = !strncmp(t, "/persist/debian/usr/share/", 26) || !strncmp(t, "/home/rudolf/.local/share/icons/", 32)
+		ok = (deb_real(t) && !strncmp(mime(t), "image/", 6)) || !strncmp(t, "/home/rudolf/.local/share/icons/", 32)
 			|| (au_home_rel(t, &rel) && !strncmp(mime(t), "image/", 6) && !fsu_home_locked(rel)); }
 	int f = ok ? open(l, O_RDONLY | O_NONBLOCK | O_CLOEXEC) : -1; close(o); return f;
 }
