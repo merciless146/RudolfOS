@@ -49,6 +49,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **A stable release can be repaired while the next version is in progress.** The release workflow's new `fix` builds stable's own source
+  with the patches of `iso/stable-fix/VERSION` that are on `main` (`iso/systools/stablefix.sh`), on top of the stable release: its kernel and
+  Chromium stay. The release goes on a list of its own to be tested, and is promoted from there; the betas are not touched. A patch may not
+  change what signs, builds or starts the system. `iso/qt/host/stablefix165_t.sh` takes each check out in turn (`stablefix-check.yml`).
 - **Hidden files where they are** (plan-1.6.5 Part 18, item 1 a, b, c and e; desktop/hid165.js). Show hidden files (the right-click menu of an empty place,
   Ctrl+H; off at first, kept for each account) lists the names that begin with a dot in every folder of the home, dimmed, in their place in the order,
   in every view; what is secret has the lock and says why. They are asked for one folder at a time (fs/list with all=1) and never enter the page's own

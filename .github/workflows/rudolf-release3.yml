@@ -16,6 +16,7 @@ on:
       promote: {description: 'Serial of a beta release to make stable (empty: build a new release)', required: false, default: ''}
       urgent: {description: 'Mark the new release urgent (exploited security hole)', type: boolean, default: false}
       disc: {description: 'Also publish a disc image of the newest beta release as this version (for example 1.1.1); empty: no disc', required: false, default: ''}
+      fix: {description: 'A repair of the stable release, by its version (for example 1.6.4): stable''s own source with the patches of iso/stable-fix/VERSION, put on the list "fix" to be tested, then promoted; empty: no', required: false, default: ''}
       disc_from: {description: 'The earlier disc image it is made from (its packages, licences and sources are kept)', required: false, default: 'disc-1.1'}
 permissions: {contents: write, pages: write}
 # (12-11: this was rudolf-release.yml. GitHub holds every run of that workflow, queued with no job, since runs were left pending
@@ -34,6 +35,20 @@ jobs:
     env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
     steps:
       - uses: actions/checkout@v5
+      # 1.6.5 (iso/systools/stablefix.sh): a repair of stable is built from stable's own source and patches that are files on main; decided
+      # here, before any key is on the disk. The script is main's, kept outside the tree it changes. A promotion says here which list has the
+      # release: beta, or fix (then the tree is made as it was built, for the disc image's source and notes).
+      - name: What is built, or promoted
+        id: src
+        env: {FIX: '${{ inputs.fix }}', PROMOTE: '${{ inputs.promote }}', DISC: '${{ inputs.disc }}'}
+        run: |
+          cp iso/systools/stablefix.sh "$RUNNER_TEMP/stablefix.sh"; echo "from=beta" >> "$GITHUB_OUTPUT"
+          [ -n "$FIX$PROMOTE" ] || exit 0
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::only from main"; exit 1; }
+          [ -z "$FIX" ] || [ -z "$PROMOTE$DISC" ] || { echo "::error::fix goes alone: no promote, no disc"; exit 1; }
+          git fetch -q --unshallow origin 2>/dev/null || true; git fetch -q origin gh-pages:refs/remotes/origin/gh-pages
+          if [ -n "$FIX" ]; then sh "$RUNNER_TEMP/stablefix.sh" tree "$FIX" "$RUNNER_TEMP/source.txt"; cat "$RUNNER_TEMP/source.txt"; echo "::notice title=Stable repair::$(tr '\n' ' ' < "$RUNNER_TEMP/source.txt")"
+          else F=$(sh "$RUNNER_TEMP/stablefix.sh" promote "$PROMOTE"); echo "release $PROMOTE is on the list: $F"; echo "from=$F" >> "$GITHUB_OUTPUT"; fi
       - name: Tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq samba patchelf nftables iw cryptsetup-bin openvpn fdisk dosfstools exfatprogs ntfs-3g alsa-ucm-conf bluez bluez-obexd libdbus-1-dev bluez-alsa-utils libasound2-plugin-bluez pcscd libccid opensc opensc-pkcs11 libnss3-tools libfido2-1 libfprint-2-dev libdvdread-dev libdvdnav-dev libarchive-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev libmtp-dev libgphoto2-dev libfuse3-dev squashfs-tools nasm bc flex bison libelf-dev libssl-dev kmod jq python3-cryptography libx11-dev libxext-dev libxtst6 libxfixes3 libxrandr2 libxrandr-dev zlib1g-dev pipewire wireplumber libpipewire-0.3-0t64 libspa-0.2-modules gstreamer1.0-pipewire libglib2.0-dev sbsigntool mesa-vulkan-drivers libvulkan1 meson ninja-build libpixman-1-dev x11-xkb-utils xorg-sgml-doctools libxfont2 libxshmfence1 libxkbfile1 libpciaccess0 libepoxy0 libgbm1 libudev-dev libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-pulseaudio gstreamer1.0-libav glib-networking modemmanager mobile-broadband-provider-info libqmi-proxy libmbim-proxy libqmi-utils libmbim-utils tayga hostapd dnsmasq-base tor gnome-keyring libsecret-tools udev systemd file libsane1 sane-airscan >/dev/null
       - name: Signing key
@@ -58,7 +73,7 @@ jobs:
         env: {CRX_KEY_RUFFLE: '${{ secrets.CRX_KEY_RUFFLE }}', CRX_KEY_FRAMES: '${{ secrets.CRX_KEY_FRAMES }}'}
         run: sh iso/systools/mkcrx-ext.sh
       - name: Debian 13 base for the Linux terminal (rebuilt every 4 weeks, and when its package list changes)
-        if: inputs.promote == ''
+        if: inputs.promote == '' && inputs.fix == ''
         env: {GH_TOKEN: '${{ github.token }}', KEYFILE: '${{ runner.temp }}/rpk.key'}
         run: |
           D=$(gh release download debian-13 -p debian.txt -O - 2>/dev/null)
@@ -74,7 +89,7 @@ jobs:
           gh release view debian-13 >/dev/null 2>&1 || gh release create debian-13 --title "Debian 13 base for Rudolf OS" --notes "Downloaded by Rudolf OS when the Linux terminal is set up. Built from Debian's official minimal image; signed with the release key."
           gh release upload debian-13 deb/debian-13-rudolf.tar.xz deb/debian.txt deb/debian.txt.sig --clobber
       - name: Blitzen model list (signs a model uploaded by hand to the release "blitzen-1")
-        if: inputs.promote == ''
+        if: inputs.promote == '' && inputs.fix == ''
         env: {GH_TOKEN: '${{ github.token }}', KEYFILE: '${{ runner.temp }}/rpk.key'}
         run: |
           gh release view blitzen-1 >/dev/null 2>&1 || { echo "no blitzen-1 release yet"; exit 0; }
@@ -111,25 +126,27 @@ jobs:
           echo "seeded=1" >> "$GITHUB_OUTPUT"
       - name: Promote beta to stable
         if: inputs.promote != ''
-        env: {GH_TOKEN: '${{ github.token }}'}
+        env: {GH_TOKEN: '${{ github.token }}', L: '${{ steps.src.outputs.from }}'}
         run: |
-          cd "$RUNNER_TEMP/pages"; S='${{ inputs.promote }}'
-          grep -q "^serial $S$" beta/manifest.txt || { echo "beta is not release $S"; exit 1; }
+          # (L: the list that has it, beta or fix: "What is built, or promoted")
+          cd "$RUNNER_TEMP/pages"; S='${{ inputs.promote }}'; case "$L" in beta|fix) ;; *) echo "::error::no list"; exit 1;; esac
+          grep -q "^serial $S$" "$L/manifest.txt" || { echo "$L is not release $S"; exit 1; }
           # 1.6.3 (Part 19, item 1): not while computers on stable would lose a system extension built with every release.
           # Stable's release says which it has (extensions.txt); each must be built for this one (iso/systools/extpromote.sh).
           mkdir -p "$RUNNER_TEMP/px/new" "$RUNNER_TEMP/px/old"; OS=$(sed -n 's/^serial //p' stable/manifest.txt 2>/dev/null)
           gh release download "r$S" -D "$RUNNER_TEMP/px/new" -p extensions.txt 2>/dev/null || true
           [ -z "$OS" ] || gh release download "r$OS" -D "$RUNNER_TEMP/px/old" -p extensions.txt 2>/dev/null || true
           W=$(sh "$GITHUB_WORKSPACE/iso/systools/extpromote.sh" "$RUNNER_TEMP/px/old/extensions.txt" "$RUNNER_TEMP/px/new/extensions.txt") || { echo "::error title=Not promoted::release $S: $W"; exit 1; }; echo "$W"
-          mkdir -p stable && cp beta/manifest.txt beta/manifest.sig stable/ && { [ -s beta/key.txt ] && cp beta/key.txt stable/ || grep -v '^#' "$GITHUB_WORKSPACE/iso/trusted-keys.txt" | grep . | head -1 | cut -d' ' -f1 > stable/key.txt; }
+          mkdir -p stable && cp "$L/manifest.txt" "$L/manifest.sig" stable/ && { [ -s "$L/key.txt" ] && cp "$L/key.txt" stable/ || grep -v '^#' "$GITHUB_WORKSPACE/iso/trusted-keys.txt" | grep . | head -1 | cut -d' ' -f1 > stable/key.txt; }
           # 1.6.0: the signed list of every stable release (Roll back to the last stable version: iso/systools/stable_history.py)
           python3 "$GITHUB_WORKSPACE/iso/systools/stable_history.py" . "$RUNNER_TEMP/rpk.key" --seed-from-git
+          [ "$L" != fix ] || rm -rf fix   # (a repair's list ends with its promotion)
           git add -A && git -c user.name=rudolf-release -c user.email=release@localhost commit -qm "stable: release $S" && git push -q origin gh-pages
       - name: Previous release
         if: inputs.promote == '' && steps.seed.outputs.seeded != '1'
-        env: {GH_TOKEN: '${{ github.token }}'}
+        env: {GH_TOKEN: '${{ github.token }}', L: "${{ inputs.fix != '' && 'stable' || 'beta' }}"}
         run: |
-          mkdir -p prev && cp "$RUNNER_TEMP/pages/beta/manifest.txt" prev/
+          mkdir -p prev && cp "$RUNNER_TEMP/pages/$L/manifest.txt" prev/   # (a repair: from the stable release, so all else stays as it is)
           TAG=r$(sed -n 's/^serial //p' prev/manifest.txt)
           gh release download "$TAG" -D prev -p 'vmlinuz' -p '*.sfs'
       - name: Build the release
@@ -141,7 +158,8 @@ jobs:
           OUT: ${{ github.workspace }}/out
           KEYFILE: ${{ runner.temp }}/rpk.key
           SB_KEY: ${{ runner.temp }}/sb.key
-          CHROMIUM_FROM: snap
+          CHROMIUM_FROM: ${{ inputs.fix != '' && 'none' || 'snap' }}
+          FIX: ${{ inputs.fix }}
           URGENT: ${{ inputs.urgent && '1' || '' }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -154,6 +172,8 @@ jobs:
           echo "release serial $SERIAL"
           export FILE_BASE="https://github.com/${{ github.repository }}/releases/download/r$SERIAL"
           export KERNEL_VERSION=$(curl -fsSL https://www.kernel.org/releases.json | jq -r '.releases[].version' | grep '^6\.18\.' | sort -V | tail -1)
+          # (a repair of stable: its own kernel and Chromium; its notes are its version's Summary line, which the repair's patch says anew)
+          if [ -n "$FIX" ]; then export KERNEL_VERSION=; echo "version 0.0.0" > "$RUNNER_TEMP/none.txt"; export STABLE_MANIFEST="$RUNNER_TEMP/none.txt"; fi
           echo "serial=$SERIAL" >> "$GITHUB_OUTPUT"
           bash iso/systools/ci_release.sh
       # 1.6.3 (docs/plan-1.6.3.md Part 19, item 1): the system extensions built with every release (recipes with
@@ -173,13 +193,16 @@ jobs:
           MODSIGN_KEY: ${{ runner.temp }}/sb.key
           MODSIGN_CERT: ${{ github.workspace }}/iso/boot/sb/rudolf-sb.crt
           SERIAL: ${{ steps.build.outputs.serial }}
+          FIX: ${{ inputs.fix }}
         run: |
+          # (a repair of stable: main's recipes, since a base and kernel shared with the betas share their packages: never put back to older ones)
+          [ -z "$FIX" ] || git checkout -q "$GITHUB_SHA" -- iso/ext
           [ -f iso/work/linux/Module.symvers ] && export LINUX_SRC=$PWD/iso/work/linux   # (the kernel this release built, when it built one)
           bash iso/systools/ci_exts.sh out/files/$SERIAL ext
           echo "::notice title=System extensions::$(grep -v '^#' ext/extensions.txt | tr '\n' ';')"
       - name: Publish
         if: inputs.promote == '' && steps.build.outputs.released == '1'
-        env: {GH_TOKEN: '${{ github.token }}', EXT_TAG: '${{ steps.ext.outputs.tag }}', EXT_OUTCOME: '${{ steps.ext.outcome }}', LIBRARY_RELEASE_TOKEN: '${{ secrets.LIBRARY_RELEASE_TOKEN }}'}
+        env: {GH_TOKEN: '${{ github.token }}', EXT_TAG: '${{ steps.ext.outputs.tag }}', EXT_OUTCOME: '${{ steps.ext.outcome }}', L: "${{ inputs.fix != '' && 'fix' || 'beta' }}", LIBRARY_RELEASE_TOKEN: '${{ secrets.LIBRARY_RELEASE_TOKEN }}'}
         run: |
           S=${{ steps.build.outputs.serial }}; NOTES="${{ steps.build.outputs.notes }}"
           # (1.6.3 Part 19) the extensions first, so that no computer sees the release before its extensions are there
@@ -196,10 +219,11 @@ jobs:
           [ -z "$F" ] || { NOTES="$NOTES. System extensions not built for this release: ${F% } (computers using them keep this update waiting until they are)"; echo "::warning title=System extensions::not built: $F"; }
           cp ext/extensions.txt out/files/$S/extensions.txt
           gh release create "r$S" out/files/$S/* --title "Rudolf OS system release $S" --notes "$NOTES" --latest=false
-          mkdir -p "$RUNNER_TEMP/pages/beta" && cp out/channel/manifest.txt out/channel/manifest.sig "$RUNNER_TEMP/pages/beta/"
+          mkdir -p "$RUNNER_TEMP/pages/$L" && cp out/channel/manifest.txt out/channel/manifest.sig "$RUNNER_TEMP/pages/$L/"
+          [ "$L" != fix ] || cp "$RUNNER_TEMP/source.txt" "$RUNNER_TEMP/pages/fix/source.txt"   # (what it was built from: a promotion makes the same tree again)
           # 1.6.0 (plan Part 16): the build's own public key beside its list, so another Rudolf OS can say whose build this is
-          grep -v '^#' "$GITHUB_WORKSPACE/iso/trusted-keys.txt" | grep . | head -1 | cut -d' ' -f1 > "$RUNNER_TEMP/pages/beta/key.txt"
-          cd "$RUNNER_TEMP/pages" && git add -A && git -c user.name=rudolf-release -c user.email=release@localhost commit -qm "beta: release $S" && git push -q origin gh-pages
+          grep -v '^#' "$GITHUB_WORKSPACE/iso/trusted-keys.txt" | grep . | head -1 | cut -d' ' -f1 > "$RUNNER_TEMP/pages/$L/key.txt"
+          cd "$RUNNER_TEMP/pages" && git add -A && git -c user.name=rudolf-release -c user.email=release@localhost commit -qm "$L: release $S" && git push -q origin gh-pages
       # 1.5.7: the boot files of this release (rudolf-os-boot.iso, about 30 MB), with every beta: Make a stick gives a new
       # stick the boot files of the system it copies (its Recovery mode and safeguards), not the older ones on the drive
       # it was made from. Built from the newest disc release's boot image; a failure here does not stop the release.
@@ -277,7 +301,7 @@ jobs:
         run: |
           [ -d "$RUNNER_TEMP/pages" ] && [ -f "$KEYFILE" ] || { echo "nothing to re-sign: an earlier step did not finish"; exit 0; }
           cd "$RUNNER_TEMP/pages"; git pull -q --ff-only origin gh-pages 2>/dev/null || true
-          for c in beta stable; do python3 "$GITHUB_WORKSPACE/iso/systools/refresh_manifest.py" "$c" "$KEYFILE"; done
+          for c in beta stable fix; do [ -d "$c" ] || continue; python3 "$GITHUB_WORKSPACE/iso/systools/refresh_manifest.py" "$c" "$KEYFILE"; done
           # 1.6.0: the stable releases' signed list made once from the pages' history, and kept following stable/
           python3 "$GITHUB_WORKSPACE/iso/systools/stable_history.py" . "$KEYFILE" --seed-from-git || echo "::warning::stable/history.txt was not updated"
           git add -A; git diff --cached --quiet || { git -c user.name=rudolf-release -c user.email=release@localhost commit -qm "re-sign release lists" && git push -q origin gh-pages; }
