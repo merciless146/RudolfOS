@@ -95,7 +95,9 @@ Every change, newest first, for those who build and check Rudolf OS.
   file would be gone. No request of rudolfd's is changed. A name in another case is the same name where the drive sees it so. A folder is not copied onto itself
   through a link. **Mended with it:** a folder of the home with "A.txt" and "a.txt" moved onto a drive arrived with one of them, and both originals were
   deleted; two transfers of one name into one drive's folder at the same time could go over each other. Upload onto a drive is a transfer like the others now
-  (its progress, Cancel, pieces of 8 MB). Tests: xswap165_t.js (59), the same steps against rudolfd's own code on ext4 and NTFS (xswap165_t.sh), Lite, Native.
+  (its progress, Cancel, pieces of 8 MB). Undo after a merge by a move within one drive makes the emptied folder again and puts the new files back into it. A
+  drive's file opened by a double click asks nothing: its copy in Downloads gets a name of its own, as before. Tests: xswap165_t.js (62), the same steps
+  against rudolfd's own code on ext4 and NTFS (xswap165_t.sh), Lite, Native.
 - **A name that is there already: replace, skip or keep both, within the home** (plan-1.6.5 Part 18, item 7, the first of two; `desktop/xsame165.js`). A copy or
   move within the account's own files (Paste, a drag, a tab, the sidebar, the desktop) asks once, before anything is done, when a name is taken: both
   files side by side, the newer marked, said when they are the same byte for byte; Replace, Skip, Keep both, for all; two folders are merged. The

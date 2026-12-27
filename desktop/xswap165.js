@@ -13,7 +13,8 @@
      Stopped anywhere, by whatever: the old file is at its name, in the Trash, or beside it under a name that says what it is.
    - Into the account's files: the new one is put beside, saved and checked on the disk, and then takes the old one's place as within the home
      (rpDisk, rpMem).
-   - Undo (rrUndo) puts the new one into the Trash, or back where it came from (a move on one drive), then the old one out of the Trash.
+   - Undo (rrUndo) puts the new one into the Trash, or back where it came from (a move on one drive; a folder that was taken away because the
+     merge had emptied it is made again first), then the old one out of the Trash.
    Names of files are other people's words: each goes into a request encoded, and into the page as text. */
 const RR_ROWS=`There is no Trash here: the old file is gone for good.|Aquí no hay Papelera: el archivo antiguo se pierde para siempre.|Aqui não há Lixeira: o arquivo antigo se perde para sempre.|Pas de Corbeille ici : l’ancien fichier est perdu pour de bon.|Hier gibt es keinen Papierkorb: Die alte Datei ist endgültig weg.|Здесь нет Корзины: старый файл исчезнет навсегда.|此处没有回收站：旧文件将永久消失。|ここにゴミ箱はありません。古いファイルは完全に消えます。|여기에는 휴지통이 없습니다. 이전 파일은 영구히 사라집니다.
 {n} replaced, the old ones are gone|{n} reemplazados; los antiguos ya no existen|{n} substituídos; os antigos não existem mais|{n} remplacés, les anciens ont disparu|{n} ersetzt, die alten sind weg|Заменено: {n}, старых больше нет|已替换 {n} 个，旧文件已不存在|{n} 個を置き換え、古いものはもうありません|{n}개 바뀜, 이전 항목은 더 이상 없음
@@ -84,6 +85,7 @@ async function rrWalk(X,x){const to=X.R?xfRJoin(x.to,x.D.n):x.d,L=await rrLook(X
 /* before a transfer (xfRun): null: no name is there already, or it is not to be asked; {cancel}; else {plain, reps, dirs, skipped, left} */
 async function rrAsk(srcs,dest,move,cx){const say=cx.say||(()=>{});
  if(typeof ONEAPP!='undefined'&&ONEAPP&&!OA.main)return null;   /* (Native's hidden page: a question in it would never be seen; both kept) */
+ if(cx.open)return null;   /* (a drive's file opened by a double click: its copy in Downloads gets a name of its own, as ever) */
  if(cx.srcR&&cx.srcR.hid)return null;   /* (hidden files of the home, hid165.js, under names of their own: rudolfd gives no SHA-256 of one, so nothing is replaced by it) */
  const R=dest.s=='R',top=R?dest.path:dest.p,X={dest,R,move,plain:[],ask:[],dirs:[],left:[],tr:null},none=()=>{say(T_('Nothing was copied or moved.'));return{cancel:true}},who=USER;
  if(!R&&!await rpRead(top)){say(pName(top)+': '+T_('it could not be read from the disk'),true);return{cancel:true}}
@@ -161,8 +163,8 @@ async function rrDo(q,{dest,move,j,cx,stop,did}){const R=dest.s=='R',L=q.reps.fi
   /* a move: the original goes last, and only where its copy has the name */
   if(move){let c=false;for(const x of B){if(!x.ok||x.direct)continue;if(x.src.s=='C'){const d=dirOf(x.s),k=x.s.at(-1);if(rpStill(x.s,x.sw)){delete d[k];c=true}else kept.push(x)}else if(!await rrRm(x.f.src))kept.push(x)}if(c)fsSave()}}
  /* a folder merged by a move: taken away when nothing is left in it (rudolfd deletes an empty folder only) */
- const hid=[];if(move&&!j.cancel){for(const y of q.dirs.slice().reverse()){const s=y.src;
-  if(s.s=='R'){const p=xfRJoin(s.base,s.name);if(!await rrRm(p)){const l=await xfRList(p);if(l&&!l.length)hid.push(s.name)}continue}
+ const hid=[],gone=[];if(move&&!j.cancel){for(const y of q.dirs.slice().reverse()){const s=y.src;
+  if(s.s=='R'){const p=xfRJoin(s.base,s.name);if(await rrRm(p))gone.unshift(p);else{const l=await xfRList(p);if(l&&!l.length)hid.push(s.name)}continue}
   fsSave();await rpSettle();const v=node(s.p),P=dirOf(s.p);if(!isDir(v)||Object.keys(v).length||!isDir(P)||typeof hdUnread=='function'&&hdUnread(v))continue;
   if(!await rpBare(s.p)){hid.push(pName(s.p));continue}delete P[s.p.at(-1)];fsSave()}}
  const ok=L.filter(x=>x.ok),no=L.filter(x=>!x.ok&&x.why&&x.why!='stopped'),lost=no.filter(x=>x.away||x.unsure),safe=no.filter(x=>!x.away&&!x.unsure),W=x=>nm(x)+': '+T_(x.why),fin=ok.some(x=>x.fin),stay=ok.filter(x=>x.stay),cut=(l,s)=>l.slice(0,3).join(s||'; ')+(l.length>3?'…':'');
@@ -174,7 +176,7 @@ async function rrDo(q,{dest,move,j,cx,stop,did}){const R=dest.s=='R',L=q.reps.fi
  if(stay.length)plus(xlT('The old file is still there, beside the new one: {w}',{w:cut(stay.map(x=>x.old.split('/').pop()),', ')}));
  if(hid.length)plus(xlT('Hidden files were not moved. They are still in the old folder: {w}',{w:cut(hid,', ')}));
  det.push(...no.map(W),...nd.slice(lost.length));
- const un=ok.filter(x=>x.ent);if(un.length&&cx.undo)cx.undo(R?{t:'rr',L:un.map(x=>({o:x.o,n:x.D.n,ent:x.ent,from:x.direct?x.f.src:null,w:x.w}))}:{t:'rp',move:false,plain:[],dirs:[],rep:un.map(x=>({from:x.t,to:x.d,ent:x.ent,way:x.way,w:rpLook(x.d)}))});
+ const un=ok.filter(x=>x.ent);if(un.length&&cx.undo)cx.undo(R?{t:'rr',gone,L:un.map(x=>({o:x.o,n:x.D.n,ent:x.ent,from:x.direct?x.f.src:null,w:x.w}))}:{t:'rp',move:false,plain:[],dirs:[],rep:un.map(x=>({from:x.t,to:x.d,ent:x.ent,way:x.way,w:rpLook(x.d)}))});
  if(R&&L.some(x=>x.ent))trdChanged();
  return{msg,details:det,ok:!j.cancel&&!no.length&&!nd.length&&!stay.length&&!hid.length,stopped:!!j.cancel,n:ok.length}}
 /* ---------- Undo on a drive ---------- */
@@ -183,9 +185,12 @@ async function rrUndo(op,cx){const L=op.L,left=[],bad=[],T=await trdReq('fs/tras
  if(!T.j.ok){cx.say(rrWhy(T.j.error)+'.',true);return cx.again()}
  const G=L.filter(x=>T.j.truncated||has(x.ent)||!left.push(x.n)),M=await rrRead(G.map(x=>rrUp(x.o))),now=x=>rrAt(M,rrUp(x.o),x.n);
  const ch=G.filter(x=>!x.from&&now(x)&&!(x.w&&rrIs(now(x),x.w)));if(ch.length&&!await cx.sure(ch.map(x=>x.o)))return cx.again();
+ /* the folders a merge took away, the outer one first: only those a file goes back into */
+ const mk=[];for(const d of op.gone||[])if(G.some(x=>x.from&&x.from.startsWith(d+'/'))&&await rrThere(d)===false){const r=await trdReq('fs/mkdir?path='+rrE(d),1);if(r.j.ok||!r.status&&await rrThere(d)===true)mk.push(d)}
  let n=0,tr=0;for(const x of G){let e=null,back=false;
   if(await rrThere(x.o)!==false){if(x.from){const w=await rrMv(x.o,x.from);if(w){bad.push(x.n+': '+T_(w.why));continue}back=true}else{const t=await rrTrash(x.o);if(!t.ent){bad.push(x.n+': '+T_(t.why));continue}e=t.ent;tr++}}
   const w=await rrBack(x.ent,x.o);if(!w){n++;continue}bad.push(x.n+': '+T_(w));if(back)await rrMv(x.from,x.o);else if(e&&!await rrBack(e,x.o))tr--}
+ for(const d of mk.reverse())await rrRm(d);   /* (one that got nothing back; rudolfd deletes an empty folder only) */
  await trdChanged();try{xfChanged()}catch(e){}
  let msg=n?T_(tr?'Undone. The old files are back, the new ones are in the Trash.':'Undone. The old files are back.'):'';if(left.length)msg+=(msg?' ':'')+xlT('Not undone, the old one is not in the Trash any more: {w}',{w:left.slice(0,3).join(', ')});if(bad.length)msg+=(msg?' ':'')+xlT('Not done: {w}',{w:bad.slice(0,3).join('; ')});
  cx.say(msg,!!(left.length||bad.length))}

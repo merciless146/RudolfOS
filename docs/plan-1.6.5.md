@@ -1653,12 +1653,18 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        cloud or the Games folder, and Upload. No request of rudolfd's is changed.
        - **Mended with it:** a folder of the home with "A.txt" and "a.txt" moved onto a drive lost one (both became "a.txt" there, and both originals were deleted); two transfers of one
          name into one drive's folder at the same time (the name is looked at again just before it is written).
+       - **Mended after a second look** (task FT, 2026-12-27; branch ft165-drives' tests run against this one): Undo after two folders were merged by a move within one drive said
+         "the system did not answer" and undid nothing, since the emptied folder was gone (it is made again now, and taken away if nothing went back into it); a drive's file
+         opened by a double click asked the question whenever Downloads had that name (the copy gets a name of its own, as before).
+       - **Left, for a pull request of its own, before item 8** (all in main too; branch ft165-drives has them with failing tests): fs/tree leaves out what is in the folders past the 64
+         it keeps waiting; a plain move from a drive into the home deletes the originals before the home has written the new files; a folder "Documents" put into the home folder is
+         written into the home's own; fs/move and fs/copy look, then rename over what came meanwhile.
        - **Left:** the native desktop's own Paste menu, which a hidden page does (a question there would never be seen: both are kept, as before); hidden files copied out of the home (names of
          their own, as item 1 has it).
        - **Found, not changed:** a file copied from a drive into the home is dated by the copy on the disk, so it looks newer than the one it came from; a text file with a byte order mark, or not in
          UTF-8, copied (not replaced) from a drive into the home is changed by it (`xfToVal`: a replaced one is kept to the byte).
        - Tests: `xswap165_t.js` (Chromium), `xswap165_ci.py` (Lite), `native/xswap165_t.js` (Native), and `host/xswap165_t.sh`: the same steps with rudolfd's own code answering, on ext4 and on NTFS with
-         names in any case: 59/59, 57/57, 58/58 and 58/58. 5,000 small files from one drive to another: 15.1 to 16.9 s (main 15.1 to 20.8); one of 2 GB: 116.5 s (main 114.1), both against the
+         names in any case: 62/62, 60/60, 61/61 and 61/61. 5,000 small files from one drive to another: 15.1 to 16.9 s (main 15.1 to 20.8); one of 2 GB: 116.5 s (main 114.1), both against the
          stand-in, which reads that file whole into memory first.
      - **Found, not changed** (all in `home56.js` hdSync, the save: a PR of its own, with a review): (1) a large file moved or renamed within the home is copied and the first one put into
        `.Trash`, where one rename would do: twice the space for a while, slow for a film. (2) Its copy, and its move out of the Trash, carry replace=1, so a file another program made
