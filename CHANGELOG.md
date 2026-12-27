@@ -52,11 +52,18 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **Copying and moving in File Explorer no longer loses files.** A folder with more than 64 folders in it is copied whole from a drive. What you move from a drive into your home stays on the drive until it is saved, even when the disk is full. A folder called Documents is kept beside your own Documents instead of being mixed into it, and a text in an older encoding arrives unchanged.
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
+- Fixed: **Installing Rudolf OS beside Windows works.** It downloaded everything and then refused with no reason given; nothing on the disk was changed. If it ever refuses now, it says why.
 - Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
 - Security: **On the Native desktop, an app that opens a window while the screen is locked no longer gets what you type there**, so your password goes to the lock screen alone, and no app's window lies over it. The computer also no longer goes to sleep with your desktop still on the screen.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Install beside another system no longer refuses its own download** (plan-1.6.5 Part 9, item 4; found by liveinst165-check.yml's qemu job, the
+  first check to do such an installation with nothing stood in): besideinst.sh keeps the release in /persist/os/stickdl, and
+  `bootfiles.sh verify`, which checks its boot image, did not have that place among the ones it takes images from, so every installation
+  beside another system ended in "Its boot image was refused: . Nothing was written." (16), since 1.6.3. The place is in the list now; what is
+  checked (the signed release list, Secure Boot, each start-up file's signature) is as it was. The reason was thrown away too, and is said now.
+  besideinst163_t.sh runs that check itself on the path besideinst.sh uses (13 to 15), and liveinst165_q.py puts this tree's scripts in place.
 - **A stable release can be repaired while the next version is in progress.** The release workflow's new `fix` builds stable's own source
   with the patches of `iso/stable-fix/VERSION` that are on `main` (`iso/systools/stablefix.sh`), on top of the stable release: its kernel and
   Chromium stay. The release goes on a list of its own to be tested, and is promoted from there; the betas are not touched. A patch may not
