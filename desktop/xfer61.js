@@ -75,7 +75,8 @@ async function xfRWrite(path,src,size,mtime,j,onBytes,tok){const q='fs/write?pat
  let off=0,last=null;const put=async(b,fin)=>{if(j.cancel)throw new Error('stopped');last=await rd(q+'&part='+off+(fin?'&final=1':''),{method:'POST',body:b});off+=b.length;onBytes(b.length)};
  /* (1.6.4 Part 20, item 12) what a stopped or failed write left of its pieces (rudolfd's NAME.rudolf-tmp) is taken away again */
  try{
- if(src instanceof Uint8Array){for(let i=0;i<src.length||i==0;i+=XF_PIECE){const b=src.subarray(i,i+XF_PIECE);await put(b,i+XF_PIECE>=src.length);if(!src.length)break}}
+ if(src instanceof Blob){/* (1.6.5 Part 18, item 7: Upload onto a drive, a file from outside) */for(let i=0;i<src.size||i==0;i+=XF_PIECE){await put(new Uint8Array(await src.slice(i,i+XF_PIECE).arrayBuffer()),i+XF_PIECE>=src.size);if(!src.size)break}}
+ else if(src instanceof Uint8Array){for(let i=0;i<src.length||i==0;i+=XF_PIECE){const b=src.subarray(i,i+XF_PIECE);await put(b,i+XF_PIECE>=src.length);if(!src.length)break}}
  else{/* a stream (a file kept on the disk, read through its /dlf/ link; or, tok, a file of a drive or share read through rudolfd) */const r=await fetch(src,{signal:j.ac.signal,headers:tok&&RD&&RD.token?{'X-Rudolf-Token':RD.token}:{}});if(!r.ok)throw new Error('the file kept on the disk could not be read ('+r.status+')');
   const rr=r.body.getReader();let buf=[],bl=0;for(;;){const {done,value}=await rr.read();if(value){buf.push(value);bl+=value.length}
    if(bl>=XF_PIECE||done){const b=new Uint8Array(bl);let o=0;buf.forEach(x=>{b.set(x,o);o+=x.length});buf=[];bl=0;await put(b,done)}if(done)break}}
@@ -95,10 +96,40 @@ function fcPut(){if(!(typeof ONEAPP!='undefined'&&ONEAPP))return;try{FC.t=Date.n
  /* (1.6.1 Part 28) the native shell's desktop shows Paste while there is something to paste */
  try{if(typeof oaNative=='function'&&oaNative())oaPost({op:'fc',n:String(FC.op?(FC.r&&FC.r.items?FC.r.items.length:(FC.items||[]).length):0)})}catch(e){}}
 function fcTake(){if(!(typeof ONEAPP!='undefined'&&ONEAPP))return;try{const o=JSON.parse(localStorage.getItem(xfFcK())||'null');if(o&&(o.t||0)>(FC.t||0)){FC.op=o.op;FC.items=o.items||[];FC.r=o.r||null;FC.t=o.t}}catch(e){}}
+/* one file f ({src} on a drive, {v} a value of the account's files, {file} from outside: Upload) written to TO, a path of a drive, and its
+   size checked. hash: 0 not asked, 1 its SHA-256 compared where both are known (a move, as ever), 2 it must be (a file that replaces another:
+   xswap165.js). made(): called before the first byte. rudolfd's fs/write goes over a file: TO is a name nothing has */
+async function xfToR(f,to,j,onB,hash,made){made=made||(()=>{});const dif=()=>{throw new Error('it arrived changed (its SHA-256 differs)')},non=()=>{if(hash>1)throw new Error('it could not be checked')};
+ if(f.src){let sz=null;
+  if(f.size>XF_PIECE){/* (1.6.4 Part 20, item 12) drive to drive, a large file (from a network share, say): read and written in
+    pieces through rudolfd's fs/read and fs/write, as a file from C: is, so its bytes are counted as they go and Cancel stops it mid-file;
+    rudolfd's own fs/copy answers only once the whole file is copied */
+   made();sz=await xfRWrite(to,'/api/fs/read?path='+encodeURIComponent(f.src),f.size,f.mtime,j,onB,true)}
+  else{/* drive to drive: rudolfd copies it */sz=(await rdPost('fs/copy?from='+encodeURIComponent(f.src)+'&to='+encodeURIComponent(to))).size;made()}
+  if(sz!=null&&sz!==f.size)throw new Error('it arrived incomplete ('+xfB(sz)+' of '+xfB(f.size)+')');
+  if(hash){const[a,b]=await Promise.all([xfRHash(f.src),xfRHash(to)]);if(!a||!b)non();else if(a!==b)dif()}if(f.size<=XF_PIECE)onB(f.size);return}
+ let bytes=f.file||await xfCBytes(f.v),sz;made();
+ if(bytes==null)/* a file kept on the disk: read through its link, written in pieces */sz=await xfRWrite(to,await dlLink(f.v),f.size,f.mtime,j,onB);
+ else sz=await xfRWrite(to,bytes,f.size,f.mtime,j,onB);
+ const want=bytes?(f.file?f.file.size:bytes.length):f.size;if(sz!==want)throw new Error('it arrived incomplete ('+xfB(sz)+' of '+xfB(want)+')');
+ if(hash){let a=null;if(f.file)a=f.size<=XF_C_MAX?await xfSha(await f.file.arrayBuffer()):null;else if(bytes)a=await xfSha(bytes);else if(typeof hdRefRel=='function'&&hdRefRel(f.v)!=null){try{a=(await rd('home/hash?acct='+encodeURIComponent(HD.acct)+'&path='+encodeURIComponent(hdRefRel(f.v)))).sha256}catch(e){}}
+  const b=a&&await xfRHash(to);if(!a||!b)non();else if(a!==b)dif()}}
+/* one file f ({src, size} on a drive, or {file}) read, as a value of the account's files under the name NM: checked by its size, its SHA-256 (hash,
+   as above), the antivirus and the file-type rules */
+async function xfToVal(f,nm,j,onB,hash){const blob=f.file||await xfFetch('/api/fs/read?path='+encodeURIComponent(f.src),j,onB);
+ if(blob.size!==f.size)throw new Error('it arrived incomplete ('+xfB(blob.size)+' of '+xfB(f.size)+')');
+ if(hash&&f.src){const h=await xfRHash(f.src),mine=h&&await xfSha(await blob.arrayBuffer());if(!h||!mine){if(hash>1)throw new Error('it could not be checked')}else if(mine!==h)throw new Error('it arrived changed (its SHA-256 differs)')}
+ const e=ext(nm);let val=TEXTE.test(e)&&e!='SVG'&&blob.size<4*1048576&&await xNotBin(blob)?await blob.text():null;
+ /* (a text that is not UTF-8, or starts with a byte order mark, comes back from text() changed: one that replaces another is kept to the byte) */
+ if(val!=null&&hash>1&&(await xfSha(new TextEncoder().encode(val)))!==(await xfSha(await blob.arrayBuffer())))val=null;
+ if(val==null)val=await blobToDataURL(new Blob([blob],{type:MIMEX[e]||blob.type||'application/octet-stream'}));
+ if(window.__sys&&typeof secIngress=='function'){/* (1.6.5 Part 18, item 1: a hidden file of the account's own home (f.own) is in it already: the antivirus looks, the rule of what types may come in does not apply) */const g=f.own?dlAvOnly(nm,val):secIngress(nm,val,'upload');if(!g.ok)throw new Error(g.msg)}
+ if(window.__mm&&typeof mmIngress=='function'){const mi=await mmIngress(nm,val);if(mi)throw new Error(mi)}
+ return val}
 /* ---------- the transfer ----------
-   src: {s:'C', p:[C: path]} or {s:'R', base:'/folder', name, dir, size, mtime}, all from one place (srcR: that place, for R);
+   src: {s:'C', p:[C: path]}, {s:'F', file, name} (from outside: Upload, onto a drive) or {s:'R', base:'/folder', name, dir, size, mtime}, all from one place (srcR: that place, for R);
    dest: {s:'C', p:[C: path]} or {s:'R', path:'/folder', remote}; mode 'copy' or 'cut'.
-   cx: the File Explorer's {say, needWrite, label}. Returns {out: the C: paths made at the top, done, failed}. */
+   cx: the File Explorer's {say, needWrite, label, W, undo(op)}. A name that is there already is asked about first (rrAsk, xswap165.js). Returns {out: the C: paths made at the top, done, failed}. */
 async function xfRun(srcs,dest,mode,cx){cx=cx||{};
  if(cx.srcR&&cx.srcR.hid){if(mode=='cut')return hidXfer(srcs,dest,cx);if(hidLinks(srcs,dest)){(cx.say||(()=>{}))('A folder cannot be moved or copied into itself.',true);return{out:[],done:0,failed:[]}}if(dest.s=='C')await hidFree(srcs,dest.p);else hidOutTo(srcs,cx)}   /* (1.6.5 Part 18, item 1: hidden files of the home, hid165.js: moved by a rename, after its question) */
  const say=cx.say||(()=>{}),move=mode=='cut';
@@ -107,34 +138,40 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};
  if(dest.s=='R'&&dest.remote&&dest.remote.ro){say((dest.remote.label||dest.path)+' is read-only: nothing can be put there.',true);return res}
  const dLabel=cx.label||(dest.s=='C'?pName(dest.p,'C:'):(dest.path.split('/').pop()||dest.path));
  /* the same place: nothing to do */
- srcs=srcs.filter(s=>s.s=='C'?!(dest.s=='C'&&pkey(s.p.slice(0,-1))==pkey(dest.p))&&!(dest.s=='C'&&pkey(s.p)==pkey(dest.p)):!(dest.s=='R'&&(s.base==dest.path||xfRJoin(s.base,s.name)==dest.path)));
+ srcs=srcs.filter(s=>s.s=='C'?!(dest.s=='C'&&pkey(s.p.slice(0,-1))==pkey(dest.p))&&!(dest.s=='C'&&pkey(s.p)==pkey(dest.p)):s.s=='F'||!(dest.s=='R'&&(s.base==dest.path||xfRJoin(s.base,s.name)==dest.path)));
  if(!srcs.length)return res;
  for(const s of srcs){if(s.dir&&s.s=='R'&&dest.s=='R'&&(dest.path+'/').startsWith(xfRJoin(s.base,s.name)+'/'))return say('A folder cannot be moved or copied into itself.',true),res;
   if(s.s=='C'&&dest.s=='C'&&isDir(node(s.p))&&under(s.p,dest.p))return say('A folder cannot be moved or copied into itself.',true),res}
  if(dest.s=='C'){const dd=node(dest.p);if(!isDir(dd))return say('Destination not found.',true),res;if(cx.needWrite&&!await cx.needWrite(dest.p))return res}
  if(move&&srcs.some(s=>s.s=='C'&&(isProt(s.p)||!fsCanWrite(s.p))))return say('System items cannot be moved.',true),res;
  const kindMove=move&&!roSrc;
+ /* (1.6.5 Part 18, item 7) what is there already, asked before anything is written: plain: what goes into a free name (it: {s, to: its folder});
+    q.reps: the files that take the place of an old one, after the others (rrDo); null: no name is there already */
+ const q=typeof rrAsk=='function'?await rrAsk(srcs,dest,kindMove,cx):null;if(q&&q.cancel)return res;
+ const top0=dest.s=='R'?dest.path:dest.p,plain=q?q.plain:srcs.map(s=>({s,to:top0})),reps=q?q.reps:[];
  const j=xfJob(kindMove?'move':'copy',srcs.length,{now:true,route:`${cx.fromLabel||''}${cx.fromLabel?' → ':'To '}${dLabel}`});
  try{cx.onJob&&cx.onJob(j)}catch(e){}
  const details=[],skip=[];
  /* 1. what there is: folders and files below each item (names below the destination; the top names made unique) */
- const jobs=[];let taken;const kc=dest.s=='C'&&caseKept(dest.p);   /* (track A2 item 15: names kept as they were, into a home on the disk) */
- try{if(dest.s=='R'){const l=await xfRList(dest.path);if(!l)throw new Error('could not read '+dLabel);taken=new Set(l.map(x=>x.name))}else taken=new Set(Object.keys(node(dest.p)));
-  for(const s of srcs){if(j.cancel)break;
+ const jobs=[],tk=new Map(),names=async to=>{const k=dest.s=='R'?to:pkey(to);let t=tk.get(k);if(!t){if(dest.s=='R'){const l=await xfRList(to);if(!l)throw new Error('could not read '+dLabel);t=new Set(l.map(x=>x.name))}else t=new Set(Object.keys(node(to)));tk.set(k,t)}return t};const kc=dest.s=='C'&&caseKept(dest.p);   /* (track A2 item 15: names kept as they were, into a home on the disk) */
+ try{await names(top0);
+  for(const {s,to} of plain){if(j.cancel)break;const taken=await names(to);
    const top=dest.s=='R'?xfRUniq(taken,s.s=='C'?xfRName(s.p.at(-1)):s.as||s.name):uniq(Object.fromEntries([...taken].map(k=>[k,1])),s.s=='C'?s.p.at(-1):xfCName(s.as||s.name,kc));taken.add(top);
-   const item={s,top,files:[],dirs:[]};jobs.push(item);
+   const item={s,to,top,files:[],dirs:[]};jobs.push(item);
    if(s.s=='C'){/* (1.6.4, track A2 item 7(a)) a folder not read yet is read whole before it goes to a drive: it went empty, and a move then took the original away */
     if(typeof hdAll=='function'&&!await hdAll(s.p))throw new Error(s.p.at(-1)+' could not be read from the disk');
     const v=node(s.p);if(v==null)continue;
-    if(isDir(v)){item.dir=true;const walk=(o,parts,cp)=>{for(const k in o){const x=o[k],np=[...parts,dest.s=='R'?xfRName(k):k];if(isDir(x)){item.dirs.push(np);walk(x,np,[...cp,k])}else item.files.push({cp:[...cp,k],parts:np,v:x,size:Math.max(0,sizeOf(x)),mtime:(fileMeta([...cp,k])||{}).m||0})}};walk(v,[],s.p)}
+    if(isDir(v)){item.dir=true;/* (1.6.5: "A.txt" and "a.txt" of one folder were both written as "a.txt" on the drive, the second over the first) */
+     const walk=(o,parts,cp)=>{const low=new Set();for(const k in o){let nm=k;if(dest.s=='R'){nm=xfRName(k);if(low.has(nm))nm=xfRUniq(low,nm);low.add(nm)}const x=o[k],np=[...parts,nm];if(isDir(x)){item.dirs.push(np);walk(x,np,[...cp,k])}else item.files.push({cp:[...cp,k],parts:np,v:x,size:Math.max(0,sizeOf(x)),mtime:(fileMeta([...cp,k])||{}).m||0})}};walk(v,[],s.p)}
     else item.files.push({cp:s.p,parts:[],v,size:Math.max(0,sizeOf(v)),mtime:(fileMeta(s.p)||{}).m||0})}
-   else{const base=xfRJoin(s.base,s.name);if(s.dir){item.dir=true;j.set('Counting what is in '+s.name+'…');say('Counting what is in '+s.name+'…');
+   else if(s.s=='F')item.files.push({file:s.file,rel:s.name,parts:[],size:s.file.size,mtime:s.file.lastModified||0});
+   else{const base=xfRJoin(s.base,s.name),low=new Set();if(s.dir){item.dir=true;j.set('Counting what is in '+s.name+'…');say('Counting what is in '+s.name+'…');
      const tr=await rd('fs/tree?path='+encodeURIComponent(base),{method:'POST'});
-     for(const e of tr.items||[]){const ps=e.p.split('/'),np=dest.s=='C'?ps.map(x=>xfCName(x,kc)):srcR&&srcR.hid?ps.map(hidOut):ps;if(e.dir)item.dirs.push(np);else item.files.push({src:xfRJoin(base,e.p),rel:s.name+'/'+e.p,parts:np,size:e.size,mtime:e.mtime})}}
+     for(const e of tr.items||[]){const ps=e.p.split('/'),np=dest.s=='C'?ps.map(x=>xfCName(x,kc)):srcR&&srcR.hid?ps.map(hidOut):ps;if(e.dir)item.dirs.push(np);else{const l=np.join('/').toLowerCase();item.files.push({src:xfRJoin(base,e.p),rel:s.name+'/'+e.p,parts:np,size:e.size,mtime:e.mtime,twin:low.has(l)});low.add(l)}}}
     else item.files.push({src:base,rel:s.name,parts:[],size:s.size||0,mtime:s.mtime||0})}}}
  catch(e){j.finish(false,'Could not read the drive',[e.message]);say('Could not read the drive: '+e.message,true);return res}
  /* 2. the limits of where it goes */
- let all=jobs.flatMap(x=>x.files);
+ let all=[...jobs.flatMap(x=>x.files),...reps.map(x=>x.f)];
  if(dest.s=='C'){const big=all.filter(f=>f.size>XF_C_MAX);big.forEach(f=>{f.skip=1;skip.push((f.rel||f.parts.join('/'))+' (over 256 MB)')});all=all.filter(f=>!f.skip);
   if(all.length>XF_C_FILES){const m=`That is ${all.length} files: copy at most 5,000 at a time (a folder further down, say).`;j.finish(false,'Too many files',[m]);say(m,true);return res}
   const total=all.reduce((a,f)=>a+f.size,0);if(srcs.some(s=>s.dir)||total>16*1048576){const si=await storageInfo();if(si.quota&&total*1.4>(si.quota*0.9-si.used)){const m=`That is ${xfB(total)}: it does not fit in this computer's Rudolf OS storage (${xfB(Math.max(0,si.quota*0.9-si.used))} free). Copy a smaller folder, or keep it on the drive.`;j.finish(false,'It does not fit',[m]);say(m,true);return res}}}
@@ -145,43 +182,27 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};
  const remoteMove=kindMove&&dest.s=='R';
  try{
   for(const it of jobs){if(j.cancel){stopped=true;break}const s=it.s;
-   if(remoteMove&&s.s=='R'){try{await rdPost('fs/move?from='+encodeURIComponent(xfRJoin(s.base,s.name))+'&to='+encodeURIComponent(xfRJoin(dest.path,it.top)));it.renamed=true;
+   /* (1.6.5: the name was free when the folder was listed; taken since, by another window's transfer, say: beside it, never over it) */
+   if(dest.s=='R'&&typeof rrThere=='function')for(let k=0;k<50&&await rrThere(xfRJoin(it.to,it.top),1)===true;k++){const t=await names(it.to);t.add(it.top);it.top=xfRUniq(t,it.top)}
+   if(remoteMove&&s.s=='R'){try{await rdPost('fs/move?from='+encodeURIComponent(xfRJoin(s.base,s.name))+'&to='+encodeURIComponent(xfRJoin(it.to,it.top)));it.renamed=true;
      for(const f of it.files){j.bytes+=f.size;j.set(f.rel||it.top,++done-1)}continue}catch(e){if(!/another drive|409/.test(e.message))throw e}}
    /* folders first */
-   if(dest.s=='C'){const D=node(dest.p);let root=D;if(it.dir){D[it.top]={};root=D[it.top];made.push({s:'C',p:[...dest.p,it.top]});res.out.push([...dest.p,it.top])}
+   if(dest.s=='C'){const D=node(it.to);if(!isDir(D))throw new Error('its folder is not there any more');let root=D;if(it.dir){it.top=uniq(D,it.top);D[it.top]={};root=D[it.top];made.push({s:'C',p:[...it.to,it.top]});if(it.to===dest.p)res.out.push([...dest.p,it.top])}
     it.cdir=root;for(const parts of it.dirs){let o=root;for(const x of parts){if(!isDir(o[x]))o[x]={};o=o[x]}}}
-   else{if(it.dir){await rdPost('fs/mkdir?path='+encodeURIComponent(xfRJoin(dest.path,it.top)));made.push({s:'R',path:xfRJoin(dest.path,it.top),dir:true})}
-    for(const parts of it.dirs.slice().sort((a,b)=>a.length-b.length))await rdPost('fs/mkdir?path='+encodeURIComponent(xfRJoin(dest.path,[it.top,...parts].join('/'))))}
+   else{if(it.dir){await rdPost('fs/mkdir?path='+encodeURIComponent(xfRJoin(it.to,it.top)));made.push({s:'R',path:xfRJoin(it.to,it.top),dir:true})}
+    for(const parts of it.dirs.slice().sort((a,b)=>a.length-b.length))await rdPost('fs/mkdir?path='+encodeURIComponent(xfRJoin(it.to,[it.top,...parts].join('/'))))}
    for(const f of it.files){if(f.skip)continue;if(j.cancel){stopped=true;break}
     const label=f.rel||[it.top,...f.parts].join('/');j.set(f.parts.at(-1)||it.top,done);say(j.N>1?`${kindMove?'Moving':'Copying'} ${done+1} of ${j.N} files (${xfB(j.bytes)})…`:(kindMove?'Moving ':'Copying ')+(f.parts.at(-1)||it.top)+'…');
     const b0=j.bytes;const onB=n=>{j.bytes+=n;j.set()};
     try{
      if(dest.s=='C'){/* into C: (from a drive): read, checked by the antivirus, kept as C: keeps files */
-      const blob=await xfFetch('/api/fs/read?path='+encodeURIComponent(f.src),j,onB);
-      if(blob.size!==f.size)throw new Error('it arrived incomplete ('+xfB(blob.size)+' of '+xfB(f.size)+')');
-      if(kindMove){const h=await xfRHash(f.src);if(h){const mine=await xfSha(await blob.arrayBuffer());if(mine&&mine!==h)throw new Error('it arrived changed (its SHA-256 differs)')}}
-      let par=it.cdir;for(const x of f.parts.slice(0,-1))par=par[x];const nm=f.parts.length?uniq(par,f.parts.at(-1)):it.top;const e=ext(nm);
-      const val=TEXTE.test(e)&&e!='SVG'&&blob.size<4*1048576&&await xNotBin(blob)?await blob.text():await blobToDataURL(new Blob([blob],{type:MIMEX[e]||blob.type||'application/octet-stream'}));
-      if(window.__sys&&typeof secIngress=='function'){/* (1.6.5 Part 18, item 1: a hidden file of the account's own home is in it already: the antivirus looks, the rule of what types may come in does not apply) */const g=srcR&&srcR.hid&&hidUnder(f.src)?dlAvOnly(nm,val):secIngress(nm,val,'upload');if(!g.ok)throw new Error(g.msg)}
-      if(window.__mm&&typeof mmIngress=='function'){const mi=await mmIngress(nm,val);if(mi)throw new Error(mi)}
-      par[nm]=val;if(!it.dir){made.push({s:'C',p:[...dest.p,nm]});res.out.push([...dest.p,nm])}
-      if(f.mtime>0&&typeof META=='object'){const P=[...dest.p,...(it.dir?[it.top,...f.parts.slice(0,-1),nm]:[nm])];META['/'+P.join('/')]={c:Date.now(),m:f.mtime,o:typeof uname=='function'?uname():''}}}
-     else{const to=xfRJoin(dest.path,[it.top,...f.parts].join('/'));
-      if(s.s=='R'&&f.size>XF_PIECE){/* (1.6.4 Part 20, item 12) drive to drive, a large file (from a network share, say): read and written in
-        pieces through rudolfd's fs/read and fs/write, as a file from C: is, so its bytes are counted as they go and Cancel stops it mid-file;
-        rudolfd's own fs/copy answers only once the whole file is copied */
-       made.push({s:'R',path:to});const sz=await xfRWrite(to,'/api/fs/read?path='+encodeURIComponent(f.src),f.size,f.mtime,j,onB,true);
-       if(sz!==f.size)throw new Error('it arrived incomplete ('+xfB(sz)+' of '+xfB(f.size)+')');
-       if(kindMove){const [a,b]=await Promise.all([xfRHash(f.src),xfRHash(to)]);if(a&&b&&a!==b)throw new Error('it arrived changed (its SHA-256 differs)')}}
-      else if(s.s=='R'){/* drive to drive: rudolfd copies it */const r=await rdPost('fs/copy?from='+encodeURIComponent(f.src)+'&to='+encodeURIComponent(to));if(!it.dir)made.push({s:'R',path:to});else made.push({s:'R',path:to});
-       if(r.size!=null&&r.size!==f.size)throw new Error('it arrived incomplete');
-       if(kindMove){const [a,b]=await Promise.all([xfRHash(f.src),xfRHash(to)]);if(a&&b&&a!==b)throw new Error('it arrived changed (its SHA-256 differs)')}onB(f.size)}
-      else{/* from C: */let bytes=await xfCBytes(f.v),sz;
-       if(bytes==null){/* a file kept on the disk: read through its link, written in pieces */const u=await dlLink(f.v);made.push({s:'R',path:to});sz=await xfRWrite(to,u,f.size,f.mtime,j,onB)}
-       else{made.push({s:'R',path:to});sz=await xfRWrite(to,bytes,bytes.length,f.mtime,j,onB)}
-       const want=bytes?bytes.length:f.size;if(sz!==want)throw new Error('it arrived incomplete ('+xfB(sz)+' of '+xfB(want)+')');
-       if(kindMove){let a=null;if(bytes)a=await xfSha(bytes);else if(typeof hdRefRel=='function'&&hdRefRel(f.v)!=null){try{a=(await rd('home/hash?acct='+encodeURIComponent(HD.acct)+'&path='+encodeURIComponent(hdRefRel(f.v)))).sha256}catch(e){}}
-        if(a){const b=await xfRHash(to);if(b&&a!==b)throw new Error('it arrived changed (its SHA-256 differs)')}}}}
+      let par=it.cdir;for(const x of f.parts.slice(0,-1))par=par[x];const nm0=f.parts.length?f.parts.at(-1):it.top;f.own=!!(srcR&&srcR.hid&&hidUnder(f.src));const val=await xfToVal(f,nm0,j,onB,kindMove?1:0),nm=uniq(par,nm0);
+      par[nm]=val;if(!it.dir){made.push({s:'C',p:[...it.to,nm]});if(it.to===dest.p)res.out.push([...dest.p,nm])}
+      if(f.mtime>0&&typeof META=='object'){const P=[...it.to,...(it.dir?[it.top,...f.parts.slice(0,-1),nm]:[nm])];META['/'+P.join('/')]={c:Date.now(),m:f.mtime,o:typeof uname=='function'?uname():''}}}
+     else{let to=xfRJoin(it.to,[it.top,...f.parts].join('/'));
+      /* (1.6.5: two names of one folder that differ only in case, onto a drive that sees no difference: the second beside the first) */
+      if(f.twin&&typeof rrThere=='function')for(let k=2;k<50&&await rrThere(to,1)===true;k++)to=xfRJoin(it.to,[it.top,...f.parts.slice(0,-1),f.parts.at(-1).replace(/^(.*?)(\.[^.]*)?$/,(m,b,e)=>b+' ('+k+')'+(e||''))].join('/'));
+      await xfToR(f,to,j,onB,kindMove?1:0,()=>made.push({s:'R',path:to}))}
      done++;res.done++}
     catch(e){if(j.cancel||e.name=='AbortError'){stopped=true;break}
      j.bytes=b0+f.size;const why=/permission|denied|403/i.test(e.message)?'could not be read':String(e.message).replace(/\.+$/,'');
@@ -190,25 +211,27 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};
    if(stopped||fail)break}}
  catch(e){if(j.cancel||e.name=='AbortError')stopped=true;else fail={label:'',why:e.message}}
  /* 4. a move: the originals go only now that everything arrived; one that stopped takes away what it made */
- const total=all.length;let msg='',ok=true;
+ const total=all.length-reps.length,sum0=jobs.flatMap(x=>x.files).reduce((a,f)=>a+f.size,0);let msg='',ok=true;
  if(kindMove&&(stopped||fail)){ok=false;
   for(const m of made.slice().reverse()){try{if(m.s=='C'){const d=node(m.p.slice(0,-1));if(d)delete d[m.p.at(-1)]}else await xfRDeleteTree(m.path,m.dir)}catch(e){}}
-  for(const it of jobs)if(it.renamed){/* (renamed on the same drive: put back) */try{await rdPost('fs/move?from='+encodeURIComponent(xfRJoin(dest.path,it.top))+'&to='+encodeURIComponent(xfRJoin(it.s.base,it.s.name)))}catch(e){details.push(it.s.name+' stayed in '+dLabel+': it could not be put back ('+e.message+')')}}
+  for(const it of jobs)if(it.renamed){/* (renamed on the same drive: put back) */try{await rdPost('fs/move?from='+encodeURIComponent(xfRJoin(it.to,it.top))+'&to='+encodeURIComponent(xfRJoin(it.s.base,it.s.name)))}catch(e){details.push(it.s.name+' stayed in '+dLabel+': it could not be put back ('+e.message+')')}}
   res.out=[];
   msg=stopped?`Stopped: nothing was moved. The originals are where they were${done?` (the ${done} file${done==1?'':'s'} already copied ${done==1?'was':'were'} taken away again)`:''}.`
    :`Not moved: ${fail.label?fail.label+' ':''}${fail.why}. Nothing was moved: the originals are where they were.`;
   details.unshift(stopped?'Not moved: '+jobs.map(x=>x.s.s=='C'?x.s.p.at(-1):x.s.name).join(', '):'Not moved: '+jobs.map(x=>x.s.s=='C'?x.s.p.at(-1):x.s.name).join(', ')+' ('+fail.why+')')}
  else if(kindMove){const gone=[],kept=[];
   for(const it of jobs){if(it.renamed){gone.push(it);continue}const s=it.s;if(it.files.some(f=>f.skip)){kept.push(s);continue}
-   try{if(s.s=='C'){const d=dirOf(s.p);if(d)delete d[s.p.at(-1)];try{favMoved(s.p,dest.s=='C'?[...dest.p,it.top]:s.p)}catch(e){}}else await xfRDeleteTree(xfRJoin(s.base,s.name),!!s.dir);gone.push(it)}
+   try{if(s.s=='C'){const d=dirOf(s.p);if(d)delete d[s.p.at(-1)];try{favMoved(s.p,dest.s=='C'?[...it.to,it.top]:s.p)}catch(e){}}else await xfRDeleteTree(xfRJoin(s.base,s.name),!!s.dir);gone.push(it)}
    catch(e){kept.push(s);details.push((s.s=='C'?s.p.at(-1):s.name)+': copied, but the original could not be removed ('+e.message+')')}}
-  msg=`Moved ${gone.length} item${gone.length==1?'':'s'}${j.total?' ('+xfB(j.total)+')':''} to ${dLabel}.`;
+  if(jobs.length)msg=`Moved ${gone.length} item${gone.length==1?'':'s'}${sum0?' ('+xfB(sum0)+')':''} to ${dLabel}.`;
   if(kept.length){msg+=` ${kept.length} stayed where they were${skip.length?' (files over 256 MB do not go into Rudolf OS: leave them on the drive)':''}.`;ok=false}}
  else{msg=stopped?`Stopped: ${done} of ${total} files copied.`:total>1?`Copied ${done} files (${xfB(j.bytes)}) into ${dLabel}.`:done?`Copied ${(jobs[0]&&jobs[0].top)||''} into ${dLabel}.`:'';
   if(roSrc&&move)msg=(msg?msg+' ':'')+`${srcR.label||'That folder'} is read-only, so the files were copied, not moved.`;if(stopped)ok=false}
  if(skip.length){msg=(msg?msg+' ':'')+`Left out ${skip.length}: ${skip.slice(0,3).join(', ')}${skip.length>3?'…':''}`;ok=false;details.push(...skip.map(x=>'Left out: '+x))}
  if(fail&&!kindMove)ok=false;
- if(dest.s=='C'||jobs.some(x=>x.s.s=='C'))fsSave();
+ /* 5. (1.6.5 Part 18, item 7) the files that take the place of an old one, now that the others are done with; none once it was stopped */
+ if(q){if(jobs.some(x=>x.s.s=='C')&&kindMove)fsSave();const w=await rrDo(q,{dest,move:kindMove,j,cx,stop:stopped||!!fail,did:done});if(w.msg)msg=(msg?msg+' ':'')+w.msg;details.push(...w.details);if(!w.ok)ok=false;if(w.stopped)stopped=true;res.done+=w.n}
+ if(dest.s=='C'||srcs.some(x=>x.s=='C'))fsSave();
  if(move&&FC.op=='cut'){FC.op=null;FC.items=[];FC.r=null;fcPut()}
  if(cx.note&&ok&&done)msg+=(msg?' ':'')+cx.note;
  res.msg=msg;res.ok=ok&&!stopped;res.stopped=stopped;
