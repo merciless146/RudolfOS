@@ -8,6 +8,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 - Changed: **The C: drive is gone on an installed Rudolf OS.** What it held is in your home: your Lua programs, Emu's game archives and Quake's data are in Home's Programs folder, and nothing was copied or lost. Paths read Home/Documents now, and a program or shortcut that names an old C:\ path still opens the same file.
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
+- Fixed: **A folder you rename, move or put in the Trash in File Explorer keeps its hidden files**, such as a project's .git and .env, and its links. Before, a folder you had opened could leave them behind.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
@@ -45,6 +46,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+
+- Fixed: a folder of the home that was opened, then renamed, moved or put in the Trash is renamed on the disk, whole (`desktop/home56.js`: `hdAt`, the `mv` step), so names with a dot and links go with it. The page made it anew from what it knows and took the old one away (into `.Recovered`, kept 7 days; for one in the Trash holding only small files, deleted). A folder in the Trash is in `.Trash` whole and comes back whole, also after signing in again. A folder merged into another by a move (`desktop/xsame165.js`) is taken away only when the disk says that nothing is left in it; otherwise it stays, and that is said. Copying a folder still leaves out what File Explorer does not show. Tests: `hidkeep165_t.js` (25; 8 of them pass on the page as it was), `homeapi_t.sh` 11b.
 - **The shared sign-in to Google, Microsoft and Dropbox, its core** (plan-1.6.5 Part 14, item 1b, step 2 of 4; `iso/sys/rudolf-oauth.c`,
   `rudolfd-oauth-keep.inc`, `rudolfd-oauth.inc`). **Nothing offers it yet, and Rudolf OS has no ID of its own with any of the three: every sign-in answers
   "not registered".** OAuth 2.0 with PKCE and state: the service's page opens in Oracle, the answer comes to 127.0.0.1:905, which only root can open and only
