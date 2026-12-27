@@ -50,6 +50,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **The columns in File Explorer can be made wider or narrower**: drag the edge of a heading, or double-click it to fit the longest name. Your folders are named as they are on the disk, Documents and not DOCUMENTS.
 - Fixed: **File Explorer can be used by keyboard alone.** Opening a folder no longer leaves the keys dead until you click. Home, End, Page Up and Page Down move in the list, Shift selects everything you pass, typing the first letters of a name jumps to it, and Help lists the rest.
 - New: **File Explorer's address is a row of buttons**, one for each folder you are in: click one to go there, or the › after it to choose another folder beside it. Click the empty end of the address, or press Ctrl+L, to type one as before.
+- Changed: **File Explorer's toolbar stays on one line and shows what you can do.** A button that cannot act just now is grey, and says why when you press it. In a narrower window the words give way to the icons, and what has no room is under ⋯. Upload and Download are now Copy in from… and Copy out to…, in the same menu and the right-click menu, and Copy out to… asks which folder.
+- Fixed: **Exporting files to a folder from File Explorer no longer replaces a file of the same name there without a word**, and the files keep their names as they are.
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. So far this is for your own folders; on a USB stick or another drive both are kept, as before.
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. It asks the same way on a USB stick, another drive, a network folder, a phone, a cloud, and for Upload; where there is no Trash it says first that the old file would be gone for good.
 - Fixed: **Copying and moving in File Explorer no longer loses files.** A folder with more than 64 folders in it is copied whole from a drive. What you move from a drive into your home stays on the drive until it is saved, even when the disk is full. A folder called Documents is kept beside your own Documents instead of being mixed into it, and a text in an older encoding arrives unchanged.
@@ -61,6 +63,12 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **File Explorer's toolbar** (plan-1.6.5 Part 18, item 3; desktop/xbar165.js). What cannot act is greyed (aria-disabled), by what is selected, copied and
+  undoable and by the place, and says why when pressed. One line at every width: the words go a group at a time, then the last buttons into the ⋯ menu,
+  the sorting and the view as its rows; nothing wraps or is cut off, in every language. On an installed Rudolf OS Upload and Download are Copy in
+  from… and Copy out to…, in ⋯ and the right-click menu; the browser-only version keeps both. One stop for Tab, the arrows go along it. Copy out to… and
+  "Export selection to a folder…" (hostExport) take a free name where one is there already (the old file was written over without a word) and keep a name's
+  letters. xbar165_t.js 41/41, xbar165_ci.py 29/29 (Lite), native/xbar165_t.js 31/31 (0.57 and 0.35 % of the pixels).
 - **Names in any script in a ZIP on the disk** (the owner, 2026-12-27; busybox.config, arcone165.js arcShown). BusyBox's unzip wrote "?" for
   every character past U+02FF, so dlzip.sh had no name to preview or extract by. CONFIG_LAST_SUPPORTED_WCHAR=0 (no limit),
   CONFIG_UNICODE_WIDE_WCHARS=y (Chinese, Japanese and Korean letters, emoji) and CONFIG_UNICODE_COMBINING_WCHARS=y (marks apart from

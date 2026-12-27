@@ -1301,6 +1301,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    the steps of `iso/qt/shell2/xkeys165_steps.js`.
    From Part 18's item 5 a (task FX, 2026-12-26): the address as buttons, their lists (which scroll: more than a menu's 24 rows), "…", the text box at the empty rest and
    at Ctrl+L. The test to pass: the steps of `iso/qt/shell2/xpath165_steps.js`.
+   From Part 18's item 3 (task FX, 2026-12-27): the toolbar on one line: what cannot act greyed (pressed, it says why), the words and then the last buttons giving
+   way to the width, the ⋯ menu with Copy in from…, Copy out to… and Show hidden files. The test to pass: the steps of `iso/qt/shell2/xbar165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
@@ -1730,6 +1732,18 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      version keeps the two words, where they are true.
    - c. In a window narrower than its buttons the words go first (the icons stay, each with its hover text and its name for screen
      readers), then the last buttons into ⋯. Nothing is ever cut off.
+   - **Built (task FX, 2026-12-27, branch fx165-order-toolbar).** `desktop/xbar165.js`; files25.js's buttons and what they do are as they were.
+     - a: greyed by what is selected, copied, undoable and by the place, everywhere (Recent, a drive, a read-only place, another account's folder, hidden files).
+       A greyed button is still there for the keyboard and a screen reader (aria-disabled), and pressed it says why. **Scan** is the scanner's, not the
+       antivirus's: it puts a scan into the folder, so it goes by the place, not by what is selected (the text above took it for the other).
+     - b: "Copy out to…" asks for a folder and puts the files there under their own names; "Download" put a copy, in small letters and as a ZIP when there
+       were several, into Downloads without asking. **Found and mended with it:** "Export selection to a folder…" (the same code) wrote over a file of the
+       same name without a word, and made every name small letters: it takes a free name now ("Notes (2).txt"), also where a and A are one name.
+     - c: one line at every width; the words go a group at a time from the right (Preview and Split; Undo to Scan; Cut to Delete; New), then the last buttons, the
+       sorting and the view as rows of the ⋯ menu. ⋯ also has Show hidden files. One stop for Tab, the arrows go along it.
+     - Left: item 2 takes "Import a folder…" and "Export selection to a folder…" out of the sidebar (the first into ⋯, the second is Copy out to…).
+     - Tests: `xbar165_t.js` 41/41 (1/12 on main, where it cannot go on), `xbar165_ci.py` 29/29 (Lite), `native/xbar165_t.js` 31/31 (Native, 0.57 and 0.35 % of
+       the pixels), in `xfer-check.yml`. In a folder of 20,000 a draw takes 37 to 38 ms (40 to 45 before), an arrow key 6 to 9 ms.
 4. **The status line and the list** (5).
    - a. **The free space of the disk the folder is on** ("7 items · 174 GB free of 238 GB"), from the request Storage already uses. Today it
      says "Storage: 67.55 MB of 9.6 GB used", the browser's own store, which is nothing the person has (the same fault as 1.6.4's F3 in
