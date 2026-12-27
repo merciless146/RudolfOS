@@ -11,6 +11,7 @@
  *   comp_stopped()            turned off by choice (the setting), not by a failure
  *   comp_again()              a person asks for it again after a failure
  *   comp_words(why)           why it is off, in plain words, for the health log
+ * COMP_THREAD, defined before this: the compositor is a thread of the desktop's, not a process (see comp_state_no).
  *
  * The state is one line in ~/.rudolf-comp, a file of the desktop's own user. It can only ever keep the compositor OFF: no file there turns
  * on what the kernel's word, root's file or the account's setting turned off. A file that is not exactly as written here (broken, too long,
@@ -54,8 +55,8 @@
 #define COMP_FAILS_MAX 2         /* this many in a row: no longer tried by itself */
 #define COMP_FN static __attribute__((unused))
 
-enum { CW_NONE, CW_NOTBUILT, CW_KERNEL, CW_FILE, CW_SETTING, CW_STATE, CW_CRASH, CW_HANG, CW_BLACK, CW_START, CW_MEMORY, CW_ERROR, CW_REFUSED, CW_N };
-static const char *const COMP_WHY[CW_N] = { "", "not-built", "kernel", "file", "setting", "state", "crash", "hang", "black", "start", "memory", "error", "refused" };
+enum { CW_NONE, CW_NOTBUILT, CW_KERNEL, CW_FILE, CW_SETTING, CW_STATE, CW_CRASH, CW_HANG, CW_BLACK, CW_START, CW_MEMORY, CW_ERROR, CW_SLOW, CW_REFUSED, CW_N };
+static const char *const COMP_WHY[CW_N] = { "", "not-built", "kernel", "file", "setting", "state", "crash", "hang", "black", "start", "memory", "error", "slow", "refused" };
 COMP_FN int comp_why(const char *w) { for (int i = 1; w && i < CW_N; i++) if (!strcmp(w, COMP_WHY[i])) return i; return CW_ERROR; }
 COMP_FN const char *comp_words(const char *why)
 {
@@ -71,6 +72,7 @@ COMP_FN const char *comp_words(const char *why)
 	case CW_START: return "it did not get through its first seconds";
 	case CW_MEMORY: return "it took too much memory";
 	case CW_ERROR: return "it ended by itself";
+	case CW_SLOW: return "it was too slow";
 	case CW_REFUSED: return "another program draws the screen, or the graphics server cannot do it";
 	}
 	return "";
@@ -153,6 +155,11 @@ COMP_FN int comp_state_no(void)
 	CompState s; int r = comp_read(&s); if (r < 0) return CW_STATE; if (!r) return 0;
 	if (s.st == 't' && !comp_mine) { uint32_t was = s.boot; comp_note_fail(&s, CW_START); if (was != s.boot) s.rest = 0;   /* (found at the next start: this one is the one it sits out) */
 		return comp_write(&s) ? CW_STATE : CW_START; }
+#ifdef COMP_THREAD
+	/* (the compositor a thread of the desktop's own: its fault ends the desktop, however long it had been right. The desktop started again
+	   within the same start, and the one before did not say comp_stopped() as it left (on SIGTERM too): that is what happened) */
+	if (s.st == 'k' && !comp_mine && s.boot == comp_boot()) { comp_note_fail(&s, CW_CRASH); return comp_write(&s) ? CW_STATE : CW_CRASH; }
+#endif
 	if (s.st != 'o') return 0;
 	if (s.build != COMP_BUILD) { s.st = '-'; s.rest = 0; if (s.fails >= COMP_FAILS_MAX) s.fails = COMP_FAILS_MAX - 1; return comp_write(&s) ? CW_STATE : 0; }   /* (another Rudolf OS: one more try) */
 	uint32_t b = comp_boot(); if (!b || s.boot == b) return s.why ? s.why : CW_ERROR;   /* (this very start) */

@@ -605,10 +605,14 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
      covers or what rudolfd answers. The worst a forged or broken state file does is to turn off see-through and fading. It is read
      whole or not at all (a plain file, the desktop user's own, one name, not writable by others, at most 160 bytes, its one line
      exactly as written); anything else counts as "off", and it is never followed as a link.
-   - **A process of its own.** The plan's compositor is rudolf-native's own code, not a program from elsewhere, and stays so; but it
-     must run in a process of its own (forked by `cg_open()` at the top of `main()`), because a fault in the desktop's own process
-     would end the desktop, and with it the windows whose pages it holds. The X server undoes a client's redirection when the client
-     goes, so its end, however it comes, puts every window straight on the screen. **This binds task CD's design.**
+   - **A process of its own (the owner's to decide, before the core is built).** The compositor is rudolf-native's own code either
+     way, not a program from elsewhere. As a process of its own (forked by `cg_open()` at the top of `main()`), a fault in it, a graphics
+     driver's included, ends only it: the X server undoes a client's redirection when the client goes, and every window is straight on
+     the screen, the desktop and unsaved work untouched. That is what is built and tested here, and costs 0.3 MB of memory for the
+     two processes (measured, Xvfb, 1920x1080). Task CD's design (`docs/compositor-1.6.5.md`, #1583) has a **thread** in the desktop's
+     process instead: simpler to share with, but by its own table (13) a crash ends the shell, and with it the windows whose pages
+     it holds (Notepad, WordPro): not what this item asks. The switch serves both: with `COMP_THREAD` defined, a desktop gone and started again within
+     a start while the compositor ran counts as its crash.
    - **What counts as a failure, and how it is seen without waking the computer:**
 
      | what | how it is seen | at the latest after |

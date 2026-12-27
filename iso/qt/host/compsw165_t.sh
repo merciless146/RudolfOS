@@ -12,7 +12,7 @@ eq() { ok "$1" "$([ "$2" = "$3" ] && echo 1)" "got: $2 | want: $3"; }
 W="-O2 -Wall -Wextra -Werror -Wno-misleading-indentation -I$SYS -I$HERE/fixtures -DCOMP_CMDLINE=\"$T/cmdline\" -DCOMP_OFFFILE=\"$T/nocomp\" -DCOMP_BOOTID=\"$T/startid\""
 XL="-lXcomposite -lXdamage -lXfixes -lXrender -lXext -lX11"
 b() { o=$1; shift; gcc $W "$@" -o $T/$o $HERE/fixtures/compswt.c $XL || { echo "FAIL $o builds"; exit 1; }; }
-b s '-DCOMP_BUILD=(uint32_t)atoi(getenv("BUILD"))'; b s0 -DCOMP_CORE=0; b s1 -DCOMP_CORE=1; b g -DGUARD -DCG_LONG_S=6
+b s '-DCOMP_BUILD=(uint32_t)atoi(getenv("BUILD"))'; b st -DCOMP_THREAD '-DCOMP_BUILD=(uint32_t)atoi(getenv("BUILD"))'; b s0 -DCOMP_CORE=0; b s1 -DCOMP_CORE=1; b g -DGUARD -DCG_LONG_S=6
 export HOME=$T/h BUILD=1; F=$HOME/.rudolf-comp; mkdir $HOME; echo quiet > $T/cmdline; boot() { echo "start-$1" > $T/startid; }; boot 1; s() { $T/s "$@"; }
 gone() { rm -f "${F:?}"; }; fresh() { gone; boot 1; }
 
@@ -44,6 +44,7 @@ boot 3; eq "22. ...tried at the one after; never confirmed again: off until aske
 fresh; s run leave >/dev/null; eq "23. ...the desktop started again within the same start: off for the rest of it, and the next" "$(s wanted)$(boot 2; s wanted)$(boot 3; s wanted)" "0 start | o 1 1 start0 start | o 1 0 start1 - | o 1 0 start"
 fresh; eq "24. turned off by choice in its first seconds: no failure" "$(s run stop)$(boot 2; s wanted)" "ran | - 0 0 -1 - | - 0 0 -"
 eq "25. another program has the screen: no failure either" "$(s run refused)" "ran | k 0 0 -"
+fresh; $T/st run ok >/dev/null; a=$($T/st wanted); fresh; $T/st run stop >/dev/null; b=$($T/st wanted); fresh; $T/st run ok >/dev/null; boot 2; eq "25b. a compositor inside the desktop's own process (COMP_THREAD): the desktop gone and started again within a start is its crash; left in order, or at the computer's next start, it is not" "$a $b $($T/st wanted)" "0 crash | o 1 1 crash 1 - | - 0 0 - 1 - | k 0 0 -"
 fresh; unlink $T/startid; s run crash >/dev/null; eq "26. which start this is cannot be told: it stays off" "$(s wanted)" "0 crash | o 1 1 crash"; boot 1
 
 # ---- the state file: only ever its own, whole and small
@@ -58,7 +59,7 @@ eq "28. ...and a person who asks for it again gets it back" "$(printf x > $F; s 
 gone; echo keep > $T/other; ln -s $T/other $F; s again >/dev/null; ok "29. ...a link is replaced, what it leads to is not touched" "$([ ! -L $F ] && [ "$(cat $T/other)" = keep ] && echo 1)" "$(ls -la $F) $(cat $T/other)"
 fresh; ln -s $T/other $F.new; s run ok >/dev/null; ok "30. ...nor what a link in the new file's place leads to" "$([ "$(cat $T/other)" = keep ] && [ "$(stat -c %a $F)" = 644 ] && [ ! -e $F.new ] && echo 1)" "$(ls -la $HOME) $(cat $T/other)"
 fresh; mkdir $F.new; eq "31. it cannot be written down: it does not start" "$(s run ok)" "not started | none"; rmdir $F.new
-ok "32. every reason has plain words" "$(for w in kernel file setting state crash hang black start memory error refused; do [ -n "$(s words $w)" ] || echo no; done | grep -q no || echo 1)"
+ok "32. every reason has plain words" "$(for w in kernel file setting state crash hang black start memory error slow refused; do [ -n "$(s words $w)" ] || echo no; done | grep -q no || echo 1)"
 
 [ -n "$COMPSW_RULES" ] && { echo "$N checks"; exit $R; }   # (the rules alone: compsw165_out.sh)
 
