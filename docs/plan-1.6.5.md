@@ -500,6 +500,12 @@ middle of the rounds, `main` -> the change):
    the language; confirmed in one line, changeable from a list.
 7. **Updates (Claude: the channel and its signature checks unchanged; the page Freebuff's):** stable by default, beta as a choice
    with one line on what it means, automatic security updates on (as Settings has them).
+   **Built (2026-12-26, task FS, branch `setup165-updates`; waits on the owner's merge).** `desktop/oobe65.js`, the step between "Protect your account" and
+   "An everyday account" (which stays the last, so that every step before it is the administrator's). Settings' two boxes, as they are now on this
+   computer: automatic on and beta off on a new one. They are asked and sent by `sysuSetAuto` and `sysuSetBeta` (`desktop/sysupd25.js`), which
+   Settings uses too: the same prompts and requests, nothing new in rudolfd or rudolf-update. Changed only when a box is clicked; Next changes nothing.
+   *For the later items:* a step can have `when()`, for one that only some computers have; it is counted from the first page on, so it must be
+   known before the sign-in and not change. Tests: `oobe165_t.js` U1 to U13 (Lite: `oobe165_ci.py`), in `oobe165-check.yml`.
 8. **Privacy as choices (Freebuff, after 1.6.4 Part 17's settings page):** Oracle's fingerprinting protection (Standard, Strict,
    Off; Standard by default), the ad blocker (on by default), and a line that each account's websites are kept encrypted; the
    paragraph on what Rudolf OS sends (nothing unless something online is used) kept.

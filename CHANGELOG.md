@@ -33,6 +33,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 - New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it.
+- New: **The setup shows how the computer gets its updates**: automatically and from the stable releases, unless you choose otherwise there. Beta versions are a choice that asks for your password.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
 - Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer, and it can no longer start other programs or use the network. Nothing looks or works differently.
 - New: **A game from the Library can ask to use your microphone, for voice with other players**, once Rifthelm and Flashpoint offer it. Rudolf OS asks you first, opens the microphone itself, gives the game the sound only while you talk, and closes it when you lock the computer, minimize the game or stop talking for a minute. You can take it back in Settings › Privacy.
@@ -49,6 +50,12 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Updates in the setup** (plan-1.6.5 Part 9, item 7; desktop/oobe65.js, desktop/sysupd25.js). A step after "Protect your account": Download security
+  updates automatically (on) and Get beta versions (off), shown as rudolfd's sys/status has them. Both are asked and sent by Settings' own code, now
+  two functions that Settings and the step share (sysuSetAuto, sysuSetBeta): the administrator's prompt, then sys/set with rudolfd's one-time
+  permission or sys/beta with the name and password rudolfd checks itself. No new request; the channels, their addresses and the signature checks are
+  as they were. After a change of the channel the updates are checked at once, as in Settings. A page with no rudolfd has no such step; a system that takes
+  no updates says so in place of the boxes. The updates' page test of 1.5.7 (updsafe57_t.js) runs whole again: its stand-in's name was taken by a later part of the page.
 - **Hidden files where they are** (plan-1.6.5 Part 18, item 1 a, b, c and e; desktop/hid165.js). Show hidden files (the right-click menu of an empty place,
   Ctrl+H; off at first, kept for each account) lists the names that begin with a dot in every folder of the home, dimmed, in their place in the order,
   in every view; what is secret has the lock and says why. They are asked for one folder at a time (fs/list with all=1) and never enter the page's own
