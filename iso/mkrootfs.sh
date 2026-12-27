@@ -385,6 +385,12 @@ if pkg-config --exists fuse3 2>/dev/null && ls usr/lib/$MA/libcurl.so.4* >/dev/n
 	CLV=$(sh "$HERE/systools/addcloud.sh" "$OUT" /tmp/rudolf-davfs.$$) || { echo "mkrootfs: $CLV"; rm -f /tmp/rudolf-davfs.$$; exit 1; }; rm -f /tmp/rudolf-davfs.$$
 	echo "cloud storage: $CLV"
 else echo "mkrootfs: no cloud storage in this build (apt-get install libfuse3-dev; libcurl comes with the base layer)"; fi
+# 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): the shared sign-in to Google, Microsoft and Dropbox (rudolf-oauth, with the base layer's libcurl), and its user (oauth, 961)
+if ls usr/lib/$MA/libcurl.so.4* >/dev/null 2>&1; then
+	gcc -O2 $HARD -s -o /tmp/rudolf-oauth.$$ "$SYS/rudolf-oauth.c" -ldl -lpthread || { echo "mkrootfs: rudolf-oauth did not build"; exit 1; }
+	OAV=$(sh "$HERE/systools/addoauth.sh" "$OUT" /tmp/rudolf-oauth.$$) || { echo "mkrootfs: $OAV"; rm -f /tmp/rudolf-oauth.$$; exit 1; }; rm -f /tmp/rudolf-oauth.$$
+	echo "sign-in to online services: $OAV"
+else echo "mkrootfs: no sign-in to online services in this build (libcurl comes with the base layer)"; fi
 echo rudolf > etc/hostname
 printf '127.0.0.1 localhost rudolf\n::1 localhost\n' > etc/hosts
 printf 'hosts: files dns\npasswd: files\ngroup: files\n' > etc/nsswitch.conf

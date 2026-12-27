@@ -11,9 +11,10 @@ static const struct { const char *name; uint64_t keep; } HELPER_CAPS[] = {
 	{ "updates", CB(CAP_CHOWN) | CB(CAP_DAC_OVERRIDE) | CB(CAP_DAC_READ_SEARCH) | CB(CAP_FOWNER) | CB(CAP_FSETID) | CB(CAP_SYS_ADMIN)
 	  | CB(CAP_SYS_RESOURCE) },
 	/* the accounts' Linux users (1.6.1 Part 11): /etc's users written, the accounts' folders given to their users
-	   (lchown), a removed account's programs stopped, the keyring asked as the account's user (su) */
+	   (lchown), a removed account's programs stopped, the keyring asked as the account's user (su); (1.6.5 Part 14, item 1b) the
+	   port a sign-in's answer comes to, 127.0.0.1:905 (net_bind_service) */
 	{ "accounts", CB(CAP_CHOWN) | CB(CAP_DAC_OVERRIDE) | CB(CAP_DAC_READ_SEARCH) | CB(CAP_FOWNER) | CB(CAP_KILL) | CB(CAP_SETUID)
-	  | CB(CAP_SETGID) },
+	  | CB(CAP_SETGID) | CB(CAP_NET_BIND_SERVICE) },
 	/* power and the clock (1.6.1 Part 11): restart and shut down (reboot(2), umount -a -r), the clock (settimeofday,
 	   ntpd's adjtimex, hwclock), the wake alarm, /sys's power files and the backlight, Chromium stopped at the end */
 	{ "power", CB(CAP_SYS_BOOT) | CB(CAP_SYS_TIME) | CB(CAP_SYS_ADMIN) | CB(CAP_DAC_OVERRIDE) | CB(CAP_KILL) | CB(CAP_WAKE_ALARM) },

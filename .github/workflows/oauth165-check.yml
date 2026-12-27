@@ -1,0 +1,48 @@
+# 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): the shared sign-in to Google, Microsoft and Dropbox, against stand-ins only. Checks only, nothing published.
+#   host:     the whole chain (rudolfd's requests, rudolf-rootd confined, the accounts helper, a release build of rudolf-oauth, the real keyring), every
+#             refusal, the tokens looked for everywhere, and each protection taken out in turn (iso/qt/host/oauth165_t.sh); the readers fuzzed with ASan
+#             and UBSan (oauthfuzz165_t.sh); rudolf-davfs, whose network and confinement code rudolf-oauth shares (cloud164_t.sh)
+#   engines:  the whole sign-in in Oracle's real tabs, a window of Chromium's and WebKitGTK (OA_WEB=1)
+name: Shared sign-in
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/rudolf-oauth.c', 'iso/sys/rudolf-netprog.h', 'iso/sys/rudolfd-oauth.inc', 'iso/sys/rudolfd-oauth-keep.inc', 'iso/sys/rudolf-accounts.c', 'iso/sys/rudolf-davfs.c', 'iso/sys/rudolf-confine.h',
+      'iso/sys/rudolf-rootd.c', 'iso/sys/rudolf-rootd-confine.h', 'iso/sys/rudolf-portal.c', 'iso/sys/rudolfd-cloud.inc', 'iso/sys/root/usr/share/rudolf/oauth-clients', 'iso/systools/addoauth.sh',
+      'iso/shell/shell.js', 'iso/qt/host/oauth165_t.sh', 'iso/qt/host/oauthfuzz165_t.sh', 'iso/qt/host/fuzz/oauth_fuzz.c', 'iso/qt/host/fixtures/oauth*', 'iso/qt/host/fixtures/fxdriveapi.c',
+      '.github/workflows/oauth165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libfuse3-dev libcurl4t64 openssl libglib2.0-dev gnome-keyring dbus iproute2 clang >/dev/null
+      - name: The whole sign-in, every refusal, and each protection taken out (root)
+        run: sudo env "PATH=$PATH" sh iso/qt/host/oauth165_t.sh
+      - name: What is read of a browser and a service, fuzzed
+        run: FUZZ_SECONDS=120 sh iso/qt/host/oauthfuzz165_t.sh
+      - name: rudolf-davfs, which shares the network and confinement code (root)
+        run: sudo env "PATH=$PATH" sh iso/qt/host/cloud164_t.sh
+      - name: The image's part (addoauth.sh)
+        run: |
+          gcc -O2 -s -o /tmp/ro iso/sys/rudolf-oauth.c -ldl -lpthread; R=$(mktemp -d); L=usr/lib/$(gcc -print-multiarch); mkdir -p $R/etc/ssl/certs $R/$L; cp /etc/passwd /etc/group $R/etc/; cp /etc/ssl/certs/ca-certificates.crt $R/etc/ssl/certs/
+          cp /$L/libcurl.so.4 $R/$L/; for x in $(ldd /tmp/ro | awk '/=>/{print $3}'); do cp -L $x $R/$L/; done
+          sudo sh iso/systools/addoauth.sh $R /tmp/ro; sudo sh iso/systools/addoauth.sh $R /tmp/ro; [ "$(grep -c '^oauth:x:961:961:' $R/etc/passwd)" = 1 ]; [ "$(stat -c '%U %a' $R/usr/lib/rudolf/rudolf-oauth)" = 'root 755' ]
+          ! grep -v '^#' iso/sys/root/usr/share/rudolf/oauth-clients | grep -q .   # (no ID in the repository)
+  engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libcurl4t64 openssl libglib2.0-dev gnome-keyring dbus iproute2 xvfb libwebkit2gtk-4.1-dev python3-cryptography >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The whole sign-in in Oracle's real tabs, a window of Chromium's and WebKitGTK
+        run: sudo env "PATH=$PATH" PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" NODE_PATH="$PWD/node_modules" OA_WEB=1 sh iso/qt/host/oauth165_t.sh

@@ -58,6 +58,8 @@ static const char *const CONFINE_ROOTD[] = {
 	"install/shrink-plan",
 	"memory/dropcache",
 	"mount",
+	"oauth",
+	"oauth/*",
 	"phones",
 	"phones/*",
 	"rollback",
