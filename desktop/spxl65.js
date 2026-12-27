@@ -1,6 +1,6 @@
 /* ===== 1.6.5 (spxl65, plan-1.6.5 Part 17 item 1b): what an Excel file holds besides its cells. Read and written: filters,
    comments, data validation, conditional formatting, page setup, headers and footers, links to other workbooks (as they
-   are), hidden sheets; charts are in spxc65.js. What SpreadsheetPro has no place for is counted while the file is read (spLostWords), so that
+   are), hidden sheets; charts are in spxc65.js, links in cells in spxh65.js. What SpreadsheetPro has no place for is counted while the file is read (spLostWords), so that
    saving over the file can say first what it would lose. Used by sprof45.js; a file's text is data: it goes back into
    XML through offX and never becomes markup of the page. ===== */
 const SP_NSR='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -21,12 +21,12 @@ async function spXRels(rd,p){return offEls(await rd(p.replace(/([^/]+)$/,'_rels/
 /* L counts by kind. The first group is what a person would miss; "looks" alone does not stop a save */
 const SP_LOST=[['cut',n=>`${n.toLocaleString('en-US')} cell${n>1?'s':''} after row 100,000 or column ZZ`],['chart',n=>n>1?n+' charts':'a chart'],['chlook',n=>(n>1?'part of the look of '+n+' charts':'part of the look of a chart')],['pivot',n=>(n>1?n+' pivot tables':'a pivot table')+' (the figures stay, as plain cells)'],['table',n=>(n>1?n+' tables':'a table')+' (the cells stay, as plain cells)'],
  ['picture',()=>'pictures and shapes'],['macro',()=>'macros'],['slicer',()=>'slicers'],['spark',()=>'small charts inside cells (sparklines)'],['control',()=>'buttons and other controls'],['embed',()=>'documents inside the workbook'],['data',()=>'connections to other data'],
- ['sheet',n=>n>1?n+' chart sheets':'a chart sheet'],['cdraw',l=>'in charts, '+[...l].join(', ')+' (the file keeps this)'],['cf',n=>n>1?n+' conditional formatting rules, or part of them':'a conditional formatting rule, or part of it'],['dv',n=>n>1?n+' data validation rules':'a data validation rule'],['filter',()=>'the condition of a filter (it becomes a list of values)'],['link',n=>n>1?n+' links in cells (their text stays)':'a link in a cell (its text stays)'],
+ ['sheet',n=>n>1?n+' chart sheets':'a chart sheet'],['cdraw',l=>'in charts, '+[...l].join(', ')+' (the file keeps this)'],['cf',n=>n>1?n+' conditional formatting rules, or part of them':'a conditional formatting rule, or part of it'],['dv',n=>n>1?n+' data validation rules':'a data validation rule'],['filter',()=>'the condition of a filter (it becomes a list of values)'],['link',n=>n>1?'part of '+n+' links that cover many cells, or lead nowhere':'part of a link that covers many cells, or leads nowhere'],
  ['ext',()=>'links to other workbooks'],['lock',()=>'the protection against changes'],['group',()=>'groups of rows or columns that fold'],['thread',()=>'answers to comments as a conversation (they stay as one comment)'],['brk',()=>'page breaks set by hand'],['area',()=>'part of the print areas or repeated headings'],['scen',()=>'scenarios'],['name',()=>'names that mean something else on another sheet'],
  ['looks',()=>'some formatting (such as turned text, coloured borders, or colours inside a cell\'s text)']];
 function spLostWords(L){return SP_LOST.filter(([k])=>L[k]).map(([k,f])=>({k,t:f(L[k])}))}
 /* what SpreadsheetPro itself has and an .xlsx written here does not hold yet */
-function spOwnLost(b){const o=[],d=b.sheets.reduce((a,s)=>a+s.dv.filter(spLongList).length,0);if(d)o.push('a list of allowed values longer than Excel takes (255 characters)');return o}
+function spOwnLost(b){const o=[],d=b.sheets.reduce((a,s)=>a+s.dv.filter(spLongList).length,0);if(d)o.push('a list of allowed values longer than Excel takes (255 characters)');if(b.sheets.some(s=>spXLinksOut(s)>SP_LNMAX))o.push('more links on one sheet than Excel takes (65,530)');return o}
 const spLongList=d=>d.t=='list'&&!String(d.list).startsWith('=')&&String(d.list).replace(/"/g,'""').length>255;
 /* the parts of the package that belong to no single sheet */
 async function spXBookLost(z,rd,wb,L){const n=re=>z.file(re).length;const add=(k,v)=>{if(v)L[k]=(L[k]||0)+v};
@@ -39,7 +39,7 @@ async function spXExternal(z,rd,wb,target,L){const out=[];for(const e of offEls(
   out.push({x,r:(await spXRels(rd,p)).map(r=>[r.id,r.full,r.to,r.ext?1:0])})}return out}
 /* ---- one sheet read: x its XML, s the sheet, C = {rd, p (its path), rels, theme, dxfs, L, off (days to add to dates), saved (cell → value in the file)} ---- */
 async function spXSheetIn(x,s,C){const root=x.documentElement,L=C.L,kid=n=>offKids(root,n)[0],add=(k,v)=>{L[k]=(L[k]||0)+(v||1)};
- if(kid('sheetProtection'))L.lock=1;if(offKids(kid('rowBreaks'),'brk').length||offKids(kid('colBreaks'),'brk').length)L.brk=1;if(kid('scenarios'))L.scen=1;const hl=offKids(kid('hyperlinks'),'hyperlink').length;if(hl)add('link',hl);if(offEl(kid('extLst'),'sparklineGroup'))L.spark=1;if(kid('picture'))L.picture=1;
+ if(kid('sheetProtection'))L.lock=1;if(offKids(kid('rowBreaks'),'brk').length||offKids(kid('colBreaks'),'brk').length)L.brk=1;if(kid('scenarios'))L.scen=1;spXLinksIn(offKids(kid('hyperlinks'),'hyperlink'),s,C.rels,L);if(offEl(kid('extLst'),'sparklineGroup'))L.spark=1;if(kid('picture'))L.picture=1;
  const ref=t=>String(t||'').trim().split(/\s+/).slice(0,2000).map(spParseRange).filter(Boolean);
  /* comments. Excel's newer ones (conversations) are in a part of their own, with a copy for older versions that says so */
  let th=null;for(const r of C.rels.filter(r=>r.type=='threadedComment')){const people={};for(const q of C.people||[])people[q.getAttribute('id')]=q.getAttribute('displayName')||'';th=th||{};for(const c of offEls(await C.rd(spXPath(C.p,r.to)),'threadedComment')){const a=c.getAttribute('ref'),n=people[c.getAttribute('personId')];const t=(n?n+': ':'')+offKids(c,'text').map(e=>e.textContent).join('');if(c.getAttribute('parentId'))L.thread=1;th[a]=th[a]?th[a]+'\n'+t:t}}
