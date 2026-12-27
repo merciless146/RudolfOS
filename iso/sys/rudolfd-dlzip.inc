@@ -20,6 +20,12 @@
  *                                 {"ok","running","acct","dest","dirs":[...],"files":[{"path","disk","size"}],"end"}; (1.6.3 Part 26,
  *                                 item 2) "skipped": names left out (no free name, a new line or a tab), "links": links removed
  *   POST dl/unzipped              the page has taken it (its references are saved): forgotten
+ *   1.6.5 (track A2 item 11: one window for every archive, and one file out of a big one):
+ *   GET  dl/zip?...&entry=NAME&len=N   a preview: the first N bytes (1 MB unless said, at most 8 MB) of the file NAME in the ZIP, as
+ *                                 application/octet-stream, read as the desktop user (dlzip.sh cat); NAME must be one of the ZIP's own
+ *                                 files, whole (never a pattern); a RAR's or a 7-Zip's files are shown once extracted (422, said)
+ *   POST dl/unzip?... with a body Extract selected: one name of a file in the archive a line; only those are unpacked (dlzip.sh's
+ *                                 request file, line 6 "names" and then the names: never a command line), anything else is refused
  * While an extraction is running, or its result has not been taken (for at most 15 minutes), dl/home says "unzip" for that
  * account, so the page does not take the files it moves there in as downloads of their own (dl27.js dlAdopt).
  * The ZIP's name and the folder go to the script as arguments and in a root-only file, never in a command line. */
@@ -276,27 +282,43 @@ static int dlzip_target(struct req *r, char *zp, size_t zn, char *hd, size_t hn,
 	if (p && *p) { *mode = DLZIP_BESIDE; return dlzip_at_path(r, p, zp, zn, hd, hn); }
 	return dlzip_file(r, zp, zn, hd, hn, acct, an);
 }
-/* dlzip.sh list ZIP, its output (at most 16 MB, 120 s) */
-static char *dlzip_list_out(const char *zp, int *st)
+/* dlzip.sh with argv, its output (at most max bytes, secs seconds; its length in *len); *st its end, -1 when stopped */
+static char *dlzip_run_out(const char *const *argv, size_t max, int secs, size_t *len, int *st)
 {
-	const char *argv[] = { "/bin/sh", DLZIP_SH, "list", zp, NULL };
-	int po[2]; *st = -1; if (pipe(po)) return NULL;
+	int po[2]; *st = -1; if (len) *len = 0; if (pipe(po)) return NULL;
 	signal(SIGCHLD, SIG_DFL);
 	pid_t p = fork(); if (p < 0) { close(po[0]); close(po[1]); return NULL; }
 	if (!p) { int nul = open("/dev/null", O_RDWR); if (nul >= 0) { dup2(nul, 0); dup2(nul, 2); } dup2(po[1], 1);
 		for (int fd = 3; fd < 256; fd++) close(fd);
 		setpgid(0, 0); execv(argv[0], (char *const *)argv); _exit(127); }
 	close(po[1]);
-	size_t cap = 1 << 16, n = 0; char *b = malloc(cap); time_t until = time(NULL) + 120; int stopped = 0;
+	size_t cap = 1 << 16, n = 0; char *b = malloc(cap); time_t until = time(NULL) + secs; int stopped = 0;
+	if (!b) { kill(-p, SIGKILL); close(po[0]); waitpid(p, NULL, 0); return NULL; }
 	for (;;) {
 		if (time(NULL) > until) { kill(-p, SIGKILL); stopped = 1; break; }
 		struct pollfd pf = { po[0], POLLIN, 0 }; int k = poll(&pf, 1, 1000); if (k < 0 && errno != EINTR) break; if (k <= 0) continue;
-		if (n + 16384 + 1 > cap) { if (cap >= (16u << 20)) { kill(-p, SIGKILL); break; } cap *= 2; char *nb = realloc(b, cap); if (!nb) break; b = nb; }
+		if (n + 16384 + 1 > cap) { if (cap >= max) { kill(-p, SIGKILL); break; } cap *= 2; char *nb = realloc(b, cap); if (!nb) break; b = nb; }
 		ssize_t g = read(po[0], b + n, 16384); if (g == 0) break; if (g < 0) { if (errno == EINTR || errno == EAGAIN) continue; break; } n += g;
 	}
 	close(po[0]); int w = 0; waitpid(p, &w, 0); b[n] = 0;
 	*st = stopped ? -1 : WIFEXITED(w) ? WEXITSTATUS(w) : -1;
+	if (len) *len = n;
 	return b;
+}
+/* dlzip.sh list ZIP, its output (at most 16 MB, 120 s) */
+static char *dlzip_list_out(const char *zp, int *st)
+{
+	const char *argv[] = { "/bin/sh", DLZIP_SH, "list", zp, NULL };
+	return dlzip_run_out(argv, 16u << 20, 120, NULL, st);
+}
+/* (1.6.5, track A2 item 11) a name of a file in an archive, as a request may give it: not empty, no control character (the request
+   file and the script's lines are one a line), not a folder (ending in /), not too long. It is never a path here: dlzip.sh takes it
+   only as one of the archive's own names, compared whole */
+static int dlzip_entry_ok(const char *p, size_t n)
+{
+	if (!p || !n || n > 4095 || p[n - 1] == '/') return 0;
+	for (size_t i = 0; i < n; i++) if ((unsigned char)p[i] < 0x20 || p[i] == 0x7f) return 0;
+	return 1;
 }
 static int dlzip_job_running(void)
 {
@@ -317,6 +339,25 @@ static void api_dl_zip(struct req *r, const char *what, int post)
 	char zp[600], hd[300], acct[80]; int mode = DLZIP_FLAT;
 	if (!strcmp(what, "zip")) {
 		if (!dlzip_target(r, zp, sizeof zp, hd, sizeof hd, acct, sizeof acct, &mode)) return;
+		/* (1.6.5, track A2 item 11) entry=: a preview, the first len bytes of one file in it */
+		const char *en = qparam(r->query, "entry");
+		if (en) {
+			if (!dlzip_entry_ok(en, strlen(en))) { reply_err(r->fd, 400, "which file in the archive?"); return; }
+			const char *ls = qparam(r->query, "len"); long long ln = ls && *ls ? atoll(ls) : 1 << 20;
+			if (ln <= 0 || ln > 8 << 20) ln = 8 << 20;
+			char lb[24]; snprintf(lb, sizeof lb, "%lld", ln);
+			const char *argv[] = { "/bin/sh", DLZIP_SH, "cat", zp, en, lb, NULL };
+			size_t n = 0; int st; char *o = dlzip_run_out(argv, (size_t)ln + (64u << 10), 60, &n, &st);
+			if (!o || st == -1) { free(o); reply_err(r->fd, 504, "reading the archive took too long"); return; }
+			if (st) {
+				/* dlzip.sh's own sentence ("error ..."), else a plain one */
+				char msg[240]; const char *m = !strncmp(o, "error ", 6) ? o + 6 : NULL;
+				snprintf(msg, sizeof msg, "%.*s", m ? (int)strcspn(m, "\n") : 0, m ? m : "");
+				free(o); reply_err(r->fd, 422, *msg ? msg : "That file could not be read from the archive."); return;
+			}
+			if (n > (size_t)ln) n = (size_t)ln;
+			reply(r->fd, 200, "application/octet-stream", o, n, NULL); free(o); return;
+		}
 		int st; char *o = dlzip_list_out(zp, &st);
 		if (!o || st == -1) { free(o); reply_err(r->fd, 504, "reading the archive took too long"); return; }
 		if (!strncmp(o, "error ", 6) || strstr(o, "\nerror ")) {
@@ -356,11 +397,27 @@ static void api_dl_zip(struct req *r, const char *what, int post)
 			if (sm && !strcmp(sm, "replace")) snprintf(pol, sizeof pol, "replace");
 			mode = DLZIP_INTO;
 		}
+		/* (1.6.5, track A2 item 11) Extract selected: the names in the body, one a line, each checked; at most 100,000 of them */
+		str nl = {0}; int nn = 0;
+		if (r->body && r->blen) {
+			for (size_t i = 0; i < r->blen;) {
+				size_t e = i; while (e < r->blen && r->body[e] != '\n') e++;
+				size_t k = e - i; if (k && r->body[i + k - 1] == '\r') k--;
+				if (k) {
+					if (!dlzip_entry_ok(r->body + i, k) || memchr(r->body + i, 0, k) || ++nn > 100000) { free(nl.b); reply_err(r->fd, 400, "a name of a file in the archive, one a line"); return; }
+					sadd(&nl, "%.*s\n", (int)k, r->body + i);
+				}
+				i = e + 1;
+			}
+			if (!nn) { free(nl.b); reply_err(r->fd, 400, "no file was chosen"); return; }
+		}
 		unlink(DLZIP_STOP); unlink(DLZIP_OUT); unlink(DLZIP_LIST); unlink(DLZIP_DEST);   /* (a new extraction: no older folder is the antivirus's) */
 		int f = open(DLZIP_LIST, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
 		str l = {0};
 		if (mode == DLZIP_INTO) sadd(&l, "%s\n%s\ninto\n%s\n%s\n", zp, hd, dd, pol);
 		else sadd(&l, "%s\n%s\n%s\n", zp, hd, mode == DLZIP_BESIDE ? "beside" : "flat");
+		if (nn) { if (mode != DLZIP_INTO) sadd(&l, "\n\n"); sadd(&l, "names\n%s", nl.b); }   /* (1.6.5, track A2 item 11: lines 6 and on) */
+		free(nl.b);
 		if (f < 0 || write(f, l.b, l.n) != (ssize_t)l.n) { if (f >= 0) close(f); free(l.b); reply_err(r->fd, 500, "could not write the request"); return; }
 		close(f); free(l.b);
 		/* (only an account's Downloads folder changes in the flat way: dl/home's "unzip" is for that one -- a ZIP beside itself

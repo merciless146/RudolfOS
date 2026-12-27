@@ -187,7 +187,7 @@ function tarEntries(u8){const out=[];out.skipped=0;let o=0,pax=null,longName=nul
   out.push({name:parts.join('/'),size:dir?0:size,dir,data:dir?u8.subarray(0,0):data})}
  if(pax||longName!=null)throw bad(o);return out}
 function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,440);let entries=[],zip=null,cur=path;
- W.body.style.cssText='display:flex;flex-direction:column';W.body.innerHTML=ttUi`<div class='xb'><button class='op'>Open…</button><button class='nw'>New archive from files…</button><button class='ex'>Extract all</button><button class='es'>Extract selected</button><button class='ad'>Add a file…</button></div><div class='al' style='flex:1;overflow:auto;background:var(--wbg,#fff)'></div><div class='stat'></div>`;
+ W.body.style.cssText='display:flex;flex-direction:column';W.body.innerHTML=ttUi`<div class='xb'><button class='op'>Open…</button><button class='nw'>New archive from files…</button><button class='ex'>Extract all</button><button class='es'>Extract selected</button><button class='pv'>Preview</button><button class='ad'>Add a file…</button></div><div class='al' style='flex:1;overflow:auto;background:var(--wbg,#fff)'></div><div class='stat'></div>`;
  const q=s=>W.body.querySelector(s),list=q('.al'),stat=q('.stat');
  async function open(p){cur=p;const v=node(p);let b=dataToBlob(v),skip=0;stat.textContent='Reading…';try{const k=typeof arcKindOf=='function'?arcKindOf(p.at(-1)):ext(p.at(-1))=='TAR'?'tar':'zip';if(k&&k!='zip'){
    /* (track A2 item 3) a TAR kept on the disk is read through its link (it was its reference's text), up to what the page may unpack;
@@ -220,6 +220,9 @@ function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,
   stat.textContent=`Extracted ${n} file(s) to ${nm}.`+(typeof dlzSaid=='function'?dlzSaid(ch):'');
   fsSave();EXPL.forEach(f=>f());notify('Extracted',`${n} file(s) to ${pShow(one?parent:[...parent,nm])}`,{action:()=>explorer(one?parent:[...parent,nm])})}
  q('.op').onclick=async()=>{const p=await pickVfsFile('Open an archive',n=>/\.(ZIP|TAR)$/i.test(n)||(typeof RD!='undefined'&&RD&&/\.(RAR|7Z)$/i.test(n))||typeof arcExt=='function'&&arcExt(ext(n)));if(p&&typeof dlzArc=='function'&&dlzArc(p)){W.close();return archiveApp(p)}p&&open(p)};q('.ex').onclick=()=>extract(null);q('.es').onclick=()=>{const s=[...list.querySelectorAll('input:checked')].map(c=>entries[+c.dataset.i]);if(!s.length)return stat.textContent='Tick the files to extract.';extract(s)};
+ /* (1.6.5, track A2 item 11) Preview: the one file ticked, shown as the disk's window shows it (arcone165.js arcPeek) */
+ q('.pv').onclick=()=>{if(entries.locked)return stat.textContent=entries.say;const s=[...list.querySelectorAll('input:checked')].map(c=>entries[+c.dataset.i]).filter(e=>e&&!e.dir&&e.get);if(s.length!=1)return stat.textContent='Tick one file to preview it.';
+  const e=s[0];return arcPeek(cur.at(-1),e.name,e.size,async n=>new Uint8Array(await (await e.get()).slice(0,n).arrayBuffer()))};
  q('.ad').onclick=async()=>{if(!cur||!zip)return stat.textContent='Open or create a ZIP archive first.';const p=await pickVfsFile('Add a file');if(!p)return;const v=node(p);
   /* (track A2 item 4) a name the ZIP already holds (also differing only in case) is asked about: Replace, Keep both (C:'s free name),
      or Cancel; it was replaced without a word */

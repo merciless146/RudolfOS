@@ -1242,6 +1242,23 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    password field in Archive Manager, the password in dlzip.sh's request file (0600, read once and removed, as the request is now), passed to
    rudolf-unarc on its standard input; a wrong one said as such, nothing kept. Security-sensitive: a fresh Claude session's review. 14 is task FX's;
    11 is next for task A2, unless the owner wants the password first.
+   **11: built (task A2, 2026-12-27, branch fx165-a2-onewin).** Nothing merged since had done it (main 1d88deb1). `desktop/arcone165.js`: the disk's
+   window (dlzip61.js dlZipWin) had Extract here and Extract to… only; now it ticks files and has Extract selected, Preview (also a double-click) and
+   Open…, Extract selected and Preview off until a file is ticked (a damaged archive keeps both off); the page's window (apps25a.js archiveApp)
+   previews too, the same way (arcPeek: text, its first 1 MB; PNG, JPEG, GIF, WebP, BMP whole up to 8 MB; anything else "no preview"; names and
+   text as text only). rudolfd (rudolfd-dlzip.inc): `GET dl/zip?...&entry=NAME&len=N`, the first N bytes (1 MB unless said, at most 8 MB) of one
+   file, through `dlzip.sh cat` as the desktop user; `POST dl/unzip` with a body, the names chosen one a line (no control character, never a folder,
+   at most 100,000), written into dlzip.sh's request file (line 6 "names"), never a command line. dlzip.sh: each name compared whole with the
+   archive's own (one it does not hold, a folder or a pattern refuses the request: nothing unpacked), given to unzip as its own pattern with its
+   wildcards ([ ] * ?), backslashes and a first "-" escaped, 200 to one unzip (Info-ZIP's and BusyBox's read the escapes alike), a RAR's or 7-Zip's
+   through rudolf-unarc's own list of names; whatever else was unpacked is removed in the hidden folder before anything leaves it. Found on the
+   way: su takes an argument beginning with "-" for an option of its own, so the name goes to the desktop user's half behind "n:".
+   `dlzip161_t.sh` 139/139 with both unzips (107/139 on main), `dlzip161api_t.sh` 70/70 (64/70 on main: there the names were ignored and the whole
+   archive extracted), `arcone165_t.js` (Chromium) 18/18 (on main 2 of its first 3 checks fail and its steps stop), `arcone165_ci.py` (Lite)
+   19/19; in `dlzip-check.yml`. Security-sensitive (rudolfd's requests, files written from an archive): a fresh Claude session's review.
+   Not done here: Extract to… in the page's window and Add for an archive on the disk (the window is one in its buttons but those two); a RAR's or a
+   7-Zip's file is previewed once extracted (rudolf-unarc has no reading of one file to its output); a folder's row has no tick (item 13's tree).
+   13 and 12 are next.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -1263,6 +1280,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    From 10's first half (fx165-a2-zlock, 2026-12-27): rudolf-files' Extract here of a ZIP protected by a password says "This archive is protected by
    a password. Rudolf OS cannot open password-protected ZIP files yet." (rudolfd's dl/zip says it for one on the disk; for one in the page, read the
    flag as `desktop/ziplock165.js` does) and makes no folder. The test to pass: `iso/qt/shell2/ziplock165_steps.js`'s checks 10 and 11.
+   From 11 (fx165-a2-onewin, 2026-12-27): rudolf-files' Archive Manager, when it has one, is one window for an archive in the page and on the disk:
+   ticks, Extract selected (rudolfd's dl/unzip with the names in its body, one a line), Preview of one file (dl/zip `entry=`, at most 8 MB; text
+   its first 1 MB, the five picture types whole, anything else "no preview") and Open…; names only ever as text. The test to pass:
+   `iso/qt/shell2/arcone165_steps.js`'s checks 1 to 13.
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
