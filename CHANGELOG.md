@@ -7,8 +7,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
 
 - Changed: **The C: drive is gone on an installed Rudolf OS.** What it held is in your home: your Lua programs, Emu's game archives and Quake's data are in Home's Programs folder, and nothing was copied or lost. Paths read Home/Documents now, and a program or shortcut that names an old C:\ path still opens the same file.
-- New: **File Explorer can show hidden files where they are**, dimmed among your own: press Ctrl+H, or right-click an empty place and choose Show hidden files. You can open, copy, rename and move them or put them in the Trash, after a question that names the program they belong to when it is known. Passwords and keys stay locked.
-- New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
+- New: **File Explorer can show hidden files where they are**, dimmed among your own: press Ctrl+H, or right-click an empty place and choose Show hidden files. You can open, copy, rename and move them or put them in the Trash, after a question that names the program they belong to when it is known. Links are listed too, with the place each one leads to. Passwords and keys stay locked.
+- New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. An administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - Fixed: **A folder you rename, move or put in the Trash in File Explorer keeps its hidden files**, such as a project's .git and .env, and its links. Before, a folder you had opened could leave them behind.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
@@ -49,6 +49,17 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **"Home, with hidden" is no longer in File Explorer's sidebar, and links are shown with the hidden files** (plan-1.6.5 Part 18, item 1 d, the last;
+  desktop/hid165.js, winec165.js). That place was also the only one that showed a link with an ordinary name: rudolfd's home/list leaves every link out,
+  so the page's tree has none. With Show hidden files on, a folder of the home now lists them too, dimmed, with 🔗 and where each leads; one that leads
+  nowhere, or to what is secret or another account's, and a pipe or socket, are marked ⛔ and say why. A link opened is the place it leads to, as itself: a
+  folder of the home, a hidden one, or (elsewhere) one to look at. It is copied as what it leads to, is not renamed or moved, and in the Trash goes the link
+  alone, which the question says. rudolfd: fs/list with all=1 says "to" for a link into a place the account may read; nothing new can be read or changed.
+  Without all=1 the answer is as before, and folders of the home that are not hidden are no longer asked for with it. Also: a hidden folder is moved, trashed
+  or put back only when the folder looked through is the very one found, and what arrived is looked at again in the Trash too; a program that changed
+  the name and changed it back at the right moment could have had another folder looked through (seen once in this task's own race test; now tried at
+  that very moment, fixtures/abaswap.c). fshid165_t.sh 62/62, hid165_t.js 46/46,
+  Lite 43/43, Native 45/45 (0.18 % from Chromium's picture), winec165_t.js 18/18.
 - **Hidden files where they are** (plan-1.6.5 Part 18, item 1 a, b, c and e; desktop/hid165.js). Show hidden files (the right-click menu of an empty place,
   Ctrl+H; off at first, kept for each account) lists the names that begin with a dot in every folder of the home, dimmed, in their place in the order,
   in every view; what is secret has the lock and says why. They are asked for one folder at a time (fs/list with all=1) and never enter the page's own

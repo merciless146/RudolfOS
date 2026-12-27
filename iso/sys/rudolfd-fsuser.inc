@@ -378,16 +378,19 @@ static const char *fsu_hid_why(const char *c)
 /* NAME in the folder PD, and all that is in it: nothing secret there, by name or by inode (0). 1 something is, 2 a part of it cannot be
    looked at (so it is not known), 3 too much to look through. Never through a link, never onto another file system */
 #define FSU_HID_MAX 3000000L
-static int fsu_hid_scan(int pd, const char *name, long *left, int depth)
+/* (WANT: what the caller found under that name and will move. Another thing there now: 4. Without it, a name changed and changed back in time
+   would have one folder looked through and another one moved) */
+static int fsu_hid_scan(int pd, const char *name, long *left, int depth, const struct stat *want)
 {
 	struct stat st; if (fsu_secret_name(name)) return 1;
 	if (fstatat(pd, name, &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : 2;
+	if (want && (st.st_dev != want->st_dev || st.st_ino != want->st_ino)) return 4;
 	if (fsu_never(&st)) return 1;
 	if (!S_ISDIR(st.st_mode)) return 0;
 	if (depth > 200) return 3;
 	int d = openat(pd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); DIR *x = d < 0 ? NULL : fdopendir(d); struct stat in;
 	if (!x) { if (d >= 0) close(d); return 2; }
-	int rc = fstat(d, &in) || in.st_dev != st.st_dev ? 2 : fsu_never(&in) ? 1 : 0; struct dirent *e;
+	int rc = fstat(d, &in) || in.st_dev != st.st_dev ? 2 : in.st_ino != st.st_ino ? 4 : fsu_never(&in) ? 1 : 0; struct dirent *e;
 	while (!rc && (errno = 0, e = readdir(x))) {
 		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
 		if (--*left < 0) { rc = 3; break; }
@@ -395,17 +398,17 @@ static int fsu_hid_scan(int pd, const char *name, long *left, int depth)
 		for (int i = 0; !look && i < fsu_nD; i++) look = fsu_D[i].i == e->d_ino;   /* (a file's inode is in the list: no need to stat each) */
 		if (!look) continue;
 		if (e->d_type == DT_DIR && !fstatat(d, e->d_name, &in, AT_SYMLINK_NOFOLLOW) && in.st_dev != st.st_dev) { rc = 2; break; }
-		rc = fsu_hid_scan(d, e->d_name, left, depth + 1);
+		rc = fsu_hid_scan(d, e->d_name, left, depth + 1, NULL);
 	}
 	if (!rc && errno) rc = 2;
 	closedir(x); return rc;
 }
 /* why NAME in PD may not be taken elsewhere for what is in it, or NULL */
-static const char *fsu_hid_in(int pd, const char *name)
+static const char *fsu_hid_in(int pd, const char *name, const struct stat *want)
 {
-	long left = FSU_HID_MAX; int k = fsu_hid_scan(pd, name, &left, 0);
+	long left = FSU_HID_MAX; int k = fsu_hid_scan(pd, name, &left, 0, want);
 	return !k ? NULL : k == 1 ? "passwords or keys are in that folder, so it stays where it is" : k == 2 ? "a part of that folder cannot be looked at, so it stays where it is"
-		: "that folder holds too much to look through, so it stays where it is";
+		: k == 4 ? "it changed while it was being looked at: try again" : "that folder holds too much to look through, so it stays where it is";
 }
 /* the folder C (as it really is), opened and still that one; -1 when it is not, or is no place to change */
 static int fsu_hid_dir(const char *c)
@@ -429,7 +432,7 @@ static int fsu_hid_move(struct req *r, const char *fa, const char *ta)
 	struct stat st, s2; d[0] = fsu_hid_dir(c[0]); d[1] = fsu_hid_dir(c[1]);
 	if (d[0] < 0 || d[1] < 0) reply_err(r->fd, 403, NO);
 	else if (fstatat(d[0], n[0], &st, AT_SYMLINK_NOFOLLOW) || S_ISLNK(st.st_mode)) reply_err(r->fd, 404, "not found");
-	else if ((why = fsu_hid_in(d[0], n[0]))) reply_err(r->fd, 403, why);
+	else if ((why = fsu_hid_in(d[0], n[0], &st))) reply_err(r->fd, 403, why);
 	else if (dl_renameat(d[0], n[0], d[1], n[1])) { int e = errno;
 		if (e == EEXIST) reply_err(r->fd, 409, "something with that name is already there");
 		else reply_err(r->fd, e == EXDEV ? 409 : e == EACCES || e == EPERM ? 403 : e == EINVAL ? 400 : 500, e == EXDEV ? "another drive: copy it, then delete it" : e == EINVAL ? "a folder cannot go inside itself" : strerror(e)); }
