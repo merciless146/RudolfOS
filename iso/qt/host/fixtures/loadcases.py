@@ -28,6 +28,18 @@ def run(P, probe, sh, ways, loads, tmp, say, n='15', rounds='2', turns=2, ready=
         if stop: sh(stop)
     return out
 
+def summary(rs, say=print):
+    """each way with each load over all its turns: the median of the turns' medians and p95s, and between which they lie"""
+    mid = lambda v: sorted(v)[len(v) // 2] if len(v) % 2 else sum(sorted(v)[len(v) // 2 - 1:len(v) // 2 + 1]) / 2
+    keys = list(dict.fromkeys((r['load'], r['way']) for r in rs)); out = {}
+    say(f"{'load':6} {'way':12} | " + ' | '.join(f'{c + ", " + k:^20}' for c in ('letter', 'Start', 'drag', 'behind') for k in ('p50', 'p95')) + ' | done a second')
+    for load, way in keys:
+        t = [r for r in rs if (r['load'], r['way']) == (load, way)]; o = out[load, way] = {}
+        for c in ('key-app', 'menu-super', 'drag', 'drag-behind'):
+            for k in ('p50', 'p95'): v = [d['first_ms'][k] for r in t for d in r['cases'] if d['name'] == c and d['n']] or [-1]; o[c, k] = (mid(v), min(v), max(v))
+        o['done'] = mid([r['done']['a_second'] for r in t]); say(f'{load:6} {way:12} | ' + ' | '.join(f'{a:5.1f} ({b:5.1f}-{c:5.1f})' for a, b, c in (o[x] for x in o if x != 'done')) + f" | {o['done']:8.1f}")
+    return out
+
 def line(r):
     c = {d['name']: d for d in r['cases']}; g = lambda k: '%6.1f %6.1f %6.1f' % tuple(c[k]['first_ms'][p] for p in ('p50', 'p95', 'max')) if k in c and c[k]['n'] else f'{"none seen":>20}'
     return f"{r['load']:6} {r['way']:12} {r['turn']} | " + ' | '.join(g(k) for k in ('key-app', 'menu-super', 'drag', 'drag-behind')) + f" | {r['done']['a_second']:7.1f} {r['done']['late']:4d} | missed {sum(d['missed'] for d in r['cases'])}"
