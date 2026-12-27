@@ -216,8 +216,10 @@ const GAMES = "{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games/D
   await two('downloadsPath()', GAMES);
   const menu = async (w, k, label, bg) => q(`(()=>{const b=${w}.body;${k ? `const r=b.querySelector('[data-k="'+${JSON.stringify(k)}+'"]');if(!r.classList.contains('s'))r.click();r.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:300,clientY:300}));` : `b.querySelector('.xc').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:300,clientY:500}));`}
     const it=[...document.querySelectorAll('.ctx .cmi')].find(x=>x.querySelector('span').textContent==${JSON.stringify(label)});if(!it||it.classList.contains('dis')){document.querySelectorAll('.ctx').forEach(x=>x.remove());return false}it.click();return true})()`);
-  let m1 = await menu('WB', 'R:manual.pdf', 'Cut'); await wait(500); let m2 = await menu('WA', null, 'Paste'); await done();
-  ok('4.1 a drive\'s right-click Cut, Paste in Downloads (another window): moved', m1 && m2 && (await C('downloadsPath()'))['MANUAL - COPY.PDF'] && !F.has('/home/rudolf/Games/DC/manual.pdf'), {m1, m2, d: Object.keys(await C('downloadsPath()'))});
+  let m1 = await menu('WB', 'R:manual.pdf', 'Cut'); await wait(500); let m2 = await menu('WA', null, 'Paste');
+  /* (1.6.5 Part 18, item 7: a name that is there already is asked about; Keep both is what was done without a word before) */
+  await p.waitForSelector('.rpq .rpk', {timeout: 6000}).catch(() => {}); m2 = m2 && await q("(()=>{const b=document.querySelector('.rpq .rpk');if(b)b.click();return !!b})()"); await done();
+  ok('4.1 a drive\'s right-click Cut, Paste in Downloads (another window), a name that is there asked about, Keep both: moved', m1 && m2 && (await C('downloadsPath()'))['MANUAL - COPY.PDF'] && !F.has('/home/rudolf/Games/DC/manual.pdf'), {m1, m2, d: Object.keys(await C('downloadsPath()'))});
   m1 = await menu('WA', (await q(DL)) + '/X2.BIN', 'Copy'); await wait(500); m2 = await menu('WB', null, 'Paste'); await done();
   ok('4.2 C:\'s Copy, Paste on the drive (the menu of its list): copied, the original stays', m1 && m2 && F.has('/home/rudolf/Games/DC/x2.bin') && (await C('downloadsPath()'))['X2.BIN'], {m1, m2});
   m1 = await menu('WA', (await q(DL)) + '/X3.BIN', 'Cut'); await wait(500); m2 = await menu('WB', null, 'Paste'); await done();

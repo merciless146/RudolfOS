@@ -58,10 +58,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('...the file over 256 MB and the unreadable one are left out, and said so', !trip['VIDEO.MP4'] && !trip['LOCKED.TXT'] && /Left out 2/.test(s) && /video\.mp4 \(over 256 MB\)/.test(s) && /locked\.txt \(could not be read\)/.test(s), s);
   ok('...the big file was not even read', M.reads == 41, M.reads);   // 40 notes + the unreadable one
   // 2. the same folder again: a name of its own
-  await pick('Trip'); await done(); D = await dl();
-  ok('copying it again makes "TRIP - COPY", leaving the first', D.TRIP && D['TRIP - COPY'] && n(D['TRIP - COPY']) == 40, Object.keys(D));
+  const both = async () => { await p.waitForSelector('.rpq .rpk', {timeout: 8000}); await q("document.querySelector('.rpq .rpk').click()"); await wait(200) };   // (1.6.5 Part 18, item 7: a name that is there already is asked about; Keep both)
+  await pick('Trip'); await both(); await done(); D = await dl();
+  ok('copying it again, both kept, makes "TRIP - COPY", leaving the first', D.TRIP && D['TRIP - COPY'] && n(D['TRIP - COPY']) == 40, Object.keys(D));
   // 3. Cancel halfway
-  M.slow = 150; await pick('Trip'); await wait(1600);
+  M.slow = 150; await pick('Trip'); await both(); await wait(1600);
   await q("(()=>{const b=wins.find(w=>w.app=='explorer').body.querySelector('.rcx');b&&b.click();return !!b})()"); await done(); M.slow = 0;
   D = await dl(); s = await st(); const part = D['TRIP - COPY 2'] || {};
   ok('Cancel stops the copy and keeps what was copied so far', n(part) > 0 && n(part) < 40 && /Stopped: \d+ of 41 files copied\. Left out 2/.test(s), [n(part), s]);
