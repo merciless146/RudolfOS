@@ -160,6 +160,7 @@ if checks[0][1]:
     if '/home/rudolf/Games/DC/manual.pdf' in F:
         RES['drops'] = []; time.sleep(2.2); r2 = R.get('pdf')
         drag(pdf[0] + 40, pdf[1] + pdf[3] // 2, A[0] + A[2] // 2, A[1] + A[3] - 60, ctrl='mid'); time.sleep(2.5)
+        X('key', 'Escape'); time.sleep(0.5)   # (1.6.5 Part 18, item 7: the name is there already, so it is asked about: nothing done)
         print('Ctrl pressed during the drag: the drive', 'kept it (copied)' if '/home/rudolf/Games/DC/manual.pdf' in F else 'lost it (moved)', 'drops', json.dumps((RES.get('drops') or [])[-8:]))
     # 4. (Part 28) a file dragged from the window onto the desktop's empty area (below the windows): moved, its icon in that cell
     dk = R.get('desk'); rw = lambda n: (st().get('rows') or {}).get(n); pic2 = rw('PIC-2.TXT')

@@ -185,8 +185,8 @@ const GAMES = "{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games/D
   ok('3.12 a file\'s menu: Cut and Copy, no Paste into folder', m.some(x => x[0] == 'Cut' && x[1]) && m.some(x => x[0] == 'Copy' && x[1]) && !m.some(x => x[0] == 'Paste into folder'), m);
   // a drive's file copied in File Explorer, pasted on the desktop
   await one(STICK); await p.mouse.click(5, 5); const pr = await rect('R:photo-1.png'); await p.mouse.click(pr.x, pr.y); await p.mouse.click(pr.x, pr.y, {button: 'right'}); await wait(100); await pick('Copy');
-  mp = await freePt(14); await menuAt(mp.x, mp.y); await pick('Paste'); await done();
-  ok('3.13 a USB drive\'s file copied in File Explorer, Paste on the desktop: copied (PHOTO-1 - COPY.PNG), the drive keeps it', /^data:image\/png/.test((await DK())['PHOTO-1 - COPY.PNG'] || '') && F.has('/media/sdb1/photo-1.png'), Object.keys(await DK()));
+  mp = await freePt(14); await menuAt(mp.x, mp.y); await pick('Paste'); const asked313 = await both(); await done();
+  ok('3.13 a USB drive\'s file copied in File Explorer, Paste on the desktop: a name that is there asked about, Keep both: copied (PHOTO-1 - COPY.PNG), the drive keeps it', asked313 && /^data:image\/png/.test((await DK())['PHOTO-1 - COPY.PNG'] || '') && F.has('/media/sdb1/photo-1.png'), Object.keys(await DK()));
   // the other way: Cut and Copy on the desktop, Paste in File Explorer
   await q(`(()=>{wins.slice().forEach(w=>w.close());const A=explorer(homePath('DOCUMENTS'));A.el.style.cssText='left:760px;top:0;width:640px;height:560px';window.WA=A;const D=node(homePath('DOCUMENTS'));Object.keys(D).forEach(k=>delete D[k]);fsSave();EXPL.forEach(f=>f());return 1})()`); await wait(600);
   await menuAt(0, 0, `[...DESK.querySelectorAll(':scope > .ic.fic')].find(x=>x.dataset.fn=='NOTE.TXT')`); await pick('Copy');

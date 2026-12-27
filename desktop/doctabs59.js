@@ -11,6 +11,9 @@ function docAsk(text,yes,no){return new Promise(res=>{const o=document.createEle
  o.innerHTML=ttUi`<div class='rmbox' role='alertdialog'><p class='dqa'></p><div class='rmrow'><button class='n'></button><button class='pri y'></button></div></div>`;
  o.querySelector('.dqa').textContent=text;o.querySelector('.y').textContent=yes;o.querySelector('.n').textContent=no;document.body.appendChild(o);typeof promptFront=='function'&&promptFront(o);
  const d=v=>{o.remove();res(v)};o.querySelector('.y').onclick=()=>d(true);o.querySelector('.n').onclick=()=>d(false);o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')d(false)});o.querySelector('.y').focus()})}
+/* (1.6.5 Part 18, item 7) a text that is not UTF-8 (Windows' older programs) is kept as its bytes, a data: URL, which was shown as such: read as
+   Windows' Western European encoding here; null: not such a file */
+function docText(v,p){if(!/^data:[^,]*;base64,/.test(v)||!TEXTE.test(ext(p.at(-1)))||ext(p.at(-1))=='SVG')return null;try{const u=hdBytes(v);if(!u.length||u.includes(0))return null;return new TextDecoder(u[0]==0xEF&&u[1]==0xBB&&u[2]==0xBF?'utf-8':'windows-1252').decode(u)}catch(e){return null}}
 function docTabs(W,o){
  const T={app:o.app,tabs:[],i:-1};W.dtabs=T;
  const bar=document.createElement('div');bar.className='dtabs';bar.setAttribute('role','tablist');
@@ -35,7 +38,9 @@ function docTabs(W,o){
      its reference (Saving would have written that line over the file) */
   if(typeof isDlRef=='function'&&isDlRef(n)){if(typeof hdSmallRef=='function'&&hdSmallRef(n)!=null){o.status('Opening…');hdFill(p).then(ok=>{const m=node(p);if(ok||typeof m=='string'&&!isDlRef(m))open(p);else o.status('That file could not be read from the disk.')});return}
    return o.status('That file is too large to edit here: open it from File Explorer to read it.')}
-  const t=cur();if(t&&!t.p&&!dirty(t)&&t.content===''){keep();t.p=p;t.content=t.saved=n;o.set(n);o.status('');draw();return}add(p,n)};
+  const old=docText(n,p);if(old!=null)n=old;
+  const t=cur();if(t&&!t.p&&!dirty(t)&&t.content===''){keep();t.p=p;t.content=t.saved=n;o.set(n);o.status('');draw()}else add(p,n);
+  if(old!=null)o.status(T_('This text is in an older encoding. Saving it here writes it as UTF-8.'))};
  const write=(t,p)=>{const d=dirOf(p);if(!isDir(d)){o.status('That folder no longer exists.');return false}d[p.at(-1)]=t.content;try{save()}catch(e){}t.p=p;t.saved=t.content;
   try{typeof sfx=='function'&&sfx('notify')}catch(e){}try{EXPL.forEach(f=>f())}catch(e){}o.status('Saved '+pShow(p));draw();return true};
  const saveAs=async()=>{keep();const t=cur();const p=await fileDlg({mode:'save',title:'Save as',name:t.p?t.p.at(-1):o.defName,types:o.types,start:t.p?t.p.slice(0,-1):null});if(!p)return false;

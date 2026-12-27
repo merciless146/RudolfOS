@@ -15,6 +15,7 @@
    - Undo (rpUndo) puts the new file into the Trash (a copy) or back where it came from (a move), then the old one out of the Trash to its place.
    rpXfer(items, dest, mode, cx) gives null when no name is there already: the caller (files25.js xfer, deskxfer61.js dkXferC) goes on exactly
    as before. Names of files are other people's words: every one goes into the page as text.
+   The drives, shares, phones, clouds and Upload ask with the same window (rpAsk) and have their own order of steps: xswap165.js.
    Also here, for the Native desktop, where each window is a page of its own: the Trash's record is put together with what the other windows
    wrote into it (trSave), or a file put in the Trash in one window was lost from its list when another window saved its older copy. */
 const RP_ROWS=`A name is there already|Ya existe ese nombre|O nome já existe|Ce nom existe déjà|Name bereits vorhanden|Такое имя уже есть|名称已存在|同じ名前があります|같은 이름이 있습니다
@@ -22,6 +23,9 @@ const RP_ROWS=`A name is there already|Ya existe ese nombre|O nome já existe|Ce
 The one you are copying|El que está copiando|O que você está copiando|Celui que vous copiez|Was Sie kopieren|Копируемый|您正在复制的|コピーするもの|복사하는 항목
 The one you are moving|El que está moviendo|O que você está movendo|Celui que vous déplacez|Was Sie verschieben|Перемещаемый|您正在移动的|移動するもの|이동하는 항목
 The one that is there|El que ya está allí|O que já está lá|Celui qui s’y trouve|Was dort schon ist|Уже имеющийся|已在那里的|既にあるもの|이미 있는 항목
+{n}: it has more than 20,000 files and folders. Copy the folders in it one after the other.|{n}: tiene más de 20.000 archivos y carpetas. Copie sus carpetas una tras otra.|{n}: tem mais de 20.000 arquivos e pastas. Copie as pastas dela uma após a outra.|{n} : il contient plus de 20 000 fichiers et dossiers. Copiez ses dossiers l’un après l’autre.|{n}: enthält mehr als 20.000 Dateien und Ordner. Kopieren Sie die Ordner darin nacheinander.|{n}: в ней больше 20 000 файлов и папок. Скопируйте вложенные папки по очереди.|{n}：其中有超过 20,000 个文件和文件夹。请逐个复制里面的文件夹。|{n}: 20,000 を超えるファイルとフォルダーがあります。中のフォルダーを順にコピーしてください。|{n}: 파일과 폴더가 20,000개를 넘습니다. 안의 폴더를 하나씩 복사하세요.
+The new files could not be saved yet, so the originals were kept: {w}|Los archivos nuevos aún no se pudieron guardar, así que se conservaron los originales: {w}|Os arquivos novos ainda não puderam ser salvos, então os originais foram mantidos: {w}|Les nouveaux fichiers n’ont pas encore pu être enregistrés ; les originaux ont donc été conservés : {w}|Die neuen Dateien konnten noch nicht gespeichert werden, daher blieben die Originale erhalten: {w}|Новые файлы пока не удалось сохранить, поэтому оригиналы оставлены: {w}|新文件尚未能保存，因此保留了原文件：{w}|新しいファイルをまだ保存できないため、元のファイルを残しました: {w}|새 파일을 아직 저장하지 못해 원본을 그대로 두었습니다: {w}
+This text is in an older encoding. Saving it here writes it as UTF-8.|Este texto usa una codificación antigua. Al guardarlo aquí se escribe como UTF-8.|Este texto usa uma codificação antiga. Ao salvar aqui, ele é gravado como UTF-8.|Ce texte utilise un ancien encodage. L’enregistrer ici l’écrit en UTF-8.|Dieser Text hat eine ältere Kodierung. Beim Speichern hier wird er als UTF-8 geschrieben.|Этот текст в старой кодировке. При сохранении здесь он будет записан в UTF-8.|此文本使用较旧的编码。在此保存会以 UTF-8 写入。|このテキストは古い文字コードです。ここで保存すると UTF-8 で書き込まれます。|이 텍스트는 이전 인코딩입니다. 여기서 저장하면 UTF-8로 기록됩니다.
 Newer|Más reciente|Mais recente|Plus récent|Neuer|Новее|较新|新しい|더 최신
 Replace|Reemplazar|Substituir|Remplacer|Ersetzen|Заменить|替换|置き換える|바꾸기
 Skip|Omitir|Pular|Passer|Überspringen|Пропустить|跳过|スキップ|건너뛰기
@@ -86,6 +90,8 @@ function trMerge(st){const cur=new Map(TR.map(e=>[trKey(e),e])),out=[],in_=new S
  if(typeof hdOn=='function'&&hdOn()){const q=RPT.q;HD.chain=HD.chain.then(()=>q).catch(()=>{})}   /* (a window closing waits for the save's order: oneapp59.js) */
  trBadge();TRW.forEach(f=>f());return true}}
 /* ---------- what is there already ---------- */
+/* the key a name of the disk has in this folder: "Documents" in the home is DOCUMENTS (home56.js hdTwin) */
+const rpKey=(dir,n)=>{const k=typeof hdTwin=='function'?hdTwin(node(rpC(dir)),n):null;return k==null?n:k};
 const rpOwn=(o,k)=>isDir(o)&&Object.prototype.hasOwnProperty.call(o,k);
 const rpC=p=>pCanon(p);
 const rpEq=(a,b)=>pkey(rpC(a))==pkey(rpC(b));
@@ -103,6 +109,11 @@ async function rpBare(p){const h=typeof hdOn=='function'&&hdOn()?hdHomeParts(rpC
  try{const j=await rd('fs/list?all=1&path='+encodeURIComponent(HD_ROOT+HD.acct+'/'+hdRel(h)));if(Array.isArray(j.items))return!j.items.length&&!j.more}catch(e){}
  try{const j=await rd('home/list?acct='+encodeURIComponent(HD.acct)+'&path='+encodeURIComponent(hdRel(h)));return Array.isArray(j.items)&&!j.items.length&&!j.more}catch(e){return false}}
 async function rpSettle(){if(typeof hdOn!='function'||!hdOn())return;for(let i=0;i<3;i++){if(fsDirty){clearTimeout(fsTimer);fsFlush()}const c=HD.chain;await c;if(!fsDirty&&HD.chain===c)return}}
+/* what of these paths is written where it is kept: (path) => true or false. xfer61.js deletes a moved file's original only then */
+async function rpWritten(paths){const who=USER,gen=typeof HD=='object'?HD.gen:0;fsSave();
+ if(typeof hdOn!='function'||!hdOn()){fsFlush();try{await homeChain}catch(e){}return()=>USER===who&&!HOMEBAD}
+ await rpSettle();if(USER!==who||HD.gen!==gen||!hdOn())return()=>false;const ok=new Set();
+ for(const p of paths){const h=hdHomeParts(rpC(p)),s=h&&HD.snap.get(hdRel(h)),v=node(p);if(v!=null&&(!h||s&&!s.d&&s.v===v))ok.add(p)}return p=>ok.has(p)}
 async function rpRead(p){return typeof hdNeeds!='function'||!hdNeeds(rpC(p))||await hdOpen(rpC(p))}
 const rpPart=p=>typeof HD=='object'&&HD.part&&HD.part.has(node(p));
 /* a pair for the question */
@@ -120,6 +131,10 @@ async function rpWalk(s,d,o){if(!await rpRead(s)||!await rpRead(d))throw new Err
 /* asks about each of L in turn in one window; each gets .a: 'rep' (Merge for folders), 'skip' or 'both'. false: Cancel, Esc, the window closed */
 let RPQN=0;
 /* (a long name keeps its start and its end in the heading, or the words after it were cut off; whole in the hover text) */
+/* one side of a pair as the question shows it: a path of the account's files (x.s, x.d), or what a drive or a file from outside is known by (x.S,
+   x.D: {n, show, in, dir, size, m}; xswap165.js) */
+const rpSide=(x,w)=>{const o=w=='s'?x.S:x.D;if(o)return o;const p=x[w],v=node(p),dir=isDir(v);
+ return{n:pName(p),show:pShow(p),in:pName(p.slice(0,-1),'C:'),dir,v,count:dir&&!(typeof hdUnread=='function'&&hdUnread(v))?Object.keys(v).length:null,size:dir?0:Math.max(0,sizeOf(v)),m:(fileMeta(p)||{}).m||0}};
 const rpShort=n=>{const a=[...String(n)];return a.length>64?a.slice(0,42).join('')+'…'+a.slice(-18).join(''):String(n)};
 function rpAsk(L,o){return new Promise(res=>{
  let i=0,over=false;const id='rpq'+(++RPQN);const W=win(T_('A name is there already'),'🗂️',Math.min(560,innerWidth-16),o.h||330);W.body.classList.add('rpq');W.el.setAttribute('role','dialog');W.el.setAttribute('aria-labelledby',id+'h');W.el.setAttribute('aria-describedby',id+'m');
@@ -129,27 +144,27 @@ function rpAsk(L,o){return new Promise(res=>{
  W.body.innerHTML=ttUi`<h3 id='${id}h' class='rpqh oown'></h3><div class='rpqs'><section class='rpqc'></section><section class='rpqc'></section></div><p class='rpqm' id='${id}m' role='status' aria-live='polite'></p><label class='ck rpqa'><input type='checkbox'> <span></span></label><div class='rmrow rpqb'><button class='rpr'></button><button class='rps'></button><button class='rpk'></button><button class='rpx'></button></div>`;
  const q=s=>W.body.querySelector(s),R=q('.rpr'),B={rep:R,skip:q('.rps'),both:q('.rpk')},all=q('.rpqa input');
  const end=v=>{if(over)return;over=true;res(v);if(W.el.isConnected)W.close()};W.onclose=()=>end(false);
- const card=(el,cap,p,x,newer)=>{const v=node(p),n=pName(p),m=(fileMeta(p)||{}).m;el.replaceChildren();const add=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;el.appendChild(e);return e};
+ const card=(el,cap,o,newer)=>{const v=o.v,m=o.m;el.replaceChildren();const add=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;el.appendChild(e);return e};
   add('b','rpqt',cap);
-  if(typeof v=='string'&&/^data:image\/(png|jpe?g|gif|webp|bmp)/i.test(v)){const im=add('img','rpqi');im.alt='';im.src=v}else add('span','rpqi',fIcon(p.at(-1),v)).setAttribute('aria-hidden','true');
-  const nm=add('div','rpqn oown',n);nm.title=pShow(p);
-  if(isDir(v)){if(!(typeof hdUnread=='function'&&hdUnread(v))){const c=Object.keys(v).length;add('div','rpqd',c==1?T_('1 item'):xlT('{n} items',{n:c}))}}else add('div','rpqd',fmtB(Math.max(0,sizeOf(v))));
+  if(typeof v=='string'&&/^data:image\/(png|jpe?g|gif|webp|bmp)/i.test(v)){const im=add('img','rpqi');im.alt='';im.src=v}else add('span','rpqi',o.dir?'📁':fIcon(o.n,v||'')).setAttribute('aria-hidden','true');
+  const nm=add('div','rpqn oown',o.n);nm.title=o.show;
+  if(!o.dir)add('div','rpqd',fmtB(o.size));else if(o.count!=null)add('div','rpqd',o.count==1?T_('1 item'):xlT('{n} items',{n:o.count}));
   const dt=add('div','rpqd',m?new Date(m).toLocaleString(LOC()):'');if(newer){const t=add('span','rpqw',T_('Newer'));dt.append(' ');dt.appendChild(t)}};
- function draw(){const x=L[i],n=L.slice(i).filter(y=>y.g==x.g).length,cs=q('.rpqs').children,ms=(fileMeta(x.s)||{}).m||0,md=(fileMeta(x.d)||{}).m||0,file=x.k=='file';
-  q('.rpqh').textContent=xlT('“{n}” is already in {f}',{n:rpShort(pName(x.d)),f:rpShort(pName(x.d.slice(0,-1),'C:'))});q('.rpqh').title=pShow(x.d);
-  card(cs[0],T_(o.move?'The one you are moving':'The one you are copying'),x.s,x,file&&ms&&md&&ms>md);card(cs[1],T_('The one that is there'),x.d,x,file&&ms&&md&&md>ms);
+ function draw(){const x=L[i],n=L.slice(i).filter(y=>y.g==x.g).length,cs=q('.rpqs').children,a=rpSide(x,'s'),b=rpSide(x,'d'),ms=a.m||0,md=b.m||0,file=x.k=='file';
+  q('.rpqh').textContent=xlT('“{n}” is already in {f}',{n:rpShort(b.n),f:rpShort(b.in)});q('.rpqh').title=b.show;
+  card(cs[0],T_(o.move?'The one you are moving':'The one you are copying'),a,file&&ms&&md&&ms>md);card(cs[1],T_('The one that is there'),b,file&&ms&&md&&md>ms);
   R.hidden=!!x.no;R.textContent=T_(x.k=='dir'?'Merge':'Replace');B.skip.textContent=T_('Skip');B.both.textContent=T_('Keep both');q('.rpx').textContent=T_('Cancel');
-  const say=(...t)=>{q('.rpqm').textContent=t.filter(Boolean).map(s=>T_(s)).join(' ')},base=x.no||(x.k=='dir'?'Merge puts the two folders together. You are asked about files that are in both.':o.undo?'The old file goes to the Trash. Undo brings it back.':'The old file goes to the Trash.');say(base);
+  const say=(...t)=>{q('.rpqm').textContent=t.filter(Boolean).map(s=>T_(s)).join(' ')},base=x.no||(x.k=='dir'?'Merge puts the two folders together. You are asked about files that are in both.':x.fin?'There is no Trash here: the old file is gone for good.':o.undo?'The old file goes to the Trash. Undo brings it back.':'The old file goes to the Trash.');say(base);
   all.checked=false;q('.rpqa').hidden=n<2;q('.rpqa span').textContent=xlT('Do this for all {n}',{n});
-  /* Enter: Replace or Merge; Keep both when what is there is the newer one, or nothing can be replaced; Skip when the two are the same */
-  const def=x.no||file&&md>ms?B.both:R;const pri=b=>{Object.values(B).forEach(y=>y.classList.toggle('pri',y===b));b.focus()};pri(def);
+  /* Enter: Replace or Merge; Keep both when what is there is the newer one, would be gone for good, or cannot be replaced; Skip when the two are the same */
+  const def=x.no||file&&(md>ms||x.fin)?B.both:R;const pri=b=>{Object.values(B).forEach(y=>y.classList.toggle('pri',y===b));b.focus()};pri(def);
   if(file)rpAlike(x).then(s=>{if(s&&!over&&L[i]===x){const f=document.activeElement===def;say('These two files are the same.',base);if(f)pri(B.skip)}}).catch(()=>{})}
  const pick=a=>{const x=L[i];x.a=a;if(all.checked)L.slice(i).forEach(y=>{if(y.g==x.g)y.a=a});while(i<L.length&&L[i].a)i++;if(i>=L.length)return end(true);draw()};
  for(const a in B)B[a].onclick=()=>pick(a);q('.rpx').onclick=()=>end(false);
  W.el.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape'){e.preventDefault();end(false)}});
  draw()})}
 /* the same byte for byte: known at once for what the page holds; for files on the disk of one size, up to 1 GB, by their SHA-256 */
-async function rpAlike(x){const a=node(x.s),b=node(x.d);if(typeof a!='string'||typeof b!='string')return false;if(a===b&&!isDlRef(a))return true;if(!isDlRef(a)&&!isDlRef(b))return false;
+async function rpAlike(x){if(x.S||x.D)return rrAlike(x);const a=node(x.s),b=node(x.d);if(typeof a!='string'||typeof b!='string')return false;if(a===b&&!isDlRef(a))return true;if(!isDlRef(a)&&!isDlRef(b))return false;
  if(x.way!='disk'||sizeOf(a)!==sizeOf(b)||sizeOf(a)>1073741824)return false;await rpSettle();const [h,g]=await Promise.all([rpHash(hdRel(hdHomeParts(rpC(x.s)))),rpHash(hdRel(hdHomeParts(rpC(x.d))))]);return!!h&&h===g}
 /* ---------- replaced on the disk ---------- */
 const rpHash=async(rel,acct)=>(await rd('home/hash?acct='+encodeURIComponent(acct||HD.acct)+'&path='+encodeURIComponent(rel))).sha256||null;
@@ -213,7 +228,7 @@ async function rpXfer(items,dest,mode,cx){const move=mode=='cut',say=cx.say;
  /* (a folder not read yet was taken for empty: what is in it was not seen) */
  if(!await rpRead(dest)){say(pName(dest)+': '+T_('it could not be read from the disk'),true);return{cancel:true}}
  const dd=node(dest),seen=new Set(),L=[];let hit=0;
- for(const s of items){const v=node(s);if(v==null)continue;const nm=s.at(-1),here=rpEq(s.slice(0,-1),dest),c=!here&&rpOwn(dd,nm)&&!seen.has(nm);seen.add(nm);if(c)hit++;L.push({s,here,c})}
+ for(const s of items){const v=node(s);if(v==null)continue;const nm=s.at(-1),here=rpEq(s.slice(0,-1),dest),c=!here&&rpOwn(dd,rpKey(dest,nm))&&!seen.has(nm);seen.add(nm);if(c)hit++;L.push({s,here,c})}
  if(!hit)return null;
  if(L.some(x=>isDir(node(x.s))&&!x.here&&rpIn(x.s,dest))){say('A folder cannot be moved or copied into itself.',true);return{cancel:true}}
  if(move&&L.some(x=>isProt(x.s)||!fsCanWrite(x.s))){say('System items cannot be moved.',true);return{cancel:true}}
@@ -221,7 +236,7 @@ async function rpXfer(items,dest,mode,cx){const move=mode=='cut',say=cx.say;
  await rpSettle();
  /* 1. what is asked: folders first, then the files (those in both folders of a merge too) */
  const plain=[],ask=[],o={plain,ask,dirs:[]};let skipped=0;
- const pairs=[];for(const x of L){if(!x.c){if(!(x.here&&move))plain.push({s:x.s,d:dest});continue}pairs.push(rpPair(x.s,[...dest,x.s.at(-1)]))}
+ const pairs=[];for(const x of L){if(!x.c){if(!(x.here&&move))plain.push({s:x.s,d:dest});continue}pairs.push(rpPair(x.s,[...dest,rpKey(dest,x.s.at(-1))]))}
  const D=pairs.filter(x=>x.k=='dir');ask.push(...pairs.filter(x=>x.k!='dir'));
  if(D.length&&!await rpAsk(D,{move,W:cx.W,undo:!!cx.undo}))return none();
  try{const m=D.filter(x=>x.a=='rep');if(m.length)say(T_('Reading the folders…'));for(const x of m)await rpWalk(x.s,x.d,o)}catch(e){say(e.message,true);return{cancel:true}}

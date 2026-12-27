@@ -1810,10 +1810,21 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        A move takes its original away in step 6 itself: one rename, so the file is never in two places and never in none.
      - **In a home the browser keeps** (Guest, the browser-only version, an account not yet on the disk): the whole home is one record, so there is no
        half-way state. The Trash's record is written with O in it, and only then does N take the name in the page.
-     - **On a drive with a Trash** (the second PR): N under a name of its own on that drive (fs/copy, or fs/write in pieces), checked (fs/hash), O to the drive's own
-       Trash (fs/trash), N to its name (fs/move, which refuses a name that is taken). Stopped between the last two: O is in the Trash, N beside it.
-     - **Where there is no Trash** (a FAT stick, a share, a phone, a cloud; the second PR): the same, with O renamed to a name of its own first (fs/move) and deleted only once N has
-       its name. The question says the old file is gone for good.
+     - **On a drive with a Trash** (the second PR; whether a place has one is rudolfd's to say, fs/trash: a FAT stick has one too, a share, a phone, a cloud and Guest have not):
+
+       | Step | Stopped here |
+       |---|---|
+       | 1. N is written beside O as "NAME (new k3f9x2).ext" (fs/copy up to 8 MB, else fs/read and fs/write in pieces). A move on one drive: nothing, the file is whole where it is | O at its place. The half copy is taken away; with the computer gone it stays, under that name |
+       | 2. Checked: size, and the SHA-256 of what arrived is the source's. Not known: not replaced | the same |
+       | 3. The folder is read again: O and the source are what the question showed | the same |
+       | 4. O goes to the drive's Trash (fs/trash) | O in the Trash, listed; N whole beside it |
+       | 5. N is renamed to the name (fs/move refuses one that is taken). If it cannot be: O comes back (fs/trash-restore) | done, or O back at its place |
+       | 6. A move across drives: the original is deleted | N in place, the original still there |
+
+     - **Where there is no Trash** (a share, a phone, a cloud; the second PR): the same, with O renamed to "NAME (old k3f9x2).ext" in step 4. It is deleted only after step 5, and
+       only when the folder, read once more, still shows it as the question did; else it stays beside the new one, and that is said. The question says the old file is gone for good.
+     - **From a drive or Upload into the home** (the second PR): N is put into the folder under a name of its own, saved, its SHA-256 on the disk compared, and then takes O's place by steps 3 to 6
+       of the first table, as a move. The antivirus and the file-type rules see N first.
      - **Undo** goes the same way back: N to the Trash (a copy) or to where it came from (a move), then O out of the Trash to its place. If O was emptied from the
        Trash since, it says so and moves nothing.
    - h. **Merging** two folders: what only the new one has goes across as any copy or move; what is in both is replaced, skipped or kept twice as answered. Folders inside are merged with it, without another
@@ -1824,8 +1835,23 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      - **Mended with it:** Upload onto a drive went over a file (keeps both now); a file over 1.5 MB dropped on a folder not read yet went over the one there (the folder is read
        first); on Native the Trash's list, kept by each window for itself, lost what another window had put in (`trSave` puts them together now), and the clean-up of
        `.Trash` reads the stored list too.
-     - **Left for the second PR:** the drives, shares, phones and clouds (`xfer61.js` xfRun, in both directions), Upload's question, and the native desktop's own Paste menu, which a
-       hidden page does (a question there would never be seen, so it keeps both as before).
+     - **The second of two is built** (task FT, 2026-12-27, branch ft165-places): `desktop/xswap165.js` (rrAsk, rrDo), called by `xfer61.js` xfRun for every transfer from or to a drive, a share, a phone, a
+       cloud or the Games folder, and Upload. No request of rudolfd's is changed.
+       - **Mended with it:** a folder of the home with "A.txt" and "a.txt" moved onto a drive lost one (both became "a.txt" there, and both originals were deleted); two transfers of one
+         name into one drive's folder at the same time (the name is looked at again just before it is written).
+       - **Mended after a second look** (task FT, 2026-12-27; branch ft165-drives' tests run against this one): Undo after two folders were merged by a move within one drive said
+         "the system did not answer" and undid nothing, since the emptied folder was gone (it is made again now, and taken away if nothing went back into it); a drive's file
+         opened by a double click asked the question whenever Downloads had that name (the copy gets a name of its own, as before).
+       - **Left, for a pull request of its own, before item 8** (all in main too; branch ft165-drives has them with failing tests): fs/tree leaves out what is in the folders past the 64
+         it keeps waiting; a plain move from a drive into the home deletes the originals before the home has written the new files; a folder "Documents" put into the home folder is
+         written into the home's own; fs/move and fs/copy look, then rename over what came meanwhile.
+       - **Left:** the native desktop's own Paste menu, which a hidden page does (a question there would never be seen: both are kept, as before); hidden files copied out of the home (names of
+         their own, as item 1 has it).
+       - **Found, not changed:** a file copied from a drive into the home is dated by the copy on the disk, so it looks newer than the one it came from; a text file with a byte order mark, or not in
+         UTF-8, copied (not replaced) from a drive into the home is changed by it (`xfToVal`: a replaced one is kept to the byte).
+       - Tests: `xswap165_t.js` (Chromium), `xswap165_ci.py` (Lite), `native/xswap165_t.js` (Native), and `host/xswap165_t.sh`: the same steps with rudolfd's own code answering, on ext4 and on NTFS with
+         names in any case: 62/62, 60/60, 61/61 and 61/61. 5,000 small files from one drive to another: 15.1 to 16.9 s (main 15.1 to 20.8); one of 2 GB: 116.5 s (main 114.1), both against the
+         stand-in, which reads that file whole into memory first.
      - **Found, not changed** (all in `home56.js` hdSync, the save: a PR of its own, with a review): (1) a large file moved or renamed within the home is copied and the first one put into
        `.Trash`, where one rename would do: twice the space for a while, slow for a film. (2) Its copy, and its move out of the Trash, carry replace=1, so a file another program made
        under that name in the last 15 seconds is gone over; a small file's write is guarded, these are not. (3) A program that deletes a file and at once writes one of the same name
@@ -1835,6 +1861,20 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
    **After it, from its review (2026-12-26): hidden files and links go with a folder.** Built (branch `fix165-hidden-kept`): a folder that is
    renamed, moved or put in the Trash is renamed on the disk whole, and one merged by a move stays while something is left in it. **Still open:**
    copying a folder leaves out what File Explorer does not show, without saying so.
+   - j. **What lost files, in copies and moves asked about or not** (task FT, 2026-12-27, branch ft165-lost; the owner the same day: at once, beside the second PR; found by the second look at it, all of it in
+     1.6.4 stable too). Built:
+     1. `fs/tree` left out what is in the folders past the 64 it kept waiting. All of them now; "more":true when the list is not whole (20,000 entries, or a path too long to follow). A copy, or a move to
+        another drive, is refused then ("copy the folders in it one after the other"); a move within its own drive is one rename and goes as ever. The shared folders' sync (`linux26.js`, accounts not on the
+        disk) does nothing with a list that is not whole: it took what was missing for deleted.
+     2. A move from a drive into the home: read, checked, put into the page, **written to the home's disk and that waited for**, and only then deleted on the drive; a folder of which one file was not
+        written stays whole on the drive, and Cancel until then takes the new ones away again. Deleted is only what was copied, not what the folder holds by then.
+     3. "Documents" (Desktop, Pictures and the others) put into the home folder is a name that is there: asked about within the home, kept beside from a drive.
+     4. `fs/move` and `fs/copy` never go over a file that came between the look and the rename (RENAME_NOREPLACE; a drive that cannot is looked at once more, as before).
+     5. A text not in UTF-8, or with a byte order mark, arrives as it was. Notepad shows the older encoding as Windows' Western European one and says that saving writes UTF-8.
+     - **Choices for the owner to overrule:** a folder too large to be listed is refused, not copied in part; a move into the home takes as long as the save does, its window open until then.
+     - **Left:** a folder on a drive that the account may not open is still left out of a copy without a word (a move leaves it, and its folder, where they are); Upload and Extract still change a text
+       that is not UTF-8 (the file it came from stays); Guest's home is kept nowhere, so what a guest moves into it goes at sign-out.
+     - Tests: `xlost165_t.js` 21/21 (main: 5), `xlost165_ci.py` 20/20 (Lite), `native/xlost165_t.js` 20/20, `host/xlost165_t.sh` 10/10 of rudolfd's own answers (main: 3), then the page's 21 against them.
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
    copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
    sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.
