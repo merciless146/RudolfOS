@@ -71,6 +71,8 @@ def lost(xw, out):
     c = wb.add_chart({'type': 'pie'}); c.add_series({'values': '=All!$B$2:$B$6'}); wb.add_chartsheet('Chart').set_chart(c); wb.define_name('All!Rate', '=0.1'); wb.define_name('Filter!Rate', '=0.2'); wb.close()
     rel = [n for n in zipfile.ZipFile(out).namelist() if n == 'xl/worksheets/_rels/sheet1.xml.rels'][0]
     th = 'http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments'
+    # a link over more cells than SpreadsheetPro puts one on (the links it keeps: sprofh_xlsx.py)
+    edit(out, [('xl/worksheets/sheet1.xml', '<hyperlink ref="D1"', '<hyperlink ref="D1:Z9999"')])
     edit(out, [(rel, '</Relationships>', '<Relationship Id="rIdT" Type="http://schemas.microsoft.com/office/2017/10/relationships/threadedComment" Target="../threadedComments/threadedComment1.xml"/></Relationships>')],
          [('xl/threadedComments/threadedComment1.xml', '<ThreadedComments xmlns="%s"><threadedComment ref="A3" dT="2026-01-01T10:00:00" personId="{P1}" id="{C1}"><text>Is this right?</text></threadedComment><threadedComment ref="A3" dT="2026-01-01T11:00:00" personId="{P2}" id="{C2}" parentId="{C1}"><text>Yes &lt;b&gt;</text></threadedComment></ThreadedComments>' % th),
           ('xl/persons/person.xml', '<personList xmlns="%s"><person displayName="Ann" id="{P1}" userId="a" providerId="None"/><person displayName="Bo" id="{P2}" userId="b" providerId="None"/></personList>' % th),

@@ -968,8 +968,9 @@ static int share_key_ok(const char *k) { if (!k || strncmp(k, "share-", 6) || st
 static int cloud_key_ok(const char *k) { if (!k || strncmp(k, "cloud-", 6) || strlen(k) != 22) return 0; for (const char *c = k + 6; *c; c++) if (!((*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'))) return 0; return 1; }
 /* 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): and a sign-in to Google, Microsoft or Dropbox, KEY oauth-ID, application=rudolf-oauth: what the
    accounts helper keeps is sealed with a key of root's, so it is of no use to who reads it here. rudolf-portal --keyring-all oauth prints
-   each of them, a line each */
-static int oauth_key_ok(const char *k) { if (!k || strncmp(k, "oauth-", 6) || strlen(k) != 22) return 0; for (const char *c = k + 6; *c; c++) if (!((*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'))) return 0; return 1; }
+   each of them, a line each; oauth-own-SERVICE: the ID a person registered with that service themselves ("Use my own ID"), sealed too */
+static int oauth_key_ok(const char *k) { if (k && (!strcmp(k, "oauth-own-google") || !strcmp(k, "oauth-own-microsoft") || !strcmp(k, "oauth-own-dropbox"))) return 1;
+	if (!k || strncmp(k, "oauth-", 6) || strlen(k) != 22) return 0; for (const char *c = k + 6; *c; c++) if (!((*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'))) return 0; return 1; }
 static int blz_key_ok(const char *k) { return k && (!strcmp(k, "github") || !strcmp(k, "devlink") || share_key_ok(k) || cloud_key_ok(k) || oauth_key_ok(k)); }
 static GVariant *blz_attrs(const char *k)
 {

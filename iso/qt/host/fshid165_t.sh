@@ -11,6 +11,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/fshid.XXXXXX); chmod 071
 SYS=$T/src/iso/sys; mkdir -p $SYS $T/src/iso/qt/host/fixtures; cp $HERE/../../sys/*.c $HERE/../../sys/*.inc $HERE/../../sys/*.h $SYS/ 2>/dev/null; cp $HERE/fixtures/fsuserapi.c $T/src/iso/qt/host/fixtures/
 build() { gcc -O1 -w -o $1 $T/src/iso/qt/host/fixtures/fsuserapi.c -lz 2>$T/cc || { tail -5 $T/cc; echo "FAIL build $1"; return 1; }; }
 build $T/t || exit 1
+gcc -shared -fPIC -o $T/aba.so $HERE/fixtures/abaswap.c || { echo "FAIL build abaswap"; exit 1; }
 mount --make-rprivate / 2>/dev/null
 mount -t tmpfs none /run; mkdir -p /run/rudolf; mount -t tmpfs none /home; mount -t tmpfs none /media
 cp /etc/passwd $T/passwd; cp /etc/group $T/group; grep -q '^rudolf:' $T/passwd || echo 'rudolf:x:1000:1000::/home/rudolf:/bin/sh' >> $T/passwd
@@ -133,6 +134,22 @@ POST fs/move?from=$H/Documents/r$i&to=$H/.race/clean&hid=1"; i=$((i+1)); done
 	# the paths as File Explorer asks for them: the account's folder on the disk, not /home/NAME
 	sess uStd2; S=$R/uStd2; mkdir -p $H2/.ssh $H2/.cfg/app $H2/Documents/Sub; echo k > $H2/.ssh/k; echo c > $H2/.cfg/app/zqk-c; chown -hR 1002:1002 $S; o=$(t "GET fs/list?path=$S&all=1" "GET fs/list?path=$S/.cfg/app&all=1" "GET fs/read?path=$S/.cfg/app/zqk-c&all=1" "GET fs/search?path=$S&q=zqk-c&all=1" "GET fs/trash?path=$S/.cfg&hid=1" "POST fs/move?from=$S/.cfg&to=$S/Documents/Sub/.cfg&hid=1" "POST fs/move?from=$S/Documents/Sub/.cfg/app&to=$S/Documents/app&hid=1" "POST fs/trash?path=$S/Documents/Sub/.cfg&hid=1" "POST fs/move?from=$S/.ssh&to=$S/Documents/s&hid=1" "GET fs/list?path=$S/.ssh&all=1" "GET fs/list?path=$R/uAdm1&all=1"); sess uAdm1
 	ok 33 "$([ "$(echo "$o" | grep -c ' 200 ')" = 8 ] && no "$o" 3 && echo "$o" | sed -n 1p | grep -q '"name":".ssh","dir":true,"size":0,"mtime":0,"bad":"secret"' && hs "$o" '"p":".cfg/app/zqk-c"' && [ -f $H2/Documents/app/zqk-c ] && [ -d $H2/.local/share/Trash/files/.cfg ] && [ -f $H2/.ssh/k ] && echo 1)" "$o" "by the paths File Explorer uses (the account's folder on the disk), a standard account: listed, opened, found, moved, trashed; its .ssh and another account's folder not"
+	# a name changed and changed back, at the moment that counts (fixtures/abaswap.c): the folder with a secret found, the clean one looked through; or
+	# the clean one looked through, then the other under its name. A move, the Trash, and out of it
+	g=1; for w in early late; do for y in move trash trash-restore; do
+		setup; D=$H; [ $y = trash-restore ] && D=$TR/files; mkdir -p $D/.aba $D/.other; c=.other; [ $w = late ] && c=.aba; s=.aba; [ $w = late ] && s=.other; echo c > $D/$c/clean; mkdir $D/$s/.ssh; echo k > $D/$s/.ssh/aba-secret
+		printf '[Trash Info]\nPath=%s\nDeletionDate=2026-12-26T10:00:00\n' $H/.aba > $TR/info/.aba.trashinfo; [ $y = trash-restore ] || rm $TR/info/.aba.trashinfo; chown -hR 1001:1001 $R/uAdm1
+		case $y in move) q="POST fs/move?from=$H/.aba&to=$H/Documents/aba&hid=1";; trash) q="POST fs/trash?path=$H/.aba&hid=1";; *) q="POST fs/trash-restore?trash=$H&name=.aba&hid=1";; esac
+		o=$(LD_PRELOAD=$T/aba.so ABA_NAME=.aba ABA_OTHER=.other ABA_WHEN=$w $B "$q" 2>&1); f=$(cd $H && find . -name aba-secret); d=${D#$H}; d=.${d:+$d}
+		case "$f" in "$d/.aba/.ssh/aba-secret"|"$d/.other/.ssh/aba-secret") ;; *) g="$g $w-$y:$f";; esac; hs "$o" ' 200 ' && g="$g $w-$y:$o"; hs "$o" 'it changed while' || g="$g $w-$y:$o"; [ $y != trash ] || [ ! -e $TR/info/.aba.trashinfo ] || g="$g record left"; done; done
+	ok 36 "$g" "$g" "a folder changed for one with a secret and back while it is looked through, or right after: not moved, not trashed, not put back (each at the very moment, by a library that does it)"
+	# (item 1 d) links of any name, which home/list leaves out: where they lead, when the account may read that
+	setup; D=$H/Documents; ln -s nowhere $D/toGone; ln -s $H2 $D/toOther; ln -s /etc/shadow $D/toShadow; ln -s $H/.config/gh $D/toGh; ln -s $H/.hold3/plain $D/toSame; ln -s v.txt $D/toV; ln -s $D/toConf $D/toTo; mkfifo $D/pipe; chown -hR 1001:1001 $D
+	ln -s $D "$H/odd\"}],\"x"; o=$(t "GET fs/list?path=$D&all=1" "GET fs/list?path=$R/uAdm1/Documents&all=1"); o2=$(t "GET fs/list?path=$D"); o3=$(t "GET fs/list?path=$H&all=1")
+	a() { echo "$1" | grep -o "{\"name\":\"$2\"[^}]*}" | grep -q "$3" || g="$g $2"; }
+	g=1; for k in 1 2; do l=$(echo "$o" | sed -n ${k}p); a "$l" toHome "\"to\":\"$H\"}"; a "$l" toConf "\"to\":\"$H/.config\"}"; a "$l" toTo "\"to\":\"$H/.config\"}"; a "$l" toV '"dir":false,"size":2,.*/Documents/v.txt"}'; for x in toGone toOther toShadow toGh toSsh toSame; do a "$l" $x '"size":0,"mtime":0,"bad":"link"}'; done; a "$l" pipe '"bad":"unreadable"}'; a "$l" v.txt '"mtime":[0-9]*}'; done
+	ok 34 "$([ "$g" = 1 ] && [ "$(echo "$o" | grep -c ' 200 ')" = 2 ] && ! hs "$o" "\"to\":\"$H2" && ! hs "$o" '"to":"/etc' && ! hs "$o" '"to":"'$H/.config/gh && ! hs "$o" 'hold3' && hs "$o3" 'odd\"}],\"x","dir":true' && echo 1)" "$g $o $o3" "a link of any name is listed with where it leads; one to a secret (by its name, or the same file by another), another account's, the system's or nothing says only that it is a link; a pipe cannot be read"
+	ok 35 "$(! hs "$o2" '"to":' && hs "$o2" '"name":"toHome"' && echo 1)" "$o2" "...and without all=1 nothing says where, as before"
 }
 B=$T/t; cases
 # requests made up at random from the names above (FSH_SEED, FSH_ROUNDS of 2,000): whatever they do to the rest, each secret file is where it was,
@@ -199,9 +216,9 @@ P
 	[ -n "$FSH_NOMUT" ] || mut "5" "the folders above a secret (move)" $U 'if (fsu_hid_is(f[i])) why = fsu_hid_why(f[i]);' 'if (i && fsu_hid_is(f[i])) why = fsu_hid_why(f[i]);'
 	[ -n "$FSH_NOMUT" ] || mut "7" "the same for the new name" $U 'if (fsu_hid_is(f[i])) why = fsu_hid_why(f[i]);' 'if (!i && fsu_hid_is(f[i])) why = fsu_hid_why(f[i]);'
 	[ -n "$FSH_NOMUT" ] || mut "6 7" "the folders above a secret (Trash)" $X 'if ((hid = fsu_hid_is(f)) && (hw = fsu_hid_why(f)))' 'if ((hid = fsu_hid_is(f)) && 0 && (hw = fsu_hid_why(f)))'
-	[ -n "$FSH_NOMUT" ] || mut "8" "the look through a folder (move)" $U 'else if ((why = fsu_hid_in(d[0], n[0])))' 'else if (0)'
-	[ -n "$FSH_NOMUT" ] || mut "8" "the look through a folder (Trash)" $X 'const char *hw = hid ? fsu_hid_in(pd, name) : NULL;' 'const char *hw = NULL;'
-	[ -n "$FSH_NOMUT" ] || mut "16" "the look through a folder (put back)" $X 'const char *hw = hid ? fsu_hid_in(t->ffd, name) : NULL;' 'const char *hw = NULL;'
+	[ -n "$FSH_NOMUT" ] || mut "8" "the look through a folder (move)" $U 'else if ((why = fsu_hid_in(d[0], n[0], &st)))' 'else if (0)'
+	[ -n "$FSH_NOMUT" ] || mut "8" "the look through a folder (Trash)" $X 'const char *hw = hid ? fsu_hid_in(pd, name, &st) : NULL;' 'const char *hw = NULL;'
+	[ -n "$FSH_NOMUT" ] || mut "16" "the look through a folder (put back)" $X 'const char *hw = hid ? fsu_hid_in(t->ffd, name, &st) : NULL;' 'const char *hw = NULL;'
 	[ -n "$FSH_NOMUT" ] || mut "9" "the look by inode" $U 'look = fsu_D[i].i == e->d_ino;' 'look = 0;'
 	[ -n "$FSH_NOMUT" ] || mut "10" "a part not looked at counted as a refusal" $U 'if (!x) { if (d >= 0) close(d); return 2; }' 'if (!x) { if (d >= 0) close(d); return 0; }'
 	[ -n "$FSH_NOMUT" ] || mut "7" "the path as it really is" $U 'snprintf(f[i], sizeof f[i], "%s/%s", c[i], n[i]); }' 'snprintf(f[i], sizeof f[i], "%s", a[i]); }'
@@ -210,9 +227,14 @@ P
 	[ -n "$FSH_NOMUT" ] || mut "19" "the requests hid=1 is for" $U '&& (!strcmp(op, "move") || !strcmp(op, "trash") ||' '&& (1 || !strcmp(op, "trash") ||'
 	[ -n "$FSH_NOMUT" ] || mut "21" "the home alone" $U 'if (fsu_hid && x->home && x->lvl == FSU_RW) return FSU_RW;' 'if (fsu_hid && x->lvl == FSU_RW) return FSU_RW;'
 	[ -n "$FSH_NOMUT" ] || mut "25" "the look at what was moved" $U 's2.st_dev != st.st_dev || s2.st_ino != st.st_ino) { dl_renameat' '0) { dl_renameat'
+	[ -n "$FSH_NOMUT" ] || mut "36" "the look that what is looked through is what was found" $U 'if (want && (st.st_dev' 'if (0 && (st.st_dev'
+	[ -n "$FSH_NOMUT" ] || mut "36" "the look at what went to the Trash" $X 'if (hid && (fstatat(t.ffd, tn, &s2' 'if (0 && (fstatat(t.ffd, tn, &s2'
+	[ -n "$FSH_NOMUT" ] || mut "36" "the look at what was put back" $X 'if (hid && (fstatat(pd, nm, &s2' 'if (0 && (fstatat(pd, nm, &s2'
 	[ -n "$FSH_NOMUT" ] || mut "28" "the secret names in a search" rudolfd.c 'fsu_never(&st) || (fsu_all && fsu_level(fp) < FSU_RO)) continue;
 				if (n >= 1000)' 'fsu_never(&st)) continue;
 				if (n >= 1000)'
+	[ -n "$FSH_NOMUT" ] || mut "34" "the look at the file a link leads to" rudolfd.c '|| fsu_never(&st))) to[0] = '"'!'" ')) to[0] = '"'!'"
+	[ -n "$FSH_NOMUT" ] || mut "35" "where a link leads, for all=1 alone" rudolfd.c 'if (fsu_all && !lstat(fp, &ln)' 'if (!lstat(fp, &ln)'
 	[ -n "$FSH_NOMUT" ] || mut "29" "the home alone in a search" $U '&& !strcmp(op, "search")) fsu_all = 1; }' '&& !strcmp(op, "search")) { fsu_all = fsu_disk = 1; fsu_add(PERSIST, FSU_RO, 0, 2); fsu_add("/persist", FSU_RO, 0, 2); } }'
 	[ -n "$FSH_NOMUT" ] || mut "1 2 19" "hid=1 asked for" $U 'fsu_hid = fsu.kind == 1 && h && !strcmp(h, "1") &&' 'fsu_hid = fsu.kind == 1 &&'
 fi

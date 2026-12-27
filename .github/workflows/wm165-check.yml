@@ -10,11 +10,11 @@ name: Window manager without root (check)
 on:
   push:
     branches: ['wm165-*']
-    paths: ['.github/workflows/wm165-check.yml', 'iso/qt/sb/wm165_t.py', 'iso/qt/sb/cfg164_t.py', 'iso/qt/sb/wm165/**', 'iso/qt/host/dispuser165_t.sh', 'iso/qt/host/fixtures/disp*165*', 'iso/qt/host/fixtures/hostwin165.c', 'iso/qt/host/fixtures/ev*165*', 'iso/qt/host/fixtures/fence*165*',
+    paths: ['.github/workflows/wm165-check.yml', 'iso/qt/sb/wm165_t.py', 'iso/qt/sb/cfg164_t.py', 'iso/qt/sb/wm165/**', 'iso/qt/host/dispuser165_t.sh', 'iso/qt/host/fixtures/disp*165*', 'iso/qt/host/fixtures/hostwin165.c', 'iso/qt/host/fixtures/ev*165*', 'iso/qt/host/fixtures/fence*165*', 'iso/qt/host/softpic165_t.sh',
       'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-display*', 'iso/sys/rudolf-dispfile.h', 'iso/sys/rudolfd-keys.inc', 'iso/sys/root/usr/lib/rudolf/session', 'iso/systools/adddisplay.sh']
   pull_request:
     paths: ['iso/sys/rudolf-confine.h', 'iso/sys/rudolf-display*', 'iso/sys/rudolf-dispfile.h', 'iso/sys/rudolfd-keys.inc', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
-      'iso/sys/root/usr/lib/rudolf/joyperm', 'iso/sys/rudolfd-users.inc', 'iso/systools/adddisplay.sh', 'iso/qt/host/dispuser165_t.sh', 'iso/qt/host/fixtures/disp*165*', '.github/workflows/wm165-check.yml']
+      'iso/sys/root/usr/lib/rudolf/joyperm', 'iso/sys/rudolfd-users.inc', 'iso/systools/adddisplay.sh', 'iso/qt/host/dispuser165_t.sh', 'iso/qt/host/softpic165_t.sh', 'iso/qt/host/fixtures/disp*165*', '.github/workflows/wm165-check.yml']
   workflow_dispatch:
     inputs:
       serial: {description: 'The release (its serial); empty: the newest beta', required: false, default: ''}
@@ -37,6 +37,9 @@ jobs:
       - name: Not root (dispuser165_t.sh)
         # (systemd here would act on the volume and power keys itself)
         run: sudo systemd-inhibit --what=handle-power-key:handle-lid-switch:sleep --why=test env DISPUSER_HOST=1 sh iso/qt/host/dispuser165_t.sh
+      - name: The software display shows the desktop (softpic165_t.sh)
+        if: always()
+        run: sudo sh iso/qt/host/softpic165_t.sh
       - name: The window manager's own suites
         if: always()
         run: |

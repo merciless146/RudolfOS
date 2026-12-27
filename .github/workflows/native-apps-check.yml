@@ -13,7 +13,7 @@ on:
       'desktop/files25.js', 'desktop/home56.js', 'desktop/cfold64.js', 'desktop/scan62.js', 'desktop/shares62.js',
       'desktop/settings25.js', 'desktop/storage56.js', 'desktop/personalize64.js', 'desktop/settings31.js', 'desktop/setsearch59.js', 'desktop/settings-index.json', 'desktop/engine57.js', 'desktop/rest61.js', 'desktop/devmode59.js',
       'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-confine.inc', 'iso/sys/rudolf-native.c', 'desktop/oneapp59.js', 'iso/qt/host/fixtures/tmdata.js', 'iso/sys/rudolfd-winapi.h', 'iso/systools/winapi.py', 'iso/qt/host/nativeasks163_t.sh', 'iso/qt/shell2/storgo163_t.js', 'desktop/tm26.js', 'desktop/tmtop57.js',
-      'desktop/styles25.css', 'desktop/base_v24.html', 'libs/twemoji/**', '.github/workflows/native-apps-check.yml']
+      'desktop/styles25.css', 'desktop/base_v24.html', 'iso/qt/shell2/setscroll165_t.js', 'libs/twemoji/**', '.github/workflows/native-apps-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -104,6 +104,9 @@ jobs:
           echo "::notice title=rudolf-settings::$((NAB / 1024)) KB stripped (budget 1.1 MB)"
       - name: "settings_t.sh: each native page against the web one (light, dark, two other accents), Search in Settings, the checklist, the memory"
         run: mkdir -p out && NODE_PATH=$PWD/node_modules SET_PORT=8693 SET_DSP=:93 sh iso/qt/native/settings_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-settings
+      - name: "setscroll165_t.js (1.6.5: the wheel past the end of a page of Settings or Personalize moves nothing else, real wheel events)"
+        if: always()
+        run: node iso/qt/shell2/setscroll165_t.js
       - name: "storgo163_t.js (1.6.3, the Dell: the page of one action for each button the native Settings hands to the page)"
         run: NODE_PATH=$PWD/node_modules STORGO163_PORT=8783 node iso/qt/shell2/storgo163_t.js
       - if: always()

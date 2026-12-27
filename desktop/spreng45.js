@@ -256,6 +256,9 @@ def('ADDRESS','ADDRESS(row, column, abs): a cell address as text',(a,c)=>{const 
 /* the cell a formula names, not its value */
 const cellOf=(a)=>{const v=a[0]();if(!v||!v.rg)throw E.val;return v.rg.s.cells.get(v.rg.r0*MAXC+v.rg.c0)};
 def('ISFORMULA','ISFORMULA(reference): TRUE if the cell holds a formula',a=>{const x=cellOf(a);return!!x&&x.f!=null});
+/* the address goes to the cell the formula is in (cell.hl), for the window to open on a click; nothing is opened, or asked for, here.
+   Excel: no text given shows the address, an empty one shows 0, an error in either is the cell's */
+def('HYPERLINK','HYPERLINK(address, [text to show]): a link that a click opens. A place in this workbook begins with #, for example "#Sheet2!A1"',(a,c)=>{const to=str(scalar(a[0](),c)),v=a[1]?scalar(a[1](),c):to;if(isE(v))throw v;if(c.cell)c.cell.hl=to;return v==null?0:v});
 def('FORMULATEXT','FORMULATEXT(reference): the formula in that cell, as text',a=>{const x=cellOf(a);if(!x||x.f==null||x.f.length>8192)throw E.na;return x.f});
 /* text */
 const s1=f=>(a,c)=>f(str(scalar(a[0](),c)),a,c);
@@ -420,7 +423,7 @@ let GEN=0;
  const names=book.names||{},sg={rg:new Map(),left:4e6,book:null};
  function value(s,r,c){const cell=s.cells.get(r*MAXC+c);if(!cell)return null;if(cell.f==null){if(cell.of&&cell.of.s){value(cell.of.s,cell.of.r,cell.of.c);if(cell.of.bad)return cell.of.bad}return cell.v}
   if(cell._g===gen||only&&!only.has(cell))return cell.val;if(cell._b===gen){cell._g=gen;cell.val=E.cyc;return E.cyc}cell._b=gen;
-  let v;const kx=cell.kp||cell.ar,cx={sheetByName:byName,names,sheet:s,r,c,value};if(kx)cx.fl={ar:!!cell.ar};try{if(!cell.ast)cell.ast=parse(cell.f.slice(1));v=scalar(ev(cell.ast,cx),cx);if(v&&v.arr)v=v.arr[0][0];if(v===undefined)v=null}catch(e){v=isE(e)?e:E.val}
+  let v;const kx=cell.kp||cell.ar,cx={sheetByName:byName,names,sheet:s,r,c,value,cell};if(cell.hl!=null)cell.hl=null;if(kx)cx.fl={ar:!!cell.ar};try{if(!cell.ast)cell.ast=parse(cell.f.slice(1));v=scalar(ev(cell.ast,cx),cx);if(v&&v.arr)v=v.arr[0][0];if(v===undefined)v=null}catch(e){v=isE(e)?e:E.val}
   if(kx)v=keep(cell,v,cx,book,sg);cell._b=0;if(cell._g===gen&&cell.val===E.cyc)v=E.cyc;cell._g=gen;cell.val=v;return v}
  /* row by row: references usually point up or left, so chains are short. The list of formula cells is kept on the
     sheet until a cell changes (the app sets sheet.fk=null when it changes cells) */

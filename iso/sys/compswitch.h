@@ -11,6 +11,8 @@
  *   comp_stopped()            turned off by choice (the setting), not by a failure
  *   comp_again()              a person asks for it again after a failure
  *   comp_words(why)           why it is off, in plain words, for the health log
+ *   comp_look(acct, &why, &n) for Settings: how it stands (COMP_OFF and why, COMP_NEXT, COMP_STARTING, COMP_ON), and nothing is changed by
+ *                             looking (comp_wanted() is the desktop's alone: it counts starts and failures); n: the failures in a row
  * COMP_THREAD, defined before this: the compositor is a thread of the desktop's, not a process (see comp_state_no).
  *
  * The state is one line in ~/.rudolf-comp, a file of the desktop's own user. It can only ever keep the compositor OFF: no file there turns
@@ -181,7 +183,7 @@ COMP_FN int comp_wanted(int acct, const char **why)
 COMP_FN int comp_started(void)
 {
 	CompState s; if (comp_read(&s) < 0) return -1;
-	s.st = 't'; s.rest = 0; s.boot = comp_boot(); s.build = COMP_BUILD; s.at = (long long)time(NULL); if (comp_write(&s)) return -1;
+	s.st = 't'; s.rest = 0; if (s.why == CW_REFUSED) s.why = CW_NONE; s.boot = comp_boot(); s.build = COMP_BUILD; s.at = (long long)time(NULL); if (comp_write(&s)) return -1;
 	comp_mine = 1; comp_t0 = comp_mono(); comp_said = 0; return 0;
 }
 COMP_FN void comp_ok(void)
@@ -193,7 +195,7 @@ COMP_FN void comp_ok(void)
 COMP_FN int comp_failed(const char *why)
 {
 	int w = comp_why(why); CompState s; int r = comp_read(&s), mine = comp_mine; comp_mine = 0;
-	if (w == CW_REFUSED || w < CW_CRASH) { if (r == 1 && s.st == 't' && mine) { s.st = '-'; comp_write(&s); } return 0; }   /* (nothing was drawn: no failure of its own) */
+	if (w == CW_REFUSED || w < CW_CRASH) { if (r == 1 && s.st == 't' && mine) { s.st = '-'; if (w == CW_REFUSED) s.why = w; comp_write(&s); } return 0; }   /* (nothing was drawn: no failure of its own; "refused" is kept for Settings to say) */
 	if (r < 0) return 1;   /* (a file it cannot trust keeps it off by itself) */
 	comp_note_fail(&s, w); comp_write(&s); return 1;
 }
@@ -206,5 +208,26 @@ COMP_FN int comp_again(void)
 {
 	CompState s; int r = comp_read(&s); if (r < 0) memset(&s, 0, sizeof s); else if (!r || s.st != 'o') return 0;
 	s.st = 'a'; s.rest = 0; return comp_write(&s);   /* (the failures stay counted: one more in a row, and only a person or an update brings it back) */
+}
+/* as comp_wanted() and comp_state_no(), in the same order, but only looked at: another process (Settings) may ask while it starts or runs */
+enum { COMP_OFF, COMP_NEXT, COMP_STARTING, COMP_ON };   /* (COMP_NEXT: nothing keeps it off, and it has not started) */
+COMP_FN int comp_look(int acct, const char **why, int *fails)
+{
+	int w = CW_NONE, is = COMP_NEXT; struct stat t; CompState s; memset(&s, 0, sizeof s);
+	if (!COMP_CORE) w = CW_NOTBUILT;
+	else if (comp_kernel_off()) w = CW_KERNEL;
+	else if (!lstat(COMP_OFFFILE, &t) || (errno != ENOENT && errno != ENOTDIR)) w = CW_FILE;
+	else if (acct < 0 ? COMP_CORE < 2 : !acct) w = CW_SETTING;
+	else {
+		int r = comp_read(&s); uint32_t b = comp_boot(); int now = b && s.boot == b;
+		if (r < 0) w = CW_STATE;
+		else if (!r) {}
+		else if (s.st == 't') { if (now) is = COMP_STARTING; else w = CW_START; }
+		else if (s.st == 'k') is = now ? COMP_ON : COMP_NEXT;
+		else if (s.st == 'o') { if (s.build == COMP_BUILD && (!b || now || s.fails >= COMP_FAILS_MAX || s.rest > 0)) w = s.why ? s.why : CW_ERROR; }
+		else if (s.why == CW_REFUSED && now) w = CW_REFUSED;
+	}
+	if (why) *why = COMP_WHY[w]; if (fails) *fails = s.fails;
+	return w == CW_NONE ? is : COMP_OFF;
 }
 #endif

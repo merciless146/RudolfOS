@@ -6,10 +6,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 ## 1.6.5 (in progress)
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
 
+- Fixed: **Archive Manager and File Explorer say when a ZIP file is protected by a password**, and Archive Manager still shows what is inside it. Before, they said only that the archive could not be read, or the list stopped part-way. Opening such a file with its password is still to come.
+- Fixed: **The desktop shows in safe graphics mode again**, and on a computer without a graphics driver, in Chromium mode and with the Lite engine. The screen could stay black while the desktop ran behind it, also after the graphics server had stopped.
 - Changed: **The C: drive is gone on an installed Rudolf OS.** What it held is in your home: your Lua programs, Emu's game archives and Quake's data are in Home's Programs folder, and nothing was copied or lost. Paths read Home/Documents now, and a program or shortcut that names an old C:\ path still opens the same file.
-- New: **File Explorer can show hidden files where they are**, dimmed among your own: press Ctrl+H, or right-click an empty place and choose Show hidden files. You can open, copy, rename and move them or put them in the Trash, after a question that names the program they belong to when it is known. Passwords and keys stay locked.
-- New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
+- New: **File Explorer can show hidden files where they are**, dimmed among your own: press Ctrl+H, or right-click an empty place and choose Show hidden files. You can open, copy, rename and move them or put them in the Trash, after a question that names the program they belong to when it is known. Links are listed too, with the place each one leads to. Passwords and keys stay locked.
+- New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. An administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - Fixed: **A folder you rename, move or put in the Trash in File Explorer keeps its hidden files**, such as a project's .git and .env, and its links. Before, a folder you had opened could leave them behind.
+- Fixed: **Settings and Personalize no longer scroll past the end of a page into empty space.** The page stops where its scroll bar does, and the list of pages on the left scrolls by itself.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
@@ -23,6 +26,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **SpreadsheetPro shows an Excel file's charts and keeps them when it saves the file**, and a chart made in SpreadsheetPro is there when the file is opened in Excel.
 - New: **In a filtered list, SpreadsheetPro's Σ button gives the total of the rows you see**, and the total follows the filter. The functions behind it, SUBTOTAL and AGGREGATE, are there with 15 more, such as LOOKUP, XMATCH, YEARFRAC and NETWORKDAYS.INTL.
 - Fixed: **Some SpreadsheetPro formulas gave a wrong number without a word**: SUMPRODUCT with a condition in it, MATCH and VLOOKUP in a sorted list with empty cells below it, and a sum of a whole column after a column was put in before it. Open the file again and they are right.
+- Fixed: **SpreadsheetPro keeps the links in an Excel file's cells** and opens them when you click their text. Insert › Link… (Ctrl+K) makes one to a web address, an email address or a place in the workbook, and the function HYPERLINK is there.
 - Fixed: **A SpreadsheetPro formula that adds up cells of another sheet stays right when a row is put in or taken out there.** It could leave a row out of the sum without a word.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
@@ -33,6 +37,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 - New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it.
+- New: **The setup shows how the computer gets its updates**: automatically and from the stable releases, unless you choose otherwise there. Beta versions are a choice that asks for your password.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
 - Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer, and it can no longer start other programs or use the network. Nothing looks or works differently.
 - New: **A game from the Library can ask to use your microphone, for voice with other players**, once Rifthelm and Flashpoint offer it. Rudolf OS asks you first, opens the microphone itself, gives the game the sound only while you talk, and closes it when you lock the computer, minimize the game or stop talking for a minute. You can take it back in Settings › Privacy.
@@ -42,10 +47,12 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Changed: **File Explorer says how much room is left on the disk you are looking at**, a USB stick's own while you look at the stick. Before, it counted what the desktop's browser had stored.
 - New: **The columns in File Explorer can be made wider or narrower**: drag the edge of a heading, or double-click it to fit the longest name. Your folders are named as they are on the disk, Documents and not DOCUMENTS.
 - Fixed: **File Explorer can be used by keyboard alone.** Opening a folder no longer leaves the keys dead until you click. Home, End, Page Up and Page Down move in the list, Shift selects everything you pass, typing the first letters of a name jumps to it, and Help lists the rest.
+- New: **File Explorer's address is a row of buttons**, one for each folder you are in: click one to go there, or the › after it to choose another folder beside it. Click the empty end of the address, or press Ctrl+L, to type one as before.
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. So far this is for your own folders; on a USB stick or another drive both are kept, as before.
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 - Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
+- Security: **On the Native desktop, an app that opens a window while the screen is locked no longer gets what you type there**, so your password goes to the lock screen alone, and no app's window lies over it. The computer also no longer goes to sleep with your desktop still on the screen.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
@@ -53,6 +60,62 @@ Every change, newest first, for those who build and check Rudolf OS.
   with the patches of `iso/stable-fix/VERSION` that are on `main` (`iso/systools/stablefix.sh`), on top of the stable release: its kernel and
   Chromium stay. The release goes on a list of its own to be tested, and is promoted from there; the betas are not touched. A patch may not
   change what signs, builds or starts the system. `iso/qt/host/stablefix165_t.sh` takes each check out in turn (`stablefix-check.yml`).
+- **The native desktop's lock screen stays over everything and keeps the keyboard** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's first pull request; iso/sys/rudolf-native.c,
+  lock_on and what follows it). While the lock screen or the sign-in screen is up, a program's window that opens is made out of sight and given no keyboard (wm_manage, wm_focus,
+  _NET_ACTIVE_WINDOW, a frame shown any other way), and comes to the front once unlocked; a page's dialog waits too; a menu's kind of window, which no window manager is asked about, is
+  put under the lock screen as X tells of it (3 to 4 ms in the test) and the keyboard taken back from it. Started again, the desktop shows no window until it knows the session is not
+  locked. The lock screen is drawn before sleep is asked for, and the other monitors are covered with it, not up to half a second later. In 1.6.4 and before, a window that opened
+  while locked took the keyboard, and the password with it. Tests: lock165_t.sh (21 checks; lock165_out.py takes the guards out), lock165-check.yml.
+- Fixed: a ZIP protected by a password is said as such (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 10, its first half). In the page JSZip refuses one whole, so Archive Manager said "This archive could not be read." and File Explorer's Extract here "This ZIP file could not be read."; on the disk BusyBox's unzip stops at the first encrypted entry, so `dlzip.sh list` gave "not a ZIP, or damaged" or a list cut short, and Info-ZIP's listed it whole and failed only at Extract. Now bit 0 of each entry's flags is read from the central directory (ZIP64's too, and behind other bytes as a self-extracting ZIP is): in the page by `desktop/ziplock165.js` zipLocked (Archive Manager still lists the names and sizes, as text; Extract all, Extract selected and Extract here say it and write nothing), on the disk by `dlzip.sh` zlocked, as the desktop user, through dd and od with one entry's 46 bytes held at a time (a ZIP64 of 70,000 entries in about 0.9 s), before the list and again before unpacking. The sentence, the same on both: "This archive is protected by a password. Rudolf OS cannot open password-protected ZIP files yet." (with "(N of its M files)" when only some are); rudolfd passes it on as it does RAR's (no change to rudolfd). New: `ziplock165_t.js` (Chromium) and `ziplock165_ci.py` (Lite), the steps of `ziplock165_steps.js`; `dlzip161_t.sh` (both unzips) and `dlzip161api_t.sh` 5b; all in `dlzip-check.yml`. The password itself (the item's second half) needs a reader that decrypts, which BusyBox's unzip is not: see the plan.
+- **Updates in the setup** (plan-1.6.5 Part 9, item 7; desktop/oobe65.js, desktop/sysupd25.js). A step after "Protect your account": Download security
+  updates automatically (on) and Get beta versions (off), shown as rudolfd's sys/status has them. Both are asked and sent by Settings' own code, now
+  two functions that Settings and the step share (sysuSetAuto, sysuSetBeta): the administrator's prompt, then sys/set with rudolfd's one-time
+  permission or sys/beta with the name and password rudolfd checks itself. No new request; the channels, their addresses and the signature checks are
+  as they were. After a change of the channel the updates are checked at once, as in Settings. A page with no rudolfd has no such step; a system that takes
+  no updates says so in place of the boxes. The updates' page test of 1.5.7 (updsafe57_t.js) runs whole again: its stand-in's name was taken by a later part of the page.
+- **"Home, with hidden" is no longer in File Explorer's sidebar, and links are shown with the hidden files** (plan-1.6.5 Part 18, item 1 d, the last;
+  desktop/hid165.js, winec165.js). That place was also the only one that showed a link with an ordinary name: rudolfd's home/list leaves every link out,
+  so the page's tree has none. With Show hidden files on, a folder of the home now lists them too, dimmed, with 🔗 and where each leads; one that leads
+  nowhere, or to what is secret or another account's, and a pipe or socket, are marked ⛔ and say why. A link opened is the place it leads to, as itself: a
+  folder of the home, a hidden one, or (elsewhere) one to look at. It is copied as what it leads to, is not renamed or moved, and in the Trash goes the link
+  alone, which the question says. rudolfd: fs/list with all=1 says "to" for a link into a place the account may read; nothing new can be read or changed.
+  Without all=1 the answer is as before, and folders of the home that are not hidden are no longer asked for with it. Also: a hidden folder is moved, trashed
+  or put back only when the folder looked through is the very one found, and what arrived is looked at again in the Trash too; a program that changed
+  the name and changed it back at the right moment could have had another folder looked through (seen once in this task's own race test; now tried at
+  that very moment, fixtures/abaswap.c). fshid165_t.sh 62/62, hid165_t.js 46/46,
+  Lite 43/43, Native 45/45 (0.18 % from Chromium's picture), winec165_t.js 18/18.
+- **File Explorer's address as buttons** (plan-1.6.5 Part 18, item 5 a; desktop/xpath165.js). Home › Documents › Taxes: a name goes there, the › after it lists the
+  folders in it with the one on the way ticked (only the rows in view are made: 20,001 folders open in 64 ms), "…" holds the first ones when they do not fit. On a
+  drive, a share, a phone and a cloud, in hidden folders, Recent and a chooser too; C: is the first button where there still is one. The empty rest of the bar,
+  Ctrl+L, Alt+D and F4 are the text box of before; after Enter the list has the keyboard (it stayed in the box). A right click copies or edits the address. By the
+  keyboard: one stop for Tab, the arrows along the buttons, Down for the list, letters in it. Mended with it: what was being typed in the address was put back to
+  the old address whenever another window changed a file. A folder's own name is never translated in it. xpath165_t.js 41/41, Lite 34/34, Native 36/36 (0.23 % from
+  Chromium's picture), in xfer-check.yml.
+- Changed: **On the Native desktop, dragging a window is smoother while other programs keep the computer busy**: what is behind the window is drawn again sooner. The other programs lose next to nothing.
+
+### 1.6.5 in detail
+Every change, newest first, for those who build and check Rudolf OS.
+- **The desktop before background work** (plan-1.6.5 Part 6, item 6; `/usr/lib/rudolf/desktop-first`, `session`, `desktop-priority`): the desktop's engine and all it
+  starts, the X server and rudolf-display run at priority -5; what rudolfd starts (Linux and Windows apps, games, updates) stays at 0. Nothing is
+  real-time, and nobody but root can take it. In QEMU with four programs computing, the desktop behind a dragged window is drawn again in 5 to 7 ms instead of 8 to 12
+  (two machines, every turn); slow letters and Start menus come sooner in most turns, not in all; the programs do 1 % less at most. Task Manager opened with Ctrl+Alt+Del still goes to -10, and back to -5. `preempt=full` was measured beside it and left out: no
+  gain. `first165_t.sh`; `lag165_q.py`'s part "first" starts the release and the same with these files in turns; `docs/latency-1.6.5.md`.
+- **The software display was black on Chromium and Lite; the X server without root, looked into** (plan-1.6.5 Part 8, item 3; task WM). `rudolf-display` draws Xvfb's
+  picture through the X screen's colour ramps (since 1.6.0, for Native's Night light); Xvfb leaves them unset, all 0 in QEMU, and nobody sets them on Chromium and Lite. Ramps
+  no screen can have are now taken for plain. `softpic165_t.sh`; `wm165_t.py` looks at the screen itself, at the start and after Xorg ended. Item 3's
+  write-up is docs/xorg-rootless-1.6.5.md: Xorg runs as an ordinary user with one capability in QEMU; not built, the owner decides. Its trial
+  (`xorgless165_t.py`, `xorg165-check.yml`) is in no release. The fence's two open gates (item 2) are met.
+
+- Fixed: **On the Native desktop, Settings no longer goes blank after Reset to defaults or Revert**, or after the mouse's Restore defaults. The settings were changed, but the page was empty until another was opened.
+
+### 1.6.5 in detail
+Every change, newest first, for those who build and check Rudolf OS.
+- **"Use the desktop's compositor", its row in Settings, before there is a compositor** (plan-1.6.5 Part 11, item 4, step 3; task CS). Not shown:
+  while `COMP_CORE` (`iso/sys/compswitch.h`) is 0, nothing of it is in rudolf-settings or rudolf-native, byte for byte. Built on
+  Native's Display Properties (`iso/sys/apps/settings_comp.c`), in nine languages: on or off at once, how it stands in plain words, and after a
+  failure why, when it is tried again, and Try again. `comp_look()` tells Settings without counting a start or a failure. rudolfd's
+  desktop/settings gives the native shell the choice (`compos`), which its list of names left out. Found by its test: a Settings page shown again lost its name (`set_page()` gave out the
+  buffer `show_now()` writes to), so an empty page came instead. compsw165-check.yml.
 - **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
   in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
   the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a
@@ -61,6 +124,8 @@ Every change, newest first, for those who build and check Rudolf OS.
   black screen or too much memory, and wakes for nothing else. `native-compsw.inc`: rudolf-native's side (the health log, the pop-up). Tried with a
   stand-in compositor that is never in a release: compsw165-check.yml.
 
+
+- Fixed: scroll chaining in Settings and Personalize (the owner, 2026-12-26: "dead-space at the bottom of some pages in the settings app that the scroll and scroll-bar are not consistent with"). The window's body (`.sg`) scrolled too when the sidebar was taller than the window (821 px in 558), so the wheel past a page's end moved it up, over up to 263 px of nothing, on all 23 pages. `styles25.css` had the right rule since V25, but `base_v24.html`'s own stands further down and won. Now the sidebar and the page each scroll on their own, on Chromium and Lite (`settings25.js` widens the sidebar by its scroll bar and keeps the chosen page in view) and on Native (`settings.c`: `SIDEB`, `SEDGE`). A native scroll bar that is not needed is hidden (`rudolf-ui.c`: it still took one pixel, a light line). Of the 25 apps opened to look for it, no other has the fault. Tests: `setscroll165_t.js`, `settings_t.js` 2b.
 - **Hidden files where they are** (plan-1.6.5 Part 18, item 1 a, b, c and e; desktop/hid165.js). Show hidden files (the right-click menu of an empty place,
   Ctrl+H; off at first, kept for each account) lists the names that begin with a dot in every folder of the home, dimmed, in their place in the order,
   in every view; what is secret has the lock and says why. They are asked for one folder at a time (fs/list with all=1) and never enter the page's own
@@ -84,6 +149,11 @@ Every change, newest first, for those who build and check Rudolf OS.
 
 - Fixed: every archive goes to Archive Manager (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 9; `desktop/arcfmt165.js`, called by `files25.js` openPath and Open with, `dl27.js` dlOpen and `apps25a.js` archiveApp): a .TAR had opened in Notepad as its bytes, and so had .TAR.GZ, .TGZ, .GZ, .TAR.XZ, .BZ2, .ZST, and .RAR and .7Z without rudolfd. TAR.GZ, TGZ and GZ are read in the page by the browser's own `DecompressionStream('gzip')`, stopped with nothing kept past the 64 MB a page may unpack, then by the TAR reader (`..` refused, links left out); a .GZ that holds a TAR is that TAR, any other .GZ one file that Extract puts beside it under a free name. A gzip of two members, or with zeros after its end, is read as gunzip reads it (each member's end tried at most at 16 places, the work bounded, so an archive made to be tried at thousands of places is "damaged" at once). TAR.XZ, XZ, BZ2, ZST, LZMA and LZ are said, with the installed Linux app that opens them offered. `iso/qt/shell2/arcformats165_t.js` (Chromium, 30/30; 1/26 before) and `iso/qt/webkit/arcformats165_ci.py` (Lite, the same steps, 30/30), in `dlzip-check.yml`.
 - Fixed: a folder of the home that was opened, then renamed, moved or put in the Trash is renamed on the disk, whole (`desktop/home56.js`: `hdAt`, the `mv` step), so names with a dot and links go with it. The page made it anew from what it knows and took the old one away (into `.Recovered`, kept 7 days; for one in the Trash holding only small files, deleted). A folder in the Trash is in `.Trash` whole and comes back whole, also after signing in again. A folder merged into another by a move (`desktop/xsame165.js`) is taken away only when the disk says that nothing is left in it; otherwise it stays, and that is said. Copying a folder still leaves out what File Explorer does not show. Tests: `hidkeep165_t.js` (25; 8 of them pass on the page as it was), `homeapi_t.sh` 11b.
+- **"Use my own ID" for the shared sign-in** (plan-1.6.5 Part 14, item 1b, step 3 of 4; `desktop/ownid165.js`, `iso/sys/rudolfd-oauth-keep.inc`,
+  `rudolfd-oauth.inc`). An ID a person registered with Google, Microsoft or Dropbox themselves, with a guide for each in nine languages; kept sealed in
+  the account's keyring, looked at as it is typed, and used before Rudolf OS's own. Nothing opens its window yet (step 4), and Rudolf OS still has no ID of its own: a
+  release's build takes them from the GitHub secret `OAUTH_CLIENTS` once the owner has registered (`iso/systools/oauthids.py`). The answers of Microsoft and Dropbox come to
+  `http://localhost:905` now, the only name their forms take with http. Tests: `oauth165_t.sh` (88), `ownid165_t.js` on Chromium, Lite and Native.
 - **The shared sign-in to Google, Microsoft and Dropbox, its core** (plan-1.6.5 Part 14, item 1b, step 2 of 4; `iso/sys/rudolf-oauth.c`,
   `rudolfd-oauth-keep.inc`, `rudolfd-oauth.inc`). **Nothing offers it yet, and Rudolf OS has no ID of its own with any of the three: every sign-in answers
   "not registered".** OAuth 2.0 with PKCE and state: the service's page opens in Oracle, the answer comes to 127.0.0.1:905, which only root can open and only
@@ -112,6 +182,13 @@ Every change, newest first, for those who build and check Rudolf OS.
   is, not taken or changed. What it refuses is in the health log. A kernel without one of the two: the other stands, and the health log says so; it
   is never a reason to run as root. `rudolf.confine=off` or `log` switches it, as rudolfd's own confinement. Tests: `dispuser165_t.sh` H1 to H11
   (each entry of the lists taken out in turn), `wm165_t.py` in the real system.
+- **SpreadsheetPro: links in cells, and HYPERLINK** (plan-1.6.5 Part 17, item 2b; desktop/spxh65.js). Links in an `.xlsx`'s cells were lost when the file was
+  saved (in 1.6.4 stable without a word). Now they are read, shown, kept through copying, filling, sorting, undo and `.RSHEET`, changed and removed, and
+  written back; a link to a place follows rows put in and a sheet's new name. A click on a link's text opens it: a web address in Oracle, an email address in
+  the email window, a place in the workbook, a document beside it after a question. The address is always shown, whatever the ScreenTip says. An address that
+  a formula makes from other cells is asked about once for each site, since it can carry what they hold. Other schemes, other computers, programs and
+  addresses with characters that do not show are refused; nothing is opened or asked for without a click. Tests: `sprofh_t.js` 54 (new; openpyxl and
+  LibreOffice read the saved file as the first), `spreng_ref_t.js` 3,334 (3,315), LibreOffice agrees with all 19 new results.
 - **SpreadsheetPro: totals of the rows in view, 17 functions, and formulas that gave a wrong number** (plan-1.6.5 Part 17, item 2a). New: SUBTOTAL,
   AGGREGATE, LOOKUP, XMATCH, ISNONTEXT, ISFORMULA, FORMULATEXT, TIMEVALUE, YEARFRAC, DAYS360, ISOWEEKNUM, NUMBERVALUE, UNICHAR, UNICODE, RANK.AVG,
   NETWORKDAYS.INTL and WORKDAY.INTL; Σ writes SUBTOTAL when a filter hides rows of the list, and the line below the sheet adds up the rows in view.

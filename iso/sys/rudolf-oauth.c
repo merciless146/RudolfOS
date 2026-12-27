@@ -69,7 +69,6 @@ static void die(const char *fmt, ...)
 
 #define LSN_FD 3
 #define CTL_FD 4
-#define HOSTPORT "127.0.0.1:905"
 #define MAXREQ 8192            /* a browser's request, its headers with it */
 #define MAXANSWER 65536        /* a service's answer */
 #define MAXTOK 8192            /* a token */
@@ -80,22 +79,24 @@ static void die(const char *fmt, ...)
 #define COOKIE "rudolf_signin"
 
 /* ---------------------------------------------------------------- the three services */
-typedef struct { const char *id, *name, *auth, *token, *revoke, *iss, *extra, *files, *mail, *need_files, *need_mail; int secret; } svc_t;
+/* host: the name of this computer in the return address. Google: 127.0.0.1 (its loopback way in). Microsoft's form refuses that with http and
+   Dropbox's rule names localhost alone, so theirs is localhost: the same port, root's alone at either (docs/plan-1.6.5.md, "Step 3 as it was built") */
+typedef struct { const char *id, *host, *name, *auth, *token, *revoke, *iss, *extra, *files, *mail, *need_files, *need_mail; int secret; } svc_t;
 static const svc_t SVC[] = {
-	{ "google", "Google", "https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token", "https://oauth2.googleapis.com/revoke",
+	{ "google", "127.0.0.1:905", "Google", "https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token", "https://oauth2.googleapis.com/revoke",
 	  "https://accounts.google.com", "&prompt=select_account%20consent",
 	  "openid email https://www.googleapis.com/auth/drive", "openid email https://mail.google.com/",
 	  "https://www.googleapis.com/auth/drive", "https://mail.google.com/", 1 },
-	{ "microsoft", "Microsoft", "https://login.microsoftonline.com/common/oauth2/v2.0/authorize", "https://login.microsoftonline.com/common/oauth2/v2.0/token", NULL,
+	{ "microsoft", "localhost:905", "Microsoft", "https://login.microsoftonline.com/common/oauth2/v2.0/authorize", "https://login.microsoftonline.com/common/oauth2/v2.0/token", NULL,
 	  NULL, "&response_mode=query&prompt=select_account",
 	  "openid email profile offline_access https://graph.microsoft.com/Files.ReadWrite",
 	  "openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send",
 	  "Files.ReadWrite", "IMAP.AccessAsUser.All SMTP.Send", 0 },
-	{ "dropbox", "Dropbox", "https://www.dropbox.com/oauth2/authorize", "https://api.dropboxapi.com/oauth2/token", "https://api.dropboxapi.com/2/auth/token/revoke",
+	{ "dropbox", "localhost:905", "Dropbox", "https://www.dropbox.com/oauth2/authorize", "https://api.dropboxapi.com/oauth2/token", "https://api.dropboxapi.com/2/auth/token/revoke",
 	  NULL, "&token_access_type=offline",
 	  "account_info.read files.metadata.read files.metadata.write files.content.read files.content.write", NULL,
 	  "files.metadata.read files.metadata.write files.content.read files.content.write", NULL, 0 },
-	{ NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 }
+	{ NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 }
 };
 #define DBX_WHO "https://api.dropboxapi.com/2/users/get_current_account"
 static const svc_t *S; static int MAIL;
@@ -248,7 +249,7 @@ static int breq_read(const char *b, size_t n, breq *o)
 		size_t hl = (size_t)(c - h), vl = (size_t)(ve - v);
 #define HN(s) (hl == sizeof s - 1 && !strncasecmp(h, s, hl))
 #define HV(s) (vl == sizeof s - 1 && !memcmp(v, s, vl))
-		if (HN("host")) o->host = o->host ? -1 : HV(HOSTPORT) ? 1 : -1;
+		if (HN("host")) o->host = o->host ? -1 : S && vl == strlen(S->host) && !memcmp(v, S->host, vl) ? 1 : -1;
 		else if (HN("origin")) o->origin = 1;
 		else if (HN("sec-fetch-mode")) { if (!HV("navigate")) o->nav = 0; }
 		else if (HN("cookie") && ck + vl + 2 < sizeof o->cookie) { if (ck) o->cookie[ck++] = ';'; memcpy(o->cookie + ck, v, vl); ck += vl; o->cookie[ck] = 0; }
@@ -323,7 +324,7 @@ static void answer(int fd, int st, const char *head, const char *title, const ch
 	if (n > 0 && n < (int)sizeof b && send(fd, b, (size_t)n, MSG_NOSIGNAL | MSG_DONTWAIT) < 0) {}
 	explicit_bzero(b, sizeof b); shutdown(fd, SHUT_WR);
 }
-static void redirect_uri(char *o, size_t n) { snprintf(o, n, "http://" HOSTPORT "/signin/%s", S->id); }
+static void redirect_uri(char *o, size_t n) { snprintf(o, n, "http://%s/signin/%s", S->host, S->id); }
 /* the service's own address, with this sign-in's state, challenge and permissions */
 static void auth_url(buf *u)
 {

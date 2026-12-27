@@ -87,6 +87,6 @@ int main(int argc, char **argv)
 		char *o = au_keyring_run(au, ae, forget ? argv[2] : NULL); size_t L = strlen(o); if (write(res_fd, o, L) < 0) {} free(o); return 0;
 	}
 	if (!strncmp(op, "oauth-", 6)) return oa_main(argc, argv);
-	fprintf(stderr, "usage: accounts sync | start | keyring-list | keyring-forget ID | oauth-list | oauth-open | oauth-say | oauth-remove | oauth-give\n");
+	fprintf(stderr, "usage: accounts sync | start | keyring-list | keyring-forget ID | oauth-list | oauth-open | oauth-say | oauth-remove | oauth-own | oauth-give\n");
 	return refuse("an unknown action");
 }

@@ -3,12 +3,13 @@
  * over (XGetImage on the root window: what is on the screen, whoever drew it) until it has changed.
  *
  *   latprobe --region X,Y,W,H --do "ACTIONS" [--undo "ACTIONS"] [--pre "ACTIONS"] [--post "ACTIONS"] [--n N] [--name TAG]
- *            [--min PIXELS] [--quiet MS] [--gap MS] [--rounds R] [--each]
+ *            [--min PIXELS] [--quiet MS] [--gap MS] [--rounds R] [--nap MS] [--each]
  *   ACTIONS   separated by ";": key NAME (an X keysym: a, BackSpace, Escape, Super_L) | click X Y | press X Y | move X Y | release | wait MS
  *             The clock starts just before the last action of --do is sent (the ones before it only bring the pointer there).
  *   --region  the part of the screen that must change (kept away from a blinking caret); --min pixels of it by more than 24 in a colour (8)
  *   --undo    puts it back, not timed; then the part must be still for --quiet ms (80) before the next, and a wait of --gap ms (60) and up to
  *             one more refresh, never the same (so that no answer is in step with the screen's own clock)
+ *   --nap     between two looks at the screen (0.1): 1 while the computer is busy, so that the looking does not keep the X server busy itself
  *   --rounds  the N taken in R rounds of their own: each round's median says how steady the number is
  *   --probe X,Y ...   print those points' colours (RRGGBB), then end
  * One JSON line: n, missed (no change within a second), first_ms (to the first change: p50, p95, min, max), last_ms (to the last change
@@ -63,14 +64,14 @@ static int dcmp(const void *a, const void *b) { double x = *(const double *)a, y
 static double pct(const double *v, int n, double p) { static double s[20000]; if (!n) return -1; memcpy(s, v, n * sizeof *s); qsort(s, n, sizeof *s, dcmp); return s[(int)(p * (n - 1) + .5)]; }
 int main(int argc, char **argv)
 {
-	const char *doit = NULL, *undo = NULL, *pre = NULL, *post = NULL, *name = "-"; int N = 30, R = 1, each = 0; double quiet = 80, gap = 60;
+	const char *doit = NULL, *undo = NULL, *pre = NULL, *post = NULL, *name = "-"; int N = 30, R = 1, each = 0; double quiet = 80, gap = 60, look = .1;
 	if (!(D = XOpenDisplay(NULL))) { fprintf(stderr, "latprobe: no display\n"); return 2; } ROOT = DefaultRootWindow(D);
 	for (int i = 1; i < argc; i++) { const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : "";
 		if (!strcmp(a, "--probe")) { for (i++; i < argc; i++) if (sscanf(argv[i], "%d,%d", &RX, &RY) == 2) { unsigned p = 0; grab(&p); printf("%s%06x", i > 2 ? " " : "", p); } puts(""); return 0; }
 		if (!strcmp(a, "--each")) { each = 1; continue; } i++;
 		if (!strcmp(a, "--region")) { if (sscanf(v, "%d,%d,%d,%d", &RX, &RY, &RW, &RH) != 4 || RW < 1 || RH < 1 || RW * RH > 4000000) return 2; }
 		else if (!strcmp(a, "--do")) doit = v; else if (!strcmp(a, "--undo")) undo = v; else if (!strcmp(a, "--pre")) pre = v; else if (!strcmp(a, "--post")) post = v; else if (!strcmp(a, "--name")) name = v;
-		else if (!strcmp(a, "--n")) N = atoi(v); else if (!strcmp(a, "--rounds")) R = atoi(v); else if (!strcmp(a, "--min")) MINP = atoi(v); else if (!strcmp(a, "--quiet")) quiet = atof(v); else if (!strcmp(a, "--gap")) gap = atof(v);
+		else if (!strcmp(a, "--n")) N = atoi(v); else if (!strcmp(a, "--rounds")) R = atoi(v); else if (!strcmp(a, "--min")) MINP = atoi(v); else if (!strcmp(a, "--quiet")) quiet = atof(v); else if (!strcmp(a, "--gap")) gap = atof(v); else if (!strcmp(a, "--nap")) look = atof(v);
 		else { fprintf(stderr, "latprobe: %s?\n", a); return 2; } }
 	int e, x; if (!XTestQueryExtension(D, &e, &e, &x, &x)) { fprintf(stderr, "latprobe: no XTest\n"); return 2; }
 	if (!doit) { fprintf(stderr, "latprobe: --do\n"); return 2; } if (N > 1000) N = 1000; if (N < 1) N = 1; if (R > 20) R = 20; if (R < 1) R = 1;
@@ -85,7 +86,7 @@ int main(int argc, char **argv)
 				if (memcmp(cur, was, RW * RH * sizeof *was)) { if (t1 >= 0) tl = t; memcpy(was, cur, RW * RH * sizeof *was); }
 				if (t1 < 0 && differ(base, cur) >= MINP) t1 = tl = t;
 				if (t1 < 0 ? t - t0 > 1000 : t - tl > quiet || t - t0 > 3000) break;
-				nap(.1); }
+				nap(look); }
 			if (t1 < 0) missed++; else { first[n] = t1 - t0; last[n++] = tl - t0; }
 			if (undo) { act(undo); XSync(D, False); }
 		}
