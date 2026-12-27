@@ -77,11 +77,12 @@ static int br_ready(void)
 /* ================================================================== the antivirus over what came in (brScan) */
 static int av_on(void) { RuiJ *o = ls_get("bd95sec"), *x = rui_jprop(rui_jprop(o, "x"), "av"); RuiJ *on = rui_jprop(x, "on"); int r = !(rui_jtype(on) == 1 && !rui_jval(on)); rui_jfree(o); return r; }
 static char *latin1(const char *b, size_t n) { GString *o = g_string_sized_new(n + 16); for (size_t i = 0; i < n; i++) g_string_append_unichar(o, (unsigned char)b[i]); return g_string_free(o, FALSE); }
+static int AVSHUT;   /* (1.6.5 Part 18, item 1 h: files of passwords or keys, which rudolfd keeps locked: not checked, said in the log as brScan does) */
 static char *read_part(const char *rel, long off, long len, size_t *n)
 {
 	char *a = qe(ACCT), *p = qe(rel), path[1400], rg[80]; snprintf(path, sizeof path, "/api/home/read?acct=%s&path=%s", a, p); g_free(a); g_free(p);
 	if (off < 0) snprintf(rg, sizeof rg, "Range: bytes=%ld\r\n", off); else snprintf(rg, sizeof rg, "Range: bytes=%ld-%ld\r\n", off, off + len - 1);
-	char *out = NULL; int c = rui_http_h("GET", path, rg, NULL, 0, &out, n); if (c != 200 && c != 206) { g_free(out); return NULL; } return out;
+	char *out = NULL; int c = rui_http_h("GET", path, rg, NULL, 0, &out, n); if (c != 200 && c != 206) { if (c == 403) AVSHUT++; g_free(out); return NULL; } return out;
 }
 /* (the parts are latin1 made UTF-8, so a pattern's \xNN is the byte as JavaScript's latin1 string has it; a name is matched as its bytes) */
 static int rx(const char *re, int ci, const char *s) { GRegex *r = g_regex_new(re, (ci ? G_REGEX_CASELESS : 0) | G_REGEX_DOLLAR_ENDONLY | (g_utf8_validate(s, -1, NULL) ? 0 : G_REGEX_RAW), 0, NULL); if (!r) return 0; int m = g_regex_match(r, s, 0, NULL); g_regex_unref(r); return m; }
@@ -129,7 +130,8 @@ static gboolean imp_tick(gpointer d)
 	char *a = qe(ACCT), path[400]; snprintf(path, sizeof path, "/api/home/read?acct=%s&path=.rudolf%%2Fbring-imported.txt", a); g_free(a); char *out = NULL; size_t on = 0; int c = rui_http_h("GET", path, NULL, NULL, 0, &out, &on);
 	char **rels = c == 200 && out ? g_strsplit(out, "\n", -1) : g_new0(char *, 1); g_free(out); int nr = 0; for (int i = 0; rels[i]; i++) if (*rels[i]) nr++;
 	int avon = av_on(); say(avon ? "Checking what came in with the antivirus…" : "Putting them in place…"); GPtrArray *bad = g_ptr_array_new();
-	int k = 0; for (int i = 0; avon && rels[i]; i++) { if (!*rels[i]) continue; k++; BRBAR = 900 + k / fmax(1, nr) * 100; if (k % 10 == 1) { char *t = g_strdup_printf("Checking with the antivirus: %d of %d files…", k, nr); say(t); g_free(t); } if (av_scan(rels[i])) g_ptr_array_add(bad, rels[i]); }
+	int k = 0; AVSHUT = 0; for (int i = 0; avon && rels[i]; i++) { if (!*rels[i]) continue; k++; BRBAR = 900 + k / fmax(1, nr) * 100; if (k % 10 == 1) { char *t = g_strdup_printf("Checking with the antivirus: %d of %d files…", k, nr); say(t); g_free(t); } if (av_scan(rels[i])) g_ptr_array_add(bad, rels[i]); }
+	if (AVSHUT) { char *t = g_strdup_printf("Not checked: %d of the files brought in from the old computer (they keep passwords or keys, which stay locked)", AVSHUT); set_log_evt("av", t); g_free(t); }
 	BRBAR = 1000; char *sk = set_key(m->set), *mk = g_strdup_printf("%s|%s", sk, set_jstr(m->person, "dir", "")); done_mark(mk); g_free(sk); g_free(mk);
 	GString *lines = g_string_new(NULL); { char **L = g_strsplit(tail, "\n", -1); for (int i = 0; L[i]; i++) if (g_str_has_prefix(L[i], "Brought in") || g_regex_match_simple("^\\d+ files were not", L[i], 0, 0) || g_str_has_prefix(L[i], "  ")) g_string_append_printf(lines, "%s%s", lines->len ? "\n" : "", L[i]); g_strfreev(L); }
 	GString *av = g_string_new(NULL); if (bad->len) { g_string_append_printf(av, " The antivirus blocked %u (deleted here, still on the drive): ", bad->len); for (guint i = 0; i < bad->len && i < 3; i++) { const char *r = g_ptr_array_index(bad, i), *s = strrchr(r, '/'); g_string_append_printf(av, "%s%s", i ? ", " : "", s ? s + 1 : r); } g_string_append_printf(av, "%s.", bad->len > 3 ? "…" : ""); }

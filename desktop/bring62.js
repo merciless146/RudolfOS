@@ -127,13 +127,14 @@ const brMark=k=>{const d=brDone();if(!d.includes(k)){d.push(k);svj(brDoneK(),d.s
 const brReady=()=>typeof RD!='undefined'&&RD&&typeof hdOn=='function'&&hdOn();
 /* the antivirus on what came in (its first and last 4 MB, the whole file up to 8 MB), as on files extracted from a ZIP */
 async function brReadPart(rel,off,len){const r=await fetch('/api/home/read?acct='+encodeURIComponent(HD.acct)+'&path='+encodeURIComponent(rel),{headers:Object.assign({Range:off<0?`bytes=${off}`:`bytes=${off}-${off+len-1}`},RD&&RD.token?{'X-Rudolf-Token':RD.token}:{})});if(!r.ok&&r.status!=206)throw new Error('HTTP '+r.status);return new Uint8Array(await r.arrayBuffer())}
-async function brScan(rels,onN){const bad=[];if(typeof SECC=='undefined'||!SECC.av.on)return bad;let n=0;const P=typeof DL_AVPART=='number'?DL_AVPART:4*1048576;
+async function brScan(rels,onN){const bad=[];if(typeof SECC=='undefined'||!SECC.av.on)return bad;let n=0,shut=0;const P=typeof DL_AVPART=='number'?DL_AVPART:4*1048576;
  for(const rel of rels){n++;if(onN&&n%10==1)onN(n);const nm=rel.split('/').pop().toUpperCase();let hits=[];
   try{const h=await brReadPart(rel,0,P*2);const parts=[new TextDecoder('latin1').decode(h)];if(h.length>=P*2)parts.push(new TextDecoder('latin1').decode(await brReadPart(rel,-P,P)));
    try{avScan(nm,'',true).forEach(x=>hits.push(x))}catch(e){}if(/^(MZ|\x7fELF)/.test(parts[0]))hits.push(avExecName(parts[0]));
-   for(const s of parts){if(/EICAR-STANDARD-ANTIVIRUS-TEST-FILE/.test(s))hits.push('EICAR-Test-File');try{SIGS.forEach(([k,r])=>{if(r.test(s))hits.push(k)})}catch(e){}}}catch(e){continue}
+   for(const s of parts){if(/EICAR-STANDARD-ANTIVIRUS-TEST-FILE/.test(s))hits.push('EICAR-Test-File');try{SIGS.forEach(([k,r])=>{if(r.test(s))hits.push(k)})}catch(e){}}}catch(e){if(e.message=='HTTP 403')shut++;continue}   /* (1.6.5 Part 18, item 1 h: a file of passwords or keys, locked: said in the log) */
   hits=[...new Set(hits)];if(!hits.length)continue;
   try{await rdPost('home/delete?acct='+encodeURIComponent(HD.acct)+'&path='+encodeURIComponent(rel));logEvt('av',`Blocked ${nm} (brought in from the old computer): ${hits.join(', ')}`);bad.push(rel)}catch(e){}}
+ if(shut)logEvt('av',`Not checked: ${shut} of the files brought in from the old computer (they keep passwords or keys, which stay locked)`);
  return bad}
 async function brImport(set,person,ui){if(BR.run)return;BR.run=true;const say=ui.say,bar=ui.bar;
  try{await rdPost(`bring/import?acct=${encodeURIComponent(HD.acct)}&dir=${encodeURIComponent(set.dir)}&person=${encodeURIComponent(person.dir)}`);

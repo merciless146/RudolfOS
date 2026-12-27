@@ -20,7 +20,10 @@ static void one(const char *spec)
 	if (!strcmp(r.method, "OWG")) { printf("OWG %d\n", owenc_get(r.path)); close(r.fd); free(r.body); return; }   /* (1.6.0 Part 22) the websites choice */
 	if (!strcmp(r.method, "OWS")) { int on = !strcmp(r.query, "on"); printf("OWS %d\n", owenc_set(r.path, on)); close(r.fd); free(r.body); return; }
 	if (!strcmp(r.method, "LP")) { char o[1000]; printf("LP %s\n", home_linux_path(r.path, o, sizeof o) ? o : "-"); close(r.fd); free(r.body); return; }   /* home_linux_path */
-	if (!strcmp(w, "home")) api_home(&r, "", post); else api_home(&r, w + 5, post);
+	if (!strcmp(r.method, "DLF")) {   /* (1.6.5) DLF ID: /dlf/ID served, as rudolfd.c's handler does */
+		char lf[128]; snprintf(lf, sizeof lf, RUN "/dlf/%.64s", r.path); char *p = slurp(lf, NULL); if (p) trim(p);
+		if (p && !strncmp(p, "home:", 5)) home_serve_link(&r, p + 5); else reply_err(r.fd, 404, "not found"); free(p); }
+	else if (!strcmp(w, "home")) api_home(&r, "", post); else api_home(&r, w + 5, post);
 	lseek(r.fd, 0, SEEK_SET); char b[1 << 16]; ssize_t n; size_t tot = 0; char *all = NULL;
 	while ((n = read(r.fd, b, sizeof b)) > 0) { all = realloc(all, tot + n + 1); memcpy(all + tot, b, n); tot += n; }
 	close(r.fd); if (all) all[tot] = 0;
