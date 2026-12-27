@@ -2574,6 +2574,32 @@ static int debian_locked(void)
 	return !lstat(PERSIST "/debian", &l) && S_ISLNK(l.st_mode) && stat(PERSIST "/debian", &t);
 }
 
+/* 1.6.5: a program's icon, opened: a picture by its name, a regular file, and in one of the icons' own places as it really is. Icon themes
+   are full of links, so they are followed, but the folders are ones a program of the account's (or of Debian's) writes in and rudolfd opens
+   as root: where a link ends is asked of the kernel, of the file held open, and only that file is read. In the account's home a link may also
+   lead to another picture of its own (icons kept in a folder of the person's), never to what is locked there (fsu_home_locked). */
+static int au_home_has(const char *p, const char *sub);   /* rudolfd-users.inc */
+static int fsu_home_locked(const char *rel);   /* rudolfd-fsuser.inc */
+static int au_home_rel(const char *p, const char **rel);
+/* T, a file's real place, is below Debian's /usr: /persist/debian is itself a link when Debian is kept in the encrypted folder (debian_locked),
+   so its real place is asked, never /usr's own (Debian's programs could make that a link). All of /usr: a package may keep its icon in
+   /usr/lib and link to it from the theme (Mozilla's own Firefox does) */
+static int deb_real(const char *t)
+{
+	char d[PATH_MAX]; if (!realpath(PERSIST "/debian", d)) return 0;
+	size_t l = strlen(d); return !strncmp(t, d, l) && !strncmp(t + l, "/usr/", 5);
+}
+static int deb_icon_open(const char *pth)
+{
+	if (strncmp(mime(pth), "image/", 6)) return -1;
+	int o = open(pth, O_PATH | O_CLOEXEC); if (o < 0) return -1;
+	char l[64], t[PATH_MAX]; snprintf(l, sizeof l, "/proc/self/fd/%d", o); ssize_t n = readlink(l, t, sizeof t - 1); struct stat st; const char *rel;
+	int ok = n > 0 && !fstat(o, &st) && S_ISREG(st.st_mode);
+	if (ok) { t[n] = 0;
+		ok = (deb_real(t) && !strncmp(mime(t), "image/", 6)) || !strncmp(t, "/home/rudolf/.local/share/icons/", 32)
+			|| (au_home_rel(t, &rel) && !strncmp(mime(t), "image/", 6) && !fsu_home_locked(rel)); }
+	int f = ok ? open(l, O_RDONLY | O_NONBLOCK | O_CLOEXEC) : -1; close(o); return f;
+}
 static void api_debian(struct req *r, const char *what)
 {
 	if (access(DEBIAN_BIN, X_OK)) { reply_err(r->fd, 404, "this Rudolf OS cannot run Debian"); return; }
@@ -2765,7 +2791,7 @@ static void api_debian(struct req *r, const char *what)
 		/* (1.4.9) also the person's own icons, where Wine puts each installed Windows program's */
 		/* (1.5.9, 15.3: the signed-in account's own, as Debian's home is its folder) */
 		if (!pth || (strncmp(pth, "/persist/debian/usr/share/", 26) && strncmp(pth, "/home/rudolf/.local/share/icons/", 32) && !au_home_has(pth, "/.local/share/icons/")) || strstr(pth, "..")) { reply_err(r->fd, 400, "bad icon"); return; }
-		serve_file(r, pth); return;
+		serve_fd_as(r, deb_icon_open(pth), pth, 0); return;
 	}
 	if (!strcmp(what, "settings")) {
 		const char *u = qparam(r->query, "url");
@@ -6111,7 +6137,8 @@ static void api(struct req *r)
 		char *n = r->path + 14;
 		urldecode(n);
 		if (strchr(n, '/') || n[0] == '.') { reply_err(r->fd, 400, "bad name"); return; }
-		char fp[600]; snprintf(fp, sizeof fp, "/home/rudolf/Downloads/%s", n); serve_file(r, fp); return;
+		char fp[600]; snprintf(fp, sizeof fp, "/home/rudolf/Downloads/%s", n);
+		serve_fd_as(r, dl_open_file(fp, O_RDONLY | O_NONBLOCK), fp, 1); return;   /* (1.6.5: never through a link, and never as a page of the desktop's, as dl/link's) */
 	}
 	/* 1.6.0 (2026-11-19, a grandfather's old HP): Copy to another drive, from File Explorer's drive view: the files and
 	   folders chosen on one drive copied into a folder on another, as a job (drivecopy.sh; its log is the progress).

@@ -83,6 +83,20 @@ static int fsu_rel_in(const char *rel, const char *const *L)
 	}
 	return 0;
 }
+/* the repair of 1.6.4 (1.6.5's lists, here for a program's icon alone: rudolfd.c deb_icon_open): REL, below an account's home, is one of its
+   secrets or below one: the list above, programs' own passwords and keys, and their usual names wherever they are */
+static const char *const FSU_ICON_DENY[] = { ".aws", ".kube", ".docker", ".claude/.credentials.json", ".claude.json", ".claude.json.backup", ".config/gh",
+	".config/rudolf-devlink", ".local/share/kwalletd", ".local/share/Trash", NULL };
+static int fsu_secret_name(const char *rel)
+{
+	static const char *const N[] = { ".incoming", ".quarantine", ".accounts", ".git-credentials", ".netrc", ".credentials.json", ".ssh", ".gnupg", ".password-store", NULL };
+	for (const char *c = rel; *c;) {
+		size_t l = strcspn(c, "/"); if (l >= 7 && !strncmp(c, ".rudolf", 7)) return 1;
+		for (int i = 0; N[i]; i++) if (strlen(N[i]) == l && !strncmp(c, N[i], l)) return 1;
+		c += l; while (*c == '/') c++; }
+	return 0;
+}
+static int fsu_home_locked(const char *rel) { return fsu_rel_in(rel, FSU_HOME_DENY) || fsu_rel_in(rel, FSU_ICON_DENY) || fsu_secret_name(rel); }
 /* (1.6.4 Part 20, "Dual boot and other drives": an internal partition opened for another account or another sign-in, by
    rudolfd's devplug mount-internal: /media/NAME, never reached; fsu_media_deny, below, fills it as root before each request) */
 #define FSU_MAXM 16
