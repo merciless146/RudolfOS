@@ -23,6 +23,12 @@ const HD_TOPR=Object.fromEntries(Object.entries(HD_TOP).map(([a,b])=>[b,a]));
 const hdOn=()=>!!(HD.acct&&USER&&USER.disk&&HOME&&!HOMELOCKED&&uid()==HD.acct);
 const hdQ=()=>'acct='+encodeURIComponent(HD.acct);
 /* C:'s path inside the home (["DOCUMENTS","A.TXT"]) ↔ the disk's ("Documents/A.TXT") */
+/* (1.6.5 Part 18, item 7) the home's own folders are DOCUMENTS here and Documents on the disk, so a folder or file called "Documents" put into the
+   home was one with it there: written into it, over the files of the same names. hdTwin(d, name): the key a home folder d has that name's
+   place on the disk by already, or null. uniq (base_v24.html) takes such a name for taken; hdTwins: before every save, for what did not ask */
+function hdTwin(d,name){if(!Object.prototype.hasOwnProperty.call(HD_TOPR,name)||typeof hdOn!='function'||!hdOn())return null;const k=HD_TOPR[name];if(k===name||!d||!Object.prototype.hasOwnProperty.call(d,k))return null;
+ if(d===HOME)return k;const U=fs['C:']&&fs['C:'].USERS;return U&&typeof AC_OTHERS=='object'&&[...AC_OTHERS.values()].some(x=>x.disk&&U[x.name]===d)?k:null}
+function hdTwins(d){for(const n of Object.keys(HD_TOPR))if(Object.prototype.hasOwnProperty.call(d,n)&&hdTwin(d,n)!=null){const v=d[n];delete d[n];d[uniq(d,n)]=v}}
 const hdRel=parts=>parts.map((x,i)=>i==0&&HD_TOP[x]?HD_TOP[x]:x).join('/');
 /* (review of #1494) a name on the disk that the page's folders cannot hold: left out of the listing, as names starting with a dot are
    (never changed or deleted on the disk: what is not listed is not compared) */
@@ -253,7 +259,7 @@ function hdRepoint(acct,o,from,to,snap){const P=HD_ROOT+acct+'/',a=P+from;
 /* write what changed since the snapshot (the comparison is made now; the writes follow in order) */
 function hdSync(){if(!hdOn())return HD.chain;return hdSyncFor(HD.acct,HOME,HD.snap)}
 /* stage 4: any account's home (the signed-in one, or one an administrator has open) */
-function hdSyncFor(acct,home,old){const now=hdWalk(home,[],new Map());
+function hdSyncFor(acct,home,old){hdTwins(home);const now=hdWalk(home,[],new Map());
  const ops=[];
  /* (track A2 item 7(a)) folders not read yet, found by their object: still in place; moved or renamed (moved on the disk, whole, before
     anything is written into where it went); another folder in its place (that one stands for the disk's); out of C: (to the .Trash) */

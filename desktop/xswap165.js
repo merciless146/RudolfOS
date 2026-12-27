@@ -156,12 +156,13 @@ async function rrPutC(B,j){for(const x of B){if(j.cancel){x.why='stopped';contin
  fsSave();await rpSettle();if(B.some(x=>x.away||x.unsure)&&typeof hdRefresh=='function')try{await hdRefresh()}catch(e){}}
 /* what the question answered with Replace, after xfRun put the others where they go: q (rrAsk's), stop: that was stopped or failed, so nothing here
    is begun; did: how many files it was. → {msg, details, ok, stopped, n} */
-async function rrDo(q,{dest,move,j,cx,stop,did}){const R=dest.s=='R',L=q.reps.filter(x=>!x.f.skip),kept=[],m=[],det=[],C=new Map(),nm=x=>R?x.D.n:pName(x.d);
+async function rrDo(q,{dest,move,j,cx,stop,did}){const R=dest.s=='R',L=q.reps.filter(x=>!x.f.skip),kept=[],unw=[],m=[],det=[],C=new Map(),nm=x=>R?x.D.n:pName(x.d);
  if(stop)return{msg:'',details:[],ok:false,stopped:false,n:0};j.i=did;
  for(let a=0;a<L.length&&!j.cancel;){const B=[];let z=0;while(a<L.length&&B.length<32&&(!B.length||z+L[a].f.size<=64*1048576)){z+=L[a].f.size;B.push(L[a++])}
   if(R)await rrPutR(B,move,j,C);else await rrPutC(B,j);
   /* a move: the original goes last, and only where its copy has the name */
-  if(move){let c=false;for(const x of B){if(!x.ok||x.direct)continue;if(x.src.s=='C'){const d=dirOf(x.s),k=x.s.at(-1);if(rpStill(x.s,x.sw)){delete d[k];c=true}else kept.push(x)}else if(!await rrRm(x.f.src))kept.push(x)}if(c)fsSave()}}
+  if(move){let c=false;/* (into an account kept in the browser's storage: only once that is written, as xfRun does it) */const mem=R?[]:B.filter(x=>x.ok&&x.way=='mem'),wr=mem.length?await rpWritten(mem.map(x=>x.d)):null;
+   for(const x of B){if(!x.ok||x.direct)continue;if(wr&&x.way=='mem'&&!wr(x.d)){unw.push(x);continue}if(x.src.s=='C'){const d=dirOf(x.s),k=x.s.at(-1);if(rpStill(x.s,x.sw)){delete d[k];c=true}else kept.push(x)}else if(!await rrRm(x.f.src))kept.push(x)}if(c)fsSave()}}
  /* a folder merged by a move: taken away when nothing is left in it (rudolfd deletes an empty folder only) */
  const hid=[],gone=[];if(move&&!j.cancel){for(const y of q.dirs.slice().reverse()){const s=y.src;
   if(s.s=='R'){const p=xfRJoin(s.base,s.name);if(await rrRm(p))gone.unshift(p);else{const l=await xfRList(p);if(l&&!l.length)hid.push(s.name)}continue}
@@ -172,7 +173,7 @@ async function rrDo(q,{dest,move,j,cx,stop,did}){const R=dest.s=='R',L=q.reps.fi
  if(ok.length)m.push(xlT(fin?'{n} replaced, the old ones are gone':'{n} replaced, the old ones are in the Trash',{n:ok.length}));if(q.skipped)m.push(xlT('{n} skipped',{n:q.skipped}));
  let msg=m.length?m.join(' · ')+'.':'';const plus=t=>{msg+=(msg?' ':'')+t};
  if(j.cancel)plus(T_('Stopped. What was not reached is as it was.'));if(safe.length)plus(xlT('Not replaced, the old file is as it was: {w}',{w:cut(safe.map(W))}));
- const nd=[...lost.map(x=>W(x)+' ('+where(x)+')'),...kept.map(x=>nm(x)+': '+T_('the original could not be removed')),...q.left.map(n=>n+': '+T_('it could not be read from the disk'))];if(nd.length)plus(xlT('Not done: {w}',{w:cut(nd)}));
+ const nd=[...lost.map(x=>W(x)+' ('+where(x)+')'),...kept.map(x=>nm(x)+': '+T_('the original could not be removed')),...unw.map(x=>xlT('The new files could not be saved yet, so the originals were kept: {w}',{w:nm(x)})),...q.left.map(n=>n+': '+T_('it could not be read from the disk'))];if(nd.length)plus(xlT('Not done: {w}',{w:cut(nd)}));
  if(stay.length)plus(xlT('The old file is still there, beside the new one: {w}',{w:cut(stay.map(x=>x.old.split('/').pop()),', ')}));
  if(hid.length)plus(xlT('Hidden files were not moved. They are still in the old folder: {w}',{w:cut(hid,', ')}));
  det.push(...no.map(W),...nd.slice(lost.length));

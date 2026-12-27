@@ -994,7 +994,7 @@ const fIcon=(n,v)=>{if(isDir(v))return'📁';if(typeof v=='string'&&v.startsWith
 const sizeOf=v=>isDir(v)?-1:(typeof v=='string'?(v.startsWith('rudolfrom:')?(+v.split(':')[2]||0):v.startsWith('rudolfdisk:')?(+(/"s":(\d+)/.exec(v)||[])[1]||0):v.startsWith('data:')?Math.round((v.length-v.indexOf(',')-1)*.75):new Blob([v]).size):0);
 const fmtB=b=>b<0?'':b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':b<1073741824?(b/1048576).toFixed(2)+' MB':(b/1073741824).toFixed(1)+' GB';
 const clone=v=>JSON.parse(JSON.stringify(v));
-const uniq=(d,name)=>{if(!(name in d))return name;const m=/^(.*?)(\.[^.]*)?$/.exec(name),b=m[1],e=m[2]||'';let i=1,c;const K=/[a-z]/.test(name)?' - Copy':' - COPY';do{c=b+(i==1?K:K+' '+i)+e;i++}while(c in d);return c};   /* (track A2 item 15: a name in lower case, the disk's, gets " - Copy") */
+const uniq=(d,name)=>{const t=typeof hdTwin=='function'&&hdTwin(d,name)!=null;if(t)d=Object.assign({[name]:1},d);/* (1.6.5 Part 18, item 7: "Documents" in the home is the home's own DOCUMENTS on the disk: taken) */if(!(name in d))return name;const m=/^(.*?)(\.[^.]*)?$/.exec(name),b=m[1],e=m[2]||'';let i=1,c;const K=/[a-z]/.test(name)?' - Copy':' - COPY';do{c=b+(i==1?K:K+' '+i)+e;i++}while(c in d);return c};   /* (track A2 item 15: a name in lower case, the disk's, gets " - Copy") */
 const validName=n=>n&&!/[\\\/:*?"<>|]/.test(n)&&n!='.'&&n!='..'&&n.length<=60;
 const under=(a,b)=>a.length<=b.length&&a.every((x,i)=>x==b[i]);
 function openPath(path){const n=node(path),name=path.at(-1),e=ext(name);

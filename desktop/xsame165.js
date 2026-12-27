@@ -23,6 +23,9 @@ const RP_ROWS=`A name is there already|Ya existe ese nombre|O nome já existe|Ce
 The one you are copying|El que está copiando|O que você está copiando|Celui que vous copiez|Was Sie kopieren|Копируемый|您正在复制的|コピーするもの|복사하는 항목
 The one you are moving|El que está moviendo|O que você está movendo|Celui que vous déplacez|Was Sie verschieben|Перемещаемый|您正在移动的|移動するもの|이동하는 항목
 The one that is there|El que ya está allí|O que já está lá|Celui qui s’y trouve|Was dort schon ist|Уже имеющийся|已在那里的|既にあるもの|이미 있는 항목
+{n}: it has more than 20,000 files and folders. Copy the folders in it one after the other.|{n}: tiene más de 20.000 archivos y carpetas. Copie sus carpetas una tras otra.|{n}: tem mais de 20.000 arquivos e pastas. Copie as pastas dela uma após a outra.|{n} : il contient plus de 20 000 fichiers et dossiers. Copiez ses dossiers l’un après l’autre.|{n}: enthält mehr als 20.000 Dateien und Ordner. Kopieren Sie die Ordner darin nacheinander.|{n}: в ней больше 20 000 файлов и папок. Скопируйте вложенные папки по очереди.|{n}：其中有超过 20,000 个文件和文件夹。请逐个复制里面的文件夹。|{n}: 20,000 を超えるファイルとフォルダーがあります。中のフォルダーを順にコピーしてください。|{n}: 파일과 폴더가 20,000개를 넘습니다. 안의 폴더를 하나씩 복사하세요.
+The new files could not be saved yet, so the originals were kept: {w}|Los archivos nuevos aún no se pudieron guardar, así que se conservaron los originales: {w}|Os arquivos novos ainda não puderam ser salvos, então os originais foram mantidos: {w}|Les nouveaux fichiers n’ont pas encore pu être enregistrés ; les originaux ont donc été conservés : {w}|Die neuen Dateien konnten noch nicht gespeichert werden, daher blieben die Originale erhalten: {w}|Новые файлы пока не удалось сохранить, поэтому оригиналы оставлены: {w}|新文件尚未能保存，因此保留了原文件：{w}|新しいファイルをまだ保存できないため、元のファイルを残しました: {w}|새 파일을 아직 저장하지 못해 원본을 그대로 두었습니다: {w}
+This text is in an older encoding. Saving it here writes it as UTF-8.|Este texto usa una codificación antigua. Al guardarlo aquí se escribe como UTF-8.|Este texto usa uma codificação antiga. Ao salvar aqui, ele é gravado como UTF-8.|Ce texte utilise un ancien encodage. L’enregistrer ici l’écrit en UTF-8.|Dieser Text hat eine ältere Kodierung. Beim Speichern hier wird er als UTF-8 geschrieben.|Этот текст в старой кодировке. При сохранении здесь он будет записан в UTF-8.|此文本使用较旧的编码。在此保存会以 UTF-8 写入。|このテキストは古い文字コードです。ここで保存すると UTF-8 で書き込まれます。|이 텍스트는 이전 인코딩입니다. 여기서 저장하면 UTF-8로 기록됩니다.
 Newer|Más reciente|Mais recente|Plus récent|Neuer|Новее|较新|新しい|더 최신
 Replace|Reemplazar|Substituir|Remplacer|Ersetzen|Заменить|替换|置き換える|바꾸기
 Skip|Omitir|Pular|Passer|Überspringen|Пропустить|跳过|スキップ|건너뛰기
@@ -87,6 +90,8 @@ function trMerge(st){const cur=new Map(TR.map(e=>[trKey(e),e])),out=[],in_=new S
  if(typeof hdOn=='function'&&hdOn()){const q=RPT.q;HD.chain=HD.chain.then(()=>q).catch(()=>{})}   /* (a window closing waits for the save's order: oneapp59.js) */
  trBadge();TRW.forEach(f=>f());return true}}
 /* ---------- what is there already ---------- */
+/* the key a name of the disk has in this folder: "Documents" in the home is DOCUMENTS (home56.js hdTwin) */
+const rpKey=(dir,n)=>{const k=typeof hdTwin=='function'?hdTwin(node(rpC(dir)),n):null;return k==null?n:k};
 const rpOwn=(o,k)=>isDir(o)&&Object.prototype.hasOwnProperty.call(o,k);
 const rpC=p=>pCanon(p);
 const rpEq=(a,b)=>pkey(rpC(a))==pkey(rpC(b));
@@ -104,6 +109,11 @@ async function rpBare(p){const h=typeof hdOn=='function'&&hdOn()?hdHomeParts(rpC
  try{const j=await rd('fs/list?all=1&path='+encodeURIComponent(HD_ROOT+HD.acct+'/'+hdRel(h)));if(Array.isArray(j.items))return!j.items.length&&!j.more}catch(e){}
  try{const j=await rd('home/list?acct='+encodeURIComponent(HD.acct)+'&path='+encodeURIComponent(hdRel(h)));return Array.isArray(j.items)&&!j.items.length&&!j.more}catch(e){return false}}
 async function rpSettle(){if(typeof hdOn!='function'||!hdOn())return;for(let i=0;i<3;i++){if(fsDirty){clearTimeout(fsTimer);fsFlush()}const c=HD.chain;await c;if(!fsDirty&&HD.chain===c)return}}
+/* what of these paths is written where it is kept: (path) => true or false. xfer61.js deletes a moved file's original only then */
+async function rpWritten(paths){const who=USER,gen=typeof HD=='object'?HD.gen:0;fsSave();
+ if(typeof hdOn!='function'||!hdOn()){fsFlush();try{await homeChain}catch(e){}return()=>USER===who&&!HOMEBAD}
+ await rpSettle();if(USER!==who||HD.gen!==gen||!hdOn())return()=>false;const ok=new Set();
+ for(const p of paths){const h=hdHomeParts(rpC(p)),s=h&&HD.snap.get(hdRel(h)),v=node(p);if(v!=null&&(!h||s&&!s.d&&s.v===v))ok.add(p)}return p=>ok.has(p)}
 async function rpRead(p){return typeof hdNeeds!='function'||!hdNeeds(rpC(p))||await hdOpen(rpC(p))}
 const rpPart=p=>typeof HD=='object'&&HD.part&&HD.part.has(node(p));
 /* a pair for the question */
@@ -218,7 +228,7 @@ async function rpXfer(items,dest,mode,cx){const move=mode=='cut',say=cx.say;
  /* (a folder not read yet was taken for empty: what is in it was not seen) */
  if(!await rpRead(dest)){say(pName(dest)+': '+T_('it could not be read from the disk'),true);return{cancel:true}}
  const dd=node(dest),seen=new Set(),L=[];let hit=0;
- for(const s of items){const v=node(s);if(v==null)continue;const nm=s.at(-1),here=rpEq(s.slice(0,-1),dest),c=!here&&rpOwn(dd,nm)&&!seen.has(nm);seen.add(nm);if(c)hit++;L.push({s,here,c})}
+ for(const s of items){const v=node(s);if(v==null)continue;const nm=s.at(-1),here=rpEq(s.slice(0,-1),dest),c=!here&&rpOwn(dd,rpKey(dest,nm))&&!seen.has(nm);seen.add(nm);if(c)hit++;L.push({s,here,c})}
  if(!hit)return null;
  if(L.some(x=>isDir(node(x.s))&&!x.here&&rpIn(x.s,dest))){say('A folder cannot be moved or copied into itself.',true);return{cancel:true}}
  if(move&&L.some(x=>isProt(x.s)||!fsCanWrite(x.s))){say('System items cannot be moved.',true);return{cancel:true}}
@@ -226,7 +236,7 @@ async function rpXfer(items,dest,mode,cx){const move=mode=='cut',say=cx.say;
  await rpSettle();
  /* 1. what is asked: folders first, then the files (those in both folders of a merge too) */
  const plain=[],ask=[],o={plain,ask,dirs:[]};let skipped=0;
- const pairs=[];for(const x of L){if(!x.c){if(!(x.here&&move))plain.push({s:x.s,d:dest});continue}pairs.push(rpPair(x.s,[...dest,x.s.at(-1)]))}
+ const pairs=[];for(const x of L){if(!x.c){if(!(x.here&&move))plain.push({s:x.s,d:dest});continue}pairs.push(rpPair(x.s,[...dest,rpKey(dest,x.s.at(-1))]))}
  const D=pairs.filter(x=>x.k=='dir');ask.push(...pairs.filter(x=>x.k!='dir'));
  if(D.length&&!await rpAsk(D,{move,W:cx.W,undo:!!cx.undo}))return none();
  try{const m=D.filter(x=>x.a=='rep');if(m.length)say(T_('Reading the folders…'));for(const x of m)await rpWalk(x.s,x.d,o)}catch(e){say(e.message,true);return{cancel:true}}

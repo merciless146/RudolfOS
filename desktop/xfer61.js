@@ -82,7 +82,16 @@ async function xfRWrite(path,src,size,mtime,j,onBytes,tok){const q='fs/write?pat
    if(bl>=XF_PIECE||done){const b=new Uint8Array(bl);let o=0;buf.forEach(x=>{b.set(x,o);o+=x.length});buf=[];bl=0;await put(b,done)}if(done)break}}
  }catch(e){if(off>0)try{await rdPost('fs/delete?path='+encodeURIComponent(path+'.rudolf-tmp'))}catch(x){}throw e}
  return last&&last.size!=null?last.size:off}
-async function xfRDeleteTree(path,isDir){if(isDir){let t=null;try{t=await rd('fs/tree?path='+encodeURIComponent(path),{method:'POST'})}catch(e){}
+/* every file and folder below a drive's folder; one with more than rudolfd lists at once is refused, never copied in part without a word (1.6.5; it: a move
+   from drive to drive, refused only when it is not a rename: it.more) */
+async function xfTree(path,it){const t=await rd('fs/tree?path='+encodeURIComponent(path),{method:'POST'});if(t.more){const e=Object.assign(new Error(xlT('{n}: it has more than 20,000 files and folders. Copy the folders in it one after the other.',{n:path.split('/').pop()})),{said:1});if(!it)throw e;it.more=e}return t.items||[]}
+/* a text read from a drive, or null when it is not UTF-8: kept as its bytes then (Notepad reads those: doctabs59.js docText). A byte order mark in
+   front stays, so the file on the disk is the same to the byte; xfMarks takes it out of what the page holds once it is written, as a sign-in reads
+   it. (1.6.5: such a file moved from a drive was changed for good, its original deleted) */
+async function xfText(blob){try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await blob.arrayBuffer())}catch(e){return null}}
+async function xfMarks(P){await rpSettle();for(const p of P){const v=node(p),d=dirOf(p);if(typeof v!='string'||v.charCodeAt(0)!=0xFEFF)continue;const h=typeof hdOn=='function'&&hdOn()?hdHomeParts(rpC(p)):null,s=h&&HD.snap.get(hdRel(h));if(h&&!(s&&s.v===v))continue;d[p.at(-1)]=v.slice(1);if(s)s.v=d[p.at(-1)]}}
+/* had: what was copied of it (fs/tree's list): only that goes; a file put there since, or not listed, stays, and its folder with it */
+async function xfRDeleteTree(path,isDir,had){if(isDir){let t=had?{items:had}:null;if(!t)try{t=await rd('fs/tree?path='+encodeURIComponent(path),{method:'POST'})}catch(e){}
   const it=(t&&t.items)||[];for(const f of it.filter(x=>!x.dir))await rdPost('fs/delete?path='+encodeURIComponent(xfRJoin(path,f.p)));
   for(const d of it.filter(x=>x.dir).sort((a,b)=>b.p.length-a.p.length))await rdPost('fs/delete?path='+encodeURIComponent(xfRJoin(path,d.p)))}
  await rdPost('fs/delete?path='+encodeURIComponent(path))}
@@ -119,8 +128,9 @@ async function xfToR(f,to,j,onB,hash,made){made=made||(()=>{});const dif=()=>{th
 async function xfToVal(f,nm,j,onB,hash){const blob=f.file||await xfFetch('/api/fs/read?path='+encodeURIComponent(f.src),j,onB);
  if(blob.size!==f.size)throw new Error('it arrived incomplete ('+xfB(blob.size)+' of '+xfB(f.size)+')');
  if(hash&&f.src){const h=await xfRHash(f.src),mine=h&&await xfSha(await blob.arrayBuffer());if(!h||!mine){if(hash>1)throw new Error('it could not be checked')}else if(mine!==h)throw new Error('it arrived changed (its SHA-256 differs)')}
- const e=ext(nm);let val=TEXTE.test(e)&&e!='SVG'&&blob.size<4*1048576&&await xNotBin(blob)?await blob.text():null;
- /* (a text that is not UTF-8, or starts with a byte order mark, comes back from text() changed: one that replaces another is kept to the byte) */
+ const e=ext(nm);let val=TEXTE.test(e)&&e!='SVG'&&blob.size<4*1048576&&await xNotBin(blob)?hash>1?await blob.text():await xfText(blob):null;
+ /* (a text that is not UTF-8, or starts with a byte order mark, comes back from text() changed: one that replaces another is kept to the byte, as
+    its bytes, so that Undo knows it again; the others: xfText) */
  if(val!=null&&hash>1&&(await xfSha(new TextEncoder().encode(val)))!==(await xfSha(await blob.arrayBuffer())))val=null;
  if(val==null)val=await blobToDataURL(new Blob([blob],{type:MIMEX[e]||blob.type||'application/octet-stream'}));
  if(window.__sys&&typeof secIngress=='function'){/* (1.6.5 Part 18, item 1: a hidden file of the account's own home (f.own) is in it already: the antivirus looks, the rule of what types may come in does not apply) */const g=f.own?dlAvOnly(nm,val):secIngress(nm,val,'upload');if(!g.ok)throw new Error(g.msg)}
@@ -166,10 +176,10 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};
     else item.files.push({cp:s.p,parts:[],v,size:Math.max(0,sizeOf(v)),mtime:(fileMeta(s.p)||{}).m||0})}
    else if(s.s=='F')item.files.push({file:s.file,rel:s.name,parts:[],size:s.file.size,mtime:s.file.lastModified||0});
    else{const base=xfRJoin(s.base,s.name),low=new Set();if(s.dir){item.dir=true;j.set('Counting what is in '+s.name+'…');say('Counting what is in '+s.name+'…');
-     const tr=await rd('fs/tree?path='+encodeURIComponent(base),{method:'POST'});
-     for(const e of tr.items||[]){const ps=e.p.split('/'),np=dest.s=='C'?ps.map(x=>xfCName(x,kc)):srcR&&srcR.hid?ps.map(hidOut):ps;if(e.dir)item.dirs.push(np);else{const l=np.join('/').toLowerCase();item.files.push({src:xfRJoin(base,e.p),rel:s.name+'/'+e.p,parts:np,size:e.size,mtime:e.mtime,twin:low.has(l)});low.add(l)}}}
+     const tr=item.had=await xfTree(base,kindMove&&dest.s=='R'?item:null);
+     for(const e of tr){const ps=e.p.split('/'),np=dest.s=='C'?ps.map(x=>xfCName(x,kc)):srcR&&srcR.hid?ps.map(hidOut):ps;if(e.dir)item.dirs.push(np);else{const l=np.join('/').toLowerCase();item.files.push({src:xfRJoin(base,e.p),rel:s.name+'/'+e.p,parts:np,size:e.size,mtime:e.mtime,twin:low.has(l)});low.add(l)}}}
     else item.files.push({src:base,rel:s.name,parts:[],size:s.size||0,mtime:s.mtime||0})}}}
- catch(e){j.finish(false,'Could not read the drive',[e.message]);say('Could not read the drive: '+e.message,true);return res}
+ catch(e){j.finish(false,e.said?'Nothing was copied or moved.':'Could not read the drive',[e.message]);say((e.said?'':'Could not read the drive: ')+e.message,true);return res}
  /* 2. the limits of where it goes */
  let all=[...jobs.flatMap(x=>x.files),...reps.map(x=>x.f)];
  if(dest.s=='C'){const big=all.filter(f=>f.size>XF_C_MAX);big.forEach(f=>{f.skip=1;skip.push((f.rel||f.parts.join('/'))+' (over 256 MB)')});all=all.filter(f=>!f.skip);
@@ -186,6 +196,7 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};
    if(dest.s=='R'&&typeof rrThere=='function')for(let k=0;k<50&&await rrThere(xfRJoin(it.to,it.top),1)===true;k++){const t=await names(it.to);t.add(it.top);it.top=xfRUniq(t,it.top)}
    if(remoteMove&&s.s=='R'){try{await rdPost('fs/move?from='+encodeURIComponent(xfRJoin(s.base,s.name))+'&to='+encodeURIComponent(xfRJoin(it.to,it.top)));it.renamed=true;
      for(const f of it.files){j.bytes+=f.size;j.set(f.rel||it.top,++done-1)}continue}catch(e){if(!/another drive|409/.test(e.message))throw e}}
+   if(it.more)throw it.more;
    /* folders first */
    if(dest.s=='C'){const D=node(it.to);if(!isDir(D))throw new Error('its folder is not there any more');let root=D;if(it.dir){it.top=uniq(D,it.top);D[it.top]={};root=D[it.top];made.push({s:'C',p:[...it.to,it.top]});if(it.to===dest.p)res.out.push([...dest.p,it.top])}
     it.cdir=root;for(const parts of it.dirs){let o=root;for(const x of parts){if(!isDir(o[x]))o[x]={};o=o[x]}}}
@@ -197,7 +208,7 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};
     try{
      if(dest.s=='C'){/* into C: (from a drive): read, checked by the antivirus, kept as C: keeps files */
       let par=it.cdir;for(const x of f.parts.slice(0,-1))par=par[x];const nm0=f.parts.length?f.parts.at(-1):it.top;f.own=!!(srcR&&srcR.hid&&hidUnder(f.src));const val=await xfToVal(f,nm0,j,onB,kindMove?1:0),nm=uniq(par,nm0);
-      par[nm]=val;if(!it.dir){made.push({s:'C',p:[...it.to,nm]});if(it.to===dest.p)res.out.push([...dest.p,nm])}
+      par[nm]=val;f.at=[...it.to,...(it.dir?[it.top,...f.parts.slice(0,-1),nm]:[nm])];if(!it.dir){made.push({s:'C',p:[...it.to,nm]});if(it.to===dest.p)res.out.push([...dest.p,nm])}
       if(f.mtime>0&&typeof META=='object'){const P=[...it.to,...(it.dir?[it.top,...f.parts.slice(0,-1),nm]:[nm])];META['/'+P.join('/')]={c:Date.now(),m:f.mtime,o:typeof uname=='function'?uname():''}}}
      else{let to=xfRJoin(it.to,[it.top,...f.parts].join('/'));
       /* (1.6.5: two names of one folder that differ only in case, onto a drive that sees no difference: the second beside the first) */
@@ -210,6 +221,9 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};
      if(dest.s=='C'&&!/antivirus|not allowed|blocked|quarantin/i.test(why))skip.push(label+' (could not be read)');else skip.push(label+' ('+why+')');details.push(label+': '+why)}}
    if(stopped||fail)break}}
  catch(e){if(j.cancel||e.name=='AbortError')stopped=true;else fail={label:'',why:e.message}}
+ /* (1.6.5 Part 18, item 7) into the home: the originals go only once the new files are written where the home is kept. They went at once, while the
+    new ones were in the page's memory alone: with the disk full, or the page gone, the file was nowhere */
+ let wr=()=>true;if(kindMove&&dest.s=='C'&&!stopped&&!fail){wr=await rpWritten(jobs.flatMap(x=>x.files).filter(f=>f.at).map(f=>f.at));if(j.cancel)stopped=true}
  /* 4. a move: the originals go only now that everything arrived; one that stopped takes away what it made */
  const total=all.length-reps.length,sum0=jobs.flatMap(x=>x.files).reduce((a,f)=>a+f.size,0);let msg='',ok=true;
  if(kindMove&&(stopped||fail)){ok=false;
@@ -219,11 +233,12 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};
   msg=stopped?`Stopped: nothing was moved. The originals are where they were${done?` (the ${done} file${done==1?'':'s'} already copied ${done==1?'was':'were'} taken away again)`:''}.`
    :`Not moved: ${fail.label?fail.label+' ':''}${fail.why}. Nothing was moved: the originals are where they were.`;
   details.unshift(stopped?'Not moved: '+jobs.map(x=>x.s.s=='C'?x.s.p.at(-1):x.s.name).join(', '):'Not moved: '+jobs.map(x=>x.s.s=='C'?x.s.p.at(-1):x.s.name).join(', ')+' ('+fail.why+')')}
- else if(kindMove){const gone=[],kept=[];
-  for(const it of jobs){if(it.renamed){gone.push(it);continue}const s=it.s;if(it.files.some(f=>f.skip)){kept.push(s);continue}
-   try{if(s.s=='C'){const d=dirOf(s.p);if(d)delete d[s.p.at(-1)];try{favMoved(s.p,dest.s=='C'?[...it.to,it.top]:s.p)}catch(e){}}else await xfRDeleteTree(xfRJoin(s.base,s.name),!!s.dir);gone.push(it)}
+ else if(kindMove){const gone=[],kept=[],unw=[];
+  for(const it of jobs){if(it.renamed){gone.push(it);continue}const s=it.s;if(it.files.some(f=>f.at&&!wr(f.at))){unw.push(s.name||s.p.at(-1));continue}if(it.files.some(f=>f.skip)){kept.push(s);continue}
+   try{if(s.s=='C'){const d=dirOf(s.p);if(d)delete d[s.p.at(-1)];try{favMoved(s.p,dest.s=='C'?[...it.to,it.top]:s.p)}catch(e){}}else await xfRDeleteTree(xfRJoin(s.base,s.name),!!s.dir,it.had);gone.push(it)}
    catch(e){kept.push(s);details.push((s.s=='C'?s.p.at(-1):s.name)+': copied, but the original could not be removed ('+e.message+')')}}
   if(jobs.length)msg=`Moved ${gone.length} item${gone.length==1?'':'s'}${sum0?' ('+xfB(sum0)+')':''} to ${dLabel}.`;
+  if(unw.length){msg=(gone.length?msg+' ':'')+xlT('The new files could not be saved yet, so the originals were kept: {w}',{w:unw.slice(0,3).join(', ')+(unw.length>3?'…':'')});ok=false}
   if(kept.length){msg+=` ${kept.length} stayed where they were${skip.length?' (files over 256 MB do not go into Rudolf OS: leave them on the drive)':''}.`;ok=false}}
  else{msg=stopped?`Stopped: ${done} of ${total} files copied.`:total>1?`Copied ${done} files (${xfB(j.bytes)}) into ${dLabel}.`:done?`Copied ${(jobs[0]&&jobs[0].top)||''} into ${dLabel}.`:'';
   if(roSrc&&move)msg=(msg?msg+' ':'')+`${srcR.label||'That folder'} is read-only, so the files were copied, not moved.`;if(stopped)ok=false}
@@ -232,6 +247,7 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};
  /* 5. (1.6.5 Part 18, item 7) the files that take the place of an old one, now that the others are done with; none once it was stopped */
  if(q){if(jobs.some(x=>x.s.s=='C')&&kindMove)fsSave();const w=await rrDo(q,{dest,move:kindMove,j,cx,stop:stopped||!!fail,did:done});if(w.msg)msg=(msg?msg+' ':'')+w.msg;details.push(...w.details);if(!w.ok)ok=false;if(w.stopped)stopped=true;res.done+=w.n}
  if(dest.s=='C'||srcs.some(x=>x.s=='C'))fsSave();
+ if(dest.s=='C'){const m=jobs.flatMap(x=>x.files).filter(f=>f.at&&String(node(f.at)||'').charCodeAt(0)==0xFEFF).map(f=>f.at);if(m.length)await xfMarks(m)}
  if(move&&FC.op=='cut'){FC.op=null;FC.items=[];FC.r=null;fcPut()}
  if(cx.note&&ok&&done)msg+=(msg?' ':'')+cx.note;
  res.msg=msg;res.ok=ok&&!stopped;res.stopped=stopped;
