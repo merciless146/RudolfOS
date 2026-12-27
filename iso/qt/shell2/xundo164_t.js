@@ -159,7 +159,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   let n0 = CALLS.length;
   r = await q(`(async()=>{uuXKEY('z',{ctrlKey:true});await new Promise(r=>setTimeout(r,100));const a={dlg:uuXDLG(),said:uuXS(),tr:uuTRN()};await SETTLE();return a})()`);
   let w = CALLS.slice(n0).filter(c => /^POST home\//.test(c));
-  ok('12. ...Ctrl+Z: no question (unchanged), in the Trash; the disk\'s delete says it is in the Trash (no "without going to the Trash")', !r.dlg && /^Moved to the Trash: “arc”/.test(r.said) && JSON.stringify(r.tr) == '["arc"]' && !dk(/^Documents\/arc\//i) && w.length == 1 && /^POST home\/delete\?acct=u-ann&path=Documents%2Farc$/.test(w[0]), {r, w});
+  ok('12. ...Ctrl+Z: no question (unchanged), in the Trash; on the disk it goes to .Trash whole (1.6.5: its hidden files with it)', !r.dlg && /^Moved to the Trash: “arc”/.test(r.said) && JSON.stringify(r.tr) == '["arc"]' && !dk(/^Documents\/arc\//i) && w.length == 1 && /^POST home\/rename\?acct=u-ann&from=Documents%2Farc&to=\.Trash%2F[^%]+%2Farc$/.test(w[0]), {r, w});
   await q(`(async()=>{trRestore(TR.findIndex(e=>e.n=='arc'));await SETTLE();return 1})()`);
   ok('13. ...restored from the Trash: written back to the disk, byte for byte', dk(/^Documents\/arc\/one\.txt$/i) && m.get(dk(/^Documents\/arc\/one\.txt$/i)).b.toString() == 'first' && m.get(dk(/^Documents\/arc\/sub\/two\.txt$/i)).b.toString() == 'second', [...m.keys()]);
   // a large file (kept on the disk as a reference): copied in the home, then Ctrl+Z: moved to the home's .Trash, not deleted

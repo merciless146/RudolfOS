@@ -61,6 +61,7 @@ the old file is where it was, or in the Trash|el archivo antiguo está donde est
 {n} of the new files changed since they were copied. Put the old ones back anyway? The new ones go to the Trash.|{n} de los archivos nuevos cambiaron desde que se copiaron. ¿Recuperar los antiguos de todos modos? Los nuevos irán a la Papelera.|{n} dos arquivos novos mudaram desde a cópia. Trazer os antigos de volta mesmo assim? Os novos vão para a Lixeira.|{n} des nouveaux fichiers ont changé depuis la copie. Remettre quand même les anciens ? Les nouveaux iront à la Corbeille.|{n} der neuen Dateien wurden seit dem Kopieren geändert. Die alten trotzdem zurückholen? Die neuen kommen in den Papierkorb.|Новых файлов изменено после копирования: {n}. Всё равно вернуть старые? Новые попадут в Корзину.|有 {n} 个新文件在复制后被更改。仍要恢复旧文件吗？新文件会移到回收站。|新しいファイルのうち {n} 個がコピー後に変更されています。それでも古いものに戻しますか？新しいものはゴミ箱に入ります。|새 파일 {n}개가 복사 후 변경되었습니다. 그래도 이전 파일로 되돌릴까요? 새 파일은 휴지통으로 이동합니다.
 Put the old ones back|Recuperar los antiguos|Trazer os antigos|Remettre les anciens|Alte zurückholen|Вернуть старые|恢复旧文件|古いものに戻す|이전 파일로 되돌리기
 Nothing was undone.|No se deshizo nada.|Nada foi desfeito.|Rien n’a été annulé.|Nichts wurde rückgängig gemacht.|Ничего не отменено.|未撤销任何内容。|何も元に戻していません。|실행 취소한 항목이 없습니다.
+Hidden files were not moved. They are still in the old folder: {w}|Los archivos ocultos no se movieron. Siguen en la carpeta antigua: {w}|Os arquivos ocultos não foram movidos. Continuam na pasta antiga: {w}|Les fichiers cachés n’ont pas été déplacés. Ils sont toujours dans l’ancien dossier : {w}|Versteckte Dateien wurden nicht verschoben. Sie sind noch im alten Ordner: {w}|Скрытые файлы не перемещены. Они остались в старой папке: {w}|隐藏文件未移动，仍在旧文件夹中：{w}|隠しファイルは移動していません。元のフォルダーに残っています: {w}|숨김 파일은 이동하지 않았습니다. 이전 폴더에 그대로 있습니다: {w}
 Undone. The old files are back.|Deshecho. Los archivos antiguos han vuelto.|Desfeito. Os arquivos antigos voltaram.|Annulé. Les anciens fichiers sont de retour.|Rückgängig gemacht. Die alten Dateien sind wieder da.|Отменено. Старые файлы возвращены.|已撤销。旧文件已恢复。|元に戻しました。古いファイルが戻りました。|실행을 취소했습니다. 이전 파일이 돌아왔습니다.
 Not undone, the old one is not in the Trash any more: {w}|No deshecho, el antiguo ya no está en la Papelera: {w}|Não desfeito, o antigo não está mais na Lixeira: {w}|Non annulé, l’ancien n’est plus dans la Corbeille : {w}|Nicht rückgängig gemacht, die alte ist nicht mehr im Papierkorb: {w}|Не отменено, старого уже нет в Корзине: {w}|未撤销，旧文件已不在回收站中：{w}|元に戻せません。古いものはもうゴミ箱にありません: {w}|취소하지 못함, 이전 항목이 더 이상 휴지통에 없습니다: {w}`;
 RP_ROWS.split('\n').forEach(r=>{const c=r.split('|');if(c.length==9)['es','pt','fr','de','ru','zh','ja','ko'].forEach((l,i)=>{const d=I18N[l]=I18N[l]||{};if(!(c[0] in d))d[c[0]]=c[i+1]})});
@@ -73,7 +74,7 @@ const trKey=e=>e?[e.t,e.n,(e.from||[]).join('/')].join('\u0000'):'';
 function trBase(){RPT.base=new Set((TR||[]).map(trKey));RPT.own=new Set()}
 function trMerge(st){const cur=new Map(TR.map(e=>[trKey(e),e])),out=[],in_=new Set();for(const k of cur.keys())if(!RPT.base.has(k))RPT.own.add(k);
  for(const e of st){const k=trKey(e),m=cur.get(k);if(!m){if(!RPT.base.has(k)){out.push(e);in_.add(k)}continue}   /* (this page took it out; or another window put it in) */
-  if(!RPT.own.has(k))m.v=e.v;out.push(m);in_.add(k)}
+  if(!RPT.own.has(k)){m.v=e.v;if(e.dk)m.dk=e.dk}out.push(m);in_.add(k)}
  for(const[k,e]of cur)if(!in_.has(k)&&!RPT.base.has(k))out.push(e);
  TR.splice(0,TR.length,...out);RPT.base=new Set(TR.map(trKey))}
 {const _ts=trSave;trSave=function(){
@@ -97,6 +98,10 @@ const rpVer=p=>{const h=typeof hdOn=='function'&&hdOn()?hdHomeParts(rpC(p)):null
 const rpLook=p=>({v:node(p),ver:rpVer(p)});
 const rpStill=(p,w)=>{const v=node(p);return typeof v=='string'&&(v===w.v||!!w.ver&&rpVer(p)===w.ver)};
 /* everything of the page's own written (the comparison made now, the writes waited for) */
+/* nothing is left in a folder of the home on the disk, hidden files and links counted (not known: taken as something) */
+async function rpBare(p){const h=typeof hdOn=='function'&&hdOn()?hdHomeParts(rpC(p)):null;if(!h)return true;
+ try{const j=await rd('fs/list?all=1&path='+encodeURIComponent(HD_ROOT+HD.acct+'/'+hdRel(h)));if(Array.isArray(j.items))return!j.items.length&&!j.more}catch(e){}
+ try{const j=await rd('home/list?acct='+encodeURIComponent(HD.acct)+'&path='+encodeURIComponent(hdRel(h)));return Array.isArray(j.items)&&!j.items.length&&!j.more}catch(e){return false}}
 async function rpSettle(){if(typeof hdOn!='function'||!hdOn())return;for(let i=0;i<3;i++){if(fsDirty){clearTimeout(fsTimer);fsFlush()}const c=HD.chain;await c;if(!fsDirty&&HD.chain===c)return}}
 async function rpRead(p){return typeof hdNeeds!='function'||!hdNeeds(rpC(p))||await hdOpen(rpC(p))}
 const rpPart=p=>typeof HD=='object'&&HD.part&&HD.part.has(node(p));
@@ -240,7 +245,10 @@ async function rpXfer(items,dest,mode,cx){const move=mode=='cut',say=cx.say;
   for(const x of B){if(x.ok){swapped++;if(move)try{favMoved(x.s,x.d)}catch(e){}op.rep.push({from:x.s,to:x.d,ent:x.ent,way:x.way,w:rpLook(x.d)});if(rpEq(x.d.slice(0,-1),dest))placed.push(x.d.at(-1))}}
   if(full)break}
  /* 4. a folder merged by a move: taken away once nothing is left in it */
- if(move)for(const x of o.dirs.slice().reverse()){const v=node(x.s),P=dirOf(x.s);if(isDir(v)&&!Object.keys(v).length&&isDir(P)&&!(typeof hdUnread=='function'&&hdUnread(v))){delete P[x.s.at(-1)];try{favMoved(x.s,x.d)}catch(e){}op.dirs.push(x.s)}}
+ const hid=[];if(move&&o.dirs.length){fsSave();await rpSettle()}
+ if(move)for(const x of o.dirs.slice().reverse()){const v=node(x.s),P=dirOf(x.s);if(isDir(v)&&!Object.keys(v).length&&isDir(P)&&!(typeof hdUnread=='function'&&hdUnread(v))){
+  if(!await rpBare(x.s)){hid.push(pName(x.s));continue}   /* (what the page does not show, .git and links: the folder stays, with them) */
+  delete P[x.s.at(-1)];try{favMoved(x.s,x.d)}catch(e){}op.dirs.push(x.s);fsSave();await rpSettle()}}
  fsSave();await rpSettle();if(rep.some(x=>x.inTrash||x.unsure)&&typeof hdRefresh=='function')try{await hdRefresh()}catch(e){}
  if(cx.mark)op.plain.forEach(x=>{x.mark=cx.mark(x.to)});
  /* 5. said */
@@ -249,6 +257,7 @@ async function rpXfer(items,dest,mode,cx){const move=mode=='cut',say=cx.say;
  let msg=m.length?m.join(' · ')+'.':'';const plus=t=>{msg+=(msg?' ':'')+t};
  if(J.cancel)plus(T_('Stopped. What was not reached is as it was.'));if(kept.length)plus(xlT('Not replaced, the old file is as it was: {w}',{w:kept.slice(0,3).map(W).join('; ')+(kept.length>3?'…':'')}));
  if(lost.length||bad.length)plus(xlT('Not done: {w}',{w:[...lost.map(x=>W(x)+' ('+T_(x.unsure?'the old file is where it was, or in the Trash':'the old file is in the Trash')+')'),...bad].slice(0,3).join('; ')}));
+ if(hid.length)plus(xlT('Hidden files were not moved. They are still in the old folder: {w}',{w:hid.slice(0,3).join(', ')+(hid.length>3?'…':'')}));
  const ok=!J.cancel&&!no.length&&!bad.length;if(!msg)msg=T_('Nothing was copied or moved.');
  if((op.plain.length||op.rep.length)&&cx.undo)cx.undo(op);
  if(move){FC.op=null;FC.items=[];FC.r=null;fcPut()}
