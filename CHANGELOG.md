@@ -6,6 +6,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 ## 1.6.5 (in progress)
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
 
+- Fixed: **The desktop shows in safe graphics mode again**, and on a computer without a graphics driver, in Chromium mode and with the Lite engine. The screen could stay black while the desktop ran behind it, also after the graphics server had stopped.
 - Changed: **The C: drive is gone on an installed Rudolf OS.** What it held is in your home: your Lua programs, Emu's game archives and Quake's data are in Home's Programs folder, and nothing was copied or lost. Paths read Home/Documents now, and a program or shortcut that names an old C:\ path still opens the same file.
 - New: **File Explorer can show hidden files where they are**, dimmed among your own: press Ctrl+H, or right-click an empty place and choose Show hidden files. You can open, copy, rename and move them or put them in the Trash, after a question that names the program they belong to when it is known. Passwords and keys stay locked.
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
@@ -49,6 +50,12 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The software display was black on Chromium and Lite; the X server without root, looked into** (plan-1.6.5 Part 8, item 3; task WM). `rudolf-display` draws Xvfb's
+  picture through the X screen's colour ramps (since 1.6.0, for Native's Night light); Xvfb leaves them unset, all 0 in QEMU, and nobody sets them on Chromium and Lite. Ramps
+  no screen can have are now taken for plain. `softpic165_t.sh`; `wm165_t.py` looks at the screen itself, at the start and after Xorg ended. Item 3's
+  write-up is docs/xorg-rootless-1.6.5.md: Xorg runs as an ordinary user with one capability in QEMU; not built, the owner decides. Its trial
+  (`xorgless165_t.py`, `xorg165-check.yml`) is in no release. The fence's two open gates (item 2) are met.
+
 - **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
   in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
   the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a
