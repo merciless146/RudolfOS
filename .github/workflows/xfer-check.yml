@@ -50,6 +50,7 @@
 #   1.6.5 Part 18 item 5, File Explorer by the keyboard (desktop/xkeys165.js): the same steps on the page (iso/qt/shell2/xkeys165_t.js), Lite
 #           (xkeys165_ci.py) and Native (iso/qt/native/xkeys165_t.js), then a real keyboard on each
 #           and its item 5 a, the address as buttons (desktop/xpath165.js): iso/qt/shell2/xpath165_t.js, iso/qt/webkit/xpath165_ci.py, iso/qt/native/xpath165_t.js
+#   1.6.5 Part 18 item 3, the toolbar (desktop/xbar165.js): iso/qt/shell2/xbar165_t.js, iso/qt/webkit/xbar165_ci.py, iso/qt/native/xbar165_t.js
 #   1.6.5 Part 18 item 7, a name that is there already: replace, skip or keep both (desktop/xsame165.js): the same steps, each step of a replace made
 #           to fail, on the page (iso/qt/shell2/xsame165_t.js), Lite (xsame165_ci.py) and Native, drawn as Chromium draws it
 #           (iso/qt/native/xsame165_t.js); rudolfd's own answers to those steps: homeapi_t.sh (43 to 45)
@@ -79,6 +80,7 @@ on:
       'desktop/xlist165.js', 'desktop/core25.js', 'desktop/styles25.css', 'iso/qt/shell2/xlist165_steps.js', 'iso/qt/shell2/xlist165_t.js', 'iso/qt/webkit/xlist165_ci.py', 'iso/qt/native/xlist165_t.js', 'iso/qt/host/fixtures/xlist_rd.py',
       'iso/qt/shell2/xlost165_steps.js', 'iso/qt/shell2/xlost165_t.js', 'iso/qt/webkit/xlost165_ci.py', 'iso/qt/native/xlost165_t.js', 'iso/qt/host/xlost165_t.sh', 'iso/qt/host/fixtures/race_shim.c', 'iso/qt/host/fixtures/fsreal.c', 'desktop/doctabs59.js',
       'desktop/xkeys165.js', 'desktop/apps25b.js', 'iso/qt/shell2/xkeys165_steps.js', 'iso/qt/shell2/xkeys165_t.js', 'iso/qt/webkit/xkeys165_ci.py', 'iso/qt/native/xkeys165_t.js',
+      'desktop/xbar165.js', 'desktop/scan62.js', 'iso/qt/shell2/xbar165_steps.js', 'iso/qt/shell2/xbar165_t.js', 'iso/qt/webkit/xbar165_ci.py', 'iso/qt/native/xbar165_t.js',
       'desktop/xpath165.js', 'iso/qt/shell2/xpath165_steps.js', 'iso/qt/shell2/xpath165_t.js', 'iso/qt/webkit/xpath165_ci.py', 'iso/qt/native/xpath165_t.js',
       'desktop/hid165.js', 'iso/qt/shell2/hid165_steps.js', 'iso/qt/shell2/hid165_t.js', 'iso/qt/webkit/hid165_ci.py', 'iso/qt/native/hid165_t.js', 'iso/qt/host/fixtures/hid_rd.py',
       'desktop/xbig165.js', 'iso/qt/shell2/xbig164_steps.js', 'iso/qt/shell2/xbig164_t.js', 'iso/qt/webkit/xbig164_ci.py', 'iso/qt/native/xbig164_t.js',
@@ -210,6 +212,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xpath165-page, retention-days: 7, path: xpath-pics, if-no-files-found: ignore}
+      - name: File Explorer's toolbar, Trusted Types enforced (1.6.5 Part 18, item 3)
+        if: always()
+        run: node iso/qt/shell2/xbar165_t.js "" $PWD/xbar-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xbar165-page, retention-days: 7, path: xbar-pics, if-no-files-found: ignore}
       - name: Hidden files where they are, a home with 100,000 of them, Trusted Types enforced (1.6.5 Part 18, item 1)
         if: always()
         run: node iso/qt/shell2/hid165_t.js "" $PWD/hid-pics
@@ -355,6 +363,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xpath165-lite, retention-days: 7, path: xpath-lite, if-no-files-found: ignore}
+      - name: File Explorer's toolbar on the Lite desktop, the steps Chromium takes, then a real mouse (1.6.5 Part 18, item 3)
+        if: always()
+        run: |
+          Xvfb :104 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p xbar-lite && cd xbar-lite && DISPLAY=:104 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xbar165_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xbar165-lite, retention-days: 7, path: xbar-lite, if-no-files-found: ignore}
       - name: Hidden files on the Lite desktop, the steps Chromium takes, then a real mouse and keyboard (1.6.5 Part 18, item 1)
         if: always()
         run: |
@@ -583,6 +599,9 @@ jobs:
       - name: File Explorer's address as buttons on the native desktop, drawn as Chromium draws it (1.6.5 Part 18, item 5 a)
         if: always()
         run: mkdir -p out/xpath && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xpath165_t.js SAME_PORT=8812 SAME_DSP=:101 sh iso/qt/native/same_t.sh $PWD/out/xpath
+      - name: File Explorer's toolbar on the native desktop, drawn as Chromium draws it (1.6.5 Part 18, item 3)
+        if: always()
+        run: mkdir -p out/xbar && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xbar165_t.js SAME_PORT=8816 SAME_DSP=:102 sh iso/qt/native/same_t.sh $PWD/out/xbar
       - name: Hidden files on the native desktop, drawn as Chromium draws them (1.6.5 Part 18, item 1)
         if: always()
         run: mkdir -p out/hid && NODE_PATH=$PWD/node_modules SAME_SCRIPT=hid165_t.js SAME_PORT=8808 SAME_DSP=:100 sh iso/qt/native/same_t.sh $PWD/out/hid
