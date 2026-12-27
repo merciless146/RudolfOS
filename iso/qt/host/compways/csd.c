@@ -1,0 +1,2 @@
+#include <gtk/gtk.h>
+int main(int c,char**v){gtk_init(&c,&v);GtkWidget*w=gtk_window_new(0);GtkWidget*h=gtk_header_bar_new();gtk_header_bar_set_title(GTK_HEADER_BAR(h),"Csd");gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(h),1);gtk_window_set_titlebar(GTK_WINDOW(w),h);gtk_window_set_default_size(GTK_WINDOW(w),400,250);gtk_container_add(GTK_CONTAINER(w),gtk_label_new("hello"));gtk_widget_show_all(w);g_print("composited %d\n",gdk_screen_is_composited(gdk_screen_get_default()));gtk_main();}
