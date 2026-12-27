@@ -28,6 +28,8 @@ from files_rd import Files
 from xlist_rd import XList
 XLIST = XList(D)   # (1.6.5 Part 18, item 4, DIR/xlist: the free space of the disk and of a drive, for File Explorer's status line: fixtures/xlist_rd.py)
 from xsame_rd import XSame
+from hid_rd import XHid
+XHID = XHid(D)   # (1.6.5 Part 18, item 1, DIR/hid: the account's hidden files: fixtures/hid_rd.py)
 XSAME = XSame(D)   # (1.6.5 Part 18, item 7, DIR/xsame: replacing a file in the account's home, each step made to fail: fixtures/xsame_rd.py)
 FILES = Files(D)   # (1.6.4, track NF, DIR/filesrd: File Explorer's own folder on the disk and the page's databases, answered as rudolfd-home.inc and api_idbm do: fixtures/files_rd.py)
 DRIVES = Drives()   # (1.6.4 Part 20, track DP, DIR/drives: opening a drive inside this computer, answered as rudolfd's mount and disks: fixtures/drives_rd.py)
@@ -234,6 +236,10 @@ class H(http.server.BaseHTTPRequestHandler):
             r = XSAME.handle(m, w, q, b)
             if r == 'gone': self.close_connection = True; return None
             if r: return self.j(r[1], r[0])
+        if rd('hid') is not None:   # (1.6.5 Part 18, item 1: fixtures/hid_rd.py)
+            r = XHID.handle(m, w, q, b)
+            if r == 'gone': self.close_connection = True; return None
+            if r: return self.j(r[1], r[0]) if isinstance(r[1], dict) else self.send(r[0], r[1], 'application/octet-stream')
         if rd('xlist') is not None:   # (1.6.5 Part 18, item 4: fixtures/xlist_rd.py)
             r = XLIST.handle(m, w, q, b)
             if r: return self.j(r[1], r[0])
