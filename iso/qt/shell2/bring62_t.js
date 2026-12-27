@@ -53,8 +53,9 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
       if (a == 'bring/cancel') { M.cancel = 1; return J({ok: true, message: 'stopping'}) }
       if (a == 'bring/found') return J(M.found);
       if (a == 'bring/import') { M.job = {name: 'bring-import', n: 0}; return J({ok: true, message: 'bringing in'}) }
-      if (a == 'home/read') { const p = sp.get('path'); s.writeHead(200, {'content-type': 'application/octet-stream'});
-        return s.end(p == '.rudolf/bring-imported.txt' ? 'Documents/letter.txt\nDocuments/From the old computer/x.com.txt\n' : /x\.com/.test(p) ? 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' : 'hello') }
+      if (a == 'home/read') { const p = sp.get('path'); if (/\/\.ssh\//.test(p)) return J({ok: false, error: 'passwords or keys are kept there: it stays locked'}, 403);   /* (1.6.5 Part 18, item 1 h) */
+        s.writeHead(200, {'content-type': 'application/octet-stream'});
+        return s.end(p == '.rudolf/bring-imported.txt' ? 'Documents/letter.txt\nDocuments/From the old computer/x.com.txt\nDocuments/From the old computer/.ssh/id_rsa\n' : /x\.com/.test(p) ? 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' : 'hello') }
       if (a == 'home') return J({ok: true, supported: false, accounts: []});
       return J({ok: true, message: 'done'}) }
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
@@ -145,6 +146,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     let m = ''; for (let i = 0; i < 40 && !/delete it when/.test(m); i++) { await wait(300); m = await pg.evaluate("document.querySelector('.brin .brim').textContent") }
     ok(`${tag} 20. ...bring/import for the account, the copy and the person (into its folders, done by the helper)`, M.calls.some(c => c == `POST bring/import?acct=${encodeURIComponent(acct.id)}&dir=${encodeURIComponent('/media/sdc1/Rudolf OS - Bring your files/Old computer 2026-11-22 10.30')}&person=Ann%20_b_`), M.calls.filter(c => /import/.test(c)));
     ok(`${tag} 21. ...the antivirus checks what came in: the EICAR file deleted and said, the rest kept`, /blocked 1/.test(m) && M.calls.some(c => /^POST home\/delete\?.*x\.com\.txt/.test(c)) && !M.calls.some(c => /^POST home\/delete\?.*letter/.test(c)) && /Documents, Pictures in Pictures/.test(m), [m, M.calls.filter(c => /home\//.test(c))]);
+    ok(`${tag} 21b. ...a file of keys, which stays locked, is said in the security log as not checked`, await pg.evaluate("JSON.stringify(ld('bd95seclog',{})).includes('Not checked: 1 of the files brought in')"), await pg.evaluate("JSON.stringify(ld('bd95seclog',{})).slice(-400)"));
     ok(`${tag} 22. ...and remembered: "brought in already"`, /brought in already/.test(await pg.evaluate("(document.querySelector('.brin .brlook').click(),new Promise(r=>setTimeout(()=>r(document.querySelector('.brin .brsets').textContent),900)))")));
   }
   // Standard's page

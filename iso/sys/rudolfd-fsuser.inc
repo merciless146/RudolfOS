@@ -109,6 +109,30 @@ static int fsu_rel_in(const char *rel, const char *const *L)
 	}
 	return 0;
 }
+/* 1.6.5 (docs/plan-1.6.5.md Part 18, item 1 h): the same list for the older requests of the account's folder (home/..., rudolfd-home.inc),
+   which name everything from that folder: REL is one of its secrets, or below one. Not the desktop's own, which it keeps through those
+   very requests: .rudolf and .Trash (in them only the secret names count, wherever they are), a large file's piece while it is written
+   (".NAME.rudolf-part": NAME may begin with "rudolf"), and the mark of C:'s move into the home. Compared as written: home_rel_ok lets no
+   ".", ".." or "//" through, and home_parent walks these very names and follows no link */
+#define FSU_TRASH ".local/share/Trash"
+static int fsu_home_locked(const char *rel)
+{
+	if (!strcmp(rel, ".cfold/.rudolf-cfold") || !strcmp(rel, "Drive C/.rudolf-cfold")) return 0;
+	if (fsu_under(rel, ".rudolf") || fsu_under(rel, ".Trash")) { rel += strcspn(rel, "/"); if (*rel) rel++; }
+	else if (fsu_rel_in(rel, FSU_HOME_DENY) || fsu_under(rel, FSU_TRASH)) return 1;
+	const char *b = strrchr(rel, '/'); b = b ? b + 1 : rel; size_t n = strlen(b), k = strlen(".rudolf-part");
+	if (*b == '.' && n > k + 1 && !strcmp(b + n - k, ".rudolf-part")) {
+		char d[4100]; snprintf(d, sizeof d, "%.*s", (int)(b - rel), rel); return fsu_secret_name(d); }
+	return fsu_secret_name(rel);
+}
+/* REL is a folder a secret is in, or may come to be in (.config, .local): moved, copied, replaced or deleted it would take the secret
+   along, to a name nobody knows, or away. The desktop's own folders likewise, as a whole */
+static int fsu_home_above(const char *rel)
+{
+	if (!*rel) return 0;   /* (the folder itself: each request says so in its own words) */
+	for (int i = 0; FSU_HOME_DENY[i]; i++) if (fsu_under(FSU_HOME_DENY[i], rel)) return 1;
+	return fsu_under(FSU_TRASH, rel) || !strcmp(rel, REC_DIR);
+}
 /* (1.6.4 Part 20, "Dual boot and other drives": an internal partition opened for another account or another sign-in, by
    rudolfd's devplug mount-internal: /media/NAME, never reached; fsu_media_deny, below, fills it as root before each request) */
 #define FSU_MAXM 16
@@ -265,8 +289,8 @@ static void fsu_open(struct req *r)
 }
 
 /* ---- the home's own Trash, seen as a folder: never by a path, for what a Linux app deleted there from a secret place has lost the name
-   it was known by, and its records say where a thing may be put back to. The Trash's own requests open it, and check each item */
-#define FSU_TRASH ".local/share/Trash"
+   it was known by, and its records say where a thing may be put back to. The Trash's own requests open it, and check each item
+   (FSU_TRASH: above) */
 /* ---- what a path may be: FSU_NO, FSU_RO or FSU_RW (as written or as it really is: the same rules) */
 static int fsu_level(const char *p)
 {
