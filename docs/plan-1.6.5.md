@@ -1447,7 +1447,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      - F6 was the desktop's own (taskbar, desktop, window): in File Explorer it is its places and its list, and Shift+F6 leaves as before.
      - For a screen reader: the row the keys are at (`aria-activedescendant`), chosen or not, its number of how many; the icon views are a list of options.
        A row is no longer a stop of its own for Tab (20,000 of them).
-     - Tests: `xkeys165_t.js` 51/51 (1/17 on main, where it cannot go on), `xkeys165_ci.py` 46/46 (Lite), `native/xkeys165_t.js` 48/48 (Native, 0.10 % of the
+     - Tests: `xkeys165_t.js` 53/53 (1/17 on main, where it cannot go on), `xkeys165_ci.py` 46/46 (Lite), `native/xkeys165_t.js` 48/48 (Native, 0.10 % of the
        pixels), in `xfer-check.yml`. With 20,000 items an arrow key takes 6 to 7 ms (6 to 7 before), a draw 22 to 29 ms (21 to 28).
 6. **Groups and size** (added 2026-12-26: both others have them).
    - a. **Group by** nothing (as today, and at first), type, modified (Today, Yesterday, Earlier this week, This month, This year, Older) or size, in

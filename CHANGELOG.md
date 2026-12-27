@@ -48,13 +48,13 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 Every change, newest first, for those who build and check Rudolf OS.
 - **File Explorer by the keyboard** (plan-1.6.5 Part 18, item 5 b, c and d; plan-1.6.4 track A2 item 14; desktop/xkeys165.js). Every redraw replaced the
   list and dropped the keyboard with it, so after a window, a folder or a tab was opened no key did anything until a click; the part that had it (the
-  list, or the places at the left) has it again after every redraw, a question, a menu and a name typed. New keys: Home, End, Page Up and Page Down;
+  list, or the places at the left) has it again after every redraw, a question, a menu, a name typed, and when the window is brought to the front. New keys: Home, End, Page Up and Page Down;
   Shift with these and the arrows for a range from where it began, Ctrl+Shift to add one; Ctrl to move without choosing, Ctrl+Space to choose or let
   go, Escape to let go of all; Left and Right in the icon views, where Up and Down go by a row; a name's first letters, typed within a second of each
   other; Ctrl+L, Alt+D and F4 (the address), Ctrl+Tab and Ctrl+Shift+Tab, F6 (the places and back; Shift+F6 on to the desktop and the taskbar, F6's work
   before), Ctrl+Shift+N. The same in the home, Recent, a search, a drive (which had only Up and Down) and a chooser (none that changes a file). A
   screen reader is told the row the keys are at, whether it is chosen, and its number; rows are no longer Tab stops one by one. Going up, the keys are
-  at the folder that was left. Help lists them. xkeys165_t.js 51/51, Lite 46/46, Native 48/48 (0.10 % from Chromium's picture), in xfer-check.yml.
+  at the folder that was left. Help lists them. xkeys165_t.js 53/53, Lite 46/46, Native 48/48 (0.10 % from Chromium's picture), in xfer-check.yml.
 - **A name that is there already: replace, skip or keep both, within the home** (plan-1.6.5 Part 18, item 7, the first of two; `desktop/xsame165.js`). A copy or
   move within the account's own files (Paste, a drag, a tab, the sidebar, the desktop) asks once, before anything is done, when a name is taken: both
   files side by side, the newer marked, said when they are the same byte for byte; Replace, Skip, Keep both, for all; two folders are merged. The
