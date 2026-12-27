@@ -55,6 +55,14 @@ Every change, newest first, for those who build and check Rudolf OS.
   before), Ctrl+Shift+N. The same in the home, Recent, a search, a drive (which had only Up and Down) and a chooser (none that changes a file). A
   screen reader is told the row the keys are at, whether it is chosen, and its number; rows are no longer Tab stops one by one. Going up, the keys are
   at the folder that was left. Help lists them. xkeys165_t.js 53/53, Lite 46/46, Native 48/48 (0.10 % from Chromium's picture), in xfer-check.yml.
+- **The shared sign-in to Google, Microsoft and Dropbox, its core** (plan-1.6.5 Part 14, item 1b, step 2 of 4; `iso/sys/rudolf-oauth.c`,
+  `rudolfd-oauth-keep.inc`, `rudolfd-oauth.inc`). **Nothing offers it yet, and Rudolf OS has no ID of its own with any of the three: every sign-in answers
+  "not registered".** OAuth 2.0 with PKCE and state: the service's page opens in Oracle, the answer comes to 127.0.0.1:905, which only root can open and only
+  while a sign-in waits, to a small program of its own user (`oauth`, 961) shut in by Landlock and seccomp. The person is asked "is this you?" before anything
+  is kept; the renewal token is then sealed with a key of root's and put in the account's keyring, where the account's own programs find nothing of use.
+  No request of rudolfd's answers with a token: a program that needs one gets it over a socket pair root makes for it. Renewed, given back, forgotten;
+  Google's other sign-ins of the same person are not ended by it. `rudolf-davfs`'s network and confinement code moved to `rudolf-netprog.h`, shared, as it
+  was. Tests against stand-ins only: `oauth165_t.sh`, `oauthfuzz165_t.sh`, workflow "Shared sign-in".
 - **A name that is there already: replace, skip or keep both, within the home** (plan-1.6.5 Part 18, item 7, the first of two; `desktop/xsame165.js`). A copy or
   move within the account's own files (Paste, a drag, a tab, the sidebar, the desktop) asks once, before anything is done, when a name is taken: both
   files side by side, the newer marked, said when they are the same byte for byte; Replace, Skip, Keep both, for all; two folders are merged. The

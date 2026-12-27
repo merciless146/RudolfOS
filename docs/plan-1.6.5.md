@@ -741,7 +741,8 @@ a current one mounts. Its confinement cannot be written without running it, so n
   removed.
 
 #### The shared sign-in: the design (item 1b, and Part 12's item 2; Claude, 2026-12-26)
-Written before any code, for "The order", Stage A, 5. What is marked **(to check)** no document settles; the step that says so
+Written before any code, for "The order", Stage A, 5; merged as #1552 on 2026-12-26, and corrected where building step 2 showed otherwise
+(each place says so). What is marked **(to check)** no document settles; the step that says so
 settles it. The services' rules are from their own pages, read on 2026-12-26 (the list is at the end).
 
 **In short.** Settings (later "Add a cloud…" and Dasher) asks rudolfd to begin. A small confined program, `rudolf-oauth`, makes the
@@ -765,10 +766,11 @@ seccomp, no capabilities, always on. It speaks only to the hosts in the table be
 - The usual advice is any free port (RFC 8252, 7.3). Two services do not allow it safely: Dropbox wants "the exact URI registered", and
   Microsoft says the port is ignored "*only* … for localhost redirect URIs", so not surely for 127.0.0.1. A fixed one is right for all three.
 - **Below 1024 on purpose:** only root may open such a port (`net.ipv4.ip_unprivileged_port_start`, 1024 here), so no program of an
-  account can wait there first and take the answer. The keeper opens it, without `SO_REUSEADDR` or `SO_REUSEPORT`, and hands it over as a
-  descriptor. Tried here: an ordinary user is refused the port; Chromium 159 follows a service's redirect to it.
-  **(To check, step 2: Lite's WebKit; Oracle's real tabs on all three engines; Oracle's own firewall set to "trusted only", which must
-  say what it stops before the sign-in begins.)**
+  account can wait there first and take the answer. The keeper opens it and hands it over as a
+  descriptor. (With `SO_REUSEADDR`, unlike first written here: without it the next sign-in within a minute finds the port "taken". It lets nobody in:
+  a port below 1024 is root's either way.) An ordinary user is refused the port. Chromium 159, WebKitGTK 2.52.6 and Oracle's real tabs (the real
+  shell) follow a service's redirect to it: tried in step 2. **(To check, step 4, when a page opens it: Oracle's own firewall set to
+  "trusted only", which must say what it stops before the sign-in begins.)**
 - It is open only while a sign-in waits, so there is **one sign-in at a time** on the computer; a second is told so. Port taken: said, nothing begun.
 - `localhost` is the way out if a form refuses 127.0.0.1 (Dropbox's page names only "localhost" for http). Then [::1]:905 is opened too:
   a browser may try it first. It is as safe, for the same reason.
@@ -776,13 +778,17 @@ seccomp, no capabilities, always on. It speaks only to the hosts in the table be
 **The sign-in, step by step**
 1. `POST oauth/start?service=S&use=files|mail`. rudolfd finds the client ID (Rudolf OS's or the person's own; none: 409 `noid`, said
    plainly) and starts the keeper. The answer is `{"open":"http://127.0.0.1:905/begin/N","wait":W}`, N and W random, 128 bits each.
-2. The page opens that address in Oracle. `rudolf-oauth` answers it **once**: a cookie (random, `HttpOnly`, `SameSite=Lax`, path `/signin`) and
-   a redirect to the service with `state` (256 bits), `code_challenge` (S256 of 256 random bits), `nonce`, the one use's permissions.
+2. The page opens that address in Oracle. `rudolf-oauth` answers with a cookie (random, `HttpOnly`, `SameSite=Lax`) and sends the browser to
+   `/begin/N/go`. **The first browser to come there with its cookie has the sign-in**, and is sent to the service with `state` (256 bits),
+   `code_challenge` (S256 of 256 random bits), `nonce`, the one use's permissions. In two steps, unlike first written here: Oracle's real tabs
+   load an address twice as they open (the shell stops the first load, to put its protections in, and its answer is thrown away), so an address answered
+   only once spoiled the person's own sign-in.
    Why not the service's address at once: with Lite, or Standard without its real tabs, an address goes to Chromium on its command line, which
-   every program can read (`web/open`; /proc hides nothing here). N is worthless once used, and if another program used it first
-   the person's own browser is told the sign-in is spoiled, and it ends.
+   every program can read (`web/open`; /proc hides nothing here). N is worthless once a browser has
+   the sign-in, and if another program came first the person's own browser is told the sign-in is spoiled, and it ends.
 3. The person signs in and says yes. The service sends Oracle back to `/signin/S?code=…&state=…`. Taken only if **all** hold: a GET with
-   `Host: 127.0.0.1:905`; the path of this service; one `state`, equal (compared in constant time); the cookie; for Google `iss` equal to
+   `Host: 127.0.0.1:905`; the path of this service; one `state`, equal (compared in constant time); the cookie (which never counts alone: a browser does not keep cookies apart by
+   port, so another program's page on 127.0.0.1 may see it or put one beside it; `state` decides); for Google `iss` equal to
    `https://accounts.google.com` (it always sends it); one `code`, printable, at most 2048 bytes; no `Origin`; and
    `Sec-Fetch-Mode`, where a browser sends it, `navigate`. Request at most 8 KB, 5 s, one at a time. Anything else gets 400 and changes nothing (20 of them end the sign-in).
    `error=access_denied` with the right state: "you said no".
@@ -791,7 +797,7 @@ seccomp, no capabilities, always on. It speaks only to the hosts in the table be
 5. The code is exchanged at once (Microsoft's lasts "about 1 minute"). The answer is at most 64 KB; its JSON is read by a reader of its own,
    bounded in depth and lengths, and fuzzed. **The permissions given are compared with those asked for**: Google lets a person leave some out.
 6. Whose account: Google and Microsoft say so in `id_token` (it comes straight from the token address over TLS; `iss`, `aud`, `exp` and `nonce`
-   checked), Dropbox in `users/get_current_account`. Until now nothing is kept: the tokens are in `rudolf-oauth`'s memory only.
+   checked; asked at `/common`, Microsoft's `iss` is the person's own directory's, so it has to be the one the token's `tid` names), Dropbox in `users/get_current_account`. Until now nothing is kept: the tokens are in `rudolf-oauth`'s memory only.
 7. **"Connected to Google as NAME@…: is this you?"** Keep: `POST oauth/keep?wait=W`, into the keyring. Not me, Cancel, 10 minutes gone or
    the account signed out: given back to the service and forgotten.
 
@@ -869,7 +875,7 @@ nothing deleted, nobody asked.
 | Tokens | `oauth2.googleapis.com/token` | `login.microsoftonline.com/common/oauth2/v2.0/token` | `api.dropboxapi.com/oauth2/token` |
 | Given back | `oauth2.googleapis.com/revoke` | nowhere an app can | `api.dropboxapi.com/2/auth/token/revoke`, which ends the renewal token too |
 | Secret | optional in Google's table; sent when there is one | must not be sent | not needed with PKCE |
-| Asked for also | `prompt=select_account consent` | `offline_access`, `response_mode=query` | `token_access_type=offline` |
+| Asked for also | `prompt=select_account consent` | `offline_access`, `response_mode=query`, `prompt=select_account` | `token_access_type=offline` |
 | Files | `…/auth/drive` (restricted) | `Files.ReadWrite` (Graph) | `files.metadata.read`, `files.metadata.write`, `files.content.read`, `files.content.write` |
 | Mail | `https://mail.google.com/` (restricted) | `https://outlook.office.com/IMAP.AccessAsUser.All`, `…/SMTP.Send` | none |
 | Who it is | `openid email` | `openid email profile` | `account_info.read` |
@@ -900,11 +906,28 @@ Files and mail are always two sign-ins, each asking for its own. At Microsoft it
 4. **Google's rule on browsers inside apps.** It forbids sending its sign-in to "an embedded user-agent under the developer's control". Oracle is the
    system's browser, and people sign in to Google in it already; but its real tabs are Chromium's Controlled Frames, and Rudolf OS
    puts scripts of its own into them. Google's reviewers may ask. If they refuse, the sign-in opens in the plain Chromium window
-   Rudolf OS has (`web/open`), and the design is otherwise the same. In either, no script of Rudolf OS's reads the sign-in's pages **(step 2 sees to it that Oracle's offer to save the password is off there)**.
+   Rudolf OS has (`web/open`), and the design is otherwise the same. In either, no script of Rudolf OS's reads the sign-in's pages **(step 4, which opens them, sees to it that Oracle's offer to save the password is off there)**.
 
 **The tests, beyond the task's list:** the stand-in behaves as each of the three does (Dropbox's exact address, Google's `iss` and left-out
 permission, Microsoft's new renewal token at every use); the port refused to an ordinary user; `/begin` used twice; the cookie missing; an
 entry moved between accounts; the entry read from the keyring and tried at the stand-in; two renewals at once; the disk full while a new renewal token is kept.
+
+##### Step 2 as it was built (Claude, 2026-12-26)
+Its files: `rudolf-oauth.c`; `rudolf-netprog.h` (libcurl and the confinement, moved out of `rudolf-davfs.c` as they were, so the two share one copy);
+`rudolfd-oauth-keep.inc` (the keeper, in the accounts helper, which gets `CAP_NET_BIND_SERVICE` for the port); `rudolfd-oauth.inc` (the requests);
+`rudolf-portal`'s `oauth-ID` keys and `--keyring-all oauth`; `addoauth.sh`; `/usr/share/rudolf/oauth-clients`, empty.
+- **rudolfd holds nothing.** The keeper reads the app's ID itself, so rudolfd never has a client's secret; what rudolfd reads of a sign-in is one
+  record of root's (`RUN/oauth/now`): service, use, state, the account's name.
+- **How a program gets a token:** root starts `accounts oauth-give ID USE` with one end of a socket pair as descriptor 3 and gives the program the other
+  end. `rudolf-rootd` closes everything above 2 before it starts a helper, so no request of rudolfd's can ever have one. The program sends `T` (a token) or
+  `N` (the service refused that one), and hears `A SECONDS TOKEN` or `E WHY`. It ends with the program or with the account's session. **For Part 14
+  item 4 and Part 12 item 1: this is the way in.**
+- **An entry that does not open** (another computer's keyring brought here, `oauth.key` lost) is listed as `unreadable`, and can only be taken away.
+- **The label in the keyring** ("Sign-in to Google (files)") has no name in it: labels are on a command line on their way there.
+- **Left for later steps:** `oauth/own` and the build's `OAUTH_CLIENTS` (3); the pages `rudolf-oauth` shows are in English, their nine languages with
+  the screens' words (4); Oracle's firewall and its offer to save a password (4); the note in the dialog that deletes an account (4). The requests are in
+  no window's list (`winapi.py`), so with rudolfd's confinement on, a page that asks is refused until step 4 adds them.
+- **Tests:** `oauth165_t.sh` (54, and 16 with a protection taken out in turn), its `OA_WEB=1` (the three engines, 12), `oauthfuzz165_t.sh`; workflow "Shared sign-in".
 
 **The steps after this one:** 2, the sign-in itself (`rudolf-oauth`, the keeper, `oauth/*`, the stand-ins); 3, "Use my own ID" and its three guides;
 4, the screens. A PR each, each reviewed by a fresh Claude session. Until Part 14 or 12 uses it, nothing offers it.
@@ -1577,7 +1600,8 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 4. **Part 1**: full measured boot. Not before a stable release has carried 1.6.4's PCR 7 step. If that is not out yet, go on with 5.
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
    computer only, the token in the keyring, renewed and given back; "Use my own ID". Reviewed by a fresh Claude session.
-   *Status, 2026-12-26 (task SI): step 1 of 4, the design, written at Part 14's end, its PR waiting on the merge; nothing is built.*
+   *Status, 2026-12-26 (task SI): step 1 of 4, the design, is merged (#1552). Step 2, the sign-in itself, is built against stand-ins and waits on
+   the merge of its PR; nothing offers it yet ("Step 2 as it was built", at Part 14's end). Next: step 3, "Use my own ID".*
 6. **Part 14**, items 2 to 7. Before Dasher: it is smaller, and File Explorer's Cloud is there already.
 7. **Part 12, Dasher**: item 1 with item 8's test server, 3, 4 and 5 (before any real account in a beta), then 6 and 7; 6b
    (end-to-end encryption) last, reviewed by a fresh Claude session: Google's review need not wait for it. Items 5 to 7 of this list come before the speed work because Google's review can only be asked for when both work.

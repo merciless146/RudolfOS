@@ -1,0 +1,3 @@
+# Rudolf OS's own IDs with Google, Microsoft and Dropbox (docs/plan-1.6.5.md Part 14, item 1b), a line each: SERVICE ID [SECRET]
+# Empty: Rudolf OS is not registered with them yet, so nobody can sign in, and Rudolf OS says so. IDs are never written here in the
+# repository (Google's terms: not in an open source project's source); the place they come from is the plan's to say.

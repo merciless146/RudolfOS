@@ -23,7 +23,8 @@
  * 1.6.0 (docs/plan-1.6.0.md Part 14): also, run by rudolfd as the signed-in account's user for Settings › Privacy ›
  * Saved passwords for apps:  rudolf-portal --keyring-list  (JSON: what the account's keyring and its Flatpak apps'
  * secrets hold, names only, never a secret) and  rudolf-portal --keyring-forget ID  (one of them removed).
- * Blitzen's developer tokens (1.6.0, Part 19):  --keyring-store KEY LABEL (stdin), --keyring-lookup KEY, --keyring-clear KEY.
+ * Blitzen's developer tokens (1.6.0, Part 19):  --keyring-store KEY LABEL (stdin), --keyring-lookup KEY, --keyring-clear KEY; the sealed
+ * sign-ins to Google, Microsoft and Dropbox the same way (1.6.5 Part 14), and all of them: --keyring-all oauth.
  * Oracle's own password manager (1.6.3, plan-1.6.3 Part 7):  --webpw list|get|set|del (the site, the user and the password on stdin).
  * 1.6.1 (plan-1.6.1 Part 26):  --keyring-fingerprints  (stdin: "B1 B2", two random bases from rudolfd) prints, for each
  * secret of the unlocked keyring and of the Flatpak apps' secrets, its length and two keyed fingerprints ("LEN H1 H2"),
@@ -965,11 +966,15 @@ static int share_key_ok(const char *k) { if (!k || strncmp(k, "share-", 6) || st
 /* 1.6.4 (docs/plan-1.6.4.md Part 20, item 8): and a cloud's sign-in, KEY cloud-ID (rudolfd's 16 hex digits for the account, the kind, the
    address and the name), application=rudolf-cloud: a WebDAV password, or the app password Nextcloud gave */
 static int cloud_key_ok(const char *k) { if (!k || strncmp(k, "cloud-", 6) || strlen(k) != 22) return 0; for (const char *c = k + 6; *c; c++) if (!((*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'))) return 0; return 1; }
-static int blz_key_ok(const char *k) { return k && (!strcmp(k, "github") || !strcmp(k, "devlink") || share_key_ok(k) || cloud_key_ok(k)); }
+/* 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): and a sign-in to Google, Microsoft or Dropbox, KEY oauth-ID, application=rudolf-oauth: what the
+   accounts helper keeps is sealed with a key of root's, so it is of no use to who reads it here. rudolf-portal --keyring-all oauth prints
+   each of them, a line each */
+static int oauth_key_ok(const char *k) { if (!k || strncmp(k, "oauth-", 6) || strlen(k) != 22) return 0; for (const char *c = k + 6; *c; c++) if (!((*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'))) return 0; return 1; }
+static int blz_key_ok(const char *k) { return k && (!strcmp(k, "github") || !strcmp(k, "devlink") || share_key_ok(k) || cloud_key_ok(k) || oauth_key_ok(k)); }
 static GVariant *blz_attrs(const char *k)
 {
 	GVariantBuilder a; g_variant_builder_init(&a, G_VARIANT_TYPE("a{ss}"));
-	g_variant_builder_add(&a, "{ss}", "application", share_key_ok(k) ? "rudolf-shares" : cloud_key_ok(k) ? "rudolf-cloud" : "rudolf-blitzen"); g_variant_builder_add(&a, "{ss}", "key", k); return g_variant_builder_end(&a);
+	g_variant_builder_add(&a, "{ss}", "application", share_key_ok(k) ? "rudolf-shares" : cloud_key_ok(k) ? "rudolf-cloud" : !strncmp(k, "oauth", 5) ? "rudolf-oauth" : "rudolf-blitzen"); if (strcmp(k, "oauth")) g_variant_builder_add(&a, "{ss}", "key", k); return g_variant_builder_end(&a);
 }
 static const char *blz_session(GDBusConnection *b, char *out, size_t n)
 {
@@ -990,7 +995,8 @@ static int blz_unlock(GDBusConnection *b, GVariant *paths)
 }
 static int keyring_blz(const char *op, const char *k, const char *label)
 {
-	if (!blz_key_ok(k)) { fprintf(stderr, "KEY: github, devlink, share-ID or cloud-ID\n"); return 2; }
+	int all = !strcmp(op, "all");
+	if (all ? !k || strcmp(k, "oauth") : !blz_key_ok(k)) { fprintf(stderr, "KEY: github, devlink, share-ID, cloud-ID or oauth-ID (all: oauth)\n"); return 2; }
 	GDBusConnection *b = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL); if (!b) { fprintf(stderr, "no session bus\n"); return 1; }
 	GError *e = NULL;
 	/* what is there now */
@@ -999,9 +1005,10 @@ static int keyring_blz(const char *op, const char *k, const char *label)
 	if (!sr) { fprintf(stderr, "the keyring: %s\n", e ? e->message : "no answer"); return 1; }
 	GVariant *un, *lk; g_variant_get(sr, "(@ao@ao)", &un, &lk); g_variant_unref(sr);
 	int rc = 1;
-	if (!strcmp(op, "lookup")) {
+	if (!strcmp(op, "lookup") || all) {
 		char ses[300]; gsize nu = g_variant_n_children(un);
 		if (!nu && g_variant_n_children(lk) && blz_unlock(b, lk)) { g_variant_unref(un); un = g_variant_ref(lk); nu = g_variant_n_children(un); }
+		if (all && !nu && !g_variant_n_children(lk)) { rc = 0; goto out; }   /* (none kept: nothing to print) */
 		if (!nu) { fprintf(stderr, g_variant_n_children(lk) ? "the keyring is locked\n" : "none kept\n"); goto out; }
 		if (!blz_session(b, ses, sizeof ses)) { fprintf(stderr, "no session with the keyring\n"); goto out; }
 		GVariant *gs = g_dbus_connection_call_sync(b, SS, "/org/freedesktop/secrets", "org.freedesktop.Secret.Service", "GetSecrets",
@@ -1009,9 +1016,9 @@ static int keyring_blz(const char *op, const char *k, const char *label)
 		if (!gs) { fprintf(stderr, "%s\n", e ? e->message : "no secret"); goto out; }
 		GVariant *m; g_variant_get(gs, "(@a{o(oayays)})", &m); GVariantIter it; const char *ip; GVariant *sec;
 		g_variant_iter_init(&it, m);
-		if (g_variant_iter_next(&it, "{&o@(oayays)}", &ip, &sec)) {
+		while (g_variant_iter_next(&it, "{&o@(oayays)}", &ip, &sec)) {
 			GVariant *val = g_variant_get_child_value(sec, 2); gsize n; const char *d = g_variant_get_fixed_array(val, &n, 1);
-			fwrite(d, 1, n, stdout); fputc('\n', stdout); rc = 0; g_variant_unref(val); g_variant_unref(sec); }
+			fwrite(d, 1, n, stdout); fputc('\n', stdout); rc = 0; g_variant_unref(val); g_variant_unref(sec); if (!all) break; }
 		g_variant_unref(m); g_variant_unref(gs); goto out;
 	}
 	if (!strcmp(op, "clear")) {
@@ -1021,14 +1028,16 @@ static int keyring_blz(const char *op, const char *k, const char *label)
 		goto out;
 	}
 	/* store: the default keyring (the login keyring, unlocked at sign-in) */
-	char line[4096]; if (!fgets(line, sizeof line, stdin)) { fprintf(stderr, "give the secret on standard input\n"); rc = 2; goto out; }
+	static char line[16386]; size_t lim = oauth_key_ok(k) ? sizeof line : 4096;   /* (a sealed sign-in is long; one longer than there is room for is refused, never cut) */
+	if (!fgets(line, (int)lim, stdin)) { fprintf(stderr, "give the secret on standard input\n"); rc = 2; goto out; }
+	if (oauth_key_ok(k) && !strchr(line, '\n')) { explicit_bzero(line, sizeof line); fprintf(stderr, "too long to keep\n"); rc = 2; goto out; }
 	line[strcspn(line, "\r\n")] = 0; if (!*line) { fprintf(stderr, "an empty secret\n"); rc = 2; goto out; }
 	char ses[300]; if (!blz_session(b, ses, sizeof ses)) { fprintf(stderr, "no session with the keyring\n"); goto out; }
 	GVariant *al = g_dbus_connection_call_sync(b, SS, "/org/freedesktop/secrets", "org.freedesktop.Secret.Service", "ReadAlias", g_variant_new("(s)", "default"), G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 10000, NULL, &e);
 	if (!al) { fprintf(stderr, "%s\n", e ? e->message : "no default keyring"); goto out; }
 	const char *col; g_variant_get(al, "(&o)", &col); if (!strcmp(col, "/")) { fprintf(stderr, "no default keyring\n"); g_variant_unref(al); goto out; }
 	GVariantBuilder pr; g_variant_builder_init(&pr, G_VARIANT_TYPE("a{sv}"));
-	g_variant_builder_add(&pr, "{sv}", "org.freedesktop.Secret.Item.Label", g_variant_new_string(label && *label ? label : share_key_ok(k) ? "Network share" : cloud_key_ok(k) ? "Cloud" : "Blitzen"));
+	g_variant_builder_add(&pr, "{sv}", "org.freedesktop.Secret.Item.Label", g_variant_new_string(label && *label ? label : share_key_ok(k) ? "Network share" : cloud_key_ok(k) ? "Cloud" : oauth_key_ok(k) ? "Sign-in" : "Blitzen"));
 	g_variant_builder_add(&pr, "{sv}", "org.freedesktop.Secret.Item.Attributes", blz_attrs(k));
 	GVariant *secret = g_variant_new("(o@ay@ays)", ses, g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, "", 0, 1),
 		g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, line, strlen(line), 1), "text/plain");
@@ -1470,6 +1479,7 @@ int main(int argc, char **argv)
 	if (argc > 1 && !strcmp(argv[1], "--keyring-fingerprints")) return keyring_fingerprints();   /* 1.6.1 (plan Part 26) */
 	if (argc > 2 && !strcmp(argv[1], "--keyring-forget")) return keyring_forget(argv[2]);
 	if (argc > 2 && !strcmp(argv[1], "--keyring-lookup")) return keyring_blz("lookup", argv[2], NULL);
+	if (argc > 2 && !strcmp(argv[1], "--keyring-all")) return keyring_blz("all", argv[2], NULL);   /* 1.6.5 (plan Part 14, item 1b) */
 	if (argc > 2 && !strcmp(argv[1], "--keyring-clear")) return keyring_blz("clear", argv[2], NULL);
 	if (argc > 3 && !strcmp(argv[1], "--keyring-store")) return keyring_blz("store", argv[2], argv[3]);
 	if (argc > 2 && !strcmp(argv[1], "--webpw")) return keyring_webpw(argv[2]);   /* 1.6.3 (plan-1.6.3 Part 7): Oracle's passwords */
