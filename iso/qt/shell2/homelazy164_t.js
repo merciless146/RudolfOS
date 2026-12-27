@@ -179,6 +179,11 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   r = await q(`(()=>{HOME.DOCUMENTS['new.txt']='new';const t=performance.now();hdSync();return Math.round((performance.now()-t)*10)/10})()`); await q('SETTLE()');
   ok(`5. a save with ${big.toLocaleString()} files on the disk: ${r} ms (every file of the home compared before: 0.7 s), the new file written`, r < 100 && m.has('Documents/new.txt'), r);
 
+  // (the desktop takes the old Drive C up into the home by itself, some seconds after the sign-in (cfold64.js cfUp): waited for here, or on a slow
+  // runner its own requests -- Drive C listed, Programs made -- fall among those counted below)
+  r = await q(`(async()=>{const t=performance.now(),d=await uuuntil(()=>USER.chome&&!CF.moving&&!HD.busy,90000);await SETTLE();return {done:!!d,ms:Math.round(performance.now()-t)}})()`);
+  ok('5b. the old Drive C is taken up into the home before the rest is counted', r.done, r);
+
   // 6. the 15 s re-read
   /* (a top folder after the first 200,000 entries of the home's walk is not in the re-read's tree at all: item 7(c) re-reads the folders
      read by themselves; this one comes before Freebuff-local) */
@@ -205,7 +210,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   ok('6d. ...a folder fs/watch tells about is left out of the 15 s re-read', r.w == 'undefined' && c.length && !c.some(x => /path=Documents(&|$)/.test(x)), {r, c});
   n0 = CALLS.length;
   r = await q(`(async()=>{fwChanged('',HD_ROOT+HD.acct+'/Documents');const ok=await uuuntil(()=>typeof HOME.DOCUMENTS['watched.txt']=='string',5000);fwStop('');return {ok:!!ok}})()`);
-  c = CALLS.slice(n0).filter(x => /home\/(tree|list)/.test(x) && !/path=(\.|Drive%20C$)/.test(x));   /* (not C:'s own fold, cfold64.js cfUp's look at Drive C, nor the Trash's, which come late on a slow runner) */
+  c = CALLS.slice(n0).filter(x => /home\/(tree|list)/.test(x) && !/path=\./.test(x));   /* (not C:'s own fold nor the Trash's, which come late on a slow runner) */
   ok('6e. ...and when it tells that the folder changed, that folder alone is read (one level), and the file comes in', r.ok && c.length == 1 && /^GET home\/list\?acct=u-ann&nodot=1&path=Documents$/.test(c[0]), {r, c});
 
   // 7. a folder not read yet renamed in File Explorer
