@@ -60,6 +60,14 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Extract selected says what it could not extract, and Cancel stops it** (the review of #1606; plan-1.6.5 Part 16, item 2; dlzip.sh). A file
+  chosen that did not come out (a name unzip lists otherwise than it writes, as BusyBox's does with names past Latin letters: "???.txt")
+  was left out without a word while the window said it was done: now "left N", which the window's summary counts. Cancel during a choice
+  of more than 200 files let every unzip still to come run to its end first (10.5 s for 5,000 files; now 35 ms). A preview that read
+  nothing of a file that holds something showed an empty text; it is an error now. A name an archive holds twice counts with its larger
+  size (it was refused as "larger than it says"). 5,000 files chosen take 1.9 s, not 11.3. dlzip161_t.sh 151/151, 12 of them new
+  (143/151 with the script before). Still open: names past Latin letters are listed as "???" by Rudolf OS's BusyBox (busybox.config:
+  CONFIG_LAST_SUPPORTED_WCHAR=767), so such a file can be extracted only with the whole archive.
 - New: one window for every archive, and one file out of a big one (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 11; `desktop/arcone165.js`,
   called by `dlzip61.js` dlZipWin and `apps25a.js` archiveApp). Archive Manager's window for an archive kept on the disk had Extract here and
   Extract to… only (no ticks, no Extract selected, no preview, no Open…), so a big archive could only be extracted whole; the page's window had no

@@ -121,7 +121,7 @@ as_user() {   # verb args...: this script again as the desktop user (never as ro
 	else /bin/sh "$0" "$@" </dev/null; fi; }
 # (1.6.5, track A2 item 11) a name as unzip's own pattern that matches only itself: its wildcards ([ ] * ?) and backslashes escaped,
 # and a first "-" (which unzip would take for an option); Info-ZIP's unzip and BusyBox's (fnmatch) read the escapes alike
-zesc() { printf '%s\n' "$1" | sed 's/[][*?\\]/\\&/g; s/^-/\\-/'; }
+ZESC='s/[][*?\\]/\\&/g; s/^-/\\-/'; zesc() { printf '%s\n' "$1" | sed "$ZESC"; }
 fail() { m=$*; [ "$KW" = ZIP ] || m=$(printf '%s' "$m" | sed "s/ZIP/$KW/g"); echo "error $m"; exit 3; }
 case "$1" in
 list) [ "$(id -u)" = 0 ] && { as_user list "$2"; exit $?; }
@@ -152,6 +152,7 @@ cat|catu) # (as root: again as the desktop user, the name behind "n:", since su 
 	# the name must be one of the archive's own, whole (never a pattern that reaches others)
 	cs=$(entries "$CZ" | CN="$CN" awk '/^e / { s = $2; sub(/^e [0-9]+ /, ""); if ($0 == ENVIRON["CN"]) { print s; f = 1; exit } } END { if (!f) print "none" }')
 	[ "$cs" != none ] || fail "That file is not in the archive."
+	[ "$cs" = 0 ] || [ "$(unzip -p "$CZ" "$(zesc "$CN")" 2>/dev/null | head -c 1 | wc -c)" -gt 0 ] || fail "That file could not be read from the archive."
 	unzip -p "$CZ" "$(zesc "$CN")" 2>/dev/null | head -c "$CL"
 	exit 0 ;;
 extract)
@@ -197,7 +198,7 @@ fi
 K=$(kind "$Z"); case "$K" in rar|rar-part) KW="RAR file";; 7z) KW="7-Zip file";; esac
 # (1.6.5, track A2 item 10) one protected by a password: said, nothing unpacked (unzip failed on it, or stopped part-way)
 if [ "$K" = no ]; then zk=$(zlocked "$Z"); case "$zk" in "0 "*|"") ;; *) fail "$(zlocked_say $zk)";; esac; fi
-U=""; trap '[ -n "$U" ] && rm -rf "$U" "$U.paths" "$U.out" "$U.st" "$U.bad" "$U".tops-* "$U".roots-* 2>/dev/null' EXIT; trap 'exit 5' INT TERM HUP
+U=""; trap '[ -n "$U" ] && rm -rf "$U" "$U.paths" "$U.out" "$U.st" "$U.bad" "$U.pat" "$U".tops-* "$U".roots-* 2>/dev/null' EXIT; trap 'exit 5' INT TERM HUP
 W=$(mktemp "$D/.unzip-list-XXXXXX") || fail "$FOLD cannot be written."
 entries "$Z" > "$W"
 why=$(sed -n 's/^unarc //p' "$W" | head -1); [ -z "$why" ] || { rm -f "$W"; fail "$(unarc_why "$why")"; }
@@ -208,11 +209,11 @@ bad=$(sed -n 's/^e [0-9]* //p' "$W" | grep -E -m1 '(^|[/\\])\.\.([/\\]|$)|^[/\\]
 [ -z "$bad" ] || { rm -f "$W"; fail "This ZIP has an entry that points outside it ($bad), so it is not extracted."; }
 # (1.6.5, track A2 item 11) Extract selected: only the files chosen are counted, and each must be one of the archive's own files
 if [ -n "$NF" ]; then
-	awk 'NR == FNR { w[$0] = 1; next } /^e / { n = $0; sub(/^e [0-9]+ /, "", n); if ((n in w) && n !~ /\/$/) { print; delete w[n] } }
-		END { k = 0; for (x in w) k++; print "missing " k }' "$NF" "$W" > "$W.sel"
+	awk 'NR == FNR { w[$0] = 1; next } /^e / { n = $0; sub(/^e [0-9]+ /, "", n); if ((n in w) && n !~ /\/$/) { if (!(n in z) || $2 + 0 > z[n]) z[n] = $2 + 0 } }
+		END { k = 0; for (x in z) printf "e %.0f %s\n", z[x], x; for (x in w) if (!(x in z)) k++; print "missing " k }' "$NF" "$W" > "$W.sel"
 	miss=$(sed -n 's/^missing //p' "$W.sel")
 	[ "${miss:-1}" = 0 ] || { rm -f "$W" "$W.sel"; fail "$miss of the files chosen are not files of this ZIP: nothing was extracted."; }
-	grep '^e ' "$W.sel" > "$W"; rm -f "$W.sel"; N=$(awk 'END {print NR}' "$W")
+	sed -n '/^e /p' "$W.sel" > "$W"; rm -f "$W.sel"; N=$(awk 'END {print NR}' "$W")
 fi
 BYTES=$(awk '/^e / {b += $2} END {printf "%.0f", b}' "$W"); BIG=$(awk '/^e / && $2 > m {m = $2} END {printf "%.0f", m}' "$W"); rm -f "$W"
 # the free space for the unpacked size first (and room to spare: DLZIP_MARGIN_KB)
@@ -225,17 +226,18 @@ RU=$(cd "$U" && pwd -P)
 # (1.6.5, track A2 item 11) the names chosen, each its own escaped pattern, 200 to one unzip (no list of names on a command line grows
 # past what one may hold); the worst of their ends is the end
 zsel() { zr=0; zk=0; set --
-	while IFS= read -r zn; do set -- "$@" "$(zesc "$zn")"; zk=$((zk+1))
-		if [ $zk -ge 200 ]; then unzip -o "$Z" "$@" -d "$U"; zx=$?; [ $zx -le $zr ] || zr=$zx; set --; zk=0; fi
-	done < "$NF"
-	if [ $zk -gt 0 ]; then unzip -o "$Z" "$@" -d "$U"; zx=$?; [ $zx -le $zr ] || zr=$zx; fi
+	while IFS= read -r zn; do set -- "$@" "$zn"; zk=$((zk+1))
+		if [ $zk -ge 200 ]; then unzip -o "$Z" "$@" -d "$U" </dev/null; zx=$?; [ $zx -le $zr ] || zr=$zx; set --; zk=0
+			{ [ $zx -ge 128 ] || [ -e "$STOP" ] || [ -e "$U.st" ]; } && return $zr; fi
+	done < "$U.pat"
+	if [ $zk -gt 0 ]; then unzip -o "$Z" "$@" -d "$U" </dev/null; zx=$?; [ $zx -le $zr ] || zr=$zx; fi
 	return $zr; }
 # no file unzip writes may grow larger than the largest the ZIP says it holds (a ZIP that lies about its sizes stops there)
 LIM=$(( BIG / 512 + 2 ))
 echo "total $N $BYTES"
 # unpack, a progress line for each file. A path unzip names outside the folder stops it (it never should: ".." and absolute
 # paths were refused above, and both unzips make links last)
-rm -f "$U.st"
+rm -f "$U.st"; [ -z "$NF" ] || sed "$ZESC" "$NF" > "$U.pat" || fail "The names chosen could not be read."   # (before the limit on what unzip may write)
 { cd "$U" && (ulimit -f $LIM 2>/dev/null; [ "$K" = no ] || exec "$UNARC" extract "$Z" "$U" ${NF:+"$NF"}; [ -z "$NF" ] || { zsel; exit $?; }; exec unzip -o "$Z" -d "$U") 2>&1; echo "rc $?"; } | { i=0; while IFS= read -r l; do
 	case "$l" in
 	*"inflating: "*|*"extracting: "*)
@@ -286,11 +288,12 @@ if [ -n "$NF" ]; then
 	find "$U" -type f | UP="$U/" awk 'NR == FNR { w[$0] = 1; next } { u = ENVIRON["UP"]; if (index($0, u) != 1) next; if (!((substr($0, length(u) + 1)) in w)) print }' "$NF" - |
 		while IFS= read -r f; do case "$f" in "$U"/*) rm -f "$f";; esac; done
 	find "$U" -mindepth 1 -depth -type d -exec rmdir {} \; 2>/dev/null
-	[ -n "$(find "$U" -type f | head -1)" ] || fail "None of the files chosen could be extracted."
+	k=$(find "$U" -type f | wc -l); [ "$k" -gt 0 ] || fail "None of the files chosen could be extracted."
+	k=$((N - k)); [ "$k" -le 0 ] || echo "left $k of the files chosen that could not be extracted"
 fi
 if [ "$M" = beside ] || [ "$M" = into ]; then
 	chmod -R go= "$U" 2>/dev/null
-	rm -f "$U.paths" "$U.out" "$U.st"
+	rm -f "$U.paths" "$U.out" "$U.st" "$U.pat"
 	if [ "$M" = beside ]; then
 		# the folder beside the ZIP, named after it: one rename, so nothing of it is there half-written
 		bn=${Z##*/}; case "$bn" in *.[Zz][Ii][Pp]|*.[Rr][Aa][Rr]|*.7[Zz]) bn=${bn%.*};; esac
@@ -323,7 +326,7 @@ if [ "$M" = beside ] || [ "$M" = into ]; then
 			mv "$e" "$L/$to" || fail "$b could not be put in that folder."
 			echo "top $to"; printf '%s\t%s\n' "$b" "$to" >> "$R"; put=$((put+1))
 		done < "$T"
-		rm -rf "$U" "$T"; U=""
+		rm -rf "$U" "$U.pat" "$T"; U=""
 		[ "$put" -gt 0 ] || fail "The ZIP holds nothing to put in that folder."
 	fi
 	echo "dest $L"
@@ -382,5 +385,5 @@ while IFS= read -r l; do
 	n=$((n+1)); b=$((b+s))
 	printf 'file %s\t%s\t%s\n' "$r" "$to" "$s"
 done < "$U.out"
-rm -rf "$U" "$U.paths" "$U.out" "$U.st"; U=""
+rm -rf "$U" "$U.paths" "$U.out" "$U.st" "$U.pat"; U=""
 echo "done $n $b"
