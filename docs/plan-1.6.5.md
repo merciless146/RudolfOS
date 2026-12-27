@@ -716,6 +716,27 @@ Who: Claude (Native's window manager), tests against Chromium's pictures as Part
 what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
 section 18 the choices for the owner to overrule. The design is merged (#1583). **The lock screen by itself is built** (its pull request 1, `comp165-lock`, 2026-12-26): no window shown over the lock screen or given its keyboard, asleep only with the lock screen drawn (its section 19; `lock165_t.sh`,
 21 checks). Next: the core, off by default. The switch and its fall-back are task CS's.
+**Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`):** `iso/qt/native/comppics165_t.js`
+run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments), in
+`.github/workflows/comppics165-check.yml` for 1920x1080 and 1366x768, light and dark (four jobs, pictures kept 7 days, no
+recordings committed). It measures Chromium's Fade and Zoom stills at seven moments (three runs, worst difference) and pace
+(one 60 fps recording per kind, five runs, spread of changed frames, longest stop and whole length); shadows and see-through at
+rest; a pop-up replaced by another (volume, network, clock; two right-click menus) frame by frame; and Native only: Print Screen,
+full-screen opening and closing, and the lock screen with windows, menu and toast open. Native is compared with `same_t.js`
+tolerance and the 2 % limit, never looser, and gives PASS, FAIL or WAITS ("waits for the compositor"); a listed WAITS that passes
+says "passes now, take it off the list" and fails, and a passing case that stops passing fails; `COMP165=1` starts Native with
+`RUDOLF_NATIVE_COMP=1` and nothing may WAIT. What waits now: Fade and Zoom stills at the listed moments where Native has no
+compositor (the lists `WAIT_STILL` and `WAIT_STILL_ENV` in the test), Fade/Zoom pace where Native's timing differs (`WAIT_PACE_BASE`
+and `WAIT_PACE_ENV`), three text-moved cases (`a2/menu-text-moved`, `a2/start-text-moved`, `a2/popup-text-moved`), both pop-up
+cases (`a3/vol-net-clock`: Native draws partial frames; `a3/menus-two`: a right-click in the window's shadow margin closes the menu
+and is eaten), and `c/fullscreen` (desktop leaked while the full-screen window opens). `c/printscreen`, `c/lock` and the rest pass.
+**What a pull request runs, and what is left (Claude's review, 2026-12-27):** the parts that hold on any machine (`a2,a3,c`: on two busy
+cores the same in four environments). The stills and the pace are started by hand: there Chromium's own five pace runs differed by more
+than the test allows ("the check itself did not hold", 10 of 20 kinds), and in one still run the test's held clock left a closed
+window's frame on the screen for every case after it (alone, the same cases were right; Native ends a transition by the clock, which
+never stands still outside the test). For task CD, before `COMP165=1` can pass: Native's `cls` stills are the closed desktop at every
+moment, never a held one, so the compositor's own closing has to be held there; and `cmd_fs` takes a picture without the desktop
+in it as full screen, also a black one. Mended in the review: the taskbar's strip in `cmd_fs` was the whole screen but its top.
 
 ### Part 12. Dasher: Rudolf OS's own email app (the owner, 2026-12-21)
 The owner, 2026-12-21: "Would an E-mail service for Rudolf be possible?", then, of the two kinds offered (an app for one's own
@@ -1317,6 +1338,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    the steps of `iso/qt/shell2/xkeys165_steps.js`.
    From Part 18's item 5 a (task FX, 2026-12-26): the address as buttons, their lists (which scroll: more than a menu's 24 rows), "…", the text box at the empty rest and
    at Ctrl+L. The test to pass: the steps of `iso/qt/shell2/xpath165_steps.js`.
+   From Part 18's item 3 (task FX, 2026-12-27): the toolbar on one line: what cannot act greyed (pressed, it says why), the words and then the last buttons giving
+   way to the width, the ⋯ menu with Copy in from…, Copy out to… and Show hidden files. The test to pass: the steps of `iso/qt/shell2/xbar165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
@@ -1643,7 +1666,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      - Tests: `fshid165_t.sh` 34 to 36 (and their five checks taken out), `hid165_steps.js` 31 to 38, winec165_t 1, 9 to 15.
    - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
    - f. **Where it stands** (task FH): the design (below) and rudolfd's part (c) are in main (#1562), a, b, e and the page's part of c too (#1584,
-     `desktop/hid165.js`), d too (#1590). h too (#1604). Left: i (branch fx165-hidden-drop, the owner, 2026-12-27: "Close it"); with its merge item 1 is done.
+     `desktop/hid165.js`), d too (#1590). h too (#1604). i too (#1608). Left: j (branch fx165-icon-links); with its merge item 1 is done.
      - As built, where the design left it open: the switch is in the right-click menu of an empty place (task FX's toolbar menu may take
        `HK.item()`); **locked rows cannot be cut, renamed or dropped on**, and rudolfd is asked whether a folder may go before any question is put. A
        listing is asked for again when fs/watch tells of its folder, after a change made here, at F5, and when the window is used (at
@@ -1730,6 +1753,14 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      fx165-hidden-drop), for a fresh Claude session's review. The same list, by `fsu_home_locked`, for a file of the account's home under each of its names and
      through Flatpak's document portal: refused ("locked"), and the desktop says "passwords or keys are kept there, so it stays locked". So such a file dragged
      onto the desktop is not copied there; a person who wants a copy makes it in a Linux app. Other hidden files and drives as before. `drop161_t.sh` 21 to 23.
+   - j. **A program's icon, and `download/NAME`** (`rudolfd.c`; found while i was built; the owner, 2026-12-27: "Yes, test it and fix if real"). **Built** (branch
+     fx165-icon-links), for a fresh Claude session's review. Both are read from folders the account's own programs write in, and a link there was followed.
+     - `debian/icon` (`deb_icon_open`): a picture by its name, a regular file, and in one of the icons' own places as the kernel has the file held open. Links
+       are still followed, since icon themes are full of them; in the account's home one may lead to another picture of the person's, never to a locked name.
+     - `download/NAME` (old links; no window asks for it): opened as `dl/link` opens a file, never through a link, and never as a page of the desktop's.
+     - Its review (Claude, 2026-12-27) mended two icons it would have lost: every Debian program's when Debian is kept in the encrypted folder
+       (`/persist/debian` is a link then, so its real place is asked: `deb_real`), and one whose package keeps the picture in `/usr/lib`.
+     - Tests: `iconlink165_t.sh` 19/19 (honest links, 25 dishonest ones, pipes and devices, the encrypted folder; each of 9 checks taken out in turn).
 2. **The sidebar holds places only** (3). Today: eight sections, three actions among the places, and a paragraph about disc drives.
    - a. "Add a cloud…", "Import a folder…" and "Export selection to a folder…" move to the toolbar's ⋯ menu and the right-click menu
      (Add a cloud… also stays as the one line of an empty Cloud section, as Windows' "Add a network location").
@@ -1746,6 +1777,18 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      version keeps the two words, where they are true.
    - c. In a window narrower than its buttons the words go first (the icons stay, each with its hover text and its name for screen
      readers), then the last buttons into ⋯. Nothing is ever cut off.
+   - **Built (task FX, 2026-12-27, branch fx165-order-toolbar).** `desktop/xbar165.js`; files25.js's buttons and what they do are as they were.
+     - a: greyed by what is selected, copied, undoable and by the place, everywhere (Recent, a drive, a read-only place, another account's folder, hidden files).
+       A greyed button is still there for the keyboard and a screen reader (aria-disabled), and pressed it says why. **Scan** is the scanner's, not the
+       antivirus's: it puts a scan into the folder, so it goes by the place, not by what is selected (the text above took it for the other).
+     - b: "Copy out to…" asks for a folder and puts the files there under their own names; "Download" put a copy, in small letters and as a ZIP when there
+       were several, into Downloads without asking. **Found and mended with it:** "Export selection to a folder…" (the same code) wrote over a file of the
+       same name without a word, and made every name small letters: it takes a free name now ("Notes (2).txt"), also where a and A are one name.
+     - c: one line at every width; the words go a group at a time from the right (Preview and Split; Undo to Scan; Cut to Delete; New), then the last buttons, the
+       sorting and the view as rows of the ⋯ menu. ⋯ also has Show hidden files. One stop for Tab, the arrows go along it.
+     - Left: item 2 takes "Import a folder…" and "Export selection to a folder…" out of the sidebar (the first into ⋯, the second is Copy out to…).
+     - Tests: `xbar165_t.js` 41/41 (1/12 on main, where it cannot go on), `xbar165_ci.py` 29/29 (Lite), `native/xbar165_t.js` 31/31 (Native, 0.57 and 0.35 % of
+       the pixels), in `xfer-check.yml`. In a folder of 20,000 a draw takes 37 to 38 ms (40 to 45 before), an arrow key 6 to 9 ms.
 4. **The status line and the list** (5).
    - a. **The free space of the disk the folder is on** ("7 items · 174 GB free of 238 GB"), from the request Storage already uses. Today it
      says "Storage: 67.55 MB of 9.6 GB used", the browser's own store, which is nothing the person has (the same fault as 1.6.4's F3 in

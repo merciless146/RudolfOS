@@ -7,13 +7,15 @@ on:
     branches: ['lsmarks164']
     paths: ['desktop/base_v24.html', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'iso/qt/native/same_rd.py', 'iso/qt/native/lsrace164_t.js', 'iso/qt/native/lsrd165_t.py', '.github/workflows/lsrace164-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/base_v24.html', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'iso/qt/native/same_rd.py', 'iso/qt/native/lsrace164_t.js', 'iso/qt/native/lsrd165_t.py', '.github/workflows/lsrace164-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   engines:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

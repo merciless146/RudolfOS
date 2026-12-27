@@ -6,13 +6,15 @@ on:
     branches: ['power-menu']
     paths: ['desktop/power63.js', 'desktop/core25.js', 'desktop/base_v24.html', 'iso/qt/shell2/power63_t.js', '.github/workflows/power63-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/power63.js', 'desktop/core25.js', 'desktop/base_v24.html', 'iso/qt/shell2/power63_t.js', '.github/workflows/power63-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   power:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

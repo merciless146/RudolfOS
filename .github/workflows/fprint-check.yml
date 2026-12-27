@@ -15,6 +15,7 @@
 name: Fingerprint readers check
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-fprint.c', 'iso/sys/rudolfd-fprint.inc', 'iso/sys/rudolfd.c', 'iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-users.inc',
       'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolf-rootd.c', 'iso/sys/rudolf-rootd-confine.h', 'iso/systools/mkfprint.sh',
       'iso/systools/ci_release.sh', 'iso/qt/host/fprint163_t.sh', 'iso/qt/host/fixtures/fpapi.c', 'iso/qt/host/fixtures/vfinger.py',
@@ -27,10 +28,11 @@ on:
       serial: {description: 'A release to test (its serial); empty: the newest beta', required: false, default: ''}
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -40,6 +42,7 @@ jobs:
       - name: rudolfd's fingerprint requests and the fprint helper, with libfprint's virtual reader
         run: sudo sh iso/qt/host/fprint163_t.sh | tee fprint163.txt; grep -q ' passed$' fprint163.txt && ! grep -q '^FAIL' fprint163.txt
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -49,6 +52,7 @@ jobs:
       - name: The page's side
         run: node iso/qt/shell2/fprint63_t.js
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -58,6 +62,7 @@ jobs:
       - name: Native's lock screen with a finger (a stand-in rudolfd)
         run: sh iso/qt/host/nativefp163_t.sh
   prompt:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -67,6 +72,7 @@ jobs:
       - name: The native apps' administrator prompt with a finger (a stand-in rudolfd)
         run: sh iso/qt/host/fpuiprompt63_t.sh
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -103,6 +109,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: fprintq164, retention-days: 7, path: "run/fprintq164.txt\nrun/fprintq*/qemu.log\nrun/fprintq*/*.png"}
   size:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

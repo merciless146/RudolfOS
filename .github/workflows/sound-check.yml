@@ -13,15 +13,19 @@ name: Sound check
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/hotkey',
+    paths: &pushpaths ['iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/hotkey',
       'iso/sys/root/usr/lib/rudolf/bluetooth', 'iso/qt/host/btphone164_t.sh',
       'iso/qt/host/sound164_t.sh', 'iso/qt/host/sound164_q.py', 'iso/qt/host/fixtures/toneclean.py', 'iso/qt/host/soundplug_t.sh', '.github/workflows/sound-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -41,6 +45,7 @@ jobs:
           sh iso/qt/host/micuse59_t.sh
 
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:

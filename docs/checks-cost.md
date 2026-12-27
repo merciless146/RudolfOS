@@ -91,6 +91,11 @@ publishers or the sweep, not checks, and are left alone.
    cancels every queued or running run of that pull request's head branch. It checks nothing out, runs none of the pull
    request's code, and its token is `actions: write` only. The 1,742 runs that worked past their pull request's close, and
    the 122 that were still queued, are what it is for.
+   **(2026-12-27)** Its job waits for a runner behind the runs it is to cancel, so with a long queue it came too late: 708 runs of
+   merged pull requests were queued or running at once, cancelled by hand. Now each check stops its own runs the moment the pull
+   request closes, and no runner is needed: it also starts on `closed`, in the concurrency group of its earlier runs, with every job
+   skipped. `iso/systools/closedruns.py` says what a workflow needs and writes it (`--update`); the Full sweep check runs it, so a new
+   workflow without it fails there. pr-closed-cancel.yml stays for what that does not reach (its head says which).
 2. **`blitzen-windows.yml` gets the group every other check has**, so a new push cancels the build of the one it replaced.
 3. **The measure is printed weekly** by `full-sweep.yml`'s `cost` job (Saturdays with the sweep, or mode `cost` by hand),
    into the run's summary, so the queue's state is visible without an agent measuring it again.

@@ -9,6 +9,7 @@ name: System extensions check
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rpk.c', 'iso/sys/root/usr/lib/rudolf/sysext', 'iso/sys/root/usr/lib/rudolf/usbprint', 'iso/sys/rudolf-print.c',
       'iso/sys/root/usr/lib/rudolf/selftest', 'iso/pkgtools/rpk-tool.py', 'iso/ext/**', 'iso/systools/mkext.sh', 'iso/systools/baseabi.sh',
       'iso/qt/host/sysext60_t.sh', 'iso/qt/host/extfile164_t.sh', 'iso/qt/host/extfile164_qemu.py', 'iso/initramfs/init', 'iso/boot/sb/loader/entries/**', 'iso/sys/rudolfd-fresh.inc', 'iso/qt/host/extrel163_t.sh', 'iso/qt/host/extupdate163_t.sh', 'iso/sys/rudolf-update.c', 'iso/sys/rudolf-updates.c', 'iso/qt/host/gpudrv163_t.sh', 'iso/qt/host/fixtures/gpuapi.c', 'iso/sys/root/usr/lib/rudolf/gpudriver', 'iso/qt/host/usbprint60_t.sh', 'iso/qt/host/fixtures/sysextapi.c', 'iso/qt/host/fixtures/printuri.c', '.github/workflows/sysext-check.yml',
@@ -16,10 +17,11 @@ on:
       'desktop/sysext60.js', 'iso/sys/apps/settings_upd.c', 'iso/qt/shell2/extfile164_t.js', 'iso/qt/shell2/sysext60_t.js']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -39,6 +41,7 @@ jobs:
       - name: "extfile164_t.sh (1.6.4 Part 2: an extension from a file: rpk sysext-look, rpk ext add, rudolfd's sysext/file)"
         run: sudo sh iso/qt/host/extfile164_t.sh
   page:
+    if: github.event.action != 'closed'
     # 1.6.4 Part 2: Settings › Update and recovery › System extensions on the page, with a stand-in rudolfd (its Install from a
     # file…: a refused file, a good one shown, Install with the administrator's password, a standard account and Guest, Cancel)
     runs-on: ubuntu-24.04
@@ -52,6 +55,7 @@ jobs:
       - name: "Install from a file… (extfile164_t.js)"
         run: node iso/qt/shell2/extfile164_t.js
   qemu:
+    if: github.event.action != 'closed'
     # 1.6.4 Part 2: the newest release's own kernel (its squashfs, loop devices and overlayfs) with a BusyBox stand-in for the
     # base, a real ext4 data drive kept between five starts, extensions signed with a throwaway key made in the check
     runs-on: ubuntu-24.04

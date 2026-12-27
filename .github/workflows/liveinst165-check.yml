@@ -6,13 +6,15 @@ name: The live start's question (1.6.5)
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/keep29.js', 'desktop/fde64.js', 'desktop/beside63.js', 'desktop/bring62.js', 'desktop/settings25.js', 'desktop/styles25.css', 'iso/qt/shell2/liveinst165_*', 'iso/qt/shell2/install163_t.js', 'iso/qt/webkit/liveinst165_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/sb/liveinst165_q.py', '.github/workflows/liveinst165-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -29,6 +31,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: liveinst165-page, retention-days: 7, path: out, if-no-files-found: ignore}
   lite:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -46,6 +49,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: liveinst165-lite, retention-days: 7, path: out/*.png, if-no-files-found: ignore}
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

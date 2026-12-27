@@ -29,7 +29,7 @@ ok('1d. every swept workflow\'s token reads only', not bad, bad)
 sec = [w['file'] for w in sw if re.search(r'environment:|\$\{\{\s*secrets\.', open(os.path.join(fs.WF, w['file'])).read())]
 ok('1e. the one swept workflow naming a secret keeps it to a push (keyswitch-check: its signing-key job)', sec == ['keyswitch-check.yml'], sec)
 ks = yaml.safe_load(open(os.path.join(fs.WF, 'keyswitch-check.yml')))['jobs']['signing-key']
-ok('1f. ... and that job runs only on a push, never on the sweep\'s dispatch', ks.get('if') == "github.event_name == 'push'", ks.get('if'))
+ok('1f. ... and that job runs only on a push, never on the sweep\'s dispatch', ks.get('if') == "github.event.action != 'closed' && (github.event_name == 'push')", ks.get('if'))
 nd = [w['file'] for w in ws if 'no workflow_dispatch' in w['reason']]
 ok('1g. every check can be dispatched (none left out for want of workflow_dispatch)', not nd, nd)
 nt = {w['file']: w['no_timeout'] for w in sw if w['no_timeout']}

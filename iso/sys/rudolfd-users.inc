@@ -573,6 +573,15 @@ static int au_home_has(const char *p, const char *sub)
 	free(ev); return ok;
 }
 
+/* 1.6.5: P is below the signed-in account's Linux home: *rel, the rest of it */
+static int au_home_rel(const char *p, const char **rel)
+{
+	if (!au_on || !p) return 0;
+	char *ev = slurp(AU_ENV, NULL), *h = ev ? strstr(ev, "\nHOME=") : NULL; int ok = 0;
+	if (h) { h += 6; h[strcspn(h, "\n")] = 0; size_t l = strlen(h); ok = *h == '/' && l > 1 && !strncmp(p, h, l) && p[l] == '/' && p[l + 1]; if (ok) *rel = p + l + 1; }
+	free(ev); return ok;
+}
+
 /* GET accounts/users: each account's Linux user (System health) */
 static void api_account_users(struct req *r)
 {

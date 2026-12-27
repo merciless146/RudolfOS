@@ -63,6 +63,8 @@ def _perm_writes(p):
 
 def _runs_on_dispatch(job):
     cond = str(job.get('if', '')).replace('${{', '').replace('}}', '').strip()
+    m = re.fullmatch(r"github\.event\.action != 'closed' && \((.*)\)", cond)   # (closedruns.py's gate: true on a dispatch)
+    cond = m[1].strip() if m else cond
     return cond not in ("github.event_name == 'push'", 'github.event_name == "push"')
 
 

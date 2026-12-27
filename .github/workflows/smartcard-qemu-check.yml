@@ -12,16 +12,18 @@ on:
   push:
     paths: ['iso/qt/host/vpiv.py', 'iso/qt/host/vpiv_t.py', 'iso/qt/sb/sc161_t.py', '.github/sc161-run.txt', '.github/workflows/smartcard-qemu-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/qt/host/vpiv.py', 'iso/qt/host/vpiv_t.py', 'iso/qt/sb/sc161_t.py', 'iso/systools/ci_release.sh', 'iso/sys/root/usr/lib/rudolf/smartcard', 'iso/sys/rudolfd-smartcard.inc', 'desktop/sc60.js', '.github/workflows/smartcard-qemu-check.yml']
   workflow_dispatch:
     inputs:
       serial: {description: 'A release to test (its serial); empty: the newest beta', required: false, default: ''}
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -31,6 +33,7 @@ jobs:
       - name: A virtual PIV card through vpcd, OpenSC, smartcard and NSS
         run: sudo python3 iso/qt/host/vpiv_t.py | tee vpiv.txt; grep -q ' passed$' vpiv.txt && ! grep -q '^FAIL' vpiv.txt
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

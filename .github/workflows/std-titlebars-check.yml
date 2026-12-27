@@ -6,14 +6,18 @@
 name: Standard's title bars check
 on:
   push:
-    paths: ['desktop/xframe62.js', 'desktop/linux26.js', 'desktop/web25.js', 'desktop/shell25.js', 'desktop/titlebar59.js', 'iso/sys/rudolf-display.c', 'iso/sys/rudolfd.c', 'iso/qt/host/xframe162_t.sh', 'iso/qt/host/xframe162_t.js', 'iso/qt/host/xfask162_t.sh', 'iso/qt/host/xfask162_t.js', 'iso/sys/rudolf-native.c', 'iso/qt/host/fixtures/xwmclient.c', 'desktop/onebar64.js', 'iso/qt/shell2/onebar64_t.js', '.github/workflows/std-titlebars-check.yml']
+    paths: &pushpaths ['desktop/xframe62.js', 'desktop/linux26.js', 'desktop/web25.js', 'desktop/shell25.js', 'desktop/titlebar59.js', 'iso/sys/rudolf-display.c', 'iso/sys/rudolfd.c', 'iso/qt/host/xframe162_t.sh', 'iso/qt/host/xframe162_t.js', 'iso/qt/host/xfask162_t.sh', 'iso/qt/host/xfask162_t.js', 'iso/sys/rudolf-native.c', 'iso/qt/host/fixtures/xwmclient.c', 'desktop/onebar64.js', 'iso/qt/shell2/onebar64_t.js', '.github/workflows/std-titlebars-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

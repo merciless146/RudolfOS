@@ -4,6 +4,7 @@
 name: Blitzen for Windows
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['windows/**', 'desktop/blitzpacks26.js', 'desktop/blk2lua26.js', 'iso/trusted-keys.txt', '.github/workflows/blitzen-windows.yml']
   push:
     branches: [main]
@@ -14,10 +15,11 @@ permissions:
 # (1.6.4: the one check that had no concurrency group, so a new push left the last push's build running: it builds on a pull
 #  request and publishes on main, and main's run is never cancelled -- the release it uploads must not be cut in half)
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   stage1:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
@@ -37,6 +39,7 @@ jobs:
         with: {name: stage1, path: Blitzen-Plus-Stage1.zip}
 
   app:
+    if: github.event.action != 'closed'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -65,7 +68,7 @@ jobs:
 
   release:
     needs: [stage1, app]
-    if: github.event_name != 'pull_request'
+    if: github.event.action != 'closed' && (github.event_name != 'pull_request')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}

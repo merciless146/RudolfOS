@@ -10,15 +10,17 @@ on:
   push:
     branches: ['inspect164*']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/shell/shell.js', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolf-webkit.c', 'iso/qt/host/inspect164_lite_t.py', 'desktop/inspect64.js', 'desktop/tabs26.js', 'desktop/viewsource63.js', 'desktop/linkmenu64.js',
       'desktop/tools56.js', 'iso/qt/host/inspect164_t.js', 'iso/qt/shell2/inspect164pg_t.js', '.github/workflows/inspect164-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   chromium:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -34,6 +36,7 @@ jobs:
           sudo snap install chromium >/dev/null && snap list chromium
           xvfb-run -a -s "-screen 0 1280x800x24" node iso/qt/host/inspect164_t.js /snap/bin/chromium
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -45,6 +48,7 @@ jobs:
           (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
           for t in inspect164pg_t.js linkmenu164_t.js viewsource163_t.js; do echo "== $t"; xvfb-run -a node iso/qt/shell2/$t || exit 1; done
   lite:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

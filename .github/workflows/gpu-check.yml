@@ -9,13 +9,15 @@ on:
   push:
     paths: ['iso/systools/addgpu.sh', 'iso/qt/host/vaapi164_t.sh', 'iso/systools/layercheck.sh', 'iso/systools/chromium_fetch.sh', 'iso/systools/ci_release.sh', 'iso/mkrootfs.sh', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/systools/addnvk.sh', 'iso/qt/host/gpu163_t.sh', 'iso/qt/host/gpudec163_t.sh', 'iso/qt/host/gfxauto163_t.sh', 'iso/qt/host/startsafe163_t.sh', 'iso/sys/rudolf-screen.c', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/selftest', 'iso/qt/host/selftest_t.sh', '.github/workflows/gpu-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/systools/addgpu.sh', 'iso/qt/host/vaapi164_t.sh', 'iso/systools/layercheck.sh', 'iso/systools/chromium_fetch.sh', 'iso/systools/ci_release.sh', 'iso/mkrootfs.sh', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/systools/addnvk.sh', 'iso/qt/host/gpu163_t.sh', 'iso/qt/host/gpudec163_t.sh', 'iso/qt/host/gfxauto163_t.sh', 'iso/sys/rudolf-screen.c', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/selftest', 'iso/qt/host/selftest_t.sh', '.github/workflows/gpu-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   drivers:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -25,6 +27,7 @@ jobs:
       - name: addgpu.sh into a seeded base layer tree
         run: sudo sh iso/qt/host/gpu163_t.sh
   decoding:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

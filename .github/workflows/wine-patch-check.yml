@@ -16,13 +16,15 @@ name: Rudolf's Wine patches
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/wine/**', '.github/workflows/wine-patch-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   patches:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     container: debian:trixie
     timeout-minutes: 330

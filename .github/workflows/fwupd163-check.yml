@@ -5,14 +5,16 @@ name: The firmware list (read-only)
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-fwupd.c', 'iso/sys/rudolfd-fw.inc', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-rootd.c', 'iso/sys/rudolf-rootd-confine.h',
       'iso/qt/host/fwupd163_t.sh', 'iso/qt/host/fixtures/fwapi.c', '.github/workflows/fwupd163-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   fwupd:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

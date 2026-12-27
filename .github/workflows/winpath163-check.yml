@@ -10,13 +10,15 @@ on:
     branches: ['winepath*']
     paths: ['iso/sys/rudolf-debian.c', 'iso/qt/host/winpath163_t.sh', '.github/workflows/winpath163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-debian.c', 'iso/qt/host/winpath163_t.sh', '.github/workflows/winpath163-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   launch:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     # (1.6.3: the test makes a mount namespace of its own -- unshare -m, then tmpfs and bind mounts, its own
     # "this computer" -- and a container that may not unshare stopped it at its first line ("unshare: Operation not

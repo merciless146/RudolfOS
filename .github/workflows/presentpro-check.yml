@@ -8,6 +8,7 @@ name: PresentPro (1.6.3)
 # screenshots yet: the comparison against the web PresentPro comes with the step that makes every one of its views.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - 'iso/sys/apps/presentpro.c'
       - 'iso/sys/apps/mkpresentpro.py'
@@ -32,11 +33,12 @@ on:
       - '.github/workflows/presentpro-check.yml'
   workflow_dispatch:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 permissions: {contents: read}
 jobs:
   presentpro:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
