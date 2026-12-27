@@ -590,3 +590,12 @@ html.dark .ssbar{background:#1e293b}html.dark .ssq{background:#0f172a;border-col
 .own165b .own165n{opacity:.75;font-size:12px}.own165b label{display:flex;flex-direction:column;gap:3px;margin:10px 0 0}.own165b input{width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--bd);border-radius:4px;padding:3px 6px}.own165r{display:flex;gap:6px}.own165r button{flex:none}
 .own165f{flex:none;padding:6px 18px 14px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.own165f .own165m{margin:0 0 6px;padding:0;text-align:left;min-height:19px}.own165m span+span{margin-left:5px}
 .own165f>div{display:flex;gap:6px;flex-wrap:wrap}.own165f>div>span{flex:1}
+/* 1.6.5 (Part 14, item 1b, step 4): Connected services (signin165.js) */
+.oas165{display:flex;flex-direction:column;height:100%;box-sizing:border-box;font-size:13px;line-height:19px}
+.oas165b{flex:1;min-height:0;overflow:auto;padding:14px 18px 6px}.oas165b p{margin:0 0 4px;overflow-wrap:anywhere}.oas165b>p{margin:0 0 8px}.oas165b h4{margin:14px 0 4px}
+.oas165r{display:flex;gap:12px;align-items:flex-start;padding:8px 0}.oas165r>div{flex:1;min-width:0}.oas165r>span{flex:none;max-width:45%;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.oas165b>.oas165r+.oas165r,.oas165s+.oas165s{border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.oas165s{padding:10px 0}.oas165s .oas165r{padding:6px 0 6px 12px}
+.oas165 .oas165n,.oas165 .oas165w{font-weight:600}.oas165w{font-size:16px;line-height:24px}.oas165q p{margin:0 0 10px}
+.oas165f{flex:none;padding:6px 18px 14px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.oas165f .oas165m{margin:0 0 6px;padding:0;text-align:left;min-height:19px;overflow-wrap:anywhere}.oas165m span+span,.oas165m .oas165l{margin-left:6px}
+.oas165 .bad{color:#b91c1c}html.dark .oas165 .bad{color:#fca5a5}
+.oas165k{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}

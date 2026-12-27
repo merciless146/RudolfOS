@@ -392,6 +392,16 @@ static void rekey_row(void)
 	c_line(c, 0); GtkWidget *a = rui_button("Make a new file key…", 0); g_signal_connect(a, "clicked", G_CALLBACK(on_rkb), NULL); gtk_widget_set_sensitive(a, can); c_add(c, a, 0, 0, 0); p_label_named("rkb", a);
 }
 
+/* ================================================================== Connected services (signin165.js: the row, and its window in a page of one action) */
+/* (only when something here uses a sign-in to Google, Microsoft or Dropbox: rudolfd-oauth.inc's OAUTH_OFFER, empty today) */
+static void on_oasb(GtkButton *b, gpointer d) { (void)b; (void)d; rui_shell(SW, "storgo signins"); set_note("storgo signins"); }
+static void oas_row(void)
+{
+	int st = 0; RuiJ *s = req("oauth?offer=1", NULL, &st), *o = s && st == 200 && jb(s, "ok") ? rui_jprop(s, "offer") : NULL; int n = o && rui_jtype(o) == 4 ? rui_jlen(o) : 0; rui_jfree(s); if (n < 1) return;
+	Cell *c = p_r2("Connected services"); p_label_named("oast", c_msg_m(c, "Google, Microsoft and Dropbox accounts that apps on this computer may use.", 5, 0, 0));
+	c_line(c, 0); GtkWidget *a = rui_button("Connected services…", 0); g_signal_connect(a, "clicked", G_CALLBACK(on_oasb), NULL); c_add(c, a, 0, 0, 0); p_label_named("oasb", a);
+}
+
 /* ================================================================== Files and administrators (acct50.js acSection) */
 typedef struct { GtkWidget *a, *ck, *rp; int i; char *as; } AcRow;
 /* (.acr: flex, wrapping, gap 8, 3px 0, align-items center; the name's min-width 140) */
@@ -477,7 +487,7 @@ void page_usr(void)
 	accts_load(); usr_watch_focus(); p_h3("User Settings");
 	if (!strcmp(ROLE, "guest")) { p_msg_m("\x03You are using a <b>guest session</b>. Nothing you do is kept after you sign out. Ask an administrator for an account to keep your files.", 5, 0, 0); return; }
 	int adm = set_admin(); Who *w = g_new0(Who, 1); w->a = gtk_drawing_area_new(); g_signal_connect(w->a, "draw", G_CALLBACK(who_draw), w); p_put(w->a); p_custom(who_lay, w, 0, 6);
-	account_secs(adm); signin_sec(adm); if (adm) family_sec(); otp_row(); fido_row(); fp_row(adm); rekey_row(); files_sec(adm); usr_moved("Your publisher key is now in");
+	account_secs(adm); signin_sec(adm); if (adm) family_sec(); otp_row(); fido_row(); fp_row(adm); rekey_row(); oas_row(); files_sec(adm); usr_moved("Your publisher key is now in");
 	p_footer(usr_dirty, foot); p_footer_noreset();
 }
 

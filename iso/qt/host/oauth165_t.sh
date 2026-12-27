@@ -6,7 +6,7 @@
 # 127.0.0.1:905 is this test's alone. curl stands for the browser; OA_WEB=1: only the three engines instead (part W). Ann an administrator (1001), Bob (1002).
 # Part M takes each protection out of rudolf-oauth or the keeper and shows that its check then fails.
 # Needs root, gcc, node, python3, openssl, curl, gnome-keyring, dbus, libglib2.0-dev, zlib1g-dev.   sh oauth165_t.sh   (OA_ONLY=1: without part M)
-# OA_WEB=1: needs Xvfb, WebKitGTK's headers, python3-cryptography and Chromium (CHROME; Playwright's by default) too.
+# OA_WEB=1 (or mut: the engines' own protection taken out): needs Xvfb, WebKitGTK's headers, python3-cryptography and Chromium (CHROME; Playwright's by default) too.
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 for t in node gcc pkg-config python3 openssl setpriv su curl ip gnome-keyring-daemon dbus-daemon; do command -v $t >/dev/null || { echo "FAIL: needs $t"; exit 1; }; done
 [ -z "$OA_INNER" ] && exec env OA_INNER=1 unshare -m -n -p -f --kill-child --mount-proc sh "$0" "$@"
@@ -42,12 +42,12 @@ mkdir -p $T/iso/sys $T/iso/qt/host; [ -z "$OA_WEB" ] || cp -r $HERE/../../shell 
 # ---- the programs
 mkdir -p $T/root $T/srv; R=$T/accounts
 printf '# a comment\ngoogle test-google-id.apps.example test-google-notsecret\nmicrosoft 00000000-1111-2222-3333-444444444444\ndropbox testdropboxkey\n' > $T/clients; echo on > $T/confine
-conf() { printf 'RR_TEST_HOMEROOT=%s\nRR_TEST_DIR=%s\nRR_TEST_AUMAP=%s\nRR_TEST_HEALTH=%s\nRR_TEST_OAUTH=%s\nRR_TEST_OAUTH_CLIENTS=%s\nRR_TEST_CONFINE_FILE=%s\nRR_TEST_OAUTH_LOG=%s\nRR_TEST_LAUNCHD=/nonexistent\n' $R $T/root $T/map $T/health ${1:-$T/rudolf-oauth} ${2:-$T/clients} $T/confine $T/oauth.log > $T/rr.conf; }
+conf() { printf 'RR_TEST_HOMEROOT=%s\nRR_TEST_DIR=%s\nRR_TEST_AUMAP=%s\nRR_TEST_HEALTH=%s\nRR_TEST_OAUTH=%s\nRR_TEST_OAUTH_CLIENTS=%s\nRR_TEST_CONFINE_FILE=%s\nRR_TEST_OAUTH_LOG=%s\nRR_TEST_OAUTH_OFFER=%s\nRR_TEST_LAUNCHD=/nonexistent\n' $R $T/root $T/map $T/health ${1:-$T/rudolf-oauth} ${2:-$T/clients} $T/confine $T/oauth.log "${OFFER-files mail}" > $T/rr.conf; }
 conf; CF="-O1 -w -DRR_TEST -DRR_TEST_CONF=\"$T/rr.conf\""
 gcc -O2 $HARD -Wall -Wextra -o $T/rudolf-oauth $T/iso/sys/rudolf-oauth.c -ldl -lpthread 2>$T/cc || { cat $T/cc; echo "FAIL build (rudolf-oauth)"; exit 1; }
 [ -s $T/cc ] && { cat $T/cc; echo "FAIL a warning in rudolf-oauth"; F=1; }
 python3 $T/tools/hardcheck.py $T/rudolf-oauth > $T/hc 2>&1; ok "0. rudolf-oauth is built hardened, as a release builds it" "$(hs "$(cat $T/hc)" 'hardened (' && echo 1)" "$(cat $T/hc)"
-gcc $CF -DAU_PORTAL="\"$T/rp\"" -o $T/root/accounts $T/iso/sys/rudolf-accounts.c -lz && gcc $CF -o $T/rootd $T/iso/sys/rudolf-rootd.c && gcc -O1 -w -DRD_ROOT_DIR="\"$T/root\"" -DAU_PORTAL="\"$T/rp\"" -o $T/t $T/iso/qt/host/fixtures/fxdriveapi.c -lz \
+gcc $CF -DAU_PORTAL="\"$T/rp\"" -o $T/root/accounts $T/iso/sys/rudolf-accounts.c -lz && gcc $CF -o $T/rootd $T/iso/sys/rudolf-rootd.c && gcc -O1 -w -DOAUTH_OFFER='"files mail"' -DRD_ROOT_DIR="\"$T/root\"" -DAU_PORTAL="\"$T/rp\"" -o $T/t $T/iso/qt/host/fixtures/fxdriveapi.c -lz \
  && gcc -O1 -w -o $T/rp $T/iso/sys/rudolf-portal.c $(pkg-config --cflags --libs gio-2.0 gio-unix-2.0) -lcrypto && gcc -O1 -Wall -o $T/prog $T/iso/qt/host/fixtures/oauthprog.c || { echo "FAIL build"; exit 1; }
 chmod 700 $T/root/accounts; chmod 755 $T/rudolf-oauth $T/rp
 
@@ -107,17 +107,26 @@ python3 $T/watch.py $T/procs & PIDS="$PIDS $!"
 if [ -n "$OA_WEB" ]; then
 	sess $A; CHROME=${CHROME:-$(node -e "console.log(require('playwright').chromium.executablePath())")}; X=":$((90 + $$ % 9))"; Xvfb $X -screen 0 1280x800x24 -nolisten tcp > $T/x.log 2>&1 & PIDS="$PIDS $!"; export DISPLAY=$X; nap 1
 	gcc -O1 -w -o $T/wk $T/iso/qt/host/fixtures/oauthwebkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) || { echo "FAIL build (WebKitGTK)"; exit 1; }
-	mkdir -p $T/web $T/wh; node $T/iso/qt/host/fixtures/oauthshell.js $T $T/web "$CHROME" > $T/shell.log 2>&1 & PIDS="$PIDS $!"; for i in $(seq 300); do [ -e $T/web/up ] && break; nap 0.2; done
+	# (OA_WEB=mut: the same with the shells' oaTab and oa_tab taken out: then the password is read, so the check at the end does look)
+	if [ $OA_WEB = mut ]; then sed -i 's/^function oaTab(t, url) {.*/function oaTab() {}/' $T/iso/shell/shell.js; sed -i 's/^static void oa_set(tab \*t, int on)$/static void oa_set(tab *t, int on) { (void)t; (void)on; }\nstatic void __attribute__((unused)) oa_set_out(tab *t, int on)/' $T/iso/sys/rudolf-webkit.c; fi
+	gcc -O1 -w -o $T/rwk $T/iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) || { echo "FAIL build (rudolf-webkit)"; exit 1; }
+	mkdir -p $T/web $T/lite $T/wh; python3 $T/iso/qt/host/fixtures/oauthlite.py $T/rwk $T/lite > $T/lite.log 2>&1 & PIDS="$PIDS $!"; node $T/iso/qt/host/fixtures/oauthshell.js $T $T/web "$CHROME" > $T/shell.log 2>&1 & PIDS="$PIDS $!"; for i in $(seq 300); do [ -e $T/web/up ] && break; nap 0.2; done
+	for i in $(seq 100); do [ -e $T/lite/up ] && break; nap 0.2; done; e_lite() { echo "$O" > $T/lite/open.x; mv $T/lite/open.x $T/lite/open; }
 	e_tab() { echo "$O" > $T/web/open.x; mv $T/web/open.x $T/web/open; }
 	e_win() { HOME=$T/wh timeout 40 "$CHROME" --no-sandbox --user-data-dir=$T/wh/$1 --ignore-certificate-errors --no-first-run --disable-gpu "$O" >/dev/null 2>&1 & BP=$!; }
 	e_wk() { HOME=$T/wh WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 timeout 40 dbus-run-session -- $T/wk "$O" "http://$([ $1 = google ] && echo 127.0.0.1 || echo localhost):905/signin/$1" 30 > $T/wk.$1 2>&1 & BP=$!; }
-	for e in tab:"Oracle's real tabs (Standard, Native)" win:"a window of Chromium's (Lite; Standard without real tabs)" wk:"WebKitGTK"; do for s in google microsoft dropbox; do
+	if [ $OA_WEB = mut ]; then for e in tab:web lite:lite; do mode google=page; start google; e_${e%%:*}; st $W ask 300; end; o=$(cat $T/${e#*:}/ev 2>/dev/null); ok "M. without the shell's look at where the tab is (${e%%:*}): the password typed at the service is read" "$(hs "$o" 'typed-at-the-service' && echo 1)" "$o $WO"; done
+		touch $T/web/stop $T/lite/stop; nap 1; echo "$((N - F))/$N passed"; [ $F = 0 ]; exit; fi
+	for e in tab:"Oracle's real tabs (Standard, Native)" win:"a window of Chromium's (Lite; Standard without real tabs)" wk:"WebKitGTK" lite:"Lite's real tabs (rudolf-webkit)"; do for s in google microsoft dropbox; do
 		mode "$s=page"; BP=; start $s; e_${e%%:*} $s; st $W ask 300; o=$WO; t "POST oauth/keep?wait=$W" >/dev/null; hs "$o" ask || end; over; o2=$(t "GET oauth"); [ -z "$BP" ] || { kill $BP 2>/dev/null; wait $BP 2>/dev/null; }
 		ok "W. ${e#*:}, $s: the whole sign-in" "$(hs "$o" '"name":"ann@example.org"' && hs "$o2" "\"service\":\"$s\"" && echo 1)" "$o $(ctl log | tail -3) $(cat $T/wk.$s 2>/dev/null) $(tail -5 $T/shell.log $T/web/chrome.log 2>/dev/null)"
 		for i in $(echo "$o2" | grep -o '"id":"[0-9a-f]\{16\}"' | cut -d'"' -f4); do t "POST oauth/remove?id=$i" >/dev/null; done; done; done
+	# (Oracle's own password manager: nothing of a password typed at the service in a sign-in; the same form at the same site outside one is told, so the looking works)
+	for e in tab:web:"the shell" lite:lite:"rudolf-webkit"; do D=${e#*:}; D=${D%%:*}; o=$(cat $T/$D/ev 2>/dev/null); O=https://accounts.google.com/pwpage; e_${e%%:*}; for i in $(seq 100); do grep -q pwsave $T/$D/ev 2>/dev/null && break; nap 0.1; done; o2=$(cat $T/$D/ev 2>/dev/null)
+		ok "W. ${e##*:}: a password typed at the service during a sign-in is not read, so none is offered to be kept; in an ordinary tab it still is" "$([ -z "$o" ] && hs "$o2" '"ev":"pwsave"' && hs "$o2" 'typed-at-the-service' && echo 1)" "$o / $o2 $(tail -3 $T/$D/wk.log 2>/dev/null)"; done
 	mode google=no; start google; e_tab; st $W failed 200; ok "W. said no to, in a real tab: said" "$(hs "$WO" '"why":"no"' && echo 1)" "$WO"; over
 	x=$(ctl log | grep 'GET .*scope=' | grep -v 'ref=$'); ok "W. no engine tells the service where the person came from (no referrer)" "$([ -z "$x" ] && echo 1)" "$x"
-	touch $T/web/stop; nap 1; echo "$((N - F))/$N passed"; [ $F = 0 ]; exit
+	touch $T/web/stop $T/lite/stop; nap 1; echo "$((N - F))/$N passed"; [ $F = 0 ]; exit
 fi
 
 # ---- A. rudolf-oauth alone, confined
@@ -141,6 +150,11 @@ ok "7. as Rudolf OS is today (its own file of IDs, empty): no service is ready, 
 o=$(t "GET oauth" "POST oauth/start?service=evil&use=files" "POST oauth/start?service=dropbox&use=mail" "POST oauth/start?service=google" "GET oauth/start?service=google&use=files" "POST oauth/wait?wait=x" "GET oauth/wait?wait=../../x" "POST oauth/token?id=1")
 ok "8. what is not a request: another service, mail at Dropbox, no use (400); the wrong method (405); a number that is not one (400); a token asked for (404: there is no such request)" \
 	"$([ "$(echo "$o" | grep -c ' 400 ')" = 4 ] && [ "$(echo "$o" | grep -c ' 405 ')" = 2 ] && [ "$(echo "$o" | grep -c ' 404 ')" = 1 ] && [ "$(echo "$o" | grep -o '"ready":true' | wc -l)" = 3 ] && echo 1)" "$o"
+
+OFFER=; conf; o=$(t "GET oauth" "POST oauth/start?service=google&use=files"); OFFER=files; conf; o2=$(t "GET oauth" "POST oauth/start?service=google&use=mail"); unset OFFER; conf; o3=$(t "GET oauth?offer=1")
+ok "8a. what nothing in Rudolf OS uses is not offered, and cannot be begun whoever asks (409 unused); as the source has it today that is everything" "$(hs "$o" '"offer":[]' && hs "$o" '"why":"unused"' && hs "$o2" '"offer":["files"]' && hs "$o2" '"why":"unused"' && hs "$o3" '{"ok":true,"offer":["files","mail"]}' && grep -q '^#define OAUTH_OFFER ""$' $T/iso/sys/rudolfd-oauth.inc && echo 1)" "$o $o2 $o3"
+x=; n=0; for l in en es pt fr de ru zh ja ko xx; do o=$(t "POST oauth/start?service=google&use=files&lang=$l"); W=$(jf "$o" wait); cu -o $T/lg.$l http://127.0.0.1:905/; grep -q "<html lang=\"$([ $l = xx ] && echo en || echo $l)\">" $T/lg.$l || x="$x $l"; end; done; n=$(cat $T/lg.?? | sed 's/<!DOCTYPE/\n<!DOCTYPE/g' | sed 's/<html lang="..">//' | grep '<h1>' | sort -u | wc -l)
+ok "8b. the pages it shows in the browser are in the desktop's language, each of the nine; another word for one: English" "$([ -z "$x" ] && [ $n = 9 ] && grep -q '<h1>Hier ist nichts</h1>' $T/lg.de && cmp -s $T/lg.en $T/lg.xx && echo 1)" "$x $n"
 
 # ---- C. each service, whole
 c=; for s in google:files microsoft:files dropbox:files google:mail microsoft:mail; do
@@ -249,7 +263,7 @@ signin google files; o=$(t "GET oauth"); ok "48. signed in again: the same entry
 
 # ---- the daemon itself, its confinement ON: the same requests over HTTP with its token, from its narrow processes, through rudolf-rootd
 mkdir -p $T/cg /usr/share/rudolf/www; : > $T/cg/cgroup.procs; mount --bind $HERE/../../www /usr/share/rudolf/www
-gcc -O1 -w -DRD_ROOT_DIR="\"$T/root\"" -DAU_PORTAL="\"$T/rp\"" -o $T/rudolfd $T/iso/sys/rudolfd.c -lz || echo "FAIL build (rudolfd)"
+gcc -O1 -w -DOAUTH_OFFER='"files mail"' -DRD_ROOT_DIR="\"$T/root\"" -DAU_PORTAL="\"$T/rp\"" -o $T/rudolfd $T/iso/sys/rudolfd.c -lz || echo "FAIL build (rudolfd)"
 RUDOLFD_CONFINE=on RUDOLFD_DESKTOP_CG=$T/cg $T/rootd $T/rudolfd > $T/rd.log 2>&1 & PIDS="$PIDS $!"; for i in $(seq 80); do curl -s --noproxy '*' -o /dev/null http://127.0.0.1:8080/favicon.png && break; nap 0.25; done
 sess $A   # (rudolfd's start begins with nobody signed in)
 TOK=$(curl -s --noproxy '*' http://127.0.0.1:8080/ | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1); api() { curl -s --noproxy '*' -m 40 -w ' %{http_code}\n' -X $1 ${3:--H X-Rudolf-Token:$TOK} "http://127.0.0.1:8080/api/$2" | tee -a $T/api.log; }
@@ -336,6 +350,7 @@ import sys
 p = '$T/ks/rudolfd-oauth-keep.inc'; s = open(p).read(); assert s.count(sys.argv[1]) == 1, s.count(sys.argv[1]); open(p, 'w').write(s.replace(sys.argv[1], sys.argv[2]))
 X
 		mv $T/root/accounts $T/acc.real; gcc $CF -DAU_PORTAL="\"$T/rp\"" -o $T/root/accounts $T/ks/rudolf-accounts.c -lz; r=$(eval "$4" 2>&1); ok "M. without $1: $5" "$([ "$r" = 1 ] && echo 1)" "$r"; mv $T/acc.real $T/root/accounts; }
+	km "the switch for what is used" 'if (!oauth_offers(use)) return oa_no("unused");' '' 'OFFER=; conf; start google files && end && echo 1; unset OFFER; conf' "a sign-in nothing uses is begun"
 	km "the use compared" 'else if (strcmp(o.use, use)) why = "use"; ' '' 'signin google mail; hs "$($T/prog $T/root/accounts $(id google mail) files 959 T)" "A3599 at-" && echo 1' "a mail sign-in's token is given for files"
 	km "the seal's account" 'snprintf(info, sizeof info, "%s\n%s", acct, id);' 'snprintf(info, sizeof info, "%s", id);' 'sess $B; signin google files >/dev/null; e=$(kr 1002 | head -1); i=$(echo "$e" | cut -d: -f2); sess $A; printf "%s\n" "$e" | as 1001 $T/rp --keyring-store oauth-$i x >/dev/null; t "GET oauth" | grep -q "\"id\":\"$i\",\"state\":\"unreadable\"" && echo 1' "the number, made from the account too, still refuses a moved entry (two locks)"
 	km "the own ID's seal for one account" 'if (oa_seal_key(acct, w, k) ||' 'if (oa_seal_key("x", w, k) ||' 'own google $OG own-google-notsecret >/dev/null; hs "$(sv "$(t "GET oauth")" google)" "\"own\":\"\"" && echo 1' "one sealed for another account does not open (so the seal is looked at)"

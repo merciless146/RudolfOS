@@ -138,6 +138,7 @@ typedef struct tab {
 	cairo_region_t *vis;             /* NULL: nothing covers it */
 	int still, still_up, still_busy; guint still_timer, still_gen;   /* (1.6.1) covered: a still picture in the desktop (still_step) */
 	WebKitUserScript *fps;           /* (1.6.4 Part 17) its fingerprinting protection's script (fp_script), given again when the setting changes */
+	WebKitUserScript *pws;           /* (1.6.5 Part 14) PW_JS; NULL: a private tab, or the shared sign-in is in this one (oa_tab) */
 	int insp;                        /* (1.6.4 Part 6) its developer tools have been asked for (insp_op): their signals are joined */
 } tab;
 static GHashTable *HOVER;   /* 1.6.1: a tab's last link address sent (tab* -> char*), so only changes are sent */
@@ -247,6 +248,7 @@ static void tab_free(gpointer p)
 	if (HOVER) g_hash_table_remove(HOVER, t);   /* (1.6.1) */
 	if (FINDS) g_hash_table_remove(FINDS, t);   /* (1.6.1: find in page) */
 	if (t->fps) webkit_user_script_unref(t->fps);   /* (1.6.4 Part 17) */
+	if (t->pws) webkit_user_script_unref(t->pws);
 	if (t->insp && t->view) webkit_web_inspector_close(webkit_web_view_get_inspector(WEBKIT_WEB_VIEW(t->view)));   /* (1.6.4 Part 6: its tools go with it) */
 	if (t->box) gtk_widget_destroy(t->box); g_free(t);
 }
@@ -354,9 +356,10 @@ static gboolean on_tab_load_failed(WebKitWebView *v, WebKitLoadEvent e, gchar *u
 	GString *x = g_string_new("\"loading\":false,\"error\":"); json_str(x, other ? "net::ERR_UNKNOWN_URL_SCHEME" : err ? err->message : ""); g_string_append(x, ",\"url\":"); json_str(x, u);
 	tabev(t, "load", x->str); g_string_free(x, TRUE); return other;   /* (the page stays, as in Chromium: no error page) */
 }
+static void oa_tab(tab *t, WebKitWebView *v);   /* (1.6.5 Part 14, below) */
 static void on_tab_load(WebKitWebView *v, WebKitLoadEvent e, gpointer d)
 {
-	tab *t = d;
+	tab *t = d; if (e != WEBKIT_LOAD_FINISHED) oa_tab(t, v);
 	if (e == WEBKIT_LOAD_STARTED) tabev(t, "load", "\"loading\":true");
 	else if (e == WEBKIT_LOAD_COMMITTED) { nav_state(t); if (DARK) webkit_web_view_run_javascript(v, DARK_ON, NULL, NULL, NULL); }
 	else if (e == WEBKIT_LOAD_FINISHED) { tabev(t, "load", "\"loading\":false"); nav_state(t); }
@@ -542,6 +545,20 @@ static const char *PW_FILL_FN =
 	"if(o.u){const U=[...F.querySelectorAll('input')].filter(e=>vis(e)&&/^(text|email|tel|)$/i.test(e.type||'')&&e.compareDocumentPosition(p)&Node.DOCUMENT_POSITION_FOLLOWING);const u=U[U.length-1];if(u&&!u.value)set(u,o.u)}\n"
 	"return'ok'}";
 static int pw_private(tab *t) { return !strncmp(t->part, "priv-", 5); }
+/* 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b, step 4): as the Chromium shell's oaTab: from rudolf-oauth's own address (127.0.0.1:905/begin/N) until
+   the answer comes back to /signin/, or the person goes elsewhere by hand (op go), the tab's pages have no PW_JS: nothing of Rudolf OS's reads the
+   password typed at the service, and none is offered to be kept */
+static void oa_set(tab *t, int on)
+{
+	WebKitUserContentManager *u = webkit_web_view_get_user_content_manager(WEBKIT_WEB_VIEW(t->view)); if (pw_private(t) || !on == !!t->pws) return;
+	if (on) { webkit_user_content_manager_remove_script(u, t->pws); webkit_user_script_unref(t->pws); t->pws = NULL; }
+	else { t->pws = webkit_user_script_new_for_world(PW_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, "rudolf", NULL, NULL); webkit_user_content_manager_add_script(u, t->pws); }
+}
+static void oa_tab(tab *t, WebKitWebView *v)
+{
+	const char *u = webkit_web_view_get_uri(v); if (!u || (strncmp(u, "http://127.0.0.1:905/", 21) && strncmp(u, "http://localhost:905/", 21))) return;
+	if (!strncmp(u + 21, "begin/", 6)) oa_set(t, 1); else if (!strncmp(u + 21, "signin/", 7)) oa_set(t, 0);
+}
 /* the tab's top-level origin when it is https: (https://host[:port], as WebKit gives it: the host in lower case) */
 static int pw_origin(tab *t, char *out, size_t n)
 {
@@ -556,7 +573,7 @@ static int pw_origin(tab *t, char *out, size_t n)
 static int pw_msg(tab *t, JSCValue *o)
 {
 	int f = jsc_value_object_has_property(o, "pwf"), s = jsc_value_object_has_property(o, "pws"); if (!f && !s) return 0;
-	char origin[300]; if (pw_private(t) || !pw_origin(t, origin, sizeof origin)) return 1;
+	char origin[300]; if (!t->pws || !pw_origin(t, origin, sizeof origin)) return 1;
 	if (f) { GString *x = g_string_new("\"origin\":"); json_str(x, origin); g_string_append(x, (int)jnum(o, "pwf", 1) == 2 ? ",\"newpw\":true" : ",\"newpw\":false"); tabev(t, "pwfocus", x->str); g_string_free(x, TRUE); return 1; }
 	JSCValue *a = jsc_value_object_get_property(o, "pws"); if (!a || !jsc_value_is_array(a)) { if (a) g_object_unref(a); return 1; }
 	JSCValue *u = jsc_value_object_get_property_at_index(a, 0), *p = jsc_value_object_get_property_at_index(a, 1);
@@ -805,7 +822,7 @@ static tab *tab_new(const char *tid, const char *part, WebKitWebView *related)
 	g_signal_connect(ucm, "script-message-received::rudolfTab", G_CALLBACK(on_tab_msg), t);
 	t->fps = fp_script(part); webkit_user_content_manager_add_script(ucm, t->fps);   /* (1.6.4 Part 17) */
 	webkit_user_content_manager_add_script(ucm, webkit_user_script_new_for_world(PAGE_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, "rudolf", NULL, NULL));
-	if (strncmp(part, "priv-", 5)) webkit_user_content_manager_add_script(ucm, webkit_user_script_new_for_world(PW_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, "rudolf", NULL, NULL));   /* (1.6.3) */
+	if (strncmp(part, "priv-", 5)) { t->pws = webkit_user_script_new_for_world(PW_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, "rudolf", NULL, NULL); webkit_user_content_manager_add_script(ucm, t->pws); }   /* (1.6.3) */
 	if (related) t->view = GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "related-view", related, "user-content-manager", ucm, NULL));
 	else t->view = GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", ctx_for(part), "user-content-manager", ucm, NULL));
 	g_signal_connect_after(t->view, "draw", G_CALLBACK(view_flush), NULL);   /* (1.6.4, track Q: see view_flush) */
@@ -1162,7 +1179,7 @@ static void on_tab_op(JSCValue *m)
 	} else if (t && tab_pw_op(t, op, m)) {   /* (1.6.3: Oracle's passwords: the fill) */
 	} else if (t) {
 		WebKitWebView *v = WEBKIT_WEB_VIEW(t->view);
-		if (!strcmp(op, "go")) { char *u = jstr(m, "url"); if (http_url(u)) webkit_web_view_load_uri(v, u); g_free(u); }
+		if (!strcmp(op, "go")) { char *u = jstr(m, "url"); if (http_url(u)) { oa_set(t, 0); webkit_web_view_load_uri(v, u); } g_free(u); }
 		else if (!strcmp(op, "back")) webkit_web_view_go_back(v);
 		else if (!strcmp(op, "forward")) webkit_web_view_go_forward(v);
 		else if (!strcmp(op, "reload")) webkit_web_view_reload(v);
