@@ -1627,7 +1627,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      - Tests: `fshid165_t.sh` 34 to 36 (and their five checks taken out), `hid165_steps.js` 31 to 38, winec165_t 1, 9 to 15.
    - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
    - f. **Where it stands** (task FH): the design (below) and rudolfd's part (c) are in main (#1562), a, b, e and the page's part of c too (#1584,
-     `desktop/hid165.js`), d too (#1590). h too (#1604). Left: i (branch fx165-hidden-drop, the owner, 2026-12-27: "Close it"); with its merge item 1 is done.
+     `desktop/hid165.js`), d too (#1590). h too (#1604). i too (#1608). Left: j (branch fx165-icon-links); with its merge item 1 is done.
      - As built, where the design left it open: the switch is in the right-click menu of an empty place (task FX's toolbar menu may take
        `HK.item()`); **locked rows cannot be cut, renamed or dropped on**, and rudolfd is asked whether a folder may go before any question is put. A
        listing is asked for again when fs/watch tells of its folder, after a change made here, at F5, and when the window is used (at
@@ -1714,6 +1714,12 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      fx165-hidden-drop), for a fresh Claude session's review. The same list, by `fsu_home_locked`, for a file of the account's home under each of its names and
      through Flatpak's document portal: refused ("locked"), and the desktop says "passwords or keys are kept there, so it stays locked". So such a file dragged
      onto the desktop is not copied there; a person who wants a copy makes it in a Linux app. Other hidden files and drives as before. `drop161_t.sh` 21 to 23.
+   - j. **A program's icon, and `download/NAME`** (`rudolfd.c`; found while i was built; the owner, 2026-12-27: "Yes, test it and fix if real"). **Built** (branch
+     fx165-icon-links), for a fresh Claude session's review. Both are read from folders the account's own programs write in, and a link there was followed.
+     - `debian/icon` (`deb_icon_open`): a picture by its name, a regular file, and in one of the icons' own places as the kernel has the file held open. Links
+       are still followed, since icon themes are full of them; in the account's home one may lead to another picture of the person's, never to a locked name.
+     - `download/NAME` (old links; no window asks for it): opened as `dl/link` opens a file, never through a link, and never as a page of the desktop's.
+     - Tests: `iconlink165_t.sh` 13/13 (honest links, 25 dishonest ones, pipes and devices; each of 6 checks taken out in turn).
 2. **The sidebar holds places only** (3). Today: eight sections, three actions among the places, and a paragraph about disc drives.
    - a. "Add a cloud…", "Import a folder…" and "Export selection to a folder…" move to the toolbar's ⋯ menu and the right-click menu
      (Add a cloud… also stays as the one line of an empty Cloud section, as Windows' "Add a network location").
