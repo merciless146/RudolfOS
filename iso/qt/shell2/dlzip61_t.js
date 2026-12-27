@@ -138,7 +138,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   J.extra = {skipped: 2, links: 1}; const nt0 = (await q('NT')).length;
   await q(`dlZipExtract(${ZP},{vfs:[...downloadsPath(),'SUMMARY']},'keep')`); await wait(500); J.extra = null; J.job = null; J.pending = '';
   const ntS = (await q('NT')).slice(nt0);
-  ok('39. the summary says what changed (a name given a free one: in the ZIP → now) and what was left out (names, links)', ntS.some(x => /\d+ names? (was|were) changed: [^→]+ → [^,.]+ \(2\)/.test(x) && / 2 names were left out \(no free name, or a new line or a tab in them\)\./.test(x) && / 1 link was left out: only files and folders are extracted\./.test(x)), ntS);
+  ok('39. the summary says what changed (a name given a free one: in the ZIP → now) and what was left out (names, links)', ntS.some(x => /\d+ names? (was|were) changed: [^→]+ → [^,.]+ \(2\)/.test(x) && / 2 names were left out \(no free name, a new line or a tab in them, or a name that could not be read\)\./.test(x) && / 1 link was left out: only files and folders are extracted\./.test(x)), ntS);
   ok('40. ...and an extraction that changed nothing says nothing of it (10\'s message is as it was)', nt.every(x => !/changed|left out/.test(x)), nt);
   // 1.6.3 Part 26, item 6: a damaged archive is named as damaged in its window, and its Extract buttons stay off
   J.job = null; J.pending = ''; J.damaged = {damaged: 1, damagedNames: 'first.txt'};

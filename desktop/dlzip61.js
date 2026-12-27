@@ -38,7 +38,7 @@ const dlzWait=ms=>new Promise(r=>setTimeout(r,ms));
    the links left out (rudolfd's dl/unzipped "skipped" and "links") */
 function dlzSaid(ch,r){const k=ch.length,sk=+(r&&r.skipped)||0,lk=+(r&&r.links)||0,pl=(n,a,b)=>n==1?a:b;let t='';
  if(k)t+=` ${k.toLocaleString()} ${pl(k,'name was','names were')} changed: ${ch.slice(0,3).map(([a,b])=>a+' → '+b).join(', ')}${k>3?'…':''}.`;
- if(sk)t+=` ${sk.toLocaleString()} ${pl(sk,'name was','names were')} left out (no free name, or a new line or a tab in ${pl(sk,'it','them')}).`;
+ if(sk)t+=` ${sk.toLocaleString()} ${pl(sk,'name was','names were')} left out (no free name, a new line or a tab in ${pl(sk,'it','them')}, or a name that could not be read).`;
  if(lk)t+=` ${lk.toLocaleString()} ${pl(lk,'link was','links were')} left out: only files and folders are extracted.`;
  return t}
 /* on the disk: where a file's name in the ZIP and its name there first differ, once per name */

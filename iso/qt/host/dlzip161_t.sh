@@ -62,6 +62,17 @@ open(d + '/locksfx.zip', 'wb').write(b'MZ made-up self-extractor ' + b'\0' * 300
 with zipfile.ZipFile(d + '/many64.zip', 'w') as z:
     for k in range(70000): z.writestr('g/%05d.txt' % k, '')
 lock(d + '/many64.zip', d + '/lock64.zip', 12345)
+# 1.6.5 (the review of #1606): a file whose name on the disk is not its name in the ZIP (./dot.txt), a name held twice, the second much
+# larger, and 1,000 files of 20 KB (Cancel during Extract selected)
+import warnings; warnings.simplefilter('ignore')
+with zipfile.ZipFile(d + '/odd.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('./dot.txt', 'dot'); z.writestr('plain.txt', 'plain')
+with zipfile.ZipFile(d + '/dup.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('a.txt', 'small'); z.writestr('a.txt', 'L' * 3000000); z.writestr('b.txt', 'b')
+with zipfile.ZipFile(d + '/slow.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    for k in range(1000): z.writestr('f/%05d.txt' % k, 'x' * 20000)
+with zipfile.ZipFile(d + '/empty.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('nothing.txt', '')
 # 1.6.5 (track A2 item 11): names that are unzip's own wildcards, a first "-", and their look-alikes beside them (Extract selected, a preview)
 with zipfile.ZipFile(d + '/sel.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     z.writestr('w/x[1].txt', 'bracket'); z.writestr('w/x1.txt', 'plain one'); z.writestr('st*r.txt', 'star'); z.writestr('stXr.txt', 'not star')
@@ -193,6 +204,18 @@ echo 'the old one' > "$I/dest/Made Up Game/mine.txt"
 	o=$(runs flat sel.zip 'w/'); ok "$U: names: a folder is no file to choose: refused" "$(hasq "$o" 'error 1 of the files chosen are not files of this ZIP' && echo 1)" "$o"
 	o=$(runs flat sel.zip 'w/x?.txt'); ok "$U: names: a pattern is no name of the ZIP: refused, nothing extracted" "$(hasq "$o" 'error 1 of the files chosen are not files of this ZIP' && [ ! -e $S1/x1.txt ] && echo 1)" "$o"
 	o=$(runs beside many.zip $(seq -f 'f/%05g.txt' 0 249)); ok "$U: names: 250 of 20,005 (two unzips of 200 and 50), exactly those" "$(echo "$o" | tail -1 | grep -qx 'done 250 0' && [ "$(find "$S1/many" -type f | wc -l)" = 250 ] && [ -f "$S1/many/f/00249.txt" ] && [ ! -e "$S1/many/f/00250.txt" ] && echo 1)" "$(echo "$o" | tail -2)"
+	# the review of #1606: nothing chosen is left out without a word; Cancel stops the unzips still to come; the limit on a file's size is
+	# the largest of a name held twice; a preview that reads nothing of a file that holds something says so
+	o=$(runs beside odd.zip ./dot.txt plain.txt); ok "$U: names: a file chosen that could not be extracted is said (left 1), the other extracted" "$(echo "$o" | grep -q '^left 1 of the files chosen' && echo "$o" | tail -1 | grep -qx 'done 1 5' && echo 1)" "$o"
+	o=$(runs beside dup.zip a.txt b.txt); ok "$U: names: a name the ZIP holds twice, the second larger: extracted, whole" "$(echo "$o" | tail -1 | grep -qx 'done 2 3000001' && echo 1)" "$o"
+	touch $T/stop; o=$(DLZIP_STOP=$T/stop runs beside slow.zip $(seq -f 'f/%05g.txt' 0 999)); rm -f $T/stop
+	ok "$U: names: Cancel: said, nothing kept, no list of names or patterns left" "$(echo "$o" | tail -1 | grep -qx 'stopped 0 0' && [ ! -e $S1/slow ] && [ -z "$(ls -A $S1 | grep '^\.')" ] && echo 1)" "$(echo "$o" | tail -2) $(ls -A $S1)"
+	mkdir -p $T/cnt; printf '#!/bin/sh\ncase "$1" in -o) echo x >> %s/n; chmod 666 %s/n 2>/dev/null;; esac\nexec %s "$@"\n' $T/cnt $T/cnt "$(PATH=${DLZIP_TEST_PATH:+$DLZIP_TEST_PATH:}$PATH command -v unzip)" > $T/cnt/unzip; chmod 777 $T/cnt; chmod 755 $T/cnt/unzip; rm -f $T/cnt/n
+	touch $T/stop; o=$(DLZIP_STOP=$T/stop DLZIP_TEST_PATH=$T/cnt${DLZIP_TEST_PATH:+:$DLZIP_TEST_PATH} runs beside slow.zip $(seq -f 'f/%05g.txt' 0 999)); rm -f $T/stop
+	ok "$U: names: Cancel stops the unzips still to come (1 of the 5 for 1,000 files)" "$([ "$(wc -l < $T/cnt/n)" = 1 ] && echo 1)" "$(wc -l < $T/cnt/n) $(echo "$o" | tail -1)"
+	o=$($SH $P cat $T/z/empty.zip nothing.txt 100 2>&1); rc=$?; ok "$U: cat: an empty file is empty, not an error" "$([ $rc = 0 ] && [ -z "$o" ] && echo 1)" "$rc $o"
+	mkdir -p $T/none; printf '#!/bin/sh\ncase "$1" in -p) exit 11;; esac\nexec %s "$@"\n' "$(PATH=${DLZIP_TEST_PATH:+$DLZIP_TEST_PATH:}$PATH command -v unzip)" > $T/none/unzip; chmod 755 $T/none $T/none/unzip
+	o=$(DLZIP_TEST_PATH=$T/none${DLZIP_TEST_PATH:+:$DLZIP_TEST_PATH} $SH $P cat $T/z/plain3.zip c.txt 100 2>&1); rc=$?; ok "$U: cat: a file unzip gives nothing of is an error, not an empty file" "$([ $rc = 3 ] && [ "$o" = 'error That file could not be read from the archive.' ] && echo 1)" "$rc $o"
 	o=$(printf '%s\n%s\n%s\n%s\n' "$I/game.zip" "$I" into "$I/not-there" keep > $T/list; $SH $P extract $T/list 2>&1); ok "$U: into: a folder that is not there: refused, nothing unpacked" "$(has "$o" 'error The folder you chose is not there any more')" "$o"
 done
 # a real disk too small (as root: a 4 MB tmpfs in a mount namespace of its own) and the 100 MB kept free by default
