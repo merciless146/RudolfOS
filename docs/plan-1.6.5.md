@@ -216,8 +216,11 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
      their indicator, the lid and the screen blanking, a second monitor plugged in and out, Linux apps' and Wine's windows,
      all as before (in the owner's checklist).
 - **Order:** item 1 and its tests, measured; then item 2; item 3's investigation in parallel, built only after its write-up.
-- **Where it stands (2026-12-26):** the list and the numbers below are done; item 1 with its tests is merged (#1554, "Item 1 as it was
-  built", below); item 2 is built and measured ("Item 2 as it was built", below), in a pull request; item 3's write-up not begun.
+- **Where it stands (2026-12-27):** the list and the numbers below are done; item 1 with its tests (#1554) and item 2 (#1575) are merged, and every gate
+  measured is met ("Item 1 as it was built", "Item 2 as it was built", below); **item 3 is written up:**
+  [docs/xorg-rootless-1.6.5.md](xorg-rootless-1.6.5.md). Xorg can run without root on Rudolf OS's kernel (tried in QEMU on the software-drawn card);
+  not built, since no real card was tried and NVIDIA's own driver is an open question: **the owner decides.** On the way: the software display was black on
+  Chromium and Lite ("Found with item 3", below), mended.
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
 
@@ -408,10 +411,27 @@ middle of the rounds, `main` -> the change):
 | the volume key, to its script's first line | 0.88 -> 0.85 ms | 0.82 -> 0.83 ms | 0.90 -> 0.96 ms | 1.16 -> 1.12 ms |
 | a window repainted as often as it can, in 5 s | 19,858 -> 20,328 | 29,457 -> 29,875 | 39,158 -> 38,948 | 24,176 -> 24,114 |
 
-- **Two of these are past the letter of their gate, by one measurement:** Lite's memory (7 MiB, the gate is 5) and Chromium's settled desktop (0.4 s, the
-  gate is 0.3). Neither looks like the fence's: putting it up takes 0.3 ms (measured by itself), `rudolf-display`'s own memory is the same, the session's own
-  marks are no later, and Lite's starts differ among themselves by 20 MiB, Chromium's by more than a second. But five starts cannot show it, so
-  both are measured again with nine starts of each. **The fence is not merged until that is in.**
+- **Two of these were past the letter of their gate, by one measurement:** Lite's memory (7 MiB, the gate is 5) and Chromium's settled desktop (0.4 s, the
+  gate is 0.3). Measured again against `main` before the fence (342a0dd4), and **both are met** (2026-12-27):
+
+  | the middle, `main` before the fence -> with it | Idle memory | Settled desktop | "desktop started" |
+  |---|---|---|---|
+  | Lite, 9 starts of each (run 52013665289) | 688 -> 689 MiB | 10.6 -> 10.5 s | |
+  | Chromium, 9 of each, the fence started first (the same run) | 774 -> 780 MiB | 9.8 -> 10.3 s | 6.86 -> 6.87 s |
+  | Chromium, 12 of each, `main` first, machine 1 (run 52036802049) | 779 -> 781 MiB | 10.3 -> 10.8 s | 6.92 -> 7.04 s |
+  | Chromium, 12 of each, `main` first, machine 2 (the same run) | 780 -> 781 MiB | 11.4 -> 10.3 s | 7.12 -> 6.73 s |
+  | **Chromium, all 33 of each** | **778 -> 780 MiB** | **10.3 -> 10.3 s** | |
+
+  The settled desktop is seen every 0.5 s, so a single group's middle moves by one such step; over all of them it does not move (a rank test within each
+  machine: p = 0.3 for the start, 0.5 for the memory). The owner merged the fence before these numbers were in.
+
+#### Found with item 3: the software display was black on Chromium and Lite (Claude, 2026-12-27)
+Safe graphics, a computer without a graphics driver, a resolution the monitor does not have, and what takes over when Xorg ends: in QEMU all showed **a black screen**
+in Chromium mode, with the desktop running behind it, in 1.6.4 stable (2026122510) and in beta 2026122623. `rudolf-display` copies Xvfb's picture
+through the X screen's colour ramps since 1.6.0 (Native's Night light), and Xvfb never fills those in: they are whatever its memory held, here
+all 0, so every colour became black. Native sets them as it starts; Chromium and Lite never do (Lite: from the code). Not found by item 1's and item 2's checks: they asked the session,
+X and `rudolf-display`, not the screen. **Mended:** ramps that no screen can have (falling somewhere, or ending in the dark) are nobody's, and the picture is
+shown as it is; Night light and High contrast as before. `softpic165_t.sh` (7; main fails 3), and `wm165_t.py` now looks at the screen itself.
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 
@@ -1825,7 +1845,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 0. **Part 16, what 1.6.4 left open** (placed first on 2026-12-24: it was promised for the release before; the owner may move it): its
    items 1, 8 (`lsrace164_t.js`) and 2 to 7. Its item 3 (the native File Explorer) runs beside the rest and holds nothing up.
 1. **Part 6, item 1**: the latency numbers. First, because Parts 8, 11 and 13 are judged by them.
-2. **Part 8**: items 1, 2 and their tests; item 3's investigation beside them, built only if it passes the gates.
+2. **Part 8**: items 1, 2 and their tests (merged); item 3's investigation (written up; the owner decides whether it is built).
 3. **Part 9**: item 1 (the stronger password) in a PR of its own; then Claude's halves of items 2, 3, 4 and 7; then the pages.
 4. **Part 1**: full measured boot. Not before a stable release has carried 1.6.4's PCR 7 step. If that is not out yet, go on with 5.
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this

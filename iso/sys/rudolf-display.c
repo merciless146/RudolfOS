@@ -291,8 +291,14 @@ static void gamma_poll(void)
 	XRRScreenResources *r = XRRGetScreenResourcesCurrent(dpy, DefaultRootWindow(dpy)); if (!r) return;
 	XRRCrtcGamma *g = r->ncrtc > 0 ? XRRGetCrtcGamma(dpy, r->crtcs[0]) : NULL; XRRFreeScreenResources(r);
 	if (!g) return;
+	/* 1.6.5: Xvfb never fills its ramps in: until somebody sets them (rudolf-native does as it starts, Chromium and Lite never) they are what was in its
+	   memory, mostly zeros, and the whole screen was drawn black. Only ramps a screen can have count: each rising, to some light; else plain */
+	int set = g->size >= 2;
+	for (int c = 0; c < 3 && set; c++) { unsigned short *ramp = c == 0 ? g->red : c == 1 ? g->green : g->blue;
+		if (ramp[g->size - 1] < 0x1000) set = 0;
+		for (int i = 1; i < g->size && set; i++) if (ramp[i] < ramp[i - 1]) set = 0; }
 	uint8_t nl[3][256]; int ident = 1;
-	if (g->size >= 2) for (int c = 0; c < 3; c++) { unsigned short *ramp = c == 0 ? g->red : c == 1 ? g->green : g->blue;
+	if (set) for (int c = 0; c < 3; c++) { unsigned short *ramp = c == 0 ? g->red : c == 1 ? g->green : g->blue;
 		for (int i = 0; i < 256; i++) { int j = i * (g->size - 1) / 255; nl[c][i] = (uint8_t)(ramp[j] >> 8); if (abs(nl[c][i] - i) > 1) ident = 0; } }
 	int sz = g->size; XRRFreeGamma(g);
 	if (sz < 2) return;
