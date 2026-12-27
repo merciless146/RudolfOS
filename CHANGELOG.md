@@ -8,8 +8,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 - Fixed: **Archive Manager and File Explorer say when a ZIP file is protected by a password**, and Archive Manager still shows what is inside it. Before, they said only that the archive could not be read, or the list stopped part-way. Opening such a file with its password is still to come.
 - Changed: **The C: drive is gone on an installed Rudolf OS.** What it held is in your home: your Lua programs, Emu's game archives and Quake's data are in Home's Programs folder, and nothing was copied or lost. Paths read Home/Documents now, and a program or shortcut that names an old C:\ path still opens the same file.
-- New: **File Explorer can show hidden files where they are**, dimmed among your own: press Ctrl+H, or right-click an empty place and choose Show hidden files. You can open, copy, rename and move them or put them in the Trash, after a question that names the program they belong to when it is known. Passwords and keys stay locked.
-- New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
+- New: **File Explorer can show hidden files where they are**, dimmed among your own: press Ctrl+H, or right-click an empty place and choose Show hidden files. You can open, copy, rename and move them or put them in the Trash, after a question that names the program they belong to when it is known. Links are listed too, with the place each one leads to. Passwords and keys stay locked.
+- New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. An administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - Fixed: **A folder you rename, move or put in the Trash in File Explorer keeps its hidden files**, such as a project's .git and .env, and its links. Before, a folder you had opened could leave them behind.
 - Fixed: **Settings and Personalize no longer scroll past the end of a page into empty space.** The page stops where its scroll bar does, and the list of pages on the left scrolls by itself.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
@@ -67,6 +67,17 @@ Every change, newest first, for those who build and check Rudolf OS.
   permission or sys/beta with the name and password rudolfd checks itself. No new request; the channels, their addresses and the signature checks are
   as they were. After a change of the channel the updates are checked at once, as in Settings. A page with no rudolfd has no such step; a system that takes
   no updates says so in place of the boxes. The updates' page test of 1.5.7 (updsafe57_t.js) runs whole again: its stand-in's name was taken by a later part of the page.
+- **"Home, with hidden" is no longer in File Explorer's sidebar, and links are shown with the hidden files** (plan-1.6.5 Part 18, item 1 d, the last;
+  desktop/hid165.js, winec165.js). That place was also the only one that showed a link with an ordinary name: rudolfd's home/list leaves every link out,
+  so the page's tree has none. With Show hidden files on, a folder of the home now lists them too, dimmed, with 🔗 and where each leads; one that leads
+  nowhere, or to what is secret or another account's, and a pipe or socket, are marked ⛔ and say why. A link opened is the place it leads to, as itself: a
+  folder of the home, a hidden one, or (elsewhere) one to look at. It is copied as what it leads to, is not renamed or moved, and in the Trash goes the link
+  alone, which the question says. rudolfd: fs/list with all=1 says "to" for a link into a place the account may read; nothing new can be read or changed.
+  Without all=1 the answer is as before, and folders of the home that are not hidden are no longer asked for with it. Also: a hidden folder is moved, trashed
+  or put back only when the folder looked through is the very one found, and what arrived is looked at again in the Trash too; a program that changed
+  the name and changed it back at the right moment could have had another folder looked through (seen once in this task's own race test; now tried at
+  that very moment, fixtures/abaswap.c). fshid165_t.sh 62/62, hid165_t.js 46/46,
+  Lite 43/43, Native 45/45 (0.18 % from Chromium's picture), winec165_t.js 18/18.
 - **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
   in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
   the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a

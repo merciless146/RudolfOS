@@ -85,9 +85,9 @@ def disk_home(h, m, w, q, b):
         items = []
         for d, ds, fs in os.walk(top):
             if nd: ds[:] = [n for n in ds if not n.startswith('.')]
-            for n in ds: f = os.path.join(d, n); items.append({'p': os.path.relpath(f, root), 'd': 1})
+            for n in ds: f = os.path.join(d, n); os.path.islink(f) or items.append({'p': os.path.relpath(f, root), 'd': 1})   # (rudolfd lists no link here)
             for n in fs:
-                if nd and n.startswith('.'): continue
+                if nd and n.startswith('.') or os.path.islink(os.path.join(d, n)) or not os.path.isfile(os.path.join(d, n)): continue
                 f = os.path.join(d, n); items.append({'p': os.path.relpath(f, root), 's': os.path.getsize(f), 'v': ver(f)})
             if w == 'home/list': break
         return h.j({'ok': True, 'items': items, 'more': False})

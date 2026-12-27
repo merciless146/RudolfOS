@@ -196,7 +196,7 @@ static void fsut_put(struct req *r, const char *path)
 		if (own) { reply_err(r->fd, 403, "that folder is part of the account's home: what is in it can be deleted, not the folder itself"); return; }
 	}
 	if (!why) why = fsut_open(&t, look ? FSUT_PROBE : FSUT_MAKE);
-	if (hid && look) { int hd = fsu_hid_dir(c); const char *hw = hd < 0 ? "not a place this account can reach" : fsu_hid_in(hd, name); if (hd >= 0) close(hd); if (hw) { fsut_close(&t); reply_err(r->fd, 403, hw); return; } }
+	if (hid && look) { int hd = fsu_hid_dir(c); const char *hw = hd < 0 ? "not a place this account can reach" : fsu_hid_in(hd, name, NULL); if (hd >= 0) close(hd); if (hw) { fsut_close(&t); reply_err(r->fd, 403, hw); return; } }
 	if (look) {
 		str o = {0}; sadd(&o, "{\"ok\":true,\"trash\":%s", why ? "false,\"final\":true,\"why\":" : "true,\"top\":"); sjson(&o, why ? why : t.show); sadd(&o, "}");
 		fsut_close(&t); reply_json(r->fd, &o); return;
@@ -207,7 +207,7 @@ static void fsut_put(struct req *r, const char *path)
 	if (pd < 0 || !fsu_fd_ok(pd, FSU_RW) || fstatat(pd, name, &s2, AT_SYMLINK_NOFOLLOW) || s2.st_dev != st.st_dev || s2.st_ino != st.st_ino) {
 		if (pd >= 0) close(pd);
 		fsut_close(&t); reply_err(r->fd, 409, "it changed while it was being deleted: try again"); return; }
-	{ const char *hw = hid ? fsu_hid_in(pd, name) : NULL; if (hw) { close(pd); fsut_close(&t); reply_err(r->fd, 403, hw); return; } }
+	{ const char *hw = hid ? fsu_hid_in(pd, name, &st) : NULL; if (hw) { close(pd); fsut_close(&t); reply_err(r->fd, 403, hw); return; } }
 	if (st.st_dev != t.dev) { close(pd); fsut_close(&t); fsut_final(r, "this is another drive inside this folder, without a Trash: what is deleted is gone for good"); return; }
 	char orig[PATH_MAX * 2]; snprintf(orig, sizeof orig, "%s%s%s%s%s", t.home ? t.show : "", t.home ? "/" : "", rel, *rel ? "/" : "", name);
 	time_t now = time(NULL); struct tm tm; localtime_r(&now, &tm); char d[40]; strftime(d, sizeof d, "%Y-%m-%dT%H:%M:%S", &tm);
@@ -224,7 +224,10 @@ static void fsut_put(struct req *r, const char *path)
 		/* (the record whole on the drive before the file moves: a stick pulled out in between leaves the file where it was) */
 		int bad = write(f, in.b, in.n) != (ssize_t)in.n ? (errno ? errno : ENOSPC) : fsync(f) ? errno : 0; close(f);
 		if (bad) { e = bad; unlinkat(t.ifd, inf, 0); break; }
-		if (!dl_renameat(pd, name, t.ffd, tn)) { done = 1; break; }
+		if (!dl_renameat(pd, name, t.ffd, tn)) {
+			/* (hidden: another thing put under that name since it was looked through goes back, as a move has it) */
+			if (hid && (fstatat(t.ffd, tn, &s2, AT_SYMLINK_NOFOLLOW) || s2.st_dev != st.st_dev || s2.st_ino != st.st_ino)) { dl_renameat(t.ffd, tn, pd, name); unlinkat(t.ifd, inf, 0); e = ESTALE; break; }
+			done = 1; break; }
 		e = errno; unlinkat(t.ifd, inf, 0); if (e != EEXIST) break;
 	}
 	free(in.b); close(pd);
@@ -234,6 +237,7 @@ static void fsut_put(struct req *r, const char *path)
 	}
 	else if (e == ENOSPC || e == EDQUOT) fsut_final(r, "this drive is full, so nothing more can be kept in its Trash: what is deleted is gone for good");
 	else if (e == EXDEV) fsut_final(r, "this is another drive inside this folder, without a Trash: what is deleted is gone for good");
+	else if (e == ESTALE) reply_err(r->fd, 409, "it changed while it was being deleted: try again");
 	else if (e == EACCES || e == EPERM) reply_err(r->fd, 403, "this account may not delete that");
 	else reply_err(r->fd, e == EBUSY ? 409 : 500, e == EBUSY ? "something is open there, or a drive is mounted in it" : strerror(e));
 	fsut_close(&t);
@@ -312,13 +316,15 @@ static void fsut_restore(struct req *r)
 	int hid = fsu_hid ? (fsut_hid(orig) > 0) | (fsut_hid(dest) > 0) : 0;
 	if ((!fsu_hid && strstr(dest, "/.")) || (fsu_hid && fsut_hid(dest) < 0) || strstr(dest, ".rudolf-tmp") || !fsu_ok(dest, FSU_RW) || fsu_is_root(dest) || !fsut_split(dest, c, sizeof c, nm, sizeof nm)) { fsut_close(t); reply_err(r->fd, 403, "not a place this account can reach"); return; }
 	if ((w = fsut_of(c, &t2, rel, sizeof rel)) || strcmp(t2.top, t->top)) { fsut_close(t); reply_err(r->fd, 409, "that is on another drive: restore it on its own drive, then move it"); return; }
-	{ const char *hw = hid ? fsu_hid_in(t->ffd, name) : NULL; if (hw) { fsut_close(t); reply_err(r->fd, 403, hw); return; } }
+	{ const char *hw = hid ? fsu_hid_in(t->ffd, name, &st) : NULL; if (hw) { fsut_close(t); reply_err(r->fd, 403, hw); return; } }
 	int pd = fsut_walk(t, rel, 1); int e = errno;
 	if (pd < 0 || !fsu_fd_ok(pd, FSU_RW)) { if (pd >= 0) { close(pd); e = EPERM; } fsut_close(t); reply_err(r->fd, e == EACCES || e == EPERM ? 403 : 409, e == EACCES || e == EPERM ? "this account may not write there" : "the folder it was in cannot be made again"); return; }
 	if (dl_renameat(t->ffd, name, pd, nm)) { e = errno; close(pd); fsut_close(t);
 		if (e == EEXIST || e == ENOTEMPTY) reply_err(r->fd, 409, "something with that name is already there");
 		else reply_err(r->fd, e == EXDEV ? 409 : e == EACCES || e == EPERM ? 403 : 500, e == EXDEV ? "that is on another drive: restore it on its own drive, then move it" : e == EACCES || e == EPERM ? "this account may not write there" : strerror(e));
 		return; }
+	struct stat s2; if (hid && (fstatat(pd, nm, &s2, AT_SYMLINK_NOFOLLOW) || s2.st_dev != st.st_dev || s2.st_ino != st.st_ino)) {   /* (as in fsut_put) */
+		dl_renameat(pd, nm, t->ffd, name); close(pd); fsut_close(t); reply_err(r->fd, 409, "it changed while it was being looked at: try again"); return; }
 	char in[NAME_MAX + 24]; snprintf(in, sizeof in, "%s.trashinfo", name); unlinkat(t->ifd, in, 0); close(pd); fsut_close(t);
 	str o = {0}; sadd(&o, "{\"ok\":true,\"message\":\"restored\",\"path\":"); sjson(&o, dest); sadd(&o, "}"); reply_json(r->fd, &o);
 }

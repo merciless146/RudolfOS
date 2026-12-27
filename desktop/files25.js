@@ -597,7 +597,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
      else if(e.ctrlKey||e.metaKey){pn.sel.has(k)?pn.sel.delete(k):pn.sel.add(k);pn.anchor=k}else{pn.sel=new Set([k]);pn.anchor=k}rMark(pn,box)};
     tr.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();if(!pn.sel.has(tr.dataset.k)){pn.sel=new Set([tr.dataset.k]);pn.anchor=tr.dataset.k;rMark(pn,box)}rCtx(e.clientX,e.clientY,true)};
     if(!it.bad){tr.draggable=true;tr.ondragstart=e=>{if(!pn.sel.has(tr.dataset.k)){pn.sel=new Set([tr.dataset.k]);pn.anchor=tr.dataset.k;rMark(pn,box)}
-      e.dataTransfer.setData('text/plain','bd95');if(ro&&!pn.remote.hid)e.dataTransfer.setData('text/x-rudolf-ro','1');e.dataTransfer.effectAllowed='copyMove';FC.drag=null;FC.dragR={r:rInfo(pn.remote),items:rCur(pn).map(i=>({name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0}))}};
+      e.dataTransfer.setData('text/plain','bd95');if(ro&&!pn.remote.hid)e.dataTransfer.setData('text/x-rudolf-ro','1');e.dataTransfer.effectAllowed='copyMove';FC.drag=null;FC.dragR={r:rInfo(pn.remote),items:rCur(pn).map(i=>({name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0,to:pn.remote.hid&&i.to?hidTo(i):undefined}))}};
      tr.ondragend=()=>{setTimeout(()=>{FC.dragR=null},100)}}
     if(it.dir&&!it.bad&&!ro){tr.dataset.dir=1;const to={s:'R',path:here+'/'+it.name,remote:pn.remote};
      tr.ondragover=e=>{if(!xDragOk(e)||(FC.dragR&&FC.dragR.r&&FC.dragR.r.path==here&&FC.dragR.items.some(i=>i.name==it.name)))return;e.preventDefault();xDropFx(e);tr.classList.add('dt');box.classList.remove('xdt')};
@@ -639,7 +639,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  async function xferR(rr,dest,mode){
   /* (hidden files' own, hid165.js: what was selected with them first onto a drive, after their question within the home) */
   const t=(rr.tree||[]).filter(p=>node(p)!=null&&!(dest.s=='C'&&(pkey(p)==pkey(dest.p)||pkey(p.slice(0,-1))==pkey(dest.p))));if(t.length&&dest.s!='C')await xferCR(t,dest,'copy');
-  const srcs=rr.items.map(i=>({s:'R',base:rr.r.path,name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0}));
+  const srcs=rr.items.map(i=>({s:'R',base:rr.r.path,name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0,to:i.to}));
   return xfRun(srcs,dest,mode,xcx({srcR:rr.r,fromLabel:rr.r.label||rr.r.path})).then(async r=>{P().sel=new Set();if(t.length&&dest.s=='C'&&!r.stopped)await xfer(t,dest.p,mode);return r})}
  /* C: items onto a drive */
  function xferCR(paths,dest,mode){const srcs=paths.filter(p=>node(p)!=null).map(p=>({s:'C',p}));if(!srcs.length)return say('The clipboard is empty.',true);
@@ -680,7 +680,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
   W.body.querySelector('button').onclick=()=>W.close();const t=W.body.querySelector('.ptab');
   if(RD&&!pn.remote.hid)permTabs(W,{path:p,name:it?it.name:p.split('/').pop()||pn.remote.label,dir:!it||!!it.dir,grant:pn.remote.grant});   /* (1.6.4 Part 20, item 3: fsperm64.js) */
   const row=(a,b)=>{const r=t.insertRow();r.insertCell().textContent=a;const c=r.insertCell();c.textContent=b;return c};
-  row('Location',it?pn.remote.path:xfRParent(pn.remote.path));row('On',pn.remote.label);const sz=row('Size',it&&!it.dir?fmtB(it.size):'Counting…');if(it&&it.mtime)row('Modified',new Date(it.mtime).toLocaleString());row('Access',pn.remote.ro&&!pn.remote.hid?'Read only':'You can read and change it');
+  row('Location',it?pn.remote.path:xfRParent(pn.remote.path));if(it&&it.to)row(T_('Leads to'),hidLead(it));row('On',pn.remote.label);const sz=row('Size',it&&!it.dir?fmtB(it.size):'Counting…');if(it&&it.mtime)row('Modified',new Date(it.mtime).toLocaleString());row('Access',pn.remote.ro&&!pn.remote.hid?'Read only':'You can read and change it');
   if(!it||it.dir){try{const tr=await rd('fs/tree?path='+encodeURIComponent(p),{method:'POST'});const f=(tr.items||[]).filter(x=>!x.dir),d=(tr.items||[]).length-f.length;sz.textContent=(tr.items||[]).length>=20000?'More than '+fmtB(f.reduce((a,x)=>a+(x.size||0),0)):`${fmtB(f.reduce((a,x)=>a+(x.size||0),0))} in ${f.length} files and ${d} folders`}catch(e){sz.textContent='—'}}}
  /* copy from a drive into Downloads: files, and (1.2.7) folders with everything in them (rudolfd's fs/tree). The whole
     copy is counted first: more than 5,000 files, or more than fits in this browser's storage, is refused before
@@ -689,7 +689,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  async function remoteImport(pn,list){if(!list||!list.length){say('Select files on the drive first.',true);return[]}const DP=downloadsPath();
   const cx=document.createElement('button');cx.textContent='Cancel';cx.className='rcx';let job=null;cx.onclick=()=>{if(job){job.cancel=true;try{job.ac.abort()}catch(e){}}};
   if(list.length>1||list.some(i=>i.dir))stat.after(cx);
-  const srcs=list.map(i=>({s:'R',base:pn.remote.path,name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0,as:i.as}));
+  const srcs=list.map(i=>({s:'R',base:pn.remote.path,name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0,as:i.as,to:pn.remote.hid&&i.to?hidTo(i):undefined}));
   try{const r=await xfRun(srcs,{s:'C',p:DP},'copy',xcx({srcR:rInfo(pn.remote),fromLabel:pn.remote.label,label:DP.length>1?'Downloads':DP[0],onJob:j=>{job=j}}));return r.out}
   finally{cx.remove()}}
  /* 1.6.1: Paste (and "Copy Rudolf OS clipboard here") on a drive: what was cut or copied, in C: or on a drive, folders too */

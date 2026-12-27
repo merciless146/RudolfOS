@@ -1178,7 +1178,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    From Part 18's 1 (fx165-hidden-page, 2026-12-26): rudolf-files shows hidden files as the page does: Ctrl+H and a menu row, the same key of the account's
    (`bd95xhid:<id>`), off at first; asked for one folder at a time (fs/list `all=1`), dimmed in their place, 🔒 for `"bad":"secret"`; renamed, moved and
    trashed with `hid=1` alone, after the same question and by the same list of programs (`HID_PROG`), rudolfd asked first (GET fs/trash) and its reason
-   shown; never a home/... request for one. The test to pass: `iso/qt/shell2/hid165_steps.js`'s checks.
+   shown; never a home/... request for one. Links of any name among them (item 1 d): 🔗 and where one leads (`"to"`), opened as that place, ⛔ for
+   `"bad"`; no "Home, with hidden" in the sidebar. The test to pass: `iso/qt/shell2/hid165_steps.js`'s checks.
    From Part 18's item 4 (task FX, 2026-12-26): the status line "N items · N selected · X free of Y" (`dl/space`, or the listing's own "free" and
    "total" on a drive; not known: left out), on one line; the home's own folders by the disk's names (Documents) in the rows, the questions and
    the renaming box; a heading's edge dragged and double-clicked, the widths from `bd95xcol:ID`. The test to pass: the steps of
@@ -1481,9 +1482,19 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      home's hidden names to be read/write in rudolfd for the account itself (today view only): **Claude's, reviewed**; the names on the
      deny list stay locked whatever the toggle says.
    - d. "Home, with hidden" leaves the sidebar once a to c are in (its 🔒 rows and its test, winec165_t 9 to 14, move to the home's).
+     **Built** (2026-12-26, branch fx165-hidden-side), for a fresh Claude session's review. **Found on the way:** that place was the only one that showed a link with
+     an ordinary name (home/list leaves out every link; the ThinkPad's home has 441, 313 of them leading nowhere). So the switch shows them too:
+     - `fs/list?all=1` adds `"to"` (the place as it really is) to a link that leads to where this account may read; every other link is `"bad":"link"`, one to a
+       secret or to the same file as one included, and a pipe or socket `"unreadable"`. Nothing more is readable by it; without `all=1` the answer is as before.
+     - Dimmed, with 🔗 and "Leads to …"; ⛔ for the others. Opened, it is the place it leads to, under that place's own path, so what is done there is done to the
+       thing and not through the link; a place outside the home is view only. Copied: what it leads to, under the link's name. Not renamed or moved. In the
+       Trash goes the link alone, and the question says so.
+     - Search does not find a link, as before; one marked ⛔ can only be looked at (removed in the Terminal). Both for the owner to overrule.
+     - Mended with it: a folder changed for another and back while it was looked through (the threats' table, 36), at the very moment by `fixtures/abaswap.c`.
+     - Tests: `fshid165_t.sh` 34 to 36 (and their five checks taken out), `hid165_steps.js` 31 to 38, winec165_t 1, 9 to 15.
    - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
-   - f. **Where it stands** (task FH): the design (below) and rudolfd's part (c) are in main (#1562). **a, b, e and the page's part of c are built**
-     (2026-12-26, branch fx165-hidden-page, `desktop/hid165.js`), for a fresh Claude session's review. **Left:** d.
+   - f. **Where it stands** (task FH): the design (below) and rudolfd's part (c) are in main (#1562), a, b, e and the page's part of c too (#1584,
+     `desktop/hid165.js`). d is built (above): with its merge item 1 is done.
      - As built, where the design left it open: the switch is in the right-click menu of an empty place (task FX's toolbar menu may take
        `HK.item()`); **locked rows cannot be cut, renamed or dropped on**, and rudolfd is asked whether a folder may go before any question is put. A
        listing is asked for again when fs/watch tells of its folder, after a change made here, at F5, and when the window is used (at
@@ -1531,7 +1542,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        | A folder with a locked file in the Trash: put there, put back, elsewhere, emptied (6, 8, 15, 16, 26) | Not put there; one a Linux app put there is counted, never named or put back; emptying deletes it and follows no link |
        | The Trash's records written to send a thing elsewhere (17) | The Trash is no path these requests take, from or to |
        | Case, dots, "..", "//", a slash at the end (13, 14) | Refused as written; ext4 tells .SSH from .ssh, and neither becomes the other |
-       | A name changed between the check and the use (25) | Both folders held open, the rename by descriptor and never over something; what came is compared with what was looked at, else back |
+       | A name changed between the check and the use, or changed and changed back (25, 36) | Both folders held open, the rename by descriptor and never over something; what is looked through is the very thing found, and what came is compared with it, else back; in and out of the Trash too |
        | An administrator, a standard account (22, 23) | The same right, each in its own home; an administrator has no more here |
        | Guest, nobody signed in (24) | `hid=1` counts for nothing |
 
