@@ -78,6 +78,10 @@ Agents' time costs money, Claude's especially; waiting must not spend it.
   separate repository.
 - When a release is promoted to stable, it is published with the ISO, the boot files and the install guide
   (INSTALL.TXT, README.TXT; `rudolf-release3.yml` does this).
+- **A repair of the stable release** while `main` is already the next version (the owner, 2026-12-26): only when the owner asks. Its
+  patches are files in `iso/stable-fix/VERSION/`, merged into `main` like all else; the workflow's `fix` builds stable's own source with
+  them onto a list of its own, which the owner tests and promotes ([iso/stable-fix/README.md](iso/stable-fix/README.md)). `main` stays the
+  only branch anything is built from.
 - **Recovery Mode always boots the official build's most recent stable version.**
 
 ## Before every PR
