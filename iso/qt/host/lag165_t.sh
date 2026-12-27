@@ -63,10 +63,10 @@ sys.path.insert(0, sys.argv[1]); import lagcases as L, loadcases as B
 T, out, xv, nat = sys.argv[3:7]; P = L.places(open(sys.argv[2]).read())
 sh = lambda c: subprocess.run(['sh', '-c', c], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
 probe = lambda a: sh(f'{T}/load165 first {T}/latprobe --nap 1 {a}')
-pages = ' '.join(sh(f'pgrep -P {nat}').split()); front = f'{xv} {nat}'; go = lambda nice, auto, who: f'{T}/load165 prio {nice} {auto} {who}'
-ways = [('as it is', '', ''), ('nice', go(-5, '-', front), go(0, '-', front)), ('front', go(-5, -5, front), go(0, 0, front)), ('front+pages', go(-5, -5, front + ' ' + pages), go(0, 0, front + ' ' + pages))]
-N = 2 * os.cpu_count(); LD = {'idle': '', 'cpu': f'{T}/load165 burn FILE {N}', 'build': f'{T}/load165 build FILE {N}', 'game': f'{T}/load165 game FILE'}
-print(B.HEAD); r = B.run(P, probe, sh, ways, [(k, LD[k], f'pkill -f "{T}/load165 [bg]"') for k in os.environ['LAG165_LOADS'].split()], T, lambda s: print(s, flush=True), os.environ.get('LAG165_N', '15'), os.environ.get('LAG165_ROUNDS', '2'))
+front = f'{xv} {nat}'; go = lambda nice, auto, who: f'{T}/load165 prio {nice} {auto} {who}'
+ways = [('as it is', '', ''), ('group', go(0, -5, front), go(0, 0, front)), ('front', go(-5, -5, front), go(0, 0, front))]   # (here the desktop, its pages and the X server are one session)
+N = 2 * os.cpu_count(); LD = {'idle': '', 'cpu': f'{T}/load165 burn FILE {N}', 'build': f'{T}/load165 build FILE {N}', 'game': f'{T}/load165 game FILE', 'own': f'{T}/load165 own FILE 1'}   # (own: a page of the desktop's own that only computes)
+print(B.HEAD); r = B.run(P, probe, sh, ways, [(k, LD[k], f'pkill -f "{T}/load165 [bgo]"') for k in os.environ['LAG165_LOADS'].split()], T, lambda s: print(s, flush=True), os.environ.get('LAG165_N', '15'), os.environ.get('LAG165_ROUNDS', '2'))
 json.dump(r, open(out, 'w'), indent=1)
 PY
 	exit $?

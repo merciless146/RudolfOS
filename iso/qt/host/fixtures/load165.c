@@ -2,6 +2,7 @@
  * Tests only, never part of a release (sb/lag165_q.py, host/lag165_t.sh).
  *   load165 burn FILE [N]     N programs that only compute, each in a session of its own (as programs started from a menu are), until killed;
  *                             a step (about 1 ms of work) done adds one to FILE
+ *   load165 own FILE [N]      the same, in the session it is started from (a page of the desktop's own)
  *   load165 build FILE [N]    N of what a build is: one short program after another (each touches 8 MB and computes about 5 ms); each adds one
  *   load165 game FILE         a game: 60 frames a second, 6 ms of work each; FILE counts the frames, and those later than 33 ms after the last
  *   load165 count FILE        prints FILE's two counts
@@ -49,10 +50,10 @@ int main(int argc, char **argv)
 			if (strcmp(argv[3], "-")) { FILE *f = fopen(d, "w"); if (!f || fprintf(f, "%s", argv[3]) < 0 || fclose(f)) bad++; }
 			printf("%s: %d threads%s", argv[i], n, i + 1 < argc ? ", " : "\n"); }
 		return bad ? 1 : 0; }
-	if (strcmp(w, "burn") && strcmp(w, "build") && strcmp(w, "game")) { fprintf(stderr, "load165: burn|build|game|count FILE, prio NICE AUTO PID..., first CMD\n"); return 2; }
+	if (strcmp(w, "burn") && strcmp(w, "own") && strcmp(w, "build") && strcmp(w, "game")) { fprintf(stderr, "load165: burn|build|game|count FILE, prio NICE AUTO PID..., first CMD\n"); return 2; }
 	uint64_t *c = counts(argv[2], 1); int n = argc > 3 ? atoi(argv[3]) : 1;
-	for (int i = 0; i < n; i++) if (!fork()) { prctl(PR_SET_PDEATHSIG, SIGKILL); setsid();
-		if (!strcmp(w, "burn")) for (;;) { step(); __atomic_add_fetch(c, 1, __ATOMIC_RELAXED); }
+	for (int i = 0; i < n; i++) if (!fork()) { prctl(PR_SET_PDEATHSIG, SIGKILL); if (strcmp(w, "own")) setsid();
+		if (!strcmp(w, "burn") || !strcmp(w, "own")) for (;;) { step(); __atomic_add_fetch(c, 1, __ATOMIC_RELAXED); }
 		if (!strcmp(w, "build")) for (;;) { pid_t k = fork(); if (!k) { char *m = malloc(8 << 20); if (m) memset(m, 1, 8 << 20); for (int j = 0; j < 5; j++) step(); _exit(0); } if (k > 0) waitpid(k, NULL, 0); __atomic_add_fetch(c, 1, __ATOMIC_RELAXED); }
 		double t = now_ms(), last = t;
 		for (;;) { work(6); double e = now_ms(); if (e - last > 33.4) c[1]++; last = e; c[0]++; t += 1000 / 60.; double s = t - now_ms(); if (s > 0) usleep((useconds_t)(s * 1000)); else if (s < -50) t = now_ms(); }

@@ -15,7 +15,7 @@ def run(P, probe, sh, ways, loads, tmp, say, n='15', rounds='2', turns=2):
     out = []
     for load, start, stop in loads:
         f = f'{tmp}/count-{load}'
-        if start: sh(f'(setsid {start.replace("FILE", f)} >/dev/null 2>&1 </dev/null &) ; sleep 3')
+        if start: sh(f'({"" if " own " in start else "setsid "}{start.replace("FILE", f)} >/dev/null 2>&1 </dev/null &) ; sleep 3')
         for turn in range(turns):
             for name, on, off in (ways if turn % 2 == 0 else ways[::-1]):
                 said = sh(on + '; sleep 1' if on else 'true')

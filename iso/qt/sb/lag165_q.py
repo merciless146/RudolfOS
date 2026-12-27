@@ -48,7 +48,7 @@ FD = os.path.join(W, 'fix'); os.makedirs(FD); OWN = os.path.exists(os.path.join(
 MAIN = os.path.exists(os.path.join(FIX, 'rudolf-native-main'))   # (main's own, to compare the pop-ups with)
 HELD = os.path.exists(os.path.join(FIX, 'rudolf-native-held'))   # (1.6.5 Part 6, item 4: the same source with -DPOLL_HELD, asking as before)
 for n in ['latprobe'] + ['load165'] * os.path.exists(os.path.join(FIX, 'load165')) + ['rudolf-native'] * OWN + ['rudolf-native-held'] * HELD + ['rudolf-native-main'] * MAIN: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
-open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_LAT=/tmp/nlat\nexec /tmp/rn.orig "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
+open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_LAT=/tmp/nlat\n[ -e /tmp/own-session ] && exec setsid /tmp/rn.orig "$@"\nexec /tmp/rn.orig "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
 FIXIMG = os.path.abspath('lag165fix.img'); subprocess.run(['truncate', '-s', '16M', FIXIMG], check=True)
 subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'K165LAG', '-d', FD, FIXIMG], check=True)
 INIT_JS = "(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()"
@@ -101,7 +101,7 @@ def chromium_load(g, js, sh):
     sh(MNT); sh(FACTS, 60); js(PAGE_JS); pr = '/tmp/load165 prio'; q = lambda v, p: sorted(v)[int(p * (len(v) - 1) + .5)]
     o = sh("echo X=$(pgrep -x Xorg) C=$(pgrep -f '^/opt/chromium/chrome .*[-]-rudolf-kiosk' | head -1)"); m = re.search(r'X=(\d+) C=(\d+)', o)
     if not m: out('Chromium not found', o); return
-    X, C = m.groups(); ways = [('as-is', 'true', 'true'), ('full', f'echo full > {PRE}', f'echo voluntary > {PRE}'), ('group', f'{pr} -5 - {X}; echo -5 > /proc/{C}/autogroup', f'{pr} 0 - {X}; echo 0 > /proc/{C}/autogroup')]
+    X, C = m.groups(); ways = [('as-is', 'true', 'true'), ('full', f'echo full > {PRE}', f'echo voluntary > {PRE}'), ('nice', f'{pr} -5 - {X} $(pgrep -x rudolf-display) $(cat /sys/fs/cgroup/desktop/cgroup.procs)', f'{pr} 0 - {X} $(pgrep -x rudolf-display) $(cat /sys/fs/cgroup/desktop/cgroup.procs)')]
     NUM['chromium'] = []
     for load, start in (('idle', ''), ('cpu', 'burn'), ('build', 'build')):
         if start: sh(f'(setsid /tmp/load165 {start} /tmp/ccount 4 >/dev/null 2>&1 </dev/null &); sleep 3', 30, False)
@@ -196,19 +196,27 @@ try:
         return P
     # ---- Part 6, item 6: letters, the Start menu and drags while the computer is busy: the system as it is and with each change in turns
     if PART == 'load':
-        sh(MNT); sh(FACTS, 60); P = again('rudolf-native')
-        if not P: raise RuntimeError('no Notepad')
-        o = sh("echo X=$(pgrep -x Xorg) N=$(pgrep -f '^/tmp/rn[.]orig [-]-rudolf-kiosk' | head -1)"); m = re.search(r'X=(\d+) N=(\d+)', o)
-        if not m: raise RuntimeError('no X server or desktop: ' + o)
-        X, NAT = m.groups(); sh("cat /proc/%s/autogroup /proc/%s/autogroup; ps -o pid,ppid,args 2>/dev/null | grep -v '\\[' | tail -40" % (X, NAT)); pr = '/tmp/load165 prio'
-        front, unfront = f'{pr} -5 - {X}; {pr} -5 -5 {NAT}', f'{pr} 0 - {X}; {pr} 0 0 {NAT}'; full, vol = f'echo full > {PRE}; cat {PRE}', f'echo voluntary > {PRE}'
-        WAYS = {'as-is': ('', ''), 'full': (full, vol), 'group': (f'{pr} -5 - {X}; {pr} 0 -5 {NAT}', unfront), 'front': (front, unfront), 'front+full': (front + '; ' + full, unfront + '; ' + vol)}
+        sh(MNT); sh(FACTS, 60); NUM['load'] = []; pr = '/tmp/load165 prio'; full, vol = f'echo full > {PRE}; cat {PRE}', f'echo voluntary > {PRE}'
+        # (today the X server, the desktop and all its pages are in the start-up's own session, whose group cannot be weighed: each of their threads is
+        #  one among all. "own": the desktop started in a session of its own, which can)
+        desk = '$(cat /sys/fs/cgroup/desktop/cgroup.procs)'; who = '$(pgrep -x Xorg) $(pgrep -x rudolf-display)'; N1 = "$(pgrep -f '^/tmp/rn[.]orig [-]-rudolf-kiosk' | head -1)"
+        WAYS = {'today': [('as-is', '', ''), ('full', full, vol), ('nice', f'{pr} -5 - {who} {desk} | tail -1', f'{pr} 0 - {who} {desk} >/dev/null')],
+                'own': [(f'group{n}', f'{pr} -{n} - {who} | tail -1; echo -{n} > /proc/{N1}/autogroup; cat /proc/{N1}/autogroup', f'{pr} 0 - {who} >/dev/null; echo 0 > /proc/{N1}/autogroup') for n in (5, 10)]}
+        WAYS['own'].append(('group5+full', WAYS['own'][0][1] + '; ' + full, WAYS['own'][0][2] + '; ' + vol))
         LD = {'idle': '', 'cpu': '/tmp/load165 burn FILE 4', 'build': '/tmp/load165 build FILE 4', 'game': '/tmp/load165 game FILE',
               'copy': "sh -c 'dd if=/dev/urandom of=/persist/big bs=1M count=300; while :; do cp /persist/big /persist/big2; sync; echo 3 > /proc/sys/vm/drop_caches; done'"}
         end = "pkill -f '^/tmp/load165 [bg]'; pkill -f 'persist/bi[g]'; sleep 2; rm -f /persist/big /persist/big2"
-        sh("touch /tmp/nlat.hold", 20, False); out(B.HEAD)
-        NUM['load'] = B.run(P, lambda a: sh(ENV + ' /tmp/load165 first /tmp/fx/latprobe --nap 1 ' + a, 600, False), lambda c: sh(c, 120, False), [(k, *WAYS[k]) for k in os.environ.get('LAG165_WAYS', 'as-is full group front front+full').split()],
-                            [(k, LD[k], end if k != 'idle' else '') for k in os.environ.get('LAG165_LOADS', 'idle cpu build game copy').split()], '/tmp', out, N, os.environ.get('LAG165_ROUNDS', '2'))
+        for turn, lay in ((1, 'today'), (1, 'own'), (2, 'own'), (2, 'today')):
+            sh('touch /tmp/own-session' if lay == 'own' else 'rm -f /tmp/own-session', 20, False); P = again('rudolf-native')
+            if not P: raise RuntimeError('no Notepad')
+            sh(f"for p in {who} {N1}; do echo $p $(cat /proc/$p/comm) $(awk '{{print $6, $19}}' /proc/$p/stat) $(cat /proc/$p/autogroup); done; for p in {desk}; do echo $p $(cat /proc/$p/comm) $(cat /proc/$p/autogroup); done")
+            sh("touch /tmp/nlat.hold", 20, False); out(B.HEAD)
+            r = B.run(P, lambda a: sh(ENV + ' /tmp/load165 first /tmp/fx/latprobe --nap 1 ' + a, 600, False), lambda c: sh(c, 120, False), WAYS[lay] if turn == 1 else WAYS[lay][::-1],
+                      [(k, LD[k], end if k != 'idle' else '') for k in os.environ.get('LAG165_LOADS', 'idle cpu build game copy').split()], '/tmp', out, N, os.environ.get('LAG165_ROUNDS', '2'), 1)
+            for x in r: x['turn'] = turn
+            NUM['load'] += r; sh("rm -f /tmp/nlat.hold", 20, False)
+        out(B.HEAD)
+        for x in sorted(NUM['load'], key=lambda x: (x['load'], x['way'], x['turn'])): out(B.line(x))
         ok('9. every way measured, with every load', all(len(x['cases']) == 4 and all(c['n'] for c in x['cases']) for x in NUM['load']), [(x['load'], x['way'], [(c['name'], c['n'], c['missed'], c.get('error')) for c in x['cases']]) for x in NUM['load'] if any(not c['n'] for c in x['cases'])])
         ok('9b. full preemption was on where it says so', all('(full)' in x['said'] for x in NUM['load'] if 'full' in x['way']), [(x['way'], x['said']) for x in NUM['load']][:12])
     # ---- Part 6, item 4: with the real rudolfd, what the main thread waits for it, and what letters and drags feel of it: both builds in turns
