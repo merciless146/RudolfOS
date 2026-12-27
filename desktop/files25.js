@@ -481,7 +481,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  function doUndo(){const op=undo.pop();if(!op)return say('Nothing to undo.',true);
   if(op.t=='move')op.items.slice().reverse().forEach(m=>{const v=node(m.to);if(v==null)return;const fromD=node(m.from.slice(0,-1));if(!isDir(fromD))return;const back=uniq(fromD,m.from.at(-1));fromD[back]=v;favMoved(m.to,[...m.from.slice(0,-1),back]);delete dirOf(m.to)[m.to.at(-1)]});
   else if(op.t=='hid')return HK.undo(op);else if(op.t=='copy'||op.t=='create')return undoToTrash(op);
-  else if(op.t=='rp')return rpUndo(op,{say,same:undoSame,again:()=>{undo.push(op);say(T_('Nothing was undone.'))},sure:c=>new Promise(r=>dlg(esc2(xlT('{n} of the new files changed since they were copied. Put the old ones back anyway? The new ones go to the Trash.',{n:c.length})),[[T_('Cancel'),()=>r(false)],[T_('Put the old ones back'),()=>r(true),1]]))});   /* (1.6.5 Part 18, item 7) */
+  else if(op.t=='rp'||op.t=='rr')return(op.t=='rr'?rrUndo:rpUndo)(op,{say,same:undoSame,again:()=>{undo.push(op);say(T_('Nothing was undone.'))},sure:c=>new Promise(r=>dlg(esc2(xlT('{n} of the new files changed since they were copied. Put the old ones back anyway? The new ones go to the Trash.',{n:c.length})),[[T_('Cancel'),()=>r(false)],[T_('Put the old ones back'),()=>r(true),1]]))});   /* (1.6.5 Part 18, item 7) */
   else if(op.t=='brename')brUndo(op.items);else if(op.t=='rename'){const d=node(op.dir);if(d&&op.nv in d){const v=d[op.nv];delete d[op.nv];d[op.old]=v;favMoved([...op.dir,op.nv],[...op.dir,op.old])}}
   else if(op.t=='trash')op.ents.forEach(e=>{const i=TR.indexOf(e);if(i>=0)trRestore(i)});
   else if(op.t=='rtrash'){trdUndo(op.ents).then(bad=>say(bad.length?'Not put back: '+bad.join('; '):'Undone.',!!bad.length));return}   /* (1.6.4 Part 20, item 5: a drive's items back from its Trash, trash64.js) */
@@ -576,12 +576,13 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
   const put=()=>{const t=xlLine({n,m:all,sel:pn.sel.size,v:pn.special||(pn.filt&&pn.deep)?null:xlHome(again)});if(stat.textContent!==t||stat.style.color)say(t);said=null},again=()=>{if(k==sayN&&W.el.isConnected)updStat()};let k=sayN;put();k=sayN}
  /* ---- uploads ---- */
  async function uploadFiles(fl){const pn=P();if(pn.remote)return remoteUploadFiles(pn,fl);if(pn.special)return;if(!await needWrite(pn.path))return;let ok=0;const d=node(pn.path);
-  for(const f of fl){const mmb=window.__mm&&mmBin(f.name);if(f.size>64*1048576&&!mmb){say(f.name+' is larger than 64 MB and was skipped.',true);continue}const nm=nameCut(caseName(pn.path,f.name).replace(/[\\\/:*?"<>|]/g,'_'),d);
+  const up=await rrUpAsk(fl,pn.path,{say,W,undo:o=>undo.push(o)});if(!up)return;   /* (1.6.5 Part 18, item 7: what is there already, asked first: xswap165.js) */
+  for(const f of fl){if(up.skip.has(f))continue;const mmb=window.__mm&&mmBin(f.name);if(f.size>64*1048576&&!mmb){say(f.name+' is larger than 64 MB and was skipped.',true);continue}const nm=nameCut(caseName(pn.path,f.name).replace(/[\\\/:*?"<>|]/g,'_'),d);
    if(mmb&&f.size>1048576&&window.__rv){const rr=await rvIngest(f,nm);if(rr.ok){d[uniq(d,nm)]=rr.stub;ok++}else say(rr.msg,true);continue}
    const bin=!/^text\/|json|xml|javascript/.test(f.type)&&!/\.(txt|lua|md|csv|json|html?|css|js|bat|cfg|ini|log|rsheet|rdeck|xml)$/i.test(f.name);
    const val=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);bin?fr.readAsDataURL(f):fr.readAsText(f)});
    {const g=window.__sys&&secIngress(nm,val,'upload');if(g&&!g.ok){say(g.msg,true);continue}}if(window.__mm){const mi=await mmIngress(nm,val);if(mi){say(mi,true);continue}}d[uniq(d,nm)]=val;ok++}
-  if(ok){fsSave();sfx('notify');say(ok+' file(s) uploaded.')}EXPL.forEach(f=>f())}
+  if(ok)fsSave();const ur=await rrUpDo(up);if(ok||ur.n)sfx('notify');if(ok||ur.msg)say([ok?ok+' file(s) uploaded.':'',ur.msg].filter(Boolean).join(' '),!!ur.bad);EXPL.forEach(f=>f())}
  q('.fi').onchange=e=>{const fl=[...e.target.files];e.target.value='';uploadFiles(fl)};
  /* ---- drives (bootable build) ---- */
  function openRemote(pn,r){pn.back.push(pn.remote?{remote:pn.remote}:pn.path);pn.remote=r;pn.special=null;pn.sel=new Set();draw()}
@@ -634,7 +635,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  const rStat=pn=>say(xlLine({n:(pn.rItems||[]).length,on:pn.remote.label,sel:pn.sel.size,v:xlRemote(pn)}));
  function rMark(pn,box){(box||panesEl.children[T().panes.indexOf(pn)]||panesEl).querySelectorAll('tr[data-k]').forEach(x=>XK.state(pn,x,x.dataset.k));rStat(pn)}
  const rHere=pn=>({s:'R',path:pn.remote.path,remote:pn.remote});
- const xcx=(extra)=>Object.assign({say,needWrite,undo:o=>undo.push(o),back:()=>XK.back(),result:res=>{tabs.forEach(t=>t.panes.forEach(p=>{if(p.remote&&res.msg){p.msg=res.msg;p.msgBad=!res.ok}}))}},extra||{});
+ const xcx=(extra)=>Object.assign({say,needWrite,W,undo:o=>undo.push(o),back:()=>XK.back(),result:res=>{tabs.forEach(t=>t.panes.forEach(p=>{if(p.remote&&res.msg){p.msg=res.msg;p.msgBad=!res.ok}}))}},extra||{});
  /* what came from a drive (rr: {r: the place, items}) into dest (C: or a drive) */
  async function xferR(rr,dest,mode){
   /* (hidden files' own, hid165.js: what was selected with them first onto a drive, after their question within the home) */
@@ -696,9 +697,8 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  async function remoteUpload(pn){fcTake();if(pn.remote.hid&&FC.op=='cut'&&FC.r&&FC.r.r&&FC.r.r.hid&&FC.r.items.length)return xferR(FC.r,rHere(pn),'cut');if(pn.remote.ro)return say(pn.remote.label+' is read-only: nothing can be put there.',true);
   if(FC.op&&FC.r&&FC.r.items.length)return xferR(FC.r,rHere(pn),FC.op);if(!FC.items.length)return say('Copy files in Rudolf OS first, then paste them here.',true);
   return xferCR(FC.items,rHere(pn),FC.op=='cut'?'cut':'copy')}
- async function remoteUploadFiles(pn,fl){   /* (1.6.5 Part 18, item 7: a name that is there already is kept beside it; fs/write went over the old file) */
-  const l=await xfRList(pn.remote.path);if(!l)return say('Could not read '+pn.remote.label+': nothing was put there.',true);const taken=new Set(l.map(x=>x.name));
-  for(const f of fl){const nm=xfRUniq(taken,f.name);taken.add(nm);try{await rd('fs/write?path='+encodeURIComponent(pn.remote.path+'/'+nm),{method:'POST',body:f})}catch(e){say(e.message,true)}}draw()}
+ /* (1.6.5 Part 18, item 7: a transfer as any other: what is there already is asked about (fs/write went over it), the progress window, in pieces) */
+ function remoteUploadFiles(pn,fl){return xfRun(fl.map(f=>({s:'F',file:f,name:f.name})),rHere(pn),'copy',xcx())}
  async function remoteMkdir(pn){const n='New folder '+new Date().toLocaleTimeString().replace(/:/g,'.');try{await rdPost('fs/mkdir?path='+encodeURIComponent(pn.remote.path+'/'+n));draw()}catch(e){say(e.message,true)}}
  /* ---- folders on this device (File System Access API) ---- */
  async function hostImport(){const pn=P();if(pn.special||pn.remote||!await needWrite(pn.path))return;try{const h=await showDirectoryPicker();const dest=node(pn.path);const kc=caseKept(pn.path),nm=uniq(dest,nameCut(kc?h.name:h.name.toUpperCase(),dest));dest[nm]={};let n=0;

@@ -15,6 +15,7 @@
    - Undo (rpUndo) puts the new file into the Trash (a copy) or back where it came from (a move), then the old one out of the Trash to its place.
    rpXfer(items, dest, mode, cx) gives null when no name is there already: the caller (files25.js xfer, deskxfer61.js dkXferC) goes on exactly
    as before. Names of files are other people's words: every one goes into the page as text.
+   The drives, shares, phones, clouds and Upload ask with the same window (rpAsk) and have their own order of steps: xswap165.js.
    Also here, for the Native desktop, where each window is a page of its own: the Trash's record is put together with what the other windows
    wrote into it (trSave), or a file put in the Trash in one window was lost from its list when another window saved its older copy. */
 const RP_ROWS=`A name is there already|Ya existe ese nombre|O nome já existe|Ce nom existe déjà|Name bereits vorhanden|Такое имя уже есть|名称已存在|同じ名前があります|같은 이름이 있습니다
@@ -120,6 +121,10 @@ async function rpWalk(s,d,o){if(!await rpRead(s)||!await rpRead(d))throw new Err
 /* asks about each of L in turn in one window; each gets .a: 'rep' (Merge for folders), 'skip' or 'both'. false: Cancel, Esc, the window closed */
 let RPQN=0;
 /* (a long name keeps its start and its end in the heading, or the words after it were cut off; whole in the hover text) */
+/* one side of a pair as the question shows it: a path of the account's files (x.s, x.d), or what a drive or a file from outside is known by (x.S,
+   x.D: {n, show, in, dir, size, m}; xswap165.js) */
+const rpSide=(x,w)=>{const o=w=='s'?x.S:x.D;if(o)return o;const p=x[w],v=node(p),dir=isDir(v);
+ return{n:pName(p),show:pShow(p),in:pName(p.slice(0,-1),'C:'),dir,v,count:dir&&!(typeof hdUnread=='function'&&hdUnread(v))?Object.keys(v).length:null,size:dir?0:Math.max(0,sizeOf(v)),m:(fileMeta(p)||{}).m||0}};
 const rpShort=n=>{const a=[...String(n)];return a.length>64?a.slice(0,42).join('')+'…'+a.slice(-18).join(''):String(n)};
 function rpAsk(L,o){return new Promise(res=>{
  let i=0,over=false;const id='rpq'+(++RPQN);const W=win(T_('A name is there already'),'🗂️',Math.min(560,innerWidth-16),o.h||330);W.body.classList.add('rpq');W.el.setAttribute('role','dialog');W.el.setAttribute('aria-labelledby',id+'h');W.el.setAttribute('aria-describedby',id+'m');
@@ -129,27 +134,27 @@ function rpAsk(L,o){return new Promise(res=>{
  W.body.innerHTML=ttUi`<h3 id='${id}h' class='rpqh oown'></h3><div class='rpqs'><section class='rpqc'></section><section class='rpqc'></section></div><p class='rpqm' id='${id}m' role='status' aria-live='polite'></p><label class='ck rpqa'><input type='checkbox'> <span></span></label><div class='rmrow rpqb'><button class='rpr'></button><button class='rps'></button><button class='rpk'></button><button class='rpx'></button></div>`;
  const q=s=>W.body.querySelector(s),R=q('.rpr'),B={rep:R,skip:q('.rps'),both:q('.rpk')},all=q('.rpqa input');
  const end=v=>{if(over)return;over=true;res(v);if(W.el.isConnected)W.close()};W.onclose=()=>end(false);
- const card=(el,cap,p,x,newer)=>{const v=node(p),n=pName(p),m=(fileMeta(p)||{}).m;el.replaceChildren();const add=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;el.appendChild(e);return e};
+ const card=(el,cap,o,newer)=>{const v=o.v,m=o.m;el.replaceChildren();const add=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;el.appendChild(e);return e};
   add('b','rpqt',cap);
-  if(typeof v=='string'&&/^data:image\/(png|jpe?g|gif|webp|bmp)/i.test(v)){const im=add('img','rpqi');im.alt='';im.src=v}else add('span','rpqi',fIcon(p.at(-1),v)).setAttribute('aria-hidden','true');
-  const nm=add('div','rpqn oown',n);nm.title=pShow(p);
-  if(isDir(v)){if(!(typeof hdUnread=='function'&&hdUnread(v))){const c=Object.keys(v).length;add('div','rpqd',c==1?T_('1 item'):xlT('{n} items',{n:c}))}}else add('div','rpqd',fmtB(Math.max(0,sizeOf(v))));
+  if(typeof v=='string'&&/^data:image\/(png|jpe?g|gif|webp|bmp)/i.test(v)){const im=add('img','rpqi');im.alt='';im.src=v}else add('span','rpqi',o.dir?'📁':fIcon(o.n,v||'')).setAttribute('aria-hidden','true');
+  const nm=add('div','rpqn oown',o.n);nm.title=o.show;
+  if(!o.dir)add('div','rpqd',fmtB(o.size));else if(o.count!=null)add('div','rpqd',o.count==1?T_('1 item'):xlT('{n} items',{n:o.count}));
   const dt=add('div','rpqd',m?new Date(m).toLocaleString(LOC()):'');if(newer){const t=add('span','rpqw',T_('Newer'));dt.append(' ');dt.appendChild(t)}};
- function draw(){const x=L[i],n=L.slice(i).filter(y=>y.g==x.g).length,cs=q('.rpqs').children,ms=(fileMeta(x.s)||{}).m||0,md=(fileMeta(x.d)||{}).m||0,file=x.k=='file';
-  q('.rpqh').textContent=xlT('“{n}” is already in {f}',{n:rpShort(pName(x.d)),f:rpShort(pName(x.d.slice(0,-1),'C:'))});q('.rpqh').title=pShow(x.d);
-  card(cs[0],T_(o.move?'The one you are moving':'The one you are copying'),x.s,x,file&&ms&&md&&ms>md);card(cs[1],T_('The one that is there'),x.d,x,file&&ms&&md&&md>ms);
+ function draw(){const x=L[i],n=L.slice(i).filter(y=>y.g==x.g).length,cs=q('.rpqs').children,a=rpSide(x,'s'),b=rpSide(x,'d'),ms=a.m||0,md=b.m||0,file=x.k=='file';
+  q('.rpqh').textContent=xlT('“{n}” is already in {f}',{n:rpShort(b.n),f:rpShort(b.in)});q('.rpqh').title=b.show;
+  card(cs[0],T_(o.move?'The one you are moving':'The one you are copying'),a,file&&ms&&md&&ms>md);card(cs[1],T_('The one that is there'),b,file&&ms&&md&&md>ms);
   R.hidden=!!x.no;R.textContent=T_(x.k=='dir'?'Merge':'Replace');B.skip.textContent=T_('Skip');B.both.textContent=T_('Keep both');q('.rpx').textContent=T_('Cancel');
-  const say=(...t)=>{q('.rpqm').textContent=t.filter(Boolean).map(s=>T_(s)).join(' ')},base=x.no||(x.k=='dir'?'Merge puts the two folders together. You are asked about files that are in both.':o.undo?'The old file goes to the Trash. Undo brings it back.':'The old file goes to the Trash.');say(base);
+  const say=(...t)=>{q('.rpqm').textContent=t.filter(Boolean).map(s=>T_(s)).join(' ')},base=x.no||(x.k=='dir'?'Merge puts the two folders together. You are asked about files that are in both.':x.fin?'There is no Trash here: the old file is gone for good.':o.undo?'The old file goes to the Trash. Undo brings it back.':'The old file goes to the Trash.');say(base);
   all.checked=false;q('.rpqa').hidden=n<2;q('.rpqa span').textContent=xlT('Do this for all {n}',{n});
-  /* Enter: Replace or Merge; Keep both when what is there is the newer one, or nothing can be replaced; Skip when the two are the same */
-  const def=x.no||file&&md>ms?B.both:R;const pri=b=>{Object.values(B).forEach(y=>y.classList.toggle('pri',y===b));b.focus()};pri(def);
+  /* Enter: Replace or Merge; Keep both when what is there is the newer one, would be gone for good, or cannot be replaced; Skip when the two are the same */
+  const def=x.no||file&&(md>ms||x.fin)?B.both:R;const pri=b=>{Object.values(B).forEach(y=>y.classList.toggle('pri',y===b));b.focus()};pri(def);
   if(file)rpAlike(x).then(s=>{if(s&&!over&&L[i]===x){const f=document.activeElement===def;say('These two files are the same.',base);if(f)pri(B.skip)}}).catch(()=>{})}
  const pick=a=>{const x=L[i];x.a=a;if(all.checked)L.slice(i).forEach(y=>{if(y.g==x.g)y.a=a});while(i<L.length&&L[i].a)i++;if(i>=L.length)return end(true);draw()};
  for(const a in B)B[a].onclick=()=>pick(a);q('.rpx').onclick=()=>end(false);
  W.el.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape'){e.preventDefault();end(false)}});
  draw()})}
 /* the same byte for byte: known at once for what the page holds; for files on the disk of one size, up to 1 GB, by their SHA-256 */
-async function rpAlike(x){const a=node(x.s),b=node(x.d);if(typeof a!='string'||typeof b!='string')return false;if(a===b&&!isDlRef(a))return true;if(!isDlRef(a)&&!isDlRef(b))return false;
+async function rpAlike(x){if(x.S||x.D)return rrAlike(x);const a=node(x.s),b=node(x.d);if(typeof a!='string'||typeof b!='string')return false;if(a===b&&!isDlRef(a))return true;if(!isDlRef(a)&&!isDlRef(b))return false;
  if(x.way!='disk'||sizeOf(a)!==sizeOf(b)||sizeOf(a)>1073741824)return false;await rpSettle();const [h,g]=await Promise.all([rpHash(hdRel(hdHomeParts(rpC(x.s)))),rpHash(hdRel(hdHomeParts(rpC(x.d))))]);return!!h&&h===g}
 /* ---------- replaced on the disk ---------- */
 const rpHash=async(rel,acct)=>(await rd('home/hash?acct='+encodeURIComponent(acct||HD.acct)+'&path='+encodeURIComponent(rel))).sha256||null;
