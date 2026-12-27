@@ -527,7 +527,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
   try{const n=await zipToVfs(node(p),d[nm],caseKept(p.slice(0,-1)));undo.push(undoNew([[...p.slice(0,-1),nm]]));EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.${typeof dlzSaid=='function'?dlzSaid(zipToVfs.changed||[]):''}`)}
   catch(e){if(isDir(d[nm])&&!Object.keys(d[nm]).length){delete d[nm];fsSave()}EXPL.forEach(f=>f());
    if(e.big!=null&&typeof dlzToDisk=='function'&&await dlzToDisk(p,true))return dlZipExtract(p);
-   say(e.bomb?e.message:'This ZIP file could not be read.',true)}}
+   say(e.bomb?e.message:typeof zipLocked=='function'&&(await zipLocked(node(p))||{}).say||'This ZIP file could not be read.',true)}}
  async function doDown(){if(HK.run('down'))return;const s=selPaths();if(!s.length)return say('Select a file to download.',true);if(s.length==1&&!isDir(node(s[0])))return saveOut(s[0].at(-1),node(s[0]));let b;try{b=await vfsToZip(s)}catch(e){return say(e.stopped?'Stopped: nothing was downloaded.':'Could not make the ZIP to download: '+e.message,true)}saveOut((s.length==1?s[0].at(-1):'files')+'.zip',b)}
  async function doShare(){const s=selPaths().filter(p=>!isDir(node(p)));if(!s.length)return say('Send a copy to… sends files, not folders: select a file (or Compress to ZIP a folder first).',true);const files=s.map(p=>new File([dataToBlob(node(p))],p.at(-1).toLowerCase()));
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:s[0].at(-1)});return}}catch(e){if(e.name=='AbortError')return}
