@@ -38,6 +38,23 @@ const T = async o => (await fetch(BASE + '/api/test/xsame', {method: 'POST', bod
     ok('the page gone at each step of a move from a drive into the home: the file is on the drive or in the home, every time', !lost.length, lost);
     if (OUT) { fs.mkdirSync(OUT, {recursive: true}); for (const [n, w, h, dm, l] of [['1366-light', 1366, 768, 'light', 'en'], ['1366-dark-de', 1366, 768, 'dark', 'de'], ['1366-light-ru', 1366, 768, 'light', 'ru'], ['1920-dark', 1920, 1080, 'dark', 'en']]) { await p.setViewportSize({width: w, height: h}); await p.evaluate(([dm, l]) => { S.dm = dm; S.lang = l; setLang(l); applySet() }, [dm, l]); await p.evaluate('__xl165show()'); await p.screenshot({path: path.join(OUT, `xlost-${n}.png`)}); await p.evaluate('__xl165shut()') } }
     ok('no page errors', !errs.length, errs);
+    // (#1602 with #1603) an account kept in the browser's storage: a file replaced by a move from a drive; the save of the home fails, then works
+    if (!REAL) { const D2 = fs.mkdtempSync(path.join(os.tmpdir(), 'xlost165m-')); cp.execFileSync('node', [path.join(FIX, 'deskls.js'), path.join(D2, 'ls.json'), path.join(D2, 'keys.json')]); const K2 = JSON.parse(fs.readFileSync(path.join(D2, 'keys.json')));
+      require('../native/same_state.js').state(D2, {}, {}); fs.writeFileSync(path.join(D2, 'xsame'), '1'); const B2 = 'http://127.0.0.1:' + (PORT + 1), srv2 = cp.spawn('python3', [path.join(ROOT, 'iso/qt/native/same_rd.py'), String(PORT + 1), D2], {stdio: 'ignore'});
+      try { for (let i = 0; i < 80; i++) { try { await fetch(B2 + '/'); break } catch (e) { await wait(250) } }
+        const T2 = async o => (await fetch(B2 + '/api/test/xsame', {method: 'POST', body: JSON.stringify(o || {}), headers: {'X-Rudolf-Token': 'tok160same'}})).json(); await T2({reset: true}); await T2({dput: {'/media/stick/Mv/one.txt': 'the new one'}});
+        const c2 = await b.newContext({viewport: {width: 1366, height: 768}}); await c2.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => r.abort()); const q = await c2.newPage(); await q.goto(B2 + '/');
+        await q.waitForFunction(() => typeof userLogin == 'function' && typeof explorer == 'function' && getComputedStyle(document.getElementById('login')).display != 'none', null, {timeout: 60000}); await wait(800);
+        await q.focus('#lp'); await q.keyboard.type(K2.Ann.pw); await q.keyboard.press('Enter'); await q.waitForFunction(() => USER && USER.n == 'Ann' && getComputedStyle(document.getElementById('login')).display == 'none', null, {timeout: 60000}); await wait(2500);
+        const mv = full => q.evaluate(async full => { const w = ms => new Promise(r => setTimeout(r, ms)), dl = downloadsPath(), k = kvPutNow; if (typeof hdOn == 'function' && hdOn()) return ['on the disk']; node(dl)['one.txt'] = 'the old one'; fsSave(); await w(900); await homeChain;
+          if (full) kvPutNow = (n, v) => String(n).startsWith('home:') ? Promise.resolve(false) : k(n, v);
+          try { const l = (await rd('fs/list?path=/media/stick/Mv')).items.filter(i => i.name == 'one.txt'), t = xfRun(l.map(i => ({s: 'R', base: '/media/stick/Mv', name: i.name, size: i.size, mtime: i.mtime})), {s: 'C', p: dl}, 'cut', {undo: () => {}});
+            for (let i = 0; i < 200; i++) { const a = wins.find(x => x.el.isConnected && x.body.classList.contains('rpq')); if (a) { a.body.querySelector('.rpr').click(); break } await w(25) }
+            const r = await t; return [r.msg, node(dl)['one.txt']] } finally { kvPutNow = k } }, full);
+        const m1 = await mv(true), d1 = (await T2()).drv['/media/stick/Mv/one.txt'], m2 = await mv(false), d2 = (await T2()).drv['/media/stick/Mv/one.txt'];
+        ok('an account in the browser\'s storage, a file replaced by a move from a drive: while the home cannot be saved the original stays, and that is said', d1 == 'the new one' && /originals were kept/.test(m1[0]), [m1, d1]);
+        ok('...and once it is saved the original goes, the new one is there', d2 === undefined && m2[1] == 'the new one' && /replaced/.test(m2[0]), [m2, d2]) }
+      finally { srv2.kill(); fs.rmSync(D2, {recursive: true, force: true}) } }
   } catch (e) { ok('the test ran', 0, e.stack) }
   await b.close(); srv.kill(); fs.rmSync(D, {recursive: true, force: true});
   console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);
