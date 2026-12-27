@@ -58,6 +58,21 @@ assert d['jobs']['release']['environment']=='release' and set(d[True]['workflow_
 for w in ('Debian 13 base','Blitzen model'): assert "inputs.fix == ''" in next(s for s in S if s.get('name','').startswith(w))['if']
 P
 ok "16. the workflow decides what is built before any step that has a key, still in the release environment and by hand alone; Debian's base and the model list are left alone by a repair" "$r"
+o=$(python3 - "$ROOT" "${WF:-$ROOT/.github/workflows/rudolf-release3.yml}" <<'P'
+import sys,yaml,re,subprocess,glob,os
+R=sys.argv[1]; S=yaml.safe_load(open(sys.argv[2]))['jobs']['release']['steps']; bad=[]; n=0
+bases={os.path.basename(os.path.dirname(b)):[l.strip() for l in open(b) if not l.startswith('#')][0] for b in glob.glob(R+'/iso/stable-fix/*/BASE')}
+V=subprocess.run(['git','-C',R,'show','origin/gh-pages:stable/manifest.txt'],capture_output=True,text=True).stdout
+V=re.search(r'^version (\d+\.\d+\.\d+)',V,re.M); bases={k:v for k,v in bases.items() if not V or k==V[1]}
+for s in S:
+    if s.get('name')=='What is built, or promoted' or "inputs.fix == ''" in str(s.get('if','')): continue
+    for f in sorted(set(re.findall(r'\biso/[\w./-]+\.(?:py|sh|crt|txt)\b',re.sub(r'^\s*#.*$','',s.get('run') or '',flags=re.M)+str(s.get('env','')),re.I))):
+        for v,b in bases.items():
+            n+=1
+            if subprocess.run(['git','-C',R,'cat-file','-e',f'{b}:{f}'],capture_output=True).returncode: bad.append(f"{f} (step \"{s.get('name')}\") is not in {v}: that step needs inputs.fix == ''")
+print('; '.join(bad) or f'ok {n}')
+P
+); ok "22. every file a step uses in a repair is in that version's own source (a step newer than stable is left out by its if)" "$(echo "$o" | grep -Eqx 'ok [0-9]+' && echo 1)" "$o"
 mk; mkdir -p iso/systools; cp $S iso/systools/stablefix.sh; git add -A; git commit -qm s; good; work; RT=$T/rt; rm -rf $RT; mkdir -p $RT; : > $T/out
 step 'What is built' > $T/s.sh; o=$(cd $T/w && RUNNER_TEMP=$RT GITHUB_OUTPUT=$T/out GITHUB_REF=refs/heads/main FIX=1.6.4 PROMOTE= DISC= bash -e $T/s.sh 2>&1); r=$?
 ok "17. its first step, with fix=1.6.4: the tree is the repair" "$([ $r = 0 ] && [ "$(cat $T/w/iso/VERSION)" = 1.6.4 ] && grep -q '^tree ' $RT/source.txt && echo 1)" "$o"
@@ -76,7 +91,7 @@ step 'Promote beta' | sub 2026122705 > $T/q.sh; o=$(cd $T/w && PATH=$T/bin:$PATH
 ok "21. promoted: stable is the repair, with its signature; its own list is gone; beta as it was" "$([ $r = 0 ] && g stable/manifest.txt | grep -q '^serial 2026122705$' && [ "$(g stable/manifest.sig)" = sig-2026122705 ] && [ -z "$(g fix/manifest.txt)" ] && g beta/manifest.txt | grep -q 2026122623 && echo 1)" "$o"
 }
 cases; [ -n "$SCRIPT" ] || flow
-[ -n "$SCRIPT" ] && { echo "$((N-F))/$N"; exit $F; }
+[ -n "$SCRIPT$WF" ] && { echo "$((N-F))/$N"; exit $F; }
 # each check taken out: what was there for it fails
 mut() { cp $S $T/m.sh; sed -i "$2" $T/m.sh; cmp -s $S $T/m.sh && { ok "without $1: (nothing was taken out)" 0; return; }; o=$(SCRIPT=$T/m.sh sh "$HERE/stablefix165_t.sh" 2>&1 | grep '^FAIL' | cut -d. -f1 | tr '\n' ' '); case "$o" in *"FAIL $3 "*) r=1;; *) r=0;; esac; ok "without $1, case $3 fails" $r "$o"; }
 mut "the list of what a repair may not touch" "s/^never=.*/never='^nothing\$'/" 5
