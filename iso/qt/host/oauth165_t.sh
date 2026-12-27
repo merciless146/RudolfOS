@@ -110,7 +110,7 @@ if [ -n "$OA_WEB" ]; then
 	mkdir -p $T/web $T/wh; node $T/iso/qt/host/fixtures/oauthshell.js $T $T/web "$CHROME" > $T/shell.log 2>&1 & PIDS="$PIDS $!"; for i in $(seq 300); do [ -e $T/web/up ] && break; nap 0.2; done
 	e_tab() { echo "$O" > $T/web/open.x; mv $T/web/open.x $T/web/open; }
 	e_win() { HOME=$T/wh timeout 40 "$CHROME" --no-sandbox --user-data-dir=$T/wh/$1 --ignore-certificate-errors --no-first-run --disable-gpu "$O" >/dev/null 2>&1 & BP=$!; }
-	e_wk() { HOME=$T/wh WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 timeout 40 dbus-run-session -- $T/wk "$O" "http://127.0.0.1:905/signin/$1" 30 > $T/wk.$1 2>&1 & BP=$!; }
+	e_wk() { HOME=$T/wh WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 timeout 40 dbus-run-session -- $T/wk "$O" "http://$([ $1 = google ] && echo 127.0.0.1 || echo localhost):905/signin/$1" 30 > $T/wk.$1 2>&1 & BP=$!; }
 	for e in tab:"Oracle's real tabs (Standard, Native)" win:"a window of Chromium's (Lite; Standard without real tabs)" wk:"WebKitGTK"; do for s in google microsoft dropbox; do
 		mode "$s=page"; BP=; start $s; e_${e%%:*} $s; st $W ask 300; o=$WO; t "POST oauth/keep?wait=$W" >/dev/null; hs "$o" ask || end; over; o2=$(t "GET oauth"); [ -z "$BP" ] || { kill $BP 2>/dev/null; wait $BP 2>/dev/null; }
 		ok "W. ${e#*:}, $s: the whole sign-in" "$(hs "$o" '"name":"ann@example.org"' && hs "$o2" "\"service\":\"$s\"" && echo 1)" "$o $(ctl log | tail -3) $(cat $T/wk.$s 2>/dev/null) $(tail -5 $T/shell.log $T/web/chrome.log 2>/dev/null)"
@@ -252,12 +252,54 @@ mkdir -p $T/cg /usr/share/rudolf/www; : > $T/cg/cgroup.procs; mount --bind $HERE
 gcc -O1 -w -DRD_ROOT_DIR="\"$T/root\"" -DAU_PORTAL="\"$T/rp\"" -o $T/rudolfd $T/iso/sys/rudolfd.c -lz || echo "FAIL build (rudolfd)"
 RUDOLFD_CONFINE=on RUDOLFD_DESKTOP_CG=$T/cg $T/rootd $T/rudolfd > $T/rd.log 2>&1 & PIDS="$PIDS $!"; for i in $(seq 80); do curl -s --noproxy '*' -o /dev/null http://127.0.0.1:8080/favicon.png && break; nap 0.25; done
 sess $A   # (rudolfd's start begins with nobody signed in)
-TOK=$(curl -s --noproxy '*' http://127.0.0.1:8080/ | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1); api() { curl -s --noproxy '*' -m 40 -w ' %{http_code}\n' -X $1 ${3:--H "X-Rudolf-Token: $TOK"} "http://127.0.0.1:8080/api/$2" | tee -a $T/api.log; }
+TOK=$(curl -s --noproxy '*' http://127.0.0.1:8080/ | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1); api() { curl -s --noproxy '*' -m 40 -w ' %{http_code}\n' -X $1 ${3:--H X-Rudolf-Token:$TOK} "http://127.0.0.1:8080/api/$2" | tee -a $T/api.log; }
 x=$(api GET oauth "-H X-a:b"); o=$(api POST "oauth/start?service=google&use=mail"); O=$(jf "$o" open); W=$(jf "$o" wait); go; ans "$CB" >/dev/null; for i in $(seq 100); do WO=$(api GET "oauth/wait?wait=$W"); hs "$WO" waiting || break; nap 0.1; done; o2=$(api POST "oauth/keep?wait=$W"); over; o3=$(api GET oauth)
 ok "48b. the real rudolfd, confined: without its token refused; with it the whole sign-in, kept and listed" "$(hs "$x" ' 403' && [ -n "$TOK" ] && hs "$WO" '"state":"ask","name":"ann@example.org"' && hs "$o2" '{"ok":true} 200' && hs "$o3" '"service":"google","use":"mail"' && ! grep -q 'refused' $T/rd.log && echo 1)" "$x $o $WO $o2 $o3 $(tail -3 $T/rd.log)"
 
+# ---- J. "Use my own ID": an ID the person registered with a service themselves (the stand-in's OWN)
+OG=123456789012-own0own0own0.apps.googleusercontent.com; OM=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee; OD=ownkey0dropbox1; mkdir $T/typed; NOIDS=$T/iso/sys/root/usr/share/rudolf/oauth-clients
+own() { printf '%s\n%s\n' "$2" "$3" > $T/typed/b; t "POST oauth/own?service=$1 <$T/typed/b"; }
+forget() { : > $T/typed/none; t "POST oauth/own?service=$1 <$T/typed/none"; }
+sv() { echo "$1" | grep -o "{\"id\":\"$2\",\"mail\"[^}]*}"; }   # (a service's line in the list)
+for i in $(t "GET oauth" | grep -o '"id":"[0-9a-f]\{16\}"' | cut -d'"' -f4); do t "POST oauth/remove?id=$i" >/dev/null; done
+x=; for w in ""  guest; do sess $w; o=$(own google $OG own-google-notsecret); hs "$o" ' 403 ' || x="$x $w: $o"; done; sess $A; o=$($T/root/accounts oauth-own evil </dev/null 2>&1; echo "rc $?"); o2=$(t "GET oauth/own?service=google" "POST oauth/own?service=evil")
+ok "53. an ID of one's own is an account's alone: nobody and Guest refused (403), nothing kept; another service, or GET, is no request" "$([ -z "$x" ] && hs "$o" 'rc 2' && hs "$o2" ' 405 ' && hs "$o2" ' 400 ' && [ -z "$(kr 1001 | grep ^w1:)" ] && echo 1)" "$x $o $o2"
+x=; w() { o=$(own "$1" "$2" "$3"); hs "$o" "\"why\":\"$4\"" || x="$x [$1 $2: $o]"; }
+w google own-google-notsecret $OG badid; w google my-project-1234 abcdefgh1234 badid; w google "$OG.evil.example" abcdefgh1234 badid; w google https://$OG abcdefgh1234 badid; w google $OG "" badsecret; w google $OG "two words here" badsecret; w google "" abcdefgh1234 badid
+w microsoft $OG "" badid; w microsoft aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeeg "" badid; w microsoft $OM a-secret-here nosecret; w dropbox $OM "" badid; w dropbox $OD a-secret-here nosecret; w google "$(printf 'a%.0s' $(seq 700))" x badid
+printf '%s\0x\nabcdefgh1234\n' $OG > $T/typed/z; o=$(t "POST oauth/own?service=google <$T/typed/z"); hs "$o" badid || x="$x zero: $o"
+ok "54. what is typed is looked at: a secret in the ID's place, a project's name, an address, another service's ID, a missing secret, one a service must never be sent (Microsoft, Dropbox), too long, a zero byte: each said, nothing kept" "$([ -z "$x" ] && [ -z "$(kr 1001 | grep ^w1:)" ] && echo 1)" "$x"
+conf "" $NOIDS; o=$(own google "  $OG " "own-google-notsecret	"); own microsoft $OM "" >/dev/null; own dropbox $OD "" >/dev/null; o2=$(t "GET oauth"); L=$T/h/acct1001/.local/share/keyrings/login.keyring
+ok "55. kept: with no ID of Rudolf OS's own all three services are ready now, the list says whose ID it is, never the secret" "$(hs "$o" '{"ok":true,"own":true,"used":0}' && hs "$o2" "{\"id\":\"google\",\"mail\":true,\"ready\":true,\"own\":\"$OG\"}" && hs "$(sv "$o2" microsoft)" "\"ready\":true,\"own\":\"$OM\"" && hs "$(sv "$o2" dropbox)" "\"ready\":true,\"own\":\"$OD\"" && ! hs "$o2" notsecret && echo 1)" "$o $o2"
+ok "56. ...sealed in the keyring as the sign-ins are, under a name that says what it is: neither ID nor secret can be read there" "$([ "$(kr 1001 | grep -c '^w1:\(google\|microsoft\|dropbox\):')" = 3 ] && ! grep -qa "$OG\|notsecret\|$OM\|$OD" $L && ! kr 1001 | cut -d: -f3 | base64 -d 2>/dev/null | grep -qa 'own0\|notsecret' && grep -qa 'Own ID with Google' $L && echo 1)" "$(kr 1001 | cut -c1-40)"
+c=; for s in google:files microsoft:files dropbox:files google:mail microsoft:mail; do ctl clear >/dev/null; signin ${s%:*} ${s#*:} && hs "$KO" '"ok":true' && l=$(ctl log) && ! hs "$l" refused && hs "$l" client=own && ! hs "$l" client=ours || c="$c $s($SO $WO $KO $(ctl log | tail -4))"
+	case $s in google*) hs "$O" http://127.0.0.1:905/begin/ || c="$c $O";; *) hs "$O" http://localhost:905/begin/ || c="$c $O";; esac; done
+o=$(t "GET oauth"); GF=$(id google files); o2=$($T/prog $T/root/accounts $GF files 959 T)
+ok "57. the whole sign-in with each service, with the person's own ID and no other; said in the list; a program gets its token; the return address on 127.0.0.1 (Google), localhost (Microsoft, Dropbox)" "$([ -z "$c" ] && [ "$(echo "$o" | grep -o '"own":true,"state":"ok"' | wc -l)" = 5 ] && hs "$o2" A3599 && echo 1)" "$c $o $o2"
+conf; ctl clear >/dev/null; start google; go; end; ok "58. Rudolf OS's own ID there too: the person's comes first" "$(hs "$(ctl log)" client=own && ! hs "$(ctl log)" client=ours && echo 1)" "$(ctl log)"
+mode ownsecret=own-google-newsecret; o=$($T/prog $T/root/accounts $GF files 959 T); own google $OG own-google-newsecret >/dev/null; o2=$($T/prog $T/root/accounts $GF files 959 T); o3=$(t "GET oauth")
+ok "59. its secret made anew at Google: said (client), nothing forgotten; typed again, the sign-ins there are go on" "$(hs "$o" Eclient && hs "$o2" A3599 && [ "$(echo "$o3" | grep -o '"own":true,"state":"ok"' | wc -l)" = 5 ] && echo 1)" "$o $o2 $o3"
+own google $OG own-google-notsecret >/dev/null; mode ""
+sess $B; o=$(t "GET oauth"); ok "60. Bob does not see Ann's" "$([ "$(echo "$o" | grep -o '"own":null' | wc -l)" = 3 ] && echo 1)" "$o"
+own google 999999999999-bob0bob0.apps.googleusercontent.com bobs-secret-1234 >/dev/null; E=$(kr 1002 | grep '^w1:google'); sess $A; was=$(kr 1001 | grep '^w1:google'); printf '%s\n' "$E" | as 1001 $T/rp --keyring-store oauth-own-google x >/dev/null; o=$(t "GET oauth" "POST oauth/start?service=google&use=files"); printf 'w1:google:%s\n' "$(printf '            999-evil0evil0.apps.googleusercontent.com\nabcdefgh1234' | base64 -w0)" | as 1001 $T/rp --keyring-store oauth-own-google x >/dev/null; o2=$(t "GET oauth" "POST oauth/start?service=google&use=files")
+ok "61. another ID put in its place by a program of Ann's (Bob's entry, or one it wrote): not opened, not taken, and Rudolf OS's not taken silently instead: said (ownlost)" "$(hs "$(sv "$o" google)" '"ready":false,"own":""' && hs "$o" '"why":"ownlost"' && hs "$(sv "$o2" google)" '"ready":false,"own":""' && hs "$o2" '"why":"ownlost"' && echo 1)" "$o $o2"
+o=$(forget google); o2=$(t "GET oauth"); o3=$($T/prog $T/root/accounts $GF files 959 T); ctl clear >/dev/null; start google; go; end
+ok "62. forgotten: said that two sign-ins still use it, which go on; the next one is with Rudolf OS's" "$(hs "$o" '{"ok":true,"own":false,"used":2}' && hs "$(sv "$o2" google)" '"ready":true,"own":null' && [ -z "$(kr 1001 | grep '^w1:google')" ] && hs "$o3" A3599 && hs "$(ctl log)" client=ours && echo 1)" "$o $o2 $o3 $(ctl log)"
+conf "" $NOIDS; o=$(t "GET oauth" "POST oauth/start?service=google&use=files"); conf; o2=$(forget google); ok "63. ...and with none of Rudolf OS's: not ready, said (noid); forgetting what is not there is no fault" "$(hs "$(sv "$o" google)" '"ready":false,"own":null' && hs "$o" '"why":"noid"' && hs "$o2" '"own":false' && echo 1)" "$o $o2"
+: > /run/rudolf/native-locked; o=$(own dropbox $OD ""; forget dropbox); rm -f /run/rudolf/native-locked; ok "64. not while the screen is locked (423)" "$([ "$(echo "$o" | grep -c ' 423 ')" = 2 ] && [ -n "$(kr 1001 | grep '^w1:dropbox')" ] && echo 1)" "$o"
+printf '%s\n%s\n' $OG own-google-notsecret > $T/typed/b; x=$(api POST "oauth/own?service=google" "-H X-a:b --data-binary @$T/typed/b"); o=$(api POST "oauth/own?service=google" "-H X-Rudolf-Token:$TOK --data-binary @$T/typed/b"); o2=$(api GET oauth)
+ok "65. the real rudolfd, confined: without its token refused; with it kept" "$(hs "$x" ' 403' && hs "$o" '"own":true' && hs "$(sv "$o2" google)" "\"own\":\"$OG\"" && ! grep -q refused $T/rd.log && echo 1)" "$x $o $o2 $(tail -3 $T/rd.log)"
+ids() { OAUTH_CLIENTS="$1" python3 $HERE/../../systools/oauthids.py $T/ids 2>&1; echo "rc $?"; }
+rm -f $T/ids; o=$(ids ""); [ -e $T/ids ] && o="made"; o2=$(ids "# ours
+google $OG ids-not-a-secret
+microsoft $OM
+dropbox $OD"); conf "" $T/ids; forget google >/dev/null; o3=$(t "GET oauth"); conf; o4=$(ids "google $OG"; ids "microsoft $OM a-secret-here"; ids "dropbox $OD
+dropbox $OD"; ids "googel $OG x")
+ok "66. the release's own IDs (oauthids.py): none, no file; three, which the keeper reads; a line that is not right stops the build, said by its number and never with what it has" "$(hs "$o" 'rc 0' && hs "$o2" 'google, microsoft, dropbox' && [ "$(echo "$o3" | grep -o '"ready":true' | wc -l)" = 3 ] && [ "$(echo "$o4" | grep -c 'rc 1')" = 4 ] && ! hs "$o2$o4" own0 && ! hs "$o4" secret-here && echo 1)" "$o $o2 $o3 $o4"
+
 # ---- I. nothing anywhere
-ctl issued | sort -u > $T/srv/tokens; echo test-google-notsecret >> $T/srv/tokens; n=$(wc -l < $T/srv/tokens); mkdir $T/look; cp $T/health $T/err $T/oauth.log $T/procs $T/api.log $T/look/ 2>/dev/null
+for i in $(t "GET oauth" | grep -o '"id":"[0-9a-f]\{16\}"' | cut -d'"' -f4); do t "POST oauth/remove?id=$i" >/dev/null; done; sess $B; forget google >/dev/null; sess $A; for i in google microsoft dropbox; do forget $i >/dev/null; done; signin google files   # (as before this part)
+rm -rf $T/typed $T/ids; ctl issued | sort -u > $T/srv/tokens; printf 'test-google-notsecret\nown-google-notsecret\nown-google-newsecret\n' >> $T/srv/tokens; n=$(wc -l < $T/srv/tokens); mkdir $T/look; cp $T/health $T/err $T/oauth.log $T/procs $T/api.log $T/look/ 2>/dev/null
 grep -av '^[^ ]*curl \|^[^ ]*grep ' $T/look/procs > $T/look/procs2; mv $T/look/procs2 $T/look/procs   # (the "browser" has the code in its address and this test greps for names: curl's and grep's own lines here, not Rudolf OS's)
 x=$(grep -rlF -f $T/srv/tokens $T/look /run /persist $R /tmp/fxdriveapi-* 2>/dev/null); c=$(printf 'at-canary-token' > $T/look/x; echo at-canary-token >> $T/srv/tokens; grep -rlF -f $T/srv/tokens $T/look)
 ok "49. $n tokens and codes looked for in every request's answer, the logs, the health log, /run, /persist, the accounts' folders and every command line and environment there was: in none (and the search finds one that is put there)" "$([ $n -gt 40 ] && [ -z "$x" ] && hs "$c" /look/x && [ "$(wc -l < $T/look/procs)" -gt 60 ] && grep -q 'rudolf-oauth signin' $T/look/procs && echo 1)" "$n $x"
@@ -267,7 +309,7 @@ ok "52. rudolfd's lists are current (confinepure.py, winapi.py)" "$(echo "$LISTS
 [ -s $T/oauth.log ] && { echo "(rudolf-oauth said:)"; head -5 $T/oauth.log; }
 
 # ---- M. each protection taken out: its check has to fail then
-if [ -z "$OA_ONLY" ]; then
+if [ -z "$OA_ONLY" ]; then mkdir $T/typed
 	mut() { python3 - "$1" "$2" "$3" > $T/mut.c <<X
 import sys
 s = open('$T/iso/sys/' + '$4').read(); a, b = sys.argv[2], sys.argv[3]; assert s.count(a) == 1, (sys.argv[1], s.count(a)); print(s.replace(a, b))
@@ -278,7 +320,7 @@ X
 	m "the state" '!same(v, STATE) || ' '' 'start google; go; [ "$(ans "$(al "s/state=[0-9a-f]*/state=zz/")")" = 200 ] && echo 1' "a forged answer is taken"
 	m "the cookie" '|| !ck_has(r->cookie, CK)) return WRONG;' ') return WRONG;' 'start google; go; CK=x=y; [ "$(ans "$CB")" = 200 ] && echo 1' "another browser's answer is taken"
 	m "Google's iss" 'if (S->iss &&' 'if (0 &&' 'start google; go; [ "$(ans "$(al "s/&iss=[^&]*//")")" = 200 ] && echo 1' "an answer without it is taken"
-	m "the Host" 'HV(HOSTPORT) ? 1 : -1' '1' 'start google; go; [ "$(ans -H "Host: evil.example" "$CB")" = 200 ] && echo 1' "a name pointed at 127.0.0.1 reaches it"
+	m "the Host" 'S && vl == strlen(S->host) && !memcmp(v, S->host, vl) ? 1 : -1' '1' 'start google; go; [ "$(ans -H "Host: evil.example" "$CB")" = 200 ] && echo 1' "a name pointed at 127.0.0.1 reaches it"
 	m "the path of each service" 'strcmp(r->path + 8, S->id) || ' '' 'start google; go; [ "$(ans "$(al "s/signin.google/signin\/dropbox/")")" = 200 ] && echo 1' "an answer for another service is taken"
 	m "the one browser of /begin" 'return SPOILED;   /* (the same' 'return go ? GO : BEGIN_;   /* (the same' 'start google; go; [ "$(cu -o /dev/null -w "%{http_code}" "$O")" = 302 ] && echo 1' "a second program is led on"
 	m "the limit of wrong answers" 'if (++wrong >= MAXWRONG)' 'if (0)' 'start google; go; for i in $(seq 25); do ans "$G?state=y&code=x" >/dev/null; done; st $W waiting 3 && echo 1' "they never end the sign-in"
@@ -296,6 +338,10 @@ X
 		mv $T/root/accounts $T/acc.real; gcc $CF -DAU_PORTAL="\"$T/rp\"" -o $T/root/accounts $T/ks/rudolf-accounts.c -lz; r=$(eval "$4" 2>&1); ok "M. without $1: $5" "$([ "$r" = 1 ] && echo 1)" "$r"; mv $T/acc.real $T/root/accounts; }
 	km "the use compared" 'else if (strcmp(o.use, use)) why = "use"; ' '' 'signin google mail; hs "$($T/prog $T/root/accounts $(id google mail) files 959 T)" "A3599 at-" && echo 1' "a mail sign-in's token is given for files"
 	km "the seal's account" 'snprintf(info, sizeof info, "%s\n%s", acct, id);' 'snprintf(info, sizeof info, "%s", id);' 'sess $B; signin google files >/dev/null; e=$(kr 1002 | head -1); i=$(echo "$e" | cut -d: -f2); sess $A; printf "%s\n" "$e" | as 1001 $T/rp --keyring-store oauth-$i x >/dev/null; t "GET oauth" | grep -q "\"id\":\"$i\",\"state\":\"unreadable\"" && echo 1' "the number, made from the account too, still refuses a moved entry (two locks)"
+	km "the own ID's seal for one account" 'if (oa_seal_key(acct, w, k) ||' 'if (oa_seal_key("x", w, k) ||' 'own google $OG own-google-notsecret >/dev/null; hs "$(sv "$(t "GET oauth")" google)" "\"own\":\"\"" && echo 1' "one sealed for another account does not open (so the seal is looked at)"
+	km "an own ID that does not open being said" 'has ? "ownlost" : oa_ours' '0 ? "ownlost" : oa_ours' 'printf "w1:google:AAAA\n" | as 1001 $T/rp --keyring-store oauth-own-google x >/dev/null; start google && end && echo 1; forget google >/dev/null' "another ID is taken without a word"
+	km "the look at what is typed" 'return oa_print(sec, 200) && strlen(sec) >= 8 ? NULL : "badsecret";' 'return NULL;' 'hs "$(own google $OG "two words here")" "\"own\":true" && echo 1; forget google >/dev/null' "anything is kept as a secret"
+	km "the secret as it is now" 'o->own) { if (' 'o->own) { if (0 && ' 'mode ""; own google $OG own-google-notsecret >/dev/null; signin google files; g=$(t "GET oauth" | tr "{" "\n" | sed -n "s/.*id\":\"\([0-9a-f]*\)\".*own\":true.*/\1/p" | head -1); mode ownsecret=own-google-newsecret; own google $OG own-google-newsecret >/dev/null; hs "$($T/prog $T/root/accounts $g files 959 T)" Eclient && echo 1; mode ""; t "POST oauth/remove?id=$g" >/dev/null; forget google >/dev/null' "a sign-in goes on with the old one, which the service refuses"
 	km "the descriptor asked for" '!oa_fd3 || ' '' 'python3 -c "
 import socket, subprocess
 a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET); a.send(b\"T\"); p = subprocess.Popen([\"$T/root/accounts\", \"oauth-give\", \"$(id google files)\", \"files\"], stdin=b, stdout=b, stderr=subprocess.DEVNULL); a.settimeout(20)

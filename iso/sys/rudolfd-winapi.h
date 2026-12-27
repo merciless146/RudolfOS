@@ -305,6 +305,8 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"net/metered",
 	"net/portal",
 	"net/static",
+	"oauth",
+	"oauth/own",
 	"oracle/ext",
 	"oracle/extwin",
 	"oracle/inpage",

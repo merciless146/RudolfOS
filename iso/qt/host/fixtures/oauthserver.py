@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): a stand-in for Google's, Microsoft's and Dropbox's sign-in, for oauth165_t.sh. It behaves as
 # each of the three says it does (the plan's table), under their own names (the test's /etc/hosts sends them here, in a network of its own):
-#   Google     any path and port on 127.0.0.1; a secret wanted when the ID has one; iss in the answer; permissions may be left out
+#   Google     any path and port on 127.0.0.1 or [::1]; a secret wanted when the ID has one; iss in the answer; permissions may be left out
 #   Microsoft  the exact return address, a secret refused (AADSTS700025), a code lasts 60 s, a new renewal token at every renewal, no giving back
+#   Both       an http return address on localhost alone (Microsoft's form refuses 127.0.0.1 with http, Dropbox's rule names no other)
 #   Dropbox    the exact return address, the token only with token_access_type=offline, revoke and who-is-it with no body and no Content-Type
 # Every request that is not as the service wants it is refused, so a mistake of rudolf-oauth's shows here.
 #   oauthserver.py PORT CERT KEY CTLPORT DIR      CTL (plain http, 127.0.0.1): /mode?S=MODE, /log, /issued, /live, /kill, /calls
@@ -10,7 +11,9 @@
 import base64, hashlib, http.server, json, os, secrets, signal, socketserver, ssl, sys, threading, time, urllib.parse as U
 PORT, CERT, KEY, CTL, DIR = int(sys.argv[1]), sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5]
 CLIENTS = {'google': ('test-google-id.apps.example', 'test-google-notsecret'), 'microsoft': ('00000000-1111-2222-3333-444444444444', None), 'dropbox': ('testdropboxkey', None)}
-EXACT = {'microsoft': 'http://127.0.0.1:905/signin/microsoft', 'dropbox': 'http://127.0.0.1:905/signin/dropbox'}
+# and an app a person registered themselves with each ("Use my own ID"): another ID, another secret
+OWN = {'google': ('123456789012-own0own0own0.apps.googleusercontent.com', 'own-google-notsecret'), 'microsoft': ('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', None), 'dropbox': ('ownkey0dropbox1', None)}
+EXACT = {'microsoft': 'http://localhost:905/signin/microsoft', 'dropbox': 'http://localhost:905/signin/dropbox'}
 SCOPE = {'google': {'openid', 'email', 'https://www.googleapis.com/auth/drive', 'https://mail.google.com/'},
          'microsoft': {'openid', 'email', 'profile', 'offline_access', 'https://graph.microsoft.com/Files.ReadWrite', 'https://outlook.office.com/IMAP.AccessAsUser.All', 'https://outlook.office.com/SMTP.Send'},
          'dropbox': {'account_info.read', 'files.metadata.read', 'files.metadata.write', 'files.content.read', 'files.content.write'}}
@@ -25,9 +28,9 @@ def mode(s): return MODE.get(s, '')
 def log(s):
     with LOCK: LOG.append(s); open(DIR + '/log', 'a').write(s + '\n')
 
-def id_token(s, nonce):
+def id_token(s, nonce, cid):
     m = mode(s); now = int(time.time())
-    c = {'iss': 'https://accounts.google.com' if s == 'google' else f'https://login.microsoftonline.com/{TID}/v2.0', 'aud': CLIENTS[s][0], 'exp': now + 3600, 'nonce': nonce, 'sub': WHO['sub'], 'email': WHO['name']}
+    c = {'iss': 'https://accounts.google.com' if s == 'google' else f'https://login.microsoftonline.com/{TID}/v2.0', 'aud': cid, 'exp': now + 3600, 'nonce': nonce, 'sub': WHO['sub'], 'email': WHO['name']}
     if s == 'microsoft': c['tid'] = TID; c['preferred_username'] = WHO['name']
     if m == 'badnonce': c['nonce'] = 'x' * 64
     if m == 'badaud': c['aud'] = 'somebody-else'
@@ -51,19 +54,19 @@ class H(http.server.BaseHTTPRequestHandler):
         h = self.headers.get('Host', ''); u = U.urlsplit(self.path); q = U.parse_qs(u.query, keep_blank_values=True)
         s = {('accounts.google.com', '/o/oauth2/v2/auth'): 'google', ('login.microsoftonline.com', '/common/oauth2/v2.0/authorize'): 'microsoft', ('www.dropbox.com', '/oauth2/authorize'): 'dropbox'}.get((h, u.path))
         if not s: log(f'GET {h}{u.path} ?'); return self.out(404, {'error': 'notfound'})
-        g = lambda k: q.get(k, [''])[0]; m = mode(s); log(f'GET {h}{u.path} scope={g("scope")} prompt={g("prompt")} ref={self.headers.get("Referer", "")}')
+        g = lambda k: q.get(k, [''])[0]; m = mode(s); log(f'GET {h}{u.path} client={"own" if g("client_id") == OWN[s][0] else "ours"} scope={g("scope")} prompt={g("prompt")} ref={self.headers.get("Referer", "")}')
         ru = g('redirect_uri'); p = U.urlsplit(ru); why = None
         if any(len(v) > 1 for v in q.values()): why = 'a parameter twice'
-        elif g('client_id') != CLIENTS[s][0]: why = 'client_id'
+        elif g('client_id') not in (CLIENTS[s][0], OWN[s][0]): why = 'client_id'
         elif g('response_type') != 'code': why = 'response_type'
-        elif (s in EXACT and ru != EXACT[s]) or p.scheme != 'http' or p.hostname != '127.0.0.1': why = 'redirect_uri'
+        elif ru != EXACT[s] if s in EXACT else p.scheme != 'http' or p.hostname not in ('127.0.0.1', '::1'): why = 'redirect_uri'
         elif g('code_challenge_method') != 'S256' or len(g('code_challenge')) != 43: why = 'code_challenge'
         elif len(g('state')) < 32: why = 'state'
         elif not set(g('scope').split()) or not set(g('scope').split()) <= SCOPE[s]: why = 'scope'
         elif s != 'dropbox' and len(g('nonce')) < 32: why = 'nonce'
         if why: log('  refused: ' + why); return self.out(400, 'refused: ' + why, 'text/plain')
         code = 'co/de+' + secrets.token_urlsafe(24 if s != 'microsoft' else 900)
-        with LOCK: CODES[code] = dict(s=s, ru=ru, ch=g('code_challenge'), scope=g('scope'), nonce=g('nonce'), t=time.time(), offline=g('token_access_type') == 'offline' or s != 'dropbox', used=False); ISSUED.append(code)
+        with LOCK: CODES[code] = dict(s=s, cid=g('client_id'), ru=ru, ch=g('code_challenge'), scope=g('scope'), nonce=g('nonce'), t=time.time(), offline=g('token_access_type') == 'offline' or s != 'dropbox', used=False); ISSUED.append(code)
         a = {'code': code, 'state': g('state')}
         if s == 'google': a.update(iss='https://accounts.google.com', scope=g('scope'), authuser='0', prompt='consent')
         if s == 'microsoft': a['session_state'] = secrets.token_hex(16)
@@ -93,8 +96,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 REFRESH.pop(r, None); return self.out(200, 'null')
             r = f.get('token', ''); r = ACCESS.get(r, r)
             if r not in REFRESH: return self.bad('invalid_token')
-            who = REFRESH[r]['s'], REFRESH[r]['sub']
-            for k in [k for k, v in REFRESH.items() if (v['s'], v['sub']) == who]: REFRESH.pop(k)   # (Google: all of this app's for that person)
+            who = REFRESH[r]['s'], REFRESH[r]['cid'], REFRESH[r]['sub']
+            for k in [k for k, v in REFRESH.items() if (v['s'], v['cid'], v['sub']) == who]: REFRESH.pop(k)   # (Google: all of this app's for that person)
         self.out(200, '{}')
     def token(self, s, m, f, ct):
         if (ct or '').split(';')[0] != 'application/x-www-form-urlencoded': return self.bad('invalid_request', 'content type')
@@ -105,7 +108,8 @@ class H(http.server.BaseHTTPRequestHandler):
         if m == 'deep': return self.out(200, '{"a":' + '[' * 5000 + ']' * 5000 + '}')
         if m == 'redirect': return self.out(307, '', head=[('Location', 'https://evil.example/take')])
         if m == 'slow': time.sleep(4)
-        cid, sec = CLIENTS[s]
+        cid, sec = OWN[s] if f.get('client_id') == OWN[s][0] else CLIENTS[s]
+        if s == 'google' and cid == OWN[s][0] and MODE.get('ownsecret'): sec = MODE['ownsecret']   # (made anew at Google: the old one is no good any more)
         if f.get('client_id') != cid: return self.bad('invalid_client', st=401)
         if s == 'microsoft' and 'client_secret' in f: return self.bad('invalid_client', "AADSTS700025: Client is public so neither 'client_assertion' nor 'client_secret' should be presented.", 401)
         if s == 'google' and f.get('client_secret') != sec: return self.bad('invalid_client', st=401)
@@ -113,7 +117,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if g == 'authorization_code':
             with LOCK:
                 c = CODES.get(f.get('code', ''))
-                if not c or c['used'] or c['s'] != s or time.time() - c['t'] > 60: return self.bad('invalid_grant', 'code')
+                if not c or c['used'] or c['s'] != s or c['cid'] != cid or time.time() - c['t'] > 60: return self.bad('invalid_grant', 'code')
                 c['used'] = True
             v = f.get('code_verifier', '')
             if f.get('redirect_uri') != c['ru'] or not 43 <= len(v) <= 128 or b64(hashlib.sha256(v.encode()).digest()) != c['ch']: return self.bad('invalid_grant', 'verifier')
@@ -121,16 +125,16 @@ class H(http.server.BaseHTTPRequestHandler):
             if m == 'partial': scope = [x for x in scope if 'drive' not in x and 'mail.google' not in x]
             if s == 'microsoft': scope = [x.split('/')[-1] if 'graph' in x else x for x in scope if x != 'offline_access']
             rt = tok({'google': 'gort', 'microsoft': 'msrt', 'dropbox': 'dbrt'}[s]); at = tok('at')
-            with LOCK: REFRESH[rt] = {'s': s, 'scope': scope, 'sub': WHO['sub']}; ACCESS[at] = rt
+            with LOCK: REFRESH[rt] = {'s': s, 'cid': cid, 'scope': scope, 'sub': WHO['sub']}; ACCESS[at] = rt
             o = {'access_token': at, 'token_type': 'Bearer' if s != 'dropbox' else 'bearer', 'expires_in': 14400 if s == 'dropbox' else 3599, 'scope': ' '.join(scope)}
             if c['offline'] and m != 'norenew': o['refresh_token'] = rt
-            if s != 'dropbox': o['id_token'] = id_token(s, c['nonce'])
+            if s != 'dropbox': o['id_token'] = id_token(s, c['nonce'], cid)
             else: o.update(uid='1', account_id='dbid:' + WHO['sub'])
             return self.out(200, o)
         if g == 'refresh_token':
             with LOCK:
                 r = REFRESH.get(f.get('refresh_token', ''))
-                if not r or r['s'] != s: return self.bad('invalid_grant')
+                if not r or r['s'] != s or r['cid'] != cid: return self.bad('invalid_grant')
                 at = tok('at'); o = {'access_token': at, 'token_type': 'Bearer', 'expires_in': int(MODE.get('life') or 3599), 'scope': ' '.join(r['scope'])}; k = f['refresh_token']
                 if s == 'microsoft': k = tok('msrt'); REFRESH[k] = r; o['refresh_token'] = k   # (the old one goes on working, as Microsoft's does)
                 ACCESS[at] = k

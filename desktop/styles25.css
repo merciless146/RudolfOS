@@ -584,3 +584,9 @@ html.dark .ssbar{background:#1e293b}html.dark .ssq{background:#0f172a;border-col
 .xpk-ok{min-width:84px}
 /* 1.6.4: a Desktop launcher whose program is gone (shell25.js deskGone): greyed out, as the native desktop draws it */
 #desk>.ic.fic.gone{opacity:.5}
+/* 1.6.5 (ownid165.js): "Use my own ID": the guide scrolls, the buttons stay */
+.own165{display:flex;flex-direction:column;height:100%;box-sizing:border-box;font-size:13px;line-height:19px}
+.own165b{flex:1;min-height:0;overflow:auto;padding:14px 18px 6px}.own165b>p{margin:0 0 8px}.own165b ol{margin:0 0 8px;padding-left:22px}.own165b li{margin:0 0 6px;overflow-wrap:anywhere}
+.own165b .own165n{opacity:.75;font-size:12px}.own165b label{display:flex;flex-direction:column;gap:3px;margin:10px 0 0}.own165b input{width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--bd);border-radius:4px;padding:3px 6px}.own165r{display:flex;gap:6px}.own165r button{flex:none}
+.own165f{flex:none;padding:6px 18px 14px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.own165f .own165m{margin:0 0 6px;padding:0;text-align:left;min-height:19px}.own165m span+span{margin-left:5px}
+.own165f>div{display:flex;gap:6px;flex-wrap:wrap}.own165f>div>span{flex:1}
