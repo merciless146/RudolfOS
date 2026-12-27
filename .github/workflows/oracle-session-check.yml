@@ -4,14 +4,18 @@
 name: Oracle session check
 on:
   push:
-    paths: ['desktop/orasession61.js', 'desktop/base_v24.html', 'desktop/build19.py', 'desktop/oracle58.js', 'desktop/home56.js', 'iso/qt/shell2/orasession61_t.js', '.github/workflows/oracle-session-check.yml']
+    paths: &pushpaths ['desktop/orasession61.js', 'desktop/base_v24.html', 'desktop/build19.py', 'desktop/oracle58.js', 'desktop/home56.js', 'iso/qt/shell2/orasession61_t.js', '.github/workflows/oracle-session-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   session:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

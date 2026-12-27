@@ -12,19 +12,23 @@ name: ZIP on the disk check
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/root/usr/lib/rudolf/dlzip.sh', 'iso/systools/busybox.config', 'desktop/apps25a.js', 'iso/sys/rudolfd-dlzip.inc', 'iso/sys/rudolfd.c', 'desktop/dlzip61.js', 'desktop/dl27.js', 'desktop/bring62.js', 'desktop/base_v24.html', 'iso/qt/shell2/avlabel163_t.js',
+    paths: &pushpaths ['iso/sys/root/usr/lib/rudolf/dlzip.sh', 'iso/systools/busybox.config', 'desktop/apps25a.js', 'iso/sys/rudolfd-dlzip.inc', 'iso/sys/rudolfd.c', 'desktop/dlzip61.js', 'desktop/dl27.js', 'desktop/bring62.js', 'desktop/base_v24.html', 'iso/qt/shell2/avlabel163_t.js',
       'desktop/files25.js', 'iso/www/index.html', 'iso/qt/host/dlzip161_t.sh', 'iso/qt/host/dlzip161api_t.sh', 'iso/qt/host/dlzip164_t.sh', 'iso/qt/host/fixtures/dlzipapi.c',
       'iso/qt/shell2/dlzip61_t.js', 'iso/qt/shell2/zipnames163_t.js', 'iso/qt/shell2/signoutreq164_t.js', 'desktop/btfiles64.js', 'desktop/cloud64.js', 'iso/qt/shell2/zipref164_t.js', 'iso/qt/shell2/zipbomb164_t.js', 'iso/qt/shell2/tarsafe164_t.js', 'iso/qt/shell2/xundo164_t.js', 'iso/qt/shell2/xcase164_t.js', 'desktop/rename56.js', 'desktop/shell25.js', 'desktop/oneapp59.js', 'desktop/a11y25.js', 'desktop/home56.js', 'desktop/apps25a.js', 'desktop/xfer61.js', 'iso/qt/shell2/guestsess163_t.js', 'desktop/core25.js', 'iso/qt/host/acctiso163_t.sh', 'iso/qt/host/images163_t.sh', 'iso/sys/rudolfd-home.inc', 'iso/sys/rudolf-debian.c', 'iso/qt/host/debfiles_t.sh', 'iso/qt/host/fixtures/debfiles.c', 'iso/sys/rudolfd-desktop.inc',
       'iso/sys/rudolfd-fido.inc', 'iso/sys/rudolfd-fprint.inc', 'iso/sys/rudolfd-bring.inc', 'desktop/arcfmt165.js', 'iso/qt/shell2/arcformats165_t.js',
       'iso/qt/shell2/arcformats165_steps.js', 'iso/qt/webkit/arcformats165_ci.py', 'desktop/ziplock165.js', 'iso/qt/shell2/ziplock165_t.js',
       'iso/qt/shell2/ziplock165_steps.js', 'iso/qt/webkit/ziplock165_ci.py', 'desktop/arcone165.js', 'iso/qt/shell2/arcone165_t.js',
       'iso/qt/shell2/arcone165_steps.js', 'iso/qt/webkit/arcone165_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/sys/rudolf-webkit.c', '.github/workflows/dlzip-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   script:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -46,6 +50,7 @@ jobs:
       - name: dlzip.sh with that BusyBox, names in any script included
         run: sudo env BBOX=/tmp/bb/busybox BBOX_OURS=1 SH="/tmp/bb/busybox sh" sh iso/qt/host/dlzip161_t.sh
   rudolfd:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -70,6 +75,7 @@ jobs:
       - name: The path mode's roots, and an account's Linux home is not one of them (1.6.4)
         run: sudo env CI=1 sh iso/qt/host/dlzip164_t.sh
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -107,6 +113,7 @@ jobs:
           node iso/qt/shell2/dl140_t.js
           node iso/qt/shell2/dlpage61_t.js
   lite:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

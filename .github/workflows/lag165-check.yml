@@ -16,13 +16,15 @@ on:
     branches: ['lag165-*']
     paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
@@ -72,6 +74,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: lag165-host, retention-days: 30, path: "lag165-host*.json\nhost*.txt"}
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     strategy: {fail-fast: false, matrix: {part: [delay, rudolfd, once, first]}}
     timeout-minutes: 150

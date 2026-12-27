@@ -7,14 +7,18 @@ on:
   workflow_dispatch:
   schedule: [{cron: '40 11 * * 2'}]
   push:
-    paths: ['iso/qt/host/chromiumnet164.sh', 'iso/qt/host/chromiumnet164.py', '.github/workflows/chromiumnet164-check.yml',
+    paths: &pushpaths ['iso/qt/host/chromiumnet164.sh', 'iso/qt/host/chromiumnet164.py', '.github/workflows/chromiumnet164-check.yml',
       'iso/sys/root/etc/chromium/policies/**', 'iso/sys/root/usr/lib/rudolf/spell', 'iso/sys/root/usr/share/rudolf/spell/**', 'iso/qt/host/spell164_t.sh']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   measure:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

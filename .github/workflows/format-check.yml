@@ -15,16 +15,20 @@ name: Format a USB stick check
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/rudolf-drives.c', 'iso/sys/rudolf-fmtcheck.h', 'iso/sys/rudolfd-format.inc', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/format.sh', 'iso/sys/root/usr/lib/rudolf/devplug',
+    paths: &pushpaths ['iso/sys/rudolf-drives.c', 'iso/sys/rudolf-fmtcheck.h', 'iso/sys/rudolfd-format.inc', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/format.sh', 'iso/sys/root/usr/lib/rudolf/devplug',
       'iso/qt/host/formathelper163_t.sh', 'iso/qt/host/formatapi163_t.sh', 'iso/qt/host/fixtures/formatapi.c', '.github/workflows/format-check.yml',
       'desktop/format163.js', 'desktop/files25.js', 'desktop/storage56.js', 'desktop/stick30.js', 'desktop/build19.py', 'iso/qt/shell2/format163_t.js',
       'iso/qt/host/formatusb163_t.py']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   format:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -40,6 +44,7 @@ jobs:
         run: cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/drives sys/rudolf-drives.c && python3 systools/hardcheck.py /tmp/drives
 
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -52,6 +57,7 @@ jobs:
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/format163_t.js
 
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

@@ -14,19 +14,23 @@ name: Sign-in networks check
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/rudolfd-netportal.inc', 'iso/sys/rudolfd.c', 'iso/qt/host/netportal163_t.sh', 'iso/qt/host/noinet164_t.sh', 'iso/qt/host/fixtures/netportal.c',
+    paths: &pushpaths ['iso/sys/rudolfd-netportal.inc', 'iso/sys/rudolfd.c', 'iso/qt/host/netportal163_t.sh', 'iso/qt/host/noinet164_t.sh', 'iso/qt/host/fixtures/netportal.c',
       '.github/workflows/netportal-check.yml', 'iso/sys/root/etc/chromium/policies/managed/rudolf.json', 'iso/qt/native/crportal163_t.sh',
       'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'desktop/tabs26.js', 'iso/qt/shell2/signin163_t.js', 'iso/qt/webkit/signin163_ci.py',
       'desktop/netportal63.js', 'desktop/base_v24.html', 'desktop/oneapp59.js', 'desktop/oraenc60.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/netportal163_page_t.js', 'iso/qt/host/nativesignin163_t.sh', 'iso/sys/apps/settings_priv.c',
       'iso/qt/shell2/priv164_t.js', 'iso/qt/shell2/net31_t.js', 'desktop/apps25b.js', 'desktop/noinet64.js', 'desktop/net31.js', 'desktop/shell25.js', 'iso/qt/shell2/noinet164_page_t.js', 'iso/sys/apps/settings_net.c',
       'iso/sys/root/usr/lib/rudolf/wifi.sh', 'iso/sys/root/usr/lib/rudolf/wifi-event', 'iso/sys/root/usr/lib/rudolf/netplug', 'iso/sys/root/usr/lib/rudolf/hotspot',
       'iso/qt/host/wifileave164_t.sh', 'iso/qt/host/wifievent_t.sh', 'iso/qt/host/wifiadapter_t.sh', 'iso/qt/host/netplug58_t.sh', 'iso/qt/host/hotspot59_t.sh']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   rudolfd:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -41,6 +45,7 @@ jobs:
         run: for t in wifileave164_t.sh wifievent_t.sh wifiadapter_t.sh netplug58_t.sh hotspot59_t.sh; do echo "== $t"; sudo sh iso/qt/host/$t || exit 1; done
 
   chromium:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -51,6 +56,7 @@ jobs:
         run: sudo env NODE_PATH=$PWD/node_modules PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright sh iso/qt/native/crportal163_t.sh   # (root's own cache has no Chromium: the runner's)
 
   signin-window:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -68,6 +74,7 @@ jobs:
           DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 timeout 200 python3 iso/qt/webkit/signin163_ci.py ./rudolf-webkit
 
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -84,6 +91,7 @@ jobs:
         run: sh iso/qt/host/nativesignin163_t.sh
 
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

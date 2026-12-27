@@ -6,15 +6,19 @@
 name: Oracle memory check
 on:
   push:
-    paths: ['desktop/orasleep63.js', 'desktop/oratip63.js', 'iso/sys/rudolf-launch.c', 'iso/qt/native/oramem63_t.js', 'iso/qt/native/oratabmem63_t.js',
+    paths: &pushpaths ['desktop/orasleep63.js', 'desktop/oratip63.js', 'iso/sys/rudolf-launch.c', 'iso/qt/native/oramem63_t.js', 'iso/qt/native/oratabmem63_t.js',
       'iso/qt/shell2/orasleep63_t.js', 'iso/qt/shell2/oratip63_t.js', '.github/workflows/oracle-memory-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   memory:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

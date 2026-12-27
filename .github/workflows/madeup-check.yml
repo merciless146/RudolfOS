@@ -6,14 +6,16 @@ on:
   push:
     branches: ['disp165*']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-display.c', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf', 'iso/sys/root/sbin/rudolf-init',
       'iso/sys/root/usr/lib/rudolf/session', 'iso/qt/host/madeup165_t.sh', 'iso/qt/host/madeup165.py', '.github/workflows/madeup-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

@@ -8,14 +8,16 @@ on:
   push:
     branches: ['quake164*']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/base_v24.html', 'desktop/lib52.js', 'iso/qt/shell2/quake164_t.js', 'iso/qt/shell2/quake164_steps.js', 'iso/qt/webkit/quake164_ci.py',
       'iso/qt/webkit/wkpage.py', 'iso/qt/native/quake164_t.js', 'iso/qt/native/same_rd.py', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-webkit.c', '.github/workflows/quake164-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   chromium:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -29,6 +31,7 @@ jobs:
       - name: "quake164_t.js: Chromium mode, every step"
         run: QUAKE164_LIB=$PWD/library/apps/rudolf-quake/www xvfb-run -a node iso/qt/shell2/quake164_t.js
   lite:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -46,6 +49,7 @@ jobs:
           Xvfb :98 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
           mkdir -p q-lite && cd q-lite && QUAKE164_LIB=$GITHUB_WORKSPACE/library/apps/rudolf-quake/www DISPLAY=:98 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/quake164_ci.py ../rudolf-webkit
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

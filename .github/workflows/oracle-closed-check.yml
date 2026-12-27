@@ -5,14 +5,18 @@
 name: Oracle closed tabs check
 on:
   push:
-    paths: ['desktop/oraclosed61.js', 'desktop/tabs26.js', 'desktop/base_v24.html', 'desktop/build19.py', 'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/oraclosed61_t.js', 'iso/qt/webkit/closed61_ci.py', 'iso/qt/native/oraclosed61_t.sh', '.github/workflows/oracle-closed-check.yml']
+    paths: &pushpaths ['desktop/oraclosed61.js', 'desktop/tabs26.js', 'desktop/base_v24.html', 'desktop/build19.py', 'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/oraclosed61_t.js', 'iso/qt/webkit/closed61_ci.py', 'iso/qt/native/oraclosed61_t.sh', '.github/workflows/oracle-closed-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   closed:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

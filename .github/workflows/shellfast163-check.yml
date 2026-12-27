@@ -9,14 +9,16 @@ on:
     branches: ['shellfast163']
     paths: ['iso/sys/root/usr/lib/rudolf/session', 'iso/sys/rudolf-display.c', 'iso/sys/rrcompat.h', 'iso/qt/host/shellfast163_t.sh', 'iso/qt/host/shellgone164_t.sh', 'iso/qt/host/shellredo164_t.sh', 'iso/qt/host/shellloop164_t.sh', 'iso/sys/rudolfd.c', 'desktop/shell26.js', 'iso/sys/rudolf-screen.c', 'desktop/signin26.js', 'iso/sys/apps/settings_web.c', 'iso/sys/rudolf-shellfix.c', '.github/workflows/shellfast163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/root/usr/lib/rudolf/session', 'iso/sys/rudolf-display.c', 'iso/sys/rrcompat.h', 'iso/qt/host/shellfast163_t.sh',
       'iso/qt/host/shellgone164_t.sh', 'iso/qt/host/shellredo164_t.sh', 'iso/qt/host/shellloop164_t.sh', 'iso/sys/rudolfd.c', 'desktop/shell26.js', 'iso/sys/rudolf-screen.c', 'desktop/signin26.js', 'iso/sys/apps/settings_web.c', 'iso/sys/rudolf-shellfix.c', '.github/workflows/shellfast163-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   session:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

@@ -8,13 +8,15 @@ on:
     branches: ['smbserve164', 'smbserve164b', 'smbad164', 'smballow164']
     paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-smbad.c', 'iso/qt/host/smbfw164_t.sh', 'iso/sys/rudolf-network.c', 'iso/qt/host/smbad164_t.sh', 'iso/qt/host/fixtures/smbad_client.py', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', 'iso/sys/rudolfd-smb.inc', 'iso/qt/host/smbapi164_t.sh', 'iso/qt/host/fixtures/smbapi.c', 'iso/sys/root/usr/lib/rudolf/firewall', '.github/workflows/smbserve164-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-smb.c', 'iso/sys/rudolf-smbad.c', 'iso/qt/host/smbfw164_t.sh', 'iso/sys/rudolf-network.c', 'iso/qt/host/smbad164_t.sh', 'iso/qt/host/fixtures/smbad_client.py', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/systools/mksamba.sh', 'iso/qt/host/smbserve164_t.sh', 'iso/sys/rudolfd-smb.inc', 'iso/qt/host/smbapi164_t.sh', 'iso/qt/host/fixtures/smbapi.c', 'iso/sys/root/usr/lib/rudolf/firewall', '.github/workflows/smbserve164-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   server:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -27,6 +29,7 @@ jobs:
         run: |
           R=$(mktemp -d); o=$(sh iso/systools/mksamba.sh $R); echo "$o"; echo "::notice title=Samba in the base layer (alone, no base libraries)::$o"
   requests:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -34,6 +37,7 @@ jobs:
       - name: "smbapi164_t.sh: rudolfd's share/... requests (approval each time, the password on stdin only, the network, the firewall, lock and sign-out)"
         run: sudo sh iso/qt/host/smbapi164_t.sh
   finder:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -41,6 +45,7 @@ jobs:
       - name: "smbad164_t.sh: rudolf-smbad against another computer on a veth pair (multicast DNS, WS-Discovery, the metadata; hostile packets; confined)"
         run: sudo sh iso/qt/host/smbad164_t.sh
   firewall:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

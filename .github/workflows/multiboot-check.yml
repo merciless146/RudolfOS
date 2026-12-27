@@ -6,13 +6,17 @@ on:
   workflow_dispatch:
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   push:
-    paths: ['iso/sys/rudolfd.c', 'iso/qt/host/multiboot163_t.sh', 'iso/qt/host/fixtures/bootapi.c', 'desktop/boot30.js', 'iso/www/index.html', 'iso/qt/shell2/boot_t.js', '.github/workflows/multiboot-check.yml']
+    paths: &pushpaths ['iso/sys/rudolfd.c', 'iso/qt/host/multiboot163_t.sh', 'iso/qt/host/fixtures/bootapi.c', 'desktop/boot30.js', 'iso/www/index.html', 'iso/qt/shell2/boot_t.js', '.github/workflows/multiboot-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   rudolfd:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -22,6 +26,7 @@ jobs:
       - name: bootmenu's other systems, and the next start
         run: sh iso/qt/host/multiboot163_t.sh
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

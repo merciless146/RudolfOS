@@ -12,16 +12,18 @@ on:
     branches: ['wtint163']
     paths: ['desktop/wtint163.js', 'desktop/build19.py', 'desktop/setsearch59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'iso/sys/ui/wtint.h', 'iso/sys/ui/rudolf-ui.c', 'iso/sys/ui/rudolf-ui.h', 'iso/sys/ui/mkui.py', 'iso/sys/rudolf-native.c', 'iso/sys/apps/settings_disp.c', 'iso/qt/shell2/wtint163_t.js', 'iso/qt/host/wtint163_t.sh', 'iso/qt/host/wtint163.json', 'iso/qt/host/fixtures/wtint_dump.c', '.github/workflows/wtint163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/wtint163.js', 'desktop/build19.py', 'desktop/setsearch59.js', 'desktop/settings-index.json',
       'desktop/settings-disp.json', 'iso/sys/ui/wtint.h', 'iso/sys/ui/rudolf-ui.c', 'iso/sys/ui/rudolf-ui.h', 'iso/sys/ui/mkui.py',
       'iso/sys/rudolf-native.c', 'iso/sys/apps/settings_disp.c', 'iso/qt/shell2/wtint163_t.js', 'iso/qt/host/wtint163_t.sh',
       'iso/qt/host/wtint163.json', 'iso/qt/host/fixtures/wtint_dump.c', '.github/workflows/wtint163-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -35,6 +37,7 @@ jobs:
       - name: "wtint163_t.js: the colour function, the tick box, the windows, the dialogs, the dark theme, high contrast, Lite"
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/wtint163_t.js
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

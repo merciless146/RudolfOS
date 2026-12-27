@@ -9,6 +9,7 @@ on:
     branches: ['native-ui', 'native-taskmgr', 'native-settings*', 'nf164-*']
     paths: ['iso/sys/ui/**', 'iso/sys/apps/**', 'iso/qt/native/ui_*', 'iso/qt/native/pxdiff.py', 'iso/qt/native/taskmgr*', 'iso/qt/native/settings*', 'iso/qt/native/files164*', 'iso/qt/host/fixtures/files_rd.py', 'iso/qt/native/fonts-test.conf', 'libs/twemoji/**', '.github/workflows/native-apps-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/ui/**', 'iso/sys/apps/**', 'iso/qt/native/ui_*', 'iso/qt/native/pxdiff.py', 'iso/qt/native/taskmgr*', 'iso/qt/native/settings*', 'iso/qt/native/files164*', 'iso/qt/host/fixtures/files_rd.py', 'iso/qt/native/fonts-test.conf', 'iso/qt/native/same_rd.py', 'iso/qt/host/fixtures/drives_rd.py',
       'desktop/files25.js', 'desktop/home56.js', 'desktop/cfold64.js', 'desktop/scan62.js', 'desktop/shares62.js',
       'desktop/settings25.js', 'desktop/storage56.js', 'desktop/personalize64.js', 'desktop/settings31.js', 'desktop/setsearch59.js', 'desktop/settings-index.json', 'desktop/engine57.js', 'desktop/rest61.js', 'desktop/devmode59.js',
@@ -16,10 +17,11 @@ on:
       'desktop/styles25.css', 'desktop/base_v24.html', 'iso/qt/shell2/setscroll165_t.js', 'libs/twemoji/**', '.github/workflows/native-apps-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   look:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -57,6 +59,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: native-ui, retention-days: 7, path: out}
   taskmgr:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -82,6 +85,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: native-taskmgr, retention-days: 7, path: out}
   settings:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -115,6 +119,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: native-settings, retention-days: 7, path: out}
   personalize:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -141,6 +146,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: native-personalize, retention-days: 7, path: out}
   files:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -167,6 +173,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: native-files, retention-days: 7, path: out}
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

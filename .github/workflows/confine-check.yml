@@ -14,13 +14,17 @@ name: Confinement check
 on:
   workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   push:
-    paths: ['.github/confine-run.txt']
+    paths: &pushpaths ['.github/confine-run.txt']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
@@ -57,6 +61,7 @@ jobs:
           RUDOLFD_CONFINE=on FUZZ_SECONDS=60 timeout 900 sh iso/qt/host/fuzz59_t.sh | tail -2
           [ $D = 0 ]
   kernel:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -75,6 +80,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: kernel, retention-days: 3, path: "kout/vmlinuz\nkout/modules.sfs\nkout/config.txt\nkout/config-extra.txt"}
   qemu:
+    if: github.event.action != 'closed'
     needs: kernel
     runs-on: ubuntu-24.04
     timeout-minutes: 170

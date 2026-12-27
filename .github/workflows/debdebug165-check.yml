@@ -6,15 +6,17 @@ name: Debugging tools in Debian
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-debian.c', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolfd-confine-tables.h', 'iso/sys/rudolfd-confine.inc',
       'iso/systools/mkdebian.sh', 'iso/sys/root/usr/lib/rudolf/debian-sudo', 'iso/sys/root/usr/lib/rudolf/debian-cnf',
       'iso/qt/host/debdebug165_t.sh', '.github/workflows/debdebug165-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   debug:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

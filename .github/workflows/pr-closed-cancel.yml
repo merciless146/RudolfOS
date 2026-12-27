@@ -9,6 +9,11 @@
 # of the pull request is executed here. Its token is actions: write and nothing else: it cannot read contents, push, write
 # Pages, an issue or a package.
 #
+# (2026-12-27) Its one job waits for a runner like any other, behind the runs it is to cancel: with a long queue it came hours late
+# (708 runs of merged pull requests were queued that day). So a check's pull_request runs, and the push runs of most, now stop by
+# themselves the moment the pull request closes, with no runner (iso/systools/closedruns.py). This one stays for the rest: push runs of
+# a workflow that is on pull_request too or keeps to certain branches, runs started by hand, and a branch from before that change.
+#
 # It is not a check: it runs only on pull_request closed, so fullsweep.py leaves it out (no workflow_dispatch, and its token
 # can write), and it is never dispatched by the sweep.
 name: A closed pull request's runs cancelled
@@ -33,6 +38,8 @@ jobs:
           BR: ${{ github.event.pull_request.head.ref }}
         run: |
           # (a branch a replacing copy still uses is kept: closing the pull request it replaced says nothing about the copy)
+          # (main and kryptonite live on after a pull request from them closes: their runs are never this one's to cancel)
+          case $BR in main|kryptonite) echo "kept: $BR is not finished with" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0;; esac
           shared=$(gh api "repos/$GH_REPO/pulls?state=open&per_page=100" --paginate \
                     --jq '.[] | select(.head.ref == "'"$BR"'") | .number' 2>/dev/null | head -1)
           if [ -n "$shared" ]; then

@@ -5,14 +5,16 @@ name: Side taskbar check
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/tbside62.js', 'desktop/shell25.js', 'desktop/osd31.js', 'desktop/styles25.css', 'desktop/base_v24.html', 'iso/sys/rudolf-native.c',
       'iso/qt/shell2/tbside62_t.js', '.github/workflows/tbside-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

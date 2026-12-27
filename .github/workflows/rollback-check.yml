@@ -13,13 +13,15 @@ on:
     branches-ignore: [main, gh-pages]
     paths: ['iso/qt/sb/t160r_t.py', '.github/workflows/rollback-check.yml', 'iso/sys/rudolf-update.c']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/qt/sb/t160r_t.py', '.github/workflows/rollback-check.yml', 'iso/sys/rudolf-update.c']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:

@@ -12,15 +12,17 @@ on:
     inputs:
       serial: {description: 'A release to start in QEMU (its serial); empty: the newest stable', required: false, default: ''}
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-print.c', 'iso/sys/root/usr/lib/rudolf/firewall', 'iso/sys/root/usr/share/rudolf/listeners', 'iso/qt/host/mdns161_t.sh',
       'iso/qt/host/fixtures/mdnsnet.py', 'iso/qt/host/fuzz/mdns_fuzz.c', 'iso/qt/sb/m161_t.py', '.github/workflows/mdns-check.yml',
       'iso/qt/host/winelisten164_t.sh', 'iso/qt/host/fixtures/winelisten.py']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -36,6 +38,7 @@ jobs:
       - name: usbprint60_t.sh (1.6.0's rudolf-print test)
         run: sh iso/qt/host/usbprint60_t.sh || true   # (its check of the kernel's usblp module reads the kernel's build, not this tree's)
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:

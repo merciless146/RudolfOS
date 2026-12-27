@@ -5,15 +5,17 @@ name: Own builds check
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-update.c', 'iso/sys/rudolf-updates.c', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/mkstick.sh',
       'iso/sys/root/usr/lib/rudolf/oscopy.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', 'desktop/sysupd25.js', 'desktop/stick30.js',
       'iso/www/index.html', 'iso/qt/host/ownbuilds60_t.sh', 'iso/qt/host/recefi60_t.sh', 'iso/qt/shell2/ownbuilds60_t.js', '.github/workflows/ownbuilds-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

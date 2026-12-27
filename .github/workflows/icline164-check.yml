@@ -16,6 +16,7 @@ on:
       'iso/sys/rudolf-native.c', 'iso/sys/rudolf-webkit.c', 'iso/sys/fcrgba.h', 'iso/qt/native/textaa164.c', 'iso/qt/native/textaa164_t.sh', 'iso/qt/native/fontgrey.sh', 'iso/qt/native/12-unhinted-grayscale.conf',
       'libs/twemoji/**', '.github/workflows/icline164-check.yml']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['desktop/a11y25.js', 'desktop/core25.js', 'desktop/setsearch59.js', 'desktop/icline64.js', 'desktop/build19.py', 'desktop/settings25.js', 'desktop/styles25.css',
       'desktop/oneapp59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'iso/systools/mkicline.py',
       'libs/tabler-icons/LICENSE', 'iso/qt/shell2/icline164_t.js', 'iso/qt/shell2/ickinds164_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_rd.py',
@@ -23,10 +24,11 @@ on:
       'libs/twemoji/**', '.github/workflows/icline164-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -42,6 +44,7 @@ jobs:
       - name: "ickinds164_t.js: Rudolf icons, Line icons and Emoji side by side; the Line style from before moved at sign-in; Search"
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/ickinds164_t.js
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

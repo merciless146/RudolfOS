@@ -14,14 +14,18 @@
 name: Fingerprint check
 on:
   push:
-    paths: ['iso/qt/fp/**', 'iso/shell/**', 'iso/sys/rudolf-webkit.c', 'iso/sys/rudolf-fp.h', 'iso/sys/rudolf-launch.c', 'iso/systools/mkiwa.py', 'iso/systools/mkfph.py', 'iso/sys/root/usr/lib/rudolf/session', 'desktop/orafp64.js', 'iso/qt/shell2/orafp64_t.js', 'desktop/orafpui64.js', 'iso/qt/shell2/fp164set_t.js', 'desktop/oravideo164.js', 'iso/qt/shell2/av1pref164_t.js', 'iso/qt/fp/av1shell164_t.js', 'iso/sys/apps/settings_web.c', '.github/workflows/fingerprint-check.yml']
+    paths: &pushpaths ['iso/qt/fp/**', 'iso/shell/**', 'iso/sys/rudolf-webkit.c', 'iso/sys/rudolf-fp.h', 'iso/sys/rudolf-launch.c', 'iso/systools/mkiwa.py', 'iso/systools/mkfph.py', 'iso/sys/root/usr/lib/rudolf/session', 'desktop/orafp64.js', 'iso/qt/shell2/orafp64_t.js', 'desktop/orafpui64.js', 'iso/qt/shell2/fp164set_t.js', 'desktop/oravideo164.js', 'iso/qt/shell2/av1pref164_t.js', 'iso/qt/fp/av1shell164_t.js', 'iso/sys/apps/settings_web.c', '.github/workflows/fingerprint-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   measure:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

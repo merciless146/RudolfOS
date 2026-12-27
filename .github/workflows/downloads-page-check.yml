@@ -4,14 +4,18 @@
 name: Downloads page check
 on:
   push:
-    paths: ['desktop/dlrm61.js', 'desktop/dl27.js', 'desktop/shell25.js', 'desktop/blitzdiag57.js', 'desktop/oneapp59.js', 'desktop/base_v24.html', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/dlpage61_t.js', '.github/workflows/downloads-page-check.yml']
+    paths: &pushpaths ['desktop/dlrm61.js', 'desktop/dl27.js', 'desktop/shell25.js', 'desktop/blitzdiag57.js', 'desktop/oneapp59.js', 'desktop/base_v24.html', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/dlpage61_t.js', '.github/workflows/downloads-page-check.yml']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

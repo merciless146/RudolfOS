@@ -61,6 +61,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **GitHub's checks of a pull request stop the moment it is merged or closed** (the owner, 2026-12-27; closedruns.py, 192 workflows). The
+  clean-up there was waited for a runner behind the 700 runs it was to cancel. Each check now also starts on `closed` in its earlier
+  runs' concurrency group with every job skipped, which ends them and takes no runner. A pull request made from main no longer cancels
+  main's own checks when it closes. closedruns165_t.py.
 - **Names in any script in a ZIP on the disk** (the owner, 2026-12-27; busybox.config, arcone165.js arcShown). BusyBox's unzip wrote "?" for
   every character past U+02FF, so dlzip.sh had no name to preview or extract by. CONFIG_LAST_SUPPORTED_WCHAR=0 (no limit),
   CONFIG_UNICODE_WIDE_WCHARS=y (Chinese, Japanese and Korean letters, emoji) and CONFIG_UNICODE_COMBINING_WCHARS=y (marks apart from

@@ -5,14 +5,16 @@ on:
   workflow_dispatch:
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/root/usr/lib/rudolf/drivecopy.sh', 'desktop/drivecopy60.js', 'desktop/files25.js', 'iso/sys/rudolfd.c', 'iso/www/index.html',
       'iso/qt/host/drivecopy60_t.sh', 'iso/qt/shell2/drivecopy60_t.js', '.github/workflows/drivecopy-check.yml']
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   script:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -25,6 +27,7 @@ jobs:
           mkdir bb; for a in find cp mv stat touch df md5sum awk sed grep cut head mkdir mktemp dirname basename sync rm wc cat; do ln -s "$(which busybox)" bb/$a; done
           sudo env RUDOLF_TEST_PATH=$PWD/bb sh iso/qt/host/drivecopy60_t.sh
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

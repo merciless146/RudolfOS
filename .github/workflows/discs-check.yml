@@ -36,7 +36,7 @@ name: Discs check
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/root/usr/lib/rudolf/devplug', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
+    paths: &pushpaths ['iso/sys/root/usr/lib/rudolf/devplug', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
       'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-disc.h', 'iso/sys/rudolfd-discs.inc', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-root.h',
       'iso/qt/host/discs164_t.sh', 'iso/qt/host/discopen164_t.sh', 'iso/qt/host/discs164_q.py', 'iso/qt/host/fixtures/discopen.c',
       'iso/qt/host/fixtures/discsapi.c', '.github/workflows/discs-check.yml', 'iso/sys/rudolf-discread.c', 'iso/sys/rudolf-confine.h',
@@ -48,12 +48,16 @@ on:
       'iso/sys/rudolf-dvdcss.c', 'iso/sys/rudolf-dvdcss.h', 'iso/sys/rpk.c', 'iso/pkgtools/rpk-tool.py', 'iso/qt/host/dvdcss164_t.sh',
       'iso/systools/tccbundle.sh', 'iso/systools/tccbundle.headers', 'iso/qt/host/dvdplay164_t.sh', 'iso/sys/rudolfd-fresh.inc',
       'iso/qt/host/fixtures/freshapi.c', 'iso/qt/host/fixtures/deskls.js']
+  pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
+    types: [closed]
+    paths: *pushpaths
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'kryptonite' && format('refs/heads/{0}', github.head_ref) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -78,6 +82,7 @@ jobs:
         run: cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/drives sys/rudolf-drives.c && python3 systools/hardcheck.py /tmp/drives
 
   page:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -96,6 +101,7 @@ jobs:
         run: node iso/qt/shell2/disc164prot_t.js
 
   qemu:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
