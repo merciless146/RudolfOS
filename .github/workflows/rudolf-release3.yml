@@ -50,6 +50,12 @@ jobs:
           test -n "$KEY" || { echo "::error title=Missing secret::Add RUDOLF_SB_KEY (the whole rudolf-sb.key made by iso/systools/mksbkey.sh) under Settings > Secrets and variables > Actions > Repository secrets"; exit 1; }
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/sb.key" && chmod 600 "$RUNNER_TEMP/sb.key"
           python3 iso/systools/sbkeycheck.py "$RUNNER_TEMP/sb.key" iso/boot/sb/rudolf-sb.crt
+      - name: Rudolf OS's own IDs with Google, Microsoft and Dropbox (1.6.5 Part 14, item 1b)
+        if: inputs.promote == ''
+        # Without OAUTH_CLIENTS nothing is written: the image's list stays empty, and people sign in with an ID of their own only.
+        # The owner registers them (docs/plan-1.6.5.md, "What the owner types when registering"); they are never in the repository.
+        env: {OAUTH_CLIENTS: '${{ secrets.OAUTH_CLIENTS }}'}
+        run: python3 iso/systools/oauthids.py "$RUNNER_TEMP/oauth-clients"
       - name: The desktop's extensions (1.6.3 Part 7, step 2 -- the owner's two CRX keys)
         if: inputs.promote == ''
         # Without CRX_KEY_RUFFLE and CRX_KEY_FRAMES nothing is packed (the script says so and exits 0): no CRX, no policy, and
@@ -141,6 +147,7 @@ jobs:
           OUT: ${{ github.workspace }}/out
           KEYFILE: ${{ runner.temp }}/rpk.key
           SB_KEY: ${{ runner.temp }}/sb.key
+          OAUTH_CLIENTS_FILE: ${{ runner.temp }}/oauth-clients
           CHROMIUM_FROM: snap
           URGENT: ${{ inputs.urgent && '1' || '' }}
           GH_TOKEN: ${{ github.token }}

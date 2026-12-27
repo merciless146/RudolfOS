@@ -179,6 +179,11 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   r = await q(`(()=>{HOME.DOCUMENTS['new.txt']='new';const t=performance.now();hdSync();return Math.round((performance.now()-t)*10)/10})()`); await q('SETTLE()');
   ok(`5. a save with ${big.toLocaleString()} files on the disk: ${r} ms (every file of the home compared before: 0.7 s), the new file written`, r < 100 && m.has('Documents/new.txt'), r);
 
+  // (the desktop takes the old Drive C up into the home by itself, some seconds after the sign-in (cfold64.js cfUp): waited for here, or on a slow
+  // runner its own requests -- Drive C listed, Programs made -- fall among those counted below)
+  r = await q(`(async()=>{const t=performance.now(),d=await uuuntil(()=>USER.chome&&!CF.moving&&!HD.busy,90000);await SETTLE();return {done:!!d,ms:Math.round(performance.now()-t)}})()`);
+  ok('5b. the old Drive C is taken up into the home before the rest is counted', r.done, r);
+
   // 6. the 15 s re-read
   /* (a top folder after the first 200,000 entries of the home's walk is not in the re-read's tree at all: item 7(c) re-reads the folders
      read by themselves; this one comes before Freebuff-local) */
@@ -256,7 +261,8 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   ok('19. ...copied in the Terminal (cp): the copy has every file', r.un && m.get('Documents/Doscopy/in/two.txt') && m.get('Documents/Doscopy/in/two.txt').b.toString() == 'two Doscopy', {r, k: [...m.keys()].filter(k => /Doscopy/.test(k))});
   // 20. a folder not read yet whose object is not known any more is never deleted outright; another account's folder opened leaves the signed-in one's as they are
   n0 = CALLS.length; r = await q(`(async()=>{const un=hdUnread(HOME.Unknown);HD.lzo.delete('Unknown');delete HOME.Unknown;fsSave();await SETTLE();return {un}})()`);
-  ok('20. a folder not read yet that the page lost track of: moved to the .Trash, never home/delete', r.un && !CALLS.slice(n0).some(c => /home\/delete/.test(c)) && [...m.keys()].some(k => /^\.Trash\/.*Unknown\/in\/two\.txt$/.test(k)), CALLS.slice(n0).filter(c => /^POST/.test(c)));
+  /* (the Trash's own clean-up, 3 s after a save, takes what earlier steps left there: not this folder's) */
+  ok('20. a folder not read yet that the page lost track of: moved to the .Trash, never home/delete', r.un && !CALLS.slice(n0).some(c => /home\/delete/.test(c) && (/Unknown/.test(c) || !/path=\.Trash%2F/.test(c))) && [...m.keys()].some(k => /^\.Trash\/.*Unknown\/in\/two\.txt$/.test(k)), CALLS.slice(n0).filter(c => /^POST/.test(c)));
   mk('u-bob').set('Bobs', {d: 1}); m.has('x'); DISK.get('u-bob').set('Bobs/b.txt', {b: Buffer.from('b'), v: 'vb'}); OPEN.add('u-bob');
   r = await q(`(async()=>{const n=HD.lzo.size,a=[...HD.lzo.keys()].join();const t=await hdLoadTree('u-bob');return {n,same:a===[...HD.lzo.keys()].join(),bob:Object.keys(t.obj.Bobs||{})}})()`);
   ok('21. another account\'s folder read (an administrator): whole, and the signed-in account\'s folders not read yet stay known', r.n > 0 && r.same && JSON.stringify(r.bob) == '["b.txt"]', r);

@@ -1,5 +1,5 @@
 /* compsw165_t.sh's program: compswitch.h asked and told by itself, one command a process, as a start of the desktop would.
- *   compswt wanted [ACCT] | started | ok | failed WHY | stopped | again | words WHY | run WHY|ok|long|leave   (run: wanted, started, then so)
+ *   compswt wanted [ACCT] | look [ACCT] | started | ok | failed WHY | stopped | again | words WHY | run WHY|ok|long|leave   (run: wanted, started, then so; refused0: refused before it was right)
  *   compswt guard SECS   (compguard.h with the stand-in: what the keeper says, each with its time)   GPL-2.0-or-later. */
 #ifndef COMP_CORE
 #define COMP_CORE 2
@@ -14,6 +14,7 @@ int main(int argc, char **argv)
 {
 	const char *c = argc > 1 ? argv[1] : "", *a = argc > 2 ? argv[2] : "", *why = "";
 	if (!strcmp(c, "wanted")) { int w = comp_wanted(*a ? atoi(a) : -1, &why); printf("%d %s", w, *why ? why : "-"); show(); }
+	else if (!strcmp(c, "look")) { static const char *const L[] = { "off", "next", "starting", "on" }; int n = 0, k = comp_look(*a ? atoi(a) : -1, &why, &n); printf("%s %s %d", L[k], *why ? why : "-", n); show(); }
 	else if (!strcmp(c, "again")) { printf("%d", comp_again()); show(); }
 	else if (!strcmp(c, "words")) puts(comp_words(a));
 	else if (!strcmp(c, "failed")) { printf("%d", comp_failed(a)); show(); }
@@ -24,6 +25,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(a, "ok")) comp_ok();
 		else if (!strcmp(a, "long")) { comp_ok(); comp_t0 -= COMP_LONG_S; comp_ok(); }
 		else if (!strcmp(a, "stop")) comp_stopped();
+		else if (!strcmp(a, "refused0")) comp_failed("refused");   /* (before it was right) */
 		else { comp_ok(); comp_failed(a); }
 		printf("ran"); show();
 	}

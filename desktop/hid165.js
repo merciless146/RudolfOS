@@ -10,12 +10,19 @@
    - WHAT CHANGES ONE. Rename, Move and Move to the Trash of what is selected, after a question that names the program it belongs to when that is
      known. rudolfd does it with hid=1 (rudolfd-fsuser.inc fsu_hid_*) and decides by itself what stays where it is; its reason is shown. hid=1 is
      sent from here (hidPost) and by the Trash (trash64.js) alone. Never a home/... request for a hidden name.
+   - LINKS. The page's tree leaves out a link of any name (rudolfd's home/list does), and what is neither a file nor a folder: they are listed here
+     with the hidden ones, or nobody would see them. rudolfd says where a link leads (it.to) when this account may read that place; opened, that
+     place is shown as itself (follow), so what is done there is done to the thing and not through the link. A link is not renamed or moved.
    - Nothing here is offered to Guest, in the browser-only version, in a chooser, or for another account's folder.
    Names of files are other people's words: every one goes into the page as text.
    hidKit(W, A) -> what files25.js calls. A: its own functions. Tests: iso/qt/shell2/hid165_t.js, iso/qt/host/fshid165_t.sh. */
 const HID_ROWS=`Show hidden files|Mostrar archivos ocultos|Mostrar arquivos ocultos|Afficher les fichiers cachés|Versteckte Dateien anzeigen|Показывать скрытые файлы|显示隐藏文件|隠しファイルを表示|숨김 파일 표시
 Hidden files are shown. Ctrl+H hides them again.|Se muestran los archivos ocultos. Ctrl+H los vuelve a ocultar.|Os arquivos ocultos são mostrados. Ctrl+H os oculta de novo.|Les fichiers cachés sont affichés. Ctrl+H les masque à nouveau.|Versteckte Dateien werden angezeigt. Strg+H blendet sie wieder aus.|Скрытые файлы показаны. Ctrl+H снова скроет их.|已显示隐藏文件。按 Ctrl+H 可再次隐藏。|隠しファイルを表示しています。Ctrl+H で再び隠します。|숨김 파일을 표시합니다. Ctrl+H를 누르면 다시 숨깁니다.
 Hidden files are not shown.|No se muestran los archivos ocultos.|Os arquivos ocultos não são mostrados.|Les fichiers cachés ne sont pas affichés.|Versteckte Dateien werden nicht angezeigt.|Скрытые файлы не показаны.|不显示隐藏文件。|隠しファイルは表示していません。|숨김 파일을 표시하지 않습니다.
+Leads to {p}|Lleva a {p}|Leva a {p}|Mène à {p}|Führt zu {p}|Ведёт в {p}|指向 {p}|リンク先: {p}|{p}(으)로 연결됨
+Leads to|Lleva a|Leva a|Mène à|Führt zu|Ведёт в|指向|リンク先|연결 대상
+Only the link goes to the Trash. What it leads to stays where it is.|Solo el enlace va a la Papelera. Aquello a lo que lleva se queda donde está.|Só o link vai para a Lixeira. Aquilo a que ele leva fica onde está.|Seul le lien va à la Corbeille. Ce vers quoi il mène reste où il est.|Nur der Link kommt in den Papierkorb. Das, wohin er führt, bleibt, wo es ist.|В Корзину попадёт только ссылка. То, куда она ведёт, останется на месте.|只有链接会移到回收站。它指向的内容保持原位。|ゴミ箱に移動するのはリンクだけです。リンク先はそのまま残ります。|링크만 휴지통으로 이동합니다. 연결 대상은 그대로 있습니다.
+A link stays where it is and keeps its name. Open it to work with what it leads to.|Un enlace se queda donde está y conserva su nombre. Ábralo para trabajar con aquello a lo que lleva.|Um link fica onde está e mantém o nome. Abra-o para trabalhar com aquilo a que ele leva.|Un lien reste où il est et garde son nom. Ouvrez-le pour travailler avec ce vers quoi il mène.|Ein Link bleibt, wo er ist, und behält seinen Namen. Öffnen Sie ihn, um mit dem zu arbeiten, wohin er führt.|Ссылка остаётся на месте и сохраняет имя. Откройте её, чтобы работать с тем, куда она ведёт.|链接保持原位和原名。打开它即可处理它指向的内容。|リンクは場所も名前も変わりません。リンク先を扱うには、リンクを開いてください。|링크는 위치와 이름이 그대로 유지됩니다. 연결 대상을 다루려면 링크를 여세요.
 The hidden files of this folder could not be listed: {w}|No se pudieron mostrar los archivos ocultos de esta carpeta: {w}|Não foi possível mostrar os arquivos ocultos desta pasta: {w}|Les fichiers cachés de ce dossier n’ont pas pu être affichés : {w}|Die versteckten Dateien dieses Ordners konnten nicht aufgelistet werden: {w}|Не удалось показать скрытые файлы этой папки: {w}|无法列出此文件夹中的隐藏文件：{w}|このフォルダーの隠しファイルを一覧にできませんでした: {w}|이 폴더의 숨김 파일을 나열하지 못했습니다: {w}
 Hidden for security: passwords, keys, another account’s files, or something only the system may open.|Oculto por seguridad: contraseñas, claves, archivos de otra cuenta o algo que solo el sistema puede abrir.|Oculto por segurança: senhas, chaves, arquivos de outra conta ou algo que só o sistema pode abrir.|Masqué par sécurité : mots de passe, clés, fichiers d’un autre compte ou élément réservé au système.|Aus Sicherheitsgründen verborgen: Passwörter, Schlüssel, Dateien eines anderen Kontos oder etwas, das nur das System öffnen darf.|Скрыто в целях безопасности: пароли, ключи, файлы другой учётной записи или то, что открывает только система.|出于安全原因隐藏：密码、密钥、其他账户的文件，或只有系统才能打开的内容。|セキュリティのため非表示: パスワード、鍵、別のアカウントのファイル、またはシステムだけが開けるもの。|보안을 위해 숨김: 암호, 키, 다른 계정의 파일 또는 시스템만 열 수 있는 항목입니다.
 Hidden folder: programs keep their own files here. You can open, copy, rename or move them, or put them in the Trash. 🔒 marks what stays hidden for security.|Carpeta oculta: los programas guardan aquí sus propios archivos. Puede abrirlos, copiarlos, cambiarles el nombre, moverlos o enviarlos a la Papelera. 🔒 marca lo que queda oculto por seguridad.|Pasta oculta: os programas guardam aqui os próprios arquivos. Você pode abri-los, copiá-los, renomeá-los, movê-los ou colocá-los na Lixeira. 🔒 marca o que fica oculto por segurança.|Dossier caché : les programmes y gardent leurs propres fichiers. Vous pouvez les ouvrir, les copier, les renommer, les déplacer ou les mettre à la Corbeille. 🔒 signale ce qui reste masqué par sécurité.|Versteckter Ordner: Hier bewahren Programme eigene Dateien auf. Sie können sie öffnen, kopieren, umbenennen, verschieben oder in den Papierkorb legen. 🔒 kennzeichnet, was aus Sicherheitsgründen verborgen bleibt.|Скрытая папка: здесь программы хранят свои файлы. Их можно открывать, копировать, переименовывать, перемещать и класть в Корзину. 🔒 отмечает то, что скрыто в целях безопасности.|隐藏文件夹：程序在此保存自己的文件。您可以打开、复制、重命名、移动它们，或将其移到回收站。🔒 表示出于安全原因保持隐藏的内容。|隠しフォルダー: プログラムが自分のファイルを保存しています。開く、コピー、名前の変更、移動、ゴミ箱への移動ができます。🔒 はセキュリティのため非表示のものです。|숨김 폴더: 프로그램이 자체 파일을 보관하는 곳입니다. 열기, 복사, 이름 바꾸기, 이동, 휴지통으로 이동을 할 수 있습니다. 🔒는 보안을 위해 숨겨진 항목입니다.
@@ -46,6 +53,7 @@ The Trash is in that folder, so it stays where it is.|La Papelera está en esa c
 Rudolf OS keeps recovered files there, so it stays where it is.|Rudolf OS guarda ahí los archivos recuperados, así que se queda donde está.|O Rudolf OS guarda ali os arquivos recuperados, então fica onde está.|Rudolf OS y garde les fichiers récupérés : il reste où il est.|Rudolf OS bewahrt dort wiederhergestellte Dateien auf, daher bleibt es, wo es ist.|Rudolf OS хранит там восстановленные файлы, поэтому это остаётся на месте.|Rudolf OS 在那里保存恢复的文件，因此它保持原位。|Rudolf OS が復元したファイルを保存しているため、移動できません。|Rudolf OS가 복구한 파일을 그곳에 보관하므로 그대로 둡니다.
 Wine’s C: drive is in that folder, so it stays where it is.|La unidad C: de Wine está en esa carpeta, así que se queda donde está.|A unidade C: do Wine está nessa pasta, então ela fica onde está.|Le lecteur C: de Wine est dans ce dossier : il reste où il est.|Das Laufwerk C: von Wine ist in diesem Ordner, daher bleibt er, wo er ist.|В этой папке находится диск C: программы Wine, поэтому она остаётся на месте.|Wine 的 C: 驱动器在该文件夹中，因此它保持原位。|そのフォルダーには Wine の C: ドライブがあるため、移動できません。|Wine의 C: 드라이브가 그 폴더에 있으므로 그대로 둡니다.
 A part of that folder cannot be looked at, so it stays where it is.|No se puede ver una parte de esa carpeta, así que se queda donde está.|Uma parte dessa pasta não pode ser vista, então ela fica onde está.|Une partie de ce dossier ne peut pas être examinée : il reste où il est.|Ein Teil dieses Ordners ist nicht einsehbar, daher bleibt er, wo er ist.|Часть этой папки нельзя просмотреть, поэтому она остаётся на месте.|该文件夹的一部分无法查看，因此它保持原位。|そのフォルダーの一部を調べられないため、移動できません。|그 폴더의 일부를 살펴볼 수 없으므로 그대로 둡니다.
+It changed while it was being looked at: try again.|Cambió mientras se revisaba: inténtelo de nuevo.|Mudou enquanto era verificado: tente de novo.|Il a changé pendant sa vérification : réessayez.|Es hat sich während der Prüfung geändert: Versuchen Sie es noch einmal.|Изменилось во время проверки: попробуйте ещё раз.|检查时内容发生了变化：请重试。|確認中に変更されました。もう一度お試しください。|확인하는 동안 변경되었습니다. 다시 시도하세요.
 A link to another place: it is not opened or copied.|Un enlace a otro lugar: no se abre ni se copia.|Um link para outro lugar: não é aberto nem copiado.|Un lien vers un autre emplacement : il n’est ni ouvert ni copié.|Ein Link zu einem anderen Ort: Er wird nicht geöffnet oder kopiert.|Ссылка на другое место: она не открывается и не копируется.|指向其他位置的链接：不会打开或复制。|別の場所へのリンクです。開いたりコピーしたりはしません。|다른 위치로 연결되는 링크입니다. 열거나 복사하지 않습니다.
 It cannot be read.|No se puede leer.|Não pode ser lido.|Lecture impossible.|Nicht lesbar.|Не читается.|无法读取。|読み取れません。|읽을 수 없습니다.
 Something with that name is already there.|Ya hay algo con ese nombre.|Já existe algo com esse nome.|Il y a déjà quelque chose de ce nom.|Dort gibt es schon etwas mit diesem Namen.|Там уже есть что-то с таким именем.|那里已有同名的内容。|同じ名前のものが既にあります。|그 이름의 항목이 이미 있습니다.`;
@@ -57,7 +65,10 @@ const hidK=()=>'bd95xhid:'+uid(),hidCan=()=>typeof fwHomeRoot=='function'&&!!RD&
 const hidOn=()=>hidCan()&&ld(hidK(),false)===true;
 /* P (a path on the disk) is hidden in the account's own home: a request to look at it says all=1 (winec165.js disk165Q) */
 const hidUnder=p=>{const h=hidCan()?fwHomeRoot():'';return!!h&&p.startsWith(h+'/')&&p.slice(h.length).includes('/.')};
-const hidRel=p=>{const h=fwHomeRoot();return p==h?'':p.startsWith(h+'/')?p.slice(h.length+1):null};
+const hidRel=p=>{const h=fwHomeRoot();return!h?null:p==h?'':p.startsWith(h+'/')?p.slice(h.length+1):null};
+/* where a link leads (it.to, as it really is on the disk: the home may be named by its other path there), and how that is shown */
+const hidTo=i=>{const t=String(i.to||''),h=typeof WINEC=='object'&&WINEC.uid===uid()?WINEC.home:'',r=fwHomeRoot();return h&&r&&(t==h||t.startsWith(h+'/'))?r+t.slice(h.length):t};
+const hidLead=i=>{const t=hidTo(i),r=hidRel(t);return r==null?t:pShow(homePath())+(r?'/'+r:'')};
 /* a request that changes a hidden file: '' or why not. The only place of the page (with the Trash's) that sends hid=1 */
 async function hidPost(from,to){try{if(typeof HD=='object')await HD.chain}catch(e){}const r=await trdReq('fs/move?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)+'&hid=1',1);return r.j.ok?'':T_(trdSay(r.j.error))}
 /* would rudolfd let it go: '' or its reason (GET fs/trash looks through it as a move does, and changes nothing) */
@@ -69,11 +80,11 @@ const HID_PROG=Object.fromEntries(`.mozilla=Firefox;.cache/mozilla=Firefox;.thun
 function hidWhose(rel){const p=String(rel).split('/'),has=Object.prototype.hasOwnProperty;if(p.includes('.git')||p.at(-1)=='.gitignore'||p.at(-1)=='.gitattributes')return'Git';
  if(p[0]=='.var'&&p[1]=='app'&&p[2])return has.call(HID_FLAT,p[2])?HID_FLAT[p[2]]:p[2];
  for(let i=Math.min(3,p.length);i;i--){const k=p.slice(0,i).join('/');if(has.call(HID_PROG,k))return HID_PROG[k]}return''}
-/* the question: h, then whose it is and that Undo helps. true: go on */
-function hidAsk(h,rels,yes){return new Promise(res=>{const W=[...new Set(rels.map(hidWhose))],P=W.filter(Boolean),o=document.createElement('div');o.className='rmodal';
- o.innerHTML=ttUi`<div class='rmbox hidq' role='dialog' aria-modal='true'><h3></h3><p class='hidp'></p><p class='hidn'></p><p class='hidu'></p><div class='rmrow'><button class='c'></button><button class='pri y'></button></div></div>`;
+/* the question: h, then whose it is and that Undo helps (rels: null for a link, of which only itself goes). true: go on */
+function hidAsk(h,rels,yes){return new Promise(res=>{const ln=rels.includes(null),W=[...new Set(rels.filter(x=>x!=null).map(hidWhose))],P=W.filter(Boolean),o=document.createElement('div');o.className='rmodal';
+ o.innerHTML=ttUi`<div class='rmbox hidq' role='dialog' aria-modal='true'><h3></h3><p class='hidp'></p><p class='hidn'></p><p class='hidl'></p><p class='hidu'></p><div class='rmrow'><button class='c'></button><button class='pri y'></button></div></div>`;
  const q=s=>o.querySelector(s),box=q('.rmbox');q('h3').textContent=h;box.setAttribute('aria-label',h);q('.hidp').textContent=P.length?xlT('This belongs to {p}. It may lose its settings, or what it keeps there.',{p:P.slice(0,4).join(', ')+(P.length>4?'…':'')}):'';
- q('.hidn').textContent=W.includes('')?T_('Programs keep their own files under names that begin with a dot. Which program this belongs to is not known here; it may lose its settings.'):'';q('.hidu').textContent=T_('Undo puts it back.');
+ q('.hidn').textContent=W.includes('')?T_('Programs keep their own files under names that begin with a dot. Which program this belongs to is not known here; it may lose its settings.'):'';q('.hidl').textContent=ln?T_('Only the link goes to the Trash. What it leads to stays where it is.'):'';q('.hidu').textContent=T_('Undo puts it back.');
  o.querySelectorAll('p').forEach(p=>{if(!p.textContent)p.remove()});q('.c').textContent=T_('Cancel');q('.y').textContent=yes;
  const end=v=>{o.remove();res(v)};q('.c').onclick=()=>end(false);q('.y').onclick=()=>end(true);
  o.onkeydown=e=>{if(e.repeat&&e.key!='Tab'){e.preventDefault();e.stopPropagation()}else if(e.key=='Escape'){e.preventDefault();e.stopPropagation();end(false)}else if(e.key=='Tab'){e.preventDefault();(document.activeElement===q('.y')?q('.c'):q('.y')).focus()}else e.stopPropagation()};
@@ -88,6 +99,7 @@ const hidAll=(n,mix)=>mix?xlT('{n} items, some of them hidden,',{n}):xlT('{n} hi
 async function hidXfer(srcs,dest,cx){const say=cx.say||(()=>{}),res={out:[],done:0,failed:[],ok:false,stopped:false};
  const to=dest.s=='C'?fwCPath(dest.p):dest.remote&&dest.remote.hid?dest.path:'';
  if(!to){cx.note=T_('Copied, not moved: hidden files are moved only within your home folder.');return xfRun(srcs,dest,'copy',cx)}
+ if(srcs.some(s=>s.to)){say(T_('A link stays where it is and keeps its name. Open it to work with what it leads to.'),true);res.stopped=true;return res}
  const full=s=>xfRJoin(s.base,s.name),L=srcs.filter(s=>s.s=='R'&&s.base!=to&&hidUnder(full(s)));if(!L.length)return res;const label=dest.s=='C'?pName(dest.p):to.split('/').pop();
  if(L.some(s=>(to+'/').startsWith(full(s)+'/'))){say('A folder cannot be moved or copied into itself.',true);res.stopped=true;return res}
  if(L.length==1){const w=await hidStays(full(L[0]));if(w){say(xlT('Not done: {w}',{w}),true);res.stopped=true;return res}}
@@ -97,10 +109,12 @@ async function hidXfer(srcs,dest,cx){const say=cx.say||(()=>{}),res={out:[],done
  res.done=done.length;res.ok=!bad.length;try{cx.result&&cx.result(Object.assign(res,{msg:''}))}catch(e){}hidChanged([to,...L.map(s=>s.base)]);
  say(bad.length?xlT('Not done: {w}',{w:bad.join('; ')}):xlT('{n} moved',{n:done.length})+'.',!!bad.length);return res}
 /* onto a drive: rudolfd puts no hidden name on one, so the dot becomes _, as for a file of the page's (xfRName), and it is said */
-const hidOut=n=>String(n).replace(/^\.+/,'_')||'_',hidOutTo=(srcs,cx)=>{for(const s of srcs)if(s.s=='R'&&s.name[0]=='.')s.as=hidOut(s.name);cx.note=[cx.note,T_('Names that begin with a dot begin with _ there.')].filter(Boolean).join(' ')};
+const hidOut=n=>String(n).replace(/^\.+/,'_')||'_',hidOutTo=(srcs,cx)=>{for(const s of srcs)if(s.s=='R'&&(s.as||s.name)[0]=='.')s.as=hidOut(s.as||s.name);cx.note=[cx.note,T_('Names that begin with a dot begin with _ there.')].filter(Boolean).join(' ')};
+/* a link copied: what it leads to, under the link's name (rudolfd copies no link). true: a folder would go into itself */
+const hidLinks=(srcs,dest)=>{const d=(dest.s=='C'?fwCPath(dest.p):dest.path||'')+'/';if(srcs.some(s=>s.s=='R'&&s.to&&s.dir&&d.startsWith(s.to+'/')))return true;for(const s of srcs)if(s.s=='R'&&s.to){s.ln=s.name;if(!s.as)s.as=s.name;s.base=xfRParent(s.to);s.name=s.to.split('/').pop()}return false};
 /* copied into a folder of the home that has a hidden name like it (the page's tree does not know of it): a name of its own */
-async function hidFree(srcs,p){const L=srcs.filter(s=>s.s=='R'&&s.name[0]=='.'),d=L.length&&hidCan()?fwCPath(p):'';if(!d)return;let T;try{T=new Set((await rd('fs/list?path='+encodeURIComponent(d)+'&all=1')).items.map(i=>i.name))}catch(e){return}
- for(const s of L){let n=s.name;for(let i=1;T.has(n);i++)n=s.name+' - Copy'+(i>1?' '+i:'');if(n!=s.name)s.as=n;T.add(n)}}
+async function hidFree(srcs,p){const N=s=>s.as||s.name,L=srcs.filter(s=>s.s=='R'&&(s.name[0]=='.'||s.ln)),d=L.length&&hidCan()?fwCPath(p):'';if(!d)return;let T;try{T=new Set((await rd('fs/list?path='+encodeURIComponent(d)+'&all=1')).items.map(i=>i.name))}catch(e){return}
+ for(const s of L){const a=N(s);let n=a;for(let i=1;T.has(n);i++)n=a+' - Copy'+(i>1?' '+i:'');if(n!=a)s.as=n;T.add(n)}}
 /* ---------- File Explorer's window */
 function hidKit(W,A){const {P,say}=A,on=()=>!A.pick&&hidOn();
  const key=pn=>pn.remote||pn.special?'':fwCPath(pn.path);
@@ -108,7 +122,8 @@ function hidKit(W,A){const {P,say}=A,on=()=>!A.pick&&hidOn();
  /* the folder on the screen listed, one level: once, then again after a change (HIDG) */
  function need(pn){const p=on()?key(pn):'';if(!p){pn.hid=pn.hidq=null;return}const h=pn.hid;if(h&&h.path!=p)pn.hid=null;
   const g=HIDG;if(h&&h.path==p&&h.g==g||pn.hidq&&pn.hidq.p==p&&pn.hidq.g==g)return;const q=pn.hidq={p,g};
-  rd('fs/list?path='+encodeURIComponent(p)+'&all=1').then(r=>({L:(r.items||[]).filter(i=>i&&typeof i.name=='string'&&i.name[0]=='.')}),e=>({L:null,err:String(e.message||e)})).then(({L,err})=>{
+  if(typeof winePlace=='function')winePlace();   /* (the home's other path, for hidTo) */
+  rd('fs/list?path='+encodeURIComponent(p)+'&all=1').then(r=>({L:(r.items||[]).filter(i=>i&&typeof i.name=='string'&&(i.name[0]=='.'||i.bad||i.to))}),e=>({L:null,err:String(e.message||e)})).then(({L,err})=>{
    if(pn.hidq!==q)return;pn.hidq=null;if(!W.el.isConnected||!on()||key(pn)!=p){pn.hid=null;return}
    const was=pn.hid&&pn.hid.path==p?pn.hid:null,put=()=>{if(!W.el.isConnected||key(pn)!=p||g!=HIDG)return;
     /* (never under a name being typed or a press of the mouse) */
@@ -116,10 +131,13 @@ function hidKit(W,A){const {P,say}=A,on=()=>!A.pick&&hidOn();
     const same=was&&L&&!was.err&&fwSig(L)==fwSig(was.L);if(same){was.g=g;return}
     const by=new Map();if(L)for(const i of L)by.set(i.name,i);pn.hid={path:p,g,L:L||[],by,err:err||'',v:++hidKit.v};
     pn.sel=new Set([...pn.sel].filter(k=>{const n=k.slice(k.lastIndexOf('/')+1);return n[0]!='.'||by.has(n)||node(k.split('/'))!=null}));A.draw()};put()})}
+ /* I has a row of its own: not one the page's tree has already (what cannot be read but has an ordinary name is there; the home's own folders are
+    named otherwise in the tree) */
+ const mine=(pn,i,d)=>{const n=i.name,l=i.to||i.bad=='link',m=!l&&hidRel(pn.hid.path)===''&&typeof hdParts=='function'?hdParts(n)[0]:n;return!Object.prototype.hasOwnProperty.call(d,m)};
  /* the rows of the folder with the hidden ones among them, in the same order (files25.js names) */
  const v=pn=>!pn.remote&&!pn.special&&pn.hid&&on()?pn.hid.v:0;
  function mix(pn,rows){if(!v(pn)||!pn.hid.L.length)return rows;const d=node(pn.path)||{},f=pn.filt&&!pn.deep?pn.filt.toLowerCase():'',H=[];
-  for(const i of pn.hid.L){if(i.name in d||f&&!i.name.toLowerCase().includes(f))continue;const dv=i.dir?HID_DIR:'';H.push({p:[...pn.path,i.name],n:i.name,v:dv,hid:i,size:i.size||0,mtime:i.mtime||0})}
+  for(const i of pn.hid.L){if(!mine(pn,i,d)||f&&!i.name.toLowerCase().includes(f))continue;const dv=i.dir?HID_DIR:'';H.push({p:[...pn.path,i.name],n:i.name,v:dv,hid:i,size:i.size||0,mtime:i.mtime||0})}
   const ff=xfoldFirst(),K=r=>pn.sk=='name'?r.n.toLowerCase():pn.sk=='type'?fType(r.n,r.v):pn.sk=='date'?(r.hid?r.mtime:(fileMeta(r.p)||{}).m||0):r.hid?(r.hid.dir?sizeOf(HID_DIR):r.size):sizeOf(r.v);
   const mk=r=>({r,k:K(r),d:isDir(r.v)}),cmp=(a,b)=>ff&&a.d!=b.d?(a.d?-1:1):(a.k<b.k?-1:a.k>b.k?1:0)*pn.sd||(a.r.n<b.r.n?-1:a.r.n>b.r.n?1:0);
   const a=rows.map(mk),b=H.map(mk).sort(cmp),o=[];let i=0,j=0;while(i<a.length||j<b.length)o.push(j>=b.length||i<a.length&&cmp(a[i],b[j])<=0?a[i++].r:b[j++].r);return o}
@@ -129,11 +147,11 @@ function hidKit(W,A){const {P,say}=A,on=()=>!A.pick&&hidOn();
   else if(v(pn)&&pn.hid.err)note(box,'⚠️ '+xlT('The hidden files of this folder could not be listed: {w}',{w:pn.hid.err}),'hiderr')}
  /* ---- what is selected of them */
  const dirOf_=pn=>pn.remote?pn.remote.path:pn.hid?pn.hid.path:'';
- const picked=pn=>{if(pn.remote)return pn.remote.hid?(pn.rItems||[]).filter(i=>pn.sel.has('R:'+i.name)):[];if(!v(pn)||pn.filt&&pn.deep)return[];const at=pkey(pn.path)+'/',o=[];for(const k of pn.sel)if(k.startsWith(at)){const i=pn.hid.by.get(k.slice(at.length));if(i)o.push(i)}return o};
+ const picked=pn=>{if(pn.remote)return pn.remote.hid?(pn.rItems||[]).filter(i=>pn.sel.has('R:'+i.name)):[];if(!v(pn)||pn.filt&&pn.deep)return[];const at=pkey(pn.path)+'/',d=node(pn.path)||{},o=[];for(const k of pn.sel)if(k.startsWith(at)){const i=pn.hid.by.get(k.slice(at.length));if(i&&mine(pn,i,d))o.push(i)}return o};
  const cur=pn=>picked(pn).filter(i=>!i.bad),place=(pn,i)=>xfRJoin(dirOf_(pn),i.name),rel=(pn,i)=>hidRel(place(pn,i))||i.name;
  const rem=(pn,path)=>{const top=path||dirOf_(pn),r=hidRel(top)||'';return{dev:'hid',hid:1,root:top,path:top,label:r.split('/').pop()||'Home',ro:true,from:pn.remote?pn.remote.from:pn.path.slice()}};
  /* the clipboard and a drag: as a drive's items, the rest of the selection (tree) beside them */
- const clip=(pn,L)=>({r:{dev:'hid',hid:1,root:dirOf_(pn),path:dirOf_(pn),label:pn.remote?pn.remote.label:pName(pn.path),ro:false},items:L.map(i=>({name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0})),tree:pn.remote?[]:A.paths(pn)});
+ const clip=(pn,L)=>({r:{dev:'hid',hid:1,root:dirOf_(pn),path:dirOf_(pn),label:pn.remote?pn.remote.label:pName(pn.path),ro:false},items:L.map(i=>({name:i.name,dir:!!i.dir,size:i.size||0,mtime:i.mtime||0,to:i.to?hidTo(i):undefined})),tree:pn.remote?[]:A.paths(pn)});
  function drag(pn){const L=cur(pn);if(!L.length)return;FC.drag=null;FC.dragR=clip(pn,L)}
  /* a hidden row (in the home's own folder): dimmed, locked when rudolfd says so, opened, dragged, its menu */
  function row(pn,el,r){const i=r.hid,tr=el.tagName=='TR';el.classList.add('xhid');el.dataset.hid=i.bad||'1';delete el.dataset.dir;
@@ -141,15 +159,24 @@ function hidKit(W,A){const {P,say}=A,on=()=>!A.pick&&hidOn();
   el.ondragover=e=>{e.preventDefault();e.stopPropagation();try{e.dataTransfer.dropEffect='none'}catch(x){}};
   if(i.bad){el.title=lost(i);(tr?el.firstChild:el).append(i.bad=='secret'?' 🔒':' ⛔');if(tr){el.cells[1].textContent='';el.cells[3].textContent=''}el.draggable=false;el.ondragstart=null;el.ondblclick=e=>{e.stopPropagation();say(lost(i),true)};
    el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[[lost(i),()=>{},false,{icon:'🔒'}]],{title:i.name})};return}
-  el.setAttribute('aria-description',T_('hidden'));el.ondblclick=e=>{e.stopPropagation();open(pn,i)};
+  if(i.to){el.title=xlT('Leads to {p}',{p:hidLead(i)});(tr?el.firstChild:el).append(' 🔗');el.setAttribute('aria-description',el.title)}else el.setAttribute('aria-description',T_('hidden'));el.ondblclick=e=>{e.stopPropagation();open(pn,i)};
   el.ondragstart=e=>{const k=el.dataset.k;if(!pn.sel.has(k)){pn.sel=new Set([k]);pn.anchor=k;A.mark(pn)}e.dataTransfer.setData('text/plain','bd95');e.dataTransfer.effectAllowed='copyMove';drag(pn)};el.ondragend=()=>{setTimeout(()=>{FC.dragR=null},100)}}
  /* opened: a folder as a place on the disk; a file as a drive's is, copied into Downloads and opened there (under a name that shows) */
  const as=i=>Object.assign({},i,{as:i.name.replace(/^\.+/,'')||i.name});
- function open(pn,i){if(i.bad)return say(lost(i),true);if(i.dir)return A.openRemote(pn,rem(pn,place(pn,i)));return A.bring(pn.remote?pn:{remote:rem(pn)},[as(i)]).then(p=>{if(p[0])openPath(p[0])})}
+ /* a link opened: the place it leads to, as itself. A folder of the home as any folder of it, a hidden one as a hidden one, another place to look at */
+ async function follow(pn,i){const to=hidTo(i),r=hidRel(to),L=r?r.split('/'):[],k=L.findIndex(x=>x[0]=='.'),home=homePath();
+  if(r!=null&&k<0){const p=r?home.concat(hdParts(r)):home,d=i.dir?p:p.slice(0,-1),f=typeof hdReach=='function'&&hdNeeds(d)?await hdReach(d):d;if(!W.el.isConnected)return;
+   if(f&&node(p)!=null)return i.dir?A.go(pn,p):openPath(p)}
+  if(!i.dir)return bring(pn,i);
+  if(r!=null&&k>=0){const from=home.concat(k?hdParts(L.slice(0,k).join('/')):[]),top=[fwHomeRoot(),...L.slice(0,k+1)].join('/');return A.openRemote(pn,Object.assign(rem({path:from},top),{path:to,label:L.at(-1)}))}
+  A.openRemote(pn,{dev:'all-link',all:'link',root:to,path:to,label:i.name,ro:true})}
+ const bring=(pn,i)=>A.bring(pn.remote?pn:{remote:rem(pn)},[as(i)]).then(p=>{if(p[0])openPath(p[0])});
+ function open(pn,i){if(i.bad)return say(lost(i),true);if(i.to)return follow(pn,i);if(i.dir)return A.openRemote(pn,rem(pn,place(pn,i)));return bring(pn,i)}
  function enter(pn,props){const L=picked(pn);if(L.length!=1||pn.sel.size!=1)return L.length>0;if(props)prop(pn,L[0]);else open(pn,L[0]);return true}
  const prop=(pn,i)=>i.bad?say(lost(i),true):A.props(pn.remote?pn:{remote:rem(pn)},i);
  /* ---- the commands, from the keys, the toolbar and the menu alike. true: hidden files are selected, so it is done here */
  function run(op){const pn=P(),all=picked(pn);if(!all.length)return false;const L=all.filter(i=>!i.bad);if(!L.length){say(lost(all[0]),true);return true}
+  if((op=='cut'||op=='rename')&&L.some(i=>i.to)){say(T_('A link stays where it is and keeps its name. Open it to work with what it leads to.'),true);return true}
   if(op=='cut'||op=='copy'){FC.op=op;FC.items=[];FC.r=clip(pn,L);fcPut();EXPL.forEach(f=>f());say(L.length+FC.r.tree.length+' item(s) '+(op=='cut'?'cut':'copied')+' — open a folder and press Paste.');return true}
   if(op=='rename'){if(L.length+(pn.remote?0:A.paths(pn).length)>1)say(T_('Hidden files are renamed one at a time.'),true);else rename(pn,L[0]);return true}
   if(op=='trash'){trash(pn,L,pn.remote?[]:A.paths(pn));return true}
@@ -169,7 +196,7 @@ function hidKit(W,A){const {P,say}=A,on=()=>!A.pick&&hidOn();
  /* (what was said is kept over the redraw that the change brings) */
  const said=(pn,t,bad)=>{say(t,bad);if(pn.remote)W.__rHold={at:pn.remote.path,t:Date.now()+6000}};
  async function trash(pn,L,tree){const d=dirOf_(pn);if(L.length==1){const w=await hidStays(place(pn,L[0]));if(w)return said(pn,xlT('Not done: {w}',{w}),true)}
-  if(!await hidAsk(xlT('Move {a} to the Trash?',{a:hidWhat(L,tree.length)}),L.map(i=>rel(pn,i)),T_('Move to Trash')))return A.back();
+  if(!await hidAsk(xlT('Move {a} to the Trash?',{a:hidWhat(L,tree.length)}),L.map(i=>i.to?null:rel(pn,i)),T_('Move to Trash')))return A.back();
   let n=0;const bad=[];if(tree.length){if(tree.some(p=>isProt(p)||!fsCanWrite(p)))bad.push('System items cannot be deleted.');else{const b=TR.length,r=trashPut(tree);if(r<0)bad.push('The Trash is full. Empty it first.');else{A.undo({t:'trash',ents:TR.slice(b)});n+=tree.length}}}
   const r=await trdPut(d,L,1);if(r.ents.length)A.undo({t:'rtrash',ents:r.ents});n+=r.ents.length;bad.push(...r.bad.map(x=>T_(x)),...r.final.map(i=>i.name+': '+r.why));
   pn.sel=new Set();hidChanged([d]);said(pn,bad.length?xlT('Not done: {w}',{w:bad.join('; ')}):xlT('{n} moved to the Trash.',{n}),!!bad.length);if(n&&!bad.length)sfx('notify')}

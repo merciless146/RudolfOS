@@ -1,5 +1,5 @@
 // 1.6.5 (desktop/winec165.js; the owner's ThinkPad, 2026-12-26): Wine's own C: drive in File Explorer, and where a Windows shortcut leads in
-// its Properties. The desktop page with a stand-in rudolfd whose fs/... answer as rudolfd's do (fsuser164_t.sh has the real ones).
+// its Properties; an administrator's places of the disk (the home's own hidden files, its locked ones too: hid165_t.js). The desktop page with a stand-in rudolfd whose fs/... answer as rudolfd's do (fsuser164_t.sh has the real ones).
 //   node winec165_t.js [CHROME]   (build iso/www first; port 8693)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const WWW = process.env.WWWDIR || path.join(__dirname, '../../../iso/www'), PORT = 8693;
@@ -7,7 +7,7 @@ const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 
 const ROOT = '/home/acct1002/.wine/drive_c', TREE = {users: {rudolf: {StarportGE: {'Launcher.exe': 5, 'unins000.exe': 7, data: {'a.ogg': 9}}}}, windows: {}, 'Program Files': {}};
 let WINE = true, ADMIN = true; const LOG = [], HOME = '/home/acct1002', DISK = '/persist', BOOT = '/live/media';
 // what all=1 gives (rudolfd's answers: fsuser164_t.sh 36 to 41)
-const ALL = {[HOME]: [['.config', 1], ['.ssh', 1, 'secret'], ['Documents', 1]], [HOME + '/.config']: [['notes.txt', 0]], [DISK]: [['ai', 1], ['etc', 1, 'secret'], ['debian', 1]], [DISK + '/ai']: [['model.bin', 0]], [BOOT]: [['bzImage', 0]]};
+const ALL = {[DISK]: [['ai', 1], ['etc', 1, 'secret'], ['debian', 1]], [DISK + '/ai']: [['model.bin', 0], ['.hidden', 0], ['notes.txt', 0]], [BOOT]: [['bzImage', 0]]};
 const at = p => p == ROOT ? TREE : p.startsWith(ROOT + '/') ? p.slice(ROOT.length + 1).split('/').reduce((o, k) => o && o[k], TREE) : undefined;
 const srv = http.createServer((q, s) => { const U = new URL(q.url, 'http://x'), u = U.pathname, P = U.searchParams.get('path'); q.resume();
 	const j = (v, c) => { s.writeHead(c || 200, {'content-type': 'application/json'}); s.end(JSON.stringify(v)) };
@@ -35,12 +35,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 		await p.evaluate(() => { try { svj('bd95setup', 1) } catch (e) {} ['oobe', 'login'].forEach(i => { const o = document.getElementById(i); o && o.remove() }); USER = USER || ACCTS[0]; wins.slice().forEach(w => w.close(true)); window.W1 = explorer() });
 		const row = '.wineside[data-lab^="Wine"]'; await p.waitForSelector(row);
 		const s1 = await p.evaluate(() => { const L = [...document.querySelectorAll('.xsi')].map(x => x.dataset.lab), i = L.findIndex(x => /Wine/.test(x)); return {L: L.slice(i - 2, i + 1), n: L.filter(x => /Wine/.test(x)).length, sec: document.querySelector('.wineside').parentNode.dataset.sec, side: [...document.querySelectorAll('.wineside')].map(x => x.dataset.lab)} });
-		ok('1. This computer lists Wine\'s C: drive once, under Rudolf OS (C:) and Programs, then the home with hidden, the disk and the start-up files', s1.n == 1 && s1.side.join() == 'Wine’s C: drive,Home, with hidden,This disk,Start-up files' && s1.L[0] == 'Rudolf OS (C:)' && s1.L[1] == 'Programs' && s1.sec == 'This computer', s1);
+		ok('1. This computer lists Wine\'s C: drive once, under Rudolf OS (C:) and Programs, then the disk and the start-up files; the home with its hidden files is no place of its own any more', s1.n == 1 && s1.side.join() == 'Wine’s C: drive,This disk,Start-up files' && s1.L[0] == 'Rudolf OS (C:)' && s1.L[1] == 'Programs' && s1.sec == 'This computer', s1);
 		await p.click(row); await p.waitForFunction(() => [...document.querySelectorAll('.xc tr[data-k]')].some(x => x.dataset.k == 'R:users'));
 		const names = () => p.evaluate(() => [...document.querySelectorAll('.xc tr[data-k]')].map(x => x.dataset.k.slice(2)));
 		ok('2. opened: its folders, and the row marked as the one shown', (await names()).join() == 'Program Files,users,windows' && await p.evaluate(() => document.querySelector('.wineside').classList.contains('on')), await names());
 		for (const d of ['users', 'rudolf', 'StarportGE']) { await p.dblclick(`.xc tr[data-k="R:${d}"]`); await wait(400) }
-		ok('3. down to the program', (await names()).includes('Launcher.exe') && await p.evaluate(() => document.querySelectorAll('.wineside').length) == 4, await names());
+		ok('3. down to the program', (await names()).includes('Launcher.exe') && await p.evaluate(() => document.querySelectorAll('.wineside').length) == 3, await names());
 		await p.screenshot({path: process.env.SHOT || '/tmp/winec165-1.png'});
 		await p.evaluate(() => wins.slice().forEach(w => w.close(true)));
 		const props = v => p.evaluate(v => { wins.slice().forEach(w => w.close(true)); let o = fs; homePath('DESKTOP').forEach(x => { if (!o[x]) o[x] = {}; o = o[x] }); o['Starport GE.lnk'] = v; fileProps(homePath('DESKTOP').concat('Starport GE.lnk')) }, v);
@@ -61,21 +61,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 		const shown = () => p.evaluate(() => ({r: [...document.querySelectorAll('.xc tr[data-k]')].map(x => x.dataset.k.slice(2) + (/🔒/.test(x.cells[0].textContent) ? ' LOCK' : '')), bar: (document.querySelector('.disk165') || {}).textContent || '', b: [...document.querySelectorAll('.xrb button')].filter(x => x.offsetParent).map(x => x.className)}));
 		const side = async l => { await p.click(`.wineside[data-lab="${l}"]`); await p.waitForSelector('.disk165'); await wait(300); return shown() };
 		await p.evaluate(() => { wins.slice().forEach(w => w.close(true)); explorer() }); await p.waitForSelector('.wineside'); LOG.length = 0;
-		const h = await side('Home, with hidden');
-		ok('9. "Home, with hidden": the hidden folders too, a lock on what is secret, a line saying what it is; nothing that changes anything', h.r.join() == '.config,.ssh LOCK,Documents' && /begin with a dot/.test(h.bar) && /🔒/.test(h.bar) && h.b.join() == 'rup,rim', h);
+		const h = await side('This disk');
+		ok('9. "This disk": everything, a lock on what is secret, a line saying what it is; nothing that changes anything', h.r.join() == 'ai,debian,etc LOCK' && /spare copies of the system/.test(h.bar) && /🔒/.test(h.bar) && h.b.join() == 'rup,rim', h);
 		await p.screenshot({path: '/tmp/winec165-3.png'});
-		await p.dblclick('.xc tr[data-k="R:.ssh"]'); await wait(300); const n9 = await shown(), say = await p.evaluate(() => document.body.innerText.includes('Hidden for security: passwords'));
-		await p.dblclick('.xc tr[data-k="R:.config"]'); await wait(500); const c10 = await shown();
-		ok('10. the secret one does not open, and says why; the other does', n9.r.join() == h.r.join() && say && c10.r.join() == 'notes.txt', [n9.r, say, c10.r]);
+		await p.dblclick('.xc tr[data-k="R:etc"]'); await wait(300); const n9 = await shown(), say = await p.evaluate(() => document.body.innerText.includes('Hidden for security: passwords'));
+		await p.dblclick('.xc tr[data-k="R:ai"]'); await wait(500); const c10 = await shown();
+		ok('10. the secret one does not open, and says why; the other does', n9.r.join() == h.r.join() && say && c10.r.join() == '.hidden,model.bin,notes.txt', [n9.r, say, c10.r]);
 		await p.click('.xc tr[data-k="R:notes.txt"]'); await p.click('.xrb .rim'); await p.waitForFunction(() => { const d = node(downloadsPath()); return d && Object.keys(d).some(k => /^notes\.txt$/i.test(k)) });
-		ok('11. a file copied out of there, into Downloads', LOG.includes('GET fs/read ' + HOME + '/.config/notes.txt all'), LOG);
-		const d1 = await side('This disk'); await p.screenshot({path: '/tmp/winec165-4.png'}); const d2 = await side('Start-up files');
-		ok('12. "This disk" and "Start-up files"', d1.r.join() == 'ai,debian,etc LOCK' && /spare copies of the system/.test(d1.bar) && d1.b.join() == 'rup,rim' && d2.r.join() == 'bzImage', [d1, d2]);
+		ok('11. a file copied out of there, into Downloads', LOG.includes('GET fs/read ' + DISK + '/ai/notes.txt all'), LOG);
+		const d2 = await side('Start-up files');
+		ok('12. "Start-up files"', d2.r.join() == 'bzImage' && d2.b.join() == 'rup,rim', d2);
 		ok('13. only looked at: nothing written, moved or deleted, and never followed (fs/watch)', !LOG.some(x => /^POST fs\/(write|delete|move|trash|mkdir|copy)/.test(x)), LOG);
-		const q14 = await p.evaluate(a => a.map(disk165Q), ['fs/list?path=' + encodeURIComponent(ROOT), 'fs/list?path=%2Fmedia%2Fsdb1', 'fs/list?path=%2Fpersistent', 'fs/write?path=' + encodeURIComponent(HOME + '/x'), 'home/list?path=%2Fpersist', 'fs/read?path=' + encodeURIComponent(DISK + '/a&all=1'), 'fs/list?path=%E0%A4%A']);
-		ok('14. every other request is as it was', q14.every((x, i) => i == 5 ? x.endsWith('&all=1') : !/all=1$/.test(x)), q14);
+		const q14 = await p.evaluate(a => a.map(disk165Q), ['fs/list?path=' + encodeURIComponent(ROOT), 'fs/list?path=%2Fmedia%2Fsdb1', 'fs/list?path=%2Fpersistent', 'fs/write?path=' + encodeURIComponent(HOME + '/x'), 'home/list?path=%2Fpersist', 'fs/list?path=' + encodeURIComponent(HOME), 'fs/read?path=' + encodeURIComponent(DISK + '/a&all=1'), 'fs/list?path=%E0%A4%A']);
+		ok('14. every other request is as it was, one of the home\'s own folders too', q14.every((x, i) => i == 6 ? x.endsWith('&all=1') : !/all=1$/.test(x)), q14);
 		ADMIN = false; WINE = false; await p.evaluate(() => { WINEC.uid = 0; wins.slice().forEach(w => w.close(true)); explorer() }); await wait(900); const s15 = await p.evaluate(() => [...document.querySelectorAll('.wineside')].map(x => x.dataset.lab));
-		ok('15. a standard account without Wine: its own home alone', s15.join() == 'Home, with hidden', s15);
+		ok('15. a standard account without Wine: none of them', !s15.length, s15);
 		WINE = false; await p.evaluate(() => { WINEC.p = null; wins.slice().forEach(w => w.close(true)); explorer() }); await wait(900);
 		ok('16. an account without Wine: no such row', await p.evaluate(() => !document.querySelector('.wineside[data-lab^="Wine"]') && !!document.querySelector('.xsi')));
 		WINE = true; await p.evaluate(() => { WINEC.p = null; wins.slice().forEach(w => w.close(true)); window.U0 = USER; USER = {n: 'Guest', r: 'guest'}; explorer() }); await wait(900);

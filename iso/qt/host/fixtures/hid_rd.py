@@ -6,7 +6,7 @@
 #   name of the deny list and every check taken out in turn). Without all=1 or hid=1 a hidden name is refused, so a request that forgot it fails.
 # POST test/hid {"reset", "zero" (the log), "put": {PATH: TEXT}, "rm": [PATH], "many": N (that many hidden files at the top), "fail": why fs/list?all=1
 # answers an error, "late": seconds it takes}; GET: {"files", "log" (the requests), "stick", "trash"}.
-import json, os, shutil, time
+import json, os, shutil, stat, time
 from urllib.parse import parse_qs, unquote
 from xsame_rd import XSame, ACCT
 DENY = ('.ssh', '.gnupg', '.rudolf', '.Trash', '.config/gh', '.claude.json', '.local/share/keyrings', '.git-credentials')
@@ -23,6 +23,15 @@ class XHid(XSame):
         for p, b in (('notes at the top.txt', 'top'), ('Documents/plain.txt', 'plain'), ('Documents/.draft', 'a draft'), ('.bashrc', '# my shell'), ('.toolrc', 'rc'), ('.mozilla/firefox/prefs.js', 'prefs'), ('.mozilla/firefox/zqk-profile.txt', 'p'),
                      ('.config/app/settings.ini', 'conf'), ('.config/app/zqk-deep.txt', 'deep'), ('.config/gh/hosts.yml', 'secret'), ('.ssh/id', 'secret'), ('Projects/site/.git/HEAD', 'ref'), ('Projects/site/index.html', '<p>'), ('.odd <b>&"name', 'odd')):
             s.w(p, b, T)
+    def tree(s):   # (a link as what it leads to, never followed; what is neither a file nor a folder not opened)
+        o = {}
+        for d, ds, fs in os.walk(s.root):
+            for n in ds + fs:
+                f = os.path.join(d, n); k = os.path.relpath(f, s.root)
+                if os.path.islink(f): o[k] = '-> ' + os.path.basename(os.readlink(f))
+                elif os.path.isfile(f): b = open(f, 'rb').read(); o[k] = b.decode('utf-8', 'replace') if len(b) < 2000 else '%s*%d' % (chr(b[0]), len(b))
+            if not fs and not ds: o[os.path.relpath(d, s.root) + '/'] = 1
+        return o
     def rel(s, p):
         """(the file, its place in the home or None for the stick), or None"""
         if not p or '//' in p or '/../' in p + '/' or '/./' in p + '/': return None
@@ -43,7 +52,11 @@ class XHid(XSame):
         for d, ds, fs in os.walk(os.path.join(s.root, k)):
             if any(n in NAMES or n.startswith('.rudolf') for n in ds + fs): return 'passwords or keys are in that folder, so it stays where it is'
         return None
-    def ent(s, f, n): t = os.stat(f); d = os.path.isdir(f); return {'name': n, 'dir': d, 'size': t.st_size, 'mtime': int(t.st_mtime) * 1000}
+    def lead(s, f, n):   # a link: where it leads (the home by its other path, as the real one answers when the link was made by it), or bad
+        t = os.path.realpath(f); k = os.path.relpath(t, os.path.realpath(s.root)); out = k == '..' or k.startswith('../'); k = '' if k == '.' else k
+        if not os.path.exists(f) or (out and not t.startswith('/usr/share')) or not out and s.dot(k) and s.secret(k): return {'name': n, 'dir': False, 'size': 0, 'mtime': 0, 'bad': 'link'}
+        return dict(s.ent(f, n), to=t if out else (R2 + '/' + k).rstrip('/'))
+    def ent(s, f, n): t = os.stat(f) if os.path.exists(f) else os.lstat(f); d = os.path.isdir(f); return {'name': n, 'dir': d, 'size': t.st_size, 'mtime': int(t.st_mtime) * 1000}
     def handle(s, m, w, q, b):
         a = {k: v[0] for k, v in parse_qs(q).items()}
         if w == 'test/hid':
@@ -55,6 +68,8 @@ class XHid(XSame):
                 if o.get('zero'): s.log = []
                 for p, t in (o.get('put') or {}).items(): s.w(p, t)
                 for p in o.get('rm') or []: f = os.path.join(s.root, p); shutil.rmtree(f) if os.path.isdir(f) else os.unlink(f)
+                for p, t in (o.get('links') or {}).items(): os.path.lexists(os.path.join(s.root, p)) or os.symlink(t.replace('HOME', os.path.realpath(s.root)), os.path.join(s.root, p))
+                for p in o.get('fifo') or []: os.mkfifo(os.path.join(s.root, p))
                 for i in range(o.get('many') or 0): open(os.path.join(s.root, '.many%06d' % i), 'w').close()
                 if o.get('lean'): return 200, {'ok': True, 'log': s.log}
                 st = sorted(os.path.relpath(os.path.join(d, n), s.st) for d, ds, fs in os.walk(s.st) for n in fs)
@@ -73,8 +88,9 @@ class XHid(XSame):
             it = []
             for n in os.listdir(x[0]):
                 if n[0] == '.' and not al: continue
+                if stat.S_ISFIFO(os.lstat(os.path.join(x[0], n)).st_mode): it += [{'name': n, 'dir': False, 'size': 0, 'mtime': 0, 'bad': 'unreadable'}]; continue
                 k = None if x[1] is None else (x[1] + '/' if x[1] else '') + n
-                it.append({'name': n, 'dir': os.path.isdir(os.path.join(x[0], n)), 'size': 0, 'mtime': 0, 'bad': 'secret'} if n[0] == '.' and (k is None or s.secret(k)) or k and s.dot(k) and s.secret(k) else s.ent(os.path.join(x[0], n), n))
+                it.append({'name': n, 'dir': os.path.isdir(os.path.join(x[0], n)), 'size': 0, 'mtime': 0, 'bad': 'secret'} if n[0] == '.' and (k is None or s.secret(k)) or k and s.dot(k) and s.secret(k) else s.lead(os.path.join(x[0], n), n) if al and os.path.islink(os.path.join(x[0], n)) else s.ent(os.path.join(x[0], n), n))
             return 200, {'ok': True, 'items': it, 'free': 1 << 37, 'total': 1 << 38}
         if w == 'fs/read':
             x = s.may(p, al); return (200, open(x[0], 'rb').read()) if x and os.path.isfile(x[0]) else NO
@@ -137,7 +153,7 @@ class XHid(XSame):
             return 200, {'ok': True, 'trashes': [{'top': R2, 'kind': 'home', 'items': len(it), 'other': other}], 'items': it, 'truncated': False}
         if w == 'fs/trash-restore' and m == 'POST':
             n = a.get('name', ''); f = T + '/files/' + n
-            if '/' in n or not os.path.exists(f): return 404, {'ok': False, 'error': 'it is no longer in the Trash'}
+            if '/' in n or not os.path.lexists(f): return 404, {'ok': False, 'error': 'it is no longer in the Trash'}
             k = open(T + '/info/' + n).read()
             if s.dot(k) and (not hid or s.secret(k)): return 403, {'ok': False, 'error': 'this came from a place File Explorer does not show: the Linux app that deleted it can restore it'}
             if os.path.exists(os.path.join(s.root, k)): return 409, {'ok': False, 'error': 'something with that name is already there'}

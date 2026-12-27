@@ -44,6 +44,17 @@ boot 3; eq "22. ...tried at the one after; never confirmed again: off until aske
 fresh; s run leave >/dev/null; eq "23. ...the desktop started again within the same start: off for the rest of it, and the next" "$(s wanted)$(boot 2; s wanted)$(boot 3; s wanted)" "0 start | o 1 1 start0 start | o 1 0 start1 - | o 1 0 start"
 fresh; eq "24. turned off by choice in its first seconds: no failure" "$(s run stop)$(boot 2; s wanted)" "ran | - 0 0 -1 - | - 0 0 -"
 eq "25. another program has the screen: no failure either" "$(s run refused)" "ran | k 0 0 -"
+
+# ---- what Settings sees (comp_look): the same answers, and looking changes nothing (comp_wanted counts: only the desktop asks it)
+l() { a=$(cat $F 2>/dev/null); o=$(s look $1); [ "$(cat $F 2>/dev/null)" = "$a" ] && echo "$o" || echo "CHANGED $o"; }
+fresh; eq "25c. Settings looks: never failed; the account's setting off; confirmed; at the next start" "$(l) $(l 0) $(s run ok >/dev/null; l) $(boot 2; l)" "next - 0 | none off setting 0 | none on - 0 | k 0 0 - next - 0 | k 0 0 -"
+fresh; eq "25d. ...in the compositor's first seconds: starting, and no failure is made of it" "$(s run leave >/dev/null; l) $(l)" "starting - 0 | t 0 0 - starting - 0 | t 0 0 -"
+eq "25e. ...the computer started again before it was confirmed: off, not counted by looking" "$(boot 2; l)" "off start 0 | t 0 0 -"
+fresh; s run crash >/dev/null; eq "25f. ...after a failure: off at this start, at the next, not at the one after; another Rudolf OS: not" "$(l)$(boot 2; l)$(boot 2; s wanted >/dev/null; l)$(boot 3; l)$(boot 1; BUILD=2 l)" "off crash 1 | o 1 1 crashoff crash 1 | o 1 1 crashoff crash 1 | o 1 0 crashnext - 1 | o 1 0 crashnext - 1 | o 1 0 crash"
+fresh; s run crash >/dev/null; s again >/dev/null; s run hang >/dev/null; eq "25g. ...two in a row: off five starts on, until asked again" "$(boot 6; l)$(s again >/dev/null; l)" "off hang 2 | o 2 1 hangnext - 2 | a 2 0 hang"
+fresh; eq "25h. ...refused: said for the rest of this start, not after it, and not once it was started again" "$(s run refused0; l) $(boot 2; l) $(s run stop >/dev/null; l)" "ran | - 0 0 refused
+off refused 0 | - 0 0 refused next - 0 | - 0 0 refused next - 0 | - 0 0 -"
+fresh; echo x > $F; : > $T/nocomp; a=$(l 1); unlink $T/nocomp; echo rudolf.nocomp > $T/cmdline; b=$(l 1); echo quiet > $T/cmdline; eq "25i. ...root's file, the kernel's word, a broken state file" "$a $b $(l)" "off file 0 | bad off kernel 0 | bad off state 0 | bad"; gone
 fresh; $T/st run ok >/dev/null; a=$($T/st wanted); fresh; $T/st run stop >/dev/null; b=$($T/st wanted); fresh; $T/st run ok >/dev/null; boot 2; eq "25b. a compositor inside the desktop's own process (COMP_THREAD): the desktop gone and started again within a start is its crash; left in order, or at the computer's next start, it is not" "$a $b $($T/st wanted)" "0 crash | o 1 1 crash 1 - | - 0 0 - 1 - | k 0 0 -"
 fresh; unlink $T/startid; s run crash >/dev/null; eq "26. which start this is cannot be told: it stays off" "$(s wanted)" "0 crash | o 1 1 crash"; boot 1
 

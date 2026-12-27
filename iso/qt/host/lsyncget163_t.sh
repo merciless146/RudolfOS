@@ -10,6 +10,7 @@
 #   5. (1.6.4 Part 25) a part setting or deleting one of the page's own keys (__rudolf_ls_*): refused, the copy unchanged
 #   6. ...a value that only mentions them: kept
 #   7. (1.6.5) 8 parts sent at the same moment, 6 times: no key lost
+#   8. (1.6.5 Part 11) GET desktop/settings: the compositor's setting reaches the native shell
 # Needs root (unshare), gcc.   sh lsyncget163_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 [ -z "$LSG163_INNER" ] && exec env LSG163_INNER=1 unshare -m --propagation private sh "$0" "$@"
@@ -45,4 +46,9 @@ print(sum(1 for w in range(1,9) for i in range(25) if d.get('cc%s:%d:%d' % (sys.
   [ "$m" = 0 ] || miss="$miss round $rnd: $m missing;"
 done
 ok "7. 8 windows sending 25 keys each at the same moment, 6 rounds: all 1200 keys kept, the copy whole, no temporary file left" "$([ -z "$miss" ] && ! ls /home/rudolf/.rudolf-ls.json.tmp >/dev/null 2>&1 && ! grep -L '200' $T/cc.* | grep -q . && echo 1)" "$miss $(grep -L 200 $T/cc.* | head -2 | xargs cat 2>/dev/null)"
+# 1.6.5 (docs/plan-1.6.5.md Part 11, item 4): GET desktop/settings gives the native shell the account's "Use the desktop's compositor" as Settings
+# saved it, and nothing when it was never chosen (its keys are a list: one not in it never reaches the shell)
+printf 'umx6abc\nann\nadmin\n' > /run/rudolf/native-session; m=""; for v in '"compos":true,' '"compos":false,' ''; do python3 -c "import json,sys; json.dump({'gen':7,'data':{'bd95set:umx6abc':'{'+sys.argv[1]+'\"tb\":\"top\",\"nobodys\":1}'}}, open('/home/rudolf/.rudolf-ls.json','w'))" "$v"
+  m="$m|$(LSG_PATH=/api/desktop/settings $T/t GET '' | sed 's/.*"s":\({[^}]*}\).*/\1/')"; done
+ok "8. GET desktop/settings: compos as it was saved, not there when never chosen, and no key that is not in the list" "$([ "$m" = '|{"tb":"top","compos":true}|{"tb":"top","compos":false}|{"tb":"top"}' ] && echo 1)" "$m"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

@@ -15,6 +15,17 @@ const sysuWhen=t=>{if(!t)return'never';const d=new Date(t*1000),z=typeof S=='obj
  catch(e){same=d.toDateString()==new Date().toDateString();day=d.toLocaleDateString();tm=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
  return(same?'today':day)+' at '+tm};
 function sysuRestart(){if(!(SW&&wins.includes(SW))){settings('upd');return setTimeout(sysuRestart,400)}sdlg(SW,'Restart to finish the update','Rudolf OS restarts now and starts the updated system. Save your work first.',[['Later'],['Restart now',()=>rdPost('power?action=reboot').catch(e=>notify('Restart',e.message,{kind:'error'})),1]])}
+/* the two choices of Settings › Update and recovery, asked and sent (1.6.5, docs/plan-1.6.5.md Part 9 item 7: the setup's Updates step,
+   oobe65.js, uses these too): true done, false refused (said), null when no administrator allowed it. 1.6.0 (owner, 2026-11-15): beta
+   versions are opt-in: on needs an administrator's name and password (checked by rudolfd); off brings the latest stable release at
+   the next update. After a change of the channel the caller has the updates checked */
+async function sysuSetAuto(v){if(!await elevate(v?'Turn on automatic security updates':'Turn off automatic security updates',{fresh:'sys/set'}))return null;
+ try{await rdPost('sys/set?k=auto&v='+(v?1:0));return true}catch(e){notify('Updates',e.message,{kind:'error'});return false}}
+async function sysuSetBeta(v){const cr=v?await elevate('Get beta versions of Rudolf OS',{cred:true}):await elevate('Stop getting beta versions of Rudolf OS');if(!cr)return null;
+ try{await(v?rd('sys/beta?on=1',{method:'POST',body:JSON.stringify({n:cr.n,p:cr.p})}):rdPost('sys/beta?on=0'));
+  notify('Updates',v?'Beta versions are on. Checking for updates…':'Beta versions are off: the next update brings the latest stable release. Checking for updates…');return true}
+ catch(e){notify('Updates',e.message,{kind:'error'});return false}}
+const sysuBetaSay=s=>s.beta?'This computer gets beta versions: early releases for testing, which can have problems. Turn this off to go back to the latest stable release at the next update.':s.toStable?'Beta versions are off: the next update brings the latest stable release.':'Beta versions are early releases for testing. Turning them on needs an administrator\'s name and password.';
 /* ---------- Settings > Update and recovery ---------- */
 {updPanel=__after(updPanel,function(c){if(!RD)return;const x=c.querySelector('.updx');if(!x)return;
  const box=document.createElement('div');box.className='sysu';x.insertBefore(box,x.firstChild);
@@ -40,7 +51,7 @@ ${st.failed?ttUi`<div class='msg warn'>The update in slot ${st.failed.toUpperCas
 <div class='rmrow' style='justify-content:flex-start'><button class='ucheck'>Check now</button>${av&&!nx&&s.persistent&&s.canUpdate!==false?ttUi`<button class='udl'>${sysuDlLabel(av)}</button>`:''}${nx?ttUi`<button class='urs'>Restart now</button>`:''}${st.good&&st.good!='disc'||st.prev?ttUi`<button class='urb'>Roll back system…</button>`:''}${sysuStableShown(s)?ttUi`<button class='ustable'${adm?'':' disabled'} title='${adm?'':'Only an administrator can do this.'}'>Roll back to last stable version…</button>`:''}</div>
 <label class='ck'><input type='checkbox' class='uauto'${s.auto?' checked':''}${adm?'':' disabled'}> Download security updates automatically</label>
 <label class='ck'><input type='checkbox' class='ubeta'${s.beta?' checked':''}${adm&&!s.developer?'':' disabled'}> Get beta versions</label>
-<p class='msg ubetamsg'>${s.beta?'This computer gets beta versions: early releases for testing, which can have problems. Turn this off to go back to the latest stable release at the next update.':s.toStable?'Beta versions are off: the next update brings the latest stable release.':'Beta versions are early releases for testing. Turning them on needs an administrator\'s name and password.'}</p>
+<p class='msg ubetamsg'>${sysuBetaSay(s)}</p>
 ${s.recoveryVersion?ttUi`<p class='msg'>Recovery mode (in the start-up menu) starts the official Rudolf OS ${s.recoveryVersion}, the newest official stable release when it was last renewed${s.recoveryAt?' ('+new Date(s.recoveryAt*1000).toLocaleDateString()+')':''}. It is kept up to date from the official address, whatever the update address.</p>`:''}<details class='uadv'><summary>Update address</summary><div class='rmrow' style='justify-content:flex-start'><input class='uurl' value='${s.url}' placeholder='https://…/stable' style='flex:1'${adm?'':' disabled'}><button class='uchk'>Check this address</button><button class='usave'${adm?'':' disabled'}>Save</button></div><div class='uck'></div><p class='msg'>Releases must be signed by a key this computer trusts; others are refused.</p></details>
 <pre class='jl ulog' hidden></pre>`;
   const q=s=>box.querySelector(s),log=q('.ulog');
@@ -51,14 +62,8 @@ ${s.recoveryVersion?ttUi`<p class='msg'>Recovery mode (in the start-up menu) sta
   q('.urs')&&(q('.urs').onclick=sysuRestart);
   q('.ustable')&&(q('.ustable').onclick=()=>sysuToStable(s,job,draw));
   q('.urb')&&(q('.urb').onclick=async()=>{if(!await elevate('Go back to the previous version of Rudolf OS',{fresh:'sys/rollback'}))return;try{const r=await rdPost('sys/rollback');notify('Roll back',(r.message||'').trim()||'Done.')}catch(e){notify('Roll back',e.message,{kind:'error'})}draw()});
-  q('.uauto').onchange=async e=>{const v=e.target.checked;if(!await elevate(v?'Turn on automatic security updates':'Turn off automatic security updates',{fresh:'sys/set'})){e.target.checked=!v;return}try{await rdPost('sys/set?k=auto&v='+(v?1:0))}catch(er){notify('Updates',er.message,{kind:'error'})}draw()};
-  /* 1.6.0 (owner, 2026-11-15): beta versions are opt-in: on needs an administrator's name and password (checked by
-     rudolfd); off brings the latest stable release at the next update */
-  q('.ubeta').onchange=async e=>{const v=e.target.checked;
-   if(v){const cr=await elevate('Get beta versions of Rudolf OS',{cred:true});if(!cr){e.target.checked=false;return}
-    try{await rd('sys/beta?on=1',{method:'POST',body:JSON.stringify({n:cr.n,p:cr.p})});notify('Updates','Beta versions are on. Checking for updates…');job('check')}catch(er){e.target.checked=false;notify('Updates',er.message,{kind:'error'});draw()}return}
-   if(!await elevate('Stop getting beta versions of Rudolf OS')){e.target.checked=true;return}
-   try{await rdPost('sys/beta?on=0');notify('Updates','Beta versions are off: the next update brings the latest stable release. Checking for updates…');job('check')}catch(er){e.target.checked=true;notify('Updates',er.message,{kind:'error'});draw()}};
+  q('.uauto').onchange=async e=>{const v=e.target.checked;if(await sysuSetAuto(v)==null){e.target.checked=!v;return}draw()};
+  q('.ubeta').onchange=async e=>{const v=e.target.checked,r=await sysuSetBeta(v);if(r)return job('check');e.target.checked=!v;if(r===false)draw()};
   /* 1.6.0 (plan-1.6.1 Part 16, moved to 1.6.0): Check this address (rudolf-update check-url): whether it answers, its
      release list, whose key signed it (this computer's: updates install; another build's: only a USB stick), its files,
      its other channel. Save checks it first, and asks before an address whose updates would not install here; the
