@@ -349,6 +349,10 @@ class H(http.server.BaseHTTPRequestHandler):
         if w == 'system' and rd('system.json') is not None: return self.send(200, rd('system.json'))
         if w == 'sleep' and rd('sleep-ms') is not None:
             v = rd('sleep.json'); return self.send(200, b'{"ok":true,"last":' + (v or b'null') + b',"mode":"s2idle","wakealarm":true}')
+        # (1.6.5, lock165_t.sh) DIR/suspend-cmd: run as sleep is asked for, before it is answered: what is on the screen then is what it sleeps with
+        if w == 'power' and m == 'POST' and 'action=suspend' in q and rd('suspend-cmd') is not None:
+            import subprocess
+            subprocess.run(rd('suspend-cmd').decode(), shell=True, timeout=30)
         if w == 'power' and m == 'POST' and 'action=suspend' in q and rd('sleep-ms') is not None:
             import time; ms = (rd('sleep-ms') or b'').decode().strip(); n = int(rd('sleep-n', b'0') or 0) + 1; open(os.path.join(D, 'sleep-n'), 'w').write(str(n))
             rec = {'seq': int(time.time() * 1000), 'at': int(time.time()), 'asked': 10, 'slept_ms': int(ms) if ms else 0, 'ok': bool(ms), 'error': '' if ms else 'Device or resource busy',
