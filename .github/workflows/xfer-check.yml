@@ -65,7 +65,7 @@ on:
       'desktop/phone64.js', 'iso/sys/rudolfd-phone.inc', 'iso/qt/shell2/phone164_steps.js', 'iso/qt/shell2/phone164_t.js', 'iso/qt/webkit/phone164_ci.py', 'iso/qt/native/phone164_t.js', 'iso/qt/host/fixtures/phone_rd.py',
       'desktop/btfiles64.js', 'desktop/bt51.js', 'iso/sys/rudolfd-btfiles.inc', 'iso/qt/shell2/btfiles164_steps.js', 'iso/qt/shell2/btfiles164_t.js', 'iso/qt/webkit/btfiles164_ci.py', 'iso/qt/native/btfiles164_t.js', 'iso/qt/host/fixtures/btfiles_rd.py',
       'desktop/cloud64.js', 'iso/sys/rudolfd-cloud.inc', 'iso/qt/shell2/cloud164_steps.js', 'iso/qt/shell2/cloud164_t.js', 'iso/qt/webkit/cloud164_ci.py', 'iso/qt/native/cloud164_t.js', 'iso/qt/host/fixtures/cloud_rd.py',
-      'desktop/xsame165.js', 'iso/qt/shell2/xsame165_steps.js', 'iso/qt/shell2/xsame165_t.js', 'iso/qt/webkit/xsame165_ci.py', 'iso/qt/native/xsame165_t.js', 'iso/qt/host/fixtures/xsame_rd.py', 'iso/qt/host/homeapi_t.sh', 'iso/sys/rudolfd-home.inc',
+      'desktop/xsame165.js', 'iso/qt/shell2/xsame165_steps.js', 'iso/qt/shell2/xsame165_t.js', 'iso/qt/shell2/hidkeep165_t.js', 'iso/qt/webkit/xsame165_ci.py', 'iso/qt/native/xsame165_t.js', 'iso/qt/host/fixtures/xsame_rd.py', 'iso/qt/host/homeapi_t.sh', 'iso/sys/rudolfd-home.inc',
       'desktop/xlist165.js', 'desktop/core25.js', 'desktop/styles25.css', 'iso/qt/shell2/xlist165_steps.js', 'iso/qt/shell2/xlist165_t.js', 'iso/qt/webkit/xlist165_ci.py', 'iso/qt/native/xlist165_t.js', 'iso/qt/host/fixtures/xlist_rd.py',
       'desktop/xkeys165.js', 'desktop/apps25b.js', 'iso/qt/shell2/xkeys165_steps.js', 'iso/qt/shell2/xkeys165_t.js', 'iso/qt/webkit/xkeys165_ci.py', 'iso/qt/native/xkeys165_t.js',
       'desktop/xbig165.js', 'iso/qt/shell2/xbig164_steps.js', 'iso/qt/shell2/xbig164_t.js', 'iso/qt/webkit/xbig164_ci.py', 'iso/qt/native/xbig164_t.js',
@@ -188,6 +188,9 @@ jobs:
       - name: A name that is there already, replace, skip or keep both, each step made to fail, Trusted Types enforced (1.6.5 Part 18, item 7)
         if: always()
         run: node iso/qt/shell2/xsame165_t.js "" $PWD/xsame-pics
+      - name: Hidden files and links go with a folder that is renamed, moved or put in the Trash (1.6.5 Part 18, item 7)
+        if: always()
+        run: node iso/qt/shell2/hidkeep165_t.js
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xsame165-page, retention-days: 7, path: xsame-pics, if-no-files-found: ignore}
