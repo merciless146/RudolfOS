@@ -1,5 +1,5 @@
 # Rudolf OS 1.6.5 (docs/plan-1.6.5.md Part 9, item 4) in QEMU: the question of a live start (desktop/keep29.js), answered on a real live
-# start: the newest beta's own system and boot files as a disc image on a USB stick, with this tree's page put in its place, on a UEFI
+# start: the newest beta's own system and boot files as a disc image on a USB stick, with this tree's page and Install beside's scripts put in their place, on a UEFI
 # computer whose NVMe drive is laid out as Windows lays one out (GPT: EFI system partition, MSR, C: in NTFS, Windows' recovery partition)
 # with free space after them. The setup is gone through and the account signs in, by the page's own boxes and buttons (cdp-eval):
 #   1. "Install beside Windows", in its two steps: the stick keeps the files (the administrator, the job, Restart now); at the next start from
@@ -88,9 +88,11 @@ def winmap(path):   # {(partition, KiB in it): its hash} of every byte of Window
     return m
 def windiff(a, b): return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
 # ---- this tree's page, on a drive of its own
-FIX = os.path.abspath('li-page.img')
+FIX = os.path.abspath('li-page.img'); LIBS = ['bootfiles.sh', 'besideinst.sh']   # (and Install beside's scripts: the beta's own may be older)
 def make_fix():
     T = f'{W}/fix'; os.makedirs(T); shutil.copy(f'{WWW}/index.html', T); shutil.copytree(f'{WWW}/a', f'{T}/a')
+    os.makedirs(f'{T}/lib')
+    for n in LIBS: shutil.copy(f'{ISO}/sys/root/usr/lib/rudolf/{n}', f'{T}/lib')
     sh_('truncate', '-s', '256M', FIX); sh_('mkfs.ext4', '-q', '-F', '-L', 'LI165PAGE', '-d', T, FIX); shutil.rmtree(T)
 
 class Live:
@@ -136,7 +138,8 @@ class Live:
         """this tree's page put in the release's place, for this start"""
         s.until("location.href", 400, 5)
         s.sh("mkdir -p /tmp/fx /tmp/wa; D=$(findfs LABEL=LI165PAGE 2>/dev/null || echo /dev/vda); mount -o ro $D /tmp/fx; WWW=/usr/share/rudolf/www; cp /tmp/fx/index.html /tmp/page.html; chmod 644 /tmp/page.html; "
-             "cp -a $WWW/a/. /tmp/wa/; cp /tmp/fx/a/* /tmp/wa/; mount --bind /tmp/page.html $WWW/index.html && mount --bind /tmp/wa $WWW/a && echo placed; cat /run/rudolf/desktop-url /run/rudolf/desktop-engine", 120)
+             "cp -a $WWW/a/. /tmp/wa/; cp /tmp/fx/a/* /tmp/wa/; mount --bind /tmp/page.html $WWW/index.html && mount --bind /tmp/wa $WWW/a && echo placed; "
+             "mkdir -p /tmp/wl; cp /tmp/fx/lib/* /tmp/wl/; chmod 755 /tmp/wl/*; for f in " + ' '.join(LIBS) + "; do mount --bind /tmp/wl/$f /usr/lib/rudolf/$f && echo placed $f; done; cat /run/rudolf/desktop-url /run/rudolf/desktop-engine", 120)
         s.js("setTimeout(()=>location.reload(),200)"); time.sleep(5)
         up = s.until("typeof kfDisks=='function'&&" + ready, 300, 5); s.js(HELP); return bool(up)
     def sign(s):
