@@ -26,6 +26,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "settings.h"
+#include "settings_comp.h"
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
 #include "settings-gen.h"
@@ -809,6 +810,9 @@ static void ss_add(GPtrArray *L, int from, int n, const char *app, int other)
 				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(h->t); x->s = g_strdup(h->s); x->h = h->h; x->kw = tkeys(x); x->app = other; x->p = g_strdup_printf("%s › %s%s%s", app, pg, h->s[0] && !h->h ? " › " : "", h->s[0] && !h->h ? h->s : ""); g_ptr_array_add(L, x); } }
 		else for (int q = 0; q < NSETIDX; q++) { if (SETIDX[q].p != i || !strcmp(SETIDX[q].t, pg)) continue;
 				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(SETIDX[q].t); x->s = g_strdup(SETIDX[q].s); x->h = SETIDX[q].h; x->kw = tkeys(x); x->app = other; x->p = g_strdup_printf("%s › %s%s%s", app, pg, x->s[0] && !x->h ? " › " : "", x->s[0] && !x->h ? x->s : ""); g_ptr_array_add(L, x); }
+#if COMP_CORE   /* (1.6.5 Part 11, item 4: Native's own row, which the page's index has not) */
+		if (!lv && !strcmp(k, "disp") && comp_row_find()) { SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(comp_row_find()); x->s = g_strdup("Screen"); x->kw = tkeys(x); x->app = other; x->p = g_strdup_printf("%s › %s › Screen", app, pg); g_ptr_array_add(L, x); }
+#endif
 	}
 }
 static GPtrArray *ss_all(void)
@@ -1031,7 +1035,9 @@ static void show_now(const char *k)
 void set_show(const char *k) { show_now(k); }
 /* (1.6.3 Part 3) the page built again where it is (the page's draw(): its parts replaced, the page not scrolled) */
 void set_show_keep(const char *k) { double v = gtk_adjustment_get_value(fx_adj()); show_now(k); gtk_adjustment_set_value(fx_adj(), v); }
-const char *set_page(void) { return CUR; }   /* (1.6.3 Part 3, PR 8: the page showing, for the Users page's redraw after a dialog's window closes) */
+/* (1.6.5: a copy, never CUR itself: show_now writes CUR from what it is given, and snprintf empties what it writes to before it reads, so
+   the page shown again by Revert, Reset to defaults and the mouse's Restore defaults had no name left, and an empty page came instead) */
+const char *set_page(void) { static char p[sizeof CUR]; memcpy(p, CUR, sizeof p); return p; }   /* (1.6.3 Part 3, PR 8: the page showing, for the Users page's redraw after a dialog's window closes) */
 /* (the page's W.guard: unapplied changes asked about first) */
 static char NEXT[16];
 static void guard_do(int i, void *d)

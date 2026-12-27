@@ -46,9 +46,16 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 - Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
+- Fixed: **On the Native desktop, Settings no longer goes blank after Reset to defaults or Revert**, or after the mouse's Restore defaults. The settings were changed, but the page was empty until another was opened.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **"Use the desktop's compositor", its row in Settings, before there is a compositor** (plan-1.6.5 Part 11, item 4, step 3; task CS). Not shown:
+  while `COMP_CORE` (`iso/sys/compswitch.h`) is 0, nothing of it is in rudolf-settings or rudolf-native, byte for byte. Built on
+  Native's Display Properties (`iso/sys/apps/settings_comp.c`), in nine languages: on or off at once, how it stands in plain words, and after a
+  failure why, when it is tried again, and Try again. `comp_look()` tells Settings without counting a start or a failure. rudolfd's
+  desktop/settings gives the native shell the choice (`compos`), which its list of names left out. Found by its test: a Settings page shown again lost its name (`set_page()` gave out the
+  buffer `show_now()` writes to), so an empty page came instead. compsw165-check.yml.
 - **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
   in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
   the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a

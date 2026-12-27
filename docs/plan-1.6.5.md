@@ -586,8 +586,9 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
    no tearing.
 3. **Games and full screen never pay for it**: a full-screen window is left unredirected.
 4. **Never a dead end**: Settings › Display › "Use the desktop's compositor" (on by default), and off by itself if it fails.
-   **Task CS; the design (2026-12-26), built before there is a compositor.** Status: the switch, what happens when it fails and the
-   tests are built (`compsw165-switch`): `iso/sys/compswitch.h`, `compguard.h`, `native-compsw.inc`. The row in Settings is next.
+   **Task CS; the design (2026-12-26), built before there is a compositor.** Status: steps 1 and 2 merged (#1585): the switch, what happens
+   when it fails and the tests, `iso/sys/compswitch.h`, `compguard.h`, `native-compsw.inc`. Step 3, the row in Settings, built 2026-12-27
+   (`compsw165-row`), not shown while `COMP_CORE` is 0. With it merged nothing of task CS is left; the core is task CD's.
    - **One constant decides what a build has:** `COMP_CORE` in `iso/sys/compswitch.h`. 0 (now): no compositor; `rudolf-native` is the same
      program, byte for byte, as without the switch, and Settings does not show the row. 1: it is there and the row shown, off until an
      account turns it on. 2: on by default. Task CD changes it (1 with the core; 2 is the owner's decision).
@@ -636,15 +637,27 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
    - **Recovery Mode** has no list of repairs, and always runs the Chromium desktop, so it never needs the compositor off for itself:
      "Turn off the desktop's compositor" has no place there. There an administrator's Terminal makes the file (`touch
      /persist/etc/rudolf-nocomp`), and Ctrl+Alt+Backspace (the safe desktop) leaves Native altogether, as before.
-   - **The row (next, task CS step 3), on Native:** "Use the desktop's compositor", under Screen; the state read from the same
-     file (Settings runs as the desktop's user), with the reason and "Try again" after a failure. Turning it on calls `comp_again()`
-     and saves `compos`; rudolf-native starts it with no restart.
+   - **The row (task CS step 3, built), on Native:** "Use the desktop's compositor", the last row under Screen in Display Properties
+     (`iso/sys/apps/settings_comp.c`). `COMP_CORE` decides whether it is there; at 0 nothing of it is in rudolf-settings, byte for byte.
+     - The box is the account's `compos`, kept at once, as Tablet mode is, not with Apply; Reset to defaults takes the choice away. Ticking it
+       calls `comp_again()` and then saves, and rudolf-native starts or stops it with no restart.
+     - Under it, one line on what it is for, and one on how it stands: on, starting, off, not started, turned off for the whole computer
+       (`rudolf.nocomp` or the file, and the box greyed), refused; after a failure what happened, when it is tried again, and "Try again".
+     - It looks through `comp_look()`, new in `compswitch.h`, never `comp_wanted()`: that one counts starts and failures, and Settings opened in the
+       compositor's first seconds would have written a failure down. `comp_failed("refused")` now leaves the word in the state for Settings to say.
+       It looks again for at most 15 s after a press and when its window gets the keyboard; nothing wakes for it otherwise.
+     - **rudolfd:** `desktop/settings` gives the shell a list of settings by name, and `compos` was not in it, so the choice would never have reached
+       rudolf-native. It is in the list now: no new request, nothing new accepted, one value of the account's own given to the desktop's own user.
+     - Its words are in the desktop's nine languages, in the program itself: the page has none of them. The rows around it are English in
+       every language today, on the page too.
+     - **For task CD, when it sets `COMP_CORE`:** Settings grows by 16 KB, to 1,146,440 bytes of its 1,153,433 (`ci_release.sh`).
    - **Chromium mode and Lite: the row is not there.** Each is one full-screen browser window that draws its own fades and shadows;
      there is no compositor to turn off (item 5). Not built, and
      the Chromium page is not changed; the owner may overrule: the same row in all three, saying "On the Native desktop".
    - **Tests** (`compsw165-check.yml`), with a stand-in compositor that never reaches a release (`fixtures/compstand.inc`):
      `compsw165_t.sh` (the rules, the state file, the keeper), `compsw165_out.sh` (each guard taken out: the checks fail),
-     `native_compsw165_t.sh` (rudolf-native with work in a window, and locked), `compsw165_q.py` (the newest beta in QEMU: real starts).
+     `native_compsw165_t.sh` (rudolf-native with work in a window, and locked), `compsw165_q.py` (the newest beta in QEMU: real starts),
+     `native_comprow165_t.sh` (the row, pressed with the mouse in Settings opened by rudolf-native) and `comprow165_out.sh` (its guards taken out).
 5. **Lite and Chromium mode unchanged.**
 Who: Claude (Native's window manager), tests against Chromium's pictures as Part 15 lists them.
 
