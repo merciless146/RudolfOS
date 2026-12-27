@@ -520,13 +520,16 @@ shown as it is; Night light and High contrast as before. `softpic165_t.sh` (7; m
    *Left as they are:* Install beside's plan and Bring your files are in English only (the question, the encrypted installation's window and the
    recovery key's pages are in the nine languages); a live start never uses the native desktop, so there is no native question.
    Tests: `liveinst165_t.js`, `liveinst165_ci.py` (Lite), `liveinst165_q.py` (QEMU), in `liveinst165-check.yml`.
+   **Its follow-up (2026-12-27, task FS, branch `setup165-beside`):** the installation beside Windows, followed to its end for the first time, was
+   refused after the download, in every release since 1.6.3: `bootfiles.sh verify` did not take an image from the folder besideinst.sh downloads
+   to, and its reason was thrown away. Both are mended there; what is checked is unchanged.
 5. **Network (Freebuff; the request exists):** Wi-Fi (the networks, a password, hidden networks), a wired connection shown as
    connected, and "Connected, no internet" (1.6.4 Part 16) where it is; skippable.
 6. **Time zone and clock (Freebuff):** guessed from the network when one is there (the same lookup Settings › Time uses), else from
    the language; confirmed in one line, changeable from a list.
 7. **Updates (Claude: the channel and its signature checks unchanged; the page Freebuff's):** stable by default, beta as a choice
    with one line on what it means, automatic security updates on (as Settings has them).
-   **Built (2026-12-26, task FS, branch `setup165-updates`; waits on the owner's merge).** `desktop/oobe65.js`, the step between "Protect your account" and
+   **Built (2026-12-26, task FS, branch `setup165-updates`; merged 2026-12-27, #1589).** `desktop/oobe65.js`, the step between "Protect your account" and
    "An everyday account" (which stays the last, so that every step before it is the administrator's). Settings' two boxes, as they are now on this
    computer: automatic on and beta off on a new one. They are asked and sent by `sysuSetAuto` and `sysuSetBeta` (`desktop/sysupd25.js`), which
    Settings uses too: the same prompts and requests, nothing new in rudolfd or rudolf-update. Changed only when a box is clicked; Next changes nothing.

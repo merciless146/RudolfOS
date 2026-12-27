@@ -101,4 +101,27 @@ if [ -n "$FULL" ]; then
 	o=$(I $L)
 	ok "12. a second time: refused by the plan (Rudolf OS is already on the drive), nothing changed" "$(e "$o" | grep -q '^rc=28$' && [ "$(sums)" = "$S0" ] && echo 1)" "$o"
 else echo "SKIP 7-12. the whole install: needs mkfs.vfat and the kernel's FAT and ISO 9660 (on GitHub's runner)"; fi
+# ---- (1.6.5) the boot image's check itself, not stood in for: bootfiles.sh verify, given the path besideinst.sh downloads to. (The
+# checks above and beside63_q.py stand it in, and it refused that path, without a word, in every release until 1.6.5.) In a copy of the
+# script /persist/os is a folder of this test's; the release list's check and sbverify are stood in for (sbverify: a file with BAD in it
+# is not signed).
+mkdir -p $W/vbin; printf '#!/bin/sh\necho ok\n' > $W/vbin/rudolf-update
+printf '#!/bin/sh\nfor f; do :; done; grep -q BAD "$f" && exit 1; echo "signature 1"\n' > $W/vbin/sbverify; chmod +x $W/vbin/*
+sed "s|^export PATH=|export PATH=$W/vbin:|; s|/persist/os/|$W/per/os/|g; s|/mnt/bfimg|$W/bfimg|g" $LIB/bootfiles.sh > $W/bootfiles.sh
+DL=$(sed -n 's/^SDL=\${BESIDE_SDL:-\([^}]*\)}.*/\1/p' $LIB/besideinst.sh)/boot.iso; DLT=$W/per/${DL#/persist/}; mkdir -p "${DLT%/*}"
+V() { cp "$1" "$DLT"; sh $W/bootfiles.sh verify "$DLT" 2>&1; echo "rc=$?"; }
+head -c 100000 /dev/zero > $W/no.iso; o=$(V $W/no.iso)
+ok "13. bootfiles.sh verify takes the release where besideinst.sh downloads it ($DL), and says why it refuses one that is no disc image" "$(e "$o" | grep -q '^rc=7$' && e "$o" | grep -q 'That file is not a disc image' && echo 1)" "$o"
+if [ -n "$FULL" ]; then
+	o=$(V $W/rel/boot.iso)
+	ok "14. a whole boot image there is accepted" "$(e "$o" | grep -q '^rc=0$' && e "$o" | grep -q 'its start-up files signed' && echo 1)" "$o"
+	printf 'BAD' > $W/bad; cat $W/start >> $W/bad
+	python3 -I - "$ISO/mkimage.py" $W <<'X'
+import sys, importlib.util
+s = importlib.util.spec_from_file_location('mk', sys.argv[1]); mk = importlib.util.module_from_spec(s); s.loader.exec_module(mk); w = sys.argv[2]
+mk.fat_image(w + '/T/EFI/EFIBOOT.IMG', [[w + '/shim', 'EFI/BOOT/BOOTX64.EFI'], [w + '/mm', 'EFI/BOOT/mmx64.efi'], [w + '/grub', 'EFI/BOOT/grubx64.efi'], [w + '/bad', 'EFI/rudolf/rudolf.efi'], [w + '/rec', 'EFI/rudolf/recovery.efi'], [w + '/cer', 'EFI/rudolf/rudolf.cer']])
+X
+	python3 -I "$ISO/mkimage.py" iso $W/bad.iso $W/T --mbr $W/mbr.bin --boot BOOT/RBOOT.BIN --kernel BOOT/VMLINUZ --efi EFI/EFIBOOT.IMG >/dev/null; o=$(V $W/bad.iso)
+	ok "15. one with a start-up file not signed as it should be is refused, and the last line names the file" "$(e "$o" | grep -q '^rc=7$' && e "$o" | grep -v '^rc=' | tail -1 | grep -qi 'rudolf.efi in the image is not signed' && echo 1)" "$o"
+else echo "SKIP 14-15. a whole boot image: needs mkfs.vfat and the kernel's FAT and ISO 9660"; fi
 e "$((N-F))/$N passed"; [ $F = 0 ]
