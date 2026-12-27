@@ -37,6 +37,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **In a very large home folder, File Explorer no longer shows Downloads or another of your folders as empty**, and a folder with more than 200,000 items says how many of them are shown. Renaming such a folder no longer leaves files behind.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 - Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
+- New: **The setup connects the computer to Wi-Fi and asks for your time zone** once you have signed in for the first time, so that updates and the clock are right from the start. You can skip both.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 - New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it.
 - New: **The setup shows how the computer gets its updates**: automatically and from the stable releases, unless you choose otherwise there. Beta versions are a choice that asks for your password.
@@ -62,6 +63,14 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Security: **On the Native desktop, an app that opens a window while the screen is locked no longer gets what you type there**, so your password goes to the lock screen alone, and no app's window lies over it. The computer also no longer goes to sleep with your desktop still on the screen.
 
 ### 1.6.5 in detail
+- **The network and the time zone in the setup** (plan-1.6.5 Part 9, items 5 and 6; desktop/oobe65.js, desktop/wifi26.js). Two steps after the first
+  sign-in, before "Protect your account", since an authenticator's codes need a right clock. *Connect to the internet:* a cable or mobile data as they
+  are, and Settings' own Wi-Fi panel in short (networks in range, a password, a hidden network); what became of a join is said in the step, in the
+  setup's nine languages; "Connected, no internet" with its reason and Check again; a network that asks to sign in first opens its window, and the
+  setup stands aside until it closes. *Your time zone:* a time to compare with your own and a list of every city with its country, half-hour zones too
+  (Settings' list has whole hours only), begun from the keyboard and the language; nothing asks a server where the computer is. It is kept with
+  Next, as Settings keeps it. No new request in rudolfd. Settings' and the taskbar's Wi-Fi panel are as before. Tests: oobe165_t.js N1 to N10 and T1 to
+  T6, on Lite too.
 Every change, newest first, for those who build and check Rudolf OS.
 - **File Explorer's toolbar** (plan-1.6.5 Part 18, item 3; desktop/xbar165.js). What cannot act is greyed (aria-disabled), by what is selected, copied and
   undoable and by the place, and says why when pressed. One line at every width: the words go a group at a time, then the last buttons into the ⋯ menu,

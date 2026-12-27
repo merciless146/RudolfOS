@@ -525,8 +525,18 @@ shown as it is; Night light and High contrast as before. `softpic165_t.sh` (7; m
    to, and its reason was thrown away. Both are mended there; what is checked is unchanged.
 5. **Network (Freebuff; the request exists):** Wi-Fi (the networks, a password, hidden networks), a wired connection shown as
    connected, and "Connected, no internet" (1.6.4 Part 16) where it is; skippable.
+   **Built (2026-12-27, task FS, branch `setup165-network`; waits on the owner's merge).** `desktop/oobe65.js`, the first step after the first sign-in: before
+   "Protect your account", since an authenticator's codes need a right clock and the updates a network. The Wi-Fi is Settings' `wifiPanel` with an
+   option (`lean`: the radios, the country and the saved list left out; the outcome told to the step in place of a notification). A network that asks
+   to sign in first (`netportal63.js`) opens its window, and the setup stands aside while it is open. No new request in rudolfd.
 6. **Time zone and clock (Freebuff):** guessed from the network when one is there (the same lookup Settings › Time uses), else from
    the language; confirmed in one line, changeable from a list.
+   **Built with item 5 (same branch).** *Settings › Time has no such lookup, so there is none here:* asking a server where the computer is would be a new
+   outside service, and nothing is sent unless the person asks. The guess is the zone the computer has, else the keyboard's country, else the
+   language's; the step shows the time there to compare with one's own. **The owner may overrule** (a "Find it from the internet" button, naming its service).
+   The list is the browser's whole list by city and country, the names given as the system's own list has them (`rudolf-power.c` refuses a link).
+   Next keeps it as Settings does (`S.tz`); the everyday account, made later in the setup, begins with it.
+   *For later:* Settings' own list has whole-hour zones only (no India, no Nepal): it could take this one.
 7. **Updates (Claude: the channel and its signature checks unchanged; the page Freebuff's):** stable by default, beta as a choice
    with one line on what it means, automatic security updates on (as Settings has them).
    **Built (2026-12-26, task FS, branch `setup165-updates`; merged 2026-12-27, #1589).** `desktop/oobe65.js`, the step between "Protect your account" and
