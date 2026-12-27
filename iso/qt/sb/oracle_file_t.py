@@ -186,9 +186,17 @@ try:
         note = lambda n, c, d='': out(('(was ok) ' if c else '(failed) ') + n + (' - ' + str(d)[:600] if d != '' and not c else ''))
         checks(js, sh, vm, g, DOCS, "2 (the release's own page)", note)
         import gzip as GZ; open('tree-page.gz', 'wb').write(GZ.compress(open(TREE, 'rb').read(), 9))
-        out('put:', g.put(os.path.abspath('tree-page.gz'), '/run/tree-page.gz', '644'))
-        out(sh(f"gunzip -f /run/tree-page.gz && mount --bind /run/tree-page {WWWP} && md5sum {WWWP} && wc -c {WWWP}", 120))
-        out('this tree\'s page:', __import__('hashlib').md5(open(TREE, 'rb').read()).hexdigest())
+        # (it goes in over the serial line, and once came in damaged: gunzip refused it, the release's page stayed, and that was then judged as
+        # this tree's. So its sum is looked at, and it is sent again)
+        SUM, there = __import__('hashlib').md5(open(TREE, 'rb').read()).hexdigest(), False
+        out('this tree\'s page:', SUM)
+        for k in range(3):
+            out('put:', g.put(os.path.abspath('tree-page.gz'), '/run/tree-page.gz', '644'))
+            r = sh(f"gunzip -f /run/tree-page.gz && mount --bind /run/tree-page {WWWP} && md5sum {WWWP} && wc -c {WWWP}", 120); out(r)
+            there = SUM in str(r)
+            if there: break
+            out('not this tree\'s page there: sent again')
+        if not there: ok("3. this tree's page put into the machine whole (three times tried); it was not tested", False); raise SystemExit(1)
         js("(()=>{try{fsFlush()}catch(e){}setTimeout(()=>location.reload(),500);return 1})()", 30); time.sleep(20)
         end = time.time() + 300
         while time.time() < end and js("typeof acctNew=='function'&&typeof browser=='function'&&typeof frameOwnerRefresh=='function'", 20) is not True: time.sleep(5)
