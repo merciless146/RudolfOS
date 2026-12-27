@@ -1551,7 +1551,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      `WEEKNUM`'s second value was not looked at, 30 February was a date, and `WORKDAY`, `FACT` and a text with many stars could hang the window.
    - `SUMPRODUCT`, `AGGREGATE` and `LOOKUP` now work through lists value by value (`AM`, `LIFT`, `each` in `spreng45.js`), with a limit on the work of one formula (`#NUM!` past it: about
      two lists of 5,000 compared with each other). **Every other function still takes one value of a list there: item 3 makes this the rule for all.**
-   - **2b, `HYPERLINK` and the links in cells. Built 2026-12-26 (branch `sheet165-links`), waiting on the owner's merge.** A link is part of its cell (`ln`, `desktop/spxh65.js`; in
+   - **2b, `HYPERLINK` and the links in cells. Done 2026-12-27 (#1587, merged).** A link is part of its cell (`ln`, `desktop/spxh65.js`; in
      `.RSHEET` too), so it goes along when the cell is copied, filled, sorted or moved; `HYPERLINK`'s address is set on the cell by the engine (`hl`) and nothing is opened before a click.
      The click is on the text, as in Excel; beside it the cell is only selected. Ctrl+K makes, changes and removes one. `sprofh_t.js`; in Excel, on Native and Lite: not tried.
    - Not as Excel: a link to a place follows rows, columns and sheet names (Excel leaves it behind); the address is always shown, also under a ScreenTip; an address made by a formula from
@@ -1561,6 +1561,26 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    when something is in the way, `A1#` for the whole of it, the filled cells shown but not typed over, kept through sorting,
    inserting rows, undo, copying, printing, charts, `.RSHEET` and `.xlsx`. This is the large one. Then **`FILTER`, `SORT`, `SORTBY`,
    `UNIQUE`, `SEQUENCE`, `RANDARRAY`**.
+   - **The design (2026-12-27).** *Working out:* a formula is first worked out as before, one value at a time; where one value is wanted and a list is
+     there, it is marked and worked out as lists from then on, so a formula without lists costs what it did. *Storage:* the formula's cell has a record
+     of the block it fills; the other cells hold a value and point to that record. They are made and taken away by the engine alone (`layOut`, `gather`
+     in `spreng45.js`), keep their own look, and are ordinary cells to all that reads: charts, printing, CSV, filters, the line of totals.
+     *Order:* a filled cell that is read has its formula worked out first; when a block covers other cells than before, what reads those is
+     worked out again until nothing moves; a result that depends on the cells it fills is `#CIRCULAR!`. *Something in the way* (a value, a formula, merged cells, another
+     block, the edge of the sheet): `#SPILL!`, nothing covered, tried again when the block changes. *Undo* keeps nothing of them: they follow from the formulas.
+     *Rows put in, taken out:* the formula moves, its block is laid out anew. *Sorting:* a column one formula fills stays and follows; a column that
+     holds other things too is not sorted, with a word why. *Copying:* with its formula, the formula alone goes; without it, the values. *Files:* `.RSHEET` holds the
+     formula and the filled cells' look; `.xlsx` holds what Excel stores (its array formula with the block and its mark, the values, `_xlfn.ANCHORARRAY` for `A1#`,
+     `_xlfn.SINGLE` for `@`).
+   - **Formulas from before** (every `.RSHEET` until now, and what an `.xlsx` does not mark as working through lists) took one value of a list. They are given
+     `@` at that place on opening, as Excel does, and so keep their value: `=@A1:A9*2`.
+   - **Built 2026-12-27 (branch `sheet165-spill`), waiting on the owner's merge.** The seven functions with `TRANSPOSE`; every function that wants one value works
+     through a list given in its place (`LIFT`), in any formula; an array formula entered in Excel with Ctrl+Shift+Enter is worked out here too, over the cells
+     it was entered in. A list of allowed values can be `=$D$2#`. 192 names; `spreng_ref.py` has 710 new results, LibreOffice gives the same for those it can work out;
+     `spreng_t.js`, `sprofa_t.js`. In Excel itself, on Native and Lite: not tried.
+   - Not as Excel: a filled cell is not typed or pasted over (Excel lets it, and shows `#SPILL!`); a whole column (`=A:A*2`) fills the used rows alone; at most 500,000 cells for
+     one formula; `N` and `T` of a list are `#VALUE!`. A plain `FILTER` or `SORT` in a file that does not mark it fills its cells (Excel shows its first value).
+   - **Next: item 4** (`LET`, `LAMBDA` and those with them).
 4. **`LET` and `LAMBDA`**, with `MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`; a limit on steps and depth, so a formula cannot hang
    the window.
 5. **Lists taken apart and put together:** `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`, `VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`,

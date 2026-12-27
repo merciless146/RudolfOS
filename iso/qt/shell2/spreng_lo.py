@@ -5,13 +5,16 @@
 # python3 spreng_lo.py [FROM]     needs LibreOffice Calc, xlsxwriter and openpyxl
 import datetime, json, os, re, subprocess, sys, tempfile, xlsxwriter, openpyxl
 HERE = os.path.dirname(os.path.abspath(__file__)); START = int(sys.argv[1]) if len(sys.argv) > 1 else 1428
+LISTS = 3334  # from here on (item 3) every formula is entered as an array formula, over as many cells as its result has
 KNOWN = [
-    (r'^=(XMATCH|XLOOKUP)\(', 'LibreOffice before 24.8 has neither'),
+    (r'(FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY)\(', 'LibreOffice before 24.8 has none of them'), (r'^=@|#$', '@ and A1# are only how Excel shows them'),
+    (r'(XMATCH|XLOOKUP)\(', 'LibreOffice before 24.8 has neither'),
     (r'^=AGGREGATE\((18|14),', 'an impossible k is #NUM! (Microsoft); LibreOffice says #VALUE!'), (r'^=AGGREGATE\(9,4,', 'the first error of the list; LibreOffice gives the last'),
     (r'^=ISFORMULA\(5\)', 'only a reference can be asked about'), (r'^=COUNTIF\(A1:A6,"1?\*"\)', 'a star matches text only (Microsoft); LibreOffice matches numbers too'),
     (r'^=NUMBERVALUE\("[^"]*"\)$', 'LibreOffice wants the separators given'), (r'^=UNICHAR\((0|55296)\)', 'no character: an error (Microsoft)'),
     (r'^=(TIME|DATE)VALUE\(', 'which texts are a date or a time depends on the language set; 12:60 is no time'), (r'^=WEEKNUM\(29581,15\)', 'the 53rd week; LibreOffice starts the next year in it'),
     (r'^=(WEEKNUM|WEEKDAY)\(46000,|^=YEAR\((-1|1E)|^=NETWORKDAYS(\.INTL\(46000,46010,8|\(1,1E)|^=WORKDAY\(46000,1E|^=FACT\(1E|^=YEARFRAC\(46000,46100,5', 'a number out of range is #NUM! (Microsoft)')]
+rows_of = lambda w: w['m'] if isinstance(w, dict) and 'm' in w else [[w]]
 cases = []
 for i, c in enumerate(json.load(open(os.path.join(HERE, 'spreng_ref.json')))[START:], START):
     f, want, cells, view = (c + [None])[:4]
@@ -27,16 +30,20 @@ with tempfile.TemporaryDirectory() as d:
     for n in range(0, len(cases), 400):
         part = cases[n:n + 400]; p = os.path.join(d, f'in{n}.xlsx'); wb = xlsxwriter.Workbook(p, {'use_future_functions': True})
         for i, f, want, cells, view in part:
-            ws = wb.add_worksheet(f's{i}'); ws.write_formula('Z99', f)
+            ws = wb.add_worksheet(f's{i}'); ws.write_formula('Z99', f) if i < LISTS else ws.write_array_formula(98, 25, 97 + len(rows_of(want)), 24 + len(rows_of(want)[0]), '{' + f + '}')
             for a, v in cells.items(): (ws.write_formula if str(v).startswith('=') else ws.write)(a, v)
             for r in (view['f'] + view['h'] if view else []): ws.set_row(r - 1, None, None, {'hidden': True})
         wb.close()
         subprocess.run(['soffice', f'-env:UserInstallation=file://{d}/prof', '--headless', '--convert-to', 'xlsx', '--outdir', os.path.join(d, 'out'), p], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
         out = openpyxl.load_workbook(os.path.join(d, 'out', os.path.basename(p)), data_only=True)
         for i, f, want, cells, view in part:
-            got = out[f's{i}']['Z99'].value; w = want['e'] if isinstance(want, dict) else want
-            if isinstance(got, datetime.datetime): got = (got - datetime.datetime(1899, 12, 30)).days
-            same = abs(got - w) <= 1e-9 * max(1, abs(w)) if isinstance(w, (int, float)) and isinstance(got, (int, float)) else (got or '') == w
+            same = True
+            for r, row in enumerate(rows_of(want)):
+                for c, w in enumerate(row):
+                    got = out[f's{i}'].cell(99 + r, 26 + c).value; w = w['e'] if isinstance(w, dict) else w
+                    if isinstance(got, datetime.datetime): got = (got - datetime.datetime(1899, 12, 30)).days
+                    if not (abs(got - w) <= 1e-9 * max(1, abs(w)) if isinstance(w, (int, float)) and isinstance(got, (int, float)) else (got or '') == w): same = False; break
+                if not same: break
             if same: continue
             why = next((k[1] for k in KNOWN if re.search(k[0], f)), None)
             if why: known += 1
