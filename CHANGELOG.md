@@ -49,6 +49,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **File Explorer can be used by keyboard alone.** Opening a folder no longer leaves the keys dead until you click. Home, End, Page Up and Page Down move in the list, Shift selects everything you pass, typing the first letters of a name jumps to it, and Help lists the rest.
 - New: **File Explorer's address is a row of buttons**, one for each folder you are in: click one to go there, or the › after it to choose another folder beside it. Click the empty end of the address, or press Ctrl+L, to type one as before.
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. So far this is for your own folders; on a USB stick or another drive both are kept, as before.
+- New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. It asks the same way on a USB stick, another drive, a network folder, a phone, a cloud, and for Upload; where there is no Trash it says first that the old file would be gone for good.
+- Fixed: **Copying and moving in File Explorer no longer loses files.** A folder with more than 64 folders in it is copied whole from a drive. What you move from a drive into your home stays on the drive until it is saved, even when the disk is full. A folder called Documents is kept beside your own Documents instead of being mixed into it, and a text in an older encoding arrives unchanged.
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 - Fixed: **Installing Rudolf OS beside Windows works.** It downloaded everything and then refused with no reason given; nothing on the disk was changed. If it ever refuses now, it says why.
@@ -175,6 +177,27 @@ Every change, newest first, for those who build and check Rudolf OS.
   No request of rudolfd's answers with a token: a program that needs one gets it over a socket pair root makes for it. Renewed, given back, forgotten;
   Google's other sign-ins of the same person are not ended by it. `rudolf-davfs`'s network and confinement code moved to `rudolf-netprog.h`, shared, as it
   was. Tests against stand-ins only: `oauth165_t.sh`, `oauthfuzz165_t.sh`, workflow "Shared sign-in".
+- **A name that is there already: replace, skip or keep both, everywhere else** (plan-1.6.5 Part 18, item 7, the second of two; `desktop/xswap165.js`, called by
+  `xfer61.js` xfRun). Between the home and a drive, a share, a phone or a cloud, between two of those, and by Upload, the same question, and folders merged. The
+  new file is written beside the old one under a name of its own, its SHA-256 compared, both looked at again; the old one goes to that drive's Trash, or, where
+  rudolfd says there is none, to a name of its own until the new one has the name; Undo brings back what went to a Trash. Enter keeps both where the old
+  file would be gone. No request of rudolfd's is changed. A name in another case is the same name where the drive sees it so. A folder is not copied onto itself
+  through a link. **Mended with it:** a folder of the home with "A.txt" and "a.txt" moved onto a drive arrived with one of them, and both originals were
+  deleted; two transfers of one name into one drive's folder at the same time could go over each other. Upload onto a drive is a transfer like the others now
+  (its progress, Cancel, pieces of 8 MB). Undo after a merge by a move within one drive makes the emptied folder again and puts the new files back into it. A
+  drive's file opened by a double click asks nothing: its copy in Downloads gets a name of its own, as before. Tests: xswap165_t.js (62), the same steps
+  against rudolfd's own code on ext4 and NTFS (xswap165_t.sh), Lite, Native.
+- **Five ways a copy or a move lost files** (plan-1.6.5 Part 18, item 7 j; task FT; all in 1.6.4 too). (1) rudolfd's `fs/tree` kept 64 folders waiting to
+  be looked into and left out what was in the others without a word: a folder with 100 folders in it arrived with the files of 64. It keeps as many as there
+  are now and says "more" when its list (20,000 entries at most) is not whole; a copy, or a move to another drive, is refused then and says why, and the shared
+  folders' sync, which took a file missing from that list for a deleted one, leaves it be. (2) A move from a drive into the home deleted the originals while
+  the new files were in the page's memory alone: with the disk full, or the page gone, the file was nowhere. They go once the home has written the new ones
+  (`rpWritten`), and only what was copied goes: a file put there meanwhile stays. (3) A folder "Documents" put into the home folder was written into the home's own
+  Documents, over its files (DOCUMENTS in the page, Documents on the disk): a name that is there now (`hdTwin`, home56.js; asked about like any other), and the
+  save puts beside what was made without asking. (4) `fs/move` and `fs/copy` looked, then renamed over whatever came meanwhile: the kernel refuses that now
+  (RENAME_NOREPLACE, 409). (5) A text that is not UTF-8, or starts with a byte order mark, was changed on its way into the home, and a move deleted the
+  original: the same to the byte now, and Notepad reads the older encoding instead of showing its bytes. Tests: `xlost165_t.js` (21; 5 of them pass on
+  main), Lite, Native, and with rudolfd's own code answering on ext4, FAT and NTFS (`xlost165_t.sh`).
 - **A name that is there already: replace, skip or keep both, within the home** (plan-1.6.5 Part 18, item 7, the first of two; `desktop/xsame165.js`). A copy or
   move within the account's own files (Paste, a drag, a tab, the sidebar, the desktop) asks once, before anything is done, when a name is taken: both
   files side by side, the newer marked, said when they are the same byte for byte; Replace, Skip, Keep both, for all; two folders are merged. The

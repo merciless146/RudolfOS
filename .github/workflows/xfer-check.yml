@@ -53,6 +53,10 @@
 #   1.6.5 Part 18 item 7, a name that is there already: replace, skip or keep both (desktop/xsame165.js): the same steps, each step of a replace made
 #           to fail, on the page (iso/qt/shell2/xsame165_t.js), Lite (xsame165_ci.py) and Native, drawn as Chromium draws it
 #           (iso/qt/native/xsame165_t.js); rudolfd's own answers to those steps: homeapi_t.sh (43 to 45)
+#           ...on a drive, a share and by Upload (desktop/xswap165.js): xswap165_t.js, xswap165_ci.py, native/xswap165_t.js, and the same steps with
+#           rudolfd's own code answering on real file systems (iso/qt/host/xswap165_t.sh)
+#           what lost files in a copy or a move (item 7 j): xlost165_t.js, xlost165_ci.py, native/xlost165_t.js, and rudolfd's own answers with the page's
+#           steps against them, on ext4, FAT and NTFS (iso/qt/host/xlost165_t.sh)
 #   1.6.1 Part 28, File Explorer to the desktop: the page (iso/qt/shell2/explorer-desk161_t.js), Lite (xdrag61_ci.py), and the native
 #           desktop (rudolf-native, iso/qt/host/xdesk161_t.sh, compared with Standard's page: iso/qt/native/explorer-desk161_std.js)
 name: File Explorer transfers check
@@ -70,7 +74,9 @@ on:
       'desktop/btfiles64.js', 'desktop/bt51.js', 'iso/sys/rudolfd-btfiles.inc', 'iso/qt/shell2/btfiles164_steps.js', 'iso/qt/shell2/btfiles164_t.js', 'iso/qt/webkit/btfiles164_ci.py', 'iso/qt/native/btfiles164_t.js', 'iso/qt/host/fixtures/btfiles_rd.py',
       'desktop/cloud64.js', 'iso/sys/rudolfd-cloud.inc', 'iso/qt/shell2/cloud164_steps.js', 'iso/qt/shell2/cloud164_t.js', 'iso/qt/webkit/cloud164_ci.py', 'iso/qt/native/cloud164_t.js', 'iso/qt/host/fixtures/cloud_rd.py',
       'desktop/xsame165.js', 'iso/qt/shell2/xsame165_steps.js', 'iso/qt/shell2/xsame165_t.js', 'iso/qt/shell2/hidkeep165_t.js', 'iso/qt/webkit/xsame165_ci.py', 'iso/qt/native/xsame165_t.js', 'iso/qt/host/fixtures/xsame_rd.py', 'iso/qt/host/homeapi_t.sh', 'iso/sys/rudolfd-home.inc',
+      'desktop/xswap165.js', 'iso/qt/shell2/xswap165_steps.js', 'iso/qt/shell2/xswap165_t.js', 'iso/qt/webkit/xswap165_ci.py', 'iso/qt/native/xswap165_t.js', 'iso/qt/host/xswap165_t.sh', 'iso/qt/host/fixtures/fsreal.c', 'iso/sys/rudolfd-trash.inc',
       'desktop/xlist165.js', 'desktop/core25.js', 'desktop/styles25.css', 'iso/qt/shell2/xlist165_steps.js', 'iso/qt/shell2/xlist165_t.js', 'iso/qt/webkit/xlist165_ci.py', 'iso/qt/native/xlist165_t.js', 'iso/qt/host/fixtures/xlist_rd.py',
+      'iso/qt/shell2/xlost165_steps.js', 'iso/qt/shell2/xlost165_t.js', 'iso/qt/webkit/xlost165_ci.py', 'iso/qt/native/xlost165_t.js', 'iso/qt/host/xlost165_t.sh', 'iso/qt/host/fixtures/race_shim.c', 'iso/qt/host/fixtures/fsreal.c', 'desktop/doctabs59.js',
       'desktop/xkeys165.js', 'desktop/apps25b.js', 'iso/qt/shell2/xkeys165_steps.js', 'iso/qt/shell2/xkeys165_t.js', 'iso/qt/webkit/xkeys165_ci.py', 'iso/qt/native/xkeys165_t.js',
       'desktop/xpath165.js', 'iso/qt/shell2/xpath165_steps.js', 'iso/qt/shell2/xpath165_t.js', 'iso/qt/webkit/xpath165_ci.py', 'iso/qt/native/xpath165_t.js',
       'desktop/hid165.js', 'iso/qt/shell2/hid165_steps.js', 'iso/qt/shell2/hid165_t.js', 'iso/qt/webkit/hid165_ci.py', 'iso/qt/native/hid165_t.js', 'iso/qt/host/fixtures/hid_rd.py',
@@ -117,7 +123,7 @@ jobs:
         run: sudo env "PATH=$PATH" sh iso/qt/host/fsperm164_t.sh
   page:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v5
       - name: Chromium (Playwright's)
@@ -208,6 +214,15 @@ jobs:
       - name: A name that is there already, replace, skip or keep both, each step made to fail, Trusted Types enforced (1.6.5 Part 18, item 7)
         if: always()
         run: node iso/qt/shell2/xsame165_t.js "" $PWD/xsame-pics
+      - name: The same on a drive, a share and by Upload (1.6.5 Part 18, item 7, the second half)
+        if: always()
+        run: node iso/qt/shell2/xswap165_t.js "" $PWD/xswap-pics
+      - name: The same, rudolfd's own code answering, on ext4 and a drive that sees no difference between A and a
+        if: always()
+        run: sudo apt-get install -y -qq ntfs-3g dosfstools zlib1g-dev >/dev/null; sudo env "PATH=$PATH" NODE_PATH=$PWD/node_modules PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright sh iso/qt/host/xswap165_t.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xswap165-page, retention-days: 7, path: xswap-pics, if-no-files-found: ignore}
       - name: Hidden files and links go with a folder that is renamed, moved or put in the Trash (1.6.5 Part 18, item 7)
         if: always()
         run: node iso/qt/shell2/hidkeep165_t.js
@@ -236,7 +251,7 @@ jobs:
         run: for t in files_t fe56_t drives60_t drivecopy60_t rename56_t deskicons_t deskmenu57_t lxdesk_t; do echo "== $t"; node iso/qt/shell2/$t.js | tail -3 || exit 1; done
   webkit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - name: Packages
@@ -342,6 +357,11 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: hid165-lite, retention-days: 7, path: hid-lite, if-no-files-found: ignore}
+      - name: What lost files in a copy or a move, on the Lite desktop (1.6.5 Part 18, item 7 j)
+        if: always()
+        run: |
+          Xvfb :84 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p xlost-lite && cd xlost-lite && DISPLAY=:84 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xlost165_ci.py ../rudolf-webkit
       - name: A name that is there already on the Lite desktop, the steps Chromium takes (1.6.5 Part 18, item 7)
         if: always()
         run: |
@@ -350,6 +370,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xsame165-lite, retention-days: 7, path: xsame-lite, if-no-files-found: ignore}
+      - name: A name that is there already on a drive, a share and by Upload on the Lite desktop, the steps Chromium takes (1.6.5 Part 18, item 7)
+        if: always()
+        run: |
+          Xvfb :87 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p xswap-lite && cd xswap-lite && DISPLAY=:87 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xswap165_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xswap165-lite, retention-days: 7, path: xswap-lite, if-no-files-found: ignore}
       - name: A drive inside the computer after the administrator prompt on the Lite desktop, the steps Chromium takes (1.6.4 Part 20, dual boot, track DP)
         if: always()
         run: |
@@ -545,9 +573,26 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xlist165-native, retention-days: 7, path: out}
-  native-xsame:
+  xlost:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium (Playwright's), and the drives' file systems
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ntfs-3g dosfstools zlib1g-dev gcc >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: What lost files in a copy or a move, each step made to fail, Trusted Types enforced (1.6.5 Part 18, item 7 j)
+        run: node iso/qt/shell2/xlost165_t.js "" $PWD/xlost-pics
+      - name: rudolfd's own answers on ext4, FAT and NTFS, and the same steps against them
+        if: always()
+        run: sudo env "PATH=$PATH" NODE_PATH=$PWD/node_modules PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright sh iso/qt/host/xlost165_t.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xlost165-page, retention-days: 7, path: xlost-pics, if-no-files-found: ignore}
+  native-xsame:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -559,9 +604,29 @@ jobs:
           sh iso/qt/native/fontgrey.sh   # (1.6.4 Part 27, the owner's choice (a)) text drawn grey and unhinted, as Rudolf OS's own fontconfig asks, for both engines
       - name: A name that is there already on the native desktop, the question drawn as Chromium draws it (1.6.5 Part 18, item 7)
         run: mkdir -p out/xsame && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xsame165_t.js SAME_PORT=8806 SAME_DSP=:98 sh iso/qt/native/same_t.sh $PWD/out/xsame
+      - name: What lost files in a copy or a move, on the native desktop (1.6.5 Part 18, item 7 j)
+        if: always()
+        run: mkdir -p out/xlost && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xlost165_t.js SAME_PORT=8811 SAME_DSP=:96 sh iso/qt/native/same_t.sh $PWD/out/xlost
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xsame165-native, retention-days: 7, path: out}
+  native-xswap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null   # (the OS's emoji font, as same_t.sh needs: both engines draw the same icons)
+          sh iso/qt/native/fontgrey.sh   # (1.6.4 Part 27, the owner's choice (a)) text drawn grey and unhinted, as Rudolf OS's own fontconfig asks, for both engines
+      - name: A name that is there already on a drive, a share and by Upload on the native desktop, the question drawn as Chromium draws it (1.6.5 Part 18, item 7)
+        run: mkdir -p out/xswap && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xswap165_t.js SAME_PORT=8807 SAME_DSP=:97 sh iso/qt/native/same_t.sh $PWD/out/xswap
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xswap165-native, retention-days: 7, path: out}
   native-drives:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
