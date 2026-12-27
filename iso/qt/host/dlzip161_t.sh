@@ -62,6 +62,10 @@ open(d + '/locksfx.zip', 'wb').write(b'MZ made-up self-extractor ' + b'\0' * 300
 with zipfile.ZipFile(d + '/many64.zip', 'w') as z:
     for k in range(70000): z.writestr('g/%05d.txt' % k, '')
 lock(d + '/many64.zip', d + '/lock64.zip', 12345)
+# 1.6.5 (track A2 item 11): names that are unzip's own wildcards, a first "-", and their look-alikes beside them (Extract selected, a preview)
+with zipfile.ZipFile(d + '/sel.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('w/x[1].txt', 'bracket'); z.writestr('w/x1.txt', 'plain one'); z.writestr('st*r.txt', 'star'); z.writestr('stXr.txt', 'not star')
+    z.writestr('-x.txt', 'dash'); z.writestr('a?b.txt', 'question'); z.writestr('aXb.txt', 'not question'); z.writestr('w/deep/keep.txt', 'deep')
 EOF
 if command -v zip >/dev/null; then (cd $T/z && mkdir -p w && echo secret > w/s.txt && echo two > w/t.txt && cd w && zip -q -P made-up-pw ../crypt.zip s.txt t.txt); fi
 LOCKSAY='Rudolf OS cannot open password-protected ZIP files yet.'
@@ -163,6 +167,32 @@ echo 'the old one' > "$I/dest/Made Up Game/mine.txt"
 	ok "$U: into: a name already there replaced -- one folder, the old one's own files gone" "$(echo "$o" | grep -qx 'top Made Up Game' && [ ! -e "$I/dest/Made Up Game (2)" ] && [ ! -e "$I/dest/Made Up Game/mine.txt" ] && [ -f "$I/dest/Made Up Game/data/deep/x.bin" ] && echo 1)" "$o $(ls -A $I/dest)"
 	o=$(runi game.zip keep)
 	ok "$U: into: a name already there kept -- the next free one ('Made Up Game (2)', 'readme (2).txt'), the old one as it is" "$(echo "$o" | grep -qx 'top Made Up Game (2)' && [ -f "$I/dest/Made Up Game (2)/readme.txt" ] && [ -f "$I/dest/Made Up Game/readme.txt" ] && echo "$o" | grep -q '^file readme.txt	readme (2).txt	17$' && echo 1)" "$o $(ls -A $I/dest)"
+	# 1.6.5 (track A2 item 11): a preview (cat: one file's first bytes) and Extract selected (line 6 "names", then the names) -- each name
+	# only itself, never the wildcard it looks like
+	o=$($SH $P cat $T/z/sel.zip 'w/x[1].txt' 100 2>&1); ok "$U: cat: one file's bytes, a name with [ ] in it (not w/x1.txt, which the pattern x[1] matches)" "$([ "$o" = bracket ] && echo 1)" "$o"
+	o=$($SH $P cat $T/z/sel.zip 'st*r.txt' 100 2>&1); ok "$U: cat: a name with * in it is only itself" "$([ "$o" = star ] && echo 1)" "$o"
+	o=$($SH $P cat $T/z/sel.zip 'a?b.txt' 100 2>&1); ok "$U: cat: a name with ? in it is only itself" "$([ "$o" = question ] && echo 1)" "$o"
+	o=$($SH $P cat $T/z/sel.zip '-x.txt' 100 2>&1); ok "$U: cat: a name beginning with - is a name, not an option" "$([ "$o" = dash ] && echo 1)" "$o"
+	n=$($SH $P cat $T/z/big.zip zeros.bin 1000 2>/dev/null | wc -c); ok "$U: cat: at most LEN bytes (1000 of a 6 MB file)" "$([ "$n" = 1000 ] && echo 1)" "$n"
+	n=$($SH $P cat $T/z/big.zip zeros.bin 99999999999 2>/dev/null | wc -c); ok "$U: cat: never past 8 MB, whatever is asked (the whole 6 MB here)" "$([ "$n" = 6291456 ] && echo 1)" "$n"
+	o=$($SH $P cat $T/z/sel.zip 'w/x?.txt' 100 2>&1); rc=$?; ok "$U: cat: a pattern that is no name of the archive: refused (nothing read)" "$([ $rc = 3 ] && [ "$o" = 'error That file is not in the archive.' ] && echo 1)" "$rc $o"
+	o=$($SH $P cat $T/z/sel.zip 'w/' 100 2>&1); ok "$U: cat: a folder: refused" "$(has "$o" 'error Choose a file in the archive, not a folder.')" "$o"
+	o=$($SH $P cat $T/z/locked.zip 'secret.txt' 100 2>&1); ok "$U: cat: a ZIP protected by a password: said" "$([ "$o" = "error This archive is protected by a password. $LOCKSAY" ] && echo 1)" "$o"
+	runs() { M1=$1; Z1=$2; shift 2; cp $T/z/$Z1 $S1/$Z1; [ $ROOT = 1 ] && chown $ME $S1/$Z1; { printf '%s\n%s\n%s\n' "$S1/$Z1" "$S1" "$M1"; if [ "$M1" = into ]; then printf '%s\nkeep\n' "$S1/dest"; else printf '\n\n'; fi; echo names; printf '%s\n' "$@"; } > $T/list; $SH $P extract $T/list 2>&1; }
+	S1=$T/sel-$U; rm -rf $S1; mkdir -p $S1/dest; [ $ROOT = 1 ] && chown -R $ME $S1
+	o=$(runs flat sel.zip 'w/x[1].txt' 'st*r.txt'); rc=$?
+	ok "$U: names: only the two files chosen, flat, with [ ] and * taken as themselves (not w/x1.txt, not stXr.txt)" "$([ $rc = 0 ] && echo "$o" | grep -q '^total 2 11$' && echo "$o" | tail -1 | grep -qx 'done 2 11' && [ "$(cat "$S1/x[1].txt")" = bracket ] && [ "$(cat "$S1/st*r.txt")" = star ] && [ ! -e $S1/x1.txt ] && [ ! -e $S1/stXr.txt ] && [ ! -e $S1/-x.txt ] && echo 1)" "$o $(ls -A $S1)"
+	ok "$U: names: no hidden folder left, nor the list of names" "$([ -z "$(ls -A $S1 | grep '^\.')" ] && [ -z "$(ls -A ${TMPDIR:-/tmp} | grep '^\.dlzip-names')" ] && echo 1)" "$(ls -A $S1)"
+	o=$(runs beside game.zip 'Made Up Game/data/level 1.dat')
+	ok "$U: names, beside: one file out of the ZIP, in its own folder, nothing else (no empty folder, no other file)" "$(echo "$o" | grep -qx "dest $S1/game" && echo "$o" | tail -1 | grep -qx 'done 1 3000' && [ "$(find "$S1/game" -type f | wc -l)" = 1 ] && [ -f "$S1/game/Made Up Game/data/level 1.dat" ] && [ ! -e "$S1/game/Made Up Game/empty" ] && echo 1)" "$o $(find $S1/game)"
+	o=$(runs into sel.zip '-x.txt' 'a?b.txt')
+	ok "$U: names, into: the two chosen in the folder chosen, said with top (not aXb.txt)" "$(echo "$o" | grep -qx 'top -x.txt' && echo "$o" | grep -qx 'top a?b.txt' && ! echo "$o" | grep -q '^top aXb' && [ "$(cat "$S1/dest/a?b.txt")" = question ] && [ ! -e $S1/dest/aXb.txt ] && echo 1)" "$o $(ls -A $S1/dest)"
+	before=$(ls -A $S1 | sort | tr '\n' ' ')
+	o=$(runs flat sel.zip 'w/x1.txt' 'w/not-there.txt'); rc=$?
+	ok "$U: names: one the ZIP does not hold refuses the whole request, nothing extracted" "$([ $rc = 3 ] && echo "$o" | tail -1 | grep -qx 'error 1 of the files chosen are not files of this ZIP: nothing was extracted.' && [ ! -e $S1/x1.txt ] && [ "$(ls -A $S1 | sort | tr '\n' ' ')" = "$before" ] && echo 1)" "$o $(ls -A $S1)"
+	o=$(runs flat sel.zip 'w/'); ok "$U: names: a folder is no file to choose: refused" "$(hasq "$o" 'error 1 of the files chosen are not files of this ZIP' && echo 1)" "$o"
+	o=$(runs flat sel.zip 'w/x?.txt'); ok "$U: names: a pattern is no name of the ZIP: refused, nothing extracted" "$(hasq "$o" 'error 1 of the files chosen are not files of this ZIP' && [ ! -e $S1/x1.txt ] && echo 1)" "$o"
+	o=$(runs beside many.zip $(seq -f 'f/%05g.txt' 0 249)); ok "$U: names: 250 of 20,005 (two unzips of 200 and 50), exactly those" "$(echo "$o" | tail -1 | grep -qx 'done 250 0' && [ "$(find "$S1/many" -type f | wc -l)" = 250 ] && [ -f "$S1/many/f/00249.txt" ] && [ ! -e "$S1/many/f/00250.txt" ] && echo 1)" "$(echo "$o" | tail -2)"
 	o=$(printf '%s\n%s\n%s\n%s\n' "$I/game.zip" "$I" into "$I/not-there" keep > $T/list; $SH $P extract $T/list 2>&1); ok "$U: into: a folder that is not there: refused, nothing unpacked" "$(has "$o" 'error The folder you chose is not there any more')" "$o"
 done
 # a real disk too small (as root: a 4 MB tmpfs in a mount namespace of its own) and the 100 MB kept free by default

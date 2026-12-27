@@ -236,4 +236,25 @@ o=$(t 'GET zip?path=/persist/accounts/u-bob/Documents/own.zip' 'GET zip?path=/pe
 ok "60. ...another account's folder, a hidden one, a path with .., a folder Linux programs do not see: none read" "$([ "$(echo "$o" | grep -c '^HTTP/1.1 40[34]')" = 4 ] && echo 1)" "$o"
 rm -f /run/rudolf/home-session; o=$(t 'GET zip?path=/persist/accounts/u-ann/Documents/own.zip')
 ok "61. ...and with nobody signed in: not read" "$(echo "$o" | grep -q '^HTTP/1.1 40[34]' && echo 1)" "$o"
+# 1.6.5 (track A2 item 11): a preview -- dl/zip's entry= gives the first len bytes of one file in it -- and Extract selected -- dl/unzip
+# with the names in its body, one a line (dlzip.sh's request file, never a command line)
+P2=$T/sel; rm -rf $P2; mkdir -p $P2; cp $A/game.zip $P2/game.zip; cp $A/locked.zip $P2/locked.zip; chown -R 1000:1000 $P2
+o=$(t "GET zip?path=$P2/game.zip&entry=Made%20Up%20Game/readme.txt")
+ok "62. dl/zip entry=: one file's own bytes, read as the desktop user" "$(echo "$o" | grep -q '^HTTP/1.1 200 OK|Read me $' && echo 1)" "$o"
+o=$(DLZIPAPI_RAW=$T/raw t "GET zip?path=$P2/game.zip&entry=Made%20Up%20Game/data/level.dat&len=100"); n=$(wc -c < $T/raw)
+ok "63. ...at most len bytes (100 of 4,000)" "$(echo "$o" | grep -q '^HTTP/1.1 200' && [ "$n" = 100 ] && echo 1)" "$n $o"
+o=$(t "GET zip?path=$P2/game.zip&entry=Made%20Up%20Game/" "GET zip?path=$P2/game.zip&entry=a%0Ab.txt" "GET zip?path=$P2/game.zip&entry=" "GET zip?path=$P2/game.zip&entry=Made%20Up%20Game/*.txt" "GET zip?path=$P2/locked.zip&entry=a.txt")
+ok "64. ...a folder, a control character, no name: refused; a pattern is no name of the ZIP; a ZIP protected by a password: said" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 3p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 4p | grep -q '^HTTP/1.1 422 .*That file is not in the archive\.' && echo "$o" | sed -n 5p | grep -q '^HTTP/1.1 422 .*protected by a password' && echo 1)" "$o"
+printf 'Made Up Game/readme.txt\n' > $T/names
+o=$(DLZIPAPI_BODY=$T/names t "POST unzip?path=$P2/game.zip" wait 'GET unzipped')
+ok "65. dl/unzip with names: only the file chosen, in a folder beside the ZIP" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 200' && echo "$o" | sed -n 3p | grep -q '"files":\[{"path":"Made Up Game/readme.txt","disk":"Made Up Game/readme.txt","size":8}\],"end":"done 1 8"' && [ "$(find "$P2/game" -type f | wc -l)" = 1 ] && [ -f "$P2/game/Made Up Game/readme.txt" ] && echo 1)" "$o $(find $P2/game)"
+ok "66. ...the request file is gone, and so is the list of names it was given" "$([ ! -e /run/rudolf/dlzip.list ] && [ -z "$(ls -A /tmp | grep '^\.dlzip-names')" ] && echo 1)" "$(ls -A /tmp /run/rudolf)"
+t 'POST unzipped' >/dev/null
+printf 'Made Up Game/readme.txt\nMade Up Game/not-there.txt\n' > $T/names
+o=$(DLZIPAPI_BODY=$T/names t "POST unzip?path=$P2/game.zip" wait 'GET unzipped')
+ok "67. ...a name the ZIP does not hold: nothing extracted, said" "$(echo "$o" | sed -n 3p | grep -q '"end":"error 1 of the files chosen are not files of this ZIP: nothing was extracted."' && [ ! -e "$P2/game (2)" ] && echo 1)" "$o"
+t 'POST unzipped' >/dev/null
+printf 'Made Up Game/\n' > $T/n1; printf 'a\tb.txt\n' > $T/n2; printf '\n\n' > $T/n3
+o=$(DLZIPAPI_BODY=$T/n1 t "POST unzip?path=$P2/game.zip"; DLZIPAPI_BODY=$T/n2 t "POST unzip?path=$P2/game.zip"; DLZIPAPI_BODY=$T/n3 t "POST unzip?path=$P2/game.zip")
+ok "68. ...a folder, a control character, nothing chosen: refused before any job" "$([ "$(echo "$o" | grep -c '^HTTP/1.1 400')" = 3 ] && [ ! -e /run/rudolf/dlzip.list ] && echo 1)" "$o"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

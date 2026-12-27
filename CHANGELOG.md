@@ -5,6 +5,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.5 (in progress)
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
+- New: **Archive Manager shows a file inside an archive without extracting it, and extracts only the files you tick**, also from a large archive kept on the disk: tick a file and choose Preview (or double-click it) to see its text or picture, or tick several and choose Extract selected. Before, a large archive could only be extracted whole, and nothing in it could be looked at first.
 
 - Fixed: **Archive Manager and File Explorer say when a ZIP file is protected by a password**, and Archive Manager still shows what is inside it. Before, they said only that the archive could not be read, or the list stopped part-way. Opening such a file with its password is still to come.
 - Fixed: **The desktop shows in safe graphics mode again**, and on a computer without a graphics driver, in Chromium mode and with the Lite engine. The screen could stay black while the desktop ran behind it, also after the graphics server had stopped.
@@ -57,6 +58,22 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- New: one window for every archive, and one file out of a big one (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 11; `desktop/arcone165.js`,
+  called by `dlzip61.js` dlZipWin and `apps25a.js` archiveApp). Archive Manager's window for an archive kept on the disk had Extract here and
+  Extract to… only (no ticks, no Extract selected, no preview, no Open…), so a big archive could only be extracted whole; the page's window had no
+  preview. Now the disk's window ticks files (Extract selected and Preview off until one is ticked; a damaged archive keeps both off), and has
+  Open…; both windows preview one file the same way (text, its first 1 MB; PNG, JPEG, GIF, WebP and BMP whole up to 8 MB; anything else "no
+  preview"; names and text only ever as text). rudolfd: `GET dl/zip?...&entry=NAME&len=N` gives the first N bytes (1 MB unless said, at most
+  8 MB) of one file, through `dlzip.sh cat` as the desktop user (the name behind "n:", since su took a name beginning with "-" for an option);
+  `POST dl/unzip` takes the names chosen as its body, one a line (no control character, never a folder, at most 100,000), written to dlzip.sh's
+  request file (line 6 "names"), never a command line. dlzip.sh compares every name whole with the archive's own (a name it does not hold, a
+  folder or a pattern refuses the request), gives unzip each as its own pattern with its wildcards ([ ] * ?), backslashes and a first "-"
+  escaped, 200 to one unzip, a RAR's or a 7-Zip's through rudolf-unarc's list of names; then removes from its hidden folder whatever else was
+  unpacked before anything leaves it. Tests: `dlzip161_t.sh` 34 new checks with Info-ZIP's unzip and BusyBox's, 139/139 (107/139 on main);
+  `dlzip161api_t.sh` 62 to 68, 70/70 (64/70 on main, where names were ignored and the whole archive extracted); `arcone165_t.js` (Chromium)
+  18/18 (1/5 on main, its steps stopping at the third), `arcone165_ci.py` (Lite, WebKitGTK) 19/19; in `dlzip-check.yml`. Not done here: the
+  page's window has no Extract to… and the disk's no Add (adding to an archive kept on the disk), a RAR's or a 7-Zip's file is previewed
+  only once extracted, and Extract selected ticks files only (a folder's row has no tick).
 - **Install beside another system no longer refuses its own download** (plan-1.6.5 Part 9, item 4; found by liveinst165-check.yml's qemu job, the
   first check to do such an installation with nothing stood in): besideinst.sh keeps the release in /persist/os/stickdl, and
   `bootfiles.sh verify`, which checks its boot image, did not have that place among the ones it takes images from, so every installation
