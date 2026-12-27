@@ -10,6 +10,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **File Explorer can show hidden files where they are**, dimmed among your own: press Ctrl+H, or right-click an empty place and choose Show hidden files. You can open, copy, rename and move them or put them in the Trash, after a question that names the program they belong to when it is known. Passwords and keys stay locked.
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - Fixed: **A folder you rename, move or put in the Trash in File Explorer keeps its hidden files**, such as a project's .git and .env, and its links. Before, a folder you had opened could leave them behind.
+- Fixed: **Settings and Personalize no longer scroll past the end of a page into empty space.** The page stops where its scroll bar does, and the list of pages on the left scrolls by itself.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
@@ -64,6 +65,8 @@ Every change, newest first, for those who build and check Rudolf OS.
   black screen or too much memory, and wakes for nothing else. `native-compsw.inc`: rudolf-native's side (the health log, the pop-up). Tried with a
   stand-in compositor that is never in a release: compsw165-check.yml.
 
+
+- Fixed: scroll chaining in Settings and Personalize (the owner, 2026-12-26: "dead-space at the bottom of some pages in the settings app that the scroll and scroll-bar are not consistent with"). The window's body (`.sg`) scrolled too when the sidebar was taller than the window (821 px in 558), so the wheel past a page's end moved it up, over up to 263 px of nothing, on all 23 pages. `styles25.css` had the right rule since V25, but `base_v24.html`'s own stands further down and won. Now the sidebar and the page each scroll on their own, on Chromium and Lite (`settings25.js` widens the sidebar by its scroll bar and keeps the chosen page in view) and on Native (`settings.c`: `SIDEB`, `SEDGE`). A native scroll bar that is not needed is hidden (`rudolf-ui.c`: it still took one pixel, a light line). Of the 25 apps opened to look for it, no other has the fault. Tests: `setscroll165_t.js`, `settings_t.js` 2b.
 - **Hidden files where they are** (plan-1.6.5 Part 18, item 1 a, b, c and e; desktop/hid165.js). Show hidden files (the right-click menu of an empty place,
   Ctrl+H; off at first, kept for each account) lists the names that begin with a dot in every folder of the home, dimmed, in their place in the order,
   in every view; what is secret has the lock and says why. They are asked for one folder at a time (fs/list with all=1) and never enter the page's own

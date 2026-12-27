@@ -10,7 +10,11 @@ function setWin(o){const SEC=o.SEC;LAUNCHING=o.app;const W=win(o.name,o.icon,860
  const nav=W.body.querySelector('.sn');let box=W.body.querySelector('.sc');
  /* 1.5.8: each page gets a fresh box, so no page keeps listening once another is shown (Display Properties' input
     handler ran on the Power page and looked for its own controls: "Cannot read properties of null", 2026-11-12) */
- const go=(k)=>{W.sec=k;nav.querySelectorAll('div').forEach(d=>{d.classList.toggle('on',d.dataset.k==k);d.setAttribute('aria-selected',d.dataset.k==k)});{const nb=box.cloneNode(false);box.replaceWith(nb);box=nb}SEC[k][2](box,W);if(o.app=='settings')psLinksIn(k,box);sfootLast(box);box.scrollTop=0;kbFix(box);
+ /* 1.6.5: the sidebar scrolls by itself: as much wider as its scroll bar, so no name in it is cut or wraps; the page chosen is brought into view */
+ const nfit=()=>{const cs=getComputedStyle(nav),b=nav.offsetWidth-nav.clientWidth-parseFloat(cs.borderLeftWidth||0)-parseFloat(cs.borderRightWidth||0);nav.style.flexBasis=b>1&&innerWidth>600?190+b+'px':''};
+ try{const ro=new ResizeObserver(nfit);ro.observe(nav)}catch(e){}
+ const nshow=()=>{const d=nav.querySelector('div.on');if(d&&nav.scrollHeight>nav.clientHeight){const a=d.offsetTop-nav.offsetTop-8,z=a+d.offsetHeight+16;if(a<nav.scrollTop)nav.scrollTop=a;else if(z>nav.scrollTop+nav.clientHeight)nav.scrollTop=z-nav.clientHeight}};
+ const go=(k)=>{W.sec=k;nav.querySelectorAll('div').forEach(d=>{d.classList.toggle('on',d.dataset.k==k);d.setAttribute('aria-selected',d.dataset.k==k)});nfit();nshow();{const nb=box.cloneNode(false);box.replaceWith(nb);box=nb}SEC[k][2](box,W);if(o.app=='settings')psLinksIn(k,box);sfootLast(box);box.scrollTop=0;kbFix(box);
   /* 1.5.9: Search in Settings learns what this page has (also once its parts that are read from the system are in) */
   if(typeof ssHarvest=='function'){const b=box;ssHarvest(k,b);setTimeout(()=>{if(b.isConnected)ssHarvest(k,b)},1500)}};
  W.rt=()=>{nav.querySelectorAll('div').forEach(d=>{d.textContent=SEC[d.dataset.k][0]+'  '+SEC[d.dataset.k][1]});trTree(W.el)};

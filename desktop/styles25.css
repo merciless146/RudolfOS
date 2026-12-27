@@ -218,8 +218,9 @@ html.dark .mmstat,html.dark .netrow .nst,html.dark .lgr{color:var(--mut)}
 html.dark .chip{background:#1e293b;border-color:#334155;color:#e2e8f0}
 html.dark .chip u{color:#94a3b8}
 /* Settings: scroll the content pane, not the whole page, so the navigation stays put and the
-   Apply / Revert footer sticks to the bottom of the window */
-@media(min-width:601px){.sg{overflow:hidden;flex-wrap:nowrap}.sn{overflow-y:auto}.sc{overflow-y:auto;min-height:0;max-height:100%;box-sizing:border-box}}
+   Apply / Revert footer sticks to the bottom of the window. (1.6.5: "div.": base_v24.html's own .sg{overflow:auto} stands further down the page and
+   won, so the whole window scrolled as well: the wheel past a page's end moved it up, over empty space its scroll bar knew nothing of) */
+@media(min-width:601px){div.sg{overflow:hidden;flex-wrap:nowrap}div.sn{overflow-y:auto}.sc{overflow-y:auto;min-height:0;max-height:100%;box-sizing:border-box}}
 
 /* contrast fixes found by the UI sweep */
 .tmtabs.dct{background:#111a2e;border-color:#334155}.tmtabs.dct button.on{background:#0b1220!important}
