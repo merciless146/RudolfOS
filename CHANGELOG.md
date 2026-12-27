@@ -7,7 +7,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
 
 - Changed: **The C: drive is gone on an installed Rudolf OS.** What it held is in your home: your Lua programs, Emu's game archives and Quake's data are in Home's Programs folder, and nothing was copied or lost. Paths read Home/Documents now, and a program or shortcut that names an old C:\ path still opens the same file.
+- New: **File Explorer can show hidden files where they are**, dimmed among your own: press Ctrl+H, or right-click an empty place and choose Show hidden files. You can open, copy, rename and move them or put them in the Trash, after a question that names the program they belong to when it is known. Passwords and keys stay locked.
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. Your home's hidden folders are there to look at, and an administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
+- Fixed: **A folder you rename, move or put in the Trash in File Explorer keeps its hidden files**, such as a project's .git and .env, and its links. Before, a folder you had opened could leave them behind.
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
@@ -39,12 +41,45 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **A folder with thousands of files opens at once in File Explorer**, scrolls smoothly to its end, and the arrow keys no longer stall in it.
 - Changed: **File Explorer says how much room is left on the disk you are looking at**, a USB stick's own while you look at the stick. Before, it counted what the desktop's browser had stored.
 - New: **The columns in File Explorer can be made wider or narrower**: drag the edge of a heading, or double-click it to fit the longest name. Your folders are named as they are on the disk, Documents and not DOCUMENTS.
+- Fixed: **File Explorer can be used by keyboard alone.** Opening a folder no longer leaves the keys dead until you click. Home, End, Page Up and Page Down move in the list, Shift selects everything you pass, typing the first letters of a name jumps to it, and Help lists the rest.
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. So far this is for your own folders; on a USB stick or another drive both are kept, as before.
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
+- Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The compositor's switch, and what happens when it fails, before there is a compositor** (plan-1.6.5 Part 11, item 4; task CS). Nothing of it is
+  in use: `COMP_CORE` in `iso/sys/compswitch.h` is 0, and rudolf-native is the same program byte for byte as without it. The design is in the plan:
+  the order of the switches (`rudolf.nocomp`, `/persist/etc/rudolf-nocomp`, the account's setting `compos`, off by itself after a failure), what a
+  failure is, how long it stays off and how the person is told. `compswitch.h`: `comp_wanted()`, `comp_started()`, `comp_ok()`, `comp_failed()`, and
+  the state in the desktop user's `~/.rudolf-comp`. `compguard.h`: the compositor in a process of its own with a keeper that sees a crash, a hang, a
+  black screen or too much memory, and wakes for nothing else. `native-compsw.inc`: rudolf-native's side (the health log, the pop-up). Tried with a
+  stand-in compositor that is never in a release: compsw165-check.yml.
+
+- **Hidden files where they are** (plan-1.6.5 Part 18, item 1 a, b, c and e; desktop/hid165.js). Show hidden files (the right-click menu of an empty place,
+  Ctrl+H; off at first, kept for each account) lists the names that begin with a dot in every folder of the home, dimmed, in their place in the order,
+  in every view; what is secret has the lock and says why. They are asked for one folder at a time (fs/list with all=1) and never enter the page's own
+  tree, so nothing that saves or compares the home can touch one. A hidden folder opens as a place of the disk; an address such as Home/.config works.
+  Rename, move (cut and paste, a drag) and Move to Trash ask first, by the program's name when it is known, and have Undo; rudolfd (hid=1) decides what stays
+  where it is, and its reason is shown before any question. Onto a drive a first dot becomes _. Everywhere finds them only while they are shown:
+  rudolfd's fs/search takes all=1, in the account's own home alone. The Trash lists the account's hidden files, not the secret ones. With 100,000 hidden files
+  the sign-in and the page's memory do not change. hid165_t.js 38/38, Lite 35/35, Native 37/37 (0.18 % from Chromium's picture), fshid165_t.sh 54/54.
+- **The native desktop's own compositor, designed** (plan-1.6.5 Part 11; docs/compositor-1.6.5.md). No program is changed. How the windows are to be put together on the screen (a thread
+  and a connection of its own, only what can be seen painted, full-screen windows drawn straight, only the shell's own windows painted while locked), what each choice measured, the
+  threats, the order of the pull requests and their tests.
+- **File Explorer by the keyboard** (plan-1.6.5 Part 18, item 5 b, c and d; plan-1.6.4 track A2 item 14; desktop/xkeys165.js). Every redraw replaced the
+  list and dropped the keyboard with it, so after a window, a folder or a tab was opened no key did anything until a click; the part that had it (the
+  list, or the places at the left) has it again after every redraw, a question, a menu, a name typed, and when the window is brought to the front. New keys: Home, End, Page Up and Page Down;
+  Shift with these and the arrows for a range from where it began, Ctrl+Shift to add one; Ctrl to move without choosing, Ctrl+Space to choose or let
+  go, Escape to let go of all; Left and Right in the icon views, where Up and Down go by a row; a name's first letters, typed within a second of each
+  other; Ctrl+L, Alt+D and F4 (the address), Ctrl+Tab and Ctrl+Shift+Tab, F6 (the places and back; Shift+F6 on to the desktop and the taskbar, F6's work
+  before), Ctrl+Shift+N. The same in the home, Recent, a search, a drive (which had only Up and Down) and a chooser (none that changes a file). A
+  screen reader is told the row the keys are at, whether it is chosen, and its number; rows are no longer Tab stops one by one. Going up, the keys are
+  at the folder that was left. Help lists them. xkeys165_t.js 53/53, Lite 46/46, Native 48/48 (0.10 % from Chromium's picture), in xfer-check.yml.
+
+- Fixed: every archive goes to Archive Manager (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 9; `desktop/arcfmt165.js`, called by `files25.js` openPath and Open with, `dl27.js` dlOpen and `apps25a.js` archiveApp): a .TAR had opened in Notepad as its bytes, and so had .TAR.GZ, .TGZ, .GZ, .TAR.XZ, .BZ2, .ZST, and .RAR and .7Z without rudolfd. TAR.GZ, TGZ and GZ are read in the page by the browser's own `DecompressionStream('gzip')`, stopped with nothing kept past the 64 MB a page may unpack, then by the TAR reader (`..` refused, links left out); a .GZ that holds a TAR is that TAR, any other .GZ one file that Extract puts beside it under a free name. A gzip of two members, or with zeros after its end, is read as gunzip reads it (each member's end tried at most at 16 places, the work bounded, so an archive made to be tried at thousands of places is "damaged" at once). TAR.XZ, XZ, BZ2, ZST, LZMA and LZ are said, with the installed Linux app that opens them offered. `iso/qt/shell2/arcformats165_t.js` (Chromium, 30/30; 1/26 before) and `iso/qt/webkit/arcformats165_ci.py` (Lite, the same steps, 30/30), in `dlzip-check.yml`.
+- Fixed: a folder of the home that was opened, then renamed, moved or put in the Trash is renamed on the disk, whole (`desktop/home56.js`: `hdAt`, the `mv` step), so names with a dot and links go with it. The page made it anew from what it knows and took the old one away (into `.Recovered`, kept 7 days; for one in the Trash holding only small files, deleted). A folder in the Trash is in `.Trash` whole and comes back whole, also after signing in again. A folder merged into another by a move (`desktop/xsame165.js`) is taken away only when the disk says that nothing is left in it; otherwise it stays, and that is said. Copying a folder still leaves out what File Explorer does not show. Tests: `hidkeep165_t.js` (25; 8 of them pass on the page as it was), `homeapi_t.sh` 11b.
 - **The shared sign-in to Google, Microsoft and Dropbox, its core** (plan-1.6.5 Part 14, item 1b, step 2 of 4; `iso/sys/rudolf-oauth.c`,
   `rudolfd-oauth-keep.inc`, `rudolfd-oauth.inc`). **Nothing offers it yet, and Rudolf OS has no ID of its own with any of the three: every sign-in answers
   "not registered".** OAuth 2.0 with PKCE and state: the service's page opens in Oracle, the answer comes to 127.0.0.1:905, which only root can open and only

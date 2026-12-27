@@ -586,8 +586,71 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
    no tearing.
 3. **Games and full screen never pay for it**: a full-screen window is left unredirected.
 4. **Never a dead end**: Settings › Display › "Use the desktop's compositor" (on by default), and off by itself if it fails.
+   **Task CS; the design (2026-12-26), built before there is a compositor.** Status: the switch, what happens when it fails and the
+   tests are built (`compsw165-switch`): `iso/sys/compswitch.h`, `compguard.h`, `native-compsw.inc`. The row in Settings is next.
+   - **One constant decides what a build has:** `COMP_CORE` in `iso/sys/compswitch.h`. 0 (now): no compositor; `rudolf-native` is the same
+     program, byte for byte, as without the switch, and Settings does not show the row. 1: it is there and the row shown, off until an
+     account turns it on. 2: on by default. Task CD changes it (1 with the core; 2 is the owner's decision).
+   - **The switches, in the order they count.** The first that says no decides; none can turn on what one before it turned off.
+
+     | switch | who may write it | turns it back on |
+     |---|---|---|
+     | `rudolf.nocomp` (or `=1`) on the kernel's command line | who builds the start-up files, or starts without Secure Boot with options of their own; the boot menu's own text is never taken, as today, so the signed start-up options stay as they are | a start without it |
+     | the file `/persist/etc/rudolf-nocomp`, whatever is in it | root: an administrator in the Terminal, also in Recovery Mode | removing the file |
+     | the account's setting `compos` (Settings › Display) | the account, as every other setting of its own; not chosen, or nobody signed in: the build's default | the row |
+     | off by itself after a failure: one line in `~/.rudolf-comp` | the desktop's own user (`rudolf`), whom no account's programs run as | see below |
+
+     **Why none is a way in, or a way to keep someone out:** each decides only whether the windows are drawn by the compositor or
+     straight by the X server, as today. Neither choice changes who may connect to the X server, who may sign in, what the lock screen
+     covers or what rudolfd answers. The worst a forged or broken state file does is to turn off see-through and fading. It is read
+     whole or not at all (a plain file, the desktop user's own, one name, not writable by others, at most 160 bytes, its one line
+     exactly as written); anything else counts as "off", and it is never followed as a link.
+   - **A process of its own (the owner's to decide, before the core is built).** The compositor is rudolf-native's own code either
+     way, not a program from elsewhere. As a process of its own (forked by `cg_open()` at the top of `main()`), a fault in it, a graphics
+     driver's included, ends only it: the X server undoes a client's redirection when the client goes, and every window is straight on
+     the screen, the desktop and unsaved work untouched. That is what is built and tested here, and costs 0.3 MB of memory for the
+     two processes (measured, Xvfb, 1920x1080). Task CD's design (`docs/compositor-1.6.5.md`, merged as #1583) has a **thread** in the desktop's
+     process instead: simpler to share with, but by its own table (13) a crash ends the shell, and with it the windows whose pages
+     it holds (Notepad, WordPro): not what this item asks. The switch serves both: with `COMP_THREAD` defined, a desktop gone and started again within
+     a start while the compositor ran counts as its crash.
+   - **What counts as a failure, and how it is seen without waking the computer:**
+
+     | what | how it is seen | at the latest after |
+     |---|---|---|
+     | it ends by a fault or an error | the keeper (a small process between the desktop and it) sees its end | at once |
+     | a change is not on the screen, or it is stuck anywhere | the kernel's own timer, set when it wakes, cleared when it sleeps with nothing left to paint: it ends the process | 5 s (3 s from taking the screen to the first picture) |
+     | the screen is black where the windows are not | one look at 64 points, 3 s after a start, their colours forgotten at once; the look has a time limit, so holding the X server is found too | 3 to 6 s |
+     | its own memory over 200 MB, or the kernel ended it for memory (it is marked to go first, before any app) | looked at when it goes to sleep, at most once a second | when it next draws |
+     | the first seconds of a session never confirmed (the computer hung or was switched off) | the state said "started" on the disk before the first window was redirected, and nothing said "right" | the next start |
+
+     Asleep with nothing to paint there is no timer in any of the three processes: none wakes. **Not a failure:** turned off by choice,
+     or refused because another program draws the screen.
+   - **For how long, and how it is tried again.** After one failure: the rest of this start and the whole next start; then tried once
+     by itself. A second failure in a row: off until a person turns it on again in the row, or Rudolf OS is updated (one try). A run
+     that was right for 10 minutes wipes the failures before it. A computer that was only switched off in the first three seconds thus
+     goes without for one start.
+   - **How the person learns it.** A pop-up, kept in the bell's list, never over the lock screen (it waits for the unlock): "The
+     desktop's compositor was turned off. It failed, so the desktop draws without it. Your windows are as they were; only see-through
+     and fading effects are missing. Rudolf OS tries it once more at the start after the next one." The health log says the same with
+     the reason, and at a later start that it is off and why. The kernel's word and root's file are said in the desktop's log only.
+   - **Recovery Mode** has no list of repairs, and always runs the Chromium desktop, so it never needs the compositor off for itself:
+     "Turn off the desktop's compositor" has no place there. There an administrator's Terminal makes the file (`touch
+     /persist/etc/rudolf-nocomp`), and Ctrl+Alt+Backspace (the safe desktop) leaves Native altogether, as before.
+   - **The row (next, task CS step 3), on Native:** "Use the desktop's compositor", under Screen; the state read from the same
+     file (Settings runs as the desktop's user), with the reason and "Try again" after a failure. Turning it on calls `comp_again()`
+     and saves `compos`; rudolf-native starts it with no restart.
+   - **Chromium mode and Lite: the row is not there.** Each is one full-screen browser window that draws its own fades and shadows;
+     there is no compositor to turn off (item 5). Not built, and
+     the Chromium page is not changed; the owner may overrule: the same row in all three, saying "On the Native desktop".
+   - **Tests** (`compsw165-check.yml`), with a stand-in compositor that never reaches a release (`fixtures/compstand.inc`):
+     `compsw165_t.sh` (the rules, the state file, the keeper), `compsw165_out.sh` (each guard taken out: the checks fail),
+     `native_compsw165_t.sh` (rudolf-native with work in a window, and locked), `compsw165_q.py` (the newest beta in QEMU: real starts).
 5. **Lite and Chromium mode unchanged.**
 Who: Claude (Native's window manager), tests against Chromium's pictures as Part 15 lists them.
+
+**Status.** **The design is written** (task CD, 2026-12-26, `comp165-design`): **[docs/compositor-1.6.5.md](compositor-1.6.5.md)**, no program changed. A thread of its own with its own connection to the X server; only
+what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
+section 18 the choices for the owner to overrule. Next, once it is merged: the lock screen by itself (its pull request 1), then the core, off by default. The switch and its fall-back are task CS's.
 
 ### Part 12. Dasher: Rudolf OS's own email app (the owner, 2026-12-21)
 The owner, 2026-12-21: "Would an E-mail service for Rudolf be possible?", then, of the two kinds offered (an app for one's own
@@ -1051,6 +1114,17 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    7.6 ms (7.6), sorting 41 to 48 ms (47), icons 65 to 66 ms (74): the same within the run-to-run spread. Not done: a file's Created stays the
    page's own (rudolfd gives no birth time); another account's files opened by an administrator keep metaScan's dates (no snapshot of theirs).
    9 and 10 are next.
+   **9: built (task A2, 2026-12-27, branch fx165-a2-formats).** Nothing merged since had done it (main fea03483). `desktop/arcfmt165.js`: every
+   archive goes to Archive Manager (files25.js openPath and Open with, dl27.js dlOpen for one kept on the disk, Archive Manager's Open…); a .TAR
+   had opened in Notepad as its bytes, and so had .TAR.GZ, .TGZ, .GZ, .TAR.XZ, .BZ2, .ZST, and .RAR and .7Z without rudolfd. TAR.GZ, TGZ and GZ
+   are read in the page by the browser's own `DecompressionStream('gzip')`, stopped (nothing kept) past item 2's 64 MB, then as a TAR by
+   item 3's reader; a .GZ holding a TAR (its ustar mark) is that TAR, any other .GZ one file that Extract puts beside it (as gunzip). Two members
+   one after another and zeros after the end are read as gunzip reads them (the browsers stop there, WebKit with nothing given: each member's
+   end is found by trying the places it could end, at most 16, the work bounded). TAR.XZ, XZ, BZ2, ZST, LZMA and LZ: "Rudolf OS cannot open .xz
+   archives yet. A Linux app that opens them can: App Store › Linux apps.", or the installed Linux app named with *Open with …*; RAR and 7-Zip
+   without rudolfd say where they open (dlzip61.js DLZ_NO, as before). `arcformats165_t.js` (Chromium) 30/30, 1/26 on main;
+   `arcformats165_ci.py` (Lite, WebKitGTK 2.52) 30/30; both in `dlzip-check.yml`. Not done here: File Explorer's *Extract here* stays ZIP's
+   (item 11's one window); TAR.XZ, 7-Zip and RAR read on the disk by rudolf-unarc for TAR.XZ (rudolfd's requests: item 11). 10 is next.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -1066,13 +1140,23 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    `iso/qt/shell2/xbig164_steps.js`, with the same 500 ms and 50 ms limits.
    From task FC-D (2026-12-25): a folder of over 200,000 items says so in a line above its files in the page (files25.js, `.xpart`); the native
    one has the same words in its status line, and wants the line above the files too.
+   From 9 (fx165-a2-formats, 2026-12-27): rudolf-files opens every archive (.tar, .tar.gz, .tgz, .gz, .tar.xz, .bz2, .zst, .rar, .7z) in Archive
+   Manager, never in a text editor; a type nothing reads yet is said in Archive Manager's words with the Linux app that opens it offered. The test
+   to pass: `iso/qt/shell2/arcformats165_steps.js`'s checks 1 to 21.
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
+   From Part 18's 1 (fx165-hidden-page, 2026-12-26): rudolf-files shows hidden files as the page does: Ctrl+H and a menu row, the same key of the account's
+   (`bd95xhid:<id>`), off at first; asked for one folder at a time (fs/list `all=1`), dimmed in their place, 🔒 for `"bad":"secret"`; renamed, moved and
+   trashed with `hid=1` alone, after the same question and by the same list of programs (`HID_PROG`), rudolfd asked first (GET fs/trash) and its reason
+   shown; never a home/... request for one. The test to pass: `iso/qt/shell2/hid165_steps.js`'s checks.
    From Part 18's item 4 (task FX, 2026-12-26): the status line "N items · N selected · X free of Y" (`dl/space`, or the listing's own "free" and
    "total" on a drive; not known: left out), on one line; the home's own folders by the disk's names (Documents) in the rows, the questions and
    the renaming box; a heading's edge dragged and double-clicked, the widths from `bd95xcol:ID`. The test to pass: the steps of
    `iso/qt/shell2/xlist165_steps.js`. (`files164_t.sh` compares it with the page: red on main since C: went, item 0; these are three more differences.)
+   From Part 18's item 5 b and c (task FX, 2026-12-26): every key of `desktop/xkeys165.js`'s heading, the row the keys are at drawn with a dotted frame
+   when it is not the one chosen, the keyboard back in the list after a folder opened, a menu, a question or a name typed. The test to pass:
+   the steps of `iso/qt/shell2/xkeys165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
@@ -1364,8 +1448,25 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      deny list stay locked whatever the toggle says.
    - d. "Home, with hidden" leaves the sidebar once a to c are in (its 🔒 rows and its test, winec165_t 9 to 14, move to the home's).
    - e. Search (this folder, Everywhere) finds hidden files only while the toggle is on.
-   - f. **Where it stands** (task FH, 2026-12-26): the design (below) and rudolfd's part (c) are built, branch fx165-hidden-rd, for a fresh Claude
-     session's review; nothing in File Explorer asks for it yet. Left: a, b and e with the page's part of c (one PR), then d.
+   - f. **Where it stands** (task FH): the design (below) and rudolfd's part (c) are in main (#1562). **a, b, e and the page's part of c are built**
+     (2026-12-26, branch fx165-hidden-page, `desktop/hid165.js`), for a fresh Claude session's review. **Left:** d.
+     - As built, where the design left it open: the switch is in the right-click menu of an empty place (task FX's toolbar menu may take
+       `HK.item()`); **locked rows cannot be cut, renamed or dropped on**, and rudolfd is asked whether a folder may go before any question is put. A
+       listing is asked for again when fs/watch tells of its folder, after a change made here, at F5, and when the window is used (at
+       most every 5 s): fs/watch does not tell of hidden names, and was not changed.
+     - **fs/search takes `all=1`** (e): the account's own home alone (an administrator's too: never the rest of the disk), only what is
+       hidden, five folders down and 20,000 entries; the secret names are neither named nor entered. The one change in rudolfd here.
+     - A copy: into the home with its name; **onto a drive the first dot becomes _** (rudolfd puts no hidden name on a drive, and still does
+       not), and it is said. A copy leaves out what is secret in a folder.
+     - A file opened is copied into Downloads first, as a drive's is, without its first dot.
+     - The Trash's window names the account's own hidden files (`trash-list?hid=1`), a Linux app's too, never the secret ones.
+     - The page's rule of which types of file may come in (Security settings) is for what comes from outside: it is not asked for a copy of a
+       hidden file of the account's own; the antivirus looks at it as at a download. (Else .bashrc could not be opened or copied at all.)
+     - Measured, 100,000 hidden files at the top of a home, Chromium: the sign-in and the page's memory the same with and without them; the switch on:
+       on the screen 0.3 s after rudolfd's answer, 46 rows made, a draw 0.2 s, an arrow key 1 ms; 32 MB more while that folder is open, given
+       back when it is left. A hidden folder opened (not the home's own) still has every row made, as a drive's: a very full one is slow.
+     - Tests: `hid165_t.js` 38/38, `hid165_ci.py` 35/35 (Lite), `native/hid165_t.js` 37/37 (0.16 and 0.18 % from Chromium's pictures), in
+       `xfer-check.yml`; `fshid165_t.sh` 54/54 (27 to 30: the search; 33: the paths the page uses; its two checks taken out in turn).
    - g. **The design.**
      - **How they are listed (b).** The page's tree (`FS`), its saved copies, its deletions and home56.js's walks go on leaving out every name
        with a dot (hdHid), toggle on or off: a hidden name is never in the tree, so nothing that saves, compares or tidies the tree can write,
@@ -1373,7 +1474,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        the home asks `fs/list?all=1` for that one level and puts the names with a dot into the drawn rows only, as rows of a place on the disk
        (the reference rDir, rOpen and the others use already). An answer that fails draws the folder as without the toggle, with a line that
        says so. They are kept for the pane on the screen, let go when it leaves the folder, and listed again when fs/watch says the folder
-       changed. A hidden folder opens as a place of the disk does (`dev:'hid'`), with the path "Home/.config" and Up to the home's own folder.
+       changed (and as f says). A hidden folder opens as a place of the disk does (`dev:'hid'`), with the path "Home/.config" and Up to the home's own folder.
      - **Which requests change one (c).** `hid=1`, on fs/move, fs/trash, fs/trash-list and fs/trash-restore alone, for the account signed in and in its own
        home alone. A name with a dot may be the new name too (an Undo needs it). Not writing, making, copying into, or deleting for good:
        nothing asked for them, and those requests refuse as before. A change is asked by a click on a row, after the question; the page sends
@@ -1458,6 +1559,17 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      a row**. In a folder of thousands too, where most rows are not made (`xbig165.js` showKey), in Recent, on a drive, and in
      the native desktop's app window. In Chromium mode a key the browser keeps for itself is left alone and Help says so.
    - d. Help's File Explorer page lists the keys.
+   - **b, c and d: built (task FX, 2026-12-26, branch fx165-order-keys).** `desktop/xkeys165.js`. **Left: a**, the path as buttons, its own PR (Ctrl+L, Alt+D
+     and F4 go to the text box of today, Esc puts it back).
+     - **Found on the way, and the reason the keys felt broken:** every redraw replaced the list, and the keyboard was lost with it: after opening a
+       window, a folder or a tab no key did anything until a click. It is kept now over every redraw, in the list and in the places at the left.
+     - All the keys of c, in the home, Recent, a search, a drive (where Alt+arrows, Ctrl+T, W and F did nothing before) and a chooser (which gets none that
+       changes a file). Typing: the same letter again goes to the next name that begins so; é is found with e, й is not и. Up a folder: at the one left.
+     - F6 was the desktop's own (taskbar, desktop, window): in File Explorer it is its places and its list, and Shift+F6 leaves as before.
+     - For a screen reader: the row the keys are at (`aria-activedescendant`), chosen or not, its number of how many; the icon views are a list of options.
+       A row is no longer a stop of its own for Tab (20,000 of them).
+     - Tests: `xkeys165_t.js` 53/53 (1/17 on main, where it cannot go on), `xkeys165_ci.py` 46/46 (Lite), `native/xkeys165_t.js` 48/48 (Native, 0.10 % of the
+       pixels), in `xfer-check.yml`. With 20,000 items an arrow key takes 6 to 7 ms (6 to 7 before), a draw 22 to 29 ms (21 to 28).
 6. **Groups and size** (added 2026-12-26: both others have them).
    - a. **Group by** nothing (as today, and at first), type, modified (Today, Yesterday, Earlier this week, This month, This year, Older) or size, in
      the sort list and the right-click menu; a heading for each group with its count, folded by a click; kept per folder, as the sort is.
@@ -1534,6 +1646,9 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        (Lua, a .BAT) can leave the Trash's entry of a file that is only on the disk pointing at the new one.
      - Tests: `xsame165_t.js` 49/49 (on main it stops at the first question), `xsame165_ci.py` 45/45 (Lite), `native/xsame165_t.js` 46/46 (Native), `homeapi_t.sh` 43 to 45 (the real
        rudolfd). 5,000 small files copied: 11.0 to 11.7 s (main 10.4 to 11.8); one of 2 GB: 1.3 s (main 1.2 to 1.4). 2,000 replaced in a merge: about 25 s against the stand-in.
+   **After it, from its review (2026-12-26): hidden files and links go with a folder.** Built (branch `fix165-hidden-kept`): a folder that is
+   renamed, moved or put in the Trash is renamed on the disk whole, and one merged by a move stays while something is left in it. **Still open:**
+   copying a folder leaves out what File Explorer does not show, without saying so.
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
    copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
    sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.

@@ -132,10 +132,10 @@ function xpickEnter(W,p){const st=W.__xpk;if(!st)return false;
  const nm=W.body.querySelector('.xpk-nm');
  if(st.save){if(nm){nm.value=p.at(-1);st.sync&&st.sync()}return true}
  st.finish([p]);return true}
-/* the keys a chooser keeps: the arrows, Enter, Backspace, Alt+Left, Ctrl+A, Escape; nothing that changes files */
+/* the keys a chooser keeps: moving, choosing and typing a name's first letters (xkeys165.js xkLooks), Enter, Backspace, Ctrl+A, Escape; nothing that changes files */
 function xpickKeys(e,W){if(e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;const k=e.key,c=e.ctrlKey||e.metaKey;
  if(c&&k.toLowerCase()=='a'){const pn=W.__pick.pn(),st=W.__xpk;pn.sel=new Set(W.__pick.rows().filter(r=>isDir(r.v)||!st.match||st.match(r.n)).map(r=>pkey(r.p)));W.__pick.markSel();st.sync();e.preventDefault();return}
- if(/^(Enter|Backspace|Tab|F5|Arrow(Up|Down))$/.test(k)||(e.altKey&&k=='ArrowLeft'))return false;   /* (File Explorer's own) */
+ if(/^(Enter|Backspace|Tab|F5)$/.test(k)||xkLooks(e))return false;   /* (File Explorer's own) */
  e.preventDefault()}
 /* the right-click menu for a chooser: look, do not touch */
 function xpickCtx(x,y,W){const pn=W.__pick.pn();const s=W.__pick.selPaths(),one=s.length==1?s[0]:null;

@@ -30,7 +30,7 @@ function fwCPath(p){const h=fwHomeRoot();if(!h||typeof permOfC!='function')retur
 const fwWins=()=>(typeof wins!='undefined'?wins:[]).filter(W=>W.__fw&&W.el&&W.el.isConnected);
 const fwShown=W=>{const A=W.__fw,t=A.tabs()[A.ti()];return t?t.panes:[]};
 const fwPanes=W=>{const A=W.__fw,t=A.tabs(),i=A.ti();return[...fwShown(W),...t.filter((x,k)=>k!=i).flatMap(x=>x.panes)]};
-function fwOf(pn){if(!pn||pn.special||(pn.filt&&pn.deep))return null;if(pn.remote&&pn.remote.all)return null;   /* (1.6.5: the disk's places: looked at, not followed) */
+function fwOf(pn){if(!pn||pn.special||(pn.filt&&pn.deep))return null;if(pn.remote&&(pn.remote.all||pn.remote.hid))return null;   /* (1.6.5: the disk's places, a hidden folder: looked at, not followed) */
  if(pn.remote)return pn.remote.path?{path:pn.remote.path,grant:pn.remote.grant||''}:null;const p=fwCPath(pn.path);return p?{path:p,grant:''}:null}
 /* the desktop's folder: this page draws the desktop (not an app's own window of the native desktop, but its hidden page, which tells
    the shell: oneapp59.js) */
@@ -75,7 +75,7 @@ function fwDone(s,end){for(const M of [FW.nx,FW.st])if(M.get(s.g)===s)M.delete(s
 const fwLive=f=>{const s=FW.st.get(f.grant);return!!(s&&s.ready&&s.live.has(f.path))};
 /* a name being typed in a File Explorer window: no redraw under it */
 const fwTyping=()=>{const a=document.activeElement;return!!(a&&a.tagName=='INPUT'&&a.closest('.xc'))};
-function fwChanged(g,p){const h=fwHomeRoot();if(!g&&fwUnder(p,h))fwHome(null,p.slice(h.length+1));
+function fwChanged(g,p){const h=fwHomeRoot();if(!g&&fwUnder(p,h)){fwHome(null,p.slice(h.length+1));hidTold(p)}
  for(const W of fwWins())for(const pn of fwShown(W))if(pn.remote&&pn.remote.path==p&&(pn.remote.grant||'')==g)fwRead(W,pn)}
 /* the home read again (home56.js), once for many lines, never while it is being read or written */
 /* (1.6.5, track A2 item 7(c)) a folder that changed (rel: its place in the home): that folder alone read again (one level, as it is

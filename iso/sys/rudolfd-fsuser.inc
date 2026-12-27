@@ -17,7 +17,8 @@
  *                             portions hidden on purpose for security are not included in that"), read only: the hidden files of
  *                             the account's own home, and for an administrator all of PERSIST and the start-up files (/live/media).
  *                             Read as the account's own user, never as root; the places below stay never shown, and are listed by
- *                             name alone, as "secret", so that nobody wonders what takes the space
+ *                             name alone, as "secret", so that nobody wonders what takes the space. fs/search with all=1 looks
+ *                             in the account's own home alone, and names neither what is secret nor what is in it
  *   the home's hidden files   with hid=1 (1.6.5 Part 18, item 1), for the account itself alone: renamed, moved, put in the Trash and
  *                             taken out of it (fs/move, fs/trash, fs/trash-list, fs/trash-restore), nothing else. What is secret,
  *                             any folder that holds it or may come to, and any that holds a place stay where they are (fsu_hid_*)
@@ -708,7 +709,9 @@ static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 			snprintf(d, sizeof d, "%s/.wine/drive_c/windows", h[k]); fsu_add(d, FSU_RO, 0, 0); } }
 	/* (1.6.5) all=1: what is hidden too, to look at and copy from */
 	{ const char *al = qparam(r->query, "all"); if (fsu.kind == 1 && al && !strcmp(al, "1") && (!strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "tree") || !strcmp(op, "hash") || !strcmp(op, "copy"))) {
-		fsu_all = 1; if (fsu_id_admin(fsu.acct)) { fsu_disk = 1; fsu_add(PERSIST, FSU_RO, 0, 2); fsu_add("/live/media", FSU_RO, 0, 2); } } }
+		fsu_all = 1; if (fsu_id_admin(fsu.acct)) { fsu_disk = 1; fsu_add(PERSIST, FSU_RO, 0, 2); fsu_add("/live/media", FSU_RO, 0, 2); } }
+	/* (1.6.5 Part 18, item 1 e) fs/search: the account's own home alone, an administrator's too: never the rest of the disk */
+	  if (fsu.kind == 1 && al && !strcmp(al, "1") && !strcmp(op, "search")) fsu_all = 1; }
 	/* (1.6.5 Part 18, item 1) hid=1: the account's own hidden files changed, by these requests alone (never with all=1, never another account's: above) */
 	{ const char *h = qparam(r->query, "hid"); fsu_hid = fsu.kind == 1 && h && !strcmp(h, "1") && (!strcmp(op, "move") || !strcmp(op, "trash") || !strcmp(op, "trash-list") || !strcmp(op, "trash-restore")); }
 	if (!ro) fsu_share_group();

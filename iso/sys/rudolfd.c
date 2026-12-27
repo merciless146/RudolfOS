@@ -1091,33 +1091,40 @@ static void fs_do(struct req *r, const char *op)
 	else if (!strcmp(op, "search")) {
 		/* 1.5.6: File Explorer's "Everywhere" on a plugged-in drive: names that contain q (any case), at most 3 folder
 		   levels below path and 2,000 entries looked at, so a large drive does not stall it. (1.6.4 Part 20: in any place the
-		   account may read, its home among them, the places never shown left out) */
+		   account may read, its home among them, the places never shown left out)
+		   (1.6.5 Part 18, item 1) all=1, File Explorer's while it shows hidden files: what is hidden in the account's own home, and
+		   that alone (the page has the rest): a name with a dot, or what is in a folder with one. The secret ones are neither named nor
+		   entered. The home's own disk is quick: 5 levels, and 20,000 entries; one that was not looked through whole says so */
 		const char *qq = qparam(r->query, "q");
 		if (!qq || !*qq || strlen(qq) > 200) { reply_err(r->fd, 400, "what to look for?"); return; }
 		char lq[256]; size_t ql = strlen(qq); for (size_t i = 0; i <= ql; i++) lq[i] = tolower((unsigned char)qq[i]);
-		static char stack[256][1100]; static int depth[256]; int sp = 0, seen = 0, n = 0, cut = 0;
+		static char stack[1024][1100]; static int depth[1024]; int sp = 0, seen = 0, n = 0, cut = 0, full = 0;
+		const int MAXE = fsu_all ? 20000 : 2000, MAXD = fsu_all ? 5 : 3, MAXS = fsu_all ? 1024 : 256; int inh = !!strstr(path, "/.");
 		snprintf(stack[sp], sizeof stack[0], "%s", path); depth[sp++] = 0;
 		str s = {0}; sadd(&s, "{\"ok\":true,\"items\":[");
 		size_t base = strlen(path);
 		while (sp && !cut) {
 			sp--; char dir[1100]; snprintf(dir, sizeof dir, "%s", stack[sp]); int dp = depth[sp];
 			DIR *d = opendir(dir); if (!d) continue; struct dirent *e;
+			if (fsu_all && !fsu_fd_ok(dirfd(d), FSU_RO)) { closedir(d); continue; }   /* (what was opened, not what its path was) */
 			while ((e = readdir(d))) {
-				if (e->d_name[0] == '.') continue;
-				if (++seen > 2000) { cut = 1; break; }
+				if (e->d_name[0] == '.' && (!fsu_all || !e->d_name[1] || !strcmp(e->d_name, ".."))) continue;
+				if (++seen > MAXE) { cut = 1; break; }
 				char fp[2200]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name);
-				if (lstat(fp, &st) || S_ISLNK(st.st_mode) || !fsu_listed(fp) || fsu_never(&st)) continue;
+				if (lstat(fp, &st) || S_ISLNK(st.st_mode) || !fsu_listed(fp) || fsu_never(&st) || (fsu_all && fsu_level(fp) < FSU_RO)) continue;
+				if (n >= 1000) { cut = 1; break; }
 				int isd = S_ISDIR(st.st_mode); char ln[256]; size_t l = strlen(e->d_name); if (l > 255) l = 255;
 				for (size_t i = 0; i < l; i++) ln[i] = tolower((unsigned char)e->d_name[i]); ln[l] = 0;
-				if (strstr(ln, lq) && n < 1000) {
+				if (strstr(ln, lq) && (!fsu_all || inh || strstr(fp + base, "/."))) {
 					sadd(&s, "%s{\"p\":", n ? "," : ""); sjson(&s, fp + base + 1);
 					sadd(&s, ",\"dir\":%s,\"size\":%lld,\"mtime\":%lld}", isd ? "true" : "false", (long long)st.st_size, (long long)st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000); n++;
 				}
-				if (isd && dp < 3 && sp < 256 && strlen(fp) < 1090) { snprintf(stack[sp], sizeof stack[0], "%s", fp); depth[sp++] = dp + 1; }
+				if (isd && dp < MAXD && (sp >= MAXS || strlen(fp) >= 1090)) full = 1;
+				else if (isd && dp < MAXD) { snprintf(stack[sp], sizeof stack[0], "%s", fp); depth[sp++] = dp + 1; }
 			}
 			closedir(d);
 		}
-		sadd(&s, "],\"seen\":%d,\"truncated\":%s}", seen > 2000 ? 2000 : seen, cut ? "true" : "false"); reply_json(r->fd, &s);
+		sadd(&s, "],\"seen\":%d,\"truncated\":%s}", seen > MAXE ? MAXE : seen, cut || full ? "true" : "false"); reply_json(r->fd, &s);
 	}
 	else if (!strcmp(op, "trash")) fsut_put(r, path);
 	else if (!strcmp(op, "delete")) {
