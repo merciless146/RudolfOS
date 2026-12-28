@@ -20,7 +20,7 @@ const STEPS = String.raw`(function(){
  const keys=dir=>Object.keys(node(dir)).sort().join('|');
  const am=async before=>until(()=>wins.find(w=>!before.has(w)&&w.body&&w.body.querySelector('.al')&&w.body.querySelector('.stat')),8000);
  const settle=async W=>{const st=W.body.querySelector('.stat');await until(()=>st.textContent&&!/^Reading/.test(st.textContent),15000);return st.textContent};
- const listed=W=>[...W.body.querySelectorAll('.al tbody tr')].map(r=>r.children[1].textContent);
+ const listed=W=>[...W.body.querySelectorAll('.al tbody tr[data-i]')].map(r=>(r.dataset.dir?'📁 ':'📄 ')+r.dataset.path);
  const viaOpen=async p=>{const before=new Set(wins);openPath(p);const W=await am(before);if(!W)return {W:null,said:'',listed:[]};const said=await settle(W);return {W,said,listed:listed(W)}};
  const click=async(W,sel)=>{const st=W.body.querySelector('.stat'),was=st.textContent;W.body.querySelector(sel).click();await until(()=>st.textContent!=was&&!/^Extracting/.test(st.textContent),4000);return st.textContent};
  const fold=(base,k)=>{const D=node(base);const n='ZL165_'+k.toUpperCase();D[n]={};fsSave();return [...base,n]};
@@ -34,7 +34,7 @@ const STEPS = String.raw`(function(){
   ok('1. a ZIP protected by a password, opened from File Explorer: Archive Manager says so at once (it said "could not be read"), its names still listed',r.W&&r.said==SAY&&r.listed.includes('📄 s.txt')&&r.listed.includes('📄 sub/in.txt'),{said:r.said,listed:r.listed});
   let k0=keys(f),s=r.W?await click(r.W,'.ex'):'';
   ok('2. ...Extract all: said again, nothing written',s==SAY&&keys(f)==k0,{s,k:keys(f)});
-  if(r.W){const c=r.W.body.querySelector('.al input[type=checkbox]');c&&(c.checked=true)}s=r.W?await click(r.W,'.es'):'';
+  if(r.W){const c=r.W.body.querySelector('.al tr[data-f] input[type=checkbox]');c&&(c.checked=true,c.dispatchEvent(new Event('change',{bubbles:true})))}s=r.W?await click(r.W,'.es'):'';
   ok('3. ...Extract selected, a file ticked: said, nothing written',s==SAY&&keys(f)==k0,{s,k:keys(f)});r.W&&r.W.close();
   f=fold(base,'part');p=put(f,'PART.ZIP','part');r=await viaOpen(p);
   ok('4. one with some of its files protected: how many said',r.W&&r.said=='This archive is protected by a password (1 of its 3 files). Rudolf OS cannot open password-protected ZIP files yet.',r.said);r.W&&r.W.close();
