@@ -297,4 +297,22 @@ Xvfb, 1920x1080, two processors, no graphics card; `comp165_t.sh` unless said ot
 - **Not done here:** QEMU with a release's own X server (pull request 3), a graphics card (20).
 
 ## 22. Full-screen windows as they were built (2026-12-28)
-QQQ
+Xvfb, 1920x1080, two processors, no graphics card, `comp165full_t.sh` unless said otherwise. QEMU: the newest beta (r2026122815) with an emulated processor, 1280x800, `comp165_q.py`; there everything takes many times as long, so its shares of a processor say only how the two ways compare.
+
+| A window that fills the screen and draws itself 60 times a second | the X server's share of a processor (8 s, three times) | the compositor's |
+|---|---|---|
+| no compositor | 4.6 to 6.6 % | |
+| **with it, drawn straight** | **5.9 to 7.1 %** | **0; woken twice in 5 s, no paint** |
+| with it, painted (as without this pull request) | 15.8 to 21.5 % | 0.6 % |
+
+- **The same screen:** 0 points differ between with and without, with the full-screen window there, with one on the first of two monitors, and after it has gone.
+- **The switches:** a menu's kind of window six times over a full-screen one: twelve switches and nothing seen but the window's own picture, in 50,000 to 74,000 looks at the screen, although what X puts there first is another colour. Closing: the desktop is there as soon as without the compositor.
+- **Two monitors** (Xorg's dummy driver): one full screen while the other is painted 60 times a second; both full screen, no paint; the second taken away and brought back; the screen made larger: the full-screen window drawn straight all along.
+- **The compositor in the build and off** (`COMP_CORE` 1, as it ships), against main, three starts each: 36 requests to the X server in 20 idle seconds (main 36 to 54) and 258 to 264 for a full-screen window in, out, in and gone (main 259 to 263), 17 threads both, woken as often. The keeper alone is there besides: 0.2 MB of its own, woken not once.
+- **rudolf-settings with the row** is 1,150,536 bytes of the 1,153,433 the release allows it, 2,897 left (1,134,216 without): it grows by 4 KB at a time, so the next thing added to Settings may not fit.
+- **In QEMU**, on the release's own X server (modesetting): started, looked at and right; five apps; the same screen with it as after it was ended (0.00 % of the points); a full-screen window drawn straight, no paint in 8 s; the Start menu over it; the lock from it (7,000 looks) and back.
+  With it and without it: scrolling 33 and 23 % of the emulated processor for the X server, the compositor 6; a video 29 and 16, and 11; a letter on the screen after 5.5 and 1.7 ms (the middle one). GitHub's runs of `comp165-check.yml` have a real processor's numbers.
+- **OpenGL:** `glxgears` in a window and full screen (Mesa's software driver): it goes on moving in both, full screen drawn straight.
+- **The desktop's own tests with it on:** titlebeh 16/16, wsbeh 11/11, trans163 5/5, savbeh 7/7, toastbeh 9/9, monbeh whole (two monitors), csd161 56/56, same_t's 23 cases of nine parts, lock165 21/21, comp165 27/27; `comppics165_t.js` part c passes but for full screen, which was not reached here (no video codec), as without it.
+- **AddressSanitizer:** `comp165full_t.sh` through a build with it: nothing reported.
+- **Not known** (20): whether a graphics driver flips a game's frames again after a switch, and how a switch looks on a real screen.
