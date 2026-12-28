@@ -36,6 +36,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-pil python3-numpy gcc xvfb xdotool x11-utils imagemagick ffmpeg faketime libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sh iso/qt/native/fontgrey.sh   # (text drawn as Rudolf OS draws it, for both engines, as same-weekly.yml does: a2/shadow-window 2.04 % without it, 1.92 % with it)
       - name: The emoji font (Twemoji Mozilla, as the OS has it)
         run: |
           sudo mkdir -p /usr/share/fonts/truetype/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/share/fonts/truetype/twemoji/ && sudo fc-cache -f >/dev/null

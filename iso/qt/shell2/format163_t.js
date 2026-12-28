@@ -170,7 +170,7 @@ const S = {stick: stick(), busy: '', post: null, log: [], status: 0, reqs: [], p
   /* ---- 14. the job statuses ---- */
   const run = async (log, status, want) => { S.posts = []; S.stick = stick(); S.busy = ''; S.log = log; S.status = status; S.readyDelay = 0;
     await ev(() => { document.querySelectorAll('.natdlg').forEach(x => x.remove()); window.__d = fmtDlg('sdb', {}); });
-    await wait(400);
+    await p.waitForFunction(() => { const c = document.querySelector('.fdlg .fconf'); return c && !c.hidden }, null, {timeout: 20000});   /* (a fixed 400 ms was sometimes before the drive's answer on a busy runner: the form was filled and pressed before it was there) */
     await ev(() => { const d = document.querySelector('.fdlg'), n = d.querySelector('.fname'), c = d.querySelector('.fconf');
       n.value = 'USB STICK'; n.dispatchEvent(new Event('input', {bubbles: true})); c.value = 'usb stick'; c.dispatchEvent(new Event('input', {bubbles: true}));
       d.querySelector('.fgo').click(); });

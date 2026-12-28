@@ -16,8 +16,8 @@ ACCT = 'uAnnA1b2'; BIG = 2 * 1024 * 1024; HUGE = 9 * 1024 * 1024
 SHARE = '/run/rudolf/shares/1001/0123456789abcdef'; PLACES = ('/media/stick', '/media/two', '/media/fat', SHARE); HOMEP = '/persist/accounts/' + ACCT; REAL = os.environ.get('XSAME_REAL')
 FIRST = ('Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Games', 'Drive C', 'Programs')
 class XSame:
-    def __init__(s, D): s.D = D; s.L = threading.RLock(); s.root = os.path.join(D, 'dh', ACCT); s.set0()
-    def set0(s): s.faults = []; s.log = []
+    def __init__(s, D): s.D = D; s.L = threading.RLock(); s.root = os.path.join(D, 'dh', ACCT); s.tl = threading.local(); s.set0()   # (tl.range: the request's Range, set by same_rd.py)
+    def set0(s): s.faults = []; s.log = []; s.drip = False   # (drip: a file's bytes a MB at a time, as from a slow drive: WebKit takes 17 MB in one piece else; xpause165_steps.js)
     def w(s, p, b, t=None):
         f = os.path.join(s.root, p); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'wb').write(b if isinstance(b, bytes) else b.encode())
         if t: os.utime(f, (t, t))
@@ -65,10 +65,10 @@ class XSame:
         if f and f['do'] in ('full', 'err'): return 507 if f['do'] == 'full' else 500, {'ok': False, 'error': 'the drive is full' if f['do'] == 'full' else 'Input/output error'}
         if f and f['do'] == 'final': return 409, {'ok': False, 'final': True, 'error': 'this drive is full, so nothing more can be kept in its Trash: what is deleted is gone for good'}
         if REAL:
-            r = subprocess.run([REAL, m, w + ('?' + q if q else '')], input=b or b'', stdout=subprocess.PIPE).stdout; hd, _, body = r.partition(b'\r\n\r\n')
+            r = subprocess.run([REAL, m, w + ('?' + q if q else '')], input=b or b'', stdout=subprocess.PIPE, env=dict(os.environ, **({'FSREAL_RANGE': s.tl.range} if getattr(s.tl, 'range', '') else {}))).stdout; hd, _, body = r.partition(b'\r\n\r\n')
             code = int(hd.split(b' ', 2)[1]); typ = [x.split(b':', 1)[1].strip().decode() for x in hd.split(b'\r\n') if x.lower().startswith(b'content-type')]
             if (typ or [''])[0].startswith('application/json') and w != 'fs/read': out = (code, json.loads(body))
-            else: out = ('raw', code, typ[0] if typ else 'application/octet-stream', body)
+            else: out = ('raw', code, typ[0] if typ else 'application/octet-stream', body, {k.lower(): v.strip() for k, _, v in (x.partition(':') for x in hd.decode().split('\r\n')) if k.lower() == 'content-range'})
         else: out = s.fs1(m, w, a, b)
         if f and f['do'] == 'bad' and out[0] == 200:
             with open(s.dfind(a.get('to') or a['path']), 'r+b') as x: x.write(b'?')
@@ -175,6 +175,7 @@ class XSame:
                     if o.get('reset'): s.set0(); s.files(); s.drives()
                     if 'faults' in o: s.faults = o['faults']
                     if o.get('zero'): s.log = []
+                    if 'drip' in o: s.drip = bool(o['drip'])
                     for p, t in (o.get('put') or {}).items(): s.w(p, t)
                     for p in o.get('rm') or []: os.unlink(os.path.join(s.root, p))
                     for p, t in (o.get('dput') or {}).items(): s.dput(p, t)

@@ -38,6 +38,7 @@
 #define CG_MEM_MB 200            /* its own memory (the windows' pictures are the X server's) */
 #define CG_X_REFUSED 3           /* body's return: another compositor, or the X server cannot */
 #define CG_X_MEMORY 71
+#define CG_X_SLOW 72
 
 typedef struct { volatile unsigned frames; volatile long long took; } CgShared;
 static CgShared *CG_SH; static int cg_armed; static long long cg_memt;
@@ -109,7 +110,7 @@ static void cg_child(int (*body)(void))
 static int cg_why(int st)
 {
 	if (WIFSIGNALED(st)) return WTERMSIG(st) == SIGALRM ? CG_SH->frames ? CW_HANG : CW_START : WTERMSIG(st) == SIGKILL ? CW_MEMORY : CW_CRASH;   /* (killed, and not by us: the kernel, out of memory) */
-	return WEXITSTATUS(st) == CG_X_REFUSED ? CW_REFUSED : WEXITSTATUS(st) == CG_X_MEMORY ? CW_MEMORY : CW_ERROR;
+	return WEXITSTATUS(st) == CG_X_REFUSED ? CW_REFUSED : WEXITSTATUS(st) == CG_X_MEMORY ? CW_MEMORY : WEXITSTATUS(st) == CG_X_SLOW ? CW_SLOW : CW_ERROR;
 }
 static void cg_say(int s, char c) { while (send(s, &c, 1, MSG_NOSIGNAL) < 0 && errno == EINTR) {} }
 /* starts one; *end can be read when it has ended, however it did (only it has the other side open) */

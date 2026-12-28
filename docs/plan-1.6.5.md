@@ -556,8 +556,18 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
    to, and its reason was thrown away. Both are mended there; what is checked is unchanged.
 5. **Network (Freebuff; the request exists):** Wi-Fi (the networks, a password, hidden networks), a wired connection shown as
    connected, and "Connected, no internet" (1.6.4 Part 16) where it is; skippable.
+   **Built (2026-12-27, task FS, branch `setup165-network`; waits on the owner's merge).** `desktop/oobe65.js`, the first step after the first sign-in: before
+   "Protect your account", since an authenticator's codes need a right clock and the updates a network. The Wi-Fi is Settings' `wifiPanel` with an
+   option (`lean`: the radios, the country and the saved list left out; the outcome told to the step in place of a notification). A network that asks
+   to sign in first (`netportal63.js`) opens its window, and the setup stands aside while it is open. No new request in rudolfd.
 6. **Time zone and clock (Freebuff):** guessed from the network when one is there (the same lookup Settings › Time uses), else from
    the language; confirmed in one line, changeable from a list.
+   **Built with item 5 (same branch).** *Settings › Time has no such lookup, so there is none here:* asking a server where the computer is would be a new
+   outside service, and nothing is sent unless the person asks. The guess is the zone the computer has, else the keyboard's country, else the
+   language's; the step shows the time there to compare with one's own. **The owner may overrule** (a "Find it from the internet" button, naming its service).
+   The list is the browser's whole list by city and country, the names given as the system's own list has them (`rudolf-power.c` refuses a link).
+   Next keeps it as Settings does (`S.tz`); the everyday account, made later in the setup, begins with it.
+   *For later:* Settings' own list has whole-hour zones only (no India, no Nepal): it could take this one.
 7. **Updates (Claude: the channel and its signature checks unchanged; the page Freebuff's):** stable by default, beta as a choice
    with one line on what it means, automatic security updates on (as Settings has them).
    **Built (2026-12-26, task FS, branch `setup165-updates`; merged 2026-12-27, #1589).** `desktop/oobe65.js`, the step between "Protect your account" and
@@ -672,7 +682,7 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
      covers or what rudolfd answers. The worst a forged or broken state file does is to turn off see-through and fading. It is read
      whole or not at all (a plain file, the desktop user's own, one name, not writable by others, at most 160 bytes, its one line
      exactly as written); anything else counts as "off", and it is never followed as a link.
-   - **A process of its own (the owner's to decide, before the core is built).** The compositor is rudolf-native's own code either
+   - **A process of its own (the owner's answer, 2026-12-27: yes).** The compositor is rudolf-native's own code either
      way, not a program from elsewhere. As a process of its own (forked by `cg_open()` at the top of `main()`), a fault in it, a graphics
      driver's included, ends only it: the X server undoes a client's redirection when the client goes, and every window is straight on
      the screen, the desktop and unsaved work untouched. That is what is built and tested here, and costs 0.3 MB of memory for the
@@ -727,10 +737,12 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
 5. **Lite and Chromium mode unchanged.**
 Who: Claude (Native's window manager), tests against Chromium's pictures as Part 15 lists them.
 
-**Status.** **The design is written** (task CD, 2026-12-26, `comp165-design`): **[docs/compositor-1.6.5.md](compositor-1.6.5.md)**, no program changed. A thread of its own with its own connection to the X server; only
+**Status.** **The design is written** (task CD, 2026-12-26, `comp165-design`): **[docs/compositor-1.6.5.md](compositor-1.6.5.md)**. A process of its own with its own connection to the X server; only
 what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
 section 18 the choices for the owner to overrule. The design is merged (#1583). **The lock screen by itself is built** (its pull request 1, `comp165-lock`, 2026-12-26): no window shown over the lock screen or given its keyboard, asleep only with the lock screen drawn (its section 19; `lock165_t.sh`,
-21 checks). Next: the core, off by default. The switch and its fall-back are task CS's.
+21 checks; merged, #1595). The switch and its fall-back are task CS's (merged).
+**The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21. **No build has it yet**: `COMP_CORE` stays 0, and
+rudolf-native is main's, byte for byte. Next: pull request 3, full-screen windows and games left alone by it, monitors and sizes, in QEMU; with it `COMP_CORE` becomes 1: there, off, and the row in Settings.
 **Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`, follow-up `fb165-comp-pictures-fix`):** `iso/qt/native/comppics165_t.js`
 run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments). Its
 workflow YAML (`.github/workflows/comppics165-check.yml`, already in main after #1609) is in this pull request's body for the owner
@@ -1361,7 +1373,7 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    fits; Add files… and New archive from files… take several files and folders at once (explorerPick, multiple); names already there asked
    about once (Replace, Keep both, Cancel; the old ones go only once the new ones are read and fit); Remove asks, then writes the ZIP without
    the ticked files. Both titles: "Archive Manager - NAME (packed, unpacked)". A name the disk's window cannot send has no tick.
-   `arctree165_t.js` (Chromium) 26/26 (on main 1 of its 24 checks passes and its steps stop at 3), `arctree165_ci.py` (Lite) 27/27, in
+   `arctree165_t.js` (Chromium) 27/27 (on main 1 of its 24 checks passes and its steps stop at 3), `arctree165_ci.py` (Lite) 28 checks since the review, in
    `dlzip-check.yml`; the tests that read the list (arcone165, arcformats165, ziplock165, tarsafe164, zipnames163, zipref164, dlzip61) read a
    row's whole name from its `data-path` now, their checks unchanged but arcone165's 16 (Preview is off with two ticked, as in the disk's
    window). Not done here: Add and Remove for an archive kept on the disk (rudolfd has no request that writes into an archive: a step of its
@@ -1373,6 +1385,7 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
 3. **File Explorer as a native program** (track NF; item 17 of that list): steps 2 to 5. Step 1 is in 1.6.4, built and tested but
    **opened by nothing**; 1.6.4's Native uses the page's File Explorer. Each PR wants a fresh Claude session's review.
    What it must match from task A2's changes (2026-12-25): nothing yet (fx165-a2-lsrace changes no part of File Explorer).
+   What it must match from task FT's (2026-12-27): Pause and Go on in every copy and move, with all of Part 18, item 8 c.
    From 7(c) (fx165-a2-refresh, 2026-12-26): rudolf-files must not walk the whole home to see what changed; it reads again the folders it
    has open (home/list, one level), never those its own fs/watch stream tells about, and takes nothing for deleted from a listing cut short.
    From 8 (fx165-a2-big, 2026-12-26): a folder of 20,000 items shows its first rows at once and scrolls to its end; only the rows in view are
@@ -2086,6 +2099,34 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
    copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
    sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.
+   - a. **Built** (task FT, 2026-12-27, branch ft165-pause): `desktop/xpause165.js` (xpJob, a gate at which every copy and move waits), called by `xfer61.js`, `xsame165.js`, `xswap165.js`,
+     `files25.js` and `deskxfer61.js`. No request of rudolfd's is changed: a large file is read on with a Range, and fs/write's pieces are what they were.
+   - b. **Where it stops:** a file on its way to a drive, after the piece in hand (8 MB or a little more, as the engine hands them over); one on its way into the home, where the reading is; up to 8 MB
+     from drive to drive, after that file; within the home, between two files, or after up to 32 that replace others. Nothing is held open meanwhile, no request, no file, no lock on the save. What was put
+     into the home is written to the disk before the window says "Paused".
+   - c. **What a pause makes likelier**, since hours go by. Once a transfer was paused:
+
+     | Meanwhile | What happens when it goes on |
+     |---|---|
+     | anything at all | a file that was in the middle is compared with its source by SHA-256, a copy too; one that differs is not left there |
+     | the source was changed, or is shorter or longer | said, not copied; a move moves nothing |
+     | another program made a file of that name | not written over (fs/write would), not deleted afterwards; said |
+     | another transfer copies a file of that name to that folder | beside it: two transfers never write to one name (`xpClaim`, in every window) |
+     | a file of a move's original was changed, or one added | everything is copied, the original stays, and that is said |
+     | a person put something into the new folder, or wrote on in a file there, then Cancel | only what the transfer put there goes, as it put it; the rest stays, and that is said |
+     | the drive was taken out | the same as with one running: said, a move's originals are where they were. The same drive in again: it goes on |
+     | something else was cut or copied | it stays on the clipboard |
+
+   - d. **Pause is greyed** while what is there is counted, a large file is copied or compared by rudolfd in one request, and a move's originals are taken away. Compressing and Delete have none.
+   - e. **Signing out, shutting down, or the window closed** ends it as Cancel does, as with one running; the window says the first two. Sleep changes nothing.
+   - f. **Found, not changed** (main has all of it): a move that only runs, never paused, does not look whether its original changed after it was copied, and its Cancel takes the new folder away with
+     what a person put into it meanwhile; the checks in c could be made then too. "Copying 3 items", "1 of 3" and the time left are in English in every language. On Native, closing the File Explorer
+     window a transfer was started in ends the transfer.
+   - g. **Choices for the owner to overrule:** a paused transfer that is signed out of is not asked about, as a running one is not; a move whose original changed keeps the original.
+   - h. Tests: `xpause165_t.js` 35/35 (Chromium; its window in nine languages, both sizes, light and dark), `xpause165_ci.py` 36/36 (Lite), `native/xpause165_t.js` 36/36, `host/xpause165_t.sh`: rudolfd's own
+     answers 3/3, then the page's 35 against them on ext4. In `xfer-check.yml`.
+     Speed, against the stand-in, never paused: 5,000 small files from one drive to another 23.9 s (main 23.9); one of 2 GB 212 s (main 180), one run each on a busy machine, so one of 1 GB again, in
+     turns: 89.5, 77.8 and 104.1 s (main 91.3 and 81.7 s).
 9. **Open in Terminal** in the right-click menu, of a folder and of the empty part of one: the Terminal in that folder. In the home the Linux terminal (Debian, where it is set up), else
    the Command Prompt; the folder's path is handed over as data, never put into a command line (a folder named `$(reboot)` or `; rm -rf` is only a name: a test for each). Where Debian does not see the
    place (a drive it was not given, the disk's own folders), the item is not there. Nothing Debian may reach is widened.

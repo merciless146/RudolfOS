@@ -6,7 +6,7 @@
 // Chromium (arctree165_t.js) and on Lite (iso/qt/webkit/arctree165_ci.py). rudolfd is a stand-in here, in the page (rd replaced), for the
 // disk's window. A module: STEPS is the page's code, as a string (no // comments in the page's code).
 //   await __at165(dir) -> {checks: [[name, ok, detail]...]}  (COUNT checks). The page must have been loaded with window.RUDOLFD set.
-const COUNT = 24;
+const COUNT = 25;
 const STEPS = String.raw`(function(){
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const until=async(f,ms)=>{const t=Date.now();while(Date.now()-t<(ms||10000)){let r=null;try{r=await f()}catch(e){}if(r)return r;await wait(40)}return null};
@@ -77,6 +77,11 @@ const STEPS = String.raw`(function(){
   await until(async()=>!(await zipNames(at)).includes('a.txt'),6000);await until(()=>/file\(s\) in T\.ZIP/.test(W.body.querySelector('.stat').textContent),6000);
   const z1=await JSZip.loadAsync(dataToBlob(node(at)));
   ok('17. ...Remove: the ticked file taken out, every other file kept byte for byte, the list drawn again',!z1.file('a.txt')&&await zipText(at,'b.txt')=='bee'&&await zipText(at,'sub/two.txt')=='two!!'&&(await zipNames(at)).length==4&&!rowOf(W,'a.txt'),await zipNames(at));
+  await mkZip(D,'EMPTY.ZIP',{'a.txt':'aye','b.txt':'bee','empty/':null,'keep/in/':null});const atE=[...at.slice(0,-1),'EMPTY.ZIP'];W.close();W=await openPage(atE);
+  tickRow(W,'a.txt',true);W.body.querySelector('.rm').click();ask=await until(()=>document.querySelector('.arcrmy'),4000);ask&&ask.click();
+  const zE=await until(async()=>{const z=await JSZip.loadAsync(dataToBlob(node(atE)));return !z.file('a.txt')&&z},8000),nE=zE?Object.keys(zE.files).sort():[];
+  ok('17b. ...and an empty folder nobody ticked is still in the ZIP',nE.includes('empty/')&&nE.includes('keep/in/')&&nE.includes('b.txt'),nE);
+  W.close();W=await openPage(at);
   D.ADDS={'ONE.TXT':'one','TWO.TXT':'two',FOLD:{'IN.TXT':'in',DEEP:{'X.TXT':'x'}},'b.txt':'new bee'};fsSave();
   window.arcPickMany=async()=>window.__atPick;window.__atPick=[[...base,'ADDS','ONE.TXT'],[...base,'ADDS','TWO.TXT'],[...base,'ADDS','FOLD']];
   W.body.querySelector('.ad').click();await until(async()=>(await zipNames(at)).length==8,6000);let n=await zipNames(at);
