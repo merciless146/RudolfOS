@@ -1,0 +1,26 @@
+rudolf-system 1
+serial 2026122816
+version 1.6.4.261228
+released 2026-12-28
+expires 2027-01-11
+urgent 0
+chromium 159.0.8154.112
+kernel 6.18.71-rudolf
+notes 1.6.4: A repair of 1.6.4: the lock screen keeps the keyboard, copies and moves in File Explorer lose no files, safe graphics shows the desktop again, Install beside Windows finishes, Settings is not empty after a reset, desktop icons stay, and program icons are only ever pictures.
+datafmt 2
+readsfmt 1-2
+squashfs xz zstd zlib
+L	vmlinuz	13421688	3262495098e0cb41c14720419463828f35c192dd42037df95364cde770dad272	https://github.com/merciless146/RudolfOS/releases/download/r2026122816/vmlinuz
+L	base	386195456	3a799efbfbed6d3f4504e048e25688e7814671a6fd6dccb2d726754f17a34732	https://github.com/merciless146/RudolfOS/releases/download/r2026122816/base.sfs
+L	chromium	149532672	dd589ae34ff52d67e71f91881bddac5c941299f0831b9df219e506559f280103	https://github.com/merciless146/RudolfOS/releases/download/r2026122816/chromium.sfs
+L	desktop	9859072	30e97bb5418e69bb6fc0c30089ff595388924f58471b65f9ce8861eb17387ae4	https://github.com/merciless146/RudolfOS/releases/download/r2026122816/desktop.sfs
+L	modules	106864640	147f33c3dd91d14f3655737e16b254e22aef94642b8572dcf8ab468d7b66de99	https://github.com/merciless146/RudolfOS/releases/download/r2026122816/modules.sfs
+V	base	93548	1431767b2be72220bea64745db2c89578870503ea3e012a46b45924dee5dc3cf	807b39d1fff5e2f7e57894f1f7c071cdb3cef46bf64074273be7746be26a5a2e
+V	chromium	36220	a70aff2b6a7704c78155f399638530a66714d0af6c434b6c509efc958b380252	da3143e0b76e95a8fb9b20d6cd921581143496db9de69f0900a337920b32f7f8
+V	desktop	2387	845dc0a836bd51b2f88d2caae7566d18c5cb63a381d948078ccacfe4ae723720	87740e930fa940e945b466b788c81d6144756377e3b6f6745285f12cd5c1e97d
+V	modules	25884	63728fd8bb97d5608de902afcc3d9ac1aca3ac1818df9ff3b795e379cbc2d36f	aa6505275e92cee6be4301648b1e5555f4e24ca88fba4736e975aca28cdd3780
+S	source	38614800	c1a02be274150362c53dc025ff09ca53971a7782ea8ec236d588768c8531196b	https://github.com/merciless146/RudolfOS/releases/download/r2026122816/rudolf-os-2026122816-source.tar.xz
+C	base	zstd	1048576
+C	chromium	zstd	1048576
+C	desktop	zstd	1048576
+C	modules	zstd	1048576
