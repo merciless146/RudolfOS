@@ -1452,6 +1452,39 @@ async function checkPwLen() {
       ok("PW a new account's password: its hint under its box too", n && n[0] == e[0] && n[1] - e[1] - e[3] == 4 && n[3] == 15, [e, n]) }
     natStop(); await wait(300) }
 }
+// ---- User Settings: Connected services (1.6.5, docs/plan-1.6.5.md Part 14, item 1b, step 4; signin165.js, settings_usr.c oas_row): the row only when rudolfd
+//      says something uses a sign-in, as the page's, light and dark, at the same place after File key; its button asks for the page's window
+async function checkOas() {
+  const row = async () => { natStart('usr'); await until(() => rect('body') && line('page') == 'usr', 20000); await wait(1500); return rect('oasb') };
+  const none = await row(); natStop(); await wait(300); ok('OAS nothing uses a sign-in: no row', !none, none);
+  fs.writeFileSync(path.join(D, 'oauth'), '1');
+  for (const mode of ['light', 'dark']) { const {ctx, p} = await signin(mode); await pgOpen(p, 'usr'); for (let i = 0; i < 8; i++) { await p.clock.runFor(500); await wait(200) }
+    const w = await p.evaluate(() => { const c = document.querySelector('.oassec'); if (!c) return null; const k = document.querySelector('.rksec .rkb').getBoundingClientRect(), b = c.querySelector('.oasb').getBoundingClientRect(), t = c.querySelector('.oast').getBoundingClientRect(); return {dy: Math.round(b.top - k.top), x: Math.round(b.left - k.left), w: Math.round(b.width), h: Math.round(b.height), ty: Math.round(t.top - k.top)} });
+    await row(); await until(() => rect('oasb'), 5000); const bd = rect('body'); for (let i = 0; i < 90; i++) { const r = rect('oasb'); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 480) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click 5`); await wait(200) } await wait(500);
+    const k = rect('rkb'), b = rect('oasb'), t = rect('oast'), n = k && b && t && {dy: b[1] - k[1], x: b[0] - k[0], w: b[2], h: b[3], ty: t[1] - k[1]};
+    ok(`OAS ${mode}: with something that does, the row after File key, its button the page's size and at the page's place`, w && n && ['dy', 'x', 'w', 'h', 'ty'].every(q => Math.abs(w[q] - n[q]) <= 1), [w, n]);
+    await p.evaluate(() => document.querySelector('.oassec').scrollIntoView({block: 'center'})); await wait(300); await p.screenshot({path: path.join(OUT, `oas-${mode}.page.png`)}); sh(`import -window root ${path.join(OUT, `oas-${mode}.nat.png`)}`);
+    click(b); await until(() => lines('act').includes('storgo signins'), 4000); ok(`OAS ${mode}: its button asks for the page's window (storgo signins)`, lines('act').includes('storgo signins'), lines('act').slice(-3));
+    natStop(); await wait(300); await ctx.close() }
+  /* in the native shell, the whole way: Settings' button, the page of one action it opens, Connect, and the address in Oracle */
+  const NAT = process.env.SET_NATIVE; if (!NAT) console.log('SKIP OAS in the native shell: no rudolf-native (SET_NATIVE)'); else {
+    ST.state(D, Object.assign({restore: false}, MODES.light), MORE); const apps = path.join(D, 'apps'); fs.mkdirSync(apps, {recursive: true}); try { fs.unlinkSync(path.join(apps, 'rudolf-settings')) } catch (e) {} fs.symlinkSync(path.resolve(BIN), path.join(apps, 'rudolf-settings')); try { fs.unlinkSync(SF) } catch (e) {}
+    const H = {'X-Rudolf-Token': 'tok160same'}; await fetch(BASE + '/api/test/oauth', {method: 'POST', headers: H, body: JSON.stringify({reset: true, ready: ['google'], offer: ['files']})});
+    const NS = path.join(D, 'nstate'), TEV = path.join(D, 'teval'), nl = k => { try { return fs.readFileSync(NS, 'utf8').split('\n').filter(x => x.startsWith(k + ' ')) } catch (e) { return [] } }; try { fs.unlinkSync(TEV) } catch (e) {} cp.execSync('mkfifo ' + TEV);
+    const said = () => { try { return fs.readFileSync(TEV + '.out', 'utf8').split('\n').filter(Boolean) } catch (e) { return [] } }, ev = async (k, js) => { const n = said().length, fd = fs.openSync(TEV, fs.constants.O_RDWR); fs.writeSync(fd, k + ' ' + js + '\n'); fs.closeSync(fd); await until(() => said().length > n, 3000); return said()[n] || '' };
+    const e = Object.assign(env0(), {HOME: D, RUDOLF_NATIVE_STATE: NS, RUDOLF_NATIVE_TEST_EVAL: TEV, RUDOLF_NATIVE_APPS_DIR: apps, RUDOLF_SET_STATE: SF, RUDOLF_SET_NOSOUND: '1', LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'}), lg = fs.openSync(path.join(OUT, 'native-shell-oas.log'), 'w'), sp = cp.spawn(NAT, ['--size=1280x800', '--draw=soft', '--base=' + BASE], {env: e, stdio: ['ignore', lg, lg], cwd: D});
+    try {
+      await until(() => nl('signin').includes('signin 1'), 40000); await wait(1500); xdo(`type --delay 40 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return'); await until(() => nl('user').includes('user Ann'), 30000); await wait(2500);
+      xdo('key super+i'); await until(() => rect('body') && line('page'), 25000); await wait(1500); const sd = rect('side-disp'); for (let i = 0; i < 40; i++) { const r = rect('side-usr'); if (r && r[1] + r[3] < rect('body')[1] + rect('body')[3]) break; xdo(`mousemove ${sd[0] + 60} ${sd[1] + 200} click 5`); await wait(150) } click(rect('side-usr')); await until(() => line('page') == 'usr', 8000); await wait(1500);
+      const bd = rect('body'); for (let i = 0; i < 90; i++) { const r = rect('oasb'); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + bd[3] - 60) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click 5`); await wait(200) } await wait(400); click(rect('oasb'));
+      const up = await until(async () => /true/.test(await ev('do-storgo', "String(typeof wins!='undefined'&&!!(OA.main&&OA.main.__oas165&&document.querySelector('.oas165c')))")), 30000);
+      ok("OAS in the native shell: the button opens the page's window", up, [nl('client'), lines('act').slice(-2)]);
+      await ev('do-storgo', "document.querySelector('.oas165c').click();1"); const at = await until(async () => { const x = await ev('browser', 'decodeURIComponent(location.hash)'); return /905\/begin\/[0-9a-f]{32}/.test(x) && x }, 30000);
+      ok('OAS ...Connect opens the address in a window of Oracle, and the window waits', at && /true/.test(await ev('do-storgo', "String(!!document.querySelector('.oas165q'))")), [at, nl('client')]);
+      sh(`import -window root ${path.join(OUT, 'oas-shell.png')}`)
+    } finally { sp.kill(); await wait(500) } }
+  fs.unlinkSync(path.join(D, 'oauth'));
+}
 const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')));
 /* 1.6.4 (plan-1.6.4 Part 16, item 3): SET_NOINET=refused|nodns|noroute|timeout: rudolfd says connected, no internet (net's and net/portal's
    "portal": "none" with that reason): Settings › Network's line at its top, with Check again (noinet64.js, settings_net.c noinet_part) */
@@ -1518,6 +1551,7 @@ if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {sta
   if (only('checklist') || only('sec-checklist')) await checkSec();
   if (only('checklist') || only('health-checklist')) await checkHealth();
   if (only('checklist') || only('pwlen-checklist')) await checkPwLen();
+  if (only('checklist') || only('oas-checklist')) await checkOas();
   if (only('memory')) await memory();
   await BR.close();
   fs.writeFileSync(path.join(OUT, 'summary.tsv'), rows.map(r => r.join('\t')).join('\n') + '\n');

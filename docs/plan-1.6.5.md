@@ -1157,7 +1157,7 @@ service's `own`), `rudolf-portal`'s `oauth-own-SERVICE` keys, `desktop/ownid165.
   whether mail with Google needs its API enabled (Part 12, before Dasher's guide says anything).
 - **Rudolf OS's own IDs** (the first choice above): the owner puts them in the GitHub secret **`OAUTH_CLIENTS`** of the "release" environment, a line each: `google ID SECRET`, `microsoft ID`,
   `dropbox ID`. The release's build checks them and writes them into the image; without the secret the image's list is empty, as today. A line that is not right stops the build, said by its number only.
-- **Nothing opens the window yet.** The page's list (`winapi.py`) has `oauth` and `oauth/own` now; `oauth/start` and the rest stay refused until step 4.
+- **Nothing opens the window yet** (step 4 does). The page's list (`winapi.py`) has `oauth` and `oauth/own` now; `oauth/start` and the rest stay refused until step 4.
 - **Tests:** `oauth165_t.sh` (68, and 20 with a protection taken out in turn), its `OA_WEB=1` (12), `ownid165_t.js` on Chromium (16), Lite and Native (16 each; Native's picture within 0.9 % of
   Chromium's); the workflow "Shared sign-in".
 
@@ -1165,6 +1165,34 @@ Read for step 3, beside the pages below: Google: [getting started](https://suppo
 Microsoft: [return addresses](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url), [the manifest's old and new format](https://learn.microsoft.com/en-us/entra/identity-platform/azure-active-directory-graph-app-manifest-deprecation),
 [registering](https://learn.microsoft.com/en-us/graph/auth-register-app-v2), [the code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow). Dropbox: [OAuth guide](https://docs.dropboxapi.com/dropbox-api/docs/oauth),
 [token/revoke](https://docs.dropboxapi.com/dropbox-api/api-reference/user-endpoints/auth/token-revoke), [authorization](https://docs.dropboxapi.com/dropbox-api/docs/get-started/authorization).
+
+##### Step 4 as it was built: the screens (Claude, 2026-12-27)
+Its files: `desktop/signin165.js` (the window "Connected services", in nine languages), the row in Settings › User Settings that opens it (the page's, there, and the native one,
+`iso/sys/apps/settings_usr.c` `oas_row`, by "storgo signins", which is in `rudolf-native.c`'s own list), `rudolf-oauth.c`'s pages in the desktop's language, and the two engines' part (`iso/shell/shell.js` `oaTab`, `rudolf-webkit.c` `oa_tab`).
+- **One switch, and it is off: `OAUTH_OFFER` in `rudolfd-oauth.inc`**, `""` today. A sign-in that nothing uses would be a lasting key to somebody's files or mail for no reason, so the list says
+  what is offered (`GET oauth?offer=1`), Settings has no row while that is nothing, and the keeper itself refuses to begin one (409 `unused`), whoever asks. **Part 14's item 6 makes it `"files"`,
+  Part 12's item 2 `"files mail"`**; nothing else has to change for the screens, but `setsearch59_t.js --write` then finds the row's label for Search in Settings.
+- **What a person sees:** each service with files and email apart and what each permission allows ("Lets apps see, add, change and delete every file in this Google Drive"), whose account is
+  connected, "Sign in again" when the service wants it, Disconnect (asked first; then what the service was told, and where to take the permission back by hand when it was not told), "Use my own ID"
+  (step 3's window), and each way a sign-in can end in words of its own. "Is this your account?" has No under the keyboard. The name is shown as text, never as markup, kept apart from the
+  text's direction, and kept nowhere in the page's storage. Closing the window in the middle gives the sign-in up.
+- **The page's requests:** `oauth/start`, `wait`, `keep`, `cancel` and `remove` are in its list now (`winapi.py`); the native Settings asks only `oauth?offer=1`.
+- **Oracle's firewall:** with "Trusted sites only" the sign-in cannot be done: the services lead over several sites, and the answer comes back to 127.0.0.1 or localhost, which no list takes. It is
+  said before anything begins, with what to do (an administrator allows all sites while connecting; what is connected goes on afterwards, since renewal does not go through Oracle). The firewall
+  itself is not changed. The same for "Block all", a blocked site, and no network.
+- **Oracle's password manager:** a tab that comes to `127.0.0.1:905/begin/` or `localhost:905/begin/` gets no password script until the answer is back at `/signin/` or the person goes elsewhere by
+  hand, in the Chromium shell and on Lite. So nothing of Rudolf OS's reads a password typed at the service in a sign-in, and none is offered to be kept or filled there. Oracle's other
+  scripts (its keys, a link's address under the mouse) stay, and read nothing that is typed. A pop-up the service opens is a tab of its own and is not covered.
+- **An account taken away:** said once it is done, in Settings' own answer, when sign-ins are offered: the services still list the app, and its owner can remove it there. (The design wanted it in the dialog; there
+  is none: the accounts are marked and Apply does it.)
+- **Where a person takes a permission back:** Google `myaccount.google.com/linkedapps` and Dropbox `www.dropbox.com/account/connected_apps` are from their own help pages. Microsoft's `account.microsoft.com/privacy/app-access`
+  is from an answer in Microsoft's forum, not its documentation, and is for personal accounts; a work or school account has `myapplications.microsoft.com` **(to check at the first real sign-in)**.
+- **Tests:** `oauth165_t.sh` (91, 21 of them with a protection taken out in turn), its `OA_WEB=1` (17: Lite's real tabs, rudolf-webkit itself, are new, and the password typed at the service looked for) and `OA_WEB=mut`
+  (3: with the engines' part taken out it is read), `signin165_t.js` on Chromium (21), Lite (18) and Native (18; its picture within 0.8 % of Chromium's), `settings_t.sh oas-checklist` (7, the last two in the native shell: the button, the window, Connect, the address in Oracle); the workflow "Shared sign-in".
+- **Not done, and whose it is:** a real service (the owner's first registration); Part 14 and Part 12 turn the switch.
+
+Read for step 4: Google: [linked apps](https://support.google.com/accounts/answer/13533235?hl=en). Dropbox: [connected apps](https://help.dropbox.com/integrations/third-party-apps). Microsoft:
+[personal accounts (forum)](https://learn.microsoft.com/en-us/answers/questions/2168621/how-do-i-revoke-a-3rd-party-app-able-to-use-my-mic), [work or school](https://support.microsoft.com/account-billing/edit-or-revoke-application-permissions-in-the-my-apps-portal-169be2b4-ee26-4338-aea8-d19bb2f329ee).
 
 **The steps after this one:** 2, the sign-in itself (`rudolf-oauth`, the keeper, `oauth/*`, the stand-ins); 3, "Use my own ID" and its three guides;
 4, the screens. A PR each, each reviewed by a fresh Claude session. Until Part 14 or 12 uses it, nothing offers it.
@@ -2108,8 +2136,8 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 4. **Part 1**: full measured boot. Not before a stable release has carried 1.6.4's PCR 7 step. If that is not out yet, go on with 5.
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
    computer only, the token in the keyring, renewed and given back; "Use my own ID". Reviewed by a fresh Claude session.
-   *Status, 2026-12-27 (task SI): steps 1 and 2 of 4, the design and the sign-in itself, are merged (#1552, #1579; reviewed). Step 3, "Use my own ID", is
-   built and waits on the merge of its PR; nothing opens it yet ("Step 3 as it was built", at Part 14's end). Next: step 4, the screens.*
+   *Status, 2026-12-27 (task SI): steps 1 to 3 of 4, the design, the sign-in itself and "Use my own ID", are merged (#1552, #1579, #1591; reviewed). Step 4, the
+   screens, is built and waits on the merge of its PR; its one switch is off until Part 14 or Part 12 uses a sign-in ("Step 4 as it was built", at Part 14's end).*
 6. **Part 14**, items 2 to 7. Before Dasher: it is smaller, and File Explorer's Cloud is there already.
 7. **Part 12, Dasher**: item 1 with item 8's test server, 3, 4 and 5 (before any real account in a beta), then 6 and 7; 6b
    (end-to-end encryption) last, reviewed by a fresh Claude session: Google's review need not wait for it. Items 5 to 7 of this list come before the speed work because Google's review can only be asked for when both work.

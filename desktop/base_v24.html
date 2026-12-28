@@ -2058,6 +2058,9 @@ try{const c=JSON.parse(localStorage.getItem('bd95cells')||'{}');if(c.WordPad){c.
 /* ===== language support ===== */
 const LANGS=[['en','English','en-US'],['es','Español (Spanish)','es-ES'],['pt','Português (Portuguese)','pt-BR'],['fr','Français (French)','fr-FR'],['de','Deutsch (German)','de-DE'],['ru','Русский (Russian)','ru-RU'],['zh','中文 (Chinese)','zh-CN'],['ja','日本語 (Japanese)','ja-JP'],['ko','한국어 (Korean)','ko-KR']];
 const I18N_ROWS=`Oracle Browser|Navegador Oracle|Navegador Oracle|Navigateur Oracle|Oracle-Browser|Браузер Oracle|Oracle 浏览器|Oracle ブラウザ|Oracle 브라우저
+Connected services|Servicios conectados|Serviços conectados|Services connectés|Verbundene Dienste|Подключённые службы|已连接的服务|接続済みサービス|연결된 서비스
+Connected services…|Servicios conectados…|Serviços conectados…|Services connectés…|Verbundene Dienste…|Подключённые службы…|已连接的服务…|接続済みサービス…|연결된 서비스…
+Google, Microsoft and Dropbox accounts that apps on this computer may use.|Cuentas de Google, Microsoft y Dropbox que las apps de este equipo pueden usar.|Contas do Google, da Microsoft e do Dropbox que os apps deste computador podem usar.|Comptes Google, Microsoft et Dropbox que les applications de cet ordinateur peuvent utiliser.|Konten bei Google, Microsoft und Dropbox, die Apps auf diesem Computer verwenden dürfen.|Учётные записи Google, Microsoft и Dropbox, которыми могут пользоваться приложения на этом компьютере.|此计算机上的应用可以使用的 Google、Microsoft 和 Dropbox 账户。|このコンピューターのアプリが使える Google、Microsoft、Dropbox のアカウントです。|이 컴퓨터의 앱이 쓸 수 있는 Google, Microsoft, Dropbox 계정입니다.
 WOS Galaxy Map|WOS Mapa galáctico|WOS Mapa da galáxia|WOS Carte galactique|WOS Galaxiekarte|WOS Карта галактики|WOS 星系图|WOS 銀河マップ|WOS 은하 지도
 BlockLua Builder|Constructor BlockLua|Construtor BlockLua|Constructeur BlockLua|BlockLua-Editor|Конструктор BlockLua|BlockLua 构建器|BlockLua ビルダー|BlockLua 빌더
 File Explorer|Explorador de archivos|Explorador de arquivos|Explorateur de fichiers|Datei-Explorer|Проводник|文件资源管理器|エクスプローラー|파일 탐색기
@@ -2639,9 +2642,10 @@ async function usrApplyCore(o){const {nn,p1,p2,cn,cp1,cp2,cr}=o,pr=o.pr,pdel=o.p
   /* 1.6.4 (docs/plan-1.6.4.md Part 12, step 2): rudolfd's permission for the change, with the password this form already has (core25.js freshAcct) */
   let ph='',ch='';for(const[x,own]of[[p1,1],[wc?cp1:'',0]])if(x){const w=typeof pwNew=='function'?await pwNew(x):{h:await hsh(x)};if(w.e)return no('Nothing was changed. '+w.e);if(own)ph=w.h;else ch=w.h}
   {const need=(pr.size||pdel.size||wc)?'accounts/change':p1?'accounts/own':'';if(need&&typeof freshAcct=='function'){const fr=await freshAcct(need,USER.n,o.op);if(fr!==true)return no('Nothing was changed: '+fr)}}
+  const oas=pdel.size&&typeof oasOffer=='function'?await oasOffer().catch(()=>[]):[];   /* (1.6.5 Part 14: signin165.js; asked before anything changes) */
   const was=USER.r,msg=[];if(nn){logEvt('sys',`${USER.n} renamed to ${nn}`);USER.n=nn;msg.push('User name is now "'+nn+'".')}if(p1){USER.h=ph;typeof homeRekey=='function'&&await homeRekey(p1);msg.push('Password updated.')}
   pr.forEach((r,a)=>{a.r=r;logEvt('sys',`${USER.n} set ${a.n} to ${r}`)});if(pr.size)msg.push('Permissions updated.');
-  if(pdel.size){ACCTS=ACCTS.filter(a=>!pdel.has(a));msg.push('Account'+(pdel.size>1?'s':'')+' removed.')}
+  if(pdel.size){ACCTS=ACCTS.filter(a=>!pdel.has(a));msg.push('Account'+(pdel.size>1?'s':'')+' removed.');if(oas.length)msg.push(T_('Services that account was connected to still list the app: its owner can remove it at Google, Microsoft or Dropbox.'))}
   if(wc){ACCTS.push(typeof acctNew=='function'?await acctNew(cn,cp1,cr,ch):{n:cn,h:ch,r:cr});logEvt('sys',`${USER.n} created ${cr} account ${cn}`);msg.push('Account "'+cn+'" created as '+(cr=='admin'?'Admin':'User')+'.')}
   saveUser();userUI();return{ok:true,m:'Saved. '+msg.join(' '),reshow:!!(USER.r!=was||pdel.size||wc)}}
 /* (1.6.3) the native Settings' Apply, handed over: the accounts named by their place in the list and their name, as the native form showed

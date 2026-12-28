@@ -41,6 +41,8 @@ def id_token(s, nonce, cid):
     if m == 'twice': return b64(b'{}') + '.' + b64((json.dumps(c)[:-1] + ',"sub":"another"}').encode()) + '.c2ln'
     return b64(b'{"alg":"none"}') + '.' + b64(json.dumps(c).encode()) + '.c2ln'
 
+# (a password typed at the service, for the engines' test: Oracle's own password manager must not see it there: W.; /pwpage: the same form with no sign-in, where it does)
+PWFORM = '<form onsubmit="return false"><input type=email value="ann@example.org"><input type=password value="typed-at-the-service"><button>Sign in</button></form>'
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     def log_message(self, *a): pass
@@ -53,6 +55,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         h = self.headers.get('Host', ''); u = U.urlsplit(self.path); q = U.parse_qs(u.query, keep_blank_values=True)
         s = {('accounts.google.com', '/o/oauth2/v2/auth'): 'google', ('login.microsoftonline.com', '/common/oauth2/v2.0/authorize'): 'microsoft', ('www.dropbox.com', '/oauth2/authorize'): 'dropbox'}.get((h, u.path))
+        if u.path == '/pwpage': return self.out(200, '<!DOCTYPE html><title>Stand-in</title>' + PWFORM + '<script>setTimeout(()=>document.forms[0].requestSubmit(),900)</script>', 'text/html')
         if not s: log(f'GET {h}{u.path} ?'); return self.out(404, {'error': 'notfound'})
         g = lambda k: q.get(k, [''])[0]; m = mode(s); log(f'GET {h}{u.path} client={"own" if g("client_id") == OWN[s][0] else "ours"} scope={g("scope")} prompt={g("prompt")} ref={self.headers.get("Referer", "")}')
         ru = g('redirect_uri'); p = U.urlsplit(ru); why = None
@@ -74,7 +77,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if m == 'serr': a = {'error': 'server_error', 'error_description': '<script>x</script>', 'state': g('state')}
         yes = ru + '?' + U.urlencode(a)
         if m == 'page':   # (a page with a button, as a person sees it; it presses it itself, for the engines' test)
-            return self.out(200, '<!DOCTYPE html><title>Stand-in</title><a id=yes href="' + yes.replace('&', '&amp;') + '">Allow</a><script>setTimeout(()=>document.getElementById("yes").click(),300)</script>', 'text/html')
+            return self.out(200, '<!DOCTYPE html><title>Stand-in</title>' + PWFORM + '<a id=yes href="' + yes.replace('&', '&amp;') + '">Allow</a><script>setTimeout(()=>document.forms[0].requestSubmit(),900);setTimeout(()=>document.getElementById("yes").click(),1300)</script>', 'text/html')
         self.out(302, '', 'text/html', [('Location', yes)])
     def do_POST(self):
         n = int(self.headers.get('Content-Length') or 0); body = self.rfile.read(n).decode('latin1'); h = self.headers.get('Host', ''); u = U.urlsplit(self.path); ct = self.headers.get('Content-Type')
