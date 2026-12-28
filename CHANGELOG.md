@@ -21,7 +21,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
-- Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw.
+- Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw. A window's shadow no longer stays on the desktop when you switch to another workspace.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **On the Native desktop, the volume, network and quick settings pop-ups open at once even when the computer is busy**, and the volume slider keeps up with the mouse.
 - Fixed: **On the Native desktop, the password can be typed right away when the screen locked by itself with a pop-up or a menu open.** Before, the typing went nowhere until a click.
@@ -65,7 +65,6 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Security: **On the Native desktop, an app that opens a window while the screen is locked no longer gets what you type there**, so your password goes to the lock screen alone, and no app's window lies over it. The computer also no longer goes to sleep with your desktop still on the screen.
 - Fixed: **On a computer with a hard disk that turns, programs start and folders mostly open much sooner while something else is copying or saving a large file.** The copy itself takes a little longer. Nothing changes on an SSD.
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
-- Fixed: **On the Native desktop, a window's shadow no longer stays on the desktop when you switch to another workspace.**
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
