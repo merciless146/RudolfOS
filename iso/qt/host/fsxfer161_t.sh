@@ -50,6 +50,12 @@ o=$(t "POST fs/write?path=/media/sdc1/b2.bin&part=0 <$T/p1" "POST fs/write?path=
 ok "11. ...a piece where none ended is refused (409), and the file is not there" "$(echo "$o" | sed -n 2p | grep -q ' 409 ' && [ ! -e /media/sdc1/b2.bin ] && echo 1)" "$o"
 o=$(t "POST fs/write?path=/media/sdc1/b3.bin <$T/p12")
 ok "12. a whole write as before" "$(cmp -s $T/p12 /media/sdc1/b3.bin && hs "$o" '"size":1500' && echo 1)" "$o"
+# (the repair of 1.6.4: new=1, File Explorer's Upload: never over what is there, a hidden file, a folder or a link either; without it, a save as before)
+echo old > /media/sdc1/up.txt; echo sec > /media/sdc1/.env; mkdir /media/sdc1/updir; ln -s /media/sdc1/up.txt /media/sdc1/uplink; chown -hR 1000:1000 /media/sdc1
+o=$(t "POST fs/write?new=1&path=/media/sdc1/up.txt <$T/p12" "POST fs/write?new=1&path=/media/sdc1/.env <$T/p12" "POST fs/write?new=1&path=/media/sdc1/updir <$T/p12" "POST fs/write?new=1&path=/media/sdc1/uplink <$T/p12")
+ok "12b. new=1 onto a name that is there: refused, nothing of it changed, no temporary file left" "$([ "$(echo "$o" | grep -cE ' (409|403) ')" = 4 ] && [ "$(cat /media/sdc1/up.txt)" = old ] && [ "$(cat /media/sdc1/.env)" = sec ] && [ -L /media/sdc1/uplink ] && [ -z "$(ls -a /media/sdc1 | grep 'up.*rudolf-tmp\|env.rudolf-tmp')" ] && echo 1)" "$o $(ls -a /media/sdc1)"
+o=$(t "POST fs/write?new=1&path=/media/sdc1/up2.txt <$T/p12" "POST fs/write?path=/media/sdc1/up.txt <$T/p12")
+ok "12c. ...a free name is written; without new=1 a file is saved over as before" "$(cmp -s $T/p12 /media/sdc1/up2.txt && cmp -s $T/p12 /media/sdc1/up.txt && echo 1)" "$o"
 # dl/file to=copy: a large download kept on the disk, copied as a file of its own, in the account's own folder
 o=$(t "POST dl/file?name=BIG.ISO&from=home&to=copy&as=BIG%20-%20COPY.ISO&acct=u-ann")
 ok "13. dl/file to=copy: a file of its own beside it, named as asked" "$(hs "$o" '"path":"/home/rudolf/Downloads/.accounts/u-ann/BIG - COPY.ISO"' && cmp -s /home/rudolf/Downloads/.accounts/u-ann/BIG.ISO "/home/rudolf/Downloads/.accounts/u-ann/BIG - COPY.ISO" && echo 1)" "$o"

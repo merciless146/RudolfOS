@@ -1043,7 +1043,10 @@ static void fs_do(struct req *r, const char *op)
 			if (w != (ssize_t)r->blen) { unlink(tmp); reply_err(r->fd, 500, e == ENOSPC ? "write failed (drive full?)" : "write failed"); return; }
 			str s2 = {0}; sadd(&s2, "{\"ok\":true,\"message\":\"piece\",\"size\":%lld}", off + (long long)r->blen); reply_json(r->fd, &s2); return; }
 		fsync(f); close(f);
-		if (w != (ssize_t)r->blen || rename(tmp, path)) { unlink(tmp); reply_err(r->fd, 500, "write failed (drive full?)"); return; }
+		/* (the repair of 1.6.4: new=1, File Explorer's Upload: never over a file that is there; the kernel itself refuses the name) */
+		const char *nw = qparam(r->query, "new"); int fresh = nw && !strcmp(nw, "1");
+		if (w != (ssize_t)r->blen || (fresh ? dl_renameat(AT_FDCWD, tmp, AT_FDCWD, path) : rename(tmp, path))) { int e = errno; unlink(tmp);
+			if (fresh && w == (ssize_t)r->blen && e == EEXIST) reply_err(r->fd, 409, "something with that name is already there"); else reply_err(r->fd, 500, "write failed (drive full?)"); return; }
 		const char *mt = qparam(r->query, "mtime"); if (mt && atoll(mt) > 0) { struct timespec ts[2] = {{atoll(mt) / 1000, (atoll(mt) % 1000) * 1000000}, {atoll(mt) / 1000, (atoll(mt) % 1000) * 1000000}}; utimensat(AT_FDCWD, path, ts, 0); }
 		{ struct stat st2; str s2 = {0}; if (!stat(path, &st2)) { sadd(&s2, "{\"ok\":true,\"message\":\"saved\",\"mtime\":%lld,\"size\":%lld}", (long long)st2.st_mtim.tv_sec * 1000 + st2.st_mtim.tv_nsec / 1000000, (long long)st2.st_size); reply_json(r->fd, &s2); } else reply_ok(r->fd, "saved"); }
 	} else if (!strcmp(op, "mkdir")) { if (mkdir(path, 0775) && errno != EEXIST) reply_err(r->fd, errno == EACCES || errno == EPERM ? 403 : 500, strerror(errno)); else reply_ok(r->fd, "created"); }
