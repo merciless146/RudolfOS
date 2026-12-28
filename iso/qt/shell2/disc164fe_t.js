@@ -45,7 +45,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const openX = async () => { await q("(()=>{wins.slice().forEach(w=>{try{w.close()}catch(e){}});explorer();return 1})()"); await wait(400) };
   const side = () => q("(()=>{const W=wins.find(w=>w.app=='explorer');if(!W)return 'no window';return [...W.body.querySelectorAll('.xside .xsi')].map(d=>({t:d.querySelector('span').textContent,title:d.title,ej:!!d.querySelector('.xej'),boot:!!d.dataset.boot}))})()");
   const row = async lab => (await side()).find(r => r.t == lab);
-  const why = () => q("(()=>{const W=wins.find(w=>w.app=='explorer');if(!W)return '';const w=W.body.querySelector('.xside .xwhy');return w?w.textContent:''})()");
+  const why = () => q("(()=>{const W=wins.find(w=>w.app=='explorer');if(!W)return '';const w=W.body.querySelector('.xside .xsh.why');return w?w.title:''})()");
   const click = async lab => q(`(()=>{const W=wins.find(w=>w.app=='explorer');const d=[...W.body.querySelectorAll('.xside .xsi')].find(x=>x.querySelector('span').textContent==${JSON.stringify(lab)});if(!d)return 0;d.click();return 1})()`);
   const stat = () => q("(()=>{const W=wins.find(w=>w.app=='explorer');return W?W.body.querySelector('.stat').textContent:''})()");
 
