@@ -69,7 +69,7 @@ try:
     start(); h = P(host()); bad = [P(m) for m in (host(size=17), host(size=1), host(mode='K<b>'), {k: v for k, v in host().items() if k != 'mode'})]
     ok('refused: 17 or 1 seats, an odd kind of battle or none', all(b.last.get('why') == 'bad' and b.closed for b in bad), [b.raw for b in bad])
     g = [P(join()) for _ in range(15)]; over = P(join()); h.pump()
-    ok('a room of sixteen: seats 1 to 15, each told the code and the kind of battle; the host hears each; a seventeenth turned away', h.got[0] == {'t': 'room', 'code': 'FPRMAA', 'open': False, 'size': 16} and [x.last for x in g] == [{'t': 'paired', 'role': 'guest', 'id': i, 'size': 16, 'code': 'FPRMAA', 'mode': 'koth'} for i in range(1, 16)] and [m['id'] for m in h.got[1:]] == list(range(1, 16)) and over.last.get('why') == 'full' and over.closed, [h.raw[:2], g[0].raw, over.raw])
+    ok('a room of sixteen: seats 1 to 15, each told the code and the kind of battle; the host hears each; a seventeenth turned away', h.got[0] == {'t': 'room', 'code': 'FPRMAA', 'open': False, 'size': 16, 'orbit': 1} and [x.last for x in g] == [{'t': 'paired', 'role': 'guest', 'id': i, 'size': 16, 'code': 'FPRMAA', 'mode': 'koth'} for i in range(1, 16)] and [m['id'] for m in h.got[1:]] == list(range(1, 16)) and over.last.get('why') == 'full' and over.closed, [h.raw[:2], g[0].raw, over.raw])
     for m in ('{"t":"g","k":"st","x":"' + 'x' * 3600 + '"}', '{"t":"g","to":1,"k":"a"}', '{"t":"g","to":11,"k":"b"}', '{"t":"g","to":15,"k":"c"}', '{"t":"g","to":16,"k":"d"}'): h.send(m)
     pump(g, .2); only = lambda k: [i + 1 for i, x in enumerate(g) if any(m.get('k') == k for m in x.got)]
     ok('the host heard by all (a state of 3,600 bytes), or by the one seat it names', len(only('st')) == 15 and only('a') == [1] and only('b') == [11] and only('c') == [15], [only(c) for c in 'abcd'])
@@ -94,6 +94,37 @@ try:
     old = [P({'t': 'hello', 'proto': 2, 'game': 'flashpoint', 'ver': '0.36.0', 'want': 'join', 'code': 'FPRMAA'}), P({'t': 'hello', 'proto': 1, 'game': 'flashpoint', 'ver': '0.36.0', 'want': 'quick'})]
     ok('a duel\'s or a wing\'s player does not get into a battle\'s room', old[0].last.get('why') == 'room' and old[1].last.get('why') == 'busy', [x.raw for x in old])
     srv.terminate(); srv.wait(5)
+    # (1.6.5) the orbit over a battle (the Library's Part D8; its tests/flashpoint_air_t.js, 1 to 11, has the same checks for its own two relays)
+    pilot = lambda **o: join(**dict({'layer': 'orbit', 'chat': 1, 'voice': 1}, **o)); lead = lambda p: ([m for m in p.got if m.get('t') == 'lead'] or [{}])[-1]
+    start(); h = P(host(size=2, chat=1, voice=1)); early = P(pilot()); h.send({'t': 'air', 'on': True}); h.pump(); g = P(join(chat=1, voice=1)); full = P(join()); a = [P(pilot()) for _ in range(8)]; ninth = P(pilot()); R = [h, g] + a; pump(R, .1)
+    ok('orbit: pilots let in only while the host says so; eight, on seats 16 to 23, beside a ground that is full; the host hears each', early.last.get('why') == 'air' and early.closed and full.last.get('why') == 'full' and ninth.last.get('why') == 'full' and [x.raw[0] for x in a] == ['{"t":"paired","role":"guest","layer":"orbit","id":%d,"size":8,"code":"FPRMAA","mode":"koth","chat":1,"voice":1}' % i for i in range(16, 24)] and [(m['id'], m.get('layer')) for m in h.got if m['t'] == 'joined'] == [(1, None)] + [(i, 'orbit') for i in range(16, 24)], [early.raw, ninth.raw, a[0].raw[:1], h.raw])
+    ok('orbit: the first there runs it: all of it and the host are told, the ground nothing', all(lead(x) == {'t': 'lead', 'id': 16, 'ids': list(range(16, 24))} for x in [h] + a) and len(g.raw) == 1, [lead(x) for x in R])
+    who = lambda k: [i for i, x in enumerate(R) if any(m.get('k') == k for m in x.got)]
+    for p, m in ((a[2], '{"t":"g","k":"up"}'), (a[0], '{"t":"g","k":"all"}'), (a[0], '{"t":"g","to":19,"k":"one"}'), (a[2], '{"t":"g","to":19,"k":"cross"}'), (a[2], '{"t":"g","to":0,"k":"down"}'), (a[0], '{"t":"g","to":0,"k":"lead down"}'), (a[0], '{"t":"g","to":"A","k":"odd"}'), (a[0], '{"t":"g","to":1,"k":"soldier"}'), (a[0], '{"t":"g","to":24,"k":"none"}'), (g, '{"t":"g","to":16,"k":"ground"}')): p.send(m)
+    pump(R, .15); want = dict(up=[2], all=[3, 4, 5, 6, 7, 8, 9], one=[5], cross=[2], down=[0], odd=[], soldier=[], none=[], ground=[0]); want['lead down'] = [0]
+    ok('orbit: a pilot is heard by the lead, the lead by the other pilots or the one it names, either by the host when they say so; no soldier hears any of it, no pilot a soldier', {k: who(k) for k in want} == want, {k: who(k) for k in want})
+    h.send({'t': 'side', 'id': 1, 'side': 'A'}); h.send({'t': 'side', 'id': 17, 'side': 'A'})
+    for m in ('{"t":"g","k":"st"}', '{"t":"g","to":"O","k":"gr"}', '{"t":"g","to":17,"k":"him"}', '{"t":"g","to":"A","k":"side"}', '{"t":"g","to":24,"k":"past"}', '{"t":"g","to":"O"', '{"t":"g","to":"Ox","k":"ox"}'): h.send(m)
+    pump(R, .15); want = dict(st=[1], gr=[2, 3, 4, 5, 6, 7, 8, 9], him=[3], side=[1], past=[1], ox=[])
+    ok('orbit: the host\'s battle goes to the ground only, a side\'s part of it to that side\'s soldiers and never to its pilots; to the orbit what is meant for it', {k: who(k) for k in want} == want and not h.closed, {k: who(k) for k in want})
+    n0, n1 = len(a[0].raw), len(h.raw)
+    for m in ('{"t":"g","f":16,"k":"x1","f":17}', '{"t":"g","k":"x2","t":"left","id":1}', '{"t":"g","to":0,"f":1,"k":"x3","t":"joined"}', '{"t":"g","k":"cut"'): a[3].send(m)
+    pump(R, .15); f = a[0].raw[n0:] + h.raw[n1:]; ok('orbit: whatever seat or kind a pilot writes, they are heard as their own (19); half a text is not passed on', len(f) == 3 and all(r.startswith('{"t":"g","f":19,') and json.loads(r)['f'] == 19 and json.loads(r)['t'] == 'g' for r in f), f)
+    for i in (17, 18, 1): h.send({'t': 'talk', 'id': i, 'may': 'all'})
+    h.send({'t': 'side', 'id': 18, 'side': 'B'}); h.send({'t': 'side', 'id': 0, 'side': 'B'})
+    for x in R: x.send({'t': 'v', 'on': True})
+    pump(R); U = lambda f, ch, s: '{"t":"chat","f":%d,"ch":"%s","s":"%s"}' % (f, ch, s); V = lambda f, ch: '{"t":"v","f":%d,"ch":"%s","n":1,"a":"AAAA","e":1}' % (f, ch)
+    a[1].send({'t': 'chat', 'ch': 'team', 's': 'over you'}); g.send({'t': 'chat', 'ch': 'room', 's': 'thanks'}); a[2].send({'t': 'chat', 'ch': 'team', 's': 'to B'}); a[4].send({'t': 'chat', 'ch': 'room', 's': 'not let in'}); a[1].send({'t': 'v', 'ch': 'team', 'n': 1, 'a': 'AAAA', 'e': 1}); a[2].send({'t': 'v', 'ch': 'room', 'n': 1, 'a': 'AAAA', 'e': 1}); pump(R, .15)
+    at = lambda r: [i for i, x in enumerate(R) if r in x.raw]; got = [at(U(17, 'team', 'over you')), at(U(1, 'room', 'thanks')), at(U(18, 'team', 'to B')), at(U(20, 'room', 'not let in')), at(V(17, 'team')), at(V(18, 'room'))]
+    ok('orbit: chat and voice count pilots in: their side\'s below and above, or everyone; one the host has not let in neither writes nor hears', got == [[1, 3], [0, 1, 3, 4], [0, 4], [], [1], [0, 1, 3]], got)
+    a[0].close(); pump(R[:2] + a[1:], .15); l1 = lead(a[5]); h.send({'t': 'lead', 'id': 20}); h.send({'t': 'lead', 'id': 1}); h.send({'t': 'lead', 'id': 16}); h.pump(.05); a[5].pump(.1); l2 = lead(a[5]); a[1].send({'t': 'lead', 'id': 17}); a[1].pump(.1); a[2].send({'t': 'air', 'on': False}); a[2].pump(.1); a[5].pump(.1)
+    ok('orbit: the lead gone, the next longest there has it; the host may name another, never a soldier or nobody; a pilot who gives the host\'s word is let go', l1 == {'t': 'lead', 'id': 17, 'ids': list(range(17, 24))} and l2 == {'t': 'lead', 'id': 20, 'ids': list(range(17, 24))} and {'t': 'left', 'id': 16} in h.got and a[1].closed and a[2].closed and lead(a[5]) == {'t': 'lead', 'id': 20, 'ids': list(range(19, 24))}, [l1, l2, lead(a[5])])
+    new = P(pilot()); h.send({'t': 'kick', 'id': 21}); a[5].pump(.1); h.send({'t': 'air', 'on': False}); h.pump(); shut = P(pilot()); again = P(pilot(), a[5].ip); h.send({'t': 'air', 'on': True}); h.pump(); barred = P(pilot(), a[5].ip)
+    ok('orbit: a seat left is taken again, last in line; a pilot removed is told so and kept out; closed to pilots, those there stay', new.got[0].get('id') == 16 and new.got[1]['ids'] == [19, 20, 21, 22, 23, 16] and a[5].last.get('why') == 'removed' and a[5].closed and shut.last.get('why') == 'air' and again.last.get('why') == 'removed' and barred.last.get('why') == 'removed' and not a[6].closed, [new.raw, a[5].raw[-1:], shut.raw, again.raw, barred.raw])
+    h.send({'t': 'lead', 'id': 19}); g.close(); h.pump(.1); a[6].send('{"t":"g","to":0,"k":"still"}'); h.send('{"t":"g","to":"O","k":"alone"}'); pump([h, a[6]], .15); ok('orbit: with nobody else on the ground the two layers still hear each other', h.got[-1].get('k') == 'still' and h.got[-1]['f'] == 22 and a[6].last.get('k') == 'alone', [h.raw[-2:], a[6].raw[-2:]])
+    h.close(); up = [a[3], a[4], a[6], a[7], new]; pump(up, .2); ok('orbit: the host leaves: every pilot is told and let go, and the relay stops; nobody was told an address', all(x.last == {'t': 'left'} and x.closed for x in up) and srv.wait(5) == 0 and not any('127.0.' in r for x in R + [new] for r in x.raw), [x.raw[-1:] for x in up])
+    start(); h = P(host()); h.send({'t': 'air', 'on': True}); h.pump(); bad = [P(m) for m in (host(layer='orbit'), quick(layer='orbit'), pilot(layer='moon'), pilot(layer='orbits'), pilot(layer=1), pilot(layer=None), pilot(layer=['orbit']), pilot(layer={'layer': 'orbit'}), pilot(proto=2))]
+    ok('orbit: only ever joined, in protocol 3, by its own name', all(x.last.get('why') == 'bad' and x.closed for x in bad) and len(h.raw) == 1, [x.raw for x in bad] + [h.raw]); h.close(); srv.wait(5)
     # typed chat (the Library's Part D11; its tests/rifthelm_chat_t.js has the same checks for its own two relays)
     U = lambda f, ch, s: '{"t":"chat","f":%d,"ch":"%s","s":%s}' % (f, ch, json.dumps(s, ensure_ascii=False))
     def say(p, ch, s, **more): p.send(dict({'t': 'chat', 'ch': ch, 's': s}, **more))
@@ -134,7 +165,7 @@ try:
     def heardv(ps, t): return [i for i, p in enumerate(ps) if any(m['a'] == B64(t) for m in pcs(p))]
     def vnos(p): return [m['no'] for m in p.got if m.get('t') == 'v' and 'no' in m]
     start(); h = P(host(voice=1)); g = [P(join(voice=1)) for _ in range(7)]; R = [h] + g; late = P(join(chat=1, voice=1))
-    ok('voice: a game that asks for it is told the relay carries it, and of chat nothing it did not ask', h.raw[0] == '{"t":"room","code":"FPRMAA","open":false,"size":16,"voice":1}' and all(x.got[0].get('voice') == 1 and 'chat' not in x.got[0] for x in g) and late.raw[0].endswith(',"chat":1,"voice":1}'), [h.raw, late.raw])
+    ok('voice: a game that asks for it is told the relay carries it, and of chat nothing it did not ask', h.raw[0] == '{"t":"room","code":"FPRMAA","open":false,"size":16,"orbit":1,"voice":1}' and all(x.got[0].get('voice') == 1 and 'chat' not in x.got[0] for x in g) and late.raw[0].endswith(',"chat":1,"voice":1}'), [h.raw, late.raw])
     late.close(); h.send({'t': 'side', 'id': 0, 'side': 'A'})
     for i, sd in enumerate(('A', 'A', 'B', 'B', None, 'A', 'A')):
         h.send({'t': 'side', 'id': i + 1, 'side': sd})
