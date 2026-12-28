@@ -15,7 +15,7 @@
  *   rudolf-oauth signin | renew | revoke        rudolf-oauth confine-test   what the confinement refuses (the tests)
  *
  * The keeper says (one message each):
- *   "C" SERVICE \n USE \n CLIENT \n SECRET \n X     first; X: the number of /begin (signin), the renewal token (renew, revoke)
+ *   "C" SERVICE \n USE \n CLIENT \n SECRET \n X \n LANG     first; X: the number of /begin (signin), the renewal token (renew, revoke); LANG: the pages' language
  *   "K"  keep it          "D"  it is kept: end          "X0" forget it          "X1" give it back to the service, then forget it
  * This program says:
  *   "N" NAME \n NUMBER              (signin) signed in: whose account it is; nothing is given out until "K"
@@ -313,11 +313,124 @@ static int judge(const breq *r, int *mine, char *code, size_t cn)
 }
 
 /* ---------------------------------------------------------------- the pages: no script, nothing of what was sent */
-static void answer(int fd, int st, const char *head, const char *title, const char *text)
+/* what the pages say, in the desktop's nine languages (the keeper's sixth line; rudolfd-oauth.inc OAUTH_LANG's order) */
+static const char *const LANGS[] = { "en", "es", "pt", "fr", "de", "ru", "zh", "ja", "ko", NULL }; static int LANG;
+enum { T_DONE, T_CODE, T_NO, T_SERR, T_SPOILED, T_SPOILED2, T_WRONG, T_WRONG2, T_NONE, T_NONE2, T_GO, T_GO2, T_N };
+static const char *const TX[9][T_N] = {
+	{ "You can go back to Rudolf OS",
+	  "It has the answer, and asks you there whether this is your account. This page can be closed.",
+	  "You said no, so nothing was connected. This page can be closed.",
+	  "The service did not allow the sign-in, so nothing was connected. This page can be closed.",
+	  "This sign-in was opened somewhere else first",
+	  "To be safe it was stopped. Go back to Rudolf OS and begin it again.",
+	  "This is not the sign-in Rudolf OS is waiting for",
+	  "Go back to Rudolf OS and begin it there.",
+	  "Nothing here",
+	  "Rudolf OS waits here for a sign-in's answer.",
+	  "One moment",
+	  "The service's own sign-in page opens." },
+	{ "Ya puedes volver a Rudolf OS",
+	  "Ya tiene la respuesta y allí te pregunta si esta es tu cuenta. Puedes cerrar esta página.",
+	  "Dijiste que no, así que no se conectó nada. Puedes cerrar esta página.",
+	  "El servicio no permitió el inicio de sesión, así que no se conectó nada. Puedes cerrar esta página.",
+	  "Este inicio de sesión se abrió antes en otro lugar",
+	  "Por seguridad se detuvo. Vuelve a Rudolf OS y empieza de nuevo.",
+	  "Este no es el inicio de sesión que Rudolf OS espera",
+	  "Vuelve a Rudolf OS y empieza allí.",
+	  "Aquí no hay nada",
+	  "Rudolf OS espera aquí la respuesta de un inicio de sesión.",
+	  "Un momento",
+	  "Se abre la página de inicio de sesión del servicio." },
+	{ "Você já pode voltar ao Rudolf OS",
+	  "Ele já tem a resposta e pergunta lá se esta é a sua conta. Você pode fechar esta página.",
+	  "Você disse não, então nada foi conectado. Você pode fechar esta página.",
+	  "O serviço não permitiu a entrada, então nada foi conectado. Você pode fechar esta página.",
+	  "Esta entrada foi aberta antes em outro lugar",
+	  "Por segurança, ela foi interrompida. Volte ao Rudolf OS e comece de novo.",
+	  "Esta não é a entrada que o Rudolf OS está esperando",
+	  "Volte ao Rudolf OS e comece por lá.",
+	  "Nada aqui",
+	  "O Rudolf OS espera aqui a resposta de uma entrada.",
+	  "Um momento",
+	  "A página de entrada do serviço está abrindo." },
+	{ "Vous pouvez revenir à Rudolf OS",
+	  "Il a reçu la réponse et vous y demande si ce compte est le vôtre. Vous pouvez fermer cette page.",
+	  "Vous avez refusé : rien n'a été connecté. Vous pouvez fermer cette page.",
+	  "Le service n'a pas autorisé la connexion : rien n'a été connecté. Vous pouvez fermer cette page.",
+	  "Cette connexion a d'abord été ouverte ailleurs",
+	  "Par sécurité, elle a été arrêtée. Revenez à Rudolf OS et recommencez.",
+	  "Ce n'est pas la connexion que Rudolf OS attend",
+	  "Revenez à Rudolf OS et commencez-la là-bas.",
+	  "Rien ici",
+	  "Rudolf OS attend ici la réponse d'une connexion.",
+	  "Un instant",
+	  "La page de connexion du service s'ouvre." },
+	{ "Sie können zu Rudolf OS zurückkehren",
+	  "Die Antwort ist da, und Sie werden dort gefragt, ob dies Ihr Konto ist. Diese Seite können Sie schließen.",
+	  "Sie haben abgelehnt, deshalb wurde nichts verbunden. Diese Seite können Sie schließen.",
+	  "Der Dienst hat die Anmeldung nicht zugelassen, deshalb wurde nichts verbunden. Diese Seite können Sie schließen.",
+	  "Diese Anmeldung wurde zuerst woanders geöffnet",
+	  "Zur Sicherheit wurde sie beendet. Kehren Sie zu Rudolf OS zurück und beginnen Sie neu.",
+	  "Dies ist nicht die Anmeldung, auf die Rudolf OS wartet",
+	  "Kehren Sie zu Rudolf OS zurück und beginnen Sie dort.",
+	  "Hier ist nichts",
+	  "Rudolf OS wartet hier auf die Antwort einer Anmeldung.",
+	  "Einen Moment",
+	  "Die Anmeldeseite des Dienstes wird geöffnet." },
+	{ "Можно вернуться в Rudolf OS",
+	  "Ответ получен, и там вас спросят, ваша ли это учётная запись. Эту страницу можно закрыть.",
+	  "Вы отказались, поэтому ничего не подключено. Эту страницу можно закрыть.",
+	  "Служба не разрешила вход, поэтому ничего не подключено. Эту страницу можно закрыть.",
+	  "Этот вход уже был открыт в другом месте",
+	  "Для безопасности он остановлен. Вернитесь в Rudolf OS и начните заново.",
+	  "Это не тот вход, которого ждёт Rudolf OS",
+	  "Вернитесь в Rudolf OS и начните вход там.",
+	  "Здесь ничего нет",
+	  "Здесь Rudolf OS ждёт ответа на вход.",
+	  "Одну минуту",
+	  "Открывается страница входа самой службы." },
+	{ "你可以返回 Rudolf OS 了",
+	  "它已收到答复，并会在那里询问这是否是你的账户。可以关闭此页面。",
+	  "你选择了拒绝，因此没有连接任何内容。可以关闭此页面。",
+	  "该服务不允许此次登录，因此没有连接任何内容。可以关闭此页面。",
+	  "此登录已先在其他地方打开",
+	  "为安全起见，已将其停止。请返回 Rudolf OS 重新开始。",
+	  "这不是 Rudolf OS 正在等待的登录",
+	  "请返回 Rudolf OS，从那里开始。",
+	  "这里没有内容",
+	  "Rudolf OS 在这里等待登录的答复。",
+	  "请稍候",
+	  "正在打开该服务的登录页面。" },
+	{ "Rudolf OS に戻れます",
+	  "応答を受け取りました。これが自分のアカウントかどうかを Rudolf OS が確認します。このページは閉じてかまいません。",
+	  "許可しなかったため、何も接続していません。このページは閉じてかまいません。",
+	  "サービスがサインインを許可しなかったため、何も接続していません。このページは閉じてかまいません。",
+	  "このサインインは先に別の場所で開かれました",
+	  "安全のため停止しました。Rudolf OS に戻ってやり直してください。",
+	  "Rudolf OS が待っているサインインではありません",
+	  "Rudolf OS に戻り、そこから始めてください。",
+	  "ここには何もありません",
+	  "Rudolf OS はここでサインインの応答を待っています。",
+	  "少々お待ちください",
+	  "サービスのサインインページを開いています。" },
+	{ "Rudolf OS로 돌아가도 됩니다",
+	  "응답을 받았으며, 내 계정이 맞는지 Rudolf OS에서 묻습니다. 이 페이지는 닫아도 됩니다.",
+	  "거부했으므로 아무것도 연결되지 않았습니다. 이 페이지는 닫아도 됩니다.",
+	  "서비스가 로그인을 허용하지 않아 아무것도 연결되지 않았습니다. 이 페이지는 닫아도 됩니다.",
+	  "이 로그인은 다른 곳에서 먼저 열렸습니다",
+	  "안전을 위해 중지했습니다. Rudolf OS로 돌아가 다시 시작하세요.",
+	  "Rudolf OS가 기다리는 로그인이 아닙니다",
+	  "Rudolf OS로 돌아가 거기에서 시작하세요.",
+	  "여기에는 아무것도 없습니다",
+	  "Rudolf OS가 여기에서 로그인 응답을 기다립니다.",
+	  "잠시만 기다려 주세요",
+	  "서비스의 로그인 페이지가 열립니다." },
+};
+static void answer(int fd, int st, const char *head, int title, int text)
 {
-	char b[8192], p[900]; int pl = snprintf(p, sizeof p, "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Rudolf OS</title>"
+	char b[8192], p[1800]; int pl = snprintf(p, sizeof p, "<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Rudolf OS</title>"
 		"<style>body{font:16px system-ui,sans-serif;margin:15vh auto;max-width:32em;padding:0 1.5em;color:#1b1b1b;background:#fff}h1{font-size:1.4em}@media(prefers-color-scheme:dark){body{color:#eee;background:#1b1b1b}}</style></head>"
-		"<body><h1>%s</h1><p>%s</p></body></html>", title, text);
+		"<body><h1>%s</h1><p>%s</p></body></html>", LANGS[LANG], TX[LANG][title], TX[LANG][text]);
 	int n = snprintf(b, sizeof b, "HTTP/1.1 %d %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n"
 		"Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nCross-Origin-Resource-Policy: same-origin\r\nConnection: close\r\n%s\r\n%s",
 		st, st == 200 ? "OK" : st == 302 ? "Found" : st == 404 ? "Not Found" : "Bad Request", pl, head ? head : "", p);
@@ -461,7 +574,6 @@ typedef struct { int fd, closing; size_t n; time_t until; char b[MAXREQ + 1]; } 
 static conn CN[NCONN];
 static void drop(conn *c) { if (c->fd >= 0) close(c->fd); explicit_bzero(c->b, c->n); c->fd = -1; c->n = 0; c->closing = 0; }
 static time_t tick(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec; }
-#define DONE_T "You can go back to Rudolf OS"
 /* NULL: the code is in code; else why the sign-in ends */
 static const char *wait_answer(char *code, size_t cn)
 {
@@ -486,14 +598,14 @@ static const char *wait_answer(char *code, size_t cn)
 				buf h = { 0 }; add(&h, "Set-Cookie: " COOKIE "="); add(&h, GIVEN[mine]);
 				if (v == GO) { if (!bound) memcpy(CK, GIVEN[mine], sizeof CK); bound = 1; add(&h, "; Path=/signin; HttpOnly; SameSite=Lax\r\nLocation: "); buf u = { 0 }; auth_url(&u); add(&h, u.b); wipe(&u); }
 				else { add(&h, "; Path=/begin/"); add(&h, BEGIN); add(&h, "; HttpOnly; SameSite=Lax\r\nLocation: /begin/"); add(&h, BEGIN); add(&h, "/go"); }
-				add(&h, "\r\n"); answer(c->fd, 302, h.b, "One moment", "The service's own sign-in page opens."); wipe(&h);
+				add(&h, "\r\n"); answer(c->fd, 302, h.b, T_GO, T_GO2); wipe(&h);
 			}
-			else if (v == CODE) { answer(c->fd, 200, NULL, DONE_T, "It has the answer, and asks you there whether this is your account. This page can be closed."); end = 1; }
-			else if (v == NO) { answer(c->fd, 200, NULL, DONE_T, "You said no, so nothing was connected. This page can be closed."); why = "no"; end = 1; }
-			else if (v == SERR) { answer(c->fd, 200, NULL, DONE_T, "The service did not allow the sign-in, so nothing was connected. This page can be closed."); why = "service"; end = 1; }
-			else if (v == SPOILED) { answer(c->fd, 400, NULL, "This sign-in was opened somewhere else first", "To be safe it was stopped. Go back to Rudolf OS and begin it again."); why = "spoiled"; end = 1; }
-			else if (v == WRONG) { answer(c->fd, 400, NULL, "This is not the sign-in Rudolf OS is waiting for", "Go back to Rudolf OS and begin it there."); if (++wrong >= MAXWRONG) { why = "wrong"; end = 1; } }
-			else answer(c->fd, 404, NULL, "Nothing here", "Rudolf OS waits here for a sign-in's answer.");
+			else if (v == CODE) { answer(c->fd, 200, NULL, T_DONE, T_CODE); end = 1; }
+			else if (v == NO) { answer(c->fd, 200, NULL, T_DONE, T_NO); why = "no"; end = 1; }
+			else if (v == SERR) { answer(c->fd, 200, NULL, T_DONE, T_SERR); why = "service"; end = 1; }
+			else if (v == SPOILED) { answer(c->fd, 400, NULL, T_SPOILED, T_SPOILED2); why = "spoiled"; end = 1; }
+			else if (v == WRONG) { answer(c->fd, 400, NULL, T_WRONG, T_WRONG2); if (++wrong >= MAXWRONG) { why = "wrong"; end = 1; } }
+			else answer(c->fd, 404, NULL, T_NONE, T_NONE2);
 			c->closing = 1; c->until = now + 2;
 		}
 		if (!end && (p[0].revents & POLLIN)) {
@@ -562,9 +674,11 @@ int main(int argc, char **argv)
 	if (ct) return do_confine_test();
 	/* what it is for, from the keeper */
 	static char b[MAXTOK + 1000]; int fd, nf = 0; ssize_t n = rr_recv(CTL_FD, b, sizeof b - 1, &fd, &nf, 0); if (n < 2 || b[0] != 'C' || memchr(b, 0, (size_t)n)) die("started without its keeper");
-	b[n] = 0; char *f[5], *x = b + 1; for (int i = 0; i < 5; i++) { f[i] = x; if (i < 4) { if (!(x = strchr(x, '\n'))) die("not what a keeper says"); *x++ = 0; } }
+	b[n] = 0; char *f[6], *x = b + 1; for (int i = 0; i < 6; i++) { f[i] = x; if (i < 5) { if (!(x = strchr(x, '\n'))) die("not what a keeper says"); *x++ = 0; } }
 	for (int i = 0; SVC[i].id; i++) if (!strcmp(SVC[i].id, f[0])) S = &SVC[i];
 	MAIL = !strcmp(f[1], "mail"); if (!S || (!MAIL && strcmp(f[1], "files")) || (MAIL && !S->mail)) die("a service or a use there is not");
+	LANG = -1; for (int i = 0; LANGS[i]; i++) if (!strcmp(LANGS[i], f[5])) LANG = i;
+	if (LANG < 0) die("a language there is not");
 	if (!printable(f[2], sizeof CLIENT - 1) || (*f[3] && !printable(f[3], sizeof SECRET - 1)) || !printable(f[4], si ? sizeof BEGIN - 1 : MAXTOK)) die("not what a keeper says");
 	snprintf(CLIENT, sizeof CLIENT, "%s", f[2]); snprintf(SECRET, sizeof SECRET, "%s", f[3]); if (si) snprintf(BEGIN, sizeof BEGIN, "%s", f[4]); else snprintf(REFRESH, sizeof REFRESH, "%s", f[4]);
 	explicit_bzero(b, sizeof b);

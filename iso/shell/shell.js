@@ -297,10 +297,16 @@ const PW_FILL = o => { if (location.origin !== o.o || location.protocol !== 'htt
   return 'ok' };
 const pwPrivate = t => /^priv-/.test(t.part || '');
 const pwPad = t => { t.pad = crypto.getRandomValues(new Uint8Array(1024)); return 'window.__rudolfPwPad=new Uint8Array(' + JSON.stringify(Array.from(t.pad)) + ');' };
-function pwPage(t, url) { if (pwPrivate(t) || !/^https:/i.test(url || '')) { t.pad = null; return } t.f.executeScript({code: pwPad(t) + PW_JS}).catch(() => {}) }
+/* 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b, step 4): the shared sign-in to Google, Microsoft and Dropbox. A tab that comes to rudolf-oauth's own
+   address (http://127.0.0.1:905/begin/N; a port only root can open) goes on to the service: until the answer comes back to /signin/, or the
+   person goes elsewhere by hand (op go), that tab's pages get no PW_JS. So nothing of Rudolf OS's reads the password typed there, and none is
+   offered to be kept. (A website that leads its own tab there only does without the offer) */
+const OA_BEGIN = /^http:\/\/(127\.0\.0\.1|localhost):905\/begin\//, OA_END = /^http:\/\/(127\.0\.0\.1|localhost):905\/signin\//;
+function oaTab(t, url) { if (OA_BEGIN.test(url || '')) t.oa = 1; else if (OA_END.test(url || '')) t.oa = 0 }
+function pwPage(t, url) { if (t.oa || pwPrivate(t) || !/^https:/i.test(url || '')) { t.pad = null; return } t.f.executeScript({code: pwPad(t) + PW_JS}).catch(() => {}) }
 /* a sign-in sent ({pws}): undone with the pad, given a new one; told to the desktop only for this tab's own https: origin */
 function pwSent(t, h) {
-  const pad = t.pad; t.pad = null; if (!pad || typeof h != 'string' || h.length > 2048 || h.length % 2 || !/^[0-9a-f]*$/.test(h) || pwPrivate(t)) return;
+  const pad = t.pad; t.pad = null; if (!pad || t.oa || typeof h != 'string' || h.length > 2048 || h.length % 2 || !/^[0-9a-f]*$/.test(h) || pwPrivate(t)) return;
   const b = new Uint8Array(h.length / 2); for (let i = 0; i < b.length; i++) b[i] = parseInt(h.substr(i * 2, 2), 16) ^ pad[i];
   pad.fill(0); let o = null; try { o = JSON.parse(new TextDecoder().decode(b)) } catch (e) {} b.fill(0);
   t.f.executeScript({code: pwPad(t)}).catch(() => {});
@@ -308,7 +314,7 @@ function pwSent(t, h) {
   if (!origin || !Array.isArray(o) || typeof o[0] != 'string' || typeof o[1] != 'string' || !o[1]) return;
   toTab(t.tid, 'pwsave', {origin, user: o[0].slice(0, 200), pw: o[1].slice(0, 500)});
 }
-function pwFocus(t, k) { if (pwPrivate(t)) return; let origin = ''; try { const u = new URL(t.url); if (u.protocol == 'https:') origin = u.origin } catch (e) {} if (origin) toTab(t.tid, 'pwfocus', {origin, newpw: k === 2}) }
+function pwFocus(t, k) { if (t.oa || pwPrivate(t)) return; let origin = ''; try { const u = new URL(t.url); if (u.protocol == 'https:') origin = u.origin } catch (e) {} if (origin) toTab(t.tid, 'pwfocus', {origin, newpw: k === 2}) }
 /* 1.6.1 (the owner, 2026-11-20): in every frame of a page, where a link (or a form's submit button) goes, while the mouse is
    over it or it has the keyboard's focus: Oracle's status line says "Goes To: <address>" (tabs26.js hover). Only the
    address is sent ('' when it leaves); javascript: links are not shown. */
@@ -361,9 +367,10 @@ function tabEvents(t) {
   /* (1.6.0) PAGE_JS in every page of the tab: the content scripts reached only the first tab of an account's partition,
      so in Oracle's other website tabs Ctrl+T, Ctrl+W and the other keys did nothing (and their titles were not told);
      PAGE_JS runs once in a page, whichever gives it first */
-  f.addEventListener('loadcommit', e => { if (e.isTopLevel) { t.url = e.url; navState(); if (/^https?:/i.test(e.url || '')) f.executeScript({code: PAGE_JS}).catch(() => {}); f.executeScript({code: HOVER_JS, allFrames: true}).catch(() => {}); pwPage(t, e.url) } });   // (1.6.3: pwPage, Oracle's passwords)
+  f.addEventListener('loadcommit', e => { if (e.isTopLevel) { t.url = e.url; oaTab(t, e.url); navState(); if (/^https?:/i.test(e.url || '')) f.executeScript({code: PAGE_JS}).catch(() => {}); f.executeScript({code: HOVER_JS, allFrames: true}).catch(() => {}); pwPage(t, e.url) } });   // (1.6.3: pwPage, Oracle's passwords)
   f.addEventListener('loadstart', e => {
     if (!e.isTopLevel) return;
+    oaTab(t, e.url);
     const why = fwWhy(e.url || '');
     if (why) { f.stop(); if (!(t.blk && t.blk.startsWith(e.url + ' ') && Date.now() - +t.blk.split(' ')[1] < 3000)) toTab(t.tid, 'blocked', {url: e.url, why, main: true}); if (/^https?:/i.test(t.url) && t.url !== e.url && !fwWhy(t.url)) f.back().catch(() => {}); return }
     toTab(t.tid, 'load', {loading: true});
@@ -829,7 +836,7 @@ const TAB_OPS = {
     t = makeTab(String(m.tid), String(m.part || 'x'));
     if (/^https?:/i.test(m.url || '')) { const tt = t; tt.url = m.url; tt.ready.then(() => { if (TABS.get(tt.tid) === tt && tt.url === m.url && !tt.f.src) { if (tt.fpReg) tt.fpFirst = m.url; tt.f.src = m.url } }) }
   },
-  go: (m, t) => { if (/^https?:/i.test(m.url || '')) { t.url = m.url; t.fpOwn = 1; t.f.src = m.url; if (t.fpReg) t.fpReg() } },   // (1.6.4 Part 17: its script given again with the navigation, as at its start)
+  go: (m, t) => { if (/^https?:/i.test(m.url || '')) { t.oa = 0; t.url = m.url; t.fpOwn = 1; t.f.src = m.url; if (t.fpReg) t.fpReg() } },   // (1.6.4 Part 17: its script given again with the navigation, as at its start)
   back: (m, t) => t.f.back().catch(() => {}),
   forward: (m, t) => t.f.forward().catch(() => {}),
   reload: (m, t) => t.f.reload(),
