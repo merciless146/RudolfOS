@@ -1120,7 +1120,7 @@ static struct { Client *c; int edge, px, py, x, y, w, h, kbd, kx, ky; } DRAG;   
 static void place(Client *c)
 {
 	int TH = th_of(c), ox = mon_ox(c), oy = mon_oy(c), mw = NMON > 1 ? MON[mon_k(c)].w : SW, mh = NMON > 1 ? MON[mon_k(c)].h : SH; c->mk = mon_k(c);   /* (1.6.1 Part 1: on its monitor) */
-	if (c->full) { XMoveResizeWindow(DPY, c->frame, ox - BW, oy - TH, mw + 2 * BW, mh + TH + BW); c->cw = mw; c->ch = mh; }
+	if (c->full) { comp_full(); XMoveResizeWindow(DPY, c->frame, ox - BW, oy - TH, mw + 2 * BW, mh + TH + BW); c->cw = mw; c->ch = mh; }
 	else XMoveResizeWindow(DPY, c->frame, ox + c->x, oy + c->y, fw_of(c), fh_of(c));
 	/* (Oracle's Chromium: its own title bar and edges cut away by the clip window; full screen, it draws none) */
 	if (c->clip) { XMoveResizeWindow(DPY, c->clip, BW, TH, c->cw, c->ch);
@@ -1162,6 +1162,7 @@ static void wm_restack(void)
 	/* remote access's marker and question above everything too: whoever is at the computer always sees that someone is connected */
 	if (RMBAR && gtk_widget_get_visible(RMBAR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(RMBAR)));
 	if (RMASK && gtk_widget_get_visible(RMASK)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(RMASK)));
+	comp_full();   /* (1.6.5 Part 11: a full-screen window is drawn straight) */
 }
 static void grab_clicks(Client *c, int on)
 {

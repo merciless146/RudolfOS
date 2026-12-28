@@ -36,11 +36,11 @@
 #include <time.h>
 #include <unistd.h>
 
-/* THE ONE CONSTANT that decides what this build has. 0: there is no compositor (task CD's core, native-comp.inc, is not in main yet):
+/* THE ONE CONSTANT that decides what this build has. 0: there is no compositor:
    rudolf-native has nothing of it, and Settings › Display does not show its row. 1: it is there, off until an account turns it on, and the
-   row is shown. 2: the same, on by default. */
+   row is shown (since docs/compositor-1.6.5.md's third pull request). 2: the same, on by default: the owner's decision. */
 #ifndef COMP_CORE
-#define COMP_CORE 0
+#define COMP_CORE 1
 #endif
 #ifndef COMP_CMDLINE
 #define COMP_CMDLINE "/etc/rudolf/cmdline"          /* (the start-up options as the initramfs wrote them: never the boot menu's own text) */

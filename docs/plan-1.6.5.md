@@ -669,8 +669,8 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
    **Task CS; the design (2026-12-26), built before there is a compositor.** Status: steps 1 and 2 merged (#1585): the switch, what happens
    when it fails and the tests, `iso/sys/compswitch.h`, `compguard.h`, `native-compsw.inc`. Step 3, the row in Settings, built 2026-12-27
    (`compsw165-row`), not shown while `COMP_CORE` is 0. With it merged nothing of task CS is left; the core is task CD's.
-   - **One constant decides what a build has:** `COMP_CORE` in `iso/sys/compswitch.h`. 0 (now): no compositor; `rudolf-native` is the same
-     program, byte for byte, as without the switch, and Settings does not show the row. 1: it is there and the row shown, off until an
+   - **One constant decides what a build has:** `COMP_CORE` in `iso/sys/compswitch.h`. 0 (until 2026-12-28): no compositor; `rudolf-native` is the same
+     program, byte for byte, as without the switch, and Settings does not show the row. 1 (now): it is there and the row shown, off until an
      account turns it on. 2: on by default. Task CD changes it (1 with the core; 2 is the owner's decision).
    - **The switches, in the order they count.** The first that says no decides; none can turn on what one before it turned off.
 
@@ -745,8 +745,9 @@ Who: Claude (Native's window manager), tests against Chromium's pictures as Part
 what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
 section 18 the choices for the owner to overrule. The design is merged (#1583). **The lock screen by itself is built** (its pull request 1, `comp165-lock`, 2026-12-26): no window shown over the lock screen or given its keyboard, asleep only with the lock screen drawn (its section 19; `lock165_t.sh`,
 21 checks; merged, #1595). The switch and its fall-back are task CS's (merged).
-**The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21. **No build has it yet**: `COMP_CORE` stays 0, and
-rudolf-native is main's, byte for byte. Next: pull request 3, full-screen windows and games left alone by it, monitors and sizes, in QEMU; with it `COMP_CORE` becomes 1: there, off, and the row in Settings.
+**The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21 (merged, #1628).
+**Full-screen windows and games are left alone by it** (its pull request 3, `comp165-full`, 2026-12-28; item 3): drawn straight by the X server, each monitor by itself, small windows of the desktop's own over them allowed; `comp165full_t.sh` (19 checks), `comp165_q.py` (the newest beta in QEMU); the design's
+sections 8 and 22. **With it `COMP_CORE` is 1: the compositor is in every build, off, with its row in Settings › Display on Native.** Next: LC's Part 6 item 2 (painting shortly before the refresh), and pull request 5, the copies replaced; 4 (OpenGL) once the owner's computers say it gains.
 **Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`, follow-up `fb165-comp-pictures-fix`):** `iso/qt/native/comppics165_t.js`
 run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments). Its
 workflow YAML (`.github/workflows/comppics165-check.yml`, already in main after #1609) is in this pull request's body for the owner

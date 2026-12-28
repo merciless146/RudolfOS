@@ -1,8 +1,10 @@
 name: The native desktop's compositor
 # 1.6.5 (docs/plan-1.6.5.md Part 11; docs/compositor-1.6.5.md): iso/sys/native-comp.inc in this tree's rudolf-native, built with it on
-# (-DCOMP_CORE=2: no release has it while compswitch.h's COMP_CORE is 0), under Xvfb and Xorg's dummy driver.
+# (-DCOMP_CORE=2: from the sign-in screen on; compswitch.h's COMP_CORE is 1: there, off until an account turns it on), under Xvfb and Xorg's dummy driver.
 #   - host: comp165_t.sh (the same screen with it and without it, what it paints and when, the lock against what programs do, stuck, killed,
 #     refused, no Present, another size, memory), once more built with AddressSanitizer;
+#   - full: comp165full_t.sh (full-screen windows drawn straight, into it and out of it, two monitors, another size);
+#   - qemu: comp165_q.py on the newest beta: its own X server, five apps, the loads with it and without it (the numbers: comp165-qemu.json);
 #   - notices: comp165_out.sh (guards taken out: the checks fail);
 #   - lock: lock165_t.sh with the compositor: no window over the lock screen for even one look;
 #   - desktop: the native desktop against Chromium's page with the compositor on, as without it: the behaviour scripts and pictures.
@@ -11,7 +13,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['comp165-*']
-    paths: &paths ['iso/sys/native-comp.inc', 'iso/sys/native-compsw.inc', 'iso/sys/compguard.h', 'iso/sys/compswitch.h', 'iso/qt/host/comp165_t.sh', 'iso/qt/host/comp165_out.sh', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/compprobe.c', 'iso/qt/host/fixtures/lockprobe.c', '.github/workflows/comp165-check.yml']
+    paths: &paths ['iso/sys/native-comp.inc', 'iso/sys/native-compsw.inc', 'iso/sys/compguard.h', 'iso/sys/compswitch.h', 'iso/qt/host/comp165_t.sh', 'iso/qt/host/comp165full_t.sh', 'iso/qt/host/comp165_out.sh', 'iso/qt/sb/comp165_q.py', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/compprobe.c', 'iso/qt/host/fixtures/lockprobe.c', '.github/workflows/comp165-check.yml']
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: *paths
@@ -40,11 +42,68 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: comp165, retention-days: 30, path: "host.txt\nasan.txt\nshots/*\nshots-asan/native.log"}
+  full:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool x11-utils x11-xserver-utils xserver-xorg-video-dummy imagemagick libwebkit2gtk-4.1-dev libgtk-3-dev libxcomposite-dev libxext-dev >/dev/null
+      - name: Full-screen windows (comp165full_t.sh)
+        run: |
+          sudo -E env "PATH=$PATH" COMP165_KEEP=$PWD/shots sh iso/qt/host/comp165full_t.sh | tee full.txt
+          ! grep -q '^FAIL' full.txt && [ "$(grep -c '^PASS' full.txt)" = 19 ]
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comp165-full, retention-days: 30, path: "full.txt\nshots/*"}
+  qemu:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs python3-cryptography python3-pil bzip2 libwebkit2gtk-4.1-dev libgtk-3-dev libxcomposite-dev libxdamage-dev libxfixes-dev libxrender-dev libxpresent-dev libxext-dev >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+          Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
+          for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
+          bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
+          echo "QEMU=$Q" >> $GITHUB_ENV
+          mkdir -p parts && cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/ && echo "SB_PARTS=$PWD/parts" >> $GITHUB_ENV
+      - name: This tree's rudolf-native with the compositor on, and the probes
+        run: |
+          mkdir -p fix && gcc -O2 -w -DCOMP_CORE=2 -DNC_SLOW_MS=5000 -o fix/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+          L='-lXpresent -lXcomposite -lXdamage -lXfixes -lXrender -lXext -lX11 -lxcb -lXau -lXdmcp'; for p in compprobe lockprobe compproto; do gcc -O2 -w -static -o fix/$p iso/qt/host/fixtures/$p.c $L 2>&1 | grep -v 'statically linked' || true; done
+          ls -la fix && echo "COMP165_FIX=$PWD/fix" >> $GITHUB_ENV
+      - name: The release
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
+          mkdir -p rel
+          dl() { gh release download "r$S" -D rel -p vmlinuz -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'; }
+          if ! dl 2>rel/dl.err; then
+            grep -qE 'HTTP 5[0-9][0-9]' rel/dl.err || { cat rel/dl.err; exit 1; }
+            echo "::warning title=Compositor::the release download hit a GitHub 5xx; asking once more"
+            sleep 20; rm -f rel/vmlinuz rel/*.sfs; dl
+          fi
+          rm -f rel/dl.err
+          git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
+          ls -la rel; echo "::notice title=Compositor::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
+      - name: The native desktop with its compositor (comp165_q.py)
+        run: |
+          mkdir -p run && cd run && sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} COMP165_FIX=$COMP165_FIX python3 ../iso/qt/sb/comp165_q.py ../rel
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comp165-qemu, retention-days: 30, path: "run/comp165.txt\nrun/comp165-qemu.json\nrun/cq165*/qemu.log\nrun/cq165*/*.png"}
   notices:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {set: [1, 2]}}
+    strategy: {fail-fast: false, matrix: {set: [1, 2, 3]}}
     steps:
       - uses: actions/checkout@v5
       - name: Tools

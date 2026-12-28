@@ -65,9 +65,16 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Security: **On the Native desktop, an app that opens a window while the screen is locked no longer gets what you type there**, so your password goes to the lock screen alone, and no app's window lies over it. The computer also no longer goes to sleep with your desktop still on the screen.
 - Fixed: **On a computer with a hard disk that turns, programs start and folders mostly open much sooner while something else is copying or saving a large file.** The copy itself takes a little longer. Nothing changes on an SSD.
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
+- Fixed: **On the Native desktop, a window's shadow no longer stays on the desktop when you switch to another workspace.**
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The native desktop's own compositor leaves full-screen windows alone, and is in the build, off** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's third pull request; iso/sys/native-comp.inc).
+  `COMP_CORE` is 1: "Use the desktop's compositor" is in Settings › Display on Native, not ticked, and nothing changes until an account ticks it. A window that fills its monitor (a game, a video) is
+  given back to the X server: no picture of it is kept, nothing of it is copied, and its drawing wakes nobody. A notification, the volume or another small window of the desktop's own over it leaves it so; a menu, the Start menu or
+  another program's window takes it back until it has gone. Each monitor by itself. The desktop says which windows (`comp_full`); while locked there are none. What Fade, Zoom, shadows and see-through need from
+  it comes in later pull requests. Tests: comp165full_t.sh (19), comp165_q.py on the beta in QEMU, comp165_out.sh 3.
+- **Shadows of another workspace's windows** (rudolf-native.c frames_shadow): with one monitor, the shadow of a window on a workspace not shown was drawn on the wallpaper all the same. comp165full_t.sh 6.
 - **The desktop's icons are given by the desktop's own pages only** (`desktop/oneapp59.js` oaCatalog). On Native, Oracle's window is a page of the desktop in a
   Chromium with a storage of its own; 2.5 s after signing in it gave rudolfd its own list (desktop/apps), without the shortcuts the account added and without
   Debian's programs, over the shell's whole one. The shell showed it at its next look, and the app windows did not give theirs again, since theirs had not changed. The Start menu and search lost

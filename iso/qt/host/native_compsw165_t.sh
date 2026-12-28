@@ -3,7 +3,7 @@
 # rudolf-native built with the tests' stand-in (fixtures/compstand.inc: it paints the screen from the windows' pictures, a green square at
 # the top left, and does wrong what a file says), signed in, with work in an open window. At each failure: the desktop drawn without it
 # within a few seconds, the same process, the same window, the same words in it; the health log's words; off at the next start; tried again
-# by itself, and when a person asks. The lock screen stays shut and on top all the while. Then the build as it ships today (COMP_CORE 0):
+# by itself, and when a person asks. The lock screen stays shut and on top all the while. Then a build without the compositor (COMP_CORE 0, as 1.6.4's):
 # nothing of all this in it, the same program as without the switch, byte for byte.
 #   sh native_compsw165_t.sh        COMPSW_SHOTS=DIR keeps pictures. As fixtures/native_rd.py's other tests: port 8653, display :93.
 # Needs Xvfb, xdotool, imagemagick, node, python3, gcc, WebKitGTK's headers and libxcomposite-, libxdamage-, libxfixes-dev. GPL-2.0-or-later.
@@ -13,12 +13,10 @@ SYS=${COMPSW_SYS:-$HERE/../../sys}; F="$(pkg-config --cflags --libs webkit2gtk-4
 R=0; N=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; R=1; fi; }
 w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; timeout 0.25 tail -f /dev/null; i=$((i+1)); done; return 1; }
 
-# ---- the build as it ships: COMP_CORE 0
-$CC -s -Wl,--build-id=none -o $T/ships $SYS/rudolf-native.c $F 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
-grep -v 'native-compsw.inc\|^	cs_early();\|^	cs_state(s);\|^	cs_set(jprop' $SYS/rudolf-native.c | sed 's/^	cs_begin(); state_write/	state_write/; s/comp_\(lock\|unlock\|drawn\|listed\)();//g; s/ || comp_hid(ch\[i\])//' > $SYS/rudolf-native-without.c; $CC -s -Wl,--build-id=none -o $T/without $SYS/rudolf-native-without.c $F 2>>$T/cc; unlink $SYS/rudolf-native-without.c
-core=$(sed -n 's/^#define COMP_CORE \([0-9]\).*/\1/p' $SYS/compswitch.h)
-if [ "$core" = 0 ]; then ok "1. no compositor in this build: rudolf-native is the program it is without the switch, byte for byte (no request, wake-up or byte of memory more)" "$(grep -q warning $T/cc || { cmp -s $T/ships $T/without && echo 1; })" "$(cat $T/cc; cmp $T/ships $T/without)"
-else echo "SKIP 1. COMP_CORE is $core: the compositor is in this build"; fi
+# ---- a build without the compositor: COMP_CORE 0
+$CC -s -DCOMP_CORE=0 -Wl,--build-id=none -o $T/ships $SYS/rudolf-native.c $F 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
+grep -v 'native-compsw.inc\|^	cs_early();\|^	cs_state(s);\|^	cs_set(jprop' $SYS/rudolf-native.c | sed 's/^	cs_begin(); state_write/	state_write/; s/comp_\(lock\|unlock\|drawn\|listed\|full\)();//g; s/ || comp_hid(ch\[i\])//' > $SYS/rudolf-native-without.c; $CC -s -DCOMP_CORE=0 -Wl,--build-id=none -o $T/without $SYS/rudolf-native-without.c $F 2>>$T/cc; unlink $SYS/rudolf-native-without.c
+ok "1. a build without the compositor: rudolf-native is the program it is without the switch, byte for byte (no request, wake-up or byte of memory more)" "$(grep -q warning $T/cc || { cmp -s $T/ships $T/without && echo 1; })" "$(cat $T/cc; cmp $T/ships $T/without)"
 
 # ---- with the stand-in
 BIN=$T/rudolf-native; $CC -DCOMP_CORE=2 "-DCOMP_STANDIN=\"$HERE/fixtures/compstand.inc\"" -DCOMP_LONG_S=600 "-DCOMP_CMDLINE=\"$T/cmdline\"" "-DCOMP_OFFFILE=\"$T/nocomp\"" "-DCOMP_BOOTID=\"$T/startid\"" -o $BIN $SYS/rudolf-native.c $F -lXcomposite -lXdamage -lXfixes -lXrender -lXext 2>$T/cc || { cat $T/cc; echo "FAIL build with the stand-in"; exit 1; }

@@ -3,6 +3,10 @@
  *                                                 multiplied by AA as such windows' are; -e: only an ellipse of it, X's shape)
  *   compprobe busy X Y W H PER-SEC SECS           a window that draws itself another colour so many times a second; its last colour is printed at the end
  *   compprobe many N W H SECS                     N windows of that size, drawn, one over the other
+ *   compprobe full [-b N] BG FG PER-SEC SECS      a program's own window, full screen: FG, drawn when X asks for it and so many times a second (0: only then), on a
+ *                                                 background BG that X puts there first (seen: the program had to draw again). SIGUSR1: in and out of full screen;
+ *                                                 SIGUSR2: it closes. -b N: its _NET_WM_BYPASS_COMPOSITOR
+ *   compprobe kept WINDOW                         1 when the X server keeps a picture of that window (or of the one of the desktop's around it), 0 when it is drawn straight
  *   compprobe forge WINDOW SECS                   events as the X server sends them, made up: that window hidden, moved away, gone; again and again
  *   compprobe own SECS | redirect SECS            another compositor: it holds _NET_WM_CM_S0 | it has every window redirected
  *   gcc -O2 -o compprobe compprobe.c -lX11 -lXext -lXcomposite        GPL-2.0-or-later. */
@@ -10,10 +14,15 @@
 #include <X11/Xutil.h>
 #include <X11/extensions/shape.h>
 #include <X11/extensions/Xcomposite.h>
+#include <X11/Xatom.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+static volatile sig_atomic_t toggle, bye; static int nerr;
+static void sig(int s) { if (s == SIGUSR1) toggle = 1; else bye = 1; }
+static int count(Display *d, XErrorEvent *e) { (void)d; (void)e; nerr++; return 0; }
 static int quiet(Display *d, XErrorEvent *e) { (void)d; (void)e; return 0; }
 static void rest(double s) { usleep((useconds_t)(s * 1e6)); }
 static Window mk(Display *d, int x, int y, int w, int h, unsigned long col, int deep)
@@ -36,6 +45,21 @@ int main(int n, char **v)
 		int w = atoi(v[i + 2]), h = atoi(v[i + 3]); Window x = mk(d, atoi(v[i]), atoi(v[i + 1]), w, h, 0, 0); XMapRaised(d, x); GC g = XCreateGC(d, x, 0, NULL); XSync(d, False); printf("window %lx\n", x);
 		double per = atof(v[i + 4]); long k = 0, all = (long)(per * atof(v[i + 5])); unsigned long c = 0; for (; k < all; k++) { c = (unsigned long)(0x100000 + k * 0x010305) & 0xffffff; XSetForeground(d, g, c); XFillRectangle(d, x, g, 0, 0, (unsigned)w, (unsigned)h); XFlush(d); rest(1 / per); }
 		XSync(d, False); printf("last %06lx\n", c); rest(3); return 0; }
+	if (!strcmp(op, "full")) {
+		long by = 0; if (n - i >= 2 && !strcmp(v[i], "-b")) { by = atol(v[i + 1]); i += 2; } if (n - i < 4) return 1;
+		unsigned long bg = strtoul(v[i], NULL, 16), fg = strtoul(v[i + 1], NULL, 16); double per = atof(v[i + 2]), left = atof(v[i + 3]), next = 0; signal(SIGUSR1, sig); signal(SIGUSR2, sig);
+		Window x = XCreateSimpleWindow(d, root, 200, 150, 700, 500, 0, 0, bg); Atom st = XInternAtom(d, "_NET_WM_STATE", False), fs = XInternAtom(d, "_NET_WM_STATE_FULLSCREEN", False);
+		XStoreName(d, x, "game"); XChangeProperty(d, x, st, XA_ATOM, 32, PropModeReplace, (unsigned char *)&fs, 1); if (by) XChangeProperty(d, x, XInternAtom(d, "_NET_WM_BYPASS_COMPOSITOR", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&by, 1);
+		XSelectInput(d, x, ExposureMask); GC g = XCreateGC(d, x, 0, NULL); XSetForeground(d, g, fg); XMapWindow(d, x); XSync(d, False); printf("window %lx\n", x);
+		for (; left > 0 && !bye; left -= .002, next -= .002) {
+			XEvent e; int draw = 0; while (XPending(d)) { XNextEvent(d, &e); if (e.type == Expose) draw = 1; } if (per > 0 && next <= 0) { draw = 1; next = 1 / per; }
+			if (draw) XFillRectangle(d, x, g, 0, 0, 9000, 9000);
+			if (toggle) { toggle = 0; memset(&e, 0, sizeof e); e.xclient.type = ClientMessage; e.xclient.window = x; e.xclient.message_type = st; e.xclient.format = 32; e.xclient.data.l[0] = 2; e.xclient.data.l[1] = (long)fs; XSendEvent(d, root, False, SubstructureRedirectMask | SubstructureNotifyMask, &e); }
+			XFlush(d); rest(.002); }
+		return 0; }
+	if (!strcmp(op, "kept")) {
+		Window w = strtoul(v[2], NULL, 16), r, p, *k; unsigned c; for (;;) { if (!XQueryTree(d, w, &r, &p, &k, &c)) return 1; if (k) XFree(k); if (p == r) break; w = p; }
+		XSetErrorHandler(count); Pixmap m = XCompositeNameWindowPixmap(d, w); XSync(d, False); if (!nerr) XFreePixmap(d, m); printf("%d\n", !nerr); return 0; }
 	if (!strcmp(op, "many") && n - i >= 4) {
 		int k = atoi(v[i]); for (int j = 0; j < k; j++) { Window x = mk(d, 0, 0, atoi(v[i + 1]), atoi(v[i + 2]), 0x204060 + (unsigned long)j * 0x101010, 0); XMapRaised(d, x); XClearWindow(d, x); }
 		XSync(d, False); puts("there"); rest(atof(v[i + 3])); return 0; }
