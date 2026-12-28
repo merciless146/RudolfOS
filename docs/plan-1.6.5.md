@@ -757,6 +757,14 @@ rudolf-native is main's, byte for byte. Next: pull request 3, full-screen window
 run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments), in
 `.github/workflows/comppics165-check.yml` for 1920x1080 and 1366x768, light and dark (four jobs, pictures kept 7 days, no
 recordings committed). It measures Chromium's Fade and Zoom stills at seven moments (three runs, worst difference) and pace
+21 checks; merged, #1595). The switch and its fall-back are task CS's (merged).
+**The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21. **No build has it yet**: `COMP_CORE` stays 0, and
+rudolf-native is main's, byte for byte. Next: pull request 3, full-screen windows and games left alone by it, monitors and sizes, in QEMU; with it `COMP_CORE` becomes 1: there, off, and the row in Settings.
+**Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`, follow-up `fb165-comp-pictures-fix`):** `iso/qt/native/comppics165_t.js`
+run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments). Its
+workflow YAML (`.github/workflows/comppics165-check.yml`, already in main after #1609) is in this pull request's body for the owner
+to add or update, because the push token has no `workflow` scope; it runs 1920x1080 and 1366x768, light and dark (four jobs,
+pictures kept 7 days, no recordings committed). Native stills each start a fresh Native and pace uses one Native for the whole
 suite, so a closed or minimized window is not carried into the next case. A pace kind passes when its changed frames are within
 2 frames of Chromium's mean, its whole length is within 50 ms (three frames of the 60 fps recording) of Chromium's mean and
 its longest stop is no longer than Chromium's worst + 1 frame; `fade/cls`, `fade/max`, `fade/s2s`, `zoom/max` and
