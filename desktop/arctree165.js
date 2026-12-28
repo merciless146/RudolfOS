@@ -100,9 +100,11 @@ function arcTree(W,box,items,o){o=o||{};const T={onChange:o.onChange||null,onEnt
  /* the files ticked (their entries, in the archive's own order) and their indexes */
  T.ticked=()=>{pull();return files.filter(f=>S.on.has(f)).sort((a,b)=>a.i-b.i).map(f=>f.x)};
  T.tickedIdx=()=>{pull();return files.filter(f=>S.on.has(f)).sort((a,b)=>a.i-b.i).map(f=>f.i)};
- /* the entries Remove takes: the files ticked, and the folders (their entries) all of whose files are ticked */
+ /* the entries Remove takes: the files ticked, and the folders (their entries) all of whose files are ticked. Never an empty folder, nor one with
+    an empty folder in it: nobody ticked that (it has no tick), and a folder taken out of a ZIP takes what is in it along */
+ const hollow=d=>[...d.kids.values()].some(k=>k.dir&&(!under(k).length||hollow(k)));
  T.removing=()=>{pull();const out=new Set(files.filter(f=>S.on.has(f)).map(f=>f.i));
-  (function w(d){for(const k of d.kids.values())if(k.dir){w(k);const u=under(k);if(k.i>=0&&u.every(f=>S.on.has(f)))out.add(k.i)}})(root);return [...out].sort((a,b)=>a-b)};
+  (function w(d){for(const k of d.kids.values())if(k.dir){w(k);const u=under(k);if(k.i>=0&&u.length&&!hollow(k)&&u.every(f=>S.on.has(f)))out.add(k.i)}})(root);return [...out].sort((a,b)=>a-b)};
  T.files=files.length;T.bytes=root.size;T.redraw=draw;
  draw();return T}
 /* the totals in the window's title: "Archive Manager - NAME (1.2 MB packed, 4.5 MB unpacked)" */

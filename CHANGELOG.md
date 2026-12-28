@@ -42,6 +42,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **In a very large home folder, File Explorer no longer shows Downloads or another of your folders as empty**, and a folder with more than 200,000 items says how many of them are shown. Renaming such a folder no longer leaves files behind.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 - Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
+- New: **The setup connects the computer to Wi-Fi and asks for your time zone** once you have signed in for the first time, so that updates and the clock are right from the start. You can skip both.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 - New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it.
 - New: **The setup shows how the computer gets its updates**: automatically and from the stable releases, unless you choose otherwise there. Beta versions are a choice that asks for your password.
@@ -68,6 +69,30 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Archive Manager's Remove leaves empty folders alone** (arctree165.js T.removing). Taking one ticked file out of a ZIP took every empty folder in it out
+  too: a folder without files counted as one with all its files ticked. A folder that has an empty folder in it stays as well; it goes only when nobody could miss
+  anything. arctree165_t.js 17b, which fails without the mend.
+- **The network and the time zone in the setup** (plan-1.6.5 Part 9, items 5 and 6; desktop/oobe65.js, desktop/wifi26.js). Two steps after the first
+  sign-in, before "Protect your account", since an authenticator's codes need a right clock. *Connect to the internet:* a cable or mobile data as they
+  are, and Settings' own Wi-Fi panel in short (networks in range, a password, a hidden network); what became of a join is said in the step, in the
+  setup's nine languages; "Connected, no internet" with its reason and Check again; a network that asks to sign in first opens its window, and the
+  setup stands aside until it closes. *Your time zone:* a time to compare with your own and a list of every city with its country, half-hour zones too
+  (Settings' list has whole hours only), begun from the keyboard and the language; nothing asks a server where the computer is. It is kept with
+  Next, as Settings keeps it. No new request in rudolfd. Settings' and the taskbar's Wi-Fi panel are as before. Tests: oobe165_t.js N1 to N10 and T1 to
+  T6, on Lite too.
+Every change, newest first, for those who build and check Rudolf OS.
+- **The notification centre on Native is as wide as in Chromium mode** (rudolf-native.c nc_layout). Where its heading has no room for "Clear all" on one line the
+  page writes it on two; Native made the whole panel wider instead, so nothing in it stood where the page has it (15 % of its pixels differed, 1.2 % now).
+  Tests mended before the beta: a toast's test no longer loses its event to a window or a page of the case before, nor waits on its own stopped clock
+  (same_t.js, same_rd.py); quake164_t.js knows an account has no C: drive (34/34); homelazy164_t.js 4 and nckept164_t.js 5 no longer depend on the computer's speed.
+- **The native desktop's own compositor, its core** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's second pull request; iso/sys/native-comp.inc). **No build has it yet:** `COMP_CORE` stays 0,
+  and rudolf-native is the program it was, byte for byte. In a process of its own (the owner's answer, 2026-12-27; task CS's compguard.h), with its own connection to the X server: every
+  window's picture kept off the screen, and the screen put together from them on Composite's overlay, only where something changed that can be seen, once a refresh (Present), never woken while nothing
+  changes. While locked or signed out only the desktop's own list of windows is painted (`comp_lock`, before anything else is done at the lock; ended after 500 ms without an answer), and events that
+  programs made up are passed over. No library more: libxcb is looked up when it starts. Xvfb, 1920x1080: a scroll of
+  800x500 costs 4.5 to 5.3 % of a processor in all (1.0 to 1.5 without), a video 1.9 to 2.1 (0.5 to 0.6), idle the same; five maximized windows 45 to 53 MB in the X server, 0.3 MB of its own. A key or a click is seen
+  12 to 25 ms later than without it: Part 6 item 2 is to take most of that away before it is ever on by default. comp165_t.sh (27 checks: the same screen with it and without, point for point; the lock against seven kinds of programs, stuck, killed), comp165_out.sh (seven of them fail with their guard out), lock165_t.sh with it;
+  comp165-check.yml.
 - **A long copy paused** (plan-1.6.5 Part 18, item 8; `desktop/xpause165.js`). Pause beside Cancel in the progress window of every copy and move, then Go on: it stops after the piece in
   hand, holds no request, file or lock, and reads a large file on from where it stopped (Range). A file that was in the middle is compared by its SHA-256; a name taken meanwhile is not written over;
   a move's original that changed meanwhile stays; Cancel takes away only what the transfer put there. Two transfers never write to one name. Greyed while a step cannot be stopped halfway. The time

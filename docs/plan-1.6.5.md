@@ -556,8 +556,18 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
    to, and its reason was thrown away. Both are mended there; what is checked is unchanged.
 5. **Network (Freebuff; the request exists):** Wi-Fi (the networks, a password, hidden networks), a wired connection shown as
    connected, and "Connected, no internet" (1.6.4 Part 16) where it is; skippable.
+   **Built (2026-12-27, task FS, branch `setup165-network`; waits on the owner's merge).** `desktop/oobe65.js`, the first step after the first sign-in: before
+   "Protect your account", since an authenticator's codes need a right clock and the updates a network. The Wi-Fi is Settings' `wifiPanel` with an
+   option (`lean`: the radios, the country and the saved list left out; the outcome told to the step in place of a notification). A network that asks
+   to sign in first (`netportal63.js`) opens its window, and the setup stands aside while it is open. No new request in rudolfd.
 6. **Time zone and clock (Freebuff):** guessed from the network when one is there (the same lookup Settings › Time uses), else from
    the language; confirmed in one line, changeable from a list.
+   **Built with item 5 (same branch).** *Settings › Time has no such lookup, so there is none here:* asking a server where the computer is would be a new
+   outside service, and nothing is sent unless the person asks. The guess is the zone the computer has, else the keyboard's country, else the
+   language's; the step shows the time there to compare with one's own. **The owner may overrule** (a "Find it from the internet" button, naming its service).
+   The list is the browser's whole list by city and country, the names given as the system's own list has them (`rudolf-power.c` refuses a link).
+   Next keeps it as Settings does (`S.tz`); the everyday account, made later in the setup, begins with it.
+   *For later:* Settings' own list has whole-hour zones only (no India, no Nepal): it could take this one.
 7. **Updates (Claude: the channel and its signature checks unchanged; the page Freebuff's):** stable by default, beta as a choice
    with one line on what it means, automatic security updates on (as Settings has them).
    **Built (2026-12-26, task FS, branch `setup165-updates`; merged 2026-12-27, #1589).** `desktop/oobe65.js`, the step between "Protect your account" and
@@ -672,7 +682,7 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
      covers or what rudolfd answers. The worst a forged or broken state file does is to turn off see-through and fading. It is read
      whole or not at all (a plain file, the desktop user's own, one name, not writable by others, at most 160 bytes, its one line
      exactly as written); anything else counts as "off", and it is never followed as a link.
-   - **A process of its own (the owner's to decide, before the core is built).** The compositor is rudolf-native's own code either
+   - **A process of its own (the owner's answer, 2026-12-27: yes).** The compositor is rudolf-native's own code either
      way, not a program from elsewhere. As a process of its own (forked by `cg_open()` at the top of `main()`), a fault in it, a graphics
      driver's included, ends only it: the X server undoes a client's redirection when the client goes, and every window is straight on
      the screen, the desktop and unsaved work untouched. That is what is built and tested here, and costs 0.3 MB of memory for the
@@ -727,10 +737,12 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
 5. **Lite and Chromium mode unchanged.**
 Who: Claude (Native's window manager), tests against Chromium's pictures as Part 15 lists them.
 
-**Status.** **The design is written** (task CD, 2026-12-26, `comp165-design`): **[docs/compositor-1.6.5.md](compositor-1.6.5.md)**, no program changed. A thread of its own with its own connection to the X server; only
+**Status.** **The design is written** (task CD, 2026-12-26, `comp165-design`): **[docs/compositor-1.6.5.md](compositor-1.6.5.md)**. A process of its own with its own connection to the X server; only
 what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
 section 18 the choices for the owner to overrule. The design is merged (#1583). **The lock screen by itself is built** (its pull request 1, `comp165-lock`, 2026-12-26): no window shown over the lock screen or given its keyboard, asleep only with the lock screen drawn (its section 19; `lock165_t.sh`,
-21 checks). Next: the core, off by default. The switch and its fall-back are task CS's.
+21 checks; merged, #1595). The switch and its fall-back are task CS's (merged).
+**The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21. **No build has it yet**: `COMP_CORE` stays 0, and
+rudolf-native is main's, byte for byte. Next: pull request 3, full-screen windows and games left alone by it, monitors and sizes, in QEMU; with it `COMP_CORE` becomes 1: there, off, and the row in Settings.
 **Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`, follow-up `fb165-comp-pictures-fix`):** `iso/qt/native/comppics165_t.js`
 run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments). Its
 workflow YAML (`.github/workflows/comppics165-check.yml`, already in main after #1609) is in this pull request's body for the owner
@@ -1361,7 +1373,7 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    fits; Add files… and New archive from files… take several files and folders at once (explorerPick, multiple); names already there asked
    about once (Replace, Keep both, Cancel; the old ones go only once the new ones are read and fit); Remove asks, then writes the ZIP without
    the ticked files. Both titles: "Archive Manager - NAME (packed, unpacked)". A name the disk's window cannot send has no tick.
-   `arctree165_t.js` (Chromium) 26/26 (on main 1 of its 24 checks passes and its steps stop at 3), `arctree165_ci.py` (Lite) 27/27, in
+   `arctree165_t.js` (Chromium) 27/27 (on main 1 of its 24 checks passes and its steps stop at 3), `arctree165_ci.py` (Lite) 28 checks since the review, in
    `dlzip-check.yml`; the tests that read the list (arcone165, arcformats165, ziplock165, tarsafe164, zipnames163, zipref164, dlzip61) read a
    row's whole name from its `data-path` now, their checks unchanged but arcone165's 16 (Preview is off with two ticked, as in the disk's
    window). Not done here: Add and Remove for an archive kept on the disk (rudolfd has no request that writes into an archive: a step of its

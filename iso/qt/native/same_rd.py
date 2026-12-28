@@ -7,7 +7,7 @@
 # Files in DIR:  ls.json (the storage: {"gen":N,"data":{...}}, the test rewrites it between cases), keys.json (Ann's
 # password, fixtures/deskls.js), calls (every request), session (when there: Native starts signed in as Ann),
 # wall.jpg (a picture of your own), tm/ (test media, served at /tm/NAME).        python3 same_rd.py PORT DIR
-import http.server, json, os, re, sys, threading, time, subprocess
+import http.server, json, os, re, select, socket, sys, threading, time, subprocess
 from urllib.parse import unquote as monunq
 PORT = int(sys.argv[1]); D = sys.argv[2]; HERE = os.path.dirname(os.path.abspath(__file__))
 WWW = os.path.join(HERE, '../../www'); TOK = 'tok160same'; LOCK = threading.Lock()
@@ -319,8 +319,16 @@ class H(http.server.BaseHTTPRequestHandler):
             time.sleep(2); return self.j({'ok': True, 'events': '', 'native': True})
         if w in ('events/wait', 'events') and 'shell=1' in q and rd('std-on') is not None:   # (Standard's case: the native shell, left running from the case before, is not this machine's desktop now and takes none of its events)
             time.sleep(2); return self.j({'ok': True, 'events': ''})
+        if w in ('events/wait', 'events') and rd('ev-shell') is not None and 'shell=1' not in q and 'AppleWebKit/605' in (self.headers.get('User-Agent') or ''):   # (1.6.5, same_t.js, which has both desktops: a window of the native desktop, whose page got the event instead of the shell now and then: rudolfd's go to the shell alone there)
+            time.sleep(2); return self.j({'ok': True, 'events': '', 'native': True})
         if w == 'events/wait':   # (DIR/event: one event for the page that asks first, as rudolfd's)
             for _ in range(30):
+                # (1.6.5: a page closed while it was asking, the case before's: its question took the next case's event, and no toast came)
+                if select.select([self.connection], [], [], 0)[0]:
+                    try: gone = not self.connection.recv(1, socket.MSG_PEEK)
+                    except OSError: gone = True
+                    if gone: self.close_connection = True; return
+                if 'shell=1' in q and rd('std-on') is not None: break   # (the native shell already asking as Standard's case began: none of its events either)
                 with LOCK:
                     e = rd('event')
                     if e:
