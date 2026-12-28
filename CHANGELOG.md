@@ -78,6 +78,14 @@ Every change, newest first, for those who build and check Rudolf OS.
   page writes it on two; Native made the whole panel wider instead, so nothing in it stood where the page has it (15 % of its pixels differed, 1.2 % now).
   Tests mended before the beta: a toast's test no longer loses its event to a window or a page of the case before, nor waits on its own stopped clock
   (same_t.js, same_rd.py); quake164_t.js knows an account has no C: drive (34/34); homelazy164_t.js 4 and nckept164_t.js 5 no longer depend on the computer's speed.
+- **The native desktop's own compositor, its core** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's second pull request; iso/sys/native-comp.inc). **No build has it yet:** `COMP_CORE` stays 0,
+  and rudolf-native is the program it was, byte for byte. In a process of its own (the owner's answer, 2026-12-27; task CS's compguard.h), with its own connection to the X server: every
+  window's picture kept off the screen, and the screen put together from them on Composite's overlay, only where something changed that can be seen, once a refresh (Present), never woken while nothing
+  changes. While locked or signed out only the desktop's own list of windows is painted (`comp_lock`, before anything else is done at the lock; ended after 500 ms without an answer), and events that
+  programs made up are passed over. No library more: libxcb is looked up when it starts. Xvfb, 1920x1080: a scroll of
+  800x500 costs 4.5 to 5.3 % of a processor in all (1.0 to 1.5 without), a video 1.9 to 2.1 (0.5 to 0.6), idle the same; five maximized windows 45 to 53 MB in the X server, 0.3 MB of its own. A key or a click is seen
+  12 to 25 ms later than without it: Part 6 item 2 is to take most of that away before it is ever on by default. comp165_t.sh (27 checks: the same screen with it and without, point for point; the lock against seven kinds of programs, stuck, killed), comp165_out.sh (seven of them fail with their guard out), lock165_t.sh with it;
+  comp165-check.yml.
 - **File Explorer's toolbar** (plan-1.6.5 Part 18, item 3; desktop/xbar165.js). What cannot act is greyed (aria-disabled), by what is selected, copied and
   undoable and by the place, and says why when pressed. One line at every width: the words go a group at a time, then the last buttons into the ⋯ menu,
   the sorting and the view as its rows; nothing wraps or is cut off, in every language. On an installed Rudolf OS Upload and Download are Copy in

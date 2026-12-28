@@ -9,21 +9,34 @@
 #include "compswitch.h"
 #if COMP_CORE
 static void cs_set(JV *v); static void cs_state(GString *s); static void cs_early(void); static void cs_begin(void);
+#ifndef COMP_STANDIN
+#include "native-comp.inc"   /* (what the lock screen, the screen saver and the magnifier tell it) */
+#endif
 #else
 #define cs_set(v) ((void)0)
 #define cs_state(s) ((void)0)
 #define cs_early() ((void)0)
 #define cs_begin() ((void)0)
 #endif
+#if !COMP_CORE || defined(COMP_STANDIN)
+#define comp_lock() ((void)0)
+#define comp_drawn() ((void)0)
+#define comp_unlock() ((void)0)
+#define comp_listed() ((void)0)
+#define comp_hid(w) 0
+#endif
 #elif COMP_CORE
 #include "compguard.h"
 #include <glib-unix.h>
+static int CS_FD = -1, CS_ON, CS_READY, CS_ACCT = -1, CS_SAY, CS_NOTED, CS_REF;   /* CS_REF: refused: not asked for again by this process */ static char CS_WHY[16] = "";
+static void cs_fail(int why);
 #ifdef COMP_STANDIN
 #include COMP_STANDIN     /* (the tests' stand-in: iso/qt/host/fixtures/compstand.inc) */
+#define comp_share() 0
+#define comp_ready(first) ((void)0)
 #else
 #include "native-comp.inc"
 #endif
-static int CS_FD = -1, CS_ON, CS_READY, CS_ACCT = -1, CS_SAY, CS_NOTED, CS_REF;   /* CS_REF: refused: not asked for again by this process */ static char CS_WHY[16] = "";
 static gpointer cs_health_thread(gpointer p) { char *j = p; http("POST", "/api/health", j, strlen(j), NULL); g_free(j); return NULL; }
 static void cs_health(const char *m)
 {
@@ -71,7 +84,7 @@ static void cs_apply(void)
 		if (CS_REF) why = "refused";
 		else if (CS_FD < 0) why = "error";
 		else if (comp_started()) why = "state";
-		else if (cg_tell(CS_FD, 'S')) { comp_failed("refused"); why = "error"; }
+		else if (comp_ready(0), cg_tell(CS_FD, 'S')) { comp_failed("refused"); why = "error"; }
 		else { CS_ON = 1; why = "started"; }
 	} else if (w) why = CS_WHY;
 	else if (CS_ON) { CS_ON = 0; cg_tell(CS_FD, 'X'); comp_stopped(); }
@@ -84,6 +97,6 @@ static void cs_apply(void)
 static void cs_set(JV *v) { CS_ACCT = USER_ID[0] && v && v->t == 1 ? (v->n ? 1 : 0) : -1; cs_apply(); }
 static void cs_state(GString *s) { g_string_append_printf(s, "compositor %d %s\n", CS_ON, CS_WHY[0] ? CS_WHY : "-"); }
 /* the keeper, before there is a thread, GTK or X here; none when the kernel's word or root's file says off: nothing can turn it on then */
-static void cs_early(void) { const char *w = ""; comp_wanted(1, &w); int k = comp_why(w); if (!*w || k > CW_FILE) CS_FD = cg_open(comp_body); }
-static void cs_begin(void) { if (CS_FD >= 0) g_unix_fd_add(CS_FD, G_IO_IN | G_IO_HUP | G_IO_ERR, cs_word, NULL); CS_READY = 1; cs_apply(); }
+static void cs_early(void) { const char *w = ""; comp_wanted(1, &w); int k = comp_why(w); if ((!*w || k > CW_FILE) && !comp_share()) CS_FD = cg_open(comp_body); }
+static void cs_begin(void) { if (CS_FD >= 0) g_unix_fd_add(CS_FD, G_IO_IN | G_IO_HUP | G_IO_ERR, cs_word, NULL); comp_ready(1); CS_READY = 1; cs_apply(); }
 #endif

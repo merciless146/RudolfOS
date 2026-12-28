@@ -682,7 +682,7 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
      covers or what rudolfd answers. The worst a forged or broken state file does is to turn off see-through and fading. It is read
      whole or not at all (a plain file, the desktop user's own, one name, not writable by others, at most 160 bytes, its one line
      exactly as written); anything else counts as "off", and it is never followed as a link.
-   - **A process of its own (the owner's to decide, before the core is built).** The compositor is rudolf-native's own code either
+   - **A process of its own (the owner's answer, 2026-12-27: yes).** The compositor is rudolf-native's own code either
      way, not a program from elsewhere. As a process of its own (forked by `cg_open()` at the top of `main()`), a fault in it, a graphics
      driver's included, ends only it: the X server undoes a client's redirection when the client goes, and every window is straight on
      the screen, the desktop and unsaved work untouched. That is what is built and tested here, and costs 0.3 MB of memory for the
@@ -737,7 +737,7 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
 5. **Lite and Chromium mode unchanged.**
 Who: Claude (Native's window manager), tests against Chromium's pictures as Part 15 lists them.
 
-**Status.** **The design is written** (task CD, 2026-12-26, `comp165-design`): **[docs/compositor-1.6.5.md](compositor-1.6.5.md)**, no program changed. A thread of its own with its own connection to the X server; only
+**Status.** **The design is written** (task CD, 2026-12-26, `comp165-design`): **[docs/compositor-1.6.5.md](compositor-1.6.5.md)**. A process of its own with its own connection to the X server; only
 what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
 section 18 the choices for the owner to overrule. The design is merged (#1583). **The lock screen by itself is built** (its pull request 1, `comp165-lock`, 2026-12-26): no window shown over the lock screen or given its keyboard, asleep only with the lock screen drawn (its section 19; `lock165_t.sh`,
 21 checks). Next: the core, off by default. The switch and its fall-back are task CS's.
@@ -750,6 +750,13 @@ suite, so a closed or minimized window is not carried into the next case. A pace
 80 ms of Chromium's mean plus half of Chromium's own spread, its changed frames are in [0.6 x mean - 1, 1.8 x mean + 3] and
 its longest stop is at most the larger of 8 frames or Chromium's worst + 2; `fade/s2s`, `fade/max`, `zoom/s2s` and `zoom/max`
 wait in every environment, and `fade/res` (1920x1080 dark) and `fade/c2c` (1366x768 light) wait in `WAIT_PACE_ENV`. It measures Chromium's Fade and Zoom stills at seven moments (three runs, worst difference) and pace
+21 checks; merged, #1595). The switch and its fall-back are task CS's (merged).
+**The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21. **No build has it yet**: `COMP_CORE` stays 0, and
+rudolf-native is main's, byte for byte. Next: pull request 3, full-screen windows and games left alone by it, monitors and sizes, in QEMU; with it `COMP_CORE` becomes 1: there, off, and the row in Settings.
+**Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`):** `iso/qt/native/comppics165_t.js`
+run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments), in
+`.github/workflows/comppics165-check.yml` for 1920x1080 and 1366x768, light and dark (four jobs, pictures kept 7 days, no
+recordings committed). It measures Chromium's Fade and Zoom stills at seven moments (three runs, worst difference) and pace
 (one 60 fps recording per kind, five runs, spread of changed frames, longest stop and whole length); shadows and see-through at
 rest; a pop-up replaced by another (volume, network, clock; two right-click menus) frame by frame; and Native only: Print Screen,
 full-screen opening and closing, and the lock screen with windows, menu and toast open. Native is compared with `same_t.js`
