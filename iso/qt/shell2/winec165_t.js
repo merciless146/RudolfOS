@@ -64,7 +64,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 		const h = await side('This disk');
 		ok('9. "This disk": everything, a lock on what is secret, a line saying what it is; nothing that changes anything', h.r.join() == 'ai,debian,etc LOCK' && /spare copies of the system/.test(h.bar) && /🔒/.test(h.bar) && h.b.join() == 'rup,rim', h);
 		await p.screenshot({path: '/tmp/winec165-3.png'});
-		await p.dblclick('.xc tr[data-k="R:etc"]'); await wait(300); const n9 = await shown(), say = await p.evaluate(() => document.body.innerText.includes('Hidden for security: passwords'));
+		await p.dblclick('.xc tr[data-k="R:etc"]'); await wait(300); await p.waitForSelector('.xc tr[data-k]', {timeout: 10000}).catch(() => 0);   // (the list is read and drawn again: on a busy machine later than 300 ms)
+		const n9 = await shown(), say = await p.evaluate(() => document.body.innerText.includes('Hidden for security: passwords'));
 		await p.dblclick('.xc tr[data-k="R:ai"]'); await wait(500); const c10 = await shown();
 		ok('10. the secret one does not open, and says why; the other does', n9.r.join() == h.r.join() && say && c10.r.join() == '.hidden,model.bin,notes.txt', [n9.r, say, c10.r]);
 		await p.click('.xc tr[data-k="R:notes.txt"]'); await p.click('.xrb .rim'); await p.waitForFunction(() => { const d = node(downloadsPath()); return d && Object.keys(d).some(k => /^notes\.txt$/i.test(k)) });
