@@ -413,12 +413,65 @@ def('SEQUENCE','SEQUENCE(rows, [columns], [start], [step]): numbers that count o
 def('RANDARRAY','RANDARRAY([rows], [columns], [min], [max], [whole numbers]): random numbers, new at each change',(a,c)=>{const R=upTo(nOpt(a,0,1,c)),C=upTo(nOpt(a,1,1,c)),lo=nOpt(a,2,0,c),hi=nOpt(a,3,1,c),w=a[4]&&!a[4].blank?bool(scalar(a[4](),c)):false;if(lo>hi||w&&(!Number.isInteger(lo)||!Number.isInteger(hi)))throw E.val;if(R*C>FILLMAX)throw E.num;work(c,R*C);
  return{arr:Array.from({length:R},()=>Array.from({length:C},()=>w?lo+Math.floor(Math.random()*(hi-lo+1)):lo+Math.random()*(hi-lo)))}});
 def('TRANSPOSE','TRANSPOSE(list): its rows as columns',(a,c)=>asList(flip(grid(a[0](),c))));
+/* ---- lists taken apart and put together (1.6.5: plan-1.6.5 Part 17, item 5), by Microsoft's pages for each ---- */
+/* a result R by C whose last rows and columns may be left out of m (nothing is there), but never so many that it looks like one value */
+const sized2=(m,R,C)=>{if(!m.length)m=[[]];if(R>1&&m.length<2)m=[m[0],[]];if(!m[0].length||C>1&&m[0].length<2)m=m.map(w=>C>1?[w[0]??null,w[1]??null]:[w[0]??null]);return{arr:m,R,C}};
+const room=(n,c,max=5e6)=>{if(!(n<=max))throw E.num;work(c,n)};
+const given=(a,i)=>!!a[i]&&!a[i].blank;
+/* what fills the places left empty: #N/A when nothing is said; an error may be given on purpose */
+const padOf=(a,i,c)=>given(a,i)?orErr(()=>scalar(a[i](),c),c):E.na;
+/* the rows or columns TAKE and DROP keep, from and to; n: rows given, undefined when left out */
+const kept2=(n,N,drop)=>{if(n===undefined)return[0,N];n=Math.trunc(n);const k=drop?N-Math.abs(n):Math.min(Math.abs(n),N);if(k<1)throw E.calc;return(n<0)==drop?[0,k]:[N-k,N]};
+/* of a range on a sheet they give a range, so COUNTIF, ROW and SUBTOTAL work on it */
+const takeDrop=drop=>(a,c)=>{const v=a[0](),n=i=>given(a,i)?num(scalar(a[i](),c)):undefined,g=v&&v.rg?null:grid(v,c),q=v&&v.rg,R=q?q.r1-q.r0+1:g.R,C=q?q.c1-q.c0+1:g.C,[r0,r1]=kept2(n(1),R,drop),[c0,c1]=kept2(n(2),C,drop);
+ if(q)return{rg:{s:q.s,r0:q.r0+r0,c0:q.c0+c0,r1:q.r0+r1-1,c1:q.c0+c1-1}};work(c,g.m.length*(c1-c0));return sized2(g.m.slice(r0,r1).map(w=>w.slice(c0,c1)),r1-r0,c1-c0)};
+def('TAKE','TAKE(list, rows, [columns]): the first rows of a list, or the last with a minus; such as TAKE(SORT(A2:B50,2,-1),5)',takeDrop(false));
+def('DROP','DROP(list, rows, [columns]): the list without its first rows, or without its last with a minus; such as DROP(A1:C20,1)',takeDrop(true));
+const chosen=(a,c,N)=>{if(a.length<2)throw E.val;const l=a.slice(1).flatMap(x=>grid(x(),c).m.flat()).map(v=>{const n=Math.trunc(num(v));if(!n||Math.abs(n)>N)throw E.val;return n<0?N+n:n-1});return l};
+def('CHOOSECOLS','CHOOSECOLS(list, column1, …): these columns of a list, in this order; -1 is the last; such as CHOOSECOLS(A2:E20,3,1)',(a,c)=>{const g=grid(a[0](),c),l=chosen(a,c,g.C);room(g.m.length*l.length,c);return sized2(g.m.map(w=>l.map(j=>w[j]??null)),g.R,l.length)});
+def('CHOOSEROWS','CHOOSEROWS(list, row1, …): these rows of a list, in this order; -1 is the last; such as CHOOSEROWS(A2:C20,1,-1)',(a,c)=>{const g=grid(a[0](),c),l=chosen(a,c,g.R),w=(g.m[0]||[]).length;room(w*l.length,c);return sized2(l.map(i=>g.m[i]||Array(w).fill(null)),l.length,g.C)});
+/* VSTACK; HSTACK is the same with rows and columns changed over. An error among the lists is one value of the result */
+const stack=(a,c,turn)=>{if(!a.length)throw E.val;const gs=a.map(x=>{const g=grid(orErr(x,c),c);return turn?flip(g):g}),C=Math.max(...gs.map(g=>g.C)),R=gs.reduce((n,g)=>n+g.R,0),W=Math.max(...gs.map(g=>g.C<C?g.C+1:(g.m[0]||[]).length)),o=[];
+ /* rows and columns past the sheet's last value are left out only where nothing comes after them */
+ const full=gs.some(g=>g.C<C)?C:W;room(R*full,c);work(c,R/2);gs.forEach((g,k)=>{const n=k<gs.length-1?g.R:g.m.length;for(let i=0;i<n;i++){let w=g.m[i]||[];/* a row that is whole is used as it is */if(w.length!=full){w=w.slice(0,full);while(w.length<full)w.push(w.length<g.C?null:E.na)}o.push(w)}});const r={m:o,R,C};
+ if(!turn)return sized2(o,R,C);while(o.length<R&&o.length<2)o.push(Array(full).fill(null));return sized2(flip(r).m,C,R)};
+def('VSTACK','VSTACK(list1, list2, …): the lists put below each other, such as VSTACK(A2:C9,Sheet2!A2:C9)',(a,c)=>stack(a,c,false));
+def('HSTACK','HSTACK(list1, list2, …): the lists put side by side, such as HSTACK(A2:A9,D2:D9)',(a,c)=>stack(a,c,true));
+/* every value of a list in one row, as they are read: row by row, or column by column */
+const inLine=(a,c)=>{let g=grid(a[0](),c);const o=Math.trunc(nOpt(a,1,0,c)),by=given(a,2)&&bool(scalar(a[2](),c));if(!(o>=0&&o<=3))throw E.val;const blanks=o&1,errs=o&2;if(by)g=flip(g);
+ const h=blanks?g.m.length:g.R,w=blanks?(g.m[0]||[]).length:g.C,l=[];room(h*w,c);for(let i=0;i<h;i++)for(let j=0;j<w;j++){const v=(g.m[i]||[])[j]??null;if(blanks&&v==null||errs&&isE(v))continue;l.push(v)}if(!l.length)throw E.calc;return l};
+def('TOCOL','TOCOL(list, [leave out], [by column]): all its values in one column; leave out 1 empty cells, 2 errors, 3 both; such as TOCOL(A2:F20,1)',(a,c)=>({arr:inLine(a,c).map(v=>[v])}));
+def('TOROW','TOROW(list, [leave out], [by column]): all its values in one row; leave out 1 empty cells, 2 errors, 3 both',(a,c)=>({arr:[inLine(a,c)]}));
+const wrap=(a,c)=>{const g=grid(a[0](),c);if(g.R>1&&g.C>1)throw E.val;const n=g.R*g.C,k=Math.trunc(num(scalar(a[1]?a[1]():null,c)));if(k<1)throw E.num;const pad=padOf(a,2,c),v=g.C==1?g.m.map(w=>w[0]):g.m[0],w=Math.min(k,n),h=Math.ceil(n/w);room(h*w,c);
+ return{m:Array.from({length:h},(_,i)=>Array.from({length:w},(_,j)=>i*w+j<n?v[i*w+j]??null:pad)),R:h,C:w}};
+def('WRAPROWS','WRAPROWS(list, how many, [fill]): one row or column of values laid out in rows of that many; fill: what stands in the places left over; such as WRAPROWS(A2:A20,3,"")',(a,c)=>asList(wrap(a,c)));
+def('WRAPCOLS','WRAPCOLS(list, how many, [fill]): one row or column of values laid out in columns of that many; fill: what stands in the places left over',(a,c)=>asList(flip(wrap(a,c))));
+def('EXPAND','EXPAND(list, rows, [columns], [fill]): the list made larger, with fill (or #N/A) in the new places; such as EXPAND(A2:B5,10,3,0)',(a,c)=>{const g=grid(a[0](),c),n=(i,d)=>given(a,i)?Math.trunc(num(scalar(a[i](),c))):d,R=n(1,g.R),C=n(2,g.C);if(R<g.R||C<g.C)throw E.val;room(R*C,c);const pad=padOf(a,3,c);
+ return{arr:Array.from({length:R},(_,i)=>Array.from({length:C},(_,j)=>i<g.R&&j<g.C?(g.m[i]||[])[j]??null:pad))}});
+/* where delimiters stand in a text, from the left: [[from, to]], max of them at most. Where two begin at one place the longer is meant: ", " before "," */
+ function cuts(s,ds,max){const next=ds.map(()=>-2),o=[];for(let i=0;o.length<max;){let b=-1,l=0;for(let k=0;k<ds.length;k++){if(next[k]!=-1&&next[k]<i)next[k]=s.indexOf(ds[k],i);const p=next[k];if(p>=0&&(b<0||p<b||p==b&&ds[k].length>l)){b=p;l=ds[k].length}}if(b<0)break;o.push([b,b+l]);i=b+l}return o}
+const delims=(a,c)=>{const l=[...new Set(vals(a,c).map(str))];if(l.length>999)throw E.num;return l};
+const caseOf=(a,i,c)=>{const m=Math.trunc(nOpt(a,i,0,c));if(m!=0&&m!=1)throw E.val;return m?fold:s=>s};
+const back=s=>s.split('').reverse().join('');
+/* TEXTBEFORE and TEXTAFTER: the place of one delimiter, counted from the end with a minus. With match_end the end of the text is one more
+   (counted from the end: its beginning) */
+const around=after=>(a,c)=>{const s=str(scalar(a[0](),c)),ds=a[1]?delims(a[1],c):[''],n=Math.trunc(nOpt(a,2,1,c)),cs=caseOf(a,3,c),end=Math.trunc(nOpt(a,4,0,c));if(end!=0&&end!=1)throw E.val;if(!n)throw E.val;if(s==='')return'';if(Math.abs(n)>s.length)throw E.val;work(c,s.length*ds.length/16);
+ const N=s.length,k=Math.abs(n);let at;if(ds.includes(''))at=n>0?[0,0]:[N,N];else{const l=n>0?cuts(cs(s),ds.map(cs),k):cuts(back(cs(s)),ds.map(d=>back(cs(d))),k).map(([p,q])=>[N-q,N-p]);at=l[k-1];if(!at&&end&&l.length==k-1)at=n>0?[N,N]:[0,0]}
+ if(!at)return given(a,5)?scalar(a[5](),c):E.na;return after?s.slice(at[1]):s.slice(0,at[0])};
+def('TEXTBEFORE','TEXTBEFORE(text, mark, [which], [any case], [to the end], [if none]): what stands before a mark; which: 2 the second, -1 the last; such as TEXTBEFORE(A2,"@")',around(false));
+def('TEXTAFTER','TEXTAFTER(text, mark, [which], [any case], [to the end], [if none]): what stands after a mark; which: 2 the second, -1 the last; such as TEXTAFTER(A2," ",-1)',around(true));
+def('TEXTSPLIT','TEXTSPLIT(text, column mark, [row mark], [leave out empty], [any case], [fill]): a text cut at each mark, side by side or below each other; such as TEXTSPLIT(A2,", ") or TEXTSPLIT(A2,,";")',(a,c)=>{
+ const cd=given(a,1)?delims(a[1],c):null,rd=given(a,2)?delims(a[2],c):null;if(!cd&&!rd||cd&&cd.includes('')||rd&&rd.includes(''))throw E.val;const ig=given(a,3)&&bool(scalar(a[3](),c)),cs=caseOf(a,4,c),pad=padOf(a,5,c);
+ const split=(s,ds)=>{if(!ds)return[s];work(c,s.length*ds.length/16);const o=[];let i=0;for(const[p,q]of cuts(cs(s),ds.map(cs),Infinity)){o.push(s.slice(i,p));i=q}o.push(s.slice(i));return ig?o.filter(x=>x!==''):o};
+ const table=v=>{const o=split(str(v),rd).map(r=>split(r,cd)).filter(r=>r.length);if(!o.length)throw E.calc;return o},t=a[0]();
+ /* of a list of texts: the first piece of each, as Excel */if(wide(t)){if(!c.am)throw AGAIN;return each([t],c,x=>table(x)[0][0])}
+ const o=table(scalar(t,c)),C=o.reduce((n,r)=>Math.max(n,r.length),0);room(o.length*C,c,FILLMAX);return{arr:o.map(r=>r.length<C?[...r,...Array(C-r.length).fill(pad)]:r)}});
 /* ---- lists worked through value by value: SUMPRODUCT((A2:A9="east")*B2:B9), LOOKUP(2,1/(A2:A9<>""),A2:A9) ----
    An operator, or a function where LIFT says it wants one value, given a range works on each of its cells and gives as many
    results: always inside the functions of AM, and in any formula that needs it (1.6.5, Part 17 item 3). */
 const AM=new Set(['SUMPRODUCT','AGGREGATE','LOOKUP']);
 const LIFT={};'ABS,SIGN,SQRT,INT,TRUNC,ROUND,ROUNDUP,ROUNDDOWN,MROUND,CEILING,CEILING.MATH,FLOOR,FLOOR.MATH,MOD,QUOTIENT,POWER,EXP,LN,LOG,LOG10,SIN,COS,TAN,ASIN,ACOS,ATAN,ATAN2,RADIANS,DEGREES,EVEN,ODD,FACT,NOT,ISBLANK,ISNUMBER,ISTEXT,ISNONTEXT,ISLOGICAL,ISERROR,ISERR,ISNA,ISEVEN,ISODD,LEFT,RIGHT,MID,LEN,LOWER,UPPER,PROPER,TRIM,CLEAN,FIND,SEARCH,SUBSTITUTE,REPLACE,REPT,EXACT,VALUE,CHAR,CODE,UNICHAR,UNICODE,NUMBERVALUE,TEXT,FIXED,DATE,TIME,YEAR,MONTH,DAY,HOUR,MINUTE,SECOND,WEEKDAY,WEEKNUM,ISOWEEKNUM,EDATE,EOMONTH,DATEDIF,DAYS,DAYS360,YEARFRAC,DATEVALUE,TIMEVALUE'.split(',').forEach(n=>LIFT[n]=()=>true);
-'DOLLAR,ADDRESS,RANDBETWEEN,HYPERLINK,PMT,FV,PV,NPER,RATE,SLN,ERROR.TYPE'.split(',').forEach(n=>LIFT[n]=()=>true);'NETWORKDAYS,WORKDAY,NETWORKDAYS.INTL,WORKDAY.INTL'.split(',').forEach(n=>LIFT[n]=i=>i<2);LIFT.VLOOKUP=LIFT.HLOOKUP=i=>i==0||i==2;LIFT.INDEX=i=>i==1||i==2;LIFT.AGGREGATE=i=>i<2;
+'DOLLAR,ADDRESS,RANDBETWEEN,HYPERLINK,PMT,FV,PV,NPER,RATE,SLN,ERROR.TYPE'.split(',').forEach(n=>LIFT[n]=()=>true);'NETWORKDAYS,WORKDAY,NETWORKDAYS.INTL,WORKDAY.INTL'.split(',').forEach(n=>LIFT[n]=i=>i<2);LIFT.VLOOKUP=LIFT.HLOOKUP=i=>i==0||i==2;LIFT.INDEX=i=>i==1||i==2;LIFT.TEXTBEFORE=LIFT.TEXTAFTER=i=>i!=1;LIFT.AGGREGATE=i=>i<2;
 'MATCH,XMATCH,XLOOKUP,LOOKUP,RANK,RANK.EQ,RANK.AVG,NPV,SUBTOTAL'.split(',').forEach(n=>LIFT[n]=i=>i==0);'COUNTIF,SUMIF,AVERAGEIF,LARGE,SMALL,PERCENTILE,PERCENTILE.INC,QUARTILE,QUARTILE.INC,IRR'.split(',').forEach(n=>LIFT[n]=i=>i==1);LIFT.COUNTIFS=i=>i%2==1;'SUMIFS,AVERAGEIFS,MAXIFS,MINIFS'.split(',').forEach(n=>LIFT[n]=i=>i>0&&i%2==0);
 /* these choose: only what is chosen is worked out, unless what they go by is a list */
 const PICK={IFS:i=>i%2==0,SWITCH:i=>i==0||i%2==1,CHOOSE:i=>i==0};
@@ -599,7 +652,7 @@ let GEN=0,RUN=0;
  function work1(cell,s,r,c){
   if(cell._b===gen||cell._w===gen){cell._g=gen;cell.val=E.cyc;return E.cyc}cell._b=gen;
   let v;const kx=cell.kp||cell.ar,cx={sheetByName:byName,names,sheet:s,r,c,value,cell};if(cell.hl!=null)cell.hl=null;if(kx)cx.fl={ar:!!cell.ar};
-  try{if(!cell.ast)cell.ast=parse(cell.f.slice(1));if(cell.cy===run)v=E.cyc;else if(cell.ar||cell.ast.am)v=lists(cell,cx);else{const x=ev(cell.ast,cx);if(x&&x.arr)cell.dyn=1;v=scalar(x,cx)}}
+  try{if(!cell.ast)cell.ast=parse(cell.f.slice(1));if(cell.cy===run)v=E.cyc;else if(cell.ar||cell.ast.am)v=lists(cell,cx);else{const x=ev(cell.ast,cx);if(x&&(x.arr||cell.ast.t=='fn'&&LISTF.has(cell.ast.f)))cell.dyn=1;v=scalar(x,cx)}}
   catch(e){if(e===AGAIN){cell.ast.am=1;try{v=lists(cell,cx)}catch(e){v=stopped(e)}}else v=stopped(e)}
   if(cell._g===gen&&cell.val===E.cyc||cell.cy===run)v=E.cyc;
   if(kx){v=keep(cell,v,cx,book,sg);if(v&&v.kept!==undefined)v=v.kept;else if(cell.ar)v=fillAr(cell,s,r,c,v)}
@@ -627,7 +680,7 @@ const push1=(q,dirty,s,k,cl)=>{if(dirty.has(cl))return;const r=Math.floor(k/MAXC
  return dirty}
 /* ---- @ and # in a formula's text, and the formulas from before lists filled cells ---- */
 /* the functions whose result is a list whatever they are given, and the places where one value is wanted though the function does not work through a list there */
-const LISTF=new Set([...LAMF,'FILTER','SORT','SORTBY','UNIQUE','SEQUENCE','RANDARRAY','TRANSPOSE']),RANGEF=new Set(['OFFSET','INDIRECT']),ONE={N:()=>true,T:()=>true,OFFSET:i=>i>0,INDIRECT:()=>true,TEXTJOIN:i=>i<2,MATCH:i=>i!=1,XMATCH:i=>i!=1,XLOOKUP:i=>i!=1&&i!=2,VLOOKUP:i=>i!=1,HLOOKUP:i=>i!=1};
+const LISTF=new Set([...LAMF,'FILTER','SORT','SORTBY','UNIQUE','SEQUENCE','RANDARRAY','TRANSPOSE','TAKE','DROP','CHOOSECOLS','CHOOSEROWS','VSTACK','HSTACK','TOCOL','TOROW','WRAPROWS','WRAPCOLS','EXPAND','TEXTSPLIT']),RANGEF=new Set(['OFFSET','INDIRECT']),ONE={N:()=>true,T:()=>true,OFFSET:i=>i>0,INDIRECT:()=>true,TEXTJOIN:i=>i<2,MATCH:i=>i!=1,XMATCH:i=>i!=1,XLOOKUP:i=>i!=1&&i!=2,VLOOKUP:i=>i!=1,HLOOKUP:i=>i!=1};
 /* {many: lists are worked through, top: the result is a list}. hit(part): called where a list stands and one value is wanted, which then is one value (@) */
 const kth=i=>i==3;
 let LK=null;   /* the look going on: {names, hit, many} */
@@ -647,7 +700,7 @@ const listAt=(n,want,am)=>{if(want&&!am){if(LK.hit){LK.hit(n);return false}LK.ma
    if(f=='TRANSPOSE')return listAt(n,want,am);if(LISTF.has(f)){LK.many=true;return true}if(RANGEF.has(f))return LK.hit?listAt(n,want,am):false;if(f=='INDEX'&&wholeLine(n)||(f=='ROW'||f=='COLUMN')&&n.args[0]&&isRange(n.args[0]))return listAt(n,want,am);return lift||up}}return false}
 /* a formula from before 1.6.5, or one in an Excel file that is not marked as working through lists: @ where it took one value of a list, so that it goes on
    doing so (Excel shows its older files the same way) */
-const LAMX='LET|LAMBDA|MAP|REDUCE|SCAN|BYROW|BYCOL|MAKEARRAY',NEWF=new RegExp('(^|[^A-Z0-9_.])(FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|'+LAMX+')\\(','i'),LAMR=new RegExp('(^|[^A-Z0-9_.])('+LAMX+')\\(','i');
+const LAMX='LET|LAMBDA|MAP|REDUCE|SCAN|BYROW|BYCOL|MAKEARRAY',NEWF=new RegExp('(^|[^A-Z0-9_.])(FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|TAKE|DROP|CHOOSECOLS|CHOOSEROWS|VSTACK|HSTACK|TOCOL|TOROW|WRAPROWS|WRAPCOLS|EXPAND|TEXTSPLIT|'+LAMX+')\\(','i'),LAMR=new RegExp('(^|[^A-Z0-9_.])('+LAMX+')\\(','i');
  function single(f,names,cell){/* cell: its tree is used, or kept for later */
  let a=cell&&cell.ast,n=0;if(NEWF.test(f))return f;try{a=a||parse(f.slice(1))}catch(e){return f}
  if(!look(a,names,()=>n++).top&&!n){if(cell)cell.ast=a;return f}
@@ -1868,7 +1921,7 @@ function sheetApp(path,seedBook){
   function wire(d){d.querySelectorAll('.sp-nt button').forEach(b=>b.onclick=()=>{begin('Delete name');snapBook();delete book.names[b.dataset.n];commit();d.querySelector('.sp-nt').innerHTML=ttDoc(rows());wire(d)})}}
  function commentDlg(){const k=spK(sel.r,sel.c);dialog('Comment on '+SPE.a1(sel.r,sel.c),`<textarea class='t' rows='5' style='width:320px'></textarea>`,[['Cancel'],sh.cm[k]?['Delete',()=>{begin('Comment');snap(sh);delete sh.cm[k];commit()}]:null,['OK',d=>{const t=d.querySelector('.t').value.trim();begin('Comment');snap(sh);if(t)sh.cm[k]=((typeof USER!='undefined'&&USER&&!sh.cm[k])?USER.n+': ':'')+t.replace(/^[^:]*: /,m=>sh.cm[k]?m:'');else delete sh.cm[k];commit()},1]].filter(Boolean),d=>{d.querySelector('.t').value=sh.cm[k]||''})}
  function styleDlg(){X.popMenu(Object.keys(SP_STYLES).map(n=>[n,'',()=>styleSel('Cell style',st=>SP_STYLES[n]?{...(st.nf&&!SP_STYLES[n].nf?{nf:st.nf}:{}),...SP_STYLES[n]}:(st.nf?{nf:st.nf}:{}))]),root.getBoundingClientRect().left+300,root.getBoundingClientRect().top+60)}
- function funcDlg(){const groups={'Maths':'SUM,SUMPRODUCT,PRODUCT,ROUND,ROUNDUP,ROUNDDOWN,INT,TRUNC,MOD,ABS,SQRT,POWER,EXP,LN,LOG,PI,RAND,RANDBETWEEN,SUBTOTAL,AGGREGATE,CEILING,FLOOR,MROUND,GCD,LCM,FACT,SIGN',Statistics:'AVERAGE,AVERAGEIF,AVERAGEIFS,MEDIAN,MODE,MIN,MAX,MINIFS,MAXIFS,COUNT,COUNTA,COUNTBLANK,COUNTIF,COUNTIFS,SUMIF,SUMIFS,LARGE,SMALL,RANK,RANK.AVG,STDEV,STDEVP,VAR,VARP,PERCENTILE,QUARTILE,CORREL',Logic:'IF,IFS,IFERROR,IFNA,AND,OR,NOT,XOR,SWITCH,CHOOSE,ISBLANK,ISNUMBER,ISTEXT,ISNONTEXT,ISERROR,ISFORMULA','Lists (fill several cells)':'FILTER,SORT,SORTBY,UNIQUE,SEQUENCE,RANDARRAY,TRANSPOSE','Names and functions of your own':'LET,LAMBDA,MAP,REDUCE,SCAN,BYROW,BYCOL,MAKEARRAY,ISOMITTED',Lookup:'XLOOKUP,VLOOKUP,HLOOKUP,LOOKUP,INDEX,MATCH,XMATCH,OFFSET,INDIRECT,ROW,COLUMN,ROWS,COLUMNS,ADDRESS,FORMULATEXT,HYPERLINK',Text:'LEFT,RIGHT,MID,LEN,FIND,SEARCH,SUBSTITUTE,REPLACE,UPPER,LOWER,PROPER,TRIM,TEXT,VALUE,CONCAT,TEXTJOIN,REPT,EXACT,CHAR,CODE,UNICHAR,UNICODE,NUMBERVALUE',Date:'TODAY,NOW,DATE,TIME,YEAR,MONTH,DAY,HOUR,MINUTE,SECOND,WEEKDAY,WEEKNUM,ISOWEEKNUM,EDATE,EOMONTH,DATEDIF,DAYS,DAYS360,YEARFRAC,NETWORKDAYS,NETWORKDAYS.INTL,WORKDAY,WORKDAY.INTL,DATEVALUE,TIMEVALUE',Finance:'PMT,FV,PV,NPER,NPV,IRR,RATE,SLN'};
+ function funcDlg(){const groups={'Maths':'SUM,SUMPRODUCT,PRODUCT,ROUND,ROUNDUP,ROUNDDOWN,INT,TRUNC,MOD,ABS,SQRT,POWER,EXP,LN,LOG,PI,RAND,RANDBETWEEN,SUBTOTAL,AGGREGATE,CEILING,FLOOR,MROUND,GCD,LCM,FACT,SIGN',Statistics:'AVERAGE,AVERAGEIF,AVERAGEIFS,MEDIAN,MODE,MIN,MAX,MINIFS,MAXIFS,COUNT,COUNTA,COUNTBLANK,COUNTIF,COUNTIFS,SUMIF,SUMIFS,LARGE,SMALL,RANK,RANK.AVG,STDEV,STDEVP,VAR,VARP,PERCENTILE,QUARTILE,CORREL',Logic:'IF,IFS,IFERROR,IFNA,AND,OR,NOT,XOR,SWITCH,CHOOSE,ISBLANK,ISNUMBER,ISTEXT,ISNONTEXT,ISERROR,ISFORMULA','Lists (fill several cells)':'FILTER,SORT,SORTBY,UNIQUE,SEQUENCE,RANDARRAY,TRANSPOSE,TAKE,DROP,CHOOSECOLS,CHOOSEROWS,VSTACK,HSTACK,TOCOL,TOROW,WRAPROWS,WRAPCOLS,EXPAND,TEXTSPLIT','Names and functions of your own':'LET,LAMBDA,MAP,REDUCE,SCAN,BYROW,BYCOL,MAKEARRAY,ISOMITTED',Lookup:'XLOOKUP,VLOOKUP,HLOOKUP,LOOKUP,INDEX,MATCH,XMATCH,OFFSET,INDIRECT,ROW,COLUMN,ROWS,COLUMNS,ADDRESS,FORMULATEXT,HYPERLINK',Text:'LEFT,RIGHT,MID,LEN,FIND,SEARCH,SUBSTITUTE,REPLACE,UPPER,LOWER,PROPER,TRIM,TEXT,VALUE,CONCAT,TEXTJOIN,TEXTBEFORE,TEXTAFTER,TEXTSPLIT,REPT,EXACT,CHAR,CODE,UNICHAR,UNICODE,NUMBERVALUE',Date:'TODAY,NOW,DATE,TIME,YEAR,MONTH,DAY,HOUR,MINUTE,SECOND,WEEKDAY,WEEKNUM,ISOWEEKNUM,EDATE,EOMONTH,DATEDIF,DAYS,DAYS360,YEARFRAC,NETWORKDAYS,NETWORKDAYS.INTL,WORKDAY,WORKDAY.INTL,DATEVALUE,TIMEVALUE',Finance:'PMT,FV,PV,NPER,NPV,IRR,RATE,SLN'};
   dialog('Insert function',`<input class='s' placeholder='Search, for example: average' style='width:100%'><select class='g'>${Object.keys(groups).map(g_=>`<option>${g_}</option>`).join('')}<option value='*'>All (${Object.keys(SPE.F).length})</option></select><select class='l' size='10' style='width:100%;margin-top:4px'></select><div class='dd' style='min-height:36px;font-size:12px;margin-top:4px'></div>`,[['Cancel'],['OK',d=>{const n=d.querySelector('.l').value;if(!n)return false;const t=edit?(edit.src=='bar'?fx:ed).value:'';if(edit){const el=edit.src=='bar'?fx:ed;const p=el.selectionStart;el.value=el.value.slice(0,p)+n+'('+el.value.slice(p);sync(el);el.focus();el.setSelectionRange(p+n.length+1,p+n.length+1)}else{startEdit('='+n+'(','edit')}hintUpd()},1]],d=>{
    const fill=()=>{const s=d.querySelector('.s').value.toUpperCase(),gv=d.querySelector('.g').value;const names=(s?Object.keys(SPE.F).filter(n=>n.includes(s)||(SPE.D[n]||'').toUpperCase().includes(s)):gv=='*'?Object.keys(SPE.F):groups[gv].split(',')).sort();d.querySelector('.l').innerHTML=ttUi`${names.map(n=>ttUi`<option>${n}</option>`)}`;d.querySelector('.l').selectedIndex=0;desc()};
    const desc=()=>{d.querySelector('.dd').textContent=SPE.D[d.querySelector('.l').value]||''};d.querySelector('.s').oninput=fill;d.querySelector('.g').onchange=fill;d.querySelector('.l').onchange=desc;d.querySelector('.l').ondblclick=()=>d.querySelector('[data-pri]').click();fill()})}

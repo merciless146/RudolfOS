@@ -1715,7 +1715,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      one formula; `N` and `T` of a list are `#VALUE!`. A plain `FILTER` or `SORT` in a file that does not mark it fills its cells (Excel shows its first value).
 4. **`LET` and `LAMBDA`**, with `MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`; a limit on steps and depth, so a formula cannot hang
    the window.
-   - **Built 2026-12-28 (branch `sheet165-lambda`), waiting on the owner's merge.** All of them, and `ISOMITTED`, which goes with `LAMBDA`'s names in brackets. 201 names.
+   - **Done 2026-12-28 (#1634, merged with #1636).** All of them, and `ISOMITTED`, which goes with `LAMBDA`'s names in brackets. 201 names.
    - How: the parser tells the names apart (`loc`, `bind`, `call`), so a name is never taken for a cell or a function. A name's value is whatever the formula gives, a range stays a range
      (`ROWS`, `COUNTIF` and `SUBTOTAL` work on it), and an error is one only where it is used. Such a formula is worked out as lists from the start. A step costs what its formula is long, with the limit
      there was for one formula (`#NUM!`); calls go 400 deep; a text is at most 32,767 characters inside them.
@@ -1724,9 +1724,17 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      The second reader here (LibreOffice 24.2) has none of these functions: the 682 new results are Python's, and the files are compared with ones XlsxWriter makes. In Excel itself, on Native and Lite: not tried.
    - **Found on the way, in 1.6.4 stable too; mended:** a column where each row reads the one below it showed `#VALUE!` once it was between 1,000 and 3,000 rows long; and, a wrong number without a word, a named range went on reading its old cells after a row was put in (`=SUM(QTY)`), until the file was opened again.
    - Not as Excel: `c` and `r` may be names in `LET` too (Excel allows them in `LAMBDA` alone); `A1:x`, a range that ends at a name, is not read; about 600,000 steps for one formula.
-   - **Next: item 5** (lists taken apart and put together).
 5. **Lists taken apart and put together:** `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`, `VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`,
    `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND`.
+   - **Built 2026-12-28 (branch `sheet165-lists`), waiting on the owner's merge.** All fourteen; 215 names. The rules are from Microsoft's page for each function, its examples among the 2,552 new
+     results of `spreng_ref.py`; exceljet.net's where Microsoft says nothing (`TAKE` of more rows than there are; `TOCOL` with nothing left). `sprofp_t.js`: the window, `.RSHEET`, `.xlsx` both ways.
+     LibreOffice 24.2 has none of them, so there is no second reader for the values. In Excel itself, on Native and Lite: not tried.
+   - Where the sources differ or say nothing: `DROP(list,0)` is the whole list (Microsoft's page says `#CALC!`, as for `TAKE`; `DROP(list,0,1)` is how a column is dropped); `TEXTBEFORE` of an empty
+     text is empty (Microsoft; exceljet says `#VALUE!`), `TEXTAFTER` the same; of two marks at one place the longer is meant; `TEXTSPLIT` with nothing left is `#CALC!`, with an empty mark `#VALUE!`; counted from the
+     end, "to the end" means the text's beginning.
+   - Found on the way, not changed: `=Z9` of an empty cell shows nothing here and is 0 in Excel, so `AVERAGE` and `COUNT` of such cells
+     differ from Excel's (sums do not); in 1.6.4 stable too. Mending it shows a 0 in every sheet that has such cells: the owner's choice.
+   - **Next: item 6** (trends and statistics).
 6. **Trends and statistics:** `FORECAST` (`.LINEAR`), `TREND`, `GROWTH`, `LINEST`, `LOGEST`, `SLOPE`, `INTERCEPT`, `RSQ`, `STEYX`, `PEARSON`, `COVARIANCE.P/.S`,
    `FREQUENCY`, `MODE.MULT`, `GEOMEAN`, `HARMEAN`, `TRIMMEAN`, `AVEDEV`, `DEVSQ`, `SKEW`, `KURT`, `STANDARDIZE`, `PERCENTRANK`, `PERCENTILE.EXC`, `QUARTILE.EXC`,
    `STDEVA`, `VARA`; the distributions and tests (`NORM.*`, `T.*`, `BINOM.DIST`, `POISSON.DIST`, `EXPON.DIST`, `CHISQ.TEST`, `F.TEST`, `Z.TEST`,
