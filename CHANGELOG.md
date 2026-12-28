@@ -1,6 +1,7 @@
 # Rudolf OS changes
 
 Each version's first line after "Summary:" is what Settings shows before an update is installed; the list is what
+- New: **A long copy or move can be paused.** Press Pause in its window, and Go on when you like. What was copied is kept, and other copies go on meanwhile.
 "What's new" and the notification after an update show. The newest version comes first.
 
 ## 1.6.5 (in progress)
@@ -41,6 +42,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **In a very large home folder, File Explorer no longer shows Downloads or another of your folders as empty**, and a folder with more than 200,000 items says how many of them are shown. Renaming such a folder no longer leaves files behind.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 - Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
+- New: **The setup connects the computer to Wi-Fi and asks for your time zone** once you have signed in for the first time, so that updates and the clock are right from the start. You can skip both.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
 - New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it.
 - New: **The setup shows how the computer gets its updates**: automatically and from the stable releases, unless you choose otherwise there. Beta versions are a choice that asks for your password.
@@ -56,7 +58,6 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **File Explorer's address is a row of buttons**, one for each folder you are in: click one to go there, or the › after it to choose another folder beside it. Click the empty end of the address, or press Ctrl+L, to type one as before.
 - Changed: **File Explorer's toolbar stays on one line and shows what you can do.** A button that cannot act just now is grey, and says why when you press it. In a narrower window the words give way to the icons, and what has no room is under ⋯. Upload and Download are now Copy in from… and Copy out to…, in the same menu and the right-click menu, and Copy out to… asks which folder.
 - Fixed: **Exporting files to a folder from File Explorer no longer replaces a file of the same name there without a word**, and the files keep their names as they are.
-- New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. So far this is for your own folders; on a USB stick or another drive both are kept, as before.
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. It asks the same way on a USB stick, another drive, a network folder, a phone, a cloud, and for Upload; where there is no Trash it says first that the old file would be gone for good.
 - Fixed: **Copying and moving in File Explorer no longer loses files.** A folder with more than 64 folders in it is copied whole from a drive. What you move from a drive into your home stays on the drive until it is saved, even when the disk is full. A folder called Documents is kept beside your own Documents instead of being mixed into it, and a text in an older encoding arrives unchanged.
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
@@ -73,6 +74,34 @@ Every change, newest first, for those who build and check Rudolf OS.
   model of a 7200 rpm disk (`slowdisk165.c`, `disk165_q.py`, `disk165-check.yml`), against mq-deadline in turns: while a file is copied Chromium starts in 11.8 s (32.7) and a folder
   of 48 pictures is read in 0.8 s (6.4); while one is written 22.0 (59.6) and 0.7 (16.9). The copy gets 15 % less done, the writing 10 %; with the disk idle Chromium
   starts in 4.8 s (4.5). The kernel is 27 KB larger. Not tried on a real disk. USB autosuspend and a boost on input were looked at: nothing changed (docs/latency-1.6.5.md).
+- **Archive Manager's Remove leaves empty folders alone** (arctree165.js T.removing). Taking one ticked file out of a ZIP took every empty folder in it out
+  too: a folder without files counted as one with all its files ticked. A folder that has an empty folder in it stays as well; it goes only when nobody could miss
+  anything. arctree165_t.js 17b, which fails without the mend.
+- **The network and the time zone in the setup** (plan-1.6.5 Part 9, items 5 and 6; desktop/oobe65.js, desktop/wifi26.js). Two steps after the first
+  sign-in, before "Protect your account", since an authenticator's codes need a right clock. *Connect to the internet:* a cable or mobile data as they
+  are, and Settings' own Wi-Fi panel in short (networks in range, a password, a hidden network); what became of a join is said in the step, in the
+  setup's nine languages; "Connected, no internet" with its reason and Check again; a network that asks to sign in first opens its window, and the
+  setup stands aside until it closes. *Your time zone:* a time to compare with your own and a list of every city with its country, half-hour zones too
+  (Settings' list has whole hours only), begun from the keyboard and the language; nothing asks a server where the computer is. It is kept with
+  Next, as Settings keeps it. No new request in rudolfd. Settings' and the taskbar's Wi-Fi panel are as before. Tests: oobe165_t.js N1 to N10 and T1 to
+  T6, on Lite too.
+Every change, newest first, for those who build and check Rudolf OS.
+- **The notification centre on Native is as wide as in Chromium mode** (rudolf-native.c nc_layout). Where its heading has no room for "Clear all" on one line the
+  page writes it on two; Native made the whole panel wider instead, so nothing in it stood where the page has it (15 % of its pixels differed, 1.2 % now).
+  Tests mended before the beta: a toast's test no longer loses its event to a window or a page of the case before, nor waits on its own stopped clock
+  (same_t.js, same_rd.py); quake164_t.js knows an account has no C: drive (34/34); homelazy164_t.js 4 and nckept164_t.js 5 no longer depend on the computer's speed.
+- **The native desktop's own compositor, its core** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's second pull request; iso/sys/native-comp.inc). **No build has it yet:** `COMP_CORE` stays 0,
+  and rudolf-native is the program it was, byte for byte. In a process of its own (the owner's answer, 2026-12-27; task CS's compguard.h), with its own connection to the X server: every
+  window's picture kept off the screen, and the screen put together from them on Composite's overlay, only where something changed that can be seen, once a refresh (Present), never woken while nothing
+  changes. While locked or signed out only the desktop's own list of windows is painted (`comp_lock`, before anything else is done at the lock; ended after 500 ms without an answer), and events that
+  programs made up are passed over. No library more: libxcb is looked up when it starts. Xvfb, 1920x1080: a scroll of
+  800x500 costs 4.5 to 5.3 % of a processor in all (1.0 to 1.5 without), a video 1.9 to 2.1 (0.5 to 0.6), idle the same; five maximized windows 45 to 53 MB in the X server, 0.3 MB of its own. A key or a click is seen
+  12 to 25 ms later than without it: Part 6 item 2 is to take most of that away before it is ever on by default. comp165_t.sh (27 checks: the same screen with it and without, point for point; the lock against seven kinds of programs, stuck, killed), comp165_out.sh (seven of them fail with their guard out), lock165_t.sh with it;
+  comp165-check.yml.
+- **A long copy paused** (plan-1.6.5 Part 18, item 8; `desktop/xpause165.js`). Pause beside Cancel in the progress window of every copy and move, then Go on: it stops after the piece in
+  hand, holds no request, file or lock, and reads a large file on from where it stopped (Range). A file that was in the middle is compared by its SHA-256; a name taken meanwhile is not written over;
+  a move's original that changed meanwhile stays; Cancel takes away only what the transfer put there. Two transfers never write to one name. Greyed while a step cannot be stopped halfway. The time
+  left starts anew. rudolfd unchanged. xpause165_t.js 35/35, xpause165_ci.py 36/36 (Lite), native/xpause165_t.js 36/36, host/xpause165_t.sh (rudolfd's own code on ext4) 3/3 and 35/35, in xfer-check.yml.
 - **File Explorer's sidebar** (plan-1.6.5 Part 18, item 2; desktop/xside165.js). Places only: Import a folder…, the export (Copy out to… on an installed
   Rudolf OS) and Add a cloud… are in the toolbar's ⋯ and the right-click menus, the Trash is This computer's last row, and why no disc drive is seen is
   the hover text of Drives' heading (devplug's words, as before) and a line in Help. A heading folds its section (`bd95xside:ID`). ▸ opens a place's
