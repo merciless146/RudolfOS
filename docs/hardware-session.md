@@ -36,6 +36,26 @@ work), but it is fixed in a regular session's PR, unless the owner asks for the 
 - **Privacy:** don't read files in the owner's home folder without permission. Report only what a check needs.
 - **Builds:** never dispatch a beta build, a release or a promotion unless the owner asks in the conversation.
 
+## The release test (the owner, 2026-12-28)
+Before each stable release, and for a beta that changes the kernel, graphics, sound or security. It comes before the sittings
+below, and is one sitting by itself. **It is done by a session that wrote none of the changes**; one that did says so first.
+
+1. **Before the update** (machine, read-only): the build, the engine, the number and names of the desktop's icons, the Linux and
+   Windows programs listed, and the health log's last lines. The owner notes two or three settings of their own choosing.
+2. **The update and the restart: the owner's.** The session waits for their next message.
+3. **After it** (machine): the same readings, compared line by line; new errors in the logs; leftover processes and memory after
+   the programs were used.
+4. **The programs of [keeps-working.md](keeps-working.md)** (hands): all in one numbered message, each with what to look or
+   listen for. On Native first, then in Chromium mode for the rows that ask for both.
+5. **What this release changed** (hands): the checklists of its merged pull requests, only what is not covered above.
+6. **The result:** a table with a line per row in the results file: pass, fail or not tried. A fail that the release before did
+   not have goes to a regular session with its evidence, and holds up stable until it is mended or the owner decides otherwise.
+   The session never promotes a release and never recommends one with a row it left out unsaid.
+
+**Which computer:** a stable release or its repair on one that runs stable, so that the update is the one people get; a beta on
+any. The link reaches one computer at a time: `HANDOFF.md` says which (the ThinkPad T14 Gen 1 on 2026-12-28), and what this
+file says of the Vivobook holds for whichever it is. "Where things stand" below is of 2026-11-29: `HANDOFF.md` is newer.
+
 ## Spending as little as the work needs
 Agents' time costs money; waiting must not spend it (AGENTS.md, "Waiting, and who does what"). For this session:
 - **Waiting on the owner** (a sitting, a physical step, a photo, a choice): stop. Write what is waited for in `HANDOFF.md`,

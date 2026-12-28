@@ -339,6 +339,74 @@ for f, w in [('=LET(x,5,SUM(x,1))', 6), ('=LET(X,5,x+1)', 6), ('=LET(x,2,y,x*3,z
              ('=BYROW(A1:B3,LAMBDA(r,INDEX(r,1)&INDEX(r,2)))', M([['Fred3'], ['Amy8'], ['Fred5']])), ('=BYROW(A1:B3,LAMBDA(r,r))', M([[CALC]] * 3)), ('=BYROW(A1:B3)', CALC), ('=BYROW(A1:B3,LAMBDA(a,b,1))', VAL), ('=BYROW(D1:E2,LAMBDA(r,COUNT(r)))', M([[0], [0]])), ('=BYCOL(A1:B3,LAMBDA(c,COLUMN(c)))', M([[1, 2]])), ('=BYCOL({1,2;3,4},LAMBDA(c,SUM(c)))', M([[4, 6]])),
              ('=MAKEARRAY(3,3,LAMBDA(r,c,r*c))', M([[1, 2, 3], [2, 4, 6], [3, 6, 9]])), ('=MAKEARRAY(0,3,LAMBDA(r,c,r*c))', VAL), ('=MAKEARRAY(2,"x",LAMBDA(r,c,r*c))', VAL), ('=MAKEARRAY(2.9,1,LAMBDA(r,c,r))', M([[1], [2]])), ('=MAKEARRAY(2,2,LAMBDA(r,r))', VAL),
              ('=LET(a,REPT("x",32767),LEN(a&"y"))', 32768), ('=LET(a,REPT("x",32767)&"y",LEN(a))', VAL), ('=SUMPRODUCT(MAP(B1:B3,LAMBDA(x,x*2)),B1:B3)', 196), ('=SORT(MAP(B1:B3,LAMBDA(x,-x)))', M([[-8], [-5], [-3]])), ('=SUM(LET(x,B1:B3,x*2))', 32)]: add(f, w, L)
+# ---- item 5: lists taken apart and put together. The rules and the examples named "MS": Microsoft's page for each function;
+# exceljet.net's on TAKE (more than there is: all of it; TAKE and DROP give a range, so COUNTIF works on it) and TOCOL (nothing left: #CALC!).
+# DROP(list, 0) is the whole list: Microsoft's page has TAKE's sentence about #CALC! there, exceljet's says all of it, and
+# DROP(list,0,1) is how a column is dropped. Results by Python's own lists and re, not by the engine's way of doing it ----
+import re as re_
+random.seed(17005)
+letter = lambda j: chr(65 + j)
+def xtext(v): return '' if v is None else str(v).upper() if isinstance(v, bool) else str(v)
+def shown(rows): rows = [list(r) for r in rows]; return M(rows if rows == [[None]] else [[show(v) for v in r] for r in rows])  # one empty cell alone stays empty here, as =Z9 does
+def textcut(t, ds, ci=False): return re_.split('|'.join(re_.escape(d) for d in sorted(ds, key=len, reverse=True)), t, flags=re_.I if ci else 0)
+q_ = lambda t: '"' + t + '"'
+lst = lambda ds: q_(ds[0]) if len(ds) == 1 else '{' + ','.join(map(q_, ds)) + '}'
+for t in range(60):
+    n, w = random.randint(1, 6), random.randint(1, 5); rows, c = table(n, w, POOL); r = f'A1:{letter(w - 1)}{n}';
+    if rows[-1][-1] is None: rows[-1][-1] = 4; c[f'{letter(w - 1)}{n}'] = 4
+    k, j = random.choice([-7, -2, -1, 1, 2, 3]), random.choice([-6, -2, -1, 1, 2]); tk = lambda l, k: l[:k] if k > 0 else l[k:]; dr = lambda l, k: l[k:] if k >= 0 else l[:k]
+    add(f'=TAKE({r},{k})', shown(tk(rows, k)), c); add(f'=TAKE({r},,{j})', shown([tk(x, j) for x in rows]), c); add(f'=TAKE({r}&"",{k},{j})', M([[xtext(v) for v in tk(x, j)] for x in tk(rows, k)]), c)
+    m = dr(rows, k); add(f'=DROP({r},{k})', shown(m) if m else err('#CALC!'), c); m = [dr(x, j) for x in rows]; add(f'=DROP({r},0,{j})', shown(m) if m[0] else err('#CALC!'), c)
+    add(f'=COUNTIF(TAKE({r},{k}),"pear")', sum(isinstance(v, str) and v.lower() == 'pear' for x in tk(rows, k) for v in x), c)
+    p = [random.choice([1, -1]) * random.randint(1, w) for _ in range(random.randint(1, 4))]; ix = [a - 1 if a > 0 else w + a for a in p]; add(f'=CHOOSECOLS({r},{",".join(map(str, p))})', shown([[x[i] for i in ix] for x in rows]), c)
+    p = [random.choice([1, -1]) * random.randint(1, n) for _ in range(random.randint(1, 4))]; ix = [a - 1 if a > 0 else n + a for a in p]; add(f'=CHOOSEROWS({r},{{{",".join(map(str, p))}}})', shown([rows[i] for i in ix]), c)
+    ro = [v for x in rows for v in x]; co = [v for x in zip(*rows) for v in x]; full = lambda l: [v for v in l if v is not None]
+    add(f'=TOCOL({r})', shown([[v] for v in ro]), c); add(f'=TOROW({r},,TRUE)', shown([co]), c); add(f'=TOCOL({r},1,TRUE)', shown([[v] for v in full(co)]), c); add(f'=TOROW({r},3)', shown([full(ro)]), c)
+    k = random.randint(1, 7); fill = random.choice([None, '"x"', '0']); f = NA if fill is None else 'x' if fill == '"x"' else 0; tail = '' if fill is None else ',' + fill; bl = lambda l: [l[i:i + k] + [f] * (min(k, len(l)) - len(l[i:i + k])) for i in range(0, len(l), k)]
+    add(f'=WRAPROWS(TOCOL({r}),{k}{tail})', shown(bl(ro)), c); add(f'=WRAPCOLS(TOROW({r}),{k}{tail})', shown(zip(*bl(ro))), c)
+    if n == 1 or w == 1: add(f'=WRAPROWS({r},{k}{tail})', shown(bl(ro)), c)
+    else: add(f'=WRAPROWS({r},{k}{tail})', err('#VALUE!'), c)
+    a, b = random.randint(-1, 3), random.randint(-1, 2); add(f'=EXPAND({r},{n + a},{w + b}{tail})', err('#VALUE!') if a < 0 or b < 0 else shown([x + [f] * b for x in rows] + [[f] * (w + b)] * a), c); add(f'=EXPAND({r},,{w + 1}{tail})', shown([x + [f] for x in rows]), c)
+    n2, w2 = random.randint(1, 4), random.randint(1, 5); r2, c2 = table(n2, w2, POOL); r2[-1][-1] = 'end'; c = {**c, **{f'{letter(9 + j)}{i + 1}': v for i, x in enumerate(r2) for j, v in enumerate(x) if v is not None}}; s2 = f'J1:{letter(8 + w2)}{n2}'
+    W, H = max(w, w2), max(n, n2); add(f'=VSTACK({r},{s2})', shown([x + [NA] * (W - len(x)) for x in rows + r2]), c); add(f'=HSTACK({r},{s2})', shown([(rows[i] if i < n else [NA] * w) + (r2[i] if i < n2 else [NA] * w2) for i in range(H)]), c)
+    add(f'=ROWS(VSTACK({r},"-",{s2}))&"x"&COLUMNS(HSTACK({r},"-",{s2}))', f'{n + n2 + 1}x{w + w2 + 1}', c)
+WORDS = ['red', 'Red', 'a', 'B', '', 'x y', '12', 'é', 'end']
+for t in range(120):
+    ds = random.choice([['-'], [', '], ['-', ';'], ['and'], ['--', '-'], [',', ', ']]); ws = [random.choice(WORDS) for _ in range(random.randint(1, 6))]; T = ws[0]
+    for x in ws[1:]: d = random.choice(ds); T += (d.upper() if random.random() < .3 else d) + x
+    c = {'A1': T}; ci = random.choice([False, True]); got = textcut(T, ds, ci); marks = [(m.start(), m.end()) for m in re_.finditer('|'.join(re_.escape(d) for d in sorted(ds, key=len, reverse=True)), T, re_.I if ci else 0)]
+    add(f'=TEXTSPLIT(A1,{lst(ds)}{",,,1" if ci else ""})', M([got]) if len(got) > 1 else got[0], c); keep = [x for x in got if x]
+    add(f'=TEXTSPLIT(A1,,{lst(ds)},TRUE,{int(ci)})', err('#CALC!') if not keep else M([[x] for x in keep]) if len(keep) > 1 else keep[0], c)
+    # ambiguous from the right only where marks touch or overlap: those are left to the fixed cases below
+    for n in [random.randint(1, 4), -random.randint(1, 4)]:
+        if n < 0 and any(b[0] <= a[1] for a, b in zip(marks, marks[1:])) or not T: continue
+        g = marks[n - 1] if 0 < n <= len(marks) else marks[n] if n < 0 and -n <= len(marks) else None; big_ = abs(n) > len(T); e = err('#VALUE!')
+        m = f'{n},{int(ci)}'; add(f'=TEXTBEFORE(A1,{lst(ds)},{m})', e if big_ else T[:g[0]] if g else NA, c); add(f'=TEXTAFTER(A1,{lst(ds)},{m},,"none")', e if big_ else T[g[1]:] if g else 'none', c)
+        z = g or ((len(T),) * 2 if n == len(marks) + 1 else (0, 0) if -n == len(marks) + 1 else None); add(f'=TEXTBEFORE(A1,{lst(ds)},{m},1)', e if big_ else T[:z[0]] if z else NA, c); add(f'=TEXTAFTER(A1,{lst(ds)},{m},1)', e if big_ else T[z[1]:] if z else NA, c)
+for t in range(30):
+    g = [[random.choice(['a', 'b7', '3', 'zz', '']) for _ in range(random.randint(1, 4))] for _ in range(random.randint(1, 4))]; T = ';'.join(','.join(x) for x in g); c = {'A1': T}; W = max(map(len, g)); out = lambda g, f: M([x + [f] * (max(map(len, g)) - len(x)) for x in g])
+    if len(g) * W > 1: add('=TEXTSPLIT(A1,",",";")', out(g, NA), c); add('=TEXTSPLIT(A1,",",";",,,"-")', out(g, '-'), c); add('=TEXTJOIN(";",FALSE,TEXTSPLIT(A1,,";"))', T, c)
+    g = [y for y in ([v for v in x if v] for x in g) if y]
+    if sum(map(len, g)) > 1: add('=TEXTSPLIT(A1,",",";",TRUE,,"")', out(g, ''), c)
+RED = {'A2': "Little Red Riding Hood's red hood", 'A3': "Little red Riding Hood's red hood", 'B2': 'Marcus Aurelius', 'B3': 'Socrates', 'B4': 'Immanuel Kant', 'C2': 'Do. Or do not. There is no try. -Anonymous', 'D1': '=1/0', 'E1': '-', 'E2': ';'}
+YODA = RED['C2']
+for f, w in [(f'=TEXT{a}({b})', w) for a, b, w in [('BEFORE', 'A2,"Red"', 'Little '), ('BEFORE', 'A3,"Red"', NA), ('BEFORE', 'A3,"red",2', "Little red Riding Hood's "), ('BEFORE', 'A3,"red",-2', 'Little '), ('BEFORE', 'A3,"Red",,FALSE', NA), ('BEFORE', 'A3,"red",3', NA),  # MS
+             ('BEFORE', 'B2," ",,,1', 'Marcus'), ('BEFORE', 'B3," ",,,0', NA), ('BEFORE', 'B3," ",,,1', 'Socrates'), ('BEFORE', 'B4," ",,,1', 'Immanuel'), ('BEFORE', 'A3,"red hood"', "Little red Riding Hood's "), ('BEFORE', 'A3,""', ''), ('BEFORE', 'A3,"",-1', RED['A3']),
+             ('AFTER', 'A2,"Red"', " Riding Hood's red hood"), ('AFTER', 'A2,"basket"', NA), ('AFTER', 'A3,"red",2', ' hood'), ('AFTER', 'A3,"red",-2', " Riding Hood's red hood"), ('AFTER', 'A3,"Red",,FALSE', NA), ('AFTER', 'A2,"red",3', NA), ('AFTER', 'B2," ",,,1', 'Aurelius'), ('AFTER', 'B3," ",,,0', NA), ('AFTER', 'B3," ",,,1', ''), ('AFTER', 'B4," ",,,1', 'Kant'), ('AFTER', 'A3,""', RED['A3']), ('AFTER', 'A3,"",-1', ''),
+             ('BEFORE', '"abc","b",0', err('#VALUE!')), ('BEFORE', '"abc","b",4', err('#VALUE!')), ('BEFORE', '"","b"', ''), ('BEFORE', 'D1,"b"', DIV), ('AFTER', '"abc","b",1,2', err('#VALUE!')), ('AFTER', '"abc","b",1,0,2', err('#VALUE!')), ('BEFORE', '"a*b","*"', 'a'), ('BEFORE', '"ab?","?"', 'ab'), ('AFTER', '12.5,"."', '5'), ('BEFORE', '"abc","z",,,,0', 0), ('BEFORE', '"abc","z",,,,NA()', NA), ('BEFORE', '"abc","b",,,,1/0', 'a'),
+             ('BEFORE', '"ABX-112-Red-Y","-",-1', 'ABX-112-Red'), ('BEFORE', '"ABX-112-Red-Y","-",-2', 'ABX-112'), ('BEFORE', '"ABX-123-Red-XYZ","-",4,,1', 'ABX-123-Red-XYZ'), ('BEFORE', '"aaa","aa",-1', 'a'), ('AFTER', '"a, b",{",",", "},-1', 'b'), ('AFTER', '"a, b",{",",", "}', 'b'), ('BEFORE', '"a-b;c",E1:E2,2', 'a-b')]] + [
+             ('=TEXTBEFORE(B2:B4," ",,,,"?")', M([['Marcus'], ['?'], ['Immanuel']])), ('=TEXTAFTER(B2:B4," ")', M([['Aurelius'], [NA], ['Kant']])), ('=TEXTBEFORE("a-b-c","-",{1,2})', M([['a', 'a-b']])),
+             ('=TEXTSPLIT(C2,".")', M([['Do', ' Or do not', ' There is no try', ' -Anonymous']])), ('=TEXTSPLIT(C2,{".","-"})', M([['Do', ' Or do not', ' There is no try', ' ', 'Anonymous']])), ('=TEXTSPLIT(C2,,{".","-"},TRUE)', M([['Do'], [' Or do not'], [' There is no try'], [' '], ['Anonymous']])), ('=TEXTSPLIT(C2," ",".",TRUE)', M([['Do', NA, NA, NA], ['Or', 'do', 'not', NA], ['There', 'is', 'no', 'try'], ['-Anonymous', NA, NA, NA]])), ('=TEXTSPLIT("1,2,3;4,5,6",",",";")', M([['1', '2', '3'], ['4', '5', '6']])),  # MS
+             ('=SUM(--TEXTSPLIT("1,2,3;4,5,6",",",";"))', 21), ('=TEXTSPLIT(B2:B4," ")', M([['Marcus'], ['Socrates'], ['Immanuel']])), ('=TEXTSPLIT("abc","")', err('#VALUE!')), ('=TEXTSPLIT("abc",)', err('#VALUE!')), ('=TEXTSPLIT(D1," ")', DIV), ('=TEXTSPLIT("a1b2c",{1,2})', M([['a', 'b', 'c']])), ('=TEXTSPLIT("a-b;c",E1:E2)', M([['a', 'b', 'c']])), ('=TEXTSPLIT("a,b;c",",",";",,,1/0)', M([['a', 'b'], ['c', DIV]]))]: add(f, w, RED)
+L = {'A1': 1, 'B1': 2, 'C1': 3, 'A2': 4, 'B2': 5, 'C2': 6, 'A3': 7, 'B3': 8, 'C3': 9, 'E1': 'A', 'F1': 'B', 'G1': 'C', 'H1': 'D', 'I1': 'E', 'J1': 'F', 'K1': 'G', 'M1': '=1/0', 'M3': 5}; CALC_, VALU, NUMB = err('#CALC!'), err('#VALUE!'), err('#NUM!')
+for f, w in [('=TAKE(A1:C3,2)', M([[1, 2, 3], [4, 5, 6]])), ('=TAKE(A1:C3,,2)', M([[1, 2], [4, 5], [7, 8]])), ('=TAKE(A1:C3,-2)', M([[4, 5, 6], [7, 8, 9]])), ('=TAKE(A1:C3,2,2)', M([[1, 2], [4, 5]])), ('=TAKE(A1:C3,0)', CALC_), ('=TAKE(A1:C3,1,0)', CALC_), ('=TAKE(A1:C3,0.5)', CALC_), ('=TAKE(A1:C3,"x")', VALU), ('=TAKE(A1:C3,99,-99)', M([[1, 2, 3], [4, 5, 6], [7, 8, 9]])),  # MS
+             ('=DROP(A1:C3,2)', M([[7, 8, 9]])), ('=DROP(A1:C3,,2)', M([[3], [6], [9]])), ('=DROP(A1:C3,-2)', M([[1, 2, 3]])), ('=DROP(A1:C3,2,2)', 9), ('=DROP(A1:C3,3)', CALC_), ('=DROP(A1:C3,,-4)', CALC_), ('=DROP(A1:C3,0)', M([[1, 2, 3], [4, 5, 6], [7, 8, 9]])), ('=ROW(DROP(A1:C3,2))', 3), ('=SUBTOTAL(9,TAKE(A1:C3,-1))', 24), ('=TAKE(A1:C3,1,1)+1', 2), ('=SUM(DROP(A:C,1))', 39), ('=TAKE(SORT(A1:C3,2,-1),1)', M([[7, 8, 9]])), ('=ROWS(TAKE(A:A,-5))', 5),
+             ('=CHOOSEROWS(A1:C3,1,3,1)', M([[1, 2, 3], [7, 8, 9], [1, 2, 3]])), ('=CHOOSECOLS(A1:C3,-1,-2)', M([[3, 2], [6, 5], [9, 8]])), ('=CHOOSECOLS(A1:C3,0)', VALU), ('=CHOOSECOLS(A1:C3,4)', VALU), ('=CHOOSEROWS(A1:C3,-4)', VALU), ('=CHOOSECOLS(A1:C3)', VALU), ('=CHOOSECOLS(A1:C3,{1,3},2)', M([[1, 3, 2], [4, 6, 5], [7, 9, 8]])), ('=SUM(CHOOSECOLS(A:C,1,3))', 30), ('=CHOOSECOLS(A1:C3,1.9)', M([[1], [4], [7]])),
+             ('=VSTACK(A1:B3,A1:C2,M1)', M([[1, 2, NA], [4, 5, NA], [7, 8, NA], [1, 2, 3], [4, 5, 6], [DIV, NA, NA]])), ('=IFERROR(VSTACK(A1:B1,"x"),"")', M([[1, 2], ['x', '']])), ('=HSTACK(A1:B3,B1:C2,A1:B1)', M([[1, 2, 2, 3, 1, 2], [4, 5, 5, 6, NA, NA], [7, 8, NA, NA, NA, NA]])), ('=VSTACK(1,2)', M([[1], [2]])), ('=HSTACK("a",1/0)', M([['a', DIV]])), ('=SUM(VSTACK(A1:C1,A3:C3))', 30), ('=SORT(VSTACK(A3:A3,A1:A2))', M([[1], [4], [7]])), ('=SUM(VSTACK(A:A,C:C))', 30), ('=INDEX(VSTACK(A:A,C:C),100001)', 3), ('=VSTACK(5)', 5),
+             ('=TOCOL(M1:M3)', M([[DIV], [0], [5]])), ('=TOCOL(M1:M3,1)', M([[DIV], [5]])), ('=TOCOL(M1:M3,2)', M([[0], [5]])), ('=TOCOL(M1:M3,3)', 5), ('=TOCOL(M2:M2,1)', CALC_), ('=TOCOL(A1:C1,4)', VALU), ('=TOCOL(A1:C1,-1)', VALU), ('=TOCOL(A:A,1)', M([[1], [4], [7]])), ('=TOROW(A1:B2,,1)', M([[1, 4, 2, 5]])),
+             ('=WRAPCOLS(E1:K1,3)', M([['A', 'D', 'G'], ['B', 'E', NA], ['C', 'F', NA]])), ('=WRAPCOLS(E1:K1,3,"x")', M([['A', 'D', 'G'], ['B', 'E', 'x'], ['C', 'F', 'x']])), ('=WRAPROWS(E1:K1,3)', M([['A', 'B', 'C'], ['D', 'E', 'F'], ['G', NA, NA]])), ('=WRAPROWS(E1:G1,9)', M([['A', 'B', 'C']])), ('=WRAPCOLS(E1:G1,9)', M([['A'], ['B'], ['C']])), ('=WRAPROWS(E1:G1,0)', NUMB), ('=WRAPROWS(A1:C3,2)', VALU), ('=WRAPROWS(5,2)', 5), ('=WRAPROWS(E1:G1,2,D9)', M([['A', 'B'], ['C', 0]])),
+             ('=EXPAND(A1:B2,3,3)', M([[1, 2, NA], [4, 5, NA], [NA, NA, NA]])), ('=EXPAND(A1,3,3,"-")', M([[1, '-', '-'], ['-', '-', '-'], ['-', '-', '-']])), ('=EXPAND(A1:B2,1)', VALU), ('=EXPAND(A1:B2,,1)', VALU), ('=EXPAND(A1:B2,3)', M([[1, 2], [4, 5], [NA, NA]])), ('=EXPAND(A1:B2,2,2)', M([[1, 2], [4, 5]])),
+             ('=LET(t,VSTACK(A1:C1,A2:C2),SUM(TAKE(t,-1)))', 15), ('=BYROW(A1:C3,LAMBDA(r,SUM(DROP(r,,1))))', M([[5], [11], [17]])), ('=REDUCE("n",A1:A3,LAMBDA(a,x,VSTACK(a,x*2)))', M([['n'], [2], [8], [14]])), ('=TEXTJOIN("|",TRUE,TOCOL(A1:C2,,TRUE))', '1|4|2|5|3|6')]: add(f, w, L)
 os.makedirs(os.path.dirname(os.path.abspath(__file__)), exist_ok=True)
 json.dump(cases, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spreng_ref.json'), 'w'))
 print(len(cases), 'cases')

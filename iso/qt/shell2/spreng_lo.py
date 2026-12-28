@@ -9,6 +9,7 @@ LISTS = 3334  # from here on (item 3) every formula is entered as an array formu
 KNOWN = [
     (r'(FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY)\(', 'LibreOffice before 24.8 has none of them'), (r'^=@|#$', '@ and A1# are only how Excel shows them'),
     (r'(LET|LAMBDA|MAP|REDUCE|SCAN|BYROW|BYCOL|MAKEARRAY)\(', 'LibreOffice has LET from 24.8 on and none of the others'),
+    (r'(TAKE|DROP|CHOOSECOLS|CHOOSEROWS|VSTACK|HSTACK|TOCOL|TOROW|WRAPROWS|WRAPCOLS|EXPAND|TEXTSPLIT|TEXTBEFORE|TEXTAFTER)\(', 'LibreOffice before 25.8 has none of them'),
     (r'(XMATCH|XLOOKUP)\(', 'LibreOffice before 24.8 has neither'),
     (r'^=AGGREGATE\((18|14),', 'an impossible k is #NUM! (Microsoft); LibreOffice says #VALUE!'), (r'^=AGGREGATE\(9,4,', 'the first error of the list; LibreOffice gives the last'),
     (r'^=ISFORMULA\(5\)', 'only a reference can be asked about'), (r'^=COUNTIF\(A1:A6,"1?\*"\)', 'a star matches text only (Microsoft); LibreOffice matches numbers too'),
