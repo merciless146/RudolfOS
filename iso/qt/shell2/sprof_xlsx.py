@@ -29,7 +29,7 @@ F = {
     'K2': ('SUM(G2:G4,I2:I4)', 26), 'K3': ('G4&"!"', 'Plums!'), 'K4': ('SUM(_xlfn.ANCHORARRAY(G2))+COUNTA(G2:G4)', 3),
     'H4': ('SUM(B2:B5)', 22, 't="array" ref="H4"', 'cm="1"'),
     # results of several cells with a function SpreadsheetPro lacks: Excel's two kinds
-    'N2': ('_xlfn.VSTACK(A2:A3)', 'Pears', 't="array" ref="N2:N3"', 'cm="1"'), 'O2': ('B2:B4+0*AVEDEV(B2:B5)', 4, 't="array" ref="O2:O4"', ''),
+    'N2': ('_xlfn.TRIMRANGE(A2:A3)', 'Pears', 't="array" ref="N2:N3"', 'cm="1"'), 'O2': ('B2:B4+0*AVEDEV(B2:B5)', 4, 't="array" ref="O2:O4"', ''),
 }
 V = {'N3': 'Apples', 'O3': 7, 'O4': 2, 'G3': 'Pears', 'G4': 'Plums', 'I3': 14, 'I4': 4, 'M2': {'e': '#N/A'}, 'M3': {'e': '#DIV/0!'}}
 META = ('<metadata xmlns="%s" xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray"><metadataTypes count="1"><metadataType name="XLDAPR" minSupportedVersion="120000" copy="1" pasteAll="1" pasteValues="1" merge="1" splitFirst="1" rowColShift="1" clearFormats="1" clearComments="1" assign="1" coerce="1" cellMeta="1"/></metadataTypes>'
