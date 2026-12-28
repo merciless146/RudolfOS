@@ -63,9 +63,16 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
 - Security: **On the Native desktop, an app that opens a window while the screen is locked no longer gets what you type there**, so your password goes to the lock screen alone, and no app's window lies over it. The computer also no longer goes to sleep with your desktop still on the screen.
 - Fixed: **On a computer with a hard disk that turns, programs start and folders mostly open much sooner while something else is copying or saving a large file.** The copy itself takes a little longer. Nothing changes on an SSD.
+- Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The desktop's icons are given by the desktop's own pages only** (`desktop/oneapp59.js` oaCatalog). On Native, Oracle's window is a page of the desktop in a
+  Chromium with a storage of its own; 2.5 s after signing in it gave rudolfd its own list (desktop/apps), without the shortcuts the account added and without
+  Debian's programs, over the shell's whole one. The shell showed it at its next look, and the app windows did not give theirs again, since theirs had not changed. The Start menu and search lost
+  the same programs. Seen on the owner's ThinkPad: 33 icons at sign-in, 22 after Oracle. Test: `deskgive165_t.js`, whose 2 fails without the mend.
+- **Debian clears away what has ended** (`iso/sys/rudolf-debian.c` reap_all). Its process 1 slept in a `pause()` that a child's end does not wake, so once it had had nothing to clear it never cleared
+  anything again: 2,334 ended processes after a day on the same ThinkPad, of the 32,768 numbers there are. SIGCHLD is ignored there now. Test: `debreap165_t.sh`.
 - **Archive Manager's Remove leaves empty folders alone** (arctree165.js T.removing). Taking one ticked file out of a ZIP took every empty folder in it out
   too: a folder without files counted as one with all its files ticked. A folder that has an empty folder in it stays as well; it goes only when nobody could miss
   anything. arctree165_t.js 17b, which fails without the mend.

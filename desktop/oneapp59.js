@@ -913,7 +913,11 @@ function oaClosed(why){if(document.getElementById('oaclosed'))return;const d=doc
      and the account's hidden apps) and the drawn backgrounds' pictures (DYN: each one's light and dark file);
    - desktop/wallpaper: a picture of your own, which lives in this page's storage (IndexedDB), as the JPEG the page
      already made of it, whenever it is loaded or changed (once per picture). ===== */
-async function oaCatalog(){if(typeof RD=='undefined'||!RD||!USER)return;
+/* 1.6.5 (the owner's ThinkPad, 2026-12-28: icons that went and came back "seemingly at random"): given by the desktop's own pages only, the native
+   shell's and the one page of Chromium mode or Lite. Oracle's window on the native desktop (and a Tor window anywhere) is a page of the desktop
+   too, in a Chromium with a storage of its own: it knew neither the shortcuts the account added nor Debian's programs yet, and gave the shell its
+   shorter list over the whole one 2.5 s after each start. (deskgive165_t.js) */
+async function oaCatalog(){if(typeof RD=='undefined'||!RD||!USER||ONEAPP&&!oaNative())return;
  const sig=oaCatSig(),t0=performance.now();
  /* (1.6.3) menu: a launcher kept out of the menus (Wine's loader) is marked so the shell's search from the catalogue
     leaves it out too (rudolf-native srch_local); it is still there, for Open with */

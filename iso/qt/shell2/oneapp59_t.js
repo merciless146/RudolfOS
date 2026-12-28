@@ -64,7 +64,10 @@ const URL0 = 'http://127.0.0.1:' + (+process.env.ONEAPP59_PORT || 8295) + '/';
   const jpg = await p.evaluate(`(async()=>{const c=document.createElement('canvas');c.width=c.height=8;const u=c.toDataURL('image/jpeg',0.9);await kvSet(wpKey('wtest'),u);S.wpimg='wtest';applySet();return u.length})()`);
   await wait(1500);
   ok('16. a picture of your own: a copy for the shell (desktop/wallpaper, the JPEG, for this account)', M.wallpaper && M.wallpaper.q == 'acct=' + acct.id + '&img=wtest' && M.wallpaper.b[0] == 0xff && M.wallpaper.b[1] == 0xd8, M.wallpaper && [M.wallpaper.q, M.wallpaper.b.length, jpg]);
-  await wait(1500);
+  await p.close();
+  // (1.6.5: given by the native shell's own pages only, never by Oracle's window, which is Chromium with a storage of its own: deskgive165_t.js)
+  M.apps = null; p = await open('#app=calc', "window.webkit={messageHandlers:{rudolfNative:{postMessage:()=>{}}}};"); await p.waitForSelector('.win.oamain', {timeout: 20000});
+  for (let i = 0; i < 200 && !M.apps; i++) await wait(100);
   const cat = M.apps && JSON.parse(M.apps.b.toString());
   ok('15. after sign-in the page gives rudolfd the start menu\'s list and the backgrounds\' pictures (desktop/apps)', cat && cat.apps.some(a => a.k == 'notepad' && a.name == 'Notepad' && a.icon) && cat.bg.alpine && /^a\//.test(cat.bg.alpine.d) && cat.acct == acct.id, cat && {n: cat.apps.length, bg: Object.keys(cat.bg)});
   ok('15b. ...with the apps\' pictures as the page draws them (PNG, one per picture) and the version (1.5.9 step 7)', cat && cat.ver && cat.apps.some(a => a.k == 'notepad' && a.ic == 'notepad') && /^data:image\/png;base64,/.test(cat.icons && cat.icons.notepad || ''), cat && {ver: cat.ver, icons: Object.keys(cat.icons || {}).length});
