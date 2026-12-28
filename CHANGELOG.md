@@ -170,6 +170,10 @@ Every change, newest first, for those who build and check Rudolf OS.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The graphics cards' own nodes are everybody's only while Xorg drives the card** (plan-1.6.5 Part 8; `rudolf-display --cards`, `session`, `90-rudolf.rules`). On the
+  software display `/dev/dri/card*` is root's alone, as `/dev/fb0` is; the render nodes stay everybody's, and on the graphics card nothing changes. When Xorg ends by
+  itself, a program that still has the card open is ended, and the health log says so if it had taken the card over. `cardnode165_t.sh`; `wm165_t.py`'s part "cards". With it, the X server without root's
+  numbers (docs/xorg-rootless-1.6.5.md, section 5) and the owner's decision: built after Parts 6 and 11.
 - **The desktop before background work** (plan-1.6.5 Part 6, item 6; `/usr/lib/rudolf/desktop-first`, `session`, `desktop-priority`): the desktop's engine and all it
   starts, the X server and rudolf-display run at priority -5; what rudolfd starts (Linux and Windows apps, games, updates) stays at 0. Nothing is
   real-time, and nobody but root can take it. In QEMU with four programs computing, the desktop behind a dragged window is drawn again in 5 to 7 ms instead of 8 to 12

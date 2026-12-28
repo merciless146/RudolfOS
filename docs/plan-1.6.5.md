@@ -219,7 +219,8 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 - **Where it stands (2026-12-27):** the list and the numbers below are done; item 1 with its tests (#1554) and item 2 (#1575) are merged, and every gate
   measured is met ("Item 1 as it was built", "Item 2 as it was built", below); **item 3 is written up:**
   [docs/xorg-rootless-1.6.5.md](xorg-rootless-1.6.5.md). Xorg can run without root on Rudolf OS's kernel (tried in QEMU on the software-drawn card);
-  not built, since no real card was tried and NVIDIA's own driver is an open question: **the owner decides.** On the way: the software display was black on
+  not built yet, since no real card was tried and NVIDIA's own driver is an open question. **The owner, 2026-12-27: to be built in 1.6.5 after Parts 6 and 11 (decided,
+  waiting for its turn), NVIDIA's own driver staying as it is.** Before it: the graphics cards' own nodes ("The graphics cards' own nodes", below). On the way: the software display was black on
   Chromium and Lite ("Found with item 3", below), mended.
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
@@ -432,6 +433,36 @@ through the X screen's colour ramps since 1.6.0 (Native's Night light), and Xvfb
 all 0, so every colour became black. Native sets them as it starts; Chromium and Lite never do (Lite: from the code). Not found by item 1's and item 2's checks: they asked the session,
 X and `rudolf-display`, not the screen. **Mended:** ramps that no screen can have (falling somewhere, or ending in the dark) are nobody's, and the picture is
 shown as it is; Night light and High contrast as before. `softpic165_t.sh` (7; main fails 3), and `wm165_t.py` now looks at the screen itself.
+
+#### The graphics cards' own nodes (Claude, 2026-12-27)
+`/dev/dri/card*` is what drives a card's screens; programs draw with the render nodes (`renderD*`), which stay everybody's. The kernel lets one program at a
+time drive a card, and Xorg does. On the software display nobody does, so there the card's own node is **root's alone** now, as `/dev/fb0` has been since #1539.
+- **While Xorg drives the card** it is open to all as before: some programs' OpenGL and video decoding may ask for it, and which do is only known on real cards.
+  Closing it there too is left for when Xorg is built without root.
+- **How:** udev makes it root's; the session opens it once Xorg answers, before any desktop or program starts (`rudolf-display --cards open`), and closes it when Xorg
+  has gone. udev's rule keeps to what the session said when a monitor comes or goes. Without udev (the way back to mdev) the session alone does it.
+- **When Xorg ends by itself** a program could be quicker than the session. So every program that still has the card open is ended before the software display
+  starts: the kernel does not show whether it had driven the card, and the display it was on has gone. Also one that keeps the card by a piece of memory or in a
+  thread of its own; if somebody still drives it after 2 s and no process shows it, every program of the accounts. A take-over is said in the health log.
+- **For a new resolution** the card is closed before the old Xorg ends, so nobody is quicker and nothing is ended.
+- **Nothing is added to a key, a frame or the software display's start** but one short program (some milliseconds).
+- **Tests:** `cardnode165_t.sh` (18, no card needed) and `wm165_t.py`'s part "cards" on each engine: the software display, Xorg, another resolution, sleep, and Xorg
+  ending while a program tries for the card without a pause.
+
+**The gates** (`wm165-check.yml`, run 52160680026, 2026-12-27; `main` -> the change in turns in one virtual machine with KVM; the middle of the rounds):
+
+| | Chromium | Lite | Native | Software display (Chromium) |
+|---|---|---|---|---|
+| Idle memory at 180 s (9 starts each) | 676 -> 673 MiB | 687 -> 690 MiB | 492 -> 493 MiB | not measured |
+| Settled desktop (9 each, seen every 0.5 s) | 10.3 -> 10.8 s | 10.3 -> 10.3 s | 9.3 -> 9.3 s | not measured |
+| ...the session's own mark, the desktop started | 6.90 -> 6.87 s | 6.71 -> 6.89 s | 7.08 -> 7.03 s | not measured |
+| a key | 102 -> 100 µs | 119 -> 109 µs | not measured | 324 -> 349 µs |
+| a movement | 113 -> 111 µs | 124 -> 124 µs | not measured | 151 -> 175 µs |
+| a click | 134 -> 129 µs | 137 -> 138 µs | not measured | 159 -> 187 µs |
+| the volume key, to its script's first line | 1.02 -> 0.95 ms | 0.84 -> 0.79 ms | 1.05 -> 1.08 ms | 1.18 -> 1.25 ms |
+
+- **One number is past the letter of its gate** (0.3 s): Chromium's settled desktop, by one look of 0.5 s (six of nine starts at 10.8 s or later with the change, four on `main`). The session's own mark is no later. It is measured again with the next run.
+- **Native's keys** could not be timed: its sign-in screen now keeps the keyboard and covers every window (Part 11), on `main` too. The test now sees them as X gets them.
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 
@@ -2013,7 +2044,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 0. **Part 16, what 1.6.4 left open** (placed first on 2026-12-24: it was promised for the release before; the owner may move it): its
    items 1, 8 (`lsrace164_t.js`) and 2 to 7. Its item 3 (the native File Explorer) runs beside the rest and holds nothing up.
 1. **Part 6, item 1**: the latency numbers. First, because Parts 8, 11 and 13 are judged by them.
-2. **Part 8**: items 1, 2 and their tests (merged); item 3's investigation (written up; the owner decides whether it is built).
+2. **Part 8**: items 1, 2 and their tests (merged); item 3's investigation (written up; to be built after 9 and 10 below, the owner, 2026-12-27).
 3. **Part 9**: item 1 (the stronger password) in a PR of its own; then Claude's halves of items 2, 3, 4 and 7; then the pages.
 4. **Part 1**: full measured boot. Not before a stable release has carried 1.6.4's PCR 7 step. If that is not out yet, go on with 5.
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
