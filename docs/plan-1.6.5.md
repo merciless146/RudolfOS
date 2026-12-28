@@ -1280,6 +1280,19 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    Not done here: Extract to… in the page's window and Add for an archive on the disk (the window is one in its buttons but those two); a RAR's or a
    7-Zip's file is previewed once extracted (rudolf-unarc has no reading of one file to its output); a folder's row has no tick (item 13's tree).
    13 and 12 are next.
+   **13: built (task A2, 2026-12-27, branch fx165-a2-small).** Nothing merged since had done it (main e1c6ad6a; #1610 merged before it).
+   `desktop/arctree165.js`: both windows (apps25a.js archiveApp, dlzip61.js dlZipWin) draw one list: folders as a tree (▾/▸; a folder only
+   implied by a path drawn too; open when every row can be drawn, else folded; 3,000 rows drawn at most, the rest said), folders first, sorted
+   by Name or Size from the headings, a filter (Escape clears it), Select all/none of what it shows, a folder's tick for all in it, the ticked
+   count and size, Enter extracts what is ticked, a double-click previews. The page's window: Extract selected, Preview and Remove off until it
+   fits; Add files… and New archive from files… take several files and folders at once (explorerPick, multiple); names already there asked
+   about once (Replace, Keep both, Cancel; the old ones go only once the new ones are read and fit); Remove asks, then writes the ZIP without
+   the ticked files. Both titles: "Archive Manager - NAME (packed, unpacked)". A name the disk's window cannot send has no tick.
+   `arctree165_t.js` (Chromium) 26/26 (on main 1 of its 24 checks passes and its steps stop at 3), `arctree165_ci.py` (Lite) 27/27, in
+   `dlzip-check.yml`; the tests that read the list (arcone165, arcformats165, ziplock165, tarsafe164, zipnames163, zipref164, dlzip61) read a
+   row's whole name from its `data-path` now, their checks unchanged but arcone165's 16 (Preview is off with two ticked, as in the disk's
+   window). Not done here: Add and Remove for an archive kept on the disk (rudolfd has no request that writes into an archive: a step of its
+   own, security-sensitive); the disk's list draws 3,000 rows at most at a time, as before. 12 is next.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -1305,6 +1318,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    ticks, Extract selected (rudolfd's dl/unzip with the names in its body, one a line), Preview of one file (dl/zip `entry=`, at most 8 MB; text
    its first 1 MB, the five picture types whole, anything else "no preview") and Open…; names only ever as text. The test to pass:
    `iso/qt/shell2/arcone165_steps.js`'s checks 1 to 13.
+   From 13 (fx165-a2-small, 2026-12-27): the same list in both windows: folders as a tree (folders first; a folder only implied by a path drawn),
+   sorted by Name or Size, a filter, Select all/none, a folder's tick for all in it, the ticked count and size, Enter extracts what is ticked;
+   Add and New of several files and folders, Remove after asking (an archive in the page); the title "Archive Manager - NAME (packed,
+   unpacked)". The test to pass: `iso/qt/shell2/arctree165_steps.js`'s checks 1 to 24.
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
