@@ -9,7 +9,7 @@ Summary: A repair of 1.6.4: the lock screen keeps the keyboard, copies and moves
 - Repaired: an app that opened while the screen was locked no longer gets what you type at the lock screen, and a menu open as the screen locks is closed.
 - Repaired: copying a folder with more than 64 folders in it from a drive copies all of it; a move from a drive deletes the originals only once the new files are saved; a folder named Documents put into Home stays beside your own; a text in an older encoding is no longer changed on its way.
 - Repaired: safe graphics, and computers without a graphics driver, no longer show a black screen; Install beside Windows finishes; Native's Settings is no longer empty after Revert or Reset to defaults.
-- Repaired: on the Native desktop, icons no longer disappear when Oracle opens.
+- Repaired: on the Native desktop, icons no longer disappear when Oracle opens; the Linux side clears away programs that have ended.
 - Repaired: the picture shown for a Linux or Windows program is only ever a picture, never another file that a link in its place leads to.
 - Security: **Encrypt the whole disk** when you install, with a passphrase and a recovery key; a PIN with the computer's TPM chip can unlock it. Off unless you choose it.
 - Security: **USB devices plugged in while the screen is locked wait** until you unlock it, and a new keyboard asks before it can type.
