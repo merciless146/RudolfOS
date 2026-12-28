@@ -131,9 +131,12 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    **The desktop above background work: built** (task LC, `lag165-prio`): the desktop, its pages, the X server and rudolf-display at priority -5
    (`/usr/lib/rudolf/desktop-first`); nothing real-time. With the processors taken, the desktop behind a dragged window is drawn again in 5 to 7 ms instead of 8 to 12
    (two runs, every turn); slow letters and Start menus are sooner in most turns, not in all; the programs beside it lose about 1 % at most. **`preempt=full`: measured and left out**,
-   no gain. Numbers in `docs/latency-1.6.5.md`. The compositor's small real-time slice waits for the compositor (Part 11). **Still to do:** BFQ
-   on spinning disks (it is not in the kernel today), zram and swap (tuned and measured in 1.6.1; to be looked at with the native desktop), USB autosuspend,
-   the processor's boost on input (needs real hardware: QEMU has no frequency driver).
+   no gain. Numbers in `docs/latency-1.6.5.md`. The compositor's small real-time slice waits for the compositor (Part 11). **BFQ on
+   spinning disks: built** (task LC, `lag165-disk`; the kernel and `90-rudolf.rules`, `disk165_q.py`): on a model of a 7200 rpm disk in QEMU, while another program copies, a
+   large program starts in 12 s instead of 33 and a folder opens in 0.8 s instead of 6.4; the copy is 15 % slower, and a start with the disk idle 0.3 s later. Not tried on a
+   real disk. **USB autosuspend: nothing to change** for keyboards and mice on a cable or a receiver (Linux leaves them on); a Bluetooth mouse's adapter may sleep: to be looked at on real
+   hardware. **The processor's boost on input: not built**, it cannot be measured without real hardware. **Still to do:** zram and swap (tuned and measured in 1.6.1; to be
+   looked at with the native desktop).
 7. **Checked where people feel it (the owner's hardware):** typing, dragging windows, the Start menu and a game on the HP desktop
    and the Dell, before and after; the numbers from item 1 alongside.
 - **Who:** Claude (items 1, 2, 4, 6 and the reviews); Freebuff (items 3 and 5). **Order:** 1 first; then 4 and 6 (small and
