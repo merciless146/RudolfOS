@@ -35,7 +35,8 @@ const STEPS = String.raw`(function(){
  const btn=(W,c)=>W.body.querySelector(c);
  const diskWin=async before=>until(()=>wins.find(w=>!before.has(w)&&w.body&&w.body.querySelector('.dlzl table')),8000);
  const openDisk=async p=>{const before=new Set(wins);openPath(p);const W=await diskWin(before);if(W)await until(()=>!/^Reading/.test(W.body.querySelector('.dlzs').textContent),5000);return W};
- const rowOf=(W,n)=>[...W.body.querySelectorAll('.dlzl tbody tr')].find(r=>r.textContent.includes(n));
+ /* (1.6.5, track A2 item 13: the list is a tree, a row's whole name in its data-path) */
+ const rowOf=(W,n)=>{const rs=[...W.body.querySelectorAll('.dlzl tbody tr[data-i]')];return rs.find(r=>r.dataset.path==n)||rs.find(r=>r.textContent.includes(n))};
  const tick=(W,ns)=>{W.body.querySelectorAll('.dlzl input.dlzck').forEach(c=>{const on=ns.some(n=>rowOf(W,n)&&rowOf(W,n).contains(c));if(c.checked!=on){c.checked=on;c.dispatchEvent(new Event('change',{bubbles:true}))}})};
  const peekWin=async before=>until(()=>wins.find(w=>!before.has(w)&&w.body&&w.body.querySelector('.arcpvs')&&!/^Reading/.test(w.body.querySelector('.arcpvs').textContent)),8000);
  const peekBy=async f=>{const before=new Set(wins);await f();const P=await peekWin(before);return P?{P,st:P.body.querySelector('.arcpvs').textContent,txt:(P.body.querySelector('.arcpvt')||{}).textContent,img:P.body.querySelector('.arcpvi')}:{P:null}};
@@ -73,11 +74,11 @@ const STEPS = String.raw`(function(){
   window.pickVfsFile=async()=>sp;const before=new Set(wins);btn(W,'.dlzo').click();
   const PW=await until(()=>wins.find(w=>!before.has(w)&&w.body&&w.body.querySelector('.al table')&&w.body.querySelector('.pv')),8000);
   ok('14. Open… in the disk\'s window: the archive chosen opens (an archive in the page, in the page\'s window), the disk\'s window closed',PW&&!wins.includes(W),{pw:!!PW});
-  const tk=n=>{PW.body.querySelectorAll('.al input[type=checkbox]').forEach(c=>{const row=c.closest('tr');c.checked=n.some(x=>row&&row.textContent.includes(x))})};
+  const tk=n=>{PW.body.querySelectorAll('.al tr[data-f] input[type=checkbox]').forEach(c=>{const row=c.closest('tr'),on=n.some(x=>row&&row.textContent.includes(x));if(c.checked!=on){c.checked=on;c.dispatchEvent(new Event('change',{bubbles:true}))}})};
   tk(['a.txt']);r=await peekBy(()=>PW.body.querySelector('.pv').click());
   ok('15. the page\'s window previews the same way',r.P&&r.txt=='in the page\n'&&/^a\.txt · /.test(r.st),{st:r.st,txt:r.txt});r.P&&r.P.close();
   tk(['a.txt','b.txt']);PW.body.querySelector('.pv').click();await wait(200);
-  ok('16. ...two ticked there: asked to tick one',PW.body.querySelector('.stat').textContent=='Tick one file to preview it.'&&!wins.some(w=>w.body&&w.body.querySelector('.arcpvs')),PW.body.querySelector('.stat').textContent);
+  ok('16. ...two ticked there: Preview off (as in the disk\'s window, track A2 item 13), no preview',PW.body.querySelector('.pv').disabled&&!PW.body.querySelector('.es').disabled&&!wins.some(w=>w.body&&w.body.querySelector('.arcpvs')),PW.body.querySelector('.stat').textContent);
   closeAll();
   /* names in any script (the owner, 2026-12-27), and one that hides what it is by turning the reading direction */
   closeAll();W=await openDisk(p);tick(W,[JA]);r=await peekBy(()=>btn(W,'.dlzpv').click());

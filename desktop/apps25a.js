@@ -186,16 +186,18 @@ function tarEntries(u8){const out=[];out.skipped=0;let o=0,pax=null,longName=nul
   if(!dir&&!'07\0'.includes(type)){out.skipped++;continue}
   out.push({name:parts.join('/'),size:dir?0:size,dir,data:dir?u8.subarray(0,0):data})}
  if(pax||longName!=null)throw bad(o);return out}
-function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,440);let entries=[],zip=null,cur=path;
- W.body.style.cssText='display:flex;flex-direction:column';W.body.innerHTML=ttUi`<div class='xb'><button class='op'>Open…</button><button class='nw'>New archive from files…</button><button class='ex'>Extract all</button><button class='es'>Extract selected</button><button class='pv'>Preview</button><button class='ad'>Add a file…</button></div><div class='al' style='flex:1;overflow:auto;background:var(--wbg,#fff)'></div><div class='stat'></div>`;
+function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,440);let entries=[],zip=null,cur=path,T=null;
+ W.body.style.cssText='display:flex;flex-direction:column';W.body.innerHTML=ttUi`<div class='xb'><button class='op'>Open…</button><button class='nw'>New archive from files…</button><button class='ex'>Extract all</button><button class='es' disabled>Extract selected</button><button class='pv' disabled>Preview</button><button class='ad'>Add files…</button><button class='rm' disabled>Remove</button></div><div class='al' style='flex:1;overflow:auto;background:var(--wbg,#fff)'></div><div class='stat'></div>`;
  const q=s=>W.body.querySelector(s),list=q('.al'),stat=q('.stat');
  async function open(p){cur=p;const v=node(p);let b=dataToBlob(v),skip=0;stat.textContent='Reading…';try{const k=typeof arcKindOf=='function'?arcKindOf(p.at(-1)):ext(p.at(-1))=='TAR'?'tar':'zip';if(k&&k!='zip'){
    /* (track A2 item 3) a TAR kept on the disk is read through its link (it was its reference's text), up to what the page may unpack;
       (1.6.5, track A2 item 9) a TAR.GZ, TGZ or GZ the same, a type the page has no reader for said (arcfmt165.js arcRead) */
    const te=await arcRead(p,v,k);skip=te.skipped;entries=te.map(e=>({name:e.name,size:e.size,dir:e.dir,get:async()=>new Blob([e.data])}));entries.one=te.one;zip=null}
-   else{zip=await JSZip.loadAsync(b);entries=Object.values(zip.files).map(f=>({name:f.name,size:f._data&&f._data.uncompressedSize||0,csize:f._data&&f._data.compressedSize||0,dir:f.dir,zf:f,get:async()=>new Blob([await zipCapBytes(f)])}))}W.setTitle('Archive Manager - '+p.at(-1));draw();stat.textContent=`${entries.filter(e=>!e.dir).length} file(s) in ${p.at(-1)}`+(skip?`; ${skip} link(s) and special file(s) left out: they are not extracted.`:'')}catch(e){const lk=!e.tar&&!e.lx&&typeof zipLocked=='function'?await zipLocked(b):null;entries=lk||[];zip=null;draw();stat.textContent=lk?lk.say:e.tar?e.message:'This archive could not be read.';if(e.lx&&typeof arcOffer=='function')arcOffer(W,stat,e.lx,p)}}
- function draw(){const t=document.createElement('table');t.innerHTML=ttUi`<thead><tr><th></th><th>Name</th><th style="text-align:right">Size</th><th style="text-align:right">Packed</th></tr></thead><tbody></tbody>`;const tb=t.querySelector('tbody');
-  entries.forEach((e,i)=>{const r=tb.insertRow();r.innerHTML=ttUi`<td><input type='checkbox' data-i='${i}' aria-label='Select'></td><td></td><td style='text-align:right'>${e.dir?'':fmtB(e.size)}</td><td style='text-align:right'>${e.csize?fmtB(e.csize):''}</td>`;r.children[1].textContent=(e.dir?'📁 ':'📄 ')+arcShown(e.name)});list.replaceChildren();list.appendChild(t)}
+   else{zip=await JSZip.loadAsync(b);entries=Object.values(zip.files).map(f=>({name:f.name,size:f._data&&f._data.uncompressedSize||0,csize:f._data&&f._data.compressedSize||0,dir:f.dir,zf:f,get:async()=>new Blob([await zipCapBytes(f)])}))}draw();arcTitle(W,p.at(-1),zipSizeOf(v),entries.reduce((s,e)=>s+(e.dir?0:e.size||0),0));stat.textContent=`${entries.filter(e=>!e.dir).length} file(s) in ${p.at(-1)}`+(skip?`; ${skip} link(s) and special file(s) left out: they are not extracted.`:'')}catch(e){const lk=!e.tar&&!e.lx&&typeof zipLocked=='function'?await zipLocked(b):null;entries=lk||[];zip=null;draw();stat.textContent=lk?lk.say:e.tar?e.message:'This archive could not be read.';if(e.lx&&typeof arcOffer=='function')arcOffer(W,stat,e.lx,p)}}
+ /* (1.6.5, track A2 item 13) the list: a tree, sorted, filtered, ticks counted (arctree165.js); Extract selected, Preview and Remove
+    off until it fits; Enter extracts what is ticked, a double-click previews */
+ function draw(){T=arcTree(W,list,entries,{ck:'arck',packed:true,onChange:sync,onEnter:()=>{const s=T.ticked();if(!s.length)return stat.textContent='Tick the files to extract.';extract(s)},onOpen:e=>peek(e)});sync()}
+ function sync(){const t=T?T.ticked():[];q('.es').disabled=!t.length;q('.pv').disabled=t.length!=1;q('.rm').disabled=!t.length||!zip}
  /* (1.6.4, track A2 item 2) a ZIP bomb: what the files chosen unpack to, read from the ZIP's directory first; past what the page may
     hold (files25.js ZIP_UNPACK_MAX) the ZIP goes to the disk (dlzip61.js dlzToDisk) and is opened, and extracted, there, or is
     refused when there is no disk; each file is inflated counting its real bytes (zipCapBytes). Nothing is put in the new folder
@@ -219,24 +221,19 @@ function archiveApp(path){const W=appWin('archive','Archive Manager','📦',640,
   const nm=uniq(d,one?k1[0]:typeof arcBase=='function'?arcBase(cur.at(-1)):cur.at(-1).replace(/\.(ZIP|TAR)$/i,''));d[nm]=one?stage[k1[0]]:stage;
   stat.textContent=`Extracted ${n} file(s) to ${nm}.`+(typeof dlzSaid=='function'?dlzSaid(ch):'');
   fsSave();EXPL.forEach(f=>f());notify('Extracted',`${n} file(s) to ${pShow(one?parent:[...parent,nm])}`,{action:()=>explorer(one?parent:[...parent,nm])})}
- q('.op').onclick=async()=>{const p=await pickVfsFile('Open an archive',n=>/\.(ZIP|TAR)$/i.test(n)||(typeof RD!='undefined'&&RD&&/\.(RAR|7Z)$/i.test(n))||typeof arcExt=='function'&&arcExt(ext(n)));if(p&&typeof dlzArc=='function'&&dlzArc(p)){W.close();return archiveApp(p)}p&&open(p)};q('.ex').onclick=()=>extract(null);q('.es').onclick=()=>{const s=[...list.querySelectorAll('input:checked')].map(c=>entries[+c.dataset.i]);if(!s.length)return stat.textContent='Tick the files to extract.';extract(s)};
+ q('.op').onclick=async()=>{const p=await pickVfsFile('Open an archive',n=>/\.(ZIP|TAR)$/i.test(n)||(typeof RD!='undefined'&&RD&&/\.(RAR|7Z)$/i.test(n))||typeof arcExt=='function'&&arcExt(ext(n)));if(p&&typeof dlzArc=='function'&&dlzArc(p)){W.close();return archiveApp(p)}p&&open(p)};q('.ex').onclick=()=>extract(null);q('.es').onclick=()=>{const s=T?T.ticked():[];if(!s.length)return stat.textContent='Tick the files to extract.';extract(s)};
  /* (1.6.5, track A2 item 11) Preview: the one file ticked, shown as the disk's window shows it (arcone165.js arcPeek) */
- q('.pv').onclick=()=>{if(entries.locked)return stat.textContent=entries.say;const s=[...list.querySelectorAll('input:checked')].map(c=>entries[+c.dataset.i]).filter(e=>e&&!e.dir&&e.get);if(s.length!=1)return stat.textContent='Tick one file to preview it.';
-  const e=s[0];return arcPeek(cur.at(-1),e.name,e.size,async n=>new Uint8Array(await (await e.get()).slice(0,n).arrayBuffer()))};
- q('.ad').onclick=async()=>{if(!cur||!zip)return stat.textContent='Open or create a ZIP archive first.';const p=await pickVfsFile('Add a file');if(!p)return;const v=node(p);
-  /* (track A2 item 4) a name the ZIP already holds (also differing only in case) is asked about: Replace, Keep both (C:'s free name),
-     or Cancel; it was replaced without a word */
-  let nm=p.at(-1),rm=[];const tw=Object.keys(zip.files).filter(k=>!zip.files[k].dir&&k.toUpperCase()==nm.toUpperCase());
-  if(tw.length){const a=await dlzAsk(1,{vfs:cur},`${cur.at(-1)} already holds a file named ${tw[0]}. What should happen to it?`);if(!a)return stat.textContent='Nothing was added.';
-   /* (the old one goes only once the new one is known to fit, below: taken out before, a file refused for its size lost it at the next Add) */
-   if(a=='replace')rm=tw;else nm=uniq(Object.fromEntries(Object.keys(zip.files).map(k=>[k.toUpperCase(),1])),nm.toUpperCase())}
-  /* (1.6.4, track A2 item 1) the file's own bytes: a file kept on the disk went in as its "rudolfdisk:" reference's text */
-  const sz=zipSizeOf(v)+entries.reduce((t,e)=>t+(e.size||0),0);if(sz>ZIP_PAGE_MAX)return stat.textContent='Not added: '+zipTooBig([{name:p.at(-1),size:zipSizeOf(v)}],sz).message;
-  rm.forEach(k=>zip.remove(k));
-  const j=(zipIsRef(v)||zipIsStub(v))&&typeof xfJob=='function'?xfJob('zip',1):null;stat.textContent='Adding '+p.at(-1)+'…';
-  try{if(j){j.N=1;j.total=zipSizeOf(v);j.set(p.at(-1),0)}zip.file(nm,await zipBytesOf(v,p.at(-1),j));if(j&&j.cancel)throw zipStopped();const b=await zip.generateAsync({type:'blob',compression:'DEFLATE'});if(j)j.finish(true);vfsWrite(cur,await blobToDataURL(new Blob([b],{type:'application/zip'})))}
-  catch(e){if(j)j.finish(false,e.stopped?'Stopped: nothing was added':'Not added',e.stopped?null:[e.message]);open(cur).then(()=>{stat.textContent=e.stopped?'Stopped: nothing was added.':'Not added: '+e.message});return}open(cur)};
- q('.nw').onclick=async()=>{const p=await pickVfsFile('Choose a file to put in the new archive');if(!p)return;let b;stat.textContent='Compressing '+p.at(-1)+'…';try{b=await vfsToZip([p])}catch(e){return stat.textContent=e.stopped?'Stopped: nothing was written.':'Not made: '+e.message}const out=[...p.slice(0,-1),uniq(dirOf(p),p.at(-1).replace(/\.[^.]*$/,'')+(caseKept(p.slice(0,-1))?'.zip':'.ZIP'))];vfsWrite(out,await blobToDataURL(new Blob([b],{type:'application/zip'})));open(out)};
+ const peek=e=>{if(entries.locked)return stat.textContent=entries.say;if(!e||e.dir||!e.get)return;return arcPeek(cur.at(-1),e.name,e.size,async n=>new Uint8Array(await (await e.get()).slice(0,n).arrayBuffer()))};
+ q('.pv').onclick=()=>{if(entries.locked)return stat.textContent=entries.say;const s=(T?T.ticked():[]).filter(e=>e&&!e.dir&&e.get);if(s.length!=1)return stat.textContent='Tick one file to preview it.';return peek(s[0])};
+ /* (1.6.5, track A2 item 13) Remove: the ticked files (and folders all of whose files are ticked) taken out of the ZIP, after asking */
+ q('.rm').onclick=async()=>{if(!cur||!zip)return stat.textContent='Remove works on a ZIP archive.';const ns=(T?T.removing():[]).map(i=>entries[i]).filter(Boolean).map(e=>e.zf&&e.zf.name||e.name);
+  let said='';if(await arcZipRemove(zip,cur,ns,t=>{said=t;stat.textContent=t}))return open(cur);if(/^Not removed/.test(said))open(cur).then(()=>{stat.textContent=said})};
+ /* (1.6.5, track A2 item 13) Add files…: several files and folders at once (arctree165.js arcZipAdd: a name already there asked about once,
+    Replace, Keep both or Cancel, as track A2 item 4 asked for one; the old ones go only once the new ones are known to fit and are read) */
+ q('.ad').onclick=async()=>{if(!cur||!zip)return stat.textContent='Open or create a ZIP archive first.';const ps=await arcPickMany('Add files and folders');if(!ps)return;
+  let said='';const ok=await arcZipAdd(zip,cur,ps,entries,t=>{said=t;stat.textContent=t});if(ok)return open(cur);
+  if(/^(Not added|Stopped)/.test(said))open(cur).then(()=>{stat.textContent=said})};
+ q('.nw').onclick=async()=>{const ps=await arcPickMany('Choose the files and folders to put in the new archive');if(!ps)return;const p=ps[0];let b;stat.textContent='Compressing '+(ps.length==1?p.at(-1):ps.length+' items')+'…';try{b=await vfsToZip(ps)}catch(e){return stat.textContent=e.stopped?'Stopped: nothing was written.':'Not made: '+e.message}const out=[...p.slice(0,-1),uniq(dirOf(p),p.at(-1).replace(/\.[^.]*$/,'')+(caseKept(p.slice(0,-1))?'.zip':'.ZIP'))];vfsWrite(out,await blobToDataURL(new Blob([b],{type:'application/zip'})));open(out)};
  if(path)open(path);else stat.textContent='Open an archive: .ZIP, .TAR, .TAR.GZ, .TGZ or .GZ.';return W}
 /* ===================== App permissions (shared by camera, microphone, location, .RAPP apps) ===================== */
 const PERMK=()=>'bd95perm:'+uid();const PLOGK=()=>'bd95permlog:'+uid();

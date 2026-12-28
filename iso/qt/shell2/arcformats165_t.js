@@ -28,7 +28,7 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
       'HUGE.TAR.GZ':DLREF+JSON.stringify({p:'/home/rudolf/Downloads/huge.tar.gz',s:300*1048576})};fsSave();window.dlLink=async v=>'/arclink/notes.tgz';
     const one=async n=>{const before=new Set(wins);openPath([...homePath('DOCUMENTS'),'ARC165_REF',n]);let W=null;for(let i=0;i<200&&!W;i++){await new Promise(r=>setTimeout(r,50));W=wins.find(w=>!before.has(w)&&w.body&&w.body.querySelector('.al'))}
       if(!W)return {said:'(no Archive Manager)'};const st=W.body.querySelector('.stat');for(let i=0;i<200&&(!st.textContent||/^Reading/.test(st.textContent));i++)await new Promise(r=>setTimeout(r,50));
-      const o={said:st.textContent,listed:[...W.body.querySelectorAll('.al tbody tr')].map(r=>r.children[1].textContent)};W.close();return o};
+      const o={said:st.textContent,listed:[...W.body.querySelectorAll('.al tbody tr[data-i]')].map(r=>(r.dataset.dir?'📁 ':'📄 ')+r.dataset.path)};W.close();return o};
     return {a:await one('NOTES.TGZ'),b:await one('HUGE.TAR.GZ')}})()`);
   ok('25. a .TGZ kept on the disk: opened in Archive Manager from File Explorer, read through its link, listed', ref.a.listed && ref.a.listed.includes('📄 sub/b.txt') && /^3 file\(s\) in NOTES\.TGZ$/.test(ref.a.said), ref.a);
   ok('26. ...one too large for the page: said, not read', /^HUGE\.TAR\.GZ is 300(\.0+)? MB, more than the 64(\.0+)? MB Archive Manager can open here\.$/.test(ref.b.said), ref.b);
