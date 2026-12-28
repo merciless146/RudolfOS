@@ -33,9 +33,6 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **Some SpreadsheetPro formulas gave a wrong number without a word**: SUMPRODUCT with a condition in it, MATCH and VLOOKUP in a sorted list with empty cells below it, and a sum of a whole column after a column was put in before it. So did a sum of a named range after a row was put in above it, and a long column where each row reads the row below it, such as a balance with the newest entry on top: it showed #VALUE!. Open the file again and they are right. A formula that adds up cells of another sheet also stays right when a row is put in or taken out there.
 - Fixed: **SpreadsheetPro keeps the links in an Excel file's cells** and opens them when you click their text. Insert › Link… (Ctrl+K) makes one to a web address, an email address or a place in the workbook, and the function HYPERLINK is there.
 - New: **A SpreadsheetPro formula can fill several cells.** =UNIQUE(A2:A50) lists each name once, SORT and FILTER make a sorted or chosen copy of a list that follows the list, and =A2:A50*2 works on every number. Excel files that do this open with their results worked out. **LET and LAMBDA** give the parts of a formula names, and make functions of your own: put =LAMBDA(x,x*1.2) under a name in Tools › Names, and cells use it by that name. MAP, REDUCE, SCAN, BYROW, BYCOL and MAKEARRAY are there too.
-- Fixed: **Some SpreadsheetPro formulas gave a wrong number without a word**: SUMPRODUCT with a condition in it, MATCH and VLOOKUP in a sorted list with empty cells below it, and a sum of a whole column after a column was put in before it. So did a sum of another sheet's cells after a row was put in or taken out there, a sum of a named range after a row was put in above it, and a long column where each row reads the row below it, such as a balance with the newest entry on top: it showed #VALUE!. Open the file again and they are right.
-- New: **A SpreadsheetPro formula can fill several cells.** =UNIQUE(A2:A50) lists each name once, SORT and FILTER make a sorted or chosen copy of a list that follows the list, and =A2:A50*2 works on every number. Excel files that do this open with their results worked out.
-- New: **SpreadsheetPro has LET and LAMBDA**, with which a formula gives its parts names and you make functions of your own: put =LAMBDA(x,x*1.2) under a name in Tools › Names, and cells use it by that name. MAP, REDUCE, SCAN, BYROW, BYCOL and MAKEARRAY are there too.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
 - Fixed: **On the Native desktop, an app's window no longer puts back older settings or drops a text message** that another window saved, and the apps to reopen at sign-in are the whole desktop's again.
@@ -59,7 +56,6 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Changed: **File Explorer's toolbar stays on one line and shows what you can do.** A button that cannot act just now is grey, and says why when you press it. In a narrower window the words give way to the icons, and what has no room is under ⋯. Upload and Download are now Copy in from… and Copy out to…, in the same menu and the right-click menu, and Copy out to… asks which folder.
 - New: **File Explorer can show a folder in groups, and its icons larger or smaller.** Choose type, date or size under Group by in the sort list, or right-click an empty place, and click a group's heading to fold it away; each folder keeps its own. The slider at the bottom right sizes the icons and thumbnails, as do Ctrl with the mouse wheel and Ctrl with + and -.
 - Fixed: **Exporting files to a folder from File Explorer no longer replaces a file of the same name there without a word**, and the files keep their names as they are. **Nor does Upload onto a USB stick or another drive**, or a large file dropped on a folder that was not opened yet: the old file was lost for good.
-- Fixed: **Exporting files to a folder from File Explorer no longer replaces a file of the same name there without a word**, and the files keep their names as they are.
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. It asks the same way on a USB stick, another drive, a network folder, a phone, a cloud, and for Upload; where there is no Trash it says first that the old file would be gone for good.
 - Fixed: **Copying and moving in File Explorer no longer loses files.** A folder with more than 64 folders in it is copied whole from a drive. What you move from a drive into your home stays on the drive until it is saved, even when the disk is full. A folder called Documents is kept beside your own Documents instead of being mixed into it, and a text in an older encoding arrives unchanged.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
@@ -70,20 +66,6 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
-- **BFQ on disks that turn** (plan-1.6.5 Part 6, item 6; `iso/kconfig.sh` IOSCHED_BFQ, without its memory groups; `90-rudolf.rules`): a disk inside the computer that says it
-  turns is shared out by BFQ from the start on; an SSD, an NVMe disk, a USB drive and a kernel without BFQ keep the kernel's own choice. Measured in QEMU with the system on a
-  model of a 7200 rpm disk (`slowdisk165.c`, `disk165_q.py`, `disk165-check.yml`), against mq-deadline in turns: while a file is copied Chromium starts in 11.8 s (32.7) and a folder
-  of 48 pictures is read in 0.8 s (6.4); while one is written 22.0 (59.6) and 0.7 (16.9). The copy gets 15 % less done, the writing 10 %; with the disk idle Chromium
-  starts in 4.8 s (4.5). The kernel is 27 KB larger. Not tried on a real disk. USB autosuspend and a boost on input were looked at: nothing changed (docs/latency-1.6.5.md).
-- **SpreadsheetPro: LET, LAMBDA and functions of the workbook's own** (plan-1.6.5 Part 17, item 4; spreng45.js). New: LET, LAMBDA, MAP, REDUCE, SCAN,
-  BYROW, BYCOL, MAKEARRAY and ISOMITTED (201 names). A LAMBDA is called where it stands, `LAMBDA(x,x+1)(5)`, by a name LET gives it, or by a name in Tools ›
-  Names, which takes a formula now; it may call itself. `BYROW(A2:C9,SUM)` works as well. The parser tells the names from cells and functions, so nothing else in the engine
-  can take one for the other. Limits: a formula's work as before (`#NUM!` past it), 400 calls deep, a text of 32,767 characters. A formula that is not taken says why
-  ("X1 is a cell, so it cannot be a name in LET"). While typing, the formula's own names are offered first. In `.xlsx`: Excel's marks `_xlpm.`, `_xlop.` and
-  `_xleta.`, both ways. **Found on the way, in 1.6.4 stable too:** a column where each row reads the one below showed `#VALUE!` from between 1,000 and 3,000 rows on
-  (the engine went one cell deeper for each row until the browser had no room); it is worked out from its last row now, 20,000 rows in about 0.1 s. **And a wrong number without a word:** a name went on reading its
-  old cells after a row or column was put in or taken out (`=SUM(QTY)` left out the last one), until the file was opened again; a name that is a formula, after its sheet was renamed, too. `confine164_t.sh` 1 was red for four of SpreadsheetPro's calls: reviewed, they read parts of
-  the opened file and ask rudolfd nothing. Tests: `spreng_ref.py` 682 new results, `spreng_t.js`, `sprofl_t.js` (new, in the check).
 - **Archive Manager's Remove leaves empty folders alone** (arctree165.js T.removing). Taking one ticked file out of a ZIP took every empty folder in it out
   too: a folder without files counted as one with all its files ticked. A folder that has an empty folder in it stays as well; it goes only when nobody could miss
   anything. arctree165_t.js 17b, which fails without the mend.
@@ -111,6 +93,11 @@ Every change, newest first, for those who build and check Rudolf OS.
   hand, holds no request, file or lock, and reads a large file on from where it stopped (Range). A file that was in the middle is compared by its SHA-256; a name taken meanwhile is not written over;
   a move's original that changed meanwhile stays; Cancel takes away only what the transfer put there. Two transfers never write to one name. Greyed while a step cannot be stopped halfway. The time
   left starts anew. rudolfd unchanged. xpause165_t.js 35/35, xpause165_ci.py 36/36 (Lite), native/xpause165_t.js 36/36, host/xpause165_t.sh (rudolfd's own code on ext4) 3/3 and 35/35, in xfer-check.yml.
+- **BFQ on disks that turn** (plan-1.6.5 Part 6, item 6; `iso/kconfig.sh` IOSCHED_BFQ, without its memory groups; `90-rudolf.rules`): a disk inside the computer that says it
+  turns is shared out by BFQ from the start on; an SSD, an NVMe disk, a USB drive and a kernel without BFQ keep the kernel's own choice. Measured in QEMU with the system on a
+  model of a 7200 rpm disk (`slowdisk165.c`, `disk165_q.py`, `disk165-check.yml`), against mq-deadline in turns: while a file is copied Chromium starts in 11.8 s (32.7) and a folder
+  of 48 pictures is read in 0.8 s (6.4); while one is written 22.0 (59.6) and 0.7 (16.9). The copy gets 15 % less done, the writing 10 %; with the disk idle Chromium
+  starts in 4.8 s (4.5). The kernel is 27 KB larger. Not tried on a real disk. USB autosuspend and a boost on input were looked at: nothing changed (docs/latency-1.6.5.md).
 - **File Explorer's groups and the size of its icons** (plan-1.6.5 Part 18, item 6; desktop/xgroup165.js, desktop/xsize165.js). Group by nothing (at
   first), type, date or size, in the sort list's lower half and in the menu of an empty place; kept for each folder with its folded groups
   (`bd95xgrp:ID`), and taken along by "Use this order for all folders". The headings are rows of the list: `xbig165.js` counts in lines now, each of an
@@ -119,6 +106,15 @@ Every change, newest first, for those who build and check Rudolf OS.
   300 % (`bd95xico:ID`) by a slider in the status line, Ctrl+wheel, Ctrl+plus, minus and 0; what was in view stays there. A thumbnail is made once,
   at the size it is shown at, and kept (24 million pixels at most) instead of the whole picture for each redraw; it has its column's width now (it was
   84 pixels in 130), and a picture smaller than its place is not blown up. Rows already made are no longer made again by a scroll in a large folder.
+- **SpreadsheetPro: LET, LAMBDA and functions of the workbook's own** (plan-1.6.5 Part 17, item 4; spreng45.js). New: LET, LAMBDA, MAP, REDUCE, SCAN,
+  BYROW, BYCOL, MAKEARRAY and ISOMITTED (201 names). A LAMBDA is called where it stands, `LAMBDA(x,x+1)(5)`, by a name LET gives it, or by a name in Tools ›
+  Names, which takes a formula now; it may call itself. `BYROW(A2:C9,SUM)` works as well. The parser tells the names from cells and functions, so nothing else in the engine
+  can take one for the other. Limits: a formula's work as before (`#NUM!` past it), 400 calls deep, a text of 32,767 characters. A formula that is not taken says why
+  ("X1 is a cell, so it cannot be a name in LET"). While typing, the formula's own names are offered first. In `.xlsx`: Excel's marks `_xlpm.`, `_xlop.` and
+  `_xleta.`, both ways. **Found on the way, in 1.6.4 stable too:** a column where each row reads the one below showed `#VALUE!` from between 1,000 and 3,000 rows on
+  (the engine went one cell deeper for each row until the browser had no room); it is worked out from its last row now, 20,000 rows in about 0.1 s. **And a wrong number without a word:** a name went on reading its
+  old cells after a row or column was put in or taken out (`=SUM(QTY)` left out the last one), until the file was opened again; a name that is a formula, after its sheet was renamed, too. `confine164_t.sh` 1 was red for four of SpreadsheetPro's calls: reviewed, they read parts of
+  the opened file and ask rudolfd nothing. Tests: `spreng_ref.py` 682 new results, `spreng_t.js`, `sprofl_t.js` (new, in the check).
 - **File Explorer's sidebar** (plan-1.6.5 Part 18, item 2; desktop/xside165.js). Places only: Import a folder…, the export (Copy out to… on an installed
   Rudolf OS) and Add a cloud… are in the toolbar's ⋯ and the right-click menus, the Trash is This computer's last row, and why no disc drive is seen is
   the hover text of Drives' heading (devplug's words, as before) and a line in Help. A heading folds its section (`bd95xside:ID`). ▸ opens a place's
