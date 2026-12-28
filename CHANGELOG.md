@@ -9,7 +9,6 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **Archive Manager shows file names in every script**, such as Japanese, Chinese, Korean, Russian, Arabic and Hindi, and emoji, in a ZIP file kept on the disk. They were shown as “???”, and such a file could not be shown or extracted by itself. There is nothing to download: the letters were already in Rudolf OS.
 - New: **Archive Manager shows an archive's folders as a tree**, sorted by name or size, with a filter for the names, Select all and Select none, and the number and size of the files you ticked. It adds several files and folders at once, makes a new archive from several, and takes ticked files out of a ZIP after asking. The title says how big the archive is, packed and unpacked, and Enter extracts the ticked files.
 - New: **Archive Manager shows a file inside an archive without extracting it, and extracts only the files you tick**, also from a large archive kept on the disk: tick a file and choose Preview (or double-click it) to see its text or picture, or tick several and choose Extract selected. Before, a large archive could only be extracted whole, and nothing in it could be looked at first.
-
 - Fixed: **Archive Manager and File Explorer say when a ZIP file is protected by a password**, and Archive Manager still shows what is inside it. Before, they said only that the archive could not be read, or the list stopped part-way. Opening such a file with its password is still to come.
 - Fixed: **The desktop shows in safe graphics mode again**, and on a computer without a graphics driver, in Chromium mode and with the Lite engine. The screen could stay black while the desktop ran behind it, also after the graphics server had stopped.
 - Changed: **The C: drive is gone on an installed Rudolf OS.** What it held is in your home: your Lua programs, Emu's game archives and Quake's data are in Home's Programs folder, and nothing was copied or lost. Paths read Home/Documents now, and a program or shortcut that names an old C:\ path still opens the same file.
@@ -31,10 +30,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **SpreadsheetPro keeps an Excel file's filters, comments, colour rules, allowed values, page setup and hidden sheets when it saves the file**, and asks before saving over a file that holds something it cannot keep, such as a pivot table or pictures.
 - Fixed: **SpreadsheetPro shows an Excel file's charts and keeps them when it saves the file**, and a chart made in SpreadsheetPro is there when the file is opened in Excel.
 - New: **In a filtered list, SpreadsheetPro's Σ button gives the total of the rows you see**, and the total follows the filter. The functions behind it, SUBTOTAL and AGGREGATE, are there with 15 more, such as LOOKUP, XMATCH, YEARFRAC and NETWORKDAYS.INTL.
-- Fixed: **Some SpreadsheetPro formulas gave a wrong number without a word**: SUMPRODUCT with a condition in it, MATCH and VLOOKUP in a sorted list with empty cells below it, and a sum of a whole column after a column was put in before it. Open the file again and they are right.
+- Fixed: **Some SpreadsheetPro formulas gave a wrong number without a word**: SUMPRODUCT with a condition in it, MATCH and VLOOKUP in a sorted list with empty cells below it, and a sum of a whole column after a column was put in before it. So did a sum of a named range after a row was put in above it, and a long column where each row reads the row below it, such as a balance with the newest entry on top: it showed #VALUE!. Open the file again and they are right. A formula that adds up cells of another sheet also stays right when a row is put in or taken out there.
 - Fixed: **SpreadsheetPro keeps the links in an Excel file's cells** and opens them when you click their text. Insert › Link… (Ctrl+K) makes one to a web address, an email address or a place in the workbook, and the function HYPERLINK is there.
-- New: **A SpreadsheetPro formula can fill several cells.** =UNIQUE(A2:A50) lists each name once, SORT and FILTER make a sorted or chosen copy of a list that follows the list, and =A2:A50*2 works on every number. Excel files that do this open with their results worked out.
-- Fixed: **A SpreadsheetPro formula that adds up cells of another sheet stays right when a row is put in or taken out there.** It could leave a row out of the sum without a word.
+- New: **A SpreadsheetPro formula can fill several cells.** =UNIQUE(A2:A50) lists each name once, SORT and FILTER make a sorted or chosen copy of a list that follows the list, and =A2:A50*2 works on every number. Excel files that do this open with their results worked out. **LET and LAMBDA** give the parts of a formula names, and make functions of your own: put =LAMBDA(x,x*1.2) under a name in Tools › Names, and cells use it by that name. MAP, REDUCE, SCAN, BYROW, BYCOL and MAKEARRAY are there too.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
 - Fixed: **On the Native desktop, an app's window no longer puts back older settings or drops a text message** that another window saved, and the apps to reopen at sign-in are the whole desktop's again.
@@ -44,8 +42,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
 - New: **The setup connects the computer to Wi-Fi and asks for your time zone** once you have signed in for the first time, so that updates and the clock are right from the start. You can skip both.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
-- New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it.
-- New: **The setup shows how the computer gets its updates**: automatically and from the stable releases, unless you choose otherwise there. Beta versions are a choice that asks for your password.
+- New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it. **It also shows how the computer gets its updates**: automatically and from the stable releases, unless you choose otherwise there. Beta versions are a choice that asks for your password.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
 - Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer, and it can no longer start other programs or use the network. Nothing looks or works differently.
 - New: **A game from the Library can ask to use your microphone, for voice with other players**, once Rifthelm and Flashpoint offer it. Rudolf OS asks you first, opens the microphone itself, gives the game the sound only while you talk, and closes it when you lock the computer, minimize the game or stop talking for a minute. You can take it back in Settings › Privacy.
@@ -57,10 +54,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **File Explorer can be used by keyboard alone.** Opening a folder no longer leaves the keys dead until you click. Home, End, Page Up and Page Down move in the list, Shift selects everything you pass, typing the first letters of a name jumps to it, and Help lists the rest.
 - New: **File Explorer's address is a row of buttons**, one for each folder you are in: click one to go there, or the › after it to choose another folder beside it. Click the empty end of the address, or press Ctrl+L, to type one as before.
 - Changed: **File Explorer's toolbar stays on one line and shows what you can do.** A button that cannot act just now is grey, and says why when you press it. In a narrower window the words give way to the icons, and what has no room is under ⋯. Upload and Download are now Copy in from… and Copy out to…, in the same menu and the right-click menu, and Copy out to… asks which folder.
-- Fixed: **Exporting files to a folder from File Explorer no longer replaces a file of the same name there without a word**, and the files keep their names as they are.
+- New: **File Explorer can show a folder in groups, and its icons larger or smaller.** Choose type, date or size under Group by in the sort list, or right-click an empty place, and click a group's heading to fold it away; each folder keeps its own. The slider at the bottom right sizes the icons and thumbnails, as do Ctrl with the mouse wheel and Ctrl with + and -.
+- Fixed: **Exporting files to a folder from File Explorer no longer replaces a file of the same name there without a word**, and the files keep their names as they are. **Nor does Upload onto a USB stick or another drive**, or a large file dropped on a folder that was not opened yet: the old file was lost for good.
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. It asks the same way on a USB stick, another drive, a network folder, a phone, a cloud, and for Upload; where there is no Trash it says first that the old file would be gone for good.
 - Fixed: **Copying and moving in File Explorer no longer loses files.** A folder with more than 64 folders in it is copied whole from a drive. What you move from a drive into your home stays on the drive until it is saved, even when the disk is full. A folder called Documents is kept beside your own Documents instead of being mixed into it, and a text in an older encoding arrives unchanged.
-- Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 - Fixed: **Installing Rudolf OS beside Windows works.** It downloaded everything and then refused with no reason given; nothing on the disk was changed. If it ever refuses now, it says why.
 - Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
@@ -69,11 +66,6 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
-- **BFQ on disks that turn** (plan-1.6.5 Part 6, item 6; `iso/kconfig.sh` IOSCHED_BFQ, without its memory groups; `90-rudolf.rules`): a disk inside the computer that says it
-  turns is shared out by BFQ from the start on; an SSD, an NVMe disk, a USB drive and a kernel without BFQ keep the kernel's own choice. Measured in QEMU with the system on a
-  model of a 7200 rpm disk (`slowdisk165.c`, `disk165_q.py`, `disk165-check.yml`), against mq-deadline in turns, medians of two runs: while a file is copied Chromium starts in 15.0 s (31.5) and a folder
-  of 48 pictures is read in 0.8 s (6.4; one of eight took 7.8 with BFQ too); while one is written 22.7 (57.6) and 0.7 (16.9). The copy or the writing gets 8 to 15 % less done; with the
-  disk idle Chromium starts in 4.5 s (4.3). The kernel is 27 KB larger. Not tried on a real disk. USB autosuspend and a boost on input were looked at: nothing changed (docs/latency-1.6.5.md).
 - **Archive Manager's Remove leaves empty folders alone** (arctree165.js T.removing). Taking one ticked file out of a ZIP took every empty folder in it out
   too: a folder without files counted as one with all its files ticked. A folder that has an empty folder in it stays as well; it goes only when nobody could miss
   anything. arctree165_t.js 17b, which fails without the mend.
@@ -85,7 +77,6 @@ Every change, newest first, for those who build and check Rudolf OS.
   (Settings' list has whole hours only), begun from the keyboard and the language; nothing asks a server where the computer is. It is kept with
   Next, as Settings keeps it. No new request in rudolfd. Settings' and the taskbar's Wi-Fi panel are as before. Tests: oobe165_t.js N1 to N10 and T1 to
   T6, on Lite too.
-Every change, newest first, for those who build and check Rudolf OS.
 - **The notification centre on Native is as wide as in Chromium mode** (rudolf-native.c nc_layout). Where its heading has no room for "Clear all" on one line the
   page writes it on two; Native made the whole panel wider instead, so nothing in it stood where the page has it (15 % of its pixels differed, 1.2 % now).
   Tests mended before the beta: a toast's test no longer loses its event to a window or a page of the case before, nor waits on its own stopped clock
@@ -102,6 +93,28 @@ Every change, newest first, for those who build and check Rudolf OS.
   hand, holds no request, file or lock, and reads a large file on from where it stopped (Range). A file that was in the middle is compared by its SHA-256; a name taken meanwhile is not written over;
   a move's original that changed meanwhile stays; Cancel takes away only what the transfer put there. Two transfers never write to one name. Greyed while a step cannot be stopped halfway. The time
   left starts anew. rudolfd unchanged. xpause165_t.js 35/35, xpause165_ci.py 36/36 (Lite), native/xpause165_t.js 36/36, host/xpause165_t.sh (rudolfd's own code on ext4) 3/3 and 35/35, in xfer-check.yml.
+- **BFQ on disks that turn** (plan-1.6.5 Part 6, item 6; `iso/kconfig.sh` IOSCHED_BFQ, without its memory groups; `90-rudolf.rules`): a disk inside the computer that says it
+  turns is shared out by BFQ from the start on; an SSD, an NVMe disk, a USB drive and a kernel without BFQ keep the kernel's own choice. Measured in QEMU with the system on a
+  model of a 7200 rpm disk (`slowdisk165.c`, `disk165_q.py`, `disk165-check.yml`), against mq-deadline in turns, medians of two runs: while a file is copied Chromium starts in 15.0 s (31.5) and a folder
+  of 48 pictures is read in 0.8 s (6.4; one of eight took 7.8 with BFQ too); while one is written 22.7 (57.6) and 0.7 (16.9). The copy or the writing gets 8 to 15 % less done; with the
+  disk idle Chromium starts in 4.5 s (4.3). The kernel is 27 KB larger. Not tried on a real disk. USB autosuspend and a boost on input were looked at: nothing changed (docs/latency-1.6.5.md).
+- **File Explorer's groups and the size of its icons** (plan-1.6.5 Part 18, item 6; desktop/xgroup165.js, desktop/xsize165.js). Group by nothing (at
+  first), type, date or size, in the sort list's lower half and in the menu of an empty place; kept for each folder with its folded groups
+  (`bd95xgrp:ID`), and taken along by "Use this order for all folders". The headings are rows of the list: `xbig165.js` counts in lines now, each of an
+  icon row's or a heading's height. What is folded away is never selected; a new file opens its group; a search in the folder shows them all. The
+  keyboard: Tab to the headings, Up, Down, Home, End, Enter, Space, Left, Right; the arrows in the icon views go over them by the column. The icons from 60 to
+  300 % (`bd95xico:ID`) by a slider in the status line, Ctrl+wheel, Ctrl+plus, minus and 0; what was in view stays there. A thumbnail is made once,
+  at the size it is shown at, and kept (24 million pixels at most) instead of the whole picture for each redraw; it has its column's width now (it was
+  84 pixels in 130), and a picture smaller than its place is not blown up. Rows already made are no longer made again by a scroll in a large folder.
+- **SpreadsheetPro: LET, LAMBDA and functions of the workbook's own** (plan-1.6.5 Part 17, item 4; spreng45.js). New: LET, LAMBDA, MAP, REDUCE, SCAN,
+  BYROW, BYCOL, MAKEARRAY and ISOMITTED (201 names). A LAMBDA is called where it stands, `LAMBDA(x,x+1)(5)`, by a name LET gives it, or by a name in Tools ›
+  Names, which takes a formula now; it may call itself. `BYROW(A2:C9,SUM)` works as well. The parser tells the names from cells and functions, so nothing else in the engine
+  can take one for the other. Limits: a formula's work as before (`#NUM!` past it), 400 calls deep, a text of 32,767 characters. A formula that is not taken says why
+  ("X1 is a cell, so it cannot be a name in LET"). While typing, the formula's own names are offered first. In `.xlsx`: Excel's marks `_xlpm.`, `_xlop.` and
+  `_xleta.`, both ways. **Found on the way, in 1.6.4 stable too:** a column where each row reads the one below showed `#VALUE!` from between 1,000 and 3,000 rows on
+  (the engine went one cell deeper for each row until the browser had no room); it is worked out from its last row now, 20,000 rows in about 0.1 s. **And a wrong number without a word:** a name went on reading its
+  old cells after a row or column was put in or taken out (`=SUM(QTY)` left out the last one), until the file was opened again; a name that is a formula, after its sheet was renamed, too. `confine164_t.sh` 1 was red for four of SpreadsheetPro's calls: reviewed, they read parts of
+  the opened file and ask rudolfd nothing. Tests: `spreng_ref.py` 682 new results, `spreng_t.js`, `sprofl_t.js` (new, in the check).
 - **File Explorer's sidebar** (plan-1.6.5 Part 18, item 2; desktop/xside165.js). Places only: Import a folder…, the export (Copy out to… on an installed
   Rudolf OS) and Add a cloud… are in the toolbar's ⋯ and the right-click menus, the Trash is This computer's last row, and why no disc drive is seen is
   the hover text of Drives' heading (devplug's words, as before) and a line in Help. A heading folds its section (`bd95xside:ID`). ▸ opens a place's
@@ -221,9 +234,6 @@ Every change, newest first, for those who build and check Rudolf OS.
   the old address whenever another window changed a file. A folder's own name is never translated in it. xpath165_t.js 41/41, Lite 34/34, Native 36/36 (0.23 % from
   Chromium's picture), in xfer-check.yml.
 - Changed: **On the Native desktop, dragging a window is smoother while other programs keep the computer busy**: what is behind the window is drawn again sooner. The other programs lose next to nothing.
-
-### 1.6.5 in detail
-Every change, newest first, for those who build and check Rudolf OS.
 - **The graphics cards' own nodes are everybody's only while Xorg drives the card** (plan-1.6.5 Part 8; `rudolf-display --cards`, `session`, `90-rudolf.rules`). On the
   software display `/dev/dri/card*` is root's alone, as `/dev/fb0` is; the render nodes stay everybody's, and on the graphics card nothing changes. When Xorg ends by
   itself, a program that still has the card open is ended, and the health log says so if it had taken the card over. `cardnode165_t.sh`; `wm165_t.py`'s part "cards". With it, the X server without root's
@@ -240,9 +250,6 @@ Every change, newest first, for those who build and check Rudolf OS.
   (`xorgless165_t.py`, `xorg165-check.yml`) is in no release. The fence's two open gates (item 2) are met.
 
 - Fixed: **On the Native desktop, Settings no longer goes blank after Reset to defaults or Revert**, or after the mouse's Restore defaults. The settings were changed, but the page was empty until another was opened.
-
-### 1.6.5 in detail
-Every change, newest first, for those who build and check Rudolf OS.
 - **"Use the desktop's compositor", its row in Settings, before there is a compositor** (plan-1.6.5 Part 11, item 4, step 3; task CS). Not shown:
   while `COMP_CORE` (`iso/sys/compswitch.h`) is 0, nothing of it is in rudolf-settings or rudolf-native, byte for byte. Built on
   Native's Display Properties (`iso/sys/apps/settings_comp.c`), in nine languages: on or off at once, how it stands in plain words, and after a

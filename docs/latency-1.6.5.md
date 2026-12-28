@@ -223,6 +223,8 @@ one start of the system, there and back, four of each in a run, so eight of each
 - **Kept: BFQ, for disks that turn.** While something copies or writes, every start of the program was sooner than every start without BFQ: about half the time beside a copy (11.8 s for
   32.7 in the first run, 17.2 for 26.8 in the second), about two fifths beside a large write. A folder opens in an eighth of the time beside a copy and in a twentieth or so beside a large write (medians).
 - **Not every time:** one folder of the eight beside a copy took 7.8 s with BFQ, as long as without it. Why is not known.
+- A third run (52276697423) agrees: beside a copy the program starts in 16.8 s (28.9 without) and the folder opens in 0.7 s (7.1; the slowest 3.4), beside a large write 22.4 s (51.0) and
+  1.1 s (15.4); the other program does 12 to 15 % less.
 - **What it costs:** the program that copies or writes does 8 to 15 % less meanwhile, and with the disk otherwise idle a large program starts 0.2 to 0.3 s later (medians, both runs).
 - The save beside a copy gains nothing that can be told (its median), and a program's start beside a search little if anything.
 - It is one model of one disk, not a real one: how much a real computer gains is the owner's check below.

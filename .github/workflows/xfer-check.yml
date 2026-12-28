@@ -52,6 +52,7 @@
 #           and its item 5 a, the address as buttons (desktop/xpath165.js): iso/qt/shell2/xpath165_t.js, iso/qt/webkit/xpath165_ci.py, iso/qt/native/xpath165_t.js
 #   1.6.5 Part 18 item 3, the toolbar (desktop/xbar165.js): iso/qt/shell2/xbar165_t.js, iso/qt/webkit/xbar165_ci.py, iso/qt/native/xbar165_t.js
 #   1.6.5 Part 18 item 2, the sidebar (desktop/xside165.js): iso/qt/shell2/xside165_t.js, iso/qt/webkit/xside165_ci.py, iso/qt/native/xside165_t.js
+#   1.6.5 Part 18 item 6, groups and the icons' size (desktop/xgroup165.js, desktop/xsize165.js): iso/qt/shell2/xgroup165_t.js, iso/qt/webkit/xgroup165_ci.py, iso/qt/native/xgroup165_t.js
 #   1.6.5 Part 18 item 7, a name that is there already: replace, skip or keep both (desktop/xsame165.js): the same steps, each step of a replace made
 #           to fail, on the page (iso/qt/shell2/xsame165_t.js), Lite (xsame165_ci.py) and Native, drawn as Chromium draws it
 #           (iso/qt/native/xsame165_t.js); rudolfd's own answers to those steps: homeapi_t.sh (43 to 45)
@@ -86,6 +87,7 @@ on:
       'desktop/xkeys165.js', 'desktop/apps25b.js', 'iso/qt/shell2/xkeys165_steps.js', 'iso/qt/shell2/xkeys165_t.js', 'iso/qt/webkit/xkeys165_ci.py', 'iso/qt/native/xkeys165_t.js',
       'desktop/xbar165.js', 'desktop/scan62.js', 'iso/qt/shell2/xbar165_steps.js', 'iso/qt/shell2/xbar165_t.js', 'iso/qt/webkit/xbar165_ci.py', 'iso/qt/native/xbar165_t.js',
       'desktop/xside165.js', 'desktop/winec165.js', 'iso/qt/shell2/xside165_steps.js', 'iso/qt/shell2/xside165_t.js', 'iso/qt/webkit/xside165_ci.py', 'iso/qt/native/xside165_t.js',
+      'desktop/xgroup165.js', 'desktop/xsize165.js', 'iso/qt/shell2/xgroup165_steps.js', 'iso/qt/shell2/xgroup165_t.js', 'iso/qt/webkit/xgroup165_ci.py', 'iso/qt/native/xgroup165_t.js',
       'desktop/xpath165.js', 'iso/qt/shell2/xpath165_steps.js', 'iso/qt/shell2/xpath165_t.js', 'iso/qt/webkit/xpath165_ci.py', 'iso/qt/native/xpath165_t.js',
       'desktop/hid165.js', 'iso/qt/shell2/hid165_steps.js', 'iso/qt/shell2/hid165_t.js', 'iso/qt/webkit/hid165_ci.py', 'iso/qt/native/hid165_t.js', 'iso/qt/host/fixtures/hid_rd.py',
       'desktop/xbig165.js', 'iso/qt/shell2/xbig164_steps.js', 'iso/qt/shell2/xbig164_t.js', 'iso/qt/webkit/xbig164_ci.py', 'iso/qt/native/xbig164_t.js',
@@ -229,6 +231,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xside165-page, retention-days: 7, path: xside-pics, if-no-files-found: ignore}
+      - name: File Explorer's list in groups, and the size of its icons, Trusted Types enforced (1.6.5 Part 18, item 6)
+        if: always()
+        run: node iso/qt/shell2/xgroup165_t.js "" $PWD/xgroup-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xgroup165-page, retention-days: 7, path: xgroup-pics, if-no-files-found: ignore}
       - name: Hidden files where they are, a home with 100,000 of them, Trusted Types enforced (1.6.5 Part 18, item 1)
         if: always()
         run: node iso/qt/shell2/hid165_t.js "" $PWD/hid-pics
@@ -390,6 +398,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xside165-lite, retention-days: 7, path: xside-lite, if-no-files-found: ignore}
+      - name: File Explorer's groups and icon size on the Lite desktop, the steps Chromium takes, then a real mouse and keyboard (1.6.5 Part 18, item 6)
+        if: always()
+        run: |
+          Xvfb :107 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p xgroup-lite && cd xgroup-lite && DISPLAY=:107 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xgroup165_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xgroup165-lite, retention-days: 7, path: xgroup-lite, if-no-files-found: ignore}
       - name: Hidden files on the Lite desktop, the steps Chromium takes, then a real mouse and keyboard (1.6.5 Part 18, item 1)
         if: always()
         run: |
@@ -632,6 +648,9 @@ jobs:
       - name: File Explorer's sidebar on the native desktop, drawn as Chromium draws it; a menu of more than 24 lines whole (1.6.5 Part 18, item 2)
         if: always()
         run: mkdir -p out/xside && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xside165_t.js SAME_PORT=8818 SAME_DSP=:103 sh iso/qt/native/same_t.sh $PWD/out/xside
+      - name: File Explorer's groups and icon size on the native desktop, drawn as Chromium draws them (1.6.5 Part 18, item 6)
+        if: always()
+        run: mkdir -p out/xgroup && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xgroup165_t.js SAME_PORT=8820 SAME_DSP=:104 sh iso/qt/native/same_t.sh $PWD/out/xgroup
       - name: Hidden files on the native desktop, drawn as Chromium draws them (1.6.5 Part 18, item 1)
         if: always()
         run: mkdir -p out/hid && NODE_PATH=$PWD/node_modules SAME_SCRIPT=hid165_t.js SAME_PORT=8808 SAME_DSP=:100 sh iso/qt/native/same_t.sh $PWD/out/hid

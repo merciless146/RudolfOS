@@ -89,7 +89,8 @@ const prep = "(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=
   ok('B14. ...removed with its ✕', JSON.stringify(await q('S.oblock.mine')) == '[]');
   await q(`(()=>{const c=${SW}.querySelector('.oblkon');c.checked=false;c.dispatchEvent(new Event('change'));return 1})()`); await p.waitForTimeout(100);
   ok('B15. switched off: kept, and the shell told', (await q('S.oblock.on')) === false && (await q("__out.filter(m=>m.op=='block').pop().cfg.on")) === false);
-  await q("__rwkIn({rudolfShell:'hello',version:'webkit-1.6.1',caps:['tabs']})"); const nb = await q("__out.filter(m=>m.op=='block').length");
+  /* counted before the hello: the page's own look every 2 s may send them before the next tab does */
+  const nb = await q("__out.filter(m=>m.op=='block').length"); await q("__rwkIn({rudolfShell:'hello',version:'webkit-1.6.1',caps:['tabs']})");
   await q("browser('https://example.net/')"); await p.waitForTimeout(400);
   ok('B16. a shell that said hello again (started again) is sent the lists again', (await q("__out.filter(m=>m.op=='block').length")) > nb);
   ok('no page errors', !errs.length, errs);

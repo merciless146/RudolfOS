@@ -38,7 +38,7 @@ function spInput(cell){if(!cell)return'';if(cell.f!=null)return cell.f;const v=c
  return(typeof v=='string'&&(spParse(v)||{}).v!==v)?"'"+v:String(v)}
 /* ---- .RSHEET ---- */
 function spToJSON(b){const st=[],sti=new Map();const si=o=>{if(!o)return undefined;const j=JSON.stringify(o);if(!sti.has(j)){sti.set(j,st.length);st.push(o)}return sti.get(j)},[xl,xm]=spXchUsed(b);spChartsPlace(b);
- return JSON.stringify({v:2,app:'SpreadsheetPro',lists:1,active:b.active||0,names:b.names||{},styles:st,sheets:b.sheets.map(s=>({name:s.name,color:s.color||'',
+ return JSON.stringify({v:2,app:'SpreadsheetPro',lists:1,active:b.active||0,names:Object.fromEntries(Object.entries(b.names||{}).map(([n,v])=>[n,{...v,ast:undefined}])),styles:st,sheets:b.sheets.map(s=>({name:s.name,color:s.color||'',
   cells:[...s.cells].sort((a,c)=>a[0]-c[0]).filter(([,c])=>!c.sp||c.f!=null||c.st||c.ln).map(([k,c])=>{const a=[k,c.f!=null||c.sp?null:c.v??null];const x=si(c.st),kp=spKeep(c),ln=c.ln;if(c.f!=null||x!=null||kp||ln)a.push(c.f??null);if(x!=null||kp||ln)a.push(x??null);if(kp||ln)a.push(kp);if(ln)a.push(ln);return a}),
   cw:s.cw,rh:s.rh,hid:s.hid,hc:s.hc,freeze:s.freeze,merges:s.merges,cf:s.cf,dv:s.dv,cm:s.cm,charts:s.charts.map(c=>c.xl==null?c:{...c,xl:xm.get(c.xl)}),filter:s.filter?{r0:s.filter.r0,c0:s.filter.c0,r1:s.filter.r1,c1:s.filter.c1,cr:s.filter.cr||{}}:null,grid:s.grid!==false,print:s.print||{},...(s.hidden?{hidden:s.hidden}:{})})),...(b.ext?{ext:b.ext}:{}),...(xl.length?{xch:xl,...(b.theme?{theme:b.theme}:{})}:{})})}
 /* what a cell keeps from an Excel file besides its formula (spreng45.js, "values kept from a file") */
@@ -102,10 +102,11 @@ const SP_XLFN=new Set(('ACOT ACOTH AGGREGATE ANCHORARRAY ARABIC ARRAYTOTEXT BASE
 const SP_SPILL=/(^|[^A-Z0-9_.])(FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|TEXTSPLIT|VSTACK|HSTACK|TAKE|DROP|CHOOSECOLS|CHOOSEROWS|TOCOL|TOROW|WRAPROWS|WRAPCOLS|EXPAND|MAP|SCAN|BYROW|BYCOL|MAKEARRAY|GROUPBY|PIVOTBY|TRIMRANGE)\(/i;
 /* a formula with fn done to it outside its texts ("…") and quoted sheet names ('…') */
 const spOutside=(f,fn)=>String(f).split(/("(?:[^"]|"")*"|'(?:[^']|'')*')/).map((t,i)=>i%2?t:fn(t)).join('');
-const spXIn=f=>SPE.fromFile(spOutside(f,t=>t.replace(/_xlfn\.(?:_xlws\.)?([A-Za-z0-9_.]+)(?=\()/gi,(a,n)=>{const u=n.toUpperCase();return SP_XLFN.has(u)||SP_XLWS.has(u)||SPE.F[u]?n:a}).replace(/_xlpm\./gi,'')));
+const spXIn=f=>SPE.fromFile(spOutside(f,t=>t.replace(/_xlfn\.(?:_xlws\.)?([A-Za-z0-9_.]+)(?=\()/gi,(a,n)=>{const u=n.toUpperCase();return SP_XLFN.has(u)||SP_XLWS.has(u)||SPE.F[u]?n:a}).replace(/_xlpm\./gi,'').replace(/_xlop\.([\p{L}_\\][\p{L}\p{N}_.\\]*)/giu,'[$1]').replace(/_xleta\.([A-Za-z0-9.]+)/gi,(a,n)=>SPE.F[n.toUpperCase()]?n:a)));
 /* many: the formula is stored as one that works through lists (else @ needs no mark) */
 function spXOut(f,many=true){let o=spOutside(SPE.toFile(f,many),t=>t.replace(/(^|[^A-Za-z0-9_.\\!])([A-Za-z][A-Za-z0-9.]*)(?=\()/g,(a,p,n)=>{const u=n.toUpperCase();return p+(SP_XLWS.has(u)?'_xlfn._xlws.':SP_XLFN.has(u)?'_xlfn.':'')+n}).replace(/_XLFN\./g,'_xlfn.').replace(/_XLWS\./g,'_xlws.').replace(/_XLOP\./g,'_xlop.'));
- if(!/_xlfn\.(LET|LAMBDA)\(/i.test(o))return o;
+ /* toFile has marked the names of LET and LAMBDA in a formula SpreadsheetPro can read; in any other they are looked for here */
+ if(!/_xlfn\.(LET|LAMBDA)\(/i.test(o)||/_xlpm\./.test(o))return o;
  /* the names LET and LAMBDA give: an argument that is a name alone, followed by a comma */
  const ps=new Set(),st=[];let i=0,from=0;while(i<o.length){const ch=o[i];if(ch=='"'||ch=="'"){const j=o.indexOf(ch,i+1);i=j<0?o.length:j+1;continue}
   if(ch=='('||ch=='{'){const m=/([A-Za-z0-9_.]+)$/.exec(o.slice(Math.max(0,i-60),i));st.push({n:ch=='('&&m?m[1].replace(/^_xlfn\./i,'').toUpperCase():'',k:0});from=i+1}

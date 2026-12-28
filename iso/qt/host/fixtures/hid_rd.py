@@ -67,6 +67,7 @@ class XHid(XSame):
                     if k in o: setattr(s, k, o[k])
                 if o.get('zero'): s.log = []
                 for p, t in (o.get('put') or {}).items(): s.w(p, t)
+                for p, t in (o.get('at') or {}).items(): os.utime(os.path.join(s.root, p), (t, t))
                 for p in o.get('rm') or []: f = os.path.join(s.root, p); shutil.rmtree(f) if os.path.isdir(f) else os.unlink(f)
                 for p, t in (o.get('links') or {}).items(): os.path.lexists(os.path.join(s.root, p)) or os.symlink(t.replace('HOME', os.path.realpath(s.root)), os.path.join(s.root, p))
                 for p in o.get('fifo') or []: os.mkfifo(os.path.join(s.root, p))
