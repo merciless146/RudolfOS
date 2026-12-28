@@ -15,7 +15,7 @@ w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; timeout 0.25 ta
 
 # ---- the build as it ships: COMP_CORE 0
 $CC -s -Wl,--build-id=none -o $T/ships $SYS/rudolf-native.c $F 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
-grep -v 'native-compsw.inc\|^	cs_early();\|^	cs_state(s);\|^	cs_set(jprop' $SYS/rudolf-native.c | sed 's/^	cs_begin(); state_write/	state_write/' > $SYS/rudolf-native-without.c; $CC -s -Wl,--build-id=none -o $T/without $SYS/rudolf-native-without.c $F 2>>$T/cc; unlink $SYS/rudolf-native-without.c
+grep -v 'native-compsw.inc\|^	cs_early();\|^	cs_state(s);\|^	cs_set(jprop' $SYS/rudolf-native.c | sed 's/^	cs_begin(); state_write/	state_write/; s/comp_\(lock\|unlock\|drawn\|listed\)();//g; s/ || comp_hid(ch\[i\])//' > $SYS/rudolf-native-without.c; $CC -s -Wl,--build-id=none -o $T/without $SYS/rudolf-native-without.c $F 2>>$T/cc; unlink $SYS/rudolf-native-without.c
 core=$(sed -n 's/^#define COMP_CORE \([0-9]\).*/\1/p' $SYS/compswitch.h)
 if [ "$core" = 0 ]; then ok "1. no compositor in this build: rudolf-native is the program it is without the switch, byte for byte (no request, wake-up or byte of memory more)" "$(grep -q warning $T/cc || { cmp -s $T/ships $T/without && echo 1; })" "$(cat $T/cc; cmp $T/ships $T/without)"
 else echo "SKIP 1. COMP_CORE is $core: the compositor is in this build"; fi

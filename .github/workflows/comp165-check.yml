@@ -1,0 +1,106 @@
+name: The native desktop's compositor
+# 1.6.5 (docs/plan-1.6.5.md Part 11; docs/compositor-1.6.5.md): iso/sys/native-comp.inc in this tree's rudolf-native, built with it on
+# (-DCOMP_CORE=2: no release has it while compswitch.h's COMP_CORE is 0), under Xvfb and Xorg's dummy driver.
+#   - host: comp165_t.sh (the same screen with it and without it, what it paints and when, the lock against what programs do, stuck, killed,
+#     refused, no Present, another size, memory), once more built with AddressSanitizer;
+#   - notices: comp165_out.sh (guards taken out: the checks fail);
+#   - lock: lock165_t.sh with the compositor: no window over the lock screen for even one look;
+#   - desktop: the native desktop against Chromium's page with the compositor on, as without it: the behaviour scripts and pictures.
+# Nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['comp165-*']
+    paths: &paths ['iso/sys/native-comp.inc', 'iso/sys/native-compsw.inc', 'iso/sys/compguard.h', 'iso/sys/compswitch.h', 'iso/qt/host/comp165_t.sh', 'iso/qt/host/comp165_out.sh', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/compprobe.c', 'iso/qt/host/fixtures/lockprobe.c', '.github/workflows/comp165-check.yml']
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: *paths
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool x11-utils x11-xserver-utils xserver-xorg-video-dummy imagemagick libwebkit2gtk-4.1-dev libgtk-3-dev libxcomposite-dev libxext-dev >/dev/null
+      - name: The compositor (comp165_t.sh)
+        run: |
+          sudo -E env "PATH=$PATH" COMP165_KEEP=$PWD/shots sh iso/qt/host/comp165_t.sh | tee host.txt
+          ! grep -q '^FAIL' host.txt && [ "$(grep -c '^PASS' host.txt)" = 27 ]
+      - name: ...once more with AddressSanitizer
+        run: |
+          gcc -O1 -g -w -fsanitize=address -DCOMP_CORE=2 -o native-asan iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+          sudo -E env "PATH=$PATH" ASAN_OPTIONS=detect_leaks=0 COMP165_FAST=1 COMP165_KEEP=$PWD/shots-asan sh iso/qt/host/comp165_t.sh $PWD/native-asan | tee asan.txt || true
+          ! grep -A20 'ERROR: AddressSanitizer' shots-asan/native.log && [ "$(grep -c '^PASS' asan.txt)" -ge 20 ]   # (it is slower and larger so: its memory, 23, and what depends on time may differ)
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comp165, retention-days: 30, path: "host.txt\nasan.txt\nshots/*\nshots-asan/native.log"}
+  notices:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: {fail-fast: false, matrix: {set: [1, 2]}}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool x11-utils x11-xserver-utils imagemagick libwebkit2gtk-4.1-dev libgtk-3-dev libxcomposite-dev libxext-dev >/dev/null
+      - name: Guards taken out (comp165_out.sh)
+        run: sh iso/qt/host/comp165_out.sh ${{ matrix.set }}
+  lock:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool x11-utils x11-xserver-utils xserver-xorg-video-dummy imagemagick libwebkit2gtk-4.1-dev libgtk-3-dev >/dev/null
+      - name: The lock screen against what programs do, with the compositor (lock165_t.sh)
+        run: |
+          gcc -O2 -w -DCOMP_CORE=2 -o native-on iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+          LOCK165_COMP=1 LOCK165_KEEP=$PWD/shots sh iso/qt/host/lock165_t.sh $PWD/native-on | tee lock.txt
+          ! grep -q '^FAIL' lock.txt && [ "$(grep -c '^PASS' lock.txt)" = 21 ]
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comp165-lock, retention-days: 30, path: "lock.txt\nshots/*"}
+  desktop:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: behaviour, scripts: 'titlebeh_t.js wsbeh_t.js trans163_t.js savbeh_t.js toastbeh_t.js flybeh_t.js'}
+          - {name: pictures, scripts: same_t.js, cases: 'signin,desk,menu,lock,desk-menu,title-standard,widgets,ctl-volume,explorer'}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil python3-numpy gcc xvfb xdotool x11-utils imagemagick ffmpeg faketime libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/share/fonts/truetype/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/share/fonts/truetype/twemoji/ && sudo fc-cache -f >/dev/null
+          sh iso/qt/native/fontgrey.sh
+      - name: The page, and rudolf-native with the compositor and as it ships
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          F="$(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm"
+          gcc -O2 -w -DCOMP_CORE=2 -o native-on iso/sys/rudolf-native.c $F; gcc -O2 -w -o native-off iso/sys/rudolf-native.c $F
+      - name: ${{ matrix.name }}, with the compositor; what fails is tried without it
+        run: |
+          r=0; for s in ${{ matrix.scripts }}; do
+            NODE_PATH=$PWD/node_modules SAME_SCRIPT=$s SAME_PORT=8772 SAME_DSP=:172 sh iso/qt/native/same_t.sh $PWD/out/on "${{ matrix.cases }}" $PWD/native-on > on.txt 2>&1 || true; cat on.txt
+            grep -qE '^[0-9]+/[0-9]+ passed' on.txt || { echo "::error::$s did not get to its end"; r=1; continue; }
+            grep -q '^FAIL' on.txt || continue
+            NODE_PATH=$PWD/node_modules SAME_SCRIPT=$s SAME_PORT=8773 SAME_DSP=:173 sh iso/qt/native/same_t.sh $PWD/out/off "${{ matrix.cases }}" $PWD/native-off > off.txt 2>&1 || true
+            grep '^FAIL' on.txt | sed 's/^FAIL \([^ ]* *[^ ]*\).*/\1/' | sort > a; grep '^FAIL' off.txt | sed 's/^FAIL \([^ ]* *[^ ]*\).*/\1/' | sort > b
+            n=$(comm -23 a b); [ -z "$n" ] && echo "$s: the same fail without the compositor" || { echo "::error::$s: with the compositor only: $n"; r=1; }
+          done; exit $r
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'comp165-${{ matrix.name }}', retention-days: 7, path: out}

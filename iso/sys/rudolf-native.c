@@ -4386,7 +4386,7 @@ static gboolean signin_done(gpointer p)
 		if (!SIGN_LOCK) { jstr(v, "id", USER_ID, sizeof USER_ID); jstr(v, "n", USER_N, sizeof USER_N); jstr(v, "r", USER_R, sizeof USER_R); WEB_DIR[0] = 0; jstr(v, "web", WEB_DIR, sizeof WEB_DIR); }
 		if (SIGN_LOCK && LOCKED) UNLOCK_T = g_get_monotonic_time();   /* (UNLOCKED_AT: no saver or lock for a minute: item 6) */
 		fp_lock_stop();   /* (1.6.3: the reader given up) */
-		LOCKED = 0; mic_away(); gtk_widget_hide(SIGN); explicit_bzero(SN_PASS, sizeof SN_PASS); sn_code_off(); SN_MSG[0] = 0; if (SCARET_T) { g_source_remove(SCARET_T); SCARET_T = 0; }
+		LOCKED = 0; mic_away(); gtk_widget_hide(SIGN); comp_unlock(); explicit_bzero(SN_PASS, sizeof SN_PASS); sn_code_off(); SN_MSG[0] = 0; if (SCARET_T) { g_source_remove(SCARET_T); SCARET_T = 0; }
 		if (!SIGN_LOCK) { ICONS_SINCE = g_get_monotonic_time(); DI_T = 0; }
 		settings_load(); apps_load(); if (BAR) gtk_widget_show_all(BAR); wm_restack(); g_timeout_add(600, cur_reload_later, NULL);   /* (1.6.4 Part 24: rudolfd draws the theme at sign-in) */
 		if (!SIGN_LOCK) { svc_reset(); SVC_SIGNIN = g_get_real_time() / 1000; start_page(); g_timeout_add_seconds(3, ask_first, NULL); }   /* (1.6.1: the time first: the hidden page's since=) */
@@ -4591,7 +4591,7 @@ static void signin_show(int lock)
 	   lock screen the password went to them, and a click there was theirs */
 	if (FLK) fl_close(); cm_close(); lock_ends();
 	sn_code_off();   /* (1.6.0: a new sign-in starts at the password) */
-	SIGN_LOCK = lock; LOCKED = lock; mic_away(); menu_hide(); if (PWR) gtk_widget_hide(PWR); vk_sync();   /* (1.6.0: not the on-screen keyboard over the lock screen) */
+	SIGN_LOCK = lock; LOCKED = lock; comp_lock(); mic_away(); menu_hide(); if (PWR) gtk_widget_hide(PWR); vk_sync();   /* (1.6.0: not the on-screen keyboard over the lock screen) */
 	if (WM_OK) wm_hide_all(1); else if (lock) { for (GList *l = WINS; l; l = l->next) gtk_widget_hide(((AppWin *)l->data)->win); }
 	if (!lock) { USER_ID[0] = 0; fl_forget(); settings_load(); }
 	accounts_load();
@@ -4606,7 +4606,7 @@ static void signin_show(int lock)
 	gtk_widget_grab_focus(SAREA); sign_caret(); LOCK_WAIT = 0;
 	if (BAR) gtk_widget_hide(BAR);
 	if (xid_of(SIGN)) XSetInputFocus(DPY, xid_of(SIGN), RevertToPointerRoot, CurrentTime);   /* (now: what gdk_window_focus asked comes with the main loop's next turn, after the drawing below, and the first letters typed would be lost) */
-	mon_cover_tick(NULL); wm_restack(); lock_under(None); if (lock) lock_drawn(); state_write();   /* (the other monitors covered with it, not at their next look, up to half a second later) */
+	mon_cover_tick(NULL); wm_restack(); lock_under(None); if (lock) { lock_drawn(); comp_drawn(); } state_write();   /* (the other monitors covered with it, not at their next look, up to half a second later) */
 }
 
 /* ------------------------------------------------------------------ what rudolfd says */
@@ -8929,6 +8929,7 @@ static void vflash(const char *k)
 	const char *t = NULL; for (guint i = 0; i < G_N_ELEMENTS(C); i++) if (!strcmp(C[i][0], k)) t = C[i][1]; if (!t || !DPY) return;
 	int b = (int)lround(6 * Z); const int R[4][4] = { {0, 0, SW, b}, {0, SH - b, SW, b}, {0, 0, b, SH}, {SW - b, 0, b, SH} };
 	for (int i = 0; i < 4; i++) { if (!VFW[i]) VFW[i] = lp_win(&VFG[i]); XSetWindowBackground(DPY, VFW[i], 0xfacc15); XMoveResizeWindow(DPY, VFW[i], R[i][0], R[i][1], R[i][2], R[i][3]); XMapRaised(DPY, VFW[i]); XClearWindow(DPY, VFW[i]); }
+	comp_listed();
 	if (VF_T) g_source_remove(VF_T); VF_T = g_timeout_add(350, vflash_off, NULL); VF_N++;
 	snprintf(VC_TXT, sizeof VC_TXT, "🔔 %s", t);
 	if (!VCWIN) { VCWIN = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(VCWIN), "Caption"); GtkWidget *a = gtk_drawing_area_new(); gtk_container_add(GTK_CONTAINER(VCWIN), a);
@@ -9602,7 +9603,7 @@ static gboolean mag_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	if (!XQueryTree(DPY, ROOT, &rr, &pr, &ch, &n)) return TRUE;
 	/* (a window may go while it is read: GDK's own error trap, so an error from X never ends the shell) */
 	GdkDisplay *gd = gdk_display_get_default(); gdk_x11_display_error_trap_push(gd);
-	for (unsigned i = 0; i < n; i++) { if (ch[i] == me) continue; XWindowAttributes at; if (!XGetWindowAttributes(DPY, ch[i], &at) || at.map_state != IsViewable || at.class != InputOutput) continue;
+	for (unsigned i = 0; i < n; i++) { if (ch[i] == me || comp_hid(ch[i])) continue; XWindowAttributes at; if (!XGetWindowAttributes(DPY, ch[i], &at) || at.map_state != IsViewable || at.class != InputOutput) continue;
 		if (at.x >= SW || at.y >= SH || at.x + at.width <= 0 || at.y + at.height <= 0) continue;
 		Pixmap pm = name(DPY, ch[i]); if (!pm) continue; int bw = at.border_width;
 		cairo_surface_t *s = cairo_xlib_surface_create(DPY, pm, at.visual, at.width + 2 * bw, at.height + 2 * bw);

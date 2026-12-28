@@ -1,11 +1,14 @@
 # The native desktop's own compositor: its design
 
 From `docs/plan-1.6.5.md`, Part 11 (the owner, 2026-12-20: "Go, in 1.6.5"); the items, measures and tests in full are 1.6.4's Part 15. This file says
-how it is built, before anything is built. It changes no program. Written 2026-12-26 from `iso/sys/rudolf-native.c` at 82ea6a0e; every function
+how it is built. Written 2026-12-26, before anything was built, from `iso/sys/rudolf-native.c` at 82ea6a0e; every function
 named here is in that file unless another is given. X11's only: Wayland is WendigOS's.
 
-**In one paragraph.** `iso/sys/native-comp.inc`, included by rudolf-native, runs **a thread of its own with a connection of its own to the X
-server**. It has the X server keep every top-level window's picture off the screen, and puts the screen together from them on Composite's overlay
+**Changed 2026-12-27, with the core (pull request 2):** the owner's answer of that day: the compositor is **a process of its own**, not a thread in the desktop's: a crash of it, or of the
+graphics driver in it, ends only the drawing. Sections 2, 9, 12, 13, 16 and 18 say it as it is built; where another section says "thread", read the process.
+
+**In one paragraph.** `iso/sys/native-comp.inc`, included by rudolf-native, runs **in a process of its own with a connection of its own to the X
+server** (forked by `compguard.h`, task CS's). It has the X server keep every top-level window's picture off the screen, and puts the screen together from them on Composite's overlay
 window: only where something changed that can be seen, at most once a refresh, and nothing at all when nothing changes. A full-screen window is left
 out of it and drawn straight. While the computer is locked it paints only windows on a list the shell gives it. If it fails, hangs or is refused,
 its connection is closed and the X server puts every window back on the screen by itself, as it is drawn today. Off, none of it runs.
@@ -15,7 +18,7 @@ Contents: [1 What was measured](#1-what-was-measured-for-this) · [2 The parts](
 [8 Full screen](#8-full-screen-windows-and-game-mode) · [9 The lock screen](#9-the-lock-screen-the-screen-saver-sleep) · [10 Pictures of the screen](#10-pictures-of-the-screen) ·
 [11 See-through windows](#11-see-through-windows-and-saying-that-a-compositor-is-here) · [12 The display's authorization](#12-the-displays-authorization) · [13 When it fails](#13-when-it-fails) ·
 [14 Today's copies](#14-what-each-of-todays-copies-becomes) · [15 Fade, Zoom, shadows](#15-what-fade-zoom-and-shadows-need) · [16 Threats](#16-threats-and-the-answer-to-each) ·
-[17 The pull requests](#17-the-pull-requests-in-order) · [18 For the owner to overrule](#18-choices-for-the-owner-to-overrule) · [19 Found on main](#19-found-on-main-on-the-way) · [20 Not known](#20-what-is-not-known-yet)
+[17 The pull requests](#17-the-pull-requests-in-order) · [18 For the owner to overrule](#18-choices-for-the-owner-to-overrule) · [19 Found on main](#19-found-on-main-on-the-way) · [20 Not known](#20-what-is-not-known-yet) · [21 The core as built](#21-the-core-as-it-was-built-2026-12-27)
 
 ## 1. What was measured for this
 On a cloud machine with two processors, under Xvfb (no graphics card), 2026-12-26. The bench is on the branch `comp165-measure` (`iso/qt/host/compways/`; never to
@@ -23,7 +26,7 @@ be merged): `compways.c`, a compositor written each of the ways weighed here, ru
 
 | Question | Measured | Chosen |
 |---|---|---|
-| Painting on the shell's own thread, or on another? | The shell's thread is away from its loop **503 and 506 ms** each time an app's window opens, 25 to 43 ms at every picture of the overview, 34 to 45 ms at sign-in. With a loop held 500 ms, painting on it left the screen still for **515 ms**; on its own thread the longest gap was **19 ms** (one refresh is 16.7) | its own thread |
+| Painting on the shell's own thread, or on another? | The shell's thread is away from its loop **503 and 506 ms** each time an app's window opens, 25 to 43 ms at every picture of the overview, 34 to 45 ms at sign-in. With a loop held 500 ms, painting on it left the screen still for **515 ms**; on its own thread the longest gap was **19 ms** (one refresh is 16.7) | not the shell's: a thread then, a process now (2) |
 | Every window painted, or only what can be seen? | Scrolling 800x500 over five maximized windows: one paint 1.7 to 2.0 ms and 12.6 to 14.3 % of a processor for the X server; only what can be seen: **0.4 ms, 4.7 to 5.0 %**. A video: 6.1 to 6.3 % against 2.8 to 3.2 % | only what can be seen |
 | X's Render requests written out, or through cairo? | the same: 0.40 and 0.41 ms against 0.39 and 0.44 a paint, 4.7 and 5.0 % against 4.3 and 5.0 % | cairo, as the plan says |
 | Is the screen the same with it? | the native desktop with three windows, before and after: **0 pixels** differ; again after the overview had come and gone: 0; with the magnifier on: 0 | |
@@ -34,15 +37,16 @@ be merged): `compways.c`, a compositor written each of the ways weighed here, ru
 | The painting stuck | cut off from another thread (its socket shut down), every window is on the screen again | (13) |
 
 ## 2. The parts
-- **`iso/sys/native-comp.inc`**: all of it. rudolf-native.c gains one `#include` and single calls at the places named below, so LC's work on the same file and this stay apart.
-- **`iso/sys/compswitch.h`** (task CS): `comp_wanted()` is asked once at the start and again when the setting changes; `comp_started()` is called when the first
-  picture is on the screen; `comp_ok()` after 10 s of painting without a fault; `comp_failed(why)` when it ends by itself. Until it is in main, `RUDOLF_NATIVE_COMP=1` stands for `comp_wanted()`.
-- **The connection:** libxcb, not a second Xlib `Display`. Xlib's error handler is one for the whole program and is GDK's here (with `wm_errh` put in for a moment by `wm_init`): an error on
-  another thread's connection would land in GDK's. libxcb gives each error to who asked. cairo draws through it (`cairo-xcb`, in the libcairo the image has).
-  `libxcb-xfixes`, `-present` and `-render` are in the image; `-composite`, `-damage` and `-shape` are not on its list (`mkrootfs.sh`), so these are linked in (their `.a`): no new library, nothing loaded while it is off.
-- **What the two threads share** is one small structure under a lock: the list of windows that may be seen while locked and whether it is locked; what the shell knows of a window and X does
-  not (its corners' radius, its shadow, whether it is full screen, small and the shell's own); the transitions under way; and the time of the last paint. The shell's
-  thread never waits for the painter, except at the lock (9), 100 ms at most. The painter never calls GTK, GDK, Pango or WebKit and never asks rudolfd anything.
+- **`iso/sys/native-comp.inc`**: all of it, in two halves: `comp_body()`, the compositor, which runs in its own process; and the few functions the desktop calls: `comp_lock`, `comp_drawn`, `comp_unlock`,
+  `comp_listed`, `comp_hid`. rudolf-native.c gains those single calls and nothing else (task CS's `native-compsw.inc` includes the file), so LC's work and this stay apart. With `COMP_CORE` 0 they are nothing: the program is main's, byte for byte.
+- **The process** is task CS's (`compguard.h`): a keeper forked at the top of `main()`, while there is no thread, GTK or X there, forks the compositor when the desktop asks. The desktop is never its parent and never waits for it, but at the lock (9).
+- **`iso/sys/compswitch.h`** (task CS): `comp_wanted()` is asked at the start and when the setting changes; `comp_started()` just before the compositor is started; `comp_ok()` when the picture has been looked at (3 s) and after 10 minutes;
+  `comp_failed(why)` when it ends by itself, with one word of its list ("slow" is new here: `CG_X_SLOW`).
+- **The connection:** libxcb. It gives each error to who asked, and lets many questions be asked in one go and one answer be waited for. cairo draws through it (`cairo-xcb`, in the libcairo the image has).
+  **libxcb itself is looked up when the compositor starts** (`dlopen`: it is loaded already, Xlib's own), **and the 14 requests it needs of Composite, Damage, Fixes, Shape and Present are written out in the file.** So there is no library more in the image or in the process,
+  no package more to build with, and every script that builds rudolf-native does it as before. (The design had three small libraries linked in.)
+- **What the two processes share** is one page of memory made before the first fork, and two eventfds: whether it is locked, the windows that may be seen then, and what the screen shows by now. The desktop writes it, the compositor reads it before every paint.
+  Later the shell's knowledge of corners, shadows and transitions comes beside it. The compositor calls no GTK, GDK, Pango or WebKit and never asks rudolfd anything. It takes no message from any program.
 
 ## 3. Which windows, in which order
 **All children of the root window are redirected** (`RedirectSubwindows`, manual: the X server no longer draws them on the screen, whoever they belong to). That takes in everything there is without a list of kinds:
@@ -59,7 +63,7 @@ be merged): `compways.c`, a compositor written each of the ways weighed here, ru
 | Transitions' lines and points (`lp_win`), the visual alert's ring (`VFW`) | small windows of the shell | as they are; later drawn by the painter |
 
 **The order is X's own**, kept from its events (`ConfigureNotify`'s sibling, `MapNotify`, `UnmapNotify`, `CreateNotify`, `ReparentNotify`, `DestroyNotify`, `CirculateNotify`, `ShapeNotify`), after
-one look at the tree with the server held. `wm_restack` and `wm_focus` stay what decides it. A window raised after the overlay is there still lies under it (measured), and the overlay is not in the tree's
+one look at the tree with the server held. **An event that a program sent is passed over** (X marks those it did not make itself): otherwise any program could say that a window, the lock screen's too, had gone. `wm_restack` and `wm_focus` stay what decides it. A window raised after the overlay is there still lies under it (measured), and the overlay is not in the tree's
 list, so `top_client`, `x_on_top` and `comp_behind` see what they saw. A window whose size or shape changed gets its new picture at its event.
 
 A window opaque to its edge covers what is under it. Frames count as opaque but for the pixels their rounded corners cut away once the painter cuts them (step 5); a window of 32 bits is never taken for opaque.
@@ -74,7 +78,7 @@ A window opaque to its edge covers what is under it. Frames count as opaque but 
 
 **What a slow program or page does:** nothing to the others. Its window keeps its last picture; the rest goes on. When the shell's own thread is held up (measured in 1), its taskbar and menus stand still and everything else moves. **The X server itself held up** holds everything up, as today.
 
-Delay: a change waits for the next refresh, half of one on average (8.9 ms in the prototype's measure). Painting as late as is safe before the refresh is Part 6, item 2's, and is measured with LC's `latprobe.c` before and after.
+Delay: a change waits for the next refresh, half of one on average (8.9 ms in the prototype's measure). **In the real desktop it is more, 12 to 25 ms (21):** what a key or a click changes comes in several steps, the first is painted at once, and what comes just after it waits one refresh longer. Painting as late as is safe before the refresh is Part 6, item 2's, and is measured with LC's `latprobe.c` before and after.
 
 ## 5. The pointer and clicks
 The pointer stays X's: on the graphics card's own cursor plane, or drawn by the X server above everything (Xorg), or by rudolf-display (the software display: `Xvfb -nocursor`). The painter never draws it. **Clicks and keys are not touched:** X
@@ -119,18 +123,20 @@ Is it off while a game is full screen? Its thread sleeps, the overlay is empty, 
 ## 9. The lock screen, the screen saver, sleep
 **The rule: from the moment `LOCKED` is set, only windows on the shell's list are painted, and everything else is black.** Today the lock is the order of windows: `signin_show` hides the frames (`wm_hide_all`) and puts `SIGN` on top. The painter does not go by the order: it goes by the list, whatever lies where.
 
-- **The list** is made by the shell from its own variables, never from a title or a property, which any program can set: `SIGN`, the other monitors' covers (`MON[k].cov`), and what `wm_restack` puts above them today: the power dialog (`PWR`), the shutting-down screen, the development link's banner and question (`DLBAN`, `DLASK`),
-  remote access's marker and question (`RMBAR`, `RMASK`), the indicator (`OWIN`). Not the questions about Bluetooth, a file and a new keyboard (`BTQW`, `BFQW`, `USBQW`), which lie under the lock screen today too. A window made anew during the lock is added when it is made, before it is mapped.
-- **Going in:** `signin_show(1)` calls `comp_lock(list)` before it does anything else and waits for the painter's answer: the first locked picture is on the screen (Present's completion). It is black until `SIGN` has been drawn, then `SIGN`. A picture under way when it is asked is from before the lock. **No answer within 100 ms: the compositor's connection is
-  closed** (13) and the lock goes on as on main. So a stuck painter cannot leave the desktop standing on the screen.
+- **The list** (`comp_list`) is made by the shell from its own variables, never from a title or a property, which any program can set: `SIGN`, the other monitors' covers (`MON[k].cov`), and what is over them today: the power dialog (`PWR`), the shutting-down screen (`SHWIN`), the development link's banner and question (`DLBAN`, `DLASK`),
+  remote access's marker and question (`RMBAR`, `RMASK`), the indicator (`OWIN`), the visual alert and its caption (`VFW`, `VCWIN`: who cannot hear the lock screen's sounds sees them) and the magnifier while it is on (`MAGW`, which then draws only what is on the list itself: `comp_hid` in `mag_draw`).
+  Not the questions about Bluetooth, a file and a new keyboard (`BTQW`, `BFQW`, `USBQW`), which lie under the lock screen today too. A window made anew during the lock is added when it is made, before it is shown (GTK's "realize", looked at only while the compositor is on).
+- **Going in:** `signin_show` calls `comp_lock()` as soon as `LOCKED` is set, before it hides or asks anything, and waits for the compositor's answer: the first locked picture is on the screen, **put there at once and not at the next refresh**. It is black until `SIGN` has been drawn (21 ms here; while rudolfd is slow to say who has an account, as long as that), then `SIGN`.
+  A picture still waiting for a refresh is taken from the same buffer, and so is the locked one too. **No answer within 500 ms: the compositor is ended** (13) and the lock goes on as on main. So a stuck compositor cannot leave the desktop standing on the screen. (The design said 100 ms. Under heavy load that would have ended a good one; what is waited for is the same.)
+- **The back buffer is made black before each locked picture.** Were the X server to refuse a window's picture, what the buffer held from before the lock would stay there otherwise.
 - **While locked** nothing is drawn straight (8), no transition runs (`lp_off` says so already), and the pictures held for transitions (15) are let go.
 - **A window that appears** is not on the list, so it is never painted. It is not even dirt on the picture.
 - **Coming out:** `comp_unlock()` comes only from `signin_done`'s accepted sign-in, where `LOCKED = 0` is, and after `SIGN` has been hidden. Nothing in the painter can unlock.
 - **The sign-in screen** is the same with nobody signed in: the same list, from `signin_show(0)`.
-- **The compositor starting** while locked or signed out (the shell started again): it is given the state before its thread starts, and its first picture is already kept to the list. **Ending** while locked: X puts back what is mapped, in its order. The frames are unmapped and `SIGN` is on top, so it is main's lock screen, no less and no more. What main's
+- **The compositor starting** while locked or signed out (the shell started again): it reads the state before it takes the screen, and its first picture is already kept to the list. **Ending** while locked: X puts back what is mapped, in its order. The frames are unmapped and `SIGN` is on top, so it is main's lock screen, no less and no more. What main's
   lock screen should do better by itself is pull request 1 below, for everyone, with or without the compositor.
-- **Sleep:** the computer must not sleep with the desktop's picture on the screen, for that is what it shows first when it wakes. With the compositor `comp_lock` has waited for the picture itself, so `power("lock")` before sleep is enough. After waking (the thread compares the two clocks, with and without sleep, at its next turn) it paints everything again, still by the list.
-- **The screen saver** (`sav_start`: a page of its own in a full-screen window kept on top) is painted, not drawn straight, so that the change from it to the lock is one picture to the next: `sav_stop` closes it and calls `power("lock")` afterwards, which asks rudolfd first, and without a word the desktop could be seen between (read in the code, not measured). So `sav_stop` that will lock calls `comp_hold()` first: the last picture stays until `comp_lock`'s.
+- **Sleep:** the computer must not sleep with the desktop's picture on the screen, for that is what it shows first when it wakes. `lock_drawn` draws the lock screen, and `comp_drawn()` after it waits until it is on the screen. After waking (the compositor compares the two clocks, with and without sleep, at its next turn) it paints everything again, still by the list.
+- **The screen saver** (`sav_start`: a page of its own in a full-screen window kept on top) is painted, not drawn straight, so that the change from it to the lock is one picture to the next: `sav_stop` closes it and calls `power("lock")` afterwards, which asks rudolfd first, so the desktop might be seen between. **Tried when built, it is not:** the saver's window goes only as X is told the rest, which is after the lock, also when rudolfd takes 0.3 s to answer (45,000 looks). So nothing was made for it (the design had a `comp_hold()`), and `comp165_t.sh`'s check 22 watches it.
 
 ## 10. Pictures of the screen
 **Whoever reads the root window gets what is on the screen:** the overlay's pixels are the screen's. Seen with `XGetImage` and ImageMagick's `import`; nothing changes for rudolfd's `screenshot` (`rudolf-display --shot`; the framebuffer on the software display), remote access (`rudolf-remote`, `XShmGetImage` of the root), the development link's screenshot, or a call in a Linux app that shares the whole screen.
@@ -152,19 +158,21 @@ By custom a compositor owns the selection `_NET_WM_CM_S0`, and programs look at 
 - **somebody else owning it when we start:** we do not start, `comp_failed("another compositor is running")`. X refuses the second redirection anyway (`BadAccess`), whichever comes first. **Taken from us later:** we go on; the other cannot redirect while we do. A program cannot switch our lock's painter off by taking a name.
 
 ## 12. The display's authorization
-Unchanged. The second connection is made by the same program, as the same user (`rudolf`), let in by the same `localuser` rule (`rudolf-display --xallow`, #1575's fence beside it). No new program gets the display, no cookie is read, nothing listens. The compositor gives no program a power it had not: it answers no message, and reads no property but the size hints of being full screen.
+Unchanged. The second connection is made by the same program in its second process, as the same user (`rudolf`), let in by the same `localuser` rule (`rudolf-display --xallow`, #1575's fence beside it). No new program gets the display, no cookie is read, nothing listens. The compositor gives no program a power it had not: it answers no message, and reads no property but the size hints of being full screen.
 
 ## 13. When it fails
 | What | What happens |
 |---|---|
-| Composite, Damage, Fixes, Render or Shape missing or too old; another compositor; no room for the back buffer | it does not start; nothing was changed; `comp_failed(why)` |
+| Composite, Damage, Fixes or Shape missing or too old; another compositor, by its name or by what it has redirected; no room for the back buffer | it does not start; nothing was changed; "refused", which counts as no failure |
+| No Present | by the clock, 60 a second at most, only while something is due |
 | An error on its connection for one window (gone meanwhile) | usual: that window is let go |
-| An error for the back buffer or the overlay, or its connection broken | it ends: the connection closed, `comp_failed(why)` |
-| It hangs (a driver, the X server not answering it): frames due and none finished for 2 s, looked at by the shell's 5-second clock (`tick_clock`), and by `comp_lock` in 100 ms | the shell's thread shuts its socket down (`shutdown`). The X server takes that as the client's end and frees all it held. **Ending needs no help from the thread that hangs.** (`XKillClient` on the overlay does not do it: the overlay is the server's. Tried.) |
-| It is slow: the middle of 120 frames over 25 ms | `comp_failed("too slow")`, once. Not counted while the computer wakes or the lock comes |
-| It crashes | the shell with it, being one program; the session starts it again as it does today, and CS's switch, which finds a start without `comp_ok`, leaves it off |
+| An error for the back buffer or the overlay, or its connection broken | it ends: "error" |
+| It hangs (a driver, the X server not answering it) | the kernel's own timer (`cg_woke`, `cg_sleep`) ends it after 5 s; the lock after 500 ms, by the keeper. **Ending needs no help from the process that hangs**, and no other one is touched |
+| It is slow: the middle of 15 paints, one in eight looked at (120 in all), over 25 ms | "slow", once. The count begins anew after a lock, a sleep and another size of the screen |
+| It crashes, or the graphics driver in it | **it alone.** The desktop, its windows and unsaved work stay; the keeper says so, and CS's switch leaves it off |
+| It takes more than 200 MB for itself | "memory" (the windows' pictures are the X server's) |
 
-**The X server undoes everything itself** when the connection ends: the windows are drawn on the screen again, from their pictures, in the same moment for anyone who reads it. Not a black screen: `cut` and `kill -9` both gave every window back. The shell then has its pop-ups made again as today's kind (14), asks the windows to draw (`comp_expose`), and goes on. Off by itself lasts until the setting is
+**The X server undoes everything itself** when the connection ends: the windows are drawn on the screen again, from their pictures, in the same moment for anyone who reads it. Not a black screen: `kill -9` gave every window back. The shell then has its pop-ups made again as today's kind (14), asks the windows to draw (`comp_expose`), and goes on. Off by itself lasts until the setting is
 chosen again (CS).
 
 ## 14. What each of today's copies becomes
@@ -195,18 +203,20 @@ Each stays as it is while the compositor is off or gone. `comp_on()` chooses, an
 | A program names its window as the shell's | the list is of window numbers from the shell's own variables; a number cannot be taken over while the shell's window lives, and one that is destroyed leaves the list at that event |
 | The desktop seen for a moment at the lock, at waking, or when the compositor starts, ends or changes to a game | the lock waits for the finished picture; the switches are made with the server held (8); each is tested by a client reading the screen without a pause, over 10,000 times |
 | The compositor is made to fail in order to show what is locked | its end leaves main's lock screen, with every frame unmapped, as pull request 1 makes it |
-| A program floods it (thousands of windows, damage, endless resizing) | at most one paint a refresh; what is wholly covered is not painted; at most 512 windows painted, the rest under a rule: the shell's own first. It takes a processor at worst, as such a program can today |
+| A program floods it (thousands of windows, damage, endless resizing) | at most one paint a refresh; what is wholly covered is not painted; however many windows there are, what is seen of the desktop's own lock screen does not depend on them. It takes a processor at worst, as such a program can today |
 | A window of absurd size | X limits a window's picture to 32767 a side and refuses what it has no room for: that window is black, the rest goes on |
 | Pictures of windows leaked | never read, never written, never named to another program (10) |
 | A wider way to the display | none (12) |
-| A bug in the thread writes over the shell's memory | one file, small, no text or file parsed: only X's fixed-size answers, each counted. Built with `RUI_WERROR=1`; its tests run once with AddressSanitizer |
-| The driver (OpenGL) brings the shell down | only drivers checked on real hardware (`gfx-checked`), and CS's switch turns it off after one such start |
+| A bug in it writes over memory | its own, in its own process; what it shares with the desktop is one page the desktop only reads a number of. One file, no text or file parsed: only X's answers, each counted. Built without a warning; its tests run once with AddressSanitizer |
+| A program makes up the X server's events (the lock screen's window has gone, is elsewhere) | passed over (3) |
+| The driver (OpenGL) fails | in the compositor's process alone; only drivers checked on real hardware (`gfx-checked`), and CS's switch turns it off after one such start |
 
 ## 17. The pull requests, in order
 Each fit for a release with the compositor off, and **with it off measured to be the same as main**: X's requests counted by a proxy, threads, wake-ups and memory. Each asks for a fresh Claude session's review, the lock and the authorization first.
 
 1. **The lock screen by itself** (19), without a compositor. **Built** (`comp165-lock`, `lock165_t.sh`). *Tests:* each thing it mends, shown to fail before it; the lock's and the saver's present tests.
-2. **The core:** the thread, the order, the painting, the lock's list, ending by itself. Full-screen windows painted like any other.
+2. **The core:** the process, the order, the painting, the lock's list, ending by itself. Full-screen windows painted like any other. **Built** (`comp165-core`, `comp165_t.sh`, 27 checks; the numbers are in 21). `COMP_CORE` stays 0: **no build has it yet**,
+   and rudolf-native is main's byte for byte. It becomes 1 (there, off, with the row in Settings) with pull request 3, so that nobody can turn it on before games are left alone by it.
    *Tests* (`comp165_t.sh`, in a workflow): the screen the same with and without, pixel for pixel, with menus, toasts, overview, magnifier, Wine-like and 32-bit pop-ups; every threat of 16 that names the lock; stuck, killed, refused, another compositor, no Present; nothing painted in 10 s of nothing; a covered window's changes not painted; the shell held 500 ms while a window scrolls; memory with five windows;
    with it off: nothing. `same_t.sh` whole, `wsbeh`, `titlebeh`, `csd161`, `native59`, `oracle_native`, `monbeh`, `trans163`, `savbeh`, with it on and off.
 3. **Full screen, game mode, monitors, sizes.** *Tests:* X's own answer that the window is not redirected; the switch without another picture; a toast over it without a switch; two monitors under Xorg's dummy driver, one full screen; plugged in, out, resized while painting; the lock from a full-screen game. In QEMU with the newest beta: `comp164_q.py`'s measures with this instead of the prototype.
@@ -219,7 +229,7 @@ Each fit for a release with the compositor off, and **with it off measured to be
 Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) after 3.
 
 ## 18. Choices for the owner to overrule
-1. **A thread of its own** rather than the shell's (1). Costs: a second connection and care between two threads.
+1. **A process of its own** rather than the shell's thread (1): the owner's answer, 2026-12-27.
 2. **Compositing does not follow the X order while locked**, so nothing but the shell's list is seen, whatever a program does. It is stricter than main and than X's habit.
 3. **It is not announced to programs** until step 6. Custom says it should be at once; that would cost 36 MB with five such windows and change how Linux apps look.
 4. **A small window of ours over a game** leaves the game drawn straight, without a shadow round the small window there.
@@ -227,6 +237,8 @@ Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) a
 6. **Covered windows keep their pictures** (7).
 7. **Too slow** (25 ms in the middle) turns it off by itself. The other way: say so and leave it on.
 8. **Pull request 1 first**, before any compositor, since it mends main.
+9. **`COMP_CORE` 1 only with pull request 3** (17). The other way: now, off, with its row in Settings: a full-screen game would be painted like any window until then.
+10. **Locked, the screen is black until the lock screen is drawn** (9), rather than the windows staying until then as on main: 21 ms here.
 
 ## 19. Found on main on the way
 Reading and measuring the lock screen for this showed a few things to mend on the native desktop as it is, with no compositor in it. **Mended by pull request 1** (`comp165-lock`), in `rudolf-native.c` alone; the numbers are from Xvfb, Xorg's dummy driver and the stand-in rudolfd:
@@ -250,3 +262,28 @@ Everything above is from Xvfb, Xorg's dummy driver and QEMU: **no graphics card 
 - waking from sleep: whether every driver keeps the pictures (NVIDIA's own is known for not always keeping them), and what the first moment shows;
 - the pace with two monitors of different rates;
 - Oracle in Rudolf's Chromium and Wine's programs over it, beyond what the tests' stand-ins show.
+
+## 21. The core as it was built (2026-12-27)
+Xvfb, 1920x1080, two processors, no graphics card; `comp165_t.sh` unless said otherwise.
+
+| | without it (main) | with it |
+|---|---|---|
+| idle, five maximized windows, 8 s five times | X server 0 to 0.1 % of a processor | 0 to 0.1 %, its own 0; at most one paint; woken 3 or 4 times in 10 s (the clock) |
+| a scroll of 800x500 over them, 60 a second | X server 1.0 to 1.5 % | X server 3.5 to 4.5 %, its own 0.5 to 0.75 % |
+| a video of 640x360, 30 a second | X server 0.5 to 0.6 % | X server 1.6 to 1.9 %, its own 0.25 to 0.4 % |
+| memory, five maximized windows (five times) | | the X server 45 to 53 MB more (budget 60); its own 0.3 MB, its keeper 0.2 |
+| a click on an icon, seen after (the middle of 60) | 8.3 ms | 26.8 ms |
+| a letter in Notepad | 5.1 | 21.8 |
+| the Start menu | 36.9 | 62.0 |
+| the desktop behind a dragged window | 3.9 | 16.5 |
+| the lock: from the last look at the desktop to the lock screen | | black for 21 to 29 ms |
+
+- **The delay is the core's price today**, and is not paid by anybody while it is off. Painting shortly before the refresh, with all that came by then in one paint, takes the second refresh away: Part 6 item 2 (LC), after pull request 3. It should be in before the compositor is on by default.
+- **With `COMP_CORE` 0** rudolf-native is byte for byte the program main builds (compared). With 1 and the account's setting off: the keeper alone, 0.2 MB of its own, asleep; no request to the X server, no thread, nothing woken.
+- **The same screen:** 0 points differ with windows, a menu, a pop-up, the overview and the magnifier.
+- **The desktop's own tests with it on**, the same as without: titlebeh 16/16, wsbeh 11/11, trans163 5/5, savbeh 7/7, toastbeh 9/9, flybeh 23/23, qsbeh 22/22, keybeh 21/21, tbbeh 22/22, wgbeh 19/19, csd161 56/56, oracle_native 60/60, monbeh 31/31 (two monitors), native59 80 of 81 (70 fails without it too).
+  `same_t`: a quarter of it whole (85 of 89) and 35 cases picked from the rest; each that failed fails without it too, or passed when run again: `toast-btn` is a race in the test itself (both desktops ask for the one event; without the compositor it failed 3 times of 3), and spoils the cases after it.
+  Freebuff's `comppics165_t.js` (a2, a3, c): shadows and see-through at rest, Print Screen and the lock screen pass; what is to follow behind an open menu, and two pop-ups one after the other, still fail as they do today: they wait for pull request 5. Full screen was not reached here (no video codec).
+- **The lock:** `lock165_t.sh` 21/21 with no window seen for even one look (without a compositor a menu's kind of window is there for 3 to 4 ms).
+- **AddressSanitizer:** `comp165_t.sh` through a build with it: nothing reported.
+- **Not done here:** QEMU with a release's own X server (pull request 3), a graphics card (20).
