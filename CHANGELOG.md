@@ -1,6 +1,7 @@
 # Rudolf OS changes
 
 Each version's first line after "Summary:" is what Settings shows before an update is installed; the list is what
+- New: **File Explorer opens a folder in the Terminal.** Right-click a folder, or the empty part of one, and choose Open in Terminal: the Linux terminal starts there, or the Command Prompt when Linux is not set up.
 - New: **A long copy or move can be paused.** Press Pause in its window, and Go on when you like. What was copied is kept, and other copies go on meanwhile.
 "What's new" and the notification after an update show. The newest version comes first.
 
@@ -97,6 +98,10 @@ Every change, newest first, for those who build and check Rudolf OS.
   800x500 costs 4.5 to 5.3 % of a processor in all (1.0 to 1.5 without), a video 1.9 to 2.1 (0.5 to 0.6), idle the same; five maximized windows 45 to 53 MB in the X server, 0.3 MB of its own. A key or a click is seen
   12 to 25 ms later than without it: Part 6 item 2 is to take most of that away before it is ever on by default. comp165_t.sh (27 checks: the same screen with it and without, point for point; the lock against seven kinds of programs, stuck, killed), comp165_out.sh (seven of them fail with their guard out), lock165_t.sh with it;
   comp165-check.yml.
+- **Open in Terminal** (plan-1.6.5 Part 18, item 9; `desktop/termat165.js`). In File Explorer's right-click menu, of a folder and of the empty part of one: the Linux terminal in that folder (the home, its hidden folders,
+  Wine's C: drive), a tab more in the Terminal that is open; without Debian, or for Guest and in a web browser, the Command Prompt there. A drive, a phone, a share, a cloud and This disk have no such row: Debian does not
+  see them, and nothing it sees was widened. rudolfd's `term/open` takes the folder as its body (only the signed-in account's own, else 409), `rudolf-debian pty ID --cwd D` gives it to chdir() as Debian's user: no shell
+  has it in between. The menu key and Shift+F10 in File Explorer's list open the menu of what is selected. Tests: `termat165_t.js`, `termat165_ci.py`, `native/termat165_t.js`, `host/termat165_t.sh`.
 - **A long copy paused** (plan-1.6.5 Part 18, item 8; `desktop/xpause165.js`). Pause beside Cancel in the progress window of every copy and move, then Go on: it stops after the piece in
   hand, holds no request, file or lock, and reads a large file on from where it stopped (Range). A file that was in the middle is compared by its SHA-256; a name taken meanwhile is not written over;
   a move's original that changed meanwhile stays; Cancel takes away only what the transfer put there. Two transfers never write to one name. Greyed while a step cannot be stopped halfway. The time

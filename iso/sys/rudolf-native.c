@@ -576,6 +576,7 @@ static WebKitWebContext *CTX; static WebKitUserContentManager *UCM; static int N
 static WebKitUserContentFilter *TOPF;
 static void bar_redraw(void);
 static void app_open(const char *k, const char *file);
+static void term_at(const char *f);   /* (1.6.5: Open in Terminal, below) */
 static void app_open_ex(const char *k, const char *file, const char *extra, int hidden);
 static AppWin *bg_page(void); static int is_bg(const AppWin *a); static int bg_route(const char *k, const char *file, const char *extra); static gint64 BG_OPEN_T;   /* (1.6.1: the shell's one hidden page, do-bg) */
 static void appwin_show(AppWin *a);
@@ -786,7 +787,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 	char ws[16] = ""; jsstr(v, "w", ws, sizeof ws); int id = atoi(ws); AppWin *a = NULL;
 	for (GList *l = WINS; l; l = l->next) if (((AppWin *)l->data)->id == id) a = l->data;
 	if (!a) return;
-	char op[16] = "", x[256] = "", f[1024] = ""; jsstr(v, "op", op, sizeof op);
+	char op[16] = "", x[256] = "", f[8192] = ""; jsstr(v, "op", op, sizeof op);   /* (f: a folder of 4,096 bytes as JSON: Open in Terminal, 1.6.5) */
 	/* (a program's page, opened unseen (app_open_ex: reveal), that makes a window of the page's after all, or one of its dialogs: shown now) */
 	if (a->hidden && a->reveal && (!strcmp(op, "size") || !strcmp(op, "modal"))) { a->hidden = 0; a->reveal = 0; appwin_show(a); }
 	if (!strcmp(op, "close")) { jsstr(v, "why", x, sizeof x); page_say(a, "closed its window", x); appwin_close_now(a); }
@@ -811,6 +812,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 		char u[1024] = "", pv[4] = "", sg[40] = ""; jsstr(v, "url", u, sizeof u); jsstr(v, "priv", pv, sizeof pv); jsstr(v, "signin", sg, sizeof sg); char *ex = open_extra(u, pv, sg);
 		if (!strcmp(x, "settings") && pg[0]) tb_settings(pg);
 		else if ((!strcmp(x, "help") || !strcmp(x, "personalize")) && pg[0] && id_ok(pg)) { char hx[96]; snprintf(hx, sizeof hx, "&page=%s", pg); app_open_ex(x, NULL, hx, 0); }   /* (Help at a topic: What's new, 1.6.0) */
+		else if (!strcmp(x, "terminal") && !strncmp(f, "@dir:", 5)) term_at(f);   /* (1.6.5: File Explorer's Open in Terminal) */
 		else if (x[0]) app_open_ex(x, f[0] ? f : NULL, ex, 0); g_free(ex); }   /* (Settings at a page: its own window there; Oracle at an address) */
 	else if (!strcmp(op, "mirror")) { jsstr(v, "id", x, sizeof x); if (id_ok(x)) { char l[100]; snprintf(l, sizeof l, "mirror %s\n", x); oracle_tell(l); } }   /* (the files an app's window saved: Oracle's pages take them) */
 	else if (!strcmp(op, "set")) { jsstr(v, "id", x, sizeof x); if (id_ok(x)) settings_changed(x, a); }   /* (a window saved its settings: the shell and the other windows at once) */
@@ -1182,14 +1184,24 @@ static void ws_reopen(int n); static void ws_hist(void); static void ws_restore(
 #define BARWS (NMON > 1 ? MON[MONK_CUR].ws : WSC)   /* (1.6.1 Part 1: the workspace this taskbar's monitor shows) */
 static int WSC = 1;   /* (the workspace shown: item 4) */
 static void wm_focus(Client *c); static void bar_redraw(void); static void state_write(void);
-static int prompt_open(void)
+static int term_give(const char *js)
 {
 	for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; Client *c = WM_OK ? client_of_app(a) : NULL;
 		if (a->hidden || a->closing || a->rest || !a->view || strcmp(a->k, "terminal") || (c && c->ws != WSC)) continue;
-		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), "typeof termCmd=='function'&&termCmd()", -1, NULL, NULL, NULL, NULL, NULL);
+		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), js, -1, NULL, NULL, NULL, NULL, NULL);
 		if (c) wm_focus(c); else { gtk_widget_show(a->win); gtk_window_present(GTK_WINDOW(a->win)); ACTIVE = a; bar_redraw(); state_write(); }
 		return 1; }   /* (to the front, minimized or not: the page's W.focus(); never minimized as a taskbar button's second click is) */
-	app_open_ex("terminal", NULL, "&cmd=1", 0); return 1;
+	return 0;
+}
+static int prompt_open(void) { if (!term_give("typeof termCmd=='function'&&termCmd()")) app_open_ex("terminal", NULL, "&cmd=1", 0); return 1; }
+/* 1.6.5 (docs/plan-1.6.5.md Part 18, item 9): Open in Terminal: the folder F ("@dir:" and JSON, termat165.js termAt) in the Terminal that is open, or a new
+   one, as Standard's. F is a string for the page to read, escaped whole, never code */
+static void term_at(const char *f)
+{
+	if (!USER_ID[0] || LOCKED) return;
+	char *e = g_uri_escape_string(f, NULL, FALSE), *js = g_strdup_printf("typeof termAtMsg=='function'&&(termAtMsg(decodeURIComponent('%s')),1)", e);
+	if (!term_give(js)) app_open_ex("terminal", f, NULL, 0);
+	g_free(js); g_free(e);
 }
 static void toast_text(const char *t, const char *b, int ms); static void fget_tt(void *v, const char *k, char *o, size_t n);
 static char TLOG[32][200]; static int TLOG_N;   /* (the last toasts, for the tests' view) */

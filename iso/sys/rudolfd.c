@@ -2530,6 +2530,17 @@ static void spawn_debian(char *const argv[])
 	if (!p) { int n = open("/dev/null", O_RDWR); dup2(n, 0); dup2(n, 1); dup2(n, 2); execv(DEBIAN_BIN, argv); _exit(127); }
 	if (p > 0) waitpid(p, NULL, 0);
 }
+/* 1.6.5: what rudolf-debian says (its errors too), its arguments as they are: no shell */
+static char *debian_out(char *const argv[])
+{
+	str s = {0}; sadd(&s, "%s", ""); int pf[2]; if (pipe2(pf, O_CLOEXEC)) return s.b;
+	pid_t p = fork();
+	if (!p) { int n = open("/dev/null", O_RDWR); if (n >= 0) dup2(n, 0); dup2(pf[1], 1); dup2(pf[1], 2); execv(DEBIAN_BIN, argv); _exit(127); }
+	close(pf[1]); char b[4096]; ssize_t k;
+	while (p > 0 && ((k = read(pf[0], b, sizeof b - 1)) > 0 || (k < 0 && errno == EINTR))) if (k > 0) { b[k] = 0; sadd(&s, "%s", b); }
+	close(pf[0]); if (p > 0) waitpid(p, NULL, 0);
+	return s.b;
+}
 /* 1.6.3: rudolf-debian's own words when it refuses a launch (Wine's loader started with no file says what to choose),
    for the page to show in place of a program's own error. Its stderr goes to a file of ours -- a pipe would wait for
    whatever else still holds it -- and a status other than 0 means it did not start. Answers 1 when it did not. */
@@ -2551,6 +2562,18 @@ static int spawn_debian_why(char *const argv[], char *why, size_t n)
 	unlink(tp);
 	return bad ? 1 : 0;
 }
+/* 1.6.5 (docs/plan-1.6.5.md Part 18, item 9: File Explorer's Open in Terminal): the folder in term/open's body, B, as Debian names it (OUT). Only where
+   Debian's user is at home already: the signed-in account's own folder, by either of its names (rudolfd-users.inc); without a Linux user of its own, the
+   folders rudolfd binds for Linux apps. 0: not one of those, or not a plain whole path (no "." or "..", no empty name). Whether it is there, and may be
+   opened, the kernel says when Debian's user goes there. Any other byte is a name's: nothing here goes through a shell */
+static int au_term_dir(const char *in, char *out, size_t n);   /* rudolfd-users.inc */
+static int term_folder(const char *b, size_t bn, char *out, size_t n)
+{
+	char in[PATH_MAX]; if (!bn || bn >= sizeof in || b[0] != '/' || memchr(b, 0, bn)) return 0;
+	memcpy(in, b, bn); in[bn] = 0;
+	for (const char *s = in; *s; ) { size_t l = strcspn(++s, "/"); if (!l || (l == 1 && s[0] == '.') || (l == 2 && s[0] == '.' && s[1] == '.')) return 0; s += l; }
+	return au_term_dir(in, out, n);
+}
 static void api_term(struct req *r, const char *what)
 {
 	if (access(DEBIAN_BIN, X_OK)) { reply_err(r->fd, 404, "this Rudolf OS has no Linux terminal"); return; }
@@ -2558,8 +2581,10 @@ static void api_term(struct req *r, const char *what)
 		static const char A[] = "abcdefghijklmnopqrstuvwxyz0123456789"; char id[16]; unsigned char rb[12];
 		int f = open("/dev/urandom", O_RDONLY | O_CLOEXEC); if (f < 0 || read(f, rb, sizeof rb) != sizeof rb) { if (f >= 0) close(f); reply_err(r->fd, 500, "no randomness"); return; } close(f);
 		for (int i = 0; i < 12; i++) id[i] = A[rb[i] % 36]; id[12] = 0;
-		char cmd[200]; snprintf(cmd, sizeof cmd, DEBIAN_BIN " pty %s 2>&1", id);
-		char *o = run_out(cmd); trim(o);
+		/* (1.6.5: the folder to start in, the body; one argument of rudolf-debian's, no shell between) */
+		char dir[PATH_MAX + 16] = ""; if (r->blen && !term_folder(r->body, r->blen, dir, sizeof dir)) { reply_err(r->fd, 409, "Linux cannot reach this folder"); return; }
+		char a0[] = "rudolf-debian", a1[] = "pty", a3[] = "--cwd"; char *argv[] = { a0, a1, id, *dir ? a3 : NULL, dir, NULL };
+		char *o = debian_out(argv); trim(o);
 		if (strcmp(o, id)) { reply_err(r->fd, 500, *o ? o : "the terminal did not start"); free(o); return; }
 		free(o); str s = {0}; sadd(&s, "{\"ok\":true,\"id\":\"%s\"}", id); reply_json(r->fd, &s); return;
 	}

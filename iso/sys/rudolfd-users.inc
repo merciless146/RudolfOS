@@ -582,6 +582,24 @@ static int au_home_rel(const char *p, const char **rel)
 	free(ev); return ok;
 }
 
+/* 1.6.5 (Open in Terminal: rudolfd.c term_folder, which looked at IN's names): IN, a folder of the signed-in account's by either of its names
+   (HOME_ROOT/ID, its Linux user's HOME) or that folder itself, as Debian names it. Debian's home is the account's whole folder while its Linux user is
+   there (rudolf-debian acct_mode, the same file); else only the folders rudolfd binds for Linux apps are in it (HOME_BIND) */
+static int au_term_dir(const char *in, char *out, size_t n)
+{
+	char *ev = au_on ? slurp(AU_ENV, NULL) : NULL, *h = ev ? strstr(ev, "\nHOME=") : NULL, *cur = slurp(HOME_SESSION, NULL); int ok = 0;
+	char own[400] = ""; if (cur) trim(cur); if (cur && home_acct_ok(cur)) snprintf(own, sizeof own, "%s/%s", home_root, cur);
+	if (h) {
+		h += 6; h[strcspn(h, "\n")] = 0; const char *top[2] = { own, h };
+		for (int i = 0; i < 2 && !ok; i++) { size_t l = strlen(top[i]); if (l > 1 && !strncmp(in, top[i], l) && (!in[l] || in[l] == '/')) ok = (size_t)snprintf(out, n, "/home/rudolf%s", in + l) < n; }
+	} else {
+		char w[PATH_MAX + 2]; size_t l = strlen(in);
+		if (!strncmp(in, "/home/rudolf/", 13)) { for (int i = 0; HOME_BIND[i] && !ok; i++) { size_t bl = strlen(HOME_BIND[i]); if (!strncmp(in + 13, HOME_BIND[i], bl) && (!in[13 + bl] || in[13 + bl] == '/')) ok = (size_t)snprintf(out, n, "%s", in) < n; } }
+		else if (l + 1 < sizeof w) { snprintf(w, sizeof w, "%s/", in); if (home_linux_path(w, out, n) && strlen(out) + 1 < n) { out[strlen(out) - 1] = 0; ok = 1; } }
+	}
+	free(ev); free(cur); return ok;
+}
+
 /* GET accounts/users: each account's Linux user (System health) */
 static void api_account_users(struct req *r)
 {
