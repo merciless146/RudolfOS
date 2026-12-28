@@ -103,11 +103,13 @@ try:
     for load in LOADS:
         for s in SCHEDS: out(f"{load:6} {s:12} | {f(g2(load, s, lambda d: d['start_s'])):>26} | {f(g2(load, s, lambda d: d['folder_s']), 2):>26} | {f(g2(load, s, lambda d: [x[0] for x in d['save_ms']]), 0):>18} {f(g2(load, s, lambda d: [x[2] for x in d['save_ms']]), 0):>18} | {f(g2(load, s, lambda d: [d['load_mb_s']]))}")
     ok('4. every turn went through, with the scheduler it was for', len(T) == len(LOADS) * len(SCHEDS) * ROUNDS and all(d['whole'] and d['set'] and len(d['start_s']) == len(d['folder_s']) == len(d['save_ms']) == 2 for d in T), [d for d in T if not d['whole'] or not d['set']])
-    # What held in every turn of the run in docs/latency-1.6.5.md, with room: the folder at least twice as soon, a program while something copies or writes a quarter sooner
-    # (medians), and what BFQ takes for it: at most a quarter of what the other program gets done
+    # What held in both runs of docs/latency-1.6.5.md, with room (medians): the folder in half the time, a program while something copies or writes a quarter sooner, and
+    # what BFQ takes for it: at most a quarter of what the other program gets done. Not every single time: one folder of 24 took 7.8 s with BFQ too (beside a copy), so
+    # one slow one in a run is said and not failed, two are
     if SCHEDS == ['mq-deadline', 'bfq'] and T:
         P = lambda load, s, k: g2(load, s, lambda d: d[k]); busy = [l for l in LOADS if l != 'idle']
-        ok('5. with BFQ a folder opens in half the time while another program uses the disk, every time', all(max(P(l, 'bfq', 'folder_s')) * 2 <= min(P(l, 'mq-deadline', 'folder_s')) for l in busy if l != 'scan') and all(mid(P(l, 'bfq', 'folder_s')) * 1.5 <= mid(P(l, 'mq-deadline', 'folder_s')) for l in busy), T)
+        late = [(l, x) for l in busy for x in P(l, 'bfq', 'folder_s') if x >= min(P(l, 'mq-deadline', 'folder_s'))]; out('folders as slow with BFQ as without:', late or 'none')
+        ok('5. with BFQ a folder opens in half the time while another program uses the disk (medians), and one at most is as slow as without', len(late) <= 1 and all(mid(P(l, 'bfq', 'folder_s')) * 2 <= mid(P(l, 'mq-deadline', 'folder_s')) for l in busy), T)
         ok('6. ...a program starts sooner while another copies or writes, and none starts later by more than a fifth', all(mid(P(l, 'bfq', 'start_s')) <= mid(P(l, 'mq-deadline', 'start_s')) * (.75 if l in ('copy', 'write') else 1.2) for l in LOADS), T)
         ok('7. ...the other program gets at least three quarters as much done', all(mid([d['load_mb_s'] for d in T if d['load'] == l and d['sched'] == 'bfq']) >= .75 * mid([d['load_mb_s'] for d in T if d['load'] == l and d['sched'] == 'mq-deadline']) for l in busy), T)
 except RuntimeError as e: ok('the run went on: ' + str(e), False)

@@ -65,15 +65,15 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **Installing Rudolf OS beside Windows works.** It downloaded everything and then refused with no reason given; nothing on the disk was changed. If it ever refuses now, it says why.
 - Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
 - Security: **On the Native desktop, an app that opens a window while the screen is locked no longer gets what you type there**, so your password goes to the lock screen alone, and no app's window lies over it. The computer also no longer goes to sleep with your desktop still on the screen.
-- Fixed: **On a computer with a hard disk that turns, programs start and folders open much sooner while something else is copying or saving a large file.** The copy itself takes a little longer. Nothing changes on an SSD.
+- Fixed: **On a computer with a hard disk that turns, programs start and folders mostly open much sooner while something else is copying or saving a large file.** The copy itself takes a little longer. Nothing changes on an SSD.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 - **BFQ on disks that turn** (plan-1.6.5 Part 6, item 6; `iso/kconfig.sh` IOSCHED_BFQ, without its memory groups; `90-rudolf.rules`): a disk inside the computer that says it
   turns is shared out by BFQ from the start on; an SSD, an NVMe disk, a USB drive and a kernel without BFQ keep the kernel's own choice. Measured in QEMU with the system on a
-  model of a 7200 rpm disk (`slowdisk165.c`, `disk165_q.py`, `disk165-check.yml`), against mq-deadline in turns: while a file is copied Chromium starts in 11.8 s (32.7) and a folder
-  of 48 pictures is read in 0.8 s (6.4); while one is written 22.0 (59.6) and 0.7 (16.9). The copy gets 15 % less done, the writing 10 %; with the disk idle Chromium
-  starts in 4.8 s (4.5). The kernel is 27 KB larger. Not tried on a real disk. USB autosuspend and a boost on input were looked at: nothing changed (docs/latency-1.6.5.md).
+  model of a 7200 rpm disk (`slowdisk165.c`, `disk165_q.py`, `disk165-check.yml`), against mq-deadline in turns, medians of two runs: while a file is copied Chromium starts in 15.0 s (31.5) and a folder
+  of 48 pictures is read in 0.8 s (6.4; one of eight took 7.8 with BFQ too); while one is written 22.7 (57.6) and 0.7 (16.9). The copy or the writing gets 8 to 15 % less done; with the
+  disk idle Chromium starts in 4.5 s (4.3). The kernel is 27 KB larger. Not tried on a real disk. USB autosuspend and a boost on input were looked at: nothing changed (docs/latency-1.6.5.md).
 - **Archive Manager's Remove leaves empty folders alone** (arctree165.js T.removing). Taking one ticked file out of a ZIP took every empty folder in it out
   too: a folder without files counted as one with all its files ticked. A folder that has an empty folder in it stays as well; it goes only when nobody could miss
   anything. arctree165_t.js 17b, which fails without the mend.

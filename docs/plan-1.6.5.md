@@ -133,7 +133,8 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    (two runs, every turn); slow letters and Start menus are sooner in most turns, not in all; the programs beside it lose about 1 % at most. **`preempt=full`: measured and left out**,
    no gain. Numbers in `docs/latency-1.6.5.md`. The compositor's small real-time slice waits for the compositor (Part 11). **BFQ on
    spinning disks: built** (task LC, `lag165-disk`; the kernel and `90-rudolf.rules`, `disk165_q.py`): on a model of a 7200 rpm disk in QEMU, while another program copies, a
-   large program starts in 12 s instead of 33 and a folder opens in 0.8 s instead of 6.4; the copy is 15 % slower, and a start with the disk idle 0.3 s later. Not tried on a
+   large program starts in 15 s instead of 32 and a folder opens in 0.8 s instead of 6.4 (medians of two runs; one folder of eight was as slow as before); the copy is 8 to 15 % slower,
+   and a start with the disk idle 0.2 to 0.3 s later. Not tried on a
    real disk. **USB autosuspend: nothing to change** for keyboards and mice on a cable or a receiver (Linux leaves them on); a Bluetooth mouse's adapter may sleep: to be looked at on real
    hardware. **The processor's boost on input: not built**, it cannot be measured without real hardware. **Still to do:** zram and swap (tuned and measured in 1.6.1; to be
    looked at with the native desktop).
