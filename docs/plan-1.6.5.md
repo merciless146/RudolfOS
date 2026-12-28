@@ -2117,7 +2117,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
    copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
    sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.
-   - a. **Built** (task FT, 2026-12-27, branch ft165-pause): `desktop/xpause165.js` (xpJob, a gate at which every copy and move waits), called by `xfer61.js`, `xsame165.js`, `xswap165.js`,
+   - a. **Merged** 2026-12-28 (#1626, with #1631; read by a fresh Claude session before) (task FT, branch ft165-pause): `desktop/xpause165.js` (xpJob, a gate at which every copy and move waits), called by `xfer61.js`, `xsame165.js`, `xswap165.js`,
      `files25.js` and `deskxfer61.js`. No request of rudolfd's is changed: a large file is read on with a Range, and fs/write's pieces are what they were.
    - b. **Where it stops:** a file on its way to a drive, after the piece in hand (8 MB or a little more, as the engine hands them over); one on its way into the home, where the reading is; up to 8 MB
      from drive to drive, after that file; within the home, between two files, or after up to 32 that replace others. Nothing is held open meanwhile, no request, no file, no lock on the save. What was put
