@@ -38,6 +38,17 @@ Agents' time costs money, Claude's especially; waiting must not spend it.
   **The hardware checks** that wait on the owner's computers go to one Claude Code session of their own, in a
   conversation with the owner (the owner, 2026-11-29): its brief is [docs/hardware-session.md](docs/hardware-session.md).
   Freebuff may also use the development link (the owner, 2026-12-04), under the rules for it below.
+- **Who tests a release** (the owner, 2026-12-28):
+  1. **GitHub**, on every beta: the programs of [docs/keeps-working.md](docs/keeps-working.md) that a virtual machine can try.
+     Until that starts by itself, the session that reports a build as ready starts "OpenGL for Linux apps" (`gl-check.yml`)
+     once on `main` with that release's serial; it publishes nothing.
+  2. **Claude Code**, in the hardware session with the owner: the release test on a real computer, before each stable release
+     and before a beta that changes the kernel, graphics, sound or security is recommended for daily use.
+  3. **Freebuff**, in a conversation with the owner, read-only: a computer's logs read and compared from one beta to the next.
+     It says so when it runs on the computer it reads, since it is then part of what is measured.
+  4. **A regular Claude session** finds the cause of what they find and mends it. It does not pass its own work: the release
+     test is done by a session that wrote none of the changes in it, where there is one.
+  The owner judges what only a person can: sound, touch, the picture during a restart.
 - Every pull request's base is `main` (or `kryptonite` for WendigOS's held work), never another work branch: merging a
   PR into a work branch puts nothing in `main`.
 
@@ -110,6 +121,17 @@ followed by the session's link when the session gives one.
 A session run by another agent (Freebuff, Codex, an agent of your own) ends its commit with that agent's own
 `Co-Authored-By:` trailer and its PR body with that agent's own line, in the same places. Another agent never signs as
 Claude.
+
+## What worked keeps working
+The owner, 2026-12-28; the kernel's own rule ("we do not break userspace"), for all of Rudolf OS. **An update never breaks a
+program, a file or a saved setting that worked before it.**
+- **If it does, it is a fault of the update**, whatever the program did wrong, and it is mended before stable.
+- **A deliberate break** (for security, or because something is taken away) needs the owner's word before the merge, a line in
+  the CHANGELOG's short list that says what stops working and what to do instead, and, where it can be had, a way for the old
+  to go on (as old `C:\` paths still open the same files). The pull request says "Breaks:" and what, near its top.
+- **No protection is weakened for it.** Where the two meet, the owner decides.
+- **A change to a sandbox, a filter, permissions, accounts, the display, or where files are kept** is tried with the programs of
+  [docs/keeps-working.md](docs/keeps-working.md) it can reach, before its pull request, and the body says which were tried.
 
 ## Rudolf OS's own rules
 - **The native desktop:** "Rudolf OS on the native desktop should appear and function exactly as it does in Chromium

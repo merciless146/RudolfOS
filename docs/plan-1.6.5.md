@@ -2187,6 +2187,20 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
 - **Owner's checklist (the ThinkPad, a beta with each):** Ctrl+H in the home, and that .ssh and the keyring's files stay locked; the free
   space the status line says against Settings › Storage; the path's buttons with the touchpad; the toolbar in a half-screen window.
 
+### Part 19. What worked keeps working: tried on every beta by GitHub (the owner, 2026-12-28: "Yes, write the PR with that split")
+The rule is in AGENTS.md, the list in docs/keeps-working.md. On a finished release, `gl-check.yml` (`t160g_t.py`) tries a Flatpak
+app, a Debian program and SuperTuxKart already, when someone starts it. What is missing:
+1. **A 32-bit Windows program**: Debian's Wine with its 32-bit parts in that test's Debian, and a small program built here (as
+   `fixtures/winbox163.c` is) started the way the desktop starts one, as the account; its window drawn, and a file written and read.
+2. **The Debian terminal** with one command, **an AppImage** kept in the Start menu, and **a Library app** installed and opened.
+3. **What was there before the update**: an account made on stable, with files, settings, icons and Start menu entries, then the
+   beta put on as an update does it, and each compared.
+4. **Started by itself** after each beta build, with one line of result for each row; a red row never stops the build, and is
+   named in the report to the owner.
+
+Tests: each row is shown to fail when what it guards is taken out (for item 1, 32-bit programs refused).
+**Status:** not begun. Items 1 to 3 suit Freebuff, with a review by Claude; item 4 touches the release workflow, so it is Claude's.
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner
