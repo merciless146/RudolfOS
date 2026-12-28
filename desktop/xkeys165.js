@@ -46,12 +46,12 @@ function xkKit(W,A){const {q,P,T}=A;let buf='',bufT=0,held=0,acted=false,wasAt='
  function after(pn,L,i,how){A.mark(pn);show(pn,L.key(i),i);sync(pn);if(S.sr)said(pn,L,i,how)}
  function said(pn,L,i,how){try{srSpeak(L.name(i)+(how=='see'||how=='space'?', '+T_(pn.sel.has(L.key(i))?'selected':'not selected'):how?', '+xlT('{n} selected',{n:pn.sel.size}):''))}catch(e){}}
  /* the row in view, below the headings that stay at the top (scrollIntoView put it under them) */
- function show(pn,k,i){const b=boxOf(pn),r=A.row(pn,k);if(!b||!r)return;if(!i&&!r.previousElementSibling){b.scrollTop=0;return}
+ function show(pn,k,i){const b=boxOf(pn),r=A.row(pn,k);if(!b||!r)return;if(!i&&(!r.previousElementSibling||r.previousElementSibling.classList.contains('xgh'))){b.scrollTop=0;return}   /* (a group's heading above the first: seen too) */
   const z=b.offsetHeight?b.getBoundingClientRect().height/b.offsetHeight||1:1,h=b.querySelector('thead th'),bt=b.getBoundingClientRect().top+b.clientTop*z,q0=r.getBoundingClientRect(),up=(q0.top-bt)/z-(h?h.offsetHeight:0),dn=(q0.bottom-bt)/z-b.clientHeight;
   if(up<0||q0.height/z>b.clientHeight)b.scrollTop+=up;else if(dn>0)b.scrollTop+=dn}
  /* the icon views' columns, and the desktop's own shortcuts before the files (they are cells too, and the keys pass over them) */
  function shape(pn,b){if(!grid(pn))return{c:1,o:0};const g=b.querySelector('.xg');return{c:g?getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length||1:1,o:A.links(pn)}}
- function step(pn,L,i,d,b,far){const n=L.n,{c,o}=shape(pn,b);if(i<0)return 0;const t=i+o+d*c;
+ function step(pn,L,i,d,b,far){const n=L.n,{c,o}=shape(pn,b);if(i<0)return 0;const gs=c>1?A.step(pn,i,d,c,far):undefined;if(gs!==undefined)return gs;const t=i+o+d*c;
   if(t<o)return far?0:i;if(t<o+n)return t-o;return far||Math.floor((i+o)/c)<Math.floor((n-1+o)/c)?n-1:i}
  function page(b){const r=b.querySelector('[data-k]'),h=b.querySelector('thead th'),g=b.querySelector('.xg'),z=b.offsetHeight?b.getBoundingClientRect().height/b.offsetHeight||1:1;if(!r)return 1;
   return Math.max(1,Math.floor((b.clientHeight-(h?h.offsetHeight:0))/(r.getBoundingClientRect().height/z+(g?parseFloat(getComputedStyle(g).rowGap)||0:0)))-1)}
@@ -95,10 +95,11 @@ function xkKit(W,A){const {q,P,T}=A;let buf='',bufT=0,held=0,acted=false,wasAt='
  /* the window brought to the front by its title bar, Alt+Tab or the taskbar: its list has the keyboard, not the window behind it, nor nothing */
  {const f=W.focus;W.focus=(...a)=>{const r=f(...a);setTimeout(()=>{if(!W.el.isConnected||W.min||!front()||document.querySelector('.rmodal,.ctx'))return;const w=document.activeElement&&document.activeElement.closest('.win');if(none()||w&&w!==W.el)quiet(toList)},0);return r}}
  /* ---- the keyboard kept over a redraw: which part had it, before; the same part after (a place opened from the sidebar: its list) */
- function hold(){if(held)return()=>{};const f=document.activeElement,mine=!!f&&f!==document.body&&W.el.contains(f),side=mine&&f.closest('.xside'),lab=side&&(f.closest('.xsh,.xsi')||{dataset:{}}).dataset.sk;held=1;queueMicrotask(()=>{held=0});   /* (a draw is one piece of work: over by then, whatever became of it) */
+ function hold(){if(held)return()=>{};const f=document.activeElement,mine=!!f&&f!==document.body&&W.el.contains(f),side=mine&&f.closest('.xside'),lab=side&&(f.closest('.xsh,.xsi')||{dataset:{}}).dataset.sk,gh=mine&&A.held(f);held=1;queueMicrotask(()=>{held=0});   /* (a draw is one piece of work: over by then, whatever became of it) */
   return()=>{held=0;const now=ti()+place(P()),went=now!==wasAt;wasAt=now;T().panes.forEach(pn=>{left(pn);sync(pn)});if(!W.el.isConnected)return;
    /* (a question's own window, closed: what had the keyboard is gone, and this window is the one in front) */
    if(!mine){if(none()&&XKF&&!XKF.isConnected&&front())quiet(toList);return}if(f.isConnected&&!(side&&none()))return;   /* (a folder of the sidebar's tree is put back as it was, without the keyboard) */
+   if(gh&&!went){let r=false;quiet(()=>{r=gh()});if(r)return}   /* (a group's heading had it: xgroup165.js) */
    if(!side||went||acted)return quiet(toList);
    /* (the drives' rows come when rudolfd has answered) */
    const back=n=>{const a=document.activeElement;if(!W.el.isConnected||a&&a!==document.body)return;const x=[...q('.xside').querySelectorAll('.xsh,.xsi')].find(r=>r.dataset.sk===lab);if(x)quiet(()=>x.focus({preventScroll:true}));else if(n)setTimeout(()=>back(n-1),150);else quiet(toList)};back(8)}}
