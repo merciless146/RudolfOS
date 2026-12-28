@@ -55,8 +55,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **File Explorer can be used by keyboard alone.** Opening a folder no longer leaves the keys dead until you click. Home, End, Page Up and Page Down move in the list, Shift selects everything you pass, typing the first letters of a name jumps to it, and Help lists the rest.
 - New: **File Explorer's address is a row of buttons**, one for each folder you are in: click one to go there, or the › after it to choose another folder beside it. Click the empty end of the address, or press Ctrl+L, to type one as before.
 - Changed: **File Explorer's toolbar stays on one line and shows what you can do.** A button that cannot act just now is grey, and says why when you press it. In a narrower window the words give way to the icons, and what has no room is under ⋯. Upload and Download are now Copy in from… and Copy out to…, in the same menu and the right-click menu, and Copy out to… asks which folder.
+- New: **File Explorer can show a folder in groups, and its icons larger or smaller.** Choose type, date or size under Group by in the sort list, or right-click an empty place, and click a group's heading to fold it away; each folder keeps its own. The slider at the bottom right sizes the icons and thumbnails, as do Ctrl with the mouse wheel and Ctrl with + and -.
 - Fixed: **Exporting files to a folder from File Explorer no longer replaces a file of the same name there without a word**, and the files keep their names as they are.
-- New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. So far this is for your own folders; on a USB stick or another drive both are kept, as before.
 - New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. It asks the same way on a USB stick, another drive, a network folder, a phone, a cloud, and for Upload; where there is no Trash it says first that the old file would be gone for good.
 - Fixed: **Copying and moving in File Explorer no longer loses files.** A folder with more than 64 folders in it is copied whole from a drive. What you move from a drive into your home stays on the drive until it is saved, even when the disk is full. A folder called Documents is kept beside your own Documents instead of being mixed into it, and a text in an older encoding arrives unchanged.
 - Fixed: **Upload onto a USB stick or another drive no longer replaces a file of the same name without a word**, nor does a large file dropped on a folder that was not opened yet. The old file was lost for good.
@@ -67,6 +67,14 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **File Explorer's groups and the size of its icons** (plan-1.6.5 Part 18, item 6; desktop/xgroup165.js, desktop/xsize165.js). Group by nothing (at
+  first), type, date or size, in the sort list's lower half and in the menu of an empty place; kept for each folder with its folded groups
+  (`bd95xgrp:ID`), and taken along by "Use this order for all folders". The headings are rows of the list: `xbig165.js` counts in lines now, each of an
+  icon row's or a heading's height. What is folded away is never selected; a new file opens its group; a search in the folder shows them all. The
+  keyboard: Tab to the headings, Up, Down, Home, End, Enter, Space, Left, Right; the arrows in the icon views go over them by the column. The icons from 60 to
+  300 % (`bd95xico:ID`) by a slider in the status line, Ctrl+wheel, Ctrl+plus, minus and 0; what was in view stays there. A thumbnail is made once,
+  at the size it is shown at, and kept (24 million pixels at most) instead of the whole picture for each redraw; it has its column's width now (it was
+  84 pixels in 130), and a picture smaller than its place is not blown up. Rows already made are no longer made again by a scroll in a large folder.
 - **File Explorer's sidebar** (plan-1.6.5 Part 18, item 2; desktop/xside165.js). Places only: Import a folder…, the export (Copy out to… on an installed
   Rudolf OS) and Add a cloud… are in the toolbar's ⋯ and the right-click menus, the Trash is This computer's last row, and why no disc drive is seen is
   the hover text of Drives' heading (devplug's words, as before) and a line in Help. A heading folds its section (`bd95xside:ID`). ▸ opens a place's
@@ -186,9 +194,6 @@ Every change, newest first, for those who build and check Rudolf OS.
   the old address whenever another window changed a file. A folder's own name is never translated in it. xpath165_t.js 41/41, Lite 34/34, Native 36/36 (0.23 % from
   Chromium's picture), in xfer-check.yml.
 - Changed: **On the Native desktop, dragging a window is smoother while other programs keep the computer busy**: what is behind the window is drawn again sooner. The other programs lose next to nothing.
-
-### 1.6.5 in detail
-Every change, newest first, for those who build and check Rudolf OS.
 - **The graphics cards' own nodes are everybody's only while Xorg drives the card** (plan-1.6.5 Part 8; `rudolf-display --cards`, `session`, `90-rudolf.rules`). On the
   software display `/dev/dri/card*` is root's alone, as `/dev/fb0` is; the render nodes stay everybody's, and on the graphics card nothing changes. When Xorg ends by
   itself, a program that still has the card open is ended, and the health log says so if it had taken the card over. `cardnode165_t.sh`; `wm165_t.py`'s part "cards". With it, the X server without root's
@@ -205,9 +210,6 @@ Every change, newest first, for those who build and check Rudolf OS.
   (`xorgless165_t.py`, `xorg165-check.yml`) is in no release. The fence's two open gates (item 2) are met.
 
 - Fixed: **On the Native desktop, Settings no longer goes blank after Reset to defaults or Revert**, or after the mouse's Restore defaults. The settings were changed, but the page was empty until another was opened.
-
-### 1.6.5 in detail
-Every change, newest first, for those who build and check Rudolf OS.
 - **"Use the desktop's compositor", its row in Settings, before there is a compositor** (plan-1.6.5 Part 11, item 4, step 3; task CS). Not shown:
   while `COMP_CORE` (`iso/sys/compswitch.h`) is 0, nothing of it is in rudolf-settings or rudolf-native, byte for byte. Built on
   Native's Display Properties (`iso/sys/apps/settings_comp.c`), in nine languages: on or off at once, how it stands in plain words, and after a

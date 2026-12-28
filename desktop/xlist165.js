@@ -45,7 +45,7 @@ function xlCols(t,keys,fit){const ths=[...t.tHead.rows[0].cells];let W=xlcGet();
  /* (the widths as they are drawn, taken when the first column is sized) */
  const now=()=>{const o=Object.assign({},W);keys.forEach((k,i)=>{if(!t.classList.contains('xcolw')||!o[k])o[k]=Math.max(XLC_MIN,ths[i].offsetWidth)});return o};
  const keep=w=>{W=w;svj(xlcK(),w);document.querySelectorAll('.xp25 .xc table').forEach(x=>{if(x.__xlc)x.__xlc()})};
- ths.forEach((th,i)=>{const k=keys[i],h=document.createElement('i');h.className='xcolh';h.title=T_('Drag to size the column; double-click to fit it');h.setAttribute('aria-hidden','true');th.appendChild(h);
+ ths.forEach((th,i)=>{const k=keys[i],h=document.createElement('i');h.className='xcolh';h.title=T_('Drag to size the column; double-click to fit it');h.setAttribute('aria-hidden','true');h.tabIndex=-1;/* (no stop for Tab: a11y25.js gives one to what is clicked) */th.appendChild(h);
   h.onclick=e=>e.stopPropagation();   /* (never the heading's sort) */
   h.ondblclick=e=>{e.preventDefault();e.stopPropagation();const w=now();w[k]=xlcFit(t,i,fit&&fit(k));keep(w)};
   h.onpointerdown=e=>{if(e.button)return;e.preventDefault();e.stopPropagation();const x0=e.clientX,z=th.offsetWidth?th.getBoundingClientRect().width/th.offsetWidth||1:1,w=now(),w0=w[k];let moved=false,over=false;
@@ -55,7 +55,7 @@ function xlCols(t,keys,fit){const ths=[...t.tHead.rows[0].cells];let W=xlcGet();
    h.onpointermove=mv;h.onpointerup=v=>{mv(v);end()};h.onpointercancel=h.onlostpointercapture=end}})}
 /* the width that shows the whole of column i: the widest of what is made, and of the texts of the rows that are not */
 function xlcFit(t,i,texts){const wide=c=>{const r=document.createRange();r.selectNodeContents(c);const z=c.offsetWidth?c.getBoundingClientRect().width/c.offsetWidth||1:1;return r.getBoundingClientRect().width/z};
- const th=t.tHead.rows[0].cells[i];let m=wide(th)+14,pad=14;const cs=[...t.tBodies[0].rows].filter(r=>!r.classList.contains('xvsp')&&r.cells[i]).map(r=>r.cells[i]);
+ const th=t.tHead.rows[0].cells[i];let m=wide(th)+14,pad=14;const cs=[...t.tBodies[0].rows].filter(r=>!r.classList.contains('xvsp')&&!r.classList.contains('xgh')&&r.cells[i]).map(r=>r.cells[i]);
  if(cs.length){const s=getComputedStyle(cs[0]);pad=parseFloat(s.paddingLeft)+parseFloat(s.paddingRight)+2;let extra=0,g=null;try{g=document.createElement('canvas').getContext('2d');g.font=s.font||`${s.fontWeight} ${s.fontSize} ${s.fontFamily}`}catch(e){}
   for(const c of cs){const w=wide(c);m=Math.max(m,w+pad);if(g&&texts)extra=Math.max(extra,w-g.measureText(c.parentNode.dataset.n||'').width)}
   if(g&&texts&&texts.length>cs.length)for(const x of texts)m=Math.max(m,g.measureText(x).width+(i?0:Math.max(0,Math.min(60,extra)))+pad)}

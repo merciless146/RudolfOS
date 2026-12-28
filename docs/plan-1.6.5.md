@@ -1418,6 +1418,9 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    folded by their headings (`bd95xside:ID`), ▸ and the folders under a place (home/list or fs/list, one level, when opened), Favourites empty with "Drag a
    folder here" and taking a drop, no "Folders on this device" (`mkfiles.py` checks the page's sections, and no longer says rudolf-files draws the
    same). The test to pass: the steps of `iso/qt/shell2/xside165_steps.js`.
+   From Part 18's item 6 (task FX, 2026-12-28): the groups (`bd95xgrp:ID`, their order, their headings by the mouse and the keyboard, nothing folded away selected) and
+   the icons' size (`bd95xico:ID`, its slider, Ctrl+wheel, plus, minus, 0; thumbnails at the size shown, their column's width). The test to pass: the steps of
+   `iso/qt/shell2/xgroup165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
@@ -1961,6 +1964,18 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      Folders first stays as set. A folder of thousands stays as fast: the headings are rows of `xbig165.js`'s list.
    - b. **Size of the icons:** a slider at the status line's right, Ctrl+wheel, Ctrl+plus, Ctrl+minus and Ctrl+0, in the icon and thumbnail
      views; kept per account. Thumbnails are read at the size shown, never bigger than the picture.
+   - **Built (task FX, 2026-12-28, branch fx165-order-groups): with its merge items 2 to 6 are done** (4b was task A2's). `desktop/xgroup165.js`, `desktop/xsize165.js`.
+     - a: the sort list's lower half and "Group by…" in the menu of an empty place (in ⋯ too, when the sort list has no room). `bd95xgrp:<id>`: a folder's grouping and
+       its folded groups; "Use this order for all folders" takes the grouping with it (not to Downloads). Newest and largest first, types A to Z; the other way
+       round when the folder is sorted by the same thing the other way. Two groups the text above does not name, shown only when something is in them: "In the
+       future" (a clock that was wrong) and "Not known" (a folder of the browser-only version). Sizes: folders, over 1 GB, 100 MB to 1 GB, … up to 100 KB, empty files.
+     - What is folded away is not selected and cannot be deleted unseen; what is made or shown there opens its group; a search in the folder shows every group.
+     - Not on a drive, in Recent or in a search (none has an order to choose), nor in a chooser, where a folded group would hide the file looked for.
+     - `xbig165.js` counts in lines, each an icon row's height or a heading's; rows already made stay when the list scrolls (a heading with the keyboard kept it so).
+     - b: 60, 80, 100, 125, 160, 200, 250 and 300 %, one size for both views. A thumbnail had 84 of its column's 130 pixels, higher than wide: it has the column's width.
+       A moving GIF stands still as a thumbnail. **Left:** a picture not read into the page yet, or over 1.5 MB, has no thumbnail, as before.
+     - Tests: `xgroup165_t.js` 54/54 (on main it stops at its first steps), `xgroup165_ci.py` 39/39 (Lite), `native/xgroup165_t.js` 46/46 (Native, 0.09 to 0.24 % of the
+       pixels), in `xfer-check.yml`. A folder of 20,000 files is drawn in 32 to 36 ms (33 before), in groups by type or size 33 to 38, by date 47 to 52; an arrow key 6 to 7 ms.
 7. **A name that is there already: replace, skip or keep both** (added 2026-12-26, with 8 to 10: "Add the items not currently in the plan to the list of work
    to be completed. Send the deficiencies to scheduled tasks"). Today every copy and move keeps both without a word: within the home the new one is
    "A - Copy.txt" (`base_v24.html` uniq), on a drive "A (2).txt" (`xfer61.js` xfRUniq). Nothing is lost, but a folder cannot be brought up to date.
@@ -2127,7 +2142,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
    computer only, the token in the keyring, renewed and given back; "Use my own ID". Reviewed by a fresh Claude session.
    *Status, 2026-12-27 (task SI): steps 1 to 3 of 4, the design, the sign-in itself and "Use my own ID", are merged (#1552, #1579, #1591; reviewed). Step 4, the
-   screens, is built and waits on the merge of its PR; its one switch is off until Part 14 or Part 12 uses a sign-in ("Step 4 as it was built", at Part 14's end).*
+   screens, is merged too (#1627, 2026-12-28); its one switch is off until Part 14 or Part 12 uses a sign-in ("Step 4 as it was built", at Part 14's end).*
 6. **Part 14**, items 2 to 7. Before Dasher: it is smaller, and File Explorer's Cloud is there already.
 7. **Part 12, Dasher**: item 1 with item 8's test server, 3, 4 and 5 (before any real account in a beta), then 6 and 7; 6b
    (end-to-end encryption) last, reviewed by a fresh Claude session: Google's review need not wait for it. Items 5 to 7 of this list come before the speed work because Google's review can only be asked for when both work.
