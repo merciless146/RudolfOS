@@ -131,9 +131,12 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    **The desktop above background work: built** (task LC, `lag165-prio`): the desktop, its pages, the X server and rudolf-display at priority -5
    (`/usr/lib/rudolf/desktop-first`); nothing real-time. With the processors taken, the desktop behind a dragged window is drawn again in 5 to 7 ms instead of 8 to 12
    (two runs, every turn); slow letters and Start menus are sooner in most turns, not in all; the programs beside it lose about 1 % at most. **`preempt=full`: measured and left out**,
-   no gain. Numbers in `docs/latency-1.6.5.md`. The compositor's small real-time slice waits for the compositor (Part 11). **Still to do:** BFQ
-   on spinning disks (it is not in the kernel today), zram and swap (tuned and measured in 1.6.1; to be looked at with the native desktop), USB autosuspend,
-   the processor's boost on input (needs real hardware: QEMU has no frequency driver).
+   no gain. Numbers in `docs/latency-1.6.5.md`. The compositor's small real-time slice waits for the compositor (Part 11). **BFQ on
+   spinning disks: built** (task LC, `lag165-disk`; the kernel and `90-rudolf.rules`, `disk165_q.py`): on a model of a 7200 rpm disk in QEMU, while another program copies, a
+   large program starts in 12 s instead of 33 and a folder opens in 0.8 s instead of 6.4; the copy is 15 % slower, and a start with the disk idle 0.3 s later. Not tried on a
+   real disk. **USB autosuspend: nothing to change** for keyboards and mice on a cable or a receiver (Linux leaves them on); a Bluetooth mouse's adapter may sleep: to be looked at on real
+   hardware. **The processor's boost on input: not built**, it cannot be measured without real hardware. **Still to do:** zram and swap (tuned and measured in 1.6.1; to be
+   looked at with the native desktop).
 7. **Checked where people feel it (the owner's hardware):** typing, dragging windows, the Start menu and a game on the HP desktop
    and the Dell, before and after; the numbers from item 1 alongside.
 - **Who:** Claude (items 1, 2, 4, 6 and the reviews); Freebuff (items 3 and 5). **Order:** 1 first; then 4 and 6 (small and
@@ -1431,6 +1434,9 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    folded by their headings (`bd95xside:ID`), ▸ and the folders under a place (home/list or fs/list, one level, when opened), Favourites empty with "Drag a
    folder here" and taking a drop, no "Folders on this device" (`mkfiles.py` checks the page's sections, and no longer says rudolf-files draws the
    same). The test to pass: the steps of `iso/qt/shell2/xside165_steps.js`.
+   From Part 18's item 6 (task FX, 2026-12-28): the groups (`bd95xgrp:ID`, their order, their headings by the mouse and the keyboard, nothing folded away selected) and
+   the icons' size (`bd95xico:ID`, its slider, Ctrl+wheel, plus, minus, 0; thumbnails at the size shown, their column's width). The test to pass: the steps of
+   `iso/qt/shell2/xgroup165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
@@ -1681,15 +1687,24 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      `_xlfn.SINGLE` for `@`).
    - **Formulas from before** (every `.RSHEET` until now, and what an `.xlsx` does not mark as working through lists) took one value of a list. They are given
      `@` at that place on opening, as Excel does, and so keep their value: `=@A1:A9*2`.
-   - **Built 2026-12-27 (branch `sheet165-spill`), waiting on the owner's merge.** The seven functions with `TRANSPOSE`; every function that wants one value works
+   - **Done 2026-12-27 (#1620, merged).** The seven functions with `TRANSPOSE`; every function that wants one value works
      through a list given in its place (`LIFT`), in any formula; an array formula entered in Excel with Ctrl+Shift+Enter is worked out here too, over the cells
      it was entered in. A list of allowed values can be `=$D$2#`. 192 names; `spreng_ref.py` has 710 new results, LibreOffice gives the same for those it can work out;
      `spreng_t.js`, `sprofa_t.js`. In Excel itself, on Native and Lite: not tried.
    - Not as Excel: a filled cell is not typed or pasted over (Excel lets it, and shows `#SPILL!`); a whole column (`=A:A*2`) fills the used rows alone; at most 500,000 cells for
      one formula; `N` and `T` of a list are `#VALUE!`. A plain `FILTER` or `SORT` in a file that does not mark it fills its cells (Excel shows its first value).
-   - **Next: item 4** (`LET`, `LAMBDA` and those with them).
 4. **`LET` and `LAMBDA`**, with `MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`; a limit on steps and depth, so a formula cannot hang
    the window.
+   - **Built 2026-12-28 (branch `sheet165-lambda`), waiting on the owner's merge.** All of them, and `ISOMITTED`, which goes with `LAMBDA`'s names in brackets. 201 names.
+   - How: the parser tells the names apart (`loc`, `bind`, `call`), so a name is never taken for a cell or a function. A name's value is whatever the formula gives, a range stays a range
+     (`ROWS`, `COUNTIF` and `SUBTOTAL` work on it), and an error is one only where it is used. Such a formula is worked out as lists from the start. A step costs what its formula is long, with the limit
+     there was for one formula (`#NUM!`); calls go 400 deep; a text is at most 32,767 characters inside them.
+   - A function of the workbook's own is a name (Tools, Names) that stands for a `LAMBDA`; it may call itself. A function of Excel's keeps its name: `LET(sum,SUM(A1:A3),SUM(sum,1))`, unless `LET` gives it to a `LAMBDA`.
+   - The rules are from Microsoft's page for each function; without a start, `SCAN` begins with the first value as `REDUCE` does (Microsoft says it of `REDUCE` alone; exceljet.net says 0, which differs only where the step is no sum).
+     The second reader here (LibreOffice 24.2) has none of these functions: the 682 new results are Python's, and the files are compared with ones XlsxWriter makes. In Excel itself, on Native and Lite: not tried.
+   - **Found on the way, in 1.6.4 stable too; mended:** a column where each row reads the one below it showed `#VALUE!` once it was between 1,000 and 3,000 rows long; and, a wrong number without a word, a named range went on reading its old cells after a row was put in (`=SUM(QTY)`), until the file was opened again.
+   - Not as Excel: `c` and `r` may be names in `LET` too (Excel allows them in `LAMBDA` alone); `A1:x`, a range that ends at a name, is not read; about 600,000 steps for one formula.
+   - **Next: item 5** (lists taken apart and put together).
 5. **Lists taken apart and put together:** `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`, `VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`,
    `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND`.
 6. **Trends and statistics:** `FORECAST` (`.LINEAR`), `TREND`, `GROWTH`, `LINEST`, `LOGEST`, `SLOPE`, `INTERCEPT`, `RSQ`, `STEYX`, `PEARSON`, `COVARIANCE.P/.S`,
@@ -1974,6 +1989,18 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      Folders first stays as set. A folder of thousands stays as fast: the headings are rows of `xbig165.js`'s list.
    - b. **Size of the icons:** a slider at the status line's right, Ctrl+wheel, Ctrl+plus, Ctrl+minus and Ctrl+0, in the icon and thumbnail
      views; kept per account. Thumbnails are read at the size shown, never bigger than the picture.
+   - **Built (task FX, 2026-12-28, branch fx165-order-groups): with its merge items 2 to 6 are done** (4b was task A2's). `desktop/xgroup165.js`, `desktop/xsize165.js`.
+     - a: the sort list's lower half and "Group by…" in the menu of an empty place (in ⋯ too, when the sort list has no room). `bd95xgrp:<id>`: a folder's grouping and
+       its folded groups; "Use this order for all folders" takes the grouping with it (not to Downloads). Newest and largest first, types A to Z; the other way
+       round when the folder is sorted by the same thing the other way. Two groups the text above does not name, shown only when something is in them: "In the
+       future" (a clock that was wrong) and "Not known" (a folder of the browser-only version). Sizes: folders, over 1 GB, 100 MB to 1 GB, … up to 100 KB, empty files.
+     - What is folded away is not selected and cannot be deleted unseen; what is made or shown there opens its group; a search in the folder shows every group.
+     - Not on a drive, in Recent or in a search (none has an order to choose), nor in a chooser, where a folded group would hide the file looked for.
+     - `xbig165.js` counts in lines, each an icon row's height or a heading's; rows already made stay when the list scrolls (a heading with the keyboard kept it so).
+     - b: 60, 80, 100, 125, 160, 200, 250 and 300 %, one size for both views. A thumbnail had 84 of its column's 130 pixels, higher than wide: it has the column's width.
+       A moving GIF stands still as a thumbnail. **Left:** a picture not read into the page yet, or over 1.5 MB, has no thumbnail, as before.
+     - Tests: `xgroup165_t.js` 54/54 (on main it stops at its first steps), `xgroup165_ci.py` 39/39 (Lite), `native/xgroup165_t.js` 46/46 (Native, 0.09 to 0.24 % of the
+       pixels), in `xfer-check.yml`. A folder of 20,000 files is drawn in 32 to 36 ms (33 before), in groups by type or size 33 to 38, by date 47 to 52; an arrow key 6 to 7 ms.
 7. **A name that is there already: replace, skip or keep both** (added 2026-12-26, with 8 to 10: "Add the items not currently in the plan to the list of work
    to be completed. Send the deficiencies to scheduled tasks"). Today every copy and move keeps both without a word: within the home the new one is
    "A - Copy.txt" (`base_v24.html` uniq), on a drive "A (2).txt" (`xfer61.js` xfRUniq). Nothing is lost, but a folder cannot be brought up to date.
@@ -2090,7 +2117,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
    copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
    sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.
-   - a. **Built** (task FT, 2026-12-27, branch ft165-pause): `desktop/xpause165.js` (xpJob, a gate at which every copy and move waits), called by `xfer61.js`, `xsame165.js`, `xswap165.js`,
+   - a. **Merged** 2026-12-28 (#1626, with #1631; read by a fresh Claude session before) (task FT, branch ft165-pause): `desktop/xpause165.js` (xpJob, a gate at which every copy and move waits), called by `xfer61.js`, `xsame165.js`, `xswap165.js`,
      `files25.js` and `deskxfer61.js`. No request of rudolfd's is changed: a large file is read on with a Range, and fs/write's pieces are what they were.
    - b. **Where it stops:** a file on its way to a drive, after the piece in hand (8 MB or a little more, as the engine hands them over); one on its way into the home, where the reading is; up to 8 MB
      from drive to drive, after that file; within the home, between two files, or after up to 32 that replace others. Nothing is held open meanwhile, no request, no file, no lock on the save. What was put
@@ -2168,7 +2195,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
    computer only, the token in the keyring, renewed and given back; "Use my own ID". Reviewed by a fresh Claude session.
    *Status, 2026-12-27 (task SI): steps 1 to 3 of 4, the design, the sign-in itself and "Use my own ID", are merged (#1552, #1579, #1591; reviewed). Step 4, the
-   screens, is built and waits on the merge of its PR; its one switch is off until Part 14 or Part 12 uses a sign-in ("Step 4 as it was built", at Part 14's end).*
+   screens, is merged too (#1627, 2026-12-28); its one switch is off until Part 14 or Part 12 uses a sign-in ("Step 4 as it was built", at Part 14's end).*
 6. **Part 14**, items 2 to 7. Before Dasher: it is smaller, and File Explorer's Cloud is there already.
 7. **Part 12, Dasher**: item 1 with item 8's test server, 3, 4 and 5 (before any real account in a beta), then 6 and 7; 6b
    (end-to-end encryption) last, reviewed by a fresh Claude session: Google's review need not wait for it. Items 5 to 7 of this list come before the speed work because Google's review can only be asked for when both work.

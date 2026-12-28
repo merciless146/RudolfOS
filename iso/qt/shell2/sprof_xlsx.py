@@ -21,7 +21,7 @@ F = {
     'E11': ('_xlfn.STDEV.S(B2:B5)', 3.1091263510296048), 'E12': ('_xlfn.LET(_xlpm.x,B2,_xlpm.y,B3,_xlpm.x*_xlpm.y+LEN("x"))', 29),
     'E13': ('_xlfn.BRANDNEW(B2)', 'new'), 'E14': ('B2*Rate', 0.32), 'E15': ('SUM(Total)', 22),
     'E16': ('_xlfn.XLOOKUP("none",A2:A5,B2:B5)', {'e': '#N/A'}), 'E17': ('Tbl[[#Totals],[Qty]]', 22), 'E18': ('LOOKUP(3,{1,2,3},{TRUE,FALSE,TRUE})', True),
-    'E19': ('SUMPRODUCT((C2:C5="east")*B2:B5)', 15), 'E20': ('_xlfn.LAMBDA(_xlpm.a,_xlpm.a+1)(B2)', 5),
+    'E19': ('SUMPRODUCT((C2:C5="east")*B2:B5)', 15), 'E20': ('_xlfn.LAMBDA(_xlpm.a,_xlpm.a+1)(B2)', 5, 't="array" ref="E20"', 'cm="1"'),
     'G2': ('_xlfn._xlws.SORT(_xlfn.UNIQUE(A2:A5))', 'Apples', 't="array" ref="G2:G4"', 'cm="1"'),
     'H2': ('SUM(B2:B5*(C2:C5="east"))', 15, 't="array" ref="H2"', ''),
     'I2': ('B2:B4*2', 8, 't="array" ref="I2:I4"', ''),
