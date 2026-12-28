@@ -733,15 +733,29 @@ section 18 the choices for the owner to overrule. The design is merged (#1583). 
 21 checks; merged, #1595). The switch and its fall-back are task CS's (merged).
 **The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21. **No build has it yet**: `COMP_CORE` stays 0, and
 rudolf-native is main's, byte for byte. Next: pull request 3, full-screen windows and games left alone by it, monitors and sizes, in QEMU; with it `COMP_CORE` becomes 1: there, off, and the row in Settings.
-**Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`):** `iso/qt/native/comppics165_t.js`
-run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments), in
-`.github/workflows/comppics165-check.yml` for 1920x1080 and 1366x768, light and dark (four jobs, pictures kept 7 days, no
-recordings committed). It measures Chromium's Fade and Zoom stills at seven moments (three runs, worst difference) and pace
+**Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`, follow-up `fb165-comp-pictures-fix`):** `iso/qt/native/comppics165_t.js`
+run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments). Its
+workflow YAML (`.github/workflows/comppics165-check.yml`, already in main after #1609) is in this pull request's body for the owner
+to add or update, because the push token has no `workflow` scope; it runs 1920x1080 and 1366x768, light and dark (four jobs,
+pictures kept 7 days, no recordings committed). Native stills each start a fresh Native and pace uses one Native for the whole
+suite, so a closed or minimized window is not carried into the next case. A pace kind passes when its changed frames are within
+2 frames of Chromium's mean, its whole length is within 50 ms (three frames of the 60 fps recording) of Chromium's mean and
+its longest stop is no longer than Chromium's worst + 1 frame; `fade/cls`, `fade/max`, `fade/s2s`, `zoom/max` and
+`zoom/s2s` wait in every environment, and `WAIT_PACE_ENV` holds the short, genuinely variable kinds that differ on one
+screen or theme only (1920x1080 light: `fade/c2c`, `fade/ctx`, `fade/min`, `fade/pop`, `fade/res`, `fade/smc`, `fade/smo`,
+`zoom/c2c`, `zoom/cls`, `zoom/min`, `zoom/pop`, `zoom/res`, `zoom/smc`, `zoom/smo`; 1920x1080 dark: `fade/c2c`, `fade/ctx`, `fade/min`, `fade/pop`,
+`fade/res`, `fade/smo`, `zoom/c2c`, `zoom/cls`, `zoom/min`, `zoom/pop`, `zoom/res`, `zoom/smc`, `zoom/smo`; 1366x768 light: `fade/c2c`,
+`fade/ctx`, `fade/min`, `fade/res`, `fade/smo`, `zoom/c2c`, `zoom/cls`, `zoom/min`, `zoom/pop`, `zoom/res`; 1366x768 dark: `fade/c2c`,
+`fade/ctx`, `fade/min`, `fade/res`, `zoom/c2c`, `zoom/cls`, `zoom/ctx`, `zoom/min`, `zoom/res`, `zoom/smc`). A listed pace
+kind waits whether or not a single recording falls inside the rule (its run-to-run spread is larger than the rule; the log
+says "matches this run"; `COMP165=1` still forbids its WAIT); a still or other listed case that passes still says "passes
+now, take it off the list" and fails. It measures Chromium's Fade and Zoom stills at seven moments (three runs, worst difference) and pace
 (one 60 fps recording per kind, five runs, spread of changed frames, longest stop and whole length); shadows and see-through at
 rest; a pop-up replaced by another (volume, network, clock; two right-click menus) frame by frame; and Native only: Print Screen,
 full-screen opening and closing, and the lock screen with windows, menu and toast open. Native is compared with `same_t.js`
-tolerance and the 2 % limit, never looser, and gives PASS, FAIL or WAITS ("waits for the compositor"); a listed WAITS that passes
-says "passes now, take it off the list" and fails, and a passing case that stops passing fails; `COMP165=1` starts Native with
+tolerance and the 2 % limit, never looser, and gives PASS, FAIL or WAITS ("waits for the compositor"); a listed still or other WAITS that passes
+says "passes now, take it off the list" and fails (a listed pace kind waits even when one recording matches), and a passing
+case that stops passing fails; `COMP165=1` starts Native with
 `RUDOLF_NATIVE_COMP=1` and nothing may WAIT. What waits now: Fade and Zoom stills at the listed moments where Native has no
 compositor (the lists `WAIT_STILL` and `WAIT_STILL_ENV` in the test), Fade/Zoom pace where Native's timing differs (`WAIT_PACE_BASE`
 and `WAIT_PACE_ENV`), three text-moved cases (`a2/menu-text-moved`, `a2/start-text-moved`, `a2/popup-text-moved`), both pop-up
