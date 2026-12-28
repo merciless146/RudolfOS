@@ -33,6 +33,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: disk165-kernel, retention-days: 3, path: "kout/vmlinuz\nkout/modules.sfs\nkout/config.txt"}
   disk:
+    if: github.event.action != 'closed'
     needs: kernel
     runs-on: ubuntu-24.04
     strategy: {fail-fast: false, matrix: {loads: ['idle copy', 'write scan']}}
