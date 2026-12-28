@@ -43,7 +43,7 @@ jobs:
         if: always()
         run: |
           sh iso/qt/host/poll165_t.sh | tee host-poll.txt
-          git fetch -q --depth 1 origin main && git show FETCH_HEAD:iso/sys/rudolf-native.c > iso/sys/rudolf-native-main.c
+          git fetch -q --depth 1 origin main && mkdir -p main-src && git archive FETCH_HEAD iso/sys | tar -x -C main-src   # (with its own native-*.inc: this tree's may not have what main's calls)
           B() { gcc -O2 -w -o $1 $2 $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; }
           B native-main iso/sys/rudolf-native-main.c; B native-this iso/sys/rudolf-native.c; rm iso/sys/rudolf-native-main.c
           for t in main-1 this-1 main-2 this-2; do for ms in 30 250; do
@@ -63,7 +63,7 @@ jobs:
       - name: main's rudolf-native and this one in turns, from outside
         if: always()
         run: |
-          git fetch -q --depth 1 origin main && git show FETCH_HEAD:iso/sys/rudolf-native.c > iso/sys/rudolf-native-main.c
+          git fetch -q --depth 1 origin main && mkdir -p main-src && git archive FETCH_HEAD iso/sys | tar -x -C main-src   # (with its own native-*.inc: this tree's may not have what main's calls)
           B() { gcc -O2 -w -o $1 $2 $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; }
           B native-main iso/sys/rudolf-native-main.c; B native-this iso/sys/rudolf-native.c; rm iso/sys/rudolf-native-main.c
           for t in main-1 this-1 main-2 this-2; do
@@ -96,8 +96,8 @@ jobs:
           gcc -O2 -static -o fix/load165 iso/qt/host/fixtures/load165.c
           gcc -O2 -Wno-deprecated-declarations -o fix/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
           gcc -O2 -DPOLL_HELD -Wno-deprecated-declarations -o fix/rudolf-native-held iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
-          git fetch -q --depth 1 origin main && git show FETCH_HEAD:iso/sys/rudolf-native.c > iso/sys/rudolf-native-main.c
-          gcc -O2 -w -o fix/rudolf-native-main iso/sys/rudolf-native-main.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; rm iso/sys/rudolf-native-main.c
+          git fetch -q --depth 1 origin main && mkdir -p main-src && git archive FETCH_HEAD iso/sys | tar -x -C main-src   # (with its own native-*.inc: this tree's may not have what main's calls)
+          gcc -O2 -w -o fix/rudolf-native-main main-src/iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; rm -rf main-src
           ls -la fix && echo "LAG165_FIX=$PWD/fix" >> $GITHUB_ENV
       - name: The release
         env: {GH_TOKEN: '${{ github.token }}'}
