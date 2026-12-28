@@ -7474,8 +7474,11 @@ static void nc_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int
 	   px, or wider when its heading needs it,
 	   as #ncp's min-width:340px and width:min-content: the title, Mute, Do not disturb and Clear all with the heading's 6 px gaps
 	   (four, the spacer between the title and Mute adding none) and each check's 20 px box and 4 px gap */
-	double W = fmax(340, css_width(cr, "Notifications", UIFAM, 700, 13) + 4 * 6 + (24 + css_width(cr, " Mute", UIFAM, 400, 13))
-		+ (24 + css_width(cr, " Do not disturb", UIFAM, 400, 13)) + css_width(cr, "Clear all", UIFAM, 400, 13) + 22);
+	double hw = css_width(cr, "Notifications", UIFAM, 700, 13) + 4 * 6 + (24 + css_width(cr, " Mute", UIFAM, 400, 13)) + (24 + css_width(cr, " Do not disturb", UIFAM, 400, 13));
+	/* (1.6.5) min-content counts Clear all by its longest word: where the heading has no room for both, the button is that narrow and has two
+	   lines, as the page's; the panel was wider here, and nothing in it stood where the page has it */
+	double cfull = css_width(cr, "Clear all", UIFAM, 400, 13) + 22, cmin = fmax(css_width(cr, "Clear", UIFAM, 400, 13), css_width(cr, "all", UIFAM, 400, 13)) + 22;
+	double W = fmax(340, hw + cmin), cw = fmin(cfull, W - hw); int ctwo = cw < cfull - .5; if (ctwo) bh += l13;
 	double ih[60], list = 0;
 	for (int i = 0; i < NNT; i++) { ih[i] = 2 + 16 + lb + 2 + (nt_why(&NT[i]) ? fmax(l12, 2 + fl_lh(cr, 400, 11)) : nc_blines(cr, &NT[i], W, NULL) * l12) + (NT[i].bl[0] ? 6 + l13 + 8 : 0); list += ih[i] + 6; }   /* (1.6.4: the text on as many lines as it wraps to; its own button's row, .nbr: 6 px above, a 13 px button) */
 	if (!NNT) list = 28 + l13;
@@ -7488,7 +7491,8 @@ static void nc_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int
 	double x = FLX + 11, y = FLY + 11 - FLSCROLL;
 	/* Notifications · Do not disturb · Clear all */
 	css_text(cr, "Notifications", UIFAM, 700, 13, x, y + (bh - lb) / 2, lb, fg, 0);
-	double cw = css_width(cr, "Clear all", UIFAM, 400, 13) + 22, cx0 = x + W - cw; fl_button(cr, "Clear all", cx0, y, cw, bh, FLHOV >= 0 && !strcmp(FLBK[FLHOV], "clear"), dark); fl_btn("clear", cx0, y, cw, bh);
+	double cx0 = x + W - cw; fl_button(cr, ctwo ? "" : "Clear all", cx0, y, cw, bh, FLHOV >= 0 && !strcmp(FLBK[FLHOV], "clear"), dark); fl_btn("clear", cx0, y, cw, bh);
+	if (ctwo) for (int i = 0; i < 2; i++) { const char *t = i ? "all" : "Clear"; css_text(cr, t, UIFAM, 400, 13, cx0 + (cw - css_width(cr, t, UIFAM, 400, 13)) / 2, y + 4 + i * l13, l13, cx(dark ? "#e2e8f0" : "#000000", 1), 0); }
 	{ double lx = nc_check(cr, " Do not disturb", S.dnd, "dnd", cx0, y, bh, l13, fg); nc_check(cr, " Mute", S.nmute, "nmute", lx, y, bh, l13, fg); }   /* (1.6.3: Mute, left of Do not disturb as in #ncp) */
 	y += bh + 8;
 	if (!NNT) { double tw = css_width(cr, "No new notifications", UIFAM, 400, 13); css_text(cr, "No new notifications", UIFAM, 400, 13, x + (W - tw) / 2, y + 14, l13, (RGBA){ fg.r, fg.g, fg.b, .65 }, 0); }

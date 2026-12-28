@@ -63,6 +63,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The notification centre on Native is as wide as in Chromium mode** (rudolf-native.c nc_layout). Where its heading has no room for "Clear all" on one line the
+  page writes it on two; Native made the whole panel wider instead, so nothing in it stood where the page has it (15 % of its pixels differed, 1.2 % now).
+  Tests mended before the beta: a toast's test no longer loses its event to a window or a page of the case before, nor waits on its own stopped clock
+  (same_t.js, same_rd.py); quake164_t.js knows an account has no C: drive (34/34); homelazy164_t.js 4 and nckept164_t.js 5 no longer depend on the computer's speed.
 - **File Explorer's toolbar** (plan-1.6.5 Part 18, item 3; desktop/xbar165.js). What cannot act is greyed (aria-disabled), by what is selected, copied and
   undoable and by the place, and says why when pressed. One line at every width: the words go a group at a time, then the last buttons into the ⋯ menu,
   the sorting and the view as its rows; nothing wraps or is cut off, in every language. On an installed Rudolf OS Upload and Download are Copy in

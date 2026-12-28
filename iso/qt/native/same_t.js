@@ -312,6 +312,7 @@ let BR;
 const micSet = c => { fs.writeFileSync(path.join(D, 'mic'), JSON.stringify(c.mic || [])); if (c.mic) cp.execSync(`curl -s --noproxy '*' -X POST -H 'X-Rudolf-Token: tok160same' '${BASE}/api/mic?muted=${c.micmuted ? 1 : 0}'`) };
 const rdSet = c => { for (const k of ['deb', 'ai', 'net', 'engine', 'vpn', 'wxfail', 'wifi']) { const f = path.join(D, k); if (c.rd && c.rd[k]) fs.writeFileSync(f, JSON.stringify(c.rd[k])); else try { fs.unlinkSync(f) } catch (e) {} } };
 async function stdCase(c) {
+  fs.writeFileSync(path.join(D, 'ev-shell'), '');
   fs.writeFileSync(path.join(D, 'std-on'), '');   /* (rudolfd's events Standard's while its case runs: same_rd.py, the native shell's events thread since #410) */
   XTRA.std = {}; XTRA.nat = {};
   state(c.set, c.more); micSet(c); rdSet(c);
@@ -377,7 +378,9 @@ async function stdCase(c) {
        no delay under it, are not run: its first picture) */
     if (c.saver) { fs.writeFileSync(path.join(D, 'idle'), '3600000'); await p.evaluate(() => idleCheck()); await wait(1500) }
     if (c.ev) { for (const e of c.ev) { const n0 = await p.evaluate(() => document.querySelectorAll('#ntoasts .ntoast').length); fs.writeFileSync(path.join(D, 'event'), e);
-        await p.waitForFunction(n0 => document.querySelectorAll('#ntoasts .ntoast').length > n0, n0, {timeout: 20000}) } await wait(900) }
+        /* (1.6.5: the page's own pause between two questions to rudolfd is on the test's clock, which stands still: caught in one it never asked again, and no toast came) */
+        let up = 0; for (const t0 = Date.now(); !up && Date.now() - t0 < 20000;) { up = await p.evaluate(n0 => document.querySelectorAll('#ntoasts .ntoast').length > n0, n0); if (!up) { await wait(150); await p.clock.runFor(100) } }
+        if (!up) throw new Error('no toast in 20 s') } await wait(900) }
     if (c.drag) { const r = await rectOf('.win'); if (r) { const a = [r[0] + 100, r[1] + 15], b = [c.drag[0] + 100, c.drag[1] + 15]; await p.mouse.move(a[0], a[1]); await p.mouse.down();
         for (let i = 1; i <= 10; i++) { await p.mouse.move(a[0] + (b[0] - a[0]) * i / 10, a[1] + (b[1] - a[1]) * i / 10); await p.clock.runFor(16); await wait(30) } await p.mouse.up(); await p.mouse.move(W / 2, H / 3); await p.clock.runFor(100); await wait(400) } }
     /* (the VPN cases: the page's network poll run once more, as its 10 s timer does, before the pop-up is opened. Its first poll, at
