@@ -105,14 +105,6 @@ Every change, newest first, for those who build and check Rudolf OS.
   file dragged to it or to the sidebar's empty end. One tree for the keyboard and a screen reader, one stop for Tab. **Found with it:** a menu of an app's
   on the native desktop kept its first 24 lines and dropped the rest without a word (Folder properties, in the Desktop folder once a column had been sized): 40
   now (rudolf-native.c CMMAX). xside165_t.js 43/43 (0/5 on main), xside165_ci.py 33/33 (Lite), native/xside165_t.js 34/34 (0.10 % of the pixels).
-- **The network and the time zone in the setup** (plan-1.6.5 Part 9, items 5 and 6; desktop/oobe65.js, desktop/wifi26.js). Two steps after the first
-  sign-in, before "Protect your account", since an authenticator's codes need a right clock. *Connect to the internet:* a cable or mobile data as they
-  are, and Settings' own Wi-Fi panel in short (networks in range, a password, a hidden network); what became of a join is said in the step, in the
-  setup's nine languages; "Connected, no internet" with its reason and Check again; a network that asks to sign in first opens its window, and the
-  setup stands aside until it closes. *Your time zone:* a time to compare with your own and a list of every city with its country, half-hour zones too
-  (Settings' list has whole hours only), begun from the keyboard and the language; nothing asks a server where the computer is. It is kept with
-  Next, as Settings keeps it. No new request in rudolfd. Settings' and the taskbar's Wi-Fi panel are as before. Tests: oobe165_t.js N1 to N10 and T1 to
-  T6, on Lite too.
 - New: the archive window's small things (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 13; `desktop/arctree165.js`, called by
   `apps25a.js` archiveApp and `dlzip61.js` dlZipWin). Archive Manager listed an archive as flat paths ("sub/two.txt") in the archive's own
   order, with no sort, filter, Select all or count; the page's window had Extract selected and Preview on with nothing ticked, Add a file…
