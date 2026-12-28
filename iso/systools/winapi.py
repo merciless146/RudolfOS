@@ -262,6 +262,10 @@ ASKED_BY_NONE = {
 # the places in the page whose path is a variable (or made in a way the reader above cannot follow), each reviewed: where the
 # path comes from, and that every value it can take is in WINAPI_PAGE (the audit fails on a new one, and on one that is gone)
 PAGE_VAR_SITES = {
+    ('sprof45.js', 'rd(f.name'): "the .xlsx reader's own local rd (a part of the opened ZIP file, spFromXlsx), not the page's rd: no request (1.6.5 Part 17; reviewed 2026-12-28)",
+    ('sprof45.js', 'rd(spXPath(p'): "the .xlsx reader's own local rd (a part of the opened ZIP file, spFromXlsx), not the page's rd: no request (1.6.5 Part 17; reviewed 2026-12-28)",
+    ('spxl65.js', 'rd(f.name'): "the .xlsx reader's own local rd (a part of the opened ZIP file, spFromXlsx), not the page's rd: no request (1.6.5 Part 17; reviewed 2026-12-28)",
+    ('spxl65.js', 'rd(p.replace(/([^/]+'): "the .xlsx reader's own local rd (a part of the opened ZIP file, spFromXlsx), not the page's rd: no request (1.6.5 Part 17; reviewed 2026-12-28)",
     ('share164.js', "fetch('/api/'+path"): "share164.js's shReq164: share/* only (served, serve, unserve, password, stopon, network, computer, allow...; 1.6.4 Part 23, item 8)",
     ('home56.js', "rd(base+(split?'&part=first':''"): "home/tree (the account's own folder, its first part: 1.6.4, the owner's Vivobook, 6 s a window)",
     ('home56.js', "rd((x.t?'home/tree?':'home/list?'"): "hdRfRead: home/tree or home/list, of the signed-in account's own home (the folders read before, read again: 1.6.5 Part 16 item 2, #1545)",

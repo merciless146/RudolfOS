@@ -131,9 +131,12 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    **The desktop above background work: built** (task LC, `lag165-prio`): the desktop, its pages, the X server and rudolf-display at priority -5
    (`/usr/lib/rudolf/desktop-first`); nothing real-time. With the processors taken, the desktop behind a dragged window is drawn again in 5 to 7 ms instead of 8 to 12
    (two runs, every turn); slow letters and Start menus are sooner in most turns, not in all; the programs beside it lose about 1 % at most. **`preempt=full`: measured and left out**,
-   no gain. Numbers in `docs/latency-1.6.5.md`. The compositor's small real-time slice waits for the compositor (Part 11). **Still to do:** BFQ
-   on spinning disks (it is not in the kernel today), zram and swap (tuned and measured in 1.6.1; to be looked at with the native desktop), USB autosuspend,
-   the processor's boost on input (needs real hardware: QEMU has no frequency driver).
+   no gain. Numbers in `docs/latency-1.6.5.md`. The compositor's small real-time slice waits for the compositor (Part 11). **BFQ on
+   spinning disks: built** (task LC, `lag165-disk`; the kernel and `90-rudolf.rules`, `disk165_q.py`): on a model of a 7200 rpm disk in QEMU, while another program copies, a
+   large program starts in 12 s instead of 33 and a folder opens in 0.8 s instead of 6.4; the copy is 15 % slower, and a start with the disk idle 0.3 s later. Not tried on a
+   real disk. **USB autosuspend: nothing to change** for keyboards and mice on a cable or a receiver (Linux leaves them on); a Bluetooth mouse's adapter may sleep: to be looked at on real
+   hardware. **The processor's boost on input: not built**, it cannot be measured without real hardware. **Still to do:** zram and swap (tuned and measured in 1.6.1; to be
+   looked at with the native desktop).
 7. **Checked where people feel it (the owner's hardware):** typing, dragging windows, the Start menu and a game on the HP desktop
    and the Dell, before and after; the numbers from item 1 alongside.
 - **Who:** Claude (items 1, 2, 4, 6 and the reviews); Freebuff (items 3 and 5). **Order:** 1 first; then 4 and 6 (small and
@@ -1684,15 +1687,24 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      `_xlfn.SINGLE` for `@`).
    - **Formulas from before** (every `.RSHEET` until now, and what an `.xlsx` does not mark as working through lists) took one value of a list. They are given
      `@` at that place on opening, as Excel does, and so keep their value: `=@A1:A9*2`.
-   - **Built 2026-12-27 (branch `sheet165-spill`), waiting on the owner's merge.** The seven functions with `TRANSPOSE`; every function that wants one value works
+   - **Done 2026-12-27 (#1620, merged).** The seven functions with `TRANSPOSE`; every function that wants one value works
      through a list given in its place (`LIFT`), in any formula; an array formula entered in Excel with Ctrl+Shift+Enter is worked out here too, over the cells
      it was entered in. A list of allowed values can be `=$D$2#`. 192 names; `spreng_ref.py` has 710 new results, LibreOffice gives the same for those it can work out;
      `spreng_t.js`, `sprofa_t.js`. In Excel itself, on Native and Lite: not tried.
    - Not as Excel: a filled cell is not typed or pasted over (Excel lets it, and shows `#SPILL!`); a whole column (`=A:A*2`) fills the used rows alone; at most 500,000 cells for
      one formula; `N` and `T` of a list are `#VALUE!`. A plain `FILTER` or `SORT` in a file that does not mark it fills its cells (Excel shows its first value).
-   - **Next: item 4** (`LET`, `LAMBDA` and those with them).
 4. **`LET` and `LAMBDA`**, with `MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`; a limit on steps and depth, so a formula cannot hang
    the window.
+   - **Built 2026-12-28 (branch `sheet165-lambda`), waiting on the owner's merge.** All of them, and `ISOMITTED`, which goes with `LAMBDA`'s names in brackets. 201 names.
+   - How: the parser tells the names apart (`loc`, `bind`, `call`), so a name is never taken for a cell or a function. A name's value is whatever the formula gives, a range stays a range
+     (`ROWS`, `COUNTIF` and `SUBTOTAL` work on it), and an error is one only where it is used. Such a formula is worked out as lists from the start. A step costs what its formula is long, with the limit
+     there was for one formula (`#NUM!`); calls go 400 deep; a text is at most 32,767 characters inside them.
+   - A function of the workbook's own is a name (Tools, Names) that stands for a `LAMBDA`; it may call itself. A function of Excel's keeps its name: `LET(sum,SUM(A1:A3),SUM(sum,1))`, unless `LET` gives it to a `LAMBDA`.
+   - The rules are from Microsoft's page for each function; without a start, `SCAN` begins with the first value as `REDUCE` does (Microsoft says it of `REDUCE` alone; exceljet.net says 0, which differs only where the step is no sum).
+     The second reader here (LibreOffice 24.2) has none of these functions: the 682 new results are Python's, and the files are compared with ones XlsxWriter makes. In Excel itself, on Native and Lite: not tried.
+   - **Found on the way, in 1.6.4 stable too; mended:** a column where each row reads the one below it showed `#VALUE!` once it was between 1,000 and 3,000 rows long; and, a wrong number without a word, a named range went on reading its old cells after a row was put in (`=SUM(QTY)`), until the file was opened again.
+   - Not as Excel: `c` and `r` may be names in `LET` too (Excel allows them in `LAMBDA` alone); `A1:x`, a range that ends at a name, is not read; about 600,000 steps for one formula.
+   - **Next: item 5** (lists taken apart and put together).
 5. **Lists taken apart and put together:** `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`, `VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`,
    `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND`.
 6. **Trends and statistics:** `FORECAST` (`.LINEAR`), `TREND`, `GROWTH`, `LINEST`, `LOGEST`, `SLOPE`, `INTERCEPT`, `RSQ`, `STEYX`, `PEARSON`, `COVARIANCE.P/.S`,
@@ -2105,7 +2117,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
 8. **A long copy paused** (both others have it). **Pause** beside Cancel in the progress window, then **Go on**: it stops after the piece in hand (8 MB, or the file where rudolfd
    copies a file as one), keeps what was copied, and the time left starts anew. A paused transfer says so in its title and holds nothing up: other transfers go on. Sleep, a drive taken out,
    sign-out and shut down with one paused: the same as with one running, said in words. For a transfer rudolfd does in one request, Pause is greyed until that file is done.
-   - a. **Built** (task FT, 2026-12-27, branch ft165-pause): `desktop/xpause165.js` (xpJob, a gate at which every copy and move waits), called by `xfer61.js`, `xsame165.js`, `xswap165.js`,
+   - a. **Merged** 2026-12-28 (#1626, with #1631; read by a fresh Claude session before) (task FT, branch ft165-pause): `desktop/xpause165.js` (xpJob, a gate at which every copy and move waits), called by `xfer61.js`, `xsame165.js`, `xswap165.js`,
      `files25.js` and `deskxfer61.js`. No request of rudolfd's is changed: a large file is read on with a Range, and fs/write's pieces are what they were.
    - b. **Where it stops:** a file on its way to a drive, after the piece in hand (8 MB or a little more, as the engine hands them over); one on its way into the home, where the reading is; up to 8 MB
      from drive to drive, after that file; within the home, between two files, or after up to 32 that replace others. Nothing is held open meanwhile, no request, no file, no lock on the save. What was put

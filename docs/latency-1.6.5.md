@@ -199,6 +199,39 @@ started twice, in turns (main, this, this, main), 40 inputs a case each time. Mi
 - Rudolf OS's kernel has no `autogroup` (sharing among sessions), which other systems have: a priority counts among all programs. The check under
   Xvfb turns it off meanwhile.
 
+## Item 6: a disk that turns, while another program uses it
+A spinning disk has one arm. With the kernel's own choice (`mq-deadline`) a program that copies or writes keeps it, and what a person asks for waits behind it.
+BFQ gives each program its share of the disk in turn. It is built into the kernel now (27 KB larger) and udev gives it to the disks that turn inside the
+computer (`90-rudolf.rules`), never to an SSD, an NVMe disk or a USB drive (a USB stick often says that it turns).
+
+**In QEMU, the beta 2026122623's layers with this tree's kernel and udev rules** (run 52198174324; two processors, 4 GB; the system itself on the disk).
+A runner has no such disk, so the disk is a model (`slowdisk165.c`): 7200 rpm, the head's way 8.5 ms on average, 120 MB/s, 32 MB of cache, the nearest of the requests it
+holds first. Alone it gives 112 MB/s in a row and, tried by itself, 13.6 ms for a small piece somewhere (8.0 with 16 asked for at once). Both schedulers in turns on one start of the
+system, there and back, two of each in a turn, so four of each; nothing of what is opened is in memory. Copying and doing nothing were measured on one machine,
+writing and reading on another. Medians, and the least and the most:
+
+| Meanwhile | | a large program started (Chromium), s | a folder of 48 pictures read, s | a small file saved, ms | the slowest of 15 saves, ms | the other program, MB/s |
+|---|---|---|---|---|---|---|
+| a file copied over and over | mq-deadline | 32.7 (31.1-34.9) | 6.38 (5.53-9.15) | 405 (331-470) | 2727 (1617-3017) | 42.4 |
+| | **BFQ** | **11.8** (7.4-19.7) | **0.82** (0.75-0.89) | 398 (373-401) | 1731 (1342-2231) | 35.9 |
+| a large file written | mq-deadline | 59.6 (57.4-66.6) | 16.87 (16.75-19.77) | 3095 (2687-3180) | 5201 (5072-5544) | 90.1 |
+| | **BFQ** | **22.0** (17.5-46.8) | **0.71** (0.53-0.90) | **1213** (934-1618) | **2895** (2617-3048) | 80.9 |
+| 6000 files read (a search, a backup) | mq-deadline | 7.2 (6.9-7.4) | 1.61 (1.38-1.96) | 56 (50-58) | 115 (78-144) | 8.2 |
+| | **BFQ** | 7.0 (6.6-7.7) | **0.56** (0.43-0.74) | 59 (52-67) | 115 (87-132) | 8.7 |
+| nothing | mq-deadline | 4.5 (4.4-4.6) | 0.50 (0.37-0.53) | 25 (25-25) | 63 (58-75) | |
+| | BFQ | 4.8 (4.6-5.2) | 0.46 (0.35-1.46) | 25 (25-34) | 83 (65-99) | |
+
+- **Kept: BFQ, for disks that turn.** While something copies or writes, a program starts in about a third of the time, and a folder opens 8 to 24 times as soon.
+- **What it costs:** the program that copies or writes does 10 to 15 % less meanwhile, and with the disk otherwise idle a large program starts about 0.3 s later (4.8 s, not 4.5).
+- The save beside a copy gains nothing that can be told (its median), and neither does a program's start beside a search.
+- It is one model of one disk, not a real one: how much a real computer gains is the owner's check below.
+
+**USB autosuspend: looked at, nothing to change for keyboards and mice on a cable or a receiver.** Linux leaves them on unless something asks otherwise, no script of Rudolf OS's does, and of
+the devices udev's list (`60-autosuspend*.hwdb`, Ubuntu 24.04's) lets sleep, the only ones it names as keyboards or mice are the Surface Pro (2017) Type Cover and
+QEMU's own. The list does let many built-in Bluetooth adapters sleep, so a Bluetooth mouse may be a moment late after it has lain still: not measured, it needs real hardware.
+
+**The processor's boost on input: not built.** QEMU has no frequency driver, so no gain can be shown here; it stays out unless a measurement on a real computer asks for it.
+
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.
 - Xvfb and QEMU have no graphics card. How it feels is measured on the owner's computers, below.
@@ -214,3 +247,8 @@ In a build that has this change, on the native desktop. It only reads, and it st
 2. Open Notepad and type two or three lines. Open and close the Start menu ten times. Click ten desktop icons. Drag Notepad about for ten
    seconds.
 3. Write down the four lines Task Manager shows, or take a picture, with the computer's name. Once on power, once on battery.
+
+A computer with a hard disk that turns, if there is one (a build before BFQ and one with it, or `echo mq-deadline > /sys/block/sda/queue/scheduler` as root to go back until the
+next start): copy a file of several GB from one folder to another, and meanwhile start a program not opened since the start, and open a folder of pictures. How long does each take?
+
+A Bluetooth mouse: leave it still for ten seconds, then move it. Does the pointer come late?
