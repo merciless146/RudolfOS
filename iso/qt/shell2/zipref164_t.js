@@ -98,7 +98,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('9. Cancel: "Compressing stopped: nothing was written.", no T (2).ZIP', /Compressing stopped: nothing was written\./.test(s) && !(await q(`Object.keys(node(__dir)).some(k=>/^T \\(2\\)|^T - /.test(k))`)), [s, await q(`Object.keys(node(__dir))`)]);
 
   // 6. Archive Manager: New archive from files… (BIG.ISO alone), then Add a file… (MID.BIN)
-  await q(`wins.slice().forEach(w=>w.close());window.__pick=null;pickVfsFile=async()=>window.__pick;window.__AM=archiveApp();1`);
+  await q(`wins.slice().forEach(w=>w.close());window.__pick=null;pickVfsFile=async()=>window.__pick;arcPickMany=async()=>window.__pick?[window.__pick]:null;window.__AM=archiveApp();1`);
   await q(`window.__pick=[...__dir,'T','BIG.ISO'];__AM.body.querySelector('.nw').click();1`);
   await p.waitForFunction(() => /file\(s\) in BIG\.ZIP|Not made/.test(__AM.body.querySelector('.stat').textContent), null, {timeout: 30000}).catch(() => 0);
   r = await q(`(async()=>{const v=node([...__dir,'T','BIG.ZIP']);return v?__unzip(v):null})()`);

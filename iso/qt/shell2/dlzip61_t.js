@@ -99,7 +99,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const ZP = "[...downloadsPath(),'GAME.ZIP']";
   // 1. opening it: the list
   await q(`openPath(${ZP})`); await wait(800);
-  let w = await q("(()=>{const W=wins.find(x=>/^Archive Manager - GAME.ZIP/.test(x.title||x.el.querySelector('.tt,.title')?.textContent||''))||wins.at(-1);const b=W.body;return {rows:[...b.querySelectorAll('tbody tr')].map(r=>r.textContent),stat:b.querySelector('.dlzs').textContent,ex:!b.querySelector('.dlzx').disabled}})()");
+  let w = await q("(()=>{const W=wins.find(x=>/^Archive Manager - GAME.ZIP/.test(x.title||x.el.querySelector('.tt,.title')?.textContent||''))||wins.at(-1);const b=W.body;return {rows:[...b.querySelectorAll('tbody tr[data-i]')].map(r=>(r.dataset.dir?'📁 '+r.dataset.path+'/':'📄 '+r.dataset.path)+r.children[2].textContent),stat:b.querySelector('.dlzs').textContent,ex:!b.querySelector('.dlzx').disabled}})()");
   ok('1. opening a large ZIP kept on the disk: its contents listed (names, sizes, folders, nested)', w.rows.includes('📁 Made Up Game/') && w.rows.includes('📄 Made Up Game/data/level 1.dat2.9 KB') && w.rows.includes('📁 Made Up Game/empty/') && /^4 file\(s\), 7\.8 KB unpacked, in GAME\.ZIP$/.test(w.stat) && w.ex, w);
   ok('2. ...read by rudolfd (dl/zip with the name on the disk and the account), not loaded into the page', CALLS.includes(`dl/zip?name=game.zip&acct=${acct}`) && !CALLS.some(c => /^dl\/read\?name=game\.zip/.test(c)), CALLS.slice(-5));
   const ow = await q(`openersFor(${ZP}).map(o=>o[1])`);
@@ -192,7 +192,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q(`(()=>{wins.slice().forEach(W=>{try{W.close()}catch(e){}});SECC.av.on=true;SECC.av.act='quarantine';const H=node(homePath('DOCUMENTS'));H['GAME2.ZIP']=dlMkRef('${Z2}',4002,'full');dlRefsAdd('${Z2}');fsSave();return 1})()`);
   const ZP2 = "[...homePath('DOCUMENTS'),'GAME2.ZIP']";
   await q(`openPath(${ZP2})`); await wait(900);
-  w = await q("(()=>{const W=wins.at(-1),b=W.body;return {t:W.title||W.el.querySelector('.tt,.title')?.textContent,rows:[...b.querySelectorAll('tbody tr')].map(r=>r.textContent),stat:(b.querySelector('.dlzs')||{}).textContent,ex:!!(b.querySelector('.dlzx')&&!b.querySelector('.dlzx').disabled)}})()");
+  w = await q("(()=>{const W=wins.at(-1),b=W.body;return {t:W.title||W.el.querySelector('.tt,.title')?.textContent,rows:[...b.querySelectorAll('tbody tr[data-i]')].map(r=>(r.dataset.dir?'📁 '+r.dataset.path+'/':'📄 '+r.dataset.path)+r.children[2].textContent),stat:(b.querySelector('.dlzs')||{}).textContent,ex:!!(b.querySelector('.dlzx')&&!b.querySelector('.dlzx').disabled)}})()");
   ok('23. a ZIP in Documents, not in Downloads: Archive Manager lists it by its path (dl/zip?path=)', w.rows.some(r => r.startsWith('📄 Made Up Game/bad.com')) && w.rows.some(r => r.startsWith('📄 notes.txt')) && w.rows.some(r => r.startsWith('📁 Made Up Game/empty/')) && /^3 file\(s\), 86 B unpacked, in GAME2\.ZIP$/.test(w.stat) && w.ex && CALLS.includes('dl/zip?path=' + E2), w);
   await q("document.querySelector('.dlzx').click()"); await wait(3200);
   const nt3 = await q('NT');
