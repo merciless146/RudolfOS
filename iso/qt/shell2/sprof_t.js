@@ -29,20 +29,21 @@ const srv = http.createServer((q, s) => { const f = path.join(WWW, path.normaliz
   py('make', file('in.xlsx')); const inn = JSON.parse(py('dump', file('in.xlsx'))); await open('in.xlsx');
   const shown = v => v === true ? 'TRUE' : v && v.e ? v.e : typeof v == 'number' ? String(+v.toPrecision(10)) : v; const cells = Object.keys(inn.cells);
   eq('1. every cell shows the value Excel saved', await text(cells), cells.map(a => shown(inn.cells[a].v)));
-  eq('...the marked ones are those SpreadsheetPro cannot work out', await q(() => [...SP1.sheet.cells].filter(([, c]) => c.hd == 1).map(([k]) => SPE.a1(...spRC(k))).sort()), ['E12', 'E13', 'E2', 'E20', 'E3', 'G2', 'H2', 'I2', 'J2', 'K4']);
+  eq('...the marked ones are those SpreadsheetPro cannot work out', await q(() => [...SP1.sheet.cells].filter(([, c]) => c.hd == 1).map(([k]) => SPE.a1(...spRC(k))).sort()), ['E12', 'E13', 'E2', 'E20', 'E3', 'N2', 'O2']);
   eq('...a mark inside a text is text', await q(() => SP1.cell('E7').f), '=TEXTJOIN("; ",TRUE,A2:A3)&" _xlfn.IFS("');
   const msg = a => p.evaluate(a => { SP1.select(a); return W.el.querySelector('.sp-st').textContent }, a);
   eq('...in plain words: a function', await msg('E2'), 'SpreadsheetPro does not have BAHTTEXT yet: this is the value the file came with.');
-  eq('...two functions', await msg('G2'), 'SpreadsheetPro does not have SORT and UNIQUE yet: this is the value the file came with.');
-  eq('...an array formula', await msg('H2'), 'SpreadsheetPro cannot work out array formulas yet: this is the value the file came with.');
-  eq('...a cell an array filled', await msg('G3'), 'Part of the result of the formula in G2.'); eq('...an ordinary cell says nothing', await msg('E5'), 'Ready');
+  eq('...in a result of several cells', await msg('N2'), 'SpreadsheetPro does not have VSTACK yet: this is the value the file came with.');
+  eq('...an array formula, and one that fills by itself, are worked out here (item 3)', [await msg('H2'), await msg('G2')], ['Ready', 'Ready']);
+  eq('...a cell an array filled', [await msg('G3'), await msg('N3'), await msg('I3')], ['G2', 'N2', 'I2'].map(a => 'Part of the result of the formula in ' + a + '.')); eq('...an ordinary cell says nothing', await msg('E5'), 'Ready');
   { const at = await q(() => { SP1.select('A1'); const r = W.el.querySelector('.sp-sc').getBoundingClientRect(); return [r.left + SP1.Xc(4) + 20, r.top + SP1.Yr(1) + 8] }); await p.mouse.move(at[0], at[1]); await p.mouse.move(at[0] + 2, at[1]); await p.waitForFunction(() => W.el.querySelector('.sp-tip').style.display == 'block', null, {timeout: 5000}).catch(() => {});
     eq('...and on the mouse resting there', await q(() => { const t = W.el.querySelector('.sp-tip'); return [t.style.display, t.textContent] }), ['block', 'SpreadsheetPro does not have BAHTTEXT yet: this is the value the file came with.']);
     if (SHOT) await p.screenshot({path: path.join(SHOT, 'sprof-kept.png')}) }
   // ---- 2. saved: the XML ----
   const same = (n, o, but = {}) => { const d = []; for (const a of new Set([...Object.keys(inn.cells), ...Object.keys(o.cells)])) { const w = {...inn.cells[a], ...(but[a] || {})}, g = o.cells[a] || {}; for (const k of ['f', 't', 'ref', 'cm']) if ((w[k] || null) !== (g[k] || null)) d.push([a, k, w[k], g[k]]);
       const x = w.v, y = g.v; if (!(typeof x == 'number' && typeof y == 'number' ? Math.abs(x - y) < 1e-9 : JSON.stringify(x) === JSON.stringify(y))) d.push([a, 'v', x, y]) } eq(n, d, []) };
-  const tbl = {B6: {f: 'SUBTOTAL(109,$B$2:$B$5)'}, E17: {f: '$B$6'}}; let o = await save('out.xlsx');
+  /* J2: nothing matches, which Excel writes in the cell as #VALUE!. H4: a total needs no mark that it works through lists */
+  const tbl = {B6: {f: 'SUBTOTAL(109,$B$2:$B$5)'}, E17: {f: '$B$6'}, J2: {v: {e: '#VALUE!'}}, H4: {t: null, ref: null, cm: null}}; let o = await save('out.xlsx');
   same('2. saved: every formula, mark, array and value as in the file (a table\'s names as plain references)', o, tbl);
   eq('...names: a number, a range, a formula', o.names, {RATE: '0.08', TOTAL: "'List'!$B$2:$B$5", TWICE: 'SUM(List!$B$2:$B$5)*2', '_xlnm._FilterDatabase': "'List'!$A$1:$C$5"});
   ok('...the part that says "fills by itself" is there', o.parts.includes('xl/metadata.xml'));
@@ -52,11 +53,11 @@ const srv = http.createServer((q, s) => { const f = path.join(WWW, path.normaliz
   // ---- 4. a change ----
   await open('in.xlsx'); await q(() => SP1.type('A20', '5'));
   eq('4. a change elsewhere: the readable ones keep their value', await text(['E2', 'E3', 'E19', 'G2', 'G3', 'H2', 'I3', 'K2']), ['22', '2.5', '15', 'Apples', 'Pears', '15', '14', '26']);
-  await q(() => SP1.type('B2', '5')); const errs = await text(['E2', 'E3', 'E4', 'E19', 'H2', 'I2', 'I3', 'K2', 'G2', 'B6', 'E11', 'E10']);
-  eq('...a number they read changed: an error, never an old or a wrong value; what works here follows', errs, ['#NAME?', '#NAME?', '#NAME?', '16', '#VALUE!', '#VALUE!', '#VALUE!', '#VALUE!', 'Apples', '23', '2.9860788112', 'other']);
+  await q(() => SP1.type('B2', '5')); const errs = await text(['E2', 'E3', 'E4', 'E19', 'O2', 'O3', 'H2', 'I2', 'I3', 'K2', 'G2', 'N2', 'B6', 'E11', 'E10']);
+  eq('...a number they read changed: an error, never an old or a wrong value; what works here follows', errs, ['#NAME?', '#NAME?', '#NAME?', '16', '#NAME?', '#NAME?', '16', '10', '14', '28', 'Apples', 'Pears', '23', '2.9860788112', 'other']);
   eq('...and the words change', await msg('E2'), 'SpreadsheetPro does not have BAHTTEXT yet, and the value the file came with no longer applies. The formula is kept: Excel works it out when it opens the file.');
   o = await save('changed.xlsx'); eq('...the formulas are whole in the file', ['E2', 'E12', 'G2', 'H2', 'I2'].map(a => [o.cells[a].f, o.cells[a].ref || null]), ['E2', 'E12', 'G2', 'H2', 'I2'].map(a => [inn.cells[a].f, inn.cells[a].ref || null]));
-  await q(() => SP1.undo()); eq('...undo brings the values back', await text(['E2', 'E3', 'E19', 'H2', 'I2', 'I3', 'K2']), ['22', '2.5', '15', '15', '8', '14', '26']);
+  await q(() => SP1.undo()); eq('...undo brings the values back', await text(['E2', 'E3', 'E19', 'O2', 'O3', 'H2', 'I2', 'I3', 'K2']), ['22', '2.5', '15', '4', '7', '15', '8', '14', '26']);
   // ---- 5. rows inserted and sorted, cut, styled ----
   await q(() => { SP1.select('A1'); SP1.insRC('r', 1) }); eq('5. a row inserted above: formulas moved, values kept', [await text(['E3', 'E4', 'G3', 'H3', 'I4', 'K3']), await q(() => SP1.cell('E3').f)], [['22', '2.5', 'Apples', '15', '14', '26'], '=BAHTTEXT(B3:B6)']);
   o = await save('moved.xlsx'); eq('...the array\'s place moved with it', [o.cells.G3.ref, o.cells.I3.ref, o.cells.G3.f], ['G3:G5', 'I3:I5', '_xlfn._xlws.SORT(_xlfn.UNIQUE(A3:A6))']);
@@ -64,8 +65,9 @@ const srv = http.createServer((q, s) => { const f = path.join(WWW, path.normaliz
   // ---- 6. the cells an array filled ----
   await open('in.xlsx'); await q(() => SP1.type('G3', 'mine')); eq('6. a filled cell cannot be typed over, and why is said', [await text(['G3']), await q(() => box() > 0)], [['Pears'], true]);
   await q(() => { [...wins].forEach(w => w !== W && w.close()); SP1.select('I2'); SP1.type('I2', '7') }); eq('...nor the formula of an array entered in Excel with Ctrl+Shift+Enter', [await q(() => SP1.cell('I2').f), await text(['I2', 'I3'])], ['=B2:B4*2', ['8', '14']]);
-  await q(() => { [...wins].forEach(w => w !== W && w.close()); SP1.type('G2', 'x') }); eq('...one that fills by itself lets go of its cells', await text(['G2', 'G3', 'G4']), ['x', '', '']);
-  await q(() => SP1.undo()); eq('...undo', await text(['G2', 'G3', 'G4']), ['Apples', 'Pears', 'Plums']);
+  await q(() => { [...wins].forEach(w => w !== W && w.close()); SP1.type('G2', 'x'); SP1.type('N2', 'y') }); eq('...one that fills by itself lets go of its cells', await text(['G2', 'G3', 'G4', 'N2', 'N3']), ['x', '', '', 'y', '']);
+  await q(() => SP1.undo());
+  await q(() => SP1.undo()); eq('...undo', await text(['G2', 'G3', 'G4', 'N2', 'N3']), ['Apples', 'Pears', 'Plums', 'Pears', 'Apples']);
   await q(() => SP1.type('H2', '=SUM(B2:B5*2)')); o = await save('typed.xlsx'); eq('...a formula typed over an array formula is one too', [o.cells.H2.t, o.cells.H2.f], ['array', 'SUM(B2:B5*2)']);
   // ---- 7. typed here ----
   await q(() => { SP1.setBook(spBookNew()); SP1.type('A1', '=unique(b1:b9)'); SP1.type('A2', '=let(x,2,x*3)&"unique("'); SP1.type('A3', '=xlookup(1,b1:b9,c1:c9,"")'); SP1.type('A4', '=#N/A'); SP1.type('A5', '=SUM(1,2)'); SP1.type('A6', '=map(b1:b2,lambda(a,a+a1))') }); o = await save('new.xlsx');
