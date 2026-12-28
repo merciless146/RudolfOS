@@ -219,7 +219,8 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 - **Where it stands (2026-12-27):** the list and the numbers below are done; item 1 with its tests (#1554) and item 2 (#1575) are merged, and every gate
   measured is met ("Item 1 as it was built", "Item 2 as it was built", below); **item 3 is written up:**
   [docs/xorg-rootless-1.6.5.md](xorg-rootless-1.6.5.md). Xorg can run without root on Rudolf OS's kernel (tried in QEMU on the software-drawn card);
-  not built, since no real card was tried and NVIDIA's own driver is an open question: **the owner decides.** On the way: the software display was black on
+  not built yet, since no real card was tried and NVIDIA's own driver is an open question. **The owner, 2026-12-27: to be built in 1.6.5 after Parts 6 and 11 (decided,
+  waiting for its turn), NVIDIA's own driver staying as it is.** Before it: the graphics cards' own nodes ("The graphics cards' own nodes", below). On the way: the software display was black on
   Chromium and Lite ("Found with item 3", below), mended.
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
@@ -432,6 +433,36 @@ through the X screen's colour ramps since 1.6.0 (Native's Night light), and Xvfb
 all 0, so every colour became black. Native sets them as it starts; Chromium and Lite never do (Lite: from the code). Not found by item 1's and item 2's checks: they asked the session,
 X and `rudolf-display`, not the screen. **Mended:** ramps that no screen can have (falling somewhere, or ending in the dark) are nobody's, and the picture is
 shown as it is; Night light and High contrast as before. `softpic165_t.sh` (7; main fails 3), and `wm165_t.py` now looks at the screen itself.
+
+#### The graphics cards' own nodes (Claude, 2026-12-27)
+`/dev/dri/card*` is what drives a card's screens; programs draw with the render nodes (`renderD*`), which stay everybody's. The kernel lets one program at a
+time drive a card, and Xorg does. On the software display nobody does, so there the card's own node is **root's alone** now, as `/dev/fb0` has been since #1539.
+- **While Xorg drives the card** it is open to all as before: some programs' OpenGL and video decoding may ask for it, and which do is only known on real cards.
+  Closing it there too is left for when Xorg is built without root.
+- **How:** udev makes it root's; the session opens it once Xorg answers, before any desktop or program starts (`rudolf-display --cards open`), and closes it when Xorg
+  has gone. udev's rule keeps to what the session said when a monitor comes or goes. Without udev (the way back to mdev) the session alone does it.
+- **When Xorg ends by itself** a program could be quicker than the session. So every program that still has the card open is ended before the software display
+  starts: the kernel does not show whether it had driven the card, and the display it was on has gone. Also one that keeps the card by a piece of memory or in a
+  thread of its own; if somebody still drives it after 2 s and no process shows it, every program of the accounts. A take-over is said in the health log.
+- **For a new resolution** the card is closed before the old Xorg ends, so nobody is quicker and nothing is ended.
+- **Nothing is added to a key, a frame or the software display's start** but one short program (some milliseconds).
+- **Tests:** `cardnode165_t.sh` (18, no card needed) and `wm165_t.py`'s part "cards" on each engine: the software display, Xorg, another resolution, sleep, and Xorg
+  ending while a program tries for the card without a pause.
+
+**The gates** (`wm165-check.yml`, run 52160680026, 2026-12-27; `main` -> the change in turns in one virtual machine with KVM; the middle of the rounds):
+
+| | Chromium | Lite | Native | Software display (Chromium) |
+|---|---|---|---|---|
+| Idle memory at 180 s (9 starts each) | 676 -> 673 MiB | 687 -> 690 MiB | 492 -> 493 MiB | not measured |
+| Settled desktop (9 each, seen every 0.5 s) | 10.3 -> 10.8 s | 10.3 -> 10.3 s | 9.3 -> 9.3 s | not measured |
+| ...the session's own mark, the desktop started | 6.90 -> 6.87 s | 6.71 -> 6.89 s | 7.08 -> 7.03 s | not measured |
+| a key | 102 -> 100 µs | 119 -> 109 µs | not measured | 324 -> 349 µs |
+| a movement | 113 -> 111 µs | 124 -> 124 µs | not measured | 151 -> 175 µs |
+| a click | 134 -> 129 µs | 137 -> 138 µs | not measured | 159 -> 187 µs |
+| the volume key, to its script's first line | 1.02 -> 0.95 ms | 0.84 -> 0.79 ms | 1.05 -> 1.08 ms | 1.18 -> 1.25 ms |
+
+- **One number is past the letter of its gate** (0.3 s): Chromium's settled desktop, by one look of 0.5 s (six of nine starts at 10.8 s or later with the change, four on `main`). The session's own mark is no later. It is measured again with the next run.
+- **Native's keys** could not be timed: its sign-in screen now keeps the keyboard and covers every window (Part 11), on `main` too. The test now sees them as X gets them.
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 
@@ -700,15 +731,29 @@ Who: Claude (Native's window manager), tests against Chromium's pictures as Part
 what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
 section 18 the choices for the owner to overrule. The design is merged (#1583). **The lock screen by itself is built** (its pull request 1, `comp165-lock`, 2026-12-26): no window shown over the lock screen or given its keyboard, asleep only with the lock screen drawn (its section 19; `lock165_t.sh`,
 21 checks). Next: the core, off by default. The switch and its fall-back are task CS's.
-**Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`):** `iso/qt/native/comppics165_t.js`
-run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments), in
-`.github/workflows/comppics165-check.yml` for 1920x1080 and 1366x768, light and dark (four jobs, pictures kept 7 days, no
-recordings committed). It measures Chromium's Fade and Zoom stills at seven moments (three runs, worst difference) and pace
+**Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`, follow-up `fb165-comp-pictures-fix`):** `iso/qt/native/comppics165_t.js`
+run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments). Its
+workflow YAML (`.github/workflows/comppics165-check.yml`, already in main after #1609) is in this pull request's body for the owner
+to add or update, because the push token has no `workflow` scope; it runs 1920x1080 and 1366x768, light and dark (four jobs,
+pictures kept 7 days, no recordings committed). Native stills each start a fresh Native and pace uses one Native for the whole
+suite, so a closed or minimized window is not carried into the next case. A pace kind passes when its changed frames are within
+2 frames of Chromium's mean, its whole length is within 50 ms (three frames of the 60 fps recording) of Chromium's mean and
+its longest stop is no longer than Chromium's worst + 1 frame; `fade/cls`, `fade/max`, `fade/s2s`, `zoom/max` and
+`zoom/s2s` wait in every environment, and `WAIT_PACE_ENV` holds the short, genuinely variable kinds that differ on one
+screen or theme only (1920x1080 light: `fade/c2c`, `fade/ctx`, `fade/min`, `fade/pop`, `fade/res`, `fade/smc`, `fade/smo`,
+`zoom/c2c`, `zoom/cls`, `zoom/min`, `zoom/pop`, `zoom/res`, `zoom/smc`, `zoom/smo`; 1920x1080 dark: `fade/c2c`, `fade/ctx`, `fade/min`, `fade/pop`,
+`fade/res`, `fade/smo`, `zoom/c2c`, `zoom/cls`, `zoom/min`, `zoom/pop`, `zoom/res`, `zoom/smc`, `zoom/smo`; 1366x768 light: `fade/c2c`,
+`fade/ctx`, `fade/min`, `fade/res`, `fade/smo`, `zoom/c2c`, `zoom/cls`, `zoom/min`, `zoom/pop`, `zoom/res`; 1366x768 dark: `fade/c2c`,
+`fade/ctx`, `fade/min`, `fade/res`, `zoom/c2c`, `zoom/cls`, `zoom/ctx`, `zoom/min`, `zoom/res`, `zoom/smc`). A listed pace
+kind waits whether or not a single recording falls inside the rule (its run-to-run spread is larger than the rule; the log
+says "matches this run"; `COMP165=1` still forbids its WAIT); a still or other listed case that passes still says "passes
+now, take it off the list" and fails. It measures Chromium's Fade and Zoom stills at seven moments (three runs, worst difference) and pace
 (one 60 fps recording per kind, five runs, spread of changed frames, longest stop and whole length); shadows and see-through at
 rest; a pop-up replaced by another (volume, network, clock; two right-click menus) frame by frame; and Native only: Print Screen,
 full-screen opening and closing, and the lock screen with windows, menu and toast open. Native is compared with `same_t.js`
-tolerance and the 2 % limit, never looser, and gives PASS, FAIL or WAITS ("waits for the compositor"); a listed WAITS that passes
-says "passes now, take it off the list" and fails, and a passing case that stops passing fails; `COMP165=1` starts Native with
+tolerance and the 2 % limit, never looser, and gives PASS, FAIL or WAITS ("waits for the compositor"); a listed still or other WAITS that passes
+says "passes now, take it off the list" and fails (a listed pace kind waits even when one recording matches), and a passing
+case that stops passing fails; `COMP165=1` starts Native with
 `RUDOLF_NATIVE_COMP=1` and nothing may WAIT. What waits now: Fade and Zoom stills at the listed moments where Native has no
 compositor (the lists `WAIT_STILL` and `WAIT_STILL_ENV` in the test), Fade/Zoom pace where Native's timing differs (`WAIT_PACE_BASE`
 and `WAIT_PACE_ENV`), three text-moved cases (`a2/menu-text-moved`, `a2/start-text-moved`, `a2/popup-text-moved`), both pop-up
@@ -1102,7 +1147,7 @@ service's `own`), `rudolf-portal`'s `oauth-own-SERVICE` keys, `desktop/ownid165.
   whether mail with Google needs its API enabled (Part 12, before Dasher's guide says anything).
 - **Rudolf OS's own IDs** (the first choice above): the owner puts them in the GitHub secret **`OAUTH_CLIENTS`** of the "release" environment, a line each: `google ID SECRET`, `microsoft ID`,
   `dropbox ID`. The release's build checks them and writes them into the image; without the secret the image's list is empty, as today. A line that is not right stops the build, said by its number only.
-- **Nothing opens the window yet.** The page's list (`winapi.py`) has `oauth` and `oauth/own` now; `oauth/start` and the rest stay refused until step 4.
+- **Nothing opens the window yet** (step 4 does). The page's list (`winapi.py`) has `oauth` and `oauth/own` now; `oauth/start` and the rest stay refused until step 4.
 - **Tests:** `oauth165_t.sh` (68, and 20 with a protection taken out in turn), its `OA_WEB=1` (12), `ownid165_t.js` on Chromium (16), Lite and Native (16 each; Native's picture within 0.9 % of
   Chromium's); the workflow "Shared sign-in".
 
@@ -1110,6 +1155,34 @@ Read for step 3, beside the pages below: Google: [getting started](https://suppo
 Microsoft: [return addresses](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url), [the manifest's old and new format](https://learn.microsoft.com/en-us/entra/identity-platform/azure-active-directory-graph-app-manifest-deprecation),
 [registering](https://learn.microsoft.com/en-us/graph/auth-register-app-v2), [the code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow). Dropbox: [OAuth guide](https://docs.dropboxapi.com/dropbox-api/docs/oauth),
 [token/revoke](https://docs.dropboxapi.com/dropbox-api/api-reference/user-endpoints/auth/token-revoke), [authorization](https://docs.dropboxapi.com/dropbox-api/docs/get-started/authorization).
+
+##### Step 4 as it was built: the screens (Claude, 2026-12-27)
+Its files: `desktop/signin165.js` (the window "Connected services", in nine languages), the row in Settings › User Settings that opens it (the page's, there, and the native one,
+`iso/sys/apps/settings_usr.c` `oas_row`, by "storgo signins", which is in `rudolf-native.c`'s own list), `rudolf-oauth.c`'s pages in the desktop's language, and the two engines' part (`iso/shell/shell.js` `oaTab`, `rudolf-webkit.c` `oa_tab`).
+- **One switch, and it is off: `OAUTH_OFFER` in `rudolfd-oauth.inc`**, `""` today. A sign-in that nothing uses would be a lasting key to somebody's files or mail for no reason, so the list says
+  what is offered (`GET oauth?offer=1`), Settings has no row while that is nothing, and the keeper itself refuses to begin one (409 `unused`), whoever asks. **Part 14's item 6 makes it `"files"`,
+  Part 12's item 2 `"files mail"`**; nothing else has to change for the screens, but `setsearch59_t.js --write` then finds the row's label for Search in Settings.
+- **What a person sees:** each service with files and email apart and what each permission allows ("Lets apps see, add, change and delete every file in this Google Drive"), whose account is
+  connected, "Sign in again" when the service wants it, Disconnect (asked first; then what the service was told, and where to take the permission back by hand when it was not told), "Use my own ID"
+  (step 3's window), and each way a sign-in can end in words of its own. "Is this your account?" has No under the keyboard. The name is shown as text, never as markup, kept apart from the
+  text's direction, and kept nowhere in the page's storage. Closing the window in the middle gives the sign-in up.
+- **The page's requests:** `oauth/start`, `wait`, `keep`, `cancel` and `remove` are in its list now (`winapi.py`); the native Settings asks only `oauth?offer=1`.
+- **Oracle's firewall:** with "Trusted sites only" the sign-in cannot be done: the services lead over several sites, and the answer comes back to 127.0.0.1 or localhost, which no list takes. It is
+  said before anything begins, with what to do (an administrator allows all sites while connecting; what is connected goes on afterwards, since renewal does not go through Oracle). The firewall
+  itself is not changed. The same for "Block all", a blocked site, and no network.
+- **Oracle's password manager:** a tab that comes to `127.0.0.1:905/begin/` or `localhost:905/begin/` gets no password script until the answer is back at `/signin/` or the person goes elsewhere by
+  hand, in the Chromium shell and on Lite. So nothing of Rudolf OS's reads a password typed at the service in a sign-in, and none is offered to be kept or filled there. Oracle's other
+  scripts (its keys, a link's address under the mouse) stay, and read nothing that is typed. A pop-up the service opens is a tab of its own and is not covered.
+- **An account taken away:** said once it is done, in Settings' own answer, when sign-ins are offered: the services still list the app, and its owner can remove it there. (The design wanted it in the dialog; there
+  is none: the accounts are marked and Apply does it.)
+- **Where a person takes a permission back:** Google `myaccount.google.com/linkedapps` and Dropbox `www.dropbox.com/account/connected_apps` are from their own help pages. Microsoft's `account.microsoft.com/privacy/app-access`
+  is from an answer in Microsoft's forum, not its documentation, and is for personal accounts; a work or school account has `myapplications.microsoft.com` **(to check at the first real sign-in)**.
+- **Tests:** `oauth165_t.sh` (91, 21 of them with a protection taken out in turn), its `OA_WEB=1` (17: Lite's real tabs, rudolf-webkit itself, are new, and the password typed at the service looked for) and `OA_WEB=mut`
+  (3: with the engines' part taken out it is read), `signin165_t.js` on Chromium (21), Lite (18) and Native (18; its picture within 0.8 % of Chromium's), `settings_t.sh oas-checklist` (7, the last two in the native shell: the button, the window, Connect, the address in Oracle); the workflow "Shared sign-in".
+- **Not done, and whose it is:** a real service (the owner's first registration); Part 14 and Part 12 turn the switch.
+
+Read for step 4: Google: [linked apps](https://support.google.com/accounts/answer/13533235?hl=en). Dropbox: [connected apps](https://help.dropbox.com/integrations/third-party-apps). Microsoft:
+[personal accounts (forum)](https://learn.microsoft.com/en-us/answers/questions/2168621/how-do-i-revoke-a-3rd-party-app-able-to-use-my-mic), [work or school](https://support.microsoft.com/account-billing/edit-or-revoke-application-permissions-in-the-my-apps-portal-169be2b4-ee26-4338-aea8-d19bb2f329ee).
 
 **The steps after this one:** 2, the sign-in itself (`rudolf-oauth`, the keeper, `oauth/*`, the stand-ins); 3, "Use my own ID" and its three guides;
 4, the screens. A PR each, each reviewed by a fresh Claude session. Until Part 14 or 12 uses it, nothing offers it.
@@ -1280,6 +1353,19 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    Not done here: Extract to… in the page's window and Add for an archive on the disk (the window is one in its buttons but those two); a RAR's or a
    7-Zip's file is previewed once extracted (rudolf-unarc has no reading of one file to its output); a folder's row has no tick (item 13's tree).
    13 and 12 are next.
+   **13: built (task A2, 2026-12-27, branch fx165-a2-small).** Nothing merged since had done it (main e1c6ad6a; #1610 merged before it).
+   `desktop/arctree165.js`: both windows (apps25a.js archiveApp, dlzip61.js dlZipWin) draw one list: folders as a tree (▾/▸; a folder only
+   implied by a path drawn too; open when every row can be drawn, else folded; 3,000 rows drawn at most, the rest said), folders first, sorted
+   by Name or Size from the headings, a filter (Escape clears it), Select all/none of what it shows, a folder's tick for all in it, the ticked
+   count and size, Enter extracts what is ticked, a double-click previews. The page's window: Extract selected, Preview and Remove off until it
+   fits; Add files… and New archive from files… take several files and folders at once (explorerPick, multiple); names already there asked
+   about once (Replace, Keep both, Cancel; the old ones go only once the new ones are read and fit); Remove asks, then writes the ZIP without
+   the ticked files. Both titles: "Archive Manager - NAME (packed, unpacked)". A name the disk's window cannot send has no tick.
+   `arctree165_t.js` (Chromium) 26/26 (on main 1 of its 24 checks passes and its steps stop at 3), `arctree165_ci.py` (Lite) 27/27, in
+   `dlzip-check.yml`; the tests that read the list (arcone165, arcformats165, ziplock165, tarsafe164, zipnames163, zipref164, dlzip61) read a
+   row's whole name from its `data-path` now, their checks unchanged but arcone165's 16 (Preview is off with two ticked, as in the disk's
+   window). Not done here: Add and Remove for an archive kept on the disk (rudolfd has no request that writes into an archive: a step of its
+   own, security-sensitive); the disk's list draws 3,000 rows at most at a time, as before. 12 is next.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -1305,6 +1391,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    ticks, Extract selected (rudolfd's dl/unzip with the names in its body, one a line), Preview of one file (dl/zip `entry=`, at most 8 MB; text
    its first 1 MB, the five picture types whole, anything else "no preview") and Open…; names only ever as text. The test to pass:
    `iso/qt/shell2/arcone165_steps.js`'s checks 1 to 13.
+   From 13 (fx165-a2-small, 2026-12-27): the same list in both windows: folders as a tree (folders first; a folder only implied by a path drawn),
+   sorted by Name or Size, a filter, Select all/none, a folder's tick for all in it, the ticked count and size, Enter extracts what is ticked;
+   Add and New of several files and folders, Remove after asking (an archive in the page); the title "Archive Manager - NAME (packed,
+   unpacked)". The test to pass: `iso/qt/shell2/arctree165_steps.js`'s checks 1 to 24.
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
@@ -1324,6 +1414,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    at Ctrl+L. The test to pass: the steps of `iso/qt/shell2/xpath165_steps.js`.
    From Part 18's item 3 (task FX, 2026-12-27): the toolbar on one line: what cannot act greyed (pressed, it says why), the words and then the last buttons giving
    way to the width, the ⋯ menu with Copy in from…, Copy out to… and Show hidden files. The test to pass: the steps of `iso/qt/shell2/xbar165_steps.js`.
+   From Part 18's item 2 (task FX, 2026-12-27): the sidebar's sections Home, Favourites, This computer (the Trash its last row), Drives, Phones, Network, Cloud;
+   folded by their headings (`bd95xside:ID`), ▸ and the folders under a place (home/list or fs/list, one level, when opened), Favourites empty with "Drag a
+   folder here" and taking a drop, no "Folders on this device" (`mkfiles.py` checks the page's sections, and no longer says rudolf-files draws the
+   same). The test to pass: the steps of `iso/qt/shell2/xside165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
@@ -1551,7 +1645,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      `WEEKNUM`'s second value was not looked at, 30 February was a date, and `WORKDAY`, `FACT` and a text with many stars could hang the window.
    - `SUMPRODUCT`, `AGGREGATE` and `LOOKUP` now work through lists value by value (`AM`, `LIFT`, `each` in `spreng45.js`), with a limit on the work of one formula (`#NUM!` past it: about
      two lists of 5,000 compared with each other). **Every other function still takes one value of a list there: item 3 makes this the rule for all.**
-   - **2b, `HYPERLINK` and the links in cells. Built 2026-12-26 (branch `sheet165-links`), waiting on the owner's merge.** A link is part of its cell (`ln`, `desktop/spxh65.js`; in
+   - **2b, `HYPERLINK` and the links in cells. Done 2026-12-27 (#1587, merged).** A link is part of its cell (`ln`, `desktop/spxh65.js`; in
      `.RSHEET` too), so it goes along when the cell is copied, filled, sorted or moved; `HYPERLINK`'s address is set on the cell by the engine (`hl`) and nothing is opened before a click.
      The click is on the text, as in Excel; beside it the cell is only selected. Ctrl+K makes, changes and removes one. `sprofh_t.js`; in Excel, on Native and Lite: not tried.
    - Not as Excel: a link to a place follows rows, columns and sheet names (Excel leaves it behind); the address is always shown, also under a ScreenTip; an address made by a formula from
@@ -1561,6 +1655,26 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    when something is in the way, `A1#` for the whole of it, the filled cells shown but not typed over, kept through sorting,
    inserting rows, undo, copying, printing, charts, `.RSHEET` and `.xlsx`. This is the large one. Then **`FILTER`, `SORT`, `SORTBY`,
    `UNIQUE`, `SEQUENCE`, `RANDARRAY`**.
+   - **The design (2026-12-27).** *Working out:* a formula is first worked out as before, one value at a time; where one value is wanted and a list is
+     there, it is marked and worked out as lists from then on, so a formula without lists costs what it did. *Storage:* the formula's cell has a record
+     of the block it fills; the other cells hold a value and point to that record. They are made and taken away by the engine alone (`layOut`, `gather`
+     in `spreng45.js`), keep their own look, and are ordinary cells to all that reads: charts, printing, CSV, filters, the line of totals.
+     *Order:* a filled cell that is read has its formula worked out first; when a block covers other cells than before, what reads those is
+     worked out again until nothing moves; a result that depends on the cells it fills is `#CIRCULAR!`. *Something in the way* (a value, a formula, merged cells, another
+     block, the edge of the sheet): `#SPILL!`, nothing covered, tried again when the block changes. *Undo* keeps nothing of them: they follow from the formulas.
+     *Rows put in, taken out:* the formula moves, its block is laid out anew. *Sorting:* a column one formula fills stays and follows; a column that
+     holds other things too is not sorted, with a word why. *Copying:* with its formula, the formula alone goes; without it, the values. *Files:* `.RSHEET` holds the
+     formula and the filled cells' look; `.xlsx` holds what Excel stores (its array formula with the block and its mark, the values, `_xlfn.ANCHORARRAY` for `A1#`,
+     `_xlfn.SINGLE` for `@`).
+   - **Formulas from before** (every `.RSHEET` until now, and what an `.xlsx` does not mark as working through lists) took one value of a list. They are given
+     `@` at that place on opening, as Excel does, and so keep their value: `=@A1:A9*2`.
+   - **Built 2026-12-27 (branch `sheet165-spill`), waiting on the owner's merge.** The seven functions with `TRANSPOSE`; every function that wants one value works
+     through a list given in its place (`LIFT`), in any formula; an array formula entered in Excel with Ctrl+Shift+Enter is worked out here too, over the cells
+     it was entered in. A list of allowed values can be `=$D$2#`. 192 names; `spreng_ref.py` has 710 new results, LibreOffice gives the same for those it can work out;
+     `spreng_t.js`, `sprofa_t.js`. In Excel itself, on Native and Lite: not tried.
+   - Not as Excel: a filled cell is not typed or pasted over (Excel lets it, and shows `#SPILL!`); a whole column (`=A:A*2`) fills the used rows alone; at most 500,000 cells for
+     one formula; `N` and `T` of a list are `#VALUE!`. A plain `FILTER` or `SORT` in a file that does not mark it fills its cells (Excel shows its first value).
+   - **Next: item 4** (`LET`, `LAMBDA` and those with them).
 4. **`LET` and `LAMBDA`**, with `MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`; a limit on steps and depth, so a formula cannot hang
    the window.
 5. **Lists taken apart and put together:** `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`, `VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`,
@@ -1753,6 +1867,21 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
    - d. **Favourites** are there already (`favAll`), but nothing in the sidebar says so until one is made: "Add to Favourites" also by
      dragging a folder onto the sidebar, and an empty Favourites section says "Drag a folder here".
    - e. A folder of the sidebar opens its sub-folders with a ▸ beside it (the tree Nemo and Windows have), read only when opened.
+   - **Built (task FX, 2026-12-27, branch fx165-order-sidebar).** `desktop/xside165.js`; files25.js still draws the places, and says which folder each is.
+     - a: Import a folder… and Add a cloud… in ⋯ and in the menu of an empty place; the export is Copy out to… there (item 3), and keeps its own name in the
+       browser-only version. Add a cloud… is the one line of a Cloud without a cloud; with one, it is in ⋯ and in the heading's own menu.
+     - b: every reason `devplug` gives for no disc drive (it has four, not only that one) is the hover text of Drives' heading, marked ⓘ.
+     - c: kept in `bd95xside:<id>`, the folded ones. d: dropped on Favourites, or on the sidebar's empty end; files too, as Add to favourites takes them.
+     - e: a folder known to have no folders has no ▸ (one of over 2,000 files is not looked through for it at every draw: it has one). A drive that is closed has
+       none, so ▸ never asks for a password. 200 folders at most, then "N more…", which opens the folder. What is open is the window's own, not kept. A folder of
+       the home's tree takes what is dropped on it, as a place does; one on a drive does not, as its drive's row does not.
+     - The sidebar is one tree to the keyboard and a screen reader: the headings are in the way of Up and Down now, and Home goes to the first of them.
+     - **Found on the way, and mended:** the native desktop showed only the first 24 lines of an app's menu and dropped the rest without a word
+       (`rudolf-native.c`): in the Desktop folder with a column sized, Folder properties was gone, and the two new rows would have taken it
+       everywhere. 40 now.
+     - Tests: `xside165_t.js` 43/43 (0/5 on main, where it cannot go on), `xside165_ci.py` 33/33 (Lite), `native/xside165_t.js` 34/34 (Native, 0.10 % of the
+       pixels), in `xfer-check.yml`. A draw of the home takes 5 to 6 ms (5 to 6 before), of a folder of 20,000 files 40 to 47 ms (43 to 44 before); with a folder
+       of 20,000 folders opened in the sidebar 17 to 20 and 47 to 57 ms.
 3. **The toolbar** (4). Today: twelve buttons with words, always on.
    - a. A button that cannot act is greyed (Paste with nothing copied; Cut, Copy, Rename, Delete, Compress, Download and Scan with nothing
      selected; all that write, in a view-only place).
@@ -1770,7 +1899,6 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        same name without a word, and made every name small letters: it takes a free name now ("Notes (2).txt"), also where a and A are one name.
      - c: one line at every width; the words go a group at a time from the right (Preview and Split; Undo to Scan; Cut to Delete; New), then the last buttons, the
        sorting and the view as rows of the ⋯ menu. ⋯ also has Show hidden files. One stop for Tab, the arrows go along it.
-     - Left: item 2 takes "Import a folder…" and "Export selection to a folder…" out of the sidebar (the first into ⋯, the second is Copy out to…).
      - Tests: `xbar165_t.js` 41/41 (1/12 on main, where it cannot go on), `xbar165_ci.py` 29/29 (Lite), `native/xbar165_t.js` 31/31 (Native, 0.57 and 0.35 % of
        the pixels), in `xfer-check.yml`. In a folder of 20,000 a draw takes 37 to 38 ms (40 to 45 before), an arrow key 6 to 9 ms.
 4. **The status line and the list** (5).
@@ -1993,13 +2121,13 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 0. **Part 16, what 1.6.4 left open** (placed first on 2026-12-24: it was promised for the release before; the owner may move it): its
    items 1, 8 (`lsrace164_t.js`) and 2 to 7. Its item 3 (the native File Explorer) runs beside the rest and holds nothing up.
 1. **Part 6, item 1**: the latency numbers. First, because Parts 8, 11 and 13 are judged by them.
-2. **Part 8**: items 1, 2 and their tests (merged); item 3's investigation (written up; the owner decides whether it is built).
+2. **Part 8**: items 1, 2 and their tests (merged); item 3's investigation (written up; to be built after 9 and 10 below, the owner, 2026-12-27).
 3. **Part 9**: item 1 (the stronger password) in a PR of its own; then Claude's halves of items 2, 3, 4 and 7; then the pages.
 4. **Part 1**: full measured boot. Not before a stable release has carried 1.6.4's PCR 7 step. If that is not out yet, go on with 5.
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this
    computer only, the token in the keyring, renewed and given back; "Use my own ID". Reviewed by a fresh Claude session.
-   *Status, 2026-12-27 (task SI): steps 1 and 2 of 4, the design and the sign-in itself, are merged (#1552, #1579; reviewed). Step 3, "Use my own ID", is
-   built and waits on the merge of its PR; nothing opens it yet ("Step 3 as it was built", at Part 14's end). Next: step 4, the screens.*
+   *Status, 2026-12-27 (task SI): steps 1 to 3 of 4, the design, the sign-in itself and "Use my own ID", are merged (#1552, #1579, #1591; reviewed). Step 4, the
+   screens, is built and waits on the merge of its PR; its one switch is off until Part 14 or Part 12 uses a sign-in ("Step 4 as it was built", at Part 14's end).*
 6. **Part 14**, items 2 to 7. Before Dasher: it is smaller, and File Explorer's Cloud is there already.
 7. **Part 12, Dasher**: item 1 with item 8's test server, 3, 4 and 5 (before any real account in a beta), then 6 and 7; 6b
    (end-to-end encryption) last, reviewed by a fresh Claude session: Google's review need not wait for it. Items 5 to 7 of this list come before the speed work because Google's review can only be asked for when both work.

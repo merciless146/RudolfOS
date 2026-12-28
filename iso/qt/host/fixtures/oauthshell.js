@@ -11,12 +11,13 @@ const sj = path.join(app, 'shell.js'); fs.writeFileSync(sj, fs.readFileSync(sj, 
 const mk = path.join(REPO, 'iso/systools/mkiwa.py'), key = path.join(T, 'test.key'), swbn = path.join(T, 'shell.swbn');
 const id = cp.execFileSync('python3', [mk, 'key', key]).toString().trim().split(/\s/)[0]; cp.execFileSync('python3', [mk, 'build', app, swbn, key]);
 const DESK = `<!doctype html><meta charset="utf-8"><title>desk</title><body style="background:#345">desk<script>
-let S=null,n=0;addEventListener('message',e=>{const m=e.data;if(m&&m.rudolfShell=='hello'&&e.source&&!S){S=e.source;S.postMessage({rudolfShell:'ready'},'*');fetch('/up')}});
+let S=null,n=0;addEventListener('message',e=>{const m=e.data;if(m&&m.rudolfShell=='tabev'&&/^pw/.test(m.ev))fetch('/ev',{method:'POST',body:JSON.stringify(m)});if(m&&m.rudolfShell=='hello'&&e.source&&!S){S=e.source;S.postMessage({rudolfShell:'ready'},'*');fetch('/up')}});
 setInterval(async()=>{if(!S)return;const u=await fetch('/cmd').then(r=>r.text()).catch(()=>'');if(!u)return;const tid='t'+(++n);
  S.postMessage({rudolfShell:'tab',op:'open',tid,url:u,part:'a1'},'*');S.postMessage({rudolfShell:'tab',op:'place',tid,r:[10,10,1050,730],vis:null,z:n},'*')},200)</script>`;
 http.createServer((q, r) => {
   if (q.url == '/up') { fs.writeFileSync(path.join(T, 'up'), ''); return r.end() }
   if (q.url == '/cmd') { let u = ''; try { u = fs.readFileSync(path.join(T, 'open'), 'utf8').trim(); fs.unlinkSync(path.join(T, 'open')) } catch (e) {} return r.end(u) }
+  if (q.url == '/ev') { let b = ''; q.on('data', d => b += d); q.on('end', () => { fs.appendFileSync(path.join(T, 'ev'), b + '\n'); r.end() }); return }   // (what the shell tells of passwords)
   r.setHeader('content-type', 'text/html'); r.end(DESK) }).listen(PORT, '127.0.0.1');
 (async () => {
   const ctl = path.join(T, 'ctl'); cp.execFileSync('mkfifo', [ctl]);

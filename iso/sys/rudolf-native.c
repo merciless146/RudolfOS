@@ -4808,7 +4808,8 @@ static gboolean tick_heart(gpointer d) { (void)d; static Poll P = { .keep = 1 };
    Rename and Open with dialogs (.rmodal .rmbox). What they do is the page's own: done by the page (#app=do-desk and
    do-fs, oneapp59.js), unseen when it has no window of its own. */
 typedef struct { char label[128], icon[24], key[32], act[96]; int sep, dis; } CMI;
-static GtkWidget *CMWIN, *CMAREA; static GdkPixbuf *CMBG; static CMI CMIT[24]; static int NCMI, CMHOV = -1; static char CMTITLE[160];
+#define CMMAX 40   /* (1.6.5: File Explorer's menu of an empty place has up to 27 lines with its separators; past 24 they were left out without a word) */
+static GtkWidget *CMWIN, *CMAREA; static GdkPixbuf *CMBG; static CMI CMIT[CMMAX]; static int NCMI, CMHOV = -1; static char CMTITLE[160];
 static double CMX, CMY, CMBW, CMBH, CMIW; static int CMWX, CMWY;   /* the box (the page's units, on the screen), its inside's width; the window's place */
 static void (*CM_CB)(const char *act);
 /* (CSS's generic sans-serif is Chromium's standard font, Arial: Liberation Sans here, not fontconfig's default) */
@@ -4929,7 +4930,7 @@ static gboolean cm_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 /* the menu at the pointer (X, Y: the screen's pixels), kept on the screen */
 static void cm_open(double px, double py, const char *title, const CMI *items, int n, void (*cb)(const char *))
 {
-	cm_close(); NCMI = n > 24 ? 24 : n; memcpy(CMIT, items, sizeof(CMI) * NCMI); snprintf(CMTITLE, sizeof CMTITLE, "%s", title ? title : ""); CM_CB = cb;
+	cm_close(); NCMI = n > CMMAX ? CMMAX : n; memcpy(CMIT, items, sizeof(CMI) * NCMI); snprintf(CMTITLE, sizeof CMTITLE, "%s", title ? title : ""); CM_CB = cb;
 	{ cairo_surface_t *t = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 4, 4); cairo_t *c = cairo_create(t); cm_measure(c); cairo_destroy(c); cairo_surface_destroy(t); }
 	int ck = 0; for (int k = 1; k < NMON; k++) if (px >= MON[k].x && px < MON[k].x + MON[k].w && py >= MON[k].y && py < MON[k].y + MON[k].h) ck = k;   /* (1.6.1 Part 1: the monitor the point is on) */
 	int cox = ck ? MON[ck].x : 0, coy = ck ? MON[ck].y : 0; px -= cox; py -= coy;
@@ -6865,7 +6866,7 @@ static int native_open_page(const char *q)
 	   escaped into the address, at most 150 bytes, no control characters */
 	{ int st = !strncmp(q, "stor ", 5), go = !strncmp(q, "storgo ", 7);
 	  if (st || go) { char w[16] = ""; const char *a = q + (go ? 7 : 5); size_t n = strcspn(a, " "); if (n == 0 || n >= sizeof w) return 1; memcpy(w, a, n); a += n; if (*a == ' ') a++;
-		static const char *const OPS[] = { "measure", "count", "emptytrash", "trauto", "dldel", "clipclear", "avscan", "avquar", "qrestore", NULL }, *const WS[] = { "home", "dl", "dups", "trash", "backup", "restore", "applinux", "steam", "emu", "dlopen", "stkbak", "keep", "vsetup", "vrecover", "vmove", "restart", "sbprepare", "bootfiles", "devmon", "devmoff", "devmreturn", "devllog", "pkgkey", "dodinstall", "report", "bzall", "selftest", "starts", "hlwhy", "wfwhy", "fidoadd", "fidorm", "fidoreq", "fpadd", "fprm", "fpother", "rekey", "otpsetup", "usrreset", "usraa", "usrapply", "dkmake", "dkuse", "dkshow", "beside", "besiderm", "grow", "fdeinst", "fdepass", "fderec", "fdepin", "fdepinoff", "wfadd", NULL };   /* (fidoadd to fpother: 1.6.3 Part 3, PR 8, User Settings; otpsetup to dkshow: User Settings' and Developer's, which no list had: 1.6.3, the Dell; beside, besiderm: Update and recovery's Install beside and Remove, 1.6.3 Part 12; grow: Storage and backup's Make Rudolf OS larger…, 1.6.4 Part 9, item 1; fdeinst, fdepass, fderec: the encrypted install and Security's Drive encryption, 1.6.4 Part 4; fdepin, fdepinoff: its TPM and PIN, Part 4 item 5) */
+		static const char *const OPS[] = { "measure", "count", "emptytrash", "trauto", "dldel", "clipclear", "avscan", "avquar", "qrestore", NULL }, *const WS[] = { "home", "dl", "dups", "trash", "backup", "restore", "applinux", "steam", "emu", "dlopen", "stkbak", "keep", "vsetup", "vrecover", "vmove", "restart", "sbprepare", "bootfiles", "devmon", "devmoff", "devmreturn", "devllog", "pkgkey", "dodinstall", "report", "bzall", "selftest", "starts", "hlwhy", "wfwhy", "fidoadd", "fidorm", "fidoreq", "fpadd", "fprm", "fpother", "rekey", "otpsetup", "usrreset", "usraa", "usrapply", "dkmake", "dkuse", "dkshow", "beside", "besiderm", "grow", "fdeinst", "fdepass", "fderec", "fdepin", "fdepinoff", "wfadd", "signins", NULL };   /* (fidoadd to fpother: 1.6.3 Part 3, PR 8, User Settings; otpsetup to dkshow: User Settings' and Developer's, which no list had: 1.6.3, the Dell; beside, besiderm: Update and recovery's Install beside and Remove, 1.6.3 Part 12; grow: Storage and backup's Make Rudolf OS larger…, 1.6.4 Part 9, item 1; fdeinst, fdepass, fderec: the encrypted install and Security's Drive encryption, 1.6.4 Part 4; fdepin, fdepinoff: its TPM and PIN, Part 4 item 5) */
 		int ok = 0; for (const char *const *o = go ? WS : OPS; *o; o++) if (!strcmp(*o, w)) ok = 1; if (!ok || strlen(a) > (strcmp(w, "wfadd") ? 150 : 200)) return 1;   /* (wfadd: a Windows program's id, "u-" and its launcher's path in hex) */
 		for (const char *p = a; *p; p++) if ((unsigned char)*p < ' ' || *p == 127) return 1;
 		char *e = g_uri_escape_string(a, NULL, FALSE), *ex = g_strdup_printf(go ? "&w=%s&p=%s" : "&op=%s&p=%s", w, e); app_open_ex(go ? "do-storgo" : "do-stor", NULL, ex, go ? 0 : 1); g_free(e); g_free(ex); return 1; } }
@@ -7195,8 +7196,8 @@ static void ctx_msg(AppWin *a, JSCValue *v)
 	char xs[24] = "", ys[24] = "", gs[16] = "", title[160] = ""; jsstr(v, "x", xs, sizeof xs); jsstr(v, "y", ys, sizeof ys); jsstr(v, "gen", gs, sizeof gs); jsstr(v, "title", title, sizeof title);
 	JSCValue *iv = jsc_value_object_get_property(v, "items"); char *is = iv && jsc_value_is_string(iv) ? jsc_value_to_string(iv) : NULL; if (iv) g_object_unref(iv);
 	char *ws = is ? g_strdup_printf("{\"l\":%s}", is) : NULL; JV *top = ws ? jparse(ws) : NULL, *it = jprop(top, "l"); g_free(ws); g_free(is); if (!it || it->t != 4) { jfree(top); return; }
-	CMI m[24]; int n = 0, k = 0; memset(m, 0, sizeof m);
-	for (int i = 0; i < it->len && n < 24; i++) { JV *o = jat(it, i); CMI *x = &m[n++]; if (jbool(o, "sep")) { x->sep = 1; continue; }
+	CMI m[CMMAX]; int n = 0, k = 0; memset(m, 0, sizeof m);
+	for (int i = 0; i < it->len && n < CMMAX; i++) { JV *o = jat(it, i); CMI *x = &m[n++]; if (jbool(o, "sep")) { x->sep = 1; continue; }
 		jstr(o, "label", x->label, sizeof x->label); jstr(o, "icon", x->icon, sizeof x->icon); jstr(o, "key", x->key, sizeof x->key); x->dis = jbool(o, "dis"); snprintf(x->act, sizeof x->act, "ctx:%d", k++); }
 	jfree(top);
 	int cx = mon_ox(c) + (c->full ? 0 : c->x + BW), cy = mon_oy(c) + (c->full ? 0 : c->y + TH);

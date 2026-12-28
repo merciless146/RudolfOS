@@ -53,10 +53,12 @@ if [k for k, _ in NAV] != ['bk', 'fw', 'up']: die('Back, Forward and Up were not
 keys('NAVB', NAV)
 out.append('static const char FIND_PH[] = %s, DEEP_T[] = %s;' % (cstr(find(r"<input class='sr'[^>]*placeholder='([^']*)'", fx, 'the search field')), cstr(find(r"<input type='checkbox' class='deep'> ([^<]*)</label>", fx, 'Everywhere'))))
 SIDE = re.findall(r"'([^']*)'", find(r"const XSIDE=\[(.*?)\];", fx, "files25.js's XSIDE"))
-if SIDE != ['Home', 'Favourites', 'This computer', 'Drives', 'Phones', 'Network', 'Cloud', 'Trash']: die('XSIDE (the sidebar\'s sections) is not what rudolf-files draws: %s' % SIDE)
+# (1.6.5 Part 18, item 2: the page's Trash is a row of This computer, and its folder import and export are in the ⋯ menu. rudolf-files, which nothing opens yet, still
+# draws the sidebar of before: docs/plan-1.6.5.md Part 16, item 3 has what it must match)
+if SIDE != ['Home', 'Favourites', 'This computer', 'Drives', 'Phones', 'Network', 'Cloud']: die('XSIDE (the sidebar\'s sections) is not what rudolf-files draws: %s' % SIDE)
 HOME = re.findall(r"\['([^']*)','([^']*)','([A-Z]+)'\]", find(r"item\('🏠',USER\.n.*?\[(\[.*?\])\]\.forEach", fx, "the Home section's folders"))
 if len(HOME) != 6: die('the Home section has %d folders' % len(HOME))
-for w in ("item('🕘','Recent'", "item('💽','Rudolf OS (C:)'", "item('📦','Programs'", "item('🎮','Games (Emu library)'", "item('🗑️','Trash'", "item('📂','Import a folder…'", "item('💾','Export selection to a folder…'", "sec('Folders on this device')"):
+for w in ("item('🕘','Recent'", "item('💽','Rudolf OS (C:)'", "item('📦','Programs'", "item('🎮','Games (Emu library)'", "item('🗑️','Trash'"):
     if w not in fx: die('the sidebar no longer has ' + w)
 if "item('🌐','Network'" not in rd('shares62.js'): die("shares62.js's Network row was not found")
 out.append('static const struct { const char *icon, *name, *k; } HOMES[] = { %s };' % ', '.join('{ %s, %s, %s }' % tuple(map(cstr, h)) for h in HOME))

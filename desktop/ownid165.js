@@ -4,7 +4,7 @@
    service's form, and the boxes for what it gives. rudolfd keeps it in the account's keyring (rudolfd-oauth.inc: GET oauth, each service's
    "own"; POST oauth/own?service=, the ID and Google's secret a line each in the body; an empty body forgets it) and looks at its form
    first. The page keeps nothing of it: the secret's box is cleared as it is sent, and no answer ever has a secret in it.
-   NOTHING OPENS THIS WINDOW YET: Settings' list of sign-ins (step 4) and "Add a cloud…" (Part 14, item 6) will, by __ownid165(service).
+   Opened from Connected services (signin165.js, step 4), and by "Add a cloud…" later (Part 14, item 6): __ownid165(service).
    The steps are from the services' own pages (listed in the plan, "Step 3 as it was built"), and the names in quotes are those pages'
    in English. Test: iso/qt/shell2/ownid165_t.js (ownid165_steps.js, also on Lite and Native). ===== */
 /* the words only this window shows, as I18N_ROWS' (English|es|pt|fr|de|ru|zh|ja|ko); kept here for the reason oobe65.js gives */
@@ -79,4 +79,4 @@ ${V.sec?ttUi`<label><span class='notr' translate='no'>${V.sec}</span><input clas
  W.body.querySelectorAll('.own165i,.own165s').forEach(i=>i.addEventListener('keydown',e=>{if(e.key=='Enter'&&!e.isComposing){e.preventDefault();q('k').click()}}));
  const oc=W.onclose;W.onclose=()=>{if(q('s'))q('s').value='';oc&&oc()};
  look().then(s=>{if(s&&s.own==='')say(OWN165_LOST,true)});setTimeout(()=>{try{q('o').focus()}catch(e){}},50);return W}
-window.__ownid165=own165;   /* (what step 4's screens open it by) */
+window.__ownid165=own165;

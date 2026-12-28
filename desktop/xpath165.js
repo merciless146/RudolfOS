@@ -81,10 +81,10 @@ function xpKit(W,A){const {q,P,say}=A,ad=q('.ad'),box=document.createElement('sp
     on a drive as rudolfd lists it */
  async function inside(x,next){const pn=P(),o=[];
   if(x.p){const d=node(x.p)||{},ks=Object.keys(d);if(d===fs['C:']&&typeof FSSYSC!='undefined'&&FSSYSC&&isDir(d.USERS)&&!ks.includes('USERS'))ks.push('USERS');
-   for(const k of ks)if(isDir(d[k]))o.push({n:pName([...x.p,k]),k,go:()=>A.go(P(),[...x.p,k])});
-   const c=A.hid()?fwCPath(x.p):'';if(c)try{for(const i of(await rd('fs/list?path='+encodeURIComponent(c)+'&all=1')).items||[])if(i.dir&&!i.bad&&i.name[0]=='.'&&!(i.name in d))o.push({n:i.name,k:i.name,go:()=>{const at=xfRJoin(c,i.name);A.openRemote(P(),{dev:'hid',hid:1,root:at,path:at,label:i.name,ro:true,from:x.p.slice()})}})}catch(e){}
+   for(const k of ks)if(isDir(d[k]))o.push({n:pName([...x.p,k]),k,p:[...x.p,k],go:()=>A.go(P(),[...x.p,k])});
+   const c=A.hid()?fwCPath(x.p):'';if(c)try{for(const i of(await rd('fs/list?path='+encodeURIComponent(c)+'&all=1')).items||[])if(i.dir&&!i.bad&&i.name[0]=='.'&&!(i.name in d)){const at=xfRJoin(c,i.name),r={dev:'hid',hid:1,root:at,path:at,label:i.name,ro:true,from:x.p.slice()};o.push({n:i.name,k:i.name,r,go:()=>A.openRemote(P(),Object.assign({},r))})}}catch(e){}
    const w=next&&(next.p?next.p.at(-1):next.n);o.forEach(r=>{r.on=!!next&&r.k===w})}
-  else for(const i of(await rd('fs/list?path='+encodeURIComponent(x.r.path))).items||[])if(i.dir&&!i.bad){const at=xfRJoin(x.r.path,i.name);o.push({n:i.name,on:!!next&&next.n===i.name,go:()=>A.openRemote(P(),Object.assign({},x.r,{path:at}))})}
+  else for(const i of(await rd('fs/list?path='+encodeURIComponent(x.r.path))).items||[])if(i.dir&&!i.bad){const r=Object.assign({},x.r,{path:xfRJoin(x.r.path,i.name)});o.push({n:i.name,k:i.name,r,on:!!next&&next.n===i.name,go:()=>A.openRemote(P(),Object.assign({},r))})}
   o.forEach(r=>{const f=r.go;r.go=()=>then(f)});return o.sort(byName)}
  async function open(b){const i=+b.dataset.w,x=parts[i],n=++asked,s=sig;if(b.__xpl){b.__xpl=0;return}
   if(b.classList.contains('xcm')){const L=parts.slice(0,+b.dataset.n).reverse();return xpList(W,b,T_('The folders before these'),L.map(p=>({n:p.n,go:()=>goTo(p)})))}
@@ -121,4 +121,6 @@ function xpKit(W,A){const {q,P,say}=A,ad=q('.ad'),box=document.createElement('sp
  return{/* files25.js's draw: the address of the pane in front, in words */
   at:t=>{const typed=document.activeElement===ad&&ad.value!==ad.xat&&ad.xat===t;ad.xat=t;if(!typed)ad.value=t;draw(P());return t},
   /* Enter was pressed in the box: unless it said no (stay), the list has the keyboard, and the buttons are back */
-  went:()=>{ad.xno=0;setTimeout(()=>{if(W.el.isConnected&&document.activeElement===ad&&!ad.xno)A.list()},0)},stay:()=>{ad.xno=1},edit}}
+  went:()=>{ad.xno=0;setTimeout(()=>{if(W.el.isConnected&&document.activeElement===ad&&!ad.xno)A.list()},0)},stay:()=>{ad.xno=1},edit,
+  /* the folders in a place, {p} or {r}, by name: the sidebar's ▸ too (xside165.js) */
+  inside}}

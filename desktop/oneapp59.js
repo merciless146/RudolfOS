@@ -411,6 +411,8 @@ if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||
    fpother:async()=>{const o=((typeof ACCTS!='undefined'&&ACCTS)||[]).find(a=>String(a.id)===String(p));if(o)fpOther(o)},
    /* (1.6.4 Part 8, item 2) Make a new file key…: rekey64.js's dialog (the page holds the account's keys); signed out once it is made */
    rekey:async()=>{if(USER&&USER.r!='guest'&&typeof rkOpen=='function')await rkOpen()},
+   /* (1.6.5 Part 14, item 1b) User Settings' Connected services…: signin165.js's window */
+   signins:()=>USER&&USER.r!='guest'&&typeof signins165=='function'&&signins165(),
    /* (1.6.3, the Dell: User Settings' and Developer's own, which no page of one action had) the authenticator app (otp60.js otpSetup),
       another account's password reset (acct50.js acResetDlg; p its id), administrators allowed to open your own files (acSetAllowed:
       the administrator's prompt is here, as the page's check box asks it), the publisher key (devkey59.js), and Apply's password and

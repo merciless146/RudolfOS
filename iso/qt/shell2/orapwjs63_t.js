@@ -112,8 +112,8 @@ const FRAME = `<!doctype html><meta charset=utf-8><form><input id=fu><input id=f
     ok('17. Lite: never in a frame', W.sub && await W.run(W.sub, 'window.__rudolfPw===undefined'));
     await p.close();
   }
-  ok('18. rudolf-webkit adds the script only to tabs that are not a private window\'s or Guest\'s, in its "rudolf" world, top frame', /if \(strncmp\(part, "priv-", 5\)\) webkit_user_content_manager_add_script\(ucm, webkit_user_script_new_for_world\(PW_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, "rudolf"/.test(WK));
-  ok('19. the shell gives the script only to https: pages of tabs not a private window\'s, with a new pad each page', /function pwPage\(t, url\) \{ if \(pwPrivate\(t\) \|\| !\/\^https:\/i\.test\(url \|\| ''\)\) \{ t\.pad = null; return \} t\.f\.executeScript\(\{code: pwPad\(t\) \+ PW_JS\}\)/.test(SH) && /pwPage\(t, e\.url\)/.test(SH));
+  ok('18. rudolf-webkit adds the script only to tabs that are not a private window\'s or Guest\'s, in its "rudolf" world, top frame', /if \(strncmp\(part, "priv-", 5\)\) \{ t->pws = webkit_user_script_new_for_world\(PW_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, "rudolf", NULL, NULL\); webkit_user_content_manager_add_script\(ucm, t->pws\); \}/.test(WK) && /static void oa_set[^\n]*\n\{\n[^\n]*if \(pw_private\(t\)/.test(WK));
+  ok('19. the shell gives the script only to https: pages of tabs not a private window\'s, with a new pad each page', /function pwPage\(t, url\) \{ if \(t\.oa \|\| pwPrivate\(t\) \|\| !\/\^https:\/i\.test\(url \|\| ''\)\) \{ t\.pad = null; return \} t\.f\.executeScript\(\{code: pwPad\(t\) \+ PW_JS\}\)/.test(SH) && /pwPage\(t, e\.url\)/.test(SH));
   await b.close();
   const fl = R.filter(x => !x).length; console.log(fl ? `FAIL ${fl} of ${R.length}` : `PASS ${R.length}/${R.length}`); process.exit(fl ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1) });
