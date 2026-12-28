@@ -4,11 +4,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 "What's new" and the notification after an update show. The newest version comes first.
 
 ## 1.6.4 (December 2026)
-Summary: A repair of 1.6.4: the lock screen keeps the keyboard, copies and moves in File Explorer lose no files, safe graphics shows the desktop again, Install beside Windows finishes, Settings is no longer empty after Reset to defaults, and program icons are only ever pictures.
+Summary: A repair of 1.6.4: the lock screen keeps the keyboard, copies and moves in File Explorer lose no files, safe graphics shows the desktop again, Install beside Windows finishes, Settings is not empty after a reset, desktop icons stay, and program icons are only ever pictures.
 
 - Repaired: an app that opened while the screen was locked no longer gets what you type at the lock screen, and a menu open as the screen locks is closed.
 - Repaired: copying a folder with more than 64 folders in it from a drive copies all of it; a move from a drive deletes the originals only once the new files are saved; a folder named Documents put into Home stays beside your own; a text in an older encoding is no longer changed on its way.
 - Repaired: safe graphics, and computers without a graphics driver, no longer show a black screen; Install beside Windows finishes; Native's Settings is no longer empty after Revert or Reset to defaults.
+- Repaired: on the Native desktop, icons no longer disappear when Oracle opens.
 - Repaired: the picture shown for a Linux or Windows program is only ever a picture, never another file that a link in its place leads to.
 - Security: **Encrypt the whole disk** when you install, with a passphrase and a recovery key; a PIN with the computer's TPM chip can unlock it. Off unless you choose it.
 - Security: **USB devices plugged in while the screen is locked wait** until you unlock it, and a new keyboard asks before it can type.
