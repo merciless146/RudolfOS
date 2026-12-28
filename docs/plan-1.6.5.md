@@ -1687,15 +1687,24 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      `_xlfn.SINGLE` for `@`).
    - **Formulas from before** (every `.RSHEET` until now, and what an `.xlsx` does not mark as working through lists) took one value of a list. They are given
      `@` at that place on opening, as Excel does, and so keep their value: `=@A1:A9*2`.
-   - **Built 2026-12-27 (branch `sheet165-spill`), waiting on the owner's merge.** The seven functions with `TRANSPOSE`; every function that wants one value works
+   - **Done 2026-12-27 (#1620, merged).** The seven functions with `TRANSPOSE`; every function that wants one value works
      through a list given in its place (`LIFT`), in any formula; an array formula entered in Excel with Ctrl+Shift+Enter is worked out here too, over the cells
      it was entered in. A list of allowed values can be `=$D$2#`. 192 names; `spreng_ref.py` has 710 new results, LibreOffice gives the same for those it can work out;
      `spreng_t.js`, `sprofa_t.js`. In Excel itself, on Native and Lite: not tried.
    - Not as Excel: a filled cell is not typed or pasted over (Excel lets it, and shows `#SPILL!`); a whole column (`=A:A*2`) fills the used rows alone; at most 500,000 cells for
      one formula; `N` and `T` of a list are `#VALUE!`. A plain `FILTER` or `SORT` in a file that does not mark it fills its cells (Excel shows its first value).
-   - **Next: item 4** (`LET`, `LAMBDA` and those with them).
 4. **`LET` and `LAMBDA`**, with `MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`; a limit on steps and depth, so a formula cannot hang
    the window.
+   - **Built 2026-12-28 (branch `sheet165-lambda`), waiting on the owner's merge.** All of them, and `ISOMITTED`, which goes with `LAMBDA`'s names in brackets. 201 names.
+   - How: the parser tells the names apart (`loc`, `bind`, `call`), so a name is never taken for a cell or a function. A name's value is whatever the formula gives, a range stays a range
+     (`ROWS`, `COUNTIF` and `SUBTOTAL` work on it), and an error is one only where it is used. Such a formula is worked out as lists from the start. A step costs what its formula is long, with the limit
+     there was for one formula (`#NUM!`); calls go 400 deep; a text is at most 32,767 characters inside them.
+   - A function of the workbook's own is a name (Tools, Names) that stands for a `LAMBDA`; it may call itself. A function of Excel's keeps its name: `LET(sum,SUM(A1:A3),SUM(sum,1))`, unless `LET` gives it to a `LAMBDA`.
+   - The rules are from Microsoft's page for each function; without a start, `SCAN` begins with the first value as `REDUCE` does (Microsoft says it of `REDUCE` alone; exceljet.net says 0, which differs only where the step is no sum).
+     The second reader here (LibreOffice 24.2) has none of these functions: the 682 new results are Python's, and the files are compared with ones XlsxWriter makes. In Excel itself, on Native and Lite: not tried.
+   - **Found on the way, in 1.6.4 stable too; mended:** a column where each row reads the one below it showed `#VALUE!` once it was between 1,000 and 3,000 rows long; and, a wrong number without a word, a named range went on reading its old cells after a row was put in (`=SUM(QTY)`), until the file was opened again.
+   - Not as Excel: `c` and `r` may be names in `LET` too (Excel allows them in `LAMBDA` alone); `A1:x`, a range that ends at a name, is not read; about 600,000 steps for one formula.
+   - **Next: item 5** (lists taken apart and put together).
 5. **Lists taken apart and put together:** `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`, `VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`,
    `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND`.
 6. **Trends and statistics:** `FORECAST` (`.LINEAR`), `TREND`, `GROWTH`, `LINEST`, `LOGEST`, `SLOPE`, `INTERCEPT`, `RSQ`, `STEYX`, `PEARSON`, `COVARIANCE.P/.S`,
