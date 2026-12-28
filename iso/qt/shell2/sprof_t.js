@@ -29,7 +29,7 @@ const srv = http.createServer((q, s) => { const f = path.join(WWW, path.normaliz
   py('make', file('in.xlsx')); const inn = JSON.parse(py('dump', file('in.xlsx'))); await open('in.xlsx');
   const shown = v => v === true ? 'TRUE' : v && v.e ? v.e : typeof v == 'number' ? String(+v.toPrecision(10)) : v; const cells = Object.keys(inn.cells);
   eq('1. every cell shows the value Excel saved', await text(cells), cells.map(a => shown(inn.cells[a].v)));
-  eq('...the marked ones are those SpreadsheetPro cannot work out', await q(() => [...SP1.sheet.cells].filter(([, c]) => c.hd == 1).map(([k]) => SPE.a1(...spRC(k))).sort()), ['E12', 'E13', 'E2', 'E20', 'E3', 'N2', 'O2']);
+  eq('...the marked ones are those SpreadsheetPro cannot work out', await q(() => [...SP1.sheet.cells].filter(([, c]) => c.hd == 1).map(([k]) => SPE.a1(...spRC(k))).sort()), ['E13', 'E2', 'E3', 'N2', 'O2']);  /* LET and LAMBDA (E12, E20) are worked out here since item 4 */
   eq('...a mark inside a text is text', await q(() => SP1.cell('E7').f), '=TEXTJOIN("; ",TRUE,A2:A3)&" _xlfn.IFS("');
   const msg = a => p.evaluate(a => { SP1.select(a); return W.el.querySelector('.sp-st').textContent }, a);
   eq('...in plain words: a function', await msg('E2'), 'SpreadsheetPro does not have BAHTTEXT yet: this is the value the file came with.');
