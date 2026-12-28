@@ -74,6 +74,7 @@ MSDOS_PARTITION y   start-up: MBR drives (installed drives, USB sticks)
 EFIVAR_FS       y   start-up: the boot menu's choice and the Secure Boot state
 SATA_AHCI       y   start-up: SATA drives
 ATA_PIIX        y   start-up: older SATA and IDE controllers (QEMU's i440fx)
+IOSCHED_BFQ     y   start-up: a program starts while another copies on a disk that turns (90-rudolf.rules)
 BLK_DEV_NVME    y   start-up: NVMe drives
 VIRTIO_PCI      y   start-up: virtual machines' disks
 VIRTIO_BLK      y   start-up: virtio-blk disks

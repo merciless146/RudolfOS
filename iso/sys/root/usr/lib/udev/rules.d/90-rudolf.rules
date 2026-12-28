@@ -59,6 +59,10 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ACTION=="add|remove", RUN+="/usr/l
 # plugged-in devices: USB devices identified, USB drives and SD cards mounted (devplug)
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", MODE="0660", ACTION=="add|remove", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/devplug"
 SUBSYSTEM=="block", KERNEL=="sd[a-z]|sd[a-z][0-9]*|mmcblk[0-9]|mmcblk[0-9]p[0-9]*", GROUP="6", MODE="0660", ACTION=="add|change|remove", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/devplug"
+# 1.6.5 (docs/plan-1.6.5.md Part 6, item 6): a disk that turns, inside the computer, is shared out by BFQ, so that a program starts and a file
+# opens while another program copies (docs/latency-1.6.5.md). Never a USB drive (a stick often says that it turns), an SSD or NVMe: they keep the
+# kernel's own choice, as does every disk on a kernel without BFQ
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="sd*", ACTION=="add", DEVPATH!="*/usb[0-9]*", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}=="*bfq*", ATTR{queue/scheduler}="bfq"
 # 1.6.4 (docs/plan-1.6.4.md Part 18, item 1): DVD and CD drives (SATA, IDE or USB) are root's and the cdrom group's (24: no
 # account is in it, so an account reads a disc only through rudolfd); a disc going in or coming out (change), the drive
 # plugged in or out, and its eject button (DISK_EJECT_REQUEST: 60-cdrom_id.rules locks the tray, so the button asks
