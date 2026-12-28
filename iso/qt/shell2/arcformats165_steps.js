@@ -17,7 +17,7 @@ const STEPS = String.raw`(function(){
  const b64=k=>'data:application/octet-stream;base64,'+FX[k];
  const am=async(before)=>until(()=>wins.find(w=>!before.has(w)&&w.body&&w.body.querySelector('.al')&&w.body.querySelector('.stat')),8000);
  const settle=async W=>{const st=W.body.querySelector('.stat');await until(()=>st.textContent&&!/^Reading/.test(st.textContent),15000);return st.textContent};
- const listed=W=>[...W.body.querySelectorAll('.al tbody tr')].map(r=>r.children[1].textContent);
+ const listed=W=>[...W.body.querySelectorAll('.al tbody tr[data-i]')].map(r=>(r.dataset.dir?'📁 ':'📄 ')+r.dataset.path);
  const viaOpen=async p=>{const before=new Set(wins);openPath(p);const W=await am(before);if(!W)return {W:null,said:'',listed:[],others:wins.filter(w=>!before.has(w)).map(w=>w.el&&w.el.textContent.slice(0,80))};const said=await settle(W);return {W,said,listed:listed(W)}};
  const extractAll=async W=>{const st=W.body.querySelector('.stat'),was=st.textContent;W.body.querySelector('.ex').click();await until(()=>st.textContent!=was&&!/^Extracting/.test(st.textContent),15000);return st.textContent};
  const flat=o=>{const out={};const walk=(o,pre)=>{for(const[k,v]of Object.entries(o)){const K=pre+k.toUpperCase();if(isDir(v)){out[K+'/']='<dir>';walk(v,K+'/')}else out[K]=typeof v=='string'&&!v.startsWith('data:')?v:'<bytes '+dataToBlob(v).size+'>'}};walk(o,'');return out};

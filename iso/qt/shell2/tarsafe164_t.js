@@ -82,7 +82,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     return q(`(async()=>{wins.slice().forEach(W=>{try{W.close()}catch(e){}});const D=node(__dir);D[${JSON.stringify(fold)}]={};const at=[...__dir,${JSON.stringify(fold)},'ARC.TAR'];
       node(at.slice(0,-1))['ARC.TAR']=${opts.ref ? `DLREF+JSON.stringify({p:'/home/rudolf/Downloads/big.tar',s:${TARS[key].length}})` : `'data:application/x-tar;base64,${TARS[key].toString('base64')}'`};fsSave();
       const W=archiveApp(at),st=W.body.querySelector('.stat');const t0=Date.now();while(/Reading/.test(st.textContent)&&Date.now()-t0<15000)await new Promise(r=>setTimeout(r,50));
-      const listed=[...W.body.querySelectorAll('.al tbody tr')].map(r=>r.children[1].textContent);const said=st.textContent;
+      const listed=[...W.body.querySelectorAll('.al tbody tr[data-i]')].map(r=>(r.dataset.dir?'📁 ':'📄 ')+r.dataset.path);const said=st.textContent;
       W.body.querySelector('.ex').click();const t1=Date.now();while((/Extracting|^$/.test(st.textContent)||st.textContent==said)&&Date.now()-t1<15000)await new Promise(r=>setTimeout(r,50));
       const F=node(at.slice(0,-1)),out={};const walk=(o,pre)=>{for(const[k,v]of Object.entries(o)){if(isDir(v)){out[pre+k+'\\\\']='<dir>';walk(v,pre+k+'\\\\')}else out[pre+k]=typeof v=='string'&&!v.startsWith('data:')?v:'<bytes '+dataToBlob(v).size+'>'}};
       walk(F,'');delete out['ARC.TAR'];const ex=st.textContent;W.close();return {listed,said,ex,out}})()`) }

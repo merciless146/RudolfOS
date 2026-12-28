@@ -39,7 +39,7 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   await p.waitForFunction(() => typeof archiveApp == 'function' && typeof FSLOADED != 'undefined' && FSLOADED && fs['C:'] && fs['C:'].USERS, null, {timeout: 30000});
   await p.evaluate(() => { try { svj('bd95setup', 1) } catch (e) {} ['oobe', 'login'].forEach(i => { const o = document.getElementById(i); o && o.remove() }); wins.slice().forEach(w => w.close()); USER = USER || ACCTS[0]; USER.r = 'admin';
     if (!HOME) { HOME = {DOCUMENTS: {}, DOWNLOADS: {}}; fs['C:'].USERS[uname()] = HOME } if (!HOME.DOCUMENTS) HOME.DOCUMENTS = {}; window.elevate = async () => true; window.notify = () => {};
-    window.__dir = homePath('DOCUMENTS'); window.__pick = null; pickVfsFile = async () => window.__pick; return 1 });
+    window.__dir = homePath('DOCUMENTS'); window.__pick = null; pickVfsFile = async () => window.__pick; arcPickMany = async () => window.__pick ? [window.__pick] : null; return 1 });
   const TAR = require('child_process').execFileSync('python3', ['-I', '-c', String.raw`
 import tarfile, io, sys
 b = io.BytesIO()
@@ -51,7 +51,7 @@ sys.stdout.buffer.write(b.getvalue())`]).toString('base64');
     return p.evaluate(async ([fold, file, data, sel]) => { wins.slice().forEach(W => { try { W.close() } catch (e) {} }); const D = node(__dir); D[fold] = {}; const at = [...__dir, fold, file];
       node(at.slice(0, -1))[file] = data; fsSave(); const W = archiveApp(at), st = W.body.querySelector('.stat'); const t0 = Date.now();
       while (/Reading|^$/.test(st.textContent) && Date.now() - t0 < 15000) await new Promise(r => setTimeout(r, 50)); const said = st.textContent;
-      if (sel) { W.body.querySelectorAll('.al tbody tr').forEach(r => { if (sel.includes(r.children[1].textContent.slice(3))) r.querySelector('input').checked = true }); W.body.querySelector('.es').click() } else W.body.querySelector('.ex').click();
+      if (sel) { W.body.querySelectorAll('.al tbody tr[data-f]').forEach(r => { if (sel.includes(r.dataset.path)) { const c = r.querySelector('input'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})) } }); W.body.querySelector('.es').click() } else W.body.querySelector('.ex').click();
       const t1 = Date.now(); while ((/Extracting/.test(st.textContent) || st.textContent == said) && Date.now() - t1 < 15000) await new Promise(r => setTimeout(r, 50));
       const out = {}; const walk = (o, pre) => { for (const [k, v] of Object.entries(o)) { if (isDir(v)) walk(v, pre + k + '\\'); else out[pre + k] = typeof v == 'string' && !v.startsWith('data:') ? v : '<bytes>' } };
       walk(node(at.slice(0, -1)), ''); delete out[file]; const ex = st.textContent; W.close(); return {ex, out} }, [fold, file, data, sel || null]) }
