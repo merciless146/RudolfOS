@@ -30,9 +30,9 @@ const DISK165_SECRET='Hidden for security: passwords, keys, another account’s 
 /* the rows in the sidebar, right under C: and Programs */
 function wineSide(group,item,pn,open){if(!USER||USER.r=='guest')return;
  const put=p=>{if(!group.isConnected||group.querySelector('.wineside'))return;let after=[...group.children].find(c=>c.dataset&&c.dataset.lab=='Programs');
-  const row=(ic,label,on,go,tip)=>{const d=item(ic,label,on,go);d.classList.add('wineside');d.title=tip;if(after)after.after(d);else group.appendChild(d);after=d};
-  if(p)row('🍷',WINEC_NAME,!!(pn.remote&&pn.remote.dev=='wine'),()=>open(wineRemote(p)),'Where Windows programs are installed');
-  for(const k of['disk','boot'])if(WINEC[k])row(DISK165[k][0],DISK165[k][1],!!(pn.remote&&pn.remote.all==k),()=>open(disk165Remote(k)),DISK165[k][2])};
+  const row=(ic,label,on,go,tip)=>{const d=item(ic,label,on,go);d.classList.add('wineside');d.title=tip;if(after)after.after(d);else group.appendChild(d);after=d;return d};
+  if(p)row('🍷',WINEC_NAME,!!(pn.remote&&pn.remote.dev=='wine'),()=>open(wineRemote(p)),'Where Windows programs are installed').xr=wineRemote(p);
+  for(const k of['disk','boot'])if(WINEC[k])row(DISK165[k][0],DISK165[k][1],!!(pn.remote&&pn.remote.all==k),()=>open(disk165Remote(k)),DISK165[k][2]).xr=disk165Remote(k)};
  if(WINEC.p!==null&&WINEC.uid===uid())put(WINEC.p);winePlace().then(put)}
 /* a Windows shortcut's target ([MS-SHLLINK]: the header, then LinkInfo's local path), or '' when it does not say one */
 function lnkTarget(v){try{if(typeof v!='string'||v.length>200000)return'';let b;
