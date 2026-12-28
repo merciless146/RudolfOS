@@ -25,6 +25,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, the password can be typed right away when the screen locked by itself with a pop-up or a menu open.** Before, the typing went nowhere until a click.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
 - New: **Games on your home network can carry typed chat and voice**, once Rifthelm and Flashpoint offer them. A team's words reach that team only, nobody can write or speak under another's name, and nothing written or said is kept.
+- New: **On a home network, Rifthelm's pilots can fly over a Flashpoint battle** that a computer with Rudolf OS hosts: up to eight of them, above the sixteen on the ground, with the battle's own code.
 - Fixed: **SpreadsheetPro keeps an Excel file's filters, comments, colour rules, allowed values, page setup and hidden sheets when it saves the file**, and asks before saving over a file that holds something it cannot keep, such as a pivot table or pictures.
 - Fixed: **SpreadsheetPro shows an Excel file's charts and keeps them when it saves the file**, and a chart made in SpreadsheetPro is there when the file is opened in Excel.
 - New: **In a filtered list, SpreadsheetPro's Σ button gives the total of the rows you see**, and the total follows the filter. The functions behind it, SUBTOTAL and AGGREGATE, are there with 15 more, such as LOOKUP, XMATCH, YEARFRAC and NETWORKDAYS.INTL.
@@ -522,6 +523,12 @@ Every change, newest first, for those who build and check Rudolf OS.
   seat itself, never sends a player's address, lets four speak at once in a channel, and spares a player whose line is behind. The sound is
   neither kept, looked into nor logged. No game offers voice yet: the microphone, and the games' screens for it, are still to come. Nothing here
   opens a microphone. Checked by `duel162_t.sh` (ASan, UBSan and its fuzz test among it) and `duelvoice165_t.sh`.
+- **A second layer in the LAN game service: pilots in the orbit over a battle** (`rudolf-duel`; the Library's
+  docs/plan-flashpoint-stage-d.md Part D8). A room of its third protocol takes up to eight of Rifthelm's pilots besides its sixteen soldiers, once the
+  host's game says so, with the room's code. The rules are the Library's own two relays': one pilot's game runs the orbit, the others are heard by it
+  and by the host only, and a side's part of the battle never reaches that side's pilots. The service still writes every seat itself and sends no
+  player's address; it takes 28 connections now (20 before), for the full room and its orbit. A `hello` that names an unknown layer is refused. Checked by
+  `duel162_t.sh` (ASan, UBSan and its fuzz test among it) and `duelorbit165_t.sh`, the Library's own tests of pilots through it.
 - **SpreadsheetPro: what an Excel file holds besides its cells** (plan-1.6.5 Part 17, item 1b). Until now an `.xlsx` saved here lost, without a
   word, its filters, comments, conditional formatting, data validation (all but lists), hidden sheets (shown instead), print area,
   repeated rows, margins, headers and footers, and links to other workbooks, also when SpreadsheetPro itself had made them. They are read and
