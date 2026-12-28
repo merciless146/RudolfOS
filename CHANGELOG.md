@@ -66,6 +66,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **Installing Rudolf OS beside Windows works.** It downloaded everything and then refused with no reason given; nothing on the disk was changed. If it ever refuses now, it says why.
 - Fixed: **A .tar, .tar.gz, .tgz or .gz archive opens in Archive Manager**, which lists what is inside and extracts it. Before, it opened in Notepad as unreadable text. An archive Rudolf OS cannot read yet, such as .tar.xz, says so in Archive Manager and offers the Linux app that opens it, when you have one.
 - Security: **On the Native desktop, an app that opens a window while the screen is locked no longer gets what you type there**, so your password goes to the lock screen alone, and no app's window lies over it. The computer also no longer goes to sleep with your desktop still on the screen.
+- Fixed: **On a computer with a hard disk that turns, programs start and folders open much sooner while something else is copying or saving a large file.** The copy itself takes a little longer. Nothing changes on an SSD.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
@@ -97,6 +98,11 @@ Every change, newest first, for those who build and check Rudolf OS.
   hand, holds no request, file or lock, and reads a large file on from where it stopped (Range). A file that was in the middle is compared by its SHA-256; a name taken meanwhile is not written over;
   a move's original that changed meanwhile stays; Cancel takes away only what the transfer put there. Two transfers never write to one name. Greyed while a step cannot be stopped halfway. The time
   left starts anew. rudolfd unchanged. xpause165_t.js 35/35, xpause165_ci.py 36/36 (Lite), native/xpause165_t.js 36/36, host/xpause165_t.sh (rudolfd's own code on ext4) 3/3 and 35/35, in xfer-check.yml.
+- **BFQ on disks that turn** (plan-1.6.5 Part 6, item 6; `iso/kconfig.sh` IOSCHED_BFQ, without its memory groups; `90-rudolf.rules`): a disk inside the computer that says it
+  turns is shared out by BFQ from the start on; an SSD, an NVMe disk, a USB drive and a kernel without BFQ keep the kernel's own choice. Measured in QEMU with the system on a
+  model of a 7200 rpm disk (`slowdisk165.c`, `disk165_q.py`, `disk165-check.yml`), against mq-deadline in turns: while a file is copied Chromium starts in 11.8 s (32.7) and a folder
+  of 48 pictures is read in 0.8 s (6.4); while one is written 22.0 (59.6) and 0.7 (16.9). The copy gets 15 % less done, the writing 10 %; with the disk idle Chromium
+  starts in 4.8 s (4.5). The kernel is 27 KB larger. Not tried on a real disk. USB autosuspend and a boost on input were looked at: nothing changed (docs/latency-1.6.5.md).
 - **File Explorer's sidebar** (plan-1.6.5 Part 18, item 2; desktop/xside165.js). Places only: Import a folder…, the export (Copy out to… on an installed
   Rudolf OS) and Add a cloud… are in the toolbar's ⋯ and the right-click menus, the Trash is This computer's last row, and why no disc drive is seen is
   the hover text of Drives' heading (devplug's words, as before) and a line in Help. A heading folds its section (`bd95xside:ID`). ▸ opens a place's
