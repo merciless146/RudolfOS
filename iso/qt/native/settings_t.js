@@ -1466,6 +1466,23 @@ async function checkOas() {
     await p.evaluate(() => document.querySelector('.oassec').scrollIntoView({block: 'center'})); await wait(300); await p.screenshot({path: path.join(OUT, `oas-${mode}.page.png`)}); sh(`import -window root ${path.join(OUT, `oas-${mode}.nat.png`)}`);
     click(b); await until(() => lines('act').includes('storgo signins'), 4000); ok(`OAS ${mode}: its button asks for the page's window (storgo signins)`, lines('act').includes('storgo signins'), lines('act').slice(-3));
     natStop(); await wait(300); await ctx.close() }
+  /* in the native shell, the whole way: Settings' button, the page of one action it opens, Connect, and the address in Oracle */
+  const NAT = process.env.SET_NATIVE; if (!NAT) console.log('SKIP OAS in the native shell: no rudolf-native (SET_NATIVE)'); else {
+    ST.state(D, Object.assign({restore: false}, MODES.light), MORE); const apps = path.join(D, 'apps'); fs.mkdirSync(apps, {recursive: true}); try { fs.unlinkSync(path.join(apps, 'rudolf-settings')) } catch (e) {} fs.symlinkSync(path.resolve(BIN), path.join(apps, 'rudolf-settings')); try { fs.unlinkSync(SF) } catch (e) {}
+    const H = {'X-Rudolf-Token': 'tok160same'}; await fetch(BASE + '/api/test/oauth', {method: 'POST', headers: H, body: JSON.stringify({reset: true, ready: ['google'], offer: ['files']})});
+    const NS = path.join(D, 'nstate'), TEV = path.join(D, 'teval'), nl = k => { try { return fs.readFileSync(NS, 'utf8').split('\n').filter(x => x.startsWith(k + ' ')) } catch (e) { return [] } }; try { fs.unlinkSync(TEV) } catch (e) {} cp.execSync('mkfifo ' + TEV);
+    const said = () => { try { return fs.readFileSync(TEV + '.out', 'utf8').split('\n').filter(Boolean) } catch (e) { return [] } }, ev = async (k, js) => { const n = said().length, fd = fs.openSync(TEV, fs.constants.O_RDWR); fs.writeSync(fd, k + ' ' + js + '\n'); fs.closeSync(fd); await until(() => said().length > n, 3000); return said()[n] || '' };
+    const e = Object.assign(env0(), {HOME: D, RUDOLF_NATIVE_STATE: NS, RUDOLF_NATIVE_TEST_EVAL: TEV, RUDOLF_NATIVE_APPS_DIR: apps, RUDOLF_SET_STATE: SF, RUDOLF_SET_NOSOUND: '1', LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'}), lg = fs.openSync(path.join(OUT, 'native-shell-oas.log'), 'w'), sp = cp.spawn(NAT, ['--size=1280x800', '--draw=soft', '--base=' + BASE], {env: e, stdio: ['ignore', lg, lg], cwd: D});
+    try {
+      await until(() => nl('signin').includes('signin 1'), 40000); await wait(1500); xdo(`type --delay 40 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return'); await until(() => nl('user').includes('user Ann'), 30000); await wait(2500);
+      xdo('key super+i'); await until(() => rect('body') && line('page'), 25000); await wait(1500); const sd = rect('side-disp'); for (let i = 0; i < 40; i++) { const r = rect('side-usr'); if (r && r[1] + r[3] < rect('body')[1] + rect('body')[3]) break; xdo(`mousemove ${sd[0] + 60} ${sd[1] + 200} click 5`); await wait(150) } click(rect('side-usr')); await until(() => line('page') == 'usr', 8000); await wait(1500);
+      const bd = rect('body'); for (let i = 0; i < 90; i++) { const r = rect('oasb'); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + bd[3] - 60) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click 5`); await wait(200) } await wait(400); click(rect('oasb'));
+      const up = await until(async () => /true/.test(await ev('do-storgo', "String(typeof wins!='undefined'&&!!(OA.main&&OA.main.__oas165&&document.querySelector('.oas165c')))")), 30000);
+      ok("OAS in the native shell: the button opens the page's window", up, [nl('client'), lines('act').slice(-2)]);
+      await ev('do-storgo', "document.querySelector('.oas165c').click();1"); const at = await until(async () => { const x = await ev('browser', 'decodeURIComponent(location.hash)'); return /905\/begin\/[0-9a-f]{32}/.test(x) && x }, 30000);
+      ok('OAS ...Connect opens the address in a window of Oracle, and the window waits', at && /true/.test(await ev('do-storgo', "String(!!document.querySelector('.oas165q'))")), [at, nl('client')]);
+      sh(`import -window root ${path.join(OUT, 'oas-shell.png')}`)
+    } finally { sp.kill(); await wait(500) } }
   fs.unlinkSync(path.join(D, 'oauth'));
 }
 const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')));

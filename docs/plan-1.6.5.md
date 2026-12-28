@@ -1113,7 +1113,7 @@ Microsoft: [return addresses](https://learn.microsoft.com/en-us/entra/identity-p
 
 ##### Step 4 as it was built: the screens (Claude, 2026-12-27)
 Its files: `desktop/signin165.js` (the window "Connected services", in nine languages), the row in Settings › User Settings that opens it (the page's, there, and the native one,
-`iso/sys/apps/settings_usr.c` `oas_row`, by "storgo signins"), `rudolf-oauth.c`'s pages in the desktop's language, and the two engines' part (`iso/shell/shell.js` `oaTab`, `rudolf-webkit.c` `oa_tab`).
+`iso/sys/apps/settings_usr.c` `oas_row`, by "storgo signins", which is in `rudolf-native.c`'s own list), `rudolf-oauth.c`'s pages in the desktop's language, and the two engines' part (`iso/shell/shell.js` `oaTab`, `rudolf-webkit.c` `oa_tab`).
 - **One switch, and it is off: `OAUTH_OFFER` in `rudolfd-oauth.inc`**, `""` today. A sign-in that nothing uses would be a lasting key to somebody's files or mail for no reason, so the list says
   what is offered (`GET oauth?offer=1`), Settings has no row while that is nothing, and the keeper itself refuses to begin one (409 `unused`), whoever asks. **Part 14's item 6 makes it `"files"`,
   Part 12's item 2 `"files mail"`**; nothing else has to change for the screens, but `setsearch59_t.js --write` then finds the row's label for Search in Settings.
@@ -1133,7 +1133,7 @@ Its files: `desktop/signin165.js` (the window "Connected services", in nine lang
 - **Where a person takes a permission back:** Google `myaccount.google.com/linkedapps` and Dropbox `www.dropbox.com/account/connected_apps` are from their own help pages. Microsoft's `account.microsoft.com/privacy/app-access`
   is from an answer in Microsoft's forum, not its documentation, and is for personal accounts; a work or school account has `myapplications.microsoft.com` **(to check at the first real sign-in)**.
 - **Tests:** `oauth165_t.sh` (91, 21 of them with a protection taken out in turn), its `OA_WEB=1` (17: Lite's real tabs, rudolf-webkit itself, are new, and the password typed at the service looked for) and `OA_WEB=mut`
-  (3: with the engines' part taken out it is read), `signin165_t.js` on Chromium (21), Lite (18) and Native (18; its picture within 0.8 % of Chromium's), `settings_t.sh oas-checklist` (5); the workflow "Shared sign-in".
+  (3: with the engines' part taken out it is read), `signin165_t.js` on Chromium (21), Lite (18) and Native (18; its picture within 0.8 % of Chromium's), `settings_t.sh oas-checklist` (7, the last two in the native shell: the button, the window, Connect, the address in Oracle); the workflow "Shared sign-in".
 - **Not done, and whose it is:** a real service (the owner's first registration); Part 14 and Part 12 turn the switch.
 
 Read for step 4: Google: [linked apps](https://support.google.com/accounts/answer/13533235?hl=en). Dropbox: [connected apps](https://help.dropbox.com/integrations/third-party-apps). Microsoft:
