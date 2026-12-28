@@ -7,6 +7,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 ## 1.6.5 (in progress)
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
 - Fixed: **Archive Manager shows file names in every script**, such as Japanese, Chinese, Korean, Russian, Arabic and Hindi, and emoji, in a ZIP file kept on the disk. They were shown as “???”, and such a file could not be shown or extracted by itself. There is nothing to download: the letters were already in Rudolf OS.
+- New: **Archive Manager shows an archive's folders as a tree**, sorted by name or size, with a filter for the names, Select all and Select none, and the number and size of the files you ticked. It adds several files and folders at once, makes a new archive from several, and takes ticked files out of a ZIP after asking. The title says how big the archive is, packed and unpacked, and Enter extracts the ticked files.
 - New: **Archive Manager shows a file inside an archive without extracting it, and extracts only the files you tick**, also from a large archive kept on the disk: tick a file and choose Preview (or double-click it) to see its text or picture, or tick several and choose Extract selected. Before, a large archive could only be extracted whole, and nothing in it could be looked at first.
 
 - Fixed: **Archive Manager and File Explorer say when a ZIP file is protected by a password**, and Archive Manager still shows what is inside it. Before, they said only that the archive could not be read, or the list stopped part-way. Opening such a file with its password is still to come.
@@ -68,6 +69,19 @@ Every change, newest first, for those who build and check Rudolf OS.
   hand, holds no request, file or lock, and reads a large file on from where it stopped (Range). A file that was in the middle is compared by its SHA-256; a name taken meanwhile is not written over;
   a move's original that changed meanwhile stays; Cancel takes away only what the transfer put there. Two transfers never write to one name. Greyed while a step cannot be stopped halfway. The time
   left starts anew. rudolfd unchanged. xpause165_t.js 35/35, xpause165_ci.py 36/36 (Lite), native/xpause165_t.js 36/36, host/xpause165_t.sh (rudolfd's own code on ext4) 3/3 and 35/35, in xfer-check.yml.
+- New: the archive window's small things (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 13; `desktop/arctree165.js`, called by
+  `apps25a.js` archiveApp and `dlzip61.js` dlZipWin). Archive Manager listed an archive as flat paths ("sub/two.txt") in the archive's own
+  order, with no sort, filter, Select all or count; the page's window had Extract selected and Preview on with nothing ticked, Add a file…
+  and New archive took one file, nothing could be taken out, and neither window gave the totals. Now both windows draw one list: folders as
+  a tree (▾/▸; a folder only implied by a path is drawn too; open when every row can be drawn, else folded; 3,000 rows drawn at most and the
+  rest said), folders first, sorted by Name or Size from their headings, a filter (Escape clears it), Select all/none of what it shows, a
+  folder's tick for all in it (partly ticked shown), the ticked count and size, Enter extracts what is ticked, a double-click previews. In
+  the page's window Extract selected, Preview and Remove are off until it fits; Add files… and New archive from files… take several files
+  and folders (File Explorer's chooser, multiple); a name already there is asked about once for all (Replace, Keep both, Cancel; the old
+  ones go only once the new ones are read and fit); Remove asks, then writes the ZIP without the ticked files. The title: "Archive Manager -
+  NAME (packed, unpacked)". A name the disk's window cannot send (a control character) has no tick. Names stay text (textContent; data-
+  attributes). The tests that read the list read a row's whole name from its data-path now. arctree165_t.js 26/26 (1 of 24 on main, its
+  steps stopping at 3), arctree165_ci.py (Lite) 27/27; in dlzip-check.
 - **File Explorer's toolbar** (plan-1.6.5 Part 18, item 3; desktop/xbar165.js). What cannot act is greyed (aria-disabled), by what is selected, copied and
   undoable and by the place, and says why when pressed. One line at every width: the words go a group at a time, then the last buttons into the ⋯ menu,
   the sorting and the view as its rows; nothing wraps or is cut off, in every language. On an installed Rudolf OS Upload and Download are Copy in
