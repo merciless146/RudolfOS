@@ -15,6 +15,9 @@
  *   size of 2-16 (ids 1-15) and a kind of battle (mode). The host says {t:"open",on} (open to quick match or not) and
  *   {t:"side",id,side} (whose side a guest is on, "A" or "B": a message beginning {"t":"g","to":"A", goes to that side only) and
  *   {t:"kick",id} (a player removed, whose address cannot join this room again; kept in memory while the room lasts).
+ *   The orbit (1.6.5; the same plan's Part D8): a second layer of up to eight Rifthelm pilots over a room of protocol 3, on seats
+ *   16 to 23, who join with "layer":"orbit" while the host says {t:"air",on:true}. One of them, the lead (the longest there, or
+ *   whom the host names with {t:"lead",id}), runs the orbit: see fly, tell_lead and route. {t:"room"} says "orbit":1 to a host.
  *
  *   rudolf-duel serve --port P --code CODE --v VERSION --game GAME --name NAME --addr A.B.C.D [--wait S]
  *       the relay for one game (its game kit id, "ember-reach") and version, with its room code (rudolfd chooses it):
@@ -30,7 +33,7 @@
  * Typed chat (1.6.5; the Library's Part D11), for games whose hello says "chat":1: see chat_msg. No line is kept or logged.
  * Voice (1.6.5; the same Part), for games whose hello says "voice":1: see voice_msg. No sound is kept, looked into or logged.
  * Limits (protocol.mjs's): 8 KB a message, 90 a second (180 at once), a line of chat a second (200 characters), 20 pieces of speech a second (480 bytes), 10 s to say hello, 60 s silent once paired;
- * 20 connections here (a full room, and some to turn away). Text that is not UTF-8 is refused (a browser would drop the other's connection over it).
+ * 28 connections here (a full room and its orbit, and some to turn away). Text that is not UTF-8 is refused (a browser would drop the other's connection over it).
  * Addresses are never passed on.
  * mDNS: port 5353 shared (SO_REUSEADDR: Find printers may ask at the same time), joined on each interface that is up
  * (not loopback, point-to-point or cellular: /run/rudolf/firewall-cellular, RD_CELLULAR for tests); questions answered
@@ -61,11 +64,13 @@
 #include <unistd.h>
 
 /* the Library relay's limits (tools/duel-relay/protocol.mjs): 8 KB a message, 90 a second with a burst of 180, 10 s to
-   say hello, 10 minutes waiting for the second player, 60 s of silence once paired; at most 20 connections here (a
-   room of sixteen, and room to turn away the next cleanly) */
+   say hello, 10 minutes waiting for the second player, 60 s of silence once paired; at most 28 connections here (a
+   room of sixteen and its orbit of eight, and room to turn away the next cleanly) */
 #define MAXMSG 8192
-#define MAXC 20
+#define MAXC 28
 #define NG 15   /* guests in a room, at most (protocol 3; 1 has one, 2 up to three) */
+#define NA 8    /* pilots in the orbit over a room of protocol 3, at most: seats 16 to 23, after the sixteen of the ground */
+#define NS (NG + NA)   /* every seat but the host's: seat N is ROOM.g[N - 1], the ground's first */
 #define ALONE 7200.0   /* (protocol 3) a host may play on with no guest, beside bots */
 #define RATE 90.0
 #define BURST 180.0
@@ -125,8 +130,8 @@ static void b64(const unsigned char *in, size_t n, char *out)
 }
 
 /* ---------------------------------------------------------------- the few JSON fields the relay reads */
-/* a top-level field of a JSON object: 's' a string (unescaped into out, \u escapes as '?'), 'n' a number (as text), 0 none
-   or not an object. Nested values are skipped, strings with their escapes */
+/* a top-level field of a JSON object: 's' a string (unescaped into out, \u escapes as '?'), 'n' a number (as text), 'b' true or
+   false, '?' there, but none of these (null, a list, an object), 0 none or not an object. Nested values are skipped, strings with their escapes */
 static int jget(const char *s, size_t n, const char *key, char *out, size_t on)
 {
 	size_t i = 0; int depth = 0, want = 0; out[0] = 0;
@@ -150,7 +155,7 @@ static int jget(const char *s, size_t n, const char *key, char *out, size_t on)
 				size_t j = i + 1; while (j < n && isspace((unsigned char)s[j])) j++;
 				if (j < n && s[j] == ':') { expect_key = 0; if (!strcmp(tmp, key)) { want = 1; i = j; while (i + 1 < n && isspace((unsigned char)s[i + 1])) i++;
 					if (i + 1 < n && s[i + 1] != '"') { size_t a = i + 1, b = a; while (b < n && (isdigit((unsigned char)s[b]) || strchr("+-.eE", s[b]))) b++;
-						if (b == a) { size_t l = n - a >= 4 && !memcmp(s + a, "true", 4) ? 4 : n - a >= 5 && !memcmp(s + a, "false", 5) ? 5 : 0; if (!l) return 0; snprintf(out, on, "%.*s", (int)l, s + a); return 'b'; }
+						if (b == a) { size_t l = n - a >= 4 && !memcmp(s + a, "true", 4) ? 4 : n - a >= 5 && !memcmp(s + a, "false", 5) ? 5 : 0; if (!l) return s[a] == '{' || s[a] == '[' || (n - a >= 4 && !memcmp(s + a, "null", 4)) ? '?' : 0; snprintf(out, on, "%.*s", (int)l, s + a); return 'b'; }
 						snprintf(out, on, "%.*s", (int)(b - a), s + a); return 'n'; } } }
 			}
 			continue;
@@ -438,6 +443,7 @@ static int cmd_find(const char *game, int ms)
 /* ---------------------------------------------------------------- the relay (protocol.mjs's Lobby, one room) */
 typedef struct cl {
 	int fd, ws, gone, said, id; char side; uint32_t ip; double tokens, filled, at, heard;
+	long nth;   /* a pilot: the first to come to the orbit is 1, the next 2 */
 	int chat, may; double lines, wrote; char place[25];   /* chat: the game asked for it; may (a guest): 0 not let in yet, 1 hears, 2 writes too */
 	int voice, hearing; double pieces, spoke, piece, told[8]; char talks[28];   /* voice: asked for; hearing: turned on; talks: the channel spoken in now (piece: when last), or "" */
 	unsigned char in[MAXMSG + 4096 + 16]; size_t inl;
@@ -445,11 +451,15 @@ typedef struct cl {
 	unsigned char *out; size_t outl;
 } cl;
 static cl *C[MAXC];
-/* the one room: its host, its guests (protocol 1: one, g[0]; 2: up to three, 3: up to fifteen, by seat), whether it is a quick-match
+/* the one room: its host, its guests (protocol 1: one, g[0]; 2: up to three, 3: up to fifteen, by seat, then the orbit's pilots, whether
+   any are let in (airs), whose game runs the orbit (lead) and how many have come to it), whether it is a quick-match
    room, its protocol and size, its version, when it was made and when it was last left empty */
-static struct { int on, quick, proto, size, open, nbar; cl *host, *g[NG]; char ver[24], mode[16]; double made, emptied; uint32_t bar[64]; } ROOM;
-static int guests(void) { int n = 0; for (int i = 0; i < NG; i++) if (ROOM.g[i]) n++; return n; }
-static int is_guest(cl *c) { for (int i = 0; i < NG; i++) if (c && ROOM.g[i] == c) return 1; return 0; }
+static struct { int on, quick, proto, size, open, nbar, airs; long came; cl *host, *lead, *g[NS]; char ver[24], mode[16]; double made, emptied; uint32_t bar[64]; } ROOM;
+static int count(int a, int b) { int n = 0; for (int i = a; i < b; i++) if (ROOM.g[i]) n++; return n; }
+static int guests(void) { return count(0, NG); }      /* (the ground's) */
+static int peopled(void) { return count(0, NS) > 0; }   /* anybody but the host, below or above */
+static int is_up(cl *c) { return ROOM.proto == 3 && c->id > NG; }   /* (a guest) a pilot of the orbit */
+static int is_guest(cl *c) { for (int i = 0; i < NS; i++) if (c && ROOM.g[i] == c) return 1; return 0; }
 static volatile sig_atomic_t STOP;
 static void on_term(int s) { (void)s; STOP = 1; }
 static void cl_write(cl *c, const void *v, size_t n)
@@ -467,25 +477,42 @@ static void ws_frame(cl *c, int op, const void *d, size_t n)
 }
 static void ws_text(cl *c, const char *t) { ws_frame(c, 1, t, strlen(t)); }
 static void ws_close(cl *c, int code) { unsigned char b[2] = {code >> 8, code & 255}; if (c->ws) ws_frame(c, 8, b, 2); c->gone = 1; }
+/* who runs the orbit, and who is in it, the longest there first: said to all of it and to the room's host whenever either changes */
+static void tell_lead(void)
+{
+	char m[96]; int h = ROOM.lead ? snprintf(m, sizeof m, "{\"t\":\"lead\",\"id\":%d,\"ids\":[", ROOM.lead->id) : snprintf(m, sizeof m, "{\"t\":\"lead\",\"id\":null,\"ids\":["); long last = 0;
+	for (int k = 0; k < NA; k++) {
+		cl *n = NULL; for (int i = NG; i < NS; i++) if (ROOM.g[i] && ROOM.g[i]->nth > last && (!n || ROOM.g[i]->nth < n->nth)) n = ROOM.g[i];
+		if (!n) break;
+		last = n->nth; h += snprintf(m + h, sizeof m - (size_t)h, "%s%d", k ? "," : "", n->id);
+	}
+	snprintf(m + h, sizeof m - (size_t)h, "]}");
+	if (ROOM.host && !ROOM.host->gone) ws_text(ROOM.host, m);
+	for (int i = NG; i < NS; i++) if (ROOM.g[i] && !ROOM.g[i]->gone) ws_text(ROOM.g[i], m);
+}
 /* a player gone: the room goes with it, and the others are told and let go (the relay's work is then done); in a wing
    (protocols 2 and 3), a guest gone frees their seat, the host told which, and the room stays open */
 static void leave(cl *c)
 {
 	if (!ROOM.on || (c != ROOM.host && !is_guest(c))) return;
 	if (ROOM.proto >= 2 && c != ROOM.host) {
-		ROOM.g[c->id - 1] = NULL; if (!guests()) ROOM.emptied = now();
+		ROOM.g[c->id - 1] = NULL; if (!peopled()) ROOM.emptied = now();
 		if (ROOM.host && !ROOM.host->gone) { char m[40]; snprintf(m, sizeof m, "{\"t\":\"left\",\"id\":%d}", c->id); ws_text(ROOM.host, m); }
+		if (is_up(c)) {   /* (the orbit goes on under the longest there of those left) */
+			if (ROOM.lead == c) { ROOM.lead = NULL; for (int i = NG; i < NS; i++) if (ROOM.g[i] && !ROOM.g[i]->gone && (!ROOM.lead || ROOM.g[i]->nth < ROOM.lead->nth)) ROOM.lead = ROOM.g[i]; }
+			tell_lead();
+		}
 		return;
 	}
-	cl *os[NG + 1] = {0}; int k = 0;
-	if (c == ROOM.host) for (int i = 0; i < NG; i++) os[k++] = ROOM.g[i]; else os[k++] = ROOM.host;
-	ROOM.on = 0; ROOM.host = NULL; for (int i = 0; i < NG; i++) ROOM.g[i] = NULL;
+	cl *os[NS + 1] = {0}; int k = 0;
+	if (c == ROOM.host) for (int i = 0; i < NS; i++) os[k++] = ROOM.g[i]; else os[k++] = ROOM.host;
+	ROOM.on = 0; ROOM.host = ROOM.lead = NULL; for (int i = 0; i < NS; i++) ROOM.g[i] = NULL;
 	for (int i = 0; i < k; i++) if (os[i] && !os[i]->gone) { ws_text(os[i], "{\"t\":\"left\"}"); ws_close(os[i], 1000); }
 	STOP = 2;
 }
 static const struct { const char *why, *text; } TEXT[] = {
 	{"bad", "That is not a duel the relay knows."}, {"version", "The other player runs another version of the game."}, {"room", "There is no duel with that code."},
-	{"full", "That game is full."}, {"busy", "The relay is busy."}, {"limit", "Too much, too fast."}, {"time", "Nothing heard in time."}, {"removed", "The host removed you from this room."}};
+	{"full", "That game is full."}, {"air", "That battle takes no pilots now."}, {"busy", "The relay is busy."}, {"limit", "Too much, too fast."}, {"time", "Nothing heard in time."}, {"removed", "The host removed you from this room."}};
 static void drop(cl *c, const char *why, const char *ver)
 {
 	if (c->gone) return;
@@ -500,8 +527,8 @@ static void drop(cl *c, const char *why, const char *ver)
 static void host_room(cl *c, const char *ver, int quick, int proto, int size, const char *mode)
 {
 	if (ROOM.on) { drop(c, "busy", NULL); return; }
-	ROOM.on = 1; ROOM.quick = quick; ROOM.proto = proto; ROOM.size = size; ROOM.open = quick; ROOM.nbar = 0; snprintf(ROOM.mode, sizeof ROOM.mode, "%s", mode); ROOM.host = c; for (int i = 0; i < NG; i++) ROOM.g[i] = NULL; ROOM.made = now(); ROOM.emptied = 0; snprintf(ROOM.ver, sizeof ROOM.ver, "%s", ver);
-	if (proto == 3) { char m[112]; snprintf(m, sizeof m, "{\"t\":\"room\",\"code\":\"%s\",\"open\":%s,\"size\":%d%s}", ME.code, quick ? "true" : "false", size, CHATS(c)); ws_text(c, m); }
+	ROOM.on = 1; ROOM.quick = quick; ROOM.proto = proto; ROOM.size = size; ROOM.open = quick; ROOM.nbar = 0; snprintf(ROOM.mode, sizeof ROOM.mode, "%s", mode); ROOM.host = c; ROOM.lead = NULL; ROOM.airs = 0; ROOM.came = 0; for (int i = 0; i < NS; i++) ROOM.g[i] = NULL; ROOM.made = now(); ROOM.emptied = 0; snprintf(ROOM.ver, sizeof ROOM.ver, "%s", ver);
+	if (proto == 3) { char m[112]; snprintf(m, sizeof m, "{\"t\":\"room\",\"code\":\"%s\",\"open\":%s,\"size\":%d,\"orbit\":1%s}", ME.code, quick ? "true" : "false", size, CHATS(c)); ws_text(c, m); }
 	else if (quick) { char m[64]; snprintf(m, sizeof m, "{\"t\":\"wait\"%s}", CHATS(c)); ws_text(c, m); }
 	else { char m[64]; snprintf(m, sizeof m, "{\"t\":\"room\",\"code\":\"%s\"%s}", ME.code, CHATS(c)); ws_text(c, m); }
 }
@@ -517,13 +544,30 @@ static void pair(cl *c)
 	ws_text(c, m);
 	snprintf(m, sizeof m, "{\"t\":\"joined\",\"id\":%d}", id); ws_text(ROOM.host, m);
 }
+/* (protocol 3) a pilot into the orbit over the battle: the lowest free seat from 16 (there is one: relay_msg looked). They hear and
+   write nothing until the host's word (may), as any guest */
+static void fly(cl *c)
+{
+	int i = NG; while (i < NS && ROOM.g[i]) i++;
+	if (i >= NS) { drop(c, "full", NULL); return; }
+	ROOM.g[i] = c; c->id = i + 1; c->nth = ++ROOM.came; if (!ROOM.lead) ROOM.lead = c;
+	char m[192]; snprintf(m, sizeof m, "{\"t\":\"paired\",\"role\":\"guest\",\"layer\":\"orbit\",\"id\":%d,\"size\":%d,\"code\":\"%s\",\"mode\":\"%s\"%s}", c->id, NA, ME.code, ROOM.mode, CHATS(c)); ws_text(c, m);
+	snprintf(m, sizeof m, "{\"t\":\"joined\",\"id\":%d,\"layer\":\"orbit\"}", c->id); ws_text(ROOM.host, m);
+	tell_lead();
+}
+/* the seat a message names at its beginning ({"t":"g","to":N, with N from 1 to hi, written plainly), or 0 */
+static int names(const char *t, size_t n, int hi)
+{
+	if (n < 17 || memcmp(t, "{\"t\":\"g\",\"to\":", 14) || t[14] < '1' || t[14] > '9') return 0;
+	int v = t[14] - '0', k = 15; if (t[k] >= '0' && t[k] <= '9') v = v * 10 + t[k++] - '0';
+	return t[k] == ',' && v <= hi ? v : 0;
+}
 /* a game's message once paired: protocol 1, to the other as it is; 2, the host's to every guest (or the one its
    "to" names), a guest's to the host with "f" (its seat) added, it and "t" first and last (1.6.4) */
 static void route(cl *c, const char *t, size_t n)
 {
 	if (ROOM.proto == 1) { cl *o = c == ROOM.host ? ROOM.g[0] : ROOM.host; if (o && !o->gone) ws_frame(o, 1, t, n); return; }
 	if (c != ROOM.host) {
-		if (!ROOM.host || ROOM.host->gone) return;
 		/* The seat is written first, where the game looks for it, and last: the guest's own text lies between, and of
 		   two keys of one name the last is the one read. Written only first, a guest that sent an "f" of its own was
 		   heard as another seat of the wing. The kind ("t":"g") is written last too: a guest's own "t":"left","id":1 told the
@@ -532,30 +576,39 @@ static void route(cl *c, const char *t, size_t n)
 		static char b[MAXMSG + 48]; int h = snprintf(b, sizeof b, "{\"t\":\"g\",\"f\":%d", c->id);
 		memcpy(b + h, t + 8, n - 9); h += (int)(n - 9);
 		h += snprintf(b + h, sizeof b - (size_t)h, ",\"t\":\"g\",\"f\":%d}", c->id);
-		ws_frame(ROOM.host, 1, b, (size_t)h); return;
-	}
-	/* (protocol 3) to one side only: what the other may not know is never sent to it. A side that is not one: nobody's */
-	if (ROOM.proto == 3 && n >= 15 && !memcmp(t, "{\"t\":\"g\",\"to\":\"", 15)) {
-		if (n > 18 && (t[15] == 'A' || t[15] == 'B') && t[16] == '"' && t[17] == ',') for (int i = 0; i < NG; i++) if (ROOM.g[i] && !ROOM.g[i]->gone && ROOM.g[i]->side == t[15]) ws_frame(ROOM.g[i], 1, t, n);
+		if (!is_up(c) || (n >= 16 && !memcmp(t, "{\"t\":\"g\",\"to\":0,", 16))) { if (ROOM.host && !ROOM.host->gone) ws_frame(ROOM.host, 1, b, (size_t)h); return; }
+		/* (the orbit) a pilot's to the lead; the lead's to every other pilot, or to the one it names: never to the ground */
+		if (c != ROOM.lead) { if (ROOM.lead && !ROOM.lead->gone) ws_frame(ROOM.lead, 1, b, (size_t)h); return; }
+		int one = names(t, n, NS); if (one <= NG && n >= 14 && !memcmp(t, "{\"t\":\"g\",\"to\":", 14)) return;
+		for (int i = NG; i < NS; i++) { cl *o = ROOM.g[i]; if (o && o != c && !o->gone && (!one || one == i + 1)) ws_frame(o, 1, b, (size_t)h); }
 		return;
 	}
-	int to = 0; if (n > 17 && !memcmp(t, "{\"t\":\"g\",\"to\":", 14) && t[14] >= '1' && t[14] <= (ROOM.proto == 3 ? '9' : '3')) {
-		if (t[15] == ',') to = t[14] - '0'; else if (ROOM.proto == 3 && t[14] == '1' && t[15] >= '0' && t[15] <= '5' && t[16] == ',') to = 10 + t[15] - '0'; }   /* ({"t":"g","to": is 14 bytes: the seat, then a comma) */
-	for (int i = 0; i < NG; i++) if (ROOM.g[i] && !ROOM.g[i]->gone && (!to || to == i + 1)) ws_frame(ROOM.g[i], 1, t, n);
+	/* (protocol 3) to one side only: what the other may not know is never sent to it, nor to that side's pilots; "O": the whole
+	   orbit. What is neither: nobody's */
+	if (ROOM.proto == 3 && n >= 15 && !memcmp(t, "{\"t\":\"g\",\"to\":\"", 15)) {
+		int up = n > 18 && t[15] == 'O';
+		if (n > 18 && (t[15] == 'A' || t[15] == 'B' || up) && t[16] == '"' && t[17] == ',') for (int i = up ? NG : 0; i < (up ? NS : NG); i++) if (ROOM.g[i] && !ROOM.g[i]->gone && (up || ROOM.g[i]->side == t[15])) ws_frame(ROOM.g[i], 1, t, n);
+		return;
+	}
+	int to = names(t, n, ROOM.proto == 3 ? NS : 3);   /* (a pilot too, by seat; with no seat named, the ground's guests) */
+	for (int i = 0; i < (to ? NS : NG); i++) if (ROOM.g[i] && !ROOM.g[i]->gone && (!to || to == i + 1)) ws_frame(ROOM.g[i], 1, t, n);
 }
 static int barred(cl *c) { for (int i = 0; i < ROOM.nbar; i++) if (ROOM.bar[i] == c->ip) return 1; return 0; }
 /* (protocol 3) a whole number from lo to hi, written plainly, or -1 */
 static int whole(const char *s, int lo, int hi) { size_t l = strlen(s); if (!l || l > 2 || s[0] == '0' || strspn(s, "0123456789") != l) return -1; int v = atoi(s); return v >= lo && v <= hi ? v : -1; }
 static int mode_ok(const char *s) { size_t l = strlen(s); return l >= 2 && l <= 12 && strspn(s, "abcdefghijklmnopqrstuvwxyz") == l; }
-/* (protocol 3) the host's word to the relay: open or closed to quick match; a player removed, and their address kept out
+/* (protocol 3) the host's word to the relay: open or closed to quick match, and to pilots (whoever is up there stays); which pilot
+   runs the orbit; whose side a player is on; a player removed, and their address kept out
    while this room lasts (the 64 last: a local network has no more to give) */
 static void rule(const char *ty, const char *t, size_t n)
 {
 	char v[16];
 	if (!strcmp(ty, "open")) { ROOM.open = jget(t, n, "on", v, sizeof v) == 'b' && !strcmp(v, "true"); return; }
-	int idt = jget(t, n, "id", v, sizeof v), id = idt == 'n' ? whole(v, 1, NG) : -1; cl *g = id > 0 ? ROOM.g[id - 1] : NULL;
+	if (!strcmp(ty, "air")) { ROOM.airs = jget(t, n, "on", v, sizeof v) == 'b' && !strcmp(v, "true"); return; }
+	int idt = jget(t, n, "id", v, sizeof v), id = idt == 'n' ? whole(v, 1, NS) : -1; cl *g = id > 0 ? ROOM.g[id - 1] : NULL;
 	if (idt == 'n' && !strcmp(v, "0") && !strcmp(ty, "side")) g = ROOM.host;   /* (its own side: for chat) */
 	if (!g || g->gone) return;
+	if (!strcmp(ty, "lead")) { if (id > NG && g != ROOM.lead) { ROOM.lead = g; tell_lead(); } return; }
 	if (!strcmp(ty, "side")) { g->side = jget(t, n, "side", v, sizeof v) == 's' && (!strcmp(v, "A") || !strcmp(v, "B")) ? v[0] : 0; return; }
 	if (!barred(g)) { if (ROOM.nbar == 64) memmove(ROOM.bar, ROOM.bar + 1, 63 * sizeof ROOM.bar[0]), ROOM.nbar--; ROOM.bar[ROOM.nbar++] = g->ip; }
 	drop(g, "removed", NULL);
@@ -580,7 +633,7 @@ static void chat_msg(cl *c, const char *ty, const char *t, size_t n)
 	}
 	if (!strcmp(ty, "talk")) {
 		if (!host || ROOM.proto == 1) { drop(c, "bad", NULL); return; }
-		int id = jget(t, n, "id", v, sizeof v) == 'n' ? whole(v, 1, NG) : -1; cl *g = id > 0 ? ROOM.g[id - 1] : NULL; if (!g) return;
+		int id = jget(t, n, "id", v, sizeof v) == 'n' ? whole(v, 1, NS) : -1; cl *g = id > 0 ? ROOM.g[id - 1] : NULL; if (!g) return;
 		g->may = jget(t, n, "may", v, sizeof v) != 's' ? 0 : !strcmp(v, "all") ? 2 : !strcmp(v, "hear") ? 1 : 0; return;
 	}
 	if ((l = jtext(t, n, "s", s, &cps)) < 0) { drop(c, "bad", NULL); return; }
@@ -592,7 +645,7 @@ static void chat_msg(cl *c, const char *ty, const char *t, size_t n)
 	size_t h = (size_t)snprintf(b, sizeof b, "{\"t\":\"chat\",\"f\":%d,\"ch\":\"%s\",\"s\":\"", host ? 0 : c->id, ch == 't' ? "team" : "room");
 	for (int i = 0; i < l; i++) { if (s[i] == '"' || s[i] == '\\') b[h++] = '\\'; b[h++] = s[i]; }
 	b[h++] = '"'; b[h++] = '}';
-	for (int i = -1; i < NG; i++) {
+	for (int i = -1; i < NS; i++) {
 		cl *o = i < 0 ? ROOM.host : ROOM.g[i];
 		if (hears(c, ch, o, i) && o->chat) ws_frame(o, 1, b, h);
 	}
@@ -625,14 +678,14 @@ static void voice_msg(cl *c, const char *t, size_t n, int over)
 	if (ch == 't') snprintf(key, sizeof key, "t%c", ROOM.proto == 3 ? c->side : '-'); else snprintf(key, sizeof key, "r%s", ROOM.proto == 2 ? c->place : "");
 	if (strcmp(c->talks, key)) c->talks[0] = 0;
 	int at = 0;
-	for (int i = -1; i < NG; i++) {
+	for (int i = -1; i < NS; i++) {
 		cl *o = i < 0 ? ROOM.host : ROOM.g[i]; if (!o || o == c || o->gone || strcmp(o->talks, key)) continue;
 		if (tn - o->piece > HOLD) o->talks[0] = 0; else at++;
 	}
 	if (!c->talks[0] && at >= TALKERS) { voice_no(c, 7); return; }
 	snprintf(c->talks, sizeof c->talks, "%s", key); c->piece = tn;
 	int h = snprintf(b, sizeof b, "{\"t\":\"v\",\"f\":%d,\"ch\":\"%s\",\"n\":%ld,\"a\":\"%s\"%s}", host ? 0 : c->id, ch == 't' ? "team" : "room", num, a, end ? ",\"e\":1" : "");
-	for (int i = -1; i < NG; i++) { cl *o = i < 0 ? ROOM.host : ROOM.g[i]; if (o != c && hears(c, ch, o, i) && o->voice && o->hearing && o->outl <= LATE) ws_frame(o, 1, b, (size_t)h); }
+	for (int i = -1; i < NS; i++) { cl *o = i < 0 ? ROOM.host : ROOM.g[i]; if (o != c && hears(c, ch, o, i) && o->voice && o->hearing && o->outl <= LATE) ws_frame(o, 1, b, (size_t)h); }
 	if (end) c->talks[0] = 0;
 }
 static void relay_msg(cl *c, const char *t, size_t n)
@@ -645,11 +698,11 @@ static void relay_msg(cl *c, const char *t, size_t n)
 	if ((!v || over) && --c->tokens < 0) { drop(c, "limit", NULL); return; }
 	c->heard = tn;
 	/* after pairing: the game's messages pass on (route) */
-	if (here && guests() && n >= 8 && !memcmp(t, "{\"t\":\"g\"", 8)) { route(c, t, n); return; }
+	if (here && peopled() && n >= 8 && !memcmp(t, "{\"t\":\"g\"", 8)) { route(c, t, n); return; }
 	char ty[24], ver[40], code[24], proto[16], game[48], want[16], size[8], mode[24] = "";
 	if (jget(t, n, "t", ty, sizeof ty) != 's') { drop(c, "bad", NULL); return; }
 	if (!strcmp(ty, "g")) return;   /* (not paired yet: nobody to pass it to) */
-	if (ROOM.on && ROOM.proto == 3 && c == ROOM.host && (!strcmp(ty, "open") || !strcmp(ty, "kick") || !strcmp(ty, "side"))) { rule(ty, t, n); return; }
+	if (ROOM.on && ROOM.proto == 3 && c == ROOM.host && (!strcmp(ty, "open") || !strcmp(ty, "kick") || !strcmp(ty, "side") || !strcmp(ty, "air") || !strcmp(ty, "lead"))) { rule(ty, t, n); return; }
 	if (v) { voice_msg(c, t, n, over); return; }
 	if (here && ((c->chat && !strcmp(ty, "chat")) || ((c->chat || c->voice) && (!strcmp(ty, "at") || !strcmp(ty, "talk"))))) { chat_msg(c, ty, t, n); return; }
 	if (strcmp(ty, "hello") || c->said) { drop(c, "bad", NULL); return; }
@@ -661,6 +714,8 @@ static void relay_msg(cl *c, const char *t, size_t n)
 	if (pr == 2 && !strcmp(want, "quick")) { drop(c, "bad", NULL); return; }   /* (quick match is for duels) */
 	if (pr == 2 && !strcmp(want, "host")) { if (jget(t, n, "size", size, sizeof size) != 'n' || strlen(size) != 1 || size[0] < '2' || size[0] > '4') { drop(c, "bad", NULL); return; } sz = size[0] - '0'; }
 	if (pr == 3 && strcmp(want, "join") && (jget(t, n, "size", size, sizeof size) != 'n' || (sz = whole(size, 2, NG + 1)) < 0 || jget(t, n, "mode", mode, sizeof mode) != 's' || !mode_ok(mode))) { drop(c, "bad", NULL); return; }
+	/* (a pilot: an orbit is only ever joined, in protocol 3) */
+	int lay = jget(t, n, "layer", size, sizeof size), up = lay == 's' && !strcmp(size, "orbit"); if (lay && !(up && pr == 3 && !strcmp(want, "join"))) { drop(c, "bad", NULL); return; }
 	if (!strcmp(want, "host")) {
 		/* (this computer's service was started for one version: the room is that version's) */
 		if (strcmp(ver, ME.v)) { drop(c, "version", ME.v); return; }
@@ -668,9 +723,10 @@ static void relay_msg(cl *c, const char *t, size_t n)
 	} else if (!strcmp(want, "join")) {
 		if (jget(t, n, "code", code, sizeof code) != 's' || !code_ok(code) || strcmp(code, ME.code) || !ROOM.on || (ROOM.quick && ROOM.proto != 3) || !ROOM.host || ROOM.host->gone || ROOM.proto != pr) { drop(c, "room", NULL); return; }
 		if (barred(c)) { drop(c, "removed", NULL); return; }
-		if (guests() >= ROOM.size - 1) { drop(c, "full", NULL); return; }
+		if (up && !ROOM.airs) { drop(c, "air", NULL); return; }
+		if (up ? count(NG, NS) >= NA : guests() >= ROOM.size - 1) { drop(c, "full", NULL); return; }
 		if (strcmp(ROOM.ver, ver)) { char rv[24]; snprintf(rv, sizeof rv, "%s", ROOM.ver); drop(c, "version", rv); return; }
-		pair(c);
+		if (up) fly(c); else pair(c);
 	} else if (pr == 3 && !strcmp(want, "quick")) {
 		/* (one room here: joined when it is open, of this kind and version, with a place; else the first to ask makes it) */
 		if (strcmp(ver, ME.v)) { drop(c, "version", ME.v); return; }
@@ -782,8 +838,8 @@ static int cmd_serve(int port, int wait)
 		for (int i = 0; i < MAXC; i++) if (C[i] && !C[i]->gone) {
 			cl *c = C[i];
 			if (!c->said && t - c->at > HELLO) drop(c, "time", NULL);
-			else if (ROOM.on && c == ROOM.host && !guests() && t - (ROOM.emptied > 0 ? ROOM.emptied : ROOM.made) > (ROOM.proto == 3 ? ALONE : WAITING)) drop(c, "time", NULL);
-			else if (ROOM.on && (guests() || ROOM.proto == 3) && (c == ROOM.host || is_guest(c)) && t - c->heard > QUIET) drop(c, "time", NULL);
+			else if (ROOM.on && c == ROOM.host && !peopled() && t - (ROOM.emptied > 0 ? ROOM.emptied : ROOM.made) > (ROOM.proto == 3 ? ALONE : WAITING)) drop(c, "time", NULL);
+			else if (ROOM.on && (peopled() || ROOM.proto == 3) && (c == ROOM.host || is_guest(c)) && t - c->heard > QUIET) drop(c, "time", NULL);
 		}
 		for (int i = 0; i < MAXC; i++) if (C[i] && C[i]->gone) cl_drop(i);
 		if (md >= 0 && anns < 3 && t >= ann) { mdns_send_all(md, 120); anns++; ann = t + 2; }

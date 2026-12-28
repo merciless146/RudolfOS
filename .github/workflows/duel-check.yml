@@ -7,6 +7,7 @@
 #         game kit), qt/shell2/duelgame62_t.sh (the Library's own two-page Ember Reach test with its LAN relay swapped for
 #         rudolf-duel), and the Library games' messages and sandbox as before; (1.6.4) qt/shell2/gamelock164_t.js, the mouse
 #         captured for a Library game through the shell; (1.6.5) qt/shell2/duelvoice165_t.sh, the games' voice through rudolf-duel;
+#         qt/shell2/duelorbit165_t.sh, Rifthelm's pilots over a Flashpoint battle through it;
 #         qt/shell2/gamemic165_t.js, the microphone for a Library game that was allowed it
 #   mic:  the same on Lite (qt/webkit/gamemic165_ci.py) and Native (qt/native/gamemic165_t.js), the real rudolf-webkit and rudolf-native
 #   (the three microphone tests say SKIP while the Library's game kit in main has no RG.mic, 1.10.0)
@@ -17,7 +18,7 @@ on:
     types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-duel.c', 'iso/sys/rudolfd-duel.inc', 'iso/sys/root/usr/lib/rudolf/firewall', 'iso/sys/rudolf-network.c', 'desktop/duel62.js',
       'desktop/games58.js', 'iso/qt/host/duel162_t.sh', 'iso/qt/host/fixtures/wsduel.py', 'iso/qt/host/fixtures/wsroom.py', 'iso/qt/host/fuzz/duel_fuzz.c', 'iso/qt/shell2/duel62_t.js',
-      'iso/qt/shell2/duelgame62_t.sh', 'iso/qt/shell2/duelvoice165_t.sh', 'iso/qt/shell2/gamelock164_t.js', 'desktop/shell26.js', '.github/workflows/duel-check.yml',
+      'iso/qt/shell2/duelgame62_t.sh', 'iso/qt/shell2/duelvoice165_t.sh', 'iso/qt/shell2/duelorbit165_t.sh', 'iso/qt/shell2/gamelock164_t.js', 'desktop/shell26.js', '.github/workflows/duel-check.yml',
       'desktop/gamemic165.js', 'desktop/pkgbox59.js', 'iso/www/lib/gamemic-worklet.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/gamemic165_t.js', 'iso/qt/shell2/gamemic165_game.js',
       'iso/qt/webkit/gamemic165_ci.py', 'iso/qt/webkit/tonemic165.sh', 'iso/qt/native/gamemic165_t.js']
 permissions: {contents: read}
@@ -47,7 +48,7 @@ jobs:
   page:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
@@ -60,6 +61,8 @@ jobs:
         run: RUDOLFOS_LIBRARY=$PWD/library NODE_PATH=$PWD/node_modules sh iso/qt/shell2/duelgame62_t.sh
       - name: "1.6.5: the games' voice through rudolf-duel (the Library's four-page test)"
         run: RUDOLFOS_LIBRARY=$PWD/library NODE_PATH=$PWD/node_modules sh iso/qt/shell2/duelvoice165_t.sh
+      - name: "1.6.5: pilots in the orbit over a battle through rudolf-duel (the Library's two three-page tests)"
+        run: RUDOLFOS_LIBRARY=$PWD/library NODE_PATH=$PWD/node_modules sh iso/qt/shell2/duelorbit165_t.sh
       - name: The Library games' messages and sandbox as before
         run: |
           ln -s $PWD/library ../rudolfos-library
