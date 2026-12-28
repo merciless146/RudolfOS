@@ -39,6 +39,8 @@ jobs:
         run: node iso/qt/shell2/sprof_t.js
       - name: what an Excel file holds besides its cells, kept or said before saving over it
         run: node iso/qt/shell2/sprofk_t.js
+      - name: results that fill several cells, in the window and in files
+        run: node iso/qt/shell2/sprofa_t.js
       - name: links in cells and HYPERLINK, kept, made and opened
         run: node iso/qt/shell2/sprofh_t.js
       - name: charts in Excel files, both ways

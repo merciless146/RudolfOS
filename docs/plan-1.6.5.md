@@ -219,7 +219,8 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 - **Where it stands (2026-12-27):** the list and the numbers below are done; item 1 with its tests (#1554) and item 2 (#1575) are merged, and every gate
   measured is met ("Item 1 as it was built", "Item 2 as it was built", below); **item 3 is written up:**
   [docs/xorg-rootless-1.6.5.md](xorg-rootless-1.6.5.md). Xorg can run without root on Rudolf OS's kernel (tried in QEMU on the software-drawn card);
-  not built, since no real card was tried and NVIDIA's own driver is an open question: **the owner decides.** On the way: the software display was black on
+  not built yet, since no real card was tried and NVIDIA's own driver is an open question. **The owner, 2026-12-27: to be built in 1.6.5 after Parts 6 and 11 (decided,
+  waiting for its turn), NVIDIA's own driver staying as it is.** Before it: the graphics cards' own nodes ("The graphics cards' own nodes", below). On the way: the software display was black on
   Chromium and Lite ("Found with item 3", below), mended.
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
@@ -432,6 +433,36 @@ through the X screen's colour ramps since 1.6.0 (Native's Night light), and Xvfb
 all 0, so every colour became black. Native sets them as it starts; Chromium and Lite never do (Lite: from the code). Not found by item 1's and item 2's checks: they asked the session,
 X and `rudolf-display`, not the screen. **Mended:** ramps that no screen can have (falling somewhere, or ending in the dark) are nobody's, and the picture is
 shown as it is; Night light and High contrast as before. `softpic165_t.sh` (7; main fails 3), and `wm165_t.py` now looks at the screen itself.
+
+#### The graphics cards' own nodes (Claude, 2026-12-27)
+`/dev/dri/card*` is what drives a card's screens; programs draw with the render nodes (`renderD*`), which stay everybody's. The kernel lets one program at a
+time drive a card, and Xorg does. On the software display nobody does, so there the card's own node is **root's alone** now, as `/dev/fb0` has been since #1539.
+- **While Xorg drives the card** it is open to all as before: some programs' OpenGL and video decoding may ask for it, and which do is only known on real cards.
+  Closing it there too is left for when Xorg is built without root.
+- **How:** udev makes it root's; the session opens it once Xorg answers, before any desktop or program starts (`rudolf-display --cards open`), and closes it when Xorg
+  has gone. udev's rule keeps to what the session said when a monitor comes or goes. Without udev (the way back to mdev) the session alone does it.
+- **When Xorg ends by itself** a program could be quicker than the session. So every program that still has the card open is ended before the software display
+  starts: the kernel does not show whether it had driven the card, and the display it was on has gone. Also one that keeps the card by a piece of memory or in a
+  thread of its own; if somebody still drives it after 2 s and no process shows it, every program of the accounts. A take-over is said in the health log.
+- **For a new resolution** the card is closed before the old Xorg ends, so nobody is quicker and nothing is ended.
+- **Nothing is added to a key, a frame or the software display's start** but one short program (some milliseconds).
+- **Tests:** `cardnode165_t.sh` (18, no card needed) and `wm165_t.py`'s part "cards" on each engine: the software display, Xorg, another resolution, sleep, and Xorg
+  ending while a program tries for the card without a pause.
+
+**The gates** (`wm165-check.yml`, run 52160680026, 2026-12-27; `main` -> the change in turns in one virtual machine with KVM; the middle of the rounds):
+
+| | Chromium | Lite | Native | Software display (Chromium) |
+|---|---|---|---|---|
+| Idle memory at 180 s (9 starts each) | 676 -> 673 MiB | 687 -> 690 MiB | 492 -> 493 MiB | not measured |
+| Settled desktop (9 each, seen every 0.5 s) | 10.3 -> 10.8 s | 10.3 -> 10.3 s | 9.3 -> 9.3 s | not measured |
+| ...the session's own mark, the desktop started | 6.90 -> 6.87 s | 6.71 -> 6.89 s | 7.08 -> 7.03 s | not measured |
+| a key | 102 -> 100 µs | 119 -> 109 µs | not measured | 324 -> 349 µs |
+| a movement | 113 -> 111 µs | 124 -> 124 µs | not measured | 151 -> 175 µs |
+| a click | 134 -> 129 µs | 137 -> 138 µs | not measured | 159 -> 187 µs |
+| the volume key, to its script's first line | 1.02 -> 0.95 ms | 0.84 -> 0.79 ms | 1.05 -> 1.08 ms | 1.18 -> 1.25 ms |
+
+- **One number is past the letter of its gate** (0.3 s): Chromium's settled desktop, by one look of 0.5 s (six of nine starts at 10.8 s or later with the change, four on `main`). The session's own mark is no later. It is measured again with the next run.
+- **Native's keys** could not be timed: its sign-in screen now keeps the keyboard and covers every window (Part 11), on `main` too. The test now sees them as X gets them.
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 
@@ -1569,7 +1600,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      `WEEKNUM`'s second value was not looked at, 30 February was a date, and `WORKDAY`, `FACT` and a text with many stars could hang the window.
    - `SUMPRODUCT`, `AGGREGATE` and `LOOKUP` now work through lists value by value (`AM`, `LIFT`, `each` in `spreng45.js`), with a limit on the work of one formula (`#NUM!` past it: about
      two lists of 5,000 compared with each other). **Every other function still takes one value of a list there: item 3 makes this the rule for all.**
-   - **2b, `HYPERLINK` and the links in cells. Built 2026-12-26 (branch `sheet165-links`), waiting on the owner's merge.** A link is part of its cell (`ln`, `desktop/spxh65.js`; in
+   - **2b, `HYPERLINK` and the links in cells. Done 2026-12-27 (#1587, merged).** A link is part of its cell (`ln`, `desktop/spxh65.js`; in
      `.RSHEET` too), so it goes along when the cell is copied, filled, sorted or moved; `HYPERLINK`'s address is set on the cell by the engine (`hl`) and nothing is opened before a click.
      The click is on the text, as in Excel; beside it the cell is only selected. Ctrl+K makes, changes and removes one. `sprofh_t.js`; in Excel, on Native and Lite: not tried.
    - Not as Excel: a link to a place follows rows, columns and sheet names (Excel leaves it behind); the address is always shown, also under a ScreenTip; an address made by a formula from
@@ -1579,6 +1610,26 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    when something is in the way, `A1#` for the whole of it, the filled cells shown but not typed over, kept through sorting,
    inserting rows, undo, copying, printing, charts, `.RSHEET` and `.xlsx`. This is the large one. Then **`FILTER`, `SORT`, `SORTBY`,
    `UNIQUE`, `SEQUENCE`, `RANDARRAY`**.
+   - **The design (2026-12-27).** *Working out:* a formula is first worked out as before, one value at a time; where one value is wanted and a list is
+     there, it is marked and worked out as lists from then on, so a formula without lists costs what it did. *Storage:* the formula's cell has a record
+     of the block it fills; the other cells hold a value and point to that record. They are made and taken away by the engine alone (`layOut`, `gather`
+     in `spreng45.js`), keep their own look, and are ordinary cells to all that reads: charts, printing, CSV, filters, the line of totals.
+     *Order:* a filled cell that is read has its formula worked out first; when a block covers other cells than before, what reads those is
+     worked out again until nothing moves; a result that depends on the cells it fills is `#CIRCULAR!`. *Something in the way* (a value, a formula, merged cells, another
+     block, the edge of the sheet): `#SPILL!`, nothing covered, tried again when the block changes. *Undo* keeps nothing of them: they follow from the formulas.
+     *Rows put in, taken out:* the formula moves, its block is laid out anew. *Sorting:* a column one formula fills stays and follows; a column that
+     holds other things too is not sorted, with a word why. *Copying:* with its formula, the formula alone goes; without it, the values. *Files:* `.RSHEET` holds the
+     formula and the filled cells' look; `.xlsx` holds what Excel stores (its array formula with the block and its mark, the values, `_xlfn.ANCHORARRAY` for `A1#`,
+     `_xlfn.SINGLE` for `@`).
+   - **Formulas from before** (every `.RSHEET` until now, and what an `.xlsx` does not mark as working through lists) took one value of a list. They are given
+     `@` at that place on opening, as Excel does, and so keep their value: `=@A1:A9*2`.
+   - **Built 2026-12-27 (branch `sheet165-spill`), waiting on the owner's merge.** The seven functions with `TRANSPOSE`; every function that wants one value works
+     through a list given in its place (`LIFT`), in any formula; an array formula entered in Excel with Ctrl+Shift+Enter is worked out here too, over the cells
+     it was entered in. A list of allowed values can be `=$D$2#`. 192 names; `spreng_ref.py` has 710 new results, LibreOffice gives the same for those it can work out;
+     `spreng_t.js`, `sprofa_t.js`. In Excel itself, on Native and Lite: not tried.
+   - Not as Excel: a filled cell is not typed or pasted over (Excel lets it, and shows `#SPILL!`); a whole column (`=A:A*2`) fills the used rows alone; at most 500,000 cells for
+     one formula; `N` and `T` of a list are `#VALUE!`. A plain `FILTER` or `SORT` in a file that does not mark it fills its cells (Excel shows its first value).
+   - **Next: item 4** (`LET`, `LAMBDA` and those with them).
 4. **`LET` and `LAMBDA`**, with `MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`; a limit on steps and depth, so a formula cannot hang
    the window.
 5. **Lists taken apart and put together:** `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`, `VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`,
@@ -2039,7 +2090,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 0. **Part 16, what 1.6.4 left open** (placed first on 2026-12-24: it was promised for the release before; the owner may move it): its
    items 1, 8 (`lsrace164_t.js`) and 2 to 7. Its item 3 (the native File Explorer) runs beside the rest and holds nothing up.
 1. **Part 6, item 1**: the latency numbers. First, because Parts 8, 11 and 13 are judged by them.
-2. **Part 8**: items 1, 2 and their tests (merged); item 3's investigation (written up; the owner decides whether it is built).
+2. **Part 8**: items 1, 2 and their tests (merged); item 3's investigation (written up; to be built after 9 and 10 below, the owner, 2026-12-27).
 3. **Part 9**: item 1 (the stronger password) in a PR of its own; then Claude's halves of items 2, 3, 4 and 7; then the pages.
 4. **Part 1**: full measured boot. Not before a stable release has carried 1.6.4's PCR 7 step. If that is not out yet, go on with 5.
 5. **The shared sign-in** (Part 12, item 2, and Part 14, item 1b): the page opened in Oracle, PKCE, the answer received on this

@@ -31,6 +31,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **In a filtered list, SpreadsheetPro's Σ button gives the total of the rows you see**, and the total follows the filter. The functions behind it, SUBTOTAL and AGGREGATE, are there with 15 more, such as LOOKUP, XMATCH, YEARFRAC and NETWORKDAYS.INTL.
 - Fixed: **Some SpreadsheetPro formulas gave a wrong number without a word**: SUMPRODUCT with a condition in it, MATCH and VLOOKUP in a sorted list with empty cells below it, and a sum of a whole column after a column was put in before it. Open the file again and they are right.
 - Fixed: **SpreadsheetPro keeps the links in an Excel file's cells** and opens them when you click their text. Insert › Link… (Ctrl+K) makes one to a web address, an email address or a place in the workbook, and the function HYPERLINK is there.
+- New: **A SpreadsheetPro formula can fill several cells.** =UNIQUE(A2:A50) lists each name once, SORT and FILTER make a sorted or chosen copy of a list that follows the list, and =A2:A50*2 works on every number. Excel files that do this open with their results worked out.
 - Fixed: **A SpreadsheetPro formula that adds up cells of another sheet stays right when a row is put in or taken out there.** It could leave a row out of the sum without a word.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
@@ -183,6 +184,10 @@ Every change, newest first, for those who build and check Rudolf OS.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The graphics cards' own nodes are everybody's only while Xorg drives the card** (plan-1.6.5 Part 8; `rudolf-display --cards`, `session`, `90-rudolf.rules`). On the
+  software display `/dev/dri/card*` is root's alone, as `/dev/fb0` is; the render nodes stay everybody's, and on the graphics card nothing changes. When Xorg ends by
+  itself, a program that still has the card open is ended, and the health log says so if it had taken the card over. `cardnode165_t.sh`; `wm165_t.py`'s part "cards". With it, the X server without root's
+  numbers (docs/xorg-rootless-1.6.5.md, section 5) and the owner's decision: built after Parts 6 and 11.
 - **The desktop before background work** (plan-1.6.5 Part 6, item 6; `/usr/lib/rudolf/desktop-first`, `session`, `desktop-priority`): the desktop's engine and all it
   starts, the X server and rudolf-display run at priority -5; what rudolfd starts (Linux and Windows apps, games, updates) stays at 0. Nothing is
   real-time, and nobody but root can take it. In QEMU with four programs computing, the desktop behind a dragged window is drawn again in 5 to 7 ms instead of 8 to 12
@@ -292,6 +297,14 @@ Every change, newest first, for those who build and check Rudolf OS.
   is, not taken or changed. What it refuses is in the health log. A kernel without one of the two: the other stands, and the health log says so; it
   is never a reason to run as root. `rudolf.confine=off` or `log` switches it, as rudolfd's own confinement. Tests: `dispuser165_t.sh` H1 to H11
   (each entry of the lists taken out in turn), `wm165_t.py` in the real system.
+- **SpreadsheetPro: results that fill several cells** (plan-1.6.5 Part 17, item 3; spreng45.js). New: FILTER, SORT, SORTBY, UNIQUE, SEQUENCE, RANDARRAY and
+  TRANSPOSE; `A1#` for the whole of a result, `@` for the one value in the formula's own row; `{1,2;3,4}` with rows; #SPILL! with what is in the way
+  in the line at the bottom, and #CALC! for an empty result. Operators and functions given a list where one value is wanted work on each of its values, in any
+  formula. The filled cells keep their own look, are not typed or pasted over, and follow sorting, rows and columns put in, undo, copying, charts, printing, CSV and
+  lists of allowed values (`=$D$2#`). `.RSHEET` holds the formula alone; `.xlsx` is written and read as Excel stores such formulas, and array formulas
+  entered with Ctrl+Shift+Enter are worked out too (`.ods` as well). A formula saved before this keeps its value: `@` is put where it took one value of a
+  list. Also mended: `=TRUE()` and `=FALSE()` were #VALUE!, XOR did not look through a range, and an error Excel has no older word for (#CIRCULAR!) was written
+  into `.xlsx` as it stands; it is #VALUE! there now. New tests: `sprofa_t.js`, 710 results in `spreng_ref.py`.
 - **SpreadsheetPro: links in cells, and HYPERLINK** (plan-1.6.5 Part 17, item 2b; desktop/spxh65.js). Links in an `.xlsx`'s cells were lost when the file was
   saved (in 1.6.4 stable without a word). Now they are read, shown, kept through copying, filling, sorting, undo and `.RSHEET`, changed and removed, and
   written back; a link to a place follows rows put in and a sheet's new name. A click on a link's text opens it: a web address in Oracle, an email address in

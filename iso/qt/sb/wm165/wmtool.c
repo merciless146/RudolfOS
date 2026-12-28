@@ -13,6 +13,7 @@
  *   wmtool win CLASS SECS   an app window of that class, left there
  *   wmtool now              the clock, as strace -ttt writes it
  * Build: gcc -O2 -o wmtool wmtool.c -lX11. GPL-2.0-or-later. */
+#include <dlfcn.h>
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -113,12 +114,23 @@ static Window mkwin(const char *cls)
 	XClassHint h = {(char *)"wm165", (char *)cls}; XSetClassHint(d, w, &h); XStoreName(d, w, "WM165 test window");
 	XSelectInput(d, w, KeyPressMask | ButtonPressMask | PointerMotionMask | StructureNotifyMask); XMapRaised(d, w); XFlush(d); return w;
 }
+/* Native: its sign-in screen keeps the keyboard and lies over every window since 1.6.5 (Part 11), as it should. So there the event is seen as X
+   gets it (XInput's raw events, which no grab holds back), not in this program's window: 0 when it is so */
+static int raw_op;
+static int raw_on(void)
+{
+	void *h = dlopen("libXi.so.6", RTLD_NOW); int ev, er, ma = 2, mi = 2; unsigned char b[3] = {0}; struct { int dev, len; unsigned char *mask; } m = {1, sizeof b, b};   /* (XIEventMask, XIAllMasterDevices) */
+	int (*ver)(Display *, int *, int *) = h ? (int (*)(Display *, int *, int *))dlsym(h, "XIQueryVersion") : NULL; int (*sel)(Display *, Window, void *, int) = h ? (int (*)(Display *, Window, void *, int))dlsym(h, "XISelectEvents") : NULL;
+	if (!ver || !sel || !XQueryExtension(d, "XInputExtension", &raw_op, &ev, &er) || ver(d, &ma, &mi)) { raw_op = 0; printf("LAT: no XInput 2\n"); return -1; }
+	for (int i = 13; i <= 17; i += 2) b[i >> 3] |= 1 << (i & 7);   /* XI_RawKeyPress, XI_RawButtonPress, XI_RawMotion */
+	sel(d, DefaultRootWindow(d), &m, 1); XSync(d, False); return 0;
+}
 /* the next event of this type, within ms; its time of arrival, or -1 */
 static long long got(int type, int ms, XEvent *e)
 {
-	long long end = us() + ms * 1000LL;
+	long long end = us() + ms * 1000LL; int raw = type == KeyPress ? 13 : type == ButtonPress ? 15 : 17;
 	for (;;) {
-		while (XPending(d)) { XNextEvent(d, e); if (e->type == type) return us(); }
+		while (XPending(d)) { XNextEvent(d, e); if (raw_op ? e->type == GenericEvent && e->xcookie.extension == raw_op && e->xcookie.evtype == raw : e->type == type) return us(); }
 		long long left = end - us(); if (left <= 0) return -1;
 		struct pollfd p = {ConnectionNumber(d), POLLIN, 0}; poll(&p, 1, (int)(left / 1000) + 1);
 	}
@@ -127,7 +139,7 @@ static void drain(void) { XEvent e; XSync(d, False); while (XPending(d)) XNextEv
 static int lat(int N)
 {
 	long long *v = calloc(N + 1, sizeof *v); int n = 0, lost = 0; XEvent e; Window w = mkwin("WM165Lat"); usleep(3000000);
-	int native = !access("/run/rudolf/wm-native", F_OK);
+	int native = !access("/run/rudolf/wm-native", F_OK); if (native) raw_on();
 	XSetInputFocus(d, w, RevertToParent, CurrentTime); XSync(d, False);
 	device("WM165 lat keyboard", 0); drain();
 	for (int i = 0; i < N; i++) {
