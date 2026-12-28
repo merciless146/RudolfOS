@@ -1,0 +1,351 @@
+From 292a927c5a2044c6e049d07df27be44c242265a2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 07:38:57 -0600
+Subject: [PATCH] A folder renamed, moved or put in the Trash keeps its hidden
+ files and links (from #1580), on 1.6.4's own source
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016JGZpYiSFAPAehDeS6TuoC
+---
+ CHANGELOG.md                  |   2 +-
+ desktop/home56.js             |  72 ++++++++++++++----
+ iso/qt/shell2/hidkeep165_t.js | 139 ++++++++++++++++++++++++++++++++++
+ iso/qt/shell2/xundo164_t.js   |   2 +-
+ 4 files changed, 198 insertions(+), 17 deletions(-)
+ create mode 100644 iso/qt/shell2/hidkeep165_t.js
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 569eb7af..fba9712d 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,7 +7,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
+ Summary: A repair of 1.6.4: the lock screen keeps the keyboard, copies and moves in File Explorer lose no files, safe graphics shows the desktop again, Install beside Windows finishes, Settings is not empty after a reset, desktop icons stay, and program icons are only ever pictures.
+ 
+ - Repaired: an app that opened while the screen was locked no longer gets what you type at the lock screen, and a menu open as the screen locks is closed.
+-- Repaired: copying a folder with more than 64 folders in it from a drive copies all of it; a move from a drive deletes the originals only once the new files are saved; a folder named Documents put into Home stays beside your own; a text in an older encoding is no longer changed on its way.
++- Repaired: copying a folder with more than 64 folders in it from a drive copies all of it; a move from a drive deletes the originals only once the new files are saved; a folder named Documents put into Home stays beside your own; a folder you rename, move or put in the Trash keeps its hidden files, such as a project's .git, and its links; a text in an older encoding is no longer changed on its way.
+ - Repaired: safe graphics, and computers without a graphics driver, no longer show a black screen; Install beside Windows finishes; Native's Settings is no longer empty after Revert or Reset to defaults.
+ - Repaired: on the Native desktop, icons no longer disappear when Oracle opens; the Linux side clears away programs that have ended.
+ - Repaired: the picture shown for a Linux or Windows program is only ever a picture, never another file that a link in its place leads to.
+diff --git a/desktop/home56.js b/desktop/home56.js
+index 6631866e..fe1f68e8 100644
+--- a/desktop/home56.js
++++ b/desktop/home56.js
+@@ -33,6 +33,10 @@ const hdRel=parts=>parts.map((x,i)=>i==0&&HD_TOP[x]?HD_TOP[x]:x).join('/');
+ /* (review of #1494) a name on the disk that the page's folders cannot hold: left out of the listing, as names starting with a dot are
+    (never changed or deleted on the disk: what is not listed is not compared) */
+ const hdHid=x=>x.startsWith('.')||x==='__proto__';
++/* 1.6.5 (the review of #1578): the page leaves out names with a dot and links, so a folder made anew from what the page knows is not the whole
++   folder. SNAP.at: a folder's object -> its place on the disk, so that a folder with another name or in another place is found by its object and
++   renamed on the disk, whole (hdSyncFor, 'mv'). HD.tdk: a folder in the Trash -> its place in .Trash, for the way back */
++const hdAt=(snap,o,rel)=>{if(snap&&o&&typeof o=='object')(snap.at||(snap.at=new WeakMap())).set(o,rel);return o};
+ const hdParts=rel=>rel.split('/').map((x,i)=>i==0&&HD_TOPR[x]?HD_TOPR[x]:x);
+ async function hdKeyHex(raw,id){const k=await crypto.subtle.importKey('raw',raw||FKRAW,'HKDF',false,['deriveBits']);
+  const b=await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-512',salt:new TextEncoder().encode('rudolf-os home folder'),info:new TextEncoder().encode(id||uid())},k,512);
+@@ -92,6 +96,7 @@ async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acc
+  if(split){HD.lzo=new Map();try{const l=await rd('home/list?acct='+encodeURIComponent(acct)+'&nodot=1');if(l.more)hdTooBig(acct);
+    for(const i of l.items||[]){if(!i.d||i.p.includes('/')||hdHid(i.p)||snap.has(i.p)||!hdLzZone(i.p)||hdOwn(obj,i.p))continue;obj[i.p]=hdLzMark({},i.p,snap)}}
+   catch(e){console.warn('home (the other folders)',e)}}   /* (not listed: the 15 s re-read adds them, as folders not read yet) */
++ for(const[r,x]of hdWalk(obj,[],new Map()))if(x.d)hdAt(snap,x.o,r);
+  return {obj,snap}}
+ /* 1.6.4, track A2 item 7(a) (docs/plan-1.6.4.md; the owner's suggestion of 2026-12-21: "read folders as they are opened instead of the
+    whole home"; the owner's Vivobook: a project folder of 238,334 files made every page hold 159 MB, and every save and 15 s re-read froze
+@@ -107,7 +112,7 @@ async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acc
+    15 s re-read adds nothing below a folder not read yet, and a new folder outside the desktop's own as one not read yet. */
+ const hdOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);   /* (a folder named "constructor" is a name like any) */
+ const HD_FIRST=new Set(['Desktop','Documents','Downloads','Music','Pictures','Videos','Games','Drive C']);   /* (rudolfd's HOME_FIRST) */
+-HD.lz=new WeakSet();HD.lzo=new Map();HD.lzTry=new WeakMap();HD.lzRun=new Map();
++HD.tdk=new WeakMap();HD.lz=new WeakSet();HD.lzo=new Map();HD.lzTry=new WeakMap();HD.lzRun=new Map();
+ const hdLzZone=rel=>!HD_FIRST.has(rel.split('/')[0]);
+ function hdLzMark(o,rel,snap){HD.lz.add(o);HD.lzo.set(rel,o);(snap||HD.snap).set(rel,{d:1,u:1});return o}
+ const hdUnread=v=>isDir(v)&&HD.lz.has(v);
+@@ -129,7 +134,7 @@ function hdLzFill(o,rel,items,acct,deep,snap){const at=new Map([[rel,o]]),P=rel?
+  for(const i of items){const k=i.p.lastIndexOf('/'),d=at.get(k<0?'':i.p.slice(0,k));if(!d)continue;const nm=k<0?hdParts(i.p)[0]:i.p.slice(k+1),cur=hdOwn(d,nm)?d[nm]:undefined;
+   if(i.d){if(isDir(cur)){if(!deep)continue;at.set(i.p,cur);if(HD.lz.has(cur)&&whole(i.p)){HD.lz.delete(cur);HD.lzo.delete(i.p);if(snap)snap.set(i.p,{d:1})}continue}
+    if(cur!==undefined||snap&&snap.has(i.p))continue;   /* (the page's own; or one the page has taken away, its deletion not written yet) */
+-   const c={};d[nm]=c;n++;
++   const c=hdAt(snap,{},i.p);d[nm]=c;n++;
+    if(deep)at.set(i.p,c);if(snap){if(whole(i.p))snap.set(i.p,{d:1});else hdLzMark(c,i.p,snap)}}
+   else{if(cur!==undefined||snap&&snap.has(i.p))continue;const v=hdRef(i.p,i.s,acct);d[nm]=v;if(snap)snap.set(i.p,{v,ver:i.v});n++}}
+  return n}
+@@ -235,12 +240,43 @@ function hdSyncFor(acct,home,old){hdTwins(home);const now=hdWalk(home,[],new Map
+  const ops=[];
+  /* (track A2 item 7(a)) folders not read yet, found by their object: still in place; moved or renamed (moved on the disk, whole, before
+     anything is written into where it went); another folder in its place (that one stands for the disk's); out of C: (to the .Trash) */
+- const lzMv=[],lzTo=[],lzSkip=[],lzTrash=[];
++ const lzMv=[],lzTo=[],lzSkip=[];
++ /* what went away: a folder the person put in the Trash goes to .Trash whole, whatever is in it (1.6.5; its place there: dk), and so does what
++    holds large files (references), so the Trash can give it back, or a folder not read yet (that one is read there; un: one whose object is not
++    known: never deleted outright either). The rest is deleted: small files are kept in the Trash's own record; anything else is kept in .Recovered */
++ const inR=(k,r)=>k===r||k.startsWith(r+'/'),objs=new Set();for(const x of now.values())if(x.d)objs.add(x.o);
++ const goOp=r=>{const isD=!!old.get(r).d,L=[...old].filter(([k])=>inR(k,r)),un=L.filter(([,x])=>x.u);
++  const lz=acct===HD.acct?un.map(([k])=>({r:k,o:HD.lzo.get(k)})).filter(x=>x.o&&!objs.has(x.o)):[];
++  const te=acct===HD.acct&&isD&&old.at&&Array.isArray(TR)?TR.find(e=>e&&isDir(e.v)&&old.at.get(e.v)===r):null;
++  if(!te&&!un.length&&!L.some(([,x])=>!x.d&&hdRefRel(x.v,acct)!=null))return{t:'del',r,d:isD,rec:!isD&&hdTrashed(r,old.get(r))?'':'the desktop, without going to the Trash'};
++  const stamp=Date.now().toString(36)+Math.random().toString(36).slice(2,6);if(te){const to='.Trash/'+stamp+'/'+r.split('/').pop();HD.tdk.set(te.v,{to,was:r});hdAt(old,te.v,to)}
++  return{t:'trash',r,stamp,lz:lz.length?lz:null,te}};
++ const goSnap=op=>{for(const k of[...old.keys()])if(inR(k,op.r))old.delete(k);if(op.lz)op.lz.forEach(x=>{if(HD.lzo.get(x.r)===x.o)HD.lzo.delete(x.r)})};
++ /* (1.6.5) folders with another name or in another place now, or put back from the Trash, the outermost first, each found by its object (hdAt)
++    and renamed on the disk, whole, with what the page does not show; a folder that is new is made in its turn. The snapshot follows at once,
++    so what is below compares with the disk as it will be then. Not when another folder has its old place: then what the page knows of
++    it is written anew, as before, and the old one stays */
++ if(old.at){const at=o=>old.at.get(o),put=(f,to)=>{const P=f+'/';for(const[k,x]of[...old])if(inR(k,f)){old.delete(k);old.set(to+k.slice(f.length),x)}
++   if(acct===HD.acct)for(const[k,x]of[...HD.lzo])if(inR(k,f)){HD.lzo.delete(k);HD.lzo.set(to+k.slice(f.length),x)}
++   const mv=o=>{const a=at(o);if(a!==undefined&&inR(a,f))hdAt(old,o,to+a.slice(f.length))};objs.forEach(mv);if(Array.isArray(TR))TR.forEach(e=>{if(e&&isDir(e.v))mv(e.v)})};
++  const cand=[...now].filter(([r,x])=>x.d&&(!old.has(r)||at(x.o)!==undefined&&at(x.o)!==r)).sort((a,b)=>a[0].length-b[0].length);
++  const par=r=>r.slice(0,Math.max(0,r.lastIndexOf('/')));
++  for(const[r,x]of cand){const f=at(x.o),w=f!==undefined&&f!==r?old.get(f):null,tr=acct===HD.acct?HD.tdk.get(x.o):null,P=par(r);if(P&&!(old.get(P)||{}).d)continue;
++   const can=w&&w.d&&!now.has(f)&&!inR(r,f)&&(!w.u||acct===HD.acct&&HD.lzo.get(f)===x.o);
++   if(old.has(r)){   /* (another folder had this name: it went, nothing of it is anywhere else) */
++    if(!can&&!tr||[...objs].some(o=>o!==x.o&&at(o)!==undefined&&inR(at(o),r)))continue;const g=goOp(r);g.done=1;ops.push(g);goSnap(g)}
++   if(can){ops.push({t:w.u?'lzmv':'mv',r,from:f,o:x.o,done:1});put(f,r);continue}
++   if(tr){ops.push({t:'mv',r,from:tr.to,o:x.o,was:tr.was,done:1});HD.tdk.delete(x.o);
++    /* (a reference is there already; a small file's text is written over what is there; what is new in it is made) */
++    for(const[k,y]of now)if(inR(k,r)&&!old.has(k)){if(y.d){const a=at(y.o);if(k===r||a!==undefined&&inR(a,tr.to))old.set(k,{d:1})}
++     else{const a=hdRefRel(y.v,acct);if(a==null)old.set(k,{v:null,ver:null});else if(inR(a,tr.to)||inR(a,tr.was))old.set(k,{v:y.v,ver:null})}}
++    continue}
++   if(!old.has(r)&&!(HD.lz.has(x.o)&&HD.lzo.size)){ops.push({t:'mkdir',r,done:1});old.set(r,{d:1})}}}
+  if(acct===HD.acct&&HD.lzo.size){const where=new Map();for(const[r,x]of now)if(x.d&&HD.lz.has(x.o)){const a=where.get(x.o);if(a)a.push(r);else where.set(x.o,[r])}
+   for(const[r,s]of old){if(!s.u)continue;const o=HD.lzo.get(r),at=(o&&where.get(o))||[];if(!o||at.includes(r))continue;const n=now.get(r);
+    if(at.length&&!old.has(at[0])){lzMv.push({t:'lzmv',r:at[0],from:r,o,again:!!(n&&n.d)});lzTo.push(at[0]);lzSkip.push(r);continue}
+    if(n&&n.d){if(!HD.lz.has(n.o)){HD.lz.add(n.o);HD.lzo.set(r,n.o)}continue}
+-   lzTrash.push({r,o})}}
++   }}   /* (gone: goOp) */
+  const lzIn=(r,L)=>L.some(p=>r===p||r.startsWith(p+'/'));
+  /* folders first (by depth), then files, then what went away (deepest first; a folder's files go with it) */
+  const mk=[...now.keys()].filter(r=>now.get(r).d&&!old.has(r)&&!lzTo.includes(r)).sort((a,b)=>a.length-b.length);
+@@ -257,18 +293,14 @@ function hdSyncFor(acct,home,old){hdTwins(home);const now=hdWalk(home,[],new Map
+   else if(vd){HD.vq.add(acct+'|'+r);ops.push({t:'vault',r,x,base:o&&!o.d?o.ver:'new'})}
+   else ops.push({t:'write',r,x,base:o&&!o.d?o.ver:'new'})}
+  const gone=[...old.keys()].filter(r=>!now.has(r)&&!lzIn(r,lzSkip)).sort((a,b)=>b.length-a.length).filter((r,i,a)=>!a.some(p=>p!==r&&r.startsWith(p+'/')));
+- /* stage 4: what goes holding large files (references) goes to the account's .Trash on the disk, so the Trash can
+-    still give it back; the rest is deleted (small files are kept in the Trash's own record, as before) */
+- gone.forEach(r=>{const refs=[...old].some(([k,x])=>(k===r||k.startsWith(r+'/'))&&!x.d&&hdRefRel(x.v,acct)!=null);
+-  /* (track A2 item 7(a)) what holds a folder not read yet goes to the .Trash, whatever else it holds, and that folder is read there */
+-  const lz=lzTrash.filter(x=>x.r===r||x.r.startsWith(r+'/')),un=[...old].some(([k,x])=>x.u&&(k===r||k.startsWith(r+'/')));   /* (un: one whose object is not known: never deleted outright either) */
+-  ops.push(refs||un||lz.length?{t:'trash',r,stamp:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lz:lz.length?lz:null}:{t:'del',r,d:!!old.get(r).d,rec:hdTrashed(r,old.get(r))?'':'the desktop, without going to the Trash'})});
++ gone.forEach(r=>ops.push(goOp(r)));
++ for(const[r,x]of now)if(x.d)hdAt(old,x.o,r);
+  if(!ops.length)return HD.chain;
+  /* the snapshot takes the new state at once, so the next comparison does not repeat these; a failed write is put back */
+- for(const op of ops){if(op.t=='mkdir')old.set(op.r,{d:1});
++ for(const op of ops){if(op.done)continue;if(op.t=='mkdir')old.set(op.r,{d:1});
+   else if(op.t=='lzmv'){const P=op.from+'/';for(const[k,x]of[...old])if(k===op.from||k.startsWith(P)){old.delete(k);old.set(op.r+k.slice(op.from.length),x)}
+    HD.lzo.delete(op.from);HD.lzo.set(op.r,op.o)}
+-  else if(op.t=='del'||op.t=='trash'){[...old.keys()].forEach(k=>{if(k===op.r||k.startsWith(op.r+'/'))old.delete(k)});if(op.lz)op.lz.forEach(x=>{if(HD.lzo.get(x.r)===x.o)HD.lzo.delete(x.r)})}
++  else if(op.t=='del'||op.t=='trash')goSnap(op);
+   else old.set(op.r,{v:op.x.v,ver:null})}
+  const q='acct='+encodeURIComponent(acct);
+  HD.chain=HD.chain.then(async()=>{let failed=0;
+@@ -276,11 +308,13 @@ function hdSyncFor(acct,home,old){hdTwins(home);const now=hdWalk(home,[],new Map
+    try{
+     if(op.t=='mkdir')await rdPost('home/mkdir?'+q+'&path='+encodeURIComponent(op.r));
+     else if(op.t=='del')await rdPost('home/delete?'+q+'&path='+encodeURIComponent(op.r)+(op.rec?'&recover='+encodeURIComponent(op.rec):''));
+-    else if(op.t=='trash'){const to='.Trash/'+op.stamp+'/'+op.r.split('/').pop();await rdPost('home/rename?'+q+'&from='+encodeURIComponent(op.r)+'&to='+encodeURIComponent(to));hdTrashRepoint(acct,op.r,to);
++    else if(op.t=='trash'){const to='.Trash/'+op.stamp+'/'+op.r.split('/').pop();await rdPost('home/rename?'+q+'&from='+encodeURIComponent(op.r)+'&to='+encodeURIComponent(to));hdTrashRepoint(acct,op.r,to);if(op.te){op.te.dk=to;try{if(Array.isArray(TR)&&TR.includes(op.te))trSave()}catch(e){}}
+      /* (track A2 item 7(a)) a folder not read yet, read whole where it went: its files are references into the .Trash, so the Trash's
+         Restore moves them back and its clean-up keeps them while the Trash holds it */
+      if(op.lz){for(const x of op.lz){const tr=to+x.r.slice(op.r.length);try{const t=await rd('home/tree?'+q+'&nodot=1&path='+encodeURIComponent(tr));hdLzFill(x.o,tr,t.items||[],acct,'full',null)}catch(e){console.warn('home (a folder not read yet, in the Trash)',e)}HD.lz.delete(x.o)}
+       try{if(Array.isArray(TR))trSave()}catch(e){}try{fsSave()}catch(e){}}}   /* (put back meanwhile: the next save moves its files back) */
++    else if(op.t=='mv'){await rdPost('home/rename?'+q+'&from='+encodeURIComponent(op.from)+'&to='+encodeURIComponent(op.r));hdRepoint(acct,op.o,op.from,op.r,old);
++     if(op.was&&op.was!==op.r)hdRepoint(acct,op.o,op.was,op.r,old)}   /* (put back before it was in .Trash; its own folder there, empty now, goes with the next clean-up) */
+     else if(op.t=='lzmv'){await rdPost('home/rename?'+q+'&from='+encodeURIComponent(op.from)+'&to='+encodeURIComponent(op.r));
+      hdRepoint(acct,op.o,op.from,op.r,old);
+      if(op.again){await rdPost('home/mkdir?'+q+'&path='+encodeURIComponent(op.from));old.set(op.from,{d:1})}}
+@@ -309,6 +343,7 @@ function hdSyncFor(acct,home,old){hdTwins(home);const now=hdWalk(home,[],new Map
+    }catch(e){failed++;console.warn('home',op.t,op.r,e);if(op.t!='del'&&op.t!='trash')old.delete(op.r);
+     /* (a folder not read yet that could not be moved: still where it was on the disk, which the next re-read shows; where it went in
+        C: it is a folder of its own, made at the next save) */
++    if(op.t=='mv'){[...old.keys()].forEach(k=>{if(k.startsWith(op.r+'/'))old.delete(k)});for(const[k,o]of[...HD.lzo])if(k.startsWith(op.r+'/')){HD.lz.delete(o);HD.lzo.delete(k)}}   /* (made anew at the next save, as before) */
+     if(op.t=='lzmv'){[...old.keys()].forEach(k=>{if(k.startsWith(op.r+'/'))old.delete(k)});HD.lz.delete(op.o);if(HD.lzo.get(op.r)===op.o)HD.lzo.delete(op.r)}}}
+   if(failed){HD.fails=(HD.fails||0)+1;if(HD.fails==1||HD.fails%20==0)notify('Some files were not saved',failed+' change(s) could not be written to the disk; they are tried again at the next save.',{kind:'error'});fsSave()}else HD.fails=0});
+  return HD.chain}
+@@ -332,7 +367,7 @@ async function hdRefresh(){if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen
+   if(HD.lzo.size)cand.sort((a,b)=>a[0].length-b[0].length);
+   for(const[r,i]of cand){if(HD.lzo.size){lzm.clear();if(lzUnder(r))continue}const s=HD.snap.get(r);
+    if(i.d){if(!s){const parts=hdParts(r);let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}const nm=parts.at(-1);
+-     if(!hdOwn(o,nm)&&hdLzZone(r))o[nm]=hdLzMark({},r);else{if(!isDir(o[nm]))o[nm]={};HD.snap.set(r,{d:1})}ch++}continue}
++     if(!hdOwn(o,nm)&&hdLzZone(r))o[nm]=hdAt(HD.snap,hdLzMark({},r),r);else{if(!isDir(o[nm]))o[nm]={};hdAt(HD.snap,o[nm],r);HD.snap.set(r,{d:1})}ch++}continue}
+    const n=now.get(r);if(s&&n&&n.v!==s.v)continue;   /* changed here too: the next save decides */
+    const parts=hdParts(r);let v;if(hdLarge(i))v=hdRef(r,i.s);else{try{v=hdValue(parts.at(-1),await hdRead(r))}catch(e){continue}}
+    let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v;HD.snap.set(r,{v,ver:i.v});ch++}
+@@ -442,10 +477,17 @@ function hdTrashRepoint(acct,from,to){const P=HD_ROOT+acct+'/',a=P+from;let ch=0
+  if(acct===HD.acct&&Array.isArray(TR)){TR.forEach(e=>{e.v=fix(e.v)});if(ch)try{trSave()}catch(e){}}}
+ /* .Trash/<stamp> folders nothing points at any more (emptied from the Trash) are deleted */
+ async function hdTrashSweep(){if(!hdOn())return;const acct=HD.acct;
+- try{await HD.chain;const l=await rd('home/list?acct='+encodeURIComponent(acct)+'&path=.Trash');const used=new Set();
++ try{if(typeof fsDirty!='undefined'&&fsDirty)fsFlush();await HD.chain;const l=await rd('home/list?acct='+encodeURIComponent(acct)+'&path=.Trash');const used=new Set();
+   const look=v=>{if(typeof v=='string'&&isDlRef(v)){const m=/\/\.Trash\/([^/]+)\//.exec((dlRefInfo(v)||{}).p||'');if(m)used.add(m[1])}else if(isDir(v))for(const k in v)look(v[k])};
++  /* (1.6.5 Part 18 item 7: the stored record too, read after the listing: another window of the native desktop may have put it there) */
++  const kept=await kvGet('trash:'+acct);if(Array.isArray(kept))kept.forEach(e=>look(e&&e.v));
++  const dk=e=>{const m=/^\.Trash\/([^/]+)\//.exec(e&&e.dk||'');if(m)used.add(m[1])};if(Array.isArray(kept))kept.forEach(dk);(TR||[]).forEach(dk);   /* (a folder there whole, its hidden files too) */
+   (TR||[]).forEach(e=>look(e.v));look(HOME);
+   for(const i of l.items||[]){const st=i.p.split('/').pop();if(i.d&&!used.has(st))await rdPost('home/delete?acct='+encodeURIComponent(acct)+'&path='+encodeURIComponent(i.p)+'&recover='+encodeURIComponent("the Trash's clean-up")).catch(()=>{})}}catch(e){}}
++/* (1.6.5) a folder put back: its place in .Trash known to the next save, and each folder's in it */
++{const _tr=trRestore;trRestore=function(i){const e=TR[i],d=e&&isDir(e.v)&&hdOn()?HD.tdk.get(e.v)||(e.dk?{to:e.dk,was:e.dk}:null):null;
++ if(d){HD.tdk.set(e.v,d);const w=(o,r)=>{hdAt(HD.snap,o,r);for(const k in o)if(isDir(o[k]))w(o[k],r+'/'+k)};w(e.v,d.to)}
++ const r=_tr.apply(this,arguments);if(d&&typeof fsDirty!='undefined'&&fsDirty)fsFlush();return r}}
+ {const _ts=trSave;trSave=function(){const r=_ts.apply(this,arguments);if(hdOn()){clearTimeout(HD.sw);HD.sw=setTimeout(hdTrashSweep,3000)}return r}}
+ /* backup: the signed-in account's home goes into the backup as the record a backup always had (encrypted with the
+    file key), so "Back up everything" and a restore on another computer keep working; large files are not in it, as
+diff --git a/iso/qt/shell2/hidkeep165_t.js b/iso/qt/shell2/hidkeep165_t.js
+new file mode 100644
+index 00000000..b016d7e6
+--- /dev/null
++++ b/iso/qt/shell2/hidkeep165_t.js
+@@ -0,0 +1,139 @@
++// 1.6.5 (the review of #1578; docs/plan-1.6.5.md Part 18, item 7): a folder of the home that was opened, then renamed, moved, merged by a move or
++// put in the Trash, keeps what File Explorer does not show (names with a dot: .git, .env; links). The page made such a folder anew from what it
++// knows and took the old one away; now the folder is found by its object and renamed on the disk, whole (desktop/home56.js hdAt, 'mv').
++// A stand-in rudolfd with a disk in memory, as mtime165_t.js. Checked: each way, each with a change in the same save, a refused rename, the
++// Trash and back (also after signing in again), and random changes: after each save the page and the disk are the same and no hidden file is gone.
++//   node hidkeep165_t.js [CHROME]   (build iso/www first; HK_ROUNDS, HK_SEED: the random changes)
++const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
++const WWW = process.env.HIDKEEP_WWW || path.join(__dirname, '../../../iso/www');
++const PORT = +process.env.HIDKEEP165_PORT || 8698;
++const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 700) : '')) };
++const DISK = new Map(), KEYS = new Map(), OPEN = new Set(), CALLS = [], FAIL = {n: 0};
++const T = s => Date.parse(s);
++// rudolfd-home.inc home_ver: "%lld.%09ld-%lld" of st_mtim and st_size; home_entry_json's "m": mtime in ms (0 size for a folder)
++const ver = (mt, size) => Math.floor(mt / 1000) + '.' + String((mt % 1000) * 1e6 + 123).padStart(9, '0') + '-' + size;
++const mk = a => { if (!DISK.has(a)) { const m = new Map(), t = T('2016-01-01T00:00:00Z'); ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', '.Trash', '.rudolf'].forEach(x => m.set(x, {d: 1, mt: t})); DISK.set(a, m) } return DISK.get(a) };
++const parents = (m, rel, mt) => { const p = rel.split('/'); for (let i = 1; i < p.length; i++) { const k = p.slice(0, i).join('/'); if (!m.has(k)) m.set(k, {d: 1, mt}); else if (i == p.length - 1 && mt) m.get(k).mt = mt } };
++const put = (m, rel, b, mt) => { parents(m, rel, 0); m.set(rel, {b: Buffer.from(b), mt}) };
++const under = (k, rel) => k == rel || k.startsWith(rel + '/');
++const ent = (k, x) => x.d ? {p: k, d: 1, s: 0, m: x.mt, v: ver(x.mt, 0)} : {p: k, d: 0, s: x.b.length, m: x.mt, v: ver(x.mt, x.b.length)};
++function api(method, a, q, body) { const p = new URLSearchParams(q || ''); CALLS.push(method + ' ' + a + '?' + (q || ''));
++  const acct = p.get('acct'), m = acct && DISK.get(acct);
++  if (a == 'home') return [200, {ok: true, supported: true, accounts: [...DISK.keys()].map(id => ({id, unlocked: OPEN.has(id)})), session: ''}];
++  if (a == 'home/unlock') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; const k = body.toString(); if (!/^[0-9a-f]{128}$/.test(k)) return [400, {ok: false, error: 'bad key'}];
++    if (KEYS.has(acct) && KEYS.get(acct) != k) return [403, {ok: false, error: 'wrong key'}]; const made = !DISK.has(acct); KEYS.set(acct, k); mk(acct); OPEN.add(acct); return [200, {ok: true, message: made ? 'made' : 'unlocked'}] }
++  if (a == 'home/lock') { OPEN.delete(acct); return [200, {ok: true}] }
++  if (a == 'dl/incoming' || a == 'dl/quarantine' || a == 'dl/home') return [200, {ok: true, items: []}];
++  if (!a.startsWith('home/')) return [200, {ok: true}];
++  if (!OPEN.has(acct)) return [423, {ok: false, error: 'the account\'s folder is locked'}];
++  const rel = p.get('path') || '', nodot = p.get('nodot') == '1';
++  if (a == 'home/tree' || a == 'home/list') { const items = [...m].filter(([k]) => !rel || k.startsWith(rel + '/')).filter(([k]) => a == 'home/tree' || !k.slice(rel ? rel.length + 1 : 0).includes('/'))
++      .filter(([k]) => !nodot || !k.split('/').some(x => x.startsWith('.')));
++    return [200, {ok: true, items: items.map(([k, x]) => ent(k, x)), more: false, total: items.length}] }
++  if (a == 'home/read') { const x = m.get(rel); return x && !x.d ? [200, x.b] : [404, {ok: false, error: 'not found'}] }
++  if (a == 'home/stat') { const x = m.get(rel); return x ? [200, {ok: true, item: ent(rel, x)}] : [404, {ok: false, error: 'not found'}] }
++  if (a == 'home/link') return m.has(rel) ? [200, {ok: true, url: '/dlf/00'}] : [404, {ok: false, error: 'not found'}];
++  if (method != 'POST') return [400, {ok: false, error: 'use POST'}];
++  const now = Date.now();
++  if (a == 'home/write') { const x = m.get(rel), base = p.get('base');
++    if (base == 'new' && x) return [409, {ok: false, conflict: true, error: 'a file with that name already exists', v: ent(rel, x).v}];
++    if (base && base != 'new' && x && ent(rel, x).v != base) return [409, {ok: false, conflict: true, error: 'the file was changed meanwhile', v: ent(rel, x).v}];
++    parents(m, rel, x ? 0 : now); m.set(rel, {b: Buffer.from(body), mt: now}); return [200, {ok: true, v: ent(rel, m.get(rel)).v}] }
++  if (a == 'home/mkdir') { parents(m, rel + '/x', now); m.set(rel, {d: 1, mt: now}); return [200, {ok: true}] }
++  if (a == 'home/delete') { const rc = p.get('recover'); [...m.keys()].forEach(k => { if (under(k, rel)) { const x = m.get(k); m.delete(k); if (rc) m.set('.Recovered/1/' + k, x) } }); return [200, {ok: true}] }
++  if (a == 'home/rename' && FAIL.n > 0) { FAIL.n--; return [500, {ok: false, error: 'the disk said no'}] }
++  if (a == 'home/rename' || a == 'home/copy') { const f = p.get('from'), t = p.get('to'); if (!m.has(f)) return [404, {ok: false, error: 'not found'}];
++    if (m.has(t) && p.get('replace') != '1') return [409, {ok: false, error: 'something with that name is already there'}];
++    [...m.keys()].forEach(k => { if (under(k, t)) m.delete(k) }); parents(m, t, now);
++    for (const [k, x] of [...m]) if (under(k, f)) { m.set(t + k.slice(f.length), a == 'home/copy' ? Object.assign({}, x, {mt: now}) : x); if (a == 'home/rename') m.delete(k) }   /* (a rename keeps each entry's mtime, as rename(2)) */
++    return [200, {ok: true}] }
++  return [404, {ok: false, error: 'unknown'}] }
++const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); const u = decodeURIComponent(u0); const ch = [];
++  q.on('data', c => ch.push(c)); q.on('end', () => {
++    if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'});
++      return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
++    if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":""}') }, 20000);
++    if (u.startsWith('/api/')) { const [st, b] = api(q.method, u.slice(5), qs, Buffer.concat(ch));
++      if (Buffer.isBuffer(b)) { s.writeHead(st, {'content-type': 'application/octet-stream'}); return s.end(b) }
++      s.writeHead(st, {'content-type': 'application/json'}); return s.end(JSON.stringify(b)) }
++    const f = path.join(WWW, path.normalize(u)); if (f.startsWith(WWW) && fs.existsSync(f) && fs.statSync(f).isFile()) { s.writeHead(200); return s.end(fs.readFileSync(f)) }
++    s.writeHead(404); s.end() }) }).listen(PORT, '127.0.0.1');
++const wait = ms => new Promise(r => setTimeout(r, ms));
++(async () => {
++  const b = await chromium.launch({executablePath: process.argv[2] || undefined}); const ctx = await b.newContext({viewport: {width: 1280, height: 800}, timezoneId: 'UTC', locale: 'en-US'}); const p = await ctx.newPage();
++  const errs = []; p.on('pageerror', e => { if (!/volUpd/.test(e.stack || '')) errs.push(e.message) });
++  const q = s => p.evaluate(s);
++  await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForFunction(() => typeof fileMeta == 'function' && typeof fs != 'undefined' && fs['C:'] && IDB && IDB.db && FSLOADED, null, {timeout: 30000});
++  await q(`(async()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});window.__sys=1;
++    window.IN=async(n,pw)=>{const a=ACCTS.find(x=>x.n==n);if(USER)userLogout();USER=a;await userLogin(a,pw);for(let i=0;i<80&&!(hdOn()&&!(typeof CF=='object'&&CF.moving));i++)await new Promise(r=>setTimeout(r,250));await new Promise(r=>setTimeout(r,1500));return hdOn()};
++    window.OUT=async()=>{if(USER){userLogout();USER=null}await new Promise(r=>setTimeout(r,200));await HD.chain;return 1};
++    window.SETTLE=async()=>{fsFlush();await new Promise(r=>setTimeout(r,150));await HD.chain;await new Promise(r=>setTimeout(r,50));await HD.chain};
++    window.MOD=p=>{const m=fileMeta(p);return m&&m.m?new Date(m.m).toISOString():null};
++    window.D=(...a)=>homePath().concat(a);
++    ACCTS.length=0;ACCTS.push({n:'joe',h:await pwMake('j1'),r:'admin',id:'u-joe'});saveUser();
++    fs['C:']['NOBODY.TXT']='a file of C: itself';fsSave();fsFlush();metaScan();return 1})()`);
++  // the first sign-in makes the home on the disk; then the disk is given files of known dates, and the next sign-in reads them
++  ok('0. the account\'s files are on the disk', await q("IN('joe','j1')"), await q('JSON.stringify({u:!!USER,disk:USER&&USER.disk,acct:HD.acct})'));
++  await q('SETTLE()'); await q('OUT()');
++  const m = DISK.get('u-joe'), t = T('2020-01-01T00:00:00Z'), has = (...l) => l.every(k => m.has(k)), none = (...l) => l.every(k => !m.has(k)), txt = k => m.has(k) ? m.get(k).b.toString() : null;
++  const mkp = n => { put(m, n + '/main.txt', 'code ' + n, t); put(m, n + '/sub/a.txt', 'a ' + n, t); put(m, n + '/.git/config', '[core]', t); put(m, n + '/.env', 'S=' + n, t); put(m, n + '/sub/.hid', 'h ' + n, t) };
++  const all = (n, l) => ['main.txt', 'sub/a.txt', '.git/config', '.env', 'sub/.hid'].every(f => has(n + '/' + f)) && !(l && [...m.keys()].some(k => under(k, l)));
++  const NM = ['Ren', 'Mov', 'In/Mer', 'Two', 'Del', 'Tra', 'Tra2', 'Emp', 'Sub', 'Swap', 'Fail', 'Cas', 'Nest']; NM.forEach(mkp); put(m, 'Dst/x.txt', 'x', t); put(m, 'Dst2/Mer/other.txt', 'o', t); put(m, 'In2/Cln/c.txt', 'c', t); put(m, 'In2/Cln/d/e.txt', 'e', t); put(m, 'Dst2/Cln/o.txt', 'o', t); put(m, 'Dst2/Cln/d/o.txt', 'o', t);
++  for (const n of ['Un/k']) mkp(n);
++  const openAll = () => q(`(async()=>{for(const n of ${JSON.stringify([...NM, 'Dst', 'Dst2', 'In', 'In2', 'In2/Cln', 'Dst2/Mer', 'Dst2/Cln', 'Un'])}){const p=n.split('/');for(let i=1;i<=p.length;i++)await hdOpen(D(...p.slice(0,i)));if(isDir(node(D(...p,'sub'))))await hdOpen(D(...p,'sub'))}return 1})()`);
++  await q("IN('joe','j1')"); await q('SETTLE()'); await openAll();
++  const go = async js => { CALLS.length = 0; await q(`(()=>{const H=node(D()),mv=(a,b)=>{const A=a.split('/'),B=b.split('/'),s=node(D(...A.slice(0,-1))),d=node(D(...B.slice(0,-1)));d[B.at(-1)]=s[A.at(-1)];delete s[A.at(-1)]};${js};fsSave();return 1})()`); await q('SETTLE()') };
++  const calls = () => CALLS.filter(c => /^POST home\/(delete|rename|write|copy|mkdir)/.test(c) && !/\.cfold|Drive%20C/.test(c)).join(' ; ');
++  await go("mv('Ren','Ren2')"); ok('1. an opened folder renamed: its hidden files with it, in one rename on the disk', all('Ren2', 'Ren') && calls() == 'POST home/rename?acct=u-joe&from=Ren&to=Ren2', calls());
++  await go("mv('Mov','Dst/Mov')"); ok('2. moved into another folder: the same', all('Dst/Mov', 'Mov') && !/delete|write|copy/.test(calls()), calls());
++  await go("node(D('Ren2'))['main.txt']='changed'"); ok('3. a file of the renamed folder changed afterwards is written in its new place, once', txt('Ren2/main.txt') == 'changed' && ![...m.keys()].some(k => /desktop copy/.test(k)) && !has('Ren'), calls());
++  await go("mv('Two','New/Two2'.replace('New/',''));node(D('Two2'))['main.txt']='new text';node(D('Two2'))['extra.txt']='x'"); ok('4. renamed, and a file in it changed and one made, in the same save', all('Two2', 'Two') && txt('Two2/main.txt') == 'new text' && has('Two2/extra.txt'), calls());
++  await go("mv('Del','Del2');delete node(D('Del2'))['main.txt'];delete node(D('Del2'))['sub']"); ok('5. renamed, and a file and a folder taken out of it in the same save: they are gone, the rest is there', has('Del2/.env', 'Del2/.git/config') && none('Del2/main.txt', 'Del2/sub', 'Del'), calls());
++  await go("H['Mk']={};H['Mk']['in']={};mv('Sub','Mk/in/Sub')"); ok('6. moved into folders made in the same save', all('Mk/in/Sub', 'Sub'), calls());
++  await go("mv('Swap','Swap2');H['Swap']={'fresh.txt':'f'}"); ok('7. another folder made with its old name in the same save: no hidden file is gone', has('Swap/fresh.txt', 'Swap2/main.txt', 'Swap2/sub/a.txt') && [...m.keys()].filter(k => /Swap2?\/.*\.env$/.test(k)).length == 1, [...m.keys()].filter(k => /Swap/.test(k)));
++  await go("mv('Cas','cas')"); ok('8. the same name in other letters', all('cas', 'Cas'), calls());
++  await go("mv('Nest','Nest2');mv('Nest2/sub','Nest2/sub2')"); ok('9. renamed, and a folder in it renamed too, in the same save: its own hidden file is there', has('Nest2/.env', 'Nest2/main.txt', 'Nest2/sub2/a.txt', 'Nest2/sub2/.hid') && none('Nest', 'Nest2/sub'), [...m.keys()].filter(k => /Nest/.test(k)));
++  await go("mv('Un/k','Un/k2');mv('Un','Un2')"); ok('10. a folder not opened in a renamed one', all('Un2/k2', 'Un'), [...m.keys()].filter(k => /Un/.test(k)));
++  FAIL.n = 1; await go("mv('Fail','Fail2')"); await q('SETTLE()'); await go("H['z.txt']='z'"); const F = [...m.keys()].filter(k => /^(\.Recovered\/\d+\/)?Fail2?\//.test(k));
++  ok('11. the disk refuses the rename: nothing is gone, and the next save has the folder in its new place', has('Fail2/main.txt', 'Fail2/sub/a.txt') && F.some(k => /\.env$/.test(k)) && F.some(k => /\.hid$/.test(k)), F);
++  mkp('Old1'); mkp('Old2'); await q('(()=>{HD.poll=0;return hdRefresh()})()'); await q("(async()=>{for(const n of ['Old1','Old2']){await hdOpen(D(n));await hdOpen(D(n,'sub'))}return 1})()");
++  await go("trashPut([D('Old1')]);mv('Old2','Old1')"); ok('11b. one put in the Trash and another given its name, in the same save: the new one whole, the old one whole in .Trash', all('Old1', 'Old2') && txt('Old1/main.txt') == 'code Old2' && [...m].some(([k, x]) => /^\.Trash\/[^/]+\/Old1\/\.env$/.test(k) && x.b.toString() == 'S=Old1'), [...m.keys()].filter(k => /Old/.test(k)));
++  await go("mv('Old1/sub','Up');mv('Old1','Up/In')"); ok('11c. a folder taken out of another and that one put into it, in the same save', has('Up/a.txt', 'Up/.hid', 'Up/In/.env', 'Up/In/main.txt') && none('Old1'), [...m.keys()].filter(k => /Old1|Up/.test(k)));
++  // a merge by a move (xsame165.js)
++  const merge = async a => { const r = await q(`(async()=>{const p=rpXfer([D(...${JSON.stringify(a)})],D('Dst2'),'cut',{say:x=>{window.SAID=x}});for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,100));const b=[...document.querySelectorAll('.rpq .rpr')].pop();if(b){b.click();break}}await p;return window.SAID})()`); await q('SETTLE()'); return r };
++  if (await q("typeof rpXfer=='function'")) {   // (1.6.5's: 1.6.4, which this is the repair of, merges no folders)
++  let s = await merge(['In', 'Mer']); ok('12. merged by a move: the hidden files stay in the old folder, and it is said', has('Dst2/Mer/main.txt', 'Dst2/Mer/other.txt', 'In/Mer/.env', 'In/Mer/.git/config') && /Hidden files were not moved.*Mer/.test(s), s);
++  s = await merge(['In2', 'Cln']); ok('13. with nothing hidden in it: the old folder is gone, as before, one inside it too', has('Dst2/Cln/c.txt', 'Dst2/Cln/d/e.txt', 'Dst2/Cln/o.txt') && none('In2/Cln', 'In2/Cln/d') && !/Hidden/.test(s), s);
++  }
++  // the Trash
++  const tr = async n => { await q(`(()=>{trashPut([D(${n.split('/').map(x => JSON.stringify(x)).join(',')})]);return 1})()`); await q('SETTLE()') }, rest = async n => { await q(`(()=>{trRestore(TR.findIndex(e=>e.n=='${n}'));return 1})()`); await q('SETTLE()') };
++  const inTr = n => [...m.keys()].filter(k => k.startsWith('.Trash/') && k.split('/')[2] == n);
++  await tr('Tra'); ok('14. put in the Trash: the whole folder is in .Trash, its hidden files too', none('Tra') && inTr('Tra').some(k => /\.env$/.test(k)) && inTr('Tra').some(k => /\.git\/config$/.test(k)), inTr('Tra'));
++  await wait(3600); await q('SETTLE()'); ok('15. the clean-up leaves it there while the Trash holds it', inTr('Tra').some(k => /\.env$/.test(k)));
++  await rest('Tra'); ok('16. put back: whole', all('Tra') && !inTr('Tra').length && txt('Tra/main.txt') == 'code Tra', [...m.keys()].filter(k => /Tra/.test(k)));
++  await tr('Tra'); await tr('Tra2'); await tr('Emp'); await q('OUT()'); await wait(300); await q("IN('joe','j1')"); await q('SETTLE()'); await rest('Tra'); ok('17. put back after signing out and in: whole', all('Tra'), [...m.keys()].filter(k => /Tra\//.test(k)));
++  await q("(()=>{const h=node(D());const i=TR.findIndex(e=>e.n=='Tra2');trRestore(i);h['Tra9']=h['Tra2'];delete h['Tra2'];h['Tra9']['main.txt']='edited';fsSave();return 1})()"); await q('SETTLE()'); ok('18. put back, renamed and a file in it changed at once: whole, with the change', all('Tra9', 'Tra2') && txt('Tra9/main.txt') == 'edited', [...m.keys()].filter(k => /Tra[29]/.test(k)));
++  await q("(()=>{TR.length=0;trSave();return 1})()"); await wait(3600); await q('SETTLE()'); ok('19. the Trash emptied: nothing of it is left in .Trash', !inTr('Emp').length && none('Emp'), inTr('Emp'));
++  await wait(300); await q('SETTLE()'); await q('(()=>{HD.poll=0;return hdRefresh()})()'); await q('SETTLE()'); ok('20. the page read again from the disk: nothing comes back, nothing goes', await q("['Ren2','Two2','Tra','Tra9','cas'].every(n=>isDir(node(D(n))))&&!['Ren','Two','Mov','Tra2','Emp','Del'].some(n=>node(D(n)))"));
++  // random changes: after each save the disk (without names with a dot) and the page are the same, and every hidden file is somewhere outside .Recovered
++  let seed = +process.env.HK_SEED || (Date.now() % 1e9); const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n }, S0 = seed, ROUNDS = +process.env.HK_ROUNDS || 150;
++  [...m.keys()].filter(k => !/^\.|^(Desktop|Documents|Downloads|Music|Pictures|Videos)(\/|$)/.test(k)).forEach(k => m.delete(k)); await q('OUT()'); await q('(()=>{TR.length=0;return 1})()');
++  for (let i = 0; i < 6; i++) { put(m, `R${i}/f.txt`, 'f' + i, t); put(m, `R${i}/s/g.txt`, 'g' + i, t); put(m, `R${i}/.h${i}`, 'x', t); put(m, `R${i}/s/.k${i}`, 'x', t) }
++  await q("IN('joe','j1')"); await q('SETTLE()'); await q("(()=>{TR.length=0;trSave();return 1})()");
++  let bad = null, did = [];
++  for (let n = 0; n < ROUNDS && !bad; n++) {
++    const dirs = [...m].filter(([k, x]) => x.d && /^(R|N)\d/.test(k) && !k.split('/').some(x => x[0] == '.')).map(([k]) => k), pick = () => dirs[rnd(dirs.length)], a = pick(), b2 = pick(), op = rnd(8), nm = 'N' + n; if (!a) break;
++    let js = ''; if (op < 2) js = `mv(${JSON.stringify(a)},${JSON.stringify([...a.split('/').slice(0, -1), nm].join('/'))})`; else if (op < 4 && b2 != a && !b2.startsWith(a + '/')) js = `mv(${JSON.stringify(a)},${JSON.stringify(b2 + '/' + nm)})`; else if (op == 4) js = `node(D(...${JSON.stringify(a.split('/'))}))['w${n}.txt']='w'`;
++    else if (op == 5) js = `trashPut([D(...${JSON.stringify(a.split('/'))})])`; else if (op == 6) js = 'if(TR.length)trRestore(TR.length-1)'; else js = `mv(${JSON.stringify(a)},${JSON.stringify([...a.split('/').slice(0, -1), nm].join('/'))});node(D(...${JSON.stringify([...a.split('/').slice(0, -1), nm])}))['w${n}.txt']='w'`;
++    did.push(js); if (rnd(2)) await q(`(async()=>{for(const p of ${JSON.stringify([a, b2])}){const s=p.split('/');for(let i=1;i<=s.length;i++)await hdOpen(D(...s.slice(0,i)))}return 1})()`);
++    await go(js); if (rnd(6) == 0) { await q('(()=>{HD.poll=0;return hdRefresh()})()'); await q('SETTLE()') }
++    if (rnd(25) == 0) { await q('OUT()'); await q("IN('joe','j1')"); await q('SETTLE()'); did.push('signed in again') }
++    const lost = []; for (let i = 0; i < 6; i++) for (const h of ['.h' + i, '.k' + i]) if (![...m.keys()].some(k => !k.startsWith('.Recovered') && k.endsWith('/' + h))) lost.push(h);
++    const pg = new Set(await q("(()=>{const out=[];const w=(o,p)=>{for(const k in o){const r=p?p+'/'+k:k;out.push(r+(isDir(o[k])?'/':''));if(isDir(o[k])&&!hdUnread(o[k]))w(o[k],r);if(isDir(o[k])&&hdUnread(o[k]))out.push('?'+r)}};const h=node(D());for(const k in h)if(/^(R|N)\\d/.test(k)){out.push(k+'/');if(hdUnread(h[k]))out.push('?'+k);else w(h[k],k)}return out})()"));
++    const un = [...pg].filter(x => x[0] == '?').map(x => x.slice(1)), dk = [...m].filter(([k]) => /^(R|N)\d/.test(k) && !k.split('/').some(x => x[0] == '.') && !un.some(u => k.startsWith(u + '/'))).map(([k, x]) => k + (x.d ? '/' : ''));
++    const d1 = dk.filter(k => !pg.has(k)), d2 = [...pg].filter(k => k[0] != '?' && !m.has(k.replace(/\/$/, '')));
++    if (lost.length || d1.length || d2.length) bad = {n, lost, diskOnly: d1, pageOnly: d2, did: did.slice(-4), calls: calls()} }
++  ok(`21. ${ROUNDS} random changes (seed ${S0}): the page and the disk the same after each, no hidden file gone`, !bad, bad);
++  ok('22. no page errors', !errs.length, errs);
++  console.log(R.filter(x => x).length + '/' + R.length + ' passed'); await b.close(); srv.close(); process.exit(R.every(x => x) ? 0 : 1)
++})();
+diff --git a/iso/qt/shell2/xundo164_t.js b/iso/qt/shell2/xundo164_t.js
+index 2deb8f4a..da4f6314 100644
+--- a/iso/qt/shell2/xundo164_t.js
++++ b/iso/qt/shell2/xundo164_t.js
+@@ -159,7 +159,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
+   let n0 = CALLS.length;
+   r = await q(`(async()=>{uuXKEY('z',{ctrlKey:true});await new Promise(r=>setTimeout(r,100));const a={dlg:uuXDLG(),said:uuXS(),tr:uuTRN()};await SETTLE();return a})()`);
+   let w = CALLS.slice(n0).filter(c => /^POST home\//.test(c));
+-  ok('12. ...Ctrl+Z: no question (unchanged), in the Trash; the disk\'s delete says it is in the Trash (no "without going to the Trash")', !r.dlg && /^Moved to the Trash: “arc”/.test(r.said) && JSON.stringify(r.tr) == '["arc"]' && !dk(/^Documents\/arc\//i) && w.length == 1 && /^POST home\/delete\?acct=u-ann&path=Documents%2Farc$/.test(w[0]), {r, w});
++  ok('12. ...Ctrl+Z: no question (unchanged), in the Trash; on the disk it goes to .Trash whole (1.6.5: its hidden files with it)', !r.dlg && /^Moved to the Trash: “arc”/.test(r.said) && JSON.stringify(r.tr) == '["arc"]' && !dk(/^Documents\/arc\//i) && w.length == 1 && /^POST home\/rename\?acct=u-ann&from=Documents%2Farc&to=\.Trash%2F[^%]+%2Farc$/.test(w[0]), {r, w});
+   await q(`(async()=>{trRestore(TR.findIndex(e=>e.n=='arc'));await SETTLE();return 1})()`);
+   ok('13. ...restored from the Trash: written back to the disk, byte for byte', dk(/^Documents\/arc\/one\.txt$/i) && m.get(dk(/^Documents\/arc\/one\.txt$/i)).b.toString() == 'first' && m.get(dk(/^Documents\/arc\/sub\/two\.txt$/i)).b.toString() == 'second', [...m.keys()]);
+   // a large file (kept on the disk as a reference): copied in the home, then Ctrl+Z: moved to the home's .Trash, not deleted
+-- 
+2.43.0
+

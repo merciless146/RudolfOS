@@ -202,7 +202,7 @@ Every change, newest first, for those who build and check Rudolf OS.
   18/18 (1/5 on main, its steps stopping at the third), `arcone165_ci.py` (Lite, WebKitGTK) 19/19; in `dlzip-check.yml`. Not done here: the
   page's window has no Extract to… and the disk's no Add (adding to an archive kept on the disk), a RAR's or a 7-Zip's file is previewed
   only once extracted, and Extract selected ticks files only (a folder's row has no tick).
-- **1.6.4's repair** (`iso/stable-fix/1.6.4/`; the desktop's icons and Debian's ended processes (#1638) are in it too since 2026-12-28): six mends of this version put onto 1.6.4's own source: the native lock screen (#1595), the files lost in copies and moves
+- **1.6.4's repair** (`iso/stable-fix/1.6.4/`; since 2026-12-28 also the desktop's icons and Debian's ended processes (#1638), and the hidden files of a folder renamed or moved (#1580)): six mends of this version put onto 1.6.4's own source: the native lock screen (#1595), the files lost in copies and moves
   (#1603), safe graphics (#1598), Install beside another system (#1601), Native's Settings after Reset to defaults (#1599), and a program's icon (#1611, with 1.6.5's list of locked names for that request alone). `stablefix.sh` makes the page itself, from the
   repaired source, after it has shown that the version's own page comes out byte for byte; a patch that brings a built page is refused.
 - **Passwords and keys in a home stay locked for every request of the desktop's to the account's folder** (plan-1.6.5 Part 18, item 1 h; rudolfd-home.inc,
