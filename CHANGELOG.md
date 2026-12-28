@@ -69,6 +69,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **Archive Manager's Remove leaves empty folders alone** (arctree165.js T.removing). Taking one ticked file out of a ZIP took every empty folder in it out
+  too: a folder without files counted as one with all its files ticked. A folder that has an empty folder in it stays as well; it goes only when nobody could miss
+  anything. arctree165_t.js 17b, which fails without the mend.
 - **The network and the time zone in the setup** (plan-1.6.5 Part 9, items 5 and 6; desktop/oobe65.js, desktop/wifi26.js). Two steps after the first
   sign-in, before "Protect your account", since an authenticator's codes need a right clock. *Connect to the internet:* a cable or mobile data as they
   are, and Settings' own Wi-Fi panel in short (networks in range, a password, a hidden network); what became of a join is said in the step, in the

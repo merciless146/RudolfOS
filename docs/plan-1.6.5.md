@@ -740,23 +740,6 @@ Who: Claude (Native's window manager), tests against Chromium's pictures as Part
 **Status.** **The design is written** (task CD, 2026-12-26, `comp165-design`): **[docs/compositor-1.6.5.md](compositor-1.6.5.md)**. A process of its own with its own connection to the X server; only
 what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
 section 18 the choices for the owner to overrule. The design is merged (#1583). **The lock screen by itself is built** (its pull request 1, `comp165-lock`, 2026-12-26): no window shown over the lock screen or given its keyboard, asleep only with the lock screen drawn (its section 19; `lock165_t.sh`,
-21 checks). Next: the core, off by default. The switch and its fall-back are task CS's.
-**Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`, follow-up `fb165-comp-pictures-fix`):** `iso/qt/native/comppics165_t.js`
-run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments). Its
-workflow YAML (`.github/workflows/comppics165-check.yml`, already in main after #1609) is in this pull request's body for the owner
-to add or update, because the push token has no `workflow` scope; it runs 1920x1080 and 1366x768, light and dark (four jobs,
-pictures kept 7 days, no recordings committed). Native stills each start a fresh Native and pace uses one Native for the whole
-suite, so a closed or minimized window is not carried into the next case. A pace kind passes when its whole length is within
-80 ms of Chromium's mean plus half of Chromium's own spread, its changed frames are in [0.6 x mean - 1, 1.8 x mean + 3] and
-its longest stop is at most the larger of 8 frames or Chromium's worst + 2; `fade/s2s`, `fade/max`, `zoom/s2s` and `zoom/max`
-wait in every environment, and `fade/res` (1920x1080 dark) and `fade/c2c` (1366x768 light) wait in `WAIT_PACE_ENV`. It measures Chromium's Fade and Zoom stills at seven moments (three runs, worst difference) and pace
-21 checks; merged, #1595). The switch and its fall-back are task CS's (merged).
-**The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21. **No build has it yet**: `COMP_CORE` stays 0, and
-rudolf-native is main's, byte for byte. Next: pull request 3, full-screen windows and games left alone by it, monitors and sizes, in QEMU; with it `COMP_CORE` becomes 1: there, off, and the row in Settings.
-**Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`):** `iso/qt/native/comppics165_t.js`
-run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments), in
-`.github/workflows/comppics165-check.yml` for 1920x1080 and 1366x768, light and dark (four jobs, pictures kept 7 days, no
-recordings committed). It measures Chromium's Fade and Zoom stills at seven moments (three runs, worst difference) and pace
 21 checks; merged, #1595). The switch and its fall-back are task CS's (merged).
 **The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21. **No build has it yet**: `COMP_CORE` stays 0, and
 rudolf-native is main's, byte for byte. Next: pull request 3, full-screen windows and games left alone by it, monitors and sizes, in QEMU; with it `COMP_CORE` becomes 1: there, off, and the row in Settings.
@@ -1390,7 +1373,7 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    fits; Add files… and New archive from files… take several files and folders at once (explorerPick, multiple); names already there asked
    about once (Replace, Keep both, Cancel; the old ones go only once the new ones are read and fit); Remove asks, then writes the ZIP without
    the ticked files. Both titles: "Archive Manager - NAME (packed, unpacked)". A name the disk's window cannot send has no tick.
-   `arctree165_t.js` (Chromium) 26/26 (on main 1 of its 24 checks passes and its steps stop at 3), `arctree165_ci.py` (Lite) 27/27, in
+   `arctree165_t.js` (Chromium) 27/27 (on main 1 of its 24 checks passes and its steps stop at 3), `arctree165_ci.py` (Lite) 28 checks since the review, in
    `dlzip-check.yml`; the tests that read the list (arcone165, arcformats165, ziplock165, tarsafe164, zipnames163, zipref164, dlzip61) read a
    row's whole name from its `data-path` now, their checks unchanged but arcone165's 16 (Preview is off with two ticked, as in the disk's
    window). Not done here: Add and Remove for an archive kept on the disk (rudolfd has no request that writes into an archive: a step of its
