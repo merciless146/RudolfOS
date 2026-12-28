@@ -207,7 +207,9 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
  /* (1.6.5 Part 18, item 5 a: the address as buttons, xpath165.js) */
  const XP=xpKit(W,{q,P,go,openRemote,say,list:()=>XK.list(),hid:()=>!PICK&&hidCan()&&hidOn()});
  /* (1.6.5 Part 18, item 3: the toolbar, xbar165.js) */
- const XB=xbKit(W,{q,P,say,pick:PICK,undo,split:()=>T().panes.length>1,cur:pn=>rCur(pn),hidden:pn=>HK.picked(pn),hidItem:()=>HK.item(),down:()=>doDown(),export:()=>hostExport(),list:()=>XK.list()});
+ const XB=xbKit(W,{q,P,say,pick:PICK,undo,split:()=>T().panes.length>1,cur:pn=>rCur(pn),hidden:pn=>HK.picked(pn),hidItem:()=>HK.item(),down:()=>doDown(),export:()=>hostExport(),import:()=>hostImport(),list:()=>XK.list()});
+ /* (1.6.5 Part 18, item 2: the sidebar's sections, its tree and its favourites, xside165.js) */
+ const XS=xsKit(W,{q,P,say,pick:PICK,go,openRemote,newTab:p=>newTab(p),inside:x=>XP.inside(x),hid:()=>!PICK&&hidCan()&&hidOn(),drop:(p,e)=>dropTo(p,xCopy(e),e),cloud:()=>XB.cloudRow()});
  /* 1.6.4 (Part 18, item 2): a disc going in or coming out redraws the places (devices26.js passes the events on) */
  const dvLive=()=>{if(!W.el.isConnected){removeEventListener('rudolf-drive',dvLive);return}drawSide()};addEventListener('rudolf-drive',dvLive);
  const dirOfP=pn=>pn.remote?null:node(pn.path);
@@ -229,53 +231,54 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   return o}
  const XREACH_PICK='A file on a drive, a phone, a share or a cloud cannot be chosen here yet: copy it to your own folders first.';
  /* 1.6.4 (docs/plan-1.6.4.md Part 20, item 9): one sidebar, its sections always in this order, as other file managers have it: Home,
-    Favourites, This computer, Drives, Phones, Network, Cloud, Trash. A section is made only when something is put in it (a section
+    Favourites, This computer (the Trash in it, 1.6.5), Drives, Phones, Network, Cloud. A section is made only when something is put in it (a section
     with nothing in it is not shown: no favourites, no phone plugged in, the web edition's places). sec(t) makes the section t in its
     place, or goes back to it; item() puts a row in the section last named, or in the box it is given (the drives and discs, which
     come later). A chooser (1.6.3 Part 22) has the same sections. */
- const XSIDE=['Home','Favourites','This computer','Drives','Phones','Network','Cloud','Trash'];
+ const XSIDE=['Home','Favourites','This computer','Drives','Phones','Network','Cloud'];
  function drawSide(){const xh=XK.hold();side.replaceChildren();const G={};let cur=side;
   const sec=t=>{if(!G[t]){const g=document.createElement('div');g.className='xsg';g.dataset.sec=t;const h=document.createElement('div');h.className='xsh';h.textContent=t;g.appendChild(h);
     const i=XSIDE.indexOf(t),next=i<0?null:[...side.children].find(c=>{const j=XSIDE.indexOf(c.dataset.sec);return j<0||j>i});side.insertBefore(g,next||null);G[t]=g}cur=G[t]};
   const item=(icon,label,on,act,drop,to)=>{const d=document.createElement('div');d.className='xsi'+(on?' on':'');d.tabIndex=0;d.setAttribute('role','link');d.innerHTML=ttUi`<i></i><span></span>`;d.querySelector('i').textContent=icon;d.querySelector('span').textContent=label;d.dataset.lab=label;d.onclick=()=>{if(d.dataset.no)return;act()};d.onkeydown=e=>{if(e.key=='Enter'&&!d.dataset.no)act()};
    if(drop){d.ondragover=e=>{if(!xDragOk(e))return;e.preventDefault();xDropFx(e);d.classList.add('dt')};d.ondragleave=()=>d.classList.remove('dt');d.ondrop=e=>{e.preventDefault();d.classList.remove('dt');drop(e)}}(to||cur).appendChild(d);return d};
   const pn=P();const at=p=>!pn.remote&&!pn.special&&pkey(pn.path)==pkey(p);
-  if(USER){sec('Home');item('🏠',USER.n,at(homePath()),()=>go(pn,homePath()));[['🖥️','Desktop','DESKTOP'],['📄','Documents','DOCUMENTS'],['🖼️','Pictures','PICTURES'],['🎵','Music','MUSIC'],['🎬','Videos','VIDEOS'],['⬇️','Downloads','DOWNLOADS']].forEach(([i,l,s])=>{const p=s=='DOWNLOADS'?downloadsPath():homePath(s);if(isDir(node(p))){const d=item(i,l,at(p),()=>go(pn,p),e=>dropTo(p,xCopy(e)));if(typeof shareMark164=='function'&&shareMark164(p))d.querySelector('i').appendChild(shareBadge164())}});
-   item('🕘','Recent',pn.special=='recent',()=>{pn.back.push(pn.path);pn.special='recent';pn.remote=null;draw()});const fv=favAll();if(fv.length){sec('Favourites');fv.forEach(f=>{const p=f.p;
+  if(USER){sec('Home');XS.to(item('🏠',USER.n,at(homePath()),()=>go(pn,homePath())),homePath());[['🖥️','Desktop','DESKTOP'],['📄','Documents','DOCUMENTS'],['🖼️','Pictures','PICTURES'],['🎵','Music','MUSIC'],['🎬','Videos','VIDEOS'],['⬇️','Downloads','DOWNLOADS']].forEach(([i,l,s])=>{const p=s=='DOWNLOADS'?downloadsPath():homePath(s);if(isDir(node(p))){const d=XS.to(item(i,l,at(p),()=>go(pn,p),e=>dropTo(p,xCopy(e))),p);if(typeof shareMark164=='function'&&shareMark164(p))d.querySelector('i').appendChild(shareBadge164())}});
+   item('🕘','Recent',pn.special=='recent',()=>{pn.back.push(pn.path);pn.special='recent';pn.remote=null;draw()});const fv=favAll();if(fv.length||!PICK){sec('Favourites');if(!fv.length)XS.hint(cur);fv.forEach(f=>{const p=f.p;
     /* 1.5.6: files too (opened in their app), and a favourite whose item is gone, greyed with "Remove from favourites" */
-    const d=f.dir?item('⭐',pName(p),at(p),()=>go(pn,p),e=>dropTo(p,xCopy(e))):item(f.ok?fIcon(p.at(-1),node(p)):'⭐',pName(p),false,()=>{if(f.ok)openPath(p);else say('“'+pName(p)+'” is not there any more: it was deleted or moved outside File Explorer.',true)});
+    const d=f.dir?XS.to(item('⭐',pName(p),at(p),()=>go(pn,p),e=>dropTo(p,xCopy(e))),p):item(f.ok?fIcon(p.at(-1),node(p)):'⭐',pName(p),false,()=>{if(f.ok)openPath(p);else say('“'+pName(p)+'” is not there any more: it was deleted or moved outside File Explorer.',true)});
     if(f.dir&&f.ok&&typeof shareMark164=='function'&&shareMark164(p))d.querySelector('i').appendChild(shareBadge164());
     d.title=pShow(p)+(f.ok?'':' (not there any more)');if(!f.ok){d.classList.add('xgone');d.style.opacity='.5'}
     d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[f.ok?['Open',()=>f.dir?go(pn,p):openPath(p),true,{icon:'↗'}]:null,f.ok&&!f.dir?['Open file location',()=>{go(pn,p.slice(0,-1));pn.sel=new Set([pkey(p)]);draw()},true,{icon:'📂'}]:null,['Remove from favourites',()=>favToggle(p),true,{icon:'☆'}]],{title:pName(p)})}})}}
   sec('This computer');
   /* (1.6.5: with no C: drive, the drive and its Programs are gone from here: Programs is a folder of the home. Other accounts' folders, which
      were C:\USERS, have a row of their own while one is open to this account) */
-  if(!CHOME){item('💽','Rudolf OS (C:)',at(['C:']),()=>go(pn,['C:']),e=>dropTo(['C:'],xCopy(e)));item('📦','Programs',at(['C:','PROGRAMS']),()=>go(pn,['C:','PROGRAMS']))}
-  else{item('📦','Programs',at(pCanon(['C:','PROGRAMS'])),()=>go(pn,['C:','PROGRAMS']));try{if(Object.keys(fs['C:'].USERS||{}).some(k=>k!=uname()&&isDir(fs['C:'].USERS[k])&&Object.keys(fs['C:'].USERS[k]).length))item('👥','Other accounts',at(['C:','USERS']),()=>go(pn,['C:','USERS']))}catch(e){}}
-  if(RD&&!PICK&&typeof wineSide==='function')wineSide(G['This computer'],(ic,l,on,act)=>item(ic,l,on,act),pn,r=>openRemote(pn,r));   /* (1.6.5) Wine's own C: drive (winec165.js) */
+  if(!CHOME){XS.to(item('💽','Rudolf OS (C:)',at(['C:']),()=>go(pn,['C:']),e=>dropTo(['C:'],xCopy(e))),['C:']);XS.to(item('📦','Programs',at(['C:','PROGRAMS']),()=>go(pn,['C:','PROGRAMS'])),['C:','PROGRAMS'])}
+  else{XS.to(item('📦','Programs',at(pCanon(['C:','PROGRAMS'])),()=>go(pn,['C:','PROGRAMS'])),pCanon(['C:','PROGRAMS']));try{if(Object.keys(fs['C:'].USERS||{}).some(k=>k!=uname()&&isDir(fs['C:'].USERS[k])&&Object.keys(fs['C:'].USERS[k]).length))XS.to(item('👥','Other accounts',at(['C:','USERS']),()=>go(pn,['C:','USERS'])),['C:','USERS'])}catch(e){}}
+  if(RD&&!PICK&&typeof wineSide==='function')wineSide(G['This computer'],(ic,l,on,act)=>item(ic,l,on,act),pn,r=>openRemote(pn,r)),winePlace().then(()=>{if(W.el.isConnected)XS.dress()});   /* (1.6.5) Wine's own C: drive (winec165.js) */
   if(RD){const ibox=document.createElement('div');G['This computer'].appendChild(ibox);   /* (1.6.4 Part 20, track DP: the drives inside this computer, Windows' included, below C: with a shield: drvmount64.js) */
-  sec('Drives');const box=document.createElement('div'),dbox=document.createElement('div');G.Drives.appendChild(box);item('🎮','Games (Emu library)',pn.remote&&pn.remote.dev=='games',()=>openRemote(pn,{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games',label:'Games'}));rd('disks').then(r=>{r.disks.forEach(dk=>{/* (1.6.0, the Vivobook 2026-11-17: as devplug does, only the disk Rudolf OS runs from is left out, a partition of it in use outside /media; another Rudolf OS stick shows, its start-up parts not, its RUDOLFDATA read-only) */const own=typeof drvParts=='function'?drvParts(dk):null;   /* (1.6.4 Part 20, track DO: of Rudolf OS's own disk only Windows' partition beside it, drvmount64.js) */
+  sec('Drives');const box=document.createElement('div'),dbox=document.createElement('div');G.Drives.appendChild(box);{const g={dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games',label:'Games'};XS.to(item('🎮','Games (Emu library)',pn.remote&&pn.remote.dev=='games',()=>openRemote(pn,Object.assign({},g))),null,g)}rd('disks').then(r=>{r.disks.forEach(dk=>{/* (1.6.0, the Vivobook 2026-11-17: as devplug does, only the disk Rudolf OS runs from is left out, a partition of it in use outside /media; another Rudolf OS stick shows, its start-up parts not, its RUDOLFDATA read-only) */const own=typeof drvParts=='function'?drvParts(dk):null;   /* (1.6.4 Part 20, track DO: of Rudolf OS's own disk only Windows' partition beside it, drvmount64.js) */
      if(own===null&&(/^dm-/.test(dk.name)||dk.partitions.some(x=>x.mount&&!/^\/media\//.test(x.mount))))return;(own||dk.partitions).filter(x=>x.fs&&!/^(swap|iso9660|crypto_LUKS|LVM2_member|linux_raid_member)$/.test(x.fs)&&x.label!='RUDOLF EFI'&&!/^RUDOLF_BOOT/.test(x.label||'')).forEach(pt=>{const lab=(pt.label=='RUDOLFDATA'?'Rudolf OS data (another Rudolf OS, read-only)':(pt.label||pt.name))+' ('+fmtB(pt.bytes)+')';const inside=!!pt.internal&&!dk.removable,st=typeof drvState=='function'?drvState(pt):'';
      const d=item(dk.removable?'🔌':'💽',lab+(st=='other'?' — open for another sign-in':''),pn.remote&&pn.remote.dev==pt.name,async()=>{try{const m=typeof drvOpen=='function'?await drvOpen(pt,{title:lab}):(pt.mount||(await rdPost('mount?dev='+pt.name),pt.mount='/media/'+pt.name));
        openRemote(pn,{dev:pt.name,root:m,path:m,label:lab,internal:inside,ro:!!pt.readonly,why:pt.readonly&&typeof drvWhy=='function'?drvWhy(pt):''})}catch(e){say(e.message,!e.cancelled);W.__statHold=Date.now()+6000}},null,inside?ibox:box);if(dk.model)d.title=dk.model;
+     if(pt.mount)XS.to(d,null,{dev:pt.name,root:pt.mount,path:pt.mount,label:lab,internal:inside,ro:!!pt.readonly,why:pt.readonly&&typeof drvWhy=='function'?drvWhy(pt):''});   /* (one that is open: ▸ opens nothing that asks for a password) */
      if(st&&typeof drvMark=='function')drvMark(d,pt);   /* (1.6.4 Part 20, track DP: 🛡️ a prompt will come; open for another sign-in; Guest never asked) */
      if(dk.removable&&pt.mount){const ej=document.createElement('button');ej.className='xej';ej.textContent='⏏';ej.title='Eject '+(pt.label||pt.name)+' (safe to remove)';ej.setAttribute('aria-label',ej.title);ej.style.cssText='margin-left:auto;border:0;background:none;cursor:pointer;padding:0 4px';ej.onclick=async e=>{e.stopPropagation();try{await rdPost('eject?dev='+dk.name);say((pt.label||pt.name)+' can be removed now.')}catch(er){say(er.message,true)}};d.style.display='flex';d.appendChild(ej)}
      /* (1.6.3 Part 16: Format… on a USB stick or memory card, beside Open; the Guest session is not offered it) */
      if(dk.removable&&typeof fmtDlg=='function'&&!fmtGuest())d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',d.onclick,true,{icon:'📂'}],['Format…',()=>fmtDlg(dk.name,{label:pt.label||pt.name,disk:dk}),true,{icon:'🧹'}]],{title:pt.label||pt.name})};
      if(PICK)d.dataset.drv=pt.name;   /* (1.6.3 Part 22: a chooser greys the drives too, until one can be handed over) */
-     (inside?ibox:box).appendChild(d)})})}).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W)}).catch(()=>{});G.Drives.appendChild(dbox)
+     (inside?ibox:box).appendChild(d)})})}).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W);XS.dress()}).catch(()=>{});G.Drives.appendChild(dbox)
    /* 1.6.4 (docs/plan-1.6.4.md Part 18, item 2): the DVD and CD drives, the disc in each by its name and kind, and ⏏ Eject (a
       button and the menu). A disc with files opens read-only, as a USB stick's pane does; with no disc, the Media Player's Disc
       view says what can be played. rudolfd's reason is shown when no drive is seen at all (the HP desktop's report). */
    const discWord=k=>({'dvd-video':'DVD-Video',audio:'audio CD',data:'data disc',blank:'blank disc',unknown:'a disc Rudolf OS cannot read'})[k]||'';
    rd('discs').then(j=>{const drs=(j.drives||[]).filter(x=>/^sr\d{1,2}$/.test(String(x.dev||'')));
-     if(!drs.length){if(j.why){const w=document.createElement('div');w.className='xwhy';w.textContent=j.why;dbox.appendChild(w)}return}
+     if(!drs.length){if(j.why&&G.Drives.isConnected)XS.why(G.Drives,j.why);return}
      drs.forEach(dr=>{const k=String(dr.kind||'none'),w=discWord(k),files=(k=='data'||k=='dvd-video')&&!!dr.path;
       const lab=k=='none'?'Disc drive ('+dr.dev+')':(dr.label?dr.label+' — ':'')+w+' ('+dr.dev+')';
       const act=()=>{if(files)openRemote(pn,{dev:dr.dev,root:dr.path,path:dr.path,label:lab,ro:true});
         else if(typeof mediaDisc=='function')mediaDisc(dr.dev);
         else say(k=='none'?'There is no disc in '+dr.dev+'.':'“'+(dr.label||dr.dev)+'” has no files to open here.',true)};
-      const d=item('💿',lab,pn.remote&&pn.remote.dev==dr.dev,act,null,dbox);if(PICK)d.dataset.drv=dr.dev;
+      const d=item('💿',lab,pn.remote&&pn.remote.dev==dr.dev,act,null,dbox);if(PICK)d.dataset.drv=dr.dev;if(files)XS.to(d,null,{dev:dr.dev,root:dr.path,path:dr.path,label:lab,ro:true});
       d.title=(dr.model||'Disc drive')+(dr.usb?' (USB)':'')+(dr.boot?' — the disc Rudolf OS started from':k=='none'?' — no disc in it':'');
       if(dr.boot)return;   /* (the disc Rudolf OS started from is never ejected: devplug refuses it) */
       const ej=document.createElement('button');ej.className='xej';ej.textContent='⏏';ej.title='Eject the disc from '+(dr.model||dr.dev);ej.setAttribute('aria-label',ej.title);ej.style.cssText='margin-left:auto;border:0;background:none;cursor:pointer;padding:0 4px';
@@ -284,15 +287,14 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
       d.style.display='flex';d.appendChild(ej);
       d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',act,true,{icon:'📂'}],['Eject',eject,true,{icon:'⏏'}]],{title:lab})}
      })
-   }).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W)}).catch(()=>{})}
+   }).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W);XS.dress()}).catch(()=>{})}
   if(RD&&typeof phSide=='function')phSide(sec,item,{pn,open:r=>openRemote(pn,r),say:(t,bad)=>{say(t,bad);W.__statHold=Date.now()+6000;const R=P().remote;if(R)W.__rHold={at:R.path,t:W.__statHold}}});   /* 1.6.4 (Part 20, item 6): Phones, the phones and cameras plugged in (phone64.js) */
   if(RD&&typeof clSide=='function')clSide(sec,item,{pn,body:W.body,open:r=>openRemote(pn,r),say:(t,bad)=>{say(t,bad);W.__statHold=Date.now()+6000;const R=P().remote;if(R)W.__rHold={at:R.path,t:W.__statHold}}});   /* 1.6.4 (Part 20, item 8): Cloud, the account's clouds and Add a cloud… (cloud64.js) */
   if(window.xNetSide)xNetSide(sec,item,pn,W.xNetApi);   /* 1.6.2 (Part 35): Network and the open shares (shares62.js) */
-  sec('Trash');item('🗑️','Trash',false,()=>trash(),e=>{const it=FC.drag||[],hr=FC.dragR;if(hr&&hr.r&&hr.r.hid&&hr.items.length){FC.drag=FC.dragR=null;return HK.dropTrash(hr)}FC.drag=null;if(it.length){trashPut(it);EXPL.forEach(f=>f())}});   /* (1.6.4 Part 20, item 9: the Trash, every drive's, its own section, last) */
-  if(window.showDirectoryPicker){sec('Folders on this device');item('📂','Import a folder…',false,()=>hostImport());item('💾','Export selection to a folder…',false,()=>hostExport())}
-  for(const [t,g] of Object.entries(G))if(t!='Drives'&&!g.querySelector('.xsi,.xwhy'))g.remove();   /* (the drives come later; Games is always there) */
+  sec('This computer');item('🗑️','Trash',false,()=>trash(),e=>{const it=FC.drag||[],hr=FC.dragR;if(hr&&hr.r&&hr.r.hid&&hr.items.length){FC.drag=FC.dragR=null;return HK.dropTrash(hr)}FC.drag=null;if(it.length){trashPut(it);EXPL.forEach(f=>f())}});   /* (1.6.4 Part 20, item 9: the Trash, every drive's; 1.6.5 Part 18, item 2: This computer's last row. The folder import and export are in the ⋯ menu, xbar165.js) */
+  for(const [t,g] of Object.entries(G))if(t!='Drives'&&!g.querySelector('.xsi,.xsn'))g.remove();   /* (the drives come later; Games is always there) */
   /* (a chooser: the phones, the shares and the clouds, as the drives, are greyed for a website or an app: none can be handed over yet) */
-  if(PICK){for(const t of ['Phones','Network','Cloud'])if(G[t])G[t].querySelectorAll('.xsi').forEach(d=>{if(!d.dataset.drv)d.dataset.drv=t});if(typeof xpickSide=='function')xpickSide(side,W)}xh()}
+  if(PICK){for(const t of ['Phones','Network','Cloud'])if(G[t])G[t].querySelectorAll('.xsi').forEach(d=>{if(!d.dataset.drv)d.dataset.drv=t});if(typeof xpickSide=='function')xpickSide(side,W)}XS.dress();xh()}
  /* ---- panes ---- */
  function names(pn){const d=dirOfP(pn)||{};let k=Object.keys(d);if(d===fs['C:']&&typeof FSSYSC!='undefined'&&FSSYSC&&isDir(d.USERS)&&!k.includes('USERS'))k.push('USERS');   /* (1.6.4 Part 20: an account's own C:\ still shows C:\USERS, cfold64.js) */
  if(pn.filt&&!pn.deep)k=k.filter(n=>n.toLowerCase().includes(pn.filt.toLowerCase()));
@@ -541,21 +543,21 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
   if(typeof hdAll=='function')for(const p of s)if(!await hdAll(p))return say(pName(p)+' could not be read from the disk.',true);s.forEach(p=>d[uniq(d,p.at(-1))]=clone(node(p)));fsSave();EXPL.forEach(f=>f());say(s.length==1?`Copied ${pName(s[0])} to the desktop.`:`Copied ${s.length} items to the desktop.`)}
  function ctx(x,y,onItem){if(PICK)return xpickCtx(x,y,W);fcTake();if(onItem&&HK.ctx(x,y))return;if(P().remote)return rCtx(x,y,onItem);const s=selPaths(),one=s.length==1?s[0]:null,v=one&&node(one),isFile=one&&!isDir(v),pn=P();
   const items=onItem?[['Open',()=>openIt(pn,one),!!one,{icon:'↗',key:'Enter'}],['Open with…',()=>openWith(one),!!isFile],['Open in new tab',()=>newTab(one),!!(one&&isDir(v))],['Edit in Notepad',()=>notepad(one),!!(isFile&&typeof v=='string'&&!v.startsWith('data:'))],'-',['Cut',doCut,true,{key:'Ctrl+X'}],['Copy',doCopy,true,{key:'Ctrl+C'}],['Paste',doPaste,!!FC.op,{key:'Ctrl+V'}],'-',[s.length>1?'Rename '+s.length+' items…':'Rename',doRename,s.length>0,{key:'F2'}],['Move to Trash',doDelete,true,{key:'Del'}],'-',
-   ['Compress to ZIP',doZip],['Extract here',()=>doUnzip(one),!!(isFile&&ext(one.at(-1))=='ZIP')],XB.outRow(),/* (1.6.4 Part 20, item 12: the HP desktop's report of 2026-12-19: "Share…" read as sharing on the network, which Rudolf OS does not do.
+   ['Compress to ZIP',doZip],['Extract here',()=>doUnzip(one),!!(isFile&&ext(one.at(-1))=='ZIP')],XB.outRow(),XB.exportRow(),/* (1.6.4 Part 20, item 12: the HP desktop's report of 2026-12-19: "Share…" read as sharing on the network, which Rudolf OS does not do.
      It sends a copy of the selected files to an app, the desktop, a download or an e-mail; a folder is not sent: the label says both) */
    s.some(p=>!isDir(node(p)))?['Send a copy to…',doShare,true,{icon:'📤'}]:['Send a copy to… (files only, not folders)',doShare,false,{icon:'📤'}],
    /* 1.6.4 Part 20, item 7: files by Bluetooth (btfiles64.js) */
    typeof btfSendItem=='function'?btfSendItem(s.filter(p=>!isDir(node(p))).map(p=>({c:p})),s.length):null,
    /* 1.5.5: a copy on the desktop (files and folders on the desktop live in the Desktop folder) */
    USER&&!pn.special&&!pn.remote&&pkey(pn.path)!=pkey(homePath('DESKTOP'))?['Copy to desktop',doDeskCopy,s.length>0,{icon:'🖥️'}]:null,[one&&isFav(one)?'Remove from favourites':'Add to favourites',()=>favToggle(one),!!one,{icon:'⭐'}],'-',['Properties',()=>fileProps(one),!!one,{key:'Alt+Enter'}]]
-   :[['New folder',()=>create(1),!pn.special],['New file',()=>create(0),!pn.special&&!pn.remote],'-',['Paste',doPaste,!!FC.op||!!pn.remote,{key:'Ctrl+V'}],XB.inRow(),USER&&pkey(pn.path)==pkey(homePath('DESKTOP'))&&typeof deskIconsDlg=='function'?['Desktop icons…',deskIconsDlg,true,{icon:'🖥️'}]:null,['Undo',doUndo,undo.length>0,{key:'Ctrl+Z'}],'-',['View as details',()=>{pn.view='list';draw()},true,{check:pn.view=='list'}],['View as icons',()=>{pn.view='icons';draw()},true,{check:pn.view=='icons'}],['View as thumbnails',()=>{pn.view='thumbs';draw()},true,{check:pn.view=='thumbs'}],pn.view=='list'?xlcItem():null,HK.item(),'-',
+   :[['New folder',()=>create(1),!pn.special],['New file',()=>create(0),!pn.special&&!pn.remote],'-',['Paste',doPaste,!!FC.op||!!pn.remote,{key:'Ctrl+V'}],XB.inRow(),XB.importRow(),XB.cloudRow(),USER&&pkey(pn.path)==pkey(homePath('DESKTOP'))&&typeof deskIconsDlg=='function'?['Desktop icons…',deskIconsDlg,true,{icon:'🖥️'}]:null,['Undo',doUndo,undo.length>0,{key:'Ctrl+Z'}],'-',['View as details',()=>{pn.view='list';draw()},true,{check:pn.view=='list'}],['View as icons',()=>{pn.view='icons';draw()},true,{check:pn.view=='icons'}],['View as thumbnails',()=>{pn.view='thumbs';draw()},true,{check:pn.view=='thumbs'}],pn.view=='list'?xlcItem():null,HK.item(),'-',
    ...XSORTS.map(([k,l])=>['Sort by '+l.toLowerCase(),()=>sortTo(pn,k,k==pn.sk?pn.sd:(k=='date'||k=='size'?-1:1)),!pn.special&&!pn.remote,{check:pn.sk==k}]),
    [pn.sd>0?'Descending order':'Ascending order',()=>sortTo(pn,pn.sk,-pn.sd),!pn.special&&!pn.remote],
    ['Folders first',()=>{svj('bd95xfold:'+uid(),!xfoldFirst());draw()},true,{check:xfoldFirst()}],
-   ['Use this order for all folders',()=>{svj('bd95xsortdef:'+uid(),[pn.sk,pn.sd]);say('Folders you have not sorted yourself use this order now (Downloads still opens newest first unless you sort it).')},!!USER&&!pn.special&&!pn.remote],'-',['Refresh',()=>{HK.stale();draw()},true,{key:'F5'}],['Find duplicates…',()=>dupWindow(pn.path),!!USER&&!pn.special&&!pn.remote,{icon:'🧬'}],['Folder properties',()=>fileProps(pn.path),!pn.special&&!pn.remote]];
+   ['Use this order for all folders',()=>{svj('bd95xsortdef:'+uid(),[pn.sk,pn.sd]);say('Folders you have not sorted yourself use this order now (Downloads still opens newest first unless you sort it).')},!!USER&&!pn.special&&!pn.remote],'-',['Refresh',()=>{HK.stale();XS.stale();draw()},true,{key:'F5'}],['Find duplicates…',()=>dupWindow(pn.path),!!USER&&!pn.special&&!pn.remote,{icon:'🧬'}],['Folder properties',()=>fileProps(pn.path),!pn.special&&!pn.remote]];
   cmenu(x,y,items,{title:onItem?(s.length>1?s.length+' items':one?pName(one):''):(pn.remote?pn.remote.label:pShow(pn.path))})}
  function keys(e,pn){if(PICK){const r=xpickKeys(e,W);if(r!==false)return}if(e.target.tagName=='INPUT')return;if(XK.keys(e,pn)){e.preventDefault();return}const k=e.key,c=e.ctrlKey||e.metaKey;   /* (1.6.5: moving, choosing and the window's own keys: xkeys165.js) */
-  if(k=='Enter'&&HK.enter(pn,e.altKey));else if(k=='Enter'&&e.altKey){const s=selPaths();s[0]&&fileProps(s[0])}else if(k=='Enter'){const s=selPaths();if(s.length==1)openIt(pn,s[0])}else if(k=='Delete')doDelete();else if(k=='F2')doRename();else if(k=='F5'){HK.stale();draw()}
+  if(k=='Enter'&&HK.enter(pn,e.altKey));else if(k=='Enter'&&e.altKey){const s=selPaths();s[0]&&fileProps(s[0])}else if(k=='Enter'){const s=selPaths();if(s.length==1)openIt(pn,s[0])}else if(k=='Delete')doDelete();else if(k=='F2')doRename();else if(k=='F5'){HK.stale();XS.stale();draw()}
   else if(k=='Backspace')q('.up').click();
   else if(c&&k.toLowerCase()=='c')doCopy();else if(c&&k.toLowerCase()=='x')doCut();else if(c&&k.toLowerCase()=='v')doPaste();else if(c&&k.toLowerCase()=='z')doUndo();
   else if(c&&k.toLowerCase()=='a'){e.preventDefault();pn.sel=new Set(rowsFor(pn).map(r=>pkey(r.p)));markSel()}   /* (1.6.1: not drawn again, so the list keeps the keys) */
@@ -657,11 +659,11 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
     ['Cut',doCut,!ro&&c.length>0,{key:'Ctrl+X'}],['Copy',doCopy,c.length>0,{key:'Ctrl+C'}],['Paste',doPaste,!ro&&clip,{key:'Ctrl+V'}],'-',['Delete',()=>rDelete(pn),!ro&&c.length>0,{key:'Del'}],'-',
     ['Copy into Rudolf OS',()=>remoteImport(pn,c),c.length>0,{icon:'⬇'}],ro?null:['Copy to another drive…',()=>{if(typeof driveCopyDlg=='function')driveCopyDlg(pn.remote,c)},c.length>0,{icon:'📋'}],
     typeof btfSendItem=='function'?btfSendItem(c.filter(i=>!i.dir).map(i=>({path:pn.remote.path.replace(/\/$/,'')+'/'+i.name})),c.length):null,'-',['Properties',()=>rProps(pn,one),!!one,{key:'Alt+Enter'}]]
-   :[['Paste',doPaste,!ro&&clip,{key:'Ctrl+V'}],['New folder',()=>remoteMkdir(pn),!ro],'-',['Refresh',()=>draw(),true,{key:'F5'}],xlcItem(),['Properties',()=>rProps(pn,null),true]];
+   :[['Paste',doPaste,!ro&&clip,{key:'Ctrl+V'}],['New folder',()=>remoteMkdir(pn),!ro],'-',['Refresh',()=>{XS.stale();draw()},true,{key:'F5'}],xlcItem(),['Properties',()=>rProps(pn,null),true]];
   cmenu(x,y,items,{title:onItem?(c.length>1?c.length+' items':(one||{}).name||''):pn.remote.label})}
  function rKeys(e,pn){if(e.target.tagName=='INPUT')return;if(XK.keys(e,pn)){e.preventDefault();return}const k=e.key,cm=e.ctrlKey||e.metaKey,items=(pn.rItems||[]).filter(i=>!i.bad);
   if(cm&&k.toLowerCase()=='a'){pn.sel=new Set(items.map(i=>'R:'+i.name));rMark(pn)}else if(cm&&k.toLowerCase()=='c')doCopy();else if(cm&&k.toLowerCase()=='x')doCut();else if(cm&&k.toLowerCase()=='v')doPaste();else if(cm&&k.toLowerCase()=='z')doUndo();   /* (1.6.4 Part 20, item 5: a Move to the Trash undone here too) */
-  else if(k=='Delete')rDelete(pn);else if(k=='F2'&&pn.remote.hid)doRename();else if(k=='F5')draw();else if(k=='Enter'&&e.altKey){const c=rCur(pn);c.length==1&&rProps(pn,c[0])}else if(k=='Enter'){const c=rCur(pn);if(c.length==1){const tr=panesEl.querySelector(`tr[data-k="${CSS.escape('R:'+c[0].name)}"]`);tr&&tr.ondblclick()}}
+  else if(k=='Delete')rDelete(pn);else if(k=='F2'&&pn.remote.hid)doRename();else if(k=='F5'){XS.stale();draw()}else if(k=='Enter'&&e.altKey){const c=rCur(pn);c.length==1&&rProps(pn,c[0])}else if(k=='Enter'){const c=rCur(pn);if(c.length==1){const tr=panesEl.querySelector(`tr[data-k="${CSS.escape('R:'+c[0].name)}"]`);tr&&tr.ondblclick()}}
   else if(k=='Backspace'){q('.up').click()}
   else return;e.preventDefault()}
  /* Delete on a drive (1.6.4 Part 20, item 5): to its Trash, or the home's, as rudolfd says (trash64.js), with Undo; where there is none (a

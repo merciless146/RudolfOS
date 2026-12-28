@@ -55,7 +55,7 @@ function phHint(dev){const p=phOf(dev);if(!p)return'';
 function phSide(sec,item,api){if(!phOn()||PH.who!==USER.id||!PH.list.length)return;sec('Phones');
  for(const p of PH.list){const st=p.state,open=p.path&&st!='closed'&&st!='failed';
   const lab=p.name+(st=='allow'?' (allow on the phone)':st=='opening'?' (opening…)':st=='failed'?' (could not be opened)':'');
-  const d=item(phIcon(p),lab,!!(api.pn.remote&&api.pn.remote.phone==p.dev),()=>phOpen(p.dev,api));d.dataset.phone=p.dev;
+  const d=item(phIcon(p),lab,!!(api.pn.remote&&api.pn.remote.phone==p.dev),()=>phOpen(p.dev,api));d.dataset.phone=p.dev;if(open&&st=='ready')d.xr=phRemote(p);
   d.title=(p.kind=='camera'?'A camera':'A phone')+(p.how?' ('+p.how.toUpperCase()+')':'')+(st=='failed'&&p.why?': '+phSay(p.why):'')+(PH.locked&&!open?'\nIt opens once the screen is unlocked.':'')+(p.total?'\n'+fmtB(p.free||0)+' free of '+fmtB(p.total):'');
   if(open){const ej=document.createElement('button');ej.className='xej';ej.textContent='⏏';ej.title='Close '+p.name+' (safe to remove)';ej.setAttribute('aria-label',ej.title);ej.style.cssText='margin-left:auto;border:0;background:none;cursor:pointer;padding:0 4px';
    ej.onclick=async e=>{e.stopPropagation();const w=await phClose(p.dev);api.say(w?'Not closed: '+w:p.name+' can be taken out now.',!!w)};d.style.display='flex';d.appendChild(ej)}}}

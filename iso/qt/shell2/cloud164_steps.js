@@ -21,7 +21,7 @@ const STEPS = String.raw`(function(){
   files:{[HC+'/Documents']:{dir:1},[HC+'/Photos']:{dir:1},[HC+'/notes.txt']:{size:40},[HC+'/Documents/plan.odt']:{size:9000}}});
  const ev=o=>evDispatch('cloud '+JSON.stringify(o));
  const side=()=>[...X.body.querySelectorAll('.xsi[data-cloud],.xsi[data-cloudadd]')].map(d=>d.dataset.lab+(d.querySelector('.xej')?'⏏':''));
- const sideOf=id=>X.body.querySelector('.xsi[data-cloud="'+id+'"]'),addRow=()=>X.body.querySelector('.xsi[data-cloudadd]');
+ const sideOf=id=>X.body.querySelector('.xsi[data-cloud="'+id+'"]'),addCloud=()=>{let L=null;const cm=cmenu;cmenu=(x,y,i)=>{L=i;return null};try{X.body.querySelector('.xmore').click()}finally{cmenu=cm}L.find(r=>r&&r[0]=='Add a cloud…')[1]()};   /* (1.6.5: from the ⋯ menu, once there is a cloud) */
  const ready=()=>!!X.body.querySelector('.xc table')&&!/Loading…/.test(X.body.querySelector('.xc').textContent);
  const rows=()=>[...X.body.querySelectorAll('.xc tr[data-k^="R:"]')].map(r=>r.dataset.k.slice(2)).sort().join();
  const empty=()=>(X.body.querySelector('.xc .xempty')||{}).textContent||'',stat=()=>X.body.querySelector('.stat').textContent,ad=()=>X.body.querySelector('.ad').value;
@@ -39,7 +39,7 @@ const STEPS = String.raw`(function(){
   const r=addW().el.getBoundingClientRect();return[r.left,r.top,r.width,r.height].map(Math.round)};
  window.__cl164=async function(){const C=[],ok=(n,c,d)=>C.push([n,!!c,c?'':JSON.stringify(d===undefined?null:d).slice(0,700)]);try{
   await __cl164files();await exp();let s=side();
-  ok('1. File Explorer\'s sidebar has Cloud: the account\'s two clouds by name, and Add a cloud…; nothing opened by itself',s.join('|')=='Home cloud|NAS|Add a cloud…'&&[...X.body.querySelectorAll('.xsh')].some(h=>h.textContent=='Cloud')&&!(await calls('cloud/open')).length,s);
+  ok('1. File Explorer\'s sidebar has Cloud: the account\'s two clouds by name; nothing opened by itself',s.join('|')=='Home cloud|NAS'&&[...X.body.querySelectorAll('.xsh')].some(h=>h.textContent=='Cloud')&&!(await calls('cloud/open')).length,s);
   sideOf(ID1).click();let r=await until(()=>ad()==HC&&/^Connecting/.test(empty()));
   ok('2. a click opens it (POST cloud/open) and shows its folder at once: "Connecting to Home cloud…" until rudolfd says it is ready',r&&(await calls('cloud/open')).length==1&&empty()=='Connecting to Home cloud…'&&(await until(()=>side()[0]=='Home cloud (connecting…)⏏')),{ad:ad(),empty:empty(),side:side()});
   await T({set:{[ID1]:{state:'ready'}}});ev({a:'state',id:ID1});r=await until(()=>ready()&&rows()=='Documents,Photos,notes.txt');
@@ -60,7 +60,7 @@ const STEPS = String.raw`(function(){
   ok('10. the server refuses the password while open: the window goes home and says to remove it and add it again; the sidebar says so',r&&stat()=='The password for NAS is not right any more: remove it and add it again.'&&(await until(()=>side()[1]=='NAS (could not be opened)')),{stat:stat(),side:side()});
   await T({full:true});sideOf(ID1).click();r=await until(()=>/Too many/.test(stat()));
   ok('11. too many open already: rudolfd\'s reason said',r&&stat()=='Too many clouds are open: close one first.',stat());await T({full:false});
-  addRow().click();r=await until(()=>addW());kind('webdav');type('.clurl','http://dav.example.com/files/');type('.cluser','ann');type('.clpw','wrong one');aq('.clgo').click();
+  addCloud();r=await until(()=>addW());kind('webdav');type('.clurl','http://dav.example.com/files/');type('.cluser','ann');type('.clpw','wrong one');aq('.clgo').click();
   r=await until(()=>/https:\/\//.test(amsg()));
   ok('12. Add a cloud…, a WebDAV folder at a plain http address: rudolfd\'s words, nothing kept',r&&amsg()=='Use an address that starts with https://: a password sent over plain http can be read by anyone on the way.'&&(await calls('cloud/add')).length==1,amsg());
   type('.clurl','https://dav.example.com/files/');type('.clname','Work files');aq('.clgo').click();r=await until(()=>/password is not right/.test(amsg()));
@@ -68,12 +68,12 @@ const STEPS = String.raw`(function(){
   type('.clpw','right horse');aq('.clgo').click();r=await until(()=>!addW()&&side().includes('Work files'));
   const ad1=(await calls('cloud/add')).pop();
   ok('14. ...the right one: added (its address and name in the request), the window closed, the cloud in the sidebar; no password in the page\'s storage',r&&/url=https%3A%2F%2Fdav\.example\.com%2Ffiles%2F&name=Work%20files/.test(ad1[2])&&!/right horse|wrong one/.test(JSON.stringify(Object.entries(localStorage))),{side:side(),q:ad1&&ad1[2]});
-  addRow().click();await until(()=>addW());kind('nextcloud');type('.clurl','plain.example.com');aq('.clgo').click();r=await until(()=>/not a Nextcloud/.test(amsg()));
+  addCloud();await until(()=>addW());kind('nextcloud');type('.clurl','plain.example.com');aq('.clgo').click();r=await until(()=>/not a Nextcloud/.test(amsg()));
   ok('15. Nextcloud at a server that has none: rudolfd\'s words',r&&amsg()=='plain.example.com is not a Nextcloud server (it has no Nextcloud sign-in).',amsg());
   type('.clurl','cloud2.example.org');type('.clname','');aq('.clgo').click();r=await until(()=>OPENED.length&&(calls('cloud/login').then(c=>c.filter(x=>x[0]=='GET').length>=1)));
   const nOpen=OPENED.slice(-1)[0];await T({granted:true});r=r&&await until(()=>!addW()&&side().includes('cloud2.example.org'),9000);
   ok('16. Nextcloud: the sign-in address opened in Oracle, rudolfd asked every 2 s while the window waits, then added and listed',r&&nOpen=='https://cloud2.example.org/index.php/login/v2/flow/abc123',{opened:OPENED,side:side()});
-  await T({granted:false,expired:true});addRow().click();await until(()=>addW());kind('nextcloud');type('.clurl','https://cloud3.example.org');aq('.clgo').click();r=await until(()=>/too long/.test(amsg()),9000);
+  await T({granted:false,expired:true});addCloud();await until(()=>addW());kind('nextcloud');type('.clurl','https://cloud3.example.org');aq('.clgo').click();r=await until(()=>/too long/.test(amsg()),9000);
   const sa=r&&aq('.clgo').textContent;
   ok('16b. ...a sign-in that took too long: rudolfd\'s words, and Start again',r&&amsg()=='The sign-in took too long: start it again.'&&sa=='Start again',{m:amsg(),b:sa});
   addW().close();await T({expired:false});
