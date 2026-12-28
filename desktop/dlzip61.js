@@ -56,18 +56,18 @@ async function dlZipWin(path){const nm=path.at(-1),z=dlzOf(path);
  tx.onclick=()=>dlZipTo(path);
  q('.dlzo').onclick=()=>arcOpenAnother(W);   /* (1.6.5, track A2 item 11: one window, arcone165.js) */
  let j;try{j=await rd('dl/zip?'+dlzQ(z))}catch(e){stat.textContent=/not a ZIP|^This archive |^This is one part /.test(e.message)?e.message:'This archive could not be read ('+e.message+').';return W}
- const items=j.items||[],files=items.filter(x=>!x.dir),t=document.createElement('table');
- t.innerHTML=ttUi`<thead><tr><th>Name</th><th style="text-align:right">Size</th></tr></thead><tbody></tbody>`;const tb=t.querySelector('tbody');
- items.slice(0,3000).forEach(x=>{const r=tb.insertRow(),a=r.insertCell(),b=r.insertCell();a.textContent=(x.dir?'📁 ':'📄 ')+arcShown(x.name);b.style.textAlign='right';b.textContent=x.dir?'':fmtB(x.size)});
- list.textContent='';list.appendChild(t);
+ const items=j.items||[],files=items.filter(x=>!x.dir);
+ /* (1.6.5, track A2 item 13) a tree, sorted, filtered, ticks counted (arctree165.js; up to 3,000 rows drawn, the rest folded or filtered
+    into view); the totals in the title */
+ const T=arcTree(W,list,items,{ck:'dlzck',can:x=>dlzNameOk(x.name)});arcTitle(W,nm,+(z.i&&z.i.s)||0,j.bytes||0);
  const nf=j.more?j.total-items.filter(x=>x.dir).length:files.length;
- stat.textContent=`${nf.toLocaleString()} file(s), ${fmtB(j.bytes||0)} unpacked, in ${nm}`+(j.more||items.length>3000?` (the first ${Math.min(3000,items.length).toLocaleString()} of ${j.total.toLocaleString()} entries are shown; Extract here unpacks them all)`:'');
+ stat.textContent=`${nf.toLocaleString()} file(s), ${fmtB(j.bytes||0)} unpacked, in ${nm}`+(j.more?` (the first ${items.length.toLocaleString()} of ${j.total.toLocaleString()} entries are listed; Extract here unpacks them all)`:'');
  /* 1.6.3 Part 26, item 6: a damaged archive is named as damaged before anything is written, and not offered for extraction (rudolfd
     tests archives up to 128 MB as it lists them; a larger one is tested as it is extracted, which then stops and keeps nothing) */
  if(j.damaged!=null){const k=+j.damaged||0,w=String(j.damagedNames||'');
   stat.textContent=`This archive is damaged: ${k?k.toLocaleString()+' file(s) in it fail their checksum'+(w?' ('+w+')':''):'it could not be read to its end'}. It cannot be extracted; download it again.`;
-  stat.style.color='#b91c1c';dlzOneWin(W,path,z,items,false);return W}
- bx.disabled=tx.disabled=false;dlzOneWin(W,path,z,items,true);return W}   /* (1.6.5, track A2 item 11: ticks, Extract selected, Preview) */
+  stat.style.color='#b91c1c';dlzOneWin(W,path,z,items,false,T);return W}
+ bx.disabled=tx.disabled=false;dlzOneWin(W,path,z,items,true,T);return W}   /* (1.6.5, track A2 item 11: ticks, Extract selected, Preview) */
 /* Extract here */
 /* (1.6.5, track A2 item 11) names: Extract selected -- only those files of it, sent as the request's body, one a line */
 async function dlZipExtract(path,into,same,names){const nm=path.at(-1),z=dlzOf(path),parent=path.slice(0,-1),acct=!!(z&&z.acct);

@@ -35,14 +35,11 @@ async function dlzPeek(z,name,len){const r=await rd('dl/zip?'+dlzQ(z)+'&entry='+
 /* a name a request may carry: one line, never a folder (rudolfd refuses the others; said here first) */
 const dlzNameOk=n=>typeof n=='string'&&n!==''&&!/[\x00-\x1f\x7f]/.test(n)&&!/\/$/.test(n);
 /* the disk's window: the files' ticks, Extract selected, Preview and Open…, added to the list dlZipWin draws (items: dl/zip's own) */
-function dlzOneWin(W,path,z,items,ok){const q=s=>W.body.querySelector(s),stat=q('.dlzs'),es=q('.dlzes'),pv=q('.dlzpv'),nm=path.at(-1);
- const rows=[...W.body.querySelectorAll('.dlzl tbody tr')],ticked=()=>[...W.body.querySelectorAll('.dlzl input.dlzck:checked')].map(c=>items[+c.dataset.i]);
- rows.forEach((r,i)=>{const x=items[i],c=r.insertCell(0);if(!x||x.dir||!dlzNameOk(x.name))return;
-  const k=document.createElement('input');k.type='checkbox';k.className='dlzck';k.dataset.i=i;k.setAttribute('aria-label','Select '+arcShown(x.name));c.appendChild(k);
-  r.ondblclick=e=>{if(e.target==k||!ok)return;peek(x)}});
- const hd=W.body.querySelector('.dlzl thead tr');if(hd)hd.insertBefore(document.createElement('th'),hd.firstChild);
+/* (1.6.5, track A2 item 13: the list is arctree165.js's now -- T: its ticks, Enter and double-click) */
+function dlzOneWin(W,path,z,items,ok,T){const q=s=>W.body.querySelector(s),stat=q('.dlzs'),es=q('.dlzes'),pv=q('.dlzpv'),nm=path.at(-1);
+ const ticked=()=>T.ticked();
  const sync=()=>{const t=ticked();es.disabled=!ok||!t.length;pv.disabled=!ok||t.length!=1};
- W.body.querySelector('.dlzl').addEventListener('change',e=>{if(e.target&&e.target.classList.contains('dlzck'))sync()});
+ T.onChange=sync;T.onOpen=x=>{if(ok)peek(x)};T.onEnter=()=>{if(!ok)return;const t=ticked();if(!t.length)return stat.textContent='Tick the files to extract.';dlZipExtract(path,null,null,t.map(x=>x.name))};
  const peek=x=>arcPeek(nm,x.name,x.size,len=>dlzPeek(z,x.name,len));
  pv.onclick=()=>{const t=ticked();if(t.length!=1)return stat.textContent='Tick one file to preview it.';peek(t[0])};
  es.onclick=()=>{const t=ticked();if(!t.length)return stat.textContent='Tick the files to extract.';dlZipExtract(path,null,null,t.map(x=>x.name))};
