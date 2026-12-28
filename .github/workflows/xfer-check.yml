@@ -60,6 +60,8 @@
 #           rudolfd's own code answering on real file systems (iso/qt/host/xswap165_t.sh)
 #           what lost files in a copy or a move (item 7 j): xlost165_t.js, xlost165_ci.py, native/xlost165_t.js, and rudolfd's own answers with the page's
 #           steps against them, on ext4, FAT and NTFS (iso/qt/host/xlost165_t.sh)
+#           a long copy paused and gone on with (item 8, desktop/xpause165.js): xpause165_t.js, xpause165_ci.py, native/xpause165_t.js, and with rudolfd's
+#           own code answering (iso/qt/host/xpause165_t.sh)
 #   1.6.1 Part 28, File Explorer to the desktop: the page (iso/qt/shell2/explorer-desk161_t.js), Lite (xdrag61_ci.py), and the native
 #           desktop (rudolf-native, iso/qt/host/xdesk161_t.sh, compared with Standard's page: iso/qt/native/explorer-desk161_std.js)
 name: File Explorer transfers check
@@ -80,6 +82,7 @@ on:
       'desktop/xsame165.js', 'iso/qt/shell2/xsame165_steps.js', 'iso/qt/shell2/xsame165_t.js', 'iso/qt/shell2/hidkeep165_t.js', 'iso/qt/webkit/xsame165_ci.py', 'iso/qt/native/xsame165_t.js', 'iso/qt/host/fixtures/xsame_rd.py', 'iso/qt/host/homeapi_t.sh', 'iso/sys/rudolfd-home.inc',
       'desktop/xswap165.js', 'iso/qt/shell2/xswap165_steps.js', 'iso/qt/shell2/xswap165_t.js', 'iso/qt/webkit/xswap165_ci.py', 'iso/qt/native/xswap165_t.js', 'iso/qt/host/xswap165_t.sh', 'iso/qt/host/fixtures/fsreal.c', 'iso/sys/rudolfd-trash.inc',
       'desktop/xlist165.js', 'desktop/core25.js', 'desktop/styles25.css', 'iso/qt/shell2/xlist165_steps.js', 'iso/qt/shell2/xlist165_t.js', 'iso/qt/webkit/xlist165_ci.py', 'iso/qt/native/xlist165_t.js', 'iso/qt/host/fixtures/xlist_rd.py',
+      'desktop/xpause165.js', 'desktop/rest61.js', 'iso/qt/shell2/xpause165_steps.js', 'iso/qt/shell2/xpause165_t.js', 'iso/qt/webkit/xpause165_ci.py', 'iso/qt/native/xpause165_t.js', 'iso/qt/host/xpause165_t.sh',
       'iso/qt/shell2/xlost165_steps.js', 'iso/qt/shell2/xlost165_t.js', 'iso/qt/webkit/xlost165_ci.py', 'iso/qt/native/xlost165_t.js', 'iso/qt/host/xlost165_t.sh', 'iso/qt/host/fixtures/race_shim.c', 'iso/qt/host/fixtures/fsreal.c', 'desktop/doctabs59.js',
       'desktop/xkeys165.js', 'desktop/apps25b.js', 'iso/qt/shell2/xkeys165_steps.js', 'iso/qt/shell2/xkeys165_t.js', 'iso/qt/webkit/xkeys165_ci.py', 'iso/qt/native/xkeys165_t.js',
       'desktop/xbar165.js', 'desktop/scan62.js', 'iso/qt/shell2/xbar165_steps.js', 'iso/qt/shell2/xbar165_t.js', 'iso/qt/webkit/xbar165_ci.py', 'iso/qt/native/xbar165_t.js',
@@ -416,6 +419,14 @@ jobs:
         run: |
           Xvfb :84 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
           mkdir -p xlost-lite && cd xlost-lite && DISPLAY=:84 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xlost165_ci.py ../rudolf-webkit
+      - name: A long copy paused, on the Lite desktop (1.6.5 Part 18, item 8)
+        if: always()
+        run: |
+          Xvfb :107 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p xpause-lite && cd xpause-lite && DISPLAY=:107 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/xpause165_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xpause165-lite, retention-days: 7, path: xpause-lite, if-no-files-found: ignore}
       - name: A name that is there already on the Lite desktop, the steps Chromium takes (1.6.5 Part 18, item 7)
         if: always()
         run: |
@@ -649,7 +660,7 @@ jobs:
   xlost:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - name: Chromium (Playwright's), and the drives' file systems
@@ -664,6 +675,15 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xlost165-page, retention-days: 7, path: xlost-pics, if-no-files-found: ignore}
+      - name: A long copy paused and gone on with, Trusted Types enforced (1.6.5 Part 18, item 8)
+        if: always()
+        run: node iso/qt/shell2/xpause165_t.js "" $PWD/xpause-pics
+      - name: The same, rudolfd's own code answering, on ext4
+        if: always()
+        run: sudo env "PATH=$PATH" NODE_PATH=$PWD/node_modules PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright sh iso/qt/host/xpause165_t.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: xpause165-page, retention-days: 7, path: xpause-pics, if-no-files-found: ignore}
   native-xsame:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
@@ -682,6 +702,9 @@ jobs:
       - name: What lost files in a copy or a move, on the native desktop (1.6.5 Part 18, item 7 j)
         if: always()
         run: mkdir -p out/xlost && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xlost165_t.js SAME_PORT=8811 SAME_DSP=:96 sh iso/qt/native/same_t.sh $PWD/out/xlost
+      - name: A long copy paused, on the native desktop (1.6.5 Part 18, item 8)
+        if: always()
+        run: mkdir -p out/xpause && NODE_PATH=$PWD/node_modules SAME_SCRIPT=xpause165_t.js SAME_PORT=8817 SAME_DSP=:106 sh iso/qt/native/same_t.sh $PWD/out/xpause
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xsame165-native, retention-days: 7, path: out}

@@ -1,0 +1,321 @@
+/*
+ * native-comp.inc - the native desktop's compositor (1.6.5, docs/plan-1.6.5.md Part 11; the design: docs/compositor-1.6.5.md). Included by
+ * native-compsw.inc, twice: near the top of rudolf-native.c for its names, before main() for the rest; nothing at all while compswitch.h's
+ * COMP_CORE is 0. Two halves that share one page of memory and two eventfds:
+ *   - the desktop's half (comp_lock, comp_drawn, comp_unlock): which windows may be seen while the computer is locked;
+ *   - comp_body(): the compositor, in a process of its own (compguard.h), with its own connection to the X server. Every window that is a
+ *     child of the root is kept off the screen by the X server; the screen is put together from their pictures on Composite's overlay, only
+ *     where something changed that can be seen, once a refresh, and not at all while nothing changes.
+ * The rule for the lock: from comp_lock() on, a window that is not on the desktop's list is never painted, whatever lies where.
+ * No picture is ever read: the X server is told what to draw from what. Nothing here takes a message from another program, and of the
+ * others' windows only sizes, shapes and the order are looked at.
+ * libxcb is looked up when the compositor starts (it is loaded already: Xlib's own), and the few requests of Composite, Damage, Fixes, Shape
+ * and Present are written out below: no library more in the image, none more loaded, and the program links as before. GPL-2.0-or-later.
+ */
+#ifndef NC_NAMES
+#define NC_NAMES
+static void comp_lock(void); static void comp_drawn(void); static void comp_unlock(void); static void comp_listed(void); static int comp_hid(Window w);
+#else
+#include <cairo/cairo-xcb.h>
+#include <poll.h>
+#include <sched.h>
+#include <stdatomic.h>
+#include <sys/eventfd.h>
+#include <sys/sysinfo.h>
+#include <sys/uio.h>
+#include <xcb/render.h>
+#include <xcb/xcb.h>
+#include <xcb/xcbext.h>
+
+#define NC_LIST 24               /* windows on the desktop's list */
+#define NC_LOCK_MS 500           /* the lock waits so long for its first picture; then the compositor is ended */
+#define NC_SLOW_MS 25            /* the middle one of NC_SLOW_N paints looked at, one in eight: slower than this, it ends itself */
+#define NC_SLOW_N 15
+typedef struct {
+	atomic_uint seq, ack;  /* seq: odd while the desktop writes the list, else what was said last; ack: what the screen shows */
+	int locked, n; uint32_t win[NC_LIST];
+} NcShared;
+static NcShared *NC; static int NC_WAKE = -1, NC_ACK = -1;
+
+/* ------------------------------------------------------------------ the desktop's half */
+static int NC_LK = 1; static gulong NC_HOOK;   /* (counts as locked until cs_begin() has looked) */
+static void comp_wake(int fd) { uint64_t one = 1; while (write(fd, &one, sizeof one) < 0 && errno == EINTR) {} }
+/* the list, from the desktop's own variables: never from a title or a property, which any program can set. The lock screen, the other monitors'
+   covers, and what is shown over them today; the magnifier too, which then leaves out what is not on the list (mag_draw) */
+static int comp_list(uint32_t *w)
+{
+	GtkWidget *const o[] = {SIGN, PWR, SHWIN, DLBAN, DLASK, RMBAR, RMASK, OWIN, VCWIN, MAG_ON ? MAGW : NULL, MON[1].cov, MON[2].cov}; int n = 0;
+	G_STATIC_ASSERT(G_N_ELEMENTS(MON) == 3); G_STATIC_ASSERT(G_N_ELEMENTS(o) + G_N_ELEMENTS(VFW) <= NC_LIST);
+	for (size_t i = 0; i < G_N_ELEMENTS(o); i++) if (o[i] && gtk_widget_get_window(o[i])) w[n++] = (uint32_t)GDK_WINDOW_XID(gtk_widget_get_window(o[i]));
+	for (size_t i = 0; i < G_N_ELEMENTS(VFW); i++) if (VFW[i]) w[n++] = (uint32_t)VFW[i];
+	return n;
+}
+static void comp_say(void)
+{
+	if (!NC) return; unsigned s = atomic_load(&NC->seq); atomic_store(&NC->seq, s + 1);
+	NC->locked = NC_LK; NC->n = comp_list(NC->win); atomic_store(&NC->seq, s + 2); if (CS_ON) comp_wake(NC_WAKE);
+}
+/* a window of the desktop's own made while locked: on the list before it is shown (GTK makes the X window, "realize", and shows it after) */
+static gboolean comp_made(GSignalInvocationHint *h, guint n, const GValue *v, gpointer d) { (void)h; (void)n; (void)d; if (NC_LK && GTK_IS_WINDOW(g_value_get_object(v))) comp_say(); return TRUE; }
+static void comp_listed(void) { if (NC_LK) comp_say(); }
+static int comp_hid(Window w)
+{
+	if (!CS_ON || !NC_LK) return 0; uint32_t l[NC_LIST]; int n = comp_list(l); for (int i = 0; i < n; i++) if (l[i] == w) return 0;
+	return 1;
+}
+static gboolean comp_late(gpointer d) { (void)d; if (CS_ON) cs_fail(CW_HANG); return G_SOURCE_REMOVE; }
+/* waits until the screen shows what was said last, and no more. A compositor that does not get there in time is ended, and the X server has
+   the screen again (the lock screen as it is without a compositor) */
+static void comp_wait(void)
+{
+	if (!NC || !CS_ON || !CG_SH->took) return;   /* (it has not taken the screen: when it does, it reads the list first) */
+	unsigned s = atomic_load(&NC->seq); gint64 end = g_get_monotonic_time() + NC_LOCK_MS * 1000;
+	while (atomic_load(&NC->ack) != s) {
+		gint64 left = end - g_get_monotonic_time(); struct pollfd p = { NC_ACK, POLLIN, 0 }; uint64_t v;
+		if (left <= 0) { cg_tell(CS_FD, 'X'); p.fd = CS_FD; poll(&p, 1, 300); CG_SH->took = 0; g_idle_add(comp_late, NULL); return; }   /* (ended first; what is said about it comes after the lock screen) */
+		if (poll(&p, 1, (int)(left / 1000) + 1) > 0 && read(NC_ACK, &v, sizeof v) < 0 && errno != EAGAIN && errno != EINTR) return;
+	}
+}
+/* locked, or signed out: only the list from here on */
+static void comp_lock(void) { NC_LK = 1; comp_say(); comp_wait(); }
+/* the lock screen has been drawn (lock_drawn): on the screen too before the computer is put to sleep */
+static void comp_drawn(void) { comp_say(); comp_wait(); }
+static void comp_unlock(void) { NC_LK = 0; comp_say(); }
+/* before the first process is forked (cs_early) */
+static int comp_share(void)
+{
+	void *m = mmap(NULL, sizeof *NC, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); if (m == MAP_FAILED) return -1;
+	NC_WAKE = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK); NC_ACK = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK); if (NC_WAKE < 0 || NC_ACK < 0) return -1;
+	NC = m; NC->locked = 1; return 0;
+}
+/* before each start: what it reads first */
+static void comp_ready(int first)
+{
+	if (first) { NC_LK = lock_on(); return; }
+	if (!NC_HOOK) NC_HOOK = g_signal_add_emission_hook(g_signal_lookup("realize", GTK_TYPE_WIDGET), 0, comp_made, NULL, NULL);
+	atomic_store(&NC->ack, 0); comp_say();
+}
+
+/* ------------------------------------------------------------------ the X server, for the compositor's process alone */
+#define NC_XCB(F) F(xcb_connect) F(xcb_connection_has_error) F(xcb_get_setup) F(xcb_setup_roots_iterator) F(xcb_generate_id) F(xcb_send_request) F(xcb_wait_for_reply) \
+	F(xcb_get_extension_data) F(xcb_poll_for_event) F(xcb_poll_for_queued_event) F(xcb_request_check) F(xcb_flush) F(xcb_get_file_descriptor) F(xcb_change_window_attributes) \
+	F(xcb_create_pixmap_checked) F(xcb_free_pixmap) F(xcb_create_gc) F(xcb_copy_area) F(xcb_grab_server) F(xcb_ungrab_server) F(xcb_query_tree) F(xcb_query_tree_reply) \
+	F(xcb_query_tree_children) F(xcb_query_tree_children_length) F(xcb_get_window_attributes) F(xcb_get_window_attributes_reply) F(xcb_get_geometry) F(xcb_get_geometry_reply) \
+	F(xcb_get_input_focus) F(xcb_get_input_focus_reply) F(xcb_get_selection_owner) F(xcb_get_selection_owner_reply) F(xcb_intern_atom) F(xcb_intern_atom_reply) \
+	F(xcb_screen_allowed_depths_iterator) F(xcb_depth_next) F(xcb_depth_visuals_iterator) F(xcb_visualtype_next)
+#define F(n) static __typeof__(n) *p_##n;
+NC_XCB(F)
+#undef F
+static int nc_load(void)
+{
+	void *h = dlopen("libxcb.so.1", RTLD_NOW | RTLD_LOCAL); if (!h) return -1;
+#define F(n) if (!(p_##n = (__typeof__(p_##n))dlsym(h, #n))) return -1;
+	NC_XCB(F)
+#undef F
+	return 0;
+}
+static xcb_connection_t *C; static xcb_screen_t *CSC; static xcb_window_t CROOT, NOV;
+static xcb_extension_t X_COMP = { "Composite", 0 }, X_DMG = { "DAMAGE", 0 }, X_FIX = { "XFIXES", 0 }, X_SHP = { "SHAPE", 0 }, X_PRE = { "Present", 0 };
+/* one request of an extension: its number and what follows the first four bytes (numbers of 32 bits; the protocols' own layouts) */
+static unsigned nc_req(xcb_extension_t *x, int op, int reply, int flags, const void *b, size_t n)
+{
+	uint8_t h[4] = {0}; struct iovec v[5]; memset(v, 0, sizeof v); v[2].iov_base = h; v[2].iov_len = 4; v[3].iov_base = (void *)(uintptr_t)b; v[3].iov_len = n;
+	xcb_protocol_request_t r = { 2, x, (uint8_t)op, (uint8_t)!reply }; return p_xcb_send_request(C, flags, v + 2, &r);
+}
+#define NC_REQ(x, op, ...) nc_req(&x, op, 0, 0, (const uint32_t[]){ __VA_ARGS__ }, sizeof((const uint32_t[]){ __VA_ARGS__ }))
+#define NC_ASK(x, op, ...) nc_req(&x, op, 1, 0, (const uint32_t[]){ __VA_ARGS__ }, sizeof((const uint32_t[]){ __VA_ARGS__ }))
+static uint32_t *nc_reply(unsigned seq) { return p_xcb_wait_for_reply(C, seq, NULL); }
+static void nc_void_err(unsigned seq, int *bad) { xcb_generic_error_t *e = p_xcb_request_check(C, (xcb_void_cookie_t){ seq }); if (e) { *bad = 1; free(e); } }
+static uint32_t nc_region(int n, const xcb_rectangle_t *q)
+{
+	static uint32_t b[1 + 2 * 1024]; if (n > 1024) n = 1024; b[0] = p_xcb_generate_id(C); if (n) memcpy(b + 1, q, (size_t)n * sizeof *q);
+	nc_req(&X_FIX, 5, 0, 0, b, 4 + (size_t)n * sizeof *q); return b[0];
+}
+static void nc_region_free(uint32_t r) { NC_REQ(X_FIX, 10, r); }
+static xcb_visualtype_t *nc_visual(xcb_visualid_t v)
+{
+	for (xcb_depth_iterator_t d = p_xcb_screen_allowed_depths_iterator(CSC); d.rem; p_xcb_depth_next(&d))
+		for (xcb_visualtype_iterator_t i = p_xcb_depth_visuals_iterator(d.data); i.rem; p_xcb_visualtype_next(&i)) if (i.data->visual_id == v) return i.data;
+	return NULL;
+}
+
+/* ------------------------------------------------------------------ the windows, in the X server's own order */
+typedef struct NcWin { xcb_window_t id; int x, y, w, h, bw; unsigned map : 1, known : 1, draws : 1, argb : 1, hurt : 1, shape_old : 1, none : 1; xcb_visualid_t vis; uint32_t dmg; xcb_pixmap_t pix;
+	cairo_surface_t *cs; cairo_region_t *shape; struct NcWin *up, *down; unsigned rq[3]; } NcWin;   /* (known: its kind asked for; draws: it has a picture; none: it could not be had) */
+static NcWin *NBOT, *NTOP; static int NW, NH, NLOCK, NLN, NPEND, NTIMER, NNEW; static uint32_t NLW[NC_LIST], NSEEN, NSERIAL; static xcb_pixmap_t BACK; static cairo_surface_t *BCS;
+static xcb_gcontext_t NGC; static cairo_region_t *DIRT; static uint8_t EV_DMG, EV_SHP, OP_PRE; static int NSTAT = -1; static unsigned NPAINTS, NBUFS, NFELL;   /* (the tests' view: with RUDOLF_NATIVE_STATE only) */
+static double NSENT, NTOOK[NC_SLOW_N]; static int NTN, NHAVE_PRE;
+static double nc_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+static NcWin *nc_find(xcb_window_t w) { for (NcWin *p = NTOP; p; p = p->down) if (p->id == w) return p; return NULL; }
+static int nc_may(const NcWin *p) { if (!NLOCK) return 1; for (int i = 0; i < NLN; i++) if (NLW[i] == p->id) return 1; return 0; }   /* THE RULE */
+static cairo_region_t *nc_reg(const NcWin *p)
+{
+	cairo_rectangle_int_t r = { p->x, p->y, p->w + 2 * p->bw, p->h + 2 * p->bw }; cairo_region_t *g = cairo_region_create_rectangle(&r); if (!p->shape) return g;
+	cairo_region_translate(g, -p->x - p->bw, -p->y - p->bw); cairo_region_intersect(g, p->shape); cairo_region_translate(g, p->x + p->bw, p->y + p->bw); return g;
+}
+static void nc_dirt(const NcWin *p) { if (!p->map || (p->known && !p->draws) || !nc_may(p)) return; cairo_region_t *g = nc_reg(p); cairo_region_union(DIRT, g); cairo_region_destroy(g); }
+static void nc_dirt_all(void) { cairo_rectangle_int_t r = { 0, 0, NW, NH }; cairo_region_union_rectangle(DIRT, &r); }
+static void nc_clean(void) { cairo_region_destroy(DIRT); DIRT = cairo_region_create(); }
+static void nc_let_go(NcWin *p) { if (p->cs) { cairo_surface_finish(p->cs); cairo_surface_destroy(p->cs); p->cs = NULL; } if (p->pix) { p_xcb_free_pixmap(C, p->pix); p->pix = 0; } p->none = 0; }
+static void nc_out(NcWin *p) { if (p->down) p->down->up = p->up; else NBOT = p->up; if (p->up) p->up->down = p->down; else NTOP = p->down; p->up = p->down = NULL; }
+static void nc_above(NcWin *p, NcWin *s) { p->down = s; p->up = s ? s->up : NBOT; if (p->up) p->up->down = p; else NTOP = p; if (s) s->up = p; else NBOT = p; }
+static NcWin *nc_new(xcb_window_t w) { if (w == NOV || nc_find(w)) return NULL; NcWin *p = calloc(1, sizeof *p); if (!p) _exit(CG_X_MEMORY); p->id = w; nc_above(p, NTOP); return p; }
+static void nc_forget(NcWin *p, int gone) { nc_dirt(p); nc_let_go(p); if (p->dmg && !gone) NC_REQ(X_DMG, 2, p->dmg); if (p->shape) cairo_region_destroy(p->shape); nc_out(p); free(p); }
+
+/* what is not known yet of the windows that are shown: their kind, their shape, their picture. All asked in one go; each answer waited for once */
+static void nc_learn(void)
+{
+	if (!NNEW) return; NNEW = 0; int any = 0;
+	for (NcWin *p = NBOT; p; p = p->up) if (p->map && !p->known) { any = 1; p->rq[0] = p_xcb_get_window_attributes(C, p->id).sequence; p->rq[1] = p_xcb_get_geometry(C, p->id).sequence; }
+	if (any) for (NcWin *p = NBOT; p; p = p->up) if (p->map && !p->known) {
+		xcb_get_window_attributes_reply_t *a = p_xcb_get_window_attributes_reply(C, (xcb_get_window_attributes_cookie_t){ p->rq[0] }, NULL); xcb_get_geometry_reply_t *g = p_xcb_get_geometry_reply(C, (xcb_get_geometry_cookie_t){ p->rq[1] }, NULL);
+		p->known = 1; if (a && g && a->_class == XCB_WINDOW_CLASS_INPUT_OUTPUT) { p->draws = 1; p->vis = a->visual; p->argb = g->depth == 32; p->dmg = p_xcb_generate_id(C); p->shape_old = 1;
+			NC_REQ(X_DMG, 1, p->dmg, p->id, 3 /* told once, until looked at */); NC_REQ(X_SHP, 6, p->id, 1); } free(a); free(g); }
+	any = 0; for (NcWin *p = NBOT; p; p = p->up) if (p->map && p->draws && p->shape_old) { any = 1; p->rq[0] = NC_ASK(X_SHP, 5, p->id); p->rq[1] = NC_ASK(X_SHP, 8, p->id, 0); }
+	if (any) for (NcWin *p = NBOT; p; p = p->up) if (p->map && p->draws && p->shape_old) {
+		uint8_t *e = (uint8_t *)nc_reply(p->rq[0]); uint32_t *r = nc_reply(p->rq[1]); p->shape_old = 0; if (p->shape) { cairo_region_destroy(p->shape); p->shape = NULL; }
+		if (e && r && e[8]) { p->shape = cairo_region_create(); xcb_rectangle_t *q = (xcb_rectangle_t *)(r + 8); uint32_t n = r[2]; if (n > r[1] / 2) n = r[1] / 2;
+			for (uint32_t i = 0; i < n; i++) { cairo_rectangle_int_t c = { q[i].x, q[i].y, q[i].width, q[i].height }; cairo_region_union_rectangle(p->shape, &c); } }
+		free(e); free(r); nc_dirt(p); }
+	any = 0; for (NcWin *p = NBOT; p; p = p->up) if (p->map && p->draws && !p->pix && !p->none && nc_may(p)) { any = 1; p->pix = p_xcb_generate_id(C); p->rq[2] = nc_req(&X_COMP, 6, 0, XCB_REQUEST_CHECKED, (const uint32_t[]){ p->id, p->pix }, 8); }
+	if (any) for (NcWin *p = NBOT; p; p = p->up) if (p->map && p->draws && p->pix && !p->cs) {
+		int bad = 0; nc_void_err(p->rq[2], &bad); xcb_visualtype_t *v = bad ? NULL : nc_visual(p->vis); if (v) p->cs = cairo_xcb_surface_create(C, p->pix, v, p->w + 2 * p->bw, p->h + 2 * p->bw);
+		if (!p->cs || cairo_surface_status(p->cs)) { if (bad) p->pix = 0; nc_let_go(p); p->none = 1; } }   /* (gone or hidden meanwhile: its event is on the way) */
+}
+static int nc_shown(const NcWin *p) { return p->map && p->cs && nc_may(p); }
+static void nc_event(xcb_generic_event_t *e)
+{
+	if (e->response_type & 0x80) return;   /* (sent by a program, not by the X server: any could say a window has gone) */
+	int t = e->response_type; NcWin *p;
+	if (!t) { xcb_generic_error_t *r = (void *)e; if (r->resource_id == BACK || r->resource_id == NOV) { fprintf(stderr, "rudolf-native: compositor: X error %d for its own picture\n", r->error_code); _exit(1); } return; }   /* (a window's: gone meanwhile) */
+	if (t == EV_DMG) { if ((p = nc_find(((uint32_t *)e)[1]))) p->hurt = 1; return; }
+	if (t == EV_SHP) { if (!((uint8_t *)e)[1] && (p = nc_find(((uint32_t *)e)[1]))) { nc_dirt(p); p->shape_old = 1; NNEW = 1; } return; }
+	switch (t) {
+	case XCB_CREATE_NOTIFY: { xcb_create_notify_event_t *c = (void *)e; if (c->parent == CROOT && (p = nc_new(c->window))) { p->x = c->x; p->y = c->y; p->w = c->width; p->h = c->height; p->bw = c->border_width; } break; }
+	case XCB_DESTROY_NOTIFY: if ((p = nc_find(((xcb_destroy_notify_event_t *)e)->window))) nc_forget(p, 1); break;
+	case XCB_REPARENT_NOTIFY: { xcb_reparent_notify_event_t *r = (void *)e; p = nc_find(r->window); if (r->parent != CROOT) { if (p) nc_forget(p, 0); } else if (!p && (p = nc_new(r->window))) { p->x = r->x; p->y = r->y;   /* (its size and border come with a look: X does not say them here) */
+			xcb_get_geometry_reply_t *g = p_xcb_get_geometry_reply(C, p_xcb_get_geometry(C, p->id), NULL); if (g) { p->w = g->width; p->h = g->height; p->bw = g->border_width; free(g); } } break; }
+	case XCB_MAP_NOTIFY: if ((p = nc_find(((xcb_map_notify_event_t *)e)->window)) && !p->map) { p->map = 1; NNEW = 1; nc_let_go(p); nc_dirt(p); } break;
+	case XCB_UNMAP_NOTIFY: if ((p = nc_find(((xcb_unmap_notify_event_t *)e)->window)) && p->map) { nc_dirt(p); p->map = 0; nc_let_go(p); } break;
+	case XCB_CONFIGURE_NOTIFY: { xcb_configure_notify_event_t *c = (void *)e;
+		if (c->window == CROOT) { if (c->event == CROOT && (c->width != NW || c->height != NH)) { NW = c->width; NH = c->height; BCS = (cairo_surface_destroy(BCS), NULL); } break; }   /* (another size of the screen: a new back buffer, before the next paint) */
+		if (c->event != CROOT || !(p = nc_find(c->window))) break; int size = c->width != p->w || c->height != p->h || c->border_width != p->bw, moved = c->x != p->x || c->y != p->y, order = (p->down ? p->down->id : 0) != c->above_sibling; if (!size && !moved && !order) break;
+		if (size || moved) nc_dirt(p); p->x = c->x; p->y = c->y; p->w = c->width; p->h = c->height; p->bw = c->border_width;
+		if (order) { NcWin *s = c->above_sibling ? nc_find(c->above_sibling) : NULL; if (s != p) { nc_out(p); nc_above(p, c->above_sibling && !s ? NTOP : s); } }
+		if (size) { nc_let_go(p); NNEW = 1; } nc_dirt(p); break; }
+	case XCB_CIRCULATE_NOTIFY: { xcb_circulate_notify_event_t *c = (void *)e; if (c->event == CROOT && (p = nc_find(c->window))) { nc_out(p); nc_above(p, c->place == XCB_PLACE_ON_TOP ? NTOP : NULL); nc_dirt(p); } break; }
+	case XCB_GE_GENERIC: if (((uint8_t *)e)[1] == OP_PRE && ((uint16_t *)e)[4] == 1 /* the picture is on the screen */ && ((uint32_t *)e)[5] == NSERIAL) { NPEND = 0; NTIMER = 0; } break;
+	default: break;
+	}
+}
+
+/* ------------------------------------------------------------------ painting */
+static void nc_rects(cairo_t *cr, cairo_region_t *g) { cairo_rectangle_int_t c; for (int i = 0, n = cairo_region_num_rectangles(g); i < n; i++) { cairo_region_get_rectangle(g, i, &c); cairo_rectangle(cr, c.x, c.y, c.width, c.height); } }
+static int nc_back(void)
+{
+	if (BCS) { cairo_surface_destroy(BCS); BCS = NULL; } if (BACK) p_xcb_free_pixmap(C, BACK);
+	BACK = p_xcb_generate_id(C); int bad = 0; nc_void_err(p_xcb_create_pixmap_checked(C, CSC->root_depth, BACK, CROOT, (uint16_t)NW, (uint16_t)NH).sequence, &bad); if (bad) { BACK = 0; return -1; }
+	BCS = cairo_xcb_surface_create(C, BACK, nc_visual(CSC->root_visual), NW, NH); if (cairo_surface_status(BCS)) return -1;
+	nc_clean(); nc_dirt_all(); NPEND = 0; NTIMER = 0; NTN = 0; NBUFS++; return 0;
+}
+/* DIRT without what lies wholly behind windows that hide it. From the windows' own damage, all of it asked for in one go */
+static void nc_collect(void)
+{
+	NcWin *first = NULL; for (NcWin *p = NBOT; p; p = p->up) { p->rq[0] = 0; if (!p->hurt) continue; p->hurt = 0; if (!nc_shown(p)) { NC_REQ(X_DMG, 3, p->dmg, 0, 0); continue; }
+		uint32_t r = nc_region(0, NULL); NC_REQ(X_DMG, 3, p->dmg, 0, r); p->rq[0] = NC_ASK(X_FIX, 19, r); nc_region_free(r); if (!first) first = p; }
+	for (NcWin *p = first; p; p = p->up) { if (!p->rq[0]) continue; uint32_t *r = nc_reply(p->rq[0]); if (!r) continue;
+		cairo_region_t *g = cairo_region_create(), *own = nc_reg(p); xcb_rectangle_t *q = (xcb_rectangle_t *)(r + 8);
+		for (uint32_t i = 0; i < r[1] / 2; i++) { cairo_rectangle_int_t c = { q[i].x + p->x + p->bw, q[i].y + p->y + p->bw, q[i].width, q[i].height }; cairo_region_union_rectangle(g, &c); } free(r);
+		cairo_region_intersect(g, own); cairo_region_destroy(own);
+		for (NcWin *o = p->up; o && !cairo_region_is_empty(g); o = o->up) if (nc_shown(o) && !o->argb) { cairo_region_t *w = nc_reg(o); cairo_region_subtract(g, w); cairo_region_destroy(w); }
+		cairo_region_union(DIRT, g); cairo_region_destroy(g); }
+	cairo_rectangle_int_t all = { 0, 0, NW, NH }; cairo_region_intersect_rectangle(DIRT, &all);
+}
+/* DIRT drawn into the back buffer: from the top window down, each gets the part it is the first to cover; then those parts, from the bottom up */
+static void nc_compose(void)
+{
+	static struct { NcWin *p; cairo_region_t *r; } *L; static int cap; int n = 0; cairo_region_t *rem = cairo_region_copy(DIRT);
+	for (NcWin *p = NTOP; p && !cairo_region_is_empty(rem); p = p->down) { if (!nc_shown(p)) continue; cairo_region_t *r = nc_reg(p); cairo_region_intersect(r, rem); if (cairo_region_is_empty(r)) { cairo_region_destroy(r); continue; }
+		if (n == cap) { cap = cap ? cap * 2 : 64; L = realloc(L, (size_t)cap * sizeof *L); if (!L) _exit(CG_X_MEMORY); }
+		L[n].p = p; L[n++].r = r; if (!p->argb) cairo_region_subtract(rem, r); }
+	/* black where no window is; while locked, first of all everywhere: were a window's picture refused, what the back buffer held from before must not stay */
+	cairo_region_t *blk = NLOCK ? DIRT : rem;
+	if (!cairo_region_is_empty(blk)) { cairo_t *cr = cairo_create(BCS); nc_rects(cr, blk); cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE); cairo_set_source_rgb(cr, 0, 0, 0); cairo_fill(cr); cairo_destroy(cr); }
+	while (n--) { NcWin *p = L[n].p; cairo_t *cr = cairo_create(BCS); nc_rects(cr, L[n].r); cairo_clip(cr); cairo_surface_mark_dirty(p->cs);
+		cairo_set_operator(cr, p->argb ? CAIRO_OPERATOR_OVER : CAIRO_OPERATOR_SOURCE); cairo_set_source_surface(cr, p->cs, p->x, p->y); cairo_paint(cr); cairo_destroy(cr); cairo_region_destroy(L[n].r); }
+	cairo_surface_flush(BCS); cairo_region_destroy(rem); if (cairo_surface_status(BCS)) { fprintf(stderr, "rudolf-native: compositor: %s\n", cairo_status_to_string(cairo_surface_status(BCS))); _exit(1); }
+}
+static void nc_wait(void) { free(p_xcb_get_input_focus_reply(C, p_xcb_get_input_focus(C), NULL)); }   /* (the X server has done everything asked so far) */
+static void nc_count(void) { NPAINTS++; if (NSTAT < 0) return; char b[80]; int n = snprintf(b, sizeof b, "paints %u buffers %u timer %u locked %d      \n", NPAINTS, NBUFS, NFELL, NLOCK); if (pwrite(NSTAT, b, (size_t)n, 0) < 0) NSTAT = -1; }
+/* the whole screen, now: not at the next refresh */
+static void nc_whole(void) { nc_learn(); nc_dirt_all(); nc_collect(); nc_compose(); nc_clean(); p_xcb_copy_area(C, BACK, NOV, NGC, 0, 0, 0, 0, (uint16_t)NW, (uint16_t)NH); nc_count(); }
+static int nc_by(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y; }
+static void nc_frame(void)
+{
+	double t = nc_now(); nc_learn(); nc_collect(); if (cairo_region_is_empty(DIRT)) return;
+	nc_compose(); static xcb_rectangle_t q[1024]; int n = cairo_region_num_rectangles(DIRT); cairo_rectangle_int_t c;
+	if (n > 1024) { cairo_region_get_extents(DIRT, &c); q[0] = (xcb_rectangle_t){ (int16_t)c.x, (int16_t)c.y, (uint16_t)c.width, (uint16_t)c.height }; n = 1; }
+	else for (int i = 0; i < n; i++) { cairo_region_get_rectangle(DIRT, i, &c); q[i] = (xcb_rectangle_t){ (int16_t)c.x, (int16_t)c.y, (uint16_t)c.width, (uint16_t)c.height }; }
+	nc_clean();
+	if (NHAVE_PRE && !NTIMER) { uint32_t u = nc_region(n, q), b[17] = { NOV, BACK, ++NSERIAL, 0, u, 0, 0, 0, 0, 2 /* copied, never this very buffer put on the screen: it is drawn into again */ };   /* (then the refresh: the next one) */
+		nc_req(&X_PRE, 1, 0, 0, b, sizeof b); nc_region_free(u); }
+	else for (int i = 0; i < n; i++) p_xcb_copy_area(C, BACK, NOV, NGC, q[i].x, q[i].y, q[i].x, q[i].y, q[i].width, q[i].height);
+	NPEND = 1; NSENT = t; nc_count(); cg_painted();
+	if (NPAINTS % 8 == 0) { nc_wait(); NTOOK[NTN++] = nc_now() - t; if (NTN == NC_SLOW_N) { NTN = 0; qsort(NTOOK, NC_SLOW_N, sizeof *NTOOK, nc_by);
+		if (NTOOK[NC_SLOW_N / 2] > NC_SLOW_MS) { fprintf(stderr, "rudolf-native: compositor: a paint takes %.0f ms\n", NTOOK[NC_SLOW_N / 2]); _exit(CG_X_SLOW); } } }
+}
+/* what the desktop has said since the last look: 1 when it locked or unlocked, or the list is another. Before every paint */
+static int nc_said(void)
+{
+	unsigned s = atomic_load(&NC->seq); if (s == NSEEN) return 0; int lk = NLOCK, n = 0; uint32_t w[NC_LIST];
+	for (int i = 0; ; i++) { s = atomic_load(&NC->seq); if (!(s & 1)) { lk = NC->locked; n = NC->n; if (n < 0 || n > NC_LIST) n = 0; memcpy(w, NC->win, sizeof w); atomic_thread_fence(memory_order_acquire); if (atomic_load(&NC->seq) == s) break; }
+		if (i > 200) { lk = 1; n = 0; usleep(1000); break; } sched_yield(); }   /* (being written: a moment. The desktop stopped in the middle of it: nothing is shown, until it says more) */
+	int was = NLOCK; NLOCK = lk != 0; NLN = n; memcpy(NLW, w, sizeof w); if (!(s & 1)) NSEEN = s; if (was || NLOCK) { NNEW = 1; nc_dirt_all(); NTN = 0; } return was || NLOCK;
+}
+static int64_t nc_slept(void) { struct timespec a, b; clock_gettime(CLOCK_BOOTTIME, &a); clock_gettime(CLOCK_MONOTONIC, &b); return (a.tv_sec - b.tv_sec) * 1000LL + (a.tv_nsec - b.tv_nsec) / 1000000; }
+static int comp_body(void)
+{
+	if (nc_load()) return CG_X_REFUSED;
+	{ const char *f = getenv("RUDOLF_NATIVE_STATE"); char b[600]; if (f && (size_t)snprintf(b, sizeof b, "%s.comp", f) < sizeof b) NSTAT = open(b, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600); }
+	 C = p_xcb_connect(NULL, NULL); if (p_xcb_connection_has_error(C)) return CG_X_REFUSED;
+	CSC = p_xcb_setup_roots_iterator(p_xcb_get_setup(C)).data;   /* (this desktop's X servers have one screen) */ CROOT = CSC->root; NW = CSC->width_in_pixels; NH = CSC->height_in_pixels;
+	/* a big screen with little memory: five windows as large as it, and the back buffer, over 120 MB on less than 6 GB */
+	struct sysinfo m; if (!sysinfo(&m) && (double)m.totalram * m.mem_unit < 6e9 && 24.0 * NW * NH > 120e6) { fprintf(stderr, "rudolf-native: compositor: a %dx%d screen needs too much of this computer's memory\n", NW, NH); return CG_X_REFUSED; }
+	const xcb_query_extension_reply_t *x; uint32_t *r; xcb_extension_t *const need[] = { &X_COMP, &X_DMG, &X_FIX, &X_SHP, &X_PRE }; const uint32_t ver[5][2] = {{0, 4}, {1, 1}, {5, 0}, {0, 0}, {1, 0}};
+	for (int i = 0; i < 5; i++) { x = p_xcb_get_extension_data(C, need[i]); if (!x || !x->present) { if (i == 4) break; fprintf(stderr, "rudolf-native: compositor: the X server has no %s\n", need[i]->name); return CG_X_REFUSED; }
+		if (i == 1) EV_DMG = x->first_event; if (i == 3) EV_SHP = x->first_event; if (i == 4) { OP_PRE = x->major_opcode; NHAVE_PRE = 1; }
+		r = nc_reply(nc_req(need[i], 0, 1, 0, ver[i], i == 3 ? 0 : 8)); int old = !r || (i == 0 && !r[2] && r[3] < 3) || (i == 2 && r[2] < 2); free(r); if (old) return CG_X_REFUSED; }
+	xcb_intern_atom_reply_t *a = p_xcb_intern_atom_reply(C, p_xcb_intern_atom(C, 0, 13, "_NET_WM_CM_S0"), NULL);
+	xcb_get_selection_owner_reply_t *so = a ? p_xcb_get_selection_owner_reply(C, p_xcb_get_selection_owner(C, a->atom), NULL) : NULL; int other = so && so->owner; free(a); free(so);
+	if (other) { fprintf(stderr, "rudolf-native: compositor: another one is running\n"); return CG_X_REFUSED; }
+	DIRT = cairo_region_create(); if (nc_back()) return CG_X_REFUSED;
+	NGC = p_xcb_generate_id(C); p_xcb_create_gc(C, NGC, BACK, 0, NULL); uint32_t ev = XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY | XCB_EVENT_MASK_STRUCTURE_NOTIFY;
+	/* the screen taken with the X server held: nobody sees a moment without a picture */
+	cg_take(); nc_wait(); nc_said(); p_xcb_grab_server(C); int bad = 0; nc_void_err(nc_req(&X_COMP, 2, 0, XCB_REQUEST_CHECKED, (const uint32_t[]){ CROOT, 1 /* by hand: the X server draws them nowhere */ }, 8), &bad); if (bad) return CG_X_REFUSED;
+	p_xcb_change_window_attributes(C, CROOT, XCB_CW_EVENT_MASK, &ev); if (!(r = nc_reply(NC_ASK(X_COMP, 7, CROOT)))) return 1; NOV = r[2]; free(r);
+	uint32_t z = nc_region(0, NULL); NC_REQ(X_FIX, 21, NOV, 2 /* the shape that takes the pointer: nothing */, 0, z); nc_region_free(z);
+	if (NHAVE_PRE) NC_REQ(X_PRE, 3, p_xcb_generate_id(C), NOV, 2 /* tell when it is on the screen */);
+	xcb_get_geometry_reply_t *g = p_xcb_get_geometry_reply(C, p_xcb_get_geometry(C, CROOT), NULL); if (g && (g->width != NW || g->height != NH)) { NW = g->width; NH = g->height; if (nc_back()) return CG_X_REFUSED; } free(g);
+	xcb_query_tree_reply_t *q = p_xcb_query_tree_reply(C, p_xcb_query_tree(C, CROOT), NULL); if (!q) return 1; xcb_window_t *k = p_xcb_query_tree_children(q); int nk = p_xcb_query_tree_children_length(q);
+	for (int i = 0; i < nk; i++) { NcWin *p = nc_new(k[i]); if (p) { p->rq[0] = p_xcb_get_window_attributes(C, p->id).sequence; p->rq[1] = p_xcb_get_geometry(C, p->id).sequence; } } free(q);
+	for (NcWin *p = NBOT; p; p = p->up) { xcb_get_window_attributes_reply_t *w = p_xcb_get_window_attributes_reply(C, (xcb_get_window_attributes_cookie_t){ p->rq[0] }, NULL); xcb_get_geometry_reply_t *h = p_xcb_get_geometry_reply(C, (xcb_get_geometry_cookie_t){ p->rq[1] }, NULL);
+		if (w && h) { p->x = h->x; p->y = h->y; p->w = h->width; p->h = h->height; p->bw = h->border_width; p->map = w->map_state != XCB_MAP_STATE_UNMAPPED; } free(w); free(h); }
+	NNEW = 1; nc_whole(); p_xcb_ungrab_server(C); nc_wait(); cg_painted(); atomic_store(&NC->ack, NSEEN); comp_wake(NC_ACK);
+	int64_t slept = nc_slept(); 
+	for (;;) {
+		xcb_generic_event_t *e; while ((e = p_xcb_poll_for_event(C))) { nc_event(e); free(e); }
+		if (p_xcb_connection_has_error(C)) return 1;
+		if (!BCS && nc_back()) return CG_X_MEMORY;
+		int64_t s = nc_slept(); if (s - slept > 1000 || slept - s > 1000) { slept = s; nc_dirt_all(); NTN = 0; NTIMER = 0; NPEND = 0; }   /* (the computer slept: not every driver keeps the screen) */
+		/* the lock first, and at once: whatever waits for a refresh shows the locked picture too then, as it is taken from the same buffer */
+		if (nc_said()) { nc_whole(); nc_wait(); cg_painted(); atomic_store(&NC->ack, NSEEN); comp_wake(NC_ACK); continue; }
+		double now = nc_now();
+		if (NPEND && now - NSENT > (NTIMER || !NHAVE_PRE ? 16 : 500)) { NPEND = 0; if (NHAVE_PRE && !NTIMER) { NTIMER = 1; NFELL++; } }   /* (Present says nothing: by the clock, until it does) */
+		int due = NNEW || !cairo_region_is_empty(DIRT); for (NcWin *p = NBOT; p && !due; p = p->up) due = p->hurt;
+		if (due && !NPEND) { nc_frame(); due = 0; }
+		p_xcb_flush(C); if ((e = p_xcb_poll_for_queued_event(C))) { nc_event(e); free(e); continue; }
+		int wait = -1; if (NPEND && (due || (NHAVE_PRE && !NTIMER))) wait = (int)((NTIMER || !NHAVE_PRE ? 16 : 500) - (now - NSENT)) + 1; if (wait < -1) wait = 0;
+		struct pollfd f[2] = {{ p_xcb_get_file_descriptor(C), POLLIN, 0 }, { NC_WAKE, POLLIN, 0 }}; cg_sleep(due); poll(f, 2, wait); cg_woke(); if (f[1].revents) { uint64_t v; if (read(NC_WAKE, &v, sizeof v) < 0) {} }
+	}
+}
+#endif

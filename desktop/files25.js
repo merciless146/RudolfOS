@@ -462,16 +462,17 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
   if(items.length&&!items.some(i=>pkey(i)==pkey(dest)))xfer(items,dest,copy?'copy':'cut')}
  /* within C:. 1.6.1: a file kept on the disk (a large download) is copied as a file of its own on the disk (xfRefCopy), not as
     its reference; a copy that takes more than half a second shows the progress window */
- async function xfer(items,dest,mode){const dd=node(dest);if(!isDir(dd))return say('Destination not found.',true);if(!await needWrite(dest))return;
+ async function xfer(items,dest,mode){let dd=node(dest);if(!isDir(dd))return say('Destination not found.',true);if(!await needWrite(dest))return;
   if(await rpXfer(items,dest,mode,{say,W,undo:o=>undo.push(o),mark:undoMark})){P().sel=new Set();return}   /* (1.6.5 Part 18, item 7: a name is there already: asked, xsame165.js) */
   let ok=0;const op={t:mode=='cut'?'move':'copy',items:[]};
   const j=xfJob(mode=='cut'?'move':'copy',items.length,{route:'To '+pName(dest,'C:')}),bad=[];let n=0;
-  for(const it of items){j.set(pName(it),n++,items.length);if(j.cancel)break;
+  j.before=async()=>{if(ok)fsSave()};
+  for(const it of items){j.set(pName(it),n++,items.length);if(await j.gate()){dd=node(dest);if(!isDir(dd)){bad.push(T_('its folder is not there any more'));break}}if(j.cancel)break;   /* (1.6.5 Part 18, item 8: paused between two) */
    /* (track A2 item 7(a)) a folder not read yet is read whole before it is copied (a move takes it as it is: rudolfd moves it whole) */
    if(mode!='cut'&&typeof hdAll=='function'&&!await hdAll(it)){bad.push(pName(it)+': it could not be read from the disk');continue}
    const src=node(it);if(src==null)continue;if(isDir(src)&&under(it,dest)){j.finish(true);return say('A folder cannot be moved or copied into itself.',true)}const par=dirOf(it);
    if(mode=='cut'){if(isProt(it)||!fsCanWrite(it)){say('System items cannot be moved.',true);continue}if(pkey(it.slice(0,-1))==pkey(dest))continue;const nm=uniq(dd,it.at(-1));dd[nm]=src;delete par[it.at(-1)];op.items.push({from:it,to:[...dest,nm]});favMoved(it,[...dest,nm]);ok++}
-   else{const nm=uniq(dd,it.at(-1));let v;try{v=xHasRef(src)?await xCopyVal(src,nm):clone(src)}catch(e){bad.push(pName(it)+': '+e.message);continue}dd[nm]=v;op.items.push({to:[...dest,nm]});ok++}}
+   else{const nm=uniq(dd,it.at(-1));let v;try{v=xHasRef(src)?await j.busy(()=>xCopyVal(src,nm)):clone(src)}catch(e){bad.push(pName(it)+': '+e.message);continue}dd[nm]=v;op.items.push({to:[...dest,nm]});ok++}}
   const msg=`${ok} item(s) ${mode=='cut'?'moved':'copied'}.`+(bad.length?` Not copied: ${bad.join('; ')}`:'');
   if(ok){if(op.t=='copy')op.items.forEach(m=>m.mark=undoMark(m.to));undo.push(op);fsSave();if(!bad.length)sfx('notify')}if(ok||bad.length)say(msg,!!bad.length);j.finish(!bad.length,msg,bad);if(mode=='cut'){FC.op=null;FC.items=[];FC.r=null;fcPut()}P().sel=new Set();EXPL.forEach(f=>f())}
  const xHasRef=v=>isDlRef(v)||isDir(v)&&Object.values(v).some(xHasRef);
