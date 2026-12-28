@@ -33,6 +33,10 @@ const hdRel=parts=>parts.map((x,i)=>i==0&&HD_TOP[x]?HD_TOP[x]:x).join('/');
 /* (review of #1494) a name on the disk that the page's folders cannot hold: left out of the listing, as names starting with a dot are
    (never changed or deleted on the disk: what is not listed is not compared) */
 const hdHid=x=>x.startsWith('.')||x==='__proto__';
+/* 1.6.5 (the review of #1578): the page leaves out names with a dot and links, so a folder made anew from what the page knows is not the whole
+   folder. SNAP.at: a folder's object -> its place on the disk, so that a folder with another name or in another place is found by its object and
+   renamed on the disk, whole (hdSyncFor, 'mv'). HD.tdk: a folder in the Trash -> its place in .Trash, for the way back */
+const hdAt=(snap,o,rel)=>{if(snap&&o&&typeof o=='object')(snap.at||(snap.at=new WeakMap())).set(o,rel);return o};
 const hdParts=rel=>rel.split('/').map((x,i)=>i==0&&HD_TOPR[x]?HD_TOPR[x]:x);
 async function hdKeyHex(raw,id){const k=await crypto.subtle.importKey('raw',raw||FKRAW,'HKDF',false,['deriveBits']);
  const b=await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-512',salt:new TextEncoder().encode('rudolf-os home folder'),info:new TextEncoder().encode(id||uid())},k,512);
@@ -92,6 +96,7 @@ async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acc
  if(split){HD.lzo=new Map();try{const l=await rd('home/list?acct='+encodeURIComponent(acct)+'&nodot=1');if(l.more)hdTooBig(acct);
    for(const i of l.items||[]){if(!i.d||i.p.includes('/')||hdHid(i.p)||snap.has(i.p)||!hdLzZone(i.p)||hdOwn(obj,i.p))continue;obj[i.p]=hdLzMark({},i.p,snap)}}
   catch(e){console.warn('home (the other folders)',e)}}   /* (not listed: the 15 s re-read adds them, as folders not read yet) */
+ for(const[r,x]of hdWalk(obj,[],new Map()))if(x.d)hdAt(snap,x.o,r);
  return {obj,snap}}
 /* 1.6.4, track A2 item 7(a) (docs/plan-1.6.4.md; the owner's suggestion of 2026-12-21: "read folders as they are opened instead of the
    whole home"; the owner's Vivobook: a project folder of 238,334 files made every page hold 159 MB, and every save and 15 s re-read froze
@@ -107,7 +112,7 @@ async function hdLoadTree(acct,adm){acct=acct||HD.acct;const base='home/tree?acc
    15 s re-read adds nothing below a folder not read yet, and a new folder outside the desktop's own as one not read yet. */
 const hdOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);   /* (a folder named "constructor" is a name like any) */
 const HD_FIRST=new Set(['Desktop','Documents','Downloads','Music','Pictures','Videos','Games','Drive C']);   /* (rudolfd's HOME_FIRST) */
-HD.lz=new WeakSet();HD.lzo=new Map();HD.lzTry=new WeakMap();HD.lzRun=new Map();
+HD.tdk=new WeakMap();HD.lz=new WeakSet();HD.lzo=new Map();HD.lzTry=new WeakMap();HD.lzRun=new Map();
 const hdLzZone=rel=>!HD_FIRST.has(rel.split('/')[0]);
 function hdLzMark(o,rel,snap){HD.lz.add(o);HD.lzo.set(rel,o);(snap||HD.snap).set(rel,{d:1,u:1});return o}
 const hdUnread=v=>isDir(v)&&HD.lz.has(v);
@@ -129,7 +134,7 @@ function hdLzFill(o,rel,items,acct,deep,snap){const at=new Map([[rel,o]]),P=rel?
  for(const i of items){const k=i.p.lastIndexOf('/'),d=at.get(k<0?'':i.p.slice(0,k));if(!d)continue;const nm=k<0?hdParts(i.p)[0]:i.p.slice(k+1),cur=hdOwn(d,nm)?d[nm]:undefined;
   if(i.d){if(isDir(cur)){if(!deep)continue;at.set(i.p,cur);if(HD.lz.has(cur)&&whole(i.p)){HD.lz.delete(cur);HD.lzo.delete(i.p);if(snap)snap.set(i.p,{d:1})}continue}
    if(cur!==undefined||snap&&snap.has(i.p))continue;   /* (the page's own; or one the page has taken away, its deletion not written yet) */
-   const c={};d[nm]=c;n++;
+   const c=hdAt(snap,{},i.p);d[nm]=c;n++;
    if(deep)at.set(i.p,c);if(snap){if(whole(i.p))snap.set(i.p,{d:1});else hdLzMark(c,i.p,snap)}}
   else{if(cur!==undefined||snap&&snap.has(i.p))continue;const v=hdRef(i.p,i.s,acct);d[nm]=v;if(snap)snap.set(i.p,{v,ver:i.v});n++}}
  return n}
@@ -235,12 +240,43 @@ function hdSyncFor(acct,home,old){hdTwins(home);const now=hdWalk(home,[],new Map
  const ops=[];
  /* (track A2 item 7(a)) folders not read yet, found by their object: still in place; moved or renamed (moved on the disk, whole, before
     anything is written into where it went); another folder in its place (that one stands for the disk's); out of C: (to the .Trash) */
- const lzMv=[],lzTo=[],lzSkip=[],lzTrash=[];
+ const lzMv=[],lzTo=[],lzSkip=[];
+ /* what went away: a folder the person put in the Trash goes to .Trash whole, whatever is in it (1.6.5; its place there: dk), and so does what
+    holds large files (references), so the Trash can give it back, or a folder not read yet (that one is read there; un: one whose object is not
+    known: never deleted outright either). The rest is deleted: small files are kept in the Trash's own record; anything else is kept in .Recovered */
+ const inR=(k,r)=>k===r||k.startsWith(r+'/'),objs=new Set();for(const x of now.values())if(x.d)objs.add(x.o);
+ const goOp=r=>{const isD=!!old.get(r).d,L=[...old].filter(([k])=>inR(k,r)),un=L.filter(([,x])=>x.u);
+  const lz=acct===HD.acct?un.map(([k])=>({r:k,o:HD.lzo.get(k)})).filter(x=>x.o&&!objs.has(x.o)):[];
+  const te=acct===HD.acct&&isD&&old.at&&Array.isArray(TR)?TR.find(e=>e&&isDir(e.v)&&old.at.get(e.v)===r):null;
+  if(!te&&!un.length&&!L.some(([,x])=>!x.d&&hdRefRel(x.v,acct)!=null))return{t:'del',r,d:isD,rec:!isD&&hdTrashed(r,old.get(r))?'':'the desktop, without going to the Trash'};
+  const stamp=Date.now().toString(36)+Math.random().toString(36).slice(2,6);if(te){const to='.Trash/'+stamp+'/'+r.split('/').pop();HD.tdk.set(te.v,{to,was:r});hdAt(old,te.v,to)}
+  return{t:'trash',r,stamp,lz:lz.length?lz:null,te}};
+ const goSnap=op=>{for(const k of[...old.keys()])if(inR(k,op.r))old.delete(k);if(op.lz)op.lz.forEach(x=>{if(HD.lzo.get(x.r)===x.o)HD.lzo.delete(x.r)})};
+ /* (1.6.5) folders with another name or in another place now, or put back from the Trash, the outermost first, each found by its object (hdAt)
+    and renamed on the disk, whole, with what the page does not show; a folder that is new is made in its turn. The snapshot follows at once,
+    so what is below compares with the disk as it will be then. Not when another folder has its old place: then what the page knows of
+    it is written anew, as before, and the old one stays */
+ if(old.at){const at=o=>old.at.get(o),put=(f,to)=>{const P=f+'/';for(const[k,x]of[...old])if(inR(k,f)){old.delete(k);old.set(to+k.slice(f.length),x)}
+   if(acct===HD.acct)for(const[k,x]of[...HD.lzo])if(inR(k,f)){HD.lzo.delete(k);HD.lzo.set(to+k.slice(f.length),x)}
+   const mv=o=>{const a=at(o);if(a!==undefined&&inR(a,f))hdAt(old,o,to+a.slice(f.length))};objs.forEach(mv);if(Array.isArray(TR))TR.forEach(e=>{if(e&&isDir(e.v))mv(e.v)})};
+  const cand=[...now].filter(([r,x])=>x.d&&(!old.has(r)||at(x.o)!==undefined&&at(x.o)!==r)).sort((a,b)=>a[0].length-b[0].length);
+  const par=r=>r.slice(0,Math.max(0,r.lastIndexOf('/')));
+  for(const[r,x]of cand){const f=at(x.o),w=f!==undefined&&f!==r?old.get(f):null,tr=acct===HD.acct?HD.tdk.get(x.o):null,P=par(r);if(P&&!(old.get(P)||{}).d)continue;
+   const can=w&&w.d&&!now.has(f)&&!inR(r,f)&&(!w.u||acct===HD.acct&&HD.lzo.get(f)===x.o);
+   if(old.has(r)){   /* (another folder had this name: it went, nothing of it is anywhere else) */
+    if(!can&&!tr||[...objs].some(o=>o!==x.o&&at(o)!==undefined&&inR(at(o),r)))continue;const g=goOp(r);g.done=1;ops.push(g);goSnap(g)}
+   if(can){ops.push({t:w.u?'lzmv':'mv',r,from:f,o:x.o,done:1});put(f,r);continue}
+   if(tr){ops.push({t:'mv',r,from:tr.to,o:x.o,was:tr.was,done:1});HD.tdk.delete(x.o);
+    /* (a reference is there already; a small file's text is written over what is there; what is new in it is made) */
+    for(const[k,y]of now)if(inR(k,r)&&!old.has(k)){if(y.d){const a=at(y.o);if(k===r||a!==undefined&&inR(a,tr.to))old.set(k,{d:1})}
+     else{const a=hdRefRel(y.v,acct);if(a==null)old.set(k,{v:null,ver:null});else if(inR(a,tr.to)||inR(a,tr.was))old.set(k,{v:y.v,ver:null})}}
+    continue}
+   if(!old.has(r)&&!(HD.lz.has(x.o)&&HD.lzo.size)){ops.push({t:'mkdir',r,done:1});old.set(r,{d:1})}}}
  if(acct===HD.acct&&HD.lzo.size){const where=new Map();for(const[r,x]of now)if(x.d&&HD.lz.has(x.o)){const a=where.get(x.o);if(a)a.push(r);else where.set(x.o,[r])}
   for(const[r,s]of old){if(!s.u)continue;const o=HD.lzo.get(r),at=(o&&where.get(o))||[];if(!o||at.includes(r))continue;const n=now.get(r);
    if(at.length&&!old.has(at[0])){lzMv.push({t:'lzmv',r:at[0],from:r,o,again:!!(n&&n.d)});lzTo.push(at[0]);lzSkip.push(r);continue}
    if(n&&n.d){if(!HD.lz.has(n.o)){HD.lz.add(n.o);HD.lzo.set(r,n.o)}continue}
-   lzTrash.push({r,o})}}
+   }}   /* (gone: goOp) */
  const lzIn=(r,L)=>L.some(p=>r===p||r.startsWith(p+'/'));
  /* folders first (by depth), then files, then what went away (deepest first; a folder's files go with it) */
  const mk=[...now.keys()].filter(r=>now.get(r).d&&!old.has(r)&&!lzTo.includes(r)).sort((a,b)=>a.length-b.length);
@@ -257,18 +293,14 @@ function hdSyncFor(acct,home,old){hdTwins(home);const now=hdWalk(home,[],new Map
   else if(vd){HD.vq.add(acct+'|'+r);ops.push({t:'vault',r,x,base:o&&!o.d?o.ver:'new'})}
   else ops.push({t:'write',r,x,base:o&&!o.d?o.ver:'new'})}
  const gone=[...old.keys()].filter(r=>!now.has(r)&&!lzIn(r,lzSkip)).sort((a,b)=>b.length-a.length).filter((r,i,a)=>!a.some(p=>p!==r&&r.startsWith(p+'/')));
- /* stage 4: what goes holding large files (references) goes to the account's .Trash on the disk, so the Trash can
-    still give it back; the rest is deleted (small files are kept in the Trash's own record, as before) */
- gone.forEach(r=>{const refs=[...old].some(([k,x])=>(k===r||k.startsWith(r+'/'))&&!x.d&&hdRefRel(x.v,acct)!=null);
-  /* (track A2 item 7(a)) what holds a folder not read yet goes to the .Trash, whatever else it holds, and that folder is read there */
-  const lz=lzTrash.filter(x=>x.r===r||x.r.startsWith(r+'/')),un=[...old].some(([k,x])=>x.u&&(k===r||k.startsWith(r+'/')));   /* (un: one whose object is not known: never deleted outright either) */
-  ops.push(refs||un||lz.length?{t:'trash',r,stamp:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lz:lz.length?lz:null}:{t:'del',r,d:!!old.get(r).d,rec:hdTrashed(r,old.get(r))?'':'the desktop, without going to the Trash'})});
+ gone.forEach(r=>ops.push(goOp(r)));
+ for(const[r,x]of now)if(x.d)hdAt(old,x.o,r);
  if(!ops.length)return HD.chain;
  /* the snapshot takes the new state at once, so the next comparison does not repeat these; a failed write is put back */
- for(const op of ops){if(op.t=='mkdir')old.set(op.r,{d:1});
+ for(const op of ops){if(op.done)continue;if(op.t=='mkdir')old.set(op.r,{d:1});
   else if(op.t=='lzmv'){const P=op.from+'/';for(const[k,x]of[...old])if(k===op.from||k.startsWith(P)){old.delete(k);old.set(op.r+k.slice(op.from.length),x)}
    HD.lzo.delete(op.from);HD.lzo.set(op.r,op.o)}
-  else if(op.t=='del'||op.t=='trash'){[...old.keys()].forEach(k=>{if(k===op.r||k.startsWith(op.r+'/'))old.delete(k)});if(op.lz)op.lz.forEach(x=>{if(HD.lzo.get(x.r)===x.o)HD.lzo.delete(x.r)})}
+  else if(op.t=='del'||op.t=='trash')goSnap(op);
   else old.set(op.r,{v:op.x.v,ver:null})}
  const q='acct='+encodeURIComponent(acct);
  HD.chain=HD.chain.then(async()=>{let failed=0;
@@ -276,11 +308,13 @@ function hdSyncFor(acct,home,old){hdTwins(home);const now=hdWalk(home,[],new Map
    try{
     if(op.t=='mkdir')await rdPost('home/mkdir?'+q+'&path='+encodeURIComponent(op.r));
     else if(op.t=='del')await rdPost('home/delete?'+q+'&path='+encodeURIComponent(op.r)+(op.rec?'&recover='+encodeURIComponent(op.rec):''));
-    else if(op.t=='trash'){const to='.Trash/'+op.stamp+'/'+op.r.split('/').pop();await rdPost('home/rename?'+q+'&from='+encodeURIComponent(op.r)+'&to='+encodeURIComponent(to));hdTrashRepoint(acct,op.r,to);
+    else if(op.t=='trash'){const to='.Trash/'+op.stamp+'/'+op.r.split('/').pop();await rdPost('home/rename?'+q+'&from='+encodeURIComponent(op.r)+'&to='+encodeURIComponent(to));hdTrashRepoint(acct,op.r,to);if(op.te){op.te.dk=to;try{if(Array.isArray(TR)&&TR.includes(op.te))trSave()}catch(e){}}
      /* (track A2 item 7(a)) a folder not read yet, read whole where it went: its files are references into the .Trash, so the Trash's
         Restore moves them back and its clean-up keeps them while the Trash holds it */
      if(op.lz){for(const x of op.lz){const tr=to+x.r.slice(op.r.length);try{const t=await rd('home/tree?'+q+'&nodot=1&path='+encodeURIComponent(tr));hdLzFill(x.o,tr,t.items||[],acct,'full',null)}catch(e){console.warn('home (a folder not read yet, in the Trash)',e)}HD.lz.delete(x.o)}
       try{if(Array.isArray(TR))trSave()}catch(e){}try{fsSave()}catch(e){}}}   /* (put back meanwhile: the next save moves its files back) */
+    else if(op.t=='mv'){await rdPost('home/rename?'+q+'&from='+encodeURIComponent(op.from)+'&to='+encodeURIComponent(op.r));hdRepoint(acct,op.o,op.from,op.r,old);
+     if(op.was&&op.was!==op.r)hdRepoint(acct,op.o,op.was,op.r,old)}   /* (put back before it was in .Trash; its own folder there, empty now, goes with the next clean-up) */
     else if(op.t=='lzmv'){await rdPost('home/rename?'+q+'&from='+encodeURIComponent(op.from)+'&to='+encodeURIComponent(op.r));
      hdRepoint(acct,op.o,op.from,op.r,old);
      if(op.again){await rdPost('home/mkdir?'+q+'&path='+encodeURIComponent(op.from));old.set(op.from,{d:1})}}
@@ -309,6 +343,7 @@ function hdSyncFor(acct,home,old){hdTwins(home);const now=hdWalk(home,[],new Map
    }catch(e){failed++;console.warn('home',op.t,op.r,e);if(op.t!='del'&&op.t!='trash')old.delete(op.r);
     /* (a folder not read yet that could not be moved: still where it was on the disk, which the next re-read shows; where it went in
        C: it is a folder of its own, made at the next save) */
+    if(op.t=='mv'){[...old.keys()].forEach(k=>{if(k.startsWith(op.r+'/'))old.delete(k)});for(const[k,o]of[...HD.lzo])if(k.startsWith(op.r+'/')){HD.lz.delete(o);HD.lzo.delete(k)}}   /* (made anew at the next save, as before) */
     if(op.t=='lzmv'){[...old.keys()].forEach(k=>{if(k.startsWith(op.r+'/'))old.delete(k)});HD.lz.delete(op.o);if(HD.lzo.get(op.r)===op.o)HD.lzo.delete(op.r)}}}
   if(failed){HD.fails=(HD.fails||0)+1;if(HD.fails==1||HD.fails%20==0)notify('Some files were not saved',failed+' change(s) could not be written to the disk; they are tried again at the next save.',{kind:'error'});fsSave()}else HD.fails=0});
  return HD.chain}
@@ -332,7 +367,7 @@ async function hdRefresh(){if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen
   if(HD.lzo.size)cand.sort((a,b)=>a[0].length-b[0].length);
   for(const[r,i]of cand){if(HD.lzo.size){lzm.clear();if(lzUnder(r))continue}const s=HD.snap.get(r);
    if(i.d){if(!s){const parts=hdParts(r);let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}const nm=parts.at(-1);
-     if(!hdOwn(o,nm)&&hdLzZone(r))o[nm]=hdLzMark({},r);else{if(!isDir(o[nm]))o[nm]={};HD.snap.set(r,{d:1})}ch++}continue}
+     if(!hdOwn(o,nm)&&hdLzZone(r))o[nm]=hdAt(HD.snap,hdLzMark({},r),r);else{if(!isDir(o[nm]))o[nm]={};hdAt(HD.snap,o[nm],r);HD.snap.set(r,{d:1})}ch++}continue}
    const n=now.get(r);if(s&&n&&n.v!==s.v)continue;   /* changed here too: the next save decides */
    const parts=hdParts(r);let v;if(hdLarge(i))v=hdRef(r,i.s);else{try{v=hdValue(parts.at(-1),await hdRead(r))}catch(e){continue}}
    let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v;HD.snap.set(r,{v,ver:i.v});ch++}
@@ -442,10 +477,17 @@ function hdTrashRepoint(acct,from,to){const P=HD_ROOT+acct+'/',a=P+from;let ch=0
  if(acct===HD.acct&&Array.isArray(TR)){TR.forEach(e=>{e.v=fix(e.v)});if(ch)try{trSave()}catch(e){}}}
 /* .Trash/<stamp> folders nothing points at any more (emptied from the Trash) are deleted */
 async function hdTrashSweep(){if(!hdOn())return;const acct=HD.acct;
- try{await HD.chain;const l=await rd('home/list?acct='+encodeURIComponent(acct)+'&path=.Trash');const used=new Set();
+ try{if(typeof fsDirty!='undefined'&&fsDirty)fsFlush();await HD.chain;const l=await rd('home/list?acct='+encodeURIComponent(acct)+'&path=.Trash');const used=new Set();
   const look=v=>{if(typeof v=='string'&&isDlRef(v)){const m=/\/\.Trash\/([^/]+)\//.exec((dlRefInfo(v)||{}).p||'');if(m)used.add(m[1])}else if(isDir(v))for(const k in v)look(v[k])};
+  /* (1.6.5 Part 18 item 7: the stored record too, read after the listing: another window of the native desktop may have put it there) */
+  const kept=await kvGet('trash:'+acct);if(Array.isArray(kept))kept.forEach(e=>look(e&&e.v));
+  const dk=e=>{const m=/^\.Trash\/([^/]+)\//.exec(e&&e.dk||'');if(m)used.add(m[1])};if(Array.isArray(kept))kept.forEach(dk);(TR||[]).forEach(dk);   /* (a folder there whole, its hidden files too) */
   (TR||[]).forEach(e=>look(e.v));look(HOME);
   for(const i of l.items||[]){const st=i.p.split('/').pop();if(i.d&&!used.has(st))await rdPost('home/delete?acct='+encodeURIComponent(acct)+'&path='+encodeURIComponent(i.p)+'&recover='+encodeURIComponent("the Trash's clean-up")).catch(()=>{})}}catch(e){}}
+/* (1.6.5) a folder put back: its place in .Trash known to the next save, and each folder's in it */
+{const _tr=trRestore;trRestore=function(i){const e=TR[i],d=e&&isDir(e.v)&&hdOn()?HD.tdk.get(e.v)||(e.dk?{to:e.dk,was:e.dk}:null):null;
+ if(d){HD.tdk.set(e.v,d);const w=(o,r)=>{hdAt(HD.snap,o,r);for(const k in o)if(isDir(o[k]))w(o[k],r+'/'+k)};w(e.v,d.to)}
+ const r=_tr.apply(this,arguments);if(d&&typeof fsDirty!='undefined'&&fsDirty)fsFlush();return r}}
 {const _ts=trSave;trSave=function(){const r=_ts.apply(this,arguments);if(hdOn()){clearTimeout(HD.sw);HD.sw=setTimeout(hdTrashSweep,3000)}return r}}
 /* backup: the signed-in account's home goes into the backup as the record a backup always had (encrypted with the
    file key), so "Back up everything" and a restore on another computer keep working; large files are not in it, as
