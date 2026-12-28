@@ -3,7 +3,7 @@
  * and never sees a token, a client's secret or a service's answer.
  *
  *   accounts oauth-list                 the account's sign-ins and which services have an ID: {"ok":true,"services":[...],"signins":[...]}
- *   accounts oauth-open SERVICE USE     a sign-in begun: {"ok":true,"open":ADDRESS,"wait":W}
+ *   accounts oauth-open SERVICE USE [LANG]  a sign-in begun: {"ok":true,"open":ADDRESS,"wait":W}; only for a USE something here has (oauth_offers)
  *   accounts oauth-say keep|cancel W    the person's answer to the sign-in under way, which its keeper carries out
  *   accounts oauth-remove ID            given back to the service, then forgotten: {"ok":true,"back":"given"|"other"|"noaddress"|"unreached"}
  *   accounts oauth-own SERVICE          "Use my own ID": the ID (and secret) a person registered with SERVICE themselves, a line each on standard
@@ -221,7 +221,7 @@ static void oa_secret_now(const char *acct, oa_t *o)
 
 /* ---------------------------------------------------------------- rudolf-oauth */
 /* started for MODE with the listener (or -1) and told what it is for; its process, -1: not started. *sk: the way to talk to it */
-static pid_t oa_run(const char *mode, int lfd, const char *svc, const char *use, const char *client, const char *secret, const char *x, int *sk)
+static pid_t oa_run(const char *mode, int lfd, const char *svc, const char *use, const char *client, const char *secret, const char *x, const char *lang, int *sk)
 {
 	int sv[2]; if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) return -1;
 	pid_t p = fork(); if (p < 0) { close(sv[0]); close(sv[1]); return -1; }
@@ -240,7 +240,7 @@ static pid_t oa_run(const char *mode, int lfd, const char *svc, const char *use,
 		for (int s = 1; s < 32; s++) if (s != SIGKILL && s != SIGSTOP) signal(s, SIG_DFL);
 		char *av[] = { "rudolf-oauth", (char *)mode, NULL }, *ev[] = { NULL }; execve(OA_BIN, av, ev); _exit(127);
 	}
-	close(sv[1]); static char m[OA_TOK + 600]; int n = snprintf(m, sizeof m, "C%s\n%s\n%s\n%s\n%s", svc, use, client, secret, x);
+	close(sv[1]); static char m[OA_TOK + 600]; int n = snprintf(m, sizeof m, "C%s\n%s\n%s\n%s\n%s\n%s", svc, use, client, secret, x, lang);
 	int bad = n >= (int)sizeof m || rr_send(sv[0], m, (size_t)n, NULL, 0); explicit_bzero(m, sizeof m);
 	if (bad) { close(sv[0]); kill(p, SIGKILL); while (waitpid(p, NULL, 0) < 0 && errno == EINTR) {} return -1; }
 	*sk = sv[0]; return p;
@@ -332,10 +332,11 @@ static void oa_keeper(oa_now *s, pid_t p, int sk, int say)
 	rr_health("account", "a sign-in to %s (%s): %s%s%s", s->service, s->use, s->state, *s->why ? ", " : "", s->why);   /* (never whose) */
 	oa_end(p, sk, 20);
 }
-static int oa_begin(const char *svc, const char *use)
+static int oa_begin(const char *svc, const char *use, const char *lang)
 {
-	static oa_now s; if (!oa_svc_ok(svc) || !oa_use_ok(svc, use)) return refuse("a sign-in to a service that is not one");
+	static oa_now s; if (!oa_svc_ok(svc) || !oa_use_ok(svc, use) || !oauth_lang_ok(lang)) return refuse("a sign-in to a service that is not one");
 	if (!oa_who(s.acct, sizeof s.acct, s.mark, sizeof s.mark)) return oa_no("nobody");
+	if (!oauth_offers(use)) return oa_no("unused");
 	snprintf(s.service, sizeof s.service, "%s", svc); snprintf(s.use, sizeof s.use, "%s", use); strcpy(s.state, "waiting");
 	const char *no = oa_client(s.acct, svc, s.client, sizeof s.client, s.secret, sizeof s.secret, &s.own); if (no) return oa_no(no);
 	if (oa_dir()) return oa_no("failed");
@@ -358,7 +359,7 @@ static int oa_begin(const char *svc, const char *use)
 		str o = {0}; sadd(&o, "{\"ok\":true,\"open\":\"http://%s:%d/begin/%s\",\"wait\":\"%s\"}", strcmp(svc, "google") ? "localhost" : "127.0.0.1", OA_PORT, n, s.w); oa_out(o.b); free(o.b); return 0;
 	}
 	setsid(); prctl(PR_SET_DUMPABLE, 0, 0, 0, 0); int nul = open("/dev/null", O_RDWR | O_CLOEXEC); for (int i = 0; i < 3; i++) dup2(nul, i);
-	close(rd[0]); close(res_fd); int sk = -1; pid_t p = oa_run("signin", l, s.service, s.use, s.client, s.secret, n, &sk); close(l); explicit_bzero(n, sizeof n);
+	close(rd[0]); close(res_fd); int sk = -1; pid_t p = oa_run("signin", l, s.service, s.use, s.client, s.secret, n, lang, &sk); close(l); explicit_bzero(n, sizeof n);
 	if (p < 0) _exit(1);
 	oa_write_now(&s, 0); if (write(rd[1], "k", 1) < 0) {} close(rd[1]);
 	oa_keeper(&s, p, sk, say); unlink(u.sun_path); explicit_bzero(&s, sizeof s); _exit(0);
@@ -389,7 +390,7 @@ static int oa_list(void)
 		int r = oa_ours(OA_SVC[k], i, sizeof i, c, sizeof c); sadd(&s, "%s{\"id\":\"%s\",\"mail\":%s,\"ready\":%s,\"own\":", k ? "," : "", OA_SVC[k], oa_use_ok(OA_SVC[k], "mail") ? "true" : "false", w[k].has == 1 || (!w[k].has && r) ? "true" : "false");
 		if (w[k].has == 1) sadd(&s, "\"%s\"}", w[k].id); else sadd(&s, w[k].has ? "\"\"}" : "null}"); }   /* (an ID is no secret, and has only the letters oa_shape lets by) */
 	explicit_bzero(c, sizeof c); oa_own_wipe(w); sadd(&s, "],\"signins\":["); if (oa_each(acct, oa_list_f, &s) < 0) { free(s.b); return oa_no("keyring"); }
-	sadd(&s, "]}"); oa_out(s.b); free(s.b); return 0;
+	sadd(&s, "],"); oauth_offer_json(&s); sadd(&s, "}"); oa_out(s.b); free(s.b); return 0;
 }
 static int oa_lock(const char *id) { char p[80]; if (oa_dir()) return -1; snprintf(p, sizeof p, OA_DIR "/%s.lock", id); int f = open(p, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600); if (f >= 0 && flock(f, LOCK_EX)) { close(f); f = -1; } return f; }
 static int oa_remove(const char *id)
@@ -401,7 +402,7 @@ static int oa_remove(const char *id)
 	const char *back = "unreached"; if (!has || o.again || !*o.refresh) back = "given";   /* (nothing left to give back) */
 	else if (oa_other(acct, o.service, o.client, o.sub, id)) back = "other";
 	else {
-		int sk = -1; char b[64]; pid_t p = oa_run("revoke", -1, o.service, o.use, o.client, o.secret, o.refresh, &sk);
+		int sk = -1; char b[64]; pid_t p = oa_run("revoke", -1, o.service, o.use, o.client, o.secret, o.refresh, "en", &sk);
 		if (p > 0) { ssize_t n = oa_hear(sk, b, sizeof b, 45000); if (n > 0 && b[0] == 'G') back = "given"; else if (n > 0 && !strcmp(b, "Enoaddress")) back = "noaddress"; oa_end(p, sk, 2); } }
 	char svc[12]; snprintf(svc, sizeof svc, "%s", *o.service ? o.service : "a service"); oa_wipe(&o);
 	snprintf(key, sizeof key, "oauth-%s", id); char *r = oa_portal("--keyring-clear", key, NULL, NULL); if (!r) return oa_no("keyring");
@@ -434,7 +435,7 @@ static const char *oa_renew(const char *acct, const char *id, const char *use, c
 	const char *why = NULL; int has = oa_load(acct, id, &o), sk = -1;
 	if (has < 0) why = "gone"; else if (!has) why = "unreadable"; else if (strcmp(o.use, use)) why = "use"; else if (o.again || !*o.refresh) why = "again";
 	if (!why) oa_secret_now(acct, &o);
-	pid_t p = why ? -1 : oa_run("renew", -1, o.service, o.use, o.client, o.secret, o.refresh, &sk); if (!why && p < 0) why = "stopped";
+	pid_t p = why ? -1 : oa_run("renew", -1, o.service, o.use, o.client, o.secret, o.refresh, "en", &sk); if (!why && p < 0) why = "stopped";
 	if (!why) {
 		ssize_t n = oa_hear(sk, b, sizeof b, 60000); char *t = n > 2 && b[0] == 'A' ? strchr(b, '\n') : NULL;
 		if (t) {
@@ -471,7 +472,7 @@ static int oa_main(int argc, char **argv)
 {
 	struct rlimit z = { 0, 0 }; setrlimit(RLIMIT_CORE, &z); const char *op = argv[1] + 6;
 	if (!strcmp(op, "list") && argc == 2) return oa_list();
-	if (!strcmp(op, "open") && argc == 4) return oa_begin(argv[2], argv[3]);
+	if (!strcmp(op, "open") && (argc == 4 || argc == 5)) return oa_begin(argv[2], argv[3], argc == 5 ? argv[4] : "en");
 	if (!strcmp(op, "say") && argc == 4) return oa_say(argv[2], argv[3]);
 	if (!strcmp(op, "remove") && argc == 3) return oa_remove(argv[2]);
 	if (!strcmp(op, "own") && argc == 3) return oa_own(argv[2]);
