@@ -1717,7 +1717,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      one formula; `N` and `T` of a list are `#VALUE!`. A plain `FILTER` or `SORT` in a file that does not mark it fills its cells (Excel shows its first value).
 4. **`LET` and `LAMBDA`**, with `MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`; a limit on steps and depth, so a formula cannot hang
    the window.
-   - **Built 2026-12-28 (branch `sheet165-lambda`), waiting on the owner's merge.** All of them, and `ISOMITTED`, which goes with `LAMBDA`'s names in brackets. 201 names.
+   - **Done 2026-12-28 (#1634, merged with #1636).** All of them, and `ISOMITTED`, which goes with `LAMBDA`'s names in brackets. 201 names.
    - How: the parser tells the names apart (`loc`, `bind`, `call`), so a name is never taken for a cell or a function. A name's value is whatever the formula gives, a range stays a range
      (`ROWS`, `COUNTIF` and `SUBTOTAL` work on it), and an error is one only where it is used. Such a formula is worked out as lists from the start. A step costs what its formula is long, with the limit
      there was for one formula (`#NUM!`); calls go 400 deep; a text is at most 32,767 characters inside them.
@@ -1726,9 +1726,17 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      The second reader here (LibreOffice 24.2) has none of these functions: the 682 new results are Python's, and the files are compared with ones XlsxWriter makes. In Excel itself, on Native and Lite: not tried.
    - **Found on the way, in 1.6.4 stable too; mended:** a column where each row reads the one below it showed `#VALUE!` once it was between 1,000 and 3,000 rows long; and, a wrong number without a word, a named range went on reading its old cells after a row was put in (`=SUM(QTY)`), until the file was opened again.
    - Not as Excel: `c` and `r` may be names in `LET` too (Excel allows them in `LAMBDA` alone); `A1:x`, a range that ends at a name, is not read; about 600,000 steps for one formula.
-   - **Next: item 5** (lists taken apart and put together).
 5. **Lists taken apart and put together:** `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`, `VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`,
    `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND`.
+   - **Built 2026-12-28 (branch `sheet165-lists`), waiting on the owner's merge.** All fourteen; 215 names. The rules are from Microsoft's page for each function, its examples among the 2,552 new
+     results of `spreng_ref.py`; exceljet.net's where Microsoft says nothing (`TAKE` of more rows than there are; `TOCOL` with nothing left). `sprofp_t.js`: the window, `.RSHEET`, `.xlsx` both ways.
+     LibreOffice 24.2 has none of them, so there is no second reader for the values. In Excel itself, on Native and Lite: not tried.
+   - Where the sources differ or say nothing: `DROP(list,0)` is the whole list (Microsoft's page says `#CALC!`, as for `TAKE`; `DROP(list,0,1)` is how a column is dropped); `TEXTBEFORE` of an empty
+     text is empty (Microsoft; exceljet says `#VALUE!`), `TEXTAFTER` the same; of two marks at one place the longer is meant; `TEXTSPLIT` with nothing left is `#CALC!`, with an empty mark `#VALUE!`; counted from the
+     end, "to the end" means the text's beginning.
+   - Found on the way, not changed: `=Z9` of an empty cell shows nothing here and is 0 in Excel, so `AVERAGE` and `COUNT` of such cells
+     differ from Excel's (sums do not); in 1.6.4 stable too. Mending it shows a 0 in every sheet that has such cells: the owner's choice.
+   - **Next: item 6** (trends and statistics).
 6. **Trends and statistics:** `FORECAST` (`.LINEAR`), `TREND`, `GROWTH`, `LINEST`, `LOGEST`, `SLOPE`, `INTERCEPT`, `RSQ`, `STEYX`, `PEARSON`, `COVARIANCE.P/.S`,
    `FREQUENCY`, `MODE.MULT`, `GEOMEAN`, `HARMEAN`, `TRIMMEAN`, `AVEDEV`, `DEVSQ`, `SKEW`, `KURT`, `STANDARDIZE`, `PERCENTRANK`, `PERCENTILE.EXC`, `QUARTILE.EXC`,
    `STDEVA`, `VARA`; the distributions and tests (`NORM.*`, `T.*`, `BINOM.DIST`, `POISSON.DIST`, `EXPON.DIST`, `CHISQ.TEST`, `F.TEST`, `Z.TEST`,
@@ -2192,6 +2200,20 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
   4b with its 19 and 18, then the rest of its list. Task FT beside them: 7 first (it is about files not being mixed up or lost), 8, 9, 10.
 - **Owner's checklist (the ThinkPad, a beta with each):** Ctrl+H in the home, and that .ssh and the keyring's files stay locked; the free
   space the status line says against Settings › Storage; the path's buttons with the touchpad; the toolbar in a half-screen window.
+
+### Part 19. What worked keeps working: tried on every beta by GitHub (the owner, 2026-12-28: "Yes, write the PR with that split")
+The rule is in AGENTS.md, the list in docs/keeps-working.md. On a finished release, `gl-check.yml` (`t160g_t.py`) tries a Flatpak
+app, a Debian program and SuperTuxKart already, when someone starts it. What is missing:
+1. **A 32-bit Windows program**: Debian's Wine with its 32-bit parts in that test's Debian, and a small program built here (as
+   `fixtures/winbox163.c` is) started the way the desktop starts one, as the account; its window drawn, and a file written and read.
+2. **The Debian terminal** with one command, **an AppImage** kept in the Start menu, and **a Library app** installed and opened.
+3. **What was there before the update**: an account made on stable, with files, settings, icons and Start menu entries, then the
+   beta put on as an update does it, and each compared.
+4. **Started by itself** after each beta build, with one line of result for each row; a red row never stops the build, and is
+   named in the report to the owner.
+
+Tests: each row is shown to fail when what it guards is taken out (for item 1, 32-bit programs refused).
+**Status:** not begun. Items 1 to 3 suit Freebuff, with a review by Claude; item 4 touches the release workflow, so it is Claude's.
 
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
