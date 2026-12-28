@@ -173,7 +173,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
 
   // 4. nothing written
   await q('SETTLE()'); let w = CALLS.slice(n0).filter(x => /^POST home\/(write|mkdir|delete|copy|rename)/.test(x) && !/\.cfold/.test(x)
-    && !/^POST home\/delete\?acct=u-ann&path=Drive%20C(%2F(AUTOEXEC\.BAT|README\.TXT))?$/.test(x));   // (the old Drive C taken up may have begun: 5b; Rudolf OS's own two unchanged files go then, and the folder)
+    && !/[?&](path|from)=Drive%20C(%2F|&|$)|^POST home\/mkdir\?acct=u-ann&path=Programs$/.test(x));   // (not the old Drive C's own way up into the home, which may have begun: 5b)
   ok('4. none of that wrote, moved or deleted anything on the disk', !w.length, w);
 
   // 5. a save
