@@ -1,7 +1,8 @@
 # The X server without root: what it takes and what it costs
 
 From `docs/plan-1.6.5.md`, Part 8, item 3: an investigation. **Nothing of it is built, and no program of Rudolf OS is changed by it.** Building it is
-the owner's decision after reading this. Written 2026-12-27 from Xorg's source (21.1.12, Ubuntu's copy; Rudolf OS builds NetBSD's copy of the same
+the owner's decision after reading this: **on 2026-12-27 the owner decided to build it in 1.6.5, after Parts 6 and 11, NVIDIA's own driver staying as it is**
+(section 7). Written 2026-12-27 from Xorg's source (21.1.12, Ubuntu's copy; Rudolf OS builds NetBSD's copy of the same
 series), NVIDIA's open kernel modules 595.112.07 (the version Rudolf OS offers), and trial starts of beta 2026122623 in QEMU
 (`iso/qt/sb/xorgless165_t.py`, `xorgless165/`, `xorg165-check.yml`).
 
@@ -73,11 +74,23 @@ Each is the same beta, whose session starts Xorg through a stand-in (`xas.c`, ne
 ## 5. The gates
 | Gate (Part 8, item 5) | Where it stands |
 |---|---|
-| Idle memory within 5 MiB | Xorg's own: the same. The computer's: `xorg165-check.yml` measures it on each engine, nine starts of each way in turns; **its numbers are not in yet** |
-| Start-up within 0.3 s | the same runs |
+| Idle memory within 5 MiB | **met.** Xorg's own: the same. The computer's: below |
+| Start-up within 0.3 s | Chromium and Native **met**; Lite's settled desktop 0.6 s later by the middle of nine, one look and a bit (it is looked at every 0.5 s), its other times 0.1 s apart either way: to be measured again on what is built |
 | Key, click, drag, frames | nothing is added: the same one process, the same calls. To be measured on what is built |
 | The pictures | the same program draws them. To be compared on what is built |
 | AMD, Intel, NVIDIA and the software display | **open: needs the cards** |
+
+The computer, as today -> Xorg as the user with `CAP_IPC_OWNER`, nine starts of each in turns in one virtual machine with KVM (`xorg165-check.yml`, run 52084834976,
+2026-12-27, beta 2026122623; the middle of the nine):
+
+| | Chromium | Lite | Native |
+|---|---|---|---|
+| Idle memory at 180 s | 676 -> 675 MiB | 687 -> 687 MiB | 490 -> 493 MiB |
+| Settled desktop | 10.3 -> 10.3 s | 9.9 -> 10.5 s | 9.3 -> 9.4 s |
+| ...the session's marks: the display up | 6.68 -> 6.67 s | 6.52 -> 6.43 s | 6.99 -> 6.95 s |
+| ...the desktop started | 6.88 -> 6.87 s | 6.76 -> 6.90 s | 7.27 -> 7.23 s |
+
+**Sleep and waking**, in the same workflow with KVM: the picture, Xorg and programs' shared memory pictures are there again after it, on this way as with Xorg as root.
 
 So by the plan's own rule ("built only if one passes every gate on AMD, Intel, NVIDIA and the software display") it is not built now.
 
@@ -97,11 +110,11 @@ So by the plan's own rule ("built only if one passes every gate on AMD, Intel, N
 graphics driver to try its luck on. Not the computer's files, the accounts' files or root.
 
 ## 7. For the owner to decide
+**Decided on 2026-12-27: the first of these**, in its turn (after Parts 6 and 11).
 - **Whether to build it in 1.6.5** for the open drivers, NVIDIA's own staying root. Proposed: yes, after 1.6.5's other work on the display (Parts 6 and 11) is in, since it
   touches the session's start as they do.
 - Or first a trial on one of the computers: a beta in which it is off, and on with a word at the start-up.
 - Or leave Xorg root, and take this up again with WendigOS (Wayland has no such program).
 
 ## 8. Not known
-Real cards; whether anything of Rudolf OS's reads the console after Xorg changed its owner; sleep and waking (QEMU without KVM does not come back from it, as root
-either; `xorg165-check.yml` tries it with KVM); how Lite and Native do (their start is measured there; the trial's own checks ran on Chromium).
+Real cards; whether anything of Rudolf OS's reads the console after Xorg changed its owner; sleep and waking on a real laptop; how Lite and Native do (their start is measured there; the trial's own checks ran on Chromium).

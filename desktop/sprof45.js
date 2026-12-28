@@ -2,7 +2,7 @@
    (version 2, and version 1 from the old Spreadsheet), CSV, Excel .xlsx (read and written through JSZip), templates.
    A book: {sheets:[sheet],names:{NAME:{ref,sheet}},active}. A sheet: {id,name,color,cells:Map(r*702+c → cell),
    cw:{c:px},rh:{r:px},hid:{r:1},hc:{c:1},freeze:{r,c},merges:[{r0,c0,r1,c1}],cf:[rule],dv:[rule],cm:{k:text},
-   charts:[chart],filter,grid,print}. A cell: {v} or {f:'=…'} (its result in .val), and st, a style object that is
+   charts:[chart],filter,grid,print}. A cell: {v} or {f:'=…'} (its result in .val; sp: filled by another cell's formula, spreng45.js), and st, a style object that is
    never changed in place (a change makes a new one), and ln, its link (spxh65.js). ===== */
 const SPM=SPE.MAXC,SPR=SPE.MAXR;
 function spSheet(name,id){return{id,name,color:'',cells:new Map(),cw:{},rh:{},hid:{},hc:{},freeze:{r:0,c:0},merges:[],cf:[],dv:[],cm:{},charts:[],filter:null,grid:true,print:{}}}
@@ -38,8 +38,8 @@ function spInput(cell){if(!cell)return'';if(cell.f!=null)return cell.f;const v=c
  return(typeof v=='string'&&(spParse(v)||{}).v!==v)?"'"+v:String(v)}
 /* ---- .RSHEET ---- */
 function spToJSON(b){const st=[],sti=new Map();const si=o=>{if(!o)return undefined;const j=JSON.stringify(o);if(!sti.has(j)){sti.set(j,st.length);st.push(o)}return sti.get(j)},[xl,xm]=spXchUsed(b);spChartsPlace(b);
- return JSON.stringify({v:2,app:'SpreadsheetPro',active:b.active||0,names:b.names||{},styles:st,sheets:b.sheets.map(s=>({name:s.name,color:s.color||'',
-  cells:[...s.cells].sort((a,c)=>a[0]-c[0]).map(([k,c])=>{const a=[k,c.f!=null?null:c.v??null];const x=si(c.st),kp=spKeep(c),ln=c.ln;if(c.f!=null||x!=null||kp||ln)a.push(c.f??null);if(x!=null||kp||ln)a.push(x??null);if(kp||ln)a.push(kp);if(ln)a.push(ln);return a}),
+ return JSON.stringify({v:2,app:'SpreadsheetPro',lists:1,active:b.active||0,names:b.names||{},styles:st,sheets:b.sheets.map(s=>({name:s.name,color:s.color||'',
+  cells:[...s.cells].sort((a,c)=>a[0]-c[0]).filter(([,c])=>!c.sp||c.f!=null||c.st||c.ln).map(([k,c])=>{const a=[k,c.f!=null||c.sp?null:c.v??null];const x=si(c.st),kp=spKeep(c),ln=c.ln;if(c.f!=null||x!=null||kp||ln)a.push(c.f??null);if(x!=null||kp||ln)a.push(x??null);if(kp||ln)a.push(kp);if(ln)a.push(ln);return a}),
   cw:s.cw,rh:s.rh,hid:s.hid,hc:s.hc,freeze:s.freeze,merges:s.merges,cf:s.cf,dv:s.dv,cm:s.cm,charts:s.charts.map(c=>c.xl==null?c:{...c,xl:xm.get(c.xl)}),filter:s.filter?{r0:s.filter.r0,c0:s.filter.c0,r1:s.filter.r1,c1:s.filter.c1,cr:s.filter.cr||{}}:null,grid:s.grid!==false,print:s.print||{},...(s.hidden?{hidden:s.hidden}:{})})),...(b.ext?{ext:b.ext}:{}),...(xl.length?{xch:xl,...(b.theme?{theme:b.theme}:{})}:{})})}
 /* what a cell keeps from an Excel file besides its formula (spreng45.js, "values kept from a file") */
 const spOkV=v=>typeof v=='number'||typeof v=='boolean'||typeof v=='string'?v:v&&typeof v=='object'&&/^#[A-Z0-9/!?_]{2,20}$/.test(v.e)?{e:v.e}:null;
@@ -50,20 +50,29 @@ function spKeep(c){if(c.f==null)return null;const o={};if(c.kp&&c.hd)o.k=c.hd==1
 function spMembers(s){for(const[k,c]of[...s.cells]){const ar=c.ar;if(c.f==null||!spBig(ar))continue;const[r,q]=spRC(k);let ok=ar.h*ar.w<=200000&&r+ar.h<=SPR&&q+ar.w<=SPM;
   const each=fn=>{for(let i=0;i<ar.h;i++)for(let j=0;j<ar.w;j++)if(i||j)fn(k+i*SPM+j)};if(ok)each(m=>{const x=s.cells.get(m);if(x&&(x.f!=null||x.of))ok=false});if(!ok){ar.h=ar.w=1;continue}
   each(m=>{const x=s.cells.get(m);if(x)x.of=ar;else s.cells.set(m,{v:null,of:ar})})}}
+/* formulas from a file, now that they work through lists. one: it was written when a formula took one value of a list (every .RSHEET before 1.6.5,
+   and what Excel does not mark otherwise), so @ is put where it did. An array formula of the kind that fills by itself is a plain formula here, and
+   the cells it had filled are filled again when it is worked out; while a function in it is not here yet, it stays as the file has it */
+function spLists(b,one){const nm=b.names;for(const s of b.sheets)for(const[k,c]of[...s.cells]){if(c.f==null||!c.ar&&!one||c.ar&&!c.ar.dy)continue;if(c.ar||c.kp){if(!c.ast)try{c.ast=SPE.parse(c.f.slice(1))}catch(e){}if(SPE.lacks(c.ast,nm))continue}
+  if(!c.ar){const f=SPE.single(c.f,nm,c);if(f!==c.f){c.f=f;c.ast=undefined}continue}
+  const{h,w}=c.ar;delete c.ar;delete c.kp;if(h*w>500000)continue;const go=q=>{const x=s.cells.get(q);if(!x||x.f!=null||q==k)return;if(x.st||x.ln)x.v=null;else s.cells.delete(q)};
+  if(h*w<=s.cells.size+99){for(let i=0;i<h;i++)for(let j=0;j<w;j++)go(k+i*SPM+j)}else{const[r,q]=spRC(k);for(const m of[...s.cells.keys()]){const[y,x]=spRC(m);if(y>=r&&y<r+h&&x>=q&&x<q+w)go(m)}}}}
 /* why a cell shows a value kept from its file, or an error in its place, in plain words ('' for every other cell) */
-function spKeptMsg(cell,names){if(!cell)return'';if(cell.of)return'Part of the result of the formula in '+SPE.a1(cell.of.r||0,cell.of.c||0)+'.';if(cell.f==null||!cell.hd)return'';
+function spKeptMsg(cell,names){if(!cell)return'';const pt=cell.of||cell.f==null&&cell.sp;if(pt)return'Part of the result of the formula in '+SPE.a1(pt.r||0,pt.c||0)+'.';if(cell.f!=null&&cell.sw&&SPE.isE(cell.val)&&cell.val.e=='#SPILL!')return spRoomMsg(cell.sw);if(cell.f==null||!cell.hd)return'';
  const w=SPE.lacks(cell.ast,names)||{ar:1};const and=l=>l.length>1?l.slice(0,-1).join(', ')+' and '+l.at(-1):l[0];
  const t=w.fn?'SpreadsheetPro does not have '+and(w.fn.map(n=>n.replace(/^_XLFN\.|^_xlfn\./,'')))+' yet':w.nm?'SpreadsheetPro cannot work out the name '+and(w.nm)+' yet':w.ext?'This formula reads another workbook, which SpreadsheetPro does not open':w.syn?'SpreadsheetPro cannot work out this formula yet':'SpreadsheetPro cannot work out array formulas yet';
  return t+(cell.hd==1?': this is the value the file came with.':', and the value the file came with no longer applies. The formula is kept: Excel works it out when it opens the file.')}
+/* why a result has no room */
+function spRoomMsg(o){const n=(k,w)=>k.toLocaleString('en-US')+' '+w+(k>1?'s':''),y=o.why,at=()=>SPE.a1(y.r,y.c);return`The result needs ${n(o.H,'row')} and ${n(o.W,'column')}, `+(y.k=='edge'?'more than there are from here to the edge of the sheet.':y.k=='big'?'more than SpreadsheetPro fills with one formula.':y.k=='merge'?`and the merged cells at ${at()} are in the way.`:`and ${at()} is in the way. Empty it, or move the formula.`)}
 function spFromJSON(text){const o=JSON.parse(text);if(!o||typeof o!='object')throw new Error('not a spreadsheet');
  const b=spBookNew();
  if(o.v==2&&Array.isArray(o.sheets)){b.sheets=[];const st=Array.isArray(o.styles)?o.styles:[],xch=Array.isArray(o.xch)?o.xch.slice(0,2000).map(spXchOk):[];if(xch.length)b.xch=xch;if(xch.length&&typeof o.theme=='string'&&o.theme.length<=SP_THEMEMAX){const t=spXThemeKept(offXml(o.theme));if(t)b.theme=t}
   o.sheets.forEach((x,i)=>{const s=spSheet(String(x.name||'Sheet'+(i+1)).slice(0,31),i+1);s.color=typeof x.color=='string'&&/^#[0-9a-f]{3,8}$/i.test(x.color)?x.color:'';
-   for(const a of x.cells||[]){if(!Array.isArray(a))continue;const k=+a[0];if(!(k>=0&&k<SPM*SPR))continue;const c={};if(a[2]!=null)c.f=String(a[2]);else{const v=a[1];c.v=spOkV(v)}if(a[3]!=null&&st[a[3]])c.st=st[a[3]];const x=a[4];if(x&&typeof x=='object'&&c.f!=null){if(x.k)c.kp=Array.isArray(x.k)&&x.k.length?{v:spOkV(x.k[0])}:{};if(x.a)c.ar=spAr(x.a.h,x.a.w,x.a.dy)}const ln=spLinkOk(a[5]);if(ln)c.ln=ln;s.cells.set(k,c)}spMembers(s);
+   for(const a of x.cells||[]){if(!Array.isArray(a))continue;const k=+a[0];if(!(k>=0&&k<SPM*SPR))continue;const c={};if(a[2]!=null)c.f=String(a[2]);else{const v=a[1];c.v=spOkV(v)}if(a[3]!=null&&st[a[3]])c.st=st[a[3]];const x=a[4];if(x&&typeof x=='object'&&c.f!=null){if(x.k)c.kp=Array.isArray(x.k)&&x.k.length?{v:spOkV(x.k[0])}:{};if(x.a)c.ar=spAr(x.a.h,x.a.w,x.a.dy)}const ln=spLinkOk(a[5]);if(ln)c.ln=ln;s.cells.set(k,c)}
    const obj=v=>v&&typeof v=='object'&&!Array.isArray(v)?v:{};const arr=v=>Array.isArray(v)?v:[];
    s.cw=obj(x.cw);s.rh=obj(x.rh);s.hid=obj(x.hid);s.hc=obj(x.hc);s.freeze=x.freeze&&typeof x.freeze=='object'?{r:+x.freeze.r||0,c:+x.freeze.c||0}:{r:0,c:0};
    s.merges=arr(x.merges).filter(m=>m&&m.r1>=m.r0&&m.c1>=m.c0);s.cf=arr(x.cf);s.dv=arr(x.dv);s.cm=obj(x.cm);s.charts=spChartsClean(arr(x.charts),xch.length);for(const c of s.charts)if(c.xl!=null&&!xch[c.xl])delete c.xl;s.charts=s.charts.filter(c=>c.type!='other'||c.xl!=null);s.filter=x.filter&&typeof x.filter=='object'?x.filter:null;s.grid=x.grid!==false;s.print=obj(x.print);if(x.hidden)s.hidden=x.hidden==2?2:1;
-   b.sheets.push(s)});if(!b.sheets.length)b.sheets.push(spSheet('Sheet1',1));b.nid=b.sheets.length+1;b.names=o.names&&typeof o.names=='object'?o.names:{};b.active=Math.max(0,Math.min(Math.trunc(+o.active)||0,b.sheets.length-1));spSeen(b);
+   b.sheets.push(s)});if(!b.sheets.length)b.sheets.push(spSheet('Sheet1',1));b.nid=b.sheets.length+1;b.names=o.names&&typeof o.names=='object'?o.names:{};spLists(b,o.lists!==1);b.sheets.forEach(spMembers);b.active=Math.max(0,Math.min(Math.trunc(+o.active)||0,b.sheets.length-1));spSeen(b);
   if(Array.isArray(o.ext)){const e=o.ext.filter(e=>e&&typeof e.x=='string'&&Array.isArray(e.r)&&offEl(offXml(e.x),'externalLink'));if(e.length)b.ext=e}return b}
  /* version 1, the old Spreadsheet: {v:1,cells:{A1:{v,b}}} */
  const s=b.sheets[0];for(const[a,c]of Object.entries(o.cells||{})){const p=SPE.parseA1(a);if(!p||!c)continue;const x=spParse(c.v==null?'':String(c.v));if(!x&&!c.b)continue;const cell=x?(x.f?{f:x.f}:{v:x.v}):{v:null};if(x&&x.nf||c.b)cell.st=Object.assign({},x&&x.nf?{nf:x.nf}:{},c.b?{b:1}:{});s.cells.set(spK(p.r,p.c),cell)}
@@ -89,12 +98,13 @@ const SP_XLFN=new Set(('ACOT ACOTH AGGREGATE ANCHORARRAY ARABIC ARRAYTOTEXT BASE
  +'RANDARRAY RANK.AVG RANK.EQ REDUCE REGEXEXTRACT REGEXREPLACE REGEXTEST RRI SCAN SEC SECH SEQUENCE SHEET SHEETS SINGLE SKEW.P SORTBY STDEV.P STDEV.S STOCKHISTORY SWITCH T.DIST T.DIST.2T '
  +'T.DIST.RT T.INV T.INV.2T T.TEST TAKE TEXTAFTER TEXTBEFORE TEXTJOIN TEXTSPLIT TOCOL TOROW TRANSLATE TRIMRANGE UNICHAR UNICODE UNIQUE VALUETOTEXT VAR.P VAR.S VSTACK WEBSERVICE WEIBULL.DIST '
  +'WRAPCOLS WRAPROWS XLOOKUP XMATCH XOR Z.TEST').split(' ')),SP_XLWS=new Set(['FILTER','SORT','PY']);
-/* the ones whose result can fill several cells: Excel wants them stored as its array formulas (item 3 works them out) */
+/* the ones whose result can fill several cells: Excel wants them stored as its array formulas (and any other formula that works through a list: SPE.isMany) */
 const SP_SPILL=/(^|[^A-Z0-9_.])(FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|TEXTSPLIT|VSTACK|HSTACK|TAKE|DROP|CHOOSECOLS|CHOOSEROWS|TOCOL|TOROW|WRAPROWS|WRAPCOLS|EXPAND|MAP|SCAN|BYROW|BYCOL|MAKEARRAY|GROUPBY|PIVOTBY|TRIMRANGE)\(/i;
 /* a formula with fn done to it outside its texts ("…") and quoted sheet names ('…') */
 const spOutside=(f,fn)=>String(f).split(/("(?:[^"]|"")*"|'(?:[^']|'')*')/).map((t,i)=>i%2?t:fn(t)).join('');
-const spXIn=f=>spOutside(f,t=>t.replace(/_xlfn\.(?:_xlws\.)?([A-Za-z0-9_.]+)(?=\()/gi,(a,n)=>{const u=n.toUpperCase();return SP_XLFN.has(u)||SP_XLWS.has(u)||SPE.F[u]?n:a}).replace(/_xlpm\./gi,''));
-function spXOut(f){let o=spOutside(f,t=>t.replace(/(^|[^A-Za-z0-9_.\\!])([A-Za-z][A-Za-z0-9.]*)(?=\()/g,(a,p,n)=>{const u=n.toUpperCase();return p+(SP_XLWS.has(u)?'_xlfn._xlws.':SP_XLFN.has(u)?'_xlfn.':'')+n}).replace(/_XLFN\./g,'_xlfn.').replace(/_XLWS\./g,'_xlws.').replace(/_XLOP\./g,'_xlop.'));
+const spXIn=f=>SPE.fromFile(spOutside(f,t=>t.replace(/_xlfn\.(?:_xlws\.)?([A-Za-z0-9_.]+)(?=\()/gi,(a,n)=>{const u=n.toUpperCase();return SP_XLFN.has(u)||SP_XLWS.has(u)||SPE.F[u]?n:a}).replace(/_xlpm\./gi,'')));
+/* many: the formula is stored as one that works through lists (else @ needs no mark) */
+function spXOut(f,many=true){let o=spOutside(SPE.toFile(f,many),t=>t.replace(/(^|[^A-Za-z0-9_.\\!])([A-Za-z][A-Za-z0-9.]*)(?=\()/g,(a,p,n)=>{const u=n.toUpperCase();return p+(SP_XLWS.has(u)?'_xlfn._xlws.':SP_XLFN.has(u)?'_xlfn.':'')+n}).replace(/_XLFN\./g,'_xlfn.').replace(/_XLWS\./g,'_xlws.').replace(/_XLOP\./g,'_xlop.'));
  if(!/_xlfn\.(LET|LAMBDA)\(/i.test(o))return o;
  /* the names LET and LAMBDA give: an argument that is a name alone, followed by a comma */
  const ps=new Set(),st=[];let i=0,from=0;while(i<o.length){const ch=o[i];if(ch=='"'||ch=="'"){const j=o.indexOf(ch,i+1);i=j<0?o.length:j+1;continue}
@@ -170,9 +180,9 @@ async function spFromXlsx(bytes){const z=await JSZip.loadAsync(bytes);const rd=a
   /* a name may also be a number, a text or a formula: kept as it is, with raw so that saving puts no sheet before it */
   b.names[n]=m?{ref:m[3],sheet:(m[1]||m[2]).replace(/''/g,"'")}:{ref:tx,sheet:b.sheets[0]&&b.sheets[0].name,raw:1};if(own)b.names[n].own=1});for(const v of Object.values(b.names))delete v.own;
  /* what cannot be worked out here keeps the value the file has for it. SUMPRODUCT is among them: it may be given whole ranges to compare */
- for(const[s,r,cell,sv]of todo){cell.f=spTableRefs(cell.f,tables,{sheet:s.name,r});if(sv===undefined)continue;if(!cell.ar&&!/SUMPRODUCT\(/i.test(cell.f)){try{cell.ast=SPE.parse(cell.f.slice(1))}catch(e){}if(!SPE.lacks(cell.ast,b.names))continue}
+ for(const[s,r,cell,sv]of todo){cell.f='='+SPE.fromFile(spTableRefs(cell.f,tables,{sheet:s.name,r}).slice(1));if(sv===undefined)continue;if(!cell.ar&&!/SUMPRODUCT\(/i.test(cell.f)){try{cell.ast=SPE.parse(cell.f.slice(1))}catch(e){}if(!SPE.lacks(cell.ast,b.names))continue}
   cell.kp=SPE.isE(sv)&&sv.e=='#NAME?'?{}:{v:sv}}
- b.sheets.forEach(spMembers);if(B.xch){b.xch=B.xch;const t=spXThemeKept(await rd('xl/theme/theme1.xml'));if(t)b.theme=t}L.chart=Math.max(0,(L.chart||0)-B.chgot);spChartsKnown(b);const ext=await spXExternal(z,rd,wb,target,L);if(ext.length)b.ext=ext;
+ spLists(b,1);b.sheets.forEach(spMembers);if(B.xch){b.xch=B.xch;const t=spXThemeKept(await rd('xl/theme/theme1.xml'));if(t)b.theme=t}L.chart=Math.max(0,(L.chart||0)-B.chgot);spChartsKnown(b);const ext=await spXExternal(z,rd,wb,target,L);if(ext.length)b.ext=ext;
  if(!b.sheets.length)b.sheets.push(spSheet('Sheet1',1));b.nid=id;const at=Math.trunc(+(offEl(wb,'workbookView')?.getAttribute('activeTab')||0));b.active=b.sheets[at]?at:0;spSeen(b);b.lost=spLostWords(L);return b}
 /* the sheet in front is one that shows, and at least one does */
 function spSeen(b){if(b.sheets.every(s=>s.hidden))delete b.sheets[0].hidden;if(b.sheets[b.active]&&!b.sheets[b.active].hidden)return;b.active=b.sheets.findIndex(s=>!s.hidden)}
@@ -196,8 +206,8 @@ async function spToXlsx(b){const z=new JSZip();const X=offX;let dyn=false;spChar
   const cws=Object.keys(s.cw).map(Number).concat(Object.keys(s.hc).map(Number)).filter((v,i,a)=>a.indexOf(v)==i).sort((a,c)=>a-c);if(cws.length)o+='<cols>'+cws.map(c=>`<col min="${c+1}" max="${c+1}" width="${(((s.cw[c]??80)-5)/7).toFixed(2)}" customWidth="1"${s.hc[c]?' hidden="1"':''}/>`).join('')+'</cols>';
   o+='<sheetData>';const rk=[...new Set([...rows.keys(),...Object.keys(s.rh).map(Number),...Object.keys(s.hid).map(Number),...Object.keys(fh).map(Number)])].filter(r=>r>=0&&r<SPR).sort((a,c)=>a-c);
   for(const r of rk){const cs=(rows.get(r)||[]).sort((a,c)=>a[0]-c[0]);o+=`<row r="${r+1}"${s.rh[r]!=null?` ht="${(s.rh[r]*.75).toFixed(2)}" customHeight="1"`:''}${s.hid[r]||fh[r]?' hidden="1"':''}>`;
-   for(const[c,cell]of cs){const a=SPE.a1(r,c),xs=xfOf(cell.st),sa=xs?` s="${xs}"`:'';const v=spVal(cell);
-    if(cell.f!=null){const res=v==null?'':SPE.isE(v)?`<v>${X(v.e)}</v>`:`<v>${X(typeof v=='boolean'?(v?1:0):v)}</v>`;const t=SPE.isE(v)?' t="e"':typeof v=='string'?' t="str"':typeof v=='boolean'?' t="b"':'';const f=spXOut(cell.f.slice(1)),ar=cell.ar||(SP_SPILL.test(cell.f.replace(/"[^"]*"/g,''))?{h:1,w:1,dy:1}:null);if(ar&&ar.dy)dyn=true;o+=`<c r="${a}"${sa}${t}${ar&&ar.dy?' cm="1"':''}><f${ar?` t="array" ref="${spRangeStr({r0:r,c0:c,r1:r+ar.h-1,c1:c+ar.w-1})}"`:''}>${X(f)}</f>${res}</c>`}
+   for(const[c,cell]of cs){const a=SPE.a1(r,c),xs=xfOf(cell.st),sa=xs?` s="${xs}"`:'';let v=spVal(cell);if(SPE.isE(v)&&/^#(SPILL|CALC|CIRCULAR)!$/.test(v.e))v={e:'#VALUE!'};/* as Excel writes them */
+    if(cell.f!=null){const res=v==null?'':SPE.isE(v)?`<v>${X(v.e)}</v>`:`<v>${X(typeof v=='boolean'?(v?1:0):v)}</v>`;const t=SPE.isE(v)?' t="e"':typeof v=='string'?' t="str"':typeof v=='boolean'?' t="b"':'';const g=SPE.areaOf(cell),many=!cell.ar&&(!!g||SP_SPILL.test(cell.f.replace(/"[^"]*"/g,''))||!cell.kp&&SPE.isMany(cell,b.names)),f=spXOut(cell.f.slice(1),many||!!cell.ar),ar=cell.ar||(many?{h:g?g.r1-g.r0+1:1,w:g?g.c1-g.c0+1:1,dy:1}:null);if(ar&&ar.dy)dyn=true;o+=`<c r="${a}"${sa}${t}${ar&&ar.dy?' cm="1"':''}><f${ar?` t="array" ref="${spRangeStr({r0:r,c0:c,r1:r+ar.h-1,c1:c+ar.w-1})}"`:''}>${X(f)}</f>${res}</c>`}
     else if(v==null)o+=`<c r="${a}"${sa}/>`;else if(SPE.isE(v))o+=`<c r="${a}"${sa} t="e"><v>${X(v.e)}</v></c>`;else if(typeof v=='number')o+=`<c r="${a}"${sa}><v>${v}</v></c>`;else if(typeof v=='boolean')o+=`<c r="${a}"${sa} t="b"><v>${v?1:0}</v></c>`;else o+=`<c r="${a}"${sa} t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`}
    o+='</row>'}
   o+='</sheetData>'+spXFilterOut(s);if(s.merges.length)o+=`<mergeCells count="${s.merges.length}">`+s.merges.map(m=>`<mergeCell ref="${spRangeStr(m)}"/>`).join('')+'</mergeCells>';
