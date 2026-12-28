@@ -1326,7 +1326,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    way to the width, the ⋯ menu with Copy in from…, Copy out to… and Show hidden files. The test to pass: the steps of `iso/qt/shell2/xbar165_steps.js`.
    From Part 18's item 2 (task FX, 2026-12-27): the sidebar's sections Home, Favourites, This computer (the Trash its last row), Drives, Phones, Network, Cloud;
    folded by their headings (`bd95xside:ID`), ▸ and the folders under a place (home/list or fs/list, one level, when opened), Favourites empty with "Drag a
-   folder here" and taking a drop, no "Folders on this device". The test to pass: the steps of `iso/qt/shell2/xside165_steps.js`.
+   folder here" and taking a drop, no "Folders on this device" (`mkfiles.py` checks the page's sections, and no longer says rudolf-files draws the
+   same). The test to pass: the steps of `iso/qt/shell2/xside165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
