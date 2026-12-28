@@ -33,7 +33,7 @@ const srv = http.createServer((q, s) => { const f = path.join(WWW, path.normaliz
   eq('...a mark inside a text is text', await q(() => SP1.cell('E7').f), '=TEXTJOIN("; ",TRUE,A2:A3)&" _xlfn.IFS("');
   const msg = a => p.evaluate(a => { SP1.select(a); return W.el.querySelector('.sp-st').textContent }, a);
   eq('...in plain words: a function', await msg('E2'), 'SpreadsheetPro does not have BAHTTEXT yet: this is the value the file came with.');
-  eq('...in a result of several cells', await msg('N2'), 'SpreadsheetPro does not have VSTACK yet: this is the value the file came with.');
+  eq('...in a result of several cells', await msg('N2'), 'SpreadsheetPro does not have TRIMRANGE yet: this is the value the file came with.');
   eq('...an array formula, and one that fills by itself, are worked out here (item 3)', [await msg('H2'), await msg('G2')], ['Ready', 'Ready']);
   eq('...a cell an array filled', [await msg('G3'), await msg('N3'), await msg('I3')], ['G2', 'N2', 'I2'].map(a => 'Part of the result of the formula in ' + a + '.')); eq('...an ordinary cell says nothing', await msg('E5'), 'Ready');
   { const at = await q(() => { SP1.select('A1'); const r = W.el.querySelector('.sp-sc').getBoundingClientRect(); return [r.left + SP1.Xc(4) + 20, r.top + SP1.Yr(1) + 8] }); await p.mouse.move(at[0], at[1]); await p.mouse.move(at[0] + 2, at[1]); await p.waitForFunction(() => W.el.querySelector('.sp-tip').style.display == 'block', null, {timeout: 5000}).catch(() => {});
