@@ -87,7 +87,7 @@ async function netClose(api,rem){try{await netRd('shares/close?id='+netEnc(rem.s
 /* ---- File Explorer's hooks */
 /* the places: Network, then the account's open shares */
 function xNetSide(sec,item,pn,api){if(!RD||!api)return;sec('Network');item('🌐','Network',pn.special=='network',()=>api.network());
- NET.open.forEach(s=>{const lab='\\\\'+s.server+'\\'+s.share;const d=item(s.encrypted?'🔒':'🗂️',lab,pn.remote&&pn.remote.dev=='share:'+s.id,()=>api.openRemote({dev:'share:'+s.id,root:s.path,path:s.path,label:lab,share:{id:s.id,server:s.server,share:s.share,encrypted:s.encrypted}}));d.title=lab+(s.encrypted?' (encrypted)':'')+(s.guest?' (as a guest)':s.user&&s.user!='-'?' as '+s.user:'')});
+ NET.open.forEach(s=>{const lab='\\\\'+s.server+'\\'+s.share;const r={dev:'share:'+s.id,root:s.path,path:s.path,label:lab,share:{id:s.id,server:s.server,share:s.share,encrypted:s.encrypted}},d=item(s.encrypted?'🔒':'🗂️',lab,pn.remote&&pn.remote.dev=='share:'+s.id,()=>api.openRemote(Object.assign({},r)));d.xr=r;d.title=lab+(s.encrypted?' (encrypted)':'')+(s.guest?' (as a guest)':s.user&&s.user!='-'?' as '+s.user:'')});
  if(!NET.t0){NET.t0=1;netOpenList().then(l=>{if(l.length)api.side?api.side():api.redraw()})}}
 /* the Network view */
 function xNetPane(pn,box,api){box.replaceChildren();const h=(t,txt)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;return e};

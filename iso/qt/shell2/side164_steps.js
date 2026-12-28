@@ -8,7 +8,7 @@
 // (no // comments in the page's code: Native's test gives it as one line)
 const STEPS = String.raw`(function(){
  const wait=ms=>new Promise(r=>setTimeout(r,ms)),PX='/media/phone-Pixel-8',HC='/media/cloud-Home-cloud',NAS='/media/cloud-NAS',SH='/run/rudolf/shares/1001/5f3c2b1a0e9d8c7b',ST='/media/sdb1',ID1='a1b2c3d4e5f60718',ID2='0f1e2d3c4b5a6978';
- const ORDER=['Home','Favourites','This computer','Drives','Phones','Network','Cloud','Trash'];
+ const ORDER=['Home','Favourites','This computer','Drives','Phones','Network','Cloud'];
  const T=async o=>(await(await fetch('/api/test/side',o?{method:'POST',headers:{'X-Rudolf-Token':RD.token},body:JSON.stringify(o)}:{headers:{'X-Rudolf-Token':RD.token}})).json());
  const until=async(f,ms)=>{const t=Date.now();while(Date.now()-t<(ms||8000)){let r=null;try{r=await f()}catch(e){}if(r)return r;await wait(40)}return null};
  const PHONES=[{dev:'001-005',name:'Pixel 8',kind:'phone',how:'mtp'},{dev:'001-006',name:'Canon EOS',kind:'camera',how:'ptp',write:false,storages:['SD']}];
@@ -39,18 +39,18 @@ const STEPS = String.raw`(function(){
   await until(()=>grp('Phones')&&rowsOf('Drives').length>=3&&rowsOf('Network').length>=2);await wait(400);const r=X.el.getBoundingClientRect();return[r.left,r.top,r.width,r.height].map(Math.round)};
  window.__sd164=async function(){const C=[],ok=(n,c,d)=>C.push([n,!!c,c?'':JSON.stringify(d===undefined?null:d).slice(0,700)]);try{
   await __sd164files();const fk=homePath('DOCUMENTS');if(!isFav(fk))favToggle(fk);await exp();await reload();
-  let h=await until(()=>{const v=heads();return v.slice(0,8).join()==ORDER.join()&&v});
-  ok('1. one sidebar, its sections in order: Home, Favourites, This computer, Drives, Phones, Network, Cloud, Trash',h&&inOrder(h),heads());
-  const tc=rowsOf('This computer'),tr=rowsOf('Trash');
-  ok('2. This computer: C: and Programs; the Trash a section of its own, the last of the eight, its one row',tc.join()=='Rudolf OS (C:),Programs'&&tr.join()=='Trash'&&heads().indexOf('Trash')==7,{tc,tr});
+  let h=await until(()=>{const v=heads();return v.join()==ORDER.join()&&v});
+  ok('1. one sidebar, its sections in order: Home, Favourites, This computer, Drives, Phones, Network, Cloud',h&&inOrder(h),heads());
+  const tc=rowsOf('This computer');
+  ok('2. This computer: C:, Programs and, last, the Trash (1.6.5: a row, no section of its own)',tc.join()=='Rudolf OS (C:),Programs,Trash'&&!grp('Trash'),{tc});
   const dr=await until(()=>{const r=rowsOf('Drives');return r.length>=3&&r});
   ok('3. Drives: the USB stick, Games and the disc in its drive, all in Drives (the disc no longer after Network)',dr&&dr.join('|')=='STICK (8.0 GB)|Games (Emu library)|PHOTOS — data disc (sr0)'&&!grp('Network').querySelector('.xsi[data-lab^="PHOTOS"]'),dr);
-  ok('4. Phones, Network, Cloud: each its own rows, in their sections',rowsOf('Phones').join('|')=='Pixel 8|Canon EOS'&&rowsOf('Network').join('|')=='Network|\\\\nas164.local\\docs'&&rowsOf('Cloud').join('|')=='Home cloud|NAS|Add a cloud…',[rowsOf('Phones'),rowsOf('Network'),rowsOf('Cloud')]);
-  const t0=trash;let hit=0;trash=function(){hit++};grp('Trash').querySelector('.xsi').click();trash=t0;
-  ok('5. the Trash row opens the Trash (every drive\'s) and takes what is dropped on it',hit==1&&typeof grp('Trash').querySelector('.xsi').ondrop=='function',hit);
+  ok('4. Phones, Network, Cloud: each its own rows, in their sections',rowsOf('Phones').join('|')=='Pixel 8|Canon EOS'&&rowsOf('Network').join('|')=='Network|\\\\nas164.local\\docs'&&rowsOf('Cloud').join('|')=='Home cloud|NAS',[rowsOf('Phones'),rowsOf('Network'),rowsOf('Cloud')]);
+  const t0=trash;let hit=0;trash=function(){hit++};const tr=()=>grp('This computer').querySelector('.xsi[data-lab="Trash"]');tr().click();trash=t0;
+  ok('5. the Trash row opens the Trash (every drive\'s) and takes what is dropped on it',hit==1&&typeof tr().ondrop=='function',hit);
   favToggle(fk);await T({phone:{unplug:['001-005','001-006']}});evDispatch('phone {"a":"remove","dev":"001-005"}');
-  h=await until(()=>{const v=heads();return!v.includes('Phones')&&!v.includes('Favourites')&&v});
-  ok('6. nothing in a section, no section: no favourites and no phone plugged in, neither Favourites nor Phones (not just empty headings)',h&&inOrder(h)&&!grp('Phones')&&!grp('Favourites')&&h.slice(0,6).join()=='Home,This computer,Drives,Network,Cloud,Trash',heads());
+  h=await until(()=>{const v=heads();return!v.includes('Phones')&&!rowsOf('Favourites').length&&v});
+  ok('6. nothing in a section, no section: no phone plugged in, no Phones; Favourites alone stays, and says how one is made (1.6.5)',h&&inOrder(h)&&!grp('Phones')&&grp('Favourites').textContent.includes('Drag a folder here')&&h.join()=='Home,Favourites,This computer,Drives,Network,Cloud',heads());
   await T({phone:{phones:PHONES,set:{'001-005':{state:'ready'}}}});evDispatch('phone {"a":"open","dev":"001-005"}');
   h=await until(()=>{const v=heads();return v.includes('Phones')&&v});
   ok('7. a phone plugged in (rudolfd\'s event): Phones comes back in its place, between Drives and Network',h&&inOrder(h)&&h.indexOf('Phones')==h.indexOf('Drives')+1&&h.indexOf('Network')==h.indexOf('Phones')+1,heads());
@@ -68,7 +68,7 @@ const STEPS = String.raw`(function(){
   explorerPick({mode:'open',who:'Side test'});const K=await until(()=>wins.find(w=>w!==X&&w.el.isConnected&&w.body.querySelector('.xpk')&&w.body.querySelector('.xsg[data-sec="Cloud"]')&&w.body.querySelector('.xsg[data-sec="Phones"]')));
   const kh=K&&heads(K),kno=K&&[...K.body.querySelectorAll('.xsi[data-no]')].map(d=>d.dataset.lab);
   const xh=heads().filter(x=>ORDER.includes(x));
-  ok('12. a chooser has the same sidebar: the same sections in the same order, Phones and Cloud included, nothing greyed for the page',K&&kh.slice(0,xh.length).join()==xh.join()&&xh.join()==ORDER.filter(x=>x!='Favourites').join()&&!kno.length&&rowsOf('Phones',K).join('|')=='Pixel 8|Canon EOS',{kh,kno});
+  ok('12. a chooser has the same sidebar: the same sections in the same order, Phones and Cloud included, nothing greyed for the page',K&&kh.join()==xh.filter(x=>x!='Favourites').join()&&xh.filter(x=>x!='Favourites').join()==ORDER.filter(x=>x!='Favourites').join()&&!kno.length&&rowsOf('Phones',K).join('|')=='Pixel 8|Canon EOS',{kh,kno});
   K.body.querySelector('.xsi[data-phone="001-005"]').click();await until(()=>K.body.querySelector('.ad').value==PX&&K.body.querySelector('.xc tr[data-k="R:notes.txt"]'));
   K.body.querySelector('.xc tr[data-k="R:notes.txt"]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
   const ks=await until(()=>{const t=K.body.querySelector('.stat').textContent;return /cannot be chosen here yet/.test(t)&&t},5000)||K.body.querySelector('.stat').textContent;   /* (a fixed 300 ms was too short on GitHub's slower runner, Lite)*/

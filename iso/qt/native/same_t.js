@@ -236,7 +236,7 @@ CASES.push({n: 'gpulab', set: {}, more: {['bd95pins:' + ACCT]: ['explorer', 'not
 CASES.push({n: 'toast-live', set: {}, act: 'notepad', ev: ['memory closed Paint 300'], drag: [W - 600, H - 330], parts: ['toast']});
 /* (the test findings that look wrong: N5, N6, N7, N8, N9, N13) the apps' windows whole ('win': WebKit's page against Chromium's, a pixel's
    match one pixel away allowed): Settings' Volume Controls and Mouse and touchpad (sliders, lists), the Media Player (seek bar, volume,
-   speed), WordLite (font and size lists, the colour box), the Clock's alarms (a time field), File Explorer (Folders on this device, the
+   speed), WordLite (font and size lists, the colour box), the Clock's alarms (a time field), File Explorer (its sidebar, the
    status line), and what Settings › About says (read from both pages; the storage's numbers and the graphics chip are each engine's own) */
 const PINSL = {['bd95pins:' + ACCT]: ['explorer', 'notepad', 'settings', 'media', 'wordlite', 'clock']};
 const PINSP = {['bd95pins:' + ACCT]: ['explorer', 'notepad', 'personalize', 'media', 'wordlite', 'clock']};   /* (Personalize has Settings' sounds and mouse since 1.6.4) */
@@ -251,7 +251,7 @@ const PINSS = {['bd95pins:' + ACCT]: ['explorer', 'notepad', 'settings', 'scan']
 CASES.push({n: 'scan', set: {dm: 'light'}, more: PINSS, app: 'scan', jswait: 1500, parts: ['win']});
 CASES.push({n: 'scan-dark', set: {dm: 'dark', darkui: true}, more: PINSS, app: 'scan', jswait: 1500, parts: ['win']});
 CASES.push({n: 'explorer', set: {}, more: PINSL, app: 'explorer', parts: ['win'],
-  read: "JSON.stringify([[...document.querySelectorAll('.win *')].some(e => !e.children.length && /^Folders on this device$/i.test(e.textContent.trim())), ([...document.querySelectorAll('.win *')].map(e => !e.children.length && /Storage: /.test(e.textContent) ? e.textContent : '').find(x => x) || '').replace(/[\\d.]+ (B|KB|MB|GB|TB)/g, 'N')])"});
+  read: "JSON.stringify([[...document.querySelectorAll('.win .xside .xsh')].map(h => h.parentNode.dataset.sec + h.parentNode.querySelectorAll('.xsi').length), ([...document.querySelectorAll('.win *')].map(e => !e.children.length && /Storage: /.test(e.textContent) ? e.textContent : '').find(x => x) || '').replace(/[\\d.]+ (B|KB|MB|GB|TB)/g, 'N')])"});
 CASES.push({n: 'about', set: {}, more: PINSL, app: 'settings', js: "settings('about')", jswait: 1500,
   read: "JSON.stringify([...document.querySelectorAll('.ab tr')].map(r => [r.cells[0].textContent, /^(Storage used|Graphics)$/.test(r.cells[0].textContent) ? (r.cells[0].textContent == 'Graphics' ? /^ANGLE \\(/.test(r.cells[1].textContent) : /^[\\d.]+ (B|KB|MB) of [\\d.]+ (MB|GB|TB)$/.test(r.cells[1].textContent)) : r.cells[1].textContent]))"});
 /* (N11, N12) the dynamic backgrounds' moving parts: Glacier Lake at night (the northern lights: the share of the screen that changes in

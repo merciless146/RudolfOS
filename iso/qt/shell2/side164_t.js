@@ -12,7 +12,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const D = fs.mkdtempSync(path.join(os.tmpdir(), 'side164-')), FIX = path.join(ROOT, 'iso/qt/host/fixtures');
 const T = async o => (await (await fetch(BASE + '/api/test/side', o ? {method: 'POST', headers: {'X-Rudolf-Token': 'tok160same'}, body: JSON.stringify(o)} : {headers: {'X-Rudolf-Token': 'tok160same'}})).json());
 async function until(f, ms) { const t = Date.now(); while (Date.now() - t < (ms || 8000)) { let r = null; try { r = await f() } catch (e) {} if (r) return r; await wait(80) } return null }
-const ORDER = ['Home', 'Favourites', 'This computer', 'Drives', 'Phones', 'Network', 'Cloud', 'Trash'];
+const ORDER = ['Home', 'Favourites', 'This computer', 'Drives', 'Phones', 'Network', 'Cloud'];
 (async () => {
   // the stand-in says only what rudolfd says (the phones' and the clouds' words are checked by phone164_t.js and cloud164_t.js)
   const w = JSON.parse(cp.execFileSync('python3', ['-c', "import sys,json;sys.path.insert(0,sys.argv[1]);import side_rd;print(json.dumps(side_rd.WORDS))", FIX]).toString());
@@ -40,7 +40,7 @@ const ORDER = ['Home', 'Favourites', 'This computer', 'Drives', 'Phones', 'Netwo
     // rudolfd's own event, through events/wait as the page hears it: a phone unplugged takes Phones away
     await q("(()=>{wins.slice().forEach(w=>w.close());return 1})()");
     await q('__sd164show()'); await T({phone: {unplug: ['001-005', '001-006']}}); await T({event: 'phone {"a":"remove","dev":"001-006"}'});
-    ok('16. rudolfd\'s phone event (events/wait): the last phone gone, Phones gone from the sidebar, the rest in its order', await until(() => q(HEADS + "(__sd164win()).join()=='Home,Favourites,This computer,Drives,Network,Cloud,Trash'||" + HEADS + "(__sd164win()).join().startsWith('Home,Favourites,This computer,Drives,Network,Cloud,Trash,')"), 8000), await q(HEADS + '(__sd164win())'));
+    ok('16. rudolfd\'s phone event (events/wait): the last phone gone, Phones gone from the sidebar, the rest in its order', await until(() => q(HEADS + "(__sd164win()).join()=='Home,Favourites,This computer,Drives,Network,Cloud'"), 8000), await q(HEADS + '(__sd164win())'));
     // pictures: every section filled, light and dark; a website's chooser
     await q("(()=>{wins.slice().forEach(w=>w.close());return 1})()");
     await pic(p, 'side-all', await q('__sd164show()'));
@@ -53,20 +53,20 @@ const ORDER = ['Home', 'Favourites', 'This computer', 'Drives', 'Phones', 'Netwo
     // Guest's view, as rudolfd answers Guest: the phones (as USB sticks), no clouds (Add a cloud… greyed, rudolfd's words)
     await q("(()=>{wins.slice().forEach(w=>w.close());return 1})()"); await q('__sd164files()'); await T({cloud: {who: 'guest'}});
     const g = await q("(async()=>{await clLoad();await phLoad();await netOpenList();const X=explorer(homePath());for(let i=0;i<80&&!(X.body.querySelector('.xsi[data-cloudadd]')&&X.body.querySelector('.xsi[data-phone]'));i++)await new Promise(r=>setTimeout(r,50));return [" + HEADS + "(X),[...X.body.querySelectorAll('.xsg[data-sec=\"Cloud\"] .xsi')].map(d=>d.dataset.lab+(d.style.opacity?'(greyed)':''))]})()");
-    ok('18. Guest\'s view (rudolfd\'s answers for Guest): the same order; Phones; Cloud only Add a cloud…, greyed', g[0].slice(0, 8).join() == ORDER.join() && g[1].join() == 'Add a cloud…(greyed)', g);
+    ok('18. Guest\'s view (rudolfd\'s answers for Guest): the same order; Phones; Cloud only Add a cloud…, greyed', g[0].join() == ORDER.join() && g[1].join() == 'Add a cloud…(greyed)', g);
     await T({cloud: {who: 'account'}}); await p.context().close();
     // a standard account: the same sidebar
     const s = await signin('Bob', KEYS.Bob.pw);
     const side = await s.evaluate("(async()=>{await __sd164files();await clLoad();await phLoad();await netOpenList();const X=explorer(homePath());for(let i=0;i<80&&!(X.body.querySelector('.xsi[data-cloud]')&&X.body.querySelector('.xsi[data-phone]')&&X.body.querySelectorAll('.xsg[data-sec=\"Drives\"] .xsi').length>=3);i++)await new Promise(r=>setTimeout(r,50));return " + HEADS + "(X)})()");
-    ok('19. Bob, a standard account: the same sections in the same order (no favourites of his: no Favourites)', side.slice(0, 7).join() == ORDER.filter(x => x != 'Favourites').join(), side);
+    ok('19. Bob, a standard account: the same sections in the same order', side.join() == ORDER.join(), side);
     await s.context().close();
     // the web edition: no rudolfd, no Drives, Phones, Network or Cloud; what is left in the same order
     const web = http.createServer((m, z) => { const f = path.join(ROOT, 'iso/www', m.url == '/' ? 'index.html' : path.normalize(decodeURIComponent(m.url.split('?')[0]))); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { z.writeHead(404); return z.end() } z.writeHead(200, {'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.html') ? 'text/html' : 'application/octet-stream'}); z.end(fs.readFileSync(f)) }).listen(PORT + 1, '127.0.0.1');
     const e = await b.newPage(), asked = []; e.on('pageerror', x => errs.push('web: ' + x.message)); e.on('request', x => { if (/\/api\//.test(x.url())) asked.push(x.url()) });
     await e.goto('http://127.0.0.1:' + (PORT + 1) + '/'); await e.waitForFunction(() => typeof explorer == 'function' && FSLOADED && fs['C:'], null, {timeout: 30000});
-    const wr = await e.evaluate(async () => { const X = explorer(['C:']); await new Promise(r => setTimeout(r, 800)); return [...X.body.querySelectorAll('.xside .xsh')].map(h => h.textContent) });
+    const wr = await e.evaluate(async () => { const X = explorer(['C:']); await new Promise(r => setTimeout(r, 800)); return [...X.body.querySelectorAll('.xside .xsh')].map(h => h.textContent).concat([...X.body.querySelectorAll('.xside .xsi')].at(-1).dataset.lab) });
     const known = wr.filter(x => ORDER.includes(x));
-    ok('20. the web edition (no rudolfd): no Drives, Phones, Network or Cloud; This computer and Trash in their order; nothing asked', !/Drives|Phones|Network|Cloud/.test(wr.join()) && known.join() == ORDER.filter(x => known.includes(x)).join() && known.includes('This computer') && known.at(-1) == 'Trash' && !asked.length, {wr, asked});
+    ok('20. the web edition (no rudolfd): no Drives, Phones, Network or Cloud; This computer, the Trash its last row; nothing asked', !/Drives|Phones|Network|Cloud/.test(wr.join()) && known.join() == ORDER.filter(x => known.includes(x)).join() && known.includes('This computer') && wr.at(-1) == 'Trash' && !asked.length, {wr, asked});
     web.close();
   } catch (e) { ok('the steps ran', 0, e.stack) }
   ok('no page errors', !errs.length, errs);
