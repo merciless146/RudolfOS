@@ -12,6 +12,7 @@ int main(int argc, char **argv)
 	home_nobind = 1;
 	struct req r; memset(&r, 0, sizeof r); snprintf(r.method, sizeof r.method, "%s", argv[1]);
 	char w[8000]; snprintf(w, sizeof w, "%s", argv[2] + 3); char *q = strchr(w, '?'); if (q) { *q++ = 0; snprintf(r.query, sizeof r.query, "%s", q); }
+	if ((v = getenv("FSREAL_RANGE"))) snprintf(r.range, sizeof r.range, "%s", v);   /* (1.6.5 Part 18, item 8: fs/read from where a pause stopped) */
 	size_t cap = 64u << 20, n = 0; ssize_t k; r.body = malloc(cap + 1); while (n < cap && (k = read(0, r.body + n, cap - n)) > 0) n += (size_t)k; r.blen = n;
 	/* (into a file first, as the answer may be sent by a child that has another user) */
 	FILE *f = tmpfile(); if (!f) return 3; r.fd = dup(fileno(f)); api_fs(&r, w);

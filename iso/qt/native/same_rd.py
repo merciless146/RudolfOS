@@ -7,7 +7,7 @@
 # Files in DIR:  ls.json (the storage: {"gen":N,"data":{...}}, the test rewrites it between cases), keys.json (Ann's
 # password, fixtures/deskls.js), calls (every request), session (when there: Native starts signed in as Ann),
 # wall.jpg (a picture of your own), tm/ (test media, served at /tm/NAME).        python3 same_rd.py PORT DIR
-import http.server, json, os, re, sys, threading, time, subprocess
+import http.server, json, os, re, select, socket, sys, threading, time, subprocess
 from urllib.parse import unquote as monunq
 PORT = int(sys.argv[1]); D = sys.argv[2]; HERE = os.path.dirname(os.path.abspath(__file__))
 WWW = os.path.join(HERE, '../../www'); TOK = 'tok160same'; LOCK = threading.Lock()
@@ -127,10 +127,10 @@ def disk_home(h, m, w, q, b):
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.0'
     def log_message(self, *a): pass
-    def send(self, code, body, ctype='application/json'):
+    def send(self, code, body, ctype='application/json', more={}):
         b = body.encode() if isinstance(body, str) else body
         try:
-            self.send_response(code); self.send_header('content-type', ctype); self.send_header('content-length', str(len(b))); self.send_header('cache-control', 'no-store'); self.end_headers(); self.wfile.write(b)
+            self.send_response(code); self.send_header('content-type', ctype); self.send_header('content-length', str(len(b))); self.send_header('cache-control', 'no-store'); [self.send_header(k, v) for k, v in more.items()]; self.end_headers(); self.wfile.write(b)
         except Exception: pass
     def j(self, o, code=200): self.send(code, json.dumps(o))
     def err(self, code, m): self.j({'ok': False, 'error': m}, code)
@@ -242,10 +242,17 @@ class H(http.server.BaseHTTPRequestHandler):
             r = DRIVES.test(m, b) if w == 'test/drives' else DRIVES.handle(m, w, q, b)
             if r: return self.j(r[1], r[0])
         if rd('xsame') is not None:   # (1.6.5 Part 18, item 7: fixtures/xsame_rd.py)
-            r = XSAME.handle(m, w, q, b)
+            XSAME.tl.range = self.headers.get('Range') or ''; r = XSAME.handle(m, w, q, b)
             if r == 'gone': self.close_connection = True; return None
             if r and r[0] == 'raw':   # (a drive's file, its bytes)
-                self.send_response(r[1]); self.send_header('content-type', r[2]); self.send_header('content-length', str(len(r[3]))); self.end_headers(); self.wfile.write(r[3]); return None
+                rg = re.match(r'bytes=(\d+)-$', self.headers.get('Range') or ''); c, body, more = r[1], r[3], r[4] if len(r) > 4 else {}   # (1.6.5 Part 18, item 8: gone on from where a pause stopped, as rudolfd answers it)
+                if rg and c == 200: a0 = int(rg.group(1)); c, body, more = 206, body[a0:], {'content-range': 'bytes %d-%d/%d' % (a0, len(body) - 1, len(body))}
+                if not XSAME.drip: return self.send(c, body, r[2], more)
+                try:
+                    self.send_response(c); [self.send_header(k, v) for k, v in dict(more, **{'content-type': r[2], 'content-length': str(len(body))}).items()]; self.end_headers()
+                    for k in range(0, len(body), 1 << 20): self.wfile.write(body[k:k + (1 << 20)]); time.sleep(0.02)
+                except Exception: pass
+                return None
             if r: return self.j(r[1], r[0])
         if rd('hid') is not None:   # (1.6.5 Part 18, item 1: fixtures/hid_rd.py)
             r = XHID.handle(m, w, q, b)
@@ -312,8 +319,16 @@ class H(http.server.BaseHTTPRequestHandler):
             time.sleep(2); return self.j({'ok': True, 'events': '', 'native': True})
         if w in ('events/wait', 'events') and 'shell=1' in q and rd('std-on') is not None:   # (Standard's case: the native shell, left running from the case before, is not this machine's desktop now and takes none of its events)
             time.sleep(2); return self.j({'ok': True, 'events': ''})
+        if w in ('events/wait', 'events') and rd('ev-shell') is not None and 'shell=1' not in q and 'AppleWebKit/605' in (self.headers.get('User-Agent') or ''):   # (1.6.5, same_t.js, which has both desktops: a window of the native desktop, whose page got the event instead of the shell now and then: rudolfd's go to the shell alone there)
+            time.sleep(2); return self.j({'ok': True, 'events': '', 'native': True})
         if w == 'events/wait':   # (DIR/event: one event for the page that asks first, as rudolfd's)
             for _ in range(30):
+                # (1.6.5: a page closed while it was asking, the case before's: its question took the next case's event, and no toast came)
+                if select.select([self.connection], [], [], 0)[0]:
+                    try: gone = not self.connection.recv(1, socket.MSG_PEEK)
+                    except OSError: gone = True
+                    if gone: self.close_connection = True; return
+                if 'shell=1' in q and rd('std-on') is not None: break   # (the native shell already asking as Standard's case began: none of its events either)
                 with LOCK:
                     e = rd('event')
                     if e:

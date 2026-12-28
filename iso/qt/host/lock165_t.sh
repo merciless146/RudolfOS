@@ -4,6 +4,7 @@
 # afterwards the windows are there as they would have been. The computer never goes to sleep with the desktop on its screen.
 # Under Xvfb with the stand-in rudolfd; lockprobe.c is the program that opens windows, and the eye that reads the screen without a pause.
 #   sh lock165_t.sh [RUDOLF-NATIVE]        LOCK165_KEEP=DIR: the pictures and logs
+#   LOCK165_COMP=1: that rudolf-native has the compositor, on by default (-DCOMP_CORE=2): then no window is seen over the lock screen for even one look (8, 9)
 # Needs Xvfb, xdotool, xwininfo (x11-utils), node, python3, gcc, ImageMagick and WebKitGTK's headers.        GPL-2.0-or-later.
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/lock165.XXXXXX); PORT=${LOCK165_PORT:-8664}; DSP=${LOCK165_DSP:-:96}; W=1280; H=800
 for x in Xvfb xdotool xwininfo import; do command -v $x >/dev/null || { echo "SKIP: needs $x"; exit 0; }; done
@@ -25,7 +26,8 @@ export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1
 nap() { timeout $1 tail -f /dev/null; }
 w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; nap 0.05; i=$((i+1)); done; return 1; }   # (in twentieths of a second)
 w8 'xdotool getmouselocation >/dev/null 2>&1' 200; python3 $HERE/fixtures/xkeys.py --hold $DSP; mkfifo $T/teval
-native() { (cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state RUDOLF_NATIVE_TEST_EVAL=$T/teval exec $BIN --size=${W}x${H} --draw=soft --base=http://127.0.0.1:$PORT >> $T/native.log 2>&1) & NP=$!; }
+native() { (cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state RUDOLF_NATIVE_TEST_EVAL=$T/teval exec $BIN --size=${W}x${H} --draw=soft --base=http://127.0.0.1:$PORT >> $T/native.log 2>&1) & NP=$!; [ -z "$LOCK165_COMP" ] || w8 '[ "$(st compositor)" = "1 ok" ]' 800; }
+MS=100; [ -z "$LOCK165_COMP" ] || MS=0
 R=0; ok() { if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; R=1; fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
 pwfield() { case $(st signfields) in ?*'|0|1') return 0;; esac; return 1; }
@@ -63,9 +65,9 @@ xdotool key Return; unlock; nap 1; end c
 # ---- windows no window manager is asked about
 win f -o 100 40 1000 700 00ff00 600; nap 0.5; lock; eye 1.5; a=$(most 00ff00)
 eye 4 & E=$!; nap 0.5; win g -o 100 40 1000 700 ff00ff 600; wait $E; b=$(most ff00ff)
-ok "8. a menu's kind of window: one from before the lock is not seen; one that comes goes under the lock screen at once (0.1 s at most)" "$([ "$a" = 0 ] && [ "$b" -le 100 ] && echo 1)" "$a ms, $b ms: $(cat $T/eye)"; echo "# it was seen for $b ms"
+ok "8. a menu's kind of window: one from before the lock is not seen; one that comes goes under the lock screen at once ($MS ms at most)" "$([ "$a" = 0 ] && [ "$b" -le $MS ] && echo 1)" "$a ms, $b ms: $(cat $T/eye)"; echo "# it was seen for $b ms"
 end f g; eye 5 & E=$!; win h -o -r 100 40 1000 700 ff00ff 600; nap 1; pw; a=$(typed); wait $E; b=$(awk '/ff00ff/ {n++} END {print n + 0}' $T/eye)
-ok "9. one that puts itself in front ten times a second: each time put back, 0.1 s at most, and the password can be typed" "$([ "$(most ff00ff)" -le 100 ] && [ "$a" = $PWN ] && [ "$(keys h)" = 0 ] && echo 1)" "$b times, $(most ff00ff) ms the longest, typed $a, keys $(keys h)"
+ok "9. one that puts itself in front ten times a second: each time put back, $MS ms at most, and the password can be typed" "$([ "$(most ff00ff)" -le $MS ] && [ "$a" = $PWN ] && [ "$(keys h)" = 0 ] && echo 1)" "$b times, $(most ff00ff) ms the longest, typed $a, keys $(keys h)"
 end h; again; nap 0.5
 win i -o -f 1100 40 60 60 ff00ff 600; nap 2; pw; a=$(typed)
 ok "10. one that takes the keyboard for itself: the lock screen takes it back" "$([ "$a" = $PWN ] && [ "$(keys i)" = 0 ] && echo 1)" "typed $a, keys $(keys i)"
