@@ -161,8 +161,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // closed, signed out, in again: the data is there, not downloaded again
   await q("QAPP.W.close()"); await wait(300);
   await q("(async()=>{fsFlush();await new Promise(r=>setTimeout(r,800));await HD.chain;userLogout();USER=null;await new Promise(r=>setTimeout(r,500));await IN('joe','j1');await new Promise(r=>setTimeout(r,2500));return 1})()");
-  const dj = DISK.get('u-joe') || new Map(), pk = dj.get('Drive C/PROGRAMS/QUAKE/ID1/PAK0.PAK');
-  ok('15. the game data is kept in joe\'s home (Drive C), as the files themselves', pk && pk.b.length == 13341173 && pk.b.slice(0, 4).toString() == 'PACK' && dj.has('Drive C/PROGRAMS/QUAKE/ID1/QUAKE164.SAV'), [...dj.keys()].filter(k => /QUAKE/.test(k)));
+  const dj = DISK.get('u-joe') || new Map(), pk = dj.get('Programs/QUAKE/ID1/PAK0.PAK');   // (1.6.5: an account on the disk has no C: drive; its Programs is a folder of its home)
+  ok('15. the game data is kept in joe\'s home (its Programs), as the files themselves', pk && pk.b.length == 13341173 && pk.b.slice(0, 4).toString() == 'PACK' && dj.has('Programs/QUAKE/ID1/QUAKE164.SAV'), [...dj.keys()].filter(k => /QUAKE/.test(k)));
   await q('quakeApp()'); await wait(500); const n17 = installs(), sv17 = Object.values(M.served).reduce((a, b) => a + b, 0);
   await q("QAPP.W.body.querySelector('.qp').click()"); await wait(5000); await q("QAPP.Q.cmd('load quake164')"); await wait(2500); const s17 = await S();
   ok('16. opened again: Play at once with the data kept, the saved game loads, nothing downloaded again', /Quake \(ID1\)/.test(await q("QAPP.W.body.querySelector('.qg').selectedOptions[0].textContent")) && s17.server == 1 && installs() == n17 && Object.values(M.served).reduce((a, b) => a + b, 0) == sv17, {s17, n17});
@@ -208,7 +208,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('24. ...and both maps load and draw in Quake (ID1)', g23 && g23.start && g23.game == 'id1' && g23.q164m && g23.q164m.ok && g23.q164n && g23.q164n.ok && g23.q164m.nz > g23.q164m.n / 3 && g23.alive, g23);
   // files already in ID1 replaced only when the person says so (made-up files): Import ZIP, Add data, Get free game data and Add mod
   // folder each wrote over LibreQuake's PAK0.PAK (or a PAK1.PAK of the person's own) without asking
-  const g25 = await q('__q164replace()'), C = x => x && /already in C:\\PROGRAMS\\QUAKE\\ID1, with other contents/.test(x.asked || '') && /Nothing was added: the files already in C:\\PROGRAMS\\QUAKE\\ID1 are kept/.test(x.say) && x.kept && !x.left;
+  const g25 = await q('__q164replace()'), C = x => x && /already in Home\/Programs\/QUAKE\/ID1, with other contents/.test(x.asked || '') && /Nothing was added: the files already in Home\/Programs\/QUAKE\/ID1 are kept/.test(x.say) && x.kept && !x.left;
   ok('25. Import ZIP with id1/pak0.pak: asks before replacing PAK0.PAK; Cancel adds nothing (not even the rest)', C(g25.zip) && /Replace PAK0\.PAK\?/.test(g25.zip.asked) && g25.zip.txt, g25.zip);
   ok('26. Add data of a PAK0.PAK: asks; Cancel keeps LibreQuake\'s', C(g25.add), g25.add);
   ok('27. Get free game data over a PAK1.PAK of the person\'s own (another size): asks; Cancel keeps theirs', C(g25.free) && /PAK1\.PAK/.test(g25.free.asked) && g25.free.p0 && g25.free.back, g25.free);

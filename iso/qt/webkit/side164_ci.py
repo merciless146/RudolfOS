@@ -20,8 +20,8 @@ TEST = '<script>' + JS_HEAD + r'''
   wins.slice().forEach(w=>w.close());document.querySelectorAll('.rmodal').forEach(x=>x.remove());await post('up',true);
   __sd164def();const r=await __sd164();await post('checks',r.checks);
   wins.slice().forEach(w=>w.close());await __sd164show();const X=__sd164win(),s=X.body.querySelector('.xside');s.scrollTop=s.scrollHeight;await wait(400);
-  const t=X.body.querySelector('.xsg[data-sec="Trash"] .xsi span'),tr=t.getBoundingClientRect();
-  await post('box',{trash:[tr.left,tr.top,tr.width,tr.height],heads:[...X.body.querySelectorAll('.xside .xsh')].map(h=>h.textContent)});
+  const t=[...X.body.querySelectorAll('.xsg[data-sec="Cloud"] .xsi')].pop().querySelector('span'),tr=t.getBoundingClientRect();
+  await post('box',{last:[tr.left,tr.top,tr.width,tr.height],heads:[...X.body.querySelectorAll('.xside .xsh')].map(h=>h.textContent)});
   await post('shot1',true);await wait(1500);await post('done',true)}catch(e){post('error',String(e&&e.stack||e))}})})();
 function __sd164def(){''' + STEPS + '''}</script>'''
 P = Page(TEST, 8781, Api()); RES = P.res; p = P.run(BIN)
@@ -34,11 +34,11 @@ ok('the desktop is up in WebKit', RES.get('up') is True, RES.get('error') or RES
 for n, c, d in RES.get('checks') or []: ok(n, c, d)
 ok('the steps ran to the end (their 15 checks, as in Chromium)', len(RES.get('checks') or []) == 15, RES.get('error') or len(RES.get('checks') or []))
 b = RES.get('box') or {}
-# (the sidebar at its end: the Trash's row drawn, its word standing out from the ground; the sections in the same order)
+# (the sidebar at its end: its last row, a cloud's, drawn, its word standing out from the ground; the sections in the same order)
 def contrast(r):
     if not (r and s1): return None
     v = [sum(px(s1, int(r[0] + x), int(r[1] + r[3] / 2))[:3]) for x in range(0, int(r[2]), 1)]; return max(v) - min(v)
-c = contrast(b.get('trash'))
-ok('15. the sidebar at its end on the screen: the sections in their order, the Trash last, its word drawn', (b.get('heads') or [])[:8] == ['Home', 'Favourites', 'This computer', 'Drives', 'Phones', 'Network', 'Cloud', 'Trash'] and c is not None and c > 100, {'box': b, 'contrast': c})
+c = contrast(b.get('last'))
+ok('15. the sidebar at its end on the screen: the sections in their order, Cloud last, its last row\'s word drawn', (b.get('heads') or []) == ['Home', 'Favourites', 'This computer', 'Drives', 'Phones', 'Network', 'Cloud'] and c is not None and c > 100, {'box': b, 'contrast': c})
 ok('no page errors', not P.errors and 'error' not in RES, P.errors or RES.get('error'))
 P.stop(); sys.exit(ok.end())

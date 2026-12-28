@@ -47,7 +47,11 @@ async function explorerAt(p) {
   await p.evaluate(() => { const c = node(['C:']); c.TEST = {'HELLO.TXT': 'hello from C', 'SUB': {'DEEP.TXT': 'deep'}}; fsSave(); explorer(['C:', 'TEST']) });
   await p.waitForSelector('.win .xb'); await wait(300);
 }
-const sideItem = (p, t) => p.locator('.win', {hasText: 'File Explorer'}).last().getByText(t, {exact: false}).first();
+/* (1.6.5 Part 18, item 2: out of the sidebar, into the ⋯ menu; the export is Copy out to… there) */
+const EXPORT = 'Copy out to…', IMPORT = 'Import a folder…';
+const more = async p => { await p.locator('.win .xmore').last().click(); await p.waitForSelector('.ctx.cmenu') };
+const has = async (p, t) => { await more(p); const n = await p.locator('.ctx.cmenu .cmi', {hasText: t}).count(); await p.keyboard.press('Escape'); return n > 0 };
+const pick = async (p, t) => { await more(p); await p.locator('.ctx.cmenu .cmi', {hasText: t}).click() };
 async function choose(p, folder, how) {
   await p.waitForSelector('.rfpick .rfplaces button'); await p.locator('.rfpick .rfplaces button', {hasText: 'Downloads'}).click();
   await p.waitForSelector('.rfpick .pkr'); if (how == 'cancel') return p.locator('.rfpick .rfcancel').click();
@@ -59,8 +63,8 @@ async function choose(p, folder, how) {
   let {p, errs, chooser} = await open(b);
   ok('1. on Rudolf OS the folder chooser is Rudolf\'s own (not Chromium\'s, which the policy refuses)', await p.evaluate(() => !!(window.showDirectoryPicker && showDirectoryPicker.rf)));
   await explorerAt(p);
-  ok('2. File Explorer offers "Folders on this device"', await sideItem(p, 'Import a folder').count() > 0 && await sideItem(p, 'Export selection to a folder').count() > 0);
-  await sideItem(p, 'Import a folder').click();
+  ok('2. File Explorer offers the folder import and the export, in its ⋯ menu', await has(p, IMPORT) && await has(p, EXPORT));
+  await pick(p, IMPORT);
   await p.waitForSelector('.rfpick');
   const t3 = await p.evaluate(() => ({h: document.querySelector('.rfpick h3').textContent, ok: document.querySelector('.rfpick .rfok').textContent}));
   ok('3. Import opens Rudolf\'s picker in folder mode ("Choose a folder", "Choose this folder")', t3.h == 'Choose a folder' && t3.ok == 'Choose this folder', t3);
@@ -76,7 +80,7 @@ async function choose(p, folder, how) {
   CALLS.length = 0;
   const sel = await p.evaluate(() => { const rows = [...document.querySelectorAll('.win')].pop().querySelectorAll('[data-n]'); return [...rows].map(r => r.dataset.n) });
   for (const n of ['HELLO.TXT', 'SUB']) await p.locator(`.win [data-n="${n}"]`).last().click({modifiers: n == 'SUB' ? ['Control'] : []});
-  await sideItem(p, 'Export selection to a folder').click();
+  await pick(p, EXPORT);
   await choose(p, 'out');
   await wait(500);
   ok('7. Export writes the selection into the folder chosen (a file and a folder with its file)', FS['/home/rudolf/Downloads/out/hello.txt'] && FS['/home/rudolf/Downloads/out/hello.txt'].data.toString() == 'hello from C' &&
@@ -84,7 +88,7 @@ async function choose(p, folder, how) {
   ok('8. everything written was inside the folder chosen', CALLS.filter(c => /^(write|mkdir) /.test(c)).length >= 3 && CALLS.filter(c => /^(write|mkdir) /.test(c)).every(c => /^(write|mkdir) \/home\/rudolf\/Downloads\/out\//.test(c)), CALLS);
   // cancel
   const before = JSON.stringify(Object.keys(FS)); CALLS.length = 0;
-  await sideItem(p, 'Import a folder').click(); await choose(p, null, 'cancel'); await wait(400);
+  await pick(p, IMPORT); await choose(p, null, 'cancel'); await wait(400);
   const msg9 = await p.evaluate(() => [...document.querySelectorAll('.win')].pop().textContent);
   ok('9. Cancel: the picker closes, nothing is read or written, no error is said', !await p.locator('.rfpick').count() && JSON.stringify(Object.keys(FS)) == before && !CALLS.some(c => /^(read|write|mkdir) /.test(c)) && !/not allowed/.test(msg9));
   // the handle itself
@@ -104,7 +108,7 @@ async function choose(p, folder, how) {
   FS['/home/rudolf/Downloads/ro'] = {dir: 1};
   CALLS.length = 0; await p.evaluate(() => { window.__said = []; const st = [...document.querySelectorAll('.win .stat')].pop();
     new MutationObserver(() => window.__said.push(st.textContent)).observe(st, {childList: true, characterData: true, subtree: true}) });
-  await sideItem(p, 'Export selection to a folder').click(); await choose(p, 'ro'); await wait(600);
+  await pick(p, EXPORT); await choose(p, 'ro'); await wait(600);
   const say13 = await p.evaluate(() => (window.__said || []).join(' | '));
   ok('13. a folder rudolfd will not write to: File Explorer says rudolfd\'s reason', /read only/.test(say13), {said: say13.slice(-300), calls: CALLS});
   ok('14. Chromium\'s own chooser never opened', chooser() == 0);
@@ -112,8 +116,8 @@ async function choose(p, folder, how) {
   await p.close();
   // ---- Lite: no showDirectoryPicker of the browser's
   ({p, errs, chooser} = await open(b, true));
-  ok('16. Lite (no chooser of the browser\'s): Rudolf\'s stands in, so File Explorer offers the two items as on Chromium', await p.evaluate(() => !!(window.showDirectoryPicker && showDirectoryPicker.rf)) && (await explorerAt(p), await sideItem(p, 'Import a folder').count() > 0));
-  reset(); await sideItem(p, 'Import a folder').click(); await choose(p, 'trip');
+  ok('16. Lite (no chooser of the browser\'s): Rudolf\'s stands in, so File Explorer offers the two items as on Chromium', await p.evaluate(() => !!(window.showDirectoryPicker && showDirectoryPicker.rf)) && (await explorerAt(p), await has(p, IMPORT)));
+  reset(); await pick(p, IMPORT); await choose(p, 'trip');
   ok('17. Lite: Import works the same', await p.evaluate(() => { const t = node(['C:', 'TEST', 'TRIP']) || {}; return t['NOTES.TXT'] == 'hello from the disk' }));
   ok('18. no page errors (Lite)', !errs.length, errs);
   await p.close();

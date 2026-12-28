@@ -72,8 +72,8 @@ function xkKit(W,A){const {q,P,T}=A;let buf='',bufT=0,held=0,acted=false,wasAt='
    put(pn,L,j,sh?(c?'add':'to'):c?'see':'');return true}
   const ch=xkLetter(e);if(ch){type(pn,ch);return true}return false}
  /* ---- the whole window. true: taken */
- const sideRows=()=>[...q('.xside').querySelectorAll('.xsi')].filter(x=>x.offsetParent);
- function toSide(){const r=sideRows();(r.find(x=>x.classList.contains('on'))||r[0]||q('.xside')).focus()}
+ const sideRows=()=>[...q('.xside').querySelectorAll('.xsh,.xsi')].filter(x=>x.offsetParent);
+ function toSide(){const r=sideRows();(r.find(x=>x.classList.contains('on'))||r.find(x=>x.tabIndex==0)||r[0]||q('.xside')).focus()}
  function toList(){const b=boxOf(P());if(b)b.focus({preventScroll:true});sync(P())}
  function win(e){const t=e.target,k=e.key,l=k.toLowerCase(),c=e.ctrlKey||e.metaKey,sh=e.shiftKey,al=e.altKey,pk=!!A.pick,sel=t.tagName=='SELECT';if(e.__xk||t.closest('.dlg'))return false;
   if(c&&!al){if(k=='Tab')A.tab(sh?-1:1);else if(l=='l'&&!sh)toAddr();else if(l=='f'&&!sh){q('.sr').focus();q('.sr').select()}else if(pk)return false;else if(l=='h'&&!sh)A.hid();
@@ -81,7 +81,7 @@ function xkKit(W,A){const {q,P,T}=A;let buf='',bufT=0,held=0,acted=false,wasAt='
   else if(al&&!c){if(sel)return false;if(k=='ArrowLeft')q('.bk').click();else if(k=='ArrowRight')q('.fw').click();else if(k=='ArrowUp')q('.up').click();else if(l=='d')toAddr();else if(l=='p'&&!pk)q('.pv').click();else return false}
   else if(c||al||sh)return false;
   else if(k=='F4'&&!sel)toAddr();else if(k=='F3'&&!pk)q('.spl').click();
-  else if(t.closest('.xside')&&/^(ArrowUp|ArrowDown|Home|End)$/.test(k)){const r=sideRows(),i=r.indexOf(t.closest('.xsi')),x=r[k=='Home'?0:k=='End'?r.length-1:Math.min(r.length-1,Math.max(0,i+(k=='ArrowUp'?-1:1)))];if(x){x.focus();x.scrollIntoView({block:'nearest'})}}
+  else if(t.closest('.xside')&&/^(ArrowUp|ArrowDown|Home|End)$/.test(k)){const r=sideRows(),i=r.indexOf(t.closest('.xsh,.xsi')),x=r[k=='Home'?0:k=='End'?r.length-1:Math.min(r.length-1,Math.max(0,i+(k=='ArrowUp'?-1:1)))];if(x){x.focus();x.scrollIntoView({block:'nearest'})}}
   else return false;return true}
  const take=e=>{if(!win(e))return false;e.__xk=1;e.preventDefault();return true};
  const toAddr=()=>{const a=q('.ad');if(document.activeElement!==a)a.value=a.xat;a.focus();a.select()};   /* (ad.xat: the address as it is, xpath165.js) */
@@ -95,13 +95,13 @@ function xkKit(W,A){const {q,P,T}=A;let buf='',bufT=0,held=0,acted=false,wasAt='
  /* the window brought to the front by its title bar, Alt+Tab or the taskbar: its list has the keyboard, not the window behind it, nor nothing */
  {const f=W.focus;W.focus=(...a)=>{const r=f(...a);setTimeout(()=>{if(!W.el.isConnected||W.min||!front()||document.querySelector('.rmodal,.ctx'))return;const w=document.activeElement&&document.activeElement.closest('.win');if(none()||w&&w!==W.el)quiet(toList)},0);return r}}
  /* ---- the keyboard kept over a redraw: which part had it, before; the same part after (a place opened from the sidebar: its list) */
- function hold(){if(held)return()=>{};const f=document.activeElement,mine=!!f&&f!==document.body&&W.el.contains(f),side=mine&&f.closest('.xside'),lab=side&&(f.closest('.xsi')||{dataset:{}}).dataset.lab;held=1;queueMicrotask(()=>{held=0});   /* (a draw is one piece of work: over by then, whatever became of it) */
+ function hold(){if(held)return()=>{};const f=document.activeElement,mine=!!f&&f!==document.body&&W.el.contains(f),side=mine&&f.closest('.xside'),lab=side&&(f.closest('.xsh,.xsi')||{dataset:{}}).dataset.sk;held=1;queueMicrotask(()=>{held=0});   /* (a draw is one piece of work: over by then, whatever became of it) */
   return()=>{held=0;const now=ti()+place(P()),went=now!==wasAt;wasAt=now;T().panes.forEach(pn=>{left(pn);sync(pn)});if(!W.el.isConnected)return;
    /* (a question's own window, closed: what had the keyboard is gone, and this window is the one in front) */
-   if(!mine){if(none()&&XKF&&!XKF.isConnected&&front())quiet(toList);return}if(f.isConnected)return;
+   if(!mine){if(none()&&XKF&&!XKF.isConnected&&front())quiet(toList);return}if(f.isConnected&&!(side&&none()))return;   /* (a folder of the sidebar's tree is put back as it was, without the keyboard) */
    if(!side||went||acted)return quiet(toList);
    /* (the drives' rows come when rudolfd has answered) */
-   const back=n=>{const a=document.activeElement;if(!W.el.isConnected||a&&a!==document.body)return;const x=[...q('.xside').querySelectorAll('.xsi')].find(r=>r.dataset.lab===lab);if(x)quiet(()=>x.focus({preventScroll:true}));else if(n)setTimeout(()=>back(n-1),150);else quiet(toList)};back(8)}}
+   const back=n=>{const a=document.activeElement;if(!W.el.isConnected||a&&a!==document.body)return;const x=[...q('.xside').querySelectorAll('.xsh,.xsi')].find(r=>r.dataset.sk===lab);if(x)quiet(()=>x.focus({preventScroll:true}));else if(n)setTimeout(()=>back(n-1),150);else quiet(toList)};back(8)}}
  const ti=()=>A.ti()+'|';
  for(const t of ['click','keydown'])q('.xside').addEventListener(t,e=>{if(t=='click'||e.key=='Enter'){acted=true;setTimeout(()=>{acted=false},0)}},true);
  /* gone up a folder, or several: the keys are at the one that was left, in view */
