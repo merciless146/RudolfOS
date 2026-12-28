@@ -1,10 +1,11 @@
 # The Linux apps' list on the native desktop (1.6.2, docs/plan-1.6.2.md Part 14): rudolf-apps keeps the installed list while nothing
 # changed (appsinst162_t.sh), a Linux app's unseen page asks for it without waiting for every listing or the Start menu's pictures,
-# and the hidden page's catalogue does not wait minutes for pictures that never come (oalx162_t.js). Publishes nothing.
+# and the hidden page's catalogue does not wait minutes for pictures that never come (oalx162_t.js). 1.6.5: only the desktop's own
+# pages give its icons, never Oracle's window (deskgive165_t.js). Publishes nothing.
 name: Apps list check
 on:
   push:
-    paths: &pushpaths ['iso/sys/rudolf-apps.c', 'desktop/oneapp59.js', 'desktop/linux26.js', 'iso/qt/host/appsinst162_t.sh', 'iso/qt/shell2/oalx162_t.js', '.github/workflows/appslist-check.yml']
+    paths: &pushpaths ['iso/sys/rudolf-apps.c', 'desktop/oneapp59.js', 'desktop/linux26.js', 'iso/qt/host/appsinst162_t.sh', 'iso/qt/shell2/oalx162_t.js', 'iso/qt/shell2/deskgive165_t.js', '.github/workflows/appslist-check.yml']
   pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
     types: [closed]
     paths: *pushpaths
@@ -30,3 +31,6 @@ jobs:
           cd iso/qt/shell2 && node oalx162_t.js | tee ../../../page.txt
           cd ../../.. && echo "::notice title=Apps list::$(grep NUMBERS page.txt) $(tail -1 page.txt)"
           grep -q ' passed$' page.txt && ! grep -q '^FAIL' page.txt
+      - name: The desktop's icons are given by its own pages only (1.6.5)
+        if: always()
+        run: cd iso/qt/shell2 && node deskgive165_t.js

@@ -283,6 +283,10 @@ static void print_bind(void)
 	if (access("/run/cups/cups.sock", F_OK)) return;
 	mkdirs(ROOT "/run/cups", 0755); bindmnt("/run/cups", ROOT "/run/cups", 1);
 }
+/* pid 1 inside: whatever ends inside is cleared away at once by the kernel (SIGCHLD ignored). 1.6.5 (the owner's ThinkPad, 2026-12-28: 2334 ended
+   processes left after a day, of the 32768 numbers there are): it waited for its children in turn and slept once there was none, and since a
+   child's end does not wake a pause(), it never cleared one away again. (debreap165_t.sh) */
+static void reap_all(void) { signal(SIGCHLD, SIG_IGN); while (wait(NULL) > 0 || errno == EINTR) {} for (;;) pause(); }
 static void keeper_main(void)   /* pid 1 inside: set up the file system, then reap */
 {
 	prctl(PR_SET_NAME, "debian-init");
@@ -403,7 +407,7 @@ homed:
 	for (int i = 0; i < 1024; i++) close(i);
 	open("/dev/null", O_RDWR); dup2(0, 1); dup2(0, 2);
 	signal(SIGTERM, SIG_DFL); signal(SIGINT, SIG_IGN); signal(SIGHUP, SIG_IGN);
-	for (;;) { if (wait(NULL) < 0 && errno == ECHILD) pause(); }
+	reap_all();
 }
 static int cmd_rebind(void);
 static void stop(void);
