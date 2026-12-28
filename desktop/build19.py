@@ -144,6 +144,7 @@ mods.append('xpick63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 22, items 1-2): Fil
 mods.append('share164.js')   # 1.6.4 (docs/plan-1.6.4.md Part 23, item 8): share a folder: Properties › Sharing, the mark, tray note, Settings › Network › Sharing, Help (after files25.js, fsperm64.js, settings25.js and apps25b.js)
 mods.insert(mods.index('shell25.js')+1,'widgrid64.js')   # 1.6.4 (the owner, 2026-12-22): the desktop's widgets on the icons' grid, resized by whole cells (used by shell25.js's wgDraw and base_v24.html's layIcons)
 mods.append('sndchip164.js')   # 1.6.4 (docs/plan-1.6.4.md Part 19, item 6): the sound chip that did not start: "No sound from the speakers" with "Restart to bring sound back" (after shell25.js's NCBTN, core25.js's evOn and shutdownDlg, power63.js and oneapp59.js's oaPost and OA_SVC)
+mods.append('arcinst165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 16, item 2; plan-1.6.4 track A2 item 12): install from the archive -- the installers an archive holds named above Archive Manager's list, with Install… (apps25a.js archiveApp and dlzip61.js dlZipWin call it; after install56.js, whose wzDiskPath it wraps)
 changes=open(os.path.join(here,'../CHANGELOG.md')).read()   # "What's new" and the notice after an update
 # 1.5.9: Search in Settings: the pages' sections and settings (made by iso/qt/shell2/setsearch59_t.js --write)
 _six=os.path.join(here,'settings-index.json');setidx=open(_six).read() if os.path.exists(_six) else '{}'
