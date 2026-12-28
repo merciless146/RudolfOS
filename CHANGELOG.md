@@ -1,7 +1,6 @@
 # Rudolf OS changes
 
 Each version's first line after "Summary:" is what Settings shows before an update is installed; the list is what
-- New: **A long copy or move can be paused.** Press Pause in its window, and Go on when you like. What was copied is kept, and other copies go on meanwhile.
 "What's new" and the notification after an update show. The newest version comes first.
 
 ## 1.6.5 (in progress)
@@ -42,7 +41,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 - Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
 - New: **The setup connects the computer to Wi-Fi and asks for your time zone** once you have signed in for the first time, so that updates and the clock are right from the start. You can skip both.
-- New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
+- New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it. **It also asks about privacy on websites**, where ads and trackers are blocked unless you choose otherwise, and on a computer with 4 GB of memory or less it suggests the Native desktop, which needs the least.
 - New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it. **It also shows how the computer gets its updates**: automatically and from the stable releases, unless you choose otherwise there. Beta versions are a choice that asks for your password.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
 - Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer, and it can no longer start other programs or use the network. Nothing looks or works differently.
@@ -57,7 +56,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Changed: **File Explorer's toolbar stays on one line and shows what you can do.** A button that cannot act just now is grey, and says why when you press it. In a narrower window the words give way to the icons, and what has no room is under ⋯. Upload and Download are now Copy in from… and Copy out to…, in the same menu and the right-click menu, and Copy out to… asks which folder.
 - New: **File Explorer can show a folder in groups, and its icons larger or smaller.** Choose type, date or size under Group by in the sort list, or right-click an empty place, and click a group's heading to fold it away; each folder keeps its own. The slider at the bottom right sizes the icons and thumbnails, as do Ctrl with the mouse wheel and Ctrl with + and -.
 - Fixed: **Exporting files to a folder from File Explorer no longer replaces a file of the same name there without a word**, and the files keep their names as they are. **Nor does Upload onto a USB stick or another drive**, or a large file dropped on a folder that was not opened yet: the old file was lost for good.
-- New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. It asks the same way on a USB stick, another drive, a network folder, a phone, a cloud, and for Upload; where there is no Trash it says first that the old file would be gone for good.
+- New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. It asks the same way on a USB stick, another drive, a network folder, a phone, a cloud, and for Upload; where there is no Trash it says first that the old file would be gone for good. **A long copy or move can also be paused**: press Pause in its window, and Go on when you like.
 - Fixed: **Copying and moving in File Explorer no longer loses files.** A folder with more than 64 folders in it is copied whole from a drive. What you move from a drive into your home stays on the drive until it is saved, even when the disk is full. A folder called Documents is kept beside your own Documents instead of being mixed into it, and a text in an older encoding arrives unchanged.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 - Fixed: **Installing Rudolf OS beside Windows works.** It downloaded everything and then refused with no reason given; nothing on the disk was changed. If it ever refuses now, it says why.
@@ -68,6 +67,12 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The setup asks about privacy on websites, and suggests the native desktop with little memory** (`desktop/oobe65.js`; plan 1.6.5 Part 9, items 8 and 9). *Privacy on websites*, after
+  Updates: Settings' ad blocker (on) and fingerprinting protection (Standard), kept at once by Settings' own code, and one line on where the account's websites are kept, as it is on the
+  desktop the computer uses. The everyday account begins with the same choices. *A lighter desktop*, only with 4 GB of memory or less: one button chooses Native, by Settings' own
+  choice of the engine (`engine57.js` engineSet57: the administrator's prompt, rudolfd's `desktop/engine`). The memory is asked for before the first page, 3 seconds at most. Tests: `oobe165_t.js`, `oobe165_ci.py`.
+- **Oracle's ad blocker stays as it was set** (`desktop/orablock61.js` oraBlockSave). Its switch, the sites it is off for and the sites of one's own were put in the page's settings and not in the
+  saved copy, so on Chromium and Lite they were gone at the next sign-in unless something else in Settings was applied. The native Settings was right. Test: `oobe165_t.js` P5 and M3.
 - **The desktop's icons are given by the desktop's own pages only** (`desktop/oneapp59.js` oaCatalog). On Native, Oracle's window is a page of the desktop in a
   Chromium with a storage of its own; 2.5 s after signing in it gave rudolfd its own list (desktop/apps), without the shortcuts the account added and without
   Debian's programs, over the shell's whole one. The shell showed it at its next look, and the app windows did not give theirs again, since theirs had not changed. The Start menu and search lost
