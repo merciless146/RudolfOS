@@ -1382,6 +1382,21 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    row's whole name from its `data-path` now, their checks unchanged but arcone165's 16 (Preview is off with two ticked, as in the disk's
    window). Not done here: Add and Remove for an archive kept on the disk (rudolfd has no request that writes into an archive: a step of its
    own, security-sensitive); the disk's list draws 3,000 rows at most at a time, as before. 12 is next.
+   **12: built (task A2, 2026-12-28, branch fx165-a2-install).** Nothing merged since had done it (main 6fe00ad5). `desktop/arcinst165.js`:
+   both windows (apps25a.js archiveApp, dlzip61.js dlZipWin) name the installers an archive holds above the list (.RAPP, .DEB, .MSI, a .EXE
+   named as an installer or the archive's only one, .AppImage, .bin, .run, .APK, .flatpakref; shallowest first, four shown, the rest counted),
+   each with Install…: a .RAPP is read from the archive (8 MB at most; on the disk through dl/zip entry=) and given to rappInstall (its own
+   check and administrator prompt), nothing written; an app installed already is named as its update (both versions) or the same version.
+   Any other kind is extracted alone by the window's own Extract selected (the page's arcPlace; dl/unzip with that one name, the antivirus
+   checking it) into the folder named after the archive, then opened with installWizard (its own questions and prompts); wzDiskPath is told
+   the file's name on the disk when rudolfd put it outside the page's files; one the antivirus kept back is never opened. `dlZipExtract`
+   returns where it put the files, archiveApp's extract its folder: no other change to either. No change to rudolfd.
+   `arcinst165_t.js` (Chromium) 21/21 (on main its steps stop at 4, 0 of its first 3 checks passing), `arcinst165_ci.py` (Lite) 22/22, in
+   `dlzip-check.yml`; arctree165, arcone165, arcformats165, ziplock165, dlzip61, zipnames163, zipref164, tarsafe164 and zipbomb164 unchanged
+   and passing, arctree165_ci.py and arcone165_ci.py too. A fresh Claude session's review (files written from an archive, then run).
+   Not done here: install.sh and a .desktop launcher are named, not run (rudolfd's runfile takes .bin and .run only: running an install
+   script would be a rudolfd change of its own, security-sensitive, the owner's to ask for); a DEB's or EXE's own update is not named as one
+   (only a .RAPP's version is read before installing). 21 is next, then 16.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -1412,6 +1427,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    sorted by Name or Size, a filter, Select all/none, a folder's tick for all in it, the ticked count and size, Enter extracts what is ticked;
    Add and New of several files and folders, Remove after asking (an archive in the page); the title "Archive Manager - NAME (packed,
    unpacked)". The test to pass: `iso/qt/shell2/arctree165_steps.js`'s checks 1 to 24.
+   From 12 (fx165-a2-install, 2026-12-28): rudolf-files' Archive Manager names the installers an archive holds above its list, with Install…:
+   a .RAPP installed from the archive's bytes (an update named as one), any other kind extracted alone beside the archive and handed to the
+   installation wizard, never one the antivirus kept back; install.sh named, not run. The test to pass: `iso/qt/shell2/arcinst165_steps.js`'s
+   checks 1 to 19.
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.

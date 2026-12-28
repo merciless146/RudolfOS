@@ -7,6 +7,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 ## 1.6.5 (in progress)
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
 - Fixed: **Archive Manager shows file names in every script**, such as Japanese, Chinese, Korean, Russian, Arabic and Hindi, and emoji, in a ZIP file kept on the disk. They were shown as “???”, and such a file could not be shown or extracted by itself. There is nothing to download: the letters were already in Rudolf OS.
+- New: **Archive Manager names the installers an archive holds and installs them from there.** An app for Rudolf OS, a Linux package or program, a Windows installer or an Android app is named above the list with Install…, which opens the same installation window as opening the file does; an app you have already is named as its update. Before, you had to extract the archive, find the installer and open it yourself.
 - New: **Archive Manager shows an archive's folders as a tree**, sorted by name or size, with a filter for the names, Select all and Select none, and the number and size of the files you ticked. It adds several files and folders at once, makes a new archive from several, and takes ticked files out of a ZIP after asking. The title says how big the archive is, packed and unpacked, and Enter extracts the ticked files.
 - New: **Archive Manager shows a file inside an archive without extracting it, and extracts only the files you tick**, also from a large archive kept on the disk: tick a file and choose Preview (or double-click it) to see its text or picture, or tick several and choose Extract selected. Before, a large archive could only be extracted whole, and nothing in it could be looked at first.
 - Fixed: **Archive Manager and File Explorer say when a ZIP file is protected by a password**, and Archive Manager still shows what is inside it. Before, they said only that the archive could not be read, or the list stopped part-way. Opening such a file with its password is still to come.
@@ -130,6 +131,17 @@ Every change, newest first, for those who build and check Rudolf OS.
   file dragged to it or to the sidebar's empty end. One tree for the keyboard and a screen reader, one stop for Tab. **Found with it:** a menu of an app's
   on the native desktop kept its first 24 lines and dropped the rest without a word (Folder properties, in the Desktop folder once a column had been sized): 40
   now (rudolf-native.c CMMAX). xside165_t.js 43/43 (0/5 on main), xside165_ci.py 33/33 (Lite), native/xside165_t.js 34/34 (0.10 % of the pixels).
+- New: install from the archive (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 12; 1.6.3 Part 26 item 4; `desktop/arcinst165.js`,
+  called by `apps25a.js` archiveApp and `dlzip61.js` dlZipWin). An archive holding an installer showed it as one file among the others. Now
+  both of Archive Manager's windows name what installs above the list (.RAPP, .DEB, .MSI, a .EXE named as an installer or the archive's only
+  one, .AppImage, .bin, .run, .APK, .flatpakref; shallowest first, four shown and the rest counted) with Install…: a .RAPP is read from the
+  archive (at most 8 MB; on the disk through dl/zip entry=) and given to rappInstall, nothing written, and named as an update of an app
+  installed already (both versions) or as the same version; any other kind is extracted alone (the page's arcPlace, or dl/unzip with that
+  one name, checked by the antivirus) and opened with the installation wizard (install56.js installWizard, whose wzDiskPath is told the
+  file's name on the disk when rudolfd put it outside the page's files); one the antivirus kept back is never opened. install.sh and a
+  .desktop launcher are named but not run (rudolfd runs .bin and .run only). `dlZipExtract` returns where it put the files; archiveApp's
+  extract returns its folder. Tests: `arcinst165_t.js` (Chromium) 21/21, on main its steps stop at 4 with 0 of 3 passing;
+  `arcinst165_ci.py` (Lite) 22/22; in `dlzip-check.yml`.
 - New: the archive window's small things (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 13; `desktop/arctree165.js`, called by
   `apps25a.js` archiveApp and `dlzip61.js` dlZipWin). Archive Manager listed an archive as flat paths ("sub/two.txt") in the archive's own
   order, with no sort, filter, Select all or count; the page's window had Extract selected and Preview on with nothing ticked, Add a file…
@@ -190,7 +202,7 @@ Every change, newest first, for those who build and check Rudolf OS.
   18/18 (1/5 on main, its steps stopping at the third), `arcone165_ci.py` (Lite, WebKitGTK) 19/19; in `dlzip-check.yml`. Not done here: the
   page's window has no Extract to… and the disk's no Add (adding to an archive kept on the disk), a RAR's or a 7-Zip's file is previewed
   only once extracted, and Extract selected ticks files only (a folder's row has no tick).
-- **1.6.4's repair** (`iso/stable-fix/1.6.4/`; since 2026-12-28 also the desktop's icons and Debian's ended processes (#1638), and the hidden files of a folder renamed or moved (#1580)): six mends of this version put onto 1.6.4's own source: the native lock screen (#1595), the files lost in copies and moves
+- **1.6.4's repair** (`iso/stable-fix/1.6.4/`; since 2026-12-28 also the desktop's icons and Debian's ended processes (#1638), the hidden files of a folder renamed or moved (#1580), and a name that is there already when files are uploaded or exported): six mends of this version put onto 1.6.4's own source: the native lock screen (#1595), the files lost in copies and moves
   (#1603), safe graphics (#1598), Install beside another system (#1601), Native's Settings after Reset to defaults (#1599), and a program's icon (#1611, with 1.6.5's list of locked names for that request alone). `stablefix.sh` makes the page itself, from the
   repaired source, after it has shown that the version's own page comes out byte for byte; a patch that brings a built page is refused.
 - **Passwords and keys in a home stay locked for every request of the desktop's to the account's folder** (plan-1.6.5 Part 18, item 1 h; rudolfd-home.inc,

@@ -10,6 +10,8 @@
 # (page: arcone165_t.js) and on Lite (lite: arcone165_ci.py).
 # 1.6.5 (track A2 item 13): the archive window's small things -- a tree, sort, filter, Select all/none, the ticked count, Enter, Add and New
 # of several, Remove, the totals in the title (desktop/arctree165.js) in Chromium (page: arctree165_t.js) and on Lite (lite: arctree165_ci.py).
+# 1.6.5 (track A2 item 12): install from the archive -- the installers named above the list, with Install… (desktop/arcinst165.js) in
+# Chromium (page: arcinst165_t.js) and on Lite (lite: arcinst165_ci.py).
 name: ZIP on the disk check
 on:
   workflow_dispatch:
@@ -21,7 +23,8 @@ on:
       'iso/qt/shell2/arcformats165_steps.js', 'iso/qt/webkit/arcformats165_ci.py', 'desktop/ziplock165.js', 'iso/qt/shell2/ziplock165_t.js',
       'iso/qt/shell2/ziplock165_steps.js', 'iso/qt/webkit/ziplock165_ci.py', 'desktop/arcone165.js', 'iso/qt/shell2/arcone165_t.js',
       'iso/qt/shell2/arcone165_steps.js', 'iso/qt/webkit/arcone165_ci.py', 'desktop/arctree165.js', 'iso/qt/shell2/arctree165_t.js',
-      'iso/qt/shell2/arctree165_steps.js', 'iso/qt/webkit/arctree165_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/sys/rudolf-webkit.c', '.github/workflows/dlzip-check.yml']
+      'iso/qt/shell2/arctree165_steps.js', 'iso/qt/webkit/arctree165_ci.py', 'desktop/arcinst165.js', 'iso/qt/shell2/arcinst165_t.js',
+      'iso/qt/shell2/arcinst165_steps.js', 'iso/qt/webkit/arcinst165_ci.py', 'desktop/install56.js', 'iso/qt/webkit/wkpage.py', 'iso/sys/rudolf-webkit.c', '.github/workflows/dlzip-check.yml']
   pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
     types: [closed]
     paths: *pushpaths
@@ -105,6 +108,8 @@ jobs:
         run: node iso/qt/shell2/arcone165_t.js
       - name: The archive window's small things -- a tree, sort, filter, Select all/none, Enter, Add and New of several, Remove, the totals (1.6.5, track A2 item 13)
         run: node iso/qt/shell2/arctree165_t.js
+      - name: Install from the archive -- the installers named above the list, Install… handing each to what installs it (1.6.5, track A2 item 12)
+        run: node iso/qt/shell2/arcinst165_t.js
       - name: File Explorer's Undo puts what it made in the Trash, asking first if it changed (1.6.4, track A2 item 5)
         run: node iso/qt/shell2/xundo164_t.js
       - name: Names in the account's home on the disk keep the case typed (1.6.4, track A2 item 15)
@@ -137,3 +142,5 @@ jobs:
         run: DISPLAY=:91 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/webkit/arcone165_ci.py ./rudolf-webkit
       - name: The archive window's small things on the Lite desktop, the steps Chromium takes (1.6.5, track A2 item 13)
         run: DISPLAY=:91 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/webkit/arctree165_ci.py ./rudolf-webkit
+      - name: Install from the archive on the Lite desktop, the steps Chromium takes (1.6.5, track A2 item 12)
+        run: DISPLAY=:91 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/webkit/arcinst165_ci.py ./rudolf-webkit

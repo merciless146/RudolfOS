@@ -67,7 +67,7 @@ async function dlZipWin(path){const nm=path.at(-1),z=dlzOf(path);
  if(j.damaged!=null){const k=+j.damaged||0,w=String(j.damagedNames||'');
   stat.textContent=`This archive is damaged: ${k?k.toLocaleString()+' file(s) in it fail their checksum'+(w?' ('+w+')':''):'it could not be read to its end'}. It cannot be extracted; download it again.`;
   stat.style.color='#b91c1c';dlzOneWin(W,path,z,items,false,T);return W}
- bx.disabled=tx.disabled=false;dlzOneWin(W,path,z,items,true,T);return W}   /* (1.6.5, track A2 item 11: ticks, Extract selected, Preview) */
+ bx.disabled=tx.disabled=false;dlzOneWin(W,path,z,items,true,T);if(typeof arcInstDisk=='function')arcInstDisk(W,list,path,z,items);return W}   /* (track A2 item 12: install from the archive, arcinst165.js) */   /* (1.6.5, track A2 item 11: ticks, Extract selected, Preview) */
 /* Extract here */
 /* (1.6.5, track A2 item 11) names: Extract selected -- only those files of it, sent as the request's body, one a line */
 async function dlZipExtract(path,into,same,names){const nm=path.at(-1),z=dlzOf(path),parent=path.slice(0,-1),acct=!!(z&&z.acct);
@@ -107,7 +107,7 @@ async function dlZipExtract(path,into,same,names){const nm=path.at(-1),z=dlzOf(p
   /* 1.6.3 Part 10, item 1: a ZIP at a path is unpacked into a folder beside itself, on the disk, not into the page's own folders
      (rudolfd says where with dest), so each file is checked by the antivirus at its path there, quarantined or deleted through
      rudolfd too, and there is no reference to make */
-  if(dest){const base=dest.replace(/\/+$/,'')+'/',blocked=[],quar=[],unchecked=[];let done=0;
+  if(dest){const base=dest.replace(/\/+$/,'')+'/',blocked=[],quar=[],unchecked=[],okd=[];let done=0;   /* (okd: put in place, for Install…: track A2 item 12) */
    for(const f of files){const rel=String(f.disk||f.path||'');if(!rel)continue;const NM=rel.split('/').pop();let av='off';
     done++;if(done%20==1||done==files.length)show(SECC.av.on?'Checking the files with the antivirus':'Done',`${done.toLocaleString()} of ${files.length.toLocaleString()} files`,85+done/files.length*15);
     if(SECC.av.on){let th;try{th=await dlScanBig(base+rel,'path',f.size,NM,false)}catch(e){unchecked.push(NM);continue}
@@ -115,14 +115,14 @@ async function dlZipExtract(path,into,same,names){const nm=path.at(-1),z=dlzOf(p
      if(th.length){const qm=SECC.av.act=='quarantine';logEvt('av',`${qm?'Quarantined':'Blocked'} ${NM} (extracted from ${nm}): ${th.join(', ')}`);
       try{if(qm){const q=await rdPost('dl/file?path='+encodeURIComponent(base+rel)+'&to=quar');QUAR.push({id:Date.now()+Math.random(),n:NM,from:[...parent],th,t:Date.now(),data:dlMkRef(q.path,f.size,av),src:'download'});saveQ();quar.push(NM)}
        else{await rdPost('dl/file?path='+encodeURIComponent(base+rel)+'&to=del');blocked.push(NM)}}catch(e){unchecked.push(NM)}
-      continue}}}
+      continue}}okd.push(rel)}
    const stopped=/^stopped/.test(end),n=Math.max(0,files.length-quar.length-blocked.length);
    const bad=(quar.length?` The antivirus quarantined ${quar.length}: ${quar.slice(0,3).join(', ')}${quar.length>3?'…':''}.`:'')+(blocked.length?` The antivirus blocked and deleted ${blocked.length}: ${blocked.slice(0,3).join(', ')}${blocked.length>3?'…':''}.`:'')+
     (unchecked.length?` ${unchecked.length} could not be checked and ${unchecked.length==1?'is':'are'} left as ${unchecked.length==1?'it is':'they are'}.`:'');
    const said=dlzSaid(dlzDiskChanged(files),r);
    show(stopped?'Stopped':'Extracted',`${n.toLocaleString()} file(s) in ${dest}.${said}${bad}`,100);
    notify(stopped?'Extraction stopped':'Extracted',`${stopped?'Stopped: ':''}${n.toLocaleString()} file(s) from ${nm} are in ${dest}.${said}${bad}`,{kind:quar.length||blocked.length?'error':''});
-   setTimeout(()=>{try{W.close()}catch(e){}},quar.length||blocked.length?0:1500);return}
+   setTimeout(()=>{try{W.close()}catch(e){}},quar.length||blocked.length?0:1500);return {dest:base,ok:okd}}
   /* the folder beside the ZIP, its sub-folders as in the ZIP */
   /* 1.6.4 Part 5, item 1: into the folder the person chose, or (as before) a new folder beside the ZIP */
   const dst=into&&into.vfs?into.vfs:null,P=node(dst||parent);if(!isDir(P)){no('The folder of '+nm+' is not there any more.');return}
@@ -147,7 +147,7 @@ async function dlZipExtract(path,into,same,names){const nm=path.at(-1),z=dlzOf(p
   const said=dlzSaid(CH,r);
   show(stopped?'Stopped':'Extracted',`${n.toLocaleString()} file(s) in ${where}.${said}${bad}`,100);
   notify(stopped?'Extraction stopped':'Extracted',`${stopped?'Stopped: ':''}${n.toLocaleString()} file(s) from ${nm} are in ${where}.${said}${bad}`,{kind:quar.length||blocked.length?'error':'',action:()=>explorer(dst||[...parent,fn])});
-  if(!bad)setTimeout(()=>{try{W.close()}catch(e){}},1500)}
+  if(!bad)setTimeout(()=>{try{W.close()}catch(e){}},1500);return {at:dst||[...parent,fn]}}
  catch(e){console.warn('extract',e);show('Not extracted',e&&e.message||'',100);no(nm+' was not extracted: '+(e&&e.message||'it stopped unexpectedly.'))}
  finally{DLZ.run=null;if(typeof winProgress=='function')winProgress(W,null,'zip');
   /* the references saved (on the native desktop: in rudolfd's copy, which Oracle's page reads), then the result taken, so dl/home no
