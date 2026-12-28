@@ -4,8 +4,10 @@
    The engine knows nothing of the page: SpreadsheetPro gives it a book through SPE.calc(book). ===== */
 const SPE=(()=>{
 const ERR=e=>({e});const isE=v=>v&&typeof v=='object'&&'e'in v;
-const E={div:ERR('#DIV/0!'),val:ERR('#VALUE!'),ref:ERR('#REF!'),name:ERR('#NAME?'),na:ERR('#N/A'),num:ERR('#NUM!'),cyc:ERR('#CIRCULAR!'),nul:ERR('#NULL!')};
+const E={div:ERR('#DIV/0!'),val:ERR('#VALUE!'),ref:ERR('#REF!'),name:ERR('#NAME?'),na:ERR('#N/A'),num:ERR('#NUM!'),cyc:ERR('#CIRCULAR!'),nul:ERR('#NULL!'),spill:ERR('#SPILL!'),calc:ERR('#CALC!')};
 const MAXC=702,MAXR=100000;
+/* thrown when one value is wanted and a list is there: the formula is worked out again as lists (below, "results that fill several cells") */
+const AGAIN={again:1};
 /* ---- A1 names ---- */
  function colName(c){let s='';c++;while(c>0){const m=(c-1)%26;s=String.fromCharCode(65+m)+s;c=Math.floor((c-1)/26)}return s}
  function colNum(s){let n=0;for(const ch of s.toUpperCase())n=n*26+(ch.charCodeAt(0)-64);return n-1}
@@ -13,11 +15,12 @@ const a1=(r,c)=>colName(c)+(r+1);
  function parseA1(s){const m=/^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(s);if(!m)return null;const c=colNum(m[1]),r=+m[2]-1;return c<MAXC&&r>=0&&r<MAXR?{r,c}:null}
 /* ---- tokens ---- */
 const OPS=['<>','<=','>=','+','-','*','/','^','&','=','<','>','%'];
- function tokenize(src){const t=[];let i=0;const n=src.length;
- while(i<n){const ch=src[i];
+ function tokenize(src,pos){/* pos: each token says where it stands (p to q) */const t=[];let i=0,at=0,got=0;const n=src.length,mark=()=>{if(t.length>got){t[got].p=at;t[got].q=i;got=t.length}at=i};
+ while(i<n){if(pos)mark();const ch=src[i];
   if(/\s/.test(ch)){i++;continue}
   if(ch=='"'){let s='';i++;while(i<n){if(src[i]=='"'){if(src[i+1]=='"'){s+='"';i+=2;continue}break}s+=src[i++]}if(i>=n)throw E.val;i++;t.push({k:'str',v:s});continue}
-  if(ch=='#'){const m=/^#(DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|NULL!|CIRCULAR!)/i.exec(src.slice(i));if(m){t.push({k:'err',v:'#'+m[1].toUpperCase()});i+=m[0].length;continue}throw E.name}
+  if(ch=='#'){const m=/^#(DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|NULL!|CIRCULAR!|SPILL!|CALC!)/i.exec(src.slice(i));if(m){t.push({k:'err',v:'#'+m[1].toUpperCase()});i+=m[0].length;continue}/* A1#: all of the result that begins in A1 */const l=t.at(-1);if(l&&(l.k=='ref'||l.k=='err')&&!/\s/.test(src[i-1])){t.push({k:'hash'});i++;continue}throw E.name}
+  if(ch=='@'){t.push({k:'at'});i++;continue}
   if(ch=="'"){let s='';i++;while(i<n&&!(src[i]=="'"&&src[i+1]!="'")){if(src[i]=="'"){s+="'";i+=2;continue}s+=src[i++]}i++;if(src[i]!='!')throw E.ref;i++;t.push({k:'sheet',v:s});continue}
   if(ch=='['){/* a sheet of another workbook: [1]Prices! (its place in the file's list of links) */const m=/^(\[\d{1,4}\][^\s!'"(),;:+*/&=<>^{}[\]-]+)!/.exec(src.slice(i,i+300));if(!m)throw E.val;t.push({k:'sheet',v:m[1]});i+=m[0].length;continue}
   const num=/^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(src.slice(i));
@@ -31,28 +34,30 @@ const OPS=['<>','<=','>=','+','-','*','/','^','&','=','<','>','%'];
    if(/^\d+:\d+$/.test(s.replace(/\$/g,''))){const [x,y]=s.split(':');t.push({k:'rng',a:x,b:y});continue}
    if(parseA1(s)){t.push({k:'ref',v:s});continue}
    const u=s.toUpperCase();
-   if(u=='TRUE'||u=='FALSE'){t.push({k:'bool',v:u=='TRUE'});continue}
+   if((u=='TRUE'||u=='FALSE')&&src[i]!='('){t.push({k:'bool',v:u=='TRUE'});continue}
    t.push({k:src[i]=='('?'fn':'name',v:u});continue}
   const op=OPS.find(o=>src.startsWith(o,i));if(op){t.push({k:'op',v:op});i+=op.length;continue}
-  if(ch=='('||ch==')'||ch==','||ch==';'){t.push({k:ch==';'?',':ch});i++;continue}
+  if(ch=='('||ch==')'||ch==','||ch==';'){t.push(ch==';'?{k:',',row:1}:{k:ch});i++;continue}
   if(ch=='{'||ch=='}'){t.push({k:ch});i++;continue}
   throw E.name}
- return t}
+ if(pos)mark();return t}
 /* ---- parser (precedence as in Excel: comparison < & < + - < * / < ^ < unary < %) ---- */
 const BIN={'=':1,'<>':1,'<':1,'>':1,'<=':1,'>=':1,'&':2,'+':3,'-':3,'*':4,'/':4,'^':5};
- function parse(src){const t=tokenize(src);let p=0;const peek=()=>t[p],next=()=>t[p++];
+ function parse(src,pos){/* pos: each part says where it stands in the text (p to q) */const t=tokenize(src,pos);let p=0;const peek=()=>t[p],next=()=>t[p++];
  function expr(min){let l=unary();for(;;){const o=peek();if(!o||o.k!='op'||!(o.v in BIN)||BIN[o.v]<min)break;next();const r=expr(BIN[o.v]+1);l={t:'bin',o:o.v,l,r}}return l}
  function unary(){const o=peek();if(o&&o.k=='op'&&(o.v=='-'||o.v=='+')){next();return{t:'un',o:o.v,a:unary()}}return postfix(primary())}
  function postfix(a){while(peek()&&peek().k=='op'&&peek().v=='%'){next();a={t:'pct',a}}return a}
- function refNode(sheet,tk){if(tk.k=='err')return{t:'err',v:tk.v};if(tk.k=='ref')return{t:'ref',sheet,a:tk.v};if(tk.k=='rng')return{t:'rng',sheet,a:tk.a,b:tk.b};throw E.ref}
- function primary(){const k=next();if(!k)throw E.val;
-  switch(k.k){case'num':return{t:'num',v:k.v};case'str':return{t:'str',v:k.v};case'bool':return{t:'bool',v:k.v};case'err':return{t:'err',v:k.v};
+ function refNode(sheet,tk){const n=refNode0(sheet,tk);if(p<t.length&&t[p].k=='hash'){p++;return n.t=='ref'?{t:'spill',a:n}:n}return n}
+ function refNode0(sheet,tk){if(tk.k=='err')return{t:'err',v:tk.v};if(tk.k=='ref')return{t:'ref',sheet,a:tk.v};if(tk.k=='rng')return{t:'rng',sheet,a:tk.a,b:tk.b};throw E.ref}
+ function primary(){if(!pos)return primary0();const k=t[p],n=primary0();n.p=k.p;n.q=t[p-1].q;return n}
+ function primary0(){const k=next();if(!k)throw E.val;
+  switch(k.k){case'num':return{t:'num',v:k.v};case'str':return{t:'str',v:k.v};case'bool':return{t:'bool',v:k.v};case'err':return refNode(null,k);case'at':return{t:'one',a:primary()};
    case'sheet':{const r=next();if(!r)throw E.ref;return refNode(k.v,r)}
    case'ref':case'rng':return refNode(null,k);
    case'name':return{t:'name',v:k.v};
    case'fn':{next();const args=[];if(peek()&&peek().k==')'){next();return{t:'fn',f:k.v,args}}for(;;){if(peek()&&(peek().k==','||peek().k==')'))args.push({t:'blank'});else args.push(expr(1));const s=next();if(!s)throw E.val;if(s.k==')')break;if(s.k!=',')throw E.val}return{t:'fn',f:k.v,args}}
    case'(':{const e=expr(1);const c=next();if(!c||c.k!=')')throw E.val;return e}
-   case'{':{const rows=[[]];for(;;){const v=next();if(!v)throw E.val;if(v.k=='}')break;if(v.k==',')continue;if(v.k=='op'&&v.v=='-'){const n=next();rows.at(-1).push(-n.v);continue}rows.at(-1).push(v.v)}return{t:'arr',v:rows}}
+   case'{':{const rows=[[]];for(;;){const v=next();if(!v)throw E.val;if(v.k=='}')break;if(v.k==','){if(v.row)rows.push([]);continue}if(v.k=='op'&&v.v=='-'){const n=next();rows.at(-1).push(-n.v);continue}rows.at(-1).push(v.k=='err'?ERR(v.v):v.v)}if(rows.some(r=>!r.length||r.length!=rows[0].length))throw E.val;return{t:'arr',v:rows}}
   }throw E.val}
  const e=expr(1);if(p<t.length)throw E.val;return e}
 /* ---- references ---- */
@@ -94,10 +99,11 @@ const day=x=>{x=Math.floor(x);if(!(x>=0&&x<=2958465))throw E.num;return x};   /*
  function vals(a,ctx){/* every value of one argument, a range walked cell by cell, empty cells included */
  const v=a();if(v&&v.rg)return rangeMatrix(v.rg,ctx).flat();if(v&&v.arr)return v.arr.flat();return[v]}
  function matrix(a,ctx){const v=a();if(v&&v.rg)return rangeMatrix(v.rg,ctx);if(v&&v.arr)return v.arr;return[[v]]}
- function scalar(v,ctx){if(v&&v.rg){const rg=v.rg;if(rg.r0==rg.r1&&rg.c0==rg.c1)return ctx.value(rg.s,rg.r0,rg.c0);if(ctx.fl)multi(ctx.fl);if(ctx.am)throw E.val;
-  /* implicit intersection with the formula's own row or column */
-  if(rg.c0==rg.c1&&ctx.r>=rg.r0&&ctx.r<=rg.r1)return ctx.value(rg.s,ctx.r,rg.c0);if(rg.r0==rg.r1&&ctx.c>=rg.c0&&ctx.c<=rg.c1)return ctx.value(rg.s,rg.r0,ctx.c);return E.val}
- if(v&&v.arr){if(ctx&&ctx.am&&wide(v)){if(ctx.fl)multi(ctx.fl);throw E.val}if(ctx&&ctx.fl&&(v.arr.length>1||v.arr[0].length>1))multi(ctx.fl);return v.arr[0][0]}return v}
+ function scalar(v,ctx){if(v&&v.rg){const rg=v.rg;if(rg.r0==rg.r1&&rg.c0==rg.c1)return ctx.value(rg.s,rg.r0,rg.c0);if(!ctx.am)throw AGAIN;if(ctx.fl)multi(ctx.fl);throw E.val}
+ if(v&&v.arr){if(wide(v)){if(ctx&&!ctx.am)throw AGAIN;if(ctx&&ctx.fl)multi(ctx.fl);throw E.val}return v.arr[0][0]??null}return v}
+/* @: the one value of a list in the formula's own row or column, which every formula took before 1.6.5 */
+ function own(v,ctx){if(v&&v.arr)return v.arr[0][0]??null;if(!v||!v.rg)return v;const rg=v.rg;if(rg.r0==rg.r1&&rg.c0==rg.c1)return v;
+  if(rg.c0==rg.c1&&ctx.r>=rg.r0&&ctx.r<=rg.r1)return ctx.value(rg.s,ctx.r,rg.c0);if(rg.r0==rg.r1&&ctx.c>=rg.c0&&ctx.c<=rg.c1)return ctx.value(rg.s,rg.r0,ctx.c);throw E.val}
 /* one value taken where Excel would work with all of them: in an array formula, or inside SUMPRODUCT, AGGREGATE and LOOKUP (see kept values below) */
 const multi=fl=>{if(fl.ar||fl.in)fl.imp=1};
 /* * and ? in a text, ~ before one that is meant as itself: matched piece by piece from the left, so a text with many
@@ -107,11 +113,12 @@ const fold=s=>{const l=s.toLowerCase();return l.length==s.length?l:[...s].map(c=
 const segAt=(s,g,i)=>{if(i+g.length>s.length)return false;for(let k=0;k<g.length;k++)if(g[k]!==null&&g[k]!==s[i+k])return false;return true};
 const segFind=(s,g,i)=>{for(;i+g.length<=s.length;i++)if(segAt(s,g,i))return i;return-1};
 const isGlob=s=>typeof s=='string'&&/[*?~]/.test(s);
- function glob(p){const o=segs(fold(p)),z=o.at(-1);return t=>{if(typeof t!='string')return false;t=fold(t);if(!segAt(t,o[0],0))return false;let i=o[0].length;if(o.length==1)return t.length==i;for(let k=1;k<o.length-1;k++){const j=segFind(t,o[k],i);if(j<0)return false;i=j+o[k].length}return t.length-z.length>=i&&segAt(t,z,t.length-z.length)}}
+ function glob(p){const o=segs(fold(p)),z=o.at(-1),raw=t=>{/* t: a text already folded */if(typeof t!='string')return false;if(!segAt(t,o[0],0))return false;let i=o[0].length;if(o.length==1)return t.length==i;for(let k=1;k<o.length-1;k++){const j=segFind(t,o[k],i);if(j<0)return false;i=j+o[k].length}return t.length-z.length>=i&&segAt(t,z,t.length-z.length)};const f=t=>typeof t=='string'&&raw(fold(t));f.raw=raw;return f}
 /* criteria as in COUNTIF: ">=10", "<>x", "a*", 5 */
  function crit(c){if(typeof c=='number'||typeof c=='boolean')return v=>v===c||(typeof v=='string'&&v.toUpperCase()==String(c).toUpperCase()&&typeof c!='boolean');
  const s=String(c??'');const m=/^(<=|>=|<>|=|<|>)?(.*)$/.exec(s);const op=m[1]||'=',rhs=m[2];const n=rhs!==''&&!isNaN(+rhs)?+rhs:null;
  const wild=isGlob(rhs)?glob(rhs):null,RHS=rhs.toUpperCase();
+ if(wild&&op=='=')return wild;
  return v=>{if(n!=null&&typeof v=='number'){return{'=':v==n,'<>':v!=n,'<':v<n,'>':v>n,'<=':v<=n,'>=':v>=n}[op]}
   if(n!=null&&op!='='&&op!='<>')return false;const a=v==null?'':String(v);
   if(op=='='){if(rhs==='')return v==null||v==='';return wild?wild(v):a.toUpperCase()==RHS}
@@ -188,7 +195,7 @@ def('COUNT','COUNT(value1, …): how many numbers',(a,c)=>{let n=0;for(const x o
 def('COUNTA','COUNTA(value1, …): how many are not empty (a formula that gives an empty text counts)',(a,c)=>{let n=0;for(const x of a){const v=x();if(v&&(v.rg||v.arr))vals(()=>v,c).forEach(y=>{if(y!=null)n++});else if(v!=null)n++}return n});
 def('COUNTBLANK','COUNTBLANK(range): how many are empty',(a,c)=>vals(a[0],c).filter(y=>y==null||y==='').length);
 const listOf=(rg,c)=>{const m=rangeMatrix(rg,c);return c.mm?m.list||(m.list=m.flat()):m.flat()};
-const pairs=(a,c,start)=>{const out=[];for(let i=start;i+1<a.length;i+=2){const rg=a[i]();if(!rg||!rg.rg)throw E.val;out.push([listOf(rg.rg,c),crit(scalar(a[i+1](),c))])}return out};
+const pairs=(a,c,start)=>{const out=[];for(let i=start;i+1<a.length;i+=2){const rg=a[i]();if(!rg||!rg.rg)throw E.val;const l=listOf(rg.rg,c),f=crit(scalar(a[i+1](),c));/* many texts with * or ? looked for in one list: its texts are folded once */if(c.mm&&f.raw){const m=rangeMatrix(rg.rg,c);out.push([m.fold||(m.fold=l.map(v=>typeof v=='string'?fold(v):v)),f.raw])}else out.push([l,f])}return out};
 const condIdx=(ps)=>{const n=ps[0][0].length;if(ps.some(p=>p[0].length!=n))throw E.val;const out=[];for(let i=0;i<n;i++)if(ps.every(([v,f])=>!isE(v[i])&&f(v[i])))out.push(i);return out};
 /* COUNTIF(range, each of a list), as in SUMPRODUCT(1/COUNTIF(A2:A9,A2:A9)): the range is counted once, by value */
  function countOf(a,c){const v=a[0]();if(!c.mm||!v||!v.rg)return null;const x=scalar(a[1](),c);if(typeof x!='number'&&(typeof x!='string'||x===''||/^[<>=]/.test(x)||isGlob(x)))return null;const g=v.rg,k='n'+g.s.id+':'+g.r0+':'+g.c0+':'+g.r1+':'+g.c1;let m=c.mm.get(k);
@@ -210,7 +217,7 @@ def('IFERROR','IFERROR(value, value if error)',(a,c)=>{try{const v=scalar(a[0]()
 def('IFNA','IFNA(value, value if #N/A)',(a,c)=>{try{const v=scalar(a[0](),c);if(isE(v)&&v.e=='#N/A')return a[1]();return v}catch(e){if(isE(e)&&e.e=='#N/A')return a[1]();throw e}});
 def('AND','AND(test1, …): TRUE if all are true',(a,c)=>a.every(x=>{const v=x();return v&&(v.rg||v.arr)?vals(()=>v,c).filter(y=>typeof y=='boolean'||typeof y=='number').every(y=>bool(y)):bool(v)}));
 def('OR','OR(test1, …): TRUE if any is true',(a,c)=>a.some(x=>{const v=x();return v&&(v.rg||v.arr)?vals(()=>v,c).filter(y=>typeof y=='boolean'||typeof y=='number').some(y=>bool(y)):bool(v)}));
-def('XOR','XOR(test1, …): TRUE if an odd number are true',(a,c)=>a.reduce((s,x)=>s^bool(scalar(x(),c)),false)==1);
+def('XOR','XOR(test1, …): TRUE if an odd number are true',(a,c)=>a.reduce((s,x)=>{const v=x();return v&&(v.rg||v.arr)?vals(()=>v,c).reduce((t,y)=>{if(isE(y))throw y;return typeof y=='boolean'||typeof y=='number'?t^bool(y):t},s):s^bool(v)},0)==1);
 def('NOT','NOT(test)',(a,c)=>!bool(scalar(a[0](),c)));
 def('TRUE','TRUE()',()=>true);def('FALSE','FALSE()',()=>false);
 def('SWITCH','SWITCH(value, match1, result1, …, default)',(a,c)=>{const v=scalar(a[0](),c);let i=1;for(;i+1<a.length;i+=2)if(cmpVals(v,scalar(a[i](),c))==0&&typeof v==typeof scalar(a[i](),c))return a[i+1]();if(i<a.length)return a[i]();throw E.na});
@@ -220,8 +227,8 @@ def('ISNONTEXT','ISNONTEXT(value): TRUE for anything but text, an empty cell inc
 def('ISBLANK','ISBLANK(value)',(a,c)=>peek(a,c)==null);
 def('ISNUMBER','ISNUMBER(value)',(a,c)=>typeof peek(a,c)=='number');def('ISTEXT','ISTEXT(value)',(a,c)=>typeof peek(a,c)=='string');
 def('ISLOGICAL','ISLOGICAL(value)',(a,c)=>typeof peek(a,c)=='boolean');
-def('ISERROR','ISERROR(value)',(a,c)=>{try{return isE(scalar(a[0](),c))}catch(e){return isE(e)}});def('ISERR','ISERR(value): an error other than #N/A',(a,c)=>{try{const v=scalar(a[0](),c);return isE(v)&&v.e!='#N/A'}catch(e){return isE(e)&&e.e!='#N/A'}});
-def('ISNA','ISNA(value)',(a,c)=>{try{const v=scalar(a[0](),c);return isE(v)&&v.e=='#N/A'}catch(e){return isE(e)&&e.e=='#N/A'}});
+def('ISERROR','ISERROR(value)',(a,c)=>isE(peek(a,c)));def('ISERR','ISERR(value): an error other than #N/A',(a,c)=>{const v=peek(a,c);return isE(v)&&v.e!='#N/A'});
+def('ISNA','ISNA(value)',(a,c)=>{const v=peek(a,c);return isE(v)&&v.e=='#N/A'});
 def('ISEVEN','ISEVEN(number)',n1(x=>Math.trunc(x)%2==0));def('ISODD','ISODD(number)',n1(x=>Math.abs(Math.trunc(x))%2==1));
 def('NA','NA(): #N/A',()=>{throw E.na});
 /* lookup */
@@ -245,21 +252,22 @@ def('LOOKUP','LOOKUP(value, lookup_range, result_range): finds the largest value
 def('INDEX','INDEX(range, row, column): the value at that place',(a,c)=>{const v=a[0]();const r=Math.trunc(nOpt(a,1,0,c)),k=Math.trunc(nOpt(a,2,0,c));
  if(v&&v.rg){const g=v.rg,h=g.r1-g.r0+1,w=g.c1-g.c0+1;let rr=r,kk=k;if(h==1&&!a[2]){kk=r;rr=1}if(rr<0||kk<0||rr>h||kk>w)throw E.ref;
   if(rr==0&&kk==0)return v;if(rr==0)return{rg:{s:g.s,r0:g.r0,r1:g.r1,c0:g.c0+kk-1,c1:g.c0+kk-1}};if(kk==0)return{rg:{s:g.s,r0:g.r0+rr-1,r1:g.r0+rr-1,c0:g.c0,c1:g.c1}};return{rg:{s:g.s,r0:g.r0+rr-1,r1:g.r0+rr-1,c0:g.c0+kk-1,c1:g.c0+kk-1}}}
- const m=matrix(()=>v,c);const rr=m.length==1&&!a[2]?1:r,kk=m.length==1&&!a[2]?r:k;const row=m[(rr||1)-1];if(!row)throw E.ref;const x=row[(kk||1)-1];if(x===undefined)throw E.ref;return x});
+ const m=matrix(()=>v,c);const rr=m.length==1&&!a[2]?1:r,kk=m.length==1&&!a[2]?r:k;if(rr<0||kk<0)throw E.val;if(rr>m.length||kk>(m[0]||[]).length)throw E.ref;if(!rr&&!kk)return v;if(!rr)return{arr:m.map(w=>[w[kk-1]])};if(!kk)return{arr:[m[rr-1]]};return m[rr-1][kk-1]});
 def('OFFSET','OFFSET(reference, rows, columns, height, width): a range moved by that much',(a,c)=>{const v=a[0]();if(!v||!v.rg)throw E.val;const g=v.rg,dr=Math.trunc(num(scalar(a[1](),c))),dc=Math.trunc(num(scalar(a[2](),c)));const h=a[3]?Math.trunc(num(scalar(a[3](),c))):g.r1-g.r0+1,w=a[4]?Math.trunc(num(scalar(a[4](),c))):g.c1-g.c0+1;const r0=g.r0+dr,c0=g.c0+dc;if(r0<0||c0<0||h<1||w<1||r0+h>MAXR||c0+w>MAXC)throw E.ref;return{rg:{s:g.s,r0,c0,r1:r0+h-1,c1:c0+w-1}}});
 def('INDIRECT','INDIRECT(text): the cell or range named by the text',(a,c)=>{const s=str(scalar(a[0](),c));try{const n=parse(s);if(n.t!='ref'&&n.t!='rng')throw E.ref;const g=rangeOf(n,c);if(!g)throw E.ref;return{rg:g}}catch(e){throw E.ref}});
-def('ROW','ROW(reference): its row number',(a,c)=>{if(!a.length)return c.r+1;const v=a[0]();if(!v||!v.rg)throw E.val;if(c.am&&v.rg.r1>v.rg.r0)return{arr:Array.from({length:v.rg.r1-v.rg.r0+1},(_,i)=>[v.rg.r0+i+1])};return v.rg.r0+1});
-def('COLUMN','COLUMN(reference): its column number',(a,c)=>{if(!a.length)return c.c+1;const v=a[0]();if(!v||!v.rg)throw E.val;if(c.am&&v.rg.c1>v.rg.c0)return{arr:[Array.from({length:v.rg.c1-v.rg.c0+1},(_,i)=>v.rg.c0+i+1)]};return v.rg.c0+1});
-def('ROWS','ROWS(range): how many rows',(a,c)=>{const v=a[0]();if(v&&v.rg)return v.rg.r1-v.rg.r0+1;return matrix(()=>v,c).length});
-def('COLUMNS','COLUMNS(range): how many columns',(a,c)=>{const v=a[0]();if(v&&v.rg)return v.rg.c1-v.rg.c0+1;return matrix(()=>v,c)[0].length});
+def('ROW','ROW(reference): its row number',(a,c)=>{if(!a.length)return c.r+1;const v=a[0]();if(!v||!v.rg)throw E.val;if(v.rg.r1>v.rg.r0&&!c.am)throw AGAIN;if(c.am&&v.rg.r1>v.rg.r0)return{arr:Array.from({length:v.rg.r1-v.rg.r0+1},(_,i)=>[v.rg.r0+i+1])};return v.rg.r0+1});
+def('COLUMN','COLUMN(reference): its column number',(a,c)=>{if(!a.length)return c.c+1;const v=a[0]();if(!v||!v.rg)throw E.val;if(v.rg.c1>v.rg.c0&&!c.am)throw AGAIN;if(c.am&&v.rg.c1>v.rg.c0)return{arr:[Array.from({length:v.rg.c1-v.rg.c0+1},(_,i)=>v.rg.c0+i+1)]};return v.rg.c0+1});
+def('ROWS','ROWS(range): how many rows',(a,c)=>{const v=a[0]();if(v&&v.rg)return v.rg.r1-v.rg.r0+1;return v&&v.R||matrix(()=>v,c).length});
+def('COLUMNS','COLUMNS(range): how many columns',(a,c)=>{const v=a[0]();if(v&&v.rg)return v.rg.c1-v.rg.c0+1;return v&&v.C||matrix(()=>v,c)[0].length});
 def('ADDRESS','ADDRESS(row, column, abs): a cell address as text',(a,c)=>{const r=Math.trunc(num(scalar(a[0](),c))),k=Math.trunc(num(scalar(a[1](),c))),t=a[2]?num(scalar(a[2](),c)):1;if(r<1||k<1)throw E.val;const d1=t==1||t==3?'$':'',d2=t==1||t==2?'$':'';return d1+colName(k-1)+d2+r});
 /* the cell a formula names, not its value */
 const cellOf=(a)=>{const v=a[0]();if(!v||!v.rg)throw E.val;return v.rg.s.cells.get(v.rg.r0*MAXC+v.rg.c0)};
-def('ISFORMULA','ISFORMULA(reference): TRUE if the cell holds a formula',a=>{const x=cellOf(a);return!!x&&x.f!=null});
+const eachCell=(a,c,fn)=>{const v=a[0]();if(!wide(v)||!v.rg)return fn(cellOf([()=>v]));if(!c.am)throw AGAIN;const g=v.rg,m=[];if((g.r1-g.r0+1)*(g.c1-g.c0+1)>FILLMAX)throw E.num;for(let r=g.r0;r<=g.r1;r++){const w=[];for(let q=g.c0;q<=g.c1;q++){let x;try{x=fn(g.s.cells.get(r*MAXC+q))}catch(e){if(!isE(e))throw e;x=e}w.push(x)}m.push(w)}return{arr:m}};
+def('ISFORMULA','ISFORMULA(reference): TRUE if the cell holds a formula',(a,c)=>eachCell(a,c,x=>!!x&&x.f!=null));
 /* the address goes to the cell the formula is in (cell.hl), for the window to open on a click; nothing is opened, or asked for, here.
    Excel: no text given shows the address, an empty one shows 0, an error in either is the cell's */
-def('HYPERLINK','HYPERLINK(address, [text to show]): a link that a click opens. A place in this workbook begins with #, for example "#Sheet2!A1"',(a,c)=>{const to=str(scalar(a[0](),c)),v=a[1]?scalar(a[1](),c):to;if(isE(v))throw v;if(c.cell)c.cell.hl=to;return v==null?0:v});
-def('FORMULATEXT','FORMULATEXT(reference): the formula in that cell, as text',a=>{const x=cellOf(a);if(!x||x.f==null||x.f.length>8192)throw E.na;return x.f});
+def('HYPERLINK','HYPERLINK(address, [text to show]): a link that a click opens. A place in this workbook begins with #, for example "#Sheet2!A1"',(a,c)=>{const to=str(scalar(a[0](),c)),v=a[1]?scalar(a[1](),c):to;if(isE(v))throw v;if(c.cell&&(!c.am||c.cell.hl==null))c.cell.hl=to;return v==null?0:v});
+def('FORMULATEXT','FORMULATEXT(reference): the formula in that cell, as text',(a,c)=>eachCell(a,c,x=>{if(!x||x.f==null||x.f.length>8192)throw E.na;return x.f}));
 /* text */
 const s1=f=>(a,c)=>f(str(scalar(a[0](),c)),a,c);
 def('LEFT','LEFT(text, count): the first characters',s1((s,a,c)=>{const n=nOpt(a,1,1,c);if(n<0)throw E.val;return s.slice(0,n)}));
@@ -335,8 +343,8 @@ def('RATE','RATE(periods, payment, present_value, future_value, type, guess): th
  const g=r=>{if(Math.abs(r)<1e-12)return pv+p*n+fv;const f=Math.pow(1+r,n);return pv*f+p*(1+r*t)*(f-1)/r+fv};for(let k=0;k<100;k++){const y=g(r),h=1e-7,dy=(g(r+h)-y)/h;if(!dy)break;const nr=r-y/dy;if(Math.abs(nr-r)<1e-12)return nr;r=nr}throw E.num});
 def('SLN','SLN(cost, salvage, life): straight-line depreciation',(a,c)=>{const l=num(scalar(a[2](),c));if(!l)throw E.div;return(num(scalar(a[0](),c))-num(scalar(a[1](),c)))/l});
 /* information */
-def('TYPE','TYPE(value): 1 number, 2 text, 4 logical, 16 error, 64 array',(a,c)=>{try{const v=a[0]();if(v&&(v.rg&&(v.rg.r0!=v.rg.r1||v.rg.c0!=v.rg.c1)||v.arr))return 64;const s=scalar(v,c);return isE(s)?16:typeof s=='number'||s==null?1:typeof s=='string'?2:4}catch(e){return 16}});
-def('ERROR.TYPE','ERROR.TYPE(error): its number',(a,c)=>{let v;try{v=scalar(a[0](),c)}catch(e){v=e}if(!isE(v))throw E.na;return{'#NULL!':1,'#DIV/0!':2,'#VALUE!':3,'#REF!':4,'#NAME?':5,'#NUM!':6,'#N/A':7}[v.e]||8});
+def('TYPE','TYPE(value): 1 number, 2 text, 4 logical, 16 error, 64 array',(a,c)=>{try{const v=a[0]();if(v&&(v.rg&&(v.rg.r0!=v.rg.r1||v.rg.c0!=v.rg.c1)||v.arr))return 64;const s=scalar(v,c);return isE(s)?16:typeof s=='number'||s==null?1:typeof s=='string'?2:4}catch(e){if(e===AGAIN)throw e;return 16}});
+def('ERROR.TYPE','ERROR.TYPE(error): its number',(a,c)=>{const v=peek(a,c);if(!isE(v))throw E.na;return{'#NULL!':1,'#DIV/0!':2,'#VALUE!':3,'#REF!':4,'#NAME?':5,'#NUM!':6,'#N/A':7,'#SPILL!':9,'#CALC!':14}[v.e]||8});
 /* ---- totals of the rows in view (1.6.5: plan-1.6.5 Part 17, item 2) ----
    A row is out of view when the filter hides it (sheet._fh, kept by the window) or it was hidden by hand (sheet.hid, or a
    height of 0). A cell with SUBTOTAL or AGGREGATE anywhere in its formula is a total itself, so another total skips it. */
@@ -350,13 +358,44 @@ const total=(n,list,c,k)=>{const l=()=>({arr:[list]});if(!list.length&&n>13)thro
 /* PERCENTILE.EXC: the place k*(n+1) in the sorted list, neither end included */
 const pexc=(l,k)=>{l=l.filter(x=>typeof x=='number').sort((x,y)=>x-y);const p=k*(l.length+1),i=Math.floor(p);if(!(k>0&&k<1)||p<1||p>l.length)throw E.num;return i<l.length?l[i-1]+(p-i)*(l[i]-l[i-1]):l[i-1]};
 def('SUBTOTAL','SUBTOTAL(what, range1, …): a total of the rows a filter leaves in view (9 sum, 1 average, 2 count, 3 count not empty, 4 largest, 5 smallest; 109, 101… also leave out rows hidden by hand)',(a,c)=>{let n=Math.trunc(num(scalar(a[0](),c)));const hid=n>100;if(hid)n-=100;if(!(n>=1&&n<=11)||a.length<2)throw E.val;return total(n,inView(a.slice(1),c,{flt:1,hid,tot:1,all:n==2||n==3}),c)});
-def('AGGREGATE','AGGREGATE(what, leave_out, range, k): a total that can leave out hidden rows (5), errors (6) or both (7); what: 9 sum, 1 average, 4 largest, 12 median, 14 k-th largest…',(a,c)=>{const n=Math.trunc(num(scalar(a[0](),c))),o=Math.trunc(nOpt(a,1,0,c));if(!(n>=1&&n<=19)||!(o>=0&&o<=7)||a.length<(n>13?4:3))throw E.val;return total(n,inView(n>13?[a[2]]:a.slice(2),c,{hid:o&1,err:o&2,tot:o<4,all:n==2||n==3,arr:n>13}),c,n>13?num(scalar(a[3](),c)):undefined)});
+def('AGGREGATE','AGGREGATE(what, leave_out, range, k): a total that can leave out hidden rows (5), errors (6) or both (7); what: 9 sum, 1 average, 4 largest, 12 median, 14 k-th largest…',(a,c)=>{const n=Math.trunc(num(scalar(a[0](),c))),o=Math.trunc(nOpt(a,1,0,c));if(!(n>=1&&n<=19)||!(o>=0&&o<=7)||a.length<(n>13?4:3))throw E.val;const l=inView(n>13?[a[2]]:a.slice(2),c,{hid:o&1,err:o&2,tot:o<4,all:n==2||n==3,arr:n>13});if(n<14)return total(n,l,c);const k=a[3]();return wide(k)?each([k],c,x=>total(n,l,c,num(x))):total(n,l,c,num(scalar(k,c)))});
+/* ---- functions whose result is a list (1.6.5: plan-1.6.5 Part 17, item 3), by Microsoft's pages for each ----
+   An empty cell in a result shows 0, as in Excel. What a list holds is ordered as Excel's Sort does it: numbers, texts
+   without regard to capitals, FALSE, TRUE, errors, and empty cells last whichever way it is sorted. */
+const rankOf=v=>typeof v=='number'?0:typeof v=='string'?1:typeof v=='boolean'?2:3;
+const byKeys=(n,keys,c)=>{/* keys: [[i → value, 1 or -1]]. The places 0…n-1 in their new order; equal ones stay as they were */
+ work(c,n*keys.length*20);const ks=keys.map(([f,d])=>[Array.from({length:n},(_,i)=>f(i)??null),d]);
+ return Array.from({length:n},(_,i)=>i).sort((i,j)=>{for(const[l,d]of ks){const x=l[i],y=l[j];if(x==null||y==null){if(x==null&&y==null)continue;return x==null?1:-1}const a=rankOf(x),b=rankOf(y),o=a!=b?a-b:a==3?0:cmpVals(x,y);if(o)return o*d}return i-j})};
+const listArg=(a,i,d,c)=>{if(!a[i]||a[i].blank)return[d];return grid(a[i](),c).m.flat().map(v=>Math.trunc(num(v)))};
+const flip=g=>({m:Array.from({length:(g.m[0]||[]).length},(_,j)=>g.m.map(w=>w[j]??null)),R:g.C,C:g.R});
+const asList=g=>({arr:g.m,R:g.R,C:g.C});
+const upTo=(v,d,c)=>{const n=Math.trunc(v);if(n<0)throw E.val;if(!n)throw E.calc;return n};
+def('SORT','SORT(list, [column], [order], [by column]): the list sorted; order 1 smallest first, -1 largest first; such as SORT(A2:C20,2,-1)',(a,c)=>{let g=grid(a[0](),c);const across=a[3]&&!a[3].blank?bool(scalar(a[3](),c)):false;if(across)g=flip(g);
+ const ix=listArg(a,1,1,c),or=listArg(a,2,1,c);if(ix.some(i=>i<1||i>g.C)||or.some(d=>d!=1&&d!=-1)||or.length!=1&&or.length!=ix.length)throw E.val;
+ const o={m:byKeys(g.m.length,ix.map((k,i)=>[r=>g.m[r][k-1],or[i]??or[0]]),c).map(i=>g.m[i]),R:g.R,C:g.C};return asList(across?flip(o):o)});
+def('SORTBY','SORTBY(list, by, [order], …): the list sorted by another list of the same length, such as SORTBY(A2:A20,B2:B20,-1)',(a,c)=>{let g=grid(a[0](),c);if(a.length<2)throw E.val;const ks=[];let across=null;
+ for(let i=1;i<a.length;i+=2){const k=grid(a[i](),c),d=Math.trunc(nOpt(a,i+1,1,c));if(d!=1&&d!=-1)throw E.val;const x=k.C==1&&k.R==g.R?false:k.R==1&&k.C==g.C?true:null;if(x==null||across!=null&&x!=across)throw E.val;across=x;const l=k.m.flat();ks.push([r=>l[r],d])}
+ if(across)g=flip(g);const o={m:byKeys(g.m.length,ks,c).map(i=>g.m[i]),R:g.R,C:g.C};return asList(across?flip(o):o)});
+def('UNIQUE','UNIQUE(list, [by column], [exactly once]): the list without repeats; exactly once: only what is there one time',(a,c)=>{let g=grid(a[0](),c);const opt=i=>a[i]&&!a[i].blank?bool(scalar(a[i](),c)):false,across=opt(1),once=opt(2);if(across)g=flip(g);
+ const m=g.R>g.m.length?[...g.m,g.m[0].map(()=>null)]:g.m,seen=new Map();work(c,m.length*g.C*4);m.forEach((w,i)=>{const k=w.map(v=>v==null?'':isE(v)?'e'+v.e:typeof v=='string'?'s'+v.toUpperCase():typeof v+v).join('\u0001'),x=seen.get(k);if(x)x[1]++;else seen.set(k,[i,1])});
+ const o=[...seen.values()].filter(x=>!once||x[1]==1).map(x=>m[x[0]]);if(!o.length)throw E.calc;const r={m:o,R:o.length,C:g.C};return asList(across?flip(r):r)});
+def('FILTER','FILTER(list, keep, [if none]): the rows (or columns) where keep is TRUE, such as FILTER(A2:C20,B2:B20>10,"none")',(a,c)=>{const g=grid(a[0](),c),k=grid(a[1](),c),on=v=>{if(isE(v))throw v;if(typeof v=='string')throw E.val;return!!v};let o;
+ if(k.C==1&&k.R==g.R){const m=[];k.m.forEach((w,i)=>{if(on(w[0]))m.push(g.m[i]||g.m[0].map(()=>null))});o={arr:m,R:m.length,C:g.C}}
+ else if(k.R==1&&k.C==g.C){const l=k.m[0].map(on),keep=l.map((x,i)=>x?i:-1).filter(i=>i>=0);o={arr:keep.length?g.m.map(w=>keep.map(j=>w[j]??null)):[],R:g.R,C:keep.length}}else throw E.val;
+ if(o.arr.length)return o;if(a[2]&&!a[2].blank)return a[2]();throw E.calc});
+def('SEQUENCE','SEQUENCE(rows, [columns], [start], [step]): numbers that count on, such as SEQUENCE(10) or SEQUENCE(12,1,DATE(2027,1,1),7)',(a,c)=>{const R=upTo(nOpt(a,0,1,c)),C=upTo(nOpt(a,1,1,c)),s=nOpt(a,2,1,c),d=nOpt(a,3,1,c);if(R*C>FILLMAX)throw E.num;work(c,R*C);return{arr:Array.from({length:R},(_,i)=>Array.from({length:C},(_,j)=>s+(i*C+j)*d))}});
+def('RANDARRAY','RANDARRAY([rows], [columns], [min], [max], [whole numbers]): random numbers, new at each change',(a,c)=>{const R=upTo(nOpt(a,0,1,c)),C=upTo(nOpt(a,1,1,c)),lo=nOpt(a,2,0,c),hi=nOpt(a,3,1,c),w=a[4]&&!a[4].blank?bool(scalar(a[4](),c)):false;if(lo>hi||w&&(!Number.isInteger(lo)||!Number.isInteger(hi)))throw E.val;if(R*C>FILLMAX)throw E.num;work(c,R*C);
+ return{arr:Array.from({length:R},()=>Array.from({length:C},()=>w?lo+Math.floor(Math.random()*(hi-lo+1)):lo+Math.random()*(hi-lo)))}});
+def('TRANSPOSE','TRANSPOSE(list): its rows as columns',(a,c)=>asList(flip(grid(a[0](),c))));
 /* ---- lists worked through value by value: SUMPRODUCT((A2:A9="east")*B2:B9), LOOKUP(2,1/(A2:A9<>""),A2:A9) ----
-   Inside the functions of AM an operator or a function of LIFT given a range works on each of its cells and gives as many
-   results. Anywhere else a range where one value is wanted is still the cell of the formula's own row (item 3 changes that). */
+   An operator, or a function where LIFT says it wants one value, given a range works on each of its cells and gives as many
+   results: always inside the functions of AM, and in any formula that needs it (1.6.5, Part 17 item 3). */
 const AM=new Set(['SUMPRODUCT','AGGREGATE','LOOKUP']);
 const LIFT={};'ABS,SIGN,SQRT,INT,TRUNC,ROUND,ROUNDUP,ROUNDDOWN,MROUND,CEILING,CEILING.MATH,FLOOR,FLOOR.MATH,MOD,QUOTIENT,POWER,EXP,LN,LOG,LOG10,SIN,COS,TAN,ASIN,ACOS,ATAN,ATAN2,RADIANS,DEGREES,EVEN,ODD,FACT,NOT,ISBLANK,ISNUMBER,ISTEXT,ISNONTEXT,ISLOGICAL,ISERROR,ISERR,ISNA,ISEVEN,ISODD,LEFT,RIGHT,MID,LEN,LOWER,UPPER,PROPER,TRIM,CLEAN,FIND,SEARCH,SUBSTITUTE,REPLACE,REPT,EXACT,VALUE,CHAR,CODE,UNICHAR,UNICODE,NUMBERVALUE,TEXT,FIXED,DATE,TIME,YEAR,MONTH,DAY,HOUR,MINUTE,SECOND,WEEKDAY,WEEKNUM,ISOWEEKNUM,EDATE,EOMONTH,DATEDIF,DAYS,DAYS360,YEARFRAC,DATEVALUE,TIMEVALUE'.split(',').forEach(n=>LIFT[n]=()=>true);
-'MATCH,XMATCH,VLOOKUP,HLOOKUP,LOOKUP,RANK,RANK.EQ,RANK.AVG'.split(',').forEach(n=>LIFT[n]=i=>i==0);'COUNTIF,SUMIF,AVERAGEIF,LARGE,SMALL'.split(',').forEach(n=>LIFT[n]=i=>i==1);LIFT.COUNTIFS=i=>i%2==1;'SUMIFS,AVERAGEIFS,MAXIFS,MINIFS'.split(',').forEach(n=>LIFT[n]=i=>i>0&&i%2==0);
+'DOLLAR,ADDRESS,RANDBETWEEN,HYPERLINK,PMT,FV,PV,NPER,RATE,SLN,ERROR.TYPE'.split(',').forEach(n=>LIFT[n]=()=>true);'NETWORKDAYS,WORKDAY,NETWORKDAYS.INTL,WORKDAY.INTL'.split(',').forEach(n=>LIFT[n]=i=>i<2);LIFT.VLOOKUP=LIFT.HLOOKUP=i=>i==0||i==2;LIFT.INDEX=i=>i==1||i==2;LIFT.AGGREGATE=i=>i<2;
+'MATCH,XMATCH,XLOOKUP,LOOKUP,RANK,RANK.EQ,RANK.AVG,NPV,SUBTOTAL'.split(',').forEach(n=>LIFT[n]=i=>i==0);'COUNTIF,SUMIF,AVERAGEIF,LARGE,SMALL,PERCENTILE,PERCENTILE.INC,QUARTILE,QUARTILE.INC,IRR'.split(',').forEach(n=>LIFT[n]=i=>i==1);LIFT.COUNTIFS=i=>i%2==1;'SUMIFS,AVERAGEIFS,MAXIFS,MINIFS'.split(',').forEach(n=>LIFT[n]=i=>i>0&&i%2==0);
+/* these choose: only what is chosen is worked out, unless what they go by is a list */
+const PICK={IFS:i=>i%2==0,SWITCH:i=>i==0||i%2==1,CHOOSE:i=>i==0};
 const wide=v=>!!v&&(v.rg?v.rg.r1>v.rg.r0||v.rg.c1>v.rg.c0:v.arr?v.arr.length>1||(v.arr[0]||[]).length>1:false);
 /* no formula may hang the window: what one array formula walks is counted, and past the limit it is #NUM! */
 const WORK=2.5e7,work=(c,n)=>{if(c.bud&&(c.bud.n+=n)>WORK)throw E.num};
@@ -370,8 +409,9 @@ const WORK=2.5e7,work=(c,n)=>{if(c.bud&&(c.bud.n+=n)>WORK)throw E.num};
  function lifted(n,f,args,c){const val=a=>{try{return a()}catch(e){if(isE(e))return e;throw e}},give=v=>()=>{if(isE(v))throw v;return v};
  if(n.f=='IF'||n.f=='IFERROR'||n.f=='IFNA'){const t=val(args[0]);if(!wide(t))return f([give(t),...args.slice(1)],c);const o=args.slice(1).map(val);
   return n.f=='IF'?each([t,o.length?o[0]:true,o.length>1?o[1]:false],c,(t,x,y)=>bool(t)?x:y):each([t,o[0]??null],c,(t,x)=>isE(t)&&(n.f=='IFERROR'||t.e=='#N/A')?x:t)}
- const L=LIFT[n.f],vs=args.map((a,i)=>L(i)&&!a.blank?val(a):undefined),at=vs.map((v,i)=>wide(v)?i:-1).filter(i=>i>=0),once=a=>{let v,done=false;const f=()=>{if(!done){v=val(a);done=true}if(isE(v))throw v;return v};f.blank=a.blank;return f};
- const as=args.map((a,i)=>vs[i]===undefined?once(a):give(vs[i]));if(!at.length)return f(as,c);return each(at.map(i=>vs[i]),c,(...x)=>{const z=as.slice();at.forEach((i,k)=>{z[i]=give(x[k])});return scalar(f(z,c),c)})}
+ if(PICK[n.f]){const k=args.map((a,i)=>PICK[n.f](i)?val(a):null);if(!k.some(wide))return f(args,c);return each(args.map(val),c,(...x)=>scalar(f(x.map(give),c),c))}
+  const L=LIFT[n.f],vs=args.map((a,i)=>L(i)&&!a.blank?val(a):undefined),at=vs.map((v,i)=>wide(v)?i:-1).filter(i=>i>=0),once=a=>{let v,done=false;const f=()=>{if(!done){v=val(a);done=true}if(isE(v))throw v;return v};f.blank=a.blank;return f};
+ const as=args.map((a,i)=>vs[i]===undefined?once(a):give(vs[i]));if(!at.length)return f(as,c);return each(at.map(i=>vs[i]),c,(...x)=>{const z=as.slice();at.forEach((i,k)=>{z[i]=give(x[k])});const o=f(z,c);/* XLOOKUP of a list: the first column of each row found, as Excel */return n.f=='XLOOKUP'&&o&&o.arr?o.arr[0][0]:scalar(o,c)})}
  function binOp(o,l,r){if(isE(l))throw l;if(isE(r))throw r;
   switch(o){case'+':return chk(num(l)+num(r));case'-':return chk(num(l)-num(r));case'*':return chk(num(l)*num(r));case'/':{const d=num(r);if(d==0)throw E.div;return chk(num(l)/d)}case'^':return chk(Math.pow(num(l),num(r)));case'&':return str(l)+str(r);
    default:{const d=cmpVals(l,r);return{'=':d==0,'<>':d!=0,'<':d<0,'>':d>0,'<=':d<=0,'>=':d>=0}[o]}}}
@@ -380,18 +420,21 @@ const WORK=2.5e7,work=(c,n)=>{if(c.bud&&(c.bud.n+=n)>WORK)throw E.num};
  case'num':return n.v;case'str':return n.v;case'bool':return n.v;case'err':return ERR(n.v);case'blank':return null;
  case'arr':return{arr:n.v};
  case'ref':case'rng':{const g=rangeOf(n,ctx);if(!g)throw E.ref;return{rg:g}}
+ case'one':return own(ev(n.a,ctx),ctx);
+ case'spill':{const g=rangeOf(n.a,ctx);if(!g)throw E.ref;const k=g.r0*MAXC+g.c0,v=ctx.value(g.s,g.r0,g.c0),x=g.s.cells.get(k);if(!x||x.f==null)throw E.ref;const b=areaOf(x);if(b)return{rg:{s:g.s,...b}};if(big(x.ar)){return{rg:{s:g.s,r0:g.r0,c0:g.c0,r1:g.r0+x.ar.h-1,c1:g.c0+x.ar.w-1}}}if(isE(v))throw v;if(x.dyn)return{rg:g};throw E.ref}
  case'name':{const nm=ctx.names&&ctx.names[n.v];if(!nm)throw E.name;return ev(nm.ast||(nm.ast=parse(nm.ref)),Object.assign({},ctx,{sheet:ctx.sheetByName(nm.sheet)||ctx.sheet}))}
  case'un':{if(ctx.am){const v=ev(n.a,ctx);if(wide(v))return each([v],ctx,x=>n.o=='-'?-num(x):num(x))||0}const v=num(scalar(ev(n.a,ctx),ctx));return n.o=='-'?-v:v}
  case'pct':if(ctx.am){const v=ev(n.a,ctx);if(wide(v))return each([v],ctx,x=>num(x)/100)}return num(scalar(ev(n.a,ctx),ctx))/100;
  case'fn':{const f=F[n.f];if(!f)throw E.name;if(!ctx.am&&AM.has(n.f))ctx={...ctx,am:1,bud:{n:0},mm:new Map()};const args=n.args.map(x=>{const th=()=>{const v=ev(x,ctx);if(isE(v))throw v;return v};th.blank=x.t=='blank';return th});if(ctx.fl)return kfn(n,f,args,ctx);return ctx.am?call(n,f,args,ctx):f(args,ctx)}
  case'bin':{const x=ev(n.l,ctx),y=ev(n.r,ctx);if(ctx.am&&(wide(x)||wide(y)))return each([x,y],ctx,(l,r)=>binOp(n.o,l,r));return binOp(n.o,scalar(x,ctx),scalar(y,ctx))}}
  throw E.val}
-const call=(n,f,args,ctx)=>ctx.am&&args.length&&(LIFT[n.f]||n.f=='IF'||n.f=='IFERROR'||n.f=='IFNA')?lifted(n,f,args,ctx):f(args,ctx);
+const call=(n,f,args,ctx)=>ctx.am&&args.length&&(LIFT[n.f]||PICK[n.f]||n.f=='IF'||n.f=='IFERROR'||n.f=='IFNA')?lifted(n,f,args,ctx):f(args,ctx);
 /* ---- values kept from a file (1.6.5: plan-1.6.5 Part 17, item 1) ----
    A cell of an Excel file whose formula cannot be worked out here carries kp={v: the value the file came with}. That value
    is shown until something the formula reads changes; the formula itself is never touched. kp without a v: there is no
-   value to show (any more). cell.hd says which: 1 the file's value, 2 none, so an error. An array formula is cell.ar={h,w,
-   dy} (dy: Excel's own kind that fills by itself), and the other cells it filled are plain values with cell.of=that ar. */
+   value to show (any more). cell.hd says which: 1 the file's value, 2 none, so an error. An array formula entered in Excel with
+   Ctrl+Shift+Enter is cell.ar={h,w}: it always fills that many cells, and the other ones are plain values with cell.of=that
+   ar. One of Excel's own kind that fills by itself (ar.dy) is kept so only while SpreadsheetPro lacks a function in it. */
  function kfn(n,f,args,ctx){const fl=ctx.fl;if(!ctx.am&&(n.f=='ROW'||n.f=='COLUMN')&&n.args.some(x=>x.t=='rng'))multi(fl);if(!AM.has(n.f))return call(n,f,args,ctx);fl.in=(fl.in||0)+1;try{return call(n,f,args,ctx)}finally{fl.in--}}
 /* what a formula needs that is not here: {fn:[names]}, {nm:[names]}, {ext:1} another workbook, {syn:1}, or null */
  function lacks(ast,names,deep){if(!ast)return{syn:1};const fn=new Set(),nm=new Set();let ext=0;
@@ -405,35 +448,126 @@ const call=(n,f,args,ctx)=>ctx.am&&args.length&&(LIFT[n.f]||n.f=='IF'||n.f=='IFE
  const hashV=(h,v)=>mix(h,v==null?'':isE(v)?'e'+v.e:typeof v=='number'?'n'+v:typeof v=='boolean'?'b'+v:'s'+v);
  function bookSig(book,g){if(g.book==null){let t=0;for(const s of book.sheets)for(const[k,c]of s.cells)if(c.f!=null||c.v!=null)t=(t+hashV(mix(s.id*31+k,c.f||''),c.f!=null?null:c.v))|0;g.book='B'+t}return g.book}
  function readSig(ast,ctx,book,g){if(!ast)return bookSig(book,g);let all=false,h=7;
- const walk=(n,cx,d)=>{if(!n||typeof n!='object'||all)return;if(n.t=='fn'&&(n.f=='OFFSET'||n.f=='INDIRECT'))all=true;
+ const walk=(n,cx,d)=>{if(!n||typeof n!='object'||all)return;if(n.t=='fn'&&(n.f=='OFFSET'||n.f=='INDIRECT')||n.t=='spill')all=true;
   if(n.t=='name'){const nm=cx.names&&cx.names[n.v];h=mix(h,nm?nm.ref:'?');if(nm&&nm.ast&&d<8)walk(nm.ast,{...cx,sheet:cx.sheetByName(nm.sheet)||cx.sheet},d+1)}
   if(n.t=='ref'||n.t=='rng'){const r=rangeOf(n,cx);if(!r)h=mix(h,'#');else{const key=r.s.id+':'+r.r0+':'+r.c0+':'+r.r1+':'+r.c1;let x=g.rg.get(key);
    if(x==null){g.left-=Math.min((r.r1-r.r0+1)*(r.c1-r.c0+1),r.s.cells.size+1);if(g.left<0){all=true;return}const own=r.s===ctx.sheet&&ctx.r>=r.r0&&ctx.r<=r.r1&&ctx.c>=r.c0&&ctx.c<=r.c1;x=11;rangeCells(r,own?{value:(s,a,b)=>s===ctx.sheet&&a==ctx.r&&b==ctx.c?null:ctx.value(s,a,b)}:cx,(v,a,b)=>{if(v!=null)x=hashV(mix(x,(a-r.r0)+','+(b-r.c0)),v)});if(!own)g.rg.set(key,x)}h=mix(h,String(x))}}
   for(const x of n.args||[])walk(x,cx,d);walk(n.l,cx,d);walk(n.r,cx,d);if(n.a&&typeof n.a=='object')walk(n.a,cx,d)};walk(ast,ctx,0);
  return all?bookSig(book,g):'R'+h}
  const big=ar=>ar&&(ar.h>1||ar.w>1);
- function keep(cell,v,cx,book,g){const kp=cell.kp,why=lacks(cell.ast,cx.names)||(cx.fl.imp||big(cell.ar)?{ar:1}:null);let out=v,hd=0;
+ function keep(cell,v,cx,book,g){const kp=cell.kp,why=lacks(cell.ast,cx.names)||(cx.fl.imp?{ar:1}:null);let out=v,hd=0;
  if(why){if(kp&&kp.v!==undefined){const now=readSig(cell.ast,cx,book,g);if(kp.s===undefined)kp.s=now;hd=kp.s===now?1:2}else if(kp)hd=2;
-  if(hd==1)out=kp.v;else if(hd==2||big(cell.ar))out=why.ar?E.val:why.ext?E.ref:E.name}
- cell.hd=hd;if(big(cell.ar))cell.ar.bad=hd==1?null:out;return out}
+  if(hd==1)out=kp.v;else if(hd==2||big(cell.ar))out=why.syn?E.name:why.ar?E.val:why.ext?E.ref:E.name}
+ cell.hd=hd;if(big(cell.ar))cell.ar.bad=why&&hd!=1?out:null;return why?{kept:out}:out}
 /* ---- the book: every formula cell is worked out once per change, in order, with the values remembered ---- */
-let GEN=0;
- function calc(book,only){const gen=++GEN;
+/* ---- results that fill several cells (1.6.5: plan-1.6.5 Part 17, item 3) ----
+   A formula is first worked out as before, one value at a time. Where one value is wanted and a list is there, AGAIN is
+   thrown, the formula is marked (ast.am) and worked out as lists from then on: so a formula without lists costs what it did.
+   A result of several cells is laid out from the formula's cell on. The other cells hold {v, sp: the record of the layout}
+   and, like any cell, their own look (st) and link (ln); they are made and taken away here and nowhere else, are never
+   saved, and count only while the record is the formula's own (live) and they lie in it. The record is cell.sa={s,k,r,c,h,w,
+   cell}; a result with no room has cell.sw instead, the same with why, and shows #SPILL!. book._sp holds all records: a
+   change inside one has its formula worked out again. */
+const FILLMAX=500000;
+const live=(a,t)=>a.cell[t||'sa']===a&&a.s.cells.get(a.k)===a.cell;
+const within=(a,k)=>{const r=Math.floor(k/MAXC),c=k%MAXC;return r>=a.r&&r<a.r+a.h&&c>=a.c&&c<a.c+a.w};
+/* is this cell (at k on s) filled by a formula? */
+const filled=(s,k,x)=>!!x&&!!x.sp&&x.f==null&&x.sp.s===s&&live(x.sp)&&within(x.sp,k);
+/* a cell's own record, not one it was copied with */
+const mine=(x,t)=>{const a=x[t||'sa'];return a&&a.cell===x&&live(a,t)?a:null};
+/* where the result of a formula's cell lies: {r0,c0,r1,c1}, or null when it is the cell alone */
+const areaOf=x=>{const a=x&&x.f!=null&&x.sa?mine(x):null;return a?{r0:a.r,c0:a.c,r1:a.r+a.h-1,c1:a.c+a.w-1}:null};
+const reachOf=x=>x.sa&&mine(x)||(big(x.ar)?x.ar:null);
+ function letGo(s,k,a){const x=s.cells.get(k);if(!x||x.sp!==a||x.f!=null)return;if(x.st||x.ln){const o={v:null};if(x.st)o.st=x.st;if(x.ln)o.ln=x.ln;s.cells.set(k,o)}else s.cells.delete(k)}
+const sized=(s,fn)=>{const n=s.cells.size;fn();if(s.fk&&s.fkn===n)s.fkn=s.cells.size};
+ function gather(book,cell,mv){/* the cells a formula filled are given back */
+ for(const t of['sa','sw']){const a=mine(cell,t);if(!a){cell[t]=null;continue}if(t=='sa'){sized(a.s,()=>{for(let i=0;i<a.h;i++)for(let j=0;j<a.w;j++)if(i||j)letGo(a.s,a.k+i*MAXC+j,a)});mv.push({s:a.s,r0:a.r,c0:a.c,r1:a.r+a.h-1,c1:a.c+a.w-1,by:cell})}book._sp&&book._sp.delete(a);cell[t]=null}}
+ function layOut(book,cell,s,r,c,g,mv){/* g: grid() of the result. Gives the value of the formula's own cell */
+ const h=g.m.length,w=(g.m[0]||[]).length,k=r*MAXC+c,at=(i,j)=>(g.m[i]||[])[j]??0,old=cell.sa?mine(cell):null;let why=null;
+ if(r+g.R>MAXR||c+g.C>MAXC)why={k:'edge'};else if(h*w>FILLMAX)why={k:'big'};else{const m=s.merges&&s.merges.find(m=>m.r1>=r&&m.r0<r+h&&m.c1>=c&&m.c0<c+w);if(m)why={k:'merge',r:m.r0,c:m.c0}}
+ for(let i=0;!why&&i<h;i++)for(let j=0;j<w;j++){if(!i&&!j)continue;const q=k+i*MAXC+j,x=s.cells.get(q);if(!x||old&&x.sp===old)continue;if(x.f!=null||x.of||(x.sp?filled(s,q,x):x.v!=null)){why={k:'cell',r:r+i,c:c+j};break}}
+ if(!book._sp)book._sp=new Set();
+ if(why){gather(book,cell,mv);const big=why.k!='cell'&&why.k!='merge';cell.sw={s,k,r,c,h:big?1:h,w:big?1:w,H:g.R,W:g.C,why,cell};book._sp.add(cell.sw);return E.spill}
+ if(cell.sw){if(cell.sw.cell===cell)book._sp.delete(cell.sw);cell.sw=null}
+ const same=old&&old.h==h&&old.w==w,a=same?old:{s,k,r,c,h,w,cell};let made=!same||!!cell.re;a.run=mv.run;cell.re=0;
+ sized(s,()=>{if(old&&!same){for(let i=0;i<old.h;i++)for(let j=0;j<old.w;j++)if((i||j)&&(i>=h||j>=w))letGo(s,k+i*MAXC+j,old);book._sp.delete(old)}
+  for(let i=0;i<h;i++)for(let j=0;j<w;j++){if(!i&&!j)continue;const q=k+i*MAXC+j,x=s.cells.get(q);if(x&&old&&x.sp===old){x.sp=a;x.v=at(i,j);continue}made=true;const o={v:at(i,j),sp:a};if(x&&x.st)o.st=x.st;if(x&&x.ln)o.ln=x.ln;s.cells.set(q,o)}});
+ cell.sa=a;book._sp.add(a);if(made)mv.push({s,r0:r,c0:c,r1:r+Math.max(h,old?old.h:0)-1,c1:c+Math.max(w,old?old.w:0)-1,by:cell});return at(0,0)}
+/* an array formula from Excel fills the cells it was entered in: one row or column is repeated, what is missing is #N/A */
+ function fillAr(cell,s,r,c,v){const ar=cell.ar,g=v&&v.m?v:{m:[[v]],R:1,C:1},at=(i,j)=>{if(g.R==1)i=0;if(g.C==1)j=0;return i>=g.R||j>=g.C?E.na:(g.m[i]||[])[j]??0};
+ for(let i=0;i<ar.h;i++)for(let j=0;j<ar.w;j++)if(i||j){const x=s.cells.get((r+i)*MAXC+c+j);if(x&&x.of===ar)x.v=at(i,j)}return at(0,0)}
+/* ---- the book: every formula cell is worked out once per change, in order, with the values remembered ---- */
+let GEN=0,RUN=0;
+/* only: the formulas a change reaches (reach). When a result covers other cells than before, the formulas that read those
+   are worked out again, until nothing moves. One whose result depends on where it lies is #CIRCULAR! */
+ function calc(book,only,D){const run=++RUN;if(!only&&book._sp){for(const s of book.sheets)sized(s,()=>{for(const[k,x]of s.cells)if(x.sp&&!filled(s,k,x))letGo(s,k,x.sp)});book._sp=new Set()}
+ let mv=pass(book,only,run),n=0;while(mv.length&&n++<60){D=D||deps(book);const d=new Map();if(n>40)for(const g of mv)if(g.by){g.by.cy=run;d.set(g.by,[g.s,g.r0,g.c0])}mv=pass(book,reach(book,D,mv,d),run)}return book}
+ function pass(book,only,run){const gen=++GEN,mv=[];mv.run=run;
  const byName=nm=>book.sheets.find(s=>s.name.toUpperCase()==String(nm).toUpperCase());
  const names=book.names||{},sg={rg:new Map(),left:4e6,book:null};
- function value(s,r,c){const cell=s.cells.get(r*MAXC+c);if(!cell)return null;if(cell.f==null){if(cell.of&&cell.of.s){value(cell.of.s,cell.of.r,cell.of.c);if(cell.of.bad)return cell.of.bad}return cell.v}
+ /* a filled cell: its formula first, which may then fill it no more */
+ function part(s,r,c,x){const k=r*MAXC+c;if(!filled(s,k,x))return null;const a=x.sp;if(a.cell._b===gen){/* the formula reads its own result: circular, unless that is where it lay before this change */if(a.run===run){a.cell.cy=run;return E.cyc}a.cell.re=1;return null}value(a.s,a.r,a.c);const y=s.cells.get(k);return!y?null:y.sp||y.f==null?y.v??null:value(s,r,c)}
+ function value(s,r,c){const cell=s.cells.get(r*MAXC+c);if(!cell)return null;if(cell.f==null){if(cell.sp)return part(s,r,c,cell);if(cell.of&&cell.of.s){value(cell.of.s,cell.of.r,cell.of.c);if(cell.of.bad)return cell.of.bad}return cell.v}
   if(cell._g===gen||only&&!only.has(cell))return cell.val;if(cell._b===gen){cell._g=gen;cell.val=E.cyc;return E.cyc}cell._b=gen;
-  let v;const kx=cell.kp||cell.ar,cx={sheetByName:byName,names,sheet:s,r,c,value,cell};if(cell.hl!=null)cell.hl=null;if(kx)cx.fl={ar:!!cell.ar};try{if(!cell.ast)cell.ast=parse(cell.f.slice(1));v=scalar(ev(cell.ast,cx),cx);if(v&&v.arr)v=v.arr[0][0];if(v===undefined)v=null}catch(e){v=isE(e)?e:E.val}
-  if(kx)v=keep(cell,v,cx,book,sg);cell._b=0;if(cell._g===gen&&cell.val===E.cyc)v=E.cyc;cell._g=gen;cell.val=v;return v}
+  let v;const kx=cell.kp||cell.ar,cx={sheetByName:byName,names,sheet:s,r,c,value,cell};if(cell.hl!=null)cell.hl=null;if(kx)cx.fl={ar:!!cell.ar};
+  try{if(!cell.ast)cell.ast=parse(cell.f.slice(1));if(cell.cy===run)v=E.cyc;else if(cell.ar||cell.ast.am)v=lists(cell,cx);else{const x=ev(cell.ast,cx);if(x&&x.arr)cell.dyn=1;v=scalar(x,cx)}}
+  catch(e){v=isE(e)?e:E.val;if(e===AGAIN){cell.ast.am=1;try{v=lists(cell,cx)}catch(e){v=isE(e)?e:E.val}}}
+  if(cell._g===gen&&cell.val===E.cyc||cell.cy===run)v=E.cyc;
+  if(kx){v=keep(cell,v,cx,book,sg);if(v&&v.kept!==undefined)v=v.kept;else if(cell.ar)v=fillAr(cell,s,r,c,v)}
+  let laid=false;if(v&&v.m){if(cell.fr){cell.rows=v.m.map(w=>w.map(x=>x??0));v=cell.rows[0][0]}else if(v.R==1&&v.C==1)v=v.m[0][0]??0;else{v=layOut(book,cell,s,r,c,v,mv);laid=true}}
+  if(!laid&&(cell.sa||cell.sw))gather(book,cell,mv);
+  cell._b=0;cell._g=gen;cell.val=v===undefined?null:v;return cell.val}
  /* row by row: references usually point up or left, so chains are short. The list of formula cells is kept on the
     sheet until a cell changes (the app sets sheet.fk=null when it changes cells) */
  for(const s of book.sheets){if(!s.fk||s.fkn!==s.cells.size){s.fk=[];for(const[k,cl]of s.cells)if(cl.f!=null){s.fk.push(k);if(big(cl.ar)){cl.ar.s=s;cl.ar.r=Math.floor(k/MAXC);cl.ar.c=k%MAXC}}s.fk.sort((a,b)=>a-b);s.fkn=s.cells.size}}
  for(const s of book.sheets){if(!only)for(const k of s.fk)value(s,Math.floor(k/MAXC),k%MAXC)}
  if(only)for(const[,[s,r,c]]of only)value(s,r,c);
- return book}
+ return mv}
+/* a formula worked out as lists: a value, or grid() of its result */
+ function lists(cell,cx){const c={...cx,am:1,bud:{n:0},mm:new Map()},v=ev(cell.ast,c);cell.dyn=1;if(!v||!v.rg&&!v.arr)return v;if(v.rg&&!wide(v))return c.value(v.rg.s,v.rg.r0,v.rg.c0);return grid(v,c)}
+/* ---- what a change reaches ---- */
+const push1=(q,dirty,s,k,cl)=>{if(dirty.has(cl))return;const r=Math.floor(k/MAXC),c=k%MAXC,a=reachOf(cl);dirty.set(cl,[s,r,c]);q.push({s,r0:r,c0:c,r1:r+(a?a.h:1)-1,c1:c+(a?a.w:1)-1,by:cl})};
+ function reach(book,D,q,dirty){/* q: blocks of changed cells {s,r0,c0,r1,c1, by: the formula that filled it}. Gives dirty: formula cell → [s,r,c] */
+ while(q.length){const g=q.pop(),n=(g.r1-g.r0+1)*(g.c1-g.c0+1),one=l=>{if(l)for(const[t,k,cl]of l)push1(q,dirty,t,k,cl)};
+  if(n<=D.one.size+9){for(let r=g.r0;r<=g.r1;r++)for(let c=g.c0;c<=g.c1;c++)one(D.one.get(g.s.id+':'+(r*MAXC+c)))}
+  else for(const[key,l]of D.one){const i=key.indexOf(':'),k=+key.slice(i+1),r=Math.floor(k/MAXC),c=k%MAXC;if(key.slice(0,i)==g.s.id&&r>=g.r0&&r<=g.r1&&c>=g.c0&&c<=g.c1)one(l)}
+  for(const[x,t,k,cl]of D.rngs)if(x.s===g.s&&x.r0<=g.r1&&x.r1>=g.r0&&x.c0<=g.c1&&x.c1>=g.c0)push1(q,dirty,t,k,cl);
+  if(book._sp)for(const a of book._sp){if(live(a,a.why?'sw':'sa')&&a.cell!==g.by&&a.s===g.s&&a.r<=g.r1&&a.r+a.h>g.r0&&a.c<=g.c1&&a.c+a.w>g.c0)push1(q,dirty,a.s,a.k,a.cell)}}
+ return dirty}
+/* ---- @ and # in a formula's text, and the formulas from before lists filled cells ---- */
+/* the functions whose result is a list whatever they are given, and the places where one value is wanted though the function does not work through a list there */
+const LISTF=new Set(['FILTER','SORT','SORTBY','UNIQUE','SEQUENCE','RANDARRAY','TRANSPOSE']),RANGEF=new Set(['OFFSET','INDIRECT']),ONE={N:()=>true,T:()=>true,OFFSET:i=>i>0,INDIRECT:()=>true,TEXTJOIN:i=>i<2,MATCH:i=>i!=1,XMATCH:i=>i!=1,XLOOKUP:i=>i!=1&&i!=2,VLOOKUP:i=>i!=1,HLOOKUP:i=>i!=1};
+/* {many: lists are worked through, top: the result is a list}. hit(part): called where a list stands and one value is wanted, which then is one value (@) */
+const kth=i=>i==3;
+let LK=null;   /* the look going on: {names, hit, many} */
+ function look(ast,names,hit){const was=LK;LK={names,hit,many:false};try{const top=lookAt(ast,true,false);return{many:LK.many||top,top}}finally{LK=was}}
+const isRange=n=>n.t=='rng'||n.t=='spill'||n.t=='name'&&!!LK.names&&!!LK.names[n.v]&&/^\$?[A-Za-z]{0,3}\$?\d*:\$?[A-Za-z]{0,3}\$?\d*$/.test(LK.names[n.v].ref);
+const listAt=(n,want,am)=>{if(want&&!am){if(LK.hit){LK.hit(n);return false}LK.many=true}return true};
+/* INDEX that gives a whole row or column */
+ function wholeLine(n){if(n.args.length<2)return false;for(let i=1;i<n.args.length;i++){const x=n.args[i];if(x.t=='blank'||x.t=='num'&&!x.v)return true}const g=n.args.length==2&&n.args[0].t=='rng'&&rangeOf0(n.args[0],null);return!!g&&g.r1>g.r0&&g.c1>g.c0}
+ function lookAt(n,want,am){/* may the value here be a list? want: one value is wanted */
+ switch(n.t){case'ref':case'num':case'str':return false;case'rng':case'name':case'spill':return isRange(n)&&listAt(n,want,am);case'arr':return n.v.length>1||n.v[0].length>1;
+  case'one':lookAt(n.a,false,am);return false;case'un':case'pct':return lookAt(n.a,true,am);case'bin':{const x=lookAt(n.l,true,am),y=lookAt(n.r,true,am);return x||y}
+  case'fn':{const f=n.f,ifs=f=='IF'||f=='IFERROR'||f=='IFNA',pass=ifs||!!PICK[f],L=ifs?PICK.CHOOSE:f=='AGGREGATE'&&n.args[0].t=='num'&&n.args[0].v>13?kth:ONE[f]||PICK[f]||LIFT[f],A=am||AM.has(f);let up=false,lift=false;
+   for(let i=0;i<n.args.length;i++){const w=!!L&&L(i),m=lookAt(n.args[i],pass&&!w?want:w,A);if(m){if(w)lift=true;if(pass)up=true}}if(lift&&!A)LK.many=true;
+   if(f=='TRANSPOSE')return listAt(n,want,am);if(LISTF.has(f)){LK.many=true;return true}if(RANGEF.has(f))return LK.hit?listAt(n,want,am):false;if(f=='INDEX'&&wholeLine(n)||(f=='ROW'||f=='COLUMN')&&n.args[0]&&isRange(n.args[0]))return listAt(n,want,am);return lift||up}}return false}
+/* a formula from before 1.6.5, or one in an Excel file that is not marked as working through lists: @ where it took one value of a list, so that it goes on
+   doing so (Excel shows its older files the same way) */
+ function single(f,names,cell){/* cell: its tree is used, or kept for later */
+ let a=cell&&cell.ast,n=0;if(/FILTER|SORT|UNIQUE|SEQUENCE|RANDARRAY/.test(f)&&/(^|[^A-Z0-9_.])(FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY)\(/.test(f))return f;try{a=a||parse(f.slice(1))}catch(e){return f}
+ if(!look(a,names,()=>n++).top&&!n){if(cell)cell.ast=a;return f}
+ a=parse(f.slice(1),1);const at=[],r=look(a,names,n=>at.push(n.p));let o=f;for(const p of[...new Set(at)].sort((x,y)=>y-x))o=o.slice(0,p+1)+'@'+o.slice(p+1);return!r.top?o:a.t=='fn'?'=@'+o.slice(1):'=@('+o.slice(1)+')'}
+/* does this cell's formula work through lists? (such a one is an array formula in an Excel file) */
+const isMany=(x,names)=>{if(!x||x.f==null)return false;if(x.sa||x.sw)return true;if(!x.ast)try{x.ast=parse(x.f.slice(1))}catch(e){return false}return!!x.ast.am||look(x.ast,names).many};
+/* every part of a formula, and the text with some of it written another way: ed = [[from, to, text]] */
+ function parts(a,fn){const w=n=>{if(!n||typeof n!='object')return;fn(n);(n.args||[]).forEach(w);w(n.l);w(n.r);if(n.a&&typeof n.a=='object')w(n.a)};w(a)}
+const rewrite=(f,ed)=>{for(const[p,q,t]of ed.sort((x,y)=>y[0]-x[0]||y[1]-x[1]))f=f.slice(0,p)+t+f.slice(q);return f};
+/* f without its =. In a file @x is SINGLE(x), or nothing where the formula gives one value anyway; A1# is ANCHORARRAY(A1) */
+ function toFile(f,many){let a;if(!/[@#]/.test(f))return f;try{a=parse(f,1)}catch(e){return f}const ed=[];parts(a,n=>{if(n.t=='one')many?ed.push([n.p,n.p+1,'SINGLE('],[n.q,n.q,')']):ed.push([n.p,n.p+1,'']);if(n.t=='spill')ed.push([n.p,n.p,'ANCHORARRAY('],[n.q-1,n.q,')'])});return rewrite(f,ed)}
+ function fromFile(f){let a;if(!/\b(SINGLE|ANCHORARRAY)\(/i.test(f))return f;try{a=parse(f,1)}catch(e){return f}const ed=[];parts(a,n=>{if(n.t!='fn'||n.args.length!=1)return;const x=n.args[0];if(n.f=='ANCHORARRAY'&&x.t=='ref')ed.push([n.p,x.p,''],[x.q,n.q,'#']);if(n.f=='SINGLE'){const s=x.p!=null;ed.push([n.p,n.p+(s?7:6),'@']);if(s)ed.push([n.q-1,n.q,''])}});return rewrite(f,ed)}
 /* what depends on what: the references in each formula, so a change recalculates only the cells it reaches.
    Formulas with OFFSET, INDIRECT, RAND, NOW, TODAY or names are worked out at every change */
-const VOL=new Set(['OFFSET','INDIRECT','RAND','RANDBETWEEN','NOW','TODAY','INDEX']);
+const VOL=new Set(['OFFSET','INDIRECT','RAND','RANDBETWEEN','RANDARRAY','NOW','TODAY','INDEX']);
  function deps(book){const one=new Map(),rngs=[],vol=[],tot=[];const byName=nm=>book.sheets.find(s=>s.name.toUpperCase()==String(nm).toUpperCase());
  for(const s of book.sheets){for(const[k,cl]of s.cells){if(cl.f==null)continue;try{if(!cl.ast)cl.ast=parse(cl.f.slice(1))}catch(e){if(cl.kp)vol.push([s,k,cl]);continue}
   let v=false;const walk=n=>{if(!n||typeof n!='object')return;if(n.t=='fn'&&VOL.has(n.f))v=true;if(n.t=='name')v=true;
@@ -441,15 +575,15 @@ const VOL=new Set(['OFFSET','INDIRECT','RAND','RANDBETWEEN','NOW','TODAY','INDEX
    for(const x of n.args||[])walk(x);walk(n.l);walk(n.r);walk(n.a&&typeof n.a=='object'?n.a:null)};walk(cl.ast);if(v)vol.push([s,k,cl]);if(isTotal(cl))tot.push([s,k,cl])}}
  return{one,rngs,vol,tot}}
  function recalc(book,changed,view){/* changed: [[sheet,r,c],…]; null: everything. view: the rows in view changed, so SUBTOTAL and AGGREGATE too */
- if(!changed||!book._dep){book._dep=deps(book);return calc(book)}
- const D=book._dep,dirty=new Map(),q=[];const push=(s,k,cl)=>{if(!dirty.has(cl)){const p=[s,Math.floor(k/MAXC),k%MAXC];dirty.set(cl,p);q.push(p)}};
- for(const[s,r,c]of changed){const cl=s.cells.get(r*MAXC+c);if(cl&&cl.f!=null)push(s,r*MAXC+c,cl);else q.push([s,r,c])}
- for(const[s,k,cl]of D.vol)push(s,k,cl);if(view)for(const[s,k,cl]of D.tot)push(s,k,cl);
- while(q.length){const[s,r,c]=q.pop();const me=s.cells.get(r*MAXC+c);if(me&&me.f!=null&&big(me.ar))for(let i=0;i<me.ar.h;i++)for(let j=0;j<me.ar.w;j++)if(i||j)q.push([s,r+i,c+j]);const l=D.one.get(s.id+':'+(r*MAXC+c));if(l)for(const[t,k,cl]of l)push(t,k,cl);
-  for(const[g,t,k,cl]of D.rngs)if(g.s===s&&r>=g.r0&&r<=g.r1&&c>=g.c0&&c<=g.c1)push(t,k,cl)}
- return calc(book,dirty)}
- function evalIn(book,sheet,src){/* a formula worked out once, for the formula bar's preview and for tests */
- const s=book.sheets[sheet]||book.sheets[0],tmp={f:'='+src.replace(/^=/,'')},key=(MAXR-1)*MAXC+(MAXC-1),old=s.cells.get(key);s.cells.set(key,tmp);s.fk=null;calc(book);const v=tmp.val;if(old)s.cells.set(key,old);else s.cells.delete(key);s.fk=null;return v}
+ if(!changed||!book._dep){book._dep=deps(book);return calc(book,null,book._dep)}
+ const D=book._dep,dirty=new Map(),q=[];
+ /* a formula that filled cells and is gone gives them back */if(book._sp)for(const a of book._sp)if(!live(a,a.why?'sw':'sa')){book._sp.delete(a);if(a.why)continue;for(let i=0;i<a.h;i++)for(let j=0;j<a.w;j++)letGo(a.s,a.k+i*MAXC+j,a);q.push({s:a.s,r0:a.r,c0:a.c,r1:a.r+a.h-1,c1:a.c+a.w-1})}
+ for(const[s,r,c]of changed){const k=r*MAXC+c,cl=s.cells.get(k);if(cl&&cl.sp&&!filled(s,k,cl))letGo(s,k,cl.sp);if(cl&&cl.f!=null)dirty.set(cl,[s,r,c]);const b=cl&&cl.f!=null&&reachOf(cl);q.push(b?{s,r0:r,c0:c,r1:r+b.h-1,c1:c+b.w-1,by:cl}:{s,r0:r,c0:c,r1:r,c1:c})}
+ for(const[s,k,cl]of D.vol)push1(q,dirty,s,k,cl);if(view)for(const[s,k,cl]of D.tot)push1(q,dirty,s,k,cl);
+ return calc(book,reach(book,D,q,dirty),D)}
+ function evalIn(book,sheet,src,all){/* all: a result of several cells as rows; else its first value */
+ /* a formula worked out once, for the formula bar's preview and for tests */
+ const s=book.sheets[sheet]||book.sheets[0],tmp={f:'='+src.replace(/^=/,''),fr:1},key=(MAXR-1)*MAXC+(MAXC-1),old=s.cells.get(key);s.cells.set(key,tmp);s.fk=null;calc(book);const v=all?tmp.rows||[[tmp.val]]:tmp.val;if(old)s.cells.set(key,old);else s.cells.delete(key);s.fk=null;return v}
 /* ---- number formats (a useful part of Excel's codes) ---- */
  function fmtValue(v,f){if(v==null)return'';if(isE(v))return v.e;if(typeof v=='boolean')return v?'TRUE':'FALSE';if(typeof v=='string'){if(f&&f.includes('@'))return f.replace(/"([^"]*)"/g,'$1').replace('@',v);return v}
  if(!f||f=='General')return fmtGeneral(v);
@@ -494,4 +628,4 @@ const VOL=new Set(['OFFSET','INDIRECT','RAND','RANDBETWEEN','NOW','TODAY','INDEX
   const mv=(P,dc,dr)=>{const x=fn(P[0]??0,P[1]??0,P[0]==null||!!dr,P[1]==null||!!dc,own);return x&&name(dc,P[1]==null?null:x[1],dr,P[0]==null?null:x[0])},x=mv(A,ab[0],ab[1]),y=two?mv(B,ab[2],ab[3]):'';
   return x==null||y==null?head+'#REF!':head+x+(two?':'+y:'')})}
  function copyFormula(f,dr,dc){return shiftFormula(f,(r,c,ar,ac)=>{const nr=ar?r:r+dr,nc=ac?c:c+dc;return nr<0||nc<0||nr>=MAXR||nc>=MAXC?null:[nr,nc]},{whole:1})}
-return{parse,tokenize,calc,recalc,deps,evalIn,fmtValue,fmtGeneral,colName,colNum,a1,parseA1,F,D,E,isE,MAXC,MAXR,toSerial,fromSerial,parseDate,copyFormula,shiftFormula,cmpVals,lacks,isTotal}})();
+return{parse,tokenize,calc,recalc,deps,evalIn,fmtValue,fmtGeneral,colName,colNum,a1,parseA1,F,D,E,isE,MAXC,MAXR,toSerial,fromSerial,parseDate,copyFormula,shiftFormula,cmpVals,lacks,isTotal,areaOf,filled,single,isMany,toFile,fromFile}})();

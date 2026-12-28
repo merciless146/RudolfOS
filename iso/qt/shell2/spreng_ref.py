@@ -249,6 +249,66 @@ H = {'A1': 'https://example.org/a', 'A2': 'Site', 'A3': 12.5, 'A4': '=1/0', 'A5'
 for f, w in [('=HYPERLINK("https://example.org/")', 'https://example.org/'), ('=HYPERLINK("https://example.org/","Site")', 'Site'), ('=HYPERLINK(A1)', 'https://example.org/a'), ('=HYPERLINK(A1,A2)', 'Site'), ('=HYPERLINK(A1,A3)', 12.5), ('=HYPERLINK(A1,A3)*2', 25), ('=HYPERLINK(A1,A5)', True),
              ('=HYPERLINK("#Sheet1!A1","Up")&"!"', 'Up!'), ('=HYPERLINK(A1,"")', ''), ('=LEN(HYPERLINK(A1))', len(H['A1'])), ('=HYPERLINK(A1,)', 0), ('=HYPERLINK(A1,C9)', 0), ('=HYPERLINK(A4,"x")', err('#DIV/0!')), ('=HYPERLINK(A1,A4)', err('#DIV/0!')), ('=HYPERLINK(A1,NA())', err('#N/A')),
              ('=IF(A3>10,HYPERLINK(A1,"big"),"small")', 'big'), ('=IF(A3>20,HYPERLINK(A1,"big"),"small")', 'small'), ('=B1+1', 13.5), ('=HYPERLINK("https://example.org/?q="&A2&"&n="&A3,A2&" "&A3)', 'Site 12.5')]: add(f, w, H)
+# ---- 1.6.5, Part 17 item 3: results that fill several cells. An expected result is {"m": [[row], [row]]}. By Microsoft's
+# pages for FILTER, SORT, SORTBY, UNIQUE, SEQUENCE, RANDARRAY, TRANSPOSE and "Dynamic array formulas and spilled array
+# behavior"; an empty cell shows 0. The order of a sort is that of Excel's page "Sort data in a range or table": numbers,
+# texts (capitals do not matter), FALSE, TRUE, errors, empty cells last either way. Worked out with Python's own lists. ----
+M = lambda rows: {'m': [list(r) for r in rows]}
+NA = err('#N/A')
+def show(v): return 0 if v is None else v
+def skey(v): return (0, v) if isinstance(v, (int, float)) and not isinstance(v, bool) else (1, v.upper()) if isinstance(v, str) else (2, v) if isinstance(v, bool) else (3, 0)
+def pysort(rows, keys):  # keys: [(function of a row's place, 1 or -1)], the first one weighing most; stable
+    ix = list(range(len(rows)))
+    for f, d in reversed(keys):
+        full = sorted((i for i in ix if f(i) is not None), key=lambda i: skey(f(i)), reverse=d < 0)  # reverse keeps equal ones in place too
+        ix = full + [i for i in ix if f(i) is None]
+    return ix
+def table(n, w, pool):
+    rows = [[random.choice(pool) for _ in range(w)] for _ in range(n)]
+    return rows, {f'{chr(65 + j)}{i + 1}': v for i, r in enumerate(rows) for j, v in enumerate(r) if v is not None}
+POOL = [1, 2, 2.5, -3, 10, 7, 'pear', 'Pear', 'apple', 'zoo', 'b', True, False, None, '10']
+for t in range(30):
+    n, w = random.randint(2, 9), random.randint(1, 3); rows, c = table(n, w, POOL); r = f'A1:{chr(64 + w)}{n}'
+    if rows[-1][-1] is None: rows[-1][-1] = 4; c[f'{chr(64 + w)}{n}'] = 4
+    k, d = random.randint(1, w), random.choice([1, -1]); o = pysort(rows, [(lambda i: rows[i][k - 1], d)]); srt = M([[show(v) for v in rows[i]] for i in o])
+    add(f'=SORT({r},{k},{d})', srt, c)
+    if k == 1 and d == 1: add(f'=SORT({r})', srt, c)
+    if w > 1:
+        d2 = random.choice([1, -1]); o = pysort(rows, [(lambda i: rows[i][1], d), (lambda i: rows[i][0], d2)]); add(f'=SORT({r},{{2,1}},{{{d},{d2}}})', M([[show(v) for v in rows[i]] for i in o]), c)
+        o = pysort(list(zip(*rows)), [(lambda j: rows[0][j], d)]); add(f'=SORT({r},1,{d},TRUE)', M([[show(row[j]) for j in o] for row in rows]), c)
+    by = [random.randint(0, 4) for _ in range(n)]; b2 = [random.choice(['x', 'Y', 'z']) for _ in range(n)]; c2 = {**c, **{f'H{i + 1}': v for i, v in enumerate(by)}, **{f'I{i + 1}': v for i, v in enumerate(b2)}}
+    o = pysort(rows, [(lambda i: by[i], d)]); add(f'=SORTBY({r},H1:H{n},{d})', M([[show(v) for v in rows[i]] for i in o]), c2)
+    o = pysort(rows, [(lambda i: by[i], 1), (lambda i: b2[i], -1)]); add(f'=SORTBY({r},H1:H{n},,I1:I{n},-1)', M([[show(v) for v in rows[i]] for i in o]), c2)
+    th = random.randint(0, 4); keep = [rows[i] for i in range(n) if by[i] > th]; add(f'=FILTER({r},H1:H{n}>{th},"none")', M([[show(v) for v in x] for x in keep]) if keep else 'none', c2)
+    keep = [rows[i] for i in range(n) if by[i] > 1 and b2[i] == 'x']; add(f'=FILTER({r},(H1:H{n}>1)*(I1:I{n}="X"))', M([[show(v) for v in x] for x in keep]) if keep else err('#CALC!'), c2)
+    keep = [rows[i] for i in range(n) if by[i]]; add(f'=FILTER({r},H1:H{n})', M([[show(v) for v in x] for x in keep]) if keep else err('#CALC!'), c2)
+    same = lambda v: ('s', v.upper()) if isinstance(v, str) else (type(v) is bool, v is None, v)
+    seen = {}
+    for x in rows: seen.setdefault(tuple(map(same, x)), []).append(x)
+    add(f'=UNIQUE({r})', M([[show(v) for v in x[0]] for x in seen.values()]), c); once = [x[0] for x in seen.values() if len(x) == 1]
+    add(f'=UNIQUE({r},FALSE,TRUE)', M([[show(v) for v in x] for x in once]) if once else err('#CALC!'), c); add(f'=ROWS(UNIQUE({r}))', len(seen), c)
+    add(f'=TRANSPOSE({r})', M([[show(v) for v in x] for x in zip(*rows)]), c)
+for t in range(25):
+    R, C, s0, d = random.randint(1, 6), random.randint(1, 5), random.randint(-9, 9), random.choice([1, 2, -1, .5]); m = [[s0 + (i * C + j) * d for j in range(C)] for i in range(R)]
+    add(f'=SEQUENCE({R},{C},{s0},{d})', M(m)); add(f'=SUM(SEQUENCE({R},{C},{s0},{d})^2)', sum(x * x for r in m for x in r)); add(f'=TRANSPOSE(SEQUENCE({R},{C},{s0},{d}))', M(zip(*m)))
+    A = [random.randint(-9, 9) for _ in range(R)]; B = [random.randint(1, 9) for _ in range(C)]; c = {**{f'A{i + 1}': v for i, v in enumerate(A)}, **{f'{chr(66 + j)}9': v for j, v in enumerate(B)}}; b = f'B9:{chr(65 + C)}9'
+    add(f'=A1:A{R}*{b}', M([[x * y for y in B] for x in A]), c); add(f'=A1:A{R}&"-"&{b}', M([[f'{x}-{y}' for y in B] for x in A]), c); add(f'=-A1:A{R}%', M([[-x / 100] for x in A]), c)
+    add(f'=IF(A1:A{R}>0,A1:A{R},"no")', M([[x if x > 0 else 'no'] for x in A]), c); add(f'=ROUND({b}/3,1)', M([[xround(y / 3, 1) for y in B]]), c); add(f'=MAX(ABS(A1:A{R}))', max(map(abs, A)), c); add(f'=SUM((A1:A{R}>0)*A1:A{R})', sum(x for x in A if x > 0), c)
+    if R > 1: add(f'=A1:A{R}+SEQUENCE({R + 1})', M([[A[i] + i + 1] if i < R else [NA] for i in range(R + 1)]), c)  # what one list lacks is #N/A
+L = {'A1': 'pear', 'A2': 'apple', 'A3': 'plum', 'A4': 'Pear', 'B1': 4, 'B2': 7, 'B3': 2, 'B4': 9, 'C1': 'x', 'C2': 'y', 'C3': 'z', 'C4': 'w', 'D1': 'plum', 'D2': 'none', 'D3': 'apple', 'F1': '=1/0', 'F2': 3}
+for f, w in [('=XLOOKUP(D1:D3,A1:A4,B1:B4)', M([[2], [NA], [7]])), ('=XLOOKUP(D1:D3,A1:A4,B1:B4,"?")', M([[2], ['?'], [7]])), ('=XLOOKUP("plum",A1:A4,B1:C4)', M([[2, 'z']])), ('=XLOOKUP(D1:D3,A1:A4,B1:C4,"?")', M([[2], ['?'], [7]])),
+             ('=VLOOKUP("apple",A1:C4,{2,3},FALSE)', M([[7, 'y']])), ('=VLOOKUP(D1:D3,A1:C4,2,FALSE)', M([[2], [NA], [7]])), ('=IFERROR(VLOOKUP(D1:D3,A1:C4,2,FALSE),0)', M([[2], [0], [7]])), ('=IFNA(MATCH(D1:D3,A1:A4,0),"-")', M([[3], ['-'], [2]])),
+             ('=COUNTIF(A1:A4,D1:D3)', M([[1], [0], [1]])), ('=SUMIF(A1:A4,A1:A4,B1:B4)', M([[13], [7], [2], [13]])), ('=SUMIFS(B1:B4,A1:A4,D1:D3,C1:C4,"z")', M([[2], [0], [0]])), ('=LARGE(B1:B4,{1;2;3})', M([[9], [7], [4]])), ('=SUM(LARGE(B1:B4,{1,2}))', 16),
+             ('=INDEX(A1:C4,0,2)', M([[4], [7], [2], [9]])), ('=INDEX(A1:C4,2,0)', M([['apple', 7, 'y']])), ('=INDEX(A1:C4,{1;3},{1,2})', M([['pear', 4], ['plum', 2]])), ('=INDEX(SORT(A1:B4,2),1,1)', 'plum'), ('=INDEX(SORT(A1:B4,2),0,2)', M([[2], [4], [7], [9]])), ('=SUM(INDEX(A1:C4,0,2))', 22),
+             ('=INDEX(SORT(A1:B4,2,-1),SEQUENCE(2),{1,2})', M([['Pear', 9], ['apple', 7]])), ('=IFS(B1:B4>5,"big",B1:B4>3,"mid",TRUE,"small")', M([['mid'], ['big'], ['small'], ['big']])), ('=SWITCH(C1:C2,"x",1,"y",2)', M([[1], [2]])), ('=CHOOSE({2,1},A1:A2,B1:B2)', M([[4, 'pear'], [7, 'apple']])),
+             ('=ISERROR(F1:F2)', M([[True], [False]])), ('=IFERROR(F1:F3,"e")', M([['e'], [3], [0]])), ('=F1:F2*2', M([[err('#DIV/0!')], [6]])), ('=SUM(IFERROR(F1:F2,0))', 3), ('=ROW(A2:A4)', M([[2], [3], [4]])), ('=COLUMN(A1:C1)', M([[1, 2, 3]])), ('=SUM(ROW(A1:A4)*B1:B4)', 4 + 14 + 6 + 36), ('=SUM(LEN(A1:A4))', 17),
+             ('={1,2;3,4}', M([[1, 2], [3, 4]])), ('={1,2;3,4}*{10;20}', M([[10, 20], [60, 80]])), ('=SUM({1,2;3,4}*{1,0})', 4), ('=MAX(IF(C1:C4="x",B1:B4))', 4), ('=TEXTJOIN(",",TRUE,SORT(UNIQUE(A1:A4)))', 'apple,pear,plum'), ('=TEXTJOIN(",",TRUE,IF(B1:B4>3,A1:A4,""))', 'pear,apple,Pear'), ('=CONCAT(LEFT(A1:A3,1))', 'pap'),
+             ('=XOR(B1:B3>3)', False), ('=AND(B1:B4>1)', True), ('=OR(B1:B4>8)', True), ('=AVERAGE(IF(B1:B4>3,B1:B4))', 20 / 3), ('=SUM(1/COUNTIF(A1:A4,A1:A4))', 3), ('=COUNT(FILTER(B1:B4,B1:B4>3))', 3), ('=SUM(FILTER(B1:B4,B1:B4>99,0))', 0), ('=PMT({0.1;0.2}/12,12,1000)', M([[-(1000 * r / 12 * (1 + r / 12) ** 12) / ((1 + r / 12) ** 12 - 1)] for r in (.1, .2)])),
+             # one value taken on purpose, and what cannot be: Microsoft's page "Implicit intersection operator: @", and each function's own page
+             ('=@A1:A4', err('#VALUE!')), ('=@{5,6}', 5), ('=@SORT(B1:B4)', 2), ('=FILTER(A1:A4,B1:B3>1)', err('#VALUE!')), ('=FILTER(A1:B4,{1,0})', M([['pear'], ['apple'], ['plum'], ['Pear']])), ('=FILTER(A1:B4,A1:A4)', err('#VALUE!')), ('=FILTER(A1:A4,B1:B4>99)', err('#CALC!')), ('=FILTER(A1:B2,F1:F2,"x")', err('#DIV/0!')), ('=FILTER(B1:B4,B1:B4>99,{1,2})', M([[1, 2]])),
+             ('=SORT(A1:B4,3)', err('#VALUE!')), ('=SORT(A1:B4,1,2)', err('#VALUE!')), ('=SORT(A1:B4,0)', err('#VALUE!')), ('=SORTBY(A1:A4,B1:B3)', err('#VALUE!')), ('=SORTBY(A1:A4,B1:B4,0)', err('#VALUE!')), ('=SORTBY(A1:C1,A2:C2,-1)', M([['x', 'pear', 4]])), ('=UNIQUE({1,1,2},TRUE)', M([[1, 2]])), ('=UNIQUE({1,1,2},TRUE,TRUE)', 2), ('=UNIQUE({1;1},FALSE,TRUE)', err('#CALC!')),
+             ('=SEQUENCE(3)', M([[1], [2], [3]])), ('=SEQUENCE(,3)', M([[1, 2, 3]])), ('=SEQUENCE(0)', err('#CALC!')), ('=SEQUENCE(-1)', err('#VALUE!')), ('=SEQUENCE(2.9)', M([[1], [2]])), ('=SEQUENCE(2,2,,5)', M([[1, 6], [11, 16]])), ('=RANDARRAY(2,1,5,5)', M([[5], [5]])), ('=RANDARRAY(1,3,7,7,TRUE)', M([[7, 7, 7]])), ('=RANDARRAY(1,1,2,1)', err('#VALUE!')), ('=RANDARRAY(1,1,1.5,2,TRUE)', err('#VALUE!')), ('=AND(RANDARRAY(20,5)>=0,RANDARRAY(20,5)<1)', True), ('=SUM(--(RANDARRAY(30,1,1,6,TRUE)>6))', 0),
+             ('=ERROR.TYPE(SEQUENCE(0))', 14), ('=A1#', err('#REF!')), ('=AGGREGATE(14,6,B1:B4/(B1:B4>3),{1;2})', M([[9], [7]])), ('=SUMPRODUCT(SORT(B1:B4)*{1;0;0;1})', 11), ('=N9:N11', M([[0], [0], [0]])), ('=ISFORMULA(F1:F2)', M([[True], [False]])), ('=TRUE()', True), ('=IF(FALSE(),1,2)', 2)]: add(f, w, L)
 os.makedirs(os.path.dirname(os.path.abspath(__file__)), exist_ok=True)
 json.dump(cases, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spreng_ref.json'), 'w'))
 print(len(cases), 'cases')
