@@ -75,12 +75,13 @@ function clSide(sec,item,api){if(!clMine())return;
  sec('Cloud');
  for(const c of CL.list){const st=c.state,open=clOpenNow(c);
   const lab=c.name+(st=='opening'?' (connecting…)':st=='offline'?' (not answering)':st=='failed'?' (could not be opened)':'');
-  const d=item('☁️',lab,!!(api.pn.remote&&api.pn.remote.cloud==c.id),()=>clOpen(c.id,api));d.dataset.cloud=c.id;
+  const d=item('☁️',lab,!!(api.pn.remote&&api.pn.remote.cloud==c.id),()=>clOpen(c.id,api));d.dataset.cloud=c.id;if(st=='ready'&&c.path)d.xr=clRemote(c);   /* (xside165.js: its folders by ▸) */
   d.title=(c.kind=='nextcloud'?'Nextcloud':'WebDAV folder')+': '+c.user+' at '+clHost(c.server)+((st=='failed'||st=='offline')?'\n'+clWhy(c):'')+(c.total?'\n'+fmtB(c.free||0)+' free of '+fmtB(c.total):'');
   if(open){const ej=document.createElement('button');ej.className='xej';ej.textContent='⏏';ej.title='Close '+c.name;ej.setAttribute('aria-label',ej.title);ej.style.cssText='margin-left:auto;border:0;background:none;cursor:pointer;padding:0 4px';
    ej.onclick=async e=>{e.stopPropagation();const w=await clClose(c.id);api.say(w?'Not closed: '+w:c.name+' was closed.',!!w)};d.style.display='flex';d.appendChild(ej)}
   d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',()=>clOpen(c.id,api),true,{icon:'📂'}],open?['Close',async()=>{const w=await clClose(c.id);api.say(w?'Not closed: '+w:c.name+' was closed.',!!w)},true,{icon:'⏏'}]:null,['Remove…',()=>clRemove(c.id,api),true,{icon:'🗑️'}]].filter(Boolean),{title:c.name})}}
- const a=item('➕','Add a cloud…',false,()=>clAddWin());a.dataset.cloudadd=1}
+ /* (1.6.5 Part 18, item 2: once there is one, Add a cloud… is in the ⋯ menu, the right-click menu and the heading's, xbar165.js) */
+ if(!CL.list.length){const a=item('➕','Add a cloud…',false,()=>clAddWin());a.dataset.cloudadd=1}}
 /* files25.js's pane of a cloud: while it connects or does not answer, that is said instead of its files (true: nothing more to draw) */
 function clHold(pn,box){const R=pn.remote,c=clOf(R.cloud);if(!c||!clOpenNow(c)||c.state=='ready')return false;
  box.replaceChildren();pn.rItems=[];const e=document.createElement('div');e.className='xempty';e.textContent=c.state=='offline'?clWhy(c):`Connecting to ${c.name}…`;box.appendChild(e);return true}

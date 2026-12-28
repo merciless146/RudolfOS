@@ -146,7 +146,7 @@ function xpickCtx(x,y,W){const pn=W.__pick.pn();const s=W.__pick.selPaths(),one=
 /* the sidebar: what a website or an app may not be handed is greyed, with the reason */
 function xpickSide(side,W){const st=W.__xpk;if(!st||!st.o.outside)return;
  const deny=new Set(['Home','Programs','Trash','Recent','Games (Emu library)']);
- side.querySelectorAll('.xsi').forEach(d=>{
+ side.querySelectorAll('.xsi:not(.xch)').forEach(d=>{
   if(deny.has(d.dataset.lab)||d.dataset.drv){d.dataset.no='1';d.style.opacity='.45';d.title=XPK_WHY;d.setAttribute('aria-disabled','true')}
   else{d.removeAttribute('data-no');d.style.opacity='';d.removeAttribute('aria-disabled')}})}
 /* ---------- Native: the picker is File Explorer's own window (#app=explorer), and its answer comes back through the
