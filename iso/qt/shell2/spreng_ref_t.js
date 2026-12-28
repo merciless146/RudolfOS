@@ -6,8 +6,10 @@ const cases = JSON.parse(fs.readFileSync(path.join(__dirname, 'spreng_ref.json')
 for (const [f, want, cells, view] of cases) {
   const s = {name: 'Sheet1', id: 1, cells: new Map()}; for (const [a, v] of Object.entries(cells)) { const p = SPE.parseA1(a); s.cells.set(p.r * SPE.MAXC + p.c, typeof v == 'string' && v[0] == '=' ? {f: v} : {v}) }
   if (view) { s._fh = {}; s.hid = {}; view.f.forEach(r => s._fh[r - 1] = 1); view.h.forEach(r => s.hid[r - 1] = 1) }
-  const got = SPE.evalIn({sheets: [s], names: {}}, 0, f);
-  const same = typeof want == 'number' && typeof got == 'number' ? Math.abs(got - want) <= 1e-9 * Math.max(1, Math.abs(want)) : want && want.e ? !!got && got.e === want.e : got === want;
+  const eq = (got, want) => typeof want == 'number' && typeof got == 'number' ? Math.abs(got - want) <= 1e-9 * Math.max(1, Math.abs(want)) : want && want.e ? !!got && got.e === want.e : got === want;
+  /* {m: rows}: a result of several cells; any other is one value, and one cell */
+  const rows = SPE.evalIn({sheets: [s], names: {}}, 0, f, true), m = want && want.m || [[want]], got = want && want.m ? rows : rows[0][0];
+  const same = rows.length == m.length && rows.every((r, i) => r.length == m[i].length && r.every((v, j) => eq(v, m[i][j])));
   if (same) pass++; else bad.push([f, want, got]) }
 bad.slice(0, 30).forEach(b => console.log('FAIL', JSON.stringify(b)));
 console.log(`${pass}/${cases.length} passed`); process.exit(bad.length ? 1 : 0);

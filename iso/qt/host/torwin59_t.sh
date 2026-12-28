@@ -89,6 +89,9 @@ o=$(api POST "torwin/open?url=$(node -e 'console.log(encodeURIComponent("http://
 w8 '[ "$(targets | grep -c "^webview http://127.0.0.1:8080/#app=browser&tor=1")" = 2 ]' 120
 ok "6. a second torwin/open (a new window from a Tor window): a second window of the same Chromium" "$([ "$(targets | grep -c '^webview http://127.0.0.1:8080/#app=browser&tor=1')" = 2 ] && [ "$(procs --class=RudolfTor)" = 1 ] && echo 1)" "$o | $(targets)"
 # the onion pressed again in the first window: its tabs given back, the window closes
+# (once both windows' Oracle is up: a window is listed before its page has run, and the newest may be the first listed. Pressed too soon, nothing
+# was there to press, the window stayed, and this and every check after it failed: 11 of 18, now and then on GitHub until 1.6.5)
+w8 '[ "$(evt "http://127.0.0.1:8080/#app=browser&tor=1&url=http" "!!(typeof OA==\"object\"&&OA.main&&OA.main.tor&&OA.main.body.querySelector(\".otor\"))")" = "[true,true]" ]' 160
 evt "http://127.0.0.1:8080/#app=browser&tor=1&url=http" 'OA.main.body.querySelector(".otor").click(),1' one >/dev/null
 w8 '[ "$(targets | grep -c "^webview http://127.0.0.1:8080/#app=browser&tor=1")" = 1 ]' 80
 o=$(api GET torwin/back); o2=$(api GET torwin/back)

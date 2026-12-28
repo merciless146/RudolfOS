@@ -125,6 +125,7 @@ esac
 def tools(d):
     os.makedirs(f'{d}/lib'); os.makedirs(f'{d}/bin'); os.makedirs(f'{d}/tr')
     subprocess.run(['gcc', '-O2', '-o', f'{d}/wmtool', os.path.join(HERE, 'wm165', 'wmtool.c'), '-lX11'], check=True)
+    subprocess.run(['gcc', '-O2', '-static', '-o', f'{d}/cardhunt', os.path.join(HERE, 'wm165', 'cardhunt.c')], check=True)
     # (strace and setpriv of this machine with their own libraries: the release has neither for sure)
     for b in ('strace', 'setpriv'):
         p = shutil.which(b); shutil.copy(p, f'{d}/{b}')
@@ -147,8 +148,8 @@ def make_drive():
     with open(IMG, 'r+b') as f: f.seek(478); f.write(bytes([0, 0xfe, 0xff, 0xff, 0x83, 0xfe, 0xff, 0xff]) + struct.pack('<II', START, DMB * 2048)); f.seek(510); f.write(b'\x55\xaa')
 
 INIT_JS = "(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()"
-def boot(tag, slot='a'):
-    app = f'quiet loglevel=3 consoleblank=0 rudolf.slot={slot} rudolf.debug=1' + (' rudolf.softdisplay=1' if ENGINE == 'soft' else '')
+def boot(tag, slot='a', soft=False):
+    app = f'quiet loglevel=3 consoleblank=0 rudolf.slot={slot} rudolf.debug=1' + (' rudolf.softdisplay=1' if ENGINE == 'soft' or soft else '')
     extra = ['-drive', f'file={IMG},format=raw,if=none,id=nv', '-device', 'nvme,drive=nv,serial=wm165', '-kernel', f'{REL}/vmlinuz', '-append', app]
     vm = sbvm.VM(f'wm165{ENGINE}{tag}', PARTS, [], secure=False, mem=MEM, extra=extra)
     g = Guest.__new__(Guest); g.N = vm.name; g.s = Ser(vm.ser_path); g.q = vm.q; g.s.read(0.3); time.sleep(20); g.s.read(0.5); up = False; end = time.time() + 600
@@ -368,6 +369,37 @@ curl -s -o /dev/null -w "PAGE %{http_code}\n" http://127.0.0.1:8080/ || wget -S 
     run(g, 'rm -f /persist/etc/rudolf-screen /persist/etc/rudolf-desktop-engine.failed; ' + (f'echo {ENGFILE} > /persist/etc/rudolf-desktop-engine; ' if ENGFILE else '') + 'sync', 20)   # (what the checks changed for good: the resolution, the safe desktop)
     stop(vm, g)
 
+# 5. cards (RUNS=cards): the graphics card's own node is everybody's only while Xorg drives the card (rudolf-display --cards). An account's program
+#    tries to drive it on the software display, while Xorg runs, over sleep, over another resolution, and as Xorg ends; the desktop stays on the screen
+NODES = "stat -c 'NODE %u:%g %a %n' /dev/dri/*; ls /run/rudolf/cards-open 2>/dev/null; udevadm trigger --action=change --subsystem-match=drm && udevadm settle; stat -c 'AFTER %u:%g %a %n' /dev/dri/card*"
+ACCT = '$T/ld.so --library-path $T/lib $T/setpriv --reuid 1001 --regid 1001 --groups 29,44,101,1000 --no-new-privs $T/cardhunt '
+def hunting(g, sec): run(g, f': > /run/hunt; {ACCT}hunt {sec} > /run/hunt 2>&1 & sleep 2', 20)
+def hunted(g): return run(g, "cat /run/hunt; pidof cardhunt >/dev/null && echo HUNTING || echo GONE", 20)
+def cards():
+    vm, g, up = boot('cs', LAST, soft=True)
+    if not up or not desktop(g): ok('cards, software display: the desktop came up', False)
+    else:
+        run(g, 'sleep 40', 60); o = run(g, NODES + '; cat /run/rudolf/display-mode /run/rudolf/desktop-engine', 40); out(o)
+        ok("cards, software display: root's alone, also after a monitor's coming (udev's rule run again)", re.search(r'^NODE 0:0 600 /dev/dri/card0', o, re.M) and re.search(r'^AFTER 0:0 600 /dev/dri/card0', o, re.M) and 'cards-open' not in o and 'soft' in o, o)
+        ok('cards, software display: a render node, where there is one, is everybody\'s', all(x == '0:44 666' for x in re.findall(r'^NODE (\S+ \d+) /dev/dri/render', o, re.M)), o)
+        o = run(g, ACCT + 'try', 20); ok("cards, software display: an account's program cannot drive the screen", 'cannot be opened: Permission denied' in o, o)
+        b = lit(vm, 'cards-soft'); ok('cards, software display: the desktop is on the screen', b > .05, b)
+    stop(vm, g); vm, g, up = boot('cg', LAST)
+    if not up or not desktop(g): ok('cards, Xorg: the desktop came up', False); stop(vm, g); return
+    run(g, 'sleep 30', 50); GPU = '; echo "MODE $(cat /run/rudolf/display-mode) $(cat /run/rudolf/desktop-engine)"'
+    o = run(g, NODES + GPU, 40); out(o); ok('cards, Xorg: open to everybody as before, also after a monitor\'s coming', re.search(r'^NODE 0:44 666 /dev/dri/card0', o, re.M) and re.search(r'^AFTER 0:44 666 /dev/dri/card0', o, re.M) and 'MODE gpu' in o, o)
+    o = run(g, ACCT + 'try', 20); ok('cards, Xorg: what an account opens cannot drive the screen', 'opened, not driven' in o, o)
+    if 'kvm' in os.environ.get('QEMU_ACCEL', ''):   # (without KVM the machine does not come back from sleep)
+        hunting(g, 100); sleepwake(vm, g); o = hunted(g); out(o); ok('cards, Xorg: nor over sleep and waking', 'TAKEN' not in o, o); run(g, 'sleep 70', 90)
+    # (kept after 12 s: the desktop that comes up with a new resolution asks for 15 s whether to keep it, then puts the old one back)
+    hunting(g, 600); o = run(g, "/usr/lib/rudolf/screenctl status | head -c 900; echo; /usr/lib/rudolf/screenctl set 1920x1080 60; sleep 12; /usr/lib/rudolf/screenctl keep; i=0; while [ $i -lt 150 ] && ! { grep -q '^1920 1080 ' /run/rudolf/screen-actual && [ -e /run/rudolf/cards-open ]; }; do sleep 1; i=$((i+1)); done; cat /run/rudolf/screen-actual; stat -c 'NODE %u:%g %a %n' /dev/dri/card0" + GPU, 240) + hunted(g); out(o)
+    ok('cards, another resolution: a program that hunts for the card does not get it, and Xorg does', '1920 1080 ' in o and 'MODE gpu' in o and 'NODE 0:44 666' in o and 'TAKEN' not in o and 'HUNTING' in o, o)
+    o = run(g, "pkill -9 -x Xorg; i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); [ \"$(cat /run/rudolf/display-mode)\" = soft ] && [ -e /run/rudolf/display/ready ] && break; done; sleep 45; stat -c 'NODE %u:%g %a %n' /dev/dri/card0; ls /run/rudolf/cards-open; grep -a 'graphics card' /persist/var/log/health.log | tail -n 3; grep -aE 'taken over|taken the|still driven' /run/rudolf/session.log | tail -n 3" + GPU, 220) + hunted(g); out(o)
+    ok('cards, Xorg ended while a program hunts: it got the card for a moment, was ended, and that is said', 'MODE soft' in o and 'NODE 0:0 600' in o and 'CARD TAKEN' in o and 'GONE' in o and "it was ended, and the card is the system's again" in o, o)
+    o = run(g, ACCT + 'try; $T/cardhunt try', 20); ok("cards, ...nobody else drives it now: refused to an account, free for root's look", 'cannot be opened: Permission denied' in o and 'CARD TAKEN /dev/dri/card0 by uid 0' in o, o)
+    b = lit(vm, 'cards-ended'); ok('cards, ...and the desktop is on the screen', b > .05, b)
+    run(g, 'rm -f /persist/etc/rudolf-screen; sync', 20); stop(vm, g)
+
 open(f'wm165-{ENGINE}.md', 'w').close(); make_drive()
 try:
     vm, g, up = boot('setup')
@@ -376,6 +408,7 @@ try:
         if g.js(INIT_JS, 60) == 1: break
         time.sleep(8)
     run(g, 'sleep 20; ' + (f'echo {ENGFILE} > /persist/etc/rudolf-desktop-engine; ' if ENGFILE else '') + 'sync', 60); stop(vm, g)
+    if 'cards' in RUNS: cards()
     if 'check' in RUNS: check()
     if 'measure' in RUNS: measure()
     if 'trace' in RUNS: traced()
