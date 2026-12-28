@@ -245,17 +245,18 @@ async function rpXfer(items,dest,mode,cx){const move=mode=='cut',say=cx.say;
  const rep=[];for(const x of[...D,...ask]){if(x.a=='skip')skipped++;else if(x.a=='both')plain.push({s:x.s,d:x.d.slice(0,-1)});else if(x.k=='file')rep.push(x)}
  /* 2. what no old file stands in the way of, as any copy or move */
  const J=xfJob(move?'move':'copy',items.length,{route:'To '+pName(dest,'C:')}),bad=[],op={t:'rp',move,plain:[],rep:[],dirs:[]},placed=[];J.N=plain.length+rep.length;J.total=rep.reduce((a,x)=>a+Math.max(0,sizeOf(node(x.s))),0);let i=0,done=0;
- for(const x of plain){if(J.cancel)break;J.set(pName(x.s),i++);const nm0=x.s.at(-1);
+ J.before=async()=>{fsSave();await rpSettle()};   /* (item 8: paused between two files, or two batches; never inside the save's order) */
+ for(const x of plain){await J.gate();if(J.cancel)break;J.set(pName(x.s),i++);const nm0=x.s.at(-1);
   if(!move&&typeof hdAll=='function'&&!await hdAll(rpC(x.s))){bad.push(pName(x.s)+': '+T_('it could not be read from the disk'));continue}
   let v=node(x.s);const P=node(x.d);if(v==null)continue;if(!isDir(P)){bad.push(pName(x.s)+': '+T_('its folder is not there any more'));continue}
-  if(!move)try{v=dkHasRef(v)?await dkCopyVal(v,nm0):clone(v)}catch(e){bad.push(pName(x.s)+': '+e.message);continue}
+  if(!move)try{v=dkHasRef(v)?await J.busy(()=>dkCopyVal(v,nm0)):clone(v)}catch(e){bad.push(pName(x.s)+': '+e.message);continue}
   const nm=uniq(P,nm0),to=[...x.d,nm];P[nm]=v;if(move){delete dirOf(x.s)[nm0];try{favMoved(x.s,to)}catch(e){}op.plain.push({from:x.s,to})}else op.plain.push({to});done++;if(rpEq(x.d,dest))placed.push(nm)}
  if(done)fsSave();
  /* 3. the replaced ones, some at a time */
  J.i=i;let swapped=0;
- for(let a=0;a<rep.length&&!J.cancel;){const B=[];let z=0;while(a<rep.length&&B.length<32&&(!B.length||z<64*1048576)){const x=rep[a++];B.push(x);z+=Math.max(0,sizeOf(node(x.s)))}
-  let full=false;const dk=B.filter(x=>x.way=='disk');
-  if(dk.length)try{full=(await rpDisk(dk,move,J)).full}catch(e){dk.forEach(x=>{if(!x.ok&&!x.why)x.why=e.message})}
+ for(let a=0;a<rep.length&&!J.cancel;){if(await J.gate()&&J.cancel)break;const B=[];let z=0;while(a<rep.length&&B.length<32&&(!B.length||z<64*1048576)){const x=rep[a++];B.push(x);z+=Math.max(0,sizeOf(node(x.s)))}
+  let full=false;const dk=B.filter(x=>x.way=='disk'),one=!move&&(a>=rep.length||B.some(x=>sizeOf(node(x.s))>XF_PIECE));   /* (a large file, or the last ones: nothing after it to pause before) */
+  if(dk.length)try{full=(await(one?J.busy:f=>f())(()=>rpDisk(dk,move,J))).full}catch(e){dk.forEach(x=>{if(!x.ok&&!x.why)x.why=e.message})}
   for(const x of B)if(x.way!='disk'){if(J.cancel)break;J.set(pName(x.s));await rpMem(x,move);if(x.ok){J.i++;J.bytes+=Math.max(0,sizeOf(node(x.d)))}}
   for(const x of B){if(x.ok){swapped++;if(move)try{favMoved(x.s,x.d)}catch(e){}op.rep.push({from:x.s,to:x.d,ent:x.ent,way:x.way,w:rpLook(x.d)});if(rpEq(x.d.slice(0,-1),dest))placed.push(x.d.at(-1))}}
   if(full)break}

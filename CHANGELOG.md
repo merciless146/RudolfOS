@@ -1,6 +1,7 @@
 # Rudolf OS changes
 
 Each version's first line after "Summary:" is what Settings shows before an update is installed; the list is what
+- New: **A long copy or move can be paused.** Press Pause in its window, and Go on when you like. What was copied is kept, and other copies go on meanwhile.
 "What's new" and the notification after an update show. The newest version comes first.
 
 ## 1.6.5 (in progress)
@@ -86,6 +87,10 @@ Every change, newest first, for those who build and check Rudolf OS.
   800x500 costs 4.5 to 5.3 % of a processor in all (1.0 to 1.5 without), a video 1.9 to 2.1 (0.5 to 0.6), idle the same; five maximized windows 45 to 53 MB in the X server, 0.3 MB of its own. A key or a click is seen
   12 to 25 ms later than without it: Part 6 item 2 is to take most of that away before it is ever on by default. comp165_t.sh (27 checks: the same screen with it and without, point for point; the lock against seven kinds of programs, stuck, killed), comp165_out.sh (seven of them fail with their guard out), lock165_t.sh with it;
   comp165-check.yml.
+- **A long copy paused** (plan-1.6.5 Part 18, item 8; `desktop/xpause165.js`). Pause beside Cancel in the progress window of every copy and move, then Go on: it stops after the piece in
+  hand, holds no request, file or lock, and reads a large file on from where it stopped (Range). A file that was in the middle is compared by its SHA-256; a name taken meanwhile is not written over;
+  a move's original that changed meanwhile stays; Cancel takes away only what the transfer put there. Two transfers never write to one name. Greyed while a step cannot be stopped halfway. The time
+  left starts anew. rudolfd unchanged. xpause165_t.js 35/35, xpause165_ci.py 36/36 (Lite), native/xpause165_t.js 36/36, host/xpause165_t.sh (rudolfd's own code on ext4) 3/3 and 35/35, in xfer-check.yml.
 - **File Explorer's toolbar** (plan-1.6.5 Part 18, item 3; desktop/xbar165.js). What cannot act is greyed (aria-disabled), by what is selected, copied and
   undoable and by the place, and says why when pressed. One line at every width: the words go a group at a time, then the last buttons into the ⋯ menu,
   the sorting and the view as its rows; nothing wraps or is cut off, in every language. On an installed Rudolf OS Upload and Download are Copy in
