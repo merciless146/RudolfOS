@@ -57,7 +57,7 @@ async function until(f, ms) { const t = Date.now(); while (Date.now() - t < (ms 
     // a standard account: the same Cloud
     const s = await signin('Bob', KEYS.Bob.pw);
     const side = await s.evaluate("(async()=>{await __cl164files();await clLoad();const X=explorer(homePath());for(let i=0;i<60&&!X.body.querySelector('.xsi[data-cloud]');i++)await new Promise(r=>setTimeout(r,50));return [...X.body.querySelectorAll('.xsi[data-cloud],.xsi[data-cloudadd]')].map(d=>d.dataset.lab).join()})()");
-    ok('23. Bob, a standard account: his clouds in his sidebar, and Add a cloud… (no administrator prompt)', side == 'Home cloud,NAS,Add a cloud…', side);
+    ok('23. Bob, a standard account: his clouds in his sidebar (no administrator prompt)', side == 'Home cloud,NAS', side);
     await s.context().close();
     // the web edition: no rudolfd, no Cloud
     const web = http.createServer((m, z) => { const f = path.join(ROOT, 'iso/www', m.url == '/' ? 'index.html' : path.normalize(decodeURIComponent(m.url.split('?')[0]))); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { z.writeHead(404); return z.end() } z.writeHead(200, {'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.html') ? 'text/html' : 'application/octet-stream'}); z.end(fs.readFileSync(f)) }).listen(PORT + 1, '127.0.0.1');

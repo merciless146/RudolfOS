@@ -12,6 +12,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **Archive Manager and File Explorer say when a ZIP file is protected by a password**, and Archive Manager still shows what is inside it. Before, they said only that the archive could not be read, or the list stopped part-way. Opening such a file with its password is still to come.
 - Fixed: **The desktop shows in safe graphics mode again**, and on a computer without a graphics driver, in Chromium mode and with the Lite engine. The screen could stay black while the desktop ran behind it, also after the graphics server had stopped.
 - Changed: **The C: drive is gone on an installed Rudolf OS.** What it held is in your home: your Lua programs, Emu's game archives and Quake's data are in Home's Programs folder, and nothing was copied or lost. Paths read Home/Documents now, and a program or shortcut that names an old C:\ path still opens the same file.
+- Changed: **File Explorer's left side holds places only, and opens folders in place.** Click the › beside a place for the folders in it, or a heading to fold its places away, and drag a folder to Favourites to keep it there. The Trash is under This computer now, and importing a folder and adding a cloud are in the ⋯ menu.
 - New: **File Explorer can show hidden files where they are**, dimmed among your own: press Ctrl+H, or right-click an empty place and choose Show hidden files. You can open, copy, rename and move them or put them in the Trash, after a question that names the program they belong to when it is known. Links are listed too, with the place each one leads to. Passwords and keys stay locked.
 - New: **File Explorer shows everything on the disk.** Wine's C: drive, where Windows programs live, is under This computer, and what you delete there goes to the Trash. An administrator can look through the whole disk; passwords, keys and other accounts' files stay locked.
 - Fixed: **A folder you rename, move or put in the Trash in File Explorer keeps its hidden files**, such as a project's .git and .env, and its links. Before, a folder you had opened could leave them behind.
@@ -66,6 +67,14 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **File Explorer's sidebar** (plan-1.6.5 Part 18, item 2; desktop/xside165.js). Places only: Import a folder…, the export (Copy out to… on an installed
+  Rudolf OS) and Add a cloud… are in the toolbar's ⋯ and the right-click menus, the Trash is This computer's last row, and why no disc drive is seen is
+  the hover text of Drives' heading (devplug's words, as before) and a line in Help. A heading folds its section (`bd95xside:ID`). ▸ opens a place's
+  folders under it, read only then: the home's from the page's own tree, a drive's, a share's, a phone's or a cloud's by fs/list, one level, again at most
+  every 10 s (60 s for a phone or a cloud); 200 at most, then a line that opens the folder. Favourites is there before one is made, and takes a folder or a
+  file dragged to it or to the sidebar's empty end. One tree for the keyboard and a screen reader, one stop for Tab. **Found with it:** a menu of an app's
+  on the native desktop kept its first 24 lines and dropped the rest without a word (Folder properties, in the Desktop folder once a column had been sized): 40
+  now (rudolf-native.c CMMAX). xside165_t.js 43/43 (0/5 on main), xside165_ci.py 33/33 (Lite), native/xside165_t.js 34/34 (0.10 % of the pixels).
 - New: the archive window's small things (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 13; `desktop/arctree165.js`, called by
   `apps25a.js` archiveApp and `dlzip61.js` dlZipWin). Archive Manager listed an archive as flat paths ("sub/two.txt") in the archive's own
   order, with no sort, filter, Select all or count; the page's window had Extract selected and Preview on with nothing ticked, Add a file…

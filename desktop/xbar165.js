@@ -37,7 +37,7 @@ html.touch .xp25 .xcmd button.now{min-width:40px}`;document.head.appendChild(st)
 const XB_KEY={nf:'Ctrl+Shift+N',cu:'Ctrl+X',cp:'Ctrl+C',ps:'Ctrl+V',rn:'F2',dl:'Del',un:'Ctrl+Z',pv:'Alt+P',spl:'F3'},XB_TIP={xscan:'Scan into this folder'};
 /* the groups whose words go, the first first; and the order in which what still has no room goes into the menu (so with sod: the sorting is one) */
 const XB_WORDS=[['pv','spl'],['un','zp','xscan','ul','dn'],['cu','cp','ps','rn','dl'],['nf','nt']],XB_STOW=['spl','pv','xscan','dn','ul','zp','un','so','vw','nt','rn','dl','ps','cp','cu','nf'];
-function xbKit(W,A){const {q,P,say}=A,bar=q('.xcmd'),none={sync(){},inn(){},out(){},inRow:()=>null,outRow:()=>null};if(A.pick||!bar)return none;
+function xbKit(W,A){const {q,P,say}=A,bar=q('.xcmd'),none={sync(){},inn(){},out(){},inRow:()=>null,outRow:()=>null,importRow:()=>null,exportRow:()=>null,cloudRow:()=>null};if(A.pick||!bar)return none;
  const outside=!!RD&&typeof showDirectoryPicker=='function',cls=b=>[...b.classList].find(c=>XB_STOW.includes(c)||c=='sod')||'',btn=c=>bar.querySelector('.'+c),word=b=>{const w=b.querySelector('.xbw');return w?w.textContent:''};
  const more=document.createElement('button');more.className='xmore';more.textContent='⋯';more.setAttribute('aria-haspopup','menu');bar.appendChild(more);
  /* (as wide as the bar and as high as its letters, whatever is in it: what the bar is measured by; its own height follows what fit() does) */
@@ -72,7 +72,7 @@ function xbKit(W,A){const {q,P,say}=A,bar=q('.xcmd'),none={sync(){},inn(){},out(
  for(const f of ['push','pop']){const o=A.undo[f];A.undo[f]=function(){const r=o.apply(this,arguments);queueMicrotask(()=>{if(W.el.isConnected)sync()});return r}}
  /* ---- the width: the words, then the buttons */
  const parts=()=>[...bar.children].filter(b=>!b.hidden&&b!==more&&b!==ruler&&b.tagName!='INPUT');
- const menuHas=()=>outside||!!A.hidItem();
+ const menuHas=()=>outside||!!importRow()||!!A.hidItem();
  function fit(){const w=bar.clientWidth;if(!w)return;const L=parts(),cs=getComputedStyle(bar),gap=parseFloat(cs.columnGap)||0,room=w-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
   /* (each measured twice, with its word and without: one layout for each) */
   const wide=()=>new Map(L.map(b=>{if(b.tagName=='SPAN')return[b,0];const s=getComputedStyle(b);return[b,b.offsetWidth+.5+(parseFloat(s.marginLeft)||0)+(parseFloat(s.marginRight)||0)]}));
@@ -93,7 +93,12 @@ function xbKit(W,A){const {q,P,say}=A,bar=q('.xcmd'),none={sync(){},inn(){},out(
   const o={key:XB_KEY[c]||''};if(c=='pv'||c=='spl')o.check=b.getAttribute('aria-pressed')=='true';else o.icon=i;return[[word(b),()=>b.click(),b.getAttribute('aria-disabled')!='true',o]]};
  const inn=()=>q('.fi').click(),out=()=>outside?A.export():A.down();
  const inRow=()=>[T_(outside?'Copy in from…':'Upload'),inn,can('ul')===true,{icon:'📥'}],outRow=()=>[T_(outside?'Copy out to…':'Download'),out,can('dn')===true,{icon:'📤'}];
- const items=()=>{const o=[],g=(...c)=>{const r=c.flatMap(row);if(r.length)o.push(...r,'-')};g('nf','nt');g('cu','cp','ps','rn','dl');g('un','zp','xscan','ul','dn');if(outside)o.push(inRow(),outRow(),'-');g('vw');g('so');g('pv','spl');o.push(A.hidItem());return o};
+ /* (1.6.5 Part 18, item 2: what the sidebar had that is no place. On an installed Rudolf OS the export is Copy out to…) */
+ const hasPick=typeof showDirectoryPicker=='function';
+ function importRow(){return hasPick?[T_('Import a folder…'),()=>A.import(),can('nt')===true,{icon:'📂'}]:null}
+ function exportRow(){return hasPick&&!outside?[T_('Export selection to a folder…'),()=>A.export(),can('dn')===true,{icon:'💾'}]:null}
+ function cloudRow(){return RD&&typeof clMine=='function'&&clMine()?[T_('Add a cloud…'),()=>clAddWin(),CL.who=='account',{icon:'☁️'}]:null}
+ const items=()=>{const o=[],g=(...c)=>{const r=c.flatMap(row);if(r.length)o.push(...r,'-')};g('nf','nt');g('cu','cp','ps','rn','dl');g('un','zp','xscan','ul','dn');{const x=(outside?[inRow(),importRow(),outRow(),cloudRow()]:[importRow(),exportRow()]).filter(Boolean);if(x.length)o.push(...x,'-')}g('vw');g('so');g('pv','spl');o.push(A.hidItem());return o};
  more.onclick=e=>{const r=more.getBoundingClientRect(),m=cmenu(r.left,r.bottom+2,items(),{kbd:!e.detail});if(!m||!m.isConnected)return;
   /* (under its button at every scaling of the display: a menu's place is in the page's own pixels, a rectangle may not be) */
   const a=m.getBoundingClientRect(),k=m.offsetWidth?a.width/m.offsetWidth||1:1,B=document.documentElement.getBoundingClientRect(),x=Math.max(2,Math.min(r.left,B.right-a.width-4)),low=r.bottom+2+a.height>Math.max(B.bottom,innerHeight);
@@ -106,7 +111,7 @@ function xbKit(W,A){const {q,P,say}=A,bar=q('.xcmd'),none={sync(){},inn(){},out(
   if(k=='ArrowRight')to=L[Math.min(L.length-1,i+1)];else if(k=='ArrowLeft')to=L[Math.max(0,i-1)];else if(k=='Home'&&!sel)to=L[0];else if(k=='End'&&!sel)to=L[L.length-1];else if(k=='Escape'&&!sel){e.preventDefault();e.stopPropagation();return A.list()}else return;
   e.preventDefault();e.stopPropagation();stop(to);to.focus()});
  [...bar.children].forEach(adopt);stop(stops()[0]);
- return{sync,inn,out,inRow,outRow,fit}}
+ return{sync,inn,out,inRow,outRow,importRow,exportRow,cloudRow,fit}}
 /* the names a folder outside has already, in small letters (a USB stick takes A.txt and a.txt for one), and the first free name beside them */
 async function xbNames(h){const s=new Set();for await(const[n]of h.entries())s.add(n.toLowerCase());return s}
 function xbFree(s,n,dir){for(let i=1;;i++){const x=i==1?n:dir?`${n} (${i})`:n.replace(/(\.[^.]*)?$/,e=>` (${i})${e}`);if(!s.has(x.toLowerCase())){s.add(x.toLowerCase());return x}}}

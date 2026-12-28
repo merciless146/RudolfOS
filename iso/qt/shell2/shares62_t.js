@@ -151,9 +151,7 @@ async function flow(pg, tag) {
     throw new Error('Native\'s app window did not open') }
   vn = await flow(p, wk ? 'Native (WebKit)' : 'Native');
   // Native against Standard: the Network view part by part
-  /* (the places compared up to the end of Network's: "Folders on this device" is Chromium's own File System Access API, which
-     WebKit, and so Native, does not have: a difference of File Explorer's from before network shares, in the PR for the owner) */
-  const netSide = v => { const i = v.side.indexOf('Folders on this device'); return i < 0 ? v.side : v.side.slice(0, i) };
+  const netSide = v => v.side;
   const same = vs && vn && JSON.stringify(vs.cards) == JSON.stringify(vn.cards) && JSON.stringify(netSide(vs)) == JSON.stringify(netSide(vn)) && vs.sizes.length == vn.sizes.length &&
     vs.sizes.every((s, i) => Math.abs(s[1] - vn.sizes[i][1]) <= Math.max(6, s[1] * 0.15)) &&
     /* (widths: the buttons' own; the address box and the cards fill the window, which is the app's whole window on Native:

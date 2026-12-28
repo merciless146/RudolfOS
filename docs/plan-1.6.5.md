@@ -1386,6 +1386,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    at Ctrl+L. The test to pass: the steps of `iso/qt/shell2/xpath165_steps.js`.
    From Part 18's item 3 (task FX, 2026-12-27): the toolbar on one line: what cannot act greyed (pressed, it says why), the words and then the last buttons giving
    way to the width, the ⋯ menu with Copy in from…, Copy out to… and Show hidden files. The test to pass: the steps of `iso/qt/shell2/xbar165_steps.js`.
+   From Part 18's item 2 (task FX, 2026-12-27): the sidebar's sections Home, Favourites, This computer (the Trash its last row), Drives, Phones, Network, Cloud;
+   folded by their headings (`bd95xside:ID`), ▸ and the folders under a place (home/list or fs/list, one level, when opened), Favourites empty with "Drag a
+   folder here" and taking a drop, no "Folders on this device" (`mkfiles.py` checks the page's sections, and no longer says rudolf-files draws the
+   same). The test to pass: the steps of `iso/qt/shell2/xside165_steps.js`.
    From Part 18's item 1 (task FH, 2026-12-26): hidden files by its design (item 1 g): `hid=1` only for a change a person asked for, after the
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
@@ -1835,6 +1839,21 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
    - d. **Favourites** are there already (`favAll`), but nothing in the sidebar says so until one is made: "Add to Favourites" also by
      dragging a folder onto the sidebar, and an empty Favourites section says "Drag a folder here".
    - e. A folder of the sidebar opens its sub-folders with a ▸ beside it (the tree Nemo and Windows have), read only when opened.
+   - **Built (task FX, 2026-12-27, branch fx165-order-sidebar).** `desktop/xside165.js`; files25.js still draws the places, and says which folder each is.
+     - a: Import a folder… and Add a cloud… in ⋯ and in the menu of an empty place; the export is Copy out to… there (item 3), and keeps its own name in the
+       browser-only version. Add a cloud… is the one line of a Cloud without a cloud; with one, it is in ⋯ and in the heading's own menu.
+     - b: every reason `devplug` gives for no disc drive (it has four, not only that one) is the hover text of Drives' heading, marked ⓘ.
+     - c: kept in `bd95xside:<id>`, the folded ones. d: dropped on Favourites, or on the sidebar's empty end; files too, as Add to favourites takes them.
+     - e: a folder known to have no folders has no ▸ (one of over 2,000 files is not looked through for it at every draw: it has one). A drive that is closed has
+       none, so ▸ never asks for a password. 200 folders at most, then "N more…", which opens the folder. What is open is the window's own, not kept. A folder of
+       the home's tree takes what is dropped on it, as a place does; one on a drive does not, as its drive's row does not.
+     - The sidebar is one tree to the keyboard and a screen reader: the headings are in the way of Up and Down now, and Home goes to the first of them.
+     - **Found on the way, and mended:** the native desktop showed only the first 24 lines of an app's menu and dropped the rest without a word
+       (`rudolf-native.c`): in the Desktop folder with a column sized, Folder properties was gone, and the two new rows would have taken it
+       everywhere. 40 now.
+     - Tests: `xside165_t.js` 43/43 (0/5 on main, where it cannot go on), `xside165_ci.py` 33/33 (Lite), `native/xside165_t.js` 34/34 (Native, 0.10 % of the
+       pixels), in `xfer-check.yml`. A draw of the home takes 5 to 6 ms (5 to 6 before), of a folder of 20,000 files 40 to 47 ms (43 to 44 before); with a folder
+       of 20,000 folders opened in the sidebar 17 to 20 and 47 to 57 ms.
 3. **The toolbar** (4). Today: twelve buttons with words, always on.
    - a. A button that cannot act is greyed (Paste with nothing copied; Cut, Copy, Rename, Delete, Compress, Download and Scan with nothing
      selected; all that write, in a view-only place).
@@ -1852,7 +1871,6 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
        same name without a word, and made every name small letters: it takes a free name now ("Notes (2).txt"), also where a and A are one name.
      - c: one line at every width; the words go a group at a time from the right (Preview and Split; Undo to Scan; Cut to Delete; New), then the last buttons, the
        sorting and the view as rows of the ⋯ menu. ⋯ also has Show hidden files. One stop for Tab, the arrows go along it.
-     - Left: item 2 takes "Import a folder…" and "Export selection to a folder…" out of the sidebar (the first into ⋯, the second is Copy out to…).
      - Tests: `xbar165_t.js` 41/41 (1/12 on main, where it cannot go on), `xbar165_ci.py` 29/29 (Lite), `native/xbar165_t.js` 31/31 (Native, 0.57 and 0.35 % of
        the pixels), in `xfer-check.yml`. In a folder of 20,000 a draw takes 37 to 38 ms (40 to 45 before), an arrow key 6 to 9 ms.
 4. **The status line and the list** (5).

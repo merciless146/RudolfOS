@@ -49,7 +49,7 @@ const STEPS = String.raw`(function(){
   await until(()=>ad()=='/media/'+W4&&X.body.querySelector('.drvro'));await side();await wait(400);const r=X.el.getBoundingClientRect();return[r.left,r.top,r.width,r.height].map(Math.round)};
  window.__dp164=async function(N,PW){const C=[],ok=(n,c,d)=>{C.push([n,!!c,c?'':JSON.stringify(d===undefined?null:d).slice(0,700)]);if(window.__dpdebug)console.log('DP '+(c?'PASS ':'FAIL ')+n+(c?'':' '+C.at(-1)[2]))};try{
   await __dp164files(N,PW);evDispatch('');await exp();home();await side();
-  const tc=rowsOf('This computer').map(d=>d.dataset.lab+'|'+(d.dataset.drvstate||'')+'|'+!!d.querySelector('.drvshield')),dr=rowsOf('Drives').map(d=>d.dataset.lab+'|'+(d.dataset.drvstate||'')+'|'+!!d.querySelector('.drvshield'));
+  const tc=rowsOf('This computer').filter(d=>d.dataset.lab!='Trash').map(d=>d.dataset.lab+'|'+(d.dataset.drvstate||'')+'|'+!!d.querySelector('.drvshield')),dr=rowsOf('Drives').map(d=>d.dataset.lab+'|'+(d.dataset.drvstate||'')+'|'+!!d.querySelector('.drvshield'));
   ok('1. This computer: C:, Programs, then the drives inside the computer, each with the shield (an administrator is asked); Drives: the USB stick, no shield, none of the internal ones',
    tc.length==5&&/^Rudolf OS \(C:\)\|/.test(tc[0])&&/^Windows \(.+\)\|ask\|true$/.test(tc[2])&&/^Data \(.+\)\|ask\|true$/.test(tc[3])&&/^Spare \(.+\)\|ask\|true$/.test(tc[4])&&dr.some(x=>/^STICK \(.+\)\|\|false$/.test(x))&&!dr.some(x=>/^(Windows|Data|Spare) /.test(x))&&/administrator’s password is asked/.test(row('Windows').title),{tc,dr});
   const wl=(await until(()=>row('Windows'))).dataset.lab;await tap('Windows');let b=await until(pr);
@@ -115,7 +115,7 @@ const STEPS = String.raw`(function(){
   const sp=stkMount({name:SP,internal:true,mount:''});await answer(N,PW);const sm=await sp.catch(e=>({err:e.message}));
   ok('22. the stick\'s backup onto a drive chosen: the prompt, then the drive',sm&&sm.path=='/media/'+SP&&sm.mine===true,sm);
   await __dp164one(N,PW);home();X.xNetApi.side();await until(()=>row('Windows')&&row('STICK'));await wait(300);
-  const tc1=rowsOf('This computer').map(d=>d.dataset.lab+'|'+(d.dataset.drvstate||'')+'|'+!!d.querySelector('.drvshield')),dr1=rowsOf('Drives').map(d=>d.dataset.lab);
+  const tc1=rowsOf('This computer').filter(d=>d.dataset.lab!='Trash').map(d=>d.dataset.lab+'|'+(d.dataset.drvstate||'')+'|'+!!d.querySelector('.drvshield')),dr1=rowsOf('Drives').map(d=>d.dataset.lab);
   const wr=row('Windows');let fm=false;if(wr){wr.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:40,clientY:40}));await wait(150);fm=[...document.querySelectorAll('.ctx')].some(c=>/Format/.test(c.textContent));try{cmenuClose()}catch(e){}document.querySelectorAll('.ctx').forEach(c=>c.remove())}
   ok('23. Windows and Rudolf OS on one disk (rudolfd\'s "system"): This computer lists Windows\' partition and another Linux system\'s with the shield, and nothing else of that disk (its EFI system partition, MSR, Windows Recovery, RUDOLFBOOT, RUDOLFMEDIA, RUDOLFDATA) anywhere; no Eject, no Format on it',
    tc1.length==4&&/^Windows \(.+\)\|ask\|true$/.test(tc1[2])&&/^Mint \(.+\)\|ask\|true$/.test(tc1[3])&&!tc1.concat(dr1).some(x=>OTHER.test(x))&&dr1.some(x=>/^STICK /.test(x))&&!!wr&&!wr.querySelector('.xej')&&!fm,{tc1,dr1,fm});
