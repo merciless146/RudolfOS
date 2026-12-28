@@ -54,7 +54,7 @@ ok "11. the features: VaapiVideoDecoder and the Linux GL ones (Chromium 124 and 
 
 # ---- the device permissions
 R=$ISO/sys/root/usr/lib/udev/rules.d/90-rudolf.rules
-ok "12. render nodes are the account's to open read-write (VA-API opens /dev/dri/renderD* before the sandbox)" "$(grep -q 'SUBSYSTEM=="drm", KERNEL=="card\[0-9\]\*|renderD\[0-9\]\*", GROUP="44", MODE="0666"' $R && echo 1)"
+ok "12. render nodes are the account's to open read-write (VA-API opens /dev/dri/renderD* before the sandbox)" "$(grep -q 'SUBSYSTEM=="drm", KERNEL=="renderD\[0-9\]\*", GROUP="44", MODE="0666"' $R && echo 1)"
 
 # ---- libva with Chromium: the snap's, only when newer and when chrome runs on the snap's C library
 awk '/^\t# 1.6.4 \(docs\/plan-1.6.4.md Part 21, item 12\): VA-API/{f=1} f{print} f&&/the snap carries none of its own/{exit}' $CF | sed "s#/usr/lib/\$VM/libva.so.2\")#$W/sys/libva.so.2\")#" > $W/cf.sh

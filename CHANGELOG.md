@@ -6,6 +6,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 ## 1.6.5 (in progress)
 Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in the list, sound that keeps its place when the computer is busy, and the groundwork of typed chat and voice in games.
 - Fixed: **Archive Manager shows file names in every script**, such as Japanese, Chinese, Korean, Russian, Arabic and Hindi, and emoji, in a ZIP file kept on the disk. They were shown as “???”, and such a file could not be shown or extracted by itself. There is nothing to download: the letters were already in Rudolf OS.
+- New: **Archive Manager shows an archive's folders as a tree**, sorted by name or size, with a filter for the names, Select all and Select none, and the number and size of the files you ticked. It adds several files and folders at once, makes a new archive from several, and takes ticked files out of a ZIP after asking. The title says how big the archive is, packed and unpacked, and Enter extracts the ticked files.
 - New: **Archive Manager shows a file inside an archive without extracting it, and extracts only the files you tick**, also from a large archive kept on the disk: tick a file and choose Preview (or double-click it) to see its text or picture, or tick several and choose Extract selected. Before, a large archive could only be extracted whole, and nothing in it could be looked at first.
 
 - Fixed: **Archive Manager and File Explorer say when a ZIP file is protected by a password**, and Archive Manager still shows what is inside it. Before, they said only that the archive could not be read, or the list stopped part-way. Opening such a file with its password is still to come.
@@ -24,11 +25,13 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, the password can be typed right away when the screen locked by itself with a pop-up or a menu open.** Before, the typing went nowhere until a click.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
 - New: **Games on your home network can carry typed chat and voice**, once Rifthelm and Flashpoint offer them. A team's words reach that team only, nobody can write or speak under another's name, and nothing written or said is kept.
+- New: **On a home network, Rifthelm's pilots can fly over a Flashpoint battle** that a computer with Rudolf OS hosts: up to eight of them, above the sixteen on the ground, with the battle's own code.
 - Fixed: **SpreadsheetPro keeps an Excel file's filters, comments, colour rules, allowed values, page setup and hidden sheets when it saves the file**, and asks before saving over a file that holds something it cannot keep, such as a pivot table or pictures.
 - Fixed: **SpreadsheetPro shows an Excel file's charts and keeps them when it saves the file**, and a chart made in SpreadsheetPro is there when the file is opened in Excel.
 - New: **In a filtered list, SpreadsheetPro's Σ button gives the total of the rows you see**, and the total follows the filter. The functions behind it, SUBTOTAL and AGGREGATE, are there with 15 more, such as LOOKUP, XMATCH, YEARFRAC and NETWORKDAYS.INTL.
 - Fixed: **Some SpreadsheetPro formulas gave a wrong number without a word**: SUMPRODUCT with a condition in it, MATCH and VLOOKUP in a sorted list with empty cells below it, and a sum of a whole column after a column was put in before it. Open the file again and they are right.
 - Fixed: **SpreadsheetPro keeps the links in an Excel file's cells** and opens them when you click their text. Insert › Link… (Ctrl+K) makes one to a web address, an email address or a place in the workbook, and the function HYPERLINK is there.
+- New: **A SpreadsheetPro formula can fill several cells.** =UNIQUE(A2:A50) lists each name once, SORT and FILTER make a sorted or chosen copy of a list that follows the list, and =A2:A50*2 works on every number. Excel files that do this open with their results worked out.
 - Fixed: **A SpreadsheetPro formula that adds up cells of another sheet stays right when a row is put in or taken out there.** It could leave a row out of the sum without a word.
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
@@ -63,6 +66,19 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- New: the archive window's small things (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 13; `desktop/arctree165.js`, called by
+  `apps25a.js` archiveApp and `dlzip61.js` dlZipWin). Archive Manager listed an archive as flat paths ("sub/two.txt") in the archive's own
+  order, with no sort, filter, Select all or count; the page's window had Extract selected and Preview on with nothing ticked, Add a file…
+  and New archive took one file, nothing could be taken out, and neither window gave the totals. Now both windows draw one list: folders as
+  a tree (▾/▸; a folder only implied by a path is drawn too; open when every row can be drawn, else folded; 3,000 rows drawn at most and the
+  rest said), folders first, sorted by Name or Size from their headings, a filter (Escape clears it), Select all/none of what it shows, a
+  folder's tick for all in it (partly ticked shown), the ticked count and size, Enter extracts what is ticked, a double-click previews. In
+  the page's window Extract selected, Preview and Remove are off until it fits; Add files… and New archive from files… take several files
+  and folders (File Explorer's chooser, multiple); a name already there is asked about once for all (Replace, Keep both, Cancel; the old
+  ones go only once the new ones are read and fit); Remove asks, then writes the ZIP without the ticked files. The title: "Archive Manager -
+  NAME (packed, unpacked)". A name the disk's window cannot send (a control character) has no tick. Names stay text (textContent; data-
+  attributes). The tests that read the list read a row's whole name from its data-path now. arctree165_t.js 26/26 (1 of 24 on main, its
+  steps stopping at 3), arctree165_ci.py (Lite) 27/27; in dlzip-check.
 - **File Explorer's toolbar** (plan-1.6.5 Part 18, item 3; desktop/xbar165.js). What cannot act is greyed (aria-disabled), by what is selected, copied and
   undoable and by the place, and says why when pressed. One line at every width: the words go a group at a time, then the last buttons into the ⋯ menu,
   the sorting and the view as its rows; nothing wraps or is cut off, in every language. On an installed Rudolf OS Upload and Download are Copy in
@@ -164,6 +180,10 @@ Every change, newest first, for those who build and check Rudolf OS.
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The graphics cards' own nodes are everybody's only while Xorg drives the card** (plan-1.6.5 Part 8; `rudolf-display --cards`, `session`, `90-rudolf.rules`). On the
+  software display `/dev/dri/card*` is root's alone, as `/dev/fb0` is; the render nodes stay everybody's, and on the graphics card nothing changes. When Xorg ends by
+  itself, a program that still has the card open is ended, and the health log says so if it had taken the card over. `cardnode165_t.sh`; `wm165_t.py`'s part "cards". With it, the X server without root's
+  numbers (docs/xorg-rootless-1.6.5.md, section 5) and the owner's decision: built after Parts 6 and 11.
 - **The desktop before background work** (plan-1.6.5 Part 6, item 6; `/usr/lib/rudolf/desktop-first`, `session`, `desktop-priority`): the desktop's engine and all it
   starts, the X server and rudolf-display run at priority -5; what rudolfd starts (Linux and Windows apps, games, updates) stays at 0. Nothing is
   real-time, and nobody but root can take it. In QEMU with four programs computing, the desktop behind a dragged window is drawn again in 5 to 7 ms instead of 8 to 12
@@ -273,6 +293,14 @@ Every change, newest first, for those who build and check Rudolf OS.
   is, not taken or changed. What it refuses is in the health log. A kernel without one of the two: the other stands, and the health log says so; it
   is never a reason to run as root. `rudolf.confine=off` or `log` switches it, as rudolfd's own confinement. Tests: `dispuser165_t.sh` H1 to H11
   (each entry of the lists taken out in turn), `wm165_t.py` in the real system.
+- **SpreadsheetPro: results that fill several cells** (plan-1.6.5 Part 17, item 3; spreng45.js). New: FILTER, SORT, SORTBY, UNIQUE, SEQUENCE, RANDARRAY and
+  TRANSPOSE; `A1#` for the whole of a result, `@` for the one value in the formula's own row; `{1,2;3,4}` with rows; #SPILL! with what is in the way
+  in the line at the bottom, and #CALC! for an empty result. Operators and functions given a list where one value is wanted work on each of its values, in any
+  formula. The filled cells keep their own look, are not typed or pasted over, and follow sorting, rows and columns put in, undo, copying, charts, printing, CSV and
+  lists of allowed values (`=$D$2#`). `.RSHEET` holds the formula alone; `.xlsx` is written and read as Excel stores such formulas, and array formulas
+  entered with Ctrl+Shift+Enter are worked out too (`.ods` as well). A formula saved before this keeps its value: `@` is put where it took one value of a
+  list. Also mended: `=TRUE()` and `=FALSE()` were #VALUE!, XOR did not look through a range, and an error Excel has no older word for (#CIRCULAR!) was written
+  into `.xlsx` as it stands; it is #VALUE! there now. New tests: `sprofa_t.js`, 710 results in `spreng_ref.py`.
 - **SpreadsheetPro: links in cells, and HYPERLINK** (plan-1.6.5 Part 17, item 2b; desktop/spxh65.js). Links in an `.xlsx`'s cells were lost when the file was
   saved (in 1.6.4 stable without a word). Now they are read, shown, kept through copying, filling, sorting, undo and `.RSHEET`, changed and removed, and
   written back; a link to a place follows rows put in and a sheet's new name. A click on a link's text opens it: a web address in Oracle, an email address in
@@ -487,6 +515,12 @@ Every change, newest first, for those who build and check Rudolf OS.
   seat itself, never sends a player's address, lets four speak at once in a channel, and spares a player whose line is behind. The sound is
   neither kept, looked into nor logged. No game offers voice yet: the microphone, and the games' screens for it, are still to come. Nothing here
   opens a microphone. Checked by `duel162_t.sh` (ASan, UBSan and its fuzz test among it) and `duelvoice165_t.sh`.
+- **A second layer in the LAN game service: pilots in the orbit over a battle** (`rudolf-duel`; the Library's
+  docs/plan-flashpoint-stage-d.md Part D8). A room of its third protocol takes up to eight of Rifthelm's pilots besides its sixteen soldiers, once the
+  host's game says so, with the room's code. The rules are the Library's own two relays': one pilot's game runs the orbit, the others are heard by it
+  and by the host only, and a side's part of the battle never reaches that side's pilots. The service still writes every seat itself and sends no
+  player's address; it takes 28 connections now (20 before), for the full room and its orbit. A `hello` that names an unknown layer is refused. Checked by
+  `duel162_t.sh` (ASan, UBSan and its fuzz test among it) and `duelorbit165_t.sh`, the Library's own tests of pilots through it.
 - **SpreadsheetPro: what an Excel file holds besides its cells** (plan-1.6.5 Part 17, item 1b). Until now an `.xlsx` saved here lost, without a
   word, its filters, comments, conditional formatting, data validation (all but lists), hidden sheets (shown instead), print area,
   repeated rows, margins, headers and footers, and links to other workbooks, also when SpreadsheetPro itself had made them. They are read and
