@@ -27,7 +27,11 @@ class Api:
             return 'stream', gone
         def raw(h):
             g = re.match(r'bytes=(\d+)-$', h.headers.get('Range') or '') if c == 200 and re.match(r'(fs/read|test/xsame-file)$', w) else None   # (gone on from where a pause stopped, as rudolfd answers it)
-            if not g: return h.send(c, body, t or 'application/json')
+            if not g:
+                if len(body) < 4 << 20: return h.send(c, body, t or 'application/json')
+                h.send_response(c); h.send_header('content-type', t); h.send_header('content-length', str(len(body))); h.end_headers()
+                for k in range(0, len(body), 1 << 20): h.wfile.write(body[k:k + (1 << 20)]); time.sleep(0.02)   # (a MB at a time, as the stand-in's own "drip")
+                return
             a0 = int(g.group(1)); h.send_response(206); h.send_header('content-type', t); h.send_header('content-length', str(len(body) - a0)); h.send_header('content-range', 'bytes %d-%d/%d' % (a0, len(body) - 1, len(body))); h.end_headers(); h.wfile.write(body[a0:])
         return 'stream', raw
 for i in range(60):

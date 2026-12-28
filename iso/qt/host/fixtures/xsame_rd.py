@@ -17,7 +17,7 @@ SHARE = '/run/rudolf/shares/1001/0123456789abcdef'; PLACES = ('/media/stick', '/
 FIRST = ('Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Games', 'Drive C', 'Programs')
 class XSame:
     def __init__(s, D): s.D = D; s.L = threading.RLock(); s.root = os.path.join(D, 'dh', ACCT); s.tl = threading.local(); s.set0()   # (tl.range: the request's Range, set by same_rd.py)
-    def set0(s): s.faults = []; s.log = []
+    def set0(s): s.faults = []; s.log = []; s.drip = False   # (drip: a file's bytes a MB at a time, as from a slow drive: WebKit takes 17 MB in one piece else; xpause165_steps.js)
     def w(s, p, b, t=None):
         f = os.path.join(s.root, p); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'wb').write(b if isinstance(b, bytes) else b.encode())
         if t: os.utime(f, (t, t))
@@ -175,6 +175,7 @@ class XSame:
                     if o.get('reset'): s.set0(); s.files(); s.drives()
                     if 'faults' in o: s.faults = o['faults']
                     if o.get('zero'): s.log = []
+                    if 'drip' in o: s.drip = bool(o['drip'])
                     for p, t in (o.get('put') or {}).items(): s.w(p, t)
                     for p in o.get('rm') or []: os.unlink(os.path.join(s.root, p))
                     for p, t in (o.get('dput') or {}).items(): s.dput(p, t)

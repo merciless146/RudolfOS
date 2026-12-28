@@ -245,9 +245,14 @@ class H(http.server.BaseHTTPRequestHandler):
             XSAME.tl.range = self.headers.get('Range') or ''; r = XSAME.handle(m, w, q, b)
             if r == 'gone': self.close_connection = True; return None
             if r and r[0] == 'raw':   # (a drive's file, its bytes)
-                rg = re.match(r'bytes=(\d+)-$', self.headers.get('Range') or '')   # (1.6.5 Part 18, item 8: gone on from where a pause stopped, as rudolfd answers it)
-                if rg and r[1] == 200: a0 = int(rg.group(1)); return self.send(206, r[3][a0:], r[2], {'content-range': 'bytes %d-%d/%d' % (a0, len(r[3]) - 1, len(r[3]))})
-                return self.send(r[1], r[3], r[2], r[4] if len(r) > 4 else {})
+                rg = re.match(r'bytes=(\d+)-$', self.headers.get('Range') or ''); c, body, more = r[1], r[3], r[4] if len(r) > 4 else {}   # (1.6.5 Part 18, item 8: gone on from where a pause stopped, as rudolfd answers it)
+                if rg and c == 200: a0 = int(rg.group(1)); c, body, more = 206, body[a0:], {'content-range': 'bytes %d-%d/%d' % (a0, len(body) - 1, len(body))}
+                if not XSAME.drip: return self.send(c, body, r[2], more)
+                try:
+                    self.send_response(c); [self.send_header(k, v) for k, v in dict(more, **{'content-type': r[2], 'content-length': str(len(body))}).items()]; self.end_headers()
+                    for k in range(0, len(body), 1 << 20): self.wfile.write(body[k:k + (1 << 20)]); time.sleep(0.02)
+                except Exception: pass
+                return None
             if r: return self.j(r[1], r[0])
         if rd('hid') is not None:   # (1.6.5 Part 18, item 1: fixtures/hid_rd.py)
             r = XHID.handle(m, w, q, b)
