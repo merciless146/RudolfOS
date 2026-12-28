@@ -1,0 +1,103 @@
+From 08b4b6a2e05a0ea31c82702909ae07a26d3302e6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 07:18:00 -0600
+Subject: [PATCH 9/9] Debian clears away the programs that have ended (from
+ #1638), on 1.6.4's own source
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016JGZpYiSFAPAehDeS6TuoC
+---
+ CHANGELOG.md                |  2 +-
+ iso/qt/host/debreap165_t.sh | 42 +++++++++++++++++++++++++++++++++++++
+ iso/sys/rudolf-debian.c     |  6 +++++-
+ 3 files changed, 48 insertions(+), 2 deletions(-)
+ create mode 100644 iso/qt/host/debreap165_t.sh
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index a36e3576..569eb7af 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -9,7 +9,7 @@ Summary: A repair of 1.6.4: the lock screen keeps the keyboard, copies and moves
+ - Repaired: an app that opened while the screen was locked no longer gets what you type at the lock screen, and a menu open as the screen locks is closed.
+ - Repaired: copying a folder with more than 64 folders in it from a drive copies all of it; a move from a drive deletes the originals only once the new files are saved; a folder named Documents put into Home stays beside your own; a text in an older encoding is no longer changed on its way.
+ - Repaired: safe graphics, and computers without a graphics driver, no longer show a black screen; Install beside Windows finishes; Native's Settings is no longer empty after Revert or Reset to defaults.
+-- Repaired: on the Native desktop, icons no longer disappear when Oracle opens.
++- Repaired: on the Native desktop, icons no longer disappear when Oracle opens; the Linux side clears away programs that have ended.
+ - Repaired: the picture shown for a Linux or Windows program is only ever a picture, never another file that a link in its place leads to.
+ - Security: **Encrypt the whole disk** when you install, with a passphrase and a recovery key; a PIN with the computer's TPM chip can unlock it. Off unless you choose it.
+ - Security: **USB devices plugged in while the screen is locked wait** until you unlock it, and a new keyboard asks before it can type.
+diff --git a/iso/qt/host/debreap165_t.sh b/iso/qt/host/debreap165_t.sh
+new file mode 100644
+index 00000000..c71d2b08
+--- /dev/null
++++ b/iso/qt/host/debreap165_t.sh
+@@ -0,0 +1,42 @@
++#!/bin/sh
++# 1.6.5 (the owner's ThinkPad, 2026-12-28): Debian's pid 1 (rudolf-debian.c's keeper) clears away every process that ends inside, also after a moment
++# with none. rudolf-debian.c's own reap_all() as pid 1 of a PID namespace made here; processes left behind by their parents, in two lots.
++#   sudo sh debreap165_t.sh [SYSDIR]        (root, for the namespace; gcc). DEBREAP_OLD=1: the loop as it was before, which must fail
++HERE=$(cd "$(dirname "$0")" && pwd); SYS=${1:-$HERE/../../sys}; T=$(mktemp -d /tmp/debreap165.XXXXXX); trap 'rm -rf $T' EXIT
++[ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
++cat > $T/t.c <<'C'
++#define main rudolf_debian_main
++#include "rudolf-debian.c"
++#undef main
++static int count(char want, int *all)
++{
++	int n = 0; *all = 0; DIR *d = opendir("/proc"); struct dirent *e;
++	while (d && (e = readdir(d))) { int p = atoi(e->d_name); if (p < 1) continue; char f[64], b[400] = ""; snprintf(f, sizeof f, "/proc/%d/stat", p);
++		int h = open(f, O_RDONLY); if (h < 0) continue; if (read(h, b, sizeof b - 1) < 0) b[0] = 0; close(h); char *q = strrchr(b, ')'); if (!q) continue; (*all)++; if (q[2] == want) n++; }
++	if (d) closedir(d); return n;
++}
++/* n processes that outlive their parent, so that pid 1 gets them, and end */
++static void lot(int n) { for (int i = 0; i < n; i++) { pid_t p = fork(); if (!p) { if (!fork()) { usleep(50000); _exit(0); } _exit(0); } waitpid(p, NULL, 0); } usleep(400000); }
++int main(void)
++{
++	int s[2]; if (pipe(s) || unshare(CLONE_NEWPID | CLONE_NEWNS)) { perror("unshare"); return 2; }
++	pid_t k = fork();
++	if (!k) { mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL); mount("proc", "/proc", "proc", 0, NULL); char c = 1; if (write(s[1], &c, 1)) {}
++#ifdef OLD
++		for (;;) { if (wait(NULL) < 0 && errno == ECHILD) pause(); }
++#else
++		reap_all();
++#endif
++	}
++	char c; if (read(s[0], &c, 1) != 1) return 2; usleep(300000);   /* (pid 1 has no child yet: it sleeps) */
++	pid_t w = fork();   /* (unshare: the children of this process are inside, and /proc is theirs) */
++	if (!w) { int all, z; lot(40); z = count('Z', &all); printf("first %d of %d\n", z, all); usleep(300000); lot(40); z = count('Z', &all); printf("second %d of %d\n", z, all); fflush(stdout); _exit(0); }
++	int st; waitpid(w, &st, 0); kill(k, SIGKILL); return WIFEXITED(st) ? WEXITSTATUS(st) : 4;
++}
++C
++gcc -O2 -w ${DEBREAP_OLD:+-DOLD} -I$SYS -o $T/t $T/t.c -lcrypto 2>$T/e || { head -20 $T/e; echo "FAIL build"; exit 1; }
++O=$($T/t); N=0; F=0
++ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $3"; F=$((F+1)); fi; }
++ok "1. 40 processes left behind have ended: none stays in the list" "$(echo "$O" | grep -q '^first 0 ' && echo 1)" "$O"
++ok "2. 40 more, after a moment with none: none stays" "$(echo "$O" | grep -q '^second 0 ' && echo 1)" "$O"
++echo "$((N-F))/$N passed"; [ $F = 0 ]
+diff --git a/iso/sys/rudolf-debian.c b/iso/sys/rudolf-debian.c
+index a84a9396..e0e93e8a 100644
+--- a/iso/sys/rudolf-debian.c
++++ b/iso/sys/rudolf-debian.c
+@@ -282,6 +282,10 @@ static void print_bind(void)
+ 	if (access("/run/cups/cups.sock", F_OK)) return;
+ 	mkdirs(ROOT "/run/cups", 0755); bindmnt("/run/cups", ROOT "/run/cups", 1);
+ }
++/* pid 1 inside: whatever ends inside is cleared away at once by the kernel (SIGCHLD ignored). 1.6.5 (the owner's ThinkPad, 2026-12-28: 2334 ended
++   processes left after a day, of the 32768 numbers there are): it waited for its children in turn and slept once there was none, and since a
++   child's end does not wake a pause(), it never cleared one away again. (debreap165_t.sh) */
++static void reap_all(void) { signal(SIGCHLD, SIG_IGN); while (wait(NULL) > 0 || errno == EINTR) {} for (;;) pause(); }
+ static void keeper_main(void)   /* pid 1 inside: set up the file system, then reap */
+ {
+ 	prctl(PR_SET_NAME, "debian-init");
+@@ -402,7 +406,7 @@ homed:
+ 	for (int i = 0; i < 1024; i++) close(i);
+ 	open("/dev/null", O_RDWR); dup2(0, 1); dup2(0, 2);
+ 	signal(SIGTERM, SIG_DFL); signal(SIGINT, SIG_IGN); signal(SIGHUP, SIG_IGN);
+-	for (;;) { if (wait(NULL) < 0 && errno == ECHILD) pause(); }
++	reap_all();
+ }
+ static int cmd_rebind(void);
+ static void stop(void);
+-- 
+2.43.0
+
