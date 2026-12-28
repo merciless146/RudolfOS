@@ -24,6 +24,7 @@
  *   rudolf-display --user XWD-FILE | --user --input    (1.6.5 Part 8) the same two, as the user rdisplay: see "not as root"
  *   rudolf-display --read NAME     (1.6.5) print one of its own files (/run/rudolf/display/NAME) for root's scripts, read with care
  *   rudolf-display --devices | --console text   (1.6.5, root) the input devices given to rdisplay again | the text console back
+ *   rudolf-display --cards open|closed|free   (1.6.5, root) who may open the graphics cards' own nodes: rudolf-display-user.inc
  *   rudolf-display --mode WxH|auto HZ   set the monitor's mode of that size with the nearest refresh rate (Xorg);
  *                                  exit status 3 when the monitor has no mode of that size (the session then
  *                                  uses the software display, which scales)
@@ -70,6 +71,7 @@
 #include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
+#include <sys/sysmacros.h>
 #include <linux/capability.h>
 #include "rrcompat.h"
 #include "rudolf-dispfile.h"
@@ -1908,6 +1910,7 @@ int main(int argc, char **argv)
 	}
 	if (argc > 2 && !strcmp(argv[1], "--read")) return read_cmd(argv[2]);
 	if (argc > 1 && !strcmp(argv[1], "--devices")) return geteuid() ? 2 : (give_devices(), 0);
+	if (argc > 2 && !strcmp(argv[1], "--cards")) return cards_cmd(argv[2]);
 	if (argc > 2 && !strcmp(argv[1], "--console")) { console(!strcmp(argv[2], "text")); return 0; }
 	if (argc > 3 && !strcmp(argv[1], "--mode")) return set_mode(argv[2], atof(argv[3]));
 	if (argc > 1 && !strcmp(argv[1], "--monitors-plan")) return mon_plan_cmd();

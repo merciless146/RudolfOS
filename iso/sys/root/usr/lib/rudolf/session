@@ -50,7 +50,19 @@ x_allow() {
 		echo "$(date) X: the display could not be given to its users"
 }
 keys_evdev() { DISPLAY=:0 setxkbmap -rules evdev -model pc105 -layout us >/dev/null 2>&1 || echo "$(date) setxkbmap failed"; }
+# 1.6.5 (docs/plan-1.6.5.md Part 8): the graphics cards' own nodes (/dev/dri/card*) are everybody's only while Xorg drives the card; on the
+# software display nobody does, and they are root's alone (rudolf-display-user.inc, --cards). udev leaves them root's at start-up;
+# they are opened once Xorg answers, and closed when it has gone (CARDSHUT: closed for a new Xorg that has not answered yet)
+cards_free() {
+	[ -e /run/rudolf/cards-open ] || [ -n "$CARDSHUT" ] || { rudolf-display --cards closed; return 0; }   # (never open to anybody yet: no more to do)
+	CARDSHUT=""; rudolf-display --cards free; case $? in 0) return 0;;
+	4) echo "$(date) display: a program had taken the graphics card over when Xorg ended: it was ended"
+		rudolfd --health security "a program took the graphics card over when the graphics server (Xorg) ended; it was ended, and the card is the system's again" >/dev/null 2>&1;;
+	*) echo "$(date) display: another program still drives the graphics card"
+		rudolfd --health security "another program still drives the graphics card although the graphics server (Xorg) has ended: restart the computer" >/dev/null 2>&1;; esac
+}
 start_soft() {
+	cards_free
 	set -- $(rudolf-display --size)
 	FBW=${1:-1024}; FBH=${2:-768}; W=$FBW; H=$FBH
 	# another resolution: Xvfb renders at that size and rudolf-display scales it to the screen, keeping its shape
@@ -82,7 +94,7 @@ start_gpu() {
 	if [ -e /tmp/.X11-unix/X0 ] && kill -0 $XPID 2>/dev/null && rudolf-display --xsize >/dev/null 2>&1; then
 		# the chosen resolution and refresh rate: the monitor's mode of that size; a size the monitor does not
 		# have is scaled by the software display instead (Xorg's own scaling does not work on every card)
-		st "X server answers"
+		st "X server answers"; CARDSHUT=""   # (it drives the card: nobody else does)
 		rudolf-display --mode "$RES" "$FPS"; RC=$?; st "screen mode"
 		if [ $RC = 3 ]; then
 			REASON="the monitor has no $RES mode, so the software display scales the desktop"
@@ -98,6 +110,7 @@ start_gpu() {
 		unset RUDOLF_FPS
 		if [ "$XCONF" != /usr/lib/rudolf/xorg.conf ]; then grep -q 'NVIDIA(0)' /run/rudolf/Xorg.log || REASON="Xorg is running but NVIDIA's driver did not take the card (see Xorg.log)"
 		else grep -q 'glamor X acceleration enabled\|glamor initialized' /run/rudolf/Xorg.log || REASON="Xorg is running but without glamor acceleration (see Xorg.log)"; fi
+		rudolf-display --cards open   # (before the desktop or any program starts)
 		return 0
 	fi
 	REASON="Xorg did not start (see /run/rudolf/Xorg.log)"
@@ -230,6 +243,7 @@ display_restart() {
 	pkill -f 'chrom[e].*--class=RudolfWeb'; pkill -f '[-]-rudolf-kiosk'
 	for i in 1 2 3 4 5 6; do pgrep -f '[-]-rudolf-kiosk' >/dev/null || break; sleep 1; done
 	pkill -9 -f '[-]-rudolf-kiosk'; pkill -9 -f 'chrom[e].*--class=RudolfWeb'
+	[ $MODE = gpu ] && { rudolf-display --cards closed; CARDSHUT=1; }   # (while Xorg still drives the card: nobody can open it in between)
 	kill $DISP 2>/dev/null; kill $XPID 2>/dev/null; [ $MODE = soft ] && rudolf-display --console text
 	# Xorg takes a few seconds to give the screen back; a new one cannot start before the old one has gone
 	for i in $(seq 20); do kill -0 $XPID 2>/dev/null || pgrep -x Xorg >/dev/null || pgrep -x Xvfb >/dev/null || break; sleep 0.5; done
