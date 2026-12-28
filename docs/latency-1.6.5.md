@@ -204,26 +204,27 @@ A spinning disk has one arm. With the kernel's own choice (`mq-deadline`) a prog
 BFQ gives each program its share of the disk in turn. It is built into the kernel now (27 KB larger) and udev gives it to the disks that turn inside the
 computer (`90-rudolf.rules`), never to an SSD, an NVMe disk or a USB drive (a USB stick often says that it turns).
 
-**In QEMU, the beta 2026122623's layers with this tree's kernel and udev rules** (run 52198174324; two processors, 4 GB; the system itself on the disk).
-A runner has no such disk, so the disk is a model (`slowdisk165.c`): 7200 rpm, the head's way 8.5 ms on average, 120 MB/s, 32 MB of cache, the nearest of the requests it
-holds first. Alone it gives 112 MB/s in a row and, tried by itself, 13.6 ms for a small piece somewhere (8.0 with 16 asked for at once). Both schedulers in turns on one start of the
-system, there and back, two of each in a turn, so four of each; nothing of what is opened is in memory. Copying and doing nothing were measured on one machine,
-writing and reading on another. Medians, and the least and the most:
+**In QEMU, the beta 2026122623's layers with this tree's kernel and udev rules** (runs 52198174324 and 52256179298, each on two of GitHub's machines; two processors, 4 GB; the
+system itself on the disk). A runner has no such disk, so the disk is a model (`slowdisk165.c`): 7200 rpm, the head's way 8.5 ms on average, 120 MB/s, 32 MB of cache, the nearest
+of the requests it holds first. Alone it gives 112 MB/s in a row and, tried by itself, 13.6 ms for a small piece somewhere (8.0 with 16 asked for at once). Both schedulers in turns on
+one start of the system, there and back, four of each in a run, so eight of each; nothing of what is opened is in memory. Medians of the eight, and the least and the most:
 
-| Meanwhile | | a large program started (Chromium), s | a folder of 48 pictures read, s | a small file saved, ms | the slowest of 15 saves, ms | the other program, MB/s |
+| Meanwhile | | a large program started (Chromium), s | a folder of 48 pictures read, s | a small file saved, ms | the slowest of 15 saves, ms | the other program, MB/s (the two runs) |
 |---|---|---|---|---|---|---|
-| a file copied over and over | mq-deadline | 32.7 (31.1-34.9) | 6.38 (5.53-9.15) | 405 (331-470) | 2727 (1617-3017) | 42.4 |
-| | **BFQ** | **11.8** (7.4-19.7) | **0.82** (0.75-0.89) | 398 (373-401) | 1731 (1342-2231) | 35.9 |
-| a large file written | mq-deadline | 59.6 (57.4-66.6) | 16.87 (16.75-19.77) | 3095 (2687-3180) | 5201 (5072-5544) | 90.1 |
-| | **BFQ** | **22.0** (17.5-46.8) | **0.71** (0.53-0.90) | **1213** (934-1618) | **2895** (2617-3048) | 80.9 |
-| 6000 files read (a search, a backup) | mq-deadline | 7.2 (6.9-7.4) | 1.61 (1.38-1.96) | 56 (50-58) | 115 (78-144) | 8.2 |
-| | **BFQ** | 7.0 (6.6-7.7) | **0.56** (0.43-0.74) | 59 (52-67) | 115 (87-132) | 8.7 |
-| nothing | mq-deadline | 4.5 (4.4-4.6) | 0.50 (0.37-0.53) | 25 (25-25) | 63 (58-75) | |
-| | BFQ | 4.8 (4.6-5.2) | 0.46 (0.35-1.46) | 25 (25-34) | 83 (65-99) | |
+| a file copied over and over | mq-deadline | 31.5 (25.3-34.9) | 6.42 (5.53-9.75) | 384 (331-470) | 2767 (1617-3017) | 42.4, 41.1 |
+| | **BFQ** | **15.0** (7.4-23.0) | **0.78** (0.39-**7.80**) | 398 (326-489) | 1854 (1342-2231) | 35.9, 38.0 |
+| a large file written | mq-deadline | 57.6 (49.5-66.6) | 16.87 (11.57-19.77) | 2484 (1725-3180) | 5095 (4336-5544) | 90.1, 90.5 |
+| | **BFQ** | **22.7** (16.0-46.8) | **0.70** (0.49-1.16) | **1078** (911-1618) | **2895** (2330-3416) | 80.9, 77.8 |
+| 6000 files read (a search, a backup) | mq-deadline | 7.1 (6.9-7.4) | 1.63 (1.38-1.96) | 56 (50-59) | 98 (75-144) | 8.2, 8.5 |
+| | **BFQ** | 6.8 (5.7-7.7) | **0.50** (0.40-0.74) | 59 (53-67) | 108 (84-204) | 8.7, 8.4 |
+| nothing | mq-deadline | 4.3 (4.0-4.6) | 0.50 (0.37-0.89) | 25 (17-25) | 54 (30-75) | |
+| | BFQ | 4.5 (3.9-5.2) | 0.47 (0.35-1.46) | 25 (25-34) | 66 (36-99) | |
 
-- **Kept: BFQ, for disks that turn.** While something copies or writes, a program starts in about a third of the time, and a folder opens 8 to 24 times as soon.
-- **What it costs:** the program that copies or writes does 10 to 15 % less meanwhile, and with the disk otherwise idle a large program starts about 0.3 s later (4.8 s, not 4.5).
-- The save beside a copy gains nothing that can be told (its median), and neither does a program's start beside a search.
+- **Kept: BFQ, for disks that turn.** While something copies or writes, every start of the program was sooner than every start without BFQ: about half the time beside a copy (11.8 s for
+  32.7 in the first run, 17.2 for 26.8 in the second), about two fifths beside a large write. A folder opens in an eighth of the time beside a copy and in a twentieth or so beside a large write (medians).
+- **Not every time:** one folder of the eight beside a copy took 7.8 s with BFQ, as long as without it. Why is not known.
+- **What it costs:** the program that copies or writes does 8 to 15 % less meanwhile, and with the disk otherwise idle a large program starts 0.2 to 0.3 s later (medians, both runs).
+- The save beside a copy gains nothing that can be told (its median), and a program's start beside a search little if anything.
 - It is one model of one disk, not a real one: how much a real computer gains is the owner's check below.
 
 **USB autosuspend: looked at, nothing to change for keyboards and mice on a cable or a receiver.** Linux leaves them on unless something asks otherwise, no script of Rudolf OS's does, and of
