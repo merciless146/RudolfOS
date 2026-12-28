@@ -66,6 +66,14 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **File Explorer's groups and the size of its icons** (plan-1.6.5 Part 18, item 6; desktop/xgroup165.js, desktop/xsize165.js). Group by nothing (at
+  first), type, date or size, in the sort list's lower half and in the menu of an empty place; kept for each folder with its folded groups
+  (`bd95xgrp:ID`), and taken along by "Use this order for all folders". The headings are rows of the list: `xbig165.js` counts in lines now, each of an
+  icon row's or a heading's height. What is folded away is never selected; a new file opens its group; a search in the folder shows them all. The
+  keyboard: Tab to the headings, Up, Down, Home, End, Enter, Space, Left, Right; the arrows in the icon views go over them by the column. The icons from 60 to
+  300 % (`bd95xico:ID`) by a slider in the status line, Ctrl+wheel, Ctrl+plus, minus and 0; what was in view stays there. A thumbnail is made once,
+  at the size it is shown at, and kept (24 million pixels at most) instead of the whole picture for each redraw; it has its column's width now (it was
+  84 pixels in 130), and a picture smaller than its place is not blown up. Rows already made are no longer made again by a scroll in a large folder.
 - **Archive Manager's Remove leaves empty folders alone** (arctree165.js T.removing). Taking one ticked file out of a ZIP took every empty folder in it out
   too: a folder without files counted as one with all its files ticked. A folder that has an empty folder in it stays as well; it goes only when nobody could miss
   anything. arctree165_t.js 17b, which fails without the mend.
@@ -98,14 +106,6 @@ Every change, newest first, for those who build and check Rudolf OS.
   model of a 7200 rpm disk (`slowdisk165.c`, `disk165_q.py`, `disk165-check.yml`), against mq-deadline in turns: while a file is copied Chromium starts in 11.8 s (32.7) and a folder
   of 48 pictures is read in 0.8 s (6.4); while one is written 22.0 (59.6) and 0.7 (16.9). The copy gets 15 % less done, the writing 10 %; with the disk idle Chromium
   starts in 4.8 s (4.5). The kernel is 27 KB larger. Not tried on a real disk. USB autosuspend and a boost on input were looked at: nothing changed (docs/latency-1.6.5.md).
-- **File Explorer's groups and the size of its icons** (plan-1.6.5 Part 18, item 6; desktop/xgroup165.js, desktop/xsize165.js). Group by nothing (at
-  first), type, date or size, in the sort list's lower half and in the menu of an empty place; kept for each folder with its folded groups
-  (`bd95xgrp:ID`), and taken along by "Use this order for all folders". The headings are rows of the list: `xbig165.js` counts in lines now, each of an
-  icon row's or a heading's height. What is folded away is never selected; a new file opens its group; a search in the folder shows them all. The
-  keyboard: Tab to the headings, Up, Down, Home, End, Enter, Space, Left, Right; the arrows in the icon views go over them by the column. The icons from 60 to
-  300 % (`bd95xico:ID`) by a slider in the status line, Ctrl+wheel, Ctrl+plus, minus and 0; what was in view stays there. A thumbnail is made once,
-  at the size it is shown at, and kept (24 million pixels at most) instead of the whole picture for each redraw; it has its column's width now (it was
-  84 pixels in 130), and a picture smaller than its place is not blown up. Rows already made are no longer made again by a scroll in a large folder.
 - **SpreadsheetPro: LET, LAMBDA and functions of the workbook's own** (plan-1.6.5 Part 17, item 4; spreng45.js). New: LET, LAMBDA, MAP, REDUCE, SCAN,
   BYROW, BYCOL, MAKEARRAY and ISOMITTED (201 names). A LAMBDA is called where it stands, `LAMBDA(x,x+1)(5)`, by a name LET gives it, or by a name in Tools ›
   Names, which takes a formula now; it may call itself. `BYROW(A2:C9,SUM)` works as well. The parser tells the names from cells and functions, so nothing else in the engine
