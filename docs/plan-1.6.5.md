@@ -136,8 +136,10 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    large program starts in 15 s instead of 32 and a folder opens in 0.8 s instead of 6.4 (medians of two runs; one folder of eight was as slow as before); the copy is 8 to 15 % slower,
    and a start with the disk idle 0.2 to 0.3 s later. Not tried on a
    real disk. **USB autosuspend: nothing to change** for keyboards and mice on a cable or a receiver (Linux leaves them on); a Bluetooth mouse's adapter may sleep: to be looked at on real
-   hardware. **The processor's boost on input: not built**, it cannot be measured without real hardware. **Still to do:** zram and swap (tuned and measured in 1.6.1; to be
-   looked at with the native desktop).
+   hardware. **The processor's boost on input: not built**, it cannot be measured without real hardware. **zram and swap: nothing changed** (task LC, `lag165-zram`): with
+   1.3 GB more asked for than there is, the native desktop in use answers as ever, and one who comes back sees its menu within half a second; lz4 and a memory group for the X server gave it nothing that
+   can be told and are left out. **The memory used up: built** (the same branch; `rudolf-memguard.c`, `memlast165_t.sh`, `mem165.py`): the kernel ended the native desktop, with every window, second of
+   all (4 turns of 4); it is ended last now, as Chromium mode's (kept in 12 of 12). With this, item 6 is done but for the compositor's small real-time slice.
 7. **Checked where people feel it (the owner's hardware):** typing, dragging windows, the Start menu and a game on the HP desktop
    and the Dell, before and after; the numbers from item 1 alongside.
 - **Who:** Claude (items 1, 2, 4, 6 and the reviews); Freebuff (items 3 and 5). **Order:** 1 first; then 4 and 6 (small and
@@ -583,7 +585,7 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
 8. **Privacy as choices (Freebuff, after 1.6.4 Part 17's settings page):** Oracle's fingerprinting protection (Standard, Strict,
    Off; Standard by default), the ad blocker (on by default), and a line that each account's websites are kept encrypted; the
    paragraph on what Rudolf OS sends (nothing unless something online is used) kept.
-   **Built (2026-12-28, task FS, branch `setup165-privacy`; waits on the owner's merge).** `desktop/oobe65.js`, "Privacy on websites", after Updates. The two choices are Settings' own
+   **Built (2026-12-28, task FS, branch `setup165-privacy`; merged 2026-12-29, #1645).** `desktop/oobe65.js`, "Privacy on websites", after Updates. The two choices are Settings' own
    (`oraBlockSave`, `oraFpPick`), for the account signed in; the everyday account begins with them (`oo65End`). The first half's Privacy page, with its paragraph, is unchanged.
    *The line on encryption says what is so:* on Native and Lite an account's websites are encrypted with it unless turned off; on Chromium that is a choice in Settings › Oracle, off by default.
    So a computer that goes to Native after the setup says "from the next restart", and one that stays on Chromium says where to turn it on.
@@ -596,8 +598,17 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
    less than Lite now, so it could stay the default there too, and this step would go. Left as it is until the owner says.
 10. **Bring your files from Windows (Freebuff; Claude reviews: BitLocker):** when a Windows partition is found, offered once, the same
     flow as today's (BitLocker with the recovery key, read only), into the account's folders (1.6.4 Part 20's home).
+    *Looked at (2026-12-29, task FS), not begun:* today's flow brings files from a copy on a USB drive (`bring/found`, `bring/import`); that half can be a step as it is.
+    It cannot bring them straight from Windows beside Rudolf OS: `bringfiles.sh scan` refuses the disk Rudolf OS runs from, and a copy goes only onto a
+    drive under /media. *Proposed for that half:* the partition opened as File Explorer opens it (`drvOpen`: the administrator's prompt, mounted for the account
+    signed in), then `bringfiles.sh` listing its people and folders and bringing them in as the account's own Linux user, as `import` runs now, with no reading
+    as root. A BitLocker partition on that disk is never mounted today outside the installer's flow, so opening it here is a security choice: a pull
+    request of its own, with a fresh Claude review.
 11. **A sound check (Freebuff):** a test sound and "Did you hear it?", Yes or No; No opens 1.6.4 Part 19's checks (the output
     chosen, the card, Task Manager's sound restart) and notes it in the system report.
+    **Built (2026-12-29, task FS, branch `setup165-sound`; waits on the owner's merge).** `desktop/oobe65.js`, "Check the sound", after the time zone: the tones and the note are
+    Check this computer's (`hwcheck30.js`), the volume, the card and the restart Settings' and Task Manager's own. The answer is in the report's "Hardware check" line.
+    *The output chosen is the sound card,* which Settings keeps; its other list, "Output device", is forgotten at the next start, so it is not offered here.
 - **Tests:** the wizard through every step on all three engines (each skipped and each taken; resumed after a restart at each step;
   nothing secret kept in bd95oobe), the password rule (7 refused, 8 kept; the hint), each optional protection set up with the
   stand-ins 1.6.4 uses (a TOTP code, CanoKey, libfprint's virtual reader), the daily account made standard, the install question
@@ -755,7 +766,9 @@ section 18 the choices for the owner to overrule. The design is merged (#1583). 
 21 checks; merged, #1595). The switch and its fall-back are task CS's (merged).
 **The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21 (merged, #1628).
 **Full-screen windows and games are left alone by it** (its pull request 3, `comp165-full`, 2026-12-28; item 3): drawn straight by the X server, each monitor by itself, small windows of the desktop's own over them allowed; `comp165full_t.sh` (19 checks), `comp165_q.py` (the newest beta in QEMU); the design's
-sections 8 and 22. **With it `COMP_CORE` is 1: the compositor is in every build, off, with its row in Settings › Display on Native.** Next: LC's Part 6 item 2 (painting shortly before the refresh), and pull request 5, the copies replaced; 4 (OpenGL) once the owner's computers say it gains.
+sections 8 and 22. **With it `COMP_CORE` is 1: the compositor is in every build, off, with its row in Settings › Display on Native.** Next: LC's Part 6 item 2 (painting shortly before the refresh); 4 (OpenGL) once the owner's computers say it gains.
+**The pop-ups are see-through for real with it** (its pull request 5, the first part, `comp165-popups`, 2026-12-29): menus, the taskbar's pop-ups, notifications, dialogs, the indicator, Alt+Tab and a workspace's preview draw themselves alone, what is behind them moves on, and one for another leaves no gap;
+`comp165pop_t.sh` (14 checks), and `comppics165_t.js` with the compositor on in `comp165-check.yml`; the design's section 23. Next: the shadows, then the overview and the preview, then the magnifier.
 **Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`, follow-up `fb165-comp-pictures-fix`):** `iso/qt/native/comppics165_t.js`
 run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments). Its
 workflow YAML (`.github/workflows/comppics165-check.yml`, already in main after #1609) is in this pull request's body for the owner
@@ -1424,6 +1437,7 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    What it must match from task FT's (2026-12-27): Pause and Go on in every copy and move, with all of Part 18, item 8 c.
    From task FT's item 9 (2026-12-28): Open in Terminal after New file and after Open in new tab, there and not there as Part 18, item 9 c says, the folder given to rudolfd as
    `term/open`'s body, never in a command; the menu key and Shift+F10 open the menu of what is selected.
+   From task FT's item 10 (2026-12-28): New… under New file, with all of Part 18, item 10 b to d; a name being typed is not taken away by a change from elsewhere.
    From 7(c) (fx165-a2-refresh, 2026-12-26): rudolf-files must not walk the whole home to see what changed; it reads again the folders it
    has open (home/list, one level), never those its own fs/watch stream tells about, and takes nothing for deleted from a listing cut short.
    From 8 (fx165-a2-big, 2026-12-26): a folder of 20,000 items shows its first rows at once and scrolls to its end; only the rows in view are
@@ -1748,7 +1762,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    - Not as Excel: `c` and `r` may be names in `LET` too (Excel allows them in `LAMBDA` alone); `A1:x`, a range that ends at a name, is not read; about 600,000 steps for one formula.
 5. **Lists taken apart and put together:** `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`, `VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`,
    `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND`.
-   - **Built 2026-12-28 (branch `sheet165-lists`), waiting on the owner's merge.** All fourteen; 215 names. The rules are from Microsoft's page for each function, its examples among the 2,552 new
+   - **Done 2026-12-28 (#1643, merged).** All fourteen; 215 names. The rules are from Microsoft's page for each function, its examples among the 2,552 new
      results of `spreng_ref.py`; exceljet.net's where Microsoft says nothing (`TAKE` of more rows than there are; `TOCOL` with nothing left). `sprofp_t.js`: the window, `.RSHEET`, `.xlsx` both ways.
      LibreOffice 24.2 has none of them, so there is no second reader for the values. In Excel itself, on Native and Lite: not tried.
    - Where the sources differ or say nothing: `DROP(list,0)` is the whole list (Microsoft's page says `#CALC!`, as for `TAKE`; `DROP(list,0,1)` is how a column is dropped); `TEXTBEFORE` of an empty
@@ -1756,11 +1770,22 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      end, "to the end" means the text's beginning.
    - Found on the way, not changed: `=Z9` of an empty cell shows nothing here and is 0 in Excel, so `AVERAGE` and `COUNT` of such cells
      differ from Excel's (sums do not); in 1.6.4 stable too. Mending it shows a 0 in every sheet that has such cells: the owner's choice.
-   - **Next: item 6** (trends and statistics).
 6. **Trends and statistics:** `FORECAST` (`.LINEAR`), `TREND`, `GROWTH`, `LINEST`, `LOGEST`, `SLOPE`, `INTERCEPT`, `RSQ`, `STEYX`, `PEARSON`, `COVARIANCE.P/.S`,
    `FREQUENCY`, `MODE.MULT`, `GEOMEAN`, `HARMEAN`, `TRIMMEAN`, `AVEDEV`, `DEVSQ`, `SKEW`, `KURT`, `STANDARDIZE`, `PERCENTRANK`, `PERCENTILE.EXC`, `QUARTILE.EXC`,
    `STDEVA`, `VARA`; the distributions and tests (`NORM.*`, `T.*`, `BINOM.DIST`, `POISSON.DIST`, `EXPON.DIST`, `CHISQ.TEST`, `F.TEST`, `Z.TEST`,
    `CONFIDENCE.NORM`) with their older names.
+   - **Built 2026-12-29 (branch `sheet165-stats`), waiting on the owner's merge.** All of them with their older names, and five that go with them (`COVAR`, `SKEW.P`, `STDEVPA`, `VARPA`, `CONFIDENCE.T`): 281 names.
+     `spreng_ref.py` has 3,025 new results: straight lines and moments in exact fractions, distributions and tests by scipy, Microsoft's examples among them. LibreOffice agrees but where `spreng_lo.py` says why.
+     `sprofr_t.js`: the window, `.RSHEET`, `.xlsx` both ways. In Excel itself, on Native and Lite: not tried.
+   - How: `LINEST` and those with it work by columns at right angles (`fit`), so close columns such as x, x² and x³ keep their digits; a column that says nothing new is 0, as in Excel. The chances go by
+     Loader's and Didonato and Morris's ways (`bin`, `pois`, `gam`, `beta`). `LINEST`, `LOGEST`, `TREND`, `GROWTH`, `FREQUENCY`
+     and `MODE.MULT` are lists Excel always had, so a file need not mark them (`OLDL`).
+   - **Mended with it, in 1.6.4 stable too:** `MODE` of a list with several most common values gave the one that got there first, Excel gives the one that stands first; `CORREL` passed over a cell with an error, and took columns
+     of unequal length used for unequal; `AVERAGEA`, `MINA` and `MAXA` passed over an empty text (`=""`), which counts as 0, and over texts in a list written in the formula.
+   - Not as Excel, or not known: Microsoft's pages for about half of the functions could not be read on the day (`spreng_ref.py` names those that were), so the errors of the others are from general knowledge of Excel; which of two columns that say the same becomes 0 is not
+     documented (here the later one); a line that fits exactly has `#NUM!` for F; `POISSON.DIST` with a mean above about 200 million is `#NUM!`. Not built, in no item: `CHISQ.DIST`, `F.DIST`, `GAMMA`, `BETA`, `WEIBULL`, `LOGNORM`, `HYPGEOM`,
+     `NEGBINOM` and the inverses of `BINOM`, `CHISQ` and `F`; the owner may add them to item 8.
+   - **Next: item 7** (money).
 7. **Money:** `IPMT`, `PPMT`, `CUMIPMT`, `CUMPRINC`, `XNPV`, `XIRR`, `MIRR`, `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `DB`, `DDB`, `SYD`, `VDB`, `DOLLARDE`.
 8. **The rest, small:** `SINH`, `COSH`, `TANH` and their inverses, `SEC`, `CSC`, `COT`; `COMBIN`, `COMBINA`, `PERMUT`, `FACTDOUBLE`, `MULTINOMIAL`, `SERIESSUM`,
    `SQRTPI`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `CEILING.PRECISE`, `ISO.CEILING`; `MMULT`, `MINVERSE`, `MDETERM`, `MUNIT`; `CONVERT`, `BASE`, `DECIMAL`,
@@ -2198,7 +2223,7 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
 9. **Open in Terminal** in the right-click menu, of a folder and of the empty part of one: the Terminal in that folder. In the home the Linux terminal (Debian, where it is set up), else
    the Command Prompt; the folder's path is handed over as data, never put into a command line (a folder named `$(reboot)` or `; rm -rf` is only a name: a test for each). Where Debian does not see the
    place (a drive it was not given, the disk's own folders), the item is not there. Nothing Debian may reach is widened.
-   - a. **Built** 2026-12-28 (task FT, branch ft165-term; wants a fresh Claude session's review): `desktop/termat165.js`, its row in `files25.js`'s and `hid165.js`'s menus.
+   - a. **Merged** 2026-12-28 (#1646; read by a fresh Claude session afterwards, nothing to mend found) (task FT, branch ft165-term): `desktop/termat165.js`, its row in `files25.js`'s and `hid165.js`'s menus.
    - b. **The way of the folder:** the page's path on the disk → the body of rudolfd's `term/open` → `term_folder` (rudolfd.c: a whole path, no "." or "..", no empty name, no zero byte) and `au_term_dir` (rudolfd-users.inc: only
      the signed-in account's own folder, by either of its names; without a Linux user of its own, only the folders bound for Linux apps; else 409) → one argument of `rudolf-debian pty ID --cwd D` → `chdir()` as Debian's
      user, inside Debian. No shell, no command line and no address holds it. A folder that is gone or may not be opened: said in the terminal, without its name, and the shell is in the home folder.
@@ -2206,13 +2231,31 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
      Command Prompt, given the folder itself. Hidden folders and Wine's drive have the row only with Debian. A drive, phone, share, cloud, This disk, Start-up files, the Emu library, Recent and the Trash have none.
    - d. The Terminal that is open gets a tab more; on Native the folder is handed to the Terminal's window as JSON (`rudolf-native.c` `term_at`), so one cut short would be none.
    - e. **The keyboard's menu:** the menu key and Shift+F10 opened the empty part's menu and put the selection away; now it is the menu of what is selected (`__menuAt`, base_v24.html).
-   - f. **Found, not changed:** on Native a menu opened by the keyboard has no row lit, Chromium's the first (every menu, on main too). The Terminal's words are in English in every language.
+   - f. **Found, not changed:** on Native a menu opened by the keyboard has no row lit, Chromium's the first (every menu; mended with item 10). The Terminal's words are in English in every language.
    - g. **Choices for the owner to overrule:** the Command Prompt, and no row missing, where Debian is not set up; a tab in the open Terminal, not a window of its own; no row on the desktop's icons, the sidebar and the Emu library.
    - h. Tests: from rudolfd's request to a real bash, where the kernel says the shell is (`host/termat165_t.sh`) 63/63: `$(...)`, `` `...` ``, `;`, `|`, quotes, `*`, a leading `-`, a line break, spaces, accents, terminal
      escapes, bytes that are not UTF-8, a path of 4,052 bytes, and 18 places refused. `termat165_t.js` 23/23 (Chromium), `termat165_ci.py` 14/14 (Lite), `native/termat165_t.js` 17/17. In `xfer-check.yml`.
 10. **New, from a template** (Mint's "Create New Document", Windows' "New"). "New" in the right-click menu and beside New file: Text file, and what the installed apps make (WordPro, SpreadsheetPro,
    SlideShowPro, Paint, a script), each an empty one of its kind by the app's own code; then the files in the home's **Templates** folder, if there is one, copied under their name. "Open the Templates folder" makes it.
    No example files are shipped.
+   - a. **Built** 2026-12-28 (task FT, branch ft165-templates; writes files, so it wants a fresh Claude session's review): `desktop/newtpl165.js` (ntKit), its row "New…" under New file in `files25.js`'s menu of the
+     empty part of a folder. No request of rudolfd's is changed or added.
+   - b. **What an empty one is:** what the app itself writes for a new document with nothing in it: WordPro's `wpFile` and Paint's `ptBlank` (taken out of the two apps, which use them too), SpreadsheetPro's
+     `spToJSON(spBookNew())`, PresentPro's `ppToJSON(ppDeckNew())`, and an empty text for a Lua script. The test opens each in its app and saves it there: the same file.
+   - c. **Templates:** the folder "Templates" of the home, in any case of its letters. Files only, by name, twelve at a time ("More templates (25)…"); hidden files and folders in it are not offered. Read when the menu
+     is opened, 5 seconds at most, else the menu says so. A template is copied as Copy copies it, letter for letter. Its name is text: never markup, cut in the middle when long, characters that turn the
+     letters round taken out of what is shown.
+   - d. **Nothing is written over:** the new file gets a name of its own (`uniq`, as New file). It is chosen, its name ready to be typed. When another folder was opened meanwhile it is made where the menu was
+     opened, and that is said. Undo puts it in the Trash.
+   - e. **Mended with it:** (1) a redraw nobody asked for (the home read again a moment after a save, another window) took the field away while a name was being typed, New file's and Rename's too: it waits now
+     until the typing ends. (2) `home56.js` hdRefresh: a file written while the home was being read again was taken for one another program had deleted, and left File Explorer until the next re-read (on the disk it
+     stayed); a move from a drive that fell into that moment said "could not be saved yet" and kept the originals (xpause165_t.js 13, red once). In the same re-read, a file renamed or written here while another program's change to it was being read had its
+     old name back, or its text gone over; each is looked at again now just before it is changed. (3) In every menu a letter finds a row that has an icon. (4) On
+     Native a menu opened by the keyboard has its first row lit; Home, End, Space and letters work there as in Chromium. (5) A menu may be 88 % of the screen high, not 80: File Explorer's, one row longer, did not
+     fit at 768.
+   - f. **Choices for the owner to overrule:** "New…" is a row of the right-click menu alone (the toolbar is task FX's); a script is a Lua one; the desktop's own menu keeps its New text document; not on a drive, where New
+     file is not either; a folder in Templates is not offered; the new files' names are English in every language, as New file's is.
+   - g. Tests: `newtpl165_t.js` 27/27 (Chromium; the menu in nine languages, both sizes, light and dark), `newtpl165_ci.py` 23/23 (Lite), `native/newtpl165_t.js` 23/23. In `xfer-check.yml`.
 - **Tests** (each item with its own, on the three engines; the look against Chromium's pictures): the toggle and what stays locked;
   the sidebar's sections folded and kept; each greyed button against what is selected; the free space against `df` of the folder's disk;
   the path's buttons, Ctrl+L and each key; 20,000 items in a folder with type-to-jump.

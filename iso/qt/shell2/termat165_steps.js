@@ -24,7 +24,7 @@ const STEPS = String.raw`(function(){
  window.__ta165=async function(){const R=[],ok=(n,c,d)=>R.push([n,!!c,c?'':JSON.stringify(d===undefined?null:d).slice(0,900)]);let a,b,c;try{
   await F({reset:true,put:Object.assign({'Documents/.quiet/in/x.txt':'x','.odd $(x)/y.txt':'y'},Object.fromEntries(ODD.map(n=>['Documents/'+n+'/a.txt','a'])))});await T({installed:true,zero:true});await homeLoad();if(!CHOME)chAttach();await debStatus();localStorage.removeItem(hidK());await exp();EXPL.forEach(f=>f());
   await go(H());a=menu().map(i=>i[0]);b=menu('DOCUMENTS').map(i=>i[0]);c=menu('notes at the top.txt').map(i=>i[0]);
-  ok('1. the menu of the empty part of a folder has it after New file, of a folder after Open in new tab; a file\'s has none',LAB.test(a[2])&&/^New file/.test(a[1])&&LAB.test(b[b.indexOf('Open in new tab')+1])&&!c.some(x=>LAB.test(x)),{a,b,c});
+  ok('1. the menu of the empty part of a folder has it after New file and New…, of a folder after Open in new tab; a file\'s has none',LAB.test(a[3])&&/^New file/.test(a[1])&&a[2]=='New…'&&LAB.test(b[b.indexOf('Open in new tab')+1])&&!c.some(x=>LAB.test(x)),{a,b,c});
   a=await open('DOCUMENTS');ok('2. of a folder: the Linux terminal is asked to start in it, its name on the disk',a==ROOT()+'/Documents',a);
   a=await open();ok('3. of the empty part: the folder that is shown, here the home itself',a==ROOT(),a);
   await go(DOC());a=[];for(const n of ODD)a.push(await open(n));ok('4. a name a shell would run, cut or draw ('+ODD.length+' of them): the folder, letter for letter',a.join('\n')==ODD.map(n=>ROOT()+'/Documents/'+n).join('\n'),a);

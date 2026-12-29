@@ -1,4 +1,4 @@
-/* ===== Rudolf OS 1.6.5 (docs/plan-1.6.5.md Part 9, items 5, 6, 2, 7, 8, 9 and 3 and the frame of the items after it): the setup goes on after the first sign-in =====
+/* ===== Rudolf OS 1.6.5 (docs/plan-1.6.5.md Part 9, items 5, 6, 11, 2, 7, 8, 9 and 3 and the frame of the item after it): the setup goes on after the first sign-in =====
    The first half of the setup (a11y25.js firstRun) makes the account and ends at the sign-in screen, as before. What comes next needs
    the account signed in: its keys are open only then, and Settings' own code (otp60.js, fido61.js, fprint63.js) works on the account
    signed in, so the steps here open that code and hold no second copy of it, and no administrator's prompt or request is added or
@@ -13,6 +13,8 @@
    updates a network. The Wi-Fi is Settings' own panel in short (wifi26.js wifiPanel), what the connection reaches is noinet64.js's and
    netportal63.js's. While a network's sign-in window is open the setup stands aside for it, and comes back when it closes. The time zone is
    guessed on the computer alone (its keyboard and language; nothing asks a server where this computer is) and kept only with Next.
+   Item 11, "Check the sound": the tones, and where the answer is kept, are Check this computer's (hwcheck30.js); the volume, the sound card and the
+   restart of the sound server are Settings' and Task Manager's (osd31.js, settings25.js, tm26.js).
    Item 2, "Protect your account": an authenticator app's codes, a security key, a fingerprint; the last two only when the computer
    has what they need (a key plugged in, a reader rudolfd can use and the account's files open), looked at again every few seconds, so
    one plugged in now appears.
@@ -29,7 +31,25 @@ window.__oobe65=1;
 const OO65K='bd95oobe2';
 /* the words only the setup and the dialogs it opens show, as I18N_ROWS' (English|es|pt|fr|de|ru|zh|ja|ko). Kept here because every native
    program carries I18N_ROWS whole (sys/ui/mkui.py), and Settings has a size budget: a word a native program shows too goes there */
-const OO65_ROWS=`Connect to the internet|Conectarse a Internet|Conectar à internet|Se connecter à Internet|Mit dem Internet verbinden|Подключение к интернету|连接到互联网|インターネットに接続|인터넷에 연결
+const OO65_ROWS=`Check the sound|Comprobar el sonido|Verificar o som|Vérifier le son|Ton prüfen|Проверка звука|检查声音|サウンドの確認|소리 확인
+Press Play to hear two short tones on the speakers or headphones in use now.|Pulsa Reproducir para oír dos tonos breves en los altavoces o auriculares que se usan ahora.|Pressione Reproduzir para ouvir dois tons curtos nos alto-falantes ou fones de ouvido em uso agora.|Appuyez sur Lire pour entendre deux sons brefs dans les haut-parleurs ou le casque utilisés en ce moment.|Drücken Sie auf Wiedergabe, um zwei kurze Töne über die gerade benutzten Lautsprecher oder Kopfhörer zu hören.|Нажмите «Воспроизвести», чтобы услышать два коротких сигнала в динамиках или наушниках, которые используются сейчас.|按“播放”，在当前使用的扬声器或耳机上听两声短音。|「再生」を押すと、今使っているスピーカーまたはヘッドホンから短い音が 2 回鳴ります。|재생을 누르면 지금 사용 중인 스피커나 헤드폰에서 짧은 소리가 두 번 납니다.
+Test sound|Sonido de prueba|Som de teste|Son de test|Testton|Проверочный звук|测试声音|テスト音|테스트 소리
+Play again|Reproducir otra vez|Reproduzir de novo|Relire|Noch einmal|Повторить|再次播放|もう一度再生|다시 재생
+Did you hear it?|¿Lo has oído?|Você ouviu?|L'avez-vous entendu ?|Haben Sie ihn gehört?|Вы его слышали?|你听到了吗？|聞こえましたか？|들으셨나요?
+Yes|Sí|Sim|Oui|Ja|Да|是|はい|예
+No|No|Não|Non|Nein|Нет|否|いいえ|아니요
+The sound works.|El sonido funciona.|O som funciona.|Le son fonctionne.|Der Ton funktioniert.|Звук работает.|声音正常。|サウンドは正常です。|소리가 정상입니다.
+The sound is muted now. Turn Mute off, then play it again.|El sonido está silenciado. Desactiva Silenciar y reprodúcelo otra vez.|O som está silenciado agora. Desative Silenciar e reproduza de novo.|Le son est coupé. Désactivez Muet, puis relancez la lecture.|Der Ton ist gerade stumm. Schalten Sie Stumm aus und spielen Sie ihn noch einmal ab.|Звук сейчас выключен. Снимите флажок «Выключить звук» и воспроизведите ещё раз.|当前已静音。请取消“静音”，然后再次播放。|今はミュートになっています。「ミュート」をオフにして、もう一度再生してください。|지금 음소거되어 있습니다. 음소거를 끄고 다시 재생하세요.
+Turn the volume up, and check that the speakers are on or the headphones are plugged in. Then play it again.|Sube el volumen y comprueba que los altavoces estén encendidos o los auriculares conectados. Después reprodúcelo otra vez.|Aumente o volume e verifique se os alto-falantes estão ligados ou os fones de ouvido conectados. Depois reproduza de novo.|Augmentez le volume et vérifiez que les haut-parleurs sont allumés ou le casque branché. Puis relancez la lecture.|Stellen Sie die Lautstärke höher und prüfen Sie, ob die Lautsprecher eingeschaltet oder die Kopfhörer eingesteckt sind. Spielen Sie ihn dann noch einmal ab.|Прибавьте громкость и проверьте, включены ли динамики или подключены ли наушники. Затем воспроизведите ещё раз.|请调高音量，并检查扬声器是否已打开或耳机是否已插好，然后再次播放。|音量を上げ、スピーカーの電源が入っているか、ヘッドホンがつながっているかを確かめてから、もう一度再生してください。|볼륨을 높이고 스피커가 켜져 있는지, 헤드폰이 꽂혀 있는지 확인한 다음 다시 재생하세요.
+Play it on another sound card|Reproducirlo en otra tarjeta de sonido|Reproduzir em outra placa de som|Le lire sur une autre carte son|Auf einer anderen Soundkarte abspielen|Воспроизвести на другой звуковой карте|在其他声卡上播放|別のサウンドカードで再生する|다른 사운드 카드에서 재생
+Choose…|Elegir…|Escolher…|Choisir…|Auswählen…|Выбрать…|选择…|選択…|선택…
+Restart the sound…|Reiniciar el sonido…|Reiniciar o som…|Redémarrer le son…|Ton neu starten…|Перезапустить звук…|重新启动声音…|サウンドを再起動…|소리 다시 시작…
+The sound was restarted. Play it again.|El sonido se ha reiniciado. Reprodúcelo otra vez.|O som foi reiniciado. Reproduza de novo.|Le son a été redémarré. Relancez la lecture.|Der Ton wurde neu gestartet. Spielen Sie ihn noch einmal ab.|Звук перезапущен. Воспроизведите ещё раз.|声音已重新启动。请再次播放。|サウンドを再起動しました。もう一度再生してください。|소리를 다시 시작했습니다. 다시 재생하세요.
+If it stays silent, restart the computer after the setup. Your answer is kept for the system report in Task Manager.|Si sigue sin oírse nada, reinicia el equipo después de la configuración. Tu respuesta se guarda para el informe del sistema del Administrador de tareas.|Se continuar sem som, reinicie o computador depois da configuração. Sua resposta fica guardada para o relatório do sistema no Gerenciador de Tarefas.|S'il n'y a toujours pas de son, redémarrez l'ordinateur après la configuration. Votre réponse est conservée pour le rapport système du Gestionnaire des tâches.|Bleibt es still, starten Sie den Computer nach der Einrichtung neu. Ihre Antwort wird für den Systembericht im Task-Manager behalten.|Если звука по-прежнему нет, перезагрузите компьютер после настройки. Ваш ответ сохранён для отчёта о системе в диспетчере задач.|如果仍然没有声音，请在设置完成后重新启动电脑。你的回答会保留在任务管理器的系统报告中。|それでも音が出ない場合は、セットアップの後でコンピューターを再起動してください。回答はタスク マネージャーのシステムレポート用に保存されます。|계속 소리가 나지 않으면 설정이 끝난 뒤 컴퓨터를 다시 시작하세요. 답변은 작업 관리자의 시스템 보고서에 쓰이도록 보관됩니다.
+No sound card was found yet. Some take a moment after the start.|Aún no se ha encontrado ninguna tarjeta de sonido. Algunas tardan un momento tras el arranque.|Nenhuma placa de som foi encontrada ainda. Algumas demoram um momento depois da inicialização.|Aucune carte son n'a encore été trouvée. Certaines mettent un moment après le démarrage.|Es wurde noch keine Soundkarte gefunden. Manche brauchen nach dem Start einen Moment.|Звуковая карта пока не найдена. Некоторым нужно немного времени после запуска.|尚未找到声卡。有些声卡在启动后需要一点时间。|サウンドカードがまだ見つかりません。起動後に少し時間がかかるものもあります。|아직 사운드 카드를 찾지 못했습니다. 시작한 뒤 잠시 걸리는 것도 있습니다.
+The tones could not be played.|No se pudieron reproducir los tonos.|Não foi possível reproduzir os tons.|Les sons n'ont pas pu être lus.|Die Töne konnten nicht abgespielt werden.|Не удалось воспроизвести сигналы.|无法播放测试音。|テスト音を再生できませんでした。|테스트 소리를 재생할 수 없습니다.
+Restart Sound server?|¿Reiniciar el servidor de sonido?|Reiniciar o servidor de som?|Redémarrer le serveur de son ?|Soundserver neu starten?|Перезапустить звуковой сервер?|重新启动声音服务器？|サウンドサーバーを再起動しますか？|사운드 서버를 다시 시작할까요?
+Connect to the internet|Conectarse a Internet|Conectar à internet|Se connecter à Internet|Mit dem Internet verbinden|Подключение к интернету|连接到互联网|インターネットに接続|인터넷에 연결
 Updates, the Library and websites need the internet. You can also connect later with the network icon on the taskbar.|Las actualizaciones, la Biblioteca y los sitios web necesitan Internet. También puedes conectarte más tarde con el icono de red de la barra de tareas.|As atualizações, a Biblioteca e os sites precisam da internet. Você também pode se conectar depois pelo ícone de rede na barra de tarefas.|Les mises à jour, la Bibliothèque et les sites web ont besoin d'Internet. Vous pourrez aussi vous connecter plus tard avec l'icône réseau de la barre des tâches.|Updates, die Bibliothek und Websites brauchen das Internet. Sie können sich auch später über das Netzwerksymbol in der Taskleiste verbinden.|Обновлениям, Библиотеке и сайтам нужен интернет. Подключиться можно и позже: значок сети на панели задач.|更新、资料库和网站都需要互联网。以后也可以通过任务栏上的网络图标连接。|更新、ライブラリ、ウェブサイトにはインターネットが必要です。あとからタスクバーのネットワークアイコンで接続することもできます。|업데이트, 라이브러리, 웹사이트에는 인터넷이 필요합니다. 나중에 작업 표시줄의 네트워크 아이콘으로 연결할 수도 있습니다.
 Network cable|Cable de red|Cabo de rede|Câble réseau|Netzwerkkabel|Сетевой кабель|网线|ネットワークケーブル|네트워크 케이블
 Mobile data|Datos móviles|Dados móveis|Données mobiles|Mobile Daten|Мобильные данные|移动数据|モバイルデータ|모바일 데이터
@@ -211,6 +231,25 @@ function oo65Time(box,X){box.innerHTML=ttUi`<p id='ootq'>Is this the time where 
  const now=()=>{let v='';try{v=new Intl.DateTimeFormat(LOC(),{timeZone:s.value,weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit',hour12:!S.h24}).format(sysNow())}catch(e){}if(t.textContent!=v)t.textContent=v};
  s.onchange=()=>{now();announce(t.textContent)};X.act('Next',()=>{S.tz=s.value;applySet();secCommit('sys');X.go()});X.every(1000,now);now()}
 
+/* ---- item 11: the sound. Two tones (hwcheck30.js hwcTone) and "Did you hear it?"; the answer is kept as Check this computer keeps it, which the
+   system report has. No: what can be done here, by Settings' and Task Manager's own code: the volume, another card, the sound server
+   started again after the administrator's prompt ---- */
+function oo65Sound(box,X){box.innerHTML=ttUi`<p class='oosi'>Press Play to hear two short tones on the speakers or headphones in use now.</p><div class='oow'><div class='oowr' data-k='sound'><span class='oowi' aria-hidden='true'>🔊</span><div class='oowt'><b id='oosn'>Test sound</b></div><button class='oowb' aria-describedby='oosn'>Play</button></div></div><div class='sysv oosv' hidden><label for='oosvr'>Volume</label><input type='range' id='oosvr' min='0' max='100'><span class='svc'></span><label class='ck'><input type='checkbox'> <span>Mute</span></label></div><div class='oosq' role='group' aria-labelledby='oosqt' hidden><b id='oosqt'>Did you hear it?</b><button class='ooy'>Yes</button><button class='oon'>No</button></div><p class='oonm' role='status' tabindex='-1' hidden></p><div class='oosh' hidden><div class='ooscr' hidden><label for='oosc'>Play it on another sound card</label><select id='oosc'></select></div><button class='oosr'>Restart the sound…</button><p class='msg'>If it stays silent, restart the computer after the setup. Your answer is kept for the system report in Task Manager.</p></div>`;
+ const q=s=>box.querySelector(s),b=q('.oowb'),M=q('.oonm'),V=q('.oosv'),Q=q('.oosq'),sc=q('#oosc');let busy=false,outs=null,turn=0;
+ const say=(t,err)=>{M.hidden=!t;M.classList.toggle('err',!!err);oo65Put(M,t);if(t&&S.sr)srSpeak(T_(t))};
+ const vol=async()=>{const v=await sysVolGet();if(!X.here())return;V.hidden=v==null;sysVolUpd()};
+ const cards=async()=>{const c=(await sndCards()).outs;if(!X.here())return;const k=JSON.stringify(c.map(m=>[m[1],m[3]]));if(k===outs)return;const had=outs!=null&&outs!='[]';outs=k;
+  b.disabled=!c.length;if(!c.length)say('No sound card was found yet. Some take a moment after the start.');else if(!had)say('');
+  q('.ooscr').hidden=c.length<2;sc.replaceChildren(new Option(T_('Choose…'),''),...c.map(m=>new Option(sndCardName(m),m[1])))};
+ const play=async()=>{const me=++turn;say(SV.v!=null&&(SV.m||!SV.v)?'The sound is muted now. Turn Mute off, then play it again.':'');oo65Put(b,'Play again');Q.hidden=false;const ok=await hwcTone();if(!X.here()||me!=turn)return;
+  if(!ok)return say('The tones could not be played.',1);setTimeout(()=>{if(X.here()&&me==turn&&!Q.hidden)announce(T_('Did you hear it?'))},2500)};
+ b.onclick=play;sysVolBind(V);X.leave(hwcToneEnd);
+ q('.ooy').onclick=()=>{turn++;hwcNote('sound','pass','in the setup');Q.hidden=true;q('.oosh').hidden=true;say('The sound works.');X.took(true);X.next.focus()};
+ q('.oon').onclick=()=>{turn++;hwcNote('sound','fail','not heard, in the setup');Q.hidden=true;q('.oosh').hidden=false;X.took(true);say(SV.v!=null&&(SV.m||!SV.v)?'The sound is muted now. Turn Mute off, then play it again.':'Turn the volume up, and check that the speakers are on or the headphones are plugged in. Then play it again.');M.focus()};
+ sc.onchange=async()=>{const n=sc.value;if(!n||busy)return;busy=true;try{await sndCardSet(n);hwcToneEnd();if(X.here()){await vol();await play()}}catch(e){notify('Sound card',e.message||'',{kind:'error'})}busy=false};
+ q('.oosr').onclick=async()=>{if(busy)return;busy=true;const ok=await tmSvcRestart('sound','Sound server');busy=false;if(!X.here())return;if(!ok)return q('.oosr').focus();hwcToneEnd();say('The sound was restarted. Play it again.');b.focus();vol()};
+ b.disabled=true;X.every(3000,()=>{if(!busy&&!document.hidden)return Promise.all([cards(),SV.v==null?vol():0])});return Promise.all([cards(),vol()])}
+
 /* ---- item 2: the ways to protect the account that this computer can use now, each {k, icon, name, text, on, label, go} ---- */
 async function oo65Ways(a){const W=[{k:'app',icon:'📱',name:'Authenticator app',text:'A code from an app on your phone, asked for after your password. Write down the setup key you are shown: with it, a new phone can take over if you lose this one.',
   on:!!a.otp,label:a.otp?'':'Set up…',go:()=>otpSetup(a)}];let ask=false;
@@ -292,9 +331,10 @@ function oo65Daily(box,X){let shown=null,busy=false;
 /* the steps, in order: {k: its name, kept; t: its heading; draw(box, X); when(): only then (it must not change during the setup)}. The everyday account
    stays the last: what comes before it is the administrator's. X: acct, next (the button), here() (still on the screen),
    took(yes) (something is set up: the button goes on instead of Skip), act(label, f) (the button does f instead, with a Skip beside it;
-   no label: as before), go() (the next step), wait(yes) (its buttons wait), every(ms, f) (until the page is left) */
+   no label: as before), go() (the next step), wait(yes) (its buttons wait), every(ms, f) (until the page is left),
+   leave(f) (as it is left) */
 const oo65RD=()=>!!(typeof RD!='undefined'&&RD);
-const OO65=[{k:'net',t:'Connect to the internet',when:oo65RD,draw:oo65Net},{k:'time',t:'Your time zone',when:oo65RD,draw:oo65Time},{k:'protect',t:'Protect your account',draw:oo65Protect},{k:'updates',t:'Updates',when:oo65RD,draw:oo65Updates},{k:'privacy',t:'Privacy on websites',when:oo65RD,draw:oo65Privacy},{k:'engine',t:'A lighter desktop',when:()=>OO65F.low,draw:oo65Engine},{k:'daily',t:'An everyday account',draw:oo65Daily}];
+const OO65=[{k:'net',t:'Connect to the internet',when:oo65RD,draw:oo65Net},{k:'time',t:'Your time zone',when:oo65RD,draw:oo65Time},{k:'sound',t:'Check the sound',when:oo65RD,draw:oo65Sound},{k:'protect',t:'Protect your account',draw:oo65Protect},{k:'updates',t:'Updates',when:oo65RD,draw:oo65Updates},{k:'privacy',t:'Privacy on websites',when:oo65RD,draw:oo65Privacy},{k:'engine',t:'A lighter desktop',when:()=>OO65F.low,draw:oo65Engine},{k:'daily',t:'An everyday account',draw:oo65Daily}];
 /* the last step taken or skipped: over. With a standard account made, that one is first from now on, and the sign-in screen is for it */
 async function oo65End(){oo65Done();oo65Close();const d=oo65DailyOf();if(!d)return;
  /* (the everyday account begins with what was chosen here, the time zone and the privacy on websites: a sign-in would start its fingerprinting
@@ -305,7 +345,7 @@ async function oo65End(){oo65Done();oo65Close();const d=oo65DailyOf();if(!d)retu
 let OO65UI=null;
 function oo65Close(){if(OO65UI){OO65UI.end();OO65UI.o.remove();OO65UI=null}}
 function oo65Show(a,from){oo65Close();const o=document.createElement('div');o.id='oobe';o.className='oo65';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','oo65t');
- const L=oo65List();let i=Math.max(0,L.findIndex(s=>s.k==from)),timers=[],turn=0;const end=()=>{turn++;timers.forEach(clearInterval);timers=[]};
+ const L=oo65List();let i=Math.max(0,L.findIndex(s=>s.k==from)),timers=[],left=[],turn=0;const end=()=>{turn++;timers.forEach(clearInterval);timers=[];left.splice(0).forEach(f=>f())};
  const draw=()=>{end();const s=L[i],me=turn,last=i==L.length-1;svj(OO65K,{id:a.id,step:s.k});
   o.innerHTML=ttUi`<div class='oobox'><div class='oostep'></div><h2 id='oo65t' tabindex='-1'></h2><div class='oob'></div><div class='rmrow'>${i?ttUi`<button class='bk'>Back</button>`:''}<button class='nx pri'>Skip</button></div></div>`;
   const q=x=>o.querySelector(x),n=q('.nx');q('.oostep').textContent=ooStepText(5+i+1,5+L.length);q('h2').textContent=s.t;
@@ -313,7 +353,7 @@ function oo65Show(a,from){oo65Close();const o=document.createElement('div');o.id
   let act=null,took=false;const go=()=>{if(last)return oo65End();i++;draw()},say=()=>{const t=act?act.t:!took?'Skip':last?'Finish':'Next';if(n.dataset.t!=t){n.dataset.t=t;n.textContent=t}
    let k=q('.sk');if(act&&!k){k=document.createElement('button');k.className='sk';k.textContent='Skip';k.onclick=go;n.before(k)}else if(!act&&k){if(k==document.activeElement)n.focus();k.remove()}};
   n.onclick=()=>act?act.f():go();
-  const X={acct:a,next:n,here:()=>turn==me&&document.body.contains(o),took:y=>{took=!!y;say()},act:(t,f)=>{act=t?{t,f}:null;say()},go,wait:y=>q('.rmrow').querySelectorAll('button').forEach(b=>b.disabled=!!y),every:(ms,f)=>timers.push(setInterval(()=>{Promise.resolve(f()).catch(()=>{})},ms))};
+  const X={acct:a,next:n,here:()=>turn==me&&document.body.contains(o),took:y=>{took=!!y;say()},act:(t,f)=>{act=t?{t,f}:null;say()},go,wait:y=>q('.rmrow').querySelectorAll('button').forEach(b=>b.disabled=!!y),leave:f=>left.push(f),every:(ms,f)=>timers.push(setInterval(()=>{Promise.resolve(f()).catch(()=>{})},ms))};
   Promise.resolve(s.draw(q('.oob'),X)).catch(e=>console.warn('oobe65',e));
   if(!document.querySelector('.rmodal,#lockov'))q('h2').focus()};
  /* (the keys stay in the setup: Tab goes round its own controls, Enter is a button's own) */

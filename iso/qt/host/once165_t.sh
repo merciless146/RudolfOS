@@ -52,7 +52,9 @@ click $(hit vol); w8 '[ -n "$(btn range)" ]' 80; RNG=$(btn range); away
 for ms in ${ONCE165_SLOW:-0 30 250}; do slow '{"*":'$ms'}'; nap 1; echo "# every answer $ms ms late"; python3 $T/run.py $HERE/fixtures $D $T/latprobe $T/t$ms.json ${ONCE165_N:-20} ${ONCE165_ROUNDS:-2} $RNG; done
 slow '{}'; [ -n "$ONCE165_OUTSIDE" ] && exit 0
 J() { python3 -c "import json;a=json.load(open('$T/t0.json'));b=json.load(open('$T/t250.json'));print($1)"; }
-ok "2. with every answer 250 ms late the pop-ups open and the slider moves as quickly as before (the middle one within 10 ms), none missed" "$(J "int(len(b)==4 and all(y['n'] and not y['missed'] and y['first_ms']['p50']<=x['first_ms']['p50']+10 for x,y in zip(a,b)))")" "$(J "[(d['name'],d['n'],d['missed'],d.get('first_ms')) for d in b]")"
+# (quick settings' first pixels are seen at about 20 ms or, with its opening effect, at about 145, on any build: its middle one is the one or the other by
+#  chance (run 52491268050: 28 with answers at once, 141 late). Its slow ones are always the effect's, and an answer waited for would show in them)
+ok "2. with every answer 250 ms late the pop-ups open and the slider moves as quickly as before (the middle one within 10 ms; quick settings' 95th of 100), none missed" "$(J "int(len(b)==4 and all(y['n'] and not y['missed'] and y['first_ms'][k]<=x['first_ms'][k]+10 for x,y in zip(a,b) for k in ['p95' if x['name']=='pop-quick' else 'p50']))")" "$(J "[(d['name'],d['n'],d['missed'],d.get('first_ms')) for d in b]")"
 nap 6; HB=$(grep -E '^held [A-Z]*:/api/(volume|mobile|vpn|net|info|brightness|bootmenu|share)' $D/lat)
 ok "3. the drawing thread itself waited for none of those questions, but for the first ones as it started" "$(echo "$HB" | awk '$3 > 2 {b = 1} END {print b ? 0 : 1}')" "$HB"
 # ---- the volume

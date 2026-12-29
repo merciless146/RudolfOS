@@ -19,7 +19,7 @@ const STEPS = String.raw`(function(){
  const exp=async()=>{if(X&&X.el.isConnected)return X;X=typeof OA=='object'&&OA.main&&OA.main.app=='explorer'?OA.main:explorer(homePath());X.openRemote({dev:'btstick',root:D,path:D,label:'STICK'});
   if(!await until(()=>X.body.querySelector('tr[data-k="R:a.txt"]'),10000)){X.openRemote({dev:'btstick',root:D,path:D,label:'STICK'});await until(()=>X.body.querySelector('tr[data-k="R:a.txt"]'),10000)}return X};
  window.__bt164win=()=>X;
- const menu=async names=>{await exp();const rs=names.map(n=>X.body.querySelector('tr[data-k="R:'+n+'"]'));rs[0].click();for(const r of rs.slice(1))r.dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:true}));
+ const menu=async names=>{await exp();await until(()=>names.every(n=>X.body.querySelector('tr[data-k="R:'+n+'"]')));const rs=names.map(n=>X.body.querySelector('tr[data-k="R:'+n+'"]'));rs[0].click();for(const r of rs.slice(1))r.dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:true}));
   const o=cmenu;let got=null;cmenu=function(x,y,items){got=items;cmenu=o;return document.createElement('div')};const b=rs[0].getBoundingClientRect();
   rs[0].dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:b.left+30,clientY:b.top+5}));cmenu=o;return(got||[]).find(i=>i&&i[0]=='Send to Bluetooth device…')};
  const sendW=()=>wins.find(w=>w.__btfs&&w.el.isConnected),trW=()=>wins.find(w=>w.__btf&&w.el.isConnected);

@@ -11,6 +11,11 @@
 /* the installed system release (rudolf-update status: current = the release running; booted = slot a, b or the disc) */
 const tmRel = up => { if (!up || !up.current) return ''; const c = up.current, ch = (String(up.url || '').match(/\/(stable|beta)\/?$/) || [])[1];
   return [c.version, c.serial && 'serial ' + c.serial, ch && ch + ' channel', up.booted == 'disc' ? 'from the disc' : up.booted && 'slot ' + up.booted + (up.trying ? ' (trial start)' : '')].filter(Boolean).join(' · '); };
+/* a service started again after the administrator's prompt (the Hardware tab's buttons; the setup's sound check, oobe65.js): whether it was */
+async function tmSvcRestart(name, label) {
+  if (!(await elevate('Restart ' + label + '?'))) return false;
+  try { await rdPost('service/restart?name=' + name); return true } catch (e) { notify('Could not restart ' + label, e.message, {kind: 'error'}); return false }
+}
 const TM_KIND = {desktop: 'Desktop', web: 'Web pages (desktop and Oracle tabs)', gpu: 'Graphics', network: 'Network', audio: 'Sound', chromium: 'Browser helpers',
   webwindow: 'Browser window for sign-in sites', app: 'Apps', system: 'System services', kernel: 'Kernel'};
 const TM_ORDER = ['desktop', 'web', 'gpu', 'network', 'audio', 'chromium', 'webwindow', 'app', 'system', 'kernel'];
@@ -106,9 +111,7 @@ function taskmgr26() {
     catch (e) { notify('Could not end ' + p.name, e.message, {kind: 'error'}) }
   }
   async function restartSvc(name, label) {
-    if (!(await elevate('Restart ' + label + '?'))) return;
-    try { await rdPost('service/restart?name=' + name); notify(label, 'Started again.', {toast: 3000}); setTimeout(() => getSys(true).then(() => draw()), 1500) }
-    catch (e) { notify('Could not restart ' + label, e.message, {kind: 'error'}) }
+    if (await tmSvcRestart(name, label)) { notify(label, 'Started again.', {toast: 3000}); setTimeout(() => getSys(true).then(() => draw()), 1500) }
   }
 
   function drawApps() {

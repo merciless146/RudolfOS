@@ -52,10 +52,15 @@ prog p1 $T/eye win 200 120 700 500 336699 900; prog p2 $T/eye win 600 300 800 60
 # same NAME: the screen as it stands with the compositor (NAME-with), without it, and with it again
 early() { while [ $(date +%-S) -gt 25 ] || [ $(date +%-S) -lt 7 ]; do nap 1; done; }   # (the taskbar's clock says the same minute in the pictures compared; it is looked at every 5 s)
 same() { early; nap 0.6; shot $1-with; off; shot $1-without; on; nap 0.6; shot $1-again; a=$(diff_ $1-with $1-without); b=$(diff_ $1-again $1-without); }
+# ...with a pop-up of the desktop's there, opened by $2 and closed by $3 each time: with the compositor it is a see-through window, without it one over a copy, and it closes when that changes.
+# What is not of it is the same point for point; in its shadow, mixed in another order, a point may be a little off (0.8 %; comp165pop_t.sh has all kinds of them). Without the taskbar: its button lies under the pointer
+near() { for i in $1 $2; do convert $K/$i.png -crop 1920x1034+0+0 +repage $K/near-$i.png; done; compare -metric AE -fuzz 0.8% $K/near-$1.png $K/near-$2.png null: 2>&1 | awk '{printf "%.0f", $1}'; }
+sameo() { early; nap 0.6; shot $1-with; $3; nap 0.5; off; $2; nap 0.7; shot $1-without; $3; on; $2; nap 0.7; shot $1-again; $3; nap 0.5; a=$(near $1-with $1-without); b=$(near $1-again $1-without); }
+o_m() { xdotool mousemove 60 400 click 3; w8 'grep -q "^cm " $D/state' 10; }; c_m() { xdotool key Escape; }; o_f() { xdotool mousemove $(hit vol) click 1; w8 'grep -q "^flybtn\|^fly " $D/state' 30; }; c_f() { xdotool mousemove 1700 600 click 1; }
 same windows; ok "3. two windows and a round one: the same screen with it and without it, point for point" "$([ "$a $b" = "0 0" ] && echo 1)" "$a $b"
-xdotool mousemove 60 400 click 3; w8 'grep -q "^cm " $D/state' 30; nap 0.5; shot menu-with; m=$(diff_ menu-with windows-with); same menu; xdotool key Escape; nap 0.5
+xdotool mousemove 60 400 click 3; w8 'grep -q "^cm " $D/state' 30; nap 0.5; shot menu-with; m=$(diff_ menu-with windows-with); sameo menu o_m c_m
 ok "4. ...with a menu open over the desktop" "$([ "$a $b" = "0 0" ] && [ "$m" -gt 5000 ] && echo 1)" "$a $b (the menu itself $m)"
-xdotool mousemove $(hit vol) click 1; w8 'grep -q "^flybtn\|^fly " $D/state' 30; nap 1; same fly; m=$(diff_ fly-with windows-with); xdotool mousemove 1700 600 click 1; nap 0.7
+xdotool mousemove $(hit vol) click 1; w8 'grep -q "^flybtn\|^fly " $D/state' 30; nap 1; sameo fly o_f c_f; m=$(diff_ fly-with windows-with)
 ok "5. ...with the volume's pop-up" "$([ "$a $b" = "0 0" ] && [ "$m" -gt 5000 ] && echo 1)" "$a $b (the pop-up itself $m)"
 early; xdotool mousemove 1700 500; nap 0.5; shot before-ov; xdotool key super+Tab; nap 1.5; shot ov-with; xdotool key Escape; nap 1; shot after-ov; off; xdotool key super+Tab; nap 1.5; shot ov-without; xdotool key Escape; nap 1; on
 ok "6. the overview: the same, and the same screen again after it" "$([ "$(diff_ ov-with ov-without)" = 0 ] && [ "$(diff_ before-ov after-ov)" = 0 ] && [ "$(diff_ ov-with before-ov)" -gt 50000 ] && echo 1)" "$(diff_ ov-with ov-without) $(diff_ before-ov after-ov) $(diff_ ov-with before-ov)"

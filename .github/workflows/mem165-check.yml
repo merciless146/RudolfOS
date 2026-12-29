@@ -1,0 +1,65 @@
+name: Memory short
+# 1.6.5 (docs/plan-1.6.5.md Part 6, item 6; the numbers are kept in docs/latency-1.6.5.md): the native desktop when other programs use up the memory:
+#   - host: who the kernel is told to end last (memlast165_t.sh; it needs a real kernel and root), and the memory guard's older tests;
+#   - memory: the newest beta's native desktop in QEMU, 3.4 GB, filled with programs smaller than the desktop until the kernel ends some, with the
+#     release's memory guard three times, then this tree's (lag165_q.py, part "memory"; mem165.py). The same part times the desktop while the memory is
+#     short, for a change of the compressed swap against another (LAG165_WAYS, LAG165_TURNS; LAG165_KERNEL for a kernel of testkernel.sh).
+# Nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['lag165-*']
+    paths: ['iso/qt/sb/mem165.py', 'iso/qt/host/memlast165_t.sh', '.github/workflows/mem165-check.yml']
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['iso/qt/sb/mem165.py', 'iso/qt/host/memlast165_t.sh', 'iso/sys/rudolf-memguard.c', '.github/workflows/mem165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Who the kernel ends last (memlast165_t.sh), and the memory guard's other rules
+        run: |
+          sudo sh iso/qt/host/memlast165_t.sh
+          for t in memdesk60 memapps57 memthrash58 memwarn59 memapps; do echo "== $t"; sh iso/qt/host/${t}_t.sh || exit 1; done
+  memory:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs python3-cryptography python3-pil bzip2 squashfs-tools libxtst-dev libxi-dev >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+          Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
+          for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
+          bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
+          echo "QEMU=$Q" >> $GITHUB_ENV; mkdir -p parts fix && cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/
+          gcc -O2 -static -o fix/latprobe iso/qt/host/fixtures/latprobe.c -lXtst -lXi -lXext -lX11 -lxcb -lXau -lXdmcp 2>/dev/null
+          gcc -O2 -static -o fix/load165 iso/qt/host/fixtures/load165.c; gcc -O2 -static -o fix/kload iso/qt/sb/k161/kload.c; gcc -O2 -w -static -o fix/rudolf-memguard iso/sys/rudolf-memguard.c; ls -la fix
+      - name: The release's layers, as they are
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages; S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p'); mkdir -p rel
+          for i in 1 2 3; do gh release download "r$S" -D rel --clobber -p vmlinuz -p base.sfs -p chromium.sfs -p desktop.sfs -p modules.sfs && break; sleep $((i * 20)); done
+          git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; echo "::notice title=Memory short::release $S"
+      - name: The memory short (lag165_q.py, part memory)
+        run: |
+          mkdir -p run && cd run && sudo -E env SB_PARTS=$PWD/../parts QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} LAG165_FIX=$PWD/../fix \
+            LAG165_PART=memory LAG165_TURNS=0 LAG165_FILL='before before before this this this' python3 ../iso/qt/sb/lag165_q.py ../rel
+      - if: always()
+        name: The numbers
+        run: |
+          [ -f run/lag165.txt ] || exit 0
+          { echo '### The memory used up'; echo '```'; grep -E ' (PASS|FAIL) | \| |\] fill ' run/lag165.txt | tail -40 | sed 's/^\[ *[0-9]*s\] //'; echo '```'; } >> $GITHUB_STEP_SUMMARY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'mem165', retention-days: 30, path: "run/lag165.txt\nrun/lag165-qemu*.json\nrun/l165*/qemu.log\nrun/l165*/*.png"}

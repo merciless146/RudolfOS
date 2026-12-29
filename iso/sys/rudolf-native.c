@@ -461,6 +461,18 @@ static GdkPixbuf *screen_copy(int x, int y, int w, int h)
 		if (x1 > x0 && y1 > y0) gdk_pixbuf_copy_area(st->bg, x0 - st->x, y0 - st->y, x1 - x0, y1 - y0, pb, x0 - x, y0 - y); }
 	return pb;
 }
+/* (1.6.5 Part 11: with the compositor a pop-up W is a see-through window that draws itself alone, and what is behind it is behind it: no copy.
+   pop_bg: that copy, or none, before W is shown; OVER: W may lie over a game. pop_see: W is such a window. pop_swap: one goes, and another may
+   come in the same turn: the screen follows once both are done. All of it native-comp.inc's; without a compositor, as it was) */
+#if COMP_CORE && !defined(COMP_STANDIN)
+#define pop_bg(w, over, x, y, wd, ht) (comp_pop(w, over) ? NULL : screen_copy(x, y, wd, ht))
+#define pop_see(w) comp_see(w)
+#define pop_swap() comp_swap()
+#else
+#define pop_bg(w, over, x, y, wd, ht) screen_copy(x, y, wd, ht)
+#define pop_see(w) 0
+#define pop_swap() ((void)0)
+#endif
 
 /* ------------------------------------------------------------------ the wallpaper */
 static cairo_surface_t *DESKC; static int DESKD;   /* (the desktop as drawn, and whether to draw it again) */
@@ -3810,7 +3822,7 @@ static void im_realize(GtkWidget *w, gpointer im) { gtk_im_context_set_client_wi
 /* (the page's html.dark, themeApply: the dark theme for the shell's parts unless turned off, when it is dark: dynResolve's mode) */
 static int menu_dark(void) { return S.darkui && is_dark(); }
 static void srch_later(void);
-static void menu_hide(void) { if (MENU && gtk_widget_get_visible(MENU)) { gtk_widget_hide(MENU); pop_gone(MBG, MX, MY); lp_menu_closed(MENU, MBX * Z, MBY * Z, MBW * Z, MBH * Z); } MHOV = -1; if (MCARET_T) { g_source_remove(MCARET_T); MCARET_T = 0; } srch_later(); state_write(); }
+static void menu_hide(void) { if (MENU && gtk_widget_get_visible(MENU)) { pop_swap(); gtk_widget_hide(MENU); pop_gone(MBG, MX, MY); lp_menu_closed(MENU, MBX * Z, MBY * Z, MBW * Z, MBH * Z); } MHOV = -1; if (MCARET_T) { g_source_remove(MCARET_T); MCARET_T = 0; } srch_later(); state_write(); }
 static double menu_layout(cairo_t *cr);
 /* (the rows' places without the window: before it opens, and when the catalogue comes again while it is open) */
 static void menu_lay(void) { cairo_surface_t *t = cairo_image_surface_create(CAIRO_FORMAT_A8, 1, 1); cairo_t *c = cairo_create(t); MCONT = menu_layout(c) + 75; cairo_destroy(c); cairo_surface_destroy(t); }
@@ -4146,7 +4158,7 @@ static void menu_toggle(void)
 	/* the window: the menu and its shadow's room (32 px around, 12 px lower), on the screen */
 	int x0 = (int)floor((MBX - 32) * Z), y0 = (int)floor((MBY - 20) * Z), x1 = (int)ceil((MBX + MBW + 32) * Z), y1 = (int)ceil((MBY + MBH + 44) * Z);
 	MX = MAX(mlx, x0); MY = MAX(mty + TOPRES, y0); MW = MIN(mrx, x1) - MX; MH = MIN(top || tb_side() ? mby : mby - BARH, y1) - MY;
-	if (MBG) g_object_unref(MBG); MBG = screen_copy(MX, MY, MW, MH);
+	if (MBG) g_object_unref(MBG); MBG = pop_bg(MENU, 0, MX, MY, MW, MH);
 	gtk_window_resize(GTK_WINDOW(MENU), MW, MH); gtk_widget_set_size_request(MAREA, MW, MH); gtk_window_move(GTK_WINDOW(MENU), MX, MY);
 	if (LAT_ON) { gtk_widget_realize(MENU); lat_menu(); }   /* (1.6.5 Part 6, item 1) */
 	caret_restart(); gtk_widget_show_all(MENU); gtk_window_present(GTK_WINDOW(MENU)); gtk_widget_grab_focus(MAREA); wm_restack();
@@ -4253,7 +4265,7 @@ static void power_dialog(void)
 		g_signal_connect(PWRA, "motion-notify-event", G_CALLBACK(pwr_motion), NULL); g_signal_connect(PWR, "key-press-event", G_CALLBACK(pwr_key), NULL);
 		g_signal_connect(PWR, "delete-event", G_CALLBACK(gtk_widget_hide_on_delete), NULL); }
 	pwr_rows(); menu_hide(); fl_close();
-	if (PWRBG) g_object_unref(PWRBG); PWRBG = screen_copy(0, 0, SW, SH);
+	if (PWRBG) g_object_unref(PWRBG); PWRBG = pop_bg(PWR, 0, 0, 0, SW, SH);
 	PWRF = 0; PWRH = -1; gtk_window_move(GTK_WINDOW(PWR), 0, 0); gtk_window_resize(GTK_WINDOW(PWR), SW, SH); gtk_widget_set_size_request(PWRA, SW, SH);
 	gtk_widget_show_all(PWR); gtk_window_present(GTK_WINDOW(PWR)); gtk_widget_grab_focus(PWRA); wm_restack();
 	GdkWindow *gw = gtk_widget_get_window(PWR); if (gw) gdk_window_focus(gw, GDK_CURRENT_TIME);
@@ -4558,7 +4570,7 @@ static void accounts_load(void)
 		jstr(o, "id", c->id, sizeof c->id); jstr(o, "n", c->n, sizeof c->n); jstr(o, "r", c->r, sizeof c->r); c->key = jbool(o, "key"); c->old = jbool(o, "old");  }
 	 jfree(v);
 }
-static void cm_close(void); static void fl_close(void); static void lock_ends(void); static void fl_forget(void); static int FLK;
+static void cm_close(void); static void fl_close(void); static void dg_close(void); static void lock_ends(void); static void fl_forget(void); static int FLK;
 /* ---- 1.6.5 (docs/plan-1.6.5.md Part 11, docs/compositor-1.6.5.md section 19): the lock screen stays over everything, and keeps the keyboard. The programs' own
    windows are kept out of sight while it is up (wm_manage, wm_focus). A window that asks no window manager (a menu's or a tooltip's kind) cannot be kept from
    being shown, but it is put under the lock screen as soon as X tells of it, and the keyboard is taken back from it */
@@ -4602,7 +4614,7 @@ static void signin_show(int lock)
 	if (!SIGN) { signin_make(); g_signal_connect(SIGN, "focus-out-event", G_CALLBACK(lock_focus_out), NULL); }
 	/* (1.6.5) a pop-up, a menu, the overview or Alt+Tab open when it locks by itself: closed. They hold the keyboard and the mouse: under the
 	   lock screen the password went to them, and a click there was theirs */
-	if (FLK) fl_close(); cm_close(); lock_ends();
+	if (FLK) fl_close(); cm_close(); dg_close(); lock_ends();   /* (dg_close: a new name being typed; what was typed of it goes, not the password into it) */
 	sn_code_off();   /* (1.6.0: a new sign-in starts at the password) */
 	SIGN_LOCK = lock; LOCKED = lock; comp_lock(); mic_away(); menu_hide(); if (PWR) gtk_widget_hide(PWR); vk_sync();   /* (1.6.0: not the on-screen keyboard over the lock screen) */
 	if (WM_OK) wm_hide_all(1); else if (lock) { for (GList *l = WINS; l; l = l->next) gtk_widget_hide(((AppWin *)l->data)->win); }
@@ -4873,7 +4885,7 @@ static int cm_at(double px, double py)
 	for (int i = 0; i < NCMI; i++) { double h = cm_row_h(&CMIT[i]); if (!CMIT[i].sep && y >= ry && y < ry + h) return i; ry += h; }
 	return -1;
 }
-static void cm_close(void) { if (CMWIN && gtk_widget_get_visible(CMWIN)) { gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default())); gtk_widget_hide(CMWIN); pop_gone(CMBG, CMWX, CMWY); } if (CMBG) { g_object_unref(CMBG); CMBG = NULL; } CMHOV = -1; state_write(); }
+static void cm_close(void) { if (CMWIN && gtk_widget_get_visible(CMWIN)) { gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default())); pop_swap(); gtk_widget_hide(CMWIN); pop_gone(CMBG, CMWX, CMWY); } if (CMBG) { g_object_unref(CMBG); CMBG = NULL; } CMHOV = -1; state_write(); }
 /* (1.6.3 Part 8, item 6, "the desktop right-click menu does not disappear if clicked outside of while open on Native") the menu's grab
    leaves the desktop's own windows their presses (owner events, so a right-click elsewhere opens the next menu at once), and so a press on
    the desktop, the taskbar or a window's frame never came to cm_press: closed here, from the X filter, for a press on any window but the
@@ -4931,13 +4943,19 @@ static gboolean cm_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 	if (x < CMX || x >= CMX + CMBW || y < CMY || y >= CMY + CMBH) { cm_close(); return TRUE; }   /* (a click elsewhere closes it, as the page's) */
 	if (e->button == 1) { int i = cm_at(e->x, e->y); if (i >= 0 && i < NCMI && !CMIT[i].sep) snd_click(); cm_choose(i); } return TRUE;   /* (.ctx div: a click sounds, as Standard's) */
 }
+static void cm_first(void) { for (int i = 0; i < NCMI; i++) if (!CMIT[i].sep && !CMIT[i].dis) { CMHOV = i; break; } gtk_widget_queue_draw(CMAREA); }
 static gboolean cm_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 {
 	(void)w; (void)d;
 	if (e->keyval == GDK_KEY_Escape) { cm_close(); return TRUE; }
 	if (e->keyval == GDK_KEY_Down || e->keyval == GDK_KEY_Up) { int s = e->keyval == GDK_KEY_Down ? 1 : -1, i = CMHOV;
 		for (int k = 0; k < NCMI; k++) { i = (i + s + NCMI) % NCMI; if (!CMIT[i].sep && !CMIT[i].dis) break; } CMHOV = i; gtk_widget_queue_draw(CMAREA); return TRUE; }
-	if (e->keyval == GDK_KEY_Return || e->keyval == GDK_KEY_KP_Enter) { cm_choose(CMHOV); return TRUE; }
+	if (e->keyval == GDK_KEY_Return || e->keyval == GDK_KEY_KP_Enter || e->keyval == GDK_KEY_space) { cm_choose(CMHOV); return TRUE; }
+	/* (1.6.5 Part 18, item 10: as the page's cmenu: Home, End, and a letter for the next row whose words begin with it, round again) */
+	if (e->keyval == GDK_KEY_Home) { cm_first(); return TRUE; }
+	if (e->keyval == GDK_KEY_End) { for (int i = NCMI - 1; i >= 0; i--) if (!CMIT[i].sep && !CMIT[i].dis) { CMHOV = i; break; } gtk_widget_queue_draw(CMAREA); return TRUE; }
+	gunichar u = e->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK) ? 0 : g_unichar_tolower(gdk_keyval_to_unicode(e->keyval));
+	if (u) for (int k = 1; k <= NCMI; k++) { int i = (CMHOV < 0 ? k - 1 : CMHOV + k) % NCMI; if (CMIT[i].sep || CMIT[i].dis || !g_utf8_validate(CMIT[i].label, -1, NULL) || g_unichar_tolower(g_utf8_get_char(CMIT[i].label)) != u) continue; CMHOV = i; gtk_widget_queue_draw(CMAREA); break; }
 	return TRUE;
 }
 /* the menu at the pointer (X, Y: the screen's pixels), kept on the screen */
@@ -4959,9 +4977,11 @@ static void cm_open(double px, double py, const char *title, const CMI *items, i
 	/* (the window: the box and its shadow; what is behind copied, there being no compositor) */
 	CMX += cox / Z; CMY += coy / Z;
 	int x0 = (int)fmax(cox, floor((CMX - 30) * Z)), y0 = (int)fmax(coy, floor((CMY - 30) * Z)), x1 = (int)fmin(cox + vw * Z, ceil((CMX + CMBW + 30) * Z)), y1 = (int)fmin(coy + vh * Z, ceil((CMY + CMBH + 50) * Z));
-	CMWX = x0; CMWY = y0; CMBG = screen_copy(x0, y0, x1 - x0, y1 - y0);
+	CMWX = x0; CMWY = y0; CMBG = pop_bg(CMWIN, 0, x0, y0, x1 - x0, y1 - y0);
 	gtk_widget_set_size_request(CMAREA, x1 - x0, y1 - y0); gtk_window_resize(GTK_WINDOW(CMWIN), x1 - x0, y1 - y0); gtk_window_move(GTK_WINDOW(CMWIN), x0, y0);
 	CMHOV = -1; gtk_widget_show_all(CMWIN); XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), GDK_WINDOW_XID(gtk_widget_get_window(CMWIN)));
+	/* (see-through: its shadow takes no press, as the page's: a right-click just beside it opens the next menu there) */
+	if (pop_see(CMWIN)) { cairo_rectangle_int_t r = { (int)floor(CMX * Z) - x0, (int)floor(CMY * Z) - y0, (int)ceil(CMBW * Z), (int)ceil(CMBH * Z) }; cairo_region_t *g = cairo_region_create_rectangle(&r); gdk_window_input_shape_combine_region(gtk_widget_get_window(CMWIN), g, 0, 0); cairo_region_destroy(g); }
 	seat_grab(CMWIN, TRUE);   /* (as the pop-ups': once the menu is on the screen) */
 	{ double bx = CMX * Z, by = CMY * Z, bw = CMBW * Z, bh = CMBH * Z; int right = px > bx + bw / 2, below = py > by + bh / 2;
 	  lp_menu_open(CMWIN, CMWX, CMWY, LP_CTX, bx, by, bw, bh, px, py, below ? (right ? 2 : 3) : (right ? 1 : 0)); }   /* (Part 17b: from its corner at the pointer) */
@@ -5159,12 +5179,13 @@ static gboolean dg_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 }
 static void dg_open(int kind)
 {
+	if (lock_on()) return;   /* (asked for just before it locked, answered after: it takes the keyboard) */
 	if (!DGWIN) { DGWIN = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(DGWIN), "Dialog"); DGAREA = gtk_drawing_area_new(); gtk_widget_set_can_focus(DGAREA, TRUE);
 		gtk_widget_add_events(DGAREA, GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK | GDK_KEY_PRESS_MASK); gtk_container_add(GTK_CONTAINER(DGWIN), DGAREA);
 		g_signal_connect(DGAREA, "draw", G_CALLBACK(dg_draw), NULL); g_signal_connect(DGAREA, "motion-notify-event", G_CALLBACK(dg_motion), NULL);
 		g_signal_connect(DGAREA, "button-press-event", G_CALLBACK(dg_press), NULL); g_signal_connect(DGAREA, "key-press-event", G_CALLBACK(dg_key), NULL);
 		DGIM = gtk_im_multicontext_new(); g_signal_connect(DGIM, "commit", G_CALLBACK(dg_commit), NULL); g_signal_connect(DGAREA, "realize", G_CALLBACK(im_realize), DGIM); }
-	cm_close(); if (DGBG) g_object_unref(DGBG); DGBG = screen_copy(0, 0, SW, SH);
+	cm_close(); if (DGBG) g_object_unref(DGBG); DGBG = pop_bg(DGWIN, 0, 0, 0, SW, SH);
 	DGK = kind; DGHOV = -1; DGFOC = 0; DGALW = 0; DGBUSY = 0; DGMSG[0] = 0; DGCARET = 1;
 	gtk_widget_set_size_request(DGAREA, SW, SH); gtk_window_resize(GTK_WINDOW(DGWIN), SW, SH); gtk_window_move(GTK_WINDOW(DGWIN), 0, 0);
 	gtk_widget_show_all(DGWIN); XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), GDK_WINDOW_XID(gtk_widget_get_window(DGWIN)));
@@ -7215,6 +7236,7 @@ static void ctx_msg(AppWin *a, JSCValue *v)
 	jfree(top);
 	int cx = mon_ox(c) + (c->full ? 0 : c->x + BW), cy = mon_oy(c) + (c->full ? 0 : c->y + TH);
 	CTX_A = a; CTX_GEN = atoi(gs); cm_open(cx + atof(xs), cy + atof(ys), title, m, n, ctx_chosen);
+	{ char kb[4] = ""; jsstr(v, "kbd", kb, sizeof kb); if (kb[0] == '1') cm_first(); }   /* (1.6.5 Part 18, item 10: opened by the keyboard: its first row lit, as the page's cmenu) */
 }
 static void win_menu_build(Client *c, JV *pm)
 {
@@ -8400,7 +8422,7 @@ static int fl_bar_press(GdkEventButton *e, int h)
 }
 static void fl_close(void)
 {
-	if (FLWIN && gtk_widget_get_visible(FLWIN)) { gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default())); gtk_widget_hide(FLWIN); pop_gone(FLBG, FLWX, FLWY); }
+	if (FLWIN && gtk_widget_get_visible(FLWIN)) { gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default())); pop_swap(); gtk_widget_hide(FLWIN); pop_gone(FLBG, FLWX, FLWY); }
 	FL_GRAB = 0; if (FLBG) { g_object_unref(FLBG); FLBG = NULL; } FLK = FL_NONE; FLHOV = FLPRESS = -1; FLDRAG = 0; NET_SBDRAG = 0; wf_close(); FLSCROLL = 0; state_write();
 }
 static void fl_redraw_net(void) { if (FLK == FL_NET && FLAREA) fl_resize(); state_write(); }   /* (1.6.4 Part 16: the network's pop-up again, its reason's line and Check again) */
@@ -8677,10 +8699,11 @@ static void fl_resize(void)
 	int fk = NMON > 1 ? FL_MON : 0, top = !strcmp(S.tb, "top");   /* (1.6.1 Part 1: opened from another monitor's taskbar: there, by its taskbar) */
 	if (fk) { FLX += (MON[fk].x + (tb_side() == 2 ? MON[fk].w - SW : 0)) / Z; FLY += (MON[fk].y + (!top && !tb_side() ? MON[fk].h - SH : 0)) / Z; }
 	int x0 = (int)fmax(fk ? MON[fk].x : 0, floor((FLX - 40) * Z)), y0 = (int)fmax(fk ? MON[fk].y : 0, floor((FLY - 40) * Z)), x1 = (int)fmin(fk ? MON[fk].x + MON[fk].w : SW, ceil((FLX + FLW + 40) * Z)), y1 = (int)fmin(fk ? MON[fk].y + MON[fk].h : SH, ceil((FLY + FLH + 60) * Z));
-	int same = FLBG && FLWX == x0 && FLWY == y0 && gdk_pixbuf_get_width(FLBG) == x1 - x0 && gdk_pixbuf_get_height(FLBG) == y1 - y0;
-	if (!same) { int vis = FLWIN && gtk_widget_get_visible(FLWIN); if (vis) { gtk_widget_hide(FLWIN); pop_gone(FLBG, FLWX, FLWY); }   /* (the copy of what is behind without the box itself) */
+	int bw = FLBG ? gdk_pixbuf_get_width(FLBG) : 0, bh = FLBG ? gdk_pixbuf_get_height(FLBG) : 0; if (pop_see(FLWIN) && gtk_widget_get_visible(FLWIN)) gtk_widget_get_size_request(FLAREA, &bw, &bh);
+	int same = bw && FLWX == x0 && FLWY == y0 && bw == x1 - x0 && bh == y1 - y0;
+	if (!same) { int vis = FLWIN && gtk_widget_get_visible(FLWIN); if (vis) { pop_swap(); gtk_widget_hide(FLWIN); pop_gone(FLBG, FLWX, FLWY); }   /* (the copy of what is behind without the box itself) */
 		if (vis) { GdkDisplay *dp = gdk_display_get_default(); gdk_display_sync(dp); }
-		if (FLBG) g_object_unref(FLBG); FLWX = x0; FLWY = y0; FLBG = screen_copy(x0, y0, x1 - x0, y1 - y0);
+		if (FLBG) g_object_unref(FLBG); FLWX = x0; FLWY = y0; FLBG = pop_bg(FLWIN, 0, x0, y0, x1 - x0, y1 - y0);
 		gtk_widget_set_size_request(FLAREA, x1 - x0, y1 - y0); gtk_window_resize(GTK_WINDOW(FLWIN), x1 - x0, y1 - y0); gtk_window_move(GTK_WINDOW(FLWIN), x0, y0);
 		if (vis) { gtk_widget_show_all(FLWIN); XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), GDK_WINDOW_XID(gtk_widget_get_window(FLWIN))); seat_grab(FLWIN, FALSE); } }
 	gtk_widget_queue_draw(FLAREA); state_write();
@@ -8851,7 +8874,7 @@ static gboolean toast_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 	/* (what is behind the toasts and their shadows as it is now, from the windows' own pictures (Composite): a video, a window moved
 	   under them; the copy taken when they came only without Composite) */
 	if (!THELD) THELD = g_ptr_array_new();
-	GdkWindow *gw = gtk_widget_get_window(gtk_widget_get_toplevel(wd)); int live = gw && comp_behind(cr, GDK_WINDOW_XID(gw), TWX, TWY, TWW, TWH, THELD);
+	GdkWindow *gw = gtk_widget_get_window(gtk_widget_get_toplevel(wd)); int live = gw && !pop_see(TWIN) && comp_behind(cr, GDK_WINDOW_XID(gw), TWX, TWY, TWW, TWH, THELD);
 	if (!live && TBG) { gdk_cairo_set_source_pixbuf(cr, TBG, 0, 0); cairo_paint(cr); }
 	cairo_save(cr); cairo_translate(cr, -TWX, -TWY); cairo_scale(cr, Z, Z); toast_paint(cr); cairo_restore(cr);
 	if (live) comp_behind_or_above(NULL, GDK_WINDOW_XID(gw), TWX, TWY, TWW, TWH, THELD, 1);
@@ -8880,8 +8903,9 @@ static void toast_place(void)
 	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 4, 4); cairo_t *c = cairo_create(s); toast_paint(c); cairo_destroy(c); cairo_surface_destroy(s);   /* (the heights and places) */
 	double y0 = 1e9, y1 = -1e9, vw = SW / Z; for (int i = 0; i < NTST; i++) { y0 = fmin(y0, TSY[i]); y1 = fmax(y1, TSY[i] + TST[i].h); }
 	int x0 = (int)fmax(0, floor((vw - 12 - 349 - 30) * Z)), x1 = SW, ya = (int)fmax(0, floor((y0 - 20) * Z)), yb = (int)fmin(SH, ceil((y1 + 40) * Z));
-	int vis = gtk_widget_get_visible(TWIN), xc = xc_ok(); if (vis && !xc) { gtk_widget_hide(TWIN); gdk_display_sync(gdk_display_get_default()); }
-	if (TBG) g_object_unref(TBG); TBG = NULL; TWX = x0; TWY = ya; TWW = x1 - x0; TWH = yb - ya; if (!xc || !vis) TBG = screen_copy(x0, ya, TWW, TWH);
+	int vis = gtk_widget_get_visible(TWIN), xc = xc_ok(); if (vis && (!xc || pop_see(TWIN))) { pop_swap(); gtk_widget_hide(TWIN); vis = 0; gdk_display_sync(gdk_display_get_default()); }
+	if (TBG) g_object_unref(TBG); TBG = NULL; TWX = x0; TWY = ya; TWW = x1 - x0; TWH = yb - ya; if (!xc || !vis) TBG = pop_bg(TWIN, 1, x0, ya, TWW, TWH);
+	if (pop_see(TWIN)) xc = 0;   /* (see-through: nothing of what is behind is looked at, and no timer) */
 	if (xc && !vis) { if (!THELD) THELD = g_ptr_array_new(); comp_behind(NULL, 0, x0, ya, TWW, TWH, THELD); }   /* (redirected before the toasts cover them) */
 	gtk_widget_set_size_request(TAREA, TWW, TWH); gtk_window_resize(GTK_WINDOW(TWIN), TWW, TWH); gtk_window_move(GTK_WINDOW(TWIN), x0, ya);
 	gtk_widget_show_all(TWIN); XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), GDK_WINDOW_XID(gtk_widget_get_window(TWIN)));
@@ -9251,10 +9275,10 @@ static void osd_show(const char *k, const char *lv, const char *label, const cha
 	int nw = (int)ceil(w * Z), nh = (int)ceil(h * Z);
 	/* (shown already at this size: what is behind is the copy it has; hidden and copied again, the window behind may not have
 	   drawn itself yet) */
-	if (!(gtk_widget_get_visible(OWIN) && OBG && nw == OW && nh == OH)) {
-		if (gtk_widget_get_visible(OWIN)) { gtk_widget_hide(OWIN); gdk_display_sync(gdk_display_get_default()); pop_gone(OBG, OX, OY); }
+	if (!(gtk_widget_get_visible(OWIN) && (OBG || pop_see(OWIN)) && nw == OW && nh == OH)) {
+		if (gtk_widget_get_visible(OWIN)) { pop_swap(); gtk_widget_hide(OWIN); gdk_display_sync(gdk_display_get_default()); pop_gone(OBG, OX, OY); }
 		OW = nw; OH = nh; OX = (SW - OW) / 2; OY = (int)lround(28 * Z);
-		if (OBG) g_object_unref(OBG); OBG = screen_copy(OX, OY, OW, OH); }
+		if (OBG) g_object_unref(OBG); OBG = pop_bg(OWIN, 1, OX, OY, OW, OH); }
 	gtk_widget_set_size_request(OAREA, OW, OH); gtk_window_resize(GTK_WINDOW(OWIN), OW, OH); gtk_window_move(GTK_WINDOW(OWIN), OX, OY);
 	gtk_widget_show_all(OWIN); XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), GDK_WINDOW_XID(gtk_widget_get_window(OWIN)));
 	{ cairo_region_t *rg = cairo_region_create(); gdk_window_input_shape_combine_region(gtk_widget_get_window(OWIN), rg, 0, 0); cairo_region_destroy(rg); }   /* (pointer-events: none) */
@@ -10004,10 +10028,10 @@ static void at_show(void)
 	if (!AWIN) { AWIN = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(AWIN), "Switch windows"); AAREA = gtk_drawing_area_new(); gtk_container_add(GTK_CONTAINER(AWIN), AAREA);
 		gtk_widget_add_events(AAREA, GDK_BUTTON_PRESS_MASK); g_signal_connect(AAREA, "draw", G_CALLBACK(at_draw), NULL); g_signal_connect(AAREA, "button-press-event", G_CALLBACK(at_click), NULL); }
 	double w, h; at_size(&w, &h); double fx = (SW / Z - w) / 2 * Z, fy = (SH / Z * 0.4 - h / 2) * Z; int nw = (int)ceil(w * Z + fx - floor(fx)), nh = (int)ceil(h * Z + fy - floor(fy));
-	if (!(gtk_widget_get_visible(AWIN) && ABG && nw == AW && nh == AH)) {
-		if (gtk_widget_get_visible(AWIN)) { gtk_widget_hide(AWIN); gdk_display_sync(gdk_display_get_default()); }
+	if (!(gtk_widget_get_visible(AWIN) && (ABG || pop_see(AWIN)) && nw == AW && nh == AH)) {
+		if (gtk_widget_get_visible(AWIN)) { pop_swap(); gtk_widget_hide(AWIN); gdk_display_sync(gdk_display_get_default()); }
 		AW = nw; AH = nh; AX = (int)floor(fx); AY = (int)floor(fy);
-		if (ABG) g_object_unref(ABG); ABG = screen_copy(AX, AY, AW, AH); }
+		if (ABG) g_object_unref(ABG); ABG = pop_bg(AWIN, 0, AX, AY, AW, AH); }
 	AFX = fx - AX; AFY = fy - AY; gtk_widget_set_size_request(AAREA, AW, AH); gtk_window_resize(GTK_WINDOW(AWIN), AW, AH); gtk_window_move(GTK_WINDOW(AWIN), AX, AY);
 	gtk_widget_show_all(AWIN); XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(AWIN))); gtk_widget_queue_draw(AAREA); state_write();
 }
@@ -11222,7 +11246,7 @@ static void ws_prev_hide(void)
 {
 	if (WSP.ts) { g_source_remove(WSP.ts); WSP.ts = 0; } if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; } if (WSP.tiv) { g_source_remove(WSP.tiv); WSP.tiv = 0; }
 	if (!WSP.on) return; WSP.on = 0; WSP.memgen++;
-	if (WSP.win) gtk_widget_hide(WSP.win); if (WSP.bg) { pop_gone(WSP.bg, WSP.wx, WSP.wy); g_object_unref(WSP.bg); WSP.bg = NULL; }
+	if (WSP.win) { pop_swap(); gtk_widget_hide(WSP.win); } if (WSP.bg) { pop_gone(WSP.bg, WSP.wx, WSP.wy); g_object_unref(WSP.bg); WSP.bg = NULL; }
 	if (WSP.held) comp_release(WSP.held); state_write();
 }
 /* (the windows on the screen in its picture: their own pictures kept up to date by the X server while it is up, as the overview's) */
@@ -11253,7 +11277,7 @@ static void ws_prev_show(int n, int k)
 		gtk_widget_add_events(WSP.area, GDK_BUTTON_PRESS_MASK | GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_POINTER_MOTION_MASK); gtk_container_add(GTK_CONTAINER(WSP.win), WSP.area);
 		g_signal_connect(WSP.area, "draw", G_CALLBACK(ws_prev_draw), NULL); g_signal_connect(WSP.area, "button-press-event", G_CALLBACK(ws_prev_press), NULL);
 		g_signal_connect(WSP.area, "enter-notify-event", G_CALLBACK(ws_prev_enter), NULL); g_signal_connect(WSP.area, "leave-notify-event", G_CALLBACK(ws_prev_leave_ev), NULL); }
-	WSP.bg = screen_copy(WSP.wx, WSP.wy, WSP.ww, WSP.wh); ws_prev_hold();
+	WSP.bg = pop_bg(WSP.win, 0, WSP.wx, WSP.wy, WSP.ww, WSP.wh); ws_prev_hold();
 	gtk_widget_set_size_request(WSP.area, WSP.ww, WSP.wh); gtk_window_resize(GTK_WINDOW(WSP.win), WSP.ww, WSP.wh); gtk_window_move(GTK_WINDOW(WSP.win), WSP.wx, WSP.wy);
 	gtk_widget_show_all(WSP.win); XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(WSP.win)));
 	ws_mem_start(n); WSP.tiv = g_timeout_add(1500, ws_prev_tick, NULL); state_write();
@@ -11588,7 +11612,8 @@ static void state_write(void)
 	/* (the page's menu and dialogs as the shell shows them) */
 	if (CMWIN && gtk_widget_get_visible(CMWIN)) { g_string_append_printf(s, "cmenu %d %d %d %d %s\n", (int)lround(CMX * Z), (int)lround(CMY * Z), (int)lround(CMBW * Z), (int)lround(CMBH * Z), CMTITLE[0] ? CMTITLE : "-");
 		double ry = CMY + 5 + (CMTITLE[0] ? 22 : 0); for (int i = 0, k = 0; i < NCMI; i++) { if (!CMIT[i].sep && CMIT[i].icon[0]) g_string_append_printf(s, "cmicon %d %s\n", k, CMIT[i].icon); if (!CMIT[i].sep) k++; }
-		for (int i = 0; i < NCMI; i++) { if (!CMIT[i].sep) g_string_append_printf(s, "cmitem %d %d %d %s|%s\n", (int)lround((CMX + 5 + 50) * Z), (int)lround((ry + 12) * Z), CMIT[i].dis, CMIT[i].act, CMIT[i].label); ry += cm_row_h(&CMIT[i]); } }
+		for (int i = 0; i < NCMI; i++) { if (!CMIT[i].sep) g_string_append_printf(s, "cmitem %d %d %d %s|%s\n", (int)lround((CMX + 5 + 50) * Z), (int)lround((ry + 12) * Z), CMIT[i].dis, CMIT[i].act, CMIT[i].label); ry += cm_row_h(&CMIT[i]); }
+		g_string_append_printf(s, "cmlit %s\n", CMHOV >= 0 && CMHOV < NCMI ? CMIT[CMHOV].label : "-"); }
 	g_string_append_printf(s, "dialog %s %s|%s\n", DGK == DLG_RENAME ? "rename" : DGK == DLG_OPENWITH ? "openwith" : "-", DGK ? DGNAME : "-", DGMSG); g_string_append_printf(s, "dialognew %s\ndialogval %s|%d\n", DGK == DLG_RENAME && DGNEW[0] ? DGNEW : "-", DGK == DLG_RENAME ? DGVAL : "-", DGBUSY);
 	for (int i = 0; DGK && i < NDGB; i++) g_string_append_printf(s, "dgbtn %d %d %d\n", i, (int)lround((DGB[i].x + DGB[i].w / 2) * Z), (int)lround((DGB[i].y + DGB[i].h / 2) * Z));
 	if (MENU && gtk_widget_get_visible(MENU)) g_string_append_printf(s, "mscroll %d %d\n", (int)lround(MSCROLL), (int)lround(fmax(0, MCONT + 14 - MBH)));   /* (the list's scroll and its most: smscroll164_t.js) */
