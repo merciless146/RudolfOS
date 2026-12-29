@@ -13,10 +13,11 @@ sys.path.insert(0, HERE); sys.path.insert(0, QT); sys.path.insert(0, os.path.joi
 import sbvm
 from guest import Guest
 from ser import Ser
-import lagcases as L, loadcases as B
+import lagcases as L, loadcases as B, mem165 as M165
 REL = os.path.abspath(sys.argv[1]); PARTS = os.environ.get('SB_PARTS', '/nonexistent'); FIX = os.environ['LAG165_FIX']
 PART = os.environ.get('LAG165_PART', '')   # delay: the seven cases alone; rudolfd: the two builds in turns alone (Part 6, item 4); once: main's and this one, the pop-ups (its second half);
-# first (item 6): while the computer is busy (host/fixtures/loadcases.py), the release's base layer and LAG165_BASE, one with this tree's start-up files, in turns; Chromium mode too
+# first (item 6): while the computer is busy (host/fixtures/loadcases.py), the release's base layer and LAG165_BASE, one with this tree's start-up files, in turns; Chromium mode too;
+# memory (item 6): while the memory is short (mem165.py), on LAG165_BASE and, with LAG165_KERNEL=DIR (vmlinuz, modules.sfs), that kernel: LAG165_WAYS, LAG165_TURNS
 N, ROUNDS = os.environ.get('LAG165_N', '20'), os.environ.get('LAG165_ROUNDS', '5')
 LOG = open('lag165.txt', 'w'); R = []; T0 = time.time(); NUM = {'where': 'QEMU (std VGA, no GPU), the newest beta\'s native desktop', 'cases': []}
 def out(*a):
@@ -24,16 +25,16 @@ def out(*a):
 def ok(n, c, d=''):
     R.append(bool(c)); out(('PASS ' if c else 'FAIL ') + n + (' - ' + str(d)[:1500] if d != '' and not c else ''))
 man = open(f'{REL}/manifest.txt').read(); mv = lambda k: re.search(rf'^{k} (.*)$', man, re.M).group(1)
-DMB = 3000; DRV = os.path.abspath('lag165.img'); MEM = int(os.environ.get('MEM', '4096')); W = os.path.abspath('w165l')
+KERN = os.environ.get('LAG165_KERNEL', ''); DMB = 3000; DRV = os.path.abspath('lag165.img'); MEM = int(os.environ.get('MEM', '3400' if PART == 'memory' else '4096')); W = os.path.abspath('w165l')
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
 def make_drive(path):
     start = 2048
     with open(path, 'wb') as f: f.truncate((start + DMB * 2048 + 2048) * 512); f.seek(510); f.write(b'\x55\xaa')
     T = os.path.abspath(path + '.tree'); shutil.rmtree(T, ignore_errors=True); os.makedirs(f'{T}/home/rudolf'); os.makedirs(f'{T}/etc')
     d = f'{T}/os/system/a'; os.makedirs(d)
-    for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs'): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
+    for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs'): shutil.copy(f'{KERN}/{n}' if KERN and n in ('vmlinuz', 'modules.sfs') else os.environ['LAG165_BASE'] if PART == 'memory' and n == 'base.sfs' and os.environ.get('LAG165_BASE') else f'{REL}/{n}', f'{d}/{n}')
     # (part first: no signed list in the slot, on either system: with it the start-up refuses a layer that is not the release's, as it should)
-    for n in ('manifest.txt', 'manifest.sig') if PART != 'first' else (): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
+    for n in ('manifest.txt', 'manifest.sig') if PART not in ('first', 'memory') else (): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
     open(f'{d}/RELEASE', 'w').write(f"serial {mv('serial')}\nversion {mv('version')}\nreleased {mv('released')}\nchromium {mv('chromium')}\nkernel {mv('kernel')}\nnotes {mv('notes')}\n"); open(f'{d}/complete', 'w').write('1\n')
     open(f'{T}/os/system/state', 'w').write('good=a\nprev=\nnext=\ntries=0\nfailed=\n')
     subprocess.run(['chown', '-R', '1000:1000', f'{T}/home/rudolf'], check=True)
@@ -48,14 +49,15 @@ def make_drive(path):
 FD = os.path.join(W, 'fix'); os.makedirs(FD); OWN = os.path.exists(os.path.join(FIX, 'rudolf-native'))
 MAIN = os.path.exists(os.path.join(FIX, 'rudolf-native-main'))   # (main's own, to compare the pop-ups with)
 HELD = os.path.exists(os.path.join(FIX, 'rudolf-native-held'))   # (1.6.5 Part 6, item 4: the same source with -DPOLL_HELD, asking as before)
-for n in ['latprobe'] + ['load165'] * os.path.exists(os.path.join(FIX, 'load165')) + ['rudolf-native'] * OWN + ['rudolf-native-held'] * HELD + ['rudolf-native-main'] * MAIN: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
+for n in ['latprobe'] + [n for n in ('load165', 'kload') if os.path.exists(os.path.join(FIX, n))] + ['rudolf-native'] * OWN + ['rudolf-native-held'] * HELD + ['rudolf-native-main'] * MAIN: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
 open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_LAT=/tmp/nlat\nexec /tmp/rn.orig "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
+[open(f'{FD}/{n}', 'w').write(t) for n, t in (('turn', M165.TURN), ('fill', M165.FILL))]
 FIXIMG = os.path.abspath('lag165fix.img'); subprocess.run(['truncate', '-s', '16M', FIXIMG], check=True)
 subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'K165LAG', '-d', FD, FIXIMG], check=True)
 INIT_JS = "(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()"
 def boot(tag):
     extra = ['-drive', f'file={DRV_NOW},format=raw,if=none,id=nv', '-device', 'nvme,drive=nv,serial=rudolf165',
-             '-kernel', f'{REL}/vmlinuz', '-append', 'quiet loglevel=3 consoleblank=0 rudolf.slot=a rudolf.debug=1',
+             '-kernel', f'{KERN or REL}/vmlinuz', '-append', 'quiet loglevel=3 consoleblank=0 rudolf.slot=a rudolf.debug=1',
              '-audiodev', 'none,id=snd0', '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd0',
              '-drive', f'file={FIXIMG},format=raw,if=none,id=fx,readonly=on', '-device', 'nvme,drive=fx,serial=k165lag']
     vm = sbvm.VM('l165' + tag, PARTS, [], secure=False, mem=MEM, extra=extra)
@@ -253,6 +255,19 @@ try:
         ok('12. nothing is slower than on main, with any load (medians, every turn than every turn of main, by more than 2 ms or a tenth)', not slow, slow)
         lost = {l: [max(x['done']['a_second'] for x in L2 if x['load'] == l and x['way'] == w) for w in ('main', 'this')] for l in ('cpu', 'build', 'game')} if {x['way'] for x in L2} >= {'main', 'this'} else {}
         ok('13. the program beside it gets as much done (a tenth less at most; the game its frames)', lost and all(v[1] >= .9 * v[0] for v in lost.values()) and lost['game'][1] >= .99 * lost['game'][0], lost)
+    # ---- Part 6, item 6: while the memory is short: the ways in turns on one start
+    if PART == 'memory':
+        NUM['memory'] = []; NUM['fill'] = []; WAYS = [w.split(':') for w in os.environ.get('LAG165_WAYS', 'before:zstd:0 this:zstd:212').split()]; OVER = os.environ.get('LAG165_OVER', '1100')
+        sh(MNT + "; cp /tmp/fx/latprobe /tmp/fx/kload /tmp/; for p in $$ $PPID; do echo -1000 > /proc/$p/oom_score_adj; done; cat /run/rudolf/memory; cat /sys/block/zram0/comp_algorithm; uname -r; cat /sys/fs/cgroup/screen/cgroup.procs | while read p; do cat /proc/$p/comm; done; free -m", 60)
+        P = notepad()
+        if not P: raise RuntimeError('no Notepad')
+        for t in range(int(os.environ.get('LAG165_TURNS', '4'))):
+            for way, comp, low in (WAYS if t % 2 == 0 else WAYS[::-1]):
+                P = ready(f'{t}{way}') or P; d = M165.turn(sh, P, way, comp, low, OVER, out); d['turn'] = t + 1; NUM['memory'].append(d); out(M165.HEAD); out(M165.line(d))
+        sh("rm -f /tmp/nlat.hold", 20, False); vm.shot('after-memory')
+        for comp in os.environ.get('LAG165_FILL', '').split(): o = M165.detached(sh, f'sh /tmp/fx/fill {comp}', 600, out); NUM['fill'] += re.findall(r'^fill .*$', o, re.M)
+        out(M165.HEAD); [out(M165.line(d)) for d in sorted(NUM['memory'], key=lambda d: (d['way'], d['turn']))]; [out(x) for x in NUM['fill']]
+        ok('14. every way measured every turn, the desktop still there and nothing ended', len(NUM['memory']) and all(len(d['cases']) == 5 and d['stalls'].get('oom') == '0' for d in NUM['memory']), [(d['way'], d['turn'], list(d['cases']), d['stalls']) for d in NUM['memory']])
     # ---- Part 6, item 4: with the real rudolfd, what the main thread waits for it, and what letters and drags feel of it: both builds in turns
     if PART in ('', 'rudolfd') and OWN and HELD:
         NUM['held'] = []
