@@ -2372,6 +2372,46 @@ owner's answers to the four questions, 2026-12-28:
    asked about (it joins nothing by itself). An allowed network can still announce a wide IPv6 range as its own.
 4. **Open:** the same details for a refused keyboard; the words in the other languages; the approval for a wired connection without internet in Settings › Network too (it is in File Explorer; rudolf-settings is near its size limit).
 
+### Part 23. Blitzen and four more languages: HTML, Rust, Blood and Rattle (the owner, 2026-12-29: "Add Rust, Blood, Rattle, and HTML for Blitzen to the 1.6.5 plan")
+**Where it stands** (main 8a2f38a5). Python and C++ have everything: a place in Blitzen's language list, notes of Rudolf OS's own with an example (`blitzpacks26.js`), a run in Debian with no network and only its own folder
+(`ai/run`, rudolfd.c), an install button, and the check after an answer that sends errors back for a mend (`blitzen26.js` check). HTML has a preview and Code Editor's colours, no place in the list, no notes and no check. Rust, Blood and
+Rattle have nothing: Blitzen answers from what its model learned, and the block says "not run". Blitzen's model is small (about 0.7 GB); how well it writes any of the four is **not measured**.
+
+**What the four are, looked up on 2026-12-29** (to be looked up again before each item is begun: two of them are days old):
+
+| | State | On a person's computer |
+|---|---|---|
+| HTML | settled | nothing to install |
+| Rust | settled | Debian 13's own `rustc`, 1.85.1 |
+| Blood (Anomaly, MIT) | first released 2026-12-22, "early pre-alpha", nothing kept compatible before 1.0; its checker still takes some unsafe programs; its TLS and cryptography not audited | an archive from GitHub with a SHA-256 sum (no signature seen), about 240 MB, and Clang 16 or newer |
+| Rattle (Anthropic, Apache-2.0) | released 2026-12-17, a research preview: not maintained, not for production, known to turn some programs into wrong ones | **no ready-made compiler**: built from source in 4 to 6 hours on 12 cores with 32 GB of memory; 16 GB and about 10 GB of disk to use it |
+
+1. **The measure first.** 20 small tasks for each of the four, and for Python and C++ to compare with, in Blitzen's evaluation (`blitzen-eval.yml`): the first answer builds and prints what it should; the same after its two mends.
+   HTML: no error in the console and the asked elements there. A task's answer is never in what Blitzen looks up. The numbers go here, before anything else is built.
+2. **HTML.** In the list as "HTML page"; its notes (one file, the CSS and script inside it, nothing from the internet as the preview loads nothing, readable colours in both themes, labels for the fields), chosen when a question is about a
+   page. The check after an answer: the page is opened unseen in the preview's own sandbox (no origin, no network, `blzbox61.js`), its script errors and what it tried to load come back as the error to mend, 10 seconds at most. The sandbox is
+   not widened for it.
+3. **Rust.** In the list; notes for edition 2021 and the standard library only, with an example; `ai/run?lang=rust`: `rustc --edition 2021 -O`, one file, the limits of C++ (60 seconds to build instead of 30, as it is slower: measured on the
+   slowest test machine first), the same `--nonet --only`. "Install Rust" as "Install the C++ compiler" (Debian's `rustc`). The compiler's messages are cut to the first three errors, whole, before they go back: they are long, and Blitzen's
+   memory is short. Code Editor: `.RS`, colours, Run. **Not in it:** cargo and packages from crates.io (they need the network in the run).
+4. **Code Editor and Blitzen know all four by name:** the file's ending, colours, "Ask Blitzen" with the right notes, the words that pick the notes by themselves. "Rattle" and "Blood" are ordinary words too: they pick a language only beside
+   a word of programming ("in Rattle", "a Blood program"), so a question about a noise or a blood test is not answered with code.
+5. **Blood: marked experimental, off until an administrator adds it** (Settings › Apps › Blitzen › Experimental languages). Notes written for one named version, and checked against it by a test, as the language changes under them. The compiler
+   is fetched from the project's own release at a version and SHA-256 sum written in Rudolf OS's source, never "the latest" and never by its install script; kept in Debian; run as C++ is. A newer version is a pull request that runs item 1's
+   tasks again. Its own programs are never part of Rudolf OS. **Before it is built:** a check that it runs with no network and only its own folder, and that one file can be built without a project around it (not seen in its guides).
+6. **Rattle: written and explained, not run by default.** Notes (its `requires` and `ensures`, what a proof is, that most of the standard library has no contracts yet), colours, the list's entry marked "research preview: Blitzen cannot check
+   it on this computer". When a developer has built the compiler in their Debian themselves, Blitzen finds it, and Run and the check work as the others', with a longer limit. **No install button:** there is no ready-made compiler, and
+   building one is beyond most computers and GitHub's ordinary runners. Rudolf OS does not build and hand out its own copy. Blitzen says plainly that a proof it could not check is only a claim.
+7. **What it says honestly:** below half of item 1's tasks right after the mends, the language's entry carries "Blitzen is often wrong in this language". If that is Rust or HTML, the answer is a better model (Part 16, item 4's improvement
+   11, the owner's decision), not more notes.
+
+**The rules that stay:** no language gets the network, the person's files or more time for being new; `ai/run`'s change is read by a fresh Claude session; nothing of these projects' texts is used to train Blitzen: notes are written for it, and
+where a project's own guide is quoted its licence is named. **Tests:** `ai/run` for each language with a stand-in compiler (refused names, the limits, no network, its folder gone afterwards); the list, the notes picked, the badge and the mend in
+Chromium; the same in Lite and Native, as Blitzen is a page there too. **Breaks:** nothing.
+
+**For the owner to decide, neither in the way of items 1 to 4:** whether Blood is offered in a stable release or in betas only while it is pre-alpha (suggested: betas only); whether Rattle is shown to everyone or only with the developer
+settings on (suggested: the developer settings).
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner
@@ -2421,6 +2461,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 13. **Part 7**: the Command Prompt.
 14. **Part 17**: SpreadsheetPro's functions. Its item 1 may go earlier, with Part 16: it is about files not being spoiled.
 14a. **Part 18**: File Explorer's order and getting around: tasks FX (4, 5, 3, 2, 6), FH (1), A2 (4b) and FT (7 to 10), running since 2026-12-26 beside the rest.
+14b. **Part 23**: Blitzen and HTML, Rust, Blood and Rattle: items 1, 2, 3 and 4 beside Part 16's item 4 (both change Blitzen: one task after the other, not at once); 5 and 6 after them, each only if its project still stands as written.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to
