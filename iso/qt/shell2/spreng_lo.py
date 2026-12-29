@@ -15,7 +15,12 @@ KNOWN = [
     (r'^=ISFORMULA\(5\)', 'only a reference can be asked about'), (r'^=COUNTIF\(A1:A6,"1?\*"\)', 'a star matches text only (Microsoft); LibreOffice matches numbers too'),
     (r'^=NUMBERVALUE\("[^"]*"\)$', 'LibreOffice wants the separators given'), (r'^=UNICHAR\((0|55296)\)', 'no character: an error (Microsoft)'),
     (r'^=(TIME|DATE)VALUE\(', 'which texts are a date or a time depends on the language set; 12:60 is no time'), (r'^=WEEKNUM\(29581,15\)', 'the 53rd week; LibreOffice starts the next year in it'),
-    (r'^=(WEEKNUM|WEEKDAY)\(46000,|^=YEAR\((-1|1E)|^=NETWORKDAYS(\.INTL\(46000,46010,8|\(1,1E)|^=WORKDAY\(46000,1E|^=FACT\(1E|^=YEARFRAC\(46000,46100,5', 'a number out of range is #NUM! (Microsoft)')]
+    (r'^=(WEEKNUM|WEEKDAY)\(46000,|^=YEAR\((-1|1E)|^=NETWORKDAYS(\.INTL\(46000,46010,8|\(1,1E)|^=WORKDAY\(46000,1E|^=FACT\(1E|^=YEARFRAC\(46000,46100,5', 'a number out of range is #NUM! (Microsoft)'),
+    (r'^=PERCENTRANK(\.INC|\.EXC)?\(', 'cut to the digits asked for (0.555 on Microsoft\'s page); LibreOffice rounds up'), (r'^=MODE\(', 'of equally common values the first in the list (learn.microsoft.com/en-us/answers/questions/4809904); LibreOffice gives the smallest'),
+    (r'^=FREQUENCY\((A1:A\d+,B1:B\d|\{1,2,2,3\})', 'a limit given twice counts at its first place; LibreOffice at its last'), (r'^=FREQUENCY\(.*H1:H3', 'an empty list (Microsoft); LibreOffice has an error'), (r'^=POISSON(\.DIST)?\(\d+,0,', 'only a mean below 0 is an error'),
+    (r'^=TINV\(0\.999999|1E10|^=LOG10\(T\.INV', 'LibreOffice loses digits at such ends (scipy and closed forms agree with what is worked out)'), (r'^=LINEST\((F1:F4,A1:B4|\{0,0\})', 'a column that says nothing new is 0 (Microsoft); LibreOffice has an error'), (r'^=SLOPE\(A1:A4,\{', 'a row against a column of as many numbers'),
+    (r'^=(GEOMEAN\(1,0|EXPON\.DIST\(-1)', 'an impossible number is #NUM!'), (r'^=SKEW\(0\.1', 'numbers all the same have no spread; LibreOffice shows what rounding left'), (r'^=Z\.TEST\(5,5,2', 'one number is enough where sigma is given')]
+STATS = 7278  # from here on (item 6) another error than ours is no difference: LibreOffice says #VALUE! for most of Excel's #NUM!, #N/A and #DIV/0!
 rows_of = lambda w: w['m'] if isinstance(w, dict) and 'm' in w else [[w]]
 cases = []
 for i, c in enumerate(json.load(open(os.path.join(HERE, 'spreng_ref.json')))[START:], START):
@@ -42,7 +47,8 @@ with tempfile.TemporaryDirectory() as d:
             same = True
             for r, row in enumerate(rows_of(want)):
                 for c, w in enumerate(row):
-                    got = out[f's{i}'].cell(99 + r, 26 + c).value; w = w['e'] if isinstance(w, dict) else w
+                    got = out[f's{i}'].cell(99 + r, 26 + c).value; is_e = isinstance(w, dict); w = w['e'] if isinstance(w, dict) else w
+                    if i >= STATS and is_e and str(got).startswith('#'): continue
                     if isinstance(got, datetime.datetime): got = (got - datetime.datetime(1899, 12, 30)).days
                     if not (abs(got - w) <= 1e-9 * max(1, abs(w)) if isinstance(w, (int, float)) and isinstance(got, (int, float)) else (got or '') == w): same = False; break
                 if not same: break

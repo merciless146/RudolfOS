@@ -45,6 +45,8 @@ jobs:
         run: node iso/qt/shell2/sprofl_t.js
       - name: Lists taken apart and put together, in the window and in files
         run: node iso/qt/shell2/sprofp_t.js
+      - name: Trends, statistics, distributions and tests, in the window and in files
+        run: node iso/qt/shell2/sprofr_t.js
       - name: links in cells and HYPERLINK, kept, made and opened
         run: node iso/qt/shell2/sprofh_t.js
       - name: charts in Excel files, both ways
