@@ -560,7 +560,7 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
    to, and its reason was thrown away. Both are mended there; what is checked is unchanged.
 5. **Network (Freebuff; the request exists):** Wi-Fi (the networks, a password, hidden networks), a wired connection shown as
    connected, and "Connected, no internet" (1.6.4 Part 16) where it is; skippable.
-   **Built (2026-12-27, task FS, branch `setup165-network`; waits on the owner's merge).** `desktop/oobe65.js`, the first step after the first sign-in: before
+   **Built (2026-12-27, task FS, branch `setup165-network`; merged 2026-12-28, #1625 in #1631).** `desktop/oobe65.js`, the first step after the first sign-in: before
    "Protect your account", since an authenticator's codes need a right clock and the updates a network. The Wi-Fi is Settings' `wifiPanel` with an
    option (`lean`: the radios, the country and the saved list left out; the outcome told to the step in place of a notification). A network that asks
    to sign in first (`netportal63.js`) opens its window, and the setup stands aside while it is open. No new request in rudolfd.
@@ -583,9 +583,17 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
 8. **Privacy as choices (Freebuff, after 1.6.4 Part 17's settings page):** Oracle's fingerprinting protection (Standard, Strict,
    Off; Standard by default), the ad blocker (on by default), and a line that each account's websites are kept encrypted; the
    paragraph on what Rudolf OS sends (nothing unless something online is used) kept.
+   **Built (2026-12-28, task FS, branch `setup165-privacy`; waits on the owner's merge).** `desktop/oobe65.js`, "Privacy on websites", after Updates. The two choices are Settings' own
+   (`oraBlockSave`, `oraFpPick`), for the account signed in; the everyday account begins with them (`oo65End`). The first half's Privacy page, with its paragraph, is unchanged.
+   *The line on encryption says what is so:* on Native and Lite an account's websites are encrypted with it unless turned off; on Chromium that is a choice in Settings › Oracle, off by default.
+   So a computer that goes to Native after the setup says "from the next restart", and one that stays on Chromium says where to turn it on.
 9. **The desktop that fits the computer (Freebuff):** with 4 GB of memory or less, the native desktop suggested (measured 2026-12-12:
    about 490 MiB at idle against about 670 for Chromium mode and Lite); the choice saved as Settings' engine choice is, with its
    fall-back to Chromium if the engine does not come up.
+   **Built with item 8 (same branch).** "A lighter desktop", only on an installed computer with 4 GB or less (`memTotal` of rudolfd's `info`), before "An everyday account": one button, by Settings'
+   own choice (`engineSet57`). It is shown there whatever is chosen already, so the count of steps does not change after a restart.
+   *For the owner:* since 1.6.3 the session gives a new computer with under 3.8 GB, or with two threads or fewer, Lite by itself (`hw_profile`), from before these measurements. Native needs
+   less than Lite now, so it could stay the default there too, and this step would go. Left as it is until the owner says.
 10. **Bring your files from Windows (Freebuff; Claude reviews: BitLocker):** when a Windows partition is found, offered once, the same
     flow as today's (BitLocker with the recovery key, read only), into the account's folders (1.6.4 Part 20's home).
 11. **A sound check (Freebuff):** a test sound and "Did you hear it?", Yes or No; No opens 1.6.4 Part 19's checks (the output
@@ -669,8 +677,8 @@ X server, idle nothing). The owner's go, 2026-12-20. Its items, as 1.6.4's Part 
    **Task CS; the design (2026-12-26), built before there is a compositor.** Status: steps 1 and 2 merged (#1585): the switch, what happens
    when it fails and the tests, `iso/sys/compswitch.h`, `compguard.h`, `native-compsw.inc`. Step 3, the row in Settings, built 2026-12-27
    (`compsw165-row`), not shown while `COMP_CORE` is 0. With it merged nothing of task CS is left; the core is task CD's.
-   - **One constant decides what a build has:** `COMP_CORE` in `iso/sys/compswitch.h`. 0 (now): no compositor; `rudolf-native` is the same
-     program, byte for byte, as without the switch, and Settings does not show the row. 1: it is there and the row shown, off until an
+   - **One constant decides what a build has:** `COMP_CORE` in `iso/sys/compswitch.h`. 0 (until 2026-12-28): no compositor; `rudolf-native` is the same
+     program, byte for byte, as without the switch, and Settings does not show the row. 1 (now): it is there and the row shown, off until an
      account turns it on. 2: on by default. Task CD changes it (1 with the core; 2 is the owner's decision).
    - **The switches, in the order they count.** The first that says no decides; none can turn on what one before it turned off.
 
@@ -745,8 +753,9 @@ Who: Claude (Native's window manager), tests against Chromium's pictures as Part
 what can be seen is painted, 0.4 ms a paint against 1.7 to 2.0 for all of it; while locked only the shell's own list of windows is painted; full-screen windows drawn straight. Its section 17 has the pull requests in order,
 section 18 the choices for the owner to overrule. The design is merged (#1583). **The lock screen by itself is built** (its pull request 1, `comp165-lock`, 2026-12-26): no window shown over the lock screen or given its keyboard, asleep only with the lock screen drawn (its section 19; `lock165_t.sh`,
 21 checks; merged, #1595). The switch and its fall-back are task CS's (merged).
-**The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21. **No build has it yet**: `COMP_CORE` stays 0, and
-rudolf-native is main's, byte for byte. Next: pull request 3, full-screen windows and games left alone by it, monitors and sizes, in QEMU; with it `COMP_CORE` becomes 1: there, off, and the row in Settings.
+**The core is built** (its pull request 2, `comp165-core`, 2026-12-27): `iso/sys/native-comp.inc`, `comp165_t.sh` (27 checks) and `comp165_out.sh` in `comp165-check.yml`; how it was built and its numbers are in the design's sections 2 and 21 (merged, #1628).
+**Full-screen windows and games are left alone by it** (its pull request 3, `comp165-full`, 2026-12-28; item 3): drawn straight by the X server, each monitor by itself, small windows of the desktop's own over them allowed; `comp165full_t.sh` (19 checks), `comp165_q.py` (the newest beta in QEMU); the design's
+sections 8 and 22. **With it `COMP_CORE` is 1: the compositor is in every build, off, with its row in Settings › Display on Native.** Next: LC's Part 6 item 2 (painting shortly before the refresh), and pull request 5, the copies replaced; 4 (OpenGL) once the owner's computers say it gains.
 **Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`, follow-up `fb165-comp-pictures-fix`):** `iso/qt/native/comppics165_t.js`
 run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments). Its
 workflow YAML (`.github/workflows/comppics165-check.yml`, already in main after #1609) is in this pull request's body for the owner
@@ -1397,6 +1406,14 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    Not done here: install.sh and a .desktop launcher are named, not run (rudolfd's runfile takes .bin and .run only: running an install
    script would be a rudolfd change of its own, security-sensitive, the owner's to ask for); a DEB's or EXE's own update is not named as one
    (only a .RAPP's version is read before installing). 21 is next, then 16.
+   **21: built (task A2, 2026-12-28, branch fx165-a2-kbd).** Nothing merged since had done it (main 24d79b47: cmenu still made a `<kbd>` for every
+   row). The page's menu (base_v24.html cmenu) keeps a row's `<kbd>` only when it has a key; Native's two menus follow: the desktop's own
+   (rudolf-native.c cm_draw and cm_measure: no pill and none of its 32 px for a row with no key) and librudolf-ui's (rudolf-ui.c rui_menu: the
+   same, and `.ctx`'s min-width read as its inside's, the page's box being content-box, so a menu of short rows is 180 px as the page's, not
+   170); oneapp59.js oaMenuRead gives "" for a row with no key. `menukbd165_t.js` (Chromium) 16/16, 9/16 on main; `menukbd165_ci.py` (Lite)
+   17/17; both in `dlzip-check.yml`. Native: same_t.sh's desk-menu, file-menu, app-menu, tbm-bar, tbm-start, tbm-win 6/6 (0.03 to 1.24 %),
+   main's Native against the new page fails app-menu (2.23 %) and has tbm-bar at 1.97 %; in `menus163-check.yml`. ui_t.sh 97/97 (main's
+   sample 91/97: its menu 194 px wide against the page's 180). No limit loosened, no reference re-taken. 16 is next.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -1405,6 +1422,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    **opened by nothing**; 1.6.4's Native uses the page's File Explorer. Each PR wants a fresh Claude session's review.
    What it must match from task A2's changes (2026-12-25): nothing yet (fx165-a2-lsrace changes no part of File Explorer).
    What it must match from task FT's (2026-12-27): Pause and Go on in every copy and move, with all of Part 18, item 8 c.
+   From task FT's item 9 (2026-12-28): Open in Terminal after New file and after Open in new tab, there and not there as Part 18, item 9 c says, the folder given to rudolfd as
+   `term/open`'s body, never in a command; the menu key and Shift+F10 open the menu of what is selected.
    From 7(c) (fx165-a2-refresh, 2026-12-26): rudolf-files must not walk the whole home to see what changed; it reads again the folders it
    has open (home/list, one level), never those its own fs/watch stream tells about, and takes nothing for deleted from a listing cut short.
    From 8 (fx165-a2-big, 2026-12-26): a folder of 20,000 items shows its first rows at once and scrolls to its end; only the rows in view are
@@ -1431,6 +1450,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    a .RAPP installed from the archive's bytes (an update named as one), any other kind extracted alone beside the archive and handed to the
    installation wizard, never one the antivirus kept back; install.sh named, not run. The test to pass: `iso/qt/shell2/arcinst165_steps.js`'s
    checks 1 to 19.
+   From 21 (fx165-a2-kbd, 2026-12-28): rudolf-files' menus are librudolf-ui's rui_menu, which draws no key's pill for a row with no key and
+   is 180 px at the least, as the page's: nothing of its own to change; `ui_t.sh`'s menu and `iso/qt/shell2/menukbd165_steps.js` are the tests.
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.
@@ -2176,6 +2197,18 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
 9. **Open in Terminal** in the right-click menu, of a folder and of the empty part of one: the Terminal in that folder. In the home the Linux terminal (Debian, where it is set up), else
    the Command Prompt; the folder's path is handed over as data, never put into a command line (a folder named `$(reboot)` or `; rm -rf` is only a name: a test for each). Where Debian does not see the
    place (a drive it was not given, the disk's own folders), the item is not there. Nothing Debian may reach is widened.
+   - a. **Built** 2026-12-28 (task FT, branch ft165-term; wants a fresh Claude session's review): `desktop/termat165.js`, its row in `files25.js`'s and `hid165.js`'s menus.
+   - b. **The way of the folder:** the page's path on the disk → the body of rudolfd's `term/open` → `term_folder` (rudolfd.c: a whole path, no "." or "..", no empty name, no zero byte) and `au_term_dir` (rudolfd-users.inc: only
+     the signed-in account's own folder, by either of its names; without a Linux user of its own, only the folders bound for Linux apps; else 409) → one argument of `rudolf-debian pty ID --cwd D` → `chdir()` as Debian's
+     user, inside Debian. No shell, no command line and no address holds it. A folder that is gone or may not be opened: said in the terminal, without its name, and the shell is in the home folder.
+   - c. **Which terminal:** Debian where it is set up and sees the folder: the home, its hidden folders, Wine's C: drive. No Debian, Guest, a web browser, and a folder of the page's files that Debian does not see: the
+     Command Prompt, given the folder itself. Hidden folders and Wine's drive have the row only with Debian. A drive, phone, share, cloud, This disk, Start-up files, the Emu library, Recent and the Trash have none.
+   - d. The Terminal that is open gets a tab more; on Native the folder is handed to the Terminal's window as JSON (`rudolf-native.c` `term_at`), so one cut short would be none.
+   - e. **The keyboard's menu:** the menu key and Shift+F10 opened the empty part's menu and put the selection away; now it is the menu of what is selected (`__menuAt`, base_v24.html).
+   - f. **Found, not changed:** on Native a menu opened by the keyboard has no row lit, Chromium's the first (every menu, on main too). The Terminal's words are in English in every language.
+   - g. **Choices for the owner to overrule:** the Command Prompt, and no row missing, where Debian is not set up; a tab in the open Terminal, not a window of its own; no row on the desktop's icons, the sidebar and the Emu library.
+   - h. Tests: from rudolfd's request to a real bash, where the kernel says the shell is (`host/termat165_t.sh`) 63/63: `$(...)`, `` `...` ``, `;`, `|`, quotes, `*`, a leading `-`, a line break, spaces, accents, terminal
+     escapes, bytes that are not UTF-8, a path of 4,052 bytes, and 18 places refused. `termat165_t.js` 23/23 (Chromium), `termat165_ci.py` 14/14 (Lite), `native/termat165_t.js` 17/17. In `xfer-check.yml`.
 10. **New, from a template** (Mint's "Create New Document", Windows' "New"). "New" in the right-click menu and beside New file: Text file, and what the installed apps make (WordPro, SpreadsheetPro,
    SlideShowPro, Paint, a script), each an empty one of its kind by the app's own code; then the files in the home's **Templates** folder, if there is one, copied under their name. "Open the Templates folder" makes it.
    No example files are shipped.

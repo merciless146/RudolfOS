@@ -576,6 +576,7 @@ static WebKitWebContext *CTX; static WebKitUserContentManager *UCM; static int N
 static WebKitUserContentFilter *TOPF;
 static void bar_redraw(void);
 static void app_open(const char *k, const char *file);
+static void term_at(const char *f);   /* (1.6.5: Open in Terminal, below) */
 static void app_open_ex(const char *k, const char *file, const char *extra, int hidden);
 static AppWin *bg_page(void); static int is_bg(const AppWin *a); static int bg_route(const char *k, const char *file, const char *extra); static gint64 BG_OPEN_T;   /* (1.6.1: the shell's one hidden page, do-bg) */
 static void appwin_show(AppWin *a);
@@ -786,7 +787,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 	char ws[16] = ""; jsstr(v, "w", ws, sizeof ws); int id = atoi(ws); AppWin *a = NULL;
 	for (GList *l = WINS; l; l = l->next) if (((AppWin *)l->data)->id == id) a = l->data;
 	if (!a) return;
-	char op[16] = "", x[256] = "", f[1024] = ""; jsstr(v, "op", op, sizeof op);
+	char op[16] = "", x[256] = "", f[8192] = ""; jsstr(v, "op", op, sizeof op);   /* (f: a folder of 4,096 bytes as JSON: Open in Terminal, 1.6.5) */
 	/* (a program's page, opened unseen (app_open_ex: reveal), that makes a window of the page's after all, or one of its dialogs: shown now) */
 	if (a->hidden && a->reveal && (!strcmp(op, "size") || !strcmp(op, "modal"))) { a->hidden = 0; a->reveal = 0; appwin_show(a); }
 	if (!strcmp(op, "close")) { jsstr(v, "why", x, sizeof x); page_say(a, "closed its window", x); appwin_close_now(a); }
@@ -811,6 +812,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 		char u[1024] = "", pv[4] = "", sg[40] = ""; jsstr(v, "url", u, sizeof u); jsstr(v, "priv", pv, sizeof pv); jsstr(v, "signin", sg, sizeof sg); char *ex = open_extra(u, pv, sg);
 		if (!strcmp(x, "settings") && pg[0]) tb_settings(pg);
 		else if ((!strcmp(x, "help") || !strcmp(x, "personalize")) && pg[0] && id_ok(pg)) { char hx[96]; snprintf(hx, sizeof hx, "&page=%s", pg); app_open_ex(x, NULL, hx, 0); }   /* (Help at a topic: What's new, 1.6.0) */
+		else if (!strcmp(x, "terminal") && !strncmp(f, "@dir:", 5)) term_at(f);   /* (1.6.5: File Explorer's Open in Terminal) */
 		else if (x[0]) app_open_ex(x, f[0] ? f : NULL, ex, 0); g_free(ex); }   /* (Settings at a page: its own window there; Oracle at an address) */
 	else if (!strcmp(op, "mirror")) { jsstr(v, "id", x, sizeof x); if (id_ok(x)) { char l[100]; snprintf(l, sizeof l, "mirror %s\n", x); oracle_tell(l); } }   /* (the files an app's window saved: Oracle's pages take them) */
 	else if (!strcmp(op, "set")) { jsstr(v, "id", x, sizeof x); if (id_ok(x)) settings_changed(x, a); }   /* (a window saved its settings: the shell and the other windows at once) */
@@ -1120,7 +1122,7 @@ static struct { Client *c; int edge, px, py, x, y, w, h, kbd, kx, ky; } DRAG;   
 static void place(Client *c)
 {
 	int TH = th_of(c), ox = mon_ox(c), oy = mon_oy(c), mw = NMON > 1 ? MON[mon_k(c)].w : SW, mh = NMON > 1 ? MON[mon_k(c)].h : SH; c->mk = mon_k(c);   /* (1.6.1 Part 1: on its monitor) */
-	if (c->full) { XMoveResizeWindow(DPY, c->frame, ox - BW, oy - TH, mw + 2 * BW, mh + TH + BW); c->cw = mw; c->ch = mh; }
+	if (c->full) { comp_full(); XMoveResizeWindow(DPY, c->frame, ox - BW, oy - TH, mw + 2 * BW, mh + TH + BW); c->cw = mw; c->ch = mh; }
 	else XMoveResizeWindow(DPY, c->frame, ox + c->x, oy + c->y, fw_of(c), fh_of(c));
 	/* (Oracle's Chromium: its own title bar and edges cut away by the clip window; full screen, it draws none) */
 	if (c->clip) { XMoveResizeWindow(DPY, c->clip, BW, TH, c->cw, c->ch);
@@ -1162,6 +1164,7 @@ static void wm_restack(void)
 	/* remote access's marker and question above everything too: whoever is at the computer always sees that someone is connected */
 	if (RMBAR && gtk_widget_get_visible(RMBAR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(RMBAR)));
 	if (RMASK && gtk_widget_get_visible(RMASK)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(RMASK)));
+	comp_full();   /* (1.6.5 Part 11: a full-screen window is drawn straight) */
 }
 static void grab_clicks(Client *c, int on)
 {
@@ -1182,14 +1185,24 @@ static void ws_reopen(int n); static void ws_hist(void); static void ws_restore(
 #define BARWS (NMON > 1 ? MON[MONK_CUR].ws : WSC)   /* (1.6.1 Part 1: the workspace this taskbar's monitor shows) */
 static int WSC = 1;   /* (the workspace shown: item 4) */
 static void wm_focus(Client *c); static void bar_redraw(void); static void state_write(void);
-static int prompt_open(void)
+static int term_give(const char *js)
 {
 	for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; Client *c = WM_OK ? client_of_app(a) : NULL;
 		if (a->hidden || a->closing || a->rest || !a->view || strcmp(a->k, "terminal") || (c && c->ws != WSC)) continue;
-		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), "typeof termCmd=='function'&&termCmd()", -1, NULL, NULL, NULL, NULL, NULL);
+		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), js, -1, NULL, NULL, NULL, NULL, NULL);
 		if (c) wm_focus(c); else { gtk_widget_show(a->win); gtk_window_present(GTK_WINDOW(a->win)); ACTIVE = a; bar_redraw(); state_write(); }
 		return 1; }   /* (to the front, minimized or not: the page's W.focus(); never minimized as a taskbar button's second click is) */
-	app_open_ex("terminal", NULL, "&cmd=1", 0); return 1;
+	return 0;
+}
+static int prompt_open(void) { if (!term_give("typeof termCmd=='function'&&termCmd()")) app_open_ex("terminal", NULL, "&cmd=1", 0); return 1; }
+/* 1.6.5 (docs/plan-1.6.5.md Part 18, item 9): Open in Terminal: the folder F ("@dir:" and JSON, termat165.js termAt) in the Terminal that is open, or a new
+   one, as Standard's. F is a string for the page to read, escaped whole, never code */
+static void term_at(const char *f)
+{
+	if (!USER_ID[0] || LOCKED) return;
+	char *e = g_uri_escape_string(f, NULL, FALSE), *js = g_strdup_printf("typeof termAtMsg=='function'&&(termAtMsg(decodeURIComponent('%s')),1)", e);
+	if (!term_give(js)) app_open_ex("terminal", f, NULL, 0);
+	g_free(js); g_free(e);
 }
 static void toast_text(const char *t, const char *b, int ms); static void fget_tt(void *v, const char *k, char *o, size_t n);
 static char TLOG[32][200]; static int TLOG_N;   /* (the last toasts, for the tests' view) */
@@ -3660,7 +3673,7 @@ static void frames_shadow(cairo_t *cr)
 {
 	if (!WM_OK || LOCKED) return;
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->min || c->full || c->hidden || c->trans || c->lpclip) continue;   /* (a maximised window's too, as the page's .win.max; none while a transition shows part of it, as the page's clip-path cuts its box-shadow: 1.6.3 Part 8, item 2) */
-		if (NMON > 1 && (c->off || mon_k(c) != MON_DRAWK)) continue;   /* (1.6.1 Part 1: each monitor's own windows) */
+		if (c->off || (NMON > 1 && mon_k(c) != MON_DRAWK)) continue;   /* (another workspace's; 1.6.1 Part 1: each monitor's own windows) */
 		double x = c->x / Z, y = c->y / Z, w = fw_of(c) / Z, h = fh_of(c) / Z; int pad = 40;
 		cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, (int)ceil((w + 2 * pad) * Z), (int)ceil((h + 2 * pad) * Z)); cairo_t *mc = cairo_create(m);
 		cairo_scale(mc, Z, Z); rrect(mc, pad, pad, w, h, tw_rad()); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(m, 14 * Z);
@@ -4822,7 +4835,7 @@ static void cm_measure(cairo_t *cr)
 	double w = 170, h = CMTITLE[0] ? 22 : 0;
 	if (CMTITLE[0]) w = fmax(w, fmin(260, 40 + css_width(cr, CMTITLE, UIFAM, 600, 12)));
 	for (int i = 0; i < NCMI; i++) { CMI *m = &CMIT[i]; h += cm_row_h(m); if (m->sep) continue;
-		w = fmax(w, 6 + 18 + 8 + css_width(cr, m->label, UIFAM, 400, 13) + 8 + 14 + cm_kbd_w(cr, m->key) + 10); }
+		w = fmax(w, 6 + 18 + 8 + css_width(cr, m->label, UIFAM, 400, 13) + (m->key[0] ? 8 + 14 + cm_kbd_w(cr, m->key) : 0) + 10); }   /* (1.6.5, track A2 item 21: a row with no key has no pill, nor its room) */
 	CMIW = w; CMBW = w + 8 + 2; CMBH = h + 8 + 2;
 }
 static int CM_LATE;      /* (rows the page adds after placing its menu) */
@@ -4842,13 +4855,13 @@ static gboolean cm_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 		if (hv) { Box h; memset(&h, 0, sizeof h); h.bg = ca(accent(), 1); h.rad = 5; box_paint(cr, x, y, CMIW, 25, &h); }
 		if (m->icon[0]) { double iw = css_width(cr, m->icon, UIFAM, 400, 13); css_text(cr, m->icon, UIFAM, 400, 13, x + 6 + (18 - iw) / 2, y + 5, 15, c, 0); }
 		css_text(cr, m->label, UIFAM, 400, 13, x + 6 + 18 + 8, y + 5, 15, c, 0);
-		/* the key, in its grey pill (an empty one is a small pill, as the page's) */
-		double kw = cm_kbd_w(cr, m->key), kh = m->key[0] ? 15 : 3, kx = x + CMIW - 10 - kw, ky = y + (25 - kh) / 2;
+		/* the key, in its grey pill (1.6.5, track A2 item 21: none for a row with no key, as the page's) */
+		if (m->key[0]) { double kw = cm_kbd_w(cr, m->key), kh = 15, kx = x + CMIW - 10 - kw, ky = y + (25 - kh) / 2;
 		cairo_push_group(cr); Box k; memset(&k, 0, sizeof k); k.bg = cx("#f3f4f6", 1); k.rad = 4; box_paint(cr, kx, ky, kw, kh, &k);
 		{ double bx = kx, by = ky, bw = kw, bh = kh; snap(&bx, &by, &bw, &bh); rrect(cr, bx, by, bw, bh, 4); rrect(cr, bx + 1, by + 1, bw - 2, bh - 3, 3);
 			cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); srca(cr, cx("#d1d5db", 1)); cairo_fill(cr); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING); }
-		if (m->key[0]) css_text(cr, m->key, KBDF, 400, 11, kx + 5, ky + 1, 12, c, 0);
-		cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .6);
+		css_text(cr, m->key, KBDF, 400, 11, kx + 5, ky + 1, 12, c, 0);
+		cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .6); }
 		if (op < 1) { cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, op); }
 		y += 25; }
 	return TRUE;
@@ -7415,11 +7428,16 @@ static gpointer air_thread(gpointer p) { char q[48]; snprintf(q, sizeof q, "/api
 static void air_set(int on) { AIR_ON = on; AIR_BUSY++; if (FLAREA) gtk_widget_queue_draw(FLAREA); g_thread_unref(g_thread_new("airplane", air_thread, GINT_TO_POINTER(on))); }
 static int qs_get(int i) { switch (i) { case 0: return !strcmp(S.dm, "dark"); case 1: return S.nl; case 2: return S.dnd; case 3: return S.sr; case 4: return S.mag; case 5: return S.hc; case 6: return S.vk; case 8: return AIR_ON; case 9: return MOB_ON; default: return S.touch; } }
 static void qs_set(int i, int v) { switch (i) { case 0: snprintf(S.dm, sizeof S.dm, "%s", v ? "dark" : "light"); break; case 1: S.nl = v; break; case 2: S.dnd = v; break; case 3: S.sr = v; break; case 4: S.mag = v; break; case 5: S.hc = v; break; case 6: S.vk = v; break; case 8: AIR_ON = v; break; case 9: MOB_ON = v; break; default: S.touch = v; } }
-/* the line box of writing with pictures in it (a fallback font's taller line, as Chromium's) */
+/* the line box of writing with pictures or symbols in it, as Chromium's: of the page's font and of each font its characters really come from, the
+   larger ascent and the larger descent, each rounded, with half the font's own line gap (the smaller half) above and the rest below: ⏻ comes
+   from FreeSerif, whose gap makes the line a pixel taller */
 static double fl_line(cairo_t *cr, const char *t, int wt, double px)
 {
-	(void)t; double a, d, ea, ed; a = css_ascent(cr, UIFAM, wt, px, &d); ea = css_ascent(cr, "Noto Color Emoji", wt, px, &ed);   /* (the emoji font's ascent and descent, each rounded, the larger of each) */
-	return fmax(a, ea) + fmax(d, ed);
+	double d, a = css_ascent(cr, UIFAM, wt, px, &d); PangoLayout *pl = css_layout(cr, t, UIFAM, wt, px);
+	for (GSList *l = pango_layout_get_line_readonly(pl, 0)->runs; l; l = l->next) { PangoFontMetrics *m = pango_font_get_metrics(((PangoLayoutRun *)l->data)->item->analysis.font, NULL);
+		double fa = pango_font_metrics_get_ascent(m) / (double)PANGO_SCALE, fd = pango_font_metrics_get_descent(m) / (double)PANGO_SCALE, gap = fmax(0, round(pango_font_metrics_get_height(m) / (double)PANGO_SCALE - fa - fd));
+		a = fmax(a, round(fa) + floor(gap / 2)); d = fmax(d, round(fd) + gap - floor(gap / 2)); pango_font_metrics_unref(m); }
+	g_object_unref(pl); return a + d;
 }
 static void qs_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int top)
 {
@@ -7427,7 +7445,8 @@ static void qs_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int
 	/* the tiles' heights: each row as tall as its tallest (a name on two lines) */
 	int nl8[10]; for (int i = 0; i < QSN; i++) { PangoLayout *pl = css_layout(cr, QSL[i], UIFAM, 400, 11); pango_layout_set_width(pl, (int)((cw - 10) * PANGO_SCALE)); pango_layout_set_wrap(pl, PANGO_WRAP_WORD); nl8[i] = pango_layout_get_line_count(pl); g_object_unref(pl); }
 	int NR = (QSN + 2) / 3; double rh[4] = {0}; for (int r = 0; r < NR; r++) { int m = 1; for (int c = 0; c < 3; c++) { int i = r * 3 + c; if (i < QSN && nl8[i] > m) m = nl8[i]; } rh[r] = 2 + 20 + l20 + 4 + m * l11; }
-	double l12 = fl_lh(cr, 400, 12), bh = 3 + 3 + 2 + fl_line(cr, "🔒 Lock", 400, 13);
+	/* (the last row as tall as its tallest button: ⏻ comes from another font, whose line is taller than 🔒's) */
+	double l12 = fl_lh(cr, 400, 12), bh = 3 + 3 + 2 + fmax(fl_line(cr, "🔒 Lock", 400, 13), fmax(fl_line(cr, "⚙️ Settings", 400, 13), fl_line(cr, "⏻ Power", 400, 13)));
 	double ch = rh[0] + rh[1] + rh[2] + rh[3] + (NR - 3) * 6 + 12 + 8 + l12 + 10 + bh;
 	FLW = W + 22; FLH = ch + 22; FLX = vw - 8 - FLW; FLY = top ? 52 + TOPRES / Z : vh - 52 - FLH;
 	if (tb_side()) fl_place_over(QSBB, top);   /* (1.6.2, tbside62.js: beside its button on a taskbar at the left or the right) */

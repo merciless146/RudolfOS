@@ -12,7 +12,12 @@ static GtkWidget *W; static const char *OUT; static int RC = 1;   /* (OUT: no qu
 static gboolean go(gpointer d)
 {
 	char c[600]; snprintf(c, sizeof c, "import -window root -crop 420x80+0+0 +repage '%s'", OUT);
-	RC = system(c) == 0 ? 0 : 1; gtk_main_quit(); return FALSE;
+	RC = system(c) == 0 ? 0 : 1;
+	/* (loaded is not drawn: on a slow runner the first view's page was not on the screen after 1.5 s, and the picture all black. The page is white
+	   at its corner once it is drawn, text and all in one go: looked at again until then, till late() says there is none) */
+	GdkPixbuf *b = RC ? NULL : gdk_pixbuf_new_from_file(OUT, NULL); const guchar *p = b ? gdk_pixbuf_read_pixels(b) : NULL; int drawn = p && p[0] == 255 && p[1] == 255 && p[2] == 255; if (b) g_object_unref(b);
+	if (!drawn) { RC = 1; g_timeout_add(300, go, NULL); return FALSE; }
+	gtk_main_quit(); return FALSE;
 }
 static void ld(WebKitWebView *v, WebKitLoadEvent e, gpointer d) { if (e == WEBKIT_LOAD_FINISHED) g_timeout_add(1500, go, NULL); }
 static gboolean late(gpointer d) { fprintf(stderr, "textaa164: no picture\n"); gtk_main_quit(); return FALSE; }

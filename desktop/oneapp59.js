@@ -645,6 +645,8 @@ function oaOpen(){if(OA.opened||!ONEAPP)return;OA.opened=1;
    setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
   /* (1.6.4, tbbeh_t.js step 9) the Command Prompt from the native shell: a Terminal window with a Command Prompt tab, as Standard's prompt() (termCmd) opens it (#app=terminal&cmd=1: rudolf-native.c prompt_open) */
   if(ONEAPP.k=='terminal'&&q.get('cmd')=='1'&&typeof termCmd=='function'){OA.want=1;try{termCmd()}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
+  /* (1.6.5) File Explorer's Open in Terminal: a new Terminal window in that folder (#app=terminal&file=@dir:JSON: termat165.js, rudolf-native.c term_at) */
+  if(ONEAPP.k=='terminal'&&ONEAPP.file.startsWith('@dir:')&&typeof termAtMsg=='function'){OA.want=1;termAtMsg(ONEAPP.file).catch(e=>console.warn(e));setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
   if((ONEAPP.k=='settings'||ONEAPP.k=='personalize')&&sp&&typeof settings=='function'){OA.want=1;try{(ONEAPP.k=='settings'?settings:personalize)(sp)}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
   /* (2026-11-16, the owner's Vivobook) the start menu's search as Standard's: the page's own startSearch for the native shell, which draws
      what it finds (#app=do-srch, unseen, kept while the menu is used): each row's group, words, picture and place, and what it opens (an
@@ -1042,7 +1044,7 @@ function oaPng(src,n){const ck=n+'|'+src;if(src.length<200000&&OA_PNG.has(ck))re
 /* (1.6.0 Part 12, item 3) a window's taskbar button's menu is the page's own (winMenu: its rows, the app's jumps, Print, Force
    quit): the shell reads it from the window's page (__oaWinMenu: the rows as JSON) and has a row the shell does not do itself
    done by the page (__oaWinMenuDo: the row with those words clicked) */
-function oaMenuRead(){const m=document.querySelector('.ctx');if(!m)return null;return{title:(m.querySelector('.cmh')||{}).textContent||'',items:[...m.children].map(e=>e.tagName=='HR'?{sep:1}:e.classList.contains('cmi')?{label:e.querySelector('span').textContent,icon:e.querySelector('i').textContent,key:e.querySelector('kbd').textContent,dis:e.classList.contains('dis')?1:0}:null).filter(x=>x)}}
+function oaMenuRead(){const m=document.querySelector('.ctx');if(!m)return null;return{title:(m.querySelector('.cmh')||{}).textContent||'',items:[...m.children].map(e=>e.tagName=='HR'?{sep:1}:e.classList.contains('cmi')?{label:e.querySelector('span').textContent,icon:e.querySelector('i').textContent,key:(e.querySelector('kbd')||{}).textContent||'',dis:e.classList.contains('dis')?1:0}:null).filter(x=>x)}}
 function oaMenuShut(){document.querySelectorAll('.ctx').forEach(c=>c.remove());try{cmenuClose()}catch(e){}}
 if(ONEAPP){window.__oaWinMenu=()=>{OA.noCtx=1;try{if(!OA.main)return'';winMenu(OA.main,0,0);const r=oaMenuRead();oaMenuShut();return r?JSON.stringify(r):''}catch(e){oaMenuShut();return''}finally{OA.noCtx=0}};
  window.__oaWinMenuDo=l=>{OA.noCtx=1;try{if(!OA.main)return;winMenu(OA.main,0,0);const it=[...document.querySelectorAll('.ctx .cmi')].find(e=>e.querySelector('span').textContent==l);if(it&&!it.classList.contains('dis'))it.click();else oaMenuShut()}catch(e){oaMenuShut()}finally{OA.noCtx=0}}}

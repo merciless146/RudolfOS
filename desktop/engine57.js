@@ -7,6 +7,8 @@
 /* 1.5.9 (plan 12.3b step 7): the Native engine's app windows are WebKit too: without the class their drop-downs were
    WebKitGTK's own, blank boxes in the theme's colours (Display Properties' Appearance, the Northern lights colour) */
 if(typeof RD!='undefined'&&RD&&(RD.engine=='webkit'||RD.engine=='native'&&!!(window.webkit&&window.webkit.messageHandlers)))document.documentElement.classList.add('webkit');
+/* the choice kept (1.6.5: Settings' and the setup's, oobe65.js): the administrator's prompt, then rudolfd; false: not allowed there */
+async function engineSet57(v){if(!await elevate('Change the desktop engine'))return false;await rdPost('desktop/engine?engine='+v);return true}
 async function enginePanel57(c){if(!RD)return;const d=document.createElement('div');d.className='eng57';c.appendChild(d);
  const draw=async()=>{let e;try{e=await rd('desktop/engine')}catch(x){d.replaceChildren();return}const adm=isAdmin(),nm=v=>v=='webkit'?'Lite (WebKit)':v=='native'?'Native':'Chromium';   /* (1.6.2: Standard is called Chromium; the saved value stays 'chromium') */
   d.innerHTML=ttUi`<h4 class='sh4'>Desktop engine</h4><div class='r2'><label for='eng57'>Desktop engine</label><div><select id='eng57'><option value='native'>Native</option><option value='chromium'>Chromium</option><option value='webkit'>Lite (WebKit, test)</option></select>
@@ -19,8 +21,7 @@ async function enginePanel57(c){if(!RD)return;const d=document.createElement('di
    +(e.choice!=e.now?' '+nm(e.choice)+' is used after the computer restarts.':'')+(!adm?' Only administrators can change it.':!e.persistent?' Kept only on an installed Rudolf OS.':'');
   /* 1.5.7: Lite given up for good by the session (its trial): when, and why */
   if(e.gaveUp){const m=String(e.gaveUp).match(/^(\S+)\s+(.*)$/),when=m&&!isNaN(Date.parse(m[1]))?new Date(m[1]).toLocaleString():'';const nat=/ \(Native\)$/.test(e.gaveUp),why=(m?m[2]:String(e.gaveUp)).replace(/ \(Native\)$/,'');q('.engnow').textContent+=` ${nat?'Native':'Lite'} was turned off${when?' on '+when:''} because ${why}. Choose it again to try once more.`}
-  sel.onchange=async()=>{if(!await elevate('Change the desktop engine'))return draw();
-   try{await rdPost('desktop/engine?engine='+sel.value);notify('Desktop engine',nm(sel.value)+' is used after the computer restarts.',{quiet:true})}
+  sel.onchange=async()=>{try{if(!await engineSet57(sel.value))return draw();notify('Desktop engine',nm(sel.value)+' is used after the computer restarts.',{quiet:true})}
    catch(x){notify('Desktop engine',x.message,{kind:'error'})}draw()}};
  draw()}
 /* 1.6.0 (plan Part 12, "Becoming the default"): a computer updated on Standard is offered the native desktop once, after an

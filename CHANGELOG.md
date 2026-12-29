@@ -1,7 +1,6 @@
 # Rudolf OS changes
 
 Each version's first line after "Summary:" is what Settings shows before an update is installed; the list is what
-- New: **A long copy or move can be paused.** Press Pause in its window, and Go on when you like. What was copied is kept, and other copies go on meanwhile.
 "What's new" and the notification after an update show. The newest version comes first.
 
 ## 1.6.5 (in progress)
@@ -21,7 +20,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
-- Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw.
+- Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw. A window's shadow no longer stays on the desktop when you switch to another workspace.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **On the Native desktop, the volume, network and quick settings pop-ups open at once even when the computer is busy**, and the volume slider keeps up with the mouse.
 - Fixed: **On the Native desktop, the password can be typed right away when the screen locked by itself with a pop-up or a menu open.** Before, the typing went nowhere until a click.
@@ -42,7 +41,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 - Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
 - New: **The setup connects the computer to Wi-Fi and asks for your time zone** once you have signed in for the first time, so that updates and the clock are right from the start. You can skip both.
-- New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it.
+- New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it. **It also asks about privacy on websites**, where ads and trackers are blocked unless you choose otherwise, and on a computer with 4 GB of memory or less it suggests the Native desktop, which needs the least.
 - New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it. **It also shows how the computer gets its updates**: automatically and from the stable releases, unless you choose otherwise there. Beta versions are a choice that asks for your password.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
 - Security: **The program that passes your keyboard and mouse to the desktop, and places app windows, no longer runs with full control of the computer.** A fault in how it handles an app's window no longer opens the whole computer, and it can no longer start other programs or use the network. Nothing looks or works differently.
@@ -57,7 +56,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Changed: **File Explorer's toolbar stays on one line and shows what you can do.** A button that cannot act just now is grey, and says why when you press it. In a narrower window the words give way to the icons, and what has no room is under ⋯. Upload and Download are now Copy in from… and Copy out to…, in the same menu and the right-click menu, and Copy out to… asks which folder.
 - New: **File Explorer can show a folder in groups, and its icons larger or smaller.** Choose type, date or size under Group by in the sort list, or right-click an empty place, and click a group's heading to fold it away; each folder keeps its own. The slider at the bottom right sizes the icons and thumbnails, as do Ctrl with the mouse wheel and Ctrl with + and -.
 - Fixed: **Exporting files to a folder from File Explorer no longer replaces a file of the same name there without a word**, and the files keep their names as they are. **Nor does Upload onto a USB stick or another drive**, or a large file dropped on a folder that was not opened yet: the old file was lost for good.
-- New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. It asks the same way on a USB stick, another drive, a network folder, a phone, a cloud, and for Upload; where there is no Trash it says first that the old file would be gone for good.
+- New: **File Explorer asks when a name is there already**: replace the file, skip it or keep both, with the two shown side by side, and two folders can be merged. The file that was replaced goes to the Trash, and Undo brings it back. It asks the same way on a USB stick, another drive, a network folder, a phone, a cloud, and for Upload; where there is no Trash it says first that the old file would be gone for good. **A long copy or move can also be paused**: press Pause in its window, and Go on when you like. **Open in Terminal** in a folder’s right-click menu starts the Linux terminal there, or the Command Prompt when Linux is not set up.
 - Fixed: **Copying and moving in File Explorer no longer loses files.** A folder with more than 64 folders in it is copied whole from a drive. What you move from a drive into your home stays on the drive until it is saved, even when the disk is full. A folder called Documents is kept beside your own Documents instead of being mixed into it, and a text in an older encoding arrives unchanged.
 - New: **Rudolf OS started from a USB stick asks how you want to install it**: on the computer's disk, with the whole disk encrypted if you like, or beside Windows when Windows is there (that takes a restart in between). You can also keep your files on the stick, or decide later.
 - Fixed: **Installing Rudolf OS beside Windows works.** It downloaded everything and then refused with no reason given; nothing on the disk was changed. If it ever refuses now, it says why.
@@ -68,6 +67,28 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **A menu's rows with no key have no empty key's pill** (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 21, track NF's page fault 4).
+  The page's menu (`cmenu`, base_v24.html) made a `<kbd>` for every row, so a row without a key drew a small grey pill at its right and kept
+  32 px of room for it; now a row has its `<kbd>` only when it has a key. Native draws the same: the desktop's own menus (rudolf-native.c
+  cm_draw, cm_measure) and librudolf-ui's (rui_menu, which also takes `.ctx`'s min-width as its inside's, as the page's content-box does:
+  a menu of short rows was 10 px narrower than the page's). oneapp59.js oaMenuRead gives an empty key for a row with none.
+  `menukbd165_t.js` (Chromium) 16/16 (9/16 on main), `menukbd165_ci.py` (Lite) 17/17, in `dlzip-check.yml`; Native: same_t.sh's six menu
+  cases 6/6 (main's Native against the new page: app-menu 2.23 %, over its 2 %), in `menus163-check.yml`; ui_t.sh 97/97 (main's sample: 91/97,
+  the menu 194 px against the page's 180).
+- **The native desktop's own compositor leaves full-screen windows alone, and is in the build, off** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's third pull request; iso/sys/native-comp.inc).
+  `COMP_CORE` is 1: "Use the desktop's compositor" is in Settings › Display on Native, not ticked, and nothing changes until an account ticks it. A window that fills its monitor (a game, a video) is
+  given back to the X server: no picture of it is kept, nothing of it is copied, and its drawing wakes nobody. A notification, the volume or another small window of the desktop's own over it leaves it so; a menu, the Start menu or
+  another program's window takes it back until it has gone. Each monitor by itself. The desktop says which windows (`comp_full`); while locked there are none. What Fade, Zoom, shadows and see-through need from
+  it comes in later pull requests. Tests: comp165full_t.sh (19), comp165_q.py on the beta in QEMU, comp165_out.sh 3.
+- **Quick settings on Native are as tall as in Chromium mode** (rudolf-native.c fl_line). Their last row was a pixel short: ⏻ comes from FreeSerif, whose own line gap Chromium adds to the
+  line, and Native took the emoji font for every button. The height is taken from the fonts the words really come from now. comppics165_t.js a2/popup-text, red on every branch (3.9 % dark, 5.2 % light; 0.3 and 0.4 now).
+- **Shadows of another workspace's windows** (rudolf-native.c frames_shadow): with one monitor, the shadow of a window on a workspace not shown was drawn on the wallpaper all the same. comp165full_t.sh 6.
+- **The setup asks about privacy on websites, and suggests the native desktop with little memory** (`desktop/oobe65.js`; plan 1.6.5 Part 9, items 8 and 9). *Privacy on websites*, after
+  Updates: Settings' ad blocker (on) and fingerprinting protection (Standard), kept at once by Settings' own code, and one line on where the account's websites are kept, as it is on the
+  desktop the computer uses. The everyday account begins with the same choices. *A lighter desktop*, only with 4 GB of memory or less: one button chooses Native, by Settings' own
+  choice of the engine (`engine57.js` engineSet57: the administrator's prompt, rudolfd's `desktop/engine`). The memory is asked for before the first page, 3 seconds at most. Tests: `oobe165_t.js`, `oobe165_ci.py`.
+- **Oracle's ad blocker stays as it was set** (`desktop/orablock61.js` oraBlockSave). Its switch, the sites it is off for and the sites of one's own were put in the page's settings and not in the
+  saved copy, so on Chromium and Lite they were gone at the next sign-in unless something else in Settings was applied. The native Settings was right. Test: `oobe165_t.js` P5 and M3.
 - **The desktop's icons are given by the desktop's own pages only** (`desktop/oneapp59.js` oaCatalog). On Native, Oracle's window is a page of the desktop in a
   Chromium with a storage of its own; 2.5 s after signing in it gave rudolfd its own list (desktop/apps), without the shortcuts the account added and without
   Debian's programs, over the shell's whole one. The shell showed it at its next look, and the app windows did not give theirs again, since theirs had not changed. The Start menu and search lost
@@ -97,6 +118,10 @@ Every change, newest first, for those who build and check Rudolf OS.
   800x500 costs 4.5 to 5.3 % of a processor in all (1.0 to 1.5 without), a video 1.9 to 2.1 (0.5 to 0.6), idle the same; five maximized windows 45 to 53 MB in the X server, 0.3 MB of its own. A key or a click is seen
   12 to 25 ms later than without it: Part 6 item 2 is to take most of that away before it is ever on by default. comp165_t.sh (27 checks: the same screen with it and without, point for point; the lock against seven kinds of programs, stuck, killed), comp165_out.sh (seven of them fail with their guard out), lock165_t.sh with it;
   comp165-check.yml.
+- **Open in Terminal** (plan-1.6.5 Part 18, item 9; `desktop/termat165.js`). In File Explorer's right-click menu, of a folder and of the empty part of one: the Linux terminal in that folder (the home, its hidden folders,
+  Wine's C: drive), a tab more in the Terminal that is open; without Debian, or for Guest and in a web browser, the Command Prompt there. A drive, a phone, a share, a cloud and This disk have no such row: Debian does not
+  see them, and nothing it sees was widened. rudolfd's `term/open` takes the folder as its body (only the signed-in account's own, else 409), `rudolf-debian pty ID --cwd D` gives it to chdir() as Debian's user: no shell
+  has it in between. The menu key and Shift+F10 in File Explorer's list open the menu of what is selected. Tests: `termat165_t.js`, `termat165_ci.py`, `native/termat165_t.js`, `host/termat165_t.sh`.
 - **A long copy paused** (plan-1.6.5 Part 18, item 8; `desktop/xpause165.js`). Pause beside Cancel in the progress window of every copy and move, then Go on: it stops after the piece in
   hand, holds no request, file or lock, and reads a large file on from where it stopped (Range). A file that was in the middle is compared by its SHA-256; a name taken meanwhile is not written over;
   a move's original that changed meanwhile stays; Cancel takes away only what the transfer put there. Two transfers never write to one name. Greyed while a step cannot be stopped halfway. The time

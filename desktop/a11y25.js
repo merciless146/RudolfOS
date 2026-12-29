@@ -294,6 +294,6 @@ function firstRun(){if(ld('bd95setup',0)||document.getElementById('oobe'))return
    if(step==steps.length-1){const adm=ACCTS.find(x=>x.n=='admin'&&x.r=='admin')||ACCTS[0];adm.n=data.name;adm.h=data.h||await pwMake(data.p1);delete adm.ks;if(!adm.id)adm.id='u'+Date.now().toString(36);saveUser();svj('bd95kbl:'+adm.id,[...new Set([data.kbl,'us'])]);if(RD&&data.kbl!='us')rdPost('keyboard?layout='+data.kbl).catch(()=>{});SC=cln(S);persistS();if(MORE)oo65Owe(adm.id);svj('bd95setup',1);try{localStorage.removeItem('bd95oobe')}catch(e){}o.remove();lu.value=data.name;setTimeout(()=>lp.focus(),50);return}step++;draw(1)};
   o.querySelector('.oobox').addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Enter'&&e.target.tagName!='SELECT'&&e.target.tagName!='BUTTON')g('.nx').click()});keep()};
  document.body.appendChild(o);draw()}
-setTimeout(()=>{if(!USER||LG.style.display!='none')firstRun()},1200);
+setTimeout(async()=>{if(typeof oo65Facts=='object')await oo65Facts;if(!USER||LG.style.display!='none')firstRun()},1200);   /* (1.6.5: which steps this computer has, 3 seconds at most: oobe65.js) */
 /* initial state */
 setTimeout(()=>{themeApply();srApply();kblDraw();if(S.livecap)liveCaptions(true);if(S.voice)voiceControl(true)},100);

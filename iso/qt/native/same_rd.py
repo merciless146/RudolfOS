@@ -30,6 +30,8 @@ from xlist_rd import XList
 XLIST = XList(D)   # (1.6.5 Part 18, item 4, DIR/xlist: the free space of the disk and of a drive, for File Explorer's status line: fixtures/xlist_rd.py)
 from xsame_rd import XSame
 from hid_rd import XHid
+from term_rd import Term
+TERM = Term()   # (1.6.5 Part 18, item 9, DIR/term: the Linux terminal: fixtures/term_rd.py)
 XHID = XHid(D)   # (1.6.5 Part 18, item 1, DIR/hid: the account's hidden files: fixtures/hid_rd.py)
 XSAME = XSame(D)   # (1.6.5 Part 18, item 7, DIR/xsame: replacing a file in the account's home, each step made to fail: fixtures/xsame_rd.py)
 FILES = Files(D)   # (1.6.4, track NF, DIR/filesrd: File Explorer's own folder on the disk and the page's databases, answered as rudolfd-home.inc and api_idbm do: fixtures/files_rd.py)
@@ -240,6 +242,9 @@ class H(http.server.BaseHTTPRequestHandler):
                 with LOCK: open(os.path.join(D, 'event'), 'w').write(json.loads(b)['event'])
                 return self.j({'ok': True})
             r = DRIVES.test(m, b) if w == 'test/drives' else DRIVES.handle(m, w, q, b)
+            if r: return self.j(r[1], r[0])
+        if rd('term') is not None:   # (1.6.5 Part 18, item 9: fixtures/term_rd.py)
+            r = TERM.handle(m, w, q, b)
             if r: return self.j(r[1], r[0])
         if rd('xsame') is not None:   # (1.6.5 Part 18, item 7: fixtures/xsame_rd.py)
             XSAME.tl.range = self.headers.get('Range') or ''; r = XSAME.handle(m, w, q, b)

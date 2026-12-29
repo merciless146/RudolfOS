@@ -82,7 +82,8 @@ export DISPLAY=:$n; $T/proto --comp off --spawn 3 --load type --secs 600 >/dev/n
 M=$HOME/compstand; at() { timeout 5 $T/proto --probe 5,5 400,300; }
 # run WORD SECS: the stand-in told WORD: what the keeper said (o) and the screen 5 s after the start and at the end (m, e)
 run() { echo $1 > $M; $T/g guard $2 > $T/said & GP=$!; timeout 5 tail -f /dev/null; m=$(at); wait $GP; GP=; o=$(tr '\n' ' ' < $T/said); timeout 0.5 tail -f /dev/null; e=$(at); }
-run ok 8; eq "33. it draws: the picture looked at after 3 s and right, and once more later; its square on the screen, the windows as they were" "$o$m" "K 3 L 6 00c853 3050c0"
+# (the look begins 3 s after the start and may take 3 s itself, CG_LOOK_S: on a slow runner the first one of a run took 2. Never before 3 s, and the second word after the first)
+run ok 9; ok "33. it draws: the picture looked at after 3 s and right (told at $(echo "$o" | cut -d' ' -f2)), and once more later; its square on the screen, the windows as they were" "$(echo "$o$m" | grep -qE '^K [3-6] L [67] 00c853 3050c0$' && echo 1)" "$o$m"
 eq "34. ...the desktop ends: it ends too, and the windows are on the screen" "$e $(for p in $(pgrep -x rudolf-comp); do grep -q "^State:.Z" /proc/$p/status 2>/dev/null || echo $p; done | wc -l)" "000000 3050c0 0"
 fail() { ok "35. $1: seen within $3 s ($o), and the windows are on the screen by themselves" "$([ "$(echo $o | cut -d' ' -f1)" = "$2" ] && [ "$(echo $o | wc -w)" = 2 ] && [ "$(echo $o | cut -d' ' -f2)" -le $3 ] && [ "$e" = "000000 3050c0" ] && echo 1)" "said: $o| screen: $e"; }
 run crash 6; fail "a crash" crash 1; run exit 6; fail "ends by itself" error 1; run hang 7; fail "takes the screen and hangs" start 4

@@ -7,6 +7,8 @@ named here is in that file unless another is given. X11's only: Wayland is Wendi
 **Changed 2026-12-27, with the core (pull request 2):** the owner's answer of that day: the compositor is **a process of its own**, not a thread in the desktop's: a crash of it, or of the
 graphics driver in it, ends only the drawing. Sections 2, 9, 12, 13, 16 and 18 say it as it is built; where another section says "thread", read the process.
 
+**Changed 2026-12-28, with full-screen windows (pull request 3):** section 8 says them as they are built, section 22 what was measured. `COMP_CORE` is 1 from here on: every build has the compositor, off until an account turns it on in Settings › Display.
+
 **In one paragraph.** `iso/sys/native-comp.inc`, included by rudolf-native, runs **in a process of its own with a connection of its own to the X
 server** (forked by `compguard.h`, task CS's). It has the X server keep every top-level window's picture off the screen, and puts the screen together from them on Composite's overlay
 window: only where something changed that can be seen, at most once a refresh, and nothing at all when nothing changes. A full-screen window is left
@@ -18,7 +20,7 @@ Contents: [1 What was measured](#1-what-was-measured-for-this) · [2 The parts](
 [8 Full screen](#8-full-screen-windows-and-game-mode) · [9 The lock screen](#9-the-lock-screen-the-screen-saver-sleep) · [10 Pictures of the screen](#10-pictures-of-the-screen) ·
 [11 See-through windows](#11-see-through-windows-and-saying-that-a-compositor-is-here) · [12 The display's authorization](#12-the-displays-authorization) · [13 When it fails](#13-when-it-fails) ·
 [14 Today's copies](#14-what-each-of-todays-copies-becomes) · [15 Fade, Zoom, shadows](#15-what-fade-zoom-and-shadows-need) · [16 Threats](#16-threats-and-the-answer-to-each) ·
-[17 The pull requests](#17-the-pull-requests-in-order) · [18 For the owner to overrule](#18-choices-for-the-owner-to-overrule) · [19 Found on main](#19-found-on-main-on-the-way) · [20 Not known](#20-what-is-not-known-yet) · [21 The core as built](#21-the-core-as-it-was-built-2026-12-27)
+[17 The pull requests](#17-the-pull-requests-in-order) · [18 For the owner to overrule](#18-choices-for-the-owner-to-overrule) · [19 Found on main](#19-found-on-main-on-the-way) · [20 Not known](#20-what-is-not-known-yet) · [21 The core as built](#21-the-core-as-it-was-built-2026-12-27) · [22 Full screen as built](#22-full-screen-windows-as-they-were-built-2026-12-28)
 
 ## 1. What was measured for this
 On a cloud machine with two processors, under Xvfb (no graphics card), 2026-12-26. The bench is on the branch `comp165-measure` (`iso/qt/host/compways/`; never to
@@ -86,8 +88,8 @@ sends them by its own tree of windows, and the overlay lets the pointer through 
 
 ## 6. Monitors, sizes, scaling
 - **Several monitors** (`MON[]`, `mon_make`) are one X screen: one overlay, one back buffer, one order. Present paces by the monitor that has most of the overlay; the other, at another rate, can tear, as both do today. One buffer for each monitor is a later choice, if the owner sees it.
-- **Another size, a monitor plugged in or out** (`rudolf-display --arrange`, `mon_changed`): the X server makes the overlay as large as the screen by itself (seen under Xorg's dummy driver, 1920x1080 to 3200x1080). The thread asks RandR for the change on its own connection and makes its back buffer anew
-  before it paints again; until then the old picture stands where it was and the new part is black. It does not wait for the 400 ms `mon_changed` waits.
+- **Another size, a monitor plugged in or out** (`rudolf-display --arrange`, `mon_changed`): the X server makes the overlay as large as the screen by itself (seen under Xorg's dummy driver, 1920x1080 to 3200x1080). The compositor sees the root window's new size and makes its back buffer anew
+  before it paints again; until then the old picture stands where it was and the new part is black. It does not wait for the 400 ms `mon_changed` waits. Where the monitors are it needs to know for full-screen windows alone, and is told with each (8).
 - **Another resolution from Settings** starts the X server again (the session's `display_restart`), and with it everything here.
 - **Scaling** (`Z`) is the shell's: windows are painted one pixel for one.
 - **Night light and High contrast** (`gamma_apply`) are the graphics card's ramps, or rudolf-display's as it copies: after the painter, unchanged.
@@ -108,17 +110,20 @@ A window's picture is width x height x 4 bytes, in the X server. Budget: 60 MB m
 - **A larger screen goes over the budget**, which was set for 1920x1080. On a computer with less than 6 GB (`mem_small`) and pictures of more than 120 MB, the compositor does not start and `comp_failed` says why. (Choice, 18.)
 
 ## 8. Full-screen windows and game mode
-**A window that fills a monitor and is the topmost ordinary window there is drawn straight:** unredirected, and the overlay cut (its shape) so that it does not lie over that monitor. Which one: the shell's own knowledge (`c->full`, what `gm61_full` finds for game mode), checked against X: mapped, covering
-the monitor, 24 bits, unshaped. Not while locked, not the screen saver, not in the overview or the magnifier. With several monitors the others go on being painted. So a game, Emu, Wine, a full-screen video are as on main: nothing between them and the screen, no picture kept, and the
-driver may flip their frames. A program that asks for it (`_NET_WM_BYPASS_COMPOSITOR` 1) gets it only when full screen; one that asks not to be (2) is painted.
+**A window that fills a monitor, with nothing over it there, is drawn straight:** given back to the X server (unredirected), and the overlay cut open over it (its shape). So a game, Emu, Wine, a full-screen video are as without a compositor: nothing between them and the
+screen, no picture kept, and the driver may flip their frames. With several monitors the others go on being painted.
 
-**The switch** is made with the X server held (`GrabServer`), in this order. In: the window unredirected (X copies its picture to the screen), then the overlay cut. Out: the window redirected (X copies the screen's pixels into its picture), the whole monitor painted, then the overlay made whole. Nobody who looks at the screen
-sees a moment in between.
+- **Which one** the desktop says, never a program: the frames of the windows it has made full screen (`c->full`, as `gm61_full` has them for game mode), each with its monitor (`comp_full`, asked in `wm_restack` and `place`). The compositor checks it against what it knows from X: shown, covering the whole monitor, 24 bits. The screen saver is
+  not said (9). A program that asks not to be left out (`_NET_WM_BYPASS_COMPOSITOR` 2) is painted; one that asks for it (1) gets it only when full screen, as every other. A program that covers the screen with a window outside the desktop's hands (override-redirect, as very old games do) is painted like any window: game mode does not know it either.
+- **A small window of the desktop's own over it** does not end it: a notification, the volume's or the brightness's indicator, the visual alert and its caption, remote access's marker, the development link's banner; together a quarter of the monitor at most. The overlay stays over those alone, and the game never notices.
+  Anything else (a menu, the Start menu, Alt+Tab, the overview, the magnifier, a question, another program's window or tooltip, one of 32 bits) takes the full-screen window back until it has gone.
+- **Not while locked or signed out:** the overlay is whole again before the lock's first picture.
+- **The switch** is made with the X server held (`GrabServer`). *In:* everything painted once more, the overlay opened, then the window given back: X copies its picture to the screen last of all, so what the X server puts under an opening first (the window's background) does not stay. (The design had it the other way round.)
+  *Out:* the window redirected (X copies the screen's points into its picture and asks the program to draw what small windows had covered), all of it painted, the overlay whole. Nobody who looks at the screen sees a moment in between.
+- **When it closes, leaves full screen, or its workspace is left,** the compositor hears of it from X, a moment after. X puts nothing on the screen where such a window was, so its last picture stays until the desktop is painted (tried with the compositor held for 80 ms and for 600 ms). So the desktop never waits for the compositor there.
+- **An edge over the next monitor:** the frame of a full-screen window reaches over its monitor by its border, there as on main. The opening has the frame's own form, so the same points are seen.
 
-**A small window of the shell's over it** (a toast, the volume, the visual alert, remote access's marker, the development link's banner) does not end it: the overlay is cut to that window alone, painted there opaque, and the game never notices. Anything larger, or anybody else's (a menu, the start menu, Alt+Tab, another
-window), takes the full-screen window back until it has gone. In game mode there is nothing else: "off for its whole time" is this rule.
-
-Is it off while a game is full screen? Its thread sleeps, the overlay is empty, and what remains is the pictures of the windows behind (they stay redirected, so coming back is one paint).
+In game mode there is nothing else: "off for its whole time" is this rule. Its process sleeps, a game's drawing does not wake it (its Damage is let go too), and what remains is the pictures of the windows behind (they stay redirected, so coming back is one paint).
 
 ## 9. The lock screen, the screen saver, sleep
 **The rule: from the moment `LOCKED` is set, only windows on the shell's list are painted, and everything else is black.** Today the lock is the order of windows: `signin_show` hides the frames (`wm_hide_all`) and puts `SIGN` on top. The painter does not go by the order: it goes by the list, whatever lies where.
@@ -215,11 +220,11 @@ Each stays as it is while the compositor is off or gone. `comp_on()` chooses, an
 Each fit for a release with the compositor off, and **with it off measured to be the same as main**: X's requests counted by a proxy, threads, wake-ups and memory. Each asks for a fresh Claude session's review, the lock and the authorization first.
 
 1. **The lock screen by itself** (19), without a compositor. **Built** (`comp165-lock`, `lock165_t.sh`). *Tests:* each thing it mends, shown to fail before it; the lock's and the saver's present tests.
-2. **The core:** the process, the order, the painting, the lock's list, ending by itself. Full-screen windows painted like any other. **Built** (`comp165-core`, `comp165_t.sh`, 27 checks; the numbers are in 21). `COMP_CORE` stays 0: **no build has it yet**,
-   and rudolf-native is main's byte for byte. It becomes 1 (there, off, with the row in Settings) with pull request 3, so that nobody can turn it on before games are left alone by it.
+2. **The core:** the process, the order, the painting, the lock's list, ending by itself. Full-screen windows painted like any other. **Built** (`comp165-core`, `comp165_t.sh`, 27 checks; the numbers are in 21). `COMP_CORE` stayed 0 with it:
+   no build had it. It became 1 (there, off, with the row in Settings) with pull request 3, so that nobody could turn it on before games are left alone by it.
    *Tests* (`comp165_t.sh`, in a workflow): the screen the same with and without, pixel for pixel, with menus, toasts, overview, magnifier, Wine-like and 32-bit pop-ups; every threat of 16 that names the lock; stuck, killed, refused, another compositor, no Present; nothing painted in 10 s of nothing; a covered window's changes not painted; the shell held 500 ms while a window scrolls; memory with five windows;
    with it off: nothing. `same_t.sh` whole, `wsbeh`, `titlebeh`, `csd161`, `native59`, `oracle_native`, `monbeh`, `trans163`, `savbeh`, with it on and off.
-3. **Full screen, game mode, monitors, sizes.** *Tests:* X's own answer that the window is not redirected; the switch without another picture; a toast over it without a switch; two monitors under Xorg's dummy driver, one full screen; plugged in, out, resized while painting; the lock from a full-screen game. In QEMU with the newest beta: `comp164_q.py`'s measures with this instead of the prototype.
+3. **Full screen, game mode, monitors, sizes.** **Built** (`comp165-full`, `comp165full_t.sh`, 19 checks, `comp165_q.py` in QEMU; the numbers are in 22). `COMP_CORE` is 1 with it. *Tests:* X's own answer that the window is not redirected; the switch without another picture; a toast over it without a switch; two monitors under Xorg's dummy driver, one full screen; plugged in, out, resized while painting; the lock from a full-screen game. In QEMU with the newest beta: `comp164_q.py`'s measures with this instead of the prototype.
 4. **OpenGL** (EGL on this thread, the windows' pictures as textures), for the drivers on a list, else and under `RUDOLF_NO_GL` as in 2. Only if it gains on the owner's computers: with two or three buffers of its own, 8 to 16 MB more, it is near the budget. *Tests:* 2's and 3's with Mesa's software driver; a lost context; a driver not on the list.
 5. **The copies replaced** (14), one kind a pull request: pop-ups and toasts; shadows; the overview and preview; the magnifier. *Tests:* `same_t.sh`'s cases for each; what is behind moving under an open menu; two menus one after the other without a wrong picture between.
 6. **Saying that a compositor is here** (11), with 32-bit frames. *Tests:* `csd161`, `oracle_native`, memory with five such windows.
@@ -237,8 +242,9 @@ Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) a
 6. **Covered windows keep their pictures** (7).
 7. **Too slow** (25 ms in the middle) turns it off by itself. The other way: say so and leave it on.
 8. **Pull request 1 first**, before any compositor, since it mends main.
-9. **`COMP_CORE` 1 only with pull request 3** (17). The other way: now, off, with its row in Settings: a full-screen game would be painted like any window until then.
-10. **Locked, the screen is black until the lock screen is drawn** (9), rather than the windows staying until then as on main: 21 ms here.
+9. **`COMP_CORE` 1 with pull request 3** (17): from then on the row "Use the desktop's compositor" is in Settings › Display on Native, off. The other way: 0 until the compositor draws what people would turn it on for (Fade, Zoom, shadows: pull requests 5 and 7).
+10. **A notification over a game leaves the game drawn straight** with up to a quarter of the monitor covered so (8); the other way: painted while anything at all is over it.
+11. **Locked, the screen is black until the lock screen is drawn** (9), rather than the windows staying until then as on main: 21 ms here.
 
 ## 19. Found on main on the way
 Reading and measuring the lock screen for this showed a few things to mend on the native desktop as it is, with no compositor in it. **Mended by pull request 1** (`comp165-lock`), in `rudolf-native.c` alone; the numbers are from Xvfb, Xorg's dummy driver and the stand-in rudolfd:
@@ -289,3 +295,24 @@ Xvfb, 1920x1080, two processors, no graphics card; `comp165_t.sh` unless said ot
 - **The lock:** `lock165_t.sh` 21/21 with no window seen for even one look (without a compositor a menu's kind of window is there for 3 to 4 ms).
 - **AddressSanitizer:** `comp165_t.sh` through a build with it: nothing reported.
 - **Not done here:** QEMU with a release's own X server (pull request 3), a graphics card (20).
+
+## 22. Full-screen windows as they were built (2026-12-28)
+Xvfb, 1920x1080, two processors, no graphics card, `comp165full_t.sh` unless said otherwise. QEMU: the newest beta (r2026122815) with an emulated processor, 1280x800, `comp165_q.py`; there everything takes many times as long, so its shares of a processor say only how the two ways compare.
+
+| A window that fills the screen and draws itself 60 times a second | the X server's share of a processor (8 s, three times) | the compositor's |
+|---|---|---|
+| no compositor | 4.6 to 6.6 % | |
+| **with it, drawn straight** | **5.9 to 7.1 %** | **0; woken twice in 5 s, no paint** |
+| with it, painted (as without this pull request) | 15.8 to 21.5 % | 0.6 % |
+
+- **The same screen:** 0 points differ between with and without, with the full-screen window there, with one on the first of two monitors, and after it has gone.
+- **The switches:** a menu's kind of window six times over a full-screen one: twelve switches and nothing seen but the window's own picture, in 50,000 to 74,000 looks at the screen, although what X puts there first is another colour. Closing: the desktop is there as soon as without the compositor.
+- **Two monitors** (Xorg's dummy driver): one full screen while the other is painted 60 times a second; both full screen, no paint; the second taken away and brought back; the screen made larger: the full-screen window drawn straight all along.
+- **The compositor in the build and off** (`COMP_CORE` 1, as it ships), against main, three starts each: 36 requests to the X server in 20 idle seconds (main 36 to 54) and 258 to 264 for a full-screen window in, out, in and gone (main 259 to 263), 17 threads both, woken as often. The keeper alone is there besides: 0.2 MB of its own, woken not once.
+- **rudolf-settings with the row** is 1,150,536 bytes of the 1,153,433 the release allows it, 2,897 left (1,134,216 without): it grows by 4 KB at a time, so the next thing added to Settings may not fit.
+- **In QEMU**, on the release's own X server (modesetting): started, looked at and right; five apps; the same screen with it as after it was ended (0.00 % of the points); a full-screen window drawn straight, no paint in 8 s; the Start menu over it; the lock from it (7,000 looks) and back.
+  With it and without it: scrolling 33 and 23 % of the emulated processor for the X server, the compositor 6; a video 29 and 16, and 11; a letter on the screen after 5.5 and 1.7 ms (the middle one). GitHub's runs of `comp165-check.yml` have a real processor's numbers.
+- **OpenGL:** `glxgears` in a window and full screen (Mesa's software driver): it goes on moving in both, full screen drawn straight.
+- **The desktop's own tests with it on:** titlebeh 16/16, wsbeh 11/11, trans163 5/5, savbeh 7/7, toastbeh 9/9, monbeh whole (two monitors), csd161 56/56, same_t (23 comparisons of nine parts), native59 81/81, lock165 21/21, comp165 27/27; `comppics165_t.js` part c passes but for full screen, which was not reached here (no video codec), as without it.
+- **AddressSanitizer:** `comp165full_t.sh` through a build with it: nothing reported.
+- **Not known** (20): whether a graphics driver flips a game's frames again after a switch, and how a switch looks on a real screen.

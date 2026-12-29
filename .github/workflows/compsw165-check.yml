@@ -3,9 +3,9 @@ name: The compositor's switch
 # is a compositor (task CD's), with a stand-in for the tests alone (iso/qt/host/fixtures/compstand.inc: never in a release's build).
 #   - host: compsw165_t.sh (compswitch.h's rules and its state file; compguard.h's keeper under Xvfb: a crash, a hang, a black screen, too
 #     much memory, the X server held), the same shown to fail when what they guard is taken out; native_compsw165_t.sh (this tree's
-#     rudolf-native with the stand-in: work in a window kept, the lock screen shut; and, while COMP_CORE is 0, the same program byte for
+#     rudolf-native with the stand-in: work in a window kept, the lock screen shut; and, built without it (COMP_CORE 0), the same program byte for
 #     byte as without the switch);
-#   - row: "Use the desktop's compositor" in the native Settings (not shown while COMP_CORE is 0): native_comprow165_t.sh, pressed with the
+#   - row: "Use the desktop's compositor" in the native Settings (COMP_CORE 1: shown): native_comprow165_t.sh, pressed with the
 #     mouse, and comprow165_out.sh (its guards taken out: the checks fail); that rudolfd gives the shell that setting is lsyncget163_t.sh's, in settings-keep-check.yml;
 #   - qemu: compsw165_q.py on the newest beta: real starts, the desktop user's own file, rudolfd's health log, root's file, the start-up option.
 # Nothing is published.
