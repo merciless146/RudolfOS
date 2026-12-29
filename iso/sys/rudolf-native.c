@@ -10661,14 +10661,16 @@ static gboolean ask_btask(gpointer d) { static Poll P; return USER_ID[0] ? poll_
    it). It is never turned off from here: a desktop that ends is followed by the next, which asks (and usbhold lets the first keyboard
    of a computer with none in at once, so nobody is locked out). A device let in at the unlock comes as a usb event with "held" and
    its name: one line, "Plugged in while the screen was locked", as the page says it from usb/hold/unlock's answer. */
-static GtkWidget *USBQN, *USBQB; static char USBQ_DEV[32]; static int USBQ_WANT, USBQ_UP, USBQ_N; static GString *USBIN; static guint USBIN_TO; static char USBIN_LAST[300];
+static GtkWidget *USBQN, *USBQB, *USBQH, *USBQT, *USBQY; static int USBQ_NET; static char USBQ_SKIP[32];   /* (1.6.5, docs/plan-1.6.5.md Part 22: a USB network adapter asks here too, usb/hold's "net": SKIP: its details are open, or were closed) */ static char USBQ_DEV[32]; static int USBQ_WANT, USBQ_UP, USBQ_N; static GString *USBIN; static guint USBIN_TO; static char USBIN_LAST[300];
 static int usbq_dev_ok(const char *d) { if (!d || !*d || strlen(d) > 31) return 0; for (const char *c = d; *c; c++) if (!g_ascii_isdigit(*c) && *c != '-' && *c != '.') return 0; return 1; }
 static void usbq_hide(void) { if (USBQW) gtk_widget_hide(USBQW); USBQ_DEV[0] = 0; }
 static void usbq_answer(GtkButton *b, gpointer d)
 {
 	(void)b; if (!usbq_dev_ok(USBQ_DEV)) { usbq_hide(); return; }
+	/* (an adapter is an administrator's to allow: asked in its details, File Explorer's page, as usbhold64.js asks with elevate) */
+	if (USBQ_NET && !strcmp((const char *)d, "allow")) { char ex[64]; snprintf(ex, sizeof ex, "&adapter=%s", USBQ_DEV); snprintf(USBQ_SKIP, sizeof USBQ_SKIP, "%s", USBQ_DEV); usbq_hide(); app_open_ex("explorer", NULL, ex, 0); state_write(); return; }
 	gtk_container_foreach(GTK_CONTAINER(USBQB), (GtkCallback)gtk_widget_set_sensitive, GINT_TO_POINTER(FALSE));
-	char q[96]; if (!strcmp((const char *)d, "allow")) snprintf(q, sizeof q, "/api/usb/hold/allow?dev=%s", USBQ_DEV); else snprintf(q, sizeof q, "/api/usb/hold/deny?dev=%s", USBQ_DEV);   /* (each request written out: winapi.py lists them) */ GByteArray *o = NULL; int c = http("POST", q, NULL, 0, &o);
+	char q[96]; if (!strcmp((const char *)d, "allow")) snprintf(q, sizeof q, "/api/usb/hold/allow?dev=%s", USBQ_DEV); else if (USBQ_NET) snprintf(q, sizeof q, "/api/net/adapter/deny?dev=%s", USBQ_DEV); else snprintf(q, sizeof q, "/api/usb/hold/deny?dev=%s", USBQ_DEV);   /* (each request written out: winapi.py lists them) */ GByteArray *o = NULL; int c = http("POST", q, NULL, 0, &o);
 	if (c != 200 && c != 409) { JV *v = o ? jparse((char *)o->data) : NULL; char m[200] = ""; jstr(v, "error", m, sizeof m); jfree(v);
 		toast_text("USB devices", m[0] ? m : "The answer was not taken.", 5000); }   /* (409: no longer asked, it was unplugged: nothing to say) */
 	if (o) g_byte_array_free(o, TRUE);
@@ -10687,14 +10689,14 @@ static void usbq_place(GtkWidget *w, GdkRectangle *al, gpointer d)
 	(void)al; (void)d; int ww, wh, x, y; gtk_window_get_size(GTK_WINDOW(w), &ww, &wh); gtk_window_get_position(GTK_WINDOW(w), &x, &y);
 	int nx = SW - ww - (int)lround(16 * Z), ny = SH - wh - (int)lround(64 * Z); if (x != nx || y != ny) { gtk_window_move(GTK_WINDOW(w), nx, ny); state_write(); }
 }
-static void usbq_show(const char *dev, const char *name)
+static void usbq_show(const char *dev, const char *name, int net)
 {
 	if (!USBQW) {
 		USBQW = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_title(GTK_WINDOW(USBQW), "New keyboard"); gtk_window_set_decorated(GTK_WINDOW(USBQW), FALSE);
 		gtk_window_set_keep_above(GTK_WINDOW(USBQW), TRUE); gtk_window_set_skip_taskbar_hint(GTK_WINDOW(USBQW), TRUE); gtk_window_set_focus_on_map(GTK_WINDOW(USBQW), FALSE);
 		gtk_window_set_type_hint(GTK_WINDOW(USBQW), GDK_WINDOW_TYPE_HINT_NOTIFICATION); gtk_style_context_add_class(gtk_widget_get_style_context(USBQW), "rn-bq");
 		GtkWidget *b = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6), *h = gtk_label_new("\xe2\x8c\xa8\xef\xb8\x8f New keyboard"), *t = gtk_label_new("A new keyboard was plugged in: allow it?"),
-			*w = gtk_label_new("Choose Allow only if you plugged in a keyboard just now. A stick that says it is a keyboard can type on its own.");
+			*w = gtk_label_new("Choose Allow only if you plugged in a keyboard just now. A stick that says it is a keyboard can type on its own."); USBQH = h; USBQT = t; USBQY = w;
 		gtk_container_add(GTK_CONTAINER(USBQW), b);
 		gtk_widget_set_margin_top(b, (int)lround(14 * Z)); gtk_widget_set_margin_bottom(b, (int)lround(14 * Z)); gtk_widget_set_margin_start(b, (int)lround(16 * Z)); gtk_widget_set_margin_end(b, (int)lround(16 * Z));
 		gtk_widget_set_size_request(b, (int)lround(340 * Z), -1);   /* (the page's .usb64q: 340 px of text at most, its padding round it, as Bluetooth's) */
@@ -10709,7 +10711,11 @@ static void usbq_show(const char *dev, const char *name)
 		g_signal_connect(USBQW, "delete-event", G_CALLBACK(gtk_true), NULL); g_signal_connect(USBQW, "size-allocate", G_CALLBACK(usbq_place), NULL);
 	}
 	gtk_container_foreach(GTK_CONTAINER(USBQB), (GtkCallback)gtk_widget_set_sensitive, GINT_TO_POINTER(TRUE));
-	char nm[84]; snprintf(nm, sizeof nm, "%.80s", name && *name ? name : "USB device"); gtk_label_set_text(GTK_LABEL(USBQN), nm);   /* (text, never markup) */
+	char nm[84]; snprintf(nm, sizeof nm, "%.80s", name && *name ? name : net ? "USB network adapter" : "USB device"); gtk_label_set_text(GTK_LABEL(USBQN), nm);   /* (text, never markup) */
+	USBQ_NET = net; gtk_window_set_title(GTK_WINDOW(USBQW), net ? "New network adapter" : "New keyboard");
+	gtk_label_set_text(GTK_LABEL(USBQH), net ? "🔌 New network adapter" : "\xe2\x8c\xa8\xef\xb8\x8f New keyboard"); gtk_label_set_text(GTK_LABEL(USBQT), net ? "A new network adapter was plugged in: use it?" : "A new keyboard was plugged in: allow it?");
+	gtk_label_set_text(GTK_LABEL(USBQY), net ? "Use it only if you plugged it in yourself: such a device can read or change what is not encrypted. An administrator approves it." : "Choose Allow only if you plugged in a keyboard just now. A stick that says it is a keyboard can type on its own.");
+	{ GList *k = gtk_container_get_children(GTK_CONTAINER(USBQB)); if (k && k->next) { gtk_button_set_label(GTK_BUTTON(k->data), net ? "Don't use" : "Don't allow"); gtk_button_set_label(GTK_BUTTON(k->next->data), net ? "Use it…" : "Allow"); } g_list_free(k); }
 	snprintf(USBQ_DEV, sizeof USBQ_DEV, "%s", dev);
 	gtk_widget_show_all(USBQW);
 	int mw, w, mh, h; gtk_widget_get_preferred_width(USBQW, &mw, &w); gtk_widget_get_preferred_height_for_width(USBQW, w, &mh, &h);   /* (its wrapped lines' height at its width) */
@@ -10718,9 +10724,9 @@ static void usbq_show(const char *dev, const char *name)
 }
 static void usbq_check(void)
 {
-	JV *v = jget("/api/usb/hold"); JV *a = jprop(v, "ask"); char d[32] = "", nm[100] = "";
-	if (a && a->t == 5) { jstr(a, "dev", d, sizeof d); jstr(a, "name", nm, sizeof nm); }
-	if (usbq_dev_ok(d)) { if (strcmp(d, USBQ_DEV) || !USBQW || !gtk_widget_get_visible(USBQW)) usbq_show(d, nm); }
+	JV *v = jget("/api/usb/hold"); JV *a = jprop(v, "ask"); char d[32] = "", nm[100] = ""; int net = 0;
+	if (a && a->t == 5) { JV *t = jprop(a, "net"); net = t && t->t == 1 && t->n; jstr(a, "dev", d, sizeof d); jstr(a, "name", nm, sizeof nm); if (net && !strcmp(d, USBQ_SKIP)) d[0] = 0; }
+	if (usbq_dev_ok(d)) { if (strcmp(d, USBQ_DEV) || net != USBQ_NET || !USBQW || !gtk_widget_get_visible(USBQW)) usbq_show(d, nm, net); }
 	else if (v && USBQ_DEV[0]) usbq_hide();   /* (rudolfd not answering: the box kept as it is) */
 	jfree(v); state_write();
 }
@@ -10739,6 +10745,7 @@ static void usbq_event(const char *j)
 {
 	JV *v = jparse(j); char a[16] = "", nm[100] = ""; jstr(v, "a", a, sizeof a);
 	if (!strcmp(a, "ask") || !strcmp(a, "in") || !strcmp(a, "denied")) USBQ_WANT = 1;
+	if (jprop(v, "net") && strcmp(a, "held")) USBQ_SKIP[0] = 0;   /* (plugged in again, or answered) */
 	JV *h = jprop(v, "held");
 	if (!strcmp(a, "in") && h && h->t == 1 && h->n) { jstr(v, "name", nm, sizeof nm);   /* (let in at the unlock: said once, all of them together) */
 		if (!USBIN) USBIN = g_string_new(NULL);
@@ -10750,7 +10757,7 @@ static gboolean tick_usbq(gpointer d)
 {
 	(void)d; int up = USER_ID[0] && !LOCKED;
 	if (!up) { USBQ_UP = 0; if (USBQ_DEV[0]) { usbq_hide(); state_write(); } return G_SOURCE_CONTINUE; }   /* (asked once signed in, as the page's box under its sign-in screen) */
-	if (!USBQ_UP) { USBQ_UP = 1; USBQ_WANT = 1; http("POST", "/api/usb/hold/asker?on=1", NULL, 0, NULL); }   /* (signed in, or unlocked: the question can be asked) */
+	if (!USBQ_UP) { USBQ_UP = 1; USBQ_SKIP[0] = 0; USBQ_WANT = 1; http("POST", "/api/usb/hold/asker?on=1", NULL, 0, NULL); }   /* (signed in, or unlocked: the question can be asked) */
 	if (!USBQ_P.fly && (USBQ_WANT || (USBQ_DEV[0] && ++USBQ_N % 3 == 0))) {   /* (one on its way may be from before this one was wanted: asked again after it) */ USBQ_WANT = 0; ask_usbq(NULL); }
 	return G_SOURCE_CONTINUE;
 }
