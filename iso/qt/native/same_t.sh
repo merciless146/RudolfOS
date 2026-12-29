@@ -24,7 +24,8 @@ D=$T/d; mkdir -p $D; gcc -O2 -o $D/xwin $HERE/../xwin.c -lX11 2>/dev/null;   # (
  node $HERE/../host/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
 # (the test's media for the video cases: a 6 s picture with a 440 Hz tone, served by same_rd.py at /tm/)
 command -v ffmpeg >/dev/null && mkdir -p $D/tm && ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30 -f lavfi -i sine=frequency=440 -t 6 -c:v libvpx-vp9 -b:v 600k -c:a libopus $D/tm/t.webm </dev/null 2>/dev/null
-FT=$(ls /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 /usr/lib/*/faketime/libfaketime.so.1 2>/dev/null | head -1)
+FT=${SAME_FAKETIME-$(ls /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 /usr/lib/*/faketime/libfaketime.so.1 2>/dev/null | head -1)}
+[ -n "$FT" ] || echo "NOTE: no faketime: Native runs on the real clock; a case that leaves light and dark to the clock is drawn light on both (same_state.js)"
 python3 $HERE/same_rd.py $PORT $D > $T/rd.log 2>&1 & RDP=$!
 Xvfb $DSP -screen 0 ${SAME_W:-1920}x${SAME_H:-1080}x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
 trap 'kill $RDP $XV 2>/dev/null; pkill -f "$T/" 2>/dev/null; rm -rf $T/d $T/rudolf-native $T/cc' EXIT

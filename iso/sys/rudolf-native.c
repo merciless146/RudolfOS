@@ -4869,9 +4869,9 @@ static gboolean cm_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 		css_text(cr, m->label, UIFAM, 400, 13, x + 6 + 18 + 8, y + 5, 15, c, 0);
 		/* the key, in its grey pill (1.6.5, track A2 item 21: none for a row with no key, as the page's) */
 		if (m->key[0]) { double kw = cm_kbd_w(cr, m->key), kh = 15, kx = x + CMIW - 10 - kw, ky = y + (25 - kh) / 2;
-		cairo_push_group(cr); Box k; memset(&k, 0, sizeof k); k.bg = cx("#f3f4f6", 1); k.rad = 4; box_paint(cr, kx, ky, kw, kh, &k);
+		cairo_push_group(cr); Box k; memset(&k, 0, sizeof k); k.bg = cx(dark ? "#1e293b" : "#f3f4f6", 1); k.rad = 4;   /* (1.6.5, track A2 item 16: the page's kbd, var(--bg2) and var(--bd), dark too) */ box_paint(cr, kx, ky, kw, kh, &k);
 		{ double bx = kx, by = ky, bw = kw, bh = kh; snap(&bx, &by, &bw, &bh); rrect(cr, bx, by, bw, bh, 4); rrect(cr, bx + 1, by + 1, bw - 2, bh - 3, 3);
-			cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); srca(cr, cx("#d1d5db", 1)); cairo_fill(cr); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING); }
+			cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); srca(cr, cx(dark ? "#334155" : "#d1d5db", 1)); cairo_fill(cr); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING); }
 		css_text(cr, m->key, KBDF, 400, 11, kx + 5, ky + 1, 12, c, 0);
 		cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .6); }
 		if (op < 1) { cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, op); }

@@ -54,7 +54,9 @@ CASES.push({n: 'lock', set: {}, act: 'lock', parts: ['screen', 'signbox']});
 CASES.push({n: 'desk-files', set: {}, files: 1, parts: ['icons']});
 CASES.push({n: 'icons-line', set: {icons: 'line'}, parts: ['icons']});   /* (1.6.4: Line icons, Tabler Icons: a kind of icons of their own since the owner's 2026-12-21) */
 CASES.push({n: 'desk-menu', set: {}, files: 1, act: 'deskmenu', parts: ['ctx']});
+CASES.push({n: 'desk-menu-dark', set: {dm: 'dark', darkui: true}, files: 1, act: 'deskmenu', parts: ['ctx']});
 CASES.push({n: 'file-menu', set: {}, files: 1, act: 'filemenu', parts: ['ctx']});
+CASES.push({n: 'file-menu-dark', set: {dm: 'dark', darkui: true}, files: 1, act: 'filemenu', parts: ['ctx']});   /* (1.6.5, track A2 item 16: the menus in the dark theme too) */
 CASES.push({n: 'file-rename', set: {}, files: 1, act: 'rename', parts: ['dlg']});
 CASES.push({n: 'file-openwith', set: {}, files: 1, act: 'openwith', parts: ['dlg']});
 /* (item 2) the widgets: each of the five, in its place; the weather's place and answer the same for both (Open-Meteo answered

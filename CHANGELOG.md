@@ -20,7 +20,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
-- Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw. A window's shadow no longer stays on the desktop when you switch to another workspace.
+- Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw. In the dark theme, the keys beside a right-click menu's rows, such as Ctrl+C, can be read again. A window's shadow no longer stays on the desktop when you switch to another workspace.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **On the Native desktop, your open windows are kept when the memory runs out.** The computer could end the desktop itself, and every window with it; now it ends a program that uses much memory instead.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
@@ -68,6 +68,16 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 - New: the setup's "Check the sound" (Part 9, item 11; `desktop/oobe65.js`), after the time zone: Check this computer's two tones, the volume and Mute, and "Did you hear it?". No offers another sound card and a restart of the sound server (after the administrator's prompt), by Settings' and Task Manager's own code, now shared: `sndCards`, `sndCardSet` (settings25.js), `sysVolBind` (osd31.js), `tmSvcRestart` (tm26.js). The answer is in the system report's Hardware check line (`hwcNote`, hwcheck30.js). No new request in rudolfd.
 Every change, newest first, for those who build and check Rudolf OS.
+
+- **Native's right-click menus in the dark theme, and why Native's page was dark when Chromium's was light** (1.6.5 Part 16, item 2: track A2's item 16).
+  Native drew a menu's key pills (Ctrl+X, F2, Del) light grey in the dark theme, the key's light text on them unreadable; the page's `kbd` there is
+  `var(--bg2)` #1e293b with `var(--bd)` #334155 (rudolf-native.c cm_draw, as the page's now). The page dark only on Native was not a fault of either engine:
+  light and dark follow the sun by default (S.dm 'auto', base_v24.html dynResolve, by the page's clock); same_t.sh's Chromium side runs at 09:41 UTC
+  (Playwright's clock) and its Native side at 09:41 only through faketime, so without faketime Native drew the page dark from about 17:00 to 07:00 UTC.
+  Most workflows that run same_t.sh install no faketime: menus163-check's menus were 83 to 93 % "different" at 03:39 UTC (run 52442700594). Without
+  faketime a case that leaves dm unset is now drawn light on both, as 'auto' is at 09:41 (same_state.js; same_t.sh says so); `SAME_FAKETIME=` tries it.
+  Tests: same_t.js `desk-menu-dark` and `file-menu-dark` (2.14 and 2.78 % before, 0.08 and 0.13 % now); Native at 20:00 without faketime: explorer,
+  file-menu and desk-menu 88.13, 85.59 and 86.93 % before, 0.18, 0.30 and 0.10 % now; both in `menus163-check.yml`, which installs faketime now.
 
 - **The native desktop's own dialog no longer keeps the keyboard under the lock screen** (found in the review of #1653, 2026-12-29). The dialog for a new name (Rename, New folder) or for Open with holds the keyboard; when the
   screen locked by itself while it was up, the password went into it. It is closed as it locks (`signin_show`), is not opened while locked (`dg_open`), and nothing the compositor's end closed comes back over the lock screen
