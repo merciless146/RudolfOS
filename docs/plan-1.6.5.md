@@ -136,8 +136,10 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    large program starts in 15 s instead of 32 and a folder opens in 0.8 s instead of 6.4 (medians of two runs; one folder of eight was as slow as before); the copy is 8 to 15 % slower,
    and a start with the disk idle 0.2 to 0.3 s later. Not tried on a
    real disk. **USB autosuspend: nothing to change** for keyboards and mice on a cable or a receiver (Linux leaves them on); a Bluetooth mouse's adapter may sleep: to be looked at on real
-   hardware. **The processor's boost on input: not built**, it cannot be measured without real hardware. **Still to do:** zram and swap (tuned and measured in 1.6.1; to be
-   looked at with the native desktop).
+   hardware. **The processor's boost on input: not built**, it cannot be measured without real hardware. **zram and swap: nothing changed** (task LC, `lag165-zram`): with
+   1.3 GB more asked for than there is, the native desktop in use answers as ever, and one who comes back sees its menu within half a second; lz4 and a memory group for the X server gave it nothing that
+   can be told and are left out. **The memory used up: built** (the same branch; `rudolf-memguard.c`, `memlast165_t.sh`, `mem165.py`): the kernel ended the native desktop, with every window, second of
+   all (4 turns of 4); it is ended last now, as Chromium mode's (kept in 12 of 12). With this, item 6 is done but for the compositor's small real-time slice.
 7. **Checked where people feel it (the owner's hardware):** typing, dragging windows, the Start menu and a game on the HP desktop
    and the Dell, before and after; the numbers from item 1 alongside.
 - **Who:** Claude (items 1, 2, 4, 6 and the reviews); Freebuff (items 3 and 5). **Order:** 1 first; then 4 and 6 (small and

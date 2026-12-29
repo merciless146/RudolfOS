@@ -247,6 +247,34 @@ waiting for memory at once, PSI "full", in 412 s) seconds:
 - **The memory being short does not freeze the native desktop as it is:** used, it answers as with memory to spare; left alone, its menu is there within a quarter of a second.
 - **Left out: a memory group for the X server and rudolf-display** (as the desktop has one, `memory.low`, here 212 MiB). No case is better, and as much of the X server's was read back from the swap (2200 to 4300 pages a turn, 2300 to 5500 without).
 
+**lz4 beside zstd once more, with a letter in Notepad for one who comes back** (run 52471538375, another machine, 1.3 GB too much, five turns each; milliseconds, median and least-most):
+
+| | the letter (15) | the Start menu (20) | Start menu p50 in use, the turns | stalls in 346 s, the turns |
+|---|---|---|---|---|
+| zstd (as it is) | 361 (62-832) | 130 (31-498) | 38.0-39.7 | 27.4-30.3 |
+| lz4 | 198 (30-1197) | 108 (28-411) | 39.0-39.9 | **18.8-20.3** |
+
+(One letter of each, at under 8 ms, is most likely the blinking caret and not counted in the least.)
+- **Left out: lz4.** Every program together stalls a quarter to a third less, in every turn of three runs, but what the desktop itself takes cannot be told from zstd's: the spread is larger than
+  the difference, and lz4's slowest letter is the slowest of all. And it packs less than zstd (1.6.1's measurement, docs/plan-1.6.2.md), so the memory would run out sooner. For the owner to
+  overrule: it would help a game beside many tabs more than the desktop.
+- **A letter while in use is not measured:** in QEMU the keys that XTest makes do not reach Notepad once it has opened the Start menu, with memory to spare too. Keys from QEMU's own keyboard do, and
+  with the memory short "abc" was on the screen within a second, both times it was tried (run 52467349024).
+
+## Item 6: the memory used up
+What if there is none left, the swap full too? The kernel then ends a program, and it chooses by size, unless told otherwise. The memory guard told it to end Chromium mode's desktop last, and nobody
+the same of the native one, which is a program like any other to it, with every window in it. In QEMU (3.4 GB, Notepad open, runs 52463499014 and 52471538375 for the release's guard), programs of 40 MB were started
+one after another until the kernel had ended some (at about 130); the desktop took 100 to 215 MB:
+
+| Memory guard | turns | the desktop | ended |
+|---|---|---|---|
+| the release's (2026122815) | 4 | **lost in all 4**, always the second to go | a page's process, then rudolf-native |
+| **this one** | 12 | **kept in all 12** | pages' processes and the small programs |
+
+(Six of the 12 were meant to be this guard's turns; in the other six the test had failed to put the release's guard back, which was seen by the desktop's place among what is ended last, -800, on
+record for all 12. They count for this guard and not against the release's. Run 52443669931 is the third.)
+- **Kept.** It costs nothing: one number per process, set by the guard's round of every 5 s. A page's process can still be ended, and then its window is empty until it is opened again.
+
 **USB autosuspend: looked at, nothing to change for keyboards and mice on a cable or a receiver.** Linux leaves them on unless something asks otherwise, no script of Rudolf OS's does, and of
 the devices udev's list (`60-autosuspend*.hwdb`, Ubuntu 24.04's) lets sleep, the only ones it names as keyboards or mice are the Surface Pro (2017) Type Cover and
 QEMU's own. The list does let many built-in Bluetooth adapters sleep, so a Bluetooth mouse may be a moment late after it has lain still: not measured, it needs real hardware.

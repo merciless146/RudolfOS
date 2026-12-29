@@ -2,7 +2,7 @@ name: Memory short
 # 1.6.5 (docs/plan-1.6.5.md Part 6, item 6; the numbers are kept in docs/latency-1.6.5.md): the native desktop when other programs use up the memory:
 #   - host: who the kernel is told to end last (memlast165_t.sh; it needs a real kernel and root), and the memory guard's older tests;
 #   - memory: the newest beta's native desktop in QEMU, 3.4 GB, filled with programs smaller than the desktop until the kernel ends some, with the
-#     release's memory guard and this tree's in turns (lag165_q.py, part "memory"; mem165.py). The same part times the desktop while the memory is
+#     release's memory guard three times, then this tree's (lag165_q.py, part "memory"; mem165.py). The same part times the desktop while the memory is
 #     short, for a change of the compressed swap against another (LAG165_WAYS, LAG165_TURNS; LAG165_KERNEL for a kernel of testkernel.sh).
 # Nothing is published.
 on:
@@ -13,7 +13,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: ['iso/qt/sb/mem165.py', 'iso/qt/host/memlast165_t.sh', 'iso/sys/rudolf-memguard.c', '.github/workflows/mem165-check.yml']
-permissions: {contents: read, actions: read}
+permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
@@ -31,8 +31,7 @@ jobs:
   memory:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
-    strategy: {fail-fast: false, matrix: {what: [ways, used-up]}}
-    timeout-minutes: 150
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -52,12 +51,10 @@ jobs:
           git fetch -q --depth 1 origin gh-pages; S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p'); mkdir -p rel
           for i in 1 2 3; do gh release download "r$S" -D rel --clobber -p vmlinuz -p base.sfs -p chromium.sfs -p desktop.sfs -p modules.sfs && break; sleep $((i * 20)); done
           git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; echo "::notice title=Memory short::release $S"
-      - uses: actions/download-artifact@v4
-        with: {name: mem165-kernel, path: kernel, run-id: '52443669931', github-token: '${{ github.token }}'}
       - name: The memory short (lag165_q.py, part memory)
         run: |
           mkdir -p run && cd run && sudo -E env SB_PARTS=$PWD/../parts QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} LAG165_FIX=$PWD/../fix \
-            LAG165_PART=memory LAG165_OVER=1300 LAG165_LOOK=1 LAG165_WAYS='zstd:zstd:0 lz4:lz4:0' ${{ matrix.what == 'ways' && 'LAG165_KERNEL=$PWD/../kernel LAG165_TURNS=5' || 'LAG165_TURNS=0' }} LAG165_FILL='${{ matrix.what == 'used-up' && 'before before before this this this' || '' }}' python3 ../iso/qt/sb/lag165_q.py ../rel
+            LAG165_PART=memory LAG165_TURNS=0 LAG165_FILL='before before before this this this' python3 ../iso/qt/sb/lag165_q.py ../rel
       - if: always()
         name: The numbers
         run: |
@@ -65,4 +62,4 @@ jobs:
           { echo '### The memory used up'; echo '```'; grep -E ' (PASS|FAIL) | \| |\] fill ' run/lag165.txt | tail -40 | sed 's/^\[ *[0-9]*s\] //'; echo '```'; } >> $GITHUB_STEP_SUMMARY
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: 'mem165-${{ matrix.what }}', retention-days: 30, path: "run/lag165.txt\nrun/lag165-qemu*.json\nrun/l165*/qemu.log\nrun/l165*/*.png"}
+        with: {name: 'mem165', retention-days: 30, path: "run/lag165.txt\nrun/lag165-qemu*.json\nrun/l165*/qemu.log\nrun/l165*/*.png"}

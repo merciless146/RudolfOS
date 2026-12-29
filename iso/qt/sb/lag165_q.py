@@ -17,7 +17,8 @@ import lagcases as L, loadcases as B, mem165 as M165
 REL = os.path.abspath(sys.argv[1]); PARTS = os.environ.get('SB_PARTS', '/nonexistent'); FIX = os.environ['LAG165_FIX']
 PART = os.environ.get('LAG165_PART', '')   # delay: the seven cases alone; rudolfd: the two builds in turns alone (Part 6, item 4); once: main's and this one, the pop-ups (its second half);
 # first (item 6): while the computer is busy (host/fixtures/loadcases.py), the release's base layer and LAG165_BASE, one with this tree's start-up files, in turns; Chromium mode too;
-# memory (item 6): while the memory is short (mem165.py), on LAG165_BASE and, with LAG165_KERNEL=DIR (vmlinuz, modules.sfs), that kernel: LAG165_WAYS, LAG165_TURNS
+# memory (item 6): while the memory is short (mem165.py), on LAG165_BASE and, with LAG165_KERNEL=DIR (vmlinuz, modules.sfs), that kernel: LAG165_WAYS, LAG165_TURNS;
+# and the memory used up: which program the kernel ends, with the release's memory guard and with this tree's (LAG165_FILL='before before this this')
 N, ROUNDS = os.environ.get('LAG165_N', '20'), os.environ.get('LAG165_ROUNDS', '5')
 LOG = open('lag165.txt', 'w'); R = []; T0 = time.time(); NUM = {'where': 'QEMU (std VGA, no GPU), the newest beta\'s native desktop', 'cases': []}
 def out(*a):
@@ -52,7 +53,7 @@ HELD = os.path.exists(os.path.join(FIX, 'rudolf-native-held'))   # (1.6.5 Part 6
 for n in ['latprobe'] + [n for n in ('load165', 'kload', 'rudolf-memguard') if os.path.exists(os.path.join(FIX, n))] + ['rudolf-native'] * OWN + ['rudolf-native-held'] * HELD + ['rudolf-native-main'] * MAIN: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
 # (part memory: under its own name, by which the memory guard knows it)
 open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_LAT=/tmp/nlat\n' + ('mkdir -p /tmp/rnm; [ -e /tmp/rnm/rudolf-native ] || cp /tmp/rn.orig /tmp/rnm/rudolf-native; exec /tmp/rnm/rudolf-native "$@"\n' if PART == 'memory' else 'exec /tmp/rn.orig "$@"\n')); os.chmod(f'{FD}/rn', 0o755)
-[open(f'{FD}/{n}', 'w').write(t) for n, t in (('turn', M165.TURN), ('fill', M165.FILL), ('look', M165.LOOK))]
+[open(f'{FD}/{n}', 'w').write(t) for n, t in (('turn', M165.TURN), ('fill', M165.FILL))]
 FIXIMG = os.path.abspath('lag165fix.img'); subprocess.run(['truncate', '-s', '16M', FIXIMG], check=True)
 subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'K165LAG', '-d', FD, FIXIMG], check=True)
 INIT_JS = "(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()"
@@ -257,10 +258,6 @@ try:
         lost = {l: [max(x['done']['a_second'] for x in L2 if x['load'] == l and x['way'] == w) for w in ('main', 'this')] for l in ('cpu', 'build', 'game')} if {x['way'] for x in L2} >= {'main', 'this'} else {}
         ok('13. the program beside it gets as much done (a tenth less at most; the game its frames)', lost and all(v[1] >= .9 * v[0] for v in lost.values()) and lost['game'][1] >= .99 * lost['game'][0], lost)
     # ---- Part 6, item 6: while the memory is short: the ways in turns on one start
-    def picture(name):   # (what was on the screen, small, in the log itself: base64 of a PNG)
-        import base64, io; from PIL import Image
-        f = [vm.shot(name)]
-        b = io.BytesIO(); Image.open(f[0]).convert('L').resize((640, 400)).quantize(16).save(b, 'PNG', optimize=True); print('PICTURE ' + name + ' ' + base64.b64encode(b.getvalue()).decode(), flush=True)
     if PART == 'memory':
         NUM['memory'] = []; NUM['fill'] = []; WAYS = [w.split(':') for w in os.environ.get('LAG165_WAYS', 'before:zstd:0 this:zstd:212').split()]; OVER = os.environ.get('LAG165_OVER', '1100')
         sh(MNT + "; cp /tmp/fx/latprobe /tmp/fx/kload /tmp/; for p in $$ $PPID; do echo -1000 > /proc/$p/oom_score_adj; done; cat /run/rudolf/memory; cat /sys/block/zram0/comp_algorithm; uname -r; cat /sys/fs/cgroup/screen/cgroup.procs | while read p; do cat /proc/$p/comm; done; free -m", 60)
@@ -269,18 +266,13 @@ try:
         for t in range(int(os.environ.get('LAG165_TURNS', '4'))):
             for way, comp, low in (WAYS if t % 2 == 0 else WAYS[::-1]):
                 P = ready(f'{t}{way}') or P; d = M165.turn(sh, P, way, comp, low, OVER, out); d['turn'] = t + 1; NUM['memory'].append(d); out(M165.HEAD); out(M165.line(d))
-                if not d['cases'].get('key-app', {}).get('n'): picture(f'letter-missed-{t}{way}')
         sh("rm -f /tmp/nlat.hold", 20, False); vm.shot('after-memory')
-        if os.environ.get('LAG165_LOOK'):
-            def seen(tag, a, n='5'): o = sh(ENV + f' /tmp/load165 first /tmp/latprobe --lock --nap 1 --name {tag} --n {n} --limit 3000 ' + a, 200, False); out(o.strip()[:230])
-            c = {n: a for n, _, a in L.rest(P)}; P = ready('look') or P; seen('free-key', c['key-app']); seen('free-menu', c['menu-super']); seen('free-key-after-menu', c['key-app']); g.q.type('abc'); time.sleep(2); picture('real-keys-after-menu')
-            X, Y = P['note'][:2]; at(X + 200, Y + 200); time.sleep(1); g.q.type('def'); time.sleep(2); picture('real-click-and-keys'); vm.keys('ctrl+a', 'delete'); seen('free-key-after-click', c['key-app'])
         for guard in os.environ.get('LAG165_FILL', '').split(): o = M165.detached(sh, f'sh /tmp/fx/fill {guard}', 600, out); out(o[-4000:]); NUM['fill'] += re.findall(r'^fill .*$', o, re.M)
         out(M165.HEAD); [out(M165.line(d)) for d in sorted(NUM['memory'], key=lambda d: (d['way'], d['turn']))]; [out(x) for x in NUM['fill']]
         F = lambda g: [x for x in NUM['fill'] if f'guard={g} ' in x]
         if F('before'): ok("15a. each turn ran with the memory guard it names", all('guard_right=yes' in x for x in NUM['fill']) and all('desktop_place=-800' in x for x in F('this')), NUM['fill'])
         if F('this'): ok("15. with this tree's memory guard, the memory used up by programs smaller than the desktop: they are ended, never the desktop", all('desktop=kept' in x and 'ended=0' not in x for x in F('this')), NUM['fill'])
-        if NUM['memory']: ok('14. every way measured every turn, the desktop still there and nothing ended', len(NUM['memory']) and all(len(d['cases']) == 6 and all(c['n'] for c in d['cases'].values()) and d['stalls'].get('oom') == '0' for d in NUM['memory']), [(d['way'], d['turn'], list(d['cases']), d['stalls']) for d in NUM['memory']])
+        if NUM['memory']: ok('14. every way measured every turn, the desktop still there and nothing ended', len(NUM['memory']) and all(len(d['cases']) == 5 and all(c['n'] for c in d['cases'].values()) and d['stalls'].get('oom') == '0' for d in NUM['memory']), [(d['way'], d['turn'], list(d['cases']), d['stalls']) for d in NUM['memory']])
     # ---- Part 6, item 4: with the real rudolfd, what the main thread waits for it, and what letters and drags feel of it: both builds in turns
     if PART in ('', 'rudolfd') and OWN and HELD:
         NUM['held'] = []
