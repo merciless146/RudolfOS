@@ -34,7 +34,7 @@ static int comp_pop(GtkWidget *w, int over); static int comp_see(GtkWidget *w); 
 #define NC_FULL 3                /* full-screen windows: one a monitor */
 #define NC_OVER 9                /* small windows of the desktop's own that may lie over one */
 #define NC_LOCK_MS 500           /* the lock waits so long for its first picture; then the compositor is ended */
-#define NC_HOLD_MS 100           /* one pop-up goes and another comes: at most so long is waited for both */
+#define NC_HOLD_MS 150           /* one pop-up goes and another comes: at most so long is waited for both; a next change within it begins it anew, so twice that in all */
 #ifndef NC_SLOW_MS
 #define NC_SLOW_MS 25            /* the middle one of NC_SLOW_N paints looked at, one in eight: slower than this, it ends itself */
 #endif
@@ -134,7 +134,7 @@ static int comp_pop(GtkWidget *w, int over)
 }
 /* one goes, and perhaps another comes in this same turn of the desktop's: no picture with neither. The compositor waits until the turn has ended and
    what is there now has drawn itself, and never longer than NC_HOLD_MS; the lock never waits for it (nc_held) */
-static guint NC_SWAP; static int NC_SWAPS;
+static guint NC_SWAP; static int NC_SWAPS; static gint64 NC_SWAP0;
 static gboolean comp_swapped(gpointer d)
 {
 	/* (the X server's word that a window has to draw itself is on its way: taken in first, or the window would be shown empty until it has) */
@@ -145,8 +145,10 @@ static gboolean comp_swapped(gpointer d)
 }
 static void comp_swap(void)
 {
-	if (!NC || !CS_ON || !CG_SH->took || NC_LK || NC_SWAP) return;
-	atomic_store(&NC->hold, g_get_monotonic_time() / 1000); NC_SWAP = g_idle_add(comp_swapped, NULL);
+	if (!NC || !CS_ON || !CG_SH->took || NC_LK) return; gint64 t = g_get_monotonic_time() / 1000;
+	/* (a busy computer: the next click is there before this turn has ended) */
+	if (NC_SWAP) { if (t - NC_SWAP0 < NC_HOLD_MS) atomic_store(&NC->hold, t); return; }
+	atomic_store(&NC->hold, NC_SWAP0 = t); NC_SWAP = g_idle_add_full(GDK_PRIORITY_REDRAW + 1, comp_swapped, NULL, NULL);
 }
 /* it has ended, or is about to: a see-through pop-up would be black around itself. Menus and pop-ups close, as for a press beside them; a dialog (with
    what was typed in it) and the notifications come again a moment later, once the windows under them have drawn, over a copy as before */

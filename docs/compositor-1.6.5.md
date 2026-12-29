@@ -248,7 +248,7 @@ Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) a
 10. **A notification over a game leaves the game drawn straight** with up to a quarter of the monitor covered so (8); the other way: painted while anything at all is over it.
 11. **Locked, the screen is black until the lock screen is drawn** (9), rather than the windows staying until then as on main: 21 ms here.
 12. **When the compositor ends, an open menu or pop-up closes** (23), as if one had pressed beside it; dialogs and notifications come again. The other way: all of them made again, which for a menu means a moment without it and then the same menu.
-13. **One pop-up for another: the whole screen waits for both** (23), at most 100 ms and 17 on average here, so that there is no picture with neither. The other way: everything else goes on, and a gap of a refresh or two is seen in about half of the changes.
+13. **One pop-up for another: the whole screen waits for both** (23), at most 150 ms and 17 on average here, so that there is no picture with neither. The other way: everything else goes on, and a gap of a refresh or two is seen in about half of the changes.
 
 ## 19. Found on main on the way
 Reading and measuring the lock screen for this showed a few things to mend on the native desktop as it is, with no compositor in it. **Mended by pull request 1** (`comp165-lock`), in `rudolf-native.c` alone; the numbers are from Xvfb, Xorg's dummy driver and the stand-in rudolfd:
@@ -326,7 +326,8 @@ The start menu, right-click menus, the taskbar's pop-ups, notifications, the dia
 
 - **Which kind a pop-up is** is asked each time before it is shown (`pop_bg` in rudolf-native.c, `comp_pop` in native-comp.inc). With the compositor: a window of 32 bits, no copy of the screen, and its drawing is the same code as before, which leaves out the copy when there is none. Without: as on main.
   GTK makes the X window anew when the kind changes. For notifications the 20 looks a second at what is behind are gone, and the windows behind are no longer redirected a second time.
-- **One for another** (`comp_swap`, `nc_held`): when a pop-up goes or is about to come, the desktop says so on the shared page, and takes it back once its turn has ended and what is there now has drawn itself. Until then the compositor paints nothing, for at most 100 ms, and never while locked. It costs no wake-up at other times.
+- **One for another** (`comp_swap`, `nc_held`): when a pop-up goes or is about to come, the desktop says so on the shared page, and takes it back once its turn has ended and what is there now has drawn itself. Until then the compositor paints nothing, for at most 150 ms, and never while locked.
+  On a busy computer the next click may come within that time: it begins the wait anew, twice as long in all at most (with 100 ms and one wait a gap was seen in about one test in two while a recorder started). It costs no wake-up at other times.
 - **A see-through window shown again is not painted until it has drawn** (`blank`), a program's too: the X server begins its picture with what the screen shows there, which was the menu before it.
 - **Over a game** a notification and the indicator stay as they were: the game is drawn straight there (8), so there is nothing to mix them with.
 - **A menu's shadow takes no press** when it is see-through: a right click just beside a menu opens the next one there, as on the page. Without the compositor it closes the menu, as on main.
@@ -345,5 +346,6 @@ Xvfb, 1920x1080, two processors, no graphics card; medians, `latprobe.c`, twice 
 - **The same look:** no point differs by more than 3 of 255 between the two ways in any of the eight kinds tried; a dialog's shadow by up to 4, since it is laid in eight faint layers over a dimmed screen, all rounded the same way (the shadows are drawn anew in the next part).
 - **Against Chromium** (`comppics165_t.js`, COMP165=1, 1920x1080): what is behind a menu, the Start menu, a pop-up and a notification after it was moved: 0.03, 0.75, 0.33 and 0.89 % (a menu 31 % and a pop-up 12 % before); volume, network, calendar one after the other, and two menus: every frame right. The limit is 2 %.
 - **With `COMP_CORE` 1 and off,** against main: the same requests to the X server for each kind of pop-up opened and closed (a menu 350, the Start menu 462, Power 351, a dialog 486 and 232), 184 or 185 in 20 idle seconds, as many threads, woken as often.
+- **Open, the next part's (main's compositor the same):** when a video leaves full screen, the desktop is back at once and the window shows its old picture for 6 to 9 refreshes, until its page has drawn; without the compositor for one. So `comppics165_t.js` c/fullscreen is not demanded with it on yet.
 - **Found on main on the way, not mended here:** with a right-click menu or a pop-up of the taskbar open, Super+L does not lock the native desktop: the menu closes, the pop-up stays, and the screen is not locked.
 

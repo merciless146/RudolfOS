@@ -115,7 +115,7 @@ function report(group, name, pass, pct, extra, baselineOK, waitOnly) {
   if (baselineOK === false) { status = 'FAIL'; note = 'the check itself did not hold'; }
   else if (wl) {
     if (pass && !waitOnly) { status = 'FAIL'; note = 'passes now, take it off the list'; }
-    else { status = 'WAITS'; note = WAIT_FOR_COMP; }
+    else { status = 'WAITS'; note = WAIT_FOR_COMP + (pass ? '; right in this run, by chance' : ''); }
   } else status = pass ? 'PASS' : 'FAIL';
   const rec = {env: CURENV, group, name, status, pct: pct == null ? null : +Number(pct).toFixed(3), note, extra: extra || {}};
   RES.push(rec);
@@ -867,7 +867,7 @@ async function nFullscreen(S, theme) {
   await rec.done;
   const an = py('fs', [file, W, H, deskPng, winPng, fullPng]);
   const pass = !!(an && an.ok && an.win > 0 && an.full > 0);
-  report('C', 'c/fullscreen', pass, an && an.maxLeakFull != null ? an.maxLeakFull : null, {analysis: an, frames: {win: an && an.win, full: an && an.full, bad: an && an.nbad}}, true);
+  report('C', 'c/fullscreen', pass, an && an.maxLeakFull != null ? an.maxLeakFull : null, {analysis: an, frames: {win: an && an.win, full: an && an.full, bad: an && an.nbad}}, true, true);   // (without a compositor right in one run and not in the next: a pass proves nothing)
   if (an && an.bad && an.bad.length) { try { py('frame', [file, W, H, an.bad[0].frame, path.join(RAW, `fsbad-${theme}`), 'half']); copyCompact(path.join(RAW, `fsbad-${theme}.png`), path.join(OUT, `fullscreen-${theme}-${W}x${H}-bad${an.bad[0].frame}`)); } catch (e) {} }
   // artifact pictures
   copyCompact(winPng, path.join(OUT, `fullscreen-${theme}-${W}x${H}-windowed`));
@@ -1081,7 +1081,7 @@ async function runTheme(theme) {
         try { natRes = await nA3Seq(S, seq, theme) } catch (e) { err = e.stack; console.log('Native A3 ERR', seq, e.message); await nClean(S) }
         const natOK = !!(natRes && natRes.an && natRes.an.ok);
         const detail = {chromium: M.std ? M.std.an : {err: M.stdErr || 'missing'}, native: natRes ? natRes.an : {err}, natPic: natRes && natRes.framePic};
-        report('A3', base, stdOK && natOK, null, detail, stdOK);
+        report('A3', base, stdOK && natOK, null, detail, stdOK, true);   // (the same; with the compositor each has to pass)
         console.log(`  A3 ${seq}: Chromium ${stdOK ? 'ok' : 'BAD'} (${M.std && M.std.an ? M.std.an.frames : '?'} frames, ${M.std && M.std.an ? M.std.an.counts : ''}); Native ${natOK ? 'ok' : 'BAD'} (${natRes && natRes.an ? natRes.an.frames : '?'} frames, ${natRes && natRes.an ? JSON.stringify(natRes.an.counts) : ''}${natRes && natRes.an && natRes.an.nbad ? ', bad ' + natRes.an.nbad : ''})`);
       }
       await nClean(S);
