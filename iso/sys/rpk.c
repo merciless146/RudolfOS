@@ -9,6 +9,13 @@
  *     app     a desktop program started full screen          rpk run <name>
  *     webapp  www/ served by rudolfd at /pkg/<name>/         opened in a desktop window
  *     addon   files the desktop uses (for example a copy of Ruffle)
+ * 1.6.5 (docs/plan-1.6.5.md Part 20): a package may bring add-ons along. Its PKGINFO's  with = NAME...  (at most four) names
+ * add-ons installed with it, and each of those says  for = NAME...  (the packages it belongs to) in its own signed PKGINFO.
+ * Both must be the Library's own (signed by a Library key, not an outside developer's certificate), and what is brought is
+ * of kind addon only: files, never a program. It is fetched and checked as any package is. A companion that cannot be had
+ * does not stop the package (it is tried again at the next update); one the person removed is not brought again until they
+ * install it themselves; and it goes when the last package it is for is removed. The list's 12th field carries  with ,
+ * so the App Store can say what comes along before anything is downloaded. Rifthelm's world maps are the first.
  * Repositories hold index.txt (tab-separated, one package per line) and index.sig (Ed25519 over index.txt).
  * Trusted public keys: /etc/rudolf/rpk-keys and <root>/keys (base64, one per line), and (1.5.2) the Rudolf OS
  * Library's keys in /etc/rudolf/library-keys. A package signed only by a Library key may hold files for the desktop
@@ -95,7 +102,7 @@
 static char ROOT[256], MNT[256];
 
 
-typedef struct { char *name, *version, *kind, *file, *sha, *title, *summary, *icon, *license, *replaces; long long size; int src; } pkg_t;   /* (1.6.2) replaces: the old names of a renamed package, from the list's 11th field (lists before 1.6.2 have none) */
+typedef struct { char *name, *version, *kind, *file, *sha, *title, *summary, *icon, *license, *replaces, *with; long long size; int src; } pkg_t;   /* (1.6.2) replaces: the old names of a renamed package, from the list's 11th field (lists before 1.6.2 have none) */
 typedef struct { char loc[512], type[8]; long long serial; int ok, count, lib; char err[160]; } src_t;
 static pkg_t AV[MAXP]; static int NAV;
 static src_t SRC[16]; static int NSRC;
@@ -339,7 +346,7 @@ static int parse_index(char *t, int src, long long *serial, char *expires)
 			char *p = l + 2; pkg_t *k = &AV[NAV];
 			k->name = strdup(field(&p)); k->version = strdup(field(&p)); k->kind = strdup(field(&p)); k->size = atoll(field(&p));
 			k->sha = strdup(field(&p)); k->file = strdup(field(&p)); k->title = strdup(field(&p)); k->summary = strdup(field(&p));
-			k->icon = strdup(field(&p)); k->license = strdup(field(&p)); k->replaces = strdup(field(&p)); k->src = src;
+			k->icon = strdup(field(&p)); k->license = strdup(field(&p)); k->replaces = strdup(field(&p)); k->with = strdup(field(&p)); k->src = src;   /* (1.6.5 Part 20) with: the 12th field */
 			if (valid_name(k->name) && strlen(k->sha) == 64 && !strchr(k->file, '/') && k->file[0] != '.') { NAV++; n++; }
 		}
 	}
@@ -1028,6 +1035,39 @@ static int rename_to(const char *old, pkg_t *r)
 	lib_health("renamed %s %s to %s %s, signed by the Rudolf OS Library", old, ov, r->name, iget(&n, "version"));
 	return 0;
 }
+/* (1.6.5 Part 20) the add-ons a package brings along ( with = ), and what an add-on belongs to ( for = ). */
+static int WITHIN;   /* a companion is being installed: its own  with  is not followed */
+static void declined_path(const char *name, char *p, size_t n) { snprintf(p, n, "%s/db/%s.declined", ROOT, name); }
+static int ours(info_t *in) { return !strcmp(iget(in, "signed"), "library"); }   /* the Library's own: not a developer's, not the system's */
+/* is W wanted by an installed package other than NOT (its  with  names W, and it is the Library's own)? */
+static int wanted_by_other(const char *w, const char *not)
+{
+	char n[MAXP][48]; int k = list_installed(n, MAXP);
+	for (int i = 0; i < k; i++) { info_t in; if ((not && !strcmp(n[i], not)) || !strcmp(n[i], w) || installed_info(n[i], &in)) continue; if (ours(&in) && lists_name(iget(&in, "with"), w)) return 1; }
+	return 0;
+}
+/* NAME is installed: get the add-ons it names that are not here. Never fails NAME. Returns how many it got. */
+static int bring_along(const char *name)
+{
+	info_t m; if (WITHIN || installed_info(name, &m) || !ours(&m) || !*iget(&m, "with")) return 0;
+	char list[400], *sv = NULL; snprintf(list, sizeof list, "%s", iget(&m, "with")); int got = 0, seen = 0;   /* (strtok_r: reading a PKGINFO uses strtok) */
+	for (char *w = strtok_r(list, " ,", &sv); w && seen < 4; w = strtok_r(NULL, " ,", &sv)) {
+		seen++; if (!valid_name(w) || !strcmp(w, name)) continue;
+		info_t c; if (!installed_info(w, &c)) continue;                                   /* here already (its updates are its own) */
+		char dp[400]; declined_path(w, dp, sizeof dp); if (!access(dp, F_OK)) continue;   /* the person took it away */
+		pkg_t *k = best(w);
+		if (!k) continue;   /* not listed now (no connection, or not published yet): tried again at the next update */
+		if (strcmp(k->kind, "addon") || !SRC[k->src].lib) { say("  %s names %s to come with it, which the Rudolf OS Library does not offer as an add-on: left out", name, w); continue; }
+		say("%s brings %s along", name, *k->title ? k->title : w);
+		WITHIN = 1; int r = install_name(w); WITHIN = 0;
+		if (r) { say("  %s could not be had now: %s works without it, and it is tried again at the next update", w, name); continue; }
+		/* what arrived must itself be the Library's own add-on and say it is for this package; if not, it goes again */
+		if (installed_info(w, &c) || !ours(&c) || strcmp(iget(&c, "kind"), "addon") || !lists_name(iget(&c, "for"), name)) {
+			say("  %s is not the Library's own add-on for %s: taken away again", w, name); remove_pkg(w); continue; }
+		got++;
+	}
+	return got;
+}
 static int install_name(const char *name)
 {
 	pkg_t *k = best(name), *rp = replacement(name);
@@ -1038,7 +1078,7 @@ static int install_name(const char *name)
 		if (!installed_info(name, &oi)) { if (!strcmp(iget(&oi, "signed"), "library")) return rename_to(name, rp) ? -1 : 0; }
 		else if (!k) { say("%s is now called %s", name, rp->name); return install_name(rp->name); } }
 	if (!k) { say("No package called \"%s\". Try: rpk search", name); return -1; }
-	info_t cur; if (!installed_info(name, &cur) && strverscmp(iget(&cur, "version"), k->version) >= 0) { say("%s %s is already installed", name, iget(&cur, "version")); return 0; }
+	info_t cur; if (!installed_info(name, &cur) && strverscmp(iget(&cur, "version"), k->version) >= 0) { say("%s %s is already installed", name, iget(&cur, "version")); bring_along(name); return 0; }
 	say("Getting %s %s (%lld KB) from %s", name, k->version, (k->size + 1023) / 1024, SRC[k->src].loc);
 	char dl[400]; snprintf(dl, sizeof dl, "%s/tmp", ROOT); mkdirs(dl); snprintf(dl, sizeof dl, "%s/tmp/%s.download", ROOT, name);
 	int net = strcmp(SRC[k->src].type, "disc");
@@ -1052,6 +1092,7 @@ static int install_name(const char *name)
 		retried = 1; say("  the package list on this computer is older than the Library's: checking the list again");
 		refresh(); load_available(); r = install_name(name); retried = 0; return r;
 	}
+	if (!r) bring_along(name);   /* (1.6.5 Part 20) */
 	return r ? -1 : 0;
 }
 static int remove_pkg(const char *name)
@@ -1067,7 +1108,13 @@ static int remove_pkg(const char *name)
 		sx_health("removed the system extension %s %s (gone after a restart)", name, iget(&in, "version")); return 0;
 	}
 	say("Removed %s", name);
+	{ char dp[400]; declined_path(name, dp, sizeof dp); unlink(dp); }
 	if (!strcmp(iget(&in, "signed"), "library")) lib_health("removed %s %s, from the Rudolf OS Library", name, iget(&in, "version"));
+	/* (1.6.5 Part 20) what it brought along goes with it, unless another installed package wants it too */
+	if (ours(&in) && *iget(&in, "with")) { char list[400]; snprintf(list, sizeof list, "%s", iget(&in, "with")); char *sv = NULL; int seen = 0;
+		for (char *w = strtok_r(list, " ,", &sv); w && seen < 4; w = strtok_r(NULL, " ,", &sv)) { seen++; info_t c;
+			if (!valid_name(w) || !strcmp(w, name) || installed_info(w, &c) || !ours(&c) || strcmp(iget(&c, "kind"), "addon") || !lists_name(iget(&c, "for"), name) || wanted_by_other(w, name)) continue;
+			say("  %s came with it:", w); remove_pkg(w); } }
 	if (!strcmp(iget(&in, "kind"), "debs")) debs_hand();   /* (1.6.4 Part 9, item 4) Debian gets its own packages back */
 	if (!strcmp(iget(&in, "kind"), "dvdcss")) dvdcss_hand("remove");   /* (1.6.4 Part 18, item 6) the built library goes with it */
 	return 0;
@@ -1141,7 +1188,7 @@ static void print_status(void)
 		pkg_t *k = &AV[i]; info_t in; int inst = !installed_info(k->name, &in);
 		printf("%s{\"name\":", first ? "" : ","); first = 0; jstr(k->name); printf(",\"version\":"); jstr(k->version); printf(",\"kind\":"); jstr(k->kind);
 		printf(",\"size\":%lld,\"title\":", k->size); jstr(k->title); printf(",\"summary\":"); jstr(k->summary); printf(",\"icon\":"); jstr(k->icon);
-		printf(",\"license\":"); jstr(k->license); if (*k->replaces) { printf(",\"replaces\":"); jstr(k->replaces); } printf(",\"source\":"); jstr(SRC[k->src].loc); printf(",\"library\":%s,\"installed\":", SRC[k->src].lib ? "true" : "false"); if (inst) jstr(iget(&in, "version")); else printf("null");
+		printf(",\"license\":"); jstr(k->license); if (*k->replaces) { printf(",\"replaces\":"); jstr(k->replaces); } if (*k->with) { printf(",\"with\":"); jstr(k->with); } printf(",\"source\":"); jstr(SRC[k->src].loc); printf(",\"library\":%s,\"installed\":", SRC[k->src].lib ? "true" : "false"); if (inst) jstr(iget(&in, "version")); else printf("null");
 		putchar('}');
 	}
 	printf("]}\n");
@@ -1347,7 +1394,16 @@ int main(int argc, char **argv)
 		if (argc < 3) die("usage: rpk %s NAME...", c); lock();
 		int inst = !strcmp(c, "install"), bad = 0;
 		if (inst) { int have = 0; load_available(); for (int i = 0; i < NSRC; i++) if (SRC[i].ok) have = 1; if (!have) { refresh(); load_available(); } }
-		for (int i = 2; i < argc; i++) { if (!valid_name(argv[i])) { say("Bad package name: %s", argv[i]); bad++; continue; } if (inst ? install_name(argv[i]) : remove_pkg(argv[i])) bad++; }
+		for (int i = 2; i < argc; i++) { if (!valid_name(argv[i])) { say("Bad package name: %s", argv[i]); bad++; continue; }
+			/* (1.6.5 Part 20) an add-on taken away by hand while a package that brings it is installed is not brought again;
+			   installing it by hand ends that */
+			char dp[400]; declined_path(argv[i], dp, sizeof dp);
+			if (inst) unlink(dp);
+			else { info_t c; int mark = !installed_info(argv[i], &c) && !strcmp(iget(&c, "kind"), "addon") && wanted_by_other(argv[i], NULL);
+				if (remove_pkg(argv[i])) { bad++; continue; }
+				if (mark) { FILE *o = fopen(dp, "w"); if (o) fclose(o); }
+				continue; }
+			if (install_name(argv[i])) bad++; }
 		return bad != 0;
 	}
 	if (!strcmp(c, "update")) {
@@ -1359,6 +1415,8 @@ int main(int argc, char **argv)
 			SXOK = !strcmp(iget(&in, "kind"), "sysext");   /* (1.6.0: an extension an administrator installed gets its updates as the apps do) */
 			DCOK = !strcmp(iget(&in, "kind"), "dvdcss");   /* (1.6.4 Part 18, item 6: so does DVD playback) */
 			if (install_name(n[i])) bad++; SXOK = 0; DCOK = 0; }
+		/* (1.6.5 Part 20) a package that names add-ons since its last update, or whose add-on could not be had then */
+		for (int i = 0; i < k; i++) done += bring_along(n[i]);
 		say(done ? "Updated %d package(s)." : "Everything is up to date.", done - bad);
 		return bad != 0;
 	}

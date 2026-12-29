@@ -84,6 +84,14 @@ def check_info(info, where):
     # (1.6.2) replaces: the old names of a renamed package, each a package name other than its own
     for old in info.get('replaces', '').replace(',', ' ').split():
         if not NAME.match(old) or old == info['name']: die(f'{where}: replaces: bad name {old!r}')
+    # (1.6.5 Part 20) with: the add-ons a package brings along (at most four); for: the packages an add-on belongs to
+    for key in ('with', 'for'):
+        names = info.get(key, '').replace(',', ' ').split()
+        if len(names) > 4: die(f'{where}: {key}: at most four names')
+        for n in names:
+            if not NAME.match(n) or n == info['name']: die(f'{where}: {key}: bad name {n!r}')
+    if info.get('for', '').strip() and info['kind'] != 'addon': die(f'{where}: for: only an add-on (kind addon) belongs to another package')
+    if info.get('with', '').strip() and info['kind'] not in ('webapp', 'addon'): die(f'{where}: with: only a web app or an add-on brings add-ons along')
 
 def elf(path):
     try:
@@ -196,7 +204,8 @@ def index(repo, key, serial, days):
                                i['title'], i['summary'], i.get('icon', ''), i['license']]
                               # (1.6.2) a renamed package's old names: an 11th field, only when it has some (rpk before
                               # 1.6.2 reads ten and leaves the rest)
-                              + ([' '.join(i['replaces'].replace(',', ' ').split())] if i.get('replaces', '').strip() else [])))
+                              # (1.6.5 Part 20) what it brings along: a 12th field, after an 11th that may be empty
+                              + (lambda rp, w: [rp, w] if w else [rp] if rp else [])(' '.join(i.get('replaces', '').replace(',', ' ').split()), ' '.join(i.get('with', '').replace(',', ' ').split()))))
     head = ['rpk-index 1', f'serial {serial}']
     if days: head.append('expires ' + (datetime.date.today() + datetime.timedelta(days=days)).isoformat())
     rv = os.path.join(repo, 'revoked.txt')   # (1.5.9) revocations, signed with the list
