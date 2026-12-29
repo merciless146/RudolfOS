@@ -3,7 +3,8 @@
  * devices helper: rudolf-devices.c "usb").
  *
  *   GET  usb/hold                 {"locked","asker","keyboard","held":[{"dev","name"}],"ask":{"dev","name","id","kind"}|null,
- *                                 "kept":[{"id","name"}]}
+ *                                 "kept":[{"id","name"}]}   (1.6.5: with no keyboard waiting, "ask" is a network adapter that does:
+ *                                 "net":true and net/adapters' fields; answered with net/adapter/allow|deny)
  *   POST usb/hold/lock            the page's lock screen is up: new USB devices wait (the native desktop's desktop/lock does
  *                                 this itself)
  *   POST usb/hold/unlock          the page's account unlocked: the held devices let in, {"in":["NAME (KIND)"],"asked":[...]},
@@ -53,7 +54,7 @@ static char *usbhold_unlock(void)
 }
 static void api_usbhold(struct req *r, const char *what, int post)
 {
-	if (!post && !*what) { reply_out_json(r, usbhold_out("json", NULL), "the USB devices' state is not known"); return; }
+	if (!post && !*what) { reply_out_json(r, netad_ask(usbhold_out("json", NULL)), "the USB devices' state is not known"); return; }
 	if (!post) { reply_err(r->fd, 405, "POST"); return; }
 	if (!strcmp(what, "lock")) { char *o = usbhold_out("lock", NULL); if (o) trim(o);
 		if (!o || strcmp(o, "locked")) reply_err(r->fd, 500, o && *o ? o : "that did not work"); else reply_ok(r->fd, "locked"); free(o); return; }
