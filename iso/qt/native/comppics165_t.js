@@ -96,7 +96,7 @@ const WAIT_PACE_ENV = {
   '1366x768 dark': ['pace/fade/c2c', 'pace/fade/ctx', 'pace/fade/min', 'pace/fade/res', 'pace/zoom/c2c', 'pace/zoom/cls', 'pace/zoom/ctx', 'pace/zoom/min', 'pace/zoom/res', 'pace/zoom/smc']
 };
 function waitListed(name) {
-  let m;
+  let m; if (COMP) return false;                                                     // with the compositor nothing waits for it: a case passes or fails
   if ((m = name.match(/^still\/(fade|zoom)\/([a-z0-9]+)@(\d+)$/))) {
     const list = (WAIT_STILL[m[1]] || {})[m[2]] || [];
     let listed = list.includes(+m[3]);
@@ -114,8 +114,7 @@ function report(group, name, pass, pct, extra, baselineOK, waitOnly) {
   const wl = waitListed(name); let status, note = '';
   if (baselineOK === false) { status = 'FAIL'; note = 'the check itself did not hold'; }
   else if (wl) {
-    if (COMP) { status = 'FAIL'; note = WAIT_FOR_COMP + ', not allowed with COMP165=1'; }
-    else if (pass && !waitOnly) { status = 'FAIL'; note = 'passes now, take it off the list'; }
+    if (pass && !waitOnly) { status = 'FAIL'; note = 'passes now, take it off the list'; }
     else { status = 'WAITS'; note = WAIT_FOR_COMP; }
   } else status = pass ? 'PASS' : 'FAIL';
   const rec = {env: CURENV, group, name, status, pct: pct == null ? null : +Number(pct).toFixed(3), note, extra: extra || {}};
@@ -692,9 +691,10 @@ async function nMaxNotepad(S) {
   xdo('key super+Up'); await wait(500);
 }
 async function nMoveBehind(S) {
-  xdo('key super+Down'); await wait(260);
   const cl = clientLine('notepad'); if (!cl) throw new Error('no notepad to move');
   const wid = cl.split(' ')[1];
+  // (asked of the window manager, as a taskbar does, not by a key: an open menu or pop-up has the keyboard, so Super+Down closed the menu and moved nothing)
+  sh(`python3 "${path.join(__dirname, '../host/fixtures/xrestore.py')}" 0x${wid}`); await wait(260);
   xdo(`windowmove 0x${wid} 601 275`); await wait(450);
 }
 async function nA2Case(S, key, theme) {

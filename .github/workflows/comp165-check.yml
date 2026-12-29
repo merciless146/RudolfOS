@@ -4,6 +4,8 @@ name: The native desktop's compositor
 #   - host: comp165_t.sh (the same screen with it and without it, what it paints and when, the lock against what programs do, stuck, killed,
 #     refused, no Present, another size, memory), once more built with AddressSanitizer;
 #   - full: comp165full_t.sh (full-screen windows drawn straight, into it and out of it, two monitors, another size);
+#   - popups: comp165pop_t.sh (menus, pop-ups, notifications and dialogs as see-through windows; what is behind them; one for another; ended while they are open);
+#   - chromium: comppics165_t.js with the compositor on: what is behind an open pop-up, one for another, full screen, Print Screen and the lock, against Chromium's;
 #   - qemu: comp165_q.py on the newest beta: its own X server, five apps, the loads with it and without it (the numbers: comp165-qemu.json);
 #   - notices: comp165_out.sh (guards taken out: the checks fail);
 #   - lock: lock165_t.sh with the compositor: no window over the lock screen for even one look;
@@ -13,7 +15,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['comp165-*']
-    paths: &paths ['iso/sys/native-comp.inc', 'iso/sys/native-compsw.inc', 'iso/sys/compguard.h', 'iso/sys/compswitch.h', 'iso/qt/host/comp165_t.sh', 'iso/qt/host/comp165full_t.sh', 'iso/qt/host/comp165_out.sh', 'iso/qt/sb/comp165_q.py', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/compprobe.c', 'iso/qt/host/fixtures/lockprobe.c', '.github/workflows/comp165-check.yml']
+    paths: &paths ['iso/sys/native-comp.inc', 'iso/sys/native-compsw.inc', 'iso/sys/compguard.h', 'iso/sys/compswitch.h', 'iso/qt/host/comp165_t.sh', 'iso/qt/host/comp165full_t.sh', 'iso/qt/host/comp165pop_t.sh', 'iso/qt/host/comp165_out.sh', 'iso/qt/sb/comp165_q.py', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/compprobe.c', 'iso/qt/host/fixtures/lockprobe.c', '.github/workflows/comp165-check.yml']
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: *paths
@@ -57,6 +59,44 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: comp165-full, retention-days: 30, path: "full.txt\nshots/*"}
+  popups:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool x11-utils x11-xserver-utils imagemagick python3-pil python3-numpy libwebkit2gtk-4.1-dev libgtk-3-dev libxcomposite-dev libxext-dev >/dev/null
+      - name: The desktop's pop-ups (comp165pop_t.sh)
+        run: |
+          COMP165_KEEP=$PWD/shots sh iso/qt/host/comp165pop_t.sh | tee pop.txt
+          ! grep -q '^FAIL' pop.txt && [ "$(grep -c '^PASS' pop.txt)" = 14 ]
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comp165-popups, retention-days: 30, path: "pop.txt\nshots/*"}
+  chromium:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: {fail-fast: false, matrix: {theme: [light, dark]}}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil python3-numpy gcc xvfb xdotool x11-utils imagemagick ffmpeg faketime libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/share/fonts/truetype/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/share/fonts/truetype/twemoji/ && sudo fc-cache -f >/dev/null
+          sh iso/qt/native/fontgrey.sh
+      - name: The page, and rudolf-native with the compositor
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -w -DCOMP_CORE=2 -o native-on iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+      - name: comppics165_t.js with it on (${{ matrix.theme }})
+        run: NODE_PATH=$PWD/node_modules COMP165=1 COMP165_THEME=${{ matrix.theme }} COMP165_ONLY=a2,a3,c SAME_SCRIPT=comppics165_t.js SAME_PORT=8775 SAME_DSP=:175 sh iso/qt/native/same_t.sh $PWD/out "" $PWD/native-on
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'comp165-chromium-${{ matrix.theme }}', retention-days: 7, path: out}
   qemu:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
@@ -103,11 +143,11 @@ jobs:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {set: [1, 2, 3]}}
+    strategy: {fail-fast: false, matrix: {set: [1, 2, 3, 4]}}
     steps:
       - uses: actions/checkout@v5
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool x11-utils x11-xserver-utils imagemagick libwebkit2gtk-4.1-dev libgtk-3-dev libxcomposite-dev libxext-dev >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool x11-utils x11-xserver-utils imagemagick python3-pil python3-numpy libwebkit2gtk-4.1-dev libgtk-3-dev libxcomposite-dev libxext-dev >/dev/null
       - name: Guards taken out (comp165_out.sh)
         run: sh iso/qt/host/comp165_out.sh ${{ matrix.set }}
   lock:
