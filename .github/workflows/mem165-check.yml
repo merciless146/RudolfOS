@@ -15,6 +15,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
+  host:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Who the kernel ends last (memlast165_t.sh), and the memory guard's other rules
+        run: |
+          sudo sh iso/qt/host/memlast165_t.sh
+          for t in memdesk60 memapps57 memthrash58 memwarn59 memapps; do echo "== $t"; sh iso/qt/host/${t}_t.sh || exit 1; done
   kernel:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04

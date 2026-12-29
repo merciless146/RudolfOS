@@ -258,8 +258,8 @@ try:
         ok('13. the program beside it gets as much done (a tenth less at most; the game its frames)', lost and all(v[1] >= .9 * v[0] for v in lost.values()) and lost['game'][1] >= .99 * lost['game'][0], lost)
     # ---- Part 6, item 6: while the memory is short: the ways in turns on one start
     def picture(name):   # (what was on the screen, small, in the log itself: base64 of a PNG)
-        import base64, io, glob; from PIL import Image
-        vm.shot(name); f = glob.glob(f'l165*/{name}*.png')
+        import base64, io; from PIL import Image
+        f = [vm.shot(name)]
         if f and not NUM.get('pictured'): NUM['pictured'] = 1; b = io.BytesIO(); Image.open(f[0]).convert('L').resize((640, 400)).quantize(16).save(b, 'PNG', optimize=True); print('PICTURE ' + name + ' ' + base64.b64encode(b.getvalue()).decode(), flush=True)
     if PART == 'memory':
         NUM['memory'] = []; NUM['fill'] = []; WAYS = [w.split(':') for w in os.environ.get('LAG165_WAYS', 'before:zstd:0 this:zstd:212').split()]; OVER = os.environ.get('LAG165_OVER', '1100')

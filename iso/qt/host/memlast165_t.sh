@@ -7,6 +7,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); PIDS=""; N=0; F=0
 trap 'for p in $PIDS; do pkill -9 -P $p; kill -9 $p; done 2>/dev/null; rm -rf $T' EXIT
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $3"; F=$((F+1)); fi; }
 [ "$(id -u)" = 0 ] || { echo "FAIL root is needed"; exit 1; }
+(echo -800 > /proc/self/oom_score_adj) 2>/dev/null || { echo "FAIL not allowed here to put a program last (oom_score_adj, CAP_SYS_RESOURCE): run it on a real kernel"; exit 1; }
 pgrep -x 'rudolf-native|rudolf-webkit|Xorg|rudolfd' >/dev/null && { echo "FAIL a real desktop runs here: not on this computer"; exit 1; }
 gcc -O2 -Wall -o $T/mg $HERE/../../sys/rudolf-memguard.c || { echo "FAIL build"; exit 1; }
 # NAME [ADJ] : waits; with a child of the name CHILD (its own place set to CADJ, if given), started once the file GO is there
