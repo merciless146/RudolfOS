@@ -1419,7 +1419,7 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    Not done here: install.sh and a .desktop launcher are named, not run (rudolfd's runfile takes .bin and .run only: running an install
    script would be a rudolfd change of its own, security-sensitive, the owner's to ask for); a DEB's or EXE's own update is not named as one
    (only a .RAPP's version is read before installing). 21 is next, then 16.
-   **21: built (task A2, 2026-12-28, branch fx165-a2-kbd).** Nothing merged since had done it (main 24d79b47: cmenu still made a `<kbd>` for every
+   **21: merged (#1649, 2026-12-29).** Built (task A2, 2026-12-28, branch fx165-a2-kbd). Nothing merged since had done it (main 24d79b47: cmenu still made a `<kbd>` for every
    row). The page's menu (base_v24.html cmenu) keeps a row's `<kbd>` only when it has a key; Native's two menus follow: the desktop's own
    (rudolf-native.c cm_draw and cm_measure: no pill and none of its 32 px for a row with no key) and librudolf-ui's (rudolf-ui.c rui_menu: the
    same, and `.ctx`'s min-width read as its inside's, the page's box being content-box, so a menu of short rows is 180 px as the page's, not
@@ -1427,13 +1427,32 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    17/17; both in `dlzip-check.yml`. Native: same_t.sh's desk-menu, file-menu, app-menu, tbm-bar, tbm-start, tbm-win 6/6 (0.03 to 1.24 %),
    main's Native against the new page fails app-menu (2.23 %) and has tbm-bar at 1.97 %; in `menus163-check.yml`. ui_t.sh 97/97 (main's
    sample 91/97: its menu 194 px wide against the page's 180). No limit loosened, no reference re-taken. 16 is next.
+   **16: built (task A2, 2026-12-29, branch fx165-a2-dark).** Nothing merged since had done it (main 684ff883). **The cause:** light and dark
+   follow the sun by default (S.dm 'auto': base_v24.html dynResolve, by sysNow(), the page's own clock), on every engine alike. same_t.sh's
+   Chromium side runs at 09:41 UTC (Playwright's ctx.clock); its Native side at 09:41 only through faketime (SAME_FAKETIME), and without it on
+   the real clock: from about 17:00 to 07:00 UTC (the test's place, latitude 35, longitude 0, 14 November) Native drew the page dark. Not a
+   fault of either engine, but of the test's set-up, and not only local: of the workflows that run same_t.sh, most install no faketime, and
+   menus163-check's new step of #1649 was 0/6 at 83 to 93 % at 03:39 UTC (run 52442700594). Proven here: Native under faketime at 20:00 with
+   SAME_FAKETIME empty, explorer, file-menu and desk-menu 88.13, 85.59 and 86.93 % (as the 85-87 % of 1.6.4's run). **Mended:** without faketime
+   a case that leaves dm unset is drawn light on both, what 'auto' gives at 09:41 (iso/qt/native/same_state.js; same_t.sh says so, and
+   `SAME_FAKETIME=` runs it so): 0.18, 0.30 and 0.10 %. **Found with it, a fault of Native:** its right-click menus in the dark theme drew the key
+   pills light grey (#f3f4f6), the key's light text on them unreadable; the page's are var(--bg2) #1e293b and var(--bd) #334155 there
+   (rudolf-native.c cm_draw). same_t.js `desk-menu-dark`, `file-menu-dark`: 2.14 and 2.78 % before, 0.08 and 0.13 % after; with the six of
+   item 21 and the night run in `menus163-check.yml`, which installs faketime now. No limit loosened, no reference re-taken; Chromium unchanged.
+   **With 16 track A2's list is done** (14 and 20 were task FX's; 17 is track NF's).
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
    writing there), and removing a Windows program by its own uninstaller from Settings › Apps.
 3. **File Explorer as a native program** (track NF; item 17 of that list): steps 2 to 5. Step 1 is in 1.6.4, built and tested but
    **opened by nothing**; 1.6.4's Native uses the page's File Explorer. Each PR wants a fresh Claude session's review.
-   What it must match from task A2's changes (2026-12-25): nothing yet (fx165-a2-lsrace changes no part of File Explorer).
+   What it must match from task A2's changes (written 2026-12-29, when A2's list was done): the true Modified dates, a folder's its own, and a
+   small file drawn by its name and type, never "on the disk" (items 19, 18, Part 18 item 4b: `desktop/mtime165.js`); only the rows in view past
+   400 items (item 8, `desktop/xbig165.js`), and the re-read that asks only for the folders read (7c, home56.js hdRefresh); Archive Manager's
+   list as a tree with its filter, ticks and sort (13, `desktop/arctree165.js`), one window per archive (11, `desktop/arcone165.js`), the formats
+   (9, `desktop/arcfmt165.js`), install from the archive (12, `desktop/arcinst165.js`); a menu's row with no key has no pill (21: rui_menu
+   follows already); and in the dark theme a key's pill is #1e293b with a #334155 border (16: rui_menu's kbd colours are to be checked against
+   the page's in the dark, never only the light).
    What it must match from task FT's (2026-12-27): Pause and Go on in every copy and move, with all of Part 18, item 8 c.
    From task FT's item 9 (2026-12-28): Open in Terminal after New file and after Open in new tab, there and not there as Part 18, item 9 c says, the folder given to rudolfd as
    `term/open`'s body, never in a command; the menu key and Shift+F10 open the menu of what is selected.
