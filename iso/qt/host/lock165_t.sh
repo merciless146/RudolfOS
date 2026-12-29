@@ -15,7 +15,7 @@ if [ -z "$BIN" ]; then BIN=$T/rudolf-native
 	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $HERE/../../sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
 	grep -q warning $T/cc && { cat $T/cc; echo "FAIL build warnings"; exit 1; }
 fi
-D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
+D=$T/d; mkdir -p $D; ANN_PW=pw-annxyz node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
 PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)"); PWN=$(node -e "console.log(require('$D/keys.json').Ann.pw.length)"); touch $D/apps-fixed
 put() { printf '%s' "$2" > $D/$1.t && mv $D/$1.t $D/$1; }
 set_s() { put settings.json '{"s":{"bs":"solid","b1":"#112233","b2":"#000080","tb":"bottom","accent":"#2563eb","h24":true,"df":"ymd"},"pins":["notepad","calc","settings"],"notes":2,"wallpaper":false,"sys":{"sson":'${1:-false}',"ssmin":1,"lockss":'${1:-false}',"lockmin":0}}'; }

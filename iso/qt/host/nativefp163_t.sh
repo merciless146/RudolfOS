@@ -13,6 +13,9 @@ BIN=$1
 if [ -z "$BIN" ]; then BIN=$T/rudolf-native
 	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $HERE/../../sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
 fi
+# (a password of plain letters: xdotool types a letter that is on no key, the stand-in's own "ü", by giving a key that letter for a moment, and on a busy computer it came out
+# wrong now and then: "The password is incorrect", 9 of 227 times under load, 0 of 357 with this one, 2026-12-29)
+export ANN_PW=pw-annxyz
 D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
 PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)")
 printf '%s\n' '{"s":{"bs":"solid","b1":"#112233","b2":"#000080","tb":"bottom","accent":"#2563eb"},"pins":[],"notes":0,"wallpaper":false}' > $D/settings.json
