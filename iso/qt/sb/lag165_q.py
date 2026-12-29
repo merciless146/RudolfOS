@@ -49,8 +49,9 @@ def make_drive(path):
 FD = os.path.join(W, 'fix'); os.makedirs(FD); OWN = os.path.exists(os.path.join(FIX, 'rudolf-native'))
 MAIN = os.path.exists(os.path.join(FIX, 'rudolf-native-main'))   # (main's own, to compare the pop-ups with)
 HELD = os.path.exists(os.path.join(FIX, 'rudolf-native-held'))   # (1.6.5 Part 6, item 4: the same source with -DPOLL_HELD, asking as before)
-for n in ['latprobe'] + [n for n in ('load165', 'kload') if os.path.exists(os.path.join(FIX, n))] + ['rudolf-native'] * OWN + ['rudolf-native-held'] * HELD + ['rudolf-native-main'] * MAIN: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
-open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_LAT=/tmp/nlat\nexec /tmp/rn.orig "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
+for n in ['latprobe'] + [n for n in ('load165', 'kload', 'rudolf-memguard') if os.path.exists(os.path.join(FIX, n))] + ['rudolf-native'] * OWN + ['rudolf-native-held'] * HELD + ['rudolf-native-main'] * MAIN: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
+# (part memory: under its own name, by which the memory guard knows it)
+open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_LAT=/tmp/nlat\n' + ('mkdir -p /tmp/rnm; [ -e /tmp/rnm/rudolf-native ] || cp /tmp/rn.orig /tmp/rnm/rudolf-native; exec /tmp/rnm/rudolf-native "$@"\n' if PART == 'memory' else 'exec /tmp/rn.orig "$@"\n')); os.chmod(f'{FD}/rn', 0o755)
 [open(f'{FD}/{n}', 'w').write(t) for n, t in (('turn', M165.TURN), ('fill', M165.FILL))]
 FIXIMG = os.path.abspath('lag165fix.img'); subprocess.run(['truncate', '-s', '16M', FIXIMG], check=True)
 subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'K165LAG', '-d', FD, FIXIMG], check=True)
@@ -256,6 +257,10 @@ try:
         lost = {l: [max(x['done']['a_second'] for x in L2 if x['load'] == l and x['way'] == w) for w in ('main', 'this')] for l in ('cpu', 'build', 'game')} if {x['way'] for x in L2} >= {'main', 'this'} else {}
         ok('13. the program beside it gets as much done (a tenth less at most; the game its frames)', lost and all(v[1] >= .9 * v[0] for v in lost.values()) and lost['game'][1] >= .99 * lost['game'][0], lost)
     # ---- Part 6, item 6: while the memory is short: the ways in turns on one start
+    def picture(name):   # (what was on the screen, small, in the log itself: base64 of a PNG)
+        import base64, io, glob; from PIL import Image
+        vm.shot(name); f = glob.glob(f'l165*/{name}*.png')
+        if f and not NUM.get('pictured'): NUM['pictured'] = 1; b = io.BytesIO(); Image.open(f[0]).convert('L').resize((640, 400)).quantize(16).save(b, 'PNG', optimize=True); print('PICTURE ' + name + ' ' + base64.b64encode(b.getvalue()).decode(), flush=True)
     if PART == 'memory':
         NUM['memory'] = []; NUM['fill'] = []; WAYS = [w.split(':') for w in os.environ.get('LAG165_WAYS', 'before:zstd:0 this:zstd:212').split()]; OVER = os.environ.get('LAG165_OVER', '1100')
         sh(MNT + "; cp /tmp/fx/latprobe /tmp/fx/kload /tmp/; for p in $$ $PPID; do echo -1000 > /proc/$p/oom_score_adj; done; cat /run/rudolf/memory; cat /sys/block/zram0/comp_algorithm; uname -r; cat /sys/fs/cgroup/screen/cgroup.procs | while read p; do cat /proc/$p/comm; done; free -m", 60)
@@ -264,10 +269,13 @@ try:
         for t in range(int(os.environ.get('LAG165_TURNS', '4'))):
             for way, comp, low in (WAYS if t % 2 == 0 else WAYS[::-1]):
                 P = ready(f'{t}{way}') or P; d = M165.turn(sh, P, way, comp, low, OVER, out); d['turn'] = t + 1; NUM['memory'].append(d); out(M165.HEAD); out(M165.line(d))
+                if not d['cases'].get('key-app', {}).get('n'): picture(f'letter-missed-{t}{way}')
         sh("rm -f /tmp/nlat.hold", 20, False); vm.shot('after-memory')
-        for comp in os.environ.get('LAG165_FILL', '').split(): o = M165.detached(sh, f'sh /tmp/fx/fill {comp}', 600, out); NUM['fill'] += re.findall(r'^fill .*$', o, re.M)
+        for guard in os.environ.get('LAG165_FILL', '').split(): o = M165.detached(sh, f'sh /tmp/fx/fill {guard}', 600, out); out(o[-4000:]); NUM['fill'] += re.findall(r'^fill .*$', o, re.M)
         out(M165.HEAD); [out(M165.line(d)) for d in sorted(NUM['memory'], key=lambda d: (d['way'], d['turn']))]; [out(x) for x in NUM['fill']]
-        ok('14. every way measured every turn, the desktop still there and nothing ended', len(NUM['memory']) and all(len(d['cases']) == 5 and d['stalls'].get('oom') == '0' for d in NUM['memory']), [(d['way'], d['turn'], list(d['cases']), d['stalls']) for d in NUM['memory']])
+        F = lambda g: [x for x in NUM['fill'] if f'guard={g} ' in x]
+        if F('this'): ok("15. with this tree's memory guard, the memory used up by programs smaller than the desktop: they are ended, never the desktop", all('desktop=kept' in x and 'ended=0' not in x for x in F('this')), NUM['fill'])
+        if NUM['memory']: ok('14. every way measured every turn, the desktop still there and nothing ended', len(NUM['memory']) and all(len(d['cases']) == 6 and all(c['n'] for c in d['cases'].values()) and d['stalls'].get('oom') == '0' for d in NUM['memory']), [(d['way'], d['turn'], list(d['cases']), d['stalls']) for d in NUM['memory']])
     # ---- Part 6, item 4: with the real rudolfd, what the main thread waits for it, and what letters and drags feel of it: both builds in turns
     if PART in ('', 'rudolfd') and OWN and HELD:
         NUM['held'] = []

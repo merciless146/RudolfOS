@@ -61,9 +61,6 @@ cards_free() {
 	*) echo "$(date) display: another program still drives the graphics card"
 		rudolfd --health security "another program still drives the graphics card although the graphics server (Xorg) has ended: restart the computer" >/dev/null 2>&1;; esac
 }
-# 1.6.5 (docs/plan-1.6.5.md Part 6, item 6): the X server and rudolf-display, which every key, click and picture goes through, start in a
-# memory group of their own, whose memory the kernel takes back last (see memory). Not the desktop's group: who is in that one may ask rudolfd.
-in_screen() { [ -e /sys/fs/cgroup/screen/cgroup.procs ] && echo 0 > /sys/fs/cgroup/screen/cgroup.procs 2>/dev/null; exec "$@"; }   # (only with "&": it ends as CMD)
 start_soft() {
 	cards_free
 	set -- $(rudolf-display --size)
@@ -76,7 +73,7 @@ start_soft() {
 	echo "$W $H $SFPS $S ${FBW}x${FBH}" > /run/rudolf/screen-actual
 	x_auth
 	mkdir -p /run/xvfb; chmod 700 /run/xvfb   # (1.6.5: Xvfb's picture of the screen can be read by everyone who reaches it: root alone)
-	in_screen Xvfb :0 -screen 0 ${W}x${H}x24 -fbdir /run/xvfb -nolisten tcp $XAUTH -noreset -dpi 96 -nocursor +extension XFIXES +extension XTEST &
+	Xvfb :0 -screen 0 ${W}x${H}x24 -fbdir /run/xvfb -nolisten tcp $XAUTH -noreset -dpi 96 -nocursor +extension XFIXES +extension XTEST &
 	XPID=$!
 	for i in $(seq 50); do [ -e /tmp/.X11-unix/X0 ] && break; sleep 0.1; done
 	x_allow
@@ -88,7 +85,7 @@ start_gpu() {
 	x_auth
 	# 1.6.1 (plan Part 19): NVIDIA's own Xorg driver when it is in use (gpudriver), else the modesetting driver
 	XCONF=/usr/lib/rudolf/xorg.conf; [ -x /usr/lib/rudolf/gpudriver ] && XCONF=$(/usr/lib/rudolf/gpudriver xorg 2>/dev/null); [ -s "$XCONF" ] || XCONF=/usr/lib/rudolf/xorg.conf
-	in_screen Xorg :0 vt1 -config $XCONF -nolisten tcp $XAUTH -noreset -novtswitch -dpi 96 \
+	Xorg :0 vt1 -config $XCONF -nolisten tcp $XAUTH -noreset -novtswitch -dpi 96 \
 		-logfile /run/rudolf/Xorg.log -verbose 3 &
 	XPID=$!
 	for i in $(seq 150); do [ -e /tmp/.X11-unix/X0 ] && break; kill -0 $XPID 2>/dev/null || break; sleep 0.1; done
@@ -134,7 +131,7 @@ DISPAS=""   # "": not decided; user; root
 disp_start() {
 	rm -f /run/rudolf/display/ready /run/rudolf/display/denied   # (an earlier one's word is not this one's)
 	if [ -z "$DISPAS" ] && ! grep -q '^rdisplay:' /etc/passwd; then disp_as_root "this system has no such user"; return 0; fi
-	if [ "$DISPAS" = root ]; then in_screen rudolf-display $DISPARGS & else in_screen rudolf-display --user $DISPARGS & fi
+	if [ "$DISPAS" = root ]; then rudolf-display $DISPARGS & else rudolf-display --user $DISPARGS & fi
 	DISP=$!
 }
 disp_as_root() {   # WHY

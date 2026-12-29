@@ -18,14 +18,15 @@ echo $(($(awk '/^MemTotal:/{print $2}' /proc/meminfo) * 1024)) > $Z/disksize; mk
 [ -e $G/screen/memory.low ] && echo $((LOW * 1048576)) > $G/screen/memory.low
 echo 3 > /proc/sys/vm/drop_caches; sleep 3; A=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)
 echo "conf comp=$(sed 's/.*\[\(.*\)\].*/\1/' $Z/comp_algorithm) screen_low=$(cat $G/screen/memory.low 2>/dev/null) screen_now=$(cat $G/screen/memory.current 2>/dev/null) desktop_low=$(cat $G/desktop/memory.low) desktop_now=$(cat $G/desktop/memory.current) available=$A swappiness=$(cat /proc/sys/vm/swappiness)"
+eval "$LP --name free-key --n 5 $KEY"
 T=$(( (A + OVER - GAME) / 4 )); OOM=$(vs oom_kill); touch /run/rudolf/memguard.log; ML=$(wc -l < /run/rudolf/memguard.log)
-for i in 1 2 3 4; do (setsid $K tabs $T >/dev/null 2>&1 </dev/null &); sleep 2; done
-(setsid $K game $GAME 290 > /tmp/game.out 2>&1 </dev/null &); sleep 12; (setsid $K call 270 > /tmp/call.out 2>&1 </dev/null &); sleep 15
+for i in 1 2 3 4; do (setsid sh -c "echo 0 > /proc/self/oom_score_adj; exec $K tabs $T" >/dev/null 2>&1 </dev/null &); sleep 2; done
+(setsid sh -c "echo 0 > /proc/self/oom_score_adj; exec $K game $GAME 290" > /tmp/game.out 2>&1 </dev/null &); sleep 12; (setsid $K call 270 > /tmp/call.out 2>&1 </dev/null &); sleep 15
 F=$(psi full); S=$(psi some); I=$(vs pswpin); O=$(vs pswpout); X=$(sed -n 's/^workingset_refault_anon //p' $G/screen/memory.stat 2>/dev/null); XF=$(sed -n 's/^workingset_refault_file //p' $G/screen/memory.stat 2>/dev/null); D=$(sed -n 's/^workingset_refault_anon //p' $G/desktop/memory.stat); DF=$(sed -n 's/^workingset_refault_file //p' $G/desktop/memory.stat); U=$(cut -d' ' -f1 /proc/uptime)
 # (what a person finds who comes back)
 eval "$LP --name back-menu --each --n 4 --idle 25000 --limit 20000 $BACKMENU"
 eval "$LP --name back-key --each --n 3 --idle 25000 --limit 20000 $BACKKEY"
-echo "swapped $(for n in Xorg Xvfb rudolf-display rudolf-native rn.orig WebKitWebProces rudolfd; do for p in $(pgrep -x $n | head -3); do echo "$n:$(awk '/^VmRSS/{r=$2} /^VmSwap/{s=$2} END{print r "/" s}' /proc/$p/status)"; done; done | tr '\n' ' ')"
+echo "swapped $(for p in $(cat /sys/fs/cgroup/desktop/cgroup.procs) $(pgrep -x "Xorg|Xvfb|rudolf-display"); do for n in $(cat /proc/$p/comm | tr -d " "); do echo "$n:$(awk '/^VmRSS/{r=$2} /^VmSwap/{s=$2} END{print r "/" s}' /proc/$p/status)"; done; done | tr '\n' ' ')"
 echo "avail $(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo) zram $(cat $Z/mm_stat)"
 # (the usual inputs, one after another)
 eval "$LP --name menu-super --n 12 --limit 5000 $MENU"; eval "$LP --name key-app --n 30 --limit 5000 $KEY"; eval "$LP --name drag-behind --n 20 --limit 5000 $DRAG"
@@ -34,13 +35,17 @@ echo "refaults screen_anon=$(($(sed -n 's/^workingset_refault_anon //p' $G/scree
 i=0; while pgrep -f "^$K game" >/dev/null && [ $i -lt 200 ]; do sleep 1; i=$((i+1)); done; cat /tmp/game.out /tmp/call.out
 tail -n +$((ML + 1)) /run/rudolf/memguard.log | tail -4 | sed 's/^/guard: /'; pkill -f "^$K"; sleep 2; echo turn-is-over
 '''
-# how much fits before the kernel ends something: pages of a browser of 150 MB each, one after another
+# the memory used up: programs of 40 MB, each smaller than the desktop, one after another until the kernel has ended six. Which? GUARD: "before",
+# the release's memory guard, or "this", this tree's in its place
 FILL = r'''#!/bin/sh
-COMP=$1; K=/tmp/kload; Z=/sys/block/zram0; o() { awk '$1=="oom_kill"{print $2}' /proc/vmstat; }
-pkill -f "^$K"; sleep 2; swapoff /dev/zram0; echo 1 > $Z/reset; echo $COMP > $Z/comp_algorithm; echo $(($(awk '/^MemTotal:/{print $2}' /proc/meminfo) * 1024)) > $Z/disksize; mkswap /dev/zram0 >/dev/null; swapon -p 100 /dev/zram0
-echo 3 > /proc/sys/vm/drop_caches; sleep 3; A=$(o); n=0; M=0
-while [ $n -lt 60 ] && [ $(o) = $A ]; do (setsid $K tabs 150 >/dev/null 2>&1 </dev/null &); n=$((n+1)); sleep 4; M=$(cat $Z/mm_stat); done
-echo "fill comp=$COMP pages=$n mb=$((n * 150)) desktop=$(pgrep -x rn.orig >/dev/null && echo still || echo GONE) zram=$M $(dmesg | grep -i 'out of memory\|oom-kill' | tail -1 | cut -c1-200)"; pkill -f "^$K"; sleep 3; echo turn-is-over
+GUARD=$1; K=/tmp/kload; o() { awk '$1=="oom_kill"{print $2}' /proc/vmstat; }; desk() { pgrep -f '^/tmp/rnm/rudolf-native [-]-rudolf-kiosk' | head -1; }
+umount /usr/bin/rudolf-memguard 2>/dev/null; [ $GUARD = this ] && mount --bind /tmp/fx/rudolf-memguard /usr/bin/rudolf-memguard
+pkill -f "^$K"; for p in $(pgrep -f '^rudolf-memguard'); do kill $p; done; D=$(desk); echo 0 > /proc/$D/oom_score_adj; sleep 12
+who() { for p in $(cat /sys/fs/cgroup/desktop/cgroup.procs); do echo "$(cat /proc/$p/comm):$(cat /proc/$p/oom_score_adj):$(awk '/^VmRSS|^VmSwap/{s+=$2} END{print int(s/1024)}' /proc/$p/status)MB"; done | sort | tr '\n' ' '; }
+echo "who guard=$GUARD $(who)"; dmesg -c > /dev/null; A=$(o); n=0
+while [ $n -lt 200 ] && [ $(($(o) - A)) -lt 6 ] && [ "$(desk)" = "$D" ]; do (setsid sh -c "echo 0 > /proc/self/oom_score_adj; exec $K tabs 40" >/dev/null 2>&1 </dev/null &); n=$((n+1)); sleep 1; done
+sleep 3; echo "fill guard=$GUARD programs=$n ended=$(($(o) - A)) desktop=$([ "$(desk)" = "$D" ] && echo kept || echo LOST) which=$(dmesg | sed -n 's/.*Killed process [0-9]* (\([^)]*\)).*/\1/p' | tr '\n' ',')"
+dmesg | grep 'Killed process' | cut -c1-230 | sed 's/^/  /'; pkill -f "^$K"; sleep 45; echo "who after $(who)"; echo turn-is-over
 '''
 def esc(a): return a.replace('"', '\\"')   # (inside a double-quoted shell variable, read again by eval)
 

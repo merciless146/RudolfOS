@@ -33,10 +33,6 @@ if [ -d $CG ] && { [ -e $CG/cgroup.controllers ] || mount -t cgroup2 cgroup2 $CG
 	TOTAL=$(awk '/^MemTotal:/{print $2}' /proc/meminfo); LOW=$((TOTAL * 1024 / 4))
 	[ $LOW -lt 536870912 ] && LOW=536870912; [ $LOW -gt 1610612736 ] && LOW=1610612736
 	echo $LOW > $CG/desktop/memory.low 2>/dev/null && log "desktop memory group: kept up to $((LOW / 1048576)) MiB" || log "desktop memory group: memory.low not set"
-	# 1.6.5 (docs/plan-1.6.5.md Part 6, item 6; the numbers: docs/latency-1.6.5.md): and the X server and rudolf-display, in a group of
-	# their own (session's in_screen): a sixteenth of the memory, 128 to 512 MiB
-	mkdir -p $CG/screen; LOW=$((TOTAL * 1024 / 16)); [ $LOW -lt 134217728 ] && LOW=134217728; [ $LOW -gt 536870912 ] && LOW=536870912
-	echo $LOW > $CG/screen/memory.low 2>/dev/null && log "screen memory group: kept up to $((LOW / 1048576)) MiB" || log "screen memory group: memory.low not set"
 else log "desktop memory group: no memory groups in this kernel"; fi
 [ "$(cat /proc/sys/vm/min_free_kbytes)" -lt 65536 ] && echo 65536 > /proc/sys/vm/min_free_kbytes
 echo 125 > /proc/sys/vm/watermark_scale_factor 2>/dev/null
