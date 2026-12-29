@@ -92,6 +92,12 @@ hit() { grep "^hit $1 " $D/state | head -1 | awk '{print int($4 + $6 / 2), int($
 xdotool mousemove $(hit qs) click 1; w8 '[ -n "$(btn "flybtn power")" ]' 60; xdotool mousemove $(btn "flybtn power") click 1; w8 '[ "$(st power)" = 1 ] && case $(btn "pwrbtn suspend") in ""|"0 0") false;; esac' 200; nap 0.5; xdotool mousemove $(btn "pwrbtn suspend") click 1; w8 '[ -s $T/asleep ]' 100
 ok "16. Sleep in the power dialog: the same" "$([ "$(head -1 $T/asleep | cut -d' ' -f3-)" = "$L" ] && [ "$(wc -l < $T/asleep)" = 2 ] && echo 1)" "$(cat $T/asleep) for $L"
 w8 pwfield 200; nap 1; pw; xdotool key Return; unlock; nap 1
+# ---- the desktop's own dialog (a new folder's name) open as it locks by itself: it held the keyboard, and the password went into it (1.6.5, found 2026-12-29)
+item() { grep "^cmitem .*|.*$1" $D/state | head -1 | awk '{print $2, $3}'; }; rm -f $T/asleep
+xdotool mousemove 900 300 click 3; w8 'grep -q "^cmenu " $D/state' 60; nap 0.3; xdotool mousemove $(item 'New folder') click 1; w8 'grep -q "^dialog rename" $D/state' 100; nap 0.5; a=$(st dialog)
+put power.json '{"ok":true,"now":{"sleep":1}}'; put idle-ms 90000; w8 '[ -s $T/asleep ]' 2600; put idle-ms 200; put power.json '{"ok":true,"now":{"sleep":0}}'; w8 pwfield 200; nap 0.5; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; nap 0.3; b=$(typed)
+ok "22. a new folder's name being typed as it locks by itself: the password is the lock screen's, not that dialog's" "$([ "${a%% *}" = rename ] && [ "$b" = $PWN ] && ! grep -q '^dialog rename' $D/state && [ "$(st signtop)" = 1 ] && echo 1)" "before: $a; typed $b of $PWN; $(st dialog | cut -d' ' -f1)"
+[ "$b" = $PWN ] || { xdotool key Escape; again; pw; }; xdotool key Return; unlock; nap 1
 # ---- typed as soon as the lock screen says it is there
 lock; s=$(xdotool search --onlyvisible --name '^Sign in$' | head -1); pw; xdotool key Return; unlock; nap 0.5; : > $T/gaps
 for i in 1 2 3 4 5; do $T/lockprobe keys ${s:-1} 5 >> $T/gaps & E=$!; nap 0.3; xdotool key super+l; wait $E; w8 '[ "$(st signin)" = 1 ] && pwfield' 100; nap 0.3; pw; xdotool key Return; unlock; nap 0.5; done

@@ -156,7 +156,8 @@ static void comp_swap(void)
 static int NC_AGAIN;
 static gboolean comp_again_late(gpointer d)
 {
-	(void)d; int k = NC_AGAIN; NC_AGAIN = 0; if (k & 1) power_dialog();
+	(void)d; int k = NC_AGAIN; NC_AGAIN = 0; if (lock_on()) return G_SOURCE_REMOVE;   /* (locked, now or meanwhile: nothing comes over the lock screen, or takes its keyboard) */
+	if (k & 1) power_dialog();
 	if ((k & 2) && DGK) { int a = DGALW; dg_open(DGK); DGALW = a; } if (k & 4) toast_place(); return G_SOURCE_REMOVE;
 }
 static int comp_up(GtkWidget *w) { return w && gtk_widget_get_visible(w) && comp_see(w); }

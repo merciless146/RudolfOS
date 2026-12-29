@@ -4570,7 +4570,7 @@ static void accounts_load(void)
 		jstr(o, "id", c->id, sizeof c->id); jstr(o, "n", c->n, sizeof c->n); jstr(o, "r", c->r, sizeof c->r); c->key = jbool(o, "key"); c->old = jbool(o, "old");  }
 	 jfree(v);
 }
-static void cm_close(void); static void fl_close(void); static void lock_ends(void); static void fl_forget(void); static int FLK;
+static void cm_close(void); static void fl_close(void); static void dg_close(void); static void lock_ends(void); static void fl_forget(void); static int FLK;
 /* ---- 1.6.5 (docs/plan-1.6.5.md Part 11, docs/compositor-1.6.5.md section 19): the lock screen stays over everything, and keeps the keyboard. The programs' own
    windows are kept out of sight while it is up (wm_manage, wm_focus). A window that asks no window manager (a menu's or a tooltip's kind) cannot be kept from
    being shown, but it is put under the lock screen as soon as X tells of it, and the keyboard is taken back from it */
@@ -4614,7 +4614,7 @@ static void signin_show(int lock)
 	if (!SIGN) { signin_make(); g_signal_connect(SIGN, "focus-out-event", G_CALLBACK(lock_focus_out), NULL); }
 	/* (1.6.5) a pop-up, a menu, the overview or Alt+Tab open when it locks by itself: closed. They hold the keyboard and the mouse: under the
 	   lock screen the password went to them, and a click there was theirs */
-	if (FLK) fl_close(); cm_close(); lock_ends();
+	if (FLK) fl_close(); cm_close(); dg_close(); lock_ends();   /* (dg_close: a new name being typed; what was typed of it goes, not the password into it) */
 	sn_code_off();   /* (1.6.0: a new sign-in starts at the password) */
 	SIGN_LOCK = lock; LOCKED = lock; comp_lock(); mic_away(); menu_hide(); if (PWR) gtk_widget_hide(PWR); vk_sync();   /* (1.6.0: not the on-screen keyboard over the lock screen) */
 	if (WM_OK) wm_hide_all(1); else if (lock) { for (GList *l = WINS; l; l = l->next) gtk_widget_hide(((AppWin *)l->data)->win); }
@@ -5179,6 +5179,7 @@ static gboolean dg_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 }
 static void dg_open(int kind)
 {
+	if (lock_on()) return;   /* (asked for just before it locked, answered after: it takes the keyboard) */
 	if (!DGWIN) { DGWIN = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(DGWIN), "Dialog"); DGAREA = gtk_drawing_area_new(); gtk_widget_set_can_focus(DGAREA, TRUE);
 		gtk_widget_add_events(DGAREA, GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK | GDK_KEY_PRESS_MASK); gtk_container_add(GTK_CONTAINER(DGWIN), DGAREA);
 		g_signal_connect(DGAREA, "draw", G_CALLBACK(dg_draw), NULL); g_signal_connect(DGAREA, "motion-notify-event", G_CALLBACK(dg_motion), NULL);
