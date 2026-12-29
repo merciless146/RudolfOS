@@ -24,12 +24,13 @@ for i in 1 2 3 4; do (setsid sh -c "echo 0 > /proc/self/oom_score_adj; exec $K t
 (setsid sh -c "echo 0 > /proc/self/oom_score_adj; exec $K game $GAME 290" > /tmp/game.out 2>&1 </dev/null &); sleep 12; (setsid $K call 270 > /tmp/call.out 2>&1 </dev/null &); sleep 15
 F=$(psi full); S=$(psi some); I=$(vs pswpin); O=$(vs pswpout); X=$(sed -n 's/^workingset_refault_anon //p' $G/screen/memory.stat 2>/dev/null); XF=$(sed -n 's/^workingset_refault_file //p' $G/screen/memory.stat 2>/dev/null); D=$(sed -n 's/^workingset_refault_anon //p' $G/desktop/memory.stat); DF=$(sed -n 's/^workingset_refault_file //p' $G/desktop/memory.stat); U=$(cut -d' ' -f1 /proc/uptime)
 # (what a person finds who comes back)
-eval "$LP --name back-menu --each --n 4 --idle 25000 --limit 20000 $BACKMENU"
 eval "$LP --name back-key --each --n 3 --idle 25000 --limit 20000 $BACKKEY"
+eval "$LP --name back-menu --each --n 4 --idle 25000 --limit 20000 $BACKMENU"
 echo "swapped $(for p in $(cat /sys/fs/cgroup/desktop/cgroup.procs) $(pgrep -x "Xorg|Xvfb|rudolf-display"); do for n in $(cat /proc/$p/comm | tr -d " "); do echo "$n:$(awk '/^VmRSS/{r=$2} /^VmSwap/{s=$2} END{print r "/" s}' /proc/$p/status)"; done; done | tr '\n' ' ')"
 echo "avail $(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo) zram $(cat $Z/mm_stat)"
-# (the usual inputs, one after another)
-eval "$LP --name menu-super --n 12 --limit 5000 $MENU"; eval "$LP --name key-app --n 30 --limit 5000 $KEY"; eval "$LP --name drag-behind --n 20 --limit 5000 $DRAG"
+# (the usual inputs, one after another; Notepad brought to the front with its title bar first: the menu's keys came before)
+eval "$LP --region 0,0,2,2 --n 1 --limit 10 $FRONT" >/dev/null
+eval "$LP --name key-app --n 30 --limit 5000 $KEY"; eval "$LP --name menu-super --n 12 --limit 5000 $MENU"; eval "$LP --name drag-behind --n 20 --limit 5000 $DRAG"
 echo "stalls seconds=$(echo "$(cut -d' ' -f1 /proc/uptime) $U" | awk '{print $1-$2}') full_ms=$((($(psi full) - F) / 1000)) some_ms=$((($(psi some) - S) / 1000)) swapin=$(($(vs pswpin) - I)) swapout=$(($(vs pswpout) - O)) oom=$(($(vs oom_kill) - OOM)) guard=$(($(wc -l < /run/rudolf/memguard.log) - ML))"
 echo "refaults screen_anon=$(($(sed -n 's/^workingset_refault_anon //p' $G/screen/memory.stat 2>/dev/null) - ${X:-0})) screen_file=$(($(sed -n 's/^workingset_refault_file //p' $G/screen/memory.stat 2>/dev/null) - ${XF:-0})) desktop_anon=$(($(sed -n 's/^workingset_refault_anon //p' $G/desktop/memory.stat) - D)) desktop_file=$(($(sed -n 's/^workingset_refault_file //p' $G/desktop/memory.stat) - DF))"
 i=0; while pgrep -f "^$K game" >/dev/null && [ $i -lt 200 ]; do sleep 1; i=$((i+1)); done; cat /tmp/game.out /tmp/call.out
@@ -39,8 +40,9 @@ tail -n +$((ML + 1)) /run/rudolf/memguard.log | tail -4 | sed 's/^/guard: /'; pk
 # the release's memory guard, or "this", this tree's in its place
 FILL = r'''#!/bin/sh
 GUARD=$1; K=/tmp/kload; o() { awk '$1=="oom_kill"{print $2}' /proc/vmstat; }; desk() { pgrep -f '^/tmp/rnm/rudolf-native [-]-rudolf-kiosk' | head -1; }
-pkill -f "^$K"; G=/usr/bin/rudolf-memguard; [ -e /tmp/guard.release ] || cp $G /tmp/guard.release; cp /tmp/fx/rudolf-memguard /tmp/guard.this 2>/dev/null; chmod 755 /tmp/guard.*
-mount --bind /tmp/guard.$([ $GUARD = this ] && echo this || echo release) $G   # (over the last one: that is in use and cannot be taken off)
+pkill -f "^$K"; G=/usr/bin/rudolf-memguard; [ -e /tmp/guard.release ] || { cp $G /tmp/guard.release; cp /tmp/fx/rudolf-memguard /tmp/guard.this; chmod 755 /tmp/guard.*; }
+# (every turn "before" comes before the first "this": the release's own is not put back)
+[ $GUARD = this ] && ! cmp -s $G /tmp/guard.this && mount --bind /tmp/guard.this $G
 D=$(desk); echo 0 > /proc/$D/oom_score_adj; for p in $(pgrep -f '^rudolf-memguard'); do kill $p; done; sleep 12
 cmp -s /proc/$(pgrep -f '^rudolf-memguard' | head -1)/exe /tmp/guard.$([ $GUARD = this ] && echo this || echo release) && R=yes || R=NO; P=$(cat /proc/$D/oom_score_adj)
 who() { for p in $(cat /sys/fs/cgroup/desktop/cgroup.procs); do echo "$(cat /proc/$p/comm):$(cat /proc/$p/oom_score_adj):$(awk '/^VmRSS|^VmSwap/{s+=$2} END{print int(s/1024)}' /proc/$p/status)MB"; done | sort | tr '\n' ' '; }
@@ -70,7 +72,8 @@ def detached(sh, cmd, secs, say):
 
 def turn(sh, P, way, comp, low, over, say):
     c = {n: a for n, _, a in L.rest(P)}
-    v = {'BACKMENU': c['menu-super'], 'BACKKEY': c['key-app'], 'MENU': c['menu-super'], 'KEY': c['key-app'], 'DRAG': c['drag-behind']}
+    v = {'BACKMENU': c['menu-super'], 'BACKKEY': c['key-app'], 'MENU': c['menu-super'], 'KEY': c['key-app'], 'DRAG': c['drag-behind'],
+         'FRONT': '--do "click {0} {1}; wait 300; click {0} {2}"'.format(P['note'][0] + 200, P['note'][1] + 15, P['note'][1] + 200)}
     sh('cat > /tmp/turn.env <<"XX"\n' + '\n'.join(f'export {k}="{esc(a)}"' for k, a in v.items()) + '\nXX', 30, False)
     o = detached(sh, f"sh -c '. /tmp/turn.env; exec sh /tmp/fx/turn {way} {comp} {low} {over}'", 1200, say); say(o[-5000:])
     d = {'way': way, 'cases': {}}

@@ -272,11 +272,9 @@ try:
                 if not d['cases'].get('key-app', {}).get('n'): picture(f'letter-missed-{t}{way}')
         sh("rm -f /tmp/nlat.hold", 20, False); vm.shot('after-memory')
         if os.environ.get('LAG165_LOOK'):
-            def typed(tag):   # abc typed on QEMU's keyboard with Notepad in front, looked at after 1, 5 and 20 s, then taken away again
-                X, Y = P['note'][:2]; at(X + 200, Y + 200); time.sleep(1); g.q.type('abc'); time.sleep(1); picture(tag + '-1'); sh(M165.DOING, 60); time.sleep(4); picture(tag + '-5'); time.sleep(15); picture(tag + '-20'); sh(M165.DOING, 60)
-                vm.keys('ctrl+a', 'delete'); time.sleep(2)
-            P = ready('look') or P; sh("rm -f /tmp/nlat.hold", 20, False); typed('free'); M165.detached(sh, f'sh /tmp/fx/look {OVER}', 200, out); typed('short'); typed('short-again'); st = state(); out(st[:200], [l for l in st.splitlines() if 'notepad' in l or l.startswith(('focus', 'active'))][:6])
-            sh("pkill -f '^/tmp/kload'; true", 60, False); time.sleep(30); typed('after')
+            def seen(tag, a, n='5'): o = sh(ENV + f' /tmp/load165 first /tmp/latprobe --lock --nap 1 --name {tag} --n {n} --limit 3000 ' + a, 200, False); out(o.strip()[:230])
+            c = {n: a for n, _, a in L.rest(P)}; P = ready('look') or P; seen('free-key', c['key-app']); seen('free-menu', c['menu-super']); seen('free-key-after-menu', c['key-app']); g.q.type('abc'); time.sleep(2); picture('real-keys-after-menu')
+            X, Y = P['note'][:2]; at(X + 200, Y + 200); time.sleep(1); g.q.type('def'); time.sleep(2); picture('real-click-and-keys'); vm.keys('ctrl+a', 'delete'); seen('free-key-after-click', c['key-app'])
         for guard in os.environ.get('LAG165_FILL', '').split(): o = M165.detached(sh, f'sh /tmp/fx/fill {guard}', 600, out); out(o[-4000:]); NUM['fill'] += re.findall(r'^fill .*$', o, re.M)
         out(M165.HEAD); [out(M165.line(d)) for d in sorted(NUM['memory'], key=lambda d: (d['way'], d['turn']))]; [out(x) for x in NUM['fill']]
         F = lambda g: [x for x in NUM['fill'] if f'guard={g} ' in x]
