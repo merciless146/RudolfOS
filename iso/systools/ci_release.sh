@@ -210,7 +210,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolfd-oauth.inc sys/rudolfd-oauth-keep.inc sys/
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-fsuser.inc sys/rudolfd-trash.inc sys/rudolfd-fswatch.inc sys/rudolfd-fsperm.inc sys/rudolfd-games.inc) | sha256sum | cut -c1-16)   # (1.6.4 Part 20: File Explorer's requests as the account's user, the drives' Trash, its folders watched, permissions, its game library)
 # (1.6.4 Part 4, step 2: rudolfd's own .inc files the list above had missed -- a change to one of them alone rebuilt nothing --
 #  and full-disk encryption's requests)
-BSRC=$( (echo "$BSRC"; cat sys/rudolfd-csp.inc sys/rudolfd-ttplace.inc sys/rudolfd-extwin.inc sys/rudolfd-fde.inc sys/rudolfd-fido.inc sys/rudolfd-fresh.inc sys/rudolfd-rekey.inc sys/rudolfd-webmount.inc sys/rudolfd-webpw.inc sys/rudolfd-wshold.inc sys/rudolfd-usbhold.inc sys/rudolfd-pads.inc) | sha256sum | cut -c1-16)
+BSRC=$( (echo "$BSRC"; cat sys/rudolfd-csp.inc sys/rudolfd-ttplace.inc sys/rudolfd-extwin.inc sys/rudolfd-fde.inc sys/rudolfd-fido.inc sys/rudolfd-fresh.inc sys/rudolfd-rekey.inc sys/rudolfd-webmount.inc sys/rudolfd-webpw.inc sys/rudolfd-wshold.inc sys/rudolfd-usbhold.inc sys/rudolfd-netadapt.inc sys/rudolfd-pads.inc) | sha256sum | cut -c1-16)
 BSRC=$( (echo "$BSRC"; cat sys/btctl-keep.c) | sha256sum | cut -c1-16)   # (1.6.4: bluetoothctl's way out)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-fwguard.inc sys/rudolf-sbguard.c) | sha256sum | cut -c1-16)   # (1.6.4 Part 13, item 3: the firmware-update guard)
 BSRC=$( (echo "$BSRC"; cat systools/mkfprint.sh systools/mkpipewire.sh systools/pwconf/51-no-alsa.lua systools/pwconf/51-no-alsa.conf systools/addgpu.sh) | sha256sum | cut -c1-16)   # (1.6.3 Part 2: fingerprint readers' libraries)
