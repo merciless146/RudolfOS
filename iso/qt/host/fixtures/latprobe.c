@@ -11,6 +11,8 @@
  *             one more refresh, never the same (so that no answer is in step with the screen's own clock)
  *   --nap     between two looks at the screen (0.1): 1 while the computer is busy, so that the looking does not keep the X server busy itself
  *   --rounds  the N taken in R rounds of their own: each round's median says how steady the number is
+ *   --idle    before each input nothing is done or looked at for so many ms (the part read before that): what a person finds who comes back to a
+ *             computer whose memory other programs used meanwhile; --limit the ms an input may take to be seen (1000); --lock latprobe's own memory kept
  *   --probe X,Y ...   print those points' colours (RRGGBB), then end
  * One JSON line: n, missed (no change within a second), first_ms (to the first change: p50, p95, min, max), last_ms (to the last change
  * before the part was still: an opening animation's end), round_p50 (each round's median) and spread_ms (the largest less the smallest).
@@ -23,6 +25,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -64,14 +67,14 @@ static int dcmp(const void *a, const void *b) { double x = *(const double *)a, y
 static double pct(const double *v, int n, double p) { static double s[20000]; if (!n) return -1; memcpy(s, v, n * sizeof *s); qsort(s, n, sizeof *s, dcmp); return s[(int)(p * (n - 1) + .5)]; }
 int main(int argc, char **argv)
 {
-	const char *doit = NULL, *undo = NULL, *pre = NULL, *post = NULL, *name = "-"; int N = 30, R = 1, each = 0; double quiet = 80, gap = 60, look = .1;
+	const char *doit = NULL, *undo = NULL, *pre = NULL, *post = NULL, *name = "-"; int N = 30, R = 1, each = 0; double quiet = 80, gap = 60, look = .1, idle = 0, limit = 1000;
 	if (!(D = XOpenDisplay(NULL))) { fprintf(stderr, "latprobe: no display\n"); return 2; } ROOT = DefaultRootWindow(D);
 	for (int i = 1; i < argc; i++) { const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : "";
 		if (!strcmp(a, "--probe")) { for (i++; i < argc; i++) if (sscanf(argv[i], "%d,%d", &RX, &RY) == 2) { unsigned p = 0; grab(&p); printf("%s%06x", i > 2 ? " " : "", p); } puts(""); return 0; }
-		if (!strcmp(a, "--each")) { each = 1; continue; } i++;
+		if (!strcmp(a, "--each")) { each = 1; continue; } if (!strcmp(a, "--lock")) { if (mlockall(MCL_CURRENT | MCL_FUTURE)) perror("latprobe: --lock"); continue; } i++;
 		if (!strcmp(a, "--region")) { if (sscanf(v, "%d,%d,%d,%d", &RX, &RY, &RW, &RH) != 4 || RW < 1 || RH < 1 || RW * RH > 4000000) return 2; }
 		else if (!strcmp(a, "--do")) doit = v; else if (!strcmp(a, "--undo")) undo = v; else if (!strcmp(a, "--pre")) pre = v; else if (!strcmp(a, "--post")) post = v; else if (!strcmp(a, "--name")) name = v;
-		else if (!strcmp(a, "--n")) N = atoi(v); else if (!strcmp(a, "--rounds")) R = atoi(v); else if (!strcmp(a, "--min")) MINP = atoi(v); else if (!strcmp(a, "--quiet")) quiet = atof(v); else if (!strcmp(a, "--gap")) gap = atof(v); else if (!strcmp(a, "--nap")) look = atof(v);
+		else if (!strcmp(a, "--n")) N = atoi(v); else if (!strcmp(a, "--rounds")) R = atoi(v); else if (!strcmp(a, "--min")) MINP = atoi(v); else if (!strcmp(a, "--quiet")) quiet = atof(v); else if (!strcmp(a, "--gap")) gap = atof(v); else if (!strcmp(a, "--nap")) look = atof(v); else if (!strcmp(a, "--idle")) idle = atof(v); else if (!strcmp(a, "--limit")) limit = atof(v);
 		else { fprintf(stderr, "latprobe: %s?\n", a); return 2; } }
 	int e, x; if (!XTestQueryExtension(D, &e, &e, &x, &x)) { fprintf(stderr, "latprobe: no XTest\n"); return 2; }
 	if (!doit) { fprintf(stderr, "latprobe: --do\n"); return 2; } if (N > 1000) N = 1000; if (N < 1) N = 1; if (R > 20) R = 20; if (R < 1) R = 1;
@@ -80,12 +83,12 @@ int main(int argc, char **argv)
 	act(pre); XSync(D, False);
 	for (int r = 0; r < R; r++) { int from = n;
 		for (int i = 0; i < N; i++) {
-			still(base, cur, quiet); rnd = rnd * 1103515245u + 12345u; nap(gap + (rnd >> 16) % 1667 / 100.0); grab(base);
+			still(base, cur, quiet); rnd = rnd * 1103515245u + 12345u; nap(gap + (rnd >> 16) % 1667 / 100.0); grab(base); nap(idle);
 			double t0 = act(doit), t1 = -1, tl = -1; memcpy(was, base, RW * RH * sizeof *was);
 			for (;;) { grab(cur); double t = now_ms();
 				if (memcmp(cur, was, RW * RH * sizeof *was)) { if (t1 >= 0) tl = t; memcpy(was, cur, RW * RH * sizeof *was); }
 				if (t1 < 0 && differ(base, cur) >= MINP) t1 = tl = t;
-				if (t1 < 0 ? t - t0 > 1000 : t - tl > quiet || t - t0 > 3000) break;
+				if (t1 < 0 ? t - t0 > limit : t - tl > quiet || t - t0 > limit + 2000) break;
 				nap(look); }
 			if (t1 < 0) missed++; else { first[n] = t1 - t0; last[n++] = tl - t0; }
 			if (undo) { act(undo); XSync(D, False); }

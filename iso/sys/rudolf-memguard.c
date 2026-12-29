@@ -23,6 +23,7 @@
  *     (SIGTERM), and ended 3 s later if it has not. The app in front, and every app with a window open, are left alone.
  * It also tells the kernel which processes to end last if the kernel has to step in itself (oom_score_adj): the
  * desktop's browser, its graphics and network processes, Xorg, rudolf-display, rudolfd, rudolf-launch and this guard.
+ * 1.6.5: and the desktop's own program where the desktop is not Chromium (rudolf-native, rudolf-webkit), not what it starts.
  *
  * Files (in /run/rudolf):
  *   memguard.log       what it did (also copied to the session log)
@@ -136,6 +137,12 @@ static void scan(void)
 				p->rss = ((r ? atoll(r + 8) : 0) + (w ? atoll(w + 9) : 0)) * 1024;
 			}
 		} else if (!strcmp(name, "Xorg") || !strcmp(name, "Xvfb") || !strcmp(name, "rudolf-display") || !strcmp(name, "rudolfd") || !strcmp(name, "rudolf-launch") || !strcmp(name, "rudolf-memguard")) p->kind = 's';
+		/* (1.6.5) the native desktop or Lite's: until now the kernel could pick it as any program, and every window went with it */
+		else if (!strcmp(name, "rudolf-native") || !strcmp(name, "rudolf-webkit")) {
+			snprintf(path, sizeof path, "/proc/%d/cmdline", pid); ssize_t n = readf(path, buf, sizeof buf);
+			for (ssize_t i = 0; i < n; i++) if (!buf[i]) buf[i] = ' ';
+			if (n > 0 && strstr(buf, "--rudolf-kiosk")) p->kind = 'd';
+		}
 		np++;
 	}
 	if (d) closedir(d);
@@ -200,16 +207,25 @@ static void set_adj(int pid, int adj)
 	snprintf(v, sizeof v, "%d", adj); writef(path, v);
 }
 /* which processes the kernel ends last: the desktop and what draws it */
+/* what the native desktop or Lite's starts (its pages, Oracle, Settings) takes its place over, and is to be an ordinary program: whatever has that
+   place and is not the desktop itself, also one whose parent has gone. (Not in Chromium mode: its browser gives its processes their own.) */
+static void not_inherited(struct proc *p)
+{
+	char path[64], cur[16]; snprintf(path, sizeof path, "/proc/%d/oom_score_adj", p->pid);
+	if (readf(path, cur, sizeof cur) > 0 && atoi(cur) == -800) set_adj(p->pid, 0);
+}
 static void protect(void)
 {
+	int own = 0; for (int i = 0; i < np; i++) if (ps[i].kind == 'd') own = 1;
 	for (int i = 0; i < np; i++) {
 		struct proc *p = &ps[i], *b;
 		switch (p->kind) {
 		case 's': set_adj(p->pid, -900); break;
-		case 'b': set_adj(p->pid, -800); break;
+		case 'b': case 'd': set_adj(p->pid, -800); break;
 		case 'g': case 'n': if ((b = browser_of(p)) && b->kind == 'b') set_adj(p->pid, -700); break;
 		case 'r': if (desktop_own(p, NULL)) set_adj(p->pid, 0); break;
 		}
+		if (own && p->kind != 'b' && p->kind != 'd' && p->kind != 's') not_inherited(p);
 	}
 }
 /* the largest web page that may be ended, or NULL: any page process but the desktop's own, also one that no browser
@@ -721,6 +737,7 @@ int main(int argc, char **argv)
 		if (!v && a) { if (close_apps_on()) printf("would quit app: %s (%lld MiB)\n", app_name(a), a->rss >> 20); else printf("would quit app: none (closing apps is off)\n"); }
 		return 0;
 	}
+	if (argc > 1 && !strcmp(argv[1], "--protect")) { hz = sysconf(_SC_CLK_TCK); scan(); protect(); return 0; }   /* (1.6.5, tests: who is ended last, set once) */
 	/* never swapped out or stalled itself; ended last; ahead of the pages */
 	if (mlockall(MCL_CURRENT | MCL_FUTURE)) {}
 	set_adj(getpid(), -1000);

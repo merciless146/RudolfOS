@@ -22,7 +22,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
 - Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw. A window's shadow no longer stays on the desktop when you switch to another workspace.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
-- Fixed: **On the Native desktop, the volume, network and quick settings pop-ups open at once even when the computer is busy**, and the volume slider keeps up with the mouse.
+- Fixed: **On the Native desktop, your open windows are kept when the memory runs out.** The computer could end the desktop itself, and every window with it; now it ends a program that uses much memory instead.
 - Fixed: **On the Native desktop, the password can be typed right away when the screen locked by itself with a pop-up or a menu open.** Before, the typing went nowhere until a click.
 - Fixed: **SpreadsheetPro no longer spoils Excel files that use functions it does not have.** Such a cell keeps the value the file came with, and Excel's newer functions still work when the file is opened there again.
 - New: **Games on your home network can carry typed chat and voice**, once Rifthelm and Flashpoint offer them. A team's words reach that team only, nobody can write or speak under another's name, and nothing written or said is kept.
@@ -41,6 +41,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 - Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
 - New: **The setup connects the computer to Wi-Fi and asks for your time zone** once you have signed in for the first time, so that updates and the clock are right from the start. **It also checks the sound**: it plays two tones, and when you do not hear them it helps you to another sound card or restarts the sound. You can skip all three.
+- Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at. The volume, network and quick settings pop-ups open at once even when the computer is busy, and the volume slider keeps up with the mouse.
+- New: **The setup connects the computer to Wi-Fi and asks for your time zone** once you have signed in for the first time, so that updates and the clock are right from the start. You can skip both.
 - New: **The setup offers to protect your account** once you have signed in for the first time, with an authenticator app, a security key or a fingerprint. You can skip it. **It also asks about privacy on websites**, where ads and trackers are blocked unless you choose otherwise, and on a computer with 4 GB of memory or less it suggests the Native desktop, which needs the least.
 - New: **The setup offers to make a second account for everyday use**, one that cannot change the system without an administrator's password. You can skip it. **It also shows how the computer gets its updates**: automatically and from the stable releases, unless you choose otherwise there. Beta versions are a choice that asks for your password.
 - Fixed: **In a very large home folder, a file that another program deletes now disappears from File Explorer too**, and File Explorer no longer reads the whole home folder every 15 seconds, which made the desktop stall for a moment.
@@ -88,6 +90,14 @@ Every change, newest first, for those who build and check Rudolf OS.
   small file asked whether to go on because it “has changed since it was made”, though nobody had changed it: seconds after a copy its text takes the place of its reference
   (files25.js undoEq; not new with this). A menu may be 88 % of
   the screen high (80), so File Explorer's fits at 768. Tests: `newtpl165_t.js`, `newtpl165_ci.py`, `native/newtpl165_t.js`, in xfer-check.yml.
+- **The native desktop and Lite's are ended last when the memory runs out** (plan-1.6.5 Part 6, item 6; `rudolf-memguard.c`): the memory
+  guard gave only Chromium mode's browser its place among what the kernel ends last (oom_score_adj -800). rudolf-native and
+  rudolf-webkit as the desktop (`--rudolf-kiosk`) have it too, and what they start (pages, Oracle, Settings), which takes the place
+  over at its start, is an ordinary program again within 5 seconds. In QEMU with 3.4 GB filled by programs of 40 MB the kernel ended
+  the desktop second, after a page's process, in all four turns with the release's guard, and in none of twelve with this one. On Lite
+  the desktop's page is a process of WebKit's own and can still be ended, as before; not tried there. Tests: `memlast165_t.sh` 7/7,
+  `mem165.py`, `mem165-check.yml`. Measured and left out: lz4 for the compressed swap, and a memory group for the X server
+  (docs/latency-1.6.5.md).
 - **A Library package brings its add-ons along** (plan-1.6.5 Part 20; the owner, 2026-12-28, for Rifthelm's world maps, about 58 MB,
   which would otherwise be downloaded again with every update of the game). rpk.c: a package's PKGINFO may say `with = NAME...` (at
   most four) and an add-on's `for = NAME...`; `bring_along` installs the add-ons a package names at its install and at every

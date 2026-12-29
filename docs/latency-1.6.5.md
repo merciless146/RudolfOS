@@ -225,7 +225,56 @@ one start of the system, there and back, four of each in a run, so eight of each
 - **Not every time:** one folder of the eight beside a copy took 7.8 s with BFQ, as long as without it. Why is not known.
 - **What it costs:** the program that copies or writes does 8 to 15 % less meanwhile, and with the disk otherwise idle a large program starts 0.2 to 0.3 s later (medians, both runs).
 - The save beside a copy gains nothing that can be told (its median), and a program's start beside a search little if anything.
+- **A third run agrees** (52276697423): beside a copy the program starts in 16.8 s (28.9 without BFQ) and the folder opens in 0.7 s (7.1; the slowest 3.4); beside a large write 22.4 s (51.0)
+  and 1.1 s (15.4); the other program does 12 to 15 % less.
 - It is one model of one disk, not a real one: how much a real computer gains is the owner's check below.
+
+## Item 6: while the memory is short
+**In QEMU, the beta 2026122815, native desktop, 3.4 GB, two processors** (run 52418983370; `mem165.py`): four programs with memory like a browser's pages, a game (1.2 GB, a quarter of it
+touched each second) and a call, together 0.7 or 1.3 GB more than there was. The ways in turns on one start, there and back, four turns each. Two things are timed: the Start menu for one who comes
+back after 25 s of leaving the desktop alone (four times a turn), and the Start menu and the desktop behind a dragged window used one after another. Milliseconds; for the stalls (every program
+waiting for memory at once, PSI "full", in 412 s) seconds:
+
+| Too much by | | coming back: the 16, median (least-most) | Start menu p50, the turns | behind a drag p50 | stalls, the turns |
+|---|---|---|---|---|---|
+| 0.7 GB | as it is | 60 (37-179) | 36.7-37.2 | 4.3 | 13.5-14.2 |
+| | the X server's own memory kept | 58 (35-133) | 36.4-37.9 | 4.3-4.4 | 13.6-14.6 |
+| | lz4 for zstd | 62 (30-146) | 37.1-38.3 | 4.3-4.4 | **9.9-10.4** |
+| 1.3 GB | as it is | 71 (38-249) | 36.5-37.6 | 4.3-4.4 | 17.9-19.2 |
+| | the X server's own memory kept | 87 (37-181) | 36.6-37.5 | 4.3 | 18.9-19.3 |
+| | lz4 for zstd | 83 (32-230) | 36.2-37.4 | 4.3-4.4 | **13.6-15.1** |
+
+- **The memory being short does not freeze the native desktop as it is:** used, it answers as with memory to spare; left alone, its menu is there within a quarter of a second.
+- **Left out: a memory group for the X server and rudolf-display** (as the desktop has one, `memory.low`, here 212 MiB). No case is better, and as much of the X server's was read back from the swap (2200 to 4300 pages a turn, 2300 to 5500 without).
+
+**lz4 beside zstd once more, with a letter in Notepad for one who comes back** (run 52471538375, another machine, 1.3 GB too much, five turns each; milliseconds, median and least-most):
+
+| | the letter (15) | the Start menu (20) | Start menu p50 in use, the turns | stalls in 346 s, the turns |
+|---|---|---|---|---|
+| zstd (as it is) | 361 (62-832) | 130 (31-498) | 38.0-39.7 | 27.4-30.3 |
+| lz4 | 198 (30-1197) | 108 (28-411) | 39.0-39.9 | **18.8-20.3** |
+
+(One letter of each, at under 8 ms, is most likely the blinking caret and not counted in the least.)
+- **Left out: lz4.** Every program together stalls a quarter to a third less, in every turn of three runs, but what the desktop itself takes cannot be told from zstd's: the spread is larger than
+  the difference, and lz4's slowest letter is the slowest of all. And it packs less than zstd (1.6.1's measurement, docs/plan-1.6.2.md), so the memory would run out sooner. For the owner to
+  overrule: it would help a game beside many tabs more than the desktop.
+- **A letter while in use is not measured:** in QEMU the keys that XTest makes do not reach Notepad once it has opened the Start menu, with memory to spare too. Keys from QEMU's own keyboard do, and
+  with the memory short "abc" was on the screen within a second, both times it was tried (run 52467349024).
+
+## Item 6: the memory used up
+What if there is none left, the swap full too? The kernel then ends a program, and it chooses by size, unless told otherwise. The memory guard told it to end Chromium mode's desktop last, and nobody
+the same of the native one, which is a program like any other to it, with every window in it. In QEMU (3.4 GB, Notepad open, runs 52463499014 and 52471538375 for the release's guard), programs of 40 MB were started
+one after another until the kernel had ended some (at about 130); the desktop took 100 to 215 MB:
+
+| Memory guard | turns | the desktop | ended |
+|---|---|---|---|
+| the release's (2026122815) | 4 | **lost in all 4**, always the second to go | a page's process, then rudolf-native |
+| **this one** | 12 | **kept in all 12** | pages' processes and the small programs |
+
+(Six of the 12 were meant to be this guard's turns; in the other six the test had failed to put the release's guard back, which was seen by the desktop's place among what is ended last, -800, on
+record for all 12. They count for this guard and not against the release's. Run 52443669931 is the third.)
+- **Once more, by the check in its final form** (run of #1656, `mem165-check.yml`): lost in 3 turns of 3 with the release's guard, kept in 3 of 3 with this one.
+- **Kept.** It costs nothing: one number per process, set by the guard's round of every 5 s. A page's process can still be ended, and then its window is empty until it is opened again.
 
 **USB autosuspend: looked at, nothing to change for keyboards and mice on a cable or a receiver.** Linux leaves them on unless something asks otherwise, no script of Rudolf OS's does, and of
 the devices udev's list (`60-autosuspend*.hwdb`, Ubuntu 24.04's) lets sleep, the only ones it names as keyboards or mice are the Surface Pro (2017) Type Cover and
