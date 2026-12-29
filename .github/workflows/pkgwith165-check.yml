@@ -1,0 +1,39 @@
+name: A package brings its add-ons along
+# 1.6.5 (docs/plan-1.6.5.md Part 20): a Rudolf OS Library package names the add-ons installed with it (PKGINFO's "with"; the
+# add-on's own "for"; the signed list's 12th field).
+#   - pkgwith165_t.sh: rpk with throwaway keys: installed with its package, tried again at an update, not brought again once the
+#     person removed it, gone with the last package it is for; only the Library's own packages and only add-ons, each side
+#     naming the other; the list's field; what the tool refuses;
+#   - pkgrename62_t.sh and rpklib_t.sh (the rules that were there), and rpk built with no new warning.
+# Nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/sys/rpk.c', 'iso/pkgtools/rpk-tool.py', 'iso/qt/host/pkgwith165_t.sh', 'iso/qt/host/pkgrename62_t.sh', '.github/workflows/pkgwith165-check.yml']
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['iso/sys/rpk.c', 'iso/pkgtools/rpk-tool.py', 'iso/qt/host/pkgwith165_t.sh', 'iso/qt/host/pkgrename62_t.sh', '.github/workflows/pkgwith165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  ubuntu:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools python3-cryptography libssl-dev >/dev/null
+      - name: "pkgwith165_t.sh (root: loop mounts)"
+        run: sudo sh iso/qt/host/pkgwith165_t.sh
+      - name: pkgrename62_t.sh (a renamed package, as before)
+        if: ${{ !cancelled() }}
+        run: sudo sh iso/qt/host/pkgrename62_t.sh
+      - name: rpklib_t.sh (the Library's other rules)
+        if: ${{ !cancelled() }}
+        run: sudo sh iso/qt/host/rpklib_t.sh
+      - name: rpk built with the warnings of the build, none of them new
+        if: ${{ !cancelled() }}
+        run: gcc -O2 -Wall -Wextra -Wformat=2 -Wno-misleading-indentation -Wno-unused-parameter -Werror -o /tmp/rpk iso/sys/rpk.c -lcrypto

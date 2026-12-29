@@ -107,6 +107,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   M.calls.length = 0; await p.evaluate(() => document.querySelector('.lib52rb').click()); await wait(2500);
   const r16 = await p.evaluate(() => ({cards: [...document.querySelectorAll('.lib52c b')].map(x => x.textContent), text: document.querySelector('.lib52rt').textContent}));
   ok('16. Refresh checks the Library now (rpk refresh), and the tab shows the new list with its new app', M.calls.includes('pkg/refresh') && r16.cards.includes('Ember Reach') && r16.cards.length == r15.cards + 1 && /published (15 Nov|Nov 15)/.test(r16.text), r16);
+  /* 1.6.5 (plan Part 20): a package that brings an add-on along says so, with its size, before Get; once the add-on is here it does not */
+  AV['rudolf-game'] = {name: 'rudolf-game', version: '1.0', kind: 'webapp', size: 2500000, title: 'Game', summary: 'A game', icon: '🌌', license: 'MIT', with: 'rudolf-game-maps rudolf-nothere', source: LIB, library: true, installed: null};
+  AV['rudolf-game-maps'] = {name: 'rudolf-game-maps', version: '1.0', kind: 'addon', size: 58000000, title: 'Game maps', summary: 'Its maps', icon: '🗺️', license: 'MIT', source: LIB, library: true, installed: null};
+  const card17 = async () => { await p.evaluate(async () => { await pkgStatus(true); appStore().showLibrary() }); await wait(1200); return p.evaluate(() => { const c = [...document.querySelectorAll('.lib52c')].filter(x => x.querySelector('b').textContent == 'Game').at(-1); return c   /* (each showLibrary is a new window: the newest) */ ? c.querySelector('.lib52s').textContent : null }) };
+  const r17 = await card17();
+  M.inst['rudolf-game-maps'] = {name: 'rudolf-game-maps', version: '1.0', kind: 'addon', title: 'Game maps', summary: 'Its maps', icon: '🗺️', license: 'MIT', signed: 'library', for: 'rudolf-game', mounted: true, update: null};
+  const r17b = await card17();
+  ok('17. a package that brings an add-on says so with its size before Get (one the list does not have is left out); not when the add-on is installed already', /^2\.[45] MB download, and Game maps \(5[58] MB\) with it$/.test(r17 || '') && /^2\.[45] MB download$/.test(r17b || ''), [r17, r17b]);
   ok('14. no page errors', !errs.length, errs);
   console.log(`${R.filter(x => x).length}/${R.length} passed`); await b.close(); srv.close(); process.exit(R.every(x => x) ? 0 : 1);
 })();
