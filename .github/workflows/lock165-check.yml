@@ -26,7 +26,7 @@ jobs:
       - name: The lock screen against what programs do (lock165_t.sh)
         run: |
           LOCK165_KEEP=$PWD/shots sh iso/qt/host/lock165_t.sh | tee host.txt
-          ! grep -q '^FAIL' host.txt && [ "$(grep -c '^PASS' host.txt)" = 21 ]
+          ! grep -q '^FAIL' host.txt && [ "$(grep -c '^PASS' host.txt)" = 22 ]
       - name: ...and that it notices
         run: |
           # each guard taken out of a copy of this tree's own source: its checks fail
