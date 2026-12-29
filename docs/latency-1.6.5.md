@@ -225,6 +225,8 @@ one start of the system, there and back, four of each in a run, so eight of each
 - **Not every time:** one folder of the eight beside a copy took 7.8 s with BFQ, as long as without it. Why is not known.
 - **What it costs:** the program that copies or writes does 8 to 15 % less meanwhile, and with the disk otherwise idle a large program starts 0.2 to 0.3 s later (medians, both runs).
 - The save beside a copy gains nothing that can be told (its median), and a program's start beside a search little if anything.
+- **A third run agrees** (52276697423): beside a copy the program starts in 16.8 s (28.9 without BFQ) and the folder opens in 0.7 s (7.1; the slowest 3.4); beside a large write 22.4 s (51.0)
+  and 1.1 s (15.4); the other program does 12 to 15 % less.
 - It is one model of one disk, not a real one: how much a real computer gains is the owner's check below.
 
 **USB autosuspend: looked at, nothing to change for keyboards and mice on a cable or a receiver.** Linux leaves them on unless something asks otherwise, no script of Rudolf OS's does, and of
