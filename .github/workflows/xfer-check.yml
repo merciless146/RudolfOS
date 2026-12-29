@@ -64,6 +64,7 @@
 #           own code answering (iso/qt/host/xpause165_t.sh)
 #           Open in Terminal (item 9, desktop/termat165.js): termat165_t.js, termat165_ci.py, native/termat165_t.js, and from rudolfd's term/open to a real
 #           bash, with folders whose names a shell would run (iso/qt/host/termat165_t.sh)
+#           New…: empty files of the apps' kinds and the Templates folder (item 10, desktop/newtpl165.js): newtpl165_t.js, newtpl165_ci.py, native/newtpl165_t.js
 #   1.6.1 Part 28, File Explorer to the desktop: the page (iso/qt/shell2/explorer-desk161_t.js), Lite (xdrag61_ci.py), and the native
 #           desktop (rudolf-native, iso/qt/host/xdesk161_t.sh, compared with Standard's page: iso/qt/native/explorer-desk161_std.js)
 name: File Explorer transfers check
@@ -85,6 +86,7 @@ on:
       'desktop/xswap165.js', 'iso/qt/shell2/xswap165_steps.js', 'iso/qt/shell2/xswap165_t.js', 'iso/qt/webkit/xswap165_ci.py', 'iso/qt/native/xswap165_t.js', 'iso/qt/host/xswap165_t.sh', 'iso/qt/host/fixtures/fsreal.c', 'iso/sys/rudolfd-trash.inc',
       'desktop/xlist165.js', 'desktop/core25.js', 'desktop/styles25.css', 'iso/qt/shell2/xlist165_steps.js', 'iso/qt/shell2/xlist165_t.js', 'iso/qt/webkit/xlist165_ci.py', 'iso/qt/native/xlist165_t.js', 'iso/qt/host/fixtures/xlist_rd.py',
       'desktop/termat165.js', 'desktop/term26.js', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolfd-users.inc', 'iso/qt/shell2/termat165_steps.js', 'iso/qt/shell2/termat165_t.js', 'iso/qt/webkit/termat165_ci.py', 'iso/qt/native/termat165_t.js', 'iso/qt/host/termat165_t.sh', 'iso/qt/host/termat165_t.py', 'iso/qt/host/fixtures/termapi.c', 'iso/qt/host/fixtures/term_rd.py',
+      'desktop/newtpl165.js', 'iso/qt/shell2/newtpl165_steps.js', 'iso/qt/shell2/newtpl165_t.js', 'iso/qt/webkit/newtpl165_ci.py', 'iso/qt/native/newtpl165_t.js',
       'desktop/xpause165.js', 'desktop/rest61.js', 'iso/qt/shell2/xpause165_steps.js', 'iso/qt/shell2/xpause165_t.js', 'iso/qt/webkit/xpause165_ci.py', 'iso/qt/native/xpause165_t.js', 'iso/qt/host/xpause165_t.sh',
       'iso/qt/shell2/xlost165_steps.js', 'iso/qt/shell2/xlost165_t.js', 'iso/qt/webkit/xlost165_ci.py', 'iso/qt/native/xlost165_t.js', 'iso/qt/host/xlost165_t.sh', 'iso/qt/host/fixtures/race_shim.c', 'iso/qt/host/fixtures/fsreal.c', 'desktop/doctabs59.js',
       'desktop/xkeys165.js', 'desktop/apps25b.js', 'iso/qt/shell2/xkeys165_steps.js', 'iso/qt/shell2/xkeys165_t.js', 'iso/qt/webkit/xkeys165_ci.py', 'iso/qt/native/xkeys165_t.js',
@@ -437,6 +439,11 @@ jobs:
         run: |
           Xvfb :109 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
           mkdir -p termat-lite && cd termat-lite && DISPLAY=:109 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/termat165_ci.py ../rudolf-webkit
+      - name: New…, on the Lite desktop (1.6.5 Part 18, item 10)
+        if: always()
+        run: |
+          Xvfb :111 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p newtpl-lite && cd newtpl-lite && DISPLAY=:111 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/newtpl165_ci.py ../rudolf-webkit
       - name: A name that is there already on the Lite desktop, the steps Chromium takes (1.6.5 Part 18, item 7)
         if: always()
         run: |
@@ -700,6 +707,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: termat165-page, retention-days: 7, path: termat-pics, if-no-files-found: ignore}
+      - name: New…, Trusted Types enforced (1.6.5 Part 18, item 10)
+        if: always()
+        run: node iso/qt/shell2/newtpl165_t.js "" $PWD/newtpl-pics
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: newtpl165-page, retention-days: 7, path: newtpl-pics, if-no-files-found: ignore}
   native-xsame:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
@@ -724,6 +737,9 @@ jobs:
       - name: Open in Terminal, on the native desktop (1.6.5 Part 18, item 9)
         if: always()
         run: mkdir -p out/termat && NODE_PATH=$PWD/node_modules SAME_SCRIPT=termat165_t.js SAME_PORT=8822 SAME_DSP=:108 sh iso/qt/native/same_t.sh $PWD/out/termat
+      - name: New…, on the native desktop (1.6.5 Part 18, item 10)
+        if: always()
+        run: mkdir -p out/newtpl && NODE_PATH=$PWD/node_modules SAME_SCRIPT=newtpl165_t.js SAME_PORT=8829 SAME_DSP=:110 sh iso/qt/native/same_t.sh $PWD/out/newtpl
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xsame165-native, retention-days: 7, path: out}

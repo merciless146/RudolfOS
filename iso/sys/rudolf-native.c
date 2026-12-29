@@ -4931,13 +4931,19 @@ static gboolean cm_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 	if (x < CMX || x >= CMX + CMBW || y < CMY || y >= CMY + CMBH) { cm_close(); return TRUE; }   /* (a click elsewhere closes it, as the page's) */
 	if (e->button == 1) { int i = cm_at(e->x, e->y); if (i >= 0 && i < NCMI && !CMIT[i].sep) snd_click(); cm_choose(i); } return TRUE;   /* (.ctx div: a click sounds, as Standard's) */
 }
+static void cm_first(void) { for (int i = 0; i < NCMI; i++) if (!CMIT[i].sep && !CMIT[i].dis) { CMHOV = i; break; } gtk_widget_queue_draw(CMAREA); }
 static gboolean cm_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 {
 	(void)w; (void)d;
 	if (e->keyval == GDK_KEY_Escape) { cm_close(); return TRUE; }
 	if (e->keyval == GDK_KEY_Down || e->keyval == GDK_KEY_Up) { int s = e->keyval == GDK_KEY_Down ? 1 : -1, i = CMHOV;
 		for (int k = 0; k < NCMI; k++) { i = (i + s + NCMI) % NCMI; if (!CMIT[i].sep && !CMIT[i].dis) break; } CMHOV = i; gtk_widget_queue_draw(CMAREA); return TRUE; }
-	if (e->keyval == GDK_KEY_Return || e->keyval == GDK_KEY_KP_Enter) { cm_choose(CMHOV); return TRUE; }
+	if (e->keyval == GDK_KEY_Return || e->keyval == GDK_KEY_KP_Enter || e->keyval == GDK_KEY_space) { cm_choose(CMHOV); return TRUE; }
+	/* (1.6.5 Part 18, item 10: as the page's cmenu: Home, End, and a letter for the next row whose words begin with it, round again) */
+	if (e->keyval == GDK_KEY_Home) { cm_first(); return TRUE; }
+	if (e->keyval == GDK_KEY_End) { for (int i = NCMI - 1; i >= 0; i--) if (!CMIT[i].sep && !CMIT[i].dis) { CMHOV = i; break; } gtk_widget_queue_draw(CMAREA); return TRUE; }
+	gunichar u = e->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK) ? 0 : g_unichar_tolower(gdk_keyval_to_unicode(e->keyval));
+	if (u) for (int k = 1; k <= NCMI; k++) { int i = (CMHOV < 0 ? k - 1 : CMHOV + k) % NCMI; if (CMIT[i].sep || CMIT[i].dis || !g_utf8_validate(CMIT[i].label, -1, NULL) || g_unichar_tolower(g_utf8_get_char(CMIT[i].label)) != u) continue; CMHOV = i; gtk_widget_queue_draw(CMAREA); break; }
 	return TRUE;
 }
 /* the menu at the pointer (X, Y: the screen's pixels), kept on the screen */
@@ -7215,6 +7221,7 @@ static void ctx_msg(AppWin *a, JSCValue *v)
 	jfree(top);
 	int cx = mon_ox(c) + (c->full ? 0 : c->x + BW), cy = mon_oy(c) + (c->full ? 0 : c->y + TH);
 	CTX_A = a; CTX_GEN = atoi(gs); cm_open(cx + atof(xs), cy + atof(ys), title, m, n, ctx_chosen);
+	{ char kb[4] = ""; jsstr(v, "kbd", kb, sizeof kb); if (kb[0] == '1') cm_first(); }   /* (1.6.5 Part 18, item 10: opened by the keyboard: its first row lit, as the page's cmenu) */
 }
 static void win_menu_build(Client *c, JV *pm)
 {
@@ -11581,7 +11588,8 @@ static void state_write(void)
 	/* (the page's menu and dialogs as the shell shows them) */
 	if (CMWIN && gtk_widget_get_visible(CMWIN)) { g_string_append_printf(s, "cmenu %d %d %d %d %s\n", (int)lround(CMX * Z), (int)lround(CMY * Z), (int)lround(CMBW * Z), (int)lround(CMBH * Z), CMTITLE[0] ? CMTITLE : "-");
 		double ry = CMY + 5 + (CMTITLE[0] ? 22 : 0); for (int i = 0, k = 0; i < NCMI; i++) { if (!CMIT[i].sep && CMIT[i].icon[0]) g_string_append_printf(s, "cmicon %d %s\n", k, CMIT[i].icon); if (!CMIT[i].sep) k++; }
-		for (int i = 0; i < NCMI; i++) { if (!CMIT[i].sep) g_string_append_printf(s, "cmitem %d %d %d %s|%s\n", (int)lround((CMX + 5 + 50) * Z), (int)lround((ry + 12) * Z), CMIT[i].dis, CMIT[i].act, CMIT[i].label); ry += cm_row_h(&CMIT[i]); } }
+		for (int i = 0; i < NCMI; i++) { if (!CMIT[i].sep) g_string_append_printf(s, "cmitem %d %d %d %s|%s\n", (int)lround((CMX + 5 + 50) * Z), (int)lround((ry + 12) * Z), CMIT[i].dis, CMIT[i].act, CMIT[i].label); ry += cm_row_h(&CMIT[i]); }
+		g_string_append_printf(s, "cmlit %s\n", CMHOV >= 0 && CMHOV < NCMI ? CMIT[CMHOV].label : "-"); }
 	g_string_append_printf(s, "dialog %s %s|%s\n", DGK == DLG_RENAME ? "rename" : DGK == DLG_OPENWITH ? "openwith" : "-", DGK ? DGNAME : "-", DGMSG); g_string_append_printf(s, "dialognew %s\ndialogval %s|%d\n", DGK == DLG_RENAME && DGNEW[0] ? DGNEW : "-", DGK == DLG_RENAME ? DGVAL : "-", DGBUSY);
 	for (int i = 0; DGK && i < NDGB; i++) g_string_append_printf(s, "dgbtn %d %d %d\n", i, (int)lround((DGB[i].x + DGB[i].w / 2) * Z), (int)lround((DGB[i].y + DGB[i].h / 2) * Z));
 	if (MENU && gtk_widget_get_visible(MENU)) g_string_append_printf(s, "mscroll %d %d\n", (int)lround(MSCROLL), (int)lround(fmax(0, MCONT + 14 - MBH)));   /* (the list's scroll and its most: smscroll164_t.js) */
