@@ -1749,7 +1749,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    - Not as Excel: `c` and `r` may be names in `LET` too (Excel allows them in `LAMBDA` alone); `A1:x`, a range that ends at a name, is not read; about 600,000 steps for one formula.
 5. **Lists taken apart and put together:** `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`, `VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`,
    `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND`.
-   - **Built 2026-12-28 (branch `sheet165-lists`), waiting on the owner's merge.** All fourteen; 215 names. The rules are from Microsoft's page for each function, its examples among the 2,552 new
+   - **Done 2026-12-28 (#1643, merged).** All fourteen; 215 names. The rules are from Microsoft's page for each function, its examples among the 2,552 new
      results of `spreng_ref.py`; exceljet.net's where Microsoft says nothing (`TAKE` of more rows than there are; `TOCOL` with nothing left). `sprofp_t.js`: the window, `.RSHEET`, `.xlsx` both ways.
      LibreOffice 24.2 has none of them, so there is no second reader for the values. In Excel itself, on Native and Lite: not tried.
    - Where the sources differ or say nothing: `DROP(list,0)` is the whole list (Microsoft's page says `#CALC!`, as for `TAKE`; `DROP(list,0,1)` is how a column is dropped); `TEXTBEFORE` of an empty
@@ -1757,11 +1757,22 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      end, "to the end" means the text's beginning.
    - Found on the way, not changed: `=Z9` of an empty cell shows nothing here and is 0 in Excel, so `AVERAGE` and `COUNT` of such cells
      differ from Excel's (sums do not); in 1.6.4 stable too. Mending it shows a 0 in every sheet that has such cells: the owner's choice.
-   - **Next: item 6** (trends and statistics).
 6. **Trends and statistics:** `FORECAST` (`.LINEAR`), `TREND`, `GROWTH`, `LINEST`, `LOGEST`, `SLOPE`, `INTERCEPT`, `RSQ`, `STEYX`, `PEARSON`, `COVARIANCE.P/.S`,
    `FREQUENCY`, `MODE.MULT`, `GEOMEAN`, `HARMEAN`, `TRIMMEAN`, `AVEDEV`, `DEVSQ`, `SKEW`, `KURT`, `STANDARDIZE`, `PERCENTRANK`, `PERCENTILE.EXC`, `QUARTILE.EXC`,
    `STDEVA`, `VARA`; the distributions and tests (`NORM.*`, `T.*`, `BINOM.DIST`, `POISSON.DIST`, `EXPON.DIST`, `CHISQ.TEST`, `F.TEST`, `Z.TEST`,
    `CONFIDENCE.NORM`) with their older names.
+   - **Built 2026-12-29 (branch `sheet165-stats`), waiting on the owner's merge.** All of them with their older names, and five that go with them (`COVAR`, `SKEW.P`, `STDEVPA`, `VARPA`, `CONFIDENCE.T`): 281 names.
+     `spreng_ref.py` has 3,025 new results: straight lines and moments in exact fractions, distributions and tests by scipy, Microsoft's examples among them. LibreOffice agrees but where `spreng_lo.py` says why.
+     `sprofr_t.js`: the window, `.RSHEET`, `.xlsx` both ways. In Excel itself, on Native and Lite: not tried.
+   - How: `LINEST` and those with it work by columns at right angles (`fit`), so close columns such as x, x² and x³ keep their digits; a column that says nothing new is 0, as in Excel. The chances go by
+     Loader's and Didonato and Morris's ways (`bin`, `pois`, `gam`, `beta`). `LINEST`, `LOGEST`, `TREND`, `GROWTH`, `FREQUENCY`
+     and `MODE.MULT` are lists Excel always had, so a file need not mark them (`OLDL`).
+   - **Mended with it, in 1.6.4 stable too:** `MODE` of a list with several most common values gave the one that got there first, Excel gives the one that stands first; `CORREL` passed over a cell with an error, and took columns
+     of unequal length used for unequal; `AVERAGEA`, `MINA` and `MAXA` passed over an empty text (`=""`), which counts as 0, and over texts in a list written in the formula.
+   - Not as Excel, or not known: Microsoft's pages for about half of the functions could not be read on the day (`spreng_ref.py` names those that were), so the errors of the others are from general knowledge of Excel; which of two columns that say the same becomes 0 is not
+     documented (here the later one); a line that fits exactly has `#NUM!` for F; `POISSON.DIST` with a mean above about 200 million is `#NUM!`. Not built, in no item: `CHISQ.DIST`, `F.DIST`, `GAMMA`, `BETA`, `WEIBULL`, `LOGNORM`, `HYPGEOM`,
+     `NEGBINOM` and the inverses of `BINOM`, `CHISQ` and `F`; the owner may add them to item 8.
+   - **Next: item 7** (money).
 7. **Money:** `IPMT`, `PPMT`, `CUMIPMT`, `CUMPRINC`, `XNPV`, `XIRR`, `MIRR`, `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `DB`, `DDB`, `SYD`, `VDB`, `DOLLARDE`.
 8. **The rest, small:** `SINH`, `COSH`, `TANH` and their inverses, `SEC`, `CSC`, `COT`; `COMBIN`, `COMBINA`, `PERMUT`, `FACTDOUBLE`, `MULTINOMIAL`, `SERIESSUM`,
    `SQRTPI`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `CEILING.PRECISE`, `ISO.CEILING`; `MMULT`, `MINVERSE`, `MDETERM`, `MUNIT`; `CONVERT`, `BASE`, `DECIMAL`,
