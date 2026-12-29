@@ -14,7 +14,9 @@ const ORA_BLOCK_LIST = null;   /* (desktop/build19.py puts desktop/orablock61.js
 const ORA_BLOCK_DOM = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const oraBlockSet = () => { const o = typeof S == 'object' && S.oblock && typeof S.oblock == 'object' ? S.oblock : {};
   return {on: o.on !== false, off: Array.isArray(o.off) ? o.off.filter(x => ORA_BLOCK_DOM.test(x)).slice(0, 500) : [], mine: Array.isArray(o.mine) ? o.mine.filter(x => ORA_BLOCK_DOM.test(x)).slice(0, 2000) : []} };
-function oraBlockSave(o) { if (typeof S != 'object') return; S.oblock = {on: o.on !== false, off: [...new Set(o.off || [])], mine: [...new Set(o.mine || [])]}; try { persistS() } catch (e) {} oraBlockSend(true) }
+function oraBlockSave(o) { if (typeof S != 'object') return; S.oblock = {on: o.on !== false, off: [...new Set(o.off || [])], mine: [...new Set(o.mine || [])]};
+  /* (1.6.5: kept at once, as orafp64.js keeps its own: the saved settings are SC's, so the choice was gone at the next sign-in) */
+  if (typeof SC == 'object' && SC) SC.oblock = {on: S.oblock.on, off: S.oblock.off.slice(), mine: S.oblock.mine.slice()}; try { persistS() } catch (e) {} oraBlockSend(true) }
 /* what the shell (or rudolf-webkit) is told: the lists, the switch, the sites it is off for */
 function oraBlockCfg() { const L = ORA_BLOCK_LIST || {b: [], tp: [], ex: []}, o = oraBlockSet();
   return {on: o.on, b: (L.b || []).concat(o.mine), tp: L.tp || [], ex: L.ex || [], off: o.off, v: L.v || 0} }
