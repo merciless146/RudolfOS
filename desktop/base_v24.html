@@ -5148,7 +5148,7 @@ function cmenu(x,y,items,opt){opt=opt||{};document.querySelectorAll('.ctx').forE
  const rows=[];
  for(const it of items){if(!it)continue;if(it=='-'){if(m.lastChild&&m.lastChild.tagName!='HR')m.appendChild(document.createElement('hr'));continue}
   const[lab,fn,en,o]=it,d=document.createElement('div');const off=en===false;d.className='cmi'+(off?' dis':'');d.setAttribute('role',o&&o.check!==undefined?'menuitemcheckbox':'menuitem');if(off)d.setAttribute('aria-disabled','true');
-  d.innerHTML=ttUi`<i>${o&&o.check!==undefined?(o.check?'✓':''):(o&&o.icon||'')}</i><span></span><kbd></kbd>`;d.querySelector('span').textContent=lab;if(o&&o.key)d.querySelector('kbd').textContent=o.key;
+  d.innerHTML=ttUi`<i>${o&&o.check!==undefined?(o.check?'✓':''):(o&&o.icon||'')}</i><span></span><kbd></kbd>`;d.querySelector('span').textContent=lab;/* (1.6.5, track A2 item 21: a row with no key has no key's pill) */if(o&&o.key)d.querySelector('kbd').textContent=o.key;else d.querySelector('kbd').remove();
   if(o&&o.check!==undefined)d.setAttribute('aria-checked',o.check?'true':'false');
   const act=()=>{if(off||CMENU==null||CMENU.el!==m)return;cmenuClose();try{fn&&fn()}catch(x){console.warn(x)}};
   d.onclick=e=>{e.stopPropagation();act()};
