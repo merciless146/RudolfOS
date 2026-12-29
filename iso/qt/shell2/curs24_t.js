@@ -65,7 +65,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('14. Settings has Pointer style, Loading cursor, the coloured tip and its mode', rows && rows.cpst && rows.cpst.length === 4 && rows.cwait.length === 4 && rows.ctip.length === 2 && rows.ctipm.length === 3, rows && JSON.stringify(rows).slice(0, 400));
   ok('15. its words are the plan\'s', rows && rows.cpst.map(x => x[1]).join() === 'Classic,Slim,Rounded,Outline' && rows.cwait.map(x => x[1]).join() === 'Hourglass,Spinning ring,Pulsing dots,Arrow + small spinner' && rows.ccol.some(x => x[0] === 'tip'), rows && rows.cpst.map(x => x[1]));
   ok('16. the Preview shows them all: four pointers and four loading cursors', rows && rows.tiles === 8 && rows.ks.join() === 'arrow,slim,rounded,outline,wait,ring,dots,prog', rows && rows.ks);
-  ok('17. and they are drawn from the shapes, coloured, the moving ones moving', rows && rows.bg.every(x => /^url\("data:image\/svg\+xml/.test(x)) && +rows.frame > 0, rows && rows.bg);
+  /* (the frame goes round, 0 to 11: looked at once it was 0 one time in 12; now it has to change) */
+  let moves = false; for (let i = 0; i < 30 && !moves; i++) { await wait(50); moves = await q("document.querySelector('.mouseset .curprev').dataset.fr") !== (rows && rows.frame) }
+  ok('17. and they are drawn from the shapes, coloured, the moving ones moving', rows && rows.bg.every(x => /^url\("data:image\/svg\+xml/.test(x)) && moves, rows && [rows.frame, rows.bg]);
   ok('18. "Tip\'s theme mode" is for the theme colour only', rows && rows.ctipmOff === true, rows && rows.ctipmOff);
   const sel = await q("(()=>{const b=document.querySelector('.mouseset'),s=b.querySelector('#cpst');s.value='outline';s.dispatchEvent(new Event('change'));return [S.cpst,b.querySelector('.curprev').dataset.g]})()");
   ok('19. choosing a style sets it and the Preview follows', sel[0] === 'outline' && /outline/.test(sel[1]), sel);

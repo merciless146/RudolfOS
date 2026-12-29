@@ -645,6 +645,8 @@ function oaOpen(){if(OA.opened||!ONEAPP)return;OA.opened=1;
    setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
   /* (1.6.4, tbbeh_t.js step 9) the Command Prompt from the native shell: a Terminal window with a Command Prompt tab, as Standard's prompt() (termCmd) opens it (#app=terminal&cmd=1: rudolf-native.c prompt_open) */
   if(ONEAPP.k=='terminal'&&q.get('cmd')=='1'&&typeof termCmd=='function'){OA.want=1;try{termCmd()}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
+  /* (1.6.5) File Explorer's Open in Terminal: a new Terminal window in that folder (#app=terminal&file=@dir:JSON: termat165.js, rudolf-native.c term_at) */
+  if(ONEAPP.k=='terminal'&&ONEAPP.file.startsWith('@dir:')&&typeof termAtMsg=='function'){OA.want=1;termAtMsg(ONEAPP.file).catch(e=>console.warn(e));setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
   if((ONEAPP.k=='settings'||ONEAPP.k=='personalize')&&sp&&typeof settings=='function'){OA.want=1;try{(ONEAPP.k=='settings'?settings:personalize)(sp)}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
   /* (2026-11-16, the owner's Vivobook) the start menu's search as Standard's: the page's own startSearch for the native shell, which draws
      what it finds (#app=do-srch, unseen, kept while the menu is used): each row's group, words, picture and place, and what it opens (an

@@ -1413,6 +1413,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    **opened by nothing**; 1.6.4's Native uses the page's File Explorer. Each PR wants a fresh Claude session's review.
    What it must match from task A2's changes (2026-12-25): nothing yet (fx165-a2-lsrace changes no part of File Explorer).
    What it must match from task FT's (2026-12-27): Pause and Go on in every copy and move, with all of Part 18, item 8 c.
+   From task FT's item 9 (2026-12-28): Open in Terminal after New file and after Open in new tab, there and not there as Part 18, item 9 c says, the folder given to rudolfd as
+   `term/open`'s body, never in a command; the menu key and Shift+F10 open the menu of what is selected.
    From 7(c) (fx165-a2-refresh, 2026-12-26): rudolf-files must not walk the whole home to see what changed; it reads again the folders it
    has open (home/list, one level), never those its own fs/watch stream tells about, and takes nothing for deleted from a listing cut short.
    From 8 (fx165-a2-big, 2026-12-26): a folder of 20,000 items shows its first rows at once and scrolls to its end; only the rows in view are
@@ -2184,6 +2186,18 @@ split view, Undo, Compress, Scan, search by type and date), and is ordered worse
 9. **Open in Terminal** in the right-click menu, of a folder and of the empty part of one: the Terminal in that folder. In the home the Linux terminal (Debian, where it is set up), else
    the Command Prompt; the folder's path is handed over as data, never put into a command line (a folder named `$(reboot)` or `; rm -rf` is only a name: a test for each). Where Debian does not see the
    place (a drive it was not given, the disk's own folders), the item is not there. Nothing Debian may reach is widened.
+   - a. **Built** 2026-12-28 (task FT, branch ft165-term; wants a fresh Claude session's review): `desktop/termat165.js`, its row in `files25.js`'s and `hid165.js`'s menus.
+   - b. **The way of the folder:** the page's path on the disk → the body of rudolfd's `term/open` → `term_folder` (rudolfd.c: a whole path, no "." or "..", no empty name, no zero byte) and `au_term_dir` (rudolfd-users.inc: only
+     the signed-in account's own folder, by either of its names; without a Linux user of its own, only the folders bound for Linux apps; else 409) → one argument of `rudolf-debian pty ID --cwd D` → `chdir()` as Debian's
+     user, inside Debian. No shell, no command line and no address holds it. A folder that is gone or may not be opened: said in the terminal, without its name, and the shell is in the home folder.
+   - c. **Which terminal:** Debian where it is set up and sees the folder: the home, its hidden folders, Wine's C: drive. No Debian, Guest, a web browser, and a folder of the page's files that Debian does not see: the
+     Command Prompt, given the folder itself. Hidden folders and Wine's drive have the row only with Debian. A drive, phone, share, cloud, This disk, Start-up files, the Emu library, Recent and the Trash have none.
+   - d. The Terminal that is open gets a tab more; on Native the folder is handed to the Terminal's window as JSON (`rudolf-native.c` `term_at`), so one cut short would be none.
+   - e. **The keyboard's menu:** the menu key and Shift+F10 opened the empty part's menu and put the selection away; now it is the menu of what is selected (`__menuAt`, base_v24.html).
+   - f. **Found, not changed:** on Native a menu opened by the keyboard has no row lit, Chromium's the first (every menu, on main too). The Terminal's words are in English in every language.
+   - g. **Choices for the owner to overrule:** the Command Prompt, and no row missing, where Debian is not set up; a tab in the open Terminal, not a window of its own; no row on the desktop's icons, the sidebar and the Emu library.
+   - h. Tests: from rudolfd's request to a real bash, where the kernel says the shell is (`host/termat165_t.sh`) 63/63: `$(...)`, `` `...` ``, `;`, `|`, quotes, `*`, a leading `-`, a line break, spaces, accents, terminal
+     escapes, bytes that are not UTF-8, a path of 4,052 bytes, and 18 places refused. `termat165_t.js` 23/23 (Chromium), `termat165_ci.py` 14/14 (Lite), `native/termat165_t.js` 17/17. In `xfer-check.yml`.
 10. **New, from a template** (Mint's "Create New Document", Windows' "New"). "New" in the right-click menu and beside New file: Text file, and what the installed apps make (WordPro, SpreadsheetPro,
    SlideShowPro, Paint, a script), each an empty one of its kind by the app's own code; then the files in the home's **Templates** folder, if there is one, copied under their name. "Open the Templates folder" makes it.
    No example files are shipped.

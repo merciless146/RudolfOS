@@ -5245,7 +5245,7 @@ document.addEventListener('contextmenu',e=>{
  if(t.closest&&t.closest('iframe'))return;
  e.preventDefault()});
 /* keyboard: Menu key / Shift+F10 opens the context menu of the focused item */
-document.addEventListener('keydown',e=>{if(!(e.key=='ContextMenu'||(e.shiftKey&&e.key=='F10')))return;const a=document.activeElement;if(!a||a===document.body&&!CMENU){e.preventDefault();return deskMenu(innerWidth/3,innerHeight/3)}
+document.addEventListener('keydown',e=>{if(!(e.key=='ContextMenu'||(e.shiftKey&&e.key=='F10')))return;let a=document.activeElement;if(a&&a.__menuAt)a=a.__menuAt()||a;   /* (1.6.5: a list's own: what is selected in it) */if(!a||a===document.body&&!CMENU){e.preventDefault();return deskMenu(innerWidth/3,innerHeight/3)}
  e.preventDefault();const r=a.getBoundingClientRect();a.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+Math.min(24,r.width/2),clientY:r.top+Math.min(16,r.height/2),button:2}));setTimeout(()=>{if(CMENU){const f=CMENU.el.querySelector('.cmi:not(.dis)');if(f){f.classList.add('hi')}CMENU.el.dispatchEvent(new KeyboardEvent('keydown',{key:'Home'}))}},0)},true);
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){if(CMENU){cmenuClose();e.stopPropagation()}const m=$('#menu');if(m&&m.style.display=='flex'){m.style.display='none'}}});
 /* ---------- double-click speed (one setting for the whole system) and single-click opening ---------- */
