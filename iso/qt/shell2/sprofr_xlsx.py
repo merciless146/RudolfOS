@@ -8,14 +8,12 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import openpyxl, sprof_xlsx
 what, path = sys.argv[1:3]
 ROWS = [(1, 10), (2, 14), (3, 15), (4, 21)]   # A2:B5
-ONE = {'J2': ('_xlfn.FORECAST.LINEAR(5,B2:B5,A2:A5)', 23.5), 'J3': ('_xlfn.NORM.S.DIST(1,TRUE)', .8413447460685429), 'J4': ('NORMSDIST(1)', .8413447460685429), 'J5': ('_xlfn.T.INV.2T(0.05,4)', 2.7764451051977987),
-       'J6': ('_xlfn.T.TEST(A2:A5,B2:B5,2,3)', 0.0089570), 'J7': ('PERCENTRANK(B2:B5,15)', .666), 'J8': ('LINEST(B2:B5,A2:A5)', 3.4), 'J9': ('_xlfn.BINOM.DIST(2,4,0.5,FALSE)', .375), 'J10': ('_xlfn.CHISQ.TEST(A2:A5,{2;2;2;4})', .8012519569), 'J11': ('SUM(TREND(B2:B5,A2:A5,5))', 23.5), 'J12': ('GEOMEAN(B2:B5)', 14.491376)}
+ONE = {'J2': ('_xlfn.FORECAST.LINEAR(5,B2:B5,A2:A5)', 23.5), 'J3': ('_xlfn.NORM.S.DIST(1,TRUE)', .8413447460685429), 'J4': ('NORMSDIST(1)', .8413447460685429), 'J5': ('_xlfn.T.INV.2T(0.05,4)', 2.7764451051977943),
+       'J6': ('_xlfn.T.TEST(A2:A5,B2:B5,2,3)', 0.008957324267132919), 'J7': ('PERCENTRANK(B2:B5,15)', .666), 'J8': ('LINEST(B2:B5,A2:A5)', 3.4), 'J9': ('_xlfn.BINOM.DIST(2,4,0.5,FALSE)', .375), 'J10': ('_xlfn.CHISQ.TEST(A2:A5,{2;2;2;4})', 0.8012519569012009), 'J11': ('SUM(TREND(B2:B5,A2:A5,5))', 23.5), 'J12': ('GEOMEAN(B2:B5)', 14.491376)}
 if what == 'make':
     import xlsxwriter
     from math import prod, sqrt
     ONE['J12'] = (ONE['J12'][0], prod(r[1] for r in ROWS) ** .25)
-    from scipy import stats
-    a, b = zip(*ROWS); ONE['J10'] = (ONE['J10'][0], float(stats.chi2.sf(1.0, 3))); ONE['J6'] = (ONE['J6'][0], float(stats.ttest_ind(a, b, equal_var=False).pvalue)); ONE['J5'] = (ONE['J5'][0], float(stats.t.isf(.025, 4)))  # to all their digits
     wb = xlsxwriter.Workbook(path); ws = wb.add_worksheet('List'); ws.write_row(0, 0, ['Month', 'Sales'])
     for i, r in enumerate(ROWS): ws.write_row(i + 1, 0, r)
     for c, (f, v) in ONE.items(): ws.write_formula(c, '=' + f, None, v)
