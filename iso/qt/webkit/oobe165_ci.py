@@ -1,4 +1,4 @@
-# 1.6.5 (docs/plan-1.6.5.md Part 9, items 5, 6, 2, 7, 8, 9 and 3): the setup goes on after the first sign-in (desktop/oobe65.js) on the Lite desktop: the real desktop
+# 1.6.5 (docs/plan-1.6.5.md Part 9, items 5, 6, 11, 2, 7, 8, 9 and 3): the setup goes on after the first sign-in (desktop/oobe65.js) on the Lite desktop: the real desktop
 # page (iso/www) in rudolf-webkit on a virtual screen, the same steps as iso/qt/shell2/oobe165_t.js takes in Chromium (oobe165_steps.js).
 # The page's stand-in rudolfd says yes to all it is asked and names no key and no reader.   python3 oobe165_ci.py ./rudolf-webkit
 import os, re, sys, time
@@ -10,10 +10,10 @@ STEPS = re.search(r'String\.raw`(.*?)`;\nmodule\.exports', SRC, re.S).group(1); 
 TEST = '<script>' + JS_HEAD + STEPS + r''';
 addEventListener('load',async()=>{try{await until(()=>document.querySelector('#oobe .nx'),40000);await post('up',true);
  const r=await __oobe165();await post('checks',r.checks);
- oo65Owe(USER.id);oo65Show(USER,'net');await wait(1500);await post('net',true);await wait(4000);oo65Show(USER,'time');await post('time',true);await wait(4000);oo65Show(USER,'protect');await until(()=>document.querySelector('.oowr'),9000);await post('step',true);await wait(4000);oo65Show(USER,'updates');await until(()=>!document.querySelector('.ooup').hidden,9000);await post('upd',true);await wait(4000);oo65Show(USER,'privacy');await post('priv',true);await wait(4000);OO65F.low=true;oo65Show(USER,'engine');await post('eng',true);await wait(4000);OO65F.low=false;oo65Show(USER,'daily');await post('daily',true);await wait(4000);await post('done',true)}catch(e){post('error',String(e&&e.stack||e))}});</script>'''
+ oo65Owe(USER.id);oo65Show(USER,'net');await wait(1500);await post('net',true);await wait(4000);oo65Show(USER,'time');await post('time',true);await wait(4000);oo65Show(USER,'sound');await post('sound',true);await wait(4000);oo65Show(USER,'protect');await until(()=>document.querySelector('.oowr'),9000);await post('step',true);await wait(4000);oo65Show(USER,'updates');await until(()=>!document.querySelector('.ooup').hidden,9000);await post('upd',true);await wait(4000);oo65Show(USER,'privacy');await post('priv',true);await wait(4000);OO65F.low=true;oo65Show(USER,'engine');await post('eng',true);await wait(4000);OO65F.low=false;oo65Show(USER,'daily');await post('daily',true);await wait(4000);await post('done',true)}catch(e){post('error',String(e&&e.stack||e))}});</script>'''
 P = Page(TEST, 8662, None); RES = P.res; p = P.run(BIN); end = time.time() + 300; shots = 0
 while time.time() < end and 'done' not in RES and 'error' not in RES and p.poll() is None:
-    for k, (seen, name) in enumerate([('net', '-net'), ('time', '-time'), ('step', ''), ('upd', '-updates'), ('priv', '-privacy'), ('eng', '-engine'), ('daily', '-daily')]):
+    for k, (seen, name) in enumerate([('net', '-net'), ('time', '-time'), ('sound', '-sound'), ('step', ''), ('upd', '-updates'), ('priv', '-privacy'), ('eng', '-engine'), ('daily', '-daily')]):
         if seen in RES and shots == k: time.sleep(1.5); shot(f'oobe165-lite{name}.png'); shots = k + 1
     time.sleep(0.3)
 ok = Checks()

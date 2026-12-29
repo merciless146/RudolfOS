@@ -1,5 +1,5 @@
 name: The setup after the first sign-in (1.6.5)
-# docs/plan-1.6.5.md Part 9, items 5, 6, 2, 7, 8, 9 and 3: the setup's "Connect to the internet", "Your time zone", "Protect your account", "Updates", "Privacy on websites", "A lighter desktop" and "An everyday account" (desktop/oobe65.js), taken and skipped, resumed after restarts, in nine
+# docs/plan-1.6.5.md Part 9, items 5, 6, 11, 2, 7, 8, 9 and 3: the setup's "Connect to the internet", "Your time zone", "Check the sound", "Protect your account", "Updates", "Privacy on websites", "A lighter desktop" and "An everyday account" (desktop/oobe65.js), taken and skipped, resumed after restarts, in nine
 # languages, by keyboard; a security key through the real rudolfd-fido.inc and libfido2 with a software key; a stand-in fingerprint reader:
 # oobe165_t.js in Chromium, with pictures; the same steps on Lite: oobe165_ci.py; the session starting the page, not Native, until it is
 # over: setupnative63_t.sh. Checks only, nothing published.
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['desktop/oobe65.js', 'desktop/a11y25.js', 'desktop/otp60.js', 'desktop/fido61.js', 'desktop/fprint63.js', 'desktop/acct50.js', 'desktop/core25.js', 'desktop/pwlen65.js', 'desktop/sysupd25.js', 'desktop/wifi26.js', 'desktop/net31.js', 'desktop/netportal63.js', 'desktop/noinet64.js', 'desktop/orablock61.js', 'desktop/orafp64.js', 'desktop/orafpui64.js', 'desktop/oraenc60.js', 'desktop/engine57.js', 'desktop/base_v24.html', 'desktop/shell25.js', 'desktop/shell26.js', 'desktop/styles25.css', 'desktop/build19.py',
+    paths: ['desktop/oobe65.js', 'desktop/a11y25.js', 'desktop/otp60.js', 'desktop/fido61.js', 'desktop/fprint63.js', 'desktop/acct50.js', 'desktop/core25.js', 'desktop/pwlen65.js', 'desktop/sysupd25.js', 'desktop/wifi26.js', 'desktop/net31.js', 'desktop/netportal63.js', 'desktop/noinet64.js', 'desktop/orablock61.js', 'desktop/orafp64.js', 'desktop/orafpui64.js', 'desktop/oraenc60.js', 'desktop/engine57.js', 'desktop/hwcheck30.js', 'desktop/osd31.js', 'desktop/settings25.js', 'desktop/tm26.js', 'desktop/base_v24.html', 'desktop/shell25.js', 'desktop/shell26.js', 'desktop/styles25.css', 'desktop/build19.py',
       'iso/sys/rudolfd-fido.inc', 'iso/sys/root/usr/lib/rudolf/session', 'iso/qt/shell2/oobe165_*', 'iso/qt/webkit/oobe165_ci.py', 'iso/qt/host/setupnative63_t.sh', 'iso/qt/host/vfido.py', 'iso/qt/host/fixtures/fidoapi.c', '.github/workflows/oobe165-check.yml']
 permissions: {contents: read}
 concurrency:
