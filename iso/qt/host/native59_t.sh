@@ -74,7 +74,10 @@ ok "57. a double-click opens the icon's app" "$(grep -q '^app notepad' $D/state 
 # (1.6.3 Part 8, item 2: a window opening is not there to click until its transition has shown it, as the page's clip-path)
 # (1.6.5: and not before its page has given it its own size and title: a slow page's window is shown at the shell's first size, then takes its own size and place, and
 # the click on its button, looked for before that, went past it: the window stayed, over all that is clicked below)
-w8 'grep -q "^client .* app=notepad Untitled - Notepad" $D/state' 80; w8 '[ "$(st wopen)" = 0 ]' 20
+w8 'grep -q "^client .* app=notepad Untitled - Notepad" $D/state' 80
+# (1.6.5: and nothing is opening before it begins to either: on a busy computer its place was read too soon, the click fell beside it, and it stayed open over
+# all that follows. That it has opened is said by its transition, done: the first of this kind here)
+w8 'grep -q "^lpstat c2c " $D/state && grep -q "^client .* app=notepad" $D/state' 80; w8 '[ "$(st wopen)" = 0 ]' 20
 NID=$(grep '^client .* app=notepad' $D/state | cut -d' ' -f2); X=$(cv $NID 4); Y=$(cv $NID 5); FW=$(( $(cv $NID 6) + 2 )); click $((X+FW-21)) $((Y+18)); w8 '[ -z "$(cl $NID)" ]' 40
 xdotool mousemove 218 134 mousedown 1; for k in 1 2 3 4 5 6; do xdotool mousemove $((218+k*42)) $((134+k*29)); timeout 0.1 tail -f /dev/null; done; xdotool mouseup 1; timeout 0.5 tail -f /dev/null
 ok "58. dragging an icon: to the nearest cell, kept by rudolfd for the shell (desktop/cells)" "$([ "$(di Calculator | cut -d' ' -f2-3)" = "5 3" ] && grep -q '"Calculator":\[5,3\]' $D/cells.json && echo 1)" "$(di Calculator) $(cat $D/cells.json 2>/dev/null)"

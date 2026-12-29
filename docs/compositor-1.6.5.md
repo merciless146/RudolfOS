@@ -349,4 +349,3 @@ Xvfb, 1920x1080, two processors, no graphics card; medians, `latprobe.c`, twice 
 - **With `COMP_CORE` 1 and off,** against main: the same requests to the X server for each kind of pop-up opened and closed (a menu 350, the Start menu 462, Power 351, a dialog 486 and 232), 184 or 185 in 20 idle seconds, as many threads, woken as often.
 - **Open, the next part's (main's compositor the same):** when a video leaves full screen, the desktop is back at once and the window shows its old picture for 6 to 9 refreshes, until its page has drawn; without the compositor for one. So `comppics165_t.js` c/fullscreen is not demanded with it on yet.
 - **Found on main on the way, not mended here:** with a right-click menu or a pop-up of the taskbar open, Super+L does not lock the native desktop: the menu closes, the pop-up stays, and the screen is not locked.
-
