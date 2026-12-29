@@ -416,6 +416,7 @@ clat_start() {   # IF V6ADDR: IPv4 through the operator's NAT64 (tayga as a CLAT
 ifup_cell() {   # MODEM: its bearer's interface set up as ModemManager says
 	MK=$(mmcli -m "$1" -K 2>/dev/null); B=$(bearer_of); [ -n "$B" ] || return 1; BK=$(mmcli -b "$B" -K 2>/dev/null)
 	[ "$(bkv status.connected)" = yes ] || return 1; IF=$(bkv status.interface); [ -n "$IF" ] || return 1
+	[ -e $R/netheld/$IF ] && return 1   # (1.6.5 Part 20: a USB modem waits for its answer: netplug; the watch sets it up once allowed)
 	mkdir -p $R/cellular $R/dns $R/cellkey; echo "$1" > $R/cellular/$IF; echo "sim:$(basename "$(simconf)" .conf)" > $R/cellkey/$IF; linkdown_ignored
 	ip link set "$IF" up; mtu=$(bkv ipv4-config.mtu); [ -n "$mtu" ] && ip link set "$IF" mtu "$mtu" 2>/dev/null
 	m4=$(bkv ipv4-config.method); a4=$(bkv ipv4-config.address); p4=$(bkv ipv4-config.prefix); g4=$(bkv ipv4-config.gateway)

@@ -11,7 +11,9 @@ on:
     paths: ['iso/sys/root/usr/lib/rudolf/usbhold', 'iso/sys/root/usr/lib/rudolf/devplug', 'iso/sys/rudolf-devices.c',
       'iso/sys/rudolfd-usbhold.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-fprint.inc', 'iso/sys/rudolfd.c',
       'iso/qt/host/usbhold164_t.sh', 'iso/qt/host/usbhold164_qemu.py', 'iso/qt/host/fixtures/usbholdapi.c',
-      'desktop/usbhold64.js', 'iso/qt/shell2/usbhold64_t.js', 'iso/www/index.html', '.github/workflows/usbhold-check.yml']
+      'desktop/usbhold64.js', 'iso/qt/shell2/usbhold64_t.js',
+      'iso/sys/root/usr/lib/rudolf/netplug', 'iso/sys/root/usr/lib/rudolf/udhcpc.sh', 'iso/sys/rudolf-network.c', 'iso/sys/rudolf-vpn.c', 'iso/sys/rudolfd-netadapt.inc', 'iso/qt/host/netadapt165_t.sh',
+      'desktop/netadapt165.js', 'iso/qt/shell2/netadapt165_t.js', 'iso/www/index.html', '.github/workflows/usbhold-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,9 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Packages
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev busybox >/dev/null
       - name: The script, the devices helper and rudolfd's requests (root)
         run: sudo sh iso/qt/host/usbhold164_t.sh
+      - name: A USB network adapter waits for an answer; what a network says of itself (1.6.5 Part 20)
+        run: |
+          sudo sh iso/qt/host/netadapt165_t.sh | tee na.txt; grep -q '^50 passed, 0 failed' na.txt
+          sh iso/qt/host/netplug58_t.sh && sh iso/qt/host/netroute59_t.sh
       - name: Thunderbolt's approvals, as before
         run: sh iso/qt/host/thunderbolt_t.sh
   page:
@@ -36,7 +42,7 @@ jobs:
       - name: Chromium (Playwright's)
         run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: The lock screen holds, the unlock lets in
-        run: node iso/qt/shell2/usbhold64_t.js
+        run: node iso/qt/shell2/usbhold64_t.js && node iso/qt/shell2/netadapt165_t.js
   qemu:
     runs-on: ubuntu-24.04
     timeout-minutes: 40

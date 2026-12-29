@@ -268,6 +268,12 @@ class H(http.server.BaseHTTPRequestHandler):
             if not x or json.loads(x).get('dev') != dv: return self.err(409, 'that device was not asked about')
             os.unlink(os.path.join(D, 'usbhold.json')); return self.j({'ok': True, 'message': 'allowed' if w.endswith('allow') else 'not allowed'})
         if w.startswith('usb/hold/') and m == 'POST': return self.j({'ok': True})
+        # (1.6.5 Part 20) a USB network adapter that waits: usbhold.json's with "net"; its no removes the question
+        if w == 'net/adapters': x = json.loads(rd('usbhold.json') or b'null'); x = x if x and x.get('net') else None; return self.j({'ok': True, 'adapters': [x] if x else [], 'ask': x})
+        if w == 'net/adapter/deny' and m == 'POST':
+            try: os.unlink(os.path.join(D, 'usbhold.json'))
+            except OSError: pass
+            return self.j({'ok': True, 'message': 'not allowed'})
         # (1.6.4 Part 20, item 7, bfask164_t.sh) DIR/btfiles: files by Bluetooth answered as rudolfd-btfiles.inc does (fixtures/btfiles_rd.py), set by test/btfiles
         if rd('btfiles') is not None and (w in ('bt/files', 'test/btfiles') or w.startswith('bt/files/')):
             c, o = BTF.test(m, b) if w == 'test/btfiles' else BTF.handle(m, w, q, b); return self.j(o, c)

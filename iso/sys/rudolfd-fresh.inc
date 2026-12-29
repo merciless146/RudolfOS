@@ -142,6 +142,9 @@ static const fresh_ent FRESH_LIST[] = {
 	{ "rollback", FQ_ALL, FR_ADMIN, "Roll back Rudolf OS's desktop page to the previous version" },
 	/* one place the page's HTML check refused, let in (Part 1, item 5: rudolfd-ttplace.inc) */
 	{ "tt/approve", FQ_ALL, FR_ALWAYS, "Approve one place the page's HTML check refused" },
+	/* a network adapter plugged in by USB, and one used without internet (1.6.5 Part 20: rudolfd-netadapt.inc) */
+	{ "net/adapter/allow", FQ_ALL, FR_ALWAYS, "Let a USB network adapter use the network" },
+	{ "net/adapter/local", FQ_ALL, FR_ALWAYS, "Use a wired connection without internet for its own devices" },
 	/* this part's own switch */
 	{ "fresh/switch", FQ_NOT_ON1, FR_ADMIN, "Stop asking again before system changes" },
 	/* the accounts' record (lsync: fresh_acct) */

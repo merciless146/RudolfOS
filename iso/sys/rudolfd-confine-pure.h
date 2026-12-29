@@ -144,6 +144,7 @@ static const char *const CONFINE_START[] = {
 	"native/*",
 	"native/status",
 	"net",
+	"net/adapter*",
 	"net/dhcp",
 	"net/hotspot",
 	"net/metered",

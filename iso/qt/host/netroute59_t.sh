@@ -12,7 +12,7 @@ R=$W/routes; A=$W/addrs; touch \$R \$A
 case "\$*" in
 "route") cat \$R;;
 "route del default dev "*) grep -v "^default .*dev \$5 " \$R > \$R.n; mv \$R.n \$R;;
-"route add default via "*) echo "default via \$5 dev \$7 metric \$9 " >> \$R;;
+"route add default via "*) echo "default via \$5 dev \$7 metric \$9 " >> \$R;;   # (the last word may be "onlink": 1.6.5)
 "-4 -o addr show dev "*) grep "^\$6 " \$A | awk '{print "1: " \$1 "    inet " \$2 " brd x"}';;
 "addr flush dev "*) grep -v "^\$4 " \$A > \$A.n; mv \$A.n \$A;;
 "addr add "*) d=\$(echo "\$*" | sed 's/.* dev //'); echo "\$d \$3" >> \$A;;
@@ -25,7 +25,7 @@ cat > $B/ping <<EOF
 while [ \$# -gt 0 ]; do [ "\$1" = -I ] && i=\$2; shift; done; [ -e $W/online.\$i ]
 EOF
 chmod +x $B/ip $B/ping
-u() { env PATH=$B:$PATH RUDOLF_RUN=$W/run RUDOLF_RESOLV=$W/resolv RUDOLF_NETCHECK_EVERY=1 "$@" sh $UD $EV; }
+u() { env PATH=$B:$PATH RUDOLF_RUN=$W/run RUDOLF_RESOLV=$W/resolv RUDOLF_NETCHECK_EVERY=1 RUDOLF_NETPLUG=false RUDOLF_PROCNET=$W/none "$@" sh $UD $EV; }
 def() { awk '/^default/{d="";m=0;for(i=1;i<NF;i++){if($i=="dev")d=$(i+1);if($i=="metric")m=$(i+1)}print m+0, d}' $W/routes | sort -n | head -1 | cut -d' ' -f2; }
 # the Wi-Fi in use: 192.168.1.11 through the home router, its DNS
 echo "default via 192.168.1.1 dev wlan0 metric 600 " > $W/routes; echo "wlan0 192.168.1.11/24" > $W/addrs; printf 'nameserver 192.168.1.1\n' > $W/run/dns.wlan0
