@@ -473,7 +473,7 @@ const meanOf=l=>{let s=0;for(const x of l)s+=x;const m=s/l.length;let r=0;for(co
 const flatLine=l=>{for(let i=1;i<l.length;i++)if(l[i]!==l[0])return false;return true};
 const devs=l=>{const m=meanOf(l);if(flatLine(l))return[l[0],0];let s=0;for(const x of l)s+=(x-m)*(x-m);return[m,s]};
 /* two lists side by side, read in the same order: the pairs where both are numbers. Another count of cells is #N/A */
-const twin=(a,c)=>{const g=grid(a[0](),c),h=grid(a[1](),c),x=[],y=[];if(g.R*g.C!=h.R*h.C)throw E.na;work(c,g.m.length*(g.m[0]||[]).length*8);for(const m of[g.m,h.m])for(const w of m)for(const v of w)if(isE(v))throw v;
+const twin=(a,c)=>{const g=grid(a[0](),c),h=grid(a[1](),c),x=[],y=[];if(g.R*g.C!=h.R*h.C)throw E.na;work(c,g.m.length*(g.m[0]||[]).length*20);for(const m of[g.m,h.m])for(const w of m)for(const v of w)if(isE(v))throw v;
  g.m.forEach((w,i)=>w.forEach((v,j)=>{if(typeof v!='number')return;const k=i*g.C+j,u=(h.m[Math.floor(k/h.C)]||[])[k%h.C];if(typeof u=='number'){x.push(v);y.push(u)}}));return[x,y]};
 /* a: known y, known x */
 const line=(a,c,least=2)=>{const[y,x]=twin(a,c),n=x.length;if(!n)throw E.na;const[my,syy]=devs(y),[mx,sxx]=devs(x);if(n<least)throw E.div;let sxy=0;for(let i=0;i<n;i++)sxy+=(x[i]-mx)*(y[i]-my);return{n,mx,my,sxx,syy,sxy}};
@@ -495,7 +495,7 @@ const known=(a,c)=>{const g=solid(a[0](),c),y=g.m.flat(),n=y.length;if(!given(a,
  if(h.R==g.R&&h.C==g.C)return{g,y,xs:[h.m.flat()],way:'one'};if(g.C==1&&h.R==g.R)return{g,y,xs:Array.from({length:h.C},(_,j)=>h.m.map(w=>w[j])),way:'col'};if(g.R==1&&h.C==g.C)return{g,y,xs:h.m,way:'row'};throw E.ref};
 /* least squares, by making each column stand at right angles to those before it (twice, which keeps the digits). A column that says nothing the others do not is
    left out: 0, with an error of 0, as Excel does it */
- function fit(y,xs,free,c){const n=y.length,k=xs.length;if(n*(k+1)*(k+1)>2e8)throw E.num;work(c,n*(k+1)*(k+1));
+ function fit(y,xs,free,c){const n=y.length,k=xs.length;if(n*(k+1)*(k+1)>2e8)throw E.num;work(c,n*(k+1)*(k+1)*2);
  const dot=(u,v)=>{let s=0;for(let i=0;i<n;i++)s+=u[i]*v[i];return s},len=u=>Math.sqrt(dot(u,u)),mid=u=>{const m=free?meanOf(u):0,v=Float64Array.from(u,x=>x-m);if(free){const r=meanOf(v);for(let i=0;i<n;i++)v[i]-=r}return[m,v]},off=(v,q)=>{const d=dot(v,q);for(let i=0;i<n;i++)v[i]-=d*q[i];return d};
  const[my,yc]=mid(y),mx=[],Q=[],R=[],use=[];for(let j=0;j<k;j++){const[m,v]=mid(xs[j]);mx.push(m);if(free&&flatLine(xs[j]))continue;const was=len(v),r=Q.map(()=>0);for(let t=0;t<2;t++)Q.forEach((q,i)=>{r[i]+=off(v,q)});const d=len(v);if(!isFinite(d))throw E.num;if(!(d>1e-12*was+2.3e-16*len(xs[j])))continue;for(let i=0;i<n;i++)v[i]/=d;r.push(d);Q.push(v);R.push(r);use.push(j)}
  const p=Q.length,tot=len(yc),e=Float64Array.from(yc),d=Q.map(()=>0);for(let t=0;t<2;t++)Q.forEach((q,i)=>{d[i]+=off(e,q)});if(!isFinite(tot))throw E.num;
@@ -565,7 +565,10 @@ const normUp=(z,c)=>gam(.5,z*z/2,c)[1]/2,normLow=(z,c)=>z<0?normUp(-z,c):1-normU
 const tCurve=(t,n,by=0)=>{const q=t*t/n,l=q>1e15?Math.log(Math.abs(t))-Math.log(n)/2:Math.log1p(q)/2;return Math.exp(stir((n+1)/2)-stir(n/2)-dev0(n/2,(n+1)/2)-n*l-l+by)/ROOT2PI};
 /* far out what is left goes down as a power of t */
 const t2=(t,n,c)=>{t=Math.abs(t);const q=t*t/n;return q>1e17?2/n*tCurve(t,n,Math.log(t)):beta(n/2,.5,1/(1+q),q/(1+q),c)};
- function t2Inv(p,n,c){if(!(p>0&&p<=1))throw E.num;if(p==1)return 0;let lo=0,hi=1;while(t2(hi,n,c)>p){lo=hi;hi*=2;if(hi>1e300)throw E.num}let t=(lo+hi)/2;for(let i=0;i<200;i++){const v=t2(t,n,c);if(v>p)lo=t;else hi=t;/* towards the answer on the scale of ln p, or by halves where that leaves the bounds */let u=t+v*Math.log(v/p)/(2*tCurve(t,n));if(!(u>=lo&&u<=hi))u=(lo+hi)/2;if(Math.abs(u-t)<=1e-15*t||hi-lo<=1e-15*hi)return u;t=u}return t}
+ function t2Inv(p,n,c){if(!(p>0&&p<=1))throw E.num;if(p==1)return 0;/* begun near the answer: by the normal distribution, by the far tail where that is further out */
+ const z=-normInv(p/2,c),far=Math.exp((Math.log(2*tCurve(1,n,0)/n)+(n+1)/2*Math.log1p(1/n)+(n+1)/2*Math.log(n)-Math.log(p))/n);let lo=0,hi=Infinity,t=n>4&&z<n?z+(z*z*z+z)/4/n:Math.max(z,far<1e300?far:0);
+ for(let i=0;i<400;i++){const v=t2(t,n,c);if(v>p)lo=t;else hi=t;/* Newton on the scale of ln p, or by halves (doubled while there is no upper bound) where that leaves the bounds; its error is squared at each step */
+  let u=t+v*Math.log(v/p)/(2*tCurve(t,n));const newton=u>lo&&u<hi;if(!newton)u=hi==Infinity?t*2:(lo+hi)/2;if(u>1e300)throw E.num;if(newton&&Math.abs(u-t)<=1e-9*t||hi<Infinity&&hi-lo<=1e-15*hi)return u;t=u}return t}
 const free1=(a,i,c)=>{const n=whole(a,i,c);if(n<1)throw E.num;return n},sd=(a,i,c)=>{const s=arg(a,i,c);if(s<=0)throw E.num;return s},cumul=(a,i,c)=>bool(scalar(a[i](),c));
 both('NORM.DIST,NORMDIST','(x, mean, standard_dev, up_to): the normal distribution; up_to TRUE: the chance of x or less, FALSE: the height of the curve',(a,c)=>{const x=arg(a,0,c),m=arg(a,1,c),s=sd(a,2,c),z=(x-m)/s;return cumul(a,3,c)?normLow(z,c):bell(z)/s});
 both('NORM.INV,NORMINV','(probability, mean, standard_dev): the value with that chance of being at or below it',(a,c)=>{const p=arg(a,0,c),m=arg(a,1,c),s=sd(a,2,c);return m+s*normInv(p,c)});
