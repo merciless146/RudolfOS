@@ -10645,7 +10645,7 @@ static gboolean ask_btask(gpointer d) { static Poll P; return USER_ID[0] ? poll_
    it). It is never turned off from here: a desktop that ends is followed by the next, which asks (and usbhold lets the first keyboard
    of a computer with none in at once, so nobody is locked out). A device let in at the unlock comes as a usb event with "held" and
    its name: one line, "Plugged in while the screen was locked", as the page says it from usb/hold/unlock's answer. */
-static GtkWidget *USBQN, *USBQB, *USBQH, *USBQT, *USBQY; static int USBQ_NET; static char USBQ_SKIP[32];   /* (1.6.5, docs/plan-1.6.5.md Part 20: a USB network adapter asks here too, usb/hold's "net": SKIP: its details are open, or were closed) */ static char USBQ_DEV[32]; static int USBQ_WANT, USBQ_UP, USBQ_N; static GString *USBIN; static guint USBIN_TO; static char USBIN_LAST[300];
+static GtkWidget *USBQN, *USBQB, *USBQH, *USBQT, *USBQY; static int USBQ_NET; static char USBQ_SKIP[32];   /* (1.6.5, docs/plan-1.6.5.md Part 22: a USB network adapter asks here too, usb/hold's "net": SKIP: its details are open, or were closed) */ static char USBQ_DEV[32]; static int USBQ_WANT, USBQ_UP, USBQ_N; static GString *USBIN; static guint USBIN_TO; static char USBIN_LAST[300];
 static int usbq_dev_ok(const char *d) { if (!d || !*d || strlen(d) > 31) return 0; for (const char *c = d; *c; c++) if (!g_ascii_isdigit(*c) && *c != '-' && *c != '.') return 0; return 1; }
 static void usbq_hide(void) { if (USBQW) gtk_widget_hide(USBQW); USBQ_DEV[0] = 0; }
 static void usbq_answer(GtkButton *b, gpointer d)

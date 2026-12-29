@@ -1,4 +1,4 @@
-/* (included by rudolfd.c, not built on its own: hence .inc) ---------- 1.6.5 (docs/plan-1.6.5.md Part 20; the owner,
+/* (included by rudolfd.c, not built on its own: hence .inc) ---------- 1.6.5 (docs/plan-1.6.5.md Part 22; the owner,
  * 2026-12-28): a network adapter plugged in by USB waits for an answer (/usr/lib/rudolf/netplug, through the network helper).
  *
  *   GET  net/adapters                {"ok","adapters":[{"dev","if","usb","id","name","maker","kind","mac","allowed":"yes"|"no"|"new"|

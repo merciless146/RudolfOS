@@ -1,4 +1,4 @@
-/* 1.6.5 (docs/plan-1.6.5.md Part 20; the owner, 2026-12-28): a network adapter plugged in by USB (a dongle, a dock's, a phone's tethering, a modem)
+/* 1.6.5 (docs/plan-1.6.5.md Part 22; the owner, 2026-12-28): a network adapter plugged in by USB (a dongle, a dock's, a phone's tethering, a modem)
    carries nothing before an administrator says it may (rudolfd: rudolfd-netadapt.inc, /usr/lib/rudolf/netplug). usbhold64.js's box asks once; here:
    - File Explorer's sidebar has Network adapters: each USB one that is plugged in, allowed or not, and a wired connection that is there without
      internet. A click, or its right-click menu, opens its details;

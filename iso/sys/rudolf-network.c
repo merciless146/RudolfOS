@@ -28,7 +28,7 @@
  *   network hotspot start               the request (name, password, band: one a line, at most 200 bytes) on standard
  *                                       input, written to a file of root's for /usr/lib/rudolf/hotspot start FILE
  *   network metered-state               /usr/lib/rudolf/netplug state
- *   network adapters                    /usr/lib/rudolf/netplug adapters (1.6.5: docs/plan-1.6.5.md Part 20)
+ *   network adapters                    /usr/lib/rudolf/netplug adapters (1.6.5: docs/plan-1.6.5.md Part 22)
  *   network adapter allow|deny|local|nolocal DEV   the same script's; dhcp and static refuse an adapter it holds
  *   network metered IF on|off|auto      /usr/lib/rudolf/netplug set IF on|off|auto
  *
@@ -122,7 +122,7 @@ static int if_real(const char *s)
 	if (!if_ok(s, 16) || *s == '-' || strchr(s, ':') || !strcmp(s, ".") || !strcmp(s, "..")) return 0;
 	char p[PATH_MAX]; snprintf(p, sizeof p, "%s/class/net/%s", SYSFS, s); return !access(p, F_OK);
 }
-/* 1.6.5 (docs/plan-1.6.5.md Part 20): a USB adapter that waits for its answer (netplug) is set up by nobody */
+/* 1.6.5 (docs/plan-1.6.5.md Part 22): a USB adapter that waits for its answer (netplug) is set up by nobody */
 static int if_held(const char *s)
 {
 	char p[PATH_MAX]; snprintf(p, sizeof p, "%s/netheld/%s", RUNDIR, s); if (access(p, F_OK)) return 0;
@@ -256,7 +256,7 @@ int main(int argc, char **argv)
 		if (n != 2 || !if_ok(a[0], 15) || (strcmp(a[1], "on") && strcmp(a[1], "off") && strcmp(a[1], "auto"))) return refuse("a metered setting that is not one", n ? a[0] : "");
 		char *s[] = { "set", a[0], a[1], NULL }; return exec_lib("netplug", s);
 	}
-	/* 1.6.5 (docs/plan-1.6.5.md Part 20): the wired adapters, and an administrator's answer about one (rudolfd asked for it) */
+	/* 1.6.5 (docs/plan-1.6.5.md Part 22): the wired adapters, and an administrator's answer about one (rudolfd asked for it) */
 	if (!strcmp(op, "adapters")) {
 		if (n) return refuse("arguments for adapters", a[0]);
 		char *s[] = { "adapters", NULL }; return exec_lib("netplug", s);

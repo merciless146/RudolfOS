@@ -268,7 +268,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if not x or json.loads(x).get('dev') != dv: return self.err(409, 'that device was not asked about')
             os.unlink(os.path.join(D, 'usbhold.json')); return self.j({'ok': True, 'message': 'allowed' if w.endswith('allow') else 'not allowed'})
         if w.startswith('usb/hold/') and m == 'POST': return self.j({'ok': True})
-        # (1.6.5 Part 20) a USB network adapter that waits: usbhold.json's with "net"; its no removes the question
+        # (1.6.5 Part 22) a USB network adapter that waits: usbhold.json's with "net"; its no removes the question
         if w == 'net/adapters': x = json.loads(rd('usbhold.json') or b'null'); x = x if x and x.get('net') else None; return self.j({'ok': True, 'adapters': [x] if x else [], 'ask': x})
         if w == 'net/adapter/deny' and m == 'POST':
             try: os.unlink(os.path.join(D, 'usbhold.json'))

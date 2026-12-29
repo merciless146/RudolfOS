@@ -28,7 +28,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev busybox >/dev/null
       - name: The script, the devices helper and rudolfd's requests (root)
         run: sudo sh iso/qt/host/usbhold164_t.sh
-      - name: A USB network adapter waits for an answer; what a network says of itself (1.6.5 Part 20)
+      - name: A USB network adapter waits for an answer; what a network says of itself (1.6.5 Part 22)
         run: |
           sudo sh iso/qt/host/netadapt165_t.sh | tee na.txt; grep -q '^50 passed, 0 failed' na.txt
           sh iso/qt/host/netplug58_t.sh && sh iso/qt/host/netroute59_t.sh

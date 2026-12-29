@@ -1,5 +1,5 @@
 #!/bin/sh
-# 1.6.5 (docs/plan-1.6.5.md Part 20): a network adapter plugged in by USB waits for an answer, and no network's own words
+# 1.6.5 (docs/plan-1.6.5.md Part 22): a network adapter plugged in by USB waits for an answer, and no network's own words
 # take more of the traffic than they must. netplug with a stand-in /sys; udhcpc.sh with BusyBox's ip on the kernel's own
 # routes, in a network namespace of its own (nothing of the computer's network is touched).
 #   sudo sh netadapt165_t.sh          Needs root, unshare, busybox, veth.                                 GPL-2.0-or-later.

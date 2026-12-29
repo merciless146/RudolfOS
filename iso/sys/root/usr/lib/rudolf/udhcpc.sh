@@ -11,7 +11,7 @@
 # The DNS servers of each connection are kept in RUN/dns/IF; /etc/resolv.conf is the one of the connection that
 # carries the default route.
 #
-# 1.6.5 (docs/plan-1.6.5.md Part 20): what a network says of itself is not believed further than it must be.
+# 1.6.5 (docs/plan-1.6.5.md Part 22): what a network says of itself is not believed further than it must be.
 #   - A wired connection on trial (another one is in use and the internet has not answered through this one) carries nothing but
 #     that trial: its address alone is on it (/32), its gateway only in a default route behind the other's (metric 900,
 #     "onlink"), which is used by what is bound to the adapter (the ping), and IPv6 is off on it. Before, its network had a

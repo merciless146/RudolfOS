@@ -54,7 +54,7 @@ keys('NAVB', NAV)
 out.append('static const char FIND_PH[] = %s, DEEP_T[] = %s;' % (cstr(find(r"<input class='sr'[^>]*placeholder='([^']*)'", fx, 'the search field')), cstr(find(r"<input type='checkbox' class='deep'> ([^<]*)</label>", fx, 'Everywhere'))))
 SIDE = re.findall(r"'([^']*)'", find(r"const XSIDE=\[(.*?)\];", fx, "files25.js's XSIDE"))
 # (1.6.5 Part 18, item 2: the page's Trash is a row of This computer, and its folder import and export are in the ⋯ menu. rudolf-files, which nothing opens yet, still
-# draws the sidebar of before: docs/plan-1.6.5.md Part 16, item 3 has what it must match; Network adapters, Part 20, as well)
+# draws the sidebar of before: docs/plan-1.6.5.md Part 16, item 3 has what it must match; Network adapters, Part 22, as well)
 if SIDE != ['Home', 'Favourites', 'This computer', 'Drives', 'Phones', 'Network adapters', 'Network', 'Cloud']: die('XSIDE (the sidebar\'s sections) is not what rudolf-files draws: %s' % SIDE)
 HOME = re.findall(r"\['([^']*)','([^']*)','([A-Z]+)'\]", find(r"item\('🏠',USER\.n.*?\[(\[.*?\])\]\.forEach", fx, "the Home section's folders"))
 if len(HOME) != 6: die('the Home section has %d folders' % len(HOME))

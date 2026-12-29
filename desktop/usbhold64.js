@@ -27,7 +27,7 @@ function usbHeldLine(r) { const n = r && Array.isArray(r.in) ? r.in.filter(x => 
 let USBQ = null, USBQT = 0;
 function usbAskBox(a) { let b = document.querySelector('.usb64q');
   if (!a || !a.dev) { if (b) b.remove(); USBQ = null; clearInterval(USBQT); USBQT = 0; return }
-  /* (1.6.5, docs/plan-1.6.5.md Part 20: a USB network adapter asks here too, "net": an administrator's to allow, netadapt165.js naSet) */
+  /* (1.6.5, docs/plan-1.6.5.md Part 22: a USB network adapter asks here too, "net": an administrator's to allow, netadapt165.js naSet) */
   const net = !!a.net, key = (net ? 'n:' : '') + a.dev; if (net && NA.skip === a.dev) return usbAskBox(null);
   if (USBQ === key && b) return; USBQ = key;
   if (!b) { b = document.createElement('div'); b.className = 'usb64q'; b.setAttribute('role', 'alertdialog'); document.body.appendChild(b) }

@@ -14,7 +14,7 @@
 #   netplug state           JSON: the connection in use (the default route), metered or not and why, data used
 #   netplug tick            adds what metered connections sent and received since the last tick to this month's total
 #
-# 1.6.5 (docs/plan-1.6.5.md Part 20; the owner, 2026-12-28): a network adapter plugged in by USB (a dongle, a dock's, a phone's
+# 1.6.5 (docs/plan-1.6.5.md Part 22; the owner, 2026-12-28): a network adapter plugged in by USB (a dongle, a dock's, a phone's
 # tethering, a modem) is asked about once, and carries nothing before the answer is yes: its link stays down, so it gets
 # no address and no IPv6, while the device itself (a phone's photos, a dock's other ports) works. Held it is still listed
 # (File Explorer's sidebar), where an administrator can allow it or take that back. At the sign-in screen nobody can

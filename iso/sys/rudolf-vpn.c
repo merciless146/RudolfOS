@@ -450,7 +450,7 @@ static int route(int add, int idx, const Cidr *dst, uint32_t tb)
 }
 /* the rules of the whole computer's table: VPN_PREF "to a local range: table main suppress_prefixlength 0", one for each, then
    VPN_PREF+1 "not fwmark VPN_MARK table VPN_TABLE". wg-quick has the first without a range: then whatever a network says is its own
-   goes round the tunnel, half of the internet too (1.6.5, docs/plan-1.6.5.md Part 20). Now only the private and link-local ranges do */
+   goes round the tunnel, half of the internet too (1.6.5, docs/plan-1.6.5.md Part 22). Now only the private and link-local ranges do */
 static const Cidr LOCALS[] = {
 	{ .fam = AF_INET, .len = 8, .a = { 10 } }, { .fam = AF_INET, .len = 12, .a = { 172, 16 } }, { .fam = AF_INET, .len = 16, .a = { 192, 168 } }, { .fam = AF_INET, .len = 16, .a = { 169, 254 } },
 	{ .fam = AF_INET6, .len = 7, .a = { 0xfc } }, { .fam = AF_INET6, .len = 10, .a = { 0xfe, 0x80 } } };

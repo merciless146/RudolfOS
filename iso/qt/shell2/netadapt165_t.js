@@ -1,4 +1,4 @@
-// 1.6.5 (docs/plan-1.6.5.md Part 20): a USB network adapter waits for an administrator, in Chromium, the baseline: the question's box
+// 1.6.5 (docs/plan-1.6.5.md Part 22): a USB network adapter waits for an administrator, in Chromium, the baseline: the question's box
 // (usbhold64.js), File Explorer's sidebar and the details (netadapt165.js), with a stand-in rudolfd that keeps the answers and refuses an
 // "allow" that carries no administrator's permission.   node netadapt165_t.js [CHROME] [PICTURES]   (build the page first)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');

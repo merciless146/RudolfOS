@@ -81,7 +81,7 @@ ok "12. ...and the unlock says again that the shell can ask" "$([ $(calls 'POST 
 ev 'usb {"a":"in","dev":"1-3"}'; timeout 3 tail -f /dev/null
 ok "13. a device let in at once (not held): no line" "$([ "$(grep -c '^toasted [0-9]* -|USB devices$' $D/state)" = 1 ] && echo 1)" "$(grep '^toasted' $D/state | tail -3)"
 ok "14. the shell never turns the question off (no asker?on=0)" "$(! grep -q 'asker?on=0' $D/calls && echo 1)"
-# ---- 1.6.5 (docs/plan-1.6.5.md Part 20): a USB network adapter, asked about in the same box
+# ---- 1.6.5 (docs/plan-1.6.5.md Part 22): a USB network adapter, asked about in the same box
 put usbhold.json '{"net":true,"dev":"1-4","name":"Turtle <b>x</b>","allowed":"new"}'; ev 'usb {"a":"ask","net":true,"dev":"1-4"}'; w8 '[ "$(st usbask)" = 1-4 ]' 20; timeout 1 tail -f /dev/null; keep usbnet
 ok "16. a USB network adapter: the question in the same place" "$([ "$(st usbask)" = 1-4 ] && xdotool search --name '^New network adapter$' >/dev/null && echo 1)" "$(st usbask)"
 AL=$(btn allow); xdotool mousemove $AL click 1; w8 '[ "$(st usbask)" = - ]' 12; timeout 5 tail -f /dev/null; ev 'usb {"a":"held","net":true,"dev":"1-4"}'; timeout 2 tail -f /dev/null

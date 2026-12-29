@@ -291,7 +291,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
      })
    }).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W);XS.dress()}).catch(()=>{})}
   if(RD&&typeof phSide=='function')phSide(sec,item,{pn,open:r=>openRemote(pn,r),say:(t,bad)=>{say(t,bad);W.__statHold=Date.now()+6000;const R=P().remote;if(R)W.__rHold={at:R.path,t:W.__statHold}}});   /* 1.6.4 (Part 20, item 6): Phones, the phones and cameras plugged in (phone64.js) */
-  if(RD&&!PICK&&typeof naSide=='function')naSide(sec,item);   /* 1.6.5 (Part 20): the USB network adapters, allowed or not (netadapt165.js) */
+  if(RD&&!PICK&&typeof naSide=='function')naSide(sec,item);   /* 1.6.5 (Part 22): the USB network adapters, allowed or not (netadapt165.js) */
   if(RD&&typeof clSide=='function')clSide(sec,item,{pn,body:W.body,open:r=>openRemote(pn,r),say:(t,bad)=>{say(t,bad);W.__statHold=Date.now()+6000;const R=P().remote;if(R)W.__rHold={at:R.path,t:W.__statHold}}});   /* 1.6.4 (Part 20, item 8): Cloud, the account's clouds and Add a cloud… (cloud64.js) */
   if(window.xNetSide)xNetSide(sec,item,pn,W.xNetApi);   /* 1.6.2 (Part 35): Network and the open shares (shares62.js) */
   sec('This computer');item('🗑️','Trash',false,()=>trash(),e=>{const it=FC.drag||[],hr=FC.dragR;if(hr&&hr.r&&hr.r.hid&&hr.items.length){FC.drag=FC.dragR=null;return HK.dropTrash(hr)}FC.drag=null;if(it.length){trashPut(it);EXPL.forEach(f=>f())}});   /* (1.6.4 Part 20, item 9: the Trash, every drive's; 1.6.5 Part 18, item 2: This computer's last row. The folder import and export are in the ⋯ menu, xbar165.js) */

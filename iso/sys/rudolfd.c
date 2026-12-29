@@ -5526,7 +5526,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-fprint.inc"    /* 1.6.3: fingerprint readers (plan-1.6.3 Part 2) */
 #include "rudolfd-rekey.inc"     /* 1.6.4: a new file key for the signed-in account (plan-1.6.4 Part 8, item 2) */
 #include "rudolfd-fresh.inc"     /* 1.6.4: a fresh confirmation for the requests that reach the system (plan-1.6.4 Part 12) */
-#include "rudolfd-netadapt.inc"   /* 1.6.5: a USB network adapter waits for an answer (plan-1.6.5 Part 20) */
+#include "rudolfd-netadapt.inc"   /* 1.6.5: a USB network adapter waits for an answer (plan-1.6.5 Part 22) */
 #include "rudolfd-usbhold.inc"   /* 1.6.4: USB devices held while locked, a new keyboard asked about (plan-1.6.4 Part 13) */
 #include "rudolfd-pads.inc"      /* 1.6.4: game controllers: the list, their player lights (plan-1.6.4 Part 28, item 1d) */
 #include "rudolfd-fw.inc"        /* 1.6.3: device firmware, seen and not touched (plan-1.6.3 Part 32) */
@@ -5945,7 +5945,7 @@ static void api(struct req *r)
 		str j = {0}; sadd(&j, "{\"ok\":false,\"locked\":true,\"error\":\"Your Linux programs are in the encrypted folder. Sign in to an account with its password to unlock it.\"}"); reply(r->fd, 423, "application/json", j.b, j.n, NULL); free(j.b); return;
 	}
 	if (!strcmp(p, "net")) { api_net(r); return; }
-	if (!strncmp(p, "net/adapter", 11) && api_netad(r, p, post)) return;   /* 1.6.5 Part 20 */
+	if (!strncmp(p, "net/adapter", 11) && api_netad(r, p, post)) return;   /* 1.6.5 Part 22 */
 	if (!strcmp(p, "net/portal")) { api_netportal(r); return; }   /* 1.6.3 Part 24 */
 	if (!strcmp(p, "vpn")) { api_vpn(r, "", post); return; }   /* 1.6.2 (plan-1.6.2 Part 33: rudolfd-vpn.inc) */
 	if (!strncmp(p, "vpn/", 4)) { api_vpn(r, p + 4, post); return; }

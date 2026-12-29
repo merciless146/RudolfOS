@@ -66,7 +66,9 @@ async function libTab(B){
   d.querySelector('.sti').textContent=a.icon||(i&&i.icon)||c.icon||'📦';d.querySelector('b').textContent=a.title||(i&&i.title)||c.title||n;
   d.querySelector('.std').textContent=c.description||a.summary||(i&&i.summary)||'';
   d.querySelector('.lib52l').textContent=[a.license||(i&&i.license)||c.license,'version '+((i&&i.version)||a.version)].filter(Boolean).join(' · ');
-  d.querySelector('.lib52s').textContent=i?(i.disabled?'turned off':i.update?`update to ${i.update}`:'installed'):`${libSize(a.size||c.download||0)} download`;
+  /* 1.6.5 (plan Part 20): the add-ons it brings along (rpk's "with", the signed list's 12th field), said with their sizes before anything is downloaded */
+  const wth=i?[]:String(a.with||'').split(/[ ,]+/).filter(Boolean).slice(0,4).map(x=>av.find(p=>p.name==x)).filter(x=>x&&x.kind=='addon'&&!inst.some(p=>p.name==x.name));
+  d.querySelector('.lib52s').textContent=i?(i.disabled?'turned off':i.update?`update to ${i.update}`:'installed'):`${libSize(a.size||c.download||0)} download`+(wth.length?', and '+wth.map(x=>`${x.title||x.name} (${libSize(x.size||0)})`).join(', ')+' with it':'');
   /* 1.5.9 (plan 8.2): an outside developer's app says who made it; one the Library revoked says why it is off */
   if(i&&i.signed=='developer'){const bd=d.querySelector('.natbadge');bd.textContent='by '+(i.developer||'a developer')+(i.github?' (github.com/'+i.github+')':'');bd.title='Checked and signed through the Rudolf OS Library';}
   if(i&&i.disabled){const w=document.createElement('div');w.className='msg lib52x';w.style.cssText='color:#b91c1c;font-size:12px';w.textContent='⚠ '+i.disabled.replace(/^./,x=>x.toUpperCase())+'. It no longer opens; remove it.';d.querySelector('.std').after(w)}
