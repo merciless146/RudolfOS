@@ -1406,6 +1406,14 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    Not done here: install.sh and a .desktop launcher are named, not run (rudolfd's runfile takes .bin and .run only: running an install
    script would be a rudolfd change of its own, security-sensitive, the owner's to ask for); a DEB's or EXE's own update is not named as one
    (only a .RAPP's version is read before installing). 21 is next, then 16.
+   **21: built (task A2, 2026-12-28, branch fx165-a2-kbd).** Nothing merged since had done it (main 24d79b47: cmenu still made a `<kbd>` for every
+   row). The page's menu (base_v24.html cmenu) keeps a row's `<kbd>` only when it has a key; Native's two menus follow: the desktop's own
+   (rudolf-native.c cm_draw and cm_measure: no pill and none of its 32 px for a row with no key) and librudolf-ui's (rudolf-ui.c rui_menu: the
+   same, and `.ctx`'s min-width read as its inside's, the page's box being content-box, so a menu of short rows is 180 px as the page's, not
+   170); oneapp59.js oaMenuRead gives "" for a row with no key. `menukbd165_t.js` (Chromium) 16/16, 9/16 on main; `menukbd165_ci.py` (Lite)
+   17/17; both in `dlzip-check.yml`. Native: same_t.sh's desk-menu, file-menu, app-menu, tbm-bar, tbm-start, tbm-win 6/6 (0.03 to 1.24 %),
+   main's Native against the new page fails app-menu (2.23 %) and has tbm-bar at 1.97 %; in `menus163-check.yml`. ui_t.sh 97/97 (main's
+   sample 91/97: its menu 194 px wide against the page's 180). No limit loosened, no reference re-taken. 16 is next.
    **Added by the owner, 2026-12-26** ("The file explorer needs to show everything that's on the disk. The portions hidden on purpose for
    security are not included in that"): Wine's C: drive, the home with its hidden folders, the disk and the start-up files (`winec165.js`), built the same
    day. Item 3's native program must match it. Left: the start-up (EFI) partition (30 MB; mounted beside an update it could stop the update from
@@ -1442,6 +1450,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    a .RAPP installed from the archive's bytes (an update named as one), any other kind extracted alone beside the archive and handed to the
    installation wizard, never one the antivirus kept back; install.sh named, not run. The test to pass: `iso/qt/shell2/arcinst165_steps.js`'s
    checks 1 to 19.
+   From 21 (fx165-a2-kbd, 2026-12-28): rudolf-files' menus are librudolf-ui's rui_menu, which draws no key's pill for a row with no key and
+   is 180 px at the least, as the page's: nothing of its own to change; `ui_t.sh`'s menu and `iso/qt/shell2/menukbd165_steps.js` are the tests.
    From 19, 18 and Part 18's 4b (fx165-a2-dates, 2026-12-26): rudolf-files shows a file's and a folder's Modified as the disk's own mtime (st_mtime,
    as `ls -l`), never when it first saw the file; sorting by Modified and the search's Modified filter use it. A small file is drawn by its name
    and type; "on the disk" (💽) only for what opens read-only. The test to pass: `iso/qt/shell2/mtime165_t.js`'s checks 1 to 12 against its folder.

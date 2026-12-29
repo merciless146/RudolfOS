@@ -4835,7 +4835,7 @@ static void cm_measure(cairo_t *cr)
 	double w = 170, h = CMTITLE[0] ? 22 : 0;
 	if (CMTITLE[0]) w = fmax(w, fmin(260, 40 + css_width(cr, CMTITLE, UIFAM, 600, 12)));
 	for (int i = 0; i < NCMI; i++) { CMI *m = &CMIT[i]; h += cm_row_h(m); if (m->sep) continue;
-		w = fmax(w, 6 + 18 + 8 + css_width(cr, m->label, UIFAM, 400, 13) + 8 + 14 + cm_kbd_w(cr, m->key) + 10); }
+		w = fmax(w, 6 + 18 + 8 + css_width(cr, m->label, UIFAM, 400, 13) + (m->key[0] ? 8 + 14 + cm_kbd_w(cr, m->key) : 0) + 10); }   /* (1.6.5, track A2 item 21: a row with no key has no pill, nor its room) */
 	CMIW = w; CMBW = w + 8 + 2; CMBH = h + 8 + 2;
 }
 static int CM_LATE;      /* (rows the page adds after placing its menu) */
@@ -4855,13 +4855,13 @@ static gboolean cm_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 		if (hv) { Box h; memset(&h, 0, sizeof h); h.bg = ca(accent(), 1); h.rad = 5; box_paint(cr, x, y, CMIW, 25, &h); }
 		if (m->icon[0]) { double iw = css_width(cr, m->icon, UIFAM, 400, 13); css_text(cr, m->icon, UIFAM, 400, 13, x + 6 + (18 - iw) / 2, y + 5, 15, c, 0); }
 		css_text(cr, m->label, UIFAM, 400, 13, x + 6 + 18 + 8, y + 5, 15, c, 0);
-		/* the key, in its grey pill (an empty one is a small pill, as the page's) */
-		double kw = cm_kbd_w(cr, m->key), kh = m->key[0] ? 15 : 3, kx = x + CMIW - 10 - kw, ky = y + (25 - kh) / 2;
+		/* the key, in its grey pill (1.6.5, track A2 item 21: none for a row with no key, as the page's) */
+		if (m->key[0]) { double kw = cm_kbd_w(cr, m->key), kh = 15, kx = x + CMIW - 10 - kw, ky = y + (25 - kh) / 2;
 		cairo_push_group(cr); Box k; memset(&k, 0, sizeof k); k.bg = cx("#f3f4f6", 1); k.rad = 4; box_paint(cr, kx, ky, kw, kh, &k);
 		{ double bx = kx, by = ky, bw = kw, bh = kh; snap(&bx, &by, &bw, &bh); rrect(cr, bx, by, bw, bh, 4); rrect(cr, bx + 1, by + 1, bw - 2, bh - 3, 3);
 			cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); srca(cr, cx("#d1d5db", 1)); cairo_fill(cr); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING); }
-		if (m->key[0]) css_text(cr, m->key, KBDF, 400, 11, kx + 5, ky + 1, 12, c, 0);
-		cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .6);
+		css_text(cr, m->key, KBDF, 400, 11, kx + 5, ky + 1, 12, c, 0);
+		cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .6); }
 		if (op < 1) { cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, op); }
 		y += 25; }
 	return TRUE;

@@ -67,6 +67,14 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **A menu's rows with no key have no empty key's pill** (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 21, track NF's page fault 4).
+  The page's menu (`cmenu`, base_v24.html) made a `<kbd>` for every row, so a row without a key drew a small grey pill at its right and kept
+  32 px of room for it; now a row has its `<kbd>` only when it has a key. Native draws the same: the desktop's own menus (rudolf-native.c
+  cm_draw, cm_measure) and librudolf-ui's (rui_menu, which also takes `.ctx`'s min-width as its inside's, as the page's content-box does:
+  a menu of short rows was 10 px narrower than the page's). oneapp59.js oaMenuRead gives an empty key for a row with none.
+  `menukbd165_t.js` (Chromium) 16/16 (9/16 on main), `menukbd165_ci.py` (Lite) 17/17, in `dlzip-check.yml`; Native: same_t.sh's six menu
+  cases 6/6 (main's Native against the new page: app-menu 2.23 %, over its 2 %), in `menus163-check.yml`; ui_t.sh 97/97 (main's sample: 91/97,
+  the menu 194 px against the page's 180).
 - **The native desktop's own compositor leaves full-screen windows alone, and is in the build, off** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's third pull request; iso/sys/native-comp.inc).
   `COMP_CORE` is 1: "Use the desktop's compositor" is in Settings › Display on Native, not ticked, and nothing changes until an account ticks it. A window that fills its monitor (a game, a video) is
   given back to the X server: no picture of it is kept, nothing of it is copied, and its drawing wakes nobody. A notification, the volume or another small window of the desktop's own over it leaves it so; a menu, the Start menu or

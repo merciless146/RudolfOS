@@ -707,17 +707,17 @@ static gboolean menu_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 		if (hi) cairo_set_source_rgb(cr, 1, 1, 1); else cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, a);
 		if (it->icon && *it->icon) text_in(cr, it->icon, tx, ty, p->cmi_i[0], lh, p->ctx_fs[0], 400, 2);
 		tx += p->cmi_i[0] + p->cmi_gap[0];
-		/* the key's pill (kbd: its border, the page's grey, even with no key in it), at the right */
-		double kfs = p->kbd_fs[0], kt = it->key && *it->key ? text_w(cr, it->key, kfs, 400) : 0, kw = p->kbd_pad[1] + kt + p->kbd_pad[3] + 2, kh = line_h(kfs, 400) + 1 + 2;
+		/* the key's pill (kbd: its border, the page's grey), at the right; none for a row with no key, as the page's (1.6.5, track A2 item 21) */
+		int hk = it->key && *it->key; double kfs = p->kbd_fs[0], kt = hk ? text_w(cr, it->key, kfs, 400) : 0, kw = p->kbd_pad[1] + kt + p->kbd_pad[3] + 2, kh = line_h(kfs, 400) + 1 + 2;
 		double kx = x + iw - p->cmi_pad[1] - kw, ky = ty + (lh - kh) / 2 + 1;
-		cairo_push_group(cr);
+		if (hk) { cairo_push_group(cr);
 		setc(cr, p->kbd_bg, 1); rrect(cr, kx * z, ky * z, kw * z, kh * z, p->kbd_r[0] * z); cairo_fill(cr);
 		setc(cr, p->kbd_bd, 1); cairo_set_line_width(cr, z); rrect(cr, (kx + .5) * z, (ky + .5) * z, (kw - 1) * z, (kh - 1.5) * z, p->kbd_r[0] * z); cairo_stroke(cr);
 		cairo_rectangle(cr, kx * z + p->kbd_r[0] * z, (ky + kh - 2) * z, (kw - 2 * p->kbd_r[0]) * z, 2 * z); cairo_fill(cr);
 		if (kt > 0) { if (hi) cairo_set_source_rgb(cr, 1, 1, 1); else cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, 1); text_in(cr, it->key, kx + 1 + p->kbd_pad[3], ky + 1, kt + 1, kh - 3, kfs, 400, 0); }
-		cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, p->kbd_op[0] * a);
+		cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, p->kbd_op[0] * a); }
 		if (hi) cairo_set_source_rgb(cr, 1, 1, 1); else cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, a);
-		text_in(cr, it->label, tx, ty, kx - p->kbd_ml[0] - tx, lh, p->ctx_fs[0], 400, 0);
+		text_in(cr, it->label, tx, ty, (hk ? kx - p->kbd_ml[0] : x + iw - p->cmi_pad[1]) - tx, lh, p->ctx_fs[0], 400, 0);
 		y += h;
 	}
 	return TRUE;
@@ -750,11 +750,12 @@ void rui_menu(GtkWidget *rel, double x, double y, const char *title, const RuiMe
 	menu_close(); Menu *m = g_new0(Menu, 1); MENU = m; m->n = n; m->cb = cb; m->d = d; m->hov = -1; m->title = title ? g_strdup(title) : NULL; m->it = g_new0(RuiMenuItem, n);
 	for (int i = 0; i < n; i++) { m->it[i] = items[i]; m->it[i].label = g_strdup(items[i].label ? rui_tr(items[i].label) : ""); m->it[i].icon = g_strdup(items[i].icon ? items[i].icon : ""); m->it[i].key = g_strdup(items[i].key ? items[i].key : ""); }
 	const RuiPage *p = PG(); cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_A8, 1, 1); cairo_t *cr = cairo_create(s);
-	double iw = p->ctx_minw[0] - 2 * p->ctx_bw[0] - p->ctx_pad[1] - p->ctx_pad[3], h = 2 * p->ctx_bw[0] + p->ctx_pad[0] + p->ctx_pad[2] + (m->title ? mh_h() : 0);
+	double iw = p->ctx_minw[0], h = 2 * p->ctx_bw[0] + p->ctx_pad[0] + p->ctx_pad[2] + (m->title ? mh_h() : 0);
 	if (m->title) iw = fmax(iw, fmin(260, p->cmh_pad[3] + text_w(cr, m->title, p->cmh_fs[0], 600) + p->cmh_pad[1]));
 	for (int i = 0; i < n; i++) { const RuiMenuItem *it = &m->it[i]; h += mi_h(it); if (it->sep) continue;
 		double kt = it->key && *it->key ? text_w(cr, it->key, p->kbd_fs[0], 400) : 0;
-		iw = fmax(iw, p->cmi_pad[3] + p->cmi_i[0] + p->cmi_gap[0] + text_w(cr, it->label, p->ctx_fs[0], 400) + p->cmi_gap[0] + p->kbd_ml[0] + p->kbd_pad[1] + kt + p->kbd_pad[3] + 2 + p->cmi_pad[1]); }
+		iw = fmax(iw, p->cmi_pad[3] + p->cmi_i[0] + p->cmi_gap[0] + text_w(cr, it->label, p->ctx_fs[0], 400) + (kt > 0 ? p->cmi_gap[0] + p->kbd_ml[0] + p->kbd_pad[1] + kt + p->kbd_pad[3] + 2 : 0) + p->cmi_pad[1]); }   /* (no key: no pill, nor its room) */
+	/* (.ctx's min-width is its inside's: the page's box is content-box, so a menu of short rows is 170 px inside, 180 with its padding and border; a row's pill had always made it wider) */
 	cairo_destroy(cr); cairo_surface_destroy(s);
 	m->w = ceil(iw + 2 * p->ctx_bw[0] + p->ctx_pad[1] + p->ctx_pad[3]); m->h = h;
 	m->win = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_type_hint(GTK_WINDOW(m->win), GDK_WINDOW_TYPE_HINT_POPUP_MENU);

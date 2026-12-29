@@ -12,6 +12,8 @@
 # of several, Remove, the totals in the title (desktop/arctree165.js) in Chromium (page: arctree165_t.js) and on Lite (lite: arctree165_ci.py).
 # 1.6.5 (track A2 item 12): install from the archive -- the installers named above the list, with Install… (desktop/arcinst165.js) in
 # Chromium (page: arcinst165_t.js) and on Lite (lite: arcinst165_ci.py).
+# 1.6.5 (track A2 item 21): a menu's rows with no key have no key's pill (cmenu), in Chromium (menukbd165_t.js) and on Lite
+# (menukbd165_ci.py); Native's own menus in menus163-check.yml (same_t.sh's menus) and native-apps-check.yml (ui_t.sh).
 name: ZIP on the disk check
 on:
   workflow_dispatch:
@@ -24,7 +26,7 @@ on:
       'iso/qt/shell2/ziplock165_steps.js', 'iso/qt/webkit/ziplock165_ci.py', 'desktop/arcone165.js', 'iso/qt/shell2/arcone165_t.js',
       'iso/qt/shell2/arcone165_steps.js', 'iso/qt/webkit/arcone165_ci.py', 'desktop/arctree165.js', 'iso/qt/shell2/arctree165_t.js',
       'iso/qt/shell2/arctree165_steps.js', 'iso/qt/webkit/arctree165_ci.py', 'desktop/arcinst165.js', 'iso/qt/shell2/arcinst165_t.js',
-      'iso/qt/shell2/arcinst165_steps.js', 'iso/qt/webkit/arcinst165_ci.py', 'desktop/install56.js', 'iso/qt/webkit/wkpage.py', 'iso/sys/rudolf-webkit.c', '.github/workflows/dlzip-check.yml']
+      'iso/qt/shell2/arcinst165_steps.js', 'iso/qt/webkit/arcinst165_ci.py', 'iso/qt/shell2/menukbd165_t.js', 'iso/qt/shell2/menukbd165_steps.js', 'iso/qt/webkit/menukbd165_ci.py', 'desktop/install56.js', 'iso/qt/webkit/wkpage.py', 'iso/sys/rudolf-webkit.c', '.github/workflows/dlzip-check.yml']
   pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
     types: [closed]
     paths: *pushpaths
@@ -110,6 +112,8 @@ jobs:
         run: node iso/qt/shell2/arctree165_t.js
       - name: Install from the archive -- the installers named above the list, Install… handing each to what installs it (1.6.5, track A2 item 12)
         run: node iso/qt/shell2/arcinst165_t.js
+      - name: A menu's rows with no key have no key's pill (1.6.5, track A2 item 21)
+        run: node iso/qt/shell2/menukbd165_t.js
       - name: File Explorer's Undo puts what it made in the Trash, asking first if it changed (1.6.4, track A2 item 5)
         run: node iso/qt/shell2/xundo164_t.js
       - name: Names in the account's home on the disk keep the case typed (1.6.4, track A2 item 15)
@@ -144,3 +148,5 @@ jobs:
         run: DISPLAY=:91 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/webkit/arctree165_ci.py ./rudolf-webkit
       - name: Install from the archive on the Lite desktop, the steps Chromium takes (1.6.5, track A2 item 12)
         run: DISPLAY=:91 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/webkit/arcinst165_ci.py ./rudolf-webkit
+      - name: A menu's rows with no key have no key's pill on the Lite desktop, the steps Chromium takes (1.6.5, track A2 item 21)
+        run: DISPLAY=:91 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/webkit/menukbd165_ci.py ./rudolf-webkit

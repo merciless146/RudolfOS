@@ -34,6 +34,8 @@ jobs:
         run: mkdir -p out/sm && NODE_PATH=$PWD/node_modules SAME_SCRIPT=smscroll164_t.js SAME_PORT=8746 SAME_DSP=:93 sh iso/qt/native/same_t.sh $PWD/out/sm
       - name: "keybeh_t.js: the keyboard, unchanged"
         run: mkdir -p out/kb && NODE_PATH=$PWD/node_modules SAME_SCRIPT=keybeh_t.js SAME_PORT=8741 SAME_DSP=:88 sh iso/qt/native/same_t.sh $PWD/out/kb
+      - name: "The menus against Chromium's, a row with no key without a pill (1.6.5, track A2 item 21: same_t.sh's menus)"
+        run: mkdir -p out/ctx && NODE_PATH=$PWD/node_modules SAME_PORT=8747 SAME_DSP=:94 sh iso/qt/native/same_t.sh $PWD/out/ctx desk-menu,file-menu,app-menu,tbm-bar,tbm-start,tbm-win
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: menus163, retention-days: 7, path: out}
