@@ -102,6 +102,9 @@ try:
         m = re.search(r'took ok (\S+) (\S+)', o); return round(float(m[2]) - float(m[1]), 1) if m else None
     def again():   # the native desktop started again (the session starts it), as after an update or a fault of its own
         return sh("rm -f /tmp/nstate; P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); kill $P0; sleep 3; kill -9 $P0 2>/dev/null; sleep 1; for i in $(seq 1 90); do grep '^compositor' /tmp/nstate 2>/dev/null | grep -qv ' -$' && break; sleep 2; done; grep '^screen\\|^compositor' /tmp/nstate; grep compositor /run/rudolf/native-desktop.log | tail -4", 260)
+    # (from 2026122901 on the release's own rudolf-native has the switch too, and it runs first at each start, before this one takes its place: another program, so
+    #  it took the note of a failure for one from before an update and forgot it. Root's file has it stop before it reads the note; native() takes the file away)
+    leave = lambda: sh(': > /persist/etc/rudolf-nocomp; sync', 30, False)
     def native(tag, word=''):   # the computer started, the native desktop with the stand-in in it
         global vm, g, sh, SW, SH
         vm, g, up = boot(tag, word); sh = lambda c, t=60, show=True: run(g, c, t, show)
@@ -109,7 +112,7 @@ try:
         sh("for i in $(seq 1 60); do pgrep -f 'rudolf-native [-]-rudolf-kiosk' >/dev/null && break; sleep 3; done; sleep 10; cat /run/rudolf/desktop-engine; cat /etc/rudolf/cmdline; "
            "FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q K165COMP && FX=$d; done; mkdir -p /tmp/fx /tmp/rnd; mount -o ro $FX /tmp/fx; cp /tmp/fx/rudolf-native /tmp/rnd/; mount --bind /tmp/fx/rn /usr/bin/rudolf-native; "
            "[ -e /home/rudolf/compstand ] || { echo ok > /home/rudolf/compstand; chown rudolf /home/rudolf/compstand; }", 240)
-        again(); st = state()
+        sh("rm -f /persist/etc/rudolf-nocomp", 20, False); again(); st = state()
         if not st_get(st, 'screen'): raise RuntimeError('no state from the native desktop (' + tag + ')')
         SW, SH = [int(x) for x in st_get(st, 'screen').split()]
         return st
@@ -148,10 +151,10 @@ try:
     t = comp('0 crash', 15, 'crash'); ok(f'4. a crash: drawn without it within 5 s ({t} s)', t is not None and t <= 5, state()[:300]); time.sleep(2); im = pic('after-crash')
     ok('4b. ...the desktop on the screen, the same process, the same window, its words', words(im) > 60 and not green(im) and lit(im) > .3 and cl() == w0 and pid() == p0, (im.getpixel((5, 5)), lit(im), cl(), w0, pid(), p0))
     h = health(); ok("5. rudolfd's health log says it in plain words", "the desktop's compositor was turned off: it ended by a fault. The desktop draws without it, and nothing was closed" in h, h)
-    o = file(); ok("6. the state is the desktop user's own file", re.search(r'^comp1 o 1 1 crash ', o, re.M) and re.search(r'-rw-r--r-- .*rudolf.* rudolf', o), o); tell('ok'); sh('sync', 30, False); vm.stop(); time.sleep(3)
+    o = file(); ok("6. the state is the desktop user's own file", re.search(r'^comp1 o 1 1 crash ', o, re.M) and re.search(r'-rw-r--r-- .*rudolf.* rudolf', o), o); tell('ok'); leave(); vm.stop(); time.sleep(3)
     # ---- the next start of the computer, and the one after
     native('n2'); st = state(); im = pic('next-start'); ok('7. the next start: off', st_get(st, 'compositor') == '0 crash' and not green(im) and lit(im) > .5, st[:300]); time.sleep(3); h = health(); ok('7b. ...and the health log says why', 'is off at this start: last time it ended by a fault' in h, h)
-    file(); sh('sync', 30, False); vm.stop(); time.sleep(3)
+    file(); leave(); vm.stop(); time.sleep(3)
     native('n3'); t = comp('1 ok', 40); im = pic('tried-again'); ok('8. the start after it: tried again by itself, and right', t is not None and green(im), state()[:300]); ok('8b. signed in', signin(), state()[:300]); time.sleep(15)
     # ---- it hangs over the lock screen
     g.q.at(SW * .6, SH * .6, 'left', SW, SH); time.sleep(1); g.q.key('meta_l', 'l'); time.sleep(6); st = state(); im = pic('locked-with'); ok('9. locked, drawn by the stand-in', st_get(st, 'locked') == '1' and green(im), st[:300])
