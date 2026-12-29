@@ -73,6 +73,8 @@ Every change, newest first, for those who build and check Rudolf OS.
   given back to the X server: no picture of it is kept, nothing of it is copied, and its drawing wakes nobody. A notification, the volume or another small window of the desktop's own over it leaves it so; a menu, the Start menu or
   another program's window takes it back until it has gone. Each monitor by itself. The desktop says which windows (`comp_full`); while locked there are none. What Fade, Zoom, shadows and see-through need from
   it comes in later pull requests. Tests: comp165full_t.sh (19), comp165_q.py on the beta in QEMU, comp165_out.sh 3.
+- **Quick settings on Native are as tall as in Chromium mode** (rudolf-native.c fl_line). Their last row was a pixel short: ⏻ comes from FreeSerif, whose own line gap Chromium adds to the
+  line, and Native took the emoji font for every button. The height is taken from the fonts the words really come from now. comppics165_t.js a2/popup-text, red on every branch (3.9 % dark, 5.2 % light; 0.3 and 0.4 now).
 - **Shadows of another workspace's windows** (rudolf-native.c frames_shadow): with one monitor, the shadow of a window on a workspace not shown was drawn on the wallpaper all the same. comp165full_t.sh 6.
 - **The desktop's icons are given by the desktop's own pages only** (`desktop/oneapp59.js` oaCatalog). On Native, Oracle's window is a page of the desktop in a
   Chromium with a storage of its own; 2.5 s after signing in it gave rudolfd its own list (desktop/apps), without the shortcuts the account added and without
