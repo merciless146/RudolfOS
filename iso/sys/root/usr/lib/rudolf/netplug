@@ -6,12 +6,26 @@
 #                           an address (udhcpc) as cables present at start-up do; when it goes, its udhcpc stops.
 #                           The desktop is told ("dev {"t":"net",...}" in /run/rudolf/events).
 #   netplug boot            every wired adapter there at start-up (rudolf-init), then the data counter every minute
+#                           (1.6.5: a USB one only once it is allowed: below)
 #   netplug kind IF         usbmodem, phone, iphone, usb (a USB Ethernet dongle), ethernet, wifi or virtual
 #   netplug key IF          the connection's name for its settings: wifi:NETWORK, or if:MAC
 #   netplug is IF           1 when the connection is metered, else 0
 #   netplug set IF on|off|auto   metered by hand (kept per network), or back to automatic
 #   netplug state           JSON: the connection in use (the default route), metered or not and why, data used
 #   netplug tick            adds what metered connections sent and received since the last tick to this month's total
+#
+# 1.6.5 (docs/plan-1.6.5.md Part 22; the owner, 2026-12-28): a network adapter plugged in by USB (a dongle, a dock's, a phone's
+# tethering, a modem) is asked about once, and carries nothing before the answer is yes: its link stays down, so it gets
+# no address and no IPv6, while the device itself (a phone's photos, a dock's other ports) works. Held it is still listed
+# (File Explorer's sidebar), where an administrator can allow it or take that back. At the sign-in screen nobody can
+# answer, so a new one waits there; one allowed before works. Adapters there at the first start with this are kept as
+# allowed. The answer is kept per device: vendor, product, serial, and the hardware address (not a phone's: it makes a
+# new one each time), so it is a question, not a proof: a device can say it is another one.
+#   netplug adapters        every wired adapter as JSON, and the one that waits for an answer ("ask")
+#   netplug allow DEV | deny DEV      the answer (DEV: the USB device's name, 1-2; or the adapter's, for local)
+#   netplug local DEV | nolocal DEV   without internet, it may be used for its own devices, or no longer (udhcpc.sh)
+#   netplug held IF | localok IF      0 when it is so
+# Kept in /persist/etc/rudolf-adapters ("ID yes|no|local-yes|local-no NAME"; "#on": the first start is over).
 #
 # Metered automatically: cellular modems and tethered phones (by their USB driver), and Wi-Fi or USB networks whose
 # DHCP server says so (Android's hotspots send ANDROID_METERED, option 43; udhcpc.sh notes it). By hand: Settings ›
@@ -23,6 +37,7 @@ SYS=${RUDOLF_SYS:-/sys}; RUN=${RUDOLF_RUN:-/run/rudolf}; ETC=${RUDOLF_ETC:-/pers
 CONF=$ETC/rudolf-metered; USE=$VAR/netusage
 mkdir -p "$RUN/metered" "$RUN/netcount" "$RUN/udhcpc" 2>/dev/null
 
+KEPT=$ETC/rudolf-adapters; HELD=$RUN/netheld; PROCNET=${RUDOLF_PROCNET:-/proc/sys/net}
 clean() { tr -d '"\\\000-\037' | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-64; }
 drv() { d=$(readlink "$SYS/class/net/$1/device/driver" 2>/dev/null); echo "${d##*/}"; }
 kind() {
@@ -59,6 +74,55 @@ used() { [ -f "$USE" ] && awk -v m="$(month)" -v k="$1" '$1==m && $2==k {t+=$3} 
 name() { # a USB adapter's maker and product, for "USB modem: MiFi 7730L"
 	u=$(readlink -f "$SYS/class/net/$1/device" 2>/dev/null); while [ -n "$u" ] && [ "$u" != / ]; do
 		[ -f "$u/product" ] && { p=$(clean < "$u/product"); [ -n "$p" ] && { echo "$p"; return; }; }; u=${u%/*}; done; }
+# the USB device an adapter is part of (1-2, 3-1.4), or nothing
+usbdev() { u=$(readlink -f "$SYS/class/net/$1/device" 2>/dev/null); while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/idVendor" ] && { echo "${u##*/}"; return 0; }; u=${u%/*}; done; return 1; }
+uval() { tr -d '\n' < "$SYS/bus/usb/devices/$1/$2" 2>/dev/null; }
+ident() {
+	d=$(usbdev "$1") || { echo "mac:$(cat "$SYS/class/net/$1/address" 2>/dev/null | tr -cd '0-9a-f:')"; return; }
+	i="$(uval "$d" idVendor):$(uval "$d" idProduct):$(uval "$d" serial | tr -cd '0-9A-Za-z._-' | cut -c1-64)"
+	case "$(kind "$1")" in phone|iphone|usbmodem) ;; *) i="$i:$(cat "$SYS/class/net/$1/address" 2>/dev/null | tr -cd '0-9a-f')";; esac; echo "$i"; }
+said() { [ -f "$KEPT" ] && awk -v i="$1" -v k="$2" '$1==i && $2 ~ "^" k "(yes|no)$" {v=$2} END {sub("^" k, "", v); print v}' "$KEPT"; }   # ID "" | local-
+say() { (   # ID yes|no|local-yes|local-no NAME
+	flock 8 2>/dev/null; mkdir -p "$ETC"; case "$2" in local-*) c='^local-';; *) c='^(yes|no)$';; esac
+	{ [ -f "$KEPT" ] && awk -v i="$1" -v c="$c" '!($1==i && $2 ~ c)' "$KEPT"; echo "$1 $2 $(echo "$3" | clean)"; } > "$KEPT.new" && mv "$KEPT.new" "$KEPT"
+	) 8>"$RUN/adapters.lock"; }
+first() { ! grep -qx '#on' "$KEPT" 2>/dev/null; }   # (the first start with this is not over: what is there is kept as allowed)
+held() { [ -e "$HELD/$1" ]; }
+let() { rm -f "${HELD:?}/${1:?}"; }
+hold() { mkdir -p "$HELD"; echo "$2" > "$HELD/$1"; [ -n "$RUDOLF_NOUP" ] && { echo "=$1" >> "$RUN/up.log"; return; }
+	ip link set "$1" down; [ -w "$PROCNET/ipv6/conf/$1/disable_ipv6" ] && echo 1 > "$PROCNET/ipv6/conf/$1/disable_ipv6"; true; }
+# 0: this adapter may be used (a built-in one, or a USB one that is allowed); else it is held
+may() {
+	d=$(usbdev "$1") || return 0; id=$(ident "$1"); a=$(said "$id" "")
+	[ -z "$a" ] && first && { say "$id" yes "$(name "$1")"; a=yes; }
+	[ "$a" = yes ] && { let "$1"; return 0; }
+	hold "$1" "$d"; return 1; }
+start() { mmif "$1" && return 0; dhcp_up "$1"; }
+askusb() { [ -d "$RUN" ] && echo "usb {\"a\":\"$1\",\"net\":true,\"dev\":\"$2\"}" >> "$RUN/events"; }
+# the adapters of the device DEV (a USB device's name, or an adapter's own)
+of() { for x in "$SYS"/class/net/*; do x=${x##*/}; wired "$x" || continue; { [ "$x" = "$1" ] || [ "$(usbdev "$x")" = "$1" ]; } && echo "$x"; done; }
+off() { dhcp_down "$1"; [ -n "$RUDOLF_NOUP" ] || interface=$1 sh /usr/lib/rudolf/udhcpc.sh deconfig; }
+answer() {   # DEV allow|deny|local|nolocal
+	n=0
+	for i in $(of "$1"); do n=1; id=$(ident "$i"); nm=$(name "$i")
+		case "$2" in
+		allow) usbdev "$i" >/dev/null || continue; say "$id" yes "$nm"; held "$i" || continue; let "$i"
+			[ -w "$PROCNET/ipv6/conf/$i/disable_ipv6" ] && echo 0 > "$PROCNET/ipv6/conf/$i/disable_ipv6"; start "$i" ;;
+		deny) usbdev "$i" >/dev/null || continue; say "$id" no "$nm"; held "$i" && continue; off "$i"; hold "$i" "$1" ;;
+		local|nolocal) if [ "$2" = local ]; then say "$id" local-yes "$nm"; else say "$id" local-no "$nm"; fi
+			held "$i" || { off "$i"; start "$i"; } ;;
+		esac
+	done
+	[ $n = 1 ] || { echo "that adapter is not plugged in" >&2; return 1; }
+	case "$2" in allow) askusb in "$1"; echo allowed;; deny) askusb denied "$1"; echo "not allowed";; *) echo "$2";; esac; }
+yn() { if "$@"; then echo true; else echo false; fi; }
+adapters() {
+	c=; ask=null; printf '{"ok":true,"adapters":['
+	for x in "$SYS"/class/net/*; do i=${x##*/}; wired "$i" || continue; d=$(usbdev "$i"); id=$(ident "$i"); a=$(said "$id" ""); mk=; [ -n "$d" ] && mk=$(uval "$d" manufacturer | clean) || a=builtin
+		o=$(printf '{"dev":"%s","if":"%s","usb":%s,"id":"%s","name":"%s","maker":"%s","kind":"%s","mac":"%s","allowed":"%s","held":%s,"local":%s,"internet":%s}' "${d:-$i}" "$i" "$(yn [ -n "$d" ])" \
+			"$id" "$(name "$i")" "$mk" "$(kind "$i")" "$(cat "$x/address" 2>/dev/null | clean)" "${a:-new}" "$(yn held "$i")" "$(yn [ "$(said "$id" local-)" = yes ])" "$(yn [ ! -e "$RUN/nointernet/$i" ])")
+		printf '%s%s' "$c" "$o"; c=,; [ "$ask" = null ] && [ -z "$a" ] && held "$i" && ask=$o
+	done; printf '],"ask":%s}\n' "$ask"; }
 event() { [ -d "$RUN" ] && echo "dev $1" >> "$RUN/events"; }
 # 1.6.4 (docs/plan-1.6.4.md Part 16, item 5; the owner's ThinkPad, 2026-12-20: two udhcpc for each of its Ethernet ports,
 # with no cable in either): one udhcpc an adapter. At start-up both "netplug boot" and udev's "add" for the same adapter
@@ -95,9 +159,11 @@ plug() {
 	i=${INTERFACE:-$MDEV}; case "$i" in ""|*/*|lo) return;; esac
 	case "$ACTION" in
 	add) wired "$i" || return 0; k=$(kind "$i"); n=$(name "$i")
-		mmif "$i" || dhcp_up "$i"
+		may "$i" || { u=$(cat "$HELD/$i"); [ -n "$(said "$(ident "$i")" "")" ] || askusb ask "$u"; askusb held "$u"; return 0; }   # (1.6.5: it waits)
+		start "$i"
 		event "{\"a\":\"add\",\"t\":\"net\",\"if\":\"$i\",\"kind\":\"$k\",\"name\":\"$n\",\"metered\":$( [ "$(is "$i")" = 1 ] && echo true || echo false)}";;
-	remove) [ -e "$RUN/udhcpc/$i.pid" ] || [ -n "$RUDOLF_NOUP" ] || return 0
+	remove) held "$i" && { u=$(cat "$HELD/$i"); let "$i"; askusb denied "$u"; return 0; }   # (its question goes with it)
+		[ -e "$RUN/udhcpc/$i.pid" ] || [ -n "$RUDOLF_NOUP" ] || return 0
 		dhcp_down "$i"; event "{\"a\":\"remove\",\"t\":\"net\",\"if\":\"$i\"}";;
 	esac
 }
@@ -132,12 +198,18 @@ setm() {
 }
 case "$1" in
 "") plug;;
-boot) sleep 1; for d in "$SYS"/class/net/*; do i=${d##*/}; wired "$i" && ! mmif "$i" && dhcp_up "$i"; done
+boot) sleep 1; for d in "$SYS"/class/net/*; do i=${d##*/}; wired "$i" && may "$i" && start "$i"; done
 	[ -n "$RUDOLF_NOUP" ] && exit 0
+	# (1.6.5: the first start with this is over a minute from now: a slow adapter is there by then)
+	first && ( sleep 60; flock 8; first && { mkdir -p "$ETC"; echo '#on' >> "$KEPT"; } ) 8>"$RUN/adapters.lock" &
 	( while sleep 60; do tick; done ) &;;
 kind|key|is|auto|name) [ -n "$2" ] && "$1" "$2";;
 set) setm "$2" "$3";;
+adapters) adapters;;
+allow|deny|local|nolocal) case "$2" in ""|*[!0-9A-Za-z._-]*|-*) echo "bad device" >&2; exit 2;; esac; answer "$2" "$1";;
+held) held "$2";;
+localok) [ "$(said "$(ident "$2")" local-)" = yes ];;
 state) state;;
 tick) tick;;
-*) echo "usage: netplug [boot|kind IF|key IF|is IF|set IF on|off|auto|state|tick]" >&2; exit 2;;
+*) echo "usage: netplug [boot|kind IF|key IF|is IF|set IF on|off|auto|state|tick|adapters|allow DEV|deny DEV|local DEV|nolocal DEV]" >&2; exit 2;;
 esac
