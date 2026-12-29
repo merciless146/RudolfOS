@@ -1083,6 +1083,8 @@ async function runTheme(theme) {
         const detail = {chromium: M.std ? M.std.an : {err: M.stdErr || 'missing'}, native: natRes ? natRes.an : {err}, natPic: natRes && natRes.framePic};
         report('A3', base, stdOK && natOK, null, detail, stdOK, true);   // (the same; with the compositor each has to pass)
         console.log(`  A3 ${seq}: Chromium ${stdOK ? 'ok' : 'BAD'} (${M.std && M.std.an ? M.std.an.frames : '?'} frames, ${M.std && M.std.an ? M.std.an.counts : ''}); Native ${natOK ? 'ok' : 'BAD'} (${natRes && natRes.an ? natRes.an.frames : '?'} frames, ${natRes && natRes.an ? JSON.stringify(natRes.an.counts) : ''}${natRes && natRes.an && natRes.an.nbad ? ', bad ' + natRes.an.nbad : ''})`);
+        if (natRes && natRes.an && natRes.an.nbad) console.log('    wrong: ' + JSON.stringify(natRes.an.bad.slice(0, 5)));
+        if (COMP) { try { console.log('    the compositor so far: ' + fs.readFileSync(path.join(D, 'state.comp'), 'utf8').trim()) } catch (e) {} }   // (late: a change that took too long; empty: painted before a window had drawn)
       }
       await nClean(S);
     }
