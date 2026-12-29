@@ -39,12 +39,14 @@ tail -n +$((ML + 1)) /run/rudolf/memguard.log | tail -4 | sed 's/^/guard: /'; pk
 # the release's memory guard, or "this", this tree's in its place
 FILL = r'''#!/bin/sh
 GUARD=$1; K=/tmp/kload; o() { awk '$1=="oom_kill"{print $2}' /proc/vmstat; }; desk() { pgrep -f '^/tmp/rnm/rudolf-native [-]-rudolf-kiosk' | head -1; }
-umount /usr/bin/rudolf-memguard 2>/dev/null; [ $GUARD = this ] && mount --bind /tmp/fx/rudolf-memguard /usr/bin/rudolf-memguard
-pkill -f "^$K"; for p in $(pgrep -f '^rudolf-memguard'); do kill $p; done; D=$(desk); echo 0 > /proc/$D/oom_score_adj; sleep 12
+pkill -f "^$K"; G=/usr/bin/rudolf-memguard; [ -e /tmp/guard.release ] || cp $G /tmp/guard.release; cp /tmp/fx/rudolf-memguard /tmp/guard.this 2>/dev/null; chmod 755 /tmp/guard.*
+mount --bind /tmp/guard.$([ $GUARD = this ] && echo this || echo release) $G   # (over the last one: that is in use and cannot be taken off)
+D=$(desk); echo 0 > /proc/$D/oom_score_adj; for p in $(pgrep -f '^rudolf-memguard'); do kill $p; done; sleep 12
+cmp -s /proc/$(pgrep -f '^rudolf-memguard' | head -1)/exe /tmp/guard.$([ $GUARD = this ] && echo this || echo release) && R=yes || R=NO; P=$(cat /proc/$D/oom_score_adj)
 who() { for p in $(cat /sys/fs/cgroup/desktop/cgroup.procs); do echo "$(cat /proc/$p/comm):$(cat /proc/$p/oom_score_adj):$(awk '/^VmRSS|^VmSwap/{s+=$2} END{print int(s/1024)}' /proc/$p/status)MB"; done | sort | tr '\n' ' '; }
 echo "who guard=$GUARD $(who)"; dmesg -c > /dev/null; A=$(o); n=0
 while [ $n -lt 200 ] && [ $(($(o) - A)) -lt 6 ] && [ "$(desk)" = "$D" ]; do (setsid sh -c "echo 0 > /proc/self/oom_score_adj; exec $K tabs 40" >/dev/null 2>&1 </dev/null &); n=$((n+1)); sleep 1; done
-sleep 3; echo "fill guard=$GUARD programs=$n ended=$(($(o) - A)) desktop=$([ "$(desk)" = "$D" ] && echo kept || echo LOST) which=$(dmesg | sed -n 's/.*Killed process [0-9]* (\([^)]*\)).*/\1/p' | tr '\n' ',')"
+sleep 3; echo "fill guard=$GUARD guard_right=$R desktop_place=$P programs=$n ended=$(($(o) - A)) desktop=$([ "$(desk)" = "$D" ] && echo kept || echo LOST) which=$(dmesg | sed -n 's/.*Killed process [0-9]* (\([^)]*\)).*/\1/p' | tr '\n' ',')"
 dmesg | grep 'Killed process' | cut -c1-230 | sed 's/^/  /'; pkill -f "^$K"; sleep 45; echo "who after $(who)"; echo turn-is-over
 '''
 def esc(a): return a.replace('"', '\\"')   # (inside a double-quoted shell variable, read again by eval)

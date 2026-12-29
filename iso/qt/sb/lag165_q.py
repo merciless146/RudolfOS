@@ -274,6 +274,7 @@ try:
         for guard in os.environ.get('LAG165_FILL', '').split(): o = M165.detached(sh, f'sh /tmp/fx/fill {guard}', 600, out); out(o[-4000:]); NUM['fill'] += re.findall(r'^fill .*$', o, re.M)
         out(M165.HEAD); [out(M165.line(d)) for d in sorted(NUM['memory'], key=lambda d: (d['way'], d['turn']))]; [out(x) for x in NUM['fill']]
         F = lambda g: [x for x in NUM['fill'] if f'guard={g} ' in x]
+        if F('before'): ok("15a. each turn ran with the memory guard it names", all('guard_right=yes' in x for x in NUM['fill']) and all('desktop_place=-800' in x for x in F('this')), NUM['fill'])
         if F('this'): ok("15. with this tree's memory guard, the memory used up by programs smaller than the desktop: they are ended, never the desktop", all('desktop=kept' in x and 'ended=0' not in x for x in F('this')), NUM['fill'])
         if NUM['memory']: ok('14. every way measured every turn, the desktop still there and nothing ended', len(NUM['memory']) and all(len(d['cases']) == 6 and all(c['n'] for c in d['cases'].values()) and d['stalls'].get('oom') == '0' for d in NUM['memory']), [(d['way'], d['turn'], list(d['cases']), d['stalls']) for d in NUM['memory']])
     # ---- Part 6, item 4: with the real rudolfd, what the main thread waits for it, and what letters and drags feel of it: both builds in turns

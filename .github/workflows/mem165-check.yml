@@ -1,15 +1,18 @@
 name: Memory short
-# 1.6.5 (docs/plan-1.6.5.md Part 6, item 6; the numbers are kept in docs/latency-1.6.5.md): the native desktop while other programs use more memory
-# than there is (lag165_q.py, part "memory"; mem165.py): the newest beta's layers with this tree's session and memory start-up files, 3.4 GB. The ways are
-# compared in turns on one start of one machine. Nothing is published.
+# 1.6.5 (docs/plan-1.6.5.md Part 6, item 6; the numbers are kept in docs/latency-1.6.5.md): the native desktop when other programs use up the memory:
+#   - host: who the kernel is told to end last (memlast165_t.sh; it needs a real kernel and root), and the memory guard's older tests;
+#   - memory: the newest beta's native desktop in QEMU, 3.4 GB, filled with programs smaller than the desktop until the kernel ends some, with the
+#     release's memory guard and this tree's in turns (lag165_q.py, part "memory"; mem165.py). The same part times the desktop while the memory is
+#     short, for a change of the compressed swap against another (LAG165_WAYS, LAG165_TURNS; LAG165_KERNEL for a kernel of testkernel.sh).
+# Nothing is published.
 on:
   workflow_dispatch:
   push:
     branches: ['lag165-*']
-    paths: ['iso/qt/sb/mem165.py', '.github/workflows/mem165-check.yml']
+    paths: ['iso/qt/sb/mem165.py', 'iso/qt/host/memlast165_t.sh', '.github/workflows/mem165-check.yml']
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['iso/qt/sb/mem165.py', 'iso/sys/root/usr/lib/rudolf/memory', '.github/workflows/mem165-check.yml']
+    paths: ['iso/qt/sb/mem165.py', 'iso/qt/host/memlast165_t.sh', 'iso/sys/rudolf-memguard.c', '.github/workflows/mem165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -25,32 +28,12 @@ jobs:
         run: |
           sudo sh iso/qt/host/memlast165_t.sh
           for t in memdesk60 memapps57 memthrash58 memwarn59 memapps; do echo "== $t"; sh iso/qt/host/${t}_t.sh || exit 1; done
-  kernel:
-    if: github.event.action != 'closed'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v5
-      - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools bc flex bison libelf-dev libssl-dev kmod >/dev/null
-      - name: The kernel of this tree's kconfig.sh
-        run: |
-          git fetch -q --depth 1 origin gh-pages
-          KV=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%-rudolf}
-          EXTRA=ZRAM_BACKEND_LZ4 OUT=$PWD/kout bash iso/systools/testkernel.sh; grep -E 'ZRAM|LZ4' kout/config.txt; ls -la kout
-          echo "::notice title=Kernel::Linux $KERNEL_VERSION, $(stat -c %s kout/vmlinuz) bytes (the beta's: $(git show origin/gh-pages:beta/manifest.txt | grep -o 'vmlinuz.*' | head -1))"
-      - uses: actions/upload-artifact@v4
-        with: {name: mem165-kernel, retention-days: 3, path: "kout/vmlinuz\nkout/modules.sfs\nkout/config.txt"}
   memory:
     if: github.event.action != 'closed'
-    needs: kernel
     runs-on: ubuntu-24.04
-    strategy: {fail-fast: false, matrix: {what: [ways, used-up]}}
-    timeout-minutes: 170
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
-        with: {name: mem165-kernel, path: kernel}
       - name: Tools
         run: |
           sudo apt-get update -qq
@@ -70,13 +53,13 @@ jobs:
           git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; echo "::notice title=Memory short::release $S"
       - name: The memory short (lag165_q.py, part memory)
         run: |
-          mkdir -p run && cd run && sudo -E env SB_PARTS=$PWD/../parts QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} LAG165_FIX=$PWD/../fix LAG165_KERNEL=$PWD/../kernel \
-            LAG165_PART=memory LAG165_OVER=1300 LAG165_WAYS='zstd:zstd:0 lz4:lz4:0' LAG165_TURNS=${{ matrix.what == 'ways' && 5 || 0 }} LAG165_FILL='${{ matrix.what == 'used-up' && 'this this before before' || '' }}' python3 ../iso/qt/sb/lag165_q.py ../rel
+          mkdir -p run && cd run && sudo -E env SB_PARTS=$PWD/../parts QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} LAG165_FIX=$PWD/../fix \
+            LAG165_PART=memory LAG165_TURNS=0 LAG165_FILL='before this before this before this' python3 ../iso/qt/sb/lag165_q.py ../rel
       - if: always()
         name: The numbers
         run: |
           [ -f run/lag165.txt ] || exit 0
-          { echo '### The memory short, ${{ matrix.what }}'; echo '```'; grep -E ' (PASS|FAIL) | \| |\] fill ' run/lag165.txt | tail -40 | sed 's/^\[ *[0-9]*s\] //'; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          { echo '### The memory used up'; echo '```'; grep -E ' (PASS|FAIL) | \| |\] fill ' run/lag165.txt | tail -40 | sed 's/^\[ *[0-9]*s\] //'; echo '```'; } >> $GITHUB_STEP_SUMMARY
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: 'mem165-${{ matrix.what }}', retention-days: 30, path: "run/lag165.txt\nrun/lag165-qemu*.json\nrun/l165*/qemu.log\nrun/l165*/*.png"}
+        with: {name: 'mem165', retention-days: 30, path: "run/lag165.txt\nrun/lag165-qemu*.json\nrun/l165*/qemu.log\nrun/l165*/*.png"}
