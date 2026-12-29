@@ -67,8 +67,8 @@ const S = {stick: stick(), busy: '', post: null, log: [], status: 0, reqs: [], p
   const dlgText = () => ev(() => { const d = document.querySelector('.fdlg'); return d ? d.textContent.replace(/\s+/g, ' ').trim() : '' });
 
   /* ---- 1. File Explorer's Drives ---- */
-  const ctxItems = await ev(async () => { explorer(); await new Promise(r => setTimeout(r, 900));
-    const items = [...document.querySelectorAll('.xside .xsi')].filter(x => /CARD|COPY|DATA/.test(x.textContent));
+  const ctxItems = await ev(async () => { explorer(); let items = [];   // (until both are there: the drives come from rudolfd a moment after the window)
+    for (let i = 0; i < 100 && !(/CARD/.test(items.map(x => x.textContent)) && /DATA/.test(items.map(x => x.textContent))); i++) { await new Promise(r => setTimeout(r, 100)); items = [...document.querySelectorAll('.xside .xsi')].filter(x => /CARD|COPY|DATA/.test(x.textContent)) }
     const names = items.map(x => x.textContent.trim());
     const menu = async (el) => { document.querySelectorAll('.rctx,.ctx,.cmenu').forEach(x => x.remove());
       el.dispatchEvent(new MouseEvent('contextmenu', {clientX: 120, clientY: 200, bubbles: true, cancelable: true}));
@@ -91,7 +91,7 @@ const S = {stick: stick(), busy: '', post: null, log: [], status: 0, reqs: [], p
 
   /* ---- 4. Guest sees none of them ---- */
   const guest = await ev(async () => { USER.r = 'guest'; settings('stor'); await new Promise(r => setTimeout(r, 1200));
-    const b = document.querySelector('.f16'); explorer(); await new Promise(r => setTimeout(r, 900));
+    const b = document.querySelector('.f16'); explorer(); await new Promise(r => setTimeout(r, 0));
     const item = [...document.querySelectorAll('.xside .xsi')].find(x => /RUDOLF/.test(x.textContent));
     item && item.dispatchEvent(new MouseEvent('contextmenu', {clientX: 90, clientY: 180, bubbles: true, cancelable: true})); await new Promise(r => setTimeout(r, 120));
     const menu = /Format…/.test(document.body.innerText), g = fmtGuest();
