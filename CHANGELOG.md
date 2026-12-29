@@ -75,6 +75,16 @@ Every change, newest first, for those who build and check Rudolf OS.
   a file renamed or written here at the moment another program's change to it was being read lost that (the old name came back, the typed text was gone over); a letter finds a row
   that has an icon in a menu (cmenu); on Native a menu opened by the keyboard has its first row lit, and Home, End, Space and letters work (rudolf-native.c cm_key). A menu may be 88 % of
   the screen high (80), so File Explorer's fits at 768. Tests: `newtpl165_t.js`, `newtpl165_ci.py`, `native/newtpl165_t.js`, in xfer-check.yml.
+- **A Library package brings its add-ons along** (plan-1.6.5 Part 20; the owner, 2026-12-28, for Rifthelm's world maps, about 58 MB,
+  which would otherwise be downloaded again with every update of the game). rpk.c: a package's PKGINFO may say `with = NAME...` (at
+  most four) and an add-on's `for = NAME...`; `bring_along` installs the add-ons a package names at its install and at every
+  `rpk update`, when each side names the other, both are the Library's own (never an outside developer's, never a system package)
+  and what is brought is of kind `addon`. Each is fetched and checked as any package is. One that cannot be had does not stop its
+  package; one the person removed is not brought again until they install it (`db/NAME.declined`); it goes with the last package
+  it is for. The signed list's 12th field carries `with` (rpk-tool.py; an older rpk leaves it), `rpk status` gives it, and the App
+  Store's row says what comes along and how large it is (lib52.js). Tests: pkgwith165_t.sh 19 (9 of them fail on rpk as it was),
+  lib52_t.js 17, in pkgwith165-check.yml; pkgrename62, rpklib, devcert59 and sysext60 as before. Part 21 (an update fetches only
+  what changed) is written, not begun.
 - **A menu's rows with no key have no empty key's pill** (plan-1.6.5 Part 16, item 2; plan-1.6.4 track A2 item 21, track NF's page fault 4).
   The page's menu (`cmenu`, base_v24.html) made a `<kbd>` for every row, so a row without a key drew a small grey pill at its right and kept
   32 px of room for it; now a row has its `<kbd>` only when it has a key. Native draws the same: the desktop's own menus (rudolf-native.c

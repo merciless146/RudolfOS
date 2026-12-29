@@ -2253,6 +2253,67 @@ app, a Debian program and SuperTuxKart already, when someone starts it. What is 
 Tests: each row is shown to fail when what it guards is taken out (for item 1, 32-bit programs refused).
 **Status:** not begun. Items 1 to 3 suit Freebuff, with a review by Claude; item 4 touches the release workflow, so it is Claude's.
 
+### Part 20. A package brings its add-ons along (the owner, 2026-12-28: "Do the first now")
+Rifthelm's 3,072 world maps are about 58 MB, and the Library's packages are fetched whole: inside the game's package they would be
+sent again with every update of the game, several times a day. Shown the two ways out, the owner chose both: this one now, and
+Part 21 later. The maps become a package of their own, an add-on, which the game's package brings along.
+1. **`with` and `for`** (rpk.c, rpk-tool.py). A package's PKGINFO may say `with = NAME...` (at most four): the add-ons installed
+   with it. Each of those says `for = NAME...` in its own signed PKGINFO: the packages it belongs to. Both sides must name the
+   other, both must be the Library's own (a Library key; never an outside developer's certificate, never a system package), and
+   what is brought is of kind `addon` only: files the desktop serves, never a program. It is fetched and checked exactly as any
+   package is (the signed list's SHA-256, the signature, a revocation); nothing about those checks changes.
+2. **When.** At the package's install; at every `rpk update` for a package whose add-on is not there (named only since a newer
+   version, or not to be had the first time). An add-on that cannot be had never stops its package: it is tried again at the next
+   update. Its own updates are its own, as any package's.
+3. **Taken away.** An add-on the person removes while its package is installed is not brought again (a mark in `db/`), until they
+   install it themselves. It goes when the last installed package it is for is removed.
+4. **Said before the download.** The signed list carries `with` in a 12th field (after the 11th, `replaces`, which may be empty;
+   an older rpk reads the fields it knows and leaves the rest), `rpk status` gives it, and the App Store's row says "2.5 MB
+   download, and Rifthelm's world maps (58 MB) with it".
+5. **An older Rudolf OS** ignores both keys: there the add-on is one more row in the App Store, to be got by hand, and a package
+   must work without its add-on (Rifthelm draws its worlds as before when it has no maps).
+
+Tests: `iso/qt/host/pkgwith165_t.sh` (19, with throwaway keys; ten pass and nine fail on rpk as it was), `lib52_t.js` 17, and
+the rules that were there (`pkgrename62_t.sh`, `rpklib_t.sh`, `devcert59_t.sh`, `sysext60_t.sh`) unchanged. In a workflow of its
+own (`pkgwith165-check.yml`).
+**Status: built** (2026-12-28, the PR of branch `pkg165-with`), items 1 to 5. **A fresh Claude session should review it before the
+merge** (rpk installs packages: `bring_along`, `remove_pkg`, the `install` and `update` commands). The Library's side (the maps'
+package, `with` in Rifthelm's PKGINFO) is a pull request of rudolfos-library. Not tried on a real computer.
+
+### Part 21. An update fetches only what changed (the owner, 2026-12-28: "write the second one … as a later part of 1.6.5's plan")
+Later in 1.6.5, after Part 20, and not begun. Today rpk fetches a package's whole image at every update (`fetch`: one `wget` of
+the file), however little of it changed. The aim: an update of a Library package downloads only the parts of the new image that
+the installed one does not have, **and what is installed is the very file the Library published**, so that every check stays as it
+is.
+1. **Measured first.** On the Library's own history (Rifthelm's last twenty versions, a spelling dictionary, Quake): how much of
+   each new image is already in the one before, by the method of item 2, at block sizes of 2, 4 and 8 KB. `rpk-tool.py` packs with
+   `mksquashfs -comp xz -b 128K`, each file's blocks compressed by themselves, so an unchanged file should come out as the same
+   bytes, moved; small files packed together and the image's tables will not. If two builds of the same files do not give the same
+   image (time stamps, the order of files, the packer's version), that is mended in `rpk-tool.py` first. The numbers decide
+   whether the part is worth building, and go into this plan.
+2. **How.** Beside each package the Library publishes a small file of check sums of the new image's blocks (a weak rolling sum and
+   a strong one for each, as zsync does). rpk runs the rolling sum over the image it has (`store/NAME.rpk`), takes every block
+   found there from the disk, and fetches the rest with HTTP range requests; then the whole is put together in `pkg/tmp`.
+3. **Nothing is trusted that was not before.** The file of sums is a hint and is not signed: the assembled image must have the
+   SHA-256 of the signed list and carry the signature, checked by the same code as a whole download (`install_file`), or it is
+   thrown away and the package fetched whole, as today. So a wrong or hostile hint costs a download and nothing else. The hint's
+   size, the number of ranges and the assembled size are bounded by the signed list's size for the package before anything is
+   written.
+4. **Whole whenever in doubt:** no hint, a server that does not answer range requests, a first install, an installed image that
+   does not verify, a hint that would save less than a tenth, any error on the way.
+5. **The Library's side:** `publish.sh` makes the hints; the list need not change. An older Rudolf OS never asks for them.
+6. **Said to the person:** the App Store's Update row gives the size that will really be downloaded, when it is known.
+7. **Not in this part:** Rudolf OS's own updates (`rudolf-update` has its own way for the system's image, plan-1.6.2), system
+   extensions, and Debian's packages.
+
+Tests: a local web server with and without range requests; the result the same file to the byte as a whole download in every case;
+an update stopped halfway and begun again; a hint that lies (wrong sums, wrong sizes, ranges past the end, a huge count); the
+installed image damaged; a disk that fills; the time and memory on a slow computer with a 60 MB image. Each shown to fail when what
+it guards is taken out.
+**Status:** not begun. rpk and its checks are Claude's; a fresh Claude session reviews it before the merge. **For the owner to
+decide after item 1:** whether the saving is worth it once the maps are a package of their own (Part 20), since Rifthelm's own
+package is then about 3 MB.
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner
