@@ -1482,6 +1482,7 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
    the rename); the page's Trash list put together with what other windows wrote (`xsame165.js` trMerge). The test to pass: the steps of `iso/qt/shell2/xsame165_steps.js`.
+   From Part 22 (2026-12-28): Network adapters in the sidebar between Phones and Network, its menu and the details (`desktop/netadapt165.js`, `net/adapters`).
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
    measured 2026-12-24 (run 51634926278): 53 of 79, the hostile cases 16 of 16. The goal stays 90 % and every hostile case.
 5. **Game controllers** (track C2; 1.6.4 Part 28): 4d (rumble), 4h (the three engines measured, the NES's, SNES's and Genesis' rewind
@@ -2294,6 +2295,20 @@ it guards is taken out.
 **Status:** not begun. rpk and its checks are Claude's; a fresh Claude session reviews it before the merge. **For the owner to
 decide after item 1:** whether the saving is worth it once the maps are a package of their own (Part 20), since Rifthelm's own
 package is then about 3 MB.
+### Part 22. A hostile network adapter (the owner, 2026-12-28: "Is Rudolf vulnerable to LAN turtle attacks?")
+A LAN Turtle is a USB network adapter with a computer in it. It cannot get into Rudolf OS, and nothing plugged in while the screen is locked is let in; plugged in while someone was signed in, it was used without a word. The
+owner's answers to the four questions, 2026-12-28:
+- **Every new adapter asks**, and a refused one is still recognised and shown in File Explorer, where an administrator can allow it: right-click, its details, a box to tick.
+- **At the sign-in screen a new one always waits.**
+- **A wired connection without internet** (a cable to a printer) reaches its own devices **only after it is approved**.
+- **1.6.5 first, then a 1.6.4 repair** once it has been tried on the owner's computers.
+1. **Built** (branch netadapt165): the question, File Explorer's Network adapters and details, the trial, the widest believable network, the VPN's rules. How: CHANGELOG 1.6.5 in detail, and the heads of `netplug`, `udhcpc.sh`,
+   `rudolfd-netadapt.inc` and `netadapt165.js`. An adapter there at the first start with this is kept as allowed: an update never takes a computer off its network.
+2. **To do after the owner's test: the 1.6.4 repair** (iso/stable-fix/1.6.4): `udhcpc.sh`'s and `rudolf-vpn.c`'s parts; the question itself stays in 1.6.5.
+3. **What it does not do, said plainly:** the answer is kept per device, and a device can say it is another one; an adapter that is allowed and has internet carries the traffic, so HTTPS and a VPN with its kill switch are what
+   protect it there; a device in the cable between the computer and the wall is not seen. An OpenVPN tunnel uses routes, not rules: a public range up to /16 of the local network's still goes round it. A USB Wi-Fi adapter is not
+   asked about (it joins nothing by itself). An allowed network can still announce a wide IPv6 range as its own.
+4. **Open:** the same details for a refused keyboard; the words in the other languages; the approval for a wired connection without internet in Settings › Network too (it is in File Explorer; rudolf-settings is near its size limit).
 
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order

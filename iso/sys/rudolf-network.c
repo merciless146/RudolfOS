@@ -28,6 +28,8 @@
  *   network hotspot start               the request (name, password, band: one a line, at most 200 bytes) on standard
  *                                       input, written to a file of root's for /usr/lib/rudolf/hotspot start FILE
  *   network metered-state               /usr/lib/rudolf/netplug state
+ *   network adapters                    /usr/lib/rudolf/netplug adapters (1.6.5: docs/plan-1.6.5.md Part 22)
+ *   network adapter allow|deny|local|nolocal DEV   the same script's; dhcp and static refuse an adapter it holds
  *   network metered IF on|off|auto      /usr/lib/rudolf/netplug set IF on|off|auto
  *
  * IF: an adapter's name, letters, digits and - _ . : (as rudolfd checks it), at most 16; for wifi it may be empty
@@ -120,6 +122,12 @@ static int if_real(const char *s)
 	if (!if_ok(s, 16) || *s == '-' || strchr(s, ':') || !strcmp(s, ".") || !strcmp(s, "..")) return 0;
 	char p[PATH_MAX]; snprintf(p, sizeof p, "%s/class/net/%s", SYSFS, s); return !access(p, F_OK);
 }
+/* 1.6.5 (docs/plan-1.6.5.md Part 22): a USB adapter that waits for its answer (netplug) is set up by nobody */
+static int if_held(const char *s)
+{
+	char p[PATH_MAX]; snprintf(p, sizeof p, "%s/netheld/%s", RUNDIR, s); if (access(p, F_OK)) return 0;
+	fprintf(stderr, "this adapter is not allowed to use the network\n"); return 1;
+}
 static int chars_ok(const char *s, size_t max, const char *chars) { size_t n = s ? strlen(s) : 0; return n <= max && strspn(s, chars) == n; }
 /* the request on standard input (1 to max bytes) into a new file of root's, 0600 (an old one removed first) */
 static int req_file(const char *path, size_t max)
@@ -185,7 +193,7 @@ static int wifi(int n, char **a)
 
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: network wifi|wifi-link|dhcp|static|firewall|hotspot|metered-state|metered ...\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: network wifi|wifi-link|dhcp|static|firewall|hotspot|metered-state|metered|adapters|adapter ...\n"); return 2; }
 	const char *op = argv[1]; int n = argc - 2; char **a = argv + 2;
 	if (!strcmp(op, "wifi")) return wifi(n, a);
 	if (!strcmp(op, "wifi-link")) {
@@ -197,12 +205,14 @@ int main(int argc, char **argv)
 	}
 	if (!strcmp(op, "dhcp")) {
 		if (n != 1 || !if_real(a[0])) return refuse("an adapter that is not one", n ? a[0] : "");
+		if (if_held(a[0])) return 1;
 		char sc[PATH_MAX]; snprintf(sc, sizeof sc, "%s/udhcpc.sh", LIB);
 		char *s1[] = { "ip", "link", "set", a[0], "up", NULL }; run_prog(s1, -2, -2);
 		char *s2[] = { "udhcpc", "-i", a[0], "-n", "-q", "-t", "5", "-O", "43", "-s", sc, NULL }; return run_prog(s2, -2, -2);
 	}
 	if (!strcmp(op, "static")) {
 		if (n != 4 || !if_real(a[0])) return refuse("an adapter that is not one", n ? a[0] : "");
+		if (if_held(a[0])) return 1;
 		if (!*a[1] || !chars_ok(a[1], 63, "0123456789./") || !chars_ok(a[2], 63, "0123456789.") || !chars_ok(a[3], 63, "0123456789.")) return refuse("an address that is not one", a[1]);
 		char *s1[] = { "ip", "addr", "flush", "dev", a[0], NULL }, *s2[] = { "ip", "addr", "add", a[1], "dev", a[0], NULL }, *s3[] = { "ip", "link", "set", a[0], "up", NULL };
 		char *s4[] = { "ip", "route", "replace", "default", "via", a[2], NULL };
@@ -245,6 +255,15 @@ int main(int argc, char **argv)
 	if (!strcmp(op, "metered")) {
 		if (n != 2 || !if_ok(a[0], 15) || (strcmp(a[1], "on") && strcmp(a[1], "off") && strcmp(a[1], "auto"))) return refuse("a metered setting that is not one", n ? a[0] : "");
 		char *s[] = { "set", a[0], a[1], NULL }; return exec_lib("netplug", s);
+	}
+	/* 1.6.5 (docs/plan-1.6.5.md Part 22): the wired adapters, and an administrator's answer about one (rudolfd asked for it) */
+	if (!strcmp(op, "adapters")) {
+		if (n) return refuse("arguments for adapters", a[0]);
+		char *s[] = { "adapters", NULL }; return exec_lib("netplug", s);
+	}
+	if (!strcmp(op, "adapter")) {
+		if (n != 2 || (strcmp(a[0], "allow") && strcmp(a[0], "deny") && strcmp(a[0], "local") && strcmp(a[0], "nolocal")) || !if_ok(a[1], 31) || strchr(a[1], ':') || *a[1] == '-') return refuse("an adapter's answer that is not one", n ? a[0] : "");
+		char *s[] = { a[0], a[1], NULL }; return exec_lib("netplug", s);
 	}
 	return refuse("an unknown action", op);
 }
