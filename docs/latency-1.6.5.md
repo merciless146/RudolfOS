@@ -273,6 +273,7 @@ one after another until the kernel had ended some (at about 130); the desktop to
 
 (Six of the 12 were meant to be this guard's turns; in the other six the test had failed to put the release's guard back, which was seen by the desktop's place among what is ended last, -800, on
 record for all 12. They count for this guard and not against the release's. Run 52443669931 is the third.)
+- **Once more, by the check in its final form** (run of #1656, `mem165-check.yml`): lost in 3 turns of 3 with the release's guard, kept in 3 of 3 with this one.
 - **Kept.** It costs nothing: one number per process, set by the guard's round of every 5 s. A page's process can still be ended, and then its window is empty until it is opened again.
 
 **USB autosuspend: looked at, nothing to change for keyboards and mice on a cable or a receiver.** Linux leaves them on unless something asks otherwise, no script of Rudolf OS's does, and of
