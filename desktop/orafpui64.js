@@ -25,6 +25,11 @@ function oraFpMenu(row, o) {
   row(m == 'off' ? 'Turn fingerprinting protection on for this site' : 'Turn fingerprinting protection off for this site', () => {
     oraFpSiteOff(o.u, m != 'off'); const t = o.t; if (t && t.rt) rtCmd(t.rt, 'reload'); if (o.sync) o.sync() }, 'ofps');
 }
+/* the choice for every site, kept at once (Settings' and, 1.6.5, the setup's: oobe65.js) */
+function oraFpPick(k) {
+  const x = oraFpSet(); x.m = k; oraFpSave(x);
+  try { logEvt('sys', `${USER ? USER.n : 'Someone'} set Oracle's fingerprinting protection to ${ORA_FP_WORDS[k][0].replace(/ \(.*/, '')}`) } catch (e) {}
+}
 /* Settings › Oracle › Fingerprinting */
 function oraFpPanel(c) {
   const box = document.createElement('div'); box.className = 'ofpbox'; c.appendChild(box);
@@ -34,8 +39,7 @@ function oraFpPanel(c) {
     box.append(h('div', 'A website can recognise this computer by how it draws and what it measures (its fingerprint), even without cookies. Pages loaded again use the change; Tor windows always look the same.', 'msg'));
     for (const k of ['std', 'strict', 'off']) {
       const d = h('div'), lb = h('label'), r = h('input'); r.type = 'radio'; r.name = 'ofpm'; r.value = k; r.className = 'ofpm-' + k; r.checked = o.m == k;
-      r.onchange = () => { if (!r.checked) return; const x = oraFpSet(); x.m = k; oraFpSave(x);
-        try { logEvt('sys', `${USER ? USER.n : 'Someone'} set Oracle's fingerprinting protection to ${ORA_FP_WORDS[k][0].replace(/ \(.*/, '')}`) } catch (e) {} };
+      r.onchange = () => { if (r.checked) oraFpPick(k) };
       lb.append(r, ' ' + ORA_FP_WORDS[k][0]); d.append(lb); box.append(d, h('div', ORA_FP_WORDS[k][1], 'msg'));
     }
     box.append(h('div', 'Sites where it is off (from the menu beside the address):', 'msg ofpt'));
