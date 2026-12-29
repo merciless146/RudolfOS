@@ -421,7 +421,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   box.ondragleave=e=>{if(!box.contains(e.relatedTarget))box.classList.remove('xdt')};
   box.ondrop=e=>{e.preventDefault();box.classList.remove('xdt');if(e.dataTransfer.files&&e.dataTransfer.files.length&&!FC.drag&&!FC.dragR)return uploadFiles([...e.dataTransfer.files]);if(!into()){FC.drag=FC.dragR=null;return}
    const rr=FC.dragR,it=FC.drag;FC.drag=null;FC.dragR=null;if(rr&&rr.items&&rr.items.length)return xferR(rr,{s:'C',p:pn.path},xMode(e,rr));if(it&&it.length&&pkey(it[0].slice(0,-1))!=pkey(pn.path))xfer(it,pn.path,xCopy(e)?'copy':'cut')};
-  box.onkeydown=e=>keys(e,pn);return box}
+  box.onkeydown=e=>keys(e,pn);box.__menuAt=()=>taMenuAt(pn,box);return box}
  function markSel(){const pn=P();panesEl.querySelectorAll('.xc.act [data-k],.xpanes:not(.split) [data-k]').forEach(r=>XK.state(pn,r,r.dataset.k));updPrev();updStat();XB.sync();
   if(W.__xpk&&W.__xpk.sync)W.__xpk.sync()}   /* (1.6.3 Part 22: a chooser's Open follows the selection) */
  /* (1.6.5, track A2 item 8) a pane drawn in part (xbig165.js): its place kept across a redraw of the same folder; a row brought into view
@@ -544,7 +544,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  async function doDeskCopy(){const s=selPaths(),d=node(homePath('DESKTOP'));if(!s.length||!isDir(d))return;
   if(typeof hdAll=='function')for(const p of s)if(!await hdAll(p))return say(pName(p)+' could not be read from the disk.',true);s.forEach(p=>d[uniq(d,p.at(-1))]=clone(node(p)));fsSave();EXPL.forEach(f=>f());say(s.length==1?`Copied ${pName(s[0])} to the desktop.`:`Copied ${s.length} items to the desktop.`)}
  function ctx(x,y,onItem){if(PICK)return xpickCtx(x,y,W);fcTake();if(onItem&&HK.ctx(x,y))return;if(P().remote)return rCtx(x,y,onItem);const s=selPaths(),one=s.length==1?s[0]:null,v=one&&node(one),isFile=one&&!isDir(v),pn=P();
-  const items=onItem?[['Open',()=>openIt(pn,one),!!one,{icon:'↗',key:'Enter'}],['Open with…',()=>openWith(one),!!isFile],['Open in new tab',()=>newTab(one),!!(one&&isDir(v))],['Edit in Notepad',()=>notepad(one),!!(isFile&&typeof v=='string'&&!v.startsWith('data:'))],'-',['Cut',doCut,true,{key:'Ctrl+X'}],['Copy',doCopy,true,{key:'Ctrl+C'}],['Paste',doPaste,!!FC.op,{key:'Ctrl+V'}],'-',[s.length>1?'Rename '+s.length+' items…':'Rename',doRename,s.length>0,{key:'F2'}],['Move to Trash',doDelete,true,{key:'Del'}],'-',
+  const items=onItem?[['Open',()=>openIt(pn,one),!!one,{icon:'↗',key:'Enter'}],['Open with…',()=>openWith(one),!!isFile],['Open in new tab',()=>newTab(one),!!(one&&isDir(v))],one?taRow(pn,one):null,['Edit in Notepad',()=>notepad(one),!!(isFile&&typeof v=='string'&&!v.startsWith('data:'))],'-',['Cut',doCut,true,{key:'Ctrl+X'}],['Copy',doCopy,true,{key:'Ctrl+C'}],['Paste',doPaste,!!FC.op,{key:'Ctrl+V'}],'-',[s.length>1?'Rename '+s.length+' items…':'Rename',doRename,s.length>0,{key:'F2'}],['Move to Trash',doDelete,true,{key:'Del'}],'-',
    ['Compress to ZIP',doZip],['Extract here',()=>doUnzip(one),!!(isFile&&ext(one.at(-1))=='ZIP')],XB.outRow(),XB.exportRow(),/* (1.6.4 Part 20, item 12: the HP desktop's report of 2026-12-19: "Share…" read as sharing on the network, which Rudolf OS does not do.
      It sends a copy of the selected files to an app, the desktop, a download or an e-mail; a folder is not sent: the label says both) */
    s.some(p=>!isDir(node(p)))?['Send a copy to…',doShare,true,{icon:'📤'}]:['Send a copy to… (files only, not folders)',doShare,false,{icon:'📤'}],
@@ -552,7 +552,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
    typeof btfSendItem=='function'?btfSendItem(s.filter(p=>!isDir(node(p))).map(p=>({c:p})),s.length):null,
    /* 1.5.5: a copy on the desktop (files and folders on the desktop live in the Desktop folder) */
    USER&&!pn.special&&!pn.remote&&pkey(pn.path)!=pkey(homePath('DESKTOP'))?['Copy to desktop',doDeskCopy,s.length>0,{icon:'🖥️'}]:null,[one&&isFav(one)?'Remove from favourites':'Add to favourites',()=>favToggle(one),!!one,{icon:'⭐'}],'-',['Properties',()=>fileProps(one),!!one,{key:'Alt+Enter'}]]
-   :[['New folder',()=>create(1),!pn.special],['New file',()=>create(0),!pn.special&&!pn.remote],'-',['Paste',doPaste,!!FC.op||!!pn.remote,{key:'Ctrl+V'}],XB.inRow(),XB.importRow(),XB.cloudRow(),USER&&pkey(pn.path)==pkey(homePath('DESKTOP'))&&typeof deskIconsDlg=='function'?['Desktop icons…',deskIconsDlg,true,{icon:'🖥️'}]:null,['Undo',doUndo,undo.length>0,{key:'Ctrl+Z'}],'-',['View as details',()=>{pn.view='list';draw()},true,{check:pn.view=='list'}],['View as icons',()=>{pn.view='icons';draw()},true,{check:pn.view=='icons'}],['View as thumbnails',()=>{pn.view='thumbs';draw()},true,{check:pn.view=='thumbs'}],pn.view=='list'?xlcItem():null,HK.item(),'-',
+   :[['New folder',()=>create(1),!pn.special],['New file',()=>create(0),!pn.special&&!pn.remote],taRow(pn),'-',['Paste',doPaste,!!FC.op||!!pn.remote,{key:'Ctrl+V'}],XB.inRow(),XB.importRow(),XB.cloudRow(),USER&&pkey(pn.path)==pkey(homePath('DESKTOP'))&&typeof deskIconsDlg=='function'?['Desktop icons…',deskIconsDlg,true,{icon:'🖥️'}]:null,['Undo',doUndo,undo.length>0,{key:'Ctrl+Z'}],'-',['View as details',()=>{pn.view='list';draw()},true,{check:pn.view=='list'}],['View as icons',()=>{pn.view='icons';draw()},true,{check:pn.view=='icons'}],['View as thumbnails',()=>{pn.view='thumbs';draw()},true,{check:pn.view=='thumbs'}],pn.view=='list'?xlcItem():null,HK.item(),'-',
    ...XSORTS.map(([k,l])=>['Sort by '+l.toLowerCase(),()=>sortTo(pn,k,k==pn.sk?pn.sd:(k=='date'||k=='size'?-1:1)),!pn.special&&!pn.remote,{check:pn.sk==k}]),GR.item(x,y),
    [pn.sd>0?'Descending order':'Ascending order',()=>sortTo(pn,pn.sk,-pn.sd),!pn.special&&!pn.remote],
    ['Folders first',()=>{svj('bd95xfold:'+uid(),!xfoldFirst());draw()},true,{check:xfoldFirst()}],
@@ -636,7 +636,7 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
    box.ondragleave=e=>{if(!box.contains(e.relatedTarget))box.classList.remove('xdt')};
    box.ondrop=e=>{e.preventDefault();box.classList.remove('xdt');if(ro){FC.drag=FC.dragR=null;return say(pn.remote.label+' is read-only: nothing can be put there.',true)}
     if(e.dataTransfer.files&&e.dataTransfer.files.length&&!FC.drag&&!FC.dragR)return remoteUploadFiles(pn,[...e.dataTransfer.files]);rDrop(e,{s:'R',path:here,remote:pn.remote},pn)};
-   box.onkeydown=e=>rKeys(e,pn);XK.sync(pn);pn.rBad=null;XB.sync();
+   box.onkeydown=e=>rKeys(e,pn);box.__menuAt=()=>taMenuAt(pn,box);XK.sync(pn);pn.rBad=null;XB.sync();
    if(pn.msg){say(pn.msg,pn.msgBad);pn.msg=null;W.__rHold={at:here,t:Date.now()+6000}}else if(!(W.__rHold&&W.__rHold.at==here&&Date.now()<W.__rHold.t))rStat(pn)}catch(e){   /* (a line just said is kept a moment: the folder read again meanwhile, a live update's, does not overwrite it) */pn.rBad=pn.remote&&pn.remote.path;XB.sync();box.replaceChildren();const d=document.createElement('div');d.className='xempty';d.textContent='Could not read the drive: '+e.message;box.appendChild(d)}}
  /* 1.6.1: a drive's pane, as C:'s: its selection, menu, keys, Delete, Properties */
  const rInfo=r=>({dev:r.dev,root:r.root,path:r.path,label:r.label,ro:!!r.ro&&!r.hid,hid:r.hid});
@@ -657,11 +657,11 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  function rDrop(e,dest,pn){const rr=FC.dragR,it=FC.drag;FC.drag=null;FC.dragR=null;
   if(rr&&rr.items&&rr.items.length)return xferR(rr,dest,xMode(e,rr));if(it&&it.length)return xferCR(it,dest,xCopy(e)?'copy':'cut')}
  function rCtx(x,y,onItem){if(onItem&&HK.ctx(x,y))return;const pn=P(),c=rCur(pn),one=c.length==1?c[0]:null,ro=!!pn.remote.ro,clip=!!(FC.op&&((FC.r&&FC.r.items.length)||(FC.items&&FC.items.length)));
-  const items=onItem?[['Open',()=>{const tr=panesEl.querySelector(`tr[data-k="${CSS.escape('R:'+one.name)}"]`);tr&&tr.ondblclick()},!!one,{icon:'↗',key:'Enter'}],'-',
+  const items=onItem?[['Open',()=>{const tr=panesEl.querySelector(`tr[data-k="${CSS.escape('R:'+one.name)}"]`);tr&&tr.ondblclick()},!!one,{icon:'↗',key:'Enter'}],one?taRow(pn,one):null,'-',
     ['Cut',doCut,!ro&&c.length>0,{key:'Ctrl+X'}],['Copy',doCopy,c.length>0,{key:'Ctrl+C'}],['Paste',doPaste,!ro&&clip,{key:'Ctrl+V'}],'-',['Delete',()=>rDelete(pn),!ro&&c.length>0,{key:'Del'}],'-',
     ['Copy into Rudolf OS',()=>remoteImport(pn,c),c.length>0,{icon:'⬇'}],ro?null:['Copy to another drive…',()=>{if(typeof driveCopyDlg=='function')driveCopyDlg(pn.remote,c)},c.length>0,{icon:'📋'}],
     typeof btfSendItem=='function'?btfSendItem(c.filter(i=>!i.dir).map(i=>({path:pn.remote.path.replace(/\/$/,'')+'/'+i.name})),c.length):null,'-',['Properties',()=>rProps(pn,one),!!one,{key:'Alt+Enter'}]]
-   :[['Paste',doPaste,!ro&&clip,{key:'Ctrl+V'}],['New folder',()=>remoteMkdir(pn),!ro],'-',['Refresh',()=>{XS.stale();draw()},true,{key:'F5'}],xlcItem(),['Properties',()=>rProps(pn,null),true]];
+   :[['Paste',doPaste,!ro&&clip,{key:'Ctrl+V'}],['New folder',()=>remoteMkdir(pn),!ro],taRow(pn),'-',['Refresh',()=>{XS.stale();draw()},true,{key:'F5'}],xlcItem(),['Properties',()=>rProps(pn,null),true]];
   cmenu(x,y,items,{title:onItem?(c.length>1?c.length+' items':(one||{}).name||''):pn.remote.label})}
  function rKeys(e,pn){if(e.target.tagName=='INPUT')return;if(XK.keys(e,pn)){e.preventDefault();return}const k=e.key,cm=e.ctrlKey||e.metaKey,items=(pn.rItems||[]).filter(i=>!i.bad);
   if(cm&&k.toLowerCase()=='a'){pn.sel=new Set(items.map(i=>'R:'+i.name));rMark(pn)}else if(cm&&k.toLowerCase()=='c')doCopy();else if(cm&&k.toLowerCase()=='x')doCut();else if(cm&&k.toLowerCase()=='v')doPaste();else if(cm&&k.toLowerCase()=='z')doUndo();   /* (1.6.4 Part 20, item 5: a Move to the Trash undone here too) */

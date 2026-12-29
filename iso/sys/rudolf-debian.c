@@ -9,7 +9,8 @@
  *   rudolf-debian start | stop              the namespaces' first process (started by any command on demand)
  *   rudolf-debian run [--root] [--cwd D] [--log FILE] [--bg] [--nonet] [--only D] -- CMD ARGS...   (--nonet: no network;
  *                                           1.6.1 --only D: nothing of the person's but the folder D, for Blitzen's programs)
- *   rudolf-debian pty ID [--root]           terminal server on /run/rudolf/term/ID.sock (see below)
+ *   rudolf-debian pty ID [--root] [--cwd D] terminal server on /run/rudolf/term/ID.sock (see below); its shell starts in the
+ *                                           folder D, Debian's name for it (1.6.5)
  *   rudolf-debian apps                      launchers of installed graphical apps (JSON)
  *   rudolf-debian launch APP-ID             start one of them as the user
  *   rudolf-debian update                    apt-get update + upgrade (as Debian's root)
@@ -880,7 +881,7 @@ static void term_end_all(const char *id)
 	for (int i = 0; i < 30; i++) { struct timespec ts = {0, 100000000}; nanosleep(&ts, NULL); if (!term_signal(id, 0)) return; }
 	term_signal(id, SIGKILL);
 }
-static int cmd_pty(const char *id, int root)
+static int cmd_pty(const char *id, int root, const char *cwd)
 {
 	for (const char *c = id; *c; c++) if (!isalnum((unsigned char)*c)) die("bad terminal id");
 	if (strlen(id) > 32) die("bad terminal id");
@@ -896,7 +897,7 @@ static int cmd_pty(const char *id, int root)
 	setsid(); int nul = open("/dev/null", O_RDWR); dup2(nul, 0); dup2(nul, 1); dup2(nul, 2);
 	/* the terminal itself is made inside the sandbox, so programs there see their own /dev/pts */
 	int sv[2]; if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv)) _exit(1);
-	pid_t sh = enter(root, NULL);
+	pid_t sh = enter(root, cwd);
 	if (!sh) {
 		close(sv[0]);
 		int m = posix_openpt(O_RDWR | O_NOCTTY); if (m < 0 || grantpt(m) || unlockpt(m)) _exit(1);
@@ -913,6 +914,10 @@ static int cmd_pty(const char *id, int root)
 		struct winsize ws = {30, 100, 0, 0}; ioctl(0, TIOCSWINSZ, &ws);
 		setenv("RUDOLF_TERM", id, 1);   /* (1.6.3: this tab's mark, inherited by all it starts: term_end_all) */
 		if (!root && !access("/etc/motd", R_OK)) { char *t = slurp("/etc/motd", NULL); if (t) { if (write(1, t, strlen(t)) < 0) {} free(t); } }
+		/* 1.6.5 (docs/plan-1.6.5.md Part 18, item 9: File Explorer's Open in Terminal): the folder is only ever given to chdir(), as the user,
+		   inside Debian; one that is not there any more, or not to be opened, is said (without its name, which could hold anything), and
+		   the shell starts in the home folder, where enter() left it */
+		if (cwd && chdir(cwd)) { if (dprintf(1, "The folder could not be opened here (%s), so the terminal starts in your home folder.\n", strerror(errno)) < 0) {} }
 		execl("/bin/bash", "-bash", NULL); _exit(127);
 	}
 	close(sv[1]);
@@ -2115,7 +2120,13 @@ int main(int argc, char **argv)
 	}
 	if (!strcmp(c, "stop")) { stop(); return 0; }
 	if (!strcmp(c, "run")) return cmd_run(argc - 2, argv + 2);
-	if (!strcmp(c, "pty")) { if (argc < 3) die("pty ID"); return cmd_pty(argv[2], argc > 3 && !strcmp(argv[3], "--root")); }
+	if (!strcmp(c, "pty")) {
+		if (argc < 3) die("pty ID");
+		int rt = 0; const char *cwd = NULL;
+		for (int i = 3; i < argc; i++) if (!strcmp(argv[i], "--root")) rt = 1; else if (!strcmp(argv[i], "--cwd") && i + 1 < argc) cwd = argv[++i]; else die("pty ID [--root] [--cwd D]");
+		if (cwd && *cwd != '/') die("the folder is not a whole path");
+		return cmd_pty(argv[2], rt, cwd);
+	}
 	if (!strcmp(c, "apps")) return cmd_apps();
 	if (!strcmp(c, "launch")) { if (argc < 3) die("launch APP-ID [FILE]"); return cmd_launch(argv[2], argc > 3 ? argv[3] : NULL); }
 	if (!strcmp(c, "check")) { if (argc < 3) die("check APP-ID"); return cmd_check(argv[2]); }   /* 1.6.4: is its program there */

@@ -206,7 +206,7 @@ function hidKit(W,A){const {P,say}=A,on=()=>!A.pick&&hidOn();
   hidChanged(dirs);say(bad.length?'Not put back: '+bad.join('; '):T_('Undone.'),!!bad.length)}
  /* the menu of hidden files (one or several, in the home's folder or in a hidden one) */
  function ctx(x,y){const pn=P(),all=picked(pn);if(!all.length)return false;const one=all.length==1&&pn.sel.size==1?all[0]:null,n=pn.sel.size;
-  cmenu(x,y,[['Open',()=>open(pn,one),!!one,{icon:'↗',key:'Enter'}],'-',['Cut',()=>run('cut'),true,{key:'Ctrl+X'}],['Copy',()=>run('copy'),true,{key:'Ctrl+C'}],'-',[T_('Rename'),()=>run('rename'),!!one,{key:'F2'}],[T_('Move to Trash'),()=>run('trash'),true,{key:'Del'}],'-',['Properties',()=>prop(pn,one),!!one,{key:'Alt+Enter'}]],{title:one?one.name:n+' items'});return true}
+  cmenu(x,y,[['Open',()=>open(pn,one),!!one,{icon:'↗',key:'Enter'}],one&&one.dir&&!one.to&&!one.bad?taItem({d:place(pn,one)}):null,'-',['Cut',()=>run('cut'),true,{key:'Ctrl+X'}],['Copy',()=>run('copy'),true,{key:'Ctrl+C'}],'-',[T_('Rename'),()=>run('rename'),!!one,{key:'F2'}],[T_('Move to Trash'),()=>run('trash'),true,{key:'Del'}],'-',['Properties',()=>prop(pn,one),!!one,{key:'Alt+Enter'}]],{title:one?one.name:n+' items'});return true}
  /* ---- the switch */
  function toggle(){if(A.pick||!hidCan())return;const o=!hidOn();svj(hidK(),o);if(!o)A.tabs().forEach(t=>t.panes.forEach(pn=>{if(pn.remote&&pn.remote.hid)A.go(pn,pn.remote.from)}));EXPL.forEach(f=>f());say(T_(o?'Hidden files are shown. Ctrl+H hides them again.':'Hidden files are not shown.'))}
  const item=()=>A.pick||!hidCan()?null:[T_('Show hidden files'),toggle,true,{check:hidOn(),key:'Ctrl+H'}];
