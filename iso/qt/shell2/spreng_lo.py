@@ -19,7 +19,12 @@ KNOWN = [
     (r'^=PERCENTRANK(\.INC|\.EXC)?\(', 'cut to the digits asked for (0.555 on Microsoft\'s page); LibreOffice rounds up'), (r'^=MODE\(', 'of equally common values the first in the list (learn.microsoft.com/en-us/answers/questions/4809904); LibreOffice gives the smallest'),
     (r'^=FREQUENCY\((A1:A\d+,B1:B\d|\{1,2,2,3\})', 'a limit given twice counts at its first place; LibreOffice at its last'), (r'^=FREQUENCY\(.*H1:H3', 'an empty list (Microsoft); LibreOffice has an error'), (r'^=POISSON(\.DIST)?\(\d+,0,', 'only a mean below 0 is an error'),
     (r'^=TINV\(0\.999999|1E10|^=LOG10\(T\.INV', 'LibreOffice loses digits at such ends (scipy and closed forms agree with what is worked out)'), (r'^=LINEST\((F1:F4,A1:B4|\{0,0\})', 'a column that says nothing new is 0 (Microsoft); LibreOffice has an error'), (r'^=SLOPE\(A1:A4,\{', 'a row against a column of as many numbers'),
-    (r'^=(GEOMEAN\(1,0|EXPON\.DIST\(-1)', 'an impossible number is #NUM!'), (r'^=SKEW\(0\.1', 'numbers all the same have no spread; LibreOffice shows what rounding left'), (r'^=Z\.TEST\(5,5,2', 'one number is enough where sigma is given')]
+    (r'^=(GEOMEAN\(1,0|EXPON\.DIST\(-1)', 'an impossible number is #NUM!'), (r'^=SKEW\(0\.1', 'numbers all the same have no spread; LibreOffice shows what rounding left'), (r'^=Z\.TEST\(5,5,2', 'one number is enough where sigma is given'),
+    # item 7. A third part says for which of LibreOffice's answers the reason holds
+    (r'^=(IRR|RATE)\(', 'LibreOffice finds no rate or one of -100 % and below, where there is one', lambda g: str(g).startswith('#') or g <= -.9999999), (r'^=IRR\(\{-100,110\},-1\)', 'a guess of -100 % is no rate'),
+    (r'^=IPMT\(0\.25,(59|60),60,', 'LibreOffice loses digits at the end of a long loan (exact fractions agree with what is worked out)', lambda g: abs(g + 9000.0137831) < 1e-6 or abs(g + 5000.0076491) < 1e-6),
+    (r'^=XIRR\(A1:A5,B1:B5\)$', 'one payment and one return 93 days earlier: (20154/5051)^(365/93)-1 is 227.40', lambda g: abs(g - 186.88135) < 1e-4), (r'^=XIRR\(\{-5;6\},F1:F2\)|^=XNPV\(0\.1,\{TRUE', 'a text or TRUE is no date and no payment (Microsoft)'), (r'^=PMT\(0\.1,100000,', 'LibreOffice runs out of numbers'),
+    (r'^=EFFECT\(0,', '#NUM! (Microsoft)'), (r'^=SYD\(100,10,5,(6|0)\)|^=VDB\(100,10,0,', 'no such year'), (r'^=VDB\(.*,,TRUE\)', 'LibreOffice does not take a factor left out')]
 STATS = 7278  # from here on (item 6) another error than ours is no difference: LibreOffice says #VALUE! for most of Excel's #NUM!, #N/A and #DIV/0!
 rows_of = lambda w: w['m'] if isinstance(w, dict) and 'm' in w else [[w]]
 cases = []
@@ -53,7 +58,7 @@ with tempfile.TemporaryDirectory() as d:
                     if not (abs(got - w) <= 1e-9 * max(1, abs(w)) if isinstance(w, (int, float)) and isinstance(got, (int, float)) else (got or '') == w): same = False; break
                 if not same: break
             if same: continue
-            why = next((k[1] for k in KNOWN if re.search(k[0], f)), None)
+            why = next((k[1] for k in KNOWN if re.search(k[0], f) and (len(k) < 3 or k[2](got))), None)
             if why: known += 1
             else: bad += 1; print('DIFFERS', i, f, 'worked out:', w, 'LibreOffice:', got, json.dumps(cells)[:200])
 print(f'{len(cases) - bad - known} of {len(cases)} as LibreOffice gives them, {known} known to differ, {bad} not known'); sys.exit(1 if bad else 0)

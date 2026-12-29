@@ -506,6 +506,82 @@ for f, w in [('SLOPE(A1:A4,C1:C4)', DIV), ('SLOPE(A1:A4,B1:B3)', NA), ('SLOPE(A1
              ('T.TEST(A1:A4,B1:B3,2,1)', NA), ('T.TEST(A1:A4,B1:B4,3,1)', NUMB), ('T.TEST(A1:A4,B1:B4,1,4)', NUMB), ('T.TEST(A1:A4,B1:B4,"x",1)', VALU), ('T.TEST(A1:A4,A1:A4,2,1)', DIV), ('T.TEST(A1:A4,A1:A4,2,2)', 1), ('T.TEST(A1:A1,B1:B1,2,2)', DIV), ('Z.TEST(H1:H3,1)', NA), ('Z.TEST(C1:C4,1)', DIV), ('Z.TEST(5,5)', DIV), ('Z.TEST(5,5,2)', .5), ('Z.TEST(A1:A4,2.5,0)', NUMB), ('CONFIDENCE.NORM(0,1,5)', NUMB), ('CONFIDENCE.NORM(0.05,0,5)', NUMB), ('CONFIDENCE.NORM(0.05,1,0.9)', NUMB), ('CONFIDENCE.T(0.05,1,1)', DIV),
              ('LET(r,LINEST(A1:A4,B1:B4),INDEX(r,1)*10)', 5), ('BYCOL(A1:B4,DEVSQ)', M([[5, 20]])), ('MAP({1,2},LAMBDA(z,ROUND(NORM.S.DIST(z,TRUE),4)))', M([[.8413, .9772]]))]:
     if w is not None: add('=' + f, w, E6)
+# ---- item 7: money. The rules: Microsoft's pages for CUMIPMT, CUMPRINC, PPMT, XIRR, XNPV, MIRR, IRR, EFFECT, NOMINAL, RRI, PDURATION, DOLLARDE, DB, DDB, VDB and SYD, whose
+# examples ("MS") are here; IPMT's page could not be read. Loans are paid off here month by month and depreciation is taken year by year, in exact fractions (the
+# engine has closed forms); rates are found by halving with 60 digits (the engine goes by Newton's way first) ----
+import decimal
+random.seed(17007)
+Dc = decimal.Decimal; decimal.getcontext().prec = 60
+def loan(r, n, pv, fv, t):  # exact: [(interest, principal)] of each payment, and the payment
+    r, pv, fv = Fr(str(r)), Fr(str(pv)), Fr(str(fv)); a = lambda p: owed_end(p)
+    def owed_end(p):
+        b = pv
+        for k in range(n):
+            b = (b + p) * (1 + r) if t else b * (1 + r) + p
+        return b
+    e0, e1 = owed_end(Fr(0)), owed_end(Fr(1)); p = (-fv - e0) / (e1 - e0); b, o = pv, []   # what is owed at the end is -fv, and it grows straight with p
+    for k in range(n):
+        i = Fr(0) if t and k == 0 else -b * r if not t else -(b * r)
+        o.append((i, p - i)); b += p - i
+    return p, o
+for _ in range(60):
+    r = random.choice([0, .005, .0075, .01, .08, .1, .25, -.01, round(random.uniform(0, .03), 4)]); n = random.choice([1, 2, 7, 12, 24, 60, 120]); pv = random.choice([1000, 125000, -5000, 8000.5]); fv = random.choice([0, 0, 0, -500, 2500]); t = random.choice([0, 0, 1])
+    p, o = loan(r, n, pv, fv, t); tail = f',{fv},{t}' if fv or t else ''; add(f'=PMT({r},{n},{pv}{tail})', float(p))
+    for k in {1, n, random.randint(1, n), max(1, n - 1)}: add(f'=IPMT({r},{k},{n},{pv}{tail})', float(o[k - 1][0])); add(f'=PPMT({r},{k},{n},{pv}{tail})', float(o[k - 1][1]))
+    if r > 0 and pv > 0:
+        p, o = loan(r, n, pv, 0, t); a_, b_ = sorted([random.randint(1, n), random.randint(1, n)]); add(f'=CUMIPMT({r},{n},{pv},{a_},{b_},{t})', float(sum(x[0] for x in o[a_ - 1:b_]))); add(f'=CUMPRINC({r},{n},{pv},{a_},{b_},{t})', float(sum(x[1] for x in o[a_ - 1:b_])))
+        add(f'=ROUND(SUM(IPMT({r},SEQUENCE({n}),{n},{pv},0,{t}))-CUMIPMT({r},{n},{pv},1,{n},{t}),6)', 0)
+    q = 1 + Fr(str(r)); m = random.randint(-300, -1); add(f'=FV({r},{n},{m},{pv},{t})', -float(Fr(str(pv)) * q ** n + m * sum(q ** (k + t) for k in range(n)))); add(f'=PV({r},{n},{m},{fv},{t})', -float((fv + m * sum(q ** (k + t) for k in range(n))) / q ** n))
+def root(f, lo, hi):  # f changes its sign once between the two
+    lo, hi = Dc(lo), Dc(hi); s = f(lo) > 0; assert s != (f(hi) > 0)
+    for _ in range(180):
+        m = (lo + hi) / 2; lo, hi = (m, hi) if (f(m) > 0) == s else (lo, m)
+    return float((lo + hi) / 2)
+npv = lambda v, t: lambda r: sum(Dc(str(x)) * (1 + r) ** -Dc(k) for x, k in zip(v, t))
+for i in range(60):  # one payment in and others back: one rate and no more
+    n = random.randint(1, 14); v = [-random.randint(100, 90000)] + [random.choice([0, random.randint(1, 30000), random.randint(1, 9000)]) for _ in range(n)]
+    if not any(v[1:]): v[1] = 7
+    if i % 3 == 0: v = [-x for x in v]
+    if i % 5 == 0: v = [0, 0] + v
+    c = col(0, v); r = f'A1:A{len(v)}'; w = root(npv(v, range(len(v))), '-0.9999999', 5000); add(f'=IRR({r})', w, c); add(f'=IRR({r},{random.choice([-.5, 0, .3, 2])})', w, c)
+    d0 = random.randint(36000, 47000); ds = [d0] + [d0 + random.randint(0, 2500) for _ in v[1:]]; c.update(col(1, ds)); T = [Fr(d - d0, 365) for d in ds]; q = f'B1:B{len(v)}'; t_ = [Dc(x.numerator) / Dc(x.denominator) for x in T]; u = round(random.uniform(-.3, .9), 3)
+    add(f'=XNPV({u},{r},{q})', float(npv(v, t_)(Dc(str(u)))), c)
+    if npv(v, t_)(Dc('-0.9999999')) * npv(v, t_)(Dc(5000)) < 0: add(f'=XIRR({r},{q})', root(npv(v, t_), '-0.9999999', 5000), c)
+    n1 = len(v) - 1; f_, g_ = random.choice([.05, .1, .12]), random.choice([.08, .14, .02]); P_ = sum(Fr(x) * (1 + Fr(str(g_))) ** (n1 - k) for k, x in enumerate(v) if x > 0); N_ = sum(-Fr(x) / (1 + Fr(str(f_))) ** k for k, x in enumerate(v) if x < 0); add(f'=MIRR({r},{f_},{g_})', float(P_ / N_) ** (1 / n1) - 1, c)
+for i in range(50):
+    n = random.choice([3, 12, 48, 120, 360]); pv = random.randint(500, 90000); p = -round(pv / n * random.uniform(.4, 2.5), 2); t = random.choice([0, 1]); fv = random.choice([0, 0, -round(pv * .1)])
+    f = lambda r: Dc(pv) * (1 + r) ** n + Dc(str(p)) * (1 + r * t) * (Dc(n) if not r else ((1 + r) ** n - 1) / r) + Dc(fv)
+    if t and -p >= pv: continue
+    add(f'=RATE({n},{p},{pv},{fv},{t})', root(f, '-0.999', 900)); r = round(random.uniform(.001, .2), 4); q = 1 + r; x = p * (1 + r * t) / r; k = (x - fv) / (x + pv); add(f'=NPER({r},{p},{pv},{fv},{t})', float((Dc(str(p)) * (1 + Dc(str(r)) * t) / Dc(str(r)) - fv).__truediv__(Dc(str(p)) * (1 + Dc(str(r)) * t) / Dc(str(r)) + pv).ln() / (1 + Dc(str(r))).ln()) if k > 0 else NUMB)
+    r = round(random.uniform(.001, .4), 4); k = random.choice([1, 2, 4, 12, 52, 365]); D1 = Dc(str(r)); add(f'=EFFECT({r},{k})', float((1 + D1 / k) ** k - 1)); add(f'=NOMINAL({r},{k}.9)', float(k * ((1 + D1) ** (Dc(1) / k) - 1))); add(f'=RRI({k},{pv},{-p})', float((Dc(str(-p)) / pv) ** (Dc(1) / k) - 1)); add(f'=PDURATION({r},{pv},{pv * 3})', float(Dc(3).ln() / (1 + D1).ln()))
+def vdb(v, s, l, x, y, f, keep=False):  # year by year; a part of a year has that part of its year's depreciation
+    v, s, l, x, y, f = (Fr(str(z)) for z in (v, s, l, x, y, f)); left, out, i = v, Fr(0), 0
+    while i < l:
+        d = min(left * f / l, left - s); line = (left - s) / (l - i); d = d if keep else max(d, line); out += d * max(Fr(0), min(y, Fr(i + 1)) - max(x, Fr(i))); left -= d; i += 1
+    return float(out)
+for _ in range(70):
+    v = random.randint(1000, 90000); s = random.choice([0, v // 10, v // 4, 1]); l = random.choice([3, 5, 10, 24, 120]); f = random.choice([1, 1.5, 2, 2, 3, 5]); k = random.randint(1, l); a_, b_ = sorted([random.randint(0, l), random.randint(0, l)]); c_, d_ = sorted([round(random.uniform(0, l), 2), round(random.uniform(0, l), 2)])
+    add(f'=DDB({v},{s},{l},{k},{f})', vdb(v, s, l, k - 1, k, f, True)); add(f'=VDB({v},{s},{l},{a_},{b_},{f})', vdb(v, s, l, a_, b_, f)); add(f'=VDB({v},{s},{l},{c_},{d_},{f})', vdb(v, s, l, c_, d_, f)); add(f'=VDB({v},{s},{l},{a_},{b_},{f},TRUE)', vdb(v, s, l, a_, b_, f, True)); add(f'=VDB({v},{s},{l},0,{l})', float(v - s))
+    add(f'=SYD({v},{s},{l},{k})', float(Fr((v - s) * (l - k + 1), l * (l + 1) // 2))); add(f'=SLN({v},{s},{l})', (v - s) / l)
+    m = random.randint(1, 12); r = Fr(round((1 - (s / v) ** (1 / l)) * 1000), 1000); left, o = Fr(v), []
+    for j in range(1, l + 2): dp = left * r * (m if j == 1 else 12 - m if j == l + 1 else 12) / 12; left -= dp; o.append(float(dp))
+    k = random.choice([1, 2, l, l + (m < 12)]); add(f'=DB({v},{s},{l},{k},{m})', o[k - 1])
+    w = random.randint(0, 99); f = random.choice([2, 4, 8, 16, 32, 10, 100, 64]); n = random.randint(0, f - 1); dg = 10 ** len(str(f - 1)); add(f'=DOLLARDE({float(w + Fr(n, dg))},{f})', w + n / f); add(f'=DOLLARFR({w + n / f},{f})', float(w + Fr(n, dg)))
+for f, d, w in [('CUMIPMT(0.09/12,30*12,125000,13,24,0)', 5, -11135.23213), ('CUMIPMT(0.09/12,360,125000,1,1,0)', 4, -937.5), ('CUMPRINC(0.09/12,360,125000,13,24,0)', 7, -934.1071234), ('CUMPRINC(0.09/12,360,125000,1,1,0)', 8, -68.27827118), ('PPMT(10%/12,1,24,2000)', 2, -75.62), ('PPMT(8%,10,10,200000)', 2, -27598.05), ('XIRR({-10000,2750,4250,3250,2750},{39448,39508,39751,39859,39904},0.1)', 8, .37336253), ('XNPV(0.09,{-10000,2750,4250,3250,2750},{39448,39508,39751,39859,39904})', 2, 2086.65),
+                ('MIRR({-120000,39000,30000,21000,37000,46000},10%,12%)', 2, .13), ('MIRR({-120000,39000,30000,21000},10%,12%)', 2, -.05), ('MIRR({-120000,39000,30000,21000,37000,46000},10%,14%)', 2, .13), ('IRR({-70000,12000,15000,18000,21000})', 3, -.021), ('IRR({-70000,12000,15000,18000,21000,26000})', 3, .087), ('IRR({-70000,12000,15000},-10%)', 3, -.444), ('EFFECT(0.0525,4)', 7, .0535427), ('NOMINAL(0.053543,4)', 8, .05250032), ('RRI(96,10000,11000)', 7, .0009933), ('PDURATION(2.5%,2000,2200)', 2, 3.86), ('PDURATION(0.025/12,1000,1200)', 1, 87.6), ('DOLLARDE(1.02,16)', 6, 1.125), ('DOLLARDE(1.1,32)', 6, 1.3125),
+                ('DDB(2400,300,3650,1)', 2, 1.32), ('DDB(2400,300,120,1,2)', 2, 40), ('DDB(2400,300,10,1,2)', 2, 480), ('DDB(2400,300,10,2,1.5)', 2, 306), ('DDB(2400,300,10,10)', 2, 22.12), ('VDB(2400,300,3650,0,1)', 2, 1.32), ('VDB(2400,300,120,0,1)', 2, 40), ('VDB(2400,300,10,0,1)', 2, 480), ('VDB(2400,300,120,6,18)', 2, 396.31), ('VDB(2400,300,120,6,18,1.5)', 2, 311.81), ('VDB(2400,300,10,0,0.875,1.5)', 2, 315), ('SYD(30000,7500,10,1)', 2, 4090.91), ('SYD(30000,7500,10,10)', 2, 409.09)] + [(f'DB(1000000,100000,6,{i + 1},7)', 2, w) for i, w in enumerate([186083.33, 259639.42, 176814.44, 120410.64, 81999.64, 55841.76, 15845.10])]: add('=' + rd(f, d), w)
+E7 = {'A1': -100, 'A3': 50, 'A4': 80, 'B1': 46000, 'B3': 46365, 'B4': 46730, 'C1': -100, 'C2': 'x', 'C3': 110, 'D1': 100, 'D2': 50, 'E1': 46000, 'E2': 45999, 'F1': 46000, 'F2': 'soon', 'G1': -100, 'G2': '=1/0', 'H1': 46000, 'H2': 46365}
+I3 = root(npv([-100, 50, 80], [0, 1, 2]), 0, 1)
+for f, w in [('IRR(D1:D2)', NUMB), ('IRR({0,0})', NUMB), ('IRR(J1:J3)', NUMB), ('IRR(A1:A4)', I3), ('IRR(C1:C3)', .1), ('IRR(G1:G2)', DIV), ('IRR({-100,110},-1)', NUMB), ('IRR({-100,110},-2)', NUMB), ('IRR({-100,230,-132})', .1), ('IRR({-100,230,-132},0.25)', .2), ('IRR({-100,10})', -.9), ('IRR({-100,1})', -.99), ('IRR({-1,3000})', 2999), ('IRR({-100,100})', 0), ('IRR({-1,1,-1})', NUMB), ('IRR({-0.000000001,0.000000002})', 1), ('IRR({-1,1E+12})', 1e12 - 1),
+             # wrong in 1.6.4 without a word: -138.5 % and -191.5 %
+             ('IRR({-70000,12000,15000})', root(npv([-70000, 12000, 15000], [0, 1, 2]), '-0.9', 1)), ('RATE(12,-1000,1000)', root(lambda r: 1000 * (1 + r) ** 12 - 1000 * ((1 + r) ** 12 - 1) / r, '0.5', 2)), ('RATE(10,-100,1000)', 0), ('RATE(10,100,1000)', NUMB), ('RATE(0,-100,1000)', NUMB), ('RATE(1,-3000,1)', 2999), ('RATE(12,-100,1000,0,0,-1)', NUMB),
+             ('XIRR(A1:A4,B1:B4)', I3), ('XIRR(A1:A3,B1:B4)', NUMB), ('XIRR(D1:D2,E1:E2)', NUMB), ('XIRR({-5;6},E1:E2)', NUMB), ('XIRR({-5;6},F1:F2)', VALU), ('XIRR(C1:C2,H1:H2)', VALU), ('XIRR(G1:G2,H1:H2)', DIV), ('XIRR(D1:D2,H1:H2)', NUMB), ('XIRR({-100;60},H1:H2)', -.4), ('XIRR({0;-100;110},{46000;46365;46730})', .1), ('XIRR({-100;110},{46000.9;46365.2})', .1), ('XIRR({-100;110},H1:H2,-1)', NUMB), ('XNPV(-1,A1:A4,B1:B4)', NUMB), ('XNPV(0,{5;7},H1:H2)', 12), ('XNPV(-0.5,{0;7},H1:H2)', 14), ('XNPV("x",A1:A4,B1:B4)', VALU), ('XNPV({0;1},{0;8},H1:H2)', M([[8], [4]])), ('XNPV(0.1,A1:A4,B1:B3)', NUMB), ('XNPV(0.1,{TRUE;1},H1:H2)', VALU),
+             ('MIRR(D1:D2,0.1,0.1)', DIV), ('MIRR({-1,-2},0.1,0.1)', DIV), ('MIRR(C1:C3,0.1,0.1)', .1), ('NPV(-1,5)', DIV), ('PMT(0.1,0,100)', NUMB), ('PMT(0.01,12,1000,0,5)', float(loan(.01, 12, 1000, 0, 1)[0])), ('PMT(0.1,100000,100)', -10), ('PMT(0.000000001,12,1200)', -(100 + 13 * 1200 * 1e-9 / 24)), ('FV(1E+300,5,1)', NUMB), ('PV(-1,3,5)', NUMB), ('NPER(0.01,-5,1000)', NUMB), ('NPER(0,0,5)', NUMB), ('NPER(0.01,0,-100,200)', math.log(2) / math.log(1.01)),
+             ('IPMT(0.1,0,5,100)', NUMB), ('IPMT(0.1,6,5,100)', NUMB), ('IPMT(0,1,5,100)', 0), ('PPMT(0,1,5,100)', -20), ('PPMT(0.1,0.5,5,100)', NUMB), ('IPMT(0.1,{1,2},2,100)', M([[-10, float(loan(.1, 2, 100, 0, 0)[1][1][0])]])), ('PPMT("x",1,5,100)', VALU), ('CUMIPMT(0,5,100,1,2,0)', NUMB), ('CUMIPMT(0.1,0,100,1,2,0)', NUMB), ('CUMIPMT(0.1,5,-100,1,2,0)', NUMB), ('CUMIPMT(0.1,5,100,0,2,0)', NUMB), ('CUMIPMT(0.1,5,100,3,2,0)', NUMB), ('CUMIPMT(0.1,5,100,1,6,0)', NUMB), ('CUMPRINC(0.1,5,100,1,2,2)', NUMB), ('CUMPRINC(0.1,5,100,1,5,1)', -100), ('CUMPRINC(0.1,5,100,1,5,0.5)', NUMB),
+             ('EFFECT(0,4)', NUMB), ('EFFECT(0.1,0.9)', NUMB), ('EFFECT("x",4)', VALU), ('NOMINAL(-0.1,4)', NUMB), ('NOMINAL(0.1,0)', NUMB), ('EFFECT(0.000000001,12)', float((1 + Dc('1e-9') / 12) ** 12 - 1)), ('RRI(0,1,2)', NUMB), ('RRI(5,0,2)', NUMB), ('RRI(5,1,-2)', NUMB), ('RRI(5,1,0)', -1), ('RRI(1,-100,-150)', .5), ('PDURATION(0,1,2)', NUMB), ('PDURATION(0.1,0,2)', NUMB), ('PDURATION(0.1,2,1)', math.log(.5) / math.log(1.1)),
+             ('DB(100,10,5,0)', NUMB), ('DB(100,10,5,7)', NUMB), ('DB(100,10,5,1,13)', NUMB), ('DB(100,10,5,1,0)', NUMB), ('DB(-1,10,5,1)', NUMB), ('DB(100,-1,5,1)', NUMB), ('DB(100,10,0,1)', NUMB), ('DB(100,0,5,1)', 100), ('DDB(100,10,5,6)', NUMB), ('DDB(100,10,5,0)', NUMB), ('DDB(100,10,5,1,0)', NUMB), ('DDB(100,10,0,1)', NUMB), ('DDB(100,10,2,1)', 90), ('DDB(100,10,2,2)', 0), ('SYD(100,10,5,6)', NUMB), ('SYD(100,10,5,0)', NUMB), ('SYD(100,10,0,1)', NUMB), ('SLN(100,10,0)', DIV), ('SYD(100,10,2,{1;2})', M([[60], [30]])),
+             ('VDB(100,10,5,2,1)', NUMB), ('VDB(100,10,5,-1,1)', NUMB), ('VDB(100,10,5,0,6)', NUMB), ('VDB(100,10,5,0,1,0)', NUMB), ('VDB(100,10,5,2,2)', 0), ('VDB(100,10,0,0,0)', NUMB), ('VDB(100,10,2.5,0,2.5)', 90), ('VDB(100,10,5,0,5,,TRUE)', 90), ('VDB(100,0,5,0,5,,TRUE)', 100 * (1 - .6 ** 5)),
+             ('DOLLARDE(1.02,-1)', NUMB), ('DOLLARDE(1.02,0.5)', DIV), ('DOLLARDE(1.02,0)', DIV), ('DOLLARDE(-1.02,16)', -1.125), ('DOLLARDE(1.5,1)', 1.5), ('DOLLARDE("x",4)', VALU), ('DOLLARFR(1.125,16.9)', 1.02), ('DOLLARFR(1.125,0)', DIV), ('MAP({1,2},LAMBDA(k,ROUND(PPMT(0.1,k,2,100),4)))', M([[-47.619, -52.381]]))]: add('=' + f, w, E7)
 os.makedirs(os.path.dirname(os.path.abspath(__file__)), exist_ok=True)
 json.dump(cases, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spreng_ref.json'), 'w'))
 print(len(cases), 'cases')

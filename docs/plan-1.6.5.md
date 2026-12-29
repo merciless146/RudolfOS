@@ -1793,7 +1793,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    `FREQUENCY`, `MODE.MULT`, `GEOMEAN`, `HARMEAN`, `TRIMMEAN`, `AVEDEV`, `DEVSQ`, `SKEW`, `KURT`, `STANDARDIZE`, `PERCENTRANK`, `PERCENTILE.EXC`, `QUARTILE.EXC`,
    `STDEVA`, `VARA`; the distributions and tests (`NORM.*`, `T.*`, `BINOM.DIST`, `POISSON.DIST`, `EXPON.DIST`, `CHISQ.TEST`, `F.TEST`, `Z.TEST`,
    `CONFIDENCE.NORM`) with their older names.
-   - **Built 2026-12-29 (branch `sheet165-stats`), waiting on the owner's merge.** All of them with their older names, and five that go with them (`COVAR`, `SKEW.P`, `STDEVPA`, `VARPA`, `CONFIDENCE.T`): 281 names.
+   - **Done 2026-12-29 (#1654, in `main` with #1657).** All of them with their older names, and five that go with them (`COVAR`, `SKEW.P`, `STDEVPA`, `VARPA`, `CONFIDENCE.T`): 281 names.
      `spreng_ref.py` has 3,025 new results: straight lines and moments in exact fractions, distributions and tests by scipy, Microsoft's examples among them. LibreOffice agrees but where `spreng_lo.py` says why.
      `sprofr_t.js`: the window, `.RSHEET`, `.xlsx` both ways. In Excel itself, on Native and Lite: not tried.
    - How: `LINEST` and those with it work by columns at right angles (`fit`), so close columns such as x, x² and x³ keep their digits; a column that says nothing new is 0, as in Excel. The chances go by
@@ -1804,8 +1804,15 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    - Not as Excel, or not known: Microsoft's pages for about half of the functions could not be read on the day (`spreng_ref.py` names those that were), so the errors of the others are from general knowledge of Excel; which of two columns that say the same becomes 0 is not
      documented (here the later one); a line that fits exactly has `#NUM!` for F; `POISSON.DIST` with a mean above about 200 million is `#NUM!`. Not built, in no item: `CHISQ.DIST`, `F.DIST`, `GAMMA`, `BETA`, `WEIBULL`, `LOGNORM`, `HYPGEOM`,
      `NEGBINOM` and the inverses of `BINOM`, `CHISQ` and `F`; the owner may add them to item 8.
-   - **Next: item 7** (money).
 7. **Money:** `IPMT`, `PPMT`, `CUMIPMT`, `CUMPRINC`, `XNPV`, `XIRR`, `MIRR`, `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `DB`, `DDB`, `SYD`, `VDB`, `DOLLARDE`.
+   - **Built 2026-12-29 (branch `sheet165-money`), waiting on the owner's merge.** All of them, and `DOLLARFR`, which undoes `DOLLARDE`: 298 names. `spreng_ref.py` has 2,116 new results: loans paid off month by month and depreciation taken
+     year by year in exact fractions, rates found by halving with 60 digits, Microsoft's examples among them. LibreOffice agrees but where `spreng_lo.py` says why. `sprofm_t.js`: the window, `.RSHEET`, `.xlsx` both ways. In Excel itself, on Native and Lite: not tried.
+   - **Mended with it, in 1.6.4 stable too, wrong numbers without a word:** `IRR` and `RATE` could give a rate below -100 % (`=IRR({-70000,12000,15000})`: -138.5 % for -44.4 %; `=RATE(12,-1000,1000)`: -191.5 % for 100.0 %), and `IRR` gave `#NUM!`
+     for a large loss and 10 % for zeros alone. How: Newton's way from the guess as before; where that fails, the nearest place where the sign changes (`rateOf`).
+   - Not as Excel, or not known: `XNPV` takes a rate below 0, where Excel is said to give `#NUM!` (mrexcel.com; Microsoft's page says nothing); `IRR` finds rates for which Excel wants a guess; Excel's `XIRR` can show 0 (2.98E-09) where it fails, not copied; a row
+     without payment and date is passed over by both. Microsoft's pages give no errors for `DB`, `DDB`, `SYD` and `VDB`, and `IPMT`'s could not be read: which error those give is from general knowledge. Not built, in no item: `ISPMT`, `FVSCHEDULE` and those for bonds
+     (`PRICE`, `YIELD`, `ACCRINT`, `DURATION`, the `COUP` and `TBILL` ones, `AMORLINC`); the owner may add them to item 8.
+   - **Next: item 8** (the rest, small).
 8. **The rest, small:** `SINH`, `COSH`, `TANH` and their inverses, `SEC`, `CSC`, `COT`; `COMBIN`, `COMBINA`, `PERMUT`, `FACTDOUBLE`, `MULTINOMIAL`, `SERIESSUM`,
    `SQRTPI`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `CEILING.PRECISE`, `ISO.CEILING`; `MMULT`, `MINVERSE`, `MDETERM`, `MUNIT`; `CONVERT`, `BASE`, `DECIMAL`,
    `BIN2DEC`, `DEC2BIN`, `HEX2DEC`, `DEC2HEX`, `BITAND`, `BITOR`, `ROMAN`, `ARABIC`, `ERF`, `ENCODEURL`; `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO`; the
