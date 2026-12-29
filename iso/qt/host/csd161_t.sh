@@ -78,7 +78,8 @@ ok "6. ...it has the keyboard, a taskbar button and its title there" "$([ "$(fla
 shot; [ -n "$CSD_DEBUG" ] && cp $T/s.png $CSD_DEBUG/s7.png
 ok "7. on the screen: Rudolf's accent-coloured title bar at the frame's top, the app's own (dark) bar under it" "$(close "$(px $((X+60)) $((Y+4)))" "37 99 235" 3 && close "$(px $((X+100)) $((Y+35+3)))" "31 41 55" 3 && echo 1)" "$(px $((X+60)) $((Y+4))) / own $(px $((X+100)) $((Y+38)))"
 X1=$(cv $ID1 4); Y1=$(cv $ID1 5)
-ok "8. ...its frame's outline as Rudolf's framed windows' (the same corner)" "$([ "$(px $X $Y)" = "$(px $X1 $Y1)" ] && echo 1)" "$(px $X $Y) / $(px $X1 $Y1)"
+o=0; case $(st compositor) in 1*) o=12;; esac   # (1.6.5 Part 11: with the compositor the corners are round and show what is behind each: the edge beside them)
+ok "8. ...its frame's outline as Rudolf's framed windows' (the same corner)" "$([ "$(px $((X+o)) $Y)" = "$(px $((X1+o)) $Y1)" ] && echo 1)" "$(px $((X+o)) $Y) / $(px $((X1+o)) $Y1)"
 ok "9. ...the shadow beneath it, as other windows' (the desktop darker just below its frame)" "$(p=$(px $((X+250)) $((Y+396+6))); echo "$p" | awk '{exit !($1+$2+$3 < 17+34+51-8)}' && echo 1)" "$(px $((X+250)) $((Y+396+6)))"
 # ---- moving by its own bar: the app asks _NET_WM_MOVERESIZE (move) on the press
 pdrag $((X+100)) $((Y+35+15)) 150 90 8

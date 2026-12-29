@@ -79,6 +79,11 @@ Every change, newest first, for those who build and check Rudolf OS.
   Tests: same_t.js `desk-menu-dark` and `file-menu-dark` (2.14 and 2.78 % before, 0.08 and 0.13 % now); Native at 20:00 without faketime: explorer,
   file-menu and desk-menu 88.13, 85.59 and 86.93 % before, 0.18, 0.30 and 0.10 % now; both in `menus163-check.yml`, which installs faketime now.
 
+- **With the native desktop's own compositor, windows throw their shadows on each other and have round corners** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's fifth pull request, its second part; iso/sys/native-comp.inc, rudolf-native.c).
+  The compositor stays off until an account ticks it, and with it off nothing is changed. With it on, the shadows are its own and no longer part of the desktop's picture: one falls on the windows behind too, as in Chromium mode, and goes with a window as it
+  is dragged (with the compositor as it was, it stayed behind until the window was let go). The four corners are round and show what is behind them; before, they were square with white points. Against Chromium's picture a shadow on another window
+  differs by 0.70 % (1.92 before). The magnifier shows both. `comp165shadow_t.sh` (16 checks), four guards taken out in `comp165_out.sh 5`; `comp165_t.sh` and `comp165pop_t.sh` compare the screen with and without the compositor through
+  `fixtures/compsame.py`, which leaves out just the corners and the shadows on other windows. comp165-check's lock job expects 22 checks, as lock165-check does since #1659.
 - **The native desktop's own dialog no longer keeps the keyboard under the lock screen** (found in the review of #1653, 2026-12-29). The dialog for a new name (Rename, New folder) or for Open with holds the keyboard; when the
   screen locked by itself while it was up, the password went into it. It is closed as it locks (`signin_show`), is not opened while locked (`dg_open`), and nothing the compositor's end closed comes back over the lock screen
   (`comp_again_late`). `host/lock165_t.sh` 22: 0 of 8 letters reached the lock screen before, all of them now, without and with the compositor.
