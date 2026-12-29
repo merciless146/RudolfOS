@@ -229,6 +229,24 @@ one start of the system, there and back, four of each in a run, so eight of each
   and 1.1 s (15.4); the other program does 12 to 15 % less.
 - It is one model of one disk, not a real one: how much a real computer gains is the owner's check below.
 
+## Item 6: while the memory is short
+**In QEMU, the beta 2026122815, native desktop, 3.4 GB, two processors** (run 52418983370; `mem165.py`): four programs with memory like a browser's pages, a game (1.2 GB, a quarter of it
+touched each second) and a call, together 0.7 or 1.3 GB more than there was. The ways in turns on one start, there and back, four turns each. Two things are timed: the Start menu for one who comes
+back after 25 s of leaving the desktop alone (four times a turn), and the Start menu and the desktop behind a dragged window used one after another. Milliseconds; for the stalls (every program
+waiting for memory at once, PSI "full", in 412 s) seconds:
+
+| Too much by | | coming back: the 16, median (least-most) | Start menu p50, the turns | behind a drag p50 | stalls, the turns |
+|---|---|---|---|---|---|
+| 0.7 GB | as it is | 60 (37-179) | 36.7-37.2 | 4.3 | 13.5-14.2 |
+| | the X server's own memory kept | 58 (35-133) | 36.4-37.9 | 4.3-4.4 | 13.6-14.6 |
+| | lz4 for zstd | 62 (30-146) | 37.1-38.3 | 4.3-4.4 | **9.9-10.4** |
+| 1.3 GB | as it is | 71 (38-249) | 36.5-37.6 | 4.3-4.4 | 17.9-19.2 |
+| | the X server's own memory kept | 87 (37-181) | 36.6-37.5 | 4.3 | 18.9-19.3 |
+| | lz4 for zstd | 83 (32-230) | 36.2-37.4 | 4.3-4.4 | **13.6-15.1** |
+
+- **The memory being short does not freeze the native desktop as it is:** used, it answers as with memory to spare; left alone, its menu is there within a quarter of a second.
+- **Left out: a memory group for the X server and rudolf-display** (as the desktop has one, `memory.low`, here 212 MiB). No case is better, and as much of the X server's was read back from the swap (2200 to 4300 pages a turn, 2300 to 5500 without).
+
 **USB autosuspend: looked at, nothing to change for keyboards and mice on a cable or a receiver.** Linux leaves them on unless something asks otherwise, no script of Rudolf OS's does, and of
 the devices udev's list (`60-autosuspend*.hwdb`, Ubuntu 24.04's) lets sleep, the only ones it names as keyboards or mice are the Surface Pro (2017) Type Cover and
 QEMU's own. The list does let many built-in Bluetooth adapters sleep, so a Bluetooth mouse may be a moment late after it has lain still: not measured, it needs real hardware.
