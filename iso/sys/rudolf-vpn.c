@@ -448,18 +448,23 @@ static int route(int add, int idx, const Cidr *dst, uint32_t tb)
 	nla_u32(&m, RTA_TABLE, tb);
 	return nl_talk(rt(), &m, NULL, NULL);
 }
-/* the two rules of the whole computer's table (wg-quick's): pref VPN_PREF "table main suppress_prefixlength 0",
-   VPN_PREF+1 "not fwmark VPN_MARK table VPN_TABLE" */
+/* the rules of the whole computer's table: VPN_PREF "to a local range: table main suppress_prefixlength 0", one for each, then
+   VPN_PREF+1 "not fwmark VPN_MARK table VPN_TABLE". wg-quick has the first without a range: then whatever a network says is its own
+   goes round the tunnel, half of the internet too (1.6.5, docs/plan-1.6.5.md Part 22). Now only the private and link-local ranges do */
+static const Cidr LOCALS[] = {
+	{ .fam = AF_INET, .len = 8, .a = { 10 } }, { .fam = AF_INET, .len = 12, .a = { 172, 16 } }, { .fam = AF_INET, .len = 16, .a = { 192, 168 } }, { .fam = AF_INET, .len = 16, .a = { 169, 254 } },
+	{ .fam = AF_INET6, .len = 7, .a = { 0xfc } }, { .fam = AF_INET6, .len = 10, .a = { 0xfe, 0x80 } } };
 static int rules(int add, int fam)
 {
-	int rc = 0;
-	for (int k = 0; k < 2; k++) {
+	int rc = 0; size_t nl = sizeof LOCALS / sizeof *LOCALS;
+	for (size_t k = 0; k <= nl; k++) {
+		const Cidr *to = k < nl ? &LOCALS[k] : NULL; if (to && to->fam != fam) continue;
 		NL m; nl_start(&m, add ? RTM_NEWRULE : RTM_DELRULE, add ? NLM_F_CREATE | NLM_F_EXCL : 0);
-		struct fib_rule_hdr f = { .family = (uint8_t)fam, .action = FR_ACT_TO_TBL, .table = k ? RT_TABLE_UNSPEC : RT_TABLE_MAIN };
-		if (k) f.flags = FIB_RULE_INVERT;
-		nl_put(&m, &f, sizeof f); nla_u32(&m, FRA_PRIORITY, VPN_PREF + (uint32_t)k);
-		if (k) { nla_u32(&m, FRA_FWMARK, VPN_MARK); nla_u32(&m, FRA_FWMASK, 0xffffffffu); nla_u32(&m, FRA_TABLE, VPN_TABLE); }
-		else { nla_u32(&m, FRA_TABLE, RT_TABLE_MAIN); nla_u32(&m, FRA_SUPPRESS_PREFIXLEN, 0); }
+		struct fib_rule_hdr f = { .family = (uint8_t)fam, .action = FR_ACT_TO_TBL, .table = to ? RT_TABLE_MAIN : RT_TABLE_UNSPEC, .dst_len = to ? (uint8_t)to->len : 0 };
+		if (!to) f.flags = FIB_RULE_INVERT;
+		nl_put(&m, &f, sizeof f); nla_u32(&m, FRA_PRIORITY, VPN_PREF + (to ? 0u : 1u));
+		if (!to) { nla_u32(&m, FRA_FWMARK, VPN_MARK); nla_u32(&m, FRA_FWMASK, 0xffffffffu); nla_u32(&m, FRA_TABLE, VPN_TABLE); }
+		else { nla(&m, FRA_DST, to->a, fam == AF_INET ? 4 : 16); nla_u32(&m, FRA_TABLE, RT_TABLE_MAIN); nla_u32(&m, FRA_SUPPRESS_PREFIXLEN, 0); }
 		int r = nl_talk(rt(), &m, NULL, NULL);
 		if (r && !(add && r == -EEXIST) && !(!add && r == -ENOENT) && !rc) rc = r;
 	}
@@ -641,6 +646,8 @@ static int wg_up(const char *id, Conf *c, char *why, size_t wn)
 		const Cidr *a = &c->peer[i].ips[k];
 		if (!a->len) { if ((r = route(1, idx, a, VPN_TABLE))) { snprintf(why, wn, "the VPN's route could not be set (%s)", strerror(-r)); goto fail; } }
 		else if ((r = route(1, idx, a, RT_TABLE_MAIN)) && r != -EEXIST) { snprintf(why, wn, "a route of the VPN could not be set (%s)", strerror(-r)); goto fail; }
+		/* (1.6.5: also in the tunnel's table, where a peer's public range is now looked for: the main table is asked only for local ones) */
+		if (a->len && (a->fam == AF_INET ? f4 : f6) && (r = route(1, idx, a, VPN_TABLE)) && r != -EEXIST) { snprintf(why, wn, "a route of the VPN could not be set (%s)", strerror(-r)); goto fail; }
 	}
 	if (f4) { if ((r = rules(1, AF_INET))) { snprintf(why, wn, "the VPN's routing rules could not be set (%s)", strerror(-r)); goto fail; } r4 = 1; proc_set("ipv4/conf/all/src_valid_mark", "1", svm, sizeof svm); }
 	if (f6) {

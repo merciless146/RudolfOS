@@ -36,7 +36,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, a notification no longer disappears from the bell's list** when another app sends one.
 - Fixed: **Sound keeps its place when the computer is busy**, so it breaks up less while other programs use the whole processor.
 - Fixed: **On the Native desktop, an app's window no longer puts back older settings or drops a text message** that another window saved, and the apps to reopen at sign-in are the whole desktop's again.
-- Security: **A program can no longer pass itself off as your keyboard, mouse, power button or laptop lid**, and the picture of your screen in the safe graphics mode is kept to the system. Steam's controllers and a headset's buttons work as before.
+- Security: **A program can no longer pass itself off as your keyboard, mouse, power button or laptop lid**, and the picture of your screen in the safe graphics mode is kept to the system. Steam's controllers and a headset's buttons work as before. **A new USB network adapter, dock or phone's shared connection is used only once an administrator allows it** (asked once; those plugged in when you update are kept), and a wired connection without internet reaches its own devices only once it is allowed too, in File Explorer's sidebar under Network adapters.
 - Fixed: **In a very large home folder, File Explorer no longer shows Downloads or another of your folders as empty**, and a folder with more than 200,000 items says how many of them are shown. Renaming such a folder no longer leaves files behind.
 - New: **On the Native desktop, Task Manager can show how quickly the desktop answers** a key, a click, a drag and the Start menu: right-click its Performance tab.
 - Fixed: **On the Native desktop, typing, clicking and dragging no longer stall when the system is slow to answer**, for example while the network or the sound is being looked at.
@@ -77,6 +77,16 @@ Every change, newest first, for those who build and check Rudolf OS.
   small file asked whether to go on because it “has changed since it was made”, though nobody had changed it: seconds after a copy its text takes the place of its reference
   (files25.js undoEq; not new with this). A menu may be 88 % of
   the screen high (80), so File Explorer's fits at 768. Tests: `newtpl165_t.js`, `newtpl165_ci.py`, `native/newtpl165_t.js`, in xfer-check.yml.
+
+- **A USB network adapter waits for an administrator; no network's own words take more traffic than they must** (plan-1.6.5 Part 22; the owner, 2026-12-28, after the question about LAN Turtles). **Breaks, at the owner's
+  word:** a USB network adapter, dock or phone's tethering not seen before is not used until an administrator allows it (once), at the sign-in screen it waits; a wired connection without internet, beside another one,
+  no longer reaches its own devices until that is allowed; with a VPN for the whole computer on, devices of the local network with public addresses are reached through the VPN.
+  - `netplug`: a USB adapter not allowed keeps its link down (no address, no IPv6); the answer per device (`/persist/etc/rudolf-adapters`); those there at the first start are kept as allowed. The question is usb/hold's
+    ("net"), on both desktops. rudolfd-netadapt.inc: `net/adapters`, `net/adapter/allow|local` (an administrator's each time, FR_ALWAYS), `deny|nolocal`. `desktop/netadapt165.js`: File Explorer's Network adapters, the details.
+  - `udhcpc.sh`: a wired connection on trial has its address alone (/32) and a default route behind the other's; before, its network had a route, and one of 128.0.0.0/1 took half of the internet. Networks wider than a local one
+    can be are taken as their gateway alone. IPv6 is off on it until it is in use.
+  - `rudolf-vpn.c`: only private and link-local ranges go round the tunnel (was: any range a network called its own).
+  - Tests: `host/netadapt165_t.sh` (50: BusyBox's ip on the kernel's own routes, rudolfd's requests, the VPN's rules), `shell2/netadapt165_t.js` (19), `host/usbask164_t.sh` 16 to 18 (Native).
 - **A Library package brings its add-ons along** (plan-1.6.5 Part 20; the owner, 2026-12-28, for Rifthelm's world maps, about 58 MB,
   which would otherwise be downloaded again with every update of the game). rpk.c: a package's PKGINFO may say `with = NAME...` (at
   most four) and an add-on's `for = NAME...`; `bring_along` installs the add-ons a package names at its install and at every
