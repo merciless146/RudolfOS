@@ -2403,7 +2403,7 @@ Rattle have nothing: Blitzen answers from what its model learned, and the block 
    memory is short. Code Editor: `.RS`, colours, Run. **Not in it:** cargo and packages from crates.io (they need the network in the run).
 4. **Code Editor and Blitzen know all four by name:** the file's ending, colours, "Ask Blitzen" with the right notes, the words that pick the notes by themselves. "Rattle" and "Blood" are ordinary words too: they pick a language only beside
    a word of programming ("in Rattle", "a Blood program"), so a question about a noise or a blood test is not answered with code.
-5. **Blood: marked experimental, off until an administrator adds it** (Settings › Apps › Blitzen › Experimental languages). Notes written for one named version, and checked against it by a test, as the language changes under them. The compiler
+5. **Blood: marked experimental.** An administrator installs its compiler, as Python's and C++'s ("Install Blood"). Notes written for one named version, and checked against it by a test, as the language changes under them. The compiler
    is fetched from the project's own release at a version and SHA-256 sum written in Rudolf OS's source, never "the latest" and never by its install script; kept in Debian; run as C++ is. A newer version is a pull request that runs item 1's
    tasks again. Its own programs are never part of Rudolf OS. **Before it is built:** a check that it runs with no network and only its own folder, and that one file can be built without a project around it (not seen in its guides).
 6. **Rattle: written and explained, not run by default.** Notes (its `requires` and `ensures`, what a proof is, that most of the standard library has no contracts yet), colours, the list's entry marked "research preview: Blitzen cannot check
@@ -2416,8 +2416,15 @@ Rattle have nothing: Blitzen answers from what its model learned, and the block 
 where a project's own guide is quoted its licence is named. **Tests:** `ai/run` for each language with a stand-in compiler (refused names, the limits, no network, its folder gone afterwards); the list, the notes picked, the badge and the mend in
 Chromium; the same in Lite and Native, as Blitzen is a page there too. **Breaks:** nothing.
 
-**For the owner to decide, neither in the way of items 1 to 4:** whether Blood is offered in a stable release or in betas only while it is pre-alpha (suggested: betas only); whether Rattle is shown to everyone or only with the developer
-settings on (suggested: the developer settings).
+**Who has them, and when (the owner, 2026-12-29:** "Blood, Rust, and Rattle will be available when Blitzen detects that developer mode is turned ON. These languages will be available for use with Blitzen outside of Developer Mode in 1.6.5
+stable and onward."**)**
+- **In the 1.6.5 betas:** Rust, Blood and Rattle only while Developer mode is on (`devmode59.js`: rudolfd's own answer, "developer", never a setting of the page's). Blitzen follows the switch without being opened again: on, the three are
+  in its list and their notes, Run, the check and the install buttons work; off, they are not in the list, and a question about one is answered as today, "not run". `ai/run` and the install refuse the three while it is off, so the page
+  alone cannot open them. What was installed stays installed, and chats are kept.
+- **From 1.6.5 stable on:** the three for everyone, Developer mode or not. A stable release is a beta promoted as it is, bit for bit, so **the last beta before the promotion opens them**: one switch in the source (`BLZ_NEWLANGS_ALL`), read by
+  rudolfd and the page, turned in a pull request of its own when the owner says the next beta becomes stable. "Promote" is not asked for before that beta has been tried; a test says which way the switch stands.
+- **HTML** is for everyone from its first beta.
+- **What does not change with it:** Blood says "experimental" and Rattle "research preview" beside their names in stable too, for as long as their projects say so of themselves; Rattle still runs only where its compiler has been built.
 
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
