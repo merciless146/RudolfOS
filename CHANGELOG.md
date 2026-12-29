@@ -73,7 +73,9 @@ Every change, newest first, for those who build and check Rudolf OS.
   a change from elsewhere no longer takes away the field a name is being typed in (files25.js drawX: on Native, a second after New file, what was typed was lost); a file saved while the
   home was being read again was taken for deleted by another program and left File Explorer until the next re-read (home56.js hdRefresh; the red xpause165_t.js 13), and
   a file renamed or written here at the moment another program's change to it was being read lost that (the old name came back, the typed text was gone over); a letter finds a row
-  that has an icon in a menu (cmenu); on Native a menu opened by the keyboard has its first row lit, and Home, End, Space and letters work (rudolf-native.c cm_key). A menu may be 88 % of
+  that has an icon in a menu (cmenu); on Native a menu opened by the keyboard has its first row lit, and Home, End, Space and letters work (rudolf-native.c cm_key). Undo of a copied
+  small file asked whether to go on because it “has changed since it was made”, though nobody had changed it: seconds after a copy its text takes the place of its reference
+  (files25.js undoEq; not new with this). A menu may be 88 % of
   the screen high (80), so File Explorer's fits at 768. Tests: `newtpl165_t.js`, `newtpl165_ci.py`, `native/newtpl165_t.js`, in xfer-check.yml.
 - **A Library package brings its add-ons along** (plan-1.6.5 Part 20; the owner, 2026-12-28, for Rifthelm's world maps, about 58 MB,
   which would otherwise be downloaded again with every update of the game). rpk.c: a package's PKGINFO may say `with = NAME...` (at

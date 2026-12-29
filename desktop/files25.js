@@ -507,7 +507,10 @@ function wire(pn,el,r){const k=pkey(r.p);XK.dress(pn,el,k);
  function undoMark(p){const v=node(p);if(v==null)return null;const m=new Map();
   const walk=(o,pre)=>{if(m.size>UNDO_MARK_MAX)return;if(isDir(o)){m.set(pre,UNDO_DIR);for(const[k,x]of Object.entries(o))walk(x,pre+'/'+k)}else m.set(pre,undoVal(o))};
   walk(v,'');return m.size>UNDO_MARK_MAX?null:m}
- function undoSame(p,mark){if(!mark)return false;const now=undoMark(p);if(!now||now.size!=mark.size)return false;for(const[k,x]of mark)if(!now.has(k)||now.get(k)!==x)return false;return true}
+ /* (1.6.5 Part 18, item 10: a small file's reference gives way to its text when the home is read again, seconds after it was copied, and a large
+    file's text to its reference: not a change. One of each is compared by its size) */
+ const undoSz=v=>typeof v!='string'?-1:v.startsWith('\0ref ')?+v.slice(5):hdBytes(v).length,undoRef=v=>typeof v=='string'&&v.startsWith('\0ref '),undoEq=(a,b)=>a===b||undoRef(a)!=undoRef(b)&&undoSz(a)===undoSz(b);
+ function undoSame(p,mark){if(!mark)return false;const now=undoMark(p);if(!now||now.size!=mark.size)return false;for(const[k,x]of mark)if(!now.has(k)||!undoEq(x,now.get(k)))return false;return true}
  const undoNew=paths=>({t:'create',items:paths.map(to=>({to,mark:undoMark(to)}))});
  function undoToTrash(op){const here=op.items.filter(m=>node(m.to)!=null);
   if(!here.length){EXPL.forEach(f=>f());return say('Nothing to undo: '+(op.items.length==1?'“'+pName(op.items[0].to)+'” is':'what it made is')+' no longer there.',true)}
