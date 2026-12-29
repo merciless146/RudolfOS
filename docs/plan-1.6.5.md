@@ -598,15 +598,16 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
    less than Lite now, so it could stay the default there too, and this step would go. Left as it is until the owner says.
 10. **Bring your files from Windows (Freebuff; Claude reviews: BitLocker):** when a Windows partition is found, offered once, the same
     flow as today's (BitLocker with the recovery key, read only), into the account's folders (1.6.4 Part 20's home).
-    *Looked at (2026-12-29, task FS), not begun:* today's flow brings files from a copy on a USB drive (`bring/found`, `bring/import`); that half can be a step as it is.
-    It cannot bring them straight from Windows beside Rudolf OS: `bringfiles.sh scan` refuses the disk Rudolf OS runs from, and a copy goes only onto a
-    drive under /media. *Proposed for that half:* the partition opened as File Explorer opens it (`drvOpen`: the administrator's prompt, mounted for the account
-    signed in), then `bringfiles.sh` listing its people and folders and bringing them in as the account's own Linux user, as `import` runs now, with no reading
-    as root. A BitLocker partition on that disk is never mounted today outside the installer's flow, so opening it here is a security choice: a pull
-    request of its own, with a fresh Claude review.
+    **Built (2026-12-29, task FS, branch `setup165-bring`; waits on the owner's merge).** `desktop/oobe65.js`, "Bring your files", the last step, only when there is a Windows
+    partition (NTFS, 20 GB or more, one File Explorer would open) or the installer's copy on a USB drive. From Windows: the partition opened as File Explorer opens it (`drvOpen`, the
+    administrator's prompt), but only to read (`mount?dev=P&ro=1`), then `bringfiles.sh look` and `take` as the account's own Linux user (`bring/look`, `bring/take`): nothing on it is read
+    as root. The step closes it again when it is left. From a copy: Settings' own import. The antivirus looks at what came in, as before.
+    *For the account that will use them:* with an everyday account made, the step comes after that one's first sign-in (`oo65End`, `oo65Hand`); else it is the administrator's.
+    *BitLocker stays closed* (the owner's to say): the step says so, and how to bring the files by a USB drive.
+    *For later:* the same in Settings › Update and recovery, on the page and the native one: until then it is offered once, and File Explorer copies by hand.
 11. **A sound check (Freebuff):** a test sound and "Did you hear it?", Yes or No; No opens 1.6.4 Part 19's checks (the output
     chosen, the card, Task Manager's sound restart) and notes it in the system report.
-    **Built (2026-12-29, task FS, branch `setup165-sound`; waits on the owner's merge).** `desktop/oobe65.js`, "Check the sound", after the time zone: the tones and the note are
+    **Built (2026-12-29, task FS, branch `setup165-sound`; merged 2026-12-29, #1655 in #1657).** `desktop/oobe65.js`, "Check the sound", after the time zone: the tones and the note are
     Check this computer's (`hwcheck30.js`), the volume, the card and the restart Settings' and Task Manager's own. The answer is in the report's "Hardware check" line.
     *The output chosen is the sound card,* which Settings keeps; its other list, "Output device", is forgotten at the next start, so it is not offered here.
 - **Tests:** the wizard through every step on all three engines (each skipped and each taken; resumed after a restart at each step;

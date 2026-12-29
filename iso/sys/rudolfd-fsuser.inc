@@ -635,7 +635,8 @@ static void fsu_mount_internal(struct req *r, const char *dev)
 		sadd(&o, ",\"prompt\":\"admin\",\"internal\":true}"); reply(r->fd, adm == 429 ? 429 : 403, "application/json", o.b, o.n, NULL); free(o.b); return;
 	}
 	char who[64]; size_t i = 0; for (; an[i] && i < sizeof who - 1; i++) who[i] = (unsigned char)an[i] >= ' ' && an[i] != 0x7f ? an[i] : '_'; who[i] = 0; free(an);
-	const char *av[] = { "drives", "mount-internal", dev, NULL };
+	/* (1.6.5 Part 9, item 10: ro=1, opened to copy from it only) */
+	const char *roq = qparam(r->query, "ro"); const char *av[] = { "drives", "mount-internal", dev, roq && !strcmp(roq, "1") ? "ro" : NULL, NULL };
 	int st = root_run(av);
 	if (st) { reply_err(r->fd, st == 2 ? 403 : 500, st == 2 ? "this drive may not be opened here" : "could not mount this partition (open for someone else, or not readable)"); return; }
 	health_add("security", "the drive %s inside this computer was opened for the account %.80s, with the administrator %s's permission", dev, s, who);

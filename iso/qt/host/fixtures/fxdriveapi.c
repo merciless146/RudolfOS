@@ -26,6 +26,7 @@ static void one(const char *spec)
 	if (!strcmp(r.path, "mount")) api_mount(&r, 1);
 	else if (!strcmp(r.path, "umount")) api_mount(&r, 0);
 	else if (!strncmp(r.path, "fs/", 3)) api_fs(&r, r.path + 3);
+	else if (!strncmp(r.path, "bring/", 6)) { api_bring(&r, r.path + 6, !strcmp(r.method, "POST")); for (int i = 0; i < 100 && job_running(); i++) usleep(50000); }   /* (1.6.5 Part 9, item 10; its job waited for) */
 	else if (!strcmp(r.path, "phones")) api_phone(&r, "", !strcmp(r.method, "POST"));   /* (item 6: phone164_t.sh, with PHONE_USB) */
 	else if (!strncmp(r.path, "phones/", 7)) api_phone(&r, r.path + 7, !strcmp(r.method, "POST"));
 	else if (!strcmp(r.path, "cloud")) api_cloud(&r, "", !strcmp(r.method, "POST"));   /* (item 8: cloud164_t.sh) */

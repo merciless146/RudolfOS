@@ -2,8 +2,8 @@
 # Bring your files (Rudolf OS 1.6.2, docs/plan-1.6.2.md Part 27): the personal files of the system on a disk Rudolf OS
 # is about to be installed on, found, copied onto a USB drive and checked before anything is erased, and brought into
 # the new account's folders after the first sign-in. GPL-2.0-or-later.
-# Run by the drives helper (rudolf-drives.c: bring-*), as root, except "import", which the helper runs as the
-# account's own Linux user. install.sh runs "guard".
+# Run by the drives helper (rudolf-drives.c: bring-*), as root, except "import", "look" and "take", which the helper runs as
+# the account's own Linux user. install.sh runs "guard".
 #   bringfiles.sh scan DISK           the old disk's partitions opened read-only (never written), what is on them:
 #                                     JSON on standard output and in STATE/DISK.json
 #   bringfiles.sh unlock PART         a BitLocker partition opened read-only with the key on standard input (the
@@ -22,6 +22,13 @@
 #                                     folder: Documents into Documents and so on, the rest into Documents/From the old
 #                                     computer; each file checked against the copy's SHA-256 list; names that clash
 #                                     kept side by side
+#   bringfiles.sh look PART           1.6.5 (docs/plan-1.6.5.md Part 9, item 10; as the account's user): Windows' partition beside
+#                                     Rudolf OS, opened under /media for the account signed in (devplug mount-internal, after the
+#                                     administrator prompt): the people on it and their folders, sized: JSON (RESULT ...)
+#   bringfiles.sh take PART PERSON KEYS HOME   (as the account's user) the folders KEYS (Documents,Pictures...) of PERSON copied from
+#                                     there straight into the account's folder, where import puts them; names that clash kept side by
+#                                     side. Ends: 0, 3 some files could not be read (listed), 28 not enough room (nothing copied),
+#                                     130 stopped, 2 bad input. Before it ends: RESULT {"files","bytes","same","bad","online"}
 # Nothing from the old disk is ever run: it is mounted read-only, without programs, device files or set-user-ID, and
 # links are never followed; the files copied are "only personal files" as drivecopy.sh defines them.
 export PATH=${RUDOLF_TEST_PATH:+$RUDOLF_TEST_PATH:}/usr/sbin:/usr/bin:/sbin:/bin
@@ -200,6 +207,16 @@ mount_ro() {   # mount_ro DEVICE KIND MOUNTPOINT
 	*) false ;;
 	esac || { rmdir "$3" 2>/dev/null; return 1; }
 }
+# the folders of a person, sized: FJ (the JSON list) and PB (their bytes)
+folders_of() {   # folders_of OS PROFILE
+	_os=$1; _pr=$2; FJ=; PB=0
+	for k in $KEYS; do
+		set -- $(UNREAD=/dev/null key_files "$_os" "$_pr" "$k" | sum_list)
+		[ "${1:-0}" -gt 0 ] || continue
+		FJ="$FJ${FJ:+,}{\"k\":\"$k\",\"files\":$1,\"bytes\":$2}"; PB=$(awk -v a="$PB" -v b="$2" 'BEGIN{printf "%.0f", a+b}')
+	done
+}
+hibernated() { h=$(ci "$1" hiberfil.sys); [ -n "$h" ] && [ "$(head -c 4 "$h" 2>/dev/null | tr A-Z a-z)" = hibr ]; }
 scan_main() {
 	D=$1; word_ok "$D" && [ -e "$SYS/block/$D" ] || die 2 "No such disk: $D"
 	state; OUT=$ST/$D.json; PL=$ST/$D.people; : > "$PL.new"; chmod 600 "$PL.new"
@@ -225,19 +242,14 @@ scan_main() {
 		fi
 		STATE=ok
 		if [ "$K" = ntfs ]; then
-			h=$(ci "$M" hiberfil.sys); [ -n "$h" ] && [ "$(head -c 4 "$h" 2>/dev/null | tr A-Z a-z)" = hibr ] && STATE=hibernated
+			hibernated "$M" && STATE=hibernated
 			[ "$STATE" = ok ] && [ "$(ntfs_dirty "$DV")" = 1 ] && STATE=dirty
 		fi
 		people "$M" > "$ST/pp.$$"
 		[ -s "$ST/pp.$$" ] || { rm -f "$ST/pp.$$"; continue; }
 		FOUND=1; OS=$(head -1 "$ST/pp.$$" | cut -f1); PE=
 		while IFS="$TAB" read -r os nm prof; do
-			N=$((N + 1)); FJ=; PB=0
-			for k in $KEYS; do
-				set -- $(UNREAD=/dev/null key_files "$os" "$prof" "$k" | sum_list)
-				[ "${1:-0}" -gt 0 ] || continue
-				FJ="$FJ${FJ:+,}{\"k\":\"$k\",\"files\":$1,\"bytes\":$2}"; PB=$(awk -v a="$PB" -v b="$2" 'BEGIN{printf "%.0f", a+b}')
-			done
+			N=$((N + 1)); folders_of "$os" "$prof"
 			printf '%s\t%s\t%s\t%s\t%s\n' "$P" "p$N" "$os" "$nm" "$prof" >> "$PL.new"
 			PE="$PE${PE:+,}{\"id\":\"p$N\",\"name\":$(jq_ "$nm"),\"bytes\":$PB,\"folders\":[$FJ]}"
 			TOTAL=$(awk -v a="$TOTAL" -v b="$PB" 'BEGIN{printf "%.0f", a+b}')
@@ -437,6 +449,13 @@ found_main() {
 	done
 	echo "{\"ok\":true,\"sets\":[$J]}"
 }
+# the file $1 is the file $2 (size $3) already
+same_file() { [ -f "$1" ] && [ ! -L "$1" ] && [ "$(stat -c %s "$1")" = "$3" ] && [ "$(sha256sum < "$1")" = "$(sha256sum < "$2" 2>/dev/null)" ]; }
+# T, a name that is taken: a free one beside it (1.6.5: 1 when an earlier time put this very file, $1 of size $2, there under such a name)
+beside_name() {
+	b=${T%.*}; e=${T##*.}; [ "$b" = "$T" ] || [ "${e#*/}" != "$e" ] && { b=$T; e=; }
+	i=1; while :; do T2="$b (from the old computer$([ $i -gt 1 ] && echo " $i"))${e:+.$e}"; [ -e "$T2" ] || [ -L "$T2" ] || break; same_file "$T2" "$1" "$2" && return 1; i=$((i + 1)); done; T=$T2
+}
 # (as the account's own Linux user: what it writes is the account's, and a link in its folder leads nowhere it could
 # not write itself)
 import_main() {
@@ -461,8 +480,7 @@ import_main() {
 		mkdir -p "$(dirname "$T")" 2>/dev/null
 		if [ -e "$T" ] || [ -L "$T" ]; then
 			if [ -f "$T" ] && [ ! -L "$T" ] && [ "$(stat -c %s "$T")" = "$Z" ] && [ "$(sha256sum < "$T" | cut -c1-64)" = "$H" ]; then SAME=$((SAME + 1)); DN=$((DN + 1)); continue; fi
-			b=${T%.*}; e=${T##*.}; [ "$b" = "$T" ] || [ "${e#*/}" != "$e" ] && { b=$T; e=; }
-			i=1; while :; do T2="$b (from the old computer$([ $i -gt 1 ] && echo " $i"))${e:+.$e}"; [ -e "$T2" ] || [ -L "$T2" ] || break; i=$((i + 1)); done; T=$T2
+			beside_name "$S" "$Z" || { SAME=$((SAME + 1)); DN=$((DN + 1)); continue; }
 		fi
 		H2=$(cat -- "$S" | tee "$T.part" | sha256sum | cut -c1-64)
 		if [ "$H2" != "$H" ] || [ "$(stat -c %s "$T.part" 2>/dev/null)" != "$Z" ]; then rm -f "$T.part"; printf '%s (changed on the drive: its SHA-256 differs)\n' "$rest" >> "$W/bad"; DN=$((DN + 1)); continue; fi
@@ -478,7 +496,74 @@ import_main() {
 	exit 0
 }
 
+# ---------------------------------------------------------------- 1.6.5 (docs/plan-1.6.5.md Part 9, item 10): from Windows beside Rudolf OS
+# (as the account's own Linux user, on a partition devplug opened for that account's sign-in: another's cannot be read. Only
+# read from; the files are listed and left out as above, links never followed)
+opened() { word_ok "$1" || die 2 "Which partition?"; M=$MEDIA/$1; [ ! -L "$M" ] && is_mounted "$M" && [ -r "$M" ] && [ -x "$M" ] || die 2 "The partition is not open for this account."; }
+look_main() {
+	opened "$1"; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+	echo "Looking for people's folders on $1 (nothing on it is changed)…"
+	people "$M" > "$W/p"; PE=; OS=$(head -1 "$W/p" | cut -f1); STATE=ok; hibernated "$M" && STATE=hibernated
+	while IFS="$TAB" read -r os nm prof; do
+		folders_of "$os" "$prof"; [ -n "$FJ" ] || continue
+		PE="$PE${PE:+,}{\"name\":$(jq_ "$nm"),\"bytes\":$PB,\"folders\":[$FJ]}"
+	done < "$W/p"
+	echo "RESULT {\"ok\":true,\"part\":\"$1\",\"os\":\"$OS\",\"state\":\"$STATE\",\"people\":[$PE]}"
+}
+# a file kept online only (OneDrive): its size is there and nothing of it on the disk, so it reads as zeros
+online_only() { [ "$2" -ge 4096 ] && [ "$(stat -c %b -- "$1" 2>/dev/null)" = 0 ] && [ "$(tr -d '\000' < "$1" 2>/dev/null | head -c 1 | wc -c)" -eq 0 ]; }
+take_main() {
+	opened "$1"; NAME=$2; WANT=$3; HOME_=$4
+	case ",$WANT," in ,,|*[!A-Za-z,]*) die 2 "Which folders?";; esac
+	for k in $(echo "$WANT" | tr , ' '); do case " $KEYS " in *" $k "*) ;; *) die 2 "Not a folder: $k";; esac; done
+	[ -d "$HOME_/Documents" ] || die 2 "Nothing to bring in (or the account's folder is locked)."
+	W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+	# (the person is one of those found there, by the whole name: never a path)
+	people "$M" | while IFS="$TAB" read -r os nm prof; do [ "$nm" = "$NAME" ] && printf '%s\t%s\n' "$os" "$prof" && break; done > "$W/who"
+	[ -s "$W/who" ] || die 2 "That person is not on this partition."
+	os=$(cut -f1 "$W/who"); prof=$(cut -f2- "$W/who"); : > "$W/unread"; : > "$W/bad"
+	for k in $KEYS; do case ",$WANT," in *",$k,"*) ;; *) continue;; esac
+		top=$k; [ "$k" = Other ] && top="Documents/From the old computer"
+		UNREAD=$W/unread key_files "$os" "$prof" "$k" | while IFS="$TAB" read -r z s r; do printf '%s\t%s\t%s\n' "$z" "$s" "$top/$r"; done
+	done > "$W/todo"
+	set -- $(sum_list < "$W/todo"); TN=${1:-0}; TB=${2:-0}
+	echo "$TN files, $(hb "$TB"), to bring into your folders."
+	# (64 MB are left free)
+	FREE=$(df -Pk "$HOME_" | awk 'NR==2 {printf "%.0f", $4 * 1024}')
+	[ "$(awk -v a="${FREE:-0}" -v b="$TB" 'BEGIN{print (a < b + 67108864)}')" = 1 ] && { echo "Not enough room: $(hb "$TB") to bring in, $(hb "${FREE:-0}") free. Nothing was copied."; exit 28; }
+	mkdir -p "$HOME_/.rudolf"; LOG=$HOME_/.rudolf/bring-imported.txt; : > "$LOG"; DN=0; DB=0; SAME=0; ONL=0; STOP=
+	while IFS="$TAB" read -r Z S R; do
+		[ -e "$ST/stop" ] && { STOP=1; break; }
+		DN=$((DN + 1)); T=$HOME_/$R
+		if online_only "$S" "$Z"; then ONL=$((ONL + 1)); continue; fi
+		mkdir -p "$(dirname "$T")" 2>/dev/null
+		if [ -e "$T" ] || [ -L "$T" ]; then
+			if same_file "$T" "$S" "$Z" || ! beside_name "$S" "$Z"; then SAME=$((SAME + 1)); continue; fi
+		fi
+		# (a large file in pieces of 64 MB, so that Stop stops it in the middle)
+		if [ "$Z" -lt 67108864 ]; then cat -- "$S" > "$T.part" 2>/dev/null
+		else i=0; while [ $((i * 67108864)) -lt "$Z" ]; do dd if="$S" bs=1048576 skip=$((i * 64)) count=64 2>/dev/null || break; [ -e "$ST/stop" ] && break; i=$((i + 1))
+			echo "PROGRESS $((DN - 1)) $TN $(awk -v a="$DB" -v b="$i" -v z="$Z" 'BEGIN{b*=67108864; printf "%.0f", a+(b>z?z:b)}') $TB" >&3; done > "$T.part" 2>/dev/null; fi 3>&1
+		[ -e "$ST/stop" ] && { rm -f "$T.part"; STOP=1; break; }
+		if [ "$(stat -c %s "$T.part" 2>/dev/null)" != "$Z" ]; then rm -f "$T.part"; printf '%s\n' "$R" >> "$W/bad"; continue; fi
+		mv -f "$T.part" "$T" || { rm -f "$T.part"; printf '%s\n' "$R" >> "$W/bad"; continue; }; touch -r "$S" "$T" 2>/dev/null
+		printf '%s\n' "${T#"$HOME_"/}" >> "$LOG"
+		DB=$(awk -v a="$DB" -v b="$Z" 'BEGIN{printf "%.0f", a+b}')
+		if [ $((DN % 25)) = 0 ] || [ "$Z" -ge 20000000 ]; then echo "PROGRESS $DN $TN $DB $TB"; fi
+	done < "$W/todo"
+	NB=$(($(grep -c . "$W/bad") + $(grep -c . "$W/unread"))); NF=$(grep -c . "$LOG")
+	[ -n "$STOP" ] || echo "PROGRESS $DN $TN $DB $TB"
+	RES="RESULT {\"files\":$NF,\"bytes\":$DB,\"same\":$SAME,\"bad\":$NB,\"online\":$ONL}"
+	[ -n "$STOP" ] && { echo "Stopped: $NF files were brought in."; echo "$RES"; exit 130; }
+	echo "Brought in: $NF files ($(hb "$DB"))$([ "$SAME" -gt 0 ] && echo ", $SAME already there")."
+	[ "$ONL" -gt 0 ] && echo "$ONL files are kept online only (OneDrive): they are not on this disk."
+	[ "$NB" -gt 0 ] && { echo "$NB files or folders could not be read:"; { head -20 "$W/bad"; head -10 "$W/unread" | sed 's/^find: //'; } | sed 's/^/  /'; echo "$RES"; exit 3; }
+	echo "$RES"; exit 0
+}
+
 case "$1" in
+look) look_main "$2";;
+take) take_main "$2" "$3" "$4" "$5";;
 scan) scan_main "$2";;
 unlock) unlock_main "$2";;
 copy) copy_main "$2";;
@@ -488,5 +573,5 @@ guard) guard_main "$2";;
 close) close_main "$2";;
 found) found_main;;
 import) import_main "$2" "$3" "$4";;
-*) echo "usage: bringfiles.sh scan DISK | unlock PART | copy LIST | cancel | decide DISK erase|partial | guard /dev/DISK | close DISK | found | import DIR PERSON HOME"; exit 2;;
+*) echo "usage: bringfiles.sh scan DISK | unlock PART | copy LIST | cancel | decide DISK erase|partial | guard /dev/DISK | close DISK | found | import DIR PERSON HOME | look PART | take PART PERSON KEYS HOME"; exit 2;;
 esac

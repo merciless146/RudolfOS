@@ -17,7 +17,7 @@
 #   devplug mount DEV        mount a partition under /media/DEV (File Explorer); 1.6.4: an internal one (Windows', another
 #                            internal disk) is refused with status 3 on an installed system: it opens after the
 #                            administrator prompt, with mount-internal
-#   devplug mount-internal DEV UID   1.6.4 (docs/plan-1.6.4.md Part 20): an internal partition opened for the account signed
+#   devplug mount-internal DEV UID [ro]   1.6.4 (docs/plan-1.6.4.md Part 20): an internal partition opened for the account signed
 #                            in (UID: its Linux user), after rudolfd checked the administrator's answer; for that sign-in only
 #   devplug owner            1.6.4: whoever signs in or out, each FAT, exFAT and NTFS drive mounted again for the account
 #                            signed in, and the internal partitions opened for another sign-in unmounted
@@ -644,7 +644,8 @@ mount-internal)
 	# user and group and umask 0077, the others with their own owners; recorded as internal for that sign-in, so devplug owner
 	# unmounts it when the account signs out or another signs in. Already open for that account: nothing to do. A USB drive or
 	# card given here is mounted as a plugged-in drive is.
-	p=$2; u=$3; case "$p" in ""|*[!a-z0-9]*) echo "bad device" >&2; exit 2;; esac
+	# (1.6.5 Part 9, item 10: "ro", opened to copy from it only: nothing in Windows is changed by it. One that is open already stays as it is)
+	p=$2; u=$3; want=; [ "$4" = ro ] && want=ro; case "$p" in ""|*[!a-z0-9]*) echo "bad device" >&2; exit 2;; esac
 	case "$u" in ""|*[!0-9]*) echo "bad owner" >&2; exit 2;; esac; [ "$u" -ge 1000 ] && [ "$u" -le 59999 ] || { echo "bad owner" >&2; exit 2; }
 	is_disc $p && { echo "a disc drive opens as it is" >&2; exit 2; }
 	plug_lock $p
@@ -653,6 +654,7 @@ mount-internal)
 	lin=
 	if system_disk $(disk_of $p); then own_part_ok $p || { echo "this is Rudolf OS's own disk" >&2; exit 1; }
 		blkid /dev/$p 2>/dev/null | grep -q ' TYPE="ext4"' && lin=frozen; fi
+	[ -z "$lin" ] && lin=$want
 	k=$(rudolf_part $p); [ "$k" = boot ] && { echo "the start-up files of another Rudolf OS are not opened" >&2; exit 1; }
 	in=internal; removable $(disk_of $p) && in=
 	if grep -q "^/dev/$p " $MOUNTS; then
@@ -661,6 +663,7 @@ mount-internal)
 		echo "the drive is open for someone else: close it there first" >&2; exit 1
 	fi
 	if [ "$k" = data ]; then mount_part $p ro $u $in || { echo "could not mount $p" >&2; exit 1; }; else mount_part $p "$lin" $u $in || { echo "could not mount $p" >&2; exit 1; }; fi
+	[ -n "$want" ] && [ -z "$MOUNT_WHY" ] && MOUNT_WHY="it was opened to copy files from it"
 	j=$(drive_json $p $in $u); [ "$k" = data ] && j=$(echo "$j" | sed 's/"label":"[^"]*"/"label":"Rudolf OS data (another Rudolf OS, read-only)"/'); echo "$j" > $RUN/drives/$p; exit 0;;
 owner)
 	# (1.6.4 Part 20: rudolfd, through the drives helper, at a sign-in, a sign-out, Guest's start and its own start) each FAT,
