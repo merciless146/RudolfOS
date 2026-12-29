@@ -20,7 +20,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: **Properties of a Windows shortcut says where it leads**, with a button that opens that folder.
 - Fixed: **On the Native desktop, the buttons in Settings no longer cover each other** after the text size or the display's scaling changes, as “Open File Explorer” was in Storage.
 - Fixed: **“Try real tabs again” in Settings › Oracle shows only when real tabs have failed to start.** Chromium mode showed it all the time.
-- Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw.
+- Fixed: **On the Native desktop, the taskbar's, the clock's and the widgets' menus no longer have a blue outline** that Chromium mode does not draw. A window's shadow no longer stays on the desktop when you switch to another workspace.
 - Security: **A new password has at least 8 characters**, and a hint says how strong it is as you type it. A password you already have keeps working, whatever its length.
 - Fixed: **On the Native desktop, the volume, network and quick settings pop-ups open at once even when the computer is busy**, and the volume slider keeps up with the mouse.
 - Fixed: **On the Native desktop, the password can be typed right away when the screen locked by itself with a pop-up or a menu open.** Before, the typing went nowhere until a click.
@@ -67,6 +67,14 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
+- **The native desktop's own compositor leaves full-screen windows alone, and is in the build, off** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's third pull request; iso/sys/native-comp.inc).
+  `COMP_CORE` is 1: "Use the desktop's compositor" is in Settings › Display on Native, not ticked, and nothing changes until an account ticks it. A window that fills its monitor (a game, a video) is
+  given back to the X server: no picture of it is kept, nothing of it is copied, and its drawing wakes nobody. A notification, the volume or another small window of the desktop's own over it leaves it so; a menu, the Start menu or
+  another program's window takes it back until it has gone. Each monitor by itself. The desktop says which windows (`comp_full`); while locked there are none. What Fade, Zoom, shadows and see-through need from
+  it comes in later pull requests. Tests: comp165full_t.sh (19), comp165_q.py on the beta in QEMU, comp165_out.sh 3.
+- **Quick settings on Native are as tall as in Chromium mode** (rudolf-native.c fl_line). Their last row was a pixel short: ⏻ comes from FreeSerif, whose own line gap Chromium adds to the
+  line, and Native took the emoji font for every button. The height is taken from the fonts the words really come from now. comppics165_t.js a2/popup-text, red on every branch (3.9 % dark, 5.2 % light; 0.3 and 0.4 now).
+- **Shadows of another workspace's windows** (rudolf-native.c frames_shadow): with one monitor, the shadow of a window on a workspace not shown was drawn on the wallpaper all the same. comp165full_t.sh 6.
 - **The setup asks about privacy on websites, and suggests the native desktop with little memory** (`desktop/oobe65.js`; plan 1.6.5 Part 9, items 8 and 9). *Privacy on websites*, after
   Updates: Settings' ad blocker (on) and fingerprinting protection (Standard), kept at once by Settings' own code, and one line on where the account's websites are kept, as it is on the
   desktop the computer uses. The everyday account begins with the same choices. *A lighter desktop*, only with 4 GB of memory or less: one button chooses Native, by Settings' own

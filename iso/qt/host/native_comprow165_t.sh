@@ -3,7 +3,7 @@
 # compositor. This tree's rudolf-settings (COMP_CORE 1: the row shown, the compositor off until an account turns it on) opened by this
 # tree's rudolf-native with the tests' stand-in compositor (fixtures/compstand.inc), pressed with the mouse. The stand-in rudolfd gives the
 # shell the settings rudolfd's own list names (iso/sys/rudolfd-desktop.inc) from the copy Settings saved, so the whole way is tested:
-# the box, the account's setting, rudolfd, the desktop. Then the build as it ships (COMP_CORE 0): no row, no word of it.
+# the box, the account's setting, rudolfd, the desktop. Then a build without the compositor (COMP_CORE 0): no row, no word of it.
 #   sh native_comprow165_t.sh       COMPSW_SHOTS=DIR keeps pictures; COMPSW_UNTIL=3 or 7 stops after check 3 or 7b (comprow165_out.sh).   Port 8654, display :94.
 # Needs Xvfb, xdotool, imagemagick, node, python3, gcc, WebKitGTK's headers and libxcomposite-, libxdamage-, libxfixes-dev. GPL-2.0-or-later.
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/ncomprow165.XXXXXX) || exit 1; PORT=${COMPSW_PORT:-8654}; DSP=${COMPSW_DSP:-:94}; NP=; RDP=; XV=; SP=; SHOTS=${COMPSW_SHOTS:-$T/shots}; mkdir -p $SHOTS
@@ -14,8 +14,7 @@ w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; timeout 0.25 ta
 P1="-DCOMP_CMDLINE=\"$T/cmdline\""; P2="-DCOMP_OFFFILE=\"$T/nocomp\""; P3="-DCOMP_BOOTID=\"$T/startid\""
 mkdir -p $T/apps; $CC -DCOMP_CORE=1 "-DCOMP_STANDIN=\"$HERE/fixtures/compstand.inc\"" "$P1" "$P2" "$P3" -o $T/rudolf-native $SYS/rudolf-native.c $F -lXcomposite -lXdamage -lXfixes -lXrender -lXext 2>$T/cc || { cat $T/cc; echo "FAIL build rudolf-native"; exit 1; }
 RUI_WERROR=1 sh $SYS/ui/build.sh $T/ui $T/apps/rudolf-settings settings -DCOMP_CORE=1 "$P1" "$P2" "$P3" >$T/cc 2>&1 || { tail -20 $T/cc; echo "FAIL build rudolf-settings"; exit 1; }
-core=$(sed -n 's/^#define COMP_CORE \([0-9]\).*/\1/p' $SYS/compswitch.h)
-RUI_WERROR=1 sh $SYS/ui/build.sh $T/ui $T/ships settings >$T/cc 2>&1 || { tail -20 $T/cc; echo "FAIL build rudolf-settings as it ships"; exit 1; }
+RUI_WERROR=1 sh $SYS/ui/build.sh $T/ui $T/ships settings -DCOMP_CORE=0 >$T/cc 2>&1 || { tail -20 $T/cc; echo "FAIL build rudolf-settings without the compositor"; exit 1; }
 
 D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
 PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)"); ID=$(node -e "console.log(require('$D/keys.json').Ann.id)"); touch $D/apps-fixed $D/health-on $D/settings-from-ls; echo start-1 > $T/startid; echo quiet > $T/cmdline
@@ -78,6 +77,5 @@ set_; unlink $D/.rudolf-comp 2>/dev/null; a=$(saved); echo "quiet rudolf.nocomp"
 ok "13. the start-up option, or root's file: the box cannot be pressed" "$([ "$a" = "$b" ] && [ "$a" = "$c" ] && echo "$a" | grep -q '^null' && echo 1)" "$a | $b | $c"
 alone sys; click search; xdotool type --delay 40 compositor; timeout 1.5 tail -f /dev/null; shot search; xdotool key Return; w8 'grep -q "^page disp" $SF' 30; ok "14. Search in Settings finds it before its page was opened" "$(grep -q '^page disp' $SF && echo 1)" "$(grep '^page\|^act\|^ss\|^rect search' $SF | tail -12)"; end
 echo '{"ok":true,"choice":"chromium","now":"chromium"}' > $D/engine.json; alone; ok "15. on the Chromium desktop: no row" "$(grep -q '^page disp' $SF && [ -z "$(rect compos)" ] && echo 1)" "$(grep '^rect compos' $SF)"; end; echo '{"ok":true,"choice":"native","now":"native"}' > $D/engine.json
-if [ "$core" = 0 ]; then BIN=$T/ships; alone; ok "16. the build as it ships (COMP_CORE 0): no row, and no word of it in the program" "$(grep -q '^page disp' $SF && [ -z "$(rect compos)" ] && ! grep -aqi 'compositor\|rudolf-comp' $T/ships && echo 1)" "$(grep '^rect compos' $SF) $(grep -aoi '.\{20\}compositor.\{20\}' $T/ships | head -3)"; end
-else echo "SKIP 16. COMP_CORE is $core: the row is in this build"; fi
+BIN=$T/ships; alone; ok "16. a build without the compositor (COMP_CORE 0): no row, and no word of it in the program" "$(grep -q '^page disp' $SF && [ -z "$(rect compos)" ] && ! grep -aqi 'compositor\|rudolf-comp' $T/ships && echo 1)" "$(grep '^rect compos' $SF) $(grep -aoi '.\{20\}compositor.\{20\}' $T/ships | head -3)"; end
 echo "$N checks"; exit $R

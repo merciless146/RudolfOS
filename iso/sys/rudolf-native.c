@@ -1122,7 +1122,7 @@ static struct { Client *c; int edge, px, py, x, y, w, h, kbd, kx, ky; } DRAG;   
 static void place(Client *c)
 {
 	int TH = th_of(c), ox = mon_ox(c), oy = mon_oy(c), mw = NMON > 1 ? MON[mon_k(c)].w : SW, mh = NMON > 1 ? MON[mon_k(c)].h : SH; c->mk = mon_k(c);   /* (1.6.1 Part 1: on its monitor) */
-	if (c->full) { XMoveResizeWindow(DPY, c->frame, ox - BW, oy - TH, mw + 2 * BW, mh + TH + BW); c->cw = mw; c->ch = mh; }
+	if (c->full) { comp_full(); XMoveResizeWindow(DPY, c->frame, ox - BW, oy - TH, mw + 2 * BW, mh + TH + BW); c->cw = mw; c->ch = mh; }
 	else XMoveResizeWindow(DPY, c->frame, ox + c->x, oy + c->y, fw_of(c), fh_of(c));
 	/* (Oracle's Chromium: its own title bar and edges cut away by the clip window; full screen, it draws none) */
 	if (c->clip) { XMoveResizeWindow(DPY, c->clip, BW, TH, c->cw, c->ch);
@@ -1164,6 +1164,7 @@ static void wm_restack(void)
 	/* remote access's marker and question above everything too: whoever is at the computer always sees that someone is connected */
 	if (RMBAR && gtk_widget_get_visible(RMBAR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(RMBAR)));
 	if (RMASK && gtk_widget_get_visible(RMASK)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(RMASK)));
+	comp_full();   /* (1.6.5 Part 11: a full-screen window is drawn straight) */
 }
 static void grab_clicks(Client *c, int on)
 {
@@ -3672,7 +3673,7 @@ static void frames_shadow(cairo_t *cr)
 {
 	if (!WM_OK || LOCKED) return;
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->min || c->full || c->hidden || c->trans || c->lpclip) continue;   /* (a maximised window's too, as the page's .win.max; none while a transition shows part of it, as the page's clip-path cuts its box-shadow: 1.6.3 Part 8, item 2) */
-		if (NMON > 1 && (c->off || mon_k(c) != MON_DRAWK)) continue;   /* (1.6.1 Part 1: each monitor's own windows) */
+		if (c->off || (NMON > 1 && mon_k(c) != MON_DRAWK)) continue;   /* (another workspace's; 1.6.1 Part 1: each monitor's own windows) */
 		double x = c->x / Z, y = c->y / Z, w = fw_of(c) / Z, h = fh_of(c) / Z; int pad = 40;
 		cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, (int)ceil((w + 2 * pad) * Z), (int)ceil((h + 2 * pad) * Z)); cairo_t *mc = cairo_create(m);
 		cairo_scale(mc, Z, Z); rrect(mc, pad, pad, w, h, tw_rad()); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(m, 14 * Z);
@@ -7427,11 +7428,16 @@ static gpointer air_thread(gpointer p) { char q[48]; snprintf(q, sizeof q, "/api
 static void air_set(int on) { AIR_ON = on; AIR_BUSY++; if (FLAREA) gtk_widget_queue_draw(FLAREA); g_thread_unref(g_thread_new("airplane", air_thread, GINT_TO_POINTER(on))); }
 static int qs_get(int i) { switch (i) { case 0: return !strcmp(S.dm, "dark"); case 1: return S.nl; case 2: return S.dnd; case 3: return S.sr; case 4: return S.mag; case 5: return S.hc; case 6: return S.vk; case 8: return AIR_ON; case 9: return MOB_ON; default: return S.touch; } }
 static void qs_set(int i, int v) { switch (i) { case 0: snprintf(S.dm, sizeof S.dm, "%s", v ? "dark" : "light"); break; case 1: S.nl = v; break; case 2: S.dnd = v; break; case 3: S.sr = v; break; case 4: S.mag = v; break; case 5: S.hc = v; break; case 6: S.vk = v; break; case 8: AIR_ON = v; break; case 9: MOB_ON = v; break; default: S.touch = v; } }
-/* the line box of writing with pictures in it (a fallback font's taller line, as Chromium's) */
+/* the line box of writing with pictures or symbols in it, as Chromium's: of the page's font and of each font its characters really come from, the
+   larger ascent and the larger descent, each rounded, with half the font's own line gap (the smaller half) above and the rest below: ⏻ comes
+   from FreeSerif, whose gap makes the line a pixel taller */
 static double fl_line(cairo_t *cr, const char *t, int wt, double px)
 {
-	(void)t; double a, d, ea, ed; a = css_ascent(cr, UIFAM, wt, px, &d); ea = css_ascent(cr, "Noto Color Emoji", wt, px, &ed);   /* (the emoji font's ascent and descent, each rounded, the larger of each) */
-	return fmax(a, ea) + fmax(d, ed);
+	double d, a = css_ascent(cr, UIFAM, wt, px, &d); PangoLayout *pl = css_layout(cr, t, UIFAM, wt, px);
+	for (GSList *l = pango_layout_get_line_readonly(pl, 0)->runs; l; l = l->next) { PangoFontMetrics *m = pango_font_get_metrics(((PangoLayoutRun *)l->data)->item->analysis.font, NULL);
+		double fa = pango_font_metrics_get_ascent(m) / (double)PANGO_SCALE, fd = pango_font_metrics_get_descent(m) / (double)PANGO_SCALE, gap = fmax(0, round(pango_font_metrics_get_height(m) / (double)PANGO_SCALE - fa - fd));
+		a = fmax(a, round(fa) + floor(gap / 2)); d = fmax(d, round(fd) + gap - floor(gap / 2)); pango_font_metrics_unref(m); }
+	g_object_unref(pl); return a + d;
 }
 static void qs_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int top)
 {
@@ -7439,7 +7445,8 @@ static void qs_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int
 	/* the tiles' heights: each row as tall as its tallest (a name on two lines) */
 	int nl8[10]; for (int i = 0; i < QSN; i++) { PangoLayout *pl = css_layout(cr, QSL[i], UIFAM, 400, 11); pango_layout_set_width(pl, (int)((cw - 10) * PANGO_SCALE)); pango_layout_set_wrap(pl, PANGO_WRAP_WORD); nl8[i] = pango_layout_get_line_count(pl); g_object_unref(pl); }
 	int NR = (QSN + 2) / 3; double rh[4] = {0}; for (int r = 0; r < NR; r++) { int m = 1; for (int c = 0; c < 3; c++) { int i = r * 3 + c; if (i < QSN && nl8[i] > m) m = nl8[i]; } rh[r] = 2 + 20 + l20 + 4 + m * l11; }
-	double l12 = fl_lh(cr, 400, 12), bh = 3 + 3 + 2 + fl_line(cr, "🔒 Lock", 400, 13);
+	/* (the last row as tall as its tallest button: ⏻ comes from another font, whose line is taller than 🔒's) */
+	double l12 = fl_lh(cr, 400, 12), bh = 3 + 3 + 2 + fmax(fl_line(cr, "🔒 Lock", 400, 13), fmax(fl_line(cr, "⚙️ Settings", 400, 13), fl_line(cr, "⏻ Power", 400, 13)));
 	double ch = rh[0] + rh[1] + rh[2] + rh[3] + (NR - 3) * 6 + 12 + 8 + l12 + 10 + bh;
 	FLW = W + 22; FLH = ch + 22; FLX = vw - 8 - FLW; FLY = top ? 52 + TOPRES / Z : vh - 52 - FLH;
 	if (tb_side()) fl_place_over(QSBB, top);   /* (1.6.2, tbside62.js: beside its button on a taskbar at the left or the right) */

@@ -23,6 +23,7 @@ static void cs_set(JV *v); static void cs_state(GString *s); static void cs_earl
 #define comp_drawn() ((void)0)
 #define comp_unlock() ((void)0)
 #define comp_listed() ((void)0)
+#define comp_full() ((void)0)
 #define comp_hid(w) 0
 #endif
 #elif COMP_CORE
