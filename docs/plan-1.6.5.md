@@ -560,7 +560,7 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
    to, and its reason was thrown away. Both are mended there; what is checked is unchanged.
 5. **Network (Freebuff; the request exists):** Wi-Fi (the networks, a password, hidden networks), a wired connection shown as
    connected, and "Connected, no internet" (1.6.4 Part 16) where it is; skippable.
-   **Built (2026-12-27, task FS, branch `setup165-network`; waits on the owner's merge).** `desktop/oobe65.js`, the first step after the first sign-in: before
+   **Built (2026-12-27, task FS, branch `setup165-network`; merged 2026-12-28, #1625 in #1631).** `desktop/oobe65.js`, the first step after the first sign-in: before
    "Protect your account", since an authenticator's codes need a right clock and the updates a network. The Wi-Fi is Settings' `wifiPanel` with an
    option (`lean`: the radios, the country and the saved list left out; the outcome told to the step in place of a notification). A network that asks
    to sign in first (`netportal63.js`) opens its window, and the setup stands aside while it is open. No new request in rudolfd.
@@ -583,9 +583,17 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
 8. **Privacy as choices (Freebuff, after 1.6.4 Part 17's settings page):** Oracle's fingerprinting protection (Standard, Strict,
    Off; Standard by default), the ad blocker (on by default), and a line that each account's websites are kept encrypted; the
    paragraph on what Rudolf OS sends (nothing unless something online is used) kept.
+   **Built (2026-12-28, task FS, branch `setup165-privacy`; waits on the owner's merge).** `desktop/oobe65.js`, "Privacy on websites", after Updates. The two choices are Settings' own
+   (`oraBlockSave`, `oraFpPick`), for the account signed in; the everyday account begins with them (`oo65End`). The first half's Privacy page, with its paragraph, is unchanged.
+   *The line on encryption says what is so:* on Native and Lite an account's websites are encrypted with it unless turned off; on Chromium that is a choice in Settings › Oracle, off by default.
+   So a computer that goes to Native after the setup says "from the next restart", and one that stays on Chromium says where to turn it on.
 9. **The desktop that fits the computer (Freebuff):** with 4 GB of memory or less, the native desktop suggested (measured 2026-12-12:
    about 490 MiB at idle against about 670 for Chromium mode and Lite); the choice saved as Settings' engine choice is, with its
    fall-back to Chromium if the engine does not come up.
+   **Built with item 8 (same branch).** "A lighter desktop", only on an installed computer with 4 GB or less (`memTotal` of rudolfd's `info`), before "An everyday account": one button, by Settings'
+   own choice (`engineSet57`). It is shown there whatever is chosen already, so the count of steps does not change after a restart.
+   *For the owner:* since 1.6.3 the session gives a new computer with under 3.8 GB, or with two threads or fewer, Lite by itself (`hw_profile`), from before these measurements. Native needs
+   less than Lite now, so it could stay the default there too, and this step would go. Left as it is until the owner says.
 10. **Bring your files from Windows (Freebuff; Claude reviews: BitLocker):** when a Windows partition is found, offered once, the same
     flow as today's (BitLocker with the recovery key, read only), into the account's folders (1.6.4 Part 20's home).
 11. **A sound check (Freebuff):** a test sound and "Did you hear it?", Yes or No; No opens 1.6.4 Part 19's checks (the output
