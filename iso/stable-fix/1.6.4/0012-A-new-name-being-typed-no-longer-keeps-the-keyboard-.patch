@@ -1,0 +1,62 @@
+From a983752103bd20a1fb43becf649d1b309d02415e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 10:06:48 -0600
+Subject: [PATCH] A new name being typed no longer keeps the keyboard under the
+ lock screen (from #1657), on 1.6.4's own source
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016JGZpYiSFAPAehDeS6TuoC
+---
+ CHANGELOG.md            | 4 ++--
+ iso/sys/rudolf-native.c | 5 +++--
+ 2 files changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 6b3c9bc5..87c3a49d 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -4,9 +4,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
+ "What's new" and the notification after an update show. The newest version comes first.
+ 
+ ## 1.6.4 (December 2026)
+-Summary: A repair of 1.6.4: the lock screen keeps the keyboard, copies and moves in File Explorer lose no files, safe graphics shows the desktop again, Install beside Windows finishes, Settings is not empty after a reset, desktop icons stay, and program icons are only ever pictures.
++Summary: A repair of 1.6.4: your password goes only to the lock screen, copies and moves in File Explorer lose no files, safe graphics shows the desktop again, Install beside Windows finishes, Settings is not empty after a reset, and desktop icons stay.
+ 
+-- Repaired: an app that opened while the screen was locked no longer gets what you type at the lock screen, and a menu open as the screen locks is closed.
++- Repaired: an app that opened while the screen was locked no longer gets what you type at the lock screen, and a menu open as the screen locks is closed. On the Native desktop, your password no longer goes into a file's or folder's name that was being typed on the desktop as the screen locked by itself.
+ - Repaired: copying a folder with more than 64 folders in it from a drive copies all of it; a move from a drive deletes the originals only once the new files are saved; a folder named Documents put into Home stays beside your own; a file uploaded onto a drive, or exported to a folder, is put beside one of the same name and no longer replaces it; a folder you rename, move or put in the Trash keeps its hidden files, such as a project's .git, and its links; a text in an older encoding is no longer changed on its way.
+ - Repaired: safe graphics, and computers without a graphics driver, no longer show a black screen; Install beside Windows finishes; Native's Settings is no longer empty after Revert or Reset to defaults.
+ - Repaired: on the Native desktop, icons no longer disappear when Oracle opens; the Linux side clears away programs that have ended.
+diff --git a/iso/sys/rudolf-native.c b/iso/sys/rudolf-native.c
+index e7e25c54..10587404 100644
+--- a/iso/sys/rudolf-native.c
++++ b/iso/sys/rudolf-native.c
+@@ -4347,7 +4347,7 @@ static void accounts_load(void)
+ 		jstr(o, "id", c->id, sizeof c->id); jstr(o, "n", c->n, sizeof c->n); jstr(o, "r", c->r, sizeof c->r); c->key = jbool(o, "key"); c->old = jbool(o, "old");  }
+ 	 jfree(v);
+ }
+-static void cm_close(void); static void fl_close(void); static void lock_ends(void); static int FLK;
++static void cm_close(void); static void fl_close(void); static void dg_close(void); static void lock_ends(void); static int FLK;
+ /* ---- 1.6.5 (docs/plan-1.6.5.md Part 11, docs/compositor-1.6.5.md section 19): the lock screen stays over everything, and keeps the keyboard. The programs' own
+    windows are kept out of sight while it is up (wm_manage, wm_focus). A window that asks no window manager (a menu's or a tooltip's kind) cannot be kept from
+    being shown, but it is put under the lock screen as soon as X tells of it, and the keyboard is taken back from it */
+@@ -4391,7 +4391,7 @@ static void signin_show(int lock)
+ 	if (!SIGN) { signin_make(); g_signal_connect(SIGN, "focus-out-event", G_CALLBACK(lock_focus_out), NULL); }
+ 	/* (1.6.5) a pop-up, a menu, the overview or Alt+Tab open when it locks by itself: closed. They hold the keyboard and the mouse: under the
+ 	   lock screen the password went to them, and a click there was theirs */
+-	if (FLK) fl_close(); cm_close(); lock_ends();
++	if (FLK) fl_close(); cm_close(); dg_close(); lock_ends();   /* (dg_close: a new name being typed; what was typed of it goes, not the password into it) */
+ 	sn_code_off();   /* (1.6.0: a new sign-in starts at the password) */
+ 	SIGN_LOCK = lock; LOCKED = lock; menu_hide(); if (PWR) gtk_widget_hide(PWR); vk_sync();   /* (1.6.0: not the on-screen keyboard over the lock screen) */
+ 	if (WM_OK) wm_hide_all(1); else if (lock) { for (GList *l = WINS; l; l = l->next) gtk_widget_hide(((AppWin *)l->data)->win); }
+@@ -4942,6 +4942,7 @@ static gboolean dg_key(GtkWidget *w, GdkEventKey *e, gpointer d)
+ }
+ static void dg_open(int kind)
+ {
++	if (lock_on()) return;   /* (asked for just before it locked, answered after: it takes the keyboard) */
+ 	if (!DGWIN) { DGWIN = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(DGWIN), "Dialog"); DGAREA = gtk_drawing_area_new(); gtk_widget_set_can_focus(DGAREA, TRUE);
+ 		gtk_widget_add_events(DGAREA, GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK | GDK_KEY_PRESS_MASK); gtk_container_add(GTK_CONTAINER(DGWIN), DGAREA);
+ 		g_signal_connect(DGAREA, "draw", G_CALLBACK(dg_draw), NULL); g_signal_connect(DGAREA, "motion-notify-event", G_CALLBACK(dg_motion), NULL);
+-- 
+2.43.0
+
