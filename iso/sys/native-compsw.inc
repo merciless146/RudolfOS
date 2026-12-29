@@ -35,6 +35,7 @@ static void cs_fail(int why);
 #include COMP_STANDIN     /* (the tests' stand-in: iso/qt/host/fixtures/compstand.inc) */
 #define comp_share() 0
 #define comp_ready(first) ((void)0)
+#define comp_pops_end() ((void)0)
 #else
 #include "native-comp.inc"
 #endif
@@ -57,7 +58,7 @@ static void cs_tell(void)
 /* it failed: this process never waits for it, and nothing of the desktop's is closed. X has undone the redirection already */
 static void cs_fail(int why)
 {
-	CS_ON = 0; CS_NOTED = 1; snprintf(CS_WHY, sizeof CS_WHY, "%s", COMP_WHY[why]); if (CS_FD >= 0) cg_tell(CS_FD, 'X');
+	CS_ON = 0; CS_NOTED = 1; snprintf(CS_WHY, sizeof CS_WHY, "%s", COMP_WHY[why]); if (CS_FD >= 0) cg_tell(CS_FD, 'X'); comp_pops_end();
 	int c = comp_failed(COMP_WHY[why]); CompState s; int n = comp_read(&s) == 1 ? s.fails : 1; char m[380];
 	if (c) { CS_SAY = n >= COMP_FAILS_MAX ? 2 : 1;
 		snprintf(m, sizeof m, "the desktop's compositor was turned off: %s. The desktop draws without it, and nothing was closed. %s", comp_words(COMP_WHY[why]),
@@ -88,7 +89,7 @@ static void cs_apply(void)
 		else if (comp_ready(0), cg_tell(CS_FD, 'S')) { comp_failed("refused"); why = "error"; }
 		else { CS_ON = 1; why = "started"; }
 	} else if (w) why = CS_WHY;
-	else if (CS_ON) { CS_ON = 0; cg_tell(CS_FD, 'X'); comp_stopped(); }
+	else if (CS_ON) { comp_pops_end(); CS_ON = 0; cg_tell(CS_FD, 'X'); comp_stopped(); }
 	if (strcmp(CS_WHY, why)) { snprintf(CS_WHY, sizeof CS_WHY, "%s", why); fprintf(stderr, "rudolf-native: compositor: %s\n", why); state_write(); }
 	/* (off because of what happened at an earlier start: said once in the health log) */
 	if (!CS_ON && !CS_NOTED && comp_why(why) >= CW_STATE && strcmp(why, "started")) { CS_NOTED = 1; char m[300]; snprintf(m, sizeof m, "the desktop's compositor is off at this start: %s%s", comp_why(why) >= CW_CRASH ? "last time " : "", comp_words(why)); cs_health(m); }

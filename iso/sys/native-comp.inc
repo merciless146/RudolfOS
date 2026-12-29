@@ -17,6 +17,7 @@
 #ifndef NC_NAMES
 #define NC_NAMES
 static void comp_lock(void); static void comp_drawn(void); static void comp_unlock(void); static void comp_listed(void); static int comp_hid(Window w); static void comp_full(void);
+static int comp_pop(GtkWidget *w, int over); static int comp_see(GtkWidget *w); static void comp_swap(void);
 #else
 #include <cairo/cairo-xcb.h>
 #include <poll.h>
@@ -33,6 +34,7 @@ static void comp_lock(void); static void comp_drawn(void); static void comp_unlo
 #define NC_FULL 3                /* full-screen windows: one a monitor */
 #define NC_OVER 9                /* small windows of the desktop's own that may lie over one */
 #define NC_LOCK_MS 500           /* the lock waits so long for its first picture; then the compositor is ended */
+#define NC_HOLD_MS 150           /* one pop-up goes and another comes: at most so long is waited for both; a next change within it begins it anew, so twice that in all */
 #ifndef NC_SLOW_MS
 #define NC_SLOW_MS 25            /* the middle one of NC_SLOW_N paints looked at, one in eight: slower than this, it ends itself */
 #endif
@@ -42,6 +44,8 @@ typedef struct {
 	atomic_uint seq, ack;  /* seq: odd while the desktop writes the list, else what was said last; ack: what the screen shows */
 	int locked, n; uint32_t win[NC_LIST];
 	int nf, no; NcFull full[NC_FULL]; uint32_t over[NC_OVER];
+	atomic_llong hold;     /* since when the desktop is changing one pop-up for another (ms); 0: it is not */
+	atomic_uint turns;     /* how often it has been done with that */
 } NcShared;
 static NcShared *NC; static int NC_WAKE = -1, NC_ACK = -1;
 
@@ -107,7 +111,7 @@ static void comp_wait(void)
 	}
 }
 /* locked, or signed out: only the list from here on */
-static void comp_lock(void) { NC_LK = 1; comp_say(); comp_wait(); }
+static void comp_lock(void) { NC_LK = 1; if (NC) atomic_store(&NC->hold, 0); comp_say(); comp_wait(); }
 /* the lock screen has been drawn (lock_drawn): on the screen too before the computer is put to sleep */
 static void comp_drawn(void) { comp_say(); comp_wait(); }
 static void comp_unlock(void) { NC_LK = 0; comp_say(); }
@@ -116,6 +120,51 @@ static void comp_unlock(void) { NC_LK = 0; comp_say(); }
 static void comp_full(void)
 {
 	if (!NC || !CS_ON || NC_LK) return; NcFull f[NC_FULL]; int n = comp_fulls(f); if (n != NC_NF || memcmp(f, NC_F, (size_t)n * sizeof *f)) comp_say();
+}
+/* ---- the desktop's pop-ups (rudolf-native.c, pop_bg): menus, the taskbar's pop-ups, notifications, dialogs, the indicator, Alt+Tab, a workspace's
+   preview. While the compositor has the screen each is a window of 32 bits that draws itself and its shadow and nothing else, so what is behind
+   it is seen as it is now. Its kind is chosen each time before it is shown; made another kind, GTK makes its X window anew. */
+static int comp_see(GtkWidget *w) { GdkVisual *v = w ? gdk_screen_get_rgba_visual(gdk_screen_get_default()) : NULL; return v && gtk_widget_get_visual(w) == v; }
+/* OVER: a small window that a game goes on under, drawn straight (nc_fits): there nothing could be mixed with it, so it stays as it was */
+static int comp_pop(GtkWidget *w, int over)
+{
+	GdkScreen *s = gdk_screen_get_default(); GdkVisual *v = gdk_screen_get_rgba_visual(s); int on = v && CS_ON && CG_SH->took && !(over && NC_NF);
+	if (on != comp_see(w)) { gtk_widget_hide(w); gtk_widget_unrealize(w); gtk_widget_set_visual(w, on ? v : gdk_screen_get_system_visual(s)); gtk_widget_set_app_paintable(w, on); }
+	if (on) comp_swap();   /* (it comes in one picture, drawn) */
+	return on;
+}
+/* one goes, and perhaps another comes in this same turn of the desktop's: no picture with neither. The compositor waits until the turn has ended and
+   what is there now has drawn itself, and never longer than NC_HOLD_MS; the lock never waits for it (nc_held) */
+static guint NC_SWAP; static int NC_SWAPS; static gint64 NC_SWAP0;
+static gboolean comp_swapped(gpointer d)
+{
+	/* (the X server's word that a window has to draw itself is on its way: taken in first, or the window would be shown empty until it has) */
+	(void)d; XSync(DPY, False); if (gdk_events_pending() && ++NC_SWAPS < 20) return G_SOURCE_CONTINUE;
+	NC_SWAP = 0; NC_SWAPS = 0; GtkWidget *const o[] = {MENU, CMWIN, FLWIN, TWIN, OWIN, AWIN, WSP.win, DGWIN, PWR};
+	for (size_t i = 0; i < G_N_ELEMENTS(o); i++) if (o[i] && gtk_widget_get_visible(o[i]) && comp_see(o[i])) gdk_window_process_updates(gtk_widget_get_window(o[i]), TRUE);
+	XSync(DPY, False); atomic_fetch_add(&NC->turns, 1); atomic_store(&NC->hold, 0); comp_wake(NC_WAKE); return G_SOURCE_REMOVE;
+}
+static void comp_swap(void)
+{
+	if (!NC || !CS_ON || !CG_SH->took || NC_LK) return; gint64 t = g_get_monotonic_time() / 1000;
+	/* (a busy computer: the next click is there before this turn has ended) */
+	if (NC_SWAP) { if (t - NC_SWAP0 < NC_HOLD_MS) atomic_store(&NC->hold, t); return; }
+	atomic_store(&NC->hold, NC_SWAP0 = t); NC_SWAP = g_idle_add_full(GDK_PRIORITY_REDRAW + 1, comp_swapped, NULL, NULL);
+}
+/* it has ended, or is about to: a see-through pop-up would be black around itself. Menus and pop-ups close, as for a press beside them; a dialog (with
+   what was typed in it) and the notifications come again a moment later, once the windows under them have drawn, over a copy as before */
+static int NC_AGAIN;
+static gboolean comp_again_late(gpointer d)
+{
+	(void)d; int k = NC_AGAIN; NC_AGAIN = 0; if (k & 1) power_dialog();
+	if ((k & 2) && DGK) { int a = DGALW; dg_open(DGK); DGALW = a; } if (k & 4) toast_place(); return G_SOURCE_REMOVE;
+}
+static int comp_up(GtkWidget *w) { return w && gtk_widget_get_visible(w) && comp_see(w); }
+static void comp_pops_end(void)
+{
+	int k = 0; if (comp_up(MENU)) menu_hide(); if (comp_up(CMWIN)) cm_close(); if (comp_up(FLWIN)) fl_close(); if (comp_up(AWIN)) at_end(0); if (comp_up(WSP.win)) ws_prev_hide(); if (comp_up(OWIN)) gtk_widget_hide(OWIN);
+	if (comp_up(PWR)) { k |= 1; pwr_close(); } if (comp_up(DGWIN)) { k |= 2; gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default())); gtk_widget_hide(DGWIN); } if (comp_up(TWIN)) { k |= 4; gtk_widget_hide(TWIN); }
+	if (k && !NC_AGAIN) g_timeout_add(150, comp_again_late, NULL); NC_AGAIN |= k;
 }
 /* before the first process is forked (cs_early) */
 static int comp_share(void)
@@ -176,10 +225,10 @@ static xcb_visualtype_t *nc_visual(xcb_visualid_t v)
 }
 
 /* ------------------------------------------------------------------ the windows, in the X server's own order */
-typedef struct NcWin { xcb_window_t id; int x, y, w, h, bw; unsigned map : 1, known : 1, draws : 1, argb : 1, hurt : 1, shape_old : 1, none : 1, direct : 1, want : 1; xcb_visualid_t vis; uint32_t dmg; xcb_pixmap_t pix;
-	cairo_surface_t *cs; cairo_region_t *shape; struct NcWin *up, *down; unsigned rq[3]; } NcWin;   /* (known: its kind asked for; draws: it has a picture; none: it could not be had; direct: full screen, drawn by the X server) */
+typedef struct NcWin { xcb_window_t id; int x, y, w, h, bw; unsigned map : 1, known : 1, draws : 1, argb : 1, hurt : 1, shape_old : 1, none : 1, direct : 1, want : 1, blank : 1; xcb_visualid_t vis; uint32_t dmg; xcb_pixmap_t pix;
+	cairo_surface_t *cs; cairo_region_t *shape; struct NcWin *up, *down; unsigned rq[3]; } NcWin;   /* (known: its kind asked for; draws: it has a picture; none: it could not be had; direct: full screen, drawn by the X server; blank: see-through, shown again, and nothing drawn in it yet) */
 static NcWin *NBOT, *NTOP; static int NW, NH, NLOCK, NLN, NPEND, NTIMER, NNEW; static uint32_t NLW[NC_LIST], NSEEN, NSERIAL; static xcb_pixmap_t BACK; static cairo_surface_t *BCS;
-static xcb_gcontext_t NGC; static cairo_region_t *DIRT; static uint8_t EV_DMG, EV_SHP, OP_PRE; static int NSTAT = -1; static unsigned NPAINTS, NBUFS, NFELL;   /* (the tests' view: with RUDOLF_NATIVE_STATE only) */
+static xcb_gcontext_t NGC; static cairo_region_t *DIRT; static uint8_t EV_DMG, EV_SHP, OP_PRE; static int NSTAT = -1; static unsigned NPAINTS, NBUFS, NFELL, NLATE, NEMPTY;   /* (the tests' view: with RUDOLF_NATIVE_STATE only) */
 static NcFull NFW[NC_FULL]; static uint32_t NOW[NC_OVER]; static int NFN, NON, NDIR; static unsigned NSWITCH; static cairo_region_t *NVIS;   /* (NVIS: what of the overlay is there; NULL: all of it) */
 static double NSENT, NTOOK[NC_SLOW_N]; static int NTN, NHAVE_PRE;
 static double nc_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
@@ -220,20 +269,21 @@ static void nc_learn(void)
 		int bad = 0; nc_void_err(p->rq[2], &bad); xcb_visualtype_t *v = bad ? NULL : nc_visual(p->vis); if (v) p->cs = cairo_xcb_surface_create(C, p->pix, v, p->w + 2 * p->bw, p->h + 2 * p->bw);
 		if (!p->cs || cairo_surface_status(p->cs)) { if (bad) p->pix = 0; nc_let_go(p); p->none = 1; } }   /* (gone or hidden meanwhile: its event is on the way) */
 }
-static int nc_shown(const NcWin *p) { return p->map && p->cs && nc_may(p); }
+static int nc_shown(const NcWin *p) { return p->map && p->cs && !p->blank && nc_may(p); }
 static void nc_event(xcb_generic_event_t *e)
 {
 	if (e->response_type & 0x80) return;   /* (sent by a program, not by the X server: any could say a window has gone) */
 	int t = e->response_type; NcWin *p;
 	if (!t) { xcb_generic_error_t *r = (void *)e; if (r->resource_id == BACK || r->resource_id == NOV) { fprintf(stderr, "rudolf-native: compositor: X error %d for its own picture\n", r->error_code); _exit(1); } return; }   /* (a window's: gone meanwhile) */
-	if (t == EV_DMG) { if ((p = nc_find(((uint32_t *)e)[1]))) p->hurt = 1; return; }
+	if (t == EV_DMG) { if ((p = nc_find(((uint32_t *)e)[1]))) { p->hurt = 1; if (p->blank) { p->blank = 0; nc_dirt(p); } } return; }
 	if (t == EV_SHP) { if (!((uint8_t *)e)[1] && (p = nc_find(((uint32_t *)e)[1]))) { nc_dirt(p); p->shape_old = 1; NNEW = 1; } return; }
 	switch (t) {
 	case XCB_CREATE_NOTIFY: { xcb_create_notify_event_t *c = (void *)e; if (c->parent == CROOT && (p = nc_new(c->window))) { p->x = c->x; p->y = c->y; p->w = c->width; p->h = c->height; p->bw = c->border_width; } break; }
 	case XCB_DESTROY_NOTIFY: if ((p = nc_find(((xcb_destroy_notify_event_t *)e)->window))) nc_forget(p, 1); break;
 	case XCB_REPARENT_NOTIFY: { xcb_reparent_notify_event_t *r = (void *)e; p = nc_find(r->window); if (r->parent != CROOT) { if (p) nc_forget(p, 0); } else if (!p && (p = nc_new(r->window))) { p->x = r->x; p->y = r->y;   /* (its size and border come with a look: X does not say them here) */
 			xcb_get_geometry_reply_t *g = p_xcb_get_geometry_reply(C, p_xcb_get_geometry(C, p->id), NULL); if (g) { p->w = g->width; p->h = g->height; p->bw = g->border_width; free(g); } } break; }
-	case XCB_MAP_NOTIFY: if ((p = nc_find(((xcb_map_notify_event_t *)e)->window)) && !p->map) { p->map = 1; NNEW = 1; nc_let_go(p); nc_dirt(p); } break;
+	case XCB_MAP_NOTIFY: if ((p = nc_find(((xcb_map_notify_event_t *)e)->window)) && !p->map) { p->map = 1; NNEW = 1; nc_let_go(p); nc_dirt(p);
+			p->blank = p->known && p->argb && !p->hurt; } break;   /* (until it has drawn, its picture is what the X server found on the screen there: the menu before it, say) */
 	case XCB_UNMAP_NOTIFY: if ((p = nc_find(((xcb_unmap_notify_event_t *)e)->window)) && p->map) { nc_dirt(p); p->map = 0; nc_let_go(p); } break;
 	case XCB_CONFIGURE_NOTIFY: { xcb_configure_notify_event_t *c = (void *)e;
 		if (c->window == CROOT) { if (c->event == CROOT && (c->width != NW || c->height != NH)) { NW = c->width; NH = c->height; BCS = (cairo_surface_destroy(BCS), NULL); } break; }   /* (another size of the screen: a new back buffer, before the next paint) */
@@ -284,7 +334,8 @@ static void nc_compose(void)
 	cairo_surface_flush(BCS); cairo_region_destroy(rem); if (cairo_surface_status(BCS)) { fprintf(stderr, "rudolf-native: compositor: %s\n", cairo_status_to_string(cairo_surface_status(BCS))); _exit(1); }
 }
 static void nc_wait(void) { free(p_xcb_get_input_focus_reply(C, p_xcb_get_input_focus(C), NULL)); }   /* (the X server has done everything asked so far) */
-static void nc_count(void) { NPAINTS++; if (NSTAT < 0) return; char b[120]; int n = snprintf(b, sizeof b, "paints %u buffers %u timer %u locked %d direct %d switches %u      \n", NPAINTS, NBUFS, NFELL, NLOCK, NDIR, NSWITCH); if (pwrite(NSTAT, b, (size_t)n, 0) < 0) NSTAT = -1; }
+static void nc_count(void) { NPAINTS++; if (NSTAT < 0) return; for (NcWin *p = NBOT; p; p = p->up) if (p->map && p->blank) { NEMPTY++; break; }   /* (late: one pop-up for another took too long; empty: painted while a window shown had not drawn yet) */
+	char b[160]; int n = snprintf(b, sizeof b, "paints %u buffers %u timer %u locked %d direct %d switches %u late %u empty %u      \n", NPAINTS, NBUFS, NFELL, NLOCK, NDIR, NSWITCH, NLATE, NEMPTY); if (pwrite(NSTAT, b, (size_t)n, 0) < 0) NSTAT = -1; }
 /* the whole screen, now: not at the next refresh */
 static void nc_whole(void) { nc_learn(); nc_dirt_all(); nc_collect(); nc_compose(); nc_clean(); p_xcb_copy_area(C, BACK, NOV, NGC, 0, 0, 0, 0, (uint16_t)NW, (uint16_t)NH); nc_count(); }
 static int nc_rlist(cairo_region_t *g, xcb_rectangle_t *q)   /* (up to 1024; more: the box around them) */
@@ -347,6 +398,12 @@ static int nc_said(void)
 		if (i > 200) { lk = 1; n = nf = no = 0; usleep(1000); break; } sched_yield(); }   /* (being written: a moment. The desktop stopped in the middle of it: nothing is shown, until it says more) */
 	int was = NLOCK; NLOCK = lk != 0; NLN = n; memcpy(NLW, w, sizeof w); NFN = nf; NON = no; memcpy(NFW, f, sizeof f); memcpy(NOW, o, sizeof o); if (!(s & 1)) NSEEN = s; if (was || NLOCK) { NNEW = 1; nc_dirt_all(); NTN = 0; } return was || NLOCK;
 }
+/* the desktop is changing one pop-up for another: how long that may still take, in ms; 0: it is not, or it takes too long. Never while locked */
+static int nc_held(void)
+{
+	static long long out; long long h = atomic_load(&NC->hold), t = (long long)nc_now() - h; if (NLOCK || !h || t < 0) return 0;
+	if (t < NC_HOLD_MS) return NC_HOLD_MS - (int)t; if (h != out) { out = h; NLATE++; } return 0;
+}
 static int64_t nc_slept(void) { struct timespec a, b; clock_gettime(CLOCK_BOOTTIME, &a); clock_gettime(CLOCK_MONOTONIC, &b); return (a.tv_sec - b.tv_sec) * 1000LL + (a.tv_nsec - b.tv_nsec) / 1000000; }
 static int comp_body(void)
 {
@@ -376,21 +433,24 @@ static int comp_body(void)
 	for (NcWin *p = NBOT; p; p = p->up) { xcb_get_window_attributes_reply_t *w = p_xcb_get_window_attributes_reply(C, (xcb_get_window_attributes_cookie_t){ p->rq[0] }, NULL); xcb_get_geometry_reply_t *h = p_xcb_get_geometry_reply(C, (xcb_get_geometry_cookie_t){ p->rq[1] }, NULL);
 		if (w && h) { p->x = h->x; p->y = h->y; p->w = h->width; p->h = h->height; p->bw = h->border_width; p->map = w->map_state != XCB_MAP_STATE_UNMAPPED; } free(w); free(h); }
 	NNEW = 1; nc_whole(); p_xcb_ungrab_server(C); nc_wait(); cg_painted(); atomic_store(&NC->ack, NSEEN); comp_wake(NC_ACK);
-	int64_t slept = nc_slept(); 
+	int64_t slept = nc_slept(); unsigned turns = atomic_load(&NC->turns);
 	for (;;) {
 		xcb_generic_event_t *e; while ((e = p_xcb_poll_for_event(C))) { nc_event(e); free(e); }
 		if (p_xcb_connection_has_error(C)) return 1;
 		if (!BCS && nc_back()) return CG_X_MEMORY;
 		int64_t s = nc_slept(); if (s - slept > 1000 || slept - s > 1000) { slept = s; nc_dirt_all(); NTN = 0; NTIMER = 0; NPEND = 0; }   /* (the computer slept: not every driver keeps the screen) */
 		/* the lock first, and at once: whatever waits for a refresh shows the locked picture too then, as it is taken from the same buffer */
-		int lk = nc_said(); nc_direct();   /* (a full-screen window drawn straight: the overlay over it again before the lock's picture) */
+		int lk = nc_said(), held = nc_held(); unsigned k = atomic_load(&NC->turns);
+		/* (one pop-up has been changed for another: what the X server has said of it may still be on its way, and is waited for, or the old one would be gone and the new one not known to have drawn) */
+		if (k != turns && !lk) { turns = k; nc_wait(); continue; }
+		if (!held) nc_direct();   /* (a full-screen window drawn straight: the overlay over it again before the lock's picture) */
 		if (lk) { nc_whole(); nc_wait(); cg_painted(); atomic_store(&NC->ack, NSEEN); comp_wake(NC_ACK); continue; }
 		double now = nc_now();
 		if (NPEND && now - NSENT > (NTIMER || !NHAVE_PRE ? 16 : 500)) { NPEND = 0; if (NHAVE_PRE && !NTIMER) { NTIMER = 1; NFELL++; } }   /* (Present says nothing: by the clock, until it does) */
 		int due = NNEW || !cairo_region_is_empty(DIRT); for (NcWin *p = NBOT; p && !due; p = p->up) due = p->hurt;
-		if (due && !NPEND) { nc_frame(); due = 0; }
+		if (due && !NPEND && !held) { nc_frame(); due = 0; }
 		p_xcb_flush(C); if ((e = p_xcb_poll_for_queued_event(C))) { nc_event(e); free(e); continue; }
-		int wait = -1; if (NPEND && (due || (NHAVE_PRE && !NTIMER))) wait = (int)((NTIMER || !NHAVE_PRE ? 16 : 500) - (now - NSENT)) + 1; if (wait < -1) wait = 0;
+		int wait = -1; if (NPEND && (due || (NHAVE_PRE && !NTIMER))) wait = (int)((NTIMER || !NHAVE_PRE ? 16 : 500) - (now - NSENT)) + 1; if (wait < -1) wait = 0; if (held && (wait < 0 || wait > held)) wait = held;
 		struct pollfd f[2] = {{ p_xcb_get_file_descriptor(C), POLLIN, 0 }, { NC_WAKE, POLLIN, 0 }}; cg_sleep(due); poll(f, 2, wait); cg_woke(); if (f[1].revents) { uint64_t v; if (read(NC_WAKE, &v, sizeof v) < 0) {} }
 	}
 }

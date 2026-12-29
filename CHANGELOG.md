@@ -98,6 +98,11 @@ Every change, newest first, for those who build and check Rudolf OS.
   the desktop's page is a process of WebKit's own and can still be ended, as before; not tried there. Tests: `memlast165_t.sh` 7/7,
   `mem165.py`, `mem165-check.yml`. Measured and left out: lz4 for the compressed swap, and a memory group for the X server
   (docs/latency-1.6.5.md).
+- **With the native desktop's own compositor, menus, pop-ups, notifications and dialogs are see-through for real** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's fifth pull request, its first part; iso/sys/native-comp.inc, rudolf-native.c).
+  The compositor stays off until an account ticks it, and with it off nothing is changed. With it on, each pop-up of the desktop's is a 32-bit window that draws itself alone instead of a copy of the screen: what is behind an open
+  menu moves on, a notification no longer looks 20 times a second at what is behind it, and the Start menu and the volume's pop-up show about 12 ms sooner (39 to 27). One pop-up for another leaves no moment with neither: the compositor waits for both, 150 ms at most.
+  If the compositor ends with them open, menus close and dialogs, with what was typed, and notifications come again as before. A right click just beside a menu opens the next one there. `comp165pop_t.sh` (14 checks), four guards taken out in `comp165_out.sh 4`,
+  and `comppics165_t.js` with the compositor on in comp165-check.yml: every see-through and pop-up case matches Chromium's. That test moves the window behind an open menu by asking the window manager (`fixtures/xrestore.py`), since a menu has the keyboard.
 - **A Library package brings its add-ons along** (plan-1.6.5 Part 20; the owner, 2026-12-28, for Rifthelm's world maps, about 58 MB,
   which would otherwise be downloaded again with every update of the game). rpk.c: a package's PKGINFO may say `with = NAME...` (at
   most four) and an add-on's `for = NAME...`; `bring_along` installs the add-ons a package names at its install and at every
