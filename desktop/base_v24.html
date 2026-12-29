@@ -159,7 +159,7 @@ html[data-img] .ic:not(.sel) span{background:rgba(8,12,22,.58);color:#fff;border
 .mmtb .ctl button{min-width:30px}.mmpad .sh{display:none}.mmpad.gba .sh{display:inline-flex;min-width:44px;height:30px;border-radius:12px 12px 6px 6px}
 .gltabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 
-.cmenu{outline:none;user-select:none;max-height:calc(80*var(--vh1,1vh));overflow:auto}.cmenu .cmi{display:flex;gap:8px;align-items:center;padding:5px 10px 5px 6px}.cmenu .cmi i{width:18px;text-align:center;font-style:normal;flex:none}.cmenu .cmi span{flex:1;white-space:nowrap}.cmenu .cmi kbd{opacity:.6;font:11px sans-serif;margin-left:14px}
+.cmenu{outline:none;user-select:none;max-height:calc(88*var(--vh1,1vh));overflow:auto}.cmenu .cmi{display:flex;gap:8px;align-items:center;padding:5px 10px 5px 6px}.cmenu .cmi i{width:18px;text-align:center;font-style:normal;flex:none}.cmenu .cmi span{flex:1;white-space:nowrap}.cmenu .cmi kbd{opacity:.6;font:11px sans-serif;margin-left:14px}
 .ctx.cmenu .cmi:hover{background:transparent;color:inherit}.ctx.cmenu .cmi.hi{background:var(--ac);color:#fff}.ctx.cmenu .cmi.dis,.ctx.cmenu .cmi.dis:hover{opacity:.45;cursor:default;background:transparent;color:inherit}.cmenu .cmh{font-weight:600;font-size:12px;color:#6b7280;padding:4px 10px 4px 30px;cursor:default;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rband{position:fixed;border:1px solid var(--ac,#2563eb);background:rgba(37,99,235,.15);z-index:999999;pointer-events:none}
 .rtoast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:1000001;box-shadow:0 6px 20px rgba(0,0,0,.3);animation:rtf 3.5s forwards;pointer-events:none}
@@ -932,13 +932,15 @@ function calc(){const W=win('Calculator','🧮',340,480);let deg=true,inv=false,
   const x=/^[0-9.+^()!%]$/.test(k)?k:M[k];if(x){e.preventDefault();press(x)}});
  relabel();W.el.focus({preventScroll:true})}
 /* ===== v2: Paint ===== */
+/* Paint's empty picture (1.6.5 Part 18, item 10: File Explorer's New makes one too, newtpl165.js) */
+function ptBlank(cv){const x=cv.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height)}
 function paint(path){const W=win('Paint','🎨',760,540);let tool='pencil',col='#000000',sz=3,fillSh=false,p=path,dr=0,sx=0,sy=0,lx=0,ly=0,base=null,undo=[],redo=[],dirty=0;W.el.tabIndex=-1;
  const TOOLS=[['pencil','✏️','Pencil'],['eraser','🧽','Eraser'],['line','╱','Line'],['rect','▭','Rectangle'],['ellipse','◯','Ellipse'],['fill','🪣','Fill'],['pick','💧','Color picker']];
  W.body.style.background='#fff';
  W.body.innerHTML=ttUi`<div class='pt'>${TOOLS.map(t=>ttUi`<button data-tool='${t[0]}' title='${t[2]}'>${t[1]}</button>`)}<span class='sep'></span>Size <select class='sz'>${opt([1,2,3,5,8,12,20,32],3)}</select><label><input type='checkbox' class='fl'> Fill shapes</label><span class='sep'></span><button class='un'>↶ Undo</button><button class='re'>↷ Redo</button><button class='cl'>New</button><span class='sep'></span><button class='sv'>Save</button><button class='sa'>Save As</button><button class='ex'>Export</button><span class='sep'></span>W <input type='number' class='cw' min='16' max='2000' value='640' style='width:62px'> H <input type='number' class='ch' min='16' max='2000' value='400' style='width:62px'><button class='rz'>Resize</button></div><div class='pc'><canvas width='640' height='400'></canvas></div><div class='pp'><span class='pal'></span><input type='color' class='cc' value='#000000' title='Custom color'></div><div class='stat'></div>`;
  const q=s=>W.body.querySelector(s),cv=q('canvas'),x=cv.getContext('2d',{willReadFrequently:true}),st=q('.stat');
  const msg=t=>{st.textContent=t},info=()=>msg(`${TOOLS.find(t=>t[0]==tool)[2]} · size ${sz} · ${cv.width}×${cv.height}${p?' · '+pShow(p):''}`);
- const blank=()=>{x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height)};blank();
+ const blank=()=>ptBlank(cv);blank();
  const snap=()=>{dirty=1;try{undo.push(x.getImageData(0,0,cv.width,cv.height));if(undo.length>30)undo.shift();redo=[]}catch(e){}};
  const doUndo=()=>{if(!undo.length)return;dirty=1;redo.push(x.getImageData(0,0,cv.width,cv.height));x.putImageData(undo.pop(),0,0)},doRedo=()=>{if(!redo.length)return;dirty=1;undo.push(x.getImageData(0,0,cv.width,cv.height));x.putImageData(redo.pop(),0,0)};
  const setTool=t=>{tool=t;W.body.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool==t));info()};
@@ -1659,6 +1661,8 @@ function media(initial){
  return W}
 
 /* ===== WordPro: full-featured word processor ===== */
+/* (1.6.5 Part 18, item 10: a new document's settings and a .RDOC file, for WordPro and for File Explorer's New, newtpl165.js) */
+const wpMeta0=()=>({size:'Letter',land:false,m:{t:1,r:1,b:1,l:1},hdr:'',ftr:'',pn:false}),wpFile=(m,h,css)=>`<!--wp:${encodeURIComponent(JSON.stringify(m))}--><style data-wp>${css==null?WP_CSS_DOC:css}</style>`+h;
 const WP_CSS_DOC=`.wp-title{font:700 26pt/1.2 Georgia,serif;text-align:center;margin:0 0 6pt}.wp-subtitle{font:italic 14pt Georgia,serif;text-align:center;color:#555;margin:0 0 12pt}.wp-t{border-collapse:collapse;margin:6pt 0}.wp-t td,.wp-t th{border:1px solid #444;padding:4px 6px;vertical-align:top;min-width:30px}.wp-t.nb td,.wp-t.nb th{border-color:transparent}.wp-t th{background:#e5e7eb}.wp-toc{border:1px dashed #9ca3af;padding:6px 12px;margin:8pt 0}.wp-toc a{text-decoration:none;color:inherit}.wp-toc-t{font-weight:700;font-size:14pt}.wp-dc{float:left;font:700 40pt/0.8 Georgia,serif;padding:4px 6px 0 0}.wp-fnl{border-top:1px solid #888;margin-top:18pt;padding-top:4pt;font-size:10pt}.wp-pb{height:0;page-break-after:always}blockquote{border-left:3px solid #9ca3af;margin:6pt 0 6pt 12pt;padding-left:10pt;color:#374151}pre{font:11pt Consolas,'Courier New',monospace;background:#f3f4f6;padding:6pt;white-space:pre-wrap}img{max-width:100%}`;
 const WP_SIZES={Letter:[8.5,11],A4:[8.27,11.69],Legal:[8.5,14],A5:[5.83,8.27],Executive:[7.25,10.5]};
 const WP_FONTS=['Times New Roman','Arial','Georgia','Verdana','Tahoma','Trebuchet MS','Courier New','Comic Sans MS','Lucida Console','Palatino Linotype','Garamond','Impact'];
@@ -1666,7 +1670,7 @@ const WP_STYLES=[['p','Normal'],['h1','Heading 1'],['h2','Heading 2'],['h3','Hea
 const WP_CHARS='© ® ™ § ¶ † ‡ • … – — ‘ ’ “ ” « » ¡ ¿ ¢ £ € ¥ ° ± × ÷ ¼ ½ ¾ ² ³ µ ≈ ≠ ≤ ≥ ∞ √ ∑ π Ω α β γ δ λ μ σ θ ← → ↑ ↓ ↔ ✓ ✗ ★ ☆ ♥ ♦ ♣ ♠ ♪ ☺ é è ê ë á à â ä ã å ç í ì î ï ñ ó ò ô ö õ ø ú ù û ü ý ß æ œ Á É Í Ó Ú Ñ Ç Ü Ö Ä'.split(' ');
 function wordpro(path,seed){
  const W=win('WordPro','📝',980,680);let p=path||null,dirty=false,openKind='',view='print',zoom=1,fmtMarks=false,outline=false,spell=true,smartQ=true,rg=null,pendingPt=null,marks=[],mi=-1;
- let meta={size:'Letter',land:false,m:{t:1,r:1,b:1,l:1},hdr:'',ftr:'',pn:false};
+ let meta=wpMeta0();
  W.body.innerHTML=ttUi`<div class='wp'><div class='wp-mb'></div><div class='wp-tb'>
 <select class='wp-st' title='Paragraph style'>${WP_STYLES.map(s=>ttUi`<option value='${s[0]}'>${s[1]}</option>`)}</select><select class='wp-ff' title='Font'>${WP_FONTS.map(f=>ttUi`<option>${f}</option>`)}</select><span class='wp-sz'><button data-c='szd' title='Smaller'>−</button><input class='wp-szi' value='12' title='Font size (pt)' size='2'><button data-c='szu' title='Larger'>+</button></span><i></i>
 <button data-c='bold' title='Bold (Ctrl+B)'><b>B</b></button><button data-c='italic' title='Italic (Ctrl+I)'><i>I</i></button><button data-c='underline' title='Underline (Ctrl+U)'><u>U</u></button><button data-c='strikeThrough' title='Strikethrough'><s>S</s></button><button data-c='subscript' title='Subscript'>x₂</button><button data-c='superscript' title='Superscript'>x²</button><i></i>
@@ -1803,7 +1807,7 @@ function wordpro(path,seed){
  /* ---------- file ops ---------- */
  const metaCss=()=>WP_CSS_DOC;
  function serialize(){const c=typeof docClone=='function'?docClone(ed):ed.cloneNode(true);c.querySelectorAll('mark.wp-fm').forEach(m=>m.replaceWith(...m.childNodes));c.querySelectorAll('.wp-pb').forEach(b=>b.style.height='');const m=Object.assign({},meta,{cols:ed.style.columnCount||''});
-  return `<!--wp:${encodeURIComponent(JSON.stringify(m))}--><style data-wp>${metaCss()}</style>`+c.innerHTML}
+  return wpFile(m,c.innerHTML,metaCss())}
  /* 1.5.9 (plan 15.2): sanitize59.js's safeHtml (the browser's own parser, not patterns); the old patterns only if it is missing */
  /* 1.6.3 Part 20: document mode (the document's styles kept to the editor, pictures from the internet asked first) */
  function clean(h){if(typeof safeHtml=='function')return safeHtml(h,{doc:ed});return String(h).replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<(iframe|object|embed|link|meta)[^>]*>/gi,'').replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,'')}
@@ -1825,7 +1829,7 @@ function wordpro(path,seed){
  function saveAs(){const o=p;let def=null,note;if(o){const base=o.at(-1).replace(/\.[^.]*$/,'');if(openKind=='odt'){def=base+'.DOCX';note='WordPro does not write .ODT files. This will be saved as .DOCX.'}else if(openKind=='doc'){def=base+'.DOCX';note='WordPro does not write the old Word .DOC format. Choose a name for the .DOCX copy (or type .RDOC).'}else if(/\.DOCX$/i.test(o.at(-1)))def=o.at(-1);else def=o.at(-1).replace(/\.[^.]*$/,'.RDOC')}
   p=null;doSave(()=>{},def,o,{note,noRedirect:true});if(!p)p=o}
  function confirmDiscard(next){if(!dirty)return next();dialog('WordPro',`Save changes to <b>${esc(p?p.at(-1):'Untitled')}</b>?`,[['Cancel'],["Don't save",()=>{dirty=false;next()}],['Save',()=>{doSave(next)},1]])}
- function newDoc(){confirmDiscard(()=>{p=null;openKind='';ed.innerHTML=ttUi`<p><br></p>`;meta={size:'Letter',land:false,m:{t:1,r:1,b:1,l:1},hdr:'',ftr:'',pn:false};ed.style.columnCount='';dirty=false;ttl();layout();ed.focus()})}
+ function newDoc(){confirmDiscard(()=>{p=null;openKind='';ed.innerHTML=ttUi`<p><br></p>`;meta=wpMeta0();ed.style.columnCount='';dirty=false;ttl();layout();ed.focus()})}
  function docsIn(){const out=[];(function w(n,pp){for(const k in n){const v=n[k];if(isDir(v)){if(!/WINDOWS|TRASH/i.test(k))w(v,[...pp,k])}else if(typeof v=='string'&&/\.(RDOC|DOC|DOCX|ODT|TXT|HTM|HTML)$/i.test(k)&&!v.startsWith('data:'))out.push([...pp,k])}})(fs['C:'],['C:']);return out}
  function openDlg(){if(typeof fileDlg=='function'){fileDlg({mode:'open',title:'Open document',types:FD_DOC_OPEN,start:p?p.slice(0,-1):null}).then(np=>{if(np)openAt(np)});return}const L=docsIn();dialog('Open document',`<div class='wp-ol'>${L.length?L.map((x,i)=>`<div class='wp-oi' data-i='${i}'>📄 ${esc(pShow(x))}</div>`).join(''):cW('No documents found on C:.','No documents found in your home.')}</div>`,[['Cancel']],o=>{o.querySelector('.wp-ol').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;o.close();openAt(L[+i])}})}
  /* 1.6.3 Part 1, item 1: what a file is comes from its bytes (wp25.js's wpKind), never its name; what WordPro cannot read yet
@@ -5140,7 +5144,7 @@ const scrF=()=>Math.pow(2,((+S.mscroll||5)-5)/2.5);
 /* ---------- shared context menu (keyboard navigable, stays on screen, Esc/outside click closes; 1.6.4 Part 25: the
    keyboard comes to the page while it is open -- rtKBTake -- so a menu over a real tab in Lite can be reached, and the
    tab takes it back when the menu closes -- rtKBBack) ---------- */
-let CMENU=null;
+let CMENU=null,CMKB=false;   /* (CMKB: the menu is being asked for by the keyboard: Native's shell lights its first row too, oneapp59.js) */
 function cmenuClose(){if(CMENU){const m=CMENU;CMENU=null;m.el.remove();document.removeEventListener('pointerdown',m.kill,true);removeEventListener('blur',m.blur);removeEventListener('resize',m.blur);document.removeEventListener('scroll',m.blur,true);try{m.ret&&m.ret.focus&&m.ret.focus({preventScroll:true})}catch(e){}/* 1.6.4 (Part 25): the real tab that had the keyboard before this menu gets it back, as Chromium does */try{if(m.kb&&typeof rtKBBack=='function')rtKBBack(m.kb)}catch(e){}}}
 function cmenu(x,y,items,opt){opt=opt||{};document.querySelectorAll('.ctx').forEach(c=>c.remove());cmenuClose();
  const m=document.createElement('div');m.className='ctx cmenu';m.setAttribute('role','menu');m.tabIndex=-1;m.t0=performance.now();
@@ -5162,7 +5166,7 @@ function cmenu(x,y,items,opt){opt=opt||{};document.querySelectorAll('.ctx').forE
  let cur=-1;const hi=i=>{rows.forEach(r=>r.classList.remove('hi'));if(!rows.length)return;cur=(i+rows.length)%rows.length;rows[cur].classList.add('hi');rows[cur].scrollIntoView&&rows[cur].scrollIntoView({block:'nearest'})};
  m.onkeydown=e=>{if(e.key=='ArrowDown'){e.preventDefault();hi(cur+1)}else if(e.key=='ArrowUp'){e.preventDefault();hi(cur<0?rows.length-1:cur-1)}else if(e.key=='Home'){e.preventDefault();hi(0)}else if(e.key=='End'){e.preventDefault();hi(rows.length-1)}
   else if(e.key=='Enter'||e.key==' '){e.preventDefault();const r=rows[cur];r&&r.click()}else if(e.key=='Escape'||e.key=='Tab'){e.preventDefault();cmenuClose()}
-  else if(e.key.length==1){const ch=e.key.toLowerCase();const k=rows.findIndex((r,i)=>i>cur&&r.textContent.trim().toLowerCase().startsWith(ch));const k2=k>=0?k:rows.findIndex(r=>r.textContent.trim().toLowerCase().startsWith(ch));if(k2>=0)hi(k2)}};
+  else if(e.key.length==1){/* (1.6.5 Part 18, item 10: by the row's words; its icon stood before them, so no letter found a row that has one) */const ch=e.key.toLowerCase(),at=r=>r.querySelector('span').textContent.trim().toLowerCase().startsWith(ch);const k=rows.findIndex((r,i)=>i>cur&&at(r));const k2=k>=0?k:rows.findIndex(at);if(k2>=0)hi(k2)}};
  const st={el:m,ret:document.activeElement,kb:(typeof rtKBTake=='function'?rtKBTake():''),kill:e=>{if(!m.contains(e.target))cmenuClose()},blur:()=>{/* (not the blur the shell makes when the menu takes the keyboard from a real tab: tabs26.js rtKBTake) */if(typeof RT_SELFBLUR=='number'&&performance.now()-RT_SELFBLUR<1000)return;cmenuClose()}};CMENU=st;
  setTimeout(()=>{if(CMENU!==st)return;document.addEventListener('pointerdown',st.kill,true);addEventListener('blur',st.blur);addEventListener('resize',st.blur);document.addEventListener('scroll',st.blur,true)},0);
  m.focus({preventScroll:true});if(opt.kbd)hi(0);return m}
@@ -5246,7 +5250,7 @@ document.addEventListener('contextmenu',e=>{
  e.preventDefault()});
 /* keyboard: Menu key / Shift+F10 opens the context menu of the focused item */
 document.addEventListener('keydown',e=>{if(!(e.key=='ContextMenu'||(e.shiftKey&&e.key=='F10')))return;let a=document.activeElement;if(a&&a.__menuAt)a=a.__menuAt()||a;   /* (1.6.5: a list's own: what is selected in it) */if(!a||a===document.body&&!CMENU){e.preventDefault();return deskMenu(innerWidth/3,innerHeight/3)}
- e.preventDefault();const r=a.getBoundingClientRect();a.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+Math.min(24,r.width/2),clientY:r.top+Math.min(16,r.height/2),button:2}));setTimeout(()=>{if(CMENU){const f=CMENU.el.querySelector('.cmi:not(.dis)');if(f){f.classList.add('hi')}CMENU.el.dispatchEvent(new KeyboardEvent('keydown',{key:'Home'}))}},0)},true);
+ e.preventDefault();const r=a.getBoundingClientRect();CMKB=true;try{a.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+Math.min(24,r.width/2),clientY:r.top+Math.min(16,r.height/2),button:2}))}finally{CMKB=false}setTimeout(()=>{if(CMENU){const f=CMENU.el.querySelector('.cmi:not(.dis)');if(f){f.classList.add('hi')}CMENU.el.dispatchEvent(new KeyboardEvent('keydown',{key:'Home'}))}},0)},true);
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){if(CMENU){cmenuClose();e.stopPropagation()}const m=$('#menu');if(m&&m.style.display=='flex'){m.style.display='none'}}});
 /* ---------- double-click speed (one setting for the whole system) and single-click opening ---------- */
 (function(){let lt=0,lx=0,ly=0,lel=null,n=0;

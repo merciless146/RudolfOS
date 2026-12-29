@@ -402,7 +402,7 @@ function hdRfPlan(o){const out=[],lzRel=[...HD.lzo.keys()],watched=r=>!!(o.tick&
 async function hdRfRead(plan,gen){for(let k=0;k<3;k++){await HD.chain;const c0=HD.chain,res=new Array(plan.length);let i=0,bad=0;
   const one=async()=>{while(i<plan.length&&!bad){const j=i++,x=plan[j];
     try{res[j]=await rd((x.t?'home/tree?':'home/list?')+hdQ()+'&nodot=1'+(x.r?'&path='+encodeURIComponent(x.r):''))}catch(e){res[j]=null}}};
-  await Promise.all([one(),one(),one(),one()]);if(gen!==HD.gen||!hdOn())return null;if(HD.chain===c0)return res}return null}
+  await Promise.all([one(),one(),one(),one()]);if(gen!==HD.gen||!hdOn())return null;if(HD.chain===c0){res.chain=c0;return res}}return null}
 async function hdRefresh(o){o=o||{};if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen;
  try{const plan=hdRfPlan(o);if(!plan.length)return;const got=await hdRfRead(plan,gen);if(!got)return;
   if(HD.rrg!==gen){HD.rrg=gen;HD.rr=0;HD.dlSaid=0}HD.rr++;
@@ -417,19 +417,25 @@ async function hdRefresh(o){o=o||{};if(!hdOn()||HD.busy)return;HD.busy=1;const g
   /* (track A2 item 7(a)) nothing below a folder not read yet (it is read when opened); a new folder outside the desktop's own, or one a
      listing found (what is in it not known), comes as one not read yet. What changed is found first, then taken in order of depth */
   const lzm=new Map(),lzUnder=r=>{const k=r.lastIndexOf('/');if(k<0)return false;const pr=r.slice(0,k);let v=lzm.get(pr);if(v===undefined){const ps=HD.snap.get(pr);v=!!(ps&&ps.u)||lzUnder(pr);lzm.set(pr,v)}return v};
+  /* (1.6.5 Part 18, item 10) looked at again just before it is changed: what was renamed, deleted or written here while the files were being read from the
+     disk is left to the next save; the old name came back, or the disk's text went over what was typed */
+  const still=(r,n)=>{let c=HOME;for(const x of hdParts(r))c=isDir(c)&&hdOwn(c,x)?c[x]:undefined;return c===(n?n.d?n.o:n.v:undefined)};
   const cand=[];for(const[r,i]of disk){if(HD.lzo.size&&lzUnder(r))continue;const s=HD.snap.get(r);if(i.d?!s:!(s&&s.ver===i.v))cand.push([r,i])}
   cand.sort((a,b)=>a[0].length-b[0].length);
   for(const[r,i]of cand){lzm.clear();if(lzUnder(r))continue;const s=HD.snap.get(r);
    if(i.d){if(!s){const parts=hdParts(r);let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}const nm=parts.at(-1);
      if(!hdOwn(o,nm)&&(i.one||hdLzZone(r)||cut.has(r)))o[nm]=hdAt(HD.snap,hdLzMark(hdDmS({},i),r),r);else{if(!isDir(o[nm]))o[nm]={};hdAt(HD.snap,hdDmS(o[nm],i),r);HD.snap.set(r,{d:1})}ch++}continue}
-   const n=now.get(r);if(s&&n&&n.v!==s.v)continue;   /* changed here too: the next save decides */
+   const n=now.get(r);if(s&&(!n||n.v!==s.v))continue;   /* changed here too (or renamed or deleted, not saved yet: 1.6.5 Part 18, item 10): the next save decides */
    const parts=hdParts(r);let v;if(hdLarge(i))v=hdRef(r,i.s);else{try{v=hdValue(parts.at(-1),await hdRead(r))}catch(e){continue}}
+   if(!still(r,n))continue;
    let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v;HD.snap.set(r,{v,ver:i.v});ch++}
   /* (1.6.5 Part 18 item 4b) a folder's Modified: its date on the disk now, from the listing (mtime165.js) */
   for(const[r,i]of disk)if(i.d){const n=now.get(r);if(n&&n.d)hdDmS(n.o,i)}
   /* (1.6.4: a listing cut short says nothing about what it left out: nothing is taken for deleted) */
   if(more)hdTooBig(HD.acct);
-  for(const[r,s]of[...HD.snap]){if(disk.has(r)||!covers(r))continue;const n=now.get(r);if(!n)continue;if(!s.d&&n.v!==s.v)continue;
+  /* (1.6.5 Part 18, item 10) nor does one older than a save of the page's own: what changed is read above, which takes a while, and a file written
+     in that while was taken for deleted: gone from File Explorer until the next re-read, and a move into the home then said it could not be saved */
+  if(HD.chain===got.chain)for(const[r,s]of[...HD.snap]){if(disk.has(r)||!covers(r))continue;const n=now.get(r);if(!n)continue;if(!s.d&&n.v!==s.v||!still(r,n))continue;
    const parts=hdParts(r);let o=HOME;for(const x of parts.slice(0,-1)){o=o&&o[x]}if(o&&isDir(o)){delete o[parts.at(-1)];ch++}[...HD.snap.keys()].forEach(k=>{if(k===r||k.startsWith(r+'/')){HD.snap.delete(k);HD.lzo.delete(k)}})}
   if(ch){try{EXPL.forEach(f=>f())}catch(e){}}
  }catch(e){}finally{HD.busy=0}}

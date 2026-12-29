@@ -42,8 +42,9 @@ async function run(e) {
   O.kept = await e.kept();
   return O;
 }
+// (restore: false: the apps from last time are not opened. The half before could save its Notepad once this half's state was written, and Chromium then had two: 49 to 57)
 async function standard() {
-  ST.state(D, {}, {['bd95pins:' + ACCT]: PINS});
+  ST.state(D, {restore: false}, {['bd95pins:' + ACCT]: PINS});
   const br = await chromium.launch(); const ctx = await br.newContext({viewport: {width: W, height: H}, timezoneId: 'UTC'});
   await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => r.abort());
   const p = await ctx.newPage(); await p.goto(BASE + '/');
@@ -70,7 +71,7 @@ const nhitr = k => { const l = nlines('hit').find(x => x.startsWith('hit ' + k +
 const nhit = k => { const a = nhitr(k); return a ? [a[0] + a[2] / 2, a[1] + a[3] / 2] : null };
 async function until(f, ms) { const t = Date.now(); while (Date.now() - t < (ms || 20000)) { if (await f()) return true; await wait(200) } return false }
 async function native() {
-  ST.state(D, {}, {['bd95pins:' + ACCT]: PINS}); try { fs.unlinkSync(path.join(D, 'session')) } catch (e) {}
+  ST.state(D, {restore: false}, {['bd95pins:' + ACCT]: PINS}); try { fs.unlinkSync(path.join(D, 'session')) } catch (e) {}
   fs.writeFileSync(path.join(D, 'wm-native'), '');   /* (as rudolfd on the native desktop: its pages' events are the shell's, so a page has no request always going: Notepad may rest) */
   const env = Object.assign({}, process.env, {DISPLAY: DSP, HOME: D, RUDOLF_NATIVE_STATE: path.join(D, 'state'), LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'});
   const lg = fs.openSync(path.join(OUT, 'native.log'), 'a'); NP = cp.spawn(BIN, ['--size=' + W + 'x' + H, '--draw=soft', '--base=' + BASE], {env, stdio: ['ignore', lg, lg], cwd: D});
@@ -134,7 +135,7 @@ async function prevRun(e, side) {
   return O;
 }
 async function prevStd(side) {
-  ST.state(D, {tb: side}, {['bd95pins:' + ACCT]: PINS});
+  ST.state(D, {tb: side, restore: false}, {['bd95pins:' + ACCT]: PINS});
   const br = await chromium.launch(); const ctx = await br.newContext({viewport: {width: W, height: H}, timezoneId: 'UTC'});
   await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => r.abort());
   const p = await ctx.newPage(); await p.goto(BASE + '/');
@@ -176,7 +177,7 @@ async function prevStd(side) {
   const O = await prevRun(e, side); await br.close(); return O;
 }
 async function prevNat(side) {
-  ST.state(D, {tb: side}, {['bd95pins:' + ACCT]: PINS}); try { fs.unlinkSync(path.join(D, 'session')) } catch (x) {}
+  ST.state(D, {tb: side, restore: false}, {['bd95pins:' + ACCT]: PINS}); try { fs.unlinkSync(path.join(D, 'session')) } catch (x) {}
   fs.writeFileSync(path.join(D, 'wm-native'), '');
   const env = Object.assign({}, process.env, {DISPLAY: DSP, HOME: D, RUDOLF_NATIVE_STATE: path.join(D, 'state'), LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'});
   const lg = fs.openSync(path.join(OUT, 'native.log'), 'a'); NP = cp.spawn(BIN, ['--size=' + W + 'x' + H, '--draw=soft', '--base=' + BASE], {env, stdio: ['ignore', lg, lg], cwd: D});

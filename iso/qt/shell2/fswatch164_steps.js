@@ -22,7 +22,7 @@ const STEPS = String.raw`(function(){
  window.__fw164=async function(){const C=[],ok=(n,c,d)=>(window.__fwlog&&console.log("STEP",n,c,JSON.stringify(d)),C.push([n,!!c,c?'':JSON.stringify(d===undefined?null:d).slice(0,700)]));
   await __fw164files();await exp();let s=await streamWith([D]);const desk=typeof fwDesk=='function'?fwDesk():'';
   ok('1. File Explorer at a drive: one stream for the page, with the drive\'s folder'+(desk?' and the desktop\'s':''),s&&(!desk||s.folders[0]==desk),{s,desk});
-  X.body.querySelector('tr[data-k="R:a.txt"]').click();let loading=0;const mo=new MutationObserver(()=>{if(/Loading…/.test(X.body.textContent))loading=1});mo.observe(X.body,{subtree:true,childList:true,characterData:true});
+  (await until(()=>X.body.querySelector('tr[data-k="R:a.txt"]'))).click();let loading=0;const mo=new MutationObserver(()=>{if(/Loading…/.test(X.body.textContent))loading=1});mo.observe(X.body,{subtree:true,childList:true,characterData:true});
   await T({put:{[D+'/new.txt']:{size:7}}});let r=await until(()=>has('new.txt'),3000);mo.disconnect();
   ok('2. a file a Linux app saves on the drive shows at once, without "Loading…", the selection kept',r&&!loading&&X.body.querySelector('tr[data-k="R:a.txt"]').classList.contains('s')&&rows()=='a.txt,new.txt,sub',{rows:rows(),loading});
   const n0=(await T()).calls.length;X.body.querySelector('.stat').dispatchEvent(new KeyboardEvent('keydown',{key:'t',ctrlKey:true,bubbles:true}));X.openRemote({dev:'st2',root:D,path:D+'/sub',label:'STICK2'});
