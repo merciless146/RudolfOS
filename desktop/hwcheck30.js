@@ -8,6 +8,8 @@ const HWC_STEPS=[['sound','Sound'],['mic','Microphone'],['net','Network'],['usb'
 function hwcLast(){const r=ld(HWC_K,null);return r&&r.results?r:null}
 /* one line for the system report: "sound pass, mic fail (no level), …" */
 function hwcSummary(r){r=r||hwcLast();if(!r)return 'not run';const d=new Date(r.at);return HWC_STEPS.filter(([k])=>r.results[k]).map(([k,n])=>`${n.toLowerCase()} ${r.results[k].s}${r.results[k].d?' ('+r.results[k].d+')':''}`).join(', ')+' · '+d.toISOString().slice(0,16).replace('T',' ')}
+/* (1.6.5 Part 9, item 11: one step tried by itself, the setup's sound check: kept as the guided check keeps it, for the system report) */
+function hwcNote(k,s,d){const r=hwcLast();svj(HWC_K,{at:Date.now(),results:Object.assign({},r&&r.results,{[k]:{s,d:d||''}})})}
 /* a tone on the current output: 440 Hz then 660 Hz, a second each. 1.6.0: one sound context for the step (hwcToneEnd closes it), and the
    tones only once it is running, its clock moving (WebKit's, on the Native desktop, opens its sound output a moment after the context
    is made: a tone started at once was not heard, nor "Play again" with a new context each time) */
