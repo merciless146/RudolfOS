@@ -54,7 +54,7 @@ jobs:
       - name: The memory short (lag165_q.py, part memory)
         run: |
           mkdir -p run && cd run && sudo -E env SB_PARTS=$PWD/../parts QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} LAG165_FIX=$PWD/../fix \
-            LAG165_PART=memory LAG165_TURNS=0 LAG165_FILL='before this before this before this' python3 ../iso/qt/sb/lag165_q.py ../rel
+            LAG165_PART=memory LAG165_TURNS=0 LAG165_OVER=1300 LAG165_LOOK=1 python3 ../iso/qt/sb/lag165_q.py ../rel
       - if: always()
         name: The numbers
         run: |

@@ -52,7 +52,7 @@ HELD = os.path.exists(os.path.join(FIX, 'rudolf-native-held'))   # (1.6.5 Part 6
 for n in ['latprobe'] + [n for n in ('load165', 'kload', 'rudolf-memguard') if os.path.exists(os.path.join(FIX, n))] + ['rudolf-native'] * OWN + ['rudolf-native-held'] * HELD + ['rudolf-native-main'] * MAIN: shutil.copy(os.path.join(FIX, n), f'{FD}/{n}'); os.chmod(f'{FD}/{n}', 0o755)
 # (part memory: under its own name, by which the memory guard knows it)
 open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_LAT=/tmp/nlat\n' + ('mkdir -p /tmp/rnm; [ -e /tmp/rnm/rudolf-native ] || cp /tmp/rn.orig /tmp/rnm/rudolf-native; exec /tmp/rnm/rudolf-native "$@"\n' if PART == 'memory' else 'exec /tmp/rn.orig "$@"\n')); os.chmod(f'{FD}/rn', 0o755)
-[open(f'{FD}/{n}', 'w').write(t) for n, t in (('turn', M165.TURN), ('fill', M165.FILL))]
+[open(f'{FD}/{n}', 'w').write(t) for n, t in (('turn', M165.TURN), ('fill', M165.FILL), ('look', M165.LOOK))]
 FIXIMG = os.path.abspath('lag165fix.img'); subprocess.run(['truncate', '-s', '16M', FIXIMG], check=True)
 subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'K165LAG', '-d', FD, FIXIMG], check=True)
 INIT_JS = "(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()"
@@ -260,7 +260,7 @@ try:
     def picture(name):   # (what was on the screen, small, in the log itself: base64 of a PNG)
         import base64, io; from PIL import Image
         f = [vm.shot(name)]
-        if f and not NUM.get('pictured'): NUM['pictured'] = 1; b = io.BytesIO(); Image.open(f[0]).convert('L').resize((640, 400)).quantize(16).save(b, 'PNG', optimize=True); print('PICTURE ' + name + ' ' + base64.b64encode(b.getvalue()).decode(), flush=True)
+        b = io.BytesIO(); Image.open(f[0]).convert('L').resize((640, 400)).quantize(16).save(b, 'PNG', optimize=True); print('PICTURE ' + name + ' ' + base64.b64encode(b.getvalue()).decode(), flush=True)
     if PART == 'memory':
         NUM['memory'] = []; NUM['fill'] = []; WAYS = [w.split(':') for w in os.environ.get('LAG165_WAYS', 'before:zstd:0 this:zstd:212').split()]; OVER = os.environ.get('LAG165_OVER', '1100')
         sh(MNT + "; cp /tmp/fx/latprobe /tmp/fx/kload /tmp/; for p in $$ $PPID; do echo -1000 > /proc/$p/oom_score_adj; done; cat /run/rudolf/memory; cat /sys/block/zram0/comp_algorithm; uname -r; cat /sys/fs/cgroup/screen/cgroup.procs | while read p; do cat /proc/$p/comm; done; free -m", 60)
@@ -271,6 +271,12 @@ try:
                 P = ready(f'{t}{way}') or P; d = M165.turn(sh, P, way, comp, low, OVER, out); d['turn'] = t + 1; NUM['memory'].append(d); out(M165.HEAD); out(M165.line(d))
                 if not d['cases'].get('key-app', {}).get('n'): picture(f'letter-missed-{t}{way}')
         sh("rm -f /tmp/nlat.hold", 20, False); vm.shot('after-memory')
+        if os.environ.get('LAG165_LOOK'):
+            def typed(tag):   # abc typed on QEMU's keyboard with Notepad in front, looked at after 1, 5 and 20 s, then taken away again
+                X, Y = P['note'][:2]; at(X + 200, Y + 200); time.sleep(1); g.q.type('abc'); time.sleep(1); picture(tag + '-1'); sh(M165.DOING, 60); time.sleep(4); picture(tag + '-5'); time.sleep(15); picture(tag + '-20'); sh(M165.DOING, 60)
+                vm.keys('ctrl+a', 'delete'); time.sleep(2)
+            P = ready('look') or P; sh("rm -f /tmp/nlat.hold", 20, False); typed('free'); M165.detached(sh, f'sh /tmp/fx/look {OVER}', 200, out); typed('short'); typed('short-again'); st = state(); out(st[:200], [l for l in st.splitlines() if 'notepad' in l or l.startswith(('focus', 'active'))][:6])
+            sh("pkill -f '^/tmp/kload'; true", 60, False); time.sleep(30); typed('after')
         for guard in os.environ.get('LAG165_FILL', '').split(): o = M165.detached(sh, f'sh /tmp/fx/fill {guard}', 600, out); out(o[-4000:]); NUM['fill'] += re.findall(r'^fill .*$', o, re.M)
         out(M165.HEAD); [out(M165.line(d)) for d in sorted(NUM['memory'], key=lambda d: (d['way'], d['turn']))]; [out(x) for x in NUM['fill']]
         F = lambda g: [x for x in NUM['fill'] if f'guard={g} ' in x]

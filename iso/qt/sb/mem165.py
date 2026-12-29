@@ -49,6 +49,14 @@ while [ $n -lt 200 ] && [ $(($(o) - A)) -lt 6 ] && [ "$(desk)" = "$D" ]; do (set
 sleep 3; echo "fill guard=$GUARD guard_right=$R desktop_place=$P programs=$n ended=$(($(o) - A)) desktop=$([ "$(desk)" = "$D" ] && echo kept || echo LOST) which=$(dmesg | sed -n 's/.*Killed process [0-9]* (\([^)]*\)).*/\1/p' | tr '\n' ',')"
 dmesg | grep 'Killed process' | cut -c1-230 | sed 's/^/  /'; pkill -f "^$K"; sleep 45; echo "who after $(who)"; echo turn-is-over
 '''
+# the same load for four minutes and nothing measured: what the desktop does meanwhile is looked at from outside (pictures, real keys)
+LOOK = r'''#!/bin/sh
+K=/tmp/kload; pkill -f "^$K"; A=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo); T=$(( (A + $1 - 1200) / 4 ))
+for i in 1 2 3 4; do (setsid sh -c "echo 0 > /proc/self/oom_score_adj; exec $K tabs $T" >/dev/null 2>&1 </dev/null &); sleep 2; done
+(setsid sh -c "echo 0 > /proc/self/oom_score_adj; exec $K game 1200 240" >/dev/null 2>&1 </dev/null &); sleep 25; echo turn-is-over
+'''
+# each process of the desktop's: its state, its processor time (1/100 s), major faults, memory and swap (MB), and where its first threads wait
+DOING = r'''for p in $(cat /sys/fs/cgroup/desktop/cgroup.procs) $(pgrep -x Xorg); do echo "P $p $(cat /proc/$p/comm) $(sed 's/.*) //' /proc/$p/stat | awk '{print $1, "cpu", $12+$13, "majflt", $10}') $(awk '/^VmRSS|^VmSwap/{print $1 int($2/1024)}' /proc/$p/status | tr '\n' ' ') $(for t in $(ls /proc/$p/task | head -40); do echo "$(cat /proc/$p/task/$t/comm | tr ' ' '_')=$(sed 's/.*) //' /proc/$p/task/$t/stat | cut -c1)/$(cat /proc/$p/task/$t/wchan)"; done | sort | uniq -c | sort -rn | head -7 | awk '{print $1"x"$2}' | tr '\n' ' ')"; done; grep -h . /proc/pressure/memory /proc/pressure/cpu /proc/pressure/io; for g in desktop; do echo "$g $(cat /sys/fs/cgroup/$g/memory.current) $(grep -E '^(low|high|max|oom) ' /sys/fs/cgroup/$g/memory.events | tr '\n' ' ')"; done; tail -4 /run/rudolf/native-desktop.log | cut -c1-200'''
 def esc(a): return a.replace('"', '\\"')   # (inside a double-quoted shell variable, read again by eval)
 
 def detached(sh, cmd, secs, say):
