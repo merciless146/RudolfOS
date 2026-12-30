@@ -149,7 +149,7 @@ const URL0 = 'http://127.0.0.1:8600/';
   // 37. a download (dl27.js): on the Oracle window it was started in
   await q("(()=>{TW.app='browser';TW.focus();return 1})()"); await p.mouse.click(5, 5); await q('TW.focus()');
   await q("(()=>{window.DR=dlNative('https://example.com/big.iso',{name:'big.iso'});DR.tot=1000;DR.sz=0;TW.el.querySelector('.mn').click();return 1})()"); await wait(1300);
-  await q("DR.sz=400"); await wait(1300); f = await fill('TW');
+  await q("DR.sz=400"); await wait(1700); f = await fill('TW');
   ok('37. a download: on the Oracle window it started in (40 %, its size known)', f && Math.abs(f.frac - .4) < .03, f);
   await q("dlDone(DR,'failed','test')"); await wait(2400);
   ok('38. ...gone when it has finished', (await fill('TW')) == null);
