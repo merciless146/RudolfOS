@@ -51,10 +51,12 @@ ok "2. signed in through it" "$([ $a = 0 ] && [ "$(st user)" = Ann ] && grep -q 
 prog p1 $T/eye win 200 120 700 500 336699 900; prog p2 $T/eye win 600 300 800 600 996633 900; prog p3 $T/probe win -e 1200 100 300 300 33aa66 900; xdotool mousemove 1700 500; nap 1.5
 # same NAME: the screen as it stands with the compositor (NAME-with), without it, and with it again
 early() { while [ $(date +%-S) -gt 25 ] || [ $(date +%-S) -lt 7 ]; do nap 1; done; }   # (the taskbar's clock says the same minute in the pictures compared; it is looked at every 5 s)
-same() { early; nap 0.6; shot $1-with; off; shot $1-without; on; nap 0.6; shot $1-again; a=$(diff_ $1-with $1-without); b=$(diff_ $1-again $1-without); }
+# (but for the windows' round corners and their shadows on each other, which only the compositor draws: fixtures/compsame.py leaves out just those points; comp165shadow_t.sh has them)
+alike() { i=$1; j=$2; shift 2; python3 $HERE/fixtures/compsame.py $K/$i.png $K/$j.png $D/state "$@"; }
+same() { early; nap 0.6; shot $1-with; off; shot $1-without; on; nap 0.6; shot $1-again; a=$(alike $1-with $1-without); b=$(alike $1-again $1-without); }
 # ...with a pop-up of the desktop's there, opened by $2 and closed by $3 each time: with the compositor it is a see-through window, without it one over a copy, and it closes when that changes.
-# What is not of it is the same point for point; in its shadow, mixed in another order, a point may be a little off (0.8 %; comp165pop_t.sh has all kinds of them). Without the taskbar: its button lies under the pointer
-near() { for i in $1 $2; do convert $K/$i.png -crop 1920x1034+0+0 +repage $K/near-$i.png; done; compare -metric AE -fuzz 0.8% $K/near-$1.png $K/near-$2.png null: 2>&1 | awk '{printf "%.0f", $1}'; }
+# What is not of it is the same point for point; in its shadow, mixed in another order, a point may be a little off (2 of 255; comp165pop_t.sh has all kinds of them). Without the taskbar: its button lies under the pointer
+near() { alike $1 $2 -t 2 -r 0,0,1920,1034; }
 sameo() { early; nap 0.6; shot $1-with; $3; nap 0.5; off; $2; nap 0.7; shot $1-without; $3; on; $2; nap 0.7; shot $1-again; $3; nap 0.5; a=$(near $1-with $1-without); b=$(near $1-again $1-without); }
 o_m() { xdotool mousemove 60 400 click 3; w8 'grep -q "^cm " $D/state' 10; }; c_m() { xdotool key Escape; }; o_f() { xdotool mousemove $(hit vol) click 1; w8 'grep -q "^flybtn\|^fly " $D/state' 30; }; c_f() { xdotool mousemove 1700 600 click 1; }
 same windows; ok "3. two windows and a round one: the same screen with it and without it, point for point" "$([ "$a $b" = "0 0" ] && echo 1)" "$a $b"
@@ -64,8 +66,8 @@ xdotool mousemove $(hit vol) click 1; w8 'grep -q "^flybtn\|^fly " $D/state' 30;
 ok "5. ...with the volume's pop-up" "$([ "$a $b" = "0 0" ] && [ "$m" -gt 5000 ] && echo 1)" "$a $b (the pop-up itself $m)"
 early; xdotool mousemove 1700 500; nap 0.5; shot before-ov; xdotool key super+Tab; nap 1.5; shot ov-with; xdotool key Escape; nap 1; shot after-ov; off; xdotool key super+Tab; nap 1.5; shot ov-without; xdotool key Escape; nap 1; on
 ok "6. the overview: the same, and the same screen again after it" "$([ "$(diff_ ov-with ov-without)" = 0 ] && [ "$(diff_ before-ov after-ov)" = 0 ] && [ "$(diff_ ov-with before-ov)" -gt 50000 ] && echo 1)" "$(diff_ ov-with ov-without) $(diff_ before-ov after-ov) $(diff_ ov-with before-ov)"
-early; shot before-mag; set_ ',"compos":true,"mag":true,"magz":2'; nap 5; shot mag-with; set_ ',"compos":false,"mag":true,"magz":2'; w8 '[ "$(st compositor)" = "0 setting" ]' 100; nap 1; shot mag-without; on; nap 1; shot mag-after
-ok "7. the magnifier: the same, and gone after it" "$([ "$(diff_ mag-with mag-without)" = 0 ] && [ "$(diff_ mag-with before-mag)" -gt 50000 ] && [ "$(diff_ mag-after before-mag)" = 0 ] && echo 1)" "$(diff_ mag-with mag-without) $(diff_ mag-with before-mag) $(diff_ mag-after before-mag)"
+early; shot before-mag; set_ ',"compos":true,"mag":true,"magz":2'; nap 5; shot mag-with; set_ ',"compos":false,"mag":true,"magz":2'; w8 '[ "$(st compositor)" = "0 setting" ]' 100; nap 1; shot mag-without; m=$(alike mag-with mag-without -t 2 -m 1700,500,2); on; nap 1; shot mag-after
+ok "7. the magnifier: the same, and gone after it" "$([ "$m" = 0 ] && [ "$(diff_ mag-with before-mag)" -gt 50000 ] && [ "$(diff_ mag-after before-mag)" = 0 ] && echo 1)" "$m $(diff_ mag-with before-mag) $(diff_ mag-after before-mag)"
 prog d1 $T/probe win -3 250 200 200 200 80400000 60; nap 0.5; a=$(px 350 300)
 ok "8. a program's see-through window (32 bits) is mixed with what is behind it" "$(python3 -c "
 c='$a'; w=[0x33*127/255+0x40, 0x66*127/255, 0x99*127/255]; print(int(all(abs(int(c[2*i:2*i+2],16)-w[i])<=1 for i in range(3))))")" "$a"
@@ -80,7 +82,7 @@ ok "11. the same behind another window: nothing is painted; uncovered, it is the
 end q2; prog q4 $T/probe busy 1300 500 400 300 60 6; nap 0.5; kill -STOP $NP; a=$(paints); nap 2; b=$(paints); c=$(px 1500 650); nap 0.2; d=$(px 1500 650); kill -CONT $NP; end q4
 ok "12. the desktop's own process held for 2 s: the others go on being painted" "$([ $((b - a)) -ge 60 ] && [ $c != $d ] && echo 1)" "$((b - a)) paints, $c $d"
 prog o1 $T/eye win 300 200 600 400 123456 60; nap 1; for i in $(seq 1 25); do xdotool windowmove 0x$(sed -n 's/^window //p' $T/o1.out) $((300 + i * 9)) $((200 + i * 5)) windowsize 0x$(sed -n 's/^window //p' $T/o1.out) $((600 - i * 7)) $((400 + i * 3)); done; early; nap 1; shot moved-with; off; shot moved-without; on
-ok "13. a window moved and made another size, 25 times without a pause: nothing of it left behind" "$([ "$(diff_ moved-with moved-without)" = 0 ] && echo 1)" "$(diff_ moved-with moved-without)"
+ok "13. a window moved and made another size, 25 times without a pause: nothing of it left behind" "$([ "$(alike moved-with moved-without)" = 0 ] && echo 1)" "$(alike moved-with moved-without)"
 end o1
 # ---- the lock: the eye reads the screen all the while, without a pause, at four places; ff00ff and 00ff00 are the programs'
 end p1 p2 p3; SEE="640,60 900,700 300,300 1700,900"; most() { grep -c $1 $T/eye1; }

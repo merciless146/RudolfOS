@@ -11,6 +11,8 @@ graphics driver in it, ends only the drawing. Sections 2, 9, 12, 13, 16 and 18 s
 
 **Changed 2026-12-29, with the desktop's pop-ups (pull request 5, its first part):** sections 13, 14 and 17 say what is built, section 23 how, and what was measured.
 
+**Changed 2026-12-29, with the windows' shadows (pull request 5, its second part):** sections 3, 14 and 17 say what is built, section 24 how, and what was measured.
+
 **In one paragraph.** `iso/sys/native-comp.inc`, included by rudolf-native, runs **in a process of its own with a connection of its own to the X
 server** (forked by `compguard.h`, task CS's). It has the X server keep every top-level window's picture off the screen, and puts the screen together from them on Composite's overlay
 window: only where something changed that can be seen, at most once a refresh, and nothing at all when nothing changes. A full-screen window is left
@@ -22,7 +24,7 @@ Contents: [1 What was measured](#1-what-was-measured-for-this) · [2 The parts](
 [8 Full screen](#8-full-screen-windows-and-game-mode) · [9 The lock screen](#9-the-lock-screen-the-screen-saver-sleep) · [10 Pictures of the screen](#10-pictures-of-the-screen) ·
 [11 See-through windows](#11-see-through-windows-and-saying-that-a-compositor-is-here) · [12 The display's authorization](#12-the-displays-authorization) · [13 When it fails](#13-when-it-fails) ·
 [14 Today's copies](#14-what-each-of-todays-copies-becomes) · [15 Fade, Zoom, shadows](#15-what-fade-zoom-and-shadows-need) · [16 Threats](#16-threats-and-the-answer-to-each) ·
-[17 The pull requests](#17-the-pull-requests-in-order) · [18 For the owner to overrule](#18-choices-for-the-owner-to-overrule) · [19 Found on main](#19-found-on-main-on-the-way) · [20 Not known](#20-what-is-not-known-yet) · [21 The core as built](#21-the-core-as-it-was-built-2026-12-27) · [22 Full screen as built](#22-full-screen-windows-as-they-were-built-2026-12-28) · [23 The pop-ups as built](#23-the-pop-ups-as-they-were-built-2026-12-29)
+[17 The pull requests](#17-the-pull-requests-in-order) · [18 For the owner to overrule](#18-choices-for-the-owner-to-overrule) · [19 Found on main](#19-found-on-main-on-the-way) · [20 Not known](#20-what-is-not-known-yet) · [21 The core as built](#21-the-core-as-it-was-built-2026-12-27) · [22 Full screen as built](#22-full-screen-windows-as-they-were-built-2026-12-28) · [23 The pop-ups as built](#23-the-pop-ups-as-they-were-built-2026-12-29) · [24 The shadows as built](#24-the-shadows-and-round-corners-as-they-were-built-2026-12-29)
 
 ## 1. What was measured for this
 On a cloud machine with two processors, under Xvfb (no graphics card), 2026-12-26. The bench is on the branch `comp165-measure` (`iso/qt/host/compways/`; never to
@@ -70,7 +72,7 @@ be merged): `compways.c`, a compositor written each of the ways weighed here, ru
 one look at the tree with the server held. **An event that a program sent is passed over** (X marks those it did not make itself): otherwise any program could say that a window, the lock screen's too, had gone. `wm_restack` and `wm_focus` stay what decides it. A window raised after the overlay is there still lies under it (measured), and the overlay is not in the tree's
 list, so `top_client`, `x_on_top` and `comp_behind` see what they saw. A window whose size or shape changed gets its new picture at its event.
 
-A window opaque to its edge covers what is under it. Frames count as opaque but for the pixels their rounded corners cut away once the painter cuts them (step 5); a window of 32 bits is never taken for opaque.
+A window opaque to its edge covers what is under it. Frames count as opaque but for the squares their rounded corners lie in (24); a window of 32 bits is never taken for opaque.
 
 ## 4. What is painted, when
 1. XDamage tells the thread that a window has changed, once, until it has looked. The thread sleeps in `poll` otherwise: **no timer, no wake-up while nothing changes** (the native desktop left alone for 20 s: 3 paints, no processor time that could be counted).
@@ -183,7 +185,7 @@ Unchanged. The second connection is made by the same program in its second proce
 chosen again (CS).
 
 ## 14. What each of today's copies becomes
-Each stays as it is while the compositor is off or gone. `comp_pop()` chooses, each time before a pop-up is shown. **The first two rows are built (23)**; the overview, the preview's pictures, the magnifier, the shadows and the lights are not yet.
+Each stays as it is while the compositor is off or gone. `comp_pop()` chooses, each time before a pop-up is shown. **The first two rows are built (23), and the windows' shadows (24)**; the overview, the preview's pictures, the magnifier and the lights are not yet.
 
 | Today | With the compositor |
 |---|---|
@@ -191,7 +193,7 @@ Each stays as it is while the compositor is off or gone. `comp_pop()` chooses, e
 | `toast_live` 20 times a second, `comp_behind`, `comp_behind_or_above`, `comp_release` for toasts | none; no timer; a toast is painted when it changes |
 | `ov_grab`, `ov_live` 25 times a second on the shell's thread (25 to 43 ms each) | the painter draws the windows small, from their pictures, at the places `ov_layout` gives; the shell draws the shade and rings once. The same for the workspace preview |
 | `mag_draw`, `mag_tick` 20 times a second | the painter draws the finished picture larger round the pointer, each refresh while it moves |
-| `frames_shadow`: every window's shadow drawn into the wallpaper's window, the desktop drawn again for each move (`desk_shadows`) | the painter, under each window, from one blurred corner and edge kept for each size of blur. Shadows fall on other windows too, as the page's do. A dragged window no longer draws the desktop |
+| `frames_shadow`: every window's shadow drawn into the wallpaper's window, the desktop drawn again for each move (`desk_shadows`) | the painter, under each window, from one blurred corner and edge kept for each size of blur. Shadows fall on other windows too, as the page's do. A dragged window no longer draws the desktop. The corners are cut there too (24) |
 | `frame_shape` during a transition, `lp_expose` after it | a clip in the painter; X's shape is not touched, so no program misses its drawing |
 | The lines and points of light, their dark mixing (`lp_line_put`, `lp_point_put`), the alert's four strips | drawn by the painter with their real brightness, as `litepoint60.js` does; no windows |
 | `comp_ref`, `xc_ok`'s automatic redirection | for the compositor being off only |
@@ -228,9 +230,9 @@ Each fit for a release with the compositor off, and **with it off measured to be
    with it off: nothing. `same_t.sh` whole, `wsbeh`, `titlebeh`, `csd161`, `native59`, `oracle_native`, `monbeh`, `trans163`, `savbeh`, with it on and off.
 3. **Full screen, game mode, monitors, sizes.** **Built** (`comp165-full`, `comp165full_t.sh`, 19 checks, `comp165_q.py` in QEMU; the numbers are in 22). `COMP_CORE` is 1 with it. *Tests:* X's own answer that the window is not redirected; the switch without another picture; a toast over it without a switch; two monitors under Xorg's dummy driver, one full screen; plugged in, out, resized while painting; the lock from a full-screen game. In QEMU with the newest beta: `comp164_q.py`'s measures with this instead of the prototype.
 4. **OpenGL** (EGL on this thread, the windows' pictures as textures), for the drivers on a list, else and under `RUDOLF_NO_GL` as in 2. Only if it gains on the owner's computers: with two or three buffers of its own, 8 to 16 MB more, it is near the budget. *Tests:* 2's and 3's with Mesa's software driver; a lost context; a driver not on the list.
-5. **The copies replaced** (14), one kind a pull request: pop-ups and toasts (**built**, `comp165-popups`, `comp165pop_t.sh`, 14 checks; 23); shadows; the overview and preview; the magnifier. *Tests:* `same_t.sh`'s cases for each; what is behind moving under an open menu; two menus one after the other without a wrong picture between.
+5. **The copies replaced** (14), one kind a pull request: pop-ups and toasts (**built**, `comp165-popups`, `comp165pop_t.sh`, 14 checks; 23); shadows (**built**, `comp165-shadows`, `comp165shadow_t.sh`, 16 checks; 24); the overview and preview; the magnifier. *Tests:* `same_t.sh`'s cases for each; what is behind moving under an open menu; two menus one after the other without a wrong picture between.
 6. **Saying that a compositor is here** (11), with 32-bit frames. *Tests:* `csd161`, `oracle_native`, memory with five such windows.
-7. **Fade, Zoom, shadows, the lights** (15), against Chromium's pictures; `trans163_t.js` N2 and N3 made to count again in `comp165-check.yml` (21); "not on the native desktop yet" goes from Settings, page and native.
+7. **Fade, Zoom, the lights** (15), with a window's last picture held while its page draws the new size (leaving full screen: 23), against Chromium's pictures; `trans163_t.js` N2 and N3 made to count again in `comp165-check.yml` (21); "not on the native desktop yet" goes from Settings, page and native.
 8. **On by default:** a pull request of its own, last, for the owner after trying it.
 
 Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) after 3.
@@ -249,6 +251,7 @@ Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) a
 11. **Locked, the screen is black until the lock screen is drawn** (9), rather than the windows staying until then as on main: 21 ms here.
 12. **When the compositor ends, an open menu or pop-up closes** (23), as if one had pressed beside it; dialogs and notifications come again. The other way: all of them made again, which for a menu means a moment without it and then the same menu.
 13. **One pop-up for another: the whole screen waits for both** (23), at most 150 ms and 17 on average here, so that there is no picture with neither. The other way: everything else goes on, and a gap of a refresh or two is seen in about half of the changes.
+14. **A shadow stays on its own monitor** (24), as without the compositor. The other way: it falls over the edge onto the next one, which for a maximized window is a dark strip there.
 
 ## 19. Found on main on the way
 Reading and measuring the lock screen for this showed a few things to mend on the native desktop as it is, with no compositor in it. **Mended by pull request 1** (`comp165-lock`), in `rudolf-native.c` alone; the numbers are from Xvfb, Xorg's dummy driver and the stand-in rudolfd:
@@ -347,5 +350,35 @@ Xvfb, 1920x1080, two processors, no graphics card; medians, `latprobe.c`, twice 
 - **The same look:** no point differs by more than 3 of 255 between the two ways in any of the eight kinds tried; a dialog's shadow by up to 4, since it is laid in eight faint layers over a dimmed screen, all rounded the same way (the shadows are drawn anew in the next part).
 - **Against Chromium** (`comppics165_t.js`, COMP165=1, 1920x1080): what is behind a menu, the Start menu, a pop-up and a notification after it was moved: 0.03, 0.75, 0.33 and 0.89 % (a menu 31 % and a pop-up 12 % before); volume, network, calendar one after the other, and two menus: every frame right. The limit is 2 %.
 - **With `COMP_CORE` 1 and off,** against main: the same requests to the X server for each kind of pop-up opened and closed (a menu 350, the Start menu 462, Power 351, a dialog 486 and 232), 184 or 185 in 20 idle seconds, as many threads, woken as often.
-- **Open, the next part's (main's compositor the same):** when a video leaves full screen, the desktop is back at once and the window shows its old picture for 6 to 9 refreshes, until its page has drawn; without the compositor for one. So `comppics165_t.js` c/fullscreen is not demanded with it on yet.
+- **Open, pull request 7's (main's compositor the same):** when a video leaves full screen, the desktop is back at once and the window shows its old picture for 6 to 9 refreshes, until its page has drawn; without the compositor for one. So `comppics165_t.js` c/fullscreen is not demanded with it on yet.
 - **Found on main on the way, not mended here:** with a right-click menu or a pop-up of the taskbar open, Super+L does not lock the native desktop: the menu closes, the pop-up stays, and the screen is not locked.
+
+## 24. The shadows and round corners as they were built (2026-12-29)
+Without the compositor the desktop draws the windows' shadows into its own picture (`frames_shadow`), so they fall on the wallpaper and never on another window, the desktop is drawn again for every step of a drag, and the frames are square, with white points at each corner. (With the compositor as it was before this, a dragged window's shadow stayed where it had been until it was let go.) With it all of that is the compositor's now:
+
+- **Which windows:** the desktop says it (`comp_shades`, asked in `desk_shadows` and `frames_redraw`): the frames of all its windows but a full-screen one's, a dialog of another window without a shadow, as today; each with its monitor; and how they look: the corner's radius, the blur, the edge's width and colour.
+  It is said again only when it differs. Whether such a window is there, where, and whole or only in part, the compositor knows from X: one that shows only a part of itself (a transition, `frame_shape`) has neither shadow nor round corners, as in Chromium mode.
+- **The shadow** is made with the desktop's own code (`a8_blur`; `0 10px 28px rgba(0,0,0,.28)`), once and small: the four corners and one line of each side, which is drawn as long as the window needs. A window smaller than that gets one of its own size. At most four such pictures are kept, 64 KB each at 100 %.
+  It is painted right under its window, over all that lies lower, and only where something changed.
+- **The corners:** the window's picture within a circle, then the window's edge round it, since a program's own window is square and lies over the edge at the bottom. X's shape is not used, so the grips at the corners are where they were.
+  What is behind a corner counts as seen: a window there that draws itself is painted, a few points of it.
+- **The desktop** leaves its shadows out from the start of the compositor on and draws them again when it ends. In the moment between, at a start or an end, there may be none.
+- **The magnifier** draws from the windows' pictures until its own part, so it draws the shadows and cuts the corners itself (`comp_mag`).
+- **While locked** nothing of it is painted: the lock's rule and list are not changed (9), and the frames are not on the list.
+- **On the edge of a monitor** a shadow ends, as without the compositor.
+
+Xvfb, 1920x1080, two processors, no graphics card:
+
+| | with the compositor, before | with it now |
+|---|---|---|
+| against Chromium (`comppics165_t.js`): a window's shadow on another window | 1.92 % | **0.70 %** |
+| the same on the wallpaper | 0.74 | 0.73 |
+| two windows left alone, 8 s three times: the X server, the desktop, the compositor | 0 to 0.1 % of a processor, 0.2 to 0.4, 0 | 0, 0.2 to 0.4, 0 |
+| a window dragged over another, 70 steps a second, three times (without the compositor: 5 and 78 %) | 6.3 to 7.0 %, 1.0 to 1.2, 0.7 to 0.9 | 9.3 to 11.0, 0.9 to 1.1, 1.0 to 1.4 |
+| a window of 640x360 that draws itself 60 times a second | 3.1 to 3.5, 0.2 to 0.4, 0.75 | 3.4 to 3.8, 0.2 to 0.5, 0.6 to 0.9 |
+
+- **The same screen** (`comp165_t.sh`, `comp165pop_t.sh`): with the compositor and without it no point differs but the corners' and those where a shadow falls on another window; where shadows lie on the desktop a colour is 1 of 255 off at most. `fixtures/compsame.py` leaves out just those points, and `comp165shadow_t.sh` looks at them.
+- **Off** (`COMP_CORE` 1, as it ships), against main, four and five starts: the same requests to the X server (184 in 20 idle seconds, 276 or 277 with the clock's minute in them; 199 for a window that opens, 44 moved), 17 threads both, 72 to 74 MB both. With `COMP_CORE` 0 rudolf-native is byte for byte main's.
+- **The desktop's own tests with it on:** titlebeh 16/16, wsbeh 11/11, trans163 5/5, savbeh 7/7, toastbeh 9/9, flybeh 23/23, qsbeh 22/22, keybeh 21/21, tbbeh 22/22, monbeh whole (two monitors), oracle_native 60/60, native59 81/81, csd161 56/56 (its check 8 looked at a corner's point, which now shows what is behind),
+  lock165 22/22, comp165 27/27, comp165full 19/19, comp165pop 14/14, same_t 29 of 29 comparisons; `comp165shadow_t.sh` through AddressSanitizer: nothing reported.
+- **Not known** (20): how it looks and what it costs on a graphics card.

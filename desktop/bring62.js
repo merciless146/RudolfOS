@@ -136,19 +136,26 @@ async function brScan(rels,onN){const bad=[];if(typeof SECC=='undefined'||!SECC.
   try{await rdPost('home/delete?acct='+encodeURIComponent(HD.acct)+'&path='+encodeURIComponent(rel));logEvt('av',`Blocked ${nm} (brought in from the old computer): ${hits.join(', ')}`);bad.push(rel)}catch(e){}}
  if(shut)logEvt('av',`Not checked: ${shut} of the files brought in from the old computer (they keep passwords or keys, which stay locked)`);
  return bad}
+/* a request that brings files into the account's folders, its job JOB, then the antivirus on what came in. ui: prog(files, of, bytes, of),
+   check() (the antivirus begins), av(n, of). {st: the job's status, tail: its words, res: what its RESULT line has, n: files that came in, bad:
+   those the antivirus took away}. (1.6.5: apart from brImport, for the setup's step too, which has words of its own: oobe65.js) */
+async function brBring(job,url,ui){await rdPost(url);
+ const j=await brJob(job,log=>{const p=brProg(log);if(p)ui.prog(...p)}),tail=brText(j.log).trim();let res=null;try{res=JSON.parse(String(j.log).split('\n').filter(l=>/^RESULT /.test(l)).pop().slice(7))}catch(e){}
+ if(j.status!=0&&j.status!=3&&j.status!=130)return{st:j.status,tail,res,n:0,bad:[]};
+ let rels=[];try{const r=await fetch('/api/home/read?acct='+encodeURIComponent(HD.acct)+'&path='+encodeURIComponent('.rudolf/bring-imported.txt'),{headers:RD&&RD.token?{'X-Rudolf-Token':RD.token}:{}});if(r.ok)rels=(await r.text()).split('\n').filter(Boolean)}catch(e){}
+ ui.check();const bad=await brScan(rels,n=>ui.av(n,rels.length));try{if(typeof hdRefresh=='function')hdRefresh()}catch(e){}
+ return{st:j.status,tail,res,n:rels.length,bad}}
 async function brImport(set,person,ui){if(BR.run)return;BR.run=true;const say=ui.say,bar=ui.bar;
- try{await rdPost(`bring/import?acct=${encodeURIComponent(HD.acct)}&dir=${encodeURIComponent(set.dir)}&person=${encodeURIComponent(person.dir)}`);
-  const j=await brJob('bring-import',log=>{const p=brProg(log);if(p){const [dn,tn,db,tb]=p;bar(tb?db/tb*900:dn/Math.max(1,tn)*900);say(`Bringing in ${dn.toLocaleString()} of ${tn.toLocaleString()} files · ${brB(db)} of ${brB(tb)}…`)}});
-  const tail=brText(j.log).trim();
-  if(j.status!=0&&j.status!=3){say('Not brought in: '+(tail.split('\n').pop()||'it stopped.'));return}
-  let rels=[];try{const r=await fetch('/api/home/read?acct='+encodeURIComponent(HD.acct)+'&path='+encodeURIComponent('.rudolf/bring-imported.txt'),{headers:RD&&RD.token?{'X-Rudolf-Token':RD.token}:{}});if(r.ok)rels=(await r.text()).split('\n').filter(Boolean)}catch(e){}
-  say(SECC&&SECC.av.on?'Checking what came in with the antivirus…':'Putting them in place…');
-  const bad=await brScan(rels,n=>{bar(900+n/Math.max(1,rels.length)*100);say(`Checking with the antivirus: ${n.toLocaleString()} of ${rels.length.toLocaleString()} files…`)});
-  bar(1000);brMark(brSetKey(set)+'|'+person.dir);try{if(typeof hdRefresh=='function')hdRefresh()}catch(e){}
+ try{const r=await brBring('bring-import',`bring/import?acct=${encodeURIComponent(HD.acct)}&dir=${encodeURIComponent(set.dir)}&person=${encodeURIComponent(person.dir)}`,{
+   prog:(dn,tn,db,tb)=>{bar(tb?db/tb*900:dn/Math.max(1,tn)*900);say(`Bringing in ${dn.toLocaleString()} of ${tn.toLocaleString()} files · ${brB(db)} of ${brB(tb)}…`)},
+   check:()=>say(SECC&&SECC.av.on?'Checking what came in with the antivirus…':'Putting them in place…'),
+   av:(n,N)=>{bar(900+n/Math.max(1,N)*100);say(`Checking with the antivirus: ${n.toLocaleString()} of ${N.toLocaleString()} files…`)}}),{tail,bad}=r;
+  if(r.st!=0&&r.st!=3){say('Not brought in: '+(tail.split('\n').pop()||'it stopped.'));return}
+  bar(1000);brMark(brSetKey(set)+'|'+person.dir);
   const lines=tail.split('\n').filter(l=>/^(Brought in|\d+ files were not)|^  /.test(l));
   const av=bad.length?` The antivirus blocked ${bad.length} (deleted here, still on the drive): ${bad.slice(0,3).map(x=>x.split('/').pop()).join(', ')}${bad.length>3?'…':''}.`:'';
   say((lines.join('\n')||'Done.')+av+' Your old Documents are in Documents, Pictures in Pictures and so on; the rest in Documents\\From the old computer. The copy on the drive is left as it is: delete it when you no longer need it.');
-  notify('Your files from the old computer are here',`${rels.length.toLocaleString()} files brought into your folders.${av}`,{kind:bad.length||j.status==3?'warn':'',action:()=>{try{explorer([...homePath(),'DOCUMENTS'])}catch(e){}}})}
+  notify('Your files from the old computer are here',`${r.n.toLocaleString()} files brought into your folders.${av}`,{kind:bad.length||r.st==3?'warn':'',action:()=>{try{explorer([...homePath(),'DOCUMENTS'])}catch(e){}}})}
  catch(e){say('Not brought in: '+e.message)}
  finally{BR.run=false}}
 /* Settings › Update and recovery: Bring in files from the old computer */
@@ -171,7 +178,8 @@ function brSection(c){if(typeof RD=='undefined'||!RD)return;const x=c.querySelec
  q('.brlook').onclick=look}
 (function(){if(typeof updPanel!='function')return;updPanel=__after(updPanel,function(c){try{brSection(c)}catch(e){console.warn('bring',e)}},'bring62.js')})();
 /* the offer: at sign-in, and when a drive with a copy is plugged in (Standard's page; Native's service page) */
-async function brOffer(){if(!brReady())return;if(typeof ONEAPP!='undefined'&&ONEAPP&&!(typeof OA_SVC!='undefined'&&OA_SVC))return;
+async function brOffer(){if(!brReady())return;if(typeof oo65Kept=='function'&&oo65Kept())return;   /* (1.6.5: the setup, still on, asks for it itself) */
+ if(typeof ONEAPP!='undefined'&&ONEAPP&&!(typeof OA_SVC!='undefined'&&OA_SVC))return;
  let r;try{r=await rd('bring/found')}catch(e){return}
  const done=brDone(),acct=HD.acct;
  for(const s of r.sets||[]){const k=acct+'|'+brSetKey(s);if(BR.offered.has(k))continue;if((s.people||[]).every(p=>done.includes(brSetKey(s)+'|'+p.dir)))continue;BR.offered.add(k);

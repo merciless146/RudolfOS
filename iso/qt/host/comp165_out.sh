@@ -1,9 +1,9 @@
 #!/bin/sh
-# 1.6.5 (docs/plan-1.6.5.md Part 11): comp165_t.sh, comp165full_t.sh and comp165pop_t.sh shown to notice: guards of native-comp.inc taken out of a copy of this tree's sources, and the
-# checks that must then fail do. Some copies, so that nothing taken out hides another.   sh comp165_out.sh [1|2|3|4]   (3: comp165full_t.sh, 4: comp165pop_t.sh)   GPL-2.0-or-later.
+# 1.6.5 (docs/plan-1.6.5.md Part 11): comp165_t.sh, comp165full_t.sh, comp165pop_t.sh and comp165shadow_t.sh shown to notice: guards of native-comp.inc taken out of a copy of this tree's sources, and the
+# checks that must then fail do. Some copies, so that nothing taken out hides another.   sh comp165_out.sh [1|2|3|4|5]   (3: comp165full_t.sh, 4: comp165pop_t.sh, 5: comp165shadow_t.sh)   GPL-2.0-or-later.
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/comp165out.XXXXXX) || exit 1; trap 'rm -rf "${T:?}"' EXIT; R=0
 out() {
-	n=$1; shift; t=comp165_t.sh; [ $n -lt 3 ] || t=comp165full_t.sh; [ $n -lt 5 ] || t=comp165pop_t.sh; mkdir $T/$n && cp -r $HERE/../../sys $T/$n/ && python3 - $T/$n/sys/native-comp.inc $n <<'PY' || { echo "FAIL $n: a guard is not where it was"; R=1; return; }
+	n=$1; shift; t=comp165_t.sh; [ $n -lt 3 ] || t=comp165full_t.sh; [ $n -lt 5 ] || t=comp165pop_t.sh; [ $n -lt 7 ] || t=comp165shadow_t.sh; mkdir $T/$n && cp -r $HERE/../../sys $T/$n/ && python3 - $T/$n/sys/native-comp.inc $n <<'PY' || { echo "FAIL $n: a guard is not where it was"; R=1; return; }
 import sys
 p, n = sys.argv[1:]; s = open(p).read()
 def out(a, b):
@@ -25,6 +25,12 @@ elif n == '5':
 elif n == '6':
     out('if (comp_up(MENU)) menu_hide(); if (comp_up(CMWIN)) cm_close(); if (comp_up(FLWIN)) fl_close();', '')     # they stay when it has ended
     out('if (k && !NC_AGAIN) g_timeout_add', 'if (0) g_timeout_add')                                              # and a dialog does not come again
+elif n == '7':
+    out('cairo_region_t *w = nc_solid(o);', 'cairo_region_t *w = nc_reg(o);')                                     # what is behind a round corner is taken for hidden
+    out('if (s) { cairo_region_union(DIRT, s); cairo_region_destroy(s); }', 'if (s) cairo_region_destroy(s);')   # a shadow is not painted away when its window goes
+elif n == '8':
+    out('&& nc_whole_win(p) ? k : 0; }', '&& nc_whole_win(p) ? 0 : 0; }')                                         # square corners
+    out('cairo_region_intersect_rectangle(g, &m); return g;', '(void)m; return g;')                              # on the next monitor too
 elif n == '4':
     out('nc_let_go(p); NC_REQ(X_COMP, 3, p->id, 1); p->direct = 1;', 'nc_let_go(p); p->direct = 1;')              # left out, and not given back to the X server
     out('if (p->dmg) NC_REQ(X_DMG, 2, p->dmg); p->dmg = 0; p->hurt = 0;', '')                                     # its changes still told
@@ -41,4 +47,5 @@ w=$1; want() { [ -z "$w" ] || [ "$w" = $1 ]; }
 ! want 2 || out 2 16 19
 ! want 3 || { out 3 4 10 15; out 4 1; }
 ! want 4 || { out 5 5 6 12; out 6 8 9 11; }
+! want 5 || { out 7 6 7 9; out 8 2 3 14 $([ "$(id -u)" = 0 ] && [ -f /usr/lib/xorg/modules/drivers/dummy_drv.so ] && echo 15); }
 exit $R

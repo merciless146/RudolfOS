@@ -11,7 +11,11 @@
  *   POST bring/close?disk=D
  *   GET  bring/found                  the copies on the plugged-in drives
  *   POST bring/import?acct=A&dir=DIR&person=P   a job: one person's files brought into the signed-in account's folders,
- *                                     as the account's own Linux user */
+ *                                     as the account's own Linux user
+ * 1.6.5 (docs/plan-1.6.5.md Part 9, item 10): from Windows on a partition beside Rudolf OS, opened first for the signed-in account by
+ * POST mount?dev=P&ro=1 (the administrator prompt); both as the account's own Linux user, which reads nothing it could not in File Explorer:
+ *   POST bring/look?acct=A&part=P     a job: the people there and their folders, sized (its RESULT line)
+ *   POST bring/take?acct=A&part=P&person=N&what=Documents,Pictures   a job: those folders copied into the account's */
 static void bring_reply_out(struct req *r, char *o, int rc)
 {
 	trim(o);
@@ -85,6 +89,16 @@ static void api_bring(struct req *r, const char *what, int post)
 		if (!acct_mine(acct)) { reply_err(r->fd, 403, "another account's files are not yours to bring in"); return; }   /* (1.6.3 Part 10, item 1's rule) */
 		if (job_running()) { reply_err(r->fd, 409, "busy: another job is running, try again when it ends"); return; }
 		const char *av[] = { "drives", "bring-import", acct, dir, pe, NULL }; root_job("bring-import", av); reply_ok(r->fd, "bringing in"); return;
+	}
+	if (!strcmp(what, "look") || !strcmp(what, "take")) {
+		int take = *what == 't'; char acct[80]; { const char *a = qparam(r->query, "acct"); snprintf(acct, sizeof acct, "%s", a ? a : ""); }
+		char *pt = qparam(r->query, "part"), *pe = take ? qparam(r->query, "person") : NULL, *ks = take ? qparam(r->query, "what") : NULL;
+		if (!home_acct_ok(acct) || !safe_word(pt, 32) || strchr(pt, '.')) { reply_err(r->fd, 400, "which partition, and for whom?"); return; }
+		if (take && (!pe || !*pe || strchr(pe, '/') || !ks || !*ks)) { reply_err(r->fd, 400, "whose files, and which folders?"); return; }
+		if (!acct_mine(acct)) { reply_err(r->fd, 403, "another account's files are not yours to bring in"); return; }
+		if (job_running()) { reply_err(r->fd, 409, "busy: another job is running, try again when it ends"); return; }
+		const char *av[] = { "drives", take ? "bring-take" : "bring-look", acct, pt, pe, ks, NULL };
+		root_job(take ? "bring-take" : "bring-look", av); reply_ok(r->fd, take ? "bringing in" : "looking"); return;
 	}
 	reply_err(r->fd, 404, "unknown Bring your files action");
 }

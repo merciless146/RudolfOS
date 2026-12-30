@@ -493,7 +493,8 @@ static void power(const char *what); static void fl_close(void); static void gam
 static void mag_zoom(double dz); static void bri_load(void); static double fl_lh(cairo_t *cr, int wt, double px);
 static void desk_dirty(void) { DESKD = 1; if (DESKAREA) gtk_widget_queue_draw(DESKAREA); }
 typedef struct JV JV; static void fx_cat(JV *cat); static void fx_draw(cairo_t *cr); static void fx_update(void); static int FXD;   /* (the dynamic backgrounds' moving parts: below) */
-static void desk_shadows(void) { if (DESKAREA) gtk_widget_queue_draw(DESKAREA); mon_walls_queue(); }
+static void desk_queue(void) { if (DESKAREA) gtk_widget_queue_draw(DESKAREA); mon_walls_queue(); }
+static void desk_shadows(void) { if (comp_shading()) { comp_shades(); mon_walls_queue(); } else desk_queue(); }   /* (1.6.5 Part 11: with the compositor they are its own: the desktop is not drawn for them) */
 static cairo_surface_t *WALL;   /* drawn at the screen's size */
 static char WALL_KEY[300];
 /* (the owner's Vivobook, 2026-11-16) Display Properties' choices not applied yet, previewed on the whole screen as Standard's page shows
@@ -1147,7 +1148,7 @@ static void place(Client *c)
 }
 static void frame_draw(Client *c);
 static void btn_rects(Client *c, int r[4][4]);
-static void frames_redraw(void) { for (GList *l = CLIENTS; l; l = l->next) frame_draw(l->data); }
+static void frames_redraw(void) { comp_shades(); for (GList *l = CLIENTS; l; l = l->next) frame_draw(l->data); }
 /* our own windows above the frames: the taskbar (unless a window is full screen), the start menu, the sign-in screen */
 static void mon_restack(int part);
 static int LOCK_WAIT;   /* (started again, and not known yet whether somebody is signed in or the screen is locked: counts as locked) */
@@ -3683,7 +3684,7 @@ static cairo_surface_t *csd_frame_surface(Client *c)
 /* the windows' shadows, on the desktop beneath them (0 10px 28px rgba(0,0,0,.28)) */
 static void frames_shadow(cairo_t *cr)
 {
-	if (!WM_OK || LOCKED) return;
+	if (!WM_OK || LOCKED || comp_shading()) return;
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->min || c->full || c->hidden || c->trans || c->lpclip) continue;   /* (a maximised window's too, as the page's .win.max; none while a transition shows part of it, as the page's clip-path cuts its box-shadow: 1.6.3 Part 8, item 2) */
 		if (c->off || (NMON > 1 && mon_k(c) != MON_DRAWK)) continue;   /* (another workspace's; 1.6.1 Part 1: each monitor's own windows) */
 		double x = c->x / Z, y = c->y / Z, w = fw_of(c) / Z, h = fh_of(c) / Z; int pad = 40;
@@ -9655,7 +9656,7 @@ static gboolean mag_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 		if (at.x >= SW || at.y >= SH || at.x + at.width <= 0 || at.y + at.height <= 0) continue;
 		Pixmap pm = name(DPY, ch[i]); if (!pm) continue; int bw = at.border_width;
 		cairo_surface_t *s = cairo_xlib_surface_create(DPY, pm, at.visual, at.width + 2 * bw, at.height + 2 * bw);
-		cairo_set_source_surface(cr, s, at.x, at.y); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BILINEAR); cairo_paint(cr);
+		int cut = comp_mag(cr, ch[i], at.x, at.y, at.width, at.height); cairo_set_source_surface(cr, s, at.x, at.y); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BILINEAR); cairo_paint(cr); if (cut) cairo_restore(cr);
 		cairo_set_source_rgb(cr, 0, 0, 0); cairo_surface_flush(cairo_get_target(cr)); cairo_surface_finish(s); cairo_surface_destroy(s); XFreePixmap(DPY, pm); }   /* (drawn before its picture goes) */
 	XSync(DPY, False); gdk_x11_display_error_trap_pop_ignored(gd); if (ch) XFree(ch);
 	return TRUE;
@@ -10960,7 +10961,7 @@ static void mon_keep(void)
 		if (ly > dh - (int)lround(40 * Z) || ly < 0) { ly = MAX(0, MIN(dh - fh - (int)lround(4 * Z), ly)); c->y = work_top() + ly; ch = 1; }
 		if (ch || c->mk != mon_k(c)) { place(c); frame_draw(c); tell_geom(c); } }
 }
-static void mon_redraw(void) { bar_redraw(); desk_shadows(); state_write(); }
+static void mon_redraw(void) { bar_redraw(); comp_shades(); desk_queue(); state_write(); }
 /* workspace N shown on monitor K (its taskbar's button): the monitor that showed it takes K's (monShow); FOCUS: its last used window */
 static void mon_show(int k, int n, int focus)
 {

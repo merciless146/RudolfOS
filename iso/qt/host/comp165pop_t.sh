@@ -43,6 +43,7 @@ on() { rm -f $D/.rudolf-comp; set_ ',"compos":true'; w8 '[ "$(st compositor)" = 
 die() { kill -9 $CP; w8 '[ "$(st compositor)" = "0 memory" ]' 50; nap 0.6; }
 paints() { cut -d' ' -f2 $D/state.comp; }; cs() { sed -n "s/.* $1 \([0-9]*\).*/\1/p" $D/state.comp; }; ticks() { awk '{print $14 + $15}' /proc/$1/stat; }
 shot() { import -silent -window root $K/$1.png; }; off_() { a=$1; b=$2; shift 2; python3 $T/off.py $K/$a.png $K/$b.png "$@"; }
+alike() { i=$1; j=$2; shift 2; python3 $HERE/fixtures/compsame.py $K/$i.png $K/$j.png $D/state "$@"; }   # (but for the windows' round corners and their shadows on each other, which only the compositor draws: comp165shadow_t.sh)
 px() { import -silent -window root -crop 1x1+$1+$2 -depth 8 rgb:- | od -An -tx1 | tr -d ' \n'; }
 prog() { n=$1; shift; : > $T/$n.out; "$@" > $T/$n.out 2>&1 & eval "P_$n=$!"; PS="$PS $!"; w8 "[ -s $T/$n.out ]" 50; }
 end() { for n; do eval "kill \$P_$n 2>/dev/null; wait \$P_$n 2>/dev/null"; done; nap 0.3; }
@@ -69,7 +70,7 @@ ALL="menu:Menu start:Start fly:Pop-up osd:Indicator toast:Notifications power:Po
 each() { for q in $ALL; do k=${q%%:*}; n=$(echo "${q#*:}" | tr '#' ' '); nap 0.3; o_$k || echo "$k did not open"; case $k in osd) nap 0.3;; toast) nap 1;; *) nap 0.6;; esac; shot $k-$1; echo "$k:$(deep "$n")"; c_$k; nap 0.4; xdotool mousemove 980 20; done > $T/deep-$1; }
 early; shot rest-with; each with; off; each without; on; nap 1; sed 's/:24$/:32/' $T/deep-without > $T/deep-want
 ok "1. with the compositor each kind of pop-up is a window of 32 bits, without it of 24 ($(wc -l < $T/deep-with) kinds)" "$(grep -vq ':32$' $T/deep-with || { grep -vq ':24$' $T/deep-without || { cmp -s $T/deep-with $T/deep-want && echo 1; }; })" "$(cat $T/deep-with) $(cat $T/deep-without)"
-bad=; for q in $ALL; do k=${q%%:*}; x=0; h=1034; case $k in dlg) x=1120;; toast) h=1016;; esac; d=$(off_ $k-with $k-without 3 $x 0 $((1920 - x)) $h);   # (the dialog's name is another each time: from the right of it. The notification: not the round corner of the window behind it, which the copy has a little wrong)
+bad=; for q in $ALL; do k=${q%%:*}; x=0; h=1034; case $k in dlg) x=1120;; toast) h=1016;; esac; d=$(alike $k-with $k-without -t 3 -r $x,0,$((1920 - x)),$h);   # (the dialog's name is another each time: from the right of it. The notification: not the round corner of the window behind it, which the copy has a little wrong)
 	 m=$(off_ $k-with rest-with 3 0 0 1920 1034); echo "# $k: $m points of it, $d differ by more than 3 of 255 ($(off_ $k-with $k-without 0 0 0 1920 1034) at all)"; [ $d = 0 ] && [ $m -gt 3000 ] || bad="$bad $k:$d/$m"; done
 ok "2. ...and each looks the same both ways" "$([ -z "$bad" ] && echo 1)" "$bad"
 # ---- what is behind
@@ -91,7 +92,7 @@ ok "6. a menu for another beside it, 40 times: always the one or the other, whol
 o_menu; set -- $(st cmenu); x=$(($1 + $3 + 12)); y=$(($2 + 40)); xdotool mousemove $x $y click 3; nap 0.5; a=$(st cmenu | cut -d' ' -f1,2); c_menu; o_menu; xdotool mousemove $x $y click 1; nap 0.4; b=$(st cmenu)
 ok "7. a right click just beside a menu, in its shadow, opens the desktop's menu there; a click there closes it" "$([ "$a" = "$x $y" ] && [ -z "$b" ] && echo 1)" "$a for $x $y; $b"
 # ---- it ends while they are open
-move b 1000 200; bad=; for k in menu start fly ws; do case "$ALL" in *$k:*) o_$k || bad="$bad $k did not open"; nap 0.5; die; shot die-$k; case $k in ws) c_ws;; esac; on; nap 0.5;; esac; done; xdotool mousemove 980 20; nap 0.5; shot rest2; for k in menu start fly ws; do case "$ALL" in *$k:*) d=$(off_ die-$k rest2 3 0 0 1920 780); [ $d = 0 ] || bad="$bad $k:$d";; esac; done
+move b 1000 200; bad=; for k in menu start fly ws; do case "$ALL" in *$k:*) o_$k || bad="$bad $k did not open"; nap 0.5; die; shot die-$k; case $k in ws) c_ws;; esac; on; nap 0.5;; esac; done; xdotool mousemove 980 20; nap 0.5; shot rest2; for k in menu start fly ws; do case "$ALL" in *$k:*) d=$(alike die-$k rest2 -t 3 -r 0,0,1920,780); [ $d = 0 ] || bad="$bad $k:$d";; esac; done
 ok "8. the compositor killed with a menu, the Start menu, a pop-up or a preview open: that closes, and nothing of it stays, no black" "$([ -z "$bad" ] && [ "$(st compositor)" = "1 ok" ] && echo 1)" "$bad $(st compositor)"
 o_dlg; nap 0.4; xdotool type --delay 40 'Holidays'; w8 '[ "$(st dialogval)" = "Holidays|0" ]' 30; nap 0.6; shot dlg-typed; die; shot dlg-dead; a=$(deep Dialog); v=$(st dialogval); xdotool type --delay 40 ' 27'; w8 '[ "$(st dialogval)" = "Holidays 27|0" ]' 30; w=$(st dialogval); c_dlg; o_power; nap 0.3; on; c_power; o_power; nap 0.5; shot pow-with; b=$(deep Power); die; shot pow-dead; c=$(deep Power); d=$(st power); c_power
 e=$(off_ dlg-typed dlg-dead 4 600 300 700 400)   # (4: its shadow is eight faint layers over a dimmed screen, all rounded the same way)
