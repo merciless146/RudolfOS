@@ -299,27 +299,28 @@ its own, exact as a graphics card's (`fixtures/vbldrv.c`); "at once" is the same
 | a refresh, 59.94 a second | 20.0-20.5 (p95 25.8-26.3) | **9.5-12.2** (17.7-20.1) | 3.1, 2.5 |
 | no refresh to go by | 25.7-26.3 (34.2-35.2) | **0.3-0.4** (0.3-0.5) | 3.1, 3.1 |
 
-**The seven cases, main's build and this one in turns on one of GitHub's machines, the compositor on** (run 52661918869, `lag165-check.yml`'s job `late`; 64 inputs a case each time; medians, ms; both turns):
+**The seven cases, main's build and this one in turns on one of GitHub's machines, the compositor on** (run 52673450516, `lag165-check.yml`'s job `late`; 64 inputs a case each time; medians, ms; both turns):
 
 | Case | a refresh: main | this | no refresh: main | this | no compositor at all (two kinds of screen) |
 |---|---|---|---|---|---|
-| click-icon | 13.4, 13.2 | 13.0, 13.2 | 21.0, 21.0 | **4.4, 4.4** | 3.4, 3.5 |
-| key-app | 11.4, 11.4 | 11.7, 13.4 | 21.8, 20.6 | **4.3, 4.1** | 3.9, 4.2 |
-| menu | 58.3, 58.9 | **46.3, 46.5** | 60.7, 60.6 | **39.7, 39.4** | 35.4, 35.2 |
-| menu-super | 60.5, 60.1 | **44.9, 46.0** | 60.2, 60.3 | **38.5, 38.3** | 35.0, 34.9 |
-| key-search | 11.2, 10.5 | 10.5, 11.0 | 20.8, 20.5 | **2.7, 2.6** | 2.5, 2.5 |
-| drag | 9.7, 9.5 | 9.0, 9.7 | 17.0, 16.9 | **0.5, 0.3** | 0.5, 0.5 |
-| drag-behind | 10.0, 10.0 | 9.8, 9.5 | 16.8, 16.6 | **0.5, 0.4** | 3.5, 3.5 |
+| click-icon | 15.2, 15.0 | 15.2, 14.4 | 23.8, 23.9 | **6.9, 7.0** | 5.5, 5.5 |
+| key-app | 12.6, 12.8 | 13.4, 13.5 | 22.6, 22.1 | **5.4, 5.5** | 5.1, 4.9 |
+| menu | 62.2, 61.3 | **46.3, 47.2** | 61.8, 61.8 | **42.5, 42.4** | 36.7, 36.7 |
+| menu-super | 60.4, 59.9 | **46.0, 45.8** | 60.6, 61.4 | **40.0, 40.1** | 36.0, 36.0 |
+| key-search | 11.4, 11.8 | 12.4, 11.2 | 19.8, 20.4 | **3.5, 3.5** | 3.3, 3.5 |
+| drag | 9.6, 9.9 | 9.8, 10.0 | 16.7, 16.9 | **1.0, 1.0** | 0.5, 0.5 |
+| drag-behind | 9.9, 9.6 | 9.6, 9.9 | 17.0, 16.5 | **1.0, 1.0** | 4.7, 4.8 |
 
-The rounds of 16 within a turn differ by up to 4 to 5 ms on a screen with a refresh (when in the refresh the input falls), and by under 1 without. The build of that run had the mistake named below still in it (key-app's 13.4);
-on the cloud machine, mended, a letter took 16.2 and 16.4 against main's 14.8 and 17.3, a click 21.6 and 22.7 against 22.1 and 24.5.
+The rounds of 16 within a turn differ by up to 4 to 5 ms on a screen with a refresh (when in the refresh the input falls), and by 0.3 to 0.9 without. An earlier run on another machine (52661918869, before the windows' shadows)
+says the same: menu 58.3 and 58.9 to 46.3 and 46.5; without a refresh a click 21.0 to 4.4, a letter 21.2 to 4.2, a drag 17.0 to 0.4.
 
-- **Kept.** On a screen with a refresh the Start menu's first visible frame comes 12 to 15 ms sooner, in every turn. What is drawn in one step (a letter, a drag, an icon) gains nothing and loses nothing that can be told: it waits for the refresh as
-  before, half of one on average. A single change by itself, 150 times: 9.4 to 9.9 ms at once, 9.6 to 10.0 now.
+- **Kept.** On a screen with a refresh the Start menu's first visible frame comes 12 to 16 ms sooner, in every turn. What is drawn in one step (a letter, a drag, an icon) gains nothing and loses nothing that can be told: it waits for the refresh as
+  before, half of one on average. A single change by itself, 400 times, twice each: 9.2 and 9.3 ms at once, 9.4 and 9.4 now; 40 ms after another, 8.9 and 9.2, then 9.0 and 9.0.
 - **Without a refresh** the compositor costs almost nothing any more, and a dragged window and the desktop behind it are both there within 1 ms: without a compositor the desktop behind follows some 3 ms after the window.
-- It does not wake when nothing changes, and a video behind another window still costs no paint. With the processors taken it is never put off for good: after two and a half refreshes it paints whatever the time is (50 to 60 a second in that test).
+- It does not wake when nothing changes, and a video behind another window still costs no paint. With the processors taken it is never put off: what comes too late for its time is painted at once (50 to 60 a second in that test).
 - A monitor that is switched off, and an X server that says nothing more: half a second still, once, as before; then by the clock, and by the refresh again when it is back.
-- **A mistake on the way:** at first a change that came within a slow paint's time of the refresh was put off for a whole one, which made a letter 2 to 3 ms later. It is measured by the quickest paints now.
+- **A mistake on the way:** a change that came just before the refresh was put off for a whole one. It made a letter 2 to 3 ms later at first, and 0.7 ms in the run of the table (key-app); such a change is painted at once now, as before, and
+  the single change above was measured after that.
 - **Not measured: a graphics card.** What the card itself needs after the X server is done is not in the 2 ms. If it needs more, a picture comes a refresh later, as it did before.
 - **The rest of item 2:** *TearFree:* nothing of Rudolf OS's turns it on, so there is nothing to turn off. *Page flips:* left as it is, a copy at the refresh; flips want a second picture of the screen's size (8 MB at 1920x1080), and what they gain can only be seen
   on a graphics card. *A full-screen window* is drawn straight already (docs/compositor-1.6.5.md, 8). *The pointer* is the X server's, on the card's own plane where its driver has one: nothing turns that off; to be looked at on real hardware.

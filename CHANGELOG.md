@@ -69,8 +69,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 Every change, newest first, for those who build and check Rudolf OS.
 
 - **The native desktop's own compositor paints shortly before the refresh, and at once where there is none** (plan-1.6.5 Part 6, item 2; iso/sys/native-comp.inc `nc_when`). It stays off until an account ticks it, and with it off nothing is changed.
-  With it on, what a click or a key changes in several steps is in one picture: the Start menu shows 12 to 15 ms sooner on a screen with a refresh. An X server that only makes a refresh up (Xvfb, the software display, a card without one) is known by its
-  clock's own numbers and not waited for: a dragged window is there after half a millisecond instead of 17, a letter after 4 instead of 21. Tests: `host/late165_t.sh` (11 checks, against the same source painting at once), on Xorg's dummy driver with a refresh of its own
+  With it on, what a click or a key changes in several steps is in one picture: the Start menu shows 12 to 16 ms sooner on a screen with a refresh. An X server that only makes a refresh up (Xvfb, the software display, a card without one) is known by its
+  clock's own numbers and not waited for: a dragged window is there after 1 ms instead of 17, a letter after 5 instead of 22. Tests: `host/late165_t.sh` (11 checks, against the same source painting at once), on Xorg's dummy driver with a refresh of its own
   (`fixtures/vbldrv.c`) and on Xvfb; `lag165_t.sh` takes `LAG165_COMP` and `LAG165_VBL`; in `lag165-check.yml`, job `late`. Not tried on a graphics card. Numbers in docs/latency-1.6.5.md.
 
 - **The setup brings your files from Windows** (1.6.5 Part 9, item 10; `desktop/oobe65.js`, the last step). A Windows partition beside Rudolf OS, or on another disk inside the
