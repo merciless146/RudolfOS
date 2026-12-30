@@ -68,6 +68,12 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **The native File Explorer looks and goes as the page's again** (`rudolf-files`, 1.6.5 Part 16, item 3; nothing opens it yet: the native desktop's File Explorer is still the page's). The page had changed in 1.6.5 and it had not: 85 of
+  `files164_t.sh`'s comparisons failed, 2.6 to 15 % different; now 0.1 to 0.5 %, and at most 1.4 % in high contrast. It has what the page has: no C: drive where the home has taken it up (an old `C:\X` is X in the home, addresses are
+  written `Home/Documents`; an account that has one still keeps it), the disk's own dates for files and folders (no more from the page's database: `idbm/get` is off its list of requests), the sidebar's sections that fold (`bd95xside`) and
+  the folders under a place by its ▸, the toolbar on one line whose words, then buttons, give way to the width, with the ⋯ menu, the address as buttons with their lists, "N items" in the status line, and the icons' size (`bd95xico`: the
+  slider, Ctrl with +, -, 0 and the wheel). `mkfiles.py` reads all of these from the page's own files and stops the build when one is otherwise. `files164_t.sh` 196 checks (104 before, 85 of them failing): new views (the tree, folded
+  sections, a narrow window, two sizes of icons) and `side` (14). Its stand-in gave files a version rudolfd never gives, so the page showed "Invalid Date" in the comparison: `fixtures/files_rd.py` gives rudolfd's now.
 - **The native desktop's own compositor paints shortly before the refresh, and at once where there is none** (plan-1.6.5 Part 6, item 2; iso/sys/native-comp.inc `nc_when`). It stays off until an account ticks it, and with it off nothing is changed.
   With it on, what a click or a key changes in several steps is in one picture: the Start menu shows 12 to 16 ms sooner on a screen with a refresh. An X server that only makes a refresh up (Xvfb, the software display, a card without one) is known by its
   clock's own numbers and not waited for: a dragged window is there after 1 ms instead of 17, a letter after 5 instead of 22. Tests: `host/late165_t.sh` (11 checks, against the same source painting at once), on Xorg's dummy driver with a refresh of its own

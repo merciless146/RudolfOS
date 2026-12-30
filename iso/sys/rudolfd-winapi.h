@@ -818,7 +818,6 @@ static const char *const WINAPI_FILES[] = {   /* (1.6.4, Track NF) rudolf-files,
 	"fp/verify",
 	"home/list",
 	"home/stat",
-	"idbm/get",
 	"lsync",
 	NULL
 };
