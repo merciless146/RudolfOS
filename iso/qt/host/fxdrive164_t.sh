@@ -155,6 +155,15 @@ ok "30. ...opened for Bob twice: mounted once, the second answered as done" "$([
 sess $A; $T/root/drives mount-internal sda3 >/dev/null 2>$T/e; r=$?
 ok "31. ...still open for Bob's sign-in when Ann asks: not handed over (refused until it is closed)" "$([ $r != 0 ] && [ -z "$(mlog)" ] && echo 1 || echo 0)$(has "$(rec sda3)" '"owner":1002')" "$r $(cat $T/e)"
 t SYNC >/dev/null; : > $T/mountlog
+# (1.6.5, docs/plan-1.6.5.md Part 9, item 10: opened to copy from it only)
+sess $B; body Ann "$APW"; o=$(t "POST mount?dev=sda3&ro=1"); n0=$(mlog); o2=$(t "POST mount?dev=sda3&ro=1 <$T/b"); m=$(mlog)
+ok "31b. ro=1: the same administrator prompt, then mounted read only and never tried for writing; its record says so and why" "$(has "$o" ' 403 ')$(has "$o" '"prompt":"admin"')$([ -z "$n0" ] && echo 1 || echo 0)$(has "$o2" ' 200 ')$(has "$m" 'mount sda3 ro')$(hasnt "$m" 'mount sda3 rw')$(has "$(rec sda3)" '"readonly":true')$(has "$(rec sda3)" 'opened to copy files from it')" "$o $o2 $m $(rec sda3)"
+printf '#!/bin/sh\necho "bf $* uid=$(id -u)"\n' > $T/lib/bringfiles.sh; chmod 755 $T/lib/bringfiles.sh; mkdir -p /media/sda3
+o=$(t "POST bring/look?acct=$B&part=sda3"); j=$(cat /run/rudolf/job.log 2>/dev/null); o2=$(t "POST bring/take?acct=$B&part=sda3&person=Ann%20B&what=Documents,Music"); j2=$(cat /run/rudolf/job.log 2>/dev/null)
+ok "31c. bring/look and bring/take for the account signed in: the script run as its own Linux user" "$(has "$o$o2" ' 200 ')$(has "$j" 'bf look sda3 uid=1002')$(has "$j2" "bf take sda3 Ann B Documents,Music ")$(has "$j2" 'uid=1002')" "$o $o2 $j $j2"
+rm -f /run/rudolf/job.*; o=$(t "POST bring/look?acct=$A&part=sda3" "POST bring/take?acct=$A&part=sda3&person=Ann&what=Music"); o2=$(t "POST bring/look?acct=$B&part=../etc" "POST bring/take?acct=$B&part=sda3&person=a%2Fb&what=Music" "POST bring/take?acct=$B&part=sda3&person=Ann" "GET bring/look?acct=$B&part=sda3")
+ok "31d. ...another account's: 403; a path, a name with a slash, no folders, a GET: 400; no job begun" "$([ "$(echo "$o" | grep -c ' 403 ')" = 2 ] && [ "$(echo "$o2" | grep -c ' 400 ')" = 4 ] && [ ! -e /run/rudolf/job.name ] && echo 1 || echo 0)" "$o $o2"
+t SYNC >/dev/null; sess ""; t SYNC >/dev/null; : > $T/mountlog
 
 # ---- the live system: as before
 rm -f /run/rudolf/persistent; sess ""

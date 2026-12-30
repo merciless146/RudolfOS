@@ -61,7 +61,9 @@ const STEPS = String.raw`(function(){
   const w1=pr()&&pr().querySelector('.rmmsg').textContent;m=await mounts();
   ok('4. a wrong password: said in the prompt, which stays; nothing sent to rudolfd with it',w1=='Wrong password.'&&m.length==2&&m[1][3]=='',{w1,m});
   await answer(N,PW);await until(()=>ad()=='/media/'+W3&&X.body.querySelector('.xc tr[data-k="R:Users"]'));m=await mounts();
-  ok('5. the right password: sent once more with the administrator\'s name and password in the body (not the address), the drive open, its files shown',ad()=='/media/'+W3&&!!X.body.querySelector('.xc tr[data-k="R:Users"]')&&m.length==3&&m[2][2]=='dev='+W3&&JSON.parse(m[2][3]).n==N&&JSON.parse(m[2][3]).p=='***',{ad:ad(),m});
+  /* (its row waited for: File Explorer says "Loading…" in the list's place for a moment each time it reads the drive again, by itself too) */
+  const u5=!!(await until(()=>X.body.querySelector('.xc tr[data-k="R:Users"]')));
+  ok('5. the right password: sent once more with the administrator\'s name and password in the body (not the address), the drive open, its files shown',ad()=='/media/'+W3&&u5&&m.length==3&&m[2][2]=='dev='+W3&&JSON.parse(m[2][3]).n==N&&JSON.parse(m[2][3]).p=='***',{ad:ad(),m});
   await side();
   ok('6. ...its row has no shield now (open for this sign-in); the pane\'s button closes it rather than removing it',!row('Windows').dataset.drvstate&&!row('Windows').querySelector('.drvshield')&&X.body.querySelector('.xrb .rej').textContent=='⏏ Close',{st:row('Windows').dataset.drvstate,b:X.body.querySelector('.xrb .rej').textContent});
   const all=(await T()).calls.map(c=>c[2]).join(' '),ls=Object.entries(localStorage).filter(([k,v])=>(k+v).includes(PW)).map(([k])=>k),ins=[...document.querySelectorAll('input')].filter(i=>i.value==PW).length;
