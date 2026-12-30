@@ -2476,6 +2476,89 @@ stable and onward."**)**
 - **HTML** is for everyone from its first beta.
 - **What does not change with it:** Blood says "experimental" and Rattle "research preview" beside their names in stable too, for as long as their projects say so of themselves; Rattle still runs only where its compiler has been built.
 
+### Part 24. Workspace previews held open, taskbar tabs that can be dragged, windows as tiles (the owner's four handwritten notes, 2026-12-30: "write the plan for their additions/changes to Rudolf's desktop environment and workspaces")
+All three engines. It builds on 1.6.3's Part 29 (the workspace buttons, their menu, previews, priority, Suspend).
+
+**The notes, and where each stands** (main ed04b00e; "today" was tried on the page in Chromium at 1366x768 and read in `rudolf-native.c`):
+
+| The note | Today | Item |
+|---|---|---|
+| "Super + Shift + W will be the shortcut that toggles/holds workspace previews open" | A preview shows only under the pointer, one at a time. The keys are free on both desktops | 1 |
+| "Suspended workspaces show previews but darkened" | Faded to 45 %, with ⏸ | 2 |
+| "closed workspaces do not show previews" | They show one that says "Closed" | 2 |
+| "Priority workspace previews have a red border" | Only the button is red | 2 |
+| "Click-dragging a window or taskbar tab to a workspace button or its preview window moves it to that workspace" | Windows: works. Tabs: only a **minimized** window's; any other tab only changes its place on the taskbar | 3 |
+| "Right-click menu option "Move to workspace 1/2/3/etc." does the same" | **There already**, on a tab and on a title bar, up to six workspaces, on all engines | 3 (a test) |
+| "Taskbar tabs can be click-dragged left or right to change their order" | Chromium mode and Lite: works with the taskbar at the bottom; **with it at the left or right side nothing moves** (a fault). Native: not there at all | 4 |
+| "Tabs when dragged off the taskbar shorten to a square"; "If a tab-square is released on the taskbar it becomes a normal tab again" | The tab stays on the taskbar while the pointer leaves it | 5 |
+| "Taskbar tabs and windows can be click-dragged to corners or edges of the screen to display in a tile-like manner"; corners "cover that quadrant. (25%)"; edges "fill the window along that edge and stop at the center of the screen (50%)" | Not there. A window dragged to the left edge goes partly off the screen | 6 |
+| "Screen transition effects added for items moving workspaces"; "Transition effects added/updated to match added functions" | None: the window is gone at once | 7 |
+
+1. **Super+Shift+W: every preview at once.** "Toggles/holds" is taken as both: a **tap** opens the previews and they stay until the next tap; **held** for longer than 0.4 s, they close when the keys are let go.
+   - One preview for each open workspace, in the buttons' order, in a row beside the taskbar (a column with the taskbar at a side), as near their own buttons as fits. Each with its number on it, since it can no longer stand over its button. Six at 210 px need
+     1,290 px: on a smaller screen all are made smaller together, never cut off or in two rows. With several monitors, each taskbar shows them for itself.
+   - Open, they work as today's: a click shows that workspace (the previews stay when they were opened by a tap), a right-click gives its menu, and windows, tabs and icons can be dropped on them. Escape closes them; so do the lock screen, signing out and the screen saver, before anything else
+     is drawn: **never one over the lock screen**. Over a full-screen window or game the keys do nothing.
+   - From the keyboard: the arrow keys go from one to the next, Enter shows it, the menu key gives its menu; a screen reader hears "Workspace 2, 3 windows, suspended".
+   - It is in Settings › Keyboard as "Show the workspace previews", in its group Workspaces, and can be changed there as every other shortcut. An account that has given Super+Shift+W to something else keeps its own.
+   - **What it may cost:** the page copies a workspace's windows again every 1.5 s for one preview; six at once must not cost six times that. Only a workspace where something changed is drawn again, and only while shown. Measured before and after with the previews open
+     (`lag165_t.sh`); on Native the compositor paints them when it is on (Part 11), for all of them and not only one.
+   - **Oracle's real tabs** lie over the page in Chromium mode: they are put behind for as long as the previews lie over them, as for a menu, and never for the whole time the previews stay open beside them.
+2. **What a preview looks like.** Suspended: **darkened** (black at 55 % over its picture) and ⏸ in full white, no longer see-through. Closed: **no preview**, under the pointer or with the keys; its button then has a plain tooltip, "Workspace 3 (closed)", so that it still says what it is.
+   Priority: a 3 px border, bright red, or the colour chosen in Display Properties › Taskbar › Priority workspaces, so that a preview and its button always match. A workspace cannot be suspended and have priority (Part 29), so the two never meet.
+3. **Any tab into another workspace.** As a minimized window's today: over a workspace's button its preview opens; let go on either, and it moves there. An open window arrives open, a minimized one minimized. A tab that stands for several windows of one app takes all of them. Dropped on a **closed** workspace's
+   button (no preview now), it opens that workspace and moves there, as the menu's row does. The workspace shown stays; Escape cancels. The menu's row stays as it is: it gets a test on all engines that it and the drag end the same.
+4. **The tabs' order.** Along the taskbar, whichever side it is on: the fault at the sides is fixed in the page first. Then the same in Native. The other tabs make room while one is dragged. A tab on its way to a workspace's button or off the taskbar no longer
+   changes places with those it passes: its place changes only when it is let go on the taskbar. The order lasts until sign-out, as today. Pinned apps stay where they are (not in the notes).
+5. **The square.** A tab pulled off the taskbar (12 px past its edge) becomes a square of the taskbar's height with the app's icon, under the pointer; its place on the taskbar closes. Back over the taskbar it is a tab again, at the place under the pointer. Let go:
+   on the taskbar, a tab there; on a workspace's button or preview, item 3; at an edge or a corner, item 6; **anywhere else on the desktop, the program's window opens there at its normal size** (the owner, 2026-12-30: "The program expands to normal window size"):
+   its title bar under the pointer, kept whole on the screen. A minimized window is restored by it, a maximized one or a tile becomes its own size, one already at its normal size moves there; it comes to the front, and its tab goes back to its place. Escape puts the tab back and changes nothing. A tab of several windows shows their number on the square.
+6. **Tiles.** Where the pointer is when it is let go decides, not where the window is:
+
+   | Let go at | The window takes |
+   |---|---|
+   | a corner (the last 8 px of an edge, within 80 px of the corner) | that quarter, 25 % |
+   | the left or right edge | that half, from top to bottom |
+   | the top or bottom edge | that half, from side to side |
+
+   - **Of the desktop without the taskbar**, so nothing is under it: halves and quarters meet exactly, no gap and no overlap, at every display scaling. On the taskbar's own side the edge is the strip just before the taskbar. Workspace buttons and previews come before an edge or a corner near them.
+   - **An outline shows the place first**, once the pointer has been there for a moment (0.15 s); moving away takes it back. Where two monitors meet it takes 0.4 s, so a window can be dragged across. The tile is on the pointer's monitor, in the workspace shown there.
+   - **Back again:** a tile dragged by its title bar gets its old size under the pointer; Restore in its menu gives its old size and place too. Its edges can be pulled as any window's: from then on it is an ordinary window of that size. Maximized and restored, it is the tile again.
+     When the screen, its scaling or the taskbar's side changes, tiles are laid out again, as maximized windows are.
+   - **A maximized window** cannot be dragged today, so it could not be made a tile by its title bar. Dragged by its title bar it becomes its own size again under the pointer, and goes on from there. A double-click works as today.
+   - **Small screens:** a quarter of 1366x768 is about 683 by 365. Each of Rudolf OS's own apps is looked at in that size: nothing out of reach, its content scrolls. A Linux or Windows program that will not be so small keeps its smallest size, from the tile's corner, on the screen. Games and
+     windows in full screen, the desktop's questions and dialogs are never tiles. Not on phones and in tablet mode, where windows fill the screen.
+   - **"Tile windows at the screen's edges"** in Display Properties › Taskbar, ticked: some people push windows half off the screen on purpose, and with it unticked that works as before.
+7. **The effects**, each in the suites there are (LitePoint, Fade, Zoom, Reveal, None), at the speed chosen, and none with Reduce motion or the battery saver:
+
+   | When | What |
+   |---|---|
+   | into another workspace | the window goes into that workspace's preview, or its button when no preview is open; to a workspace on another monitor it opens there |
+   | into a tile, and back | from where it is to the tile, as maximizing does |
+   | a tab to a square, and back | it shortens and lengthens in 120 ms |
+   | a square let go over the desktop | the window grows out of the square to its normal size, as opening does |
+   | tabs making room; the previews opening and closing | they slide; as the taskbar's pop-ups |
+
+   Three new kinds in `litepoint60.js` and in `iso/sys/litepoint.h`, from the same numbers (`litepoint60_t.js` compares the two). Native draws Fade and Zoom only with its compositor on; without it, LitePoint, as for every other effect. Showing another workspace stays without an effect: the notes speak of items moving.
+
+**The order, a pull request each; the page first, then Native, compared with Chromium's pictures:** (a) items 1 and 2; (b) items 3, 4 and 5, one piece of code for all of a tab's dragging instead of today's two; (c) item 6; (d) item 7, whose places in the code (a) to (c) leave ready. (c) on Native starts after
+#1674 (the dragged window, Part 6): both change `drag_motion`. A clear model exists for each step, so they can go to Freebuff; **(a) on Native is reviewed by Claude** before the merge, for the lock screen. WendigOS gets the same from `main`.
+
+**Security:** no new request to rudolfd, no new right for any program, nothing kept but the one setting. A program cannot open the previews, move itself to another workspace or make itself a tile through any of this: only the desktop's own keys and the pointer do.
+
+**Tests.** `ws163_t.js` on the page and on Native, for items 1 to 3 (the checks that say a closed workspace's preview reads "Closed" and a suspended one is faded are changed with the notes named as the reason); new `tabs165_t.js` (order at all four sides, the square, each place to let go, Escape) and `tile165_t.js` (four
+edges, four corners, four taskbar sides, 100, 125 and 150 % scaling, two monitors, old size back, the setting off), each run on both; `lock165` with the previews held open; `drag165_t.sh`: dragging costs no more than before. **The owner's checks:** a tap and a hold of the keys, a tab to each edge and corner on the
+Vivobook and the Dell, two monitors, a touch screen.
+
+**Breaks:** three things people may be used to: a window pushed past an edge becomes a tile (unticking the setting brings it back), a closed workspace has no preview, and a maximized window's title bar can be dragged. All three go into the CHANGELOG's short list. Nothing saved is changed or lost.
+
+**Decided by the owner, 2026-12-30:**
+- **The top edge** gives the top half ("Yes"). A double-click on the title bar and Super+Up maximize, as today.
+- **A square let go over the open desktop** opens the window there at its normal size (item 5).
+- **The priority border** follows the colour chosen for the button, red unless changed ("Yes").
+- **Tiles without a mouse** (Super+Left and Super+Right, "Tile" in the window's menu): "No, but possibly later". Not built in this part; the two shortcuts are left free for it.
+- **Left out:** offering other windows for the free half, and resizing two tiles together by the line between them.
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner
@@ -2526,6 +2609,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 14. **Part 17**: SpreadsheetPro's functions. Its item 1 may go earlier, with Part 16: it is about files not being spoiled.
 14a. **Part 18**: File Explorer's order and getting around: tasks FX (4, 5, 3, 2, 6), FH (1), A2 (4b) and FT (7 to 10), running since 2026-12-26 beside the rest.
 14b. **Part 23**: Blitzen and HTML, Rust, Blood and Rattle: items 1, 2, 3 and 4 beside Part 16's item 4 (both change Blitzen: one task after the other, not at once); 5 and 6 after them, each only if its project still stands as written.
+14c. **Part 24**: workspace previews held open, the taskbar's tabs, tiles: (a) to (d) in its own order, beside the rest; (c) on Native after Part 6's #1674.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to
