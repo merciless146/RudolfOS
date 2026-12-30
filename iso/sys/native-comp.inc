@@ -237,7 +237,7 @@ static NcWin *NBOT, *NTOP; static int NW, NH, NLOCK, NLN, NPEND, NTIMER, NNEW; s
 static xcb_gcontext_t NGC; static cairo_region_t *DIRT; static uint8_t EV_DMG, EV_SHP, OP_PRE; static int NSTAT = -1; static unsigned NPAINTS, NBUFS, NFELL, NLATE, NEMPTY;   /* (the tests' view: with RUDOLF_NATIVE_STATE only) */
 static NcFull NFW[NC_FULL]; static uint32_t NOW[NC_OVER]; static int NFN, NON, NDIR; static unsigned NSWITCH; static cairo_region_t *NVIS;   /* (NVIS: what of the overlay is there; NULL: all of it) */
 static double NSENT, NTOOK[NC_SLOW_N]; static int NTN, NHAVE_PRE;
-static int NCLK; static double NVB, NIV, NTICKT = -1e9, NASKT = -1e9, NPLAN, NDUET, NCOST = 1, NEXTRA, NROOM = NC_BURST, NROOMT; static unsigned NMISS; static int NLOOK;   /* (nc_tick, nc_when) */
+static int NCLK; static double NVB, NIV, NTICKT = -1e9, NASKT = -1e9, NPLAN, NDUET, NCOST = 1, NQUICK = .5, NEXTRA, NROOM = NC_BURST, NROOMT; static unsigned NMISS; static int NLOOK;   /* (nc_tick, nc_when) */
 static double nc_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static NcWin *nc_find(xcb_window_t w) { for (NcWin *p = NTOP; p; p = p->down) if (p->id == w) return p; return NULL; }
 static int nc_may(const NcWin *p) { if (!NLOCK) return 1; for (int i = 0; i < NLN; i++) if (NLW[i] == p->id) return 1; return 0; }   /* THE RULE */
@@ -314,7 +314,7 @@ static double nc_when(double now)
 #endif
 	if (NCLK != 1 || !(NIV > 0) || now - NDUET > 2.5 * NIV) return now;   /* (not known yet; or this process comes too late each time, on a busy computer) */
 	double v = nc_refresh(now), early = fmin(NCOST * 1.5 + NC_EARLY_MS + NEXTRA, NIV * .6);
-	if (v - now > early) return v - early; if (v - now > NCOST + .3) return now;   /* (it can still be in this one) */
+	if (v - now > early) return v - early; if (v - now > NQUICK + .2) return now;   /* (a small one can still be in this refresh; were it not, no more is lost than by painting at once always) */
 	return v + NIV - early;
 }
 static int nc_shown(const NcWin *p) { return p->map && p->cs && !p->blank && nc_may(p); }
@@ -437,7 +437,7 @@ static void nc_frame(void)
 		nc_req(&X_PRE, 1, 0, 0, b, sizeof b); nc_region_free(u); NPEND = 1; }
 	else { nc_put(q, n); NROOM -= 1; }
 	NSENT = t; nc_count(); cg_painted();
-	if (NPAINTS % 8 == 0) { nc_wait(); NTOOK[NTN++] = nc_now() - t; NCOST = fmax(NCOST * .9, fmin(NTOOK[NTN - 1], NC_SLOW_MS)); if (NTN == NC_SLOW_N) { NTN = 0; qsort(NTOOK, NC_SLOW_N, sizeof *NTOOK, nc_by);
+	if (NPAINTS % 8 == 0) { nc_wait(); NTOOK[NTN++] = nc_now() - t; NCOST = fmax(NCOST * .9, fmin(NTOOK[NTN - 1], NC_SLOW_MS)); NQUICK = fmin(NQUICK * 1.1, NTOOK[NTN - 1]); if (NTN == NC_SLOW_N) { NTN = 0; qsort(NTOOK, NC_SLOW_N, sizeof *NTOOK, nc_by);
 		if (NTOOK[NC_SLOW_N / 2] > NC_SLOW_MS) { fprintf(stderr, "rudolf-native: compositor: a paint takes %.0f ms\n", NTOOK[NC_SLOW_N / 2]); _exit(CG_X_SLOW); } } }
 }
 /* what the desktop has said since the last look: 1 when it locked or unlocked, or the list is another. Before every paint */
