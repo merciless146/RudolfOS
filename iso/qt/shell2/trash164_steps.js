@@ -49,7 +49,7 @@ const STEPS = String.raw`(function(){
   press(X,'Delete for good');r=await until(()=>ready()&&/^Deleted 1 item/.test(stat())&&!has('s.txt'),8000);ok('8. ...Delete for good: deleted (fs/delete), said so',r&&(await calls('fs/delete')).some(c=>/s\.txt/.test(c[2]))&&!has('s.txt'),{stat:stat()});
   await go('/media/ro','OLD DISK');await pick(['r.txt']);await del();r=await until(()=>/read only/.test(stat()),5000);
   ok('9. a read-only drive: "nothing on it can be deleted" said, nothing asked',r&&stat()=='This drive is read only: nothing on it can be deleted.'&&!dlgOf(X)&&has('r.txt'),{stat:stat()});
-  await go('/media/full','FULL');await pick(['f.txt']);await del();await ask(X);press(X,'Move to Trash');await until(()=>/for good/.test(txt(X)),5000);const q5=txt(X);press(X,'Cancel');
+  await go('/media/full','FULL');await pick(['f.txt']);await del();await ask(X);press(X,'Move to Trash');await until(()=>/for good/.test(txt(X)),5000);const q5=txt(X);press(X,'Cancel');await until(()=>ready()&&has('f.txt'));   // (the folder is read again after the refusal, and has no rows meanwhile)
   ok('10. a drive that fills up: the move refused, then asked once whether to delete it for good',/^Delete “f\.txt” from FULL for good\?This drive is full, so nothing more can be kept in its Trash/.test(q5)&&has('f.txt'),q5);
   TR.push({n:'LETTER.TXT',from:homePath('DOCUMENTS'),v:'Dear Rudolf',t:Date.now()});trSave();await trw();const L1=trows();
   ok('11. the Trash window: C:\\\'s item, then each Trash under its drive\'s name (the home\'s, STICK\'s, CARD\'s), where each was; the Linux app\'s hidden one counted',
