@@ -381,7 +381,7 @@ static gboolean job_slow(gpointer g) { if (GPOINTER_TO_UINT(g) == GEN && BUSY ==
 static void hid_move(Folder *from, Folder *to)   /* (the hidden files of one listing of a folder put into the next; a name that came with it stays the one) */
 {
 	GHashTable *h = g_hash_table_new(g_str_hash, g_str_equal); for (guint i = 0; i < to->e->len; i++) g_hash_table_add(h, ((Ent *)g_ptr_array_index(to->e, i))->n);
-	for (guint i = 0; i < from->e->len; i++) { Ent *e = g_ptr_array_index(from->e, i); if (!e->hid || g_hash_table_contains(h, e->n)) continue; Ent *c = g_new(Ent, 1); *c = *e; c->n = g_strdup(e->n); c->v = e->v == e->n ? c->n : g_strdup(e->v); c->low = c->sub = NULL; c->at = NULL; c->to = g_strdup(e->to); c->s = 0; ent_kind(to, c, ""); c->s = e->s; g_ptr_array_add(to->e, c); }
+	for (guint i = 0; i < from->e->len; i++) { Ent *e = g_ptr_array_index(from->e, i); if (!e->hid || g_hash_table_contains(h, e->n)) continue; Ent *c = g_new(Ent, 1); *c = *e; c->n = g_strdup(e->n); c->v = e->v == e->n ? c->n : g_strdup(e->v); c->low = c->sub = NULL; c->at = NULL; c->to = g_strdup(e->to); c->s = 0; ent_kind(to, c, ""); c->s = e->s; g_ptr_array_add(to->e, c); g_hash_table_add(h, c->n); }
 	g_hash_table_unref(h);
 }
 static gboolean job_done(gpointer d)
@@ -484,7 +484,7 @@ static void hid_sel(void) { if (!HSEL) return; int i = g_hash_table_size(SEL) ? 
 static gboolean hid_done(gpointer d)
 {
 	HJob *j = d; if (!PL_HOME && j->pl[0]) { PL_BOOT = g_steal_pointer(&j->pl[2]); PL_DISK = g_steal_pointer(&j->pl[1]); PL_HOME = g_steal_pointer(&j->pl[0]); }
-	if (j->gen == HGEN) { HWAIT = 0; if (F && HIDDEN && !BUSY) { if (j->err || F->herr || !hid_same(j->f, F)) { note("hidden %s", j->err ? "failed" : "listed"); hid_set(j->err ? NULL : j->f, j->err); } hid_sel(); redraw(); } } hjob_free(j); return G_SOURCE_REMOVE;
+	if (j->gen == HGEN) { HWAIT = 0; if (F && HIDDEN) { if (j->err || F->herr || !hid_same(j->f, F)) { note("hidden %s", j->err ? "failed" : "listed"); hid_set(j->err ? NULL : j->f, j->err); } hid_sel(); redraw(); } } hjob_free(j); return G_SOURCE_REMOVE;
 }
 static gpointer hid_run(gpointer d)
 {
