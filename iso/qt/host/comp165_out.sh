@@ -1,9 +1,9 @@
 #!/bin/sh
-# 1.6.5 (docs/plan-1.6.5.md Part 11): comp165_t.sh, comp165full_t.sh, comp165pop_t.sh and comp165shadow_t.sh shown to notice: guards of native-comp.inc taken out of a copy of this tree's sources, and the
-# checks that must then fail do. Some copies, so that nothing taken out hides another.   sh comp165_out.sh [1|2|3|4|5]   (3: comp165full_t.sh, 4: comp165pop_t.sh, 5: comp165shadow_t.sh)   GPL-2.0-or-later.
+# 1.6.5 (docs/plan-1.6.5.md Part 11): comp165_t.sh, comp165full_t.sh, comp165pop_t.sh, comp165shadow_t.sh and comp165ov_t.sh shown to notice: guards of native-comp.inc taken out of a copy of this tree's sources, and the
+# checks that must then fail do. Some copies, so that nothing taken out hides another.   sh comp165_out.sh [1|2|3|4|5|6]   (3: comp165full_t.sh, 4: comp165pop_t.sh, 5: comp165shadow_t.sh, 6: comp165ov_t.sh)   GPL-2.0-or-later.
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/comp165out.XXXXXX) || exit 1; trap 'rm -rf "${T:?}"' EXIT; R=0
 out() {
-	n=$1; shift; t=comp165_t.sh; [ $n -lt 3 ] || t=comp165full_t.sh; [ $n -lt 5 ] || t=comp165pop_t.sh; [ $n -lt 7 ] || t=comp165shadow_t.sh; mkdir $T/$n && cp -r $HERE/../../sys $T/$n/ && python3 - $T/$n/sys/native-comp.inc $n <<'PY' || { echo "FAIL $n: a guard is not where it was"; R=1; return; }
+	n=$1; shift; t=comp165_t.sh; [ $n -lt 3 ] || t=comp165full_t.sh; [ $n -lt 5 ] || t=comp165pop_t.sh; [ $n -lt 7 ] || t=comp165shadow_t.sh; [ $n -lt 9 ] || t=comp165ov_t.sh; mkdir $T/$n && cp -r $HERE/../../sys $T/$n/ && python3 - $T/$n/sys/native-comp.inc $n <<'PY' || { echo "FAIL $n: a guard is not where it was"; R=1; return; }
 import sys
 p, n = sys.argv[1:]; s = open(p).read()
 def out(a, b):
@@ -14,7 +14,7 @@ if n == '1':
     out('{ if (!NLOCK) return 1; for (int i = 0; i < NLN; i++)', '{ return 1; for (int i = 0; i < NLN; i++)')     # the list, while locked
     out('if (e && r && e[8]) {', 'if (0) {')                                                                      # a window's own shape
     out('p->argb ? CAIRO_OPERATOR_OVER : CAIRO_OPERATOR_SOURCE', 'CAIRO_OPERATOR_SOURCE')                         # a see-through window mixed
-    out('if (nc_shown(o) && !o->argb)', 'if (0)')                                                                 # nothing painted for what is hidden
+    out('if (nc_shown(o) && (!o->argb || nc_thumbs(o)))', 'if (0)')                                                                 # nothing painted for what is hidden
     out('if (other) {', 'if (0) {')                                                                               # another compositor's name
 elif n == '3':
     out("|| (c->app && !strcmp(c->app->k, \"do-saver\"))) continue;\n\t\tint k", ") continue;\n\t\tint k")            # the screen saver too
@@ -31,6 +31,14 @@ elif n == '7':
 elif n == '8':
     out('&& nc_whole_win(p) ? k : 0; }', '&& nc_whole_win(p) ? 0 : 0; }')                                         # square corners
     out('cairo_region_intersect_rectangle(g, &m); return g;', '(void)m; return g;')                              # on the next monitor too
+elif n == '9':
+    out('cairo_region_destroy(own); nc_dirt_thumbs(p, g);', 'cairo_region_destroy(own);')                         # what changes in a window is not painted in its small picture
+    out('if (!cairo_region_is_empty(g) && (!ok ||', 'if (0 && (!ok ||')                                           # nothing where a window has gone
+    out('while (s < .5 && n < 4)', 'while (0)')                                                                   # points left out, instead of halved
+elif n == '10':
+    out('ov_plain();', '')                                                                                        # the overview is not drawn by the desktop once the compositor has ended
+    out('cairo_region_subtract(a, low); cairo_region_intersect(b, low);', '')                                     # round corners cut twice
+    out('nc_dirt_thumbs(p, NULL);', '')                                                                           # one that closes stays there
 elif n == '4':
     out('nc_let_go(p); NC_REQ(X_COMP, 3, p->id, 1); p->direct = 1;', 'nc_let_go(p); p->direct = 1;')              # left out, and not given back to the X server
     out('if (p->dmg) NC_REQ(X_DMG, 2, p->dmg); p->dmg = 0; p->hurt = 0;', '')                                     # its changes still told
@@ -48,4 +56,5 @@ w=$1; want() { [ -z "$w" ] || [ "$w" = $1 ]; }
 ! want 3 || { out 3 4 10 15; out 4 1; }
 ! want 4 || { out 5 5 6 12; out 6 8 9 11; }
 ! want 5 || { out 7 6 7 9; out 8 2 3 14 $([ "$(id -u)" = 0 ] && [ -f /usr/lib/xorg/modules/drivers/dummy_drv.so ] && echo 15); }
+! want 6 || { out 9 2 4 7 11; out 10 13 14; }
 exit $R
