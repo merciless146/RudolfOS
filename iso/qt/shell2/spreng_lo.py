@@ -24,12 +24,21 @@ KNOWN = [
     (r'^=(IRR|RATE)\(', 'LibreOffice finds no rate or one of -100 % and below, where there is one', lambda g: str(g).startswith('#') or g <= -.9999999), (r'^=IRR\(\{-100,110\},-1\)', 'a guess of -100 % is no rate'),
     (r'^=IPMT\(0\.25,(59|60),60,', 'LibreOffice loses digits at the end of a long loan (exact fractions agree with what is worked out)', lambda g: abs(g + 9000.0137831) < 1e-6 or abs(g + 5000.0076491) < 1e-6),
     (r'^=XIRR\(A1:A5,B1:B5\)$', 'one payment and one return 93 days earlier: (20154/5051)^(365/93)-1 is 227.40', lambda g: abs(g - 186.88135) < 1e-4), (r'^=XIRR\(\{-5;6\},F1:F2\)|^=XNPV\(0\.1,\{TRUE', 'a text or TRUE is no date and no payment (Microsoft)'), (r'^=PMT\(0\.1,100000,', 'LibreOffice runs out of numbers'),
-    (r'^=EFFECT\(0,', '#NUM! (Microsoft)'), (r'^=SYD\(100,10,5,(6|0)\)|^=VDB\(100,10,0,', 'no such year'), (r'^=VDB\(.*,,TRUE\)', 'LibreOffice does not take a factor left out')]
+    (r'^=EFFECT\(0,', '#NUM! (Microsoft)'), (r'^=SYD\(100,10,5,(6|0)\)|^=VDB\(100,10,0,', 'no such year'), (r'^=VDB\(.*,,TRUE\)', 'LibreOffice does not take a factor left out'),
+    # item 8, first half
+    (r'^=(ROUND\()?CONVERT\(', 'LibreOffice has the older, shorter numbers for the pound, the light-year and others (Excel until 2007)', lambda g, w: isinstance(g, (int, float)) and isinstance(w, (int, float)) and abs(g - w) <= 2e-4 * abs(w)),
+    (r'^=CONVERT\(.*"(Picapt\^?[23]?|p)"', 'LibreOffice does not know the unit'), (r'^=CONVERT\(.*"(flb|MTON|admkn)"', 'LibreOffice has another size for it: the foot-pound is 1.3558 J, 40 cubic feet are 1132.67 l, 6080 feet are 1853.184 m'),
+    (r'^=CONVERT\(.*"(ly|ang)\^?[23]"', 'LibreOffice has a light-year of 9.460528E+15 m', lambda g, w: isinstance(g, (int, float)) and isinstance(w, (int, float)) and abs(g - w) <= 2e-4 * abs(w)),
+    (r'^=SUMX[2M][MP]?Y2\(A1:A', 'a pair with an empty cell or a text in it is passed over (Microsoft); LibreOffice takes 0 or has an error'), (r'^=BIT[LR]SHIFT\(', 'above 2^48-1 is #NUM! (Microsoft)', lambda g, w: w == '#NUM!'), (r'^=BIT(AND|OR|XOR)\(', 'a part of a number is #NUM! (Microsoft)', lambda g, w: w == '#NUM!'),
+    (r'ENCODEURL\(', 'a point and ~ stay (RFC 3986), and nothing stays nothing; LibreOffice changes both, or has an error', lambda g, w: str(g).startswith('#') or g.replace('%2E', '.').replace('%7E', '~') == w), (r'^=COMBINA\(0,0\)', 'nothing of nothing: one way'), (r'^=PERMUT\(0,', '#NUM! (Microsoft)'), (r'^=SECH?\(-?134217728', 'from 2^27 on #NUM! (Microsoft)'), (r'^=ROMAN\(499,(TRUE|FALSE)', 'TRUE is the usual way, FALSE the shortest'),
+    (r'^=ARABIC\(" |^=ARABIC\("-M', 'spaces around it and a minus are allowed (Microsoft)'), (r'^=BIN2DEC\(TRUE', 'TRUE is no number here'), (r'^=(BASE\((7,2,256|9007199254740992)|SERIESSUM\(|MUNIT\(1000|ARABIC\("M{255,}")', 'LibreOffice sets no such limit, or another'), (r'^=CONVERT\(,', 'nothing is 0'), (r'^=DEC2BIN\(-', 'places is passed over below 0 (Microsoft)')]
 STATS = 7278  # from here on (item 6) another error than ours is no difference: LibreOffice says #VALUE! for most of Excel's #NUM!, #N/A and #DIV/0!
 rows_of = lambda w: w['m'] if isinstance(w, dict) and 'm' in w else [[w]]
 cases = []
 for i, c in enumerate(json.load(open(os.path.join(HERE, 'spreng_ref.json')))[START:], START):
     f, want, cells, view = (c + [None])[:4]
+    if f == '=COMBIN(1E+300,1E+299)': continue  # LibreOffice counts up to it, and never ends
+    f = f.replace('ENCODEURL(', '_xlfn.ENCODEURL(')  # XlsxWriter does not mark it
     # a file cannot say which hidden rows are a filter's without the filter: every row out of view is hidden by hand here,
     # so only the totals that leave out both kinds are compared
     if view and not re.match(r'=SUBTOTAL\(1\d\d,|=AGGREGATE', f): continue
@@ -58,7 +67,7 @@ with tempfile.TemporaryDirectory() as d:
                     if not (abs(got - w) <= 1e-9 * max(1, abs(w)) if isinstance(w, (int, float)) and isinstance(got, (int, float)) else (got or '') == w): same = False; break
                 if not same: break
             if same: continue
-            why = next((k[1] for k in KNOWN if re.search(k[0], f) and (len(k) < 3 or k[2](got))), None)
+            why = next((k[1] for k in KNOWN if re.search(k[0], f) and (len(k) < 3 or k[2](*(got, w)[:k[2].__code__.co_argcount]))), None)
             if why: known += 1
             else: bad += 1; print('DIFFERS', i, f, 'worked out:', w, 'LibreOffice:', got, json.dumps(cells)[:200])
 print(f'{len(cases) - bad - known} of {len(cases)} as LibreOffice gives them, {known} known to differ, {bad} not known'); sys.exit(1 if bad else 0)
