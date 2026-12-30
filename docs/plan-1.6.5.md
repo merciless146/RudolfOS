@@ -775,7 +775,8 @@ sections 8 and 22. **With it `COMP_CORE` is 1: the compositor is in every build,
 `comp165pop_t.sh` (14 checks), and `comppics165_t.js` with the compositor on in `comp165-check.yml`; the design's section 23.
 **The windows' shadows and round corners are drawn by it** (its pull request 5, the second part, `comp165-shadows`, 2026-12-29): a shadow falls on the windows behind too, goes with a dragged window, and the corners are round; `comp165shadow_t.sh` (16 checks); the design's section 24.
 **The overview and a workspace's preview are painted by it** (its pull request 5, the third part, `comp165-overview`, 2026-12-30): the desktop draws them once, with holes, and the compositor the windows behind them, only where something changes: 0.2 % of a processor for an open overview instead of 70;
-`comp165ov_t.sh` (18 checks); the design's section 25. Next: the magnifier.
+`comp165ov_t.sh` (18 checks); the design's section 25.
+**The magnifier is drawn by it** (its pull request 5, the last part, `comp165-magnifier`, 2026-12-30): the finished picture made larger round the pointer, only where something changes, and followed at each refresh: nothing of a processor for a still screen instead of 60 to 97 %; `comp165mag_t.sh` (17 checks); the design's section 26. **With it today's copies are replaced.** Next: 6 (saying that a compositor is here), then 7 (Fade, Zoom, the lights).
 **Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`, follow-up `fb165-comp-pictures-fix`):** `iso/qt/native/comppics165_t.js`
 run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments). Its
 workflow YAML (`.github/workflows/comppics165-check.yml`, already in main after #1609) is in this pull request's body for the owner

@@ -468,7 +468,7 @@ static GdkPixbuf *screen_copy(int x, int y, int w, int h)
 #define pop_bg(w, over, x, y, wd, ht) (comp_pop(w, over) ? NULL : screen_copy(x, y, wd, ht))
 #define pop_see(w) comp_see(w)
 #define pop_swap() comp_swap()
-#define pop_live(w) (!MAG_ON && comp_pop(w, 0))   /* (the overview, a preview: the compositor paints the windows' pictures; the magnifier does not look behind them) */
+#define pop_live(w) (!MAG_SELF && comp_pop(w, 0))   /* (the overview, a preview: the compositor paints the windows' pictures; the desktop's own magnifier does not look behind them) */
 #else
 #define pop_bg(w, over, x, y, wd, ht) screen_copy(x, y, wd, ht)
 #define pop_see(w) 0
@@ -5568,7 +5568,7 @@ static void di_draw(cairo_t *cr)
 		cairo_restore(cr);
 	}
 }
-static void ov_desk_drawn(cairo_t *cr); static void ov_plain(void); static void ws_prev_plain(void); static int MAG_ON;
+static void ov_desk_drawn(cairo_t *cr); static void ov_plain(void); static void ws_prev_plain(void); static int MAG_ON, MAG_SELF; static void mag_self(int on);   /* (MAG_SELF: drawn here, and not by the compositor) */
 static gboolean desk_area_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	/* (the wallpaper and the icons kept as drawn: windows moved over the desktop only show it again, with their shadows) */
@@ -9642,7 +9642,8 @@ static void gamma_apply(void)
    round the pointer, as Standard's page scales itself (transform-origin at the pointer, so what is under the pointer stays there and a
    click goes where it went). Drawn by the shell over every window (the windows' own pictures, X's Composite extension, while it is
    on), its window letting the pointer through; Meta+= and Meta+- zoom, Meta+Esc ends it. Without Composite the pages zoom themselves
-   as before. */
+   as before. While the compositor has the screen it draws the finished picture larger, at each refresh in which something is another,
+   and nothing of this is there: no window, no timer (1.6.5 Part 11; comp_magnify). */
 static int MAG_OK = -1; static GtkWidget *MAGW, *MAGA; static guint MAG_T; static int MAGPX, MAGPY;
 static void *xc_lib(void) { static void *h; static int tried; if (!tried) { tried = 1; h = dlopen("libXcomposite.so.1", RTLD_NOW | RTLD_GLOBAL); } return h; }
 static int mag_can(void)
@@ -9653,7 +9654,7 @@ static int mag_can(void)
 }
 static gboolean mag_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
-	(void)w; (void)d; if (!MAG_ON) return TRUE; void *h = xc_lib();
+	(void)w; (void)d; if (!MAG_SELF) return TRUE; void *h = xc_lib();
 	Pixmap (*name)(Display *, Window) = (Pixmap (*)(Display *, Window))dlsym(h, "XCompositeNameWindowPixmap");
 	Window me = GDK_WINDOW_XID(gtk_widget_get_window(MAGW)), rr, pr, *ch = NULL; unsigned n = 0;
 	cairo_set_source_rgb(cr, 0, 0, 0); cairo_paint(cr);
@@ -9665,22 +9666,23 @@ static gboolean mag_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 		if (at.x >= SW || at.y >= SH || at.x + at.width <= 0 || at.y + at.height <= 0) continue;
 		Pixmap pm = name(DPY, ch[i]); if (!pm) continue; int bw = at.border_width;
 		cairo_surface_t *s = cairo_xlib_surface_create(DPY, pm, at.visual, at.width + 2 * bw, at.height + 2 * bw);
-		int cut = comp_mag(cr, ch[i], at.x, at.y, at.width, at.height); cairo_set_source_surface(cr, s, at.x, at.y); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BILINEAR); cairo_paint(cr); if (cut) cairo_restore(cr);
+		cairo_set_source_surface(cr, s, at.x, at.y); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BILINEAR); cairo_paint(cr);
 		cairo_set_source_rgb(cr, 0, 0, 0); cairo_surface_flush(cairo_get_target(cr)); cairo_surface_finish(s); cairo_surface_destroy(s); XFreePixmap(DPY, pm); }   /* (drawn before its picture goes) */
 	XSync(DPY, False); gdk_x11_display_error_trap_pop_ignored(gd); if (ch) XFree(ch);
 	return TRUE;
 }
 static gboolean mag_tick(gpointer d)
 {
-	(void)d; if (!MAG_ON || !MAGW) { MAG_T = 0; return G_SOURCE_REMOVE; }
+	if (!MAG_SELF || !MAGW) { MAG_T = 0; return G_SOURCE_REMOVE; }
+	if (d && comp_mags()) { MAG_T = 0; pop_swap(); mag_self(0); return G_SOURCE_REMOVE; }   /* (the compositor has the screen by now: its from here on) */
 	Window r, c; int rx, ry, wx, wy; unsigned m; if (XQueryPointer(DPY, ROOT, &r, &c, &rx, &ry, &wx, &wy, &m)) { MAGPX = rx; MAGPY = ry; }
 	XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(MAGW))); gtk_widget_queue_draw(MAGA); return G_SOURCE_CONTINUE;
 }
-static void mag_set(int on)
+/* drawn here, or here no longer: by the compositor, or off */
+static void mag_self(int on)
 {
-	if (on && !mag_can()) on = 0;
-	if (on == MAG_ON) { if (on && MAGA) gtk_widget_queue_draw(MAGA); return; }
-	void *h = xc_lib(); MAG_ON = on; if (on) ov_plain();
+	if (on == MAG_SELF) { comp_magnify(); return; }
+	void *h = xc_lib(); MAG_SELF = on; if (on) ov_plain(); comp_magnify();
 	void (*redir)(Display *, Window, int) = h ? (void (*)(Display *, Window, int))dlsym(h, on ? "XCompositeRedirectSubwindows" : "XCompositeUnredirectSubwindows") : NULL;
 	if (on) {
 		if (redir) redir(DPY, ROOT, CompositeRedirectAutomatic);
@@ -9688,8 +9690,14 @@ static void mag_set(int on)
 			g_signal_connect(MAGA, "draw", G_CALLBACK(mag_draw), NULL); gtk_widget_set_app_paintable(MAGW, TRUE); }
 		gtk_window_move(GTK_WINDOW(MAGW), 0, 0); gtk_window_resize(GTK_WINDOW(MAGW), SW, SH); gtk_widget_set_size_request(MAGA, SW, SH); gtk_widget_show_all(MAGW);
 		{ cairo_region_t *rg = cairo_region_create(); gdk_window_input_shape_combine_region(gtk_widget_get_window(MAGW), rg, 0, 0); cairo_region_destroy(rg); }   /* (the pointer goes through) */
-		if (!MAG_T) MAG_T = g_timeout_add(50, mag_tick, NULL); mag_tick(NULL);
+		if (!MAG_T) MAG_T = g_timeout_add(50, mag_tick, GINT_TO_POINTER(1)); mag_tick(NULL);
 	} else { if (MAGW) gtk_widget_hide(MAGW); if (redir) redir(DPY, ROOT, CompositeRedirectAutomatic); }
+}
+static void mag_set(int on)
+{
+	if (on && !mag_can()) on = 0;
+	if (on == MAG_ON) { if (MAG_SELF) gtk_widget_queue_draw(MAGA); else if (on) comp_magnify(); return; }   /* (another zoom) */
+	MAG_ON = on; mag_self(on && !comp_mags());
 }
 static void mag_zoom(double dz)
 {
@@ -9760,11 +9768,13 @@ static void vk_msg(JSCValue *v)
    after a switch is changed here or in a page (Settings), and at sign-in: the screen's colour, the magnifier, the on-screen keyboard; the
    taskbar, menus and title bars in touch mode's sizes and high contrast's edges. The pages do the rest (their dark, high contrast and touch
    classes, the screen reader) as they hear of the change. */
-static int A11Y_VK;
+static int A11Y_VK; static double MAGZ0;   /* (MAGZ0: the zoom as saved) */
 static void a11y_apply(void)
 {
 	gamma_apply(); fx_desk();
-	if (S.mag != MAG_SAVED) { MAG_SAVED = S.mag; if (S.mag && S.magz > 0) MAGZ = S.magz; mag_set(S.mag); } else if (mag_can()) S.mag = MAG_ON;   /* (on or off as saved; as the keys left it until then) */
+	if (S.mag != MAG_SAVED) { MAG_SAVED = S.mag; if (S.mag && S.magz > 0) MAGZ = S.magz; mag_set(S.mag); }
+	else if (mag_can()) { if (MAG_ON && S.magz > 0 && S.magz != MAGZ0) { MAGZ = S.magz; mag_set(1); } S.mag = MAG_ON; }   /* (on or off as saved, as the keys left it until then; another zoom chosen in Settings while it is on, as the page) */
+	MAGZ0 = S.magz;
 	if (S.vk && !A11Y_VK) VK_SHOWN = 1; A11Y_VK = S.vk; vk_sync();   /* (a11yApply: switched on, it shows) */
 	/* (touch mode: title bars at least 40 px, styles25.css html.touch .win>.tb; off again: the title bars' own height when the settings come) */
 	static int TH0; int th = (int)lround(40 * Z);

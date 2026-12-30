@@ -68,6 +68,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **With the native desktop's own compositor, the magnifier costs nothing while nothing changes, and follows the pointer at each refresh** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's fifth pull request, its last part; iso/sys/native-comp.inc `nc_mag_paint`, rudolf-native.c `mag_self`).
+  The compositor stays off until an account ticks it. With it on, the magnifier is the finished picture drawn larger round the pointer, only where something seen in it changes, instead of every window drawn again 20 times a second: a still screen takes 0 to 0.1 % of a processor instead of 97 (60 without
+  the compositor). If the compositor ends meanwhile, the desktop's own magnifier takes over. Locked, it shows the lock screen and nothing else. `comp165mag_t.sh` (17 checks), four guards taken out in `comp165_out.sh 7`.
+  Mended on the way, with and without the compositor: another zoom chosen in Settings while the magnifier is on is taken at once, as in Chromium mode; before, only after turning it off and on.
 - **The native File Explorer's list does what the page's does** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet: the native desktop's File Explorer is still the page's). The list in groups by type, date or size, folded by the mouse or the
   keyboard (`bd95xgrp`, new `files_group.c`); a column sized by its edge, or fitted by a double click (`bd95xcol`), and a list wider than its pane scrolled sideways; every key of the page's list (ranges, going without choosing, letters typed), F6 to the
   places at the left, whose tree goes by the arrows; the menu of an empty place. Each is kept where the page keeps it, and `mkfiles.py` stops the build when the page's own rules for them change. No new request to rudolfd.
