@@ -42,6 +42,8 @@ const OPS=['<>','<=','>=','+','-','*','/','^','&','=','<','>','%'];
   throw E.name}
  if(pos)mark();return t}
 /* the functions that take a function as their last argument: MAP(A1:A9,LAMBDA(x,x*2)) */
+/* (A1:B2,C5,E1:E9): several areas as one reference. These take them all, as if each were an argument of its own; AREAS counts them */
+const UNION=new Set('SUM,PRODUCT,SUMSQ,AVERAGE,AVERAGEA,COUNT,COUNTA,MIN,MAX,MINA,MAXA,MEDIAN,VAR,VAR.S,VARP,VAR.P,STDEV,STDEV.S,STDEVP,STDEV.P'.split(',')),isRef=n=>['ref','rng','spill','name','loc','fn','call','union'].includes(n.t);
 const LAMF=new Set(['MAP','REDUCE','SCAN','BYROW','BYCOL','MAKEARRAY']);
 /* a formula that cannot be read, with a word for the person */
 const why=t=>({e:'#VALUE!',why:t});
@@ -71,10 +73,10 @@ const BIN={'=':1,'<>':1,'<':1,'>':1,'<=':1,'>=':1,'&':2,'+':3,'-':3,'*':4,'/':4,
    case'sheet':{const r=next();if(!r)throw E.ref;return refNode(k.v,r)}
    case'ref':case'rng':return refNode(null,k);
    case'name':return{t:has(k.v)?'loc':'name',v:k.v};
-   case'fn':{next();if(k.v=='LET')return{t:'fn',f:k.v,args:letArgs(),sp:1};if(k.v=='LAMBDA')return{t:'fn',f:k.v,args:lamArgs(),sp:1};const args=list();
+   case'fn':{next();if(k.v=='LET')return{t:'fn',f:k.v,args:letArgs(),sp:1};if(k.v=='LAMBDA')return{t:'fn',f:k.v,args:lamArgs(),sp:1};let args=list();if(UNION.has(k.v)&&args.some(x=>x.t=='union'))args=args.flatMap(x=>x.t=='union'?x.args:[x]);
     /* a function of Excel's keeps its name, LET(sum,SUM(A1:A3),SUM(sum,1)), unless LET gives that name to a LAMBDA */const own=has(k.v);if(own&&(own.lam||!F[k.v])){const a={t:'loc',v:k.v};if(pos){a.p=k.p;a.q=k.q}return{t:'call',a,args}}
-    const n={t:'fn',f:k.v,args};if(LAMF.has(k.v)){n.sp=1;const l=args.at(-1);if(l&&l.t=='name')l.eta=1}if(k.v=='ISOMITTED')n.sp=1;return n}
-   case'(':{const e=expr(1);const c=next();if(!c||c.k!=')')throw E.val;return e}
+    const n={t:'fn',f:k.v,args};if(LAMF.has(k.v)){n.sp=1;const l=args.at(-1);if(l&&l.t=='name')l.eta=1}if(k.v=='ISOMITTED'||k.v=='AREAS'||k.v=='ISREF')n.sp=1;return n}
+   case'(':{const e=expr(1);let c=next();if(c&&c.k==','&&!c.row){const l=[e];do{l.push(expr(1));c=next()}while(c&&c.k==','&&!c.row);if(!c||c.k!=')'||!l.every(isRef))throw E.val;return{t:'union',args:l.flatMap(x=>x.t=='union'?x.args:[x])}}if(!c||c.k!=')')throw E.val;return e}
    case'{':{const rows=[[]];for(;;){const v=next();if(!v)throw E.val;if(v.k=='}')break;if(v.k==','){if(v.row)rows.push([]);continue}if(v.k=='op'&&v.v=='-'){const n=next();rows.at(-1).push(-n.v);continue}rows.at(-1).push(v.k=='err'?ERR(v.v):v.v)}if(rows.some(r=>!r.length||r.length!=rows[0].length))throw E.val;return{t:'arr',v:rows}}
   }throw E.val}
  const e=expr(1);if(p<t.length)throw E.val;return e}
@@ -137,8 +139,10 @@ const segFind=(s,g,i)=>{for(;i+g.length<=s.length;i++)if(segAt(s,g,i))return i;r
 const isGlob=s=>typeof s=='string'&&/[*?~]/.test(s);
  function glob(p){if(p.length>255)throw E.val;const o=segs(fold(p)),z=o.at(-1),raw=t=>{/* t: a text already folded */if(typeof t!='string')return false;if(!segAt(t,o[0],0))return false;let i=o[0].length;if(o.length==1)return t.length==i;for(let k=1;k<o.length-1;k++){const j=segFind(t,o[k],i);if(j<0)return false;i=j+o[k].length}return t.length-z.length>=i&&segAt(t,z,t.length-z.length)};const f=t=>typeof t=='string'&&raw(fold(t));f.raw=raw;return f}
 /* criteria as in COUNTIF: ">=10", "<>x", "a*", 5 */
+/* a number as a condition's text has it: 5, 1,000, $5, 10%, a date, a time or both (">=1/31/2024"); null: a text */
+ function critNum(s){if(s.trim()==='')return null;if(!isNaN(+s))return+s;const t=s.trim(),m=/^([+-]?)\$?(\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+\.?\d*|\.\d+)(%?)$/.exec(t);if(m)return(m[1]=='-'?-1:1)*m[2].replace(/,/g,'')/(m[3]?100:1);return/\d[-\/ :,]/.test(t)?parseWhen(t):null}
  function crit(c){if(typeof c=='number'||typeof c=='boolean')return v=>v===c||(typeof v=='string'&&v.toUpperCase()==String(c).toUpperCase()&&typeof c!='boolean');
- const s=String(c??'');const m=/^(<=|>=|<>|=|<|>)?(.*)$/.exec(s);const op=m[1]||'=',rhs=m[2];const n=rhs!==''&&!isNaN(+rhs)?+rhs:null;
+ const s=String(c??'');const m=/^(<=|>=|<>|=|<|>)?([^]*)$/.exec(s);const op=m[1]||'=',rhs=m[2];const n=critNum(rhs);
  const wild=isGlob(rhs)?glob(rhs):null,RHS=rhs.toUpperCase();
  if(wild&&op=='=')return wild;
  return v=>{if(n!=null&&typeof v=='number'){return{'=':v==n,'<>':v!=n,'<':v<n,'>':v>n,'<=':v<=n,'>=':v>=n}[op]}
@@ -221,7 +225,7 @@ const pairs=(a,c,start)=>{const out=[];for(let i=start;i+1<a.length;i+=2){const 
 const condIdx=(ps)=>{const n=ps[0][0].length;if(ps.some(p=>p[0].length!=n))throw E.val;const out=[];for(let i=0;i<n;i++)if(ps.every(([v,f])=>!isE(v[i])&&f(v[i])))out.push(i);return out};
 /* COUNTIF(range, each of a list), as in SUMPRODUCT(1/COUNTIF(A2:A9,A2:A9)): the range is counted once, by value */
  function countOf(a,c){const v=a[0]();if(!c.mm||!v||!v.rg)return null;const x=scalar(a[1](),c);if(typeof x!='number'&&(typeof x!='string'||x===''||/^[<>=]/.test(x)||isGlob(x)))return null;const g=v.rg,k='n'+g.s.id+':'+g.r0+':'+g.c0+':'+g.r1+':'+g.c1;let m=c.mm.get(k);
-  if(!m){m=new Map();rangeCells(g,c,y=>{if(y==null||isE(y))return;const q=typeof y=='number'?y:String(y).toUpperCase();m.set(q,(m.get(q)||0)+1)});c.mm.set(k,m);work(c,1e5)}const n=typeof x=='number'?x:x.trim()!==''&&!isNaN(+x)?+x:null;return(n!=null&&m.get(n)||0)+(m.get(String(x).toUpperCase())||0)}
+  if(!m){m=new Map();rangeCells(g,c,y=>{if(y==null||isE(y))return;const q=typeof y=='number'?y:String(y).toUpperCase();m.set(q,(m.get(q)||0)+1)});c.mm.set(k,m);work(c,1e5)}const n=typeof x=='number'?x:critNum(x);return(n!=null&&m.get(n)||0)+(m.get(String(x).toUpperCase())||0)}
 def('COUNTIF','COUNTIF(range, criteria): how many match, such as ">10" or "a*"',(a,c)=>countOf(a,c)??condIdx(pairs(a,c,0)).length);
 def('COUNTIFS','COUNTIFS(range1, criteria1, …)',(a,c)=>condIdx(pairs(a,c,0)).length);
 const sumOver=(vs,idx)=>idx.reduce((s,i)=>s+(typeof vs[i]=='number'?vs[i]:0),0);
@@ -275,7 +279,7 @@ def('INDEX','INDEX(range, row, column): the value at that place',(a,c)=>{const v
   if(rr==0&&kk==0)return v;if(rr==0)return{rg:{s:g.s,r0:g.r0,r1:g.r1,c0:g.c0+kk-1,c1:g.c0+kk-1}};if(kk==0)return{rg:{s:g.s,r0:g.r0+rr-1,r1:g.r0+rr-1,c0:g.c0,c1:g.c1}};return{rg:{s:g.s,r0:g.r0+rr-1,r1:g.r0+rr-1,c0:g.c0+kk-1,c1:g.c0+kk-1}}}
  const m=v&&v.arr||matrix(()=>v,c);const rr=m.length==1&&!a[2]?1:r,kk=m.length==1&&!a[2]?r:k;if(rr<0||kk<0)throw E.val;if(rr>m.length||kk>(m[0]||[]).length)throw E.ref;if(!rr&&!kk)return v;if(!rr)return{arr:m.map(w=>[w[kk-1]])};if(!kk)return{arr:[m[rr-1]]};return m[rr-1][kk-1]});
 def('OFFSET','OFFSET(reference, rows, columns, height, width): a range moved by that much',(a,c)=>{const v=a[0]();if(!v||!v.rg)throw E.val;const g=v.rg,dr=Math.trunc(num(scalar(a[1](),c))),dc=Math.trunc(num(scalar(a[2](),c)));const h=a[3]?Math.trunc(num(scalar(a[3](),c))):g.r1-g.r0+1,w=a[4]?Math.trunc(num(scalar(a[4](),c))):g.c1-g.c0+1;const r0=g.r0+dr,c0=g.c0+dc;if(r0<0||c0<0||h<1||w<1||r0+h>MAXR||c0+w>MAXC)throw E.ref;return{rg:{s:g.s,r0,c0,r1:r0+h-1,c1:c0+w-1}}});
-def('INDIRECT','INDIRECT(text): the cell or range named by the text',(a,c)=>{const s=str(scalar(a[0](),c));try{const n=parse(s);if(n.t!='ref'&&n.t!='rng')throw E.ref;const g=rangeOf(n,c);if(!g)throw E.ref;return{rg:g}}catch(e){throw isE(e)?E.ref:e}});
+def('INDIRECT','INDIRECT(text): the cell or range named by the text',(a,c)=>{const s=ownBook(str(scalar(a[0](),c)),c.book);try{const n=parse(s);if(n.t!='ref'&&n.t!='rng')throw E.ref;const g=rangeOf(n,c);if(!g)throw E.ref;return{rg:g}}catch(e){throw isE(e)?E.ref:e}});
 def('ROW','ROW(reference): its row number',(a,c)=>{if(!a.length)return c.r+1;const v=a[0]();if(!v||!v.rg)throw E.val;if(v.rg.r1>v.rg.r0&&!c.am)throw AGAIN;if(c.am&&v.rg.r1>v.rg.r0)return{arr:Array.from({length:v.rg.r1-v.rg.r0+1},(_,i)=>[v.rg.r0+i+1])};return v.rg.r0+1});
 def('COLUMN','COLUMN(reference): its column number',(a,c)=>{if(!a.length)return c.c+1;const v=a[0]();if(!v||!v.rg)throw E.val;if(v.rg.c1>v.rg.c0&&!c.am)throw AGAIN;if(c.am&&v.rg.c1>v.rg.c0)return{arr:[Array.from({length:v.rg.c1-v.rg.c0+1},(_,i)=>v.rg.c0+i+1)]};return v.rg.c0+1});
 def('ROWS','ROWS(range): how many rows',(a,c)=>{const v=a[0]();if(v&&v.rg)return v.rg.r1-v.rg.r0+1;return v&&v.R||matrix(()=>v,c).length});
@@ -714,6 +718,77 @@ const UNIT=new Map(),PREF={Y:1e24,Z:1e21,E:1e18,P:1e15,T:1e12,G:1e9,M:1e6,k:1e3,
 const ZERO={C:0,cel:0,F:32,fah:32,K:273.15,kel:273.15,Rank:491.67,Reau:0},neat=x=>+chk(x).toPrecision(15);
 def('CONVERT','CONVERT(number, from, to): from one unit to another, such as CONVERT(5,"mi","km"), CONVERT(68,"F","C"), CONVERT(2,"cup","ml")',(a,c)=>{const x=arg(a,0,c),t=[1,2].map(i=>{const v=scalar(a[i](),c);if(isE(v))throw v;if(typeof v!='string')throw E.val;return v}),[f,g]=t.map(unitOf);if(f.k!=g.k)throw E.na;if(t[0]==t[1])return x;
  if(f.k!='temperature')return neat(x*(f.f/g.f)||0);const y=x*(f.p||1),a0=ZERO[f.u],b0=ZERO[g.u],r=UNIT.get(f.u)[1]/UNIT.get(g.u)[1],abs=n=>n>200;return neat((abs(a0)&&abs(b0)?y*r:(y-a0)*r+b0)/(g.p||1))});
+/* ---- a list with headings asked like a database: DSUM(A5:E11,"Profit",A1:F3) (1.6.5: plan-1.6.5 Part 17, item 8b) ----
+   Microsoft's pages on DSUM, DGET, DAVERAGE and "Filter by using advanced criteria". The conditions are a small table: conditions in one row
+   are all met, one of the rows is enough, a row without any lets every record through. A text is met by what begins with it ("Dav": Davolio),
+   ="=Dav" by that text alone. A formula under a heading the list does not have is worked out for each record: it is written for the first one,
+   and its references without $ move down with the records. Any other condition under such a heading is a slip of the pen: #VALUE!, not 0. */
+const DBF=new Set('DSUM,DAVERAGE,DCOUNT,DCOUNTA,DGET,DMAX,DMIN,DPRODUCT,DSTDEV,DSTDEVP,DVAR,DVARP'.split(','));
+/* the formula n for the record i rows down. What no reference without $ is in stays as it is, worked out once (memo) */
+const POSF=new Set(['ROW','COLUMN','CELL','SHEET','RAND','RANDBETWEEN','RANDARRAY','OFFSET','INDIRECT','INFO','NOW','TODAY']);
+const dbFixed=n=>{if(!n||typeof n!='object')return true;if(n.fix!==undefined)return n.fix;let k=!(n.t=='loc'||n.t=='bind'||n.t=='call'||n.t=='name'||n.t=='spill'||n.t=='fn'&&(n.sp||POSF.has(n.f)||!F[n.f]));
+ if(n.t=='ref')k=/\$\d/.test(n.a);if(n.t=='rng')k=[n.a,n.b].every(x=>!/\d/.test(x)||/\$\d/.test(x));for(const x of n.args||[])k=dbFixed(x)&&k;k=dbFixed(n.l)&&k;k=dbFixed(n.r)&&k;if(n.a&&typeof n.a=='object')k=dbFixed(n.a)&&k;return n.fix=k};
+ function dbShift(n,i,c){if(!n||typeof n!='object')return n;if(dbFixed(n)){if(n.t!='fn'&&n.t!='bin')return n;let m=c.memo.get(n);if(!m)c.memo.set(n,m={t:'memo',a:n});return m}
+ if(n.t=='ref'||n.t=='rng'){const g=rangeOf(n,c);if(!g)return n;let r0=g.r0,r1=g.r1;if(n.t=='ref')r0=r1=r0+i;else{const m=x=>{const q=/(\$?)(\d+)$/.exec(x);return+q[2]-1+(q[1]?0:i)},x=m(n.a),y=m(n.b);r0=Math.min(x,y);r1=Math.max(x,y)}return{...n,_g:r1<MAXR?{r0,c0:g.c0,r1,c1:g.c1}:null}}
+ const o={...n,z:0};if(n.args)o.args=n.args.map(x=>dbShift(x,i,c));if(n.l)o.l=dbShift(n.l,i,c);if(n.r&&typeof n.r=='object')o.r=dbShift(n.r,i,c);if(n.a&&typeof n.a=='object')o.a=dbShift(n.a,i,c);return o}
+/* a condition that is a value */
+ function dbCrit(v){if(isE(v))throw v;if(typeof v!='string'||/^[<>=]/.test(v)||critNum(v)!=null)return crit(v);return glob(v+'*')}
+/* does it hold a formula among its conditions? That may read cells the call itself does not name */
+ function dbOpen(n,s,byName){const q=n.args[2];if(!q||q.t!='ref'&&q.t!='rng')return true;const g=rangeOf(q,{sheetByName:byName,sheet:s});if(!g)return false;const any=x=>!!x&&x.f!=null;if((g.r1-g.r0+1)*(g.c1-g.c0+1)>g.s.cells.size){for(const[k,x]of g.s.cells)if(any(x)){const r=Math.floor(k/MAXC),c=k%MAXC;if(r>g.r0&&r<=g.r1&&c>=g.c0&&c<=g.c1)return true}return false}
+ for(let r=g.r0+1;r<=g.r1;r++)for(let c=g.c0;c<=g.c1;c++)if(any(g.s.cells.get(r*MAXC+c)))return true;return false}
+/* what the records that meet the conditions hold in the field: {v: their values}, or with no field asked for {n: how many they are} */
+ function dbRead(a,c0,all){if(a.length!=3)throw E.val;const c=c0.bud?c0:{...c0,am:1,bud:{n:0},mm:new Map()},d=a[0](),q=a[2]();if(!d||!d.rg||!q||!q.rg)throw E.val;
+ const D=grid(d,c),Q=grid(q,c),key=v=>v==null||isE(v)?null:fold(str(v)),heads=D.m[0].map(key),find=t=>t==null||t===''?-1:heads.indexOf(t);if(D.R<2||Q.R<2)throw E.val;
+ const f=scalar(a[1](),c0);let at=-1;if(isE(f))throw f;if(f==null){if(!all)throw E.val}else if(typeof f=='string'){at=find(fold(f));if(at<0)throw E.val}else{at=Math.trunc(num(f))-1;if(!(at>=0&&at<D.C))throw E.val}
+ const g=q.rg,heads2=Q.m[0].map(v=>find(key(v))),rows=[];
+ for(let i=1;i<Q.m.length;i++){const l=[];for(let j=0;j<Q.m[i].length;j++){const v=Q.m[i][j];/* nothing, or a formula that gives an empty text: no condition */if(v==null||v==='')continue;const h=heads2[j];if(h>=0){l.push({h,f:dbCrit(v)});continue}
+   const x=g.s.cells.get((g.r0+i)*MAXC+g.c0+j);if(x&&x.f!=null&&typeof v!='string'){const n=x.ast||parse(x.f.slice(1)),cx={...c,sheet:g.s,r:g.r0+i,c:g.c0+j,env:null,fl:null,cell:null,memo:new Map()},z=sizeOf(n);l.push({t:k=>{work(c,20+z*8);let y;try{y=scalar(ev(dbShift(n,k,cx),cx),cx)}catch(e){if(!isE(e)||c.bud.n>WORK)throw e;return false}return y===true||typeof y=='number'&&y!=0}});continue}
+   if(typeof v=='boolean'||typeof v=='number'){l.push({t:()=>!!v});continue}throw isE(v)?v:E.val}
+  rows.push(l)}
+ /* a row of the conditions below all that is used is an empty one */if(Q.m.length<Q.R)rows.push([]);
+ const meets=(r,i)=>rows.some(l=>l.every(p=>{if(p.t)return p.t(i);const v=r[p.h];return!isE(v)&&p.f(v??null)}));work(c,D.m.length*rows.reduce((s,l)=>s+1+l.length,0)*4);
+ const o=[];let n=0;for(let i=1;i<D.m.length;i++)if(meets(D.m[i],i-1)){n++;if(at>=0)o.push(D.m[i][at]??null)}
+ /* empty records below all that is used are records too, where they are counted */if(at<0&&D.R>D.m.length&&rows.some(l=>l.every(p=>!p.t&&p.f(null))))n+=D.R-D.m.length;return at<0?{n}:{v:o,n}}
+const dbNums=(a,c)=>dbRead(a,c).v.filter(v=>{if(isE(v))throw v;return typeof v=='number'});
+{const T='(list, field, conditions): ',H='. The list has headings in its first row; field is a heading in quotes or a column\'s number; the conditions are a heading with what is wanted below it, such as >10';
+def('DSUM','DSUM'+T+'the sum of a column for the records that meet the conditions'+H,(a,c)=>dbNums(a,c).reduce((s,x)=>s+x,0));
+def('DAVERAGE','DAVERAGE'+T+'the mean of a column for the records that meet the conditions'+H,(a,c)=>{const n=dbNums(a,c);if(!n.length)throw E.div;return n.reduce((s,x)=>s+x,0)/n.length});
+def('DCOUNT','DCOUNT(list, [field], conditions): how many of the records that meet the conditions have a number in that column, or how many records there are'+H,(a,c)=>{const r=dbRead(a,c,1);return r.v?r.v.filter(v=>typeof v=='number').length:r.n});
+def('DCOUNTA','DCOUNTA(list, [field], conditions): how many of the records that meet the conditions have anything in that column, or how many records there are'+H,(a,c)=>{const r=dbRead(a,c,1);return r.v?r.v.filter(v=>v!=null).length:r.n});
+def('DGET','DGET'+T+'the one value of a column for the record that meets the conditions; #VALUE! if there is none, #NUM! if there are several'+H,(a,c)=>{const{v}=dbRead(a,c);if(!v.length)throw E.val;if(v.length>1)throw E.num;return v[0]});
+def('DMAX','DMAX'+T+'the largest of a column for the records that meet the conditions'+H,(a,c)=>{const n=dbNums(a,c);return n.length?most(n):0});
+def('DMIN','DMIN'+T+'the smallest of a column for the records that meet the conditions'+H,(a,c)=>{const n=dbNums(a,c);return n.length?least(n):0});
+def('DPRODUCT','DPRODUCT'+T+'the numbers of a column multiplied, for the records that meet the conditions'+H,(a,c)=>{const n=dbNums(a,c);return n.length?chk(n.reduce((s,x)=>s*x,1)):0});
+def('DSTDEV','DSTDEV'+T+'the standard deviation of a column, the records that meet the conditions being a sample'+H,(a,c)=>Math.sqrt(variance(dbNums(a,c),1)));
+def('DSTDEVP','DSTDEVP'+T+'the standard deviation of a column, the records that meet the conditions being all there are'+H,(a,c)=>Math.sqrt(variance(dbNums(a,c),0)));
+def('DVAR','DVAR'+T+'the variance of a column, the records that meet the conditions being a sample'+H,(a,c)=>variance(dbNums(a,c),1));
+def('DVARP','DVARP'+T+'the variance of a column, the records that meet the conditions being all there are'+H,(a,c)=>variance(dbNums(a,c),0))}
+/* ---- what a cell, a sheet and the workbook are ----
+   What only the window knows comes from book.host, if there is one: path() gives {dir: the folder with its last separator, name} or null, origin() the first cell in view, os a text */
+const host=(c,k)=>{const h=c.book.host,f=h&&h[k];return typeof f=='function'?f():f};
+/* [Book.xlsx]Sheet2!A1, as CELL("address") writes it: without the name when it is this workbook's own */
+ function ownBook(t,book){const p=book&&book.host&&book.host.path&&book.host.path(),b=p&&'['+p.name+']',i=t[0]=="'"?1:0;return b&&t.slice(i,i+b.length).toUpperCase()==b.toUpperCase()?t.slice(0,i)+t.slice(i+b.length):t}
+/* Excel's short codes for number formats (the table on Microsoft's page for CELL) */
+ function fmtCode(f){const p=String(f||'').replace(/"[^"]*"|\\.|_.|\*./g,'').split(';'),pos=p[0],red=/\[(black|blue|cyan|green|magenta|red|white|yellow|colou?r ?\d+)\]/i.test(p[1]||''),par=pos.includes('('),money=/\[\$[^\]-]|[$€£¥₹₩₽]/.test(pos),t=pos.replace(/\[([hms]+)\]/gi,'$1').replace(/\[[^\]]*\]/g,''),low=t.toLowerCase();let o='G';
+ if(/general|@/.test(low)||!/[0#?ymdhs]/.test(low));
+ else if(/e[+-]0/.test(low)||!/[ymdhs]/.test(low)){const d=(/\.([0#?]+)/.exec(t)||['',''])[1].length;if(!/\?.*\/|\/.*\?/.test(t))o=(/e[+-]0/.test(low)?'S':t.includes('%')?'P':money?'C':/[0#],[0#]/.test(t)?',':'F')+d}
+ else{const y=low.includes('y'),d=low.includes('d'),w=/mmm/.test(low),ap=/am\/pm|a\/p/.test(low),h=/h/.test(low),x=low.replace(/am\/pm|a\/p/,''),mo=/m/.test(x.replace(/h+:?m+|m+:?s+/g,''));if(y||d||mo)o=y&&d?w?'D1':'D4':d?w?'D2':'D5':y&&mo?'D3':'G';else if(h)o=x.includes('s')?ap?'D6':'D8':ap?'D7':'D9'}
+ return{o:o+(red?'-':'')+(par?'()':''),red,par}}
+const CELLI={address:(g,s,c)=>{const t='$'+colName(g.c0)+'$'+(g.r0+1);if(s===c.sheet)return t;const p=host(c,'path'),n=(p?'['+p.name+']':'')+s.name;return(/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(s.name)&&(!p||/^[\p{L}\p{N}_.]+$/u.test(p.name))&&!parseA1(s.name)?n:"'"+n.replace(/'/g,"''")+"'")+'!'+t},
+ col:g=>g.c0+1,row:g=>g.r0+1,color:(g,s,c,x)=>+fmtCode(x.nf).red,parentheses:(g,s,c,x)=>+fmtCode(x.nf).par,format:(g,s,c,x)=>fmtCode(x.nf).o,
+ contents:(g,s,c)=>c.value(s,g.r0,g.c0)??0,type:(g,s,c)=>{const v=c.value(s,g.r0,g.c0);return v==null?'b':typeof v=='string'?'l':'v'},
+ prefix:(g,s,c,x)=>typeof c.value(s,g.r0,g.c0)!='string'?'':({right:'"',center:'^',fill:'\\'})[x.ha]||"'",protect:()=>1,
+ filename:(g,s,c)=>{const p=host(c,'path');return p?p.dir+'['+p.name+']'+s.name:''},
+ width:(g,s)=>{const w=s.hc&&s.hc[g.c0]?0:(s.cw||{})[g.c0];return{arr:[[Math.max(0,Math.round(((w??80)-5)/7)),w==null]]}}};
+def('CELL','CELL(what, [cell]): something about a cell: "address", "row", "col", "contents", "type" (b empty, l a text, v anything else), "format", "color", "parentheses", "prefix", "protect", "width" (and whether it is the usual one), or "filename", the file and its sheet',(a,c)=>{const k=str(scalar(a[0](),c)).toLowerCase(),f=Object.hasOwn(CELLI,k)&&CELLI[k];if(!f||a.length>2)throw E.val;let g={s:c.sheet,r0:c.r,c0:c.c};if(a[1]&&!a[1].blank){const v=a[1]();if(!v||!v.rg)throw E.val;g=v.rg}
+ const v=f(g,g.s,c,(g.s.cells.get(g.r0*MAXC+g.c0)||{}).st||{});if(isE(v))throw v;return v});
+def('INFO','INFO(what): something about where the workbook is open: "directory", its folder; "numfile", how many sheets; "origin", the first cell in view; "osversion", "system", "release", "recalc"',(a,c)=>{switch(str(scalar(a[0](),c)).toLowerCase()){
+ case'directory':{const p=host(c,'path');return p?p.dir:''}case'numfile':return c.book.sheets.length;case'origin':{const p=host(c,'origin')||[0,0];return'$A:$'+colName(p[1])+'$'+(p[0]+1)}case'osversion':return host(c,'os')||'Rudolf OS';case'recalc':return'Automatic';
+ /* the Excel whose functions these are, so that a workbook that asks "is this at least 12?" goes on */case'release':return'16.0';case'system':return'LINUX';case'memavail':case'memused':case'totmem':throw E.na}throw E.val});
+def('SHEET','SHEET([name or cell]): the number of a sheet, hidden ones counted: the formula\'s own, or that of a name in quotes or of a cell',(a,c)=>{if(a.length>1)throw E.val;const l=c.book.sheets;let s=c.sheet;if(a.length&&!a[0].blank){const v=a[0]();if(v&&v.rg)s=v.rg.s;else{s=c.sheetByName(str(scalar(v,c)));if(!s)throw E.na}}return l.indexOf(s)+1});
+def('SHEETS','SHEETS([reference]): how many sheets the workbook has, hidden ones counted, or a reference reaches',(a,c)=>{if(a.length>1)throw E.val;if(!a.length||a[0].blank)return c.book.sheets.length;const v=a[0]();if(!v||!v.rg)throw E.val;return 1});
+def('AREAS','AREAS(reference): how many ranges it is made of, such as AREAS((A1:B2,D4)), with a bracket of its own around them',()=>{throw E.val});
+def('ISREF','ISREF(value): TRUE if it is a cell or a range',()=>{throw E.val});
 /* ---- lists worked through value by value: SUMPRODUCT((A2:A9="east")*B2:B9), LOOKUP(2,1/(A2:A9<>""),A2:A9) ----
    An operator, or a function where LIFT says it wants one value, given a range works on each of its cells and gives as many
    results: always inside the functions of AM, and in any formula that needs it (1.6.5, Part 17 item 3). */
@@ -721,6 +796,7 @@ const AM=new Set(['SUMPRODUCT','AGGREGATE','LOOKUP']);
 const LIFT={};'ABS,SIGN,SQRT,INT,TRUNC,ROUND,ROUNDUP,ROUNDDOWN,MROUND,CEILING,CEILING.MATH,FLOOR,FLOOR.MATH,MOD,QUOTIENT,POWER,EXP,LN,LOG,LOG10,SIN,COS,TAN,ASIN,ACOS,ATAN,ATAN2,RADIANS,DEGREES,EVEN,ODD,FACT,NOT,ISBLANK,ISNUMBER,ISTEXT,ISNONTEXT,ISLOGICAL,ISERROR,ISERR,ISNA,ISEVEN,ISODD,LEFT,RIGHT,MID,LEN,LOWER,UPPER,PROPER,TRIM,CLEAN,FIND,SEARCH,SUBSTITUTE,REPLACE,REPT,EXACT,VALUE,CHAR,CODE,UNICHAR,UNICODE,NUMBERVALUE,TEXT,FIXED,DATE,TIME,YEAR,MONTH,DAY,HOUR,MINUTE,SECOND,WEEKDAY,WEEKNUM,ISOWEEKNUM,EDATE,EOMONTH,DATEDIF,DAYS,DAYS360,YEARFRAC,DATEVALUE,TIMEVALUE'.split(',').forEach(n=>LIFT[n]=()=>true);
 'DOLLAR,ADDRESS,RANDBETWEEN,HYPERLINK,PMT,IPMT,PPMT,CUMIPMT,CUMPRINC,FV,PV,NPER,RATE,EFFECT,NOMINAL,RRI,PDURATION,SLN,SYD,DB,DDB,VDB,DOLLARDE,DOLLARFR,ERROR.TYPE,SINH,COSH,TANH,ASINH,ACOSH,ATANH,SEC,CSC,COT,SECH,CSCH,COTH,ACOT,ACOTH,SQRTPI,COMBIN,COMBINA,PERMUT,PERMUTATIONA,FACTDOUBLE,CEILING.PRECISE,ISO.CEILING,FLOOR.PRECISE,MUNIT,BIN2DEC,BIN2OCT,BIN2HEX,OCT2DEC,OCT2BIN,OCT2HEX,HEX2DEC,HEX2BIN,HEX2OCT,DEC2BIN,DEC2OCT,DEC2HEX,BASE,DECIMAL,BITAND,BITOR,BITXOR,BITLSHIFT,BITRSHIFT,ROMAN,ARABIC,ERF,ERF.PRECISE,ERFC,ERFC.PRECISE,ENCODEURL,CONVERT,STANDARDIZE,NORM.DIST,NORMDIST,NORM.INV,NORMINV,NORM.S.DIST,NORMSDIST,NORM.S.INV,NORMSINV,T.DIST,T.DIST.RT,T.DIST.2T,TDIST,T.INV,T.INV.2T,TINV,BINOM.DIST,BINOMDIST,POISSON.DIST,POISSON,EXPON.DIST,EXPONDIST,CONFIDENCE.NORM,CONFIDENCE,CONFIDENCE.T'.split(',').forEach(n=>LIFT[n]=()=>true);'NETWORKDAYS,WORKDAY,NETWORKDAYS.INTL,WORKDAY.INTL'.split(',').forEach(n=>LIFT[n]=i=>i<2);LIFT.VLOOKUP=LIFT.HLOOKUP=i=>i==0||i==2;LIFT.INDEX=i=>i==1||i==2;LIFT.TEXTBEFORE=LIFT.TEXTAFTER=i=>i!=1;LIFT.AGGREGATE=i=>i<2;LIFT.SERIESSUM=i=>i<3;
 'MATCH,XMATCH,XLOOKUP,LOOKUP,RANK,RANK.EQ,RANK.AVG,NPV,XNPV,SUBTOTAL,FORECAST,FORECAST.LINEAR'.split(',').forEach(n=>LIFT[n]=i=>i==0);'COUNTIF,SUMIF,AVERAGEIF,LARGE,SMALL,PERCENTILE,PERCENTILE.INC,QUARTILE,QUARTILE.INC,IRR,PERCENTILE.EXC,QUARTILE.EXC,TRIMMEAN'.split(',').forEach(n=>LIFT[n]=i=>i==1);'PERCENTRANK,PERCENTRANK.INC,PERCENTRANK.EXC,Z.TEST,ZTEST'.split(',').forEach(n=>LIFT[n]=i=>i>0);LIFT['T.TEST']=LIFT.TTEST=i=>i>1;LIFT.XIRR=i=>i==2;LIFT.MIRR=i=>i>0;LIFT.COUNTIFS=i=>i%2==1;'SUMIFS,AVERAGEIFS,MAXIFS,MINIFS'.split(',').forEach(n=>LIFT[n]=i=>i>0&&i%2==0);
+DBF.forEach(n=>LIFT[n]=i=>i==1);LIFT.CELL=LIFT.INFO=i=>i==0;
 /* these choose: only what is chosen is worked out, unless what they go by is a list */
 const PICK={IFS:i=>i%2==0,SWITCH:i=>i==0||i%2==1,CHOOSE:i=>i==0};
 const wide=v=>!!v&&(v.rg?v.rg.r1>v.rg.r0||v.rg.c1>v.rg.c0:v.arr?v.arr.length>1||(v.arr[0]||[]).length>1:false);
@@ -746,6 +822,7 @@ const WORK=2.5e7,work=(c,n)=>{if(c.bud&&(c.bud.n+=n)>WORK)throw E.num};
  function ev(n,ctx){switch(n.t){
  case'num':return n.v;case'str':return n.v;case'bool':return n.v;case'err':return ERR(n.v);case'blank':return null;case'loc':return local(n,ctx);case'call':return callOf(n,ctx);
  case'arr':return{arr:n.v};
+ /* a part of a condition's formula that is the same for every record (dbShift) */case'memo':{if(!n.has){n.v=orErr(()=>ev(n.a,ctx),ctx);n.has=1}return n.v}
  case'ref':case'rng':{const g=rangeOf(n,ctx);if(!g)throw E.ref;return{rg:g}}
  case'one':return own(ev(n.a,ctx),ctx);
  case'spill':{const g=rangeOf(n.a,ctx);if(!g)throw E.ref;const k=g.r0*MAXC+g.c0,v=ctx.value(g.s,g.r0,g.c0),x=g.s.cells.get(k);if(!x||x.f==null)throw E.ref;const b=areaOf(x);if(b)return{rg:{s:g.s,...b}};if(big(x.ar)){return{rg:{s:g.s,r0:g.r0,c0:g.c0,r1:g.r0+x.ar.h-1,c1:g.c0+x.ar.w-1}}}if(isE(v))throw v;if(x.dyn)return{rg:g};throw E.ref}
@@ -773,6 +850,7 @@ const sizeOf=n=>{if(!n||typeof n!='object')return 0;if(n.z)return n.z;let k=1;fo
  if(n.f=='LET'){let env=c.env||ROOT;for(let i=0;i+1<a.length;i+=2)env={n:a[i].v,x:a[i+1],cx:{...c,env},v:null,up:env};return ev(a.at(-1),{...c,env})}
  if(n.f=='LAMBDA')return{lam:{ps:a.slice(0,-1),body:a.at(-1),env:c.env||ROOT,cx:c}};
  if(n.f=='ISOMITTED'){if(a.length!=1)throw E.val;return a[0].t=='loc'&&!!findName(a[0],c).om}
+ if(n.f=='AREAS'||n.f=='ISREF'){if(a.length!=1)throw E.val;const l=a[0].t=='union'?a[0].args:a,rg=l.map(x=>orErr(()=>ev(x,c),c));if(n.f=='ISREF')return rg.every(v=>!!v&&!!v.rg);for(const v of rg){if(isE(v))throw v;if(!v||!v.rg)throw E.val}return l.length}
  if(!c.am)throw AGAIN;return HOF[n.f](n,c)}
 /* a function's value called with these values */
  function apply(f,vs,c){const l=f.lam,dep=(c.dep||0)+1;if(dep>DEEP)throw E.num;
@@ -819,11 +897,11 @@ def('ISOMITTED','ISOMITTED(name): TRUE if a LAMBDA was called without that value
    ar. One of Excel's own kind that fills by itself (ar.dy) is kept so only while SpreadsheetPro lacks a function in it. */
  function kfn(n,f,args,ctx){const fl=ctx.fl;if(!ctx.am&&(n.f=='ROW'||n.f=='COLUMN')&&n.args.some(x=>x.t=='rng'))multi(fl);if(!AM.has(n.f))return call(n,f,args,ctx);fl.in=(fl.in||0)+1;try{return call(n,f,args,ctx)}finally{fl.in--}}
 /* what a formula needs that is not here: {fn:[names]}, {nm:[names]}, {ext:1} another workbook, {syn:1}, or null */
- function lacks(ast,names,seen=new Set()){if(!ast)return{syn:1};const fn=new Set(),nm=new Set();let ext=0;
- const walk=n=>{if(!n||typeof n!='object')return;const own=n.t=='fn'&&!F[n.f]?n.f:n.t=='name'&&!(n.eta&&F[n.v])?n.v:null;if((n.t=='ref'||n.t=='rng')&&/^\[\d/.test(n.sheet||''))ext=1;
+ function lacks(ast,names,seen=new Set()){if(!ast)return{syn:1};const fn=new Set(),nm=new Set();let ext=0,syn=0;
+ const walk=n=>{if(!n||typeof n!='object')return;if(n.t=='union')syn=1;if(n.sp&&n.args.length==1&&n.args[0].t=='union'){n.args[0].args.forEach(walk);return}const own=n.t=='fn'&&!F[n.f]?n.f:n.t=='name'&&!(n.eta&&F[n.v])?n.v:null;if((n.t=='ref'||n.t=='rng')&&/^\[\d/.test(n.sheet||''))ext=1;
   if(own!=null){const d=names&&names[own];if(!d)(n.t=='fn'?fn:nm).add(own);else if(!seen.has(own)){seen.add(own);let a=null;try{a=d.ast||(d.ast=parse(d.ref))}catch(e){}const l=lacks(a,names,seen);if(l){if(l.fn)l.fn.forEach(x=>fn.add(x));else nm.add(own)}}}
   for(const x of n.args||[])walk(x);walk(n.l);walk(n.r);if(n.a&&typeof n.a=='object')walk(n.a)};walk(ast);
- return fn.size?{fn:[...fn]}:nm.size?{nm:[...nm]}:ext?{ext}:null}
+ return fn.size?{fn:[...fn]}:nm.size?{nm:[...nm]}:ext?{ext}:syn?{syn}:null}
 /* a number for what a formula reads: when it differs, something changed. A formula that cannot be read, and one with
    OFFSET or INDIRECT, may read anything: then it is the whole book's */
  const mix=(h,t)=>{let a=h|0;for(let i=0;i<t.length;i++)a=Math.imul(a^t.charCodeAt(i),16777619);return a};
@@ -899,7 +977,7 @@ let GEN=0,RUN=0;
   if(cell._g===gen||only&&!only.has(cell))return cell.val;const l=level;if(l>FAR&&cell._b!==gen&&cell._w!==gen)throw{need:[s,r,c]};level=l+1;let v;try{v=work1(cell,s,r,c)}catch(e){/* first, and without a call: there may be no room for one */cell._b=0;level=l;if(l&&full(e))throw{need:[s,r,c]};throw e}level=l;return v}
  function work1(cell,s,r,c){
   if(cell._b===gen||cell._w===gen){cell._g=gen;cell.val=E.cyc;return E.cyc}cell._b=gen;
-  let v;const kx=cell.kp||cell.ar,cx={sheetByName:byName,names,sheet:s,r,c,value,cell};if(cell.hl!=null)cell.hl=null;if(kx)cx.fl={ar:!!cell.ar};
+  let v;const kx=cell.kp||cell.ar,cx={sheetByName:byName,names,sheet:s,r,c,value,cell,book};if(cell.hl!=null)cell.hl=null;if(kx)cx.fl={ar:!!cell.ar};
   try{if(!cell.ast)cell.ast=parse(cell.f.slice(1));if(cell.cy===run)v=E.cyc;else if(cell.ar||cell.ast.am)v=lists(cell,cx);else{const x=ev(cell.ast,cx);if(x&&(x.arr||cell.ast.t=='fn'&&LISTF.has(cell.ast.f)))cell.dyn=1;v=scalar(x,cx)}}
   catch(e){if(e===AGAIN){cell.ast.am=1;try{v=lists(cell,cx)}catch(e){v=stopped(e)}}else v=stopped(e)}
   if(cell._g===gen&&cell.val===E.cyc||cell.cy===run)v=E.cyc;
@@ -945,7 +1023,7 @@ const listAt=(n,want,am)=>{if(want&&!am){if(LK.hit){LK.hit(n);return false}LK.ma
   case'fn':{const f=n.f;if(f=='LET'){const was=LK.env,a=n.args;for(let i=0;i+1<a.length;i+=2)LK.env={n:a[i].v,m:lookAt(a[i+1],false,am),up:LK.env};const x=lookAt(a.at(-1),want,am);LK.env=was;return x}if(f=='LAMBDA'||f=='ISOMITTED')return false;if(LAMF.has(f)||!F[f]&&LK.names&&LK.names[f]){LK.many=true;return true}
    const ifs=f=='IF'||f=='IFERROR'||f=='IFNA',pass=ifs||!!PICK[f],L=ifs?PICK.CHOOSE:f=='AGGREGATE'&&n.args[0].t=='num'&&n.args[0].v>13?kth:ONE[f]||PICK[f]||LIFT[f],A=am||AM.has(f);let up=false,lift=false;
    for(let i=0;i<n.args.length;i++){const w=!!L&&L(i),m=lookAt(n.args[i],pass&&!w?want:w,A);if(m){if(w)lift=true;if(pass)up=true}}if(lift&&!A)LK.many=true;
-   if(OLDL.has(f))return listAt(n,want,am);if(LISTF.has(f)){LK.many=true;return true}if(RANGEF.has(f))return LK.hit?listAt(n,want,am):false;if(f=='INDEX'&&wholeLine(n)||(f=='ROW'||f=='COLUMN')&&n.args[0]&&isRange(n.args[0]))return listAt(n,want,am);return lift||up}}return false}
+   if(OLDL.has(f)||f=='CELL'&&n.args[0]&&n.args[0].t=='str'&&/^width$/i.test(n.args[0].v))return listAt(n,want,am);if(LISTF.has(f)){LK.many=true;return true}if(RANGEF.has(f))return LK.hit?listAt(n,want,am):false;if(f=='INDEX'&&wholeLine(n)||(f=='ROW'||f=='COLUMN')&&n.args[0]&&isRange(n.args[0]))return listAt(n,want,am);return lift||up}}return false}
 /* a formula from before 1.6.5, or one in an Excel file that is not marked as working through lists: @ where it took one value of a list, so that it goes on
    doing so (Excel shows its older files the same way) */
 const LAMX='LET|LAMBDA|MAP|REDUCE|SCAN|BYROW|BYCOL|MAKEARRAY',NEWF=new RegExp('(^|[^A-Z0-9_.])(FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|TAKE|DROP|CHOOSECOLS|CHOOSEROWS|VSTACK|HSTACK|TOCOL|TOROW|WRAPROWS|WRAPCOLS|EXPAND|TEXTSPLIT|'+LAMX+')\\(','i'),LAMR=new RegExp('(^|[^A-Z0-9_.])('+LAMX+')\\(','i');
@@ -963,10 +1041,10 @@ const rewrite=(f,ed)=>{for(const[p,q,t]of ed.sort((x,y)=>y[0]-x[0]||y[1]-x[1]))f
  function fromFile(f){let a;if(!/\b(SINGLE|ANCHORARRAY)\(/i.test(f))return f;try{a=parse(f,1)}catch(e){return f}const ed=[];parts(a,n=>{if(n.t!='fn'||n.args.length!=1)return;const x=n.args[0];if(n.f=='ANCHORARRAY'&&x.t=='ref')ed.push([n.p,x.p,''],[x.q,n.q,'#']);if(n.f=='SINGLE'){const s=x.p!=null;ed.push([n.p,n.p+(s?7:6),'@']);if(s)ed.push([n.q-1,n.q,''])}});return rewrite(f,ed)}
 /* what depends on what: the references in each formula, so a change recalculates only the cells it reaches.
    Formulas with OFFSET, INDIRECT, RAND, NOW, TODAY or names are worked out at every change */
-const VOL=new Set(['OFFSET','INDIRECT','RAND','RANDBETWEEN','RANDARRAY','NOW','TODAY','INDEX']);
+const VOL=new Set(['OFFSET','INDIRECT','RAND','RANDBETWEEN','RANDARRAY','NOW','TODAY','INDEX','CELL','INFO']);
  function deps(book){const one=new Map(),rngs=[],vol=[],tot=[];const byName=nm=>book.sheets.find(s=>s.name.toUpperCase()==String(nm).toUpperCase());
  for(const s of book.sheets){for(const[k,cl]of s.cells){if(cl.f==null)continue;try{if(!cl.ast)cl.ast=parse(cl.f.slice(1))}catch(e){if(cl.kp)vol.push([s,k,cl]);continue}
-  let v=false;const walk=n=>{if(!n||typeof n!='object')return;if(n.t=='fn'&&(VOL.has(n.f)||!F[n.f]))v=true;if(n.t=='name'&&!(n.eta&&F[n.v]))v=true;
+  let v=false;const walk=n=>{if(!n||typeof n!='object')return;if(n.t=='fn'&&(VOL.has(n.f)||!F[n.f]||DBF.has(n.f)&&dbOpen(n,s,byName)))v=true;if(n.t=='name'&&!(n.eta&&F[n.v]))v=true;
    if(n.t=='ref'||n.t=='rng'){const g=rangeOf(n,{sheetByName:byName,sheet:s});if(g){if(g.r0==g.r1&&g.c0==g.c1){const key=g.s.id+':'+(g.r0*MAXC+g.c0);let l=one.get(key);if(!l)one.set(key,l=[]);l.push([s,k,cl])}else rngs.push([g,s,k,cl])}}
    for(const x of n.args||[])walk(x);walk(n.l);walk(n.r);walk(n.a&&typeof n.a=='object'?n.a:null)};walk(cl.ast);if(v)vol.push([s,k,cl]);if(isTotal(cl))tot.push([s,k,cl])}}
  return{one,rngs,vol,tot}}
@@ -1024,7 +1102,7 @@ const VOL=new Set(['OFFSET','INDIRECT','RAND','RANDBETWEEN','RANDARRAY','NOW','T
   const mv=(P,dc,dr)=>{const x=fn(P[0]??0,P[1]??0,P[0]==null||!!dr,P[1]==null||!!dc,own);return x&&name(dc,P[1]==null?null:x[1],dr,P[0]==null?null:x[0])},x=mv(A,ab[0],ab[1]),y=two?mv(B,ab[2],ab[3]):'';
   return x==null||y==null?head+'#REF!':head+x+(two?':'+y:'')})}
  function copyFormula(f,dr,dc){return shiftFormula(f,(r,c,ar,ac)=>{const nr=ar?r:r+dr,nc=ac?c:c+dc;return nr<0||nc<0||nr>=MAXR||nc>=MAXC?null:[nr,nc]},{whole:1})}
-return{parse,tokenize,calc,recalc,deps,evalIn,fmtValue,fmtGeneral,colName,colNum,a1,parseA1,F,D,E,isE,MAXC,MAXR,toSerial,fromSerial,parseDate,copyFormula,shiftFormula,cmpVals,lacks,isTotal,areaOf,filled,single,isMany,toFile,fromFile,localsIn,xlCell}})();
+return{parse,tokenize,calc,recalc,deps,evalIn,fmtValue,fmtGeneral,colName,colNum,a1,parseA1,F,D,E,isE,MAXC,MAXR,toSerial,fromSerial,parseDate,copyFormula,shiftFormula,cmpVals,lacks,isTotal,areaOf,filled,single,isMany,toFile,fromFile,localsIn,xlCell,ownBook}})();
 
 /* ===== 1.4.5 (sprof45): SpreadsheetPro's book and its files, without the page: a new book, typed input, .RSHEET
    (version 2, and version 1 from the old Spreadsheet), CSV, Excel .xlsx (read and written through JSZip), templates.
@@ -1642,6 +1720,7 @@ const SP_FAQ=[
  ['colour color fill background highlight conditional','Colours and conditional formatting','The A and paint-bucket buttons colour text and cells. Format › Conditional formatting… colours cells by their values, with colour scales and data bars too.'],
  ['excel file value came with corner amber missing function','A formula from Excel that SpreadsheetPro does not have','The cell keeps the value the file came with and gets a small amber corner; rest the mouse on it to read why. The value stays until something the formula uses changes. The formula itself is kept, and Excel works it out when it opens the file.'],
  ['spill fill several cells list filter sort unique array','Results that fill several cells','A formula can fill more than its own cell: <b>=UNIQUE(A2:A50)</b> lists each name once, <b>=SORT(A2:C50,2)</b> and <b>=FILTER(A2:C50,B2:B50>10)</b> make a new list beside the old one, and <b>=A2:A50*2</b> doubles each number. Change the formula in the first cell; the others follow it. <b>=SUM(E2#)</b> adds up the whole result that begins in E2. #SPILL! means something is in the way: click the cell and the line at the bottom says what.'],
+ ['database conditions criteria dsum dget dcount total where','Asking a list with conditions','A list with headings can be asked like a database. Put a heading of the list in an empty place, such as Tree in G1, and what you want below it, such as Apple in G2. <b>=DSUM(A1:E50,"Profit",G1:G2)</b> then adds up the Profit of the apples; DCOUNT, DAVERAGE, DMAX and DGET work the same way. Conditions beside each other must all be met, and each further row is another choice. <b>&gt;10</b> and <b>&gt;=1/31/2024</b> are conditions too. Apple also finds Apple tree: write <b>="=Apple"</b> for that word alone.'],
  ['freeze lock header heading row','Freezing headings','View › Freeze panes keeps the rows above and the columns left of the selected cell in view while you scroll.'],
  ['excel xlsx open save export import','Excel files','File › Open… opens .xlsx files, and Save as… with a name ending .XLSX saves one. Filters, comments, links, conditional formatting, data validation and page setup go with it. When an Excel file holds something SpreadsheetPro cannot keep, such as a pivot table or pictures, it says so before it saves over the file. CSV files open and save too.'],
  ['print pdf page','Printing','File › Page setup… chooses the orientation, fitting to the page width and the rows repeated on each page. Then File › Print… or Save as PDF….'],
@@ -1661,6 +1740,8 @@ function sheetApp(path,seedBook){
  const W=appWin('sheet','SpreadsheetPro','📊',1000,660);
  const HW=46,HH=22,DW=80,DH=20;
  let book=seedBook||spBookNew(),sh=book.sheets[book.active||0],file=path||null,dirty=false,zoom=1,showF=false,showBar=true;
+ /* what CELL and INFO say of the file and the window (spreng45.js). filing: the file being opened or written, before it is this window's */
+ let filing=null;const host={path:()=>{const p=filing||file;if(!p)return null;const t=pShow(p),name=p.at(-1);return{dir:t.slice(0,t.length-name.length),name}},origin:()=>{try{return[rowAtY(HH+1),colAtX(HW+1)]}catch(e){return null}},os:'Rudolf OS '+RVER};book.host=host;
  let sel={rs:[{r0:0,c0:0,r1:0,c1:0}],r:0,c:0,ar:0,ac:0};
  let edit=null;          /* {src:'cell'|'bar',mode:'enter'|'edit',orig} while a cell is being edited */
  let tabStart=null,undoS=[],redoS=[],tx=null,clip=null,painter=null,chSel=null,vers=0;
@@ -2108,7 +2189,7 @@ function sheetApp(path,seedBook){
  function replaceOne(d){const cl=cellAt(sel.r,sel.c);if(matchCell(cl)){begin('Replace');repCell(sh,sel.r,sel.c,cl);commit()}findNext(d)}
  function replaceAll(d){let n=0;begin('Replace all');for(const s of book.sheets)for(const[k,cl]of[...s.cells])if(matchCell(cl)){const[r,c]=spRC(k);repCell(s,r,c,cl);n++}commit();d.querySelector('.fres').textContent=n?`${n} replaced.`:'Nothing was found.'}
  function gotoDlg(){X.ask('Go to','Cell, range or name (for example B12, A1:C9, Sheet2!A1)',nameOfSel()).then(t=>{if(t)goTo(t)})}
- function goTo(t){t=t.trim();let s=sh;const m=/^(?:'((?:[^']|'')+)'|([^!]+))!(.+)$/.exec(t);if(m){const nm=(m[1]||m[2]).replace(/''/g,"'");s=book.sheets.find(x=>x.name.toUpperCase()==nm.toUpperCase());t=m[3];if(!s)return say('There is no sheet called '+nm)}
+ function goTo(t){t=SPE.ownBook(t.trim(),book);let s=sh;const m=/^(?:'((?:[^']|'')+)'|([^!]+))!(.+)$/.exec(t);if(m){const nm=(m[1]||m[2]).replace(/''/g,"'");s=book.sheets.find(x=>x.name.toUpperCase()==nm.toUpperCase());t=m[3];if(!s)return say('There is no sheet called '+nm)}
   const nm=book.names[t.toUpperCase()];if(nm){s=book.sheets.find(x=>x.name==nm.sheet)||sh;t=nm.ref}const R=spParseRange(t);if(!R)return say('Not a cell address: '+t);if(s.hidden)return say('The sheet “'+s.name+'” is hidden. Right-click a tab at the bottom and choose Unhide.');if(s!==sh)showSheet(book.sheets.indexOf(s));sel.rs=[R];sel.r=R.r0;sel.c=R.c0;sel.ar=R.r0;sel.ac=R.c0;afterSel();scrollInto(R.r0,R.c0);sc.focus({preventScroll:true})}
  nb.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Enter'){e.preventDefault();const t=nb.value.trim();if(!t)return;if(/^[A-Za-z_][A-Za-z0-9_.]*$/.test(t)&&!SPE.parseA1(t)&&!spParseRange(t)&&!book.names[t.toUpperCase()]&&!/^[A-Z]{1,3}$/i.test(t)){begin('Define name');snapBook();book.names[t.toUpperCase()]={ref:spRangeStr(sel.rs[0]).replace(/([A-Z]+)(\d+)/g,'$$$1$$$2'),sheet:sh.name};commit();say('Named '+t.toUpperCase());return}goTo(t)}if(e.key=='Escape'){nb.value=nameOfSel();sc.focus()}});
  nb.addEventListener('focus',()=>nb.select());
@@ -2169,7 +2250,7 @@ function sheetApp(path,seedBook){
   function wire(d){d.querySelectorAll('.sp-nt button').forEach(b=>b.onclick=()=>{begin('Delete name');snapBook();delete book.names[b.dataset.n];commit();d.querySelector('.sp-nt').innerHTML=ttDoc(rows());wire(d)})}}
  function commentDlg(){const k=spK(sel.r,sel.c);dialog('Comment on '+SPE.a1(sel.r,sel.c),`<textarea class='t' rows='5' style='width:320px'></textarea>`,[['Cancel'],sh.cm[k]?['Delete',()=>{begin('Comment');snap(sh);delete sh.cm[k];commit()}]:null,['OK',d=>{const t=d.querySelector('.t').value.trim();begin('Comment');snap(sh);if(t)sh.cm[k]=((typeof USER!='undefined'&&USER&&!sh.cm[k])?USER.n+': ':'')+t.replace(/^[^:]*: /,m=>sh.cm[k]?m:'');else delete sh.cm[k];commit()},1]].filter(Boolean),d=>{d.querySelector('.t').value=sh.cm[k]||''})}
  function styleDlg(){X.popMenu(Object.keys(SP_STYLES).map(n=>[n,'',()=>styleSel('Cell style',st=>SP_STYLES[n]?{...(st.nf&&!SP_STYLES[n].nf?{nf:st.nf}:{}),...SP_STYLES[n]}:(st.nf?{nf:st.nf}:{}))]),root.getBoundingClientRect().left+300,root.getBoundingClientRect().top+60)}
- function funcDlg(){const groups={'Maths':'SUM,SUMPRODUCT,PRODUCT,ROUND,ROUNDUP,ROUNDDOWN,INT,TRUNC,MOD,ABS,SQRT,POWER,EXP,LN,LOG,PI,RAND,RANDBETWEEN,SUBTOTAL,AGGREGATE,CEILING,FLOOR,MROUND,GCD,LCM,FACT,SIGN,EVEN,ODD,CEILING.MATH,CEILING.PRECISE,ISO.CEILING,FLOOR.MATH,FLOOR.PRECISE,COMBIN,COMBINA,PERMUT,PERMUTATIONA,FACTDOUBLE,MULTINOMIAL,SERIESSUM,SQRTPI,SUMSQ,SUMX2MY2,SUMX2PY2,SUMXMY2,ERF,ERF.PRECISE,ERFC,ERFC.PRECISE',Angles:'SIN,COS,TAN,ASIN,ACOS,ATAN,ATAN2,SEC,CSC,COT,ACOT,SINH,COSH,TANH,ASINH,ACOSH,ATANH,SECH,CSCH,COTH,ACOTH,RADIANS,DEGREES',Matrices:'MMULT,MINVERSE,MDETERM,MUNIT,TRANSPOSE','Units and number systems':'CONVERT,BASE,DECIMAL,BIN2DEC,BIN2OCT,BIN2HEX,OCT2DEC,OCT2BIN,OCT2HEX,HEX2DEC,HEX2BIN,HEX2OCT,DEC2BIN,DEC2OCT,DEC2HEX,BITAND,BITOR,BITXOR,BITLSHIFT,BITRSHIFT,ROMAN,ARABIC',Statistics:'AVERAGE,AVERAGEIF,AVERAGEIFS,MEDIAN,MODE,MODE.MULT,GEOMEAN,HARMEAN,TRIMMEAN,MIN,MAX,MINIFS,MAXIFS,COUNT,COUNTA,COUNTBLANK,COUNTIF,COUNTIFS,SUMIF,SUMIFS,LARGE,SMALL,RANK,RANK.AVG,STDEV,STDEVP,STDEVA,STDEVPA,VAR,VARP,VARA,VARPA,AVEDEV,DEVSQ,SKEW,SKEW.P,KURT,STANDARDIZE,PERCENTILE,PERCENTILE.EXC,PERCENTRANK,PERCENTRANK.EXC,QUARTILE,QUARTILE.EXC,FREQUENCY','Trends':'FORECAST.LINEAR,TREND,GROWTH,LINEST,LOGEST,SLOPE,INTERCEPT,RSQ,STEYX,CORREL,PEARSON,COVARIANCE.P,COVARIANCE.S','Chance and tests':'NORM.DIST,NORM.INV,NORM.S.DIST,NORM.S.INV,T.DIST,T.DIST.RT,T.DIST.2T,T.INV,T.INV.2T,BINOM.DIST,POISSON.DIST,EXPON.DIST,CHISQ.TEST,F.TEST,T.TEST,Z.TEST,CONFIDENCE.NORM,CONFIDENCE.T',Logic:'IF,IFS,IFERROR,IFNA,AND,OR,NOT,XOR,SWITCH,CHOOSE,ISBLANK,ISNUMBER,ISTEXT,ISNONTEXT,ISERROR,ISFORMULA','Lists (fill several cells)':'FILTER,SORT,SORTBY,UNIQUE,SEQUENCE,RANDARRAY,TRANSPOSE,TAKE,DROP,CHOOSECOLS,CHOOSEROWS,VSTACK,HSTACK,TOCOL,TOROW,WRAPROWS,WRAPCOLS,EXPAND,TEXTSPLIT','Names and functions of your own':'LET,LAMBDA,MAP,REDUCE,SCAN,BYROW,BYCOL,MAKEARRAY,ISOMITTED',Lookup:'XLOOKUP,VLOOKUP,HLOOKUP,LOOKUP,INDEX,MATCH,XMATCH,OFFSET,INDIRECT,ROW,COLUMN,ROWS,COLUMNS,ADDRESS,FORMULATEXT,HYPERLINK',Text:'LEFT,RIGHT,MID,LEN,FIND,SEARCH,SUBSTITUTE,REPLACE,UPPER,LOWER,PROPER,TRIM,TEXT,VALUE,CONCAT,TEXTJOIN,TEXTBEFORE,TEXTAFTER,TEXTSPLIT,REPT,EXACT,CHAR,CODE,UNICHAR,UNICODE,NUMBERVALUE,ENCODEURL',Date:'TODAY,NOW,DATE,TIME,YEAR,MONTH,DAY,HOUR,MINUTE,SECOND,WEEKDAY,WEEKNUM,ISOWEEKNUM,EDATE,EOMONTH,DATEDIF,DAYS,DAYS360,YEARFRAC,NETWORKDAYS,NETWORKDAYS.INTL,WORKDAY,WORKDAY.INTL,DATEVALUE,TIMEVALUE',Finance:'PMT,IPMT,PPMT,CUMIPMT,CUMPRINC,FV,PV,NPER,RATE,EFFECT,NOMINAL,RRI,PDURATION,NPV,XNPV,IRR,XIRR,MIRR,SLN,SYD,DB,DDB,VDB,DOLLARDE,DOLLARFR'};
+ function funcDlg(){const groups={'Maths':'SUM,SUMPRODUCT,PRODUCT,ROUND,ROUNDUP,ROUNDDOWN,INT,TRUNC,MOD,ABS,SQRT,POWER,EXP,LN,LOG,PI,RAND,RANDBETWEEN,SUBTOTAL,AGGREGATE,CEILING,FLOOR,MROUND,GCD,LCM,FACT,SIGN,EVEN,ODD,CEILING.MATH,CEILING.PRECISE,ISO.CEILING,FLOOR.MATH,FLOOR.PRECISE,COMBIN,COMBINA,PERMUT,PERMUTATIONA,FACTDOUBLE,MULTINOMIAL,SERIESSUM,SQRTPI,SUMSQ,SUMX2MY2,SUMX2PY2,SUMXMY2,ERF,ERF.PRECISE,ERFC,ERFC.PRECISE',Angles:'SIN,COS,TAN,ASIN,ACOS,ATAN,ATAN2,SEC,CSC,COT,ACOT,SINH,COSH,TANH,ASINH,ACOSH,ATANH,SECH,CSCH,COTH,ACOTH,RADIANS,DEGREES',Matrices:'MMULT,MINVERSE,MDETERM,MUNIT,TRANSPOSE','Units and number systems':'CONVERT,BASE,DECIMAL,BIN2DEC,BIN2OCT,BIN2HEX,OCT2DEC,OCT2BIN,OCT2HEX,HEX2DEC,HEX2BIN,HEX2OCT,DEC2BIN,DEC2OCT,DEC2HEX,BITAND,BITOR,BITXOR,BITLSHIFT,BITRSHIFT,ROMAN,ARABIC',Statistics:'AVERAGE,AVERAGEIF,AVERAGEIFS,MEDIAN,MODE,MODE.MULT,GEOMEAN,HARMEAN,TRIMMEAN,MIN,MAX,MINIFS,MAXIFS,COUNT,COUNTA,COUNTBLANK,COUNTIF,COUNTIFS,SUMIF,SUMIFS,LARGE,SMALL,RANK,RANK.AVG,STDEV,STDEVP,STDEVA,STDEVPA,VAR,VARP,VARA,VARPA,AVEDEV,DEVSQ,SKEW,SKEW.P,KURT,STANDARDIZE,PERCENTILE,PERCENTILE.EXC,PERCENTRANK,PERCENTRANK.EXC,QUARTILE,QUARTILE.EXC,FREQUENCY','Trends':'FORECAST.LINEAR,TREND,GROWTH,LINEST,LOGEST,SLOPE,INTERCEPT,RSQ,STEYX,CORREL,PEARSON,COVARIANCE.P,COVARIANCE.S','Chance and tests':'NORM.DIST,NORM.INV,NORM.S.DIST,NORM.S.INV,T.DIST,T.DIST.RT,T.DIST.2T,T.INV,T.INV.2T,BINOM.DIST,POISSON.DIST,EXPON.DIST,CHISQ.TEST,F.TEST,T.TEST,Z.TEST,CONFIDENCE.NORM,CONFIDENCE.T',Logic:'IF,IFS,IFERROR,IFNA,AND,OR,NOT,XOR,SWITCH,CHOOSE,ISBLANK,ISNUMBER,ISTEXT,ISNONTEXT,ISERROR,ISFORMULA,ISREF','Database (a table with headings)':'DSUM,DAVERAGE,DCOUNT,DCOUNTA,DGET,DMAX,DMIN,DPRODUCT,DSTDEV,DSTDEVP,DVAR,DVARP','Lists (fill several cells)':'FILTER,SORT,SORTBY,UNIQUE,SEQUENCE,RANDARRAY,TRANSPOSE,TAKE,DROP,CHOOSECOLS,CHOOSEROWS,VSTACK,HSTACK,TOCOL,TOROW,WRAPROWS,WRAPCOLS,EXPAND,TEXTSPLIT','Names and functions of your own':'LET,LAMBDA,MAP,REDUCE,SCAN,BYROW,BYCOL,MAKEARRAY,ISOMITTED',Lookup:'XLOOKUP,VLOOKUP,HLOOKUP,LOOKUP,INDEX,MATCH,XMATCH,OFFSET,INDIRECT,ROW,COLUMN,ROWS,COLUMNS,ADDRESS,FORMULATEXT,HYPERLINK,AREAS','Cells, sheets and the workbook':'CELL,INFO,SHEET,SHEETS,AREAS,ISREF,ISFORMULA,FORMULATEXT',Text:'LEFT,RIGHT,MID,LEN,FIND,SEARCH,SUBSTITUTE,REPLACE,UPPER,LOWER,PROPER,TRIM,TEXT,VALUE,CONCAT,TEXTJOIN,TEXTBEFORE,TEXTAFTER,TEXTSPLIT,REPT,EXACT,CHAR,CODE,UNICHAR,UNICODE,NUMBERVALUE,ENCODEURL',Date:'TODAY,NOW,DATE,TIME,YEAR,MONTH,DAY,HOUR,MINUTE,SECOND,WEEKDAY,WEEKNUM,ISOWEEKNUM,EDATE,EOMONTH,DATEDIF,DAYS,DAYS360,YEARFRAC,NETWORKDAYS,NETWORKDAYS.INTL,WORKDAY,WORKDAY.INTL,DATEVALUE,TIMEVALUE',Finance:'PMT,IPMT,PPMT,CUMIPMT,CUMPRINC,FV,PV,NPER,RATE,EFFECT,NOMINAL,RRI,PDURATION,NPV,XNPV,IRR,XIRR,MIRR,SLN,SYD,DB,DDB,VDB,DOLLARDE,DOLLARFR'};
   dialog('Insert function',`<input class='s' placeholder='Search, for example: average' style='width:100%'><select class='g'>${Object.keys(groups).map(g_=>`<option>${g_}</option>`).join('')}<option value='*'>All (${Object.keys(SPE.F).length})</option></select><select class='l' size='10' style='width:100%;margin-top:4px'></select><div class='dd' style='min-height:36px;font-size:12px;margin-top:4px'></div>`,[['Cancel'],['OK',d=>{const n=d.querySelector('.l').value;if(!n)return false;const t=edit?(edit.src=='bar'?fx:ed).value:'';if(edit){const el=edit.src=='bar'?fx:ed;const p=el.selectionStart;el.value=el.value.slice(0,p)+n+'('+el.value.slice(p);sync(el);el.focus();el.setSelectionRange(p+n.length+1,p+n.length+1)}else{startEdit('='+n+'(','edit')}hintUpd()},1]],d=>{
    const fill=()=>{const s=d.querySelector('.s').value.toUpperCase(),gv=d.querySelector('.g').value;const names=(s?Object.keys(SPE.F).filter(n=>n.includes(s)||(SPE.D[n]||'').toUpperCase().includes(s)):gv=='*'?Object.keys(SPE.F):groups[gv].split(',')).sort();d.querySelector('.l').innerHTML=ttUi`${names.map(n=>ttUi`<option>${n}</option>`)}`;d.querySelector('.l').selectedIndex=0;desc()};
    const desc=()=>{d.querySelector('.dd').textContent=SPE.D[d.querySelector('.l').value]||''};d.querySelector('.s').oninput=fill;d.querySelector('.g').onchange=fill;d.querySelector('.l').onchange=desc;d.querySelector('.l').ondblclick=()=>d.querySelector('[data-pri]').click();fill()})}
@@ -2249,8 +2330,8 @@ function sheetApp(path,seedBook){
  const ttl=()=>{W.setTitle((file?file.at(-1):'Book1')+(dirty?' *':'')+' - SpreadsheetPro');q('.sp-sv').textContent=dirty?'● Unsaved':'Saved'};
  async function loadPath(p){const v=node(p);if(v==null||isDir(v))return info('Open','The file could not be read.');const e=ext(p.at(-1));
   try{let b;if(e=='ODS'||/^data:application\/vnd\.oasis\.opendocument\.spreadsheet/.test(v))b=await wprOdsRead(offBytes(v));else if(e=='XLSX'||e=='XLSM'||/^data:application\/(vnd\.openxml|zip|octet)/.test(v))b=await spFromXlsx(offBytes(v));else if(e=='CSV'||e=='TSV'||e=='TXT')b=spFromCSV(typeof v=='string'&&v.startsWith('data:')?new TextDecoder().decode(offBytes(v)):v,p.at(-1),e=='TSV'?'\t':null);else b=spFromJSON(v);
-   setBook(b);file=p;dirty=false;ttl();try{recentAdd(p)}catch(x){}const l=(b.lost||[]).map(x=>x.t);if(l.length)lostAt=p;say('Opened '+p.at(-1)+(l.length?'. Not shown here: '+l.join('; '):''))}catch(err){console.warn(err);info('Open',`<b>${offEsc(p.at(-1))}</b> could not be opened: ${offEsc(err.message||err)}`)}}
- function setBook(b){lostAt=null;lostOk='';book=b;book._ar=b.sheets.some(s=>[...s.cells.values()].some(c=>c.of));book.sheets.forEach(s=>{s._sel=null;s._cx=null;s.fk=null});undoS=[];redoS=[];clip=null;chSel=null;book._dep=null;spRecalc(book,null);spChartsPlace(book);vers++;cfCache=null;ol.replaceChildren();showSheet(Math.min(book.active||0,book.sheets.length-1));renderTabs();ttl()}
+   filing=p;try{setBook(b)}finally{filing=null}file=p;dirty=false;ttl();try{recentAdd(p)}catch(x){}const l=(b.lost||[]).map(x=>x.t);if(l.length)lostAt=p;say('Opened '+p.at(-1)+(l.length?'. Not shown here: '+l.join('; '):''))}catch(err){console.warn(err);info('Open',`<b>${offEsc(p.at(-1))}</b> could not be opened: ${offEsc(err.message||err)}`)}}
+ function setBook(b){lostAt=null;lostOk='';book=b;book.host=host;book._ar=b.sheets.some(s=>[...s.cells.values()].some(c=>c.of));book.sheets.forEach(s=>{s._sel=null;s._cx=null;s.fk=null});undoS=[];redoS=[];clip=null;chSel=null;book._dep=null;spRecalc(book,null);spChartsPlace(book);vers++;cfCache=null;ol.replaceChildren();showSheet(Math.min(book.active||0,book.sheets.length-1));renderTabs();ttl()}
  function confirmDiscard(next){if(!dirty)return next();dialog('SpreadsheetPro',`Save changes to <b>${offEsc(file?file.at(-1):'Book1')}</b>?`,[['Cancel'],["Don't save",()=>{dirty=false;next()}],['Save',()=>{doSave(false,next)},1]])}
  async function openDlg(){const p=await pickVfsFile('Open a spreadsheet',n=>/\.(RSHEET|XLSX|XLSM|ODS|CSV|TSV)$/i.test(n));if(!p)return;if(!dirty&&!file&&book.sheets.length==1&&!sh.cells.size)loadPath(p);else sheetApp(p)}
  /* an .xlsx about to be written: 1 when nothing of value goes missing, or the person says so; 0 cancelled; 'copy' or 'rsheet' */
@@ -2261,9 +2342,10 @@ function sheetApp(path,seedBook){
  async function doSave(as,then,name){let p=file;const e=p&&ext(p.at(-1));if(p&&e=='ODS'&&!as){p=await saveVfsDlg(p.at(-1).replace(/\.ODS$/i,'.XLSX'));if(!p)return}else if(!p||as){p=await saveVfsDlg(name||(file?file.at(-1).replace(/\.(CSV|TSV|ODS)$/i,'.XLSX').replace(/\.ODS$/i,'.XLSX'):'BOOK1.RSHEET'));if(!p)return}
   const E=ext(p.at(-1));if(!/^(RSHEET|XLSX|CSV|TSV)$/.test(E))p=[...p.slice(0,-1),p.at(-1)+'.RSHEET'];const E2=ext(p.at(-1));
   if(E2=='XLSX'){const a=await askLost(p),base=p.at(-1).replace(/\.[^.]*$/,'').slice(0,45);if(!a)return;if(a!=1)return doSave(true,then,a=='copy'?base+' - COPY.XLSX':base+'.RSHEET')}
+  /* saved under another name: CELL and INFO say that one in the file too */const moved=()=>{if(!file||pkey(p)!=pkey(file)){spRecalc(book,[]);vers++;redraw()}};filing=p;moved();
   try{if(E2=='XLSX'){const blob=await spToXlsx(book);vfsWrite(p,await offDataUrl(blob));if(lostAt&&pkey(lostAt)==pkey(p))lostAt=null}else if(E2=='CSV'||E2=='TSV'){if(book.sheets.length>1&&!as&&e!==E2){}vfsWrite(p,spToCSV(sh,E2=='TSV'?'\t':','));if(book.sheets.length>1)say('Only the sheet “'+sh.name+'” was saved: CSV holds one sheet')}else vfsWrite(p,spToJSON(book))}
-  catch(err){return info('Save','The file could not be saved: '+offEsc(err.message||err))}
-  file=p;dirty=false;ttl();autos.clear();try{recentAdd(p)}catch(x){}notify('Saved',pShow(p),{quiet:true});then&&then()}
+  catch(err){filing=null;moved();return info('Save','The file could not be saved: '+offEsc(err.message||err))}
+  filing=null;file=p;dirty=false;ttl();autos.clear();try{recentAdd(p)}catch(x){}notify('Saved',pShow(p),{quiet:true});then&&then()}
  async function importCSV(){const p=await pickVfsFile('Import a CSV file into a new sheet',n=>/\.(CSV|TSV|TXT)$/i.test(n));if(!p)return;const b=spFromCSV(String(node(p)),p.at(-1));const s=b.sheets[0];begin('Import');snapBook();s.id=book.nid++;s.name=uniqueName(s.name);book.sheets.push(s);commit();showSheet(book.sheets.length-1)}
  function exportCSV(){saveOut((file?file.at(-1).replace(/\.[^.]*$/,''):'Book1')+(book.sheets.length>1?'-'+sh.name:'')+'.csv',spToCSV(sh),'text/csv')}
  async function exportXlsx(){const a=await askLost(null);if(!a)return;if(a=='rsheet')return doSave(true,null,(file?file.at(-1).replace(/\.[^.]*$/,''):'BOOK1')+'.RSHEET');const blob=await spToXlsx(book);saveOut((file?file.at(-1).replace(/\.[^.]*$/,''):'Book1')+'.xlsx',blob,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}

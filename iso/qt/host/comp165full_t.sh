@@ -51,7 +51,8 @@ G=33aa66; B=ff00ff; DK=224466; SEE="960,540 60,900 1500,300 1000,1076"   # (the 
 go; w8 pwfield 400; typepw; w8 '[ "$(st user)" = Ann ] && grep -q "^hit vol" $D/state' 200; w8 '[ "$(st compositor)" = "1 ok" ]' 200; CP=$(comp); nap 3; xdotool mousemove 1700 500
 prog p1 $T/eye win 200 120 700 500 336699 900; nap 1; p0=$(kept p1); shot before; BAR_=$(px 1000 1076)
 # ---- drawn straight
-prog g $T/probe full $B $G 60 900; dir 1; nap 1; a=$(paints); w=$(woke); t=$(ticks $CP); nap 5; b=$(paints); u=$(woke); v=$(ticks $CP)
+# (not as the minute turns: the taskbar's clock behind the window then wakes it four times, with main's too)
+prog g $T/probe full $B $G 60 900; dir 1; early; nap 1; a=$(paints); w=$(woke); t=$(ticks $CP); nap 5; b=$(paints); u=$(woke); v=$(ticks $CP)
 ok "1. a full-screen window that draws 60 times a second is drawn straight: no picture of it is kept (one of another window is), nothing painted in 5 s, the compositor not woken ($((u - w)) times)" "$([ "$(cs direct)" = 1 ] && [ "$(kept g)" = 0 ] && [ "$p0" = 1 ] && [ $((b - a)) = 0 ] && [ $((u - w)) -le 3 ] && [ $((v - t)) -le 1 ] && [ "$(px 960 540) $(px 960 1070)" = "$G $G" ] && echo 1)" "direct $(cs direct) kept $(kept g) $p0, paints $a $b, woken $w $u, ticks $t $v, $(px 960 540) $(px 960 1070)"
 shot full-with; off; shot full-without; on; dir 1; nap 0.5; shot full-again
 ok "2. the same screen as without the compositor, also when that starts with the window there" "$([ "$(diff_ full-with full-without) $(diff_ full-again full-without)" = "0 0" ] && [ "$(cs direct)" = 1 ] && echo 1)" "$(diff_ full-with full-without) $(diff_ full-again full-without) direct $(cs direct)"
