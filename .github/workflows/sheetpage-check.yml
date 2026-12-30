@@ -49,6 +49,8 @@ jobs:
         run: node iso/qt/shell2/sprofr_t.js
       - name: Money (loans, payments on dates, depreciation), in the window and in files
         run: node iso/qt/shell2/sprofm_t.js
+      - name: More of maths, matrices, units and number systems, in the window and in files
+        run: node iso/qt/shell2/sprofn_t.js
       - name: links in cells and HYPERLINK, kept, made and opened
         run: node iso/qt/shell2/sprofh_t.js
       - name: charts in Excel files, both ways

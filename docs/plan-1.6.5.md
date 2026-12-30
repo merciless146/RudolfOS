@@ -1823,18 +1823,26 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      documented (here the later one); a line that fits exactly has `#NUM!` for F; `POISSON.DIST` with a mean above about 200 million is `#NUM!`. Not built, in no item: `CHISQ.DIST`, `F.DIST`, `GAMMA`, `BETA`, `WEIBULL`, `LOGNORM`, `HYPGEOM`,
      `NEGBINOM` and the inverses of `BINOM`, `CHISQ` and `F`; the owner may add them to item 8.
 7. **Money:** `IPMT`, `PPMT`, `CUMIPMT`, `CUMPRINC`, `XNPV`, `XIRR`, `MIRR`, `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `DB`, `DDB`, `SYD`, `VDB`, `DOLLARDE`.
-   - **Built 2026-12-29 (branch `sheet165-money`), waiting on the owner's merge.** All of them, and `DOLLARFR`, which undoes `DOLLARDE`: 298 names. `spreng_ref.py` has 2,116 new results: loans paid off month by month and depreciation taken
+   - **Done 2026-12-29 (#1662, merged).** All of them, and `DOLLARFR`, which undoes `DOLLARDE`: 298 names. `spreng_ref.py` has 2,116 new results: loans paid off month by month and depreciation taken
      year by year in exact fractions, rates found by halving with 60 digits, Microsoft's examples among them. LibreOffice agrees but where `spreng_lo.py` says why. `sprofm_t.js`: the window, `.RSHEET`, `.xlsx` both ways. In Excel itself, on Native and Lite: not tried.
    - **Mended with it, in 1.6.4 stable too, wrong numbers without a word:** `IRR` and `RATE` could give a rate below -100 % (`=IRR({-70000,12000,15000})`: -138.5 % for -44.4 %; `=RATE(12,-1000,1000)`: -191.5 % for 100.0 %), and `IRR` gave `#NUM!`
      for a large loss and 10 % for zeros alone. How: Newton's way from the guess as before; where that fails, the nearest place where the sign changes (`rateOf`).
    - Not as Excel, or not known: `XNPV` takes a rate below 0, where Excel is said to give `#NUM!` (mrexcel.com; Microsoft's page says nothing); `IRR` finds rates for which Excel wants a guess; Excel's `XIRR` can show 0 (2.98E-09) where it fails, not copied; a row
      without payment and date is passed over by both. Microsoft's pages give no errors for `DB`, `DDB`, `SYD` and `VDB`, and `IPMT`'s could not be read: which error those give is from general knowledge. Not built, in no item: `ISPMT`, `FVSCHEDULE` and those for bonds
      (`PRICE`, `YIELD`, `ACCRINT`, `DURATION`, the `COUP` and `TBILL` ones, `AMORLINC`); the owner may add them to item 8.
-   - **Next: item 8** (the rest, small).
 8. **The rest, small:** `SINH`, `COSH`, `TANH` and their inverses, `SEC`, `CSC`, `COT`; `COMBIN`, `COMBINA`, `PERMUT`, `FACTDOUBLE`, `MULTINOMIAL`, `SERIESSUM`,
    `SQRTPI`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `CEILING.PRECISE`, `ISO.CEILING`; `MMULT`, `MINVERSE`, `MDETERM`, `MUNIT`; `CONVERT`, `BASE`, `DECIMAL`,
    `BIN2DEC`, `DEC2BIN`, `HEX2DEC`, `DEC2HEX`, `BITAND`, `BITOR`, `ROMAN`, `ARABIC`, `ERF`, `ENCODEURL`; `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO`; the
    database ones (`DSUM`, `DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DVAR`).
+   - **8a. Built 2026-12-30 (branch `sheet165-maths`), waiting on the owner's merge:** all up to `ENCODEURL`, and what goes with them (`SECH`, `CSCH`, `COTH`, `ACOT`, `ACOTH`, `PERMUTATIONA`, `FLOOR.PRECISE`, `BITXOR`, the shifts, the octal ones,
+     `ERFC`): 357 names. `spreng_ref.py` has 5,944 new results, `spreng_lo.py` puts them to LibreOffice and says where it differs. `sprofn_t.js`: the window, `.RSHEET`, `.xlsx` both ways. In Excel itself, on Native and Lite: not tried.
+   - **Mended with it, in 1.6.4 stable too, wrong numbers without a word:** `CEILING`, `FLOOR`, `ROUNDUP`, `ROUNDDOWN` and `TRUNC` could be one step off for a number that needed no rounding
+     (`=FLOOR(1005.56,0.01)`: 1005.55; `=ROUNDUP(262260.71,2)`: 262260.72), `ROUND` for a large one that ends in 5; `CEILING.MATH` and `FLOOR.MATH` did not look at their third value.
+   - How: a matrix without an inverse is told by what rounding leaves (`solve`), so `MDETERM({1,2,3;4,5,6;7,8,9})` is 0 (Excel is known to show a number near 0 for such). `CONVERT`'s units come from what defines each and its results have 15 digits.
+   - Not as Excel, or not known: the pages for `ISO.CEILING`, `MULTINOMIAL`, `SERIESSUM`, `SQRTPI`, `ROMAN`, `PERMUTATIONA`, `SINH`, `TANH`, `ERFC`, `ENCODEURL` and half of the number systems could not be read, so their errors are from general knowledge.
+     `CONVERT`: Excel's own numbers for a few units (the electron volt, the atomic mass unit, mm of mercury) may differ in the last digits, and Microsoft's page shows 22.71741274 l for 6 gallons, where a US gallon of 231 cubic inches gives 22.71247070;
+     which units take a prefix is as in LibreOffice. `COMBINA` with more chosen than there are is `#NUM!` (Microsoft's page). `ARABIC` takes any row of the seven letters.
+   - **Next: 8b,** `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO` and the database ones.
 9. **Shown where people look:** Insert's list of functions, the hints while typing and SpreadsheetPro's help name the new ones by
    group; Blitzen's knowledge of them too. The page's SpreadsheetPro is the one people have on every desktop. The program being
    built for Native (`iso/sys/apps/sheetpro.c`) knows only a few functions so far and is not what Native opens: before it takes over
