@@ -456,6 +456,8 @@ beside_name() {
 	b=${T%.*}; e=${T##*.}; [ "$b" = "$T" ] || [ "${e#*/}" != "$e" ] && { b=$T; e=; }
 	i=1; while :; do T2="$b (from the old computer$([ $i -gt 1 ] && echo " $i"))${e:+.$e}"; [ -e "$T2" ] || [ -L "$T2" ] || break; same_file "$T2" "$1" "$2" && return 1; i=$((i + 1)); done; T=$T2
 }
+# P, the name a file has until it is whole: T.part, or a free one beside it (1.6.5: a T.part of the account's own, a browser's unfinished download, stays)
+part_name() { P=$T.part; i=1; while [ -e "$P" ] || [ -L "$P" ]; do P=$T.$i.part; i=$((i + 1)); done; }
 # (as the account's own Linux user: what it writes is the account's, and a link in its folder leads nowhere it could
 # not write itself)
 import_main() {
@@ -471,7 +473,7 @@ import_main() {
 	mkdir -p "$HOME_/.rudolf"; LOG=$HOME_/.rudolf/bring-imported.txt; : > "$LOG"; : > "$W/bad"
 	DN=0; DB=0; SAME=0; [ -n "$ST" ] && rm -f "$ST/stop" 2>/dev/null
 	while IFS= read -r L; do
-		[ -e "$ST/stop" ] && { echo "Stopped: $DN of $TN files brought in."; break; }
+		[ -e "$ST/stop" ] && { echo "Stopped: $DN of $TN files brought in."; exit 130; }   # (1.6.5: said, never taken for all of it)
 		H=${L%%  *}; r=${L#*  }; Z=${r%%  *}; r=${r#*  }
 		k=${r#"$PD"/}; key=${k%%/*}; rest=${k#*/}
 		case "$key" in Desktop|Documents|Downloads|Music|Pictures|Videos) top=$key;; Other) top="Documents/From the old computer";; *) continue;; esac
@@ -482,9 +484,10 @@ import_main() {
 			if [ -f "$T" ] && [ ! -L "$T" ] && [ "$(stat -c %s "$T")" = "$Z" ] && [ "$(sha256sum < "$T" | cut -c1-64)" = "$H" ]; then SAME=$((SAME + 1)); DN=$((DN + 1)); continue; fi
 			beside_name "$S" "$Z" || { SAME=$((SAME + 1)); DN=$((DN + 1)); continue; }
 		fi
-		H2=$(cat -- "$S" | tee "$T.part" | sha256sum | cut -c1-64)
-		if [ "$H2" != "$H" ] || [ "$(stat -c %s "$T.part" 2>/dev/null)" != "$Z" ]; then rm -f "$T.part"; printf '%s (changed on the drive: its SHA-256 differs)\n' "$rest" >> "$W/bad"; DN=$((DN + 1)); continue; fi
-		mv -f "$T.part" "$T"; touch -r "$S" "$T" 2>/dev/null
+		part_name; H2=$(cat -- "$S" | tee "$P" | sha256sum | cut -c1-64)
+		if [ "$H2" != "$H" ] || [ "$(stat -c %s "$P" 2>/dev/null)" != "$Z" ]; then rm -f "$P"; printf '%s (changed on the drive: its SHA-256 differs)\n' "$rest" >> "$W/bad"; DN=$((DN + 1)); continue; fi
+		if [ -e "$T" ] || [ -L "$T" ]; then beside_name "$S" "$Z" || { rm -f "$P"; SAME=$((SAME + 1)); DN=$((DN + 1)); continue; }; fi   # (made by a program meanwhile)
+		mv -f "$P" "$T"; touch -r "$S" "$T" 2>/dev/null
 		printf '%s\n' "${T#"$HOME_"/}" >> "$LOG"
 		DN=$((DN + 1)); DB=$(awk -v a="$DB" -v b="$Z" 'BEGIN{printf "%.0f", a+b}')
 		if [ $((DN % 25)) = 0 ] || [ "$Z" -ge 20000000 ]; then echo "PROGRESS $DN $TN $DB $TB"; echo "  $rest"; fi
@@ -540,13 +543,15 @@ take_main() {
 		if [ -e "$T" ] || [ -L "$T" ]; then
 			if same_file "$T" "$S" "$Z" || ! beside_name "$S" "$Z"; then SAME=$((SAME + 1)); continue; fi
 		fi
+		part_name
 		# (a large file in pieces of 64 MB, so that Stop stops it in the middle)
-		if [ "$Z" -lt 67108864 ]; then cat -- "$S" > "$T.part" 2>/dev/null
+		if [ "$Z" -lt 67108864 ]; then cat -- "$S" > "$P" 2>/dev/null
 		else i=0; while [ $((i * 67108864)) -lt "$Z" ]; do dd if="$S" bs=1048576 skip=$((i * 64)) count=64 2>/dev/null || break; [ -e "$ST/stop" ] && break; i=$((i + 1))
-			echo "PROGRESS $((DN - 1)) $TN $(awk -v a="$DB" -v b="$i" -v z="$Z" 'BEGIN{b*=67108864; printf "%.0f", a+(b>z?z:b)}') $TB" >&3; done > "$T.part" 2>/dev/null; fi 3>&1
-		[ -e "$ST/stop" ] && { rm -f "$T.part"; STOP=1; break; }
-		if [ "$(stat -c %s "$T.part" 2>/dev/null)" != "$Z" ]; then rm -f "$T.part"; printf '%s\n' "$R" >> "$W/bad"; continue; fi
-		mv -f "$T.part" "$T" || { rm -f "$T.part"; printf '%s\n' "$R" >> "$W/bad"; continue; }; touch -r "$S" "$T" 2>/dev/null
+			echo "PROGRESS $((DN - 1)) $TN $(awk -v a="$DB" -v b="$i" -v z="$Z" 'BEGIN{b*=67108864; printf "%.0f", a+(b>z?z:b)}') $TB" >&3; done > "$P" 2>/dev/null; fi 3>&1
+		[ -e "$ST/stop" ] && { rm -f "$P"; STOP=1; break; }
+		if [ "$(stat -c %s "$P" 2>/dev/null)" != "$Z" ]; then rm -f "$P"; printf '%s\n' "$R" >> "$W/bad"; continue; fi
+		if [ -e "$T" ] || [ -L "$T" ]; then beside_name "$S" "$Z" || { rm -f "$P"; SAME=$((SAME + 1)); continue; }; fi   # (made by a program meanwhile)
+		mv -f "$P" "$T" || { rm -f "$P"; printf '%s\n' "$R" >> "$W/bad"; continue; }; touch -r "$S" "$T" 2>/dev/null
 		printf '%s\n' "${T#"$HOME_"/}" >> "$LOG"
 		DB=$(awk -v a="$DB" -v b="$Z" 'BEGIN{printf "%.0f", a+b}')
 		if [ $((DN % 25)) = 0 ] || [ "$Z" -ge 20000000 ]; then echo "PROGRESS $DN $TN $DB $TB"; fi
