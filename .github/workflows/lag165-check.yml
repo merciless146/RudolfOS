@@ -7,7 +7,7 @@ name: Input delay
 #     And poll165_t.sh (Part 6, item 4): nothing waits when rudolfd is slow, or not there; once165_t.sh, its second half: the pop-ups;
 #     and first165_t.sh and deskprio57_t.sh (item 6): the desktop before background work, on the runner's own kernel;
 #   - drag: drag165_t.sh (Part 6, item 3): the windows' shadows the same points as made anew each time, there while a window is dragged, and what a step costs; then main's rudolf-native beside this one;
-#   - rt (only when started by hand with "rt" ticked): the compositor real-time against as it is, with the processors taken (item 6; measured and left out);
+#   - rt (only when started by hand with part "rt"): the compositor real-time against as it is, with the processors taken (item 6; measured and left out);
 #   - late: with the compositor (Part 6, item 2): late165_t.sh, when it paints; then main's rudolf-native and this one in turns with it on, on a screen refreshed 59.94 times a
 #     second (Xorg's dummy driver with fixtures/vbldrv.c) and on Xvfb, and this one without it;
 #   - qemu: lag165_q.py on the newest beta's native desktop with this tree's rudolf-native in its place (lag165-qemu*.json): the seven cases;
@@ -17,7 +17,7 @@ name: Input delay
 on:
   workflow_dispatch:
     inputs:
-      rt: {description: 'only the compositor real-time against as it is (about an hour)', type: boolean, default: false}
+      part: {description: 'rt: only the compositor real-time against as it is (about an hour)', type: choice, options: [all, rt], default: all}
   push:
     branches: ['lag165-*']
     paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/drag165_t.sh', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
@@ -30,7 +30,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
-    if: github.event.action != 'closed' && !inputs.rt
+    if: github.event.action != 'closed' && inputs.part != 'rt'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
@@ -80,7 +80,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: lag165-host, retention-days: 30, path: "lag165-host*.json\nhost*.txt"}
   drag:
-    if: github.event.action != 'closed' && !inputs.rt
+    if: github.event.action != 'closed' && inputs.part != 'rt'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -103,7 +103,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: lag165-drag, retention-days: 30, path: "drag*.txt\ndrag*.num\ndragpics/*.png"}
   rt:
-    if: github.event.action != 'closed' && github.event_name == 'workflow_dispatch' && inputs.rt
+    if: github.event.action != 'closed' && github.event_name == 'workflow_dispatch' && inputs.part == 'rt'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -119,7 +119,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: lag165-rt, retention-days: 30, path: "rt.txt\nrt.json"}
   late:
-    if: github.event.action != 'closed' && !inputs.rt
+    if: github.event.action != 'closed' && inputs.part != 'rt'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -146,7 +146,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: lag165-late, retention-days: 30, path: "late*.json\nlate*.txt\nlate*.comp"}
   qemu:
-    if: github.event.action != 'closed' && !inputs.rt
+    if: github.event.action != 'closed' && inputs.part != 'rt'
     runs-on: ubuntu-24.04
     strategy: {fail-fast: false, matrix: {part: [delay, rudolfd, once, first]}}
     timeout-minutes: 150
