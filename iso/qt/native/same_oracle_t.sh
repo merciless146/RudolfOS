@@ -173,6 +173,8 @@ run() {
 	: > $OUT/$E-did.txt; : > $OUT/$E-titles.txt
 	sets '{}'; geo
 	# ---- looks
+	# (the address box has the keyboard on both by then, and a blue ring for it: seldom, on a busy computer, not yet after the 3 s: "toolbar: 8.23 % differ")
+	w8 '[ "$(ow "W.body.querySelector(\".ad\").matches(\":focus\")")" = true ]' 40
 	snap home 3
 	ad=$(mid address); click $ad; xdotool type --delay 20 "http://127.0.0.1:8333/"; xdotool key Return
 	w8 '[ "$(evp $PORT http://127.0.0.1:8333/ "document.title" one)" = "\"Test site\"" ]' 60; snap site 3
