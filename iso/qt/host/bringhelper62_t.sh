@@ -52,6 +52,8 @@ r=; for a in "uOTHER999 nvme0n1p3" "uGONE0000 nvme0n1p3" "guest nvme0n1p3" "uABC
 ok "13. ...only for the account signed in, only a partition open under the drives' folder, not a link, not a path" "$([ "$r" = 2020202020202020 ] && echo 1)" "$r"
 r=$(DR bring-take uABCdef12 nvme0n1p3 ../Bob Documents)$(DR bring-take uABCdef12 nvme0n1p3 Ann 'Documents;id')$(DR bring-take uABCdef12 nvme0n1p3 Ann '')$(DR bring-take uABCdef12 nvme0n1p3 Ann)$(DR bring-take uOTHER999 nvme0n1p3 Ann Documents)
 ok "14. ...a person's name with a slash, folders that are not some, none, another account: refused" "$([ "$r" = 22222 ] && echo 1)" "$r"
+: > $T/run/bring/stop; r=$(DR bring-look uABCdef12 nvme0n1p3); [ -e $T/run/bring/stop ] && r=${r}kept; r2=$(DR bring-import uABCdef12 "$DST" Ann)
+ok "15. bring-import: a stop from before is taken away first too (its script, as the account's user, cannot: it would bring in nothing); bring-look leaves it" "$([ "$r" = 0kept ] && [ $r2 = 0 ] && [ ! -e $T/run/bring/stop ] && echo 1)" "$r $r2 $(ls $T/run/bring)"
 r=$(DR bring-nothing); r2=$(DR bring-scan nvme0n1 --sha=$(printf '%064d' 0))
 ok "11. an unknown Bring your files action, and a checksum, refused" "$([ $r = 2 ] && [ $r2 = 2 ] && echo 1)" "$r $r2"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

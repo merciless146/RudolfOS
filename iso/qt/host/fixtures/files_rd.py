@@ -11,8 +11,8 @@
 # The home is DIR/dh/ACCOUNT on the disk, with "virtual" folders over it (DIR/filesrd, JSON: {"virtual": {"Project": {"files": 238334,
 # "per": 500}}}: a folder of that many files, "per" to a sub-folder, or all in it with per 0, never written to the disk), so a very large
 # home costs the test nothing. DIR/filesrd {"locked": true}: 423, the account's folder is locked;
-# {"cut": true}: the answer ends in the middle. GPL-2.0-or-later.
-import json, os, re
+# {"cut": true}: the answer ends in the middle; {"slow": {"Documents": 1.5}}: home/list and home/stat of that path answer that many seconds later. GPL-2.0-or-later.
+import json, os, re, time
 from urllib.parse import parse_qs as _pq
 def parse_qs(q, **k): return _pq(q, errors='surrogateescape', **k)
 FIRST = ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Games', 'Drive C', 'Programs']
@@ -96,6 +96,7 @@ class Files:
         if w in ('home/tree', 'home/list', 'home/stat'):
             acct = re.sub(r'[^A-Za-z0-9-]', '', q1(q, 'acct')); rel = q1(q, 'path'); part = q1(q, 'part')
             if not acct: return 400, {'ok': False, 'error': 'bad account'}
+            if rel in (spec.get('slow') or {}): time.sleep(spec['slow'][rel])
             if spec.get('locked'): return 423, {'ok': False, 'error': "the account's folder is locked"}
             if rel.startswith('/') or any(x in ('', '.', '..') for x in rel.split('/')) and rel: return 400, {'ok': False, 'error': 'bad path'}
             if part not in ('', 'first', 'rest') or part and rel: return 400, {'ok': False, 'error': "part is first or rest, of the whole folder's tree"}

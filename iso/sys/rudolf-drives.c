@@ -367,14 +367,14 @@ static int bring_action(const char *op, char **a, int n)
 			if (snprintf(mp, sizeof mp, "%s%s", m, a[1]) >= (int)sizeof mp || !realpath(mp, rp) || strcmp(rp, mp)) return refuse("a partition that is not open", a[1]);
 			if (take && !bring_person_ok(a[2])) return refuse("a person's name that is not one", a[2]);
 			if (take && (!*a[3] || strlen(a[3]) > 80 || strspn(a[3], "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz,") != strlen(a[3]))) return refuse("folders that are not some", a[3]);
-			/* (a stop from before is not this one's: only root can take it away) */
-			char st[PATH_MAX]; snprintf(st, sizeof st, "%s/bring/stop", RUNDIR); if (take) unlink(st);
 			if (take) rr_health("files", "Bring your files: files on %s are being brought into the account %s", a[1], a[0]);
 		}
 		/* the copy: a folder under the drives' folder, in Bring your files' folder, with no link on the way */
 		else if (strlen(a[1]) >= PATH_MAX - 1 || strncmp(a[1], m, strlen(m)) || !strstr(a[1], BRING_TOP) || strchr(a[1], '\n') || !realpath(a[1], rp) || strcmp(rp, a[1]))
 			return refuse("a copy that is not one on a drive", a[1]);
 		if (!look && !take && !bring_person_ok(a[2])) return refuse("a person's folder that is not one", a[2]);
+		/* (a stop from before is not this one's, and only root can take it away: the script, as the account's user, cannot) */
+		char st[PATH_MAX]; snprintf(st, sizeof st, "%s/bring/stop", RUNDIR); if (!look) unlink(st);
 		char home[PATH_MAX]; snprintf(home, sizeof home, "%s/%s", HOMEROOT, a[0]);
 		char path[PATH_MAX]; snprintf(path, sizeof path, "%s/bringfiles.sh", LIB);
 		if (setgroups(0, NULL) || setgid(uid) || setuid(uid) || !getuid()) { fprintf(stderr, "could not become the account's user\n"); return 1; }

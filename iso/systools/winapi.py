@@ -277,6 +277,7 @@ PAGE_VAR_SITES = {
     ('cloud64.js', "fetch('/api/'+p"): 'clReq itself (WRAP: its callers\' cloud/... strings are read)',
     ('trash64.js', "fetch('/api/'+p"): 'trdReq itself (WRAP: its callers\' trash/... strings are read)',
     ('fde64.js', 'rd(test'): "fdeKeySteps' recovery-key check: its callers pass install/recovery-test?... (Install here, fde64.js; Install beside, beside63.js), in WINAPI_PAGE",
+    ('bring62.js', 'rdPost(url'): "brBring: bring/import (brImport; oobe65.js's oo65Bring, from a USB copy) or bring/take (oo65Bring, from Windows), its three callers' strings (reviewed 2026-12-30)",
     ('core25.js', 'rd(p'): "rdPost's own body: rdPost(p, body) is read as rd's (WRAP)",
     ('core25.js', "rd(wait?'events/wait':'events'"): 'events, events/wait (PAGE_DYNAMIC)',
     ('core25.js', "fetch('/api/'+path"): "rd itself (WRAP: every rd('...') is read)",
