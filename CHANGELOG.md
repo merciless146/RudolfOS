@@ -68,6 +68,11 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **The native File Explorer shows hidden files as the page does** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet: the native desktop's File Explorer is still the page's). Ctrl+H and a row of its two menus, kept
+  where the page keeps it (`bd95xhid`), off at first: the names with a dot and the links among the others in every order, view and group, dimmed, 🔒 on what stays locked, 🔗 and ⛔ on links; asked for one folder at a time (`fs/list?all=1`) and never of
+  `home/...`. A hidden folder, and what a link leads to outside the home, open as places on the disk (new `files_disk.c`): their own table, the line above it, the address, Up, Back and Forward, the sidebar's and the address's lists; that pane is the drives'
+  first piece. A folder too large to be listed whole says so above its files. To look at only: opening a hidden file, copying, renaming and deleting come with the next step. Two requests more on its list, `fs/list` and `fs/places`, both among what the
+  owner allowed on 2026-12-24. `files164_t.sh`: a new group `hidden` (24 checks, each step taken in the page too) and up to eight new views in each of five looks. Not yet: the address typed, the search, tabs, Split, and all that changes a file.
 - **The native File Explorer's list does what the page's does** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet: the native desktop's File Explorer is still the page's). The list in groups by type, date or size, folded by the mouse or the
   keyboard (`bd95xgrp`, new `files_group.c`); a column sized by its edge, or fitted by a double click (`bd95xcol`), and a list wider than its pane scrolled sideways; every key of the page's list (ranges, going without choosing, letters typed), F6 to the
   places at the left, whose tree goes by the arrows; the menu of an empty place. Each is kept where the page keeps it, and `mkfiles.py` stops the build when the page's own rules for them change. No new request to rudolfd.
