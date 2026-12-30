@@ -2487,7 +2487,8 @@ All three engines. It builds on 1.6.3's Part 29 (the workspace buttons, their me
 4. **The tabs' order.** Along the taskbar, whichever side it is on: the fault at the sides is fixed in the page first. Then the same in Native. The other tabs make room while one is dragged. A tab on its way to a workspace's button or off the taskbar no longer
    changes places with those it passes: its place changes only when it is let go on the taskbar. The order lasts until sign-out, as today. Pinned apps stay where they are (not in the notes).
 5. **The square.** A tab pulled off the taskbar (12 px past its edge) becomes a square of the taskbar's height with the app's icon, under the pointer; its place on the taskbar closes. Back over the taskbar it is a tab again, at the place under the pointer. Let go:
-   on the taskbar, a tab there; on a workspace's button or preview, item 3; at an edge or a corner, item 6; **anywhere else, back to where it was and nothing changes**. Escape does the same. A tab of several windows shows their number on the square.
+   on the taskbar, a tab there; on a workspace's button or preview, item 3; at an edge or a corner, item 6; **anywhere else on the desktop, the program's window opens there at its normal size** (the owner, 2026-12-30: "The program expands to normal window size"):
+   its title bar under the pointer, kept whole on the screen. A minimized window is restored by it, a maximized one or a tile becomes its own size, one already at its normal size moves there; it comes to the front, and its tab goes back to its place. Escape puts the tab back and changes nothing. A tab of several windows shows their number on the square.
 6. **Tiles.** Where the pointer is when it is let go decides, not where the window is:
 
    | Let go at | The window takes |
@@ -2511,6 +2512,7 @@ All three engines. It builds on 1.6.3's Part 29 (the workspace buttons, their me
    | into another workspace | the window goes into that workspace's preview, or its button when no preview is open; to a workspace on another monitor it opens there |
    | into a tile, and back | from where it is to the tile, as maximizing does |
    | a tab to a square, and back | it shortens and lengthens in 120 ms |
+   | a square let go over the desktop | the window grows out of the square to its normal size, as opening does |
    | tabs making room; the previews opening and closing | they slide; as the taskbar's pop-ups |
 
    Three new kinds in `litepoint60.js` and in `iso/sys/litepoint.h`, from the same numbers (`litepoint60_t.js` compares the two). Native draws Fade and Zoom only with its compositor on; without it, LitePoint, as for every other effect. Showing another workspace stays without an effect: the notes speak of items moving.
@@ -2526,11 +2528,11 @@ Vivobook and the Dell, two monitors, a touch screen.
 
 **Breaks:** three things people may be used to: a window pushed past an edge becomes a tile (unticking the setting brings it back), a closed workspace has no preview, and a maximized window's title bar can be dragged. All three go into the CHANGELOG's short list. Nothing saved is changed or lost.
 
-**For the owner; each is built as written here unless told otherwise:**
-- **The top edge** gives the top half, as the notes say. In Windows it maximizes; here a double-click on the title bar and Super+Up do.
-- **A square let go over the open desktop** goes back to the taskbar (the notes do not say).
-- **The priority border** follows the colour chosen for the button, red unless changed.
-- **Not in the notes, and built only at the owner's yes: tiles without a mouse**, Super+Left and Super+Right (both free today) and "Tile" in the window's menu, for people who cannot drag.
+**Decided by the owner, 2026-12-30:**
+- **The top edge** gives the top half ("Yes"). A double-click on the title bar and Super+Up maximize, as today.
+- **A square let go over the open desktop** opens the window there at its normal size (item 5).
+- **The priority border** follows the colour chosen for the button, red unless changed ("Yes").
+- **Tiles without a mouse** (Super+Left and Super+Right, "Tile" in the window's menu): "No, but possibly later". Not built in this part; the two shortcuts are left free for it.
 - **Left out:** offering other windows for the free half, and resizing two tiles together by the line between them.
 
 ## The order
