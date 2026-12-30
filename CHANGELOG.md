@@ -68,6 +68,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **With the native desktop's own compositor, the magnifier costs nothing while nothing changes, and follows the pointer at each refresh** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's fifth pull request, its last part; iso/sys/native-comp.inc `nc_mag_paint`, rudolf-native.c `mag_self`).
+  The compositor stays off until an account ticks it. With it on, the magnifier is the finished picture drawn larger round the pointer, only where something seen in it changes, instead of every window drawn again 20 times a second: a still screen takes 0 to 0.1 % of a processor instead of 97 (60 without
+  the compositor). If the compositor ends meanwhile, the desktop's own magnifier takes over. Locked, it shows the lock screen and nothing else. `comp165mag_t.sh` (17 checks), four guards taken out in `comp165_out.sh 7`.
+  Mended on the way, with and without the compositor: another zoom chosen in Settings while the magnifier is on is taken at once, as in Chromium mode; before, only after turning it off and on.
 - **The native File Explorer shows hidden files as the page does** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet: the native desktop's File Explorer is still the page's). Ctrl+H and a row of its two menus, kept
   where the page keeps it (`bd95xhid`), off at first: the names with a dot and the links among the others in every order, view and group, dimmed, 🔒 on what stays locked, 🔗 and ⛔ on links; asked for one folder at a time (`fs/list?all=1`) and never of
   `home/...`. A hidden folder, and what a link leads to outside the home, open as places on the disk (new `files_disk.c`): their own table, the line above it, the address, Up, Back and Forward, the sidebar's and the address's lists; that pane is the drives'

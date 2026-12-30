@@ -1,9 +1,9 @@
 #!/bin/sh
-# 1.6.5 (docs/plan-1.6.5.md Part 11): comp165_t.sh, comp165full_t.sh, comp165pop_t.sh, comp165shadow_t.sh and comp165ov_t.sh shown to notice: guards of native-comp.inc taken out of a copy of this tree's sources, and the
-# checks that must then fail do. Some copies, so that nothing taken out hides another.   sh comp165_out.sh [1|2|3|4|5|6]   (3: comp165full_t.sh, 4: comp165pop_t.sh, 5: comp165shadow_t.sh, 6: comp165ov_t.sh)   GPL-2.0-or-later.
+# 1.6.5 (docs/plan-1.6.5.md Part 11): comp165_t.sh, comp165full_t.sh, comp165pop_t.sh, comp165shadow_t.sh, comp165ov_t.sh and comp165mag_t.sh shown to notice: guards of native-comp.inc taken out of a copy of this tree's sources, and the
+# checks that must then fail do. Some copies, so that nothing taken out hides another.   sh comp165_out.sh [1|2|3|4|5|6|7]   (3: comp165full_t.sh, 4: comp165pop_t.sh, 5: comp165shadow_t.sh, 6: comp165ov_t.sh, 7: comp165mag_t.sh)   GPL-2.0-or-later.
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/comp165out.XXXXXX) || exit 1; trap 'rm -rf "${T:?}"' EXIT; R=0
 out() {
-	n=$1; shift; t=comp165_t.sh; [ $n -lt 3 ] || t=comp165full_t.sh; [ $n -lt 5 ] || t=comp165pop_t.sh; [ $n -lt 7 ] || t=comp165shadow_t.sh; [ $n -lt 9 ] || t=comp165ov_t.sh; mkdir $T/$n && cp -r $HERE/../../sys $T/$n/ && python3 - $T/$n/sys/native-comp.inc $n <<'PY' || { echo "FAIL $n: a guard is not where it was"; R=1; return; }
+	n=$1; shift; t=comp165_t.sh; [ $n -lt 3 ] || t=comp165full_t.sh; [ $n -lt 5 ] || t=comp165pop_t.sh; [ $n -lt 7 ] || t=comp165shadow_t.sh; [ $n -lt 9 ] || t=comp165ov_t.sh; [ $n -lt 11 ] || t=comp165mag_t.sh; mkdir $T/$n && cp -r $HERE/../../sys $T/$n/ && python3 - $T/$n/sys/native-comp.inc $n <<'PY' || { echo "FAIL $n: a guard is not where it was"; R=1; return; }
 import sys
 p, n = sys.argv[1:]; s = open(p).read()
 def out(a, b):
@@ -21,7 +21,7 @@ elif n == '3':
     out('if (own && !q->argb) for', 'if (1) for'); out('return ok && area <= (long)m.width * m.height / 4;', 'return ok;')   # whatever lies over it
 elif n == '5':
     out('int lk = nc_said(), held = nc_held();', 'int lk = nc_said(), held = 0;')                                  # one pop-up for another: painted between
-    out('on = v && CS_ON && CG_SH->took && !(over && NC_NF);', 'on = v && CS_ON && CG_SH->took;')                 # over a game too
+    out('on = v && CS_ON && CG_SH->took && !(over && NC_NF && !MAG_ON);', 'on = v && CS_ON && CG_SH->took;')                 # over a game too
 elif n == '6':
     out('if (comp_up(MENU)) menu_hide(); if (comp_up(CMWIN)) cm_close(); if (comp_up(FLWIN)) fl_close();', '')     # they stay when it has ended
     out('if (k && !NC_AGAIN) g_timeout_add', 'if (0) g_timeout_add')                                              # and a dialog does not come again
@@ -39,6 +39,12 @@ elif n == '10':
     out('ov_plain();', '')                                                                                        # the overview is not drawn by the desktop once the compositor has ended
     out('cairo_region_subtract(a, low); cairo_region_intersect(b, low);', '')                                     # round corners cut twice
     out('nc_dirt_thumbs(p, NULL);', '')                                                                           # one that closes stays there
+elif n == '11':
+    out('if (NLOCK || NMG.z || !p', 'if (NLOCK || !p')                                                          # a full-screen window drawn straight, beside the magnifier
+    out('cairo_region_subtract(NLEFT, g); cairo_region_destroy(g);', 'cairo_region_destroy(g); cairo_region_destroy(NLEFT); NLEFT = cairo_region_create();')   # what changed out of sight forgotten
+elif n == '12':
+    out('if (MAG_ON && !MAG_SELF) mag_self(1);', '')                                                              # nobody magnifies once the compositor has ended
+    out('if (NMOVE) { NMOVE = 0; nc_follow(1); }', 'NMOVE = 0;')                                                  # the pointer's moves not asked for
 elif n == '4':
     out('nc_let_go(p); NC_REQ(X_COMP, 3, p->id, 1); p->direct = 1;', 'nc_let_go(p); p->direct = 1;')              # left out, and not given back to the X server
     out('if (p->dmg) NC_REQ(X_DMG, 2, p->dmg); p->dmg = 0; p->hurt = 0;', '')                                     # its changes still told
@@ -57,4 +63,5 @@ w=$1; want() { [ -z "$w" ] || [ "$w" = $1 ]; }
 ! want 4 || { out 5 5 6 12; out 6 8 9 11; }
 ! want 5 || { out 7 6 7 9; out 8 2 3 14 $([ "$(id -u)" = 0 ] && [ -f /usr/lib/xorg/modules/drivers/dummy_drv.so ] && echo 15); }
 ! want 6 || { out 9 2 4 7 11; out 10 13 14; }
+! want 7 || { out 11 7 10; out 12 2 3 5 12; }
 exit $R
