@@ -345,6 +345,7 @@ LAG165_VBL=59.94 sh lag165_t.sh`. Milliseconds, the median of the turns' medians
 | | real-time | 19.7 (14.9-26.4) | 56.4 (50.0-59.9) | 10.7 (10.4-13.1) | 11.7 (10.5-13.5) | 59.9-60.0; 1 |
 | | and the X server | 19.6 (18.4-24.1) | 51.5 (50.1-56.7) | 10.9 (10.1-12.0) | 9.8 (9.6-10.2) | 59.9-60.0; 0 |
 
+- **Once more on one of GitHub's machines** (run 52778122148, `cpu` and `pages`, four turns): the same. With `pages`, as it is and real-time: a letter 20.6 (18.5-21.9) and 20.1 (19.0-22.4), the Start menu 54.9 (53.5-56.1) and 55.7 (52.6-57.1), a drag 12.6 (9.3-14.1) and 11.2 (10.9-11.9); pictures 59.6 to 60.0 a second and 59.8 to 59.9, 3 and 4 of 2400 late.
 - **Left out: the real-time slice.** Nothing a person does is on the screen sooner by more than its spread, with any load. At -5 the compositor already paints 59.5 to 60 of 60 pictures a second with every processor taken; six fewer in 2400 would come late
   beside pages that compute, and none fewer beside other programs. What little there is to gain is the X server's, which the plan does not give it (a fault in it at that priority could hold the whole computer). With this, item 6 is finished.
 
@@ -361,6 +362,7 @@ Now one small picture serves all windows (its edges drawn as long as each needs)
 | for a step of a new size, ms | 8.6-9.0 | **3.1-3.5** |
 | 1000 moves, one a millisecond (a gaming mouse), sizing: how long after the last the window has that size, ms | 1087 | **9** |
 
+- **On one of GitHub's machines** (run 52778059642, main and this the same way): a step of a drag 15.8 to 16.0 ms, now 1.2 to 1.3; of a new size 8.0 to 8.3, now 1.7 to 2.0; after 1000 moves 569 ms behind, now 7.
 - 16 ms is a whole refresh: with several windows open the desktop could not keep up with a drag at 60 a second, and now it can.
 - **With one window open too:** the seven cases, main and this in turns (Xvfb, 48 inputs a case each time; medians, ms, both turns): the desktop behind a dragged window 5.2 and 4.5, now **1.6 and 1.7**; the drag itself 2.1 and 2.6 (its rounds 0.7 to 3.6 apart), now 1.6 and 1.6 (1.6 to 1.7).
   The others are the same: the Start menu 38.9, 38.1 and 38.5, 38.1; a letter 7.1, 7.2 and 7.8, 7.1; a click on an icon 9.9, 9.7 and 11.7, 9.8 (the 11.7 and 7.8 are of one turn, during which other work ran on that machine).
