@@ -39,6 +39,9 @@ def contrast(r):
     if not (r and s1): return None
     v = [sum(px(s1, int(r[0] + x), int(r[1] + r[3] / 2))[:3]) for x in range(int(r[2] * .2), int(r[2] * .8), 3)]; return max(v) - min(v)
 c = contrast(b.get('hint'))
+# (a busy machine may paint the window later than half a second after it opened: it stays open, and is looked at again until it is there, 10 s at most)
+end = time.time() + 10
+while 'done' in RES and (c is None or c <= 150) and time.time() < end and p.poll() is None: time.sleep(0.4); s1 = shot('phone164-lite.png'); c = contrast(b.get('hint'))
 ok('15. the window of a phone that asks first says, on the screen, to choose Allow on it', b.get('text') == 'Unlock Pixel 8 and choose Allow (or Trust) on its screen: its files show here then.' and c is not None and c > 150, {'box': b, 'contrast': c})
 ok('no page errors', not P.errors and 'error' not in RES, P.errors or RES.get('error'))
 P.stop(); sys.exit(ok.end())
