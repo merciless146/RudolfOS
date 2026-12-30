@@ -975,6 +975,7 @@ static char *space_said(void)
 	if (!SPC_Q && (!SPC_AT || g_get_monotonic_time() - SPC_AT >= 20 * G_USEC_PER_SEC)) { SPC_Q = 1; g_thread_unref(g_thread_new("space", space_run, NULL)); }
 	if (SPC.t <= 0) return g_strdup(""); char *a = fmt_b(SPC.f), *b = fmt_b(SPC.t), *r = g_strdup_printf(" · %s free of %s", a, b); g_free(a); g_free(b); return r;
 }
+static guint STATE_ID; static int UNDRAWN, STATE_LATE;   /* (asked to be drawn and not yet: what could be pressed is not known until then, so the state waits for it, 3 s at most) */
 static gboolean draw(GtkWidget *wd, cairo_t *cr, gpointer u)
 {
 	(void)u; gint64 t0 = g_get_monotonic_time(); double Wd = gtk_widget_get_allocated_width(wd), Hd = gtk_widget_get_allocated_height(wd), b = B(), y = 0; g_array_set_size(HITS, 0); static double z; static char fam[96]; if (z != RUI.z || strcmp(fam, RUI.family)) { z = RUI.z; snprintf(fam, sizeof fam, "%s", RUI.family); view_reset(); if (CW) g_hash_table_remove_all(CW); if (FM) g_hash_table_remove_all(FM); }
@@ -1016,15 +1017,14 @@ static gboolean draw(GtkWidget *wd, cairo_t *cr, gpointer u)
 	if (VIEW && F) size_draw(cr, Wd - Z(XZ_AT[0] + XZ_AT[2]), y + Z(XZ_AT[1]));
 	if (SEE && F && !BUSY) { SEE = 0; int i = key_at(); if (i >= 0) { double was = SY; row_see(i); if (SY != was) redraw(); } }
 	T_DRAW = (g_get_monotonic_time() - t0) / 1000.0; if (T_GO && !BUSY) { T_SHOWN = (g_get_monotonic_time() - T_GO) / 1000.0; T_GO = 0; }
-	{ static double w, h; if (w != Wd || h != Hd) { w = Wd; h = Hd; state_soon(); } }   /* (another size of the window: drawn without anyone asking) */
+	UNDRAWN = 0; { static double w, h; if (w != Wd || h != Hd) { w = Wd; h = Hd; state_soon(); } }   /* (another size of the window: drawn without anyone asking) */
 	return TRUE;
 }
 
 /* ------------------------------------------------------------------ the tests' state */
-static guint STATE_ID;
 static gboolean state_go(gpointer d)
 {
-	(void)d; STATE_ID = 0; const char *f = getenv("RUDOLF_FILES_STATE"); if (!f || !gtk_widget_get_window(W->win)) return G_SOURCE_REMOVE;
+	(void)d; if (UNDRAWN && STATE_LATE++ < 25) return G_SOURCE_CONTINUE; STATE_LATE = 0; STATE_ID = 0; const char *f = getenv("RUDOLF_FILES_STATE"); if (!f || !gtk_widget_get_window(W->win)) return G_SOURCE_REMOVE;
 	GString *s = g_string_new(NULL); int ox, oy; gdk_window_get_origin(gtk_widget_get_window(DA), &ox, &oy); char *p = F ? path_join(F->path, "\\") : g_strdup(""); GtkAllocation al; gtk_widget_get_allocation(DA, &al); ox += gtk_widget_get_has_window(DA) ? 0 : al.x; oy += gtk_widget_get_has_window(DA) ? 0 : al.y;
 	g_string_append_printf(s, "path %s\nbusy %d\ncount %d\nmore %d\nsort %s %d\nview %s\nsel %d\nscroll %.0f %.0f\nsx %.0f\nhist %d %d\nsay %s\nrect body %d %d %d %d\n", p, BUSY, F ? (int)F->e->len : -1, F ? F->more : 0, SORTS[SK].k, SD, VIEWS[VIEW].k, g_hash_table_size(SEL), SY, SSY, SX, BACK->len, FWD->len, SAY ? SAY : "", ox, oy, al.width, al.height); g_free(p);
 	{ char *t = g_strdup(gtk_window_get_title(GTK_WINDOW(W->win))); g_string_append_printf(s, "title %s\nms %.0f %.1f\n", t, T_SHOWN, T_DRAW); g_free(t); }
@@ -1042,7 +1042,7 @@ static gboolean state_go(gpointer d)
 	if (NOTES) g_string_append(s, NOTES->str); char *t = g_strdup_printf("%s.t", f); g_file_set_contents(t, s->str, s->len, NULL); rename(t, f); g_free(t); g_string_free(s, TRUE); return G_SOURCE_REMOVE;
 }
 static void state_soon(void) { if (getenv("RUDOLF_FILES_STATE") && !STATE_ID) STATE_ID = g_timeout_add(120, state_go, NULL); }
-static void redraw(void) { if (DA) gtk_widget_queue_draw(DA); state_soon(); }
+static void redraw(void) { UNDRAWN = 1; if (DA) gtk_widget_queue_draw(DA); state_soon(); }
 
 /* ------------------------------------------------------------------ the pointer and the keys */
 static void y_see(double a, double h, double v) { if (a < SY || h > v) SY = a; else if (a + h > SY + v) SY = a + h - v; }   /* (scrollIntoView, nearest; V: how much of the list is seen) */
