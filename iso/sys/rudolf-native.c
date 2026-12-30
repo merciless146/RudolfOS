@@ -499,7 +499,8 @@ static void mag_zoom(double dz); static void bri_load(void); static double fl_lh
 static void desk_dirty(void) { DESKD = 1; if (DESKAREA) gtk_widget_queue_draw(DESKAREA); }
 typedef struct JV JV; static void fx_cat(JV *cat); static void fx_draw(cairo_t *cr); static void fx_update(void); static int FXD;   /* (the dynamic backgrounds' moving parts: below) */
 static void desk_queue(void) { if (DESKAREA) gtk_widget_queue_draw(DESKAREA); mon_walls_queue(); }
-static void desk_shadows(void) { if (comp_shading()) { comp_shades(); mon_walls_queue(); } else desk_queue(); }   /* (1.6.5 Part 11: with the compositor they are its own: the desktop is not drawn for them) */
+static void winsh_look(void); static void winsh_late(void);
+static void desk_shadows(void) { if (comp_shading()) { comp_shades(); mon_walls_queue(); } else { winsh_look(); winsh_late(); } }   /* (1.6.5 Part 11: with the compositor they are its own: the desktop is not drawn for them) */
 static cairo_surface_t *WALL;   /* drawn at the screen's size */
 static char WALL_KEY[300];
 /* (the owner's Vivobook, 2026-11-16) Display Properties' choices not applied yet, previewed on the whole screen as Standard's page shows
@@ -2182,6 +2183,9 @@ static void csd_max_first(Client *c)
 /* the drag: with the pointer (Rudolf's title bar or edges, or the app's _NET_WM_MOVERESIZE) until the button is let go, or with the
    keyboard (the app's own Move and Size: the arrows, Enter or a click ends it, Escape puts the window back) */
 static void drag_motion(int rx, int ry);
+/* (1.6.5 Part 6, item 3) the pointer has moved on since: only its newest place counts, up to a button or a key that is waiting too. A mouse can move a thousand times a second */
+static Bool drag_more(Display *d, XEvent *e, XPointer p) { (void)d; int *end = (int *)p; if (*end) return False; if (e->type == MotionNotify) return True; if (e->type >= KeyPress && e->type <= ButtonRelease) *end = 1; return False; }
+static void drag_newest(XEvent *e) { XEvent n; for (int end = 0; XCheckIfEvent(DPY, &n, drag_more, (XPointer)&end); end = 0) *e = n; }
 static int drag_begin(Client *c, int ed, int rx, int ry, Time t, int kbd)
 {
 	DRAG.c = c; DRAG.edge = ed; DRAG.px = rx; DRAG.py = ry; DRAG.x = c->x; DRAG.y = c->y; DRAG.w = c->cw; DRAG.h = c->ch; DRAG.kbd = kbd; DRAG.kx = rx; DRAG.ky = ry;
@@ -2335,7 +2339,7 @@ static void drag_motion(int rx, int ry)
 {
 	Client *c = DRAG.c; int dx = rx - DRAG.px, dy = ry - DRAG.py;
 	if (!DRAG.edge && ws_drag_kind() == WSD_WIN) ws_drag_move(rx, ry);   /* (1.6.3 Part 29, item 7: over a workspace's button) */
-	if (!DRAG.edge) { c->x = DRAG.x + dx; c->y = DRAG.y + dy; if (c->y < desk_top()) c->y = desk_top(); XMoveWindow(DPY, c->frame, mon_ox(c) + c->x, mon_oy(c) + c->y); return; }
+	if (!DRAG.edge) { c->x = DRAG.x + dx; c->y = DRAG.y + dy; if (c->y < desk_top()) c->y = desk_top(); XMoveWindow(DPY, c->frame, mon_ox(c) + c->x, mon_oy(c) + c->y); winsh_look(); return; }
 	/* (the owner's photo: as the page's addResize, shell25.js: the window's new size from its size with its edges (offsetWidth,
 	   offsetHeight) and the pointer's way, at least 200 by 120, its top not above the desktop's) */
 	int x = DRAG.x, y = DRAG.y, w = DRAG.w, h = DRAG.h, ow = DRAG.w + 2 * BW, oh = DRAG.h + th_of(c) + BW, tbh = th_of(c) - BW, mw = (int)lround(200 * Z), mh = (int)lround(120 * Z);
@@ -2343,7 +2347,7 @@ static void drag_motion(int rx, int ry)
 	if (DRAG.edge & 2) w = MAX(mw, ow + dx);
 	if (DRAG.edge & 4) { int nh = MAX(mh, oh - dy), nt = MAX(desk_top(), DRAG.y + (oh - nh)); h = oh + DRAG.y - nt - tbh; y = nt; }
 	if (DRAG.edge & 8) h = MAX(mh, oh + dy) - tbh;
-	c->x = x; c->y = y; c->cw = w; c->ch = h; place(c); frame_draw(c);
+	c->x = x; c->y = y; c->cw = w; c->ch = h; place(c); frame_draw(c); winsh_look();
 }
 static void dots_menu(Client *c); static void dots_props(Client *c);   /* (1.6.4 Part 10, below) */
 static void frame_release(Client *c, XButtonEvent *e)
@@ -2510,7 +2514,7 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 		if ((c = client_of(e->xbutton.window)) && (c->frame == e->xbutton.window || rz_of(c, e->xbutton.window) >= 0)) { frame_release(c, &e->xbutton); return GDK_FILTER_REMOVE; }
 		return GDK_FILTER_CONTINUE;
 	case MotionNotify:
-		if (DRAG.c) { double rx = LAT_ON ? lat_now() : 0, t0 = LAT_ON ? lat_at((guint32)e->xmotion.time, rx) : 0; drag_motion(e->xmotion.x_root, e->xmotion.y_root); if (t0 && lat_check()) lat_add(LAT_DRAG, t0, rx); return GDK_FILTER_REMOVE; }
+		if (DRAG.c) { drag_newest(e); double rx = LAT_ON ? lat_now() : 0, t0 = LAT_ON ? lat_at((guint32)e->xmotion.time, rx) : 0; drag_motion(e->xmotion.x_root, e->xmotion.y_root); if (t0 && lat_check()) lat_add(LAT_DRAG, t0, rx); return GDK_FILTER_REMOVE; }
 		if ((c = client_of(e->xmotion.window)) && c->out == e->xmotion.window) { XDefineCursor(DPY, c->out, cursor_for(edge_at(c, e->xmotion.x - RZO(), e->xmotion.y - RZO()))); return GDK_FILTER_REMOVE; }
 		if ((c = client_of(e->xmotion.window)) && rz_of(c, e->xmotion.window) >= 0) { int x = e->xmotion.x, y = e->xmotion.y; rz_to_frame(c, rz_of(c, e->xmotion.window), &x, &y);
 			XDefineCursor(DPY, e->xmotion.window, cursor_for(edge_at(c, x, y))); return GDK_FILTER_REMOVE; }
@@ -3620,6 +3624,7 @@ static cairo_surface_t *frame_surface(Client *c)
 	else if (!strcmp(st, "retro")) { if (act) { tb.bg = V.bg; fg = V.fg; } else { tb.bg = ibg; fg = ifg; tbo = .72; } }
 	else { tb.bg = act ? V.bg : ibg; fg = act ? V.fg : ifg; }
 	int grey = V.on && strcmp(st, "mono") && !act;   /* (twcol: the other windows' bars in grey) */
+	cairo_save(cr); cairo_rectangle(cr, 0, 0, W, ceil((eb + TB + 1) * Z) / Z); cairo_clip(cr);   /* (1.6.5 Part 6, item 3: a picture of the bar's own size, not the window's) */
 	cairo_push_group(cr);
 	double tr = R > 0 ? 7 : 0;
 	cairo_save(cr); rrect(cr, eb, eb, W - 2 * eb, TB, 0); cairo_clip(cr);
@@ -3664,13 +3669,20 @@ static cairo_surface_t *frame_surface(Client *c)
 		for (int y = 0; y < cairo_image_surface_get_height(g); y++) for (int x = 0; x < fw; x++) { unsigned char *p = d + y * stw + x * 4; int l = (int)lround(.0722 * p[0] + .7152 * p[1] + .2126 * p[2]); p[0] = p[1] = p[2] = l > p[3] ? p[3] : l; }
 		cairo_surface_mark_dirty(g); cairo_save(cr); cairo_identity_matrix(cr); cairo_set_source_surface(cr, g, 0, 0); cairo_paint_with_alpha(cr, tbo); cairo_restore(cr); cairo_surface_destroy(g);
 	} else cairo_paint_with_alpha(cr, tbo);
-	cairo_destroy(cr); cb_filter(sf); return sf;
+	cairo_restore(cr); cairo_destroy(cr); cb_filter(sf); return sf;
 }
 static void frame_put(Client *c, cairo_surface_t *sf)
 {
 	int fw = cairo_image_surface_get_width(sf), fh = cairo_image_surface_get_height(sf);
 	cairo_surface_t *xs = cairo_xlib_surface_create(DPY, c->frame, DefaultVisual(DPY, DefaultScreen(DPY)), fw, fh); cairo_t *xc = cairo_create(xs);
-	cairo_set_operator(xc, CAIRO_OPERATOR_SOURCE); cairo_set_source_surface(xc, sf, 0, 0); cairo_paint(xc); cairo_destroy(xc); cairo_surface_destroy(xs); cairo_surface_destroy(sf);
+	cairo_set_operator(xc, CAIRO_OPERATOR_SOURCE);
+	/* (1.6.5 Part 6, item 3: only its bar and edges are sent to the X server as a picture; the rest, one colour under the program's own window, is named. A window dragged over
+	   another has that one's frame drawn again at each step) */
+	int in = BW + (int)ceil(tw_rad() * Z) + 1, t = th_of(c) + 1, iw = fw - 2 * in, ih = fh - t - in;
+	if (iw > 0 && ih > 0) { cairo_surface_flush(sf); const unsigned char *d = cairo_image_surface_get_data(sf) + (t + ih / 2) * cairo_image_surface_get_stride(sf) + 4 * (fw / 2);
+		cairo_set_source_rgb(xc, d[2] / 255.0, d[1] / 255.0, d[0] / 255.0); cairo_rectangle(xc, in, t, iw, ih); cairo_fill(xc);
+		cairo_rectangle(xc, 0, 0, fw, t); cairo_rectangle(xc, 0, t, in, ih); cairo_rectangle(xc, fw - in, t, in, ih); cairo_rectangle(xc, 0, t + ih, fw, in); cairo_clip(xc); }
+	cairo_set_source_surface(xc, sf, 0, 0); cairo_paint(xc); cairo_destroy(xc); cairo_surface_destroy(xs); cairo_surface_destroy(sf);
 }
 static void frame_draw(Client *c)
 {
@@ -3687,16 +3699,75 @@ static cairo_surface_t *csd_frame_surface(Client *c)
 	Box win; memset(&win, 0, sizeof win); win.bg = cx(wb, 1); win.bw = eb; win.bc = S.hc ? cx("#ffffff", 1) : cx(wbd, 1); win.rad = tw_rad();
 	box_paint(cr, 0, 0, fw / Z, fh / Z, &win); cairo_destroy(cr); cb_filter(sf); return sf;
 }
-/* the windows' shadows, on the desktop beneath them (0 10px 28px rgba(0,0,0,.28)) */
+/* the windows' shadows, on the desktop beneath them (0 10px 28px rgba(0,0,0,.28)). 1.6.5 Part 6, item 3: which windows have one is kept as it was drawn, and only where
+   that has changed the desktop is drawn again: a window dragged over it took its shadow along only when let go, and each step blurred every window's anew */
+typedef struct { int k, x, y, w, h, zero; double r; } WinSh;   /* (k: its monitor) */
+#define WINSH 256
+static WinSh WSH[WINSH]; static int NWSH; static guint WSHT;
+static int winsh_list(WinSh *o)
+{
+	if (!WM_OK || LOCKED || comp_shading()) return 0; int n = 0; double r = tw_rad() * Z;
+	for (GList *l = CLIENTS; l && n < WINSH; l = l->next) { Client *c = l->data; if (c->min || c->full || c->hidden || c->trans || c->lpclip) continue;   /* (a maximised window's too, as the page's .win.max; none while a transition shows part of it, as the page's clip-path cuts its box-shadow: 1.6.3 Part 8, item 2) */
+		if (c->off) continue;   /* (another workspace's; 1.6.1 Part 1: each monitor's own windows) */
+		o[n++] = (WinSh){ NMON > 1 ? mon_k(c) : 0, c->x, c->y, fw_of(c), fh_of(c), 0, r }; }
+	return n;
+}
+/* around the window, not under it: what comes to light there the X server asks for itself. But not from under a window whose picture it keeps (comp_ref: the overview's, a preview's; the
+   magnifier's: all): then under it too */
+static int MAG_ON; static GHashTable *XC_REF;
+static void winsh_queue(const WinSh *s)
+{
+	GtkWidget *w = s->k ? s->k < NMON ? MON[s->k].warea : NULL : DESKAREA; if (!w) return; int p = (int)ceil(40 * Z) + 1, dy = (int)lround(10 * Z), in = (int)ceil(s->r) + 1;
+	cairo_region_t *g = cairo_region_create_rectangle(&(cairo_rectangle_int_t){ s->x - p, s->y - p + dy, s->w + 2 * p, s->h + 2 * p });
+	if (!MAG_ON && !(XC_REF && g_hash_table_size(XC_REF)) && s->w > 2 * in && s->h > 2 * in) cairo_region_subtract_rectangle(g, &(cairo_rectangle_int_t){ s->x + in, s->y + in, s->w - 2 * in, s->h - 2 * in });
+	gtk_widget_queue_draw_region(w, g); cairo_region_destroy(g);
+}
+static int winsh_in(const WinSh *s, const WinSh *l, int n) { for (int i = 0; i < n; i++) if (!memcmp(s, l + i, sizeof *s)) return 1; return 0; }
+static void winsh_look(void)
+{
+	WinSh l[WINSH]; int n = winsh_list(l); if (n == NWSH && !memcmp(l, WSH, (size_t)n * sizeof *l)) return;
+	for (int i = 0; i < NWSH; i++) if (!winsh_in(&WSH[i], l, n)) winsh_queue(&WSH[i]);
+	for (int i = 0; i < n; i++) if (!winsh_in(&l[i], WSH, NWSH)) winsh_queue(&l[i]);
+	memcpy(WSH, l, (size_t)n * sizeof *l); NWSH = n;
+}
+/* (some callers of desk_shadows change the window only after it: looked at once more before the desktop is drawn) */
+static gboolean winsh_again(gpointer d) { (void)d; WSHT = 0; winsh_look(); return G_SOURCE_REMOVE; }
+static void winsh_late(void) { if (!WSHT) WSHT = g_idle_add_full(GDK_PRIORITY_REDRAW - 5, winsh_again, NULL, NULL); }
+#ifdef SHADOW_EACH   /* (as it was before, for drag165_t.sh: each window's shadow made for itself, each time) */
+static void winsh_draw(cairo_t *cr, const WinSh *s)
+{
+	double x = s->x / Z, y = s->y / Z, w = s->w / Z, h = s->h / Z; int pad = 40;
+	cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, (int)ceil((w + 2 * pad) * Z), (int)ceil((h + 2 * pad) * Z)); cairo_t *mc = cairo_create(m);
+	cairo_scale(mc, Z, Z); rrect(mc, pad, pad, w, h, s->r / Z); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(m, 14 * Z);
+	cairo_save(cr); cairo_set_source_rgba(cr, 0, 0, 0, .28); cairo_mask_surface(cr, m, round((x - pad) * Z), round((y - pad + 10) * Z)); cairo_restore(cr); cairo_surface_destroy(m);
+}
+#else
+/* one small picture for all windows: its corners as they are, one line of each side drawn as long as the window needs, nothing in the middle (that is under the window).
+   A window smaller than that has one of its own. The same points as a picture of the window's own size: drag165_t.sh */
+static void winsh_draw(cairo_t *cr, const WinSh *s)
+{
+	static struct { int w, h; double r, z; cairo_surface_t *m; } M[4]; static int at; double p = 40 * Z;
+	int b = (int)floor(14 * Z * 3 * sqrt(2 * M_PI) / 4 + .5), most = 2 * ((int)ceil(s->r) + 3 * b) + 4, full[2] = { s->w, s->h }, sm[2] = { MIN(s->w, most), MIN(s->h, most) };   /* (3 * b: as far as a8_blur reaches) */
+	int i = 0; while (i < 4 && !(M[i].m && M[i].w == sm[0] && M[i].h == sm[1] && M[i].r == s->r && M[i].z == Z)) i++;
+	if (i == 4) { i = at; at = (at + 1) % 4; if (M[i].m) cairo_surface_destroy(M[i].m); M[i].w = sm[0]; M[i].h = sm[1]; M[i].r = s->r; M[i].z = Z;
+		M[i].m = cairo_image_surface_create(CAIRO_FORMAT_A8, (int)ceil(sm[0] + 2 * p - 1e-6), (int)ceil(sm[1] + 2 * p - 1e-6)); cairo_t *mc = cairo_create(M[i].m); rrect(mc, p, p, sm[0], sm[1], s->r); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(M[i].m, 14 * Z); }
+	int to[2][3], len[2][3], from[2][3], n[2], x0 = (int)round(s->x - p), y0 = (int)round(s->y - 30 * Z);
+	for (int a = 0; a < 2; a++) { int px = a ? cairo_image_surface_get_height(M[i].m) : cairo_image_surface_get_width(M[i].m), half = px / 2 - 1, more = full[a] - sm[a]; to[a][0] = from[a][0] = 0; if (!more) { n[a] = 1; len[a][0] = px; continue; }
+		n[a] = 3; len[a][0] = to[a][1] = from[a][1] = half; len[a][1] = more + 1; to[a][2] = half + more + 1; from[a][2] = half + 1; len[a][2] = px - half - 1; }
+	cairo_save(cr); cairo_set_source_rgba(cr, 0, 0, 0, .28);
+	for (int a = 0; a < n[0]; a++) for (int c = 0; c < n[1]; c++) { int lx = n[0] == 3 && a == 1, ly = n[1] == 3 && c == 1; if (lx && ly) continue;
+		int x = x0 + to[0][a], y = y0 + to[1][c], w = len[0][a], h = len[1][c]; double fx = lx ? 1.0 / w : 1, fy = ly ? 1.0 / h : 1; cairo_save(cr); cairo_rectangle(cr, x, y, w, h); cairo_clip(cr);
+		double cx0, cy0, cx1, cy1; cairo_clip_extents(cr, &cx0, &cy0, &cx1, &cy1); if (cx1 <= cx0 || cy1 <= cy0) { cairo_restore(cr); continue; }
+		cairo_pattern_t *q = cairo_pattern_create_for_surface(M[i].m); cairo_matrix_t t; cairo_matrix_init(&t, fx, 0, 0, fy, from[0][a] - x * fx, from[1][c] - y * fy); cairo_pattern_set_matrix(q, &t); cairo_pattern_set_filter(q, CAIRO_FILTER_NEAREST);
+		cairo_mask(cr, q); cairo_pattern_destroy(q); cairo_restore(cr); }
+	cairo_restore(cr);
+}
+#endif
 static void frames_shadow(cairo_t *cr)
 {
-	if (!WM_OK || LOCKED || comp_shading()) return;
-	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->min || c->full || c->hidden || c->trans || c->lpclip) continue;   /* (a maximised window's too, as the page's .win.max; none while a transition shows part of it, as the page's clip-path cuts its box-shadow: 1.6.3 Part 8, item 2) */
-		if (c->off || (NMON > 1 && mon_k(c) != MON_DRAWK)) continue;   /* (another workspace's; 1.6.1 Part 1: each monitor's own windows) */
-		double x = c->x / Z, y = c->y / Z, w = fw_of(c) / Z, h = fh_of(c) / Z; int pad = 40;
-		cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, (int)ceil((w + 2 * pad) * Z), (int)ceil((h + 2 * pad) * Z)); cairo_t *mc = cairo_create(m);
-		cairo_scale(mc, Z, Z); rrect(mc, pad, pad, w, h, tw_rad()); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(m, 14 * Z);
-		cairo_save(cr); cairo_set_source_rgba(cr, 0, 0, 0, .28); cairo_mask_surface(cr, m, round((x - pad) * Z), round((y - pad + 10) * Z)); cairo_restore(cr); cairo_surface_destroy(m); }
+	WinSh l[WINSH]; int n = winsh_list(l), p = (int)ceil(40 * Z) + 1, dy = (int)lround(10 * Z); double x0, y0, x1, y1; cairo_clip_extents(cr, &x0, &y0, &x1, &y1);
+	for (int i = 0; i < n; i++) if (l[i].k == MON_DRAWK && l[i].x - p < x1 && l[i].x + l[i].w + p > x0 && l[i].y - p < y1 && l[i].y + l[i].h + p + dy > y0) winsh_draw(cr, &l[i]);
+	if (n != NWSH || memcmp(l, WSH, (size_t)n * sizeof *l)) winsh_late();   /* (drawn for something else, with a window changed that nobody has told of yet) */
 }
 
 /* ------------------------------------------------------------------ the start menu */

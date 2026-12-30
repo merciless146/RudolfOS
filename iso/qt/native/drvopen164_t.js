@@ -18,6 +18,8 @@ const BOX = {}, TXT = {};
 const SAYS = "(()=>{const X=__dp164win();return JSON.stringify([X.body.querySelector('.ad').value,[...X.body.querySelectorAll('.xside .xsh,.xside .xsi')].map(r=>r.textContent.trim()+(r.dataset.drvstate?'['+r.dataset.drvstate+']':'')).join(' / '),(X.body.querySelector('.drvro')||{}).textContent,[...X.body.querySelectorAll('.xrb button')].filter(b=>b.style.display!='none').map(b=>b.textContent).join('|')])})()";
 const BODY = "(()=>{const r=__dp164win().body.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round)})()";
 const END = "(async()=>{const s=__dp164win().body.querySelector('.xside');s.scrollTop=0;await new Promise(r=>setTimeout(r,400));return 1})()";
+/* (no answer in 240 s, now and then on GitHub, on any branch: which check was the last one done, and what the window shows) */
+const HUNG = "JSON.stringify({done:(window.__dp164C||[]).map(c=>c[0].split(/[ .:]/)[0]+(c[1]?'':'!')).join(' '),stat:(__dp164win().body.querySelector('.stat')||{}).textContent,ad:(__dp164win().body.querySelector('.ad')||{}).value,open:[...document.querySelectorAll('.rmodal,.rfpick,.dcdlg,.brdlg,.win')].map(e=>e.className+': '+e.textContent.slice(0,90)),hidden:document.hidden})";
 let NP = null, TEV = path.join(D, 'teval'), SIZE = null;
 const nlines = k => { try { return fs.readFileSync(path.join(D, 'state'), 'utf8').split('\n').filter(x => x.startsWith(k + ' ')) } catch (e) { return [] } };
 const nst = k => { const l = nlines(k)[0]; return l ? l.slice(k.length + 1) : null };
@@ -35,7 +37,7 @@ async function native() {
   for (let i = 0; i < 3 && !client(); i++) { const h = nhit('pin explorer'); if (h) xdo('mousemove ' + h.join(' ') + ' click 1'); await until(client, 20000) }
   ok('Native: File Explorer opens in a window of its own', !!client(), nlines('client')); await until(async () => /true/.test(await ev("String(typeof drvOpen=='function'&&!!(OA.main&&OA.main.app=='explorer'))")), 20000); await wait(2500);
   await ev(STEPS); const r = await evp('__dp164(' + JSON.stringify('Ann') + ',' + JSON.stringify(PW) + ')', 240000);
-  for (const [n, c, d] of (r && r.checks) || []) ok('Native: ' + n, c, d); ok('Native: the steps ran to their end (' + DP_N + ' checks, as in Chromium)', r && r.checks && r.checks.length == DP_N, r && (r.err || r.checks.length));
+  for (const [n, c, d] of (r && r.checks) || []) ok('Native: ' + n, c, d); ok('Native: the steps ran to their end (' + DP_N + ' checks, as in Chromium)', r && r.checks && r.checks.length == DP_N, r ? r.err || r.checks.length : {hung: await ev(HUNG)});
   await until(() => { const c = client(); return c && c.w < W - 100 }, 8000); await wait(1000);
   await evp("(async()=>{wins.filter(w=>w!==__dp164win()).forEach(w=>w.close());document.querySelectorAll('.rmodal').forEach(x=>x.remove());return 1})()"); const b = await evp('__dp164show(' + JSON.stringify('Ann') + ',' + JSON.stringify(PW) + ')', 60000); await evp(END); xdo('mousemove ' + (W - 40) + ' ' + (H - 200)); await wait(900); const c = client(); cp.execSync('import -window root ' + path.join(OUT, 'drives.nat-full.png'), {env: env0});
   BOX.nat = c && b && !b.err ? {body: await evp(BODY), client: c} : {err: b}; TXT.nat = await ev(SAYS); SIZE = BOX.nat.body;
