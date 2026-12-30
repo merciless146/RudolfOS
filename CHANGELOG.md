@@ -74,6 +74,10 @@ Every change, newest first, for those who build and check Rudolf OS.
   the folders under a place by its ▸, the toolbar on one line whose words, then buttons, give way to the width, with the ⋯ menu, the address as buttons with their lists, "N items" in the status line, and the icons' size (`bd95xico`: the
   slider, Ctrl with +, -, 0 and the wheel). `mkfiles.py` reads all of these from the page's own files and stops the build when one is otherwise. `files164_t.sh` 196 checks (104 before, 85 of them failing): new views (the tree, folded
   sections, a narrow window, two sizes of icons) and `side` (14). Its stand-in gave files a version rudolfd never gives, so the page showed "Invalid Date" in the comparison: `fixtures/files_rd.py` gives rudolfd's now.
+- **The native desktop's own compositor paints shortly before the refresh, and at once where there is none** (plan-1.6.5 Part 6, item 2; iso/sys/native-comp.inc `nc_when`). It stays off until an account ticks it, and with it off nothing is changed.
+  With it on, what a click or a key changes in several steps is in one picture: the Start menu shows 12 to 16 ms sooner on a screen with a refresh. An X server that only makes a refresh up (Xvfb, the software display, a card without one) is known by its
+  clock's own numbers and not waited for: a dragged window is there after 1 ms instead of 17, a letter after 5 instead of 22. Tests: `host/late165_t.sh` (11 checks, against the same source painting at once), on Xorg's dummy driver with a refresh of its own
+  (`fixtures/vbldrv.c`) and on Xvfb; `lag165_t.sh` takes `LAG165_COMP` and `LAG165_VBL`; in `lag165-check.yml`, job `late`. Not tried on a graphics card. Numbers in docs/latency-1.6.5.md.
 
 - **The setup brings your files from Windows** (1.6.5 Part 9, item 10; `desktop/oobe65.js`, the last step). A Windows partition beside Rudolf OS, or on another disk inside the
   computer, is opened after the administrator's prompt, to read only (`mount?dev=P&ro=1`), and looked at and copied from by the account's own Linux user (`bringfiles.sh look`, `take`;
