@@ -9,6 +9,8 @@
 # (the readout, on, can cost up to about 1 ms itself; the tests' state file is written in both, since only the readout holds it back)
 # LAG165_LOADS="cpu build game" (LAG165_TURNS=6, LAG165_NICE="-5 -10"): instead, letters, the Start menu and drags while the computer is busy, the system as it is and with the desktop
 # at a higher priority (Part 6, item 6) in turns (fixtures/loadcases.py; root, for the priorities).
+# ...and with LAG165_COMP=1 LAG165_RT="rr": all of the desktop at -5 as the session starts it, and beside that the compositor alone real-time (round robin, 1) in turns;
+# "-10": at -10 instead; "rr+x": the X server real-time too, to see where the time goes (never meant for a release)
 # LAG165_COMP=1: with the desktop's compositor on (Part 6, item 2); LAG165_VBL=59.94: on a screen that is refreshed so often (Xorg's dummy driver with fixtures/vbldrv.c;
 # root, xserver-xorg-dev), as a graphics card's is; Xvfb's X server only makes a refresh up. The compositor's own count goes to LAG165_OUT.comp
 # Needs Xvfb, xdotool, node, python3, gcc, libxtst-dev and WebKitGTK's headers.        GPL-2.0-or-later.
@@ -64,21 +66,48 @@ xdotool mousemove $(( $(st "dicon 0 0" | cut -d' ' -f1) + 42 )) $(( $(st "dicon 
 w8 'grep -q "^app notepad .* Notepad$" $D/state && [ "$(st wopen)" = 0 ]' 80; timeout 4 tail -f /dev/null
 ok "3. Notepad is open" "$(grep -q '^client .* app=notepad' $D/state && echo 1)" "$(grep '^app\|^client\|^dicon' $D/state)"
 if [ -n "$LAG165_LOADS" ]; then
+	[ -z "$LAG165_COMP" ] || w8 '[ "$(st compositor)" = "1 ok" ]' 80 || { echo "FAIL the compositor is not on: $(st compositor)"; exit 1; }
 	gcc -O2 -Wall -Wextra -Werror -o $T/load165 $HERE/fixtures/load165.c || { echo "FAIL load165 builds"; exit 1; }
+	[ -z "$LAG165_RT" ] || gcc -O2 -o $T/compprobe $HERE/fixtures/compprobe.c -lX11 -lXext -lXcomposite || { echo "FAIL compprobe builds"; exit 1; }
 	python3 - $HERE/fixtures $D/state $T "$OUT" "$XV" "$(pgrep -P $NP -x rudolf-native || echo $NP)" <<'PY'
 import json, os, subprocess, sys
 sys.path.insert(0, sys.argv[1]); import lagcases as L, loadcases as B
 T, out, xv, nat = sys.argv[3:7]; P = L.places(open(sys.argv[2]).read())
 sh = lambda c: subprocess.run(['sh', '-c', c], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
 probe = lambda a: sh(f'{T}/load165 first {T}/latprobe --nap 1 {a}')
-desk = ' '.join([xv, nat] + sh(f'pgrep -P {nat}').split())   # (the X server, the desktop and its pages: what desktop-first puts first)
+def under(p): return [p] + [q for k in sh(f'pgrep -P {p}').split() for q in under(k)]
+desk = ' '.join([xv] + under(nat))   # (the X server, the desktop, its pages and its compositor: what desktop-first puts first)
 ways = [('as it is', '', '')] + [(f'at {n}', f'{T}/load165 prio {n} {desk}', f'{T}/load165 prio 0 {desk}') for n in os.environ.get('LAG165_NICE', '-5').split()]
-N = 2 * os.cpu_count(); LD = {'idle': '', 'cpu': f'{T}/load165 burn FILE {N}', 'build': f'{T}/load165 build FILE {N}', 'game': f'{T}/load165 game FILE'}
-print(B.HEAD); r = B.run(P, probe, sh, ways, [(k, LD[k], f'pkill -f "{T}/load165 [bg]"') for k in os.environ['LAG165_LOADS'].split()], T, lambda s: print(s, flush=True), os.environ.get('LAG165_N', '15'), os.environ.get('LAG165_ROUNDS', '2'), int(os.environ.get('LAG165_TURNS', '2')))
+if os.environ.get('LAG165_RT'):   # (all of them at -5 in every way, as the session starts them; the compositor alone given more)
+    c = [p for p in under(nat) if open(f'/proc/{p}/comm').read() == 'rudolf-comp\n']
+    if len(c) != 1 or subprocess.run(['chrt', '--version'], stdout=subprocess.DEVNULL).returncode: sys.exit(f'FAIL no compositor, or no chrt: {c}')
+    c = c[0]; sh(f'{T}/load165 prio -5 {desk}'); w = {'-10': (f'{T}/load165 prio -10 {c}', f'{T}/load165 prio -5 {c}'), 'rr': (f'chrt -R -r -p 1 {c}; chrt -p {c}', f'chrt -o -p 0 {c}; {T}/load165 prio -5 {c}'),
+        'rr+x': (f'chrt -R -r -p 1 {c}; chrt -R -r -p 1 {xv}', f'chrt -o -p 0 {c}; chrt -o -p 0 {xv}; {T}/load165 prio -5 {c} {xv}')}
+    ways = [('all at -5', '', '')] + [({'-10': 'comp. -10', 'rr': 'comp. RR 1', 'rr+x': 'and X RR 1'}[k], *w[k]) for k in os.environ['LAG165_RT'].split()]
+N = 2 * os.cpu_count(); LD = {'idle': '', 'cpu': f'{T}/load165 burn FILE {N}', 'build': f'{T}/load165 build FILE {N}', 'game': f'{T}/load165 game FILE', 'pages': f'nice -n -5 {T}/load165 burn FILE {N}'}   # (pages: the desktop's own pages and helpers, which have its priority)
+loads = os.environ['LAG165_LOADS'].split(); turns = int(os.environ.get('LAG165_TURNS', '2'))
+print(B.HEAD); r = B.run(P, probe, sh, ways, [(k, LD[k], f'pkill -f "{T}/load165 [bg]"') for k in loads], T, lambda s: print(s, flush=True), os.environ.get('LAG165_N', '15'), os.environ.get('LAG165_ROUNDS', '2'), turns)
 B.summary(r)
+# the compositor's own count while a window draws itself 400 times a second (a video, a game in a window): pictures a second, and those a refresh late
+if os.environ.get('LAG165_RT') and turns:
+    import re, time
+    def count(): m = re.match(r'paints (\d+) .* missed (\d+)', open(sys.argv[2] + '.comp').read()); return int(m[1]), int(m[2]), time.time()
+    S = {}; print(f"\nmoving pictures, 10 s each: {'load':6} {'way':12} | pictures a second, the turns | a refresh late, the turns | done a second")
+    for k in loads:
+        f = f'{T}/still-{k}'
+        if LD[k]: sh(f'(setsid {LD[k].replace("FILE", f)} >/dev/null 2>&1 </dev/null &) ; sleep 3')
+        for t in range(turns):
+            for name, on, off in (ways if t % 2 == 0 else ways[::-1]):
+                if on: sh(on)
+                b = subprocess.Popen([T + '/compprobe', 'busy', '1300', '300', '400', '300', '400', '13'], stdout=subprocess.DEVNULL); time.sleep(1.5); c = lambda: int((sh(f'{T}/load165 count {f} 2>/dev/null') or '0').split()[0]) if LD[k] else 0
+                a, d0 = count(), c(); time.sleep(10); z, d1 = count(), c(); b.wait(); S.setdefault((k, name), []).append((round((z[0] - a[0]) / (z[2] - a[2]), 1), z[1] - a[1], round((d1 - d0) / (z[2] - a[2]), 1)))
+                if off: sh(off)
+        if LD[k]: sh(f'pkill -f "{T}/load165 [bg]"')
+    for (k, name), v in S.items(): print(f"{'':28}{k:6} {name:12} | {' '.join(f'{x[0]:5.1f}' for x in v)} | {' '.join(f'{x[1]:4d}' for x in v)} | {' '.join(f'{x[2]:7.1f}' for x in v)}")
+    r += [{'load': k, 'way': n, 'moving': v} for (k, n), v in S.items()]
 json.dump(r, open(out, 'w'), indent=1)
 PY
-	exit $?
+	r=$?; [ -z "$LAG165_COMP" ] || { ok "the compositor ran all the while" "$([ "$(st compositor)" = "1 ok" ] && echo 1)" "$(st compositor) $(tail -3 $T/native.log)"; cat $D/state.comp; r=$((r + R)); }; exit $r
 fi
 go rest
 J() { python3 -c "import json,sys;o=json.load(open('$OUT'));r=o['cases'];print($1)"; }
