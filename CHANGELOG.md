@@ -68,6 +68,13 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **The native File Explorer looks and goes as the page's again** (`rudolf-files`, 1.6.5 Part 16, item 3; nothing opens it yet: the native desktop's File Explorer is still the page's). The page had changed in 1.6.5 and it had not: 85 of
+  `files164_t.sh`'s comparisons failed, 2.6 to 15 % different; now 0.1 to 0.5 %, and at most 1.4 % in high contrast. It has what the page has: no C: drive where the home has taken it up (an old `C:\X` is X in the home, addresses are
+  written `Home/Documents`; an account that has one still keeps it), the disk's own dates for files and folders (no more from the page's database: `idbm/get` is off its list of requests), the sidebar's sections that fold (`bd95xside`) and
+  the folders under a place by its ▸, the toolbar on one line whose words, then buttons, give way to the width, with the ⋯ menu, the address as buttons with their lists, "N items" in the status line, and the icons' size (`bd95xico`: the
+  slider, Ctrl with +, -, 0 and the wheel). `mkfiles.py` reads all of these from the page's own files and stops the build when one is otherwise. `files164_t.sh` 196 checks (104 before, 85 of them failing): new views (the tree, folded
+  sections, a narrow window, two sizes of icons) and `side` (14). Its stand-in gave files a version rudolfd never gives, so the page showed "Invalid Date" in the comparison: `fixtures/files_rd.py` gives rudolfd's now.
+
 - **The setup brings your files from Windows** (1.6.5 Part 9, item 10; `desktop/oobe65.js`, the last step). A Windows partition beside Rudolf OS, or on another disk inside the
   computer, is opened after the administrator's prompt, to read only (`mount?dev=P&ro=1`), and looked at and copied from by the account's own Linux user (`bringfiles.sh look`, `take`;
   `bring/look`, `bring/take`). Files kept online only in OneDrive are counted, not brought in as empty ones. With an everyday account made, the step comes after its first sign-in.
