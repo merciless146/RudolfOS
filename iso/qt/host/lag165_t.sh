@@ -93,5 +93,5 @@ if [ -z "$LAG165_OUTSIDE" ]; then
 	xdotool type --delay 40 'wrong'; xdotool key Return; timeout 2 tail -f /dev/null
 	ok "9. the keys typed on the lock screen are not timed, nor counted" "$([ "$(st locked)" = 1 ] && [ -n "$(st signmsg)" ] && [ "$(total key)" = "$k0" ] && echo 1)" "locked=$(st locked) msg=$(st signmsg) $k0 -> $(total key)"
 fi
-[ -z "$LAG165_COMP" ] || { ok "10. the compositor ran all the while" "$([ "$(st compositor)" = "1 ok" ] && echo 1)" "$(st compositor) $(tail -3 $T/native.log)"; cat $D/state.comp; cp $D/state.comp "$OUT.comp"; }
+[ -z "$LAG165_COMP" ] || { ok "10. the compositor ran all the while" "$([ "$(st compositor)" = "1 ok" ] && echo 1)" "$(st compositor) $(tail -3 $T/native.log)"; cat $D/state.comp | tee "$OUT.comp"; }
 echo "numbers: $OUT"; exit $R

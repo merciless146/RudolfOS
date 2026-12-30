@@ -282,6 +282,48 @@ QEMU's own. The list does let many built-in Bluetooth adapters sleep, so a Bluet
 
 **The processor's boost on input: not built.** QEMU has no frequency driver, so no gain can be shown here; it stays out unless a measurement on a real computer asks for it.
 
+## Item 2: when the compositor paints
+The native desktop's own compositor (off until an account turns it on in Settings › Display) made everything later: a click on an icon 27 ms instead of 8 (docs/compositor-1.6.5.md, 21). Two causes,
+both ended here (`nc_when` in `iso/sys/native-comp.inc`); with the compositor off nothing changes.
+
+1. **Painted too early.** What a click changes comes in several steps some ms apart. Painted at the first, the rest waited for a refresh more. Now it paints shortly before the refresh, with all that came by
+   then: 2 ms and one and a half times what a paint takes before it (3 to 4 ms here), sooner for some seconds if a refresh is missed. A small change that comes later than that is still tried for the same refresh.
+2. **Waited for a refresh that does not exist.** Where the X server has none to go by (the software display, a virtual machine, a card without), Present makes one up, and a picture handed to it waits half of one to one and a half.
+   Such a clock is known by its own numbers now, and the picture is put on the screen at once: twice running after a rest, at least 3 ms apart, then 60 times a second at most.
+
+**Two steps 6 ms apart, how long the second takes to be on the screen** (`late165_t.sh`, a cloud machine with two processors, 1920x1080; 60 times each, three to five runs; medians, ms). The screen with a refresh is Xorg's dummy driver with one of
+its own, exact as a graphics card's (`fixtures/vbldrv.c`); "at once" is the same source painting as before (`-DNC_AT_ONCE`):
+
+| | at once, as before | now | pictures painted a round, before and now |
+|---|---|---|---|
+| a refresh, 59.94 a second | 20.0-20.5 (p95 25.8-26.3) | **9.5-12.2** (17.7-20.1) | 3.1, 2.5 |
+| no refresh to go by | 25.7-26.3 (34.2-35.2) | **0.3-0.4** (0.3-0.5) | 3.1, 3.1 |
+
+**The seven cases, main's build and this one in turns on one of GitHub's machines, the compositor on** (run 52661918869, `lag165-check.yml`'s job `late`; 64 inputs a case each time; medians, ms; both turns):
+
+| Case | a refresh: main | this | no refresh: main | this | no compositor at all (two kinds of screen) |
+|---|---|---|---|---|---|
+| click-icon | 13.4, 13.2 | 13.0, 13.2 | 21.0, 21.0 | **4.4, 4.4** | 3.4, 3.5 |
+| key-app | 11.4, 11.4 | 11.7, 13.4 | 21.8, 20.6 | **4.3, 4.1** | 3.9, 4.2 |
+| menu | 58.3, 58.9 | **46.3, 46.5** | 60.7, 60.6 | **39.7, 39.4** | 35.4, 35.2 |
+| menu-super | 60.5, 60.1 | **44.9, 46.0** | 60.2, 60.3 | **38.5, 38.3** | 35.0, 34.9 |
+| key-search | 11.2, 10.5 | 10.5, 11.0 | 20.8, 20.5 | **2.7, 2.6** | 2.5, 2.5 |
+| drag | 9.7, 9.5 | 9.0, 9.7 | 17.0, 16.9 | **0.5, 0.3** | 0.5, 0.5 |
+| drag-behind | 10.0, 10.0 | 9.8, 9.5 | 16.8, 16.6 | **0.5, 0.4** | 3.5, 3.5 |
+
+The rounds of 16 within a turn differ by up to 4 to 5 ms on a screen with a refresh (when in the refresh the input falls), and by under 1 without. The build of that run had the mistake named below still in it (key-app's 13.4);
+on the cloud machine, mended, a letter took 16.2 and 16.4 against main's 14.8 and 17.3, a click 21.6 and 22.7 against 22.1 and 24.5.
+
+- **Kept.** On a screen with a refresh the Start menu's first visible frame comes 12 to 15 ms sooner, in every turn. What is drawn in one step (a letter, a drag, an icon) gains nothing and loses nothing that can be told: it waits for the refresh as
+  before, half of one on average. A single change by itself, 150 times: 9.4 to 9.9 ms at once, 9.6 to 10.0 now.
+- **Without a refresh** the compositor costs almost nothing any more, and a dragged window and the desktop behind it are both there within 1 ms: without a compositor the desktop behind follows some 3 ms after the window.
+- It does not wake when nothing changes, and a video behind another window still costs no paint. With the processors taken it is never put off for good: after two and a half refreshes it paints whatever the time is (50 to 60 a second in that test).
+- A monitor that is switched off, and an X server that says nothing more: half a second still, once, as before; then by the clock, and by the refresh again when it is back.
+- **A mistake on the way:** at first a change that came within a slow paint's time of the refresh was put off for a whole one, which made a letter 2 to 3 ms later. It is measured by the quickest paints now.
+- **Not measured: a graphics card.** What the card itself needs after the X server is done is not in the 2 ms. If it needs more, a picture comes a refresh later, as it did before.
+- **The rest of item 2:** *TearFree:* nothing of Rudolf OS's turns it on, so there is nothing to turn off. *Page flips:* left as it is, a copy at the refresh; flips want a second picture of the screen's size (8 MB at 1920x1080), and what they gain can only be seen
+  on a graphics card. *A full-screen window* is drawn straight already (docs/compositor-1.6.5.md, 8). *The pointer* is the X server's, on the card's own plane where its driver has one: nothing turns that off; to be looked at on real hardware.
+
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.
 - Xvfb and QEMU have no graphics card. How it feels is measured on the owner's computers, below.
@@ -300,5 +342,8 @@ In a build that has this change, on the native desktop. It only reads, and it st
 
 A computer with a hard disk that turns, if there is one (a build before BFQ and one with it, or `echo mq-deadline > /sys/block/sda/queue/scheduler` as root to go back until the
 next start): copy a file of several GB from one folder to another, and meanwhile start a program not opened since the start, and open a folder of pictures. How long does each take?
+
+The compositor (Native, a build with item 2): Settings › Display, tick "Use the desktop's compositor". Type in Notepad, open the Start menu, drag a window over others, play a video in a window. Does anything feel later than with the tick off, stutter,
+or show a line across the picture? (Task Manager's "Show input delay" does not see the compositor's part.)
 
 A Bluetooth mouse: leave it still for ten seconds, then move it. Does the pointer come late?

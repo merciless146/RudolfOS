@@ -69,6 +69,11 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - New: the setup's "Check the sound" (Part 9, item 11; `desktop/oobe65.js`), after the time zone: Check this computer's two tones, the volume and Mute, and "Did you hear it?". No offers another sound card and a restart of the sound server (after the administrator's prompt), by Settings' and Task Manager's own code, now shared: `sndCards`, `sndCardSet` (settings25.js), `sysVolBind` (osd31.js), `tmSvcRestart` (tm26.js). The answer is in the system report's Hardware check line (`hwcNote`, hwcheck30.js). No new request in rudolfd.
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **The native desktop's own compositor paints shortly before the refresh, and at once where there is none** (plan-1.6.5 Part 6, item 2; iso/sys/native-comp.inc `nc_when`). It stays off until an account ticks it, and with it off nothing is changed.
+  With it on, what a click or a key changes in several steps is in one picture: the Start menu shows 12 to 15 ms sooner on a screen with a refresh. An X server that only makes a refresh up (Xvfb, the software display, a card without one) is known by its
+  clock's own numbers and not waited for: a dragged window is there after half a millisecond instead of 17, a letter after 4 instead of 21. Tests: `host/late165_t.sh` (11 checks, against the same source painting at once), on Xorg's dummy driver with a refresh of its own
+  (`fixtures/vbldrv.c`) and on Xvfb; `lag165_t.sh` takes `LAG165_COMP` and `LAG165_VBL`; in `lag165-check.yml`, job `late`. Not tried on a graphics card. Numbers in docs/latency-1.6.5.md.
+
 - **Native's right-click menus in the dark theme, and why Native's page was dark when Chromium's was light** (1.6.5 Part 16, item 2: track A2's item 16).
   Native drew a menu's key pills (Ctrl+X, F2, Del) light grey in the dark theme, the key's light text on them unreadable; the page's `kbd` there is
   `var(--bg2)` #1e293b with `var(--bd)` #334155 (rudolf-native.c cm_draw, as the page's now). The page dark only on Native was not a fault of either engine:
