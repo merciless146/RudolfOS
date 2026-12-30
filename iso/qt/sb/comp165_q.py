@@ -161,7 +161,7 @@ try:
             if m: d = json.loads(m[0]); d['compositor_cpu_pct'] = round((cpu(C) - c0) / SECS, 2) if C != '0' else 0; NUM['phases'].append(d); out(json.dumps(d))
             else: out('no numbers', tag, load, o[-600:])
             time.sleep(3)
-    pic('apps-with'); time.sleep(40); p0 = cs('paints'); time.sleep(10); p1 = cs('paints'); out(f'nobody does anything for 10 s, five apps open: {p1 - p0} paints (what the apps draw by themselves: carets, a page still loading)'); NUM['paints_in_10_s'] = p1 - p0; loads('on')
+    pic('apps-with'); time.sleep(40); p0 = cs('paints'); time.sleep(10); p1 = cs('paints'); out(f'nobody does anything for 10 s, five apps open: {p1 - p0} paints (what the apps draw by themselves: carets, a page still loading)'); NUM['paints_in_10_s'] = p1 - p0; loads('on'); NUM['clock'] = sh('cat /tmp/nstate.comp', 20, False).strip(); out('the refresh it goes by:', NUM['clock'])
     # ---- a full-screen window
     bg('g', 'compprobe full ff00ff 33aa66 30 600'); w = sh("sed -n 's/^window //p' /tmp/g.out", 20, False).split()[-1:]; d = cs('direct'); p0 = cs('paints'); time.sleep(8); p1 = cs('paints'); k = sh(f"{FX}/compprobe kept {w[0] if w else 0}", 30, False).split()[-1:]; f = pic('full')
     solid = lambda im: sum(1 for q in zip(*[iter(im.resize((96, 60)).tobytes())] * 3) if abs(q[0] - 0x33) < 6 and abs(q[1] - 0xaa) < 6 and abs(q[2] - 0x66) < 6) / 5760
