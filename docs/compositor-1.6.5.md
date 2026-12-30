@@ -13,6 +13,8 @@ graphics driver in it, ends only the drawing. Sections 2, 9, 12, 13, 16 and 18 s
 
 **Changed 2026-12-29, with the windows' shadows (pull request 5, its second part):** sections 3, 14 and 17 say what is built, section 24 how, and what was measured.
 
+**Changed 2026-12-30, with the overview and a workspace's preview (pull request 5, its third part):** sections 3, 14 and 17 say what is built, section 25 how, and what was measured.
+
 **In one paragraph.** `iso/sys/native-comp.inc`, included by rudolf-native, runs **in a process of its own with a connection of its own to the X
 server** (forked by `compguard.h`, task CS's). It has the X server keep every top-level window's picture off the screen, and puts the screen together from them on Composite's overlay
 window: only where something changed that can be seen, at most once a refresh, and nothing at all when nothing changes. A full-screen window is left
@@ -65,7 +67,7 @@ be merged): `compways.c`, a compositor written each of the ways weighed here, ru
 | The programs' own menus and tooltips (GTK, Wine, Chromium: override-redirect) | children of the root of their own | as they are, at their place in the order, within their shape |
 | The desktop: wallpaper, icons, widgets (`DESK`: `desk_area_draw`, `di_draw`, `wg_paint`) | one window at the bottom | one picture. The icons and widgets are drawn into it by the shell, as now |
 | The taskbar, start menu, menus, pop-ups, toasts, dialogs, indicator, Alt+Tab, on-screen keyboard, workspace preview | the shell's windows (`BAR`, `MENU`, `CMWIN`, `FLWIN`, `TWIN`, `DGWIN`, `PWR`, `OWIN`, `AWIN`, `VKW`, `WSP.win`) | as they are; what they copy today goes in step 5 (14) |
-| The overview, the magnifier (`OVWIN`, `MAGW`) | a window drawn from the others' pictures (`ov_draw`, `mag_draw`, over `comp_ref`) | unchanged at first: X lets a window be redirected twice, and the overview was right on top of the bench. Then by the painter (14) |
+| The overview, the magnifier (`OVWIN`, `MAGW`) | a window drawn from the others' pictures (`ov_draw`, `mag_draw`, over `comp_ref`) | unchanged at first: X lets a window be redirected twice, and the overview was right on top of the bench. The overview's pictures, and those of a workspace's preview, are the painter's now (25); the magnifier follows (14) |
 | Transitions' lines and points (`lp_win`), the visual alert's ring (`VFW`) | small windows of the shell | as they are; later drawn by the painter |
 
 **The order is X's own**, kept from its events (`ConfigureNotify`'s sibling, `MapNotify`, `UnmapNotify`, `CreateNotify`, `ReparentNotify`, `DestroyNotify`, `CirculateNotify`, `ShapeNotify`), after
@@ -185,7 +187,7 @@ Unchanged. The second connection is made by the same program in its second proce
 chosen again (CS).
 
 ## 14. What each of today's copies becomes
-Each stays as it is while the compositor is off or gone. `comp_pop()` chooses, each time before a pop-up is shown. **The first two rows are built (23), and the windows' shadows (24)**; the overview, the preview's pictures, the magnifier and the lights are not yet.
+Each stays as it is while the compositor is off or gone. `comp_pop()` chooses, each time before a pop-up is shown. **The first two rows are built (23), the windows' shadows (24), the overview and the preview's pictures (25)**; the magnifier and the lights are not yet.
 
 | Today | With the compositor |
 |---|---|
@@ -230,7 +232,7 @@ Each fit for a release with the compositor off, and **with it off measured to be
    with it off: nothing. `same_t.sh` whole, `wsbeh`, `titlebeh`, `csd161`, `native59`, `oracle_native`, `monbeh`, `trans163`, `savbeh`, with it on and off.
 3. **Full screen, game mode, monitors, sizes.** **Built** (`comp165-full`, `comp165full_t.sh`, 19 checks, `comp165_q.py` in QEMU; the numbers are in 22). `COMP_CORE` is 1 with it. *Tests:* X's own answer that the window is not redirected; the switch without another picture; a toast over it without a switch; two monitors under Xorg's dummy driver, one full screen; plugged in, out, resized while painting; the lock from a full-screen game. In QEMU with the newest beta: `comp164_q.py`'s measures with this instead of the prototype.
 4. **OpenGL** (EGL on this thread, the windows' pictures as textures), for the drivers on a list, else and under `RUDOLF_NO_GL` as in 2. Only if it gains on the owner's computers: with two or three buffers of its own, 8 to 16 MB more, it is near the budget. *Tests:* 2's and 3's with Mesa's software driver; a lost context; a driver not on the list.
-5. **The copies replaced** (14), one kind a pull request: pop-ups and toasts (**built**, `comp165-popups`, `comp165pop_t.sh`, 14 checks; 23); shadows (**built**, `comp165-shadows`, `comp165shadow_t.sh`, 16 checks; 24); the overview and preview; the magnifier. *Tests:* `same_t.sh`'s cases for each; what is behind moving under an open menu; two menus one after the other without a wrong picture between.
+5. **The copies replaced** (14), one kind a pull request: pop-ups and toasts (**built**, `comp165-popups`, `comp165pop_t.sh`, 14 checks; 23); shadows (**built**, `comp165-shadows`, `comp165shadow_t.sh`, 16 checks; 24); the overview and preview (**built**, `comp165-overview`, `comp165ov_t.sh`, 18 checks; 25); the magnifier. *Tests:* `same_t.sh`'s cases for each; what is behind moving under an open menu; two menus one after the other without a wrong picture between.
 6. **Saying that a compositor is here** (11), with 32-bit frames. *Tests:* `csd161`, `oracle_native`, memory with five such windows.
 7. **Fade, Zoom, the lights** (15), with a window's last picture held while its page draws the new size (leaving full screen: 23), against Chromium's pictures; `trans163_t.js` N2 and N3 made to count again in `comp165-check.yml` (21); "not on the native desktop yet" goes from Settings, page and native.
 8. **On by default:** a pull request of its own, last, for the owner after trying it.
@@ -252,6 +254,8 @@ Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) a
 12. **When the compositor ends, an open menu or pop-up closes** (23), as if one had pressed beside it; dialogs and notifications come again. The other way: all of them made again, which for a menu means a moment without it and then the same menu.
 13. **One pop-up for another: the whole screen waits for both** (23), at most 150 ms and 17 on average here, so that there is no picture with neither. The other way: everything else goes on, and a gap of a refresh or two is seen in about half of the changes.
 14. **A shadow stays on its own monitor** (24), as without the compositor. The other way: it falls over the edge onto the next one, which for a maximized window is a dark strip there.
+15. **A workspace's preview shows its windows as they are now** (25), a video in one goes on; without the compositor, and in Chromium mode, it is a picture that is made anew every 1.5 s or stays as it was when it opened. The other way: painted every 1.5 s, for a few points of it.
+16. **While the magnifier is on, the desktop draws both itself**, as without the compositor (25), until the magnifier is the compositor's too.
 
 ## 19. Found on main on the way
 Reading and measuring the lock screen for this showed a few things to mend on the native desktop as it is, with no compositor in it. **Mended by pull request 1** (`comp165-lock`), in `rudolf-native.c` alone; the numbers are from Xvfb, Xorg's dummy driver and the stand-in rudolfd:
@@ -381,4 +385,34 @@ Xvfb, 1920x1080, two processors, no graphics card:
 - **Off** (`COMP_CORE` 1, as it ships), against main, four and five starts: the same requests to the X server (184 in 20 idle seconds, 276 or 277 with the clock's minute in them; 199 for a window that opens, 44 moved), 17 threads both, 72 to 74 MB both. With `COMP_CORE` 0 rudolf-native is byte for byte main's.
 - **The desktop's own tests with it on:** titlebeh 16/16, wsbeh 11/11, trans163 5/5, savbeh 7/7, toastbeh 9/9, flybeh 23/23, qsbeh 22/22, keybeh 21/21, tbbeh 22/22, monbeh whole (two monitors), oracle_native 60/60, native59 81/81, csd161 56/56 (its check 8 looked at a corner's point, which now shows what is behind),
   lock165 22/22, comp165 27/27, comp165full 19/19, comp165pop 14/14, same_t 29 of 29 comparisons; `comp165shadow_t.sh` through AddressSanitizer: nothing reported.
+- **Not known** (20): how it looks and what it costs on a graphics card.
+
+## 25. The overview and a workspace's preview as they were built (2026-12-30)
+Without the compositor the desktop draws Super+Tab's overview itself, 25 times a second for as long as it is open, whether anything changes or not, and a workspace's preview every 1.5 s, each window from its picture (`ov_grab`, `ov_live`, `ws_prev_pic`). With it:
+
+- **Drawn once, with a hole for each window.** `OVWIN` and `WSP.win` are 32-bit windows (`pop_live`, over `comp_pop`). The desktop draws all but the windows' pictures: its own copy of the desktop, the shade, the shadows and rings; in the preview the box, the wallpaper, the title bars. Where a window's picture belongs it leaves a hole with the window's round corners.
+  It says which window is behind which hole, where and how small (`comp_thumbs`, on the shared page). No timer runs. The overview is drawn again only where the desktop under it is (`ov_desk_drawn`: a clock on it, another background).
+- **The compositor paints the pictures right behind that window** (`nc_paint_thumbs`): from the same pictures of the windows it has anyway, so nothing is redirected a second time. What changes in a window is painted in its small picture at the next refresh, that part alone (`nc_dirt_thumbs`), also when the window itself is hidden.
+  The round corners are the hole's, so nothing is cut twice; only in the preview, where one window lies over another, is its corner cut there too.
+- **Made small well:** under a half of its size a picture is halved until it is not, and up to three quarters it is mixed from four looks. The X server's own way takes at most four points of the window for one of the picture and leaves the others out. All of it is XRender's plain mixing, which a graphics card does; the halves are kept only while one of the two is open.
+- **The overview hides what is under it** (`solid`): the windows there are not painted, only their small pictures.
+- **A window that closes meanwhile** leaves a white place, as without the compositor. One brought to the front meanwhile (the next one, when the one in front closes) stays under the overview: on main it came over it, with and without the compositor (`ov_raise`; found with the test).
+- **The compositor ends, is turned off, or the magnifier comes** (`ov_plain`): the desktop draws the overview itself from then on, as without it, and the overview stays open. A preview closes when the compositor ends, as the menus do.
+- **While locked** neither is on the list, `nc_thumbs` has nothing to say, and both close as it locks, as before. The lock's rule and list are not changed (9).
+
+Xvfb, 1920x1080, two processors, no graphics card; in thousandths of one processor, 8 s, three times each:
+
+| | without the compositor | with it, before | with it now |
+|---|---|---|---|
+| the overview of three windows, nothing changes: the desktop; the X server; the compositor | 682 to 706; 107 to 132; - | 668 to 691; 140 to 163; 2 | **1 to 3; 0 to 1; 0** |
+| the same with a fourth of 640x360 that draws itself 60 times a second | 797 to 815; 95 to 106; - | 826 to 832; 177 to 188; 5 | **2; 7 to 10; 5 to 6** |
+| the preview with that window in it (before: every 1.5 s; now: every refresh) | 12 to 15; 3 to 5; - | 15 to 17; 12; 5 to 7 | 10 to 11; 25; 6 to 8 |
+| the windows' pictures in the overview, after it is there (16 times) | 216 to 233 ms, white until then | 251 to 284 ms | **with it, in the same picture** |
+
+- **Memory:** while the overview is open 8 MB more in the X server and in the desktop each (most likely one copy that they share), given back with the next pop-up; before, 19 MB each (21 without the compositor).
+- **The same look:** against Chromium the overview differs by 0.22 %, as on main and as without the compositor (`same_t.js`); `ws163_t.js` 66 of 66. The three windows' overview differs from the one without the compositor by 0.6 of 255 on average on a pattern of thin lines, and is the same every time; what is painted bit by bit is what painting all of it gives (3 of 255 at most).
+- **Off** (`COMP_CORE` 1, as it ships), against main: the same requests to the X server in 15 idle seconds (254 and 255; 255 and 255), for a window that opens (205; 205 and 211), the preview (619 and 627; 622 and 614), the overview opened and closed (192; 198), a menu (146 and 148; 140), 17 threads (one start of main's 20), woken as often.
+  In one start of three with this and none of three with main 347 to 352 requests were counted in those 15 s, from its beginning to its end; not seen again and not explained.
+- **The desktop's own tests with it on:** wsbeh 11/11, keybeh 21/21 (it opens the overview and picks a window), titlebeh 16/16, toastbeh 9/9, ws163 66/66, monbeh 31 (two monitors) as on main, same_t 15 of 15 comparisons, comp165 27/27, comp165full 19/19, comp165pop 14/14, comp165shadow 16/16, lock165 without a failure;
+  `comp165ov_t.sh` through AddressSanitizer 18/18, nothing reported. `same_t.js` overview-live does not hold on the machine this was written on, on main neither (its video does not play there): it is in `comp165-check.yml`.
 - **Not known** (20): how it looks and what it costs on a graphics card.

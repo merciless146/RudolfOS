@@ -468,10 +468,12 @@ static GdkPixbuf *screen_copy(int x, int y, int w, int h)
 #define pop_bg(w, over, x, y, wd, ht) (comp_pop(w, over) ? NULL : screen_copy(x, y, wd, ht))
 #define pop_see(w) comp_see(w)
 #define pop_swap() comp_swap()
+#define pop_live(w) (!MAG_ON && comp_pop(w, 0))   /* (the overview, a preview: the compositor paints the windows' pictures; the magnifier does not look behind them) */
 #else
 #define pop_bg(w, over, x, y, wd, ht) screen_copy(x, y, wd, ht)
 #define pop_see(w) 0
 #define pop_swap() ((void)0)
+#define pop_live(w) 0
 #endif
 
 /* ------------------------------------------------------------------ the wallpaper */
@@ -1156,13 +1158,14 @@ static int LOCK_WAIT;   /* (started again, and not known yet whether somebody is
 static int lock_on(void) { return LOCKED || LOCK_WAIT || (SIGN && gtk_widget_get_visible(SIGN)); }
 static int lock_own(Window w); static void lock_under(Window w);
 static void frame_unmin(Client *c);
+static void ov_over(void);
 static void wm_restack(void)
 {
 	if (!WM_OK) return;
 	if (DESK && gtk_widget_get_window(DESK)) XLowerWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(DESK)));
 	mon_restack(0);   /* (1.6.1 Part 1: the other monitors' wallpapers below, their taskbars above the windows, their covers on top) */
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->ontop && !c->min) XRaiseWindow(DPY, c->frame); }   /* (Always on top: item 3) */
-	if (!(FOCUS && FOCUS->full) && BAR && gtk_widget_get_visible(BAR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(BAR)));
+	ov_over(); if (!(FOCUS && FOCUS->full) && BAR && gtk_widget_get_visible(BAR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(BAR)));
 	mon_restack(1);
 	if (MENU && gtk_widget_get_visible(MENU)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(MENU)));
 	if (BTQW && gtk_widget_get_visible(BTQW)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(BTQW)));   /* (Bluetooth's question: above the windows, under the lock screen) */
@@ -5562,12 +5565,13 @@ static void di_draw(cairo_t *cr)
 		cairo_restore(cr);
 	}
 }
+static void ov_desk_drawn(cairo_t *cr); static void ov_plain(void); static void ws_prev_plain(void); static int MAG_ON;
 static gboolean desk_area_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	/* (the wallpaper and the icons kept as drawn: windows moved over the desktop only show it again, with their shadows) */
 	if (!DESKC || DESKD || FXD) { if (!DESKC) DESKC = cairo_image_surface_create(CAIRO_FORMAT_RGB24, SW, SH); cairo_t *c2 = cairo_create(DESKC); desk_draw(w, c2, d); fx_draw(c2); bar_outside(c2); di_draw(c2); cairo_destroy(c2);
 		if (DESKD) NWG_ALL_DIRTY = 1; DESKD = 0; FXD = 0; }   /* (a moving background's frame: the widgets keep what they show behind them) */
-	cairo_set_source_surface(cr, DESKC, 0, 0); cairo_paint(cr); wg_paint(cr); frames_shadow(cr); return TRUE;   /* (the widgets over the desktop: item 2) */
+	cairo_set_source_surface(cr, DESKC, 0, 0); cairo_paint(cr); wg_paint(cr); frames_shadow(cr); ov_desk_drawn(cr); return TRUE;   /* (the widgets over the desktop: item 2) */
 }
 
 /* ------------------------------------------------------------------ the dynamic backgrounds' moving parts (test findings N11, N12)
@@ -8768,6 +8772,8 @@ static void comp_unref(Window w)
 	if (n == 1) { g_hash_table_remove(XC_REF, GSIZE_TO_POINTER(w)); XC_UNRED(DPY, w, 0); comp_expose(w, 0);   /* (back on the screen: drawn again there) */
 		for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->frame == w && c->app && c->app->win) gtk_widget_queue_draw(c->app->win); } }   /* (an app's page: WebKit's own drawing too) */ else g_hash_table_insert(XC_REF, GSIZE_TO_POINTER(w), GINT_TO_POINTER(n - 1));
 }
+/* (redirected while something lies over it: what the server found there is drawn over by the window itself) */
+static void comp_ref_new(Window w) { comp_ref(w); comp_expose(w, 0); for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->frame == w && c->app && c->app->win) gtk_widget_queue_draw(c->app->win); } }
 static Client *client_of_frame(Window f) { for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->frame == f) return c; } return NULL; }
 /* what is on the screen behind window SELF in the rectangle (RX, RY, RW, RH), as the screen would show it without SELF: each window
    under it (in the X server's stacking order) from its own picture, a frame within its round corners. The windows are redirected
@@ -9634,7 +9640,7 @@ static void gamma_apply(void)
    click goes where it went). Drawn by the shell over every window (the windows' own pictures, X's Composite extension, while it is
    on), its window letting the pointer through; Meta+= and Meta+- zoom, Meta+Esc ends it. Without Composite the pages zoom themselves
    as before. */
-static int MAG_OK = -1, MAG_ON; static GtkWidget *MAGW, *MAGA; static guint MAG_T; static int MAGPX, MAGPY;
+static int MAG_OK = -1; static GtkWidget *MAGW, *MAGA; static guint MAG_T; static int MAGPX, MAGPY;
 static void *xc_lib(void) { static void *h; static int tried; if (!tried) { tried = 1; h = dlopen("libXcomposite.so.1", RTLD_NOW | RTLD_GLOBAL); } return h; }
 static int mag_can(void)
 {
@@ -9671,7 +9677,7 @@ static void mag_set(int on)
 {
 	if (on && !mag_can()) on = 0;
 	if (on == MAG_ON) { if (on && MAGA) gtk_widget_queue_draw(MAGA); return; }
-	void *h = xc_lib(); MAG_ON = on;
+	void *h = xc_lib(); MAG_ON = on; if (on) ov_plain();
 	void (*redir)(Display *, Window, int) = h ? (void (*)(Display *, Window, int))dlsym(h, on ? "XCompositeRedirectSubwindows" : "XCompositeUnredirectSubwindows") : NULL;
 	if (on) {
 		if (redir) redir(DPY, ROOT, CompositeRedirectAutomatic);
@@ -10061,7 +10067,7 @@ static void at_end(int pick)
    on a window brings it to the front, elsewhere (or Escape, or Super+Tab again) goes back. The windows' pictures come from the X
    server's Composite extension (each window kept off screen while the overview is shown), loaded when there. */
 typedef struct { Client *c; double x, y, w, h, s; int wasmin; cairo_surface_t *pic; Pixmap pm; int pw, ph; } OvW;
-static GtkWidget *OVWIN, *OVAREA; static OvW OVL[32]; static int OVN; static guint OVT;
+static GtkWidget *OVWIN, *OVAREA; static OvW OVL[32]; static int OVN, OVLIVE; static guint OVT;   /* (OVLIVE: the compositor paints the windows' pictures, behind holes in this one: comp_thumbs) */
 /* (#desk as the page has it: 42 px above a taskbar at the bottom, 48 px below one at the top, beside one at the left or right) */
 static void ov_desk(double *x, double *y, double *w, double *h)
 {
@@ -10093,17 +10099,19 @@ static gboolean ov_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 {
 	(void)wd; (void)d; double ox, oy, ow, oh; ov_desk(&ox, &oy, &ow, &oh);
 	cairo_translate(cr, -ox, -oy);
-	if (DESKC) { cairo_set_source_surface(cr, DESKC, 0, 0); cairo_paint(cr); } wg_paint(cr);
+	if (OVLIVE) { cairo_set_source_rgb(cr, 0, 0, 0); cairo_paint(cr); } if (DESKC) { cairo_set_source_surface(cr, DESKC, 0, 0); cairo_paint(cr); } wg_paint(cr); double q[4]; cairo_clip_extents(cr, q, q + 1, q + 2, q + 3);
 	srca(cr, cx("#0f172a", .55)); cairo_rectangle(cr, ox, oy, ow, oh); cairo_fill(cr);
 	double r0 = tw_rad() * Z;
 	for (int i = 0; i < OVN; i++) { OvW *o = &OVL[i]; double s = o->s, r = r0 * s;
 		/* (the shadow, then the ring: box-shadow's second, then its first) */
-		int pad = (int)ceil(40 * Z * s) + 4; cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, (int)ceil(o->w) + 2 * pad, (int)ceil(o->h) + 2 * pad); cairo_t *mc = cairo_create(m);
+		int pad = (int)ceil(40 * Z * s) + 4; if (o->x - pad > q[2] || o->x + o->w + pad < q[0] || o->y - pad > q[3] || o->y + o->h + 12 * Z * s + pad < q[1]) continue;
+		cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, (int)ceil(o->w) + 2 * pad, (int)ceil(o->h) + 2 * pad); cairo_t *mc = cairo_create(m);
 		rrect(mc, pad, pad, o->w, o->h, r); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(m, 15 * Z * s);
 		cairo_save(cr); cairo_set_source_rgba(cr, 0, 0, 0, .4); cairo_mask_surface(cr, m, round(o->x - pad), round(o->y - pad + 12 * Z * s)); cairo_restore(cr); cairo_surface_destroy(m);
 		srca(cr, ca(accent(), 1)); rrect(cr, o->x - 3 * Z * s, o->y - 3 * Z * s, o->w + 6 * Z * s, o->h + 6 * Z * s, r + 3 * Z * s); cairo_fill(cr);
 		cairo_save(cr); rrect(cr, o->x, o->y, o->w, o->h, r); cairo_clip(cr);
-		if (o->pic) { cairo_translate(cr, o->x, o->y); cairo_scale(cr, s, s); cairo_set_source_surface(cr, o->pic, 0, 0); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); cairo_paint(cr); }
+		if (OVLIVE) { cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR); cairo_paint(cr); }
+		else if (o->pic) { cairo_translate(cr, o->x, o->y); cairo_scale(cr, s, s); cairo_set_source_surface(cr, o->pic, 0, 0); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); cairo_paint(cr); }
 		else { srca(cr, cx("#ffffff", 1)); cairo_paint(cr); }
 		cairo_restore(cr); }
 	return TRUE;
@@ -10117,6 +10125,28 @@ static gboolean ov_click(GtkWidget *wd, GdkEventButton *e, gpointer d)
 static gboolean ov_live(gpointer d) { (void)d; if (!OV_ON) { OVT = 0; return G_SOURCE_REMOVE; } ov_grab(); if (OVAREA) gtk_widget_queue_draw(OVAREA); return G_SOURCE_CONTINUE; }
 static gboolean ov_shot(gpointer d) { (void)d; OVT = 0; if (!OV_ON) return G_SOURCE_REMOVE; ov_grab(); if (OVAREA) gtk_widget_queue_draw(OVAREA); state_write();
 	OVT = g_timeout_add(40, ov_live, NULL); return G_SOURCE_REMOVE; }   /* (then drawn again 25 times a second, the windows' pictures as they are) */
+/* (the desktop under it was drawn, a clock on it say: so is its copy here, that part of it) */
+static void ov_desk_drawn(cairo_t *cr)
+{
+	if (!OVLIVE || !OVAREA) return; double ox, oy, ow, oh, x, y, x1, y1; ov_desk(&ox, &oy, &ow, &oh); cairo_clip_extents(cr, &x, &y, &x1, &y1); gtk_widget_queue_draw_area(OVAREA, (int)floor(x - ox), (int)floor(y - oy), (int)ceil(x1 - x) + 1, (int)ceil(y1 - y) + 1);
+}
+/* the compositor ends, or the magnifier comes: from here on the pictures are drawn here, the overview's and the preview's */
+static void ov_plain(void)
+{
+	ws_prev_plain(); if (!OVLIVE) return; OVLIVE = 0; comp_thumbs(0, NULL, 0, NULL, 0, NULL);
+	for (int i = 0; i < OVN; i++) if (g_list_find(CLIENTS, OVL[i].c)) comp_ref_new(OVL[i].c->frame);
+	if (comp_shading()) ov_grab();   /* (it still has the screen: their pictures are there. Else they are white until each has drawn itself) */
+	gtk_widget_queue_draw(OVAREA); gdk_window_process_updates(gtk_widget_get_window(OVWIN), TRUE); XSync(DPY, False);   /* (at once: without the compositor the holes are black) */
+	if (OVT) g_source_remove(OVT); OVT = g_timeout_add(100, ov_shot, NULL);
+}
+/* (a window brought to the front meanwhile, as when the one in front closes, goes right under the overview; what else lies over it, a notification say, stays there) */
+static void ov_over(void)
+{
+	if (!OV_ON || !OVWIN) return; Window ov = GDK_WINDOW_XID(gtk_widget_get_window(OVWIN)), r, p, *k = NULL; unsigned n = 0, i = 0; if (!XQueryTree(DPY, ROOT, &r, &p, &k, &n)) return;
+	while (i < n && k[i] != ov) i++;
+	for (i++; i < n; i++) if (client_of_frame(k[i])) XConfigureWindow(DPY, k[i], CWSibling | CWStackMode, &(XWindowChanges){ .sibling = ov, .stack_mode = Below });
+	if (k) XFree(k);
+}
 static void ov_start(void)
 {
 	OVN = 0; for (GList *l = CLIENTS; l && OVN < 32; l = l->next) { Client *c = l->data; if (tb_win(c) && c->ws && ws_of(c) == WSC) { memset(&OVL[OVN], 0, sizeof OVL[0]); OVL[OVN++].c = c; } }
@@ -10126,19 +10156,20 @@ static void ov_start(void)
 	if (!OVWIN) { OVWIN = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(OVWIN), "Show all windows"); OVAREA = gtk_drawing_area_new(); gtk_container_add(GTK_CONTAINER(OVWIN), OVAREA);
 		gtk_widget_add_events(OVAREA, GDK_BUTTON_PRESS_MASK); g_signal_connect(OVAREA, "draw", G_CALLBACK(ov_draw), NULL); g_signal_connect(OVAREA, "button-press-event", G_CALLBACK(ov_click), NULL); }
 	{ double ox, oy, ow, oh; ov_desk(&ox, &oy, &ow, &oh); gtk_widget_set_size_request(OVAREA, (int)ow, (int)oh); gtk_window_resize(GTK_WINDOW(OVWIN), (int)ow, (int)oh); gtk_window_move(GTK_WINDOW(OVWIN), (int)ox, (int)oy); }
-	gtk_widget_show_all(OVWIN); XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(OVWIN)));
+	OVLIVE = pop_live(OVWIN); gtk_widget_show_all(OVWIN); XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(OVWIN)));
+	if (OVLIVE) { NcThumb t[32]; double in[4]; ov_desk(in, in + 1, in + 2, in + 3); memset(t, 0, sizeof t); for (int i = 0; i < OVN; i++) { OvW *o = &OVL[i]; t[i].x = o->x; t[i].y = o->y; t[i].w = o->w; t[i].h = o->h; t[i].s = o->s; t[i].win = (unsigned)o->c->frame; } comp_thumbs(0, OVWIN, 1, in, OVN, t); }
 	/* (under the overview: each window off screen, the minimised ones shown there too, as the page shows them) */
-	for (int i = 0; i < OVN; i++) { OvW *o = &OVL[i]; comp_ref(o->c->frame); if (o->c->min) { o->wasmin = 1; XMapWindow(DPY, o->c->frame); } }
+	for (int i = 0; i < OVN; i++) { OvW *o = &OVL[i]; if (!OVLIVE) comp_ref(o->c->frame); if (o->c->min) { o->wasmin = 1; XMapWindow(DPY, o->c->frame); } }
 	XGrabKeyboard(DPY, ROOT, False, GrabModeAsync, GrabModeAsync, CurrentTime);
 	XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(OVWIN))); XSync(DPY, False);
-	if (OVT) g_source_remove(OVT); OVT = g_timeout_add(250, ov_shot, NULL); desk_shadows(); state_write();
+	if (OVT) g_source_remove(OVT); OVT = OVLIVE ? 0 : g_timeout_add(250, ov_shot, NULL); desk_shadows(); state_write();   /* (with the compositor: no timer, it is drawn once) */
 }
 static void ov_end(Client *pick)
 {
-	if (!OV_ON) return; OV_ON = 0; if (OVT) { g_source_remove(OVT); OVT = 0; } XUngrabKeyboard(DPY, CurrentTime);
-	for (int i = 0; i < OVN; i++) { OvW *o = &OVL[i]; if (!g_list_find(CLIENTS, o->c)) { ov_free(o); continue; } comp_unref(o->c->frame);
+	if (!OV_ON) return; OV_ON = 0; if (OVT) { g_source_remove(OVT); OVT = 0; } XUngrabKeyboard(DPY, CurrentTime); if (OVLIVE) pop_swap();
+	for (int i = 0; i < OVN; i++) { OvW *o = &OVL[i]; if (!g_list_find(CLIENTS, o->c)) { ov_free(o); continue; } if (!OVLIVE) comp_unref(o->c->frame);
 		if (o->wasmin && o->c != pick && o->c->min) XUnmapWindow(DPY, o->c->frame); ov_free(o); }
-	OVN = 0; if (OVWIN) gtk_widget_hide(OVWIN); desk_shadows();
+	OVN = 0; if (OVWIN) gtk_widget_hide(OVWIN); if (OVLIVE) { OVLIVE = 0; comp_thumbs(0, NULL, 0, NULL, 0, NULL); } desk_shadows();
 	if (pick && g_list_find(CLIENTS, pick)) wm_focus(pick); state_write();
 }
 static void ov_toggle(void) { if (OV_ON) ov_end(NULL); else ov_start(); }
@@ -11040,7 +11071,7 @@ static gboolean mb_leave_ev(GtkWidget *w, GdkEventCrossing *e, gpointer d) { int
      (ws_move): a window centred on that workspace's desktop at its normal size, a minimised one still minimised with its button last,
      an icon at the next free place among that workspace's icons. The workspace shown stays; Esc cancels (the keyboard held by the
      shell while dragging). */
-static struct { GtkWidget *win, *area; GdkPixbuf *bg; int on, n, k, wx, wy, ww, wh; double X, Y, W, H, PH; guint ts, th, tiv; char mem[160]; int memgen; GPtrArray *held; } WSP;
+static struct { GtkWidget *win, *area; GdkPixbuf *bg; int on, n, k, wx, wy, ww, wh; double X, Y, W, H, PH; guint ts, th, tiv; char mem[160]; int memgen; GPtrArray *held; int live; } WSP;   /* (live: the compositor paints its pictures: comp_thumbs) */
 static struct { int arm, on, esc, kind, ic, sx, sy, kgrab; Client *c; } WSD;
 /* a taskbar's places (with this monitor's in HITS while its handlers run: mb_enter) */
 static Hit *ws_hits(int k, int *nh)
@@ -11123,7 +11154,8 @@ static void ws_prev_pic(cairo_t *cr, int n, double PW, double PH)
 		if (!c->full) { Box b; memset(&b, 0, sizeof b); b.rad = R; shd_add(&b, 0, 10, 28, cx("#000000", .28), 0); box_paint(cr, x, y, w, h, &b); }   /* (.win's box-shadow) */
 		cairo_save(cr); cairo_translate(cr, x, y); if (R > 0) { rrect(cr, 0, 0, w, h, R); cairo_clip(cr); } cairo_scale(cr, 1 / Z, 1 / Z);
 		int drawn = 0; XWindowAttributes wa;
-		if (xc_ok() && !c->off && XGetWindowAttributes(DPY, c->frame, &wa) && wa.map_state == IsViewable) { Pixmap pm = XC_NAME(DPY, c->frame);
+		if (WSP.live) { if ((drawn = comp_thumbed(1, c->frame))) { cairo_save(cr); cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR); cairo_paint(cr); cairo_restore(cr); } }
+		else if (xc_ok() && !c->off && XGetWindowAttributes(DPY, c->frame, &wa) && wa.map_state == IsViewable) { Pixmap pm = XC_NAME(DPY, c->frame);
 			if (pm) { cairo_surface_t *xs = cairo_xlib_surface_create(DPY, pm, wa.visual, wa.width, wa.height);
 				cairo_set_source_surface(cr, xs, 0, 0); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); cairo_paint(cr);
 				cairo_surface_flush(cairo_get_target(cr)); cairo_surface_finish(xs); cairo_surface_destroy(xs); XFreePixmap(DPY, pm); drawn = 1; } }
@@ -11248,17 +11280,27 @@ static void ws_prev_hide(void)
 	if (WSP.ts) { g_source_remove(WSP.ts); WSP.ts = 0; } if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; } if (WSP.tiv) { g_source_remove(WSP.tiv); WSP.tiv = 0; }
 	if (!WSP.on) return; WSP.on = 0; WSP.memgen++;
 	if (WSP.win) { pop_swap(); gtk_widget_hide(WSP.win); } if (WSP.bg) { pop_gone(WSP.bg, WSP.wx, WSP.wy); g_object_unref(WSP.bg); WSP.bg = NULL; }
-	if (WSP.held) comp_release(WSP.held); state_write();
+	if (WSP.live) { WSP.live = 0; comp_thumbs(1, NULL, 0, NULL, 0, NULL); } if (WSP.held) comp_release(WSP.held); state_write();
+}
+/* (with the compositor: which windows and where, as ws_prev_pic has them) */
+static void ws_prev_thumbs(void)
+{
+	Client *L[10]; int nl = ws_isopen(WSP.n) && !WS_SUS[WSP.n] ? ws_prev_wins(WSP.n, L, 10) : 0, n = 0, j; NcThumb t[10]; memset(t, 0, sizeof t); double dw, dh; ws_desk(WSP.n, &j, &dw, &dh); double s = 200 * Z / dw, X = Z * (WSP.X + 5), Y = Z * (WSP.Y + 5), in[4] = { X, Y, 200 * Z, WSP.PH * Z };
+	for (int i = 0; i < nl; i++) { Client *c = L[i]; XWindowAttributes wa; if (c->off || !XGetWindowAttributes(DPY, c->frame, &wa) || wa.map_state != IsViewable) continue;
+		NcThumb *o = &t[n]; o->win = (unsigned)c->frame; o->s = s; o->x = X + (c->full ? -BW : c->x - desk_left()) * s; o->y = Y + (c->full ? -th_of(c) : c->y - work_top()) * s; o->w = fw_of(c) * s; o->h = fh_of(c) * s;
+		for (int k = 0; k < n; k++) if (o->x < t[k].x + t[k].w && o->x + o->w > t[k].x && o->y < t[k].y + t[k].h && o->y + o->h > t[k].y) o->r = c->max || c->full ? 0 : tw_rad() * Z * s; n++; }
+	comp_thumbs(1, WSP.win, 0, in, n, t);
 }
 /* (the windows on the screen in its picture: their own pictures kept up to date by the X server while it is up, as the overview's) */
 static void ws_prev_hold(void)
 {
-	if (!xc_ok()) return; if (!WSP.held) WSP.held = g_ptr_array_new();
+	if (WSP.live) { ws_prev_thumbs(); return; } if (!xc_ok()) return; if (!WSP.held) WSP.held = g_ptr_array_new();
 	Client *L[10]; int nl = ws_prev_wins(WSP.n, L, 10);
 	for (int i = 0; i < nl; i++) { Client *c = L[i]; XWindowAttributes wa; int had = 0; if (c->off || !XGetWindowAttributes(DPY, c->frame, &wa) || wa.map_state != IsViewable) continue;
 		for (guint k = 0; k < WSP.held->len; k++) if ((Window)GPOINTER_TO_SIZE(g_ptr_array_index(WSP.held, k)) == c->frame) had = 1;
 		if (!had) { comp_ref(c->frame); g_ptr_array_add(WSP.held, GSIZE_TO_POINTER(c->frame)); } }
 }
+static void ws_prev_plain(void) { if (!WSP.live) return; WSP.live = 0; comp_thumbs(1, NULL, 0, NULL, 0, NULL); ws_prev_hold(); gtk_widget_queue_draw(WSP.area); }
 static gboolean ws_prev_tick(gpointer d);
 static gboolean ws_prev_enter(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)w; (void)e; (void)d; if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; } return FALSE; }
 static gboolean ws_prev_leave_ev(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)w; (void)d; if (e->detail != GDK_NOTIFY_INFERIOR && !WSD.on) ws_prev_leave(); return FALSE; }
@@ -11278,9 +11320,9 @@ static void ws_prev_show(int n, int k)
 		gtk_widget_add_events(WSP.area, GDK_BUTTON_PRESS_MASK | GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_POINTER_MOTION_MASK); gtk_container_add(GTK_CONTAINER(WSP.win), WSP.area);
 		g_signal_connect(WSP.area, "draw", G_CALLBACK(ws_prev_draw), NULL); g_signal_connect(WSP.area, "button-press-event", G_CALLBACK(ws_prev_press), NULL);
 		g_signal_connect(WSP.area, "enter-notify-event", G_CALLBACK(ws_prev_enter), NULL); g_signal_connect(WSP.area, "leave-notify-event", G_CALLBACK(ws_prev_leave_ev), NULL); }
-	WSP.bg = pop_bg(WSP.win, 0, WSP.wx, WSP.wy, WSP.ww, WSP.wh); ws_prev_hold();
+	WSP.live = pop_live(WSP.win); WSP.bg = pop_bg(WSP.win, 0, WSP.wx, WSP.wy, WSP.ww, WSP.wh); if (!WSP.live) ws_prev_hold();
 	gtk_widget_set_size_request(WSP.area, WSP.ww, WSP.wh); gtk_window_resize(GTK_WINDOW(WSP.win), WSP.ww, WSP.wh); gtk_window_move(GTK_WINDOW(WSP.win), WSP.wx, WSP.wy);
-	gtk_widget_show_all(WSP.win); XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(WSP.win)));
+	gtk_widget_show_all(WSP.win); XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(WSP.win))); if (WSP.live) ws_prev_hold();
 	ws_mem_start(n); WSP.tiv = g_timeout_add(1500, ws_prev_tick, NULL); state_write();
 }
 /* (every 1.5 s: drawn again where its button is now; gone with its button) */
@@ -11556,7 +11598,7 @@ static void state_write(void)
 	g_string_append_printf(s, "overview %d\n", OV_ON ? OVN : 0);
 	lp_state(s);   /* (1.6.0 Part 17: the window transitions running: "wopen W" while one opens (N15's line), "lp KIND W T", the button lit) */
 	g_string_append_printf(s, "saver %d %s|%s\nidlechecks %d\n", SAV_ON, SYS.ssstyle, SAV_WHY, IDLE_N);   /* (item 6) */
-	for (int i = 0; OV_ON && i < OVN; i++) if (g_list_find(CLIENTS, OVL[i].c)) g_string_append_printf(s, "ovwin %lx %d %d %d %d %d\n", (unsigned long)OVL[i].c->w, (int)lround(OVL[i].x), (int)lround(OVL[i].y), (int)lround(OVL[i].w), (int)lround(OVL[i].h), OVL[i].pic != NULL);
+	for (int i = 0; OV_ON && i < OVN; i++) if (g_list_find(CLIENTS, OVL[i].c)) g_string_append_printf(s, "ovwin %lx %d %d %d %d %d\n", (unsigned long)OVL[i].c->w, (int)lround(OVL[i].x), (int)lround(OVL[i].y), (int)lround(OVL[i].w), (int)lround(OVL[i].h), OVLIVE || OVL[i].pic != NULL);
 	if (OK_[0]) g_string_append_printf(s, "osd %s %s|%s %d %d %d %d\n", OK_, OLV[0] ? OLV : "-", OLB, OX, OY, OW, OH);   /* (the keys' indicator) */
 	{ static char last[300]; static int n; if (OK_[0]) { char l[300]; snprintf(l, sizeof l, "%s %s|%s", OK_, OLV[0] ? OLV : "-", OLB); if (strcmp(l, last)) { snprintf(last, sizeof last, "%s", l); n++; } }
 	  if (last[0]) g_string_append_printf(s, "osdlast %d %s\n", n, last); }   /* (1.6.0, tests: the last indicator shown, and how many) */

@@ -68,6 +68,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **With the native desktop's own compositor, the overview (Super+Tab) and a workspace's preview cost next to nothing while they are open** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's fifth pull request, its third part; iso/sys/native-comp.inc, rudolf-native.c).
+  The compositor stays off until an account ticks it. With it on, the desktop draws them once, with a hole for each window, and the compositor paints the windows small behind it, only where something in them changes: an open overview takes 0.2 % of a processor instead of 70,
+  its pictures are there from the first moment instead of a quarter of a second later, and thin lines in them are smoother. If the compositor ends or the magnifier is turned on meanwhile, the desktop goes on drawing the overview itself. `comp165ov_t.sh` (18 checks), six guards taken out in `comp165_out.sh 6`.
+  Mended on the way, with and without the compositor: when a window closed while the overview was open, the next one came to the front over the overview. `tbprog61_t.js` 37 waits as long as its bar may take.
 - **The setup brings your files from Windows** (1.6.5 Part 9, item 10; `desktop/oobe65.js`, the last step). A Windows partition beside Rudolf OS, or on another disk inside the
   computer, is opened after the administrator's prompt, to read only (`mount?dev=P&ro=1`), and looked at and copied from by the account's own Linux user (`bringfiles.sh look`, `take`;
   `bring/look`, `bring/take`). Files kept online only in OneDrive are counted, not brought in as empty ones. With an everyday account made, the step comes after its first sign-in.
