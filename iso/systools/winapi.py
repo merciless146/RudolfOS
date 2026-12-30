@@ -129,6 +129,7 @@ def app_helper_paths(s, exact, pre):
 # what rudolf-files may ask of rudolfd besides what librudolf-ui asks for every native app (a name ending in * is a prefix). The owner,
 # 2026-12-24, asked for steps 2 and 3 of Track NF: "Yes". Being here gives it nothing: its list has what its source asks, no more.
 FILES_MAY = ['home/tree', 'home/list', 'home/stat', 'home/link', 'home/write', 'home/mkdir', 'home/rename', 'home/copy', 'home/recovered', 'home/restore',   # the account's folder
+    'dl/space',   # the disk's free space in its status line (the owner, 2026-12-30: "Yes, it can ask how much space is free on the disk.")
     'idbm/get', 'lsync', 'desktop/settings', 'desktop/accounts',   # the page's dates, orders and favourites; the account
     'disks', 'discs', 'mount', 'umount', 'eject', 'fs/*', 'phones', 'phones/*', 'shares/*', 'cloud', 'cloud/*']   # the drives and places
 def is_files(f): return os.path.basename(f) == 'files.c' or os.path.basename(f).startswith('files_')

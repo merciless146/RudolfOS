@@ -1460,8 +1460,8 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    more…", which opens the folder (item 5 a, without the text box); "N items" and "N selected" (item 4); the icons' size (item 6 b). **Still to come in
    steps 2 to 5:** hidden files, the groups, a column's edge dragged (`bd95xcol`), the whole keyboard, tabs, Split, the address typed, the search, everything that
    changes a file, Network adapters, Wine's C:, the discs, what opens on a drive.
-   **For the owner to allow:** the disk's free space in the status line ("9 items · 174.0 GB free of 238.0 GB") asks rudolfd for `dl/space`, which is not on
-   the list of requests the owner allowed `rudolf-files` (`FILES_MAY`): left out until then.
+   **The disk's free space** is in its status line ("9 items · 174.0 GB free of 238.0 GB"): `dl/space`, which the owner allowed it on 2026-12-30 ("Yes, it can
+   ask how much space is free on the disk."), asked at most every 20 s. **The owner, the same day, on steps 2 to 5: "Yes, build the missing parts."**
    **A quirk of the page, not copied:** its "Sort by" list grows 19 px wider once Recent has been opened, as Chromium then measures its "Group by" half too;
    the native one is as wide as the page's when it opens.
    What it must match from task A2's changes (written 2026-12-29, when A2's list was done): the true Modified dates, a folder's its own, and a
