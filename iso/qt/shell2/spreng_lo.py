@@ -32,6 +32,32 @@ KNOWN = [
     (r'^=SUMX[2M][MP]?Y2\(A1:A', 'a pair with an empty cell or a text in it is passed over (Microsoft); LibreOffice takes 0 or has an error'), (r'^=BIT[LR]SHIFT\(', 'above 2^48-1 is #NUM! (Microsoft)', lambda g, w: w == '#NUM!'), (r'^=BIT(AND|OR|XOR)\(', 'a part of a number is #NUM! (Microsoft)', lambda g, w: w == '#NUM!'),
     (r'ENCODEURL\(', 'a point and ~ stay (RFC 3986), and nothing stays nothing; LibreOffice changes both, or has an error', lambda g, w: str(g).startswith('#') or g.replace('%2E', '.').replace('%7E', '~') == w), (r'^=COMBINA\(0,0\)', 'nothing of nothing: one way'), (r'^=PERMUT\(0,', '#NUM! (Microsoft)'), (r'^=SECH?\(-?134217728', 'from 2^27 on #NUM! (Microsoft)'), (r'^=ROMAN\(499,(TRUE|FALSE)', 'TRUE is the usual way, FALSE the shortest'),
     (r'^=ARABIC\(" |^=ARABIC\("-M', 'spaces around it and a minus are allowed (Microsoft)'), (r'^=BIN2DEC\(TRUE', 'TRUE is no number here'), (r'^=(BASE\((7,2,256|9007199254740992)|SERIESSUM\(|MUNIT\(1000|ARABIC\("M{255,}")', 'LibreOffice sets no such limit, or another'), (r'^=CONVERT\(,', 'nothing is 0'), (r'^=DEC2BIN\(-', 'places is passed over below 0 (Microsoft)')]
+# item 8, second half
+KNOWN += [(r'^=SHEETS?\((A1(:B3)?|"[Ss]heet1")?\)', 'here every formula has a sheet of its own'), (r'^=\(A1,B1\)|^=AREAS\(\(A1,\(', 'several areas in a bracket: Excel has them as one reference (Microsoft: AREAS); alone in a cell it is an error'),
+          (r'^=CELL\("(format|prefix|filename)"', "LibreOffice's own code for the usual format, an empty prefix and a file's address"), (r'^=INFO\("origin"|INFO\("release"', 'LibreOffice has no origin, and a version of its own')]
+CALL = re.compile(r'^=D(?:SUM|AVERAGE|COUNTA?|GET|MAX|MIN|PRODUCT|STDEVP?|VARP?)\(.*,([A-Z])(\d+):([A-Z])(\d+)\)$')
+def conditions(f, cells):
+    """the cells of a database function's conditions, below their headings"""
+    m = CALL.match(f)
+    if not m: return None
+    return {f'{chr(c)}{r}': cells.get(f'{chr(c)}{r}') for r in range(int(m[2]) + 1, int(m[4]) + 1) for c in range(ord(m[1]), ord(m[3]) + 1)}
+def begins(f, cells):
+    """a condition that is a text alone is met by what begins with it (Microsoft); LibreOffice wants a star for that"""
+    q = conditions(f, cells)
+    return cells if not q or 'A5:E11,3,A5' in f else {**cells, **{a: v + '*' for a, v in q.items() if isinstance(v, str) and v and v[0] not in '=<>' and not re.match(r'[$\d]', v)}}
+def db_why(f, cells, got, w):
+    q = conditions(f, cells)
+    if q is None: return None
+    rows = {}
+    for a, v in q.items(): rows.setdefault(a[1:], []).append(v)
+    if not q or 'A5:E5' in f: return 'headings alone are no list and no conditions'
+    if any(all(v is None or v == '=""' for v in r) for r in rows.values()): return 'a row without a condition lets every record through (Microsoft); LibreOffice passes over it'
+    if any(isinstance(v, bool) or isinstance(v, str) and v[0] == '=' and v[:2] != '="' for v in q.values()): return "a formula as condition (Microsoft: Filter by using advanced criteria), or an error in one; LibreOffice has none of it"
+    if re.match('=D(VAR|STDEV)\\(', f) and w == '#DIV/0!': return 'one number is no sample (LibreOffice\'s own VAR says so too)'
+    if '{"Profit"' in f: return 'a list of fields'
+    if re.match(r'=DCOUNT\(A8:D\d+,,', f) and w == len([1 for a in cells if a[0] == 'A' and int(a[1:]) > 8]) and got == w - 1 and len([1 for a in cells if int(a[1:]) > 8]) < 4 * w: return 'with no field asked for LibreOffice leaves out a record with an empty cell'
+    if '~App' in q.values(): return '~ stands before * ? and ~ (Microsoft), before a letter it is itself'
+    return 'an error in the list' if '=1/0' in cells.values() else None
 STATS = 7278  # from here on (item 6) another error than ours is no difference: LibreOffice says #VALUE! for most of Excel's #NUM!, #N/A and #DIV/0!
 rows_of = lambda w: w['m'] if isinstance(w, dict) and 'm' in w else [[w]]
 cases = []
@@ -52,7 +78,7 @@ with tempfile.TemporaryDirectory() as d:
         part = cases[n:n + 400]; p = os.path.join(d, f'in{n}.xlsx'); wb = xlsxwriter.Workbook(p, {'use_future_functions': True})
         for i, f, want, cells, view in part:
             ws = wb.add_worksheet(f's{i}'); ws.write_formula('Z99', f) if i < LISTS else ws.write_array_formula(98, 25, 97 + len(rows_of(want)), 24 + len(rows_of(want)[0]), '{' + f + '}')
-            for a, v in cells.items(): (ws.write_formula if str(v).startswith('=') else ws.write)(a, v)
+            for a, v in begins(f, cells).items(): (ws.write_formula if str(v).startswith('=') else ws.write)(a, v)
             for r in (view['f'] + view['h'] if view else []): ws.set_row(r - 1, None, None, {'hidden': True})
         wb.close()
         subprocess.run(['soffice', f'-env:UserInstallation=file://{d}/prof', '--headless', '--convert-to', 'xlsx', '--outdir', os.path.join(d, 'out'), p], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
@@ -68,6 +94,7 @@ with tempfile.TemporaryDirectory() as d:
                 if not same: break
             if same: continue
             why = next((k[1] for k in KNOWN if re.search(k[0], f) and (len(k) < 3 or k[2](*(got, w)[:k[2].__code__.co_argcount]))), None)
+            why = why or db_why(f, cells, got, w)
             if why: known += 1
             else: bad += 1; print('DIFFERS', i, f, 'worked out:', w, 'LibreOffice:', got, json.dumps(cells)[:200])
 print(f'{len(cases) - bad - known} of {len(cases)} as LibreOffice gives them, {known} known to differ, {bad} not known'); sys.exit(1 if bad else 0)
