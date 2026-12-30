@@ -22,7 +22,7 @@ WORDS = {'rudolfd-home.inc': ['"no such folder"', "the account's folder is locke
 def q1(q, k, d=''):
     v = parse_qs(q, keep_blank_values=True).get(k); return v[0] if v else d
 class Files:
-    def __init__(s, D): s.D = D; s.gen = 0; s.cache = {}
+    def __init__(s, D): s.D = D; s.gen = 0; s.cache = {}; s.hid = None
     def spec(s):
         try: return json.load(open(os.path.join(s.D, 'filesrd')))
         except (OSError, ValueError): return {}
@@ -122,6 +122,11 @@ class Files:
             if what == 'put': open(p + '.t', 'wb').write(b); os.replace(p + '.t', p)
             elif what == 'del' and os.path.exists(p): os.unlink(p)
             s.gen += 1; return 200, {'ok': True, 'gen': s.gen}
+        if spec.get('hid') and w.startswith('fs/') and w not in ('fs/watch', 'fs/perm'):   # (1.6.5 Part 18, item 1: hidden files and hidden folders, answered as hid_rd.py does; "hidfail": why fs/list?all=1 cannot; "hidslow": seconds it takes)
+            if s.hid is None: from hid_rd import XHid; s.hid = XHid(s.D)
+            s.hid.fail, s.hid.late = spec.get('hidfail'), spec.get('hidslow') or 0; r = s.hid.handle(m, w, q, b)
+            if w == 'fs/list' and r and r[0] == 200 and spec.get('hidraw'): r[1]['items'] += spec['hidraw']   # (what no disk holds, said all the same)
+            return r
         if w == 'dl/space' and 'space' in spec: return 200, dict({'ok': True}, **spec['space'])
         if w == 'disks' and 'disks' in spec: return 200, {'ok': True, 'disks': spec['disks']}
         if w == 'discs' and 'discs' in spec: return 200, {'ok': True, 'drives': spec['discs']}

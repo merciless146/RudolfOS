@@ -1469,12 +1469,19 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    ask how much space is free on the disk."), asked at most every 20 s. **The owner, the same day, on steps 2 to 5: "Yes, build the missing parts."**
    **A quirk of the page, not copied:** its "Sort by" list grows 19 px wider once Recent has been opened, as Chromium then measures its "Group by" half too;
    the native one is as wide as the page's when it opens.
-   **The list (branch nf165-look, 2026-12-30), the first part of what was left of looking.** Built: the groups (Part 18, item 6 a: `bd95xgrp`, `files_group.c`), a
+   **The list (branch nf165-look, 2026-12-30, merged in #1673), the first part of what was left of looking.** Built: the groups (Part 18, item 6 a: `bd95xgrp`, `files_group.c`), a
    column's edge dragged and double-clicked (item 4 d: `bd95xcol`; a list wider than its pane scrolls sideways), the keyboard of item 5 b and c in the list, in the groups'
    and the columns' headings and in the places at the left (F6), and the menu of an empty place, where what is not native yet is greyed. `files164_t.sh list`
    (20 checks) takes each step in the page and in it, and compares after every key.
-   **Next, in this order:** hidden files, with the pane a hidden folder opens in (the page opens it as it opens a drive, so that pane is the drives' first piece);
-   then the address typed (Ctrl+L, Alt+D, F4), the search (Ctrl+F), tabs (Ctrl+T, Ctrl+Tab) and Split (F3); then an account's language. **Left with their features:** the
+   **Hidden files (branch nf165-hidden, 2026-12-30), the second part.** Built (Part 18, item 1, all but what changes one): Ctrl+H and the menus' rows, `bd95xhid`; the rows
+   dimmed in their place, the lock, the links and where they lead; a hidden folder, and what a link leads to outside the home, as places on the disk (`files_disk.c`: a path
+   of its own kind, the order of names as `localeCompare` has it), with the page's pane for them, which is the drives' first piece; the hidden folders in the sidebar's tree and in the address's
+   lists; read again when the window is used, at most every 5 s. A folder shown in part says so above its files, as the page. `files164_t.sh hidden` (24 checks). **Left of it for step 2:** a hidden file opened (the page puts a copy into Downloads: until then the page's File Explorer
+   is opened at the folder, which the shell can only do for a folder of the home), "Copy selected into Rudolf OS", renamed, moved and trashed with the question that names the program (`HID_PROG`), copied; Properties. For the search:
+   `fs/search?all=1`; for the address typed: one with a hidden folder in it (hid165.js addr).
+   **A fault of the page, not copied:** a double click on a link inside a hidden folder opens it under the link's own path (Home/Documents/.notes/up), where its menu's Open, and a link in the home, show the
+   place it leads to as itself. **And one more:** Recent opened from a hidden folder or a drive leaves that place out of Back's steps.
+   **Next, in this order:** the address typed (Ctrl+L, Alt+D, F4), the search (Ctrl+F), tabs (Ctrl+T, Ctrl+Tab) and Split (F3); then an account's language. **Left with their features:** the
    keys Ctrl+Shift+N, F2, Delete, Alt+Enter and Alt+P, and the menu key on what is selected. **Left too:** the toolbar by Tab, and what a screen reader is told
    (the window is one drawing to it), to be done before the switch.
    **A fault of the page, not copied:** a double click on a column's edge never makes a wide column narrower, only wider each time (`xlist165.js` xlcFit measures
