@@ -2,6 +2,8 @@
  *   compprobe win [-3] [-e] X Y W H COLOUR SECS   an override-redirect window of that colour (-3: 32 bits deep, COLOUR is AARRGGBB, its colours already
  *                                                 multiplied by AA as such windows' are; -e: only an ellipse of it, X's shape)
  *   compprobe busy X Y W H PER-SEC SECS           a window that draws itself another colour so many times a second; its last colour is printed at the end
+ *   compprobe live X Y W H PER-SEC SECS           a program's own window: thin lines, and on them so many times a second a small square of another colour somewhere else, and
+ *                                                 one that is always at 40 40. SIGUSR1: it stops drawing, and goes on
  *   compprobe many N W H SECS                     N windows of that size, drawn, one over the other
  *   compprobe full [-b N] BG FG PER-SEC SECS      a program's own window, full screen: FG, drawn when X asks for it and so many times a second (0: only then), on a
  *                                                 background BG that X puts there first (seen: the program had to draw again). SIGUSR1: in and out of full screen;
@@ -45,6 +47,19 @@ int main(int n, char **v)
 		int w = atoi(v[i + 2]), h = atoi(v[i + 3]); Window x = mk(d, atoi(v[i]), atoi(v[i + 1]), w, h, 0, 0); XMapRaised(d, x); GC g = XCreateGC(d, x, 0, NULL); XSync(d, False); printf("window %lx\n", x);
 		double per = atof(v[i + 4]); long k = 0, all = (long)(per * atof(v[i + 5])); unsigned long c = 0; for (; k < all; k++) { c = (unsigned long)(0x100000 + k * 0x010305) & 0xffffff; XSetForeground(d, g, c); XFillRectangle(d, x, g, 0, 0, (unsigned)w, (unsigned)h); XFlush(d); rest(1 / per); }
 		XSync(d, False); printf("last %06lx\n", c); rest(3); return 0; }
+	if (!strcmp(op, "live") && n - i >= 6) {
+		int w = atoi(v[i + 2]), h = atoi(v[i + 3]); unsigned q = 7; double per = atof(v[i + 4]), left = atof(v[i + 5]), next = 0; signal(SIGUSR1, sig); Window x = XCreateSimpleWindow(d, root, atoi(v[i]), atoi(v[i + 1]), (unsigned)w, (unsigned)h, 0, 0, 0xffffff); XStoreName(d, x, "live"); XSelectInput(d, x, ExposureMask);
+		Pixmap m = XCreatePixmap(d, root, (unsigned)w, (unsigned)h, (unsigned)DefaultDepth(d, DefaultScreen(d))); GC g = XCreateGC(d, m, 0, NULL); XSetForeground(d, g, 0xf8f8f8); XFillRectangle(d, m, g, 0, 0, (unsigned)w, (unsigned)h);
+		XSetForeground(d, g, 0x203040); for (int k = 0; k < w + h; k += 7) { XDrawLine(d, m, g, k, 0, k - h, h); if (k < w && k % 3 == 0) XDrawLine(d, m, g, k, 0, k, h / 2); }
+		XMapWindow(d, x); XSync(d, False); printf("window %lx\n", x); int still = per <= 0;
+		for (; left > 0; left -= .002, next -= .002) {
+			XEvent e; int all = 0; while (XPending(d)) { XNextEvent(d, &e); if (e.type == Expose) all = 1; } if (toggle) { toggle = 0; still = !still; }
+			if (all) XCopyArea(d, m, x, g, 0, 0, (unsigned)w, (unsigned)h, 0, 0);
+			if (!still && next <= 0) { next = 1 / per; int at[2][2]; for (int k = 0; k < 2; k++) at[k][0] = at[k][1] = 40;
+				q = q * 1103515245u + 12345; at[1][0] = (int)(q >> 8) % (w - 13); q = q * 1103515245u + 12345; at[1][1] = (int)(q >> 8) % (h - 13); XSetForeground(d, g, (q >> 4) & 0xffffff);
+				for (int k = 0; k < 2; k++) { unsigned z = k ? 13 : 60; XFillRectangle(d, m, g, at[k][0], at[k][1], z, z); XCopyArea(d, m, x, g, at[k][0], at[k][1], z, z, at[k][0], at[k][1]); } }
+			XFlush(d); rest(.002); }
+		return 0; }
 	if (!strcmp(op, "full")) {
 		long by = 0; if (n - i >= 2 && !strcmp(v[i], "-b")) { by = atol(v[i + 1]); i += 2; } if (n - i < 4) return 1;
 		unsigned long bg = strtoul(v[i], NULL, 16), fg = strtoul(v[i + 1], NULL, 16); double per = atof(v[i + 2]), left = atof(v[i + 3]), next = 0; signal(SIGUSR1, sig); signal(SIGUSR2, sig);

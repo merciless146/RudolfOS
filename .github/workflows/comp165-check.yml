@@ -6,6 +6,7 @@ name: The native desktop's compositor
 #   - full: comp165full_t.sh (full-screen windows drawn straight, into it and out of it, two monitors, another size);
 #   - popups: comp165pop_t.sh (menus, pop-ups, notifications and dialogs as see-through windows; what is behind them; one for another; ended while they are open);
 #   - shadows: comp165shadow_t.sh (the windows' shadows and round corners: on the desktop, on each other, moved, gone, one monitor's own);
+#   - overview: comp165ov_t.sh (the overview and a workspace's preview: the windows painted small, as they change; ended, magnified, locked while they are open);
 #   - chromium: comppics165_t.js with the compositor on: what is behind an open pop-up, one for another, Print Screen and the lock, against Chromium's
 #     (not c/fullscreen yet: left, a window shows its old picture for about 100 ms until its page has drawn: docs/compositor-1.6.5.md, 23);
 #   - qemu: comp165_q.py on the newest beta: its own X server, five apps, the loads with it and without it (the numbers: comp165-qemu.json);
@@ -17,7 +18,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['comp165-*']
-    paths: &paths ['iso/sys/native-comp.inc', 'iso/sys/native-compsw.inc', 'iso/sys/compguard.h', 'iso/sys/compswitch.h', 'iso/qt/host/comp165_t.sh', 'iso/qt/host/comp165full_t.sh', 'iso/qt/host/comp165pop_t.sh', 'iso/qt/host/comp165shadow_t.sh', 'iso/qt/host/comp165_out.sh', 'iso/qt/sb/comp165_q.py', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/compprobe.c', 'iso/qt/host/fixtures/compsame.py', 'iso/qt/host/fixtures/lockprobe.c', '.github/workflows/comp165-check.yml']
+    paths: &paths ['iso/sys/native-comp.inc', 'iso/sys/native-compsw.inc', 'iso/sys/compguard.h', 'iso/sys/compswitch.h', 'iso/qt/host/comp165_t.sh', 'iso/qt/host/comp165full_t.sh', 'iso/qt/host/comp165pop_t.sh', 'iso/qt/host/comp165shadow_t.sh', 'iso/qt/host/comp165ov_t.sh', 'iso/qt/host/comp165_out.sh', 'iso/qt/sb/comp165_q.py', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/compprobe.c', 'iso/qt/host/fixtures/compsame.py', 'iso/qt/host/fixtures/lockprobe.c', '.github/workflows/comp165-check.yml']
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: *paths
@@ -91,6 +92,21 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: comp165-shadows, retention-days: 30, path: "shadow.txt\nshots/*"}
+  overview:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool x11-utils x11-xserver-utils imagemagick python3-pil python3-numpy libwebkit2gtk-4.1-dev libgtk-3-dev libxcomposite-dev libxext-dev >/dev/null
+      - name: The overview and a workspace's preview (comp165ov_t.sh)
+        run: |
+          COMP165_KEEP=$PWD/shots sh iso/qt/host/comp165ov_t.sh | tee ov.txt
+          ! grep -q '^FAIL' ov.txt && [ "$(grep -c '^PASS' ov.txt)" = 18 ]
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comp165-overview, retention-days: 30, path: "ov.txt\nshots/*"}
   chromium:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
@@ -160,7 +176,7 @@ jobs:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {set: [1, 2, 3, 4, 5]}}
+    strategy: {fail-fast: false, matrix: {set: [1, 2, 3, 4, 5, 6]}}
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -191,8 +207,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: behaviour, scripts: 'titlebeh_t.js wsbeh_t.js trans163_t.js savbeh_t.js toastbeh_t.js flybeh_t.js'}
-          - {name: pictures, scripts: same_t.js, cases: 'signin,desk,menu,lock,desk-menu,title-standard,widgets,ctl-volume,explorer'}
+          - {name: behaviour, scripts: 'titlebeh_t.js wsbeh_t.js trans163_t.js savbeh_t.js toastbeh_t.js flybeh_t.js keybeh_t.js'}
+          - {name: pictures, scripts: same_t.js, cases: 'signin,desk,menu,lock,desk-menu,title-standard,widgets,ctl-volume,explorer,overview,overview-live'}
     steps:
       - uses: actions/checkout@v5
       - name: Tools
