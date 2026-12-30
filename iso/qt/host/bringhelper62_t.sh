@@ -44,6 +44,14 @@ r3=$(DR bring-import uABCdef12 "$DST/../../other" Ann); r4=$(DR bring-import uAB
 ok "9. ...only a copy in Bring your files' folder on a drive: not another folder, not through a link, not with .., not outside the drives" "$([ $r1 = 2 ] && [ $r2 = 2 ] && [ $r3 = 2 ] && [ $r4 = 2 ] && echo 1)" "$r1 $r2 $r3 $r4"
 r1=$(DR bring-import uABCdef12 "$DST" ..); r2=$(DR bring-import uABCdef12 "$DST" "a/b"); r3=$(DR bring-import uABCdef12 "$DST" "$(printf 'a\tb')")
 ok "10. ...only a person's folder name (no .., no slash, no control character)" "$([ $r1 = 2 ] && [ $r2 = 2 ] && [ $r3 = 2 ] && echo 1)" "$r1 $r2 $r3"
+# (1.6.5, docs/plan-1.6.5.md Part 9, item 10) Windows beside Rudolf OS, straight into the account signed in
+mkdir -p $T/media/nvme0n1p3 $T/run/bring; ln -s nvme0n1p3 $T/media/nvme0n1p4; : > $T/run/bring/stop
+r=$(DR bring-look uABCdef12 nvme0n1p3); c=$(cat $T/calls); r2=$(DR bring-take uABCdef12 nvme0n1p3 "Ann B" Documents,Pictures); c2=$(cat $T/calls)
+ok "12. bring-look and bring-take: as the account's own Linux user, no other group; an old stop taken away first; the taking said in the health log" "$([ $r = 0 ] && [ $r2 = 0 ] && echo "$c" | grep -q "^bf look nvme0n1p3|uid=47110|gid=47110|groups=47110|.*|leak=$" && echo "$c2" | grep -q "^bf take nvme0n1p3 Ann B Documents,Pictures $T/accounts/uABCdef12|uid=47110|gid=47110|groups=47110|" && [ ! -e $T/run/bring/stop ] && grep -q 'brought into the account uABCdef12' $T/health.log && echo 1)" "$r $r2 $c $c2 $(cat $T/out)"
+r=; for a in "uOTHER999 nvme0n1p3" "uGONE0000 nvme0n1p3" "guest nvme0n1p3" "uABCdef12 nvme0n1p4" "uABCdef12 nvme0n1p9" "uABCdef12 ../accounts" "uABCdef12" "uABCdef12 nvme0n1p3 x"; do r="$r$(DR bring-look $a)$(grep -c . $T/calls)"; done
+ok "13. ...only for the account signed in, only a partition open under the drives' folder, not a link, not a path" "$([ "$r" = 2020202020202020 ] && echo 1)" "$r"
+r=$(DR bring-take uABCdef12 nvme0n1p3 ../Bob Documents)$(DR bring-take uABCdef12 nvme0n1p3 Ann 'Documents;id')$(DR bring-take uABCdef12 nvme0n1p3 Ann '')$(DR bring-take uABCdef12 nvme0n1p3 Ann)$(DR bring-take uOTHER999 nvme0n1p3 Ann Documents)
+ok "14. ...a person's name with a slash, folders that are not some, none, another account: refused" "$([ "$r" = 22222 ] && echo 1)" "$r"
 r=$(DR bring-nothing); r2=$(DR bring-scan nvme0n1 --sha=$(printf '%064d' 0))
 ok "11. an unknown Bring your files action, and a checksum, refused" "$([ $r = 2 ] && [ $r2 = 2 ] && echo 1)" "$r $r2"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

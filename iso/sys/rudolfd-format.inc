@@ -33,7 +33,7 @@
 static void fmt_busy(char *o, size_t n)
 {
 	o[0] = 0; if (!job_running()) return;
-	static const char *what[][2] = {{"drive-copy", "copying files onto a drive"}, {"bring-copy", "copying files for Bring your files"},
+	static const char *what[][2] = {{"drive-copy", "copying files onto a drive"}, {"bring-copy", "copying files for Bring your files"}, {"bring-take", "bringing in your files from Windows"},
 		{"mkstick", "making a Rudolf OS USB stick"}, {"install", "installing Rudolf OS on a drive"}, {"bootfiles", "writing new boot files"},
 		{"keepfiles", "setting up a drive to keep your files"}, {"system-update", "updating the system"}, {"vault", "encrypting or decrypting your files"},
 		{"format", "formatting a drive"}, {"grow", "making Rudolf OS larger"}};

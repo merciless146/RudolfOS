@@ -78,6 +78,9 @@
  *   drives format-info DISK           1.6.3 (docs/plan-1.6.3.md Part 16, Format a USB stick; format.sh --info): what DISK holds
  *                                     (its size, partitions, whether it is a Rudolf OS stick) and whether it may be formatted
  *                                     and why not (rudolf-fmtcheck.h, fmt_esp), one line of JSON
+ *   drives bring-look ACCT PART       1.6.5 (docs/plan-1.6.5.md Part 9, item 10): the people and folders on Windows' partition, open
+ *   drives bring-take ACCT PART PERSON KEYS   under /media for the account signed in; their folders brought into it. Both as the
+ *                                  account's own Linux user, as bring-import
  *   drives disc-open DEV              1.6.4 (docs/plan-1.6.4.md Part 18, item 1): a DVD or CD drive (srN, the kernel's CD/DVD
  *                                     type, its block device) opened read-only, and the descriptor handed back on standard
  *                                     output, which must be a socket (rudolfd's socket pair): the one way an account's request
@@ -347,23 +350,35 @@ static int bring_action(const char *op, char **a, int n)
 		char l[PATH_MAX]; snprintf(l, sizeof l, "%s/bring-copy.list", RUNDIR);
 		char *s[] = { (char *)sub, !strcmp(sub, "copy") ? l : NULL, NULL }; return run_script("bringfiles.sh", s, NULL);
 	}
-	if (!strcmp(sub, "import")) {
-		if (n != 3 || !acct_ok(a[0])) return refuse("an account name that is not one", n ? a[0] : "");
+	int look = !strcmp(sub, "look"), take = !strcmp(sub, "take");
+	if (look || take || !strcmp(sub, "import")) {
+		if (n != (look ? 2 : take ? 4 : 3) || !acct_ok(a[0])) return refuse("an account name that is not one", n ? a[0] : "");
 		int ret = 0; unsigned au = acct_uid(a[0], &ret); if (ret && !au) return refuse("a removed account", a[0]);
 		/* the account signed in now (its folder open), and its own Linux user (1000 for an account without one) */
 		char p[PATH_MAX], id[80] = ""; snprintf(p, sizeof p, "%s/home-session", RUNDIR);
 		FILE *f = fopen(p, "r"); if (f) { if (!fgets(id, sizeof id, f)) id[0] = 0; fclose(f); } id[strcspn(id, "\r\n")] = 0;
 		if (strcmp(id, a[0])) return refuse("an account that is not signed in", a[0]);
 		unsigned uid = au ? au : RR_DESK_UID;
-		/* the copy: a folder under the drives' folder, in Bring your files' folder, with no link on the way */
 		char m[PATH_MAX], rp[PATH_MAX]; snprintf(m, sizeof m, "%s/", MEDIA);
-		if (strlen(a[1]) >= PATH_MAX - 1 || strncmp(a[1], m, strlen(m)) || !strstr(a[1], BRING_TOP) || strchr(a[1], '\n') || !realpath(a[1], rp) || strcmp(rp, a[1]))
+		if (look || take) {
+			/* (1.6.5) a partition by its name, whose folder under the drives' folder is no link: whether this account may read it is
+			   its mount's (devplug mount-internal: this account's user alone), asked of the kernel as that user */
+			char mp[PATH_MAX]; if (!rr_dev_ok(a[1], 32)) return refuse("a partition name that is not one", a[1]);
+			if (snprintf(mp, sizeof mp, "%s%s", m, a[1]) >= (int)sizeof mp || !realpath(mp, rp) || strcmp(rp, mp)) return refuse("a partition that is not open", a[1]);
+			if (take && !bring_person_ok(a[2])) return refuse("a person's name that is not one", a[2]);
+			if (take && (!*a[3] || strlen(a[3]) > 80 || strspn(a[3], "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz,") != strlen(a[3]))) return refuse("folders that are not some", a[3]);
+			/* (a stop from before is not this one's: only root can take it away) */
+			char st[PATH_MAX]; snprintf(st, sizeof st, "%s/bring/stop", RUNDIR); if (take) unlink(st);
+			if (take) rr_health("files", "Bring your files: files on %s are being brought into the account %s", a[1], a[0]);
+		}
+		/* the copy: a folder under the drives' folder, in Bring your files' folder, with no link on the way */
+		else if (strlen(a[1]) >= PATH_MAX - 1 || strncmp(a[1], m, strlen(m)) || !strstr(a[1], BRING_TOP) || strchr(a[1], '\n') || !realpath(a[1], rp) || strcmp(rp, a[1]))
 			return refuse("a copy that is not one on a drive", a[1]);
-		if (!bring_person_ok(a[2])) return refuse("a person's folder that is not one", a[2]);
+		if (!look && !take && !bring_person_ok(a[2])) return refuse("a person's folder that is not one", a[2]);
 		char home[PATH_MAX]; snprintf(home, sizeof home, "%s/%s", HOMEROOT, a[0]);
 		char path[PATH_MAX]; snprintf(path, sizeof path, "%s/bringfiles.sh", LIB);
 		if (setgroups(0, NULL) || setgid(uid) || setuid(uid) || !getuid()) { fprintf(stderr, "could not become the account's user\n"); return 1; }
-		char *argv2[] = { path, "import", a[1], a[2], home, NULL }, *env[] = { RR_PATH, NULL };
+		char *argv2[] = { path, (char *)sub, a[1], look ? NULL : a[2], take ? a[3] : home, take ? home : NULL, NULL }, *env[] = { RR_PATH, NULL };
 		execve(path, argv2, env); fprintf(stderr, "bringfiles.sh could not be started: %s\n", strerror(errno)); return 127;
 	}
 	return refuse("an unknown action", op);
@@ -633,14 +648,15 @@ int main(int argc, char **argv)
 	   without one), never an argument; nobody or Guest signed in: refused. drive-owner: the drives mounted again for whoever is
 	   signed in now (devplug owner), at each sign-in and sign-out */
 	if (!strcmp(op, "mount-internal")) {
-		if (sha || n != 1 || !rr_dev_ok(a[0], 32)) return refuse("a device name that is not one", n ? a[0] : "");
+		int ro = n == 2 && !strcmp(a[1], "ro");   /* (1.6.5 Part 9, item 10: to copy from only) */
+		if (sha || (n != 1 && !ro) || !rr_dev_ok(a[0], 32)) return refuse("a device name that is not one", n ? a[0] : "");
 		if (!is_block(a[0])) return gone("a device the kernel does not have");
 		char hs[PATH_MAX], id[80] = ""; snprintf(hs, sizeof hs, "%s/home-session", RUNDIR);
 		FILE *f = fopen(hs, "r"); if (f) { if (!fgets(id, sizeof id, f)) id[0] = 0; fclose(f); } id[strcspn(id, "\r\n")] = 0;
 		if (!acct_ok(id)) return refuse("an internal drive with no account signed in", a[0]);
 		int ret = 0; unsigned au = acct_uid(id, &ret); if (ret && !au) return refuse("an internal drive for a removed account", id);
 		char us[16]; snprintf(us, sizeof us, "%u", au ? au : 1000u);
-		char *s[] = { "mount-internal", a[0], us, NULL }; return run_script("devplug", s, NULL);
+		char *s[] = { "mount-internal", a[0], us, ro ? "ro" : NULL, NULL }; return run_script("devplug", s, NULL);
 	}
 	/* 1.6.4 (docs/plan-1.6.4.md Part 20, "Windows on Rudolf OS's own disk"; track DO): own-parts, for rudolfd's GET disks: Rudolf
 	   OS's own disk and the partitions of it that mount-internal would open (devplug own-parts: Windows' beside it); it opens

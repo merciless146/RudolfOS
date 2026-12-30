@@ -162,6 +162,16 @@ The switch is `/persist/etc/rudolf-fresh` (`off`; missing or anything else: on),
 confinement's switch (a file only). The accounts' record (made, removed, a password or an administrator changed) is Part 12's
 next step.
 
+### Files from Windows beside Rudolf OS (1.6.5, docs/plan-1.6.5.md Part 9, item 10)
+
+Both requests are a job, done as the account's own Linux user, only for the account signed in and only on a partition that is open for it.
+
+| Request | What it does |
+|---|---|
+| `POST mount?dev=P&ro=1` | As `mount?dev=P` for a drive inside this computer (the same administrator's name and password), opened to read only. One that is open already stays as it is. |
+| `POST bring/look?acct=A&part=P` | The people on P and their folders, sized: the job's last line is `RESULT {"os","state","people":[{"name","bytes","folders":[{"k","files","bytes"}]}]}`. |
+| `POST bring/take?acct=A&part=P&person=N&what=Documents,Pictures` | Those folders of N copied into the account's. `RESULT {"files","bytes","same","bad","online"}`; status 0, 3 (some could not be read), 28 (not enough room, nothing copied) or 130 (`bring/cancel`). |
+
 ### A new password is at least 8 characters (1.6.5, docs/plan-1.6.5.md Part 9, item 1)
 
 The page makes the accounts' record and rudolfd keeps a copy of it (`lsync`). The record holds hashes only, so rudolfd is shown each new

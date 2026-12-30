@@ -26,17 +26,18 @@ function drvWhy(pt){const w=String(pt&&pt.why||'').trim();if(!w)return pt&&pt.re
 function drvState(pt){if(!pt||!pt.internal)return'';if(pt.mount&&pt.mine===false)return'other';if(pt.mount)return'';return drvGuest()?'guest':'ask'}
 const DRV_TIP={ask:'A drive inside this computer: an administrator’s password is asked to open it.',other:'Open for another sign-in: it can be opened here once that sign-in has ended.',guest:'Guest cannot open a drive inside this computer.'};
 /* one request: {status, j} */
-async function drvPost(dev,body){try{const r=await fetch('/api/mount?dev='+encodeURIComponent(dev),{method:'POST',headers:{'X-Rudolf-Token':RD.token},body});
+async function drvPost(dev,body,ro){try{const r=await fetch('/api/mount?dev='+encodeURIComponent(dev)+(ro?'&ro=1':''),{method:'POST',headers:{'X-Rudolf-Token':RD.token},body});
   return{status:r.status,j:await r.json().catch(()=>({ok:false,error:'HTTP '+r.status}))}}catch(e){return{status:0,j:{ok:false,error:'Rudolf OS’s system service did not answer. Try again.'}}}}
 const drvSay=t=>{t=String(t||'It could not be opened.').trim();t=t[0].toUpperCase()+t.slice(1);return/[.!?]$/.test(t)?t:t+'.'};
 /* opens the partition PT ({name, mount, internal, mine}, as GET disks has it, or just {name}) and answers its folder (/media/NAME).
    opt.title: the drive's name as the caller shows it (the prompt's title says it); opt.ask false: never ask (a look for backups),
-   an internal drive that is closed is then refused. Throws an Error with rudolfd's reason, or "an administrator did not allow it" */
+   an internal drive that is closed is then refused; (1.6.5) opt.ro: opened to copy from it only; opt.say: the prompt's own words, a
+   row of the translations. Throws an Error with rudolfd's reason, or "an administrator did not allow it" */
 async function drvOpen(pt,opt){opt=opt||{};if(!RD)throw new Error('This needs the installed Rudolf OS (bootable disc or USB).');
  const dev=pt&&pt.name,name=opt.title||drvName(pt);if(!dev)throw new Error('No drive was given.');
  if(pt.mount&&!(pt.internal&&pt.mine===false))return pt.mount;
  if(pt.internal&&pt.mount&&pt.mine===false)throw new Error('“'+name+'” is open for another sign-in: it can be opened here once that sign-in has ended.');
- let r=await drvPost(dev);
+ let r=await drvPost(dev,undefined,opt.ro);
  if(!r.j.ok&&r.j.prompt=='admin'&&(r.status==403||r.status==429)){
   if(opt.ask===false)throw new Error('“'+name+'” is a drive inside this computer: it opens after an administrator’s password.');
   if(drvGuest())throw new Error('Guest cannot open a drive inside this computer.');
@@ -44,10 +45,10 @@ async function drvOpen(pt,opt){opt=opt||{};if(!RD)throw new Error('This needs th
   for(let i=0;i<5&&!r.j.ok&&r.j.prompt=='admin';i++){
    if(r.status==429)throw new Error('Not opened: '+drvSay(r.j.error).replace(/^./,c=>c.toLowerCase())+' The drive stays closed until then.');
    const base='Open '+name+' — an administrator’s password is needed';
-   let cr=await elevate(why?drvSay(why)+' '+base:base,{cred:1});
+   let cr=await elevate(opt.say?(why?T_(drvSay(why))+' ':'')+T_(opt.say):why?drvSay(why)+' '+base:base,{cred:1});
    if(!cr)throw Object.assign(new Error('“'+name+'” was not opened: an administrator did not allow it.'),{cancelled:1});
    const body=JSON.stringify({n:cr.n,p:cr.p});cr.p='';cr=null;
-   r=await drvPost(dev,body);why=r.j.ok?'':r.j.error}}
+   r=await drvPost(dev,body,opt.ro);why=r.j.ok?'':r.j.error}}
  if(!r.j.ok)throw new Error(drvSay(r.j.error));
  pt.mount='/media/'+dev;if(pt.internal)pt.mine=true;
  /* (read only and why come from devplug's record of the drive, made as it was mounted: asked again) */
