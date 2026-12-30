@@ -6,6 +6,8 @@ name: Input delay
 #     rudolf-native and this one in turns on the same machine, twice each, from outside with the readout off: what a change gained or lost;
 #     And poll165_t.sh (Part 6, item 4): nothing waits when rudolfd is slow, or not there; once165_t.sh, its second half: the pop-ups;
 #     and first165_t.sh and deskprio57_t.sh (item 6): the desktop before background work, on the runner's own kernel;
+#   - drag: drag165_t.sh (Part 6, item 3): the windows' shadows the same points as made anew each time, there while a window is dragged, and what a step costs; then main's rudolf-native beside this one;
+#   - rt (only when started by hand with part "rt"): the compositor real-time against as it is, with the processors taken (item 6; measured and left out);
 #   - late: with the compositor (Part 6, item 2): late165_t.sh, when it paints; then main's rudolf-native and this one in turns with it on, on a screen refreshed 59.94 times a
 #     second (Xorg's dummy driver with fixtures/vbldrv.c) and on Xvfb, and this one without it;
 #   - qemu: lag165_q.py on the newest beta's native desktop with this tree's rudolf-native in its place (lag165-qemu*.json): the seven cases;
@@ -14,19 +16,21 @@ name: Input delay
 # The numbers are an artifact and the job's summary; nothing is published.
 on:
   workflow_dispatch:
+    inputs:
+      part: {description: 'rt: only the compositor real-time against as it is (about an hour)', type: choice, options: [all, rt], default: all}
   push:
     branches: ['lag165-*']
-    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/drag165_t.sh', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/drag165_t.sh', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && inputs.part != 'rt'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
@@ -75,8 +79,47 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: lag165-host, retention-days: 30, path: "lag165-host*.json\nhost*.txt"}
+  drag:
+    if: github.event.action != 'closed' && inputs.part != 'rt'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool imagemagick python3-pil python3-numpy libxcomposite-dev libxext-dev libwebkit2gtk-4.1-dev libgtk-3-dev >/dev/null
+      - name: The shadows and a drag (drag165_t.sh)
+        run: |
+          DRAG165_OUT=$PWD/drag.num DRAG165_KEEP=$PWD/dragpics sh iso/qt/host/drag165_t.sh | tee drag.txt
+          { echo '### A drag with six windows open'; echo '```'; cat drag.num; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          grep -q '^9/9$' drag.txt
+      - name: main's rudolf-native beside this one
+        if: always()
+        run: |
+          git fetch -q --depth 1 origin main && rm -rf mainsrc && mkdir mainsrc && git archive FETCH_HEAD iso/sys | tar -x -C mainsrc
+          gcc -O2 -w -o native-main mainsrc/iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; rm -rf mainsrc
+          DRAG165_OLD=$PWD/native-main DRAG165_OUT=$PWD/drag-main.num sh iso/qt/host/drag165_t.sh | tee drag-main.txt || true   # (once merged, main is this: its last two checks have nothing to gain then)
+          { echo '### ...and main ("each")'; echo '```'; cat drag-main.num; echo '```'; } >> $GITHUB_STEP_SUMMARY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: lag165-drag, retention-days: 30, path: "drag*.txt\ndrag*.num\ndragpics/*.png"}
+  rt:
+    if: github.event.action != 'closed' && github.event_name == 'workflow_dispatch' && inputs.part == 'rt'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool imagemagick xserver-xorg-core xserver-xorg-video-dummy xserver-xorg-dev libxtst-dev libxcomposite-dev libxext-dev libwebkit2gtk-4.1-dev libgtk-3-dev >/dev/null
+      - name: The compositor real-time against as it is (lag165_t.sh, LAG165_RT)
+        run: |
+          set -o pipefail
+          sudo -E env "PATH=$PATH" LAG165_COMP=1 LAG165_RT=rr LAG165_LOADS="cpu pages" LAG165_TURNS=4 LAG165_VBL=59.94 LAG165_OUTSIDE=1 LAG165_OUT=$PWD/rt.json sh iso/qt/host/lag165_t.sh | tee rt.txt
+          { echo '### The compositor real-time'; echo '```'; sed -n '/^load   way          |/,$p' rt.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: lag165-rt, retention-days: 30, path: "rt.txt\nrt.json"}
   late:
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && inputs.part != 'rt'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -103,7 +146,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: lag165-late, retention-days: 30, path: "late*.json\nlate*.txt\nlate*.comp"}
   qemu:
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && inputs.part != 'rt'
     runs-on: ubuntu-24.04
     strategy: {fail-fast: false, matrix: {part: [delay, rudolfd, once, first]}}
     timeout-minutes: 150
