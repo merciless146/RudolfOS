@@ -47,6 +47,11 @@ static void comp_thumbs(int k, GtkWidget *w, int solid, const double in[4], int 
 #define NC_SLOW_MS 25            /* the middle one of NC_SLOW_N paints looked at, one in eight: slower than this, it ends itself */
 #endif
 #define NC_SLOW_N 15
+#define NC_EARLY_MS 2.0          /* painted so long before the refresh, and one and a half times what a paint takes (nc_when) */
+#define NC_EARLY_MOST 6.0        /* ...and at most so much more, when refreshes were missed */
+#define NC_CLOCK_MS (1000 / 60.0)   /* no refresh to go by: a paint each so long, */
+#define NC_BURST 2.0             /* and after a rest so many... */
+#define NC_GAP_MS 3.0            /* ...with at least so long between them */
 typedef struct { uint32_t win; int x, y, w, h; } NcFull;   /* (and its monitor) */
 /* how the windows' shadows and corners look, the same for all of them, in points of the screen: the corner's radius, the shadow's blur (a Gaussian's sigma), how far it
    reaches, how far it is moved down, how dark it is; the window's edge: its width and colour */
@@ -308,6 +313,7 @@ static xcb_gcontext_t NGC; static cairo_region_t *DIRT; static uint8_t EV_DMG, E
 static NcFull NFW[NC_FULL]; static uint32_t NOW[NC_OVER]; static int NFN, NON, NDIR; static unsigned NSWITCH; static cairo_region_t *NVIS;   /* (NVIS: what of the overlay is there; NULL: all of it) */
 static NcThumbs NTH[2]; static struct { int w, h; cairo_surface_t *s; } NHALF[4];   /* (NHALF: a window's picture on the way to a small one, half as large each time; one set for all) */
 static double NSENT, NTOOK[NC_SLOW_N]; static int NTN, NHAVE_PRE;
+static int NCLK; static double NVB, NIV, NTICKT = -1e9, NASKT = -1e9, NPLAN, NCOST = 1, NEXTRA, NROOM = NC_BURST, NROOMT; static unsigned NMISS; static int NLOOK;   /* (nc_tick, nc_when) */
 static double nc_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static NcWin *nc_find(xcb_window_t w) { for (NcWin *p = NTOP; p; p = p->down) if (p->id == w) return p; return NULL; }
 static int nc_may(const NcWin *p) { if (!NLOCK) return 1; for (int i = 0; i < NLN; i++) if (NLW[i] == p->id) return 1; return 0; }   /* THE RULE */
@@ -379,6 +385,46 @@ static void nc_learn(void)
 		int bad = 0; nc_void_err(p->rq[2], &bad); xcb_visualtype_t *v = bad ? NULL : nc_visual(p->vis); if (v) p->cs = cairo_xcb_surface_create(C, p->pix, v, p->w + 2 * p->bw, p->h + 2 * p->bw);
 		if (!p->cs || cairo_surface_status(p->cs)) { if (bad) p->pix = 0; nc_let_go(p); p->none = 1; } }   /* (gone or hidden meanwhile: its event is on the way) */
 }
+/* ---- when to paint (docs/plan-1.6.5.md Part 6, item 2; docs/latency-1.6.5.md). What a key or a click changes comes in several steps, some ms apart. Painted at the first,
+   the rest waits for a refresh more; painted shortly before the refresh, all of it is in one picture.
+   Present says with each picture when the refresh was and which (UST, MSC). An X server that has no refresh to go by (Xvfb; a graphics card without) makes one up: its time is then the
+   very moment of asking and its number that time divided by 1/60 s (present_fake.c; 1 s while a monitor is off). Waiting for such a one brings nothing, and costs 8 to 25 ms: there the
+   picture is put on the screen as soon as it is painted, after a rest NC_BURST times running and then 60 a second. */
+#ifdef NC_AT_ONCE   /* (for the tests alone: painted at the first change and handed to Present whatever its clock is, as before 1.6.5's Part 6 item 2: late165_t.sh compares) */
+static int nc_soft(void) { return !NHAVE_PRE || NTIMER; }
+#else
+static int nc_soft(void) { return !NHAVE_PRE || NTIMER || NCLK == 2; }
+#endif
+static void nc_tick(int own, uint64_t ust, uint64_t msc)
+{
+	static double t0; static uint64_t m0; static int again; double t = (double)ust / 1e3, now = nc_now(); NTICKT = now;
+	/* (a question's answer that is no earlier than the question: made up, or a refresh came just between: asked once more. By its number too, which tells at the first picture; it is another once a monitor was off) */
+	int up = !own && t >= NASKT; if (up && !again) { again = 1; NASKT = NTICKT = -1e9; return; } if (!own) again = 0;
+	if (!ust || fabs(now - t) > 2000 || up || msc == (ust + 8333) / 16666 || msc == (ust + 500000) / 1000000) { NCLK = 2; NIV = 0; m0 = 0; return; }
+	if (m0 && msc > m0 && msc - m0 <= 600) { double iv = (t - t0) / (double)(msc - m0); if (iv > 2 && iv < 60) NIV = iv; }
+	NCLK = 1; NVB = t0 = t; m0 = msc;
+	if (own && NPLAN > 0 && NIV > 0) { if (t > NPLAN + NIV / 2) { NMISS++; NEXTRA = NEXTRA + 1 < NC_EARLY_MOST ? NEXTRA + 1 : NC_EARLY_MOST; } else if (NEXTRA > 0) NEXTRA -= 1 / 600.; } NPLAN = 0;   /* (missed: a little sooner from now on, for some seconds) */
+}
+/* the time of the last refresh, asked for: before the first paint after a rest (the clocks drift), and now and then whether there is one at all by now */
+static int nc_ask(double now)
+{
+	double old = nc_soft() ? 1000 : 100; if (!NHAVE_PRE || now - NTICKT < old || now - NASKT < old) return 0;
+	NASKT = now; NC_REQ(X_PRE, 2, NOV, 0, 0, 0, 0, 0, 0, 0, 0); return 1;
+}
+static double nc_refresh(double now) { return NVB + (floor((now - NVB) / NIV) + 1) * NIV; }   /* (the next one) */
+/* when what is due is to be painted; not after NOW: at once */
+static double nc_when(double now)
+{
+	if (nc_soft()) {
+		NROOM = fmin(NC_BURST, NROOM + (now - NROOMT) / NC_CLOCK_MS); NROOMT = now; double gap = NSENT + NC_GAP_MS;
+		return NROOM >= 1 ? gap : fmax(gap, now + (1 - NROOM) * NC_CLOCK_MS + .05); }
+#ifdef NC_AT_ONCE
+	return now;
+#endif
+	/* (what comes later than that is painted at once: a small one can still be in this refresh, and were it not, no more is lost than by painting at once always; a process that comes late on a busy
+	   computer paints then too, and never puts it off) */
+	double v; return NCLK == 1 && NIV > 0 && (v = nc_refresh(now) - fmin(NCOST * 1.5 + NC_EARLY_MS + NEXTRA, NIV * .6)) > now ? v : now;
+}
 static int nc_shown(const NcWin *p) { return p->map && p->cs && !p->blank && nc_may(p); }
 static void nc_event(xcb_generic_event_t *e)
 {
@@ -402,7 +448,8 @@ static void nc_event(xcb_generic_event_t *e)
 		if (order) { NcWin *s = c->above_sibling ? nc_find(c->above_sibling) : NULL; if (s != p) { nc_out(p); nc_above(p, c->above_sibling && !s ? NTOP : s); } }
 		if (size) { nc_let_go(p); NNEW = 1; } nc_dirt(p); break; }
 	case XCB_CIRCULATE_NOTIFY: { xcb_circulate_notify_event_t *c = (void *)e; if (c->event == CROOT && (p = nc_find(c->window))) { nc_out(p); nc_above(p, c->place == XCB_PLACE_ON_TOP ? NTOP : NULL); nc_dirt(p); } break; }
-	case XCB_GE_GENERIC: if (((uint8_t *)e)[1] == OP_PRE && ((uint16_t *)e)[4] == 1 /* the picture is on the screen */ && ((uint32_t *)e)[5] == NSERIAL) { NPEND = 0; NTIMER = 0; } break;
+	case XCB_GE_GENERIC: if (((uint8_t *)e)[1] == OP_PRE && ((uint16_t *)e)[4] == 1 /* the picture is on the screen, or a question's answer (nc_ask) */) { uint64_t ust, msc; memcpy(&ust, (char *)e + 24, 8); memcpy(&msc, (char *)e + 36, 8); int own = !((uint8_t *)e)[10];
+			if (!own || ((uint32_t *)e)[5] == NSERIAL) nc_tick(own, ust, msc); if (own && ((uint32_t *)e)[5] == NSERIAL) { NPEND = 0; NTIMER = 0; } } break;
 	default: break;
 	}
 }
@@ -501,7 +548,7 @@ static void nc_compose(void)
 }
 static void nc_wait(void) { free(p_xcb_get_input_focus_reply(C, p_xcb_get_input_focus(C), NULL)); }   /* (the X server has done everything asked so far) */
 static void nc_count(void) { NPAINTS++; if (NSTAT < 0) return; for (NcWin *p = NBOT; p; p = p->up) if (p->map && p->blank) { NEMPTY++; break; }   /* (late: one pop-up for another took too long; empty: painted while a window shown had not drawn yet) */
-	char b[160]; int n = snprintf(b, sizeof b, "paints %u buffers %u timer %u locked %d direct %d switches %u late %u empty %u      \n", NPAINTS, NBUFS, NFELL, NLOCK, NDIR, NSWITCH, NLATE, NEMPTY); if (pwrite(NSTAT, b, (size_t)n, 0) < 0) NSTAT = -1; }
+	char b[240]; int n = snprintf(b, sizeof b, "paints %u buffers %u timer %u locked %d direct %d switches %u late %u empty %u clock %s %.2f early %.1f missed %u      \n", NPAINTS, NBUFS, NFELL, NLOCK, NDIR, NSWITCH, NLATE, NEMPTY, nc_soft() ? "none" : NCLK == 1 ? "refresh" : "?", NIV, NCOST * 1.5 + NC_EARLY_MS + NEXTRA, NMISS); if (pwrite(NSTAT, b, (size_t)n, 0) < 0) NSTAT = -1; }
 /* the whole screen, now: not at the next refresh */
 static void nc_whole(void) { nc_learn(); nc_dirt_all(); nc_collect(); nc_compose(); nc_clean(); p_xcb_copy_area(C, BACK, NOV, NGC, 0, 0, 0, 0, (uint16_t)NW, (uint16_t)NH); nc_count(); }
 static int nc_rlist(cairo_region_t *g, xcb_rectangle_t *q)   /* (up to 1024; more: the box around them) */
@@ -549,11 +596,12 @@ static void nc_frame(void)
 {
 	double t = nc_now(); nc_learn(); nc_collect(); if (cairo_region_is_empty(DIRT)) return;
 	nc_compose(); static xcb_rectangle_t q[1024]; int n = nc_rlist(DIRT, q); nc_clean();
-	if (NHAVE_PRE && !NTIMER) { uint32_t u = nc_region(n, q), b[17] = { NOV, BACK, ++NSERIAL, 0, u, 0, 0, 0, 0, 2 /* copied, never this very buffer put on the screen: it is drawn into again */ };   /* (then the refresh: the next one) */
-		nc_req(&X_PRE, 1, 0, 0, b, sizeof b); nc_region_free(u); }
-	else nc_put(q, n);
-	NPEND = 1; NSENT = t; nc_count(); cg_painted();
-	if (NPAINTS % 8 == 0) { nc_wait(); NTOOK[NTN++] = nc_now() - t; if (NTN == NC_SLOW_N) { NTN = 0; qsort(NTOOK, NC_SLOW_N, sizeof *NTOOK, nc_by);
+	NPLAN = 0; NLOOK = 0;
+	if (!nc_soft()) { if (NCLK == 1 && NIV > 0) { double v = nc_refresh(t); if (v - t > NCOST + 1) NPLAN = v; } uint32_t u = nc_region(n, q), b[17] = { NOV, BACK, ++NSERIAL, 0, u, 0, 0, 0, 0, 2 /* copied, never this very buffer put on the screen: it is drawn into again */ };   /* (then the refresh: the next one) */
+		nc_req(&X_PRE, 1, 0, 0, b, sizeof b); nc_region_free(u); NPEND = 1; }
+	else { nc_put(q, n); NROOM -= 1; }
+	NSENT = t; nc_count(); cg_painted();
+	if (NPAINTS % 8 == 0) { nc_wait(); NTOOK[NTN++] = nc_now() - t; NCOST = fmax(NCOST * .9, fmin(NTOOK[NTN - 1], NC_SLOW_MS)); if (NTN == NC_SLOW_N) { NTN = 0; qsort(NTOOK, NC_SLOW_N, sizeof *NTOOK, nc_by);
 		if (NTOOK[NC_SLOW_N / 2] > NC_SLOW_MS) { fprintf(stderr, "rudolf-native: compositor: a paint takes %.0f ms\n", NTOOK[NC_SLOW_N / 2]); _exit(CG_X_SLOW); } } }
 }
 /* which windows have a shadow and round corners, and how they look, when that is another */
@@ -618,7 +666,7 @@ static int comp_body(void)
 		xcb_generic_event_t *e; while ((e = p_xcb_poll_for_event(C))) { nc_event(e); free(e); }
 		if (p_xcb_connection_has_error(C)) return 1;
 		if (!BCS && nc_back()) return CG_X_MEMORY;
-		int64_t s = nc_slept(); if (s - slept > 1000 || slept - s > 1000) { slept = s; nc_dirt_all(); NTN = 0; NTIMER = 0; NPEND = 0; }   /* (the computer slept: not every driver keeps the screen) */
+		int64_t s = nc_slept(); if (s - slept > 1000 || slept - s > 1000) { slept = s; nc_dirt_all(); NTN = 0; NTICKT = NASKT = -1e9; NTIMER = 0; NPEND = 0; }   /* (the computer slept: not every driver keeps the screen) */
 		/* the lock first, and at once: whatever waits for a refresh shows the locked picture too then, as it is taken from the same buffer */
 		int lk = nc_said(), held = nc_held(); unsigned k = atomic_load(&NC->turns);
 		/* (one pop-up has been changed for another: what the X server has said of it may still be on its way, and is waited for, or the old one would be gone and the new one not known to have drawn) */
@@ -626,12 +674,18 @@ static int comp_body(void)
 		if (!held) nc_direct();   /* (a full-screen window drawn straight: the overlay over it again before the lock's picture) */
 		if (lk) { nc_whole(); nc_wait(); cg_painted(); atomic_store(&NC->ack, NSEEN); comp_wake(NC_ACK); continue; }
 		double now = nc_now();
-		if (NPEND && now - NSENT > (NTIMER || !NHAVE_PRE ? 16 : 500)) { NPEND = 0; if (NHAVE_PRE && !NTIMER) { NTIMER = 1; NFELL++; } }   /* (Present says nothing: by the clock, until it does) */
+		if (NPEND && now - NSENT > 500) { NPEND = 0; NTIMER = 1; NFELL++; NTICKT = NASKT = -1e9; }   /* (Present says nothing: by the clock, until it does) */
 		int due = NNEW || !cairo_region_is_empty(DIRT); for (NcWin *p = NBOT; p && !due; p = p->up) due = p->hurt;
-		if (due && !NPEND && !held) { nc_frame(); due = 0; }
+		double wait = -1; if (!due) NLOOK = 0;
+		if (due && !NPEND && !held) {
+			/* (looked at first, once: what cannot be seen, a video behind a window, is not waited for) */
+			if (!NLOOK && nc_when(now) > now) { NLOOK = 1; nc_learn(); nc_collect(); if (cairo_region_is_empty(DIRT)) NLOOK = due = 0; }
+			if (due && !nc_soft() && nc_ask(now)) { nc_wait(); continue; }
+			if (due && (wait = nc_when(now) - now) <= 0) { unsigned was = NPAINTS; nc_frame(); due = 0; wait = -1; if (nc_soft() && NPAINTS != was) nc_ask(now); } }
 		p_xcb_flush(C); if ((e = p_xcb_poll_for_queued_event(C))) { nc_event(e); free(e); continue; }
-		int wait = -1; if (NPEND && (due || (NHAVE_PRE && !NTIMER))) wait = (int)((NTIMER || !NHAVE_PRE ? 16 : 500) - (now - NSENT)) + 1; if (wait < -1) wait = 0; if (held && (wait < 0 || wait > held)) wait = held;
-		struct pollfd f[2] = {{ p_xcb_get_file_descriptor(C), POLLIN, 0 }, { NC_WAKE, POLLIN, 0 }}; cg_sleep(due); poll(f, 2, wait); cg_woke(); if (f[1].revents) { uint64_t v; if (read(NC_WAKE, &v, sizeof v) < 0) {} }
+		if (NPEND) wait = fmax(500 - (nc_now() - NSENT), 0) + 1; if (held && (wait < 0 || wait > held)) wait = held;
+		struct timespec tw = { (time_t)(wait / 1000), (long)(fmod(fmax(wait, 0), 1000) * 1e6) };
+		struct pollfd f[2] = {{ p_xcb_get_file_descriptor(C), POLLIN, 0 }, { NC_WAKE, POLLIN, 0 }}; cg_sleep(due); ppoll(f, 2, wait < 0 ? NULL : &tw, NULL); cg_woke(); if (f[1].revents) { uint64_t v; if (read(NC_WAKE, &v, sizeof v) < 0) {} }
 	}
 }
 #endif

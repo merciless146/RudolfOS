@@ -102,6 +102,9 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    the compositor syncs itself; drawing as late before the refresh as is safe (as KWin and Mutter do); a full-screen window (games,
    Emu, Wine, video) left uncomposited; a hardware cursor checked on every driver Rudolf supports (Intel, AMD, NVIDIA's extension,
    QEMU's virtual GPU). Ties into 1.6.4 Part 15 (the compositor) and is built after it.
+   **Built, as far as it can be without a graphics card** (task LC, `lag165-late`; `nc_when` in native-comp.inc, `late165_t.sh`): the compositor paints shortly before the refresh, with all that came by then, and at once where the X server
+   only makes a refresh up. The Start menu shows 12 to 16 ms sooner on a screen with a refresh and nothing is later; on the software display and in virtual machines the compositor's delay is almost gone (a click on an icon 4 to 7 ms instead of 21 to 24, a drag 1 instead of 17). Numbers in
+   `docs/latency-1.6.5.md`. TearFree is not on anywhere; full-screen windows are drawn straight (Part 11). **Left to real hardware:** page flips instead of a copy, and the pointer on each driver.
 3. **Native's drawing (Freebuff; Claude reviews):** only what changed redrawn (`gtk_widget_queue_draw_area`, the Start menu's rows
    and the taskbar's buttons by themselves); laid-out text (Pango), icons and backgrounds kept as cairo surfaces and drawn again
    only when they change; pointer motion merged while dragging (windows, the scrollbar, the volume).
