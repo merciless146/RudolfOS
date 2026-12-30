@@ -47,7 +47,7 @@ const STEPS = String.raw`(function(){
  window.__dp164win=()=>X;
  window.__dp164show=async(n,pw)=>{try{cmenuClose()}catch(e){}await __dp164files(n,pw);await exp();home();await side();await tap('Data');await answer(n,pw);
   await until(()=>ad()=='/media/'+W4&&X.body.querySelector('.drvro'));await side();await wait(400);const r=X.el.getBoundingClientRect();return[r.left,r.top,r.width,r.height].map(Math.round)};
- window.__dp164=async function(N,PW){const C=[],ok=(n,c,d)=>{C.push([n,!!c,c?'':JSON.stringify(d===undefined?null:d).slice(0,700)]);if(window.__dpdebug)console.log('DP '+(c?'PASS ':'FAIL ')+n+(c?'':' '+C.at(-1)[2]))};try{
+ window.__dp164=async function(N,PW){const C=window.__dp164C=[],ok=(n,c,d)=>{C.push([n,!!c,c?'':JSON.stringify(d===undefined?null:d).slice(0,700)]);if(window.__dpdebug)console.log('DP '+(c?'PASS ':'FAIL ')+n+(c?'':' '+C.at(-1)[2]))};try{
   await __dp164files(N,PW);evDispatch('');await exp();home();await side();
   const tc=rowsOf('This computer').filter(d=>d.dataset.lab!='Trash').map(d=>d.dataset.lab+'|'+(d.dataset.drvstate||'')+'|'+!!d.querySelector('.drvshield')),dr=rowsOf('Drives').map(d=>d.dataset.lab+'|'+(d.dataset.drvstate||'')+'|'+!!d.querySelector('.drvshield'));
   ok('1. This computer: C:, Programs, then the drives inside the computer, each with the shield (an administrator is asked); Drives: the USB stick, no shield, none of the internal ones',
@@ -87,7 +87,9 @@ const STEPS = String.raw`(function(){
   await T({close:[W4]});const e0=elevate;let asked=0;elevate=function(){asked++;return e0.apply(this,arguments)};
   try{const r0=USER.r;USER.r='guest';await side();const g=await until(()=>row('Spare'));const gs=[g.dataset.drvstate,!!g.querySelector('.drvshield'),g.title];g.click();await until(()=>/Guest/.test(stat()));USER.r=r0;
    ok('14. the Guest session: no shield, its row says why; clicked, said: Guest is never offered the prompt',gs[0]=='guest'&&!gs[1]&&gs[2]=='Guest cannot open a drive inside this computer.'&&stat()=='Guest cannot open a drive inside this computer.'&&!asked&&!pr(),{gs,s:stat(),asked});
-   await T({who:'guest'});await side();await tap('Spare');await until(()=>/Guest/.test(stat()));
+   /* (14's words taken away first: they are the same, so nothing was waited for, and a request answered late was no longer Guest's: a prompt nobody expected, each answer
+      from there on went to the one before it, and the last waited for ever) */
+   await T({who:'guest'});await side();X.body.querySelector('.stat').textContent='';await tap('Spare');await until(()=>/Guest/.test(stat()));
    ok('15. ...and rudolfd\'s own answer for Guest (403, no "prompt"): said, no prompt',stat()=='Guest cannot open a drive inside this computer.'&&!asked&&!pr(),{s:stat(),asked})}finally{elevate=e0}
   await T({who:'account'});home();
   explorerPick({mode:'open',who:'Drive test'});const K=await until(()=>wins.find(w=>w!==X&&w.el.isConnected&&w.body.querySelector('.xpk')&&w.body.querySelector('.xsg[data-sec="This computer"] .xsi[data-lab^="Spare ("]')));
