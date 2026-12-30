@@ -68,6 +68,12 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **Review of the setup's "Bring your files" and of the native File Explorer** (1.6.5 Part 9, item 10; Part 16, item 3; #1664, #1667, #1671), read and tried by a session that wrote none of it.
+  Bring your files (`bringfiles.sh` `take` and `import`, `rudolf-drives.c`): a file of your own named as the one being copied is until it is whole (`film.mkv.part`, as a browser names an unfinished download)
+  was written over and removed, and so was one that a program made under the final name while the copy was on its way; both stay now, and the copy goes beside them. After a Stop, the next bringing in from a USB
+  drive's copy ended at once with nothing copied and was marked as done, until the computer restarted; the stop is taken away first, and an import that is stopped ends with 130, as `take` does.
+  `rudolf-files`, which nothing opens yet: a folder DOCUMENTS beside Documents opened Documents; two folders shown alike opened each other's folders in the sidebar; an answer that came late could unfold a section,
+  bring back a favourite taken off, or open a list over another folder; `c:` was not taken for `C:`. Checks 45 to 47 of `bringfiles62_t.sh`, 15 of `bringhelper62_t.sh`, side 16 to 21 of `files164_t.sh`. `brBring`'s path is reviewed in `winapi.py`.
 - **With the native desktop's own compositor, the overview (Super+Tab) and a workspace's preview cost next to nothing while they are open** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's fifth pull request, its third part; iso/sys/native-comp.inc, rudolf-native.c).
   The compositor stays off until an account ticks it. With it on, the desktop draws them once, with a hole for each window, and the compositor paints the windows small behind it, only where something in them changes: an open overview takes 0.2 % of a processor instead of 70,
   its pictures are there from the first moment instead of a quarter of a second later, and thin lines in them are smoother. If the compositor ends or the magnifier is turned on meanwhile, the desktop goes on drawing the overview itself. `comp165ov_t.sh` (18 checks), six guards taken out in `comp165_out.sh 6`.
