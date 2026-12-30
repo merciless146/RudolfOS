@@ -24,6 +24,9 @@ static void cs_set(JV *v); static void cs_state(GString *s); static void cs_earl
 #define comp_unlock() ((void)0)
 #define comp_listed() ((void)0)
 #define comp_full() ((void)0)
+#define comp_shading() 0
+#define comp_shades() ((void)0)
+#define comp_mag(cr, f, x, y, w, h) 0
 #define comp_hid(w) 0
 #endif
 #elif COMP_CORE
