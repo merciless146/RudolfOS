@@ -1462,12 +1462,22 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    and 19, Part 18's 4b); the sidebar's sections, their folding and the folders under a place (Part 18, item 2, without what is dropped on it); the
    toolbar on one line and its ⋯ menu, where what is not native yet is greyed (item 3); the address as buttons and their lists, 22 folders and then "N
    more…", which opens the folder (item 5 a, without the text box); "N items" and "N selected" (item 4); the icons' size (item 6 b). **Still to come in
-   steps 2 to 5:** hidden files, the groups, a column's edge dragged (`bd95xcol`), the whole keyboard, tabs, Split, the address typed, the search, everything that
+   steps 2 to 5:** hidden files, tabs, Split, the address typed, the search, everything that
    changes a file, Network adapters, Wine's C:, the discs, what opens on a drive.
    **The disk's free space** is in its status line ("9 items · 174.0 GB free of 238.0 GB"): `dl/space`, which the owner allowed it on 2026-12-30 ("Yes, it can
    ask how much space is free on the disk."), asked at most every 20 s. **The owner, the same day, on steps 2 to 5: "Yes, build the missing parts."**
    **A quirk of the page, not copied:** its "Sort by" list grows 19 px wider once Recent has been opened, as Chromium then measures its "Group by" half too;
    the native one is as wide as the page's when it opens.
+   **The list (branch nf165-look, 2026-12-30), the first part of what was left of looking.** Built: the groups (Part 18, item 6 a: `bd95xgrp`, `files_group.c`), a
+   column's edge dragged and double-clicked (item 4 d: `bd95xcol`; a list wider than its pane scrolls sideways), the keyboard of item 5 b and c in the list, in the groups'
+   and the columns' headings and in the places at the left (F6), and the menu of an empty place, where what is not native yet is greyed. `files164_t.sh list`
+   (20 checks) takes each step in the page and in it, and compares after every key.
+   **Next, in this order:** hidden files, with the pane a hidden folder opens in (the page opens it as it opens a drive, so that pane is the drives' first piece);
+   then the address typed (Ctrl+L, Alt+D, F4), the search (Ctrl+F), tabs (Ctrl+T, Ctrl+Tab) and Split (F3); then an account's language. **Left with their features:** the
+   keys Ctrl+Shift+N, F2, Delete, Alt+Enter and Alt+P, and the menu key on what is selected. **Left too:** the toolbar by Tab, and what a screen reader is told
+   (the window is one drawing to it), to be done before the switch.
+   **A fault of the page, not copied:** a double click on a column's edge never makes a wide column narrower, only wider each time (`xlist165.js` xlcFit measures
+   the heading with the edge itself in it).
    What it must match from task A2's changes (written 2026-12-29, when A2's list was done): the true Modified dates, a folder's its own, and a
    small file drawn by its name and type, never "on the disk" (items 19, 18, Part 18 item 4b: `desktop/mtime165.js`); only the rows in view past
    400 items (item 8, `desktop/xbig165.js`), and the re-read that asks only for the folders read (7c, home56.js hdRefresh); Archive Manager's

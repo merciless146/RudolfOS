@@ -362,7 +362,7 @@ Now one small picture serves all windows (its edges drawn as long as each needs)
 | for a step of a new size, ms | 8.6-9.0 | **3.1-3.5** |
 | 1000 moves, one a millisecond (a gaming mouse), sizing: how long after the last the window has that size, ms | 1087 | **9** |
 
-- **On one of GitHub's machines** (run 52778059642, main and this the same way): a step of a drag 15.8 to 16.0 ms, now 1.2 to 1.3; of a new size 8.0 to 8.3, now 1.7 to 2.0; after 1000 moves 569 ms behind, now 7.
+- **On one of GitHub's machines** (run 52778059642, main and this the same way): a step of a drag 15.8 to 16.0 ms, now 1.2 to 1.3; of a new size 8.0 to 8.3, now 1.7 to 2.0; after 1000 moves 569 ms behind, now 7. With one window open (run 52793047555, two turns each) the desktop behind it 3.8 and 3.8 ms, now 0.9 and 1.2; the other cases the same within their spread.
 - 16 ms is a whole refresh: with several windows open the desktop could not keep up with a drag at 60 a second, and now it can.
 - **With one window open too:** the seven cases, main and this in turns (Xvfb, 48 inputs a case each time; medians, ms, both turns): the desktop behind a dragged window 5.2 and 4.5, now **1.6 and 1.7**; the drag itself 2.1 and 2.6 (its rounds 0.7 to 3.6 apart), now 1.6 and 1.6 (1.6 to 1.7).
   The others are the same: the Start menu 38.9, 38.1 and 38.5, 38.1; a letter 7.1, 7.2 and 7.8, 7.1; a click on an icon 9.9, 9.7 and 11.7, 9.8 (the 11.7 and 7.8 are of one turn, during which other work ran on that machine).
