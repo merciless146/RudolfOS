@@ -1453,6 +1453,17 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    writing there), and removing a Windows program by its own uninstaller from Settings › Apps.
 3. **File Explorer as a native program** (track NF; item 17 of that list): steps 2 to 5. Step 1 is in 1.6.4, built and tested but
    **opened by nothing**; 1.6.4's Native uses the page's File Explorer. Each PR wants a fresh Claude session's review.
+   **Step 1 brought up to the page of 1.6.5 (2026-12-29, the owner: "Fix the native file explorer", branch files165-match).** `files164_t.sh` was red since C:
+   went (Part 18, item 0). Matched now, of the lists below: no C: drive; the true Modified dates, and a small file drawn by its name and type (A2's 18
+   and 19, Part 18's 4b); the sidebar's sections, their folding and the folders under a place (Part 18, item 2, without what is dropped on it); the
+   toolbar on one line and its ⋯ menu, where what is not native yet is greyed (item 3); the address as buttons and their lists, 22 folders and then "N
+   more…", which opens the folder (item 5 a, without the text box); "N items" and "N selected" (item 4); the icons' size (item 6 b). **Still to come in
+   steps 2 to 5:** hidden files, the groups, a column's edge dragged (`bd95xcol`), the whole keyboard, tabs, Split, the address typed, the search, everything that
+   changes a file, Network adapters, Wine's C:, the discs, what opens on a drive.
+   **For the owner to allow:** the disk's free space in the status line ("9 items · 174.0 GB free of 238.0 GB") asks rudolfd for `dl/space`, which is not on
+   the list of requests the owner allowed `rudolf-files` (`FILES_MAY`): left out until then.
+   **A quirk of the page, not copied:** its "Sort by" list grows 19 px wider once Recent has been opened, as Chromium then measures its "Group by" half too;
+   the native one is as wide as the page's when it opens.
    What it must match from task A2's changes (written 2026-12-29, when A2's list was done): the true Modified dates, a folder's its own, and a
    small file drawn by its name and type, never "on the disk" (items 19, 18, Part 18 item 4b: `desktop/mtime165.js`); only the rows in view past
    400 items (item 8, `desktop/xbig165.js`), and the re-read that asks only for the folders read (7c, home56.js hdRefresh); Archive Manager's
