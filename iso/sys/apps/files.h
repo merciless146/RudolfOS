@@ -3,7 +3,9 @@
 #define FILES_H
 #include <glib.h>
 typedef GPtrArray Path;   /* a place, as its parts (char *): "C:", "USERS", "ANN", ... */
-typedef struct { char *n, *v; const char *type, *icon; int d, kids, disk; double s, m; char *low, *sub; Path *at; } Ent;   /* m: when it was changed, as the disk has it (ms; 0: not known); n: the name as it is (in Recent, the whole path: two may have one name); v: as it is shown (n when the same); kids: how many are in a folder, -1 not asked yet; at, sub: in Recent, where it is, and its folder as it is shown */
+typedef struct { char *n, *v; const char *type, *icon; int d, kids, disk; double s, m; char *low, *sub; Path *at; int hid, bad; const char *mark; char *to; } Ent;   /* m: when it was changed, as the disk has it (ms; 0: not known); n: the name as it is (in Recent, the whole path: two may have one name); v: as it is shown (n when the same); kids: how many are in a folder, -1 not asked yet; at, sub: in Recent, where it is, and its folder as it is shown;
+   hid: it is in the list because hidden files are shown (Part 18, item 1); bad: why it is not to be opened (BAD_); mark: what is written after its name (" 🔒"), NULL: nothing; to: where a link leads, on the disk */
+enum { BAD_NO, BAD_SECRET, BAD_LINK, BAD_READ };
 /* the groups (1.6.5 Part 18, item 6 a; xgroup165.js). s: the place of its first row among those listed; n: how many are in it; shut: folded, none of them listed */
 typedef struct { char *id, *name; int s, n, shut; } Grp;
 enum { GR_NONE, GR_TYPE, GR_DATE, GR_SIZE, GR_ALL };
@@ -13,4 +15,18 @@ int gr_of(const char *key);     /* (what is not known: none) */
 /* E's entries, in their order, put into their groups: those listed (not E's own references), the groups to *G. SK, SD: the folder's order (SORTS' place) and
    its direction; FF: folders first; FOLDED: the folded groups' ids, one of them opened when something chosen (SEL, by name) is in it: *OPENED then 1; NOW: seconds */
 GPtrArray *gr_make(GPtrArray *e, int by, int sk, int sd, int ff, GHashTable *folded, GHashTable *sel, time_t now, GPtrArray **g, int *opened);
+/* what rudolfd lists, read as it comes (files_disk.c): an item, and what is said once of them all (free: -1, not said) */
+typedef struct { const char *n, *bad, *to; int d; double s, m; } LItem;
+typedef struct { int more; double total, free; } LLast;
+typedef void (*ListFn)(const LItem *i, void *x);
+int list_json(const char *t, size_t n, ListFn cb, void *x, LLast *last);
+/* a place known by where it is on the disk: a hidden folder of the home, or what a link leads to outside of it (one that can only be looked at) */
+int is_disk(Path *p);
+int is_hidp(Path *p);
+Path *disk_new(int hidden, Path *from, const char *root, const char *label);   /* (from: the folder of the home it was opened from; add the folders below ROOT to it) */
+Path *disk_from(Path *p);
+char *disk_at(Path *p);                              /* where it is on the disk */
+const char *disk_base(const char *at);               /* the last name of a path on the disk */
+int disk_in(const char *at, const char *root);       /* AT is ROOT or below it */
+char *name_key(const char *s);                       /* a name as strcmp puts it into the order names have there (the page's localeCompare) */
 #endif
