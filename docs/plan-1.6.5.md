@@ -102,6 +102,9 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    the compositor syncs itself; drawing as late before the refresh as is safe (as KWin and Mutter do); a full-screen window (games,
    Emu, Wine, video) left uncomposited; a hardware cursor checked on every driver Rudolf supports (Intel, AMD, NVIDIA's extension,
    QEMU's virtual GPU). Ties into 1.6.4 Part 15 (the compositor) and is built after it.
+   **Built, as far as it can be without a graphics card** (task LC, `lag165-late`; `nc_when` in native-comp.inc, `late165_t.sh`): the compositor paints shortly before the refresh, with all that came by then, and at once where the X server
+   only makes a refresh up. The Start menu shows 12 to 16 ms sooner on a screen with a refresh and nothing is later; on the software display and in virtual machines the compositor's delay is almost gone (a click on an icon 4 to 7 ms instead of 21 to 24, a drag 1 instead of 17). Numbers in
+   `docs/latency-1.6.5.md`. TearFree is not on anywhere; full-screen windows are drawn straight (Part 11). **Left to real hardware:** page flips instead of a copy, and the pointer on each driver.
 3. **Native's drawing (Freebuff; Claude reviews):** only what changed redrawn (`gtk_widget_queue_draw_area`, the Start menu's rows
    and the taskbar's buttons by themselves); laid-out text (Pango), icons and backgrounds kept as cairo surfaces and drawn again
    only when they change; pointer motion merged while dragging (windows, the scrollbar, the volume).
@@ -1818,7 +1821,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    `SQRTPI`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `CEILING.PRECISE`, `ISO.CEILING`; `MMULT`, `MINVERSE`, `MDETERM`, `MUNIT`; `CONVERT`, `BASE`, `DECIMAL`,
    `BIN2DEC`, `DEC2BIN`, `HEX2DEC`, `DEC2HEX`, `BITAND`, `BITOR`, `ROMAN`, `ARABIC`, `ERF`, `ENCODEURL`; `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO`; the
    database ones (`DSUM`, `DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DVAR`).
-   - **8a. Built 2026-12-30 (#PRNUM, branch `sheet165-maths`), waiting on the owner's merge:** all up to `ENCODEURL`, and what goes with them (`SECH`, `CSCH`, `COTH`, `ACOT`, `ACOTH`, `PERMUTATIONA`, `FLOOR.PRECISE`, `BITXOR`, the shifts, the octal ones,
+   - **8a. Built 2026-12-30 (branch `sheet165-maths`), waiting on the owner's merge:** all up to `ENCODEURL`, and what goes with them (`SECH`, `CSCH`, `COTH`, `ACOT`, `ACOTH`, `PERMUTATIONA`, `FLOOR.PRECISE`, `BITXOR`, the shifts, the octal ones,
      `ERFC`): 357 names. `spreng_ref.py` has 5,944 new results, `spreng_lo.py` puts them to LibreOffice and says where it differs. `sprofn_t.js`: the window, `.RSHEET`, `.xlsx` both ways. In Excel itself, on Native and Lite: not tried.
    - **Mended with it, in 1.6.4 stable too, wrong numbers without a word:** `CEILING`, `FLOOR`, `ROUNDUP`, `ROUNDDOWN` and `TRUNC` could be one step off for a number that needed no rounding
      (`=FLOOR(1005.56,0.01)`: 1005.55; `=ROUNDUP(262260.71,2)`: 262260.72), `ROUND` for a large one that ends in 5; `CEILING.MATH` and `FLOOR.MATH` did not look at their third value.
