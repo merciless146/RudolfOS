@@ -1848,7 +1848,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    `SQRTPI`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `CEILING.PRECISE`, `ISO.CEILING`; `MMULT`, `MINVERSE`, `MDETERM`, `MUNIT`; `CONVERT`, `BASE`, `DECIMAL`,
    `BIN2DEC`, `DEC2BIN`, `HEX2DEC`, `DEC2HEX`, `BITAND`, `BITOR`, `ROMAN`, `ARABIC`, `ERF`, `ENCODEURL`; `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO`; the
    database ones (`DSUM`, `DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DVAR`).
-   - **8a. Built 2026-12-30 (branch `sheet165-maths`), waiting on the owner's merge:** all up to `ENCODEURL`, and what goes with them (`SECH`, `CSCH`, `COTH`, `ACOT`, `ACOTH`, `PERMUTATIONA`, `FLOOR.PRECISE`, `BITXOR`, the shifts, the octal ones,
+   - **8a. Done 2026-12-30 (#1669, merged):** all up to `ENCODEURL`, and what goes with them (`SECH`, `CSCH`, `COTH`, `ACOT`, `ACOTH`, `PERMUTATIONA`, `FLOOR.PRECISE`, `BITXOR`, the shifts, the octal ones,
      `ERFC`): 357 names. `spreng_ref.py` has 5,944 new results, `spreng_lo.py` puts them to LibreOffice and says where it differs. `sprofn_t.js`: the window, `.RSHEET`, `.xlsx` both ways. In Excel itself, on Native and Lite: not tried.
    - **Mended with it, in 1.6.4 stable too, wrong numbers without a word:** `CEILING`, `FLOOR`, `ROUNDUP`, `ROUNDDOWN` and `TRUNC` could be one step off for a number that needed no rounding
      (`=FLOOR(1005.56,0.01)`: 1005.55; `=ROUNDUP(262260.71,2)`: 262260.72), `ROUND` for a large one that ends in 5; `CEILING.MATH` and `FLOOR.MATH` did not look at their third value.
@@ -1856,7 +1856,17 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    - Not as Excel, or not known: the pages for `ISO.CEILING`, `MULTINOMIAL`, `SERIESSUM`, `SQRTPI`, `ROMAN`, `PERMUTATIONA`, `SINH`, `TANH`, `ERFC`, `ENCODEURL` and half of the number systems could not be read, so their errors are from general knowledge.
      `CONVERT`: Excel's own numbers for a few units (the electron volt, the atomic mass unit, mm of mercury) may differ in the last digits, and Microsoft's page shows 22.71741274 l for 6 gallons, where a US gallon of 231 cubic inches gives 22.71247070;
      which units take a prefix is as in LibreOffice. `COMBINA` with more chosen than there are is `#NUM!` (Microsoft's page). `ARABIC` takes any row of the seven letters.
-   - **Next: 8b,** `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO` and the database ones.
+   - **8b. Built 2026-12-30 (branch `sheet165-database`), waiting on the owner's merge:** `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO`, the ten database ones and `DSTDEVP`, `DVARP`: 375 names. `spreng_ref.py` has 1,094 new results; LibreOffice
+     agrees but where `spreng_lo.py` says why (it is given `App*` where Excel reads `App`). `sprofd_t.js`: the window, `.RSHEET`, `.xlsx` both ways. In Excel itself, on Native and Lite: not tried.
+   - **Mended with it, in 1.6.4 stable too, wrong numbers without a word:** a condition with a date, a time, a percentage, a dollar sign or a comma in its number was taken for a text (`critNum` now reads it), so `=COUNTIF(A2:A50,">1/31/2024")`, `">10%"` and
+     `">1,000"` gave 0; in `SUMIFS`, `AVERAGEIF`, `MAXIFS` and the others too.
+   - How: `dbRead`. A condition that is a formula is written for the first record; its references without `$` move down with the records (`dbShift`) and what has none is worked out once. Its cells may lie outside what the call names, so such a call is worked out at every change.
+     What only the window knows (the file's name and folder, the first cell in view) comes from `book.host`; a save under another name works `CELL` and `INFO` out again before the file is written. Several areas in a bracket are `{t:'union'}`; where a function does not take
+     them (`LARGE`, `INDEX` with an area), a file's own value is kept as before.
+   - Not as Excel, or not known: a condition under a heading the list does not have is `#VALUE!` (as in LibreOffice; what Excel gives is on no page read); `<>Dav` means the whole text; a formula that gives an empty text is no condition; an empty text in a list is not an empty cell.
+     `CELL` without a cell is the formula's own, where Excel takes the one selected; `"protect"` is always 1, since cells have no lock here; `"width"` fills two cells (Microsoft), and stays one value in a file from before. `INFO("release")` is 16.0, the Excel whose functions these are, `"system"` LINUX as in
+     LibreOffice. References across sheets (`Sheet1:Sheet3!A1`) and where two ranges meet (`B2:D4 B2`) are not read, as before. Microsoft's table of formats could not be read whole: some of its codes are from general knowledge.
+   - **Item 8 is finished with this. Next: item 9.** Not in any item, the owner's choice: `CHISQ.DIST`, `F.DIST`, `GAMMA` and those with them (item 6), `ISPMT`, `FVSCHEDULE` and those for bonds (item 7).
 9. **Shown where people look:** Insert's list of functions, the hints while typing and SpreadsheetPro's help name the new ones by
    group; Blitzen's knowledge of them too. The page's SpreadsheetPro is the one people have on every desktop. The program being
    built for Native (`iso/sys/apps/sheetpro.c`) knows only a few functions so far and is not what Native opens: before it takes over
