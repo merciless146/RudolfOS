@@ -314,6 +314,8 @@ its own, exact as a graphics card's (`fixtures/vbldrv.c`); "at once" is the same
 The rounds of 16 within a turn differ by up to 4 to 5 ms on a screen with a refresh (when in the refresh the input falls), and by 0.3 to 0.9 without. An earlier run on another machine (52661918869, before the windows' shadows)
 says the same: menu 58.3 and 58.9 to 46.3 and 46.5; without a refresh a click 21.0 to 4.4, a letter 21.2 to 4.2, a drag 17.0 to 0.4.
 
+A third run, on the branch as it was merged (job 163087934257): with a refresh a letter 12.9, 13.9 (main) and 13.1, 12.7, the Start menu 59.6, 61.1 and 46.5, 46.0; without one a click 25.6, 24.4 and 8.4, 8.4, a drag 16.2, 17.0 and 1.1, 1.1.
+
 - **Kept.** On a screen with a refresh the Start menu's first visible frame comes 12 to 16 ms sooner, in every turn. What is drawn in one step (a letter, a drag, an icon) gains nothing and loses nothing that can be told: it waits for the refresh as
   before, half of one on average. A single change by itself, 400 times, twice each: 9.2 and 9.3 ms at once, 9.4 and 9.4 now; 40 ms after another, 8.9 and 9.2, then 9.0 and 9.0.
 - **Without a refresh** the compositor costs almost nothing any more, and a dragged window and the desktop behind it are both there within 1 ms: without a compositor the desktop behind follows some 3 ms after the window.
@@ -324,6 +326,48 @@ says the same: menu 58.3 and 58.9 to 46.3 and 46.5; without a refresh a click 21
 - **Not measured: a graphics card.** What the card itself needs after the X server is done is not in the 2 ms. If it needs more, a picture comes a refresh later, as it did before.
 - **The rest of item 2:** *TearFree:* nothing of Rudolf OS's turns it on, so there is nothing to turn off. *Page flips:* left as it is, a copy at the refresh; flips want a second picture of the screen's size (8 MB at 1920x1080), and what they gain can only be seen
   on a graphics card. *A full-screen window* is drawn straight already (docs/compositor-1.6.5.md, 8). *The pointer* is the X server's, on the card's own plane where its driver has one: nothing turns that off; to be looked at on real hardware.
+
+## Item 6: a real-time slice for the compositor
+The plan allows the compositor, and only it, a small real-time slice. Would it gain anything? Since item 6's first change it runs at -5, as all of the desktop does. The compositor on, a screen refreshed 59.94 times a second
+(`fixtures/vbldrv.c`), a cloud machine with two processors and a 6.18 kernel, four turns there and back; every processor taken three ways: `cpu` (four programs that compute, at 0), `build` (four builds), `pages` (the same four at -5,
+as a page of the desktop's own that computes has it). Three ways to run it: as it is; the compositor round robin at 1, the smallest there is; and the X server so too, only to see where the time goes. `LAG165_COMP=1 LAG165_RT="rr rr+x" LAG165_LOADS="cpu build pages" LAG165_TURNS=4
+LAG165_VBL=59.94 sh lag165_t.sh`. Milliseconds, the median of the turns' medians and the least and most of them:
+
+| Meanwhile | | a letter | the Start menu | a drag | behind it | a window drawing 400 times a second: pictures a second; a refresh late, of 2400 |
+|---|---|---|---|---|---|---|
+| cpu | as it is | 15.4 (13.2-16.9) | 50.0 (49.2-51.7) | 11.4 (10.9-13.3) | 11.2 (10.6-11.8) | 59.5-59.9; 4 |
+| | real-time | 17.2 (12.9-18.9) | 51.0 (49.9-51.4) | 11.0 (9.9-11.8) | 11.6 (10.5-12.3) | 59.6-59.9; 4 |
+| | and the X server | 16.4 (15.5-18.7) | 50.2 (48.9-53.8) | 10.1 (10.0-10.8) | 10.7 (9.8-11.3) | 59.9; 0 |
+| build | as it is | 16.9 (14.9-17.5) | 50.2 (48.7-52.1) | 10.1 (8.5-11.1) | 11.1 (8.6-13.1) | 59.6-59.8; 2 |
+| | real-time | 15.7 (14.9-19.1) | 52.9 (51.7-54.2) | 9.9 (9.8-12.2) | 11.8 (10.6-13.2) | 59.7-60.0; 6 |
+| | and the X server | 16.4 (14.7-16.8) | 49.1 (48.1-52.7) | 9.9 (9.9-12.2) | 10.2 (9.8-10.8) | 59.9-60.0; 0 |
+| pages | as it is | 20.9 (19.4-23.6) | 55.0 (53.0-57.4) | 10.4 (9.3-12.6) | 11.2 (10.0-12.9) | 59.7-59.8; 7 |
+| | real-time | 19.7 (14.9-26.4) | 56.4 (50.0-59.9) | 10.7 (10.4-13.1) | 11.7 (10.5-13.5) | 59.9-60.0; 1 |
+| | and the X server | 19.6 (18.4-24.1) | 51.5 (50.1-56.7) | 10.9 (10.1-12.0) | 9.8 (9.6-10.2) | 59.9-60.0; 0 |
+
+- **Left out: the real-time slice.** Nothing a person does is on the screen sooner by more than its spread, with any load. At -5 the compositor already paints 59.5 to 60 of 60 pictures a second with every processor taken; six fewer in 2400 would come late
+  beside pages that compute, and none fewer beside other programs. What little there is to gain is the X server's, which the plan does not give it (a fault in it at that priority could hold the whole computer). With this, item 6 is finished.
+
+## Item 3: a window dragged, and its shadow
+**Found:** without the compositor, as everybody has it today, the desktop draws the windows' shadows into its own picture. Each time any part of it was uncovered it made every open window's shadow anew, as large as the window, and blurred it; and
+each window a dragged one passes over sent its whole frame to the X server, though only its title bar and edges can be seen. The shadow of the dragged window itself was put right only when the button was let go: until then a row of old ones lay behind it.
+Now one small picture serves all windows (its edges drawn as long as each needs), the desktop is drawn again only where a shadow has changed, at each step; a frame is sent as its bar and edges; and of several moves waiting only the newest counts.
+
+`drag165_t.sh`, six windows of 1100x650 open, one dragged; Xvfb, a cloud machine with two processors, main's rudolf-native (ed04b00e) and this; four times 80 steps each:
+
+| | main | this |
+|---|---|---|
+| rudolf-native's processor time for a step of a drag, ms | 16.2-16.3 | **2.3-2.8** |
+| for a step of a new size, ms | 8.6-9.0 | **3.1-3.5** |
+| 1000 moves, one a millisecond (a gaming mouse), sizing: how long after the last the window has that size, ms | 1087 | **9** |
+
+- 16 ms is a whole refresh: with several windows open the desktop could not keep up with a drag at 60 a second, and now it can.
+- **With one window open too:** the seven cases, main and this in turns (Xvfb, 48 inputs a case each time; medians, ms, both turns): the desktop behind a dragged window 5.2 and 4.5, now **1.6 and 1.7**; the drag itself 2.1 and 2.6 (its rounds 0.7 to 3.6 apart), now 1.6 and 1.6 (1.6 to 1.7).
+  The others are the same: the Start menu 38.9, 38.1 and 38.5, 38.1; a letter 7.1, 7.2 and 7.8, 7.1; a click on an icon 9.9, 9.7 and 11.7, 9.8 (the 11.7 and 7.8 are of one turn, during which other work ran on that machine).
+- **The same points:** at rest, moved, let go, sized, closed, maximised and back, with the desktop shown, at 100, 125, 133 and 150 %; and the title bars in every style, dark, in high contrast, with a colour filter, with large writing, at 90 to 175 %, and under the magnifier: not one point differs from main's.
+- **With the compositor** the shadows were never the desktop's; it gains the frames and the moves waiting.
+- *Left of item 3:* the Start menu's rows, the taskbar's buttons and the desktop's icons cost 0.2 to 0.6 ms for each move of the pointer over them, a right-click menu's about as much: nothing to gain that anybody would feel. The catalogue read seven times for one switch of the
+  theme is still so.
 
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.

@@ -108,6 +108,9 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 3. **Native's drawing (Freebuff; Claude reviews):** only what changed redrawn (`gtk_widget_queue_draw_area`, the Start menu's rows
    and the taskbar's buttons by themselves); laid-out text (Pango), icons and backgrounds kept as cairo surfaces and drawn again
    only when they change; pointer motion merged while dragging (windows, the scrollbar, the volume).
+   **What a drag costs: built** (task LC, `lag165-drag`; `winsh_*`, `frame_put` and `drag_newest` in rudolf-native.c, `drag165_t.sh`): without the compositor each step of a drag made and blurred every window's shadow anew and left the old ones lying
+   until the button was let go. With six windows open a step takes the desktop 2.5 ms instead of 16, sizing with a fast mouse no longer falls behind by a second, and the shadow goes with the window; not one point differs at rest. The pointer over the Start menu, the taskbar and
+   menus was measured: 0.2 to 0.6 ms a move, left as it is. (The volume's slider: item 4.) Left: the catalogue read seven times for one switch of the theme.
 4. **The main loop kept free (Claude: it touches rudolfd's requests):** rudolfd's requests and file reads made asynchronously
    off the drawing thread; the test-only state file written only when a test asks for it (an environment switch), never on hover
    otherwise. (The state file was so already: `RUDOLF_NATIVE_STATE`, checked with item 1.)
@@ -142,7 +145,8 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    hardware. **The processor's boost on input: not built**, it cannot be measured without real hardware. **zram and swap: nothing changed** (task LC, `lag165-zram`): with
    1.3 GB more asked for than there is, the native desktop in use answers as ever, and one who comes back sees its menu within half a second; lz4 and a memory group for the X server gave it nothing that
    can be told and are left out. **The memory used up: built** (the same branch; `rudolf-memguard.c`, `memlast165_t.sh`, `mem165.py`): the kernel ended the native desktop, with every window, second of
-   all (4 turns of 4); it is ended last now, as Chromium mode's (kept in 12 of 12). With this, item 6 is done but for the compositor's small real-time slice.
+   all (4 turns of 4); it is ended last now, as Chromium mode's (kept in 12 of 12). **The compositor's small real-time slice: measured and left out** (`lag165-drag`): at -5 it already
+   paints 59.5 to 60 of 60 pictures a second with every processor taken, and nothing comes sooner by more than its spread. With this, item 6 is finished.
 7. **Checked where people feel it (the owner's hardware):** typing, dragging windows, the Start menu and a game on the HP desktop
    and the Dell, before and after; the numbers from item 1 alongside.
 - **Who:** Claude (items 1, 2, 4, 6 and the reviews); Freebuff (items 3 and 5). **Order:** 1 first; then 4 and 6 (small and
