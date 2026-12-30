@@ -331,7 +331,7 @@ static cairo_region_t *nc_shadow(const NcWin *p)
 /* what of it hides all that is behind: nothing of a see-through one, not the corners of a round one */
 static const NcThumbs *nc_thumbs(const NcWin *p) { if (!NLOCK) for (int k = 0; k < 2; k++) if (NTH[k].n && NTH[k].win == p->id) return &NTH[k]; return NULL; }   /* (never while locked) */
 static cairo_region_t *nc_solid(const NcWin *p) { const NcThumbs *h = p->argb ? nc_thumbs(p) : NULL; if (p->argb && !(h && h->solid)) return cairo_region_create(); cairo_region_t *g = nc_reg(p); int k = nc_side(p); if (k) { cairo_region_t *c = nc_corners(p, k); cairo_region_subtract(g, c); cairo_region_destroy(c); } return g; }
-static int nc_shown(const NcWin *p) { return p->map && p->cs && !p->blank && nc_may(p); }
+static int nc_shown(const NcWin *p);
 static void nc_box(const NcThumbs *h, double x, double y, double w, double hh, cairo_rectangle_int_t *c)   /* (every point it touches, within the window's own place for them) */
 {
 	int x0 = MAX((int)floor(x + .001), h->in.x), y0 = MAX((int)floor(y + .001), h->in.y), x1 = MIN((int)ceil(x + w - .001), h->in.x + h->in.w), y1 = MIN((int)ceil(y + hh - .001), h->in.y + h->in.h); *c = (cairo_rectangle_int_t){ x0, y0, MAX(x1 - x0, 0), MAX(y1 - y0, 0) };
@@ -378,6 +378,7 @@ static void nc_learn(void)
 		int bad = 0; nc_void_err(p->rq[2], &bad); xcb_visualtype_t *v = bad ? NULL : nc_visual(p->vis); if (v) p->cs = cairo_xcb_surface_create(C, p->pix, v, p->w + 2 * p->bw, p->h + 2 * p->bw);
 		if (!p->cs || cairo_surface_status(p->cs)) { if (bad) p->pix = 0; nc_let_go(p); p->none = 1; } }   /* (gone or hidden meanwhile: its event is on the way) */
 }
+static int nc_shown(const NcWin *p) { return p->map && p->cs && !p->blank && nc_may(p); }
 static void nc_event(xcb_generic_event_t *e)
 {
 	if (e->response_type & 0x80) return;   /* (sent by a program, not by the X server: any could say a window has gone) */
