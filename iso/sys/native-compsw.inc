@@ -7,7 +7,6 @@
 #ifndef CS_NAMES
 #define CS_NAMES
 #include "compswitch.h"
-typedef struct { double x, y, w, h, s, r; unsigned win; int zero; } NcThumb;   /* a window's picture made small (comp_thumbs): its place on the screen, its scale; r: how round its corners are, where it lies over another's */
 #if COMP_CORE
 static void cs_set(JV *v); static void cs_state(GString *s); static void cs_early(void); static void cs_begin(void);
 #ifndef COMP_STANDIN
@@ -29,8 +28,6 @@ static void cs_set(JV *v); static void cs_state(GString *s); static void cs_earl
 #define comp_shades() ((void)0)
 #define comp_mag(cr, f, x, y, w, h) 0
 #define comp_hid(w) 0
-#define comp_thumbs(k, w, solid, in, n, t) ((void)(in), (void)(t))
-#define comp_thumbed(k, f) 0
 #endif
 #elif COMP_CORE
 #include "compguard.h"

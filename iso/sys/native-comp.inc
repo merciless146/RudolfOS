@@ -22,6 +22,7 @@
 static void comp_lock(void); static void comp_drawn(void); static void comp_unlock(void); static void comp_listed(void); static int comp_hid(Window w); static void comp_full(void);
 static int comp_pop(GtkWidget *w, int over); static int comp_see(GtkWidget *w); static void comp_swap(void);
 static int comp_shading(void); static void comp_shades(void); static int comp_mag(cairo_t *cr, Window f, int x, int y, int w, int h);
+typedef struct { double x, y, w, h, s, r; unsigned win; int zero; } NcThumb;   /* a window's picture made small (comp_thumbs): its place on the screen, its scale; r: how round its corners are, where it lies over another's */
 static void comp_thumbs(int k, GtkWidget *w, int solid, const double in[4], int n, const NcThumb *t); static int comp_thumbed(int k, Window f);
 #else
 #include <cairo/cairo-xcb.h>

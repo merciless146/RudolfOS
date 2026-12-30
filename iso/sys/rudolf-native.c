@@ -474,6 +474,9 @@ static GdkPixbuf *screen_copy(int x, int y, int w, int h)
 #define pop_see(w) 0
 #define pop_swap() ((void)0)
 #define pop_live(w) 0
+typedef struct { double x, y, w, h, s, r; unsigned win; int zero; } NcThumb;
+#define comp_thumbs(k, w, solid, in, n, t) ((void)(in), (void)(t))
+#define comp_thumbed(k, f) 0
 #endif
 
 /* ------------------------------------------------------------------ the wallpaper */
