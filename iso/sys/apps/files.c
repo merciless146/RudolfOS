@@ -838,6 +838,19 @@ static void size_draw(cairo_t *cr, double x, double y)
 	cairo_save(cr); cairo_rectangle(cr, 0, m - 5, at, 10); cairo_clip(cr); rr(cr, 1, m - 4, w - 2, 8, 4); rui_color(cr, "ac", 1); cairo_fill(cr); rr(cr, 1.5, m - 3.5, w - 3, 7, 3.5); cairo_set_source_rgba(cr, 118 / 255.0, 118 / 255.0, 118 / 255.0, .5); cairo_stroke(cr); cairo_restore(cr);
 	cairo_arc(cr, at, m, 8, 0, 2 * M_PI); rui_color(cr, "ac", 1); cairo_fill(cr); cairo_restore(cr); hit(H_SIZE, 0, x, y - Z(2), Z(w), Z(XZ_AT[3] + 4), 0);
 }
+/* the free space of the disk the account's folders are on (xlist165.js xlHome; the owner allowed dl/space on 2026-12-30): asked on a thread, only as the
+   line is drawn, at most every 20 s; what is known is shown meanwhile, and figures that cannot be true are left out */
+typedef struct { double f, t; } Space; static Space SPC; static gint64 SPC_AT; static int SPC_Q;
+static gboolean space_done(gpointer d) { Space *s = d; SPC_Q = 0; SPC_AT = g_get_monotonic_time(); if (s->f != SPC.f || s->t != SPC.t) { SPC = *s; redraw(); } g_free(s); return G_SOURCE_REMOVE; }
+static gpointer space_run(gpointer d)
+{
+	(void)d; Space *s = g_new0(Space, 1); RuiJ *o = rui_get("/api/dl/space"); double t = rui_jnum(o, "total", 0), f = rui_jnum(o, "free", -1); rui_jfree(o); if (t > 0 && f >= 0 && f <= t) { s->f = f; s->t = t; } g_idle_add(space_done, s); return NULL;
+}
+static char *space_said(void)
+{
+	if (!SPC_Q && (!SPC_AT || g_get_monotonic_time() - SPC_AT >= 20 * G_USEC_PER_SEC)) { SPC_Q = 1; g_thread_unref(g_thread_new("space", space_run, NULL)); }
+	if (SPC.t <= 0) return g_strdup(""); char *a = fmt_b(SPC.f), *b = fmt_b(SPC.t), *r = g_strdup_printf(" · %s free of %s", a, b); g_free(a); g_free(b); return r;
+}
 static gboolean draw(GtkWidget *wd, cairo_t *cr, gpointer u)
 {
 	(void)u; gint64 t0 = g_get_monotonic_time(); double Wd = gtk_widget_get_allocated_width(wd), Hd = gtk_widget_get_allocated_height(wd), b = B(), y = 0; g_array_set_size(HITS, 0); static double z; static char fam[96]; if (z != RUI.z || strcmp(fam, RUI.family)) { z = RUI.z; snprintf(fam, sizeof fam, "%s", RUI.family); view_reset(); if (CW) g_hash_table_remove_all(CW); if (FM) g_hash_table_remove_all(FM); }
@@ -874,7 +887,7 @@ static gboolean draw(GtkWidget *wd, cairo_t *cr, gpointer u)
 	/* the sidebar, the folder, the status line */
 	double sth = b + Z(N.stat_pad[0] + N.stat_pad[2]) + lh(N.stat_fs[0], 400), mh = Hd - Z(N.stat_mb[0]) - sth - y, sx = Z(N.side_w[0]) + b;
 	side_draw(cr, 0, y, mh); pane_draw(cr, sx, y, Wd - sx, mh); y += mh; setc(cr, LK->stat_bg, 1); box(cr, 0, y, Wd, sth); setc(cr, LK->stat_bd, 1); box(cr, 0, y, Wd, b);
-	{ char *s = NULL; if (SAY) s = g_strdup(SAY); else if (F) { GString *g = g_string_new(NULL); if (F->more > (int)F->e->len) g_string_printf(g, "%d of %d items", F->e->len, F->more); else g_string_printf(g, F->e->len == 1 ? "1 item" : "%d items", F->e->len); if (g_hash_table_size(SEL)) g_string_append_printf(g, " · %d selected", g_hash_table_size(SEL)); if (F->more) { char *w = part_said(F->e->len, F->more); g_string_append_printf(g, " · %s", w); g_free(w); } s = g_string_free(g, FALSE); }
+	{ char *s = NULL; if (SAY) s = g_strdup(SAY); else if (F) { GString *g = g_string_new(NULL); if (F->more > (int)F->e->len) g_string_printf(g, "%d of %d items", F->e->len, F->more); else g_string_printf(g, F->e->len == 1 ? "1 item" : "%d items", F->e->len); if (g_hash_table_size(SEL)) g_string_append_printf(g, " · %d selected", g_hash_table_size(SEL)); if (F->more) { char *w = part_said(F->e->len, F->more); g_string_append_printf(g, " · %s", w); g_free(w); } if (!is_recent(F->path)) { char *w = space_said(); g_string_append(g, w); g_free(w); } s = g_string_free(g, FALSE); }
 	  if (SAY && SAYBAD) cairo_set_source_rgb(cr, 0xb9 / 255.0, 0x1c / 255.0, 0x1c / 255.0); else if (RUI.dark) setc(cr, LK->sh_fg, 1); else rui_color(cr, "fg", 1); if (s) text(cr, s, Z(N.stat_pad[3]), y + b + Z(N.stat_pad[0]), N.stat_fs[0], 400, Wd - Z((VIEW ? XZ_STAT[0] : N.stat_pad[1]) + N.stat_pad[3]), 0); g_free(s); }
 	if (VIEW && F) size_draw(cr, Wd - Z(XZ_AT[0] + XZ_AT[2]), y + Z(XZ_AT[1]));
 	if (SEE && F && !BUSY) { SEE = 0; int i = ent_i(LAST); if (i >= 0) { double was = SY; row_see(i); if (SY != was) redraw(); } }
@@ -892,7 +905,7 @@ static gboolean state_go(gpointer d)
 	g_string_append_printf(s, "path %s\nbusy %d\ncount %d\nmore %d\nsort %s %d\nview %s\nsel %d\nscroll %.0f %.0f\nhist %d %d\nsay %s\nrect body %d %d %d %d\n", p, BUSY, F ? (int)F->e->len : -1, F ? F->more : 0, SORTS[SK].k, SD, VIEWS[VIEW].k, g_hash_table_size(SEL), SY, SSY, BACK->len, FWD->len, SAY ? SAY : "", ox, oy, al.width, al.height); g_free(p);
 	{ char *t = g_strdup(gtk_window_get_title(GTK_WINDOW(W->win))); g_string_append_printf(s, "title %s\nms %.0f %.1f\n", t, T_SHOWN, T_DRAW); g_free(t); }
 	if (F && F->more) { char *w = part_said(F->e->len, F->more); g_string_append_printf(s, "part %s\n", w); g_free(w); }
-	g_string_append_printf(s, "at %s\nsided %d\nico %d\nstowed%s\n", F ? (p = p_show(F->path)) : (p = g_strdup("")), SIDED, ICO, STOWED ? STOWED : ""); g_free(p);
+	g_string_append_printf(s, "at %s\nsided %d\nico %d\nstowed%s\nspace %.0f %.0f\n", F ? (p = p_show(F->path)) : (p = g_strdup("")), SIDED, ICO, STOWED ? STOWED : "", SPC.f, SPC.t); g_free(p);
 	g_string_append_printf(s, "cols %.2f %.2f %.2f %.2f\n", COLW[0], COLW[1], COLW[2], COLW[3]);
 	static const char *const K[] = { "nav", "cmd", "sort", "view", "side", "th", "row", "tabx", "pane", "bar", "sidebar", "link", "sec", "tw", "more", "crumb", "chev", "dots", "size" };
 	for (guint i = 0; i < HITS->len; i++) { Hit *h = &g_array_index(HITS, Hit, i); char *n = h->k == H_ROW && F && h->i < (int)F->e->len ? shown(((Ent *)g_ptr_array_index(F->e, h->i))->v) : h->k == H_LNK && h->i < (int)LNK->len ? g_strdup(LN(h->i)->e.v) : h->k == H_SIDE || h->k == H_SEC || h->k == H_TW ? g_strdup(((SItem *)g_ptr_array_index(SI, h->i))->t) : h->k == H_CMD ? g_strdup(CMDS[h->i].k) : h->k == H_NAV ? g_strdup(NAVB[h->i].k) : h->k == H_CRUMB || h->k == H_CHEV ? shown(crumb_name(h->i)) : g_strdup("");

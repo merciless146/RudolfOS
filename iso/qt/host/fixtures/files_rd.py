@@ -121,6 +121,7 @@ class Files:
             if what == 'put': open(p + '.t', 'wb').write(b); os.replace(p + '.t', p)
             elif what == 'del' and os.path.exists(p): os.unlink(p)
             s.gen += 1; return 200, {'ok': True, 'gen': s.gen}
+        if w == 'dl/space' and 'space' in spec: return 200, dict({'ok': True}, **spec['space'])
         if w == 'disks' and 'disks' in spec: return 200, {'ok': True, 'disks': spec['disks']}
         if w == 'discs' and 'discs' in spec: return 200, {'ok': True, 'drives': spec['discs']}
         return None
