@@ -15,10 +15,10 @@
 import json, os, re
 from urllib.parse import parse_qs as _pq
 def parse_qs(q, **k): return _pq(q, errors='surrogateescape', **k)
-FIRST = ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Games', 'Drive C']
+FIRST = ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Games', 'Drive C', 'Programs']
 LIM = 200000
 # (the words of rudolfd's answers this stand-in gives; files164_t.js checks each is still in the file it names)
-WORDS = {'rudolfd-home.inc': ['"no such folder"', "the account's folder is locked", "another account's folder", 'home_walk_json2', '"part is first or rest, of the whole folder\'s tree"', '"no file"', '"not found"', '!strcmp(what, "tree") || !strcmp(what, "list")', '{\\"ok\\":true,\\"item\\":'], 'rudolfd.c': ['"no such record"', '"bad record"']}
+WORDS = {'rudolfd-home.inc': ['"no such folder"', "the account's folder is locked", "another account's folder", 'home_walk_json2', '"part is first or rest, of the whole folder\'s tree"', '"no file"', '"not found"', '!strcmp(what, "tree") || !strcmp(what, "list")', '{\\"ok\\":true,\\"item\\":', '"%lld.%09ld-%lld"', '"Games", "Drive C", "Programs"'], 'rudolfd.c': ['"no such record"', '"bad record"']}
 def q1(q, k, d=''):
     v = parse_qs(q, keep_blank_values=True).get(k); return v[0] if v else d
 class Files:
@@ -28,7 +28,7 @@ class Files:
         except (OSError, ValueError): return {}
     def ent(s, f, rel):
         st = os.lstat(f); d = os.path.isdir(f)
-        return {'p': rel, 'd': 1 if d else 0, 's': 0 if d else st.st_size, 'm': int(st.st_mtime * 1000), 'v': '%d-%d' % (st.st_mtime_ns, st.st_size)}
+        return {'p': rel, 'd': 1 if d else 0, 's': 0 if d else st.st_size, 'm': int(st.st_mtime * 1000), 'v': '%d.%09d-%d' % (st.st_mtime_ns // 10**9, st.st_mtime_ns % 10**9, st.st_size)}
     def virt(s, spec, rel):
         """the entries below REL of the virtual folders (REL itself included when it is one and rel is the top), or None when REL is not in one"""
         for name, o in (spec.get('virtual') or {}).items():
