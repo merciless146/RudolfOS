@@ -6,6 +6,8 @@ name: Input delay
 #     rudolf-native and this one in turns on the same machine, twice each, from outside with the readout off: what a change gained or lost;
 #     And poll165_t.sh (Part 6, item 4): nothing waits when rudolfd is slow, or not there; once165_t.sh, its second half: the pop-ups;
 #     and first165_t.sh and deskprio57_t.sh (item 6): the desktop before background work, on the runner's own kernel;
+#   - late: with the compositor (Part 6, item 2): late165_t.sh, when it paints; then main's rudolf-native and this one in turns with it on, on a screen refreshed 59.94 times a
+#     second (Xorg's dummy driver with fixtures/vbldrv.c) and on Xvfb, and this one without it;
 #   - qemu: lag165_q.py on the newest beta's native desktop with this tree's rudolf-native in its place (lag165-qemu*.json): the seven cases;
 #     and with the real rudolfd, this build and the same one asking as before (-DPOLL_HELD) in turns (Part 6, item 4); main's build and this one, the pop-ups;
 #     part "first" (item 6): with programs taking the processors and the disk, the release and the same with this tree's start-up files, in turns.
@@ -14,10 +16,10 @@ on:
   workflow_dispatch:
   push:
     branches: ['lag165-*']
-    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['iso/qt/host/lag165_t.sh', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -73,6 +75,33 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: lag165-host, retention-days: 30, path: "lag165-host*.json\nhost*.txt"}
+  late:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool imagemagick xserver-xorg-core xserver-xorg-video-dummy xserver-xorg-dev x11-xserver-utils libxtst-dev libxcomposite-dev libxext-dev libwebkit2gtk-4.1-dev libgtk-3-dev >/dev/null
+      - name: When the compositor paints (late165_t.sh)
+        run: |
+          sudo -E env "PATH=$PATH" LATE165_OUT=$PWD/late-steps.txt sh iso/qt/host/late165_t.sh | tee late.txt
+          { echo '### Two steps 6 ms apart'; echo '```'; cat late-steps.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          ! grep -q '^FAIL' late.txt && [ "$(grep -c '^PASS' late.txt)" = 11 ]
+      - name: With the compositor, main's rudolf-native and this one in turns; without it, this one
+        if: always()
+        run: |
+          git fetch -q --depth 1 origin main && rm -rf mainsrc && mkdir mainsrc && git archive FETCH_HEAD iso/sys | tar -x -C mainsrc
+          B() { gcc -O2 -w -o $1 $2 $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; }
+          B native-main mainsrc/iso/sys/rudolf-native.c; B native-this iso/sys/rudolf-native.c; rm -rf mainsrc
+          for x in 59.94 ''; do for t in main-1 this-1 main-2 this-2 this-off; do
+            n=${x:+refresh}; n=${n:-xvfb}-$t; c=1; [ $t != this-off ] || c=
+            sudo -E env "PATH=$PATH" LAG165_COMP=$c LAG165_VBL=$x LAG165_OUTSIDE=1 LAG165_N=16 LAG165_ROUNDS=4 LAG165_OUT=$PWD/late-$n.json sh iso/qt/host/lag165_t.sh $PWD/native-${t%-*} | tee late-$n.txt || true
+            { echo "### $n"; echo '```'; sed -n '/^case /,/^drag-behind/p' late-$n.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          done; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: lag165-late, retention-days: 30, path: "late*.json\nlate*.txt\nlate*.comp"}
   qemu:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04

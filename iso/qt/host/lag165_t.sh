@@ -9,6 +9,8 @@
 # (the readout, on, can cost up to about 1 ms itself; the tests' state file is written in both, since only the readout holds it back)
 # LAG165_LOADS="cpu build game" (LAG165_TURNS=6, LAG165_NICE="-5 -10"): instead, letters, the Start menu and drags while the computer is busy, the system as it is and with the desktop
 # at a higher priority (Part 6, item 6) in turns (fixtures/loadcases.py; root, for the priorities).
+# LAG165_COMP=1: with the desktop's compositor on (Part 6, item 2); LAG165_VBL=59.94: on a screen that is refreshed so often (Xorg's dummy driver with fixtures/vbldrv.c;
+# root, xserver-xorg-dev), as a graphics card's is; Xvfb's X server only makes a refresh up. The compositor's own count goes to LAG165_OUT.comp
 # Needs Xvfb, xdotool, node, python3, gcc, libxtst-dev and WebKitGTK's headers.        GPL-2.0-or-later.
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/lag165.XXXXXX); PORT=${LAG165_PORT:-8652}; DSP=${LAG165_DSP:-:92}; W=${LAG165_W:-1920}; H=${LAG165_H:-1080}
 command -v Xvfb >/dev/null && command -v xdotool >/dev/null || { echo "SKIP: needs Xvfb and xdotool"; exit 0; }
@@ -23,9 +25,13 @@ if [ -z "$BIN" ]; then BIN=$T/rudolf-native
 fi
 D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
 PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)"); touch $D/apps-fixed
-printf '%s\n' '{"s":{"bs":"solid","b1":"#112233","b2":"#000080","tb":"bottom","accent":"#2563eb","h24":true,"df":"ymd"},"pins":["notepad","calc","settings"],"notes":2,"wallpaper":false}' > $D/settings.json
+printf '%s\n' '{"s":{"bs":"solid","b1":"#112233","b2":"#000080","tb":"bottom","accent":"#2563eb","h24":true,"df":"ymd"'"${LAG165_COMP:+,\"compos\":true}"'},"pins":["notepad","calc","settings"],"notes":2,"wallpaper":false}' > $D/settings.json
 python3 $HERE/fixtures/native_rd.py $PORT $D > $T/rd.log 2>&1 & RDP=$!
-Xvfb $DSP -screen 0 ${W}x${H}x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
+if [ -n "$LAG165_VBL" ]; then
+	mkdir -p $T/m/drivers; gcc -O2 -fPIC -shared $(pkg-config --cflags xorg-server) -o $T/m/drivers/dummy_drv.so $HERE/fixtures/vbldrv.c || { echo "FAIL vbldrv builds"; exit 1; }
+	printf 'Section "Files"\n ModulePath "%s,/usr/lib/xorg/modules"\nEndSection\nSection "Device"\n Identifier "d"\n Driver "dummy"\n VideoRam 256000\nEndSection\nSection "Monitor"\n Identifier "m"\n HorizSync 5.0-1000.0\n VertRefresh 5.0-200.0\nEndSection\nSection "Screen"\n Identifier "s"\n Device "d"\n Monitor "m"\n DefaultDepth 24\n SubSection "Display"\n  Depth 24\n  Modes "%s"\n  Virtual %s\n EndSubSection\nEndSection\n' $T/m ${W}x${H} "$W $H" > $T/xorg.conf
+	VBL_HZ=$LAG165_VBL VBL_LOG=$OUT.vbl Xorg $DSP -config $T/xorg.conf -noreset -nolisten tcp -logfile $T/xorg.log >/dev/null 2>&1 & XV=$!
+else Xvfb $DSP -screen 0 ${W}x${H}x24 -nolisten tcp >/dev/null 2>&1 & XV=$!; fi
 export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1
 w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; timeout 0.25 tail -f /dev/null; i=$((i+1)); done; return 1; }
 w8 'xdotool getmouselocation >/dev/null 2>&1' 40; python3 $HERE/fixtures/xkeys.py --hold $DSP
@@ -87,4 +93,5 @@ if [ -z "$LAG165_OUTSIDE" ]; then
 	xdotool type --delay 40 'wrong'; xdotool key Return; timeout 2 tail -f /dev/null
 	ok "9. the keys typed on the lock screen are not timed, nor counted" "$([ "$(st locked)" = 1 ] && [ -n "$(st signmsg)" ] && [ "$(total key)" = "$k0" ] && echo 1)" "locked=$(st locked) msg=$(st signmsg) $k0 -> $(total key)"
 fi
+[ -z "$LAG165_COMP" ] || { ok "10. the compositor ran all the while" "$([ "$(st compositor)" = "1 ok" ] && echo 1)" "$(st compositor) $(tail -3 $T/native.log)"; cat $D/state.comp | tee "$OUT.comp"; }
 echo "numbers: $OUT"; exit $R
