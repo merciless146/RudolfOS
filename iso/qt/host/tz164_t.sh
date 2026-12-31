@@ -50,7 +50,8 @@ static char *dls_get(dls *l, const char *k) { (void)l; for (int i = 0; i < NSET;
 static const char *dj_get(const char *o, const char *k) { char p[64]; snprintf(p, sizeof p, "\"%s\":", k); const char *s = strstr(o, p); return s ? s + strlen(p) : NULL; }
 static char *dj_str(const char *v) { if (!v || *v != '"') return NULL; const char *e = strchr(v + 1, '"'); return e ? strndup(v + 1, e - v - 1) : NULL; }
 static int root_have(const char *h) { (void)h; return HELPER; }
-static int root_power(const char *const a[], char *o, size_t n) { (void)o; (void)n; CALLS++; snprintf(ASKED, sizeof ASKED, "%s %s", a[1], a[2]); return ST; }
+static char WROTE[80]; static int WIN; static int boot_windows(void) { return WIN; }   /* (1.6.5) */
+static int root_power(const char *const a[], char *o, size_t n) { if (!strcmp(a[1], "clock-write")) { snprintf(WROTE, sizeof WROTE, "%s", a[2] ? a[2] : "-"); return 0; } if (o && n) snprintf(o, n, "%s", ST ? "" : "set"); CALLS++; snprintf(ASKED, sizeof ASKED, "%s %s", a[1], a[2]); return ST; }
 C
   awk '/^static char tz_applied\[72\];$/{p=1} p{print} p&&/^}$/{exit}' $SYS/rudolfd-desktop.inc
   cat <<'C'
@@ -65,6 +66,7 @@ int main(void)
 	LAST = "bob"; int c0 = CALLS; tz_follow(); printf("d %d\n", CALLS - c0);
 	LAST = ""; tz_applied[0] = 0; c0 = CALLS; tz_follow(); printf("e %d %s\n", CALLS - c0, ASKED);
 	tz_applied[0] = 0; ST = 2; c0 = CALLS; tz_follow(); tz_follow(); printf("f %d\n", CALLS - c0);
+	tz_applied[0] = 0; ST = 0; WROTE[0] = 0; tz_follow(); printf("h %s", WROTE); tz_applied[0] = 0; WIN = 1; tz_follow(); printf(" %s\n", WROTE);   /* (1.6.5: and the hardware clock after it) */
 	tz_applied[0] = 0; HELPER = 0; c0 = CALLS; tz_follow(); printf("g %d\n", CALLS - c0);
 	return 0;
 }
@@ -80,6 +82,7 @@ ok '13. an account without a zone of its own changes nothing (the system keeps t
 ok '14. nobody signed in yet: the last settings'"'"' zone (bd95set)' $(echo "$o" | grep -qx 'e 1 timezone Europe/Berlin'; echo $?)
 ok '15. a zone the helper refused is not asked for again at every save' $(echo "$o" | grep -qx 'f 1'; echo $?)
 ok '16. no power helper: nothing asked' $(echo "$o" | grep -qx 'g 0'; echo $?)
+ok '16b. (1.6.5) the hardware clock written after it, as Windows reads it where there is one' $(echo "$o" | grep -qx 'h - windows'; echo $?) "$o"
 ok '17. rudolfd follows it after each save of the storage copy (both ways of saving) and at its start' \
   $([ "$(grep -c 'tz_follow();' $SYS/rudolfd.c)" -ge 2 ] && grep -q 'au_sync(); tz_follow();' $SYS/rudolfd-desktop.inc; echo $?)
 # ---- rudolf-init: the saved zone put back at the start, through the helper

@@ -18,13 +18,17 @@
  *                             max_brightness (rudolfd works VALUE out from the percentage, as before)
  *   power dropcache           clean cached files dropped (/proc/sys/vm/drop_caches 1)
  *   power priority on|off     /usr/lib/rudolf/desktop-priority on|off (Task Manager)
- *   power clock-set MS        the clock set to MS milliseconds since 1970, then the hardware clock (hwclock -w -u)
+ *   power clock-set MS [windows]   the clock set to MS milliseconds since 1970, then the hardware clock (rtc_put, below)
  *   power timezone ZONE       the system's time zone (1.6.4): ZONE an IANA name that the shipped zone list has
  *                             (/usr/share/zoneinfo/ZONE, a file there, never a path out of it); /etc/localtime a link to
  *                             it and /etc/timezone its name, and on an installed Rudolf OS /persist/etc/rudolf-timezone
  *                             (rudolf-init puts it back at the next start). "unchanged" when it already is
- *   power clock-sync          the clock from the internet (BusyBox ntpd: pool.ntp.org, else time.google.com), then
+ *   power clock-sync [windows]   the clock from the internet (BusyBox ntpd: pool.ntp.org, else time.google.com), then
  *                             the hardware clock; "ok EPOCH" or "fail EPOCH" in /run/rudolf/time-sync, as before
+ *   power clock-write [windows]   the hardware clock alone, from the system's (1.6.5: the time zone changed)
+ *   power clock-start         (1.6.5, rudolf-init, once a start, after the time zone) a hardware clock Rudolf OS left in local time
+ *                             was read as UTC a moment ago: the system's clock put right
+ *                             "windows": rudolfd found Windows in the firmware's start-up list
  *
  * Everything is checked again here, whatever rudolfd checked. Programs are run with their arguments as they are, never
  * a command line for a shell, with no environment but PATH. A refusal is said in the health log (Security).
@@ -164,9 +168,60 @@ static void time_note(int ok)
 	int f = open(p, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0644); if (f >= 0) { if (write(f, v, strlen(v)) < 0) {} close(f); }
 }
 
+/* 1.6.5 (the owner's Asus, 2026-12-31, the first real dual boot: Windows said 6:46 at 0:46) the computer's own clock (the RTC) holds a date and
+   a time and no word of whose: Rudolf OS writes UTC, Windows reads and writes local time, so after Rudolf OS had run Windows was wrong by the
+   time zone. With Windows on the computer it is kept in local time now, as Windows has it.
+   - What is known is two words in PERSIST/etc/rudolf-rtc ("left utc|local": how Rudolf OS wrote it last; "found utc|local": how another system had
+     written it since). Found wins: a Windows told to keep UTC (RealTimeIsUniversal), and a Windows no firmware entry names, are followed. It is
+     found when the time from the internet comes: the clock as it is then is off by nothing (UTC) or by the time zone (local), or by neither (a
+     clock that lost its time, a time zone changed meanwhile: nothing learned).
+   - The time zone not known (a stick started for the first time) and Windows there: the clock is not written at all.
+   - Without Windows, and nothing found: UTC, as always. */
+static void rtc_path(char *p, size_t n)
+{
+	char pf[PATH_MAX]; snprintf(pf, sizeof pf, "%s/persistent", RUNDIR);
+	if (!access(pf, F_OK)) snprintf(p, n, "%s/etc", PERSISTDIR); else snprintf(p, n, "%s", RUNDIR);
+}
+static char rtc_left, rtc_found;   /* 'u', 'l', or 0: not known */
+static void rtc_read(void)
+{
+	char d[PATH_MAX - 16], p[PATH_MAX], b[80] = ""; rtc_path(d, sizeof d); snprintf(p, sizeof p, "%s/rudolf-rtc", d); rtc_left = rtc_found = 0;
+	int f = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW); if (f < 0) return;
+	ssize_t n = read(f, b, sizeof b - 1); close(f); b[n > 0 ? n : 0] = 0;
+	if (strstr(b, "left local")) rtc_left = 'l'; else if (strstr(b, "left utc")) rtc_left = 'u';
+	if (strstr(b, "found local")) rtc_found = 'l'; else if (strstr(b, "found utc")) rtc_found = 'u';
+}
+static void rtc_keep(void)
+{
+	char d[PATH_MAX - 16], v[80]; rtc_path(d, sizeof d); const char *l = rtc_left == 'l' ? "left local\n" : rtc_left == 'u' ? "left utc\n" : "", *f = rtc_found == 'l' ? "found local\n" : rtc_found == 'u' ? "found utc\n" : "";
+	snprintf(v, sizeof v, "%s%s", l, f); if (put_file(d, "rudolf-rtc", v)) {}
+}
+/* is the time zone known (ETC/localtime, which set_timezone makes)? This process's own local time follows it from here on */
+static int zone_known(void)
+{
+	char p[PATH_MAX - 8], tz[PATH_MAX]; snprintf(p, sizeof p, "%s/localtime", ETCDIR); struct stat st; if (stat(p, &st) || !S_ISREG(st.st_mode)) return 0;
+	snprintf(tz, sizeof tz, ":%s", p); setenv("TZ", tz, 1); tzset(); return 1;
+}
+/* what another system did to the clock: asked when the system's clock has just come from the internet, before ours is written */
+static void rtc_learn(void)
+{
+	char p[PATH_MAX]; snprintf(p, sizeof p, "%s/class/rtc/rtc0/since_epoch", SYSFS); FILE *f = fopen(p, "r"); long long raw = 0; int ok = f && fscanf(f, "%lld", &raw) == 1; if (f) fclose(f);
+	time_t now = time(NULL); struct tm lt; if (!ok || !zone_known() || !localtime_r(&now, &lt) || (lt.tm_gmtoff > -600 && lt.tm_gmtoff < 600)) return;   /* (on UTC there is nothing to tell apart) */
+	long long du = raw - (long long)now, dl = du - lt.tm_gmtoff; char is = du > -300 && du < 300 ? 'u' : dl > -300 && dl < 300 ? 'l' : 0;
+	/* (never written by us as far as is known: before 1.6.5 it was UTC, so local time is another system's and UTC says nothing) */
+	if (is && is != (rtc_left ? rtc_left : 'u')) rtc_found = is;
+}
+static void rtc_put(int windows)
+{
+	int z = zone_known(); char to = rtc_found ? rtc_found : windows ? 'l' : 'u';
+	if (to == 'l' && !z) { if (windows) return; to = 'u'; }
+	char *s[] = { "hwclock", "-w", to == 'l' ? "-l" : "-u", NULL }; if (run_prog(s, -2, -2)) return;
+	rtc_left = to; rtc_keep();
+}
+
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: power off|reboot|wakealarm|sleep|status|set|apply|brightness-step|backlight|dropcache|priority|clock-set|timezone|clock-sync ...\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: power off|reboot|wakealarm|sleep|status|set|apply|brightness-step|backlight|dropcache|priority|clock-set|timezone|clock-sync|clock-write|clock-start ...\n"); return 2; }
 	const char *op = argv[1]; int n = argc - 2; char **a = argv + 2;
 	if (!strcmp(op, "off") || !strcmp(op, "reboot")) {
 		if (n > 1 || (n == 1 && !word_ok(a[0], 200, "abcdefghijklmnopqrstuvwxyz0123456789=,"))) return refuse("a shutdown's times that are not ones", n ? a[0] : "");
@@ -228,24 +283,50 @@ int main(int argc, char **argv)
 		char *s[] = { a[0], NULL }; return exec_lib("desktop-priority", s);
 	}
 	if (!strcmp(op, "clock-set")) {
-		if (n != 1 || !digits(a[0], 15)) return refuse("a time that is not milliseconds since 1970", n ? a[0] : "");
+		if (n < 1 || n > 2 || !digits(a[0], 15) || (n == 2 && strcmp(a[1], "windows"))) return refuse("a time that is not milliseconds since 1970", n ? a[0] : "");
 		long long ms = atoll(a[0]); struct timeval tv = { (time_t)(ms / 1000), (suseconds_t)((ms % 1000) * 1000) };
 #ifdef RR_TEST
 		{ char p[PATH_MAX], v[40]; snprintf(p, sizeof p, "%s/clock", RUNDIR); snprintf(v, sizeof v, "%lld.%06ld", (long long)tv.tv_sec, (long)tv.tv_usec); int f = open(p, O_WRONLY | O_CREAT | O_TRUNC, 0644); if (f >= 0) { if (write(f, v, strlen(v)) < 0) {} close(f); } }
 #else
 		if (settimeofday(&tv, NULL)) return 1;
 #endif
-		char *s[] = { "hwclock", "-w", "-u", NULL }; run_prog(s, -2, -2); return 0;
+		rtc_read(); rtc_put(n == 2); return 0;
+	}
+	if (!strcmp(op, "clock-write")) {
+		if (n > 1 || (n == 1 && strcmp(a[0], "windows"))) return refuse("arguments for clock-write", a[0]);
+		/* (only a time that came from the internet in this start: one read from a clock Windows had set is off by the time zone still) */
+		char ts[PATH_MAX], w[4] = ""; snprintf(ts, sizeof ts, "%s/time-sync", RUNDIR); int f = open(ts, O_RDONLY | O_CLOEXEC | O_NOFOLLOW); if (f >= 0) { if (read(f, w, 3) < 0) w[0] = 0; close(f); }
+		if (strcmp(w, "ok ")) return 0;
+		rtc_read(); rtc_put(n == 1); return 0;
+	}
+	if (!strcmp(op, "clock-start")) {
+		if (n) return refuse("arguments for clock-start", a[0]);
+		char m[PATH_MAX], fl[PATH_MAX]; snprintf(m, sizeof m, "%s/clock-started", RUNDIR); snprintf(fl, sizeof fl, "%s/clock-floored", RUNDIR);
+		int f = open(m, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0644); if (f < 0) return 0;   /* (once a start: twice would be wrong by the time zone again) */
+		close(f); rtc_read(); if ((rtc_found ? rtc_found : rtc_left) != 'l' || !access(fl, F_OK) || !zone_known()) return 0;   /* (a clock that was put to the release's day says nothing) */
+#ifdef RR_TEST
+		time_t now = (time_t)atoll(rr_env("RR_TEST_NOW", "0"));
+#else
+		time_t now = time(NULL);
+#endif
+		struct tm tm; if (!gmtime_r(&now, &tm)) return 1;
+		tm.tm_isdst = -1; time_t is = mktime(&tm); if (is == (time_t)-1) return 1;
+#ifdef RR_TEST
+		printf("%lld\n", (long long)is);
+#else
+		struct timeval tv; gettimeofday(&tv, NULL); tv.tv_sec += is - now; if (settimeofday(&tv, NULL)) return 1;
+#endif
+		return 0;
 	}
 	if (!strcmp(op, "timezone")) {
 		if (n != 1) return refuse("a time zone request that is not one zone", n ? a[1] : "");
 		return set_timezone(a[0]);
 	}
 	if (!strcmp(op, "clock-sync")) {
-		if (n) return refuse("arguments for clock-sync", a[0]);
+		if (n > 1 || (n == 1 && strcmp(a[0], "windows"))) return refuse("arguments for clock-sync", a[0]);
 		char *s1[] = { "ntpd", "-n", "-q", "-p", "pool.ntp.org", NULL }, *s2[] = { "ntpd", "-n", "-q", "-p", "time.google.com", NULL };
 		if (run_prog(s1, -2, -2) && run_prog(s2, -2, -2)) { time_note(0); return 1; }
-		char *h[] = { "hwclock", "-w", "-u", NULL }; run_prog(h, -2, -2); time_note(1); return 0;
+		rtc_read(); rtc_learn(); rtc_put(n == 1); time_note(1); return 0;
 	}
 	return refuse("an unknown action", op);
 }
