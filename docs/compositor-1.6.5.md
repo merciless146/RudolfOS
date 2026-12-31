@@ -19,6 +19,8 @@ graphics driver in it, ends only the drawing. Sections 2, 9, 12, 13, 16 and 18 s
 
 **Changed 2026-12-31, with frames of 32 bits (pull request 6):** programs are **not** told that a compositor is here, which is the other way than was planned: measured, it would make full-screen video dearer (11, 18 and 27). Sections 3, 7, 11, 17 and 18 say what is built, section 27 how, and what was measured.
 
+**Changed 2026-12-31, with Fade and Zoom (pull request 7, its first part):** sections 14, 15, 17 and 18 say what is built, section 28 how, and what was measured.
+
 **In one paragraph.** `iso/sys/native-comp.inc`, included by rudolf-native, runs **in a process of its own with a connection of its own to the X
 server** (forked by `compguard.h`, task CS's). It has the X server keep every top-level window's picture off the screen, and puts the screen together from them on Composite's overlay
 window: only where something changed that can be seen, at most once a refresh, and nothing at all when nothing changes. A full-screen window is left
@@ -30,7 +32,7 @@ Contents: [1 What was measured](#1-what-was-measured-for-this) · [2 The parts](
 [8 Full screen](#8-full-screen-windows-and-game-mode) · [9 The lock screen](#9-the-lock-screen-the-screen-saver-sleep) · [10 Pictures of the screen](#10-pictures-of-the-screen) ·
 [11 See-through windows](#11-see-through-windows-and-saying-that-a-compositor-is-here) · [12 The display's authorization](#12-the-displays-authorization) · [13 When it fails](#13-when-it-fails) ·
 [14 Today's copies](#14-what-each-of-todays-copies-becomes) · [15 Fade, Zoom, shadows](#15-what-fade-zoom-and-shadows-need) · [16 Threats](#16-threats-and-the-answer-to-each) ·
-[17 The pull requests](#17-the-pull-requests-in-order) · [18 For the owner to overrule](#18-choices-for-the-owner-to-overrule) · [19 Found on main](#19-found-on-main-on-the-way) · [20 Not known](#20-what-is-not-known-yet) · [21 The core as built](#21-the-core-as-it-was-built-2026-12-27) · [22 Full screen as built](#22-full-screen-windows-as-they-were-built-2026-12-28) · [23 The pop-ups as built](#23-the-pop-ups-as-they-were-built-2026-12-29) · [24 The shadows as built](#24-the-shadows-and-round-corners-as-they-were-built-2026-12-29) · [25 The overview as built](#25-the-overview-and-a-workspaces-preview-as-they-were-built-2026-12-30) · [26 The magnifier as built](#26-the-magnifier-as-it-was-built-2026-12-30) · [27 Windows of 32 bits as built](#27-windows-of-32-bits-as-they-were-built-2026-12-31)
+[17 The pull requests](#17-the-pull-requests-in-order) · [18 For the owner to overrule](#18-choices-for-the-owner-to-overrule) · [19 Found on main](#19-found-on-main-on-the-way) · [20 Not known](#20-what-is-not-known-yet) · [21 The core as built](#21-the-core-as-it-was-built-2026-12-27) · [22 Full screen as built](#22-full-screen-windows-as-they-were-built-2026-12-28) · [23 The pop-ups as built](#23-the-pop-ups-as-they-were-built-2026-12-29) · [24 The shadows as built](#24-the-shadows-and-round-corners-as-they-were-built-2026-12-29) · [25 The overview as built](#25-the-overview-and-a-workspaces-preview-as-they-were-built-2026-12-30) · [26 The magnifier as built](#26-the-magnifier-as-it-was-built-2026-12-30) · [27 Windows of 32 bits as built](#27-windows-of-32-bits-as-they-were-built-2026-12-31) · [28 Fade and Zoom as built](#28-fade-and-zoom-as-they-were-built-2026-12-31)
 
 ## 1. What was measured for this
 On a cloud machine with two processors, under Xvfb (no graphics card), 2026-12-26. The bench is on the branch `comp165-measure` (`iso/qt/host/compways/`; never to
@@ -204,7 +206,7 @@ Unchanged. The second connection is made by the same program in its second proce
 chosen again (CS).
 
 ## 14. What each of today's copies becomes
-Each stays as it is while the compositor is off or gone. `comp_pop()` chooses, each time before a pop-up is shown. **Built: the first two rows (23), the windows' shadows (24), the overview and the preview's pictures (25), the magnifier (26)**; the lights and the transitions are not yet.
+Each stays as it is while the compositor is off or gone. `comp_pop()` chooses, each time before a pop-up is shown. **Built: the first two rows (23), the windows' shadows (24), the overview and the preview's pictures (25), the magnifier (26)**, and beside them Fade and Zoom, which no copy did (28); LitePoint's lights and Reveal are not yet.
 
 | Today | With the compositor |
 |---|---|
@@ -218,6 +220,8 @@ Each stays as it is while the compositor is off or gone. `comp_pop()` chooses, e
 | `comp_ref`, `xc_ok`'s automatic redirection | for the compositor being off only |
 
 ## 15. What Fade, Zoom and shadows need
+**Built for Fade and Zoom (28), as this section says**, but for one thing: a window that is maximized or restored is given its new size when the transition begins, not in its middle.
+
 - **A window drawn other than it is:** each has, for the painter, a part to show, a size and point to grow from, an opacity. `tr_scene` (`litepoint.h`) gives them from the same numbers as `fadeSceneRaw` and `zoomSceneRaw` in `litepoint60.js` (opacity `op`, scale `zoom`, point `at`), asked by the painter at each frame's own time. So a transition is no longer drawn by a 16 ms timer on the shell's thread (`lp_tick`) and does not stop when a page loads.
 - **A window that has gone** (closing, minimizing) or changed size (maximizing cross-fades the old and the new): its last picture held until the transition ends. `lp_gone` and `lp_min` already come before the frame is unmapped or destroyed: the painter names the picture there. **Held at most the transition's length and 500 ms in any case, let go at once by a lock,** in the X server only.
 - **Shadows:** the page's (`0 10px 28px rgba(0,0,0,.28)` for windows, the menus' and pop-ups' own), blurred once with `a8_blur` and stretched in nine parts.
@@ -251,7 +255,7 @@ Each fit for a release with the compositor off, and **with it off measured to be
 4. **OpenGL** (EGL on this thread, the windows' pictures as textures), for the drivers on a list, else and under `RUDOLF_NO_GL` as in 2. Only if it gains on the owner's computers: with two or three buffers of its own, 8 to 16 MB more, it is near the budget. *Tests:* 2's and 3's with Mesa's software driver; a lost context; a driver not on the list.
 5. **The copies replaced** (14), one kind a pull request: pop-ups and toasts (**built**, `comp165-popups`, `comp165pop_t.sh`, 14 checks; 23); shadows (**built**, `comp165-shadows`, `comp165shadow_t.sh`, 16 checks; 24); the overview and preview (**built**, `comp165-overview`, `comp165ov_t.sh`, 18 checks; 25); the magnifier (**built**, `comp165-magnifier`, `comp165mag_t.sh`, 17 checks; 26). *Tests:* `same_t.sh`'s cases for each; what is behind moving under an open menu; two menus one after the other without a wrong picture between.
 6. **Frames of 32 bits, and whether to say that a compositor is here** (11). **Built** (`comp165-deep`, `comp165deep_t.sh`, 14 checks; 27): the frames; it is not said. *Tests:* one picture and not two, the same screen as without, full screen, the lock, memory with five such windows, GTK 3, GTK 4 and Chromium themselves; `csd161`, `oracle_native`.
-7. **Fade, Zoom, the lights** (15), with a window's last picture held while its page draws the new size (leaving full screen: 23), against Chromium's pictures; `trans163_t.js` N2 and N3 made to count again in `comp165-check.yml` (21); "not on the native desktop yet" goes from Settings, page and native.
+7. **Fade, Zoom, the lights** (15). **The first part built** (`comp165-fade`, `comp165tr_t.sh`, 16 checks; 28): Fade and Zoom of windows and menus. The second: LitePoint's lights and Reveal, with a window's last picture held while its page draws the new size (leaving full screen: 23), against Chromium's pictures; `trans163_t.js` N2 and N3 made to count again in `comp165-check.yml` (21); what Settings says of Fade and Zoom is "with the desktop's compositor" since the first part.
 8. **On by default:** a pull request of its own, last, for the owner after trying it.
 
 Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) after 3.
@@ -276,6 +280,8 @@ Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) a
 17. **While magnified, a paint that takes long does not count as too slow** (13, 26): without a graphics card the larger picture takes the X server several times as long, and the desktop's own magnifier would take longer still. The other way: the compositor turns itself off there.
 18. **Programs are not told that a compositor is here** (11, 27), so that full-screen video in Oracle and in Electron apps costs nothing more, and everything looks as in Chromium mode. The other way: Chromium programs' own menus get round corners and a shadow, and their full-screen windows cost the X server nearly twice as much; whole and tested on the branch `comp165-announce`.
 19. **Nothing is seen through a program's own window** (27), a terminal's with a see-through background neither: as without the compositor, and as in Chromium mode, it is dark there. The other way: the desktop shows through it, at the cost of painting what is behind.
+20. **Zoom's letters are the picture's, made smaller** (28), not drawn anew at each size as Chromium does: for some moments of a menu's 160 ms, 2 to 5 % of its points differ from Chromium's by more than the comparison allows. The other way: the desktop draws its menus again for each picture, 10 times in 160 ms, and a page held up holds them up.
+21. **From the start menu, Zoom grows a window out of the desktop's top left corner** (28), as Chromium mode does: there the menu is hidden before the page asks where the item is. It looks like a fault of the page's; were it mended there, one line here follows (`menu_click`).
 
 ## 19. Found on main on the way
 Reading and measuring the lock screen for this showed a few things to mend on the native desktop as it is, with no compositor in it. **Mended by pull request 1** (`comp165-lock`), in `rudolf-native.c` alone; the numbers are from Xvfb, Xorg's dummy driver and the stand-in rudolfd:
@@ -497,3 +503,23 @@ Xvfb, 1920x1080, two processors, no graphics card:
   `comp165deep_t.sh` 14/14, also through AddressSanitizer: nothing reported. On main's program six of its checks fail; with three guards taken out (`comp165_out.sh 8`) those that must.
 - **`COMP_CORE` 0:** still byte for byte the program it is without the switch (`native_compsw165_t.sh` 1).
 - **Not known** (20): how a graphics card does with it; whether one hands a full-screen window of 24 bits to the screen as it is, which is what the choice of 11 keeps possible.
+
+## 28. Fade and Zoom as they were built (2026-12-31)
+Display Properties' Fade and Zoom, for windows and for menus, which the native desktop drew as LitePoint until now, and does still without the compositor. With it:
+
+- **The page's own numbers in C** (`lp_fade_scene`, `lp_zoom_scene` in `litepoint.h`, from `fadeSceneRaw` and `zoomSceneRaw`): how much of the window is seen, how large it is and about which point. `litepoint60_t.js` 60b compares the two at 15,138 moments.
+- **The desktop says what is running** (`comp_runs`, on the shared page): the X window, the kind, since when, how long, where. It says so before it changes anything of the window. **The compositor draws it** at each picture's own time (`nc_step`), so it goes on when the desktop's thread is held up. No timer of the desktop's draws anything.
+- **A window with its shadow and round corners is one picture** (`nc_group`), made once and again only where the window has changed, and that is drawn see-through or smaller (`nc_paint_moved`). Under a half of its size it is taken from pictures half as large each time. It hides nothing that is behind it for so long.
+- **What has gone stays as its last picture** (`nc_keep`): a window that closes, a menu, and the old size of one that is maximized or restored, at its place in the order. It is let go when its run is over, by the compositor itself, and **at once when the computer is locked**: such a picture is on no list (9, `nc_may`). It takes no clicks: X has nothing there.
+- **A window that is maximized or restored gets its new size when it begins**, so its program has half of the time (100 ms) to draw it, while the old one goes. In Chromium mode the size changes in the middle.
+- **A program that ends by itself** takes its own window away before anybody can keep a picture. The X server would fill its place in the frame with black, so frames have no background colour while the compositor is on (`comp_back`): what the program drew last stays in the frame, and that fades away.
+- **Not seen before it begins** (`LP_PRE`, `wopen_pre`), and a minimized one not once more after it has ended: the X server is told first, then the compositor.
+- **Where Zoom grows a window from:** the pin or the desktop's icon that was clicked, a button in another app's window (that app's page says where, `oaFrom`), else its own middle.
+- **The compositor ends or is turned off in the middle:** the transitions end at once, each window where it has to be. None and Reduce motion: nothing, as before.
+
+| Against Chromium's pictures (`comppics165_t.js`, 1920x1080, light), 140 moments of the ten kinds | |
+|---|---|
+| Fade, and Zoom of windows: largest difference | @WIN@ |
+| Zoom of menus and pop-ups | @MENU@ |
+
+@REST@

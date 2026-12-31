@@ -22,6 +22,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     lines.push([k, t, G.f.x, G.f.y, G.f.w, G.f.h, G.s.x, G.s.y, G.s.w, G.s.h, G.b[0], G.b[1], dir, corner].join(' ')); keys.push({k, t, G}) }
   const nat = cp.execFileSync(bin, {input: lines.join('\n') + '\n', maxBuffer: 1 << 28}).toString().trim().split('\n').map(l => JSON.parse(l));
   const natr = cp.execFileSync(bin, ['reveal'], {input: lines.join('\n') + '\n', maxBuffer: 1 << 28}).toString().trim().split('\n').map(l => JSON.parse(l));   /* (Part 34: Reveal, its native side) */
+  const natd = (suite, ...a) => cp.execFileSync(bin, [suite, 'fast', ...a], {input: lines.join('\n') + '\n', maxBuffer: 1 << 28}).toString().trim().split('\n').map(l => JSON.parse(l)), natf = natd('fade'), natz = natd('zoom'), natzo = natd('zoom', 'from');   /* (1.6.5 Part 11: Fade and Zoom, drawn by the native desktop's compositor) */
   fs.rmSync(tmp, {recursive: true, force: true});
 
   const b = await chromium.launch({executablePath: process.argv[2] || undefined}); const p = await b.newPage({viewport: {width: 1280, height: 800}});
@@ -205,7 +206,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const nsrc = fs.readFileSync(path.join(ROOT, 'iso/sys/rudolf-native.c'), 'utf8');
   ok('22. the native desktop uses the same scenes (litepoint.h), and reads the same keys', /#include "litepoint.h"/.test(nsrc) && /jbool\(s, "lpac"\)/.test(nsrc) && /"lpacm"/.test(nsrc) && /"lpbr"/.test(nsrc));
   const dsrc = fs.readFileSync(path.join(ROOT, 'iso/sys/apps/settings_disp.c'), 'utf8');
-  ok('43. Native Settings lists the same choices, with Fade named as not on the native desktop yet and None as one it draws', /dsel_cb\("dtrs"/.test(dsrc) && /dsel_cb\("dtrm"/.test(dsrc) && /Fade \(not on the native desktop yet\)/.test(dsrc) && !/None \(not on the native desktop yet\)/.test(dsrc) && /"trs"/.test(dsrc) && /"trm"/.test(dsrc));
+  ok('43. Native Settings lists the same choices, with Fade named as one that needs the desktop\'s compositor and None as one it draws', /dsel_cb\("dtrs"/.test(dsrc) && /dsel_cb\("dtrm"/.test(dsrc) && /Fade \(with the desktop's compositor\)/.test(dsrc) && !/None \(with/.test(dsrc) && /"trs"/.test(dsrc) && /"trm"/.test(dsrc));
   /* (1.6.3 Part 18, step 2) Zoom: its scenes at every kind, then real windows and menus with it chosen */
   const ZM = await p.evaluate(() => { const g = {f: {x: 100, y: 80, w: 420, h: 300}, s: {x: 0, y: 0, w: 1274, h: 748}, b: [262, 777], o: [180, 650]}, o = {};
     for (const k of ['c2c', 's2s', 'max', 'min', 'res', 'cls', 'smo', 'smc', 'pop', 'ctx', 'tbb']) o[k] = [0, .25, .5, .75, 1].map(t => trScene(TR_ZOOM, k, t, {f: g.f, s: g.s, b: g.b, o: g.o, dir: 0, corner: 2}));
@@ -285,9 +286,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm');a.value='zoom';a.onchange({target:a});b.value='zoom';b.onchange({target:b});return 1})()"); await wait(80);
   const zr2 = await q("({k:[S.trs,S.trm],lp:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
   ok('59. choosing Zoom keeps it with the account and puts LitePoint\'s own colour and light rows away', zr2.k.join() == 'zoom,zoom' && zr2.lp == 'none' && zr2.br == 'none', zr2);
-  ok('60. Native Settings lists Zoom too, named as not on the native desktop yet, and does not draw it (it waits for a compositor)',
-    /Zoom \(not on the native desktop yet\)/.test(dsrc) && /strcmp\(v, "zoom"\)/.test(dsrc) && !/TR_ZOOM/.test(nsrc));
+  ok('60. Native Settings lists Zoom too, and says what it needs; the shell draws it and Fade with its compositor alone (1.6.5 Part 11)',
+    /Zoom \(with the desktop's compositor\)/.test(dsrc) && /strcmp\(v, "zoom"\)/.test(dsrc) && /if \(v && comp_mags\(\) && \(!strcmp\(v, "fade"\) \|\| !strcmp\(v, "zoom"\)\)\) return v\[0\] == 'f' \? TR_FADE : TR_ZOOM;/.test(nsrc));
   await q("S.trs='lp';S.trm='lp';applySet();1");
+  /* (1.6.5 Part 11) Native's Fade and Zoom, the page's own at every kind, time and menu corner; Zoom once with the place a window was opened from and once without */
+  { const pf = await p.evaluate(K => K.map(({k, t, G}) => [trScene(TR_FADE, k, t, G), trScene(TR_ZOOM, k, t, G), trScene(TR_ZOOM, k, t, {...G, o: G.b})]), keys), bad = [], mid = G => [G.f.x + G.f.w / 2, G.f.y + G.f.h / 2];
+    pf.forEach((a, i) => [natf, natz, natzo].forEach((n, j) => { const x = a[j], y = n[i], at = x.at || mid(keys[i].G); if (!(near(x.op, y.op) && x.geo == y.geo && (x.zoom == null) == (y.zoom == null) && (x.zoom == null || (Math.abs(x.zoom - y.zoom) < 1e-5 && near(at[0], y.at[0]) && near(at[1], y.at[1]))) && !y.L.length && !y.P.length && !y.clip)) bad.push([j, keys[i], x, y]) }));
+    ok('60b. Fade and Zoom: the page and litepoint.h the same at ' + 3 * pf.length + ' moments', !bad.length, bad.slice(0, 2)) }
   /* (Part 34) Native's Reveal: the page's clip scenes and litepoint.h's at every kind, time, taskbar side and menu corner */
   { const pgr = await p.evaluate(K => K.map(({k, t, G}) => { const o = trScene(TR_REVEAL, k, t, G); return {ms: LP_MS[k], ...o} }), keys);
     const badr = []; pgr.forEach((a, i) => { if (!same(a, natr[i])) badr.push({k: keys[i].k, t: keys[i].t, page: a, native: natr[i]}) });
@@ -374,10 +379,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("(()=>{const a=document.querySelector('#dtrs');a.value='reveal';a.onchange({target:a});return 1})()"); await wait(80);
   const rr2 = await q("({k:S.trs,lp:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
   ok('77. choosing Reveal keeps it with the account and puts LitePoint\'s own colour and light rows away', rr2.k == 'reveal' && rr2.lp == 'none' && rr2.br == 'none', rr2);
-  ok('78. Native Settings lists Reveal as a suite it draws (no "not on the native desktop yet"), and keeps it with the account',
-    /strcmp\(v, "reveal"\)/.test(dsrc) && !/Reveal \(not on the native desktop yet\)/.test(dsrc) && /"trs", n\.trs/.test(nsrc) && /!strcmp\(v, "reveal"\) \? TR_REVEAL : TR_LP/.test(nsrc));
+  ok('78. Native Settings lists Reveal as a suite it draws (nothing beside it), and keeps it with the account',
+    /strcmp\(v, "reveal"\)/.test(dsrc) && !/Reveal \(with/.test(dsrc) && /"trs", n\.trs/.test(nsrc) && /!strcmp\(v, "reveal"\) \? TR_REVEAL : TR_LP/.test(nsrc));
   await q("S.trs='lp';S.trm='lp';applySet();1");
-  ok('22b. the native desktop draws LitePoint and Reveal (None needs no scene; Fade and Zoom wait for a compositor), and reads trs/trm', /enum \{ TR_LP, TR_REVEAL, TR_SUITES \}/.test(nsrc) && /lp_scene, lp_reveal_scene/.test(nsrc) && /"trm", n\.trm/.test(nsrc) && !/TR_FADE/.test(nsrc));
+  ok('22b. the native desktop draws LitePoint and Reveal itself, Fade and Zoom with its compositor (None needs no scene), and reads trs/trm', /enum \{ TR_LP, TR_REVEAL, TR_FADE, TR_ZOOM, TR_SUITES \}/.test(nsrc) && /lp_scene, lp_reveal_scene, lp_fade_scene, lp_zoom_scene/.test(nsrc) && /"trm", n\.trm/.test(nsrc));
   /* (1.6.3 Part 18) None: nothing at all, but still a choice beside the other four */
   const NONE = await p.evaluate(() => { const g = {f: {x: 100, y: 80, w: 420, h: 300}, s: {x: 0, y: 0, w: 1274, h: 748}, b: [262, 777]}, o = {};
     for (const k of ['c2c', 's2s', 'max', 'min', 'res', 'cls', 'smo', 'smc', 'pop', 'ctx', 'tbb']) o[k] = [0, .25, .5, .75, 1].map(t => trScene(TR_NONE, k, t, {f: g.f, s: g.s, b: g.b, dir: 0, corner: 0}));
@@ -423,8 +428,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("(()=>{const a=document.querySelector('#dtrs');a.value='none';a.onchange({target:a});return 1})()"); await wait(80);
   const nzr2 = await q("({k:S.trs,lp:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
   ok('90. choosing None keeps it with the account and puts LitePoint\'s own rows away', nzr2.k == 'none' && nzr2.lp == 'none' && nzr2.br == 'none', nzr2);
-  ok('91. Native Settings lists None too, as a choice this desktop draws (no "not there yet" beside it), and keeps Fade named',
-    !/None \(not on the native desktop yet\)/.test(dsrc) && /strcmp\(v, "none"\)/.test(dsrc) && /Fade \(not on the native desktop yet\)/.test(dsrc));
+  ok('91. Native Settings lists None too, as a choice this desktop draws (nothing beside it), and says what Fade needs',
+    !/None \(with/.test(dsrc) && /strcmp\(v, "none"\)/.test(dsrc) && /Fade \(with the desktop's compositor\)/.test(dsrc));
   /* (1.6.3 Part 34, the native side) None drawn by the native desktop: the shell reads the two choices, takes the menus' kinds
      from trm and the rest from trs as the page's TR_MENUK does, and refuses every transition with none -- so a window and a menu
      are where they will be at once, as Chromium's are. */

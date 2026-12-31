@@ -28,7 +28,7 @@ typedef struct { double x, y, w, h; } LPRect;
 /* the window or menu (for max: as it was; for res: as it will be), maximized, the button it comes from or goes to; the taskbar's
    side (0 bottom, 1 top, 2 left, 3 right: the light moves away from it); a right-click menu's corner at the pointer (0 top-left,
    1 top-right, 2 bottom-right, 3 bottom-left) */
-typedef struct { LPRect f, s; double bx, by; int dir, corner; } LPGeo;
+typedef struct { LPRect f, s; double bx, by; int dir, corner; int from; double ox, oy; } LPGeo;   /* (from: ox, oy is where the window was opened from, for Zoom; 0: not known, its own middle) */
 #define LP_NL 24
 #define LP_NP 12
 typedef struct {
@@ -37,6 +37,7 @@ typedef struct {
 	int geo_to;                   /* the window's geometry: 1 as after, 0 as before */
 	int clip; LPRect cr;          /* clip 1: only cr of it shown (0 wide: none) */
 	double lit;
+	double op; int zoomed; double zoom, ax, ay;   /* (Fade and Zoom: how much of it is seen, how large it is drawn and about which point; zoomed 0: as large as it is) */
 } LPScene;
 
 static double lp_e(double t) { return t < .5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2; }
@@ -200,5 +201,29 @@ static void lp_reveal_scene(int kind, double t, const LPGeo *G, LPScene *o)
 		return; }
 #undef RV
 	/* (a taskbar button: no transition of its own: no clip, as the page's empty scene) */
+}
+/* (1.6.5 Part 11) Fade and Zoom: the page's fadeSceneRaw and zoomSceneRaw, one for one. They draw the window or menu itself, see-through or smaller, so on the native desktop they need
+   its compositor (native-comp.inc asks for them at each picture's own time); without it LitePoint is drawn. A taskbar button has neither. */
+static void lp_grow(LPScene *o, double z, double x, double y) { o->zoomed = 1; o->zoom = z; o->ax = x; o->ay = y; }
+static void lp_fade_scene(int kind, double t, const LPGeo *G, LPScene *o)
+{
+	memset(o, 0, sizeof *o); o->geo_to = 1; o->op = 1; double e = lp_e(lp_c(t)), mx = G->f.x + G->f.w / 2, my = G->f.y + G->f.h / 2;
+	if (kind == LP_C2C || kind == LP_S2S) { o->op = e; lp_grow(o, .96 + .04 * e, mx, my); }
+	else if (kind == LP_CLS) { o->op = 1 - e; lp_grow(o, 1 - .04 * e, mx, my); }
+	else if (kind == LP_MIN) { o->op = 1 - e; lp_grow(o, 1 - .94 * e, G->bx, G->by); }   /* (into its taskbar button) */
+	else if (kind == LP_MAX || kind == LP_RES) { o->geo_to = t >= .5; o->op = t < .5 ? 1 - lp_e(t * 2) : lp_e(t * 2 - 1); }   /* (the old box out, the new one in) */
+	else if (kind == LP_SMO || kind == LP_POP || kind == LP_CTX) o->op = e;
+	else if (kind == LP_SMC) o->op = 1 - e;
+}
+static void lp_zoom_scene(int kind, double t, const LPGeo *G, LPScene *o)
+{
+	memset(o, 0, sizeof *o); o->geo_to = 1; o->op = 1; double e = lp_e(lp_c(t)), h = lp_e(lp_c(t < .5 ? t * 2 : (t - .5) * 2)), mx = G->f.x + G->f.w / 2, my = G->f.y + G->f.h / 2;
+	if (kind == LP_C2C || kind == LP_S2S) lp_grow(o, lp_l(.1, 1, e), G->from ? G->ox : mx, G->from ? G->oy : my);   /* (from where it was opened) */
+	else if (kind == LP_CLS) lp_grow(o, lp_l(1, .1, e), mx, my);
+	else if (kind == LP_MIN) lp_grow(o, lp_l(1, .06, e), G->bx, G->by);
+	else if (kind == LP_MAX || kind == LP_RES) { o->geo_to = t >= .5; lp_grow(o, t < .5 ? lp_l(1, .9, h) : lp_l(.9, 1, h), mx, my); }
+	else if (kind == LP_SMO || kind == LP_POP) lp_grow(o, lp_l(.08, 1, e), G->bx, G->by);   /* (out of its button) */
+	else if (kind == LP_SMC) lp_grow(o, lp_l(1, .08, e), G->bx, G->by);
+	else if (kind == LP_CTX) lp_grow(o, lp_l(.08, 1, e), G->corner == 1 || G->corner == 2 ? G->f.x + G->f.w : G->f.x, G->corner >= 2 ? G->f.y + G->f.h : G->f.y);
 }
 #endif

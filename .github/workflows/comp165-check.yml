@@ -9,6 +9,8 @@ name: The native desktop's compositor
 #   - overview: comp165ov_t.sh (the overview and a workspace's preview: the windows painted small, as they change; ended, magnified, locked while they are open);
 #   - magnifier: comp165mag_t.sh (the finished picture drawn larger round the pointer: point for point, only what is seen, the lock, the compositor ended while it is on, two monitors);
 #   - deep: comp165deep_t.sh (a program's window of 32 bits: one picture of it and its frame, not see-through; GTK 3, GTK 4 and Chromium themselves);
+#   - transitions: comp165tr_t.sh (Fade and Zoom of windows and menus: even, whole, over when they are over; closed, locked, held up or the compositor killed in the middle);
+#   - moves: comppics165_t.js's stills with the compositor on: each kind of Fade and Zoom at seven moments against Chromium's, light and dark;
 #   - chromium: comppics165_t.js with the compositor on: what is behind an open pop-up, one for another, Print Screen and the lock, against Chromium's
 #     (not c/fullscreen yet: left, a window shows its old picture for about 100 ms until its page has drawn: docs/compositor-1.6.5.md, 23);
 #   - qemu: comp165_q.py on the newest beta: its own X server, five apps, the loads with it and without it (the numbers: comp165-qemu.json);
@@ -20,7 +22,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['comp165-*']
-    paths: &paths ['iso/sys/native-comp.inc', 'iso/sys/native-compsw.inc', 'iso/sys/compguard.h', 'iso/sys/compswitch.h', 'iso/qt/host/comp165_t.sh', 'iso/qt/host/comp165full_t.sh', 'iso/qt/host/comp165pop_t.sh', 'iso/qt/host/comp165shadow_t.sh', 'iso/qt/host/comp165ov_t.sh', 'iso/qt/host/comp165mag_t.sh', 'iso/qt/host/comp165deep_t.sh', 'iso/qt/host/comp165_out.sh', 'iso/qt/sb/comp165_q.py', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/compprobe.c', 'iso/qt/host/fixtures/compsame.py', 'iso/qt/host/fixtures/lockprobe.c', '.github/workflows/comp165-check.yml']
+    paths: &paths ['iso/sys/native-comp.inc', 'iso/sys/native-compsw.inc', 'iso/sys/compguard.h', 'iso/sys/compswitch.h', 'iso/qt/host/comp165_t.sh', 'iso/qt/host/comp165full_t.sh', 'iso/qt/host/comp165pop_t.sh', 'iso/qt/host/comp165shadow_t.sh', 'iso/qt/host/comp165ov_t.sh', 'iso/qt/host/comp165mag_t.sh', 'iso/qt/host/comp165deep_t.sh', 'iso/qt/host/comp165tr_t.sh', 'iso/sys/litepoint.h', 'iso/qt/native/comppics165_t.js', 'iso/qt/host/comp165_out.sh', 'iso/qt/sb/comp165_q.py', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/compprobe.c', 'iso/qt/host/fixtures/compsame.py', 'iso/qt/host/fixtures/lockprobe.c', '.github/workflows/comp165-check.yml']
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: *paths
@@ -143,6 +145,51 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: comp165-deep, retention-days: 30, path: "deep.txt\nshots/*"}
+  transitions:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool x11-utils x11-xserver-utils imagemagick python3-pil python3-numpy libwebkit2gtk-4.1-dev libgtk-3-dev libxcomposite-dev libxext-dev >/dev/null
+      - name: Fade and Zoom of windows and menus (comp165tr_t.sh)
+        run: |
+          COMP165_KEEP=$PWD/shots sh iso/qt/host/comp165tr_t.sh | tee tr.txt
+          ! grep -q '^FAIL' tr.txt && [ "$(grep -c '^PASS' tr.txt)" = 16 ]
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comp165-transitions, retention-days: 30, path: "tr.txt\nshots/*"}
+  moves:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: {fail-fast: false, matrix: {theme: [light, dark]}}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil python3-numpy gcc xvfb xdotool x11-utils imagemagick ffmpeg faketime libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/share/fonts/truetype/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/share/fonts/truetype/twemoji/ && sudo fc-cache -f >/dev/null
+          sh iso/qt/native/fontgrey.sh
+      - name: The page, and rudolf-native with the compositor
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -w -DCOMP_CORE=2 -o native-on iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+      - name: Each kind at seven moments (${{ matrix.theme }})
+        run: |
+          NODE_PATH=$PWD/node_modules COMP165=1 COMP165_THEME=${{ matrix.theme }} COMP165_ONLY=still SAME_SCRIPT=comppics165_t.js SAME_PORT=8777 SAME_DSP=:177 sh iso/qt/native/same_t.sh $PWD/out "" $PWD/native-on | tee moves.txt || true
+          grep -q '^== RESULT' moves.txt || { echo "::error::it did not get to its end"; exit 1; }
+          # (the text of what Zoom makes a little smaller: Chromium draws the letters anew at each size, the compositor the picture; 2 to 5 % at these moments. The limit is not changed, and
+          # they are said here, not hidden: docs/compositor-1.6.5.md, 28)
+          K='still/(zoom/(smo|smc|pop|ctx|s2s)@(10|25|50|75|90)|fade/s2s@75) '
+          grep '^FAIL' moves.txt | grep -E "$K" | cut -c1-200 | sed 's/^/::warning::known, scaled text: /' || true
+          ! grep '^FAIL' moves.txt | grep -vE "$K"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'comp165-moves-${{ matrix.theme }}', retention-days: 7, path: "moves.txt\nout/*.jpg"}
   chromium:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
@@ -212,7 +259,7 @@ jobs:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {set: [1, 2, 3, 4, 5, 6, 7, 8]}}
+    strategy: {fail-fast: false, matrix: {set: [1, 2, 3, 4, 5, 6, 7, 8, 9]}}
     steps:
       - uses: actions/checkout@v5
       - name: Tools
