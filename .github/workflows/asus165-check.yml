@@ -1,0 +1,36 @@
+name: Beside Windows, and settings that reach open windows (1.6.5)
+# The owner's Asus, 2026-12-31, the first real dual boot with Windows: the computer's clock (rtc165_t.sh), the security settings in windows that
+# are open (secset165_t.js), NVIDIA's driver for Steam (appextra_t.sh), Restart into Windows at the sign-in screen (signwin165_t.sh, boot_t.js).
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['iso/sys/rudolf-power.c', 'iso/sys/root/sbin/rudolf-init', 'iso/sys/root/usr/lib/rudolf/appextra', 'iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc',
+      'iso/sys/apps/settings_sec.c', 'desktop/oneapp59.js', 'desktop/boot30.js', 'desktop/core25.js', 'iso/qt/host/rtc165_t.sh', 'iso/qt/host/appextra_t.sh', 'iso/qt/host/signwin165_t.sh',
+      'iso/qt/host/fixtures/native_rd.py', 'iso/qt/shell2/secset165_t.js', 'iso/qt/shell2/boot_t.js', '.github/workflows/asus165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  asus:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: what the tests need
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb xdotool imagemagick python3-xlib libwebkit2gtk-4.1-dev libxcursor-dev libxtst-dev busybox tzdata
+          npm i --no-save playwright && npx playwright install --with-deps chromium
+      - name: "rtc165_t.sh: the computer's own clock beside Windows"
+        run: sh iso/qt/host/rtc165_t.sh
+      - name: "appextra_t.sh: Steam's drivers, NVIDIA's among them (BusyBox's shell too)"
+        run: sh iso/qt/host/appextra_t.sh && busybox ash iso/qt/host/appextra_t.sh
+      - name: "secset165_t.js: the security settings reach the windows that are open"
+        run: node iso/qt/shell2/secset165_t.js
+      - name: "boot_t.js: Restart into Windows, at the sign-in screen too"
+        run: node iso/qt/shell2/boot_t.js
+      - name: "signwin165_t.sh: ...and on the native desktop, at the sign-in and lock screens"
+        if: ${{ !cancelled() }}
+        run: SIGNWIN165_KEEP=$RUNNER_TEMP sh iso/qt/host/signwin165_t.sh

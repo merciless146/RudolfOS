@@ -519,6 +519,7 @@ static const char *const WINAPI_SHELL[] = {   /* the native shell, rudolf-native
 	"apps/release",
 	"apps/running",
 	"bootmenu",
+	"bootmenu/once",
 	"brightness",
 	"brightness/step",
 	"bt/answer",

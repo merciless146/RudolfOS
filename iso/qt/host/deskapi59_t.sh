@@ -10,7 +10,7 @@
 [ -z "$DAT_INNER" ] && exec env DAT_INNER=1 unshare -m sh "$0" "$@"
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/deskapi.XXXXXX)
 mount -t tmpfs none /run; mkdir -p /run/rudolf
-gcc -O2 -w -o $T/t $HERE/fixtures/deskapi.c -lz 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
+mkdir -p $T/efi/efivars; gcc -O2 -w -DEFIV="\"$T/efi/efivars\"" -DEFIDIR="\"$T/efi\"" -o $T/t $HERE/fixtures/deskapi.c -lz 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
 node $HERE/fixtures/deskls.js $T/ls.json $T/keys.json || { echo "FAIL node"; exit 1; }
 truncate -s 64M $T/img; mkfs.ext4 -q -F -O encrypt $T/img; mkdir $T/m; mount -o loop $T/img $T/m || { echo "SKIP: no loop device"; exit 0; }
 R=$T/m/accounts; D=$T/home; RUNX=$T/run; mkdir -p $R $D $RUNX
@@ -65,6 +65,21 @@ ok "19. five wrong passwords: then a wait, as the page's sign-in screen" "$(echo
 body '{"n":"Ann","p":"pw-ann ü"}'; ok "20. ...even with the right password, until it is over" "$(has "$(t "POST login <$T/b")" 429)"
 rm -f $RUNX/native-login-fails
 body '{"n":"Ann","p":"pw-ann ü"}'; ok "20b. desktop/admin without anyone signed in on the native desktop: refused" "$(has "$(t "POST admin <$T/b")" 404)"
+# 1.6.5: "Restart into Windows" at the sign-in screen (bootmenu/once): the administrator's password and the entry in one request
+python3 - $T/efi/efivars <<'X'
+import sys,struct
+G='8be4df61-93ca-11d2-aa0d-00e098032b8c'; n=lambda t,s,b: bytes([t,s])+struct.pack('<H',len(b)+4)+b
+p=n(4,1,struct.pack('<IQQ',1,2048,204800)+bytes(16)+bytes([2,2]))+n(4,4,'\\EFI\\Microsoft\\Boot\\bootmgfw.efi\0'.encode('utf-16-le'))+bytes([0x7f,0xff,4,0])
+open(sys.argv[1]+'/Boot0003-'+G,'wb').write(struct.pack('<I',7)+struct.pack('<IH',1,len(p))+'Windows Boot Manager\0'.encode('utf-16-le')+p)
+X
+BN=$T/efi/efivars/BootNext-8be4df61-93ca-11d2-aa0d-00e098032b8c; b=
+for x in '{"n":"Ann","p":"nope"}' '{"n":"Bob","p":"pw-bob"}' '{"n":"Ann"}' ''; do body "$x"; o=$(t "POST bootmenu/once?n=0003 <$T/b"); [ "$(has "$o" 403)" = 1 ] && [ ! -e $BN ] || b="$b/$x: $o"; body '{"n":"Ann","p":"pw-ann ü"}'; t "POST bootmenu/once?n=0009 <$T/b" >/dev/null; done
+ok "20c. bootmenu/once, nobody signed in: a wrong password, an account that is no administrator's, none: refused, the firmware not asked" "$([ -z "$b" ] && echo 1)" "$b"
+o=$(t "POST bootmenu/once?n=0009 <$T/b" "GET bootmenu/once?n=0003"); ok "20d. ...an entry that is not there, and a GET: refused" "$([ "$(echo "$o" | grep -c ' 400 ')" = 2 ] && [ ! -e $BN ] && echo 1)" "$o"
+o=$(t "POST bootmenu/once?n=0003 <$T/b"); ok "20e. ...an administrator's: Windows once at the next start" "$([ "$(has "$o" ' 200 ')" = 1 ] && [ "$(od -An -tx1 $BN | tr -d ' \n')" = 070000000300 ] && echo 1)" "$o"
+rm -f $BN; body '{"n":"Ann","p":"nope"}'; for i in 1 2 3 4 5; do t "POST bootmenu/once?n=0003 <$T/b" >/dev/null; done; body '{"n":"Ann","p":"pw-ann ü"}'; o=$(t "POST bootmenu/once?n=0003 <$T/b")
+ok "20f. ...five wrong ones: then even the right one waits, as at the sign-in" "$([ "$(has "$o" ' 429 ')" = 1 ] && [ ! -e $BN ] && echo 1)" "$o"
+timeout 16 tail -f /dev/null; t "POST bootmenu/once?n=0003 <$T/b" >/dev/null; rm -f $BN
 # refused accounts
 body '{"n":"Old","p":"x"}'; ok "21. a password from before 1.4: use Standard once" "$(has "$(t "POST login <$T/b")" 'older Rudolf OS')"
 body '{"n":"Keyed","p":"k"}'; ok "22. an account with a security key: use Standard" "$(has "$(t "POST login <$T/b")" 'security key')"
