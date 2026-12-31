@@ -5,13 +5,28 @@
 #   appextra ID --quick  only what needs no download
 #   appextra ID --check  exit 0 when the app has everything (1 when a download is still needed)
 #   appextra --all       for each installed app that needs something
-# test hook (iso/qt/host/appextra_t.sh): RUDOLF_TEST_PATH
+# test hooks (iso/qt/host/appextra_t.sh): RUDOLF_TEST_PATH, RUDOLF_TEST_NV (NVIDIA's version file), RUDOLF_TEST_RUN
 export PATH=${RUDOLF_TEST_PATH:+$RUDOLF_TEST_PATH:}/usr/sbin:/usr/bin:/sbin:/bin
 STEAM=com.valvesoftware.Steam
+# 1.6.5 (the owner's Asus, 2026-12-31): with NVIDIA's own driver running, a Flathub app draws with NVIDIA's part of it only when Flathub's copy
+# of exactly the same version is there, in 64 and 32 bits; Steam put in before the driver, or the driver updated since, has none, and games
+# then fail to start or draw on the processor. nvneed: the ones missing, a line each
+NVF=${RUDOLF_TEST_NV:-/sys/module/nvidia/version}; NONE=${RUDOLF_TEST_RUN:-/run/rudolf}/nvidia-flathub-none
+nvver() { v=$(head -n 1 "$NVF" 2>/dev/null); case "$v" in *[!0-9.]*|""|.*|*..*|*.) return 1;; esac; echo "$v"; }
+nvneed() {
+	v=$(nvver) || return 0; [ "$(cat "$NONE" 2>/dev/null)" = "$v" ] && return 0   # (Flathub has not this version: asked once a start)
+	for g in GL GL32; do r=org.freedesktop.Platform.$g.nvidia-$(echo "$v" | tr . -)//1.4; flatpak info --system "$r" >/dev/null 2>&1 || echo "$r"; done
+}
+get() {   # REF: a download that stops is tried again
+	n=0; until flatpak install --system -y --noninteractive --or-update flathub "$1"; do
+		n=$((n+1)); [ $n -lt 3 ] || return 1
+		echo "The download stopped. Trying again in 10 seconds..."; sleep ${RUDOLF_RETRY_WAIT:-10}
+	done
+}
 steamrt() { flatpak info --system -m $STEAM 2>/dev/null | sed -n 's|^runtime=org\.freedesktop\.Platform/x86_64/||p' | head -1; }
 steam() {
 	rt=$(steamrt)
-	if [ "$1" = --check ]; then [ -n "$rt" ] && flatpak info --system "org.freedesktop.Platform.GL32.default//$rt" >/dev/null 2>&1; return; fi
+	if [ "$1" = --check ]; then [ -n "$rt" ] && flatpak info --system "org.freedesktop.Platform.GL32.default//$rt" >/dev/null 2>&1 && [ -z "$(nvneed)" ]; return; fi
 	# Steam › Settings › Storage › add a library folder on a USB drive or a second disk: drives are under /media
 	flatpak override --system --filesystem=/media $STEAM || return 1
 	[ "$1" = --quick ] && return 0
@@ -19,9 +34,17 @@ steam() {
 	# Flathub does not install them with Steam
 	[ -n "$rt" ] || { echo "Steam's runtime is not known: the 32-bit graphics drivers were not added."; return 1; }
 	echo "Adding the 32-bit graphics drivers for Windows games (Platform.GL32.default $rt)..."
-	n=0; until flatpak install --system -y --noninteractive --or-update flathub "org.freedesktop.Platform.GL32.default//$rt"; do
-		n=$((n+1)); [ $n -lt 3 ] || return 1
-		echo "The download stopped. Trying again in 10 seconds..."; sleep ${RUDOLF_RETRY_WAIT:-10}
+	get "org.freedesktop.Platform.GL32.default//$rt" || return 1
+	need=$(nvneed); [ -n "$need" ] || return 0
+	v=$(nvver); echo "Adding NVIDIA's graphics driver $v for Steam and its games..."
+	for r in $need; do
+		# not on Flathub, or Flathub not reached? Asked of a part that is always there
+		if ! flatpak remote-info --system flathub "$r" >/dev/null 2>&1; then
+			flatpak remote-info --system flathub "org.freedesktop.Platform.GL32.default//$rt" >/dev/null 2>&1 || return 1
+			echo "Flathub does not have NVIDIA's driver $v for apps (yet). Steam runs without it; games may be slow or not start. Settings › Display › Graphics driver has the other choices."
+			echo "$v" > "$NONE"; return 0
+		fi
+		get "$r" || return 1
 	done
 }
 case "$1" in

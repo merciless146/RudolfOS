@@ -64,6 +64,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("document.querySelectorAll('.rmodal').forEach(o=>o.remove())");
   M.uefi = false; await q("wins.slice().forEach(w=>w.close());settings('upd')"); await wait(2500);
   ok('BIOS: says to use Boot from hard disk', /Boot from hard disk/.test(await q("(document.querySelector('.boot30')||{}).textContent")));
+  // 1.6.5: at the sign-in screen, nobody signed in: the administrator's password asked for, whoever was here last and whatever was allowed a minute ago
+  M.uefi = true; M.windows = [{n: '0003', title: 'Windows Boot Manager'}]; M.calls = [];
+  const g = await b.newPage(); await g.goto('http://127.0.0.1:8095/'); await g.waitForFunction(() => typeof bootSection == 'function' && typeof acctNew == 'function', null, {timeout: 30000});
+  await g.evaluate(`(async()=>{svj('bd95setup',1);const o=document.getElementById('oobe');o&&o.remove();ACCTS=[await acctNew('Ann','pw-ann','admin')];window.__elevTrust=Date.now();shutdownDlg();return 1})()`);
+  await g.waitForFunction(() => !!document.querySelector('.rmodal .bmwin'), null, {timeout: 8000}).catch(() => 0); await g.evaluate("SESSION===null&&document.querySelector('.rmodal .bmwin').click()"); await wait(500);
+  const bx = await g.evaluate("(()=>{const e=document.querySelector('.rmodal .ea');return e&&{who:e.value,acts:0}})()");
+  ok('at the sign-in screen: an administrator\'s password is asked for, the administrator chosen', bx && bx.who == 'Ann' && !M.calls.some(c => /^bootmenu\/|^power\?/.test(c)), [bx, M.calls]);
+  await g.keyboard.type('wrong'); await g.keyboard.press('Enter'); await wait(1500);
+  ok('...a wrong one starts nothing', !M.calls.some(c => /^bootmenu\/|^power\?/.test(c)) && await g.evaluate("[...document.querySelectorAll('.rmmsg')].some(m=>m.textContent=='Wrong password.')"), M.calls);
+  await g.keyboard.type('pw-ann'); await g.keyboard.press('Enter'); await wait(3500);
+  ok('...the right one: Windows at the next start, then the restart', M.calls.includes('bootmenu/windows?n=0003') && M.calls.some(c => /^power\?action=reboot(&|$)/.test(c)), M.calls);
   await b.close(); srv.close();
   console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });

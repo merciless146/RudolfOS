@@ -96,7 +96,9 @@ static void foot(int what)
 	if (!set_admin()) { say("Only administrators can change security settings.", 0); redraw(); return; }
 	if (!pw_right()) { say(what == 2 ? "Enter your admin password to reset these settings." : "Enter your admin password to apply these changes.", 0); redraw(); return; }
 	if (what == 2) { sec_default(&SECW); sec_default(&SECC); } else sec_copy(&SECC, &SECW);
-	char *j = sec_json(&SECC); set_ls_set("bd95sec", j); set_note("svj bd95sec %s", j); g_free(j); gtk_entry_set_text(GTK_ENTRY(SP), "");
+	char *j = sec_json(&SECC); set_ls_set("bd95sec", j); set_note("svj bd95sec %s", j); g_free(j);
+	rui_shell(SW, "setsaved"); set_note("ask setsaved");   /* (1.6.5: Oracle's windows and the others that are open take them now, oneapp59.js oaSecTake; before, only those opened after) */
+	 gtk_entry_set_text(GTK_ENTRY(SP), "");
 	char *l = g_strdup_printf("%s %s security settings", ME, what == 2 ? "reset" : "changed"); set_log_evt("sys", l); g_free(l);
 	say(what == 2 ? "Security settings were reset to their defaults." : "Security settings applied.", 1); redraw();
 }
