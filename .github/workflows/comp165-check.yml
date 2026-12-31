@@ -119,11 +119,11 @@ jobs:
       - name: The magnifier (comp165mag_t.sh)
         run: |
           sudo -E env "PATH=$PATH" COMP165_KEEP=$PWD/shots sh iso/qt/host/comp165mag_t.sh | tee mag.txt
-          ! grep -q '^FAIL' mag.txt && [ "$(grep -c '^PASS' mag.txt)" = 17 ]
+          ! grep -q '^FAIL' mag.txt && [ "$(grep -c '^PASS' mag.txt)" = 18 ]
       - name: ...once more with its pictures handed to Present, as on a graphics card
         run: |
           sudo -E env "PATH=$PATH" COMP165_CFLAGS=-DNC_AT_ONCE COMP165_KEEP=$PWD/shots-present sh iso/qt/host/comp165mag_t.sh | tee mag2.txt
-          ! grep -q '^FAIL' mag2.txt && [ "$(grep -c '^PASS' mag2.txt)" = 17 ]
+          ! grep -q '^FAIL' mag2.txt && [ "$(grep -c '^PASS' mag2.txt)" = 18 ]
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: comp165-magnifier, retention-days: 30, path: "mag.txt\nmag2.txt\nshots/*\nshots-present/*"}

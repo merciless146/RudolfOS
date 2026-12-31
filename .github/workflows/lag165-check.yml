@@ -130,7 +130,7 @@ jobs:
         run: |
           sudo -E env "PATH=$PATH" LATE165_OUT=$PWD/late-steps.txt sh iso/qt/host/late165_t.sh | tee late.txt
           { echo '### Two steps 6 ms apart'; echo '```'; cat late-steps.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
-          ! grep -q '^FAIL' late.txt && [ "$(grep -c '^PASS' late.txt)" = 11 ]
+          ! grep -q '^FAIL' late.txt && [ "$(grep -c '^PASS' late.txt)" = 12 ]
       - name: With the compositor, main's rudolf-native and this one in turns; without it, this one
         if: always()
         run: |

@@ -55,6 +55,14 @@ echo off > $T/say; nap 0.2; busy; busy; c1="$(clock)"; r1=$rate; : > $T/say; nap
 echo dead > $T/say; nap 0.2; busy; busy; ok "8. Present says nothing more: painted by the clock ($rate a second), and still there" "$(lt "45 <= $rate <= 66 and '$(st compositor)' == '1 ok'")" "$rate $(cat $D/state.comp) $(st compositor)"
 # ---- 144 a second
 xsrv 144; go late; step "144 Hz, late: "; busy; ok "9. 144 a second: known ($(clock)), and painted so often ($rate)" "$(lt "abs(float('$(clock)'.split()[1]) - 6.944) < .3 and 120 <= $rate <= 148")" "$(clock) $rate"
+# ---- the screen gets another size and it locks while a picture waits for its refresh (0.4 s here, so that one does; the desktop then held up, as on a busy computer): that picture, of the
+# size before, must not come over the locked screen. In each round: what was seen after the lock's first black that is neither black nor the lock screen
+xsrv 2.5; gcc -O2 -Wall -Wextra -Werror -o $T/eye $F/lockprobe.c -lX11 || { echo "FAIL the eye builds"; exit 1; }; go late; $T/probe busy 60 60 700 500 200 200 > /dev/null 2>&1 & PS="$PS $!"; nap 1; w=; m=${W}x$H
+for i in 1 2 3 4 5 6; do case $m in 1024*) m=${W}x$H;; *) m=1024x768;; esac
+	$T/eye see 2 300,300 > $T/eye1 & E=$!; nap 0.3; kill -STOP $CP; xrandr --output DUMMY0 --mode $m --fb $m; xdotool key super+l; nap 0.04; kill -CONT $CP; w8 'grep -q "locked 1" $D/state.comp' 30; kill -STOP $NP; nap 0.6; kill -CONT $NP; wait $E
+	w="$w $(awk '/^looks/ {next} {c[n++] = $3} END {for (i = 0; i < n; i++) {if (c[i] == "000000") k = 1; else if (k && c[i] != c[n - 1]) b++}; print k ? b + 0 : "never-black"}' $T/eye1)"
+	w8 pwfield 60; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; nap 0.3; xdotool key Return; w8 '[ "$(st locked)" = 0 ]' 100; nap 0.5; done
+ok "12. locked just as the screen gets another size, six times: the picture still waiting for its refresh does not come over the locked screen" "$([ "$w" = " 0 0 0 0 0 0" ] && echo 1)" "seen again:$w"
 # ---- no refresh to go by
 xsrv none; go once; step "none, at once:"; o50=$s50; go late; step "none, late:   "
 ok "10. no refresh to go by ($(clock)): on the screen at once ($s50 ms; waiting for one that is made up $o50)" "$(lt "'$(clock)'.startswith('none') and $s50 < 6 and $s50 < $o50 - 4")" "$(clock) $s50 $o50"
