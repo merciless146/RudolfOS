@@ -1941,7 +1941,7 @@ static void wm_manage(Window w, AppWin *own)
 	if (lock_on()) c->hidden = 1;   /* (1.6.5 Part 11: opened while locked: as the others are, out of sight until unlocked) */
 	CLIENTS = g_list_append(CLIENTS, c);
 	pn_client(c);   /* (1.6.1 Part 2: the mobile build's panels) */
-	if (c->vis) comp_shades();   /* (known as a frame before it is seen: painted as one from the first) */
+	if (c->vis) { comp_shades(); }   /* (known as a frame before it is seen: painted as one from the first) */
 	XMapWindow(DPY, w); frame_shape(c); rz_place(c); if (!c->hidden) XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); desk_shadows();
 	grab_clicks(c, 1); tell_geom(c);
 	/* asked for full screen before it was shown */

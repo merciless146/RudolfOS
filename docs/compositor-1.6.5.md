@@ -116,7 +116,7 @@ A window's picture is width x height x 4 bytes, in the X server. Budget: 60 MB m
 
 - **Let go at once, by X itself:** minimized windows, other workspaces' windows and those hidden by the lock: the shell unmaps their frames (`wm_minimise`, `ws_apply`, `wm_hide_all`), and a window not mapped has no picture. A full-screen window (8) has none either.
   X's process does not grow smaller for it, but uses the room again: five maximized windows, four unmapped and mapped again, came to 7 MB more, not to 32.
-- **A program's window of 32 bits** is in one picture with its frame, which is of 32 bits then too (27). In a frame of 24 bits it would have a second one: 66 MB more in the X server for five as large as the screen, over the budget.
+- **A program's window of 32 bits** is in one picture with its frame, which is of 32 bits then too (27). In a frame of 24 bits it would have a second one: 58 to 66 MB more in the X server for five as large as the screen, the whole budget.
 - **Covered windows keep theirs.** Letting one go means drawing it straight again under the overlay, where it has no pixels at all; uncovered, it would show rubbish until its program had drawn. Weighed and not done: the budget holds without it.
 - **A larger screen goes over the budget**, which was set for 1920x1080. On a computer with less than 6 GB (`mem_small`) and pictures of more than 120 MB, the compositor does not start and `comp_failed` says why. (Choice, 18.)
 
@@ -481,7 +481,7 @@ Xvfb, 1920x1080, two processors, no graphics card:
 
 | | main's compositor | with this |
 |---|---|---|
-| five windows of 32 bits as large as the screen: the X server grows by | 66 MB | **23 to 30** |
+| five windows of 32 bits as large as the screen: the X server grows by | 58 and 66 MB | **23 to 30** |
 | the pictures kept of GTK 4's window (gtk4-widget-factory) | two | **one** |
 
 | A full-screen window that draws itself 60 times a second, 8 s three times: the X server's share of a processor | of 24 bits | of 32 bits (what Chromium would have, were it told) |
@@ -491,7 +491,8 @@ Xvfb, 1920x1080, two processors, no graphics card:
 | painted (it asked not to be left out) | | 19.1 to 20.6, and the compositor 0.7 to 1.0 |
 
 - **The same screen:** with a half see-through window there no point differs by more than 1 of 255 between with and without the compositor, but for the frame's round corners.
-@@OFF@@
-@@TESTS@@
-- **`COMP_CORE` 0** is no longer byte for byte the program of before: `wm_manage` has a few lines more, which do nothing there. It has been 1 in every build since pull request 3.
+- **Off** (`COMP_CORE` 1, as it ships), against main, three starts each: the same requests to the X server (184 in 20 idle seconds; 197 to 199 for a window that opens, and 188 to 189 for one of 32 bits, both ways), 17 threads both, 203 to 205 MB with its page (main 203), woken 314 to 327 times (main 331 to 344).
+- **The desktop's own tests with it on:** comp165 27/27, comp165full 19/19, comp165pop 14/14, comp165shadow 16/16, comp165ov 18/18, comp165mag 17/17, lock165 22/22, late165 11/11, native_compsw165 24/24, csd161 64/64 (with GTK 3, GTK 4 and Chromium themselves), oracle_native 60/60, native59 81/81, monbeh 30 (two monitors), titlebeh 16/16, wsbeh 11/11, trans163 5/5, same_t 23/23 (nine cases).
+  `comp165deep_t.sh` 14/14, also through AddressSanitizer: nothing reported. On main's program six of its checks fail; with three guards taken out (`comp165_out.sh 8`) those that must.
+- **`COMP_CORE` 0:** still byte for byte the program it is without the switch (`native_compsw165_t.sh` 1).
 - **Not known** (20): how a graphics card does with it; whether one hands a full-screen window of 24 bits to the screen as it is, which is what the choice of 11 keeps possible.

@@ -68,6 +68,11 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **With the native desktop's own compositor, windows of 32 bits (GTK 4's apps, a terminal with a see-through background) take half the memory in the X server** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's sixth pull request; iso/sys/rudolf-native.c `wm_manage`,
+  iso/sys/native-comp.inc `comp_deep`, `nc_kind`). The compositor stays off until an account ticks it. With it on, such a window's frame is of 32 bits too, so the X server keeps one picture of both and not two: five as large as the screen take 23 to 30 MB instead of 58 to 66 (the budget is 60).
+  They look as without the compositor: nothing is seen through them. Programs are not told that a compositor is here, which was planned: measured, it would turn Chromium's and Electron's windows to 32 bits, and a full-screen video in one would cost the X server 12 % of a processor instead of 7.
+  `comp165deep_t.sh` (14 checks, with GTK 3, GTK 4 and Chromium themselves), three guards taken out in `comp165_out.sh 8`. `oracle_file_t.py` waits for a window's opening effect before it looks at the page (a red of "Oracle file check").
+
 - **With the native desktop's own compositor, the magnifier costs nothing while nothing changes, and follows the pointer at each refresh** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's fifth pull request, its last part; iso/sys/native-comp.inc `nc_mag_paint`, rudolf-native.c `mag_self`).
   The compositor stays off until an account ticks it. With it on, the magnifier is the finished picture drawn larger round the pointer, only where something seen in it changes, instead of every window drawn again 20 times a second: a still screen takes 0 to 0.1 % of a processor instead of 97 (60 without
   the compositor). If the compositor ends meanwhile, the desktop's own magnifier takes over. Locked, it shows the lock screen and nothing else. `comp165mag_t.sh` (17 checks), four guards taken out in `comp165_out.sh 7`.
