@@ -66,6 +66,8 @@ for b in now each; do go $b; pics
 	cp $T/a.jpg $D/wall.jpg; for k in solid drawn own; do case $k in solid) j='{}'; w=0;; drawn) j='{"dyn":"alpine"}'; w=0;; own) j='{"wpimg":"p9"}'; w=1;; esac
 		set_ "$j" $w; nap 7; m=$(made); u=$(used); since; i=0; while [ $i -lt 20 ]; do saved; nap 1; i=$((i+1)); done; nap 3.5; h=$(held); eval "${b}_$k='$h $(($(made) - m)) $(($(used) - u))'"
 		echo "$b, $k: a program saves something each second, 20 s: the drawing thread away $h ms (in all, the longest); the wallpaper made $(($(made) - m)) times, a catalogue used $(($(used) - u))" | tee -a $OUT; done
+	[ $b = each ] || { printf '{"lsync":250,"desktop/apps":250,"desktop/wallpaper":250}' > $D/slow.new; mv $D/slow.new $D/slow.json; nap 1; since; i=0; while [ $i -lt 12 ]; do saved; nap 1; i=$((i+1)); done; nap 3.5; late=$(held); printf '{}' > $D/slow.json
+		echo "$b, own: the same for 12 s, rudolfd's answers 250 ms late: away $late ms" | tee -a $OUT; }
 done
 cat > $T/off.py <<'P'
 import sys, numpy as np
@@ -78,4 +80,5 @@ bad=; for p in $P; do o=$(python3 $T/off.py $K/now-$p.png $K/each-$p.png); [ "${
 bad=; q=; for p in $P; do [ -z "$q" ] || { o=$(python3 $T/off.py $K/now-$p.png $K/now-$q.png); [ "${o%% *}" -gt 300 ] || bad="$bad $q to $p: $o;"; }; q=$p; done; ok "...and each of them was a change to see" "$([ -z "$bad" ] && echo 1)" "$bad"
 x=; for k in solid drawn own; do eval "v=\$now_$k"; set -- $v; [ "$3" = 0 ] && [ "$4" = 0 ] || x="$x $k: $v;"; done; ok "a program that saves something of its own: the wallpaper and the catalogue are left as they are" "$([ -z "$x" ] && echo 1)" "$x"
 x=; for k in drawn own; do eval "v=\$now_$k; e=\$each_$k"; set -- $v $e; [ $(($2 * 2)) -lt $6 ] && [ $(($1 * 3)) -lt $5 ] || x="$x $k: $v, before $e;"; done; ok "...and the drawing thread is away less than half as long at a time, less than a third in all (now $now_drawn; $now_own; before $each_drawn; $each_own)" "$([ -z "$x" ] && echo 1)" "$x"
+ok "...nor does it wait when rudolfd takes 250 ms to say what the catalogue, the picture and the icons' workspaces are ($late ms)" "$([ "${late#* }" -lt 100 ] && echo 1)" "$late"
 echo "$((N - R))/$N"; exit $R

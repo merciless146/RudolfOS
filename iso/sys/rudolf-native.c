@@ -1288,7 +1288,7 @@ static void ws_prev_hover(int h); static void ws_prev_state(GString *s); static 
 static int ws_drag_kind(void); static void ws_drag_end_win(void);
 static void ws_mem_susp(int n);
 static void ws_drag_arm(int kind, Client *c, int ic, int rx, int ry); static void ws_drag_move(int rx, int ry); static int ws_drag_release(int rx, int ry, Time t); static int ws_drag_key(XKeyEvent *e);
-static GHashTable *WSIC; static void wsic_apply(void); static void wsic_load(int force);   /* (1.6.3 Part 29, item 7: the icons' workspaces, below) */
+static GHashTable *WSIC; static void wsic_apply(void); static void wsic_load(int force); static int wsic_look(void);   /* (1.6.3 Part 29, item 7: the icons' workspaces, below) */
 static void ws_apply(void)
 {
 	desk_shadows(); wsic_apply();   /* (1.6.3 Part 29, item 7: the icons of the workspace shown) */
@@ -4776,7 +4776,7 @@ static void settings_load(void)
 	sys_load(v);   /* (the screen saver's and the lock's settings: item 6) */
 	ws_susp_reset();   /* (1.6.3 Part 29, item 5: another account, or the shell started again: nothing stays held) */
 	if (g_get_monotonic_time() - WS_SAVED_T > 8000000) ws_load(jprop(v, "ws"));   /* (1.6.3 Part 29: the account's workspace buttons; not over the shell's own change on its way) */
-	{ int was = WSIC ? (int)g_hash_table_size(WSIC) : 0; wsic_load(1); if (was || (WSIC && g_hash_table_size(WSIC))) { di_layout(); if (DESKAREA) desk_dirty(); } }   /* (1.6.3 Part 29, item 7: the icons' workspaces) */
+	if (!wsic_look()) { int was = WSIC ? (int)g_hash_table_size(WSIC) : 0; wsic_load(1); if (was || (WSIC && g_hash_table_size(WSIC))) { di_layout(); if (DESKAREA) desk_dirty(); } }   /* (1.6.3 Part 29, item 7: the icons' workspaces) */
 	cs_set(jprop(s, "compos"));   /* (1.6.5 Part 11) */
 	  jfree(v); jfree(ps);
 	/* the page's display scaling: the taskbar, the title bars and the start menu at the page's size (1.5.9 step 7) */
@@ -5511,7 +5511,7 @@ static void di_xy(const DIcon *d, int *x, int *y) { *x = desk_left() + (int)lrou
 /* ---- 1.6.3 (Part 29, item 7) the icons' workspaces, as the page's (ws163.js WSX.ic, kept as bd163wsic:ID {"CELL": N}): an icon dragged
    into a workspace shows only there (the main monitor's workspace), the others in every one; a closed workspace's go back to every
    one. Read and kept through rudolfd's copy of the page's storage (lsync), where the page reads them too */
-static GHashTable *WSIC; static char WSIC_FOR[80]; static gint64 WSIC_SAVED_T;
+static GHashTable *WSIC; static char WSIC_FOR[80]; static gint64 WSIC_SAVED_T; static char *WSIC_TXT;   /* (WSIC_TXT: what rudolfd said of them last) */
 static int wsic_n(const char *cell) { int n = WSIC && cell ? GPOINTER_TO_INT(g_hash_table_lookup(WSIC, cell)) : 0; return n >= 1 && n <= NWS && ws_isopen(n) ? n : 0; }
 static int wsic_shown(void) { return NMON > 1 ? MON[0].ws : WSC; }
 static int di_off(int i) { if (i < 0 || i >= NDI || !WSIC || !g_hash_table_size(WSIC)) return 0; int n = wsic_n(DI[i].cell); return n && n != wsic_shown(); }
@@ -5520,10 +5520,20 @@ static void wsic_load(int force)
 	if (!USER_ID[0] || !id_ok(USER_ID)) { if (WSIC) g_hash_table_remove_all(WSIC); WSIC_FOR[0] = 0; return; }
 	if (!force && !strcmp(WSIC_FOR, USER_ID)) return; if (g_get_monotonic_time() - WSIC_SAVED_T < 8000000 && !strcmp(WSIC_FOR, USER_ID)) return;
 	if (!WSIC) WSIC = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL); g_hash_table_remove_all(WSIC); snprintf(WSIC_FOR, sizeof WSIC_FOR, "%s", USER_ID);
-	char p[160]; snprintf(p, sizeof p, "/api/lsync?key=bd163wsic%%3A%s", USER_ID); JV *r = jget(p), *v = jprop(r, "v"), *o = v && v->t == 3 && v->s[0] == '{' ? jparse(v->s) : NULL;
+	char p[160]; snprintf(p, sizeof p, "/api/lsync?key=bd163wsic%%3A%s", USER_ID); int c = 0; char *t = http_text(p, &c); JV *r = c == 200 ? jparse(t) : NULL; g_free(t); JV *v = jprop(r, "v"), *o = v && v->t == 3 && v->s[0] == '{' ? jparse(v->s) : NULL;
 	for (int i = 0; o && o->t == 5 && i < o->len && i < 256; i++) { JV *x = o->v[i]; int n = x && x->t == 2 ? (int)x->n : 0; if (n >= 1 && n <= WS_MAX && o->k[i][0] && strlen(o->k[i]) < 96) g_hash_table_insert(WSIC, g_strdup(o->k[i]), GINT_TO_POINTER(n)); }
-	jfree(o); jfree(r);
+	g_free(WSIC_TXT); WSIC_TXT = g_strdup(v && v->t == 3 ? v->s : ""); jfree(o); jfree(r);
 }
+/* 1.6.5 (Part 6, item 3): asked at each change of the settings, which is whenever a program saves anything, and the drawing thread waited for the answer. Once this account's are known they are
+   asked for off that thread (poll_go), and the icons laid out again only when they are other ones. 0: not known yet, to be read at once */
+static gboolean wsic_in(gpointer d)
+{
+	(void)d; char p[160]; snprintf(p, sizeof p, "/api/lsync?key=bd163wsic%%3A%s", USER_ID); JV *r = jget(p), *v = jprop(r, "v"); int same = !r || !strcmp(v && v->t == 3 ? v->s : "", WSIC_TXT ? WSIC_TXT : ""); jfree(r);
+	if (!same) { wsic_load(1); di_layout(); if (DESKAREA) desk_dirty(); state_write(); } return G_SOURCE_CONTINUE;
+}
+static Poll WSIC_P;
+static gboolean ask_wsic(gpointer d) { (void)d; static char p[160]; if (!USER_ID[0] || !id_ok(USER_ID)) return G_SOURCE_CONTINUE; snprintf(p, sizeof p, "/api/lsync?key=bd163wsic%%3A%s", USER_ID); return poll_go(&WSIC_P, ask_wsic, wsic_in, "GET", p, NULL); }
+static int wsic_look(void) { if (!USER_ID[0] || strcmp(WSIC_FOR, USER_ID)) return 0; poll_now(&WSIC_P, ask_wsic); return 1; }
 static void wsic_save(void)
 {
 	if (!USER_ID[0] || !id_ok(USER_ID) || !WSIC) return; WSIC_SAVED_T = g_get_monotonic_time();

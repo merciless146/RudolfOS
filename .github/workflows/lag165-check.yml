@@ -105,7 +105,7 @@ jobs:
         run: |
           AGAIN165_OUT=$PWD/again.num AGAIN165_KEEP=$PWD/againpics sh iso/qt/host/again165_t.sh | tee again.txt
           { echo '### While a program saves something each second ("each": all of it made anew each time, as before)'; echo '```'; cat again.num; echo '```'; } >> $GITHUB_STEP_SUMMARY
-          grep -q '^4/4$' again.txt
+          grep -q '^5/5$' again.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: lag165-drag, retention-days: 30, path: "drag*.txt\ndrag*.num\ndragpics/*.png\nagain.*\nagainpics/*.png"}

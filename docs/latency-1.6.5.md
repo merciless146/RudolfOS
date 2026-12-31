@@ -405,6 +405,8 @@ One switch of the theme from quick settings, with the real page's catalogue (112
 | a drag | main | 1.5, 1.3 | 2.1, 1.8 | 46.0, 44.5 |
 | | this | 1.6, 1.5 | 2.4, 2.1 | **5.6, 4.1** |
 
+- **On one of GitHub's machines** (run 52900514125) one hold of 23 ms in 20 s was left: which workspace each icon belongs to was still asked on the drawing thread at each save, and it waited as long as rudolfd took. That is asked off it too now: with
+  rudolfd's answers 250 ms late the longest hold is 3 ms.
 - **The same points:** 21 changes one after another (colours, patterns, drawn backgrounds light, dark and moving, one's own pictures, how they fit, one that comes late or takes another's place at the same address, the accent colour, the scaling, the taskbar at the top,
   an app's new picture, an icon more and one less): not one point differs from main's.
 - **Left:** a new window's page can hold the drawing thread for half a second (504 to 512 ms, in about half of the times Settings was opened, main and this alike). It is WebKit's own: its widget, drawn before the page's first picture is there, waits up to 500 ms for it. Seen with
