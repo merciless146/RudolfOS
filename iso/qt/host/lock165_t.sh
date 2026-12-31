@@ -98,6 +98,12 @@ xdotool mousemove 900 300 click 3; w8 'grep -q "^cmenu " $D/state' 60; nap 0.3; 
 put power.json '{"ok":true,"now":{"sleep":1}}'; put idle-ms 90000; w8 '[ -s $T/asleep ]' 2600; put idle-ms 200; put power.json '{"ok":true,"now":{"sleep":0}}'; w8 pwfield 200; nap 0.5; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; nap 0.3; b=$(typed)
 ok "22. a new folder's name being typed as it locks by itself: the password is the lock screen's, not that dialog's" "$([ "${a%% *}" = rename ] && [ "$b" = $PWN ] && ! grep -q '^dialog rename' $D/state && [ "$(st signtop)" = 1 ] && echo 1)" "before: $a; typed $b of $PWN; $(st dialog | cut -d' ' -f1)"
 [ "$b" = $PWN ] || { xdotool key Escape; again; pw; }; xdotool key Return; unlock; nap 1
+# ---- every workspace's preview open as it locks (1.6.5 Part 24): gone before the lock screen is drawn, and the keys bring none there
+win n 100 40 1000 500 ff00ff 600; nap 1; xdotool key super+shift+w; w8 'grep -q "^wsprv 2 " $D/state' 60; n0=$(grep -c '^wsprv' $D/state); x=$(grep '^wsprv 1 ' $D/state | awk '{print int($4 + $6 / 2) "," int($5 + $7 / 2)}'); nap 0.6
+$T/lockprobe see 3 640,60 ${x:-900,700} > $T/eye & E=$!; nap 0.5; xdotool key super+l; w8 '[ "$(st locked)" = 1 ]' 100; a=$(st wsall | cut -d' ' -f1); wait $E; xdotool key super+shift+w; nap 0.3; b=$(st wsall | cut -d' ' -f1); xdotool keydown super keydown shift keydown w; nap 0.7; b=$b$(st wsall | cut -d' ' -f1); xdotool keyup w keyup shift keyup super
+c=$(awk '/^looks/ {next} {n++; p[n] = $3; q[n] = $4} END {for (i = 1; i <= n; i++) if (p[i] == p[n] && q[i] != q[n]) m++; print m + 0, p[1] != p[n], q[1] != q[n]}' $T/eye)
+ok "23. every workspace's preview open as it locks: never over the lock screen, not for one look; its keys, tapped and held, bring none there" "$([ "$n0" = 3 ] && [ "$a$b" = 000 ] && [ "$c" = "0 1 1" ] && echo 1)" "$n0 previews at $x, then $a $b; $c; $(cat $T/eye)"
+again; pw; xdotool key Return; unlock; nap 1; end n
 # ---- typed as soon as the lock screen says it is there
 lock; s=$(xdotool search --onlyvisible --name '^Sign in$' | head -1); pw; xdotool key Return; unlock; nap 0.5; : > $T/gaps
 for i in 1 2 3 4 5; do $T/lockprobe keys ${s:-1} 5 >> $T/gaps & E=$!; nap 0.3; xdotool key super+l; wait $E; w8 '[ "$(st signin)" = 1 ] && pwfield' 100; nap 0.3; pw; xdotool key Return; unlock; nap 0.5; done

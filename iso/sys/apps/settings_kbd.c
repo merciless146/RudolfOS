@@ -143,6 +143,13 @@ static char *key_name(guint kv)
 	const char *n = gdk_keyval_name(kv); return g_strdup(n ? n : "Unidentified");
 }
 static guint CAPSIG;
+/* the same keys, in whatever order they are written (the page's kbN: "Shift+Meta+W" is "Meta+Shift+W") */
+static int kb_same(const char *a, const char *b)
+{
+	unsigned m[2] = { 0, 0 }; const char *k[2] = { a, b }; static const char *const M[4] = { "Ctrl+", "Alt+", "Shift+", "Meta+" };
+	for (int i = 0; i < 2; i++) for (int j = 0; j < 4; ) { size_t n = strlen(M[j]); if (!strncmp(k[i], M[j], n) && k[i][n]) { m[i] |= 1u << j; k[i] += n; j = 0; } else j++; }
+	return m[0] == m[1] && !strcmp(k[0], k[1]);
+}
 static void cap_done(void)
 {
 	if (CAPSIG) { g_signal_handler_disconnect(SW->win, CAPSIG); CAPSIG = 0; } CAP = -1; rui_shell(SW, "kbcap 0"); set_note("kbcap 0"); set_show("kbd");
@@ -156,7 +163,7 @@ static gboolean cap_key(GtkWidget *w, GdkEvent *ev, gpointer d)
 	char *cmb = g_strdup_printf("%s%s%s%s%s", ctrl ? "Ctrl+" : "", alt ? "Alt+" : "", shift ? "Shift+" : "", meta ? "Meta+" : "", k);
 	int fkey = k[0] == 'F' && k[1] && strspn(k + 1, "0123456789") == strlen(k + 1);
 	if (!ctrl && !alt && !meta && !fkey && strcmp(k, "PrintScreen") && strcmp(k, "Escape")) { if (KT) { gtk_button_set_label(GTK_BUTTON(KT->ch[CAP]), rui_tr("Use Ctrl, Alt or Super")); p_relayout(); } set_note("kbcap refused %s", cmb); g_free(k); g_free(cmb); return TRUE; }
-	int clash = -1; for (int i = 0; i < NSH; i++) if (i != CAP && !strcmp(kb_of(i), cmb)) clash = i;
+	int clash = -1; for (int i = 0; i < NSH; i++) if (i != CAP && kb_same(kb_of(i), cmb)) clash = i;
 	set_note("kbset %s %s", SHORTS[CAP][0], cmb); kbm_save(SHORTS[CAP][0], cmb, clash >= 0 ? SHORTS[clash][0] : NULL, 0);
 	cap_done(); if (clash >= 0) { char *t = g_strdup_printf("“%s” no longer has a shortcut.", SHORTS[clash][1]); set_notify("Shortcut moved", t, 0); g_free(t); }
 	g_free(k); g_free(cmb); return TRUE;

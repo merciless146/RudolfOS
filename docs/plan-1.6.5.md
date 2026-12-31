@@ -2521,7 +2521,9 @@ All three engines. It builds on 1.6.3's Part 29 (the workspace buttons, their me
 | "Screen transition effects added for items moving workspaces"; "Transition effects added/updated to match added functions" | None: the window is gone at once | 7 |
 
 **Status** (task PT; each step's own line is changed by the pull request that does it):
-- (a) items 1 and 2 **on the page** (Chromium mode and Lite), and item 2's looks on Native: built 2026-12-31, branch `tiles165-previews`. Next: item 1 on Native (its keys, the row, a closed workspace's tooltip; reviewed by a fresh Claude session for the lock screen).
+- (a) items 1 and 2 **on the page** (Chromium mode and Lite), and item 2's looks on Native: done 2026-12-31 (#1683, merged).
+- (a) item 1 **on Native** (its keys, the row, a closed workspace's tooltip and its button lit while something is dragged over it), code in `iso/sys/native-tiles.inc`: built 2026-12-31, branch `tiles165-native-previews`, waiting on a fresh Claude session's
+  review for the lock screen and the owner's merge. **Left, before (a) is whole on Native:** a window of a workspace that is not shown is a title bar and an empty page in its preview (since 1.6.3, the single preview's too; the page shows what is in it).
 - (b), (c), (d): not started.
 
 1. **Super+Shift+W: every preview at once.** "Toggles/holds" is taken as both: a **tap** opens the previews and they stay until the next tap; **held** for longer than 0.4 s, they close when the keys are let go.
