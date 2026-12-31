@@ -2502,6 +2502,10 @@ All three engines. It builds on 1.6.3's Part 29 (the workspace buttons, their me
 | "Taskbar tabs and windows can be click-dragged to corners or edges of the screen to display in a tile-like manner"; corners "cover that quadrant. (25%)"; edges "fill the window along that edge and stop at the center of the screen (50%)" | Not there. A window dragged to the left edge goes partly off the screen | 6 |
 | "Screen transition effects added for items moving workspaces"; "Transition effects added/updated to match added functions" | None: the window is gone at once | 7 |
 
+**Status** (task PT; each step's own line is changed by the pull request that does it):
+- (a) items 1 and 2 **on the page** (Chromium mode and Lite), and item 2's looks on Native: built 2026-12-31, branch `tiles165-previews`. Next: item 1 on Native (its keys, the row, a closed workspace's tooltip; reviewed by a fresh Claude session for the lock screen).
+- (b), (c), (d): not started.
+
 1. **Super+Shift+W: every preview at once.** "Toggles/holds" is taken as both: a **tap** opens the previews and they stay until the next tap; **held** for longer than 0.4 s, they close when the keys are let go.
    - One preview for each open workspace, in the buttons' order, in a row beside the taskbar (a column with the taskbar at a side), as near their own buttons as fits. Each with its number on it, since it can no longer stand over its button. Six at 210 px need
      1,290 px: on a smaller screen all are made smaller together, never cut off or in two rows. With several monitors, each taskbar shows them for itself.
