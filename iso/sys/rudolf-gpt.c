@@ -11,6 +11,11 @@
  *                                       "part N FIRST LAST KIND NAME TYPE_GUID UNIQUE_GUID ATTRIBUTES" (ATTRIBUTES: the entry's
  *                                       64 attribute bits, 16 hex digits); not a GPT drive, a bad table or no partition N: exit 1
  *
+ *   rudolf-gpt dir FOLDER | dirs FOLDER 1.6.5 (the review of Bring your files, bringfiles.sh): can FOLDER (dirs: and each folder
+ *                                       below it, links not followed) be read to its end? BusyBox's ls and find take a folder
+ *                                       that a failing drive stops giving for one that ends there. "FOLDER (WHY)" a line for each
+ *                                       that cannot; exit 0 all whole, 1 something said, 3 it could not be said
+ *
  * DISK is a block device or a drive's image. Nothing is ever written: every file is opened O_RDONLY, and this program has no
  * code that writes to one. Nothing is mounted. Each fact is one line:
  *
@@ -32,6 +37,8 @@
  * and in a partition's name a space becomes '_'.
  */
 #define _GNU_SOURCE
+#include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -329,11 +336,28 @@ static int cmd_part(uint32_t n)
 	return bad("there is no such partition");
 }
 
+/* (1.6.5) a folder read to its end, for its errors alone. What cannot even be opened is said for FOLDER itself; below it find says it */
+static int dir_whole(int at, const char *name, const char *path, int below, int depth)
+{
+	int f = openat(at, name, O_RDONLY | O_DIRECTORY | O_CLOEXEC | (depth ? O_NOFOLLOW : 0)), bad1 = 0; DIR *d = f < 0 ? NULL : fdopendir(f);
+	if (!d) { int e = errno; if (f >= 0) close(f); if (depth && f < 0) return 0; printf("%s (%s)\n", path, strerror(e)); return 1; }
+	for (;;) {
+		errno = 0; struct dirent *e = readdir(d);
+		if (!e) { if (errno) { bad1 = 1; for (const char *c = path; *c; c++) putchar(*c == '\n' || *c == '\t' ? '?' : *c); printf(" (%s)\n", strerror(errno)); } break; }
+		if (!below || !strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || (e->d_type != DT_DIR && e->d_type != DT_UNKNOWN)) continue;
+		if (depth >= 200) { bad1 = 1; printf("%s (too many folders in each other)\n", path); break; }   /* (each one open keeps a descriptor) */
+		char *p; if (asprintf(&p, "%s/%s", path, e->d_name) < 0) { bad1 = 1; break; }
+		bad1 |= dir_whole(dirfd(d), e->d_name, p, below, depth + 1); free(p);
+	}
+	closedir(d); return bad1;
+}
+
 int main(int argc, char **argv)
 {
+	if (argc == 3 && (!strcmp(argv[1], "dir") || !strcmp(argv[1], "dirs"))) { int b = dir_whole(AT_FDCWD, argv[2], argv[2], argv[1][3] == 's', 0); return fflush(stdout) || ferror(stdout) ? 3 : b; }
 	if (argc >= 3 && !strcmp(argv[1], "list")) { if (open_disk(argv[2])) return 1; return cmd_list(argc > 3 ? strtoull(argv[3], NULL, 10) : 16384); }
 	if (argc == 4 && !strcmp(argv[1], "esp")) { char *e; unsigned long n = strtoul(argv[3], &e, 10); if (*e || !n || n > 1024) return 2; if (open_disk(argv[2])) return 1; return cmd_esp((uint32_t)n); }
 	if (argc == 3 && !strcmp(argv[1], "fat")) { if (open_disk(argv[2])) return 1; return cmd_fat(); }
 	if (argc == 4 && !strcmp(argv[1], "part")) { char *e; unsigned long n = strtoul(argv[3], &e, 10); if (*e || !n || n > 1024) return 2; if (open_disk(argv[2])) return 1; return cmd_part((uint32_t)n); }
-	fprintf(stderr, "usage: rudolf-gpt list DISK [MIN_MIB] | esp DISK N | fat FILE | part DISK N\n"); return 2;
+	fprintf(stderr, "usage: rudolf-gpt list DISK [MIN_MIB] | esp DISK N | fat FILE | part DISK N | dir FOLDER | dirs FOLDER\n"); return 2;
 }
