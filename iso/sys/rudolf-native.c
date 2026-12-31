@@ -475,8 +475,8 @@ static GdkPixbuf *screen_copy(int x, int y, int w, int h)
 #define pop_see(w) 0
 #define pop_swap() ((void)0)
 #define pop_live(w) 0
-typedef struct { double x, y, w, h, s, r; unsigned win; int zero; } NcThumb;
-#define comp_thumbs(k, w, solid, in, n, t) ((void)(in), (void)(t))
+typedef struct { double x, y, w, h, s, r; unsigned win; int box; } NcThumb;
+#define comp_thumbs(k, w, solid, in, nb, n, t) ((void)(in), (void)(nb), (void)(n), (void)(t))
 #define comp_thumbed(k, f) 0
 #endif
 
@@ -1174,13 +1174,14 @@ static int lock_on(void) { return LOCKED || LOCK_WAIT || (SIGN && gtk_widget_get
 static int lock_own(Window w); static void lock_under(Window w);
 static void frame_unmin(Client *c);
 static void ov_over(void);
+static int WSA_ON, WSA_TIP, WSB_TIP; static void wsa_toggle(void), wsa_end(int back), wsa_gone(void), wsa_plain(void), wsa_soon(void), wsa_behind(void), wsa_restack(void), wsa_hi(int n, int k), ws_tip_bar(int n), wsa_state(GString *s); static void wsa_up(KeyCode kc, Time t); static int wsa_xkey(XKeyEvent *e), wsa_n_at(int rx, int ry, int *k);   /* (1.6.5 Part 24, item 1: every preview at once, native-tiles.inc) */
 static void wm_restack(void)
 {
 	if (!WM_OK) return;
 	if (DESK && gtk_widget_get_window(DESK)) XLowerWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(DESK)));
 	mon_restack(0);   /* (1.6.1 Part 1: the other monitors' wallpapers below, their taskbars above the windows, their covers on top) */
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->ontop && !c->min) XRaiseWindow(DPY, c->frame); }   /* (Always on top: item 3) */
-	ov_over(); if (!(FOCUS && FOCUS->full) && BAR && gtk_widget_get_visible(BAR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(BAR)));
+	ov_over(); wsa_restack(); if (!(FOCUS && FOCUS->full) && BAR && gtk_widget_get_visible(BAR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(BAR)));
 	mon_restack(1);
 	if (MENU && gtk_widget_get_visible(MENU)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(MENU)));
 	if (BTQW && gtk_widget_get_visible(BTQW)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(BTQW)));   /* (Bluetooth's question: above the windows, under the lock screen) */
@@ -2333,7 +2334,7 @@ static void tb_set(Client *c, int own)
 static int has_dots(Client *c) { return c && c->nodeco && !c->app && !c->ak[0] && !c->full; }
 static void frame_press(Client *c, XButtonEvent *e)
 {
-	if (c != FOCUS && e->button != 2) wm_focus(c);
+	if ((c != FOCUS || WSA_ON) && e->button != 2) wm_focus(c);   /* (WSA_ON: the previews may have the keyboard) */
 	/* (the owner's photo) the title bar's other buttons, as the page's (base_v24.html): a right-click there opens the window's menu at
 	   the pointer (winMenu: the page's own rows, as the taskbar button's), a middle-click sends the window behind the others */
 	int TH = th_of(c);
@@ -3171,9 +3172,10 @@ static void ws_dashed(cairo_t *cr, double x, double y, int w, int h, RGBA c)
 	cairo_rectangle(cr, x + 1, y + 1, 1, 1); cairo_rectangle(cr, x + w - 2, y + 1, 1, 1); cairo_rectangle(cr, x + 1, y + h - 2, 1, 1); cairo_rectangle(cr, x + w - 2, y + h - 2, 1, 1);
 	cairo_fill(cr); cairo_restore(cr);
 }
+static int ws_lit(int n);   /* (1.6.5 Part 24: a closed workspace's button something is dragged over) */
 static void ws_paint_row(cairo_t *cr, double wx, double y)
 {
-	char lab[WS_MAX + 3][8]; int n = 0;
+	char lab[WS_MAX + 3][8]; int n = 0; double ax = -1;
 	if (NWS >= 4) snprintf(lab[n++], 8, "-");
 	for (int i = 1; i <= NWS && i <= WS_MAX; i++) { lab[n][0] = (char)('0' + i); lab[n++][1] = 0; }
 	snprintf(lab[n++], 8, "+"); snprintf(lab[n++], 8, "▦");
@@ -3185,14 +3187,16 @@ static void ws_paint_row(cairo_t *cr, double wx, double y)
 		if (num && !on && ws_has(i) && !tb_vars().on) b.fg = cx("#e5e7eb", 1);   /* (#wsw button.has) */
 		if (pri) { b.bg = cx(ws_pri_hex(), 1); b.ng = 0; b.gl0 = 0; b.fg = cx("#ffffff", 1); }
 		if (cl) b.bc = CLEAR;
-		double al = dis ? .35 : cl ? .45 : su ? .5 : 1; if (al < 1) cairo_push_group(cr);   /* (#wsw button.wss: .5, 1.6.3 Part 29 item 5) */
+		int lit = num && ws_lit(i); double al = dis ? .35 : lit ? 1 : cl ? .45 : su ? .5 : 1; if (al < 1) cairo_push_group(cr);   /* (#wsw button.wss: .5, 1.6.3 Part 29 item 5) */
 		box_paint(cr, wx, y, w, 22, &b);
 		if (cl) ws_dashed(cr, round(wx * Z) / Z, round(y * Z) / Z, (int)w, 22, b.fg);
 		if (pri && on) { double X = round(wx * Z) / Z, Y = round(y * Z) / Z; cairo_save(cr); rrect(cr, X + 2, Y + 2, w - 4, 18, 2); srca(cr, cx("#ffffff", 1)); cairo_set_line_width(cr, 2); cairo_stroke(cr); rrect(cr, X - .5, Y - .5, w + 1, 23, 4.5); srca(cr, cx(ws_pri_hex(), 1)); cairo_set_line_width(cr, 1); cairo_stroke(cr); cairo_restore(cr); }
 		const char *T = !strcmp(L, "-") ? "−" : L; int fw = small ? 700 : 400; double tw = css_width(cr, T, UIFAM, fw, 11);
 		css_text(cr, T, UIFAM, fw, 11, wx + (w - tw) / 2, y + b.bw, 22 - 2 * b.bw, b.fg, 0);
 		if (al < 1) { cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, al); }
+		if (lit) ax = wx;
 		hit_add(wx, y, w, 22, "ws", L); wx += w + 2; }
+	if (ax >= 0) { double X = round(ax * Z) / Z, Y = round(y * Z) / Z; cairo_save(cr); rrect(cr, X - 3, Y - 3, 28, 28, 7); rrect(cr, X - 1, Y - 1, 24, 24, 5); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); srca(cr, ca(accent(), 1)); cairo_fill(cr); cairo_restore(cr); }   /* (.wsdrop: an outline of 2 px, 1 px off it) */
 }
 /* (the tests' view: the main taskbar's buttons as ws163_t.js reads them: * shown, c closed, p priority, ! greyed) */
 static void ws_state(GString *s)
@@ -4430,6 +4434,7 @@ static gboolean pwr_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 }
 static void power_dialog(void)
 {
+	wsa_gone();   /* (1.6.5 Part 24) */
 	if (!PWR) { PWR = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_decorated(GTK_WINDOW(PWR), FALSE); gtk_window_set_keep_above(GTK_WINDOW(PWR), TRUE);
 		gtk_window_set_title(GTK_WINDOW(PWR), "Power"); gtk_window_set_skip_taskbar_hint(GTK_WINDOW(PWR), TRUE);
 		PWRA = gtk_drawing_area_new(); gtk_container_add(GTK_CONTAINER(PWR), PWRA); gtk_widget_set_can_focus(PWRA, TRUE);
@@ -10068,7 +10073,7 @@ static void sc_shot(void) { app_open_ex("do-short", NULL, "&id=shot", 1); }   /*
 static const Sc SC[] = {
 	{"files", "Meta+E", sc_files}, {"desktop", "Meta+D", sc_desktop}, {"minall", "Meta+M", sc_desktop}, {"run", "Meta+R", sc_run}, {"lock", "Meta+L", sc_lock}, {"settings", "Meta+I", sc_settings},
 	{"start", "Ctrl+Escape", sc_start}, {"overview", "Meta+Tab", ov_toggle}, {"close", "Alt+F4", sc_close}, {"max", "Meta+ArrowUp", sc_max}, {"min", "Meta+ArrowDown", sc_min},
-	{"wsl", "Ctrl+Alt+ArrowLeft", sc_wsl}, {"wsr", "Ctrl+Alt+ArrowRight", sc_wsr}, {"wsml", "Ctrl+Alt+Shift+ArrowLeft", sc_wsml}, {"wsmr", "Ctrl+Alt+Shift+ArrowRight", sc_wsmr},
+	{"wsl", "Ctrl+Alt+ArrowLeft", sc_wsl}, {"wsr", "Ctrl+Alt+ArrowRight", sc_wsr}, {"wsml", "Ctrl+Alt+Shift+ArrowLeft", sc_wsml}, {"wsmr", "Ctrl+Alt+Shift+ArrowRight", sc_wsmr}, {"wspv", "Meta+Shift+W", wsa_toggle},
 	{"notif", "Meta+N", sc_notif}, {"quick", "Meta+A", sc_quick}, {"help", "F1", sc_help},
 	{"taskmgr", "Ctrl+Shift+Escape", sc_taskmgr}, {"sr", "Ctrl+Alt+Z", sc_sr}, {"magin", "Meta+=", sc_magin}, {"magout", "Meta+-", sc_magout}, {"magoff", "Meta+Escape", sc_magoff},
 	{"kblnext", "Meta+Space", sc_kbl}, {"clip", "Meta+V", sc_clip}, {"shot", "PrintScreen", sc_shot}, {"shotsel", "Meta+Shift+S", sc_shotsel}, {"emoji", "Meta+.", sc_emoji} };
@@ -10176,6 +10181,7 @@ static void xi_raw(XIRawEvent *r, int press)
 	if (r->flags & XIKeyRepeat) return;
 	KeySym ks = XkbKeycodeToKeysym(DPY, (KeyCode)r->detail, 0, 0); int sup = ks == XK_Super_L || ks == XK_Super_R;
 	if (press) { META_ALONE = sup && !kb_free(); return; }
+	wsa_up((KeyCode)r->detail, r->time);   /* (1.6.5 Part 24) */
 	if (sup && META_ALONE) { META_ALONE = 0; if (USER_ID[0] && !LOCKED && !DGK && !AT_ON && !kb_free()) sc_start(); }
 }
 /* (rudolfd's desktop/settings "kb": the account's bd95kb:ID, {id: "Ctrl+...", id: ""}) */
@@ -10186,13 +10192,15 @@ static void sc_load(JV *v)
 	JV *kb = jprop(v, "kb");
 	for (int i = 0; kb && kb->t == 5 && i < kb->len; i++) { JV *o = kb->v[i]; if (!o || o->t != 3 || strlen(o->s) >= 48) continue;
 		for (int k = 0; k < NSC; k++) if (!strcmp(SC[k].id, kb->k[i]) && o->s[0]) { snprintf(SCKB[k], 48, "%s", o->s); unsigned m; KeySym ks; if (!sc_parse(o->s, &m, &ks)) SCKB[k][0] = 0; } }   /* ("": the default, as kbOf) */
-	/* (a key given to another shortcut is that one's: Settings takes it from the first, as kbMap) */
+	/* (1.6.5 Part 24) keys an account has given to a shortcut are that one's, also where another has them by default (kbFind), in whatever order they are written: Shift+Super+W is Super+Shift+W */
+	for (int k = 0; k < NSC; k++) { unsigned m, m2; KeySym a, b; if (SCKB[k][0] != 1 || !sc_parse(SC[k].def, &m, &a)) continue; for (int j = 0; j < NSC; j++) if (SCKB[j][0] > 1 && sc_parse(SCKB[j], &m2, &b) && m == m2 && a == b) SCKB[k][0] = 0; }
 	int was = SC_LOADED; SC_LOADED = 1; if (WM_OK && (!was || memcmp(old, SCKB, sizeof old))) sc_grab();
 }
 static void at_key(int back); static void at_end(int pick); static void ov_end(Client *pick);
 /* the keys the shell has (wm_filter): 1 when taken */
 static int sc_key(XKeyEvent *e)
 {
+	if (wsa_xkey(e)) return 1;   /* (1.6.5 Part 24: the previews held open; Escape) */
 	KeySym ks = XkbKeycodeToKeysym(DPY, e->keycode, 0, 0); unsigned st = e->state & (ControlMask | Mod1Mask | ShiftMask | Mod4Mask);
 	if (e->type == KeyRelease) {
 		if ((ks == XK_Super_L || ks == XK_Super_R) && META_ALONE && SUPER_GRAB) { META_ALONE = 0; if (USER_ID[0] && !LOCKED && !DGK && !kb_free()) sc_start(); return 1; }
@@ -10364,7 +10372,7 @@ static void ov_desk_drawn(cairo_t *cr)
 /* the compositor ends, or the magnifier comes: from here on the pictures are drawn here, the overview's and the preview's */
 static void ov_plain(void)
 {
-	ws_prev_plain(); if (!OVLIVE) return; OVLIVE = 0; comp_thumbs(0, NULL, 0, NULL, 0, NULL);
+	ws_prev_plain(); wsa_plain(); if (!OVLIVE) return; OVLIVE = 0; comp_thumbs(0, NULL, 0, NULL, 0, 0, NULL);
 	for (int i = 0; i < OVN; i++) if (g_list_find(CLIENTS, OVL[i].c)) comp_ref_new(OVL[i].c->frame);
 	if (comp_shading()) ov_grab();   /* (it still has the screen: their pictures are there. Else they are white until each has drawn itself) */
 	gtk_widget_queue_draw(OVAREA); gdk_window_process_updates(gtk_widget_get_window(OVWIN), TRUE); XSync(DPY, False);   /* (at once: without the compositor the holes are black) */
@@ -10388,7 +10396,7 @@ static void ov_start(void)
 		gtk_widget_add_events(OVAREA, GDK_BUTTON_PRESS_MASK); g_signal_connect(OVAREA, "draw", G_CALLBACK(ov_draw), NULL); g_signal_connect(OVAREA, "button-press-event", G_CALLBACK(ov_click), NULL); }
 	{ double ox, oy, ow, oh; ov_desk(&ox, &oy, &ow, &oh); gtk_widget_set_size_request(OVAREA, (int)ow, (int)oh); gtk_window_resize(GTK_WINDOW(OVWIN), (int)ow, (int)oh); gtk_window_move(GTK_WINDOW(OVWIN), (int)ox, (int)oy); }
 	OVLIVE = pop_live(OVWIN); gtk_widget_show_all(OVWIN); XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(OVWIN)));
-	if (OVLIVE) { NcThumb t[32]; double in[4]; ov_desk(in, in + 1, in + 2, in + 3); memset(t, 0, sizeof t); for (int i = 0; i < OVN; i++) { OvW *o = &OVL[i]; t[i].x = o->x; t[i].y = o->y; t[i].w = o->w; t[i].h = o->h; t[i].s = o->s; t[i].win = (unsigned)o->c->frame; } comp_thumbs(0, OVWIN, 1, in, OVN, t); }
+	if (OVLIVE) { NcThumb t[32]; double in[1][4]; ov_desk(in[0], in[0] + 1, in[0] + 2, in[0] + 3); memset(t, 0, sizeof t); for (int i = 0; i < OVN; i++) { OvW *o = &OVL[i]; t[i].x = o->x; t[i].y = o->y; t[i].w = o->w; t[i].h = o->h; t[i].s = o->s; t[i].win = (unsigned)o->c->frame; } comp_thumbs(0, OVWIN, 1, in, 1, OVN, t); }
 	/* (under the overview: each window off screen, the minimised ones shown there too, as the page shows them) */
 	for (int i = 0; i < OVN; i++) { OvW *o = &OVL[i]; if (!OVLIVE) comp_ref(o->c->frame); if (o->c->min) { o->wasmin = 1; XMapWindow(DPY, o->c->frame); } }
 	XGrabKeyboard(DPY, ROOT, False, GrabModeAsync, GrabModeAsync, CurrentTime);
@@ -10400,7 +10408,7 @@ static void ov_end(Client *pick)
 	if (!OV_ON) return; OV_ON = 0; if (OVT) { g_source_remove(OVT); OVT = 0; } XUngrabKeyboard(DPY, CurrentTime); if (OVLIVE) pop_swap();
 	for (int i = 0; i < OVN; i++) { OvW *o = &OVL[i]; if (!g_list_find(CLIENTS, o->c)) { ov_free(o); continue; } if (!OVLIVE) comp_unref(o->c->frame);
 		if (o->wasmin && o->c != pick && o->c->min) XUnmapWindow(DPY, o->c->frame); ov_free(o); }
-	OVN = 0; if (OVWIN) gtk_widget_hide(OVWIN); if (OVLIVE) { OVLIVE = 0; comp_thumbs(0, NULL, 0, NULL, 0, NULL); } desk_shadows();
+	OVN = 0; if (OVWIN) gtk_widget_hide(OVWIN); if (OVLIVE) { OVLIVE = 0; comp_thumbs(0, NULL, 0, NULL, 0, 0, NULL); } desk_shadows();
 	if (pick && g_list_find(CLIENTS, pick)) wm_focus(pick); state_write();
 }
 static void ov_toggle(void) { if (OV_ON) ov_end(NULL); else ov_start(); }
@@ -10428,7 +10436,7 @@ static int SAV_PREV;   /* (Display Properties' Preview: ends on input as the sav
 static int SAV_ON, IDLE_N; static gint64 SAV_T; static guint SAV_POLL; static char SAV_WHY[96];
 static AppWin *sav_win(void) { for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; if (!strcmp(a->k, "do-saver") && !a->closing) return a; } return NULL; }
 static long long idle_ms(void) { JV *v = jget("/api/idle"); long long m = v ? (long long)jnum(v, "idle", -1) : -1; jfree(v); return m; }
-static void lock_ends(void) { if (AT_ON) at_end(0); if (OV_ON) ov_end(NULL); }
+static void lock_ends(void) { wsa_gone(); if (AT_ON) at_end(0); if (OV_ON) ov_end(NULL); }
 static void sav_stop(int may_lock)
 {
 	if (!SAV_ON) return; SAV_ON = 0; mic_away(); if (SAV_POLL) { g_source_remove(SAV_POLL); SAV_POLL = 0; }
@@ -10450,7 +10458,7 @@ static gboolean sav_poll(gpointer d)
 }
 static void sav_start(void)
 {
-	if (SAV_ON || !USER_ID[0] || LOCKED) return; SAV_ON = 1; SAV_T = g_get_monotonic_time(); mic_away();
+	if (SAV_ON || !USER_ID[0] || LOCKED) return; SAV_ON = 1; SAV_T = g_get_monotonic_time(); mic_away(); wsa_gone();
 	if (AT_ON) at_end(0); if (OV_ON) ov_end(NULL); if (MENU && gtk_widget_get_visible(MENU)) menu_hide(); if (FLK) fl_close();
 	char ex[80]; snprintf(ex, sizeof ex, "&style=%s&time=%d", SYS.ssstyle, SYS.sstime); app_open_ex("do-saver", NULL, ex, 0);
 	if (!SAV_POLL) SAV_POLL = g_timeout_add(1000, sav_poll, NULL); state_write();
@@ -10458,7 +10466,7 @@ static void sav_start(void)
 static void sav_preview(const char *style)
 {
 	if (SAV_ON || !USER_ID[0] || LOCKED) return; int ok = style[0] && strlen(style) <= 24; for (const char *c = style; *c; c++) if (!g_ascii_isalnum(*c) && *c != '-' && *c != '_') ok = 0;
-	SAV_ON = 1; SAV_PREV = 1; SAV_T = g_get_monotonic_time(); mic_away();
+	SAV_ON = 1; SAV_PREV = 1; SAV_T = g_get_monotonic_time(); mic_away(); wsa_gone();
 	if (MENU && gtk_widget_get_visible(MENU)) menu_hide(); if (FLK) fl_close();
 	char ex[80]; snprintf(ex, sizeof ex, "&style=%s&time=%d", ok ? style : SYS.ssstyle, SYS.sstime); app_open_ex("do-saver", NULL, ex, 0);
 	if (!SAV_POLL) SAV_POLL = g_timeout_add(1000, sav_poll, NULL); state_write();
@@ -11303,7 +11311,7 @@ static gboolean mb_leave_ev(GtkWidget *w, GdkEventCrossing *e, gpointer d) { int
      an icon at the next free place among that workspace's icons. The workspace shown stays; Esc cancels (the keyboard held by the
      shell while dragging). */
 static struct { GtkWidget *win, *area; GdkPixbuf *bg; int on, n, k, wx, wy, ww, wh; double X, Y, W, H, PH; guint ts, th, tiv; char mem[160]; int memgen; GPtrArray *held; int live; } WSP;   /* (live: the compositor paints its pictures: comp_thumbs) */
-static struct { int arm, on, esc, kind, ic, sx, sy, kgrab; Client *c; } WSD;
+static struct { int arm, on, esc, kind, ic, sx, sy, kgrab, over, overk; Client *c; } WSD;
 /* a taskbar's places (with this monitor's in HITS while its handlers run: mb_enter) */
 static Hit *ws_hits(int k, int *nh)
 {
@@ -11337,6 +11345,7 @@ static int ws_btn_at(int rx, int ry, int *k)
 			if (n && n <= NWS && !strcmp(h[i].kind, "ws") && rx >= b[0] + h[i].x && rx < b[0] + h[i].x + h[i].w && ry >= b[1] + h[i].y && ry < b[1] + h[i].y + h[i].h) { if (k) *k = j; return n; } } }
 	return 0;
 }
+static int WSP_PIC;   /* (which windows' pictures the compositor paints itself under the picture being drawn: comp_thumbs's number; 0: none) */
 static int ws_in_prev(int rx, int ry) { return WSP.on && rx >= WSP.X * Z && rx < (WSP.X + WSP.W) * Z && ry >= WSP.Y * Z && ry < (WSP.Y + WSP.H) * Z; }
 /* the desktop of workspace N (the screen's pixels): the monitor showing it, the main one's for one not shown (wsDeskSize) */
 static void ws_desk(int n, int *j, double *dw, double *dh)
@@ -11361,7 +11370,7 @@ static void ws_prev_text(cairo_t *cr, const char *t, double px, double W, double
 	double sc = 1; { double dx = 1, dy = 0; cairo_user_to_device_distance(cr, &dx, &dy); sc = hypot(dx, dy); }
 	int mw = (int)ceil(W * sc) + 2, mh = (int)ceil(H * sc) + 2;
 	cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, mw, mh); cairo_t *mc = cairo_create(m); cairo_scale(mc, sc, sc);
-	css_text(mc, t, SYSUI, 600, px, x, y + px * 2 / 64, a + d, (RGBA){0, 0, 0, 1}, 0); cairo_destroy(mc); a8_blur(m, 4 * px / 64 * sc);
+	css_text(mc, t, SYSUI, 600, px, x, y + px * 2 / 64, a + d, (RGBA){0, 0, 0, 1}, 0); cairo_destroy(mc); a8_blur(m, 2 * px / 64 * sc);
 	cairo_save(cr); cairo_scale(cr, 1 / sc, 1 / sc); cairo_set_source_rgba(cr, 0, 0, 0, alpha); cairo_mask_surface(cr, m, 0, 0); cairo_restore(cr); cairo_surface_destroy(m);
 	RGBA cc = c; cc.a *= alpha; css_text(cr, t, SYSUI, 600, px, x, y, a + d, cc, 0);
 }
@@ -11384,7 +11393,7 @@ static void ws_prev_pic(cairo_t *cr, int n, double PW, double PH)
 		if (!c->full) { Box b; memset(&b, 0, sizeof b); b.rad = R; shd_add(&b, 0, 10, 28, cx("#000000", .28), 0); box_paint(cr, x, y, w, h, &b); }   /* (.win's box-shadow) */
 		cairo_save(cr); cairo_translate(cr, x, y); if (R > 0) { rrect(cr, 0, 0, w, h, R); cairo_clip(cr); } cairo_scale(cr, 1 / Z, 1 / Z);
 		int drawn = 0; XWindowAttributes wa;
-		if (WSP.live) { if ((drawn = comp_thumbed(1, c->frame))) { cairo_save(cr); cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR); cairo_paint(cr); cairo_restore(cr); } }
+		if (WSP_PIC) { if ((drawn = comp_thumbed(WSP_PIC, c->frame))) { cairo_save(cr); cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR); cairo_paint(cr); cairo_restore(cr); } }
 		else if (xc_ok() && !c->off && XGetWindowAttributes(DPY, c->frame, &wa) && wa.map_state == IsViewable) { Pixmap pm = XC_NAME(DPY, c->frame);
 			if (pm) { cairo_surface_t *xs = cairo_xlib_surface_create(DPY, pm, wa.visual, wa.width, wa.height);
 				cairo_set_source_surface(cr, xs, 0, 0); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); cairo_paint(cr);
@@ -11410,13 +11419,13 @@ static gboolean ws_prev_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	cairo_translate(cr, -WSP.wx, -WSP.wy); cairo_scale(cr, Z, Z);
 	/* (its shadow, 0 8px 24px #0008: Chromium's, a Gaussian of half the blur, not under the box) */
 	{ int mw = WSP.ww, mh = WSP.wh; cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, mw, mh); cairo_t *mc = cairo_create(m);
-	  cairo_translate(mc, -WSP.wx, -WSP.wy); cairo_scale(mc, Z, Z); rrect(mc, WSP.X, WSP.Y + 8, WSP.W, WSP.H, 8); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(m, 12 * Z);
+	  cairo_translate(mc, -WSP.wx, -WSP.wy); cairo_scale(mc, Z, Z); rrect(mc, WSP.X, WSP.Y + 8, WSP.W, WSP.H, 8); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(m, 6 * Z);
 	  cairo_save(cr); rrect(cr, WSP.X - 4000, WSP.Y - 4000, WSP.W + 8000, WSP.H + 8000, 0); rrect(cr, WSP.X, WSP.Y, WSP.W, WSP.H, 8); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); cairo_clip(cr);
 	  cairo_scale(cr, 1 / Z, 1 / Z); cairo_set_source_rgba(cr, 0, 0, 0, 136 / 255.0); cairo_mask_surface(cr, m, WSP.wx, WSP.wy); cairo_restore(cr); cairo_surface_destroy(m); }
 	Box b; memset(&b, 0, sizeof b); b.bg = cx("#111827", 242 / 255.0); b.bw = 1; b.bc = cx("#475569", 1); b.rad = 8;
 	if (ws_ispri(WSP.n)) { b.bw = 3; b.bc = cx(ws_pri_hex(), 1); }   /* (1.6.5 Part 24, item 2: priority, in its button's colour) */
 	box_paint(cr, WSP.X, WSP.Y, WSP.W, WSP.H, &b);
-	cairo_save(cr); cairo_translate(cr, WSP.X + 5, WSP.Y + 5); ws_prev_pic(cr, WSP.n, 200, WSP.PH); cairo_restore(cr);
+	cairo_save(cr); cairo_translate(cr, WSP.X + 5, WSP.Y + 5); WSP_PIC = WSP.live; ws_prev_pic(cr, WSP.n, 200, WSP.PH); WSP_PIC = 0; cairo_restore(cr);
 	return TRUE;
 }
 /* where (wsPrevPlace): above a taskbar at the bottom, below one at the top, beside one at the left or the right, centred on the button;
@@ -11451,14 +11460,15 @@ static void ws_mem_susp_text(int n)
 	if (WS_MBB[n] >= 0) { ws_fmt_b(WS_MBB[n], b, sizeof b); if (WS_MBA[n] >= 0) { ws_fmt_b(WS_MBA[n], a, sizeof a); snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · suspended · %s before, %s now", n, b, a); }
 		else snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · suspended · %s before, …", n, b); }
 }
+static GtkWidget *wsa_area(void);
+static void ws_mem_say(void) { GtkWidget *a = WSA_TIP ? wsa_area() : WSP.area; if (a) gtk_widget_set_tooltip_text(a, WSP.mem); state_write(); }   /* (the one of all under the pointer: 1.6.5 Part 24) */
 static void ws_mem_end(WsMem *m)
 {
 	if (m->done) return; m->done = 1; if (m->t) { g_source_remove(m->t); m->t = 0; }
 	if (m->into == 1) { if (WS_SUS[m->n]) WS_MBB[m->n] = round(m->b); }
 	else if (m->into == 2) { if (WS_SUS[m->n] && WS_MBB[m->n] >= 0) WS_MBA[m->n] = fmin(round(m->b), WS_MBB[m->n]); }
-	if (m->into && WSP.on && WSP.n == m->n && WS_SUS[m->n]) { ws_mem_susp_text(m->n); if (WSP.area) gtk_widget_set_tooltip_text(WSP.area, WSP.mem); state_write(); }
-	if (!m->into && WSP.on && WSP.memgen == m->gen) { char v[32]; ws_fmt_b(round(m->b), v, sizeof v); snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · %s", m->n, v);
-		if (WSP.area) gtk_widget_set_tooltip_text(WSP.area, WSP.mem); state_write(); }
+	if (m->into && (WSP.on || WSA_TIP) && WSP.n == m->n && WS_SUS[m->n]) { ws_mem_susp_text(m->n); ws_mem_say(); }
+	if (!m->into && (WSP.on || WSA_TIP) && WSP.memgen == m->gen) { char v[32]; ws_fmt_b(round(m->b), v, sizeof v); snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · %s", m->n, v); ws_mem_say(); }
 }
 static void ws_mem_unref(WsMem *m) { if (--m->left <= 0) { ws_mem_end(m); g_free(m); } }
 static void ws_mem_got(GObject *src, GAsyncResult *res, gpointer d)
@@ -11503,7 +11513,7 @@ static void ws_mem_start(int n)
 	  if (!any) { snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · no windows", n); goto said; }
 	  if (!WSP.mem[0] || strncmp(WSP.mem, "Workspace", 9) || atoi(WSP.mem + 10) != n) snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d", n); }
 	ws_mem_calc(n, 0, gen); return;
-said: if (WSP.area) gtk_widget_set_tooltip_text(WSP.area, WSP.mem); state_write();
+said: ws_mem_say();
 }
 /* ---- showing it, and when it goes */
 static void ws_prev_hide(void)
@@ -11511,16 +11521,20 @@ static void ws_prev_hide(void)
 	if (WSP.ts) { g_source_remove(WSP.ts); WSP.ts = 0; } if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; } if (WSP.tiv) { g_source_remove(WSP.tiv); WSP.tiv = 0; }
 	if (!WSP.on) return; WSP.on = 0; WSP.memgen++;
 	if (WSP.win) { pop_swap(); gtk_widget_hide(WSP.win); } if (WSP.bg) { pop_gone(WSP.bg, WSP.wx, WSP.wy); g_object_unref(WSP.bg); WSP.bg = NULL; }
-	if (WSP.live) { WSP.live = 0; comp_thumbs(1, NULL, 0, NULL, 0, NULL); } if (WSP.held) comp_release(WSP.held); state_write();
+	if (WSP.live) { WSP.live = 0; comp_thumbs(1, NULL, 0, NULL, 0, 0, NULL); } if (WSP.held) comp_release(WSP.held); state_write();
 }
 /* (with the compositor: which windows and where, as ws_prev_pic has them) */
+static int ws_thumbs_of(int wn, double bx, double by, double PW, NcThumb *t, int box)   /* workspace WN's in the preview whose box is at BX BY, its picture PW wide: into T, in that call's place BOX; how many */
+{
+	Client *L[10]; int nl = ws_isopen(wn) && !WS_SUS[wn] ? ws_prev_wins(wn, L, 10) : 0, n = 0, j; double dw, dh; ws_desk(wn, &j, &dw, &dh); double s = PW * Z / dw, X = Z * (bx + 5), Y = Z * (by + 5);
+	for (int i = 0; i < nl; i++) { Client *c = L[i]; XWindowAttributes wa; if (c->off || !XGetWindowAttributes(DPY, c->frame, &wa) || wa.map_state != IsViewable) continue;
+		NcThumb *o = &t[n]; o->win = (unsigned)c->frame; o->box = box; o->s = s; o->x = X + (c->full ? -BW : c->x - desk_left()) * s; o->y = Y + (c->full ? -th_of(c) : c->y - work_top()) * s; o->w = fw_of(c) * s; o->h = fh_of(c) * s;
+		for (int k = 0; k < n; k++) if (o->x < t[k].x + t[k].w && o->x + o->w > t[k].x && o->y < t[k].y + t[k].h && o->y + o->h > t[k].y) o->r = c->max || c->full ? 0 : tw_rad() * Z * s; n++; }
+	return n;
+}
 static void ws_prev_thumbs(void)
 {
-	Client *L[10]; int nl = ws_isopen(WSP.n) && !WS_SUS[WSP.n] ? ws_prev_wins(WSP.n, L, 10) : 0, n = 0, j; NcThumb t[10]; memset(t, 0, sizeof t); double dw, dh; ws_desk(WSP.n, &j, &dw, &dh); double s = 200 * Z / dw, X = Z * (WSP.X + 5), Y = Z * (WSP.Y + 5), in[4] = { X, Y, 200 * Z, WSP.PH * Z };
-	for (int i = 0; i < nl; i++) { Client *c = L[i]; XWindowAttributes wa; if (c->off || !XGetWindowAttributes(DPY, c->frame, &wa) || wa.map_state != IsViewable) continue;
-		NcThumb *o = &t[n]; o->win = (unsigned)c->frame; o->s = s; o->x = X + (c->full ? -BW : c->x - desk_left()) * s; o->y = Y + (c->full ? -th_of(c) : c->y - work_top()) * s; o->w = fw_of(c) * s; o->h = fh_of(c) * s;
-		for (int k = 0; k < n; k++) if (o->x < t[k].x + t[k].w && o->x + o->w > t[k].x && o->y < t[k].y + t[k].h && o->y + o->h > t[k].y) o->r = c->max || c->full ? 0 : tw_rad() * Z * s; n++; }
-	comp_thumbs(1, WSP.win, 0, in, n, t);
+	NcThumb t[10]; memset(t, 0, sizeof t); double in[1][4] = {{ Z * (WSP.X + 5), Z * (WSP.Y + 5), 200 * Z, WSP.PH * Z }}; int n = ws_thumbs_of(WSP.n, WSP.X, WSP.Y, 200, t, 0); comp_thumbs(1, WSP.win, 0, in, 1, n, t);
 }
 /* (the windows on the screen in its picture: their own pictures kept up to date by the X server while it is up, as the overview's) */
 static void ws_prev_hold(void)
@@ -11531,7 +11545,7 @@ static void ws_prev_hold(void)
 		for (guint k = 0; k < WSP.held->len; k++) if ((Window)GPOINTER_TO_SIZE(g_ptr_array_index(WSP.held, k)) == c->frame) had = 1;
 		if (!had) { comp_ref(c->frame); g_ptr_array_add(WSP.held, GSIZE_TO_POINTER(c->frame)); } }
 }
-static void ws_prev_plain(void) { if (!WSP.live) return; WSP.live = 0; comp_thumbs(1, NULL, 0, NULL, 0, NULL); ws_prev_hold(); gtk_widget_queue_draw(WSP.area); }
+static void ws_prev_plain(void) { if (!WSP.live) return; WSP.live = 0; comp_thumbs(1, NULL, 0, NULL, 0, 0, NULL); ws_prev_hold(); gtk_widget_queue_draw(WSP.area); }
 static gboolean ws_prev_tick(gpointer d);
 static gboolean ws_prev_enter(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)w; (void)e; (void)d; if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; } return FALSE; }
 static gboolean ws_prev_leave_ev(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)w; (void)d; if (e->detail != GDK_NOTIFY_INFERIOR && !WSD.on) ws_prev_leave(); return FALSE; }
@@ -11545,7 +11559,7 @@ static gboolean ws_prev_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 }
 static void ws_prev_show(int n, int k)
 {
-	ws_prev_hide(); if (!USER_ID[0] || LOCKED || n < 1 || n > NWS || !ws_isopen(n)) return;   /* (1.6.5 Part 24, item 2: a closed one has none) */
+	ws_prev_hide(); if (WSA_ON || !USER_ID[0] || LOCKED || n < 1 || n > NWS || !ws_isopen(n)) return;   /* (1.6.5 Part 24, item 2: a closed one has none) */
 	WSP.n = n; WSP.k = k; if (!ws_prev_geom()) return; WSP.on = 1; WSP.mem[0] = 0;
 	if (!WSP.win) { WSP.win = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(WSP.win), "Workspace preview"); WSP.area = gtk_drawing_area_new();
 		gtk_widget_add_events(WSP.area, GDK_BUTTON_PRESS_MASK | GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_POINTER_MOTION_MASK); gtk_container_add(GTK_CONTAINER(WSP.win), WSP.area);
@@ -11570,6 +11584,7 @@ static gboolean ws_prev_show_t(gpointer d) { int v = GPOINTER_TO_INT(d); WSP.ts 
 /* the pointer on workspace N's button of taskbar K */
 static void ws_prev_soon(int n, int k)
 {
+	if (WSA_ON) { wsa_hi(n, k); return; }   /* (1.6.5 Part 24: all are open: this one is lit) */
 	if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; } if (WSP.on && WSP.n == n && WSP.k == k) return;
 	if (WSP.ts) { g_source_remove(WSP.ts); WSP.ts = 0; } WSP.ts = g_timeout_add(WSP.on ? 0 : 250, ws_prev_show_t, GINT_TO_POINTER(n | k << 4));
 }
@@ -11581,6 +11596,7 @@ static gboolean ws_prev_leave_t(gpointer d)
 }
 static void ws_prev_leave(void)
 {
+	ws_tip_bar(0); if (WSA_ON) wsa_hi(0, 0);
 	if (WSP.ts) { g_source_remove(WSP.ts); WSP.ts = 0; } if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; }
 	if (WSP.on) WSP.th = g_timeout_add(220, ws_prev_leave_t, NULL);
 }
@@ -11589,10 +11605,10 @@ static void ws_prev_hover(int h)
 {
 	int n = h >= 0 && !strcmp(HITS[h].kind, "ws") && HITS[h].arg[0] >= '1' && HITS[h].arg[0] <= '9' && !HITS[h].arg[1] ? HITS[h].arg[0] - '0' : 0;
 	if (WSD.on) return;   /* (while dragging, ws_drag_move's) */
-	if (n && n <= NWS) ws_prev_soon(n, MONK_CUR); else if (WSP.on || WSP.ts) ws_prev_leave();
+	ws_tip_bar(n <= NWS ? n : 0); if (n && n <= NWS) ws_prev_soon(n, MONK_CUR); else if (WSP.on || WSP.ts || WSA_ON) ws_prev_leave();
 }
 /* ---- dragging into another workspace (item 7) */
-static void ws_drag_reset(void) { if (WSD.kgrab) XUngrabKeyboard(DPY, CurrentTime); memset(&WSD, 0, sizeof WSD); state_write(); }
+static void ws_drag_reset(void) { if (WSD.over) bar_redraw(); wsa_hi(0, 0); if (WSD.kgrab) XUngrabKeyboard(DPY, CurrentTime); memset(&WSD, 0, sizeof WSD); state_write(); }
 static void ws_drag_arm(int kind, Client *c, int ic, int rx, int ry) { if (WSD.kgrab) XUngrabKeyboard(DPY, CurrentTime); memset(&WSD, 0, sizeof WSD); WSD.arm = 1; WSD.kind = kind; WSD.c = c; WSD.ic = ic; WSD.sx = rx; WSD.sy = ry; }
 static gboolean ws_drag_hide_t(gpointer d) { (void)d; WSP.th = 0; Window r, c; int rx, ry, wx, wy; unsigned m; if (WSD.on && WSP.on && XQueryPointer(DPY, ROOT, &r, &c, &rx, &ry, &wx, &wy, &m) && !ws_in_prev(rx, ry) && !ws_btn_at(rx, ry, NULL)) ws_prev_hide(); return G_SOURCE_REMOVE; }
 /* the pointer moved while dragging (the screen's pixels) */
@@ -11601,7 +11617,8 @@ static void ws_drag_move(int rx, int ry)
 	if (!WSD.arm) return;
 	if (!WSD.on) { if (hypot(rx - WSD.sx, ry - WSD.sy) < 8) return; WSD.on = 1;
 		WSD.kgrab = XGrabKeyboard(DPY, ROOT, False, GrabModeAsync, GrabModeAsync, CurrentTime) == GrabSuccess; state_write(); }   /* (Esc: the shell's while it drags) */
-	if (WSD.esc) return; int k = 0, n = ws_btn_at(rx, ry, &k);
+	if (WSD.esc) return; int k = 0, n = ws_btn_at(rx, ry, &k), cl = n && !ws_isopen(n) ? n : 0; if (cl != WSD.over || (cl && k != WSD.overk)) { WSD.over = cl; WSD.overk = k; bar_redraw(); }   /* (1.6.5 Part 24: a closed workspace has no preview: its button is lit) */
+	if (WSA_ON) { if (!n) n = wsa_n_at(rx, ry, &k); wsa_hi(n, n ? k : 0); wsa_behind(); return; }
 	if (n) { if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; } if (!WSP.on || WSP.n != n || WSP.k != k) { if (WSP.ts) { g_source_remove(WSP.ts); WSP.ts = 0; } ws_prev_show(n, k); } }
 	else if (WSP.on && !ws_in_prev(rx, ry) && !WSP.th) WSP.th = g_timeout_add(400, ws_drag_hide_t, NULL);
 }
@@ -11645,7 +11662,7 @@ static int ws_drag_release(int rx, int ry, Time t)
 {
 	int on = WSD.on, esc = WSD.esc, kind = WSD.kind, ic = WSD.ic; Client *c = WSD.c; if (!WSD.arm) return 0; ws_drag_reset();
 	if (!on) return 0; if (esc) { ws_prev_hide(); return 1; }
-	int k = 0, n = ws_btn_at(rx, ry, &k); if (!n && ws_in_prev(rx, ry)) n = WSP.n;
+	int k = 0, n = ws_btn_at(rx, ry, &k); if (!n) n = ws_in_prev(rx, ry) ? WSP.n : wsa_n_at(rx, ry, &k);
 	ws_prev_hide(); if (!n) return 2;
 	if (kind != WSD_ICON && (!c || !g_list_find(CLIENTS, c) || c->ws == n)) return 2;
 	if (kind == WSD_WIN && DRAG.c == c) { XUngrabPointer(DPY, t); DRAG.c = NULL; DRAG.kbd = 0; }   /* (the move ends here: not on another monitor's desktop) */
@@ -11658,8 +11675,10 @@ static void ws_prev_state(GString *s)
 	else g_string_append(s, "wsprev -\n");
 	g_string_append_printf(s, "wsdrag %d %d %d\n", WSD.on, WSD.kind, WSD.esc);
 }
+static int ws_lit(int n) { return WSD.over == n && WSD.overk == MONK_CUR; }
 static int ws_drag_kind(void) { return WSD.arm ? WSD.kind : 0; }
 static void ws_drag_end_win(void) { if (WSD.arm && WSD.kind == WSD_WIN) { int on = WSD.on; ws_drag_reset(); if (on) ws_prev_hide(); } }
+#include "native-tiles.inc"   /* (1.6.5 Part 24, item 1: every workspace's preview at once) */
 /* the covers: the sign-in screen's background (the page's .mcover: radial-gradient(circle at 30% 20%, #1e3a8a, #0b1020 70%)), black for the screen saver */
 static int MON_DARK;
 static gboolean mon_cov_draw(GtkWidget *w, cairo_t *cr, gpointer d)
@@ -11800,7 +11819,7 @@ static void mon_state(GString *s)
 
 static void state_write(void)
 {
-	mic_away();   /* (1.6.5) */
+	mic_away(); wsa_soon();   /* (1.6.5) */
 	if (!STATEF) return;
 	if (LATF) { static char h[600]; if (!h[0]) snprintf(h, sizeof h, "%s.hold", LATF); if (!access(h, F_OK)) return; }   /* (1.6.5 Part 6, item 1: this file is written at every drawing: not while the delay is timed) */
 	if (MONK_CUR) { STATE_LATER = 1; return; }   /* (1.6.1 Part 1: another monitor's taskbar's places in HITS: once they are back) */
@@ -11845,7 +11864,7 @@ static void state_write(void)
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->ontop) g_string_append_printf(s, "ontop %s\n", c->app ? c->app->k : c->ak[0] ? c->ak : c->nk[0] ? c->nk : "-"); }   /* (1.6.4: a native app's window is named too, as the client line names it (nk): Ctrl+Alt+Del's Task Manager was "ontop -" while it was above every window) */
 	g_string_append_printf(s, "notes %d %d %d\nmic %d %d\nnmute %d\n", S.dnd, nt_unread(), NNT, MIC_N, MIC_MUTED, S.nmute);   /* (the bell: do not disturb, its count, the list's length) */   /* (item 3: the call's 🎙️; the notifications' pop-ups) */
 	for (int i = 0; i < NTST; i++) g_string_append_printf(s, "toast %d %d %d %d %d|%s\n", TST[i].why, (int)lround(TSX[i] * Z), (int)lround(TSY[i] * Z), (int)lround(349 * Z), (int)lround(TST[i].h * Z), TST[i].t);
-	ws_prev_state(s);   /* (1.6.3 Part 29, items 6 and 7) */
+	wsa_state(s); ws_prev_state(s);   /* (1.6.3 Part 29, items 6 and 7) */
 	for (int i = 0; i < NHITS; i++) g_string_append_printf(s, "hit %s %s %d %d %d %d\n", HITS[i].kind, HITS[i].arg[0] ? HITS[i].arg : "-", HITS[i].x + bx, HITS[i].y + by, HITS[i].w, HITS[i].h);
 	/* the start menu's rows on the screen (mrow ACTION x y w h) */
 	for (int i = 0; MENU && gtk_widget_get_visible(MENU) && !MQ[0] && i < NMR; i++) { MRow *r = &MR[i]; if (!r->shown || r->t != 'l' || strstr(r->cls, "offh")) continue;

@@ -3,7 +3,8 @@
 # (xserver-xorg-video-dummy), whose outputs RandR lights like real ones: DUMMY0 1920x1080 at 0,0 (the main one) and DUMMY1 1280x800 to its
 # right; rudolf-display --monitors (built here) gives the list both engines read (Standard through the stand-in rudolfd's screen
 # request, Native as /run/rudolf/monitors: RUDOLF_MON_RUN). Xorg needs root (or sudo without a password). Needs too what same_t.sh needs.
-#   sh monbeh_t.sh [OUT] [RUDOLF-NATIVE]      (MON_SCALE=125: at that display scaling; MON_DM=dark: in dark mode, else light)
+#   sh monbeh_t.sh [OUT] [RUDOLF-NATIVE]      (MON_SCRIPT=previews165_t.js: that one instead, 1.6.5 Part 24)
+#      (MON_SCALE=125: at that display scaling; MON_DM=dark: in dark mode, else light)
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/monbeh_t.XXXXXX); PORT=${SAME_PORT:-8612}; DSP=${SAME_DSP:-:84}
 OUT=${1:-$T/out}; BIN=$2
 command -v xdotool >/dev/null && command -v import >/dev/null && command -v xrandr >/dev/null || { echo "SKIP: needs xdotool, ImageMagick and xrandr"; exit 0; }
@@ -47,5 +48,5 @@ xrandr --output DUMMY0 --mode 1920x1080 --pos 0x0 --primary && xrandr --addmode 
 # (a probe of the outputs, as Xorg makes on a real monitor's hot plug: the dummy's second output is "connected" only from then on, for GDK)
 xrandr >/dev/null
 RUDOLF_MON_CONF=/nonexistent $T/rudolf-display --monitors > $D/monitors && grep -q '"DUMMY1"' $D/monitors || { cat $D/monitors; echo "FAIL rudolf-display --monitors"; exit 1; }
-node $HERE/monbeh_t.js $BIN $D $OUT $PORT $DSP; r=$?
+node $HERE/${MON_SCRIPT:-monbeh_t.js} $BIN $D $OUT $PORT $DSP; r=$?
 echo "pictures: $OUT"; exit $r

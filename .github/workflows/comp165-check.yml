@@ -231,7 +231,7 @@ jobs:
         run: |
           gcc -O2 -w -DCOMP_CORE=2 -o native-on iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
           LOCK165_COMP=1 LOCK165_KEEP=$PWD/shots sh iso/qt/host/lock165_t.sh $PWD/native-on | tee lock.txt
-          ! grep -q '^FAIL' lock.txt && [ "$(grep -c '^PASS' lock.txt)" = 22 ]
+          ! grep -q '^FAIL' lock.txt && [ "$(grep -c '^PASS' lock.txt)" = 23 ]
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: comp165-lock, retention-days: 30, path: "lock.txt\nshots/*"}

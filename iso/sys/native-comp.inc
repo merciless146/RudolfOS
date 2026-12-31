@@ -26,8 +26,8 @@
 static void comp_lock(void); static void comp_drawn(void); static void comp_unlock(void); static void comp_listed(void); static int comp_hid(Window w); static void comp_full(void);
 static int comp_pop(GtkWidget *w, int over); static int comp_see(GtkWidget *w); static void comp_swap(void);
 static int comp_shading(void); static void comp_shades(void); static Visual *comp_deep(const XWindowAttributes *wa); static int comp_mags(void); static void comp_magnify(void);
-typedef struct { double x, y, w, h, s, r; unsigned win; int zero; } NcThumb;   /* a window's picture made small (comp_thumbs): its place on the screen, its scale; r: how round its corners are, where it lies over another's */
-static void comp_thumbs(int k, GtkWidget *w, int solid, const double in[4], int n, const NcThumb *t); static int comp_thumbed(int k, Window f);
+typedef struct { double x, y, w, h, s, r; unsigned win; int box; } NcThumb;   /* a window's picture made small (comp_thumbs): its place on the screen, its scale; r: how round its corners are, where it lies over another's; box: which of its window's places for them it stays in */
+static void comp_thumbs(int k, GtkWidget *w, int solid, const double in[][4], int nb, int n, const NcThumb *t); static int comp_thumbed(int k, Window f);
 #else
 #include <cairo/cairo-xcb.h>
 #include <poll.h>
@@ -62,8 +62,10 @@ typedef struct { uint32_t win; int x, y, w, h; } NcFull;   /* (and its monitor) 
 typedef struct { double r, sigma, a, c[3]; int pad, dy, bw, zero; } NcLook;   /* (zero: nothing between the fields, as two are compared byte for byte) */
 typedef struct { int x, y, w, h; } NcBox;
 typedef struct { NcLook look; NcBox mon[3]; int n, zero; uint32_t win[NC_SHADES]; uint8_t f[NC_SHADES]; } NcShades;   /* f: 1 a shadow, 2 round corners, 4 times its monitor, and 16: a frame (every one; a full-screen one's is that alone) */
-/* the small pictures behind one window of the desktop's own, bottom first; in: none reaches out of this; solid: with them it hides all that is behind it */
-typedef struct { NcBox in; uint32_t win; int n, solid, zero; NcThumb t[NC_THUMBS]; } NcThumbs;
+#define NC_THS 5                 /* windows of the desktop's with small pictures behind them: the overview, a workspace's preview, and (1.6.5 Part 24) every workspace's, one window a monitor */
+#define NC_BOX 3                 /* ...in each: workspaces shown, one a monitor */
+/* the small pictures behind one window of the desktop's own, bottom first; in: none reaches out of its own of these; solid: with them it hides all that is behind it */
+typedef struct { NcBox in[NC_BOX]; uint32_t win; int n, solid, zero; NcThumb t[NC_THUMBS]; } NcThumbs;
 typedef struct { double z; NcBox in; } NcMag;   /* the magnifier: how many times larger (0: off), and on which part of the screen */
 typedef struct {
 	atomic_uint seq, ack;  /* seq: odd while the desktop writes the list, else what was said last; ack: what the screen shows */
@@ -71,7 +73,7 @@ typedef struct {
 	int nf, no; NcFull full[NC_FULL]; uint32_t over[NC_OVER];
 	atomic_llong hold;     /* since when the desktop is changing one pop-up for another (ms); 0: it is not */
 	atomic_uint turns;     /* how often it has been done with that */
-	NcShades sh; NcThumbs th[2];   /* (the overview's; a workspace's preview's) */ NcMag mag;
+	NcShades sh; NcThumbs th[NC_THS]; NcMag mag;
 } NcShared;
 static NcShared *NC; static int NC_WAKE = -1, NC_ACK = -1;
 
@@ -111,7 +113,7 @@ static int comp_over(uint32_t *w)
 }
 /* the windows' shadows and corners: every frame's but a full-screen one's; as frames_shadow() has them without a compositor. Whether a window is shown, whole or only
    in part (a transition), the compositor sees from the X server */
-static NcShades NC_SH; static NcThumbs NC_TH[2];
+static NcShades NC_SH; static NcThumbs NC_TH[NC_THS];
 static void comp_shaded(NcShades *o)
 {
 	const char *wb, *wtb, *wbd; memset(o, 0, sizeof *o); wt_names(&wb, &wtb, &wbd); RGBA e = S.hc ? cx("#ffffff", 1) : cx(wbd, 1);
@@ -129,11 +131,11 @@ static void comp_say(void)
 	unsigned s = atomic_load(&NC->seq); atomic_store(&NC->seq, s + 1);
 	NC->locked = NC_LK; NC->n = comp_list(NC->win); NC->nf = NC_NF; memcpy(NC->full, NC_F, sizeof NC_F); NC->no = NC_NF ? comp_over(NC->over) : 0; NC->sh = NC_SH; memcpy(NC->th, NC_TH, sizeof NC_TH); NC->mag = (NcMag){ MAG_ON && !MAG_SELF ? MAGZ : 0, { 0, 0, SW, SH } }; atomic_store(&NC->seq, s + 2); if (CS_ON) comp_wake(NC_WAKE);
 }
-/* the overview (K 0) or a workspace's preview (1): which windows' pictures are painted behind W, and where; none: N 0 */
-static void comp_thumbs(int k, GtkWidget *w, int solid, const double in[4], int n, const NcThumb *t)
+/* the overview (K 0), a workspace's preview (1) or monitor K - 2's previews: which windows' pictures are painted behind W, and where; none: N 0 */
+static void comp_thumbs(int k, GtkWidget *w, int solid, const double in[][4], int nb, int n, const NcThumb *t)
 {
 	static NcThumbs o; memset(&o, 0, sizeof o); if (n > NC_THUMBS) n = NC_THUMBS;
-	if (n > 0 && w && gtk_widget_get_window(w)) { int x = (int)floor(in[0] + .01), y = (int)floor(in[1] + .01); o.in = (NcBox){ x, y, (int)ceil(in[0] + in[2] - .01) - x, (int)ceil(in[1] + in[3] - .01) - y };
+	if (n > 0 && w && gtk_widget_get_window(w)) { for (int i = 0; i < nb && i < NC_BOX; i++) { int x = (int)floor(in[i][0] + .01), y = (int)floor(in[i][1] + .01); o.in[i] = (NcBox){ x, y, (int)ceil(in[i][0] + in[i][2] - .01) - x, (int)ceil(in[i][1] + in[i][3] - .01) - y }; }
 		o.win = (uint32_t)GDK_WINDOW_XID(gtk_widget_get_window(w)); o.n = n; o.solid = solid; memcpy(o.t, t, (size_t)n * sizeof *t); }
 	if (memcmp(&o, &NC_TH[k], sizeof o)) { if (n) comp_swap(); NC_TH[k] = o; comp_say(); }   /* (the holes and the pictures in one) */
 }
@@ -198,7 +200,7 @@ static gboolean comp_swapped(gpointer d)
 {
 	/* (the X server's word that a window has to draw itself is on its way: taken in first, or the window would be shown empty until it has) */
 	(void)d; XSync(DPY, False); if (gdk_events_pending() && ++NC_SWAPS < 20) return G_SOURCE_CONTINUE;
-	NC_SWAP = 0; NC_SWAPS = 0; GtkWidget *const o[] = {MENU, CMWIN, FLWIN, TWIN, OWIN, AWIN, WSP.win, DGWIN, PWR, OVWIN};
+	NC_SWAP = 0; NC_SWAPS = 0; GtkWidget *const o[] = {MENU, CMWIN, FLWIN, TWIN, OWIN, AWIN, WSP.win, DGWIN, PWR, OVWIN, WSA.r[0].win, WSA.r[1].win, WSA.r[2].win};
 	for (size_t i = 0; i < G_N_ELEMENTS(o); i++) if (o[i] && gtk_widget_get_visible(o[i]) && comp_see(o[i])) gdk_window_process_updates(gtk_widget_get_window(o[i]), TRUE);
 	XSync(DPY, False); atomic_fetch_add(&NC->turns, 1); atomic_store(&NC->hold, 0); comp_wake(NC_WAKE); return G_SOURCE_REMOVE;
 }
@@ -222,7 +224,7 @@ static int comp_up(GtkWidget *w) { return w && gtk_widget_get_visible(w) && comp
 static void comp_pops_end(void)
 {
 	desk_queue(); ov_plain(); if (MAG_ON && !MAG_SELF) mag_self(1);   /* (the shadows are the desktop's again, the overview's pictures, and the magnifier) */
-	int k = 0; if (comp_up(MENU)) menu_hide(); if (comp_up(CMWIN)) cm_close(); if (comp_up(FLWIN)) fl_close(); if (comp_up(AWIN)) at_end(0); if (comp_up(WSP.win)) ws_prev_hide(); if (comp_up(OWIN)) gtk_widget_hide(OWIN);
+	int k = 0; if (comp_up(MENU)) menu_hide(); if (comp_up(CMWIN)) cm_close(); if (comp_up(FLWIN)) fl_close(); if (comp_up(AWIN)) at_end(0); if (comp_up(WSP.win)) ws_prev_hide(); if (comp_up(WSA.r[0].win)) wsa_end(0); if (comp_up(OWIN)) gtk_widget_hide(OWIN);
 	if (comp_up(PWR)) { k |= 1; pwr_close(); } if (comp_up(DGWIN)) { k |= 2; gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default())); gtk_widget_hide(DGWIN); } if (comp_up(TWIN)) { k |= 4; gtk_widget_hide(TWIN); }
 	if (k && !NC_AGAIN) g_timeout_add(150, comp_again_late, NULL); NC_AGAIN |= k;
 }
@@ -318,7 +320,7 @@ typedef struct NcWin { xcb_window_t id; int x, y, w, h, bw; unsigned map : 1, kn
 static NcWin *NBOT, *NTOP; static int NW, NH, NLOCK, NLN, NPEND, NTIMER, NNEW; static uint32_t NLW[NC_LIST], NSEEN, NSERIAL; static xcb_pixmap_t BACK; static cairo_surface_t *BCS;
 static xcb_gcontext_t NGC; static cairo_region_t *DIRT; static uint8_t EV_DMG, EV_SHP, OP_PRE, OP_INP; static int NSTAT = -1; static unsigned NPAINTS, NBUFS, NFELL, NLATE, NEMPTY;   /* (the tests' view: with RUDOLF_NATIVE_STATE only) */
 static NcFull NFW[NC_FULL]; static uint32_t NOW[NC_OVER]; static int NFN, NON, NDIR; static unsigned NSWITCH; static cairo_region_t *NVIS;   /* (NVIS: what of the overlay is there; NULL: all of it) */
-static NcThumbs NTH[2]; static struct { int w, h; cairo_surface_t *s; } NHALF[4];   /* (NHALF: a window's picture on the way to a small one, half as large each time; one set for all) */
+static NcThumbs NTH[NC_THS]; static struct { int w, h; cairo_surface_t *s; } NHALF[4];   /* (NHALF: a window's picture on the way to a small one, half as large each time; one set for all) */
 static NcMag NMG; static int NMX, NMY, NMSX, NMSY, NMOVE; static xcb_pixmap_t MPIX; static cairo_surface_t *MCS; static cairo_region_t *NLEFT;   /* (the magnifier: where the pointer is, and was when the larger picture was made; NMOVE: it has moved since; that picture; what changed outside of what is seen) */
 static double NSENT, NTOOK[NC_SLOW_N]; static int NTN, NHAVE_PRE;
 static int NCLK; static double NVB, NIV, NTICKT = -1e9, NASKT = -1e9, NPLAN, NCOST = 1, NEXTRA, NROOM = NC_BURST, NROOMT; static unsigned NMISS; static int NLOOK;   /* (nc_tick, nc_when) */
@@ -344,19 +346,19 @@ static cairo_region_t *nc_shadow(const NcWin *p)
 	cairo_rectangle_int_t r = { p->x - k->pad, p->y - k->pad + k->dy, p->w + 2 * k->pad, p->h + 2 * k->pad }, m = { b->x, b->y, b->w, b->h }; cairo_region_t *g = cairo_region_create_rectangle(&r); cairo_region_intersect_rectangle(g, &m); return g;
 }
 /* what of it hides all that is behind: nothing of a see-through one, not the corners of a round one */
-static const NcThumbs *nc_thumbs(const NcWin *p) { if (!NLOCK) for (int k = 0; k < 2; k++) if (NTH[k].n && NTH[k].win == p->id) return &NTH[k]; return NULL; }   /* (never while locked) */
+static const NcThumbs *nc_thumbs(const NcWin *p) { if (!NLOCK) for (int k = 0; k < NC_THS; k++) if (NTH[k].n && NTH[k].win == p->id) return &NTH[k]; return NULL; }   /* (never while locked) */
 static cairo_region_t *nc_solid(const NcWin *p) { const NcThumbs *h = p->argb ? nc_thumbs(p) : NULL; if (p->argb && !(h && h->solid)) return cairo_region_create(); cairo_region_t *g = nc_reg(p); int k = nc_side(p); if (k) { cairo_region_t *c = nc_corners(p, k); cairo_region_subtract(g, c); cairo_region_destroy(c); } return g; }
 static int nc_shown(const NcWin *p);
-static void nc_box(const NcThumbs *h, double x, double y, double w, double hh, cairo_rectangle_int_t *c)   /* (every point it touches, within the window's own place for them) */
+static void nc_box(const NcThumbs *h, int b, double x, double y, double w, double hh, cairo_rectangle_int_t *c)   /* (every point it touches, within the window's own place for them) */
 {
-	int x0 = MAX((int)floor(x + .001), h->in.x), y0 = MAX((int)floor(y + .001), h->in.y), x1 = MIN((int)ceil(x + w - .001), h->in.x + h->in.w), y1 = MIN((int)ceil(y + hh - .001), h->in.y + h->in.h); *c = (cairo_rectangle_int_t){ x0, y0, MAX(x1 - x0, 0), MAX(y1 - y0, 0) };
+	const NcBox *in = &h->in[b >= 0 && b < NC_BOX ? b : 0]; int x0 = MAX((int)floor(x + .001), in->x), y0 = MAX((int)floor(y + .001), in->y), x1 = MIN((int)ceil(x + w - .001), in->x + in->w), y1 = MIN((int)ceil(y + hh - .001), in->y + in->h); *c = (cairo_rectangle_int_t){ x0, y0, MAX(x1 - x0, 0), MAX(y1 - y0, 0) };
 }
 /* where P's small pictures change: all of each, or with G (on the screen, as P is) what of P has changed, and as far around it as making it small mixes */
 static void nc_dirt_thumbs(const NcWin *p, cairo_region_t *g)
 {
-	for (int k = 0; k < 2; k++) { const NcThumbs *h = &NTH[k]; if (!h->n || NLOCK) continue; const NcWin *o = nc_find(h->win); if (!o || !nc_shown(o)) continue;
-		for (int i = 0; i < h->n; i++) { const NcThumb *t = &h->t[i]; if (t->win != p->id) continue; cairo_rectangle_int_t c, b; nc_box(h, t->x, t->y, t->w, t->h, &c); if (!g) { cairo_region_union_rectangle(DIRT, &c); continue; }
-			for (int j = 0, n = cairo_region_num_rectangles(g); j < n; j++) { cairo_region_get_rectangle(g, j, &b); cairo_rectangle_int_t q; nc_box(h, t->x + (b.x - p->x) * t->s - 3, t->y + (b.y - p->y) * t->s - 3, b.width * t->s + 6, b.height * t->s + 6, &q);
+	for (int k = 0; k < NC_THS; k++) { const NcThumbs *h = &NTH[k]; if (!h->n || NLOCK) continue; const NcWin *o = nc_find(h->win); if (!o || !nc_shown(o)) continue;
+		for (int i = 0; i < h->n; i++) { const NcThumb *t = &h->t[i]; if (t->win != p->id) continue; cairo_rectangle_int_t c, b; nc_box(h, t->box, t->x, t->y, t->w, t->h, &c); if (!g) { cairo_region_union_rectangle(DIRT, &c); continue; }
+			for (int j = 0, n = cairo_region_num_rectangles(g); j < n; j++) { cairo_region_get_rectangle(g, j, &b); cairo_rectangle_int_t q; nc_box(h, t->box, t->x + (b.x - p->x) * t->s - 3, t->y + (b.y - p->y) * t->s - 3, b.width * t->s + 6, b.height * t->s + 6, &q);
 				cairo_region_t *z = cairo_region_create_rectangle(&q); cairo_region_intersect_rectangle(z, &c); cairo_region_union(DIRT, z); cairo_region_destroy(z); } } }
 }
 static void nc_dirt(const NcWin *p)
@@ -554,8 +556,8 @@ static void nc_paint_corners(const NcWin *p, int k, cairo_region_t *r)
    the middle of four; straight away, points would be left out, and thin lines come and go. A window without a picture is white, as without a compositor */
 static void nc_paint_thumb(const NcThumbs *h, const NcThumb *t, double r, cairo_region_t *in)
 {
-	cairo_rectangle_int_t c, e, b; nc_box(h, t->x, t->y, t->w, t->h, &c); cairo_region_t *g = cairo_region_copy(in); cairo_region_intersect_rectangle(g, &c); NcWin *p = nc_find(t->win); int ok = p && nc_shown(p) && t->s > 0; double pw = 0, ph = 0;
-	if (ok) { pw = p->w + 2 * p->bw; ph = p->h + 2 * p->bw; nc_box(h, t->x, t->y, pw * t->s, ph * t->s, &e); }
+	cairo_rectangle_int_t c, e, b; nc_box(h, t->box, t->x, t->y, t->w, t->h, &c); cairo_region_t *g = cairo_region_copy(in); cairo_region_intersect_rectangle(g, &c); NcWin *p = nc_find(t->win); int ok = p && nc_shown(p) && t->s > 0; double pw = 0, ph = 0;
+	if (ok) { pw = p->w + 2 * p->bw; ph = p->h + 2 * p->bw; nc_box(h, t->box, t->x, t->y, pw * t->s, ph * t->s, &e); }
 	if (!cairo_region_is_empty(g) && (!ok || p->argb || e.width < c.width || e.height < c.height)) { cairo_t *cr = cairo_create(BCS); nc_rects(cr, g); cairo_clip(cr); cairo_set_source_rgb(cr, 1, 1, 1); if (r) { rrect(cr, t->x, t->y, t->w, t->h, r); cairo_fill(cr); } else cairo_paint(cr); cairo_destroy(cr); }
 	if (ok) cairo_region_intersect_rectangle(g, &e); if (!ok || cairo_region_is_empty(g)) { cairo_region_destroy(g); return; }
 	double s = t->s; int n = 0, x0 = 0, y0 = 0; while (s < .5 && n < 4) { s *= 2; n++; } cairo_surface_mark_dirty(p->cs); cairo_surface_t *src = p->cs; cairo_region_get_extents(g, &b);
@@ -576,7 +578,7 @@ static void nc_paint_thumbs(const NcThumbs *h, cairo_region_t *r)
 {
 	cairo_region_t *low = cairo_region_create();
 	for (int i = 0; i < h->n; i++) { const NcThumb *t = &h->t[i]; cairo_rectangle_int_t c; if (t->r > 0) { cairo_region_t *a = cairo_region_copy(r), *b = cairo_region_copy(r); cairo_region_subtract(a, low); cairo_region_intersect(b, low); nc_paint_thumb(h, t, 0, a); nc_paint_thumb(h, t, t->r, b); cairo_region_destroy(a); cairo_region_destroy(b); }
-		else nc_paint_thumb(h, t, 0, r); nc_box(h, t->x, t->y, t->w, t->h, &c); cairo_region_union_rectangle(low, &c); }
+		else nc_paint_thumb(h, t, 0, r); nc_box(h, t->box, t->x, t->y, t->w, t->h, &c); cairo_region_union_rectangle(low, &c); }
 	cairo_region_destroy(low);
 }
 /* DIRT drawn into the back buffer: from the top window down, each gets the part it is the first to cover, and its shadow what is left around it; then those parts, from the bottom up */
@@ -668,7 +670,7 @@ static void nc_shades(const NcShades *n)
 /* the overview or a preview came, went or is another: what it covers is painted anew. With neither, nothing is kept for them */
 static void nc_thumbs_new(const NcThumbs *n)
 {
-	int any = 0; for (int k = 0; k < 2; k++) { if (memcmp(&n[k], &NTH[k], sizeof *n)) { uint32_t w[2] = { NTH[k].win, n[k].win }; NTH[k] = n[k]; for (int i = 0; i < 2; i++) { NcWin *p = w[i] ? nc_find(w[i]) : NULL; if (p) nc_dirt(p); } } any |= NTH[k].n; }
+	int any = 0; for (int k = 0; k < NC_THS; k++) { if (memcmp(&n[k], &NTH[k], sizeof *n)) { uint32_t w[2] = { NTH[k].win, n[k].win }; NTH[k] = n[k]; for (int i = 0; i < 2; i++) { NcWin *p = w[i] ? nc_find(w[i]) : NULL; if (p) nc_dirt(p); } } any |= NTH[k].n; }
 	if (!any) for (int i = 0; i < 4; i++) { if (NHALF[i].s) cairo_surface_destroy(NHALF[i].s); NHALF[i].s = NULL; NHALF[i].w = NHALF[i].h = 0; }
 }
 static void nc_mag_new(NcMag m)
@@ -679,8 +681,8 @@ static void nc_mag_new(NcMag m)
 /* what the desktop has said since the last look: 1 when it locked or unlocked, or the list is another. Before every paint */
 static int nc_said(void)
 {
-	unsigned s = atomic_load(&NC->seq); if (s == NSEEN) return 0; int lk = NLOCK, n = 0, nf = 0, no = 0; uint32_t w[NC_LIST], o[NC_OVER]; NcFull f[NC_FULL]; static NcShades sh; static NcThumbs th[2]; NcMag mg;
-	for (int i = 0; ; i++) { s = atomic_load(&NC->seq); if (!(s & 1)) { lk = NC->locked; n = NC->n; if (n < 0 || n > NC_LIST) n = 0; memcpy(w, NC->win, sizeof w); nf = NC->nf; no = NC->no; if (nf < 0 || nf > NC_FULL) nf = 0; if (no < 0 || no > NC_OVER) no = 0; memcpy(f, NC->full, sizeof f); memcpy(o, NC->over, sizeof o); sh = NC->sh; if (sh.n < 0 || sh.n > NC_SHADES) sh.n = 0; memcpy(th, NC->th, sizeof th); mg = NC->mag; for (int k = 0; k < 2; k++) if (th[k].n < 0 || th[k].n > NC_THUMBS) th[k].n = 0; atomic_thread_fence(memory_order_acquire); if (atomic_load(&NC->seq) == s) break; }
+	unsigned s = atomic_load(&NC->seq); if (s == NSEEN) return 0; int lk = NLOCK, n = 0, nf = 0, no = 0; uint32_t w[NC_LIST], o[NC_OVER]; NcFull f[NC_FULL]; static NcShades sh; static NcThumbs th[NC_THS]; NcMag mg;
+	for (int i = 0; ; i++) { s = atomic_load(&NC->seq); if (!(s & 1)) { lk = NC->locked; n = NC->n; if (n < 0 || n > NC_LIST) n = 0; memcpy(w, NC->win, sizeof w); nf = NC->nf; no = NC->no; if (nf < 0 || nf > NC_FULL) nf = 0; if (no < 0 || no > NC_OVER) no = 0; memcpy(f, NC->full, sizeof f); memcpy(o, NC->over, sizeof o); sh = NC->sh; if (sh.n < 0 || sh.n > NC_SHADES) sh.n = 0; memcpy(th, NC->th, sizeof th); mg = NC->mag; for (int k = 0; k < NC_THS; k++) if (th[k].n < 0 || th[k].n > NC_THUMBS) th[k].n = 0; atomic_thread_fence(memory_order_acquire); if (atomic_load(&NC->seq) == s) break; }
 		if (i > 200) { lk = 1; n = nf = no = 0; usleep(1000); break; } sched_yield(); }   /* (being written: a moment. The desktop stopped in the middle of it: nothing is shown, until it says more) */
 	int was = NLOCK; NLOCK = lk != 0; NLN = n; memcpy(NLW, w, sizeof w); NFN = nf; NON = no; memcpy(NFW, f, sizeof f); memcpy(NOW, o, sizeof o); if (!(s & 1)) { NSEEN = s; nc_shades(&sh); nc_thumbs_new(th); nc_mag_new(mg); } if (was || NLOCK) { NNEW = 1; nc_dirt_all(); NTN = 0; } return was || NLOCK;
 }
