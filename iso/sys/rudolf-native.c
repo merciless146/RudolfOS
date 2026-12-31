@@ -5630,7 +5630,7 @@ static void desk_quick(JSCValue *v)
 	JV *cat = jparse(js); g_free(js); if (!cat) return;
 	char acct[80] = ""; jstr(cat, "acct", acct, sizeof acct); double dt = jnum(cat, "dt", 0);
 	if (strcmp(acct, USER_ID) || dt < DI_T || !jprop(cat, "desk")) { jfree(cat); return; }
-	DI_T = dt; di_load(cat); jfree(cat); if (DESKAREA) desk_dirty();
+	DI_T = dt; di_load(cat); jfree(cat); g_free(APPS_TXT); APPS_TXT = NULL; if (DESKAREA) desk_dirty();   /* (1.6.5: the next catalogue is looked at whole, also when it is the one from before) */
 	if (ICONS_SINCE && di_shown()) { fprintf(stderr, "rudolf-native: the desktop's icons shown %.1f s after the sign-in (%d icons, at once)\n", (g_get_monotonic_time() - ICONS_SINCE) / 1e6, di_n()); ICONS_SINCE = 0; }
 	state_write();
 }
