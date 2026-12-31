@@ -16,7 +16,7 @@ echo "\$*" >> $T/calls
 X
 printf '#!/bin/sh\nexit 0\n' > $T/bin/ntpd; chmod 755 $T/bin/*
 now() { date +%s; }; off() { r=$(cat $RTC); d=$((r - $(now))); echo $(((d + (d < 0 ? -30 : 30)) / 60)); }   # (minutes the clock is from UTC)
-calls() { cat $T/calls 2>/dev/null | tr '\n' '|'; rm -f $T/calls; }; kept() { tr '\n' '|' < $T/persist/etc/rudolf-rtc 2>/dev/null; }
+calls() { cat $T/calls 2>/dev/null | tr '\n' '|'; rm -f $T/calls; }; kept() { grep -v '^off ' $T/persist/etc/rudolf-rtc 2>/dev/null | tr '\n' '|'; }
 zone() { $T/power timezone "$1" > /dev/null; }
 L=$((($(date -u -d "$(TZ=America/Chicago date '+%F %T')" +%s) - $(date +%s) - 30) / 60))   # (Chicago's minutes from UTC today)
 fresh() { rm -rf $T/run/* $T/persist/etc/* $T/etc/* $T/calls; touch $T/run/persistent; }
@@ -39,5 +39,21 @@ fresh; zone America/Chicago; now > $RTC; $T/power clock-write windows; c0=$(call
 ok "15. another time zone chosen: the clock goes with it, but not before the time has come from the internet" "$([ -z "$c0" ] && [ "$c" = '-w -l|' ] && [ "$(off)" = 540 ] && echo 1)" "$c0 / $c $(off)"
 zone Europe/London; [ "$(TZ=Europe/London date +%z)" = +0000 ] && { now > $RTC; $T/power clock-sync windows; calls > /dev/null; ok "16. on UTC itself nothing is learned" "$([ "$(kept)" = 'left local|' ] && echo 1)" "$(kept)"; }
 b=; for a in "clock-sync x" "clock-sync windows x" "clock-write x" "clock-start x" "clock-set 5 x" "clock-set windows"; do $T/power $a > /dev/null 2>&1; [ $? = 2 ] || b="$b $a"; done; ok "17. other words refused" "$([ -z "$b" ] && [ -z "$(calls)" ] && echo 1)" "$b"
+# 1.6.5 (the review of #1688). boot SECONDS: the next start (a new /run); what it takes the clock for, which reads SECONDS as UTC
+boot() { rm -rf $T/run/*; touch $T/run/persistent; RR_TEST_NOW=$1 $T/power clock-start; }
+fresh; zone America/Chicago; now > $RTC; $T/power clock-sync windows; boot $(cat $RTC) > /dev/null; zone Asia/Tokyo; $T/power clock-write windows; o=$(boot $(cat $RTC)); d=$((o - $(now)))
+ok "19. started without the internet and another time zone chosen: the next start is right too, not off by the two zones' 14 or 15 hours" "$([ $d -gt -30 ] && [ $d -lt 30 ] && echo 1)" "off by $d s; $(kept)"
+fresh; zone America/Chicago; now > $RTC; $T/power clock-sync windows; echo "fail 1" > $T/run/time-sync; zone Asia/Tokyo; $T/power clock-write windows; ok "20. ...and after a later try for the time that failed" "$([ "$(off)" = 540 ] && echo 1)" "$(off)"
+# a zone that is UTC in one half of the year (London, Lisbon): zone files of our own, the clocks changing in the middle of the test
+mkdir -p $T/zi/Test; python3 - $T/zi/Test/Winter $T/zi/Test/Summer <<'X'
+import struct, sys
+for p, off in ((sys.argv[1], 0), (sys.argv[2], 3600)):
+    h = lambda v: b'TZif2' + bytes(15) + struct.pack('>6l', 0, 0, 0, 0, 1, 4); d = struct.pack('>lBB', off, 0, 0) + b'TST\0'
+    open(p, 'wb').write(h(1) + d + h(1) + d + (b'\nTST0\n' if not off else b'\nTST-1\n'))
+X
+export RR_TEST_ZONEINFO=$T/zi; fresh; zone Test/Winter; now > $RTC; $T/power clock-sync windows; ln -sf $T/zi/Test/Summer $T/etc/localtime; $T/power clock-sync windows; calls > /dev/null; o1=$(off); k1=$(kept)
+now > $RTC; $T/power clock-sync windows; c=$(calls); unset RR_TEST_ZONEINFO
+ok "21. London when summer time has begun: the clock Rudolf OS itself left in winter's local time (UTC) is not a Windows told to keep UTC" "$([ "$k1" = 'left local|' ] && [ "$o1" = 60 ] && echo 1)" "$k1 $o1"
+ok "22. ...and a Windows that is told so is still found" "$([ "$c" = '-w -u|' ] && echo 1)" "$c $(kept)"
 I=$SYS/root/sbin/rudolf-init; ok "18. the start-up asks for it after the time zone, once" "$([ "$(grep -c 'root/power clock-start' $I)" = 1 ] && [ $(grep -n 'root/power timezone' $I | head -1 | cut -d: -f1) -lt $(grep -n 'root/power clock-start' $I | cut -d: -f1) ] && echo 1)"
 echo "$P passed, $F failed"; [ $F = 0 ]

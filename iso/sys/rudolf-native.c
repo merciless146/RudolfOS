@@ -4395,10 +4395,11 @@ static void pa_commit(GtkIMContext *im, const char *s, gpointer d)
 	(void)im; (void)d; if (!PA_ON || PA_F != 1 || PA_BUSY) return; for (const char *c = s; *c; c++) if ((unsigned char)*c < 32) return;
 	size_t l = strlen(PA_PW), n = strlen(s); if (l + n < sizeof PA_PW) memcpy(PA_PW + l, s, n + 1); pa_look();
 }
-static void pa_press(int i) { if (i < 0 || (PA_BUSY && i != 2)) return; if (i < 2) { if (i == 0) PA_WHO = pa_next(PA_WHO, 1); PA_F = i; pa_look(); } else if (i == 2) pwr_close(); else pa_allow(); }
+/* (while the answer is on its way nothing is taken, Cancel and Esc neither: the entry may be set already, and a box that closes then would say it was not) */
+static void pa_press(int i) { if (i < 0 || PA_BUSY) return; if (i < 2) { if (i == 0) PA_WHO = pa_next(PA_WHO, 1); PA_F = i; pa_look(); } else if (i == 2) pwr_close(); else pa_allow(); }
 static void pa_key(GdkEventKey *e)
 {
-	if (e->keyval == GDK_KEY_Escape) { pwr_close(); return; } if (PA_BUSY) return;
+	if (PA_BUSY) return; if (e->keyval == GDK_KEY_Escape) { pwr_close(); return; }
 	if (e->keyval == GDK_KEY_Tab || e->keyval == GDK_KEY_ISO_Left_Tab) { PA_F = (PA_F + (e->keyval == GDK_KEY_ISO_Left_Tab || (e->state & GDK_SHIFT_MASK) ? 3 : 1)) % 4; pa_look(); return; }
 	if (e->keyval == GDK_KEY_Return || e->keyval == GDK_KEY_KP_Enter) { if (PA_F == 2) pwr_close(); else pa_allow(); return; }
 	if (PA_F == 0) { if (e->keyval == GDK_KEY_Down || e->keyval == GDK_KEY_Right || e->keyval == GDK_KEY_space) PA_WHO = pa_next(PA_WHO, 1); else if (e->keyval == GDK_KEY_Up || e->keyval == GDK_KEY_Left) PA_WHO = pa_next(PA_WHO, -1); pa_look(); return; }
