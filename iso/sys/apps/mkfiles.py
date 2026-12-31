@@ -83,6 +83,21 @@ nums('XS_MAX', r'XS_MAX=(\d+)', xs, 'how many folders are listed under one'); nu
 nums('XB_NOW', r'button\.now\{padding-left:' + F + r'px;padding-right:' + F + r'px;min-width:' + F + r'px\}', xb, 'a button without its word'); nums('XB_GAP', r'\.xbw\{margin-left:' + F + r'em\}', xb, "a button's word"); nums('XB_OFF', r'button\[aria-disabled=true\]\{opacity:' + F, xb, 'a button that cannot act')
 nums('XC_BOX', r'\.xp25 \.xcr\{position:absolute;inset:' + F + r'px;.*?padding:0 ' + F + r'px 0 ' + F + r'px;.*?font-size:' + F + r'px', xp, "the address's buttons")
 nums('XC_B', r'\.xcr \.xcb\{padding:0 ' + F + r'px;.*?max-width:' + F + r'px\}.*?max-width:none;font-weight:(\d+)\}', xp, "the address's names"); nums('XC_A', r'\.xcr \.xca\{padding:0 ' + F + r'px;flex:none;min-width:' + F + r'px;opacity:' + F + r'\}', xp, "the address's ›")
+# ---- the address typed (files25.js's box, xpath165.js, xkeys165.js, base_v24.html's resolve, hid165.js's addr): done again in files_addr.c and files.c; these are the page's rules and words
+WHY = lambda n, rx, src, what: out.append('static const char %s[] = %s;' % (n, cstr(find(rx, src, what))))
+WHY('AD_TIP', r"nav\.title=T_\('([^']*)'\)", xp, "the address's own words"); WHY('AD_WAY', r"cell\(menu\(btn\('xca xcm','…',T_\('([^']*)'\)\)\)", xp, "the …'s words")
+bv = rd('base_v24.html')
+for w in ("[[T_('Copy the address'),", "say(T_('The address was copied.'))", "true,{icon:'📋'}],[T_('Edit the address'),()=>setTimeout(edit,0),true,{icon:'✏',key:'Ctrl+L'}]]", "const typed=document.activeElement===ad&&ad.value!==ad.xat&&ad.xat===t;", "if(document.activeElement!==ad)ad.value=ad.xat;ad.focus();ad.select()", "ad.addEventListener('focus',()=>box.classList.add('txt'))", "xlT('Folders in “{a}”'"):
+    if w not in xp: die('the address is typed otherwise: ' + w)
+for w in ("l=='l'&&!sh)toAddr()", "l=='d')toAddr()", "k=='F4'&&!sel)toAddr()", "if(e.key!='Escape')return;e.preventDefault();e.stopPropagation();q('.ad').value=q('.ad').xat;toList()"):
+    if w not in xk: die('a key of the address does otherwise: ' + w)
+for w in ("const v=ad.value.trim();XP.went();", "if(window.xNetAddr&&xNetAddr(v,W.xNetApi))return;", "if(RD&&v.startsWith('/')){const pth=v.replace(/\\/+$/,'')||'/';openRemote(P(),{dev:'path',root:pth,path:pth,label:pth.split('/').pop()||'/',ro:!/^\\/media\\//.test(pth)});return}", "if(HK.addr(v))return;", "const p=resolve(v||(CHOME?'Home':'C:\\\\'),fsTop());if(!go(P(),p)){ad.value=pShow(P().path);XP.stay()}"):
+    if w not in fx: die('an address is opened otherwise: ' + w)
+for w in ("/^(~|home|users|[A-Z]:)(?=\\\\|$)/i", "if(own(x))return x;if(own(U))return U;", "if(x=='..'){if(a.length>floor())a.pop();else if(a.length==2)a=H.slice()}", "const u=/^\\\\+USERS(?=\\\\|$)/i.exec(rest)", "a[3]==='DRIVE C'&&!isDir(node(a.slice(0,4)))"):
+    if w not in bv: die("base_v24.html's resolve is otherwise: " + w)
+if "i=s.findIndex(x=>x[0]=='.'&&x!='.'&&x!='..');if(i<0||s.includes('..'))return false;const pn=P(),b=i?resolve(s.slice(0,i).join('/'),fsTop()):pn.path;" not in rd('hid165.js') or "hidUnder(full)&&/not a place/.test(e.message)?T_(DISK165_SECRET):'That folder does not exist.'" not in rd('hid165.js'): die("hid165.js's addr is otherwise")
+if r"if(!/^(\\\\|smb:\/\/)/i.test(" not in rd('shares62.js'): die("shares62.js's xNetAddr is otherwise")
+nums('FOCUS', r'\n:focus-visible\{outline:(\d+)px solid var\(--ac\);outline-offset:(\d+)px\}', rd('styles25.css'), 'the ring of what has the keyboard'); nums('FOCUS_HC', r'html\.hc :focus-visible\{outline:(\d+)px solid #ff0', rd('styles25.css'), "high contrast's ring")
 nums('XZ', r'const XZ=\[(\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)\]', xz, "the icons' sizes"); nums('XZ_AT', r'right:' + F + r'px;top:' + F + r'px;width:' + F + r'px;height:' + F + r'px;min-height:0', xz, "the icons' slider"); nums('XZ_STAT', r'\.xzon>\.stat\{padding-right:' + F + r'px\}', xz, "the status line's room for it")
 for w in ("v('--xzi',30*f);v('--xzc',Math.max(80,62+30*f))", '.xp25.xz .xg:not(.thumbs)>div{width:calc(var(--xzc) - 8px)}'):
     if w not in xz: die('the icons are sized otherwise: ' + w)
@@ -111,12 +126,12 @@ for w in ("['New folder',()=>create(1)", "['New file',()=>create(0)", "['Paste',
     if w not in fx: die("the menu of an empty place no longer has " + w)
 if "['Standard column widths'," not in xl: die("xlist165.js's Standard column widths was not found")
 # ---- the hidden files (hid165.js) and a place on the disk (files25.js drawRemote): their words, how dimmed, what is above the list
-WHY = lambda n, rx, src, what: out.append('static const char %s[] = %s;' % (n, cstr(find(rx, src, what))))
 WHY('HID_SECRET', r"const DISK165_SECRET='([^']*)'", rd('winec165.js'), "winec165.js's words for what stays locked"); WHY('HID_BAR', r"note\(box,T_\('(Hidden folder: [^']*)'\)", hid, "hid165.js's words for a hidden folder")
 WHY('HID_WINLINK', r"it\.bad=='link'\?'([^']*)':'Linux cannot", fx, "a drive's link"); WHY('HID_UNREAD', r"it\.bad=='link'\?'[^']*':'([^']*)'", fx, "what a drive cannot read")
 RB = dict(re.findall(r"<button class='(r\w+)'>([^<]*)</button>", find(r"bar\.className='xrb';bar\.innerHTML=ttUi`(.*?)`", fx, "a drive's buttons")))
 if "if(pn.remote.ro)['.rpu','.rmk','.rdl','.rxc','.rej'].forEach" not in fx or sorted(RB) != ['rdl', 'rej', 'rim', 'rmk', 'rpu', 'rup', 'rxc']: die("a drive's buttons are otherwise: %s" % RB)
-out.append('static const char RB_UP[] = %s, RB_COPY[] = %s;' % (cstr(RB['rup']), cstr(RB['rim'])))
+out.append('static const char *const RB[] = { %s };   /* (a place that can only be looked at has the first two) */' % ', '.join(map(cstr, RB.values())))
+if list(RB)[:2] != ['rup', 'rim']: die("a drive's buttons are in another order: %s" % list(RB))
 nums('XH_DIM', r'tr\.xhid td,\.xp25 \.xg>\.xhid\{opacity:' + F + r'\}\.xp25 tr\.xhid\.s td,\.xp25 \.xg>\.xhid\.s\{opacity:' + F + r'\}', hid, 'how dimmed a hidden file is')
 nums('XP_PART', r"cssText='padding:(\d+)px (\d+)px;font-size:(\d+)px;border-bottom:1px solid #0001'", hid, 'the line above the files')
 for w in ("Hidden files are shown. Ctrl+H hides them again.", "Hidden files are not shown.", "Leads to {p}", "The hidden files of this folder could not be listed: {w}", "'A link to another place: it is not opened or copied.'", "'It cannot be read.'", "i.bad=='secret'?' 🔒':' ⛔'", "append(' 🔗')", "i.name[0]=='.'||i.bad||i.to", "'bd95xhid:'+uid()", "Date.now()-used<5000", "if(r!=null&&k<0)"):
@@ -162,7 +177,7 @@ def colour(sel, prop, dsel, dark):
     return mkui.res(v, V)
 NUM = {'tabs_pad': ('.xtabs', 'padding'), 'tabs_gap': ('.xtabs', 'gap'), 'tab_pad': ('.xtab', 'padding'), 'tab_gap': ('.xtab', 'gap'), 'tab_r': ('.xtab', 'border-radius'), 'tab_fs': ('.xtab', 'font-size'), 'tab_max': ('.xtab', 'max-width'),
     'tabx_fs': ('.xtab button', 'font-size'), 'tabx_pad': ('.xtab button', 'padding'), 'tabn_fs': ('.xtnew', 'font-size'), 'tabn_pad': ('.xtnew', 'padding'),
-    'bar_pad': ('.xp25 .xb', 'padding'), 'bar_gap': ('.xp25 .xb', 'gap'), 'btn_pad': ('button', 'padding'), 'btn_r': ('button', 'border-radius'), 'in_minw': ('.xb input', 'min-width'), 'sel_pad': ('select', 'padding'),
+    'bar_pad': ('.xp25 .xb', 'padding'), 'bar_gap': ('.xp25 .xb', 'gap'), 'btn_pad': ('button', 'padding'), 'btn_r': ('button', 'border-radius'), 'in_pad': ('input:not([type])', 'padding'), 'in_minw': ('.xb input', 'min-width'), 'sel_pad': ('select', 'padding'),
     'side_w': ('.xside', 'width'), 'side_pad': ('.xside', 'padding'), 'sh_fs': ('.xsh', 'font-size'), 'sh_m': ('.xsh', 'margin'), 'si_gap': ('.xsi', 'gap'), 'si_pad': ('.xsi', 'padding'), 'si_r': ('.xsi', 'border-radius'), 'si_m': ('.xsi', 'margin'), 'si_fs': ('.xsi', 'font-size'), 'si_i': ('.xsi i', 'width'),
     'tb_fs': ('.xp25 table', 'font-size'), 'th_pad': ('.xc th', 'padding'), 'td_pad': ('.xc td', 'padding'), 'td_max': ('.xp25 td', 'max-width'),
     'g_gap': ('.xp25 .xg', 'gap'), 'g_pad': ('.xp25 .xg', 'padding'), 'gi_pad': ('.xp25 .xg>div', 'padding'), 'gi_r': ('.xp25 .xg>div', 'border-radius'), 'gi_fs': ('.xp25 .xg>div', 'font-size'), 'gb_fs': ('.xp25 .xg b', 'font-size'), 'gi_w': ('.xg div', 'width'),

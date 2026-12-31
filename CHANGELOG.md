@@ -66,6 +66,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **An address can be typed in the native File Explorer** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet: the native desktop's File Explorer is still the page's). Ctrl+L, Alt+D, F4 or a press on
+  the empty rest of the address turns its buttons into a text box with the whole address chosen; Escape or a press elsewhere turns it back; its right-click menu has Copy the address and Edit the address. It opens what the page's opens: Home/Documents,
+  ~, a name in the home in any case, the C:\ paths of before, "..", a folder with hidden ones in it while they are shown, a place on the disk (/usr/share). One that is not there says so and leaves the box open. A share and another account's
+  folder are still opened by the page's File Explorer, and it says so. `files164_t.sh address` (12 checks) types 56 addresses into the page and into it and compares where each leads.
 Every change, newest first, for those who build and check Rudolf OS.
 
 - **Three faults of the native File Explorer, found by the review of #1673 and #1678** (`rudolf-files`, 1.6.5 Part 16, item 3; nothing opens it yet, so nobody met them). A hidden file that a program had made came into the list

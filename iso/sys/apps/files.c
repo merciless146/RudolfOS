@@ -20,7 +20,7 @@
  *     only, drawn as one line of plain text (never as markup), and escaped byte by byte into a request; a name that holds a "/" or is "."
  *     or ".." is not taken at all;
  *   - (1.6.5 Part 18) as in the page: no C: drive where the home has taken it up (OLDC), the disk's own dates, the sidebar's sections that fold and
- *     the folders under its places, the toolbar on one line, the address as buttons, the icons' size; hidden files where they are, a hidden folder and what a link leads to as places on the disk (files_disk.c); the list in groups
+ *     the folders under its places, the toolbar on one line, the address as buttons and typed (files_addr.c), the icons' size; hidden files where they are, a hidden folder and what a link leads to as places on the disk (files_disk.c); the list in groups
  *     (files_group.c), its columns sized by their edges, and the whole keyboard. Not yet: docs/plan-1.6.5.md Part 16, item 3;
  *   - only the rows in view are drawn, and an order is worked out once, when the folder or the order changes (track A2's items 7 and 8).
  * GPL-2.0-or-later.
@@ -280,6 +280,7 @@ static int nlnk(void)   /* (how many are listed here: all of them in the account
 }
 static int sel_has(const char *n) { return g_hash_table_contains(SEL, n); }
 static void sel_add(const char *n) { if (!sel_has(n)) g_hash_table_insert(SEL, g_strdup(n), GINT_TO_POINTER(++SELN)); }
+static GtkWidget *AD; static int AD_ON; static GdkRectangle AD_R; static void ad_follow(void); static gboolean ad_place(gpointer d);   /* (the address's text box, whether it is open, where it is: below) */
 static void sel_new(void) { g_hash_table_remove_all(SEL); SELV++; }
 static const char *sel_last(void) { GHashTableIter it; gpointer k, v, n = NULL; int most = 0; g_hash_table_iter_init(&it, SEL); while (g_hash_table_iter_next(&it, &k, &v)) if (GPOINTER_TO_INT(v) > most) { most = GPOINTER_TO_INT(v); n = k; } return n; }
 static void set_s(char **p, const char *v) { char *w = g_strdup(v); g_free(*p); *p = w; }
@@ -411,7 +412,7 @@ static gboolean job_done(gpointer d)
 		arrange(); view_reset(); if (CUR && !j->sel && !same && ent_i(CUR) > 0) SEE = 1;
 		char *t = p_show(F->path), *s = shown(t), *ti = g_strdup_printf("%s - %s", rui_tr("File Explorer"), s); gtk_window_set_title(GTK_WINDOW(W->win), ti); g_free(t); g_free(s); g_free(ti);
 		if (!apart(F->path)) { int d = HIDDEN ? 2 : 1; for (guint i = 0; i < F->e->len && d == 1; i++) if (((Ent *)g_ptr_array_index(F->e, i))->d) d = 2; char *w = path_join(F->path, "\\"); if (GPOINTER_TO_INT(g_hash_table_lookup(HASD, w)) != d) { g_hash_table_insert(HASD, w, GINT_TO_POINTER(d)); side_make(); } else g_free(w); }   /* (read now, so known: its ▸ in the sidebar) */
-		if (j->sel) { int i = ent_i(j->sel); if (i >= 0) { sel_one(i); SEE = 1; } else if (HIDDEN) HSEL = g_strdup(j->sel); } if (f->err && is_recent(F->path)) say(1, "%s: %s.", rui_tr("Recent"), f->err); hid_want(); }   /* (some of Recent only: why) */
+		if (j->sel) { int i = ent_i(j->sel); if (i >= 0) { sel_one(i); SEE = 1; } else if (HIDDEN) HSEL = g_strdup(j->sel); } if (f->err && is_recent(F->path)) say(1, "%s: %s.", rui_tr("Recent"), f->err); hid_want(); ad_follow(); }   /* (some of Recent only: why) */
 	g_ptr_array_unref(j->p); g_free(j->sel); g_free(j); redraw(); return G_SOURCE_REMOVE;
 }
 static gpointer job_run(gpointer d) { Job *j = d; j->f = folder_read(j->p); g_idle_add(job_done, j); return NULL; }
@@ -644,7 +645,7 @@ static void framed(cairo_t *cr, double x, double y, double w, double h, double r
 }
 
 /* ------------------------------------------------------------------ the window drawn: where each thing is (device px) is kept for the pointer */
-enum { H_NAV, H_CMD, H_SORT, H_VIEW, H_SIDE, H_TH, H_ROW, H_TABX, H_PANE, H_SBAR, H_SSBAR, H_LNK, H_SEC, H_TW, H_MORE, H_CRUMB, H_CHEV, H_DOTS, H_SIZE, H_COLH, H_GRP, H_HBAR, H_UP, H_COPY };
+enum { H_NAV, H_CMD, H_SORT, H_VIEW, H_SIDE, H_TH, H_ROW, H_TABX, H_PANE, H_SBAR, H_SSBAR, H_LNK, H_SEC, H_TW, H_MORE, H_CRUMB, H_CHEV, H_DOTS, H_SIZE, H_COLH, H_GRP, H_HBAR, H_UP, H_COPY, H_ADDR };
 typedef struct { int k, i; double x, y, w, h; int off; } Hit;
 static GArray *HITS; static int HK = -1, HI = -1;   /* (what the pointer is over) */
 static void hit(int k, int i, double x, double y, double w, double h, int off) { Hit a = { k, i, x, y, w, h, off }; g_array_append_val(HITS, a); }
@@ -912,8 +913,8 @@ static double said_draw(cairo_t *cr, const char *t, double x, double y, double w
 static double top_draw(cairo_t *cr, double x, double y, double w)
 {
 	double h = 0; if (!F) return 0;
-	if (is_disk(F->path)) { if (F->err) return 0; Flex f[2] = { { 0 } }; const char *const T[2] = { RB_UP, RB_COPY }; for (int i = 0; i < 2; i++) { f[i].w = btn_w(T[i]); f[i].h = btn_h(T[i]); } h = flex(f, 2, x + Z(N.rb_pad[3]), y + Z(N.rb_pad[0]), w - Z(N.rb_pad[1] + N.rb_pad[3]), Z(N.rb_gap[0])) - y + Z(N.rb_pad[2]);
-		if (cr) { setc(cr, LK->side_bd, 1); box(cr, x, y + h, w, B()); for (int i = 0; i < 2; i++) { const int k = i ? H_COPY : H_UP; button(cr, &f[i], T[i], !i && HK == k, i ? XB_OFF[0] : 1); double t = fmax(f[i].y, PY), z = fmin(f[i].y + f[i].h, PY + PH); if (z > t) hit(k, 0, f[i].x, t, f[i].w, z - t, i); } }   /* (Copy selected into Rudolf OS comes with step 2) */
+	if (is_disk(F->path)) { if (F->err) return 0; Flex f[G_N_ELEMENTS(RB)] = { { 0 } }; const int nb = is_typed(F->path) && g_str_has_prefix(PN(F->path, 2), "/media/") ? (int)G_N_ELEMENTS(RB) : 2;   /* (a drive's folder, typed, can be written in) */ for (int i = 0; i < nb; i++) { f[i].w = btn_w(RB[i]); f[i].h = btn_h(RB[i]); } h = flex(f, nb, x + Z(N.rb_pad[3]), y + Z(N.rb_pad[0]), w - Z(N.rb_pad[1] + N.rb_pad[3]), Z(N.rb_gap[0])) - y + Z(N.rb_pad[2]);
+		if (cr) { setc(cr, LK->side_bd, 1); box(cr, x, y + h, w, B()); for (int i = 0; i < nb; i++) { const int k = i ? H_COPY : H_UP; button(cr, &f[i], RB[i], !i && HK == k, i ? XB_OFF[0] : 1); double t = fmax(f[i].y, PY), z = fmin(f[i].y + f[i].h, PY + PH); if (z > t) hit(k, i, f[i].x, t, f[i].w, z - t, i); } }   /* (Copy selected into Rudolf OS comes with step 2, the others with step 3) */
 		h += B(); if (is_hidp(F->path)) h += said_draw(cr, rui_tr(HID_BAR), x, y + h, w); return h; }
 	if (F->more && !is_recent(F->path)) { char *a = part_said(F->e->len - hid_in(F), F->more), *t = g_strconcat("⚠️ ", a, NULL); h += said_draw(cr, t, x, y, w); g_free(a); g_free(t); }
 	if (F->herr) { char **v = g_strsplit(rui_tr("The hidden files of this folder could not be listed: {w}"), "{w}", 2), *e = shown(F->herr), *t = g_strconcat("⚠️ ", v[0], e, v[0] ? v[1] : NULL, NULL); h += said_draw(cr, t, x, y + h, w); g_free(t); g_free(e); g_strfreev(v); }
@@ -1017,9 +1018,9 @@ static void pane_draw(cairo_t *cr, double x, double y, double w, double H)
 
 /* ---- all of it: the tab, the address row, the commands, the sidebar and the folder, the status line */
 /* ---- the address as buttons (1.6.5 Part 18, item 5 a, xpath165.js): each folder on the way, a › after it that lists the folders in it, "…" for the
-   first ones where there is no room. The text box (Ctrl+L) is Track NF's step 2 */
+   first ones where there is no room. The text box in their place (Ctrl+L): "the address typed", below */
 static GPtrArray *WAY; static int WCUT;   /* the places on the way (Path *); how many of the first are behind the "…" */
-static const char *crumb_name(int i) { return WAY && i >= 0 && i < (int)WAY->len ? p_name(g_ptr_array_index(WAY, i)) : ""; }
+static const char *crumb_name(int i) { return WAY && i >= 0 && i < (int)WAY->len ? is_typed(g_ptr_array_index(WAY, i)) && ((Path *)g_ptr_array_index(WAY, i))->len == 4 ? PN((Path *)g_ptr_array_index(WAY, i), 2) : p_name(g_ptr_array_index(WAY, i)) : ""; }   /* (one whose address was typed begins with all of that) */
 static void way_make(void)
 {
 	g_ptr_array_set_size(WAY, 0); if (!F) return; if (is_recent(F->path)) { g_ptr_array_add(WAY, path_dup(F->path)); return; }
@@ -1108,7 +1109,9 @@ static gboolean draw(GtkWidget *wd, cairo_t *cr, gpointer u)
 	  f[3] = (Flex){ .w = Z(200), .h = 2 * b + Z(N.btn_pad[0] + N.btn_pad[2]) + ih, .grow = 1 }; f[4] = (Flex){ .w = Z(160), .h = 2 * floor(2 * RUI.z) + Z(2) + ih }; double lw = tw(rui_tr(DEEP_T), RUI.fs, 400); f[5] = (Flex){ .w = ck + Z(4) + lw, .h = Z(19) };
 	  double end = flex(f, 6, Z(N.bar_pad[3]), y + Z(N.bar_pad[0]), Wd - Z(N.bar_pad[1] + N.bar_pad[3]), Z(N.bar_gap[0])) + Z(N.bar_pad[2]); setc(cr, LK->bar_bg, 1); box(cr, 0, y, Wd, end - y); setc(cr, LK->bar_bd, 1); box(cr, 0, end, Wd, b);
 	  const int off[3] = { !BACK->len, !FWD->len, !F || (is_disk(F->path) ? F->path->len == 4 && !is_hidp(F->path) : F->path->len < (OLDC ? 2 : 4) && !is_recent(F->path)) }; for (int i = 0; i < 3; i++) { button(cr, &f[i], NAVB[i].t, HK == H_NAV && HI == i, 1); hit(H_NAV, i, f[i].x, f[i].y, f[i].w, f[i].h, off[i]); }   /* (the page draws all three alike, whether there is anywhere to go or not) */
-	  framed(cr, f[3].x, f[3].y, f[3].w, f[3].h, Z(N.btn_r[0]), LK->sel_bg, LK->sel_bd, 1); crumbs_draw(cr, f[3].x, f[3].y, f[3].w, f[3].h);
+	  framed(cr, f[3].x, f[3].y, f[3].w, f[3].h, Z(N.btn_r[0]), LK->sel_bg, LK->sel_bd, 1); 
+		  { const GdkRectangle q = { (int)round(f[3].x + b + Z(N.in_pad[3])), (int)round(f[3].y), (int)round(f[3].w - 2 * b - Z(N.in_pad[1] + N.in_pad[3])), (int)(round(f[3].y + f[3].h) - round(f[3].y)) }; if (memcmp(&q, &AD_R, sizeof q)) { AD_R = q; if (AD_ON) g_idle_add(ad_place, NULL); } hit(H_ADDR, 0, f[3].x, f[3].y, f[3].w, f[3].h, 0); }
+		  if (!AD_ON) crumbs_draw(cr, f[3].x, f[3].y, f[3].w, f[3].h); else { double o = floor(FOCUS[1] * RUI.z), l = floor((RUI.hc ? FOCUS_HC[0] : FOCUS[0]) * RUI.z), x0 = round(f[3].x) - o - l / 2, y0 = round(f[3].y) - o - l / 2; if (RUI.hc) cairo_set_source_rgb(cr, 1, 1, 0); else rui_color(cr, "ac", 1); cairo_set_line_width(cr, l); rr(cr, x0, y0, round(f[3].x + f[3].w) + o + l / 2 - x0, round(f[3].y + f[3].h) + o + l / 2 - y0, Z(N.btn_r[0]) + o + l / 2); cairo_stroke(cr); }
 	  /* (the search field: the browser's own box, 2 px inset; its colours sampled from Chromium's) */
 	  { double x0 = round(f[4].x), y0 = round(f[4].y), w = round(f[4].x + f[4].w) - x0, h = round(f[4].y + f[4].h) - y0, bb = floor(2 * RUI.z); setc(cr, LK->sel_bg, 1); cairo_rectangle(cr, x0, y0, w, h); cairo_fill(cr);
 	    if (RUI.dark) { cairo_set_source_rgb(cr, 0, 0, 0); cairo_rectangle(cr, x0, y0, w, bb); cairo_rectangle(cr, x0, y0, bb, h); cairo_fill(cr); cairo_set_source_rgb(cr, 101 / 255.0, 129 / 255.0, 169 / 255.0); cairo_rectangle(cr, x0 + bb, y0 + h - bb, w - bb, bb); cairo_rectangle(cr, x0 + w - bb, y0 + bb, bb, h - bb); cairo_fill(cr); }
@@ -1149,8 +1152,9 @@ static gboolean state_go(gpointer d)
 	if (F && F->more) { char *w = part_said(F->e->len, F->more); g_string_append_printf(s, "part %s\n", w); g_free(w); }
 	g_string_append_printf(s, "at %s\nsided %d\nico %d\nstowed%s\nspace %.0f %.0f\n", F ? (p = p_show(F->path)) : (p = g_strdup("")), SIDED, ICO, STOWED ? STOWED : "", SPC.f, SPC.t); g_free(p);
 	g_string_append_printf(s, "hidden %d %d %d %s\ntop %.2f\n", HIDDEN, HWAIT, F ? hid_in(F) : 0, F && F->herr ? F->herr : "", TOPH);
+	{ int a = 0, z = 0; if (AD_ON) gtk_editable_get_selection_bounds(GTK_EDITABLE(AD), &a, &z); g_string_append_printf(s, "addr %d %d %d %s\n", AD_ON && gtk_window_get_focus(GTK_WINDOW(W->win)) == AD ? 2 : AD_ON, a, z, AD_ON ? gtk_entry_get_text(GTK_ENTRY(AD)) : ""); }
 	g_string_append_printf(s, "cols %.2f %.2f %.2f %.2f\n", COLW[0], COLW[1], COLW[2], COLW[3]);
-	static const char *const K[] = { "nav", "cmd", "sort", "view", "side", "th", "row", "tabx", "pane", "bar", "sidebar", "link", "sec", "tw", "more", "crumb", "chev", "dots", "size", "colh", "grp", "hbar", "up", "copy" };
+	static const char *const K[] = { "nav", "cmd", "sort", "view", "side", "th", "row", "tabx", "pane", "bar", "sidebar", "link", "sec", "tw", "more", "crumb", "chev", "dots", "size", "colh", "grp", "hbar", "up", "copy", "addr" };
 	for (guint i = 0; i < HITS->len; i++) { Hit *h = &g_array_index(HITS, Hit, i); char *n = h->k == H_ROW && F && h->i < RN ? shown(RE(h->i)->v) : h->k == H_LNK && h->i < (int)LNK->len ? g_strdup(LN(h->i)->e.v) : h->k == H_SIDE || h->k == H_SEC || h->k == H_TW ? g_strdup(((SItem *)g_ptr_array_index(SI, h->i))->t) : h->k == H_CMD ? g_strdup(CMDS[h->i].k) : h->k == H_NAV ? g_strdup(NAVB[h->i].k) : h->k == H_GRP && GL && h->i < (int)GL->len ? g_strdup(((Grp *)g_ptr_array_index(GL, h->i))->name) : h->k == H_CRUMB || h->k == H_CHEV ? shown(crumb_name(h->i)) : g_strdup("");
 		g_string_append_printf(s, "hit %s %d %.0f %.0f %.0f %.0f %d %s\n", K[h->k], h->i, ox + h->x, oy + h->y, h->w, h->h, h->off, n); g_free(n); }
 	for (int i = 0; i < nlnk(); i++) g_string_append_printf(s, "lnk %s%s|%s|%d\n", LS == i ? "* " : "", LN(i)->e.v, LN(i)->e.icon, LN(i)->pix != NULL);
@@ -1408,6 +1412,106 @@ static void more_menu(Hit *h)
 	if (hid_can()) { m[n].label = "Show hidden files"; m[n].icon = HIDDEN ? "✓" : ""; m[n].key = "Ctrl+H"; MM_DO[n++] = MM_HID; }
 	int ox, oy; gdk_window_get_origin(gtk_widget_get_window(W->win), &ox, &oy); GM_X = ox + h->x; GM_Y = oy + h->y + h->h + Z(2); rui_menu(DA, ox + h->x, oy + h->y + h->h + Z(2), NULL, m, n, more_pick, NULL); for (int i = 0; i < no; i++) g_free(own[i]); redraw();
 }
+/* ---- the address typed (Part 18, item 5 a; files25.js's box, xpath165.js, hid165.js addr): Ctrl+L, Alt+D, F4 or a press on the empty rest of the address: a
+   text box in the buttons' place, the whole address chosen in it. Escape, or a press elsewhere: the buttons again. Enter: what was typed is taken apart
+   (files_addr.c), each of its names looked for in its folder, whatever its case, on a thread; then that folder is opened and the list has the keyboard.
+   - a folder that is not there: said, and the box stays, with the address there is; one that takes longer to find than a moment is looked for with the box closed;
+   - nothing of it is opened by this program: every folder on the way is asked of rudolfd as one that is pressed (home/list, or fs/list for a place on the disk),
+     which decides what this account may see, whatever was typed;
+   - a share (\\server\share) and another account's folder are still the page's: its File Explorer is opened, and that is said */
+static char *AD_AT; static guint AD_GEN, AD_N;   /* (the address as it is; the newest one looked for; which opening of the box it is) */
+static gboolean ad_place(gpointer d) { (void)d; if (AD_ON) gtk_widget_queue_resize(AD); return G_SOURCE_REMOVE; }
+static gboolean ad_where(GtkOverlay *o, GtkWidget *w, GdkRectangle *r, gpointer d) { (void)o; (void)d; if (w != AD) return FALSE; *r = AD_R; r->width = MAX(1, r->width); r->height = MAX(1, r->height); return TRUE; }
+static char *ad_text(void) { char *t = p_show(F->path), *v = g_utf8_make_valid(t, -1), *o = v; for (char *p = v; *p; p++) if (*p != '\n' && *p != '\r') *o++ = *p; *o = 0; g_free(t); return v; }
+static void ad_put(void) { g_free(AD_AT); AD_AT = ad_text(); gtk_entry_set_text(GTK_ENTRY(AD), AD_AT); gtk_editable_set_position(GTK_EDITABLE(AD), -1); }
+static void ad_follow(void) { if (!AD_ON) return; char *t = ad_text(); if (strcmp(t, AD_AT)) ad_put(); g_free(t); }   /* (another folder meanwhile; the same one drawn again takes nothing away that is being typed) */
+static void ad_style(void)
+{
+	static GtkCssProvider *P; if (!P) { P = gtk_css_provider_new(); gtk_style_context_add_provider(gtk_widget_get_style_context(AD), GTK_STYLE_PROVIDER(P), GTK_STYLE_PROVIDER_PRIORITY_USER + 10); }
+	const FC c = LK->sel_fg; char *t = g_strdup_printf("entry { font-size: %.3fpx; min-height: 0; padding: 0; border: 0; margin: 0; background: none; box-shadow: none; outline: 0 none transparent; color: rgb(%.0f,%.0f,%.0f); caret-color: rgb(%.0f,%.0f,%.0f); } selection { background: %s; color: #fff; }", Z(FFS), c.r * 255, c.g * 255, c.b * 255, c.r * 255, c.g * 255, c.b * 255, RUI.dark ? "#0237a4" : "#3367d1");   /* (what is chosen: the browser's own colours, sampled from Chromium's) */
+	gtk_css_provider_load_from_data(P, t, -1, NULL); g_free(t);
+}
+static void ad_edit(void)
+{
+	if (!F) return; if (!AD_ON) { AD_ON = 1; AD_N++; ad_put(); ad_style(); gtk_widget_show(AD); gtk_widget_queue_resize(AD); } gtk_widget_grab_focus(AD); gtk_editable_select_region(GTK_EDITABLE(AD), 0, -1); redraw();
+}
+static void ad_close(void) { if (!AD_ON) return; AD_ON = 0; if (gtk_window_get_focus(GTK_WINDOW(W->win)) == AD) gtk_widget_grab_focus(DA); gtk_widget_hide(AD); redraw(); }
+/* (the keyboard gone to something else in this window; one that is only left for another window, or for its own menu, stays) */
+static gboolean ad_left(gpointer d) { (void)d; if (AD_ON && gtk_window_get_focus(GTK_WINDOW(W->win)) != AD) ad_close(); return G_SOURCE_REMOVE; }
+static gboolean ad_out(GtkWidget *w, GdkEventFocus *e, gpointer d) { (void)w; (void)e; (void)d; g_idle_add(ad_left, NULL); return FALSE; }
+/* a name typed looked for in the folder AT: 1, and which it is (*NAME) and whether it is a folder; 0: it is not there, or (*ERR) that folder could not be read */
+typedef struct { const char *rel; size_t rl; int top; const char *typed; char *up, *n; int fit, d; } Find;
+static void find_item(const char *p, int d, double s, double m, void *x)
+{
+	(void)s; (void)m; Find *f = x; const char *n = own_name(p, f->rel, f->rl); if (!n || hid(n) || alias(f->top, n)) return; const char *key = f->top ? top_page(n) : n; const int fit = addr_fit(key, f->typed, f->up); if (fit > f->fit) { f->fit = fit; f->d = d; g_free(f->n); f->n = g_strdup(key); }
+}
+static int find_in(Path *at, const char *typed, char **name, int *dir, char **err)
+{
+	int kind, more, code; char *r = path_rel(at, &kind), *t = NULL; *name = NULL; *dir = 1; if (!r) return 0; Find f = { r, strlen(r), kind == P_HOME && !*r, typed, g_utf8_strup(typed, -1), NULL, 0, 0 };
+	if (kind == P_USERS) { if (!strcmp(f.up, UNAME)) f.n = g_strdup(UNAME), f.d = 1; } else if (kind == P_C && at->len == 1 && !strcmp(f.up, "USERS")) f.n = g_strdup("USERS"), f.d = 1;
+	else if (!list_read(r, 0, find_item, &f, &more, &code, &t)) { g_clear_pointer(&f.n, g_free); if (code != 404) *err = code == 200 ? g_strdup("its answer could not be read") : err_of(code, t); }
+	g_free(t); g_free(f.up); g_free(r); *name = f.n; *dir = f.d; return f.n != NULL;
+}
+enum { AR_OK, AR_NONE, AR_PAGE, AR_NET };
+typedef struct { guint gen, go, n; char *raw, *t, *err, *why; Path *base, *p; int hidden, how, hid; } AJob;   /* (hid: a hidden folder is in it) */
+static int ad_walk(AJob *j, Path *a)   /* (A, as it was typed, as the folder it is: j->p) */
+{
+	char *u = a->len > 1 ? g_utf8_strup(PN(a, 1), -1) : g_strdup(""), *who = a->len > 2 ? g_utf8_strup(PN(a, 2), -1) : NULL; const int users = !strcmp(u, "USERS"), other = users && (who ? strcmp(who, UNAME) != 0 : !OLDC); g_free(u); g_free(who); if (other) { j->p = path_dup(a); return AR_PAGE; }
+	Path *o = OLDC ? path_of("C:") : path_home(NULL); for (guint i = OLDC ? 1 : 3; i < a->len; i++) { char *n = NULL; int d = 0; const int y = find_in(o, PN(a, i), &n, &d, &j->err) && d; if (y) { g_ptr_array_add(o, n); continue; } g_free(n);
+		/* (a path kept from 1.6.4, through the home's Drive C, which is gone: what it held is one level up) */
+		if (!j->err && !OLDC && i == 3 && a->len > 4) { char *c = g_utf8_strup(PN(a, 3), -1); const int old = !strcmp(c, "DRIVE C"); g_free(c); if (old) continue; }
+		if (j->err) j->why = shown(p_name(o)); g_ptr_array_unref(o); return AR_NONE; }
+	j->p = o; return AR_OK;
+}
+static void find_none(const LItem *i, void *x) { (void)i; (void)x; }
+static int ad_find(AJob *j)
+{
+	int homed = 0, usered = 0; if (!OLDC) { static const char *const W2[] = { "home", "users" }; for (int i = 0; i < 2; i++) { const size_t n = strlen(W2[i]); if (g_ascii_strncasecmp(j->t, W2[i], n) || (j->t[n] && !strchr("/\\", j->t[n]))) continue; Path *h = path_home(NULL); char *nm, *e = NULL; int d; *(i ? &usered : &homed) = find_in(h, W2[i], &nm, &d, &e); g_free(nm); g_free(e); g_ptr_array_unref(h); } }
+	Addr a; int how = AR_NONE; const int k = addr_read(j->t, UNAME, OLDC, j->hidden, homed, usered, &a); if (k == AD_NET) how = AR_NET; else if (k == AD_PATH) how = ad_walk(j, a.p);
+	else if (k == AD_DISK) { const char *b = disk_base(a.disk); j->p = disk_new(2, j->base, a.disk, *b ? b : "/"); how = AR_OK; }
+	else { j->hid = 1; if (a.p) how = ad_walk(j, a.p); else { j->p = path_dup(j->base); how = AR_OK; } int kind = P_NONE; char *r = how == AR_OK ? path_rel(j->p, &kind) : NULL; if (how == AR_PAGE || kind == P_USERS) how = AR_NONE;
+		if (how == AR_OK) { char *d = r ? home_disk(r) : NULL, *top = g_strconcat(d ? d : "", "/", g_ptr_array_index(a.hid, 0), NULL), *e = NULL; Path *p = disk_new(1, j->p, top, g_ptr_array_index(a.hid, 0)); for (guint i = 1; i < a.hid->len; i++) g_ptr_array_add(p, g_strdup(g_ptr_array_index(a.hid, i))); char *full = disk_at(p); LLast l; how = r && disk_list(full, find_none, NULL, &l, &e) ? AR_OK : AR_NONE;
+			if (how != AR_OK && e && strstr(e, "not a place")) j->err = g_strdup(HID_SECRET); g_ptr_array_unref(j->p); j->p = p; g_free(e); g_free(full); g_free(top); g_free(d); }
+		g_free(r); }
+	addr_free(&a); return how;
+}
+static void ajob_free(AJob *j) { g_free(j->raw); g_free(j->t); g_free(j->err); g_free(j->why); g_ptr_array_unref(j->base); if (j->p) g_ptr_array_unref(j->p); g_free(j); }
+static int AD_WAIT;   /* (one is being looked for) */
+static gboolean ad_done(gpointer d)
+{
+	AJob *j = d; if (j->gen != AD_GEN) { ajob_free(j); return G_SOURCE_REMOVE; } AD_WAIT = 0; if (j->go != GEN || !F) { ajob_free(j); return G_SOURCE_REMOVE; }   /* (somewhere else was gone to meanwhile, or it was let go) */
+	const int mine = AD_ON && AD_N == j->n && !strcmp(gtk_entry_get_text(GTK_ENTRY(AD)), j->raw);
+	if (j->how == AR_NONE) { if (j->why) say(1, "%s: %s.", j->why, j->err); else say(1, "%s", rui_tr(j->err ? j->err : "That folder does not exist.")); if (mine && !j->hid) ad_put(); else if (mine) { FOC = FO_LIST; ad_close(); } }   /* (one with a hidden folder in it is looked for with the box closed, in the page) */
+	else { if (mine) { FOC = FO_LIST; ad_close(); }
+		if (j->how == AR_NET) { Path *h = path_home(NULL); page_at(h); g_ptr_array_unref(h); say(0, "%s", rui_tr("Type it in the File Explorer window that opens now: shares are opened there.")); }
+		else if (j->how == AR_PAGE) { page_at(j->p); say(0, "%s", rui_tr("Other accounts\342\200\231 folders are opened in the File Explorer window that opens now.")); }
+		else { if (path_eq(j->p, F->path)) sel_clear(); go(j->p, 1); } }
+	ajob_free(j); redraw(); return G_SOURCE_REMOVE;
+}
+static gpointer ad_run(gpointer d) { AJob *j = d; j->how = ad_find(j); g_idle_add(ad_done, j); return NULL; }
+static gboolean ad_slow(gpointer g) { if (GPOINTER_TO_UINT(g) == AD_GEN && AD_WAIT) { say(0, "%s", rui_tr("Reading…")); if (AD_ON && AD_WAIT == (int)AD_N) { FOC = FO_LIST; ad_close(); } } return G_SOURCE_REMOVE; }
+static void ad_enter(void)
+{
+	const char *raw = gtk_entry_get_text(GTK_ENTRY(AD)); if (!strcmp(raw, AD_AT)) { FOC = FO_LIST; ad_close(); sel_clear(); go(F->path, 0); return; }   /* (as it was: the folder shown, read again, whatever is in its name) */
+	AJob *j = g_new0(AJob, 1); j->gen = ++AD_GEN; j->go = GEN; j->n = AD_N; j->raw = g_strdup(raw); j->t = addr_clean(raw); j->base = apart(F->path) ? UNDER ? path_dup(UNDER) : path_home(NULL) : path_dup(F->path); j->hidden = HIDDEN; AD_WAIT = (int)AD_N;
+	g_timeout_add(400, ad_slow, GUINT_TO_POINTER(j->gen)); g_thread_unref(g_thread_new("address", ad_run, j));
+}
+static gboolean key(GtkWidget *w, GdkEventKey *e, gpointer d); static guint key_plain(guint k);
+static int ad_asked(guint k, guint st) { const int c = st & GDK_CONTROL_MASK, sh = st & GDK_SHIFT_MASK, alt = st & GDK_MOD1_MASK; return (c && !alt && !sh && (k == GDK_KEY_l || k == GDK_KEY_L)) || (alt && !c && (k == GDK_KEY_d || k == GDK_KEY_D)) || (k == GDK_KEY_F4 && !c && !alt && !sh); }
+static gboolean ad_key(GtkWidget *w, GdkEventKey *e, gpointer d)   /* (what is not the box's own: the window's keys, which work in it as in the page's) */
+{
+	(void)d; const guint k = key_plain(e->keyval); const int c = e->state & GDK_CONTROL_MASK, sh = e->state & GDK_SHIFT_MASK, alt = e->state & GDK_MOD1_MASK, again = ad_asked(k, e->state), out = k == GDK_KEY_Escape || k == GDK_KEY_Tab || (k == GDK_KEY_F6 && !sh && !c && !alt), in = k == GDK_KEY_Return || k == GDK_KEY_ISO_Enter;
+	const int win = (alt && !c && (k == GDK_KEY_Left || k == GDK_KEY_Right || k == GDK_KEY_Up)) || (c && !alt && !sh && (k == GDK_KEY_h || k == GDK_KEY_H || k == GDK_KEY_w || k == GDK_KEY_W)); if (!again && !out && !in && !win) return FALSE;
+	if (gtk_entry_im_context_filter_keypress(GTK_ENTRY(w), e)) return TRUE;   /* (a word being written with an input method takes Enter and Escape first) */
+	if (again) ad_edit(); else if (in) ad_enter(); else if (win) return key(DA, e, NULL); else if (!(k == GDK_KEY_Tab && (c || alt))) { AD_GEN++; AD_WAIT = 0; FOC = FO_LIST; ad_close(); }
+	return TRUE;
+}
+static gboolean ad_edit_soon(gpointer d) { (void)d; ad_edit(); return G_SOURCE_REMOVE; }
+static void ad_pick(int i, void *d)
+{
+	(void)d; if (i == 1) g_idle_add(ad_edit_soon, NULL); if (i || !F) return; char *t = ad_text(); GtkClipboard *c = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD); gtk_clipboard_set_text(c, t, -1); gtk_clipboard_store(c); g_free(t); say(0, "%s", rui_tr("The address was copied."));
+}
+static void ad_menu(int x, int y) { RuiMenuItem m[2] = { { .label = "Copy the address", .icon = "📋" }, { .label = "Edit the address", .icon = "✏", .key = "Ctrl+L" } }; rui_menu(DA, x, y, NULL, m, 2, ad_pick, NULL); redraw(); }
 /* another size of the icons: what was at the top stays there; kept where the page keeps it */
 static void ico_to(int i)
 {
@@ -1438,6 +1542,7 @@ static void act(Hit *h, GdkEventButton *e)
 	case H_MORE: more_menu(h); break;
 	case H_CHEV: case H_DOTS: crumb_list(h); break;
 	case H_UP: go_up(); break;
+	case H_ADDR: ad_edit(); break;
 	case H_CRUMB: if (h->i < (int)WAY->len) { Path *p = path_dup(g_ptr_array_index(WAY, h->i)); if (!F || !path_eq(p, F->path)) go(p, 1); g_ptr_array_unref(p); } break;
 	case H_SIZE: SIZE_H = *h; DRAG = 3; ico_at(e->x, h); break;
 	case H_TH: sort_to(h->i, SK == h->i ? -SD : h->i == 1 || h->i == 3 ? -1 : 1); break;
@@ -1457,6 +1562,7 @@ static gboolean press(GtkWidget *w, GdkEventButton *e, gpointer d)
 	(void)d; if (e->type == GDK_BUTTON_PRESS) DOWN = g_get_monotonic_time(); gtk_widget_grab_focus(w); used(); Hit *q = hit_at(e->x, e->y); if (!q) return TRUE; Hit h = *q;   /* (a copy: a redraw makes the list again) */
 	if (e->button == 8 && e->type == GDK_BUTTON_PRESS) step(BACK, FWD); else if (e->button == 9 && e->type == GDK_BUTTON_PRESS) step(FWD, BACK);
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_SIDE) { SItem *s = g_ptr_array_index(SI, h.i); if (s->fav) fav_menu(s, e->x_root, e->y_root); return TRUE; }
+	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && F && (h.k == H_ADDR || h.k == H_CRUMB || h.k == H_CHEV || h.k == H_DOTS)) { ad_menu(e->x_root, e->y_root); return TRUE; }
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_GRP) { grp_menu(e->x_root, e->y_root); return TRUE; }
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && F && (h.k == H_PANE || h.k == H_TH || h.k == H_COLH)) { FOC = FO_LIST; sel_new(); empty_menu(e->x_root, e->y_root); return TRUE; }
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_ROW && RE(h.i)->hid && RE(h.i)->bad) { why_menu(RE(h.i), e->x_root, e->y_root); return TRUE; }
@@ -1470,7 +1576,7 @@ static gboolean release(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w; 
 static gboolean motion(GtkWidget *w, GdkEventMotion *e, gpointer d)
 {
 	(void)d; if (DRAG == 3) { ico_at(e->x, &SIZE_H); return TRUE; } if (DRAG == 4) { col_drag(e->x); return TRUE; } if (DRAG == 5) { double len, tl = PW - 2 * SBW; thumb(PW, PW, WIDE, 0, &len); if (tl > len) SX = fmax(0, fmin(WIDE - PW, DRAG_V + (e->x - DRAG_Y) * (WIDE - PW) / (tl - len))); redraw(); return TRUE; } if (DRAG) { int side = DRAG == 2; double H = side ? SIDE_V : PH, all = side ? SIDE_H : ALLH, len, tl = H - 2 * SBW; thumb(H, H, all, 0, &len); if (tl > len) *(side ? &SSY : &SY) = fmax(0, fmin(all - H, DRAG_V + (e->y - DRAG_Y) * (all - H) / (tl - len))); redraw(); return TRUE; }
-	Hit *h = hit_at(e->x, e->y); int k = h ? h->k : -1, i = h ? h->i : -1; if (k != HK || i != HI) { if ((k == H_COLH) != (HK == H_COLH)) { GdkCursor *q = k == H_COLH ? gdk_cursor_new_from_name(gtk_widget_get_display(w), "col-resize") : NULL; gdk_window_set_cursor(gtk_widget_get_window(w), q); if (q) g_object_unref(q); } HK = k; HI = i; redraw(); } return TRUE;
+	Hit *h = hit_at(e->x, e->y); int k = h ? h->k : -1, i = h ? h->i : -1; if (k != HK || i != HI) { if ((k == H_COLH) != (HK == H_COLH) || (k == H_ADDR) != (HK == H_ADDR)) { GdkCursor *q = k == H_COLH || k == H_ADDR ? gdk_cursor_new_from_name(gtk_widget_get_display(w), k == H_ADDR ? "text" : "col-resize") : NULL; gdk_window_set_cursor(gtk_widget_get_window(w), q); if (q) g_object_unref(q); } HK = k; HI = i; redraw(); } return TRUE;
 }
 static gboolean leave(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)w; (void)e; (void)d; HK = HI = -1; redraw(); return FALSE; }
 static gboolean wheel(GtkWidget *w, GdkEventScroll *e, gpointer d)
@@ -1506,6 +1612,7 @@ static gboolean key(GtkWidget *w, GdkEventKey *e, gpointer d)
 	/* ---- the whole window's (xkeys165.js win) */
 	if (alt && !c && k == GDK_KEY_Left) step(BACK, FWD); else if (alt && !c && k == GDK_KEY_Right) step(FWD, BACK); else if (alt && !c && k == GDK_KEY_Up) go_up();
 	else if (!F) return FALSE;
+	else if (ad_asked(k, e->state)) ad_edit();
 	else if (c && !alt && !sh && (k == GDK_KEY_w || k == GDK_KEY_W)) gtk_main_quit();   /* (the last tab's close is the window's) */
 	else if (k == GDK_KEY_F6 && !c && !alt && !sh) { if (FOC == FO_SIDE) FOC = FO_LIST; else side_in(); }   /* (Shift+F6 goes on to the desktop and the taskbar: the shell's) */
 	else if (k == GDK_KEY_Tab && !c && !alt) {   /* (the places, the list, its columns' headings, its groups' headings, and round again) */
@@ -1573,11 +1680,11 @@ static int oldc_is(void) { OldC o = { 0, 0 }; int more, code; char *t; int ok = 
 /* (a button without its word says it under the pointer) */
 static gboolean tip(GtkWidget *w, gint x, gint y, gboolean kb, GtkTooltip *t, gpointer d)
 {
-	(void)w; (void)kb; (void)d; Hit *h = hit_at(x, y); char *s = NULL; if (h && h->k == H_ROW && F && h->i < RN && RE(h->i)->bad) s = g_strdup(rui_tr((RE(h->i)->hid ? HID_WHY : DISK_WHY)[RE(h->i)->bad])); else if (h && h->k == H_ROW && F && h->i < RN && RE(h->i)->to && RE(h->i)->hid) s = hid_leads(RE(h->i)); else if (h && h->k == H_MORE) s = g_strdup(rui_tr("More commands")); else if (h && h->k == H_SIZE) s = g_strdup(rui_tr("Icon size")); else if (h && h->k == H_CMD && strcmp(CMDS[h->i].k, "sod")) { char *b = tr_btn(CMDS[h->i].t), *sp = strchr(b, ' '); const char *key = NULL; for (guint q = 0; q < G_N_ELEMENTS(BKEYS); q++) if (!strcmp(BKEYS[q].k, CMDS[h->i].k)) key = BKEYS[q].t; s = key ? g_strdup_printf("%s (%s)", sp ? sp + 1 : b, key) : g_strdup(sp ? sp + 1 : b); g_free(b); }
+	(void)w; (void)kb; (void)d; Hit *h = hit_at(x, y); char *s = NULL; if (h && h->k == H_ROW && F && h->i < RN && RE(h->i)->bad) s = g_strdup(rui_tr((RE(h->i)->hid ? HID_WHY : DISK_WHY)[RE(h->i)->bad])); else if (h && h->k == H_ROW && F && h->i < RN && RE(h->i)->to && RE(h->i)->hid) s = hid_leads(RE(h->i)); else if (h && h->k == H_ADDR) s = g_strdup(rui_tr(AD_TIP)); else if (h && h->k == H_CRUMB) s = shown(crumb_name(h->i)); else if (h && h->k == H_DOTS) s = g_strdup(rui_tr(AD_WAY)); else if (h && h->k == H_CHEV) { char *n = shown(crumb_name(h->i)); s = g_strdup_printf("Folders in “%s”", n); g_free(n); } else if (h && h->k == H_MORE) s = g_strdup(rui_tr("More commands")); else if (h && h->k == H_SIZE) s = g_strdup(rui_tr("Icon size")); else if (h && h->k == H_CMD && strcmp(CMDS[h->i].k, "sod")) { char *b = tr_btn(CMDS[h->i].t), *sp = strchr(b, ' '); const char *key = NULL; for (guint q = 0; q < G_N_ELEMENTS(BKEYS); q++) if (!strcmp(BKEYS[q].k, CMDS[h->i].k)) key = BKEYS[q].t; s = key ? g_strdup_printf("%s (%s)", sp ? sp + 1 : b, key) : g_strdup(sp ? sp + 1 : b); g_free(b); }
 	if (!s) return FALSE; GdkRectangle r = { (int)h->x, (int)h->y, (int)h->w, (int)h->h }; gtk_tooltip_set_text(t, s); gtk_tooltip_set_tip_area(t, &r); g_free(s); return TRUE;
 }
 static gboolean focus_in(GtkWidget *w, GdkEventFocus *e, gpointer d) { (void)w; (void)e; (void)d; used(); return FALSE; }
-static void restyle(void *d) { (void)d; view_reset(); side_make(); redraw(); }
+static void restyle(void *d) { (void)d; if (AD_ON) ad_style(); view_reset(); side_make(); redraw(); }
 
 int main(int argc, char **argv)
 {
@@ -1602,7 +1709,8 @@ int main(int argc, char **argv)
 	gtk_widget_add_events(DA, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK | GDK_KEY_PRESS_MASK);
 	g_signal_connect(DA, "draw", G_CALLBACK(draw), NULL); g_signal_connect(DA, "button-press-event", G_CALLBACK(press), NULL); g_signal_connect(DA, "button-release-event", G_CALLBACK(release), NULL); g_signal_connect(DA, "motion-notify-event", G_CALLBACK(motion), NULL);
 	g_signal_connect(DA, "leave-notify-event", G_CALLBACK(leave), NULL); g_signal_connect(DA, "scroll-event", G_CALLBACK(wheel), NULL); g_signal_connect(DA, "key-press-event", G_CALLBACK(key), NULL); g_signal_connect(DA, "focus-in-event", G_CALLBACK(focus_in), NULL); gtk_widget_set_has_tooltip(DA, TRUE); g_signal_connect(DA, "query-tooltip", G_CALLBACK(tip), NULL);
-	gtk_box_pack_start(GTK_BOX(W->body), DA, TRUE, TRUE, 0); g_signal_connect(W->win, "destroy", G_CALLBACK(gtk_main_quit), NULL); rui_on_settings(restyle, NULL); gtk_widget_show_all(W->win); gtk_widget_grab_focus(DA);
+	{ GtkWidget *ov = gtk_overlay_new(); gtk_container_add(GTK_CONTAINER(ov), DA); AD = rui_entry(NULL); gtk_entry_set_has_frame(GTK_ENTRY(AD), FALSE); gtk_overlay_add_overlay(GTK_OVERLAY(ov), AD); gtk_widget_set_no_show_all(AD, TRUE); g_signal_connect(ov, "get-child-position", G_CALLBACK(ad_where), NULL);
+	  g_signal_connect(AD, "key-press-event", G_CALLBACK(ad_key), NULL); g_signal_connect(AD, "focus-out-event", G_CALLBACK(ad_out), NULL); g_signal_connect(AD, "notify::cursor-position", G_CALLBACK(state_soon), NULL); g_signal_connect(AD, "changed", G_CALLBACK(state_soon), NULL); gtk_box_pack_start(GTK_BOX(W->body), ov, TRUE, TRUE, 0); } g_signal_connect(W->win, "destroy", G_CALLBACK(gtk_main_quit), NULL); rui_on_settings(restyle, NULL); gtk_widget_show_all(W->win); gtk_widget_grab_focus(DA);
 	rui_colour_vision(W, 0); rui_shell_lines(shell_line);
 	Path *p = at ? path_of(at) : path_home(NULL); go(p, 0); g_ptr_array_unref(p); g_free(at); side_read(); gtk_main(); return 0;
 }

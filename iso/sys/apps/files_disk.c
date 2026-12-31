@@ -76,12 +76,14 @@ out:	g_string_free(j.s, TRUE); g_string_free(nm, TRUE); g_string_free(bad, TRUE)
 #define PN(p, i) ((char *)g_ptr_array_index(p, i))
 #define HIDP "\1hidden"
 #define LINKP "\1link"
+#define TYPEDP "\1typed"
 int is_disk(Path *p) { return p->len >= 4 && *PN(p, 0) == 1; }
 int is_hidp(Path *p) { return is_disk(p) && !strcmp(PN(p, 0), HIDP); }
+int is_typed(Path *p) { return is_disk(p) && !strcmp(PN(p, 0), TYPEDP); }
 Path *disk_new(int hidden, Path *from, const char *root, const char *label)
 {
 	Path *o = g_ptr_array_new_with_free_func(g_free); GString *s = g_string_new(NULL); for (guint i = 0; i < from->len; i++) { if (i) g_string_append_c(s, '/'); g_string_append(s, PN(from, i)); }
-	g_ptr_array_add(o, g_strdup(hidden ? HIDP : LINKP)); g_ptr_array_add(o, g_string_free(s, FALSE)); g_ptr_array_add(o, g_strdup(root)); g_ptr_array_add(o, g_strdup(label)); return o;
+	g_ptr_array_add(o, g_strdup(hidden == 2 ? TYPEDP : hidden ? HIDP : LINKP)); g_ptr_array_add(o, g_string_free(s, FALSE)); g_ptr_array_add(o, g_strdup(root)); g_ptr_array_add(o, g_strdup(label)); return o;
 }
 Path *disk_from(Path *p) { Path *o = g_ptr_array_new_with_free_func(g_free); char **v = g_strsplit(PN(p, 1), "/", -1); for (int i = 0; v[i]; i++) g_ptr_array_add(o, v[i]); g_free(v); return o; }
 char *disk_at(Path *p) { GString *s = g_string_new(PN(p, 2)); for (guint i = 4; i < p->len; i++) { if (!s->len || s->str[s->len - 1] != '/') g_string_append_c(s, '/'); g_string_append(s, PN(p, i)); } return g_string_free(s, FALSE); }
