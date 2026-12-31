@@ -13,6 +13,9 @@
  * where): right behind that window of the desktop's, which has a hole for each. The magnifier is the finished picture drawn larger round the
  * pointer (comp_magnify), so what may not be seen while locked is not in it either.
  * The rule for the lock: from comp_lock() on, a window that is not on the desktop's list is never painted, whatever lies where.
+ * The programs are not told that a compositor is here (the selection _NET_WM_CM_S0): Chromium would make every window 32 bits deep, and a full-screen one could not be drawn
+ * straight any more (docs/compositor-1.6.5.md, 11 and 27). A program's window of 32 bits has a frame of 32 bits (comp_deep), so the X server keeps one picture of both; it is painted as
+ * without a compositor all the same: nothing of the desktop is seen through it.
  * No picture is ever read: the X server is told what to draw from what. Nothing here takes a message from another program, and of the
  * others' windows only sizes, shapes and the order are looked at.
  * libxcb is looked up when the compositor starts (it is loaded already: Xlib's own), and the few requests of Composite, Damage, Fixes, Shape
@@ -22,7 +25,7 @@
 #define NC_NAMES
 static void comp_lock(void); static void comp_drawn(void); static void comp_unlock(void); static void comp_listed(void); static int comp_hid(Window w); static void comp_full(void);
 static int comp_pop(GtkWidget *w, int over); static int comp_see(GtkWidget *w); static void comp_swap(void);
-static int comp_shading(void); static void comp_shades(void); static int comp_mags(void); static void comp_magnify(void);
+static int comp_shading(void); static void comp_shades(void); static Visual *comp_deep(const XWindowAttributes *wa); static int comp_mags(void); static void comp_magnify(void);
 typedef struct { double x, y, w, h, s, r; unsigned win; int zero; } NcThumb;   /* a window's picture made small (comp_thumbs): its place on the screen, its scale; r: how round its corners are, where it lies over another's */
 static void comp_thumbs(int k, GtkWidget *w, int solid, const double in[4], int n, const NcThumb *t); static int comp_thumbed(int k, Window f);
 #else
@@ -58,7 +61,7 @@ typedef struct { uint32_t win; int x, y, w, h; } NcFull;   /* (and its monitor) 
    reaches, how far it is moved down, how dark it is; the window's edge: its width and colour */
 typedef struct { double r, sigma, a, c[3]; int pad, dy, bw, zero; } NcLook;   /* (zero: nothing between the fields, as two are compared byte for byte) */
 typedef struct { int x, y, w, h; } NcBox;
-typedef struct { NcLook look; NcBox mon[3]; int n, zero; uint32_t win[NC_SHADES]; uint8_t f[NC_SHADES]; } NcShades;   /* f: 1 a shadow, 2 round corners, and 4 times its monitor */
+typedef struct { NcLook look; NcBox mon[3]; int n, zero; uint32_t win[NC_SHADES]; uint8_t f[NC_SHADES]; } NcShades;   /* f: 1 a shadow, 2 round corners, 4 times its monitor, and 16: a frame (every one; a full-screen one's is that alone) */
 /* the small pictures behind one window of the desktop's own, bottom first; in: none reaches out of this; solid: with them it hides all that is behind it */
 typedef struct { NcBox in; uint32_t win; int n, solid, zero; NcThumb t[NC_THUMBS]; } NcThumbs;
 typedef struct { double z; NcBox in; } NcMag;   /* the magnifier: how many times larger (0: off), and on which part of the screen */
@@ -115,9 +118,11 @@ static void comp_shaded(NcShades *o)
 	cairo_surface_t *t = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1); cairo_t *cr = cairo_create(t); srca(cr, e); cairo_paint(cr); cairo_destroy(cr); cb_filter(t);   /* (the edge's colour as frame_surface has it: the colour vision's setting too) */
 	cairo_surface_flush(t); const unsigned char *d = cairo_image_surface_get_data(t); o->look = (NcLook){ tw_rad() * Z, 14 * Z, .28, { d[2] / 255.0, d[1] / 255.0, d[0] / 255.0 }, (int)lround(40 * Z), (int)lround(10 * Z), BW, 0 }; cairo_surface_destroy(t);
 	for (int k = 0; k < 3; k++) o->mon[k] = NMON > 1 && k < NMON ? (NcBox){ MON[k].x - MON[0].x, MON[k].y - MON[0].y, MON[k].w, MON[k].h } : (NcBox){ 0, 0, SW, SH };
-	for (GList *l = CLIENTS; l && o->n < NC_SHADES; l = l->next) { Client *c = l->data; if (c->full) continue; o->win[o->n] = (uint32_t)c->frame; o->f[o->n++] = (uint8_t)((c->trans ? 2 : 3) | mon_k(c) << 2); }
+	for (GList *l = CLIENTS; l && o->n < NC_SHADES; l = l->next) { Client *c = l->data; o->win[o->n] = (uint32_t)c->frame; o->f[o->n++] = (uint8_t)((c->full ? 0 : c->trans ? 2 : 3) | mon_k(c) << 2 | 16); }
 }
 static int comp_shading(void) { return CS_ON; }
+/* a program's window of 32 bits (GTK 4's, a see-through terminal's): its frame is made of the same kind, or the X server would keep a second picture of it inside the frame's. NULL: as every other */
+static Visual *comp_deep(const XWindowAttributes *wa) { return CS_ON && CG_SH->took && wa->depth == 32 && wa->class == InputOutput ? wa->visual : NULL; }
 static void comp_say(void)
 {
 	if (!NC || !(CS_ON || NC_GO)) return; NC_NF = comp_fulls(NC_F); comp_shaded(&NC_SH);   /* (off: nothing is looked at; comp_ready() says it all) */
@@ -273,7 +278,7 @@ static int nc_load(void)
 	return 0;
 }
 static xcb_connection_t *C; static xcb_screen_t *CSC; static xcb_window_t CROOT, NOV;
-static xcb_extension_t X_COMP = { "Composite", 0 }, X_DMG = { "DAMAGE", 0 }, X_FIX = { "XFIXES", 0 }, X_SHP = { "SHAPE", 0 }, X_PRE = { "Present", 0 }, X_INP = { "XInputExtension", 0 };
+static xcb_extension_t X_COMP = { "Composite", 0 }, X_DMG = { "DAMAGE", 0 }, X_FIX = { "XFIXES", 0 }, X_SHP = { "SHAPE", 0 }, X_PRE = { "Present", 0 }, X_INP = { "XInputExtension", 0 }, X_REN = { "RENDER", 0 };
 /* one request of an extension: its number and what follows the first four bytes (numbers of 32 bits; the protocols' own layouts) */
 static unsigned nc_req(xcb_extension_t *x, int op, int reply, int flags, const void *b, size_t n)
 {
@@ -296,10 +301,20 @@ static xcb_visualtype_t *nc_visual(xcb_visualid_t v)
 		for (xcb_visualtype_iterator_t i = p_xcb_depth_visuals_iterator(d.data); i.rem; p_xcb_visualtype_next(&i)) if (i.data->visual_id == v) return i.data;
 	return NULL;
 }
+/* 32 bits a point, and none of them see-through: how the picture of a desktop's frame of 32 bits is read, whatever its program says there. Render's own format; ID 0: the X server has none */
+static xcb_render_pictforminfo_t NSOLID;
+static void nc_solid_format(void)
+{
+	const xcb_query_extension_reply_t *x = p_xcb_get_extension_data(C, &X_REN); if (!x || !x->present) return;
+	uint32_t *r = nc_reply(nc_req(&X_REN, XCB_RENDER_QUERY_PICT_FORMATS, 1, 0, NULL, 0)); if (!r) return; xcb_visualtype_t *v = nc_visual(CSC->root_visual); const xcb_render_pictforminfo_t *f = (const void *)(r + 8);
+	for (uint32_t i = 0; v && i < r[2] && (i + 1) * sizeof *f <= r[1] * 4ul; i++) { const xcb_render_directformat_t *d = &f[i].direct; if (f[i].type == XCB_RENDER_PICT_TYPE_DIRECT && f[i].depth == 32 && !d->alpha_mask
+		&& (uint32_t)d->red_mask << d->red_shift == v->red_mask && (uint32_t)d->green_mask << d->green_shift == v->green_mask && (uint32_t)d->blue_mask << d->blue_shift == v->blue_mask) { NSOLID = f[i]; break; } }
+	free(r);
+}
 
 /* ------------------------------------------------------------------ the windows, in the X server's own order */
-typedef struct NcWin { xcb_window_t id; int x, y, w, h, bw; unsigned map : 1, known : 1, draws : 1, argb : 1, hurt : 1, shape_old : 1, none : 1, direct : 1, want : 1, blank : 1; xcb_visualid_t vis; uint32_t dmg; xcb_pixmap_t pix;
-	cairo_surface_t *cs; cairo_region_t *shape; struct NcWin *up, *down; unsigned rq[3]; int sh; } NcWin;   /* (known: its kind asked for; draws: it has a picture; none: it could not be had; direct: full screen, drawn by the X server; blank: see-through, shown again, and nothing drawn in it yet; sh: its shadow and corners, as in NcShades) */
+typedef struct NcWin { xcb_window_t id; int x, y, w, h, bw; unsigned map : 1, known : 1, draws : 1, deep : 1, argb : 1, hurt : 1, shape_old : 1, none : 1, direct : 1, want : 1, blank : 1; xcb_visualid_t vis; uint32_t dmg; xcb_pixmap_t pix;
+	cairo_surface_t *cs; cairo_region_t *shape; struct NcWin *up, *down; unsigned rq[3]; int sh; } NcWin;   /* (known: its kind asked for; draws: it has a picture; deep: of 32 bits; argb: see-through, as such windows are but for the desktop's frames; none: it could not be had; direct: full screen, drawn by the X server; blank: see-through, shown again, and nothing drawn in it yet; sh: its shadow and corners, as in NcShades) */
 static NcWin *NBOT, *NTOP; static int NW, NH, NLOCK, NLN, NPEND, NTIMER, NNEW; static uint32_t NLW[NC_LIST], NSEEN, NSERIAL; static xcb_pixmap_t BACK; static cairo_surface_t *BCS;
 static xcb_gcontext_t NGC; static cairo_region_t *DIRT; static uint8_t EV_DMG, EV_SHP, OP_PRE, OP_INP; static int NSTAT = -1; static unsigned NPAINTS, NBUFS, NFELL, NLATE, NEMPTY;   /* (the tests' view: with RUDOLF_NATIVE_STATE only) */
 static NcFull NFW[NC_FULL]; static uint32_t NOW[NC_OVER]; static int NFN, NON, NDIR; static unsigned NSWITCH; static cairo_region_t *NVIS;   /* (NVIS: what of the overlay is there; NULL: all of it) */
@@ -325,7 +340,7 @@ static cairo_region_t *nc_corners(const NcWin *p, int k) { cairo_region_t *g = c
 /* where its shadow falls, on its own monitor; NULL: it has none */
 static cairo_region_t *nc_shadow(const NcWin *p)
 {
-	const NcLook *k = &NSH.look; if (!(p->sh & 1) || p->argb || p->w < 1 || p->h < 1 || !nc_whole_win(p)) return NULL; const NcBox *b = &NSH.mon[(p->sh >> 2) % 3];
+	const NcLook *k = &NSH.look; if (!(p->sh & 1) || p->argb || p->w < 1 || p->h < 1 || !nc_whole_win(p)) return NULL; const NcBox *b = &NSH.mon[(p->sh >> 2 & 3) % 3];
 	cairo_rectangle_int_t r = { p->x - k->pad, p->y - k->pad + k->dy, p->w + 2 * k->pad, p->h + 2 * k->pad }, m = { b->x, b->y, b->w, b->h }; cairo_region_t *g = cairo_region_create_rectangle(&r); cairo_region_intersect_rectangle(g, &m); return g;
 }
 /* what of it hides all that is behind: nothing of a see-through one, not the corners of a round one */
@@ -352,6 +367,7 @@ static void nc_dirt(const NcWin *p)
 static void nc_dirt_all(void) { cairo_rectangle_int_t r = { 0, 0, NW, NH }; cairo_region_union_rectangle(DIRT, &r); }
 static void nc_clean(void) { cairo_region_destroy(DIRT); DIRT = cairo_region_create(); }
 static void nc_let_go(NcWin *p) { if (p->cs) { cairo_surface_finish(p->cs); cairo_surface_destroy(p->cs); p->cs = NULL; } if (p->pix) { p_xcb_free_pixmap(C, p->pix); p->pix = 0; } p->none = 0; }
+static void nc_kind(NcWin *p) { unsigned a = p->deep && !(p->sh & 16); if (a == p->argb) return; p->argb = a; p->blank = 0; nc_let_go(p); NNEW = 1; }   /* (see-through or not, as it is and as the desktop says: its picture is read another way) */
 static void nc_out(NcWin *p) { if (p->down) p->down->up = p->up; else NBOT = p->up; if (p->up) p->up->down = p->down; else NTOP = p->down; p->up = p->down = NULL; }
 static void nc_above(NcWin *p, NcWin *s) { p->down = s; p->up = s ? s->up : NBOT; if (p->up) p->up->down = p; else NTOP = p; if (s) s->up = p; else NBOT = p; }
 static NcWin *nc_new(xcb_window_t w) { if (w == NOV || nc_find(w)) return NULL; NcWin *p = calloc(1, sizeof *p); if (!p) _exit(CG_X_MEMORY); p->id = w; p->sh = nc_flag(w); nc_above(p, NTOP); return p; }
@@ -366,7 +382,7 @@ static void nc_learn(void)
 	for (NcWin *p = NBOT; p; p = p->up) if (p->map && !p->known) { any = 1; p->rq[0] = p_xcb_get_window_attributes(C, p->id).sequence; p->rq[1] = p_xcb_get_geometry(C, p->id).sequence; }
 	if (any) for (NcWin *p = NBOT; p; p = p->up) if (p->map && !p->known) {
 		xcb_get_window_attributes_reply_t *a = p_xcb_get_window_attributes_reply(C, (xcb_get_window_attributes_cookie_t){ p->rq[0] }, NULL); xcb_get_geometry_reply_t *g = p_xcb_get_geometry_reply(C, (xcb_get_geometry_cookie_t){ p->rq[1] }, NULL);
-		p->known = 1; if (a && g && a->_class == XCB_WINDOW_CLASS_INPUT_OUTPUT) { p->draws = 1; p->vis = a->visual; p->argb = g->depth == 32; p->shape_old = 1; nc_watch(p); NC_REQ(X_SHP, 6, p->id, 1); } free(a); free(g); }
+		p->known = 1; if (a && g && a->_class == XCB_WINDOW_CLASS_INPUT_OUTPUT) { p->draws = 1; p->vis = a->visual; p->deep = g->depth == 32; nc_kind(p); p->shape_old = 1; nc_watch(p); NC_REQ(X_SHP, 6, p->id, 1); } free(a); free(g); }
 	any = 0; for (NcWin *p = NBOT; p; p = p->up) if (p->map && p->draws && p->shape_old) { any = 1; p->rq[0] = NC_ASK(X_SHP, 5, p->id); p->rq[1] = NC_ASK(X_SHP, 8, p->id, 0); }
 	if (any) for (NcWin *p = NBOT; p; p = p->up) if (p->map && p->draws && p->shape_old) {
 		uint8_t *e = (uint8_t *)nc_reply(p->rq[0]); uint32_t *r = nc_reply(p->rq[1]); p->shape_old = 0; if (p->shape) { cairo_region_destroy(p->shape); p->shape = NULL; }
@@ -375,7 +391,7 @@ static void nc_learn(void)
 		free(e); free(r); nc_dirt(p); }
 	any = 0; for (NcWin *p = NBOT; p; p = p->up) if (p->map && p->draws && !p->pix && !p->none && !p->direct && nc_may(p)) { any = 1; p->pix = p_xcb_generate_id(C); p->rq[2] = nc_req(&X_COMP, 6, 0, XCB_REQUEST_CHECKED, (const uint32_t[]){ p->id, p->pix }, 8); }
 	if (any) for (NcWin *p = NBOT; p; p = p->up) if (p->map && p->draws && p->pix && !p->cs) {
-		int bad = 0; nc_void_err(p->rq[2], &bad); xcb_visualtype_t *v = bad ? NULL : nc_visual(p->vis); if (v) p->cs = cairo_xcb_surface_create(C, p->pix, v, p->w + 2 * p->bw, p->h + 2 * p->bw);
+		int bad = 0; nc_void_err(p->rq[2], &bad); xcb_visualtype_t *v = bad ? NULL : nc_visual(p->vis); int w = p->w + 2 * p->bw, h = p->h + 2 * p->bw; if (v) p->cs = p->deep && !p->argb && NSOLID.id ? cairo_xcb_surface_create_with_xrender_format(C, CSC, p->pix, &NSOLID, w, h) : cairo_xcb_surface_create(C, p->pix, v, w, h);
 		if (!p->cs || cairo_surface_status(p->cs)) { if (bad) p->pix = 0; nc_let_go(p); p->none = 1; } }   /* (gone or hidden meanwhile: its event is on the way) */
 }
 /* ---- when to paint (docs/plan-1.6.5.md Part 6, item 2; docs/latency-1.6.5.md). What a key or a click changes comes in several steps, some ms apart. Painted at the first,
@@ -647,7 +663,7 @@ static void nc_shades(const NcShades *n)
 	if (!memcmp(n, &NSH, sizeof *n)) return; int look = memcmp(&n->look, &NSH.look, sizeof n->look) || memcmp(n->mon, NSH.mon, sizeof n->mon); if (look) { nc_dirt_all(); nc_look(); }
 	for (NcWin *p = NBOT; p; p = p->up) p->rq[1] = (unsigned)p->sh;
 	for (NcWin *p = NBOT; p; p = p->up) { int f = 0; for (int i = 0; i < n->n && !f; i++) if (n->win[i] == p->id) f = n->f[i]; if (f != p->sh) { nc_dirt(p); p->rq[1] = (unsigned)f; } }
-	NSH = *n; for (NcWin *p = NBOT; p; p = p->up) if (p->rq[1] != (unsigned)p->sh) { p->sh = (int)p->rq[1]; nc_dirt(p); }
+	NSH = *n; for (NcWin *p = NBOT; p; p = p->up) if (p->rq[1] != (unsigned)p->sh) { p->sh = (int)p->rq[1]; nc_kind(p); nc_dirt(p); }
 }
 /* the overview or a preview came, went or is another: what it covers is painted anew. With neither, nothing is kept for them */
 static void nc_thumbs_new(const NcThumbs *n)
@@ -690,7 +706,7 @@ static int comp_body(void)
 	xcb_intern_atom_reply_t *a = p_xcb_intern_atom_reply(C, p_xcb_intern_atom(C, 0, 13, "_NET_WM_CM_S0"), NULL);
 	xcb_get_selection_owner_reply_t *so = a ? p_xcb_get_selection_owner_reply(C, p_xcb_get_selection_owner(C, a->atom), NULL) : NULL; int other = so && so->owner; free(a); free(so);
 	if (other) { fprintf(stderr, "rudolf-native: compositor: another one is running\n"); return CG_X_REFUSED; }
-	DIRT = cairo_region_create(); NLEFT = cairo_region_create(); if (nc_back()) return CG_X_REFUSED;
+	nc_solid_format(); DIRT = cairo_region_create(); NLEFT = cairo_region_create(); if (nc_back()) return CG_X_REFUSED;
 	NGC = p_xcb_generate_id(C); p_xcb_create_gc(C, NGC, BACK, 0, NULL); uint32_t ev = XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY | XCB_EVENT_MASK_STRUCTURE_NOTIFY;
 	/* the screen taken with the X server held: nobody sees a moment without a picture */
 	cg_take(); nc_wait(); nc_said(); p_xcb_grab_server(C); int bad = 0; nc_void_err(nc_req(&X_COMP, 2, 0, XCB_REQUEST_CHECKED, (const uint32_t[]){ CROOT, 1 /* by hand: the X server draws them nowhere */ }, 8), &bad); if (bad) return CG_X_REFUSED;

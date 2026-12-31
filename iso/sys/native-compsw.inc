@@ -26,6 +26,7 @@ static void cs_set(JV *v); static void cs_state(GString *s); static void cs_earl
 #define comp_full() ((void)0)
 #define comp_shading() 0
 #define comp_shades() ((void)0)
+#define comp_deep(wa) NULL
 #define comp_mags() 0
 #define comp_magnify() ((void)0)
 #define comp_hid(w) 0

@@ -17,6 +17,8 @@ graphics driver in it, ends only the drawing. Sections 2, 9, 12, 13, 16 and 18 s
 
 **Changed 2026-12-30, with the magnifier (pull request 5, its last part):** sections 2, 3, 8, 9, 12, 14, 17 and 18 say what is built, section 26 how, and what was measured.
 
+**Changed 2026-12-31, with frames of 32 bits (pull request 6):** programs are **not** told that a compositor is here, which is the other way than was planned: measured, it would make full-screen video dearer (11, 18 and 27). Sections 3, 7, 11, 17 and 18 say what is built, section 27 how, and what was measured.
+
 **In one paragraph.** `iso/sys/native-comp.inc`, included by rudolf-native, runs **in a process of its own with a connection of its own to the X
 server** (forked by `compguard.h`, task CS's). It has the X server keep every top-level window's picture off the screen, and puts the screen together from them on Composite's overlay
 window: only where something changed that can be seen, at most once a refresh, and nothing at all when nothing changes. A full-screen window is left
@@ -28,7 +30,7 @@ Contents: [1 What was measured](#1-what-was-measured-for-this) · [2 The parts](
 [8 Full screen](#8-full-screen-windows-and-game-mode) · [9 The lock screen](#9-the-lock-screen-the-screen-saver-sleep) · [10 Pictures of the screen](#10-pictures-of-the-screen) ·
 [11 See-through windows](#11-see-through-windows-and-saying-that-a-compositor-is-here) · [12 The display's authorization](#12-the-displays-authorization) · [13 When it fails](#13-when-it-fails) ·
 [14 Today's copies](#14-what-each-of-todays-copies-becomes) · [15 Fade, Zoom, shadows](#15-what-fade-zoom-and-shadows-need) · [16 Threats](#16-threats-and-the-answer-to-each) ·
-[17 The pull requests](#17-the-pull-requests-in-order) · [18 For the owner to overrule](#18-choices-for-the-owner-to-overrule) · [19 Found on main](#19-found-on-main-on-the-way) · [20 Not known](#20-what-is-not-known-yet) · [21 The core as built](#21-the-core-as-it-was-built-2026-12-27) · [22 Full screen as built](#22-full-screen-windows-as-they-were-built-2026-12-28) · [23 The pop-ups as built](#23-the-pop-ups-as-they-were-built-2026-12-29) · [24 The shadows as built](#24-the-shadows-and-round-corners-as-they-were-built-2026-12-29) · [25 The overview as built](#25-the-overview-and-a-workspaces-preview-as-they-were-built-2026-12-30) · [26 The magnifier as built](#26-the-magnifier-as-it-was-built-2026-12-30)
+[17 The pull requests](#17-the-pull-requests-in-order) · [18 For the owner to overrule](#18-choices-for-the-owner-to-overrule) · [19 Found on main](#19-found-on-main-on-the-way) · [20 Not known](#20-what-is-not-known-yet) · [21 The core as built](#21-the-core-as-it-was-built-2026-12-27) · [22 Full screen as built](#22-full-screen-windows-as-they-were-built-2026-12-28) · [23 The pop-ups as built](#23-the-pop-ups-as-they-were-built-2026-12-29) · [24 The shadows as built](#24-the-shadows-and-round-corners-as-they-were-built-2026-12-29) · [25 The overview as built](#25-the-overview-and-a-workspaces-preview-as-they-were-built-2026-12-30) · [26 The magnifier as built](#26-the-magnifier-as-it-was-built-2026-12-30) · [27 Windows of 32 bits as built](#27-windows-of-32-bits-as-they-were-built-2026-12-31)
 
 ## 1. What was measured for this
 On a cloud machine with two processors, under Xvfb (no graphics card), 2026-12-26. The bench is on the branch `comp165-measure` (`iso/qt/host/compways/`; never to
@@ -76,7 +78,7 @@ be merged): `compways.c`, a compositor written each of the ways weighed here, ru
 one look at the tree with the server held. **An event that a program sent is passed over** (X marks those it did not make itself): otherwise any program could say that a window, the lock screen's too, had gone. `wm_restack` and `wm_focus` stay what decides it. A window raised after the overlay is there still lies under it (measured), and the overlay is not in the tree's
 list, so `top_client`, `x_on_top` and `comp_behind` see what they saw. A window whose size or shape changed gets its new picture at its event.
 
-A window opaque to its edge covers what is under it. Frames count as opaque but for the squares their rounded corners lie in (24); a window of 32 bits is never taken for opaque.
+A window opaque to its edge covers what is under it. Frames count as opaque but for the squares their rounded corners lie in (24); a window of 32 bits is never taken for opaque, unless it is a frame (27).
 
 ## 4. What is painted, when
 1. XDamage tells the thread that a window has changed, once, until it has looked. The thread sleeps in `poll` otherwise: **no timer, no wake-up while nothing changes** (the native desktop left alone for 20 s: 3 paints, no processor time that could be counted).
@@ -114,6 +116,7 @@ A window's picture is width x height x 4 bytes, in the X server. Budget: 60 MB m
 
 - **Let go at once, by X itself:** minimized windows, other workspaces' windows and those hidden by the lock: the shell unmaps their frames (`wm_minimise`, `ws_apply`, `wm_hide_all`), and a window not mapped has no picture. A full-screen window (8) has none either.
   X's process does not grow smaller for it, but uses the room again: five maximized windows, four unmapped and mapped again, came to 7 MB more, not to 32.
+- **A program's window of 32 bits** is in one picture with its frame, which is of 32 bits then too (27). In a frame of 24 bits it would have a second one: 51 to 66 MB more in the X server for five as large as the screen, most of the budget or over it, instead of 22 to 30.
 - **Covered windows keep theirs.** Letting one go means drawing it straight again under the overlay, where it has no pixels at all; uncovered, it would show rubbish until its program had drawn. Weighed and not done: the budget holds without it.
 - **A larger screen goes over the budget**, which was set for 1920x1080. On a computer with less than 6 GB (`mem_small`) and pictures of more than 120 MB, the compositor does not start and `comp_failed` says why. (Choice, 18.)
 
@@ -163,12 +166,24 @@ Locked, all of them get the locked picture.
 **No picture of a window ever leaves the X server.** The thread asks for no image: it names pixmaps and has the server draw. Nothing is written to a file, the state file for tests has numbers only, and no other program is given a pixmap's name. (Any program allowed on the display could read every window already: that is X, and is not changed.)
 
 ## 11. See-through windows, and saying that a compositor is here
-A top-level window of 32 bits (an app's menu with a shadow, a notification of a Flatpak app) is painted over what is behind it by its own alpha, as such programs expect. The client inside a frame of ours keeps today's look: X ignores its alpha there.
+A top-level window of 32 bits (an app's menu with a shadow, a notification of a Flatpak app) is painted over what is behind it by its own alpha, as such programs expect. The client inside a frame of ours keeps today's look: its alpha is left out there, as X does.
 
-By custom a compositor owns the selection `_NET_WM_CM_S0`, and programs look at it to choose. Measured in 1: they do choose, at once: GTK adds margins (`csd_extents` and the clip deal with them; Rudolf's title bar then lies over round corners) and both turn to 32 bits, which costs a second picture of each inside a 24-bit frame. So:
-- **the core does not own it.** Every program goes on looking and measuring as on main, which is also what the comparisons need;
-- it is owned in a pull request of its own (step 6), once `wm_manage` makes a 32-bit frame for a 32-bit window: one picture again, corners truly round, and Oracle's cut (`oracle_cut`, `RUDOLF_ORACLE_INSET`) measured again with Rudolf's Chromium;
-- **somebody else owning it when we start:** we do not start, `comp_failed("another compositor is running")`. X refuses the second redirection anyway (`BadAccess`), whichever comes first. **Taken from us later:** we go on; the other cannot redirect while we do. A program cannot switch our lock's painter off by taking a name.
+By custom a compositor owns the selection `_NET_WM_CM_S0`, and programs look at it to choose. **Ours does not own it, and stays so** (decided with pull request 6; the plan had been to own it once the frames were ready). Both ways were built and measured (27):
+
+| | said | not said (chosen) |
+|---|---|---|
+| Chromium's and Electron's windows (Oracle, Discord) | 32 bits deep | 24, as today |
+| one of them full screen, drawing 60 times a second: the X server | **11.6 to 12.7 % of a processor**, and never handed to the screen as it is: the X server copies each picture, as the window is of another kind than the screen | **6.3 to 7.0 %**, nothing in between |
+| Chromium's own menus | round, with a shadow | square, as today **and as in Chromium mode** |
+| GTK 3's windows with a bar of their own | as today, if GTK's margins (`_GTK_FRAME_EXTENTS`) are not offered; else margins of 23 to 29 points and 32 bits | as today |
+| GTK 4's | round corners of their own inside our frame, which have to be filled | as today, with their thick edge, as in Chromium mode |
+
+The plan's item 3 decides it: games and full screen never pay for the compositor, and Oracle's video is what most people have full screen. The look decides the same way: without it everything is as in Chromium mode. No switch of Chromium's was found that keeps its windows at 24 bits (`--window-depth`, `--x11-visual-id` tried).
+What is lost: programs that draw round, shadowed pop-ups only when told, and the few that want a compositor to run at all, behave as they do in Chromium mode. The other way is whole and tested on the branch `comp165-announce` (choice 18).
+
+**The frames are of 32 bits where the program's window is** (27): GTK 4 makes such windows whether it is told or not, and so do terminals with a see-through background.
+
+**Somebody else owning the selection when we start:** we do not start, `comp_failed("another compositor is running")`. X refuses the second redirection anyway (`BadAccess`), whichever comes first. **Taken later:** we go on; the other cannot redirect while we do. A program cannot switch our lock's painter off by taking a name.
 
 ## 12. The display's authorization
 Unchanged. The second connection is made by the same program in its second process, as the same user (`rudolf`), let in by the same `localuser` rule (`rudolf-display --xallow`, #1575's fence beside it). No new program gets the display, no cookie is read, nothing listens. While the magnifier is on, and only then, the compositor has the X server tell it that the pointer has moved or been touched (XInput 2's raw events, 26); it never asks for keys or buttons. The compositor gives no program a power it had not: it answers no message, and reads no property but the size hints of being full screen.
@@ -235,7 +250,7 @@ Each fit for a release with the compositor off, and **with it off measured to be
 3. **Full screen, game mode, monitors, sizes.** **Built** (`comp165-full`, `comp165full_t.sh`, 19 checks, `comp165_q.py` in QEMU; the numbers are in 22). `COMP_CORE` is 1 with it. *Tests:* X's own answer that the window is not redirected; the switch without another picture; a toast over it without a switch; two monitors under Xorg's dummy driver, one full screen; plugged in, out, resized while painting; the lock from a full-screen game. In QEMU with the newest beta: `comp164_q.py`'s measures with this instead of the prototype.
 4. **OpenGL** (EGL on this thread, the windows' pictures as textures), for the drivers on a list, else and under `RUDOLF_NO_GL` as in 2. Only if it gains on the owner's computers: with two or three buffers of its own, 8 to 16 MB more, it is near the budget. *Tests:* 2's and 3's with Mesa's software driver; a lost context; a driver not on the list.
 5. **The copies replaced** (14), one kind a pull request: pop-ups and toasts (**built**, `comp165-popups`, `comp165pop_t.sh`, 14 checks; 23); shadows (**built**, `comp165-shadows`, `comp165shadow_t.sh`, 16 checks; 24); the overview and preview (**built**, `comp165-overview`, `comp165ov_t.sh`, 18 checks; 25); the magnifier (**built**, `comp165-magnifier`, `comp165mag_t.sh`, 17 checks; 26). *Tests:* `same_t.sh`'s cases for each; what is behind moving under an open menu; two menus one after the other without a wrong picture between.
-6. **Saying that a compositor is here** (11), with 32-bit frames. *Tests:* `csd161`, `oracle_native`, memory with five such windows.
+6. **Frames of 32 bits, and whether to say that a compositor is here** (11). **Built** (`comp165-deep`, `comp165deep_t.sh`, 14 checks; 27): the frames; it is not said. *Tests:* one picture and not two, the same screen as without, full screen, the lock, memory with five such windows, GTK 3, GTK 4 and Chromium themselves; `csd161`, `oracle_native`.
 7. **Fade, Zoom, the lights** (15), with a window's last picture held while its page draws the new size (leaving full screen: 23), against Chromium's pictures; `trans163_t.js` N2 and N3 made to count again in `comp165-check.yml` (21); "not on the native desktop yet" goes from Settings, page and native.
 8. **On by default:** a pull request of its own, last, for the owner after trying it.
 
@@ -244,7 +259,7 @@ Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) a
 ## 18. Choices for the owner to overrule
 1. **A process of its own** rather than the shell's thread (1): the owner's answer, 2026-12-27.
 2. **Compositing does not follow the X order while locked**, so nothing but the shell's list is seen, whatever a program does. It is stricter than main and than X's habit.
-3. **It is not announced to programs** until step 6. Custom says it should be at once; that would cost 36 MB with five such windows and change how Linux apps look.
+3. **It is not announced to programs** (11). Custom says it should be. Until pull request 6 the reason was memory and the look of Linux apps; since then it is choice 18.
 4. **A small window of ours over a game** leaves the game drawn straight, without a shadow round the small window there.
 5. **A computer with less than 6 GB and a screen that needs more than 120 MB** of pictures goes without. The other way: allow it and let the budget go.
 6. **Covered windows keep their pictures** (7).
@@ -259,6 +274,8 @@ Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) a
 15. **A workspace's preview shows its windows as they are now** (25), a video in one goes on; without the compositor, and in Chromium mode, it is a picture that is made anew every 1.5 s or stays as it was when it opened. The other way: painted every 1.5 s, for a few points of it.
 16. **The magnifier stays on the first monitor** (26), as without the compositor; with the pointer on another one it shows the side that is next to it. The other way: each monitor is magnified round the pointer's place nearest to it.
 17. **While magnified, a paint that takes long does not count as too slow** (13, 26): without a graphics card the larger picture takes the X server several times as long, and the desktop's own magnifier would take longer still. The other way: the compositor turns itself off there.
+18. **Programs are not told that a compositor is here** (11, 27), so that full-screen video in Oracle and in Electron apps costs nothing more, and everything looks as in Chromium mode. The other way: Chromium programs' own menus get round corners and a shadow, and their full-screen windows cost the X server nearly twice as much; whole and tested on the branch `comp165-announce`.
+19. **Nothing is seen through a program's own window** (27), a terminal's with a see-through background neither: as without the compositor, and as in Chromium mode, it is dark there. The other way: the desktop shows through it, at the cost of painting what is behind.
 
 ## 19. Found on main on the way
 Reading and measuring the lock screen for this showed a few things to mend on the native desktop as it is, with no compositor in it. **Mended by pull request 1** (`comp165-lock`), in `rudolf-native.c` alone; the numbers are from Xvfb, Xorg's dummy driver and the stand-in rudolfd:
@@ -450,3 +467,33 @@ Xvfb, 1920x1080, two processors, no graphics card, magnified twice, three window
   `comp165mag_t.sh` 17/17, also with every picture handed to Present as on a graphics card (`NC_AT_ONCE`), and through AddressSanitizer: nothing reported. With four guards taken out (`comp165_out.sh 7`) six of its checks fail.
 - **`comp165_t.sh` 7** compares the two magnifiers without the round window in it: the desktop's own leaves out windows' shapes.
 - **Not known** (20): how it looks and what it costs on a graphics card, where making it larger is the card's work.
+
+## 27. Windows of 32 bits as they were built (2026-12-31)
+A program's window may be of 32 bits: 24 of colour and 8 that say how see-through each point is. GTK 4's always are, and a terminal's with a see-through background. In a frame of 24 bits the X server cannot draw such a window into the frame's picture and keeps a second one of it. Now:
+
+- **The frame is of the program's own kind** (`comp_deep`, asked in `wm_manage`; `c->vis`): so is the window that cuts it (`c->clip`), and the X server keeps one picture. Only while the compositor has the screen: without it the frame is as on main.
+- **It is painted as any other frame.** The desktop says of every frame that it is one (the 16 in `NcShades`' `f`), by its number, from its own list and before it is first shown; for such a window the compositor reads the picture without what it says of see-through (`nc_kind`; `NSOLID`, Render's own format of 32 bits without it).
+  So it hides what is behind it, has a shadow and round corners, may be drawn straight full screen, and in the overview is as it is on the desktop. A window that is not a frame of the desktop's is see-through as before; no program can make its window count as one.
+- **While locked** nothing changes: frames are not on the list, and what a window is has no part in the rule (9).
+- **The compositor ends or is turned off:** the frames that are there stay as they are; the X server draws them, without what they say of see-through. Those opened before it started keep their two pictures until they are opened again.
+- **It is not said to programs that a compositor is here:** 11 has why.
+
+Xvfb, 1920x1080, two processors, no graphics card:
+
+| | main's compositor | with this |
+|---|---|---|
+| five windows of 32 bits as large as the screen: the X server grows by | 51 to 66 MB (six times) | **22 to 30** (six times) |
+| the pictures kept of GTK 4's window (gtk4-widget-factory) | two | **one** |
+
+| A full-screen window that draws itself 60 times a second, 8 s three times: the X server's share of a processor | of 24 bits | of 32 bits (what Chromium would have, were it told) |
+|---|---|---|
+| no compositor (main) | 7.0 to 7.1 % | 11.1 to 12.3 % |
+| drawn straight | 6.3 to 7.0 | 11.6 to 12.7 |
+| painted (it asked not to be left out) | | 19.1 to 20.6, and the compositor 0.7 to 1.0 |
+
+- **The same screen:** with a half see-through window there no point differs by more than 1 of 255 between with and without the compositor, but for the frame's round corners.
+- **Off** (`COMP_CORE` 1, as it ships), against main, three starts each: the same requests to the X server (184 in 20 idle seconds; 197 to 199 for a window that opens, and 188 to 189 for one of 32 bits, both ways), 17 threads both, 203 to 205 MB with its page (main 203), woken 314 to 327 times (main 331 to 344).
+- **The desktop's own tests with it on:** comp165 27/27, comp165full 19/19, comp165pop 14/14, comp165shadow 16/16, comp165ov 18/18, comp165mag 17/17, lock165 22/22, late165 11/11, native_compsw165 24/24, csd161 64/64 (with GTK 3, GTK 4 and Chromium themselves), oracle_native 60/60, native59 81/81, monbeh 30 (two monitors), titlebeh 16/16, wsbeh 11/11, trans163 5/5, same_t 23/23 (nine cases).
+  `comp165deep_t.sh` 14/14, also through AddressSanitizer: nothing reported. On main's program six of its checks fail; with three guards taken out (`comp165_out.sh 8`) those that must.
+- **`COMP_CORE` 0:** still byte for byte the program it is without the switch (`native_compsw165_t.sh` 1).
+- **Not known** (20): how a graphics card does with it; whether one hands a full-screen window of 24 bits to the screen as it is, which is what the choice of 11 keeps possible.
