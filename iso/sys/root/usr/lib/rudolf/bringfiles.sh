@@ -109,10 +109,18 @@ ntfs_dirty() {
 # tab or a new line in its name (1.6.5: such a folder is not gone into, since the lines of what is in it would not be paths of
 # this folder; said, never left out without a word). BusyBox's find runs an  -exec ... +  for what is left at its end only outside parentheses
 ODD='for f; do printf %s "${f#./}" | tr "\n\t" "??"; echo " (a tab or a line break in its name)"; done >> "$0"'
+# (1.6.5, the review of #1682: what find says of a folder it cannot open is a line written in /tmp, which may be full just then: when no word of a
+# find that failed is there, one is put there, and when that does not go either, the line "!" on the list itself says that it is not whole)
+# (BusyBox's ls and find do not notice a folder that a failing disk stops giving in the middle or at once: rudolf-gpt dirs reads each to its end)
+GPT=${RUDOLF_BRING_GPT:-/usr/bin/rudolf-gpt}
+dirs_ok() { [ ! -x "$GPT" ] || "$GPT" "$1" "$2"; }   # dirs_ok dir|dirs FOLDER
+said() { stat -L -c %s "${UNREAD:-/dev/null}"; }
 plist() {
-	[ -d "$1" ] && [ ! -L "$1" ] || return 0
-	PD_=$1; set --; for d in $PF; do set -- "$@" -o -iname "$d"; done; shift
-	( cd "$PD_" && find . \( -type d \( "$@" \) -prune \) -o \( -name "*$NL*" -o -name "*$TAB*" \) \( -type d -prune -o -type f \) -exec sh -c "$ODD" "${UNREAD:-/dev/null}" {} + -o -type f ! -name "*$NL*" ! -name "*$TAB*" -exec stat -c "%s$TAB%n" {} + 2>>"${UNREAD:-/dev/null}" ) |
+	# (a folder its parent lists and that cannot be opened is said too)
+	[ -d "$1" ] && [ ! -L "$1" ] || { [ -e "$1" ] || [ -L "$1" ] || ! ls -A "${1%/*}" 2>/dev/null | grep -qxF -e "${1##*/}" || echo "$1 (it cannot be opened)" >> "${UNREAD:-/dev/null}" || printf '!\t!\n'; return 0; }
+	U0=$(said); PD_=$1; set --; for d in $PF; do set -- "$@" -o -iname "$d"; done; shift
+	( cd "$PD_" && { find . \( -type d \( "$@" \) -prune \) -o \( -name "*$NL*" -o -name "*$TAB*" \) \( -type d -prune -o -type f \) -exec sh -c "$ODD" "${UNREAD:-/dev/null}" {} + -o -type f ! -name "*$NL*" ! -name "*$TAB*" -exec stat -c "%s$TAB%n" {} +; f=$?; dirs_ok dirs "$PD_" >&2 && [ $f = 0 ]; } ||
+		[ "$(said)" -gt "$U0" ] || echo "$PD_ (not all of it could be read)" >&2 || printf '!\t!\n' ) 2>>"${UNREAD:-/dev/null}" |
 		sed "s#$TAB\./#$TAB#" | grep -viE "$RX" | grep -viE "$JUNK"
 }
 # (1.6.5) the folder W for a run's lists, and whether they are whole: with /tmp full a list is cut short without the script seeing it,
@@ -123,18 +131,18 @@ short() { die 1 "There is no room for the list of files (in memory, /tmp): it is
 whole() { { echo x > "$W/room"; } 2>/dev/null || short; rm -f "$W/room"; }
 sum_list() { awk -F'\t' '{b+=$1; n++} END {printf "%d %.0f\n", n, b}'; }
 # a profile's other entries (folders and files at its top), one a line: what is not anyone's own is left out
-others() {
+others() {   # others DIR [linux]: there the six folders' names are nobody's but this home's own (sources leaves out the ones it uses)
 	[ -d "$1" ] || return 0
-	ls -A "$1" 2>/dev/null | while IFS= read -r e; do
+	ls -A "$1" 2>>"${UNREAD:-/dev/null}" | while IFS= read -r e; do
 		case "$e" in .*) continue;; esac
 		case "$e" in *"$TAB"*) false;; *) [ -e "$1/$e" ] || [ -L "$1/$e" ];; esac || { printf '%s (a tab or a line break in its name)\n' "$e" | tr '\t' '?' >> "${UNREAD:-/dev/null}"; continue; }
 		[ -L "$1/$e" ] && continue
-		printf '%s\n' "$e" | grep -qiE "$SKIPTOP" && continue
+		printf '%s\n' "$e" | grep -qiE "$SKIPTOP" && { [ "$2" = linux ] && printf '%s\n' "$e" | grep -qixE 'desktop|documents|pictures|music|videos|downloads' || continue; }
 		printf '%s\n' "$e"
 	done
 }
 # a folder of the profile, whatever its case on the old disk
-ci() { [ -d "$1" ] || return 1; ls -A "$1" 2>/dev/null | while IFS= read -r e; do [ "$(printf '%s' "$e" | tr A-Z a-z)" = "$(printf '%s' "$2" | tr A-Z a-z)" ] && { [ -L "$1/$e" ] || printf '%s\n' "$1/$e"; } && break; done; }
+ci() { [ -d "$1" ] || return 1; ls -A "$1" 2>>"${UNREAD:-/dev/null}" | while IFS= read -r e; do [ "$(printf '%s' "$e" | tr A-Z a-z)" = "$(printf '%s' "$2" | tr A-Z a-z)" ] && { [ -L "$1/$e" ] || printf '%s\n' "$1/$e"; } && break; done; }
 xdg() {   # the XDG folder KEY of the Linux home H (user-dirs.dirs), or its English default
 	v=$(sed -n "s/^XDG_$2_DIR=\"\\\$HOME\/\([^\"]*\)\"/\1/p" "$1/.config/user-dirs.dirs" 2>/dev/null | head -1)
 	case "$v" in ""|*..*|/*) v=$3;; esac; printf '%s\n' "$1/$v"
@@ -156,8 +164,9 @@ sources() {   # sources OS PROFILE KEY
 	linux:Music) printf '%s\t\n' "$(xdg "$P" MUSIC Music)" ;;
 	linux:Pictures) printf '%s\t\n' "$(xdg "$P" PICTURES Pictures)" ;;
 	linux:Videos) printf '%s\t\n' "$(xdg "$P" VIDEOS Videos)" ;;
-	linux:Other) taken=$(for k in DESKTOP DOCUMENTS DOWNLOAD MUSIC PICTURES VIDEOS; do basename "$(xdg "$P" $k x)"; done)
-		others "$P" | while IFS= read -r e; do printf '%s\n' "$taken" | grep -qxF "$e" && continue; printf '%s\t%s\n' "$P/$e" "$e"; done ;;
+	linux:Other) taken=$(for k in DESKTOP DOCUMENTS DOWNLOAD MUSIC PICTURES VIDEOS; do case "$k" in DESKTOP) x=Desktop;; DOCUMENTS) x=Documents;; DOWNLOAD) x=Downloads;; MUSIC) x=Music;; PICTURES) x=Pictures;; *) x=Videos;; esac
+			x=$(xdg "$P" $k $x); x=${x%/}; [ "${x%/*}" = "$P" ] && printf '%s\n' "${x##*/}"; done)   # (by its whole path: Arbeit/Bilder is not the Bilder beside it)
+		others "$P" linux | while IFS= read -r e; do printf '%s\n' "$taken" | grep -qxF "$e" && continue; printf '%s\t%s\n' "$P/$e" "$e"; done ;;
 	esac
 }
 # a folder's files: every source's list, the prefix put in front ("SIZE<TAB>SOURCE FILE<TAB>PATH BELOW THE KEY")
@@ -170,6 +179,15 @@ key_files() {
 	done
 }
 KEYS='Desktop Documents Pictures Music Videos Downloads Other'
+# (1.6.5, the review of #1682) a person's folder $1 that a failing disk no longer lets be listed: none of its folders are found then, which looked
+# like a person without files. Said, once; 1: there was no room to say it
+listable() {
+	[ ! -d "$1/OneDrive" ] || [ "$2" ] || listable "$1/OneDrive" 1 || return 1
+	[ -d "$1" ] && ls -A "$1" >/dev/null 2>&1 && dirs_ok dir "$1" >/dev/null || grep -qxF "$1 (not all of it can be listed)" "$W/unread" || echo "$1 (not all of it can be listed)" >> "$W/unread"
+}
+unreads() { sort -u "$W/unread" | sed 's/^find: //'; }   # (one folder is listed more than once: said once)
+# a file kept online only (OneDrive): its size is there and nothing of it on the disk, so it reads as zeros
+online_only() { [ "$2" -ge 4096 ] && [ "$(stat -c %b -- "$1" 2>/dev/null)" = 0 ] && [ "$(tr -d '\000' < "$1" 2>/dev/null | head -c 1 | wc -c)" -eq 0 ]; }
 
 # ---------------------------------------------------------------- scan
 # the systems and people on a partition mounted at M: "OS<TAB>PERSON<TAB>PROFILE" lines
@@ -362,7 +380,8 @@ copy_main() {
 		[ -n "$M" ] && is_mounted "$M" || { echo "$nm's folder is not open any more: look at the disk again. Nothing was copied."; exit 2; }
 		pd=$(safe_name "$nm"); [ -n "$pd" ] || pd=$id
 		grep -q "^$id$TAB" "$W/people" || printf '%s\t%s\t%s\n' "$id" "$pd" "$nm" >> "$W/people" || exit 1
-		UNREAD=$W/unread key_files "$os" "$prof" "$k" | while IFS="$TAB" read -r z s r; do printf '%s\t%s\t%s\n' "$z" "$s" "$pd/$k/$r" || exit 1; done >> "$W/todo" || exit 1
+		listable "$prof" || exit 1
+		UNREAD=$W/unread key_files "$os" "$prof" "$k" | while IFS="$TAB" read -r z s r; do [ "$z" != ! ] && printf '%s\t%s\t%s\n' "$z" "$s" "$pd/$k/$r" || exit 1; done >> "$W/todo" || exit 1
 	done
 	case $? in 0) ;; 2) exit 2;; *) short;; esac; whole
 	# names the drive cannot hold (FAT32 and exFAT: \ / : * ? " < > |) changed, and two names that are then the same
@@ -376,7 +395,7 @@ copy_main() {
 	set -- $(sum_list < "$W/todo"); TN=${1:-0}; TB=${2:-0}
 	[ "$TN" -gt 0 ] || [ -s "$W/unread" ] || die 2 "Nothing to copy: the folders chosen hold no personal files."
 	FREE=$(df -Pk "$DEST" | awk 'NR==2 {printf "%.0f", $4 * 1024}')
-	UNR=$(grep -c . "$W/unread"); [ "$UNR" -gt 0 ] || UNR=0
+	UNR=$(unreads | grep -c .); [ "$UNR" -gt 0 ] || UNR=0
 	echo "$TN files, $(hb "$TB"), to copy into $DEST ($(hb "${FREE:-0}") free there)."
 	if [ "$FS" = vfat ]; then
 		awk -F'\t' '$1 >= 4294967296 {print "  " $3}' "$W/todo" > "$W/big"
@@ -393,6 +412,8 @@ copy_main() {
 	while IFS="$TAB" read -r Z S R; do
 		[ -e "$ST/stop" ] && { rm -f "$ST/stop"; echo "Cancelled: $DN of $TN files were copied. Nothing is erased: the disk is as it was."; exit 130; }
 		T=$DEST/$R; mkdir -p "$(dirname "$T")" 2>/dev/null
+		# (OneDrive's files kept online only read as zeros: never in the copy as if they were the files)
+		online_only "$S" "$Z" && { printf '%s\n' "$R" >> "$W/failed"; NF=$((NF + 1)); DN=$((DN + 1)); continue; }
 		drive_full "$Z" && { FULL=1; break; }
 		# (a large file in pieces of 64 MB, so that Stop stops it in the middle; one stream, one SHA-256)
 		if [ "$Z" -lt 67108864 ]; then H=$(cat -- "$S" 2>>"$W/rerr" | tee "$T.part" | sha256sum | cut -c1-64)
@@ -440,7 +461,7 @@ EOF
 	rm -f "$ST/$D.drives"
 	if [ $((NF + UNR)) -gt 0 ]; then
 		echo "$((NF + UNR)) files or folders could not be read and are not in the copy: OneDrive files kept online only (their contents are in the Microsoft account, onedrive.live.com), or damaged ones:"
-		{ head -30 "$W/failed"; head -20 "$W/unread" | sed 's/^find: //'; } | sed 's/^/  /'
+		{ head -30 "$W/failed"; unreads | head -20; } | sed 's/^/  /'
 		: > "$ST/$D.partial"; exit 3
 	fi
 	: > "$ST/$D.copied"; exit 0
@@ -557,8 +578,6 @@ look_main() {
 	done < "$W/p"
 	echo "RESULT {\"ok\":true,\"part\":\"$1\",\"os\":\"$OS\",\"state\":\"$STATE\",\"people\":[$PE]}"
 }
-# a file kept online only (OneDrive): its size is there and nothing of it on the disk, so it reads as zeros
-online_only() { [ "$2" -ge 4096 ] && [ "$(stat -c %b -- "$1" 2>/dev/null)" = 0 ] && [ "$(tr -d '\000' < "$1" 2>/dev/null | head -c 1 | wc -c)" -eq 0 ]; }
 take_main() {
 	opened "$1"; NAME=$2; WANT=$3; HOME_=$4
 	case ",$WANT," in ,,|*[!A-Za-z,]*) die 2 "Which folders?";; esac
@@ -569,17 +588,17 @@ take_main() {
 	people "$M" | while IFS="$TAB" read -r os nm prof; do [ "$nm" = "$NAME" ] && printf '%s\t%s\n' "$os" "$prof" && break; done > "$W/who"
 	[ -s "$W/who" ] || die 2 "That person is not on this partition."
 	os=$(cut -f1 "$W/who"); prof=$(cut -f2- "$W/who"); : > "$W/unread"; : > "$W/bad"
-	CUT=
+	CUT=; listable "$prof" || short
 	for k in $KEYS; do case ",$WANT," in *",$k,"*) ;; *) continue;; esac
 		top=$k; [ "$k" = Other ] && top="Documents/From the old computer"
-		UNREAD=$W/unread key_files "$os" "$prof" "$k" | while IFS="$TAB" read -r z s r; do printf '%s\t%s\t%s\n' "$z" "$s" "$top/$r" || exit 1; done || CUT=1
+		UNREAD=$W/unread key_files "$os" "$prof" "$k" | while IFS="$TAB" read -r z s r; do [ "$z" != ! ] && printf '%s\t%s\t%s\n' "$z" "$s" "$top/$r" || exit 1; done || CUT=1
 	done > "$W/todo"; [ -z "$CUT" ] || short; whole
 	set -- $(sum_list < "$W/todo"); TN=${1:-0}; TB=${2:-0}
 	echo "$TN files, $(hb "$TB"), to bring into your folders."
 	# (64 MB are left free)
 	FREE=$(df -Pk "$HOME_" | awk 'NR==2 {printf "%.0f", $4 * 1024}')
 	[ "$(awk -v a="${FREE:-0}" -v b="$TB" 'BEGIN{print (a < b + 67108864)}')" = 1 ] && { echo "Not enough room: $(hb "$TB") to bring in, $(hb "${FREE:-0}") free. Nothing was copied."; exit 28; }
-	mkdir -p "$HOME_/.rudolf"; LOG=$HOME_/.rudolf/bring-imported.txt; : > "$LOG"; DN=0; DB=0; SAME=0; ONL=0; STOP=; NF=0; NB=$(grep -c . "$W/unread")
+	mkdir -p "$HOME_/.rudolf"; LOG=$HOME_/.rudolf/bring-imported.txt; : > "$LOG"; DN=0; DB=0; SAME=0; ONL=0; STOP=; NF=0; NB=$(unreads | grep -c .)
 	while IFS="$TAB" read -r Z S R; do
 		[ -e "$ST/stop" ] && { STOP=1; break; }
 		DN=$((DN + 1)); T=$HOME_/$R
@@ -609,7 +628,7 @@ take_main() {
 	[ -n "$STOP" ] && { echo "Stopped: ${STOP#1}$NF files were brought in."; echo "$RES"; exit 130; }
 	echo "Brought in: $NF files ($(hb "$DB"))$([ "$SAME" -gt 0 ] && echo ", $SAME already there")."
 	[ "$ONL" -gt 0 ] && echo "$ONL files are kept online only (OneDrive): they are not on this disk."
-	[ "$NB" -gt 0 ] && { echo "$NB files or folders could not be read:"; { head -20 "$W/bad"; head -10 "$W/unread" | sed 's/^find: //'; } | sed 's/^/  /'; echo "$RES"; exit 3; }
+	[ "$NB" -gt 0 ] && { echo "$NB files or folders could not be read:"; { head -20 "$W/bad"; unreads | head -10; } | sed 's/^/  /'; echo "$RES"; exit 3; }
 	echo "$RES"; exit 0
 }
 
