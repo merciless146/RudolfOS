@@ -50,7 +50,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
       if (a == 'bring/unlock') { M.bodies.push('KEY ' + body); if (body != KEY) return J({ok: false, error: 'That key does not open it.'}, 403);
         M.result = Object.assign({}, M.result, {locked: M.result.locked.filter(x => x.kind != 'bitlocker')}); return J({ok: true, message: 'opened (read-only)'}) }
       if (a == 'bring/copy') { const go = () => { M.cancel = 0; M.bodies.push(body); M.job = {name: 'bring-copy', n: M.slow ? -40 : 0}; J({ok: true, message: 'copying'}) }; return M.lagCopy ? setTimeout(go, 900) : go() }
-      if (a == 'bring/cancel') { M.cancel = 1; return J({ok: true, message: 'stopping'}) }
+      if (a == 'bring/cancel') { if (M.lose) M.lose--; else M.cancel = 1; return J({ok: true, message: 'stopping'}) }
       if (a == 'bring/found') return J(M.found);
       if (a == 'bring/import') { M.job = {name: 'bring-import', n: 0}; return J({ok: true, message: 'bringing in'}) }
       if (a == 'home/read') { const p = sp.get('path'); if (/\/\.ssh\//.test(p)) return J({ok: false, error: 'passwords or keys are kept there: it stays locked'}, 403);   /* (1.6.5 Part 18, item 1 h) */
@@ -109,6 +109,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(`${tag} 12. Stop: bring/cancel, "Nothing was erased", the choice offered again`, d && M.calls.includes('POST bring/cancel') && /Stopped\. Nothing was erased: the disk is as it was/.test(d.msg) && d.go == 'Copy and check', d);
     await click(pg, '.brx');
     ok(`${tag} 13. ...Cancel: the installation does not go on, the old disk closed`, await brv(pg, false) && M.calls.some(c => /^POST bring\/close\?disk=nvme0n1/.test(c)));
+    // (1.6.5) a stop that came just as the copy began, which clears an old one first: said again until the copy ends
+    reset(); M.slow = 1; M.lose = 1; await start(pg); await until(pg, d => d.opts.length > 1); await click(pg, '.brgo'); await until(pg, d => d.btn.includes('Stop'));
+    { const t = Date.now() + 5000; while (!M.bodies.length && Date.now() < t) await wait(50) }
+    await click(pg, '.brx'); d = await until(pg, d => /Nothing was erased/.test(d.msg));
+    ok(`${tag} 12b. a Stop the copy did not see is asked for again, until it has stopped`, d && /Stopped\. Nothing was erased/.test(d.msg) && M.cancel && M.calls.filter(c => c == 'POST bring/cancel').length > 1, [M.cancel, M.lose, M.calls]);
+    M.slow = 0; await click(pg, '.brx'); await brv(pg, false);
     // Stop before the copy has started: while the drive is opened (no copy at all), and while the request for it is on its way
     for (const lag of ['lagMount', 'lagCopy']) {
       reset(); M.slow = 1; M[lag] = 1; await start(pg); await until(pg, d => d.opts.length > 1); await click(pg, '.brgo'); await until(pg, d => d.btn.includes('Stop'));
