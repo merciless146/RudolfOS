@@ -219,6 +219,41 @@ ok "46. ...a file a program makes there while the copy is on its way stays, the 
 H5=$T/home5; mkdir -p $H5/Documents/Taxes; printf 'unfinished' > $H5/Documents/Taxes/return.pdf.part; chown -R 4321:4321 $H5; chmod 755 $T/state; chown 0:0 $T/state; : > $T/state/stop
 UB import "$DST" Ann $H5 > $T/i4 2>&1; r=$?; rm -f $T/state/stop; UB import "$DST" Ann $H5 > $T/i5 2>&1; r2=$?
 ok "47. import: stopped, it says so (130, never 0: the page would take the copy for brought in); a NAME.part of the account's own stays" "$( [ $r = 130 ] && grep -q '^Stopped: 0 of' $T/i4 && [ $r2 = 0 ] && [ "$(cat $H5/Documents/Taxes/return.pdf.part 2>/dev/null)" = unfinished ] && [ -s $H5/Documents/Taxes/return.pdf ] && [ "$(find $H5 -name '*.part' | wc -l)" = 1 ] && echo 1)" "rc $r $r2 $(tail -2 $T/i4) $(ls $H5/Documents/Taxes | tr '\n' ' ')"
+# ---- 10. (1.6.5, the review of #1672) what is asked for goes where it belongs, whole, or is said. Windows' partition here is a folder in memory
+# (names with a line break cannot be made through ntfs-3g)
+W5=$T/media/nv0p5; mkdir -p $W5; mount -t tmpfs none $W5; E5=$W5/Users/Eve; mkdir -p $W5/Windows $E5/Documents $E5/.config; H6=$T/home6; mkdir -p $H6/Documents $T/mw2; chown -R 4321:4321 $H6
+python3 - $E5 <<'E'
+import os, sys
+u = sys.argv[1]; d = u + '/Documents/x\n5\t..'; os.makedirs(d + '/.config'); open(d + '/.config/evil', 'w').write('evil\n'); open(u + '/.config/evil', 'w').write('evil\n')
+open(u + '/Documents/a\tb.txt', 'w').write('tab\n'); open(u + '/Documents/ok.txt', 'w').write('ok\n')
+for n in (250, 252, 255): open(u + '/Documents/' + 'n' * (n - 4) + '.txt', 'w').write('long\n')
+E
+UB take nv0p5 Eve Documents $H6 > $T/k12 2>&1; r=$?
+ok "48. a folder with a line break in its name puts nothing outside the folder it is for; it, and a file with a tab in its name, are said (3)" "$( [ $r = 3 ] && [ ! -e $H6/.config ] && [ -f $H6/Documents/ok.txt ] && [ "$(J $T/k12 "d['bad']")" = 2 ] && [ "$(grep -c 'in its name)' $T/k12)" = 2 ] && echo 1)" "rc $r $(cd $H6 && find . -type f | cut -c1-60 | tr '\n' ' ')"
+ok "49. names of 250 to 255 bytes, too long to add .part to, come in too" "$( [ "$(find $H6/Documents -name 'nnn*.txt' | wc -l)" = 3 ] && [ "$(find $H6 -name '*.part' | wc -l)" = 0 ] && echo 1)" "$(ls $H6/Documents | cut -c1-20 | tr '\n' ' ')"
+rm -rf $E5/Documents/* $H6/Documents/*; echo mine > $E5/Documents/r.txt; echo mine > $E5/Documents/d.txt
+# (a program that makes the name in the very moment before the file gets it: a stand-in for what gives it, ln here, mv before; then with no second names)
+for x in ln mv; do printf '#!/bin/sh\ncase "$*" in *Documents/r.txt*) [ -e "$HH/r.txt" ] || echo theirs > "$HH/r.txt";; *Documents/d.txt*) [ -e "$HH/d.txt" ] || mkdir "$HH/d.txt";; esac\n[ %s = "$NOX" ] && exit 1\nPATH=${PATH#*:}; exec %s "$@"\n' $x $x > $T/mw2/$x; chmod 755 $T/mw2/$x; done
+for nox in none ln; do rm -rf $H6/Documents/*; HH=$H6/Documents NOX=$nox RUDOLF_TEST_PATH=$T/mw2${RUDOLF_TEST_PATH:+:$RUDOLF_TEST_PATH} UB take nv0p5 Eve Documents $H6 > $T/k13.$nox 2>&1; r=$?
+	ok "50. a file or a folder made there in the last moment stays, the copy beside it ($([ $nox = ln ] && echo 'a drive without second names' || echo 'as on the disk'))" "$( [ $r = 0 ] && [ "$(cat $H6/Documents/r.txt)" = theirs ] && [ -d $H6/Documents/d.txt ] && [ -z "$(ls -A $H6/Documents/d.txt)" ] && [ "$(cat "$H6/Documents/r (from the old computer).txt")" = mine ] && [ "$(cat "$H6/Documents/d (from the old computer).txt")" = mine ] && [ -z "$(find $H6 -name '*.part')" ] && echo 1)" "rc $r $(cd $H6 && find Documents | tr '\n' ' ')"; done
+rm -rf $E5/Documents/* $H6/Documents/*; i=0; while [ $i -lt 300 ]; do i=$((i + 1)); echo $i > "$E5/Documents/a file with quite a long name, number $i.txt"; done
+mkdir $T/tmpf; mount -t tmpfs -o size=12k,mode=1777 none $T/tmpf; export TMPDIR=$T/tmpf
+UB take nv0p5 Eve Documents $H6 > $T/k14 2>&1; r=$?; n=$(find $H6/Documents -type f | wc -l)
+D6="$T/media/nv0p5/Rudolf OS - Bring your files/Old"; mkdir -p "$D6/Eve"; cp -r $E5/Documents "$D6/Eve/"; printf 'rudolf-bring 1\nperson\tEve\tEve\n' > "$D6/bring.txt"
+( cd "$D6" && find Eve -type f -exec sha256sum {} + | sed 's/^\([0-9a-f]*\)  /\1  SZ  /' | while IFS= read -r l; do f=${l#*  SZ  }; printf '%s  %s  %s\n' "${l%%  *}" "$(stat -c %s "$f")" "$f"; done > bring.sha256 )
+UB import "$D6" Eve $H6 > $T/i6 2>&1; r2=$?; unset TMPDIR; n2=$(find $H6/Documents -type f | wc -l)
+ok "51. no room for the list of files (/tmp full): said, not done with a part of them (take, import)" "$( [ $r = 1 ] && [ $r2 = 1 ] && [ $n = 0 ] && [ $n2 = 0 ] && grep -q '^There is no room for the list' $T/k14 && grep -q '^There is no room for the list' $T/i6 && echo 1)" "rc $r $r2, files $n $n2"
+H7=$T/home7; mkdir $H7; mount -t tmpfs -o size=1m,mode=755,uid=4321,gid=4321 none $H7; mkdir $H7/Documents; chown 4321:4321 $H7/Documents
+UB import "$D6" Eve $H7 > $T/i7 2>&1; r=$?; n=$(find $H7/Documents -type f | wc -l)
+ok "52. import: the computer's disk full in the middle: stopped (130) and said so, not taken for done; nothing half written; each that is there is on the antivirus's list" "$( [ $r = 130 ] && [ $n -gt 0 ] && [ $n -lt 300 ] && grep -q "^Stopped: this computer's disk is full. $n of 300 files" $T/i7 && [ -z "$(find $H7 -name '*.part')" ] && [ "$(grep -c . $H7/.rudolf/bring-imported.txt)" = $n ] && echo 1)" "rc $r, $n files; $(tail -1 $T/i7)"
+rm -rf $H6/Documents/*; printf '#!/bin/sh\n[ -e "$D6/bring.sha256" ] && mv "$D6" "$D6.out"\nexit 0\n' > $T/mw2/touch; chmod 755 $T/mw2/touch; rm $T/mw2/mv $T/mw2/ln; chmod 777 "${D6%/*}" "$D6"; export D6
+RUDOLF_TEST_PATH=$T/mw2${RUDOLF_TEST_PATH:+:$RUDOLF_TEST_PATH} UB import "$D6" Eve $H6 > $T/i8 2>&1; r=$?
+ok "53. import: the drive taken out in the middle: stopped (130) and said so, not taken for done" "$( [ $r = 130 ] && grep -q '^Stopped: the drive was taken out. 1 of 300 files' $T/i8 && echo 1)" "rc $r; $(tail -1 $T/i8)"
+# (the installer's own copy: the same list; what is not on it would be erased with the disk)
+rm -rf $T/tmpf/*; mkdir -p $T/lin2/home/dora/.config $T/lin2/etc; cp $T/lin/etc/os-release $T/lin2/etc/; mkdir $T/lin2/home/dora/Documents; i=0; while [ $i -lt 200 ]; do i=$((i + 1)); echo $i > "$T/lin2/home/dora/Documents/a file with quite a long name, number $i.txt"; done
+truncate -s 32M $T/img/lin2.img; mkfs.ext4 -q -F -d $T/lin2 $T/img/lin2.img; disk lin2 $T/img/lin2.img; usb sdu1 32; sh $BF scan lin2 > /dev/null 2>&1; pid=$(cut -f2 $T/state/lin2.people | head -1)
+printf 'lin2 continue=0\n%s\n%s\tDocuments\n' "$T/media/sdu1/Rudolf OS - Bring your files/Full" $pid > $T/list9; TMPDIR=$T/tmpf sh $BF copy $T/list9 > $T/c9 2>&1; r=$?; sh $BF guard /dev/lin2 > /dev/null 2>&1; g=$?
+ok "54. copy: no room for the list of files: said (1), and the install still refused" "$( [ $r = 1 ] && [ $g = 12 ] && [ ! -e $T/state/lin2.copied ] && grep -q '^There is no room for the list' $T/c9 && echo 1)" "rc $r guard $g $(tail -2 $T/c9)"
 # ---- 7. the same "Only personal files" as Copy to another drive
 DC=$R/iso/sys/root/usr/lib/rudolf/drivecopy.sh
 ok "33. the lists of what is left out are drivecopy.sh's" "$( [ "$(grep '^PF=' $BF)" = "$(grep '^PF=' $DC)" ] && [ "$(grep '^PX=' $BF)" = "$(grep '^PX=' $DC)" ] && echo 1)" ""
