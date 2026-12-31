@@ -5,10 +5,10 @@ name: SpreadsheetPro in the page (1.6.5)
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['desktop/spreng45.js', 'desktop/sprof45.js', 'desktop/spxl65.js', 'desktop/spxc65.js', 'desktop/spxh65.js', 'desktop/spro45.js', 'desktop/office45.js', 'iso/qt/shell2/spreng*', 'iso/qt/shell2/spro*', '.github/workflows/sheetpage-check.yml']
+    paths: ['desktop/spreng45.js', 'desktop/spfn65.js', 'desktop/sprof45.js', 'desktop/spxl65.js', 'desktop/spxc65.js', 'desktop/spxh65.js', 'desktop/spro45.js', 'desktop/office45.js', 'iso/qt/shell2/spreng*', 'iso/qt/shell2/spro*', '.github/workflows/sheetpage-check.yml']
   push:
     branches: [main]
-    paths: ['desktop/spreng45.js', 'desktop/sprof45.js', 'desktop/spxl65.js', 'desktop/spxc65.js', 'desktop/spxh65.js', 'desktop/spro45.js', 'desktop/office45.js', 'iso/qt/shell2/spreng*', 'iso/qt/shell2/spro*', '.github/workflows/sheetpage-check.yml']
+    paths: ['desktop/spreng45.js', 'desktop/spfn65.js', 'desktop/sprof45.js', 'desktop/spxl65.js', 'desktop/spxc65.js', 'desktop/spxh65.js', 'desktop/spro45.js', 'desktop/office45.js', 'iso/qt/shell2/spreng*', 'iso/qt/shell2/spro*', '.github/workflows/sheetpage-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
@@ -53,6 +53,8 @@ jobs:
         run: node iso/qt/shell2/sprofn_t.js
       - name: Lists asked like a database, and what a cell and a sheet are, in the window and in files
         run: node iso/qt/shell2/sprofd_t.js
+      - name: Every function in a group and found by plain words, in Insert, the hints and Notey
+        run: node iso/qt/shell2/sprofg_t.js
       - name: links in cells and HYPERLINK, kept, made and opened
         run: node iso/qt/shell2/sprofh_t.js
       - name: charts in Excel files, both ways
