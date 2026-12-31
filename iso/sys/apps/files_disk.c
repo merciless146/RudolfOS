@@ -45,7 +45,7 @@ static int jr_skip(JR *j, int depth)
 	for (const char *const *k = (const char *const[]){ "true", "false", "null", NULL }; *k; k++) { size_t n = strlen(*k); if ((size_t)(j->e - j->p) >= n && !memcmp(j->p, *k, n)) { j->p += n; return 1; } }
 	return jr_num(j, &v);
 }
-/* {"items":[{...}...],"more":bool,"total":N,"free":N}: cb for each item, in order; 1 when all of it was read. The account's own folders (home/list): "p" its
+/* {"items":[{...}...],"more":bool ("truncated", of fs/search),"total":N,"free":N}: cb for each item, in order; 1 when all of it was read. The account's own folders (home/list): "p" its
    path in the home, "d", "s", "m"; a place on the disk (fs/list): "name", "dir", "size", "mtime", "bad" why it is not to be opened, "to" where a link leads.
    LAST: what is said once, after them all */
 int list_json(const char *t, size_t n, ListFn cb, void *x, LLast *last)
@@ -53,7 +53,7 @@ int list_json(const char *t, size_t n, ListFn cb, void *x, LLast *last)
 	JR j = { t, t + n, g_string_new(NULL) }; GString *nm = g_string_new(NULL), *bad = g_string_new(NULL), *to = g_string_new(NULL); int ok = 0; memset(last, 0, sizeof *last); last->free = -1;
 	if (!jr_ch(&j, '{')) goto out;
 	do { if (!jr_str(&j) || !jr_ch(&j, ':')) goto out;
-		if (!strcmp(j.s->str, "more")) { jr_ws(&j); last->more = j.p < j.e && *j.p == 't'; if (!jr_skip(&j, 0)) goto out; }
+		if (!strcmp(j.s->str, "more") || !strcmp(j.s->str, "truncated")) { jr_ws(&j); last->more = j.p < j.e && *j.p == 't'; if (!jr_skip(&j, 0)) goto out; }
 		else if (!strcmp(j.s->str, "total")) { if (!jr_num(&j, &last->total)) goto out; }
 		else if (!strcmp(j.s->str, "free")) { if (!jr_num(&j, &last->free)) goto out; }
 		else if (strcmp(j.s->str, "items")) { if (!jr_skip(&j, 0)) goto out; }
