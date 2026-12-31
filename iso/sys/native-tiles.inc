@@ -23,7 +23,7 @@
 typedef struct { int n, k; double X, Y, W, H, PW, PH; cairo_surface_t *pic; int px, py; char *sig; } WsaC;
 /* a taskbar's: one window for all of them and their shadows; live: the compositor paints the shown windows' pictures */
 typedef struct { GtkWidget *win, *area; int x, y, w, h, live; GdkPixbuf *bg; } WsaR;
-static struct { WsaC c[WSA_MAX]; int nc, foc, has, kbd, hov, hin, hik, held, drawn; Time t0; KeyCode hold; WsaR r[3]; guint tiv, soon, tick; gint64 behind; GPtrArray *wins, *under[3]; Window ret; } WSA = { .foc = -1, .hov = -1 };
+static struct { WsaC c[WSA_MAX]; int nc, foc, has, kbd, hov, hin, hik, held, drawn; Time t0; KeyCode hold; guint held_t; gint64 m0; WsaR r[3]; guint tiv, soon, tick; gint64 behind; GPtrArray *wins, *under[3]; Window ret; } WSA = { .foc = -1, .hov = -1 };
 static Time WSA_KT; static KeyCode WSA_KC;   /* (the key pressed last, and when) */
 
 static int wsa_full(void) { for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->full && !c->off && !c->min && !c->hidden) return 1; } return 0; }
@@ -171,14 +171,14 @@ static void wsa_restack(void)
 		if (ov < at || over) XConfigureWindow(DPY, w, CWSibling | CWStackMode, &(XWindowChanges){ .sibling = top, .stack_mode = Above }); }
 	if (k) XFree(k);
 }
-static gboolean wsa_key(GtkWidget *w, GdkEventKey *e, gpointer d); static gboolean wsa_press(GtkWidget *w, GdkEventButton *e, gpointer d); static gboolean wsa_motion(GtkWidget *w, GdkEventMotion *e, gpointer d); static gboolean wsa_leave(GtkWidget *w, GdkEventCrossing *e, gpointer d); static gboolean wsa_foc(GtkWidget *w, GdkEventFocus *e, gpointer d);
+static gboolean wsa_key(GtkWidget *w, GdkEventKey *e, gpointer d); static gboolean wsa_press(GtkWidget *w, GdkEventButton *e, gpointer d); static gboolean wsa_motion(GtkWidget *w, GdkEventMotion *e, gpointer d); static gboolean wsa_leave(GtkWidget *w, GdkEventCrossing *e, gpointer d); static gboolean wsa_foc(GtkWidget *w, GdkEventFocus *e, gpointer d); static gboolean wsa_keyup(GtkWidget *w, GdkEventKey *e, gpointer d);
 static void wsa_row(int k)   /* taskbar K's window, where it belongs */
 {
 	WsaR *r = &WSA.r[k]; int b[4]; if (!wsa_box(k, b)) { if (r->win) gtk_widget_hide(r->win); return; } int up = r->win && gtk_widget_get_visible(r->win);
 	if (!r->win) { r->win = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(r->win), "Workspace previews"); r->area = gtk_drawing_area_new(); gtk_container_add(GTK_CONTAINER(r->win), r->area);
-		gtk_widget_add_events(r->area, GDK_BUTTON_PRESS_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_POINTER_MOTION_MASK); gtk_widget_add_events(r->win, GDK_KEY_PRESS_MASK | GDK_FOCUS_CHANGE_MASK); AtkObject *a = gtk_widget_get_accessible(r->area); if (a) atk_object_set_role(a, ATK_ROLE_PUSH_BUTTON);
+		gtk_widget_add_events(r->area, GDK_BUTTON_PRESS_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_POINTER_MOTION_MASK); gtk_widget_add_events(r->win, GDK_KEY_PRESS_MASK | GDK_KEY_RELEASE_MASK | GDK_FOCUS_CHANGE_MASK); AtkObject *a = gtk_widget_get_accessible(r->area); if (a) atk_object_set_role(a, ATK_ROLE_PUSH_BUTTON);
 		g_signal_connect(r->area, "draw", G_CALLBACK(wsa_draw), GINT_TO_POINTER(k)); g_signal_connect(r->area, "button-press-event", G_CALLBACK(wsa_press), NULL); g_signal_connect(r->area, "motion-notify-event", G_CALLBACK(wsa_motion), NULL); g_signal_connect(r->area, "leave-notify-event", G_CALLBACK(wsa_leave), NULL);
-		g_signal_connect(r->win, "key-press-event", G_CALLBACK(wsa_key), NULL); g_signal_connect(r->win, "focus-in-event", G_CALLBACK(wsa_foc), NULL); g_signal_connect(r->win, "focus-out-event", G_CALLBACK(wsa_foc), NULL); }
+		g_signal_connect(r->win, "key-press-event", G_CALLBACK(wsa_key), NULL); g_signal_connect(r->win, "key-release-event", G_CALLBACK(wsa_keyup), NULL); g_signal_connect(r->win, "focus-in-event", G_CALLBACK(wsa_foc), NULL); g_signal_connect(r->win, "focus-out-event", G_CALLBACK(wsa_foc), NULL); }
 	if (up && b[0] == r->x && b[1] == r->y && b[2] == r->w && b[3] == r->h) return;
 	r->x = b[0]; r->y = b[1]; r->w = b[2]; r->h = b[3];
 	if (!up) { r->live = pop_live(r->win); if (r->bg) g_object_unref(r->bg); r->bg = pop_bg(r->win, 0, r->x, r->y, r->w, r->h); }
@@ -230,7 +230,7 @@ static void wsa_open(void)
 /* gone. BACK: by the keys, so the keyboard goes back to what had it */
 static void wsa_end(int back)
 {
-	if (!WSA_ON) return; int had = WSA.has; wsa_tip(-1); WSA_ON = 0; WSA.hold = 0; WSA.has = 0; WSA.hin = 0; if (WSA.tiv) { g_source_remove(WSA.tiv); WSA.tiv = 0; } if (WSA.soon) { g_source_remove(WSA.soon); WSA.soon = 0; }
+	if (!WSA_ON) return; int had = WSA.has; wsa_tip(-1); WSA_ON = 0; WSA.hold = 0; if (WSA.held_t) { g_source_remove(WSA.held_t); WSA.held_t = 0; } WSA.has = 0; WSA.hin = 0; if (WSA.tiv) { g_source_remove(WSA.tiv); WSA.tiv = 0; } if (WSA.soon) { g_source_remove(WSA.soon); WSA.soon = 0; }
 	wsa_grab(0); pop_swap(); for (int k = 0; k < 3; k++) { WsaR *r = &WSA.r[k]; if (r->win) gtk_widget_hide(r->win); if (r->live) { r->live = 0; comp_thumbs(2 + k, NULL, 0, NULL, 0, 0, NULL); } if (r->bg) { g_object_unref(r->bg); r->bg = NULL; } }
 	XSync(DPY, False); for (int k = 0; k < 3; k++) if (WSA.under[k]) comp_release(WSA.under[k]); if (WSA.wins) comp_release(WSA.wins);
 	wsa_free(WSA.c, WSA.nc); WSA.nc = 0; WSA.foc = WSA.hov = -1;
@@ -248,7 +248,18 @@ static void wsa_plain(void)
 static void wsa_hi(int n, int k) { if (!WSA_ON || (WSA.hin == n && WSA.hik == k)) return; for (int i = 0; i < WSA.nc; i++) if ((WSA.c[i].n == n && WSA.c[i].k == k) || (WSA.c[i].n == WSA.hin && WSA.c[i].k == WSA.hik)) wsa_queue(i); WSA.hin = n; WSA.hik = k; state_write(); }
 
 /* ---- the keys */
-static void wsa_toggle(void) { if (WSA_ON) { wsa_end(1); return; } wsa_open(); if (WSA_ON) { WSA.hold = WSA_KC; WSA.t0 = WSA_KT; } }
+/* a key let go: of the shortcut's, after more than 0.4 s, they close. X tells of it in one of three ways: a raw event (xi_raw), the shortcut's own grab (sc_key), or, once
+   the keyboard is on the previews, a key let go there; and of a key by itself (F8, say) not always. So while it is held the keyboard is also looked at, 20 times a second */
+static void wsa_let(int late) { if (!WSA.hold) return; WSA.hold = 0; if (WSA.held_t) { g_source_remove(WSA.held_t); WSA.held_t = 0; } if (WSA_ON && late) wsa_end(1); }
+static void wsa_up(KeyCode kc, Time t) { if (WSA.hold && (kc == WSA.hold || IsModifierKey(XkbKeycodeToKeysym(DPY, kc, 0, 0)))) wsa_let(t - WSA.t0 > WSA_HOLD); }
+static gboolean wsa_held(gpointer d)
+{
+	(void)d; char k[32]; XQueryKeymap(DPY, k); if (WSA.hold && (k[WSA.hold / 8] >> (WSA.hold % 8) & 1)) return G_SOURCE_CONTINUE; WSA.held_t = 0; wsa_let(g_get_monotonic_time() - WSA.m0 > WSA_HOLD * 1000 + 50000); return G_SOURCE_REMOVE;
+}
+static void wsa_toggle(void)
+{
+	if (WSA_ON) { wsa_end(1); return; } gint64 m = g_get_monotonic_time(); KeyCode k = WSA_KC; Time t = WSA_KT; wsa_open(); if (!WSA_ON) return; WSA.hold = k; WSA.t0 = t; WSA.m0 = m; if (!WSA.held_t) WSA.held_t = g_timeout_add(50, wsa_held, NULL);
+}
 static int wsa_do(KeySym ks, unsigned st)
 {
 	int i = WSA.foc, n = WSA.nc; if (!WSA_ON || i < 0 || i >= n || (st & (ControlMask | Mod1Mask))) return 0; WsaC *c = &WSA.c[i]; WSA.kbd = 1;
@@ -258,12 +269,7 @@ static int wsa_do(KeySym ks, unsigned st)
 	return 1;
 }
 static gboolean wsa_key(GtkWidget *w, GdkEventKey *e, gpointer d) { (void)w; (void)d; wsa_do(e->keyval, (e->state & GDK_CONTROL_MASK ? ControlMask : 0) | (e->state & GDK_MOD1_MASK ? Mod1Mask : 0) | (e->state & GDK_SHIFT_MASK ? ShiftMask : 0)); return TRUE; }
-/* a key let go: of the shortcut's, after more than 0.4 s, they close. From XInput 2's raw events (xi_raw), as with the keyboard on the previews themselves the release
-   comes to them; without XInput 2 from the shortcut's own grab */
-static void wsa_up(KeyCode kc, Time t)
-{
-	if (!WSA.hold || (kc != WSA.hold && !IsModifierKey(XkbKeycodeToKeysym(DPY, kc, 0, 0)))) return; WSA.hold = 0; if (WSA_ON && t - WSA.t0 > WSA_HOLD) wsa_end(1);
-}
+static gboolean wsa_keyup(GtkWidget *w, GdkEventKey *e, gpointer d) { (void)w; (void)d; wsa_up((KeyCode)e->hardware_keycode, e->time); return TRUE; }
 /* first of all the desktop's keys (sc_key): 1 when taken */
 static int wsa_xkey(XKeyEvent *e)
 {
