@@ -11206,10 +11206,10 @@ static gboolean mb_leave_ev(GtkWidget *w, GdkEventCrossing *e, gpointer d) { int
      workspace's desktop is, scaled), 4 px corners: the wallpaper, then its windows (not minimised; the last ten, the front one last),
      each with its shadow and drawn as one not in use: a window on the screen from its own picture (Composite, as the overview's), any
      other its frame (the title bar and its white: the page's copies show a page's frames white too); "No windows", "Closed", and ⏸
-     over a suspended one's picture, faded (.45). It goes 220 ms after the pointer leaves both; drawn again every 1.5 s.
+     over a suspended one's picture, darkened (black at 55 %: 1.6.5 Part 24; a closed one has no preview, one with priority a border in its button's colour). It goes 220 ms after the pointer leaves both; drawn again every 1.5 s.
    - Inside it, the tooltip: the memory the workspace's windows use ("Workspace 2 · 14.20 MB": each Rudolf window's estimate from its
      own page, oneapp59.js __oaMe, as Task Manager makes it; each Linux program whose windows are all there, rudolfd's apps/running),
-     "· no windows", "· closed", "· suspended".
+     "· no windows", "· suspended".
    - A click shows the workspace on that taskbar's monitor; a right-click gives its button's menu (ws_menu). With several monitors,
      each taskbar's buttons preview that monitor's workspaces.
    - Dragging (item 7): a window by its title bar, a minimised window's taskbar button or a desktop icon, once 8 px from where it was
@@ -11286,7 +11286,6 @@ static void ws_prev_pic(cairo_t *cr, int n, double PW, double PH)
 	int j; double dw, dh; ws_desk(n, &j, &dw, &dh); double s = PW / (dw / Z);   /* (the page's units of the desktop to the picture's) */
 	int open = ws_isopen(n), sus = open && WS_SUS[n];
 	cairo_save(cr); rrect(cr, 0, 0, PW, PH, 4); cairo_clip(cr);
-	if (sus) cairo_push_group(cr);
 	cairo_save(cr); cairo_scale(cr, s, s);   /* (the desktop's units: the page's) */
 	{ cairo_surface_t *wl = j > 0 ? MON[j].wsurf : WALL; cairo_save(cr); cairo_scale(cr, 1 / Z, 1 / Z);
 		if (wl) { cairo_set_source_surface(cr, wl, -desk_left(), -work_top()); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); }
@@ -11313,9 +11312,10 @@ static void ws_prev_pic(cairo_t *cr, int n, double PW, double PH)
 	XSync(DPY, False); gdk_x11_display_error_trap_pop_ignored(gd);
 	cairo_restore(cr);
 	/* (the words, at the picture's scale: 64 px of the desktop's) */
-	if (!open) ws_prev_text(cr, "Closed", 64 * s, PW, PH, cx("#ffffff", .8), 1);
-	else if (!nl) ws_prev_text(cr, "No windows", 64 * s, PW, PH, cx("#ffffff", .8), 1);
-	if (sus) { ws_prev_text(cr, "⏸", 96 * s, PW, PH, cx("#ffffff", 1), .85); cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .45); }
+	if (!nl) ws_prev_text(cr, "No windows", 64 * s, PW, PH, cx("#ffffff", .8), 1);
+	/* (1.6.5 Part 24, item 2: a suspended one darkened, black at 55 % over its picture, with ⏸ in full white: .wspvz, #0000008c, and its two bars) */
+	if (sus) { cairo_set_source_rgba(cr, 0, 0, 0, 140 / 255.0); cairo_paint(cr); cairo_set_source_rgb(cr, 1, 1, 1);
+		rrect(cr, PW / 2 - 14, PH / 2 - 16, 9, 32, 2); cairo_fill(cr); rrect(cr, PW / 2 + 5, PH / 2 - 16, 9, 32, 2); cairo_fill(cr); }
 	cairo_restore(cr);
 }
 static gboolean ws_prev_draw(GtkWidget *w, cairo_t *cr, gpointer d)
@@ -11329,6 +11329,7 @@ static gboolean ws_prev_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	  cairo_save(cr); rrect(cr, WSP.X - 4000, WSP.Y - 4000, WSP.W + 8000, WSP.H + 8000, 0); rrect(cr, WSP.X, WSP.Y, WSP.W, WSP.H, 8); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); cairo_clip(cr);
 	  cairo_scale(cr, 1 / Z, 1 / Z); cairo_set_source_rgba(cr, 0, 0, 0, 136 / 255.0); cairo_mask_surface(cr, m, WSP.wx, WSP.wy); cairo_restore(cr); cairo_surface_destroy(m); }
 	Box b; memset(&b, 0, sizeof b); b.bg = cx("#111827", 242 / 255.0); b.bw = 1; b.bc = cx("#475569", 1); b.rad = 8;
+	if (ws_ispri(WSP.n)) { b.bw = 3; b.bc = cx(ws_pri_hex(), 1); }   /* (1.6.5 Part 24, item 2: priority, in its button's colour) */
 	box_paint(cr, WSP.X, WSP.Y, WSP.W, WSP.H, &b);
 	cairo_save(cr); cairo_translate(cr, WSP.X + 5, WSP.Y + 5); ws_prev_pic(cr, WSP.n, 200, WSP.PH); cairo_restore(cr);
 	return TRUE;
@@ -11412,7 +11413,6 @@ static void ws_mem_susp(int n) { WS_MBB[n] = WS_MBA[n] = -1; ws_mem_calc(n, 1, 0
 static void ws_mem_start(int n)
 {
 	int gen = ++WSP.memgen;
-	if (!ws_isopen(n)) { snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · closed", n); goto said; }
 	if (WS_SUS[n]) { ws_mem_susp_text(n); goto said; }
 	{ int any = 0; for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->ws && !c->trans && !c->hidden && ws_of(c) == n) any = 1; }
 	  if (!any) { snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · no windows", n); goto said; }
@@ -11460,7 +11460,7 @@ static gboolean ws_prev_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 }
 static void ws_prev_show(int n, int k)
 {
-	ws_prev_hide(); if (!USER_ID[0] || LOCKED || n < 1 || n > NWS) return;
+	ws_prev_hide(); if (!USER_ID[0] || LOCKED || n < 1 || n > NWS || !ws_isopen(n)) return;   /* (1.6.5 Part 24, item 2: a closed one has none) */
 	WSP.n = n; WSP.k = k; if (!ws_prev_geom()) return; WSP.on = 1; WSP.mem[0] = 0;
 	if (!WSP.win) { WSP.win = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(WSP.win), "Workspace preview"); WSP.area = gtk_drawing_area_new();
 		gtk_widget_add_events(WSP.area, GDK_BUTTON_PRESS_MASK | GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_POINTER_MOTION_MASK); gtk_container_add(GTK_CONTAINER(WSP.win), WSP.area);
@@ -11475,7 +11475,7 @@ static void ws_prev_show(int n, int k)
 static gboolean ws_prev_tick(gpointer d)
 {
 	(void)d; if (!WSP.on) { WSP.tiv = 0; return G_SOURCE_REMOVE; }
-	if (!USER_ID[0] || LOCKED) { WSP.tiv = 0; ws_prev_hide(); return G_SOURCE_REMOVE; }
+	if (!USER_ID[0] || LOCKED || !ws_isopen(WSP.n)) { WSP.tiv = 0; ws_prev_hide(); return G_SOURCE_REMOVE; }
 	int ox = WSP.wx, oy = WSP.wy, ow = WSP.ww, oh = WSP.wh;
 	if (!ws_prev_geom()) { WSP.tiv = 0; ws_prev_hide(); return G_SOURCE_REMOVE; }
 	if (ox != WSP.wx || oy != WSP.wy || ow != WSP.ww || oh != WSP.wh) { int n = WSP.n, k = WSP.k; WSP.tiv = 0; ws_prev_show(n, k); return G_SOURCE_REMOVE; }

@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
   push:
     branches: ['ws163-menu']
-    paths: ['desktop/ws163.js', 'desktop/shell25.js', 'desktop/mon61.js', 'iso/qt/shell2/ws163_t.js', '.github/workflows/ws163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+    paths: ['desktop/ws163.js', 'desktop/shell25.js', 'desktop/mon61.js', 'desktop/xframe62.js', 'desktop/settings25.js', 'iso/qt/shell2/ws163_t.js', 'iso/qt/shell2/previews165_t.js', 'iso/qt/webkit/previews165_ci.py', '.github/workflows/ws163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['desktop/ws163.js', 'desktop/shell25.js', 'desktop/mon61.js', 'iso/qt/shell2/ws163_t.js', '.github/workflows/ws163-check.yml']
+    paths: ['desktop/ws163.js', 'desktop/shell25.js', 'desktop/mon61.js', 'desktop/xframe62.js', 'desktop/settings25.js', 'iso/qt/shell2/ws163_t.js', 'iso/qt/shell2/previews165_t.js', 'iso/qt/webkit/previews165_ci.py', '.github/workflows/ws163-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -28,5 +28,31 @@ jobs:
         run: cd desktop && python3 build19.py ../iso/www/index.html
       - name: "ws163_t.js: the menu, + and -, priority, the preview, dragging"
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/ws163_t.js
+      - name: "previews165_t.js: every preview at once (Super+Shift+W), what one looks like (1.6.5 Part 24, items 1 and 2)"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/previews165_t.js "" $PWD/out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: previews165, retention-days: 7, path: out, if-no-files-found: ignore}
       - name: "The taskbar's other checks still pass"
         run: for t in panels61_t.js tbside62_t.js tb_t.js deskicons_t.js; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t || exit 1; done
+  lite:   # (1.6.5 Part 24) the same on the Lite desktop, with a real keyboard
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+      - name: The page and rudolf-webkit
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -Wall -Wno-deprecated-declarations -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+      - name: "previews165_ci.py: every preview at once on the Lite desktop"
+        run: |
+          Xvfb :95 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p lite && cd lite && DISPLAY=:95 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/previews165_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: previews165-lite, retention-days: 7, path: lite, if-no-files-found: ignore}
