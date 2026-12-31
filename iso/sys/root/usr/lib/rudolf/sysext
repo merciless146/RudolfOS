@@ -77,6 +77,7 @@ assemble() {
 		USED="$USED $n"; st $n in-use ""
 	done
 	[ -n "$USED" ] || return 0
+	trial; sync   # (1.6.5: before anything of them is used, and on the disk: a start that hangs is ended by the power button, and must be known at the next)
 	# the overlays: read-only, the extensions (in name order) over the base, which stays where it is under them.
 	# (1.6.1, plan-1.6.1 Part 19) the base's own folders are all taken (bound) before any overlay is made: on Rudolf OS /lib
 	# is /usr/lib, so /lib/firmware and /lib/modules taken after the /usr overlay were that overlay, and an overlay over it
@@ -104,10 +105,14 @@ assemble() {
 		if [ $rc = 137 ] || [ $rc = 124 ]; then health "the system extension $n's start script did not finish in $TL s: stopped"
 		elif [ $rc != 0 ]; then health "the system extension $n's start script failed ($rc): $(tail -n 1 $RUNE/$n.log | cut -c1-160)"; fi
 	done
-	# the trial: what is used for the first time (or a new version) is on trial until the desktop answers
+	trial   # (again: without the ones left out meanwhile)
+	return 0
+}
+# the trial: what is used for the first time (or a new version) is on trial until the desktop answers
+trial() {
 	mkdir -p "$SX"; : > "$SX/trying.new"
 	for n in $USED; do grep -qxF "$n $(ver $n)" "$SX/good" 2>/dev/null || echo "$n $(ver $n)" >> "$SX/trying.new"; done
-	if [ -s "$SX/trying.new" ]; then mv "$SX/trying.new" "$SX/trying"; else rm -f "$SX/trying.new"; fi
+	if [ -s "$SX/trying.new" ]; then mv "$SX/trying.new" "$SX/trying"; else rm -f "$SX/trying.new" "$SX/trying"; fi
 	return 0
 }
 # the desktop answered (the session, at its heartbeat): this start's extensions are good

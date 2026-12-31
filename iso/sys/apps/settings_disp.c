@@ -1160,6 +1160,58 @@ static void sec_graphics(void)
 	DGS = c_msg(c, t, 2); g_free(t); c_msg(c, "Changes take effect when Rudolf OS restarts. If the graphics card cannot be used, Rudolf OS falls back to the software display by itself.", 2); rui_jfree(r);
 }
 
+/* ---- Graphics driver (gpudrv61.js, 1.6.5: Native had none): the NVIDIA card's driver, and one button that has NVIDIA's own downloaded, installed
+   and chosen for the next start (gpu/driver/install, a job whose lines are shown). Nothing here without an NVIDIA card */
+static char *GDL; static int GDRUN, GDLIC; static GtkWidget *GDO;   /* (what is said under the buttons; the job runs; the licence shown) */
+static void gd_again(void) { if (!strcmp(set_page(), "disp")) { KEEP = 1; set_show_keep("disp"); } }
+static void gd_say(const char *t) { g_free(GDL); GDL = g_strdup(t); set_note("gd say %s", t); }
+static void gd_lines(const char *log)   /* (gdLines) */
+{
+	GString *b = g_string_new(NULL); char **L = g_strsplit(log, "\n", -1);
+	for (int i = 0; L[i]; i++) { char *l = L[i], *n = NULL, *e; if (g_str_has_prefix(l, "step ") && strlen(l) > 9) { n = g_strndup(l + 5, 3); l += 9; } else if (g_str_has_prefix(l, "done: ")) l += 6; else if (g_str_has_prefix(l, "error: ")) l += 7; else if (g_str_has_prefix(l, "offline: ")) l += 9; else continue;
+		if (g_str_has_suffix(l, " bytes)") && (e = strrchr(l, '('))) e[-1] = 0; *l = g_ascii_toupper(*l); g_string_append_printf(b, "%s%s%s%s.", b->len ? "\n" : "", n ? n : "", n ? "  " : "", l); g_free(n); }
+	g_strfreev(L); if (g_strcmp0(b->str, GDL)) gd_say(b->str); g_string_free(b, TRUE);
+}
+static gboolean gd_tick(gpointer d)
+{
+	(void)d; RuiJ *j = rui_get("/api/job"); if (!j) return G_SOURCE_CONTINUE; gd_lines(set_jstr(j, "log", "")); int run = rui_jbool(j, "running"); rui_jfree(j);
+	if (GDO && GDL) p_text_set(GDO, GDL); if (run) return G_SOURCE_CONTINUE; GDRUN = 0; gd_again(); return G_SOURCE_REMOVE;
+}
+static void gd_follow(void) { GDRUN = 1; g_timeout_add(700, gd_tick, NULL); }
+static void gd_cred(const char *n, const char *p, void *d)   /* (D: the choice; NULL: the download) */
+{
+	const char *to = d; if (!n) { gd_again(); return; } char *a = set_jesc(n), *q = set_jesc(p), *b = g_strdup_printf("{\"n\":\"%s\",\"p\":\"%s\"}", a, q), *out = NULL;
+	int c = !to ? rui_http("POST", "/api/gpu/driver/install", b, strlen(b), &out, NULL) : *to == 'n' ? rui_http("POST", "/api/gpu/driver/set?to=nvidia", b, strlen(b), &out, NULL) : rui_http("POST", "/api/gpu/driver/set?to=open", b, strlen(b), &out, NULL);
+	explicit_bzero(q, strlen(q)); explicit_bzero(b, strlen(b)); g_free(a); g_free(q); g_free(b); set_note("POST gd %s %d", to ? to : "install", c);
+	RuiJ *j = out ? rui_jparse(out) : NULL; const char *er = c == 200 ? NULL : j && rui_jstr(j, "error") ? rui_jstr(j, "error") : "rudolfd did not answer";
+	if (to) { set_notify("Graphics driver", er ? er : *to == 'n' ? "NVIDIA's driver is used from the next start." : "The open driver is used from the next start.", er != NULL); if (!er) g_clear_pointer(&GDL, g_free); } else { gd_say(er ? er : ""); if (!er) gd_follow(); }
+	rui_jfree(j); free(out); gd_again();
+}
+static void on_gdsel(const char *v, void *d) { (void)d; int nv = *v == 'n'; rui_elevate_cred(SW, nv ? "Use NVIDIA's graphics driver from the next start" : "Use the open graphics driver from the next start", gd_cred, nv ? "nvidia" : "open"); set_note("ask gd %s", v); }
+static void on_gdi(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate_cred(SW, "Download NVIDIA's graphics driver and use it from the next start", gd_cred, NULL); set_note("ask gd install"); }
+static void gd_boot(int i, void *d) { (void)d; if (i == 1) { int c = rui_http("POST", "/api/power?action=reboot", "", 0, NULL, NULL); set_note("POST reboot %d", c); } }
+static void on_gdr(GtkButton *b, gpointer d) { (void)b; (void)d; static const char *const B[2] = { "Later", "Restart now" }; rui_confirm(SW, "Restart now", "Restart Rudolf OS now? Save your work first.", B, 2, 1, gd_boot, NULL); set_note("ask restart"); }
+static void on_gdt(GtkButton *b, gpointer d) { (void)b; (void)d; GDLIC = !GDLIC; gd_again(); }
+static void sec_gpudrv(void)
+{
+	RuiJ *s = rui_get("/api/gpu/driver"); const char *card = s ? rui_jstr(s, "card") : NULL; if (!card || !*card) { rui_jfree(s); return; }
+	RuiJ *X = rui_jprop(s, "extension"), *O = rui_jprop(s, "offer"), *fb = rui_jprop(s, "fellBack"); const char *inst = rui_jstr(O, "installed"), *ch = set_jstr(s, "choice", "open"), *use = set_jstr(s, "inUse", "open"), *nm = set_jstr(s, "name", ""), *ver = set_jstr(s, "version", ""), *st = set_jstr(X, "state", "");
+	int here = rui_jbool(X, "installed"), there = here || (inst && *inst), can = rui_jbool(s, "offered"), nv = !strcmp(ch, "nvidia"), other = strcmp(ch, use) != 0, steam = rui_jbool(s, "steam");
+	if (can && !GDRUN) { RuiJ *j = rui_get("/api/job"); if (j && rui_jbool(j, "running") && !strcmp(set_jstr(j, "name", ""), "nvidia-driver")) { gd_lines(set_jstr(j, "log", "")); gd_follow(); } rui_jfree(j); }
+	p_h4("Graphics driver"); Cell *c = p_r2("NVIDIA card"); static const char *const V[2] = { "open", "nvidia" }; const char *L[2] = { steam && can ? "Open (NVK): nouveau and Mesa" : "Open (NVK): nouveau and Mesa (recommended)", "NVIDIA's driver" };
+	GtkWidget *w = s_select(V, L, 2, nv ? "nvidia" : "open", on_gdsel, NULL); p_label_named("gdsel", w); gtk_widget_set_sensitive(w, !GDRUN && ((can && there) || nv)); c_add(c, w, 0, 0, 0);
+	char *t = g_strdup_printf("%s: now using %s%s%s.%s%s%s", *nm ? nm : card, !strcmp(use, "nvidia") ? "NVIDIA's driver" : "the open driver (NVK)", !strcmp(use, "nvidia") && *ver ? " " : "", !strcmp(use, "nvidia") ? ver : "", other ? " At the next start: " : "", !other ? "" : nv ? "NVIDIA's driver" : "the open driver", other ? "." : ""); c_msg(c, t, 2); set_note("gd %s", t); g_free(t); t = NULL;
+	if (fb && rui_jstr(fb, "why")) { GDateTime *a = g_date_time_new_from_iso8601(set_jstr(fb, "at", ""), NULL), *lo = a ? g_date_time_to_local(a) : NULL; char *at = lo ? g_date_time_format(lo, "%-m/%-d/%Y, %-I:%M:%S %p") : g_strdup("?"); t = g_strdup_printf("Switched back to the open driver on %s: %s.", at, rui_jstr(fb, "why")); g_free(at); if (lo) g_date_time_unref(lo); if (a) g_date_time_unref(a); }
+	else if (!can) t = g_strdup_printf("NVIDIA's driver is not offered here: %s.", set_jstr(s, "why", "")); else if (here && *st && strcmp(st, "in-use") && strcmp(st, "next")) t = g_strdup_printf("The NVIDIA driver extension is not in use (%s).", st);
+	else if (steam && !nv && strcmp(use, "nvidia")) t = g_strdup("Steam is installed. If games look wrong, run slowly or do not start, try NVIDIA's driver.");
+	if (t) { c_msg(c, t, 2); set_note("gd %s", t); } g_free(t);
+	const char *B[3]; GCallback C[3]; int n = 0; char get[80]; double mb = rui_jnum(O, "size", 0) / 1048576; if (mb > 0) snprintf(get, sizeof get, "Get NVIDIA's driver (%.0f MB) and use it", mb); else snprintf(get, sizeof get, "Get NVIDIA's driver and use it");
+	if (can && !there) { B[n] = GDRUN ? "Working…" : get; C[n++] = G_CALLBACK(on_gdi); } if (other && (there || !nv) && !GDRUN) { B[n] = "Restart now"; C[n++] = G_CALLBACK(on_gdr); } if (here) { B[n] = "NVIDIA's licence"; C[n++] = G_CALLBACK(on_gdt); }
+	if (n) { GtkWidget *b = c_buttons(c, B, n, C, NULL); p_label_named("gdb", b); if (GDRUN && !there) gtk_widget_set_sensitive(b, FALSE); }
+	GDO = NULL; if (GDRUN || (GDL && *GDL)) { GDO = c_msg(c, GDL && *GDL ? GDL : " ", 2); g_object_add_weak_pointer(G_OBJECT(GDO), (gpointer *)&GDO); }
+	if (here && GDLIC) { char *o = NULL; int k = rui_http("GET", "/api/gpu/driver/licence", NULL, 0, &o, NULL); c_msg(c, k == 200 && o ? o : "The licence could not be read.", 2); free(o); }
+	c_msg(c, "Changes take effect when Rudolf OS restarts. If NVIDIA's driver cannot be used, Rudolf OS goes back to the open driver by itself and says so. Recovery mode always uses the open driver. NVIDIA's driver comes with NVIDIA's own licence: Rudolf OS passes its files on unmodified, as its section 1.d allows, and it may be used only on GeForce and Titan cards (its 2.8).", 2); rui_jfree(s);
+}
 
 /* ================================================================== Displays (mon61.js monUi): up to three monitors as rudolfd's screen gives
    them (rudolf-display's list, "monitors": {key, monitors}), put in the page's order (monNorm: the main one first, then from the left, each
@@ -1251,7 +1303,7 @@ static const char *const PSLN[] = { "Background is in Personalize", "The lock an
 void page_disp(void)
 {
 	begin(); p_h3("Display Properties");
-	sec_screen(); comp_row(); sec_graphics(); sec_saver(); sec_tablet(); sec_displays();
+	sec_screen(); comp_row(); sec_graphics(); sec_gpudrv(); sec_saver(); sec_tablet(); sec_displays();
 	p_pslinks(PSLK, PSLN, (int)G_N_ELEMENTS(PSLK));
 	p_footer(dirty, act);
 }

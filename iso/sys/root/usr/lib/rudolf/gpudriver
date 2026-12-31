@@ -67,6 +67,7 @@ not_eligible() { c=$(card) || { echo "this computer has no NVIDIA graphics card"
 # the extension: in use this start (sysext's state), and its version
 ext_line() { awk -F'\t' '$1=="nvidia-driver"' "$EXT/state" 2>/dev/null | head -1; }
 ext_state() { ext_line | cut -f3; }
+GLR=${GPU_GLROOT:-}   # (a stand-in / for the test)
 nouveau_ko() { find $MR/ -name 'nouveau.ko*' 2>/dev/null | head -1; }
 # a module file covered by /dev/null, so modprobe (by modalias) cannot load it (busybox's modprobe takes no blacklist: as the
 # camera's switch does)
@@ -141,6 +142,9 @@ boot() {
 	fi
 	# the open driver: NVIDIA's modules (when the extension is installed) never load by themselves
 	for f in $nv; do cover "$f"; done
+	# (1.6.5) nor are its OpenGL, EGL and Vulkan asked first: with the extension installed and the open driver in use they stood before Mesa's in
+	# every program's list, the X server's glamor among them
+	for f in $GLR/usr/share/glvnd/egl_vendor.d/10_nvidia.json $GLR/usr/share/vulkan/icd.d/nvidia_icd.json $GLR/usr/share/vulkan/implicit_layer.d/nvidia_layers.json; do [ -s "$f" ] && cover "$f"; done
 	return 0
 }
 
@@ -154,6 +158,9 @@ status() {
 	# (1.6.3 Part 19) the driver manager: the offer, the first start's once-only offer, the removal waiting or done
 	of=$("$RPK" sysext-offer nvidia-driver 2>/dev/null | head -c 4000); case "$of" in '{'*'}') ;; *) of=null;; esac
 	printf ',"offer":%s,"offerOnce":%s,"removing":%s' "$of" "$(offer_once)" "$( [ -e "$REMOVE" ] && echo true || echo false)"
+	# (1.6.5) Steam is installed: its games are why NVIDIA's own driver is mostly wanted. "offerSteam": to be said once, as "offerOnce"
+	stm=false; [ -d "${GPU_FLATPAK:-/var/lib/flatpak}/app/com.valvesoftware.Steam" ] && stm=true
+	printf ',"steam":%s,"offerSteam":%s' $stm "$( [ $stm = true ] && [ $el = true ] && [ $inst = false ] && [ ! -e "${GPU_PKGDB:-/persist/pkg/db}/nvidia-driver.info" ] && [ "$(choice)" = open ] && [ ! -e "$OFFERED" ] && echo true || echo false)"
 	if [ -s "$REMOVED" ]; then IFS="$(printf '\t')" read -r at fr < "$REMOVED"; printf ',"removed":{"at":%s,"freed":%d}' "$(js "$at")" "${fr:-0}"; fi
 	printf '}\n'
 }

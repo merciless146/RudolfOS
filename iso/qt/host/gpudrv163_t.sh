@@ -42,6 +42,13 @@ reset() { rm -rf $T/run $T/persist $T/ext $T/db $T/store $T/rpk.log $T/hwp; mkdi
 st() { sh $G status; }
 if [ "$1" != api ]; then
 reset; card 0000:01:00.0 10de 2684
+# 1.6.5: Steam's hint; the driver installed but the open one in use: NVIDIA's OpenGL, EGL and Vulkan are not asked first
+export GPU_FLATPAK=$T/fp; S=$(st); ok "0. no Steam: no hint" "$(has "$S" '"steam":false,"offerSteam":false')" "$S"
+mkdir -p $T/fp/app/com.valvesoftware.Steam; S=$(st); ok "...Steam there, the card can, the open driver: to be said once" "$(has "$S" '"steam":true,"offerSteam":true')" "$S"
+sh $G offered >/dev/null; S=$(st); ok "...and then no more" "$(has "$S" '"steam":true,"offerSteam":false')" "$S"
+mkdir -p $T/gl/usr/share/glvnd/egl_vendor.d $T/gl/usr/share/vulkan/icd.d; echo '{}' > $T/gl/usr/share/glvnd/egl_vendor.d/10_nvidia.json; echo '{}' > $T/gl/usr/share/vulkan/icd.d/nvidia_icd.json
+GPU_GLROOT=$T/gl sh $G boot >/dev/null 2>&1; C=$(cat $T/run/gpu-covered 2>/dev/null); ok "...the open driver at the start: NVIDIA's EGL and Vulkan files covered" "$(has "$C" 10_nvidia.json)$(has "$C" nvidia_icd.json)" "$C"
+export GPU_FLATPAK=$T/none; reset; card 0000:01:00.0 10de 2684
 S=$(st); ok "1. the offer: listed for this system, its version, download size and licence, not installed" "$(has "$S" '"offer":{"ok":true,"name":"nvidia-driver"')$(has "$S" '"version":"595.112.07","size":214958080')$(has "$S" 'NVIDIA Software License')$(has "$S" '"installed":null')" "$S"
 ok "...status reads only the lists kept here (no refresh, no download)" "$(grep -q 'refresh\|install' $T/rpk.log && echo 0 || echo 1)" "$(cat $T/rpk.log)"
 printf 'cpu=x\npci=10de:2684\nengine=kept\n' > $T/hwp; S=$(st)

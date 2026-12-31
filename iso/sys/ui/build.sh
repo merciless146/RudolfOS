@@ -36,6 +36,10 @@ CF="-O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno
 # with LTO (the whole program seen at once: -Os inlines less and dead code goes) and without the padding that puts code's and
 # data's pages apart (-z noseparate-code). Measured the same day, the same tree, hardened and stripped: 1,043,792 bytes before,
 # 1,027,440 after (text 562,312 -> 552,381 bytes). The hardening flags are untouched, and hardcheck.py checks them on every build.)
+# (1.6.5: the Graphics driver section took it to 1,154,632 bytes, 1,199 over. Its tables of words are thousands of addresses to be put right at
+# the start, 24 bytes each on the disk: packed (DT_RELR, which glibc reads since 2.36; the image's is the builder's, 2.39) it is 999,056,
+# with the same hardening. x86-64 only: other linkers may not have it)
+case "$SRC:$(uname -m)" in settings:x86_64) CF="$CF -Wl,-z,pack-relative-relocs";; esac
 [ "$SRC" = settings ] && CF="$CF -Os -ffunction-sections -fdata-sections -Wl,--gc-sections -fno-asynchronous-unwind-tables -fno-unwind-tables -flto -Wl,-z,noseparate-code"
 gcc $CF "$@" -I"$W" -I"$HERE" -c -o "$W/rudolf-ui.o" "$HERE/rudolf-ui.c" $(pkg-config --cflags gtk+-3.0 fontconfig)
 gcc $CF "$@" -I"$W" -I"$HERE" -o "$OUT" $S "$W/rudolf-ui.o" $(pkg-config --cflags --libs gtk+-3.0 fontconfig) -lX11 -lm

@@ -44,12 +44,16 @@ x_auth() {
 	XAUTH="-auth $XAUTHF"
 	rudolf-display --xcookie $XAUTHF || { XAUTH=-ac; echo "$(date) X: no authorization file could be made: the display is open to every program"; }
 }
+# 1.6.5 (the owner's Asus, 2026-12-31: a start that stayed on the text screen for good) what is asked of the X server at the start has a time
+# limit: one that made its socket and then stood still in the card's driver was waited for without end, here, before any of the start's own
+# rescues (the software display, another engine) is reached
+xd() { timeout -s KILL ${XD_T:-15} rudolf-display "$@"; }
 x_allow() {
 	[ "$XAUTH" = -ac ] && return 0
-	XAUTHORITY=$XAUTHF rudolf-display --xallow root rudolf $(grep -q '^rdisplay:' /etc/passwd && echo rdisplay) $(sed -n 's/^USER=\(acct[0-9]*\)$/\1/p' /run/rudolf/acct-session.env 2>/dev/null) ||
+	XAUTHORITY=$XAUTHF timeout -s KILL ${XD_T:-15} rudolf-display --xallow root rudolf $(grep -q '^rdisplay:' /etc/passwd && echo rdisplay) $(sed -n 's/^USER=\(acct[0-9]*\)$/\1/p' /run/rudolf/acct-session.env 2>/dev/null) ||
 		echo "$(date) X: the display could not be given to its users"
 }
-keys_evdev() { DISPLAY=:0 setxkbmap -rules evdev -model pc105 -layout us >/dev/null 2>&1 || echo "$(date) setxkbmap failed"; }
+keys_evdev() { DISPLAY=:0 timeout -s KILL ${XD_T:-15} setxkbmap -rules evdev -model pc105 -layout us >/dev/null 2>&1 || echo "$(date) setxkbmap failed"; }
 # 1.6.5 (docs/plan-1.6.5.md Part 8): the graphics cards' own nodes (/dev/dri/card*) are everybody's only while Xorg drives the card; on the
 # software display nobody does, and they are root's alone (rudolf-display-user.inc, --cards). udev leaves them root's at start-up;
 # they are opened once Xorg answers, and closed when it has gone (CARDSHUT: closed for a new Xorg that has not answered yet)
@@ -91,11 +95,11 @@ start_gpu() {
 	for i in $(seq 150); do [ -e /tmp/.X11-unix/X0 ] && break; kill -0 $XPID 2>/dev/null || break; sleep 0.1; done
 	st "X server (Xorg)"
 	[ -e /tmp/.X11-unix/X0 ] && kill -0 $XPID 2>/dev/null && x_allow
-	if [ -e /tmp/.X11-unix/X0 ] && kill -0 $XPID 2>/dev/null && rudolf-display --xsize >/dev/null 2>&1; then
+	if [ -e /tmp/.X11-unix/X0 ] && kill -0 $XPID 2>/dev/null && xd --xsize >/dev/null 2>&1; then
 		# the chosen resolution and refresh rate: the monitor's mode of that size; a size the monitor does not
 		# have is scaled by the software display instead (Xorg's own scaling does not work on every card)
 		st "X server answers"; CARDSHUT=""   # (it drives the card: nobody else does)
-		rudolf-display --mode "$RES" "$FPS"; RC=$?; st "screen mode"
+		xd --mode "$RES" "$FPS"; RC=$?; st "screen mode"
 		if [ $RC = 3 ]; then
 			REASON="the monitor has no $RES mode, so the software display scales the desktop"
 			kill $XPID 2>/dev/null; for i in $(seq 20); do kill -0 $XPID 2>/dev/null || break; sleep 0.5; done; kill -9 $XPID 2>/dev/null
@@ -105,20 +109,24 @@ start_gpu() {
 		[ $RC = 0 ] || echo "$(date) could not set the screen mode $RES at $FPS Hz"
 		# 1.6.1 (plan Part 1): every monitor plugged in lit, side by side (the main one at the left), as Settings › Display ›
 		# Displays arranged them; rudolf-display --input arranges them again when one is plugged in or out
-		rudolf-display --arrange >>/run/rudolf/monitors.log 2>&1; st "monitors"
-		S=$(rudolf-display --xsize 2>/dev/null); set -- $S; W=$1; H=$2; DISPARGS=--input; MODE=gpu; keys_evdev
+		xd --arrange >>/run/rudolf/monitors.log 2>&1; st "monitors"
+		S=$(xd --xsize 2>/dev/null); [ -n "$S" ] || { x_gone "Xorg stopped answering as it started"; return 1; }   # (1.6.5)
+		set -- $S; W=$1; H=$2; DISPARGS=--input; MODE=gpu; keys_evdev
 		unset RUDOLF_FPS
 		if [ "$XCONF" != /usr/lib/rudolf/xorg.conf ]; then grep -q 'NVIDIA(0)' /run/rudolf/Xorg.log || REASON="Xorg is running but NVIDIA's driver did not take the card (see Xorg.log)"
 		else grep -q 'glamor X acceleration enabled\|glamor initialized' /run/rudolf/Xorg.log || REASON="Xorg is running but without glamor acceleration (see Xorg.log)"; fi
 		rudolf-display --cards open   # (before the desktop or any program starts)
 		return 0
 	fi
-	REASON="Xorg did not start (see /run/rudolf/Xorg.log)"
+	if [ -e /tmp/.X11-unix/X0 ] && kill -0 $XPID 2>/dev/null; then x_gone "Xorg started but did not answer (see /run/rudolf/Xorg.log)"; else x_gone "Xorg did not start (see /run/rudolf/Xorg.log)"; fi
+	return 1
+}
+x_gone() {   # WHY
+	REASON=$1
 	# (1.6.1, plan Part 19) with NVIDIA's driver: back to the open driver from the next start; this one goes on in software
 	[ "$XCONF" != /usr/lib/rudolf/xorg.conf ] && { /usr/lib/rudolf/gpudriver failed "Xorg did not start with NVIDIA's driver" >/dev/null 2>&1; REASON="Xorg did not start with NVIDIA's driver: the open driver is used from the next start"; }
 	kill $XPID 2>/dev/null; sleep 0.5; kill -9 $XPID 2>/dev/null
 	rm -f /tmp/.X11-unix/X0 /tmp/.X0-lock
-	return 1
 }
 # 1.6.5 (docs/plan-1.6.5.md Part 8): rudolf-display (the window manager of Chromium and Lite, every engine's keyboard and mouse) runs
 # as the user rdisplay, not as root (rudolf-display-user.inc). **A computer is never left without a keyboard, a mouse or a picture:** if

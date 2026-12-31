@@ -72,6 +72,7 @@ ok "...read-only, and the base is never written" "$(has "$o" WRITABLE | tr 01 10
 ok "...in name order, both in use" "$([ "$(state | cut -f1,3 | tr '\t\n' ' ')" = "start aaa in-use bbb in-use " ] && echo 1)" "$(state)"
 ok "...depmod lists the extensions' kernel modules (in a scratch layer in /run)" "$(grep -q "^depmod -a -b $TOP $KV" $T/depmod.log && echo 1)" "$(cat $T/depmod.log 2>&1)"
 ok "6. the start script ran as root, its output in the extension's log" "$(grep -qx started $T/aaa.mark && grep -q 'aaa says hello' $T/run/ext/aaa.log && echo 1)" "$(cat $T/run/ext/aaa.log 2>&1)"
+ok "7a. (1.6.5) ...before their files are laid over the system, and put on the disk: a start that hangs is known at the next" "$(awk '/^\t*trial; sync/{t=NR} /mount -t overlay/{if(!o)o=NR} END{print (t&&t<o)?1:0}' $SX)"
 ok "7. the trial: the extensions used for the first time are written down" "$(grep -qx 'aaa 1.0' $T/root/sysext/trying && grep -qx 'bbb 2.1' $T/root/sysext/trying && echo 1)" "$(cat $T/root/sysext/trying 2>&1)"
 s=$(RPK_SYSEXT_STATE=$T/run/ext/state $T/rpk sysext-status); ok "...Settings shows them in use" "$(has "$s" '"name":"aaa","version":"1.0"')$(has "$s" '"state":"in-use"')$(has "$s" '"started":"with extensions"')" "$s"
 o=$(asm "ls $TOP/usr/bin")
