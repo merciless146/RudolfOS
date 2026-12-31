@@ -107,7 +107,8 @@ async function bringStep(k){if(!RD||!k||!k.name)return true;const disk=k.name;
     msg('Copying… leave the drive plugged in. Nothing is erased until every file is copied and checked.');
     await rd('bring/copy',{method:'POST',body:`${disk} continue=${cont?1:0}\n${t.mount}/${BR_TOP}/${name}\n`+s.map(x=>x.id+'\t'+x.k).join('\n')+'\n'});
     if(stop)rdPost('bring/cancel').catch(()=>{});
-    j=await brJob('bring-copy',log=>{const p=brProg(log);if(p){const [dn,tn,db,tb]=p;q('.brbar').value=tb?Math.round(db/tb*1000):dn/Math.max(1,tn)*1000;tbp(tb?db/tb*100:dn/Math.max(1,tn)*100);q('.brpt').textContent=`${dn.toLocaleString()} of ${tn.toLocaleString()} files · ${brB(db)} of ${brB(tb)}`}pre.textContent=brText(log);pre.scrollTop=pre.scrollHeight})}
+    j=await brJob('bring-copy',log=>{if(stop)rdPost('bring/cancel').catch(()=>{});   /* (1.6.5: said again until it ends: one that came as the copy began was cleared by it) */
+     const p=brProg(log);if(p){const [dn,tn,db,tb]=p;q('.brbar').value=tb?Math.round(db/tb*1000):dn/Math.max(1,tn)*1000;tbp(tb?db/tb*100:dn/Math.max(1,tn)*100);q('.brpt').textContent=`${dn.toLocaleString()} of ${tn.toLocaleString()} files · ${brB(db)} of ${brB(tb)}`}pre.textContent=brText(log);pre.scrollTop=pre.scrollHeight})}
    catch(e){j={status:e.stopped?130:-2,log:e.message}}
    busy=false;tbp(null);q('.brx').disabled=false;q('.brx').textContent='Cancel';
    const st=j.status,eject=()=>{if(!t.removable)return;const b=brEl('button','brej','⏏ Safely remove '+t.label.split(' (')[0]);b.onclick=async()=>{try{await rdPost('umount?dev='+encodeURIComponent(t.dev));b.disabled=true;b.textContent='It can be unplugged now'}catch(e){msg(e.message)}};q('.brr').prepend(b)};
