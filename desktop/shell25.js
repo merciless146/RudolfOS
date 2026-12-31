@@ -95,6 +95,7 @@ const showDesktop=()=>wins.forEach(o=>{if(!o.min&&o.ws==WS)o.el.querySelector('.
 const actWin=()=>MRU.find(o=>!o.min&&o.ws==WS&&wins.includes(o));
 shortcut('files','Open File Explorer','Meta+E',()=>launch('explorer'));
 shortcut('desktop','Show the desktop','Meta+D',showDesktop);
+shortcut('minall','Minimize all windows','Meta+M',showDesktop);   /* (1.6.5 Part 25: Windows' other key for it) */
 shortcut('run','Run a command','Meta+R',()=>A.run());
 shortcut('lock','Lock the screen','Meta+L',()=>lockScreen());
 shortcut('settings','Open Settings','Meta+I',()=>settings());

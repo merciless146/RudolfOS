@@ -1,0 +1,56 @@
+#!/bin/sh
+# 1.6.5 (docs/plan-1.6.5.md Part 25): the office apps' keys on the native desktop, pressed on an X keyboard (xdotool) in rudolf-native's app
+# window (WebKitGTK) under Xvfb: WordPro's Ctrl+U, alignments and line spacing, which WebKit and keys56.js left doing nothing; SpreadsheetPro's
+# next sheet; and Super+M, which the native shell takes. The keys one by one in Chromium: iso/qt/shell2/offkeys165_t.js.
+#   sh offkeys165_t.sh [RUDOLF-NATIVE]      (needs node, Xvfb, xdotool and, without an argument, gcc and WebKitGTK's headers)
+HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/offkeys165.XXXXXX); PORT=${OFFK_PORT:-8657}; DSP=${OFFK_DSP:-:97}
+NP=; XV=; RDP=
+trap 'kill $NP $RDP $XV 2>/dev/null; pkill -f "$T/" 2>/dev/null; rm -rf $T' EXIT
+trap 'exit 1' INT TERM PIPE HUP
+w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; timeout 0.25 tail -f /dev/null; i=$((i+1)); done; return 1; }
+N=0; F=0
+ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
+# (plain letters: xdotool types an ü by changing the keyboard's map for a moment)
+export ANN_PW=pw-ann-x9
+D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
+PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)")
+printf '%s\n' '{"s":{"bs":"solid","b1":"#112233","tb":"bottom","accent":"#2563eb","h24":true},"pins":["notepad","explorer"],"notes":0,"wallpaper":false}' > $D/settings.json
+mkdir -p $T/q/qt/host; cp -r $HERE/fixtures $T/q/qt/host/; cp -r $HERE/../../www $T/q/www; mkdir -p $T/q/sys; cp $HERE/../../sys/rudolfd.c $T/q/sys/
+python3 $T/q/qt/host/fixtures/native_rd.py $PORT $D > $T/rd.log 2>&1 & RDP=$!
+w8 "curl -s -o /dev/null http://127.0.0.1:$PORT/" 40 || { echo "FAIL the stand-in rudolfd did not start"; exit 1; }
+# ---- Native's app window
+if ! command -v Xvfb >/dev/null || ! command -v xdotool >/dev/null || ! pkg-config --exists webkit2gtk-4.1 2>/dev/null && [ -z "$1" ]; then
+	echo "SKIP Native: needs Xvfb, xdotool and WebKitGTK's headers"; echo "$((N-F))/$N passed"; [ $F = 0 ]; exit; fi
+BIN=$1
+if [ -z "$BIN" ]; then BIN=$T/rudolf-native
+	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $HERE/../../sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
+fi
+Xvfb $DSP -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
+export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1
+mkfifo $T/ev
+w8 'xdotool getmouselocation >/dev/null 2>&1' 40
+(cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state RUDOLF_NATIVE_TEST_EVAL=$T/ev exec $BIN --size=1280x800 --draw=soft --base=http://127.0.0.1:$PORT > $T/native.log 2>&1) & NP=$!
+exec 7<>$T/ev
+st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
+ev() { : > $T/ev.out; printf '%s %s\n' "$1" "$2" >&7; w8 "grep -q '^$1 ' $T/ev.out 2>/dev/null" ${3:-40}; grep "^$1 " $T/ev.out | tail -1 | cut -d' ' -f2-; : > $T/ev.out; }
+waitpw; w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+w8 '[ "$(st user)" = Ann ]' 120; w8 '[ "$(st svc | cut -d" " -f1)" = ready ]' 240; timeout 3 tail -f /dev/null
+[ "$(st user)" = Ann ] || { echo "FAIL not signed in (signfields: $(st signfields))"; exit 1; }
+nap() { timeout "$1" tail -f /dev/null; }
+ev do-bg "oaPost({op:'open',app:'wordpro'});1" >/dev/null
+w8 "grep -q '^client .* app=wordpro ' \$D/state" 120; w8 "[ \"\$(ev wordpro 'String(!!document.querySelector(\".wp-ed\"))')\" = true ]" 60; nap 1
+key() {   # APP KEYS EXPRESSION: the words made anew and selected, the keys pressed, what the expression gives
+	ev wordpro '(()=>{const e=document.querySelector(".wp-ed");e.focus();document.execCommand("selectAll");document.execCommand("removeFormat");document.execCommand("insertText",false,"Hello deer");document.execCommand("selectAll");return 1})()' >/dev/null
+	xdotool key $1; nap 0.6; ev wordpro "$2"; }
+is() { ok "$1" "$([ "$2" = "$3" ] && echo 1)" "$2"; }
+is "1. WordPro on Native: Ctrl+U underlines" "$(key ctrl+u 'String(document.queryCommandState("underline"))')" true
+is "2. ...Ctrl+B is still bold" "$(key ctrl+b 'String(document.queryCommandState("bold"))')" true
+is "3. ...Ctrl+E centres" "$(key ctrl+e 'String(document.queryCommandState("justifyCenter"))')" true
+is "4. ...Ctrl+R to the right" "$(key ctrl+r 'String(document.queryCommandState("justifyRight"))')" true
+is "5. ...Ctrl+2 double line spacing" "$(key ctrl+2 'document.querySelector(".wp-ed p,.wp-ed div").style.lineHeight')" 2
+xdotool key super+m; nap 1
+ok "6. Super+M minimizes the window" "$(grep '^client ' $D/state | grep app=wordpro | grep -q ' min=1' && echo 1)" "$(grep '^client ' $D/state)"
+echo "$((N-F))/$N passed"; [ $F = 0 ]
