@@ -78,5 +78,5 @@ w=$1; want() { [ -z "$w" ] || [ "$w" = $1 ]; }
 ! want 6 || { out 9 2 4 7 11; out 10 13 14; }
 ! want 7 || { out 11 7 10; out 12 2 3 5 12; }
 ! want 8 || { out 13 2 5 10; out 14 3 4 9; }
-! want 9 || { out 15 2 4; out 16 1 4 12; }
+! want 9 || { out 15 4 9; out 16 1 4 12; }
 exit $R

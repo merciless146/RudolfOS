@@ -280,7 +280,7 @@ Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) a
 17. **While magnified, a paint that takes long does not count as too slow** (13, 26): without a graphics card the larger picture takes the X server several times as long, and the desktop's own magnifier would take longer still. The other way: the compositor turns itself off there.
 18. **Programs are not told that a compositor is here** (11, 27), so that full-screen video in Oracle and in Electron apps costs nothing more, and everything looks as in Chromium mode. The other way: Chromium programs' own menus get round corners and a shadow, and their full-screen windows cost the X server nearly twice as much; whole and tested on the branch `comp165-announce`.
 19. **Nothing is seen through a program's own window** (27), a terminal's with a see-through background neither: as without the compositor, and as in Chromium mode, it is dark there. The other way: the desktop shows through it, at the cost of painting what is behind.
-20. **Zoom's letters are the picture's, made smaller** (28), not drawn anew at each size as Chromium does: for some moments of a menu's 160 ms, 2 to 5 % of its points differ from Chromium's by more than the comparison allows. The other way: the desktop draws its menus again for each picture, 10 times in 160 ms, and a page held up holds them up.
+20. **Zoom's letters are the picture's, made smaller** (28), not drawn anew at each size as Chromium does: for some moments of a menu's 160 ms, 2 to 4.6 % of its points differ from Chromium's by more than the comparison allows. The other way: the desktop draws its menus again for each picture, 10 times in 160 ms, and a page held up holds them up.
 21. **From the start menu, Zoom grows a window out of the desktop's top left corner** (28), as Chromium mode does: there the menu is hidden before the page asks where the item is. It looks like a fault of the page's; were it mended there, one line here follows (`menu_click`).
 
 ## 19. Found on main on the way
@@ -517,9 +517,31 @@ Display Properties' Fade and Zoom, for windows and for menus, which the native d
 - **Where Zoom grows a window from:** the pin or the desktop's icon that was clicked, a button in another app's window (that app's page says where, `oaFrom`), else its own middle.
 - **The compositor ends or is turned off in the middle:** the transitions end at once, each window where it has to be. None and Reduce motion: nothing, as before.
 
-| Against Chromium's pictures (`comppics165_t.js`, 1920x1080, light), 140 moments of the ten kinds | |
-|---|---|
-| Fade, and Zoom of windows: largest difference | @WIN@ |
-| Zoom of menus and pop-ups | @MENU@ |
+| Against Chromium's pictures (`comppics165_t.js`, 1920x1080), 140 moments of the ten kinds; the limit is 2 % | light | dark |
+|---|---|---|
+| Fade, and Zoom of windows: largest difference | 1.39 % | 1.40 % |
+| Zoom of menus and pop-ups | 4.57 %, 8 of 28 moments over the limit | 3.71 %, 7 of 28 |
 
-@REST@
+What is over it is the letters: Chromium draws them anew at each size, the compositor makes the picture smaller (choice 20). In the pop-up's case (4.57 and 4.55 %) also that Chromium's box grew by a line while the test held it still, so its middle lies elsewhere. `comp165-check.yml` (`moves`) names these moments
+and fails for every other. For the test the desktop and the compositor are given the same held moment (each stopped its clock when it next looked at it before), and closing is held too.
+
+Xvfb, two processors, no graphics card, a window of 1700x900 minimized and brought back ten times, for each of the 20 movements, twice:
+
+| | LitePoint, with the compositor | Fade | Zoom |
+|---|---|---|---|
+| the X server | 32 and 33 ms of a processor | 83 and 85 | 75 and 76 |
+| the desktop | 30 | 16 and 17 | 18 |
+| the compositor | 5 | 3 | 3 |
+| pictures | 17 | 17 | 17 |
+
+- **Memory:** while it moves, the window once more with its shadow and a third of that for the smaller ones: 11 MB in the X server for the largest one here, let go when it is over. Twenty windows of that size opened and closed: no more in the X server after than before.
+- **Even:** opening goes in 12 pictures with no step over 19 % of the way, and is never whole first (a program's own window was, for 3 ms, before `wm_manage` said so too).
+- **The desktop held up** (stopped by a signal) in the middle: an opening goes on to its end, a minimized window goes and is not seen again.
+- **Locked in the middle**, five times: from the lock's first picture on nothing of the window.
+- **Off** (`COMP_CORE` 1, as it ships), against main, three starts each: 184 requests to the X server in 20 idle seconds both; a window that opens 992 to 1004 (main) and 993 to 1006, closes 796 to 812 and 800 to 804, a right-click menu 1073 to 1085 and 1080 to 1084; the Start menu 1882 to 2157 and 1870 to 2062, minimizing and back 1822 to 2162 and 1778 to 2191
+  (LitePoint's, as many as its timer comes to); 17 threads (one start of main's 19), 70 to 71 MB and 69 to 71, woken 646 to 721 and 636 to 721 times.
+- **The desktop's own tests with it on:** titlebeh 16/16, wsbeh 11/11, trans163 5/5, savbeh 7/7, toastbeh 9/9, flybeh 23/23, keybeh 21/21, same_t 24/24 (and off 24/24, as main), oracle_native 60/60, csd161 64/64, native59 81/81 (once 80: its check 24, the lock, did not hold in the first run and held in the two after it, on main in its one),
+  comp165 27/27, comp165full 19/19, comp165pop 14/14, comp165shadow 16/16, comp165ov 18/18, comp165mag 18/18, comp165deep 14/14, lock165 23/23, late165 12/12, native_compsw165 24/24. `comp165tr_t.sh` 16/16, also through AddressSanitizer: nothing reported. With seven guards taken out (`comp165_out.sh 9`) those of its checks fail that must.
+- **Two monitors:** a window on the second one closes into its own middle, and comes back from maximized to where it was. (Without the compositor too, LitePoint's frame is drawn there now and no more on the first one.)
+- **Mended with it, also without the compositor:** eight numbers in `rudolf-native.c` that the renaming of WendigOS from 2.0 to 3.0 had changed from 2.0 to 3.0 on 2026-12-05: the middle of a taskbar button, of LitePoint's points of light and of a radial background, and the blur of text shadows.
+- **Not known** (20): how it looks and what it costs on a graphics card.

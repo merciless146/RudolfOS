@@ -98,7 +98,8 @@ end a; ok "8. Zoom: at a point of the window it comes once and goes once" "$([ $
 # ---- in the middle of it (slow: 369 ms)
 as fade ',"trspd":"slow"'; mid() { i=0; while [ $i -lt 400 ]; do c=$(px 900 500); [ $c = $1 ] || return 0; i=$((i+1)); done; return 1; }
 $T/eye win 600 250 700 500 ffffff 1800 > $T/h.out 2>&1 & P_h=$!; PS="$PS $!"; mid $E; kill -STOP $NP; a=$(px 900 500); nap 0.8; b=$(px 900 500); kill -CONT $NP; nap 0.5
-ok "9. the desktop held up in the middle of an opening: it goes on to its end (from $a)" "$([ $b = ffffff ] && [ $a != ffffff ] && echo 1)" "$a $b"
+set -- $(frame h); xdotool mousemove $(($1 + $3 - 76)) $(($2 + 17)) click 1; mid ffffff; kill -STOP $NP; nap 0.8; d=$(px 900 500); kill -CONT $NP; nap 0.7; e=$(px 900 500); xdotool windowactivate $(win h); nap 1.2; away
+ok "9. the desktop held up in the middle of an opening: it goes on to its end (from $a); of minimizing: gone, and not there again until the desktop is back" "$([ $b = ffffff ] && [ $a != ffffff ] && [ "$d $e $(px 900 500)" = "$E $E ffffff" ] && echo 1)" "$a $b $d $e"
 set -- $(frame h); xdotool mousemove $(($1 + $3 - 76)) $(($2 + 17)) click 1; mid ffffff; kill -9 $CP; w8 '[ "$(st compositor)" = "0 memory" ]' 50; nap 0.6; a=$(px 900 500); m=$(grep -c '^client .*min=1' $D/state); u=$(xwininfo -id $(fr h) | grep -c IsUnMapped); away
 ok "10. the compositor killed in the middle of minimizing: the window is minimized" "$([ "$a $m $u" = "$E 1 1" ] && echo 1)" "$a $m $u"
 as fade ',"trspd":"slow"'; xdotool windowactivate $(win h); nap 1.5; b=$(px 900 500); eval "kill \$P_h"; mid ffffff; kill -9 $CP; w8 '[ "$(st compositor)" = "0 memory" ]' 50; nap 0.6; a=$(px 900 500); as fade ',"trspd":"slow"'

@@ -203,9 +203,9 @@ static void lp_reveal_scene(int kind, double t, const LPGeo *G, LPScene *o)
 	/* (a taskbar button: no transition of its own: no clip, as the page's empty scene) */
 }
 /* (1.6.5 Part 11) Fade and Zoom: the page's fadeSceneRaw and zoomSceneRaw, one for one. They draw the window or menu itself, see-through or smaller, so on the native desktop they need
-   its compositor (native-comp.inc asks for them at each picture's own time); without it LitePoint is drawn. A taskbar button has neither. */
+   its compositor (native-comp.inc asks for them at each picture's own time); without it LitePoint is drawn. A taskbar button has neither. (Unused: Settings, which draws only the other two in its preview.) */
 static void lp_grow(LPScene *o, double z, double x, double y) { o->zoomed = 1; o->zoom = z; o->ax = x; o->ay = y; }
-static void lp_fade_scene(int kind, double t, const LPGeo *G, LPScene *o)
+__attribute__((unused)) static void lp_fade_scene(int kind, double t, const LPGeo *G, LPScene *o)
 {
 	memset(o, 0, sizeof *o); o->geo_to = 1; o->op = 1; double e = lp_e(lp_c(t)), mx = G->f.x + G->f.w / 2, my = G->f.y + G->f.h / 2;
 	if (kind == LP_C2C || kind == LP_S2S) { o->op = e; lp_grow(o, .96 + .04 * e, mx, my); }
@@ -215,7 +215,7 @@ static void lp_fade_scene(int kind, double t, const LPGeo *G, LPScene *o)
 	else if (kind == LP_SMO || kind == LP_POP || kind == LP_CTX) o->op = e;
 	else if (kind == LP_SMC) o->op = 1 - e;
 }
-static void lp_zoom_scene(int kind, double t, const LPGeo *G, LPScene *o)
+__attribute__((unused)) static void lp_zoom_scene(int kind, double t, const LPGeo *G, LPScene *o)
 {
 	memset(o, 0, sizeof *o); o->geo_to = 1; o->op = 1; double e = lp_e(lp_c(t)), h = lp_e(lp_c(t < .5 ? t * 2 : (t - .5) * 2)), mx = G->f.x + G->f.w / 2, my = G->f.y + G->f.h / 2;
 	if (kind == LP_C2C || kind == LP_S2S) lp_grow(o, lp_l(.1, 1, e), G->from ? G->ox : mx, G->from ? G->oy : my);   /* (from where it was opened) */
