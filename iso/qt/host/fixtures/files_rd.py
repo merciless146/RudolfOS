@@ -11,7 +11,8 @@
 # The home is DIR/dh/ACCOUNT on the disk, with "virtual" folders over it (DIR/filesrd, JSON: {"virtual": {"Project": {"files": 238334,
 # "per": 500}}}: a folder of that many files, "per" to a sub-folder, or all in it with per 0, never written to the disk), so a very large
 # home costs the test nothing. DIR/filesrd {"locked": true}: 423, the account's folder is locked;
-# {"cut": true}: the answer ends in the middle; {"slow": {"Documents": 1.5}}: home/list and home/stat of that path answer that many seconds later. GPL-2.0-or-later.
+# {"cut": true}: the answer ends in the middle; {"slow": {"Documents": 1.5}}: home/list and home/stat of that path answer that many seconds later;
+# {"lsfail": true}: a record of the page's storage (lsync?key=) cannot be read. GPL-2.0-or-later.
 import json, os, re, time
 from urllib.parse import parse_qs as _pq
 def parse_qs(q, **k): return _pq(q, errors='surrogateescape', **k)
@@ -107,6 +108,7 @@ class Files:
                 c, o = (200, {'ok': True, 'item': dict(v, p=rel, v='v')}) if v else (200, {'ok': True, 'item': s.ent(f, rel)}) if os.path.exists(f) and not os.path.islink(f) else (404, {'ok': False, 'error': 'not found'})
             else: c, o = s.tree(acct, rel, part, q1(q, 'nodot') == '1', spec) if w == 'home/tree' else s.list1(acct, rel, q1(q, 'nodot') == '1', spec)
             t = json.dumps(o, ensure_ascii=False, separators=(',', ':')).encode('utf-8', 'surrogateescape'); return c, t[:len(t) * 2 // 3] if spec.get('cut') else t   # (a name's own bytes, whatever they are, as rudolfd's sjson writes them)
+        if w == 'lsync' and m == 'GET' and spec.get('lsfail'): return 503, {'ok': False, 'error': 'busy'}   # (a record of the page's storage that cannot be read now)
         if w.startswith('idbm/'):
             d = os.path.join(s.D, 'idbm'); os.makedirs(d, exist_ok=True); f = q1(q, 'f'); what = w[5:]
             if what in ('meta', 'list'):

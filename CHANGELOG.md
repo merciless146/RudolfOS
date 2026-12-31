@@ -68,6 +68,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **Three faults of the native File Explorer, found by the review of #1673 and #1678** (`rudolf-files`, 1.6.5 Part 16, item 3; nothing opens it yet, so nobody met them). A hidden file that a program had made came into the list
+  between the two presses of a double click, and the file next to the one aimed at opened: the list now waits until the press is over, as the page's does. A link into a folder named DOCUMENTS beside Documents opened Documents, or its file of the same
+  name: now that folder. When the service could not say what is kept, grouping or sorting one folder wrote its record without all the other folders': now nothing is written then. `files164_t.sh`: `list` 21, `hidden` 24 and 25, each failing before.
 - **With the native desktop's own compositor, the magnifier costs nothing while nothing changes, and follows the pointer at each refresh** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's fifth pull request, its last part; iso/sys/native-comp.inc `nc_mag_paint`, rudolf-native.c `mag_self`).
   The compositor stays off until an account ticks it. With it on, the magnifier is the finished picture drawn larger round the pointer, only where something seen in it changes, instead of every window drawn again 20 times a second: a still screen takes 0 to 0.1 % of a processor instead of 97 (60 without
   the compositor). If the compositor ends meanwhile, the desktop's own magnifier takes over. Locked, it shows the lock screen and nothing else. `comp165mag_t.sh` (17 checks), four guards taken out in `comp165_out.sh 7`.

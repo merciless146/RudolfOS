@@ -304,8 +304,10 @@ static int ent_cmp(const void *pa, const void *pb)
 static void order(void) { if (!F || apart(F->path)) return;   /* (Recent is newest first, whatever the order) */ for (guint i = 0; i < F->e->len; i++) { Ent *e = g_ptr_array_index(F->e, i); if (!e->low) e->low = g_utf8_strdown(e->v, -1); } if (F->e->len) qsort(F->e->pdata, F->e->len, sizeof(gpointer), ent_cmp); }
 
 /* ---- the page's storage (lsync): the order of each folder (bd95xsort:ID), the account's own (bd95xsortdef:ID), folders first */
-static RuiJ *ls_get(const char *k) { char *kk = g_strdup_printf("%s:%s", k, ACCT), *e = g_uri_escape_string(kk, NULL, TRUE), *u = g_strdup_printf("/api/lsync?key=%s", e); g_free(kk); g_free(e); RuiJ *r = rui_get(u); g_free(u);
+static RuiJ *ls_read(const char *k, int *got)   /* (GOT: rudolfd answered; else what is kept is not known, and nothing may be written over it) */
+{ char *kk = g_strdup_printf("%s:%s", k, ACCT), *e = g_uri_escape_string(kk, NULL, TRUE), *u = g_strdup_printf("/api/lsync?key=%s", e); g_free(kk); g_free(e); RuiJ *r = rui_get(u); g_free(u); *got = r != NULL;
 	const char *v = rui_jstr(r, "v"); char *w = v ? g_strdup_printf("{\"x\":%s}", v) : NULL; RuiJ *o = w ? rui_jparse(w) : NULL; g_free(w); rui_jfree(r); return o; }
+static RuiJ *ls_get(const char *k) { int got; return ls_read(k, &got); }
 static void jesc(GString *b, const char *s) { g_string_append_c(b, '"'); for (; *s; s++) { unsigned char c = *s; if (c == '"' || c == '\\') g_string_append_printf(b, "\\%c", c); else if (c < 32) g_string_append_printf(b, "\\u%04x", c); else g_string_append_c(b, c); } g_string_append_c(b, '"'); }
 static int sort_i(const char *k) { for (guint i = 0; k && i < G_N_ELEMENTS(SORTS); i++) if (!strcmp(SORTS[i].k, k)) return i; return -1; }
 static int sort_of(RuiJ *r) { int i = sort_i(rui_jsval(rui_jat(r, 0))); if (i < 0) return 0; SK = i; SD = rui_jval(rui_jat(r, 1)) < 0 ? -1 : 1; return 1; }
@@ -324,7 +326,7 @@ static int ls_put(const char *k, const char *json)   /* (one of the account's re
 static void sort_keep(void)   /* (xsortSet: the whole record written again with this folder's order, as the page does) */
 {
 	if (apart(F->path)) return;
-	char *k = path_join(F->path, "\\"); RuiJ *m = ls_get("bd95xsort"), *o = rui_jprop(m, "x"); GString *v = g_string_new("{");
+	int got; char *k = path_join(F->path, "\\"); RuiJ *m = ls_read("bd95xsort", &got), *o = rui_jprop(m, "x"); if (!got) { note("sort not kept"); g_free(k); return; } GString *v = g_string_new("{");
 	for (int i = 0; i < rui_jlen(o); i++) { const char *n = rui_jkey(o, i); RuiJ *r = n ? rui_jprop(o, n) : NULL; const char *s = rui_jsval(rui_jat(r, 0)); if (!s || !strcmp(n, k)) continue; if (v->len > 1) g_string_append_c(v, ','); jesc(v, n); g_string_append(v, ":["); jesc(v, s); g_string_append_printf(v, ",%d]", rui_jval(rui_jat(r, 1)) < 0 ? -1 : 1); }
 	if (v->len > 1) g_string_append_c(v, ','); jesc(v, k); g_string_append_printf(v, ":[\"%s\",%d]}", SORTS[SK].k, SD);
 	int c = ls_put("bd95xsort", v->str); note("sort %s %d kept %d", SORTS[SK].k, SD, c);
@@ -354,7 +356,7 @@ static void grp_sync(void)
 }
 static void grp_keep(void)
 {
-	if (apart(F->path)) return; char *k = path_join(F->path, "\\"); RuiJ *m = ls_get("bd95xgrp"), *o = rui_jprop(m, "x"); GString *v = g_string_new("{");
+	if (apart(F->path)) return; int got; char *k = path_join(F->path, "\\"); RuiJ *m = ls_read("bd95xgrp", &got), *o = rui_jprop(m, "x"); if (!got) { note("groups not kept"); g_free(k); return; } GString *v = g_string_new("{");
 	for (int i = 0; rui_jtype(o) == 5 && i < rui_jlen(o); i++) { const char *n = rui_jkey(o, i); if (!n || !strcmp(n, k)) continue; if (v->len > 1) g_string_append_c(v, ','); jesc(v, n); g_string_append_c(v, ':'); jput(v, rui_jprop(o, n)); }
 	if (v->len > 1) g_string_append_c(v, ','); jesc(v, k); g_string_append(v, ":["); jesc(v, gr_key(GBY)); if (GSHUTL->len) { const guint from = GSHUTL->len > (guint)XG_FOLDS[0] ? GSHUTL->len - (guint)XG_FOLDS[0] : 0; g_string_append(v, ",["); for (guint i = from; i < GSHUTL->len; i++) { if (i > from) g_string_append_c(v, ','); jesc(v, g_ptr_array_index(GSHUTL, i)); } g_string_append_c(v, ']'); } g_string_append(v, "]}");
 	int c = ls_put("bd95xgrp", v->str); note("groups %s kept %d", gr_key(GBY), c); g_string_free(v, TRUE); rui_jfree(m); g_free(k);
@@ -384,9 +386,11 @@ static void hid_move(Folder *from, Folder *to)   /* (the hidden files of one lis
 	for (guint i = 0; i < from->e->len; i++) { Ent *e = g_ptr_array_index(from->e, i); if (!e->hid || g_hash_table_contains(h, e->n)) continue; Ent *c = g_new(Ent, 1); *c = *e; c->n = g_strdup(e->n); c->v = e->v == e->n ? c->n : g_strdup(e->v); c->low = c->sub = NULL; c->at = NULL; c->to = g_strdup(e->to); c->s = 0; ent_kind(to, c, ""); c->s = e->s; g_ptr_array_add(to->e, c); g_hash_table_add(h, c->n); }
 	g_hash_table_unref(h);
 }
+/* (hid165.js put) what the folder's rows would move for is not drawn within a double click: its second press would be on another file */
+static gint64 DOWN; static int pressing(void) { return DOWN && g_get_monotonic_time() - DOWN < 450000; }
 static gboolean job_done(gpointer d)
 {
-	Job *j = d; if (j->gen != GEN) { folder_free(j->f); g_ptr_array_unref(j->p); g_free(j->sel); g_free(j); return G_SOURCE_REMOVE; }
+	Job *j = d; if (j->quiet && j->gen == GEN && pressing()) { g_timeout_add(450, job_done, j); return G_SOURCE_REMOVE; } if (j->gen != GEN) { folder_free(j->f); g_ptr_array_unref(j->p); g_free(j->sel); g_free(j); return G_SOURCE_REMOVE; }
 	Folder *f = j->f; int same = F && path_eq(F->path, j->p); if (j->quiet && (BUSY || !same || f->err || folder_same(F, f))) { folder_free(f); g_ptr_array_unref(j->p); g_free(j->sel); g_free(j); return G_SOURCE_REMOVE; }
 	BUSY = 0;
 	/* (an account whose C:\ is not in its home: before its move, 1.6.4 Part 20, item 1, or when its files are not on the disk at all. C:\
@@ -483,7 +487,7 @@ static int folder_same(Folder *a, Folder *b)   /* (a place on the disk read agai
 static void hid_sel(void) { if (!HSEL) return; int i = g_hash_table_size(SEL) ? -1 : ent_i(HSEL); if (i >= 0) { sel_one(i); SEE = 1; } g_clear_pointer(&HSEL, g_free); }
 static gboolean hid_done(gpointer d)
 {
-	HJob *j = d; if (!PL_HOME && j->pl[0]) { PL_BOOT = g_steal_pointer(&j->pl[2]); PL_DISK = g_steal_pointer(&j->pl[1]); PL_HOME = g_steal_pointer(&j->pl[0]); }
+	HJob *j = d; if (j->gen == HGEN && pressing()) { g_timeout_add(450, hid_done, j); return G_SOURCE_REMOVE; } if (!PL_HOME && j->pl[0]) { PL_BOOT = g_steal_pointer(&j->pl[2]); PL_DISK = g_steal_pointer(&j->pl[1]); PL_HOME = g_steal_pointer(&j->pl[0]); }
 	if (j->gen == HGEN) { HWAIT = 0; if (F && HIDDEN) { if (j->err || F->herr || !hid_same(j->f, F)) { note("hidden %s", j->err ? "failed" : "listed"); hid_set(j->err ? NULL : j->f, j->err); } hid_sel(); redraw(); } } hjob_free(j); return G_SOURCE_REMOVE;
 }
 static gpointer hid_run(gpointer d)
@@ -524,7 +528,9 @@ static void hid_open(Ent *e)
 	if (!e->to) { if (!e->d) { hid_file(); return; } Path *p; if (is_disk(F->path)) { p = path_dup(F->path); g_ptr_array_add(p, g_strdup(e->n)); go(p, 0); } else { int k; char *r = path_rel(F->path, &k), *a = r ? home_disk(r) : NULL, *at = g_strconcat(a ? a : "", "/", e->n, NULL); p = disk_new(1, F->path, at, e->n); g_free(at); g_free(a); g_free(r); if (r) go(p, 1); } g_ptr_array_unref(p); return; }
 	/* (a link: the place it leads to, as itself. The home may be named by its other path there) */
 	char *own = home_disk(""), *to = PL_HOME && disk_in(e->to, PL_HOME) ? g_strconcat(own, e->to + strlen(PL_HOME), NULL) : g_strdup(e->to); Path *p = NULL;
-	if (disk_in(to, own)) { const char *r = to + strlen(own); while (*r == '/') r++; char **v = g_strsplit(r, "/", -1); int n = *r ? (int)g_strv_length(v) : 0, h = 0; while (h < n && *v[h] != '.') h++;
+	/* (into a folder DOCUMENTS of the home, beside Documents: no path here is that one's (alias), so it is a place on the disk; never Documents) */
+	const char *r = disk_in(to, own) ? to + strlen(own) : NULL; while (r && *r == '/') r++; if (r) { char *t = g_strndup(r, strcspn(r, "/")); if (alias(1, t)) r = NULL; g_free(t); }
+	if (r) { char **v = g_strsplit(r, "/", -1); int n = *r ? (int)g_strv_length(v) : 0, h = 0; while (h < n && *v[h] != '.') h++;
 		if (h == n) { p = home_path(v, n); if (e->d) go(p, 1); else open_file(p); } else if (!e->d) hid_file();
 		else { Path *from = home_path(v, h); GString *top = g_string_new(own); for (int i = 0; i <= h; i++) g_string_append_printf(top, "/%s", v[i]); p = disk_new(1, from, top->str, n == h + 1 ? v[h] : v[n - 1]); for (int i = h + 1; i < n; i++) g_ptr_array_add(p, g_strdup(v[i])); g_string_free(top, TRUE); g_ptr_array_unref(from); go(p, 1); }
 		g_strfreev(v); }
@@ -1448,7 +1454,7 @@ static void act(Hit *h, GdkEventButton *e)
 }
 static gboolean press(GtkWidget *w, GdkEventButton *e, gpointer d)
 {
-	(void)d; gtk_widget_grab_focus(w); used(); Hit *q = hit_at(e->x, e->y); if (!q) return TRUE; Hit h = *q;   /* (a copy: a redraw makes the list again) */
+	(void)d; if (e->type == GDK_BUTTON_PRESS) DOWN = g_get_monotonic_time(); gtk_widget_grab_focus(w); used(); Hit *q = hit_at(e->x, e->y); if (!q) return TRUE; Hit h = *q;   /* (a copy: a redraw makes the list again) */
 	if (e->button == 8 && e->type == GDK_BUTTON_PRESS) step(BACK, FWD); else if (e->button == 9 && e->type == GDK_BUTTON_PRESS) step(FWD, BACK);
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_SIDE) { SItem *s = g_ptr_array_index(SI, h.i); if (s->fav) fav_menu(s, e->x_root, e->y_root); return TRUE; }
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_GRP) { grp_menu(e->x_root, e->y_root); return TRUE; }
