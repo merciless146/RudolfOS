@@ -1047,7 +1047,7 @@ static double tw_tbh(void);   /* (the title bar's height in the page's pixels: t
 static int BW = 1;   /* (the page's windows' 1 px edge, 2 px with high contrast; the title bar's height, TH, follows the display scaling, the font size and the touch mode: tw_th) */
 typedef struct Client { Window w, frame, rz[6], out; int x, y, cw, ch, min, max, full, sx, sy, scw, sch, ignore_unmap, hover, press, hidden, ontop; char title[256]; AppWin *app; Window trans; Time last_click;
 	char ak[40]; Window clip; int il, it, ir, ib, oc[4]; int ws, off, mk; gint64 oask, used; int opened; char ptitle[256]; int wait; Window cover; int lpclip; LPRect lpcr;   /* (oc: Oracle's own cut, left top right bottom while restored: 1.6.5 Part 16, item 12) */
-	int csd, gl, gr, gt, gb, nodeco, tbcut;
+	int csd, gl, gr, gt, gb, nodeco, tbcut; Visual *vis; Colormap cm;   /* (vis: its frame is of 32 bits, as its window is: comp_deep) */
 	int pg; double pgf, pgt; gint64 pgb0, pgch, pgend; char nk[24]; } Client;   /* (nk: 1.6.2 Part 39, a native app's window: its app, as the page's k) */   /* (1.6.1 Part 25: its page's progress, for its minimized taskbar button: pg 0 none, 1 a percentage (pgt; drawn from pgf, changed at pgch), 2 busy since pgb0, 3 ended at pgend) */   /* (1.6.1 Part 15: csd, the app draws its own title bar (_MOTIF_WM_HINTS, no decorations): Rudolf's frame keeps only its edge; gl..gb, GTK's
 	   invisible margins around it (_GTK_FRAME_EXTENTS), cut away by the clip window as Oracle's own bar is) */   /* (ws: its workspace, 1 to NWS; off: not shown, another workspace's: item 4) */   /* (ak: the app another program's window is, as Oracle's Chromium; clip and the insets: its own title bar and edges hidden) */
 static void wopen_start(Client *c); static void wopen_pre(Client *c);
@@ -1921,7 +1921,8 @@ static void wm_manage(Window w, AppWin *own)
 	if (c->y + fh_of(c) > ay + ah) c->y = ay + ah - fh_of(c); if (c->y < ay) c->y = ay;
 	XSetWindowAttributes at = {0}; at.event_mask = SubstructureRedirectMask | SubstructureNotifyMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask | ExposureMask | LeaveWindowMask;
 	at.background_pixel = BlackPixel(DPY, DefaultScreen(DPY));
-	c->frame = XCreateWindow(DPY, ROOT, mon_ox(c) + c->x, mon_oy(c) + c->y, fw_of(c), fh_of(c), 0, CopyFromParent, InputOutput, CopyFromParent, CWEventMask | CWBackPixel, &at);
+	unsigned long am = CWEventMask | CWBackPixel; if ((c->vis = comp_deep(&wa))) { at.colormap = c->cm = XCreateColormap(DPY, ROOT, c->vis, AllocNone); at.border_pixel = 0; am |= CWColormap | CWBorderPixel; }   /* (1.6.5 Part 11: one picture of both) */
+	c->frame = XCreateWindow(DPY, ROOT, mon_ox(c) + c->x, mon_oy(c) + c->y, fw_of(c), fh_of(c), 0, c->vis ? 32 : CopyFromParent, InputOutput, c->vis, am, &at);
 	/* (our own windows share GDK's connection to X: selecting events replaces GDK's own mask, so GDK's stays (its sizes, its
 	   exposures; else a page keeps its first size, larger than its window, and is not drawn again where a window uncovers it)) */
 	XSelectInput(DPY, w, PropertyChangeMask | (own ? wa.your_event_mask : StructureNotifyMask));
@@ -1940,6 +1941,7 @@ static void wm_manage(Window w, AppWin *own)
 	if (lock_on()) c->hidden = 1;   /* (1.6.5 Part 11: opened while locked: as the others are, out of sight until unlocked) */
 	CLIENTS = g_list_append(CLIENTS, c);
 	pn_client(c);   /* (1.6.1 Part 2: the mobile build's panels) */
+	if (c->vis) comp_shades();   /* (known as a frame before it is seen: painted as one from the first) */
 	XMapWindow(DPY, w); frame_shape(c); rz_place(c); if (!c->hidden) XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); desk_shadows();
 	grab_clicks(c, 1); tell_geom(c);
 	/* asked for full screen before it was shown */
@@ -1967,7 +1969,7 @@ static void wm_unmanage(Client *c, int gone)
 	if (!gone) { XReparentWindow(DPY, c->w, ROOT, mon_ox(c) + c->x + BW - c->il, mon_oy(c) + c->y + th_of(c) - c->it); XRemoveFromSaveSet(DPY, c->w); set_wm_state(c, WithdrawnState); grab_clicks(c, 0); }
 	if (c->clip) XDestroyWindow(DPY, c->clip);
 	if (c->out) XDestroyWindow(DPY, c->out);
-	XDestroyWindow(DPY, c->frame);
+	XDestroyWindow(DPY, c->frame); if (c->cm) XFreeColormap(DPY, c->cm);
 	if (c->ak[0]) oracle_gone();
 	if (FOCUS == c) { FOCUS = NULL; wm_focus(top_client()); }
 	g_free(c); client_list(); bar_redraw(); state_write();
@@ -3674,7 +3676,7 @@ static cairo_surface_t *frame_surface(Client *c)
 static void frame_put(Client *c, cairo_surface_t *sf)
 {
 	int fw = cairo_image_surface_get_width(sf), fh = cairo_image_surface_get_height(sf);
-	cairo_surface_t *xs = cairo_xlib_surface_create(DPY, c->frame, DefaultVisual(DPY, DefaultScreen(DPY)), fw, fh); cairo_t *xc = cairo_create(xs);
+	cairo_surface_t *xs = cairo_xlib_surface_create(DPY, c->frame, c->vis ? c->vis : DefaultVisual(DPY, DefaultScreen(DPY)), fw, fh); cairo_t *xc = cairo_create(xs);
 	cairo_set_operator(xc, CAIRO_OPERATOR_SOURCE);
 	/* (1.6.5 Part 6, item 3: only its bar and edges are sent to the X server as a picture; the rest, one colour under the program's own window, is named. A window dragged over
 	   another has that one's frame drawn again at each step) */
