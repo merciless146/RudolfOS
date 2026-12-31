@@ -68,6 +68,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 ### 1.6.5 in detail
 Every change, newest first, for those who build and check Rudolf OS.
 
+- **With the native desktop's own compositor: the screen changing its size just as it locks** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md section 9; iso/sys/native-comp.inc `nc_back`). The compositor stays off until an account ticks it. A picture made for the size before and still
+  waiting for its refresh is made black, so that it cannot come after the lock screen's first; what it covers is painted again. Found in the review of the magnifier's part. `late165_t.sh` 12.
 - **With the native desktop's own compositor, the magnifier costs nothing while nothing changes, and follows the pointer at each refresh** (plan-1.6.5 Part 11, docs/compositor-1.6.5.md's fifth pull request, its last part; iso/sys/native-comp.inc `nc_mag_paint`, rudolf-native.c `mag_self`).
   The compositor stays off until an account ticks it. With it on, the magnifier is the finished picture drawn larger round the pointer, only where something seen in it changes, instead of every window drawn again 20 times a second: a still screen takes 0 to 0.1 % of a processor instead of 97 (60 without
   the compositor). If the compositor ends meanwhile, the desktop's own magnifier takes over. Locked, it shows the lock screen and nothing else. `comp165mag_t.sh` (17 checks), four guards taken out in `comp165_out.sh 7`.

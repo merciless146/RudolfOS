@@ -257,7 +257,7 @@ static void shd_put(cairo_t *cr, cairo_surface_t *m, const NcLook *k, int x, int
 /* ------------------------------------------------------------------ the X server, for the compositor's process alone */
 #define NC_XCB(F) F(xcb_connect) F(xcb_connection_has_error) F(xcb_get_setup) F(xcb_setup_roots_iterator) F(xcb_generate_id) F(xcb_send_request) F(xcb_wait_for_reply) \
 	F(xcb_get_extension_data) F(xcb_poll_for_event) F(xcb_poll_for_queued_event) F(xcb_request_check) F(xcb_flush) F(xcb_get_file_descriptor) F(xcb_change_window_attributes) \
-	F(xcb_create_pixmap_checked) F(xcb_free_pixmap) F(xcb_create_gc) F(xcb_copy_area) F(xcb_grab_server) F(xcb_ungrab_server) F(xcb_query_tree) F(xcb_query_tree_reply) \
+	F(xcb_create_pixmap_checked) F(xcb_free_pixmap) F(xcb_create_gc) F(xcb_copy_area) F(xcb_poly_fill_rectangle) F(xcb_grab_server) F(xcb_ungrab_server) F(xcb_query_tree) F(xcb_query_tree_reply) \
 	F(xcb_query_tree_children) F(xcb_query_tree_children_length) F(xcb_get_window_attributes) F(xcb_get_window_attributes_reply) F(xcb_get_geometry) F(xcb_get_geometry_reply) \
 	F(xcb_get_input_focus) F(xcb_get_input_focus_reply) F(xcb_query_pointer) F(xcb_query_pointer_reply) F(xcb_get_selection_owner) F(xcb_get_selection_owner_reply) F(xcb_intern_atom) F(xcb_intern_atom_reply) \
 	F(xcb_screen_allowed_depths_iterator) F(xcb_depth_next) F(xcb_depth_visuals_iterator) F(xcb_visualtype_next)
@@ -454,9 +454,11 @@ static void nc_event(xcb_generic_event_t *e)
 
 /* ------------------------------------------------------------------ painting */
 static void nc_rects(cairo_t *cr, cairo_region_t *g) { cairo_rectangle_int_t c; for (int i = 0, n = cairo_region_num_rectangles(g); i < n; i++) { cairo_region_get_rectangle(g, i, &c); cairo_rectangle(cr, c.x, c.y, c.width, c.height); } }
+static int NPMAG;   /* (what was handed to Present last: 1 MPIX, 0 BACK, -1 one of another size, gone since) */
 static int nc_back(void)
 {
-	if (BCS) { cairo_surface_destroy(BCS); BCS = NULL; } if (BACK) p_xcb_free_pixmap(C, BACK); nc_mag_gone();
+	/* (black first, as in nc_mag_gone: a picture of the old size may still wait for its refresh, and come after the lock's. nc_mag_shown then has all of it painted over) */
+	if (BCS) { cairo_surface_destroy(BCS); BCS = NULL; } if (BACK) { p_xcb_poly_fill_rectangle(C, BACK, NGC, 1, &(xcb_rectangle_t){ 0, 0, 32767, 32767 }); p_xcb_free_pixmap(C, BACK); NPMAG = -1; } nc_mag_gone();
 	BACK = p_xcb_generate_id(C); int bad = 0; nc_void_err(p_xcb_create_pixmap_checked(C, CSC->root_depth, BACK, CROOT, (uint16_t)NW, (uint16_t)NH).sequence, &bad); if (bad) { BACK = 0; return -1; }
 	BCS = cairo_xcb_surface_create(C, BACK, nc_visual(CSC->root_visual), NW, NH); if (cairo_surface_status(BCS)) return -1;
 	nc_clean(); cairo_region_destroy(NLEFT); NLEFT = cairo_region_create(); nc_dirt_all(); NPEND = 0; NTIMER = 0; NTN = 0; NBUFS++; return 0;
@@ -467,7 +469,6 @@ static void nc_mag_gone(void)   /* (black first: should something still wait to 
 {
 	if (!MPIX) return; cairo_t *cr = cairo_create(MCS); cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE); cairo_set_source_rgb(cr, 0, 0, 0); cairo_paint(cr); cairo_destroy(cr); cairo_surface_flush(MCS); cairo_surface_finish(MCS); cairo_surface_destroy(MCS); MCS = NULL; p_xcb_free_pixmap(C, MPIX); MPIX = 0;
 }
-static int NPMAG;   /* (what was handed to Present last is MPIX) */
 static void nc_mag_shown(void) { if (NPMAG != (NMG.z > 0)) nc_dirt_all(); NPMAG = NMG.z > 0; if (!NMG.z) nc_mag_gone(); }   /* (one picture was still on its way as the magnifier came or went, and another was put on the screen meanwhile, at the lock: that one again) */
 static void nc_mag_there(void)
 {
