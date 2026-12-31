@@ -17,6 +17,9 @@ w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; timeout 0.25 ta
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 tally() { while IFS= read -r l; do echo "$l"; case "$l" in PASS*) N=$((N+1));; FAIL*) N=$((N+1)); F=$((F+1));; esac; done; }
+# (a password of plain letters: xdotool types an ü by changing the keyboard's map for a moment, and a desktop held up just then reads another
+# letter: the full run of 2026-12-31. A real keyboard has no such moment)
+export ANN_PW=pw-ann-x9
 D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
 PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)")
 printf '%s\n' '{"s":{"bs":"solid","b1":"#112233","tb":"bottom","accent":"#2563eb","h24":true},"pins":["notepad","explorer"],"notes":0,"wallpaper":false}' > $D/settings.json
@@ -49,7 +52,7 @@ pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; 
 waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 ev() { : > $T/ev.out; printf '%s %s\n' "$1" "$2" >&7; w8 "grep -q '^$1 ' $T/ev.out 2>/dev/null" ${3:-40}; grep "^$1 " $T/ev.out | tail -1 | cut -d' ' -f2-; : > $T/ev.out; }
 waitpw; w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
-w8 '[ "$(st user)" = Ann ]' 120; w8 '[ "$(st svc | cut -d" " -f1)" = ready ]' 240; timeout 3 tail -f /dev/null
+w8 '[ "$(st user)" = Ann ]' 120 || { echo "FAIL Native: not signed in (signfields: $(st signfields)): nothing more is tried"; exit 1; }; w8 '[ "$(st svc | cut -d" " -f1)" = ready ]' 240; timeout 3 tail -f /dev/null
 L0=$(leaks); P0=$(pages)
 ev do-bg "oaPost({op:'open',app:'blitzen'});1" >/dev/null
 w8 "grep -q '^client .* app=blitzen ' \$D/state" 120 && w8 "[ \"\$(ev blitzen 'String(!!(window.__blzT&&OA.main&&OA.main.el&&OA.main.blz))')\" = true ]" 120
