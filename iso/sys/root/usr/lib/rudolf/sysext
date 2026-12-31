@@ -16,7 +16,8 @@
 # System extensions says why, with Try again). Recovery mode (rudolf.recovery=1), rudolf.noext=1 and "Start once without
 # extensions" (sysext skip-once, from Settings) start with none. What this start did: /run/rudolf/ext/state
 # ("start<TAB>HOW", then NAME<TAB>VERSION<TAB>in-use|left-out<TAB>WHY lines), read by rpk sysext-status.
-#   sysext assemble | good | skip-once | retry NAME | status
+# The desktop answered, but only on the software display since the card's X server stood still: "sysext unanswered", as if it had not.
+#   sysext assemble | good | unanswered | skip-once | retry NAME | status
 # For the host test: SYSEXT_TOP (the system's root), SYSEXT_RUN, SYSEXT_CMDLINE, SYSEXT_RPK, SYSEXT_KVER,
 # SYSEXT_HEALTH (the health log's command), SYSEXT_TIMEOUT, SYSEXT_TEST_PATH (stand-ins first), SYSEXT_SLOTF and SYSEXT_SYSD
 # (the slot this start is, and where the slots are: 1.6.3 Part 19); RPK_ROOT is rpk's own.
@@ -59,11 +60,12 @@ assemble() {
 		if $RPK install-file --system "$SE/$n.rpk" >> $RUNE/sysext.log 2>&1; then health "the system extension $n: this system's own build put in place (kept with its update)"
 		else health "the system extension $n: this system's own build was refused (see $RUNE/sysext.log)"; fi; done;; esac
 	# the trial: those used for the first time at the last start, when its desktop never came up, are left out
-	if [ -s "$SX/trying" ]; then mkdir -p "$SX/off"
+	if [ -s "$SX/trying" ]; then mkdir -p "$SX/off"; w="the desktop did not come up"; [ -e "$SX/trying.x" ] && w="the graphics card's display did not answer"
 		while read -r n v; do [ -n "$n" ] && [ "$(ver $n)" = "$v" ] || continue
-			echo "the desktop did not come up at the last start, the first with $n $v: left out (Try again in Settings)" > "$SX/off/$n"
-			health "left out the system extension $n $v: the desktop did not come up at the first start with it"; done < "$SX/trying"
-		rm -f "$SX/trying"; fi
+			echo "$w at the last start, the first with $n $v: left out (Try again in Settings)" > "$SX/off/$n"
+			health "left out the system extension $n $v: $w at the first start with it"; done < "$SX/trying"
+		sync; rm -f "$SX/trying"; fi   # (that they are left out is on the disk before it is forgotten that they were on trial)
+	rm -f "$SX/trying.x"
 	USED=; NOTUSED=
 	for n in $L; do v=$(ver $n)
 		if [ -s "$SX/off/$n" ]; then st $n left-out "$(head -1 "$SX/off/$n")"; continue; fi
@@ -118,11 +120,13 @@ trial() {
 # the desktop answered (the session, at its heartbeat): this start's extensions are good
 good() { grep -q "^start${TAB}with extensions$" $RUNE/state 2>/dev/null || return 0; mkdir -p "$SX"
 	awk -F'\t' '$3=="in-use"{print $1" "$2}' $RUNE/state > "$SX/good.new" && mv "$SX/good.new" "$SX/good"; rm -f "$SX/trying"; }
+unanswered() { [ -s "$SX/trying" ] && : > "$SX/trying.x" && sync; return 0; }
 case "$1" in
 assemble) assemble ;;
 good) good ;;
+unanswered) unanswered ;;
 skip-once) mkdir -p "$SX" && : > "$SX/skip-once" && echo "The next start is without system extensions." ;;
 retry) case "$2" in ''|*[!a-z0-9_-]*) echo "usage: sysext retry NAME"; exit 2;; esac; rm -f "$SX/off/$2"; echo "$2 is tried again at the next start." ;;
 status) cat $RUNE/state 2>/dev/null ;;
-*) echo "usage: sysext assemble | good | skip-once | retry NAME | status"; exit 2 ;;
+*) echo "usage: sysext assemble | good | unanswered | skip-once | retry NAME | status"; exit 2 ;;
 esac

@@ -6,7 +6,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: ['desktop/gpudrv61.js', 'iso/sys/apps/settings_disp.c', 'iso/sys/ui/build.sh', 'iso/sys/rudolfd-gpu.inc', 'iso/sys/root/usr/lib/rudolf/gpudriver', 'iso/qt/shell2/gpudrv61_t.js',
-      'iso/qt/native/gpudrv165_t.*', 'iso/qt/host/gpudrv163_t.sh', 'iso/qt/host/xhang165_t.sh', 'iso/sys/root/usr/lib/rudolf/session', '.github/workflows/gpudrv165-check.yml']
+      'iso/qt/native/gpudrv165_t.*', 'iso/qt/host/gpudrv163_t.sh', 'iso/qt/host/xhang165_t.sh', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/sysext', '.github/workflows/gpudrv165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

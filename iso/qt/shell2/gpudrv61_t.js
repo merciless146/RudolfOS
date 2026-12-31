@@ -72,6 +72,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("document.querySelectorAll('.rmodal,.dlg').forEach(o=>o.remove())"); M.job = {ok: true, name: 'nvidia-driver', running: true, status: -1, log: ''}; M.st = card({}); await open();
   M.job = {ok: true, name: 'nvidia-driver', running: false, status: 3, log: "step 1/3 checking for NVIDIA's driver for this system\noffline: the list of drivers could not be read (no network?): the open driver stays\n"}; await wait(1200);
   ok('10g. no internet: said, and the button is there again', /The list of drivers could not be read \(no network\?\): the open driver stays\.$/.test(await vis('.gdo')) && /^Get NVIDIA/.test(await vis('.gdi')), await vis('.gdo'));
+  // (the review, 2026-12-31) Settings closed while it downloads, and it ends meanwhile: opened again, how it ended is said, not the step it was at
+  M.st = card({}); await q("document.querySelector('.gdi').click()"); await wait(1100); await q("wins.slice().forEach(w=>w.close())"); await wait(900);
+  M.job = {ok: true, name: 'nvidia-driver', running: false, status: 1, log: "step 1/3 checking for NVIDIA's driver for this system\nerror: NVIDIA's driver could not be installed: refused <b>x</b>\n"}; await open();
+  ok('10g2. closed meanwhile, and it failed: said when Settings is opened again', /could not be installed: refused <b>x<\/b>\.$/.test(await vis('.gdo')) && /^Get NVIDIA/.test(await vis('.gdi')), await vis('.gdo'));
   M.job = {ok: true, name: '', running: false, status: 0, log: ''}; M.st = card({steam: true, offerSteam: true}); await open(); x = await sec();
   ok('10h. Steam installed: the hint, and the open driver not called the recommended one', /Steam is installed\. If games look wrong/.test(x.txt) && !/recommended/.test(x.txt), x.txt);
   M.st = base({}); await open();

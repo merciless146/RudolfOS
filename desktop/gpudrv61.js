@@ -47,7 +47,9 @@ async function gdFollow(d,s){GD_RUN=true;gdFill(d,s);let fails=0;
  gdStatus().then(async s=>{if(!s||!s.card||!c.isConnected)return;   /* (no NVIDIA card: nothing to choose) */
   const d=sp(c,''),g=c.querySelector('#dgp'),gs=g&&g.closest('.sp25');if(gs)gs.after(d);let j=null;   /* (right under the graphics card's own row) */
   if(s.offered)try{j=await rd('job')}catch(e){}
-  if(j&&j.running&&j.name=='nvidia-driver'){GD_LOG=gdLines(j.log);gdFollow(d,s)}else gdFill(d,s)})},"gpudrv61.js");})();
+  if(j&&j.running&&j.name=='nvidia-driver'){GD_LOG=gdLines(j.log);gdFollow(d,s)}
+  /* (it ended while Settings was closed: how, not the step it was at then) */
+  else{if(GD_LOG&&j&&j.name=='nvidia-driver'){GD_LOG=gdLines(j.log);s=await gdStatus()||s}gdFill(d,s)}})},"gpudrv61.js");})();
 /* after a start that switched back by itself: one notification once someone is signed in (rudolfd forgets the note once
    it was shown); by the desktop page on Standard, by the service page on Native (not by every app window) */
 const gdMine=()=>!(typeof ONEAPP!='undefined'&&ONEAPP)||(typeof OA_SVC!='undefined'&&OA_SVC);
