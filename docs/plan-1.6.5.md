@@ -1481,10 +1481,15 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    of its own kind, the order of names as `localeCompare` has it), with the page's pane for them, which is the drives' first piece; the hidden folders in the sidebar's tree and in the address's
    lists; read again when the window is used, at most every 5 s. A folder shown in part says so above its files, as the page. `files164_t.sh hidden` (24 checks). **Left of it for step 2:** a hidden file opened (the page puts a copy into Downloads: until then the page's File Explorer
    is opened at the folder, which the shell can only do for a folder of the home), "Copy selected into Rudolf OS", renamed, moved and trashed with the question that names the program (`HID_PROG`), copied; Properties. For the search:
-   `fs/search?all=1`; for the address typed: one with a hidden folder in it (hid165.js addr).
+   `fs/search?all=1`.
    **A fault of the page, not copied:** a double click on a link inside a hidden folder opens it under the link's own path (Home/Documents/.notes/up), where its menu's Open, and a link in the home, show the
    place it leads to as itself. **And one more:** Recent opened from a hidden folder or a drive leaves that place out of Back's steps.
-   **Next, in this order:** the address typed (Ctrl+L, Alt+D, F4), the search (Ctrl+F), tabs (Ctrl+T, Ctrl+Tab) and Split (F3); then an account's language. **Left with their features:** the
+   **The address typed (branch nf165-address, 2026-12-30), the third part.** (The second is merged: #1678.) Built (Part 18, item 5 a, its text box): Ctrl+L, Alt+D, F4, a press on the empty rest, the right-click menu, Escape; what is typed taken apart
+   by the page's rules (`files_addr.c`: resolveHome, hid165.js addr, "/usr/share") and each name looked for in its folder, whatever its case, with home/list and fs/list, no new request. `files164_t.sh address` (12 checks; `addresslook`: its pictures alone).
+   **Otherwise than in the page:** one that is not there leaves the box open always (the page closes it when it had not read that folder yet); Enter on the address as it is reads the folder again, in Recent and under a name no box can hold too, and adds no step to Back.
+   **Left for step 3:** \\server\share and smb:// (the page's File Explorer is opened, where it has to be typed again: the shell carries no such address), Users and another account's folder (the page's, at that folder), and what is written on a typed drive
+   (/media/…): its buttons are there, greyed. **Left with the toolbar by Tab:** the address's buttons by the keyboard. **A fault of the page, not copied:** an address with "/./" after a hidden folder is said to be "Hidden for security".
+   **Next, in this order:** the search (Ctrl+F), tabs (Ctrl+T, Ctrl+Tab) and Split (F3); then an account's language. **Left with their features:** the
    keys Ctrl+Shift+N, F2, Delete, Alt+Enter and Alt+P, and the menu key on what is selected. **Left too:** the toolbar by Tab, and what a screen reader is told
    (the window is one drawing to it), to be done before the switch.
    **A fault of the page, not copied:** a double click on a column's edge never makes a wide column narrower, only wider each time (`xlist165.js` xlcFit measures

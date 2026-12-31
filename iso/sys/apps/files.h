@@ -23,10 +23,19 @@ int list_json(const char *t, size_t n, ListFn cb, void *x, LLast *last);
 /* a place known by where it is on the disk: a hidden folder of the home, or what a link leads to outside of it (one that can only be looked at) */
 int is_disk(Path *p);
 int is_hidp(Path *p);
-Path *disk_new(int hidden, Path *from, const char *root, const char *label);   /* (from: the folder of the home it was opened from; add the folders below ROOT to it) */
+int is_typed(Path *p);                               /* one whose address was typed, /usr/share */
+Path *disk_new(int hidden, Path *from, const char *root, const char *label);   /* (hidden: 1 a hidden folder, 0 what a link leads to, 2 an address that was typed; from: the folder of the home it was opened from; add the folders below ROOT to it) */
 Path *disk_from(Path *p);
 char *disk_at(Path *p);                              /* where it is on the disk */
 const char *disk_base(const char *at);               /* the last name of a path on the disk */
 int disk_in(const char *at, const char *root);       /* AT is ROOT or below it */
 char *name_key(const char *s);                       /* a name as strcmp puts it into the order names have there (the page's localeCompare) */
+/* an address as it was typed (files_addr.c). AD_PATH: P, a path of the home's, its names as they were typed; AD_DISK: a place on the disk; AD_HID: a hidden folder HID (and those under
+   it) in P (NULL: in the folder shown); AD_NET: a share's */
+enum { AD_PATH, AD_DISK, AD_HID, AD_NET };
+typedef struct { int kind; Path *p; GPtrArray *hid; char *disk; } Addr;
+char *addr_clean(const char *t);
+int addr_read(const char *t, const char *me, int oldc, int hidden, int homed, int usered, Addr *o);   /* (T: cleaned; the kind) */
+void addr_free(Addr *a);
+int addr_fit(const char *n, const char *typed, const char *up);
 #endif
