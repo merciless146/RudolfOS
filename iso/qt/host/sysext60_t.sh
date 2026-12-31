@@ -72,6 +72,7 @@ ok "...read-only, and the base is never written" "$(has "$o" WRITABLE | tr 01 10
 ok "...in name order, both in use" "$([ "$(state | cut -f1,3 | tr '\t\n' ' ')" = "start aaa in-use bbb in-use " ] && echo 1)" "$(state)"
 ok "...depmod lists the extensions' kernel modules (in a scratch layer in /run)" "$(grep -q "^depmod -a -b $TOP $KV" $T/depmod.log && echo 1)" "$(cat $T/depmod.log 2>&1)"
 ok "6. the start script ran as root, its output in the extension's log" "$(grep -qx started $T/aaa.mark && grep -q 'aaa says hello' $T/run/ext/aaa.log && echo 1)" "$(cat $T/run/ext/aaa.log 2>&1)"
+ok "7a. (1.6.5) ...before their files are laid over the system, and put on the disk: a start that hangs is known at the next" "$(awk '/^\t*trial; sync/{t=NR} /mount -t overlay/{if(!o)o=NR} END{print (t&&t<o)?1:0}' $SX)"
 ok "7. the trial: the extensions used for the first time are written down" "$(grep -qx 'aaa 1.0' $T/root/sysext/trying && grep -qx 'bbb 2.1' $T/root/sysext/trying && echo 1)" "$(cat $T/root/sysext/trying 2>&1)"
 s=$(RPK_SYSEXT_STATE=$T/run/ext/state $T/rpk sysext-status); ok "...Settings shows them in use" "$(has "$s" '"name":"aaa","version":"1.0"')$(has "$s" '"state":"in-use"')$(has "$s" '"started":"with extensions"')" "$s"
 o=$(asm "ls $TOP/usr/bin")
@@ -79,6 +80,14 @@ ok "...the desktop never answered: the next start leaves them out, says why, and
 sh $SX retry aaa >/dev/null; sh $SX retry bbb >/dev/null; asm true >/dev/null; sh $SX good
 ok "...Try again; the desktop answered: kept (no longer on trial)" "$([ ! -e $T/root/sysext/trying ] && grep -qx 'aaa 1.0' $T/root/sysext/good && grep -qx 'bbb 2.1' $T/root/sysext/good && echo 1)" "$(state; cat $T/root/sysext/good 2>&1)"
 o=$(asm "ls $TOP/usr/bin"); ok "...and used at the next start with no new trial" "$(has "$o" aaa-tool)$([ ! -e $T/root/sysext/trying ] && echo 1)" "$o"
+# (the review of 1.6.5's start, 2026-12-31) the desktop answered on the software display only, as the card's X server stood still: still on trial, and left
+# out at the next start with that as the reason; and what is left out is on the disk before the trial is forgotten (the power button at any point)
+mk hng 1.0 sys "" usr/bin/hng-tool=x; $T/rpk install-file --system $T/hng-1.0.rpk >/dev/null 2>&1; asm true >/dev/null; sh $SX unanswered
+printf '#!/bin/sh\necho "$([ -s %s/root/sysext/off/hng ] && echo off)$([ -s %s/root/sysext/trying ] && echo trying)" >> %s/synced\nexec /usr/bin/sync\n' $T $T $T > $T/bin/sync; chmod +x $T/bin/sync; rm -f $T/synced
+o=$(asm "ls $TOP/usr/bin"); ok "...the desktop only on the software display, the card's X server standing still: left out at the next start, and why" "$(has "$o" hng-tool | tr 01 10)$(has "$o" aaa-tool)$(state | grep -q '^hng	1.0	left-out	the graphics card.s display did not answer at the last start' && echo 1 || echo 0)" "$o $(state)"
+ok "...written to the disk before the trial is forgotten" "$([ "$(head -1 $T/synced 2>/dev/null)" = offtrying ] && echo 1)" "$(cat $T/synced 2>&1)"
+sh $SX retry hng >/dev/null; asm true >/dev/null; sh $SX good; ok "...Try again and an answer: good" "$(grep -qx 'hng 1.0' $T/root/sysext/good && [ ! -e $T/root/sysext/trying.x ] && echo 1 || echo 0)" "$(ls $T/root/sysext)"
+rm $T/bin/sync; $T/rpk remove --system hng >/dev/null 2>&1
 # clashes
 mk ccc 1.0 sys "" usr/bin/base-tool=evil; $T/rpk install-file --system $T/ccc-1.0.rpk >/dev/null 2>&1
 mk ddd 1.0 sys "" usr/bin/aaa-tool=evil2; $T/rpk install-file --system $T/ddd-1.0.rpk >/dev/null 2>&1

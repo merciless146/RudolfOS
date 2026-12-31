@@ -125,7 +125,7 @@ def checks(js, sh, vm, g, DOCS, ph, ok):
                     except Exception: o = {'err': 'no JSON'}
                     if 'rect' in o:
                         png = vm.shot(f'{ph[0]}r{k}{"s" if same else "f"}_{PAGES.index(u)}'); d = drawn(png, o)
-                        if d >= 0.005 or time.time() >= end: break
+                        if d >= 0.005 and o.get('top') == 'frame' or time.time() >= end: break   # (1.6.5: while a window opens, its effect has the desktop on top for 0.3 s and in the picture, which is not white: looked at then, a page counted as drawn with a DIV over it)
                     elif time.time() >= end: break
                     time.sleep(1)
                 if 'rect' not in o:

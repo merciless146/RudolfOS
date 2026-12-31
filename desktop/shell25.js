@@ -81,8 +81,16 @@ function addResize(el){[['n','top:-3px;left:8px;right:8px;height:6px;cursor:ns-r
 const SHORT=[];
 function shortcut(id,label,def,fn,group){SHORT.push({id,label,def,fn,group:group||'System'})}
 const kbK=()=>'bd95kb:'+uid();const kbMap=()=>ld(kbK(),{});
-const comboOf=e=>{const k=e.key==' '?'Space':e.key.length==1?e.key.toUpperCase():e.key;if(['Control','Alt','Shift','Meta','OS'].includes(e.key))return'';return(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'')+(e.metaKey?'Meta+':'')+k};
+/* (1.6.5 Part 24) WebKit (the Lite engine) calls the Super key "Super" and never says it is held (metaKey stays false), so no shortcut with Super worked
+   there: it is followed here, until it is let go or the window loses the keyboard. Not in an app's own window on the native desktop: its shell has these keys */
+const kbSuper=e=>e.key=='Meta'||e.key=='OS'||e.key=='Super'&&!(typeof ONEAPP!='undefined'&&ONEAPP);let SUPER_ON=false;
+addEventListener('keydown',e=>{if(e.key=='Super'&&kbSuper(e))SUPER_ON=true},true);addEventListener('keyup',e=>{if(e.key=='Super')SUPER_ON=false},true);addEventListener('blur',()=>{SUPER_ON=false});
+const comboOf=e=>{const k=e.key==' '?'Space':e.key.length==1?e.key.toUpperCase():e.key;if(['Control','Alt','Shift','Meta','OS','Super'].includes(e.key))return'';return(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'')+(e.metaKey||SUPER_ON?'Meta+':'')+k};
 const kbOf=s=>kbMap()[s.id]||s.def;
+/* (1.6.5 Part 24) the same keys however they are written (comboOf puts Shift before Meta, so "Meta+Shift+S" was never found and Super+Shift+S did nothing
+   here), and keys the account gave to a shortcut are that one's before they are another's own */
+const kbN=c=>{const p=String(c||'').split(/\+(?=.)/),k=p.pop();return ['Ctrl','Alt','Shift','Meta'].filter(m=>p.includes(m)).concat(k).join('+')};
+const kbFind=c=>{const m=kbMap(),n=kbN(c);return SHORT.find(x=>m[x.id]&&kbN(m[x.id])==n)||SHORT.find(x=>!m[x.id]&&kbN(x.def)==n)};
 const showDesktop=()=>wins.forEach(o=>{if(!o.min&&o.ws==WS)o.el.querySelector('.mn').click()});
 const actWin=()=>MRU.find(o=>!o.min&&o.ws==WS&&wins.includes(o));
 shortcut('files','Open File Explorer','Meta+E',()=>launch('explorer'));
@@ -99,6 +107,7 @@ shortcut('wsl','Previous workspace','Ctrl+Alt+ArrowLeft',()=>wsGo(WS-1),'Workspa
 shortcut('wsr','Next workspace','Ctrl+Alt+ArrowRight',()=>wsGo(WS+1),'Workspaces');
 shortcut('wsml','Move window to the previous workspace','Ctrl+Alt+Shift+ArrowLeft',()=>{const w=actWin();if(w){wsMove(w,w.ws-1);wsGo(w.ws)}},'Workspaces');
 shortcut('wsmr','Move window to the next workspace','Ctrl+Alt+Shift+ArrowRight',()=>{const w=actWin();if(w){wsMove(w,w.ws+1);wsGo(w.ws)}},'Workspaces');
+shortcut('wspv','Show the workspace previews','Meta+Shift+W',()=>wsAllKey(),'Workspaces');   /* (1.6.5, docs/plan-1.6.5.md Part 24: ws163.js) */
 shortcut('notif','Open notifications','Meta+N',()=>ncToggle());
 shortcut('quick','Open quick settings','Meta+A',()=>qsToggle());
 shortcut('help','Open Help','F1',()=>launch('help'));
@@ -108,13 +117,13 @@ let metaAlone=false;
 addEventListener('keydown',e=>{if(LOCKED||document.querySelector('#lockov,.rmodal'))return;
  if(window.__oaKbcap)return;   /* (1.6.0: a Native window that has every key for a moment, oaKeyCap: its own windows' shortcuts too) */
 
- if(e.key=='Meta'||e.key=='OS'){metaAlone=!e.repeat;return}metaAlone=false;
+ if(kbSuper(e)){metaAlone=!e.repeat;return}metaAlone=false;
  if(e.target&&e.target.closest&&e.target.closest('.kbcap'))return;
- const c=comboOf(e);if(!c)return;const s=SHORT.find(x=>kbOf(x)==c);if(!s)return;
+ const c=comboOf(e);if(!c)return;const s=kbFind(c);if(!s)return;
  if(s.group!='Accessibility'&&document.querySelector('.oo65'))return;   /* (1.6.5, oobe65.js: the setup's last steps cover the desktop: nothing opens under them; the screen reader and the magnifier as ever) */
  if(document.pointerLockElement&&!c.startsWith('Ctrl+Alt'))return;
  e.preventDefault();e.stopPropagation();try{s.fn()}catch(x){console.warn(x)}},true);
-addEventListener('keyup',e=>{if((e.key=='Meta'||e.key=='OS')&&metaAlone&&!LOCKED&&!window.__oaKbcap&&!document.querySelector('.oo65')){metaAlone=false;startToggle()}},true);
+addEventListener('keyup',e=>{if(kbSuper(e)&&metaAlone&&!LOCKED&&!window.__oaKbcap&&!document.querySelector('.oo65')){metaAlone=false;startToggle()}},true);
 function startToggle(){const m=$('#menu');if(m.style.display=='flex'){m.style.display='none'}else{m.style.display='flex';setTimeout(()=>{const s=$('#ssearch');s&&s.focus()},20)}}
 /* ---------- Alt+Tab switcher ---------- */
 let SWT=null;

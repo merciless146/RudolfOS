@@ -110,7 +110,10 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    only when they change; pointer motion merged while dragging (windows, the scrollbar, the volume).
    **What a drag costs: built** (task LC, `lag165-drag`; `winsh_*`, `frame_put` and `drag_newest` in rudolf-native.c, `drag165_t.sh`): without the compositor each step of a drag made and blurred every window's shadow anew and left the old ones lying
    until the button was let go. With six windows open a step takes the desktop 2.5 ms instead of 16, sizing with a fast mouse no longer falls behind by a second, and the shadow goes with the window; not one point differs at rest. The pointer over the Start menu, the taskbar and
-   menus was measured: 0.2 to 0.6 ms a move, left as it is. (The volume's slider: item 4.) Left: the catalogue read seven times for one switch of the theme.
+   menus was measured: 0.2 to 0.6 ms a move, left as it is. (The volume's slider: item 4.)
+   **What is read and made again at each change: built** (task LC, `lag165-again`; `wall_make`, `apps_again`, `set_same`, `again165_t.sh`): whenever any program saved anything, and four to seven times for one switch of the theme, the desktop read the catalogue,
+   unpacked every app's picture and made the wallpaper anew; now only what is another one. The drawing thread is held 3 to 7 ms instead of 40 to 80 every 3 s while a program saves. **Left:** WebKit's own wait, up to half a second, for a new
+   window's first picture (found with it, on software drawing; docs/latency-1.6.5.md).
 4. **The main loop kept free (Claude: it touches rudolfd's requests):** rudolfd's requests and file reads made asynchronously
    off the drawing thread; the test-only state file written only when a test asks for it (an environment switch), never on hover
    otherwise. (The state file was so already: `RUDOLF_NATIVE_STATE`, checked with item 1.)
@@ -780,7 +783,9 @@ sections 8 and 22. **With it `COMP_CORE` is 1: the compositor is in every build,
 **The windows' shadows and round corners are drawn by it** (its pull request 5, the second part, `comp165-shadows`, 2026-12-29): a shadow falls on the windows behind too, goes with a dragged window, and the corners are round; `comp165shadow_t.sh` (16 checks); the design's section 24.
 **The overview and a workspace's preview are painted by it** (its pull request 5, the third part, `comp165-overview`, 2026-12-30): the desktop draws them once, with holes, and the compositor the windows behind them, only where something changes: 0.2 % of a processor for an open overview instead of 70;
 `comp165ov_t.sh` (18 checks); the design's section 25.
-**The magnifier is drawn by it** (its pull request 5, the last part, `comp165-magnifier`, 2026-12-30): the finished picture made larger round the pointer, only where something changes, and followed at each refresh: nothing of a processor for a still screen instead of 60 to 97 %; `comp165mag_t.sh` (17 checks); the design's section 26. **With it today's copies are replaced.** Next: 6 (saying that a compositor is here), then 7 (Fade, Zoom, the lights).
+**The magnifier is drawn by it** (its pull request 5, the last part, `comp165-magnifier`, 2026-12-30): the finished picture made larger round the pointer, only where something changes, and followed at each refresh: nothing of a processor for a still screen instead of 60 to 97 %; `comp165mag_t.sh` (17 checks); the design's section 26. **With it today's copies are replaced.**
+**A program's window of 32 bits has a frame of 32 bits with it** (its pull request 6, `comp165-deep`, 2026-12-31): one picture of both in the X server, 22 to 30 MB for five as large as the screen instead of 51 to 66; painted as every other window; `comp165deep_t.sh` (14 checks); the design's section 27.
+**Programs are not told that a compositor is here** (the design's 11, choice 18): built and measured, it would cost full-screen video in Oracle and in Electron apps nearly twice the X server's work (item 3), and take the look away from Chromium mode's. The other way is whole on the branch `comp165-announce`. Next: 7 (Fade, Zoom, the lights).
 **Item 2, the test and its reference recordings (2026-12-27, Freebuff, branch `fb165-comp-pictures`, follow-up `fb165-comp-pictures-fix`):** `iso/qt/native/comppics165_t.js`
 run by `same_t.sh` (`comppics165_an.py` reads the recordings, `comp165_clock.c` is the Native clock shim for the held moments). Its
 workflow YAML (`.github/workflows/comppics165-check.yml`, already in main after #1609) is in this pull request's body for the owner
@@ -1478,10 +1483,15 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    of its own kind, the order of names as `localeCompare` has it), with the page's pane for them, which is the drives' first piece; the hidden folders in the sidebar's tree and in the address's
    lists; read again when the window is used, at most every 5 s. A folder shown in part says so above its files, as the page. `files164_t.sh hidden` (24 checks). **Left of it for step 2:** a hidden file opened (the page puts a copy into Downloads: until then the page's File Explorer
    is opened at the folder, which the shell can only do for a folder of the home), "Copy selected into Rudolf OS", renamed, moved and trashed with the question that names the program (`HID_PROG`), copied; Properties. For the search:
-   `fs/search?all=1`; for the address typed: one with a hidden folder in it (hid165.js addr).
+   `fs/search?all=1`.
    **A fault of the page, not copied:** a double click on a link inside a hidden folder opens it under the link's own path (Home/Documents/.notes/up), where its menu's Open, and a link in the home, show the
    place it leads to as itself. **And one more:** Recent opened from a hidden folder or a drive leaves that place out of Back's steps.
-   **Next, in this order:** the address typed (Ctrl+L, Alt+D, F4), the search (Ctrl+F), tabs (Ctrl+T, Ctrl+Tab) and Split (F3); then an account's language. **Left with their features:** the
+   **The address typed (branch nf165-address, 2026-12-30), the third part.** (The second is merged: #1678.) Built (Part 18, item 5 a, its text box): Ctrl+L, Alt+D, F4, a press on the empty rest, the right-click menu, Escape; what is typed taken apart
+   by the page's rules (`files_addr.c`: resolveHome, hid165.js addr, "/usr/share") and each name looked for in its folder, whatever its case, with home/list and fs/list, no new request. `files164_t.sh address` (12 checks; `addresslook`: its pictures alone).
+   **Otherwise than in the page:** one that is not there leaves the box open always (the page closes it when it had not read that folder yet); Enter on the address as it is reads the folder again, in Recent and under a name no box can hold too, and adds no step to Back.
+   **Left for step 3:** \\server\share and smb:// (the page's File Explorer is opened, where it has to be typed again: the shell carries no such address), Users and another account's folder (the page's, at that folder), and what is written on a typed drive
+   (/media/…): its buttons are there, greyed. **Left with the toolbar by Tab:** the address's buttons by the keyboard. **A fault of the page, not copied:** an address with "/./" after a hidden folder is said to be "Hidden for security".
+   **Next, in this order:** the search (Ctrl+F), tabs (Ctrl+T, Ctrl+Tab) and Split (F3); then an account's language. **Left with their features:** the
    keys Ctrl+Shift+N, F2, Delete, Alt+Enter and Alt+P, and the menu key on what is selected. **Left too:** the toolbar by Tab, and what a screen reader is told
    (the window is one drawing to it), to be done before the switch.
    **A fault of the page, not copied:** a double click on a column's edge never makes a wide column narrower, only wider each time (`xlist165.js` xlcFit measures
@@ -1864,7 +1874,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    - Not as Excel, or not known: the pages for `ISO.CEILING`, `MULTINOMIAL`, `SERIESSUM`, `SQRTPI`, `ROMAN`, `PERMUTATIONA`, `SINH`, `TANH`, `ERFC`, `ENCODEURL` and half of the number systems could not be read, so their errors are from general knowledge.
      `CONVERT`: Excel's own numbers for a few units (the electron volt, the atomic mass unit, mm of mercury) may differ in the last digits, and Microsoft's page shows 22.71741274 l for 6 gallons, where a US gallon of 231 cubic inches gives 22.71247070;
      which units take a prefix is as in LibreOffice. `COMBINA` with more chosen than there are is `#NUM!` (Microsoft's page). `ARABIC` takes any row of the seven letters.
-   - **8b. Built 2026-12-30 (branch `sheet165-database`), waiting on the owner's merge:** `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO`, the ten database ones and `DSTDEVP`, `DVARP`: 375 names. `spreng_ref.py` has 1,094 new results; LibreOffice
+   - **8b. Done 2026-12-30 (#1676, merged):** `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO`, the ten database ones and `DSTDEVP`, `DVARP`: 375 names. `spreng_ref.py` has 1,094 new results; LibreOffice
      agrees but where `spreng_lo.py` says why (it is given `App*` where Excel reads `App`). `sprofd_t.js`: the window, `.RSHEET`, `.xlsx` both ways. In Excel itself, on Native and Lite: not tried.
    - **Mended with it, in 1.6.4 stable too, wrong numbers without a word:** a condition with a date, a time, a percentage, a dollar sign or a comma in its number was taken for a text (`critNum` now reads it), so `=COUNTIF(A2:A50,">1/31/2024")`, `">10%"` and
      `">1,000"` gave 0; in `SUMIFS`, `AVERAGEIF`, `MAXIFS` and the others too.
@@ -1874,11 +1884,19 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    - Not as Excel, or not known: a condition under a heading the list does not have is `#VALUE!` (as in LibreOffice; what Excel gives is on no page read); `<>Dav` means the whole text; a formula that gives an empty text is no condition; an empty text in a list is not an empty cell.
      `CELL` without a cell is the formula's own, where Excel takes the one selected; `"protect"` is always 1, since cells have no lock here; `"width"` fills two cells (Microsoft), and stays one value in a file from before. `INFO("release")` is 16.0, the Excel whose functions these are, `"system"` LINUX as in
      LibreOffice. References across sheets (`Sheet1:Sheet3!A1`) and where two ranges meet (`B2:D4 B2`) are not read, as before. Microsoft's table of formats could not be read whole: some of its codes are from general knowledge.
-   - **Item 8 is finished with this. Next: item 9.** Not in any item, the owner's choice: `CHISQ.DIST`, `F.DIST`, `GAMMA` and those with them (item 6), `ISPMT`, `FVSCHEDULE` and those for bonds (item 7).
+   - **Item 8 is finished with this.** Not in any item, the owner's choice: `CHISQ.DIST`, `F.DIST`, `GAMMA` and those with them (item 6), `ISPMT`, `FVSCHEDULE` and those for bonds (item 7).
 9. **Shown where people look:** Insert's list of functions, the hints while typing and SpreadsheetPro's help name the new ones by
    group; Blitzen's knowledge of them too. The page's SpreadsheetPro is the one people have on every desktop. The program being
    built for Native (`iso/sys/apps/sheetpro.c`) knows only a few functions so far and is not what Native opens: before it takes over
    it gives the same results as the page for every function, by the same worked-out list.
+   - **Built 2026-12-31 (branch `sheet165-look`), waiting on the owner's merge. Found first:** 46 of the 375 names were in no group of Insert's list (`QUOTIENT`, `CLEAN`, `STDEV.S`, the older names); 55 had only their
+     brackets for help, the ones people use most among them (`IF`, `SUMIF`, `XLOOKUP`, `DATE`); nine showed another name's help; `LOG10`, `ATAN2` and `DAYS360` had no hint while typing, since they look like a cell; only the first eight of the
+     names that begin so could be reached; and Blitzen was given nothing about SpreadsheetPro but plans of how it was built.
+   - How: one list, `desktop/spfn65.js` (the groups, and `spfnFind`, which finds a function by plain words: its name, what people say for it, its help), for Insert › Function…, the hints, Notey and Blitzen. Help has a page on SpreadsheetPro. For a question about a
+     spreadsheet Blitzen is given the functions that fit with their brackets (`blzLookSheet`), and a formula in its answer is no longer taken out as a program. `sprofg_t.js` (new), `blzlook164_t.js` 9. What the model then writes was not tried here: the tests have a stand-in for it.
+   - **The Native program** still knows five functions. What is above stays the condition for its taking over; it belongs to that program's own steps (docs/plan-1.6.3.md Part 1), not to this part. `sprofg_t.js` 3 fails if Native is made to open it before
+     there is a test of it against the worked-out list (`iso/qt/native/sheetpro_ref_t.sh`).
+   - **With this merged Part 17 is finished.** Open, the owner's to choose, in no item: the functions named under items 6 and 7 (`CHISQ.DIST`, `F.DIST`, `GAMMA`, bonds), and whether `=Z9` of an empty cell shows 0 as in Excel (item 5).
 
 **Not in this part:** pivot tables and macros (each a part of its own, if the owner wants them; `GETPIVOTDATA` goes with the first),
 `WEBSERVICE` and `IMAGE` (a cell that reaches the internet by itself is a way to leak a file's contents), `PHONETIC`, `BAHTTEXT`.
@@ -2501,6 +2519,10 @@ All three engines. It builds on 1.6.3's Part 29 (the workspace buttons, their me
 | "Tabs when dragged off the taskbar shorten to a square"; "If a tab-square is released on the taskbar it becomes a normal tab again" | The tab stays on the taskbar while the pointer leaves it | 5 |
 | "Taskbar tabs and windows can be click-dragged to corners or edges of the screen to display in a tile-like manner"; corners "cover that quadrant. (25%)"; edges "fill the window along that edge and stop at the center of the screen (50%)" | Not there. A window dragged to the left edge goes partly off the screen | 6 |
 | "Screen transition effects added for items moving workspaces"; "Transition effects added/updated to match added functions" | None: the window is gone at once | 7 |
+
+**Status** (task PT; each step's own line is changed by the pull request that does it):
+- (a) items 1 and 2 **on the page** (Chromium mode and Lite), and item 2's looks on Native: built 2026-12-31, branch `tiles165-previews`. Next: item 1 on Native (its keys, the row, a closed workspace's tooltip; reviewed by a fresh Claude session for the lock screen).
+- (b), (c), (d): not started.
 
 1. **Super+Shift+W: every preview at once.** "Toggles/holds" is taken as both: a **tap** opens the previews and they stay until the next tap; **held** for longer than 0.4 s, they close when the keys are let go.
    - One preview for each open workspace, in the buttons' order, in a row beside the taskbar (a column with the taskbar at a side), as near their own buttons as fits. Each with its number on it, since it can no longer stand over its button. Six at 210 px need

@@ -156,7 +156,7 @@ const isGlob=s=>typeof s=='string'&&/[*?~]/.test(s);
  if(ra!=rb)return ra-rb;if(ra==0)return a-b;if(ra==1){const x=a.toUpperCase(),y=b.toUpperCase();return x<y?-1:x>y?1:0}return(a?1:0)-(b?1:0)}
 /* ---- functions: each gets thunks (so IF and IFERROR evaluate only what they need) ---- */
 const F={};const D={};   /* D: the one-line description shown while typing */
-const def=(names,desc,f)=>names.split(',').forEach(n=>{F[n]=f;D[n]=desc});
+const def=(names,desc,f)=>names.split(',').forEach(n=>{F[n]=f;D[n]=desc.replace(/^[A-Z][A-Z0-9.]*(?=\()/,n)});   /* (each of a function's names has its help under that name) */
 const n1=(f)=>(a,ctx)=>{const v=scalar(a[0](),ctx);return f(num(v),a,ctx)};
 const nOpt=(a,i,d,ctx)=>a[i]&&a[i].blank!==true?num(scalar(a[i](),ctx)):d;
 
@@ -179,16 +179,16 @@ def('QUOTIENT','QUOTIENT(numerator, denominator): the whole part of a division',
 def('ABS','ABS(number): without its sign',n1(Math.abs));
 def('SIGN','SIGN(number): 1, 0 or -1',n1(Math.sign));
 def('SQRT','SQRT(number): the square root',n1(x=>{if(x<0)throw E.num;return Math.sqrt(x)}));
-def('POWER','POWER(number, power)',(a,c)=>chk(Math.pow(num(scalar(a[0](),c)),num(scalar(a[1](),c)))));
+def('POWER','POWER(number, power): the number multiplied by itself that many times (as 2^3)',(a,c)=>chk(Math.pow(num(scalar(a[0](),c)),num(scalar(a[1](),c)))));
 def('EXP','EXP(number): e to that power',n1(x=>chk(Math.exp(x))));
 def('LN','LN(number): the natural logarithm',n1(x=>{if(x<=0)throw E.num;return Math.log(x)}));
 def('LOG','LOG(number, base): the logarithm (base 10 if not given)',(a,c)=>{const x=num(scalar(a[0](),c)),b=nOpt(a,1,10,c);if(x<=0||b<=0||b==1)throw E.num;return Math.log(x)/Math.log(b)});
-def('LOG10','LOG10(number)',n1(x=>{if(x<=0)throw E.num;return Math.log10(x)}));
+def('LOG10','LOG10(number): the logarithm with base 10',n1(x=>{if(x<=0)throw E.num;return Math.log10(x)}));
 def('PI','PI(): 3.14159…',()=>Math.PI);
-def('SIN','SIN(angle in radians)',n1(Math.sin));def('COS','COS(angle in radians)',n1(Math.cos));def('TAN','TAN(angle in radians)',n1(Math.tan));
-def('ASIN','ASIN(number)',n1(x=>{if(x<-1||x>1)throw E.num;return Math.asin(x)}));def('ACOS','ACOS(number)',n1(x=>{if(x<-1||x>1)throw E.num;return Math.acos(x)}));def('ATAN','ATAN(number)',n1(Math.atan));
-def('ATAN2','ATAN2(x, y)',(a,c)=>{const x=num(scalar(a[0](),c)),y=num(scalar(a[1](),c));if(!x&&!y)throw E.div;return Math.atan2(y,x)});
-def('RADIANS','RADIANS(degrees)',n1(x=>x*Math.PI/180));def('DEGREES','DEGREES(radians)',n1(x=>x*180/Math.PI));
+def('SIN','SIN(angle in radians): the sine; for degrees, SIN(RADIANS(30))',n1(Math.sin));def('COS','COS(angle in radians): the cosine; for degrees, COS(RADIANS(60))',n1(Math.cos));def('TAN','TAN(angle in radians): the tangent; for degrees, TAN(RADIANS(45))',n1(Math.tan));
+def('ASIN','ASIN(number): the angle with that sine, in radians',n1(x=>{if(x<-1||x>1)throw E.num;return Math.asin(x)}));def('ACOS','ACOS(number): the angle with that cosine, in radians',n1(x=>{if(x<-1||x>1)throw E.num;return Math.acos(x)}));def('ATAN','ATAN(number): the angle with that tangent, in radians',n1(Math.atan));
+def('ATAN2','ATAN2(x, y): the angle of the line from 0 to that point, in radians',(a,c)=>{const x=num(scalar(a[0](),c)),y=num(scalar(a[1](),c));if(!x&&!y)throw E.div;return Math.atan2(y,x)});
+def('RADIANS','RADIANS(degrees): an angle in degrees turned into radians',n1(x=>x*Math.PI/180));def('DEGREES','DEGREES(radians): an angle in radians turned into degrees',n1(x=>x*180/Math.PI));
 def('RAND','RAND(): a random number from 0 to 1 (new at each change)',()=>Math.random());
 def('RANDBETWEEN','RANDBETWEEN(bottom, top): a random whole number',(a,c)=>{const lo=Math.ceil(num(scalar(a[0](),c))),hi=Math.floor(num(scalar(a[1](),c)));if(lo>hi)throw E.num;return lo+Math.floor(Math.random()*(hi-lo+1))});
 def('FACT','FACT(number): 1 × 2 × … × number',n1(x=>{if(x<0||x>=171)throw E.num;let f=1;for(let i=2;i<=Math.floor(x);i++)f*=i;return chk(f)}));
@@ -205,10 +205,10 @@ def('MEDIAN','MEDIAN(number1, …): the middle value',(a,c)=>{const n=again(flat
 const least=n=>n.reduce((a,b)=>b<a?b:a),most=n=>n.reduce((a,b)=>b>a?b:a);
 def('MIN','MIN(number1, …): the smallest',(a,c)=>{const n=flat(a,c);return n.length?least(n):0});
 def('MAX','MAX(number1, …): the largest',(a,c)=>{const n=flat(a,c);return n.length?most(n):0});
-def('MINA','MINA(value1, …)',(a,c)=>{const n=flat(a,c,{a:1});return n.length?least(n):0});def('MAXA','MAXA(value1, …)',(a,c)=>{const n=flat(a,c,{a:1});return n.length?most(n):0});
+def('MINA','MINA(value1, …): the smallest; text and FALSE count as 0, TRUE as 1',(a,c)=>{const n=flat(a,c,{a:1});return n.length?least(n):0});def('MAXA','MAXA(value1, …): the largest; text and FALSE count as 0, TRUE as 1',(a,c)=>{const n=flat(a,c,{a:1});return n.length?most(n):0});
 const variance=(n,s)=>{if(n.length<(s?2:1))throw E.div;const m=n.reduce((x,y)=>x+y,0)/n.length;return n.reduce((x,y)=>x+(y-m)*(y-m),0)/(n.length-(s?1:0))};
 def('VAR,VAR.S','VAR(number1, …): the variance of a sample',(a,c)=>variance(flat(a,c),1));def('VARP,VAR.P','VARP(number1, …): the variance of a population',(a,c)=>variance(flat(a,c),0));
-def('STDEV,STDEV.S','STDEV(number1, …): the standard deviation of a sample',(a,c)=>Math.sqrt(variance(flat(a,c),1)));def('STDEVP,STDEV.P','STDEVP(number1, …): of a population',(a,c)=>Math.sqrt(variance(flat(a,c),0)));
+def('STDEV,STDEV.S','STDEV(number1, …): the standard deviation of a sample',(a,c)=>Math.sqrt(variance(flat(a,c),1)));def('STDEVP,STDEV.P','STDEVP(number1, …): the standard deviation of a population',(a,c)=>Math.sqrt(variance(flat(a,c),0)));
 /* the numbers of a range from the smallest, sorted once inside one array formula */
 const sorted=(a,c)=>{if(!c.mm)return flat([a],c).sort((x,y)=>x-y);const v=a(),g=v&&v.rg,k=g?'s'+g.s.id+':'+g.r0+':'+g.c0+':'+g.r1+':'+g.c1:v;let n=k&&c.mm.get(k);if(!n){n=flat([()=>v],c).sort((x,y)=>x-y);work(c,n.length*20);if(k&&typeof k!='number')c.mm.set(k,n)}return n};
 def('LARGE','LARGE(range, k): the k-th largest',(a,c)=>{const n=sorted(a[0],c),k=Math.ceil(num(scalar(a[1](),c)));if(k<1||k>n.length)throw E.num;return n[n.length-k]});
@@ -216,7 +216,7 @@ def('SMALL','SMALL(range, k): the k-th smallest',(a,c)=>{const n=sorted(a[0],c),
 def('RANK,RANK.EQ','RANK(number, range, order): its place in the list (largest first unless order is 1)',(a,c)=>{const x=num(scalar(a[0](),c)),n=flat([a[1]],c),asc=nOpt(a,2,0,c);if(!n.includes(x))throw E.na;return 1+n.filter(y=>asc?y<x:y>x).length});
 def('RANK.AVG','RANK.AVG(number, range, order): its place in the list; equal numbers share the average of their places',(a,c)=>{const x=num(scalar(a[0](),c)),n=flat([a[1]],c),asc=nOpt(a,2,0,c),k=n.filter(y=>y==x).length;if(!k)throw E.na;return 1+n.filter(y=>asc?y<x:y>x).length+(k-1)/2});
 def('PERCENTILE,PERCENTILE.INC','PERCENTILE(range, k): the value at that fraction (0-1)',(a,c)=>{const n=again(flat([a[0]],c),c).sort((x,y)=>x-y),k=num(scalar(a[1](),c));if(!n.length||k<0||k>1)throw E.num;const p=k*(n.length-1),i=Math.floor(p);return i+1<n.length?n[i]+(p-i)*(n[i+1]-n[i]):n[i]});
-def('QUARTILE,QUARTILE.INC','QUARTILE(range, quart): 0 to 4',(a,c)=>{const q=Math.trunc(num(scalar(a[1](),c)));if(q<0||q>4)throw E.num;return F.PERCENTILE([a[0],()=>q/4],c)});
+def('QUARTILE,QUARTILE.INC','QUARTILE(range, quart): the smallest (0), the value a quarter of the way up (1), the middle (2), three quarters (3) or the largest (4)',(a,c)=>{const q=Math.trunc(num(scalar(a[1](),c)));if(q<0||q>4)throw E.num;return F.PERCENTILE([a[0],()=>q/4],c)});
 def('COUNT','COUNT(value1, …): how many numbers',(a,c)=>{let n=0;for(const x of a){const v=x();if(v&&(v.rg||v.arr))vals(()=>v,c).forEach(y=>{if(typeof y=='number')n++});else if(typeof v=='number'||(typeof v=='string'&&v.trim()!==''&&!isNaN(+v))||typeof v=='boolean')n++}return n});
 def('COUNTA','COUNTA(value1, …): how many are not empty (a formula that gives an empty text counts)',(a,c)=>{let n=0;for(const x of a){const v=x();if(v&&(v.rg||v.arr))vals(()=>v,c).forEach(y=>{if(y!=null)n++});else if(v!=null)n++}return n});
 def('COUNTBLANK','COUNTBLANK(range): how many are empty',(a,c)=>vals(a[0],c).filter(y=>y==null||y==='').length);
@@ -227,34 +227,34 @@ const condIdx=(ps)=>{const n=ps[0][0].length;if(ps.some(p=>p[0].length!=n))throw
  function countOf(a,c){const v=a[0]();if(!c.mm||!v||!v.rg)return null;const x=scalar(a[1](),c);if(typeof x!='number'&&(typeof x!='string'||x===''||/^[<>=]/.test(x)||isGlob(x)))return null;const g=v.rg,k='n'+g.s.id+':'+g.r0+':'+g.c0+':'+g.r1+':'+g.c1;let m=c.mm.get(k);
   if(!m){m=new Map();rangeCells(g,c,y=>{if(y==null||isE(y))return;const q=typeof y=='number'?y:String(y).toUpperCase();m.set(q,(m.get(q)||0)+1)});c.mm.set(k,m);work(c,1e5)}const n=typeof x=='number'?x:critNum(x);return(n!=null&&m.get(n)||0)+(m.get(String(x).toUpperCase())||0)}
 def('COUNTIF','COUNTIF(range, criteria): how many match, such as ">10" or "a*"',(a,c)=>countOf(a,c)??condIdx(pairs(a,c,0)).length);
-def('COUNTIFS','COUNTIFS(range1, criteria1, …)',(a,c)=>condIdx(pairs(a,c,0)).length);
+def('COUNTIFS','COUNTIFS(range1, criteria1, …): how many rows meet every condition, such as COUNTIFS(A2:A50,"Ann",B2:B50,">10")',(a,c)=>condIdx(pairs(a,c,0)).length);
 const sumOver=(vs,idx)=>idx.reduce((s,i)=>s+(typeof vs[i]=='number'?vs[i]:0),0);
-def('SUMIF','SUMIF(range, criteria, sum_range)',(a,c)=>{const ps=pairs(a.slice(0,2),c,0);const sr=a[2]?listOf(a[2]().rg,c):ps[0][0];return sumOver(sr,condIdx(ps))});
-def('SUMIFS','SUMIFS(sum_range, range1, criteria1, …)',(a,c)=>{const sr=listOf(a[0]().rg,c);return sumOver(sr,condIdx(pairs(a,c,1)))});
-def('AVERAGEIF','AVERAGEIF(range, criteria, average_range)',(a,c)=>{const ps=pairs(a.slice(0,2),c,0);const sr=a[2]?listOf(a[2]().rg,c):ps[0][0];const idx=condIdx(ps).filter(i=>typeof sr[i]=='number');if(!idx.length)throw E.div;return sumOver(sr,idx)/idx.length});
-def('AVERAGEIFS','AVERAGEIFS(average_range, range1, criteria1, …)',(a,c)=>{const sr=listOf(a[0]().rg,c);const idx=condIdx(pairs(a,c,1)).filter(i=>typeof sr[i]=='number');if(!idx.length)throw E.div;return sumOver(sr,idx)/idx.length});
-def('MAXIFS','MAXIFS(max_range, range1, criteria1, …)',(a,c)=>{const sr=listOf(a[0]().rg,c);const v=condIdx(pairs(a,c,1)).map(i=>sr[i]).filter(x=>typeof x=='number');return v.length?most(v):0});
-def('MINIFS','MINIFS(min_range, range1, criteria1, …)',(a,c)=>{const sr=listOf(a[0]().rg,c);const v=condIdx(pairs(a,c,1)).map(i=>sr[i]).filter(x=>typeof x=='number');return v.length?least(v):0});
+def('SUMIF','SUMIF(range, criteria, sum_range): adds up what meets the condition, such as SUMIF(A2:A50,"Rent",B2:B50)',(a,c)=>{const ps=pairs(a.slice(0,2),c,0);const sr=a[2]?listOf(a[2]().rg,c):ps[0][0];return sumOver(sr,condIdx(ps))});
+def('SUMIFS','SUMIFS(sum_range, range1, criteria1, …): adds up the rows that meet every condition; what is added comes first',(a,c)=>{const sr=listOf(a[0]().rg,c);return sumOver(sr,condIdx(pairs(a,c,1)))});
+def('AVERAGEIF','AVERAGEIF(range, criteria, average_range): the mean of what meets the condition',(a,c)=>{const ps=pairs(a.slice(0,2),c,0);const sr=a[2]?listOf(a[2]().rg,c):ps[0][0];const idx=condIdx(ps).filter(i=>typeof sr[i]=='number');if(!idx.length)throw E.div;return sumOver(sr,idx)/idx.length});
+def('AVERAGEIFS','AVERAGEIFS(average_range, range1, criteria1, …): the mean of the rows that meet every condition; what is averaged comes first',(a,c)=>{const sr=listOf(a[0]().rg,c);const idx=condIdx(pairs(a,c,1)).filter(i=>typeof sr[i]=='number');if(!idx.length)throw E.div;return sumOver(sr,idx)/idx.length});
+def('MAXIFS','MAXIFS(max_range, range1, criteria1, …): the largest of the rows that meet every condition',(a,c)=>{const sr=listOf(a[0]().rg,c);const v=condIdx(pairs(a,c,1)).map(i=>sr[i]).filter(x=>typeof x=='number');return v.length?most(v):0});
+def('MINIFS','MINIFS(min_range, range1, criteria1, …): the smallest of the rows that meet every condition',(a,c)=>{const sr=listOf(a[0]().rg,c);const v=condIdx(pairs(a,c,1)).map(i=>sr[i]).filter(x=>typeof x=='number');return v.length?least(v):0});
 /* logic */
-def('IF','IF(test, value if true, value if false)',(a,c)=>{const t=bool(scalar(a[0](),c));return t?(a[1]?a[1]():true):(a[2]?a[2]():false)});
+def('IF','IF(test, value if true, value if false): one value when the test is true, another when it is not, such as IF(B2>100,"over","ok")',(a,c)=>{const t=bool(scalar(a[0](),c));return t?(a[1]?a[1]():true):(a[2]?a[2]():false)});
 def('IFS','IFS(test1, value1, test2, value2, …): the value of the first true test',(a,c)=>{for(let i=0;i+1<a.length;i+=2)if(bool(scalar(a[i](),c)))return a[i+1]();throw E.na});
-def('IFERROR','IFERROR(value, value if error)',(a,c)=>{try{const v=scalar(a[0](),c);if(isE(v))return a[1]();return v}catch(e){if(isE(e))return a[1]();throw e}});
-def('IFNA','IFNA(value, value if #N/A)',(a,c)=>{try{const v=scalar(a[0](),c);if(isE(v)&&v.e=='#N/A')return a[1]();return v}catch(e){if(isE(e)&&e.e=='#N/A')return a[1]();throw e}});
+def('IFERROR','IFERROR(value, value if error): the value, or something else where it is an error, such as IFERROR(A2/B2,"")',(a,c)=>{try{const v=scalar(a[0](),c);if(isE(v))return a[1]();return v}catch(e){if(isE(e))return a[1]();throw e}});
+def('IFNA','IFNA(value, value if #N/A): the value, or something else where nothing was found (#N/A)',(a,c)=>{try{const v=scalar(a[0](),c);if(isE(v)&&v.e=='#N/A')return a[1]();return v}catch(e){if(isE(e)&&e.e=='#N/A')return a[1]();throw e}});
 def('AND','AND(test1, …): TRUE if all are true',(a,c)=>a.every(x=>{const v=x();return v&&(v.rg||v.arr)?vals(()=>v,c).filter(y=>typeof y=='boolean'||typeof y=='number').every(y=>bool(y)):bool(v)}));
 def('OR','OR(test1, …): TRUE if any is true',(a,c)=>a.some(x=>{const v=x();return v&&(v.rg||v.arr)?vals(()=>v,c).filter(y=>typeof y=='boolean'||typeof y=='number').some(y=>bool(y)):bool(v)}));
 def('XOR','XOR(test1, …): TRUE if an odd number are true',(a,c)=>a.reduce((s,x)=>{const v=x();return v&&(v.rg||v.arr)?vals(()=>v,c).reduce((t,y)=>{if(isE(y))throw y;return typeof y=='boolean'||typeof y=='number'?t^bool(y):t},s):s^bool(v)},0)==1);
-def('NOT','NOT(test)',(a,c)=>!bool(scalar(a[0](),c)));
-def('TRUE','TRUE()',()=>true);def('FALSE','FALSE()',()=>false);
-def('SWITCH','SWITCH(value, match1, result1, …, default)',(a,c)=>{const v=scalar(a[0](),c);let i=1;for(;i+1<a.length;i+=2)if(cmpVals(v,scalar(a[i](),c))==0&&typeof v==typeof scalar(a[i](),c))return a[i+1]();if(i<a.length)return a[i]();throw E.na});
-def('CHOOSE','CHOOSE(index, value1, value2, …)',(a,c)=>{const i=Math.trunc(num(scalar(a[0](),c)));if(i<1||i>=a.length)throw E.val;return a[i]()});
+def('NOT','NOT(test): TRUE for FALSE, FALSE for TRUE',(a,c)=>!bool(scalar(a[0](),c)));
+def('TRUE','TRUE(): the value TRUE',()=>true);def('FALSE','FALSE(): the value FALSE',()=>false);
+def('SWITCH','SWITCH(value, match1, result1, …, default): looks for the value among the matches and gives the result beside it',(a,c)=>{const v=scalar(a[0](),c);let i=1;for(;i+1<a.length;i+=2)if(cmpVals(v,scalar(a[i](),c))==0&&typeof v==typeof scalar(a[i](),c))return a[i+1]();if(i<a.length)return a[i]();throw E.na});
+def('CHOOSE','CHOOSE(index, value1, value2, …): the value at that place: 1 the first, 2 the second',(a,c)=>{const i=Math.trunc(num(scalar(a[0](),c)));if(i<1||i>=a.length)throw E.val;return a[i]()});
 const peek=(a,c)=>{try{return scalar(a[0](),c)}catch(e){if(isE(e))return e;throw e}};
 def('ISNONTEXT','ISNONTEXT(value): TRUE for anything but text, an empty cell included',(a,c)=>typeof peek(a,c)!='string');
-def('ISBLANK','ISBLANK(value)',(a,c)=>peek(a,c)==null);
-def('ISNUMBER','ISNUMBER(value)',(a,c)=>typeof peek(a,c)=='number');def('ISTEXT','ISTEXT(value)',(a,c)=>typeof peek(a,c)=='string');
-def('ISLOGICAL','ISLOGICAL(value)',(a,c)=>typeof peek(a,c)=='boolean');
-def('ISERROR','ISERROR(value)',(a,c)=>isE(peek(a,c)));def('ISERR','ISERR(value): an error other than #N/A',(a,c)=>{const v=peek(a,c);return isE(v)&&v.e!='#N/A'});
-def('ISNA','ISNA(value)',(a,c)=>{const v=peek(a,c);return isE(v)&&v.e=='#N/A'});
-def('ISEVEN','ISEVEN(number)',n1(x=>Math.trunc(x)%2==0));def('ISODD','ISODD(number)',n1(x=>Math.abs(Math.trunc(x))%2==1));
+def('ISBLANK','ISBLANK(value): TRUE if the cell is empty',(a,c)=>peek(a,c)==null);
+def('ISNUMBER','ISNUMBER(value): TRUE if it is a number (a date is one)',(a,c)=>typeof peek(a,c)=='number');def('ISTEXT','ISTEXT(value): TRUE if it is text',(a,c)=>typeof peek(a,c)=='string');
+def('ISLOGICAL','ISLOGICAL(value): TRUE if it is TRUE or FALSE',(a,c)=>typeof peek(a,c)=='boolean');
+def('ISERROR','ISERROR(value): TRUE if it is an error of any kind',(a,c)=>isE(peek(a,c)));def('ISERR','ISERR(value): an error other than #N/A',(a,c)=>{const v=peek(a,c);return isE(v)&&v.e!='#N/A'});
+def('ISNA','ISNA(value): TRUE if it is #N/A (nothing found)',(a,c)=>{const v=peek(a,c);return isE(v)&&v.e=='#N/A'});
+def('ISEVEN','ISEVEN(number): TRUE if it is even',n1(x=>Math.trunc(x)%2==0));def('ISODD','ISODD(number): TRUE if it is odd',n1(x=>Math.abs(Math.trunc(x))%2==1));
 def('NA','NA(): #N/A',()=>{throw E.na});
 /* lookup */
 const lookIdx=(x,list,mode)=>{/* mode 0: exact (wildcards in text), 1: largest <= x (sorted), -1: smallest >= x (sorted descending) */
@@ -269,7 +269,7 @@ const lookIdx=(x,list,mode)=>{/* mode 0: exact (wildcards in text), 1: largest <
 def('VLOOKUP','VLOOKUP(value, table, column, exact): looks down the first column, gives the value in that column (FALSE: exact match)',(a,c)=>{const x=scalar(a[0](),c),m=matrix(a[1],c),k=Math.trunc(num(scalar(a[2](),c))),appr=a[3]?bool(scalar(a[3](),c)):true;if(k<1)throw E.val;if(m[0]&&k>m[0].length)throw E.ref;const i=lookIdx(x,m.map(r=>r[0]),appr?1:0);if(i<0)throw E.na;return m[i][k-1]??null});
 def('HLOOKUP','HLOOKUP(value, table, row, exact): looks along the first row',(a,c)=>{const x=scalar(a[0](),c),m=matrix(a[1],c),k=Math.trunc(num(scalar(a[2](),c))),appr=a[3]?bool(scalar(a[3](),c)):true;if(k<1)throw E.val;if(k>m.length)throw E.ref;const i=lookIdx(x,m[0],appr?1:0);if(i<0)throw E.na;return m[k-1][i]??null});
 def('MATCH','MATCH(value, range, type): its position (type 0: exact)',(a,c)=>{const x=scalar(a[0](),c),l=vals(a[1],c),t=a[2]?num(scalar(a[2](),c)):1;const i=lookIdx(x,l,t>0?1:t<0?-1:0);if(i<0)throw E.na;return i+1});
-def('XLOOKUP','XLOOKUP(value, lookup_range, return_range, if_not_found, match_mode, search_mode)',(a,c)=>{const x=scalar(a[0](),c),l=vals(a[1],c),rv=matrix(a[2],c),hit=xfind(l,x,nOpt(a,4,0,c),nOpt(a,5,1,c));
+def('XLOOKUP','XLOOKUP(value, lookup_range, return_range, if_not_found, match_mode, search_mode): finds the value in one range and gives what stands beside it in the other (exact unless match_mode says otherwise)',(a,c)=>{const x=scalar(a[0](),c),l=vals(a[1],c),rv=matrix(a[2],c),hit=xfind(l,x,nOpt(a,4,0,c),nOpt(a,5,1,c));
  if(hit<0){if(a[3]&&!a[3].blank)return a[3]();throw E.na}
  const vert=rv.length==l.length;return vert?(rv[hit].length==1?rv[hit][0]:{arr:[rv[hit]]}):(rv.length==1?rv[0][hit]:{arr:rv.map(r=>[r[hit]])})});
 def('XMATCH','XMATCH(value, range, match_mode, search_mode): its position (exact unless match_mode is -1 next smaller, 1 next larger, 2 with * and ?)',(a,c)=>{const x=scalar(a[0](),c),g=grid(a[1](),c);if(g.R>1&&g.C>1)throw E.val;const i=xfind(g.m.flat(),x,nOpt(a,2,0,c),nOpt(a,3,1,c));if(i<0)throw E.na;return i+1});
@@ -297,21 +297,21 @@ def('FORMULATEXT','FORMULATEXT(reference): the formula in that cell, as text',(a
 const s1=f=>(a,c)=>f(str(scalar(a[0](),c)),a,c);
 def('LEFT','LEFT(text, count): the first characters',s1((s,a,c)=>{const n=nOpt(a,1,1,c);if(n<0)throw E.val;return s.slice(0,n)}));
 def('RIGHT','RIGHT(text, count): the last characters',s1((s,a,c)=>{const n=nOpt(a,1,1,c);if(n<0)throw E.val;return n?s.slice(-n):''}));
-def('MID','MID(text, start, count)',s1((s,a,c)=>{const st=num(scalar(a[1](),c)),n=num(scalar(a[2](),c));if(st<1||n<0)throw E.val;return s.substr(st-1,n)}));
+def('MID','MID(text, start, count): that many characters from the middle, from the start-th on',s1((s,a,c)=>{const st=num(scalar(a[1](),c)),n=num(scalar(a[2](),c));if(st<1||n<0)throw E.val;return s.substr(st-1,n)}));
 def('LEN','LEN(text): how many characters',s1(s=>s.length));
-def('LOWER','LOWER(text)',s1(s=>s.toLowerCase()));def('UPPER','UPPER(text)',s1(s=>s.toUpperCase()));
+def('LOWER','LOWER(text): in small letters',s1(s=>s.toLowerCase()));def('UPPER','UPPER(text): in capital letters',s1(s=>s.toUpperCase()));
 def('PROPER','PROPER(text): Capitals For Each Word',s1(s=>s.toLowerCase().replace(/(^|[^a-z\u00c0-\u024f])([a-z\u00c0-\u024f])/g,(m,p,ch)=>p+ch.toUpperCase())));
 def('TRIM','TRIM(text): without extra spaces',s1(s=>s.replace(/ +/g,' ').trim()));
 def('CLEAN','CLEAN(text): without control characters',s1(s=>s.replace(/[\x00-\x1f]/g,'')));
 def('FIND','FIND(find, within, start): its position (case matters)',(a,c)=>{const f=str(scalar(a[0](),c)),w=str(scalar(a[1](),c)),st=nOpt(a,2,1,c);const i=w.indexOf(f,st-1);if(i<0||st<1)throw E.val;return i+1});
 def('SEARCH','SEARCH(find, within, start): its position (case does not matter; * and ? allowed)',(a,c)=>{const f=str(scalar(a[0](),c)),w=str(scalar(a[1](),c)),st=nOpt(a,2,1,c);if(c.bud&&f.length>50)work(c,f.length*w.length/8);const o=segs(fold(f)),t=fold(w),i=st<1?-1:segFind(t,o[0],Math.trunc(st)-1);let e=i<0?-1:i+o[0].length;for(let k=1;k<o.length&&e>=0;k++){const j=segFind(t,o[k],e);e=j<0?-1:j+o[k].length}if(e<0)throw E.val;return i+1});
-def('SUBSTITUTE','SUBSTITUTE(text, old, new, which)',(a,c)=>{const s=str(scalar(a[0](),c)),o=str(scalar(a[1](),c)),n=str(scalar(a[2](),c));if(!o)return s;if(a[3]){const k=num(scalar(a[3](),c));let i=-1;for(let j=0;j<k;j++){i=s.indexOf(o,i+1);if(i<0)return s}return s.slice(0,i)+n+s.slice(i+o.length)}const p=s.split(o);if(c.env){work(c,p.length);if(s.length+(p.length-1)*(n.length-o.length)>TEXTMAX)throw E.val}return p.join(n)});
-def('REPLACE','REPLACE(text, start, count, new)',(a,c)=>{const s=str(scalar(a[0](),c)),st=num(scalar(a[1](),c)),n=num(scalar(a[2](),c)),t=str(scalar(a[3](),c));return s.slice(0,st-1)+t+s.slice(st-1+n)});
+def('SUBSTITUTE','SUBSTITUTE(text, old, new, which): every old text changed into the new one, or only the which-th',(a,c)=>{const s=str(scalar(a[0](),c)),o=str(scalar(a[1](),c)),n=str(scalar(a[2](),c));if(!o)return s;if(a[3]){const k=num(scalar(a[3](),c));let i=-1;for(let j=0;j<k;j++){i=s.indexOf(o,i+1);if(i<0)return s}return s.slice(0,i)+n+s.slice(i+o.length)}const p=s.split(o);if(c.env){work(c,p.length);if(s.length+(p.length-1)*(n.length-o.length)>TEXTMAX)throw E.val}return p.join(n)});
+def('REPLACE','REPLACE(text, start, count, new): that many characters from the start-th on changed into the new text',(a,c)=>{const s=str(scalar(a[0](),c)),st=num(scalar(a[1](),c)),n=num(scalar(a[2](),c)),t=str(scalar(a[3](),c));return s.slice(0,st-1)+t+s.slice(st-1+n)});
 /* a cell holds 32,767 characters: inside LET and LAMBDA a longer text is an error, as in Excel, so none can grow without end */
 const TEXTMAX=32767,joined=(l,d,c)=>{if(c.env&&l.reduce((n,s)=>n+s.length+d.length,0)>TEXTMAX+d.length)throw E.val;return l.join(d)};
 def('CONCAT,CONCATENATE','CONCAT(text1, …): joined together',(a,c)=>a.map(x=>{const v=x();return v&&(v.rg||v.arr)?joined(vals(()=>v,c).map(str),'',c):str(v)}).join(''));
-def('TEXTJOIN','TEXTJOIN(delimiter, ignore_empty, text1, …)',(a,c)=>{const d=str(scalar(a[0](),c)),ig=bool(scalar(a[1](),c));const parts=[];a.slice(2).forEach(x=>{const v=x();(v&&(v.rg||v.arr)?vals(()=>v,c):[v]).forEach(y=>{const s=str(y);if(!(ig&&s===''))parts.push(s)})});return joined(parts,d,c)});
-def('REPT','REPT(text, times)',(a,c)=>{const n=num(scalar(a[1](),c));if(n<0||n>32767)throw E.val;if(c.env)work(c,n/16);return str(scalar(a[0](),c)).repeat(n)});
+def('TEXTJOIN','TEXTJOIN(delimiter, ignore_empty, text1, …): joined together with the delimiter between them, such as TEXTJOIN(", ",TRUE,A2:A9)',(a,c)=>{const d=str(scalar(a[0](),c)),ig=bool(scalar(a[1](),c));const parts=[];a.slice(2).forEach(x=>{const v=x();(v&&(v.rg||v.arr)?vals(()=>v,c):[v]).forEach(y=>{const s=str(y);if(!(ig&&s===''))parts.push(s)})});return joined(parts,d,c)});
+def('REPT','REPT(text, times): the text repeated that many times',(a,c)=>{const n=num(scalar(a[1](),c));if(n<0||n>32767)throw E.val;if(c.env)work(c,n/16);return str(scalar(a[0](),c)).repeat(n)});
 def('EXACT','EXACT(text1, text2): TRUE if exactly the same',(a,c)=>str(scalar(a[0](),c))===str(scalar(a[1](),c)));
 def('VALUE','VALUE(text): the number in it',(a,c)=>num(scalar(a[0](),c)));
 def('T','T(value): the text, or empty',(a,c)=>{const v=scalar(a[0](),c);return typeof v=='string'?v:''});
@@ -321,16 +321,16 @@ def('NUMBERVALUE','NUMBERVALUE(text, decimal_separator, group_separator): the nu
 def('UNICHAR','UNICHAR(number): the character with that Unicode number',n1(x=>{x=Math.trunc(x);if(x<1||x>0x10ffff)throw E.val;if(x>=0xd800&&x<=0xdfff||(x&0xfffe)==0xfffe)throw E.na;return String.fromCodePoint(x)}));
 def('UNICODE','UNICODE(text): the Unicode number of the first character',s1(s=>{if(!s)throw E.val;return s.codePointAt(0)}));
 def('TEXT','TEXT(value, format): as text in a number format, such as "0.00" or "yyyy-mm-dd"',(a,c)=>{const v=scalar(a[0](),c),f=str(scalar(a[1](),c));return fmtValue(typeof v=='string'&&!isNaN(+v)?+v:v,f)});
-def('FIXED','FIXED(number, decimals, no_commas)',(a,c)=>{const x=num(scalar(a[0](),c)),d=nOpt(a,1,2,c),nc=a[2]?bool(scalar(a[2](),c)):false;return fmtValue(x,(nc?'0':'#,##0')+(d>0?'.'+'0'.repeat(d):''))});
-def('DOLLAR','DOLLAR(number, decimals)',(a,c)=>fmtValue(num(scalar(a[0](),c)),'$#,##0'+(nOpt(a,1,2,c)>0?'.'+'0'.repeat(nOpt(a,1,2,c)):'')));
+def('FIXED','FIXED(number, decimals, no_commas): as text with that many decimals',(a,c)=>{const x=num(scalar(a[0](),c)),d=nOpt(a,1,2,c),nc=a[2]?bool(scalar(a[2](),c)):false;return fmtValue(x,(nc?'0':'#,##0')+(d>0?'.'+'0'.repeat(d):''))});
+def('DOLLAR','DOLLAR(number, decimals): as text with a dollar sign',(a,c)=>fmtValue(num(scalar(a[0](),c)),'$#,##0'+(nOpt(a,1,2,c)>0?'.'+'0'.repeat(nOpt(a,1,2,c)):'')));
 /* date and time */
 const nowSerial=()=>{const d=new Date();return(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds())-EPOCH)/864e5};
 def('TODAY','TODAY(): today\'s date (changes every day)',()=>Math.floor(nowSerial()));
 def('NOW','NOW(): the date and time now',()=>nowSerial());
-def('DATE','DATE(year, month, day)',(a,c)=>{let y=Math.trunc(num(scalar(a[0](),c)));const m=Math.trunc(num(scalar(a[1](),c))),d=Math.trunc(num(scalar(a[2](),c)));if(y<1900)y+=1900;return(Date.UTC(y,m-1,d)-EPOCH)/864e5});
-def('TIME','TIME(hour, minute, second)',(a,c)=>{const h=num(scalar(a[0](),c)),m=num(scalar(a[1](),c)),s=num(scalar(a[2](),c));const t=(h*3600+m*60+s)/86400;return t-Math.floor(t)});
-def('YEAR','YEAR(date)',n1(x=>fromSerial(day(x)).y));def('MONTH','MONTH(date)',n1(x=>fromSerial(day(x)).m));def('DAY','DAY(date)',n1(x=>fromSerial(day(x)).d));
-def('HOUR','HOUR(time)',n1(x=>Math.floor((x-Math.floor(x))*24+1e-9)));def('MINUTE','MINUTE(time)',n1(x=>Math.floor((x-Math.floor(x))*1440+1e-7)%60));def('SECOND','SECOND(time)',n1(x=>Math.round((x-Math.floor(x))*86400)%60));
+def('DATE','DATE(year, month, day): the date with that year, month and day',(a,c)=>{let y=Math.trunc(num(scalar(a[0](),c)));const m=Math.trunc(num(scalar(a[1](),c))),d=Math.trunc(num(scalar(a[2](),c)));if(y<1900)y+=1900;return(Date.UTC(y,m-1,d)-EPOCH)/864e5});
+def('TIME','TIME(hour, minute, second): the time of day, as a part of a day',(a,c)=>{const h=num(scalar(a[0](),c)),m=num(scalar(a[1](),c)),s=num(scalar(a[2](),c));const t=(h*3600+m*60+s)/86400;return t-Math.floor(t)});
+def('YEAR','YEAR(date): its year',n1(x=>fromSerial(day(x)).y));def('MONTH','MONTH(date): its month, 1 to 12',n1(x=>fromSerial(day(x)).m));def('DAY','DAY(date): its day of the month, 1 to 31',n1(x=>fromSerial(day(x)).d));
+def('HOUR','HOUR(time): its hour, 0 to 23',n1(x=>Math.floor((x-Math.floor(x))*24+1e-9)));def('MINUTE','MINUTE(time): its minute, 0 to 59',n1(x=>Math.floor((x-Math.floor(x))*1440+1e-7)%60));def('SECOND','SECOND(time): its second, 0 to 59',n1(x=>Math.round((x-Math.floor(x))*86400)%60));
 def('WEEKDAY','WEEKDAY(date, type): 1 (Sunday) to 7; type 2: 1 (Monday) to 7; 11 to 17: 1 is Monday to Sunday',(a,c)=>{const w=fromSerial(day(num(scalar(a[0](),c)))).wd,t=Math.trunc(nOpt(a,1,1,c));if(t==1)return w+1;if(t==2)return(w+6)%7+1;if(t==3)return(w+6)%7;if(t<11||t>17)throw E.num;return(w-(t-10)+7)%7+1});
 const isoWeek=x=>{const th=x-(x+5)%7+3;return Math.floor((th-toSerial(fromSerial(th).y,1,1))/7)+1};
 def('WEEKNUM','WEEKNUM(date, type): the week of the year, which starts on Sunday (2: Monday; 11 to 17: Monday to Sunday; 21: the ISO week)',(a,c)=>{const x=day(num(scalar(a[0](),c))),t=Math.trunc(nOpt(a,1,1,c));if(t==21)return isoWeek(x);if(t!=1&&t!=2&&(t<11||t>17))throw E.num;const s=t==1?0:t==2?1:(t-10)%7,j=toSerial(fromSerial(x).y,1,1);return Math.floor((x-j+(fromSerial(j).wd-s+7)%7)/7)+1});
@@ -339,7 +339,7 @@ def('EDATE','EDATE(date, months): the same day that many months later',(a,c)=>{c
 def('EOMONTH','EOMONTH(date, months): the last day of the month that many months later',(a,c)=>{const d=fromSerial(num(scalar(a[0](),c))),m=Math.trunc(num(scalar(a[1](),c)));return(Date.UTC(d.y,d.m+m,0)-EPOCH)/864e5});
 def('DATEDIF','DATEDIF(start, end, unit): "Y", "M" or "D" between them',(a,c)=>{const s=num(scalar(a[0](),c)),e=num(scalar(a[1](),c)),u=str(scalar(a[2](),c)).toUpperCase();if(e<s)throw E.num;const A=fromSerial(s),B=fromSerial(e);
  let mo=(B.y-A.y)*12+B.m-A.m-(B.d<A.d?1:0);if(u=='Y')return Math.floor(mo/12);if(u=='M')return mo;if(u=='D')return Math.floor(e)-Math.floor(s);if(u=='YM')return mo%12;if(u=='MD'){return B.d>=A.d?B.d-A.d:B.d+new Date(Date.UTC(B.y,B.m-1,0)).getUTCDate()-A.d}throw E.num});
-def('DAYS','DAYS(end, start)',(a,c)=>Math.floor(num(scalar(a[0](),c)))-Math.floor(num(scalar(a[1](),c))));
+def('DAYS','DAYS(end, start): how many days from the start to the end; the end comes first',(a,c)=>Math.floor(num(scalar(a[0](),c)))-Math.floor(num(scalar(a[1](),c))));
 /* working days: off[0..6] is Monday to Sunday. (x+5)%7 is 0 on a Monday */
 const OFF=[0,0,0,0,0,1,1],holi=(a,c)=>a?new Set(flat([a],c,{skipBlank:1}).map(Math.floor)):new Set();
  function offDays(a,c){if(!a||a.blank)return OFF;const v=scalar(a(),c);if(typeof v=='string'){if(!/^[01]{7}$/.test(v))throw E.val;return[...v].map(Number)}const n=Math.trunc(num(v)),o=[0,0,0,0,0,0,0];if(n>=1&&n<=7){o[(n+4)%7]=1;o[(n+5)%7]=1}else if(n>=11&&n<=17)o[(n-5)%7]=1;else throw E.num;return o}
@@ -367,7 +367,7 @@ const pmt=(r,n,pv,fv,t)=>{if(!n)throw E.num;if(!r)return-(pv+fv)/n;const f=r>-1&
 /* what is still owed after k of n equal payments; then the interest in payment k (none in one made on the first day) */
 const owed=(r,k,n,pv,fv)=>{let w=1-k/n;if(r){const u=Math.log1p(r);w=u>0?Math.expm1((k-n)*u)/Math.expm1(-n*u):Math.exp(k*u)*Math.expm1((n-k)*u)/Math.expm1(n*u)}return pv*w-fv*(1-w)};
 const interest=(r,k,n,pv,fv,t)=>t?k<=1?0:-owed(r,k-1,n,pv,fv)/(1+r)*r:-owed(r,k-1,n,pv,fv)*r;
-fin('PMT','PMT(rate, periods, present_value, future_value, type): the payment each period',(a,c)=>pmt(arg(a,0,c),arg(a,1,c),arg(a,2,c),nOpt(a,3,0,c),due(a,4,c)));
+fin('PMT','PMT(rate, periods, present_value, future_value, type): the payment each period of a loan, or to save up an amount',(a,c)=>pmt(arg(a,0,c),arg(a,1,c),arg(a,2,c),nOpt(a,3,0,c),due(a,4,c)));
  function inPart(a,c){const r=arg(a,0,c),k=arg(a,1,c),n=arg(a,2,c),pv=arg(a,3,c),fv=nOpt(a,4,0,c),t=due(a,5,c);if(!(k>=1&&k<=n)||r<=-1)throw E.num;return[interest(r,k,n,pv,fv,t),pmt(r,n,pv,fv,t)]}
 fin('IPMT','IPMT(rate, period, periods, present_value, future_value, type): the part of one payment that is interest',(a,c)=>inPart(a,c)[0]);
 fin('PPMT','PPMT(rate, period, periods, present_value, future_value, type): the part of one payment that pays off the loan',(a,c)=>{const[i,p]=inPart(a,c);return p-i});
@@ -681,8 +681,9 @@ const digits=(a,i,c)=>{const v=scalar(a[i](),c);if(isE(v))throw v;if(typeof v=='
 const HALF={2:512,8:2**29,16:2**39},ONLY={2:/^[01]{0,10}$/,8:/^[0-7]{0,10}$/,16:/^[0-9a-f]{0,10}$/i},BASES=[['BIN',2,'binary'],['OCT',8,'octal'],['HEX',16,'hexadecimal']];
 const readBase=(a,b,c)=>{const s=digits(a,0,c);if(!ONLY[b].test(s))throw E.num;const n=s?parseInt(s,b):0;return n>=HALF[b]?n-2*HALF[b]:n};
 const writeBase=(n,b,a,c)=>{if(n<-HALF[b]||n>=HALF[b])throw E.num;if(n<0)return(n+2*HALF[b]).toString(b).toUpperCase();const s=n.toString(b).toUpperCase();if(!given(a,1))return s;const k=whole(a,1,c);if(k<1||k>10||s.length>k)throw E.num;return s.padStart(k,'0')};
-for(const[p,b,w]of BASES){def(p+'2DEC',p+'2DEC(number): a '+w+' number as a decimal one',(a,c)=>readBase(a,b,c));def('DEC2'+p,'DEC2'+p+'(number, [places]): a decimal number as a '+w+' one; places: how many digits at least, with zeros in front',(a,c)=>writeBase(whole(a,0,c),b,a,c));
- for(const[q,d,v]of BASES)if(q!=p)def(p+'2'+q,p+'2'+q+'(number, [places]): a '+w+' number as a '+v+' one; places: how many digits at least, with zeros in front',(a,c)=>writeBase(readBase(a,b,c),d,a,c))}
+const AN=w=>(w[0]=='o'?'an ':'a ')+w;
+for(const[p,b,w]of BASES){def(p+'2DEC',p+'2DEC(number): '+AN(w)+' number as a decimal one',(a,c)=>readBase(a,b,c));def('DEC2'+p,'DEC2'+p+'(number, [places]): a decimal number as '+AN(w)+' one; places: how many digits at least, with zeros in front',(a,c)=>writeBase(whole(a,0,c),b,a,c));
+ for(const[q,d,v]of BASES)if(q!=p)def(p+'2'+q,p+'2'+q+'(number, [places]): '+AN(w)+' number as '+AN(v)+' one; places: how many digits at least, with zeros in front',(a,c)=>writeBase(readBase(a,b,c),d,a,c))}
 def('BASE','BASE(number, radix, [min_length]): a number written with another base, 2 to 36, such as BASE(255,16)',(a,c)=>{const n=whole(a,0,c),b=whole(a,1,c),k=Math.trunc(nOpt(a,2,0,c));if(!(n>=0&&n<2**53)||b<2||b>36||k<0||k>255)throw E.num;return n.toString(b).toUpperCase().padStart(k,'0')});
 def('DECIMAL','DECIMAL(text, radix): the number written with another base, 2 to 36, such as DECIMAL("FF",16)',(a,c)=>{const s=digits(a,0,c),b=whole(a,1,c);if(s.length>255)throw E.val;if(b<2||b>36)throw E.num;let n=0;for(const ch of s){const d=/[0-9a-z]/i.test(ch)?parseInt(ch,36):99;if(d>=b)throw E.num;n=n*b+d}return chk(n)});
 const BITS=2**48,LOW=2**24,bits=(a,i,c)=>{const n=arg(a,i,c);if(!Number.isInteger(n)||n<0||n>=BITS)throw E.num;return n},bitwise=f=>(a,c)=>{const x=bits(a,0,c),y=bits(a,1,c);return f(Math.floor(x/LOW),Math.floor(y/LOW))*LOW+f(x%LOW,y%LOW)};
@@ -1103,6 +1104,93 @@ const VOL=new Set(['OFFSET','INDIRECT','RAND','RANDBETWEEN','RANDARRAY','NOW','T
   return x==null||y==null?head+'#REF!':head+x+(two?':'+y:'')})}
  function copyFormula(f,dr,dc){return shiftFormula(f,(r,c,ar,ac)=>{const nr=ar?r:r+dr,nc=ac?c:c+dc;return nr<0||nc<0||nr>=MAXR||nc>=MAXC?null:[nr,nc]},{whole:1})}
 return{parse,tokenize,calc,recalc,deps,evalIn,fmtValue,fmtGeneral,colName,colNum,a1,parseA1,F,D,E,isE,MAXC,MAXR,toSerial,fromSerial,parseDate,copyFormula,shiftFormula,cmpVals,lacks,isTotal,areaOf,filled,single,isMany,toFile,fromFile,localsIn,xlCell,ownBook}})();
+
+/* ===== 1.6.5 (docs/plan-1.6.5.md Part 17, item 9): SpreadsheetPro's functions by group, and found by plain words. One list for
+   every place that shows them: Insert › Function…, the hints while typing, Notey, and Blitzen (blzlook164.js loads SpreadsheetPro's
+   file for a question about a spreadsheet and gets the functions that fit from spfnSay). What each function does is said once, in
+   the engine (SPE.D, spreng45.js). sprofg_t.js holds that every function is in a group. ===== */
+const SP_GROUPS={'Maths':'SUM,SUMPRODUCT,PRODUCT,QUOTIENT,ROUND,ROUNDUP,ROUNDDOWN,INT,TRUNC,MOD,ABS,SQRT,POWER,EXP,LN,LOG,LOG10,PI,RAND,RANDBETWEEN,SUBTOTAL,AGGREGATE,CEILING,FLOOR,MROUND,GCD,LCM,FACT,SIGN,EVEN,ODD,CEILING.MATH,CEILING.PRECISE,ISO.CEILING,FLOOR.MATH,FLOOR.PRECISE,COMBIN,COMBINA,PERMUT,PERMUTATIONA,FACTDOUBLE,MULTINOMIAL,SERIESSUM,SQRTPI,SUMSQ,SUMX2MY2,SUMX2PY2,SUMXMY2,ERF,ERF.PRECISE,ERFC,ERFC.PRECISE',
+ 'Angles':'SIN,COS,TAN,ASIN,ACOS,ATAN,ATAN2,SEC,CSC,COT,ACOT,SINH,COSH,TANH,ASINH,ACOSH,ATANH,SECH,CSCH,COTH,ACOTH,RADIANS,DEGREES',
+ 'Matrices':'MMULT,MINVERSE,MDETERM,MUNIT,TRANSPOSE',
+ 'Units and number systems':'CONVERT,BASE,DECIMAL,BIN2DEC,BIN2OCT,BIN2HEX,OCT2DEC,OCT2BIN,OCT2HEX,HEX2DEC,HEX2BIN,HEX2OCT,DEC2BIN,DEC2OCT,DEC2HEX,BITAND,BITOR,BITXOR,BITLSHIFT,BITRSHIFT,ROMAN,ARABIC',
+ 'Statistics':'AVERAGE,AVERAGEA,AVERAGEIF,AVERAGEIFS,MEDIAN,MODE,MODE.SNGL,MODE.MULT,GEOMEAN,HARMEAN,TRIMMEAN,MIN,MAX,MINA,MAXA,MINIFS,MAXIFS,COUNT,COUNTA,COUNTBLANK,COUNTIF,COUNTIFS,SUMIF,SUMIFS,LARGE,SMALL,RANK,RANK.EQ,RANK.AVG,STDEV,STDEV.S,STDEVP,STDEV.P,STDEVA,STDEVPA,VAR,VAR.S,VARP,VAR.P,VARA,VARPA,AVEDEV,DEVSQ,SKEW,SKEW.P,KURT,STANDARDIZE,PERCENTILE,PERCENTILE.INC,PERCENTILE.EXC,PERCENTRANK,PERCENTRANK.INC,PERCENTRANK.EXC,QUARTILE,QUARTILE.INC,QUARTILE.EXC,FREQUENCY',
+ 'Trends':'FORECAST.LINEAR,TREND,GROWTH,LINEST,LOGEST,SLOPE,INTERCEPT,RSQ,STEYX,CORREL,PEARSON,COVARIANCE.P,COVARIANCE.S',
+ 'Chance and tests':'NORM.DIST,NORM.INV,NORM.S.DIST,NORM.S.INV,T.DIST,T.DIST.RT,T.DIST.2T,T.INV,T.INV.2T,BINOM.DIST,POISSON.DIST,EXPON.DIST,CHISQ.TEST,F.TEST,T.TEST,Z.TEST,CONFIDENCE.NORM,CONFIDENCE.T',
+ 'Logic':'IF,IFS,IFERROR,IFNA,AND,OR,NOT,XOR,SWITCH,CHOOSE,TRUE,FALSE',
+ 'What a cell holds':'ISBLANK,ISNUMBER,ISTEXT,ISNONTEXT,ISLOGICAL,ISERROR,ISERR,ISNA,ISEVEN,ISODD,ISFORMULA,ISREF,TYPE,ERROR.TYPE,NA,N,T',
+ 'Database (a table with headings)':'DSUM,DAVERAGE,DCOUNT,DCOUNTA,DGET,DMAX,DMIN,DPRODUCT,DSTDEV,DSTDEVP,DVAR,DVARP',
+ 'Lists (fill several cells)':'FILTER,SORT,SORTBY,UNIQUE,SEQUENCE,RANDARRAY,TRANSPOSE,TAKE,DROP,CHOOSECOLS,CHOOSEROWS,VSTACK,HSTACK,TOCOL,TOROW,WRAPROWS,WRAPCOLS,EXPAND,TEXTSPLIT',
+ 'Names and functions of your own':'LET,LAMBDA,MAP,REDUCE,SCAN,BYROW,BYCOL,MAKEARRAY,ISOMITTED',
+ 'Lookup':'XLOOKUP,VLOOKUP,HLOOKUP,LOOKUP,INDEX,MATCH,XMATCH,OFFSET,INDIRECT,ROW,COLUMN,ROWS,COLUMNS,ADDRESS,FORMULATEXT,HYPERLINK,AREAS',
+ 'Cells, sheets and the workbook':'CELL,INFO,SHEET,SHEETS,AREAS,ISREF,ISFORMULA,FORMULATEXT',
+ 'Text':'LEFT,RIGHT,MID,LEN,FIND,SEARCH,SUBSTITUTE,REPLACE,UPPER,LOWER,PROPER,TRIM,CLEAN,TEXT,VALUE,FIXED,DOLLAR,CONCAT,TEXTJOIN,TEXTBEFORE,TEXTAFTER,TEXTSPLIT,REPT,EXACT,CHAR,CODE,UNICHAR,UNICODE,NUMBERVALUE,ENCODEURL',
+ 'Date':'TODAY,NOW,DATE,TIME,YEAR,MONTH,DAY,HOUR,MINUTE,SECOND,WEEKDAY,WEEKNUM,ISOWEEKNUM,EDATE,EOMONTH,DATEDIF,DAYS,DAYS360,YEARFRAC,NETWORKDAYS,NETWORKDAYS.INTL,WORKDAY,WORKDAY.INTL,DATEVALUE,TIMEVALUE',
+ 'Finance':'PMT,IPMT,PPMT,CUMIPMT,CUMPRINC,FV,PV,NPER,RATE,EFFECT,NOMINAL,RRI,PDURATION,NPV,XNPV,IRR,XIRR,MIRR,SLN,SYD,DB,DDB,VDB,DOLLARDE,DOLLARFR',
+ 'Older names (for files from before)':'CONCATENATE,FORECAST,COVAR,NORMDIST,NORMINV,NORMSDIST,NORMSINV,TDIST,TINV,BINOMDIST,POISSON,EXPONDIST,CHITEST,FTEST,TTEST,ZTEST,CONFIDENCE'};
+for(const g in SP_GROUPS)SP_GROUPS[g]=SP_GROUPS[g].split(',');
+const SPFN_OLD='Older names (for files from before)',SPFN_G=new Map();for(const g in SP_GROUPS)for(const n of SP_GROUPS[g])if(!SPFN_G.has(n))SPFN_G.set(n,g);
+/* a function's group (its first), and whether its name is an older one */
+const spfnGroup=n=>SPFN_G.get(n)||'',spfnOld=n=>SPFN_G.get(n)==SPFN_OLD;
+/* what people say for what a function does, where its own help has other words: the words, then the functions, the likeliest first */
+const SPFN_SAY=`add plus sum total tally:SUM,SUMIF,SUBTOTAL,SUMIFS
+minus subtract difference:SUM
+average mean typical:AVERAGE,AVERAGEIF,MEDIAN
+count:COUNTA,COUNT,COUNTIF
+condition conditions criteria only where matching meets:SUMIFS,COUNTIFS,FILTER,AVERAGEIFS
+highest biggest largest most top best maximum:MAX,LARGE,MAXIFS,XLOOKUP
+lowest smallest least cheapest minimum:MIN,SMALL,MINIFS
+loan mortgage instalment installment repay repayment payment payments borrow debt:PMT,IPMT,PPMT,CUMIPMT,NPER
+saving savings save invest investment deposit:FV,PMT,RRI,XIRR
+interest:RATE,IPMT,CUMIPMT,EFFECT
+return yield:IRR,XIRR,RRI
+depreciation wear:SLN,DB,DDB,SYD
+duplicate duplicates repeated twice distinct unique once:UNIQUE,COUNTIF
+age old birthday birthdate anniversary:DATEDIF,YEARFRAC,TODAY
+between elapsed until since:DAYS,DATEDIF,NETWORKDAYS
+deadline due later:WORKDAY,EDATE,EOMONTH
+workday workdays working business weekend holiday holidays:NETWORKDAYS,WORKDAY,NETWORKDAYS.INTL
+join combine merge together glue:TEXTJOIN,CONCAT,VSTACK
+split separate cut apart divide:TEXTSPLIT,TEXTBEFORE,TEXTAFTER
+unit units miles kilometres kilometers pounds kilograms celsius fahrenheit inches metres meters gallons litres liters cups ounces:CONVERT
+look lookup find search fetch match price:XLOOKUP,VLOOKUP,INDEX,MATCH
+if else otherwise depending depends:IF,IFS,SWITCH
+error errors hide blank #n/a #div/0! #value! #ref!:IFERROR,IFNA,ISERROR
+capital capitals uppercase:UPPER,PROPER
+lowercase:LOWER
+space spaces clean tidy:TRIM,CLEAN
+random dice shuffle lottery draw:RANDBETWEEN,RAND,RANDARRAY,SORTBY
+round rounding cents decimals nearest:ROUND,ROUNDUP,ROUNDDOWN,MROUND
+forecast predict prediction future expect trend next:FORECAST.LINEAR,TREND,GROWTH
+rank ranking place position:RANK,XMATCH,PERCENTRANK
+sort order alphabetical ascending descending:SORT,SORTBY
+filter:FILTER,SUBTOTAL
+visible hidden filtered:SUBTOTAL,AGGREGATE
+running cumulative balance:SCAN,SUM
+spread deviation variation:STDEV,VAR,AVEDEV
+grade grades marks:IFS,XLOOKUP,AVERAGE
+word words characters letters length:LEN,LEFT,RIGHT,MID
+link website url web:HYPERLINK,ENCODEURL
+week:ISOWEEKNUM,WEEKNUM,WEEKDAY
+today now current:TODAY,NOW
+odds probability chance:BINOM.DIST,NORM.DIST,COMBIN
+own custom define:LAMBDA,LET`.split('\n').map(l=>{const[w,f]=l.split(/:(?=[A-Z])/);return[new Set(w.split(' ')),f.split(',')]});
+const SPFN_STOP=new Set('up name names a an the and or of to in on at is it its be do does did how can could i my me you your we what which who why when for from by with as that this these those there then so want need would like get got give gives make makes put use using show tell please should will not no all any each every some into one two spreadsheet spreadsheets spreadsheetpro excel formula formulas function functions sheet cell cells column columns row rows table value values work working works calculate calculates'.split(' '));
+/* functions whose names are everyday words: written small in a sentence, seldom the function */
+const SPFN_PLAIN=new Set('days rows columns row column find search match right left time date day month year second minute hour large small base type rate index info choose exact drop take expand even odd map mode test code char sign text value true false trend growth filter address'.split(' '));
+const spfnStem=w=>w.length<5?w:w.replace(/ies$/,'y').replace(/(ings?|ed|es|s)$/,'').replace(/(.)\1$/,'$1');
+/* what is said of a function in a few words: its help without the long part the database functions share */
+const spfnHelp=n=>String(SPE.D[n]||'').split('. The list has headings')[0],spfnWhat=n=>spfnHelp(n).replace(/^[^)]*\): */,'');
+let SPFN_IX=null;const spfnIndex=()=>SPFN_IX||(SPFN_IX=Object.keys(SPE.F).map(n=>[n,new Set((spfnWhat(n).toLowerCase().match(/[a-z]{2,}/g)||[]).filter(w=>!SPFN_STOP.has(w)).map(spfnStem))]));
+/* the functions that fit some words, the best first: a name, what people say for it, the words of its help. max: at most so many, and none that fits far worse than the best (0: all) */
+function spfnFind(text,max){const all=[...new Set(String(text||'').toLowerCase().match(/#[a-z/0!?]+|[a-z][a-z0-9]*(\.[a-z0-9]+)*/g)||[])].slice(0,40),ws=all.filter(w=>w.length>1&&!SPFN_STOP.has(w)),score=new Map(),add=(n,s)=>score.set(n,(score.get(n)||0)+s);
+ for(const w of all){const N=w.toUpperCase();if(!SPE.F[N])continue;const said=new RegExp('(^|[^A-Za-z])'+N.replace(/\./g,'\\.')+'(?![A-Za-z])').test(String(text));if(said||all.length==1)add(N,20);else if(!SPFN_STOP.has(w))add(N,SPFN_PLAIN.has(w)||w.length<4?3:20)}
+ const hit=new Map();for(const w of ws){const s=spfnStem(w),W=w.toUpperCase();for(const[set,fs]of SPFN_SAY)if(set.has(w)||[...set].some(x=>x.length>3&&spfnStem(x)==s))fs.forEach((n,i)=>{add(n,5-i*.6);hit.set(n,(hit.get(n)||0)+1)});
+  for(const[n,D]of spfnIndex()){let k=0;if(w.length>2&&n!=W&&n.includes(W))k=n.startsWith(W)?3:1.5;if(D.has(s))k+=2;else if(s.length>3&&[...D].some(d=>d.length>3&&(d.startsWith(s)||s.startsWith(d))))k+=1;if(k){add(n,k);hit.set(n,(hit.get(n)||0)+1)}}}
+ const o=[...score].map(([n,s])=>[n,(s+(hit.get(n)>1?hit.get(n)*1.5:0))*(spfnOld(n)&&s<20?.4:1)]).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1));return(max?o.filter(x=>x[1]>=o[0][1]*.35).slice(0,max):o).map(x=>x[0])}
+/* what Blitzen is given for a question about a spreadsheet: under 200 words, facts alone */
+function spfnSay(text){const L=['SpreadsheetPro is Rudolf OS\'s spreadsheet (.xlsx, .csv, .RSHEET). A formula is typed in a cell and begins with =, such as `=SUM(B2:B10)`; values are separated by commas. It has '+Object.keys(SPE.F).length+' functions, as in Excel; Insert › Function… lists them by group and finds them by plain words.'];
+ const f=spfnFind(text,6);if(f.length){L.push('Functions that fit the question:');let n=L.join(' ').split(/\s+/).length;for(const x of f){const l='- '+spfnHelp(x)+' (group: '+spfnGroup(x)+')';n+=l.split(/\s+/).length;if(n>190)break;L.push(l)}}
+ else L.push('Its groups: '+Object.keys(SP_GROUPS).join('; ')+'.');return L.join('\n')}
 
 /* ===== 1.4.5 (sprof45): SpreadsheetPro's book and its files, without the page: a new book, typed input, .RSHEET
    (version 2, and version 1 from the old Spreadsheet), CSV, Excel .xlsx (read and written through JSZip), templates.
@@ -1725,6 +1813,7 @@ const SP_FAQ=[
  ['excel xlsx open save export import','Excel files','File › Open… opens .xlsx files, and Save as… with a name ending .XLSX saves one. Filters, comments, links, conditional formatting, data validation and page setup go with it. When an Excel file holds something SpreadsheetPro cannot keep, such as a pivot table or pictures, it says so before it saves over the file. CSV files open and save too.'],
  ['print pdf page','Printing','File › Page setup… chooses the orientation, fitting to the page width and the rows repeated on each page. Then File › Print… or Save as PDF….'],
  ['fill series drag handle copy down','Filling a series','Drag the small square at the corner of the selection: numbers, dates, weekdays and months continue; formulas are copied with their references moved.'],
+ ['functions list which groups kinds','Which functions there are',`Insert › Function… has all ${Object.keys(SPE.F).length} by group: ${Object.keys(SP_GROUPS).filter(g=>g!=SPFN_OLD).join(', ')}. Its search takes plain words, such as “monthly loan payment”. Typing = and the first letters in a cell lists the ones that begin so; ↑ and ↓ go through them.`],
  ['vlookup lookup find match xlookup','Looking things up','=XLOOKUP(value, where, what) or =VLOOKUP(value, table, column, FALSE) finds a value in a table.'],
  ['link hyperlink web address url email click open','Links','Insert › Link… (Ctrl+K) links the cell to a web address, an email address or a place in this workbook. Click the text of a link to open it; click beside the text, or use the arrow keys, to select the cell. Right-click it to change or remove the link. =HYPERLINK(address, text) makes a link from a formula, such as =HYPERLINK("#Sheet2!A1", "Details").'],
  ['insert delete row column','Rows and columns','Right-click a row number or column letter to insert or delete. Formulas that point to the cells are adjusted.'],
@@ -1946,9 +2035,10 @@ function sheetApp(path,seedBook){
  /* while typing a formula: the description of the function being typed, and names to choose from */
  let hintSel=0,hintList=[];
  function hintUpd(){const el=edit&&edit.src=='bar'?fx:ed,t=el.value.slice(0,el.selectionStart||el.value.length);hint.style.display='none';hintList=[];if(!edit||t[0]!='=')return;
-  const m=/([A-Z][A-Z0-9.]*)$/i.exec(t);if(m&&!/[A-Z]{1,3}\d+$/i.test(m[1])){const p=m[1].toUpperCase(),own=SPE.localsIn(t.slice(0,-m[1].length)),mine=Object.keys(book.names).filter(n=>/^LAMBDA\(/i.test(book.names[n].ref));/* a name that LET or LAMBDA gives, written whole: nothing to offer */if(own.includes(p))return;
-   hintList=[...own.filter(n=>n.startsWith(p)),...[...Object.keys(SPE.F),...mine].filter(n=>n.startsWith(p)).sort()].slice(0,8);if(hintList.length){hintSel=Math.min(hintSel,hintList.length-1);
-   hint.innerHTML=ttUi`${hintList.map((n,i)=>ttUi`<div class='sp-hi${i==hintSel?' on':''}' data-n='${n}'><b>${n}</b> <span>${own.includes(n)?'a name in this formula':SPE.F[n]?(SPE.D[n]||'').split(':').slice(1).join(':'):'a function of this workbook'}</span></div>`)}<div class='sp-hk'>Tab: put in the name</div>`;showHint();hint.querySelectorAll('.sp-hi').forEach(d=>d.onmousedown=e=>{e.preventDefault();takeHint(d.dataset.n)});return}}
+  const m=/([A-Z][A-Z0-9.]*)$/i.exec(t);if(m&&!SPE.parseA1(m[1])){const p=m[1].toUpperCase(),own=SPE.localsIn(t.slice(0,-m[1].length)),mine=Object.keys(book.names).filter(n=>/^LAMBDA\(/i.test(book.names[n].ref));/* a name that LET or LAMBDA gives, written whole: nothing to offer */if(own.includes(p))return;
+   hintList=[...own.filter(n=>n.startsWith(p)),...[...Object.keys(SPE.F),...mine].filter(n=>n.startsWith(p)).sort((a,b)=>spfnOld(a)-spfnOld(b)||(a<b?-1:1))];if(hintList.length){hintSel=Math.min(hintSel,hintList.length-1);
+   /* (eight at a time, the chosen one among them; its group and how many there are, below) */const from=Math.min(Math.max(0,hintSel-6),Math.max(0,hintList.length-8)),hn=hintList[hintSel],hg=own.includes(hn)?'':spfnGroup(hn);
+   hint.innerHTML=ttUi`${hintList.slice(from,from+8).map((n,i)=>ttUi`<div class='sp-hi${i+from==hintSel?' on':''}' data-n='${n}'><b>${n}</b> <span>${own.includes(n)?'a name in this formula':SPE.F[n]?(SPE.D[n]||'').split(':').slice(1).join(':'):'a function of this workbook'}</span></div>`)}<div class='sp-hk'>Tab: put in the name${hintList.length>1?` · ${hintSel+1} of ${hintList.length}, ↑ ↓`:''}${hg?' · '+hg:''}</div>`;showHint();hint.querySelectorAll('.sp-hi').forEach(d=>d.onmousedown=e=>{e.preventDefault();takeHint(d.dataset.n)});return}}
   /* inside a function's brackets: its description */let depth=0,fn=null;for(let i=t.length-1;i>=0;i--){const ch=t[i];if(ch==')')depth++;else if(ch=='('){if(depth)depth--;else{const mm=/([A-Z][A-Z0-9.]*)$/i.exec(t.slice(0,i));if(mm){fn=mm[1].toUpperCase();break}}}}
   const nm=fn&&!SPE.F[fn]&&book.names[fn];if(nm&&/^LAMBDA\(/i.test(nm.ref)){hint.innerHTML=ttUi`<div class='sp-hd'>${fn+' = '+nm.ref}</div>`;showHint();return}
   if(fn&&SPE.D[fn]){hint.innerHTML=ttUi`<div class='sp-hd'>${SPE.D[fn]}</div>`;showHint()}}
@@ -2250,10 +2340,9 @@ function sheetApp(path,seedBook){
   function wire(d){d.querySelectorAll('.sp-nt button').forEach(b=>b.onclick=()=>{begin('Delete name');snapBook();delete book.names[b.dataset.n];commit();d.querySelector('.sp-nt').innerHTML=ttDoc(rows());wire(d)})}}
  function commentDlg(){const k=spK(sel.r,sel.c);dialog('Comment on '+SPE.a1(sel.r,sel.c),`<textarea class='t' rows='5' style='width:320px'></textarea>`,[['Cancel'],sh.cm[k]?['Delete',()=>{begin('Comment');snap(sh);delete sh.cm[k];commit()}]:null,['OK',d=>{const t=d.querySelector('.t').value.trim();begin('Comment');snap(sh);if(t)sh.cm[k]=((typeof USER!='undefined'&&USER&&!sh.cm[k])?USER.n+': ':'')+t.replace(/^[^:]*: /,m=>sh.cm[k]?m:'');else delete sh.cm[k];commit()},1]].filter(Boolean),d=>{d.querySelector('.t').value=sh.cm[k]||''})}
  function styleDlg(){X.popMenu(Object.keys(SP_STYLES).map(n=>[n,'',()=>styleSel('Cell style',st=>SP_STYLES[n]?{...(st.nf&&!SP_STYLES[n].nf?{nf:st.nf}:{}),...SP_STYLES[n]}:(st.nf?{nf:st.nf}:{}))]),root.getBoundingClientRect().left+300,root.getBoundingClientRect().top+60)}
- function funcDlg(){const groups={'Maths':'SUM,SUMPRODUCT,PRODUCT,ROUND,ROUNDUP,ROUNDDOWN,INT,TRUNC,MOD,ABS,SQRT,POWER,EXP,LN,LOG,PI,RAND,RANDBETWEEN,SUBTOTAL,AGGREGATE,CEILING,FLOOR,MROUND,GCD,LCM,FACT,SIGN,EVEN,ODD,CEILING.MATH,CEILING.PRECISE,ISO.CEILING,FLOOR.MATH,FLOOR.PRECISE,COMBIN,COMBINA,PERMUT,PERMUTATIONA,FACTDOUBLE,MULTINOMIAL,SERIESSUM,SQRTPI,SUMSQ,SUMX2MY2,SUMX2PY2,SUMXMY2,ERF,ERF.PRECISE,ERFC,ERFC.PRECISE',Angles:'SIN,COS,TAN,ASIN,ACOS,ATAN,ATAN2,SEC,CSC,COT,ACOT,SINH,COSH,TANH,ASINH,ACOSH,ATANH,SECH,CSCH,COTH,ACOTH,RADIANS,DEGREES',Matrices:'MMULT,MINVERSE,MDETERM,MUNIT,TRANSPOSE','Units and number systems':'CONVERT,BASE,DECIMAL,BIN2DEC,BIN2OCT,BIN2HEX,OCT2DEC,OCT2BIN,OCT2HEX,HEX2DEC,HEX2BIN,HEX2OCT,DEC2BIN,DEC2OCT,DEC2HEX,BITAND,BITOR,BITXOR,BITLSHIFT,BITRSHIFT,ROMAN,ARABIC',Statistics:'AVERAGE,AVERAGEIF,AVERAGEIFS,MEDIAN,MODE,MODE.MULT,GEOMEAN,HARMEAN,TRIMMEAN,MIN,MAX,MINIFS,MAXIFS,COUNT,COUNTA,COUNTBLANK,COUNTIF,COUNTIFS,SUMIF,SUMIFS,LARGE,SMALL,RANK,RANK.AVG,STDEV,STDEVP,STDEVA,STDEVPA,VAR,VARP,VARA,VARPA,AVEDEV,DEVSQ,SKEW,SKEW.P,KURT,STANDARDIZE,PERCENTILE,PERCENTILE.EXC,PERCENTRANK,PERCENTRANK.EXC,QUARTILE,QUARTILE.EXC,FREQUENCY','Trends':'FORECAST.LINEAR,TREND,GROWTH,LINEST,LOGEST,SLOPE,INTERCEPT,RSQ,STEYX,CORREL,PEARSON,COVARIANCE.P,COVARIANCE.S','Chance and tests':'NORM.DIST,NORM.INV,NORM.S.DIST,NORM.S.INV,T.DIST,T.DIST.RT,T.DIST.2T,T.INV,T.INV.2T,BINOM.DIST,POISSON.DIST,EXPON.DIST,CHISQ.TEST,F.TEST,T.TEST,Z.TEST,CONFIDENCE.NORM,CONFIDENCE.T',Logic:'IF,IFS,IFERROR,IFNA,AND,OR,NOT,XOR,SWITCH,CHOOSE,ISBLANK,ISNUMBER,ISTEXT,ISNONTEXT,ISERROR,ISFORMULA,ISREF','Database (a table with headings)':'DSUM,DAVERAGE,DCOUNT,DCOUNTA,DGET,DMAX,DMIN,DPRODUCT,DSTDEV,DSTDEVP,DVAR,DVARP','Lists (fill several cells)':'FILTER,SORT,SORTBY,UNIQUE,SEQUENCE,RANDARRAY,TRANSPOSE,TAKE,DROP,CHOOSECOLS,CHOOSEROWS,VSTACK,HSTACK,TOCOL,TOROW,WRAPROWS,WRAPCOLS,EXPAND,TEXTSPLIT','Names and functions of your own':'LET,LAMBDA,MAP,REDUCE,SCAN,BYROW,BYCOL,MAKEARRAY,ISOMITTED',Lookup:'XLOOKUP,VLOOKUP,HLOOKUP,LOOKUP,INDEX,MATCH,XMATCH,OFFSET,INDIRECT,ROW,COLUMN,ROWS,COLUMNS,ADDRESS,FORMULATEXT,HYPERLINK,AREAS','Cells, sheets and the workbook':'CELL,INFO,SHEET,SHEETS,AREAS,ISREF,ISFORMULA,FORMULATEXT',Text:'LEFT,RIGHT,MID,LEN,FIND,SEARCH,SUBSTITUTE,REPLACE,UPPER,LOWER,PROPER,TRIM,TEXT,VALUE,CONCAT,TEXTJOIN,TEXTBEFORE,TEXTAFTER,TEXTSPLIT,REPT,EXACT,CHAR,CODE,UNICHAR,UNICODE,NUMBERVALUE,ENCODEURL',Date:'TODAY,NOW,DATE,TIME,YEAR,MONTH,DAY,HOUR,MINUTE,SECOND,WEEKDAY,WEEKNUM,ISOWEEKNUM,EDATE,EOMONTH,DATEDIF,DAYS,DAYS360,YEARFRAC,NETWORKDAYS,NETWORKDAYS.INTL,WORKDAY,WORKDAY.INTL,DATEVALUE,TIMEVALUE',Finance:'PMT,IPMT,PPMT,CUMIPMT,CUMPRINC,FV,PV,NPER,RATE,EFFECT,NOMINAL,RRI,PDURATION,NPV,XNPV,IRR,XIRR,MIRR,SLN,SYD,DB,DDB,VDB,DOLLARDE,DOLLARFR'};
-  dialog('Insert function',`<input class='s' placeholder='Search, for example: average' style='width:100%'><select class='g'>${Object.keys(groups).map(g_=>`<option>${g_}</option>`).join('')}<option value='*'>All (${Object.keys(SPE.F).length})</option></select><select class='l' size='10' style='width:100%;margin-top:4px'></select><div class='dd' style='min-height:36px;font-size:12px;margin-top:4px'></div>`,[['Cancel'],['OK',d=>{const n=d.querySelector('.l').value;if(!n)return false;const t=edit?(edit.src=='bar'?fx:ed).value:'';if(edit){const el=edit.src=='bar'?fx:ed;const p=el.selectionStart;el.value=el.value.slice(0,p)+n+'('+el.value.slice(p);sync(el);el.focus();el.setSelectionRange(p+n.length+1,p+n.length+1)}else{startEdit('='+n+'(','edit')}hintUpd()},1]],d=>{
-   const fill=()=>{const s=d.querySelector('.s').value.toUpperCase(),gv=d.querySelector('.g').value;const names=(s?Object.keys(SPE.F).filter(n=>n.includes(s)||(SPE.D[n]||'').toUpperCase().includes(s)):gv=='*'?Object.keys(SPE.F):groups[gv].split(',')).sort();d.querySelector('.l').innerHTML=ttUi`${names.map(n=>ttUi`<option>${n}</option>`)}`;d.querySelector('.l').selectedIndex=0;desc()};
-   const desc=()=>{d.querySelector('.dd').textContent=SPE.D[d.querySelector('.l').value]||''};d.querySelector('.s').oninput=fill;d.querySelector('.g').onchange=fill;d.querySelector('.l').onchange=desc;d.querySelector('.l').ondblclick=()=>d.querySelector('[data-pri]').click();fill()})}
+ function funcDlg(){dialog('Insert function',`<input class='s' placeholder='Say what you want, for example: monthly loan payment' style='width:100%'><select class='g'>${Object.keys(SP_GROUPS).map(g_=>`<option>${g_}</option>`).join('')}<option value='*'>All (${Object.keys(SPE.F).length})</option></select><select class='l' size='10' style='width:100%;margin-top:4px'></select><div class='dd' style='min-height:36px;font-size:12px;margin-top:4px'></div>`,[['Cancel'],['OK',d=>{const n=d.querySelector('.l').value;if(!n)return false;const t=edit?(edit.src=='bar'?fx:ed).value:'';if(edit){const el=edit.src=='bar'?fx:ed;const p=el.selectionStart;el.value=el.value.slice(0,p)+n+'('+el.value.slice(p);sync(el);el.focus();el.setSelectionRange(p+n.length+1,p+n.length+1)}else{startEdit('='+n+'(','edit')}hintUpd()},1]],d=>{
+   const fill=()=>{const s=d.querySelector('.s').value.toUpperCase(),gv=d.querySelector('.g').value;/* (what is searched for: by plain words, the best first (spfn65.js); then what has the text itself anywhere) */const names=s.trim()?[...new Set([...spfnFind(d.querySelector('.s').value),...Object.keys(SPE.F).filter(n=>n.includes(s)||(SPE.D[n]||'').toUpperCase().includes(s)).sort()])]:(gv=='*'?Object.keys(SPE.F):[...SP_GROUPS[gv]]).sort();d.querySelector('.l').innerHTML=ttUi`${names.map(n=>ttUi`<option>${n}</option>`)}`;d.querySelector('.l').selectedIndex=0;desc()};
+   const desc=()=>{const n=d.querySelector('.l').value;d.querySelector('.dd').textContent=n?SPE.D[n]+' · '+spfnGroup(n):'No function fits these words. Try others, or choose a group.'};d.querySelector('.s').oninput=fill;d.querySelector('.g').onchange=fill;d.querySelector('.l').onchange=desc;d.querySelector('.l').ondblclick=()=>d.querySelector('[data-pri]').click();fill()})}
  /* ================= links (their kinds and their .xlsx: spxh65.js) ================= */
  /* the link of a cell: {t: the address, tip, made: a formula puts it together from other cells}; a merged cell's is its first cell's */
  function linkAt(r,c){const m=mergeAt(r,c),cl=m?cellAt(m.r0,m.c0):cellAt(r,c);if(!cl)return null;if(cl.f!=null&&cl.hl){let made=false;const walk=n=>{if(!n||typeof n!='object')return;if(n.t=='fn'&&n.f=='HYPERLINK'&&!(n.args[0]&&n.args[0].t=='str'))made=true;(n.args||[]).forEach(walk);walk(n.l);walk(n.r);if(n.a&&typeof n.a=='object')walk(n.a)};walk(cl.ast);return{t:cl.hl,tip:'',made}}return cl.ln?{t:spLinkText(cl.ln),tip:cl.ln.t||'',made:false}:null}
@@ -2455,8 +2544,8 @@ function sheetApp(path,seedBook){
    if(nums>=4)return{k:'chart',msg:'This looks like a table of numbers with headings. A chart could show it at a glance.',fix:'Make a chart',run:()=>{sel.rs=[{...R}];chartDlg();return 0}}}
   return null}
  notey=W.notey=offNotey(W,X,{app:'SpreadsheetPro',check:'✍️ Check my spreadsheet',example:'how do I sort a column?',tryWords:'“chart”, “sort”, “total”, “freeze” or a function such as “average”',
-  kb:SP_FAQ.map(([k,t,h])=>[k,`<b>${t}</b><br>${h}`,{chart:()=>chartDlg(),sort:sortDlg,filter:toggleFilter,format:fmtDlg,colour:cfDlg,freeze:()=>freeze(sel.r,sel.c),print:pageSetup,template:newFromTemplate,vlookup:funcDlg,formula:funcDlg,merge:()=>mergeSel(true),sheet:()=>addSheet()}[Object.keys({chart:1,sort:1,filter:1,format:1,colour:1,freeze:1,print:1,template:1,vlookup:1,formula:1,merge:1,sheet:1}).find(x=>k.split(' ')[0]==x)]||null]),
-  find:w=>Object.keys(SPE.F).map(n=>[n,w.filter(x=>n.toLowerCase()==x||(SPE.D[n]||'').toLowerCase().includes(x)).length+(w.includes(n.toLowerCase())?3:0)]).filter(a=>a[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([n])=>[`<b>${n}</b>: ${offEsc((SPE.D[n]||'').split(':').slice(1).join(':').trim())}`,'Use it',()=>{if(edit)cancelEdit();startEdit('='+n+'(','edit');hintUpd()}]),
+  kb:SP_FAQ.map(([k,t,h])=>[k,`<b>${t}</b><br>${h}`,{chart:()=>chartDlg(),sort:sortDlg,filter:toggleFilter,format:fmtDlg,colour:cfDlg,freeze:()=>freeze(sel.r,sel.c),print:pageSetup,template:newFromTemplate,vlookup:funcDlg,functions:funcDlg,formula:funcDlg,merge:()=>mergeSel(true),sheet:()=>addSheet()}[Object.keys({chart:1,sort:1,filter:1,format:1,colour:1,freeze:1,print:1,template:1,vlookup:1,functions:1,formula:1,merge:1,sheet:1}).find(x=>k.split(' ')[0]==x)]||null]),
+  find:w=>spfnFind(w.join(' '),3).map(n=>[`<b>${n}</b>: ${offEsc((SPE.D[n]||'').split(':').slice(1).join(':').trim())}`,'Use it',()=>{if(edit)cancelEdit();startEdit('='+n+'(','edit');hintUpd()}]),
   tips:['Type <b>=</b> and click cells to build a formula; <b>F4</b> adds $ signs so the reference stays put when copied.','Double-click the small square at the corner of the selection to fill a formula down as far as the data goes.','<b>Ctrl+;</b> puts in today’s date, <b>Ctrl+Shift+:</b> the time.','Select numbers and look at the status bar: it shows their sum, average, count, smallest and largest.','<b>Alt+=</b> adds up the numbers above the cell.','<b>Ctrl+Arrow</b> jumps to the end of your data; add <b>Shift</b> to select on the way.','Right-click a sheet tab to give it a colour, or drag it to move it.','<b>Data › AutoFilter</b> puts a ▾ on each heading to show only the rows you want.','Copy a range here and paste it in WordPro or PresentPro: it becomes a table there.','Right-click a chart to copy it with its data for PresentPro.','<b>Format › Conditional formatting</b> can colour the highest values, or add data bars.','<b>Ctrl+`</b> shows every formula instead of its result.'],
   scan:spScan,auto:spAuto,empty:()=>!book.sheets.some(s_=>s_.cells.size),templates:newFromTemplate,save:()=>doSave(),nothing:'This spreadsheet is still empty. Type something in, or start from a template!',
   summary:()=>{let c=0,f=0;for(const s_ of book.sheets){c+=s_.cells.size;for(const x of s_.cells.values())if(x.f!=null)f++}return`<b>${c}</b> cells · <b>${f}</b> formulas · <b>${book.sheets.length}</b> sheet${book.sheets.length>1?'s':''}`},

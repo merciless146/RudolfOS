@@ -109,7 +109,8 @@ async function native() {
 // (workspace 2 shown); a right-click in workspace 3's (its button's menu); Notepad dragged by its title bar onto workspace 2's button
 // and Esc (nothing moves); dragged again and let go inside the preview (centred there, workspace 1 still shown); Calc minimised, its
 // taskbar button dragged onto workspace 3's button (still minimised there); a desktop icon dragged onto workspace 2's button (shown
-// only there, at the next free place); workspace 3 suspended: its preview (⏸, faded) and its tooltip.
+// only there, at the next free place); workspace 3 suspended: its preview (darkened, with ⏸) and its tooltip; workspace 2 with priority
+// (its preview's border); workspace 3 closed (no preview).
 const PSIDES = (process.env.WS163_SIDES || 'bottom,top,left,right').split(',');
 const PREV = {std: {}, nat: {}}, PBOX = {std: {}, nat: {}};
 async function prevRun(e, side) {
@@ -131,6 +132,9 @@ async function prevRun(e, side) {
   O.nr = await e.rows0(); O.icon = await e.dragIcon(2); await wait(1200); O.dragicon = await e.report(); O.icons1 = await e.icons();
   await e.wsClick(2); await wait(1200); O.icons2 = await e.icons(); await e.wsClick(1); await wait(3600);   // ("Workspace 1"'s pop-up gone from over the menu first)
   await e.suspend(3); await wait(4800); await e.hover(3); O.p3s = await e.prev(); await e.pic('p3s', O.p3s); O.mem3s = (O.p3s || {}).mem; await e.home();
+  // (1.6.5 Part 24, item 2: priority, a border in the button's colour; a closed workspace, no preview)
+  await e.suspend(2, 'Set workspace priority'); await wait(3600); await e.hover(2); O.p2pri = await e.prev(); await e.pic('p2pri', O.p2pri); await e.home();
+  await e.suspend(3, 'Close workspace'); await wait(3600); await e.hover(3); O.p3c = (await e.prev()) ? 'a preview' : 'none'; await e.home();
   O.kept = await e.keptIc();
   return O;
 }
@@ -170,8 +174,8 @@ async function prevStd(side) {
       await p.mouse.move(ic.q[0], ic.q[1]); await p.mouse.down(); await p.mouse.move(ic.q[0] + 30, ic.q[1] + 30, {steps: 5}); await p.mouse.move(b[0], b[1], {steps: 14}); await wait(900); PREV.std['drag:icon'] = ((await e.prev()) || {}).n || 0; await p.mouse.up(); await e.home(); return ic.n },
     rows0: () => p.evaluate(() => gridInfo().nr),
     icons: () => p.evaluate(() => [...document.querySelectorAll('#desk > .ic')].filter(x => x.offsetParent && !x.classList.contains('wsoff')).map(x => x.dataset.n + '@' + (cells[x.dataset.n] || []).join(',')).sort().join('|')),
-    suspend: async n => { const q = ctr(await btn(n)); await p.mouse.click(q[0], q[1], {button: 'right'}); await wait(400);
-      const it = await p.evaluate(() => { const x = [...document.querySelectorAll('.ctx .cmi')].filter(r => r.offsetParent).reverse().find(r => /^Suspend workspace/.test(r.querySelector('span').textContent)); if (!x) return null; const r = x.getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2] }); if (it) await p.mouse.click(it[0], it[1]); else await p.keyboard.press('Escape'); await e.home() },
+    suspend: async (n, what = 'Suspend workspace') => { const q = ctr(await btn(n)); await p.mouse.click(q[0], q[1], {button: 'right'}); await wait(400);
+      const it = await p.evaluate(what => { const x = [...document.querySelectorAll('.ctx .cmi')].filter(r => r.offsetParent).reverse().find(r => r.querySelector('span').textContent.startsWith(what)); if (!x) return null; const r = x.getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2] }, what); if (it) await p.mouse.click(it[0], it[1]); else await p.keyboard.press('Escape'); await e.home() },
     keptIc: () => p.evaluate(() => JSON.stringify(ld('bd163wsic:' + uid(), {})))
   };
   const O = await prevRun(e, side); await br.close(); return O;
@@ -221,7 +225,7 @@ async function prevNat(side) {
       const di = (nlines('diws')[0] || '').split(' '); return di.slice(2).join(' ') || d.n },
     rows0: async () => 0,
     icons: async () => nlines('dicell').map(l => { const a = l.split(' '); return a.slice(3).join(' ') + '@' + a[1] + ',' + a[2] }).sort().join('|'),
-    suspend: async n => { mv(nhit('ws ' + n)); xdo('click 3'); await until(() => nlines('cmitem').length, 8000); await wait(300); const l = nlines('cmitem').find(x => /\|Suspend workspace/.test(x)); if (l) { const b = l.split(' '); xdo('mousemove ' + b[1] + ' ' + b[2] + ' click 1') } else xdo('key Escape'); await e.home() },
+    suspend: async (n, what = 'Suspend workspace') => { mv(nhit('ws ' + n)); xdo('click 3'); await until(() => nlines('cmitem').length, 8000); await wait(300); const l = nlines('cmitem').find(x => x.includes('|' + what)); if (l) { const b = l.split(' '); xdo('mousemove ' + b[1] + ' ' + b[2] + ' click 1') } else xdo('key Escape'); await e.home() },
     keptIc: async () => { await wait(1500); try { const L = JSON.parse(fs.readFileSync(path.join(D, 'ls.json'), 'utf8')); const d = L.data || L; const v = d['bd163wsic:' + ACCT]; return JSON.stringify(typeof v == 'string' ? JSON.parse(v) : v || {}) } catch (x) { return 'unread: ' + x.message } }
   };
   try { return await prevRun(e, side) } finally { NP.kill(); await wait(1500) }
@@ -264,7 +268,9 @@ function prevCheck(i) {
     && (A.icons2 || '').replace(A.icon + '@', A.icon + '@' + want) == B.icons2 && PREV.nat['drag:icon'] == 2, {std: [A.icon, A.icons1, A.icons2], nat: [B.icon, B.icons1, B.icons2], want, prev: PREV.nat['drag:icon']});
   ok((i++) + '. the icons\' workspaces kept for the account (bd163wsic): ' + A.kept, A.kept == B.kept && A.kept != '{}', {std: A.kept, nat: B.kept});
   ok((i++) + ". suspended workspace 3's tooltip: " + A.mem3s, /^Workspace 3 · suspended/.test(A.mem3s || '') && /^Workspace 3 · suspended/.test(B.mem3s || ''), {std: A.mem3s, nat: B.mem3s});
-  i = prevPic(i, 'p3s', "suspended workspace 3's preview (⏸, faded) drawn as on Chromium");
+  i = prevPic(i, 'p3s', "suspended workspace 3's preview (darkened, with ⏸) drawn as on Chromium");
+  i = prevPic(i, 'p2pri', "priority workspace 2's preview (a red border) drawn as on Chromium");
+  ok((i++) + '. a closed workspace\'s button shows no preview', A.p3c == 'none' && B.p3c == 'none', {std: A.p3c, nat: B.p3c});
   return i;
 }
 // (a window's place: within 2 px on both engines)

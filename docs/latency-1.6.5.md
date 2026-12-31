@@ -368,8 +368,49 @@ Now one small picture serves all windows (its edges drawn as long as each needs)
   The others are the same: the Start menu 38.9, 38.1 and 38.5, 38.1; a letter 7.1, 7.2 and 7.8, 7.1; a click on an icon 9.9, 9.7 and 11.7, 9.8 (the 11.7 and 7.8 are of one turn, during which other work ran on that machine).
 - **The same points:** at rest, moved, let go, sized, closed, maximised and back, with the desktop shown, at 100, 125, 133 and 150 %; and the title bars in every style, dark, in high contrast, with a colour filter, with large writing, at 90 to 175 %, and under the magnifier: not one point differs from main's.
 - **With the compositor** the shadows were never the desktop's; it gains the frames and the moves waiting.
-- *Left of item 3:* the Start menu's rows, the taskbar's buttons and the desktop's icons cost 0.2 to 0.6 ms for each move of the pointer over them, a right-click menu's about as much: nothing to gain that anybody would feel. The catalogue read seven times for one switch of the
-  theme is still so.
+- *Left of item 3:* the Start menu's rows, the taskbar's buttons and the desktop's icons cost 0.2 to 0.6 ms for each move of the pointer over them, a right-click menu's about as much: nothing to gain that anybody would feel. The catalogue
+  read seven times for one switch of the theme: below.
+
+## Item 3: what is read and made again at each change
+**Found:** the settings' "gen" goes up whenever any program saves anything, whatever it is. At its next look (every 3 s) the desktop then took everything for changed: it read the catalogue, unpacked every app's picture, laid out the icons, read, unpacked
+and laid out the wallpaper, twice, and drew the whole desktop, all of it on the thread that answers keys and clicks. One switch of the theme had it done four times with one window open (seven were counted before, with more). Now the same settings, the same
+catalogue and the same picture are left as they are; the catalogue and a picture of one's own, which can change at the same address, are asked for off that thread (`apps_look`, `wall_look`).
+
+**How long the drawing thread is away from its events** (`fixtures/loophold.c`, preloaded), 1920x1080 under Xvfb, a cloud machine with two processors, main at 30c23fd8 and this. A program saves something every second, 20 s (`again165_t.sh`, main as `AGAIN165_OLD`; two runs):
+
+| The wallpaper | | the longest, ms | in all, ms |
+|---|---|---|---|
+| a colour | main | 20, 23 | 219, 203 |
+| | this | 7, 7 | 51, 44 |
+| a drawn one (WebP) | main | 71, 81 | 522, 610 |
+| | this | **5, 5** | 39, 59 |
+| a picture of one's own (JPEG) | main | 56, 64 | 499, 536 |
+| | this | **3, 5** | 37, 45 |
+
+One switch of the theme from quick settings, with the real page's catalogue (112 KB, some 60 pictures), four switches each:
+
+| The wallpaper | | the longest, ms | in all, ms |
+|---|---|---|---|
+| a drawn one, whose dark picture is another | main | 52-70 | 210-238 |
+| | this | 34-43 | 96-110 |
+| a picture of one's own | main | 54-66 | 185-279 |
+| | this | 18-24 | 58-70 |
+
+**What a person feels:** letters typed in Notepad and a window dragged while a program saves every second, a picture as the wallpaper, seen from outside (`latprobe.c`), 900 of each in each turn; main, this, this, main; ms. The usual one is the same; what goes is the one that stuck:
+
+| | | p50 | p95 | the slowest |
+|---|---|---|---|---|
+| a letter | main | 8.8, 7.5 | 12.3, 12.9 | 93.4, 70.3 |
+| | this | 8.8, 8.9 | 11.3, 11.3 | **18.7, 25.9** |
+| a drag | main | 1.5, 1.3 | 2.1, 1.8 | 46.0, 44.5 |
+| | this | 1.6, 1.5 | 2.4, 2.1 | **5.6, 4.1** |
+
+- **On one of GitHub's machines** (run 52900514125) one hold of 23 ms in 20 s was left: which workspace each icon belongs to was still asked on the drawing thread at each save, and it waited as long as rudolfd took. That is asked off it too now: with
+  rudolfd's answers 250 ms late the longest hold is 3 ms.
+- **The same points:** 21 changes one after another (colours, patterns, drawn backgrounds light, dark and moving, one's own pictures, how they fit, one that comes late or takes another's place at the same address, the accent colour, the scaling, the taskbar at the top,
+  an app's new picture, an icon more and one less): not one point differs from main's.
+- **Left:** a new window's page can hold the drawing thread for half a second (504 to 512 ms, in about half of the times Settings was opened, main and this alike). It is WebKit's own: its widget, drawn before the page's first picture is there, waits up to 500 ms for it. Seen with
+  software drawing (`--draw=soft`); whether it is so with a graphics card is not known. For the next change of this item.
 
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.

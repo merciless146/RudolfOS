@@ -100,6 +100,9 @@ typepw; w8 '[ "$(st locked)" = 0 ] && [ "$(st signin)" = 0 ]' 100; nap 1; pt 125
 # (the magnifier goes, and the lock comes, within a refresh or two of each other, again and again)
 n=0; for i in 1 2 3 4 5 6; do mag; $T/eye see 2 1250,500 $X > $T/eye1 & E=$!; nap 0.3; xdotool key super+Escape super+l; w8 '[ "$(st locked)" = 1 ] && pwfield' 100; wait $E; n=$((n + $(awk '/^looks/ {next} $3 == "cc8844" || $4 == "cc8844" {if (gone) back++; seen = 1; next} seen {gone = 1} END {print back + !gone}' $T/eye1))); typepw; w8 '[ "$(st locked)" = 0 ] && [ "$(st signin)" = 0 ]' 100; nap 0.7; done
 ok "15. unlocked: it is there again; turned off just as it locks, six times: nothing of the desktop comes back over the lock screen" "$([ "$a $n" = "cc8844 0" ] && echo 1)" "$a $n: $(head -c 300 $T/eye1)"
+# (without the compositor the desktop's own magnifier lies over the lock screen: its next picture is the lock screen's already)
+mago; nap 3; off ',"mag":true,"magz":2'; w8 'grep -q "^a11y .* mag=1 " $D/state' 60; pt 1250 500; nap 0.6; a=$(px 850 200); n=; for i in 1 2 3; do $T/eye see 2 1250,500 $X > $T/eye1 & E=$!; nap 0.3; xdotool key super+l; w8 '[ "$(st locked)" = 1 ] && pwfield' 100; wait $E; n="$n $(awk '/^looks/ {next} $3 == "cc8844" || $4 == "cc8844" {if (gone) back++; seen = 1; next} seen {gone = 1} END {print seen + 0 gone + 0 back + 0}' $T/eye1)"; typepw; w8 '[ "$(st locked)" = 0 ] && [ "$(st signin)" = 0 ]' 100; nap 0.7; done
+ok "18. locked while magnified without the compositor, three times: the desktop is not seen again once the lock screen is there" "$([ "$a$n" = "cc8844 110 110 110" ] && echo 1)" "$a$n: $(head -c 300 $T/eye1)"; on ''
 mago; for k in a c l; do end $k; done; quit
 
 # ---- two monitors (Xorg's dummy driver, which needs root)

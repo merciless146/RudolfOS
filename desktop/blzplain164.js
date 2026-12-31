@@ -34,7 +34,10 @@ const BLZP_PACKS=new Set(['help']);
 function blzPlainQ(o){o=o||{};if(o.blocks||o.lang)return false;if(o.pack&&!BLZP_PACKS.has(o.pack))return false;
  const n=String(o.ctxName||'').toLowerCase();if(/terminal|\bcode\b|editor|blocks|builder|\.(py|lua|js|cpp|c|h|sh|html?|css|json|luau|rapp|ts)\b/.test(n))return false;
  if(/```[a-z+]/i.test(String(o.ctx||'')))return false;
- const t=String(o.text||'');return BLZP_ABOUT.test(t)&&!BLZP_CODEQ.test(t)}
+ let t=String(o.text||'');
+ /* (1.6.5: a spreadsheet's own words: "which function adds up a column?" and =SUM(B2:B9) are no request for a program; "write a function" stays one) */
+ const sh=typeof blzSheetQ=='function'&&blzSheetQ(t);if(sh&&!/\b(write|make|build|create|generate)\b[^.?!\n]{0,20}\bfunction/i.test(t))t=t.replace(/(^|\s)=[^\s=>][^\n]*?\)(?=[\s?.,!]|$)/g,'$1formula').replace(/\bfunctions?\b/gi,'formula');
+ return(sh||BLZP_ABOUT.test(t))&&!BLZP_CODEQ.test(t)}
 /* the instructions for such a question: BLZ_SYSTEM's first two lines replaced, the rest (the security rules) as it is */
 function blzPlainSystem(sys,cmds){const s=String(sys);if(!BLZP_FIRST.test(s))return s;return s.replace(BLZP_FIRST,()=>BLZP_HEAD+(cmds?'\n'+BLZP_LINUX:''))}
 const BLZP_INTRO=/^[ \t]*(sure[,!.]?\s*)?(here(?:'s| is| are)|this is|the following|below is|you can use|try|use)\b[^\n]{0,60}\b(code|script|program|example|function|snippet|lua|python|javascript)\b[^\n]*$/gim;
@@ -42,10 +45,11 @@ const BLZP_SHELL=/^(sh|bash|shell|zsh|console|terminal|powershell|pwsh|ps1|cmd|b
 /* a line of code (after a comment's mark is taken off, a comment's line is words) */
 const BLZP_CODELINE=/[{};]\s*$|^\s*[\]})]|[^=!<>\s]\s*=\s*[^=\s>]|==|^\s*[\w.:]+\([^()\n]*\)|\w\([^()\n]*\)\s*$|^\s*<\/?[a-z][\w-]*[\s>]|#include|std::|console\.\w+/i;
 const BLZP_KEYLINE=/^\s*(local|function|end|return|if|elseif|else|then|for|while|repeat|until|do|def|class|import|from|const|let|var|print|int|void)\b(?![^\n]*[.:!?]\s*$)/;   /* (lower case, and not a sentence: "From the App Store…" is words) */
+const BLZP_FORMULA=/^\s*=\s*[^\s=>;][^;]*$/;   /* (1.6.5: a spreadsheet's formula alone on its line: words, kept as `code`) */
 const BLZP_COMMENT=/^\s*(--+|\/\/+|#+(?!include)|;+|\/\*+|\*+)\s?/;
 /* are a block's lines plain words (a fence put around an answer)? */
 function blzPlainProse(body){const ls=String(body).split('\n').filter(l=>l.trim());if(!ls.length)return true;let words=0;
- for(const l of ls){if(BLZP_COMMENT.test(l)){words++;continue}if(BLZP_CODELINE.test(l)||BLZP_KEYLINE.test(l))return false;if((l.match(/[A-Za-z']{2,}/g)||[]).length>=3)words++;else return false}
+ for(const l of ls){if(BLZP_COMMENT.test(l)||BLZP_FORMULA.test(l)){words++;continue}if(BLZP_CODELINE.test(l)||BLZP_KEYLINE.test(l))return false;if((l.match(/[A-Za-z']{2,}/g)||[]).length>=3)words++;else return false}
  return words>0}
 /* the answer as it is shown: fences around words taken off, programs taken out. partial: the stream so far.
    {text, cut: programs taken out, only: nothing but programs (and a few words) was said} */
@@ -56,7 +60,7 @@ function blzPlainOut(t,partial){t=String(t||'');const out=[];let i=0,cut=0;const
   const body=c?t.slice(start,c.index):t.slice(Math.min(start,t.length));const end=c?(c[1]?c.index:c.index+c[0].length):t.length;
   if(!c&&partial){if(BLZP_SHELL.test(tag))out.push(t.slice(m.index));i=t.length;break}   /* (not closed yet: a shell's block is shown as it comes; any other, not until it is known which it is) */
   if(BLZP_SHELL.test(tag))out.push(t.slice(m.index,end));
-  else if(blzPlainProse(body))out.push(body.split('\n').map(l=>l.replace(BLZP_COMMENT,'')).join('\n').replace(/\n+$/,'')+'\n');   /* (words: the fence and comments' marks taken off) */
+  else if(blzPlainProse(body))out.push(body.split('\n').map(l=>BLZP_FORMULA.test(l)?'`'+l.trim().replace(/`/g,'')+'`':l.replace(BLZP_COMMENT,'')).join('\n').replace(/\n+$/,'')+'\n');   /* (words: the fence and comments' marks taken off) */
   else{cut++;out.push('')}
   i=end;fence.lastIndex=end;if(c&&c[1]&&end<t.length)continue}
  if(i<t.length)out.push(t.slice(i));

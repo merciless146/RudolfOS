@@ -19,7 +19,7 @@ const BLZH_SET={disp:'Display Properties',vol:'Volume Controls',mm:'Multimedia S
 const BLZH_SKIP=new Set(['sys:Idle windows','sec:Refused by the page\'s HTML check','sec:Confirm','sec:Quarantine','sec:Activity log','sec:System changes','web:Real browser tabs','web:Memory','mm:Plugins','mm:Folders and players',
  'sys:Clock','sys:Date','sys:Language','upd:System extensions','upd:Start-up of this drive','dev:The desktop page','dev:Development link','dev:Developer tools','dev:Blitzen › Developer','dev:Your publisher key','dev:Trusted package keys']);
 /* what the main apps open (only those this page has are named) */
-const BLZH_APPS={explorer:'files, drives, phones, shares, Trash',browser:'the web',wordpro:'.docx, .doc, .odt',sheet:'.xlsx, .csv',deck:'.pptx',pdf:'PDFs',viewer:'pictures',media:'music and videos',archive:'ZIP: Extract',
+const BLZH_APPS={explorer:'files, drives, phones, shares, Trash',browser:'the web',wordpro:'.docx, .doc, .odt',sheet:'.xlsx, .csv, formulas',deck:'.pptx',pdf:'PDFs',viewer:'pictures',media:'music and videos',archive:'ZIP: Extract',
  gameboy:'NES, SNES, Game Boy, GBA, DS, N64, Dreamcast, Genesis, PlayStation games',store:'apps, Linux apps too',terminal:'Debian 13 Linux, sudo apt install',taskmgr:'End task',report:'sends a fault to Rudolf OS\'s makers',help:'the guide',quake:'Quake'};
 const BLZH_TASKS=`HOW TO:
 - Wi-Fi: the taskbar's network icon (choose a network, type its password). VPN: Settings › Network Settings › VPN (a WireGuard .conf or OpenVPN .ovpn file).

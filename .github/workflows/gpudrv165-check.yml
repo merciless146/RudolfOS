@@ -1,0 +1,28 @@
+name: NVIDIA's driver in Settings (1.6.5)
+# One button gets NVIDIA's own graphics driver and uses it: the page's section (gpudrv61_t.js), the native desktop's (gpudrv165_t.sh, with the
+# pointer and the keyboard) and the script behind both (gpudrv163_t.sh, gpudriver161_t.sh). No NVIDIA card is needed, and none is tried.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['desktop/gpudrv61.js', 'iso/sys/apps/settings_disp.c', 'iso/sys/ui/build.sh', 'iso/sys/rudolfd-gpu.inc', 'iso/sys/root/usr/lib/rudolf/gpudriver', 'iso/qt/shell2/gpudrv61_t.js',
+      'iso/qt/native/gpudrv165_t.*', 'iso/qt/host/gpudrv163_t.sh', 'iso/qt/host/xhang165_t.sh', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/sysext', '.github/workflows/gpudrv165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  gpudrv:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: what the tests need
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb xdotool imagemagick libgtk-3-dev libxtst-dev
+          npm i --no-save playwright && npx playwright install --with-deps chromium
+      - run: sh iso/qt/host/gpudrv163_t.sh && sh iso/qt/host/gpudriver161_t.sh
+      - run: sh iso/qt/host/xhang165_t.sh
+      - run: node iso/qt/shell2/gpudrv61_t.js
+      - run: GPUDRV165_KEEP=$RUNNER_TEMP sh iso/qt/native/gpudrv165_t.sh

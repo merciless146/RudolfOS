@@ -34,9 +34,11 @@ const STEPS = String.raw`(function(){
   await exp();await go(homePath());await fresh();
   a=stat();b=Object.keys(node(homePath())).length;
   ok('1. the home: how many items, and the free space of the disk it is on (174 GB of 238 GB), not what the browser keeps',a==b+' items · 174.0 GB free of 238.0 GB',a);
-  await T({zero:1});for(let i=0;i<10;i++)X.__ph.draw();for(let i=0;i<8;i++)key('ArrowDown');await go(homePath('DOCUMENTS'));await go(homePath());a=(await T()).asked;
+  /* (only what File Explorer asks counts: the page asks too, once, some 8 s after it starts, whether the disk is nearly full (dl27.js dlSpaceCheck), which fell in here now and then) */
+  let own=0;const xh=xlHome;xlHome=function(t){const r=rd;rd=(p,...a)=>{if(p=='dl/space')own++;return r(p,...a)};try{return xh(t)}finally{rd=r}};
+  for(let i=0;i<10;i++)X.__ph.draw();for(let i=0;i<8;i++)key('ArrowDown');await go(homePath('DOCUMENTS'));await go(homePath());a=own;
   ok('2. ...asked for rarely: ten draws, eight arrow keys and two folders within 20 seconds ask nothing more',a===0,a);
-  F0.at=0;for(let i=0;i<10;i++)X.__ph.draw();await wait(500);a=(await T()).asked;ok('3. ...and once it is old, once, however many draws',a===1,a);
+  F0.at=0;for(let i=0;i<10;i++)X.__ph.draw();await wait(500);a=own;xlHome=xh;ok('3. ...and once it is old, once, however many draws',a===1,a);
   await T({late:2,space:{free:100*GB,total:238*GB}});F0.at=0;F0.v=null;let t0=performance.now();X.__ph.draw();a={ms:performance.now()-t0,s:stat(),n:rows().length};await until(()=>/100\.0 GB/.test(stat()),6000);a.after=stat();
   ok('4. an answer that takes two seconds holds nothing up: the folder and its count at once, the free space when it comes',a.ms<500&&a.s==b+' items'&&a.n==b&&/ 100\.0 GB free of 238\.0 GB$/.test(a.after),a);
   await T({late:0,space:null});await fresh();a=stat();ok('5. a figure that is not known is left out, never guessed (rudolfd could not say)',a==b+' items',a);

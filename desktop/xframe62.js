@@ -60,9 +60,9 @@ function xfButton(F){const b=document.querySelector(`#tasks .lxtb[data-win="${F.
 function xfDrop(F){F.gone=1;XF.map.delete(F.id);try{F.W.close()}catch(e){}if(F.W.el.isConnected)F.W.el.remove()}
 /* no frame is the active window (the desktop, a game or the browser window in front) */
 function xfDeact(){for(const F of XF.map.values())F.W.el.classList.remove('act')}
-/* a menu of the page's (the frame's own, from its title bar or its taskbar button) over the app's place: the app waits
+/* a menu of the page's (the frame's own, from its title bar or its taskbar button) or a workspace's preview (1.6.5 Part 24) over the app's place: the app waits
    behind the page until it closes, so the menu can be seen */
-function xfCovered(F){const b=F.W.body.getBoundingClientRect();return [...document.querySelectorAll('.ctx')].some(m=>{const r=m.getBoundingClientRect();return r.width&&r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top})}
+function xfCovered(F){const b=F.W.body.getBoundingClientRect();return [...document.querySelectorAll('.ctx,.wsprev')].some(m=>{const r=m.getBoundingClientRect();return r.width&&r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top})}
 /* the frame whose app should be shown now */
 function xfWant(){if(xfBlocked())return null;for(const F of XF.map.values()){const el=F.W.el;if(el.classList.contains('act')&&!F.W.min&&el.style.display!='none'&&el.isConnected)return xfCovered(F)?null:F}return null}
 function xfSoon(){if(XF.raf)return;XF.raf=requestAnimationFrame(()=>{XF.raf=0;xfReconcile()})}

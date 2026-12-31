@@ -208,7 +208,7 @@ const srv = http.createServer((q, s) => { s.writeHead(200, {'content-type': 'tex
   await closeMenu(); await p.mouse.move(5, 5); await p.waitForTimeout(300);
   await p.hover('#wsw > button[data-ws="2"]'); await p.waitForTimeout(700);
   const pv2 = await q("(()=>{const e=document.querySelector('.wsprev');return e?{s:e.classList.contains('wss'),z:!!e.querySelector('.wspvz'),m:e.dataset.mem||e.title}:null})()");
-  ok("52. its preview faded with ⏸, the tooltip says suspended, before and now", pv2 && pv2.s && pv2.z && /^Workspace 2 · suspended · .+ before, .+ now$/.test(pv2.m), pv2);
+  ok("52. its preview darkened with ⏸ (1.6.5 Part 24, the owner's notes: no longer faded), the tooltip says suspended, before and now", pv2 && pv2.s && pv2.z && /^Workspace 2 · suspended · .+ before, .+ now$/.test(pv2.m), pv2);
   await p.mouse.move(5, 5); await p.waitForTimeout(400);
   // the last one in use cannot be suspended; nor while another is
   await q("(()=>{for(const i of [3,4,5,6])if(wsIsOpen(i)&&i!=1)wsClose(i);return 1})()"); await p.waitForTimeout(300);
