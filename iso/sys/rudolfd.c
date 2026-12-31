@@ -1306,12 +1306,14 @@ static int default_route(void)
 	while (fgets(l, sizeof l, f)) if (sscanf(l, "%31s %lx", ifn, &dst) == 2 && dst == 0 && strcmp(ifn, "lo")) r = 1;
 	fclose(f); return r;
 }
+static int dadmin_right(struct req *r, char **who, const char *where);   /* (rudolfd-desktop.inc) */
+static int boot_windows(void);   /* (1.6.5: Windows on this computer? The hardware clock is then kept as it reads it: rudolf-power.c rtc_put) */
 /* at start once the network is up (again every minute until a server answers), when the network comes up again
    (Wi-Fi joined, a cable plugged in), and every 12 hours; in a child, so nothing waits for it */
 /* (1.6.1 Part 11) the clock from the internet: by the power helper, or as before */
 static int time_sync(void)
 {
-	const char *av[] = { "power", "clock-sync", NULL }; int st = root_have("power") ? root_power(av, NULL, 0) : -2;
+	const char *av[] = { "power", "clock-sync", boot_windows() ? "windows" : NULL, NULL }; int st = root_have("power") ? root_power(av, NULL, 0) : -2;
 	return st == -2 ? run(TIME_SYNC_CMD) : st;
 }
 static void time_tick(void)
@@ -4725,6 +4727,14 @@ static int boot_system(unsigned n, char *title, size_t tl)
 	if (strstr(lo, "shim") || strstr(lo, "grub") || strstr(lo, "systemd-boot") || strstr(lo, "vmlinuz") || strstr(lo, "\\linux\\")) return 2;
 	return 3;
 }
+/* (1.6.5) is Windows in the firmware's start-up list? */
+static int boot_windows(void)
+{
+	int y = 0; DIR *d = opendir(EFIV); struct dirent *e; char t[200];
+	while (d && !y && (e = readdir(d))) { unsigned n; if (strlen(e->d_name) == 45 && sscanf(e->d_name, "Boot%4X-", &n) == 1 && !strcmp(e->d_name + 9, GLOBALG)) y = boot_system(n, t, sizeof t) == 1; }
+	if (d) closedir(d);
+	return y;
+}
 static void api_bootmenu(struct req *r, const char *what, int post)
 {
 	int efi = !access(EFIDIR, F_OK);
@@ -4806,7 +4816,11 @@ static void api_bootmenu(struct req *r, const char *what, int post)
 		if (efivar_write("BootNext-" GLOBALG, b, 2)) { reply_err(r->fd, 500, "the firmware did not store it"); return; }
 		reply_ok(r->fd, "Windows starts at the next restart"); return;
 	}
-	if (!strcmp(what, "next")) {
+	if (!strcmp(what, "next") || !strcmp(what, "once")) {
+		/* 1.6.5 (the owner, 2026-12-31: "Restart into Windows" at the sign-in screen, still for an administrator only) "once": the native
+		   sign-in screen's, where nobody is signed in and no page of the desktop's can ask: the administrator and the password in the
+		   body, checked here with the entry set in the same request; wrong ones counted with the sign-in's own */
+		char *who = NULL; if (what[0] == 'o') { if (!dadmin_right(r, &who, "for a restart into another system")) return; free(who); }
 		/* 1.6.3 (Part 12): any other system the list above names, the next start only, as "windows" does for Windows */
 		char *n = qparam(r->query, "n"), t[200]; unsigned v;
 		if (!n || strlen(n) != 4 || sscanf(n, "%4X", &v) != 1 || !boot_system(v, t, sizeof t)) { reply_err(r->fd, 400, "that is not another system of this computer"); return; }
@@ -6806,7 +6820,7 @@ static void api(struct req *r)
 		char *e = qparam(r->query, "epoch");
 		if (!e) { reply_err(r->fd, 400, "epoch?"); return; }
 		struct timeval tv = { atoll(e) / 1000, (atoll(e) % 1000) * 1000 };
-		{ const char *av[] = { "power", "clock-set", e, NULL }; int st = root_have("power") ? root_power(av, NULL, 0) : -2;   /* (1.6.1 Part 11) */
+		{ const char *av[] = { "power", "clock-set", e, boot_windows() ? "windows" : NULL, NULL }; int st = root_have("power") ? root_power(av, NULL, 0) : -2;   /* (1.6.1 Part 11) */
 		  if (st != -2) { if (st) { reply_err(r->fd, 500, "could not set the clock"); return; } reply_ok(r->fd, "clock set"); return; } }
 		if (settimeofday(&tv, NULL)) { reply_err(r->fd, 500, "could not set the clock"); return; }
 		run("hwclock -w -u >/dev/null 2>&1"); reply_ok(r->fd, "clock set"); return;

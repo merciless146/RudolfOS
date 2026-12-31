@@ -339,6 +339,10 @@ class H(http.server.BaseHTTPRequestHandler):
                     if 'muted' in a: v['muted'] = a['muted'] == '1'
                     open(os.path.join(D, 'vol.new'), 'w').write(json.dumps(v)); os.replace(os.path.join(D, 'vol.new'), os.path.join(D, 'vol.json'))
             return self.j(dict(v, ok=True))
+        if w == 'bootmenu/once':   # (1.6.5, signwin165_t.sh: the administrator's password and the entry in one, noted without the password)
+            o = json.loads(b or b'{}'); k = KEYS.get('Ann')
+            if m != 'POST' or o.get('n') != 'Ann' or not k or o.get('p') != k['pw']: return self.err(403, 'Wrong password.')
+            open(os.path.join(D, 'bootnext'), 'w').write(q); return self.j({'ok': True, 'message': 'Windows Boot Manager starts at the next restart'})
         if w in ('vpn', 'bootmenu', 'mobile/status') and rd(w.replace('/', '-') + '.json') is not None: return self.send(200, rd(w.replace('/', '-') + '.json'))
         if w == 'mobile/airplane' and rd('airplane') is not None:
             if m == 'POST': open(os.path.join(D, 'airplane'), 'w').write('1' if 'on=1' in q else '0')

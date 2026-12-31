@@ -90,6 +90,9 @@ if mountpoint -q /persist; then
 	# 1.6.4: the system's time zone, the clock's (rudolfd asks the power helper when it changes): put back before anything starts,
 	# through the same helper, which checks it against the zone list (YouTube refused a Chromium on UTC from a US network)
 	[ -s /persist/etc/rudolf-timezone ] && [ -x /usr/lib/rudolf/root/power ] && /usr/lib/rudolf/root/power timezone "$(head -c 64 /persist/etc/rudolf-timezone | tr -d '\n')" >/dev/null 2>&1
+	# 1.6.5: the hardware clock was read as UTC above; with Windows on the computer it is left in local time (rudolf-power.c: rtc_put),
+	# which can be told only here, where what was kept and the time zone are
+	[ -s /persist/etc/rudolf-rtc ] && [ -x /usr/lib/rudolf/root/power ] && /usr/lib/rudolf/root/power clock-start >/dev/null 2>&1
 	# 1.5.7: the desktop engine (System Settings): taken now, so a change applies at the next restart of the computer
 	[ -f /persist/etc/rudolf-desktop-engine ] && cp /persist/etc/rudolf-desktop-engine /run/rudolf/engine-choice
 	# 1.2.8: the camera switched off in Settings > Privacy: its driver is not loaded
