@@ -118,7 +118,9 @@ plist() {
 # (1.6.5) the folder W for a run's lists, and whether they are whole: with /tmp full a list is cut short without the script seeing it,
 # and what is not on it would be neither copied nor said
 work() { W=$(mktemp -d) && [ -d "$W" ] || die 1 "There is no room for the list of files (in memory, /tmp). Nothing was copied."; trap 'rm -rf "$W"' EXIT; }
-whole() { { echo x > "$W/room"; } 2>/dev/null || die 1 "There is no room for the list of files (in memory, /tmp): it is not whole, so the copy is not either. Close some programs and try again."; rm -f "$W/room"; }
+# (room now does not say that there was room all along: each line that could not be written says so itself, "|| short")
+short() { die 1 "There is no room for the list of files (in memory, /tmp): it is not whole, so the copy is not either. Close some programs and try again."; }
+whole() { { echo x > "$W/room"; } 2>/dev/null || short; rm -f "$W/room"; }
 sum_list() { awk -F'\t' '{b+=$1; n++} END {printf "%d %.0f\n", n, b}'; }
 # a profile's other entries (folders and files at its top), one a line: what is not anyone's own is left out
 others() {
@@ -352,24 +354,25 @@ copy_main() {
 	echo "Counting what to copy…"
 	: > "$W/todo"; : > "$W/people"; : > "$W/unread"
 	printf '%s\n' "$SEL" | while IFS="$TAB" read -r id k; do
-		case " $KEYS " in *" $k "*) ;; *) echo "Not a folder: $k" >&2; continue;; esac
-		L=$(awk -F'\t' -v i="$id" '$2==i' "$ST/$D.people" | head -1); [ -n "$L" ] || { echo "Not a person: $id" >&2; continue; }
+		# (whatever was asked for and cannot be had ends it: left out with a word in the log, the disk was erased with it)
+		case " $KEYS " in *" $k "*) ;; *) echo "Not a folder: $k. Nothing was copied."; exit 2;; esac
+		L=$(awk -F'\t' -v i="$id" '$2==i' "$ST/$D.people" | head -1); [ -n "$L" ] || { echo "Not a person: $id. Look at the disk again. Nothing was copied."; exit 2; }
 		P=$(printf '%s' "$L" | cut -f1); os=$(printf '%s' "$L" | cut -f3); nm=$(printf '%s' "$L" | cut -f4); prof=$(printf '%s' "$L" | cut -f5-)
 		case "$prof" in "$ST/m/$P"/*) M=$ST/m/$P;; "$MEDIA/$P"/*) M=$MEDIA/$P;; *) M=;; esac
-		[ -n "$M" ] && is_mounted "$M" || { echo "$nm's folder is not open: look at the disk again." >&2; continue; }
+		[ -n "$M" ] && is_mounted "$M" || { echo "$nm's folder is not open any more: look at the disk again. Nothing was copied."; exit 2; }
 		pd=$(safe_name "$nm"); [ -n "$pd" ] || pd=$id
-		grep -q "^$id$TAB" "$W/people" || printf '%s\t%s\t%s\n' "$id" "$pd" "$nm" >> "$W/people"
-		UNREAD=$W/unread key_files "$os" "$prof" "$k" | while IFS="$TAB" read -r z s r; do printf '%s\t%s\t%s\n' "$z" "$s" "$pd/$k/$r"; done >> "$W/todo"
+		grep -q "^$id$TAB" "$W/people" || printf '%s\t%s\t%s\n' "$id" "$pd" "$nm" >> "$W/people" || exit 1
+		UNREAD=$W/unread key_files "$os" "$prof" "$k" | while IFS="$TAB" read -r z s r; do printf '%s\t%s\t%s\n' "$z" "$s" "$pd/$k/$r" || exit 1; done >> "$W/todo" || exit 1
 	done
-	whole
+	case $? in 0) ;; 2) exit 2;; *) short;; esac; whole
 	# names the drive cannot hold (FAT32 and exFAT: \ / : * ? " < > |) changed, and two names that are then the same
 	# (any case) told apart
 	if [ "$FS" = vfat ] || [ "$FS" = exfat ]; then
 		awk -F'\t' 'BEGIN{OFS="\t"} { n=split($3,a,"/"); p=""; for(i=1;i<=n;i++){c=a[i]; gsub(/[\\:*?"<>|]/,"_",c); sub(/[. ]+$/,"",c); if(c=="")c="_"; p=p (i>1?"/":"") c}
-			k=tolower(p); if (k in seen) { seen[k]++; x=p; sub(/\.[^.\/]*$/,"",x); e=substr(p,length(x)+1); p=x " (" seen[k] ")" e } else seen[k]=1; print $1,$2,p }' "$W/todo" > "$W/t2"; whole; mv "$W/t2" "$W/todo"
+			k=tolower(p); if (k in seen) { seen[k]++; x=p; sub(/\.[^.\/]*$/,"",x); e=substr(p,length(x)+1); p=x " (" seen[k] ")" e } else seen[k]=1; print $1,$2,p }' "$W/todo" > "$W/t2" || short; whole; mv "$W/t2" "$W/todo"
 	fi
 	# continuing on the next drive: what the last ones already have and checked is left out
-	[ "$CONT" = 1 ] && { awk -F'\t' 'NR==FNR {d[$0]=1; next} !($3 in d)' "$ST/$D.done" "$W/todo" > "$W/t2"; whole; mv "$W/t2" "$W/todo"; }
+	[ "$CONT" = 1 ] && { awk -F'\t' 'NR==FNR {d[$0]=1; next} !($3 in d)' "$ST/$D.done" "$W/todo" > "$W/t2" || short; whole; mv "$W/t2" "$W/todo"; }
 	set -- $(sum_list < "$W/todo"); TN=${1:-0}; TB=${2:-0}
 	[ "$TN" -gt 0 ] || [ -s "$W/unread" ] || die 2 "Nothing to copy: the folders chosen hold no personal files."
 	FREE=$(df -Pk "$DEST" | awk 'NR==2 {printf "%.0f", $4 * 1024}')
@@ -383,13 +386,14 @@ copy_main() {
 	# the copy's own record on the drive (one per drive: what is on it, and the person each folder is)
 	N=$(($(cat "$ST/$D.drives" 2>/dev/null || echo 0) + 1)); [ "$CONT" = 1 ] || N=1
 	{ echo "rudolf-bring 1"; echo "made $(date -u +%Y-%m-%dT%H:%MZ)"; echo "system $(awk -F'\t' '{print $3; exit}' "$ST/$D.people")"; echo "drive $N"
-	  while IFS="$TAB" read -r id pd nm; do printf 'person\t%s\t%s\n' "$pd" "$(printf '%s' "$nm" | tr -d '\t\r\n')"; done < "$W/people"; } > "$W/head"
+	  while IFS="$TAB" read -r id pd nm; do printf 'person\t%s\t%s\n' "$pd" "$(printf '%s' "$nm" | tr -d '\t\r\n')"; done < "$W/people"; } > "$W/head"; [ "$(grep -c '^person' "$W/head")" = "$(grep -c . "$W/people")" ] || short
 	: > "$W/sums"; DN=0; DB=0; FULL=0; NF=0; : > "$W/failed"
+	# (does a file of $1 bytes still go on the drive? 1 MB is left free, and room for the list of what is on it, written there at the end)
+	drive_full() { AV=$(df -Pk "$DEST" | awk 'NR==2 {printf "%.0f", $4 * 1024}'); [ "$(awk -v a="${AV:-0}" -v b="$1" -v l="$(stat -c %s "$W/sums")" 'BEGIN{print (a < b + l + 1048576)}')" = 1 ]; }
 	while IFS="$TAB" read -r Z S R; do
 		[ -e "$ST/stop" ] && { rm -f "$ST/stop"; echo "Cancelled: $DN of $TN files were copied. Nothing is erased: the disk is as it was."; exit 130; }
 		T=$DEST/$R; mkdir -p "$(dirname "$T")" 2>/dev/null
-		AV=$(df -Pk "$DEST" | awk 'NR==2 {printf "%.0f", $4 * 1024}')
-		[ "$(awk -v a="${AV:-0}" -v b="$Z" 'BEGIN{print (a < b + 1048576)}')" = 1 ] && { FULL=1; break; }
+		drive_full "$Z" && { FULL=1; break; }
 		# (a large file in pieces of 64 MB, so that Stop stops it in the middle; one stream, one SHA-256)
 		if [ "$Z" -lt 67108864 ]; then H=$(cat -- "$S" 2>>"$W/rerr" | tee "$T.part" | sha256sum | cut -c1-64)
 		else H=$( { i=0; while [ $((i * 67108864)) -lt "$Z" ]; do dd if="$S" bs=1048576 skip=$((i * 64)) count=64 2>>"$W/rerr" || break; [ -e "$ST/stop" ] && break; i=$((i + 1)); done; } | tee "$T.part" | sha256sum | cut -c1-64); fi
@@ -397,12 +401,11 @@ copy_main() {
 		Z2=$(stat -c %s "$T.part" 2>/dev/null || echo -1)
 		if [ "$Z2" != "$Z" ]; then
 			rm -f "$T.part"
-			AV=$(df -Pk "$DEST" | awk 'NR==2 {printf "%.0f", $4 * 1024}')
-			[ "$(awk -v a="${AV:-0}" -v b="$Z" 'BEGIN{print (a < b + 1048576)}')" = 1 ] && { FULL=1; break; }
+			drive_full "$Z" && { FULL=1; break; }
 			printf '%s\n' "$R" >> "$W/failed"; NF=$((NF + 1)); DN=$((DN + 1)); continue
 		fi
 		mv -f "$T.part" "$T"; touch -r "$S" "$T" 2>/dev/null
-		printf '%s  %s  %s\n' "$H" "$Z" "$R" >> "$W/sums"
+		printf '%s  %s  %s\n' "$H" "$Z" "$R" >> "$W/sums" || short
 		DN=$((DN + 1)); DB=$(awk -v a="$DB" -v b="$Z" 'BEGIN{printf "%.0f", a+b}')
 		if [ $((DN % 25)) = 0 ] || [ "$Z" -ge 20000000 ]; then echo "PROGRESS $DN $TN $DB $TB"; echo "  $R"; fi
 	done < "$W/todo"
@@ -410,13 +413,15 @@ copy_main() {
 	# read back from the drive itself (not from memory) and compared
 	echo "Checking the copy (reading it back from the drive)…"
 	sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
-	sed 's/^\([0-9a-f]*\)  [0-9]*  /\1  /' "$W/sums" > "$W/check"; whole
+	sed 's/^\([0-9a-f]*\)  [0-9]*  /\1  /' "$W/sums" > "$W/check" || short; whole
 	BAD=$(cd "$DEST" && sha256sum -c "$W/check" 2>&1 | grep -c ': FAILED')
 	if [ "${BAD:-0}" -gt 0 ]; then echo "$BAD files read back from the drive differ from the originals: the drive may be failing. Try another drive. Nothing is erased."; exit 9; fi
 	[ -e "$ST/stop" ] && { rm -f "$ST/stop"; echo "Cancelled: the files were copied but are not counted as kept. Nothing is erased: the disk is as it was."; exit 130; }
 	# the record: added to what an earlier copy of the same selection put in this folder
-	{ cat "$W/head"; echo "last $([ "$FULL" = 1 ] && echo 0 || echo 1)"; } > "$DEST/bring.txt"
-	if [ "$CONT" = 1 ] && [ -f "$DEST/bring.sha256" ] && [ ! -L "$DEST/bring.sha256" ]; then cat "$W/sums" >> "$DEST/bring.sha256"; else cp "$W/sums" "$DEST/bring.sha256"; fi
+	# (what is on the drive and not on its list is never brought in: a list that did not go on it whole makes the copy one that does not count)
+	unlisted() { echo "The list of the files could not be written on the drive: it is full, or failing. The copy does not count. Try again with another drive. Nothing is erased."; exit 1; }
+	{ cat "$W/head" && echo "last $([ "$FULL" = 1 ] && echo 0 || echo 1)"; } > "$DEST/bring.txt" || unlisted
+	if [ "$CONT" = 1 ] && [ -f "$DEST/bring.sha256" ] && [ ! -L "$DEST/bring.sha256" ]; then cat "$W/sums" >> "$DEST/bring.sha256" || unlisted; else cp "$W/sums" "$DEST/bring.sha256" || unlisted; fi
 	cat > "$DEST/README.TXT" <<EOF
 Personal files from the old computer, copied by Rudolf OS's installer on $(date -u +%Y-%m-%d) and checked (SHA-256).
 Each person's folders are in a folder of their own. bring.sha256 lists every file with its SHA-256 and size; bring.txt
@@ -501,7 +506,7 @@ import_main() {
 	[ -f "$DIR/bring.sha256" ] && [ -d "$HOME_/Documents" ] || die 2 "Nothing to bring in (or the account's folder is locked)."
 	grep -q "^person$TAB$PD$TAB" "$DIR/bring.txt" || die 2 "That person is not in this copy."
 	work
-	awk -v p="$PD/" 'index($0,"  ")==65 { r=$0; sub(/^[^ ]+  [0-9]+  /,"",r); if (index(r,p)==1 && r !~ /(^|\/)\.\.?(\/|$)/) print }' "$DIR/bring.sha256" > "$W/l"; whole
+	awk -v p="$PD/" 'index($0,"  ")==65 { r=$0; sub(/^[^ ]+  [0-9]+  /,"",r); if (index(r,p)==1 && r !~ /(^|\/)\.\.?(\/|$)/) print }' "$DIR/bring.sha256" > "$W/l" || short; whole
 	set -- $(awk '{split($0,a,"  "); n++; b+=a[2]} END {printf "%d %.0f\n", n, b}' "$W/l"); TN=$1; TB=$2
 	echo "$TN files, $(hb "$TB"), to bring into your folders."
 	mkdir -p "$HOME_/.rudolf"; LOG=$HOME_/.rudolf/bring-imported.txt; : > "$LOG"; : > "$W/bad"
@@ -564,10 +569,11 @@ take_main() {
 	people "$M" | while IFS="$TAB" read -r os nm prof; do [ "$nm" = "$NAME" ] && printf '%s\t%s\n' "$os" "$prof" && break; done > "$W/who"
 	[ -s "$W/who" ] || die 2 "That person is not on this partition."
 	os=$(cut -f1 "$W/who"); prof=$(cut -f2- "$W/who"); : > "$W/unread"; : > "$W/bad"
+	CUT=
 	for k in $KEYS; do case ",$WANT," in *",$k,"*) ;; *) continue;; esac
 		top=$k; [ "$k" = Other ] && top="Documents/From the old computer"
-		UNREAD=$W/unread key_files "$os" "$prof" "$k" | while IFS="$TAB" read -r z s r; do printf '%s\t%s\t%s\n' "$z" "$s" "$top/$r"; done
-	done > "$W/todo"; whole
+		UNREAD=$W/unread key_files "$os" "$prof" "$k" | while IFS="$TAB" read -r z s r; do printf '%s\t%s\t%s\n' "$z" "$s" "$top/$r" || exit 1; done || CUT=1
+	done > "$W/todo"; [ -z "$CUT" ] || short; whole
 	set -- $(sum_list < "$W/todo"); TN=${1:-0}; TB=${2:-0}
 	echo "$TN files, $(hb "$TB"), to bring into your folders."
 	# (64 MB are left free)

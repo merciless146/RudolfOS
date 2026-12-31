@@ -142,8 +142,9 @@ L old0 0 "$T/media/usb0/Rudolf OS - Bring your files/lnk" "$ID_ANN${TB}Desktop";
 L old0 0 "$DST" "$ID_ANN${TB}Desktop"; BFX copy $T/list > $T/c8 2>&1; r3=$?
 mkdir -p "$T/media/usb0/Rudolf OS - Bring your files/Planted"; ln -s /etc "$T/media/usb0/Rudolf OS - Bring your files/Planted/Ann"
 L old0 0 "$T/media/usb0/Rudolf OS - Bring your files/Planted" "$ID_ANN${TB}Desktop"; BFX copy $T/list > $T/c9 2>&1; r4=$?
-L old0 0 "$DST-2" "p999${TB}Desktop" "$ID_ANN${TB}../../etc"; BFX copy $T/list > $T/c7 2>&1
-ok "22. only into the copy's folder on a drive, never through a link (nor one planted inside), never over an earlier copy; a person or folder the scan did not find is not copied" "$( [ $r1 = 2 ] && [ $r2 = 2 ] && [ $r3 = 2 ] && grep -q 'already holds a copy' $T/c8 && [ $r4 = 2 ] && [ ! -e /etc/Desktop ] && grep -q 'Not a person: p999' $T/c7 && grep -q 'Not a folder' $T/c7 && echo 1)" "$r1 $r2 $(cat $T/c6 | tail -1) $(head -3 $T/c7)"
+L old0 0 "$DST-2" "p999${TB}Desktop" "$ID_ANN${TB}Desktop"; BFX copy $T/list > $T/c7 2>&1; r5=$?   # (each ends the copy by itself: 1.6.5, the review of #1680)
+L old0 0 "$DST-3" "$ID_ANN${TB}../../etc" "$ID_ANN${TB}Desktop"; BFX copy $T/list > $T/c7b 2>&1; r6=$?
+ok "22. only into the copy's folder on a drive, never through a link (nor one planted inside), never over an earlier copy; a person or folder the scan did not find is not copied" "$( [ $r1 = 2 ] && [ $r2 = 2 ] && [ $r3 = 2 ] && grep -q 'already holds a copy' $T/c8 && [ $r4 = 2 ] && [ ! -e /etc/Desktop ] && [ $r5 = 2 ] && [ $r6 = 2 ] && grep -q 'Not a person: p999' $T/c7 && grep -q 'Not a folder' $T/c7b && echo 1)" "$r1 $r2 $(cat $T/c6 | tail -1) $(head -3 $T/c7)"
 BFX close old0; BFX close dty0; BFX close hib0; BFX close lin0
 SAME=1; for i in win dirty hib lin; do [ "$(sha256sum $T/img/$i.img | cut -c1-64)" = "$(cat $T/img/$i.sum0)" ] || SAME=0; done
 ok "23. nothing on the old disks changed (their images' SHA-256 as before)" "$SAME" ""
@@ -254,6 +255,26 @@ rm -rf $T/tmpf/*; mkdir -p $T/lin2/home/dora/.config $T/lin2/etc; cp $T/lin/etc/
 truncate -s 32M $T/img/lin2.img; mkfs.ext4 -q -F -d $T/lin2 $T/img/lin2.img; disk lin2 $T/img/lin2.img; usb sdu1 32; sh $BF scan lin2 > /dev/null 2>&1; pid=$(cut -f2 $T/state/lin2.people | head -1)
 printf 'lin2 continue=0\n%s\n%s\tDocuments\n' "$T/media/sdu1/Rudolf OS - Bring your files/Full" $pid > $T/list9; TMPDIR=$T/tmpf sh $BF copy $T/list9 > $T/c9 2>&1; r=$?; sh $BF guard /dev/lin2 > /dev/null 2>&1; g=$?
 ok "54. copy: no room for the list of files: said (1), and the install still refused" "$( [ $r = 1 ] && [ $g = 12 ] && [ ! -e $T/state/lin2.copied ] && grep -q '^There is no room for the list' $T/c9 && echo 1)" "rc $r guard $g $(tail -2 $T/c9)"
+# ---- 11. (1.6.5, the review of #1680) three ways the installer's copy could be taken for done with files missing: the disk is erased after it
+TOPD="Rudolf OS - Bring your files"; rm -rf $T/tmpf/*; mount -o remount,size=400k $T/tmpf; mkdir -p $T/w4 $T/two/home/fred/Documents $T/two/home/fred/.config $T/two/etc $T/lin2/home/dora/Pictures
+cp $T/lin/etc/os-release $T/two/etc/; echo f > $T/two/home/fred/Documents/only.txt; echo p > $T/lin2/home/dora/Pictures/p.png; truncate -s 32M $T/img/two.img $T/img/lin3.img; mkfs.ext4 -q -F -d $T/two $T/img/two.img; mkfs.ext4 -q -F -d $T/lin2 $T/img/lin3.img
+disk two0 $T/img/lin3.img $T/img/two.img; usb sdu2 32; sh $BF scan two0 > /dev/null 2>&1; pd=$(awk -F'\t' '$4=="dora" {print $2}' $T/state/two0.people); pf=$(awk -F'\t' '$4=="fred" {print $2}' $T/state/two0.people)
+head -c 385000 /dev/zero > $T/tmpf/hog; printf '#!/bin/sh\ncase "$(pwd)" in */Pictures) rm -f %s/tmpf/hog;; esac\nPATH=${PATH#*:}; exec find "$@"\n' $T > $T/w4/find; chmod 755 $T/w4/find
+printf 'two0 continue=0\n%s\n%s\tDocuments\n%s\tPictures\n' "$T/media/sdu2/$TOPD/A" $pd $pd > $T/list10; TMPDIR=$T/tmpf RUDOLF_TEST_PATH=$T/w4${RUDOLF_TEST_PATH:+:$RUDOLF_TEST_PATH} sh $BF copy $T/list10 > $T/c10 2>&1; r=$?; sh $BF guard /dev/two0 > /dev/null 2>&1; g=$?
+ok "55. copy: /tmp full while the list is made and free again a moment later: said (1), the install refused" "$( [ $r = 1 ] && [ $g = 12 ] && [ ! -e $T/state/two0.partial ] && grep -q '^There is no room for the list' $T/c10 && echo 1)" "rc $r guard $g; $(tail -2 $T/c10 | cut -c1-200)"
+umount $T/state/m/two0p2; printf 'two0 continue=0\n%s\n%s\tDocuments\n%s\tDocuments\n' "$T/media/sdu2/$TOPD/B" $pd $pf > $T/list11; sh $BF copy $T/list11 > $T/c11 2>&1; r=$?; sh $BF guard /dev/two0 > /dev/null 2>&1; g=$?
+ok "56. copy: a person's partition closed since the disk was looked at: said (2) and nothing copied, not all but that person's files and done" "$( [ $r = 2 ] && [ $g = 12 ] && [ ! -e $T/state/two0.copied ] && tail -1 $T/c11 | grep -q "^fred's folder is not open any more" && echo 1)" "rc $r guard $g; $(tail -1 $T/c11)"
+# (many small files with long names: their list is larger than the 1 MB left free)
+mkdir -p $T/gi/etc $T/gi/home/gina/.config $T/gi/home/gina/Documents; cp $T/lin/etc/os-release $T/gi/etc/; python3 -c "import sys
+for i in range(6000): open(f'{sys.argv[1]}/{i:05d}' + 'n' * 220 + '.txt', 'w').write('x\n')" $T/gi/home/gina/Documents
+truncate -s 64M $T/img/gi.img; mkfs.ext4 -q -F -N 9000 -d $T/gi $T/img/gi.img; disk big0 $T/img/gi.img; truncate -s 48M $T/img/sdu3.img; mkfs.ext4 -q -F -N 9000 -m 0 $T/img/sdu3.img; mkdir -p $T/media/sdu3; mount -o loop,rw $T/img/sdu3.img $T/media/sdu3
+fr=$(df -Pk $T/media/sdu3 | awk 'NR==2 {print $4}'); head -c $(((fr - 21500) * 1024)) /dev/zero > $T/media/sdu3/filler; sync; sh $BF scan big0 > /dev/null 2>&1; pg=$(cut -f2 $T/state/big0.people | head -1); DG="$T/media/sdu3/$TOPD/C"
+printf 'big0 continue=0\n%s\n%s\tDocuments\n' "$DG" $pg > $T/list12; sh $BF copy $T/list12 > $T/c12 2>&1; r=$?; n=$(find "$DG" -name '0*.txt' | wc -l); nl=$(grep -c . "$DG/bring.sha256")
+ok "57. copy: a drive that fills up has room for the list of what is on it: every file there is on the list, so that it is brought in" "$( [ $r = 28 ] && [ $n -gt 3000 ] && [ $n = $nl ] && [ "$(grep -c . $T/state/big0.done)" = $n ] && echo 1)" "rc $r, $n files, $nl on the list, $(grep -c . $T/state/big0.done) counted"
+# (and when it cannot be written all the same: the drive full by another program's hand, a stand-in for cp and cat)
+printf '#!/bin/sh\ncase "$*" in *bring.sha256*) exit 1;; esac\nPATH=${PATH#*:}; exec cp "$@"\n' > $T/w4/cp; chmod 755 $T/w4/cp; sh $BF scan two0 > /dev/null 2>&1
+printf 'two0 continue=0\n%s\n%s\tPictures\n' "$T/media/sdu2/$TOPD/D" $pd > $T/list13; RUDOLF_TEST_PATH=$T/w4${RUDOLF_TEST_PATH:+:$RUDOLF_TEST_PATH} sh $BF copy $T/list13 > $T/c13 2>&1; r=$?; sh $BF guard /dev/two0 > /dev/null 2>&1; g=$?
+ok "58. copy: the list could not be written on the drive: said (1), the install refused" "$( [ $r = 1 ] && [ $g = 12 ] && [ ! -e $T/state/two0.copied ] && tail -1 $T/c13 | grep -q '^The list of the files could not be written' && echo 1)" "rc $r guard $g; $(tail -1 $T/c13)"
 # ---- 7. the same "Only personal files" as Copy to another drive
 DC=$R/iso/sys/root/usr/lib/rudolf/drivecopy.sh
 ok "33. the lists of what is left out are drivecopy.sh's" "$( [ "$(grep '^PF=' $BF)" = "$(grep '^PF=' $DC)" ] && [ "$(grep '^PX=' $BF)" = "$(grep '^PX=' $DC)" ] && echo 1)" ""
