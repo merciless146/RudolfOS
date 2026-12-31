@@ -4679,10 +4679,11 @@ static void lock_focus_now(void)
 static gboolean lock_focus_late(gpointer d) { (void)d; LOCK_FT = 0; lock_focus_now(); return G_SOURCE_REMOVE; }
 static gboolean lock_focus_out(GtkWidget *w, GdkEventFocus *e, gpointer d) { (void)w; (void)e; (void)d; if (!lock_on() || LOCK_FT) return FALSE; if (lock_calm()) lock_focus_now(); else LOCK_FT = g_timeout_add(20, lock_focus_late, NULL); return FALSE; }
 /* (drawn now, not at the main loop's next turn: the computer may be put to sleep in this one, and shows first what was on the screen last when it wakes) */
+static GtkWidget *MAGW; static int MAG_SELF;
 static void lock_drawn(void)
 {
-	GtkWidget *o[4] = {SIGN}; for (int k = 1; k < NMON && k < 4; k++) o[k] = MON[k].cov;
-	for (int i = 0; i < 4; i++) if (xid_of(o[i])) { GtkWidget *w = gtk_bin_get_child(GTK_BIN(o[i])); GdkWindow *g = w ? gtk_widget_get_window(w) : NULL; if (!g) continue;
+	GtkWidget *o[5] = {SIGN}; for (int k = 1; k < NMON && k < 4; k++) o[k] = MON[k].cov; if (MAG_SELF) o[4] = MAGW;   /* (last: the desktop's own magnifier comes over the lock screen at its next look, and showed the desktop there until it had drawn) */
+	for (int i = 0; i < 5; i++) if (xid_of(o[i])) { GtkWidget *w = gtk_bin_get_child(GTK_BIN(o[i])); GdkWindow *g = w ? gtk_widget_get_window(w) : NULL; if (!g) continue;
 		cairo_t *cr = gdk_cairo_create(g); gtk_widget_draw(w, cr); cairo_surface_flush(cairo_get_target(cr)); cairo_destroy(cr); }   /* (by itself: GTK has nothing to draw in a window just shown until X says so) */
 	XSync(DPY, False);
 }
@@ -4709,7 +4710,7 @@ static void signin_show(int lock)
 	gtk_widget_grab_focus(SAREA); sign_caret(); LOCK_WAIT = 0;
 	if (BAR) gtk_widget_hide(BAR);
 	if (xid_of(SIGN)) XSetInputFocus(DPY, xid_of(SIGN), RevertToPointerRoot, CurrentTime);   /* (now: what gdk_window_focus asked comes with the main loop's next turn, after the drawing below, and the first letters typed would be lost) */
-	mon_cover_tick(NULL); wm_restack(); lock_under(None); if (lock) { lock_drawn(); comp_drawn(); } state_write();   /* (the other monitors covered with it, not at their next look, up to half a second later) */
+	mon_cover_tick(NULL); wm_restack(); lock_under(None); if (lock || MAG_SELF) { lock_drawn(); comp_drawn(); } state_write();   /* (the other monitors covered with it, not at their next look, up to half a second later) */
 }
 
 /* ------------------------------------------------------------------ what rudolfd says */

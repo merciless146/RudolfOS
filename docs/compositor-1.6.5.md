@@ -431,6 +431,7 @@ Without the compositor the desktop draws the whole screen again 20 times a secon
 - **A full-screen window** is painted while the magnifier is on, and drawn straight again after it (`nc_fits`). A notification over a game is see-through then.
 - **It comes and goes with the compositor.** If that ends or is turned off, the desktop's own magnifier is there at once (`mag_self`, from `comp_pops_end`); when it has the screen, the desktop's own hands over at its next look, in one picture (`mag_tick`).
 - **While locked** the rule is the same (9): the picture that is made larger was painted by the list alone. At the lock both pictures are painted whole, at once. Should the magnifier have been turned off in that same moment, its last picture may still be waiting for a refresh: it is given the locked screen too (`nc_whole`), and it is black before it is let go (`nc_mag_gone`).
+- **Without the compositor** (mended after it): the desktop's own magnifier lies over the lock screen, and came there with its last picture of the desktop, for up to 50 ms. `lock_drawn` draws it too now (`comp165mag_t.sh` 18).
 - **Mended with it, also without the compositor:** another zoom chosen in Settings while the magnifier is on was taken only after turning it off and on (`a11y_apply`). In Chromium mode it counts at once.
 
 Xvfb, 1920x1080, two processors, no graphics card, magnified twice, three windows; in thousandths of one processor, three times each:
