@@ -550,9 +550,10 @@ async function nStart(theme, suite) {
     await until(() => got().length > n0, 9000);
     const r = got()[n0]; return r == null ? null : r.slice(k.length + 1);
   };
+  // (the desktop and its compositor are two processes, and each would stop its clock when it next looks at it: the desktop's moment, given to both)
   // (written aside and renamed: Native's clock reads the control file at any moment and must never see it empty)
   const wctl = s => { fs.writeFileSync(ctl + '.tmp', s); fs.renameSync(ctl + '.tmp', ctl); };
-  S.freeze = async () => { ++S.seq; try { fs.unlinkSync(ctl + '.now') } catch (e) {} wctl('F ' + S.seq); await until(() => fs.existsSync(ctl + '.now'), 3000); S.F = +String(fs.readFileSync(ctl + '.now')).trim(); S.frozen = true; S.lastF = S.F; return S.F; };
+  S.freeze = async () => { ++S.seq; try { fs.unlinkSync(ctl + '.now') } catch (e) {} wctl('F ' + S.seq); await until(() => fs.existsSync(ctl + '.now'), 3000); S.F = +String(fs.readFileSync(ctl + '.now')).trim(); wctl('H ' + S.F); S.frozen = true; S.lastF = S.F; return S.F; };
   S.hold = async t => { wctl('H ' + Math.round(t)); await wait(230); };
   S.resume = async t => { wctl('R ' + Math.round(t)); await wait(260); S.frozen = false; };
   await until(() => nst('signin') == '1' || nst('user') == 'Ann', 40000); await wait(700);
@@ -604,7 +605,7 @@ async function nSetupKind(S, kind) {
 }
 async function nTrigger(S, kind) {
   if (kind === 'c2c') await clickHit('pin', 'notepad');
-  else if (kind === 's2s') await S.neval('notepad', "launch('calc')");
+  else if (kind === 's2s') await S.neval('notepad', "void(()=>{const w=wins.find(w=>w.app==='notepad'),b=document.createElement('button');b.textContent='x';w.body.appendChild(b);b.onclick=()=>launch('calc');b.click()})()");   // (as Chromium's)
   else if (kind === 'max') xdo('key super+Up');
   else if (kind === 'res' || kind === 'min') xdo('key super+Down');
   else if (kind === 'cls') xdo('key alt+F4');
@@ -632,8 +633,8 @@ async function nStillKind(S, suite, kind, theme) {
   await nSetupKind(S, kind);
   const ms = MS[kind];
   const files = {};
-  if (kind === 'cls') {
-    // Native's app windows close at once: there is no LitePoint line to hold. The stills are the closed desktop.
+  if (kind === 'cls' && !COMP) {
+    // Without the compositor Native's app windows close at once: there is no LitePoint line to hold. The stills are the closed desktop.
     await nTrigger(S, kind);
     if (!await nCloseNotepad(S)) throw new Error('Native notepad did not close');
     await wait(250);
@@ -649,6 +650,7 @@ async function nStillKind(S, suite, kind, theme) {
   let seen = false;
   for (let att = 0; att < 3 && !seen; att++) {
     await nTrigger(S, kind);
+    if (kind === 'cls') { seen = await until(() => nlines('lp').some(l => l.split(' ')[1] === 'cls'), 1500); if (!seen) await nCloseNotepad(S); }   // (the page asks about unsaved work: closed by hand)
     seen = await until(() => nlines('lp').some(l => l.split(' ')[1].replace('<', '') === kind), 2500);
     if (!seen) { try { xdo(`mousemove ${Math.round(W * 0.55)} ${Math.round(H * 0.15)} click 3`); xdo('key Escape'); await wait(150) } catch (e) {} }
   }

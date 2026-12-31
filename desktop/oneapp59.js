@@ -344,6 +344,8 @@ if(ONEAPP&&typeof gridInfo=='function'){const _gi=gridInfo;gridInfo=function(){c
 const oaNative=()=>!!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.rudolfNative);
 /* (w: which of the shell's windows this is, from #app=NAME&w=N: WebKit gives every window the native shell opens the same
    message handler, so the shell knows the sender by it) */
+/* (1.6.5 Part 11) where another window is opened from: the middle of what was clicked, in this page, for the shell's Zoom (litepoint60.js lpOpenedAt) */
+function oaFrom(){try{const t=window.event&&window.event.target,r=t&&t.getBoundingClientRect?t.getBoundingClientRect():null;return r&&r.width?{ox:String(Math.round(r.left+r.width/2)),oy:String(Math.round(r.top+r.height/2))}:{}}catch(e){return{}}}
 function oaPost(m){try{if(oaNative())window.webkit.messageHandlers.rudolfNative.postMessage(Object.assign({w:ONEAPP?ONEAPP.w:0},m));else oaShell(m)}catch(e){}}
 /* (1.6.0, the owner's computer check on the Vivobook) a page that wants every key for a moment (the check's keyboard step, Settings ›
    Keyboard's Press keys…): on Standard the page's own handler sees them all first; on Native the shell's global keys are grabbed, so it
@@ -558,11 +560,11 @@ html.oamwait .rmodal,html.oamwait .natdlg,html.oamwait #oamodalbg{opacity:0!impo
  /* the first window made for the app is its main window: it fills the page and gives the page its title */
  {const _w=win;win=function(...a){const W=_w.apply(this,a);if(OA.want&&!OA.main&&W&&W.el){W.__oaReq=[a[2],a[3]];oaMain(W)}return W}}
  /* another app: a window of its own when the native shell is there */
- {const _l=launch;launch=function(k){if((OA.main||OA_SVC)&&k!=ONEAPP.k&&oaOut()&&APPS[k]){oaDrained().then(()=>oaPost({op:'open',app:k}));return}return _l.apply(this,arguments)}}
+ {const _l=launch;launch=function(k){if((OA.main||OA_SVC)&&k!=ONEAPP.k&&oaOut()&&APPS[k]){const at=oaFrom();oaDrained().then(()=>oaPost({op:'open',app:k,...at}));return}return _l.apply(this,arguments)}}
  /* (Settings at a page, asked by another app's window or a notification's action: Settings' own window, at that page) */
- {const _st=settings;settings=function(sec){if((OA.main||OA_SVC)&&ONEAPP.k!='settings'&&oaOut()){oaPost({op:'open',app:'settings',page:typeof sec=='string'?sec:''});return}return _st.apply(this,arguments)}}
- {const _ps=personalize;personalize=function(sec){if((OA.main||OA_SVC)&&ONEAPP.k!='personalize'&&oaOut()){oaPost({op:'open',app:'personalize',page:typeof sec=='string'?sec:''});return}return _ps.apply(this,arguments)}}   /* (1.6.4 Part 22) */
- {const _lw=launchWith;launchWith=function(k,p){if((OA.main||OA_SVC)&&k!=ONEAPP.k&&oaOut()&&APPS[k]){const f=Array.isArray(p)?p.join('\\'):String(p||'');oaDrained().then(()=>oaPost({op:'open',app:k,file:f}));return}return _lw.apply(this,arguments)}}
+ {const _st=settings;settings=function(sec){if((OA.main||OA_SVC)&&ONEAPP.k!='settings'&&oaOut()){oaPost({op:'open',app:'settings',page:typeof sec=='string'?sec:'',...oaFrom()});return}return _st.apply(this,arguments)}}
+ {const _ps=personalize;personalize=function(sec){if((OA.main||OA_SVC)&&ONEAPP.k!='personalize'&&oaOut()){oaPost({op:'open',app:'personalize',page:typeof sec=='string'?sec:'',...oaFrom()});return}return _ps.apply(this,arguments)}}   /* (1.6.4 Part 22) */
+ {const _lw=launchWith;launchWith=function(k,p){if((OA.main||OA_SVC)&&k!=ONEAPP.k&&oaOut()&&APPS[k]){const f=Array.isArray(p)?p.join('\\'):String(p||''),at=oaFrom();oaDrained().then(()=>oaPost({op:'open',app:k,file:f,...at}));return}return _lw.apply(this,arguments)}}
  /* (1.5.9, 12.3c) Oracle's new window (Ctrl+N, a link or a website's new window from inside Oracle, a web page's file from another app:
     browser()) is a window of its own, as on Standard, not a second window inside this page: Oracle's, in Rudolf's Chromium. (Not a
     website's pop-up, whose tab this window's shell already holds with its opener (a sign-in's): adopt, kept here) */
