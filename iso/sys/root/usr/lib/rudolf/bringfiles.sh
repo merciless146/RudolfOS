@@ -105,19 +105,27 @@ ntfs_dirty() {
 
 # ---------------------------------------------------------------- the personal files below a folder
 # plist DIR: "SIZE<TAB>RELATIVE PATH" lines (links, names with a tab or a new line, and what drivecopy.sh's "Only
-# personal files" leaves out are not listed); what find could not open goes to $UNREAD
+# personal files" leaves out are not listed); what find could not open goes to $UNREAD, and so does a file or a folder with a
+# tab or a new line in its name (1.6.5: such a folder is not gone into, since the lines of what is in it would not be paths of
+# this folder; said, never left out without a word). BusyBox's find runs an  -exec ... +  for what is left at its end only outside parentheses
+ODD='for f; do printf %s "${f#./}" | tr "\n\t" "??"; echo " (a tab or a line break in its name)"; done >> "$0"'
 plist() {
 	[ -d "$1" ] && [ ! -L "$1" ] || return 0
 	PD_=$1; set --; for d in $PF; do set -- "$@" -o -iname "$d"; done; shift
-	( cd "$PD_" && find . \( -type d \( "$@" \) -prune \) -o -type f ! -name "*$NL*" ! -name "*$TAB*" -exec stat -c "%s$TAB%n" {} + 2>>"${UNREAD:-/dev/null}" ) |
+	( cd "$PD_" && find . \( -type d \( "$@" \) -prune \) -o \( -name "*$NL*" -o -name "*$TAB*" \) \( -type d -prune -o -type f \) -exec sh -c "$ODD" "${UNREAD:-/dev/null}" {} + -o -type f ! -name "*$NL*" ! -name "*$TAB*" -exec stat -c "%s$TAB%n" {} + 2>>"${UNREAD:-/dev/null}" ) |
 		sed "s#$TAB\./#$TAB#" | grep -viE "$RX" | grep -viE "$JUNK"
 }
+# (1.6.5) the folder W for a run's lists, and whether they are whole: with /tmp full a list is cut short without the script seeing it,
+# and what is not on it would be neither copied nor said
+work() { W=$(mktemp -d) && [ -d "$W" ] || die 1 "There is no room for the list of files (in memory, /tmp). Nothing was copied."; trap 'rm -rf "$W"' EXIT; }
+whole() { { echo x > "$W/room"; } 2>/dev/null || die 1 "There is no room for the list of files (in memory, /tmp): it is not whole, so the copy is not either. Close some programs and try again."; rm -f "$W/room"; }
 sum_list() { awk -F'\t' '{b+=$1; n++} END {printf "%d %.0f\n", n, b}'; }
 # a profile's other entries (folders and files at its top), one a line: what is not anyone's own is left out
 others() {
 	[ -d "$1" ] || return 0
 	ls -A "$1" 2>/dev/null | while IFS= read -r e; do
-		case "$e" in .*|*"$TAB"*) continue;; esac
+		case "$e" in .*) continue;; esac
+		case "$e" in *"$TAB"*) false;; *) [ -e "$1/$e" ] || [ -L "$1/$e" ];; esac || { printf '%s (a tab or a line break in its name)\n' "$e" | tr '\t' '?' >> "${UNREAD:-/dev/null}"; continue; }
 		[ -L "$1/$e" ] && continue
 		printf '%s\n' "$e" | grep -qiE "$SKIPTOP" && continue
 		printf '%s\n' "$e"
@@ -337,7 +345,7 @@ copy_main() {
 	[ "$CONT" = 1 ] || [ ! -e "$DEST/bring.txt" ] || die 2 "That folder on the drive already holds a copy: choose another name."
 	FS=$(awk -v m="$MEDIA/$DV" '$2==m {print $3}' /proc/mounts); FS=${RUDOLF_BRING_TESTFS:-$FS}   # (host tests: their kernel may have no FAT)
 	SEL=$(sed -n '3,$p' "$LIST" | sort -u); [ -n "$SEL" ] || die 2 "Nothing chosen."
-	W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+	work
 	SELK=$(printf '%s\n%s\n' "$SEL" "${DEST##*/}" | sha256sum | cut -c1-16)
 	[ "$CONT" = 1 ] && [ "$(cat "$ST/$D.sel" 2>/dev/null)" = "$SELK" ] && [ -s "$ST/$D.done" ] || { CONT=0; : > "$ST/$D.done"; }
 	rm -f "$ST/$D.copied" "$ST/$D.partial" "$ST/$D.erase"; echo "$SELK" > "$ST/$D.sel"; chmod 600 "$ST/$D.done" "$ST/$D.sel"
@@ -353,14 +361,15 @@ copy_main() {
 		grep -q "^$id$TAB" "$W/people" || printf '%s\t%s\t%s\n' "$id" "$pd" "$nm" >> "$W/people"
 		UNREAD=$W/unread key_files "$os" "$prof" "$k" | while IFS="$TAB" read -r z s r; do printf '%s\t%s\t%s\n' "$z" "$s" "$pd/$k/$r"; done >> "$W/todo"
 	done
+	whole
 	# names the drive cannot hold (FAT32 and exFAT: \ / : * ? " < > |) changed, and two names that are then the same
 	# (any case) told apart
 	if [ "$FS" = vfat ] || [ "$FS" = exfat ]; then
 		awk -F'\t' 'BEGIN{OFS="\t"} { n=split($3,a,"/"); p=""; for(i=1;i<=n;i++){c=a[i]; gsub(/[\\:*?"<>|]/,"_",c); sub(/[. ]+$/,"",c); if(c=="")c="_"; p=p (i>1?"/":"") c}
-			k=tolower(p); if (k in seen) { seen[k]++; x=p; sub(/\.[^.\/]*$/,"",x); e=substr(p,length(x)+1); p=x " (" seen[k] ")" e } else seen[k]=1; print $1,$2,p }' "$W/todo" > "$W/t2"; mv "$W/t2" "$W/todo"
+			k=tolower(p); if (k in seen) { seen[k]++; x=p; sub(/\.[^.\/]*$/,"",x); e=substr(p,length(x)+1); p=x " (" seen[k] ")" e } else seen[k]=1; print $1,$2,p }' "$W/todo" > "$W/t2"; whole; mv "$W/t2" "$W/todo"
 	fi
 	# continuing on the next drive: what the last ones already have and checked is left out
-	[ "$CONT" = 1 ] && { awk -F'\t' 'NR==FNR {d[$0]=1; next} !($3 in d)' "$ST/$D.done" "$W/todo" > "$W/t2"; mv "$W/t2" "$W/todo"; }
+	[ "$CONT" = 1 ] && { awk -F'\t' 'NR==FNR {d[$0]=1; next} !($3 in d)' "$ST/$D.done" "$W/todo" > "$W/t2"; whole; mv "$W/t2" "$W/todo"; }
 	set -- $(sum_list < "$W/todo"); TN=${1:-0}; TB=${2:-0}
 	[ "$TN" -gt 0 ] || [ -s "$W/unread" ] || die 2 "Nothing to copy: the folders chosen hold no personal files."
 	FREE=$(df -Pk "$DEST" | awk 'NR==2 {printf "%.0f", $4 * 1024}')
@@ -375,7 +384,7 @@ copy_main() {
 	N=$(($(cat "$ST/$D.drives" 2>/dev/null || echo 0) + 1)); [ "$CONT" = 1 ] || N=1
 	{ echo "rudolf-bring 1"; echo "made $(date -u +%Y-%m-%dT%H:%MZ)"; echo "system $(awk -F'\t' '{print $3; exit}' "$ST/$D.people")"; echo "drive $N"
 	  while IFS="$TAB" read -r id pd nm; do printf 'person\t%s\t%s\n' "$pd" "$(printf '%s' "$nm" | tr -d '\t\r\n')"; done < "$W/people"; } > "$W/head"
-	: > "$W/sums"; DN=0; DB=0; FULL=0; : > "$W/failed"
+	: > "$W/sums"; DN=0; DB=0; FULL=0; NF=0; : > "$W/failed"
 	while IFS="$TAB" read -r Z S R; do
 		[ -e "$ST/stop" ] && { rm -f "$ST/stop"; echo "Cancelled: $DN of $TN files were copied. Nothing is erased: the disk is as it was."; exit 130; }
 		T=$DEST/$R; mkdir -p "$(dirname "$T")" 2>/dev/null
@@ -390,7 +399,7 @@ copy_main() {
 			rm -f "$T.part"
 			AV=$(df -Pk "$DEST" | awk 'NR==2 {printf "%.0f", $4 * 1024}')
 			[ "$(awk -v a="${AV:-0}" -v b="$Z" 'BEGIN{print (a < b + 1048576)}')" = 1 ] && { FULL=1; break; }
-			printf '%s\n' "$R" >> "$W/failed"; DN=$((DN + 1)); continue
+			printf '%s\n' "$R" >> "$W/failed"; NF=$((NF + 1)); DN=$((DN + 1)); continue
 		fi
 		mv -f "$T.part" "$T"; touch -r "$S" "$T" 2>/dev/null
 		printf '%s  %s  %s\n' "$H" "$Z" "$R" >> "$W/sums"
@@ -401,7 +410,7 @@ copy_main() {
 	# read back from the drive itself (not from memory) and compared
 	echo "Checking the copy (reading it back from the drive)…"
 	sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
-	sed 's/^\([0-9a-f]*\)  [0-9]*  /\1  /' "$W/sums" > "$W/check"
+	sed 's/^\([0-9a-f]*\)  [0-9]*  /\1  /' "$W/sums" > "$W/check"; whole
 	BAD=$(cd "$DEST" && sha256sum -c "$W/check" 2>&1 | grep -c ': FAILED')
 	if [ "${BAD:-0}" -gt 0 ]; then echo "$BAD files read back from the drive differ from the originals: the drive may be failing. Try another drive. Nothing is erased."; exit 9; fi
 	[ -e "$ST/stop" ] && { rm -f "$ST/stop"; echo "Cancelled: the files were copied but are not counted as kept. Nothing is erased: the disk is as it was."; exit 130; }
@@ -422,7 +431,6 @@ EOF
 		echo "Safely remove it, plug in another drive and continue: the next drive takes the rest. Nothing is erased until everything is copied."
 		exit 28
 	fi
-	NF=$(grep -c . "$W/failed"); [ "$NF" -gt 0 ] || NF=0
 	echo "Copied and checked: $DN files ($(hb "$DB")) into $DEST."
 	rm -f "$ST/$D.drives"
 	if [ $((NF + UNR)) -gt 0 ]; then
@@ -456,8 +464,34 @@ beside_name() {
 	b=${T%.*}; e=${T##*.}; [ "$b" = "$T" ] || [ "${e#*/}" != "$e" ] && { b=$T; e=; }
 	i=1; while :; do T2="$b (from the old computer$([ $i -gt 1 ] && echo " $i"))${e:+.$e}"; [ -e "$T2" ] || [ -L "$T2" ] || break; same_file "$T2" "$1" "$2" && return 1; i=$((i + 1)); done; T=$T2
 }
-# P, the name a file has until it is whole: T.part, or a free one beside it (1.6.5: a T.part of the account's own, a browser's unfinished download, stays)
-part_name() { P=$T.part; i=1; while [ -e "$P" ] || [ -L "$P" ]; do P=$T.$i.part; i=$((i + 1)); done; }
+taken() { [ -e "$1" ] || [ -L "$1" ]; }
+# P, the name a file has until it is whole: T.part, or a free one beside it (1.6.5: a T.part of the account's own, a browser's unfinished
+# download, stays), made here so that nothing else can take it first; for a name too long to add to, a short one in the same folder
+part_name() {
+	B=$T; P=$B.part; i=1
+	while :; do
+		if ! taken "$P"; then
+			( set -C; : > "$P" ) 2>/dev/null && return 0
+			taken "$P" || { [ "$B" = "$T" ] || return 1; B=${T%/*}/bringing-in; P=$B.part; continue; }
+		fi
+		P=$B.$i.part; i=$((i + 1))
+	done
+}
+# P, whole, gets its name T, never over what a program made there meanwhile: a second name for it, which the kernel refuses when there is
+# one already (a look and then a move would leave a moment between them); where a folder's drive has no such names, a move that writes
+# over nothing. 0: there, as T; 1: this very file was there already (P gone); 2: it could not be (P gone)
+put_in() {
+	while :; do
+		ln -T "$P" "$T" 2>/dev/null && { rm -f "$P"; return 0; }
+		if ! taken "$T"; then mv -nT "$P" "$T" 2>/dev/null; taken "$P" || return 0; taken "$T" || { rm -f "$P"; return 2; }; fi
+		beside_name "$S" "$Z" || { rm -f "$P"; return 1; }
+	done
+}
+# a file of $1 bytes did not go in: is the disk full?
+no_room() { AV=$(df -Pk "$HOME_" | awk 'NR==2 {printf "%.0f", $4 * 1024}'); [ "$(awk -v a="${AV:-0}" -v b="$1" 'BEGIN{print (a < b + 1048576)}')" = 1 ]; }
+pulled() { [ -f "$DIR/bring.sha256" ] || { echo "Stopped: the drive was taken out. $NF of $TN files brought in."; exit 130; }; }
+# T, just put there, on the list the antivirus goes by; with no room for that line it is taken back, never left unchecked
+listed() { { printf '%s\n' "${T#"$HOME_"/}" >> "$LOG"; } 2>/dev/null || { rm -f "$T"; NF=$((NF - 1)); return 1; }; }
 # (as the account's own Linux user: what it writes is the account's, and a link in its folder leads nowhere it could
 # not write itself)
 import_main() {
@@ -466,35 +500,40 @@ import_main() {
 	case "$PD" in ""|*/*|.|..) die 2 "Bad person.";; esac
 	[ -f "$DIR/bring.sha256" ] && [ -d "$HOME_/Documents" ] || die 2 "Nothing to bring in (or the account's folder is locked)."
 	grep -q "^person$TAB$PD$TAB" "$DIR/bring.txt" || die 2 "That person is not in this copy."
-	W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
-	awk -v p="$PD/" 'index($0,"  ")==65 { r=$0; sub(/^[^ ]+  [0-9]+  /,"",r); if (index(r,p)==1 && r !~ /(^|\/)\.\.?(\/|$)/) print }' "$DIR/bring.sha256" > "$W/l"
+	work
+	awk -v p="$PD/" 'index($0,"  ")==65 { r=$0; sub(/^[^ ]+  [0-9]+  /,"",r); if (index(r,p)==1 && r !~ /(^|\/)\.\.?(\/|$)/) print }' "$DIR/bring.sha256" > "$W/l"; whole
 	set -- $(awk '{split($0,a,"  "); n++; b+=a[2]} END {printf "%d %.0f\n", n, b}' "$W/l"); TN=$1; TB=$2
 	echo "$TN files, $(hb "$TB"), to bring into your folders."
 	mkdir -p "$HOME_/.rudolf"; LOG=$HOME_/.rudolf/bring-imported.txt; : > "$LOG"; : > "$W/bad"
-	DN=0; DB=0; SAME=0; [ -n "$ST" ] && rm -f "$ST/stop" 2>/dev/null
+	DN=0; DB=0; SAME=0; NB=0; NF=0; [ -n "$ST" ] && rm -f "$ST/stop" 2>/dev/null
 	while IFS= read -r L; do
 		[ -e "$ST/stop" ] && { echo "Stopped: $DN of $TN files brought in."; exit 130; }   # (1.6.5: said, never taken for all of it)
 		H=${L%%  *}; r=${L#*  }; Z=${r%%  *}; r=${r#*  }
 		k=${r#"$PD"/}; key=${k%%/*}; rest=${k#*/}
 		case "$key" in Desktop|Documents|Downloads|Music|Pictures|Videos) top=$key;; Other) top="Documents/From the old computer";; *) continue;; esac
 		T=$HOME_/$top/$rest; S=$DIR/$r
-		[ -f "$S" ] && [ ! -L "$S" ] || { printf '%s (not on the drive)\n' "$rest" >> "$W/bad"; DN=$((DN + 1)); continue; }
+		pulled
+		[ -f "$S" ] && [ ! -L "$S" ] || { printf '%s (not on the drive)\n' "$rest" >> "$W/bad"; NB=$((NB + 1)); DN=$((DN + 1)); continue; }
 		mkdir -p "$(dirname "$T")" 2>/dev/null
 		if [ -e "$T" ] || [ -L "$T" ]; then
 			if [ -f "$T" ] && [ ! -L "$T" ] && [ "$(stat -c %s "$T")" = "$Z" ] && [ "$(sha256sum < "$T" | cut -c1-64)" = "$H" ]; then SAME=$((SAME + 1)); DN=$((DN + 1)); continue; fi
 			beside_name "$S" "$Z" || { SAME=$((SAME + 1)); DN=$((DN + 1)); continue; }
 		fi
-		part_name; H2=$(cat -- "$S" | tee "$P" | sha256sum | cut -c1-64)
-		if [ "$H2" != "$H" ] || [ "$(stat -c %s "$P" 2>/dev/null)" != "$Z" ]; then rm -f "$P"; printf '%s (changed on the drive: its SHA-256 differs)\n' "$rest" >> "$W/bad"; DN=$((DN + 1)); continue; fi
-		if [ -e "$T" ] || [ -L "$T" ]; then beside_name "$S" "$Z" || { rm -f "$P"; SAME=$((SAME + 1)); DN=$((DN + 1)); continue; }; fi   # (made by a program meanwhile)
-		mv -f "$P" "$T"; touch -r "$S" "$T" 2>/dev/null
-		printf '%s\n' "${T#"$HOME_"/}" >> "$LOG"
+		part_name; H2=$(cat -- "$S" | tee "$P" 2>/dev/null | sha256sum | cut -c1-64)
+		if [ "$H2" != "$H" ] || [ "$(stat -c %s "$P" 2>/dev/null)" != "$Z" ]; then
+			[ "$(stat -c %s "$P" 2>/dev/null)" != "$Z" ] && no_room "$Z" && { rm -f "$P"; echo "Stopped: this computer's disk is full. $NF of $TN files brought in."; exit 130; }
+			rm -f "$P"; pulled
+			if [ "$H2" = "$H" ]; then w="could not be written here"; else w="changed on the drive: its SHA-256 differs"; fi
+			printf '%s (%s)\n' "$rest" "$w" >> "$W/bad"; NB=$((NB + 1)); DN=$((DN + 1)); continue
+		fi
+		put_in; case $? in 1) SAME=$((SAME + 1)); DN=$((DN + 1)); continue;; 2) printf '%s (could not be written here)\n' "$rest" >> "$W/bad"; NB=$((NB + 1)); DN=$((DN + 1)); continue;; esac
+		touch -r "$S" "$T" 2>/dev/null; NF=$((NF + 1))
+		listed || { echo "Stopped: this computer's disk is full. $NF of $TN files brought in."; exit 130; }
 		DN=$((DN + 1)); DB=$(awk -v a="$DB" -v b="$Z" 'BEGIN{printf "%.0f", a+b}')
 		if [ $((DN % 25)) = 0 ] || [ "$Z" -ge 20000000 ]; then echo "PROGRESS $DN $TN $DB $TB"; echo "  $rest"; fi
 	done < "$W/l"
 	echo "PROGRESS $DN $TN $DB $TB"
-	NB=$(grep -c . "$W/bad"); [ "$NB" -gt 0 ] || NB=0
-	echo "Brought in: $(grep -c . "$LOG") files ($(hb "$DB"))$([ "$SAME" -gt 0 ] && echo ", $SAME already there")."
+	echo "Brought in: $NF files ($(hb "$DB"))$([ "$SAME" -gt 0 ] && echo ", $SAME already there")."
 	[ "$NB" -gt 0 ] && { echo "$NB files were not brought in:"; head -30 "$W/bad" | sed 's/^/  /'; exit 3; }
 	exit 0
 }
@@ -504,7 +543,7 @@ import_main() {
 # read from; the files are listed and left out as above, links never followed)
 opened() { word_ok "$1" || die 2 "Which partition?"; M=$MEDIA/$1; [ ! -L "$M" ] && is_mounted "$M" && [ -r "$M" ] && [ -x "$M" ] || die 2 "The partition is not open for this account."; }
 look_main() {
-	opened "$1"; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+	opened "$1"; work
 	echo "Looking for people's folders on $1 (nothing on it is changed)…"
 	people "$M" > "$W/p"; PE=; OS=$(head -1 "$W/p" | cut -f1); STATE=ok; hibernated "$M" && STATE=hibernated
 	while IFS="$TAB" read -r os nm prof; do
@@ -520,7 +559,7 @@ take_main() {
 	case ",$WANT," in ,,|*[!A-Za-z,]*) die 2 "Which folders?";; esac
 	for k in $(echo "$WANT" | tr , ' '); do case " $KEYS " in *" $k "*) ;; *) die 2 "Not a folder: $k";; esac; done
 	[ -d "$HOME_/Documents" ] || die 2 "Nothing to bring in (or the account's folder is locked)."
-	W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+	work
 	# (the person is one of those found there, by the whole name: never a path)
 	people "$M" | while IFS="$TAB" read -r os nm prof; do [ "$nm" = "$NAME" ] && printf '%s\t%s\n' "$os" "$prof" && break; done > "$W/who"
 	[ -s "$W/who" ] || die 2 "That person is not on this partition."
@@ -528,13 +567,13 @@ take_main() {
 	for k in $KEYS; do case ",$WANT," in *",$k,"*) ;; *) continue;; esac
 		top=$k; [ "$k" = Other ] && top="Documents/From the old computer"
 		UNREAD=$W/unread key_files "$os" "$prof" "$k" | while IFS="$TAB" read -r z s r; do printf '%s\t%s\t%s\n' "$z" "$s" "$top/$r"; done
-	done > "$W/todo"
+	done > "$W/todo"; whole
 	set -- $(sum_list < "$W/todo"); TN=${1:-0}; TB=${2:-0}
 	echo "$TN files, $(hb "$TB"), to bring into your folders."
 	# (64 MB are left free)
 	FREE=$(df -Pk "$HOME_" | awk 'NR==2 {printf "%.0f", $4 * 1024}')
 	[ "$(awk -v a="${FREE:-0}" -v b="$TB" 'BEGIN{print (a < b + 67108864)}')" = 1 ] && { echo "Not enough room: $(hb "$TB") to bring in, $(hb "${FREE:-0}") free. Nothing was copied."; exit 28; }
-	mkdir -p "$HOME_/.rudolf"; LOG=$HOME_/.rudolf/bring-imported.txt; : > "$LOG"; DN=0; DB=0; SAME=0; ONL=0; STOP=
+	mkdir -p "$HOME_/.rudolf"; LOG=$HOME_/.rudolf/bring-imported.txt; : > "$LOG"; DN=0; DB=0; SAME=0; ONL=0; STOP=; NF=0; NB=$(grep -c . "$W/unread")
 	while IFS="$TAB" read -r Z S R; do
 		[ -e "$ST/stop" ] && { STOP=1; break; }
 		DN=$((DN + 1)); T=$HOME_/$R
@@ -549,17 +588,19 @@ take_main() {
 		else i=0; while [ $((i * 67108864)) -lt "$Z" ]; do dd if="$S" bs=1048576 skip=$((i * 64)) count=64 2>/dev/null || break; [ -e "$ST/stop" ] && break; i=$((i + 1))
 			echo "PROGRESS $((DN - 1)) $TN $(awk -v a="$DB" -v b="$i" -v z="$Z" 'BEGIN{b*=67108864; printf "%.0f", a+(b>z?z:b)}') $TB" >&3; done > "$P" 2>/dev/null; fi 3>&1
 		[ -e "$ST/stop" ] && { rm -f "$P"; STOP=1; break; }
-		if [ "$(stat -c %s "$P" 2>/dev/null)" != "$Z" ]; then rm -f "$P"; printf '%s\n' "$R" >> "$W/bad"; continue; fi
-		if [ -e "$T" ] || [ -L "$T" ]; then beside_name "$S" "$Z" || { rm -f "$P"; SAME=$((SAME + 1)); continue; }; fi   # (made by a program meanwhile)
-		mv -f "$P" "$T" || { rm -f "$P"; printf '%s\n' "$R" >> "$W/bad"; continue; }; touch -r "$S" "$T" 2>/dev/null
-		printf '%s\n' "${T#"$HOME_"/}" >> "$LOG"
+		if [ "$(stat -c %s "$P" 2>/dev/null)" != "$Z" ]; then
+			if no_room "$Z"; then STOP="this computer's disk is full. "; elif ! is_mounted "$M"; then STOP="the partition was closed. "; fi
+			rm -f "$P"; [ -n "$STOP" ] && break; printf '%s\n' "$R" >> "$W/bad"; NB=$((NB + 1)); continue
+		fi
+		put_in; case $? in 1) SAME=$((SAME + 1)); continue;; 2) printf '%s\n' "$R" >> "$W/bad"; NB=$((NB + 1)); continue;; esac
+		touch -r "$S" "$T" 2>/dev/null; NF=$((NF + 1))
+		listed || { STOP="this computer's disk is full. "; break; }
 		DB=$(awk -v a="$DB" -v b="$Z" 'BEGIN{printf "%.0f", a+b}')
 		if [ $((DN % 25)) = 0 ] || [ "$Z" -ge 20000000 ]; then echo "PROGRESS $DN $TN $DB $TB"; fi
 	done < "$W/todo"
-	NB=$(($(grep -c . "$W/bad") + $(grep -c . "$W/unread"))); NF=$(grep -c . "$LOG")
 	[ -n "$STOP" ] || echo "PROGRESS $DN $TN $DB $TB"
 	RES="RESULT {\"files\":$NF,\"bytes\":$DB,\"same\":$SAME,\"bad\":$NB,\"online\":$ONL}"
-	[ -n "$STOP" ] && { echo "Stopped: $NF files were brought in."; echo "$RES"; exit 130; }
+	[ -n "$STOP" ] && { echo "Stopped: ${STOP#1}$NF files were brought in."; echo "$RES"; exit 130; }
 	echo "Brought in: $NF files ($(hb "$DB"))$([ "$SAME" -gt 0 ] && echo ", $SAME already there")."
 	[ "$ONL" -gt 0 ] && echo "$ONL files are kept online only (OneDrive): they are not on this disk."
 	[ "$NB" -gt 0 ] && { echo "$NB files or folders could not be read:"; { head -20 "$W/bad"; head -10 "$W/unread" | sed 's/^find: //'; } | sed 's/^/  /'; echo "$RES"; exit 3; }
