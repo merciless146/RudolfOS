@@ -100,7 +100,7 @@ ok "9. full screen at 32 bits: drawn straight ($((q - p)) paints and $((u - t)) 
 # ---- memory: five as large as the screen, in an X server started for it
 quit; kill $XV; wait $XV 2>/dev/null; rm -f $D/.rudolf-comp; Xvfb $DSP -screen 0 ${W}x${H}x24 -nolisten tcp >/dev/null 2>&1 & XV=$!; w8 'xdotool getmouselocation >/dev/null 2>&1' 100; python3 $HERE/fixtures/xkeys.py --hold $DSP
 go; w8 pwfield 400; typepw; w8 '[ "$(st user)" = Ann ] && grep -q "^hit vol" $D/state' 200; w8 '[ "$(st compositor)" = "1 ok" ]' 200; CP=$(comp); away; nap 4; p=$(xmem); for i in 1 2 3 4 5; do prog m$i $T/probe deep 0 40 1918 1000 ff204060 0 300; done; nap 2; q=$(xmem); a=$(deepf m5); b=$(((q - p) / 1024))
-ok "10. five of them as large as the screen: the X server grows by $b MB (60 is the budget, 8 of it the back buffer)" "$([ $b -le 52 ] && [ "$a" = 32 ] && echo 1)" "$b $a"; end m1 m2 m3 m4 m5
+ok "10. five of them as large as the screen: the X server grows by $b MB (at most 40; with a second picture of each it is 51 to 66)" "$([ $b -le 40 ] && [ "$a" = 32 ] && echo 1)" "$b $a"; end m1 m2 m3 m4 m5
 
 # ---- real programs
 app() { "$@" > $T/app.log 2>&1 & A=$!; PS="$PS $A"; w8 'grep -q "^client " $D/state' 150; nap 3; }; gone() { kill $A; wait $A 2>/dev/null; w8 '! grep -q "^client " $D/state' 50; nap 0.3; }

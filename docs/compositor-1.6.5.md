@@ -116,7 +116,7 @@ A window's picture is width x height x 4 bytes, in the X server. Budget: 60 MB m
 
 - **Let go at once, by X itself:** minimized windows, other workspaces' windows and those hidden by the lock: the shell unmaps their frames (`wm_minimise`, `ws_apply`, `wm_hide_all`), and a window not mapped has no picture. A full-screen window (8) has none either.
   X's process does not grow smaller for it, but uses the room again: five maximized windows, four unmapped and mapped again, came to 7 MB more, not to 32.
-- **A program's window of 32 bits** is in one picture with its frame, which is of 32 bits then too (27). In a frame of 24 bits it would have a second one: 58 to 66 MB more in the X server for five as large as the screen, the whole budget.
+- **A program's window of 32 bits** is in one picture with its frame, which is of 32 bits then too (27). In a frame of 24 bits it would have a second one: 51 to 66 MB more in the X server for five as large as the screen, most of the budget or over it, instead of 22 to 30.
 - **Covered windows keep theirs.** Letting one go means drawing it straight again under the overlay, where it has no pixels at all; uncovered, it would show rubbish until its program had drawn. Weighed and not done: the budget holds without it.
 - **A larger screen goes over the budget**, which was set for 1920x1080. On a computer with less than 6 GB (`mem_small`) and pictures of more than 120 MB, the compositor does not start and `comp_failed` says why. (Choice, 18.)
 
@@ -481,7 +481,7 @@ Xvfb, 1920x1080, two processors, no graphics card:
 
 | | main's compositor | with this |
 |---|---|---|
-| five windows of 32 bits as large as the screen: the X server grows by | 58 and 66 MB | **23 to 30** |
+| five windows of 32 bits as large as the screen: the X server grows by | 51 to 66 MB (six times) | **22 to 30** (six times) |
 | the pictures kept of GTK 4's window (gtk4-widget-factory) | two | **one** |
 
 | A full-screen window that draws itself 60 times a second, 8 s three times: the X server's share of a processor | of 24 bits | of 32 bits (what Chromium would have, were it told) |
