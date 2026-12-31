@@ -66,6 +66,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **The native File Explorer searches** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet: the native desktop's File Explorer is still the page's). Ctrl+F or a press in the search box: the names in the folder
+  that have what is typed in them, in its order and its groups. With Everywhere: this folder and what is in it, then the rest of the home, hidden files while they are shown, and the drives that are open, with the page's lists of
+  types and times, Stop, Search again and Show more. What is found is what the page finds, in its order, and opens as there; one on a drive opens the page's File Explorer at that drive. **By name only so far:** the page also looks
+  inside the small text files it has read, which this program may not do yet. New part `files_find.c`; one request more on its own list, `fs/search`. `files164_t.sh search` (13 checks), its pictures at most 0.6 % from the page's.
 - **An address can be typed in the native File Explorer** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet: the native desktop's File Explorer is still the page's). Ctrl+L, Alt+D, F4 or a press on
   the empty rest of the address turns its buttons into a text box with the whole address chosen; Escape or a press elsewhere turns it back; its right-click menu has Copy the address and Edit the address. It opens what the page's opens: Home/Documents,
   ~, a name in the home in any case, the C:\ paths of before, "..", a folder with hidden ones in it while they are shown, a place on the disk (/usr/share). One that is not there says so and leaves the box open. A share and another account's
