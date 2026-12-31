@@ -110,7 +110,10 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    only when they change; pointer motion merged while dragging (windows, the scrollbar, the volume).
    **What a drag costs: built** (task LC, `lag165-drag`; `winsh_*`, `frame_put` and `drag_newest` in rudolf-native.c, `drag165_t.sh`): without the compositor each step of a drag made and blurred every window's shadow anew and left the old ones lying
    until the button was let go. With six windows open a step takes the desktop 2.5 ms instead of 16, sizing with a fast mouse no longer falls behind by a second, and the shadow goes with the window; not one point differs at rest. The pointer over the Start menu, the taskbar and
-   menus was measured: 0.2 to 0.6 ms a move, left as it is. (The volume's slider: item 4.) Left: the catalogue read seven times for one switch of the theme.
+   menus was measured: 0.2 to 0.6 ms a move, left as it is. (The volume's slider: item 4.)
+   **What is read and made again at each change: built** (task LC, `lag165-again`; `wall_make`, `apps_again`, `set_same`, `again165_t.sh`): whenever any program saved anything, and four to seven times for one switch of the theme, the desktop read the catalogue,
+   unpacked every app's picture and made the wallpaper anew; now only what is another one. The drawing thread is held 3 to 7 ms instead of 40 to 80 every 3 s while a program saves. **Left:** WebKit's own wait, up to half a second, for a new
+   window's first picture (found with it, on software drawing; docs/latency-1.6.5.md).
 4. **The main loop kept free (Claude: it touches rudolfd's requests):** rudolfd's requests and file reads made asynchronously
    off the drawing thread; the test-only state file written only when a test asks for it (an environment switch), never on hover
    otherwise. (The state file was so already: `RUDOLF_NATIVE_STATE`, checked with item 1.)

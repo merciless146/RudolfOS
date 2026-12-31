@@ -94,6 +94,7 @@ typedef struct {
 	int nlv, nlsched; double magz;   /* (1.6.0: Night light's strength and hours, the magnifier's zoom: the shell does them for the whole screen) */
 	int aur, rmotion; char aurm[12], lnm[12];   /* (the dynamic backgrounds' moving parts: test findings N11, N12) */
 	int fs; char tx[16], cb[12];   /* (the title bars: the Font size, the Window text colour, the colour vision filter) */
+	char wpid[64];   /* (1.6.5: which picture of one's own: a new one has a new name) */
 	int idlerest, idlemin;   /* (1.6.1 Part 23 C: idle windows give their memory back: -1 not chosen (on under 6 GB), 0, 1; after how many minutes, 0: 10) */
 	int lpac, lpbr; char lpacm[12];   /* (1.6.0 Part 17: the window transitions' colour, its shade, their light 0 to 100) */
 	int wtint;   /* (1.6.3 Part 36: Display Properties' "Colour the windows with the accent colour", off by default and off with high contrast) */
@@ -502,7 +503,7 @@ static void desk_queue(void) { if (DESKAREA) gtk_widget_queue_draw(DESKAREA); mo
 static void winsh_look(void); static void winsh_late(void);
 static void desk_shadows(void) { if (comp_shading()) { comp_shades(); mon_walls_queue(); } else { winsh_look(); winsh_late(); } }   /* (1.6.5 Part 11: with the compositor they are its own: the desktop is not drawn for them) */
 static cairo_surface_t *WALL;   /* drawn at the screen's size */
-static char WALL_KEY[300];
+static char WALL_KEY[300]; static char *WALL_SUM; static int WALL_FAIL, WALL_N, APPS_N;   /* (WALL_SUM: of the account's own picture as it was read last; WALL_FAIL: the picture was not to be had, asked for again in wall_look; for the tests: how often the wallpaper was made, a new catalogue used) */
 /* (the owner's Vivobook, 2026-11-16) Display Properties' choices not applied yet, previewed on the whole screen as Standard's page shows
    them at once (its live S, applySet): Settings' window gives them (op "prev": its S, and the picture of your own chosen, which only its
    page has until it is applied), the shell draws with them instead of the saved settings until they are applied or discarded (an
@@ -555,6 +556,16 @@ static void paint_pix(cairo_t *cr, GdkPixbuf *p, int w, int h, const char *fit)
 	if (strcmp(fit, "fill") && strcmp(fit, "stretch")) { cairo_rectangle(cr, 0, 0, pw, ph); cairo_fill(cr); } else cairo_paint(cr);
 	cairo_restore(cr);
 }
+/* 1.6.5 (docs/plan-1.6.5.md Part 6, item 3): the wallpaper was read, unpacked and laid out again at every change of any setting, each time a page gave its catalogue, and whenever a program
+   saved anything (the settings' "gen" goes up with it): 15 to 35 ms each time in which no key or click was answered. Now only when it is another one (WALL_KEY). A picture of one's own keeps its
+   address, and rudolfd may give the older one until a page has brought the new: it is asked for again as before, but off the thread that draws, and laid out only when it differs (WALL_SUM). */
+static GdkPixbuf *wall_pix(const char *path, int own)
+{
+	GByteArray *b = NULL; int c = http("GET", path, NULL, 0, &b); GdkPixbuf *p = c == 200 && b ? pix_from_bytes(b) : NULL;
+	if (own) { g_free(WALL_SUM); WALL_SUM = p ? g_compute_checksum_for_data(G_CHECKSUM_MD5, b->data, b->len) : NULL; }
+	if (b) g_byte_array_free(b, TRUE); return p;
+}
+static int wall_own(char *path, size_t n) { if (!S.wpimg || !S.wallpaper || !S.wpacct[0]) return 0; snprintf(path, n, "/api/desktop/wallpaper?acct=%s", S.wpacct); return 1; }
 static void wall_make(void)
 {
 	char path[300] = "", key[300]; int dark = is_dark();
@@ -562,14 +573,14 @@ static void wall_make(void)
 	   mirror when no page has given it yet: 1.5.9 step 7) */
 	int pv = S.wpimg && PREV_S && PREV_WP;   /* (a picture of your own chosen in Settings, not applied yet: its page's copy) */
 	if (pv) snprintf(path, sizeof path, "prev:%u", PREV_N);
-	else if (S.wpimg && S.wallpaper && S.wpacct[0]) snprintf(path, sizeof path, "/api/desktop/wallpaper?acct=%s", S.wpacct);
+	else if (wall_own(path, sizeof path)) {}
 	else if (S.dyn[0] && BG) { const char *v = g_hash_table_lookup(BG, S.dyn); if (v) { const char *nl = strchr(v, '\n'); if (dark || !nl) snprintf(path, sizeof path, "/%.*s", nl ? (int)(nl - v) : (int)strlen(v), v); else snprintf(path, sizeof path, "/%s", nl + 1); } }
-	snprintf(key, sizeof key, "%s|%s|%s|%s|%s|%s|%d|%d", path, S.bs, S.b1, S.b2, S.wpfit, S.wpacct, SW, (int)S.gen);
+	snprintf(key, sizeof key, "%s|%s|%s|%s|%s|%s|%s|%d|%d|%d", path, S.wpid, S.bs, S.b1, S.b2, S.wpfit, S.wpacct, SW, SH, dark && !S.wpimg);
 	if (WALL && !strcmp(key, WALL_KEY)) return;
 	snprintf(WALL_KEY, sizeof WALL_KEY, "%s", key);
 	if (!WALL) WALL = cairo_image_surface_create(CAIRO_FORMAT_RGB24, SW, SH);
-	cairo_t *cr = cairo_create(WALL); GdkPixbuf *p = pv ? g_object_ref(PREV_WP) : path[0] ? pix_get(path) : NULL;
-	WALL_MISS = S.wpimg && !p;
+	cairo_t *cr = cairo_create(WALL); GdkPixbuf *p = pv ? g_object_ref(PREV_WP) : path[0] ? wall_pix(path, S.wpimg) : NULL;
+	WALL_MISS = S.wpimg && !p; if (!WALL_SIDE) WALL_FAIL = path[0] && !p; WALL_N++;
 	if (p) {   /* behind a picture: the first colour (a picture of your own), black or light grey (a drawn one) */
 		RGB bg = S.wpimg ? hexc(S.b1, "#000000") : dark ? (RGB){0, 0, 0} : hexc("#e5e7eb", NULL); src(cr, bg, 1); cairo_paint(cr);
 		paint_pix(cr, p, SW, SH, S.wpimg ? S.wpfit : "fill"); g_object_unref(p);
@@ -1277,7 +1288,7 @@ static void ws_prev_hover(int h); static void ws_prev_state(GString *s); static 
 static int ws_drag_kind(void); static void ws_drag_end_win(void);
 static void ws_mem_susp(int n);
 static void ws_drag_arm(int kind, Client *c, int ic, int rx, int ry); static void ws_drag_move(int rx, int ry); static int ws_drag_release(int rx, int ry, Time t); static int ws_drag_key(XKeyEvent *e);
-static GHashTable *WSIC; static void wsic_apply(void); static void wsic_load(int force);   /* (1.6.3 Part 29, item 7: the icons' workspaces, below) */
+static GHashTable *WSIC; static void wsic_apply(void); static void wsic_load(int force); static int wsic_look(void);   /* (1.6.3 Part 29, item 7: the icons' workspaces, below) */
 static void ws_apply(void)
 {
 	desk_shadows(); wsic_apply();   /* (1.6.3 Part 29, item 7: the icons of the workspace shown) */
@@ -1592,12 +1603,12 @@ static void mirror_to_webkit(const char *id)
    shell draws read again now, not at its next look (every 3 s), and every other app window and Oracle's pages told (__oaSetIn),
    as Standard's one page changes everything at once; WebKit's storage events need not cross between the windows' processes */
 static void settings_load(void);
-static void apps_load(void); static gboolean ask_first(gpointer d);
+static void apps_load(void); static void apps_again(void); static void apps_look(void); static void wall_look(void); static Poll APPS_P, WALL_P; static gboolean ask_first(gpointer d);
 static void settings_changed(const char *id, AppWin *from)
 {
 	if (!USER_ID[0] || strcmp(id, USER_ID)) return;
 	if (PREV_KEEP) prev_end();   /* (Settings' choices applied: the saved ones now, the same) */
-	double g0 = S.gen; settings_load(); if (S.gen != g0) apps_load();
+	double g0 = S.gen; settings_load(); if (S.gen != g0) apps_look();
 	cur_reload(0);   /* (1.6.4 Part 24: the theme rudolfd has just drawn for the new settings) */
 	char js[160]; snprintf(js, sizeof js, "window.__oaSetIn&&__oaSetIn('%s')", id);
 	for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; if (a != from && a->view && !a->closing) webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), js, -1, NULL, NULL, NULL, NULL, NULL); }
@@ -4714,16 +4725,28 @@ static void signin_show(int lock)
 }
 
 /* ------------------------------------------------------------------ what rudolfd says */
+/* 1.6.5 (Part 6, item 3): is what rudolfd says of the settings what it said last, but for "gen", which goes up whenever any program saves anything? (and has the shell changed none of
+   them itself since: quick settings) */
+static int set_same(const char *txt, const Settings *n)
+{
+	static char *last; const char *g = strstr(txt, "\"gen\":"), *e = g ? g + 6 : NULL; if (g) { while (*e == ' ') e++; while (g_ascii_isdigit(*e) || *e == '.') e++; }
+	char *now = g_strdup_printf("%s|%d%d|%u|%s|%.*s%s", USER_ID, LOCKED, is_dark(), PREV_N, PREV_S ? PREV_S : "", g ? (int)(g - txt) : 0, txt, g ? e : txt);
+	Settings was = S; was.gen = n->gen; int same = last && !strcmp(last, now) && !memcmp(&was, n, sizeof was); g_free(last); last = now;
+#ifdef AGAIN_EACH   /* (for measuring only: everything made anew each time, as before 1.6.5) */
+	WALL_KEY[0] = 0; same = 0;
+#endif
+	return same;
+}
 static void settings_load(void)
 {
-	JV *v = jget("/api/desktop/settings"); if (!v) return;
+	int code; char *txt = http_text("/api/desktop/settings", &code); JV *v = code == 200 ? jparse(txt) : NULL; if (!v) { g_free(txt); return; }
 	Settings n; memset(&n, 0, sizeof n); n.lat = NAN;
 	JV *s = jprop(v, "s"), *ps = PREV_S ? jparse(PREV_S) : NULL; if (ps) s = ps;   /* (Settings' choices previewed, not applied yet) */
 	jstr(s, "bs", n.bs, sizeof n.bs); jstr(s, "b1", n.b1, sizeof n.b1); jstr(s, "b2", n.b2, sizeof n.b2); jstr(s, "dyn", n.dyn, sizeof n.dyn); jstr(s, "dm", n.dm, sizeof n.dm);
 	jstr(s, "wpfit", n.wpfit, sizeof n.wpfit); jstr(s, "tb", n.tb, sizeof n.tb); jstr(s, "tbstyle", n.tbstyle, sizeof n.tbstyle); jstr(s, "tbacm", n.tbacm, sizeof n.tbacm);
 	jstr(s, "tbbstyle", n.tbbstyle, sizeof n.tbbstyle); jstr(s, "tbbacm", n.tbbacm, sizeof n.tbbacm); jstr(s, "twstyle", n.twstyle, sizeof n.twstyle); jstr(s, "twacm", n.twacm, sizeof n.twacm);
 	jstr(s, "tbpcol", n.tbpcol, sizeof n.tbpcol); jstr(s, "wspri", n.wspri, sizeof n.wspri); jstr(s, "accent", n.accent, sizeof n.accent); jstr(s, "df", n.df, sizeof n.df); jstr(s, "tz", n.tz, sizeof n.tz); jstr(s, "ff", n.ff, sizeof n.ff);
-	char wp[64] = ""; jstr(s, "wpimg", wp, sizeof wp); n.wpimg = wp[0] != 0;
+	char wp[64] = ""; jstr(s, "wpimg", wp, sizeof wp); n.wpimg = wp[0] != 0; snprintf(n.wpid, sizeof n.wpid, "%s", wp);
 	jstr(s, "icons", n.icons, sizeof n.icons); n.scale = (int)jnum(s, "scale", 100); if (n.scale < 75 || n.scale > 250) n.scale = 100;
 	n.lpac = jbool(s, "lpac"); jstr(s, "lpacm", n.lpacm, sizeof n.lpacm); n.lpbr = (int)jnum(s, "lpbr", 100);   /* (DEFS.disp lpac false, lpacm normal, lpbr 100) */
 	/* (1.6.3 Part 18, item 3; Part 34) the suites: LitePoint, Fade, Zoom, Reveal or None; anything else, and an account that has
@@ -4746,7 +4769,7 @@ static void settings_load(void)
 	if (!n.trs[0]) snprintf(n.trs, sizeof n.trs, "lp"); if (!n.trm[0]) snprintf(n.trm, sizeof n.trm, "lp");
 	jstr(v, "acct", n.acct, sizeof n.acct); jstr(v, "wpacct", n.wpacct, sizeof n.wpacct); n.gen = jnum(v, "gen", 0); n.notes = (int)jnum(v, "notes", 0); n.wallpaper = jbool(v, "wallpaper");
 	JV *p = jprop(v, "pins"); for (int i = 0; i < 24; i++) { JV *o = jat(p, i); if (!o) break; if (o->t == 3) snprintf(n.pins[n.npins++], KN, "%s", o->s);  }
-	int moved = strcmp(n.tb, S.tb) != 0 || n.scale != S.scale; S = n; qs_keep(); ui_family(S.ff); snd_set(s);   /* (the desktop's sounds: report 2) */
+	int moved = strcmp(n.tb, S.tb) != 0 || n.scale != S.scale, same = set_same(txt, &n); g_free(txt); S = n; qs_keep(); ui_family(S.ff); snd_set(s);   /* (the desktop's sounds: report 2) */
 	wg_load(v);   /* (the widgets: item 2) */
 	cal_events_load(v);   /* (the calendar under the clock: item 3) */
 	nt_load(v);   /* (the notifications' list: item 3) */
@@ -4754,14 +4777,15 @@ static void settings_load(void)
 	sys_load(v);   /* (the screen saver's and the lock's settings: item 6) */
 	ws_susp_reset();   /* (1.6.3 Part 29, item 5: another account, or the shell started again: nothing stays held) */
 	if (g_get_monotonic_time() - WS_SAVED_T > 8000000) ws_load(jprop(v, "ws"));   /* (1.6.3 Part 29: the account's workspace buttons; not over the shell's own change on its way) */
-	{ int was = WSIC ? (int)g_hash_table_size(WSIC) : 0; wsic_load(1); if (was || (WSIC && g_hash_table_size(WSIC))) { di_layout(); if (DESKAREA) desk_dirty(); } }   /* (1.6.3 Part 29, item 7: the icons' workspaces) */
+	if (!wsic_look()) { int was = WSIC ? (int)g_hash_table_size(WSIC) : 0; wsic_load(1); if (was || (WSIC && g_hash_table_size(WSIC))) { di_layout(); if (DESKAREA) desk_dirty(); } }   /* (1.6.3 Part 29, item 7: the icons' workspaces) */
 	cs_set(jprop(s, "compos"));   /* (1.6.5 Part 11) */
 	  jfree(v); jfree(ps);
 	/* the page's display scaling: the taskbar, the title bars and the start menu at the page's size (1.5.9 step 7) */
 	Z = S.scale / 100.0; BARH = (int)lround(46 * Z);
 	{ int th = tw_th(), bw = tw_bw(); if (th != TH || bw != BW) moved = 1; TH = th; BW = bw; }   /* (the title bars' height and the windows' edge: tw_geom) */
 	{ int ow = BARW; bar_measure(); if (BARW != ow) moved = 1; }   /* (the taskbar at the left or the right: as wide as its widest part) */
-	css_apply(); wall_make(); if (moved) { bar_place(); if (WM_OK) wm_relayout(); di_layout(); if (DESKAREA) desk_dirty(); } bar_redraw(); if (SAREA) gtk_widget_queue_draw(SAREA); if (WM_OK) frames_redraw();
+	wall_make(); if (same && !moved) { a11y_apply(); return; }   /* (1.6.5: something else was saved: nothing of the shell's looks different) */
+	css_apply(); if (DESKAREA) desk_dirty(); fx_update(); if (moved) { bar_place(); if (WM_OK) wm_relayout(); di_layout(); if (DESKAREA) desk_dirty(); } bar_redraw(); if (SAREA) gtk_widget_queue_draw(SAREA); if (WM_OK) frames_redraw();
 	a11y_apply();   /* (1.6.0: quick settings' switches for the whole screen) */
 }
 static gboolean prev_keep_end(gpointer d) { (void)d; PREV_KEEP = 0; prev_end(); return G_SOURCE_REMOVE; }
@@ -4787,23 +4811,38 @@ static void prev_msg(AppWin *a, JSCValue *v)
 	if (wv) g_object_unref(wv);
 	settings_load(); state_write();
 }
-static void apps_load(void)
+static char *APPS_TXT;   /* the catalogue used last, as it came */
+static int apps_path(char *p, size_t n) { if (!USER_ID[0]) return 0; char *e = g_uri_escape_string(USER_ID, NULL, FALSE); snprintf(p, n, "/api/desktop/apps?acct=%s", e); g_free(e); return 1; }
+static void apps_load(void) { g_free(APPS_TXT); APPS_TXT = NULL; apps_again(); }
+/* 1.6.5 (docs/plan-1.6.5.md Part 6, item 3): the catalogue read again because something was saved or a page may have given it anew. One switch of the theme has it read four to seven times, each
+   time every app's picture unpacked, the icons laid out and the wallpaper made again; mostly it is the one the shell has. Then nothing is done */
+static void apps_again(void)
 {
 	/* (the signed-in account's own last catalogue: its icons at once at sign-in, as Standard's page has them, before this sign-in's pages give it) */
-	JV *v = NULL; if (USER_ID[0]) { char *e = g_uri_escape_string(USER_ID, NULL, FALSE), p[200]; snprintf(p, sizeof p, "/api/desktop/apps?acct=%s", e); g_free(e); v = jget(p); }
-	if (!v) v = jget("/api/desktop/apps"); if (!v) return;
-	JV *a = jprop(v, "apps"); App *L = NULL; int n = 0;
+	JV *v = NULL; char *txt = NULL, *key = NULL, p[200]; int c = 0; if (apps_path(p, sizeof p)) txt = http_text(p, &c);
+	if (c != 200) { g_free(txt); txt = http_text("/api/desktop/apps", &c); }
+	if (c == 200 && txt) key = g_strconcat(USER_ID, "\n", txt, NULL);
+#ifdef AGAIN_EACH
+	WALL_KEY[0] = 0; g_free(APPS_TXT); APPS_TXT = NULL; if (ICONS) g_hash_table_remove_all(ICONS);
+#endif
+	if (key && APPS_TXT && !strcmp(key, APPS_TXT)) { g_free(key); g_free(txt); wall_look(); return; }
+	if (key) v = jparse(txt); g_free(txt); if (!v) { g_free(key); return; } g_free(APPS_TXT); APPS_TXT = key;
+	APPS_N++; JV *a = jprop(v, "apps"); App *L = NULL; int n = 0;
 	for (int i = 0; i < 400; i++) { JV *o = jat(a, i); if (!o) break; L = realloc(L, sizeof *L * (n + 1)); App *x = &L[n++]; memset(x, 0, sizeof *x);
 		jstr(o, "k", x->k, sizeof x->k); jstr(o, "name", x->name, sizeof x->name); jstr(o, "icon", x->icon, sizeof x->icon); jstr(o, "kw", x->kw, sizeof x->kw); jstr(o, "ic", x->ic, sizeof x->ic); x->x = jbool(o, "x");
 		x->menu = jprop(o, "menu") ? jbool(o, "menu") : 1;   /* (1.6.3: absent in a catalogue given before: shown, as before) */ }
 	/* the apps' pictures (PNG, as data: addresses) and the version */
-	if (ICONS) g_hash_table_destroy(ICONS); ICONS = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_object_unref);
+	GHashTable *had = ICONS; ICONS = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_object_unref);
 	JV *ics = jprop(v, "icons");
 	for (int i = 0; ics && ics->t == 5 && i < ics->len; i++) {
 		JV *o = ics->v[i]; static const char PRE[] = "data:image/png;base64,"; if (!o || o->t != 3 || strncmp(o->s, PRE, sizeof PRE - 1)) continue;
+		/* (1.6.5: the same picture as before is kept as it is: it knows what it was made from) */
+		char *sum = g_compute_checksum_for_string(G_CHECKSUM_MD5, o->s, -1); GdkPixbuf *px = had ? g_hash_table_lookup(had, ics->k[i]) : NULL;
+		if (px && !g_strcmp0(g_object_get_data(G_OBJECT(px), "from"), sum)) { g_free(sum); g_hash_table_insert(ICONS, g_strdup(ics->k[i]), g_object_ref(px)); continue; }
 		gsize n = 0; guchar *raw = g_base64_decode(o->s + sizeof PRE - 1, &n); GByteArray *b = g_byte_array_new_take(raw, n); guint8 z = 0; g_byte_array_append(b, &z, 1);
-		GdkPixbuf *px = pix_from_bytes(b); g_byte_array_free(b, TRUE); if (px) g_hash_table_insert(ICONS, g_strdup(ics->k[i]), px);
+		px = pix_from_bytes(b); g_byte_array_free(b, TRUE); if (px) { g_object_set_data_full(G_OBJECT(px), "from", sum, g_free); g_hash_table_insert(ICONS, g_strdup(ics->k[i]), px); } else g_free(sum);
 	}
+	if (had) g_hash_table_destroy(had);
 	VER[0] = 0; jstr(v, "ver", VER, sizeof VER);
 	{ double cdt = jnum(v, "dt", 0); if (!cdt || cdt >= DI_T) { if (cdt) DI_T = cdt; di_load(v); } }   /* (1.6.3 Part 8, item 4: not over newer icons a page gave at once) */
 	menu_rows_load(v); jumps_load(v); if (DESKAREA) desk_dirty();
@@ -4821,8 +4860,20 @@ static void apps_load(void)
 	fx_cat(v);   /* (the statue's picture: N12) */
 	snd_cat(v);   /* (the sounds' styles: report 2) */
 	 jfree(v);
-	WALL_KEY[0] = 0; wall_make(); bar_redraw(); if (MAREA) gtk_widget_queue_draw(MAREA);
+	wall_make(); fx_update(); wall_look(); bar_redraw(); if (MAREA) gtk_widget_queue_draw(MAREA);
 }
+/* (asked for off the thread that draws, with what is asked over and over: poll_go) */
+static gboolean apps_in(gpointer d) { (void)d; apps_again(); state_write(); return G_SOURCE_CONTINUE; }
+static gboolean ask_apps(gpointer d) { (void)d; static char p[200]; return poll_go(&APPS_P, ask_apps, apps_in, "GET", apps_path(p, sizeof p) ? p : "/api/desktop/apps", NULL); }
+static void apps_look(void) { poll_now(&APPS_P, ask_apps); }
+static gboolean wall_in(gpointer d)
+{
+	(void)d; char p[300]; GByteArray *b = NULL; if (!wall_own(p, sizeof p) || http("GET", p, NULL, 0, &b) != 200 || !b) { if (b) g_byte_array_free(b, TRUE); return G_SOURCE_CONTINUE; }
+	char *sum = g_compute_checksum_for_data(G_CHECKSUM_MD5, b->data, b->len); int other = g_strcmp0(sum, WALL_SUM) != 0; g_free(sum); g_byte_array_free(b, TRUE);
+	if (other && !PREV_S) { WALL_KEY[0] = 0; for (int k = 0; k < NMON; k++) MON[k].wkey[0] = 0; wall_make(); mon_walls_queue(); state_write(); } return G_SOURCE_CONTINUE;
+}
+static gboolean ask_wall(gpointer d) { (void)d; static char p[300]; return wall_own(p, sizeof p) ? poll_go(&WALL_P, ask_wall, wall_in, "GET", p, NULL) : G_SOURCE_CONTINUE; }
+static void wall_look(void) { char p[300]; if (WALL_FAIL) { WALL_KEY[0] = 0; for (int k = 0; k < NMON; k++) MON[k].wkey[0] = 0; wall_make(); mon_walls_queue(); } else if (wall_own(p, sizeof p)) poll_now(&WALL_P, ask_wall); }
 /* 1.6.4 (Part 23, item 8, share164.js shareSetLive164): GET share/served, what the tray's note shows; never starts sharing */
 static void shr_load(void)
 {
@@ -4887,7 +4938,7 @@ static gboolean tick_settings(gpointer d)
 {
 	(void)d; JV *v = jget("/api/desktop/settings"); if (!v) return G_SOURCE_CONTINUE;
 	double g = jnum(v, "gen", 0); char a[80] = ""; jstr(v, "acct", a, sizeof a); int notes = (int)jnum(v, "notes", 0), wp = jbool(v, "wallpaper"); jfree(v);
-	if (g != S.gen || strcmp(a, S.acct) || notes != S.notes || (WALL_MISS && wp != S.wallpaper)) { int newg = g != S.gen; settings_load(); if (newg) apps_load(); }
+	if (g != S.gen || strcmp(a, S.acct) || notes != S.notes || (WALL_MISS && wp != S.wallpaper)) { int newg = g != S.gen; settings_load(); if (newg) apps_look(); }
 	return G_SOURCE_CONTINUE;
 }
 static gboolean ask_settings(gpointer d) { (void)d; static Poll P; return poll_go(&P, ask_settings, tick_settings, "GET", "/api/desktop/settings", NULL); }
@@ -5280,7 +5331,7 @@ static void openwith_ask(const char *file, const char *ext, const char *apps_jso
 		snprintf(p->k, sizeof p->k, "%s", jat(o, 0)->s ? jat(o, 0)->s : ""); snprintf(p->name, sizeof p->name, "%s", jat(o, 1)->s ? jat(o, 1)->s : ""); snprintf(p->icon, sizeof p->icon, "%s", jat(o, 2)->s ? jat(o, 2)->s : ""); NDGAPPS++; }
 	jfree(v); if (NDGAPPS) dg_open(DLG_OPENWITH);
 }
-static gboolean apps_reload(gpointer d) { (void)d; apps_load(); return G_SOURCE_REMOVE; }
+static gboolean apps_reload(gpointer d) { (void)d; apps_look(); return G_SOURCE_REMOVE; }
 /* a page's answer to what the shell asked it to do (oneapp59.js oaFin) */
 static void xd_done(JSCValue *v);   /* (1.6.1 Part 13: a drop's page finished, below) */
 static void page_done(JSCValue *v)
@@ -5289,7 +5340,7 @@ static void page_done(JSCValue *v)
 	jsstr(v, "isnew", isnew, sizeof isnew);
 	jsstr(v, "err", err, sizeof err); jsstr(v, "ask", ask, sizeof ask); jsstr(v, "file", file, sizeof file); jsstr(v, "name", name, sizeof name); jsstr(v, "ext", ext, sizeof ext); jsstr(v, "ok", ok, sizeof ok);
 	JSCValue *ap = jsc_value_object_get_property(v, "apps"); if (ap && jsc_value_is_string(ap)) apps = jsc_value_to_string(ap); if (ap) g_object_unref(ap);
-	apps_load();   /* (the page gave its catalogue again: the desktop's files as they are now) */
+	apps_again();   /* (the page gave its catalogue again: the desktop's files as they are now) */
 	{ char xd[4] = ""; jsstr(v, "xd", xd, sizeof xd); if (xd[0]) xd_done(v); }
 	if (DGK == DLG_RENAME && DGBUSY) { DGBUSY = 0; if (err[0]) { snprintf(DGMSG, sizeof DGMSG, "%s", err); gtk_widget_queue_draw(DGAREA); } else dg_close(); }
 	if (!strcmp(ask, "rename")) rename_ask(file, name, isnew);
@@ -5461,7 +5512,7 @@ static void di_xy(const DIcon *d, int *x, int *y) { *x = desk_left() + (int)lrou
 /* ---- 1.6.3 (Part 29, item 7) the icons' workspaces, as the page's (ws163.js WSX.ic, kept as bd163wsic:ID {"CELL": N}): an icon dragged
    into a workspace shows only there (the main monitor's workspace), the others in every one; a closed workspace's go back to every
    one. Read and kept through rudolfd's copy of the page's storage (lsync), where the page reads them too */
-static GHashTable *WSIC; static char WSIC_FOR[80]; static gint64 WSIC_SAVED_T;
+static GHashTable *WSIC; static char WSIC_FOR[80]; static gint64 WSIC_SAVED_T; static char *WSIC_TXT;   /* (WSIC_TXT: what rudolfd said of them last) */
 static int wsic_n(const char *cell) { int n = WSIC && cell ? GPOINTER_TO_INT(g_hash_table_lookup(WSIC, cell)) : 0; return n >= 1 && n <= NWS && ws_isopen(n) ? n : 0; }
 static int wsic_shown(void) { return NMON > 1 ? MON[0].ws : WSC; }
 static int di_off(int i) { if (i < 0 || i >= NDI || !WSIC || !g_hash_table_size(WSIC)) return 0; int n = wsic_n(DI[i].cell); return n && n != wsic_shown(); }
@@ -5470,10 +5521,20 @@ static void wsic_load(int force)
 	if (!USER_ID[0] || !id_ok(USER_ID)) { if (WSIC) g_hash_table_remove_all(WSIC); WSIC_FOR[0] = 0; return; }
 	if (!force && !strcmp(WSIC_FOR, USER_ID)) return; if (g_get_monotonic_time() - WSIC_SAVED_T < 8000000 && !strcmp(WSIC_FOR, USER_ID)) return;
 	if (!WSIC) WSIC = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL); g_hash_table_remove_all(WSIC); snprintf(WSIC_FOR, sizeof WSIC_FOR, "%s", USER_ID);
-	char p[160]; snprintf(p, sizeof p, "/api/lsync?key=bd163wsic%%3A%s", USER_ID); JV *r = jget(p), *v = jprop(r, "v"), *o = v && v->t == 3 && v->s[0] == '{' ? jparse(v->s) : NULL;
+	char p[160]; snprintf(p, sizeof p, "/api/lsync?key=bd163wsic%%3A%s", USER_ID); int c = 0; char *t = http_text(p, &c); JV *r = c == 200 ? jparse(t) : NULL; g_free(t); JV *v = jprop(r, "v"), *o = v && v->t == 3 && v->s[0] == '{' ? jparse(v->s) : NULL;
 	for (int i = 0; o && o->t == 5 && i < o->len && i < 256; i++) { JV *x = o->v[i]; int n = x && x->t == 2 ? (int)x->n : 0; if (n >= 1 && n <= WS_MAX && o->k[i][0] && strlen(o->k[i]) < 96) g_hash_table_insert(WSIC, g_strdup(o->k[i]), GINT_TO_POINTER(n)); }
-	jfree(o); jfree(r);
+	g_free(WSIC_TXT); WSIC_TXT = g_strdup(v && v->t == 3 ? v->s : ""); jfree(o); jfree(r);
 }
+/* 1.6.5 (Part 6, item 3): asked at each change of the settings, which is whenever a program saves anything, and the drawing thread waited for the answer. Once this account's are known they are
+   asked for off that thread (poll_go), and the icons laid out again only when they are other ones. 0: not known yet, to be read at once */
+static gboolean wsic_in(gpointer d)
+{
+	(void)d; char p[160]; snprintf(p, sizeof p, "/api/lsync?key=bd163wsic%%3A%s", USER_ID); JV *r = jget(p), *v = jprop(r, "v"); int same = !r || !strcmp(v && v->t == 3 ? v->s : "", WSIC_TXT ? WSIC_TXT : ""); jfree(r);
+	if (!same) { wsic_load(1); di_layout(); if (DESKAREA) desk_dirty(); state_write(); } return G_SOURCE_CONTINUE;
+}
+static Poll WSIC_P;
+static gboolean ask_wsic(gpointer d) { (void)d; static char p[160]; if (!USER_ID[0] || !id_ok(USER_ID)) return G_SOURCE_CONTINUE; snprintf(p, sizeof p, "/api/lsync?key=bd163wsic%%3A%s", USER_ID); return poll_go(&WSIC_P, ask_wsic, wsic_in, "GET", p, NULL); }
+static int wsic_look(void) { if (!USER_ID[0] || strcmp(WSIC_FOR, USER_ID)) return 0; poll_now(&WSIC_P, ask_wsic); return 1; }
 static void wsic_save(void)
 {
 	if (!USER_ID[0] || !id_ok(USER_ID) || !WSIC) return; WSIC_SAVED_T = g_get_monotonic_time();
@@ -5580,7 +5641,7 @@ static void desk_quick(JSCValue *v)
 	JV *cat = jparse(js); g_free(js); if (!cat) return;
 	char acct[80] = ""; jstr(cat, "acct", acct, sizeof acct); double dt = jnum(cat, "dt", 0);
 	if (strcmp(acct, USER_ID) || dt < DI_T || !jprop(cat, "desk")) { jfree(cat); return; }
-	DI_T = dt; di_load(cat); jfree(cat); if (DESKAREA) desk_dirty();
+	DI_T = dt; di_load(cat); jfree(cat); g_free(APPS_TXT); APPS_TXT = NULL; if (DESKAREA) desk_dirty();   /* (1.6.5: the next catalogue is looked at whole, also when it is the one from before) */
 	if (ICONS_SINCE && di_shown()) { fprintf(stderr, "rudolf-native: the desktop's icons shown %.1f s after the sign-in (%d icons, at once)\n", (g_get_monotonic_time() - ICONS_SINCE) / 1e6, di_n()); ICONS_SINCE = 0; }
 	state_write();
 }
@@ -11725,6 +11786,7 @@ static void state_write(void)
 		if (c->ontop) g_string_append_printf(s, "clienttop %lx\n", (unsigned long)c->w);   /* (Always on top: the title bars' test) */
 		if (c->hidden) g_string_append_printf(s, "clienthidden %lx\n", (unsigned long)c->w);   /* (1.6.0: out of sight, as the portal's page between its dialogs) */
 		if (c->app && c->app->win && c->app->view && GTK_IS_WIDGET(c->app->view)) { GtkAllocation al; gtk_widget_get_allocation(c->app->view, &al); g_string_append_printf(s, "view %lx %d %d\n", (unsigned long)c->w, al.width, al.height); } }   /* (the page's own size: its window's) */
+	g_string_append_printf(s, "made %d %d\n", WALL_N, APPS_N);   /* (1.6.5: how often the wallpaper was made and a new catalogue used) */
 	g_string_append_printf(s, "wm %d\nicons %u %s\n", WM_OK, ICONS ? g_hash_table_size(ICONS) : 0, VER[0] ? VER : "-");
 	if (WSIC) { GHashTableIter it; gpointer k, v; g_hash_table_iter_init(&it, WSIC); while (g_hash_table_iter_next(&it, &k, &v)) if (wsic_n(k)) g_string_append_printf(s, "diws %d %s\n", GPOINTER_TO_INT(v), (char *)k); }   /* (1.6.3 Part 29: the icons' workspaces) */
 	for (int i = 0; di_shown() && i < NDI; i++) if (!di_off(i) && WSIC && g_hash_table_size(WSIC)) g_string_append_printf(s, "dicell %d %d %s\n", DI[i].c, DI[i].r, DI[i].cell);   /* (1.6.3 Part 29: the icons shown, by the page's key, while some are a workspace's) */

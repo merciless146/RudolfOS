@@ -7,6 +7,7 @@ name: Input delay
 #     And poll165_t.sh (Part 6, item 4): nothing waits when rudolfd is slow, or not there; once165_t.sh, its second half: the pop-ups;
 #     and first165_t.sh and deskprio57_t.sh (item 6): the desktop before background work, on the runner's own kernel;
 #   - drag: drag165_t.sh (Part 6, item 3): the windows' shadows the same points as made anew each time, there while a window is dragged, and what a step costs; then main's rudolf-native beside this one;
+#     and again165_t.sh: the wallpaper, the apps' pictures and the icons made again only when they are other ones;
 #   - rt (only when started by hand with part "rt"): the compositor real-time against as it is, with the processors taken (item 6; measured and left out);
 #   - late: with the compositor (Part 6, item 2): late165_t.sh, when it paints; then main's rudolf-native and this one in turns with it on, on a screen refreshed 59.94 times a
 #     second (Xorg's dummy driver with fixtures/vbldrv.c) and on Xvfb, and this one without it;
@@ -20,10 +21,10 @@ on:
       part: {description: 'rt: only the compositor real-time against as it is (about an hour)', type: choice, options: [all, rt], default: all}
   push:
     branches: ['lag165-*']
-    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/drag165_t.sh', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/drag165_t.sh', 'iso/qt/host/again165_t.sh', 'iso/qt/host/fixtures/loophold.c', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/drag165_t.sh', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/drag165_t.sh', 'iso/qt/host/again165_t.sh', 'iso/qt/host/fixtures/loophold.c', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -99,9 +100,15 @@ jobs:
           gcc -O2 -w -o native-main mainsrc/iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; rm -rf mainsrc
           DRAG165_OLD=$PWD/native-main DRAG165_OUT=$PWD/drag-main.num sh iso/qt/host/drag165_t.sh | tee drag-main.txt || true   # (once merged, main is this: its last two checks have nothing to gain then)
           { echo '### ...and main ("each")'; echo '```'; cat drag-main.num; echo '```'; } >> $GITHUB_STEP_SUMMARY
+      - name: The wallpaper, the pictures and the icons made again only when they are other ones (again165_t.sh)
+        if: always()
+        run: |
+          AGAIN165_OUT=$PWD/again.num AGAIN165_KEEP=$PWD/againpics sh iso/qt/host/again165_t.sh | tee again.txt
+          { echo '### While a program saves something each second ("each": all of it made anew each time, as before)'; echo '```'; cat again.num; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          grep -q '^5/5$' again.txt
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: lag165-drag, retention-days: 30, path: "drag*.txt\ndrag*.num\ndragpics/*.png"}
+        with: {name: lag165-drag, retention-days: 30, path: "drag*.txt\ndrag*.num\ndragpics/*.png\nagain.*\nagainpics/*.png"}
   rt:
     if: github.event.action != 'closed' && github.event_name == 'workflow_dispatch' && inputs.part == 'rt'
     runs-on: ubuntu-24.04
