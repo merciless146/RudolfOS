@@ -10071,7 +10071,7 @@ static void sc_shotsel(void) { sc_page("shotsel"); }
 static void sc_shot(void) { app_open_ex("do-short", NULL, "&id=shot", 1); }   /* (the whole screen, rudolfd's screenshot, kept as the page keeps it) */
 /* (shell25.js's order; F11, the page's own full screen, is not the shell's: on Native the window in front keeps it) */
 static const Sc SC[] = {
-	{"files", "Meta+E", sc_files}, {"desktop", "Meta+D", sc_desktop}, {"run", "Meta+R", sc_run}, {"lock", "Meta+L", sc_lock}, {"settings", "Meta+I", sc_settings},
+	{"files", "Meta+E", sc_files}, {"desktop", "Meta+D", sc_desktop}, {"minall", "Meta+M", sc_desktop}, {"run", "Meta+R", sc_run}, {"lock", "Meta+L", sc_lock}, {"settings", "Meta+I", sc_settings},
 	{"start", "Ctrl+Escape", sc_start}, {"overview", "Meta+Tab", ov_toggle}, {"close", "Alt+F4", sc_close}, {"max", "Meta+ArrowUp", sc_max}, {"min", "Meta+ArrowDown", sc_min},
 	{"wsl", "Ctrl+Alt+ArrowLeft", sc_wsl}, {"wsr", "Ctrl+Alt+ArrowRight", sc_wsr}, {"wsml", "Ctrl+Alt+Shift+ArrowLeft", sc_wsml}, {"wsmr", "Ctrl+Alt+Shift+ArrowRight", sc_wsmr}, {"wspv", "Meta+Shift+W", wsa_toggle},
 	{"notif", "Meta+N", sc_notif}, {"quick", "Meta+A", sc_quick}, {"help", "F1", sc_help},

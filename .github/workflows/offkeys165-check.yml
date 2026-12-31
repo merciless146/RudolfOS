@@ -1,0 +1,28 @@
+name: The office apps' keys (1.6.5)
+# Word's, Excel's and PowerPoint's keys in WordPro, SpreadsheetPro and PresentPro, and Super+M (docs/plan-1.6.5.md Part 25): on the page in
+# Chromium (offkeys165_t.js) and on the native desktop with an X keyboard (offkeys165_t.sh). Publishes nothing, no secrets.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['desktop/base_v24.html', 'desktop/spro45.js', 'desktop/ppro45.js', 'desktop/keys56.js', 'desktop/shell25.js', 'iso/qt/shell2/offkeys165_t.js', 'iso/qt/host/offkeys165_t.sh', '.github/workflows/offkeys165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  keys:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
+    steps:
+      - uses: actions/checkout@v5
+      - name: what the tests need
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb xdotool libwebkit2gtk-4.1-dev python3-cryptography libgles2 libglx-mesa0
+          npm i --no-save playwright && npx playwright install --with-deps chromium
+      - run: node iso/qt/shell2/offkeys165_t.js
+      - run: |
+          sh iso/qt/host/offkeys165_t.sh | tee native.txt
+          ! grep -q '^SKIP' native.txt && tail -1 native.txt | grep -q '^6/6 passed'

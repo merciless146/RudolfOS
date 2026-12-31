@@ -2591,6 +2591,35 @@ Vivobook and the Dell, two monitors, a touch screen.
 - **Tiles without a mouse** (Super+Left and Super+Right, "Tile" in the window's menu): "No, but possibly later". Not built in this part; the two shortcuts are left free for it.
 - **Left out:** offering other windows for the free half, and resizing two tiles together by the line between them.
 
+### Part 25. The keys of Word, Excel, PowerPoint and Windows (the owner's keyboard mat, 2026-12-31: "Are each of these keyboard shortcuts included in the OfficePro applications and in Rudolf, or at least the closest equivalent therein?"; then "Follow the suggestion and make the necessary fixes.")
+All three engines: the three office apps are the page's on each. Every key of the mat was pressed on the built page of main f618f736, in Chromium: of Word's 22
+WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentPro had 15, of Windows' 12 the desktop had 9.
+
+**Built, what needed only the key** (2026-12-31, `keys165-mat`):
+1. **WordPro:** Ctrl+U (a fault: `keys56.js` stopped it and nothing else took it), Ctrl+E, L, R and J, Ctrl+1, 5 and 2, Ctrl+Alt+V.
+2. **SpreadsheetPro:** Ctrl+PageUp and PageDown, Shift+F2, Shift+F3, Ctrl+F3, F5, Shift+F5, Shift+F11, F12 and Alt+F2, Alt+O H R, Ctrl+9 and Ctrl+0,
+   Ctrl+Shift+L, Ctrl+Shift+# and ~, Ctrl+Alt+V.
+3. **PresentPro:** Ctrl+] and Ctrl+[, Ctrl+J, and the alignments while text is typed.
+4. **All three:** Ctrl+W, which asks about changes.
+5. **The desktop:** Super+M, in Settings' list of shortcuts and on Native.
+
+**To be built, each a feature first, a pull request each, in this order:**
+6. **PresentPro's Find and Replace** (Ctrl+F, Ctrl+H): in every slide's text, tables and notes; one undo for Replace all.
+7. **PresentPro's links** (Ctrl+K): words or an object, to a web address, an e-mail address or a slide; opened in the show; kept in .PPTX both ways, by the rules SpreadsheetPro's links have (which addresses are allowed, asked about, refused).
+8. **PresentPro's formatting copied and pasted** (Ctrl+Shift+C, Ctrl+Shift+V; today Ctrl+Shift+C copies the object) **and a font window** (Ctrl+T).
+9. **SpreadsheetPro's tables** (Ctrl+T): a range with a heading row, stripes and a filter, growing with what is typed under it, kept in .XLSX (the names of its columns in formulas may be a second step).
+10. **SpreadsheetPro's Quick Fill** (Ctrl+E): the rest of a column filled after the example of a cell or two, by rules worked out on this computer; it shows what it will write before it does.
+11. **The last action again** (F4 in SpreadsheetPro while no cell is typed; Ctrl+Y where there is nothing to redo, in all three).
+12. **Spelling in SpreadsheetPro** (F7), with what WordPro uses. Nothing leaves the computer.
+13. **Between open workbooks** (Ctrl+Tab; today it goes to the last column), on Native too, where each window is a program's own.
+14. **WordPro's window split in two** (Ctrl+Alt+S, Alt+Shift+C): two places of one document, both to be written in. The largest of these: last.
+15. **Super+F: a search of all files from anywhere** (today Super+E, then Ctrl+F). Only once it is said which places it looks in, and that it starts nothing that works while nobody searches.
+
+**Left as they are:** Super+Space, not Ctrl+Shift, for the keyboard's language (Ctrl+Shift begins many of the keys above). F11: the desktop in Chromium mode, the window's own on Native.
+The native office programs (`iso/sys/apps/wordpro.c`, `sheetpro.c`, `presentpro.c`) are not in use yet: each takes these keys before it is.
+
+**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard. Each later item adds its key there, and its file formats' round trip to its app's own test.
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner
@@ -2642,6 +2671,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 14a. **Part 18**: File Explorer's order and getting around: tasks FX (4, 5, 3, 2, 6), FH (1), A2 (4b) and FT (7 to 10), running since 2026-12-26 beside the rest.
 14b. **Part 23**: Blitzen and HTML, Rust, Blood and Rattle: items 1, 2, 3 and 4 beside Part 16's item 4 (both change Blitzen: one task after the other, not at once); 5 and 6 after them, each only if its project still stands as written.
 14c. **Part 24**: workspace previews held open, the taskbar's tabs, tiles: (a) to (d) in its own order, beside the rest; (c) on Native after Part 6's #1674.
+14d. **Part 25**: the office apps' keys: 1 to 5 built; 6 to 15 in its own order, beside the rest. SpreadsheetPro's (9 to 13) after Part 17.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to

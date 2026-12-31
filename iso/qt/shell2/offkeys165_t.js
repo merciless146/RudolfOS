@@ -1,0 +1,57 @@
+// 1.6.5 (docs/plan-1.6.5.md Part 25): Word's, Excel's and PowerPoint's keys in WordPro, SpreadsheetPro and PresentPro, and Super+M: pressed
+// as a person presses them, on the built page. Ctrl+U in WordPro did nothing (keys56.js stops Chromium's own); Super+E and Super+L stay the
+// desktop's; a cell or a text being typed keeps its own keys.
+// node offkeys165_t.js [CHROME]   (build iso/www/index.html first)
+const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
+const WWW = path.join(__dirname, '../../../iso/www'), PORT = 8656, R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : ' - ' + JSON.stringify(d).slice(0, 400))) };
+const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.split('?')[0]); if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'}); return s.end(fs.readFileSync(path.join(WWW, 'index.html'))) }
+  const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
+  s.writeHead(200, {'content-type': u.endsWith('.js') ? 'text/javascript' : 'application/octet-stream'}); fs.createReadStream(f).pipe(s) }).listen(PORT, '127.0.0.1');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await chromium.launch({executablePath: process.argv[2] || undefined}); const ctx = await b.newContext({viewport: {width: 1280, height: 760}, permissions: ['clipboard-read', 'clipboard-write']});
+  const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto(`http://127.0.0.1:${PORT}/`);
+  await p.waitForFunction(() => typeof lazyApp == 'function' && typeof launch == 'function', null, {timeout: 30000}); await p.evaluate("Promise.all([lazyApp('sheet'),lazyApp('deck')])");
+  await p.evaluate("(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});wins.slice().forEach(w=>{w.__force=1;w.close()});USER=USER||ACCTS[0];USER.r='admin';const h=homePath();let n=fs;for(const x of h){if(!n[x])n[x]={};n=n[x]}return 1})()");
+  const q = s => p.evaluate(s), K = async (...k) => { for (const x of k) await p.keyboard.press(x); await wait(120) };
+  const dlg = () => q("[...KW.el.querySelectorAll('.wp-dlg h3')].map(x=>x.textContent).join()"), esc = async () => { await K('Escape'); if (await dlg()) await q("KW.el.querySelectorAll('.wp-dlg').forEach(x=>x.remove())") };
+  // ---- WordPro
+  await q("launch('wordpro');1"); await wait(700); await q('window.KW=wins.at(-1);1'); await p.click('.wp-ed'); await p.keyboard.type('Hello deer'); await K('Control+a');
+  const st = c => q(`document.queryCommandState('${c}')`), lh = () => q("KW.el.querySelector('.wp-ed p,.wp-ed div').style.lineHeight");
+  await K('Control+u'); const u1 = await st('underline'); await K('Control+u'); ok('1. WordPro: Ctrl+U underlines, and takes it away', u1 && !await st('underline'), u1);
+  await K('Control+b'); ok('...Ctrl+B still bold', await st('bold'));
+  const al = []; for (const [k, c] of [['e', 'justifyCenter'], ['r', 'justifyRight'], ['j', 'justifyFull'], ['l', 'justifyLeft']]) { await K('Control+' + k); al.push(await st(c)) } ok('2. Ctrl+E, R, J, L: centre, right, justify, left', al.every(Boolean), al);
+  const ls = []; for (const k of ['2', '5', '1']) { await K('Control+' + k); ls.push(await lh()) } ok('3. Ctrl+2, 5, 1: double, 1.5, single line spacing', ls.join() == '2,1.5,1', ls);
+  await q("navigator.clipboard.write([new ClipboardItem({'text/html':new Blob(['<b>Bold words</b>'],{type:'text/html'}),'text/plain':new Blob(['Bold words'],{type:'text/plain'})})])");
+  await q("KW.el.querySelector('.wp-ed').focus();document.execCommand('selectAll');document.execCommand('removeFormat');1"); await K('Control+Alt+v'); ok('4. Ctrl+Alt+V: Paste special', await dlg() == 'Paste special', await dlg());
+  await q("KW.el.querySelector('.wp-dlg .pk').value='t';[...KW.el.querySelectorAll('.wp-dlg button')].at(-1).click();1"); await wait(400); let h = await q("KW.el.querySelector('.wp-ed').innerHTML"); ok('...the words alone', /Bold words/.test(h) && !/<b>|<strong>|bold/.test(h), h);
+  await K('Control+a', 'Control+Alt+v'); await q("[...KW.el.querySelectorAll('.wp-dlg button')].at(-1).click();1"); await wait(400); h = await q("KW.el.querySelector('.wp-ed').innerHTML"); ok('...with its formatting', /<(b|strong)>Bold words/.test(h) || /bold/.test(h), h);
+  await K('Control+w'); ok('5. Ctrl+W on a changed document asks first', /WordPro/.test(await dlg()) && await q('wins.includes(KW)'), await dlg()); await K('Control+w'); ok('...and once', (await dlg()).split(',').length == 1, await dlg());
+  await q("[...KW.el.querySelectorAll('.wp-dlg button')].find(x=>/Don/.test(x.textContent)).click();1"); await wait(300); ok("...Don't save: closed", !await q('wins.includes(KW)'));
+  // ---- SpreadsheetPro
+  await q('window.KW=sheetApp();1'); await wait(700); const F = "KW.el.querySelector('.sp-sc').focus();1", S = s => q('KW.sp.' + s), sel = async a => { await q(`KW.sp.select('${a}');${F}`) };
+  await q("[['A1','Name'],['B1','Qty'],['A2','x'],['B2','2'],['A3','y'],['B3','46387']].forEach(([a,t])=>KW.sp.type(a,t));KW.sp.addSheet();KW.sp.addSheet();KW.sp.book.sheets[1].hidden=true;KW.sp.showSheet(0);1"); const act = () => S('sheet.name'), n = await S('book.sheets.map(s=>s.name)');
+  await sel('B2'); await K('Control+PageDown'); const a1 = await act(); await K('Control+PageDown'); const a2 = await act(); await K('Control+PageUp'); ok('6. SpreadsheetPro: Ctrl+PageDown and PageUp go to the next sheet shown and back (a hidden one passed over, the last stays)', a1 == n[2] && a2 == n[2] && await act() == n[0], [n, a1, a2, await act()]);
+  await sel('B2'); await K('PageDown'); ok('...PageDown alone still goes down', await S('sel.r') > 5); await sel('B2');
+  for (const [k, t] of [['Shift+F2', /^Comment on B2/], ['Shift+F3', /^Insert function/], ['Control+F3', /[Nn]ames/], ['Control+Alt+v', /^Paste special/], ['F12', /^Save as/i], ['Alt+F2', /^Save as/i]]) { await sel('B2'); await K(k); await wait(150); const d = await dlg() || await q("[...document.querySelectorAll('.rmodal,.wp-dlg')].map(x=>x.textContent.trim()).join()"); ok(`7. ${k}: ${d.slice(0, 20) || 'its window'}`, t.test(d) && !await S('editing'), d); await esc(); await q("document.querySelectorAll('.rmodal').forEach(x=>x.remove());1") }
+  await sel('B2'); await K('F5'); const d5 = await q("document.body.innerText.includes('Cell, range or name')"); await esc(); await sel('B2'); await K('Shift+F5'); const d6 = await dlg(); await esc(); ok('...F5 goes to a cell, Shift+F5 finds', d5 && d6 == 'Find', [d5, d6]);
+  await sel('B2'); await K('F2'); ok('...F2 alone still edits the cell', await S('editing')); await K('Control+9'); ok('...a cell being typed keeps its keys (Ctrl+9 hides nothing)', await S('editing') && !(await S('sheet.hid'))[1]); await K('Escape');
+  await sel('B2'); await K('Control+9'); const h1 = await S('sheet.hid'); await sel('C1'); await K('Control+0'); const h2 = await S('sheet.hc'); ok('8. Ctrl+9 hides the row, Ctrl+0 the column', h1[1] == 1 && h2[2] == 1, [h1, h2]); await K('Control+z', 'Control+z'); ok('...undone with Ctrl+Z', !(await S('sheet.hid'))[1] && !(await S('sheet.hc'))[2]);
+  await sel('A1'); await K('Control+Shift+l'); const f1 = await S('sheet.filter'); await K('Control+Shift+l'); ok('9. Ctrl+Shift+L: the filter on, and off', !!f1 && !await S('sheet.filter'));
+  await sel('B3'); await K('Control+Shift+#'); const t1 = await S("text('B3')"); await K('Control+Shift+~'); ok('10. Ctrl+Shift+# shows a date, Ctrl+Shift+~ the plain number', t1 == '2026-12-31' && await S("text('B3')") == '46387', [t1, await S("text('B3')")]);
+  await sel('A1'); await K('Shift+F11'); ok('11. Shift+F11: a new sheet', await S('book.sheets.length') == 4 && await act() != n[0]); await q(F); await K('Alt+o', 'h', 'r'); await wait(200); ok('...Alt+O, H, R asks its new name', await q("document.body.innerText.includes('Rename sheet')") && !await S('editing')); await esc();
+  await q("document.querySelectorAll('.rmodal,.wp-dlg').forEach(x=>x.remove());" + F); await K('Alt+o', 'x'); ok('...another letter after Alt+O is typed as itself', await S('editing') && /x$/.test(await q('KW.sp.editor().value'))); await K('Escape');
+  await q('KW.sp.showSheet(0);1'); await sel('A2'); await K('Control+c'); await sel('D2'); await K('Control+Alt+v'); await q("KW.el.querySelector('.wp-dlg .pk').value='values';[...KW.el.querySelectorAll('.wp-dlg button')].at(-1).click();1"); await wait(300); ok('12. Paste special puts the values in', await S("value('D2')") == 'x', await S("value('D2')"));
+  await q(F); await K('Control+w'); await wait(200); ok('13. Ctrl+W asks about the changes', await q('wins.includes(KW)') && !!(await dlg() || await q("document.querySelector('.rmodal')&&1")), await dlg()); await q('KW.__force=1;KW.close();1');
+  // ---- PresentPro
+  await q('window.KW=deckApp();1'); await wait(700); await q("KW.pp.change('t',()=>{KW.pp.deck.slides[0].objs[0].html='<p>Deer talk here</p>'});1"); const o0 = () => q("(()=>{const o=KW.pp.deck.slides[0].objs[0];return{a:o.align,fs:o.fs,h:o.html}})()");
+  await p.focus('.pp-stw,.pp-wrap,.pp-stage').catch(() => 0); await q("[...KW.el.querySelectorAll('[tabindex]')].find(x=>x.contains(KW.pp.stage())).focus();1"); await K('Tab'); const z = await o0(); await K('Control+]'); const z1 = await o0(); await K('Control+[', 'Control+['); const z2 = await o0(); ok('14. PresentPro: Ctrl+] and Ctrl+[: the next size up, and down', z1.fs > z.fs && z2.fs < z.fs, [z, z1, z2]);
+  await K('Control+j'); ok('...Ctrl+J justifies', (await o0()).a == 'justify', await o0());
+  await K('F2', 'Control+a', 'Control+r'); const e1 = await o0(); await K('Control+]'); const e2 = await o0(); await K('Control+]'); const e3 = await o0(); const px = h => +(/font-size:\s*([\d.]+)px/.exec(h) || [])[1] || 0; ok('15. while typing: Ctrl+R aligns, Ctrl+] twice makes the words two sizes larger', /right/.test(e1.h) && px(e2.h) > z2.fs && px(e3.h) > px(e2.h), [e1, e2, e3]);
+  await K('End', 'Control+['); await p.keyboard.type('!'); await wait(500); const e4 = await o0(); ok('...at the caret: the word alone, and the next letter does not take its place', /here/.test(e4.h) && /!/.test(e4.h), e4); await K('Escape');
+  await K('Control+w'); await wait(200); ok('16. Ctrl+W asks about the changes', await q('wins.includes(KW)')); await q('KW.__force=1;KW.close();1');
+  // ---- the desktop
+  await q("launch('notepad');launch('calc');1"); await wait(800); await K('Meta+m'); ok('17. Super+M minimizes every window', await q('wins.length==2&&wins.every(w=>w.min)')); await q("window.KW=null;wins.slice().forEach(w=>w.close());launch('wordpro');1"); await wait(700); await q('window.KW=wins.at(-1);1'); await p.click('.wp-ed'); await p.keyboard.type('a');
+  const w0 = await q('wins.length'); await K('Meta+e'); await wait(500); ok('18. Super+E in WordPro still opens File Explorer and centres nothing', await q('wins.length') == w0 + 1 && !/center/.test(await q("KW.el.querySelector('.wp-ed').innerHTML")));
+  ok('19. no page error', !errs.length, errs); console.log(`${R.filter(Boolean).length}/${R.length} passed`); await b.close(); srv.close(); process.exit(R.every(Boolean) ? 0 : 1);
+})().catch(e => { console.log('FAIL ' + e.stack); process.exit(1) });
