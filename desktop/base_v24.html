@@ -2542,11 +2542,12 @@ function setSysDate(str){const t=ymd(new Date()),m=/^(\d{4})-(\d{2})-(\d{2})$/.e
 const isoOf=p=>`${p.y}-${p.m}-${p.d}`;
 /* ---------- security store ---------- */
 const SECDEF={fw:{on:true,mode:'open',block:[],trust:['wikipedia.org','wikimedia.org','wikidata.org','wiktionary.org','openstreetmap.org','archive.org']},av:{on:true,act:'quarantine'},pol:{unk:false,scripts:false}};
-let SECC=(()=>{const v=ld('bd95sec',{});return{fw:{...SECDEF.fw,...(v.fw||{})},av:{...SECDEF.av,...(v.av||{})},pol:{...SECDEF.pol,...(v.pol||{})}}})();
+const secOf=v=>({fw:{...SECDEF.fw,...(v.fw||{})},av:{...SECDEF.av,...(v.av||{})},pol:{...SECDEF.pol,...(v.pol||{})}});
+let SECC=secOf(ld('bd95sec',{})||{});
 let SECW=cln(SECC);
 const SLOG=ld('bd95seclog',{fw:[],av:[],sys:[],scan:null});['fw','av','sys'].forEach(k=>{if(!Array.isArray(SLOG[k]))SLOG[k]=[]});
 let QUAR=ld('bd95quar',[]),DLS=ld('bd95dl',[]);
-const saveSec=()=>svj('bd95sec',SECC),saveLog=()=>svj('bd95seclog',SLOG),saveQ=()=>svj('bd95quar',QUAR),saveDl=()=>svj('bd95dl',DLS);
+const saveSec=()=>{svj('bd95sec',SECC);if(window.__secSaved)__secSaved()},saveLog=()=>svj('bd95seclog',SLOG),saveQ=()=>svj('bd95quar',QUAR),saveDl=()=>svj('bd95dl',DLS);
 function logEvt(k,m){if(!m)return;SLOG[k].push({t:Date.now(),m});if(SLOG[k].length>100)SLOG[k].splice(0,SLOG[k].length-100);saveLog()}
 const AVDEF_VER='2026.10.10';
 /* ---------- firewall ---------- */
