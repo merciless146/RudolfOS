@@ -4285,24 +4285,57 @@ static void pwr_geom(cairo_t *cr, double *bx, double *by, double *bw, double *bh
 /* the dialog's rows once more when the answer brings another system, or takes it away: the button with the focus keeps it, and the buttons'
    places go with the rows at once (a click is never taken for the button that was there before) */
 static Poll PWR_P = {.own = 1};
+/* 1.6.5 (the owner's Asus, 2026-12-31: Restart into Windows worked only when signed in): at the sign-in or lock screen the page's steps
+   (do-pwr) have no window to show themselves in, so the dialog asks itself, as the page's elevate box (core25.js .rmbox, its places
+   measured): the administrator (the arrows or a click: the next one), the password as *s, Cancel and Allow. rudolfd checks the password
+   and asks the firmware in one request (bootmenu/once), then the computer restarts. The password is wiped when the box goes. */
+static int PA_ON, PA_WHO, PA_F, PA_BUSY, PA_H = -1; static guint PA_GEN; static char PA_PW[256], PA_MSG[300], PA_N[16], PA_WHY[330]; static double PAB[4][4];   /* PA_F: 0 the account, 1 the password, 2 Cancel, 3 Allow */
+static GtkIMContext *PAIM; static int PA_CAR; static guint PA_CAR_T;
+static void json_esc(GString *s, const char *v); static void pwr_close(void); static char SN_NAME[128];
 static gboolean pwr_in(gpointer d)
 {
-	(void)d; char was[340]; snprintf(was, sizeof was, "%s|%s", PWRWN, PWRWL); pwr_sys(); char now[340]; snprintf(now, sizeof now, "%s|%s", PWRWN, PWRWL);
+	(void)d; if (PA_ON) return G_SOURCE_CONTINUE; char was[340]; snprintf(was, sizeof was, "%s|%s", PWRWN, PWRWL); pwr_sys(); char now[340]; snprintf(now, sizeof now, "%s|%s", PWRWN, PWRWL);
 	if (!strcmp(was, now) || !PWR || !gtk_widget_get_visible(PWR)) return G_SOURCE_CONTINUE;
 	const char *k = PWRF >= 0 && PWRF < NPWR ? PWRK[PWRF] : "poweroff"; pwr_rows(); PWRF = 0; for (int i = 0; i < NPWR; i++) if (!strcmp(PWRK[i], k)) PWRF = i;
 	PWRH = -1; cairo_surface_t *t = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 4, 4); cairo_t *c = cairo_create(t); double bx, by, bw, bh; pwr_geom(c, &bx, &by, &bw, &bh); cairo_destroy(c); cairo_surface_destroy(t);
 	gtk_widget_queue_draw(PWRA); state_write(); return G_SOURCE_CONTINUE;
 }
 static gboolean ask_pwr(gpointer d) { (void)d; return poll_go(&PWR_P, ask_pwr, pwr_in, "GET", "/api/bootmenu", NULL); }
+static void pwr_box(cairo_t *cr, double bx, double by, double bw, double bh, const char *bg)
+{
+	int pad = 70; cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, (int)ceil((bw + 2 * pad) * Z), (int)ceil((bh + 2 * pad) * Z)); cairo_t *mc = cairo_create(m);
+	cairo_scale(mc, Z, Z); rrect(mc, pad, pad, bw, bh, 12); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(m, 25 * Z);
+	cairo_save(cr); cairo_scale(cr, 1 / Z, 1 / Z); cairo_set_source_rgba(cr, 0, 0, 0, .4); cairo_mask_surface(cr, m, (bx - pad) * Z, (by - pad + 20) * Z); cairo_restore(cr); cairo_surface_destroy(m);
+	Box b; memset(&b, 0, sizeof b); b.bg = cx(bg, 1); b.rad = 12; hc_edge(&b); box_paint(cr, bx, by, bw, bh, &b);
+}
+static int pa_next(int i, int by) { for (int k = 0; k < NACC; k++) { i = (i + by + NACC) % NACC; if (!strcmp(ACC[i].r, "admin")) break; } return i; }
+static void pa_draw(cairo_t *cr)
+{
+	int dk = menu_dark(); double W = SW / Z, H = SH / Z, bw = MIN(MAX(css_width(cr, PA_WHY, UIFAM, 400, 13) + 40, 360), MIN(W - 40, 620)), bh = 215.59, bx = (W - bw) / 2, by = (H - bh) / 2, ix = bx + 20, iw = bw - 40;
+	RGBA ink = cx(dk ? "#e2e8f0" : "#111827", 1), bd = cx(dk ? "#334155" : "#d1d5db", 1); pwr_box(cr, bx, by, bw, bh, dk ? "#0f172a" : "#ffffff");
+	css_text(cr, "🛡️ Administrator permission", UIFAM, 700, 15.21, ix, by + 18, 18, ink, iw); css_text(cr, PA_WHY, UIFAM, 400, 13, ix, by + 49, 15, ink, iw);
+	css_text(cr, "Account", UIFAM, 400, 13, ix, by + 82, 15, ink, 130); css_text(cr, "Password", UIFAM, 400, 13, ix, by + 116, 15, ink, 130);
+	double wa = css_width(cr, "Allow", UIFAM, 400, 13) + 22, wc = css_width(cr, "Cancel", UIFAM, 400, 13) + 22, yb = by + 174.59;
+	double p[4][4] = {{ix + 140, by + 77, iw - 140, 25}, {ix + 140, by + 112, iw - 140, 23}, {ix + iw - wa - 8 - wc, yb, wc, 23}, {ix + iw - wa, yb, wa, 23}}; memcpy(PAB, p, sizeof PAB);
+	for (int i = 0; i < 4; i++) { double *r = PAB[i];
+		if (i == PA_F) { Box o; memset(&o, 0, sizeof o); o.bg = ca(accent(), 1); o.rad = 6; box_paint(cr, r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6, &o); Box g; memset(&g, 0, sizeof g); g.bg = cx(dk ? "#0f172a" : "#ffffff", 1); g.rad = 5; box_paint(cr, r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, &g); }
+		Box k; memset(&k, 0, sizeof k); k.bw = 1; k.rad = 4; k.bc = bd; k.bg = cx(i < 2 ? (dk ? "#0b1220" : "#ffffff") : dk ? "#1e293b" : i == PA_H ? "#eaf0ff" : "#ffffff", 1); if (i == 3) k.bg = k.bc = ca(accent(), PA_BUSY ? .5 : 1);
+		box_paint(cr, r[0], r[1], r[2], r[3], &k); }
+	const char *who = PA_WHO >= 0 && PA_WHO < NACC ? ACC[PA_WHO].n : ""; css_text(cr, who, UIFAM, 400, 13.33, PAB[0][0] + 7, PAB[0][1], 25, ink, PAB[0][2] - 34);
+	{ double ax = PAB[0][0] + PAB[0][2] - 14, ay = PAB[0][1] + 11; srca(cr, ink); cairo_set_line_width(cr, 1.8); cairo_move_to(cr, ax - 4, ay); cairo_line_to(cr, ax, ay + 4); cairo_line_to(cr, ax + 4, ay); cairo_stroke(cr); }
+	{ int n = (int)g_utf8_strlen(PA_PW, -1); char st[260]; n = MIN(n, 256); memset(st, '*', n); st[n] = 0; double *r = PAB[1]; cairo_save(cr); cairo_rectangle(cr, r[0] + 1, r[1] + 1, r[2] - 2, r[3] - 2); cairo_clip(cr);
+	  double tw = css_width(cr, st, UIFAM, 400, 13.33), x = r[0] + 7 - MAX(0, tw - (r[2] - 16)); css_text(cr, st, UIFAM, 400, 13.33, x, r[1] + 1, 21, ink, 0);
+	  if (PA_F == 1 && PA_CAR) { srca(cr, ink); cairo_rectangle(cr, x + tw, r[1] + 4, 1, 15); cairo_fill(cr); } cairo_restore(cr); }
+	css_text(cr, PA_MSG, UIFAM, 400, 13, ix, by + 145, 15.59, cx(dk && PA_BUSY ? "#e2e8f0" : PA_BUSY ? "#111827" : "#b91c1c", 1), iw);
+	for (int i = 2; i < 4; i++) { const char *t = i == 2 ? "Cancel" : "Allow"; double tw = css_width(cr, t, UIFAM, 400, 13); css_text(cr, t, UIFAM, 400, 13, PAB[i][0] + (PAB[i][2] - tw) / 2, PAB[i][1] + 1, 21, i == 3 ? cx("#ffffff", 1) : ink, 0); }
+}
 static gboolean pwr_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	(void)w; (void)d; if (PWRBG) { gdk_cairo_set_source_pixbuf(cr, PWRBG, 0, 0); cairo_paint(cr); }
 	cairo_set_source_rgba(cr, 15 / 255.0, 23 / 255.0, 42 / 255.0, .45); cairo_paint(cr); cairo_scale(cr, Z, Z);
+	if (PA_ON) { pa_draw(cr); return TRUE; }
 	double bx, by, bw, bh; pwr_geom(cr, &bx, &by, &bw, &bh);
-	{ int pad = 70; cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, (int)ceil((bw + 2 * pad) * Z), (int)ceil((bh + 2 * pad) * Z)); cairo_t *mc = cairo_create(m);
-		cairo_scale(mc, Z, Z); rrect(mc, pad, pad, bw, bh, 12); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(m, 25 * Z);
-		cairo_save(cr); cairo_scale(cr, 1 / Z, 1 / Z); cairo_set_source_rgba(cr, 0, 0, 0, .4); cairo_mask_surface(cr, m, (bx - pad) * Z, (by - pad + 20) * Z); cairo_restore(cr); cairo_surface_destroy(m); }
-	Box b; memset(&b, 0, sizeof b); b.bg = cx("#ffffff", 1); b.rad = 12; hc_edge(&b); box_paint(cr, bx, by, bw, bh, &b);
+	pwr_box(cr, bx, by, bw, bh, "#ffffff");
 	RGBA ink = cx("#111827", 1);
 	css_text(cr, "Power", UIFAM, 700, 15.21, bx + 20, by + 18, 18, ink, 0);
 	css_text(cr, "What do you want the computer to do?", UIFAM, 400, 13, bx + 20, by + 18 + 18 + 13, 15, ink, 0);
@@ -4313,20 +4346,69 @@ static gboolean pwr_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	return TRUE;
 }
 static int pwr_at(double x, double y) { x /= Z; y /= Z; for (int i = 0; i < NPWR; i++) if (x >= PWRB[i][0] && x < PWRB[i][0] + PWRB[i][2] && y >= PWRB[i][1] && y < PWRB[i][1] + PWRB[i][3]) return i; return -1; }
+static void pa_off(void) { PA_ON = 0; PA_GEN++; PA_BUSY = 0; PA_MSG[0] = 0; explicit_bzero(PA_PW, sizeof PA_PW); if (PA_CAR_T) { g_source_remove(PA_CAR_T); PA_CAR_T = 0; } }
+static void pa_hidden(GtkWidget *w, gpointer d) { (void)w; (void)d; pa_off(); }   /* (however the dialog goes: closed, or the lock screen shown again) */
+static gboolean pa_blink(gpointer d) { (void)d; PA_CAR = !PA_CAR; gtk_widget_queue_draw(PWRA); return G_SOURCE_CONTINUE; }
+static void pa_look(void) { PA_CAR = 1; if (PA_CAR_T) g_source_remove(PA_CAR_T); PA_CAR_T = g_timeout_add(500, pa_blink, NULL); gtk_widget_queue_draw(PWRA); state_write(); }
+static void pa_ask(void)
+{
+	pa_off(); PA_ON = 1; PA_F = 1; PA_H = -1; snprintf(PA_N, sizeof PA_N, "%s", PWRWN); char nm[128]; snprintf(nm, sizeof nm, "%s", PWRWK && !strcasecmp(PWRWT, "Windows Boot Manager") ? "Windows" : PWRWT); if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] -= 32;
+	snprintf(PA_WHY, sizeof PA_WHY, "Restart into %s: the computer starts %s once.", nm, PWRWT);
+	/* (the administrator: the one written at the sign-in screen, or whose lock screen it is, else the first) */
+	PA_WHO = -1; for (int i = 0; i < NACC; i++) if (!strcmp(ACC[i].r, "admin") && (PA_WHO < 0 || !strcmp(ACC[i].n, USER_ID[0] ? USER_N : SN_NAME))) PA_WHO = i;
+	pa_look();
+}
+typedef struct { guint gen; int code; char *path, *body, *reply; } PaJob;
+static gboolean pa_done(gpointer p)
+{
+	PaJob *j = p; int mine = PA_ON && j->gen == PA_GEN; JV *v = j->reply ? jparse(j->reply) : NULL;
+	if (mine && j->code == 200) { pwr_close(); power("reboot"); }
+	else if (mine) { PA_BUSY = 0; PA_MSG[0] = 0; if (v) jstr(v, "error", PA_MSG, sizeof PA_MSG); if (!PA_MSG[0]) snprintf(PA_MSG, sizeof PA_MSG, "The computer's system service did not answer."); explicit_bzero(PA_PW, sizeof PA_PW); PA_F = 1; snd_play("error"); pa_look(); }
+	if (v) jfree(v); g_free(j->path); g_free(j->reply); g_free(j); return G_SOURCE_REMOVE;
+}
+static gpointer pa_thread(gpointer p)
+{
+	PaJob *j = p; GByteArray *b = NULL; j->code = http("POST", j->path, j->body, strlen(j->body), &b); explicit_bzero(j->body, strlen(j->body)); g_free(j->body);
+	j->reply = b ? (char *)g_byte_array_free(b, FALSE) : NULL; g_idle_add(pa_done, j); return NULL;
+}
+static void pa_allow(void)
+{
+	if (PA_BUSY || PA_WHO < 0) return; PA_BUSY = 1; PA_MSG[0] = 0; PaJob *j = g_new0(PaJob, 1); j->gen = PA_GEN; GString *b = g_string_new("{\"n\":"); json_esc(b, ACC[PA_WHO].n); g_string_append(b, ",\"p\":"); json_esc(b, PA_PW); g_string_append_c(b, '}');
+	j->body = g_string_free(b, FALSE); j->path = g_strdup_printf("/api/bootmenu/once?n=%s", PA_N); pa_look(); g_thread_unref(g_thread_new("bootonce", pa_thread, j));
+}
+static int pa_at(double x, double y) { x /= Z; y /= Z; for (int i = 0; i < 4; i++) if (x >= PAB[i][0] && x < PAB[i][0] + PAB[i][2] && y >= PAB[i][1] && y < PAB[i][1] + PAB[i][3]) return i; return -1; }
+static void pa_commit(GtkIMContext *im, const char *s, gpointer d)
+{
+	(void)im; (void)d; if (!PA_ON || PA_F != 1 || PA_BUSY) return; for (const char *c = s; *c; c++) if ((unsigned char)*c < 32) return;
+	size_t l = strlen(PA_PW), n = strlen(s); if (l + n < sizeof PA_PW) memcpy(PA_PW + l, s, n + 1); pa_look();
+}
+/* (while the answer is on its way nothing is taken, Cancel and Esc neither: the entry may be set already, and a box that closes then would say it was not) */
+static void pa_press(int i) { if (i < 0 || PA_BUSY) return; if (i < 2) { if (i == 0) PA_WHO = pa_next(PA_WHO, 1); PA_F = i; pa_look(); } else if (i == 2) pwr_close(); else pa_allow(); }
+static void pa_key(GdkEventKey *e)
+{
+	if (PA_BUSY) return; if (e->keyval == GDK_KEY_Escape) { pwr_close(); return; }
+	if (e->keyval == GDK_KEY_Tab || e->keyval == GDK_KEY_ISO_Left_Tab) { PA_F = (PA_F + (e->keyval == GDK_KEY_ISO_Left_Tab || (e->state & GDK_SHIFT_MASK) ? 3 : 1)) % 4; pa_look(); return; }
+	if (e->keyval == GDK_KEY_Return || e->keyval == GDK_KEY_KP_Enter) { if (PA_F == 2) pwr_close(); else pa_allow(); return; }
+	if (PA_F == 0) { if (e->keyval == GDK_KEY_Down || e->keyval == GDK_KEY_Right || e->keyval == GDK_KEY_space) PA_WHO = pa_next(PA_WHO, 1); else if (e->keyval == GDK_KEY_Up || e->keyval == GDK_KEY_Left) PA_WHO = pa_next(PA_WHO, -1); pa_look(); return; }
+	if (PA_F > 1) { if (e->keyval == GDK_KEY_space) pa_press(PA_F); return; }
+	if (e->keyval == GDK_KEY_BackSpace) { size_t n = strlen(PA_PW); if (n) { const char *p = g_utf8_find_prev_char(PA_PW, PA_PW + n); size_t at = p ? (size_t)(p - PA_PW) : 0; explicit_bzero(PA_PW + at, sizeof PA_PW - at); } pa_look(); return; }
+	if (!(e->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK))) gtk_im_context_filter_keypress(PAIM, e);
+}
 static void pwr_close(void) { if (PWR) gtk_widget_hide(PWR); if (PWRBG) { g_object_unref(PWRBG); PWRBG = NULL; } state_write(); }
 static void pwr_do(int i)
 {
-	if (i < 0) return; pwr_close(); const char *a = PWRK[i];
+	if (i < 0) return; const char *a = PWRK[i]; if (!strcmp(a, "windows") && (!USER_ID[0] || LOCKED)) { pa_ask(); return; }
+	pwr_close();
 	if (!strcmp(a, "x")) return;
 	if (!strcmp(a, "windows")) { char *t = g_uri_escape_string(PWRWT, NULL, FALSE), ex[300]; snprintf(ex, sizeof ex, "&op=%s&n=%s&t=%s", PWRWK ? "windows" : "next", PWRWN, t); g_free(t); app_open_ex("do-pwr", NULL, ex, 0); return; }
 	if (!strcmp(a, "suspend")) { power("lock"); char p[80]; snprintf(p, sizeof p, "/api/power?action=suspend"); http("POST", p, NULL, 0, NULL); return; }
 	power(a);
 }
-static gboolean pwr_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)w; (void)d; int h = pwr_at(e->x, e->y); if (h != PWRH) { PWRH = h; gtk_widget_queue_draw(PWRA); } return TRUE; }
-static gboolean pwr_click(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w; (void)d; if (e->type == GDK_BUTTON_PRESS && e->button == 1) { int i = pwr_at(e->x, e->y); if (i >= 0) snd_click(); pwr_do(i); } return TRUE; }
+static gboolean pwr_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)w; (void)d; if (PA_ON) { int k = pa_at(e->x, e->y); if (k != PA_H) { PA_H = k; gtk_widget_queue_draw(PWRA); } return TRUE; } int h = pwr_at(e->x, e->y); if (h != PWRH) { PWRH = h; gtk_widget_queue_draw(PWRA); } return TRUE; }
+static gboolean pwr_click(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w; (void)d; if (PA_ON) { if (e->type == GDK_BUTTON_PRESS && e->button == 1) { int k = pa_at(e->x, e->y); if (k > 1) snd_click(); pa_press(k); } return TRUE; } if (e->type == GDK_BUTTON_PRESS && e->button == 1) { int i = pwr_at(e->x, e->y); if (i >= 0) snd_click(); pwr_do(i); } return TRUE; }
 static gboolean pwr_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 {
-	(void)w; (void)d;
+	(void)w; (void)d; if (PA_ON) { pa_key(e); return TRUE; }
 	if (e->keyval == GDK_KEY_Tab || e->keyval == GDK_KEY_ISO_Left_Tab || e->keyval == GDK_KEY_Right || e->keyval == GDK_KEY_Left) { int back = e->keyval == GDK_KEY_ISO_Left_Tab || e->keyval == GDK_KEY_Left || (e->state & GDK_SHIFT_MASK);
 		PWRF = (PWRF + (back ? NPWR - 1 : 1)) % NPWR; gtk_widget_queue_draw(PWRA); return TRUE; }
 	if (e->keyval == GDK_KEY_Escape) { pwr_do(NPWR - 1); return TRUE; }   /* (Cancel) */
@@ -4341,8 +4423,9 @@ static void power_dialog(void)
 		gtk_widget_add_events(PWRA, GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK | GDK_KEY_PRESS_MASK);
 		g_signal_connect(PWRA, "draw", G_CALLBACK(pwr_draw), NULL); g_signal_connect(PWRA, "button-press-event", G_CALLBACK(pwr_click), NULL);
 		g_signal_connect(PWRA, "motion-notify-event", G_CALLBACK(pwr_motion), NULL); g_signal_connect(PWR, "key-press-event", G_CALLBACK(pwr_key), NULL);
-		g_signal_connect(PWR, "delete-event", G_CALLBACK(gtk_widget_hide_on_delete), NULL); }
-	pwr_rows(); menu_hide(); fl_close();
+		g_signal_connect(PWR, "delete-event", G_CALLBACK(gtk_widget_hide_on_delete), NULL);
+		PAIM = gtk_im_context_simple_new(); g_signal_connect(PAIM, "commit", G_CALLBACK(pa_commit), NULL); g_signal_connect(PWRA, "realize", G_CALLBACK(im_realize), PAIM); g_signal_connect(PWR, "hide", G_CALLBACK(pa_hidden), NULL); }
+	pa_off(); pwr_rows(); menu_hide(); fl_close();
 	if (PWRBG) g_object_unref(PWRBG); PWRBG = pop_bg(PWR, 0, 0, 0, SW, SH);
 	PWRF = 0; PWRH = -1; gtk_window_move(GTK_WINDOW(PWR), 0, 0); gtk_window_resize(GTK_WINDOW(PWR), SW, SH); gtk_widget_set_size_request(PWRA, SW, SH);
 	gtk_widget_show_all(PWR); gtk_window_present(GTK_WINDOW(PWR)); gtk_widget_grab_focus(PWRA); wm_restack();
@@ -11690,7 +11773,9 @@ static void state_write(void)
 	   (its rows, above every window); the lock screen above every window; the windows kept on top */
 	g_string_append_printf(s, "a11y dark=%d nl=%d dnd=%d sr=%d mag=%d hc=%d vk=%d touch=%d magz=%g\ngamma %d %d\n", menu_dark(), nl_on(), S.dnd, S.sr, MAG_ON, S.hc, VKW && gtk_widget_get_visible(VKW), S.touch, MAGZ, GAMMA_OK == 1, GAMMA_ON);
 	{ int pv = PWR && gtk_widget_get_visible(PWR); g_string_append_printf(s, "power %d\npowertop %d\npowerrows ", pv, x_on_top(PWR)); for (int i = 0; pv && i < NPWR; i++) g_string_append_printf(s, "|%s", PWRT[i]); g_string_append_c(s, '\n');
-	  for (int i = 0; pv && i < NPWR; i++) g_string_append_printf(s, "pwrbtn %s %d %d\n", PWRK[i], (int)lround((PWRB[i][0] + PWRB[i][2] / 2) * Z), (int)lround((PWRB[i][1] + PWRB[i][3] / 2) * Z)); }
+	  if (pv && PA_ON) { g_string_append_printf(s, "pwrask %d %d %zu %s|%s|%s\n", PA_F, PA_BUSY, strlen(PA_PW), PA_WHO >= 0 && PA_WHO < NACC ? ACC[PA_WHO].n : "-", PA_WHY, PA_MSG);
+		for (int i = 0; i < 4; i++) g_string_append_printf(s, "pwraskbtn %d %d %d\n", i, (int)lround((PAB[i][0] + PAB[i][2] / 2) * Z), (int)lround((PAB[i][1] + PAB[i][3] / 2) * Z)); }
+	  for (int i = 0; pv && !PA_ON && i < NPWR; i++) g_string_append_printf(s, "pwrbtn %s %d %d\n", PWRK[i], (int)lround((PWRB[i][0] + PWRB[i][2] / 2) * Z), (int)lround((PWRB[i][1] + PWRB[i][3] / 2) * Z)); }
 	g_string_append_printf(s, "signtop %d\nbright %d %d\nflgrab %d\n", x_on_top(SIGN), BRI_HAS, BRI, FL_GRAB);
 	if (VKW && gtk_widget_get_visible(VKW)) { char *k = g_strdup(VKKEYS); for (char *t = strtok(k, "|"); t; t = strtok(NULL, "|")) { char ch[32]; int kx, ky; if (sscanf(t, "%31s %d %d", ch, &kx, &ky) == 3) { char *u = g_uri_unescape_string(ch, NULL); g_string_append_printf(s, "vkkey %s %d %d\n", u ? u : ch, VKX + kx, VKY + ky); g_free(u); } } g_free(k); }
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->ontop) g_string_append_printf(s, "ontop %s\n", c->app ? c->app->k : c->ak[0] ? c->ak : c->nk[0] ? c->nk : "-"); }   /* (1.6.4: a native app's window is named too, as the client line names it (nk): Ctrl+Alt+Del's Task Manager was "ontop -" while it was above every window) */

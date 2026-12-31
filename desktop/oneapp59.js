@@ -297,10 +297,21 @@ const oaSetMine=()=>{try{return USER?JSON.parse(localStorage.getItem('bd95set:'+
    (oaSvcRun's __sessionSave, asked of the shell). Every app's window saved its own list too, every 20 s, holding its one app: the last
    window to save replaced the desktop's list with its own. An app's window saves none now. */
 if(ONEAPP)window.__sessionSave=()=>{};
-if(ONEAPP){addEventListener('storage',e=>{try{if(!USER||e.key!='bd95set:'+uid()||!e.newValue)return;if(oaSetTake(JSON.parse(e.newValue)))oaSetApply()}catch(x){console.warn('one-app: the settings again',x)}});
+/* 1.6.5 (found on the owner's Asus, 2026-12-31: a security setting applied in Settings did nothing in an Oracle already open) the security
+   settings (bd95sec: website blocking, the antivirus, unknown file types, scripts) were read once, as a window opened. They come with the
+   others now, from rudolfd's copy, which the window that saved them sent first; Oracle's tabs get the website rules from tabs26.js rtFw within
+   2 s. What can not be read changes nothing; what a Settings page has not applied yet stays in its boxes. */
+function oaSecTake(t){let v;try{v=JSON.parse(t)}catch(e){return false}if(!v||typeof v!='object'||Array.isArray(v))return false;
+ const n=secOf(v),l=x=>Array.isArray(x)&&x.every(s=>typeof s=='string');if(!l(n.fw.block)||!l(n.fw.trust)||JSON.stringify(n)==JSON.stringify(SECC))return false;
+ const own=JSON.stringify(SECW)!=JSON.stringify(SECC);SECC=n;if(!own)SECW=cln(n);try{rtFw()}catch(e){}return true}
+if(ONEAPP){addEventListener('storage',e=>{try{if(e.key=='bd95sec'&&e.newValue)oaSecTake(e.newValue)}catch(x){console.warn('one-app: the security settings again',x)}});
+ addEventListener('storage',e=>{try{if(!USER||e.key!='bd95set:'+uid()||!e.newValue)return;if(oaSetTake(JSON.parse(e.newValue)))oaSetApply()}catch(x){console.warn('one-app: the settings again',x)}});
  /* (told by the native shell that another window saved: from the storage this window shares, or, in Oracle's Chromium, from rudolfd's
     copy of the WebKit windows' storage) */
  window.__oaSetIn=async id=>{try{if(!USER||(id&&id!=uid()))return;let us=null;
+   try{if(typeof RD!='undefined'&&RD){if(window.__rudolfLsFlush)await window.__rudolfLsFlush();   /* (this window's own just saved, first) */
+    const r=await fetch('/api/lsync?key=bd95sec',{headers:{'X-Rudolf-Token':RD.token},cache:'no-store'}),j=r.ok?await r.json():null;
+    if(j&&typeof j.v=='string'&&oaSecTake(j.v))try{window.__rudolfLsQuiet?__rudolfLsQuiet('bd95sec',j.v):localStorage.setItem('bd95sec',j.v)}catch(e){}}}catch(e){}
    /* (rudolfd's copy first, which the saving window sent before the shell was told: WebKit's storage, shared by the windows, may
       reach this window's process seconds later (the release in QEMU: 3 to 6 s); taken in quietly, so a save here never writes
       the older copy back) */
@@ -309,6 +320,7 @@ if(ONEAPP){addEventListener('storage',e=>{try{if(!USER||e.key!='bd95set:'+uid()|
    if(!us&&oaNative())us=oaSetMine();
    if(us&&oaSetTake(us))oaSetApply()}catch(e){console.warn('one-app: the settings from the shell',e)}};
  {let t=0;const tell=()=>{clearTimeout(t);t=setTimeout(async()=>{try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}if(USER&&oaOut())oaPost({op:'set',id:uid()})},120)};
+  window.__secSaved=tell;   /* (saveSec: a site trusted in Oracle, a rule applied: the other windows too) */
   const _ps=persistS;persistS=function(){if(OA_IN){oaSnap();return}try{if(USER&&OA_SB){const cur=oaSetMine();if(cur&&oaSetTake(cur))setTimeout(oaSetApply,0)}}catch(e){}
    const r=_ps.apply(this,arguments);oaSnap();tell();return r}}
  {const _ul=userLogin;userLogin=async function(){const r=await _ul.apply(this,arguments);oaSnap();return r}}}

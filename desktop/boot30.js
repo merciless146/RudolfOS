@@ -42,6 +42,6 @@ async function bootNext(w){const nm=bootName(w);
 async function bootWindowsList(){if(!RD)return[];try{return bootSystems(await rd('bootmenu'))}catch(e){return[]}}
 {const _sd=shutdownDlg;shutdownDlg=function(){const r=_sd.apply(this,arguments);const o=[...document.querySelectorAll('.rmodal')].at(-1);
  bootWindowsList().then(l=>{if(!l.length||!o||!o.isConnected)return;const rb=o.querySelector("[data-a='reboot']");if(!rb)return;
-  const w=l[0],nm=bootName(w),b=document.createElement('button');b.className='bmwin';b.textContent=bootNextLabel(w,[w],1);b.onclick=async e=>{e.stopPropagation();
+  const w=l[0],nm=bootName(w),b=document.createElement('button');b.className='bmwin';b.textContent=bootNextLabel(w,[w],1);b.onclick=async e=>{e.stopPropagation();if(!SESSION)window.__elevTrust=0;   /* (1.6.5: at the sign-in screen always asked: a permission given before signing out counts no more) */
    if(!await elevate('Restart into '+nm+': the computer starts '+w.title+' once.'))return;
    try{await rdPost(w.kind=='windows'?'bootmenu/windows?n='+w.n:'bootmenu/next?n='+w.n)}catch(x){o.querySelector('.rmmsg').textContent=x.message;return}rb.click()};rb.after(b)});return r}}

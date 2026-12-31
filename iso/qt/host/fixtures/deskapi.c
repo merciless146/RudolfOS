@@ -18,6 +18,7 @@ static void one(const char *spec)
 	char tf[] = "/tmp/deskapi-XXXXXX"; r.fd = mkstemp(tf); unlink(tf);
 	/* (1.6.0) the copy of the pages' storage: a page's changed keys put into it, one value read (rudolfd.c's lsync) */
 	if (!strcmp(r.path, "lsync")) { if (!strcmp(r.method, "GET")) { char *k = qparam(r.query, "key"); api_lsync_get(&r, k ? k : ""); } else if (r.body && lsync_part(r.body)) lsync_merge(&r); else reply_err(r.fd, 400, "not a part"); }
+	else if (!strncmp(r.path, "bootmenu/", 9)) api_bootmenu(&r, r.path + 9, !strcmp(r.method, "POST"));   /* (1.6.5: bootmenu/once asks the accounts too) */
 	else if (!api_desktop(&r, r.path, !strcmp(r.method, "POST"))) reply_err(r.fd, 404, "not a desktop request");
 	lseek(r.fd, 0, SEEK_SET); char b[1 << 16]; ssize_t n; size_t tot = 0; char *all = NULL;
 	while ((n = read(r.fd, b, sizeof b)) > 0) { all = realloc(all, tot + n + 1); memcpy(all + tot, b, n); tot += n; }

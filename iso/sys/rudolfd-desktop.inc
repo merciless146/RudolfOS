@@ -728,7 +728,11 @@ static void tz_follow(void)
 	if (z && *z && strlen(z) < sizeof tz_applied && strcmp(z, tz_applied) && root_have("power")) {
 		const char *av[] = { "power", "timezone", z, NULL }; char out[128] = "";
 		int st = root_power(av, out, sizeof out);
-		if (st == 0) snprintf(tz_applied, sizeof tz_applied, "%s", z);
+		if (st == 0) {
+			snprintf(tz_applied, sizeof tz_applied, "%s", z);
+			const char *cw[] = { "power", "clock-write", boot_windows() ? "windows" : NULL, NULL };   /* (1.6.5: a hardware clock kept in local time goes with it) */
+			if (!strncmp(out, "set", 3)) root_power(cw, NULL, 0);
+		}
 		else if (st != -2) { fprintf(stderr, "rudolfd: the time zone %s was not set (%d)\n", z, st); snprintf(tz_applied, sizeof tz_applied, "%s", z); }   /* (once a zone: not again at every save) */
 	}
 	free(z); free(set); dls_close(&l);
@@ -826,11 +830,10 @@ static int dput(const char *path, const char *b, size_t n)
    Restart): the page's elevate (core25.js) checks an administrator's password against the account's hash in the page; a native app
    is given no hash, as the native shell is given none, so it asks here. Only while an account is signed in on the native desktop;
    wrong passwords counted with the lock screen's (five: 15 s of waiting) and noted in System health. */
-static void api_desktop_admin(struct req *r)
+/* 1 when the body's "n" and "p" are an administrator and their password; else 0, the answer already given. where: for System health */
+static int dadmin_right(struct req *r, char **who, const char *where)
 {
-	int wt = dfail_wait(); if (wt) { char m[120]; snprintf(m, sizeof m, "Too many failed attempts. Please wait %d seconds and try again.", wt); reply_err(r->fd, 429, m); return; }
-	dsess s; if (!dsess_read(&s)) { reply_err(r->fd, 404, "no native session"); return; }
-	explicit_bzero(&s, sizeof s);
+	int wt = dfail_wait(); if (wt) { char m[120]; snprintf(m, sizeof m, "Too many failed attempts. Please wait %d seconds and try again.", wt); reply_err(r->fd, 429, m); return 0; }
 	char *n = dbody_field(r, "n"), *pw = dbody_field(r, "p"); int okk = 0, found = 0;
 	dls l; dls_open(&l); char *list = dls_accounts(&l);
 	for (int i = 0; list && n && pw; i++) { const char *a = dj_at(list, i); if (!a) break;
@@ -838,8 +841,15 @@ static void api_desktop_admin(struct req *r)
 		if (an && !strcmp(an, n) && role && !strcmp(role, "admin")) { char *h = dj_str(dj_get(a, "h")); found = 1; okk = dpw_check(h, pw) == 0 || fp_admin_pass(a, pw); dfree_secret(h); }   /* (1.6.3 Part 2: or a finger) */
 		free(an); free(role); if (found) break; }
 	dfree_secret(pw); free(list); dls_close(&l);
-	if (!okk) { dfail_note(0); health_add("signin", "a wrong administrator's password in a native app%s", found ? "" : " (not an administrator's account)"); free(n); reply_err(r->fd, 403, "Wrong password."); return; }
-	dfail_note(1);
+	if (!okk) { dfail_note(0); health_add("signin", "a wrong administrator's password %s%s", where, found ? "" : " (not an administrator's account)"); free(n); reply_err(r->fd, 403, "Wrong password."); return 0; }
+	dfail_note(1); *who = n; return 1;
+}
+static void api_desktop_admin(struct req *r)
+{
+	int wt = dfail_wait(); if (wt) { char m[120]; snprintf(m, sizeof m, "Too many failed attempts. Please wait %d seconds and try again.", wt); reply_err(r->fd, 429, m); return; }
+	dsess s; if (!dsess_read(&s)) { reply_err(r->fd, 404, "no native session"); return; }
+	explicit_bzero(&s, sizeof s);
+	char *n = NULL; if (!dadmin_right(r, &n, "in a native app")) return;
 	/* 1.6.4 (Part 12: rudolfd-fresh.inc): "for": the request the prompt was for, whose one-time permission is given with the answer
 	   (rui_elevate_for) */
 	char *fr = dbody_field(r, "for");
