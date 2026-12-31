@@ -34,7 +34,7 @@ esac
 EOF
 chmod +x $T/rpk
 export PATH=$T/bin:$PATH GPU_NOMOUNT=1 GPU_SYS=$T/sys GPU_RUN=$T/run GPU_PERSIST=$T/persist GPU_EXT=$T/ext GPU_CMDLINE=$T/cmdline \
-	GPU_LIST=$T/list GPU_MODROOT=$T/mods GPU_MODDIR=$T/mods/extra/nvidia GPU_RPK=$T/rpk GPU_HWP=$T/hwp GPU_PKGDB=$T/db GPU_PKGSTORE=$T/store
+	GPU_LIST=$T/list GPU_MODROOT=$T/mods GPU_MODDIR=$T/mods/extra/nvidia GPU_RPK=$T/rpk GPU_HWP=$T/hwp GPU_PKGDB=$T/db GPU_PKGSTORE=$T/store GPU_SXOFF=$T/off
 printf '# test\n10de:2684\tNVIDIA GeForce RTX 4090\n' > $T/list
 card() { rm -rf $T/sys; mkdir -p $T/sys/bus/pci/devices/$1; d=$T/sys/bus/pci/devices/$1; echo 0x030000 > $d/class; echo 0x$2 > $d/vendor; echo 0x$3 > $d/device; echo 1 > $d/boot_vga; }
 reset() { rm -rf $T/run $T/persist $T/ext $T/db $T/store $T/rpk.log $T/hwp; mkdir -p $T/run $T/persist $T/ext $T/mods/kernel/drivers/gpu/drm/nouveau $T/mods/extra/nvidia
@@ -48,6 +48,10 @@ mkdir -p $T/fp/app/com.valvesoftware.Steam; S=$(st); ok "...Steam there, the car
 sh $G offered >/dev/null; S=$(st); ok "...and then no more" "$(has "$S" '"steam":true,"offerSteam":false')" "$S"
 mkdir -p $T/gl/usr/share/glvnd/egl_vendor.d $T/gl/usr/share/vulkan/icd.d; echo '{}' > $T/gl/usr/share/glvnd/egl_vendor.d/10_nvidia.json; echo '{}' > $T/gl/usr/share/vulkan/icd.d/nvidia_icd.json
 GPU_GLROOT=$T/gl sh $G boot >/dev/null 2>&1; C=$(cat $T/run/gpu-covered 2>/dev/null); ok "...the open driver at the start: NVIDIA's EGL and Vulkan files covered" "$(has "$C" 10_nvidia.json)$(has "$C" nvidia_icd.json)" "$C"
+# (the review, 2026-12-31) left out after a start that never answered, then NVIDIA's driver chosen: that is trying it again. Else the next start
+# finds the extension left out and goes back to the open driver, and the choice can never be made
+reset; card 0000:01:00.0 10de 2684; mkdir -p $T/off; echo "the desktop did not come up at the last start" > $T/off/nvidia-driver; echo other > $T/off/usbprint
+sh $G set open >/dev/null; a=$([ -s $T/off/nvidia-driver ] && echo 1 || echo 0); sh $G set nvidia >/dev/null; ok "...chosen after it was left out: tried again at the next start (it alone, and not by choosing the open one)" "$a$([ ! -e $T/off/nvidia-driver ] && [ -s $T/off/usbprint ] && echo 1 || echo 0)" "$(ls $T/off)"
 export GPU_FLATPAK=$T/none; reset; card 0000:01:00.0 10de 2684
 S=$(st); ok "1. the offer: listed for this system, its version, download size and licence, not installed" "$(has "$S" '"offer":{"ok":true,"name":"nvidia-driver"')$(has "$S" '"version":"595.112.07","size":214958080')$(has "$S" 'NVIDIA Software License')$(has "$S" '"installed":null')" "$S"
 ok "...status reads only the lists kept here (no refresh, no download)" "$(grep -q 'refresh\|install' $T/rpk.log && echo 0 || echo 1)" "$(cat $T/rpk.log)"

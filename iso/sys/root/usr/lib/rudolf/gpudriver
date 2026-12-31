@@ -73,6 +73,9 @@ nouveau_ko() { find $MR/ -name 'nouveau.ko*' 2>/dev/null | head -1; }
 # camera's switch does)
 cover() { [ -n "$1" ] && [ -e "$1" ] || return 0; if [ -n "$GPU_NOMOUNT" ]; then echo "$1" >> "$RUN/gpu-covered"; else f=$(readlink -f "$1"); mount --bind /dev/null "$f" 2>/dev/null; fi; }
 nv_files() { for m in $NVMODS; do ls "$MODDIR/$m.ko"* 2>/dev/null | head -1; done; }
+# (1.6.5) NVIDIA's driver asked for by an administrator while sysext leaves its extension out (its first start never answered): that is trying it
+# again, as Try again in System extensions. Else the next start found it left out and went back to the open driver, each time
+again() { rm -f "${GPU_SXOFF:-/persist/pkg/sysext/off}/nvidia-driver"; return 0; }
 # back to the open driver: the note for the desktop, the health log, the choice reset
 fall_back() { mkdir -p "$P" 2>/dev/null; echo open > "$CHOICE"; rm -f "$TRY" "$XCONF" "$INUSE"
 	printf '%s\t%s\n' "$(date -u +%FT%TZ)" "$1" > "$NOTE"; sync
@@ -184,7 +187,7 @@ install() {
 	if [ $r != 0 ]; then case "$o" in *'download failed'*|*'could not download'*) echo "offline: the download did not finish: the open driver stays"; exit 3;; esac
 		echo "error: NVIDIA's driver could not be installed: $(printf '%s\n' "$o" | grep -m1 'refused\|failed' | sed 's/^ *//')"; exit 1; fi
 	echo "step 3/3 choosing it for the next start"
-	mkdir -p "$P" && echo nvidia > "$CHOICE" && rm -f "$TRY" "$REMOVE" && : > "$OFFERED" && sync
+	mkdir -p "$P" && echo nvidia > "$CHOICE" && rm -f "$TRY" "$REMOVE" && again && : > "$OFFERED" && sync
 	echo "done: NVIDIA's driver is used from the next start"; }
 # after "Use the open driver again": once a start on the open driver reached the desktop, the extension is removed
 remove_now() { [ -e "$REMOVE" ] && [ ! -e "$INUSE" ] && [ "$(choice)" = open ] || return 0
@@ -198,7 +201,7 @@ boot) boot ;;
 status) status ;;
 set) case "$2" in open|nvidia) ;; *) echo '{"ok":false,"error":"open or nvidia"}'; exit 2;; esac
 	if [ "$2" = nvidia ]; then ne=$(not_eligible); [ -n "$ne" ] && { printf '{"ok":false,"error":%s}\n' "$(js "$ne")"; exit 1; }; fi
-	mkdir -p "$P" && echo "$2" > "$CHOICE" && rm -f "$TRY" && { [ "$2" = open ] || rm -f "$REMOVE"; } && sync; status ;;
+	mkdir -p "$P" && echo "$2" > "$CHOICE" && rm -f "$TRY" && { [ "$2" = open ] || { rm -f "$REMOVE"; again; }; } && sync; status ;;
 ack) rm -f "$NOTE"; status ;;
 licence) f=$EXT/nvidia-driver/licenses/NVIDIA-LICENSE; [ -r "$f" ] && head -c 200000 "$f" || exit 1 ;;   # (NVIDIA's licence, given to each recipient: its 1.d)
 xorg) if [ -e "$INUSE" ] && [ -s "$XCONF" ]; then echo "$XCONF"; else echo /usr/lib/rudolf/xorg.conf; fi ;;
