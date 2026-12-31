@@ -189,7 +189,7 @@ try:
     if not up: raise RuntimeError('did not start')
     sh("for i in $(seq 1 90); do busybox wget -q -O /dev/null http://127.0.0.1:8080/favicon.png && break; sleep 2; done; cat /usr/share/rudolf/VERSION; uname -r", 240)
     if FIX:
-        g.put(os.path.join(HERE, 'fix161.sh'), '/tmp/fix161.sh', '644'); o = sh("sh /tmp/fix161.sh; cp /tmp/fx/lib/bringfiles.sh /tmp/fx/lib/install.sh /usr/lib/rudolf/ && chmod 755 /usr/lib/rudolf/bringfiles.sh /usr/lib/rudolf/install.sh && echo libs-in", 240)
+        g.put(os.path.join(HERE, 'fix161.sh'), '/tmp/fix161.sh', '644'); o = sh("sh /tmp/fix161.sh; cp /tmp/fx/lib/bringfiles.sh /tmp/fx/lib/install.sh /usr/lib/rudolf/ && chmod 755 /usr/lib/rudolf/bringfiles.sh /usr/lib/rudolf/install.sh && { [ ! -f /tmp/fx/lib/rudolf-gpt ] || { cp /tmp/fx/lib/rudolf-gpt /usr/bin/rudolf-gpt && chmod 755 /usr/bin/rudolf-gpt; }; } && echo libs-in", 240)
         ok('0b. this tree\'s rudolfd (through rudolf-rootd), helpers, bringfiles.sh and install.sh in place', 'through rudolf-rootd' in o and 'libs-in' in o, o)
     o = sh("for b in /sys/block/nvme*n1; do echo ${b##*/} $(cat $b/device/serial 2>/dev/null); done; for i in $(seq 1 30); do D=$(for b in /sys/block/sd*; do [ -e $b ] && readlink -f $b/device | grep -q usb && echo ${b##*/}; done | head -1); [ -n \"$D\" ] && break; sleep 2; done; echo usb=$D; grep /media/ /proc/mounts")
     m = re.search(r'^(nvme\dn1) oldlaptop', o, re.M); OD = m.group(1) if m else 'nvme1n1'

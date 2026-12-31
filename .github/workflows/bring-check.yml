@@ -154,6 +154,7 @@ jobs:
           for h in $(sed -n 's/.*HELPERS\[\] = { \(.*\), NULL };/\1/p' iso/sys/rudolf-rootd.c | tr -d '",'); do [ $h = fprint ] && continue; gcc -O2 $HARD -o fix/root/$h iso/sys/rudolf-$h.c -Wl,-Bstatic -lz -Wl,-Bdynamic; done   # (fprint needs libfprint: fprint-check.yml)
           gcc -O2 $HARD -o fix/root/drives-home iso/sys/rudolf-drives-home.c -Wl,-Bstatic -lz -Wl,-Bdynamic
           cp iso/sys/root/usr/lib/rudolf/bringfiles.sh iso/sys/root/usr/lib/rudolf/install.sh fix/lib/
+          gcc -O2 $HARD -o fix/lib/rudolf-gpt iso/sys/rudolf-gpt.c   # (bringfiles.sh asks it for more than the last beta's gives: "dir", "dirs")
           python3 iso/systools/hardcheck.py fix/rudolfd fix/rudolf-rootd fix/root/*; ls -laR fix
       - name: bring62 in QEMU
         run: mkdir -p run && cd run && sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} BRING_FIX=$PWD/../fix python3 ../iso/qt/sb/bring62_q.py ../rel
@@ -209,6 +210,7 @@ jobs:
           for h in $(sed -n 's/.*HELPERS\[\] = { \(.*\), NULL };/\1/p' iso/sys/rudolf-rootd.c | tr -d '",'); do [ $h = fprint ] && continue; gcc -O2 $HARD -o fix/root/$h iso/sys/rudolf-$h.c -Wl,-Bstatic -lz -Wl,-Bdynamic; done   # (fprint needs libfprint: fprint-check.yml)
           gcc -O2 $HARD -o fix/root/drives-home iso/sys/rudolf-drives-home.c -Wl,-Bstatic -lz -Wl,-Bdynamic
           cp iso/sys/root/usr/lib/rudolf/bringfiles.sh iso/sys/root/usr/lib/rudolf/install.sh fix/lib/
+          gcc -O2 $HARD -o fix/lib/rudolf-gpt iso/sys/rudolf-gpt.c   # (bringfiles.sh asks it for more than the last beta's gives: "dir", "dirs")
           cp /usr/sbin/cryptsetup fix/cs/; for l in $(ldd /usr/sbin/cryptsetup | awk '/=>/{print $3}'); do cp -L "$l" fix/cs/lib/; done; ls -la fix/cs fix/cs/lib
       - name: BitLocker in QEMU (bring62_q.py's B checks, then the rest as before)
         if: env.N_bitlk == '1'
