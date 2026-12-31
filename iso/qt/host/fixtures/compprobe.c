@@ -4,8 +4,8 @@
  *   compprobe busy X Y W H PER-SEC SECS           a window that draws itself another colour so many times a second; its last colour is printed at the end
  *   compprobe live X Y W H PER-SEC SECS           a program's own window: thin lines, and on them so many times a second a small square of another colour somewhere else, and
  *                                                 one that is always at 40 40. SIGUSR1: it stops drawing, and goes on
- *   compprobe deep X Y W H AARRGGBB ROUND PER-SEC SECS   a program's own window of 32 bits, as Chromium's and GTK 4's: that colour, its four corners left out (see-through) in a
- *                                                 quarter circle of ROUND points (then it asks for no decorations, as GTK does); so many times a second a line across its middle in another colour. The window is WM_CLASS deep
+ *   compprobe deep X Y W H AARRGGBB PER-SEC SECS  a program's own window of 32 bits, as GTK 4's and a see-through terminal's: that colour (as win -3's), and so many times a
+ *                                                 second a line across its middle in another one
  *   compprobe many N W H SECS                     N windows of that size, drawn, one over the other
  *   compprobe full [-3] [-b N] BG FG PER-SEC SECS      a program's own window, full screen: FG, drawn when X asks for it and so many times a second (0: only then), on a
  *                                                 background BG that X puts there first (seen: the program had to draw again). SIGUSR1: in and out of full screen;
@@ -70,13 +70,12 @@ int main(int n, char **v)
 				for (int k = 0; k < 2; k++) { unsigned z = k ? 13 : 60; XFillRectangle(d, m, g, at[k][0], at[k][1], z, z); XCopyArea(d, m, x, g, at[k][0], at[k][1], z, z, at[k][0], at[k][1]); } }
 			XFlush(d); rest(.002); }
 		return 0; }
-	if (!strcmp(op, "deep") && n - i >= 8) {
-		int w = atoi(v[i + 2]), h = atoi(v[i + 3]), q = atoi(v[i + 5]); unsigned long col = strtoul(v[i + 4], NULL, 16); double per = atof(v[i + 6]), left = atof(v[i + 7]), next = 0; long k = 0;
-		XSizeHints z = {0}; z.flags = USPosition; Window x = own(d, atoi(v[i]), atoi(v[i + 1]), w, h, 0, 1); XStoreName(d, x, "deep"); XSetWMNormalHints(d, x, &z); XClassHint ch = { "deep", "deep" }; XSetClassHint(d, x, &ch); long mw[5] = {2, 0, 0, 0, 0}; Atom mo = XInternAtom(d, "_MOTIF_WM_HINTS", False); if (q) XChangeProperty(d, x, mo, mo, 32, PropModeReplace, (unsigned char *)mw, 5); XSelectInput(d, x, ExposureMask | StructureNotifyMask); GC g = XCreateGC(d, x, 0, NULL); XMapWindow(d, x); XSync(d, False); printf("window %lx\n", x);
+	if (!strcmp(op, "deep") && n - i >= 7) {
+		int w = atoi(v[i + 2]), h = atoi(v[i + 3]); unsigned long col = strtoul(v[i + 4], NULL, 16); double per = atof(v[i + 5]), left = atof(v[i + 6]), next = 0; long k = 0;
+		XSizeHints z = {0}; z.flags = USPosition; Window x = own(d, atoi(v[i]), atoi(v[i + 1]), w, h, 0, 1); XStoreName(d, x, "deep"); XSetWMNormalHints(d, x, &z); XClassHint ch = { "deep", "deep" }; XSetClassHint(d, x, &ch); XSelectInput(d, x, ExposureMask | StructureNotifyMask); GC g = XCreateGC(d, x, 0, NULL); XMapWindow(d, x); XSync(d, False); printf("window %lx\n", x);
 		for (; left > 0; left -= .002, next -= .002) {
 			XEvent e; int all = 0; while (XPending(d)) { XNextEvent(d, &e); if (e.type == Expose) all = 1; if (e.type == ConfigureNotify && (e.xconfigure.width != w || e.xconfigure.height != h)) { w = e.xconfigure.width; h = e.xconfigure.height; all = 1; } }
-			if (all) { XSetForeground(d, g, col); XFillRectangle(d, x, g, 0, 0, (unsigned)w, (unsigned)h); XSetForeground(d, g, 0);
-				if (q) for (int j = 0; j < 4; j++) for (int y = 0; y < q; y++) { int l = 0; while (l < q && (q - l) * (q - l) + (q - y) * (q - y) > q * q) l++; if (l) XFillRectangle(d, x, g, j & 1 ? w - l : 0, j & 2 ? h - 1 - y : y, (unsigned)l, 1); } }
+			if (all) { XSetForeground(d, g, col); XFillRectangle(d, x, g, 0, 0, (unsigned)w, (unsigned)h); }
 			if (per > 0 && next <= 0) { next = 1 / per; k++; XSetForeground(d, g, 0xff000000ul | (unsigned long)(k * 0x030507 & 0xffffff)); XFillRectangle(d, x, g, 40, h / 2, (unsigned)w - 80, 20); }
 			XFlush(d); rest(.002); }
 		return 0; }

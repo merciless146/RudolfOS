@@ -2545,13 +2545,6 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 	}
 	return GDK_FILTER_CONTINUE;
 }
-/* what this window manager does, for the programs to read. While the compositor has the screen GTK's margins (_GTK_FRAME_EXTENTS) are not offered: GTK 3 would give every window with a bar of its own
-   margins, round corners and 32 bits, all of it cut away or covered by the frame again. So such a window stays as it is without a compositor (docs/compositor-1.6.5.md, 27) */
-static void net_supported(int margins)
-{
-	Atom sup[] = {A_NSTATE, A_NFULL, A_NHIDDEN, A_NACTIVE, A_NLIST, A_NNAME, A_NCHECK, A_NMOVERESIZE, A_NMAXV, A_NMAXH, A_NFE, A_NREQFE, A_GTKMENU, A_GTKFE};
-	if (WM_OK) XChangeProperty(DPY, ROOT, A_NSUP, XA_ATOM, 32, PropModeReplace, (unsigned char *)sup, (int)G_N_ELEMENTS(sup) - !margins);
-}
 static void wm_init(void)
 {
 	DPY = GDK_DISPLAY_XDISPLAY(gdk_display_get_default()); ROOT = DefaultRootWindow(DPY);
@@ -2569,7 +2562,8 @@ static void wm_init(void)
 	A_NCHECK = XInternAtom(DPY, "_NET_SUPPORTING_WM_CHECK", False); A_CHANGE = XInternAtom(DPY, "WM_CHANGE_STATE", False);
 	/* what we do (1.6.1 Part 15: _NET_WM_MOVERESIZE too, for the apps drawing their own title bar; Rudolf's own windows never ask it) */
 	csd_atoms();
-	net_supported(1);
+	Atom sup[] = {A_NSTATE, A_NFULL, A_NHIDDEN, A_NACTIVE, A_NLIST, A_NNAME, A_NCHECK, A_NMOVERESIZE, A_NMAXV, A_NMAXH, A_NFE, A_NREQFE, A_GTKFE, A_GTKMENU};
+	XChangeProperty(DPY, ROOT, A_NSUP, XA_ATOM, 32, PropModeReplace, (unsigned char *)sup, sizeof sup / sizeof sup[0]);
 	Window chk = XCreateSimpleWindow(DPY, ROOT, -10, -10, 1, 1, 0, 0, 0);
 	XChangeProperty(DPY, ROOT, A_NCHECK, XA_WINDOW, 32, PropModeReplace, (unsigned char *)&chk, 1);
 	XChangeProperty(DPY, chk, A_NCHECK, XA_WINDOW, 32, PropModeReplace, (unsigned char *)&chk, 1);
