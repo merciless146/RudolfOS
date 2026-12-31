@@ -121,6 +121,29 @@ for w in ("g.id=='none'?T_('Not known'):g.id=='dir'?T_('Folders')", "T_('Empty f
 nums('XG_FOLDS', r'GR_FOLDS=(\d+)', xg, 'how many folded groups are kept')
 nums('XG_H', r'\.xgh button\{display:flex;align-items:center;gap:' + F + r'px;.*?padding:' + F + r'px ' + F + r'px ' + F + r'px;.*?font-size:' + F + r'px;font-weight:' + F + r';line-height:' + F + r'px', xg, "a group's heading")
 nums('XG_TW', r"\.xgh button::before\{content:'';flex:none;box-sizing:border-box;width:" + F + r'px;height:7px;margin:0 ' + F + r'px 0 ' + F + r'px;', xg, "a group's ▸"); nums('XG_LN', r"\.xgh button::after\{content:'';flex:1;border-top:1px solid var\(--bd\);margin-left:" + F + r'px', xg, "a group's line"); nums('XG_C', r'\.xgc\{font-weight:400;opacity:' + F, xg, "a group's count")
+# ---- the search (files25.js deepSearch, xSearchRun, xFilter; hid165.js search): the two lists of filters, what each kind's names end in, the line above what was found. The walk
+# itself is written again in files_find.c and files.c; these are the page's rules it goes by
+FT = re.findall(r"<option value='(\w*)'>([^<]*)</option>", find(r"<select class='dty'[^>]*>(.*?)</select>", fx, 'the list of types')); FW = re.findall(r"<option value='(\w*)'>([^<]*)</option>", find(r"<select class='dmo'[^>]*>(.*?)</select>", fx, 'the list of times'))
+XT = dict(re.findall(r"(\w+):/\^\(([A-Z0-9?|]+)\)\$/", find(r"const XTYPES=\{(.*?)\};", fx, "files25.js's XTYPES")))
+if [k for k, _ in FW] != ['', 'today', 'week', 'month', 'year'] or FT[0][0] or [k for k, _ in FT[1:]] != list(XT): die("the search's filters are otherwise: %s %s %s" % (FT, FW, list(XT)))
+def ends(rx):   # (JPE?G: JPEG and JPG; nothing else of a pattern is in them)
+    o = []
+    for a in rx.split('|'):
+        l = ['']
+        for c in re.findall(r'[A-Z0-9]\??', a): l = [x + c[0] for x in l] + (l if c.endswith('?') else [])
+        o += l
+    return ' ' + ' '.join(o) + ' '
+keys('FTYPES', FT); keys('FWHEN', FW); finds = ['static const char *const FENDS[] = { NULL, %s };' % ', '.join(cstr(ends(XT[k])) for k, _ in FT[1:])]
+nums('XSR', r"b\.className='xsrch';b\.setAttribute\('role','status'\);b\.style\.cssText='display:flex;gap:(\d+)px;align-items:center;padding:(\d+)px (\d+)px;font-size:(\d+)px;border-bottom:1px solid #0001'", fx, 'the line above what a search found')
+nums('XSR_N', r"lim:pn\.dsLim\|\|(\d+)", fx, 'how many a search shows at first')
+WHY('DEEP_TIP', r"<label class='ck' title='(This folder and its subfolders, )\$\{cW\('the rest of C:','the rest of your home'\)\}, inside files, and plugged-in drives \(by name\)'>", fx, "Everywhere's words")
+for w in ("since={today:day,week:day-6*864e5,month:day-29*864e5,year:day-364*864e5}[md]||0", "if(ty){if(isDir(v))return false;const e=(name||p.at(-1)).split('.').pop().toUpperCase();", "if(since&&!(m>=since))return false", "if(dp>12||!isDir(nd))return true", "k=k.filter(n=>n.toLowerCase().includes(pn.filt.toLowerCase()))", "'Searching… '+f:ds.st=='stop'?'Stopped: '+f:(n?f:'Nothing found')+(ds.more?' (the first '+ds.lim.toLocaleString()+')':'')",
+          "' only the first 2,000 files and 3 folder levels were looked at'", "' · some folders are too large, or could not be read, to be searched whole'", "T_('not all hidden files were looked at')", "btn('Stop',", "btn('Search again',", "btn('Show more',()=>{pn.dsLim=ds.lim+1000;", "pn.filt?'No matches.':", "sub:lab+' › '+(it.p.split('/').slice(0,-1).join('\\\\')||'(top)')",
+          "if(own===null&&d.partitions.some(x=>x.label=='RUDOLFDATA'||x.fs=='iso9660'))continue;", "(own||d.partitions).filter(x=>x.mount&&x.fs!='swap')", "[[d.dir?'Open':d.dev=='hid'?T_('Open its folder'):'Open its folder on the drive',to,true,{icon:'📂'}]]", "srT=setTimeout(()=>{draw();q('.sr').focus()},200)", "pn.sel=new Set();pn.anchor=null;pn.filt='';draw();return true}"):
+    if w not in fx: die('a search does otherwise: ' + w)
+for w in ("for(const p of pkey(pn.path)==pkey(home)?[home]:[pn.path,home])", "sub:pShow(from)+'/'+s.slice(i,-1).concat('').join('/')", "if(j.truncated)ds.hidpart=1"):
+    if w not in hid: die('hidden files are searched for otherwise: ' + w)
+if "else if(l=='f'&&!sh){q('.sr').focus();q('.sr').select()}" not in xk: die('Ctrl+F does otherwise')
 # ---- the menu of an empty place (files25.js ctx): its rows, in order
 for w in ("['New folder',()=>create(1)", "['New file',()=>create(0)", "['Paste',doPaste,", "['View as details',", "['View as icons',", "['View as thumbnails',", "['Sort by '+l.toLowerCase()", "'Descending order':'Ascending order'", "['Folders first',", "['Use this order for all folders',", "['Refresh',", "['Find duplicates…',", "['Folder properties',", "'Folders you have not sorted yourself use this order now (Downloads still opens newest first unless you sort it).'"):
     if w not in fx: die("the menu of an empty place no longer has " + w)
@@ -206,4 +229,4 @@ out.append('static const FLook LOOK[2] = {\n' + ',\n'.join('\t{ ' + ', '.join('.
 out.append('static const struct { double %s; } N = { %s };' % (', '.join('%s[%d]' % (k, len(v)) for k, v in vals.items()), ', '.join('.%s = {%s}' % (k, ', '.join('%g' % x for x in v)) for k, v in vals.items())))
 grp = ['static const struct { const char *k, *t; } GR_BY[] = { %s };' % ', '.join('{ %s, %s }' % (cstr(a), cstr(b)) for a, b in GBY), 'static const struct { double most; const char *t; } GR_SIZES[] = { %s };' % ', '.join('{ %s, %s }' % (a, cstr(b)) for a, b in GSZ),
     'static const struct { const char *k, *t; } GR_DATES[] = { %s };' % ', '.join('{ %s, %s }' % (cstr(a), cstr(b)) for a, b in GDT)]
-open(sys.argv[1], 'w', encoding='utf-8').write('\n'.join(out[:1] + ['#ifdef FILES_GROUPS'] + grp + ['#else'] + out[1:] + ['#endif']) + '\n')
+open(sys.argv[1], 'w', encoding='utf-8').write('\n'.join(out[:1] + ['#ifdef FILES_GROUPS'] + grp + ['#elif defined FILES_FIND'] + finds + ['#else'] + out[1:] + ['#endif']) + '\n')

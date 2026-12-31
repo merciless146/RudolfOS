@@ -111,7 +111,7 @@ class XHid(XSame):
             for d, ds, fs in os.walk(x[0]):
                 ds[:] = [n for n in ds if not (n[0] == '.' and not al) and not s.secret(os.path.relpath(os.path.join(d, n), s.root))]
                 for n in ds + fs:
-                    f = os.path.join(d, n); r = os.path.relpath(f, x[0]); k = os.path.relpath(f, s.root)
+                    f = os.path.join(d, n); r = os.path.relpath(f, x[0]); k = r if x[1] is None else os.path.relpath(f, s.root)   # (a stick's names by their place on it)
                     if a['q'].lower() in n.lower() and (s.dot(k) and not s.secret(k) if al else not s.dot(k)): e = s.ent(f, n); it.append({'p': r, 'dir': e['dir'], 'size': e['size'], 'mtime': e['mtime']})
             return 200, {'ok': True, 'items': it, 'seen': len(it), 'truncated': False}
         if w == 'fs/copy' and m == 'POST':
