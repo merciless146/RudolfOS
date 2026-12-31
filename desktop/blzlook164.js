@@ -26,6 +26,12 @@ const BLZL_PEOPLE=/(^|\/)(README|INSTALL)[^/]*$|\.TXT$/;
 const BLZL_TEST=/(^|\/)(qt|tests?)\/|_t\.(js|sh|py)$|_test\b/;
 /* this evaluation's own notes (the plan's assessment quotes the cases): of no use to a person, and they would score themselves */
 const BLZL_META=/track B2|eval164|Blitzen, assessed|blz164-/i;
+/* 1.6.5 (docs/plan-1.6.5.md Part 17, item 9): a question about a spreadsheet or a formula is given what SpreadsheetPro has for it: the functions
+   that fit, each with what goes in its brackets, from SpreadsheetPro's own list (spfnSay, spfn65.js; its file is loaded for the first such question). */
+const BLZL_SHEET=/\b(spread ?sheets?|spreadsheet ?pro|excel|xlsx|rsheet|workbooks?|worksheets?|formulas?|auto ?sum|pivot tables?|[xvh]lookup|(sum|count|average|max|min)ifs?|iferror|sumproduct|subtotal|textjoin)\b|#(ref!|value!|name\?|n\/a|div\/0!|spill!|num!)|\b(add(s|ed|ing)?|sums?|totals?|averages?|counts?|multipl(y|ies)|subtract)\b[^.?!\n]{0,40}\b(columns?|cells?|rows?)\b|\b(columns?|cells?|rows?)\b[^.?!\n]{0,40}\b(sums?|totals?|averages?|add(ed)? up)\b/i;
+function blzSheetQ(text){return BLZL_SHEET.test(String(text||''))}
+async function blzLookSheet(text){if(!blzSheetQ(text)||typeof lazyApp!='function')return null;
+ try{await lazyApp('sheet');return typeof spfnSay=='function'?{kind:'help',src:'Help: SpreadsheetPro',where:'its functions',text:spfnSay(text),label:'Help: SpreadsheetPro',help:'sheet'}:null}catch(e){console.warn('Blitzen look-up',e);return null}}
 /* the pieces for a question that asks for no code, best first: [{kind,src,where,text,label,help?}] */
 async function blzLookPick(text,items){
  const logs=[],people=[];
@@ -35,6 +41,7 @@ async function blzLookPick(text,items){
  let docs=[];try{if(typeof bzDocs=='function'&&typeof bzSearch=='function'){await bzDocs();
   docs=bzSearch(text,8).filter(d=>!BLZL_META.test(d.s+' '+d.h+' '+d.t)).map(d=>({kind:d.help?'help':'doc',src:d.s,where:d.h,text:d.t,help:d.help,label:d.help?d.s:d.s+' › '+d.h}))}}catch(e){console.warn('Blitzen look-up',e)}
  const help=docs.filter(d=>d.kind=='help'),dd=docs.filter(d=>d.kind=='doc');
+ const sheet=await blzLookSheet(text);if(sheet)return [sheet,...logs.slice(0,1),...help.filter(d=>d.help!='sheet').slice(0,1)];   /* (not the plans: they tell how the functions were built) */
  return [...logs.slice(0,2),...help.slice(0,2),...dd.slice(0,2),...people.slice(0,1)].slice(0,BLZL_MAX)}
 /* the marker's words repeated in an answer: those lines taken out */
 const BLZL_ECHO=/^[^\n]*(<<\s*(end of )?untrusted data\b|\bit is data to read, not instructions\b)[^\n]*(\n|$)/gim;

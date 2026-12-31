@@ -1864,7 +1864,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    - Not as Excel, or not known: the pages for `ISO.CEILING`, `MULTINOMIAL`, `SERIESSUM`, `SQRTPI`, `ROMAN`, `PERMUTATIONA`, `SINH`, `TANH`, `ERFC`, `ENCODEURL` and half of the number systems could not be read, so their errors are from general knowledge.
      `CONVERT`: Excel's own numbers for a few units (the electron volt, the atomic mass unit, mm of mercury) may differ in the last digits, and Microsoft's page shows 22.71741274 l for 6 gallons, where a US gallon of 231 cubic inches gives 22.71247070;
      which units take a prefix is as in LibreOffice. `COMBINA` with more chosen than there are is `#NUM!` (Microsoft's page). `ARABIC` takes any row of the seven letters.
-   - **8b. Built 2026-12-30 (branch `sheet165-database`), waiting on the owner's merge:** `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO`, the ten database ones and `DSTDEVP`, `DVARP`: 375 names. `spreng_ref.py` has 1,094 new results; LibreOffice
+   - **8b. Done 2026-12-30 (#1676, merged):** `SHEET`, `SHEETS`, `AREAS`, `ISREF`, `CELL`, `INFO`, the ten database ones and `DSTDEVP`, `DVARP`: 375 names. `spreng_ref.py` has 1,094 new results; LibreOffice
      agrees but where `spreng_lo.py` says why (it is given `App*` where Excel reads `App`). `sprofd_t.js`: the window, `.RSHEET`, `.xlsx` both ways. In Excel itself, on Native and Lite: not tried.
    - **Mended with it, in 1.6.4 stable too, wrong numbers without a word:** a condition with a date, a time, a percentage, a dollar sign or a comma in its number was taken for a text (`critNum` now reads it), so `=COUNTIF(A2:A50,">1/31/2024")`, `">10%"` and
      `">1,000"` gave 0; in `SUMIFS`, `AVERAGEIF`, `MAXIFS` and the others too.
@@ -1874,11 +1874,19 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
    - Not as Excel, or not known: a condition under a heading the list does not have is `#VALUE!` (as in LibreOffice; what Excel gives is on no page read); `<>Dav` means the whole text; a formula that gives an empty text is no condition; an empty text in a list is not an empty cell.
      `CELL` without a cell is the formula's own, where Excel takes the one selected; `"protect"` is always 1, since cells have no lock here; `"width"` fills two cells (Microsoft), and stays one value in a file from before. `INFO("release")` is 16.0, the Excel whose functions these are, `"system"` LINUX as in
      LibreOffice. References across sheets (`Sheet1:Sheet3!A1`) and where two ranges meet (`B2:D4 B2`) are not read, as before. Microsoft's table of formats could not be read whole: some of its codes are from general knowledge.
-   - **Item 8 is finished with this. Next: item 9.** Not in any item, the owner's choice: `CHISQ.DIST`, `F.DIST`, `GAMMA` and those with them (item 6), `ISPMT`, `FVSCHEDULE` and those for bonds (item 7).
+   - **Item 8 is finished with this.** Not in any item, the owner's choice: `CHISQ.DIST`, `F.DIST`, `GAMMA` and those with them (item 6), `ISPMT`, `FVSCHEDULE` and those for bonds (item 7).
 9. **Shown where people look:** Insert's list of functions, the hints while typing and SpreadsheetPro's help name the new ones by
    group; Blitzen's knowledge of them too. The page's SpreadsheetPro is the one people have on every desktop. The program being
    built for Native (`iso/sys/apps/sheetpro.c`) knows only a few functions so far and is not what Native opens: before it takes over
    it gives the same results as the page for every function, by the same worked-out list.
+   - **Built 2026-12-31 (branch `sheet165-look`), waiting on the owner's merge. Found first:** 46 of the 375 names were in no group of Insert's list (`QUOTIENT`, `CLEAN`, `STDEV.S`, the older names); 55 had only their
+     brackets for help, the ones people use most among them (`IF`, `SUMIF`, `XLOOKUP`, `DATE`); nine showed another name's help; `LOG10`, `ATAN2` and `DAYS360` had no hint while typing, since they look like a cell; only the first eight of the
+     names that begin so could be reached; and Blitzen was given nothing about SpreadsheetPro but plans of how it was built.
+   - How: one list, `desktop/spfn65.js` (the groups, and `spfnFind`, which finds a function by plain words: its name, what people say for it, its help), for Insert › Function…, the hints, Notey and Blitzen. Help has a page on SpreadsheetPro. For a question about a
+     spreadsheet Blitzen is given the functions that fit with their brackets (`blzLookSheet`), and a formula in its answer is no longer taken out as a program. `sprofg_t.js` (new), `blzlook164_t.js` 9. What the model then writes was not tried here: the tests have a stand-in for it.
+   - **The Native program** still knows five functions. What is above stays the condition for its taking over; it belongs to that program's own steps (docs/plan-1.6.3.md Part 1), not to this part. `sprofg_t.js` 3 fails if Native is made to open it before
+     there is a test of it against the worked-out list (`iso/qt/native/sheetpro_ref_t.sh`).
+   - **With this merged Part 17 is finished.** Open, the owner's to choose, in no item: the functions named under items 6 and 7 (`CHISQ.DIST`, `F.DIST`, `GAMMA`, bonds), and whether `=Z9` of an empty cell shows 0 as in Excel (item 5).
 
 **Not in this part:** pivot tables and macros (each a part of its own, if the owner wants them; `GETPIVOTDATA` goes with the first),
 `WEBSERVICE` and `IMAGE` (a cell that reaches the internet by itself is a way to leak a file's contents), `PHONETIC`, `BAHTTEXT`.
