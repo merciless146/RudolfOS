@@ -448,7 +448,8 @@ function fsCanWrite(path){if(path.length>=3&&path[1]=='USERS'&&path[2]!=uname())
 const DLOK=/\.(gif|png|jpe?g|webp|mp4|webm|txt|json|md|docx|pptx|epub|csv|ttf|html|svg|pdf|xlsx|zip)$/i;
 let DLCAP=null;(async()=>{try{if(window.claude&&claude.use)DLCAP=await claude.use('downloads')}catch(e){}})();
 function dataToBlob(v,type){if(v instanceof Blob)return v;if(typeof v=='string'&&v.startsWith('data:')){const i=v.indexOf(','),meta=v.slice(5,i),b=meta.includes('base64')?Uint8Array.from(atob(v.slice(i+1)),c=>c.charCodeAt(0)):new TextEncoder().encode(decodeURIComponent(v.slice(i+1)));return new Blob([b],{type:meta.split(';')[0]})}return new Blob([v],{type:type||'text/plain'})}
-async function saveOut(name,data,type){let blob=dataToBlob(data,type),fn=name.toLowerCase();
+async function saveOut(name,data,type,o){let blob=dataToBlob(data,type),fn=name.toLowerCase();
+ if(typeof svwOn=='function'&&svwOn()&&blob.size<=XF_C_MAX)return appSave({name:name===name.toUpperCase()?fn:name,blob,who:svwWho(),ask:!!(o&&o.ask)});   /* (1.6.5: appsave165.js, where a person expects it) */
  if(DLCAP&&!DLOK.test(fn)){const z=new JSZip();z.file(fn,blob);blob=await z.generateAsync({type:'blob'});fn=fn+'.zip'}
  if(DLCAP){try{await DLCAP.save({filename:fn,data:blob});notify('Saved',fn);return true}catch(e){if(e&&e.code=='declined')return false;if(!/unavailable|not_granted|capability/.test(e&&e.code||''))notify('Download failed',e&&e.message||'',{kind:'error'});}}
  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);

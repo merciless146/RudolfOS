@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
   push:
     branches: ['xpicknative164']
-    paths: ['desktop/linux26.js', 'iso/sys/native-files.inc', 'iso/qt/native/nfiles165_t.js', 'desktop/xpick63.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/xpicknative164_t.js', '.github/workflows/xpicknative164-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+    paths: ['desktop/appsave165.js', 'iso/www/lib/pkgsave.js', 'desktop/linux26.js', 'iso/sys/native-files.inc', 'iso/qt/native/nfiles165_t.js', 'desktop/xpick63.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/xpicknative164_t.js', '.github/workflows/xpicknative164-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['desktop/linux26.js', 'iso/sys/native-files.inc', 'iso/qt/native/nfiles165_t.js', 'desktop/xpick63.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/xpicknative164_t.js', '.github/workflows/xpicknative164-check.yml']
+    paths: ['desktop/appsave165.js', 'iso/www/lib/pkgsave.js', 'desktop/linux26.js', 'iso/sys/native-files.inc', 'iso/qt/native/nfiles165_t.js', 'desktop/xpick63.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/xpicknative164_t.js', '.github/workflows/xpicknative164-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

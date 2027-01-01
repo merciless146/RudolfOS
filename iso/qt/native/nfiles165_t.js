@@ -29,10 +29,10 @@ f.onchange=async()=>{const x=f.files[0];parent.postMessage({nf:x?x.name+' '+x.si
 		await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return'); await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await wait(4000);
 		const c = await menuOpen(K); await until(async () => await ev(K, "String(!!document.querySelector('iframe'))") == 'true', 30000); await wait(1500); await ev(K, "(()=>{addEventListener('message',e=>{if(e.data&&e.data.nf)window.SAYS=e.data.nf});return 1})()");
 		const press = at => { const c = client(K); xdo('mousemove ' + Math.round(c.x + c.w / 2) + ' ' + Math.round(c.y + c.h * at) + ' click 1') }, before = ls(D);
-		press(.3); await until(() => ls(IN).includes('First-steps.mp3'), 10000); const f = path.join(IN, 'First-steps.mp3'), b = fs.existsSync(f) ? fs.readFileSync(f) : Buffer.alloc(0);
-		ok('1. saved: where every download goes, whole, for the desktop to file into the account\'s Downloads', c && b.length == 300000 && b[1] == 7, {c, in: ls(IN), n: b.length});
+		press(.3); await until(() => ls(IN).includes('app~First-steps.mp3'), 10000); const f = path.join(IN, 'app~First-steps.mp3'), b = fs.existsSync(f) ? fs.readFileSync(f) : Buffer.alloc(0);
+		ok('1. a download the desktop\'s own script did not see (appsave165.js): where every download goes, whole, marked as an app\'s', c && b.length == 300000 && b[1] == 7, {c, in: ls(IN), n: b.length});
 		ok('2. ...nothing of it in the home of the user the desktop runs as, and no piece left behind', !ls(D).some(x => /first-steps/i.test(x)) && !ls(IN).some(x => /crdownload/.test(x)), {d: ls(D).filter(x => !before.includes(x)), in: ls(IN)});
-		press(.3); await until(() => ls(IN).length > 1, 10000); await wait(300); ok('3. saved again: beside the first one, which stays', ls(IN).sort().join() == '1-First-steps.mp3,First-steps.mp3', ls(IN));
+		press(.3); await until(() => ls(IN).length > 1, 10000); await wait(300); ok('3. saved again: beside the first one, which stays', ls(IN).sort().join() == 'app~1-First-steps.mp3,app~First-steps.mp3', ls(IN));
 
 		press(.75); await until(() => client('explorer'), 25000); await wait(3000); const ex = client('explorer'), q = await ev('explorer', "document.body.innerText.replace(/\\s+/g,' ').slice(0,3000)"); cp.execSync('import -window root ' + path.join(OUT, 'nfiles-open.png'), {env: env0});
 		ok('4. Open: File Explorer asks, for the app by its name, and no dialog of GTK\'s is there', ex && / Open for Ember Reach$/.test(ex.line) && /Cancel/.test(q || '') && !tops().length, {ex, q: (q || '').slice(0, 300), t: tops()});
@@ -52,6 +52,13 @@ f.onchange=async()=>{const x=f.files[0];parent.postMessage({nf:x?x.name+' '+x.si
 			await ev(K, "(()=>{oaPost({op:'files',fid:window.FID-1,paths:['/home/rudolf/Music/NFILES165.MP3']});oaPost({op:'files',fid:window.FID,paths:['/etc/passwd','/home/rudolf/../../etc/passwd','/home/rudolf/.rudolf-ls.json']});return 1})()"); await wait(1500); const s8 = await says();
 			ok('8. an answer with files outside the account\'s folders, or for another question: nothing is handed over', s8 == '' || s8 == 'cancelled', s8);
 		}
+		/* as rudolfd sends a package's page (pkgserve165_t.js): with the desktop's own script, so the song is asked about and no download starts */
+		const PS = ((fs.readFileSync(path.join(__dirname, '../../sys/rudolfd.c'), 'utf8').match(/static const char PS\[\] = "(.*?)";/) || [])[1] || '').replace(/\\"/g, '"'); fs.writeFileSync(path.join(D, 'progs-page'), APP.replace('<title>', '<head>' + PS + '<title>'));
+		await ev(K, "(()=>{const f=document.querySelector('iframe');f.src=f.src+'?2';return 1})()"); await wait(2500); const in0 = ls(IN).length; press(.3); await until(() => client('explorer'), 25000); await wait(3000); const sx = client('explorer'), sq = await ev('explorer', "(()=>{const b=document.querySelector('.xpk');return b?b.closest('.win').querySelector('.ad').value+' | '+b.querySelector('.xpk-nm').value:''})()"); cp.execSync('import -window root ' + path.join(OUT, 'nfiles-save.png'), {env: env0});
+		ok('10. a song saved by the app: File Explorer asks where, for the app by its name, in Music', sx && / for Ember Reach$/.test(sx.line) && /\\MUSIC \| First-steps\.mp3/i.test(sq || ''), {sx, sq});
+		await ev('explorer', "(()=>{document.querySelector('.xpk-ok').click();return 1})()"); const there = await until(async () => await ev(K, "String(Object.keys(node(homePath('MUSIC'))).some(k=>/^first-steps\\.mp3$/i.test(k)))") == 'true', 12000);
+		ok('11. Save: the song is in Music, and no download was made of it', there && ls(IN).length == in0, {there, in: ls(IN)});
+		await ev(K, "(()=>{svj(svwK(),2);return 1})()"); press(.3); ok('12. "Save it in the folder that fits": at once, beside the first one', await until(async () => await ev(K, "String(Object.keys(node(homePath('MUSIC'))).some(k=>/^first-steps \\(2\\)\\.mp3$/i.test(k)))") == 'true', 12000) && !client('explorer'));
 		const log = fs.readFileSync(path.join(OUT, 'native.log'), 'utf8'); ok('9. the shell lives, with no complaint of GTK\'s', NP.exitCode === null && !/CRITICAL|Sanitizer/.test(log), log.split('\n').filter(x => /CRITICAL|Sanitizer/.test(x)).slice(0, 4));
 	} catch (e) { ok('the test itself: ' + e.message, false, String(e.stack).slice(0, 500)) }
 	if (mine) try { fs.unlinkSync(mine) } catch (e) {} if (NP) { NP.kill(); await wait(500) } console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1) })();
