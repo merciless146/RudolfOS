@@ -870,6 +870,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 	else if (!strcmp(op, "prev")) prev_msg(a, v);   /* (Display Properties' choices, previewed on the whole screen: the owner's Vivobook, 2026-11-16) */
 	else if (!strcmp(op, "saver")) { jsstr(v, "style", x, sizeof x); sav_preview(x); }   /* (Display Properties' screen saver Preview: full screen, as Standard's) */
 	else if (!strcmp(op, "ready")) { if (!a->rest) appwin_reveal(a); }   /* (its page has drawn the app at its window's size: shown; 1.6.1: not the resting page's) */
+	else if (!strcmp(op, "sized")) { jsstr(v, "n", x, sizeof x); comp_sized(a, (unsigned)atoi(x)); }   /* (its page has drawn itself at its new size, into or out of full screen: 1.6.5 Part 11) */
 	else if (!strcmp(op, "login")) appwin_reveal(a);   /* (no native session: the page's own sign-in screen, which this window does need) */
 	else if (!strcmp(op, "srch")) srch_ready(a);   /* (2026-11-16: the start menu's search, Standard's: its page is ready) */
 	else if (!strcmp(op, "desk")) desk_quick(v);   /* (1.6.3 Part 8, item 4: the desktop's icons at once, before the whole catalogue) */
@@ -1525,16 +1526,17 @@ static void wm_maximise_now(Client *c, int on)
 	else { c->x = c->sx; c->y = c->sy; c->cw = c->scw; c->ch = c->sch; }
 	c->max = on; oracle_cut(c); place(c); frame_draw(c); net_state_sync(c); state_write();
 }
+static void page_fits(AppWin *a, int w, int h, const char *op, int n);
 static void wm_fullscreen(Client *c, int on)
 {
-	if (on == c->full) return;
+	if (on == c->full) return; int kept = comp_size(c);   /* (1.6.5 Part 11: with the compositor the screen changes once the program has drawn itself at its new size) */
 	if (on) { if (!c->max) { c->sx = c->x; c->sy = c->y; c->scw = c->cw; c->sch = c->ch; } c->full = 1; }
 	/* (1.6.5 Part 16, item 12) leaving full screen from maximized: wm_maximise(c, 1) starts the grow from the window's own size and
 	   saves it as the restored one when it ends; give it the restored size saved at maximize (place(full) had made cw, ch the screen's),
 	   so the window still restores to its old size afterwards */
 	else { c->full = 0; if (c->max) { c->x = c->sx; c->y = c->sy; c->cw = c->scw; c->ch = c->sch; c->max = 0; wm_maximise(c, 1); } else { c->x = c->sx; c->y = c->sy; c->cw = c->scw; c->ch = c->sch; } }
 	net_state_sync(c);
-	place(c); frame_draw(c); wm_focus(c);
+	place(c); frame_draw(c); wm_focus(c); if (kept) page_fits(c->app, c->cw, c->ch, "sized", kept);
 }
 static void wm_close(Client *c)
 {
@@ -2656,15 +2658,15 @@ static void appwin_size(AppWin *a, int w, int h)
 /* (the owner's Vivobook report 1) an app's window waiting for its page: the page is asked to say when it has drawn at the window's
    size (two frames after its size is the window's: "ready"); then it is shown, at its own size, and opens (N15) */
 #define WAIT_MS 2500
-static void appwin_probe(AppWin *a)
+static void page_fits(AppWin *a, int w, int h, const char *op, int n)   /* (OP with the number N, once the page has drawn itself W by H) */
 {
-	Client *c = WM_OK ? client_of_app(a) : NULL; if (!c || !c->wait || !a->view) return;
-	char js[900]; snprintf(js, sizeof js, "(()=>{const W=%d,H=%d,t0=Date.now();let sent=0;const go=()=>{if(sent)return;sent=1;try{webkit.messageHandlers.rudolfNative.postMessage({w:%d,op:'ready'})}catch(e){}};"
+	char js[900]; snprintf(js, sizeof js, "(()=>{const W=%d,H=%d,t0=Date.now();let sent=0;const go=()=>{if(sent)return;sent=1;try{webkit.messageHandlers.rudolfNative.postMessage({w:%d,op:'%s',n:'%d'})}catch(e){}};"
 		"const fit=()=>{const d=devicePixelRatio||1;return Math.abs(innerWidth*d-W)<=2&&Math.abs(innerHeight*d-H)<=2};"
 		"const f=()=>{if(sent)return;if(fit()||Date.now()-t0>1500){requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,300);return}setTimeout(f,16)};f()})()",
-		c->cw, c->ch, a->id);
+		w, h, a->id, op, n);
 	webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), js, -1, NULL, NULL, NULL, NULL, NULL);
 }
+static void appwin_probe(AppWin *a) { Client *c = WM_OK ? client_of_app(a) : NULL; if (c && c->wait && a->view) page_fits(a, c->cw, c->ch, "ready", 0); }
 /* (an app's window's own colour: html.dark .win's background, else the page's white) */
 static unsigned long app_bg_pixel(void) { const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd); RGB bg = hexc(wb, NULL);   /* (1.6.3 Part 36: behind the page, the theme's window colour when it colours the windows) */ return ((unsigned long)lround(bg.r * 255) << 16) | ((unsigned long)lround(bg.g * 255) << 8) | (unsigned long)lround(bg.b * 255); }
 static int app_unseen(AppWin *a) { Client *c = WM_OK ? client_of_app(a) : NULL; return c && c->wait; }   /* (view_unseen) */
@@ -9297,8 +9299,10 @@ static void vflash(const char *k)
 	static const char *const C[][2] = { {"startup", "Starting up"}, {"login", "Logged in"}, {"error", "Error"}, {"notify", "Notification"}, {"open", "Window opened"}, {"close", "Window closed"}, {"shutdown", "Shutting down"} };
 	const char *t = NULL; for (guint i = 0; i < G_N_ELEMENTS(C); i++) if (!strcmp(C[i][0], k)) t = C[i][1]; if (!t || !DPY) return;
 	int b = (int)lround(6 * Z); const int R[4][4] = { {0, 0, SW, b}, {0, SH - b, SW, b}, {0, 0, b, SH}, {SW - b, 0, b, SH} };
-	for (int i = 0; i < 4; i++) { if (!VFW[i]) VFW[i] = lp_win(&VFG[i]); XSetWindowBackground(DPY, VFW[i], 0xfacc15); XMoveResizeWindow(DPY, VFW[i], R[i][0], R[i][1], R[i][2], R[i][3]); XMapRaised(DPY, VFW[i]); XClearWindow(DPY, VFW[i]); }
-	comp_listed();
+	/* (1.6.5 Part 11: with the compositor it draws the ring, which fades as the page's does; over a game it is these windows still, said to it before they are shown) */
+	if (comp_ring(b)) { for (int i = 0; i < 4; i++) if (VFW[i]) XUnmapWindow(DPY, VFW[i]); }
+	else { for (int i = 0; i < 4; i++) if (!VFW[i]) VFW[i] = lp_win(&VFG[i]); comp_listed();
+		for (int i = 0; i < 4; i++) { XSetWindowBackground(DPY, VFW[i], 0xfacc15); XMoveResizeWindow(DPY, VFW[i], R[i][0], R[i][1], R[i][2], R[i][3]); XMapRaised(DPY, VFW[i]); XClearWindow(DPY, VFW[i]); } }
 	if (VF_T) g_source_remove(VF_T); VF_T = g_timeout_add(350, vflash_off, NULL); VF_N++;
 	snprintf(VC_TXT, sizeof VC_TXT, "🔔 %s", t);
 	if (!VCWIN) { VCWIN = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(VCWIN), "Caption"); GtkWidget *a = gtk_drawing_area_new(); gtk_container_add(GTK_CONTAINER(VCWIN), a);

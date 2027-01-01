@@ -32,6 +32,9 @@ static void cs_set(JV *v); static void cs_state(GString *s); static void cs_earl
 #define comp_runs() ((void)0)
 #define comp_back(f, clip) ((void)0)
 #define comp_hid(w) 0
+#define comp_size(c) 0
+#define comp_sized(a, no) ((void)0)
+#define comp_ring(b) 0
 #endif
 #elif COMP_CORE
 #include "compguard.h"

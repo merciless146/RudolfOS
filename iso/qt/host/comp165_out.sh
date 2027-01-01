@@ -1,9 +1,9 @@
 #!/bin/sh
-# 1.6.5 (docs/plan-1.6.5.md Part 11): comp165_t.sh, comp165full_t.sh, comp165pop_t.sh, comp165shadow_t.sh, comp165ov_t.sh, comp165mag_t.sh, comp165deep_t.sh, comp165tr_t.sh and comp165lp_t.sh shown to notice: guards of native-comp.inc taken out of a copy of this tree's sources, and the
-# checks that must then fail do. Some copies, so that nothing taken out hides another.   sh comp165_out.sh [1|2|3|4|5|6|7|8|9|10]   (3: comp165full_t.sh, 4: comp165pop_t.sh, 5: comp165shadow_t.sh, 6: comp165ov_t.sh, 7: comp165mag_t.sh, 8: comp165deep_t.sh, 9: comp165tr_t.sh, 10: comp165lp_t.sh)   GPL-2.0-or-later.
+# 1.6.5 (docs/plan-1.6.5.md Part 11): comp165_t.sh, comp165full_t.sh, comp165pop_t.sh, comp165shadow_t.sh, comp165ov_t.sh, comp165mag_t.sh, comp165deep_t.sh, comp165tr_t.sh, comp165lp_t.sh and comp165hold_t.sh shown to notice: guards of native-comp.inc taken out of a copy of this tree's sources, and the
+# checks that must then fail do. Some copies, so that nothing taken out hides another.   sh comp165_out.sh [1|2|3|4|5|6|7|8|9|10|11]   (3: comp165full_t.sh, 4: comp165pop_t.sh, 5: comp165shadow_t.sh, 6: comp165ov_t.sh, 7: comp165mag_t.sh, 8: comp165deep_t.sh, 9: comp165tr_t.sh, 10: comp165lp_t.sh, 11: comp165hold_t.sh)   GPL-2.0-or-later.
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/comp165out.XXXXXX) || exit 1; trap 'rm -rf "${T:?}"' EXIT; R=0
 out() {
-	n=$1; shift; t=comp165_t.sh; [ $n -lt 3 ] || t=comp165full_t.sh; [ $n -lt 5 ] || t=comp165pop_t.sh; [ $n -lt 7 ] || t=comp165shadow_t.sh; [ $n -lt 9 ] || t=comp165ov_t.sh; [ $n -lt 11 ] || t=comp165mag_t.sh; [ $n -lt 13 ] || t=comp165deep_t.sh; [ $n -lt 15 ] || t=comp165tr_t.sh; [ $n -lt 17 ] || t=comp165lp_t.sh; [ $n -lt 19 ] || t=comp165tr_t.sh; mkdir $T/$n && cp -r $HERE/../../sys $T/$n/ && python3 - $T/$n/sys/native-comp.inc $n <<'PY' || { echo "FAIL $n: a guard is not where it was"; R=1; return; }
+	n=$1; shift; t=comp165_t.sh; [ $n -lt 3 ] || t=comp165full_t.sh; [ $n -lt 5 ] || t=comp165pop_t.sh; [ $n -lt 7 ] || t=comp165shadow_t.sh; [ $n -lt 9 ] || t=comp165ov_t.sh; [ $n -lt 11 ] || t=comp165mag_t.sh; [ $n -lt 13 ] || t=comp165deep_t.sh; [ $n -lt 15 ] || t=comp165tr_t.sh; [ $n -lt 17 ] || t=comp165lp_t.sh; [ $n -lt 19 ] || t=comp165tr_t.sh; [ $n -lt 20 ] || t=comp165hold_t.sh; mkdir $T/$n && cp -r $HERE/../../sys $T/$n/ && python3 - $T/$n/sys/native-comp.inc $n <<'PY' || { echo "FAIL $n: a guard is not where it was"; R=1; return; }
 import sys
 p, n = sys.argv[1:]; s = open(p).read()
 def out(a, b):
@@ -71,6 +71,15 @@ elif n == '18':
 elif n == '19':
     out('if (p->ghost) return 0;', 'if (p->ghost) return 1;'); out('const NcRun *r = NLOCK ? NULL : nc_run_of(p);', 'const NcRun *r = nc_run_of(p);')   # while locked too (by itself: what 16 leaves behind is black, as the lock is)
     slow()
+elif n == '20':
+    out('if (NKON) { cairo_rectangle_int_t r = { NKP.in.x', 'if (0) { cairo_rectangle_int_t r = { NKP.in.x')   # its monitor does not stay as it is while the program draws
+    out('if (t < NC_HOLD_MS) { NHLATE = l; return NC_HOLD_MS - (int)t; } NHLATE = 1;', 'if (t < NC_HOLD_MS) { NHLATE = l; return NC_HOLD_MS - (int)t; }')   # nor the place of a pop-up, once the whole screen has waited
+    out('o = NRG.t0 && t < 1 ? nc_ring_at(fmax(t, 0)) : 0;', 'o = NRG.t0 && t < 1;')   # the alert does not fade
+elif n == '21':
+    out('(NC_NF && !MAG_ON)) return 0; cairo_surface_t', '0) return 0; cairo_surface_t')   # the ring painted over a game too, which is then taken back
+    out('if (st && !comp_waits(NC_SIZE_ACK)) { comp_kept(); return 0; }', '(void)st;'); out('NKNEW = 1; NKON = 0; }', 'NKNEW = 1; NKON = 0; usleep(30000); }')   # a window drawn straight is not waited for before it changes (the compositor 30 ms late, as on a busy computer: else it is a matter of luck)
+elif n == '22':
+    out('if (NLOCK || (!NKON && !NHLATE)) return;', 'if (!NKON && !NHLATE) return;'); out('if (NLOCK) { NKP.win = 0; NKON = NKNEW = NHLATE = 0; }', ''); out('NC_LK = 1; NC_KP.win = 0;', 'NC_LK = 1;'); out('nc_compose(); cairo_region_destroy(NLEFT);', 'nc_freeze(); nc_compose(); cairo_region_destroy(NLEFT);')   # what stays as it is stays so at the lock too
 elif n == '4':
     out('nc_let_go(p); NC_REQ(X_COMP, 3, p->id, 1); p->direct = 1;', 'nc_let_go(p); p->direct = 1;')              # left out, and not given back to the X server
     out('if (p->dmg) NC_REQ(X_DMG, 2, p->dmg); p->dmg = 0; p->hurt = 0;', '')                                     # its changes still told
@@ -93,4 +102,5 @@ w=$1; want() { [ -z "$w" ] || [ "$w" = $1 ]; }
 ! want 8 || { out 13 2 5 10; out 14 3 4 9; }
 ! want 9 || { out 15 4 9; out 16 1 4; out 19 12; }
 ! want 10 || { out 17 5 7 13; out 18 3 4 9 14; }
+! want 11 || { out 20 1 4 5 10 13 14; out 21 1 4 12; out 22 8; }
 exit $R
