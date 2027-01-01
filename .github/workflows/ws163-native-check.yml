@@ -9,10 +9,10 @@ on:
   workflow_dispatch:
   push:
     branches: ['ws163-native', 'ws163-suspend-native']
-    paths: ['iso/sys/rudolf-native.c', 'iso/sys/native-tiles.inc', 'iso/qt/native/previews165_t.js', 'iso/qt/native/monbeh_t.sh', 'iso/sys/rudolfd-desktop.inc', 'desktop/ws163.js', 'desktop/oneapp59.js', 'iso/qt/native/ws163_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/native/same_t.sh', 'iso/sys/rudolf-launch.c', '.github/workflows/ws163-native-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+    paths: ['iso/sys/rudolf-native.c', 'iso/sys/native-tiles.inc', 'iso/sys/native-tabs.inc', 'iso/qt/native/tabs165_t.js', 'desktop/tabdrag165.js', 'iso/qt/native/previews165_t.js', 'iso/qt/native/monbeh_t.sh', 'iso/sys/rudolfd-desktop.inc', 'desktop/ws163.js', 'desktop/oneapp59.js', 'iso/qt/native/ws163_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/native/same_t.sh', 'iso/sys/rudolf-launch.c', '.github/workflows/ws163-native-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['iso/sys/rudolf-native.c', 'iso/sys/native-tiles.inc', 'iso/qt/native/previews165_t.js', 'iso/qt/native/monbeh_t.sh', 'iso/sys/rudolfd-desktop.inc', 'desktop/ws163.js', 'desktop/oneapp59.js', 'iso/qt/native/ws163_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/native/same_t.sh', 'iso/sys/rudolf-launch.c', '.github/workflows/ws163-native-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/sys/native-tiles.inc', 'iso/sys/native-tabs.inc', 'iso/qt/native/tabs165_t.js', 'desktop/tabdrag165.js', 'iso/qt/native/previews165_t.js', 'iso/qt/native/monbeh_t.sh', 'iso/sys/rudolfd-desktop.inc', 'desktop/ws163.js', 'desktop/oneapp59.js', 'iso/qt/native/ws163_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/native/same_t.sh', 'iso/sys/rudolf-launch.c', '.github/workflows/ws163-native-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -72,3 +72,32 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: "previews-native${{ matrix.comp && '-comp' || '' }}", retention-days: 7, path: out}
+  # (items 3 to 5) a taskbar tab dragged, the same way: its order on four sides, the square, into a workspace, over the desktop, from one monitor to the other
+  tabs:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {comp: ['', '1']}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool x11-utils x11-xserver-utils xserver-xorg-video-dummy imagemagick libwebkit2gtk-4.1-dev libxtst-dev libxfixes-dev libxrandr-dev fonts-dejavu-core >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sh iso/qt/native/fontgrey.sh
+      - name: The page and rudolf-native
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -Wall -Werror -Wno-misleading-indentation -Wno-deprecated-declarations ${{ matrix.comp && '-DCOMP_CORE=2' || '' }} -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+      - name: "tabs165_t.js: a taskbar tab dragged on both engines"
+        run: mkdir -p out && TABS_COMP=${{ matrix.comp }} NODE_PATH=$PWD/node_modules SAME_SCRIPT=tabs165_t.js SAME_PORT=8659 SAME_DSP=:89 sh iso/qt/native/same_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-native
+      - name: "...and on two monitors"
+        if: always()
+        run: mkdir -p out/mon && TABS_COMP=${{ matrix.comp }} NODE_PATH=$PWD/node_modules MON_SCRIPT=tabs165_t.js sh iso/qt/native/monbeh_t.sh $PWD/out/mon $RUNNER_TEMP/rudolf-native
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "tabs-native${{ matrix.comp && '-comp' || '' }}", retention-days: 7, path: out}

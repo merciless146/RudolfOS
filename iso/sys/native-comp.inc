@@ -276,7 +276,7 @@ static gboolean comp_swapped(gpointer d)
 {
 	/* (the X server's word that a window has to draw itself is on its way: taken in first, or the window would be shown empty until it has) */
 	(void)d; XSync(DPY, False); if (gdk_events_pending() && ++NC_SWAPS < 20) return G_SOURCE_CONTINUE;
-	NC_SWAP = 0; NC_SWAPS = 0; GtkWidget *const o[] = {MENU, CMWIN, FLWIN, TWIN, OWIN, AWIN, WSP.win, DGWIN, PWR, OVWIN, WSA.r[0].win, WSA.r[1].win, WSA.r[2].win};
+	NC_SWAP = 0; NC_SWAPS = 0; GtkWidget *const o[] = {MENU, CMWIN, FLWIN, TWIN, OWIN, AWIN, WSP.win, DGWIN, PWR, OVWIN, WSA.r[0].win, WSA.r[1].win, WSA.r[2].win, TBD.win};
 	for (size_t i = 0; i < G_N_ELEMENTS(o); i++) if (o[i] && gtk_widget_get_visible(o[i]) && comp_see(o[i])) gdk_window_process_updates(gtk_widget_get_window(o[i]), TRUE);
 	XSync(DPY, False); atomic_fetch_add(&NC->turns, 1); atomic_store(&NC->hold, 0); comp_wake(NC_WAKE); return G_SOURCE_REMOVE;
 }
@@ -302,7 +302,7 @@ static void comp_pops_end(void)
 	comp_kept(); NC_RG.t0 = 0; for (int i = 0; i < LP_RUNS; i++) if (LPR[i].on && LPR[i].by) lp_finish(&LPR[i]);   /* (the transitions end at once: the window or menu where it is, or gone) */
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; XSetWindowBackground(DPY, c->frame, BlackPixel(DPY, DefaultScreen(DPY))); if (c->clip) XSetWindowBackground(DPY, c->clip, WhitePixel(DPY, DefaultScreen(DPY))); }
 	desk_queue(); ov_plain(); if (MAG_ON && !MAG_SELF) mag_self(1);   /* (the shadows are the desktop's again, the overview's pictures, and the magnifier) */
-	int k = 0; if (comp_up(MENU)) menu_hide(); if (comp_up(CMWIN)) cm_close(); if (comp_up(FLWIN)) fl_close(); if (comp_up(AWIN)) at_end(0); if (comp_up(WSP.win)) ws_prev_hide(); if (comp_up(WSA.r[0].win)) wsa_end(0); if (comp_up(OWIN)) gtk_widget_hide(OWIN);
+	int k = 0; if (comp_up(MENU)) menu_hide(); if (comp_up(CMWIN)) cm_close(); if (comp_up(FLWIN)) fl_close(); if (comp_up(AWIN)) at_end(0); if (comp_up(WSP.win)) ws_prev_hide(); if (comp_up(WSA.r[0].win)) wsa_end(0); if (comp_up(TBD.win)) tbd_hide(); if (comp_up(OWIN)) gtk_widget_hide(OWIN);
 	if (comp_up(PWR)) { k |= 1; pwr_close(); } if (comp_up(DGWIN)) { k |= 2; gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default())); gtk_widget_hide(DGWIN); } if (comp_up(TWIN)) { k |= 4; gtk_widget_hide(TWIN); }
 	if (k && !NC_AGAIN) g_timeout_add(150, comp_again_late, NULL); NC_AGAIN |= k;
 }
