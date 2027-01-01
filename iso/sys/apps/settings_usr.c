@@ -142,7 +142,7 @@ static double acl_lay(void *d, double x, double y, double w) { AclRow *r = d; do
 static gboolean acl_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	AclRow *r = d; double W = gtk_widget_get_allocated_width(w) / s_z(); cairo_set_source_rgb(cr, 0xee / 255.0, 0xf0 / 255.0, 0xf3 / 255.0); cairo_rectangle(cr, 0, 33, W, 1); cairo_fill(cr);
-	char *t = g_strdup_printf("👤 %s%s", an(r->i), r->i == MEI ? " (you)" : ""); if (PDEL[r->i]) cairo_push_group(cr); s_col(cr, "fg", 1); s_text(cr, t, 0, 9, 13, 400, W - 216, 15);
+	char *t = g_strdup_printf("👤 %s%s", an(r->i), r->i == MEI ? " (you)" : ""); if (PDEL[r->i]) cairo_push_group(cr); s_col(cr, "fg", 1); { const char *u = t; double ew = tw("👤", 13, 400), dx = 0; if (face_draw(cr, set_jstr(ac_at(r->i), "id", ""), ew / 2, 9 + 7.5, 18)) { u = t + strlen("👤"); dx = ew; } s_text(cr, u, dx, 9, 13, 400, W - 216 - dx, 15); }   /* (1.6.5: the account's picture in the 👤's place) */
 	if (PDEL[r->i]) { double lw = fmin(tw(t, 13, 400), W - 216); cairo_rectangle(cr, 0, 9 + 8, lw, 1); cairo_fill(cr); cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .55); } g_free(t); return FALSE;
 }
 static void on_role(const char *v, void *d)
@@ -488,6 +488,7 @@ void page_usr(void)
 	if (!strcmp(ROLE, "guest")) { p_msg_m("\x03You are using a <b>guest session</b>. Nothing you do is kept after you sign out. Ask an administrator for an account to keep your files.", 5, 0, 0); return; }
 	int adm = set_admin(); Who *w = g_new0(Who, 1); w->a = gtk_drawing_area_new(); g_signal_connect(w->a, "draw", G_CALLBACK(who_draw), w); p_put(w->a); p_custom(who_lay, w, 0, 6);
 	account_secs(adm); signin_sec(adm); if (adm) family_sec(); otp_row(); fido_row(); fp_row(adm); rekey_row(); oas_row(); files_sec(adm); usr_moved("Your publisher key is now in");
+	{ static const char *const K[1] = { "face" }, *const N[1] = { "Your account picture is in Personalize" }; p_pslinks(K, N, 1); }   /* (1.6.5 Part 28) */
 	p_footer(usr_dirty, foot); p_footer_noreset();
 }
 

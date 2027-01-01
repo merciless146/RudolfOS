@@ -327,7 +327,9 @@
 ["Clock",""],
 ["Position",""],
 ["Account",""],
-["Show the account’s picture and name when locked",""]],"text":
+["Show the account’s picture and name when locked",""]],"face":
+[["Choose a picture","",1],
+["Your own","",1]],"text":
 [["Font",""],
 ["Font size",""],
 ["Window text color",""],

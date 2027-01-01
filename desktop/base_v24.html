@@ -2690,7 +2690,7 @@ function usrPanelS(c,W){const adm=isAdmin();let pr=new Map(),pdel=new Set();
  const say=(t,ok)=>{um.textContent=t;um.className='msg '+(ok?'ok':'bad');sfx(ok?'notify':'error')};
  const drawAcl=()=>{acl.replaceChildren();ACCTS.forEach((a,i)=>{const del=pdel.has(a),self=a===USER,r=document.createElement('div');r.className='acr'+(del?' del':'');
   r.innerHTML=ttUi`<span class='acn'></span><select data-i='${i}'${adm&&!del?'':' disabled'}><option value='user'>User</option><option value='admin'>Admin</option></select>${adm&&!self?ttUi`<button data-d='${i}'></button>`:ttUi`<span></span>`}`;
-  r.querySelector('.acn').textContent='👤 '+a.n+(self?' (you)':'');r.querySelector('select').value=pr.get(a)||a.r;const b=r.querySelector('button');if(b)b.textContent=del?'Undo':'Remove';acl.appendChild(r)})};drawAcl();
+  r.querySelector('.acn').textContent='👤 '+a.n+(self?' (you)':'');faceIn(r.querySelector('.acn'),a.id,18);r.querySelector('select').value=pr.get(a)||a.r;const b=r.querySelector('button');if(b)b.textContent=del?'Undo':'Remove';acl.appendChild(r)})};drawAcl();
  acl.addEventListener('change',e=>{const i=e.target.dataset.i;if(i==null||!adm)return;const a=ACCTS[+i];if(e.target.value==a.r)pr.delete(a);else pr.set(a,e.target.value);setTimeout(()=>c.querySelector('.sfoot')?.upd(),0)});
  acl.addEventListener('click',e=>{const d=e.target.dataset&&e.target.dataset.d;if(d==null||!adm)return;const a=ACCTS[+d];pdel.has(a)?pdel.delete(a):pdel.add(a);drawAcl();c.querySelector('.sfoot').upd()});
  const dirty=()=>!!(q('nn').value||OP.get()||N1.get()||N2.get()||q('cn').value||C1.get()||C2.get()||pr.size||pdel.size);

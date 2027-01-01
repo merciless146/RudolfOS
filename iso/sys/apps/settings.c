@@ -734,7 +734,7 @@ void s_date_set(GtkWidget *w, int y, int m, int d) { Dt *t = g_object_get_data(G
 /* ================================================================== the pages, the sidebar (.sn) */
 typedef void (*PageFn)(void);
 static const struct { const char *k; PageFn fn; } NATIVE_PAGES[] = { { "disp", page_disp }, { "bt", page_bt }, { "devs", page_devs }, { "apps", page_apps }, { "stor", page_stor }, { "priv", page_priv }, { "sec", page_sec }, { "health", page_health }, { "usr", page_usr }, { "notif", page_notif }, { "web", page_web }, { "net", page_net }, { "mob", page_mob }, { "remote", page_remote }, { "vol", page_vol }, { "mm", page_mm }, { "sys", page_sys }, { "kbd", page_kbd }, { "mouse", page_mouse }, { "acc", page_acc }, { "upd", page_upd }, { "dev", page_dev }, { "about", page_about },
-	/* (1.6.4 Part 22: Personalize's) */ { "bg", page_ps_bg }, { "lock", page_ps_lock }, { "text", page_ps_text }, { "tb", page_ps_tb }, { "title", page_ps_title }, { "colors", page_ps_colors }, { "night", page_ps_night }, { "ssv", page_ps_ssv }, { "snd", page_snd }, { "ptr", page_ps_ptr } };
+	/* (1.6.4 Part 22: Personalize's) */ { "bg", page_ps_bg }, { "lock", page_ps_lock }, { "face", page_ps_face }, { "text", page_ps_text }, { "tb", page_ps_tb }, { "title", page_ps_title }, { "colors", page_ps_colors }, { "night", page_ps_night }, { "ssv", page_ps_ssv }, { "snd", page_snd }, { "ptr", page_ps_ptr } };
 static PageFn page_fn(const char *k) { for (guint i = 0; i < G_N_ELEMENTS(NATIVE_PAGES); i++) if (!strcmp(NATIVE_PAGES[i].k, k)) return NATIVE_PAGES[i].fn; return NULL; }
 static int page_i(const char *k) { for (int i = 0; i < NPG; i++) if (!strcmp(PAGES[PG0 + i].k, k)) return i; return -1; }   /* (its place in this window's sidebar) */
 #define PGS (PAGES + PG0)

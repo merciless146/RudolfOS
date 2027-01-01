@@ -48,6 +48,8 @@ hwclock -s -u 2>/dev/null
 mountpoint -q /persist && touch /run/rudolf/persistent
 [ -x /usr/lib/rudolf/sysext ] && mountpoint -q /persist && RPK_ROOT=/persist/pkg /usr/lib/rudolf/sysext assemble >>/run/rudolf/sysext.log 2>&1
 st "system extensions"
+# 1.6.5: a start that tries an extension for the first time keeps its own log as it goes, and is not left hanging (NVIDIA's driver)
+[ -x /usr/lib/rudolf/trialwatch ] && [ -s /persist/pkg/sysext/trying ] && { /usr/lib/rudolf/trialwatch >/dev/null 2>&1 & }
 # 1.6.0 (docs/plan-1.6.0.md Part 9): devices through udev (systemd-udevd on its own): its rules (/usr/lib/udev/rules.d,
 # Rudolf OS's own in 90-rudolf.rules, which run the scripts mdev ran), its hardware database, and the device database
 # Linux software reads (libudev: ModemManager, SDL and Steam's controllers, PipeWire, Flatpak apps). The devices already

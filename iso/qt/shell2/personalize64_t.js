@@ -41,7 +41,7 @@ const LINKS = {disp: ['bg', 'lock', 'text', 'tb', 'title', 'colors', 'night', 's
     ok(`${E}: 1. Personalize is in the Start menu, right after Settings, with an icon of its own`, await q(`(()=>{const L=[...document.querySelectorAll('#menu ul li')],i=L.findIndex(l=>l.dataset.a=='settings');const n=L[i+1];return n&&n.dataset.a=='personalize'&&/Personalize/.test(n.textContent)&&EMO2IC[APPS.personalize.icon]=='persona'&&icSvg('persona')!=icSvg('gear')&&icSvg('persona')!=icSvg('paint')})()`));
     await q("document.querySelector('#menu li[data-a=personalize]').click()"); await wait(900);
     ok(`${E}: 2. ...it opens a window of its own at Background`, await q("!!PSW&&PSW.app=='personalize'&&PSW.sec=='bg'&&PSW!==SW&&PSW.body.querySelector('.sc h3').textContent=='Background'"));
-    ok(`${E}: 3. ...with the ten pages the plan names, in its order`, await q("[...PSW.body.querySelectorAll('.sn div')].map(d=>d.textContent.replace(/^\\S+\\s+/,'')).join('|')") == 'Background|Lock screen|Text and icons|Taskbar|Title bars|Colours and theme|Night light|Screen saver|Sounds|Pointer and touch');
+    ok(`${E}: 3. ...with the ten pages the plan names, in its order, and Account picture (1.6.5) after the lock screen`, await q("[...PSW.body.querySelectorAll('.sn div')].map(d=>d.textContent.replace(/^\\S+\\s+/,'')).join('|')") == 'Background|Lock screen|Account picture|Text and icons|Taskbar|Title bars|Colours and theme|Night light|Screen saver|Sounds|Pointer and touch');
     // ---- every row that moved, and every one that stayed
     const miss = [], all = Object.values(MOVED).flat(), still = [];
     for (const k of Object.keys(MOVED)) { await pgo(k); const s = await shown('P', MOVED[k]); MOVED[k].filter(x => !s.includes(x)).forEach(x => miss.push(k + ' ' + x)) }

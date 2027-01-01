@@ -22,7 +22,7 @@ fs.mkdirSync(OUT, {recursive: true});
 const only = k => !ONLY || ONLY.split(',').includes(k);
 /* (Settings' pages; 1.6.4 Part 22: Personalize's, bg to ptr, too, SET_PAGES=ps: native-apps-check.yml's own job for them, the checklist's steps
    on them in this one) */
-const PAGES = (process.env.SET_PAGES == 'ps' ? 'bg,lock,text,tb,title,colors,night,ssv,snd,ptr' : process.env.SET_PAGES || 'sys,kbd,mouse,upd,about,vol,mm,acc,disp,bt,remote,mob,net,web,notif,devs,apps,stor,priv,sec,health,usr,dev').split(',');
+const PAGES = (process.env.SET_PAGES == 'ps' ? 'bg,lock,face,text,tb,title,colors,night,ssv,snd,ptr' : process.env.SET_PAGES || 'sys,kbd,mouse,upd,about,vol,mm,acc,disp,bt,remote,mob,net,web,notif,devs,apps,stor,priv,sec,health,usr,dev').split(',');
 const calls = () => { try { return fs.readFileSync(path.join(D, 'calls'), 'utf8') } catch (e) { return '' } };
 const env0 = () => { const e = Object.assign({}, process.env, {DISPLAY: DSP, RUI_BASE: BASE, LC_ALL: 'C.UTF-8', NO_AT_BRIDGE: '1', TZ: 'UTC'}); for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY']) delete e[k]; return e };
 const sh = c => cp.execSync(c, {env: env0()}).toString();
@@ -36,7 +36,7 @@ let BR, GPU = '';
 // ---- the page's Settings (Chromium mode)
 // (1.6.4, docs/plan-1.6.4.md Part 22: Personalize's pages, personalize64.js's PS_SEC: the page's personalize(k) and PSW; the native one, the
 //  same program started as rudolf-personalize, a link to it, as the release has it)
-const PSK = ['bg', 'lock', 'text', 'tb', 'title', 'colors', 'night', 'ssv', 'snd', 'ptr'], isPs = k => PSK.includes(k);
+const PSK = ['bg', 'lock', 'face', 'text', 'tb', 'title', 'colors', 'night', 'ssv', 'snd', 'ptr'], isPs = k => PSK.includes(k);
 const BINP = path.join(path.dirname(path.resolve(D)), 'rudolf-personalize');
 try { fs.unlinkSync(BINP) } catch (e) {} fs.symlinkSync(path.resolve(BIN), BINP);
 /* (the page's window at a page of Settings or Personalize, at the place the native one is compared at: window.__W) */
@@ -171,8 +171,8 @@ async function checklist(P) {
     const sides = nst().split('\n').filter(x => x.startsWith('rect side-')).map(x => x.split(' ')[1].slice(5));
     for (const q of PS_QUERIES) { click(rect('search')); xdo('key ctrl+a BackSpace'); xdo(`type --delay 15 '${q}'`); await until(() => line('q') == q, 4000); await wait(500); got.push([q, lines('r')]) }
     const bad = got.filter(([q, r]) => JSON.stringify(r) != JSON.stringify(P.rp[q]));
-    ok(`4b. Personalize (rudolf-personalize): its own window, its ten pages in the sidebar (${sides.join(', ')}), and its own search: the same results in the same order as the page's Personalize for ${PS_QUERIES.length} searches`,
-      sides.join() == 'bg,lock,text,tb,title,colors,night,ssv,snd,ptr' && !bad.length, {sides, bad: bad.map(([q, r]) => ({q, native: r.slice(0, 6), page: P.rp[q].slice(0, 6)}))});
+    ok(`4b. Personalize (rudolf-personalize): its own window, its eleven pages in the sidebar (${sides.join(', ')}), and its own search: the same results in the same order as the page's Personalize for ${PS_QUERIES.length} searches`,
+      sides.join() == 'bg,lock,face,text,tb,title,colors,night,ssv,snd,ptr' && !bad.length, {sides, bad: bad.map(([q, r]) => ({q, native: r.slice(0, 6), page: P.rp[q].slice(0, 6)}))});
     natStop(); await wait(300); natStart('sys'); await until(() => rect('body') && line('page') == 'sys', 20000); await wait(1200) }
   { click(rect('side-sys')); await until(() => line('page') == 'sys', 4000); await wait(500); focusWin(); xdo('key Up Up Return'); await until(() => line('page') == 'bt', 4000); ok('3. the keyboard: Up, Up and Enter in the sidebar show Bluetooth (native since 1.6.3 PR 6)', line('page') == 'bt' && line('native') == '1', [line('page'), line('focus'), line('sidefoc'), nst().split('\n').filter(x => /^act/.test(x)).join(' / '), NP && NP.log.slice(-300)]) }
   click(rect('side-sys')); await until(() => line('page') == 'sys', 4000); await wait(800);
@@ -804,6 +804,16 @@ async function checkPick() {
       click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => SET().wpimg, 4000); const st = SET();
       ok('P5. ...Apply: wpimg its ID, wpname "sunset.png", no dynamic background', !!st.wpimg && st.wpname == 'sunset.png' && !st.dyn, [st.wpimg, st.wpname, st.dyn]);
       { await scrollNat('wpf'); click(rect('wpf')); await until(() => rect('pklist'), 4000); await wait(400); click(rect('pkc')); ok('P6. ...Cancel closes it', await until(() => !rect('pklist'), 3000) && /pick cancelled/.test(acts()), lines('act').slice(-2)) }
+    } finally { natStop(); await wait(300) }
+    // (1.6.5 Part 28: Personalize › Account picture, settings_face.c: one of ours at once, one of the account's own files, the plain one again)
+    const F = () => JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95face:uAnnA1b2'] || '""');
+    natStart('face'); await until(() => rect('body') && line('page') == 'face', 20000); await wait(1500);
+    try {
+      click(rect('fc_fox')); ok('P7. Account picture: the fox, kept at once as the page keeps it', await until(() => F() == 'p:fox', 4000), F()); await wait(500);
+      await scrollNat('fco'); click(rect('fco')); await until(() => rect('pklist') && /^pick /.test(pick()), 4000); await wait(400); click(rect('pkup')); await wait(400); xdo('key Down'); await wait(200); xdo('key Return'); await wait(600); xdo('key Down'); await wait(200); xdo('key Return'); await until(() => /^data:/.test(F()), 5000); const v = F();
+      const c = v.startsWith('data:image/jpeg;base64,') ? cp.execFileSync('python3', ['-c', 'import sys,io,base64\nfrom PIL import Image\ni=Image.open(io.BytesIO(base64.b64decode(sys.argv[1]))).convert("RGB");print(i.size,i.getpixel((128,128)))', v.split(',')[1]]).toString().trim() : '';
+      ok('P8. ...a picture of the account\'s own files: 256 points, a JPEG', /^\(256, 256\) \(23[0-9], (8|9)[0-9], [0-2]?[0-9]\)$/.test(c) && v.length < 60000, [c, v.slice(0, 30), lines('act').slice(-4)]); await wait(500);
+      click(rect('fc_plain')); ok('P9. ...the plain one again: nothing kept', await until(() => F() == '', 4000), F());
     } finally { natStop(); await wait(300) }
   } finally { for (const f of ['diskhome']) try { fs.unlinkSync(path.join(D, f)) } catch (e) {} fs.rmSync(H, {recursive: true, force: true}) }
 }

@@ -13,7 +13,7 @@ const SS_KEYS={mob:'cellular mobile data SIM card PIN PUK APN operator carrier r
  usr:'users accounts password picture',remote:'remote access desktop control',stor:'storage backup disk space files',apps:'apps applications default',
  notif:'notifications do not disturb alerts',upd:'update recovery reset version',about:'about version computer information',
  /* (1.6.4 Part 22) Personalize's pages (personalize64.js) */
- bg:'wallpaper picture desktop dynamic',lock:'sign-in login password screen wallpaper picture clock blur',text:'fonts icons size colour',tb:'taskbar start bar buttons workspaces position',title:'window titlebar',
+ bg:'wallpaper picture desktop dynamic',lock:'sign-in login password screen wallpaper picture clock blur',face:'avatar profile photo user icon account image',text:'fonts icons size colour',tb:'taskbar start bar buttons workspaces position',title:'window titlebar',
  colors:'theme dark mode accent colours tint transitions animation fade litepoint zoom reveal none',night:'blue light warmer eye strain comfort',ssv:'screensaver idle preview',snd:'desktop sounds audio chime',ptr:'mouse touchpad pointer cursor scrolling'};
 /* (1.6.4) the other words one setting is found by, by its name: "animation speed" leads to the setting itself, not only its page */
 const SS_TKEYS={'Transition speed':'animation animations slow slower normal fast faster',
