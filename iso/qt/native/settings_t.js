@@ -1258,6 +1258,8 @@ async function checkStor() {
     ok('S4. Linux apps\' Manage: the App Store\'s Linux apps (storgo applinux)', /storgo applinux/.test(acts()), lines('act').slice(-2)) }
   { await scrollTo('trad'); await pick('trad', 2, 5); await until(() => LS()['bd95trauto:uAnnA1b2'] == '14' && /stor trauto/.test(acts()), 3000);
     ok('S5. Trash: 14 days: bd95trauto:ACCT 14, the old items deleted by the hidden page (stor trauto)', LS()['bd95trauto:uAnnA1b2'] == '14' && /stor trauto/.test(acts()), [LS()['bd95trauto:uAnnA1b2'], lines('act').slice(-2)]) }
+  { await scrollTo('svws'); await pick('svws', 1, 3); await until(() => LS()['bd95savewhere:uAnnA1b2'] == '2', 3000);
+    ok('S5a. Files saved by apps: "Save it in the folder that fits": bd95savewhere:ACCT 2, as the page saves it', LS()['bd95savewhere:uAnnA1b2'] == '2', LS()['bd95savewhere:uAnnA1b2']) }
   { await scrollTo('stkb0'); click(rect('stkb0')); await until(() => /storgo stkbak sdb1/.test(acts()), 3000);
     ok('S6. Back up here: the backup written to STICK (storgo stkbak sdb1)', /storgo stkbak sdb1/.test(acts()), lines('act').slice(-2)) }
   // (1.6.3 Part 3, native-settings-gaps) Back up here's steps under the button, as the page shows them (.stkbm), from what the page of one action keeps
