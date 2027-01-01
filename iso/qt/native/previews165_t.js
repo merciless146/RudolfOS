@@ -51,7 +51,8 @@ async function nat(side, scale, dm, ws, kb) {
     wins: async () => cl().map(c => c.app + ':' + c.ws + (c.min ? 'm' : '')).sort().join(' '), bar: async k => { const c = cl().find(x => x.app == k); return [c.x + 120, c.y + 17] },
     tip: async () => st('wstip') || '', single: async () => /^\d/.test(st('wsprev') || '') ? 1 : 0, shot: async s => cp.execSync('import -silent -window root ' + path.join(OUT, s + '.nat.png'), {env: XENV})};
 }
-const tap = async e => { await e.down(); await wait(60); await e.up(); await wait(600) };
+// (a slow computer: the previews are on the screen some time before the keyboard is theirs, and only then is a tap over; waited for, at most 3 s more)
+const tap = async e => { const n = (await e.all()).length; await e.down(); await wait(60); await e.up(); await wait(600); await until(async () => { const A = await e.all(); return n ? !A.length : A.some(x => x.foc) }, 3000) };
 const same = (a, b, s) => { const o = {pct: 0, by: []}; for (let i = 0; i < a.length; i++) { const f = x => x.r.map(Math.round).join(','); let r; try { r = JSON.parse(cp.execSync(['python3', path.join(__dirname, 'pxdiff.py'), path.join(OUT, s + '.std.png'), path.join(OUT, s + '.nat.png'), f(a[i]), f(b[i]), TOL, path.join(OUT, s + '-' + a[i].n + '-cmp'), 1].join(' '), {env: Object.assign({}, process.env, {PXDIFF_AA: '1'})}).toString()).pct } catch (x) { r = 100 } o.by.push(r); o.pct = Math.max(o.pct, r) } return o };
 const near = (a, b) => a.length == b.length && a.every((x, i) => x.n == b[i].n && x.r.every((v, k) => Math.abs(v - b[i].r[k]) <= 2)), say = A => A.map(x => x.n + (x.on ? '*' : '') + (x.foc ? 'k' : '') + (x.hi ? 'h' : '')).join(',');
 

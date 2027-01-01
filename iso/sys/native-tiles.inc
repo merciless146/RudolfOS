@@ -237,8 +237,8 @@ static void wsa_end(int back)
 	if (had && !lock_on()) { if (FOCUS) { if (back) wm_focus(FOCUS); else { XSetInputFocus(DPY, FOCUS->w, RevertToPointerRoot, CurrentTime); grab_clicks(FOCUS, 0); } } else if (WSA.ret > PointerRoot) XSetInputFocus(DPY, WSA.ret, RevertToPointerRoot, CurrentTime); }
 	state_write();
 }
-/* before the lock screen, the screen saver or the Power dialog: every preview, the single one too */
-static void wsa_gone(void) { ws_prev_hide(); ws_prev_leave(); wsa_end(0); }
+/* before the lock screen, the screen saver or the Power dialog: every preview, the single one too, and a tab being dragged (native-tabs.inc) */
+static void wsa_gone(void) { tbd_gone(); ws_prev_hide(); ws_prev_leave(); wsa_end(0); }
 /* the compositor ends, or the desktop's own magnifier comes: their windows' pictures are drawn here from now on (ws_prev_plain) */
 static void wsa_plain(void)
 {
