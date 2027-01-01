@@ -63,6 +63,7 @@ async function woFail(id,r){try{await lxAnswer(id,{})}catch(e){}
  /* (one left from more than 10 minutes ago, when no desktop was there to say it: not said now) */
  const at=+(String(id).split('-')[1]||0);if(at&&Date.now()/1000-at>600)return;
  if(r.fill){const f=WO62.fill[String(r.of||'')];if(f)f(r);return}   /* (what it runs with, in a request of its own: fills that box in, never another) */
+ try{const bc=new BroadcastChannel('rudolf-lxfail');bc.postMessage({app:String(r.app||''),line:String((r.lines||[])[0]||'')});bc.close()}catch(e){}   /* (1.6.5: to the installer's window that waits for it, which is another page on Native: install56.js) */
  const name=String(r.name||'A program'),st=+r.status||0,secs=+r.secs||0;
  const how=st>=128?'it was stopped (signal '+(st-128)+')':st==127?'its program could not be found':'exit status '+st;
  const s=r.wine?await woGet(String(r.dir||'')):null;const offer=s&&s.on&&(s.inOld||(s.offer&&s.count));

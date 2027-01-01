@@ -63,6 +63,23 @@ ok "4. the launchers Wine makes in the home folder are the account's (read from 
 printf '[Desktop Entry]\nVersion=1.0\nType=Application\nName=Rudolf OS\nExec=/opt/chromium/chrome --class=RudolfOracle --user-data-dir=/home/rudolf/.rudolf-oracle --profile-directory=Default --app-id=dkcongngeackhelfknejpgiafglphpej\n' > $A/.local/share/applications/chrome-dkcongngeackhelfknejpgiafglphpej-Default.desktop
 o=$($R apps 2>&1)
 ok "4b. (1.6.4) the launchers Rudolf OS's own Chromium makes for its web apps (the desktop's, Oracle's sites) are not listed as Linux apps" "$(echo "$o" | grep -q '"name":"Ann Tool"' && ! echo "$o" | grep -q '"name":"Rudolf OS"' && echo 1)" "$o"
+# 1.6.5 (the owner's Asus, 2026-12-31: "cp: cannot stat ...: Permission denied"): a package of the account's own, in its folder that only it may enter
+for b in mktemp chmod rm; do p=/usr/bin/$b; cp -L "$p" $D/bin/$b; for l in $(ldd "$p" 2>/dev/null | grep -o '/[^ ]*'); do mkdir -p $D$(dirname $l); cp -L $l $D$l; done; done; chmod 1777 $D/tmp
+printf '#!/bin/sh\ncase "$*" in *-f*) echo tool;; esac\n' > $D/bin/dpkg-deb; printf '#!/bin/sh\n[ "$1" = --audit ] && [ -e /tmp/half ] && echo half; [ "$1" != --configure ] || echo "configure $*" >> /tmp/apt\nexit 0\n' > $D/bin/dpkg
+printf '#!/bin/sh\necho "$*" >> /tmp/apt; for f; do case $f in /*.deb) cat "$f" > /tmp/got; ls -ln "$f" >> /tmp/apt;; esac; done\nexit 0\n' > $D/bin/apt-get; chmod 755 $D/bin/dpkg $D/bin/dpkg-deb $D/bin/apt-get
+mkdir -p $A/Downloads; head -c 3000000 /dev/urandom > "$A/Downloads/MY TOOL.DEB"; chmod 600 "$A/Downloads/MY TOOL.DEB"; chown -R 1001:1001 $A/Downloads
+# ($R's sandbox has a /tmp of its own: what the stand-ins wrote is read inside)
+o=$($R deb "/home/rudolf/Downloads/MY TOOL.DEB" 2>&1); r=$?; g=$($R run --root -- cat /tmp/got 2>/dev/null | sha256sum); t=$($R run --root -- sh -c 'cat /tmp/apt; ls /tmp' 2>&1)
+ok "4c. (1.6.5) a package in the account's own folder (0700, a group Debian has not) reaches apt whole, and its copy goes" "$([ $r = 0 ] && [ "${g%% *}" = "$(sha256sum < "$A/Downloads/MY TOOL.DEB" | cut -d' ' -f1)" ] && echo "$o" | grep -q 'done installed' && ! echo "$t" | grep -q '^tmp\.' && ! echo "$t" | grep -q configure && echo 1)" "$r $g $o $t"
+echo root-only > /persist/home/rudolf/r.deb; echo secret > $D/root/s.deb; chown 200000:200000 $D/root/s.deb; chmod 600 $D/root/s.deb; ln -s /root/s.deb $A/Downloads/LINK.DEB; $R run --root -- rm -f /tmp/got /tmp/apt
+o=$($R deb /home/rudolf/Downloads/LINK.DEB 2>&1); r=$?; o2=$($R deb /home/rudolf/Downloads/GONE.DEB 2>&1); r2=$?; $R run --root -- cat /tmp/got > "$W/got" 2>/dev/null
+ok "4d. ...a link to a file the account may not read gives nothing of it, and one that is not there is said" "$([ $r != 0 ] && [ $r2 != 0 ] && ! grep -q secret "$W/got" && echo "$o2" | grep -q 'cannot be read' && echo 1)" "$r $o; $r2 $o2; $(cat "$W/got")"
+$R run --root -- sh -c '> /tmp/half; rm -f /tmp/apt'; o=$($R deb "/home/rudolf/Downloads/MY TOOL.DEB" 2>&1); t=$($R run --root -- cat /tmp/apt 2>&1)
+ok "4e. ...packages an earlier installation left half done are set up first" "$(echo "$t" | tr '\n' '|' | grep -q 'update|configure --configure -a|install -y -f|install -y /' && echo "$o" | grep -q 'step Finishing an installation that was cut off' && echo 1)" "$t $o"
+# Wine unpacked and not set up (the same computer): not said to be there
+mkdir -p $D/usr/bin $D/var/lib/dpkg; printf '#!/bin/sh\n' > $D/usr/bin/wine-stable; chmod 755 $D/usr/bin/wine-stable; printf 'Package: wine\nStatus: install ok unpacked\n\n' > $D/var/lib/dpkg/status; a=$($R status | grep '^wine' | tr '\n' ' ')
+printf 'Package: wine\nStatus: install ok installed\n\nPackage: other\nStatus: install ok unpacked\n\n' > $D/var/lib/dpkg/status; b=$($R status | grep '^wine' | tr '\n' ' '); rm -f $D/usr/bin/wine-stable; c=$($R status | grep '^wine' | tr '\n' ' ')
+ok "4f. ...Wine only unpacked is half there, set up it is there, gone it is not" "$(echo "$a" | grep -q 'wine=0 winehalf=1' && echo "$b" | grep -q 'wine=1 winehalf=0' && echo "$c" | grep -q 'wine=0 winehalf=0' && echo 1)" "$a; $b; $c"
 # signed out, as rudolfd's home_unbind: the session's environment gone, then rebind
 pkill -u 1001 sleep 2>/dev/null; rm -f /run/rudolf/acct-session.env /run/rudolf/home-session; $R rebind 2>&1
 ok "5. signed out: Debian stops (nothing of it keeps the account's folder in use)" "$([ ! -e /run/rudolf/debian/init.pid ] && ! kill -0 $K 2>/dev/null && echo 1)" "$(ls /run/rudolf/debian)"

@@ -95,7 +95,7 @@ async function wzExe(path){const nm=path.at(-1),e=ext(nm),msi=e=='MSI',inst=msi|
  if(!st||!st.installed){wzBody(W,ttUi`<p>Windows programs run with Wine, inside Linux (Debian 13). Linux is not set up on this computer yet: setting it up downloads about 120 MB, and Wine about 1 GB more.</p>`);
   wzFoot(W,[['Set up Linux…',()=>{W.close();terminalApp('linux')},1],['Close',()=>W.close()]]);return W}
  if(!(DEB.apps||[]).length)await debApps();
- if(!st.wine&&!wzWine()){const b=wzBody(W,ttUi`<p>Windows programs run with Wine, which is not installed yet (a download of about 1 GB, a few minutes).</p><p class='wzstep'></p>`);
+ if(!st.wine&&(st.winehalf||!wzWine())){const b=wzBody(W,ttUi`<p>${st.winehalf?'Windows programs run with Wine, whose installation was cut off before it was finished. Install Wine finishes it (a few minutes).':'Windows programs run with Wine, which is not installed yet (a download of about 1 GB, a few minutes).'}</p><p class='wzstep'></p>`);
   wzFoot(W,[['Install Wine',async()=>{wzFoot(W,[]);const ok=typeof debInstallWine=='function'&&await debInstallWine(b.querySelector('.wzstep'));if(ok){DEB.appsAt=0;await debApps();W.close();wzExe(path)}else wzFoot(W,[['Close',()=>W.close()]])},1],['Cancel',()=>W.close()]]);return W}
  const sz=wzSize(path);
  wzBody(W,ttUi`<table class='wztab'>${sz?ttUi`<tr><td>Size</td><td>${fmtB(sz)}</td></tr>`:''}<tr><td>Runs with</td><td>Wine, inside Linux (Debian 13)</td></tr></table>
@@ -109,6 +109,8 @@ async function wzWins(){try{return((await rdPost('apps/windows')).windows||[]).m
 async function wzExeRun(W,path,file,inst){const wine=wzWine();
  if(!wine){wzBody(W,ttUi`<p>Wine is installed, but its launcher was not found. Open Settings › Apps › Linux and check Wine.</p>`);wzFoot(W,[['Close',()=>W.close()]]);return}
  const before=new Set((await debApps().catch(()=>[])||[]).map(a=>a.id)),wbefore=new Set(await wzWins());
+ /* (1.6.5; the owner's Asus, 2026-12-31: Wine ended at once, and this window said "starting" for good) what rudolf-debian says of a program that did not start */
+ let bad=null,ended=null;const bc=inst&&typeof BroadcastChannel=='function'?new BroadcastChannel('rudolf-lxfail'):null;if(bc)bc.onmessage=e=>{const m=e.data||{};if(W.el.isConnected&&String(m.app)==String(wine.desktop).replace(/^deb-/,'')){ended=m;if(bad)bad()}else if(!W.el.isConnected)bc.close()};
  try{await lxRun(wine,file)}catch(e){wzBody(W,ttUi`<p>${e.message}</p>`);wzFoot(W,[['Close',()=>W.close()]]);return}
  if(!inst){logEvt('sys',`Ran ${path.at(-1)} with Wine`);W.close();return}
  const b=wzBody(W,ttUi`<p class='wzstep'>The installer is starting (this can take a minute the first time Wine runs). Answer its questions in its own window.</p><div class='wzbar wzbusy'><i></i></div><div class='wzapps'></div>`);
@@ -123,6 +125,7 @@ async function wzExeRun(W,path,file,inst){const wine=wzWine();
    note(left.length?'The installer was stopped.':'The installer closed.');logEvt('sys',`Stopped the installer ${path.at(-1)}`)}],
   ['Done',()=>W.close(),1]]);
  const box=b.querySelector('.wzapps'),seen=new Set();let n=0;
+ bad=()=>{if(n)return;const z=b.querySelector('.wzbar');z&&z.remove();b.querySelector('.wzstep').textContent='The installer did not start: it ended at once.'+(ended.line?' Its last words: '+ended.line:'');wzFoot(W,[['Close',()=>W.close(),1]])};if(ended)bad();
  const poll=async()=>{if(!W.el.isConnected)return;DEB.appsAt=0;const after=await debApps().catch(()=>[])||[];try{lxRegister()}catch(e){}
   after.filter(a=>!before.has(a.id)&&!seen.has(a.id)&&a.menu!==false).forEach(a=>{seen.add(a.id);n++;const k=APPS['lx:deb-'+a.id]?'lx:deb-'+a.id:null;const r=document.createElement('div');r.className='wzapp';
    r.innerHTML=ttUi`<span>🪟</span><b></b><button class='o'>Open</button><button class='d'>Put on the desktop</button>`;r.querySelector('b').textContent=a.name;if(k&&APPS[k].img)APPS[k].img(r.querySelector('span'));
