@@ -841,6 +841,15 @@ static int run_fed(const char *file, char *const argv[])
 	close(pp[0]); waitpid(c, &st, 0); waitpid(u, &sf, 0); int r = WIFEXITED(st) ? WEXITSTATUS(st) : 1;
 	return r ? r : WIFEXITED(sf) ? WEXITSTATUS(sf) : 1;
 }
+/* 1.6.5: MODE FILE ALSO: the package whose launcher FILE is; "uninfo" says it and what goes with it, "undeb" removes it. Nothing is added to
+   what apt takes away by itself (no autoremove), and never one Debian cannot be without */
+#define UNDEB "export LC_ALL=C DEBIAN_FRONTEND=noninteractive; p=$(dpkg-query -S \"$2\" 2>/dev/null | sed -n 's/^\\([a-z0-9][a-z0-9+.-]*\\)\\(:[a-z0-9]*\\)\\{0,1\\}: .*/\\1\\2/p' | head -n 1); " \
+	"[ -n \"$p\" ] || { echo 'rudolf-debian: it belongs to no package: whoever put it there can remove it' >&2; exit 4; }; " \
+	"e=$(dpkg-query -W -f='${Essential} ${Protected}' \"$p\" 2>/dev/null); case $e in *yes*) echo 'rudolf-debian: Debian cannot be without it' >&2; exit 4;; esac; " \
+	"o=$(apt-get -s remove \"$p\" 2>&1) || { echo \"$o\" | grep '^E:' | head -n 2 >&2; echo 'rudolf-debian: it cannot be removed now' >&2; exit 4; }; " \
+	"l=$(echo \"$o\" | sed -n 's/^Remv \\([^ ]*\\).*/\\1/p' | grep -vxF -e \"${p%%:*}\" -e \"$p\"); n=$(echo \"$l\" | grep -c .); " \
+	"if [ \"$1\" = uninfo ]; then echo \"package $p\"; for x in $l; do echo \"also $x\"; done; exit 0; fi; " \
+	"[ \"$n\" = \"$3\" ] || { echo 'rudolf-debian: what goes with it has changed: open Uninstall again' >&2; exit 4; }; echo \"step Removing $p\"; apt-get remove -y \"$p\""
 /* packages an earlier installation left half done (Wine's on the owner's Asus, 2026-12-31: 584 unpacked and not one set up, so nothing
    else could be installed after it either): set up first, and what they still need fetched. After apt-get update */
 #define DEB_MEND "if [ -n \"$(dpkg --audit 2>/dev/null)\" ]; then echo 'step Finishing an installation that was cut off'; dpkg --configure -a; apt-get install -y -f || echo 'note: an earlier installation could not be finished'; fi; "
@@ -1110,14 +1119,18 @@ static int unhexid(const char *id, char *rel, size_t n)
 	for (size_t i = 0; i < l; i += 2) { unsigned v; if (sscanf(id + i, "%2x", &v) != 1 || !v) return -1; rel[o++] = (char)v; }
 	rel[o] = 0; return strstr(rel, "..") || rel[0] == '/' ? -1 : 0;
 }
-static int app_out(const char *id, desk *k, int first)
+/* (sys: a launcher of a package's, which debian/undeb can remove. 1.6.5: "wine": one Wine made for a Windows program, and "wdir", its folder in
+   Wine's C:, where its uninstaller is: desktop/uninst165.js) */
+static int app_out(const char *id, desk *k, int first, int sys)
 {
 	char ic[600]; int hi = find_icon(k->icon, ic, sizeof ic);
 	printf("%s{\"id\":", first ? "" : ","); jstr(stdout, id);
 	printf(",\"name\":"); jstr(stdout, k->name); printf(",\"wmclass\":"); jstr(stdout, k->cls);
 	printf(",\"mime\":"); jstr(stdout, k->mime); printf(",\"categories\":"); jstr(stdout, k->cats);
-	printf(",\"icon\":"); jstr(stdout, hi ? ic : ""); printf(",\"menu\":%s}", k->nodisp ? "false" : "true");
-	return 0;
+	printf(",\"icon\":"); jstr(stdout, hi ? ic : ""); printf(",\"menu\":%s", k->nodisp ? "false" : "true");
+	if (sys) printf(",\"sys\":true");
+	if (!sys && strstr(k->exec, "WINEPREFIX=")) { static const char C[] = "/.wine/dosdevices/c:/"; const char *w = strstr(k->path, C); printf(",\"wine\":true,\"wdir\":"); jstr(stdout, w && !strstr(w, "/..") ? w + sizeof C - 1 : ""); }
+	printf("}"); return 0;
 }
 static char sysnames[256][160]; static int nsys;
 static void user_apps(const char *dir, const char *rel, int depth, int *first)
@@ -1136,7 +1149,7 @@ static void user_apps(const char *dir, const char *rel, int depth, int *first)
 		if (strstr(k.exec, "/opt/chromium/chrome") && strstr(k.exec, "--app-id=")) continue;
 		int dup = 0; for (int i = 0; i < nsys; i++) if (!strcmp(sysnames[i], k.name)) dup = 1; if (dup) continue;
 		r[l - 8] = 0; char id[700]; hexid(r, id, sizeof id); if (strlen(id) > 200) continue;
-		app_out(id, &k, *first); *first = 0;
+		app_out(id, &k, *first, 0); *first = 0;
 	}
 	if (d) closedir(d);
 }
@@ -1155,7 +1168,7 @@ static int cmd_apps(void)
 		   Loader" opens .exe and .msi files. It is listed with "menu":false (Open with only, not the Start menu). */
 		if (k.nodisp && !k.mime[0]) continue;
 		char id[256]; snprintf(id, sizeof id, "%.*s", (int)(l - 8), e->d_name);
-		app_out(id, &k, first); first = 0;
+		app_out(id, &k, first, 1); first = 0;
 		if (!k.nodisp && nsys < 256) snprintf(sysnames[nsys++], sizeof sysnames[0], "%s", k.name);
 	}
 	if (d) closedir(d);
@@ -2208,6 +2221,20 @@ int main(int argc, char **argv)
 		debs_sync(0);   /* (1.6.5: a newer rudolf-wine first: what it mends, a half done Wine, would keep this package out) */
 		int r = run_fed(f, a); write_str(RUND "/apps-changed", "1");
 		if (!r) say("done installed"); return r;
+	}
+	/* 1.6.5: an app of a Debian package's, by its launcher (never a name of a package from outside): what its removal takes with it, and the removal,
+	   which is done only when that is still as many as the person was told (ALSO) */
+	if (!strcmp(c, "uninfo") || !strcmp(c, "undeb")) {
+		if (argc < (c[3] == 'n' ? 3 : 4)) die("%s APP-ID%s", c, c[3] == 'n' ? "" : " ALSO");
+		const char *id = argv[2]; char f[400] = "", h[500]; struct stat st;
+		if (!*id || *id == '.' || *id == '-' || strchr(id, '/') || strlen(id) > 200) die("bad app");
+		if (!installed()) die("Debian is not set up");
+		for (int i = 0; APPDIRS[i] && !*f; i++) { snprintf(h, sizeof h, ROOT "%s/%s.desktop", APPDIRS[i], id); if (!lstat(h, &st)) snprintf(f, sizeof f, "%s/%s.desktop", APPDIRS[i], id); }
+		if (!*f) die("no such app");
+		const char *also = argc > 3 ? argv[3] : "";
+		char *a[] = {"/bin/sh", "-c", UNDEB, "sh", (char *)c, f, (char *)also, NULL};
+		if (strcmp(c, "undeb")) { char *ra[] = {"--", a[0], a[1], a[2], a[3], a[4], a[5], a[6], NULL}; return cmd_run(8, ra); }
+		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1"); if (!r) say("done uninstalled"); return r;
 	}
 	if (!strcmp(c, "stop")) { stop(); return 0; }
 	if (!strcmp(c, "run")) return cmd_run(argc - 2, argv + 2);

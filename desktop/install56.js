@@ -85,10 +85,10 @@ async function wzDebRun(W,path,file,info){const name=info.package||path.at(-1);
 const WZ_INSTALLER=/(setup|install|installer|_inst)\b|\binst\b/i;
 const wzWine=()=>typeof lxLaunchers=='function'&&lxLaunchers().find(x=>x.deb&&/application\/x-(ms-dos-executable|msdownload|msi)/.test(x.mime||''));
 function wzSize(path){const v=node(path);if(typeof isDlRef=='function'&&isDlRef(v)){const i=dlRefInfo(v);return i&&i.s||0}return typeof v=='string'?(/^data:/.test(v)?Math.round((v.length-v.indexOf(',')-1)*3/4):v.length):0}
-async function wzExe(path){const nm=path.at(-1),e=ext(nm),msi=e=='MSI',inst=msi||WZ_INSTALLER.test(nm);const W=wzWin(path,'🪟');
+async function wzExe(path,own){const nm=path.at(-1),e=ext(nm),msi=e=='MSI',inst=msi||WZ_INSTALLER.test(nm);const W=wzWin(path,'🪟');
  wzSub(W,msi?'A Windows installer package':inst?'A Windows installer':'A Windows program');
  if(!RD){wzBody(W,ttUi`<p>Windows programs run with Wine on an installed Rudolf OS (not in a web browser).</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
- const file=wzDiskPath(path);
+ const file=own?own.file:wzDiskPath(path);   /* (own: a file of Wine's C: drive, uninst165.js) */
  if(!file){wzBody(W,ttUi`<p>Linux cannot reach this file where it is. Move it into Downloads or Documents, then open it again.</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
  wzBody(W,ttUi`<p class="wzwait">Checking for Wine…</p>`);
  const st=await debStatus();
@@ -96,8 +96,8 @@ async function wzExe(path){const nm=path.at(-1),e=ext(nm),msi=e=='MSI',inst=msi|
   wzFoot(W,[['Set up Linux…',()=>{W.close();terminalApp('linux')},1],['Close',()=>W.close()]]);return W}
  if(!(DEB.apps||[]).length)await debApps();
  if(!st.wine&&(st.winehalf||!wzWine())){const b=wzBody(W,ttUi`<p>${st.winehalf?'Windows programs run with Wine, whose installation was cut off before it was finished. Install Wine finishes it (a few minutes).':'Windows programs run with Wine, which is not installed yet (a download of about 1 GB, a few minutes).'}</p><p class='wzstep'></p>`);
-  wzFoot(W,[['Install Wine',async()=>{wzFoot(W,[]);const ok=typeof debInstallWine=='function'&&await debInstallWine(b.querySelector('.wzstep'));if(ok){DEB.appsAt=0;await debApps();W.close();wzExe(path)}else wzFoot(W,[['Close',()=>W.close()]])},1],['Cancel',()=>W.close()]]);return W}
- const sz=wzSize(path);
+  wzFoot(W,[['Install Wine',async()=>{wzFoot(W,[]);const ok=typeof debInstallWine=='function'&&await debInstallWine(b.querySelector('.wzstep'));if(ok){DEB.appsAt=0;await debApps();W.close();wzExe(path,own)}else wzFoot(W,[['Close',()=>W.close()]])},1],['Cancel',()=>W.close()]]);return W}
+ const sz=own?own.size:wzSize(path);
  wzBody(W,ttUi`<table class='wztab'>${sz?ttUi`<tr><td>Size</td><td>${fmtB(sz)}</td></tr>`:''}<tr><td>Runs with</td><td>Wine, inside Linux (Debian 13)</td></tr></table>
   <p>${inst?'Installing runs its own setup window: answer its questions there. The programs it installs appear here and in the Start menu.':'This looks like a program rather than an installer: it can run from where it is.'}</p>
   <p class='wznote'>Windows programs run with your account's rights inside Linux. Run programs only from sources you trust; some Windows programs do not work with Wine.</p>`);

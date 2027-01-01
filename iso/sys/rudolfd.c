@@ -2768,6 +2768,27 @@ static void api_debian(struct req *r, const char *what)
 		snprintf(cmd, sizeof cmd, DEBIAN_BIN " deb '%s'", f); start_job("debian-deb", cmd);
 		reply_ok(r->fd, "started"); return;
 	}
+	/* 1.6.5: Uninstall of an app of Debian's, by its launcher's ID: its package and what goes with it (uninfo), then its removal as a job */
+	if (!strcmp(what, "uninfo") || !strcmp(what, "undeb")) {
+		const char *q = qparam(r->query, "id"); char id[220] = "", cmd[400]; if (q) snprintf(id, sizeof id, "%s", q);
+		if (!*id || *id == '-' || *id == '.' || strlen(id) > 200 || strspn(id, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-+") != strlen(id)) { reply_err(r->fd, 400, "bad app"); return; }
+		if (!strcmp(what, "uninfo")) {
+			snprintf(cmd, sizeof cmd, DEBIAN_BIN " uninfo '%s' 2>&1", id); char *o = run_out(cmd); if (!o) { reply_err(r->fd, 500, "could not look the program up"); return; }
+			str s = {0}, al = {0}; char why[300] = "could not look the program up"; int got = 0;
+			for (char *sv, *ln = strtok_r(o, "\n", &sv); ln; ln = strtok_r(NULL, "\n", &sv)) {
+				if (!strncmp(ln, "package ", 8)) { sadd(&s, "{\"ok\":true,\"package\":"); sjson(&s, ln + 8); got = 1; }
+				else if (!strncmp(ln, "also ", 5)) { if (al.n) sadd(&al, ","); sjson(&al, ln + 5); }
+				else if (!strncmp(ln, "rudolf-debian: ", 15)) snprintf(why, sizeof why, "%s", ln + 15);
+			}
+			free(o); if (!got) { free(s.b); free(al.b); reply_err(r->fd, 409, why); return; }
+			sadd(&s, ",\"also\":[%s]}", al.b ? al.b : ""); free(al.b); reply_json(r->fd, &s); return;
+		}
+		const char *aq = qparam(r->query, "also"); int also = aq && *aq && strspn(aq, "0123456789") == strlen(aq) && strlen(aq) < 5 ? atoi(aq) : -1;
+		if (also < 0) { reply_err(r->fd, 400, "what goes with it was not said"); return; }
+		if (job_running()) { reply_err(r->fd, 409, "another task is still running"); return; }
+		snprintf(cmd, sizeof cmd, DEBIAN_BIN " undeb '%s' %d", id, also); start_job("debian-undeb", cmd);
+		reply_ok(r->fd, "started"); return;
+	}
 	/* 1.5.7: the installation wizard for .AppImage and .bin/.run files: run one (as the user, in Debian), or put it
 	   in the Start menu. Only a file of that kind among the person's own (Linux's name for it) */
 	if (!strcmp(what, "runfile") || !strcmp(what, "keepfile")) {

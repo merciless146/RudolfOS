@@ -117,6 +117,8 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"debian/setup",
 	"debian/status",
 	"debian/status*",
+	"debian/undeb",
+	"debian/uninfo",
 	"debian/update",
 	"debian/where",
 	"debian/wine",

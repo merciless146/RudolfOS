@@ -86,6 +86,7 @@ for _n,_m in _seen.items():
 # and a stub of the same name loads the file, then calls the real one (which the file defines anew). A file that
 # cannot load says so, with Try again. lazyApp(group) loads one by hand (WordPro's "Insert a spreadsheet table" and
 # "Make a presentation" need SpreadsheetPro's and PresentPro's code).
+mods.append('uninst165.js')   # 1.6.5: Windows programs run from where they are, and Uninstall for them and for Debian's apps
 mods.append('orasession61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 10): Oracle's session in the account's folder
 LAZY={'sheet':(['spreng45.js','spfn65.js','sprof45.js','spxl65.js','spxc65.js','spxh65.js','spro45.js'],'sheetApp','SpreadsheetPro'),'deck':(['pprof45.js','ppfind165.js','pplinks165.js','ppformat165.js','ppro45.js'],'deckApp','PresentPro')}
 LAZY_CODE={};LAZY_REG={}
