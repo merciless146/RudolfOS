@@ -430,6 +430,39 @@ Notepad is whole after 765 ms on main and 800 with it (16 openings each, 569 to 
 - **A window uncovered while another app loads**, its picture let go: 0 to 13 ms in three turns, left as it is.
 - **Left:** when a program changes the settings, the desktop asks rudolfd for them on the drawing thread (`settings_changed`; 60 to 70 ms here with slow answers, a few ms otherwise): measured with item 4 and left out there.
 
+## Item 5: the page (Chromium mode, and Lite)
+Measured with the page as built, in Chromium with the session's own switches for a desktop drawn by the processor, which is what it does unless the graphics card is one checked on real hardware (`page165_t.sh`; Xvfb, a cloud machine with two processors,
+Chrome 159 for testing in place of Rudolf's Chromium; inputs made and seen by `latprobe.c`).
+
+**Where it stood** (main, 1920x1080, one window, 60 of each): a letter in Notepad 5.8 ms (the slowest 9.4), the Start menu 26.5 (41.7), a step of a drag 9.7 (12.4). The processor's time: a step of a drag 7.4 ms, of sizing 8.8, of the pointer moved over a window 1.5.
+Only the drag had something in it that need not be done: each step painted the whole window anew, its shadow and every line of its text.
+
+**A dragged window is a picture of its own** while its title bar is held (`.win.wdrag`). Before (the same page with that taken back) and this, in two turns each, the middle and the range; ms, 1600x900:
+
+| a step of a drag | windows open | before | this |
+|---|---|---|---|
+| Chromium: on the screen | 1 | 9.4 (8.9 to 9.7) | **6.5** (6.2 to 6.8) |
+| | 6 | 14.9 (13.6 to 15.6) | **11.5** (10.7 to 12.0) |
+| Chromium: the processor | 1 | 7.5 (7.4 to 7.8) | **4.8** (4.5 to 4.9) |
+| | 6 | 11.3 (11.0 to 11.7) | **8.2** (7.8 to 8.8) |
+| Lite: on the screen | 1 | 8.8 (8.3 to 9.5) | 8.9 (8.4 to 9.9) |
+| | 6 | 16.7 (15.3 to 19.8) | 17.4 (15.6 to 18.6) |
+| Lite: the processor | 1 | 7.4 (6.3 to 8.2) | 7.3 (6.8 to 7.3) |
+| | 6 | 15.2 (9.7 to 15.4) | **10.8** (9.8 to 11.1) |
+
+- A second run of Chromium's two turns agrees: 10.6 to 8.3 and 15.4 to 12.1 ms on the screen, 8.3 to 5.6 and 11.7 to 8.8 ms of the processor.
+- **The same points** in Chromium, held and let go, at 100, 125 and 150 %. Rudolf OS smooths text in grey; where fontconfig asks for coloured smoothing, a window's text would be grey while it is held (not tried).
+- **`opacity`, not `transform`, in `will-change`:** a transform would take along what an app fixes to the screen. Moving the window with `transform` instead of its place was tried too, and gives nothing more (6.5 to 7.2 ms; 10.8 to 12.4 with six).
+- Chromium already merges the pointer's moves into one a frame, so no `requestAnimationFrame` of our own is wanted.
+
+**Found on the way, and mended:** at a Display scaling other than 100 % windows, desktop icons and widgets ran ahead of the pointer while dragged or sized (200 points of the pointer took a window 250 at 125 %): what Chromium and WebKit measure counts the
+scaling, and the place given to a window does not. And in Lite a drag marked the text of the windows it passed, since WebKit does not know `user-select: none` by that name; the next drag then took the marked text along instead of the window.
+
+**Measured and left out: a wheel that waits for nobody.** The desktop's own listener for the scroll speed may stop the wheel, so Chromium asks the page before it scrolls. Taken away at the default speed, nothing came sooner: a notch in Notepad's text 10.4 ms with the
+listener and 10.8 without (each round's middle differs by 4 to 8), and with the page kept busy for 60 ms of each 100, 18.8 and 20.2. Chromium asks the page where the pointer is in any case, before the first notch.
+
+**Not built:** drawing on the graphics card, zero-copy and `desynchronized` canvases only matter with a graphics card, which neither Xvfb nor QEMU has: they wait for real hardware. Hidden windows are `display: none` already, so `content-visibility` has nothing to save there.
+
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.
 - Xvfb and QEMU have no graphics card. How it feels is measured on the owner's computers, below.
@@ -437,7 +470,7 @@ Notepad is whole after 765 ms on main and 800 with it (16 openings each, 569 to 
 - From inside, a key that draws nothing can be taken for the next drawing within a second (a blinking caret). The median does not feel it;
   the slowest ones can.
 - X gives whole milliseconds, so a figure from inside can be up to 1 ms too long.
-- Chromium mode is not measured yet. It comes with item 5, by the same latprobe.
+- Chromium mode and Lite are measured in item 5 only, drawn by the processor; with a graphics card (Settings' "full") they are not.
 
 ## On the owner's computers
 In a build that has this change, on the native desktop. It only reads, and it stops when Task Manager is closed:

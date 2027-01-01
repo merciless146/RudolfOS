@@ -133,6 +133,9 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    driver, from item 1's numbers), vsync left on; the page's main thread lighter: passive scroll and touch listeners, windows
    dragged with `transform` in `requestAnimationFrame`, `content-visibility` for hidden apps and windows, no style reads and
    writes mixed in loops; `desynchronized` canvases for Paint, the games and Emu's screen. Lite takes the page's changes as they come.
+   **Built, as far as it can be without a graphics card** (task LC, `lag165-page`; `.wdrag` and `dragZ` in base_v24.html, `page165_t.sh`): a dragged window is a picture of its own while it is held. In Chromium mode a step is on the screen in 6.5 ms instead of 9.4 (six windows
+   open: 11.5 instead of 14.9) and takes the processor about a third less; in Lite the processor a quarter less with six windows, nothing with one. Mended with it: windows, icons and widgets ran ahead of the pointer at a Display scaling other than 100 %, and in Lite a drag marked text.
+   **Measured and left out:** the wheel's listener (no gain). **Left to real hardware:** drawing on the card, zero-copy, `desynchronized` canvases. Numbers in `docs/latency-1.6.5.md`.
 6. **The kernel and the system (Claude):** full preemption (`preempt=full`) for the desktop; the X server and the desktop above
    background work in priority (the compositor given a small real-time slice through rtkit, never more); BFQ on spinning disks;
    zram and swap tuned so memory pressure does not freeze the desktop; USB autosuspend off for keyboards and mice; a short boost

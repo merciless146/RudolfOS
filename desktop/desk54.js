@@ -29,7 +29,7 @@ function deskMakeIcon(k){const a=APPS[k];if(!a)return null;let el=DESK.querySele
  deskDrag(el);DESK.appendChild(el);IC.push(el);return el}
 /* dragging one of our own shortcuts: to another place, or onto the Trash (removed from the desktop) */
 function deskDrag(d){let sx,sy,ox,oy,mv=0,dn=0;d.addEventListener('pointerdown',e=>{if(e.button!==0)return;dn=1;mv=0;sx=e.clientX;sy=e.clientY;ox=d.offsetLeft;oy=d.offsetTop;d.setPointerCapture(e.pointerId)});
- d.addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;d.style.transition='none';d.style.zIndex=5;d.style.left=ox+dx+'px';d.style.top=oy+dy+'px'});
+ d.addEventListener('pointermove',e=>{if(!dn)return;const q=dragZ(),dx=(e.clientX-sx)/q,dy=(e.clientY-sy)/q;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;d.style.transition='none';d.style.zIndex=5;d.style.left=ox+dx+'px';d.style.top=oy+dy+'px'});
  d.addEventListener('pointerup',e=>{if(!dn)return;dn=0;if(!mv)return;d.style.transition='left .1s,top .1s';d.style.zIndex='';
   if(deskOnTrash(e)){deskRemove(d);return}
   const g=gridInfo(),used=deskUsed(d);const c=Math.max(0,Math.min(g.nc-1,Math.round((d.offsetLeft-8)/g.w))),r=Math.max(0,Math.min(g.nr-1,Math.round((d.offsetTop-8)/g.h)));cells[d.dataset.n]=freeCell(c,r,used,g.nc,g.nr);layIcons()});
