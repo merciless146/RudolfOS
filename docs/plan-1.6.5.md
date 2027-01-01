@@ -2613,6 +2613,7 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
 
 **To be built, each a feature first, a pull request each, in this order:**
 6. **PresentPro's Find and Replace** (Ctrl+F, Ctrl+H): in every slide's text, tables and notes; one undo for Replace all.
+   **Built, waiting on the owner's merge** (2026-12-31, `off165-ppfind`, `desktop/ppfind165.js`): F3 and Shift+F3 too. Not looked in: the words of charts, the footer and the names of sections.
 7. **PresentPro's links** (Ctrl+K): words or an object, to a web address, an e-mail address or a slide; opened in the show; kept in .PPTX both ways, by the rules SpreadsheetPro's links have (which addresses are allowed, asked about, refused).
 8. **PresentPro's formatting copied and pasted** (Ctrl+Shift+C, Ctrl+Shift+V; today Ctrl+Shift+C copies the object) **and a font window** (Ctrl+T).
 9. **SpreadsheetPro's tables** (Ctrl+T): a range with a heading row, stripes and a filter, growing with what is typed under it, kept in .XLSX (the names of its columns in formulas may be a second step).
@@ -2626,7 +2627,7 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
 **Left as they are:** Super+Space, not Ctrl+Shift, for the keyboard's language (Ctrl+Shift begins many of the keys above). F11: the desktop in Chromium mode, the window's own on Native.
 The native office programs (`iso/sys/apps/wordpro.c`, `sheetpro.c`, `presentpro.c`) are not in use yet: each takes these keys before it is.
 
-**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard. Each later item adds its key there, and its file formats' round trip to its app's own test.
+**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard; `ppfind165_t.js` item 6. Each later item adds its key there, and its file formats' round trip to its app's own test.
 
 ### Part 26. Runik, Rudolf OS's own typeface (the owner, 2026-12-31, with two photos of a handwritten alphabet: "review, complete, and refine this handwritten concept for a unique font/type-set that will be available for Rudolf and Rudolf's OfficePro applications. The name will be "Runik".")
 All three engines. *Built 2026-12-31 (`runik165`): items 1 to 4.*

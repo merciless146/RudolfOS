@@ -1,7 +1,7 @@
 #!/bin/sh
 # 1.6.5 (docs/plan-1.6.5.md Part 25): the office apps' keys on the native desktop, pressed on an X keyboard (xdotool) in rudolf-native's app
 # window (WebKitGTK) under Xvfb: WordPro's Ctrl+U, alignments and line spacing, which WebKit and keys56.js left doing nothing; SpreadsheetPro's
-# next sheet; and Super+M, which the native shell takes. The keys one by one in Chromium: iso/qt/shell2/offkeys165_t.js.
+# next sheet; PresentPro's Find and Replace (item 6); and Super+M, which the native shell takes. The keys one by one in Chromium: iso/qt/shell2/offkeys165_t.js.
 #   sh offkeys165_t.sh [RUDOLF-NATIVE]      (needs node, Xvfb, xdotool and, without an argument, gcc and WebKitGTK's headers)
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/offkeys165.XXXXXX); PORT=${OFFK_PORT:-8657}; DSP=${OFFK_DSP:-:97}
 NP=; XV=; RDP=
@@ -51,6 +51,18 @@ is "2. ...Ctrl+B is still bold" "$(key ctrl+b 'String(document.queryCommandState
 is "3. ...Ctrl+E centres" "$(key ctrl+e 'String(document.queryCommandState("justifyCenter"))')" true
 is "4. ...Ctrl+R to the right" "$(key ctrl+r 'String(document.queryCommandState("justifyRight"))')" true
 is "5. ...Ctrl+2 double line spacing" "$(key ctrl+2 'document.querySelector(".wp-ed p,.wp-ed div").style.lineHeight')" 2
+# ---- PresentPro: Find and Replace (Part 25, item 6; desktop/ppfind165.js)
+ev do-bg "oaPost({op:'open',app:'deck'});1" >/dev/null
+w8 "grep -q '^client .* app=deck ' \$D/state" 120; w8 "[ \"\$(ev deck 'String(!!(window.wins&&wins.some(w=>w.pp)))')\" = true ]" 60 || w8 "[ \"\$(ev deck 'String(!!document.querySelector(\".pp-stage .pp-o\"))')\" = true ]" 60; nap 1
+ev deck '(()=>{const P=wins.find(w=>w.pp).pp,D=P.deck;P.change("t",()=>{D.slides[0].objs[0].html="<p>The de<b>er</b> park</p>";D.slides.push(ppSlide(D,"content",{title:"Reindeer",body:"x"}));D.slides[1].notes="Say deer."});document.querySelector(".pp-wrap").focus();return 1})()' >/dev/null
+CNT='document.querySelector(".pp-fb .fcnt").textContent'
+xdotool key ctrl+f; nap 0.5; xdotool type --delay 60 deer; nap 0.6; is "6. PresentPro on Native: Ctrl+F, the first of three" "$(ev deck "$CNT")" "1 of 3 · slide 1"
+is "7. ...the mark lies on the word, half of it bold" "$(ev deck '(()=>{const m=[...document.querySelectorAll(".pp-fm i.cur")].map(x=>x.getBoundingClientRect()),p=document.querySelector(".pp-stage .pp-ti p"),r=document.createRange();r.setStart(p.firstChild,4);r.setEnd(p.childNodes[1].firstChild,2);const b=r.getBoundingClientRect();return String(m.length==1&&Math.abs(m[0].left-b.left)<2&&Math.abs(m[0].right-b.right)<2&&Math.abs(m[0].top-b.top)<2)})()')" true
+xdotool key F3 F3; nap 0.5; is "8. ...F3: on to the notes" "$(ev deck "$CNT+'|'+document.querySelector('.pp-fnm .cur').textContent")" "3 of 3 · slide 2, notes|deer"
+[ -n "$SHOTS" ] && mkdir -p "$SHOTS" && import -window root "$SHOTS/native-ppfind.png"
+xdotool key ctrl+h; nap 0.4; xdotool type --delay 60 elk; xdotool key Tab Tab Tab Tab Tab Tab space; nap 0.6; is "9. ...Ctrl+H and Replace all, with the keyboard alone" "$(ev deck "$CNT")" "3 replaced on 2 slides"
+is "10. ...the new words" "$(ev deck '(()=>{const D=wins.find(w=>w.pp).pp.deck;return D.slides.map(s=>ppText(s.objs[0].html)+s.notes).join("/")})()')" "The elk park/ReinelkSay elk."
+xdotool key Escape; nap 0.3; xdotool key ctrl+z; nap 0.5; is "11. ...one Ctrl+Z takes all of it back" "$(ev deck '(()=>{const D=wins.find(w=>w.pp).pp.deck;return D.slides.map(s=>ppText(s.objs[0].html)+s.notes).join("/")})()')" "The deer park/ReindeerSay deer."
 xdotool key super+m; nap 1
-ok "6. Super+M minimizes the window" "$(grep '^client ' $D/state | grep app=wordpro | grep -q ' min=1' && echo 1)" "$(grep '^client ' $D/state)"
+ok "12. Super+M minimizes the windows" "$(grep '^client ' $D/state | grep app=wordpro | grep -q ' min=1' && grep '^client ' $D/state | grep app=deck | grep -q ' min=1' && echo 1)" "$(grep '^client ' $D/state)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
