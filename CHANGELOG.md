@@ -66,6 +66,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **The native File Explorer speaks the account's language** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet: the native desktop's File Explorer is still the page's). All eight languages: the sections, the
+  buttons, the lists, the menus, what is said under the pointer and in the status line, with the page's own words, which the program is given when it is built; what the page leaves in English is in English here too, and no file's name is
+  ever translated. In Chinese, Japanese and Korean the rows are as tall as the page's and the letters are that language's own. A name that begins in Arabic or Hebrew keeps its picture before it and its ending after it (it was drawn from
+  the right, `txt.` first), in the menus of every native program too. New in `files164_t.sh`: `lang` and `langlook`, a job of their own in the Native apps check.
 - **The native File Explorer has tabs and Split** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet: the native desktop's File Explorer is still the page's). Ctrl+T or + opens a tab, Ctrl+Tab and Ctrl+Shift+Tab go
   through them, ✕, the middle button or Ctrl+W close one; F3 or Split puts a second folder beside the first. Each has its own folder, Back, choice, view, order and search, as in the page, and a folder that answers late comes into the tab
   it was asked in. The menu of a place at the left has Open in new tab and Add to favourites. No new request. `files164_t.sh tabs` (20 checks, each step taken in the page too), its pictures at most 0.6 % from the page's.

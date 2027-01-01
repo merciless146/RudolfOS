@@ -41,6 +41,8 @@ char *addr_clean(const char *t);
 int addr_read(const char *t, const char *me, int oldc, int hidden, int homed, int usered, Addr *o);   /* (T: cleaned; the kind) */
 void addr_free(Addr *a);
 int addr_fit(const char *n, const char *typed, const char *up);
+/* a text of the page's in the account's language with its {letters} filled in (the page's xlT): K, the letters; then as many strings. An {x} that is not among them stays (files_group.c) */
+char *words(const char *en, const char *k, ...) G_GNUC_NULL_TERMINATED;
 /* a search (files_find.c). LOW: what was typed, by find_low; TYPE, WHEN: places in the page's two lists; an item of a folder that is gone through */
 char *find_low(const char *s);
 int find_name(const char *name, const char *low);
