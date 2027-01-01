@@ -660,20 +660,20 @@ static cairo_region_t *nc_moved_reg(const NcWin *p)
 }
 /* ---- LitePoint's light: lines and points over everything that is on the screen, as lpPaint (litepoint60.js) draws them: a line of 4 points at a third of its brightness with one of 1.4 in it, a point's
    glow fading out to its edge with a white middle. What each run has of it now, and where that is seen */
-static struct { LPScene o; cairo_rectangle_int_t in; } NLI[NC_RUNS]; static int NLIN;
+static struct { LPScene o; cairo_rectangle_int_t in; } NLI[NC_RUNS]; static int NLIN; static struct { double glow[3], core[3], br, z; } NLC;   /* (NLC: how it looks: as it was drawn, since with the last run the desktop says no more of it) */
 static void nc_light_reg(cairo_region_t *g)   /* (where it is; added to G) */
 {
-	for (int i = 0; i < NLIN; i++) { const LPScene *o = &NLI[i].o; cairo_region_t *a = cairo_region_create(); double h = 2 * NRN.z + 1;
+	for (int i = 0; i < NLIN; i++) { const LPScene *o = &NLI[i].o; cairo_region_t *a = cairo_region_create(); double h = 2 * NLC.z + 1;
 		for (int k = 0; k < o->nl; k++) { const double *l = o->L[k]; double dx = l[2] - l[0], dy = l[3] - l[1]; int n = fabs(dx) > 1 && fabs(dy) > 1 ? 1 + (int)(hypot(dx, dy) / 32) : 1;   /* (a slanting one: not the whole box around it) */
 			for (int j = 0; j < n; j++) { double ax = l[0] + dx * j / n, ay = l[1] + dy * j / n, bx = l[0] + dx * (j + 1) / n, by = l[1] + dy * (j + 1) / n; int x = (int)floor(fmin(ax, bx) - h), y = (int)floor(fmin(ay, by) - h);
 				cairo_rectangle_int_t c = { x, y, (int)ceil(fmax(ax, bx) + h) - x, (int)ceil(fmax(ay, by) + h) - y }; cairo_region_union_rectangle(a, &c); } }
-		for (int k = 0; k < o->np; k++) { const double *p = o->P[k]; double r = fmax(13 * p[2], 2.4 * fmax(.4, p[2])) * NRN.z + 1; int x = (int)floor(p[0] - r), y = (int)floor(p[1] - r); cairo_rectangle_int_t c = { x, y, (int)ceil(p[0] + r) - x, (int)ceil(p[1] + r) - y }; if (p[2] > 0) cairo_region_union_rectangle(a, &c); }
+		for (int k = 0; k < o->np; k++) { const double *p = o->P[k]; double r = fmax(13 * p[2], 2.4 * fmax(.4, p[2])) * NLC.z + 1; int x = (int)floor(p[0] - r), y = (int)floor(p[1] - r); cairo_rectangle_int_t c = { x, y, (int)ceil(p[0] + r) - x, (int)ceil(p[1] + r) - y }; if (p[2] > 0) cairo_region_union_rectangle(a, &c); }
 		cairo_region_intersect_rectangle(a, &NLI[i].in); cairo_region_union(g, a); cairo_region_destroy(a); }
 }
 static int nc_lit(const cairo_rectangle_int_t *m) { if (!NLIN) return 0; cairo_region_t *g = cairo_region_create(); nc_light_reg(g); int k = cairo_region_contains_rectangle(g, m) != CAIRO_REGION_OVERLAP_OUT; cairo_region_destroy(g); return k; }
 static void nc_paint_lights(void)
 {
-	if (!NLIN || NLOCK) return; const double *g = NRN.glow, *q = NRN.core, br = NRN.br, z = NRN.z; cairo_t *cr = cairo_create(BCS); nc_rects(cr, DIRT); cairo_clip(cr);
+	if (!NLIN || NLOCK) return; const double *g = NLC.glow, *q = NLC.core, br = NLC.br, z = NLC.z; cairo_t *cr = cairo_create(BCS); nc_rects(cr, DIRT); cairo_clip(cr);
 	for (int i = 0; i < NLIN; i++) { const LPScene *o = &NLI[i].o; cairo_save(cr); cairo_rectangle(cr, NLI[i].in.x, NLI[i].in.y, NLI[i].in.width, NLI[i].in.height); cairo_clip(cr);
 		for (int k = 0; k < o->nl; k++) { const double *l = o->L[k]; double dx = l[2] - l[0], dy = l[3] - l[1], a = l[4] * br; if (hypot(dx, dy) < .01 || a <= 0) continue;
 			for (int j = 0; j < 2; j++) { double w = (j ? 1.4 : 4) * z, h = w / 2; if (j) cairo_set_source_rgba(cr, q[0], q[1], q[2], a); else cairo_set_source_rgba(cr, g[0], g[1], g[2], .35 * a);
@@ -694,7 +694,7 @@ static void nc_step(void)
 {
 	NRUNS = 0; int any = NRN.n || NLIN; for (NcWin *p = NBOT; p && !any; p = p->up) any = p->ghost || p->moves || p->gone || p->cut; if (!any) return;
 	double now = nc_now(), us = (double)g_get_monotonic_time() + (!nc_soft() && NCLK == 1 && NIV > 0 ? (nc_refresh(now) - now) * 1e3 : 0);
-	nc_light_reg(DIRT); NLIN = 0;
+	nc_light_reg(DIRT); NLIN = 0; memcpy(NLC.glow, NRN.glow, sizeof NLC.glow); memcpy(NLC.core, NRN.core, sizeof NLC.core); NLC.br = NRN.br; NLC.z = NRN.z;
 	for (int i = 0; i < NRN.n && !NLOCK; i++) { const NcRun *r = &NRN.r[i]; if (r->su != TR_LP || !r->t0) continue; double t = CLAMP((us - (double)r->t0) / (r->ms * 1e3), 0, 1); if (t >= 1) continue; NRUNS = 1; if (!(NRN.br > 0)) continue;
 		tr_scene(r->su, r->kind, r->back ? 1 - t : t, &r->g, &NLI[NLIN].o); NLI[NLIN++].in = (cairo_rectangle_int_t){ r->in.x, r->in.y, MAX(r->in.w, 0), MAX(r->in.h, 0) }; }
 	nc_light_reg(DIRT);
