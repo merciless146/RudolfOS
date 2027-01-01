@@ -180,6 +180,7 @@ class H(http.server.BaseHTTPRequestHandler):
             with LOCK: open(os.path.join(D, 'ltres'), 'ab').write(b.replace(b'\n', b' ') + b'\n')
             return self.send(200, '{"ok":true}')
         if u == '/pkg/rudolf-emberreach/www/index.html' and rd('progs') is not None:   # (DIR/progs: a Library web app's page, appsbeh_t.js)
+            if rd('progs-page') is not None: return self.send(200, rd('progs-page').decode(), 'text/html; charset=utf-8')   # (1.6.5, nfiles165_t.js: a page that saves and opens files)
             note('PKG ' + u); return self.send(200, '<!doctype html><title>Ember Reach</title><body style="background:#331"><h1 id=er>Ember Reach</h1>', 'text/html; charset=utf-8')
         if u.startswith('/pkg/rudolf-rifthelm/www/') and rd('gamemic') is not None:   # (1.6.5, gamemic165_t.js: DIR/gamemic, what shell2/gamemic165_game.js prints)
             G = json.loads(rd('gamemic')); f = os.path.basename(u); note('PKG ' + u)
