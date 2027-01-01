@@ -488,6 +488,8 @@ body.emu-borderless #bar{display:none!important}
 .pp-show .pp-sw{position:absolute;inset:0}.pp-show .pp-sc{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}.pp-show .pp-sc>.pp-slide{position:absolute;left:0;top:0}
 .pp-show .pp-ink{position:absolute;inset:0;pointer-events:none;z-index:3}.pp-show.pen{cursor:crosshair}.pp-show.laser{cursor:none}
 .pp-show .pp-laser{position:absolute;width:14px;height:14px;border-radius:50%;background:radial-gradient(#ff3b3b,#ff000088 60%,transparent 70%);box-shadow:0 0 10px #f00;pointer-events:none;display:none;z-index:4}.pp-show.laser .pp-laser{display:block}
+.pp-show .pp-lk{cursor:pointer}.pp-show.pen .pp-lk,.pp-show.laser .pp-lk{cursor:inherit}.pp-show .pp-lk:focus{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 2px #1d4ed8,0 0 0 7px #1d4ed8}.pp-show a.pp-lk:focus{outline:2px solid #1d4ed8;outline-offset:0;box-shadow:0 0 0 4px #fff}   /* 1.6.5 (pplinks165.js): links in the show */
+.pp-show .pp-tell{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);max-width:70%;display:none;background:#000d;color:#fff;border:1px solid #fff6;padding:10px 18px;border-radius:8px;font:18px Segoe UI,Arial,sans-serif;z-index:6}.pp-wb{gap:10px!important}html.dark .ppro .wp-dlg{--pp-er:#fca5a5}
 .pp-show .pp-blank{position:absolute;inset:0;display:none;z-index:5}
 .pp-show .pp-num{position:absolute;left:20px;bottom:20px;background:#000c;color:#fff;padding:6px 12px;border-radius:6px;font:16px Segoe UI,Arial,sans-serif;z-index:6}
 .pp-show.pv{background:#1f2937}.pp-show.pv .pp-sw{display:none}
