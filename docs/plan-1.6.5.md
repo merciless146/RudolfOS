@@ -2673,6 +2673,19 @@ All three engines. *Built 2027-01-01 (`nfiles165`): items 1 to 5.* The owner's a
 5. **Native:** an app window's own download is filed without Oracle open.
 6. **Left as it is:** a website's downloads in Oracle; files already on the disk, which nothing moves by itself; what Linux and Windows programs save, which have their own Save windows.
 
+### Part 28. An account's picture (the owner, 2027-01-01, with a photo of the lock screen: "Add the ability for users to change their icons to presets or add custom ones in personalization.")
+All three engines. *Built 2027-01-01 (`acctpic165`): items 1 to 4.*
+1. **Personalize › Account picture**, in the page's and the native one: the plain figure, nineteen pictures of ours, or one of the person's own files.
+2. **Shown** on the lock screen and its preview, at the head of the Start menu and in User Settings, which links to it.
+3. **Kept** outside the encrypted home (the lock screen shows it while that is closed), and the page says so.
+4. **Presets:** our own drawings (`desktop/faces/make.js`); "Rudolf" is the start button's own deer.
+5. **Not done:** the sign-in page, where the name is typed (a picture there would tell anyone which names exist); choosing which part of a picture is kept (the middle is).
+
+### Part 29. NVIDIA's driver on the owner's Asus (RTX 3080, 2027-01-01: "The boot seems to hang on a blank, black screen on every other startup")
+1. *Built:* a start on trial keeps its log as it goes, and returns to the open driver by itself (`trialwatch`).
+2. **Known so far:** of each pair of starts the black one is the one with the driver. On 2027-01-01 it ended after the extension was marked as on trial and before `gpudriver` wrote its own mark (`gpu-driver.trying`), so before NVIDIA's modules were loaded by it; on 2026-12-31 the start had come as far as rudolfd. The time before the power button was short (some 15 s).
+3. **Next, with the owner:** one more start with the driver on a beta that has item 1, left alone for three minutes; then `/persist/var/log/trial`.
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner

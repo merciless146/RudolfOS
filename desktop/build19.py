@@ -149,6 +149,7 @@ mods.append('xpick63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 22, items 1-2): Fil
 mods.append('share164.js')   # 1.6.4 (docs/plan-1.6.4.md Part 23, item 8): share a folder: Properties › Sharing, the mark, tray note, Settings › Network › Sharing, Help (after files25.js, fsperm64.js, settings25.js and apps25b.js)
 mods.insert(mods.index('shell25.js')+1,'widgrid64.js')   # 1.6.4 (the owner, 2026-12-22): the desktop's widgets on the icons' grid, resized by whole cells (used by shell25.js's wgDraw and base_v24.html's layIcons)
 mods.append('sndchip164.js')   # 1.6.4 (docs/plan-1.6.4.md Part 19, item 6): the sound chip that did not start: "No sound from the speakers" with "Restart to bring sound back" (after shell25.js's NCBTN, core25.js's evOn and shutdownDlg, power63.js and oneapp59.js's oaPost and OA_SVC)
+mods.append('faces165.js')   # 1.6.5 (the owner, 2027-01-01; docs/plan-1.6.5.md Part 28): an account's picture, Personalize › Account picture (after personalize64.js, xpick63.js and base_v24.html's userUI)
 mods.append('appsave165.js')   # 1.6.5 (the owner, 2027-01-01; docs/plan-1.6.5.md Part 27): what an app saves goes where a person expects it (after core25.js, xpick63.js, xfer61.js, dl27.js and storage56.js, which it uses)
 mods.append('arcinst165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 16, item 2; plan-1.6.4 track A2 item 12): install from the archive -- the installers an archive holds named above Archive Manager's list, with Install… (apps25a.js archiveApp and dlzip61.js dlZipWin call it; after install56.js, whose wzDiskPath it wraps)
 changes=open(os.path.join(here,'../CHANGELOG.md')).read()   # "What's new" and the notice after an update
@@ -188,7 +189,7 @@ rep("else{loginFails++;","else{loginFails++;try{hlNote('signin','wrong password 
 rep("if(await hsh(OP.get())!=USER.h)","if(!(await pwCheck(USER,OP.get())))",1)
 rep("if(await hsh(o.op)!=USER.h)","if(!(await pwCheck(USER,o.op)))")   # (1.6.3: User Settings' Apply, usrApplyCore: the form's and the native Settings' handed over)
 rep("USER.h=await hsh(p1)","USER.h=await pwMake(p1);await homeRekey(p1)",1)   # (1.6.5: usrApplyCore makes its own, with rudolfd's measure: pwlen65.js; this one is the 1.0 panel's, which nothing opens)
-rep("if(pdel.size){ACCTS=ACCTS.filter(a=>!pdel.has(a));","if(pdel.size){pdel.forEach(a=>{a.id&&kvDel('home:'+a.id);try{rtForget(a)}catch(e){}});ACCTS=ACCTS.filter(a=>!pdel.has(a));")
+rep("if(pdel.size){ACCTS=ACCTS.filter(a=>!pdel.has(a));","if(pdel.size){pdel.forEach(a=>{a.id&&kvDel('home:'+a.id);try{rtForget(a)}catch(e){}try{localStorage.removeItem('bd95face:'+a.id)}catch(e){}});ACCTS=ACCTS.filter(a=>!pdel.has(a));")
 rep("if(await hsh(SP.get())!=USER.h)","if(!(await pwCheck(USER,SP.get())))",2)
 rep(".map(a=>({n:String(a.n),h:a.h,r:a.r==='admin'?'admin':'user'}))",".map(a=>({...a,n:String(a.n),h:a.h,r:a.r==='admin'?'admin':'user'}))")
 rep("localStorage.setItem('bd95cells',","localStorage.setItem(cellKey(),",2)

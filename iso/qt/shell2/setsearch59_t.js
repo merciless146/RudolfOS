@@ -39,7 +39,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const disp = await q("JSON.stringify({DKEYS,DEFS:DEFS.disp,ACMODES,ST_NAMES,ST_OF:typeof ST_OF=='object'?ST_OF:{},DYN_LIVE,DYN:Object.fromEntries(Object.keys(DYN).map(k=>[k,{n:DYN[k].n,tl:DYN[k].tl,td:DYN[k].td,l:DYN[k].l,d:DYN[k].d}]))})");
   /* (and each drop-down of the page as it shows it: its id and its options, value and words) */
   const sl = {}; const take = async W => Object.assign(sl, JSON.parse(await q(`JSON.stringify(Object.fromEntries([...${W}.body.querySelectorAll('.sc select[id]')].map(s=>[s.id,[...s.options].map(o=>[o.value,o.textContent])])))`)));
-  for (const k of ['bg', 'lock', 'text', 'tb', 'title', 'colors', 'ssv']) { await q(`PSW.show('${k}',1)`); await wait(500); await take('PSW') }
+  for (const k of ['bg', 'lock', 'face', 'text', 'tb', 'title', 'colors', 'ssv']) { await q(`PSW.show('${k}',1)`); await wait(500); await take('PSW') }
   await q("PSW.close()"); await wait(300); await q("SW.focus();SW.show('disp',1)"); await wait(800); await take('SW');
   const sels = JSON.stringify(sl);
   if (WRITE) { fs.writeFileSync(DISP, JSON.stringify(Object.assign(JSON.parse(disp), {SELECTS: JSON.parse(sels)}), null, 1) + '\n'); console.log('wrote ' + DISP) }

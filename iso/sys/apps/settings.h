@@ -148,6 +148,9 @@ void ptr_keep(void);                                  /* (settings_acc.c: the pa
 /* (1.6.4, docs/plan-1.6.4.md Part 22) Personalize's pages: settings_disp.c's look, settings_vol.c's sounds, settings_acc.c's pointer and touch */
 void page_ps_bg(void); void page_ps_lock(void); void page_ps_text(void); void page_ps_tb(void); void page_ps_title(void); void page_ps_colors(void);
 void page_ps_night(void); void page_ps_ssv(void); void page_snd(void); void page_ps_ptr(void);
+void page_ps_face(void);                              /* (1.6.5, docs/plan-1.6.5.md Part 28) the account's picture: settings_face.c */
+int face_draw(cairo_t *cr, const char *id, double cx, double cy, double s);   /* an account's picture, a circle S points wide about (cx, cy); 0: it has none (then 👤 is drawn) */
+void pk_choose(const char *title, void (*use)(GdkPixbuf *, const char *), void (*tell)(const char *));   /* (settings_disp.c) a picture of the account's own files */
 void page_disp(void);  /* settings_disp.c (1.6.3 PR 5: in progress) */
 void page_vol(void);   /* settings_vol.c */
 void page_mm(void);    /* settings_mm.c */

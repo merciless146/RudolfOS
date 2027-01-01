@@ -104,7 +104,7 @@ setTimeout(() => { try { lkLoginClock(); lkApply($('#login'), 'login') } catch (
   q('.lkprev').onclick = e => { e.preventDefault(); if (document.getElementById('lkprevov')) return;
     const p = document.createElement('div'); p.id = 'lkprevov'; p.style.cssText = 'position:fixed;inset:0;z-index:1000009;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:radial-gradient(circle at 30% 20%,#1e3a8a,#020617);cursor:pointer';
     p.innerHTML = ttUi`<div class='lkclock'></div><div class='lkdate'></div><div class='lkbox'><div class='lkav'>👤</div><div class='lkn'></div><div class='msg' style='opacity:.8'>Preview: click or press a key to close</div></div>`;
-    p.querySelector('.lkn').textContent = USER ? USER.n : ''; const cp = clockParts(); p.querySelector('.lkclock').textContent = cp.time; p.querySelector('.lkdate').textContent = cp.longNoYear;
+    faceIn(p.querySelector('.lkav'), USER && uid(), 60); p.querySelector('.lkn').textContent = USER ? USER.n : ''; const cp = clockParts(); p.querySelector('.lkclock').textContent = cp.time; p.querySelector('.lkdate').textContent = cp.longNoYear;
     document.body.appendChild(p); lkApply(p, 'lock');
     const end = () => { p.remove(); removeEventListener('keydown', end, true) }; p.onclick = end; setTimeout(() => addEventListener('keydown', end, true), 50) };},"lock58.js"); })();
 
