@@ -1500,7 +1500,13 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    allowed the search is by name, and Everywhere's words under the pointer say so. (`fs/read` would be within "fs/*", but that was put to the owner as the drives' and places', so it is not used for this.)
    **Otherwise than in the page:** what the search hides is not chosen any more (in the page it stays chosen, and Delete would take it: a fault there); the account's own top is not listed as a folder "Home" in "Users" when its name fits; the list stays where it was scrolled to while more
    comes in. **Left for step 3, with their places:** phones, shares and clouds; one found on a drive opens the page's File Explorer at that drive, not in its folder (the shell carries no more). Recent and a drive's own folder are not searched, as in the page.
-   **Next, in this order:** tabs (Ctrl+T, Ctrl+Tab) and Split (F3); then an account's language. **Left with their features:** the
+   **The tabs and Split (branch nf165-tabs, 2026-12-31), the fifth part.** (The fourth is merged: #1699.) Built: tabs (Ctrl+T and +, Ctrl+Tab, Ctrl+Shift+Tab, a press, ✕, the middle button, Ctrl+W; more than fit scroll sideways) and Split (F3, its button, its row
+   in the ⋯ menu): two halves beside each other. Each tab and half has its own folder, Back, choice, view, order, search and scroll; what is asked for one comes into that one, whichever is used by then. And the menu of a place at the left: Open, Open in new tab, Add to favourites.
+   `files.c`: the state of a pane is one struct (`Pane`), `PP` the one worked on. `files164_t.sh tabs` (20 checks; `tabslook`: its pictures alone). No new request.
+   **As in the page, though better otherwise (faults there; `mkfiles.py` stops the build when the page's change):** closing a tab before the one that is shown shows the next one instead; a new tab past the window's edge is not brought into view.
+   **Otherwise than in the page:** a tab, or a half, is where it was scrolled to when it is used again (the page goes to the top); the other half's scroll bar moves at the first press.
+   **Left with the right-click menus (step 2):** Open in new tab of a folder in the list. **Left with the toolbar by Tab:** the tabs by Tab.
+   **Next:** an account's language, the last of step 1. **Left with their features:** the
    keys Ctrl+Shift+N, F2, Delete, Alt+Enter and Alt+P, and the menu key on what is selected. **Left too:** the toolbar by Tab, and what a screen reader is told
    (the window is one drawing to it), to be done before the switch.
    **A fault of the page, not copied:** a double click on a column's edge never makes a wide column narrower, only wider each time (`xlist165.js` xlcFit measures
