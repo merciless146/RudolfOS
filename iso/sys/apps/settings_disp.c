@@ -445,6 +445,7 @@ static void pk_draw(void)
 		const char *cs[1] = { c }; rui_table_add(PK.t, cs, i); g_string_append_printf(nt, "%s%s", i ? "|" : "", r->c); g_free(c); }
 	rui_table_done(PK.t); if (PK.nm->len) rui_table_select(PK.t, 0); set_note("pick %s rows %s", a->str, nt->str); g_string_free(nt, TRUE); g_string_free(a, TRUE);
 }
+static void (*PK_USE)(GdkPixbuf *, const char *), (*PK_SAY)(const char *);
 static void pk_close(void) { if (PK.w) gtk_widget_destroy(PK.w); }
 static void pk_gone(GtkWidget *w, gpointer d) { (void)w; (void)d; PK.w = NULL; rui_jfree(PK.tree); PK.tree = NULL; g_free(PK.cur); PK.cur = NULL; if (PK.nm) g_ptr_array_unref(PK.nm); PK.nm = NULL; }
 static void pk_up(GtkButton *b, gpointer d) { (void)b; (void)d; char *s = strrchr(PK.cur, '/'); if (s) *s = 0; else *PK.cur = 0; pk_draw(); gtk_widget_grab_focus(rui_table_widget(PK.t)); }
@@ -452,10 +453,11 @@ static void pk_open(long id)
 {
 	if (id < 0 || id >= (long)PK.nm->len) return; PkRow *r = g_ptr_array_index(PK.nm, id);
 	if (r->d) { char *c = *PK.cur ? g_strdup_printf("%s/%s", PK.cur, r->n) : g_strdup(r->n); g_free(PK.cur); PK.cur = c; pk_draw(); return; }
+	void (*use)(GdkPixbuf *, const char *) = PK_USE ? PK_USE : pic_use; void (*tell)(const char *) = PK_USE ? PK_SAY : pic_say;   /* (1.6.5: for the desktop's picture, or the account's) */
 	char *rel = *PK.cur ? g_strdup_printf("%s/%s", PK.cur, r->n) : g_strdup(r->n), *a = g_uri_escape_string(ACCT, NULL, FALSE), *p = g_uri_escape_string(rel, NULL, FALSE), *path = g_strdup_printf("/api/home/read?acct=%s&path=%s", a, p), *out = NULL, *nm = g_strdup(r->c); size_t n = 0;
 	int c = rui_http("GET", path, NULL, 0, &out, &n); set_note("GET %s %d", path + 5, c); GdkPixbuf *pb = NULL; pk_close();
 	if (c == 200 && out) { GdkPixbufLoader *l = gdk_pixbuf_loader_new(); if (gdk_pixbuf_loader_write(l, (guchar *)out, n, NULL) && gdk_pixbuf_loader_close(l, NULL) && (pb = gdk_pixbuf_loader_get_pixbuf(l))) g_object_ref(pb); else gdk_pixbuf_loader_close(l, NULL); g_object_unref(l); if (!pb) pb = webp_mem(out, n); }
-	if (pb) { pic_use(pb, nm); g_object_unref(pb); } else pic_say("This file is not a picture Rudolf OS can show.");
+	if (pb) { use(pb, nm); g_object_unref(pb); } else tell("This file is not a picture Rudolf OS can show.");
 	g_free(out); g_free(path); g_free(p); g_free(a); g_free(rel); g_free(nm);
 }
 /* (a click chooses a row, a second on it soon after opens it: the page's dblclick; Enter opens the row chosen) */
@@ -467,14 +469,14 @@ static void pk_row(long id, int how, double x, double y, void *d)
 }
 static gboolean pk_key(GtkWidget *w, GdkEventKey *e, gpointer d) { (void)d; if (e->keyval == GDK_KEY_Escape) { gtk_widget_destroy(w); return TRUE; } return FALSE; }
 static void pk_cancel(GtkButton *b, gpointer d) { (void)b; (void)d; set_note("pick cancelled"); pk_close(); }
-static void pic_files(GtkButton *b, gpointer d)
+static void pk_ask(const char *title)
 {
-	(void)b; (void)d; if (PK.w) { gtk_window_present(GTK_WINDOW(PK.w)); return; }
+	if (PK.w) { gtk_window_present(GTK_WINDOW(PK.w)); return; }
 	RuiJ *u = set_ls_get("bd95user"), *ac = rui_jprop(rui_jprop(u, "x"), "accts"); int disk = 0; for (int i = 0; i < rui_jlen(ac); i++) if (!g_strcmp0(rui_jstr(rui_jat(ac, i), "id"), ACCT)) disk = rui_jbool(rui_jat(ac, i), "disk"); rui_jfree(u);
 	char *a = g_uri_escape_string(ACCT, NULL, FALSE), *q = g_strdup_printf("/api/home/tree?acct=%s", a); RuiJ *t = disk ? rui_get(q) : NULL; set_note("pick disk %d %s", disk, t ? "tree" : "none"); g_free(a); g_free(q);
-	if (!t) { pic_say(disk ? "Your files on the disk could not be read (rudolfd's home): sign out and in again, or use From this computer…." : "Your files are in the desktop's own storage, which only the desktop opens: choose from them in the desktop's Settings, or use From this computer…."); return; }
+	if (!t) { (PK_USE ? PK_SAY : pic_say)(PK_USE && !disk ? "Your files are in the desktop's own storage, which only the desktop opens: choose the picture in Chromium or Lite mode." : disk ? "Your files on the disk could not be read (rudolfd's home): sign out and in again, or use From this computer…." : "Your files are in the desktop's own storage, which only the desktop opens: choose from them in the desktop's Settings, or use From this computer…."); return; }
 	double z = s_z(); PK.tree = t; PK.cur = g_strdup("Documents"); { int f = 0; RuiJ *it = rui_jprop(t, "items"); for (int i = 0; i < rui_jlen(it); i++) if (!g_strcmp0(rui_jstr(rui_jat(it, i), "p"), "Documents")) f = 1; if (!f) *PK.cur = 0; }
-	PK.w = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_title(GTK_WINDOW(PK.w), rui_tr("Choose a picture for the desktop")); gtk_window_set_transient_for(GTK_WINDOW(PK.w), GTK_WINDOW(SW->win)); gtk_window_set_modal(GTK_WINDOW(PK.w), TRUE);
+	PK.w = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_title(GTK_WINDOW(PK.w), rui_tr(title)); gtk_window_set_transient_for(GTK_WINDOW(PK.w), GTK_WINDOW(SW->win)); gtk_window_set_modal(GTK_WINDOW(PK.w), TRUE);
 	gtk_window_set_default_size(GTK_WINDOW(PK.w), (int)lround(520 * z), (int)lround(420 * z)); g_signal_connect(PK.w, "destroy", G_CALLBACK(pk_gone), NULL); g_signal_connect(PK.w, "key-press-event", G_CALLBACK(pk_key), NULL);
 	int g = (int)lround(6 * z); GtkWidget *v = gtk_box_new(GTK_ORIENTATION_VERTICAL, g), *h = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, g), *f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0); gtk_container_set_border_width(GTK_CONTAINER(v), (guint)lround(8 * z));
 	PK.up = rui_button("⬆", 0); g_signal_connect(PK.up, "clicked", G_CALLBACK(pk_up), NULL); PK.addr = rui_entry(""); gtk_editable_set_editable(GTK_EDITABLE(PK.addr), FALSE);
@@ -483,6 +485,8 @@ static void pic_files(GtkButton *b, gpointer d)
 	gtk_box_pack_start(GTK_BOX(v), rui_scroller(tw), TRUE, TRUE, 0); GtkWidget *c = rui_button("Cancel", 0); g_signal_connect(c, "clicked", G_CALLBACK(pk_cancel), NULL); gtk_box_pack_end(GTK_BOX(f), c, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(v), f, FALSE, FALSE, 0);
 	gtk_container_add(GTK_CONTAINER(PK.w), v); p_label_named("pkup", PK.up); p_label_named("pklist", tw); p_label_named("pkc", c); pk_draw(); gtk_widget_show_all(PK.w); gtk_widget_grab_focus(tw);
 }
+static void pic_files(GtkButton *b, gpointer d) { (void)b; (void)d; PK_USE = NULL; pk_ask("Choose a picture for the desktop"); }
+void pk_choose(const char *title, void (*use)(GdkPixbuf *, const char *), void (*tell)(const char *)) { PK_USE = use; PK_SAY = tell; pk_ask(title); }   /* (settings_face.c) */
 static void pic_remove(GtkButton *b, gpointer d) { (void)b; (void)d; sets("wpimg", ""); sets("wpname", ""); p_relayout(); }
 static void on_wpfit(const char *v, void *d) { (void)d; sets("wpfit", v); }
 static void row_pic(void)
@@ -631,7 +635,7 @@ static gboolean lkp_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 #define X(wd) (left ? x0 : (W - (wd)) / 2)
 	if (on) { cu(cr, 0xe2e8f0, 1); s_text(cr, tm, X(cw), y, cp, 200, 0, 0); y += s_lh(cp, 200) + 6; cu(cr, 0xe2e8f0, .8); s_text(cr, dd, X(dw), y, dp, 400, 0, 0); y += s_lh(dp, 400) + 36; }
 	double bx = X(bw); cu(cr, 0x0f172a, .8); s_rrect(cr, bx, y, bw, bh, 16); cairo_fill(cr); y += 22;
-	if (user) { cu(cr, 0xe2e8f0, 1); s_text(cr, "👤", bx + (bw - aw) / 2, y, 54, 400, 0, 0); y += s_lh(54, 400) + 6; s_text(cr, ME, bx + (bw - nw) / 2, y, 20, 400, 0, 0); y += s_lh(20, 400); }   /* (its 6 px under it falls in the .msg's 10 px) */
+	if (user) { cu(cr, 0xe2e8f0, 1); if (!face_draw(cr, ACCT, bx + bw / 2, y + s_lh(54, 400) / 2, 60)) s_text(cr, "👤", bx + (bw - aw) / 2, y, 54, 400, 0, 0); y += s_lh(54, 400) + 6; s_text(cr, ME, bx + (bw - nw) / 2, y, 20, 400, 0, 0); y += s_lh(20, 400); }   /* (its 6 px under it falls in the .msg's 10 px) */
 	cu(cr, RUI.dark ? 0x94a3b8 : 0xe2e8f0, .8); s_text(cr, msg, bx + (bw - mw) / 2, y + 10, 13, 400, 0, 0);
 #undef X
 	g_free(bg); g_free(ck); g_free(pos); g_free(tm); g_free(dd); return TRUE;

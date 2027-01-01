@@ -1,0 +1,24 @@
+#!/bin/sh
+# Rudolf OS 1.6.5: the start that tries a system extension for the first time (NVIDIA's driver among them), watched from its first
+# moment (rudolf-init, right after "sysext assemble"). The owner's Asus, 2027-01-01: the screen stayed black at each start with NVIDIA's
+# driver, the power button ended it, and nothing was left to say why: what a start writes is on the disk only later.
+#   - each second, what the kernel said and how far the start came is put on the disk (/persist/var/log/trial, the one before in
+#     trial.1), until the desktop has answered ("sysext good" takes the trial's list away) or three minutes are over;
+#   - with NVIDIA's driver chosen and no desktop after TW_WAIT seconds (150), the computer restarts by itself: the next start leaves
+#     the extension out and is on the open driver, as after the power button (sysext, gpudriver).
+# Nothing here when no extension is on trial. TW_P, TW_RUN, TW_PROC, TW_STEP, TW_WAIT, TW_REBOOT: the host test's stand-ins. GPL-2.0-or-later
+P=${TW_P:-/persist}; RUN=${TW_RUN:-/run/rudolf}; PROC=${TW_PROC:-/proc}; STEP=${TW_STEP:-1}; WAIT=${TW_WAIT:-150}
+T=$P/pkg/sysext/trying; D=$P/var/log/trial; [ -s "$T" ] || exit 0
+umask 077; rm -rf "$D.1"; [ -d "$D" ] && mv "$D" "$D.1"; mkdir -p "$D"; cp "$T" "$D/on-trial"; n=0; last=
+keep() { dmesg > "$D/kernel.log.t" 2>/dev/null && mv "$D/kernel.log.t" "$D/kernel.log"; cp "$RUN/startup-times" "$RUN/gpudriver.log" "$RUN/sysext.log" "$D/" 2>/dev/null
+	tail -c 60000 "$RUN/Xorg.log" > "$D/Xorg.log" 2>/dev/null; sync; }
+while :; do
+	now="$(dmesg 2>/dev/null | tail -n 1) $(wc -c "$RUN/startup-times" "$RUN/gpudriver.log" "$RUN/Xorg.log" 2>/dev/null | tail -n 1)"
+	[ "$now" = "$last" ] || { keep; last=$now; }
+	[ -s "$T" ] || { echo "the desktop answered after $n s" > "$D/end"; exit 0; }
+	if [ "$n" -ge "$WAIT" ]; then keep
+		[ "$(head -n 1 "$P/etc/gpu-driver" 2>/dev/null)" = nvidia ] || { echo "no answer in $n s" > "$D/end"; exit 0; }
+		echo "no desktop $n s after the extensions were put in place: restarted by itself, without them" > "$D/end"; sync
+		if [ -n "$TW_REBOOT" ]; then sh -c "$TW_REBOOT"; else echo s > "$PROC/sysrq-trigger"; sleep 2; echo u > "$PROC/sysrq-trigger"; sleep 1; echo b > "$PROC/sysrq-trigger"; reboot -f; fi; exit 0; fi
+	sleep "$STEP"; n=$((n + 1))
+done

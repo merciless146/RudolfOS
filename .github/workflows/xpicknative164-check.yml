@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
   push:
     branches: ['xpicknative164']
-    paths: ['desktop/appsave165.js', 'iso/www/lib/pkgsave.js', 'desktop/linux26.js', 'iso/sys/native-files.inc', 'iso/qt/native/nfiles165_t.js', 'desktop/xpick63.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/xpicknative164_t.js', '.github/workflows/xpicknative164-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+    paths: ['desktop/faces165.js', 'iso/qt/native/nface165_t.js', 'desktop/appsave165.js', 'iso/www/lib/pkgsave.js', 'desktop/linux26.js', 'iso/sys/native-files.inc', 'iso/qt/native/nfiles165_t.js', 'desktop/xpick63.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/xpicknative164_t.js', '.github/workflows/xpicknative164-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['desktop/appsave165.js', 'iso/www/lib/pkgsave.js', 'desktop/linux26.js', 'iso/sys/native-files.inc', 'iso/qt/native/nfiles165_t.js', 'desktop/xpick63.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/xpicknative164_t.js', '.github/workflows/xpicknative164-check.yml']
+    paths: ['desktop/faces165.js', 'iso/qt/native/nface165_t.js', 'desktop/appsave165.js', 'iso/www/lib/pkgsave.js', 'desktop/linux26.js', 'iso/sys/native-files.inc', 'iso/qt/native/nfiles165_t.js', 'desktop/xpick63.js', 'desktop/oneapp59.js', 'desktop/files25.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/xpicknative164_t.js', '.github/workflows/xpicknative164-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -33,6 +33,7 @@ jobs:
         run: |
           sudo mkdir -p /home/rudolf/Music && sudo chown -R "$(id -u)" /home/rudolf
           NODE_PATH=$PWD/node_modules SAME_SCRIPT=nfiles165_t.js SAME_PORT=8877 SAME_DSP=:91 sh iso/qt/native/same_t.sh $PWD/out
+          NODE_PATH=$PWD/node_modules SAME_SCRIPT=nface165_t.js SAME_PORT=8879 SAME_DSP=:92 sh iso/qt/native/same_t.sh $PWD/out-face
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: xpicknative164, retention-days: 7, path: out}

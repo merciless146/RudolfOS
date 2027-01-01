@@ -58,7 +58,7 @@ const CALLS = []; for (const f of fs.readdirSync(DESK).filter(f => /\.js$|^base_
       'desktop sounds': ['Personalize:Sounds'], resolution: ['Settings:Display'], 'screen saver': ['Settings:Display', 'Personalize:Screen saver'], 'dark theme': ['Personalize:Colours and theme'], cursor: ['Personalize:Pointer and touch'], volume: ['Settings:Sound']};
     const sbad = Object.keys(want).filter(w => S[w].join('|') != want[w].join('|')).map(w => [w, S[w]]);
     ok(`${E}: 8. the Start menu's search: what moved is found in Personalize (and no longer in Settings), what stayed in Settings (Accessibility's mouse keys still there)`, !sbad.length, sbad);
-    ok(`${E}: 9. ...Personalize's ten pages each found there, by their keys, and no page of Settings that only links (Mouse and touchpad)`, await q("PSPAGES.map(x=>x[0]).join()==Object.keys(PS_SEC()).join()&&!SETPAGES.some(x=>x[0]=='mouse')"));
+    ok(`${E}: 9. ...Personalize's eleven pages each found there, by their keys, and no page of Settings that only links (Mouse and touchpad)`, await q("PSPAGES.map(x=>x[0]).join()==Object.keys(PS_SEC()).join()&&!SETPAGES.some(x=>x[0]=='mouse')"));
     await q("startSearch('night light').find(r=>r.g=='Personalize').f()"); await wait(700);
     ok(`${E}: 10. ...and a Personalize result opens Personalize at its page`, (await opened()).join() == 'night,', await opened());
     // ---- what the native shell's search is given (oneapp59.js __oaSrch: "set" for Settings, "ps" for Personalize, as rudolf-native.c srch_do opens them)

@@ -6,7 +6,7 @@
    psX=__after(psX,...). The window is settings25.js's setWin, as Settings'. Where a section was, Settings has a link: psLinks.
    (psBg, psText, psTb, psSnd, psCursor and the pages' keys, PSKEYS, are in base_v24.html, where those rows were.) */
 let PSW=null;
-const PS_SEC=()=>({bg:['🖼️','Background',psBg],lock:['🔒','Lock screen',psLock],text:['🔤','Text and icons',psText],tb:['🧰','Taskbar',psTb],title:['🪟','Title bars',psTitle],colors:['🎨','Colours and theme',psCol],
+const PS_SEC=()=>({bg:['🖼️','Background',psBg],lock:['🔒','Lock screen',psLock],face:['👤','Account picture',psFace],text:['🔤','Text and icons',psText],tb:['🧰','Taskbar',psTb],title:['🪟','Title bars',psTitle],colors:['🎨','Colours and theme',psCol],
  night:['🌙','Night light',psNight],ssv:['🌠','Screen saver',psSaver],snd:['🔊','Sounds',psSnd],ptr:['🖱️','Pointer and touch',psPtr]});
 function personalize(sec){if(PSW&&wins.includes(PSW)){PSW.focus();PSW.show(sec||PSW.sec);return}
  setWin({app:'personalize',name:'Personalize',icon:'🖌️',SEC:PS_SEC(),first:'bg',sec,set:W=>{PSW=W}})}
@@ -28,10 +28,10 @@ function psLinks(c,keys,names){const SEC=PS_SEC(),d=document.createElement('div'
   b.innerHTML=ttUi`<span class='psli' aria-hidden='true'>${SEC[k][0]}</span><span class='pslt'>${t}</span><span class='pslg' aria-hidden='true'>›</span>`;
   b.onclick=()=>personalize(k);d.appendChild(b)});
  const f=c.querySelector(':scope > .sfoot');if(f)f.before(d);else c.appendChild(d);return d}
-const PS_OF={disp:['bg','lock','text','tb','title','colors','night','ssv'],vol:['snd'],mouse:['ptr'],acc:['ptr']};
+const PS_OF={disp:['bg','lock','text','tb','title','colors','night','ssv'],vol:['snd'],mouse:['ptr'],acc:['ptr'],usr:['face']};
 /* (setWin calls this once a page of Settings is made: the links are the last thing on it, above Apply) */
 function psLinksIn(k,c){if(!PS_OF[k]||c.querySelector('.pslinks'))return;
- psLinks(c,PS_OF[k],k=='disp'?{lock:'The lock and sign-in screen’s look is in Personalize',ssv:'The screen saver’s look is in Personalize'}:k=='vol'?{snd:'The desktop’s sounds are in Personalize'}:k=='acc'?{ptr:'The pointer’s size, colour, style and helpers are in Personalize'}:{ptr:'The mouse, the touchpad and the pointer are in Personalize'})}
+ psLinks(c,PS_OF[k],k=='disp'?{lock:'The lock and sign-in screen’s look is in Personalize',ssv:'The screen saver’s look is in Personalize'}:k=='usr'?{face:'Your account picture is in Personalize'}:k=='vol'?{snd:'The desktop’s sounds are in Personalize'}:k=='acc'?{ptr:'The pointer’s size, colour, style and helpers are in Personalize'}:{ptr:'The mouse, the touchpad and the pointer are in Personalize'})}
 /* Settings › Mouse and touchpad: all of it moved */
 function mouseMoved(c,W){c.innerHTML=ttUi`<h3>Mouse and touchpad</h3>`}
 {const st=document.createElement('style');st.textContent=`.pslinks{margin:18px 0 6px;max-width:560px;border:1px solid var(--bd,#cbd5e1);border-radius:8px;overflow:hidden}

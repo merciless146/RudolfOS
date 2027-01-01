@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['iso/sys/rpk.c', 'iso/sys/root/usr/lib/rudolf/sysext', 'iso/sys/root/usr/lib/rudolf/usbprint', 'iso/sys/rudolf-print.c',
+    paths: ['iso/sys/rpk.c', 'iso/sys/root/usr/lib/rudolf/sysext', 'iso/sys/root/usr/lib/rudolf/trialwatch', 'iso/qt/host/trialwatch165_t.sh', 'iso/sys/root/usr/lib/rudolf/usbprint', 'iso/sys/rudolf-print.c',
       'iso/sys/root/usr/lib/rudolf/selftest', 'iso/pkgtools/rpk-tool.py', 'iso/ext/**', 'iso/systools/mkext.sh', 'iso/systools/baseabi.sh',
       'iso/qt/host/sysext60_t.sh', 'iso/qt/host/extfile164_t.sh', 'iso/qt/host/extfile164_qemu.py', 'iso/initramfs/init', 'iso/boot/sb/loader/entries/**', 'iso/sys/rudolfd-fresh.inc', 'iso/qt/host/extrel163_t.sh', 'iso/qt/host/extupdate163_t.sh', 'iso/sys/rudolf-update.c', 'iso/sys/rudolf-updates.c', 'iso/qt/host/gpudrv163_t.sh', 'iso/qt/host/fixtures/gpuapi.c', 'iso/sys/root/usr/lib/rudolf/gpudriver', 'iso/qt/host/usbprint60_t.sh', 'iso/qt/host/fixtures/sysextapi.c', 'iso/qt/host/fixtures/printuri.c', '.github/workflows/sysext-check.yml',
       'iso/sys/rudolfd.c', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd-webpw.inc', 'iso/sys/rudolfd-gpu.inc', 'iso/sys/rudolfd-game.inc', 'iso/qt/host/getgate163_t.sh', 'iso/qt/host/fixtures/apiroute.c',
@@ -30,6 +30,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools python3-cryptography libssl-dev zlib1g-dev >/dev/null
       - name: "getgate163_t.sh: rudolfd's GETs (sysext/status and the others answered after api()'s \"use POST\") reach their own code"
         run: sh iso/qt/host/getgate163_t.sh
+      - name: "trialwatch165_t.sh (1.6.5): a start that tries an extension keeps its log and ends"
+        run: sh iso/qt/host/trialwatch165_t.sh
       - name: sysext60_t.sh
         run: sudo sh iso/qt/host/sysext60_t.sh
       - name: "extrel163_t.sh and extupdate163_t.sh (1.6.3 Part 19: per-kernel lists, kept with every update)"

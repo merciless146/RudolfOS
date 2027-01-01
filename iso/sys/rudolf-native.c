@@ -117,6 +117,7 @@ static char VER[32];                          /* Rudolf OS's version, for the st
 typedef struct { char id[80], n[128], r[12]; int key, old; } Acct;
 static Acct ACC[32]; static int NACC, GUEST_OK, SETUP; static char LASTACC[80];
 static char USER_ID[80], USER_N[128], USER_R[12];   /* signed in ("" = not) */
+static GdkPixbuf *FACE; static int face_at(cairo_t *cr, double x, double y, double s);   /* (1.6.5: its picture, face_load) */
 static char WEB_DIR[400];   /* (1.6.0 Part 22) the account's encrypted folder for Oracle's websites (rudolfd's "web"), "" = Standard's profile */
 static int LOCKED;
 static void mic_away(void);   /* (1.6.5: a game's microphone and the lock) */
@@ -4163,7 +4164,8 @@ static gboolean menu_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	y += 37;
 	/* the account (.mh: 600 13px, 8px 10px 10px, a line below, 4 px apart) */
 	{ char h[200]; snprintf(h, sizeof h, "👤 %s%s", USER_N, !strcmp(USER_R, "admin") ? " ★" : "");
-		css_text(cr, h, UIFAM, 600, 13, cx0 + 10, y + 8, 0, ink, cw - 20); srca(cr, cx(dark ? "#334155" : "#d1d5db", 1)); cairo_rectangle(cr, cx0, y + 33, cw, 1); cairo_fill(cr); y += 38; }
+		{ const double ew = FACE ? css_width(cr, "👤", UIFAM, 600, 13) : 0; double as = 0, de = 0; if (FACE) as = css_ascent(cr, UIFAM, 600, 13, &de); const int on = FACE && face_at(cr, cx0 + 10 + ew / 2, y + 8 + (as + de) / 2, 18);   /* (1.6.5: the account's picture) */
+		css_text(cr, on ? h + strlen("👤") : h, UIFAM, 600, 13, cx0 + 10 + (on ? ew : 0), y + 8, 0, ink, cw - 20 - (on ? ew : 0)); } srca(cr, cx(dark ? "#334155" : "#d1d5db", 1)); cairo_rectangle(cr, cx0, y + 33, cw, 1); cairo_fill(cr); y += 38; }
 	/* the list */
 	if (MQ[0]) { cairo_restore(cr); return TRUE; }
 	double ly = y; MCONT = menu_layout(cr) + 75;
@@ -4591,7 +4593,7 @@ static gboolean signin_area_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 		{ double tw = css_width(cr, cd, F, 400, 18); css_text(cr, cd, F, 400, 18, (W - tw) / 2, top + 90, 21, (RGBA){ink.r, ink.g, ink.b, .8}, 0); }
 		double bx = (W - 324) / 2, by = top + 147, ix = bx + 22, iw = 280;
 		Box b; memset(&b, 0, sizeof b); b.bg = cx("#0f172a", .8); b.rad = 16; box_paint(cr, bx, by, 324, 226.59, &b);
-		double tw = css_width(cr, "👤", F, 400, 54); css_text(cr, "👤", F, 400, 54, ix + (iw - tw) / 2, by + 22, 63, ink, 0);
+		double tw = css_width(cr, "👤", F, 400, 54); if (!face_at(cr, ix + iw / 2, by + 22 + 31.3, 60)) css_text(cr, "👤", F, 400, 54, ix + (iw - tw) / 2, by + 22, 63, ink, 0);
 		tw = css_width(cr, USER_N, F, 400, 20); css_text(cr, USER_N, F, 400, 20, ix + (iw - tw) / 2, by + 91, 24, ink, iw);
 		SRECT[1][0] = ix; SRECT[1][1] = by + 123; SRECT[1][2] = iw; SRECT[1][3] = 23; SRECT[0][2] = 0;
 		sign_input(cr, ix, by + 123, iw, 23, 4, 1, cx("#d1d5db", 1), F, 40 / 3.0, 6, st, SN_CODE ? "Code from your authenticator app" : "Password", SFOC == 1, ca(accent(), 1));
@@ -4866,6 +4868,26 @@ static int set_same(const char *txt, const Settings *n)
 #endif
 	return same;
 }
+/* 1.6.5 (docs/plan-1.6.5.md Part 28): the account's picture (Personalize › Account picture; bd95face:ID, faces165.js): one of ours by name or the
+   person's own, drawn in the 👤's place on the lock screen and at the head of the start menu. None: the 👤, as before */
+static char FACE_V[40];   /* (which: the name, or its own by length and sum) */
+static void face_load(void)
+{
+	char p[160], k[40] = ""; JV *r = NULL; const char *v = "";
+	if (USER_ID[0] && id_ok(USER_ID) && strcmp(USER_R, "guest")) { snprintf(p, sizeof p, "/api/lsync?key=bd95face%%3A%s", USER_ID); r = jget(p); JV *x = jprop(r, "v"); if (x && x->t == 3 && strlen(x->s) <= 300004) v = x->s; }
+	const char *vp = v; JV *j = *v == '"' ? jvalue(&vp, 0) : NULL;   /* (a text by itself: jparse takes objects) */ const char *s = j && j->t == 3 ? j->s : ""; GdkPixbuf *q = NULL;
+	if (*s) { guint32 h = 0x811c9dc5; for (const char *c = s; *c; c++) { h ^= (guchar)*c; h *= 0x01000193; } snprintf(k, sizeof k, "%zu-%08x", strlen(s), h); }
+	if (!strcmp(k, FACE_V)) { jfree(j); jfree(r); return; }
+	if (!strncmp(s, "p:", 2) && s[2] && strlen(s) < 24 && strspn(s + 2, "abcdefghijklmnopqrstuvwxyz") == strlen(s + 2)) { snprintf(p, sizeof p, "/lib/faces/%s.png", s + 2); q = pix_get(p); }
+	else if (!strncmp(s, "data:image/", 11)) { const char *b64 = strstr(s, ";base64,"); if (b64) { gsize n = 0; guchar *raw = g_base64_decode(b64 + 8, &n); GByteArray *b = g_byte_array_new_take(raw, n); guint8 z = 0; g_byte_array_append(b, &z, 1); q = pix_from_bytes(b); g_byte_array_free(b, TRUE); } }
+	if (FACE) g_object_unref(FACE); FACE = q; snprintf(FACE_V, sizeof FACE_V, "%s", k); jfree(j); jfree(r);
+	if (MENU && gtk_widget_get_visible(MENU)) gtk_widget_queue_draw(MENU); if (SAREA) gtk_widget_queue_draw(SAREA);
+}
+static int face_at(cairo_t *cr, double x, double y, double s)   /* (a circle S wide about (x, y); 0: there is none) */
+{
+	if (!FACE) return 0; double w = gdk_pixbuf_get_width(FACE), h = gdk_pixbuf_get_height(FACE), k = s / fmin(w, h); cairo_save(cr); cairo_new_path(cr); cairo_arc(cr, x, y, s / 2, 0, 2 * G_PI); cairo_clip(cr); cairo_translate(cr, x - w * k / 2, y - h * k / 2); cairo_scale(cr, k, k);
+	gdk_cairo_set_source_pixbuf(cr, FACE, 0, 0); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); cairo_paint(cr); cairo_restore(cr); return 1;
+}
 static void settings_load(void)
 {
 	int code; char *txt = http_text("/api/desktop/settings", &code); JV *v = code == 200 ? jparse(txt) : NULL; if (!v) { g_free(txt); return; }
@@ -4907,6 +4929,7 @@ static void settings_load(void)
 	ws_susp_reset();   /* (1.6.3 Part 29, item 5: another account, or the shell started again: nothing stays held) */
 	if (g_get_monotonic_time() - WS_SAVED_T > 8000000) ws_load(jprop(v, "ws"));   /* (1.6.3 Part 29: the account's workspace buttons; not over the shell's own change on its way) */
 	if (!wsic_look()) { int was = WSIC ? (int)g_hash_table_size(WSIC) : 0; wsic_load(1); if (was || (WSIC && g_hash_table_size(WSIC))) { di_layout(); if (DESKAREA) desk_dirty(); } }   /* (1.6.3 Part 29, item 7: the icons' workspaces) */
+	face_load();
 	cs_set(jprop(s, "compos"));   /* (1.6.5 Part 11) */
 	  jfree(v); jfree(ps);
 	/* the page's display scaling: the taskbar, the title bars and the start menu at the page's size (1.5.9 step 7) */
