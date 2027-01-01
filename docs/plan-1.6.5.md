@@ -2664,6 +2664,15 @@ All three engines. *Built 2026-12-31 (`runik165`): items 1 to 4.*
    Licence: the SIL Open Font License 1.1 (the owner, 2026-12-31: "Other people should be able to use Runik outside of Rudolf."); `libs/runik` is complete by itself (fonts, licence, source, README).
 5. **Later, only at the owner's word:** a true italic (today the apps slant it), a light weight, Greek and Cyrillic, real runes.
 
+### Part 27. What an app saves goes where a person expects it (the owner, 2027-01-01: "apps created on the desktop should be sent where a person expects them to be instead of to "downloads"")
+All three engines. *Built 2027-01-01 (`nfiles165`): items 1 to 5.* The owner's answers: the three ways "selectable via dropmenu in storage and backup settings"; no folder for each app; "always ask" where no folder fits; App Store apps, Rudolf's built-in apps, all three desktops, and all files "not related to security (passwords, keys, etc)".
+1. **One place for every save** (`appsave165.js`): a page's link that downloads, `saveOut`, and an App Store web app's through `/lib/pkgsave.js`.
+2. **The setting**, Settings › Storage and backup › Files saved by apps, in the page's Settings and the native one: ask (as it comes), the folder that fits, ask the first time.
+3. **Songs in Music, pictures in Pictures, videos in Videos, documents in Documents**; anything else is asked about.
+4. **Keys and passwords** are always asked about, with a word on where to keep them, and never remembered.
+5. **Native:** an app window's own download is filed without Oracle open.
+6. **Left as it is:** a website's downloads in Oracle; files already on the disk, which nothing moves by itself; what Linux and Windows programs save, which have their own Save windows.
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner

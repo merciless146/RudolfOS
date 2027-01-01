@@ -500,9 +500,16 @@ static void serve_fd_x(struct req *r, int f, const char *path, int dl, const cha
 	if (!dl && !force && PATH_ENDS("/lib/rapp-frame.html")) { rapp_frame_serve(r, f, path); return; }
 #undef PATH_ENDS
 	if (force) cors = force;
+	/* 1.6.5 (docs/plan-1.6.5.md Part 27): a web app's page starts with /lib/pkgsave.js, which hands a file the app saves to the desktop
+	   instead of letting it fall into Downloads. Only the answer is longer: the package on the disk is as it was signed */
+	static const char PS[] = "<script src=\"/lib/pkgsave.js\"></script>"; off_t psat = -1;
+	if (!dl && !force && !partial && !strncmp(path, "/pkg/", 5) && !strncmp(mt, "text/html", 9)) {
+		char hb[4097]; ssize_t hn = pread(f, hb, sizeof hb - 1, 0);
+		if (hn > 0) { hb[hn] = 0; const char *hp = strcasestr(hb, "<head>"); if (hp) psat = hp - hb + 6; }
+	}
 	if (dl && (!strncmp(mt, "text/html", 9) || !strcmp(mt, "text/javascript") || (strstr(mt, "xml") && strcmp(mt, "image/svg+xml")))) mt = "text/plain; charset=utf-8";
 	int l = snprintf(h, sizeof h, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %lld\r\nAccept-Ranges: bytes\r\n%s%s%sCache-Control: no-cache\r\nConnection: close\r\n\r\n",
-		partial ? 206 : 200, partial ? "Partial Content" : "OK", mt, (long long)(end - start + 1),
+		partial ? 206 : 200, partial ? "Partial Content" : "OK", mt, (long long)(end - start + 1) + (psat >= 0 ? (long long)sizeof PS - 1 : 0),
 		partial ? "Content-Range: bytes " : "", "", cors);
 	if (partial) {
 		l -= 0;
@@ -516,10 +523,13 @@ static void serve_fd_x(struct req *r, int f, const char *path, int dl, const cha
 	char buf[65536];
 	off_t left = end - start + 1;
 	while (left > 0) {
-		ssize_t n = read(f, buf, left > (off_t)sizeof buf ? sizeof buf : (size_t)left);
+		off_t most = psat > 0 ? psat : (off_t)sizeof buf;   /* (up to the place, the script, the rest) */
+		if (most > (off_t)sizeof buf) most = sizeof buf;
+		ssize_t n = read(f, buf, left > most ? (size_t)most : (size_t)left);
 		if (n <= 0) break;
 		send_all(r->fd, buf, n);
 		left -= n;
+		if (psat > 0 && (psat -= n) == 0) send_all(r->fd, PS, sizeof PS - 1);
 	}
 	close(f);
 }

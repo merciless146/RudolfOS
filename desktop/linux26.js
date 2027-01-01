@@ -187,12 +187,15 @@ function lxPickStart(r){const m=/^\/home\/rudolf\/(Documents|Pictures|Downloads|
    WebKit's own went through the portal, whose dialog is drawn in this very page while GTK held the window for it: the
    desktop froze and only the power button got out. (Its downloads, "Save to a file", now go to Downloads unasked.) */
 const FC_EXT={'application/json':['*.json'],'text/plain':['*.txt'],'text/csv':['*.csv'],'text/html':['*.html','*.htm'],'application/pdf':['*.pdf'],'application/zip':['*.zip'],
- 'image/png':['*.png'],'image/jpeg':['*.jpg','*.jpeg'],'image/gif':['*.gif'],'image/webp':['*.webp'],'image/svg+xml':['*.svg'],'audio/mpeg':['*.mp3'],'video/mp4':['*.mp4']};
+ 'image/png':['*.png'],'image/jpeg':['*.jpg','*.jpeg'],'image/gif':['*.gif'],'image/webp':['*.webp'],'image/svg+xml':['*.svg'],'audio/mpeg':['*.mp3'],'audio/midi':['*.mid','*.midi'],'audio/x-midi':['*.mid','*.midi'],'audio/mid':['*.mid','*.midi'],'audio/wav':['*.wav'],'audio/x-wav':['*.wav'],'audio/vnd.wave':['*.wav'],'audio/ogg':['*.ogg'],'audio/flac':['*.flac'],'video/mp4':['*.mp4']};
 const fcPatterns=accept=>[...new Set((accept||[]).flatMap(t=>FC_EXT[t]||(/^image\//.test(t)?['*.png','*.jpg','*.jpeg','*.gif','*.webp']:/^audio\//.test(t)?['*.mp3','*.ogg','*.wav','*.flac']:/^video\//.test(t)?['*.mp4','*.webm','*.mkv']:[])))];
+async function fcAsk(m,who){let res=null;try{await lxSync().catch(()=>{});res=await lxFileDialog({kind:'open',multiple:!!m.multiple,patterns:fcPatterns(m.accept),title:'Open'},who)}catch(x){console.warn('file chooser',x)}
+ return(res||[]).map(u=>{try{return decodeURIComponent(String(u).replace(/^file:\/\//,''))}catch(x){return''}}).filter(p=>p.startsWith('/home/rudolf/'))}
 addEventListener('message',async e=>{const m=e.data;if(!m||m.rudolfShell!='filechooser'||typeof SHELL_ORIGIN=='undefined'||e.origin!==SHELL_ORIGIN)return;
- let res=null;try{await lxSync().catch(()=>{});res=await lxFileDialog({kind:'open',multiple:!!m.multiple,patterns:fcPatterns(m.accept),title:'Open'},m.desk?'Rudolf OS':'Oracle')}catch(x){console.warn('file chooser',x)}
- const paths=(res||[]).map(u=>{try{return decodeURIComponent(String(u).replace(/^file:\/\//,''))}catch(x){return''}}).filter(p=>p.startsWith('/home/rudolf/'));
- shellSend({rudolfShell:'filechooser',fid:m.fid,paths})});
+ shellSend({rudolfShell:'filechooser',fid:m.fid,paths:await fcAsk(m,m.desk?'Rudolf OS':'Oracle')})});
+/* (1.6.5; the owner's Asus, 2027-01-01) the same on the native desktop: rudolf-native asks the page of the window whose app wants a file (native-files.inc).
+   Before, GTK's own white dialog came, which showed the desktop user's home and not the account's */
+window.__nativeFiles=async m=>{const w=typeof wins!='undefined'&&wins.length?wins[wins.length-1]:null,t=w&&w.el&&w.el.querySelector('.t'),who=t&&t.textContent.replace(/\p{Extended_Pictographic}|\ufe0f/gu,'').trim().slice(0,60)||'this app';oaPost({op:'files',fid:m.fid,paths:USER?await fcAsk(m,who):[]})};
 /* ---------- App Store › Linux apps ---------- */
 const LX_CATS=[['','All'],['Office','Office'],['Graphics','Graphics'],['AudioVideo','Audio & video'],['Game','Games'],['Development','Programming'],['Education','Education'],['Network','Internet'],['Utility','Tools'],['Science','Science'],['System','System']];
 /* 1.3.0: the game genres Flathub uses (freedesktop categories); an app with any of them is a game, also when it does not

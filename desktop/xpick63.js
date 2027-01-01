@@ -31,7 +31,7 @@ function xpickKind(types){const all=types.flatMap(t=>t[1]);if(!all.length)return
  if(n(/^(MP4|WEBM|MKV|MOV|AVI|M4V|OGV)$/)==tot)return 'VIDEOS';
  return ''}
 function xpickDir(p){let c=Array.isArray(p)&&p.length?p.slice():null;if(!c)return null;while(c.length>1&&!isDir(node(c)))c=c.slice(0,-1);return isDir(node(c))?c:null}
-function xpickStart(o){const save=o.mode=='save',who=(o.who||'').toLowerCase(),m=(xpickMemo()[who]||{});
+function xpickStart(o){const save=o.mode=='save',who=(o.memo||o.who||'').toLowerCase(),m=(xpickMemo()[who]||{});
  const want=save?m.save:m.open;if(!want&&!save){const k=xpickKind(xpickTypes(o));if(k)return homePath(k)}
  const d=xpickDir(want);if(d)return d;
  const s=xpickDir(o.start);if(s)return s;
@@ -99,7 +99,7 @@ function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='sav
   const p=[...P().path,v],n=node(p);
   if(n!==undefined){xpickAsk('“'+v+'” already exists here. Replace it?').then(yes=>{if(!yes)return;xpickTake(p)});return}
   xpickTake(p)};
- const xpickTake=p=>{xpickMemoSet(o.who,'save',p.slice(0,-1));finish([p])};
+ const xpickTake=p=>{xpickMemoSet(o.memo!=null?o.memo:o.who,'save',p.slice(0,-1));finish([p])};
  const folderNow=()=>{const s=selPaths(),one=s.length==1&&isDir(node(s[0]))?s[0]:P().path;if(!one||one.length<2)return setMsg('Open or choose a folder first.');
   xpickMemoSet(o.who,'open',one);finish([one])};
  const openNow=()=>{if(fold)return folderNow();const s=selPaths();if(!s.length)return setMsg('Choose a file first.');
@@ -199,7 +199,7 @@ function xpickNativeOpen1(id,q){const m=[null,id];
  const o=q.o;let W=null,done=false;
  const answer=v=>{if(done)return;done=true;try{localStorage.setItem(XPK_NA(m[1]),JSON.stringify({v:v==null?null:v,at:Date.now()}))}catch(e){}
   setTimeout(()=>{try{oaPost({op:'close'})}catch(e){try{window.close()}catch(x){}}},80)};
- W=explorer(xpickStart(o),{pick:true,mode:o.mode=='save'?'save':'open',multiple:!!o.multiple&&o.mode!='save',folder:!!o.folder&&o.mode!='save',types:xpickTypes(o),name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,pickId:o.pick!=null?String(o.pick):null,resolve:answer});
+ W=explorer(xpickStart(o),{pick:true,mode:o.mode=='save'?'save':'open',multiple:!!o.multiple&&o.mode!='save',folder:!!o.folder&&o.mode!='save',types:xpickTypes(o),name:o.name,title:xpickTitle(o),who:o.who,memo:o.memo,outside:!!o.outside,pickId:o.pick!=null?String(o.pick):null,resolve:answer});
  if(!W){xpickNativeGiveUp(id,'File Explorer did not open');return}
  /* (the window fills the window it was given) */
  setTimeout(()=>{try{W.el.style.cssText='left:0;top:0;width:'+innerWidth+'px;height:'+innerHeight+'px;z-index:1'}catch(e){}},60);
@@ -213,4 +213,4 @@ function xpickNativeOpen1(id,q){const m=[null,id];
   if(!still){clearInterval(iv);if(W.__xpk&&!W.__xpk.done){console.warn('xpick: the chooser '+id+' closed: its question was withdrawn ('+(Date.now()-XPK_T0)+' ms after its page began)');W.__xpk.finish(null)}}},600)}
 /* explorerPick: the answer is the chosen page paths, or null */
 function explorerPick(o){o=o||{};if(xpickNativeAsker())return xpickNativeAsk(o);const mode=o.mode=='save'?'save':'open',start=xpickStart(o),types=xpickTypes(o);
- return new Promise(res=>explorer(start,{pick:true,mode,multiple:!!o.multiple&&mode!='save',folder:!!o.folder&&mode!='save',types,name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,note:o.note,pickId:o.pick!=null?String(o.pick):null,resolve:res}))}
+ return new Promise(res=>explorer(start,{pick:true,mode,multiple:!!o.multiple&&mode!='save',folder:!!o.folder&&mode!='save',types,name:o.name,title:xpickTitle(o),who:o.who,memo:o.memo,outside:!!o.outside,note:o.note,pickId:o.pick!=null?String(o.pick):null,resolve:res}))}
