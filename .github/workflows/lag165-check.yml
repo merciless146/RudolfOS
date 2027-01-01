@@ -9,6 +9,7 @@ name: Input delay
 #   - drag: drag165_t.sh (Part 6, item 3): the windows' shadows the same points as made anew each time, there while a window is dragged, and what a step costs; then main's rudolf-native beside this one;
 #     and again165_t.sh: the wallpaper, the apps' pictures and the icons made again only when they are other ones;
 #   - open: firstpic165_t.sh (Part 6, item 3): a window that opens does not hold the desktop while its page has no picture yet;
+#   - page: page165_t.sh (Part 6, item 5): a window dragged in Chromium mode and in Lite, with the page as built: the same points, under the pointer at each scaling, and what a step costs, before and after in turns;
 #   - rt (only when started by hand with part "rt"): the compositor real-time against as it is, with the processors taken (item 6; measured and left out);
 #   - late: with the compositor (Part 6, item 2): late165_t.sh, when it paints; then main's rudolf-native and this one in turns with it on, on a screen refreshed 59.94 times a
 #     second (Xorg's dummy driver with fixtures/vbldrv.c) and on Xvfb, and this one without it;
@@ -22,10 +23,10 @@ on:
       part: {description: 'rt: only the compositor real-time against as it is (about an hour)', type: choice, options: [all, rt], default: all}
   push:
     branches: ['lag165-*']
-    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/drag165_t.sh', 'iso/qt/host/again165_t.sh', 'iso/qt/host/firstpic165_t.sh', 'iso/qt/host/fixtures/loophold.c', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/drag165_t.sh', 'iso/qt/host/again165_t.sh', 'iso/qt/host/firstpic165_t.sh', 'iso/qt/host/page165_t.sh', 'iso/qt/host/fixtures/page165.js', 'iso/qt/host/fixtures/page165_lite.js', 'iso/qt/host/fixtures/loophold.c', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/drag165_t.sh', 'iso/qt/host/again165_t.sh', 'iso/qt/host/firstpic165_t.sh', 'iso/qt/host/fixtures/loophold.c', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
+    paths: ['iso/qt/host/lag165_t.sh', 'iso/sys/native-comp.inc', 'iso/qt/host/late165_t.sh', 'iso/qt/host/drag165_t.sh', 'iso/qt/host/again165_t.sh', 'iso/qt/host/firstpic165_t.sh', 'iso/qt/host/page165_t.sh', 'iso/qt/host/fixtures/page165.js', 'iso/qt/host/fixtures/page165_lite.js', 'iso/qt/host/fixtures/loophold.c', 'iso/qt/host/fixtures/vbldrv.c', 'iso/qt/host/fixtures/latestep.c', 'iso/qt/host/poll165_t.sh', 'iso/qt/host/once165_t.sh', 'iso/qt/host/first165_t.sh', 'iso/qt/host/fixtures/load165.c', 'iso/qt/host/fixtures/loadcases.py', 'iso/sys/root/usr/lib/rudolf/desktop-first', 'iso/sys/root/usr/lib/rudolf/desktop-priority', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/latprobe.c', 'iso/qt/host/fixtures/lagcases.py', 'iso/qt/sb/lag165_q.py', '.github/workflows/lag165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -126,6 +127,24 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: lag165-open, retention-days: 30, path: "open.*\nopenpics/*.png"}
+  page:
+    if: github.event.action != 'closed' && inputs.part != 'rt'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool imagemagick python3-pil libxtst-dev libxext-dev libwebkit2gtk-4.1-dev libgtk-3-dev >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: A window dragged in Chromium mode and in Lite (page165_t.sh)
+        run: |
+          NODE_PATH=$PWD/node_modules PAGE165_OUT=$PWD/page.num PAGE165_KEEP=$PWD/pagepics sh iso/qt/host/page165_t.sh | tee page.txt
+          { echo '### A window dragged on the page ("old": without the picture of its own)'; echo '```'; cat page.num; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          grep -q '^10/10$' page.txt && grep -q '^3/3 (Lite)$' page.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: lag165-page, retention-days: 30, path: "page.*\npagepics/*.png"}
   rt:
     if: github.event.action != 'closed' && github.event_name == 'workflow_dispatch' && inputs.part == 'rt'
     runs-on: ubuntu-24.04

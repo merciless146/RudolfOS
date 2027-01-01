@@ -68,9 +68,9 @@ function winMenu(W,x,y){const mx=W.el.classList.contains('max'),top=W.el.classLi
 /* ---------- resize from every edge and corner ---------- */
 function addResize(el){[['n','top:-3px;left:8px;right:8px;height:6px;cursor:ns-resize'],['s','bottom:-3px;left:8px;right:8px;height:6px;cursor:ns-resize'],['e','right:-3px;top:8px;bottom:8px;width:6px;cursor:ew-resize'],['w','left:-3px;top:8px;bottom:8px;width:6px;cursor:ew-resize'],
  ['ne','right:-4px;top:-4px;width:12px;height:12px;cursor:nesw-resize'],['nw','left:-4px;top:-4px;width:12px;height:12px;cursor:nwse-resize'],['se','right:-4px;bottom:-4px;width:14px;height:14px;cursor:nwse-resize'],['sw','left:-4px;bottom:-4px;width:12px;height:12px;cursor:nesw-resize']].forEach(([k,css])=>{
- const h=document.createElement('div');h.className='rsz rsz-'+k;h.style.cssText='position:absolute;z-index:5;touch-action:none;'+css;el.appendChild(h);let sx,sy,w,ht,l,t,on=0;
- h.onpointerdown=e=>{if(e.button!==0||el.classList.contains('max'))return;e.preventDefault();h.setPointerCapture(e.pointerId);sx=e.clientX;sy=e.clientY;w=el.offsetWidth;ht=el.offsetHeight;l=el.offsetLeft;t=el.offsetTop;on=1};
- h.onpointermove=e=>{if(!on)return;const dx=e.clientX-sx,dy=e.clientY-sy;
+ const h=document.createElement('div');h.className='rsz rsz-'+k;h.style.cssText='position:absolute;z-index:5;touch-action:none;'+css;el.appendChild(h);let sx,sy,w,ht,l,t,k1=1,on=0;
+ h.onpointerdown=e=>{if(e.button!==0||el.classList.contains('max'))return;e.preventDefault();h.setPointerCapture(e.pointerId);sx=e.clientX;sy=e.clientY;w=el.offsetWidth;ht=el.offsetHeight;l=el.offsetLeft;t=el.offsetTop;k1=dragZ();on=1};
+ h.onpointermove=e=>{if(!on)return;const dx=(e.clientX-sx)/k1,dy=(e.clientY-sy)/k1;
   if(k.includes('e'))el.style.width=Math.max(200,w+dx)+'px';if(k.includes('w')){const nw=Math.max(200,w-dx);el.style.width=nw+'px';el.style.left=l+(w-nw)+'px'}
   if(k.includes('s'))el.style.height=Math.max(120,ht+dy)+'px';if(k.includes('n')){const nh=Math.max(120,ht-dy),nt=Math.max(0,t+(ht-nh));el.style.height=(ht+t-nt)+'px';el.style.top=nt+'px'}};
  h.onpointerup=()=>on=0})}
@@ -340,7 +340,7 @@ function deskSync(){if(!USER)return;const d=deskFiles(),want=new Set(d?Object.ke
   else{el.classList.remove('gone');b.textContent=fIcon(n,v);el.querySelector('span').textContent=n;el.title=n+' — '+fType(n,v)}});
  try{layIcons()}catch(e){}}
 function deskIconDrag(d){let sx,sy,ox,oy,mv=0,dn=0;d.addEventListener('pointerdown',e=>{if(e.button!==0)return;dn=1;mv=0;sx=e.clientX;sy=e.clientY;ox=d.offsetLeft;oy=d.offsetTop;d.setPointerCapture(e.pointerId)});
- d.addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;d.style.transition='none';d.style.zIndex=5;d.style.left=ox+dx+'px';d.style.top=oy+dy+'px'});
+ d.addEventListener('pointermove',e=>{if(!dn)return;const q=dragZ(),dx=(e.clientX-sx)/q,dy=(e.clientY-sy)/q;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;d.style.transition='none';d.style.zIndex=5;d.style.left=ox+dx+'px';d.style.top=oy+dy+'px'});
  d.addEventListener('pointerup',e=>{if(!dn)return;dn=0;if(!mv)return;d.style.transition='left .1s,top .1s';d.style.zIndex='';
   const tr=[...DESK.querySelectorAll(':scope > .ic.tr')].find(t=>{const r=t.getBoundingClientRect();return e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom});
   if(tr){trashPut([homePath('DESKTOP').concat(d.dataset.fn)]);EXPL.forEach(f=>f());return}

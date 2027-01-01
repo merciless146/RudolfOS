@@ -182,7 +182,7 @@ button{background:#fff;border:1px solid var(--bd);border-radius:4px;box-shadow:n
 button:hover{background:#eaf0ff;border-color:#a9bff5}button:active{background:#d7e3ff;box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
 select,input[type=text],input[type=number],input:not([type]){border:1px solid var(--bd);border-radius:4px;padding:3px 6px;background:#fff;color:#111}
-.win{padding:0;border-radius:8px;background:#fff;border:1px solid #9ca3af;box-shadow:0 10px 28px rgba(0,0,0,.28)}
+.win{padding:0;border-radius:8px;background:#fff;border:1px solid #9ca3af;box-shadow:0 10px 28px rgba(0,0,0,.28)}.win.wdrag{will-change:opacity}
 .tb{background:#e5e7eb;color:#6b7280;border-radius:7px 7px 0 0;padding:6px 8px;font-weight:600}
 .win.act .tb{background:var(--ac);color:#fff}
 .tb button{width:24px;height:22px;border:0;border-radius:4px;background:transparent;color:inherit;font:600 12px Arial;line-height:1;padding:0}
@@ -385,6 +385,9 @@ function node(a){let n=fs;for(const x of a){if(!isDir(n)||!(x in n))return;n=n[x
 const dirOf=a=>node(a.slice(0,-1));
 /* ---------- window manager ---------- */
 let z=10,wins=[],cur=null;
+/* (1.6.5 Part 6, item 5) how many of the pointer's points one px is while a window, an icon or a widget is dragged or sized: Display scaling's zoom, where the browser measures with it
+   (Chromium; not every WebKit). Without it a window went 50 points for the pointer's 40 at 125 % */
+const dragZ=()=>{const z=parseFloat(document.documentElement.style.zoom)||1,D=$('#desk');return z!=1&&D&&D.offsetWidth&&Math.abs(D.getBoundingClientRect().width/D.offsetWidth-z)<.05?z:1};
 function win(title,icon,w,h,opts={}){
  const el=document.createElement('div');el.className='win raise';
  /* display scaling zooms the page: innerWidth is in unzoomed pixels, window sizes in zoomed ones */
@@ -404,10 +407,13 @@ function win(title,icon,w,h,opts={}){
  el.querySelector('.mn').onclick=()=>{W.min=true;el.style.display='none';tb.classList.remove('on')};
  el.querySelector('.cl').onclick=W.close;
  tb.onclick=()=>{W.min||tb.classList.contains('on')?(W.min?W.focus():el.querySelector('.mn').click()):W.focus()};
- const bar=el.querySelector('.tb');let dx,dy,drag;
- bar.onpointerdown=e=>{if(e.button!==0||e.target.tagName=='BUTTON'||el.classList.contains('max'))return;drag=1;dx=e.clientX-el.offsetLeft;dy=e.clientY-el.offsetTop;bar.setPointerCapture(e.pointerId)};
- bar.onpointermove=e=>{if(drag){el.style.left=e.clientX-dx+'px';el.style.top=Math.max(0,e.clientY-dy)+'px'}};
- bar.onpointerup=()=>drag=0;
+ /* (1.6.5 Part 6, item 5) while it is dragged the window is a picture of its own (.wdrag: will-change), so a step moves it and draws nothing in it again;
+    opacity, not transform: a transform would hold what is position:fixed in an app. Only while the button is held: at rest all is drawn as ever.
+    selectstart: WebKit (Lite) does not know user-select:none by that name, so a drag marked the text of every window, and the next one dragged that text instead */
+ const bar=el.querySelector('.tb');let sx,sy,ox,oy,k,drag;const nosel=e=>e.preventDefault(),dend=()=>{drag=0;el.classList.remove('wdrag');document.removeEventListener('selectstart',nosel,true)};
+ bar.onpointerdown=e=>{if(e.button!==0||e.target.tagName=='BUTTON'||el.classList.contains('max'))return;drag=1;sx=e.clientX;sy=e.clientY;ox=el.offsetLeft;oy=el.offsetTop;k=dragZ();bar.setPointerCapture(e.pointerId);el.classList.add('wdrag');document.addEventListener('selectstart',nosel,true)};
+ bar.onpointermove=e=>{if(drag){el.style.left=ox+(e.clientX-sx)/k+'px';el.style.top=Math.max(0,oy+(e.clientY-sy)/k)+'px'}};
+ bar.onpointerup=bar.onpointercancel=bar.onlostpointercapture=dend;
  el.addEventListener('pointerdown',()=>W.focus(),true);
  wins.push(W);W.focus();return W}
 /* ---------- Lua ---------- */
@@ -637,7 +643,7 @@ function initIcons(){let pos={};try{pos=JSON.parse(localStorage.getItem('bd95ico
 const ics=[...document.querySelectorAll('.ic')],base=ics.map(d=>[d.offsetLeft,d.offsetTop]);
 ics.forEach((d,i)=>{const n=d.querySelector('span').textContent,p=pos[n]||base[i];d.style.cssText+=`;position:absolute;left:${p[0]}px;top:${p[1]}px;margin:0;touch-action:none`;let sx,sy,ox,oy,mv=0,dn=0;
 d.addEventListener('pointerdown',e=>{dn=1;mv=0;sx=e.clientX;sy=e.clientY;ox=d.offsetLeft;oy=d.offsetTop;d.setPointerCapture(e.pointerId)});
-d.addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;const D=$('#desk');d.style.left=Math.max(0,Math.min(D.clientWidth-d.offsetWidth,ox+dx))+'px';d.style.top=Math.max(0,Math.min(D.clientHeight-d.offsetHeight,oy+dy))+'px'});
+d.addEventListener('pointermove',e=>{if(!dn)return;const q=dragZ(),dx=(e.clientX-sx)/q,dy=(e.clientY-sy)/q;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;const D=$('#desk');d.style.left=Math.max(0,Math.min(D.clientWidth-d.offsetWidth,ox+dx))+'px';d.style.top=Math.max(0,Math.min(D.clientHeight-d.offsetHeight,oy+dy))+'px'});
 d.addEventListener('pointerup',()=>{dn=0;if(mv){pos[n]=[d.offsetLeft,d.offsetTop];try{localStorage.setItem('bd95icons',JSON.stringify(pos))}catch(e){}}});
 d.addEventListener('click',e=>{if(mv){e.stopImmediatePropagation();mv=0}},true)})}
 /* ===== snapping icons ===== */
@@ -654,7 +660,7 @@ IC.forEach(d=>{const p=cells[d.dataset.n];d.style.left=8+p[0]*g.w+'px';d.style.t
 function initIcons2(){try{cells=JSON.parse(localStorage.getItem('bd95cells')||'{}')}catch(e){}IC=[...document.querySelectorAll('.ic')];
 IC.forEach(d=>{d.dataset.n=d.querySelector('span').textContent;d.style.cssText+=';position:absolute;margin:0;touch-action:none;transition:left .1s,top .1s';let sx,sy,ox,oy,mv=0,dn=0;
 d.addEventListener('pointerdown',e=>{dn=1;mv=0;sx=e.clientX;sy=e.clientY;ox=d.offsetLeft;oy=d.offsetTop;d.setPointerCapture(e.pointerId)});
-d.addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;const D=$('#desk');d.style.transition='none';d.style.zIndex=5;d.style.left=Math.max(0,Math.min(D.clientWidth-d.offsetWidth,ox+dx))+'px';d.style.top=Math.max(0,Math.min(D.clientHeight-d.offsetHeight,oy+dy))+'px'});
+d.addEventListener('pointermove',e=>{if(!dn)return;const q=dragZ(),dx=(e.clientX-sx)/q,dy=(e.clientY-sy)/q;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;const D=$('#desk');d.style.transition='none';d.style.zIndex=5;d.style.left=Math.max(0,Math.min(D.clientWidth-d.offsetWidth,ox+dx))+'px';d.style.top=Math.max(0,Math.min(D.clientHeight-d.offsetHeight,oy+dy))+'px'});
 ['pointerup','pointercancel'].forEach(ev=>d.addEventListener(ev,()=>{dn=0;if(!mv)return;const g=gridInfo(),used=deskUsed(d);const c=Math.max(0,Math.min(g.nc-1,Math.round((d.offsetLeft-8)/g.w))),r=Math.max(0,Math.min(g.nr-1,Math.round((d.offsetTop-8)/g.h)));cells[d.dataset.n]=freeCell(c,r,used,g.nc,g.nr);d.style.transition='left .1s,top .1s';d.style.zIndex='';layIcons()}));
 d.addEventListener('click',e=>{if(mv){e.stopImmediatePropagation();mv=0}},true)});layIcons();addEventListener('resize',layIcons)}
 /* ===== card games hub ===== */
