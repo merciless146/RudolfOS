@@ -451,8 +451,15 @@ Only the drag had something in it that need not be done: each step painted the w
 | | 6 | 15.2 (9.7 to 15.4) | **10.8** (9.8 to 11.1) |
 
 - A second run of Chromium's two turns agrees: 10.6 to 8.3 and 15.4 to 12.1 ms on the screen, 8.3 to 5.6 and 11.7 to 8.8 ms of the processor.
-- **On one of GitHub's machines** (run 53141221628) the gain is smaller: with one window 6.3 to 5.3 ms on the screen and 7.2 to 4.9 of the processor; with six 12.1 to 10.5 of the processor, and on the screen 11.5 (11.2 to 12.4) to 11.1 (10.0 to 11.5), which is no more than the
-  spread. So with many windows open only the processor's gain is sure. Lite there: with six windows 16.0 to 10.0 ms of the processor, with one 6.7 to 5.8, on the screen the same.
+- **On GitHub's machines** (Chromium; the middle, before and this, ms) the processor's gain holds on each, and what is seen sooner depends on the machine, down to nothing:
+
+| run | on the screen, 1 open | 6 open | the processor, 1 open | 6 open |
+|---|---|---|---|---|
+| 53141221628 | 6.3, 5.3 | 11.5, 11.1 | 7.2, 4.9 | 12.1, 10.5 |
+| 53145666910 | 6.4, 5.1 | 11.3, 9.9 | 5.3, 3.6 | 8.9, 6.8 |
+| 53145662067 | 3.5, 3.7 | 7.8, 6.2 | 4.0, 2.5 | 8.5, 5.5 |
+
+  In Lite the processor's gain there is 21 to 38 % with six windows and 13 to 20 % with one; on the screen nothing that can be told.
 - **The same points** in Chromium, held and let go, at 100, 125 and 150 %. Rudolf OS smooths text in grey; where fontconfig asks for coloured smoothing, a window's text would be grey while it is held (not tried).
 - **`opacity`, not `transform`, in `will-change`:** a transform would take along what an app fixes to the screen. Moving the window with `transform` instead of its place was tried too, and gives nothing more (6.5 to 7.2 ms; 10.8 to 12.4 with six).
 - Chromium already merges the pointer's moves into one a frame, so no `requestAnimationFrame` of our own is wanted.
