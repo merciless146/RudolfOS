@@ -1480,6 +1480,31 @@ static int split_exec(const desk *kk, const char *file, char **argv, int *field)
 	return n;
 }
 static int winecage(const char *id, char *const *argv, const char *file);
+/* 1.6.5: what a program says goes to a file in memory (RUND), with no end to it: one that says a line for every picture it draws (Claude
+   on Mesa's newer NVIDIA driver, the owner's Asus: "glXGetSyncValuesOML failed") would fill it, some 30 MB an hour. Past LOG_MAX
+   its last LOG_KEEP bytes are kept, as long as the program or what it started runs. The file is open for appending, so the
+   program goes on writing at its new end. */
+#ifndef LOG_MAX
+#define LOG_MAX (4 << 20)
+#endif
+#ifndef LOG_EVERY
+#define LOG_EVERY 10
+#endif
+#define LOG_KEEP (64 << 10)
+static void log_trim(int fd)
+{
+	struct stat st; if (fstat(fd, &st) || st.st_size <= LOG_MAX) return;
+	static char b[LOG_KEEP]; ssize_t n = pread(fd, b, sizeof b, st.st_size - (off_t)sizeof b); if (n <= 0 || ftruncate(fd, 0)) return;
+	char *t = memchr(b, '\n', (size_t)n); t = t ? t + 1 : b;
+	static const char said[] = "(Rudolf OS: what came before was left out, the log had grown too long)\n";
+	if (write(fd, said, sizeof said - 1) < 0 || write(fd, t, (size_t)(b + n - t)) < 0) {}
+}
+static void log_watch(int fd, pid_t c, const char *mark)
+{
+	if (fd < 0) return;
+	pid_t w = fork(); if (w) return;
+	for (;;) { struct timespec z = { LOG_EVERY, 0 }; nanosleep(&z, NULL); log_trim(fd); if (kill(c, 0) && !launch_alive(mark)) _exit(0); }
+}
 static int cmd_launch(const char *id, const char *file)
 {
 	char p[900]; desk k; find_launcher(id, p, sizeof p, &k);
@@ -1493,7 +1518,7 @@ static int cmd_launch(const char *id, const char *file)
 	titlebar_ask(id);
 	mkdirs(RUND, 0755);
 	char log[300]; snprintf(log, sizeof log, RUND "/%s.log", id);
-	int lf = open(log, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	int lf = open(log, O_RDWR | O_APPEND | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	pid_t d = fork(); if (d) { printf("started\n"); return 0; }
 	setsid();
 	/* 1.4.9: in the launcher's own folder (Path=), as Windows programs' launchers and updaters expect */
@@ -1507,6 +1532,7 @@ static int cmd_launch(const char *id, const char *file)
 		if (cage_ns && winecage(id, argv, file)) _exit(3);
 		execvp(argv[0], argv); fprintf(stderr, "%s: %s\n", argv[0], strerror(errno)); _exit(127);
 	}
+	log_watch(lf, c, mark);
 	/* 1.6.3 Part 23 follow-up: Debian is up (enter started it), so a Wine Gecko file that is still missing is fetched
 	   beside the program, not before it */
 	if (wine_start_needs_gecko(k.exec, k.path)) wine_gecko_retry();
@@ -1961,11 +1987,13 @@ static int cmd_runfile(const char *kind, const char *file)
 	if (!file_ok(file)) die("Linux cannot reach this file: move it into your Downloads or Documents");
 	char dir[900]; snprintf(dir, sizeof dir, "%s", file); char *sl = strrchr(dir, '/'); if (sl) *sl = 0;
 	mkdirs(RUND, 0755);
-	int lf = open(RUND "/runfile.log", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	int lf = open(RUND "/runfile.log", O_RDWR | O_APPEND | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	pid_t d = fork(); if (d) { printf("started\n"); return 0; }
 	setsid();
+	char mark[48]; snprintf(mark, sizeof mark, "%d-%ld", (int)getpid(), (long)time(NULL));
 	pid_t c = enter(0, dir);
 	if (!c) {
+		setenv("RUDOLF_LAUNCH", mark, 1);
 		int nul = open("/dev/null", O_RDWR); dup2(nul, 0); if (lf >= 0) { dup2(lf, 1); dup2(lf, 2); }
 		struct stat st; if (stat(file, &st) || !S_ISREG(st.st_mode)) { fprintf(stderr, "%s: not found\n", file); _exit(127); }
 		if (!(st.st_mode & S_IXUSR) && chmod(file, st.st_mode | S_IXUSR)) fprintf(stderr, "%s: could not be made runnable (%s)\n", file, strerror(errno));
@@ -1976,6 +2004,7 @@ static int cmd_runfile(const char *kind, const char *file)
 		else execl(file, file, (char *)NULL);
 		fprintf(stderr, "%s: %s\n", file, strerror(errno)); _exit(127);
 	}
+	log_watch(lf, c, mark);
 	int st; waitpid(c, &st, 0); _exit(0);
 }
 static void exec_quote(const char *file, char *q, size_t n)
