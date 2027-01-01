@@ -2742,12 +2742,13 @@ static void api_debian(struct req *r, const char *what)
 		if (!ok) { reply_err(r->fd, 400, "bad program"); return; }
 		char c[400]; snprintf(c, sizeof c, "/usr/lib/rudolf/appwhere debian '%s' 2>/dev/null", id); reply_cmd_json(r, c, "could not find the program"); return; }
 	/* 1.5.6: installing a package from a file (the installation wizard): what it is, then installing it as a job.
-	   Only a .deb among the person's own files; the name may not hold a quote (it goes into a shell command). */
+	   Only a file among the person's own; the name may not hold a quote (it goes into a shell command). (1.6.5: whatever its
+	   name ends in, a download's can be cut off: dpkg-deb says what it is, and refuses what is no package) */
 	if (!strcmp(what, "debinfo") || !strcmp(what, "deb")) {
 		/* 1.5.6: a file in the signed-in account's folder is given by the name Linux sees it under */
 		char lp[1000]; const char *f = qparam(r->query, "file"); if (f && home_linux_path(f, lp, sizeof lp)) f = lp;
 		size_t l = f ? strlen(f) : 0;
-		if (!f || strncmp(f, "/home/rudolf/", 13) || strstr(f, "/../") || strpbrk(f, "'\n\\") || l < 5 || l > 900 || strcasecmp(f + l - 4, ".deb")) { reply_err(r->fd, 400, "Linux cannot reach this file: move it into your Downloads or Documents"); return; }
+		if (!f || strncmp(f, "/home/rudolf/", 13) || strstr(f, "/../") || strpbrk(f, "'\n\\") || l < 15 || l > 900) { reply_err(r->fd, 400, "Linux cannot reach this file: move it into your Downloads or Documents"); return; }
 		char cmd[1100];
 		if (!strcmp(what, "debinfo")) {
 			snprintf(cmd, sizeof cmd, DEBIAN_BIN " debinfo '%s' 2>&1", f);

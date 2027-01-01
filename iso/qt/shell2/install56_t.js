@@ -30,12 +30,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         if (j.n < 3) return J({running: 1, status: -1, log: log.split('\n').slice(0, 2 * j.n).join('\n') + '\n'});
         if (!T.fail) T.apps = T.apps.concat([{id: 'discord', name: 'Discord', menu: true, icon: ''}]);
         return J({running: 0, status: T.fail ? 100 : 0, log}) }
+      if (u.includes('/api/dl/link')) return J({url: '/dlx/' + encodeURIComponent(q.searchParams.get('path'))});
+      if (q.pathname.startsWith('/dlx/')) return Promise.resolve(new Response((q.pathname.includes('FREEBUFF') ? '!<arch>\ndebian-binary   1766' : 'something else, and long enough') + 'x'.repeat(5000), {status: 200}));
       if (u.includes('/api/')) return J({items: [], apps: []});
       return f0(u, o) } });
   await p.goto('http://127.0.0.1:8143/'); await p.waitForFunction(() => typeof installWizard == 'function' && FSLOADED && fs['C:'] && fs['C:'].USERS, null, {timeout: 30000});
   const q = s => p.evaluate(s);
   await q("window.WZ=()=>wins.filter(w=>!/Click to show it/.test(w.body.textContent)).at(-1)");   // (not the frame Rudolf draws round another app's window: xframe62.js)
-  await q("(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});wins.slice().forEach(w=>{w.__force=1;w.close()});USER=USER||ACCTS[0];USER.r='admin';if(!HOME){HOME={DOWNLOADS:{}};fs['C:'].USERS[uname()]=HOME}const d=node(downloadsPath());d['DISCORD.DEB']=dlMkRef('/home/rudolf/Downloads/DISCORD.DEB',2387236,'full');d['APP.IPA']='x';d['STARPORTGE_INSTALL.EXE']=dlMkRef('/home/rudolf/Downloads/StarportGE_install.exe',5e6,'full');d['GAME.EXE']=dlMkRef('/home/rudolf/Downloads/game.exe',2e6,'full');d['SMALL.DEB']='!<arch>';return 1})()");
+  await q("(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});wins.slice().forEach(w=>{w.__force=1;w.close()});USER=USER||ACCTS[0];USER.r='admin';if(!HOME){HOME={DOWNLOADS:{}};fs['C:'].USERS[uname()]=HOME}const d=node(downloadsPath());d['DISCORD.DEB']=dlMkRef('/home/rudolf/Downloads/DISCORD.DEB',2387236,'full');d['APP.IPA']='x';d['STARPORTGE_INSTALL.EXE']=dlMkRef('/home/rudolf/Downloads/StarportGE_install.exe',5e6,'full');d['GAME.EXE']=dlMkRef('/home/rudolf/Downloads/game.exe',2e6,'full');d['SMALL.DEB']='!<arch>';d['FREEBUFF-0.0.213-LINUX-AMD64--FB_V1.56C31C00-4700-4DA1-ACF9-']=dlMkRef('/home/rudolf/Downloads/FREEBUFF-CUT-',9e6,'full');d['NOTES-1.56C31']=dlMkRef('/home/rudolf/Downloads/NOTES-CUT-',9e6,'full');return 1})()");
   const W = () => q("(()=>{const w=WZ();return w?{t:w.title||(w.el&&w.el.querySelector('.tb span:nth-child(2)')||{}).textContent,txt:w.body.innerText,btn:[...w.body.querySelectorAll('.wzf button')].map(b=>b.textContent)}:null})()");
   const click = t => q(`(()=>{const b=[...WZ().body.querySelectorAll('.wzf button')].find(x=>x.textContent==${JSON.stringify(t)});b&&b.click();return !!b})()`);
   const open = n => q(`(()=>{wins.slice().forEach(w=>{w.__force=1;w.close()});openPath([...downloadsPath(),${JSON.stringify(n)}]);return 1})()`);
@@ -55,6 +57,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('5. a package for another processor is not offered', /another kind of processor \(arm64\)/.test(w.txt) && !w.btn.includes('Install'), w);
   await q("T.arch='amd64'"); await open('SMALL.DEB'); await wait(800); w = await W();
   ok('6. a file Linux cannot reach (kept only in the desktop) says to move it', /cannot reach this file/.test(w.txt), w);
+  await q("T.calls=[]"); await open('FREEBUFF-0.0.213-LINUX-AMD64--FB_V1.56C31C00-4700-4DA1-ACF9-'); await wait(1000); w = await W();
+  ok('6b. a package whose name lost its .deb ending is known by its first bytes: the installer opens with it', w && w.btn.includes('Install') && (await q("T.calls")).some(c => c.startsWith('debian/debinfo?file=%2Fhome%2Frudolf%2FDownloads%2FFREEBUFF-CUT-')), w);
+  await open('NOTES-1.56C31'); await wait(800); const nt = await q("wins.at(-1).body.innerText");
+  ok('6c. ...and another file with no known ending is not taken for one', /no app that opens this kind of file/.test(nt), nt);
   await open('APP.IPA'); await wait(600); w = await W();
   ok('7. an .ipa is explained, not installed', /cannot be installed/.test(w.txt) && /Apple/.test(w.txt) && w.btn.includes('Look in the App Store'), w);
   // Windows programs

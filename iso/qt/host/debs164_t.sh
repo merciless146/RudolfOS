@@ -178,6 +178,12 @@ o=$($T/rpk install-file $T/rw13.rpk 2>&1)
 ok "38. a .deb that is not one of Rudolf OS's builds (no +rudolf) is refused inside Debian" $(yes_if "[ \"$(has "$o" "is not one of Rudolf OS's builds")\" = 1 ] && [ \"$(v rwtest-core)\" = 1.0-1+rudolf2 ]") "$o"
 o=$(sh $I/sys/rudolf-debs.sh add rudolf-rwtest 3<&- 2>&1)
 ok "39. the script takes the packages only from the folder handed to it (fd 3), never from a path" $(has "$o" "refused: nothing was handed over") "$o"
+# (1.6.5, the owner's Asus: a first handover cut off left its copy in Rudolf OS's folder, and Debian with one package unpacked and one missing. Rudolf OS's rm is busybox's)
+mkdeb rwtest-data 1.0-1+rudolf3 all; mkdeb rwtest-core 1.0-1+rudolf3 amd64 "rwtest-data (= 1.0-1+rudolf3)"; mkrpk rudolf-rwtest 1.4 lib $T/rw14.rpk "rwtest-core_1.0-1+rudolf3_amd64.deb rwtest-data_1.0-1+rudolf3_all.deb"
+dpkg -P rwtest-core rwtest-data >/dev/null 2>&1; dpkg --unpack $T/debs/rwtest-core_1.0-1+rudolf2_amd64.deb >/dev/null 2>&1; s0=$(dpkg-query -W -f='${db:Status-Status}' rwtest-core)
+mkdir -p $T/out/rudolf-rwtest $T/bb; echo old > $T/out/rudolf-rwtest/old.deb; for b in busybox /usr/bin/busybox; do p=$(command -v $b) && ln -sf $p $T/bb/rm; done
+o=$(PATH=$T/bb:$PATH $T/rpk install-file $T/rw14.rpk 2>&1)
+ok "39b. a copy left from a handover that was cut off, and Debian's packages half done ($s0): the update is handed over and finishes them" $(yes_if "[ \"$s0\" = unpacked ] && [ \"$(v rwtest-core)\" = 1.0-1+rudolf3 ] && [ \"$(v rwtest-data)\" = 1.0-1+rudolf3 ] && [ -z \"$(dpkg --audit)\" ] && [ -z \"$(ls -A $T/out)\" ]") "$(v rwtest-core) $(v rwtest-data) $o"
 $T/rpk remove rudolf-rwtest >/dev/null 2>&1
 ok "40. removed: Debian's own back once more" $(yes_if "[ \"$(v rwtest-core)\" = 1.0-2 ]") "$(v rwtest-core)"
 EOS

@@ -198,6 +198,7 @@ addEventListener('message', e => {
     else if (ev == 'title') h.title(String(m.title || ''));
     else if (ev == 'hover') { if (h.hover) h.hover(String(m.url || '').slice(0, 2000)) }   /* (1.6.1: where a link goes: "Goes To: …") */
     else if (ev == 'focus') { RT_KB = m.tid; h.focus() }
+    else if (ev == 'press') rtPressed(m.tid)
     else if (ev == 'find') { if (h.find) h.find({id: +m.id || 0, n: +m.n || 0, i: +m.i || 0, sel: typeof m.sel == 'string' ? m.sel.slice(0, 200) : undefined}) }   /* (1.6.1: find in page, orafind61.js) */
     else if (ev == 'close') h.close();
     else if (ev == 'keys' && m.k == 'insp') { if (typeof inspTab == 'function') inspTab(m.tid, 1) }   /* (1.6.4 Part 6: F12, Ctrl+Shift+I: Inspect, inspect64.js) */
@@ -212,7 +213,7 @@ addEventListener('message', e => {
     else if (ev == 'source') { if (h.source) h.source({id: +m.id || 0, ok: !!m.ok, text: typeof m.text == 'string' ? m.text.slice(0, 10 * 1024 * 1024) : '', cut: !!m.cut, status: +m.status || 0, why: String(m.why || '').slice(0, 120)}) }
     /* 1.6.4 (plan-1.6.4.md Part 25): the page's right-click says what was under it too: the link (its resolved
        address), its text, an image's address, whether a selection is not empty */
-    else if (ev == 'ctx') { if (h.ctx) h.ctx(+m.x || 0, +m.y || 0, {lk: typeof m.lk == 'string' ? m.lk.slice(0, 2048) : '', lt: typeof m.lt == 'string' ? m.lt.slice(0, 200) : '', im: typeof m.im == 'string' ? m.im.slice(0, 2048) : '', sel: !!m.sel}) }
+    else if (ev == 'ctx') { RT_KB = m.tid; RT_CTXAT = Date.now(); if (h.ctx) h.ctx(+m.x || 0, +m.y || 0, {lk: typeof m.lk == 'string' ? m.lk.slice(0, 2048) : '', lt: typeof m.lt == 'string' ? m.lt.slice(0, 200) : '', im: typeof m.im == 'string' ? m.im.slice(0, 2048) : '', sel: !!m.sel}) }
     else if (ev == 'sel') { if (h.sel) h.sel(+m.id || 0, typeof m.text == 'string' ? m.text.slice(0, 200) : '') }   // 1.6.4 (Part 25): the selected text the page's menu asked for
     else if (ev == 'notice') { const w = RT_NOTICE.get(+m.id); if (w) { RT_NOTICE.delete(+m.id); w(m.tid) } }   // 1.5.9: a notice's button
     else if (ev == 'tel') { if (typeof telOpen == 'function') telOpen(m.num) }   // 1.5.9 (plan 7.3): a phone number clicked in a tab
@@ -253,6 +254,20 @@ function rtKBBack(tid) { if (SHELL && tid && RT.has(tid)) rtSend('focus', tid) }
 /* a pointer on the desktop's own page means the person has left the tab (a click in a tab never reaches this page), so a
    menu opened here cannot hand the keyboard back to a tab they are no longer in */
 addEventListener('pointerdown', () => { RT_KB = '' }, true);
+/* 1.6.5 (the owner's Asus, 2027-01-01: "The right-click menu in the browser doesn't close when I left-click anywhere else on the
+   screen"): a website is a page of its own, so a press in it never came here, and no other window's either: the menu closes when this
+   page loses the keyboard, and it never had it. A right click in a tab says that the tab has the keyboard (its 'focus' came only the
+   first time, and a click on Oracle's own bar forgot it), so the menu takes it, Escape and the arrows work, and leaving closes it;
+   and a press in the website closes it at once ('press': the keyboard stays with the website). A right press closes it too: the new
+   place's menu follows. */
+function rtPressed(tid) {
+  if (typeof CMENU != 'undefined' && CMENU) { CMENU.kb = ''; CMENU.ret = null; cmenuClose() }
+  document.querySelectorAll('.ctx').forEach(c => c.remove());
+  RT_KB = tid;
+}
+/* (on Native: the desktop, the taskbar or this window's own frame was pressed, none of which this page sees: rudolf-native or_pressed) */
+let RT_CTXAT = 0;   /* (the native desktop's word of a right press in the website comes later than the menu that press opened: not that menu's) */
+window.__oaPressed = () => { if (Date.now() - RT_CTXAT > 300 && typeof CMENU != 'undefined' && CMENU) cmenuClose() };
 /* keyboard focus back to the desktop (Ctrl+L in a real tab goes to Oracle's address bar) */
 function rtBlur() { RT_KB = ''; if (SHELL) shellSend({rudolfShell: 'tab', op: 'blur'}) }
 /* 1.6.0 (plan-1.6.0 Part 21, the owner: everyone starts fresh): once on this computer, the websites every account had

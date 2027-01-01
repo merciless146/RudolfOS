@@ -884,6 +884,12 @@ static void o_line(char *l)
 		if (!strcmp(l, "logout")) o_close_at = now_ms() + 2500;
 		return;
 	}
+	/* (1.6.5: the desktop, the taskbar, a frame or another program's window was pressed while Oracle was in front: a menu in its page closes,
+	   as on Standard, where one page is all of the screen; tabs26.js __oaPressed) */
+	if (!strcmp(l, "press")) {
+		for (int i = 0; i < o_npg; i++) if (o_pg[i].session[0]) { int k; send_session(o_pg[i].session, "Runtime.evaluate", "{\"expression\":\"window.__oaPressed&&__oaPressed()\"}", &k); }
+		return;
+	}
 	/* (1.6.0, the owner's report 3: an app window saved its settings; every desktop page here takes them from rudolfd's copy) */
 	if (sscanf(l, "set %63s", mid) == 1) {
 		if (strspn(mid, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != strlen(mid)) return;

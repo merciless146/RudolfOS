@@ -292,6 +292,32 @@ o=$(ev $PG 'Math.round(innerWidth/2)+" "+(innerHeight-8)' one | tr -d '"')
 xdotool mousemove $o click 1; timeout 0.5 tail -f /dev/null; xdotool key Escape; w8 '! grep -q "^client .* full=1" $D/state' 40
 o=$(ev $PG '[innerWidth,!!document.fullscreenElement].join()' one)
 ok "...Esc: the page leaves it and the window is back in its frame" "$(grep -q '^client .* full=0 .* app=browser' $D/state && [ "$o" = "\"$CW,false\"" ] && echo 1)" "$(grep '^client' $D/state) $o"
+# ---- (1.6.5, the owner's Asus, 2027-01-01: "The right-click menu in the browser doesn't close when I left-click anywhere else") the page's
+#      right-click menu over a website: a click in the website, in another program's window or on the desktop closes it; its rows still work
+menu() { ev $PG '(()=>{const m=document.querySelector(".ctx.cmenu");return m?m.textContent.slice(0,40):""})()' one; }
+mopen() { xdotool mousemove $(tabxy $1 $2) click 3; w8 '[ "$(menu)" != "\"\"" ]' 20; timeout ${3:-1.3} tail -f /dev/null; }
+mgone() { w8 '[ "$(menu)" = "\"\"" ]' 8; }
+xdotool mousemove $(tabxy 500 150) click 1; timeout 0.5 tail -f /dev/null
+mopen 300 200; m1=$(menu); mat=$(ev $PG '(()=>{const r=document.querySelector(".ctx.cmenu").getBoundingClientRect();return Math.round(r.left)+" "+Math.round(r.top)+" "+Math.round(r.bottom)+" "+innerHeight})()' one | tr -d '"'); set -- $(corg) $(tabxy 300 200) $mat
+ok "4r0. the page's right-click menu opens at the pointer, whole in the window (Display scaling 125 %)" "$([ $(($5 - $3 + $1)) -ge -2 ] && [ $(($5 - $3 + $1)) -le 3 ] && [ $7 -le $8 ] && echo 1)" "window $1 $2, pointer $3 $4, menu left $5 top $6 bottom $7 of $8"
+xdotool mousemove $(tabxy 120 300) click 1; mgone
+ok "4r. the page's right-click menu, then a left click elsewhere in the website: it closes" "$(echo "$m1" | grep -q Page && [ "$(menu)" = '""' ] && echo 1)" "$m1 | $(menu)"
+mopen 300 200; m1=$(menu); xdotool mousemove $(tabxy 120 300) click 1; mgone
+ok "4r1. ...a second time, the website in use all along" "$(echo "$m1" | grep -q Page && [ "$(menu)" = '""' ] && echo 1)" "$m1 | $(menu)"
+mopen 300 200 0.2; m1=$(menu); xdotool mousemove $(tabxy 120 300) click 1; mgone
+ok "4r2. ...at once after it opened" "$(echo "$m1" | grep -q Page && [ "$(menu)" = '""' ] && echo 1)" "$m1 | $(menu)"
+mopen 300 200; m1=$(menu); set -- $(grep "^client .* app=browser" $D/state | head -1); xdotool mousemove $(($4 + 200)) $(($5 + 18)) click 1; mgone
+ok "4r3. ...a click on the window's title bar" "$(echo "$m1" | grep -q Page && [ "$(menu)" = '""' ] && echo 1)" "$m1 | $(menu)"
+mopen 300 200; m1=$(menu); xdotool mousemove 1270 700 click 1; mgone
+ok "4r4. ...a click on the desktop" "$(echo "$m1" | grep -q Page && [ "$(menu)" = '""' ] && echo 1)" "$m1 | $(menu)"
+xdotool mousemove $(tabxy 120 300) click 1; timeout 0.5 tail -f /dev/null
+mopen 300 200; m1=$(menu); xdotool mousemove 600 782 click 1; mgone
+ok "4r4b. ...a click on the taskbar" "$(echo "$m1" | grep -q Page && [ "$(menu)" = '""' ] && echo 1)" "$m1 | $(menu)"
+mopen 300 200; xdotool mousemove $(tabxy 200 120) click 3; timeout 1.5 tail -f /dev/null
+ok "4r5. a right click elsewhere in the website: the menu is there for the new place" "$(menu | grep -q Page && [ "$(ev $PG 'document.querySelectorAll(".ctx.cmenu").length' one)" = 1 ] && echo 1)" "$(menu)"
+xdotool key Escape; mgone; ok "4r6. ...and Escape closes it" "$([ "$(menu)" = '""' ] && echo 1)" "$(menu)"
+mopen 300 200; o=$(ev $PG '(()=>{const r=[...document.querySelectorAll(".ctx.cmenu .cmi")].find(e=>/Copy address/.test(e.textContent)).getBoundingClientRect();return Math.round(r.left+20)+" "+Math.round(r.top+r.height/2)})()' one | tr -d '"'); set -- $(corg) $o; xdotool mousemove $(($1 + $3)) $(($2 + $4)) click 1; mgone; timeout 0.5 tail -f /dev/null
+ok "4r7. a row of it still does what it says: Copy address" "$([ "$(menu)" = '""' ] && [ "$(clip)" = 'http://127.0.0.1:8333/' ] && echo 1)" "$(menu) | $(clip)"
 # ---- the keys (keys56.js's rules; Chromium's own Ctrl+W, T, N, Q and Alt+F4 handed over as on Standard, rudolf-display's desk_key)
 # (the website of 4, its tab with the shell's script (its title, "Test site", comes from it))
 w8 '[ "$(ev $PG "[...document.querySelectorAll(\".otab\")].some(t=>t.textContent.startsWith(\"Test site\"))" one)" = true ]' 20
