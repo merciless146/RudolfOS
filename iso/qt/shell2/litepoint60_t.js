@@ -175,6 +175,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     mc1.d != 'none' && mc1.op > 0 && mc1.op < 1 && mc1.r.includes('smc:1') && mc2.d == 'none' && mc2.op == '', [mc1, mc2]);
   await q("qsToggle();1"); await wait(250);
   await q("window.__q=$('#qsp');qsToggle();1"); await wait(40);
+  /* (a busy machine: its first picture may come later than that; looked at picture by picture until the fade is under way, or it is gone) */
+  await q("new Promise(r=>{const t=performance.now(),f=()=>{const p=window.__q;!p.isConnected||+getComputedStyle(p).opacity<1||performance.now()-t>1000?r(1):requestAnimationFrame(f)};f()})");
   const pc1 = await q("(()=>{const p=window.__q,s=getComputedStyle(p);return {on:p.isConnected,d:s.display,op:+s.opacity,id:p.id,ar:p.getAttribute('aria-hidden'),q:!!$('#qsp'),r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite+(x.back?':back':''))}})()");
   await wait(220);
   const pc2 = await q("({on:!!(window.__q&&window.__q.isConnected),q:!!$('#qsp')})");
