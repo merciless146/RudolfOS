@@ -3,7 +3,7 @@
    the clipboard between the apps, charts drawn as SVG, and helpers for Office Open XML files (.xlsx, .pptx) through
    JSZip. Nothing from a file ever reaches eval, Function or innerHTML without being escaped. ===== */
 const offEsc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-const OFF_FONTS=['Calibri','Arial','Times New Roman','Georgia','Verdana','Tahoma','Trebuchet MS','Courier New','Comic Sans MS','Garamond','Impact','Segoe UI'];
+const OFF_FONTS=['Calibri','Arial','Times New Roman','Georgia','Verdana','Tahoma','Trebuchet MS','Courier New','Comic Sans MS','Garamond','Impact','Segoe UI','Runik'];
 const OFF_PALETTE=['#000000','#434343','#666666','#999999','#cccccc','#ffffff','#c00000','#ff0000','#ffc000','#ffff00','#92d050','#00b050','#00b0f0','#0070c0','#002060','#7030a0','#f4cccc','#fce5cd','#fff2cc','#d9ead3','#d0e0e3','#cfe2f3','#d9d2e9','#ead1dc'];
 var OFFCLIP=null,OFF_LIVE=new Set();   /* what was last copied in an Office app: {kind:'range',rows,html} or {kind:'chart',spec,png} */
 /* the window: menus is a function giving {File:[[label,shortcut,fn,checked]|'-',…],…} each time a menu opens */

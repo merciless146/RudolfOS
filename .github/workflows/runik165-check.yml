@@ -1,0 +1,27 @@
+name: Runik, Rudolf OS's own font (1.6.5)
+# The font files (runikfont165_t.py) and Runik on the page, in Settings and the three office apps (runik165_t.js). Publishes nothing, no secrets.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['libs/runik/**', 'desktop/fonts47.js', 'desktop/office45.js', 'desktop/build19.py', 'iso/qt/shell2/runik165_t.js', 'iso/qt/host/runikfont165_t.py', '.github/workflows/runik165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  runik:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
+    steps:
+      - uses: actions/checkout@v5
+      - name: what the tests need
+        run: |
+          pip install --break-system-packages -q fonttools shapely
+          npm i --no-save playwright && npx playwright install --with-deps chromium
+      - run: python3 iso/qt/host/runikfont165_t.py
+      - name: the fonts can be made again from their source
+        run: python3 libs/runik/mkrunik.py "$RUNNER_TEMP/runik" && ls -l "$RUNNER_TEMP/runik"
+      - run: node iso/qt/shell2/runik165_t.js

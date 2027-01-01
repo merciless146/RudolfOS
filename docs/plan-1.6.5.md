@@ -2614,6 +2614,7 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
 
 **To be built, each a feature first, a pull request each, in this order:**
 6. **PresentPro's Find and Replace** (Ctrl+F, Ctrl+H): in every slide's text, tables and notes; one undo for Replace all.
+   **Built, waiting on the owner's merge** (2026-12-31, `off165-ppfind`, `desktop/ppfind165.js`): F3 and Shift+F3 too. Not looked in: the words of charts, the footer and the names of sections.
 7. **PresentPro's links** (Ctrl+K): words or an object, to a web address, an e-mail address or a slide; opened in the show; kept in .PPTX both ways, by the rules SpreadsheetPro's links have (which addresses are allowed, asked about, refused).
 8. **PresentPro's formatting copied and pasted** (Ctrl+Shift+C, Ctrl+Shift+V; today Ctrl+Shift+C copies the object) **and a font window** (Ctrl+T).
 9. **SpreadsheetPro's tables** (Ctrl+T): a range with a heading row, stripes and a filter, growing with what is typed under it, kept in .XLSX (the names of its columns in formulas may be a second step).
@@ -2627,7 +2628,16 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
 **Left as they are:** Super+Space, not Ctrl+Shift, for the keyboard's language (Ctrl+Shift begins many of the keys above). F11: the desktop in Chromium mode, the window's own on Native.
 The native office programs (`iso/sys/apps/wordpro.c`, `sheetpro.c`, `presentpro.c`) are not in use yet: each takes these keys before it is.
 
-**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard. Each later item adds its key there, and its file formats' round trip to its app's own test.
+**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard; `ppfind165_t.js` item 6. Each later item adds its key there, and its file formats' round trip to its app's own test.
+
+### Part 26. Runik, Rudolf OS's own typeface (the owner, 2026-12-31, with two photos of a handwritten alphabet: "review, complete, and refine this handwritten concept for a unique font/type-set that will be available for Rudolf and Rudolf's OfficePro applications. The name will be "Runik".")
+All three engines. *Built 2026-12-31 (`runik165`): items 1 to 4.*
+1. **The letters as drawn:** A's one slanting leg, H's falling bar, the dot in O, the diamond o, the filled corner of L, 6 and 9, the dots in 8, the line in 0, the feet of T, U, V and Y, the heavy stroke of X.
+2. **Changed so that text can be read:** all strokes one pen (the drawing's k and w were heavier); S stands on the line; u's right stroke meets its stem lower (it read as n in a sentence); i's roof is filled (open, it was î). The 9 is the 6 turned round.
+3. **Added:** a bold, accents, punctuation, money and mathematical signs, fractions, arrows; kerning; figures of one width.
+4. **Where it is:** Settings, the three office apps, WordLite, Font Viewer; a font of the system for Native, Lite and every program.
+   Licence: the SIL Open Font License 1.1 (the owner, 2026-12-31: "Other people should be able to use Runik outside of Rudolf."); `libs/runik` is complete by itself (fonts, licence, source, README).
+5. **Later, only at the owner's word:** a true italic (today the apps slant it), a light weight, Greek and Cyrillic, real runes.
 
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
@@ -2681,6 +2691,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 14b. **Part 23**: Blitzen and HTML, Rust, Blood and Rattle: items 1, 2, 3 and 4 beside Part 16's item 4 (both change Blitzen: one task after the other, not at once); 5 and 6 after them, each only if its project still stands as written.
 14c. **Part 24**: workspace previews held open, the taskbar's tabs, tiles: (a) to (d) in its own order, beside the rest; (c) on Native after Part 6's #1674.
 14d. **Part 25**: the office apps' keys: 1 to 5 built; 6 to 15 in its own order, beside the rest. SpreadsheetPro's (9 to 13) after Part 17.
+14e. **Part 26**: Runik: built; 5 only at the owner's word.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to

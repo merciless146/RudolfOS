@@ -61,6 +61,8 @@ cp /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc /usr/share/fonts/opent
 # (Apache-2.0 font build, CC-BY-4.0 art; see libs/twemoji and LICENSES/TWEMOJI.TXT). It comes from the repo: Debian
 # has no package for it, and without it the desktop shows boxes, or two different scalings of Noto's bitmap.
 mkdir -p usr/share/fonts/truetype/twemoji && cp "$HERE/../libs/twemoji/TwemojiMozilla.ttf" usr/share/fonts/truetype/twemoji/
+# (1.6.5) Runik, Rudolf OS's own typeface (libs/runik), for the native desktop and every program; ci_release.sh puts it into the base layer too
+mkdir -p usr/share/fonts/truetype/runik && cp "$HERE/../libs/runik/"Runik-*.ttf usr/share/fonts/truetype/runik/
 cp -a /etc/fonts etc/
 mkdir -p usr/share/fontconfig && cp -a /usr/share/fontconfig/conf.avail usr/share/fontconfig/
 cp -a /usr/share/alsa usr/share/
