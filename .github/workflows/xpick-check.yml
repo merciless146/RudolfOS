@@ -7,7 +7,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: ['desktop/xpick63.js', 'desktop/files25.js', 'desktop/filedlg59.js', 'desktop/linux26.js', 'desktop/styles25.css',
-      'desktop/build19.py', 'iso/qt/shell2/xpick63_t.js', 'iso/qt/shell2/orafile163_page_t.js',
+      'desktop/build19.py', 'iso/qt/shell2/xpick63_t.js', 'desktop/appsave165.js', 'iso/www/lib/pkgsave.js', 'iso/qt/shell2/appsave165_t.js', 'iso/qt/host/pkgserve165_t.js', 'iso/qt/host/fixtures/pkgserve.c', 'iso/sys/rudolfd.c',
+      'iso/qt/shell2/orafile163_page_t.js',
       '.github/workflows/xpick-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -28,3 +29,7 @@ jobs:
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/xpick63_t.js
       - name: orafile163_page_t.js (a website's question opens the chooser too)
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/orafile163_page_t.js
+      - name: "appsave165_t.js (1.6.5 Part 27): what an app saves goes where a person expects it"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/appsave165_t.js
+      - name: "pkgserve165_t.js: a package's page as rudolfd sends it"
+        run: sudo apt-get install -y -qq zlib1g-dev >/dev/null; node iso/qt/host/pkgserve165_t.js

@@ -264,6 +264,8 @@
 ["On this computer's disk","",1],
 ["The Trash","",1],
 ["Delete items in the Trash for good once they are older than","The Trash"],
+["Files saved by apps","",1],
+["When an app saves a file","Files saved by apps"],
 ["Drives","",1],
 ["Backup","",1],
 ["Keep files on this drive","",1]],"apps":

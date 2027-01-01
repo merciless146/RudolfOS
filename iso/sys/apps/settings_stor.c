@@ -346,6 +346,22 @@ static void trash_sec(void)
 	p_custom(trad_lay, r, 0, 0); p_custom_find("Delete items in the Trash for good once they are older than", 0);
 }
 
+/* ================================================================== Files saved by apps (1.6.5, docs/plan-1.6.5.md Part 27; appsave165.js's): bd95savewhere:ACCT */
+static const char SVW_L[] = "When an app saves a file";
+static void on_svws(const char *v, void *d) { (void)d; char k[120]; snprintf(k, sizeof k, "bd95savewhere:%s", ACCT); set_ls_set(k, v); set_note("svj %s %s", k, v); }
+static double svw_lay(void *d, double x, double y, double w) { (void)w; TradRow *r = d; double lw = tw(SVW_L, 13, 400); p_place(r->a, x, y, lw + 2, 25); p_place(r->s, x + lw + sp_w(), y, 0, 0); return 25; }
+static gboolean svw_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; (void)d; s_col(cr, "fg", 1); s_text(cr, SVW_L, 0, 5, 13, 400, 0, 15); return FALSE; }
+static void saves_sec(void)
+{
+	p_h4("Files saved by apps");
+	p_label_named("svwm", p_msg_m("Songs fit in Music, pictures in Pictures, videos in Videos and documents in Documents. A file that fits none of them, such as a game's save or a backup, is always asked about, and so is a key or a password. What a website downloads in Oracle goes to Downloads.", 0, 10, 13));
+	static const char *const V[3] = { "1", "2", "3" }, *const L[3] = { "Ask where, starting in the folder that fits", "Save it in the folder that fits", "Ask the first time for each app, then save there" };
+	char k[120]; snprintf(k, sizeof k, "bd95savewhere:%s", ACCT); RuiJ *c = set_ls_get(k); const double m = jnum(c, "x"); const char *cur = m == 2 ? "2" : m == 3 ? "3" : "1";
+	TradRow *r = g_new0(TradRow, 1); r->a = gtk_drawing_area_new(); g_signal_connect(r->a, "draw", G_CALLBACK(svw_draw), NULL); p_put(r->a); r->s = s_select(V, L, 3, cur, on_svws, NULL); s_select_width(r->s, 0); p_put(r->s); p_label_named("svws", r->s); rui_jfree(c);
+	if (!ACCT[0] || jb(SNAP, "guest")) gtk_widget_set_sensitive(r->s, FALSE);
+	p_custom(svw_lay, r, 0, 0); p_custom_find(SVW_L, 0);
+}
+
 /* ================================================================== Rudolf OS's own partition (1.6.4, docs/plan-1.6.4.md Part 9, item 1;
    grow64.js): its size from grow.sh's plan (install/grow-plan: "part N FIRST LAST MIB"), and Make Rudolf OS larger…, which is
    allowed only where the plan can be done and opens the page's own window in a page of one action ("storgo grow"), so it looks
@@ -816,5 +832,5 @@ void page_stor(void)
 	if (!REDRAWING) snap_ask("measure", NULL);   /* (the figures worked out again each time the page opens, as the page counts them each time it is drawn) */
 	rui_jfree(INFO); INFO = get("info"); rui_jfree(DISKS); DISKS = get("disks"); rui_jfree(UST); UST = get("sys/status"); rui_jfree(IMGS); IMGS = stk_imgs();
 	rui_jfree(GROW); GROW = get("install/grow-plan");
-	p_h3("Storage and backup"); top_sec(); dl_sec(); disk_sec(); trash_sec(); grow_sec(); drv_sec(); backup_sec(); keep_sec();
+	p_h3("Storage and backup"); top_sec(); dl_sec(); disk_sec(); trash_sec(); saves_sec(); grow_sec(); drv_sec(); backup_sec(); keep_sec();
 }

@@ -640,6 +640,7 @@ static int native_tm_urgent(void); static void native_wins_out(Window w, const c
 static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpointer d); static void usrh_ready(AppWin *a); static void usrh_res(AppWin *a, JSCValue *v);
 static char *gpu_script(void);
 static void json_esc(GString *s, const char *v);
+#include "native-files.inc"   /* (1.6.5: what an app's window saves and opens) */
 static void topf_saved(GObject *o, GAsyncResult *res, gpointer d)
 {
 	(void)d; GError *e = NULL; WebKitUserContentFilter *f = webkit_user_content_filter_store_save_finish(WEBKIT_USER_CONTENT_FILTER_STORE(o), res, &e);
@@ -671,6 +672,7 @@ static void ctx_make(void)
 	webkit_memory_pressure_settings_set_strict_threshold(mps, 0.5); webkit_memory_pressure_settings_set_kill_threshold(mps, 0); webkit_memory_pressure_settings_set_poll_interval(mps, 5);
 	CTX = WEBKIT_WEB_CONTEXT(g_object_new(WEBKIT_TYPE_WEB_CONTEXT, "website-data-manager", m, "memory-pressure-settings", mps, NULL));
 	webkit_memory_pressure_settings_free(mps); webkit_web_context_set_cache_model(CTX, WEBKIT_CACHE_MODEL_DOCUMENT_VIEWER);
+	g_signal_connect(CTX, "download-started", G_CALLBACK(nf_download), NULL);   /* (1.6.5: native-files.inc) */
 	g_free(home); g_free(data); g_free(cache); g_object_unref(m);
 	/* one user content manager for every app window: WebKit gives a window opened by another the opener's anyway, so the
 	   pages say which window they are (w, from the address: oneapp59.js) */
@@ -836,6 +838,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 			if (!strncmp(u, PRE, sizeof PRE - 1)) { gsize n = 0; guchar *raw = g_base64_decode(u + sizeof PRE - 1, &n); GByteArray *b = g_byte_array_new_take(raw, n); guint8 z = 0; g_byte_array_append(b, &z, 1); a->pix = pix_from_bytes(b); g_byte_array_free(b, TRUE); }
 			g_free(u); frame_redraw_app(a); } if (pv) g_object_unref(pv);
 		bar_redraw(); }
+	else if (!strcmp(op, "files")) nf_answer(a, v);   /* (1.6.5: the files chosen for an <input type=file>) */
 	else if (!strcmp(op, "usrready")) usrh_ready(a);   /* (1.6.3: User Settings' Apply handed over: usrh_*) */
 	else if (!strcmp(op, "usrres")) usrh_res(a, v);
 	else if (!strcmp(op, "drop")) { jsstr(v, "in", x, sizeof x); jsstr(v, "file", f, sizeof f); drop_in(f, x); }
@@ -973,6 +976,7 @@ static GtkWidget *view_make(AppWin *a, WebKitWebView *rel)
 	g_signal_connect(view, "permission-request", G_CALLBACK(on_perm), NULL);
 	g_signal_connect(view, "notify::title", G_CALLBACK(on_title), a);
 	g_signal_connect(view, "close", G_CALLBACK(on_view_close), a);
+	g_signal_connect(view, "run-file-chooser", G_CALLBACK(nf_choose), NULL);   /* (1.6.5: native-files.inc) */
 	g_signal_connect(view, "web-process-terminated", G_CALLBACK(on_crash), a);
 	g_signal_connect(view, "create", G_CALLBACK(on_create), a);
 	g_signal_connect(view, "size-allocate", G_CALLBACK(on_view_alloc), a);

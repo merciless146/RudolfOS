@@ -58,9 +58,10 @@ async function dlPoll(){clearTimeout(DLN.t);if(!dlOn()||!dlMine())return;if(DLN.
      await rdPost('dl/file?name='+encodeURIComponent(it.name)+'&to=del').catch(()=>{});dlDone(r,'failed',/^Unconfirmed /.test(it.name)?'The browser held this file back to ask whether to keep it.':'The download stopped (nothing more arrived for two minutes).',{again:1});continue}
     if(it.size>dlMax()){DLN.kill.add(it.name.replace(/\.crdownload$/,''));await rdPost('dl/file?name='+encodeURIComponent(it.name)+'&to=del').catch(()=>{});if(r)dlDone(r,'blocked','The file is larger than '+fmtB(dlMax())+', the limit set in Settings ▸ Network ▸ Downloads.')}
     continue}
+   if(/^app~/.test(it.name)&&Date.now()-(it.mtime||0)<90e3)continue;   /* (1.6.5: an app's window on Native files its own, appsave165.js; one it left behind is taken here) */
    if(DLN.kill.has(it.name)){/* stopped while it arrived: Chromium finished writing it anyway */DLN.kill.delete(it.name);await rdPost('dl/file?name='+encodeURIComponent(it.name)+'&to=del').catch(()=>{});continue}
    if(!dlReady()){active=true;continue}   /* 1.5.5: nobody signed in: it waits */
-   if(DLN.seen.has(key))continue;DLN.seen.add(key);active=true;const rec=dlMatch(it);rec.n=dlCName(it.name);rec.sz=it.size;rec.st='check';
+   if(DLN.seen.has(key))continue;DLN.seen.add(key);active=true;const rec=dlMatch(it);rec.n=dlCName(it.name.replace(/^app~/,''));rec.sz=it.size;rec.st='check';
    DLN.ing=(DLN.ing||0)+1;DLN.chain=DLN.chain.then(()=>dlIngest(it,rec)).catch(e=>{console.warn('download',e);dlDone(rec,'failed',e&&e.message||'The file could not be checked.')}).finally(()=>{DLN.ing--})}
   DLN.pend.filter(x=>x.st=='wait'&&!x.part&&Date.now()-x.t>180e3).forEach(x=>dlDone(x,'failed','The download did not start (the site did not send the file).'));
   /* 1.5.5: its partial file went away without a finished file (Chromium cancelled it): stopped, not "Downloading…" for
