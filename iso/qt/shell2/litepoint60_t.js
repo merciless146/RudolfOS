@@ -206,7 +206,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const nsrc = fs.readFileSync(path.join(ROOT, 'iso/sys/rudolf-native.c'), 'utf8');
   ok('22. the native desktop uses the same scenes (litepoint.h), and reads the same keys', /#include "litepoint.h"/.test(nsrc) && /jbool\(s, "lpac"\)/.test(nsrc) && /"lpacm"/.test(nsrc) && /"lpbr"/.test(nsrc));
   const dsrc = fs.readFileSync(path.join(ROOT, 'iso/sys/apps/settings_disp.c'), 'utf8');
-  ok('43. Native Settings lists the same choices, with Fade named as one that needs the desktop\'s compositor and None as one it draws', /dsel_cb\("dtrs"/.test(dsrc) && /dsel_cb\("dtrm"/.test(dsrc) && /Fade \(with the desktop's compositor\)/.test(dsrc) && !/None \(with/.test(dsrc) && /"trs"/.test(dsrc) && /"trm"/.test(dsrc));
+  ok('43. Native Settings lists the same choices, with Fade named as one that needs the desktop\'s compositor and None as one it draws', /dsel_cb\("dtrs"/.test(dsrc) && /dsel_cb\("dtrm"/.test(dsrc) && /"Fade" TR_WITH/.test(dsrc) && /#define TR_WITH " \(with the desktop's compositor\)"/.test(dsrc) && !/None \(with/.test(dsrc) && /"trs"/.test(dsrc) && /"trm"/.test(dsrc));
   /* (1.6.3 Part 18, step 2) Zoom: its scenes at every kind, then real windows and menus with it chosen */
   const ZM = await p.evaluate(() => { const g = {f: {x: 100, y: 80, w: 420, h: 300}, s: {x: 0, y: 0, w: 1274, h: 748}, b: [262, 777], o: [180, 650]}, o = {};
     for (const k of ['c2c', 's2s', 'max', 'min', 'res', 'cls', 'smo', 'smc', 'pop', 'ctx', 'tbb']) o[k] = [0, .25, .5, .75, 1].map(t => trScene(TR_ZOOM, k, t, {f: g.f, s: g.s, b: g.b, o: g.o, dir: 0, corner: 2}));
@@ -287,7 +287,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const zr2 = await q("({k:[S.trs,S.trm],lp:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
   ok('59. choosing Zoom keeps it with the account and puts LitePoint\'s own colour and light rows away', zr2.k.join() == 'zoom,zoom' && zr2.lp == 'none' && zr2.br == 'none', zr2);
   ok('60. Native Settings lists Zoom too, and says what it needs; the shell draws it and Fade with its compositor alone (1.6.5 Part 11)',
-    /Zoom \(with the desktop's compositor\)/.test(dsrc) && /strcmp\(v, "zoom"\)/.test(dsrc) && /if \(v && comp_mags\(\) && \(!strcmp\(v, "fade"\) \|\| !strcmp\(v, "zoom"\)\)\) return v\[0\] == 'f' \? TR_FADE : TR_ZOOM;/.test(nsrc));
+    /"Zoom" TR_WITH/.test(dsrc) && /#define TR_WITH " \(with the desktop's compositor\)"/.test(dsrc) && /strcmp\(v, "zoom"\)/.test(dsrc) && /if \(v && comp_mags\(\) && \(!strcmp\(v, "fade"\) \|\| !strcmp\(v, "zoom"\)\)\) return v\[0\] == 'f' \? TR_FADE : TR_ZOOM;/.test(nsrc));
   await q("S.trs='lp';S.trm='lp';applySet();1");
   /* (1.6.5 Part 11) Native's Fade and Zoom, the page's own at every kind, time and menu corner; Zoom once with the place a window was opened from and once without */
   { const pf = await p.evaluate(K => K.map(({k, t, G}) => [trScene(TR_FADE, k, t, G), trScene(TR_ZOOM, k, t, G), trScene(TR_ZOOM, k, t, {...G, o: G.b})]), keys), bad = [], mid = G => [G.f.x + G.f.w / 2, G.f.y + G.f.h / 2];
@@ -429,7 +429,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const nzr2 = await q("({k:S.trs,lp:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
   ok('90. choosing None keeps it with the account and puts LitePoint\'s own rows away', nzr2.k == 'none' && nzr2.lp == 'none' && nzr2.br == 'none', nzr2);
   ok('91. Native Settings lists None too, as a choice this desktop draws (nothing beside it), and says what Fade needs',
-    !/None \(with/.test(dsrc) && /strcmp\(v, "none"\)/.test(dsrc) && /Fade \(with the desktop's compositor\)/.test(dsrc));
+    !/None \(with/.test(dsrc) && /strcmp\(v, "none"\)/.test(dsrc) && /"Fade" TR_WITH/.test(dsrc) && /#define TR_WITH " \(with the desktop's compositor\)"/.test(dsrc));
   /* (1.6.3 Part 34, the native side) None drawn by the native desktop: the shell reads the two choices, takes the menus' kinds
      from trm and the rest from trs as the page's TR_MENUK does, and refuses every transition with none -- so a window and a menu
      are where they will be at once, as Chromium's are. */
