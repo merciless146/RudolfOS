@@ -5,7 +5,7 @@ name: Kernel configuration check
 on:
   workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   push:
-    paths: &pushpaths ['iso/kconfig.sh', 'iso/kconfig-required.txt', 'iso/systools/kreq.sh', 'iso/qt/host/kreq161_t.sh', '.github/kconfig-run.txt', '.github/workflows/kconfig-check.yml']
+    paths: &pushpaths ['iso/kconfig.sh', 'iso/kpatches/**', 'iso/kconfig-required.txt', 'iso/systools/kreq.sh', 'iso/qt/host/kreq161_t.sh', '.github/kconfig-run.txt', '.github/workflows/kconfig-check.yml']
   pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
     types: [closed]
     paths: *pushpaths
@@ -26,12 +26,13 @@ jobs:
         run: |
           git fetch -q --depth 1 origin gh-pages
           KV=$(sed -n 's/^kernel=//p' .github/kconfig-run.txt 2>/dev/null | head -1)
-          [ -n "$KV" ] || { KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); KV=${KV%-rudolf}; }
+          [ -n "$KV" ] || { KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); KV=${KV%%-rudolf*}; }
           echo "Linux $KV"
           git clone -q --depth 1 -b "v$KV" https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux
           openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/k.pem -out /tmp/c.pem -days 1 -subj /CN=kconfig-check 2>/dev/null
           cd iso && SB_CERT=/tmp/c.pem sh kconfig.sh ../linux "/tmp/none" || { cd ../linux; for o in AMD_PMF AMD_PMC AMDTEE TEE CRYPTO_DEV_CCP CRYPTO_DEV_CCP_DD CRYPTO_DEV_SP_PSP AMD_SFH_HID AMD_NODE AMD_NB ACPI_PLATFORM_PROFILE POWER_SUPPLY; do grep "^CONFIG_$o=\|^# CONFIG_$o " .config || echo "$o unset"; done; exit 1; }
           cd ../linux && for o in SUSPEND PM_SLEEP ACPI_SLEEP AMD_PMC AMD_PMF AMD_NB RTC_DRV_CMOS SUSPEND_FREEZER; do grep "^CONFIG_$o=\|^# CONFIG_$o " .config || echo "CONFIG_$o: not set"; done
+          make -s olddefconfig >/dev/null; make -s include/config/auto.conf >/dev/null; N=$(make -s kernelrelease); [ "$N" = "$KV-rudolf" ] || { echo "::error::the kernel would be named $N, not $KV-rudolf"; exit 1; }
           echo "::notice title=Kernel configuration check::Linux $KV: $(grep -E '^CONFIG_AMD_PM[CF]=' .config | tr '\n' ' ')"
           # 1.6.1 (plan-1.6.1.md Part 12): the required features (kconfig.sh checked them above); and with one option of each
           # group taken out of this configuration, the check fails with its name and who needs it

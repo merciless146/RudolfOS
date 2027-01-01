@@ -137,10 +137,12 @@ function monBars(){if(!MON_ON)return;monMaxCss();const B=$('#bar');for(let k=1;k
   const P=bar.querySelector('#mpins'+k),P0=$('#pins');P.replaceChildren();P.__src=P0?P0.innerHTML:'';if(P0)[...P0.children].forEach(b0=>{const b=b0.cloneNode(true);const n=MONS[k].ws;if(!b.querySelector('img')&&S.icons!=='emoji'&&typeof icImg=='function'){const im=icImg(b.textContent.trim());if(im){b.textContent='';b.appendChild(im)}}
    b.onclick=()=>{WS=n;b0.click();tbRefresh()};b.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();monAt(k,()=>b0.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:e.clientX-box.x,clientY:e.clientY-box.y})))};P.appendChild(b)});
   /* this workspace's windows (one button each), as the main bar's buttons */
-  const T=bar.querySelector('#mtasks'+k),n=MONS[k].ws;T.replaceChildren();wins.forEach(o=>{if(o.ws!=n||!o.tb)return;const b=o.tb.cloneNode(true);b.__o=o;b.__src=o.tb.innerHTML;b.style.display='';delete b.dataset.count;b.classList.remove('grp');
+  const T=bar.querySelector('#mtasks'+k),n=MONS[k].ws;/* (in the main taskbar's order, which a drag changes; left alone while one of its own tabs is held: tabdrag165.js) */
+  const at=new Map([...$('#tasks').children].map((b,i)=>[b,i])),ord=o=>at.has(o.tb)?at.get(o.tb):1e9;
+  if(TBD.strip!==T){T.replaceChildren();[...wins].sort((a,b)=>ord(a)-ord(b)).forEach(o=>{if(o.ws!=n||!o.tb)return;const b=o.tb.cloneNode(true);b.__o=o;b.__src=o.tb.innerHTML;b.style.display='';delete b.dataset.count;b.classList.remove('grp');
    b.classList.toggle('on',o.el.classList.contains('act')&&!o.min);b.setAttribute('aria-pressed',o.el.classList.contains('act')&&!o.min?'true':'false');
    b.onclick=()=>{if(o.min||!o.el.classList.contains('act'))o.focus();else o.el.querySelector('.mn').click();tbRefresh()};
-   b.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();monAt(k,()=>winMenu(o,e.clientX-box.x,e.clientY-box.y))};T.appendChild(b)});
+   b.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();monAt(k,()=>winMenu(o,e.clientX-box.x,e.clientY-box.y))};T.appendChild(b)})}
   /* the workspaces: this monitor's lit */
   const Wv=bar.querySelector('#mwsw'+k);Wv.replaceChildren();if(typeof wsBtns=='function')wsBtns(Wv,k);else for(let i=1;i<=NWS;i++){const b=document.createElement('button');b.textContent=i;b.title='Workspace '+i+(wins.some(o=>o.ws==i)?'':' (empty)');b.setAttribute('aria-label','Workspace '+i);
    if(i==n)b.classList.add('on');if(wins.some(o=>o.ws==i))b.classList.add('has');b.onclick=()=>monShow(k,i);Wv.appendChild(b)}

@@ -27,7 +27,7 @@ jobs:
       - name: The kernel of this tree's kconfig.sh
         run: |
           git fetch -q --depth 1 origin gh-pages
-          KV=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%-rudolf}
+          KV=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%%-rudolf*}
           OUT=$PWD/kout bash iso/systools/testkernel.sh; grep -E 'BFQ|IOSCHED' kout/config.txt; ls -la kout
           echo "::notice title=Kernel::Linux $KERNEL_VERSION, $(stat -c %s kout/vmlinuz) bytes (the beta's: $(git show origin/gh-pages:beta/manifest.txt | grep -o 'vmlinuz.*' | head -1))"
       - uses: actions/upload-artifact@v4

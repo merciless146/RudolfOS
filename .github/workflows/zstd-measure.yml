@@ -40,7 +40,7 @@ jobs:
           git fetch -q --depth 1 origin gh-pages
           [ -n "$S" ] || S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
           for c in beta stable files/$S; do git show origin/gh-pages:$c/manifest.txt > m.txt 2>/dev/null && grep -q "^serial $S$" m.txt && break; done
-          KV=$(sed -n 's/^kernel //p' m.txt); echo "serial=$S" >> $GITHUB_OUTPUT; echo "kv=${KV%-rudolf}" >> $GITHUB_OUTPUT
+          KV=$(sed -n 's/^kernel //p' m.txt); echo "serial=$S" >> $GITHUB_OUTPUT; echo "kv=${KV%%-rudolf*}" >> $GITHUB_OUTPUT
           python3 - >> $GITHUB_OUTPUT <<'EOF'
           import json, os
           V = [x for x in (os.environ['V'] or 'xz-1m,xz-256k,zstd15-1m,zstd15-256k,zstd19-1m,zstd19-256k,zstd22-1m,zstd22-256k,lz4-1m,lz4-256k').split(',') if x]
