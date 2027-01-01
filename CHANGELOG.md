@@ -66,6 +66,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **Twelve faults of the native File Explorer, found by the review of its search and its tabs** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet, so nobody met them), mended before it is given anything that changes a file.
+  Enter in the address, while a new tab was still read, ended the program. Two files found by a search, `a\b` and `b` in a folder `a`, were one to it, so the other one could open. While "Loading…" was shown, the keys chose and opened files of the
+  folder before it. A menu opened for one folder acted on another that came meanwhile. A hidden file in a folder `DOCUMENTS` opened as the one in `Documents`. And a tab kept hidden files that had been turned off, or never had them; Forward lost a folder
+  after two quick Backs; "Reading…" stayed; a folded section, or a favourite, was kept wrongly; a hidden name in a favourite was asked for. New: `files164_t.sh sure` (12 checks, none of which passes without this).
 - **A window dragged in Chromium mode costs less, and goes where the mouse goes** (1.6.5 Part 6, item 5; task LC). While its title bar is held a window is a picture of its own (`.wdrag`, `will-change`), so a step moves it and draws nothing in it again: on the
   screen after 6.5 ms instead of 9.4, with six windows open 11.5 instead of 14.9, and the processor's time for a step 4.8 ms instead of 7.5, and 8.2 instead of 11.3 (drawn without a graphics card; on GitHub's machines the processor gains 13 to 38 % and the screen 0 to 1.6 ms). At rest, and while it is held, not one point differs.
   **Found with it, and mended:** at a Display scaling other than 100 % a window, a desktop icon and a widget ran ahead of the pointer, 50 points for its 40 at 125 %, and so did the corner of a window that is sized (`dragZ`); and in Lite a drag marked the text of every
