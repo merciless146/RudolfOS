@@ -22,13 +22,13 @@ const BLZH_SKIP=new Set(['sys:Idle windows','sec:Refused by the page\'s HTML che
 const BLZH_APPS={explorer:'files, drives, phones, shares, Trash',browser:'the web',wordpro:'.docx, .doc, .odt',sheet:'.xlsx, .csv, formulas',deck:'.pptx',pdf:'PDFs',viewer:'pictures',media:'music and videos',archive:'ZIP: Extract',
  gameboy:'NES, SNES, Game Boy, GBA, DS, N64, Dreamcast, Genesis, PlayStation games',store:'apps, Linux apps too',terminal:'Debian 13 Linux, sudo apt install',taskmgr:'End task',report:'sends a fault to Rudolf OS\'s makers',help:'the guide',quake:'Quake'};
 const BLZH_TASKS=`HOW TO:
-- Wi-Fi: the taskbar's network icon (choose a network, type its password). VPN: Settings › Network Settings › VPN (a WireGuard .conf or OpenVPN .ovpn file).
+- Wi-Fi: the taskbar's network icon (choose a network). VPN: Settings › Network Settings › VPN (a WireGuard .conf or OpenVPN .ovpn file).
 - Bluetooth: the device in pairing mode, Settings › Bluetooth › Other devices › pair. No Bluetooth page: no adapter (a USB one adds it).
-- Sound: the volume icon on the taskbar; Settings › Volume Controls › Output (speakers, or HDMI for a TV).
+- Sound: the volume icon on the taskbar; Settings › Volume Controls › Output (speakers, HDMI).
 - Pin an app: right-click its icon › Pin to taskbar.
 - Updates: Settings › Update and recovery: Download, Restart now; Roll back system… for the previous version.
 - Won't start: the boot menu's Recovery mode (safe settings), or a Rudolf OS USB stick (Settings › Update and recovery › Make a Rudolf OS USB stick, on another Rudolf OS computer).
-- A forgotten password: an administrator resets it in User Settings › Files and administrators › Reset password… (the files open only if shared with administrators). The only administrator's password has no reset and no back door: the files are encrypted with it. A locked home folder opens when its account signs in; another account's files only with its owner's leave.
+- A forgotten password: an administrator resets it in User Settings › Files and administrators › Reset password… (the files open only if shared with administrators). The only administrator's password has no reset: the files are encrypted with it. A locked home folder opens when its account signs in; another account's files only with its owner's leave.
 - A file that won't open: right-click it › Open with, or an app from the App Store. A deleted file: File Explorer › Trash › Restore. A USB stick: File Explorer › Drives (or another USB port). A phone's photos: plug it in by USB, File Explorer › Phones.
 - A shared folder on another computer: File Explorer › Network, or \\\\PC\\share in its address bar. Sharing a folder: right-click it › Properties › Sharing.
 - Games: Emu's Add games… (it unpacks a ZIP), or File Explorer › Games (Emu library).
