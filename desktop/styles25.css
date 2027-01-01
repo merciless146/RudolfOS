@@ -473,6 +473,10 @@ body.emu-borderless #bar{display:none!important}
 .pp-ov .pp-band{position:absolute;border:1px dashed #2563eb;background:rgba(37,99,235,.08);pointer-events:none}
 .pp-o.editing{z-index:50}.pp-o.editing .pp-tx{overflow:visible}.pp-o.editing .pp-ti{cursor:text;min-height:1em}
 .pp-nbar{height:92px;flex:none;border-top:1px solid #d1d5db;display:flex}.pp-notes{flex:1;border:0;resize:none;padding:8px 10px;font:13px Segoe UI,Arial,sans-serif;outline:none;background:#fff;color:#111}
+.pp-th .f b{display:inline;font-size:inherit;font-weight:bolder}   /* 1.6.5: the desktop's icons (.f b) put a bold word of a small slide on a line of its own, unbold */
+.pp-fb .fcnt{flex:1 1 0;min-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wp-fb.pp-fb input.pf-t,.wp-fb.pp-fb input.pf-r{width:112px}.pp-nbar{position:relative}.pp-fm{position:absolute;inset:0;pointer-events:none}.pp-ov.editing~.pp-fm{display:none}   /* 1.6.5 (ppfind165.js): what Find found */
+.pp-fm i{position:absolute;background:rgba(255,213,0,.42);border-radius:2px;box-sizing:border-box}.pp-fm i.cur{background:rgba(255,140,0,.5);outline:2px solid #c2410c}
+.pp-fnm{position:absolute;left:0;top:0;box-sizing:border-box;overflow:hidden;padding:8px 10px;font:13px Segoe UI,Arial,sans-serif;white-space:pre-wrap;overflow-wrap:break-word;color:transparent;pointer-events:none}.pp-fnm mark{color:transparent;background:rgba(255,213,0,.42)}.pp-fnm mark.cur{background:rgba(255,140,0,.5);outline:2px solid #c2410c}
 .pp-sorter{flex:1;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:16px;padding:16px;background:#e5e7eb;outline:none}
 .pp-th.big{flex-direction:column;align-items:center;gap:4px}.pp-th.big .n{width:auto}
 .ppro .wp-tb .pp-play{background:#2563eb;color:#fff;padding:0 10px}.ppro .wp-tb .pp-play:hover{background:#1d4ed8}

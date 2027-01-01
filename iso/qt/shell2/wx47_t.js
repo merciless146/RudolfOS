@@ -23,11 +23,11 @@ const GEO = {
   // ---------- fonts ----------
   await q("S.ff='Tahoma';personalize('text');1"); await wait(1500);
   const opts = await q("[...document.querySelectorAll('#ff option')].map(o=>[o.value,o.textContent,o.selected])");
-  ok('1. Display Properties offers 10 fonts, all fonts Rudolf OS has, named as they are', opts.length == 10 && !opts.some(o => /^(Tahoma|Verdana|Georgia|Trebuchet MS|Comic Sans MS|Lucida Console)$/.test(o[0])), opts);
+  ok('1. Display Properties offers 11 fonts, all fonts Rudolf OS has, named as they are', opts.length == 11 && !opts.some(o => /^(Tahoma|Verdana|Georgia|Trebuchet MS|Comic Sans MS|Lucida Console)$/.test(o[0])), opts);
   ok('2. a font saved by an older version (Tahoma) shows as its stand-in, DejaVu Sans (what it always looked like)', (opts.find(o => o[2]) || [])[0] == 'DejaVu Sans', opts.find(o => o[2]));
   const w = await q(`(async()=>{await document.fonts.ready;const out={};for(const [n] of uiFonts()){const s=document.createElement('span');s.style.cssText='position:absolute;white-space:nowrap;font-size:40px;font-family:'+uiFontStack(n);s.textContent='The quick brown fox jumps 0123 Wg';document.body.appendChild(s);await document.fonts.load('40px '+JSON.stringify(n));out[n]=Math.round(s.getBoundingClientRect().width*10)/10;s.remove()}return out})()`);
   console.log('   widths:', JSON.stringify(w));
-  const vals = Object.values(w); ok('3. every choice looks different (10 different text widths)', new Set(vals).size == vals.length, w);
+  const vals = Object.values(w); ok('3. every choice looks different (11 different text widths)', new Set(vals).size == vals.length, w);
   ok('4. the built-in fonts are loaded (Gelasio, Fira Sans, Comic Neue)', await q("Promise.all(['Gelasio','Fira Sans','Comic Neue'].map(f=>document.fonts.load('16px \"'+f+'\"').then(l=>l.length>0))).then(a=>a.every(Boolean))"));
   await p.selectOption('#ff', 'Comic Neue'); await wait(300); await p.click('text=Apply'); await wait(500); await p.click('text=Confirm'); await wait(800);
   const ff = await q("[S.ff,document.getElementById('desk').style.fontFamily||document.body.style.fontFamily]");

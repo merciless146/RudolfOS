@@ -2830,7 +2830,7 @@ static void ui_family(const char *ff)
 	static const char *const ALT[][2] = {{"DejaVu Sans", "Verdana"}, {"DejaVu Sans Condensed", "Tahoma"}, {"Liberation Sans", "Arial"}, {"Fira Sans", "Trebuchet MS"}, {"Liberation Serif", "Times New Roman"},
 		{"Gelasio", "Georgia"}, {"DejaVu Serif", "Georgia"}, {"Comic Neue", "Comic Sans MS"}, {"Liberation Mono", "Courier New"}, {"DejaVu Sans Mono", "Lucida Console"}};
 	static const char *const OK[] = {"DejaVu Sans", "DejaVu Sans Condensed", "DejaVu Serif", "Liberation Sans", "Liberation Serif", "Fira Sans", "Gelasio", "Comic Neue", "Atkinson Hyperlegible",
-		"OpenDyslexic", "Liberation Mono", "DejaVu Sans Mono", NULL};
+		"OpenDyslexic", "Liberation Mono", "DejaVu Sans Mono", "Runik", NULL};
 	const char *n = ff && *ff ? ff : "DejaVu Sans";
 	for (unsigned i = 0; i < G_N_ELEMENTS(OLD); i++) if (!strcmp(OLD[i][0], n)) n = OLD[i][1];
 	int ok = 0; for (int i = 0; OK[i]; i++) if (!strcmp(OK[i], n)) ok = 1; if (!ok) n = "DejaVu Sans";
