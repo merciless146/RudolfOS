@@ -22,6 +22,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <fontconfig/fontconfig.h>
+#include <hb.h>
 #include "rudolf-ui.h"
 #include "wtint.h"
 
@@ -690,7 +691,7 @@ static Menu *MENU;
 static double text_h(cairo_t *cr, const char *t, double px, int wt)
 {
 	const double own = line_h(px, wt); const char *c = t; while (*c && (guchar)*c < 0x80) c++; if (!*c) return own;
-	PangoLayout *l = rui_layout(cr, t, px, wt); pango_layout_set_single_paragraph_mode(l, TRUE); double a = 0, d = 0; for (GSList *r = pango_layout_get_line_readonly(l, 0)->runs; r; r = r->next) { PangoFontMetrics *m = pango_font_get_metrics(((PangoGlyphItem *)r->data)->item->analysis.font, NULL); a = fmax(a, round(pango_font_metrics_get_ascent(m) / (double)PANGO_SCALE)); d = fmax(d, round(pango_font_metrics_get_descent(m) / (double)PANGO_SCALE)); pango_font_metrics_unref(m); }
+	PangoLayout *l = rui_layout(cr, t, px, wt); pango_layout_set_single_paragraph_mode(l, TRUE); double a = 0, d = 0; for (GSList *r = pango_layout_get_line_readonly(l, 0)->runs; r; r = r->next) { hb_font_extents_t e = { 0 }; hb_font_get_h_extents(pango_font_get_hb_font(((PangoGlyphItem *)r->data)->item->analysis.font), &e); const int gap = lround(e.line_gap / (double)PANGO_SCALE); a = fmax(a, lround(e.ascender / (double)PANGO_SCALE) + gap / 2); d = fmax(d, lround(-e.descender / (double)PANGO_SCALE) + gap - gap / 2); }   /* (the font's own line gap shared above and below) */
 	g_object_unref(l); return fmax(own, (a + d) / RUI.z);
 }
 static double mi_h(const Menu *m, int i) { const RuiPage *p = PG(); return m->it[i].sep ? p->hr_m[0] + p->hr_bw[0] + p->hr_m[2] : p->cmi_pad[0] + m->lh[i] + p->cmi_pad[2]; }
