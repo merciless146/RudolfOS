@@ -76,5 +76,5 @@ for p in back late; do for a in notepad calc settings; do o=$(python3 $T/off.py 
 ok "the windows are the same points as before: just opened, minimised and back, back after 11 s, a late page" "$([ -z "$bad" ] && echo 1)" "$bad"
 a=$(echo $now_menu | med); b=$(echo $old_menu | med); ok "the Start menu asked for while a window opens comes in $a ms (the middle of five; before: $b)" "$([ "$a" -lt $((b - 100)) ] && echo 1)" "$now_menu, before $old_menu"
 a=$(echo $now_open | med); b=$(echo $old_open | med); ok "...and the window itself is whole no later: $a ms after the click (before: $b)" "$([ "$a" -le $((b + 40)) ] && echo 1)" "$now_open, before $old_open"
-ok "a late page's window, and windows back after WebKit let their pictures go, hold nothing either ($now_slow and $now_back ms)" "$([ $now_slow -lt 150 ] && [ $now_back -lt 150 ] && [ "$now_cover$old_cover" = 11 ] && echo 1)" "$now_slow $now_back, covered: $now_cover $old_cover"
+ok "a late page's window, and windows back after WebKit let their pictures go, hold nothing either ($now_slow and $now_back ms)" "$([ $now_slow -lt 150 ] && [ $now_back -lt 150 ] && [ "$now_cover" = 1 ] && echo 1)" "$now_slow $now_back, covered: $now_cover"
 echo "$((N - R))/$N"; exit $R

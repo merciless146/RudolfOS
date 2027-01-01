@@ -66,8 +66,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
-- **A window that opens no longer holds the Native desktop for half a second** (1.6.5 Part 6, item 3; task LC). On a computer that draws without a graphics card (no usable driver, a virtual machine, the safe graphics mode) each app that opened in a
-  window of the page's stopped every key, click and drag of the whole desktop for 500 ms: WebKit's view was drawn while its window was still out of sight, had no picture yet, and waited for one from a page that does not answer while it loads.
+- **A window that opens no longer holds the Native desktop for half a second** (1.6.5 Part 6, item 3; task LC). On a computer that draws without a graphics card (no usable driver, a virtual machine, the safe graphics mode) an app that opened in a
+  window of the page's mostly stopped every key, click and drag of the whole desktop for 500 ms: WebKit's view was drawn while its window was still out of sight, had no picture yet, and waited for one from a page that does not answer while it loads.
   A window that is out of sight or under its cover is not drawn now (`view_unseen` in rudolf-native.c). And the small document that sends an app's window on to the apps' page is no longer taken for the app's page (`__oaGo`, oapage61.py), for which
   the window came too soon, empty and at the wrong size. With a graphics card nothing changes: no such hold was seen there. The Start menu asked for while an app opens comes in 35 ms instead of 421, Notepad's window is whole after 436 ms instead of 873; its points are the same.
   `firstpic165_t.sh`; the numbers are in docs/latency-1.6.5.md. Mended with it: again165_t.sh no longer fails for one moment in which the machine itself was held up.
