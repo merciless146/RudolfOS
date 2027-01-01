@@ -206,10 +206,12 @@ xdotool mousemove $((X+FW-2)) $((Y+FH-2)) mousedown 1; for k in 1 2 3 4; do xdot
 # so 400 x 300 dragged by 80 x 60 is 482 x 362, as on Standard; maximised, the page's .mx: #desk's width less 6 px)
 ok "35. dragging the bottom-right corner resizes it" "$([ "$(cv $ID 6)" = 482 ] && [ "$(cv $ID 7)" = 362 ] && echo 1)" "$(cl $ID)"
 W=$(cv $ID 6); FW=$((W+2)); lpw $ID & LW=$!; click $((X+FW-48)) $((Y+18)); wait $LW
-ok "36b. (Part 17) maximise: the frame drawn first at its old size (lp max), then resized once" "$(awk -v id=$ID '/^lp max /{m=1} /^client /{if(m&&$6==482)o=1} /^---/{m=0} END{print o+0}' $T/lpw | grep -q 1 && [ "$(grep -c "^lp " $D/state)" = 0 ] && echo 1)" "$(grep '^lp\|^client' $T/lpw | sort | uniq -c | head)"
+# (1.6.5 Part 11: while the desktop's compositor draws the transitions the window has its new size from their beginning, and what is seen of the old one is its last picture; comp165lp_t.sh 4 looks at the screen)
+OS=482; NS=1274; grep -q '^compositor 1 ok' $D/state && { OS=1274; NS=482; }
+ok "36b. (Part 17) maximise: the frame drawn first at its old size (lp max), then resized once" "$(awk -v id=$ID '/^lp max /{m=1} /^client /{if(m&&$6==o1)o=1} /^---/{m=0} END{print o+0}' o1=$OS $T/lpw | grep -q 1 && [ "$(grep -c "^lp " $D/state)" = 0 ] && echo 1)" "$(grep '^lp\|^client' $T/lpw | sort | uniq -c | head)"
 ok "36. maximise: the whole screen above the taskbar" "$([ "$(flag $ID max)" = 1 ] && [ "$(cv $ID 4) $(cv $ID 5) $(cv $ID 6) $(cv $ID 7)" = "0 0 1274 718" ] && echo 1)" "$(cl $ID)"
 lpw $ID & LW=$!; xdotool mousemove 300 15 click --repeat 2 --delay 80 1; wait $LW
-ok "36c. (Part 17) restore: maximized while the frame gathers (lp res), its own size after" "$(awk '/^lp res /{m=1} /^client /{if(m&&$6==1274)o=1} /^---/{m=0} END{print o+0}' $T/lpw | grep -q 1 && echo 1)" "$(grep '^lp\|^client' $T/lpw | sort | uniq -c | head)"
+ok "36c. (Part 17) restore: maximized while the frame gathers (lp res), its own size after" "$(awk '/^lp res /{m=1} /^client /{if(m&&$6==o1)o=1} /^---/{m=0} END{print o+0}' o1=$NS $T/lpw | grep -q 1 && echo 1)" "$(grep '^lp\|^client' $T/lpw | sort | uniq -c | head)"
 ok "37. a double-click on the title bar: back to its size and place" "$([ "$(flag $ID max)" = 0 ] && [ "$(cv $ID 4) $(cv $ID 6)" = "$X 482" ] && echo 1)" "$(cl $ID)"
 lpw $ID & LW=$!; click $((X+FW-75)) $((Y+18)); wait $LW
 ok "38b. (Part 17) minimise: minimized at once (min=1) while the point drops into its button (lp min)" "$(awk '/^lp min /{m=1} /^client /{if(m&&/ min=1 /)o=1} /^---/{m=0} END{print o+0}' $T/lpw | grep -q 1 && echo 1)" "$(grep '^lp\|^client' $T/lpw | sort | uniq -c | head)"

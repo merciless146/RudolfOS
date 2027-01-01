@@ -21,6 +21,8 @@ graphics driver in it, ends only the drawing. Sections 2, 9, 12, 13, 16 and 18 s
 
 **Changed 2026-12-31, with Fade and Zoom (pull request 7, its first part):** sections 14, 15, 17 and 18 say what is built, section 28 how, and what was measured.
 
+**Changed 2027-01-01, with LitePoint and Reveal (pull request 7, its second part):** sections 14, 15, 17 and 21 say what is built, section 29 how, and what was measured.
+
 **In one paragraph.** `iso/sys/native-comp.inc`, included by rudolf-native, runs **in a process of its own with a connection of its own to the X
 server** (forked by `compguard.h`, task CS's). It has the X server keep every top-level window's picture off the screen, and puts the screen together from them on Composite's overlay
 window: only where something changed that can be seen, at most once a refresh, and nothing at all when nothing changes. A full-screen window is left
@@ -206,7 +208,7 @@ Unchanged. The second connection is made by the same program in its second proce
 chosen again (CS).
 
 ## 14. What each of today's copies becomes
-Each stays as it is while the compositor is off or gone. `comp_pop()` chooses, each time before a pop-up is shown. **Built: the first two rows (23), the windows' shadows (24), the overview and the preview's pictures (25), the magnifier (26)**, and beside them Fade and Zoom, which no copy did (28); LitePoint's lights and Reveal are not yet.
+Each stays as it is while the compositor is off or gone. `comp_pop()` chooses, each time before a pop-up is shown. **Built: the first two rows (23), the windows' shadows (24), the overview and the preview's pictures (25), the magnifier (26)**, **LitePoint's lights and Reveal (29)**, and beside them Fade and Zoom, which no copy did (28). Not yet: the alert's four strips.
 
 | Today | With the compositor |
 |---|---|
@@ -220,7 +222,7 @@ Each stays as it is while the compositor is off or gone. `comp_pop()` chooses, e
 | `comp_ref`, `xc_ok`'s automatic redirection | for the compositor being off only |
 
 ## 15. What Fade, Zoom and shadows need
-**Built for Fade and Zoom (28), as this section says**, but for one thing: a window that is maximized or restored is given its new size when the transition begins, not in its middle.
+**Built for Fade and Zoom (28), and for LitePoint and Reveal (29), as this section says**, but for one thing: a window that is maximized or restored is given its new size when the transition begins, not in its middle.
 
 - **A window drawn other than it is:** each has, for the painter, a part to show, a size and point to grow from, an opacity. `tr_scene` (`litepoint.h`) gives them from the same numbers as `fadeSceneRaw` and `zoomSceneRaw` in `litepoint60.js` (opacity `op`, scale `zoom`, point `at`), asked by the painter at each frame's own time. So a transition is no longer drawn by a 16 ms timer on the shell's thread (`lp_tick`) and does not stop when a page loads.
 - **A window that has gone** (closing, minimizing) or changed size (maximizing cross-fades the old and the new): its last picture held until the transition ends. `lp_gone` and `lp_min` already come before the frame is unmapped or destroyed: the painter names the picture there. **Held at most the transition's length and 500 ms in any case, let go at once by a lock,** in the X server only.
@@ -255,7 +257,7 @@ Each fit for a release with the compositor off, and **with it off measured to be
 4. **OpenGL** (EGL on this thread, the windows' pictures as textures), for the drivers on a list, else and under `RUDOLF_NO_GL` as in 2. Only if it gains on the owner's computers: with two or three buffers of its own, 8 to 16 MB more, it is near the budget. *Tests:* 2's and 3's with Mesa's software driver; a lost context; a driver not on the list.
 5. **The copies replaced** (14), one kind a pull request: pop-ups and toasts (**built**, `comp165-popups`, `comp165pop_t.sh`, 14 checks; 23); shadows (**built**, `comp165-shadows`, `comp165shadow_t.sh`, 16 checks; 24); the overview and preview (**built**, `comp165-overview`, `comp165ov_t.sh`, 18 checks; 25); the magnifier (**built**, `comp165-magnifier`, `comp165mag_t.sh`, 17 checks; 26). *Tests:* `same_t.sh`'s cases for each; what is behind moving under an open menu; two menus one after the other without a wrong picture between.
 6. **Frames of 32 bits, and whether to say that a compositor is here** (11). **Built** (`comp165-deep`, `comp165deep_t.sh`, 14 checks; 27): the frames; it is not said. *Tests:* one picture and not two, the same screen as without, full screen, the lock, memory with five such windows, GTK 3, GTK 4 and Chromium themselves; `csd161`, `oracle_native`.
-7. **Fade, Zoom, the lights** (15). **The first part built** (`comp165-fade`, `comp165tr_t.sh`, 16 checks; 28): Fade and Zoom of windows and menus. The second: LitePoint's lights and Reveal, with a window's last picture held while its page draws the new size (leaving full screen: 23), against Chromium's pictures; `trans163_t.js` N2 and N3 made to count again in `comp165-check.yml` (21); what Settings says of Fade and Zoom is "with the desktop's compositor" since the first part.
+7. **Fade, Zoom, the lights** (15). **The first part built** (`comp165-fade`, `comp165tr_t.sh`, 16 checks; 28): Fade and Zoom of windows and menus. **The second part built** (`comp165-lights`, `comp165lp_t.sh`, 16 checks; 29): LitePoint's lights and Reveal, against Chromium's pictures; `trans163_t.js` N2 and N3 count again in `comp165-check.yml` (21). The third: a window's last picture held while its page draws the new size (leaving full screen: 23), and the alert's strips (14), and a pop-up's while the next one is late (29). What Settings says of Fade and Zoom is "with the desktop's compositor" since the first part.
 8. **On by default:** a pull request of its own, last, for the owner after trying it.
 
 Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) after 3.
@@ -282,6 +284,7 @@ Task CS's switch and its row in Settings go beside 2 and 3; Part 6 item 2 (LC) a
 19. **Nothing is seen through a program's own window** (27), a terminal's with a see-through background neither: as without the compositor, and as in Chromium mode, it is dark there. The other way: the desktop shows through it, at the cost of painting what is behind.
 20. **Zoom's letters are the picture's, made smaller** (28), not drawn anew at each size as Chromium does: for some moments of a menu's 160 ms, 2 to 4.6 % of its points differ from Chromium's by more than the comparison allows. The other way: the desktop draws its menus again for each picture, 10 times in 160 ms, and a page held up holds them up.
 21. **From the start menu, Zoom grows a window out of the desktop's top left corner** (28), as Chromium mode does: there the menu is hidden before the page asks where the item is. It looks like a fault of the page's; were it mended there, one line here follows (`menu_click`).
+22. **LitePoint's light ends at the taskbar** (29), as in Chromium mode, where its layer is the desktop beside the taskbar: the point of a window that is minimized is not seen on the taskbar any more, and the button lights up. Without the compositor it goes on into the button. The other way: one line (`lp_desk`).
 
 ## 19. Found on main on the way
 Reading and measuring the lock screen for this showed a few things to mend on the native desktop as it is, with no compositor in it. **Mended by pull request 1** (`comp165-lock`), in `rudolf-native.c` alone; the numbers are from Xvfb, Xorg's dummy driver and the stand-in rudolfd:
@@ -328,7 +331,7 @@ Xvfb, 1920x1080, two processors, no graphics card; `comp165_t.sh` unless said ot
   `same_t`: a quarter of it whole (85 of 89) and 35 cases picked from the rest; each that failed fails without it too, or passed when run again: `toast-btn` is a race in the test itself (both desktops ask for the one event; without the compositor it failed 3 times of 3), and spoils the cases after it.
   Freebuff's `comppics165_t.js` (a2, a3, c): shadows and see-through at rest, Print Screen and the lock screen pass; what is to follow behind an open menu, and two pop-ups one after the other, still fail as they do today: they wait for pull request 5. Full screen was not reached here (no video codec).
 - **Transitions are a little less even with it, now and then** (`trans163_t.js`: 5/5 here every time, but N3 failed once on GitHub). The desktop's timer steps a transition every 16 ms and the compositor paints every 16.7, so sometimes two steps come in one picture: the biggest change in one picture was
-  0.51 of the window's box at most in four runs here (0.44 without it) and 0.67 on GitHub, where the test allows 0.6. Pull request 7, in which the compositor draws them at each picture's own time, ends it; until then `comp165-check.yml` reports N2 and N3 without failing for them. The limit is not changed, and the program as it ships is held to it as before (`trans163-check.yml`).
+  0.51 of the window's box at most in four runs here (0.44 without it) and 0.67 on GitHub, where the test allows 0.6. Since pull request 7's second part the compositor draws them at each picture's own time, and N2 and N3 count in `comp165-check.yml` as everywhere (until then it only reported them). The limit is not changed, and the program as it ships is held to it as before (`trans163-check.yml`).
 - **The lock:** `lock165_t.sh` 21/21 with no window seen for even one look (without a compositor a menu's kind of window is there for 3 to 4 ms).
 - **AddressSanitizer:** `comp165_t.sh` through a build with it: nothing reported.
 - **Not done here:** QEMU with a release's own X server (pull request 3), a graphics card (20).
@@ -380,7 +383,7 @@ Xvfb, 1920x1080, two processors, no graphics card; medians, `latprobe.c`, twice 
 - **The same look:** no point differs by more than 3 of 255 between the two ways in any of the eight kinds tried; a dialog's shadow by up to 4, since it is laid in eight faint layers over a dimmed screen, all rounded the same way (the shadows are drawn anew in the next part).
 - **Against Chromium** (`comppics165_t.js`, COMP165=1, 1920x1080): what is behind a menu, the Start menu, a pop-up and a notification after it was moved: 0.03, 0.75, 0.33 and 0.89 % (a menu 31 % and a pop-up 12 % before); volume, network, calendar one after the other, and two menus: every frame right. The limit is 2 %.
 - **With `COMP_CORE` 1 and off,** against main: the same requests to the X server for each kind of pop-up opened and closed (a menu 350, the Start menu 462, Power 351, a dialog 486 and 232), 184 or 185 in 20 idle seconds, as many threads, woken as often.
-- **Open, pull request 7's (main's compositor the same):** when a video leaves full screen, the desktop is back at once and the window shows its old picture for 6 to 9 refreshes, until its page has drawn; without the compositor for one. So `comppics165_t.js` c/fullscreen is not demanded with it on yet.
+- **Open, pull request 7's third part (main's compositor the same):** when a video leaves full screen, the desktop is back at once and the window shows its old picture for 6 to 9 refreshes, until its page has drawn; without the compositor for one. So `comppics165_t.js` c/fullscreen is not demanded with it on yet.
 - **Found on main on the way, not mended here:** with a right-click menu or a pop-up of the taskbar open, Super+L does not lock the native desktop: the menu closes, the pop-up stays, and the screen is not locked.
 
 ## 24. The shadows and round corners as they were built (2026-12-29)
@@ -544,4 +547,43 @@ Xvfb, two processors, no graphics card, a window of 1700x900 minimized and broug
   comp165 27/27, comp165full 19/19, comp165pop 14/14, comp165shadow 16/16, comp165ov 18/18, comp165mag 18/18, comp165deep 14/14, lock165 23/23, late165 12/12, native_compsw165 24/24. `comp165tr_t.sh` 16/16, also through AddressSanitizer: nothing reported. With seven guards taken out (`comp165_out.sh 9`) those of its checks fail that must.
 - **Two monitors:** a window on the second one closes into its own middle, and comes back from maximized to where it was. (Without the compositor too, LitePoint's frame is drawn there now and no more on the first one.)
 - **Mended with it, also without the compositor:** eight numbers in `rudolf-native.c` that the renaming of WendigOS from 2.0 to 3.0 had changed from 2.0 to 3.0 on 2026-12-05: the middle of a taskbar button, of LitePoint's points of light and of a radial background, and the blur of text shadows.
+- **Not known** (20): how it looks and what it costs on a graphics card.
+
+## 29. LitePoint and Reveal as they were built (2027-01-01)
+Until now the desktop drew both itself, with the compositor too: the lines and points as up to 72 small windows of its own, moved and shaped every 16 ms, and the part of a window or menu that is seen as X's shape of a program's window, or by drawing the menu again. With the compositor it does none of that now:
+
+- **All four transitions go the same way** (`lp_by`, `comp_runs`): the desktop says what runs and since when, the compositor draws it at each picture's own time. What is new beside 28: the two colours and the brightness, and where the light is seen.
+- **A part of a window or menu** (`cut` in `nc_step`): its picture and its shadow are left out outside of that part, and only what came or went since the last picture is painted. No picture of it is made, so it costs less than Fade and Zoom. X's shape is not touched: no program misses its drawing, and none has to be asked to draw itself again after it (`lp_expose`).
+- **The light** (`nc_paint_lights`) is drawn over everything, as `lpPaint` in `litepoint60.js` does: a line of 4 points at a third of its brightness with one of 1.4 in it, a point's glow fading to its edge, a white middle. With a lower brightness it is see-through as in Chromium mode, and no longer mixed with a dark colour. The colour vision's setting is applied to it.
+  A window's light ends at the taskbar, as the page's layer does (choice 22).
+- **What closes:** with Reveal the last picture, as 28 says; with LitePoint the window or menu is gone at once and only its frame of light folds, as on the page.
+- **Maximizing and restoring:** the program gets its new size at the beginning, as in 28.
+- **Locked:** no light and no part of a window (`nc_step`, `nc_paint_lights`), and nothing of either is kept.
+- **The start menu's light over a full-screen window:** that one is painted for so long, and drawn straight again after it (`nc_lit`).
+- **While the lines stand still** there is nothing to paint for a picture or two, so no picture's event comes either: it is looked at again a refresh later.
+
+| Against Chromium's pictures (`comppics165_t.js`, `COMP165_SUITES=lp,reveal`, 1920x1080), 140 moments; the limit is 2 % | light | dark |
+|---|---|---|
+| over the limit | 1: the pop-up's light at 75 %, 2.01 % | the same one, 2.00 % |
+| largest of the others | 1.56 % | 1.45 % |
+
+That one is the test's own: Chromium's pop-up grows by a line while the test holds it still, so its light lies a line lower than its edge (28 says it of Zoom). `comp165-check.yml` names it and fails for every other.
+
+Xvfb, two processors, no graphics card, a window of 1700x900 minimized and brought back ten times, for each of the 20 movements, three to six times, in ms of a processor:
+
+| | the X server | the desktop | the compositor |
+|---|---|---|---|
+| LitePoint with the compositor, before | 28 to 29 | 21 to 22 | 4 to 5 |
+| **now** | **23 to 24** | **13 to 15** | **4** |
+| Reveal with the compositor, before | 33 to 34 | 23 to 25 | 2 to 3 |
+| **now** | **19 to 20** | **12 to 13** | **2 to 3** |
+| LitePoint without the compositor | 22 | 28 to 29 | |
+
+- **Even:** `trans163_t.js`, three runs: the biggest change in one picture 0.45 of the window's box at most (0.48 before), 14 to 16 pictures a movement; the desktop's own time in drawing them 0 ms instead of 1 to 20.
+- **Off** (`COMP_CORE` 1, as it ships), against main, two starts each with the X server's requests counted: 184 in 20 idle seconds both; a window opened 958 to 1049 (main) and 947 to 1037, minimized and back 1614 to 1835 and 1621 to 1839 (as many as LitePoint's timer comes to), closed 790 to 832 and 789 to 849, the start menu 1748 to 2116 and 1746 to 1963; 17 threads and as much memory both.
+- **The desktop's own tests with it on:** titlebeh 16/16, wsbeh 11/11, trans163 5/5 (in one run of four its check 4 did not hold: the recording had four pictures alike one after the other, three are allowed), savbeh 7/7, toastbeh 9/9, flybeh 23/23, keybeh 21/21, csd161 64/64, native59 81/81 (its 36b and 36c expect the new size from the beginning while the compositor draws), same_t 24/25
+  (the 25th, a moving video, fails on main too where this was tried: no video plays there), comp165 27/27, comp165full 19/19, comp165pop 14/14, comp165shadow 16/16, comp165ov 18/18, comp165mag 18/18, comp165deep 13/13 (Chromium itself not tried), comp165tr 16/16, lock165 23/23, late165 12/12, native_compsw165 24/24. `comp165lp_t.sh` 16/16, also through AddressSanitizer: nothing reported. With six guards taken out (`comp165_out.sh` 10) those of its checks fail that must.
+- **Open: the gap between two pop-ups on a busy computer** (23), on main too (GitHub's runner, 30 and 31 December; once more on 2027-01-01 with this: `late 1`, `a3/menus-two`). Not seen here in 16 tries on main and 16 with this, both processors kept busy, nor in 6 with four busy programs. Measured in those 6, from the press to the new menu drawn: mostly under 120 ms, now and then 175 to 232, where 150 are waited for (twice that while presses follow one another).
+  No one thing holds the desktop: its own work and each answer of the X server take their turn of a busy processor. So a longer wait would only move the limit. Proposed for the third part of pull request 7: when the time is up, the pop-up that has gone stays as its last picture, as a closing one does with Fade (`nc_keep`), and everything else goes on.
+- **Two checks that were red on GitHub since 28, both the tests' own:** a guard that `comp165_out.sh` 1 takes out had moved; and 12 of `comp165tr_t.sh`, the lock in the middle of a transition, did not notice what it guards against: it began to look only when the window's own place had been black, and what was taken out together with the guard left a black window. It looks at a place beside the window first now, locks at more moments, and the guard is taken out by itself (19). Shown so: without the guard the window's last picture is there for 15 ms after the lock; with it never.
 - **Not known** (20): how it looks and what it costs on a graphics card.
