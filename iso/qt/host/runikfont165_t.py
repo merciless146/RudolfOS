@@ -18,5 +18,5 @@ for st in ('Regular', 'Bold'):
     hh, o = t['hhea'], t['OS/2']; lo = min(g[x].yMin for x in t.getGlyphOrder() if g[x].numberOfContours); hi = max(g[x].yMax for x in t.getGlyphOrder() if g[x].numberOfContours)
     ok(f'{st}: nothing is cut off above or below a line', hi <= o.usWinAscent and -lo <= o.usWinDescent, (lo, hi)); ok(f'{st}: the name Runik, its weight, embedding allowed', t['name'].getDebugName(1) == 'Runik' and o.usWeightClass == (700 if st == 'Bold' else 400) and o.fsType == 0)
     ok(f'{st}: the page\'s file is the same font', w.getBestCmap() == cm and all(w['hmtx'][x] == hm[x] for x in t.getGlyphOrder()))
-ok('the exception for documents is in its licence', 'does not by itself cause the resulting document to be covered' in ' '.join(open(R+'/LICENSE.txt').read().split()))
+lic = ' '.join(open(R+'/OFL.txt').read().split()); ok('its licence, the SIL Open Font License 1.1, is beside it and named in both files', 'SIL OPEN FONT LICENSE Version 1.1' in lic and 'does not apply to any document created using the' in lic and all('SIL Open Font License, Version 1.1' in TTFont(f'{R}/Runik-{s}.ttf')['name'].getDebugName(13) for s in ('Regular', 'Bold')))
 print(f'{n-f}/{n} passed'); sys.exit(bool(f))

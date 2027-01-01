@@ -9,7 +9,7 @@ drawing does not have (accents, punctuation, signs) is made from the same stroke
 
 The units: 1000 to the em; capitals and figures 700 high, small letters 480, below the line 220. A skeleton is given for the regular pen
 (42 to 658 is baseline to capital height, 42 to 438 to the small letters' height); figures are all as wide as each other, for columns.
-Copyright (C) 2026 the Rudolf OS authors. GPL-2.0-or-later with the font exception (libs/runik/LICENSE.txt)."""
+Copyright 2026 The Runik Project Authors. SIL Open Font License 1.1 (libs/runik/OFL.txt)."""
 import os, sys, unicodedata
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
@@ -378,10 +378,11 @@ def build(wt):
     fb.setupGlyphOrder(['.notdef']+list(names.values())); fb.setupCharacterMap(cmap); fb.setupGlyf(glyphs)
     fb.setupHorizontalMetrics({n: (w, glyphs[n].xMin if glyphs[n].numberOfContours else 0) for n, w in width.items()})
     fb.setupHorizontalHeader(ascent=940, descent=-260, lineGap=0)
-    fb.setupNameTable({'copyright': 'Copyright (C) 2026 the Rudolf OS authors', 'familyName': 'Runik', 'styleName': wt, 'uniqueFontIdentifier': '1.000;RDLF;Runik-'+wt,
+    fb.setupNameTable({'copyright': 'Copyright 2026 The Runik Project Authors (https://github.com/merciless146/RudolfOS)', 'familyName': 'Runik', 'styleName': wt, 'uniqueFontIdentifier': '1.000;RDLF;Runik-'+wt,
         'fullName': 'Runik'+(' Bold' if bold else ''), 'version': 'Version 1.000', 'psName': 'Runik-'+wt,
         'description': "Rudolf OS's own typeface, after the owner's handwritten alphabet of 2026-12-31: straight strokes, chisel-cut ends.",
-        'licenseDescription': 'GPL-2.0-or-later with the font exception: a document that uses or embeds this font is not covered by the GPL for that reason.'})
+        'licenseDescription': 'This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org',
+        'licenseInfoURL': 'https://openfontlicense.org'})
     fb.setupOS2(version=4, sTypoAscender=940, sTypoDescender=-260, sTypoLineGap=0, usWinAscent=1000, usWinDescent=280, sxHeight=480, sCapHeight=700,
         usWeightClass=700 if bold else 400, fsType=0, achVendID='RDLF', fsSelection=(0x20 if bold else 0x40) | 0x80, yStrikeoutPosition=290, yStrikeoutSize=70)
     fb.setupPost(underlinePosition=-130, underlineThickness=70)

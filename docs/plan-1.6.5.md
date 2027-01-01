@@ -2626,6 +2626,7 @@ All three engines. *Built 2026-12-31 (`runik165`): items 1 to 4.*
 2. **Changed so that text can be read:** all strokes one pen (the drawing's k and w were heavier); S stands on the line; u's right stroke meets its stem lower (it read as n in a sentence); i's roof is filled (open, it was î). The 9 is the 6 turned round.
 3. **Added:** a bold, accents, punctuation, money and mathematical signs, fractions, arrows; kerning; figures of one width.
 4. **Where it is:** Settings, the three office apps, WordLite, Font Viewer; a font of the system for Native, Lite and every program.
+   Licence: the SIL Open Font License 1.1 (the owner, 2026-12-31: "Other people should be able to use Runik outside of Rudolf."); `libs/runik` is complete by itself (fonts, licence, source, README).
 5. **Later, only at the owner's word:** a true italic (today the apps slant it), a light weight, Greek and Cyrillic, real runes.
 
 ## The order

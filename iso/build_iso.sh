@@ -30,7 +30,7 @@ echo "== licences and sources"
 cp $HERE/../libs/od/OFL.txt $T/LICENSES/OFL_OPENDYSLEXIC.TXT
 # (1.6.2, item 3) the emoji font's licences (Apache-2.0, CC-BY-4.0) and Twemoji's credit line
 cp $HERE/../libs/twemoji/LICENSE.txt $T/LICENSES/TWEMOJI.TXT
-cp $HERE/../libs/runik/LICENSE.txt $T/LICENSES/RUNIK.TXT   # (1.6.5) Rudolf OS's own typeface
+cp $HERE/../libs/runik/OFL.txt $T/LICENSES/OFL_RUNIK.TXT   # (1.6.5) Rudolf OS's own typeface
 cp $HERE/../libs/pdfjs/LICENSE $T/LICENSES/PDFJS_APACHE2.TXT
 # (1.5.2: LibreQuake's licence and credits are inside the rudolf-quake package in RUDOLF/PKG, from the Rudolf OS Library)
 cat src/linux/COPYING src/linux/LICENSES/preferred/GPL-2.0 src/linux/LICENSES/exceptions/Linux-syscall-note > $T/LICENSES/LINUX_GPL2.TXT; cp src/busybox/LICENSE $T/LICENSES/BUSYBOX.TXT
