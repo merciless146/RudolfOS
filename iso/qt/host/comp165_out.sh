@@ -1,17 +1,21 @@
 #!/bin/sh
-# 1.6.5 (docs/plan-1.6.5.md Part 11): comp165_t.sh, comp165full_t.sh, comp165pop_t.sh, comp165shadow_t.sh, comp165ov_t.sh, comp165mag_t.sh, comp165deep_t.sh and comp165tr_t.sh shown to notice: guards of native-comp.inc taken out of a copy of this tree's sources, and the
-# checks that must then fail do. Some copies, so that nothing taken out hides another.   sh comp165_out.sh [1|2|3|4|5|6|7|8|9]   (3: comp165full_t.sh, 4: comp165pop_t.sh, 5: comp165shadow_t.sh, 6: comp165ov_t.sh, 7: comp165mag_t.sh, 8: comp165deep_t.sh, 9: comp165tr_t.sh)   GPL-2.0-or-later.
+# 1.6.5 (docs/plan-1.6.5.md Part 11): comp165_t.sh, comp165full_t.sh, comp165pop_t.sh, comp165shadow_t.sh, comp165ov_t.sh, comp165mag_t.sh, comp165deep_t.sh, comp165tr_t.sh and comp165lp_t.sh shown to notice: guards of native-comp.inc taken out of a copy of this tree's sources, and the
+# checks that must then fail do. Some copies, so that nothing taken out hides another.   sh comp165_out.sh [1|2|3|4|5|6|7|8|9|10]   (3: comp165full_t.sh, 4: comp165pop_t.sh, 5: comp165shadow_t.sh, 6: comp165ov_t.sh, 7: comp165mag_t.sh, 8: comp165deep_t.sh, 9: comp165tr_t.sh, 10: comp165lp_t.sh)   GPL-2.0-or-later.
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/comp165out.XXXXXX) || exit 1; trap 'rm -rf "${T:?}"' EXIT; R=0
 out() {
-	n=$1; shift; t=comp165_t.sh; [ $n -lt 3 ] || t=comp165full_t.sh; [ $n -lt 5 ] || t=comp165pop_t.sh; [ $n -lt 7 ] || t=comp165shadow_t.sh; [ $n -lt 9 ] || t=comp165ov_t.sh; [ $n -lt 11 ] || t=comp165mag_t.sh; [ $n -lt 13 ] || t=comp165deep_t.sh; [ $n -lt 15 ] || t=comp165tr_t.sh; mkdir $T/$n && cp -r $HERE/../../sys $T/$n/ && python3 - $T/$n/sys/native-comp.inc $n <<'PY' || { echo "FAIL $n: a guard is not where it was"; R=1; return; }
+	n=$1; shift; t=comp165_t.sh; [ $n -lt 3 ] || t=comp165full_t.sh; [ $n -lt 5 ] || t=comp165pop_t.sh; [ $n -lt 7 ] || t=comp165shadow_t.sh; [ $n -lt 9 ] || t=comp165ov_t.sh; [ $n -lt 11 ] || t=comp165mag_t.sh; [ $n -lt 13 ] || t=comp165deep_t.sh; [ $n -lt 15 ] || t=comp165tr_t.sh; [ $n -lt 17 ] || t=comp165lp_t.sh; [ $n -lt 19 ] || t=comp165tr_t.sh; mkdir $T/$n && cp -r $HERE/../../sys $T/$n/ && python3 - $T/$n/sys/native-comp.inc $n <<'PY' || { echo "FAIL $n: a guard is not where it was"; R=1; return; }
 import sys
 p, n = sys.argv[1:]; s = open(p).read()
 def out(a, b):
     global s
     if s.count(a) != 1: sys.exit(f'{s.count(a)} times: {a}')
     s = s.replace(a, b)
+def slow():   # (ten times as slow in this copy: that the lock comes in the middle of it is then no chance)
+    q = p.replace('native-comp.inc', 'litepoint.h'); t = open(q).read()
+    if t.count('{ "slow", .65 }') != 1: sys.exit('the speeds are not where they were')
+    open(q, 'w').write(t.replace('{ "slow", .65 }', '{ "slow", .1 }'))
 if n == '1':
-    out('{ if (!NLOCK) return 1; for (int i = 0; i < NLN; i++)', '{ return 1; for (int i = 0; i < NLN; i++)')     # the list, while locked
+    out('{ if (!NLOCK) return 1; if (p->ghost) return 0; for (int i = 0; i < NLN; i++)', '{ return 1; for (int i = 0; i < NLN; i++)')     # the list, while locked
     out('if (e && r && e[8]) {', 'if (0) {')                                                                      # a window's own shape
     out('p->argb ? CAIRO_OPERATOR_OVER : CAIRO_OPERATOR_SOURCE', 'CAIRO_OPERATOR_SOURCE')                         # a see-through window mixed
     out('if (nc_shown(o) && (!o->argb || nc_thumbs(o)))', 'if (0)')                                                                 # nothing painted for what is hidden
@@ -30,7 +34,7 @@ elif n == '7':
     out('if (s) { cairo_region_union(DIRT, s); cairo_region_destroy(s); }', 'if (s) cairo_region_destroy(s);')   # a shadow is not painted away when its window goes
 elif n == '8':
     out('&& nc_whole_win(p) ? k : 0; }', '&& nc_whole_win(p) ? 0 : 0; }')                                         # square corners
-    out('cairo_region_intersect_rectangle(g, &m); return g;', '(void)m; return g;')                              # on the next monitor too
+    out('cairo_region_intersect_rectangle(g, &m); if (p->cut)', '(void)m; if (p->cut)')                              # on the next monitor too
 elif n == '9':
     out('cairo_region_destroy(own); nc_dirt_thumbs(p, g);', 'cairo_region_destroy(own);')                         # what changes in a window is not painted in its small picture
     out('if (!cairo_region_is_empty(g) && (!ok ||', 'if (0 && (!ok ||')                                           # nothing where a window has gone
@@ -53,11 +57,20 @@ elif n == '14':
 elif n == '15':
     out('nc_dirt(p); nc_keep(p); p->map = 0;', 'nc_dirt(p); p->map = 0;')                                         # the last picture of what closes is not kept
     out('else if (end) gone = nc_closes(r) || (r->kind == LP_MIN && !r->back);', 'else if (end) gone = 0;')          # minimized, and seen once more
-    out('LPR[i].su >= TR_FADE) lp_finish(&LPR[i]);', '0) lp_finish(&LPR[i]);')                                     # the compositor's end does not end them
+    out('LPR[i].by) lp_finish(&LPR[i]);', '0) lp_finish(&LPR[i]);')                                     # the compositor's end does not end them
 elif n == '16':
-    out('if (p->ghost) return 0;', 'if (p->ghost) return 1;'); out('const NcRun *r = NLOCK ? NULL : nc_run_of(p);', 'const NcRun *r = nc_run_of(p);')   # while locked too
     out('if (LP_PRE) {', 'if (0) {')                                                                              # a window is seen before its opening begins
     out('XSetWindowBackgroundPixmap(DPY, f, None); if (clip)', 'if (clip)'); out('Client *c = l->data; XSetWindowBackgroundPixmap(DPY, c->frame, None);', 'Client *c = l->data;')   # what a program leaves behind is black
+elif n == '17':
+    out('if (!NLIN || NLOCK) return;', 'if (!NLIN) return;'); out('i < NRN.n && !NLOCK; i++', 'i < NRN.n; i++'); out('const NcRun *r = NLOCK ? NULL : nc_run_of(p);', 'const NcRun *r = nc_run_of(p);')   # its light while locked too
+    out('nc_light_reg(DIRT); NLIN = 0;', 'NLIN = 0;')                                                              # what it lit is not painted over
+    slow()
+elif n == '18':
+    out('cairo_region_xor(a, b); cairo_region_union(DIRT, a);', '')                                              # what comes or goes of a window is not painted
+    out('|| nc_lit(&m)) return 0;', ') return 0;')                                                               # a full-screen window stays drawn straight under its light
+elif n == '19':
+    out('if (p->ghost) return 0;', 'if (p->ghost) return 1;'); out('const NcRun *r = NLOCK ? NULL : nc_run_of(p);', 'const NcRun *r = nc_run_of(p);')   # while locked too (by itself: what 16 leaves behind is black, as the lock is)
+    slow()
 elif n == '4':
     out('nc_let_go(p); NC_REQ(X_COMP, 3, p->id, 1); p->direct = 1;', 'nc_let_go(p); p->direct = 1;')              # left out, and not given back to the X server
     out('if (p->dmg) NC_REQ(X_DMG, 2, p->dmg); p->dmg = 0; p->hurt = 0;', '')                                     # its changes still told
@@ -78,5 +91,6 @@ w=$1; want() { [ -z "$w" ] || [ "$w" = $1 ]; }
 ! want 6 || { out 9 2 4 7 11; out 10 13 14; }
 ! want 7 || { out 11 7 10; out 12 2 3 5 12; }
 ! want 8 || { out 13 2 5 10; out 14 3 4 9; }
-! want 9 || { out 15 4 9; out 16 1 4 12; }
+! want 9 || { out 15 4 9; out 16 1 4; out 19 12; }
+! want 10 || { out 17 5 7 13; out 18 3 4 9 14; }
 exit $R

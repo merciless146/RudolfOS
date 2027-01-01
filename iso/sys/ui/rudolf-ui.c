@@ -123,10 +123,14 @@ int rui_post(const char *path, const char *body, char *err, size_t errn)
 
 /* ------------------------------------------------------------------ the translations (the page's trText) */
 static int lang_i(void) { for (int i = 0; RUI_LANGS[i]; i++) if (!strcmp(RUI_LANGS[i], RUI.lang)) return i + 1; return 0; }
+/* (1.6.5: an app's own words, which the page's later modules bring: asked only for what the page's own tables have not, as the page adds them) */
+static RuiTr TR_MORE; static size_t TR_MORE_N;
+void rui_tr_more(RuiTr t, size_t n) { TR_MORE = t; TR_MORE_N = n; }
+PangoLanguage *rui_language(void) { return !strcmp(RUI.lang, "zh") ? pango_language_from_string("zh-cn") : lang_i() ? pango_language_from_string(RUI.lang) : pango_language_get_default(); }
 static const char *tr_find(const char *en, int li)
 {
-	size_t lo = 0, hi = G_N_ELEMENTS(RUI_TR);
-	while (lo < hi) { size_t m = (lo + hi) / 2; int c = strcmp(RUI_TR[m][0], en); if (!c) return RUI_TR[m][li]; if (c < 0) lo = m + 1; else hi = m; }
+	for (int k = 0; k < 2; k++) { RuiTr t = k ? TR_MORE : RUI_TR; size_t lo = 0, hi = k ? TR_MORE_N : G_N_ELEMENTS(RUI_TR);
+		while (lo < hi) { size_t m = (lo + hi) / 2; int c = strcmp(t[m][0], en); if (!c) return t[m][li]; if (c < 0) lo = m + 1; else hi = m; } }
 	return NULL;
 }
 const char *rui_tr(const char *en)
@@ -275,9 +279,9 @@ PangoLayout *rui_layout(cairo_t *cr, const char *text, double px, int weight)
 {
 	PangoLayout *l = pango_cairo_create_layout(cr); PangoFontDescription *f = pango_font_description_from_string(RUI.family);
 	{ const cairo_font_options_t *so = gdk_screen_get_font_options(gdk_screen_get_default()); if (so) pango_cairo_context_set_font_options(pango_layout_get_context(l), so);
-	  pango_context_set_round_glyph_positions(pango_layout_get_context(l), FALSE); pango_layout_context_changed(l); }
+	  pango_context_set_round_glyph_positions(pango_layout_get_context(l), FALSE); pango_context_set_language(pango_layout_get_context(l), rui_language()); pango_context_set_base_dir(pango_layout_get_context(l), PANGO_DIRECTION_LTR); pango_layout_context_changed(l); }
 	pango_font_description_set_absolute_size(f, px * RUI.z * PANGO_SCALE); pango_font_description_set_weight(f, weight);
-	pango_layout_set_font_description(l, f); pango_font_description_free(f); pango_layout_set_text(l, text ? text : "", -1); return l;
+	pango_layout_set_font_description(l, f); pango_font_description_free(f); pango_layout_set_auto_dir(l, FALSE); pango_layout_set_text(l, text ? text : "", -1); return l;   /* (left to right whatever it begins with, as the page's writing) */
 }
 /* writing in a box (CSS px from the box's corner, its line box centred as CSS centres a line of normal line-height) */
 static double text_w(cairo_t *cr, const char *t, double px, int wt) { PangoLayout *l = rui_layout(cr, t, px, wt); int w, h; pango_layout_get_pixel_size(l, &w, &h); g_object_unref(l); return w / RUI.z; }
@@ -680,11 +684,18 @@ void rui_table_rect(RuiTable *t, long id, GdkRectangle *o)
 }
 
 /* ------------------------------------------------------------------ the right-click menu (the page's cmenu: .ctx.cmenu) */
-typedef struct { GtkWidget *win, *rel; gulong gone; char *title; RuiMenuItem *it; int n, hov; void (*cb)(int, void *); void *d; double w, h; } Menu;
+typedef struct { GtkWidget *win, *rel; gulong gone; char *title; RuiMenuItem *it; int n, hov; void (*cb)(int, void *); void *d; double w, h, *lh, tlh; } Menu;   /* lh, tlh: how tall the writing of each row is, and the heading's (Chinese, Japanese and Korean are taller than the font's own line, and the page's rows with them) */
 static Menu *MENU;
-static double mi_h(const RuiMenuItem *m) { const RuiPage *p = PG(); return m->sep ? p->hr_m[0] + p->hr_bw[0] + p->hr_m[2] : p->cmi_pad[0] + line_h(p->ctx_fs[0], 400) + p->cmi_pad[2]; }
-static double mh_h(void) { const RuiPage *p = PG(); return p->cmh_pad[0] + line_h(p->cmh_fs[0], 600) + p->cmh_pad[2]; }
-static void menu_close(void) { if (!MENU) return; Menu *m = MENU; MENU = NULL; if (m->rel) g_signal_handler_disconnect(m->rel, m->gone); gtk_widget_destroy(m->win); for (int i = 0; i < m->n; i++) { g_free((char *)m->it[i].label); g_free((char *)m->it[i].icon); g_free((char *)m->it[i].key); } g_free(m->it); g_free(m->title); g_free(m); }
+/* (a line with T in it, as Chromium has it: the largest ascent and descent of the fonts it takes, each rounded) */
+static double text_h(cairo_t *cr, const char *t, double px, int wt)
+{
+	const double own = line_h(px, wt); const char *c = t; while (*c && (guchar)*c < 0x80) c++; if (!*c) return own;
+	PangoLayout *l = rui_layout(cr, t, px, wt); pango_layout_set_single_paragraph_mode(l, TRUE); double a = 0, d = 0; for (GSList *r = pango_layout_get_line_readonly(l, 0)->runs; r; r = r->next) { PangoFontMetrics *m = pango_font_get_metrics(((PangoGlyphItem *)r->data)->item->analysis.font, NULL); a = fmax(a, round(pango_font_metrics_get_ascent(m) / (double)PANGO_SCALE)); d = fmax(d, round(pango_font_metrics_get_descent(m) / (double)PANGO_SCALE)); pango_font_metrics_unref(m); }
+	g_object_unref(l); return fmax(own, (a + d) / RUI.z);
+}
+static double mi_h(const Menu *m, int i) { const RuiPage *p = PG(); return m->it[i].sep ? p->hr_m[0] + p->hr_bw[0] + p->hr_m[2] : p->cmi_pad[0] + m->lh[i] + p->cmi_pad[2]; }
+static double mh_h(const Menu *m) { const RuiPage *p = PG(); return p->cmh_pad[0] + m->tlh + p->cmh_pad[2]; }
+static void menu_close(void) { if (!MENU) return; Menu *m = MENU; MENU = NULL; if (m->rel) g_signal_handler_disconnect(m->rel, m->gone); gtk_widget_destroy(m->win); for (int i = 0; i < m->n; i++) { g_free((char *)m->it[i].label); g_free((char *)m->it[i].icon); g_free((char *)m->it[i].key); } g_free(m->it); g_free(m->lh); g_free(m->title); g_free(m); }
 /* (what it was opened from is gone, a page built again under it: the menu goes too, never a choice given to what is no longer there) */
 static void menu_rel_gone(GtkWidget *w, gpointer d) { (void)w; if (MENU == d) menu_close(); }
 static gboolean menu_draw(GtkWidget *w, cairo_t *cr, gpointer d)
@@ -697,13 +708,13 @@ static gboolean menu_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	cairo_restore(cr);
 	GdkRGBA fg; { RuiC c = pcol(p->ctx_fg); fg = (GdkRGBA){ c.r, c.g, c.b, 1 }; }
 	double y = b + p->ctx_pad[0], x = b + p->ctx_pad[3], iw = W - 2 * b - p->ctx_pad[1] - p->ctx_pad[3];
-	if (m->title) { setc(cr, p->cmh_fg, 1); text_in(cr, m->title, x + p->cmh_pad[3], y + p->cmh_pad[0], iw - p->cmh_pad[3] - p->cmh_pad[1], line_h(p->cmh_fs[0], 600), p->cmh_fs[0], 600, 0); y += mh_h(); }
+	if (m->title) { setc(cr, p->cmh_fg, 1); text_in(cr, m->title, x + p->cmh_pad[3], y + p->cmh_pad[0], iw - p->cmh_pad[3] - p->cmh_pad[1], m->tlh, p->cmh_fs[0], 600, 0); y += mh_h(m); }
 	for (int i = 0; i < m->n; i++) {
-		const RuiMenuItem *it = &m->it[i]; double h = mi_h(it);
+		const RuiMenuItem *it = &m->it[i]; double h = mi_h(m, i);
 		if (it->sep) { setc(cr, p->hr, 1); cairo_rectangle(cr, x * z, (y + p->hr_m[0]) * z, iw * z, p->hr_bw[0] * z); cairo_fill(cr); y += h; continue; }
 		int hi = i == m->hov && !it->off; double a = it->off ? p->cmi_dis[0] : 1;
 		if (hi) { rui_color(cr, "ac", 1); rrect(cr, x * z, y * z, iw * z, h * z, p->cmi_r[0] * z); cairo_fill(cr); }
-		double lh = line_h(p->ctx_fs[0], 400), tx = x + p->cmi_pad[3], ty = y + p->cmi_pad[0];
+		double lh = m->lh[i], tx = x + p->cmi_pad[3], ty = y + p->cmi_pad[0];
 		if (hi) cairo_set_source_rgb(cr, 1, 1, 1); else cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, a);
 		if (it->icon && *it->icon) text_in(cr, it->icon, tx, ty, p->cmi_i[0], lh, p->ctx_fs[0], 400, 2);
 		tx += p->cmi_i[0] + p->cmi_gap[0];
@@ -724,8 +735,8 @@ static gboolean menu_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 }
 static int menu_at(Menu *m, double yy)
 {
-	const RuiPage *p = PG(); double y = p->ctx_bw[0] + p->ctx_pad[0] + (m->title ? mh_h() : 0), q = yy / RUI.z;
-	for (int i = 0; i < m->n; i++) { double h = mi_h(&m->it[i]); if (q >= y && q < y + h) return m->it[i].sep ? -1 : i; y += h; }
+	const RuiPage *p = PG(); double y = p->ctx_bw[0] + p->ctx_pad[0] + (m->title ? mh_h(m) : 0), q = yy / RUI.z;
+	for (int i = 0; i < m->n; i++) { double h = mi_h(m, i); if (q >= y && q < y + h) return m->it[i].sep ? -1 : i; y += h; }
 	return -1;
 }
 static gboolean menu_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { Menu *m = d; int i = menu_at(m, e->y); if (i != m->hov) { m->hov = i; gtk_widget_queue_draw(w); } return TRUE; }
@@ -748,16 +759,17 @@ static gboolean menu_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 void rui_menu(GtkWidget *rel, double x, double y, const char *title, const RuiMenuItem *items, int n, void (*cb)(int, void *), void *d)
 {
 	menu_close(); Menu *m = g_new0(Menu, 1); MENU = m; m->n = n; m->cb = cb; m->d = d; m->hov = -1; m->title = title ? g_strdup(title) : NULL; m->it = g_new0(RuiMenuItem, n);
-	for (int i = 0; i < n; i++) { m->it[i] = items[i]; m->it[i].label = g_strdup(items[i].label ? rui_tr(items[i].label) : ""); m->it[i].icon = g_strdup(items[i].icon ? items[i].icon : ""); m->it[i].key = g_strdup(items[i].key ? items[i].key : ""); }
+	for (int i = 0; i < n; i++) { m->it[i] = items[i]; m->it[i].label = g_strdup(!items[i].label ? "" : items[i].raw ? items[i].label : rui_tr(items[i].label)); m->it[i].icon = g_strdup(items[i].icon ? items[i].icon : ""); m->it[i].key = g_strdup(items[i].key ? items[i].key : ""); }
 	const RuiPage *p = PG(); cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_A8, 1, 1); cairo_t *cr = cairo_create(s);
-	double iw = p->ctx_minw[0], h = 2 * p->ctx_bw[0] + p->ctx_pad[0] + p->ctx_pad[2] + (m->title ? mh_h() : 0);
+	m->lh = g_new0(double, n); for (int i = 0; i < n; i++) if (!m->it[i].sep) m->lh[i] = text_h(cr, m->it[i].label, p->ctx_fs[0], 400); if (m->title) m->tlh = text_h(cr, m->title, p->cmh_fs[0], 600);
+	double iw = p->ctx_minw[0], h = 2 * p->ctx_bw[0] + p->ctx_pad[0] + p->ctx_pad[2] + (m->title ? mh_h(m) : 0);
 	if (m->title) iw = fmax(iw, fmin(260, p->cmh_pad[3] + text_w(cr, m->title, p->cmh_fs[0], 600) + p->cmh_pad[1]));
-	for (int i = 0; i < n; i++) { const RuiMenuItem *it = &m->it[i]; h += mi_h(it); if (it->sep) continue;
+	for (int i = 0; i < n; i++) { const RuiMenuItem *it = &m->it[i]; h += mi_h(m, i); if (it->sep) continue;
 		double kt = it->key && *it->key ? text_w(cr, it->key, p->kbd_fs[0], 400) : 0;
 		iw = fmax(iw, p->cmi_pad[3] + p->cmi_i[0] + p->cmi_gap[0] + text_w(cr, it->label, p->ctx_fs[0], 400) + (kt > 0 ? p->cmi_gap[0] + p->kbd_ml[0] + p->kbd_pad[1] + kt + p->kbd_pad[3] + 2 : 0) + p->cmi_pad[1]); }   /* (no key: no pill, nor its room) */
 	/* (.ctx's min-width is its inside's: the page's box is content-box, so a menu of short rows is 170 px inside, 180 with its padding and border; a row's pill had always made it wider) */
 	cairo_destroy(cr); cairo_surface_destroy(s);
-	m->w = ceil(iw + 2 * p->ctx_bw[0] + p->ctx_pad[1] + p->ctx_pad[3]); m->h = h;
+	m->w = ceil((iw + 2 * p->ctx_bw[0] + p->ctx_pad[1] + p->ctx_pad[3]) * RUI.z - .01) / RUI.z; m->h = h;
 	m->win = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_type_hint(GTK_WINDOW(m->win), GDK_WINDOW_TYPE_HINT_POPUP_MENU);
 	if (rel) { gtk_window_set_transient_for(GTK_WINDOW(m->win), GTK_WINDOW(gtk_widget_get_toplevel(rel))); m->rel = rel; m->gone = g_signal_connect(rel, "destroy", G_CALLBACK(menu_rel_gone), m); }
 	if (CV_ON) cv_watch(m->win);
@@ -774,7 +786,9 @@ void rui_menu(GtkWidget *rel, double x, double y, const char *title, const RuiMe
 	GdkWindow *gw = gtk_widget_get_window(m->win); GdkSeat *seat = gdk_display_get_default_seat(dp);
 	if (gw) gdk_seat_grab(seat, gw, GDK_SEAT_CAPABILITY_ALL, TRUE, NULL, NULL, NULL, NULL);
 }
+void rui_menu_first(void) { if (!MENU) return; for (int i = 0; i < MENU->n; i++) if (!MENU->it[i].sep && !MENU->it[i].off) { MENU->hov = i; gtk_widget_queue_draw(MENU->win); return; } }
 GtkWidget *rui_menu_window(void) { return MENU ? MENU->win : NULL; }
+const RuiMenuItem *rui_menu_rows(int *n, const char **title) { *n = MENU ? MENU->n : 0; *title = MENU ? MENU->title : NULL; return MENU ? MENU->it : NULL; }
 
 /* ------------------------------------------------------------------ dialogs over the window's body (the page's sdlg, .dlg) */
 typedef struct { GtkWidget *dim, *box; RuiWin *w; void (*cb)(int, void *); void *d; int n; GtkWidget *entry; GtkWidget *who; GtkWidget *err; char *reason; void (*cred)(const char *, const char *, void *);

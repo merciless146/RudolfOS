@@ -61,7 +61,7 @@
 #include "fcrgba.h"     /* (1.6.4 Part 27: the text's smoothing as fontconfig asks, subpixel or grey, as Chromium's) */
 
 /* (1.6.3 Part 18) the transition suites' table, as the page's TR_SCENE; later steps append entries in the page's order */
-enum { TR_LP, TR_REVEAL, TR_FADE, TR_ZOOM, TR_SUITES };   /* (from TR_FADE on: drawn by the compositor, native-comp.inc) */
+enum { TR_LP, TR_REVEAL, TR_FADE, TR_ZOOM, TR_SUITES };   /* (from TR_FADE on: the compositor's alone, native-comp.inc; the first two are drawn without one too) */
 static void (*const TR_SCENE[TR_SUITES])(int, double, const LPGeo *, LPScene *) = {
 	lp_scene, lp_reveal_scene, lp_fade_scene, lp_zoom_scene
 };
@@ -405,6 +405,7 @@ static void state_write(void); static void kb_sync(void);
 /* (1.6.3 Part 34) the suite chosen for a transition: windows and menus apart, as the page's lpSuite. Reveal draws only clips,
    which this desktop has (X's shape); Fade's and Zoom's pictures need the desktop's compositor (1.6.5 Part 11): while it does not have
    the screen those are LitePoint here. */
+static int lp_by(int kind);
 static int tr_suite(int kind)
 {
 	const char *v = (kind == LP_SMO || kind == LP_SMC || kind == LP_POP || kind == LP_CTX || kind == LP_TBB) ? S.trm : S.trs;
@@ -1978,7 +1979,7 @@ static void wm_manage(Window w, AppWin *own)
 	CLIENTS = g_list_append(CLIENTS, c);
 	pn_client(c);   /* (1.6.1 Part 2: the mobile build's panels) */
 	if (c->vis) { comp_shades(); }   /* (known as a frame before it is seen: painted as one from the first) */
-	if (!own && !c->hidden && tr_suite(LP_C2C) >= TR_FADE) wopen_pre(c);   /* (1.6.5 Part 11: not seen before the compositor draws its opening, wopen_start below) */
+	if (!own && !c->hidden && lp_by(LP_C2C)) wopen_pre(c);   /* (1.6.5 Part 11: not seen before the compositor draws its opening, wopen_start below) */
 	XMapWindow(DPY, w); frame_shape(c); rz_place(c); if (!c->hidden) XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); desk_shadows();
 	grab_clicks(c, 1); tell_geom(c);
 	/* asked for full screen before it was shown */
@@ -9194,8 +9195,9 @@ static void toast_place(void)
    the window was (the window has gone by then). The light's brightness (Display Properties) dims the lines and makes the points
    smaller (no see-through without a compositor); at 0 there is no light, and the windows still fill, clear and drop on time.
    None with Reduce motion, on the lock screen, for a full-screen window and the shell's own unseen pages (do-*). This replaces
-   test finding N15's fade (a window of the shell's over the new one, drawn from the windows' pictures). */
-typedef struct { int on, kind, back, sw, max_on; Client *c; gint64 t0; LPGeo g; GtkWidget *pw; int wx, wy, pclip; LPRect pcr; int nf; gint64 tl, gmax, work; int su; Window xw; unsigned no; } LPRun;   /* (su: its suite; xw, no: the X window drawn and the run's number, for the compositor) */   /* (nf, tl, gmax, work: its frames, the last one's time, the longest gap and the time drawing took, 1.6.3 Part 8 item 2) */   /* (sw: its new size given; max_on: maximized after; pw: a menu of the shell's own, its window at wx wy: Part 17b) */
+   test finding N15's fade (a window of the shell's over the new one, drawn from the windows' pictures).
+   (1.6.5 Part 11) While the desktop's compositor has the screen it draws all of them (lp_by): here only when each begins and ends, and the button lit. */
+typedef struct { int on, kind, back, sw, max_on; Client *c; gint64 t0; LPGeo g; GtkWidget *pw; int wx, wy, pclip; LPRect pcr; int nf; gint64 tl, gmax, work; int su, by; Window xw; unsigned no; } LPRun;   /* (su: its suite; by: the compositor draws it; xw, no: the X window drawn and the run's number, for the compositor) */   /* (nf, tl, gmax, work: its frames, the last one's time, the longest gap and the time drawing took, 1.6.3 Part 8 item 2) */   /* (sw: its new size given; max_on: maximized after; pw: a menu of the shell's own, its window at wx wy: Part 17b) */
 #define LP_RUNS 8
 #define LP_PL (LP_NL * 2)
 #define LP_PP (LP_NP * 2)
@@ -9207,6 +9209,15 @@ static int lp_off(Client *c) { return !DPY || S.rmotion || LOCKED || (c && (c->f
    are where they will be at once. The menus' kinds take the menus' choice (trm), the others the windows' (trs), as the page's
    TR_MENUK does. */
 static int lp_no_suite(int kind) { return !strcmp(kind == LP_SMO || kind == LP_SMC || kind == LP_POP || kind == LP_CTX || kind == LP_TBB ? S.trm : S.trs, "none"); }
+/* the compositor draws it, while it has the screen (comp_runs): then no window is shaped or drawn for it here */
+static int lp_by(int kind) { return comp_mags() && !lp_no_suite(kind); }
+/* where a run's light is seen (X Y W H): a window's on the desktop beside the taskbar, of its own monitor, as the page's layer for it ends there; the others' everywhere */
+__attribute__((unused)) static void lp_desk(const LPRun *R, double *d)
+{
+	if (R->kind == LP_SMO || R->kind == LP_SMC || R->kind == LP_POP || R->kind == LP_CTX || R->kind == LP_TBB) { d[0] = d[1] = -32000; d[2] = d[3] = 64000; return; }
+	LPRect f = R->kind == LP_MAX || R->kind == LP_RES ? R->g.s : R->g.f; double mx = f.x + f.w / 2, my = f.y + f.h / 2; int k = 0, x = 0, y = 0; for (int i = 1; NMON > 1 && i < NMON; i++) { int ox = MON[i].x - MON[0].x, oy = MON[i].y - MON[0].y; if (mx >= ox && mx < ox + MON[i].w && my >= oy && my < oy + MON[i].h) { k = i; x = ox; y = oy; } }
+	int top = !strcmp(S.tb, "top"), dt = desk_top(); d[0] = x + desk_left(); d[1] = y + dt; d[2] = desk_w(); d[3] = tb_side() ? SH - TOPRES : top ? SH - dt : SH - TOPRES - BARH + lround(4 * Z); if (k) { d[2] += MON[k].w - SW; d[3] += MON[k].h - SH; }
+}
 static RGB lp_mix(RGB a, RGB b, double t) { RGB o = { a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t }; return o; }
 /* white, or the accent colour (Normal, Negative, Complementary) lifted to glow on a dark desktop; the line's core toward white */
 static void lp_cols(RGB *glow, RGB *core)
@@ -9299,7 +9310,7 @@ static void lp_point_put(int i, const double *P, RGB glow, double br)
 static void lp_switch(LPRun *R)
 {
 	Client *c = R->c; if (!c || R->sw) return; R->sw = 1;
-	if (R->kind == LP_MAX && R->su < TR_FADE) { c->lpclip = 1; c->lpcr = R->g.f; }   /* (shown as it was until the scene says otherwise: no flash at its new size) */
+	if (R->kind == LP_MAX && !R->by) { c->lpclip = 1; c->lpcr = R->g.f; }   /* (shown as it was until the scene says otherwise: no flash at its new size) */
 	if (R->kind == LP_MAX || R->kind == LP_RES) { if (c->max != R->max_on) wm_maximise_now(c, R->max_on); }
 }
 /* (Part 17b) a menu of the shell's own (the start menu, a pop-up, a right-click menu): only the scene's part of its box drawn (its window
@@ -9343,10 +9354,10 @@ static void lp_unclip(Client *c)
 }
 static void lp_finish(LPRun *R)
 {
-	if (!R->on) return; lp_stat(R); if (R->pw) { lp_pw_shape(R, NULL); R->pw = NULL; } R->on = 0; LP_DONE++; Client *c = R->c; if (!c || !g_list_find(CLIENTS, c)) { if (R->su >= TR_FADE) comp_runs(); return; }
+	if (!R->on) return; lp_stat(R); if (R->pw) { lp_pw_shape(R, NULL); R->pw = NULL; } R->on = 0; LP_DONE++; Client *c = R->c; if (!c || !g_list_find(CLIENTS, c)) { if (R->by) comp_runs(); return; }
 	lp_switch(R); desk_shadows();
-	if (R->kind == LP_MIN && !R->back && c->min) { XUnmapWindow(DPY, c->frame); if (R->su >= TR_FADE) XSync(DPY, False); }   /* (minimized: gone once it has dropped into its button; the X server knows it before the compositor hears that this has ended) */
-	lp_unclip(c); if (R->su >= TR_FADE) comp_runs(); state_write();
+	if (R->kind == LP_MIN && !R->back && c->min) { XUnmapWindow(DPY, c->frame); if (R->by) XSync(DPY, False); }   /* (minimized: gone once it has dropped into its button; the X server knows it before the compositor hears that this has ended) */
+	lp_unclip(c); if (R->by) comp_runs(); state_write();
 }
 static void lp_state(GString *s)
 {
@@ -9371,12 +9382,12 @@ static gboolean lp_tick(gpointer d)
 		LPScene sc; tr_scene(R->su, R->kind, t, &R->g, &sc);
 		if (R->c && sc.geo_to && !R->sw) lp_switch(R);
 		if (R->back ? t <= 0 : t >= 1) { lp_finish(R); continue; }
-		any = 1; if (R->su >= TR_FADE) continue;   /* (the compositor's) */
+		any = 1; if (R->c && sc.lit > lita) { lita = sc.lit; litw = R->c->w; }
+		if (R->by) continue;   /* (the compositor's) */
 		if (R->c) { Client *c = R->c; int was = c->lpclip; c->lpclip = sc.clip; if (sc.clip) c->lpcr = sc.cr; if (sc.clip || was) frame_shape(c); }
 		if (R->pw) lp_pw_shape(R, &sc);
 		for (int i = 0; i < sc.nl && nl < LP_PL; i++) memcpy(L[nl++], sc.L[i], sizeof L[0]);
-		for (int i = 0; i < sc.np && np < LP_PP; i++) memcpy(P[np++], sc.P[i], sizeof P[0]);
-		if (R->c && sc.lit > lita) { lita = sc.lit; litw = R->c->w; } }
+		for (int i = 0; i < sc.np && np < LP_PP; i++) memcpy(P[np++], sc.P[i], sizeof P[0]); }
 	for (int i = 0; i < LP_PL; i++) { if (i < nl) lp_line_put(i, L[i], core, br); else if (LPLM[i]) { XUnmapWindow(DPY, LPLW[i]); LPLM[i] = 0; } }
 	for (int i = 0; i < LP_PP; i++) { if (i < np) lp_point_put(i, P[i], glow, br); else if (LPPM[i]) { XUnmapWindow(DPY, LPPW[i]); LPPM[i] = 0; } }
 	lita *= br; if (litw != LP_LITW || fabs(lita - LP_LITA) > .01) { LP_LITW = litw; LP_LITA = lita; bar_redraw(); }
@@ -9396,9 +9407,9 @@ static int lp_start(Client *c, int kind, int back, const LPGeo *g, int max_on, W
 	if (lp_no_suite(kind)) return 0;
 	LPRun *R = NULL; for (int r = 0; r < LP_RUNS; r++) if (!LPR[r].on) { R = &LPR[r]; break; } if (!R) return 0;
 	static unsigned no; memset(R, 0, sizeof *R); R->on = 1; R->kind = kind; R->back = back; R->c = c; R->g = *g; R->max_on = max_on; R->t0 = g_get_monotonic_time(); LP_LAST = R; R->su = tr_suite(kind); if (!++no) ++no; R->no = no;
-	if (R->su >= TR_FADE) { R->xw = c ? c->frame : xw; comp_runs(); }   /* (said before anything of the window changes) */
-	if (c) { LPScene sc; tr_scene(R->su, kind, back ? 1 : 0, g, &sc); c->lpclip = sc.clip; c->lpcr = sc.cr; if (R->su < TR_FADE) frame_shape(c); desk_shadows(); }   /* (its first moment at once; its shadow with it) */
-	if (R->su >= TR_FADE && c && (kind == LP_MAX || kind == LP_RES)) lp_switch(R);   /* (its new size at once: the compositor shows its last picture until half of the time is over, and its program draws the new one meanwhile) */
+	if ((R->by = lp_by(kind))) { R->xw = c ? c->frame : R->su == TR_LP && kind == LP_CLS ? 0 : xw; comp_runs(); }   /* (said before anything of the window changes) */
+	if (c) { LPScene sc; tr_scene(R->su, kind, back ? 1 : 0, g, &sc); if (!R->by) { c->lpclip = sc.clip; c->lpcr = sc.cr; frame_shape(c); } desk_shadows(); }   /* (its first moment at once; its shadow with it) */
+	if (R->by && c && (kind == LP_MAX || kind == LP_RES)) lp_switch(R);   /* (its new size at once: the compositor shows its last picture until half of the time is over, and its program draws the new one meanwhile) */
 	if (!LP_TICK) LP_TICK = g_timeout_add(16, lp_tick, NULL);
 	state_write(); return 1;
 }
@@ -9426,7 +9437,7 @@ static void wopen_start(Client *c)
 static void wopen_pre(Client *c)
 {
 	if (!c || c->opened || lp_off(c) || c->min) return;
-	if (tr_suite(LP_C2C) >= TR_FADE) { LP_PRE = c->frame; comp_runs(); return; }
+	if (lp_by(LP_C2C)) { LP_PRE = c->frame; comp_runs(); return; }
 	c->lpclip = 1; memset(&c->lpcr, 0, sizeof c->lpcr); frame_shape(c);
 }
 /* minimizing: the window stays mapped (minimized for everything else at once) until the point has dropped into its button */
@@ -9476,13 +9487,13 @@ static void lp_menu_open(GtkWidget *pw, int wx, int wy, int kind, double x, doub
 	for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on && LPR[r].pw == pw) lp_finish(&LPR[r]);
 	LPGeo g; memset(&g, 0, sizeof g); g.f.x = x; g.f.y = y; g.f.w = w; g.f.h = h; g.bx = bx; g.by = by; g.dir = lp_dir(); g.corner = corner;
 	if (!lp_start(NULL, kind, 0, &g, 0, pw && gtk_widget_get_window(pw) ? GDK_WINDOW_XID(gtk_widget_get_window(pw)) : 0) || !LP_LAST) return;
-	LP_LAST->pw = pw; LP_LAST->wx = wx; LP_LAST->wy = wy; { LPScene sc; tr_scene(LP_LAST->su, kind, 0, &g, &sc); lp_pw_shape(LP_LAST, &sc); }
+	LP_LAST->pw = pw; LP_LAST->wx = wx; LP_LAST->wy = wy; if (!LP_LAST->by) { LPScene sc; tr_scene(LP_LAST->su, kind, 0, &g, &sc); lp_pw_shape(LP_LAST, &sc); }
 }
-/* the start menu (SMC), a pop-up (POP) or a right-click menu (CTX) about to be hidden, with Fade or Zoom: the compositor keeps its last picture for as long as it takes to go, as the page's
+/* the start menu (SMC), a pop-up (POP) or a right-click menu (CTX) about to be hidden, with Fade, Zoom or Reveal: the compositor keeps its last picture for as long as it takes to go, as the page's
    lpMenuGo does: the start menu into its button, the others their opening played backward, a pop-up about its own middle and a right-click menu about its top left corner */
 static void lp_menu_going(GtkWidget *pw, int kind, double x, double y, double w, double h)
 {
-	if (tr_suite(kind) < TR_FADE || lp_off(NULL) || w < 2 || h < 2 || !gtk_widget_get_window(pw)) return;
+	if (!lp_by(kind) || tr_suite(kind) == TR_LP || lp_off(NULL) || w < 2 || h < 2 || !gtk_widget_get_window(pw)) return;
 	for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on && LPR[r].pw == pw) lp_finish(&LPR[r]);
 	LPGeo g; memset(&g, 0, sizeof g); g.f.x = x; g.f.y = y; g.f.w = w; g.f.h = h; g.dir = lp_dir(); g.bx = x + w / 2; g.by = y + h / 2; if (kind == LP_SMC && !lp_hit_mid("start", NULL, &g.bx, &g.by, NULL)) { g.bx = x; g.by = y + h; }
 	lp_start(NULL, kind, kind != LP_SMC, &g, 0, GDK_WINDOW_XID(gtk_widget_get_window(pw)));
@@ -9491,7 +9502,7 @@ static void lp_menu_going(GtkWidget *pw, int kind, double x, double y, double w,
 static void lp_menu_closed(GtkWidget *pw, double x, double y, double w, double h)
 {
 	for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on && LPR[r].pw == pw) lp_finish(&LPR[r]);
-	if (lp_off(NULL) || w < 2 || h < 2 || tr_suite(LP_SMC) >= TR_FADE) return;   /* (Fade, Zoom: lp_menu_going) */
+	if (lp_off(NULL) || w < 2 || h < 2 || (lp_by(LP_SMC) && tr_suite(LP_SMC) != TR_LP)) return;   /* (the compositor's: lp_menu_going) */
 	LPGeo g; memset(&g, 0, sizeof g); g.f.x = x; g.f.y = y; g.f.w = w; g.f.h = h; g.dir = lp_dir();
 	if (!lp_hit_mid("start", NULL, &g.bx, &g.by, NULL)) { g.bx = x; g.by = y + h; }
 	lp_start(NULL, LP_SMC, 0, &g, 0, 0);
