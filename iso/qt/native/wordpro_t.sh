@@ -42,8 +42,8 @@ WIN=""; i=0; while [ $i -lt 80 ] && [ -z "$WIN" ]; do
 	WIN=$(DISPLAY=$DSP xdotool search --name 'WordPro$' 2>/dev/null | head -1)
 	[ -n "$WIN" ] && break; timeout 0.25 tail -f /dev/null; i=$((i+1)); done
 ok "1. the window opens, called 'Untitled - WordPro'" "$([ -n "$WIN" ] && echo 1)" "no window; $(cat "$T/wp.log")"
-grep -q '^styles 9$' "$ST" && grep -q '^fonts 12$' "$ST"
-ok "2. the toolbar's lists are the page's: 9 styles, 12 fonts (mkwordpro.py)" "$([ $? = 0 ] && echo 1)" "$(head -20 "$ST")"
+grep -q '^styles 9$' "$ST" && grep -q '^fonts 13$' "$ST"
+ok "2. the toolbar's lists are the page's: 9 styles, 13 fonts, Runik the last that came (mkwordpro.py)" "$([ $? = 0 ] && echo 1)" "$(head -20 "$ST")"
 # (the window takes the keys, as a person's first press gives them to it; there is no window manager on this display, so
 #  the focus is set with X's own request, waited for, and the keys and the press go in as the X server's own events)
 i=0; while [ $i -lt 60 ]; do DISPLAY=$DSP xdotool windowfocus --sync "$WIN" 2>/dev/null
@@ -186,7 +186,7 @@ fi
 #      moves a number here, so it cannot arrive as a silent greyed entry, and a wired one the page renames or drops stops
 #      the build by its id
 L18=1
-for pair in "File 5" "Edit 0" "View 6" "Insert 8" "Format 5" "Table 11" "Tools 3" "Help 1"; do
+for pair in "File 5" "Edit 1" "View 6" "Insert 8" "Format 5" "Table 11" "Tools 3" "Help 1"; do
 	grep -q "^later $pair$" "$ST" || L18=0
 done
 ok "18. the page's commands the app has not got are counted, menu by menu" "$L18" "$(grep '^later' "$ST" | tr '\n' ' ')"
