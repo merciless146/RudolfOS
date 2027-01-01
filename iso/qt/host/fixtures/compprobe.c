@@ -10,6 +10,9 @@
  *   compprobe full [-3] [-b N] BG FG PER-SEC SECS      a program's own window, full screen: FG, drawn when X asks for it and so many times a second (0: only then), on a
  *                                                 background BG that X puts there first (seen: the program had to draw again). SIGUSR1: in and out of full screen;
  *                                                 SIGUSR2: it closes. -b N: its _NET_WM_BYPASS_COMPOSITOR
+ *   compprobe sync [-n] MS FULL SMALL SECS        a program's own window that takes MS to draw itself at a new size, as a page does: the colour FULL full screen, SMALL else, and until then what was there.
+ *                                                 It says when it has (_NET_WM_SYNC_REQUEST, the window managers' way); -n: it never does. SIGUSR1: in and out of full screen; its requests are counted
+ *   compprobe alert X Y W H SECS                  a window as one of the desktop's own native apps has it; SIGUSR1: it asks for the visual sound alert, as Settings does when that is ticked
  *   compprobe kept WINDOW                         1 when the X server keeps a picture of that window (or of the one of the desktop's around it), 0 when it is drawn straight
  *   compprobe inner WINDOW                        1 when the X server keeps a picture of that window by itself, beside the one of what it is in
  *   compprobe cm                                  1 when a compositor says that it is here (_NET_WM_CM_S0), else 0
@@ -20,6 +23,7 @@
 #include <X11/Xutil.h>
 #include <X11/extensions/shape.h>
 #include <X11/extensions/Xcomposite.h>
+#include <X11/extensions/sync.h>
 #include <X11/Xatom.h>
 #include <signal.h>
 #include <stdio.h>
@@ -90,6 +94,24 @@ int main(int n, char **v)
 			if (draw) XFillRectangle(d, x, g, 0, 0, 9000, 9000);
 			if (toggle) { toggle = 0; memset(&e, 0, sizeof e); e.xclient.type = ClientMessage; e.xclient.window = x; e.xclient.message_type = st; e.xclient.format = 32; e.xclient.data.l[0] = 2; e.xclient.data.l[1] = (long)fs; XSendEvent(d, root, False, SubstructureRedirectMask | SubstructureNotifyMask, &e); }
 			XFlush(d); rest(.002); }
+		return 0; }
+	if (!strcmp(op, "sync")) {
+		int mute = 0, ev, er, mj, mn, w = 700, h = 500, due = -1; if (!strcmp(v[i], "-n")) { mute = 1; i++; } if (n - i < 4 || !XSyncQueryExtension(d, &ev, &er) || !XSyncInitialize(d, &mj, &mn)) return 1; signal(SIGUSR1, sig);
+		int ms = atoi(v[i]); unsigned long full = strtoul(v[i + 1], NULL, 16), small = strtoul(v[i + 2], NULL, 16); double left = atof(v[i + 3]); XSyncValue z; XSyncIntToValue(&z, 0); XID k = XSyncCreateCounter(d, z); int has = 0;
+		Window x = own(d, 200, 150, w, h, 0, 0); XSetWindowBackgroundPixmap(d, x, None); Atom st = XInternAtom(d, "_NET_WM_STATE", False), fs = XInternAtom(d, "_NET_WM_STATE_FULLSCREEN", False), sr = XInternAtom(d, "_NET_WM_SYNC_REQUEST", False);
+		XSizeHints sh = {0}; sh.flags = USPosition; XSetWMNormalHints(d, x, &sh); XStoreName(d, x, "sync"); XSetWMProtocols(d, x, &sr, 1); XChangeProperty(d, x, XInternAtom(d, "_NET_WM_SYNC_REQUEST_COUNTER", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&k, 1);
+		XSetWindowAttributes at = {0}; at.bit_gravity = NorthWestGravity; XChangeWindowAttributes(d, x, CWBitGravity, &at); XSelectInput(d, x, ExposureMask | StructureNotifyMask); GC g = XCreateGC(d, x, 0, NULL); XMapWindow(d, x); XSync(d, False); printf("window %lx\n", x); unsigned long col = small;
+		for (; left > 0; left -= .002) {
+			XEvent e; int draw = 0; while (XPending(d)) { XNextEvent(d, &e); if (e.type == Expose && due < 0) draw = 1; if (e.type == ConfigureNotify && (e.xconfigure.width != w || e.xconfigure.height != h)) { w = e.xconfigure.width; h = e.xconfigure.height; due = ms / 2; }
+				if (e.type == ClientMessage && (Atom)e.xclient.data.l[0] == sr) { has = 1; XSyncIntsToValue(&z, (unsigned)e.xclient.data.l[2], (int)e.xclient.data.l[3]); puts("asked"); } }
+			if (due >= 0 && --due < 0) { draw = 2; col = w >= DisplayWidth(d, DefaultScreen(d)) ? full : small; } if (draw) { XSetForeground(d, g, col); XFillRectangle(d, x, g, 0, 0, 9000, 9000); } if (draw == 2 && has && !mute) XSyncSetCounter(d, k, z);
+			if (toggle) { toggle = 0; memset(&e, 0, sizeof e); e.xclient.type = ClientMessage; e.xclient.window = x; e.xclient.message_type = st; e.xclient.format = 32; e.xclient.data.l[0] = 2; e.xclient.data.l[1] = (long)fs; XSendEvent(d, root, False, SubstructureRedirectMask | SubstructureNotifyMask, &e); }
+			XFlush(d); rest(.002); }
+		return 0; }
+	if (!strcmp(op, "alert") && n - i >= 5) {
+		signal(SIGUSR1, sig); Window x = own(d, 0, 0, atoi(v[i + 2]), atoi(v[i + 3]), 0x777777, 0); XClassHint ch = { "rudolf-settings", "Rudolf" }; XSetClassHint(d, x, &ch); XStoreName(d, x, "alert"); XMapWindow(d, x); XMoveWindow(d, x, atoi(v[i]), atoi(v[i + 1])); XSync(d, False); printf("window %lx\n", x); Atom q = XInternAtom(d, "_RUDOLF_ASK", False);
+		for (double left = atof(v[i + 4]); left > 0; left -= .01) { if (toggle) { toggle = 0; XChangeProperty(d, x, q, XInternAtom(d, "UTF8_STRING", False), 8, PropModeReplace, (const unsigned char *)"vflash notify", 13); XEvent e; memset(&e, 0, sizeof e); e.xclient.type = ClientMessage; e.xclient.window = x; e.xclient.message_type = q;
+				e.xclient.format = 32; XSendEvent(d, root, False, SubstructureRedirectMask | SubstructureNotifyMask, &e); } XSync(d, False); rest(.01); }
 		return 0; }
 	if (!strcmp(op, "cm")) { printf("%d\n", XGetSelectionOwner(d, XInternAtom(d, "_NET_WM_CM_S0", False)) != None); return 0; }
 	if (!strcmp(op, "inner")) { XSetErrorHandler(count); Pixmap m = XCompositeNameWindowPixmap(d, strtoul(v[2], NULL, 16)); XSync(d, False); if (!nerr) XFreePixmap(d, m); printf("%d\n", !nerr); return 0; }
