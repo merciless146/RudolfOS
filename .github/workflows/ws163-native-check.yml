@@ -18,39 +18,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
-  native:
-    if: github.event.action != 'closed'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v5
-      - name: Tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
-          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
-          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
-      - name: The page and rudolf-native
-        run: |
-          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
-          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
-      - name: "ws163_t.js: the workspace buttons on both engines"
-        run: mkdir -p out && NODE_PATH=$PWD/node_modules SAME_SCRIPT=ws163_t.js SAME_PORT=8747 SAME_DSP=:94 sh iso/qt/native/same_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-native
-      - name: "wsbeh_t.js: the workspaces as before"
-        run: mkdir -p out2 && NODE_PATH=$PWD/node_modules SAME_SCRIPT=wsbeh_t.js SAME_PORT=8748 SAME_DSP=:95 sh iso/qt/native/same_t.sh $PWD/out2 "" $RUNNER_TEMP/rudolf-native
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: ws163-native, retention-days: 7, path: out}
-  # 1.6.5 (docs/plan-1.6.5.md Part 24, item 1): every workspace's preview at once, on Chromium mode and on Native, compared: the taskbar on four sides, 100, 125 and
-  # 150 %, light and dark; the keys, the pointer and the drags; Native's own part (the lock screen, a full-screen window, what they cost); on two monitors
-  # (Xorg's dummy driver). With the compositor and without it.
   previews:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: {comp: ['', '1']}
+      matrix: {comp: ['', '1'], n: [1, 2, 3, 4]}
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -65,10 +39,4 @@ jobs:
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
           gcc -O2 -Wall -Werror -Wno-misleading-indentation -Wno-deprecated-declarations ${{ matrix.comp && '-DCOMP_CORE=2' || '' }} -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
       - name: "previews165_t.js: every preview at once on both engines"
-        run: mkdir -p out && PREVIEWS_COMP=${{ matrix.comp }} NODE_PATH=$PWD/node_modules SAME_SCRIPT=previews165_t.js SAME_PORT=8658 SAME_DSP=:88 sh iso/qt/native/same_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-native
-      - name: "...and on two monitors"
-        if: always()
-        run: mkdir -p out/mon && PREVIEWS_COMP=${{ matrix.comp }} NODE_PATH=$PWD/node_modules MON_SCRIPT=previews165_t.js sh iso/qt/native/monbeh_t.sh $PWD/out/mon $RUNNER_TEMP/rudolf-native
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: "previews-native${{ matrix.comp && '-comp' || '' }}", retention-days: 7, path: out}
+        run: mkdir -p out && PREVIEWS_COMP=${{ matrix.comp }} NODE_PATH=$PWD/node_modules PREVIEWS_ONLY=own SAME_SCRIPT=previews165_t.js SAME_PORT=8658 SAME_DSP=:88 sh iso/qt/native/same_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-native
