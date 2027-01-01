@@ -4,7 +4,7 @@
 name: Downloads page check
 on:
   push:
-    paths: &pushpaths ['desktop/dlrm61.js', 'desktop/dl27.js', 'desktop/shell25.js', 'desktop/blitzdiag57.js', 'desktop/oneapp59.js', 'desktop/base_v24.html', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/dlpage61_t.js', '.github/workflows/downloads-page-check.yml']
+    paths: &pushpaths ['desktop/install56.js', 'desktop/wineold62.js', 'desktop/term26.js', 'iso/qt/shell2/install56_t.js', 'desktop/dlrm61.js', 'desktop/dl27.js', 'desktop/shell25.js', 'desktop/blitzdiag57.js', 'desktop/oneapp59.js', 'desktop/base_v24.html', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/dlpage61_t.js', '.github/workflows/downloads-page-check.yml']
   pull_request:   # (its runs stop when it closes: iso/systools/closedruns.py)
     types: [closed]
     paths: *pushpaths
@@ -25,6 +25,7 @@ jobs:
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
           node iso/qt/shell2/dlpage61_t.js
+          node iso/qt/shell2/install56_t.js
       - name: rudolf-native builds
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libx11-dev >/dev/null

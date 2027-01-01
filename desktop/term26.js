@@ -242,7 +242,7 @@ function debWineCell(cell,st,msg,redraw){if(!cell)return;
     installed before 1.6.3 has none, and Install Wine adds it (rudolf-debian wine fetches only what is missing) */
  if(st.wine&&st.gecko===0){cell.innerHTML=ttUi`Wine is installed, but without Wine Gecko: web pages inside Windows programs (a game's news, store or help) show as a white rectangle. <button class='dwi'>Add Wine Gecko…</button>`;cell.querySelector('.dwi').onclick=async()=>{if(await debInstallWine(msg,1))redraw&&redraw()};return}
  if(st.wine){cell.textContent='Wine is installed: .exe and .msi files open with it, and the programs you install appear in the Start menu.';return}
- cell.innerHTML=ttUi`Wine is not installed. <button class='dwi'>Install Wine…</button>`;cell.querySelector('.dwi').onclick=async()=>{if(await debInstallWine(msg))redraw&&redraw()}}
+ cell.innerHTML=ttUi`${st.winehalf?'Wine\'s installation was cut off before it was finished.':'Wine is not installed.'} <button class='dwi'>Install Wine…</button>`;cell.querySelector('.dwi').onclick=async()=>{if(await debInstallWine(msg))redraw&&redraw()}}
 async function debInstallWine(msg,gecko){if(!isAdmin()&&!await elevate(gecko?'Add Wine Gecko, for web pages inside Windows programs (a download of about 110 MB)':'Install Wine to run Windows programs (a download of about 1 GB)'))return false;
  try{await lxApi('debian/wine')}catch(e){msg.textContent=e.message;return false}
  msg.textContent=gecko?'Adding Wine Gecko: about 110 MB to download…':'Installing Wine: about 1 GB to download, a few minutes…';let n=0;

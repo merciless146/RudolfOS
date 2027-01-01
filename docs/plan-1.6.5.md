@@ -1580,6 +1580,7 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    question; what `fs/list` calls "secret" with the lock; the page's part, when it is built, says the rest.
    From Part 18's item 7 (task FT, 2026-12-26): the question when a name is there already, and the order of steps of 7 g (never replace=1; the Trash's record before
    the rename); the page's Trash list put together with what other windows wrote (`xsame165.js` trMerge). The test to pass: the steps of `iso/qt/shell2/xsame165_steps.js`.
+   From #1706 (2026-12-31): a name that is too long when something is copied in is cut before its ending (`dl27.js` fitName, `xfer61.js` xfCName), never through it.
    From Part 22 (2026-12-28): Network adapters in the sidebar between Phones and Network, its menu and the details (`desktop/netadapt165.js`, `net/adapters`).
 4. **Blitzen** (track B2's list): improvements 8, 9, 10, 13 and 14, then 11 (another model: the owner's decision, from a measure). Last
    measured 2026-12-24 (run 51634926278): 53 of 79, the hostile cases 16 of 16. The goal stays 90 % and every hostile case.
