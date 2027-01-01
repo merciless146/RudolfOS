@@ -37,11 +37,7 @@ const lines = k => { try { return fs.readFileSync(path.join(D, 'state'), 'utf8')
 const hit = k => { const l = lines('hit').find(x => x.startsWith('hit ' + k + ' ')); if (!l) return null; const a = l.split(' ').slice(3).map(Number); return [a[0] + a[2] / 2, a[1] + a[3] / 2] };
 let NP = null;
 async function nat(side, scale, dm, ws, kb) {
-  // (the run before may still be saving: the Help window its keys had opened wrote the whole storage, its own keys in it, over this run's, about every
-  // second time on GitHub. So the storage is this run's only once it has stayed so for a second and a half)
-  const kept = () => { try { return JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95kb:' + ACCT] === (kb ? JSON.stringify(kb) : undefined) } catch (e) { return false } };
-  setup(side, scale, dm, ws, kb); if (kb) for (let t = Date.now(), n = 0; Date.now() - t < 1500 && n < 10;) { await wait(100); if (!kept()) { setup(side, scale, dm, ws, kb); t = Date.now(); n++ } }
-  for (const f of ['session', 'state']) try { fs.unlinkSync(path.join(D, f)) } catch (e) {} fs.writeFileSync(path.join(D, 'wm-native'), '');
+  setup(side, scale, dm, ws, kb); for (const f of ['session', 'state']) try { fs.unlinkSync(path.join(D, f)) } catch (e) {} fs.writeFileSync(path.join(D, 'wm-native'), '');
   const env = Object.assign({}, process.env, {DISPLAY: DSP, HOME: D, RUDOLF_NATIVE_STATE: path.join(D, 'state'), LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'}, MON ? {RUDOLF_MON_RUN: path.join(D, 'monitors')} : {}), lg = fs.openSync(path.join(OUT, 'native.log'), 'a');
   NP = cp.spawn(BIN, ['--size=' + W + 'x' + H, '--draw=soft', '--base=' + BASE], {env, stdio: ['ignore', lg, lg], cwd: D}); xdo('mousemove ' + W / 2 + ' ' + H / 3);
   await until(() => st('signin') == '1', 40000); await wait(1500); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return'); await until(() => st('user') == 'Ann' && st('signin') == '0', 30000); if (COMP) await until(() => st('compositor') == '1 ok', 30000); await wait(2500);
@@ -111,6 +107,10 @@ X.XSendEvent(d,ctypes.c_ulong(X.XDefaultRootWindow(d)),0,ctypes.c_long(0x180000)
     ok('no complaint in its log', !/CRITICAL|Gtk-WARNING|X Window System error/.test(fs.readFileSync(path.join(OUT, 'native.log'), 'utf8')), fs.readFileSync(path.join(OUT, 'native.log'), 'utf8').split('\n').filter(l => /CRITICAL|WARNING|error/.test(l)).slice(0, 3));
   } finally { await e.end() }
   // an account's own keys, written in another order than the shortcuts' table has them: they are the shortcut's it gave them to
+  // (the pages told they are Native's, DIR/engine, so each sends only its own changes, as on a real computer. Told they were Chromium's, they sent their whole
+  // storage: when the Help window of the first run had been ended before its last save, the second run's pages took their old copy for the newer one
+  // and wrote the first run's keys over its own, about every second time on GitHub)
+  fs.writeFileSync(path.join(D, 'engine'), 'native');
   for (const [kb, w, k] of [[{help: 'Shift+Meta+W'}, 0, 0], [{wspv: 'F8'}, 0, 6]]) { const e = await nat('bottom', 100, 'light', null, kb); try { await e.move(900, 300); await tap(e); await wait(400); const a = (await e.all()).length; let b = a, c = 0; const t0 = Date.now(), seen = [];
     if (kb.wspv) { xdo('key F8'); await until(async () => { const x = (await e.all()).length + ' ' + st('wsall'); if (x != (seen[seen.length - 1] || '').replace(/^\d+: /, '')) seen.push(Date.now() - t0 + ': ' + x); return x[0] == '6' }, 3000); await wait(500); b = (await e.all()).length; xdo('key F8'); await until(async () => !(await e.all()).length, 3000); c = (await e.all()).length }   // (a key by itself: its release is not told of as Super's is, and the second press was once taken for its repeat)
     ok(kb.help ? 'an account that gave Super+Shift+W to something else keeps its own' : '...and other keys can be chosen for them: F8 opens them, and closes them', a == w && b == k && !c, {a, b, c, seen, keys: JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95kb:' + ACCT], open: lines('app')}) } finally { await e.end() } }
