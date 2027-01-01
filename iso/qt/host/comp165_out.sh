@@ -34,7 +34,7 @@ elif n == '7':
     out('if (s) { cairo_region_union(DIRT, s); cairo_region_destroy(s); }', 'if (s) cairo_region_destroy(s);')   # a shadow is not painted away when its window goes
 elif n == '8':
     out('&& nc_whole_win(p) ? k : 0; }', '&& nc_whole_win(p) ? 0 : 0; }')                                         # square corners
-    out('cairo_region_intersect_rectangle(g, &m); return g;', '(void)m; return g;')                              # on the next monitor too
+    out('cairo_region_intersect_rectangle(g, &m); if (p->cut)', '(void)m; if (p->cut)')                              # on the next monitor too
 elif n == '9':
     out('cairo_region_destroy(own); nc_dirt_thumbs(p, g);', 'cairo_region_destroy(own);')                         # what changes in a window is not painted in its small picture
     out('if (!cairo_region_is_empty(g) && (!ok ||', 'if (0 && (!ok ||')                                           # nothing where a window has gone
