@@ -41,7 +41,7 @@ else echo "nvidia: the licence of $V no longer allows redistribution in the word
 grep -q 'licensed for use only on GeForce or Titan hardware products' "$W/lic1" && echo "nvidia: (its 2.8: GeForce and Titan software for GeForce and Titan cards only: Rudolf OS offers it only for those)"
 # ---- the kernel tree (the release's version and configuration), prepared for external modules
 if [ -n "$LINUX_SRC" ]; then K=$LINUX_SRC; else
-	KV0=${KVER%-rudolf}; K=$W/linux; rm -rf "$K"
+	KV0=${KVER%%-rudolf*}; K=$W/linux; rm -rf "$K"
 	for i in 1 2; do git clone -q --depth 1 -b "v$KV0" https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git "$K" && break; rm -rf "$K"; done
 	if [ ! -d "$K/kernel" ]; then T=linux-$KV0.tar.xz; M=${KV0%%.*}
 		curl -fsSL --retry 3 -o "$W/$T" "https://cdn.kernel.org/pub/linux/kernel/v$M.x/$T"; curl -fsSL --retry 3 -o "$W/sums" "https://cdn.kernel.org/pub/linux/kernel/v$M.x/sha256sums.asc"

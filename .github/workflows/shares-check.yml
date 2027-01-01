@@ -42,7 +42,7 @@ jobs:
         if: env.N_krun == ''
         run: |
           git fetch -q --depth 1 origin gh-pages
-          KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%-rudolf}
+          KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%%-rudolf*}
           S=$(date +%s); cd iso && OUT=$PWD/../kout bash systools/testkernel.sh; echo "built in $(( $(date +%s) - S )) s"
       - name: The SMB client (cifsmod62_t.sh)
         if: env.N_krun == ''

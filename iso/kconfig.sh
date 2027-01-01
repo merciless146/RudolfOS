@@ -10,6 +10,9 @@ for KP in "$KDIR"/kpatches/*.patch; do [ -f "$KP" ] || continue
 	elif patch -p1 -R -s -F0 --dry-run < "$KP" >/dev/null 2>&1; then echo "kconfig.sh: ${KP##*/} is in already"
 	else echo "kconfig.sh: ${KP##*/} does not fit this kernel"; exit 1; fi
 done
+# ...and git is told that these files are as they should be: the kernel's own version script writes "-dirty" behind a changed tree's name, and the
+# first release with a change was "6.18.71-rudolf-dirty" (r2027010105), which is no version of Linux to fetch the next time
+if [ -e .git ]; then sed -n 's#^+++ b/##p' "$KDIR"/kpatches/*.patch | sort -u | while read -r KP; do git update-index --assume-unchanged -- "$KP"; done; fi
 make x86_64_defconfig >/dev/null
 C=scripts/config
 y(){ for o in "$@"; do $C --enable $o; done; }
