@@ -1518,6 +1518,10 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    out of it on purpose, the tabs are not). The "Sort by" list is as wide as its longest words; Chromium's stays at its English width in German until something is chosen in it.
    **Left:** in a menu, Home, End and the letters (the page's menus have them, librudolf-ui's do not); the space between a picture and a Chinese, Japanese or Korean name is a pixel narrower than Chromium's. In a folder of over 400 items every row has one height, as the page's have on average.
    What only this program says ("Open it in the File Explorer window that opens now…", and the like) is in English until the switch, when it is gone.
+   **The review of the search and the tabs (#1699, #1707), 2027-01-01, by a session that wrote neither (branch nf165-sure).** Twelve faults, each tried here, all mended: `files164_t.sh sure` (12 checks; main passes none of them). What step 2 builds on:
+   (a) what a menu does is done in the folder and the pane it was opened for, or not at all (`menu_for`, `menu_ok`): a new menu calls the one and its choice asks the other; a toolbar button that changes something does nothing while `BUSY` is 2 ("Loading…");
+   (b) what a change acts on is taken from a found file's own place (`e->at`), never from its key `e->n`, which is only there to tell two apart; (c) Ctrl+A chooses what is locked too (`e->bad`), as in the page: left out of every change;
+   (d) no path with a hidden name goes into a `home/...` request (`rel_hid`), wherever it came from.
    **Next:** step 2, what changes a file. **Left with their features:** the
    keys Ctrl+Shift+N, F2, Delete, Alt+Enter and Alt+P, and the menu key on what is selected. **Left too:** the toolbar by Tab, and what a screen reader is told
    (the window is one drawing to it), to be done before the switch.
