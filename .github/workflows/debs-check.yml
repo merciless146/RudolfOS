@@ -12,11 +12,11 @@ on:
   workflow_dispatch:
   push:
     paths: ['iso/sys/rpk.c', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolf-debs.h', 'iso/sys/rudolf-debs.sh', 'iso/systools/mkdebsh.py',
-      'iso/pkgtools/rpk-tool.py', 'iso/qt/host/debs164_t.sh', 'iso/qt/host/rpklib_t.sh', '.github/workflows/debs-check.yml']
+      'iso/pkgtools/rpk-tool.py', 'iso/qt/host/debs164_t.sh', 'iso/qt/host/debnvk165_t.sh', 'iso/qt/host/deblog165_t.sh', 'iso/qt/host/rpklib_t.sh', '.github/workflows/debs-check.yml']
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rpk.c', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolf-debs.h', 'iso/sys/rudolf-debs.sh', 'iso/systools/mkdebsh.py',
-      'iso/pkgtools/rpk-tool.py', 'iso/qt/host/debs164_t.sh', 'iso/qt/host/rpklib_t.sh', '.github/workflows/debs-check.yml']
+      'iso/pkgtools/rpk-tool.py', 'iso/qt/host/debs164_t.sh', 'iso/qt/host/debnvk165_t.sh', 'iso/qt/host/deblog165_t.sh', 'iso/qt/host/rpklib_t.sh', '.github/workflows/debs-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -30,6 +30,10 @@ jobs:
       - uses: actions/checkout@v5
       - name: Tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools python3-cryptography libssl-dev dpkg-dev >/dev/null
+      - name: "debnvk165_t.sh (which NVIDIA driver Debian's programs draw with)"
+        run: sh iso/qt/host/debnvk165_t.sh
+      - name: "deblog165_t.sh (a program's log has an end)"
+        run: sh iso/qt/host/deblog165_t.sh
       - name: "debs164_t.sh (root: loop mounts, dpkg)"
         run: sudo sh iso/qt/host/debs164_t.sh
       - name: rpklib_t.sh (the Library's other rules)

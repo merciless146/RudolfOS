@@ -492,6 +492,8 @@ static void lm_text_done(GObject *o, GAsyncResult *res, gpointer p)
 		tabev(t, "ctx", x->str); g_string_free(x, TRUE); g_free(s); }
 	if (v) g_object_unref(v); if (e) g_error_free(e); g_free(q);
 }
+/* 1.6.5: the website was pressed: a menu of the desktop's over it closes (tabs26.js 'press') */
+static gboolean on_tab_press(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w; if (e->type == GDK_BUTTON_PRESS) tabev(d, "press", ""); return FALSE; }
 static gboolean on_tab_ctx(WebKitWebView *v, WebKitContextMenu *cm, GdkEvent *ev, WebKitHitTestResult *h, gpointer d)
 {
 	(void)cm; tab *t = d; lm_ctx *q = g_new0(lm_ctx, 1); snprintf(q->tid, sizeof q->tid, "%s", t->tid);
@@ -841,6 +843,7 @@ static tab *tab_new(const char *tid, const char *part, WebKitWebView *related)
 	g_signal_connect(t->view, "notify::uri", G_CALLBACK(on_tab_uri), t);
 	g_signal_connect(t->view, "notify::title", G_CALLBACK(on_tab_title), t);
 	g_signal_connect(t->view, "mouse-target-changed", G_CALLBACK(on_tab_hover), t);   /* (1.6.1) */
+	g_signal_connect(t->view, "button-press-event", G_CALLBACK(on_tab_press), t);   /* (1.6.5) */
 	g_signal_connect(t->view, "context-menu", G_CALLBACK(on_tab_ctx), t);   /* (1.6.4 Part 25: the page's right-click menu, with what was clicked) */
 	g_signal_connect(t->view, "load-changed", G_CALLBACK(on_tab_rdload), t);   /* (1.6.1: reader mode) */
 	g_signal_connect(t->view, "close", G_CALLBACK(on_tab_close), t);

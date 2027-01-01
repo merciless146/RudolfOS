@@ -254,6 +254,8 @@ if(RD){rdPost('dl/clear?acct=guest').catch(()=>{});
  const _lo=A.logoff;A.logoff=function(){const g=USER&&USER.r=='guest';const r=_lo.apply(this,arguments);if(g)rdPost('dl/clear?acct=guest').catch(()=>{});return r}}
 /* ---------- opening files kept on the disk ---------- */
 async function dlLink(v){const i=dlRefInfo(v);if(!i)throw new Error('This reference is damaged.');const j=await rd('dl/link?path='+encodeURIComponent(i.p));return j.url}
+async function dlIsDeb(url){try{const a=await fetch(url,{headers:{Range:'bytes=0-20'}});if(!a.ok||!a.body)return false;const rd=a.body.getReader();let s='';
+  while(s.length<21){const x=await rd.read();if(x.done)break;s+=String.fromCharCode(...x.value.slice(0,21))}rd.cancel().catch(()=>{});return s.startsWith('!<arch>\ndebian-binary')}catch(x){return false}}
 const DL_VIDEO=/^(MP4|M4V|WEBM|MKV|MOV|OGV)$/,DL_AUDIO=/^(MP3|WAV|OGG|OPUS|M4A|AAC|FLAC)$/,DL_IMG=/^(PNG|JPG|JPEG|GIF|WEBP|BMP|AVIF|SVG)$/;
 async function dlOpen(path){const v=node(path),nm=path.at(-1),e=ext(nm),i=dlRefInfo(v);if(!i)return;try{recentAdd(path)}catch(x){}
  if(e=='PDF')return launchWith('pdf',path);
@@ -277,6 +279,9 @@ async function dlOpen(path){const v=node(path),nm=path.at(-1),e=ext(nm),i=dlRefI
  /* 1.5.6: a Debian package (Discord's .deb, say): not installed from a file yet; the App Store has most such apps */
  if(e=='DEB'){const W=dlInfo(path,'This is a package for Debian. Rudolf OS does not install packages from a file yet. Most apps, Discord among them, are in the App Store (Flathub): install them from there.');
   const bt=document.createElement('button');bt.textContent='Open the App Store';bt.style.marginRight='6px';bt.onclick=()=>{W.close();launch('store')};W.body.querySelector('div').prepend(bt);return W}
+  /* 1.6.5 (the owner's Asus: FreeBuff's installer, its name cut off before ".deb"): a file whose ending says nothing is looked at; a
+     Debian package begins with the same bytes whatever it is called, and opens its installer */
+  if(!/^(ZIP|DEB)$/.test(e)&&typeof wzDeb=='function'&&await dlIsDeb(url))return wzDeb(path);
   return dlInfo(path,e=='ZIP'?'Archive Manager opens archives up to 1.5 MB. Open this one in a Linux app from the Downloads folder.':'Rudolf OS has no app that opens this kind of file from the disk.')}
 /* (1.4.8) a file kept on the disk, opened by a Linux app: it is already on the disk, so the app gets its own path
    (lxOpenFile would copy the reference itself, as it does for the desktop's own files outside the shared folders) */

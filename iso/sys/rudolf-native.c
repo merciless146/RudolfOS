@@ -622,7 +622,7 @@ static void pt_msg(AppWin *a, JSCValue *v); static void pt_reset(void);   /* (1.
 static void svc_msg(AppWin *a, JSCValue *v); static void svc_reset(void); static AppWin *svc_page(void); static gint64 SVC_SIGNIN;   /* (1.6.0 Part 12, item 12: the desktop's service page, below; when the account signed in, ms) */
 static void snd_page(const char *k, double v, const char *pj); static void snd_click(void);
 static int fl_outside(void); static void seat_grab(GtkWidget *w, int owner); static void qs_keep(void);
-static int cm_outside(unsigned long xw); static int cm_xkey(XKeyEvent *e); static gboolean cm_key(GtkWidget *w, GdkEventKey *e, gpointer d);   /* (1.6.3 Part 8, item 6: a right-click menu closed as the page's) */
+static void or_pressed(void); static void cm_hooks(void); static int cm_outside(unsigned long xw); static int cm_xkey(XKeyEvent *e); static gboolean cm_key(GtkWidget *w, GdkEventKey *e, gpointer d);   /* (1.6.3 Part 8, item 6: a right-click menu closed as the page's) */
 static int oracle_open(const char *file, const char *extra);   /* (1.5.9, 12.3c: Oracle in Rudolf's Chromium) */
 static void page_done(JSCValue *v);
 static void frame_redraw_app(AppWin *a);
@@ -1747,7 +1747,7 @@ static int oracle_open(const char *file, const char *extra)
 		if (ok && out >= 0) { GIOChannel *ch = g_io_channel_unix_new(out); g_io_channel_set_close_on_unref(ch, TRUE); g_io_add_watch(ch, G_IO_IN | G_IO_HUP | G_IO_ERR, oracle_msgs, NULL); g_io_channel_unref(ch); }
 		g_ptr_array_free(a, TRUE); g_strfreev(L); g_free(wprof);
 		if (!ok) { fprintf(stderr, "rudolf-native: Oracle: %s\n", er ? er->message : "?"); if (er) g_error_free(er); unlink(OR_CTL); return 0; }
-		OR_RUN = 1; g_child_watch_add(OR_PID, oracle_exited, NULL);
+		OR_RUN = 1; cm_hooks(); g_child_watch_add(OR_PID, oracle_exited, NULL);
 	}
 	/* the window: Oracle's place and size as an app window's first (the page's own size comes with its title) */
 	int n = g_list_length(CLIENTS) % 8, w = SW * 7 / 10, h = work_h() * 8 / 10; if (w < 640) w = SW; if (h < 400) h = work_h();
@@ -2546,7 +2546,7 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 		if ((c = client_of(e->xexpose.window)) && c->frame == e->xexpose.window) { if (!e->xexpose.count) frame_draw(c); return GDK_FILTER_REMOVE; }
 		return GDK_FILTER_CONTINUE;
 	case ButtonPress:
-		cm_outside(e->xbutton.window);   /* (1.6.3 Part 8, item 6: a press on the desktop, the taskbar or a frame closes a menu, and goes on, as the page's pointerdown) */
+		or_pressed(); cm_outside(e->xbutton.window);   /* (1.6.3 Part 8, item 6: a press on the desktop, the taskbar or a frame closes a menu, and goes on, as the page's pointerdown) */
 		if (DRAG.c && DRAG.kbd) { drag_end(e->xbutton.time, 0); return GDK_FILTER_REMOVE; }   /* (a click ends the keyboard's move: 1.6.1 Part 15) */
 		if ((c = client_of(e->xbutton.window))) { fl_outside();
 			if (c->out == e->xbutton.window) { int o = RZO(), ed; if (e->xbutton.button == 1 && !c->max && !c->full && (ed = edge_at(c, e->xbutton.x - o, e->xbutton.y - o))) { wm_focus(c); drag_begin(c, ed, e->xbutton.x_root, e->xbutton.y_root, e->xbutton.time, 0); } return GDK_FILTER_REMOVE; }
@@ -5177,6 +5177,8 @@ static void cm_close(void) { if (CMWIN && gtk_widget_get_visible(CMWIN)) { gdk_s
    menu's (and from wm_focus with 0: another window chosen), the press then going on as the page's pointerdown does; Esc and Tab close it
    wherever the keyboard's focus is (the desktop's own window holds it, so its keys did not come to cm_key), and Alt+Tab closes it and
    switches, as the page's blur */
+/* (1.6.5) Oracle is in front and something of the desktop's was pressed: its page hears of it, for the menu it may have open (rudolf-launch "press") */
+static void or_pressed(void) { if (FOCUS && !strcmp(FOCUS->ak, "browser")) oracle_only("press\n"); }
 static int cm_outside(unsigned long xw)
 {
 	if (!CMWIN || !gtk_widget_get_visible(CMWIN)) return 0; GdkWindow *g = gtk_widget_get_window(CMWIN);
@@ -5189,6 +5191,7 @@ static void at_key(int back); static guint32 CM_T0;
 static gboolean cm_hook_press(GSignalInvocationHint *h, guint n, const GValue *v, gpointer d)
 {
 	(void)h; (void)d; GtkWidget *w = n ? g_value_get_object(&v[0]) : NULL; GdkEventButton *e = n > 1 ? g_value_get_boxed(&v[1]) : NULL;
+	static guint32 or_t; if (e && e->type == GDK_BUTTON_PRESS && e->time != or_t) { or_t = e->time; or_pressed(); }   /* (1.6.5: once a press, not once a parent) */
 	if (w && e && e->type == GDK_BUTTON_PRESS && CMWIN && gtk_widget_get_toplevel(w) != CMWIN && e->time != CM_T0) cm_outside(0);   /* (not the press that opened it, going on to a parent) */
 	return TRUE;
 }
