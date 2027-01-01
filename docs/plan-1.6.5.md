@@ -112,8 +112,9 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    until the button was let go. With six windows open a step takes the desktop 2.5 ms instead of 16, sizing with a fast mouse no longer falls behind by a second, and the shadow goes with the window; not one point differs at rest. The pointer over the Start menu, the taskbar and
    menus was measured: 0.2 to 0.6 ms a move, left as it is. (The volume's slider: item 4.)
    **What is read and made again at each change: built** (task LC, `lag165-again`; `wall_make`, `apps_again`, `set_same`, `again165_t.sh`): whenever any program saved anything, and four to seven times for one switch of the theme, the desktop read the catalogue,
-   unpacked every app's picture and made the wallpaper anew; now only what is another one. The drawing thread is held 3 to 7 ms instead of 40 to 80 every 3 s while a program saves. **Left:** WebKit's own wait, up to half a second, for a new
-   window's first picture (found with it, on software drawing; docs/latency-1.6.5.md).
+   unpacked every app's picture and made the wallpaper anew; now only what is another one. The drawing thread is held 3 to 7 ms instead of 40 to 80 every 3 s while a program saves. (Merged, #1685 by #1690.)
+   **A window that opens: built** (task LC, `lag165-firstpic`; `view_unseen`, `__oaGo`, `firstpic165_t.sh`): without a graphics card WebKit's view waited half a second for a new window's first picture, in 28 of 36 openings, and the whole desktop
+   with it; it is not drawn now until its page is ready. The drawing thread is held 14 ms at most instead of 512, the Start menu asked for meanwhile comes in 35 ms instead of 421, and the window is whole in half the time. With this, item 3 is finished.
 4. **The main loop kept free (Claude: it touches rudolfd's requests):** rudolfd's requests and file reads made asynchronously
    off the drawing thread; the test-only state file written only when a test asks for it (an environment switch), never on hover
    otherwise. (The state file was so already: `RUDOLF_NATIVE_STATE`, checked with item 1.)
