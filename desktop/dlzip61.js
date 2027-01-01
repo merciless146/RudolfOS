@@ -31,7 +31,7 @@ function dlzOf(path){const v=node(path),i=(isDlRef(v)&&dlRefInfo(v))||dlzHomeFil
  const p=String(i.p||''),m=/^\/home\/rudolf\/Downloads\/\.accounts\/([a-z0-9-]{1,64})\/([^/]+)$/.exec(p);
  if(m)return {i,acct:m[1],name:m[2]};return p.charAt(0)=='/'&&/\.(zip|rar|7z)$/i.test(p)?{i,p}:null}
 const dlzQ=z=>z.acct?'name='+encodeURIComponent(z.name)+'&acct='+encodeURIComponent(z.acct):'path='+encodeURIComponent(z.p);
-const dlzC=s=>String(s).toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,60)||'_';
+const dlzC=s=>fitName(String(s).toUpperCase().replace(/[\\\/:*?"<>|]/g,'_'))||'_';
 const dlzWait=ms=>new Promise(r=>setTimeout(r,ms));
 /* 1.6.3 Part 26, item 2: what an extraction changed, said after it -- the names given another one ([in the ZIP, as it is now]: a
    free name, a cut, a character a name on C: cannot hold; C:'s capitals are its own rule, not a change), the names left out and

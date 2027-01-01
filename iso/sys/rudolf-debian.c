@@ -793,6 +793,40 @@ static int run_in(int root, const char *in, char *const argv[])
 	int st; waitpid(c, &st, 0);
 	return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
 }
+/* 1.6.5 (the owner's Asus, 2026-12-31: "cp: cannot stat '/home/rudolf/Downloads/CLAUDE-DESKTOP_AMD64.DEB': Permission denied"): a
+   command of Debian's root given one of the person's files on its input. An account's folder is its own user's alone (0700), and
+   Debian's root may not look into it where the folder's group is not one of Debian's: the person's user opens the file, inside
+   Debian, so nothing is read that the person could not read (a link to another's file is not either). */
+static int run_fed(const char *file, char *const argv[])
+{
+	int pp[2], st, sf; if (pipe(pp)) die("pipe");
+	pid_t u = enter(0, NULL);
+	if (!u) {
+		close(pp[0]); signal(SIGPIPE, SIG_IGN); struct stat s; int f = open(file, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+		if (f < 0 || fstat(f, &s) || !S_ISREG(s.st_mode)) { fprintf(stderr, "rudolf-debian: %s cannot be read (%s)\n", file, f < 0 ? strerror(errno) : "not a file"); _exit(3); }
+		static char b[1 << 16]; ssize_t n;
+		while ((n = read(f, b, sizeof b)) != 0) { if (n < 0) { if (errno == EINTR) continue; _exit(3); }
+			for (ssize_t o = 0; o < n;) { ssize_t w = write(pp[1], b + o, (size_t)(n - o)); if (w < 0) { if (errno == EINTR) continue; _exit(4); } o += w; } }
+		_exit(0);
+	}
+	close(pp[1]); pid_t c = enter(1, NULL);
+	if (!c) { dup2(pp[0], 0); close(pp[0]); execvp(argv[0], argv); fprintf(stderr, "rudolf-debian: %s: %s\n", argv[0], strerror(errno)); _exit(127); }
+	close(pp[0]); waitpid(c, &st, 0); waitpid(u, &sf, 0); int r = WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+	return r ? r : WIFEXITED(sf) ? WEXITSTATUS(sf) : 1;
+}
+/* packages an earlier installation left half done (Wine's on the owner's Asus, 2026-12-31: 584 unpacked and not one set up, so nothing
+   else could be installed after it either): set up first, and what they still need fetched. After apt-get update */
+#define DEB_MEND "if [ -n \"$(dpkg --audit 2>/dev/null)\" ]; then echo 'step Finishing an installation that was cut off'; dpkg --configure -a; apt-get install -y -f || echo 'note: an earlier installation could not be finished'; fi; "
+/* Wine there, and set up: a launcher of it is there as soon as it is unpacked, and it runs only once "wine" is made at its setting up */
+static int wine_there(void)
+{
+	if (access(ROOT "/usr/bin/wine-stable", X_OK)) return 0;
+	FILE *f = fopen(ROOT "/var/lib/dpkg/status", "re"); if (!f) return 1; char *l = NULL; size_t n = 0; int mine = 0, half = 0;
+	while (getline(&l, &n, f) > 0) {
+		if (!strncmp(l, "Package: ", 9)) { l[strcspn(l, "\n")] = 0; mine = !strcmp(l + 9, "wine") || !strcmp(l + 9, "wine64") || !strcmp(l + 9, "wine32") || !strcmp(l + 9, "libwine"); }
+		else if (mine && !strncmp(l, "Status: ", 8)) half |= strstr(l, " unpacked") || strstr(l, " half-") || strstr(l, " reinstreq "); }
+	free(l); fclose(f); return !half;
+}
 static int cmd_run(int argc, char **argv)
 {
 	int root = 0, bg = 0; const char *cwd = NULL, *log = NULL; int i = 0;
@@ -2087,7 +2121,7 @@ int main(int argc, char **argv)
 		printf("installed=%d\nversion=%s\nrunning=%d\npersist=%d\nfree=%lld\n", installed(), v ? v : "", keeper_pid() > 0, !system("mountpoint -q /persist"), fr);
 		if (argc > 2 && !strcmp(argv[2], "--size")) printf("size=%lld\n", installed() ? du(ROOT) : 0);
 		char u[400]; base_url(u, sizeof u); printf("url=%s\n", u);
-		printf("wine=%d\n", installed() && !access(ROOT "/usr/bin/wine-stable", X_OK));   /* 1.4.9 */
+		{ int w = installed() && !access(ROOT "/usr/bin/wine-stable", X_OK), ok = w && wine_there(); printf("wine=%d\nwinehalf=%d\n", ok, w && !ok); }   /* 1.4.9 */
 		printf("gecko=%d\n", installed() && gecko_there());   /* 1.6.3 Part 23 */
 		ww_status(stdout, installed() ? ROOT : NULL, PKG_MNT);   /* 1.6.4 Part 9, item 5: which Wine, Rudolf OS's fixes */
 		return 0;
@@ -2097,7 +2131,7 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "start")) { printf("%d\n", start()); return 0; }
 	if (!strcmp(c, "rebind")) return cmd_rebind();
 	/* 1.5.6: installing a downloaded package (the installation wizard). The file is one of the person's own
-	   (/home/rudolf/...), checked by rudolfd too; it is copied inside first, so that apt reads a file of its own. */
+	   (/home/rudolf/...), checked by rudolfd too; it is given to Debian's root first (run_fed), so that apt reads a file of its own. */
 	if (!strcmp(c, "debinfo") || !strcmp(c, "deb")) {
 		if (argc < 3) die("%s FILE.deb", c);
 		const char *f = argv[2]; size_t l = strlen(f);
@@ -2108,14 +2142,14 @@ int main(int argc, char **argv)
 			char *ra[] = {"--", a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], NULL};
 			return cmd_run(10, ra);
 		}
-		char *a[] = {"/bin/sh", "-c", "export DEBIAN_FRONTEND=noninteractive; f=/tmp/rudolf-install.deb; cp \"$1\" $f && chmod 644 $f || exit 3; "
-			"p=$(dpkg-deb -f $f Package); echo 'step Getting the list of packages'; apt-get update; echo 'step Installing'; apt-get install -y $f; r=$?; rm -f $f; "
+		char *a[] = {"/bin/sh", "-c", "export DEBIAN_FRONTEND=noninteractive; d=$(mktemp -d) && chmod 755 $d || exit 3; f=$d/package.deb; cat > $f && chmod 644 $f || { rm -rf $d; exit 3; }; "
+			"p=$(dpkg-deb -f $f Package) || { rm -rf $d; echo 'the package could not be read whole'; exit 3; }; echo 'step Getting the list of packages'; apt-get update; " DEB_MEND "echo 'step Installing'; apt-get install -y $f; r=$?; rm -rf $d; "
 			/* 1.5.6: a package whose installation adds its maker's own package source (Steam's adds Valve's) recommends
 			   packages from there, which could not be found until now: they are added in a second pass, which may fail
 			   without failing the installation */
 			"if [ $r = 0 ] && [ -n \"$p\" ]; then echo 'step Adding what it recommends'; apt-get update >/dev/null 2>&1; apt-get install -y --install-recommends \"$p\" || echo 'note: some recommended packages could not be added'; fi; "
-			"apt-get clean; exit $r", "sh", (char *)f, NULL};
-		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1");
+			"apt-get clean; exit $r", "sh", NULL};
+		int r = run_fed(f, a); write_str(RUND "/apps-changed", "1");
 		if (!r) say("done installed"); return r;
 	}
 	if (!strcmp(c, "stop")) { stop(); return 0; }
@@ -2156,7 +2190,7 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "update")) {
 		if (!installed()) die("Debian is not set up");
 		debs_sync(0);   /* 1.6.4 Part 9, item 4: Rudolf OS's packages for it first (a newer rudolf-wine; one still to be given back) */
-		char *a[] = {"/bin/sh", "-c", "apt-get update && apt-get -y -o Dpkg::Options::=--force-confold upgrade && apt-get clean", NULL};
+		char *a[] = {"/bin/sh", "-c", "apt-get update && { " DEB_MEND "} && apt-get -y -o Dpkg::Options::=--force-confold upgrade && apt-get clean", NULL};
 		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1");
 		/* 1.6.3 Part 23: Wine installed before 1.6.3 gets Wine Gecko here too (and a Wine upgraded to a newer Gecko, its own) */
 		if (!r && !access(ROOT "/usr/bin/wine-stable", X_OK)) wine_addons();
@@ -2167,7 +2201,7 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "wine")) {
 		if (!installed()) die("Debian is not set up");
 		debs_sync(0);   /* 1.6.4 Part 9, item 4: with rudolf-wine installed (the App Store), its pin makes this Rudolf OS's Wine */
-		char *a[] = {"/bin/sh", "-c", "export DEBIAN_FRONTEND=noninteractive; dpkg --add-architecture i386 && apt-get update && apt-get install -y --install-recommends wine wine32:i386 wine64 curl ca-certificates && apt-get clean", NULL};
+		char *a[] = {"/bin/sh", "-c", "export DEBIAN_FRONTEND=noninteractive; dpkg --add-architecture i386 && apt-get update && { " DEB_MEND "} && apt-get install -y --install-recommends wine wine32:i386 wine64 curl ca-certificates && apt-get clean", NULL};
 		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1");
 		/* 1.6.3 Part 23: and Wine Gecko, without which a web page inside a Windows program is a white rectangle. Wine works
 		   without it, so its failure does not fail the install: it is said, and Install Wine (or Debian's update) tries again. */
