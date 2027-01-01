@@ -572,21 +572,12 @@ function sheetApp(path,seedBook){
  function linkHit(x,y){if(showF||x<=HW||y<=HH)return false;const r=rowAtY(y),c=colAtX(x);if(!linkAt(r,c))return false;const m=mergeAt(r,c)||{r0:r,c0:c,c1:c},cl=cellAt(m.r0,m.c0),t=spText(cl),st=cl.st||{},x0=Xc(m.c0),w=Xc(m.c1+1)-x0;if(t===''||st.wrap||t.includes('\n'))return true;
   const tw=measure(t,st)+6*zoom;if(tw>=w)return true;const v=spVal(cl),ha=st.ha||(typeof v=='number'?'right':typeof v=='boolean'||SPE.isE(v)?'center':'left'),a=ha=='left'?x0:ha=='right'?x0+w-tw:x0+(w-tw)/2;return x>=a&&x<=a+tw}
  const lnSites=new Set();   /* the sites said yes to in this window */
- async function linkOpen(r,c){const L=linkAt(r,c);if(!L)return;const k=spLinkKind(L.t);if(k.k=='no')return info('Link',offEsc(k.why));
-  if(k.k=='place')return goTo(k.at);
-  if(k.k=='mail')return emailCompose({to:k.to,subject:k.su});
-  if(k.k=='web'){/* an address put together from other cells could carry what they hold to a site, and one with a name before the site can look like another: asked about, once for each site */
-   if((L.made||k.odd)&&!lnSites.has(k.site)){if(!await X.confirm('Open this link?',`It opens <b>${offEsc(k.site)}</b> in Oracle:<div style='margin:8px 0;padding:6px;background:#f3f4f6;color:#111;word-break:break-all;max-height:140px;overflow:auto'>${offEsc(k.u)}</div>${L.made?'A formula in this workbook makes the address from other cells, so it can send what they hold to that site.':'The part before the @ is not the site.'}`,'Open'))return;lnSites.add(k.site)}
-   return browser(k.u)}
-  /* a file: beside this workbook, or on C: */
-  if(!k.abs&&!file)return info('Link','This link leads to a file beside this workbook. Save the workbook first, in the folder where that file is.');
-  const at=k.abs?[k.p[0].toUpperCase(),...k.p.slice(1)]:[...file.slice(0,-1).slice(0,k.up?-k.up:undefined),...k.p],p=[at,at.map(x=>x.toUpperCase())].find(p=>node(p)!=null),nm=offEsc(k.p.at(-1));
-  if(!p)return info('Link',`The file <b>${nm}</b> is not there.`);if(!isDir(node(p))&&!SP_LNDOC.test(ext(p.at(-1))))return info('Link',`<b>${nm}</b> is not a document or a picture. Open it from File Explorer if you know what it is.`);
-  if(await X.confirm('Open this file?',`This link opens <b>${offEsc(pShow(p))}</b>.`,'Open'))openPath(p)}
+ async function linkOpen(r,c){const L=linkAt(r,c);if(!L)return;const k=spLinkKind(L.t);if(k.k=='place')return goTo(k.at);
+  return offLinkOpen(X,k,{noun:'workbook',file,sites:lnSites,made:L.made?'A formula in this workbook makes the address from other cells, so it can send what they hold to that site.':''})}
  function linkSet(ln,txt){begin(ln?'Link':'Remove link');const m=mergeAt(sel.r,sel.c),r=m?m.r0:sel.r,c=m?m.c0:sel.c,old=cellAt(r,c)||{v:null},st={...(old.st||{})},cell={...old,ast:undefined};
   if(ln){cell.ln=ln;if(txt!=null){const x=spParse(txt);cell.v=x&&!x.f?x.v:txt;if(x&&x.nf&&!st.nf)st.nf=x.nf}if(!old.ln&&!st.fc&&!st.u)Object.assign(st,SP_LNLOOK)}else{delete cell.ln;if(st.u==SP_LNLOOK.u&&st.fc==SP_LNLOOK.fc){delete st.u;delete st.fc}}
   cell.st=clean(st);setCell(sh,r,c,cell);commit()}
- const linkCopy=t=>{const h=e=>{e.preventDefault();e.clipboardData.setData('text/plain',t)};document.addEventListener('copy',h,{once:true});const ok=document.execCommand('copy');document.removeEventListener('copy',h);if(!ok)try{navigator.clipboard.writeText(t)}catch(e){}say('Address copied')};
+ const linkCopy=t=>offLinkCopy(t,say);
  function linkMenu(){const L=linkAt(sel.r,sel.c),m=mergeAt(sel.r,sel.c),cl=m?cellAt(m.r0,m.c0):cellAt(sel.r,sel.c);if(!L)return[['Insert link…','Ctrl+K',linkDlg]];return[['Open link','',()=>linkOpen(sel.r,sel.c)],['Edit link…','Ctrl+K',linkDlg],['Copy link address','',()=>linkCopy(L.t)],cl.ln?['Remove link','',()=>linkSet(null)]:null]}
  function linkDlg(){const m=mergeAt(sel.r,sel.c),r=m?m.r0:sel.r,c=m?m.c0:sel.c,cl=cellAt(r,c)||{};if(cl.f!=null&&cl.hl&&!cl.ln)return startEdit(null,'edit');/* a link made by a formula is changed in the formula */
   if(cl.of)return info('Link','This cell is part of the result of a formula.');const n=cl.ln||null,raw=spLinkText(n),k0=n?spLinkKind(raw):{k:'web'},txt=spText(cl),fixed=cl.f!=null;

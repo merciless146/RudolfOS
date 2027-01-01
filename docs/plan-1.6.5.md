@@ -2621,8 +2621,11 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
 
 **To be built, each a feature first, a pull request each, in this order:**
 6. **PresentPro's Find and Replace** (Ctrl+F, Ctrl+H): in every slide's text, tables and notes; one undo for Replace all.
-   **Built, waiting on the owner's merge** (2026-12-31, `off165-ppfind`, `desktop/ppfind165.js`): F3 and Shift+F3 too. Not looked in: the words of charts, the footer and the names of sections.
+   **Done** (2026-12-31, #1703, merged; `desktop/ppfind165.js`): F3 and Shift+F3 too. Not looked in: the words of charts, the footer and the names of sections.
 7. **PresentPro's links** (Ctrl+K): words or an object, to a web address, an e-mail address or a slide; opened in the show; kept in .PPTX both ways, by the rules SpreadsheetPro's links have (which addresses are allowed, asked about, refused).
+   **Built, waiting on the owner's merge** (2027-01-01, `off165-pplinks`, `desktop/pplinks165.js`): the next, previous, first and last slide, the slide shown before and the end of the show too. In the show: a click, or Tab and Enter;
+   the show waits while what was opened is looked at, and goes on from a bar in PresentPro's window. The rules for addresses are one file for SpreadsheetPro and PresentPro (`desktop/offlink165.js`). Links in a table's cells
+   are kept, shown and followed, but not made here (a table's cells are typed in a window of plain text). Not built: links in a PDF made here, links of an .ODP.
 8. **PresentPro's formatting copied and pasted** (Ctrl+Shift+C, Ctrl+Shift+V; today Ctrl+Shift+C copies the object) **and a font window** (Ctrl+T).
 9. **SpreadsheetPro's tables** (Ctrl+T): a range with a heading row, stripes and a filter, growing with what is typed under it, kept in .XLSX (the names of its columns in formulas may be a second step).
 10. **SpreadsheetPro's Quick Fill** (Ctrl+E): the rest of a column filled after the example of a cell or two, by rules worked out on this computer; it shows what it will write before it does.
@@ -2635,7 +2638,7 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
 **Left as they are:** Super+Space, not Ctrl+Shift, for the keyboard's language (Ctrl+Shift begins many of the keys above). F11: the desktop in Chromium mode, the window's own on Native.
 The native office programs (`iso/sys/apps/wordpro.c`, `sheetpro.c`, `presentpro.c`) are not in use yet: each takes these keys before it is.
 
-**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard; `ppfind165_t.js` item 6. Each later item adds its key there, and its file formats' round trip to its app's own test.
+**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard; `ppfind165_t.js` item 6; `pplinks165_t.js` item 7. Each later item adds its key there, and its file formats' round trip to its app's own test.
 
 ### Part 26. Runik, Rudolf OS's own typeface (the owner, 2026-12-31, with two photos of a handwritten alphabet: "review, complete, and refine this handwritten concept for a unique font/type-set that will be available for Rudolf and Rudolf's OfficePro applications. The name will be "Runik".")
 All three engines. *Built 2026-12-31 (`runik165`): items 1 to 4.*
@@ -2697,7 +2700,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 14a. **Part 18**: File Explorer's order and getting around: tasks FX (4, 5, 3, 2, 6), FH (1), A2 (4b) and FT (7 to 10), running since 2026-12-26 beside the rest.
 14b. **Part 23**: Blitzen and HTML, Rust, Blood and Rattle: items 1, 2, 3 and 4 beside Part 16's item 4 (both change Blitzen: one task after the other, not at once); 5 and 6 after them, each only if its project still stands as written.
 14c. **Part 24**: workspace previews held open, the taskbar's tabs, tiles: (a) to (d) in its own order, beside the rest; (c) on Native after Part 6's #1674.
-14d. **Part 25**: the office apps' keys: 1 to 5 built; 6 to 15 in its own order, beside the rest. SpreadsheetPro's (9 to 13) after Part 17.
+14d. **Part 25**: the office apps' keys: 1 to 6 done, 7 built; 8 to 15 in its own order, beside the rest. SpreadsheetPro's (9 to 13) after Part 17.
 14e. **Part 26**: Runik: built; 5 only at the owner's word.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
