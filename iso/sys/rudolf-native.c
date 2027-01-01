@@ -923,6 +923,21 @@ static gboolean view_flush(GtkWidget *w, cairo_t *cr, gpointer u)
 	if (gw && gdk_window_has_native(gw)) cairo_surface_flush(cairo_get_target(cr));
 	return FALSE;
 }
+/* (1.6.5 Part 6, item 3) drawn without a graphics card, WebKit's view asks its page for a picture when it has none, and waits for it, up to
+   500 ms, on this thread: no key and no click is answered anywhere meanwhile. A page that is loading does not answer at all (its layers
+   are held until it has something to show), so every window that opened held the whole desktop for that half second. A window still out of
+   sight, or under its cover, until its page is ready (c->wait) is not drawn: nobody sees it. appwin_reveal asks for the drawing, and by
+   then the page has sent its picture. Only in software drawing: with a graphics card WebKit takes its next picture from this drawing, and
+   does not wait. (-DUNSEEN_DRAWN: as before, for firstpic165_t.sh) */
+static int app_unseen(AppWin *a);
+static gboolean view_unseen(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	(void)w; (void)cr;
+#ifdef UNSEEN_DRAWN
+	return FALSE;
+#endif
+	return SOFT && app_unseen(d);
+}
 static GtkWidget *view_make(AppWin *a, WebKitWebView *rel)
 {
 	/* (1.6.4, docs/plan-1.6.4.md Part 18, item 4) WebKitGTK's own autoplay policy allows sound without a click, as Chromium's
@@ -937,6 +952,7 @@ static GtkWidget *view_make(AppWin *a, WebKitWebView *rel)
 	GtkWidget *view = rel ? GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "related-view", rel, "user-content-manager", UCM, NULL))
 		: GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", CTX, "user-content-manager", UCM, NULL));
 #endif
+	g_signal_connect(view, "draw", G_CALLBACK(view_unseen), a);
 	g_signal_connect_after(view, "draw", G_CALLBACK(view_flush), NULL);   /* (1.6.4, track Q: see view_flush) */
 	WebKitSettings *st = webkit_web_view_get_settings(WEBKIT_WEB_VIEW(view));
 	g_object_set(st, "enable-javascript", TRUE, "javascript-can-access-clipboard", TRUE, "enable-webaudio", TRUE, "enable-media-stream", TRUE,
@@ -2643,6 +2659,7 @@ static void appwin_probe(AppWin *a)
 }
 /* (an app's window's own colour: html.dark .win's background, else the page's white) */
 static unsigned long app_bg_pixel(void) { const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd); RGB bg = hexc(wb, NULL);   /* (1.6.3 Part 36: behind the page, the theme's window colour when it colours the windows) */ return ((unsigned long)lround(bg.r * 255) << 16) | ((unsigned long)lround(bg.g * 255) << 8) | (unsigned long)lround(bg.b * 255); }
+static int app_unseen(AppWin *a) { Client *c = WM_OK ? client_of_app(a) : NULL; return c && c->wait; }   /* (view_unseen) */
 static void cover_gone(Client *c) { if (c && c->cover) { XDestroyWindow(DPY, c->cover); c->cover = 0; } }
 static void appwin_reveal(AppWin *a)
 {
@@ -2677,11 +2694,19 @@ static gboolean appwin_wait_last(gpointer d)
 	return G_SOURCE_REMOVE;
 }
 static void appwin_wait_arm(AppWin *a) { if (!a) return; if (a->wait_t) g_source_remove(a->wait_t); a->wait_t = g_timeout_add(WAIT_MS, appwin_wait_late, a); }
-/* (a page that is not Rudolf's own one-app page never says it is ready: shown once it has loaded) */
+/* (a page that is not Rudolf's own one-app page never says it is ready: shown once it has loaded). 1.6.5 Part 6, item 3: but not the
+   document that only sends an app's window on to the apps' page (oapage61.py, __oaGo): it is stopped there, which WebKit calls loaded too,
+   and the window came too soon, empty and at the shell's first size, and its page's first picture was waited for after all. Only in software drawing, where the window is whole in half the time for it; with
+   a graphics card it is whole no sooner, and the empty window is the first answer to the click) */
+#ifdef UNSEEN_DRAWN
+#define EARLY_OK 1
+#else
+#define EARLY_OK (!SOFT)
+#endif
 static void on_load_ready(WebKitWebView *v, WebKitLoadEvent ev, gpointer d)
 {
 	AppWin *a = d; if (ev != WEBKIT_LOAD_FINISHED || !g_list_find(WINS, a)) return;
-	char js[200]; snprintf(js, sizeof js, "(typeof ONEAPP=='undefined'||!ONEAPP)&&window.webkit&&webkit.messageHandlers.rudolfNative.postMessage({w:%d,op:'ready'})", a->id);
+	char js[240]; snprintf(js, sizeof js, "%s(typeof ONEAPP=='undefined'||!ONEAPP)&&window.webkit&&webkit.messageHandlers.rudolfNative.postMessage({w:%d,op:'ready'})", EARLY_OK ? "" : "!window.__oaGo&&", a->id);
 	webkit_web_view_evaluate_javascript(v, js, -1, NULL, NULL, NULL, NULL, NULL);
 }
 static void frame_redraw_app(AppWin *a) { Client *c = WM_OK ? client_of_app(a) : NULL; if (c) { wm_title(c); frame_draw(c); } }

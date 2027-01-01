@@ -146,11 +146,12 @@ def build(s, L, out):
     h = out('data:text/html;base64,' + base64.b64encode(page.encode()).decode())
     hid = re.match(r'a/([0-9a-f]{16})\.html$', h).group(1)
     # the whole page: an app's window of the native desktop (WebKit's handler there), of an app not in OA_NOT, goes to the apps' page if
-    # it is there (rudolfd gives it, as the page, for /?oa=ID); none: the whole page, as before
+    # it is there (rudolfd gives it, as the page, for /?oa=ID); none: the whole page, as before. (1.6.5: __oaGo tells rudolf-native's
+    # on_load_ready that this document, stopped here, is not the app's page yet: its window is not shown for it)
     go = ("<script>/* (1.6.1, docs/plan-1.6.1.md Part 23 B, stage 2) the native desktop's apps' page for an app's window: oapage61.py */"
           "(()=>{try{if(window.__OAPAGE||/[?&]oa=/.test(location.search))return;const q=new URLSearchParams(String(location.hash||'').replace(/^#/,'')),k=q.get('app')||'';"
           "if(!k||/^do-|:/.test(k)||%s.includes(k)||q.get('full')=='1'||!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.rudolfNative))return;"
-          "const x=new XMLHttpRequest();x.open('HEAD','a/%s.html',false);x.send();if(x.status!=200)return;window.stop();location.replace('/?oa=%s'+location.hash)}catch(e){}})()</script>\n"
+          "const x=new XMLHttpRequest();x.open('HEAD','a/%s.html',false);x.send();if(x.status!=200)return;window.__oaGo=1;window.stop();location.replace('/?oa=%s'+location.hash)}catch(e){}})()</script>\n"
           % (json.dumps(OA_NOT), hid, hid))
     a = s.index('<head><meta charset="utf-8">\n') + len('<head><meta charset="utf-8">\n')
     return s[:a] + go + s[a:], hid
