@@ -1,10 +1,13 @@
-/* rudolf-files' own parts share these (files.c, files_group.c): an entry of a folder, and what puts a folder's entries into groups. GPL-2.0-or-later. */
+/* rudolf-files' own parts share these (files.c, files_group.c, files_disk.c, files_addr.c, files_find.c): an entry of a folder, and what puts a folder's entries into groups. GPL-2.0-or-later. */
 #ifndef FILES_H
 #define FILES_H
+#include <time.h>
 #include <glib.h>
 typedef GPtrArray Path;   /* a place, as its parts (char *): "C:", "USERS", "ANN", ... */
-typedef struct { char *n, *v; const char *type, *icon; int d, kids, disk; double s, m; char *low, *sub; Path *at; int hid, bad; const char *mark; char *to; } Ent;   /* m: when it was changed, as the disk has it (ms; 0: not known); n: the name as it is (in Recent, the whole path: two may have one name); v: as it is shown (n when the same); kids: how many are in a folder, -1 not asked yet; at, sub: in Recent, where it is, and its folder as it is shown;
-   hid: it is in the list because hidden files are shown (Part 18, item 1); bad: why it is not to be opened (BAD_); mark: what is written after its name (" 🔒"), NULL: nothing; to: where a link leads, on the disk */
+typedef struct { char *n, *v; const char *type, *icon; int d, kids, disk; double s, m; char *low, *sub; Path *at; int hid, bad; const char *mark; char *to; int far; char *in; } Ent;   /* m: when it was changed, as the disk has it (ms; 0: not known); n: the name as it is (in Recent, the whole path: two may have one name); v: as it is shown (n when the same); kids: how many are in a folder, -1 not asked yet; at, sub: in Recent, where it is, and its folder as it is shown;
+   hid: it is in the list because hidden files are shown (Part 18, item 1); bad: why it is not to be opened (BAD_); mark: what is written after its name (" 🔒"), NULL: nothing; to: where a link leads, on the disk;
+   far: what a search found that is no file of the home's own paths: at: the folder it is in, or itself, as a place; in: what to choose there (FAR_HID), or the drive (FAR_DRV) */
+enum { FAR_NO, FAR_HID, FAR_DRV };
 enum { BAD_NO, BAD_SECRET, BAD_LINK, BAD_READ };
 /* the groups (1.6.5 Part 18, item 6 a; xgroup165.js). s: the place of its first row among those listed; n: how many are in it; shut: folded, none of them listed */
 typedef struct { char *id, *name; int s, n, shut; } Grp;
@@ -38,4 +41,12 @@ char *addr_clean(const char *t);
 int addr_read(const char *t, const char *me, int oldc, int hidden, int homed, int usered, Addr *o);   /* (T: cleaned; the kind) */
 void addr_free(Addr *a);
 int addr_fit(const char *n, const char *typed, const char *up);
+/* a search (files_find.c). LOW: what was typed, by find_low; TYPE, WHEN: places in the page's two lists; an item of a folder that is gone through */
+char *find_low(const char *s);
+int find_name(const char *name, const char *low);
+double find_since(int when, time_t now);
+int find_pass(int type, double since, const char *name, int d, double m);
+typedef struct { char *n; int d, own, k, len, at; double s, m; } FItem;   /* own: which of the desktop's own folders it is, from 1 (0: none); the others: find_order's */
+void find_order(GPtrArray *l, int how);
+void fitem_free(gpointer p);
 #endif

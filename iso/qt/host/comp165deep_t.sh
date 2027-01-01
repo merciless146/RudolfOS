@@ -103,8 +103,10 @@ go; w8 pwfield 400; typepw; w8 '[ "$(st user)" = Ann ] && grep -q "^hit vol" $D/
 ok "10. five of them as large as the screen: the X server grows by $b MB (at most 40; with a second picture of each it is 51 to 66)" "$([ $b -le 40 ] && [ "$a" = 32 ] && echo 1)" "$b $a"; end m1 m2 m3 m4 m5
 
 # ---- real programs
-app() { "$@" > $T/app.log 2>&1 & A=$!; PS="$PS $A"; w8 'grep -q "^client " $D/state' 150; nap 3; }; gone() { kill $A; wait $A 2>/dev/null; w8 '! grep -q "^client " $D/state' 50; nap 0.3; }
-cw() { set -- $(grep '^client ' $D/state | head -1); echo 0x$2 0x$3; }; geo() { xwininfo -id $1 | awk '/Absolute upper-left X/ {x = $NF} /Absolute upper-left Y/ {y = $NF} /Width:/ {w = $NF} /Height:/ {h = $NF} /Depth:/ {d = $NF} END {print d, w, h, x, y}'; }
+# (no session bus for them, and no accessibility: a host may have a bus whose services wait for a desktop of its own, as GitHub's runner does, and GTK waits 25 s for each before it shows a window)
+export DBUS_SESSION_BUS_ADDRESS=disabled: GTK_A11Y=none NO_AT_BRIDGE=1
+app() { "$@" > $T/app.log 2>&1 & A=$!; PS="$PS $A"; w8 'grep -q "^client " $D/state' 450 || echo "# $1 shows no window: $(tail -c 300 $T/app.log | tr '\n' ' ')"; nap 3; }; gone() { kill $A; wait $A 2>/dev/null; w8 '! grep -q "^client " $D/state' 50; nap 0.3; }
+cw() { set -- $(grep '^client ' $D/state | head -1); echo 0x${2:-1} 0x${3:-1}; }; geo() { xwininfo -id $1 | awk '/Absolute upper-left X/ {x = $NF} /Absolute upper-left Y/ {y = $NF} /Width:/ {w = $NF} /Height:/ {h = $NF} /Depth:/ {d = $NF} END {print d, w, h, x, y}'; }
 one() { set -- $(cw); set -- $1 $(geo $2) $(geo $1); echo "$7 $2 $($T/probe inner $1) $8x$9 ${10} ${11}"; }   # (its depth, its frame's, a second picture, its size and place)
 if command -v gtk3-widget-factory >/dev/null; then app gtk3-widget-factory; a="$(one)"; shot gtk3-with; gone; off; app gtk3-widget-factory; b="$(one)"; shot gtk3-without; gone; on; ok "11. GTK 3 with a bar of its own: the same window as without a compositor, 24 bits and of the same size" "$([ "$a" = "$b" ] && [ "${a%% *}" = 24 ] && echo 1)" "$a|$b"; else N=$((N+1)); echo "SKIP 11. (no gtk3-widget-factory)"; fi
 if command -v gtk4-widget-factory >/dev/null; then export GSK_RENDERER=cairo; app gtk4-widget-factory; set -- $(one); a="$1 $2 $3 $4"; shot gtk4-with; gone; off; app gtk4-widget-factory; set -- $(one); b="$1 $2 $3 $4"; shot gtk4-without; gone; on

@@ -879,11 +879,17 @@ static void trpv_play(GtkButton *b, gpointer d)
 	TRPV_ON = 1; TRPV_K = -1; TRPV_B = 0; TRPV_T = 0; TRPV_T0 = g_get_monotonic_time();
 	TRPV_SRC = g_timeout_add(16, trpv_tick, NULL); gtk_widget_queue_draw(TRPVA);
 }
+/* (what Fade and Zoom need on the native desktop; a build without a compositor names none: native_comprow165_t.sh 16) */
+#if COMP_CORE
+#define TR_WITH " (with the desktop's compositor)"
+#else
+#define TR_WITH " (not on the native desktop yet)"
+#endif
 static void sec_colours(void)
 {
-	{ Cell *c = p_r2("Window transitions"); char *cur = tr_cur("trs"); TRWS = dsel_cb("dtrs", cur, on_trs); g_free(cur); s_select_label(TRWS, 1, "Fade (not on the native desktop yet)"); s_select_label(TRWS, 2, "Zoom (not on the native desktop yet)");
+	{ Cell *c = p_r2("Window transitions"); char *cur = tr_cur("trs"); TRWS = dsel_cb("dtrs", cur, on_trs); g_free(cur); s_select_label(TRWS, 1, "Fade" TR_WITH); s_select_label(TRWS, 2, "Zoom" TR_WITH);
 		c_add(c, TRWS, 0, 0, 1); p_r2_more(c); }
-	{ Cell *c = p_r2("Menu transitions"); char *cur = tr_cur("trm"); TRMS = dsel_cb("dtrm", cur, on_trm); g_free(cur); s_select_label(TRMS, 1, "Fade (not on the native desktop yet)"); s_select_label(TRMS, 2, "Zoom (not on the native desktop yet)");
+	{ Cell *c = p_r2("Menu transitions"); char *cur = tr_cur("trm"); TRMS = dsel_cb("dtrm", cur, on_trm); g_free(cur); s_select_label(TRMS, 1, "Fade" TR_WITH); s_select_label(TRMS, 2, "Zoom" TR_WITH);
 		c_add(c, TRMS, 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Transition speed"); char *cur = gs("trspd"); c_add(c, dsel_cb("dtrspd", cur, on_trspd), 0, 0, 1); g_free(cur);   /* (1.6.4 Part 21) */
 		c_msg(c, "Fast is the usual speed. Normal runs at 0.85 of it, so each transition takes a little longer. Slow runs at 0.65 of it, so each takes about half as long again. It changes how long windows and menus take to move, not what is drawn.", 2); p_r2_more(c); }
