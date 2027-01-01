@@ -2,7 +2,7 @@ name: The transitions' suites and their preview (1.6.3 Part 34)
 # The five transition suites, combined (#1015-#1018 in one): LitePoint 0, Fade 1, Zoom 2, Reveal 3, None 4
 # (desktop/litepoint60.js TR_SUITES), each chosen apart for windows and for menus in Display Properties, found by Settings'
 # search, and played by the panel's preview. Native draws LitePoint, Reveal (iso/sys/litepoint.h's lp_reveal_scene, compared
-# with the page's at every moment) and None; it names Fade and Zoom "not on the native desktop yet"; rudolfd's desktop/settings
+# with the page's at every moment) and None; it says that Fade and Zoom need the desktop's compositor; rudolfd's desktop/settings
 # gives the shell trs and trm.
 on:
   workflow_dispatch:
