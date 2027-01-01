@@ -63,6 +63,20 @@ xdotool key F3 F3; nap 0.5; is "8. ...F3: on to the notes" "$(ev deck "$CNT+'|'+
 xdotool key ctrl+h; nap 0.4; xdotool type --delay 60 elk; xdotool key Tab Tab Tab Tab Tab Tab space; nap 0.6; is "9. ...Ctrl+H and Replace all, with the keyboard alone" "$(ev deck "$CNT")" "3 replaced on 2 slides"
 is "10. ...the new words" "$(ev deck '(()=>{const D=wins.find(w=>w.pp).pp.deck;return D.slides.map(s=>ppText(s.objs[0].html)+s.notes).join("/")})()')" "The elk park/ReinelkSay elk."
 xdotool key Escape; nap 0.3; xdotool key ctrl+z; nap 0.5; is "11. ...one Ctrl+Z takes all of it back" "$(ev deck '(()=>{const D=wins.find(w=>w.pp).pp.deck;return D.slides.map(s=>ppText(s.objs[0].html)+s.notes).join("/")})()')" "The deer park/ReindeerSay deer."
+# ---- PresentPro's links (Part 25, item 7; desktop/pplinks165.js): words made a link while they are typed, and followed in the show
+DK='wins.find(w=>w.pp).pp'
+ev deck "(()=>{const P=$DK;P.go(1);P.startEdit(P.deck.slides[1].objs[0].id);return 1})()" >/dev/null; nap 0.4; xdotool key ctrl+a; xdotool key ctrl+k; nap 0.6
+is "12. PresentPro on Native: Ctrl+K while typing, the words in the window" "$(ev deck 'document.querySelector(".wp-dlg .t").value+"|"+document.activeElement.className')" "Reindeer|a"
+xdotool type --delay 60 example; xdotool key period; xdotool type --delay 60 org; nap 0.2; [ -n "$SHOTS" ] && import -window root "$SHOTS/native-pplink.png"; xdotool key Return; nap 0.6; xdotool type --delay 60 x; xdotool key space; xdotool type --delay 60 yz; nap 0.6
+is "13. ...a link, and what is typed behind it is not part of it" "$(ev deck "$DK.deck.slides[1].objs[0].html")" '<p><a data-u="https://example.org">Reindeer</a>x yz</p>'
+xdotool key Return; xdotool type --delay 60 new; nap 0.5; is "14. ...nor the next line" "$(ev deck "$DK.deck.slides[1].objs[0].html")" '<p><a data-u="https://example.org">Reindeer</a>x yz</p><p>new</p>'
+xdotool key Escape; nap 0.4; xdotool key shift+F5; nap 1.5; xdotool key Tab; nap 0.3; is "15. ...in the show, Tab: the link has the keyboard and says where it leads" "$(ev deck 'document.activeElement.title')" "https://example.org/"
+[ -n "$SHOTS" ] && import -window root "$SHOTS/native-ppshow.png"
+xdotool key Return; w8 "grep -q '^client .* app=browser ' \$D/state" 80; nap 1; is "16. ...Enter: the show waits" "$(ev deck 'document.querySelector(".pp-wb span").textContent+"|"+getComputedStyle(document.querySelector(".pp-show")).display')" "The show waits at slide 2.|none"
+ok "17. ...and Oracle is open" "$(grep -q '^client .* app=browser ' $D/state && echo 1)" "$(grep '^client ' $D/state)"
+[ -n "$SHOTS" ] && import -window root "$SHOTS/native-ppwait.png"
+ev deck 'document.querySelector(".pp-wb button").click();1' >/dev/null; nap 0.8; is "18. ...Back to the show: at the same slide" "$(ev deck 'String(wins.find(w=>w.pp).show.state.slide+"|"+getComputedStyle(document.querySelector(".pp-show")).display)')" "1|block"
+ev deck 'wins.find(w=>w.pp).show.end();1' >/dev/null; nap 0.8
 xdotool key super+m; nap 1
-ok "12. Super+M minimizes the windows" "$(grep '^client ' $D/state | grep app=wordpro | grep -q ' min=1' && grep '^client ' $D/state | grep app=deck | grep -q ' min=1' && echo 1)" "$(grep '^client ' $D/state)"
+ok "19. Super+M minimizes the windows" "$(grep '^client ' $D/state | grep app=wordpro | grep -q ' min=1' && grep '^client ' $D/state | grep app=deck | grep -q ' min=1' && echo 1)" "$(grep '^client ' $D/state)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
