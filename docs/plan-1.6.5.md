@@ -2552,9 +2552,9 @@ All three engines. It builds on 1.6.3's Part 29 (the workspace buttons, their me
 - (a) items 1 and 2 **on the page** (Chromium mode and Lite), and item 2's looks on Native: done 2026-12-31 (#1683, merged).
 - (a) item 1 **on Native** (its keys, the row, a closed workspace's tooltip and its button lit while something is dragged over it), code in `iso/sys/native-tiles.inc`: done 2026-12-31 (#1697, merged; a fresh Claude session's
   review for the lock screen is still wanted). A shortcut of one key could not close them: mended (#1698, merged). **Left, before (a) is whole on Native:** a window of a workspace that is not shown is a title bar and an empty page in its preview (since 1.6.3, the single preview's too; the page shows what is in it).
-- (b) items 3, 4 and 5 **on the page** (Chromium mode and Lite), code in `desktop/tabdrag165.js`: built 2027-01-01 (`tiles165-tabs`). Taken where the notes and this part leave it open: a tab over a workspace's button waits in its own
+- (b) items 3, 4 and 5 **on the page** (Chromium mode and Lite), code in `desktop/tabdrag165.js`: done 2027-01-01 (#1708, merged). Taken where the notes and this part leave it open: a tab over a workspace's button waits in its own
   place; a grouped tab let go over the desktop opens the window used last; on another monitor's taskbar or desktop, the window goes into the workspace shown there; no square in tablet mode; a Linux app's window waits behind the page while the square is there.
-  **On Native:** not started.
+  **On Native**, code in `iso/sys/native-tabs.inc`: built 2027-01-01 (`tiles165-native-tabs`), compared with the page by `iso/qt/native/tabs165_t.js`. Native does not group windows of one app (since 1.6.0), so each has a tab and a square of its own there.
 - (c), (d): not started.
 
 1. **Super+Shift+W: every preview at once.** "Toggles/holds" is taken as both: a **tap** opens the previews and they stay until the next tap; **held** for longer than 0.4 s, they close when the keys are let go.

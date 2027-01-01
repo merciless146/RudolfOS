@@ -104,6 +104,13 @@ $T/lockprobe see 3 640,60 ${x:-900,700} > $T/eye & E=$!; nap 0.5; xdotool key su
 c=$(awk '/^looks/ {next} {n++; p[n] = $3; q[n] = $4} END {for (i = 1; i <= n; i++) if (p[i] == p[n] && q[i] != q[n]) m++; print m + 0, p[1] != p[n], q[1] != q[n]}' $T/eye)
 ok "23. every workspace's preview open as it locks: never over the lock screen, not for one look; its keys, tapped and held, bring none there" "$([ "$n0" = 3 ] && [ "$a$b" = 000 ] && [ "$c" = "0 1 1" ] && echo 1)" "$n0 previews at $x, then $a $b; $c; $(cat $T/eye)"
 again; pw; xdotool key Return; unlock; nap 1; end n
+# ---- a taskbar tab dragged, the square under the pointer, as it locks by itself (1.6.5 Part 24, item 5; the drag holds the keyboard, so Super+L is not heard)
+win t 100 40 1000 700 ff00ff 600; nap 1; x=$(grep "^hit win $W_t " $D/state | awk '{print int($4 + $6 / 2), int($5 + $7 / 2)}'); g0=$(grep "^client $W_t " $D/state | cut -d' ' -f4-7); rm -f $T/asleep
+xdotool mousemove $x mousedown 1; for p in "${x% *} 730" "800 720" "880 704" "900 700"; do xdotool mousemove $p; nap 0.1; done; w8 'grep -q "^tbdrag square" $D/state' 60; n0=$(st tbdrag); $T/lockprobe see 270 640,60 900,700 > $T/eye & E=$!
+put power.json '{"ok":true,"now":{"sleep":1}}'; put idle-ms 90000; w8 '[ -s $T/asleep ]' 2600; put idle-ms 200; put power.json '{"ok":true,"now":{"sleep":0}}'; w8 pwfield 200; a=$(st tbdrag); xdotool mousemove 905 690; nap 0.3; xdotool mouseup 1; nap 0.3; b=$(st tbdrag); kill $E 2>/dev/null; wait $E 2>/dev/null; $T/lockprobe see 0.05 640,60 900,700 >> $T/eye   # (ended before it said what it saw last)
+c=$(awk '/^looks/ {next} {n++; p[n] = $3; q[n] = $4} END {for (i = 1; i <= n; i++) if (p[i] == p[n] && q[i] != q[n]) m++; print m + 0, p[1] != p[n], q[1] != q[n]}' $T/eye)
+again; pw; d=$(typed); xdotool key Return; unlock; nap 1; g1=$(grep "^client $W_t " $D/state | cut -d' ' -f4-7)
+ok "24. a tab dragged as it locks by itself: its square never over the lock screen, not for one look; letting go there does nothing, and the password is the lock screen's" "$([ "${n0%% *}" = square ] && [ "$a$b" = -- ] && [ "$c" = "0 1 1" ] && [ "$d" = $PWN ] && [ "$g0" = "$g1" ] && echo 1)" "$n0, then $a $b; $c; typed $d of $PWN; $g0 > $g1; $(tail -4 $T/eye)"; end t
 # ---- typed as soon as the lock screen says it is there
 lock; s=$(xdotool search --onlyvisible --name '^Sign in$' | head -1); pw; xdotool key Return; unlock; nap 0.5; : > $T/gaps
 for i in 1 2 3 4 5; do $T/lockprobe keys ${s:-1} 5 >> $T/gaps & E=$!; nap 0.3; xdotool key super+l; wait $E; w8 '[ "$(st signin)" = 1 ] && pwfield' 100; nap 0.3; pw; xdotool key Return; unlock; nap 0.5; done

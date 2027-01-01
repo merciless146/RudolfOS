@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
   push:
     branches: ['comp165-*']
-    paths: ['iso/sys/rudolf-native.c', 'iso/sys/native-comp.inc', 'iso/sys/native-tiles.inc', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/lockprobe.c', 'iso/qt/host/fixtures/native_rd.py', '.github/workflows/lock165-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/sys/native-comp.inc', 'iso/sys/native-tiles.inc', 'iso/sys/native-tabs.inc', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/lockprobe.c', 'iso/qt/host/fixtures/native_rd.py', '.github/workflows/lock165-check.yml']
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['iso/sys/rudolf-native.c', 'iso/sys/native-comp.inc', 'iso/sys/native-tiles.inc', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/lockprobe.c', 'iso/qt/host/fixtures/native_rd.py', '.github/workflows/lock165-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/sys/native-comp.inc', 'iso/sys/native-tiles.inc', 'iso/sys/native-tabs.inc', 'iso/qt/host/lock165_t.sh', 'iso/qt/host/fixtures/lockprobe.c', 'iso/qt/host/fixtures/native_rd.py', '.github/workflows/lock165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
