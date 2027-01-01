@@ -3,6 +3,13 @@
 set -e
 KDIR=$(cd "$(dirname "$0")" && pwd)   # (1.6.1: for the required features' list, iso/kconfig-required.txt)
 cd "$1"
+# 1.6.5: Rudolf OS's own changes to the kernel's source (iso/kpatches, each says why), once: a tree that has one already is left as it is.
+# One that no longer fits (a newer 6.18.y) stops the build: it is looked at, not left out without a word
+for KP in "$KDIR"/kpatches/*.patch; do [ -f "$KP" ] || continue
+	if patch -p1 -N -s -F0 --dry-run < "$KP" >/dev/null 2>&1; then patch -p1 -N -s -F0 < "$KP"; echo "kconfig.sh: ${KP##*/} put in"
+	elif patch -p1 -R -s -F0 --dry-run < "$KP" >/dev/null 2>&1; then echo "kconfig.sh: ${KP##*/} is in already"
+	else echo "kconfig.sh: ${KP##*/} does not fit this kernel"; exit 1; fi
+done
 make x86_64_defconfig >/dev/null
 C=scripts/config
 y(){ for o in "$@"; do $C --enable $o; done; }

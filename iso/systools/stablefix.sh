@@ -16,7 +16,7 @@ f() { git show "$PAGES:$1/manifest.txt" 2>/dev/null | sed -n "s/^$2 //p"; }
 cd "$(git rev-parse --show-toplevel)"
 # what a repair may never change: what signs, builds or starts the system, the keys it trusts, and its version; nor the built page (megabytes nobody
 # can read: made here, below, from the desktop's own source)
-never='^(\.github/|iso/systools/|iso/boot/|iso/initramfs|iso/kconfig\.sh$|iso/trusted-keys\.txt$|iso/firmware|iso/VERSION$|iso/stable-fix/|iso/www/(index\.html$|a/)|iso/sys/rudolf-(update|verity|kexec|unlock)\.c$|iso/sys/origin\.h$|iso/build_iso\.sh$|AGENTS\.md$|CLAUDE\.md$)'
+never='^(\.github/|iso/systools/|iso/boot/|iso/initramfs|iso/kconfig\.sh$|iso/kpatches/|iso/trusted-keys\.txt$|iso/firmware|iso/VERSION$|iso/stable-fix/|iso/www/(index\.html$|a/)|iso/sys/rudolf-(update|verity|kexec|unlock)\.c$|iso/sys/origin\.h$|iso/build_iso\.sh$|AGENTS\.md$|CLAUDE\.md$)'
 prep() { # VERSION: checked, and its patches copied out of the tree (P), BASE read
 	V=$1; echo "$V" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || no "a version such as 1.6.4 is needed, not \"$V\""
 	D=iso/stable-fix/$V; git cat-file -e "HEAD:$D/BASE" 2>/dev/null || no "main has no repair for $V ($D/BASE)"

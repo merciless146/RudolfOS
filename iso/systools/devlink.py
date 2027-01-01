@@ -72,14 +72,15 @@ class DevLink:
                 raise DevLinkError(f'GitHub could not be reached: {e}')
 
     def _list(self, folder):
-        code, j = self._req('GET', f'/contents/{folder}', query={'ref': self.branch})
+        # (1.6.5: not contents/, which lists a folder's first 1000 files only: the next number would be one already used)
+        code, j = self._req('GET', f'/git/trees/{self.branch}:{folder}')
         if code == 404:
             return []
         if code == 401:
             raise DevLinkError('GitHub refused the token: it is wrong, expired or revoked')
-        if code != 200 or not isinstance(j, list):
+        if code != 200 or not isinstance((j or {}).get('tree'), list):
             raise DevLinkError(f'could not list {folder}/ (GitHub answered {code}: {(j or {}).get("message", "")})')
-        return [x['name'] for x in j]
+        return [x['path'] for x in j['tree']]
 
     def _ids(self, folder):
         return sorted(n[:6] for n in self._list(folder) if len(n) == 11 and n.endswith('.json') and n[:6].isdigit())

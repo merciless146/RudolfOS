@@ -52,4 +52,7 @@ pw /dev/sda1 /dev/sda3; a=$([ -e $W/health ] && echo said); pw /dev/nvme0n1 /dev
 pw /dev/sr0 /dev/sda3; c=$([ -e $W/health ] && echo said); echo "rudolf.recovery=1" > $W/rc; pw /dev/sdb /dev/sda3 $W/rc; d=$([ -e $W/health ] && echo said)
 ok "12. the same drive (partitions or whole disk), a disc, or Recovery mode from a stick: nothing said" "$([ -z "$a$b$c$d" ] && echo 1)" "$a$b$c$d"
 ok "13. the session says it once at its start, after the hardware profile" "$(grep -A1 '^hw_profile$' "$SE" | grep -q '^# 1.6.3 (Part 13; the owner, 2026-11-29: a Dell that ran' && grep -q '^persist_where$' "$SE" && echo 1)"
+# 1.6.5 (the owner's Asus, 2026-12-31): an encrypted RUDOLFDATA is /dev/mapper/rudolfdata: the partition under it counts
+mkdir -p $W/sys/class/block/dm-7/slaves/nvme0n1p9; export RW_SYS=$W/sys; pw /dev/nvme0n1p8 /dev/dm-7; a=$([ -e $W/health ] && echo said); pw /dev/sda1 /dev/dm-7
+ok "14. an encrypted drive's own files: nothing said; on another drive than the image: said, by the drive's name" "$([ -z "$a" ] && grep -q 'another drive (/dev/nvme0n1)' $W/health && echo 1)" "$a $(cat $W/health 2>&1)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

@@ -1,0 +1,62 @@
+Rudolf OS 1.6.5, 2026-12-31. nouveau: no question about a panel's brightness on a desktop.
+
+Measured on the owner's ASUS ROG Strix G15DK (BIOS 303, RTX 3080): every start waited 30.00 s in r535_disp_oneinit() for the
+firmware's _DSM (NBCI, function 0x14: a panel's brightness curve). That method (SSDT "ArticDGP") names the function as known and
+then goes round without an end; ACPICA gives up after 30 s. GSP is told "not supported", which is what it was told after the 30 s too.
+Laptops, all-in-ones and every case type not named here are asked as before.
+
+diff --git a/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c b/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c
+index 62b23cf53..f92d82294 100644
+--- a/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c
++++ b/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c
+@@ -41,6 +41,7 @@
+ #include "nvrm/disp.h"
+ 
+ #include <linux/acpi.h>
++#include <linux/dmi.h>
+ 
+ static u64
+ r535_chan_user(struct nvkm_disp_chan *chan, u64 *psize)
+@@ -1467,6 +1468,30 @@ r535_disp_get_static_info(struct nvkm_disp *disp)
+ 	return 0;
+ }
+ 
++#if defined(CONFIG_ACPI) && defined(CONFIG_X86)
++/* The firmware calls this computer a desktop: a case without a panel of its own. */
++static bool
++r535_disp_desktop_chassis(void)
++{
++	const char *type = dmi_get_system_info(DMI_CHASSIS_TYPE);
++	unsigned int t;
++
++	if (!type || kstrtouint(type, 10, &t))
++		return false;
++
++	switch (t) {
++	case 3: /* Desktop */
++	case 4: /* Low Profile Desktop */
++	case 5: /* Pizza Box */
++	case 6: /* Mini Tower */
++	case 7: /* Tower */
++		return true;
++	default:
++		return false;
++	}
++}
++#endif
++
+ static int
+ r535_disp_oneinit(struct nvkm_disp *disp)
+ {
+@@ -1539,7 +1564,10 @@ r535_disp_oneinit(struct nvkm_disp *disp)
+ 			u64 NVHG_DSM_REV = 0x00000102;
+ 			acpi_handle handle = ACPI_HANDLE(device->dev);
+ 
+-			if (handle && acpi_has_method(handle, "_DSM")) {
++			/* A desktop has no panel whose brightness curve could be asked for, and the
++			 * firmware of some (AMD's "ArticDGP" SSDT, e.g. ASUS G15DK) claims function
++			 * 0x14 and then loops in it until ACPICA gives up, 30 s later. */
++			if (handle && !r535_disp_desktop_chassis() && acpi_has_method(handle, "_DSM")) {
+ 				bool nbci = acpi_check_dsm(handle, &NBCI_DSM_GUID, NBCI_DSM_REV,
+ 						           1ULL << 0x00000014);
+ 				bool nvhg = acpi_check_dsm(handle, &NVHG_DSM_GUID, NVHG_DSM_REV,
