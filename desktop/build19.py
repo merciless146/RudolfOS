@@ -51,6 +51,7 @@ mods.insert(mods.index('vpn62.js')+1,'netportal63.js')   # 1.6.3 (docs/plan-1.6.
 mods.insert(mods.index('netportal63.js')+1,'noinet64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 16, items 2 and 3): "Connected, no internet" (the icon's mark and tooltip, the pop-up's line and Check again, one notification, Weather, Settings › Network)
 mods.insert(mods.index('printq61.js')+1,'scan62.js')   # 1.6.2 (docs/plan-1.6.2.md Part 34): Scan (after print25.js, files25.js, devices26.js, filedlg59.js and printq61.js, which it adds to)
 mods.insert(mods.index('tbside62.js')+1,'ws163.js')   # 1.6.3 (docs/plan-1.6.3.md Part 29): the taskbar's workspace buttons (after shell25.js, mon61.js and panels61.js, whose wsGo, monShow and monBars it adds to)
+mods.insert(mods.index('ws163.js')+1,'tabdrag165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 24, items 3 to 5): a taskbar tab, dragged (ws163.js's drag calls it)
 mods.insert(mods.index('xframe62.js')+1,'onebar64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 10, items 2 to 4): the ⋮ on Rudolf's title bar for apps that draw a bar of their own (after xframe62.js, appprops56.js, settings25.js, oneapp59.js)
 mods.insert(mods.index('sb28.js')+1,'fresh64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 12, item 2): Settings › Security › Ask again before system changes (its row after Secure Boot's, sb28.js)
 mods.insert(mods.index('core25.js')+1,'pwlen65.js')   # 1.6.5 (docs/plan-1.6.5.md Part 9, item 1): a new password's length and its hint (used by core25.js, a11y25.js, acct50.js, term26.js and base_v24.html's User Settings, all when they run)
