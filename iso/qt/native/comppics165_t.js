@@ -24,6 +24,7 @@
 //
 // Run by same_t.sh: SAME_SCRIPT=comppics165_t.js SAME_PORT=... SAME_DSP=... SAME_W=... SAME_H=... sh same_t.sh OUT.
 // COMP165_THEME=light|dark (default: both), COMP165_ONLY=still,pace,a2,a3,c or a case name (for a quick check), COMP165=1.
+// COMP165_SUITES=fade,zoom,lp,reveal: which transitions (default: fade,zoom).
 // Temporary files are for a test's own clock (comp165_clock.c), the frames (comppics165_an.py) and trans163_an.py.
 const {chromium} = require('playwright');
 const fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -45,7 +46,7 @@ const PY = path.join(__dirname, 'comppics165_an.py'), PYDIFF = path.join(__dirna
 const FAKE = !!(process.env.SAME_FAKETIME && fs.existsSync(process.env.SAME_FAKETIME));
 const PAGE_TIME = FAKE ? new Date('2026-11-14T09:41:00Z') : new Date();
 const RAW = path.join(OUT, 'raw'); fs.mkdirSync(RAW, {recursive: true});
-const SUITES = ['fade', 'zoom'];
+const SUITES = (process.env.COMP165_SUITES || 'fade,zoom').split(',');   // (also lp, LitePoint, and reveal: with COMP165=1, where the compositor draws those too)
 const KINDS = ['c2c', 's2s', 'max', 'res', 'min', 'cls', 'smo', 'smc', 'pop', 'ctx'];
 const PCTS = [0, 10, 25, 50, 75, 90, 100];
 const MS = {c2c: 240, s2s: 240, max: 200, min: 240, res: 200, cls: 240, smo: 200, smc: 160, pop: 160, ctx: 160};
