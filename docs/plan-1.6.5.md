@@ -2684,7 +2684,9 @@ All three engines. *Built 2027-01-01 (`acctpic165`): items 1 to 4.*
 ### Part 29. NVIDIA's driver on the owner's Asus (RTX 3080, 2027-01-01: "The boot seems to hang on a blank, black screen on every other startup")
 1. *Built:* a start on trial keeps its log as it goes, and returns to the open driver by itself (`trialwatch`).
 2. **Known so far:** of each pair of starts the black one is the one with the driver. On 2027-01-01 it ended after the extension was marked as on trial and before `gpudriver` wrote its own mark (`gpu-driver.trying`), so before NVIDIA's modules were loaded by it; on 2026-12-31 the start had come as far as rudolfd. The time before the power button was short (some 15 s).
-3. **Next, with the owner:** one more start with the driver on a beta that has item 1, left alone for three minutes; then `/persist/var/log/trial`.
+3. *Built:* a later start of that day said why in full: "nvidia_drm: Unknown symbol drm_fbdev_ttm_driver_fbdev_probe". The kernel's `drm_ttm_helper` was never loaded first, as `gpudriver` read the module's needs with busybox's `modinfo`, which says nothing of a file; it reads the module itself now. Whether the black starts had the same cause is not known.
+4. **Next, with the owner:** one more start with the driver on a beta that has items 1 and 3, left alone for three minutes; then `/persist/var/log/trial`.
+5. *Built, to be confirmed on the card:* with the open driver, Debian's programs draw with the same newer driver as the screen (`nvk_wanted` in `rudolf-debian.c`), for the striped windows of Starport and Claude.
 
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order

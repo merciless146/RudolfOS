@@ -323,7 +323,9 @@ const at=t=>{if(!t||!t.closest)return'';const a=t.closest('a[href],area[href]');
  const b=t.closest('button,input[type=submit],input[type=image]');if(b&&b.form&&(b.type=='submit'||b.type=='image'))return b.hasAttribute('formaction')?b.formAction:b.form.action;return''};
 const set=u=>{if(/^javascript:/i.test(u))u='';u=String(u).slice(0,2000);if(u!==hv){hv=u;say({hov:u})}};
 addEventListener('mouseover',e=>set(at(e.target)),true);addEventListener('focusin',e=>set(at(e.target)),true);
-addEventListener('mouseout',e=>{if(!e.relatedTarget)set('')},true);addEventListener('pagehide',()=>set(''))})()`;
+addEventListener('mouseout',e=>{if(!e.relatedTarget)set('')},true);addEventListener('pagehide',()=>set(''));
+/* 1.6.5: the page was pressed, in whichever of its frames: a menu of Oracle's over it closes (tabs26.js 'press') */
+addEventListener('pointerdown',e=>{if(e.isTrusted)say({press:1})},true)})()`;
 /* in every frame of a page: Flash content (an <embed> or <object> with a .swf) asks for Ruffle */
 const FLASH_SEL = 'embed[src*=".swf" i],embed[type*="shockwave" i],embed[type*="futuresplash" i],object[data*=".swf" i],object[type*="shockwave" i],object[classid*="d27cdb6e" i],param[name="movie" i][value*=".swf" i]';
 const FLASH_JS = `(()=>{const N=${JSON.stringify(NONCE)},S=${JSON.stringify(FLASH_SEL)};let done=false,mo=null;
@@ -392,6 +394,7 @@ function tabEvents(t) {
     else if (typeof o.flash == 'string') { if (RUFFLE.on && RUFFLE.urls.length) { f.executeScript({code: ruffleJS(), allFrames: true}).catch(() => {}); toTab(t.tid, 'flash') } }
     else if (typeof o.title == 'string') toTab(t.tid, 'title', {title: o.title.slice(0, 300)});
     else if (typeof o.hov == 'string') toTab(t.tid, 'hover', {url: o.hov.slice(0, 2000)});   // (1.6.1: where a link goes, for the status line)
+    else if (o.press === 1) toTab(t.tid, 'press');   // (1.6.5)
     else if (typeof o.notice == 'number') toTab(t.tid, 'notice', {id: o.notice});
     else if (typeof o.pws == 'string') pwSent(t, o.pws);   // (1.6.3, plan Part 7: a sign-in sent, under its pad)
     else if (o.pwf === 1 || o.pwf === 2) pwFocus(t, o.pwf);   // (1.6.3: a password field has the keyboard)

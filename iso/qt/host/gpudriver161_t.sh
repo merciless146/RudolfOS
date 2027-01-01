@@ -48,6 +48,12 @@ ok "9. in use: gpudriver xorg names NVIDIA's configuration (Driver nvidia)" $( [
 S=$(st); ok "10. status: inUse nvidia, on trial until the desktop answers" $( [ "$(has "$S" '"inUse":"nvidia"')$( [ -e $T/persist/gpu-driver.trying ] && echo 1)" = 11 ] && echo 1) "$S"
 sh $G good; ok "11. the desktop answered (good): the trial is over" $( [ ! -e $T/persist/gpu-driver.trying ] && echo 1)
 sh $G boot >/dev/null; ok "12. the next start: NVIDIA's driver again, no switch back" $( [ "$(has "$(st)" '"inUse":"nvidia"')$( [ ! -e $T/persist/gpu-driver.fallback ] && echo 1)" = 11 ] && echo 1) "$(st)"
+# (1.6.5, the owner's Asus: nvidia_drm needs the kernel's drm_ttm_helper, named only inside the module; busybox's modinfo says nothing of a file)
+printf 'x\0license=GPL\0depends=nvidia-modeset,drm_ttm_helper\0vermagic=6\0' >> $T/mods/extra/nvidia/nvidia-drm.ko
+printf '#!/bin/sh\necho "modprobe $*" >> %s/insmod.log\n' $T > $T/bin/modprobe; printf '#!/bin/sh\nexit 0\n' > $T/bin/modinfo; chmod +x $T/bin/modprobe $T/bin/modinfo
+sh $G good; : > $T/insmod.log; sh $G boot >/dev/null; I=$(tr '\n' ' ' < $T/insmod.log)
+ok "12b. the kernel's own module nvidia-drm asks for (drm_ttm_helper) is loaded just before it, and NVIDIA's own are not asked for that way" $( [ "$(has "$I" "modprobe -q drm_ttm_helper $T/mods/extra/nvidia/nvidia-drm.ko")$(hasnt "$I" "modprobe -q nvidia")" = 11 ] && echo 1) "$I"
+rm -f $T/bin/modprobe $T/bin/modinfo
 # 13-17 a module that does not load (signed by another key): back to the open driver
 reset; card 0000:01:00.0,030000,10de,2684,1; echo nvidia > $T/persist/gpu-driver; echo "BADSIG nvidia" > $T/mods/extra/nvidia/nvidia.ko
 sh $G boot > $T/boot.out; S=$(st); C=$(cat $T/run/gpu-covered)

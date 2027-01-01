@@ -457,6 +457,32 @@ static void stop(void)
 	unlink(INITPID); unlink(INITUID);
 	bus_stop();   /* (1.6.4: the account's bus's go-between, with Debian) */
 }
+/* 1.6.5 (the owner's Asus, GeForce RTX 3080, 2027-01-01: Starport's and Claude's windows were coloured stripes): with the open driver
+   (nouveau) on a card of 2018 or later (Turing, PCI number 0x1e00, and on), Rudolf OS's screen is drawn by Mesa's newer driver (NVK, with
+   zink over it), and Debian 13's Mesa (25.0) still takes its old OpenGL one, which lays a picture's rows out as the screen does not
+   read them. Mesa's own switch gives Debian's programs the newer one too, where Debian has it (amd64's; Wine's 32-bit ones have
+   their own beside it). Never with NVIDIA's own driver, an older card or another maker's. */
+#ifndef SYS_DRM
+#define SYS_DRM "/sys/class/drm"
+#endif
+#ifndef DEB_LIBS
+#define DEB_LIBS "/usr/lib"
+#endif
+static int nvk_wanted(void)
+{
+	if (access(DEB_LIBS "/x86_64-linux-gnu/libvulkan_nouveau.so", R_OK)) return 0;
+	if (!access(DEB_LIBS "/i386-linux-gnu/dri", F_OK) && access(DEB_LIBS "/i386-linux-gnu/libvulkan_nouveau.so", R_OK)) return 0;   /* (a 32-bit program would be left without one) */
+	int yes = 0;
+	for (int i = 0; i < 8; i++) {
+		char p[200], l[300] = ""; snprintf(p, sizeof p, SYS_DRM "/card%d/device/driver", i);
+		ssize_t n = readlink(p, l, sizeof l - 1); if (n <= 0) continue; l[n] = 0;
+		const char *b = strrchr(l, '/'); if (strcmp(b ? b + 1 : l, "nouveau")) continue;
+		snprintf(p, sizeof p, SYS_DRM "/card%d/device/device", i); char *d = slurp(p, NULL);
+		if (!d || strtoul(d, NULL, 16) < 0x1e00) { free(d); return 0; }   /* (an older one beside it: as before) */
+		free(d); yes = 1;
+	}
+	return yes;
+}
 static void env_for(int root, const char *home)
 {
 	clearenv();
@@ -469,6 +495,7 @@ static void env_for(int root, const char *home)
 	if (!access("/run/user/1000/pulse/native", F_OK)) setenv("PULSE_SERVER", "unix:/run/user/1000/pulse/native", 1);
 	if (!root && !access("/run/user/1000/bus", F_OK)) setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus", 1);
 	if (root) setenv("DEBIAN_FRONTEND", "noninteractive", 0);
+	if (nvk_wanted()) setenv("NOUVEAU_USE_ZINK", "1", 1);
 	/* 1.6.3 (docs/plan-1.6.3.md Part 22, item 4; the owner, 2026-12-03: a Linux app's Save showed GTK's dialog on Debian's own
 	   folders): the apps' file dialogs ask the desktop through the portal (rudolf-portal's FileChooser), which draws Rudolf OS's
 	   own: GTK 3 apps' (GtkFileChooserNative) with GTK_USE_PORTAL, GTK 4 apps' with GDK_DEBUG=portals, Qt apps' with the
@@ -2083,7 +2110,7 @@ static int debs_sync(int with_main)
 		if (strstr(st, have) && (st == strstr(st, have) || strstr(st, have)[-1] == '\n')) continue;   /* (that version is there) */
 		char dir[300]; snprintf(dir, sizeof dir, DEBS_OUT "/%s", want[i][0]);
 		mkdir(DEBS_OUT, 0700); chmod(DEBS_OUT, 0700);
-		{ char *rm[] = {"rm", "-rf", "--one-file-system", dir, NULL}; pid_t k = fork(); if (!k) { execvp(rm[0], rm); _exit(127); } if (k > 0) waitpid(k, NULL, 0); }
+		{ char *rm[] = {"rm", "-rf", dir, NULL}   /* (1.6.5: Rudolf OS's own rm, busybox's, has no --one-file-system: it refused, and a copy left from the first time kept every newer one out) */; pid_t k = fork(); if (!k) { execvp(rm[0], rm); _exit(127); } if (k > 0) waitpid(k, NULL, 0); }
 		if (mkdir(dir, 0755) || chmod(dir, 0755)) { say("debs %s: no room to hand it over (is the disk full?)", want[i][0]); bad = 1; continue; }
 		int r;
 		{ char *ex[] = {RPK_BIN, "debs-export", want[i][0], dir, NULL}; fflush(stdout); pid_t k = fork(); if (!k) { execv(ex[0], ex); _exit(127); }
@@ -2091,7 +2118,7 @@ static int debs_sync(int with_main)
 		int dfd = r ? -1 : open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);   /* (not O_CLOEXEC: it is the script's fd 3) */
 		if (dfd < 0) { say("debs %s was not handed over: rpk refused it", want[i][0]); bad = 1; }
 		else { r = debs_script(dfd, NULL, "add", want[i][0], with_main ? "main" : NULL); close(dfd); if (r) bad = 1; added = 1; }
-		{ char *rm[] = {"rm", "-rf", "--one-file-system", dir, NULL}; pid_t k = fork(); if (!k) { execvp(rm[0], rm); _exit(127); } if (k > 0) waitpid(k, NULL, 0); }
+		{ char *rm[] = {"rm", "-rf", dir, NULL}   /* (1.6.5: Rudolf OS's own rm, busybox's, has no --one-file-system: it refused, and a copy left from the first time kept every newer one out) */; pid_t k = fork(); if (!k) { execvp(rm[0], rm); _exit(127); } if (k > 0) waitpid(k, NULL, 0); }
 	}
 	/* what Debian has that rpk no longer has: given back (and what is still to be given back, tried again) */
 	char *sv = NULL;
@@ -2135,7 +2162,7 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "debinfo") || !strcmp(c, "deb")) {
 		if (argc < 3) die("%s FILE.deb", c);
 		const char *f = argv[2]; size_t l = strlen(f);
-		if (strncmp(f, "/home/rudolf/", 13) || strstr(f, "/../") || l < 5 || strcasecmp(f + l - 4, ".deb")) die("not a package in your folders");
+		if (strncmp(f, "/home/rudolf/", 13) || strstr(f, "/../") || l < 15) die("not a file in your folders");   /* (1.6.5: whatever its name ends in: dpkg-deb tells) */
 		if (!installed()) die("Debian is not set up");
 		if (!strcmp(c, "debinfo")) {
 			char *a[] = {"dpkg-deb", "-f", (char *)f, "Package", "Version", "Architecture", "Maintainer", "Installed-Size", "Description", NULL};
@@ -2149,6 +2176,7 @@ int main(int argc, char **argv)
 			   without failing the installation */
 			"if [ $r = 0 ] && [ -n \"$p\" ]; then echo 'step Adding what it recommends'; apt-get update >/dev/null 2>&1; apt-get install -y --install-recommends \"$p\" || echo 'note: some recommended packages could not be added'; fi; "
 			"apt-get clean; exit $r", "sh", NULL};
+		debs_sync(0);   /* (1.6.5: a newer rudolf-wine first: what it mends, a half done Wine, would keep this package out) */
 		int r = run_fed(f, a); write_str(RUND "/apps-changed", "1");
 		if (!r) say("done installed"); return r;
 	}

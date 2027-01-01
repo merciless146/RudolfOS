@@ -10,6 +10,16 @@
 	"case \"$C\" in state) ;; *) case \"$N\" in ''|*[!a-z0-9_-]*) say \"refused: not a package name\"; exit 2;; esac;; esac\n" \
 	"# the installed ones of a list of names: \"BINARY-PACKAGE VERSION\" lines\n" \
 	"inst() { for p in $1; do dpkg-query -W -f='${binary:Package} ${Version} ${db:Status-Status}\\n' \"$p\" 2>/dev/null; done | awk '$3 == \"installed\" {print $1, $2}'; }\n" \
+	"# (1.6.5) ...and those an installation that was cut off left half done: taken from the new source with the others, or nothing else installs\n" \
+	"part() { for p in $1; do dpkg-query -W -f='${binary:Package} ${db:Status-Status}\\n' \"$p\" 2>/dev/null; done | awk '$2 != \"not-installed\" && $2 != \"config-files\" {print $1}'; }\n" \
+	"# ...with what those need from the same source (apt refuses a half done package named without its missing partner): LIST PACKAGES-FILE\n" \
+	"need() { awk -v want=\"$1\" '\n" \
+	"\t/^Package:/ {p=$2} /^Architecture:/ {a=$2} /^(Pre-)?Depends:/ {sub(/^[^:]*:/, \"\"); d=d \",\" $0}\n" \
+	"\t/^$/ {if (p != \"\") {have[p \":\" a]=1; dep[p \":\" a]=d}; p=a=d=\"\"}\n" \
+	"\tfunction key(n, ar) {return (n \":\" ar) in have ? n \":\" ar : (n \":all\") in have ? n \":all\" : (n \":amd64\") in have ? n \":amd64\" : \"\"}\n" \
+	"\tEND {k=split(want, q, \" \"); for (i=1; i<=k; i++) {n=q[i]; ar=\"amd64\"; if (split(n, z, \":\") > 1) {n=z[1]; ar=z[2]} q[i]=key(n, ar)}\n" \
+	"\t\tfor (i=1; i<=k; i++) {if (q[i] == \"\" || q[i] in seen) continue; seen[q[i]]=1; print q[i]; split(q[i], z, \":\"); ar=z[2] == \"all\" ? \"amd64\" : z[2]\n" \
+	"\t\t\tm=split(dep[q[i]], e, \",\"); for (j=1; j<=m; j++) {x=e[j]; sub(/\\|.*/, \"\", x); sub(/\\(.*/, \"\", x); gsub(/[ \\t]/, \"\", x); sub(/:any$/, \"\", x); if (x != \"\") {y=key(x, ar); if (y != \"\") q[++k]=y}}}}' \"$2\"; }\n" \
 	"case \"$C\" in\n" \
 	"state)\n" \
 	"\tfor d in \"$L\"/*/; do [ -f \"$d.version\" ] || continue; d=${d%/}; echo \"have ${d##*/} $(head -n1 \"$d/.version\")\"; done\n" \
@@ -49,8 +59,9 @@
 	"\tprintf 'Explanation: Rudolf OS: %s from the Rudolf OS Library, taken before Debian'\"'\"'s own (removed with it)\\nPackage: %s\\nPin: release o=Rudolf OS,l=%s\\nPin-Priority: 1001\\n' \"$N\" \"$(echo $A)\" \"$N\" > \"$E/preferences.d/rudolf-$N\"\n" \
 	"\tsay \"step Giving $N $V to Debian\"\n" \
 	"\tapt-get update -q || say \"note: Debian's own package lists could not all be fetched (no network?); $N's are in place\"\n" \
-	"\tI=$(inst \"$A\" | cut -d' ' -f1); r=0\n" \
-	"\tif [ -n \"$I\" ]; then apt-get install -y -q --allow-downgrades -o Dpkg::Options::=--force-confold $I || r=1\n" \
+	"\tI=$(part \"$A\"); H=$(inst \"$A\" | wc -l); r=0\n" \
+	"\t[ -z \"$I\" ] || [ \"$(echo \"$I\" | wc -l)\" = \"$H\" ] || { say \"step Finishing $N, which an installation that was cut off left half done\"; I=$(need \"$(echo $I)\" \"$L/$N/Packages\"); }\n" \
+	"\tif [ -n \"$I\" ]; then apt-get install -y -q -f --allow-downgrades -o Dpkg::Options::=--force-confold $I || r=1\n" \
 	"\telif [ $F = 1 ] && [ -n \"$M\" ] && [ \"${3:-}\" = main ]; then\n" \
 	"\t\tcase \" $M \" in *:i386*) dpkg --add-architecture i386 && apt-get update -q;; esac\n" \
 	"\t\tsay \"step Installing $M\"; apt-get install -y -q --install-recommends $M || r=1\n" \
