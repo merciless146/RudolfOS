@@ -48,13 +48,13 @@ function wgAdd(t){const g=gridInfo(),L=wgLim(t,g),K=WGS[t],w=wgCl(K.df[0],L.mn[0
 /* dragged by its header, resized by its corner */
 function wgHold(el,w){const h=el.querySelector('.wgh'),z=el.querySelector('.wgr');let sx,sy,ox,oy,on=0,mv=0,e0;
  h.onpointerdown=e=>{if(e.target.tagName=='BUTTON'||e.button!==0)return;on=1;mv=0;sx=e.clientX;sy=e.clientY;ox=el.offsetLeft;oy=el.offsetTop;h.setPointerCapture(e.pointerId)};
- h.onpointermove=e=>{if(!on)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;el._on=1;el.style.zIndex=6;el.style.left=ox+dx+'px';el.style.top=oy+dy+'px'};
+ h.onpointermove=e=>{if(!on)return;const q=dragZ(),dx=(e.clientX-sx)/q,dy=(e.clientY-sy)/q;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;el._on=1;el.style.zIndex=6;el.style.left=ox+dx+'px';el.style.top=oy+dy+'px'};
  h.onpointerup=h.onpointercancel=()=>{if(!on)return;on=0;el._on=0;el.style.zIndex='';if(!mv)return;const g=gridInfo(),E=WGE.get(w);if(!E)return;
   const c=wgCl(Math.round((el.offsetLeft-8)/g.w),0,g.nc-E.w),r=wgCl(Math.round((el.offsetTop-8)/g.h),0,g.nr-E.h),wg=new Set(wgCells(w)),f=freeBlock(c,r,E.w,E.h,new Set([...wg,...wgIcons()]),g.nc,g.nr)||freeBlock(c,r,E.w,E.h,wg,g.nc,g.nr);
   if(f){w.c=f[0];w.r=f[1]}layIcons();wgSave()};
  z.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();on=0;e0={...WGE.get(w)};sx=e.clientX;sy=e.clientY;z._on=1;z.setPointerCapture(e.pointerId)};
  z.onpointermove=e=>{if(!z._on)return;const g=gridInfo(),L=wgLim(w.t,g),E=WGE.get(w),wg=new Set(wgCells(w));
-  const W=wgCl(e0.w+Math.round((e.clientX-sx)/g.w),L.mn[0],Math.min(L.mx[0],g.nc-E.c)),H=wgCl(e0.h+Math.round((e.clientY-sy)/g.h),L.mn[1],Math.min(L.mx[1],g.nr-E.r));
+  const q=dragZ(),W=wgCl(e0.w+Math.round((e.clientX-sx)/q/g.w),L.mn[0],Math.min(L.mx[0],g.nc-E.c)),H=wgCl(e0.h+Math.round((e.clientY-sy)/q/g.h),L.mn[1],Math.min(L.mx[1],g.nr-E.r));
   /* (another widget in the way: the way that is free) */
   for(const[a,b]of[[W,H],[W,E.h],[E.w,H]])if(!wgSpan({c:E.c,r:E.r,w:a,h:b},s=>wg.has(s))){if(a!=E.w||b!=E.h){w.c=E.c;w.r=E.r;w.w=a;w.h=b;layIcons()}break}};
  z.onpointerup=z.onpointercancel=()=>{if(!z._on)return;z._on=0;const E=WGE.get(w);if(E&&(E.w!=e0.w||E.h!=e0.h))wgSave()}}

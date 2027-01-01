@@ -4,7 +4,7 @@
  *
  *   latprobe --region X,Y,W,H --do "ACTIONS" [--undo "ACTIONS"] [--pre "ACTIONS"] [--post "ACTIONS"] [--n N] [--name TAG]
  *            [--min PIXELS] [--quiet MS] [--gap MS] [--rounds R] [--nap MS] [--each]
- *   ACTIONS   separated by ";": key NAME (an X keysym: a, BackSpace, Escape, Super_L) | click X Y | press X Y | move X Y | release | wait MS
+ *   ACTIONS   separated by ";": key NAME (an X keysym: a, BackSpace, Escape, Super_L) | click X Y | press X Y | move X Y | release | wheel up, wheel down (one notch) | wait MS
  *             The clock starts just before the last action of --do is sent (the ones before it only bring the pointer there).
  *   --region  the part of the screen that must change (kept away from a blinking caret); --min pixels of it by more than 24 in a colour (8)
  *   --undo    puts it back, not timed; then the part must be still for --quiet ms (80) before the next, and a wait of --gap ms (60) and up to
@@ -40,6 +40,7 @@ static double act(const char *s)   /* the time just before the last action was s
 		if (!strcmp(w, "wait")) { XSync(D, False); nap(atof(a + 4)); continue; }
 		if (!strcmp(w, "key") && sscanf(a, "%*s %63s", k) == 1) { KeySym ks = XStringToKeysym(k); KeyCode c = ks ? XKeysymToKeycode(D, ks) : 0; if (!c) { fprintf(stderr, "latprobe: no key %s\n", k); exit(2); }
 			t = now_ms(); XTestFakeKeyEvent(D, c, True, 0); XTestFakeKeyEvent(D, c, False, 0); XFlush(D); continue; }
+		if (!strcmp(w, "wheel") && sscanf(a, "%*s %63s", k) == 1) { int b = k[0] == 'u' ? 4 : 5; t = now_ms(); XTestFakeButtonEvent(D, b, True, 0); XTestFakeButtonEvent(D, b, False, 0); XFlush(D); continue; }
 		if (!strcmp(w, "release")) { t = now_ms(); XTestFakeButtonEvent(D, 1, False, 0); XFlush(D); continue; }
 		if (sscanf(a, "%*s %d %d", &x, &y) != 2) { fprintf(stderr, "latprobe: not an action: %s\n", a); exit(2); }
 		if (strcmp(w, "move")) { XTestFakeMotionEvent(D, -1, x, y, 0); XSync(D, False); nap(30); }   /* (there first: what the pointer lights up is not what is timed) */
