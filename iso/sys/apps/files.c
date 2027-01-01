@@ -129,6 +129,8 @@ static void ent_kind(Folder *f, Ent *e, const char *rel)
 }
 /* (what the page does not list: a name that starts with a dot, and "__proto__", a name its own lists cannot hold: home56.js hdHid) */
 static int hid(const char *n) { return *n == '.' || !strcmp(n, "__proto__"); }
+/* (a hidden name anywhere in a path of the home: no home/... request is ever made for one, whatever a favourite, a recent file or the start says; as one that is not there) */
+static int rel_hid(const char *r) { return *r == '.' || strstr(r, "/.") != NULL; }
 typedef struct { Folder *f; const char *rel; size_t rl; GHashTable *by; int top, dots, mark; } Take;   /* dots: ask for the names that start with a dot too, to find Drive C's own mark */
 static Ent *ent_add(Take *k, const char *n, int d, double s, double m)
 {
@@ -154,7 +156,7 @@ static char *err_of(int code, const char *t)
    name in it): cb for each; 1 read, else the answer's code in *CODE and its text in *T (the caller's) */
 static int list_read(const char *rel, int dots, ItemFn cb, void *x, int *more, int *code, char **txt)
 {
-	char *q = g_uri_escape_string(rel, NULL, FALSE), *u = g_strdup_printf("/api/home/list?acct=%s%s%s%s", ACCT, dots ? "" : "&nodot=1", *rel ? "&path=" : "", q); g_free(q);
+	if (rel_hid(rel)) { *code = 404; *txt = NULL; return 0; } char *q = g_uri_escape_string(rel, NULL, FALSE), *u = g_strdup_printf("/api/home/list?acct=%s%s%s%s", ACCT, dots ? "" : "&nodot=1", *rel ? "&path=" : "", q); g_free(q);
 	char *t = NULL; size_t n = 0; *code = rui_http("GET", u, NULL, 0, &t, &n); g_free(u); *txt = NULL;
 	if (*code == 200 && t && items_read(t, n, more, cb, x)) { g_free(t); return 1; }
 	*txt = t; return 0;
@@ -197,7 +199,7 @@ static void recent_read(Folder *f)
 {
 	Take k = { f, "", 0, g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL), 0, 0, 0 }; RuiJ *o = ls_get("bd95recent"), *l = rui_jprop(o, "x");
 	for (int i = 0; i < rui_jlen(l) && i < 60; i++) { const char *t = rui_jsval(rui_jat(l, i)); if (!t || strncmp(t, "C:\\", 3)) continue;
-		Path *p = path_canon(path_of(t)); char *key = path_join(p, "/"); int kind; char *rel = p->len > 1 ? path_rel(p, &kind) : NULL; if (!rel || !*rel || g_hash_table_contains(k.by, key)) { g_ptr_array_unref(p); g_free(key); g_free(rel); continue; }
+		Path *p = path_canon(path_of(t)); char *key = path_join(p, "/"); int kind; char *rel = p->len > 1 ? path_rel(p, &kind) : NULL; if (!rel || !*rel || rel_hid(rel) || g_hash_table_contains(k.by, key)) { g_ptr_array_unref(p); g_free(key); g_free(rel); continue; }
 		char *q = g_uri_escape_string(rel, NULL, FALSE), *u = g_strdup_printf("/api/home/stat?acct=%s&path=%s", ACCT, q), *a = NULL; g_free(q); size_t n = 0; int c = rui_http("GET", u, NULL, 0, &a, &n); g_free(u);
 		if (c == 200 && a) { RuiJ *j = rui_jparse(a), *it = rui_jprop(j, "item"); if (it) { Ent *e = g_new0(Ent, 1); const char *nm = PN(p, p->len - 1); e->n = path_join(p, "\\"); e->v = shown(!OLDC && in_home(p) && p->len == 4 ? top_disk(nm) : nm); e->d = rui_jnum(it, "d", 0) != 0; e->s = rui_jnum(it, "s", 0); e->m = rui_jnum(it, "m", 0);
 			Path *up = path_dup(p); g_ptr_array_set_size(up, up->len - 1); char *w = p_show(up); e->sub = shown(w); g_free(w); g_ptr_array_unref(up); e->at = path_dup(p); ent_kind(f, e, rel); e->kids = e->d ? kids_of(rel) : 0; g_ptr_array_add(f->e, e); g_hash_table_insert(k.by, g_strdup(key), e); } rui_jfree(j); }
@@ -560,7 +562,7 @@ static guint CM_GEN;   /* (a › list asked for before is not opened over anothe
 static void go_sel(Path *p, int rec, const char *sel) { CM_GEN++; Job *j = g_new0(Job, 1); j->pn = PP->ID; j->sel = g_strdup(sel); j->gen = GEN = ++GENS; j->p = path_canon(path_dup(p)); if (WANT) g_ptr_array_unref(WANT); WANT = path_dup(j->p); j->rec = rec; j->keepq = KEEPQ; KEEPQ = 0; BUSY = 1; T_GO = g_get_monotonic_time(); g_timeout_add(400, job_slow, GUINT_TO_POINTER(GEN)); g_thread_unref(g_thread_new("folder", job_run, j)); }
 static void go(Path *p, int rec) { go_sel(p, rec, NULL); }
 static void go_quiet(void) { if (!F) return; Job *j = g_new0(Job, 1); j->pn = PP->ID; j->quiet = 1; j->gen = GEN; j->p = path_dup(F->path); g_thread_unref(g_thread_new("used", job_run, j)); }
-static void step(GPtrArray *from, GPtrArray *to) { if (!from->len || !F) return; Path *p = g_ptr_array_steal_index(from, from->len - 1); g_ptr_array_add(to, path_dup(F->path)); KEEPQ = 1; go(p, 0); g_ptr_array_unref(p); }
+static void step(GPtrArray *from, GPtrArray *to) { if (!from->len || !F) return; Path *p = g_ptr_array_steal_index(from, from->len - 1); g_ptr_array_add(to, path_dup(BUSY && WANT ? WANT : F->path)); KEEPQ = 1; go(p, 0); g_ptr_array_unref(p); }
 static void go_up(void)
 {
 	/* (in a place on the disk Up goes no higher than its top, and is no step of Back's; from a hidden folder's it goes to the folder of the home it is in, with it chosen: hid165.js up) */
@@ -959,7 +961,9 @@ static void nodes_again(void) { GHashTableIter it; gpointer k, v; g_hash_table_i
 static guint SIDEG, TURNS;   /* (the newest reading of the sidebar; how often a section was folded or opened) */
 static void sec_turn(const char *t)   /* (a heading pressed: folded, or not any more; kept where the page keeps it) */
 {
-	TURNS++; if (!g_hash_table_remove(SHUT, t)) g_hash_table_add(SHUT, g_strdup(t)); GString *v = g_string_new("["); GHashTableIter it; gpointer k; g_hash_table_iter_init(&it, SHUT); while (g_hash_table_iter_next(&it, &k, NULL)) { if (v->len > 1) g_string_append_c(v, ','); jesc(v, k); } g_string_append_c(v, ']');
+	TURNS++; if (!g_hash_table_remove(SHUT, t)) g_hash_table_add(SHUT, g_strdup(t)); int got; RuiJ *o = ls_read("bd95xside", &got), *l = rui_jprop(o, "x"); if (!got) { side_make(); redraw(); return; }
+	GHashTable *all = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL); for (int i = 0; i < rui_jlen(l); i++) { const char *x = rui_jsval(rui_jat(l, i)); if (x && strcmp(x, t)) g_hash_table_add(all, g_strdup(x)); } rui_jfree(o); if (g_hash_table_contains(SHUT, t)) g_hash_table_add(all, g_strdup(t)); g_hash_table_unref(SHUT); SHUT = all;
+	GString *v = g_string_new("["); GHashTableIter it; gpointer k; g_hash_table_iter_init(&it, SHUT); while (g_hash_table_iter_next(&it, &k, NULL)) { if (v->len > 1) g_string_append_c(v, ','); jesc(v, k); } g_string_append_c(v, ']');
 	int c = ls_put("bd95xside", v->str); note("section %s %s kept %d", t, g_hash_table_contains(SHUT, t) ? "folded" : "open", c); g_string_free(v, TRUE); side_make(); redraw();
 }
 static double si_h(SItem *s) { if (!s->lh) s->lh = line_box(s->t, s->k == S_SEC ? N.sh_fs[0] : s->k == S_NOTE ? XS_N[4] : N.si_fs[0], 400); return s->lh + (s->k == S_SEC ? Z(XS_SH[1] + XS_SH[3] + XS_SH[5]) : s->k == S_NOTE ? Z(XS_N[1] + XS_N[3]) : Z(N.si_pad[0] + N.si_pad[2])); }
@@ -1526,12 +1530,15 @@ static void col_fit(int c)
 	if (!c) for (int i = 0; i < nlnk(); i++) { Line n = lnk_name(LN(i)); m = fmax(m, Z(N.lb_w[0]) + n.w + pad); g_object_unref(n.l); } else if (c == 2 && nlnk()) m = fmax(m, tw("Shortcut", N.tb_fs[0], 400) + pad);
 	w[c] = (int)fmin(XLC[1], fmax(XLC[0], ceil(m / RUI.z))); col_set(w); col_keep();
 }
-static void sort_pick(int i, void *d) { (void)d; if (i >= 0 && i < 4) sort_to(i, i == 1 || i == 3 ? -1 : 1); else if (i >= 6) grp_by(i - 6); }
+static Path *MN_AT; static guint MN_P;   /* (the folder and the pane a menu was opened for: what is chosen in it is done there or not at all, never to a folder that came meanwhile) */
+static void menu_for(void) { if (MN_AT) g_ptr_array_unref(MN_AT); MN_AT = F ? path_dup(F->path) : NULL; MN_P = PP->ID; }
+static int menu_ok(void) { return F && MN_AT && MN_P == PP->ID && path_eq(MN_AT, F->path); }
+static void sort_pick(int i, void *d) { (void)d; if (!menu_ok()) return; if (i >= 0 && i < 4) sort_to(i, i == 1 || i == 3 ? -1 : 1); else if (i >= 6) grp_by(i - 6); }
 static void view_to(int v) { XVIEW = NEWVIEW = v; SY = 0; lnk_clear(); view_reset(); redraw(); }
-static void view_pick(int i, void *d) { (void)d; if (i >= 0 && i < 2) view_to(i); }
+static void view_pick(int i, void *d) { (void)d; if (!menu_ok()) return; if (i >= 0 && i < 2) view_to(i); }
 static void list_open(Hit *h, const FKey *k, int n, const char *pre, int cur, int noff, void (*cb)(int, void *))
 {
-	RuiMenuItem m[16] = { 0 }; char *t[8]; g_assert(n <= 8); for (int i = 0; i < n; i++) { t[i] = g_strconcat(pre, rui_tr(k[i].t), NULL); m[i].label = t[i]; m[i].icon = i == cur ? "✓" : ""; m[i].off = i == noff; }
+	menu_for(); RuiMenuItem m[16] = { 0 }; char *t[8]; g_assert(n <= 8); for (int i = 0; i < n; i++) { t[i] = g_strconcat(pre, rui_tr(k[i].t), NULL); m[i].label = t[i]; m[i].icon = i == cur ? "✓" : ""; m[i].off = i == noff; }
 	const int own = n; if (k == SORTS) { m[n++].sep = 1; m[n].label = "Group by"; m[n++].off = 1; for (int i = 0; i < GR_ALL; i++) { m[n].label = gr_label(i); m[n++].icon = i == gby() ? "✓" : ""; } }   /* (the page's list has its groups in its lower half) */
 	int ox, oy; gdk_window_get_origin(gtk_widget_get_window(W->win), &ox, &oy); rui_menu(DA, ox + h->x, oy + h->y + h->h, NULL, m, n, cb, NULL); for (int i = 0; i < own; i++) g_free(t[i]); redraw();
 }
@@ -1568,7 +1575,7 @@ static int is_fav(Path *p) { for (guint i = 0; i < FAVS->len; i++) if (path_eq((
 static void place_pick(int i, void *d) { (void)d; if (!PM_P) return; Path *p = path_dup(PM_P); if (i == 0) go(p, 1); else if (i == 1) tab_new(p); else if (i == 3) { if (is_fav(p)) fav_remove(p); else fav_add(p); } g_ptr_array_unref(p); }
 static void place_menu(SItem *s, double x, double y)
 {
-	if (s->k != S_GO || !s->nk) return; if (PM_P) g_ptr_array_unref(PM_P); PM_P = path_dup(s->p); const int fav = is_fav(PM_P); RuiMenuItem m[5] = { { .label = rui_tr("Open"), .icon = "📂" }, { .label = rui_tr("Open in new tab") }, { .sep = 1 }, { .label = rui_tr(fav ? "Remove from favourites" : "Add to favourites"), .icon = "⭐", .off = PM_P->len < 2 }, { .label = rui_tr("Properties"), .off = 1 } };
+	if (s->k != S_GO || !s->nk) return; if (PM_P) g_ptr_array_unref(PM_P); PM_P = path_dup(s->p); char *ln = path_line(PM_P); const int fav = is_fav(PM_P), named = ln != NULL; g_free(ln); RuiMenuItem m[5] = { { .label = rui_tr("Open"), .icon = "📂" }, { .label = rui_tr("Open in new tab") }, { .sep = 1 }, { .label = rui_tr(fav ? "Remove from favourites" : "Add to favourites"), .icon = "⭐", .off = PM_P->len < 2 || !named }, { .label = rui_tr("Properties"), .off = 1 } };
 	rui_menu(DA, x, y, s->t, m, is_disk(PM_P) ? 1 : 5, place_pick, NULL); redraw();
 }
 /* a shortcut's menu (files25.js lnkWire): Open, Remove from desktop, Pin to taskbar or Unpin from taskbar */
@@ -1607,10 +1614,10 @@ static void crumb_list(Hit *h)
 }
 /* the groups' own menu, from a heading, the menu of an empty place and the ⋯ menu */
 static int GM_X, GM_Y;
-static void grp_pick(int i, void *d) { (void)d; if (i >= 0 && i < GR_ALL) grp_by(i); else if (i > GR_ALL) grp_fold(-1, i == GR_ALL + 1, 0); }
+static void grp_pick(int i, void *d) { (void)d; if (!menu_ok()) return; if (i >= 0 && i < GR_ALL) grp_by(i); else if (i > GR_ALL) grp_fold(-1, i == GR_ALL + 1, 0); }
 static void grp_menu(int x, int y)
 {
-	RuiMenuItem m[8] = { 0 }; int n = 0, open = 0, shut = 0; for (guint i = 0; GL && i < GL->len; i++) { if (((Grp *)g_ptr_array_index(GL, i))->shut) shut = 1; else open = 1; } for (int i = 0; i < GR_ALL; i++) { m[n].label = gr_label(i); m[n++].icon = i == gby() ? "✓" : ""; }
+	menu_for(); RuiMenuItem m[8] = { 0 }; int n = 0, open = 0, shut = 0; for (guint i = 0; GL && i < GL->len; i++) { if (((Grp *)g_ptr_array_index(GL, i))->shut) shut = 1; else open = 1; } for (int i = 0; i < GR_ALL; i++) { m[n].label = gr_label(i); m[n++].icon = i == gby() ? "✓" : ""; }
 	m[n++].sep = 1; m[n].label = "Fold all groups"; m[n++].off = !open; m[n].label = "Unfold all groups"; m[n++].off = !shut; rui_menu(DA, x, y, rui_tr("Group by"), m, n, grp_pick, NULL); rui_menu_first(); redraw();
 }
 static gboolean grp_menu_soon(gpointer d) { (void)d; grp_menu(GM_X, GM_Y); return G_SOURCE_REMOVE; }   /* (the menu it was chosen in is closed first) */
@@ -1622,7 +1629,7 @@ enum { EM_NO, EM_LIST, EM_ICONS, EM_COLS, EM_GROUP, EM_DIR, EM_FIRST, EM_ALL, EM
 static void again(void);
 static void empty_pick(int i, void *d)
 {
-	(void)d; if (i < 0 || i >= (int)G_N_ELEMENTS(EM_DO) || !F) return; const int k = EM_DO[i];
+	(void)d; if (i < 0 || i >= (int)G_N_ELEMENTS(EM_DO) || !menu_ok()) return; const int k = EM_DO[i];
 	if (k == EM_LIST || k == EM_ICONS) view_to(k == EM_ICONS); else if (k == EM_COLS) { memset(XC, 0, sizeof XC); XCON = 0; EACH_PANE(COLS_OK = 0; SX = 0); col_keep(); redraw(); } else if (k == EM_GROUP) g_idle_add(grp_menu_soon, NULL); else if (k == EM_DIR) sort_to(SK, -SD);
 	else if (k == EM_FIRST) { FFIRST = !FFIRST; int c = ls_put("bd95xfold", FFIRST ? "true" : "false"); note("folders first %d kept %d", FFIRST, c); EACH_PANE(if (F) { order(); arrange(); view_reset(); }); redraw(); }
 	else if (k == EM_ALL) { char *v = g_strdup_printf("[\"%s\",%d,\"%s\"]", SORTS[SK].k, SD, gr_key(gby())); int c = ls_put("bd95xsortdef", v); note("order for all %s kept %d", v, c); g_free(v); if (c == 200) say(0, "%s", rui_tr("Folders you have not sorted yourself use this order now (Downloads still opens newest first unless you sort it).")); }
@@ -1630,7 +1637,7 @@ static void empty_pick(int i, void *d)
 }
 static void empty_menu(int x, int y)
 {
-	RuiMenuItem m[48]; memset(m, 0, sizeof m); memset(EM_DO, 0, sizeof EM_DO); int n = 0; const int rc = is_recent(F->path); char *by[4], *g = grp_said(), *w = p_show(F->path), *t = shown(w); g_free(w); GM_X = x; GM_Y = y;
+	menu_for(); RuiMenuItem m[48]; memset(m, 0, sizeof m); memset(EM_DO, 0, sizeof EM_DO); int n = 0; const int rc = is_recent(F->path); char *by[4], *g = grp_said(), *w = p_show(F->path), *t = shown(w); g_free(w); GM_X = x; GM_Y = y;
 	#define ROW(L, I, K, OFF, DO) do { m[n].label = L; m[n].icon = I; m[n].key = K; m[n].off = OFF; EM_DO[n++] = DO; } while (0)
 	#define SEP do { m[n++].sep = 1; } while (0)
 	/* (a place on the disk: files25.js rCtx) */
@@ -1645,10 +1652,10 @@ static void empty_menu(int x, int y)
 }
 /* the ⋯ menu: what has no room, then what is only there. What is not native yet is there as in the page, greyed */
 static int MM_DO[48]; static void split_turn(void); enum { MM_SORT = 100, MM_VIEW = 200, MM_DIR = 300, MM_GROUP, MM_HID, MM_SPLIT };
-static void more_pick(int i, void *d) { (void)d; if (i < 0 || i >= (int)G_N_ELEMENTS(MM_DO)) return; int k = MM_DO[i]; if (k == MM_HID) hid_turn(!HIDDEN, 1); else if (k == MM_SPLIT) split_turn(); else if (k == MM_GROUP) g_idle_add(grp_menu_soon, NULL); else if (k == MM_DIR) sort_to(SK, -SD); else if (k >= MM_VIEW) view_pick(k - MM_VIEW, NULL); else if (k >= MM_SORT) sort_to(k - MM_SORT, k - MM_SORT == 1 || k - MM_SORT == 3 ? -1 : 1); }
+static void more_pick(int i, void *d) { (void)d; if (i < 0 || i >= (int)G_N_ELEMENTS(MM_DO) ) return; int k = MM_DO[i]; if (k == MM_HID) hid_turn(!HIDDEN, 1); else if (k == MM_SPLIT) split_turn(); else if (!menu_ok()) return; else if (k == MM_GROUP) g_idle_add(grp_menu_soon, NULL); else if (k == MM_DIR) sort_to(SK, -SD); else if (k >= MM_VIEW) view_pick(k - MM_VIEW, NULL); else if (k >= MM_SORT) sort_to(k - MM_SORT, k - MM_SORT == 1 || k - MM_SORT == 3 ? -1 : 1); }
 static void more_menu(Hit *h)
 {
-	RuiMenuItem m[48]; memset(m, 0, sizeof m); char *own[48]; int n = 0, no = 0, rc = F && apart(F->path); memset(MM_DO, 0, sizeof MM_DO);
+	menu_for(); RuiMenuItem m[48]; memset(m, 0, sizeof m); char *own[48]; int n = 0, no = 0, rc = F && apart(F->path); memset(MM_DO, 0, sizeof MM_DO);
 	static const char *const G[] = { "nf nt", "cu cp ps rn dl", "un zp xscan", NULL }; 
 	for (int g = 0; G[g]; g++) { char **v = g_strsplit(G[g], " ", -1); int had = n; for (int i = 0; v[i]; i++) for (guint c = 0; c < G_N_ELEMENTS(CMDS); c++) if (!strcmp(CMDS[c].k, v[i]) && in_words(STOWED, v[i])) { char *t = tr_btn(CMDS[c].t), *sp = strchr(t, ' '); if (sp) *sp = 0; own[no++] = t; m[n].icon = t; m[n].label = sp ? sp + 1 : t; for (guint q = 0; q < G_N_ELEMENTS(BKEYS); q++) if (!strcmp(BKEYS[q].k, v[i])) m[n].key = BKEYS[q].t; m[n++].off = 1; } if (n > had) m[n++].sep = 1; g_strfreev(v); }
 	m[n].icon = "📥"; m[n].label = "Copy in from…"; m[n++].off = 1; m[n].icon = "📂"; m[n].label = "Import a folder…"; m[n++].off = 1; m[n].icon = "📤"; m[n].label = "Copy out to…"; m[n++].off = 1; m[n].icon = "☁️"; m[n].label = "Add a cloud…"; m[n++].off = 1; m[n++].sep = 1;
@@ -1722,7 +1729,7 @@ static int ad_find(AJob *j)
 	addr_free(&a); return how;
 }
 static void ajob_free(gpointer d) { AJob *j = d; g_free(j->raw); g_free(j->t); g_free(j->err); g_free(j->why); g_ptr_array_unref(j->base); if (j->p) g_ptr_array_unref(j->p); g_free(j); }
-static int AD_WAIT;   /* (one is being looked for) */
+static guint AD_PN; static int AD_WAIT;   /* (one is being looked for) */
 static void ad_done_in(gpointer d)
 {
 	AJob *j = d; if (j->gen != AD_GEN) { ajob_free(j); return; } AD_WAIT = 0; if (j->go != GEN || !F) { ajob_free(j); return; }   /* (somewhere else was gone to meanwhile, or it was let go) */
@@ -1736,11 +1743,11 @@ static void ad_done_in(gpointer d)
 }
 ON_PANE(ad_done, ajob_free)
 static gpointer ad_run(gpointer d) { AJob *j = d; j->how = ad_find(j); g_idle_add(ad_done, j); return NULL; }
-static gboolean ad_slow(gpointer g) { if (GPOINTER_TO_UINT(g) == AD_GEN && AD_WAIT) { say(0, "%s", rui_tr("Reading…")); if (AD_ON && AD_WAIT == (int)AD_N) { FOC = FO_LIST; ad_close(); } } return G_SOURCE_REMOVE; }
+static gboolean ad_slow(gpointer g) { if (GPOINTER_TO_UINT(g) == AD_GEN && AD_WAIT && AD_PN == PP->ID) { say(0, "%s", rui_tr("Reading…")); if (AD_ON && AD_WAIT == (int)AD_N) { FOC = FO_LIST; ad_close(); } } return G_SOURCE_REMOVE; }
 static void ad_enter(void)
 {
-	const char *raw = gtk_entry_get_text(GTK_ENTRY(AD)); if (!strcmp(raw, AD_AT)) { FOC = FO_LIST; ad_close(); sel_clear(); go(F->path, 0); return; }   /* (as it was: the folder shown, read again, whatever is in its name) */
-	AJob *j = g_new0(AJob, 1); j->pn = PP->ID; j->gen = ++AD_GEN; j->go = GEN; j->n = AD_N; j->raw = g_strdup(raw); j->t = addr_clean(raw); j->base = apart(F->path) ? UNDER ? path_dup(UNDER) : path_home(NULL) : path_dup(F->path); j->hidden = HIDDEN; AD_WAIT = (int)AD_N;
+	if (!F) { FOC = FO_LIST; ad_close(); return; } const char *raw = gtk_entry_get_text(GTK_ENTRY(AD)); if (!strcmp(raw, AD_AT)) { FOC = FO_LIST; ad_close(); sel_clear(); go(F->path, 0); return; }   /* (as it was: the folder shown, read again, whatever is in its name) */
+	AJob *j = g_new0(AJob, 1); j->pn = PP->ID; j->gen = ++AD_GEN; j->go = GEN; j->n = AD_N; j->raw = g_strdup(raw); j->t = addr_clean(raw); j->base = apart(F->path) ? UNDER ? path_dup(UNDER) : path_home(NULL) : path_dup(F->path); j->hidden = HIDDEN; AD_PN = PP->ID; AD_WAIT = (int)AD_N;
 	g_timeout_add(400, ad_slow, GUINT_TO_POINTER(j->gen)); g_thread_unref(g_thread_new("address", ad_run, j));
 }
 static gboolean key(GtkWidget *w, GdkEventKey *e, gpointer d); static guint key_plain(guint k);
@@ -1806,7 +1813,7 @@ static int sj_walk(SJob *j, Path *p, const char *rel, GPtrArray *l, const char *
 	int go = 1; for (guint i = 0; go && i < l->len; i++) { FItem *f = g_ptr_array_index(l, i); if (!sj_tick(j)) return 0; const int fits = find_name(f->n, j->low) && find_pass(j->type, j->since, f->n, f->d, f->m); if (!fits && (!f->d || deep >= 12)) continue;
 		char *r = *rel ? g_strconcat(rel, "/", f->n, NULL) : g_strdup(f->n); GPtrArray *in = f->d && deep < 12 ? sd_read(j, r) : NULL; Path *q = path_dup(p); g_ptr_array_add(q, g_strdup(*rel ? f->n : top_page(f->n)));
 		if (fits && !sj_room(j)) go = 0;
-		else if (fits) { Ent *e = g_new0(Ent, 1); e->n = path_join(q, "\\"); e->v = shown(OLDC && !*rel ? PN(q, q->len - 1) : f->n); e->d = f->d; e->s = f->s; e->m = f->m; e->kids = f->d && in ? (int)in->len : -2; e->at = path_dup(q); char *w = p_show(p); e->sub = shown(w); g_free(w); ent_kind(j->f, e, r); g_ptr_array_add(j->f->e, e); j->n++; }
+		else if (fits) { Ent *e = g_new0(Ent, 1); e->n = path_join(q, "/"); e->v = shown(OLDC && !*rel ? PN(q, q->len - 1) : f->n); e->d = f->d; e->s = f->s; e->m = f->m; e->kids = f->d && in ? (int)in->len : -2; e->at = path_dup(q); char *w = p_show(p); e->sub = shown(w); g_free(w); ent_kind(j->f, e, r); g_ptr_array_add(j->f->e, e); j->n++; }
 		if (go && in && !(skip && !strcmp(skip, r))) go = sj_walk(j, q, r, in, skip, deep + 1);
 		if (in) g_ptr_array_unref(in); g_ptr_array_unref(q); g_free(r); }
 	return go;
@@ -1824,7 +1831,8 @@ static void far_hidden(const LItem *i, void *x)
 	int h = 0; while (h < n && *v[h] != '.') h++; const char *name = v[n - 1];
 	if (h < n && find_pass(j->type, j->since, name, i->d, i->m) && g_hash_table_add(s->seen, g_strdup(full))) { if (!sj_room(j)) s->go = 0; else { Path *from = home_path(v, h); char *w = p_show(from), *key = g_strconcat("\1hid/", rel, NULL); GString *sub = g_string_new(w); g_string_append_c(sub, '/'); for (int k = h; k < n - 1; k++) g_string_append_printf(sub, "%s/", v[k]);
 			Ent *e = far_ent(j, i, name, key, g_string_free(sub, FALSE)); e->far = FAR_HID; g_free(w); g_free(key);
-			if (!i->d && h == n - 1) { e->at = path_dup(from); e->in = g_strdup(name); }
+			if (h && alias(1, v[0])) { const int to = i->d ? n : n - 1; Path *hm = path_home(NULL); char *top = home_disk(v[0]); e->at = disk_new(0, hm, top, v[0]); for (int k = 1; k < to; k++) g_ptr_array_add(e->at, g_strdup(v[k])); if (!i->d) e->in = g_strdup(name); g_free(top); g_ptr_array_unref(hm); }
+			else if (!i->d && h == n - 1) { e->at = path_dup(from); e->in = g_strdup(name); }
 			else { const int to = i->d ? n : n - 1; char *up = g_strndup(full, strlen(full)); for (int k = n; k > h + 1; k--) *strrchr(up, '/') = 0; e->at = disk_new(1, from, up, v[to - 1]); for (int k = h + 1; k < to; k++) g_ptr_array_add(e->at, g_strdup(v[k])); g_free(up); }
 			g_ptr_array_unref(from); } }
 	g_strfreev(v); g_free(full);
@@ -1919,12 +1927,12 @@ static void act_leave(void) { if (SR_T) find_now(); DRAG = 0; }   /* (what was t
 static void act_set(int tab)   /* (another pane is the one that is used. TAB: another tab, so what is seen is read again, quietly) */
 {
 	PP = act_pane(); g_clear_pointer(&SAY, g_free); CM_GEN++; type_end(); HK = HI = HP = -1; view_reset(); title_set(); if (AD_ON && here()) ad_follow(); if (SR_ON) { gtk_entry_set_text(GTK_ENTRY(SR), SQ ? SQ : ""); gtk_editable_set_position(GTK_EDITABLE(SR), -1); }
-	if (tab) FOC = FO_LIST; SEEN_PANES(lnk_clear(); if (tab) { go_quiet(); if (HIDDEN) hid_want(); }); redraw();
+	if (tab) FOC = FO_LIST; SEEN_PANES(lnk_clear(); if (tab) { go_quiet(); if (HIDDEN) hid_want(); if (find_sync()) { arrange(); view_reset(); SY = 0; } }); redraw();
 }
 static Path *base_of(void) { Path *p = here(); return p && !apart(p) ? path_dup(p) : UNDER ? path_dup(UNDER) : path_home(NULL); }   /* (where a new tab or half begins: of Recent, or a place on the disk, the folder before it) */
 static void pane_begin(Pane *p, Pane *from, Path *at)   /* (P, a new pane, at the folder AT. FROM: the one it was opened beside) */
 {
-	Pane *me = PP; PP = from; Folder *was = BUSY ? NULL : F; PP = p; WANT = path_canon(path_dup(at)); if (was && path_eq(was->path, WANT) && !apart(WANT)) { F = folder_copy(was); UNDER = path_dup(WANT); sort_sync(); grp_sync(); order(); arrange(); view_reset(); } else { KEEPSAY = 1; go(WANT, 0); } PP = me;
+	Pane *me = PP; PP = from; Folder *was = BUSY ? NULL : F; const int hw = HWAIT; PP = p; WANT = path_canon(path_dup(at)); if (was && path_eq(was->path, WANT) && !apart(WANT)) { F = folder_copy(was); UNDER = path_dup(WANT); sort_sync(); grp_sync(); order(); arrange(); view_reset(); if (hw) hid_want(); } else { KEEPSAY = 1; go(WANT, 0); } PP = me;
 }
 static void tab_new(Path *at)   /* (NULL: at the folder shown) */
 {
@@ -2031,7 +2039,7 @@ static gboolean press(GtkWidget *w, GdkEventButton *e, gpointer d)
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_SIDE) { SItem *s = g_ptr_array_index(SI, h.i); if (s->fav) fav_menu(s, e->x_root, e->y_root); else place_menu(s, e->x_root, e->y_root); return TRUE; }
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && F && (h.k == H_ADDR || h.k == H_CRUMB || h.k == H_CHEV || h.k == H_DOTS)) { ad_menu(e->x_root, e->y_root); return TRUE; }
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_GRP) { grp_menu(e->x_root, e->y_root); return TRUE; }
-	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && F && (h.k == H_PANE || h.k == H_TH || h.k == H_COLH)) { FOC = FO_LIST; sel_new(); empty_menu(e->x_root, e->y_root); return TRUE; }
+	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && F && BUSY != 2 && (h.k == H_PANE || h.k == H_TH || h.k == H_COLH)) { FOC = FO_LIST; sel_new(); empty_menu(e->x_root, e->y_root); return TRUE; }
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_ROW && RE(h.i)->hid && RE(h.i)->bad) { why_menu(RE(h.i), e->x_root, e->y_root); return TRUE; }
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_ROW && RE(h.i)->far) { sel_one(h.i); FOC = FO_LIST; far_menu(RE(h.i), e->x_root, e->y_root); return TRUE; }
 	if (e->button == 3 && e->type == GDK_BUTTON_PRESS && h.k == H_LNK) { lnk_menu(LN(h.i), e->x_root, e->y_root); return TRUE; }
@@ -2098,7 +2106,7 @@ static gboolean key(GtkWidget *w, GdkEventKey *e, gpointer d)
 	else if (VIEW && c && !alt && (k == GDK_KEY_plus || k == GDK_KEY_equal || k == GDK_KEY_KP_Add)) ico_to(ico_i() + 1);
 	else if (VIEW && c && !alt && (k == GDK_KEY_minus || k == GDK_KEY_underscore || k == GDK_KEY_KP_Subtract)) ico_to(ico_i() - 1);
 	else if (VIEW && c && !alt && (k == GDK_KEY_0 || k == GDK_KEY_KP_0)) ico_to(2);
-	else if (FOC != FO_LIST) return FALSE;
+	else if (FOC != FO_LIST || BUSY == 2) return FALSE;
 	/* ---- the list's */
 	else if (LF && LS >= 0 && LS < nlnk() && k == GDK_KEY_Return) lnk_ask("open", LN(LS));   /* (the keys are on a shortcut until another place is pressed) */
 	else if (list_key(k, e)) ;
@@ -2128,7 +2136,7 @@ static gpointer side_run(gpointer u)
 	/* (whether each is there, and a folder or a file: each asked for by itself, home/stat) */
 	for (int i = 0; i < rui_jlen(l); i++) { const char *t = rui_jsval(rui_jat(l, i)); if (!t) continue; Fav *f = g_new0(Fav, 1); f->p = path_canon(path_of(t)); g_ptr_array_add(s->favs, f); int k; char *r = path_rel(f->p, &k);
 		if (k == P_USERS || (r && !*r) || (k == P_C && f->p->len == 1)) f->ok = f->dir = 1;
-		else if (r) { char *q = g_uri_escape_string(r, NULL, FALSE), *u = g_strdup_printf("/api/home/stat?acct=%s&path=%s", ACCT, q); g_free(q); RuiJ *j = rui_get(u), *it = rui_jprop(j, "item"); g_free(u); if (it) { f->ok = 1; f->dir = rui_jnum(it, "d", 0) != 0; } rui_jfree(j); }
+		else if (r && !rel_hid(r)) { char *q = g_uri_escape_string(r, NULL, FALSE), *u = g_strdup_printf("/api/home/stat?acct=%s&path=%s", ACCT, q); g_free(q); RuiJ *j = rui_get(u), *it = rui_jprop(j, "item"); g_free(u); if (it) { f->ok = 1; f->dir = rui_jnum(it, "d", 0) != 0; } rui_jfree(j); }
 		g_free(r); }
 	rui_jfree(o);
 	g_ptr_array_sort(s->favs, fav_cmp);
