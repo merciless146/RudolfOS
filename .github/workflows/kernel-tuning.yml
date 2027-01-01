@@ -60,7 +60,7 @@ jobs:
         env: {EXTRA: '${{ matrix.k.extra }}', OFF: '${{ matrix.k.off }}', MOD: '${{ matrix.k.mod }}', REPRO: '${{ matrix.k.repro }}'}
         run: |
           git fetch -q --depth 1 origin gh-pages
-          KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%-rudolf}
+          KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%%-rudolf*}
           echo "Linux $KERNEL_VERSION; on: $EXTRA; off: $OFF; modules: $MOD; repro: $REPRO"
           S=$(date +%s); OUT=$PWD/kout bash iso/systools/testkernel.sh; echo "built in $(( $(date +%s) - S )) s"
           cat kout/config-extra.txt; ls -la kout

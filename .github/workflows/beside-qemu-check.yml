@@ -61,7 +61,7 @@ jobs:
       - name: This tree's kernel (the release's Linux 6.18.y, kconfig.sh as it is, this tree's start-up built in)
         run: |
           if [ -s kout/vmlinuz ] && cmp -s kout/ktree.txt ktree.txt; then echo "the kernel of run $N_kernel_run: built from the same"; exit 0; fi
-          rm -rf kout; KV=$(sed -n 's/^kernel //p' rel/manifest.txt); export KERNEL_VERSION=${KV%-rudolf}
+          rm -rf kout; KV=$(sed -n 's/^kernel //p' rel/manifest.txt); export KERNEL_VERSION=${KV%%-rudolf*}
           S=$(date +%s); OUT=$PWD/kout bash iso/systools/testkernel.sh; echo "built in $(( $(date +%s) - S )) s"
           cp ktree.txt kout/; rm -f kout/modules.sfs
       - uses: actions/upload-artifact@v4

@@ -22,7 +22,7 @@ jobs:
         run: |
           case "$TAG" in test-*) ;; *) echo "::error::the tag must start with test-"; exit 1;; esac
           git fetch -q --depth 1 origin gh-pages
-          KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%-rudolf}
+          KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%%-rudolf*}
           echo "stable kernel $KV"
           OUT=$PWD/tout bash iso/systools/testkernel.sh
           gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
